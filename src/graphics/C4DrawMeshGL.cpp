@@ -563,6 +563,7 @@ namespace
 			call.AllocTexUnit(C4SSU_AmbientTex);
 			glBindTexture(GL_TEXTURE_2D, ctx.ambientTex);
 			call.SetUniform1f(C4SSU_AmbientBrightness, ctx.ambientBrightness);
+			call.SetUniform3fv(C4SSU_AmbientColor, 1, ctx.pFoW->getFoW()->Ambient.GetColorRGB());
 			call.SetUniformMatrix2x3fv(C4SSU_AmbientTransform, 1, ctx.ambientTransform);
 		}
 
