@@ -251,3 +251,10 @@ global func CreateChestContents(id obj_id)
 	obj->Enter(this);	
 	return;
 }
+
+protected func InitializeScenarioEnvironment()
+{
+	var inearth = [Rock, Loam, Firestone];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 40 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
+}

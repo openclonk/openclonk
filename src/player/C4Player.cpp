@@ -54,6 +54,56 @@
 #include "player/C4PlayerScript.h"
 #include "script/C4AulDefFunc.h"
 
+// Read only constants here. Team selection previews also use these settings
+// and must never run synchronized script code from the local menu.
+struct C4PlayerStart
+{
+	C4Value settings;
+	int32_t Position[2] = {-1, -1};
+	bool EnforcePosition = false;
+	C4IDList ReadyCrew, ReadyBase, ReadyMaterial, ReadyVehic;
+
+	explicit C4PlayerStart(int32_t slot)
+	{
+		C4Value starts;
+		if (C4AulScriptEngine::Active().GetGlobalConstant("PlayerStarts", &starts))
+		{
+			if (auto *slots = starts.getArray()) settings = slots->GetItem(slot);
+			else settings = starts;
+		}
+		auto property = [this](const char *name)
+		{
+			C4Value value;
+			if (auto *props = settings.getPropList())
+				props->GetPropertyByS(C4StringTable::Active().RegString(name), &value);
+			return value;
+		};
+		if (auto *pos = property("Position").getArray(); pos && pos->GetSize() == 2)
+		{
+			Position[0] = pos->GetItem(0).getInt();
+			Position[1] = pos->GetItem(1).getInt();
+		}
+		EnforcePosition = property("EnforcePosition").getBool();
+		auto read = [&](const char *key, C4IDList &list)
+		{
+			auto *entries = property(key).getArray();
+			if (!entries) return false;
+			for (int i = 0; i < entries->GetSize(); ++i)
+			{
+				auto *pair = entries->GetItem(i).getArray();
+				if (!pair || pair->GetSize() != 2) continue;
+				if (auto *def = pair->GetItem(0).getDef())
+					list.SetIDCount(def->id, pair->GetItem(1).getInt(), true);
+			}
+			return true;
+		};
+		if (!read("Crew", ReadyCrew)) ReadyCrew.SetIDCount(C4ID::Clonk, 1, true);
+		read("Buildings", ReadyBase);
+		read("Material", ReadyMaterial);
+		read("Vehicles", ReadyVehic);
+	}
+};
+
 C4Player::C4Player() : C4PlayerInfoCore(), C4PropList(GetPropListPrototype(C4PlayerScript::PROTOTYPE_NAME_SCRIPT))
 {
 	Filename.clear();
@@ -224,12 +274,13 @@ void C4Player::Execute()
 						int32_t iPlrStartIndex = pSelectedTeam->GetPlrStartIndex();
 						if (iPlrStartIndex && Inside<int32_t>(iPlrStartIndex, 1, C4S_MaxPlayer))
 						{
-							if (C4Game::Active().C4S.PlrStart[iPlrStartIndex-1].Position[0] > -1)
+							const C4PlayerStart start(iPlrStartIndex - 1);
+							if (start.Position[0] > -1)
 							{
 								// player has selected a team that has a valid start position assigned
 								// set view to this position!
-								ViewX = C4Game::Active().C4S.PlrStart[iPlrStartIndex-1].Position[0] * C4Game::Active().Landscape.GetMapZoom();
-								ViewY = C4Game::Active().C4S.PlrStart[iPlrStartIndex-1].Position[1] * C4Game::Active().Landscape.GetMapZoom();
+								ViewX = start.Position[0] * C4Game::Active().Landscape.GetMapZoom();
+								ViewY = start.Position[1] * C4Game::Active().Landscape.GetMapZoom();
 							}
 						}
 					}
@@ -274,7 +325,6 @@ void C4Player::Execute()
 	// ::Game.iTick35
 	if (!C4Game::Active().iTick35 && Status==PS_Normal)
 	{
-		ExecBaseProduction();
 		CheckElimination();
 		if (pMsgBoardQuery && LocalControl) ExecMsgBoardQueries();
 	}
@@ -527,7 +577,7 @@ bool C4Player::Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny)
 	return true;
 }
 
-void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
+void C4Player::PlaceReadyCrew(C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
 {
 	int32_t cnt,ctx,cty;
 	C4Object *nobj;
@@ -537,7 +587,7 @@ void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *Fi
 	// Place crew
 	int32_t iCount;
 	C4ID id;
-	for (cnt=0; (id=C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyCrew.GetID(cnt,&iCount)); cnt++)
+	for (cnt=0; (id=start.ReadyCrew.GetID(cnt,&iCount)); cnt++)
 	{
 		// Minimum one clonk if empty id
 		iCount = std::max<int32_t>(iCount,1);
@@ -552,7 +602,7 @@ void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *Fi
 			if (!pInfo || !(pDef=C4Id2Def(pInfo->id))) continue;
 			// Crew placement location
 			ctx=tx1+Random(tx2-tx1); cty=ty;
-			if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
+			if (!start.EnforcePosition)
 				FindSolidGround(ctx,cty,pDef->Shape.Wdt*3);
 			// Create object
 			if ((nobj=C4Game::Active().CreateInfoObject(pInfo,ID,ctx,cty)))
@@ -575,20 +625,20 @@ void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *Fi
 
 }
 
-void C4Player::PlaceReadyBase(int32_t &tx, int32_t &ty, C4Object **pFirstBase)
+void C4Player::PlaceReadyBase(C4PlayerStart &start, int32_t &tx, int32_t &ty, C4Object **pFirstBase)
 {
 	int32_t cnt,cnt2,ctx,cty;
 	C4Def *def;
 	C4ID cid;
 	C4Object *cbase;
 	// Create ready base structures
-	for (cnt=0; (cid=C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyBase.GetID(cnt)); cnt++)
+	for (cnt=0; (cid=start.ReadyBase.GetID(cnt)); cnt++)
 	{
 		if ((def=C4Id2Def(cid)))
-			for (cnt2=0; cnt2<C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyBase.GetCount(cnt); cnt2++)
+			for (cnt2=0; cnt2<start.ReadyBase.GetCount(cnt); cnt2++)
 			{
 				ctx=tx; cty=ty;
-				if (C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition
+				if (start.EnforcePosition
 				    || FindConSiteSpot(ctx,cty,def->Shape.Wdt,def->Shape.Hgt,20))
 					if ((cbase=C4Game::Active().CreateObjectConstruction(C4Id2Def(cid),nullptr,ID,ctx,cty,FullCon,true)))
 					{
@@ -600,17 +650,17 @@ void C4Player::PlaceReadyBase(int32_t &tx, int32_t &ty, C4Object **pFirstBase)
 	}
 }
 
-void C4Player::PlaceReadyVehic(int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
+void C4Player::PlaceReadyVehic(C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
 {
 	int32_t cnt,cnt2,ctx,cty;
 	C4Def *def; C4ID cid; C4Object *cobj;
-	for (cnt=0; (cid=C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyVehic.GetID(cnt)); cnt++)
+	for (cnt=0; (cid=start.ReadyVehic.GetID(cnt)); cnt++)
 	{
 		if ((def=C4Id2Def(cid)))
-			for (cnt2=0; cnt2<C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyVehic.GetCount(cnt); cnt2++)
+			for (cnt2=0; cnt2<start.ReadyVehic.GetCount(cnt); cnt2++)
 			{
 				ctx=tx1+Random(tx2-tx1); cty=ty;
-				if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
+				if (!start.EnforcePosition)
 					FindLevelGround(ctx,cty,def->Shape.Wdt,6);
 				if ((cobj=C4Game::Active().CreateObject(cid,nullptr,ID,ctx,cty)))
 				{
@@ -621,7 +671,7 @@ void C4Player::PlaceReadyVehic(int32_t tx1, int32_t tx2, int32_t ty, C4Object *F
 	}
 }
 
-void C4Player::PlaceReadyMaterial(int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
+void C4Player::PlaceReadyMaterial(C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
 {
 	int32_t cnt,cnt2,ctx,cty;
 	C4Def *def; C4ID cid;
@@ -629,19 +679,19 @@ void C4Player::PlaceReadyMaterial(int32_t tx1, int32_t tx2, int32_t ty, C4Object
 	// In base
 	if (FirstBase)
 	{
-		FirstBase->CreateContentsByList(C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyMaterial);
+		FirstBase->CreateContentsByList(start.ReadyMaterial);
 	}
 
 	// Outside
 	else
 	{
-		for (cnt=0; (cid=C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyMaterial.GetID(cnt)); cnt++)
+		for (cnt=0; (cid=start.ReadyMaterial.GetID(cnt)); cnt++)
 		{
 			if ((def=C4Id2Def(cid)))
-				for (cnt2=0; cnt2<C4Game::Active().C4S.PlrStart[PlrStartIndex].ReadyMaterial.GetCount(cnt); cnt2++)
+				for (cnt2=0; cnt2<start.ReadyMaterial.GetCount(cnt); cnt2++)
 				{
 					ctx=tx1+Random(tx2-tx1); cty=ty;
-					if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
+					if (!start.EnforcePosition)
 						FindSolidGround(ctx,cty,def->Shape.Wdt);
 					C4Game::Active().CreateObject(cid,nullptr,ID,ctx,cty);
 				}
@@ -653,8 +703,8 @@ bool C4Player::ScenarioInit()
 {
 	int32_t ptx,pty;
 
-	// player start index by team, if specified. Otherwise by player number
-	PlrStartIndex = (ID - 1) % C4S_MaxPlayer;
+	// player start index by team, if specified. Otherwise by player ID
+	int32_t PlrStartIndex = (ID - 1) % C4S_MaxPlayer;
 	C4Team *pTeam; int32_t i;
 	if (Team && (pTeam = C4Game::Active().Teams.GetTeamByID(Team))) if ((i=pTeam->GetPlrStartIndex())) PlrStartIndex=i-1;
 
@@ -668,19 +718,13 @@ bool C4Player::ScenarioInit()
 	// any team selection is over now
 	Status = PS_Normal;
 
-	// Wealth, home base materials, abilities
-	// Preserve RNG sequence after removing Scenario.txt Wealth; safe to drop on next sync-breaking release.
-	Random(1);
-	BaseMaterial=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseMaterial;
-	BaseMaterial.ConsolidateValids(C4Game::Active().Definitions);
-	BaseProduction=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseProduction;
-	BaseProduction.ConsolidateValids(C4Game::Active().Definitions);
-	Knowledge=C4Game::Active().C4S.PlrStart[PlrStartIndex].BuildKnowledge;
-	Knowledge.ConsolidateValids(C4Game::Active().Definitions);
+	C4PlayerStart start(PlrStartIndex);
+	C4AulParSet loadout(start.settings);
+	Call("~InitializeLoadout", &loadout);
 
 	// Starting position
-	ptx = C4Game::Active().C4S.PlrStart[PlrStartIndex].Position[0];
-	pty = C4Game::Active().C4S.PlrStart[PlrStartIndex].Position[1];
+	ptx = start.Position[0];
+	pty = start.Position[1];
 
 	// Zoomed position
 	if (ptx>-1) ptx = Clamp<int32_t>( ptx * C4Game::Active().C4S.Landscape.MapZoom.Evaluate(), 0, C4Game::Active().Landscape.GetWidth()-1 );
@@ -720,7 +764,7 @@ bool C4Player::ScenarioInit()
 	if (pty<0) pty=16+Random(C4Game::Active().Landscape.GetHeight()-32);
 
 	// Place to solid ground
-	if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
+	if (!start.EnforcePosition)
 	{
 		// Use nearest above-ground...
 		FindSolidGround(ptx,pty,30);
@@ -730,10 +774,10 @@ bool C4Player::ScenarioInit()
 
 	// Place Readies
 	C4Object *FirstBase = nullptr;
-	PlaceReadyBase(ptx,pty,&FirstBase);
-	PlaceReadyMaterial(ptx-10,ptx+10,pty,FirstBase);
-	PlaceReadyVehic(ptx-30,ptx+30,pty,FirstBase);
-	PlaceReadyCrew(ptx-30,ptx+30,pty,FirstBase);
+	PlaceReadyBase(start, ptx,pty,&FirstBase);
+	PlaceReadyMaterial(start, ptx-10,ptx+10,pty,FirstBase);
+	PlaceReadyVehic(start, ptx-30,ptx+30,pty,FirstBase);
+	PlaceReadyCrew(start, ptx-30,ptx+30,pty,FirstBase);
 
 	// set initial hostility by team info
 	if (Team) SetTeamHostility();
@@ -781,21 +825,6 @@ void C4Player::SetFoW(bool fEnable)
 {
 	// set flag
 	fFogOfWar = fEnable;
-}
-
-bool C4Player::SetKnowledge(C4ID id, bool fRemove)
-{
-	if (fRemove)
-	{
-		long iIndex = Knowledge.GetIndex(id);
-		if (iIndex<0) return false;
-		return Knowledge.DeleteItem(iIndex);
-	}
-	else
-	{
-		if (!C4Id2Def(id)) return false;
-		return Knowledge.SetIDCount(id, 1, true);
-	}
 }
 
 void C4Player::SetViewMode(int32_t iMode, C4Object *pTarget, bool immediate_position)
@@ -1138,16 +1167,11 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(InitialScore,        "InitialScore",         0));
 	pComp->Value(mkNamingAdapt(ObjectsOwned,        "ObjectsOwned",         0));
 	pComp->Value(mkNamingAdapt(Hostility,           "Hostile"               ));
-	pComp->Value(mkNamingAdapt(ProductionDelay,     "ProductionDelay",      0));
-	pComp->Value(mkNamingAdapt(ProductionUnit,      "ProductionUnit",       0));
 	pComp->Value(mkNamingAdapt(CursorFlash,         "CursorFlash",          0));
 	pComp->Value(mkNamingAdapt(Cursor,              "Cursor",               C4ObjectPtr::Null));
 	pComp->Value(mkNamingAdapt(ViewCursor,          "ViewCursor",           C4ObjectPtr::Null));
 	pComp->Value(mkNamingAdapt(MessageStatus,       "MessageStatus",        0));
 	pComp->Value(mkNamingAdapt(toC4CStrBuf(MessageBuf),"MessageBuf",        ""));
-	pComp->Value(mkNamingAdapt(BaseMaterial,        "BaseMaterial"          ));
-	pComp->Value(mkNamingAdapt(BaseProduction,      "BaseProduction"        ));
-	pComp->Value(mkNamingAdapt(Knowledge,           "Knowledge"             ));
 	pComp->Value(mkNamingAdapt(mkParAdapt(Crew, numbers), "Crew"            ));
 	pComp->Value(mkNamingAdapt(CrewInfoList.iNumCreated, "CrewCreated",     0));
 	pComp->Value(mkNamingPtrAdapt( pMsgBoardQuery,  "MsgBoardQueries"        ));
@@ -1197,20 +1221,6 @@ bool C4Player::LoadRuntimeData(C4Group &hGroup, C4ValueNumbers * numbers)
 	return true;
 }
 
-void C4Player::ExecBaseProduction()
-{
-	const int32_t MaxBaseProduction = 25;
-	ProductionDelay++;
-	if (ProductionDelay>=60) // Minute Production Unit
-	{
-		ProductionDelay=0; ProductionUnit++;
-		for (int32_t cnt=0; BaseProduction.GetID(cnt); cnt++)
-			if (BaseProduction.GetCount(cnt)>0)
-				if (ProductionUnit % Clamp<int32_t>(11-BaseProduction.GetCount(cnt),1,10) ==0)
-					if (BaseMaterial.GetIDCount(BaseProduction.GetID(cnt)) < MaxBaseProduction)
-						BaseMaterial.IncreaseIDCount(BaseProduction.GetID(cnt));
-	}
-}
 
 void C4Player::CheckElimination()
 {
@@ -1315,7 +1325,6 @@ void C4Player::DefaultRuntimeData()
 	ControlSetName.clear();
 	MouseControl=false;
 	Position=-1;
-	PlrStartIndex=0;
 	RetireDelay=0;
 	ViewMode=C4PVM_Cursor;
 	ViewX=ViewY=0;
@@ -1324,15 +1333,11 @@ void C4Player::DefaultRuntimeData()
 	ShowStartup=true;
 	CurrentScore=InitialScore=0;
 	ObjectsOwned=0;
-	ProductionDelay=ProductionUnit=0;
 	Cursor=ViewCursor=nullptr;
 	CursorFlash=30;
 	MessageStatus=0;
 	MessageBuf.clear();
 	Hostility.clear();
-	BaseMaterial.Default();
-	BaseProduction.Default();
-	Knowledge.Default();
 	FlashCom=0;
 }
 

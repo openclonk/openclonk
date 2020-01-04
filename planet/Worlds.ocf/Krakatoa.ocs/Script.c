@@ -50,22 +50,21 @@ protected func Initialize()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(proplist player_ref)
+protected func InitializePlayer(proplist player)
 {
-	var plr = player_ref.ID;
 	// Set zoom range.
-	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	player_ref->SetViewLocked(true);
+	player->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 	
 	// Give the player its knowledge and base materials.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerAdvancedKnowledge(plr);
-	GivePlayerArtilleryKnowledge(plr);
-	GivePlayerAirKnowledge(plr);
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveAdvancedKnowledge();
+	player->GiveArtilleryKnowledge();
+	player->GiveAirKnowledge();
 
 	// Give the player the elementary base materials.
-	GivePlayerElementaryBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
 
 	// When rejoining, try joining at a flag. The default position may
 	// otherwise be on the wrong side of the volcano.
@@ -73,7 +72,7 @@ protected func InitializePlayer(proplist player_ref)
 	
 	// Give crew some equipment.
 	var index = 0, crew;
-	while (crew = player_ref->GetCrew(index++))
+	while (crew = player->GetCrew(index++))
 	{
 		if (index == 1)
 			crew->CreateContents(Hammer);
@@ -90,7 +89,7 @@ protected func InitializePlayer(proplist player_ref)
 		StartSequence("Intro", 0, SCENPAR_Difficulty);
 		intro_init = true;
 		// Give only the first joined player some wealth.
-		player_ref->SetWealth(75 - 25 * SCENPAR_Difficulty);
+		player->SetWealth(75 - 25 * SCENPAR_Difficulty);
 	}
 	return;
 }
@@ -350,3 +349,7 @@ global func TestGoldCount()
 	var gold_count = ObjectCount(Find_ID(Nugget));
 	return gold_count;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

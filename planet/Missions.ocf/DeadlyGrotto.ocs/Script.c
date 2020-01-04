@@ -77,3 +77,10 @@ func OnGoalsFulfilled()
 	GainScenarioAchievement("Done");
 	return false;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]],
+	Knowledge = [Flagpole, Foundry, WindGenerator, SteamEngine, Compensator, Sawmill, ChemicalLab, Elevator, Pump, ToolsWorkshop, Basement, WallKit, GoldBar, Loam, Metal, Axe, Barrel, Bucket, Dynamite, Hammer, Pickaxe, Pipe, Shovel, TeleGlove, DynamiteBox, Chest, WoodenBridge],
+	BaseMaterial = [[Clonk, 5], [Bread, 5]],
+	BaseProduction = [[Clonk, 5], [Bread, 5]]
+};

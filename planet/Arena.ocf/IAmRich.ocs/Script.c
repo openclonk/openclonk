@@ -1,4 +1,3 @@
-
 /*
 
 	I am Rich
@@ -66,7 +65,7 @@ func InitializePlayer(proplist player)
 	crew->CreateContents(Hammer);
 	crew->CreateContents(Axe);
 	
-	GivePlayerAllKnowledge(plr);
+	player->GiveAllKnowledge();
 	BaseMats(plr);
 	
 	player->DoWealth(SCENPAR_StartGold);
@@ -216,3 +215,8 @@ func BaseMats(int plr)
 		}
 	}
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]],
+	Buildings = [[Flagpole, 1]]
+};

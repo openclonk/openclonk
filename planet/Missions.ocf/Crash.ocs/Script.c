@@ -129,3 +129,7 @@ func GiveExtraPlans(int plr)
 	SetPlrKnowledge(plr, Cannon);
 	return true;
 }
+
+static const PlayerStarts = {
+	Knowledge = [Chest, Idol, Foundry, SteamEngine, ToolsWorkshop, WindGenerator, Flagpole, Sawmill, Elevator, Armory, ChemicalLab, Basement, Lorry, Pickaxe, Axe, Hammer, Shovel, Barrel, Dynamite, DynamiteBox, Loam, Bucket]
+};

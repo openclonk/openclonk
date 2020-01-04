@@ -69,3 +69,7 @@ func ShroomCaveCheck()
 	ClearScheduleCall(nil, Scenario.ShroomCaveCheck);
 	return true;
 }
+
+static const PlayerStarts = {
+	Knowledge = [ToolsWorkshop, Foundry, Flagpole, Elevator, Armory, ChemicalLab, Lorry, Pickaxe, Axe, Hammer, Shovel, Barrel, Dynamite, DynamiteBox, Loam, Bucket, Sword, Metal, GoldBar, Balloon, Boompack, GrappleBow, Pipe, Pump, PowderKeg, Ropeladder, Bow, Arrow, Club, IronBomb, Javelin, Shield, InventorsLab, Sawmill, BombArrow, FireArrow, GrenadeLauncher, Torch]
+};

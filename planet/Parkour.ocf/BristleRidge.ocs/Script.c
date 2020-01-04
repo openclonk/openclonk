@@ -59,3 +59,10 @@ protected func OnPlayerRespawn(int plr, object cp)
 	clonk->CreateContents(Shovel);
 	return;
 }
+
+protected func InitializeScenarioEnvironment()
+{
+	var inearth = [Rock, Dynamite, Firestone, Loam];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 60 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
+}

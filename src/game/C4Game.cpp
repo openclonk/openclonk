@@ -3188,10 +3188,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	if (!C4S.Head.NoInitialize && landscape_loaded)
 	{
 		Log(LoadResStr("IDS_PRC_ENVIRONMENT"));
-		InitVegetation();
-		InitInEarth();
-		InitAnimals();
-		InitEnvironment();
+		C4AulScriptEngine::Active().GameScript.Call("~InitializeScenarioEnvironment");
 		InitRules();
 		InitGoals();
 		Landscape.PostInitMap();
@@ -3569,27 +3566,6 @@ bool C4Game::InitControl()
 	return true;
 }
 
-int32_t ListExpandValids(C4IDList &rlist,
-                         C4ID *idlist, int32_t maxidlist)
-{
-	int32_t cnt, cnt2, ccount, cpos;
-	for (cpos = 0, cnt = 0; rlist.GetID(cnt); cnt++)
-	{
-		if (C4Id2Def(rlist.GetID(cnt,&ccount)))
-		{
-			for (cnt2 = 0; cnt2 < ccount; cnt2++)
-			{
-				if (cpos < maxidlist)
-				{
-					idlist[cpos] = rlist.GetID(cnt);
-					cpos++;
-				}
-			}
-		}
-	}
-	return cpos;
-}
-
 bool C4Game::PlaceInEarth(C4ID id)
 {
 	int32_t cnt, tx, ty;
@@ -3800,64 +3776,6 @@ C4Object* C4Game::PlaceAnimal(C4PropList* PropList)
 	// Create object
 	return CreateObject(PropList, nullptr, NO_OWNER, iX, iY);
 }
-
-void C4Game::InitInEarth()
-{
-	const int32_t maxvid = 100;
-	int32_t cnt, vidnum;
-	C4ID vidlist[maxvid];
-	// Amount
-	int32_t amt=(Landscape.GetWidth()*Landscape.GetHeight()/5000)*C4S.Landscape.InEarthLevel.Evaluate()/100;
-	// List all valid IDs from C4S
-	vidnum = ListExpandValids(C4S.Landscape.InEarth, vidlist, maxvid);
-	// Place
-	if (vidnum > 0)
-		for (cnt = 0; cnt < amt; cnt++)
-			PlaceInEarth(vidlist[Random(vidnum)]);
-
-}
-
-void C4Game::InitVegetation()
-{
-	const int32_t maxvid = 100;
-	int32_t cnt, vidnum;
-	C4ID vidlist[maxvid];
-	// Amount
-	int32_t amt=(Landscape.GetWidth()/50)*C4S.Landscape.VegLevel.Evaluate()/100;
-	// Get percentage vidlist from C4S
-	vidnum = ListExpandValids(C4S.Landscape.Vegetation, vidlist, maxvid);
-	// Place vegetation
-	if (vidnum > 0)
-	{
-		for (cnt = 0; cnt < amt; cnt++)
-		{
-			PlaceVegetation(C4Id2Def(vidlist[Random(vidnum)]),0, 0,Landscape.GetWidth(),Landscape.GetHeight(),-1, nullptr, nullptr);
-		}
-	}
-}
-
-void C4Game::InitAnimals()
-{
-	int32_t cnt, cnt2;
-	C4ID idAnimal; int32_t iCount;
-	// Place animals
-	for (cnt = 0; (idAnimal = C4S.Animals.FreeLife.GetID(cnt,&iCount)); cnt++)
-	{
-		for (cnt2 = 0; cnt2 < iCount; cnt2++)
-		{
-			PlaceAnimal(C4Id2Def(idAnimal));
-		}
-	}
-	// Place nests
-	for (cnt = 0; (idAnimal = C4S.Animals.EarthNest.GetID(cnt,&iCount)); cnt++)
-	{
-		for (cnt2 = 0; cnt2 < iCount; cnt2++)
-		{
-			PlaceInEarth(idAnimal);
-		}
-	}
-}
-
 
 bool C4Game::LoadScenarioComponents()
 {
@@ -4474,20 +4392,6 @@ void C4Game::InitValueOverloads()
 		if ((def = Definitions.ID2Def(overload_id)))
 		{
 			def->Value = C4S.Game.Realism.ValueOverloads.GetIDCount(overload_id);
-		}
-	}
-}
-
-void C4Game::InitEnvironment()
-{
-	// Place environment objects
-	C4ID id;
-	int32_t amount;
-	for (int32_t index = 0; (id = C4S.Environment.Objects.GetID(index, &amount)); index++)
-	{
-		for (int32_t placed = 0; placed < amount; placed++)
-		{
-			CreateObject(id, nullptr);
 		}
 	}
 }

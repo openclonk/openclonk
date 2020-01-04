@@ -43,12 +43,12 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(proplist player_ref)
+protected func InitializePlayer(proplist player)
 {
-	var plr = player_ref.ID;
+	var plr = player.ID;
 	// Harsh zoom range.
-	player_ref->SetZoomByViewRange(300, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	player_ref->SetViewLocked(true);
+	player->SetZoomByViewRange(300, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 	
 	// First player inits the base.
 	if (!first_plr_init)
@@ -59,7 +59,7 @@ protected func InitializePlayer(proplist player_ref)
 	
 	// Position and materials for the crew.
 	var crew;
-	for (var i = 0; crew = player_ref->GetCrew(i); ++i)
+	for (var i = 0; crew = player->GetCrew(i); ++i)
 	{
 		crew->SetPosition(20 + Random(32), 160 - 10);
 		crew->CreateContents(Shovel);
@@ -70,12 +70,12 @@ protected func InitializePlayer(proplist player_ref)
 	}
 	
 	// Give the player basic and pumping knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerPumpingKnowledge(plr);
-	GivePlayerSpecificKnowledge(plr, [WallKit, WindBag, TeleGlove]);
+	player->GiveBasicKnowledge();
+	player->GivePumpingKnowledge();
+	player->GiveKnowledge([WallKit, WindBag, TeleGlove]);
 	
 	// Give the player the elementary base materials.
-	GivePlayerElementaryBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)
@@ -222,3 +222,7 @@ global func TestGemCount()
 	var gem_count = ObjectCount(Find_Or(Find_ID(Ruby), Find_ID(Amethyst)));
 	return gem_count;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

@@ -128,3 +128,7 @@ public func OnGoalsFulfilled()
 	GainScenarioAccess("S2Castle");
 	return false;
 }
+
+static const PlayerStarts = {
+	Knowledge = [ToolsWorkshop, Foundry, Flagpole, Elevator, Armory, ChemicalLab, Lorry, Pickaxe, Axe, Hammer, Shovel, Barrel, Dynamite, DynamiteBox, Loam, Bucket, Sword, Metal, GoldBar, Balloon, Boompack, GrappleBow, Pipe, Pump, PowderKeg, Ropeladder, Bow, Arrow, Club, IronBomb, Javelin, Shield, InventorsLab, Sawmill, BombArrow, FireArrow, GrenadeLauncher, Torch, WoodenBridge, Basement]
+};

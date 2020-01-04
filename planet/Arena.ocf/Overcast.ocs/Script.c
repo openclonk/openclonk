@@ -357,3 +357,10 @@ global func GetRandomSpawn()
 
 func KillsToRelaunch() { return 0; }
 func RelaunchWeaponList() { return [Bow, Javelin, Blunderbuss, FireballScroll, WindScroll, TeleportScroll]; }
+
+protected func InitializeScenarioEnvironment()
+{
+	for (var i = 0; i < 30; ++i) PlaceInEarth(Firestone);
+	for (var i = 0; i < 20; ++i) PlaceInEarth(Loam);
+	for (var i = 0; i < 15; ++i) PlaceInEarth(Rock);
+}

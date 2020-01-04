@@ -161,7 +161,7 @@ public func Stop(bool no_remove)
 			var plr = GetPlayerIDByIndex(i, C4PT_User);
 			ReactivatePlayerControls(plr);
 			// Per-player sequence callback.
-			RemovePlayer(plr);
+			RemovePlayer(GetPlayer(plr));
 		}
 		Sound("UI::Ding", true);
 		started = false;

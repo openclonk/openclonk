@@ -58,3 +58,7 @@ func OnGoalsFulfilled()
 	GainScenarioAchievement("Done");
 	return false;
 }
+
+static const PlayerStarts = {
+	Knowledge = [Lorry, Catapult, Pickaxe, Axe, Shovel, Firestone, Barrel, Dynamite, Loam]
+};

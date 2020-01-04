@@ -176,3 +176,16 @@ private func JoinPlayer(int plr)
 	clonk->CreateContents(Hammer);
 	return;
 }
+
+static const PlayerStarts = {
+	Knowledge = [WoodenCabin, Foundry, SteamEngine, ToolsWorkshop, WindGenerator, CableCrossing, Pickaxe, Axe, Hammer, Shovel, DynamiteBox]
+};
+protected func InitializeScenarioEnvironment()
+{
+	var vegetation = [Mushroom];
+	for (var i = LandscapeWidth() / 50 * 100 / 100; i > 0; --i)
+		PlaceVegetation(vegetation[Random(GetLength(vegetation))], 0, 0, LandscapeWidth(), LandscapeHeight(), -1);
+	var inearth = [Rock, Firestone, Loam];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 65 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
+}

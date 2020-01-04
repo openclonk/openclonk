@@ -8,22 +8,6 @@ Definition1=Objects.ocd
 
 [Game]
 
-[Player1]
-Crew=Clonk=2
-Buildings=Flagpole=1
-
-[Player2]
-Crew=Clonk=2
-Buildings=Flagpole=1
-
-[Player3]
-Crew=Clonk=2
-Buildings=Flagpole=1
-
-[Player4]
-Crew=Clonk=2
-Buildings=Flagpole=1
-
 [Landscape]
 Sky=Clouds2
 MapWidth=100
@@ -33,4 +17,3 @@ MapHeight=75
 Climate=0
 YearSpeed=0
 Wind=0,100,-100,100
- 

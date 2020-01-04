@@ -115,3 +115,12 @@ global func FxIntSnowTimer(object target, effect)
 	CastPXS("Snow", RandomX(8, 16), 10, effect.snowpos_x, 1, RandomX(160, 200));
 	return FX_OK;
 }
+
+protected func InitializeScenarioEnvironment()
+{
+	var inearth = [Rock, Firestone, Firestone, Firestone, Loam, Loam, Loam];
+	for (var i = LandscapeWidth() * LandscapeHeight() / 5000 * 80 / 100; i > 0; --i)
+		PlaceInEarth(inearth[Random(GetLength(inearth))]);
+	for (var i = 0; i < 50; ++i) PlaceInEarth(Loam);
+	for (var i = 0; i < 20; ++i) PlaceInEarth(Firestone);
+}

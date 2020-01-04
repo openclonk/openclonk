@@ -49,16 +49,16 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(proplist player_ref)
+protected func InitializePlayer(proplist player)
 {
-	var plr = player_ref.ID;
+	var plr = player.ID;
 	// Harsh zoom range.
-	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	player_ref->SetViewLocked(true);
+	player->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = player_ref->GetCrew(index))
+	while (crew = player->GetCrew(index))
 	{
 		crew->SetPosition(g_start_x + RandomX(-12, 12), g_start_y);
 
@@ -78,20 +78,20 @@ protected func InitializePlayer(proplist player_ref)
 	}
 	
 	// Give the player basic knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerSpecificKnowledge(plr, [InventorsLab, Ropeladder, MetalBarrel, PowderKeg, GrappleBow, WallKit, Pipe, Pump, TeleGlove, WindBag]);
+	player->GiveBasicKnowledge();
+	player->GiveKnowledge([InventorsLab, Ropeladder, MetalBarrel, PowderKeg, GrappleBow, WallKit, Pipe, Pump, TeleGlove, WindBag]);
 	
 	// Give the player the elementary base materials and some tools.
-	GivePlayerElementaryBaseMaterial(plr);
-	GivePlayerToolsBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
+	player->GiveToolsBaseMaterial();
 	SetBaseMaterial(plr, Wood, 100);
 	SetBaseProduction(plr, Wood, 10);
 	SetBaseMaterial(plr, Cloth, 10);
 	SetBaseProduction(plr, Cloth, 5);
 	
 	// Ensure mimimum player wealth.
-	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - player_ref->GetWealth());
-	player_ref->DoWealth(add_wealth);
+	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - player->GetWealth());
+	player->DoWealth(add_wealth);
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)
@@ -197,3 +197,7 @@ private func InitMaterial(int amount)
 	}
 	return;
 }
+
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};

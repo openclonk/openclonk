@@ -185,3 +185,7 @@ func OnInvincibleDamage(object damaged_target)
 	}
 	return true;
 }
+
+static const PlayerStarts = {
+	Knowledge = [ToolsWorkshop, Foundry, Flagpole, Elevator, Armory, ChemicalLab, Lorry, Pickaxe, Shovel, Barrel, Dynamite, DynamiteBox, Loam, Bucket, Sword, Metal, Balloon, Boompack, GrappleBow, Pipe, Pump, PowderKeg, Ropeladder, Bow, Arrow, Club, IronBomb, Javelin, Shield, Catapult, WallKit, WoodenBridge, Basement]
+};

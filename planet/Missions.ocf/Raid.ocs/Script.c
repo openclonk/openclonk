@@ -135,3 +135,7 @@ func OnGoalsFulfilled()
 	GainScenarioAchievement("Done");
 	return true; // GameOver done by outro
 }
+
+static const PlayerStarts = {
+	Knowledge = [Foundry, ToolsWorkshop, WindGenerator, Flagpole, Sawmill, Elevator, ChemicalLab, Lorry, Pickaxe, Axe, Hammer, Shovel, Barrel, Dynamite, DynamiteBox, Loam, Bucket, GoldBar, Metal, Pipe, WallKit]
+};

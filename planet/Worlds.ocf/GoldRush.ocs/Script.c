@@ -48,12 +48,11 @@ protected func OnGoalsFulfilled()
 
 /*-- Player Initialization --*/
 
-protected func InitializePlayer(proplist player_ref)
+protected func InitializePlayer(proplist player)
 {
-	var plr = player_ref.ID;
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = player_ref->GetCrew(index))
+	while (crew = player->GetCrew(index))
 	{
 		var x = 80 + Random(40);
 		crew->SetPosition(x, FindHeight(x) - 20);
@@ -67,16 +66,16 @@ protected func InitializePlayer(proplist player_ref)
 	}
 	
 	// Harsh zoom range.
-	player_ref->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	player_ref->SetViewLocked(true);
+	player->SetZoomByViewRange(500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
+	player->SetViewLocked(true);
 	
 	// Give the player basic knowledge.
-	GivePlayerBasicKnowledge(plr);
-	GivePlayerSpecificKnowledge(plr, [Idol]);
+	player->GiveBasicKnowledge();
+	player->GiveKnowledge([Idol]);
 	
 	// Give the player the elementary base materials and some tools.
-	GivePlayerElementaryBaseMaterial(plr);
-	GivePlayerToolsBaseMaterial(plr);
+	player->GiveElementaryBaseMaterial();
+	player->GiveToolsBaseMaterial();
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)
@@ -172,3 +171,6 @@ global func TestGoldCount()
 	return gold_count;
 }
 
+static const PlayerStarts = {
+	Crew = [[Clonk, 2]]
+};
