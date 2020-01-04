@@ -67,7 +67,7 @@ func Dlg_Merchant_11(object clonk)
 	// do transaction.
 	MessageBox("$MerchantGivePlans$", clonk);
 	clonk->GetOwner()->DoWealth(-150);
-	for (var i = 0; i < GetPlayerCount(); i++) GameCall("GiveExtraPlans", GetPlayerIDByIndex(i));
+	for (var player in GetPlayers()) GameCall("GiveExtraPlans", player);
 	g_has_bought_plans = true;
 	SetDialogueProgress(2);
 	return true;

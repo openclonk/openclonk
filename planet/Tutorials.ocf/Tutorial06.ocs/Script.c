@@ -185,9 +185,9 @@ protected func InitializePlayer(proplist player_ref)
 		structure->SetOwner(plr);
 		
 	// Knowledge and base material for this round.
-	SetPlrKnowledge(plr, Compensator);
-	SetPlrKnowledge(plr, SteamEngine);
-	SetBaseMaterial(plr, Metal, 20);
+	player_ref->GiveKnowledge(Compensator);
+	player_ref->GiveKnowledge(SteamEngine);
+	player_ref->SetBaseMaterial(Metal, 20);
 	
 	// Set wealth to buy items.
 	player_ref->SetWealth(400);
@@ -374,7 +374,8 @@ global func FxTutorialFinishSteamEngineTimer(object target, proplist effect)
 {
 	if (FindObject(Find_OCF(OCF_Fullcon), Find_ID(SteamEngine), Find_Owner(effect.plr)))
 	{
-		SetPlrKnowledge(effect.plr, Airplane);
+		var player = GetPlayer(effect.plr);
+		if (player) player->GiveKnowledge(Airplane);
 		return FX_Execute_Kill;
 	}
 	return FX_OK;

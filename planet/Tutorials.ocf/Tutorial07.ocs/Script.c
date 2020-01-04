@@ -164,8 +164,8 @@ protected func InitializePlayer(proplist player_ref)
 		flag->SetOwner(plr);
 	
 	// Knowledge to construct bow and arrow.
-	SetPlrKnowledge(plr, Bow);
-	SetPlrKnowledge(plr, Arrow);
+	player_ref->GiveKnowledge(Bow);
+	player_ref->GiveKnowledge(Arrow);
 	
 	// Add an interaction to call the airship.
 	Helper_CallAirship->Create(clonk, Dialogue->FindByName("Pilot")->GetDialogueTarget(), FindObject(Find_ID(Airship)));

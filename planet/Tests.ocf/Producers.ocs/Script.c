@@ -40,7 +40,7 @@ protected func InitializePlayer(proplist player_ref)
 
 	// Some knowledge to construct a flagpole.
 	player_ref->GetCrew(0)->CreateContents(Hammer);
-	SetPlrKnowledge(plr, Flagpole);
+	player_ref->GiveKnowledge(Flagpole);
 
 	// Add test control effect.
 	var effect = AddEffect("IntTestControl", nil, 100, 2);

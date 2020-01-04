@@ -29,7 +29,9 @@ public func GetBuyableItems(int for_player)
 	// By default get the base material.
 	var i, item;
 	var items = [];
-	while (item = GetBaseMaterial(for_player, nil, i++))
+	var player = GetPlayer(for_player);
+	if (!player) return items;
+	while (item = player->GetBaseMaterial(nil, i++))
 	{
 		PushBack(items, item);
 	}
@@ -39,13 +41,15 @@ public func GetBuyableItems(int for_player)
 public func GetBuyableAmount(int for_player, id item)
 {
 	// by default use the base material.
-	return GetBaseMaterial(for_player, item);
+	var player = GetPlayer(for_player);
+	if (player) return player->GetBaseMaterial(item);
 }
 
 public func ChangeBuyableAmount(int for_player, id item, int amount)
 {
 	// By default use base engine function.
-	DoBaseMaterial(for_player, item, amount);
+	var player = GetPlayer(for_player);
+	if (player) player->DoBaseMaterial(item, amount);
 }
 
 // Returns the value of the object if sold in this base.

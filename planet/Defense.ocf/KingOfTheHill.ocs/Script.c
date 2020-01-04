@@ -49,10 +49,10 @@ protected func InitializePlayer(proplist player_ref)
 	player_ref->SetZoomByViewRange(450, nil, PLRZOOM_Direct);
 	
 	// Base material and knowledge.
-	GivePlayerBaseMaterial(plr);
+	GivePlayerBaseMaterial(player_ref);
 	var index = 0, def;
 	while (def = GetDefinition(index++))
-		SetPlrKnowledge(plr, def);
+		player_ref->GiveKnowledge(def);
 	
 	// Give base and set wealth.
 	if (!init_defenders)

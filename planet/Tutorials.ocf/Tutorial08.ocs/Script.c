@@ -195,8 +195,8 @@ protected func InitializePlayer(proplist player_ref)
 		flag->SetOwner(plr);
 	
 	// Knowledge to construct bow and arrow.
-	SetPlrKnowledge(plr, Pipe);
-	SetPlrKnowledge(plr, WallKit);
+	player_ref->GiveKnowledge(Pipe);
+	player_ref->GiveKnowledge(WallKit);
 	
 	// Standard player zoom for tutorials, player is not allowed to zoom in/out.
 	player_ref->SetViewLocked(true);

@@ -199,9 +199,9 @@ protected func InitializePlayer(proplist player_ref)
 	// Set large zoom ranges for the player.
 	player_ref->SetZoomByViewRange(1200, nil, PLRZOOM_LimitMax);
 	// Give the player knowledge for items in the inventor's lab.
-	SetPlrKnowledge(plr, WindBag);
-	SetPlrKnowledge(plr, WallKit);
-	SetPlrKnowledge(plr, Balloon);	
+	player_ref->GiveKnowledge(WindBag);
+	player_ref->GiveKnowledge(WallKit);
+	player_ref->GiveKnowledge(Balloon);
 	return;
 }
 

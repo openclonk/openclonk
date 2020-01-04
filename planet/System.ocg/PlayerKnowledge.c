@@ -116,27 +116,3 @@ static const PlayerKnowledge = new _Player
 		return RemoveArrayValue(this.Data.Knowledge ?? [], plan);
 	}
 };
-
-// Compatibility for scripts that grant a plan to every player using nil.
-global func SetPlrKnowledge(int player_id, id plan, bool remove)
-{
-	if (player_id == nil)
-	{
-		var changed = false;
-		for (var player in GetPlayers())
-			if (SetPlrKnowledge(player.ID, plan, remove)) changed = true;
-		return changed;
-	}
-	var target = GetPlayer(player_id);
-	if (!target) return false;
-	if (remove) return target->RemoveKnowledge(plan);
-	return target->GiveKnowledge(plan);
-}
-
-global func GetPlrKnowledge(int player_id, id plan, int index, int category)
-{
-	var player = GetPlayer(player_id);
-	if (!player) return false;
-	if (plan) return player->HasKnowledge(plan);
-	return player->GetKnowledge(index, category);
-}

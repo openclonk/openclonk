@@ -54,7 +54,7 @@ protected func InitializePlayer(proplist player_ref)
 	// Give all knowledge.
 	var index = 0, def;
 	while (def = GetDefinition(index++))
-		SetPlrKnowledge(plr, def);
+		player_ref->GiveKnowledge(def);
 	
 	// Add test control effect.
 	var fx = AddEffect("IntTestControl", nil, 100, 2);

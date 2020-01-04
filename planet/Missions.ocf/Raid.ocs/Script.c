@@ -81,7 +81,7 @@ func InitializePlayer(proplist player)
 	// Ensure flag has owner
 	if (g_flagpole && g_flagpole->GetOwnerID()<0) g_flagpole->SetOwner(plr);
 	// Late join stuff
-	if (g_pyrit_spoken) SetPlrKnowledge(plr, Airplane);
+	if (g_pyrit_spoken) player->GiveKnowledge(Airplane);
 	// Join intro listening or regular scenario
 	player->SetViewLocked(true);
 	JoinPlayer(plr);

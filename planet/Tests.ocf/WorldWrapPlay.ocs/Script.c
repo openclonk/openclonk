@@ -77,7 +77,7 @@ func InitializePlayer(proplist player)
 	CreateObjectAbove(Pump, pump_x, Ground(pump_x, 90), plr);
 	CreateObjectAbove(WindGenerator, 136, Ground(136, 90), plr);
 	for (var plan in [Flagpole, Pump, WindGenerator, SteamEngine, Compensator, Chest, Sawmill, ToolsWorkshop, Foundry, Basement])
-		SetPlrKnowledge(plr, plan);
+		player->GiveKnowledge(plan);
 
 	crew->CreateContents(Bow)->CreateContents(Arrow);
 	var gun = crew->CreateContents(Blunderbuss);

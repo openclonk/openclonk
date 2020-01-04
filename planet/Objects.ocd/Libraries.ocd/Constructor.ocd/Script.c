@@ -40,16 +40,18 @@ private func ShowConstructionMaterial(object clonk, object structure)
 public func GetConstructionPlans(int plr)
 {
 	var construction_plans = [];
+	var player = GetPlayer(plr);
+	if (!player) return construction_plans;
 	var construct_id, index = 0;
-	while (construct_id = GetPlrKnowledge(plr, nil, index++, C4D_Structure)) // Structures
+	while (construct_id = player->GetKnowledge(index++, C4D_Structure)) // Structures
 		if (CanBuild(construct_id))
 			construction_plans[GetLength(construction_plans)] = construct_id;
 	index = 0;
-	while (construct_id = GetPlrKnowledge(plr, nil, index++, C4D_Vehicle)) // Vehicles
+	while (construct_id = player->GetKnowledge(index++, C4D_Vehicle)) // Vehicles
 		if (CanBuild(construct_id))
 			construction_plans[GetLength(construction_plans)] = construct_id;
 	index = 0;
-	while (construct_id = GetPlrKnowledge(plr, nil, index++, C4D_Object)) // Objects
+	while (construct_id = player->GetKnowledge(index++, C4D_Object)) // Objects
 		if (CanBuild(construct_id))
 			construction_plans[GetLength(construction_plans)] = construct_id;
 	return construction_plans;

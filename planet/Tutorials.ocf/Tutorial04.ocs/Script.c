@@ -240,7 +240,7 @@ protected func InitializePlayer(proplist player_ref)
 	player_ref->SetZoomByViewRange(400, nil, PLRZOOM_Direct | PLRZOOM_Set);
 	
 	// Knowledge for the pickaxe construction.
-	SetPlrKnowledge(plr, Pickaxe);
+	player_ref->GiveKnowledge(Pickaxe);
 
 	// Create tutorial guide, add messages, show first.
 	guide = CreateObject(TutorialGuide, 0, 0, plr);

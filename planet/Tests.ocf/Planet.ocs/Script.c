@@ -59,6 +59,6 @@ func InitializePlayer(proplist player)
 
 	for (var plan in [Flagpole, Basement, Sawmill, ToolsWorkshop, Foundry, WindGenerator,
 	                  SteamEngine, Elevator, Chest, WoodenBridge, Metal, Loam, Hammer, Axe, Shovel, Pickaxe])
-		SetPlrKnowledge(plr, plan);
+		player->GiveKnowledge(plan);
 	player->SetZoomByViewRange(560, 0, PLRZOOM_Direct | PLRZOOM_Set);
 }

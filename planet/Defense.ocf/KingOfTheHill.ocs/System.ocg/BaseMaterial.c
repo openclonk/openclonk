@@ -1,6 +1,6 @@
 // Base material for the player.
 
-global func GivePlayerBaseMaterial(int plr)
+global func GivePlayerBaseMaterial(proplist player)
 {
 	var base_mats = [
 		// Clonks & health.
@@ -59,8 +59,8 @@ global func GivePlayerBaseMaterial(int plr)
 	];
 	for (var mat in base_mats)
 	{
-		DoBaseMaterial(plr, mat[0], mat[1]);
-		DoBaseProduction(plr, mat[0], mat[2]);
+		player->DoBaseMaterial(mat[0], mat[1]);
+		player->DoBaseProduction(mat[0], mat[2]);
 	}
 	return;
 }

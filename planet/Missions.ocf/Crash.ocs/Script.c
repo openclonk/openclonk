@@ -97,7 +97,7 @@ func InitializePlayer(proplist player)
 	}
 	
 	// Extra plans from merchant to newly joined players
-	if (g_has_bought_plans) GiveExtraPlans(plr);
+	if (g_has_bought_plans) GiveExtraPlans(player);
 
 	// Give clonks initial tools
 	for (var index = 0; crew = player->GetCrew(index); ++index)
@@ -121,12 +121,12 @@ func OnGoalsFulfilled()
 	return false;
 }
 
-func GiveExtraPlans(int plr)
+func GiveExtraPlans(proplist player)
 {
-	SetPlrKnowledge(plr, Pump);
-	SetPlrKnowledge(plr, Pipe);
-	SetPlrKnowledge(plr, Catapult);
-	SetPlrKnowledge(plr, Cannon);
+	player->GiveKnowledge(Pump);
+	player->GiveKnowledge(Pipe);
+	player->GiveKnowledge(Catapult);
+	player->GiveKnowledge(Cannon);
 	return true;
 }
 

@@ -2,12 +2,12 @@
 	Base Material & Production
 	Library to control the players base material and production. The initial values are read
 	from PlayerStarts and per script one can modify these by:
-     * GetBaseMaterial(int player, id material, int index, int category)
-     * SetBaseMaterial(int player, id material, int amount)
-     * DoBaseMaterial(int player, id material, int change)
-     * GetBaseProduction(int player, id material, int index, int category)
-     * SetBaseProduction(int player, id material, int amount)
-     * DoBaseProduction(int player, id material, int change)
+     * GetBaseMaterial(id material, int index, int category)
+     * SetBaseMaterial(id material, int amount)
+     * DoBaseMaterial(id material, int change)
+     * GetBaseProduction(id material, int index, int category)
+     * SetBaseProduction(id material, int amount)
+     * DoBaseProduction(id material, int change)
     Performs also two callbacks to a base of the player:
      * OnBaseMaterialChange(id material, int change);
      * OnBaseProductionChange(id material, int change);
@@ -31,12 +31,36 @@ static const BASEMATERIAL_ProductionRate = 2160;
 
 
 static const PlayerBaseMaterial = {
-	GetBaseMaterial = func (id material, int index, int category) { return Global->GetBaseMaterial(this.ID, material, index, category); },
-	SetBaseMaterial = func (id material, int amount) { return Global->SetBaseMaterial(this.ID, material, amount); },
-	DoBaseMaterial = func (id material, int change) { return Global->DoBaseMaterial(this.ID, material, change); },
-	GetBaseProduction = func (id material, int index, int category) { return Global->GetBaseProduction(this.ID, material, index, category); },
-	SetBaseProduction = func (id material, int amount) { return Global->SetBaseProduction(this.ID, material, amount); },
-	DoBaseProduction = func (id material, int change) { return Global->DoBaseProduction(this.ID, material, change); }
+	GetBaseMaterial = func (id material, int index, int category)
+	{
+		var base = Library_BaseMaterial->GetBaseMaterialManager(this);
+		if (base) return base->GetBaseMat(material, index, category);
+	},
+	SetBaseMaterial = func (id material, int amount)
+	{
+		var base = Library_BaseMaterial->GetBaseMaterialManager(this);
+		if (base) return base->SetBaseMat(material, amount);
+	},
+	DoBaseMaterial = func (id material, int change)
+	{
+		var base = Library_BaseMaterial->GetBaseMaterialManager(this);
+		if (base) return base->DoBaseMat(material, change);
+	},
+	GetBaseProduction = func (id material, int index, int category)
+	{
+		var base = Library_BaseMaterial->GetBaseMaterialManager(this);
+		if (base) return base->GetBaseProd(material, index, category);
+	},
+	SetBaseProduction = func (id material, int amount)
+	{
+		var base = Library_BaseMaterial->GetBaseMaterialManager(this);
+		if (base) return base->SetBaseProd(material, amount);
+	},
+	DoBaseProduction = func (id material, int change)
+	{
+		var base = Library_BaseMaterial->GetBaseMaterialManager(this);
+		if (base) return base->DoBaseProd(material, change);
+	}
 };
 
 protected func Definition(def type)
@@ -44,54 +68,9 @@ protected func Definition(def type)
 	AddProperties(Player, PlayerBaseMaterial);
 }
 
-/*-- Global interface --*/
-
-global func GetBaseMaterial(int player, id material, int index, int category)
-{
-	var base = Library_BaseMaterial->GetBaseMaterialManager(player);
-	if (base) 
-		return base->GetBaseMat(material, index, category);
-}
-
-global func SetBaseMaterial(int player, id material, int amount)
-{
-	var base = Library_BaseMaterial->GetBaseMaterialManager(player);
-	if (base)
-		return base->SetBaseMat(material, amount);
-}
-
-global func DoBaseMaterial(int player, id material, int change)
-{
-	var base = Library_BaseMaterial->GetBaseMaterialManager(player);
-	if (base)
-		return base->DoBaseMat(material, change);
-}
-
-global func GetBaseProduction(int player, id material, int index, int category)
-{
-	var base = Library_BaseMaterial->GetBaseMaterialManager(player);
-	if (base) 
-		return base->GetBaseProd(material, index, category);
-}
-
-global func SetBaseProduction(int player, id material, int amount)
-{
-	var base = Library_BaseMaterial->GetBaseMaterialManager(player);
-	if (base)
-		return base->SetBaseProd(material, amount);
-}
-
-global func DoBaseProduction(int player, id material, int change)
-{
-	var base = Library_BaseMaterial->GetBaseMaterialManager(player);
-	if (base) 
-		return base->DoBaseProd(material, change);
-}
-
-
 /*-- Definition Interface --*/
 
-protected func GetBaseMaterialManager(int player)
+protected func GetBaseMaterialManager(proplist player)
 {
 	var base = FindObject(Find_ID(Library_BaseMaterial), Find_AnyLayer(),  Find_Owner(player));
 	if (!base)

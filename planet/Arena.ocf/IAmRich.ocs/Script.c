@@ -66,7 +66,7 @@ func InitializePlayer(proplist player)
 	crew->CreateContents(Axe);
 	
 	player->GiveAllKnowledge();
-	BaseMats(plr);
+	BaseMats(player);
 	
 	player->DoWealth(SCENPAR_StartGold);
 	
@@ -104,7 +104,7 @@ func OnCountdownFinished()
 	g_timeover = true;
 }
 
-func BaseMats(int plr)
+func BaseMats(proplist player)
 {
 	var materials;
 	
@@ -117,8 +117,8 @@ func BaseMats(int plr)
 		
 		for (var mat in materials)
 		{
-			SetBaseMaterial(plr, mat[0], mat[1]);
-			SetBaseProduction(plr, mat[0], mat[2]);
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
 		}
 	}
 	
@@ -134,8 +134,8 @@ func BaseMats(int plr)
 		
 		for (var mat in materials)
 		{
-			SetBaseMaterial(plr, mat[0], mat[1]);
-			SetBaseProduction(plr, mat[0], mat[2]);
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
 		}
 	}
 	
@@ -159,8 +159,8 @@ func BaseMats(int plr)
 		
 		for (var mat in materials)
 		{
-			SetBaseMaterial(plr, mat[0], mat[1]);
-			SetBaseProduction(plr, mat[0], mat[2]);
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
 		}
 	}
 	
@@ -194,8 +194,8 @@ func BaseMats(int plr)
 		
 		for (var mat in materials)
 		{
-			SetBaseMaterial(plr, mat[0], mat[1]);
-			SetBaseProduction(plr, mat[0], mat[2]);
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
 		}
 	}
 	
@@ -212,8 +212,8 @@ func BaseMats(int plr)
 		
 		for (var mat in materials)
 		{
-			SetBaseMaterial(plr, mat[0], mat[1]);
-			SetBaseProduction(plr, mat[0], mat[2]);
+			player->SetBaseMaterial(mat[0], mat[1]);
+			player->SetBaseProduction(mat[0], mat[2]);
 		}
 	}
 }

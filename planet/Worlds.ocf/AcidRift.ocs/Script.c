@@ -84,10 +84,10 @@ protected func InitializePlayer(proplist player)
 	// Give the player the elementary base materials and some tools.
 	player->GiveElementaryBaseMaterial();
 	player->GiveToolsBaseMaterial();
-	SetBaseMaterial(plr, Wood, 100);
-	SetBaseProduction(plr, Wood, 10);
-	SetBaseMaterial(plr, Cloth, 10);
-	SetBaseProduction(plr, Cloth, 5);
+	player->SetBaseMaterial(Wood, 100);
+	player->SetBaseProduction(Wood, 10);
+	player->SetBaseMaterial(Cloth, 10);
+	player->SetBaseProduction(Cloth, 5);
 	
 	// Ensure mimimum player wealth.
 	var add_wealth = Max(0, 75 - 25 * SCENPAR_Difficulty - player->GetWealth());

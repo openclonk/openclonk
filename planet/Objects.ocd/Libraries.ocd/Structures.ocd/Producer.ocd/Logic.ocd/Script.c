@@ -288,17 +288,13 @@ func IsProduct(id product_id)
 */
 public func GetProducts(object for_clonk)
 {
-	var for_plr = GetOwnerID();
-	if (for_clonk)
-	{
-		for_plr = for_clonk-> GetOwnerID();
-	}
+	var player = (for_clonk ?? this)->GetOwner();
 	var products = [];
 	// Cycle through all definitions to find the ones this producer can produce.
 	var index = 0, product;
-	if (!IgnoreKnowledge() && for_plr != NO_OWNER)
+	if (!IgnoreKnowledge() && player)
 	{
-		while (product = GetPlrKnowledge(for_plr, nil, index, C4D_Object))
+		while (product = player->GetKnowledge(index, C4D_Object))
 		{
 			if (IsProduct(product))
 			{
@@ -307,7 +303,7 @@ public func GetProducts(object for_clonk)
 			index++;
 		}
 		index = 0;
-		while (product = GetPlrKnowledge(for_plr, nil, index, C4D_Vehicle))
+		while (product = player->GetKnowledge(index, C4D_Vehicle))
 		{
 			if (IsProduct(product))
 			{

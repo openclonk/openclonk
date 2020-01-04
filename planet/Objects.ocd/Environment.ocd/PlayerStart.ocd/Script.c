@@ -231,13 +231,13 @@ public func DoPlayerStart(int plr)
 	// Give wealth
 	GetPlayer(plr)->SetWealth(starting_wealth);
 	// Set base material
-	InitializeBaseMaterial(plr);
+	InitializeBaseMaterial(GetPlayer(plr));
 	// Create requested crew
 	InitializeCrew(plr);
 	// Put contents into crew
 	InitializeMaterial(plr);
 	// Give knowledge
-	InitializeKnowledge(plr);
+	InitializeKnowledge(GetPlayer(plr));
 	// Handle viewport settings
 	InitializeView(plr);
 	--is_handling_player_spawn;
@@ -335,17 +335,17 @@ private func InitializeCrew(int plr)
 	return true;
 }
 
-private func InitializeBaseMaterial(int plr)
+private func InitializeBaseMaterial(proplist player)
 {
 	// Set base material to minimum of current material and material given by this object
 	if (starting_base_material)
 	{
 		for (var entry in starting_base_material)
 		{
-			var current_num = GetBaseMaterial(plr, entry.id);
+			var current_num = player->GetBaseMaterial(entry.id);
 			if (current_num < entry.count)
 			{
-				SetBaseMaterial(plr, entry.id, entry.count);
+				player->SetBaseMaterial(entry.id, entry.count);
 			}
 		}
 	}
@@ -384,7 +384,7 @@ private func InitializeMaterial(int plr)
 	return true;
 }
 
-private func InitializeKnowledge(int plr)
+private func InitializeKnowledge(proplist player)
 {
 	var def;
 	if (!starting_knowledge) return true; // No knowledge
@@ -395,12 +395,12 @@ private func InitializeKnowledge(int plr)
 		while (def = GetDefinition(i++))
 			if (!(def->GetCategory() & (C4D_Rule | C4D_Goal | C4D_Environment)))
 				if (GetIndexOf(exceptlist, def) == -1)
-					SetPlrKnowledge(plr, def);
+					player->GiveKnowledge(def);
 	}
 	else if (starting_knowledge.Option == "idlist")
 	{
 		for (def in starting_knowledge.Data)
-			SetPlrKnowledge(plr, def);
+			player->GiveKnowledge(def);
 	}
 	else
 	{
