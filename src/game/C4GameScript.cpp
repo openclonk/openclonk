@@ -125,8 +125,8 @@ int32_t ScriptPlayerID(const C4Value &value)
 C4Value ScriptTeam(int32_t teamID)
 {
 	if (teamID <= 0) return C4VNull;
-	C4AulParSet pars(teamID);
-	return C4AulScriptEngine::Active().Call("~GetTeamByID", &pars);
+	auto *team = C4Game::Active().Teams.GetTeamByID(teamID);
+	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
 }
 
 static C4PropList *FnGetPlayer(C4PropList * _this, long player_id)
@@ -2315,6 +2315,11 @@ static long FnGetTeamConfig(C4PropList * _this, long iConfigValue)
 	return 0;
 }
 
+static C4Value FnGetTeamByID(C4PropList *, long id)
+{
+	return ScriptTeam(id);
+}
+
 static C4String *FnGetTeamName(C4PropList * _this, long iTeam)
 {
 	C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(iTeam);
@@ -2786,6 +2791,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	::AddFunc(p, "SetPreSend", FnSetPreSend, false);
 	F(GetPlayerID);
 	F(GetTeamConfig);
+	F(GetTeamByID);
 	F(GetTeamName);
 	F(GetTeamColor);
 	F(GetTeamIDByIndex);

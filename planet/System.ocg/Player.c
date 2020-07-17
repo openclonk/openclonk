@@ -179,22 +179,18 @@ global func GetPlayerIDs(int player_type, int team)
 
 // Team identities and scenario data share the lifetime of the script engine.
 // Static variables participate in the normal savegame value graph.
-static script_teams;
 static const TeamPrototype = {
 	GetColor = func () { return GetTeamColor(this.ID); },
 	GetPlayers = func (int type) { return Global->GetPlayers(type, this); }
 };
 
-global func GetTeamByID(int team_id)
+static team_data;
+
+global func GetTeamData(int team_id)
 {
-	var name = GetTeamName(team_id);
-	if (team_id <= 0 || name == nil) return nil;
-	if (!script_teams) script_teams = [];
-	if (!script_teams[team_id])
-		script_teams[team_id] = new TeamPrototype { ID = team_id, Data = {} };
-	var team = script_teams[team_id];
-	team.Name = name;
-	return team;
+	if (!team_data) team_data = [];
+	if (!team_data[team_id]) team_data[team_id] = {};
+	return team_data[team_id];
 }
 
 global func GetTeamByIndex(int index)

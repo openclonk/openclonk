@@ -468,17 +468,18 @@ namespace
 	{
 	public:
 		int32_t id{};
+		bool team{};
 	};
 }
 
-void C4ValueNumbers::ResolvePlayers(C4PropList *(*lookup)(int32_t))
+void C4ValueNumbers::ResolvePlayers(C4PropList *(*lookup)(int32_t), C4PropList *(*teamLookup)(int32_t))
 {
 	for (auto &value : LoadedValues)
 	{
 		auto *saved = dynamic_cast<SavedPlayerRef *>(value.getPropList());
 		if (!saved) continue;
 		C4Value keep_alive(value);
-		auto *player = lookup(saved->id);
+		auto *player = (saved->team ? teamLookup : lookup)(saved->id);
 		for (auto *ref : saved->Refs.ToVector())
 			if (ref != &keep_alive) ref->SetPropList(player);
 	}
@@ -495,7 +496,7 @@ void C4ValueNumbers::CompileValue(StdCompiler * pComp, C4Value * v)
 	{
 		auto *props = v->getPropList();
 		auto *prototype = props->GetPrototype();
-		cC4VID = props->GetPlayer() && !(prototype && prototype->GetPlayer()) ? 'P' : 'p';
+		cC4VID = props->IsTeam() ? 'T' : props->GetPlayer() && !(prototype && prototype->GetPlayer()) ? 'P' : 'p';
 		break;
 	}
 	case C4V_Array:    cC4VID = 'a'; break;
@@ -505,10 +506,12 @@ void C4ValueNumbers::CompileValue(StdCompiler * pComp, C4Value * v)
 	pComp->Separator(StdCompiler::SEP_START);
 	switch(cC4VID)
 	{
+	case 'T':
 	case 'P':
 		if (deserializing)
 		{
 			auto *saved = new SavedPlayerRef();
+			saved->team = cC4VID == 'T';
 			v->SetPropList(saved);
 			pComp->Value(saved->id);
 		}

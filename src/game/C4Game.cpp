@@ -681,7 +681,11 @@ bool C4Game::Init()
 	{
 		return false;
 	}
-	numbers.ResolvePlayers([](int32_t id) -> C4PropList * { return C4Game::Active().Players.Get(id); });
+	numbers.ResolvePlayers([](int32_t id) -> C4PropList * { return C4Game::Active().Players.Get(id); },
+	                       [](int32_t id) -> C4PropList * {
+		                       auto *team = C4Game::Active().Teams.GetTeamByID(id);
+		                       return team ? team->GetScriptProperties() : nullptr;
+	                       });
 	SetInitProgress(98);
 
 	// Final init
@@ -4677,7 +4681,11 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		C4Application::Instance().Viewports.EnableFoW();
 		return false;
 	}
-	numbers.ResolvePlayers([](int32_t id) -> C4PropList * { return C4Game::Active().Players.Get(id); });
+	numbers.ResolvePlayers([](int32_t id) -> C4PropList * { return C4Game::Active().Players.Get(id); },
+	                       [](int32_t id) -> C4PropList * {
+		                       auto *team = C4Game::Active().Teams.GetTeamByID(id);
+		                       return team ? team->GetScriptProperties() : nullptr;
+	                       });
 	// restore shelved proplists in case loading failed
 	C4PropListNumbered::UnshelveNumberedPropLists();
 	// set new current section
