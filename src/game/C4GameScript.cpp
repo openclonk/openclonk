@@ -1727,8 +1727,9 @@ static C4Value FnGetScenarioVal(C4PropList * _this, C4String * strEntry, C4Strin
 			iEntryNr, mkParAdapt(C4Game::Active().C4S, false));
 }
 
-static C4Value FnGetPlayerVal(C4PropList * _this, C4String * strEntry, C4String * strSection, int player_id, int iEntryNr)
+static C4Value FnGetPlayerVal(C4PropList * _this, C4String * strEntry, C4String * strSection, const C4Value &participant, int iEntryNr)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// get player
 	C4Player* pPlayer = C4Game::Active().Players.Get(player_id);
 	if (!pPlayer) return C4Value();
@@ -1742,8 +1743,9 @@ static C4Value FnGetPlayerVal(C4PropList * _this, C4String * strEntry, C4String 
 	return retval;
 }
 
-static C4Value FnGetPlayerInfoCoreVal(C4PropList * _this, C4String * strEntry, C4String * strSection, int player_id, int iEntryNr)
+static C4Value FnGetPlayerInfoCoreVal(C4PropList * _this, C4String * strEntry, C4String * strSection, const C4Value &participant, int iEntryNr)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// get player
 	C4Player* pPlayer = C4Game::Active().Players.Get(player_id);
 	if (!pPlayer) return C4Value();
@@ -2358,8 +2360,9 @@ static long FnGetTeamCount(C4PropList * _this)
 }
 
 // undocumented!
-static bool FnInitScenarioPlayer(C4PropList * _this, long player_id, long team_id)
+static bool FnInitScenarioPlayer(C4PropList * _this, const C4Value &participant, long team_id)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	C4Player *player = C4Game::Active().Players.Get(player_id);
 	if (!player) return false;
 	return player->ScenarioAndTeamInit(team_id);
