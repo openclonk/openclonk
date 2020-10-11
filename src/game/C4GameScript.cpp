@@ -1452,8 +1452,9 @@ static C4String *FnGetLeagueProgressData(C4PropList * _this, const C4Value &part
 }
 
 // undocumented!
-static bool FnTestMessageBoard(C4PropList * _this, long player_id, bool test_if_in_use)
+static bool FnTestMessageBoard(C4PropList * _this, const C4Value &participant, bool test_if_in_use)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// multi-query-MessageBoard is always available if the player is valid =)
 	// (but it won't do anything in developer mode...)
 	C4Player *player = C4Game::Active().Players.Get(player_id);
@@ -1464,8 +1465,9 @@ static bool FnTestMessageBoard(C4PropList * _this, long player_id, bool test_if_
 }
 
 // undocumented!
-static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_case, C4String *query_string, long player_id)
+static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_case, C4String *query_string, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (!obj)
 	{
 		obj = Object(_this);
@@ -1486,8 +1488,9 @@ static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_cas
 }
 
 // undocumented!
-static bool FnAbortMessageBoard(C4PropList * _this, C4Object *obj, long player_id)
+static bool FnAbortMessageBoard(C4PropList * _this, C4Object *obj, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (!obj)
 	{
 		obj = Object(_this);
