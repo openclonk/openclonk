@@ -1576,8 +1576,9 @@ static C4Object *FnCreateContents(C4Object *Obj, C4PropList * PropList, Nillable
 	return pNewObj;
 }
 
-static bool FnMakeCrewMember(C4Object *Obj, long iPlayer)
+static bool FnMakeCrewMember(C4Object *Obj, const C4Value &participant)
 {
+	auto iPlayer = ScriptPlayerID(participant);
 	if (!ValidPlr(iPlayer))
 	{
 		return false;
@@ -1596,8 +1597,9 @@ static bool FnGrabObjectInfo(C4Object *Obj, C4Object *pFrom)
 	return !!Obj->GrabInfo(pFrom);
 }
 
-static bool FnSetCrewStatus(C4Object *Obj, long iPlr, bool fInCrew)
+static bool FnSetCrewStatus(C4Object *Obj, const C4Value &participant, bool fInCrew)
 {
+	auto iPlr = ScriptPlayerID(participant);
 	// validate player
 	C4Player *pPlr = C4Game::Active().Players.Get(iPlr);
 	if (!pPlr)
