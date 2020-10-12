@@ -1713,8 +1713,9 @@ static C4String *FnGetProcedure(C4Object *Obj)
 	return pActionDef->GetPropertyStr(P_Procedure);
 }
 
-static bool FnCheckVisibility(C4Object *Obj, int plr)
+static bool FnCheckVisibility(C4Object *Obj, const C4Value &participant)
 {
+	auto plr = ScriptPlayerID(participant);
 	return Obj->IsVisible(plr, false);
 }
 
