@@ -2386,14 +2386,15 @@ static int32_t FnGetScoreboardData(C4PropList * _this, long iRowID, long iColID)
 	return C4Game::Active().Scoreboard.GetCellData(iColID, iRowID);
 }
 
-static bool FnDoScoreboardShow(C4PropList * _this, long change, long iForPlr)
+static bool FnDoScoreboardShow(C4PropList * _this, long change, const C4Value &participant)
 {
+	auto iForPlr = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	C4Player *player;
 	if (iForPlr)
 	{
 		// abort if the specified player is not local - but always return if the player exists,
 		// to ensure sync safety
-		if (!(player = C4Game::Active().Players.Get(iForPlr-1))) return false;
+		if (!(player = C4Game::Active().Players.Get(iForPlr))) return false;
 		if (!player->LocalControl) return true;
 	}
 	C4Game::Active().Scoreboard.DoDlgShow(change, false);
