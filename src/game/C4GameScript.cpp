@@ -582,8 +582,9 @@ static void FnBlastFree(C4PropList * _this, long iX, long iY, long iLevel, Nilla
 	C4Game::Active().Landscape.BlastFree(iX, iY, iLevel, caused_by_player_id, Object(_this), max_density);
 }
 
-static bool FnSoundAt(C4PropList * _this, C4String *szSound, long x, long y, Nillable<long> level, Nillable<long> at_player_id, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
+static bool FnSoundAt(C4PropList * _this, C4String *szSound, long x, long y, Nillable<long> level, const C4Value &participant, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
 {
+	auto at_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// play here?
 	if (!at_player_id.IsNil())
 	{
@@ -628,8 +629,9 @@ static bool FnSoundAt(C4PropList * _this, C4String *szSound, long x, long y, Nil
 	return true;
 }
 
-static bool FnSound(C4PropList * _this, C4String *sound, bool global, Nillable<long> level, Nillable<long> at_player_id, long loop_count, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
+static bool FnSound(C4PropList * _this, C4String *sound, bool global, Nillable<long> level, const C4Value &participant, long loop_count, long custom_falloff_distance, long pitch, C4PropList *modifier_props)
 {
+	auto at_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// play here?
 	if (!at_player_id.IsNil())
 	{
@@ -716,8 +718,9 @@ static bool FnChangeSoundModifier(C4PropList * _this, C4PropList *modifier_props
 	return true;
 }
 
-static bool FnSetGlobalSoundModifier(C4PropList * _this, C4PropList *modifier_props, Nillable<long> at_player)
+static bool FnSetGlobalSoundModifier(C4PropList * _this, C4PropList *modifier_props, const C4Value &participant)
 {
+	auto at_player = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// set modifier to be applied to all future sounds
 	if (at_player.IsNil())
 	{
@@ -765,8 +768,9 @@ static long FnMusicLevel(C4PropList * _this, long iLevel)
 	return C4Application::Instance().MusicSystem.SetGameMusicLevel(iLevel);
 }
 
-static long FnSetPlayList(C4PropList * _this, const C4Value & playlist_data, Nillable<long> at_player_id, bool force_switch, long fade_time_ms, long max_resume_time_ms)
+static long FnSetPlayList(C4PropList * _this, const C4Value & playlist_data, const C4Value &participant, bool force_switch, long fade_time_ms, long max_resume_time_ms)
 {
+	auto at_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// Safety
 	if (max_resume_time_ms < 0)
 	{
