@@ -2406,8 +2406,9 @@ static bool FnSortScoreboard(C4PropList * _this, long iByColID, bool fReverse)
 }
 
 // undocumented!
-static bool FnAddEvaluationData(C4PropList * _this, C4String *pText, long player_id)
+static bool FnAddEvaluationData(C4PropList * _this, C4String *pText, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// safety
 	if (!pText) return false;
 	if (!pText->GetCStr()) return false;
@@ -2423,8 +2424,9 @@ static void FnHideSettlementScoreInEvaluation(C4PropList * _this, bool fHide)
 	C4Game::Active().RoundResults.HideSettlementScore(fHide);
 }
 
-static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, Nillable<long> iOwner, long iOffX, long iOffY, long dwClr, C4ID idDeco, C4PropList *pSrc, long dwFlags, long iHSize)
+static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, const C4Value &participant, long iOffX, long iOffY, long dwClr, C4ID idDeco, C4PropList *pSrc, long dwFlags, long iHSize)
 {
+	auto iOwner = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	// safeties: for global messages pSrc needs to be object/definition. For object-local messages, any proplist is OK
 	if (pSrc)
 		if (!pSrc->GetDef() && !pSrc->GetObject() && !pSrc->GetPropertyPropList(P_Source) && !pObj) return false;
