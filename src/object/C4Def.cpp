@@ -40,6 +40,8 @@
 #include "object/C4Object.h"
 #include "platform/C4FileMonitor.h"
 #include "platform/C4SoundSystem.h"
+#include "player/C4Player.h"
+#include "player/C4PlayerList.h"
 #include "player/C4RankSystem.h"
 
 // Helper class to load additional resources required for meshes from
@@ -695,7 +697,7 @@ void C4Def::Draw(C4Facet &cgo, bool fSelected, uint32_t iColor, C4Object *pObj, 
 
 int32_t C4Def::GetValue(C4Object *pInBase, int32_t iBuyPlayer)
 {
-	C4Value r = Call(PSF_CalcDefValue, &C4AulParSet(pInBase, iBuyPlayer));
+	C4Value r = Call(PSF_CalcDefValue, &C4AulParSet(pInBase, C4VPropList(C4Game::Active().Players.Get(iBuyPlayer))));
 	int32_t iValue = Value;
 	if (r != C4VNull)
 		iValue = r.getInt();

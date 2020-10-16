@@ -502,7 +502,7 @@ void C4Object::AssignDeath(bool fForced)
 	// Remove from light sources
 	SetLightRange(0,0);
 	// Engine script call
-	C4AulParSet pars(iDeathCausingPlayer);
+	C4AulParSet pars(C4VPropList(C4Game::Active().Players.Get(iDeathCausingPlayer)));
 	Call(PSF_Death, &pars);
 	// Lose contents
 	while ((thing=Contents.GetObject())) thing->Exit(thing->GetX(),thing->GetY());
@@ -578,13 +578,13 @@ void C4Object::DoDamage(int32_t iChange, int32_t iCausedBy, int32_t iCause)
 	// non-living: ask effects first
 	if (pEffects && !Alive)
 	{
-		pEffects->DoDamage(iChange, iCause, iCausedBy);
+		pEffects->DoDamage(iChange, iCause, C4VPropList(C4Game::Active().Players.Get(iCausedBy)));
 		if (!iChange) return;
 	}
 	// Change value
 	Damage = std::max<int32_t>( Damage+iChange, 0 );
 	// Engine script call
-	Call(PSF_Damage,&C4AulParSet(iChange, iCause, iCausedBy));
+	Call(PSF_Damage,&C4AulParSet(iChange, iCause, C4VPropList(C4Game::Active().Players.Get(iCausedBy))));
 }
 
 void C4Object::DoEnergy(int32_t iChange, bool fExact, int32_t iCause, int32_t iCausedByPlr)
@@ -603,12 +603,12 @@ void C4Object::DoEnergy(int32_t iChange, bool fExact, int32_t iCause, int32_t iC
 	if (iChange < 0) UpdatLastEnergyLossCause(iCausedByPlr);
 	// Living things: ask effects for change first
 	if (pEffects && Alive)
-		pEffects->DoDamage(iChange, iCause, iCausedByPlr);
+		pEffects->DoDamage(iChange, iCause, C4VPropList(C4Game::Active().Players.Get(iCausedByPlr)));
 	// Do change
 	iChange = Clamp<int32_t>(iChange, -Energy, GetPropertyInt(P_MaxEnergy) - Energy);
 	Energy += iChange;
 	// call to object
-	Call(PSF_EnergyChange,&C4AulParSet(iChange, iCause, iCausedByPlr));
+	Call(PSF_EnergyChange,&C4AulParSet(iChange, iCause, C4VPropList(C4Game::Active().Players.Get(iCausedByPlr))));
 	// Alive and energy reduced to zero: death
 	if (Alive) if (Energy==0) if (!fWasZero) AssignDeath(false);
 }
@@ -795,7 +795,7 @@ void C4Object::SetName(const char * NewName)
 
 int32_t C4Object::GetValue(C4Object *pInBase, int32_t iForPlayer)
 {
-	C4Value r = Call(PSF_CalcValue, &C4AulParSet(pInBase, iForPlayer));
+	C4Value r = Call(PSF_CalcValue, &C4AulParSet(pInBase, C4VPropList(C4Game::Active().Players.Get(iForPlayer))));
 	int32_t iValue;
 	if (r != C4VNull)
 		iValue = r.getInt();

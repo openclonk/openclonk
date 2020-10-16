@@ -419,17 +419,13 @@ static C4Value FnGetCrewExtraData(C4Object *Obj, C4String * DataName)
 	return pInfo->ExtraData[ival];
 }
 
-static void FnDoEnergy(C4Object *Obj, long iChange, bool fExact, Nillable<long> iEngType, Nillable<long> iCausedBy)
+static void FnDoEnergy(C4Object *Obj, long iChange, bool fExact, Nillable<long> iEngType, const C4Value &causedBy)
 {
 	if (iEngType.IsNil())
 	{
 		iEngType = C4FxCall_EngScript;
 	}
-	if (iCausedBy.IsNil())
-	{
-		iCausedBy = NO_OWNER;
-	}
-	Obj->DoEnergy(iChange, fExact, iEngType, iCausedBy);
+	Obj->DoEnergy(iChange, fExact, iEngType, ScriptPlayerID(causedBy));
 }
 
 static void FnDoBreath(C4Object *Obj, long iChange)
@@ -437,17 +433,13 @@ static void FnDoBreath(C4Object *Obj, long iChange)
 	Obj->DoBreath(iChange);
 }
 
-static void FnDoDamage(C4Object *Obj, long iChange, Nillable<long> iDmgType, Nillable<long> iCausedBy)
+static void FnDoDamage(C4Object *Obj, long iChange, Nillable<long> iDmgType, const C4Value &causedBy)
 {
 	if (iDmgType.IsNil())
 	{
 		iDmgType = C4FxCall_DmgScript;
 	}
-	if (iCausedBy.IsNil())
-	{
-		iCausedBy = NO_OWNER;
-	}
-	Obj->DoDamage(iChange, iCausedBy, iDmgType);
+	Obj->DoDamage(iChange, ScriptPlayerID(causedBy), iDmgType);
 }
 
 static void FnSetEntrance(C4Object *Obj, bool e_status)
@@ -1032,8 +1024,9 @@ static long FnGetDamage(C4Object *Obj)
 	return Obj->Damage;
 }
 
-static long FnGetValue(C4PropList * _this, C4Object *pInBase, long iForPlayer)
+static long FnGetValue(C4PropList * _this, C4Object *pInBase, const C4Value &player)
 {
+	const auto iForPlayer = ScriptPlayerID(player);
 	if (!Object(_this))
 	{
 		if (!_this || !_this->GetDef())

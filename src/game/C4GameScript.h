@@ -62,10 +62,10 @@ bool C4ValueToMatrix(const C4ValueArray& array, StdMeshMatrix* matrix);
 #define PSF_Departure           "~Departure" // pContainer
 #define PSF_Purchase            "~Purchase" // iPlayer, pBuyObj
 #define PSF_Sale                "~Sale" // iPlayer
-#define PSF_Damage              "~Damage" // iChange, iCausedBy
+#define PSF_Damage              "~Damage" // change, cause, player
 #define PSF_Incineration        "~Incineration" // iCausedBy
 #define PSF_IncinerationEx      "~IncinerationEx" // iCausedBy
-#define PSF_Death               "~Death" // iCausedBy
+#define PSF_Death               "~Death" // player
 #define PSF_ActivateEntrance    "~ActivateEntrance" // pByObject
 #define PSF_LiftTop             "~LiftTop"
 #define PSF_Contact             "~Contact%s"
@@ -79,8 +79,8 @@ bool C4ValueToMatrix(const C4ValueArray& array, StdMeshMatrix* matrix);
 #define PSF_OnLineChange        "~OnLineChange" // current_length
 #define PSF_ControlTransfer     "~ControlTransfer" // C4Object* pObj, int iTx, int iTy
 #define PSF_OnSynchronized       "~OnSynchronized"
-#define PSF_CalcValue           "~CalcValue" // C4Object *pInBase, int iForPlayer
-#define PSF_CalcDefValue        "~CalcDefValue" // C4Object *pInBase, int iForPlayer
+#define PSF_CalcValue           "~CalcValue" // C4Object *pInBase, player
+#define PSF_CalcDefValue        "~CalcDefValue" // C4Object *pInBase, player
 #define PSF_InputCallback       "InputCallback" // const char *szText
 #define PSF_MenuQueryCancel     "~MenuQueryCancel" // int iSelection
 #define PSF_IsFulfilled         "~IsFulfilled" // int for_plr
@@ -141,7 +141,7 @@ bool C4ValueToMatrix(const C4ValueArray& array, StdMeshMatrix* matrix);
 #define PSF_MenuSelection            "~OnMenuSelection" // int iItemIndex, C4Object *pMenuObject
 #define PSF_OnActionJump             "~OnActionJump" // int iXDir100, iYDir100
 #define PSF_OnOwnerChanged           "~OnOwnerChanged" // iNewOwner, iOldOwner
-#define PSF_EnergyChange             "~OnEnergyChange" // int iChange, int iCause, int iCausedByPlayer
+#define PSF_EnergyChange             "~OnEnergyChange" // change, cause, player
 #define PSF_BreathChange             "~OnBreathChange" // int iChange
 #define PSF_OnHostilityChange        "~OnHostilityChange" // int iPlr1, int iPlr2, bool fNewHostility, bool fOldHostility
 #define PSF_OnTeamSwitch             "~OnTeamSwitch" // int iPlr1, int idNewTeam, int idOldTeam
