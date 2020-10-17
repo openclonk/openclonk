@@ -717,7 +717,7 @@ void C4ControlPlayerAction::Execute() const
 		// Notify scripts about player control selection
 		const char *callback_name = PSF_InitializePlayerControl;
 		
-		C4AulParSet pars(source_player->ID);
+		C4AulParSet pars(C4VPropList(source_player));
 		// If the player is using a control set, its name is stored in param_str
 		if (param_str)
 		{

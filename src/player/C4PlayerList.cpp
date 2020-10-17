@@ -216,7 +216,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 
 	// inform script
 	if (!fNoCalls)
-		C4Game::Active().GRBroadcast(PSF_RemovePlayer, &C4AulParSet(pPlr->ID, pPlr->Team));
+		C4Game::Active().GRBroadcast(PSF_RemovePlayer, &C4AulParSet(C4VPropList(pPlr), ScriptTeam(pPlr->Team)));
 
 	// Transfer ownership of other objects to team members
 	if (!fNoCalls) pPlr->NotifyOwnedObjects();

@@ -113,6 +113,22 @@ static long FnGetGravity(C4PropList * _this)
 	return fixtoi(C4Game::Active().Landscape.GetGravity() * 100);
 }
 
+int32_t ScriptPlayerID(const C4Value &value)
+{
+	if (value.GetType() == C4V_Nil) return NO_OWNER;
+	if (value.GetType() == C4V_Int) return value.getInt();
+	if (auto *props = value.getPropList())
+		if (auto *player = props->GetPlayer()) return player->ID;
+	throw C4AulExecError("Expected a player or player ID");
+}
+
+C4Value ScriptTeam(int32_t teamID)
+{
+	if (teamID <= 0) return C4VNull;
+	C4AulParSet pars(teamID);
+	return C4AulScriptEngine::Active().Call("~GetTeamByID", &pars);
+}
+
 static C4PropList *FnGetPlayer(C4PropList * _this, long player_nr)
 {
 	return C4Game::Active().Players.Get(player_nr);
@@ -144,9 +160,9 @@ static Nillable<long> FnGetY(C4PropList * _this, long precision)
 	return fixtoi(Object(_this)->GetFixedY(), precision);
 }
 
-long GetValidOwner(C4PropList * _this, Nillable<long> owner)
+long GetValidOwner(C4PropList * _this, const C4Value &owner)
 {
-	if (owner.IsNil())
+	if (owner.GetType() == C4V_Nil)
 	{
 		if (Object(_this))
 		{
@@ -157,7 +173,7 @@ long GetValidOwner(C4PropList * _this, Nillable<long> owner)
 			return NO_OWNER;
 		}
 	}
-	return owner;
+	return ScriptPlayerID(owner);
 }
 
 void AssignController(C4PropList * _this, C4Object * obj)
@@ -169,7 +185,7 @@ void AssignController(C4PropList * _this, C4Object * obj)
 	}
 }
 
-static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
+static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, long x, long y, const C4Value &owner)
 {
 	MakeAbsCoordinates(_this, x, y);
 	long set_owner = GetValidOwner(_this, owner);
@@ -182,7 +198,7 @@ static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, 
 	return obj;
 }
 
-static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
+static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long x, long y, const C4Value &owner)
 {
 	MakeAbsCoordinates(_this, x, y);
 	long set_owner = GetValidOwner(_this, owner);
@@ -197,7 +213,7 @@ static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long 
 
 
 static C4Object *FnCreateConstruction(C4PropList * _this,
-                                      C4PropList * PropList, long x, long y, Nillable<long> owner,
+                                      C4PropList * PropList, long x, long y, const C4Value &owner,
                                       long completion, bool adjust_terrain, bool check_site)
 {
 	// Make sure parameters are valid
@@ -1186,7 +1202,7 @@ static long FnGetPlayerCount(C4PropList * _this, long type)
 	}
 }
 
-static long FnGetPlayerByIndex(C4PropList * _this, long index, long type)
+static C4PropList *FnGetPlayerByIndex(C4PropList * _this, long index, long type)
 {
 	C4Player *player;
 	if (type)
@@ -1197,8 +1213,13 @@ static long FnGetPlayerByIndex(C4PropList * _this, long index, long type)
 	{
 		player = C4Game::Active().Players.GetByIndex(index);
 	}
-	if (!player) return NO_OWNER;
-	return player->ID;
+	return player;
+}
+
+static long FnGetPlayerIDByIndex(C4PropList *context, long index, long type)
+{
+	auto *props = FnGetPlayerByIndex(context, index, type);
+	return props ? props->GetPlayer()->ID : NO_OWNER;
 }
 
 // undocumented!
@@ -2407,7 +2428,7 @@ static long FnGetTeamColor(C4PropList * _this, long iTeam)
 	return pTeam ? pTeam->GetColor() : 0u;
 }
 
-static long FnGetTeamByIndex(C4PropList * _this, long iIndex)
+static long FnGetTeamIDByIndex(C4PropList * _this, long iIndex)
 {
 	C4Team *pTeam = C4Game::Active().Teams.GetTeamByIndex(iIndex);
 	return pTeam ? pTeam->GetID() : 0;
@@ -2779,6 +2800,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GameOver);
 	F(GetPlayerCount);
 	F(GetPlayerByIndex);
+	F(GetPlayerIDByIndex);
 	F(GetLeagueScore);
 	F(SetLeaguePerformance);
 	F(SetLeagueProgressData);
@@ -2868,7 +2890,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetTeamConfig);
 	F(GetTeamName);
 	F(GetTeamColor);
-	F(GetTeamByIndex);
+	F(GetTeamIDByIndex);
 	F(GetTeamCount);
 	::AddFunc(p, "InitScenarioPlayer", FnInitScenarioPlayer, false);
 	F(SetScoreboardData);

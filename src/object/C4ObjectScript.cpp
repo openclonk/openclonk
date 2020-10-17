@@ -548,8 +548,9 @@ static void FnSetAlive(C4Object *Obj, bool nalv)
 	Obj->SetAlive(nalv);
 }
 
-static bool FnSetOwner(C4Object *Obj, long iOwner)
+static bool FnSetOwner(C4Object *Obj, const C4Value &value)
 {
+	const auto iOwner = ScriptPlayerID(value);
 	// Set owner
 	return !!Obj->SetOwner(iOwner);
 }
@@ -946,18 +947,29 @@ static bool FnGetAlive(C4Object *Obj)
 	return Obj->GetAlive();
 }
 
+static long FnGetOwnerID(C4Object *Obj)
+{
+	return Obj->Owner;
+}
+
 static C4PropList *FnGetOwner(C4Object *Obj)
 {
-	return ::Players.Get(Obj->Owner);
+	return C4Game::Active().Players.Get(Obj->Owner);
+}
+
+static long FnGetControllerID(C4Object *Obj)
+{
+	return Obj->Controller;
 }
 
 static C4PropList *FnGetController(C4Object *Obj)
 {
-	return ::Players.Get(Obj->Controller);
+	return C4Game::Active().Players.Get(Obj->Controller);
 }
 
-static bool FnSetController(C4Object *Obj, long iNewController)
+static bool FnSetController(C4Object *Obj, const C4Value &value)
 {
+	const auto iNewController = ScriptPlayerID(value);
 	// validate player
 	if (iNewController != NO_OWNER && !ValidPlr(iNewController))
 	{
@@ -968,13 +980,19 @@ static bool FnSetController(C4Object *Obj, long iNewController)
 	return true;
 }
 
-static C4PropList *FnGetKiller(C4Object *Obj)
+static long FnGetKillerID(C4Object *Obj)
 {
-	return ::Players.Get(Obj->LastEnergyLossCausePlayer);
+	return Obj->LastEnergyLossCausePlayer;
 }
 
-static bool FnSetKiller(C4Object *Obj, long iNewKiller)
+static C4PropList *FnGetKiller(C4Object *Obj)
 {
+	return C4Game::Active().Players.Get(Obj->LastEnergyLossCausePlayer);
+}
+
+static bool FnSetKiller(C4Object *Obj, const C4Value &value)
+{
+	const auto iNewKiller = ScriptPlayerID(value);
 	// Validate player
 	if (iNewKiller != NO_OWNER && !ValidPlr(iNewKiller))
 	{
@@ -3396,6 +3414,7 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetAction);
 	F(GetActTime);
 	F(GetOwner);
+	F(GetOwnerID);
 	F(GetMass);
 	F(GetBreath);
 	F(GetMenu);
@@ -3408,9 +3427,11 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(RemoveVertex);
 	::AddFunc(p, "SetContactDensity", FnSetContactDensity, false);
 	F(GetController);
+	F(GetControllerID);
 	F(SetController);
 	F(SetName);
 	F(GetKiller);
+	F(GetKillerID);
 	F(SetKiller);
 	F(GetPhase);
 	F(SetPhase);

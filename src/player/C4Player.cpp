@@ -374,14 +374,14 @@ bool C4Player::Init(int32_t iAtClient, const char *szAtClientName,
 			C4Def *pDefCallback;
 			if (idCallback && (pDefCallback = C4Id2Def(idCallback)))
 			{
-				pDefCallback->Call(PSF_InitializeScriptPlayer, &C4AulParSet(ID, Team));
+				pDefCallback->Call(PSF_InitializeScriptPlayer, &C4AulParSet(C4VPropList(this), ScriptTeam(Team)));
 			}
 		}
 		else
 		{
 			// player preinit: In case a team needs to be chosen first, no InitializePlayer-broadcast is done
 			// this callback shall give scripters a chance to do stuff like starting an intro or enabling FoW, which might need to be done
-			C4Game::Active().GRBroadcast(PSF_PreInitializePlayer, &C4AulParSet(ID));
+			C4Game::Active().GRBroadcast(PSF_PreInitializePlayer, &C4AulParSet(C4VPropList(this)));
 			// direct init
 			if (Status != PS_TeamSelection) if (!ScenarioInit()) return false;
 		}
@@ -739,11 +739,11 @@ bool C4Player::ScenarioInit()
 	if (Team) SetTeamHostility();
 
 	// Scenario script initialization
-	C4Game::Active().GRBroadcast(PSF_InitializePlayer, &C4AulParSet(ID,
+	C4Game::Active().GRBroadcast(PSF_InitializePlayer, &C4AulParSet(C4VPropList(this),
 	                        ptx,
 	                        pty,
 	                        FirstBase,
-	                        Team,
+	                        ScriptTeam(Team),
 	                        C4Id2Def(GetInfo()->GetScriptPlayerExtraID())));
 	return true;
 }

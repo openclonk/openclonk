@@ -141,7 +141,7 @@ static C4Object *FnGetHiRank(C4Player *player)
 	return player->GetHiRankActiveCrew();
 }
 
-static long FnGetTeam(C4Player *player)
+static long FnGetTeamID(C4Player *player)
 {
 	// search team containing this player
 	C4Team *pTeam = C4Game::Active().Teams.GetTeamByPlayerID(player->ID);
@@ -255,7 +255,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	// ask script if it's allowed
 	if (!no_calls)
 	{
-		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(player->ID, idNewTeam), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(C4VPropList(player), ScriptTeam(idNewTeam)), true, true))
 			return false;
 	}
 	// exit previous team
@@ -286,7 +286,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	    // update hositlities if this is not a "silent" change
 		player->SetTeamHostility();
 	    // do callback to reflect change in scenario
-		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(player->ID, idNewTeam, idOldTeam), true);
+		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(C4VPropList(player), ScriptTeam(idNewTeam), ScriptTeam(idOldTeam)), true);
 	}
 	return true;
 }
@@ -335,7 +335,7 @@ void C4PlayerScript::RegisterWithEngine(C4AulScriptEngine *engine)
 	F(GetCrewMembers);
 	F(GetExtraData);
 	F(GetHiRank);
-	F(GetTeam);
+	F(GetTeamID);
 	F(GetViewCursor);
 	F(GetViewMode);
 	F(GetViewTarget);

@@ -23,6 +23,8 @@
 #include "script/C4Value.h"
 
 // add functions to engine
+int32_t ScriptPlayerID(const C4Value &value);
+C4Value ScriptTeam(int32_t teamID);
 void InitGameFunctionMap(C4AulScriptEngine *pEngine);
 void InitObjectFunctionMap(C4AulScriptEngine *pEngine);
 
