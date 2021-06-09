@@ -1129,8 +1129,9 @@ static long FnGetPlayerIDByIndex(C4PropList *context, long index, long type)
 }
 
 // undocumented!
-static bool FnSetLeaguePerformance(C4PropList * _this, long iScore, long player_id)
+static bool FnSetLeaguePerformance(C4PropList * _this, long iScore, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (!C4Game::Active().Parameters.isLeague())
 	{
 		return false;
@@ -1401,8 +1402,9 @@ static C4String *FnGetLeague(C4PropList * _this, long idx)
 	return String(std::string(*league).c_str());
 }
 
-static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
+static int32_t FnGetLeagueScore(C4PropList * _this, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	// security
 	if (player_id < 1)
 	{
@@ -1418,8 +1420,9 @@ static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
 	return info->getLeagueScore();
 }
 
-static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, long player_id)
+static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (C4Game::Active().Parameters.League.empty() || !player_id)
 	{
 		return false;
@@ -1433,8 +1436,9 @@ static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, long
 	return true;
 }
 
-static C4String *FnGetLeagueProgressData(C4PropList * _this, long player_id)
+static C4String *FnGetLeagueProgressData(C4PropList * _this, const C4Value &participant)
 {
+	auto player_id = participant.GetType() == C4V_Nil ? 0 : ScriptPlayerID(participant);
 	if (C4Game::Active().Parameters.League.empty())
 	{
 		return nullptr;
