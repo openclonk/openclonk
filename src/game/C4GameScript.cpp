@@ -96,8 +96,9 @@ C4Effect ** FnGetEffectsFor(C4PropList * target)
 }
 
 // undocumented!
-static bool FnIncinerateLandscape(C4PropList * _this, long x, long y, long caused_by_plr)
+static bool FnIncinerateLandscape(C4PropList * _this, long x, long y, const C4Value &participant)
 {
+	auto caused_by_plr = ScriptPlayerID(participant);
 	MakeAbsCoordinates(_this, x, y);
 	return !!C4Game::Active().Landscape.Incinerate(x, y, caused_by_plr);
 }
@@ -568,8 +569,9 @@ static long FnExtractMaterialAmount(C4PropList * _this, long x, long y, long mat
 	return extracted;
 }
 
-static void FnBlastFree(C4PropList * _this, long iX, long iY, long iLevel, Nillable<long> caused_by_player_id, Nillable<long> max_density)
+static void FnBlastFree(C4PropList * _this, long iX, long iY, long iLevel, const C4Value &participant, Nillable<long> max_density)
 {
+	auto caused_by_player_id = participant.GetType() == C4V_Nil ? Nillable<long>() : Nillable<long>(ScriptPlayerID(participant));
 	if (caused_by_player_id.IsNil() && Object(_this))
 	{
 		caused_by_player_id = Object(_this)->Controller;
