@@ -70,19 +70,18 @@ global func GetObjActionTarget1() { return GetObjectVal("ActionTarget1", nil); }
 global func GetObjActionTarget2() { return GetObjectVal("ActionTarget2", nil); }
 global func GetObjPlrViewRange() { return GetObjectVal("PlrViewRange", nil); }
 
-// GetPlayerVal
-global func GetPlrClientNr(int plr)   { return GetPlayerVal("AtClient", nil, plr); }
-global func GetPlrClientName(int plr) { return GetPlayerVal("AtClientName", nil, plr); }
-//global func GetPlrColor(int plr)      { return GetPlayerVal("ColorDw", 0, plr); } - use GetPlayerColor
-global func GetPlrViewX(int plr)      { return GetPlayerVal("ViewX", nil, plr); } //(!)
-global func GetPlrViewY(int plr)      { return GetPlayerVal("ViewY", nil, plr); } //(!)
-global func GetPlrFogOfWar(int plr)   { return GetPlayerVal("FogOfWar", nil, plr); } //(!)
-global func GetPlrWealth(int plr)     { return GetPlayerVal("Wealth", nil, plr); }
-global func GetPlrPoints(int plr)     { return GetPlayerVal("Points", nil, plr); }
-global func GetPlrValue(int plr)      { return GetPlayerVal("Value", nil, plr); }
-global func GetPlrInitialValue(int plr) { return GetPlayerVal("InitialValue", nil, plr); }
-global func GetPlrValueGain(int plr)  { return GetPlayerVal("ValueGain", nil, plr); }
-global func GetPlrObjectsOwned(int plr) { return GetPlayerVal("GetPlrObjectsOwned", nil, plr); }
+// GetPlayerVal and GetPlayerInfoCoreVal accept a player or its round ID.
+global func GetPlrClientNr(player)   { return GetPlayerVal("AtClient", nil, player); }
+global func GetPlrClientName(player) { return GetPlayerVal("AtClientName", nil, player); }
+global func GetPlrViewX(player)      { return GetPlayerVal("ViewX", nil, player); } //(!)
+global func GetPlrViewY(player)      { return GetPlayerVal("ViewY", nil, player); } //(!)
+global func GetPlrFogOfWar(player)   { return GetPlayerVal("FogOfWar", nil, player); } //(!)
+global func GetPlrWealth(player)     { return GetPlayer(player) && GetPlayer(player)->GetWealth(); }
+global func GetPlrPoints(player)     { return GetPlayerVal("Points", nil, player); }
+global func GetPlrValue(player)      { return GetPlayerVal("Value", nil, player); }
+global func GetPlrInitialValue(player) { return GetPlayerVal("InitialValue", nil, player); }
+global func GetPlrValueGain(player)  { return GetPlayerVal("ValueGain", nil, player); }
+global func GetPlrObjectsOwned(player) { return GetPlayerVal("ObjectsOwned", nil, player); }
 
 // GetScenarioVal
 global func GetScenTitle()     { return GetScenarioVal("Title", "Head"); } //(!)
@@ -120,24 +119,24 @@ global func GetObjCoreTotalPlayingTime() { return GetObjectInfoCoreVal("TotalPla
 global func GetAge()              { return GetObjectInfoCoreVal("Age", "ObjectInfo"); }
 
 // GetPlayerInfoCoreVal
-global func GetPlrCoreName(int plr)      { return GetPlayerInfoCoreVal("Name", "Player", plr); }
-global func GetPlrCoreComment(int plr)   { return GetPlayerInfoCoreVal("Comment", "Player", plr); }
-global func GetPlrCoreRank(int plr)      { return GetPlayerInfoCoreVal("Rank", "Player", plr); }
-global func GetPlrCoreRankName(int plr)  { return GetPlayerInfoCoreVal("RankName", "Player", plr); }
-global func GetPlrCoreScore(int plr)     { return GetPlayerInfoCoreVal("Score", "Player", plr); }
-global func GetPlrCoreRounds(int plr)    { return GetPlayerInfoCoreVal("Rounds", "Player", plr); }
-global func GetPlrCoreRoundsLost(int plr) { return GetPlayerInfoCoreVal("RoundsLost", "Player", plr); }
-global func GetPlrCoreTotalPlayingTime(int plr) { return GetPlayerInfoCoreVal("TotalPlayingTime", "Player", plr); }
-global func GetPlrCoreColor(int plr)     { return GetPlayerInfoCoreVal("Color", "Preferences", plr); }
-global func GetPlrCoreControl(int plr)   { return GetPlayerInfoCoreVal("Control", "Preferences", plr); }
-global func GetPlrCorePosition(int plr)  { return GetPlayerInfoCoreVal("Position", "Preferences", plr); }
-global func GetPlrCoreJumpAndRunControl(int plr)    { return GetPlayerInfoCoreVal("AutoStopControl", "Preferences", plr); }
-global func GetPlrLRTitle(int plr)       { return GetPlayerInfoCoreVal("Title", "LastRound", plr); }
-global func GetPlrLRDate(int plr)        { return GetPlayerInfoCoreVal("Date", "LastRound", plr); }
-global func GetPlrLRDuration(int plr)    { return GetPlayerInfoCoreVal("Duration", "LastRound", plr); }
-global func GetPlrLRWon(int plr)         { return GetPlayerInfoCoreVal("Won", "LastRound", plr); }
-global func GetPlrLRScore(int plr)       { return GetPlayerInfoCoreVal("Score", "LastRound", plr); }
-global func GetPlrLRFinalScore(int plr)  { return GetPlayerInfoCoreVal("FinalScore", "LastRound", plr); }
-global func GetPlrLRTotalScore(int plr)  { return GetPlayerInfoCoreVal("TotalScore", "LastRound", plr); }
-global func GetPlrLRBonus(int plr)       { return GetPlayerInfoCoreVal("Bonus", "LastRound", plr); }
-global func GetPlrLRLevel(int plr)       { return GetPlayerInfoCoreVal("Level", "LastRound", plr); }
+global func GetPlrCoreName(player)      { return GetPlayerInfoCoreVal("Name", "Player", player); }
+global func GetPlrCoreComment(player)   { return GetPlayerInfoCoreVal("Comment", "Player", player); }
+global func GetPlrCoreRank(player)      { return GetPlayerInfoCoreVal("Rank", "Player", player); }
+global func GetPlrCoreRankName(player)  { return GetPlayerInfoCoreVal("RankName", "Player", player); }
+global func GetPlrCoreScore(player)     { return GetPlayerInfoCoreVal("Score", "Player", player); }
+global func GetPlrCoreRounds(player)    { return GetPlayerInfoCoreVal("Rounds", "Player", player); }
+global func GetPlrCoreRoundsLost(player) { return GetPlayerInfoCoreVal("RoundsLost", "Player", player); }
+global func GetPlrCoreTotalPlayingTime(player) { return GetPlayerInfoCoreVal("TotalPlayingTime", "Player", player); }
+global func GetPlrCoreColor(player)     { return GetPlayerInfoCoreVal("Color", "Preferences", player); }
+global func GetPlrCoreControl(player)   { return GetPlayerInfoCoreVal("Control", "Preferences", player); }
+global func GetPlrCorePosition(player)  { return GetPlayerInfoCoreVal("Position", "Preferences", player); }
+global func GetPlrCoreJumpAndRunControl(player)    { return GetPlayerInfoCoreVal("AutoStopControl", "Preferences", player); }
+global func GetPlrLRTitle(player)       { return GetPlayerInfoCoreVal("Title", "LastRound", player); }
+global func GetPlrLRDate(player)        { return GetPlayerInfoCoreVal("Date", "LastRound", player); }
+global func GetPlrLRDuration(player)    { return GetPlayerInfoCoreVal("Duration", "LastRound", player); }
+global func GetPlrLRWon(player)         { return GetPlayerInfoCoreVal("Won", "LastRound", player); }
+global func GetPlrLRScore(player)       { return GetPlayerInfoCoreVal("Score", "LastRound", player); }
+global func GetPlrLRFinalScore(player)  { return GetPlayerInfoCoreVal("FinalScore", "LastRound", player); }
+global func GetPlrLRTotalScore(player)  { return GetPlayerInfoCoreVal("TotalScore", "LastRound", player); }
+global func GetPlrLRBonus(player)       { return GetPlayerInfoCoreVal("Bonus", "LastRound", player); }
+global func GetPlrLRLevel(player)       { return GetPlayerInfoCoreVal("Level", "LastRound", player); }

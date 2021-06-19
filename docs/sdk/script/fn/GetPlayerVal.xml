@@ -24,7 +24,7 @@
         <param>
           <type>proplist</type>
           <name>player</name>
-          <desc>Number of the player of which you want to retrieve an entry.</desc>
+          <desc>Player or round ID whose data to read.</desc>
           <optional />
         </param>
         <param>
@@ -40,7 +40,7 @@
     <remark>Most useful applications for entry are already implemented in System.ocg/GetXVal.c.</remark>
     <examples>
       <example>
-        <code><funclink>Log</funclink>(&quot;Player %d has %d objects!&quot;, player, GetPlrObjectsOwned(player));</code>
+        <code><funclink>Log</funclink>(&quot;Player %d has %d objects!&quot;, player.ID, GetPlrObjectsOwned(player));</code>
         <text>Writes the number of objects owned by this player into the log file.</text>
       </example>
     </examples>
