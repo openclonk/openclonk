@@ -5,7 +5,7 @@
 	@author timi, Maikel, Joern, Zapper, Randrian
 */
 
-static const Player = new _Player
+static const Player = new PlayerKnowledge
 {
 	// _Player contains all the scripting functions for players
 	// Player is the prototype for all players and can be expanded
