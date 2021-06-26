@@ -33,7 +33,6 @@ const int32_t C4PVM_Cursor    = 0,
               C4PVM_Target    = 1,
               C4PVM_Scrolling = 2;
 
-const int32_t C4P_Number_None = -5;
 
 const int32_t C4MaxPlayer = 5000; // ought to be enough for everybody (used to catch invalid player counts)
 const int32_t C4MaxClient = 5000; // ought to be enough for everybody (used to catch invalid client counts)
@@ -84,7 +83,6 @@ public:
 	int32_t Eliminated;
 	int32_t Surrendered;
 	bool Evaluated;
-	int32_t Number;
 	int32_t ID; // unique player ID
 	int32_t Team; // team ID - may be 0 for no teams
 	uint32_t ColorDw;
@@ -173,7 +171,7 @@ public:
 	void AdjustCursorCommand();
 
 	bool DoScore(int32_t iChange);
-	bool Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
+	bool Init(int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
 	bool ScenarioAndTeamInit(int32_t idTeam);
 	bool ScenarioInit();
 	bool FinalInit(bool fInitialScore, bool fResumed = false);

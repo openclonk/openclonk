@@ -104,7 +104,7 @@ bool C4FullScreen::ViewportCheck()
 			{
 				if ((player = C4Game::Active().Players.First))
 				{
-					player_count = player->Number;
+					player_count = player->ID;
 				}
 			}
 			// Create viewport
@@ -143,7 +143,7 @@ bool C4FullScreen::ViewportCheck()
 		if (C4Game::Active().C4S.Head.Replay && C4Game::Active().C4S.Head.Film && (player = C4Game::Active().Players.First))
 		{
 			// assign viewport to joined player
-			no_owner_viewport->Init(player->Number, true);
+			no_owner_viewport->Init(player->ID, true);
 		}
 	}
 	// Done
@@ -168,11 +168,11 @@ bool C4FullScreen::KeyEscape()
 			pPlr->Cursor->Menu->Control(COM_MenuClose, 0);
 			closedMenu = true;
 		}
-		else if (C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->GetActiveMainWindow(pPlr->Number))
+		else if (C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->GetActiveMainWindow(pPlr->ID))
 		{
 			if (cancelCtrl != CON_None)
 			{
-				auto pControlPacket = std::make_unique<C4ControlPlayerControl>(pPlr->Number, C4PlayerControl::CONS_Down, C4KeyEventData());
+				auto pControlPacket = std::make_unique<C4ControlPlayerControl>(pPlr->ID, C4PlayerControl::CONS_Down, C4KeyEventData());
 				pControlPacket->AddControl(cancelCtrl, C4PlayerControlAssignment::CTM_Default);
 				C4Game::Active().Input.Add(CID_PlrControl, std::move(pControlPacket));
 				closedMenu = true;

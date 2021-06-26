@@ -255,7 +255,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	// ask script if it's allowed
 	if (!no_calls)
 	{
-		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(player->Number, idNewTeam), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(player->ID, idNewTeam), true, true))
 			return false;
 	}
 	// exit previous team
@@ -286,7 +286,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	    // update hositlities if this is not a "silent" change
 		player->SetTeamHostility();
 	    // do callback to reflect change in scenario
-		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(player->Number, idNewTeam, idOldTeam), true);
+		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(player->ID, idNewTeam, idOldTeam), true);
 	}
 	return true;
 }

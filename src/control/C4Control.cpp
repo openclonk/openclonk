@@ -467,7 +467,7 @@ std::unique_ptr<C4ControlPlayerMouse> C4ControlPlayerMouse::Hover(const C4Player
 
 	auto control = std::make_unique<C4ControlPlayerMouse>();
 	control->action = CPM_Hover;
-	control->player = player->Number;
+	control->player = player->ID;
 	control->drag_obj = drag ? drag->Number : 0;
 	control->target_obj = target ? target->Number : 0;
 	control->old_obj = old_target ? old_target->Number : 0;
@@ -480,7 +480,7 @@ std::unique_ptr<C4ControlPlayerMouse> C4ControlPlayerMouse::DragDrop(const C4Pla
 
 	auto control = std::make_unique<C4ControlPlayerMouse>();
 	control->action = CPM_Drop;
-	control->player = player->Number;
+	control->player = player->ID;
 	control->drag_obj = drag ? drag->Number : 0;
 	control->target_obj = target ? target->Number : 0;
 	return control;
@@ -567,7 +567,7 @@ void C4ControlMenuCommand::CompileFunc(StdCompiler *pComp)
 
 // *** C4ControlPlayerAction
 C4ControlPlayerAction::C4ControlPlayerAction(const C4Player *source)
-	: source(source ? source->Number : NO_OWNER), target(NO_OWNER)
+	: source(source ? source->ID : NO_OWNER), target(NO_OWNER)
 {
 }
 
@@ -607,7 +607,7 @@ std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::SetHostility(const
 	assert(target);
 	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_SetHostility;
-	control->target = target ? target->Number : NO_OWNER;
+	control->target = target ? target->ID : NO_OWNER;
 	control->param_int = hostile;
 	return control;
 }
@@ -667,14 +667,14 @@ void C4ControlPlayerAction::Execute() const
 		C4Object *goal = C4Game::Active().Objects.SafeObjectPointer(target);
 		if (!goal) return;
 		// Call it
-		C4AulParSet pars(source_player->Number);
+		C4AulParSet pars(source_player->ID);
 		goal->Call("Activate", &pars);
 		break;
 	}
 
 	case CPA_ActivateGoalMenu:
 		// open menu
-		source_player->Menu.ActivateGoals(source_player->Number, source_player->LocalControl && !C4Application::Instance().Control.isReplay());
+		source_player->Menu.ActivateGoals(source_player->ID, source_player->LocalControl && !C4Application::Instance().Control.isReplay());
 		break;
 
 	case CPA_SetHostility:
@@ -684,7 +684,7 @@ void C4ControlPlayerAction::Execute() const
 		if (!target_player) return;
 		
 		// Proxy the hostility change through C4Aul, in case a script wants to capture it
-		C4AulParSet pars(source_player->Number, target_player->Number, param_int != 0);
+		C4AulParSet pars(source_player->ID, target_player->ID, param_int != 0);
 		C4AulScriptEngine::Active().Call("SetHostility", &pars);
 		break;
 	}
@@ -699,7 +699,7 @@ void C4ControlPlayerAction::Execute() const
 		if (!team && target != TEAMID_New) return;
 
 		// Proxy the team switch through C4Aul, in case a script wants to capture it
-		C4AulParSet pars(source_player->Number, target);
+		C4AulParSet pars(source_player->ID, target);
 		C4AulScriptEngine::Active().Call("SetPlayerTeam", &pars);
 		break;
 	}
@@ -707,7 +707,7 @@ void C4ControlPlayerAction::Execute() const
 	case CPA_InitScenarioPlayer:
 	{
 		// Proxy the call through C4Aul, in case a script wants to capture it
-		C4AulParSet pars(source_player->Number, target);
+		C4AulParSet pars(source_player->ID, target);
 		C4AulScriptEngine::Active().Call("InitScenarioPlayer", &pars);
 		break;
 	}
@@ -717,7 +717,7 @@ void C4ControlPlayerAction::Execute() const
 		// Notify scripts about player control selection
 		const char *callback_name = PSF_InitializePlayerControl;
 		
-		C4AulParSet pars(source_player->Number);
+		C4AulParSet pars(source_player->ID);
 		// If the player is using a control set, its name is stored in param_str
 		if (param_str)
 		{
@@ -1568,7 +1568,7 @@ void C4ControlMessage::Execute() const
 			// for running game mode, check actual hostility
 			C4Player *pLocalPlr;
 			for (int cnt = 0; (pLocalPlr = C4Game::Active().Players.GetLocalByIndex(cnt)); cnt++)
-				if (!Hostile(pLocalPlr->Number, iPlayer))
+				if (!Hostile(pLocalPlr->ID, iPlayer))
 					break;
 			if (pLocalPlr) Log(FormatString("<c %x>{%s} %s</c>", pPlr->ColorDw, pPlr->GetName(), szMessage).c_str());
 		}
@@ -1590,7 +1590,7 @@ void C4ControlMessage::Execute() const
 		// show only if the target player is local
 		C4Player *pLocalPlr;
 		for (int cnt = 0; (pLocalPlr = C4Game::Active().Players.GetLocalByIndex(cnt)); cnt++)
-			if (pLocalPlr->Number == iToPlayer)
+			if (pLocalPlr->ID == iToPlayer)
 				break;
 		if (pLocalPlr)
 		{

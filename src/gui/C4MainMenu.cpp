@@ -142,12 +142,12 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 					else
 						sMsg = FormatString(LoadResStr("IDS_MENU_NOATTACK"),pPlr->GetName());
 					// Command
-					std::string szCommand = FormatString("SetHostility:%i",pPlr->Number);
+					std::string szCommand = FormatString("SetHostility:%i",pPlr->ID);
 					// Info caption
 					const char *szFriendly = LoadResStr(isFriendly ? "IDS_MENU_ATTACKHOSTILE" : "IDS_MENU_ATTACKFRIENDLY");
 					const char *szNot = isFriendly ? "" : LoadResStr("IDS_MENU_ATTACKNOT");
 					std::string szInfoCaption = FormatString(LoadResStr("IDS_MENU_ATTACKINFO"),pPlr->GetName(),szFriendly,szNot);
-					if (iIndex==pPlayer->Number) szInfoCaption = LoadResStr("IDS_MENU_ATTACKSELF");
+					if (iIndex==pPlayer->ID) szInfoCaption = LoadResStr("IDS_MENU_ATTACKSELF");
 					// Add item
 					Add(sMsg.c_str(),fctSymbol,szCommand.c_str(),C4MN_Item_NoCount,nullptr,szInfoCaption.c_str());
 					fctSymbol.Default();
@@ -237,14 +237,14 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 				uint32_t dwClr = pPlr->ColorDw;
 				std::string sMsg = FormatString("<c %x>%s</c>", (unsigned int)C4GUI::MakeColorReadableOnBlack(dwClr), pPlr->GetName());
 				// Command
-				std::string sCommand = FormatString("Observe:%d", (int)pPlr->Number);
+				std::string sCommand = FormatString("Observe:%d", (int)pPlr->ID);
 				// Info caption
 				std::string sInfo = FormatString(LoadResStr("IDS_TEXT_FOLLOWVIEWOFPLAYER"), pPlr->GetName());
 				// Add item
 				Add(sMsg.c_str(),fctSymbol,sCommand.c_str(),C4MN_Item_NoCount,nullptr,sInfo.c_str());
 				fctSymbol.Default();
 				// check if this is the currently selected player
-				if (pVP->GetPlayer() == pPlr->Number) iInitialSelection = GetItemCount()-1;
+				if (pVP->GetPlayer() == pPlr->ID) iInitialSelection = GetItemCount()-1;
 			}
 			// Initial selection on followed player
 			if (fWasEmpty) SetSelection(iInitialSelection, false, true);
@@ -693,7 +693,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		int32_t iOpponent; sscanf(szCommand+13,"%i",&iOpponent);
 		C4Player *pOpponent = C4Game::Active().Players.Get(iOpponent);
 		if (!pOpponent || pOpponent->GetType() != C4PT_User) return false;
-		C4Application::Instance().Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetHostility(C4Game::Active().Players.Get(Player), pOpponent, !C4Game::Active().Players.HostilityDeclared(Player, pOpponent->Number)), CDT_Queue);
+		C4Application::Instance().Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetHostility(C4Game::Active().Players.Get(Player), pOpponent, !C4Game::Active().Players.HostilityDeclared(Player, pOpponent->ID)), CDT_Queue);
 		return true;
 	}
 	// Abort

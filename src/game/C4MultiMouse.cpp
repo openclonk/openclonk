@@ -111,7 +111,7 @@ bool C4MultiMouse::CanReassign() const
 	{
 		auto *player = game.Players.GetByInfoID(id);
 		return player && player->LocalControl && player->WantsIndependentMouse()
-		       && C4Application::Instance().Viewports.GetViewport(player->Number);
+		       && C4Application::Instance().Viewports.GetViewport(player->ID);
 	}) >= 2;
 }
 
@@ -179,7 +179,7 @@ void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 		auto *player = game.Players.GetByInfoID(id);
 		if (player && player->LocalControl)
 		{
-			if (player->WantsIndependentMouse() && viewports.GetViewport(player->Number))
+			if (player->WantsIndependentMouse() && viewports.GetViewport(player->ID))
 				unassigned_players.push_back(player);
 			player->MouseControl = false;
 		}
@@ -196,8 +196,8 @@ void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 		{
 			auto *player = unassigned_players.front();
 			player->MouseControl = true;
-			if (!game.MouseControl.IsActive() || game.MouseControl.GetPlayer() != player->Number)
-				game.MouseControl.Init(player->Number);
+			if (!game.MouseControl.IsActive() || game.MouseControl.GetPlayer() != player->ID)
+				game.MouseControl.Init(player->ID);
 		}
 		return;
 	}
@@ -272,7 +272,7 @@ void C4MultiMouse::Assign(Device &device, C4Player &player)
 {
 	device.player_id = player.ID;
 	device.control = std::make_unique<C4MouseControl>();
-	device.control->Init(player.Number, true);
+	device.control->Init(player.ID, true);
 	player.MouseControl = true;
 	player.RememberMouse(device.id);
 }
@@ -280,10 +280,10 @@ void C4MultiMouse::Assign(Device &device, C4Player &player)
 void C4MultiMouse::ReleaseButtons(Device &device)
 {
 	auto *player = game.Players.GetByInfoID(device.player_id);
-	if (device.control && player && player->Number == device.control->GetPlayer())
+	if (device.control && player && player->ID == device.control->GetPlayer())
 	{
 		device.control->CancelButtons(buttons_up, device.held_buttons);
-		if (game.ScriptGuiRoot) game.ScriptGuiRoot->CancelMousePress(player->Number);
+		if (game.ScriptGuiRoot) game.ScriptGuiRoot->CancelMousePress(player->ID);
 	}
 	device.held_buttons = {};
 	device.last_click = {};

@@ -76,7 +76,6 @@ public:
 	bool SynchronizeLocalFiles(); // syncrhonize all local player files; resetting InGame times
 	bool HasPlayerInTeamSelection(); // Return whether any player is in the pre-join team selection dialogue
 protected:
-	int GetFreeNumber() const;
 	void RecheckPlayerSort(C4Player *pForPlayer);
 
 	friend class C4Player;

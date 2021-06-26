@@ -57,7 +57,6 @@
 C4Player::C4Player() : C4PlayerInfoCore(), C4PropList(GetPropListPrototype(C4PlayerScript::PROTOTYPE_NAME_SCRIPT))
 {
 	Filename.clear();
-	Number = C4P_Number_None;
 	ID = 0;
 	Team = 0;
 	DefaultRuntimeData();
@@ -184,7 +183,7 @@ bool C4Player::ScenarioAndTeamInit(int32_t idTeam)
 	if (!ScenarioInit()) return false;
 	if (!FinalInit(false)) return false;
 	// Snap any existing viewports for this player to their initial view position
-	for (C4Viewport *vp = C4Application::Instance().Viewports.GetViewport(Number); vp; vp = C4Application::Instance().Viewports.GetViewport(Number, vp))
+	for (C4Viewport *vp = C4Application::Instance().Viewports.GetViewport(ID); vp; vp = C4Application::Instance().Viewports.GetViewport(ID, vp))
 		vp->AdjustPosition(true);
 	// perform any pending InitializePlayers() callback
 	C4Game::Active().OnPlayerJoinFinished();
@@ -286,7 +285,7 @@ void C4Player::Execute()
 	if (CursorFlash>0) CursorFlash--;
 }
 
-bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName,
+bool C4Player::Init(int32_t iAtClient, const char *szAtClientName,
                     const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers * numbers)
 {
 	// safety
@@ -298,7 +297,6 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 	}
 	// Status init
 	Status=PS_Normal;
-	Number = iNumber;
 	ID = pInfo->GetID();
 	Team = pInfo->GetTeam();
 	NoEliminationCheck = pInfo->IsNoEliminationCheck();
@@ -329,9 +327,9 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 	{
 		// mark player join in player info list
 		// for non-scenarioinit, player should already be marked as joined
-		pInfo->SetJoined(iNumber);
+		pInfo->SetJoined();
 
-		// Number might have changed: Recheck list sorting before scenarioinit, which will do script calls
+		// ID might have changed: Recheck list sorting before scenarioinit, which will do script calls
 		C4Game::Active().Players.RecheckPlayerSort(this);
 
 		// check for a postponed scenario init, if no team is specified (post-lobby-join in network, or simply non-network)
@@ -376,14 +374,14 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 			C4Def *pDefCallback;
 			if (idCallback && (pDefCallback = C4Id2Def(idCallback)))
 			{
-				pDefCallback->Call(PSF_InitializeScriptPlayer, &C4AulParSet(Number, Team));
+				pDefCallback->Call(PSF_InitializeScriptPlayer, &C4AulParSet(ID, Team));
 			}
 		}
 		else
 		{
 			// player preinit: In case a team needs to be chosen first, no InitializePlayer-broadcast is done
 			// this callback shall give scripters a chance to do stuff like starting an intro or enabling FoW, which might need to be done
-			C4Game::Active().GRBroadcast(PSF_PreInitializePlayer, &C4AulParSet(Number));
+			C4Game::Active().GRBroadcast(PSF_PreInitializePlayer, &C4AulParSet(ID));
 			// direct init
 			if (Status != PS_TeamSelection) if (!ScenarioInit()) return false;
 		}
@@ -402,7 +400,6 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 			// was joined
 			if (!C4Game::Active().C4S.Head.SaveGame && pInfo->GetType() == C4PT_Script)
 			{
-				Number = pInfo->GetInGameNumber();
 				ColorDw = pInfo->GetColor();
 				ID = pInfo->GetID();
 				Team = pInfo->GetTeam();
@@ -411,7 +408,6 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 				return false;
 		}
 		// Reset values default-overriden by old runtime data load (safety?)
-		if (Number==C4P_Number_None) Number=iNumber;
 		if (szFilename) Filename = C4Config::Active().AtUserDataPath(szFilename); else Filename.clear();
 		// NET2: Direct joins always send accurate client IDs and names in params
 		// do not overwrite them with savegame data, because players might as well
@@ -419,7 +415,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		// (only call should be savegame recreation by C4PlayerInfoList::RecreatePlayers)
 		AtClient = iAtClient;
 		AtClientName = szAtClientName ? szAtClientName : "";
-		// Number might have changed: Recheck list sorting
+		// ID might have changed: Recheck list sorting
 		C4Game::Active().Players.RecheckPlayerSort(this);
 		// Init control after loading runtime data, because control init will overwrite some of the values
 		InitControl();
@@ -559,7 +555,7 @@ void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *Fi
 			if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
 				FindSolidGround(ctx,cty,pDef->Shape.Wdt*3);
 			// Create object
-			if ((nobj=C4Game::Active().CreateInfoObject(pInfo,Number,ctx,cty)))
+			if ((nobj=C4Game::Active().CreateInfoObject(pInfo,ID,ctx,cty)))
 			{
 				// Add object to crew
 				Crew.Add(nobj, C4ObjectList::stNone);
@@ -570,7 +566,7 @@ void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *Fi
 				// OnJoinCrew callback
 				{
 					C4DebugRecOff DbgRecOff{ !DEBUGREC_RECRUITMENT };
-					C4AulParSet parset(Number);
+					C4AulParSet parset(ID);
 					nobj->Call(PSF_OnJoinCrew, &parset);
 				}
 			}
@@ -594,7 +590,7 @@ void C4Player::PlaceReadyBase(int32_t &tx, int32_t &ty, C4Object **pFirstBase)
 				ctx=tx; cty=ty;
 				if (C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition
 				    || FindConSiteSpot(ctx,cty,def->Shape.Wdt,def->Shape.Hgt,20))
-					if ((cbase=C4Game::Active().CreateObjectConstruction(C4Id2Def(cid),nullptr,Number,ctx,cty,FullCon,true)))
+					if ((cbase=C4Game::Active().CreateObjectConstruction(C4Id2Def(cid),nullptr,ID,ctx,cty,FullCon,true)))
 					{
 						// FirstBase
 						if (!(*pFirstBase)) if ((cbase->Def->Entrance.Wdt>0) && (cbase->Def->Entrance.Hgt>0))
@@ -616,7 +612,7 @@ void C4Player::PlaceReadyVehic(int32_t tx1, int32_t tx2, int32_t ty, C4Object *F
 				ctx=tx1+Random(tx2-tx1); cty=ty;
 				if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
 					FindLevelGround(ctx,cty,def->Shape.Wdt,6);
-				if ((cobj=C4Game::Active().CreateObject(cid,nullptr,Number,ctx,cty)))
+				if ((cobj=C4Game::Active().CreateObject(cid,nullptr,ID,ctx,cty)))
 				{
 					if (FirstBase) // First base overrides target location
 						{ cobj->Enter(FirstBase); cobj->SetCommand(C4CMD_Exit); }
@@ -647,7 +643,7 @@ void C4Player::PlaceReadyMaterial(int32_t tx1, int32_t tx2, int32_t ty, C4Object
 					ctx=tx1+Random(tx2-tx1); cty=ty;
 					if (!C4Game::Active().C4S.PlrStart[PlrStartIndex].EnforcePosition)
 						FindSolidGround(ctx,cty,def->Shape.Wdt);
-					C4Game::Active().CreateObject(cid,nullptr,Number,ctx,cty);
+					C4Game::Active().CreateObject(cid,nullptr,ID,ctx,cty);
 				}
 		}
 	}
@@ -658,7 +654,7 @@ bool C4Player::ScenarioInit()
 	int32_t ptx,pty;
 
 	// player start index by team, if specified. Otherwise by player number
-	PlrStartIndex = Number % C4S_MaxPlayer;
+	PlrStartIndex = (ID - 1) % C4S_MaxPlayer;
 	C4Team *pTeam; int32_t i;
 	if (Team && (pTeam = C4Game::Active().Teams.GetTeamByID(Team))) if ((i=pTeam->GetPlrStartIndex())) PlrStartIndex=i-1;
 
@@ -743,7 +739,7 @@ bool C4Player::ScenarioInit()
 	if (Team) SetTeamHostility();
 
 	// Scenario script initialization
-	C4Game::Active().GRBroadcast(PSF_InitializePlayer, &C4AulParSet(Number,
+	C4Game::Active().GRBroadcast(PSF_InitializePlayer, &C4AulParSet(ID,
 	                        ptx,
 	                        pty,
 	                        FirstBase,
@@ -759,7 +755,7 @@ bool C4Player::FinalInit(bool fInitialScore, bool fResumed)
 	// Init player's mouse control
 	if (LocalControl)
 		if (MouseControl && !C4Game::Active().MultiMouse.OwnsGameplay())
-			C4Game::Active().MouseControl.Init(Number);
+			C4Game::Active().MouseControl.Init(ID);
 
 	// Set initial score
 	if (fInitialScore)
@@ -810,7 +806,7 @@ void C4Player::SetViewMode(int32_t iMode, C4Object *pTarget, bool immediate_posi
 	if (immediate_position)
 	{
 		UpdateView();
-		C4Viewport *vp = C4Application::Instance().Viewports.GetViewport(this->Number);
+		C4Viewport *vp = C4Application::Instance().Viewports.GetViewport(this->ID);
 		if (vp) vp->AdjustPosition(true);
 	}
 }
@@ -959,8 +955,8 @@ void C4Player::SetTeamHostility()
 		if (pPlr != this)
 		{
 			bool fHostile = (pPlr->Team != Team);
-			SetHostility(pPlr->Number, fHostile, true);
-			pPlr->SetHostility(Number, fHostile, true);
+			SetHostility(pPlr->ID, fHostile, true);
+			pPlr->SetHostility(ID, fHostile, true);
 		}
 }
 
@@ -1077,12 +1073,12 @@ bool C4Player::MakeCrewMember(C4Object *pObj, bool fForceInfo, bool fDoCalls)
 		pObj->UpdateLight();
 
 	// controlled by the player
-	pObj->Controller = Number;
+	pObj->Controller = ID;
 
 	// OnJoinCrew callback
 	if (fDoCalls)
 	{
-		C4AulParSet parset(Number);
+		C4AulParSet parset(ID);
 		pObj->Call(PSF_OnJoinCrew, &parset);
 	}
 
@@ -1116,7 +1112,6 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(Status,              "Status",               0));
 	pComp->Value(mkNamingAdapt(AtClient,            "AtClient",             C4ClientIDUnknown));
 	pComp->Value(mkNamingAdapt(toC4CStrBuf(AtClientName),"AtClientName",     "Local"));
-	pComp->Value(mkNamingAdapt(Number,              "Index",                C4P_Number_None));
 	pComp->Value(mkNamingAdapt(ID,                  "ID",                   0));
 	pComp->Value(mkNamingAdapt(Eliminated,          "Eliminated",           0));
 	pComp->Value(mkNamingAdapt(RetireDelay,         "RetireDelay",          0));
@@ -1345,7 +1340,7 @@ bool C4Player::ActivateMenuTeamSelection(bool fFromMain)
 {
 	// Menu symbol/init
 	bool fSwitch = !(Status==PS_TeamSelection);
-	Menu.InitRefSym(C4GUI::Icon::GetIconFacet(C4GUI::Ico_Team),LoadResStr("IDS_MSG_SELTEAM"),Number, C4MN_Extra_None, 0, fSwitch ? C4MN_TeamSwitch : C4MN_TeamSelection);
+	Menu.InitRefSym(C4GUI::Icon::GetIconFacet(C4GUI::Ico_Team),LoadResStr("IDS_MSG_SELTEAM"),ID, C4MN_Extra_None, 0, fSwitch ? C4MN_TeamSwitch : C4MN_TeamSelection);
 	Menu.SetAlignment(fSwitch ? C4MN_Align_Left | C4MN_Align_Bottom : 0);
 	Menu.Refill();
 	// Go back to options menu on close
@@ -1397,7 +1392,7 @@ int32_t C4Player::FindNewOwner() const
 				if (pPlrInfo) if (pPlrInfo->IsJoined())
 				{
 					// this looks like a good new owner
-					iNewOwner = pPlrInfo->GetInGameNumber();
+					iNewOwner = pPlrInfo->GetID();
 					break;
 				}
 			}
@@ -1408,8 +1403,8 @@ int32_t C4Player::FindNewOwner() const
 	if (iNewOwner == NO_OWNER)
 		for (C4Player *pOtherPlr = C4Game::Active().Players.First; pOtherPlr; pOtherPlr = pOtherPlr->Next)
 			if (pOtherPlr != this) if (!pOtherPlr->Eliminated)
-					if (!C4Game::Active().Players.Hostile(pOtherPlr->Number, Number))
-						iNewOwner = pOtherPlr->Number;
+					if (!C4Game::Active().Players.Hostile(pOtherPlr->ID, ID))
+						iNewOwner = pOtherPlr->ID;
 
 	return iNewOwner;
 }
@@ -1422,7 +1417,7 @@ void C4Player::NotifyOwnedObjects()
 	{
 		for (C4Object *cobj : *pList)
 		{
-			if (cobj->Status && cobj->Owner == Number)
+			if (cobj->Status && cobj->Owner == ID)
 			{
 				C4AulFunc *pFn = cobj->GetFunc(PSF_OnOwnerRemoved);
 				if (pFn)
@@ -1561,7 +1556,7 @@ void C4Player::InitControl()
 		C4Application::Instance().Control.DoInput(CID_PlrAction, C4ControlPlayerAction::InitPlayerControl(this, ControlSet), CDT_Queue);
 	}
 	// clear old control method and register new
-	Control.RegisterKeyset(Number, ControlSet);
+	Control.RegisterKeyset(ID, ControlSet);
 }
 
 bool C4Player::FindGamepad()
@@ -1701,7 +1696,7 @@ bool C4Player::SetObjectCrewStatus(C4Object *pCrew, bool fNewStatus)
 		if (!Crew.IsContained(pCrew)) return true;
 		// ...or remove
 		Crew.Remove(pCrew);
-		C4AulParSet parset(Number);
+		C4AulParSet parset(ID);
 		pCrew->Call(PSF_OnRemoveCrew, &parset);
 		// remove info, if assigned to this player
 		// theoretically, info objects could remain when the player is deleted
@@ -1788,7 +1783,7 @@ void C4Player::ExecMsgBoardQueries()
 		while (pCheck) if (!pCheck->fAnswered) break; else pCheck = pCheck->pNext;
 	if (!pCheck) return;
 	// open it
-	C4Game::Active().MessageInput.StartTypeIn(true, pCheck->CallbackObj, pCheck->fIsUppercase, false, Number, pCheck->sInputQuery);
+	C4Game::Active().MessageInput.StartTypeIn(true, pCheck->CallbackObj, pCheck->fIsUppercase, false, ID, pCheck->sInputQuery);
 }
 
 void C4Player::CallMessageBoard(C4Object *pForObj, std::string_view sQueryString, bool fIsUppercase)
@@ -1847,7 +1842,7 @@ void C4Player::SetPlayerColor(uint32_t dwNewClr)
 	uint32_t dwOldClr = ColorDw;
 	ColorDw = dwNewClr;
 	for (C4Object *pObj : C4Game::Active().Objects)
-		if (pObj && pObj->Status && pObj->Owner == Number)
+		if (pObj && pObj->Status && pObj->Owner == ID)
 		{
 			if ((pObj->Color & 0xffffff) == (dwOldClr & 0xffffff))
 				pObj->Color = (pObj->Color & 0xff000000u) | (dwNewClr & 0xffffff);
@@ -1874,7 +1869,7 @@ void C4Player::ToggleMouseControl()
 	// Activate mouse control if it's available
 	if (!MouseControl && !C4Game::Active().Players.MouseControlTaken())
 	{
-		C4Game::Active().MouseControl.Init(Number);
+		C4Game::Active().MouseControl.Init(ID);
 		MouseControl=true;
 	}
 	// Deactivate mouse control
@@ -1899,7 +1894,7 @@ bool C4Player::ActivateMenuMain()
 	// Not during game over dialog
 	if (C4GameOverDlg::IsShown()) return false;
 	// Open menu
-	return !!Menu.ActivateMain(Number);
+	return !!Menu.ActivateMain(ID);
 }
 
 void C4Player::HostilitySet::CompileFunc(StdCompiler *pComp)
@@ -1924,8 +1919,8 @@ void C4Player::HostilitySet::CompileFunc(StdCompiler *pComp)
 		pComp->Value(entries);
 		for (auto it : *this)
 		{
-			int32_t num = it->Number;
-			pComp->Value(num); // Can't use (*it)->Number directly because StdCompiler is dumb about constness
+			int32_t num = it->ID;
+			pComp->Value(num); // Can't use (*it)->ID directly because StdCompiler is dumb about constness
 		}
 	}
 }
@@ -1972,7 +1967,7 @@ void C4Player::SetMaxZoom(C4Real zoom, bool no_increase, bool no_decrease)
 void C4Player::ZoomToViewports(bool direct, bool no_increase, bool no_decrease)
 {
 	C4Viewport *vp = nullptr;
-	while((vp = C4Application::Instance().Viewports.GetViewport(Number, vp)) != nullptr)
+	while((vp = C4Application::Instance().Viewports.GetViewport(ID, vp)) != nullptr)
 		ZoomToViewport(vp, direct, no_increase, no_decrease);
 }
 
@@ -1988,7 +1983,7 @@ void C4Player::ZoomToViewport(C4Viewport* vp, bool direct, bool no_increase, boo
 void C4Player::ZoomLimitsToViewports()
 {
 	C4Viewport *vp = nullptr;
-	while((vp = C4Application::Instance().Viewports.GetViewport(Number, vp)) != nullptr)
+	while((vp = C4Application::Instance().Viewports.GetViewport(ID, vp)) != nullptr)
 		ZoomLimitsToViewport(vp);
 }
 
@@ -2072,7 +2067,7 @@ void C4Player::SetSoundModifier(C4PropList *new_modifier)
 		mod = nullptr;
 	}
 	// update in sound system
-	C4Application::Instance().SoundSystem.Modifiers.SetGlobalModifier(mod, Number);
+	C4Application::Instance().SoundSystem.Modifiers.SetGlobalModifier(mod, ID);
 }
 
 static void ProtectReadonlyProperty(C4String *k)
