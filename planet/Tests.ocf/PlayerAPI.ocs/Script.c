@@ -17,7 +17,7 @@ static const CheckDamage = new Effect
 	}
 };
 
-func InitializePlayer(proplist player, int x, int y, object base, proplist team)
+func InitializePlayer(proplist player, int x, int y, proplist team)
 {
 	if (GetType(player) != C4V_Player || !player.ID) FatalError("Missing player");
 	if (GetPlayerByIndex(0) != player || GetPlayerByID(player.ID) != player) FatalError("Player identity");

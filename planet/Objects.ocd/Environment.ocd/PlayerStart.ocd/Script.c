@@ -184,7 +184,7 @@ public func SetZoomSet(int zoom)
 
 /* Player initialization checks */
 
-public func InitializePlayer(proplist player, x, y, base, proplist team_ref, script_id)
+public func InitializePlayer(proplist player, x, y, proplist team_ref, script_id)
 {
 	var plr = player.ID;
 	// Find which one to evaluate

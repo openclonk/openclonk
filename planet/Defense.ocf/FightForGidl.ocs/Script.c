@@ -37,7 +37,7 @@ func Initialize()
 	InitWaveData();
 }
 
-func InitializePlayer(proplist player, int iX, int iY, object pBase, proplist iTeam_ref)
+func InitializePlayer(proplist player, int iX, int iY, proplist iTeam_ref)
 {
 	var plr = player.ID;
 	if (player.Type != C4PT_User) return;

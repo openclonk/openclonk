@@ -122,7 +122,7 @@ func DoPoint(int player, int count)
 	Scoreboard->SetPlayerData(player, "koth", player_points[player]);
 }
 
-protected func InitializePlayer(proplist player, int x, int y, object base, proplist team_ref)
+protected func InitializePlayer(proplist player, int x, int y, proplist team_ref)
 {
 	var plr = player.ID;
 	var team = (team_ref && team_ref.ID) ?? 0;
@@ -130,7 +130,7 @@ protected func InitializePlayer(proplist player, int x, int y, object base, prop
 	player_suicides[plr]=0;
 	
 	Goal_Melee->MakeHostileToAll(plr, team);
-	return inherited(player, x, y, base, team_ref, ...);
+	return inherited(player, x, y, team_ref, ...);
 }
 
 public func IsFulfilled()

@@ -61,7 +61,6 @@ struct C4PlayerStart
 	C4Value settings;
 	int32_t Position[2] = {-1, -1};
 	bool EnforcePosition = false;
-	C4IDList ReadyCrew, ReadyBase, ReadyMaterial, ReadyVehic;
 
 	explicit C4PlayerStart(int32_t slot)
 	{
@@ -84,23 +83,7 @@ struct C4PlayerStart
 			Position[1] = pos->GetItem(1).getInt();
 		}
 		EnforcePosition = property("EnforcePosition").getBool();
-		auto read = [&](const char *key, C4IDList &list)
-		{
-			auto *entries = property(key).getArray();
-			if (!entries) return false;
-			for (int i = 0; i < entries->GetSize(); ++i)
-			{
-				auto *pair = entries->GetItem(i).getArray();
-				if (!pair || pair->GetSize() != 2) continue;
-				if (auto *def = pair->GetItem(0).getDef())
-					list.SetIDCount(def->id, pair->GetItem(1).getInt(), true);
-			}
-			return true;
-		};
-		if (!read("Crew", ReadyCrew)) ReadyCrew.SetIDCount(C4ID::Clonk, 1, true);
-		read("Buildings", ReadyBase);
-		read("Material", ReadyMaterial);
-		read("Vehicles", ReadyVehic);
+
 	}
 };
 
@@ -577,126 +560,23 @@ bool C4Player::Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny)
 	return true;
 }
 
-void C4Player::PlaceReadyCrew(C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
+// Script selects the loadout and coordinates. Creating a profile-backed crew
+// member must still update the home crew, visibility and recruitment callbacks.
+void C4Player::PlaceCrewMember(C4Def *def, int32_t x, int32_t y, C4Object *base)
 {
-	int32_t cnt,ctx,cty;
-	C4Object *nobj;
-	C4ObjectInfo *pInfo;
-	C4Def *pDef;
-
-	// Place crew
-	int32_t iCount;
-	C4ID id;
-	for (cnt=0; (id=start.ReadyCrew.GetID(cnt,&iCount)); cnt++)
-	{
-		// Minimum one clonk if empty id
-		iCount = std::max<int32_t>(iCount,1);
-
-		for (int32_t cnt2=0; cnt2<iCount; cnt2++)
-		{
-			// Select member from home crew, add new if necessary
-			while (!(pInfo=CrewInfoList.GetIdle(id,C4Game::Active().Definitions)))
-				if (!CrewInfoList.New(id,&C4Game::Active().Definitions))
-					break;
-			// Safety
-			if (!pInfo || !(pDef=C4Id2Def(pInfo->id))) continue;
-			// Crew placement location
-			ctx=tx1+Random(tx2-tx1); cty=ty;
-			if (!start.EnforcePosition)
-				FindSolidGround(ctx,cty,pDef->Shape.Wdt*3);
-			// Create object
-			if ((nobj=C4Game::Active().CreateInfoObject(pInfo,ID,ctx,cty)))
-			{
-				// Add object to crew
-				Crew.Add(nobj, C4ObjectList::stNone);
-				// add visibility range
-				nobj->SetLightRange(C4FOW_DefLightRangeX, C4FOW_DefLightFadeoutRangeX);
-				// If base is present, enter base
-				if (FirstBase) { nobj->Enter(FirstBase); nobj->SetCommand(C4CMD_Exit); }
-				// OnJoinCrew callback
-				{
-					C4DebugRecOff DbgRecOff{ !DEBUGREC_RECRUITMENT };
-					C4AulParSet parset(C4VPropList(this));
-					nobj->Call(PSF_OnJoinCrew, &parset);
-				}
-			}
-		}
-	}
-
-}
-
-void C4Player::PlaceReadyBase(C4PlayerStart &start, int32_t &tx, int32_t &ty, C4Object **pFirstBase)
-{
-	int32_t cnt,cnt2,ctx,cty;
-	C4Def *def;
-	C4ID cid;
-	C4Object *cbase;
-	// Create ready base structures
-	for (cnt=0; (cid=start.ReadyBase.GetID(cnt)); cnt++)
-	{
-		if ((def=C4Id2Def(cid)))
-			for (cnt2=0; cnt2<start.ReadyBase.GetCount(cnt); cnt2++)
-			{
-				ctx=tx; cty=ty;
-				if (start.EnforcePosition
-				    || FindConSiteSpot(ctx,cty,def->Shape.Wdt,def->Shape.Hgt,20))
-					if ((cbase=C4Game::Active().CreateObjectConstruction(C4Id2Def(cid),nullptr,ID,ctx,cty,FullCon,true)))
-					{
-						// FirstBase
-						if (!(*pFirstBase)) if ((cbase->Def->Entrance.Wdt>0) && (cbase->Def->Entrance.Hgt>0))
-								{ *pFirstBase=cbase; tx=(*pFirstBase)->GetX(); ty=(*pFirstBase)->GetY(); }
-					}
-			}
-	}
-}
-
-void C4Player::PlaceReadyVehic(C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
-{
-	int32_t cnt,cnt2,ctx,cty;
-	C4Def *def; C4ID cid; C4Object *cobj;
-	for (cnt=0; (cid=start.ReadyVehic.GetID(cnt)); cnt++)
-	{
-		if ((def=C4Id2Def(cid)))
-			for (cnt2=0; cnt2<start.ReadyVehic.GetCount(cnt); cnt2++)
-			{
-				ctx=tx1+Random(tx2-tx1); cty=ty;
-				if (!start.EnforcePosition)
-					FindLevelGround(ctx,cty,def->Shape.Wdt,6);
-				if ((cobj=C4Game::Active().CreateObject(cid,nullptr,ID,ctx,cty)))
-				{
-					if (FirstBase) // First base overrides target location
-						{ cobj->Enter(FirstBase); cobj->SetCommand(C4CMD_Exit); }
-				}
-			}
-	}
-}
-
-void C4Player::PlaceReadyMaterial(C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase)
-{
-	int32_t cnt,cnt2,ctx,cty;
-	C4Def *def; C4ID cid;
-
-	// In base
-	if (FirstBase)
-	{
-		FirstBase->CreateContentsByList(start.ReadyMaterial);
-	}
-
-	// Outside
-	else
-	{
-		for (cnt=0; (cid=start.ReadyMaterial.GetID(cnt)); cnt++)
-		{
-			if ((def=C4Id2Def(cid)))
-				for (cnt2=0; cnt2<start.ReadyMaterial.GetCount(cnt); cnt2++)
-				{
-					ctx=tx1+Random(tx2-tx1); cty=ty;
-					if (!start.EnforcePosition)
-						FindSolidGround(ctx,cty,def->Shape.Wdt);
-					C4Game::Active().CreateObject(cid,nullptr,ID,ctx,cty);
-				}
-		}
-	}
+	if (!def) return;
+	auto &game = C4Game::Active();
+	C4ObjectInfo *info;
+	while (!(info = CrewInfoList.GetIdle(def->id, game.Definitions)))
+		if (!CrewInfoList.New(def->id, &game.Definitions)) return;
+	auto *crew = game.CreateInfoObject(info, ID, x, y);
+	if (!crew) return;
+	Crew.Add(crew, C4ObjectList::stNone);
+	crew->SetLightRange(C4FOW_DefLightRangeX, C4FOW_DefLightFadeoutRangeX);
+	if (base) { crew->Enter(base); crew->SetCommand(C4CMD_Exit); }
+	C4DebugRecOff debug{ !DEBUGREC_RECRUITMENT };
+	C4AulParSet args(C4VPropList(this));
+	crew->Call(PSF_OnJoinCrew, &args);
 }
 
 bool C4Player::ScenarioInit()
@@ -772,12 +652,13 @@ bool C4Player::ScenarioInit()
 		FindConSiteSpot(ptx, pty, 30, 50, 400);
 	}
 
-	// Place Readies
-	C4Object *FirstBase = nullptr;
-	PlaceReadyBase(start, ptx,pty,&FirstBase);
-	PlaceReadyMaterial(start, ptx-10,ptx+10,pty,FirstBase);
-	PlaceReadyVehic(start, ptx-30,ptx+30,pty,FirstBase);
-	PlaceReadyCrew(start, ptx-30,ptx+30,pty,FirstBase);
+	C4AulParSet placement(start.settings, ptx, pty, C4Id2Def(C4ID::Clonk));
+	auto position = Call("PlaceStartingEquipment", &placement);
+	if (auto *coords = position.getArray(); coords && coords->GetSize() == 2)
+	{
+		ptx = coords->GetItem(0).getInt();
+		pty = coords->GetItem(1).getInt();
+	}
 
 	// set initial hostility by team info
 	if (Team) SetTeamHostility();
@@ -786,7 +667,6 @@ bool C4Player::ScenarioInit()
 	C4Game::Active().GRBroadcast(PSF_InitializePlayer, &C4AulParSet(C4VPropList(this),
 	                        ptx,
 	                        pty,
-	                        FirstBase,
 	                        ScriptTeam(Team),
 	                        C4Id2Def(GetInfo()->GetScriptPlayerExtraID())));
 	return true;

@@ -18,12 +18,12 @@ func MakeHostileToAll(int newplr, int team)
 	}
 }
 
-protected func InitializePlayer(proplist player, int x, int y, object base, proplist team_ref)
+protected func InitializePlayer(proplist player, int x, int y, proplist team_ref)
 {
 	var newplr = player.ID;
 	var team = (team_ref && team_ref.ID) ?? 0;
 	MakeHostileToAll(newplr, team);
-	return inherited(player, x, y, base, team_ref, ...);
+	return inherited(player, x, y, team_ref, ...);
 }
 
 private func CheckTeamHostile(int plr1, int plr2)

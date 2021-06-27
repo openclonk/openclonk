@@ -25,6 +25,28 @@
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 #include "player/C4PlayerScript.h"
+#include "landscape/C4Landscape.h"
+#include "object/C4Def.h"
+
+static void FnPlaceCrewMember(C4Player *player, C4Def *def, int x, int y, C4Object *base)
+{
+	player->PlaceCrewMember(def, x, y, base);
+}
+
+static C4ValueArray *FnFindStartPosition(C4Player *, C4Def *def, int x, int y, bool building, bool vehicle, bool crew)
+{
+	if (!def) return nullptr;
+	if (building)
+	{
+		if (!FindConSiteSpot(x, y, def->Shape.Wdt, def->Shape.Hgt, 20)) return nullptr;
+	}
+	else if (vehicle) FindLevelGround(x, y, def->Shape.Wdt, 6);
+	else FindSolidGround(x, y, def->Shape.Wdt * (crew ? 3 : 1));
+	auto *coords = new C4ValueArray(2);
+	coords->SetItem(0, C4VInt(x));
+	coords->SetItem(1, C4VInt(y));
+	return coords;
+}
 
 
 static long FnEliminate(C4Player *player, bool remove_direct)
@@ -332,6 +354,8 @@ void C4PlayerScript::RegisterWithEngine(C4AulScriptEngine *engine)
     C4PropListStatic* prototype = new C4PropListStatic(nullptr, nullptr, C4StringTable::Active().RegString(PROTOTYPE_NAME_ENGINE));
 	engine->RegisterGlobalConstant(PROTOTYPE_NAME_ENGINE, C4VPropList(prototype));
 #define F(f) ::AddFunc(prototype, #f, Fn##f)
+	F(PlaceCrewMember);
+	F(FindStartPosition);
 	F(Eliminate);
 	F(GetColor);
 	F(GetControlAssignment);

@@ -167,6 +167,7 @@ public:
 	bool Init(int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
 	bool ScenarioAndTeamInit(int32_t idTeam);
 	bool ScenarioInit();
+	void PlaceCrewMember(class C4Def *def, int32_t x, int32_t y, C4Object *base);
 	bool FinalInit(bool fInitialScore, bool fResumed = false);
 	bool Save();
 	bool Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny);
@@ -217,10 +218,6 @@ public:
 	float GetRenderViewY() const;
 protected:
 	void CheckElimination();
-	void PlaceReadyBase(struct C4PlayerStart &start, int32_t &tx, int32_t &ty, C4Object **pFirstBase);
-	void PlaceReadyVehic(struct C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase);
-	void PlaceReadyMaterial(struct C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase);
-	void PlaceReadyCrew(struct C4PlayerStart &start, int32_t tx1, int32_t tx2, int32_t ty, C4Object *FirstBase);
 	void CheckCrewExPromotion();
 
 public:

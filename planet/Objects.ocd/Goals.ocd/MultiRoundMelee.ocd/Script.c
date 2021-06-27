@@ -69,7 +69,7 @@ protected func Initialize()
 	return inherited(...);
 }
 
-protected func InitializePlayer(proplist player_ref, int x, int y, object base, proplist team_ref)
+protected func InitializePlayer(proplist player_ref, int x, int y, proplist team_ref)
 {
 	var plr = player_ref.ID;
 	var team = (team_ref && team_ref.ID) ?? 0;
@@ -84,7 +84,7 @@ protected func InitializePlayer(proplist player_ref, int x, int y, object base, 
 	// Should only happen if it's not game start, else Clonks would start stuck in a RelaunchContainer.
 	if (FrameCounter() > 1) PutInRelaunchContainer(player_ref->GetCrew(0));
 
-	return inherited(player_ref, x, y, base, team_ref, ...);
+	return inherited(player_ref, x, y, team_ref, ...);
 }
 
 protected func InitializePlayers()

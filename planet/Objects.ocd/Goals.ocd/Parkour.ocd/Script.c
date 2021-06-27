@@ -410,7 +410,7 @@ private func IsWinner(int plr)
 
 /*-- Player section --*/
 
-protected func InitializePlayer(proplist player_ref, int x, int y, object base, proplist team_ref)
+protected func InitializePlayer(proplist player_ref, int x, int y, proplist team_ref)
 {
 	var plr = player_ref.ID;
 	var team = (team_ref && team_ref.ID) ?? 0;

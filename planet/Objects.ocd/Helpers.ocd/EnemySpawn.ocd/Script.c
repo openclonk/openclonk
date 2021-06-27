@@ -115,7 +115,7 @@ public func InitializeScriptPlayer(proplist player_ref, proplist team_ref)
 	}
 }
 
-public func InitializePlayer(proplist player, int x, int y, object base, proplist team_ref, extra_id)
+public func InitializePlayer(proplist player, int x, int y, proplist team_ref, extra_id)
 {
 	var plr = player.ID;
 	if (player.Type == C4PT_User && IsEnemySpawnPlayerJoined())
