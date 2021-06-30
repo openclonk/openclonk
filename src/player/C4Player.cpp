@@ -2106,6 +2106,13 @@ void C4Player::SetPropertyByS(C4String * k, const C4Value & to)
 	{
 		switch(k - &P[0])
 		{
+			case P_RequireCrew:
+				if (auto *info = GetInfo())
+				{
+					info->SetEliminationCheck(to.getBool());
+					NoEliminationCheck = info->IsNoEliminationCheck();
+				}
+				return;
 			case P_Score: CurrentScore = to.getInt(); return;
 		}
 	}
@@ -2120,6 +2127,7 @@ void C4Player::ResetProperty(C4String * k)
 	{
 		switch(k - &P[0])
 		{
+			case P_RequireCrew: SetPropertyByS(k, C4VBool(true)); return;
 			case P_Score: CurrentScore = InitialScore; return;
 		}
 	}
@@ -2145,6 +2153,7 @@ bool C4Player::GetPropertyByS(const C4String *k, C4Value *pResult) const
 			case P_ZoomLimit_MinWidth:  *pResult = C4VInt((ZoomLimitMinWdt || ZoomLimitMinHgt) ? ZoomLimitMinWdt : C4VP_DefMinViewRangeX); return true;
 			case P_ZoomLimit_MinHeight: *pResult = C4VInt(ZoomLimitMinHgt); return true;
 			case P_ZoomLimit_MinValue:  *pResult = C4VInt(fixtoi(ZoomLimitMinVal, 100)); return true;
+			case P_RequireCrew: *pResult = C4VBool(!NoEliminationCheck); return true;
 			case P_ExtraID:
 			{
 				C4PlayerInfo *info = C4Game::Active().PlayerInfos.GetPlayerInfoByID(ID);
@@ -2162,11 +2171,12 @@ C4ValueArray * C4Player::GetProperties() const
 	C4ValueArray * a = C4PropList::GetProperties();
 	int i;
 	i = a->GetSize();
-	a->SetSize(i + 13);
+	a->SetSize(i + 14);
 	(*a)[i++] = C4VString(&P[P_ID]);
 	(*a)[i++] = C4VString(&P[P_Name]);
 	(*a)[i++] = C4VString(&P[P_Type]);
 	(*a)[i++] = C4VString(&P[P_CrewSkin]);
+	(*a)[i++] = C4VString(&P[P_RequireCrew]);
 	(*a)[i++] = C4VString(&P[P_ExtraID]);
 	(*a)[i++] = C4VString(&P[P_InitialScore]);
 	(*a)[i++] = C4VString(&P[P_Score]);
