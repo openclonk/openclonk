@@ -130,8 +130,9 @@ C4Value ScriptTeam(int32_t teamID)
 	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
 }
 
-static C4PropList *FnGetPlayer(C4PropList * _this, long player_id)
+static C4PropList *FnGetPlayer(C4PropList * _this, Nillable<long> player_id)
 {
+	if (player_id.IsNil()) return C4Game::Active().Players.GetByIndex(0);
 	return C4Game::Active().Players.Get(player_id);
 }
 
@@ -2305,12 +2306,6 @@ static bool FnSetPreSend(C4PropList * _this, long iToVal, C4String *pNewName)
 	return true;
 }
 
-static long FnGetPlayerID(C4PropList * _this, long player_id)
-{
-	C4Player *player = C4Game::Active().Players.Get(player_id);
-	return player ? player->ID : 0;
-}
-
 // undocumented!
 static long FnGetTeamConfig(C4PropList * _this, long iConfigValue)
 {
@@ -2808,7 +2803,6 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(LoadScenarioSection);
 	F(SetViewOffset);
 	::AddFunc(p, "SetPreSend", FnSetPreSend, false);
-	F(GetPlayerID);
 	F(GetTeamConfig);
 	F(GetTeamByID);
 	F(GetTeamName);
