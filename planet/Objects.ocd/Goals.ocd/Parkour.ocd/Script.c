@@ -708,7 +708,7 @@ private func SetEvalData(int winner)
 	var msg;
 	// General data.
 	if (winteam)
-		msg = Format("$MsgEvalTeamWon$", GetTeamName(winteam), TimeToString(time));
+		msg = Format("$MsgEvalTeamWon$", winner_player->GetTeam().Name, TimeToString(time));
 	else
 		msg = Format("$MsgEvalPlrWon$", (winner_player && winner_player->GetName()), TimeToString(time));
 	AddEvaluationData(msg, 0);

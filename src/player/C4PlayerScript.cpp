@@ -174,6 +174,16 @@ static long FnGetTeamID(C4Player *player)
 	return 0;
 }
 
+static C4Value FnGetTeam(C4Player *player)
+{
+	return ScriptTeam(FnGetTeamID(player));
+}
+
+static bool FnIsChoosingTeam(C4Player *player)
+{
+	return player->IsChosingTeam();
+}
+
 static C4Object *FnGetViewCursor(C4Player *player)
 {
 	return player->ViewCursor ? player->ViewCursor : player->Cursor;
@@ -367,7 +377,9 @@ void C4PlayerScript::RegisterWithEngine(C4AulScriptEngine *engine)
 	F(GetCrewMembers);
 	F(GetExtraData);
 	F(GetHiRank);
+	F(GetTeam);
 	F(GetTeamID);
+	F(IsChoosingTeam);
 	F(GetViewCursor);
 	F(GetViewMode);
 	F(GetViewTarget);

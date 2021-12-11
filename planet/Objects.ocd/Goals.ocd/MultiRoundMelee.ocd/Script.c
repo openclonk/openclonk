@@ -76,7 +76,7 @@ protected func InitializePlayer(proplist player_ref, int x, int y, proplist team
 	// Add the player and their team to the scoreboard.
 	Scoreboard->NewPlayerEntry(plr);
 	Scoreboard->SetPlayerData(plr, "wins", "");
-	Scoreboard->NewEntry(ScoreboardTeam(team), GetTeamName(team));
+	if (team_ref) Scoreboard->NewEntry(ScoreboardTeam(team), team_ref.Name);
 	Scoreboard->SetData(ScoreboardTeam(team), "team", "", ScoreboardTeam(team));
 	Scoreboard->SetPlayerData(plr, "team", "", ScoreboardTeam(team) + 1);
 

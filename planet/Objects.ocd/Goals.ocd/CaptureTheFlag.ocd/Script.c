@@ -128,8 +128,8 @@ public func IsFulfilled()
 	// If one team has reached the score limit, the goal is fulfilled.
 	for (var i = 0; i < GetTeamCount(); i++)
 	{
-		var team = GetTeamIDByIndex(i);
-		if (score_list[team] >= GetScoreGoal())
+		var team = GetTeamByIndex(i);
+		if (score_list[team.ID] >= GetScoreGoal())
 			return true;
 	}
 	return false;

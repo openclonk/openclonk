@@ -130,10 +130,10 @@ C4Value ScriptTeam(int32_t teamID)
 	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
 }
 
-static C4PropList *FnGetPlayer(C4PropList * _this, Nillable<long> player_id)
+static C4PropList *FnGetPlayer(C4PropList * _this, const C4Value &player_id)
 {
-	if (player_id.IsNil()) return C4Game::Active().Players.GetByIndex(0);
-	return C4Game::Active().Players.Get(player_id);
+	if (player_id.GetType() == C4V_Nil) return C4Game::Active().Players.GetByIndex(0);
+	return C4Game::Active().Players.Get(ScriptPlayerID(player_id));
 }
 
 static Nillable<long> FnGetX(C4PropList * _this, long precision)
@@ -2330,17 +2330,10 @@ static C4Value FnGetTeamByID(C4PropList *, long id)
 	return ScriptTeam(id);
 }
 
-static C4String *FnGetTeamName(C4PropList * _this, long iTeam)
+static C4Value FnGetTeamByIndex(C4PropList *, long index)
 {
-	C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(iTeam);
-	if (!pTeam) return nullptr;
-	return String(pTeam->GetName());
-}
-
-static long FnGetTeamColor(C4PropList * _this, long iTeam)
-{
-	C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(iTeam);
-	return pTeam ? pTeam->GetColor() : 0u;
+	auto *team = C4Game::Active().Teams.GetTeamByIndex(index);
+	return team ? C4VPropList(team->GetScriptProperties()) : C4VNull;
 }
 
 static long FnGetTeamIDByIndex(C4PropList * _this, long iIndex)
@@ -2805,8 +2798,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	::AddFunc(p, "SetPreSend", FnSetPreSend, false);
 	F(GetTeamConfig);
 	F(GetTeamByID);
-	F(GetTeamName);
-	F(GetTeamColor);
+	F(GetTeamByIndex);
 	F(GetTeamIDByIndex);
 	F(GetTeamCount);
 	::AddFunc(p, "InitScenarioPlayer", FnInitScenarioPlayer, false);

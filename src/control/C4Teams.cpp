@@ -56,6 +56,7 @@ namespace
 		{
 			SetProperty(P_ID, C4VInt(team.GetID()));
 			SetProperty(P_Name, C4VString(team.GetName()));
+			SetProperty(P_Color, C4VInt(team.GetColor()));
 			SetPropertyByS(C4StringTable::Active().RegString("Data"), data);
 			Freeze();
 		}
@@ -63,6 +64,11 @@ namespace
 		const char *GetName() const override { return team.GetName(); }
 		bool GetPropertyByS(const C4String *key, C4Value *result) const override
 		{
+			if (key == &C4StringTable::Active().P[P_Color])
+			{
+				*result = C4VInt(team.GetColor());
+				return true;
+			}
 			if (key == &C4StringTable::Active().P[P_Name])
 			{
 				*result = C4VString(team.GetName());

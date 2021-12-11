@@ -49,8 +49,6 @@ static const Player = new PlayerKnowledge
 	{
 		return this->SetWealth(value + this->GetWealth());
 	},
-	GetTeam = func () { return GetTeamByID(this->GetTeamID()); },
-	IsChoosingTeam = func () { return this->GetTeamID() == -1; },
 	SetZoom = func (int zoom, int precision, int flags) { return Global->SetPlayerZoom(this.ID, zoom, precision, flags); },
 	SetZoomByViewRange = func (int width, int height, int flags) { return Global->SetPlayerZoomByViewRange(this.ID, width, height, flags); },
 	SetViewOffset = func (int x, int y) { return Global->SetViewOffset(this.ID, x, y); },
@@ -107,12 +105,14 @@ global func GetTeamByName(string team_name)
 // Returns the name of a team, including color markup using the team color.
 global func GetTaggedTeamName(int team)
 {
-	var team_name = GetTeamName(team);
+	var identity = GetTeamByID(team);
+	if (!identity) return;
+	var team_name = identity.Name;
 	if (!team_name)
 	{
 		return;
 	}
-	var team_color = MakeColorReadable(GetTeamColor(team));
+	var team_color = MakeColorReadable(identity->GetColor());
 	var tagged_team_name = Format("<c %x>%s</c>", team_color, team_name);
 	return tagged_team_name;
 }
@@ -161,10 +161,10 @@ global func GetPlayerIDs(int player_type, int team)
 	var player_list = [];
 	for (var index = 0; index < GetPlayerCount(player_type); index++)
 	{
-		var player = GetPlayerIDByIndex(index, player_type);
-		if (team == nil || GetPlayer(player)->GetTeamID() == team)
+		var player = GetPlayerByIndex(index, player_type);
+		if (team == nil || player->GetTeamID() == team)
 		{
-			PushBack(player_list, player);
+			PushBack(player_list, player.ID);
 		}
 	}
 	return player_list;
@@ -174,7 +174,7 @@ global func GetPlayerIDs(int player_type, int team)
 // The team owns its read-only identity. Keep custom data across savegames.
 // Static variables participate in the normal savegame value graph.
 static const TeamPrototype = {
-	GetColor = func () { return GetTeamColor(this.ID); },
+	GetColor = func () { return this.Color; },
 	GetPlayers = func (int type) { return Global->GetPlayers(type, this); }
 };
 
@@ -185,11 +185,6 @@ global func GetTeamData(int team_id)
 	if (!team_data) team_data = [];
 	if (!team_data[team_id]) team_data[team_id] = {};
 	return team_data[team_id];
-}
-
-global func GetTeamByIndex(int index)
-{
-	return GetTeamByID(GetTeamIDByIndex(index));
 }
 
 global func GetPlayers(int type, proplist team)

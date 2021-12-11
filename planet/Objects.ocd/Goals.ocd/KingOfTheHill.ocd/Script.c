@@ -194,7 +194,7 @@ public func GetAdditionalPlayerRelaunchString(object clonk, int plr, int killed_
 	if (location->GetKing()->GetOwnerID() != killed_by) return;
 	var player = GetPlayer(killed_by);
 	if (!player || !GetEffect("NewKing", player->GetCursor())) return;
-	var msg = Format("$IsNowKing$", GetPlayer(killed_by)->GetTaggedName());
+	var msg = Format("$IsNowKing$", player->GetTaggedName());
 	return msg;
 }
 

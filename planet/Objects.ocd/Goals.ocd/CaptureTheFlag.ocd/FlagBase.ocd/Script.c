@@ -42,7 +42,7 @@ public func IsBaseWithFlag()
 
 private func UpdateColor()
 {
-	//SetClrModulation(GetTeamColor(team));
+	//SetClrModulation(GetTeamByID(team)->GetColor());
 }
 
 local Name = "Flagbase";
