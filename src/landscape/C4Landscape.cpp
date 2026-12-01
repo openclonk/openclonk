@@ -436,8 +436,12 @@ static std::vector<int32_t> GetRoundPolygon(int32_t x, int32_t y, int32_t size, 
 	vertices.reserve(count * 2);
 
 	// varying phase of the sin/cos waves
-	C4Real begin = itofix(360)*(int32_t)Random(100) / 100;
-	C4Real begin2 = itofix(360)*(int32_t)Random(100) / 100;
+	// Note: itofix(360) * n overflows int32 for n >= 92; that is undefined behaviour
+	// and compilers disagree on the result (MSVC wraps, clang/gcc compute it
+	// exactly), which desynced Windows from macOS/Linux. itofix(360 * n, prec)
+	// gives the exact value without overflow.
+	C4Real begin = itofix(360 * (int32_t)Random(100), 100);
+	C4Real begin2 = itofix(360 * (int32_t)Random(100), 100);
 
 	// parameters:
 	// the bigger the factor, the smaller the divergence from a circle
@@ -447,7 +451,7 @@ static std::vector<int32_t> GetRoundPolygon(int32_t x, int32_t y, int32_t size, 
 
 	for (int i = 0; i < count; ++i)
 	{
-		C4Real angle = itofix(360)*i / count;
+		C4Real angle = itofix(360 * i, count);
 
 		C4Real currsize = itofix(size);
 		currsize += Sin(angle * 3 + begin + itofix(Random(random)) / 100) * size / anticircle;		// +sin
