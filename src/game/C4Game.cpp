@@ -338,7 +338,7 @@ bool C4Game::PreInit()
 	Extra.InitGroup();
 
 	// Randomize
-	RandomSeed = time(nullptr);
+	RandomSeed = Application.HasFixedSeed ? Application.FixedSeed : time(nullptr);
 	FixRandom(RandomSeed);
 
 	// Timer flags
@@ -3186,6 +3186,11 @@ bool C4Game::InitControl()
 	if (C4S.Head.NetworkGame || C4S.Head.Replay)
 	{
 		RandomSeed = C4S.Head.RandomSeed;
+	}
+	else if (Application.HasFixedSeed)
+	{
+		// --seed: reproducible local game (ignored for network games and replays)
+		RandomSeed = Application.FixedSeed;
 	}
 	// Randomize
 	FixRandom(RandomSeed);

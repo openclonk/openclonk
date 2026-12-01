@@ -205,6 +205,8 @@ void CStdMultimediaTimerProc::SetDelay(uint32_t inDelay)
 	struct itimerspec nv, ov;
 	nv.it_interval.tv_sec = inDelay / 1000;
 	nv.it_interval.tv_nsec = (inDelay % 1000) * 1000000;
+	// An all-zero interval disarms a timerfd; for delay 0 fire as often as possible instead
+	if (!inDelay) nv.it_interval.tv_nsec = 1;
 	nv.it_value = nv.it_interval;
 	timerfd_settime(fd, 0, &nv, &ov);
 }

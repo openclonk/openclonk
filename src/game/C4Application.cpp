@@ -166,6 +166,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 
 	// init timers (needs window)
 	Add(pGameTimer = new C4ApplicationGameTimer());
+	if (Unthrottled) SetGameTickDelay(0);
 
 	// Initialize OpenGL
 	bool success = DDrawInit(this, GetConfigWidth(), GetConfigHeight(), Config.Graphics.Monitor);
@@ -214,6 +215,10 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"editor", no_argument, &isEditor, 1},
 			{"fullscreen", no_argument, &isEditor, 0},
 			{"debugwait", no_argument, &Game.DebugWait, 1},
+			{"unthrottled", no_argument, &Unthrottled, 1},
+			{"seed", required_argument, nullptr, 0},
+			{"capture-frames", required_argument, nullptr, 0},
+			{"capture-interval", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
 			{"noruntimejoin", no_argument, &Config.Network.NoRuntimeJoin, 1},
 			{"runtimejoin", no_argument, &Config.Network.NoRuntimeJoin, 0},
@@ -282,6 +287,15 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 					Log((sep + license.path + ": " + license.name + sep + license.content + "\n").c_str());
 				Quit();
 			}
+			if (SEqualNoCase(long_options[option_index].name, "seed"))
+			{
+				HasFixedSeed = true;
+				FixedSeed = strtol(optarg, nullptr, 10);
+			}
+			if (SEqualNoCase(long_options[option_index].name, "capture-frames"))
+				CaptureFramesDir = optarg;
+			if (SEqualNoCase(long_options[option_index].name, "capture-interval"))
+				CaptureInterval = std::max<int32_t>(1, strtol(optarg, nullptr, 10));
 			// Config: Already handled earlier.
 			break;
 		// Lobby
@@ -769,9 +783,26 @@ void C4Application::Draw()
 		Console.Execute();
 }
 
+void C4Application::CaptureFrameIfDue()
+{
+	if (CaptureFramesDir.empty() || !Game.IsRunning) return;
+	static int32_t last_frame = -1;
+	int32_t frame = Game.FrameCounter;
+	if (frame == last_frame || frame % CaptureInterval) return;
+	last_frame = frame;
+	// Keep at most one image in flight so a long capture cannot pile up memory.
+	CPNGFile::WaitForSaves();
+	char filename[_MAX_PATH_LEN];
+	snprintf(filename, sizeof(filename), "%s/frame%06d.png", CaptureFramesDir.c_str(), static_cast<int>(frame));
+	if (!GraphicsSystem.DoSaveScreenshot(true, filename, 1.0f))
+		LogF("Frame capture failed: %s", filename);
+}
+
 void C4Application::SetGameTickDelay(int iDelay)
 {
 	if (!pGameTimer) return;
+	// --unthrottled overrides any speed requested by scripts
+	if (Unthrottled) iDelay = 0;
 	pGameTimer->SetGameTickDelay(iDelay);
 }
 
@@ -928,6 +959,8 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 			tLastGameTick += (tNow - tLastGameTick) / 2;
 
 		Application.GameTick();
+		// Not tied to Draw(), which may be skipped when the game is slow
+		Application.CaptureFrameIfDue();
 	}
 	// Draw
 	if (!Game.DoSkipFrame)

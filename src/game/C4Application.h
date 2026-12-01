@@ -78,6 +78,16 @@ public:
 	std::string IncomingUpdate;
 	// set by ParseCommandLine, for manually invoking an update check by command line or url
 	int CheckForUpdates{false};
+	// set by ParseCommandLine: run game ticks back to back without frame limiting (for benchmarks/profiling)
+	int Unthrottled{false};
+	// set by ParseCommandLine (--seed=N): use a fixed random seed for reproducible local games
+	bool HasFixedSeed{false};
+	int32_t FixedSeed{0};
+	// set by ParseCommandLine (--capture-frames=DIR, --capture-interval=N):
+	// save a full-landscape image every N game frames, e.g. to render a replay to video
+	std::string CaptureFramesDir;
+	int32_t CaptureInterval{1};
+	void CaptureFrameIfDue();
 
 	bool FullScreenMode();
 	int GetConfigWidth()  { return (!FullScreenMode()) ? Config.Graphics.WindowX : Config.Graphics.ResX; }
