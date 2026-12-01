@@ -27,7 +27,8 @@
 #include "platform/C4App.h"
 #import <Cocoa/Cocoa.h>
 
-#ifndef USE_CONSOLE
+// The window/clipboard part is for the Cocoa GUI; console and SDL builds have their own
+#if !defined(USE_CONSOLE) && !defined(USE_SDL_MAINLOOP)
 #import "platform/C4WindowController.h"
 #import "graphics/C4DrawGLMac.h"
 
@@ -188,7 +189,7 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate
 }
 
 #endif // USE_COCOA
-#endif // USE_CONSOLE
+#endif // !USE_CONSOLE && !USE_SDL_MAINLOOP
 
 bool IsGermanSystem()
 {

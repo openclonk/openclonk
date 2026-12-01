@@ -899,13 +899,17 @@ if(APPLE)
 		src/platform/C4FileMonitorMac.mm
 		src/platform/ObjectiveCAssociated.h
 	)
-	# The Cocoa app delegate provides main() for the GUI; the console
-	# server needs the plain main() from ClonkMain.cpp instead.
-	list(APPEND OC_GUI_SOURCES
-		src/platform/C4AppDelegate.h
-		src/platform/C4AppDelegate.mm
-		${OC_BUNDLE_RESOURCES}
-	)
+	# The Cocoa app delegate provides main() for the Cocoa GUI; the console
+	# server and an SDL build use the plain main() from ClonkMain.cpp instead.
+	if(USE_COCOA)
+		list(APPEND OC_GUI_SOURCES
+			src/platform/C4AppDelegate.h
+			src/platform/C4AppDelegate.mm
+		)
+	else()
+		list(APPEND OC_GUI_SOURCES src/game/ClonkMain.cpp)
+	endif()
+	list(APPEND OC_GUI_SOURCES ${OC_BUNDLE_RESOURCES})
 	set(OC_SERVER_MAIN_SOURCES src/game/ClonkMain.cpp)
 else()
 	list(APPEND OC_SYSTEM_SOURCES
@@ -1228,6 +1232,9 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	)
 	if(USE_COCOA)
 		target_link_libraries(openclonk "-framework Cocoa -framework AppKit -framework Quartz")
+	elseif(APPLE)
+		# Without Cocoa (SDL build), the macOS-specific system code still needs these
+		target_link_libraries(openclonk "-framework Cocoa -framework CoreServices")
 	endif()
 
 	if(WITH_QT_EDITOR)

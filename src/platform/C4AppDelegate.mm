@@ -22,9 +22,6 @@
 
 #import "platform/C4AppDelegate.h"
 #import "platform/C4AppDelegate+MainMenuActions.h"
-#ifdef USE_SDL_MAINLOOP
-#import "SDL/SDL.h"
-#endif
 
 /* The main class of the application, the application's delegate */
 @implementation C4AppDelegate
@@ -121,13 +118,6 @@
 
 		[self makeFakeArgs];
 
-#ifdef USE_SDL_MAINLOOP
-		running = true;
-		SDL_main(newArgc, newArgv);
-		running = NO;
-		[self quitAndMaybeRestart];
-		[NSApp terminate:self];
-#endif
 
 #ifdef USE_COCOA
 		// Init application
@@ -170,12 +160,6 @@
 
 - (void)terminate:(NSApplication*)sender
 {
-#ifdef USE_SDL_MAINLOOP
-    // Post an SDL_QUIT event
-	SDL_Event event;
-	event.type = SDL_QUIT;
-	SDL_PushEvent(&event);
-#endif
 #ifdef USE_COCOA
 	Application.fQuitMsgReceived = true;
 #endif
