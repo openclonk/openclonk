@@ -51,17 +51,6 @@ namespace C4SoundLoaders
 		virtual bool ReadInfo(SoundInfo* info, BYTE* data, size_t data_length, uint32_t options = 0) = 0;
 	};
 
-#if AUDIO_TK == AUDIO_TK_OPENAL && defined(__APPLE__)
-	class AppleSoundLoader: public SoundLoader
-	{
-	public:
-		AppleSoundLoader(): SoundLoader() {}
-		virtual bool ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t);
-	protected:
-		static AppleSoundLoader singleton;
-	};
-#endif
-
 #if AUDIO_TK == AUDIO_TK_OPENAL
 	class VorbisLoader: public SoundLoader
 	{
@@ -96,8 +85,7 @@ namespace C4SoundLoaders
 	protected:
 		static VorbisLoader singleton;
 	};
-#ifndef __APPLE__
-	// non-apple wav loader: using ALUT
+	// uncompressed PCM wav loader
 	class WavLoader: public SoundLoader
 	{
 	public:
@@ -105,7 +93,6 @@ namespace C4SoundLoaders
 	protected:
 		static WavLoader singleton;
 	};
-#endif // apple
 
 #elif AUDIO_TK == AUDIO_TK_SDL_MIXER
 	class SDLMixerSoundLoader: public SoundLoader

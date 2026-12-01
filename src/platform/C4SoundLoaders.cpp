@@ -25,84 +25,6 @@ using namespace C4SoundLoaders;
 
 SoundLoader* SoundLoader::first_loader(nullptr);
 
-#if AUDIO_TK == AUDIO_TK_OPENAL && defined(__APPLE__)
-namespace
-{
-	static OSStatus AudioToolBoxReadCallback(void* context, SInt64 inPosition, UInt32 requestCount, void* buffer, UInt32* actualCount)
-	{
-		CFDataRef audio = (CFDataRef)context;
-		CFIndex audio_length = CFDataGetLength(audio);
-		int requestOffset = inPosition + requestCount;
-		int availableBytes = audio_length - inPosition;
-		if (requestOffset > audio_length) {
-			*actualCount = availableBytes;
-		} else {
-			*actualCount = requestCount;
-		}
-		CFRange range;
-		range.location = inPosition;
-		range.length = *actualCount;
-		CFDataGetBytes(audio, range, (UInt8*)buffer);
-		return noErr;
-	}
-	static SInt64 AudioToolBoxGetSizeProc(void* context)
-	{
-		return CFDataGetLength((CFDataRef)context);
-	}
-}
-
-bool AppleSoundLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t)
-{
-	CFDataRef data_container = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, data_length, kCFAllocatorNull);
-	AudioFileID sound_file;
-	OSStatus err = AudioFileOpenWithCallbacks((void*)data_container,
-		AudioToolBoxReadCallback,
-		nullptr,
-		AudioToolBoxGetSizeProc,
-		nullptr,
-		0,
-		&sound_file
-	);
-	if (err == noErr)
-	{
-		UInt32 property_size;
-	
-		uint64_t sound_data_size = 0;
-		property_size = sizeof(sound_data_size);
-		AudioFileGetProperty(sound_file, kAudioFilePropertyAudioDataByteCount, &property_size, &sound_data_size);
-		
-		result->sample_length = -1;
-		property_size = sizeof(result->sample_length);
-		AudioFileGetProperty(sound_file, kAudioFilePropertyEstimatedDuration, &property_size, &result->sample_length);
-
-		UInt32 sound_data_size_32 = sound_data_size;
-		result->sound_data.resize(sound_data_size);
-		AudioFileReadBytes(sound_file, false, 0, &sound_data_size_32, &result->sound_data[0]);
-		
-		AudioStreamBasicDescription desc;
-		property_size = sizeof(desc);
-		AudioFileGetProperty(sound_file, kAudioFilePropertyDataFormat, &property_size, &desc);
-		result->sample_rate = desc.mSampleRate;
-		
-		switch (desc.mChannelsPerFrame)
-		{
-		case 1:
-			result->format = desc.mBitsPerChannel == 16 ? AL_FORMAT_MONO16 : AL_FORMAT_MONO8;
-			break;
-		case 2:
-			result->format = desc.mBitsPerChannel == 16 ? AL_FORMAT_STEREO16 : AL_FORMAT_STEREO8;
-			break;
-		default:
-			result->format = 0;
-		}
-	}
-	CFRelease(data_container);
-	return err == noErr;
-}
-
-AppleSoundLoader AppleSoundLoader::singleton;
-#endif
-
 #if AUDIO_TK == AUDIO_TK_OPENAL
 size_t VorbisLoader::mem_read_func(void* ptr, size_t byte_size, size_t size_to_read, void* datasource)
 {
@@ -238,44 +160,60 @@ bool VorbisLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, u
 
 VorbisLoader VorbisLoader::singleton;
 
-#ifndef __APPLE__
+namespace
+{
+	uint32_t ReadLE32(const BYTE *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24); }
+	uint16_t ReadLE16(const BYTE *p) { return p[0] | (p[1] << 8); }
+}
+
+// Minimal RIFF/WAVE reader for uncompressed 8/16 bit PCM, mono or stereo
 bool WavLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t)
 {
-	// load WAV resource
-	Application.MusicSystem.SelectContext();
-	ALuint wav = alutCreateBufferFromFileImage((const ALvoid *)data, data_length);
-	if (wav == AL_NONE)
-	{
+	if (data_length < 12 || memcmp(data, "RIFF", 4) != 0 || memcmp(data + 8, "WAVE", 4) != 0)
 		return false;
+	uint16_t format_tag = 0, channels = 0, bits = 0;
+	uint32_t sample_rate = 0;
+	const BYTE *samples = nullptr;
+	size_t samples_size = 0;
+	// Walk the chunks; anything besides "fmt " and "data" (LIST, bext, JUNK, ...) is skipped
+	for (size_t pos = 12; pos + 8 <= data_length; )
+	{
+		const BYTE *chunk = data + pos;
+		size_t chunk_size = ReadLE32(chunk + 4);
+		size_t available = data_length - pos - 8;
+		if (memcmp(chunk, "fmt ", 4) == 0)
+		{
+			if (chunk_size < 16 || chunk_size > available) return false;
+			format_tag = ReadLE16(chunk + 8);
+			channels = ReadLE16(chunk + 10);
+			sample_rate = ReadLE32(chunk + 12);
+			bits = ReadLE16(chunk + 22);
+			// WAVE_FORMAT_EXTENSIBLE: the actual format is the first two bytes of the sub format GUID
+			if (format_tag == 0xFFFE && chunk_size >= 26)
+				format_tag = ReadLE16(chunk + 32);
+		}
+		else if (memcmp(chunk, "data", 4) == 0)
+		{
+			samples = chunk + 8;
+			samples_size = std::min(chunk_size, available); // tolerate a truncated last chunk
+		}
+		pos += 8 + chunk_size + (chunk_size & 1); // chunks are padded to even size
 	}
-
-	// get information about sound
-	ALint freq, chans, bits, size;
-	alGetBufferi(wav, AL_FREQUENCY, &freq);
-	result->sample_rate = freq;
-	alGetBufferi(wav, AL_CHANNELS, &chans);
-	alGetBufferi(wav, AL_BITS, &bits);
-	alGetBufferi(wav, AL_SIZE, &size);
-	if (chans == 1)
-		if (bits == 8)
-			result->format = AL_FORMAT_MONO8;
-		else
-			result->format = AL_FORMAT_MONO16;
-	else
-		if (bits == 8)
-			result->format = AL_FORMAT_STEREO8;
-		else
-			result->format = AL_FORMAT_STEREO16;
-	// can't find any function to determine sample length
-	// just calc ourselves
-	result->sample_length = double(size) / double(bits*chans*freq/8);
-	// buffer loaded
-	result->final_handle = wav;
+	if (format_tag != 1 /* PCM */ || !samples || !sample_rate) return false;
+	if (channels == 1 && bits == 8) result->format = AL_FORMAT_MONO8;
+	else if (channels == 1 && bits == 16) result->format = AL_FORMAT_MONO16;
+	else if (channels == 2 && bits == 8) result->format = AL_FORMAT_STEREO8;
+	else if (channels == 2 && bits == 16) result->format = AL_FORMAT_STEREO16;
+	else return false;
+	size_t frame_size = channels * bits / 8;
+	samples_size -= samples_size % frame_size;
+	result->sample_rate = sample_rate;
+	result->sample_length = double(samples_size) / double(frame_size * sample_rate);
+	result->sound_data.assign(samples, samples + samples_size);
 	return true;
 }
 
 WavLoader WavLoader::singleton;
-#endif
 
 #elif AUDIO_TK == AUDIO_TK_SDL_MIXER
 #define USE_RWOPS

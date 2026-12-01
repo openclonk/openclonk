@@ -187,7 +187,11 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 					iNum++;
 				}
 				else
+				{
+					if (Config.Sound.RXSound)
+						LogF("Warning: could not load sound %s", szFilename);
 					delete nsfx;
+				}
 			}
 	}
 	// Load subgroups from Sound.ocg and other subgroups

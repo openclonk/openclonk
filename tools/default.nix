@@ -28,7 +28,6 @@ pkgs.stdenv.mkDerivation {
     glew
     tinyxml
     openal
-    freealut
     libepoxy
     curl
     readline

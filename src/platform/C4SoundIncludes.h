@@ -31,16 +31,6 @@
 #	  include <alext.h>
 #   endif
  	typedef ALuint C4SoundHandle;
-#	ifdef _WIN32
- 		// This is an ugly hack to make FreeALUT not dllimport everything.
-#		define _XBOX
-#	endif
-#	include <AL/alut.h>
-#	undef _XBOX
-#	if defined(__APPLE__)
-#		import <CoreFoundation/CoreFoundation.h>
-#		import <AudioToolbox/AudioToolbox.h>
-#	endif
 #	include <vorbis/codec.h>
 #	include <vorbis/vorbisfile.h>
 #	include <ogg/os_types.h>

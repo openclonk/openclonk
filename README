@@ -16,7 +16,7 @@ Additionally, OpenClonk depends on a number of third-party libraries:
   - libjpeg-turbo (http://sourceforge.net/projects/libjpeg-turbo/files/)
   - FreeType (http://www.freetype.org/)
   - Epoxy (https://github.com/anholt/libepoxy)
-  - FreeALUT (https://github.com/vancegroup/freealut)
+  - OpenAL, preferably OpenAL Soft (https://openal-soft.org/)
   - libogg and libvorbis (https://www.xiph.org/downloads/)
   - Qt >= 5.7 (https://www.qt.io/download-open-source/)
 
@@ -25,7 +25,9 @@ OS X Specific
 OpenClonk supports OS X versions 10.8 "Mountain Lion" and later.
 If you are using brew (https://github.com/mxcl/homebrew) or MacPorts
 (http://www.macports.org/), the packages you'll have to install are:
-    libjpeg, libpng, freetype, epoxy, libogg, libvorbis
+    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft
+(Without openal-soft, the deprecated OpenAL framework of macOS is used and
+sound effects such as reverb are disabled.)
 
 Linux Specific
 ==============
