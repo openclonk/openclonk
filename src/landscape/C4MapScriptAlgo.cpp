@@ -93,13 +93,17 @@ static int32_t modD(int32_t a, int32_t b) { return (a>=0)?a%b:b-(-a)%b; }
 // Function should be deterministic for the same value of x,y, but should look somewhat random wrt neighbouring values of x,y
 int32_t QuerySeededRandomField(int32_t seed, int32_t x, int32_t y, int32_t scale)
 {
-	return modD((((seed ^ (x*214013))*214013) ^ (y*214013)), scale);
+	// Hash in unsigned arithmetic: it is meant to wrap, and signed overflow is
+	// undefined behaviour (compilers may disagree on the result)
+	const uint32_t m = 214013u;
+	uint32_t h = ((uint32_t(seed) ^ (uint32_t(x) * m)) * m) ^ (uint32_t(y) * m);
+	return modD(static_cast<int32_t>(h), scale);
 }
 
 bool C4MapScriptAlgoRndChecker::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const
 {
 	// Evaluate MAPALGO_RndChecker at x,y: Query a seeded random field scaled by checker_wdt,checker_hgt
-	if (!is_fixed_offset) { x+=seed%checker_wdt; y+=((seed*214013)%checker_hgt); }
+	if (!is_fixed_offset) { x+=seed%checker_wdt; y+=(static_cast<int32_t>(uint32_t(seed)*214013u)%checker_hgt); }
 	x = divD(x, checker_wdt); y = divD(y, checker_hgt);
 	return QuerySeededRandomField(seed, x,y, 100) < set_percentage;
 }

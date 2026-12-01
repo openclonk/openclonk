@@ -534,12 +534,16 @@ bool C4MCOverlay::CheckMask(int32_t iX, int32_t iY)
 			int32_t Seed2; Seed2=Seed;
 			for (int32_t l=0; l<Lambda+1; ++l)
 			{
+				// itofix(Seed2) overflows for large seeds; maps have always used the
+				// wrapped value, so compute that explicitly (signed overflow is
+				// undefined behaviour and compilers may disagree on the result)
+				C4Real fSeed2; fSeed2.val = static_cast<int32_t>(static_cast<uint32_t>(Seed2) << FIXED_SHIFT);
 				for (C4Real d=itofix(2); d<6; d+=C4REAL10(15))
 				{
-					dX += Sin(((dX / 7 + itofix(Seed2) / ZoomX + dY) / j + d) * Rad2Grad) * j / 2;
-					dY += Cos(((dY / 7 + itofix(Seed2) / ZoomY + dX) / j - d) * Rad2Grad) * j / 2;
+					dX += Sin(((dX / 7 + fSeed2 / ZoomX + dY) / j + d) * Rad2Grad) * j / 2;
+					dY += Cos(((dY / 7 + fSeed2 / ZoomY + dX) / j - d) * Rad2Grad) * j / 2;
 				}
-				Seed2 = (Seed * (Seed2<<3) + 0x4465) & 0xffff;
+				Seed2 = static_cast<int32_t>((static_cast<uint32_t>(Seed) * (static_cast<uint32_t>(Seed2) << 3) + 0x4465u) & 0xffffu);
 			}
 			j+=3;
 		}
@@ -1631,7 +1635,9 @@ bool AlgoMandel(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 
 bool AlgoGradient(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 {
-	return (std::abs((iX^(iY*3)) * 2531011L) % 214013L) % z > iX / pOvrl->Wdt;
+	// int64_t, not long: long is only 32 bit on Windows, where this overflowed
+	// and gave different maps than on macOS/Linux (64 bit long)
+	return (std::abs(int64_t(iX^(iY*3)) * 2531011) % 214013) % z > iX / pOvrl->Wdt;
 }
 
 bool AlgoScript(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)

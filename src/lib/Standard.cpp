@@ -121,7 +121,9 @@ int32_t StrToI32(const char *str, int base, const char **scan_end)
 {
 	const char *s = str;
 	int sign = 1;
-	int32_t result = 0;
+	// Accumulate unsigned: out-of-range input (e.g. 0xFFFFFFFF colors) wraps
+	// modulo 2^32 as intended, without signed overflow (undefined behaviour)
+	uint32_t result = 0;
 	if (*s == '-')
 	{
 		sign = -1;
@@ -145,8 +147,8 @@ int32_t StrToI32(const char *str, int base, const char **scan_end)
 		result += value;
 	}
 	if (scan_end != nullptr) *scan_end = s;
-	result *= sign;
-	return result;
+	if (sign < 0) result = 0u - result;
+	return static_cast<int32_t>(result);
 }
 
 void SCopy(const char *szSource, char *sTarget, size_t iMaxL)
