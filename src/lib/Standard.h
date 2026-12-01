@@ -53,6 +53,17 @@ inline int DWordAligned(int val)
 int32_t Distance(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2);
 int32_t Angle(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2, int32_t iPrec = 1);
 int Pow(int base, int exponent);
+
+// 32 bit integer arithmetic that wraps around on overflow, as script integers
+// do. Plain signed overflow is undefined behaviour, and compilers may then
+// produce different results, which desyncs games across platforms.
+inline int32_t WrappingAdd(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
+inline int32_t WrappingSub(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) - static_cast<uint32_t>(b)); }
+inline int32_t WrappingMul(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b)); }
+inline int32_t WrappingNeg(int32_t a) { return static_cast<int32_t>(0u - static_cast<uint32_t>(a)); }
+// Shift counts are taken modulo 32, as x86 and ARM hardware do
+inline int32_t WrappingShl(int32_t a, int32_t n) { return static_cast<int32_t>(static_cast<uint32_t>(a) << (n & 31)); }
+inline int32_t WrappingShr(int32_t a, int32_t n) { return a >> (n & 31); }
 int32_t StrToI32(const char *s, int base, const char **scan_end);
 
 template <class T>

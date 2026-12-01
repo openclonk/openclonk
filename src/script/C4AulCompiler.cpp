@@ -1965,7 +1965,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::UnOpExpr *n)
 		v.SetBool(!v.getBool());
 		break;
 	case AB_Neg:
-		v.SetInt(-v._getInt());
+		v.SetInt(WrappingNeg(v._getInt()));
 		break;
 	default:
 		assert(!"ConstexprEvaluator: Unexpected unary operator");
@@ -2005,7 +2005,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::BinOpExpr *n)
 		v.SetInt(lhs._getInt() / rhs._getInt());
 		break;
 	case AB_Mul:
-		v.SetInt(lhs._getInt() * rhs._getInt());
+		v.SetInt(WrappingMul(lhs._getInt(), rhs._getInt()));
 		break;
 	case AB_Mod:
 		ENSURE_COND(rhs._getInt() != 0, "division by zero");
@@ -2013,10 +2013,10 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::BinOpExpr *n)
 		v.SetInt(lhs._getInt() / rhs._getInt());
 		break;
 #define INT_BINOP(code, op) case code: v.SetInt(lhs._getInt() op rhs._getInt()); break
-		INT_BINOP(AB_Sum, +);
-		INT_BINOP(AB_Sub, -);
-		INT_BINOP(AB_LeftShift, << );
-		INT_BINOP(AB_RightShift, >> );
+		case AB_Sum: v.SetInt(WrappingAdd(lhs._getInt(), rhs._getInt())); break;
+		case AB_Sub: v.SetInt(WrappingSub(lhs._getInt(), rhs._getInt())); break;
+		case AB_LeftShift: v.SetInt(WrappingShl(lhs._getInt(), rhs._getInt())); break;
+		case AB_RightShift: v.SetInt(WrappingShr(lhs._getInt(), rhs._getInt())); break;
 		INT_BINOP(AB_BitAnd, &);
 		INT_BINOP(AB_BitXOr, ^);
 		INT_BINOP(AB_BitOr, | );

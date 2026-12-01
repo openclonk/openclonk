@@ -70,19 +70,21 @@ int Pow(int base, int exponent)
 {
 	if (exponent < 0) return 0;
 
-	int result = 1;
+	// unsigned: overflow wraps around instead of being undefined behaviour
+	uint32_t result = 1;
+	uint32_t ubase = static_cast<uint32_t>(base);
 
-	if (exponent & 1) result = base;
+	if (exponent & 1) result = ubase;
 	exponent >>= 1;
 
 	while (exponent)
 	{
-		base *= base;
-		if (exponent & 1) result *= base;
+		ubase *= ubase;
+		if (exponent & 1) result *= ubase;
 		exponent >>= 1;
 	}
 
-	return result;
+	return static_cast<int>(result);
 }
 
 //--------------------------------- Characters ------------------------------------------
