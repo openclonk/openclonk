@@ -11,7 +11,8 @@
 # To redistribute this file separately, substitute the full license texts
 # for the above references.
 
-cmake_minimum_required (VERSION 3.5.1)
+# 3.16 is the minimum; policies introduced up to 3.31 use their new behavior.
+cmake_minimum_required(VERSION 3.16...3.31)
 
 # Don't allow people to build "Release" builds because there's no reason to do that.
 # Use one of RelWithDebInfo or MinSizeRel instead.
@@ -21,37 +22,6 @@ set(CMAKE_CONFIGURATION_TYPES Debug RelWithDebInfo MinSizeRel CACHE STRING "List
 # symbols or optimizations and thus completely useless.
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
-endif()
-
-if(POLICY CMP0067)
-	cmake_policy(SET CMP0067 NEW)
-else()
-	# Wrap try_compile such that it correctly passes the standard flags to the
-	# compiler on CMake versions below 3.8. Remove when you update the minimum
-	# required version to 3.8 or later.
-	macro(try_compile)
-		set(_tc_langs)
-		foreach(_tc_lang CXX C)
-			if(DEFINED CMAKE_${_tc_lang}_STANDARD)
-				list(APPEND _tc_langs ${_tc_lang})
-			endif()
-		endforeach()
-		foreach(_tc_lang ${_tc_langs})
-			if (${CMAKE_${_tc_lang}_EXTENSIONS})
-				set(_tc_ext EXTENSION)
-			else()
-				set(_tc_ext STANDARD)
-			endif()
-			set(_backup_${_tc_lang}_flags "${CMAKE_${_tc_lang}_FLAGS}")
-			set(CMAKE_${_tc_lang}_FLAGS "${CMAKE_${_tc_lang}_FLAGS} ${CMAKE_${_tc_lang}${CMAKE_${_tc_lang}_STANDARD}_${_tc_ext}_COMPILE_OPTION}")
-		endforeach()
-
-		_try_compile(${ARGN})
-	
-		foreach(_tc_lang ${_tc_langs})
-			set(CMAKE_${_tc_lang}_FLAGS "${_backup_${_tc_lang}_flags}")
-		endforeach()
-	endmacro()
 endif()
 
 project (openclonk CXX C)
@@ -86,25 +56,21 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ${PROJECT_FOLDERS})
 ############################################################################
 include(CheckCXXCompilerFlag)
 
-set(CMAKE_CXX_STANDARD 14)
+if(NOT CMAKE_CXX_STANDARD)
+	set(CMAKE_CXX_STANDARD 14)
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Try to enable link-time optimization / link-time code generation /
 # interprocedural optimization for release builds.
-if(POLICY CMP0069)
-	cmake_policy(SET CMP0069 NEW)
-
-	include(CheckIPOSupported)
-	check_ipo_supported(RESULT result OUTPUT output)
-	if(result)
-		foreach(_config MINSIZEREL RELWITHDEBINFO RELEASE)
-			set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_${_config} TRUE)
-		endforeach()
-	else()
-		message(WARNING "IPO is not supported: ${output}")
-	endif()
+include(CheckIPOSupported)
+check_ipo_supported(RESULT result OUTPUT output)
+if(result)
+	foreach(_config MINSIZEREL RELWITHDEBINFO RELEASE)
+		set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_${_config} TRUE)
+	endforeach()
 else()
-	message(WARNING "IPO is not supported because CMake is too old")
+	message(WARNING "IPO is not supported: ${output}")
 endif()
 
 if(MSVC)
@@ -489,7 +455,7 @@ set(OC_CLONK_SOURCES
 	src/C4Include.cpp
 	src/C4Include.h
 	src/C4Prototypes.h
-	src/C4Version.h
+	${CMAKE_CURRENT_BINARY_DIR}/C4Version.h
 	src/config/C4Config.cpp
 	src/config/C4Config.h
 	src/config/C4Constants.h
@@ -1442,18 +1408,18 @@ if (APPLE AND TARGET openclonk)
 	if(CMAKE_GENERATOR STREQUAL Xcode)
 		set(CMAKE_XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
 		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
-		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++14 objective-c++14")
+		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++${CMAKE_CXX_STANDARD} objective-c++${CMAKE_CXX_STANDARD}")
 		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_GCC_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h")
 		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
-		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++14 objective-c++14")
+		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++${CMAKE_CXX_STANDARD} objective-c++${CMAKE_CXX_STANDARD}")
 		set_target_properties(c4group PROPERTIES XCODE_ATTRIBUTE_GCC_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h")
 		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
-		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++14 objective-c++14")
+		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PFE_FILE_C_DIALECTS "c++${CMAKE_CXX_STANDARD} objective-c++${CMAKE_CXX_STANDARD}")
 		set_target_properties(libmisc PROPERTIES XCODE_ATTRIBUTE_GCC_PREFIX_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h")
 		set_target_properties(openclonk PROPERTIES XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC YES)
 		
 		set(CMAKE_XCODE_ATTRIBUTE_GCC_VERSION "com.apple.compilers.llvm.clang.1_0")
-		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LANGUAGE_STANDARD "c++14")
+		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LANGUAGE_STANDARD "c++${CMAKE_CXX_STANDARD}")
 		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LIBRARY "libc++")
 	endif()
 
@@ -1576,6 +1542,10 @@ if(NOT C4GROUP_TOOL_ONLY)
 		list(APPEND OC_C4GROUPS Music.ocg)
 	endif()
 
+	if (APPLE AND TARGET openclonk)
+		# The post-build steps below pack the game data with c4group
+		add_dependencies(openclonk ${native_c4group})
+	endif()
 	foreach(group ${OC_C4GROUPS})
 		if (APPLE AND TARGET openclonk)
 			if (CMAKE_GENERATOR STREQUAL Xcode)
@@ -1584,7 +1554,6 @@ if(NOT C4GROUP_TOOL_ONLY)
 					"$<TARGET_FILE:${native_c4group}>"
 					"${CMAKE_CURRENT_SOURCE_DIR}/planet/${group}"
 					# leave out third parameter here so the script can figure out Xcode-ish paths as usual
-					DEPENDS "${native_c4group}"
 				)
 			else()
 				add_custom_command(TARGET openclonk
@@ -1592,7 +1561,6 @@ if(NOT C4GROUP_TOOL_ONLY)
 					"$<TARGET_FILE:${native_c4group}>"
 					"${CMAKE_CURRENT_SOURCE_DIR}/planet/${group}"
 					"${CMAKE_CURRENT_BINARY_DIR}/openclonk.app/Contents/Resources"
-					DEPENDS "${native_c4group}"
 				)
 			endif()
 		else()
