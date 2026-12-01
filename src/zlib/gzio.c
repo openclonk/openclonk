@@ -13,6 +13,7 @@
 
 #define _POSIX_C_SOURCE 1 /* for fdopen() */
 #define _BSD_SOURCE       /* for vsnprintf */
+#define _DARWIN_C_SOURCE  /* for vsnprintf on macOS */
 
 #include <stdio.h>
 
