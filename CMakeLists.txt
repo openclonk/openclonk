@@ -1387,23 +1387,24 @@ if(MSVC)
 endif()
 
 ############################################################################
-# Precompiled header support for MSVC
+# Precompiled header support (MSVC)
 ############################################################################
 if(HAVE_PRECOMPILED_HEADERS)
-	if(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-		get_property(OC_SOURCES TARGET openclonk PROPERTY SOURCES)
-		foreach(FILE ${OC_SOURCES})
-			get_filename_component(FILE_EXT ${FILE} EXT)
-			get_filename_component(FILE_NAME_WE ${FILE} NAME_WE)
-			if(FILE_EXT STREQUAL ".cpp" AND NOT FILE STREQUAL qt_editor_resources)
-				# The check for .cpp skips any C sources, which can't use C++ PCH.
-				# Also, the auto-generated file qt_editor_resources does not
-				# include the PCH.
-				set_property(SOURCE ${FILE} PROPERTY COMPILE_FLAGS /YuC4Include.h)
-			endif()
-		endforeach()
-		set_property(SOURCE src/C4Include.cpp PROPERTY COMPILE_FLAGS /YcC4Include.h)
-	endif()
+	# Each target gets its own precompiled C4Include.h, which CMake builds
+	# before the target's other sources (the hand-made /Yc /Yu setup let all
+	# targets write the same .pch file, which broke parallel Ninja builds).
+	foreach(_pch_target libmisc libc4script libopenclonk openclonk openclonk-server c4script c4group mape)
+		if(TARGET ${_pch_target})
+			target_precompile_headers(${_pch_target} PRIVATE
+				"$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h>")
+		endif()
+	endforeach()
+	# Sources that do not start with C4Include.h
+	set_source_files_properties(
+		src/script/C4ScriptMain.cpp
+		src/mape/cpp-handles/version-handle.cpp
+		${qt_editor_resources}
+		PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 
 ############################################################################
