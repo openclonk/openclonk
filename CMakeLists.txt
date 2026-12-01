@@ -300,15 +300,20 @@ if(NOT C4GROUP_TOOL_ONLY)
 		include_directories(${Audio_INCLUDE_DIRS})
 	endif()
 
-	# SDL
+	# SDL 3 (its own CMake package config)
 	if(USE_SDL_MAINLOOP)
-		find_package(SDL2 REQUIRED)
+		find_package(SDL3 3.2 REQUIRED CONFIG COMPONENTS SDL3)
 	else()
 		# for gamepads
-		find_package(SDL2)
+		find_package(SDL3 3.2 CONFIG COMPONENTS SDL3)
 	endif()
-	set(HAVE_SDL ${SDL2_FOUND})
-	include_directories(SYSTEM ${SDL2_INCLUDE_DIRS})
+	set(HAVE_SDL ${SDL3_FOUND})
+	if(SDL3_FOUND)
+		# Engine libraries include SDL headers as well, not only the executable
+		get_target_property(SDL3_INCLUDE_DIRS SDL3::Headers INTERFACE_INCLUDE_DIRECTORIES)
+		include_directories(SYSTEM ${SDL3_INCLUDE_DIRS})
+		set(SDL3_LIBRARIES SDL3::SDL3)
+	endif()
 
 	# Qt5 for editor
 	find_package(Qt5 5.4 CONFIG COMPONENTS Core Widgets)
@@ -1215,7 +1220,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${PNG_LIBRARIES}
 		${JPEG_LIBRARIES}
 		${EXECINFO_LIBRARY}
-		${SDL2_LIBRARIES}
+		${SDL3_LIBRARIES}
 		${Audio_LIBRARIES}
 		${GETOPT_LIBRARIES}
 		${Epoxy_LIBRARIES}

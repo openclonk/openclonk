@@ -25,7 +25,7 @@
 #include <unordered_map>
 
 #ifdef HAVE_SDL
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #endif
 
 #ifdef USE_SDL_MAINLOOP

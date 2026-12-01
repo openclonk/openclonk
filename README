@@ -25,15 +25,15 @@ OS X Specific
 OpenClonk supports OS X versions 10.8 "Mountain Lion" and later.
 If you are using brew (https://github.com/mxcl/homebrew) or MacPorts
 (http://www.macports.org/), the packages you'll have to install are:
-    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft
+    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft, sdl3
 (Without openal-soft, the deprecated OpenAL framework of macOS is used and
-sound effects such as reverb are disabled.)
+sound effects such as reverb are disabled. SDL 3 is used for gamepad support.)
 
 Linux Specific
 ==============
 For building OpenClonk on Linux, you need the following libraries in addition
 to the ones listed above:
-  - SDL 2.0 (https://www.libsdl.org/download-2.0.php)
+  - SDL 3 (https://www.libsdl.org/)
   - libGL (http://www.mesa3d.org/)
   - OpenAL Soft >= 1.13 (https://github.com/kcat/openal-soft)
   - miniupnpc (http://miniupnp.free.fr/)

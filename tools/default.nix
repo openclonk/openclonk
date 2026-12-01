@@ -19,7 +19,7 @@ pkgs.stdenv.mkDerivation {
   dontStrip = true;
 
   buildInputs = with pkgs; [
-    SDL2
+    sdl3
     libvorbis
     libogg
     libjpeg

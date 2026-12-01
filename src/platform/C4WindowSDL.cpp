@@ -27,12 +27,6 @@
 #include "graphics/C4DrawGL.h"
 #include "gui/C4Gui.h"
 
-#ifdef SDL_VIDEO_DRIVER_X11
-#include <X11/Xlib.h>
-#include <X11/Xutil.h>
-#include <SDL_syswm.h>
-#endif
-
 /* C4Window */
 
 C4Window::C4Window ():
@@ -57,16 +51,14 @@ static void SetMultisamplingAttributes(int samples)
 // TODO: This is pretty slow and looks weird on Wayland
 static void EnumerateMultiSamplesSDL(std::vector<int>& samples)
 {
-	int max_samples;
-	glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
-	// we seem to get 0 sometimes, default to trying up to 16
-	max_samples = std::max(max_samples, 16);
+	// No GL context exists yet, so GL_MAX_SAMPLES cannot be queried; try up to 16
+	const int max_samples = 16;
 	samples.clear();
 	for (int s = 2; s <= max_samples; s *= 2)
 	{
 		// Not all multisampling options seem to work. Verify by creating a hidden window.
 		SetMultisamplingAttributes(s);
-		SDL_Window *wnd = SDL_CreateWindow("OpenClonk Test Window", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, 100, 100, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+		SDL_Window *wnd = SDL_CreateWindow("OpenClonk Test Window", 100, 100, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
 		if (wnd)
 		{
 			SDL_DestroyWindow(wnd);
@@ -105,21 +97,30 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		if (samples < e && e <= Config.Graphics.MultiSampling)
 			samples = e;
 	SetMultisamplingAttributes(samples);
-	uint32_t flags = SDL_WINDOW_OPENGL;
-	if (windowKind == W_Fullscreen && size->Wdt == -1)
-		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-	else if (windowKind == W_Fullscreen && !Config.Graphics.Windowed)
+	SDL_WindowFlags flags = SDL_WINDOW_OPENGL;
+	int width = size->Wdt, height = size->Hgt;
+	// Fullscreen windows start borderless at desktop resolution; SetVideoMode
+	// switches to an exclusive mode if a specific resolution is configured.
+	if (windowKind == W_Fullscreen && (size->Wdt == -1 || !Config.Graphics.Windowed))
 		flags |= SDL_WINDOW_FULLSCREEN;
-	window = SDL_CreateWindow(Title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, size->Wdt, size->Hgt, flags);
+	if (width <= 0 || height <= 0)
+	{
+		const SDL_DisplayMode *desktop_mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+		width = desktop_mode ? desktop_mode->w : 1024;
+		height = desktop_mode ? desktop_mode->h : 768;
+	}
+	window = SDL_CreateWindow(Title, width, height, flags);
 	if (!window)
 	{
 		Log(SDL_GetError());
 		return nullptr;
 	}
 	Config.Graphics.MultiSampling = samples;
-	SDL_SetWindowData(window, "C4Window", this);
+	SDL_SetPointerProperty(SDL_GetWindowProperties(window), "C4Window", this);
 	Active = true;
-	SDL_ShowCursor(SDL_DISABLE);
+	SDL_HideCursor();
+	// SDL 3 only delivers text input events after this
+	SDL_StartTextInput(window);
 	return this;
 }
 
@@ -160,7 +161,7 @@ bool C4Window::RestorePosition(const char *, const char *, bool) { return true; 
 bool C4Window::GetSize(C4Rect * pRect)
 {
 	pRect->x = pRect->y = 0;
-	SDL_GL_GetDrawableSize(window, &pRect->Wdt, &pRect->Hgt);
+	SDL_GetWindowSizeInPixels(window, &pRect->Wdt, &pRect->Hgt);
 	return true;
 }
 
@@ -180,53 +181,22 @@ void C4Window::RequestUpdate()
 	PerformUpdate();
 }
 
-static void SetUrgencyHint(SDL_Window *window, bool urgency_hint)
-{
-#ifdef SDL_VIDEO_DRIVER_X11
-	SDL_SysWMinfo wminfo;
-	SDL_VERSION(&wminfo.version);
-	if (!SDL_GetWindowWMInfo(window, &wminfo))
-	{
-		LogF("FlashWindow SDL: %s", SDL_GetError());
-		return;
-	}
-
-	if (wminfo.subsystem == SDL_SYSWM_X11)
-	{
-		auto x11 = wminfo.info.x11;
-		XWMHints *wmhints = XGetWMHints(x11.display, x11.window);
-		if (wmhints == nullptr)
-			wmhints = XAllocWMHints();
-		// Set the window's urgency hint.
-		if (urgency_hint)
-			wmhints->flags |= XUrgencyHint;
-		else
-			wmhints->flags &= ~XUrgencyHint;
-		XSetWMHints(x11.display, x11.window, wmhints);
-		XFree(wmhints);
-	}
-#endif
-}
-
 void C4Window::FlashWindow()
 {
-	SetUrgencyHint(window, true);
+	SDL_FlashWindow(window, SDL_FLASH_UNTIL_FOCUSED);
 }
 
 void C4Window::GrabMouse(bool grab)
 {
-	SDL_SetWindowGrab(window, grab ? SDL_TRUE : SDL_FALSE);
+	SDL_SetWindowMouseGrab(window, grab);
 }
 
 void C4Window::HandleSDLEvent(SDL_WindowEvent &e)
 {
-	switch (e.event)
+	switch (e.type)
 	{
-	case SDL_WINDOWEVENT_FOCUS_GAINED:
-		SetUrgencyHint(window, false);
-		break;
-	case SDL_WINDOWEVENT_RESIZED:
-	case SDL_WINDOWEVENT_SIZE_CHANGED:
+	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+		// Drawable size in pixels, as returned by GetSize
 		Application.OnResolutionChanged(e.data1, e.data2);
 		break;
 	default:

@@ -22,10 +22,10 @@
 #include "C4ForbidLibraryCompilation.h"
 
 #if defined(USE_SDL_MAINLOOP)
-#include <SDL.h>
-#define MK_SHIFT (KMOD_LSHIFT | KMOD_RSHIFT)
-#define MK_CONTROL (KMOD_LCTRL | KMOD_RCTRL)
-#define MK_ALT (KMOD_LALT | KMOD_RALT)
+#include <SDL3/SDL.h>
+#define MK_SHIFT SDL_KMOD_SHIFT
+#define MK_CONTROL SDL_KMOD_CTRL
+#define MK_ALT SDL_KMOD_ALT
 #elif defined(USE_CONSOLE)
 #ifndef _WIN32
 #define MK_SHIFT 0

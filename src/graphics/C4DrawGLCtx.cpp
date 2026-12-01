@@ -434,7 +434,7 @@ CStdGLCtx::CStdGLCtx(): pWindow(0), this_context(contexts.end()) { ctx = nullptr
 void CStdGLCtx::Clear(bool multisample_change)
 {
 	Deselect();
-	if (ctx) SDL_GL_DeleteContext(ctx);
+	if (ctx) SDL_GL_DestroyContext(static_cast<SDL_GLContext>(ctx));
 	ctx = 0;
 	pWindow = 0;
 
@@ -473,7 +473,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 
 bool CStdGLCtx::Select(bool verbose)
 {
-	if (SDL_GL_MakeCurrent(pWindow->window, ctx) != 0)
+	if (!SDL_GL_MakeCurrent(pWindow->window, static_cast<SDL_GLContext>(ctx)))
 		return pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).getData());
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
