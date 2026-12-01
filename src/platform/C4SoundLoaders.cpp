@@ -215,27 +215,4 @@ bool WavLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint
 
 WavLoader WavLoader::singleton;
 
-#elif AUDIO_TK == AUDIO_TK_SDL_MIXER
-#define USE_RWOPS
-#include <SDL_mixer.h>
-
-bool SDLMixerSoundLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t)
-{
-	// Be paranoid about SDL_Mixer initialisation
-	if (!Application.MusicSystem.IsMODInitialized())
-		{ return false; }
-	SDL_RWops * rwops = SDL_RWFromConstMem(data, data_length);
-	// work around double free in SDL_Mixer by passing 0 here
-	result->final_handle = Mix_LoadWAV_RW(rwops, 0);
-	SDL_RWclose(rwops);
-	if (!result->final_handle)
-		{ return false; }
-	//FIXME: Is this actually correct?
-	result->sample_length = result->final_handle->alen / (44100 * 2);
-	result->sample_rate = 0;
-	return true;
-}
-
-SDLMixerSoundLoader SDLMixerSoundLoader::singleton;
-
 #endif

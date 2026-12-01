@@ -47,28 +47,7 @@ void C4MusicSystem::SelectContext()
 
 bool C4MusicSystem::InitializeMOD()
 {
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	SDL_version compile_version;
-	const SDL_version * link_version;
-	MIX_VERSION(&compile_version);
-	link_version=Mix_Linked_Version();
-	LogF("SDL_mixer runtime version is %d.%d.%d (compiled with %d.%d.%d)",
-	     link_version->major, link_version->minor, link_version->patch,
-	     compile_version.major, compile_version.minor, compile_version.patch);
-	if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
-	{
-		LogF("SDL_InitSubSystem(SDL_INIT_AUDIO): %s", SDL_GetError());
-		return false;
-	}
-	//frequency, format, stereo, chunksize
-	if (Mix_OpenAudio(44100, AUDIO_S16SYS, 2, 1024))
-	{
-		LogF("SDL_mixer: %s", SDL_GetError());
-		return false;
-	}
-	MODInitialized = true;
-	return true;
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 	alcDevice = alcOpenDevice(nullptr);
 	if (!alcDevice)
 	{
@@ -89,10 +68,7 @@ bool C4MusicSystem::InitializeMOD()
 
 void C4MusicSystem::DeinitializeMOD()
 {
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	Mix_CloseAudio();
-	SDL_QuitSubSystem(SDL_INIT_AUDIO);
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 	alcDestroyContext(alcContext);
 	alcCloseDevice(alcDevice);
 	alcContext = nullptr;
@@ -173,9 +149,6 @@ void C4MusicSystem::Load(const char *szFile)
 	// openal: Only ogg supported
 	const char *szExt = GetExtension(szFile);
 	if (SEqualNoCase(szExt, "ogg")) NewSong = new C4MusicFileOgg;
-#elif AUDIO_TK == AUDIO_TK_SDL_MIXER
-	if (GetMusicFileTypeByExtension(GetExtension(szFile)) == MUSICTYPE_UNKNOWN) return;
-	NewSong = new C4MusicFileSDL;
 #endif
 	// unrecognized type/mod not initialized?
 	if (!NewSong) return;
@@ -300,10 +273,6 @@ void C4MusicSystem::ClearSongs()
 
 void C4MusicSystem::Clear()
 {
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	// Stop a fadeout
-	Mix_HaltMusic();
-#endif
 	ClearSongs();
 	if (MODInitialized) { DeinitializeMOD(); }
 }
@@ -349,11 +318,7 @@ void C4MusicSystem::Execute(bool force_song_execution)
 		}
 	}
 	// Ensure a piece is played
-#if AUDIO_TK != AUDIO_TK_SDL_MIXER
 	if (!::Game.iTick35 || !::Game.IsRunning || force_song_execution || ::Game.IsPaused())
-#else
-	(void) force_song_execution;
-#endif
 	{
 		if (!PlayMusicFile)
 		{
@@ -635,14 +600,6 @@ MusicType GetMusicFileTypeByExtension(const char* ext)
 {
 	if (SEqualNoCase(ext, "mid"))
 		return MUSICTYPE_MID;
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	else if (SEqualNoCase(ext, "xm") || SEqualNoCase(ext, "it") || SEqualNoCase(ext, "s3m") || SEqualNoCase(ext, "mod"))
-		return MUSICTYPE_MOD;
-#ifdef USE_MP3
-	else if (SEqualNoCase(ext, "mp3"))
-		return MUSICTYPE_MP3;
-#endif
-#endif
 	else if (SEqualNoCase(ext, "ogg"))
 		return MUSICTYPE_OGG;
 	return MUSICTYPE_UNKNOWN;

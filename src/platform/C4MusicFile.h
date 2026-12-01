@@ -66,23 +66,7 @@ protected:
 
 };
 
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-typedef struct _Mix_Music Mix_Music;
-class C4MusicFileSDL : public C4MusicFile
-{
-public:
-	C4MusicFileSDL();
-	~C4MusicFileSDL() override;
-	bool Play(bool loop = false, double max_resume_time = 0.0) override;
-	void Stop(int fadeout_ms = 0) override;
-	void CheckIfPlaying() override;
-	void SetVolume(int) override;
-protected:
-	char *Data;
-	Mix_Music * Music;
-};
-
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 
 class C4MusicFileOgg : public C4MusicFile
 {

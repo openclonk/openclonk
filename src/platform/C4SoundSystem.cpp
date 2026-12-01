@@ -47,9 +47,6 @@ bool C4SoundSystem::Init()
 		if (!Reloc.Open(SoundFile, C4CFN_Sound)) return false;
 	// Load static sound from Sound.ocg
 	LoadEffects(SoundFile, nullptr, false);
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	Mix_AllocateChannels(C4MaxSoundInstances);
-#endif
 	initialized = true;
 	return true;
 }

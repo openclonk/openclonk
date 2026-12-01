@@ -94,13 +94,6 @@ namespace C4SoundLoaders
 		static WavLoader singleton;
 	};
 
-#elif AUDIO_TK == AUDIO_TK_SDL_MIXER
-	class SDLMixerSoundLoader: public SoundLoader
-	{
-	public:
-		static SDLMixerSoundLoader singleton;
-		bool ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t) override;
-	};
 #endif
 }
 

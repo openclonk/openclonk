@@ -96,7 +96,6 @@
 
 #define AUDIO_TK_NONE 0
 #define AUDIO_TK_OPENAL 1
-#define AUDIO_TK_SDL_MIXER 3
 
 /* Include OpenAL extensions (alext.h) for sound modifiers */
 #cmakedefine HAVE_ALEXT 1

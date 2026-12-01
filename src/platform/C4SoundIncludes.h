@@ -18,13 +18,7 @@
 #ifndef INC_C4SoundIncludes
 #define INC_C4SoundIncludes
 
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-#	define USE_RWOPS
-#	include <SDL_mixer.h>
-#	undef USE_RWOPS
- 	typedef struct Mix_Chunk* C4SoundHandle;
-#	include <SDL.h>
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 #	include <al.h>
 #	include <alc.h>
 #   ifdef HAVE_ALEXT

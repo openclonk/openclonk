@@ -76,7 +76,7 @@ protected:
 
 	bool ScheduleWaitTime();
 
-	// SDL_mixer / OpenAL
+	// OpenAL
 	bool MODInitialized;
 	bool InitializeMOD();
 	void DeinitializeMOD();

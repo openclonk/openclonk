@@ -42,9 +42,7 @@ C4SoundEffect::~C4SoundEffect()
 void C4SoundEffect::Clear()
 {
 	while (FirstInst) RemoveInst(FirstInst);
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	if (pSample) Mix_FreeChunk(pSample);
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 	if (pSample) alDeleteBuffers(1, &pSample);
 #endif
 	pSample = 0;
@@ -267,12 +265,7 @@ bool C4SoundInstance::CheckStart()
 
 bool C4SoundInstance::Start()
 {
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	// Be paranoid about SDL_Mixer initialisation
-	if (!Application.MusicSystem.MODInitialized) return false;
-	if ((iChannel = Mix_PlayChannel(-1, pEffect->pSample, fLooping? -1 : 0)) == -1)
-		return false;
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 	Application.MusicSystem.SelectContext();
 	alGenSources(1, (ALuint*)&iChannel);
 	alSourcei(iChannel, AL_BUFFER, pEffect->pSample);
@@ -294,11 +287,7 @@ bool C4SoundInstance::Stop()
 	if (!pEffect) return false;
 	// Stop sound
 	bool fRet = true;
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	// iChannel == -1 will halt all channels. Is that right?
-	if (Playing())
-		Mix_HaltChannel(iChannel);
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 	if (iChannel != -1)
 	{
 		if (Playing()) alSourceStop(iChannel);
@@ -316,9 +305,7 @@ bool C4SoundInstance::Playing()
 {
 	if (!pEffect) return false;
 	if (fLooping) return true;
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-	return Application.MusicSystem.MODInitialized && (iChannel != -1) && Mix_Playing(iChannel);
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 	if (iChannel == -1)
 		return false;
 	else
@@ -356,9 +343,7 @@ void C4SoundInstance::Execute()
 		// stop, if started
 		if (isStarted())
 		{
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-			Mix_HaltChannel(iChannel);
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 			alDeleteSources(1, (ALuint*)&iChannel);
 #endif
 			iChannel = -1;
@@ -371,10 +356,7 @@ void C4SoundInstance::Execute()
 			if (!CheckStart())
 				return;
 		// set volume & panning
-#if AUDIO_TK == AUDIO_TK_SDL_MIXER
-		Mix_Volume(iChannel, (iVol * MIX_MAX_VOLUME) / (100 * 256));
-		Mix_SetPanning(iChannel, Clamp((100 - iPan) * 256 / 100, 0, 255), Clamp((100 + iPan) * 256 / 100, 0, 255));
-#elif AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL
 		alSource3f(iChannel, AL_POSITION, Clamp<float>(float(iPan)/100.0f, -1.0f, +1.0f), 0, -0.7f);
 		alSourcef(iChannel, AL_GAIN, float(iVol) / (100.0f*256.0f));
 		if (pitch_dirty)
