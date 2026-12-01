@@ -2010,7 +2010,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::BinOpExpr *n)
 	case AB_Mod:
 		ENSURE_COND(rhs._getInt() != 0, "division by zero");
 		ENSURE_COND(lhs._getInt() != INT32_MIN || rhs._getInt() != -1, "division overflow");
-		v.SetInt(lhs._getInt() / rhs._getInt());
+		v.SetInt(lhs._getInt() % rhs._getInt());
 		break;
 #define INT_BINOP(code, op) case code: v.SetInt(lhs._getInt() op rhs._getInt()); break
 		case AB_Sum: v.SetInt(WrappingAdd(lhs._getInt(), rhs._getInt())); break;
