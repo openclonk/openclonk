@@ -1400,10 +1400,11 @@ endif()
 ############################################################################
 
 if (APPLE AND TARGET openclonk)
-	# for good measure - seems to be part of default OSX installation
-	# linking with static freetype library requires it
-	find_package("BZip2" REQUIRED)
-	target_link_libraries(openclonk ${BZIP2_LIBRARIES})
+	# A static freetype library needs bzip2; a shared one brings its own dependency
+	if(FREETYPE_LIBRARIES MATCHES "\\.a(;|$)")
+		find_package(BZip2 REQUIRED)
+		target_link_libraries(openclonk ${BZIP2_LIBRARIES})
+	endif()
 
 	if(CMAKE_GENERATOR STREQUAL Xcode)
 		set(CMAKE_XCODE_ATTRIBUTE_GCC_PRECOMPILE_PREFIX_HEADER YES)
