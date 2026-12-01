@@ -45,6 +45,11 @@ elif [ -x "$build_dir/openclonk" ]; then
 else
 	echo "No GUI openclonk in $build_dir (build the 'openclonk' target)" >&2; exit 2
 fi
+# Game data: the macOS app bundle contains it; elsewhere the engine looks for
+# a planet/ folder next to the executable (or packed groups).
+if [ ! -d "$build_dir/openclonk.app" ] && [ ! -e "$build_dir/System.ocg" ] && [ ! -e "$build_dir/planet" ]; then
+	ln -s "$src_dir/planet" "$build_dir/planet"
+fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/oc-render.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -84,6 +89,10 @@ pid=$!
 deadline=$((SECONDS + timeout_sec))
 until grep -q 'ProfileSlice: done' "$log" "$work/userdata/OpenClonk.log" 2>/dev/null; do
 	kill -0 "$pid" 2>/dev/null || break
+	# A fatal error leaves the game waiting on an error dialog
+	if grep -q 'FATAL ERROR\|Error opening system group' "$log" "$work/userdata/OpenClonk.log" 2>/dev/null; then
+		echo "The game reported a fatal error" >&2; break
+	fi
 	[ $SECONDS -lt $deadline ] || { echo "Timeout after ${timeout_sec}s" >&2; break; }
 	sleep 1
 done
