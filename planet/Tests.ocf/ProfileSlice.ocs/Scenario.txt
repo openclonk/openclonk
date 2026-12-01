@@ -1,0 +1,12 @@
+[Head]
+Title=Profile Slice
+Version=8,0
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapZoom=8
+
+[Weather]
+Wind=0,0,-100,100

@@ -1,0 +1,19 @@
+[ParameterDef]
+Name=Length
+Description=Multiplier for the number of frames each phase runs.
+ID=Length
+Default=1
+
+	[Options]
+
+		[Option]
+		Name=1x (smoke test)
+		Value=1
+
+		[Option]
+		Name=4x
+		Value=4
+
+		[Option]
+		Name=16x (profiling)
+		Value=16
