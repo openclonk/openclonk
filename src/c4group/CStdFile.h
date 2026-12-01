@@ -15,13 +15,12 @@
  * for the above references.
  */
 
-/* A handy wrapper class to gzio files */
+/* A handy wrapper class for plain and gzip compressed files */
 
 #ifndef INC_CSTDFILE
 #define INC_CSTDFILE
 
 #include "platform/StdSync.h" // for StdThreadCheck
-#include <zlib.h> // for gzFile
 
 const int CStdFileBufSize = 4096;
 
@@ -44,7 +43,7 @@ public:
 	char Name[_MAX_PATH_LEN];
 protected:
 	FILE *hFile;
-	gzFile hgzFile;
+	class C4GzFile *hgzFile;
 	StdBuf *pMemory;
 	int MemoryPtr;
 	BYTE Buffer[CStdFileBufSize];

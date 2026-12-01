@@ -15,7 +15,7 @@
  * for the above references.
  */
 
-/* A handy wrapper class to gzio files */
+/* A handy wrapper class for plain and gzip compressed files */
 
 #include "C4Include.h"
 #include "c4group/CStdFile.h"
@@ -24,8 +24,7 @@
 #endif
 #include "lib/SHA1.h"
 
-#include <zlib.h>
-#include "zlib/gzio.h"
+#include "c4group/C4GzFile.h"
 
 #include <sys/stat.h>
 
@@ -78,7 +77,7 @@ bool CStdFile::Create(const char *szFilename, bool fCompressed, bool fExecutable
 		if (fd == -1) return false;
 		if (fCompressed)
 		{
-			if (!(hgzFile = c4_gzdopen(fd,"wb1"))) return false;
+			if (!(hgzFile = C4GzFile::OpenWrite(fd, 1).release())) return false;
 		}
 		else
 		{
@@ -109,11 +108,11 @@ bool CStdFile::Open(const char *szFilename, bool fCompressed)
 	if(fd == -1) return false;
 	if (fCompressed)
 	{
-		if (!(hgzFile = c4_gzdopen(fd,"rb"))) { close(fd); return false; }
+		if (!(hgzFile = C4GzFile::OpenRead(fd).release())) return false;
 		/* Reject uncompressed files */
-		if(c4_gzdirect(hgzFile))
+		if (hgzFile->IsDirect())
 		{
-			c4_gzclose(hgzFile);
+			delete hgzFile;
 			hgzFile = nullptr;
 			return false;
 		}
@@ -157,7 +156,11 @@ bool CStdFile::Close(StdBuf **ppMemory)
 	// Save buffer if in write mode
 	if (ModeWrite && BufferLoad) if (!SaveBuffer()) rval=false;
 	// Close file(s)
-	if (hgzFile) if (c4_gzclose(hgzFile)!=Z_OK) rval=false;
+	if (hgzFile)
+	{
+		if (!hgzFile->Close()) rval=false;
+		delete hgzFile;
+	}
 	if (hFile) if (fclose(hFile)!=0) rval=false;
 	if (pMemory)
 	{
@@ -214,7 +217,7 @@ int CStdFile::LoadBuffer()
 {
 	thread_check.Check();
 	if (hFile) BufferLoad = fread(Buffer,1,CStdFileBufSize,hFile);
-	if (hgzFile) BufferLoad = c4_gzread(hgzFile, Buffer,CStdFileBufSize);
+	if (hgzFile) BufferLoad = hgzFile->Read(Buffer,CStdFileBufSize);
 	BufferPtr=0;
 	return BufferLoad;
 }
@@ -224,7 +227,7 @@ bool CStdFile::SaveBuffer()
 	thread_check.Check();
 	int saved = 0;
 	if (hFile) saved=fwrite(Buffer,1,BufferLoad,hFile);
-	if (hgzFile) saved=c4_gzwrite(hgzFile,Buffer,BufferLoad);
+	if (hgzFile) saved=hgzFile->Write(Buffer,BufferLoad);
 	if (pMemory) { pMemory->Append(Buffer, BufferLoad); saved = BufferLoad; }
 	if (saved!=BufferLoad) return false;
 	BufferLoad=0;
@@ -278,7 +281,7 @@ bool CStdFile::Rewind()
 	if (ModeWrite) return false;
 	ClearBuffer();
 	if (hFile) rewind(hFile);
-	if (hgzFile) c4_gzrewind(hgzFile);
+	if (hgzFile) hgzFile->Rewind();
 	return true;
 }
 
@@ -331,16 +334,16 @@ int UncompressedFileSize(const char *szFilename)
 	mode_t mode = S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH;
 	int fd = open(szFilename, flags, mode);
 #endif
-	gzFile hFile;
-	if (!(hFile = c4_gzdopen(fd,"rb"))) return 0;
+	if (fd == -1) return 0;
+	std::unique_ptr<C4GzFile> file = C4GzFile::OpenRead(fd);
+	if (!file) return 0;
 	do
 	{
-		rd = c4_gzread(hFile,&buf,sizeof(buf));
+		rd = file->Read(&buf,sizeof(buf));
 		if (rd < 0) break;
 		rval += rd;
 	}
 	while (rd == sizeof buf);
-	c4_gzclose(hFile);
 	return rval;
 }
 

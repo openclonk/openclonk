@@ -1018,6 +1018,8 @@ src/c4group/C4Group.cpp
 src/c4group/C4Group.h
 src/c4group/C4Update.cpp
 src/c4group/C4Update.h
+src/c4group/C4GzFile.cpp
+src/c4group/C4GzFile.h
 src/c4group/CStdFile.cpp
 src/c4group/CStdFile.h
 src/graphics/C4BltTransform.cpp
@@ -1054,9 +1056,6 @@ src/platform/StdSchedulerPoll.cpp
 src/platform/StdScheduler.h
 src/platform/C4TimeMilliseconds.cpp 
 src/platform/C4TimeMilliseconds.h
-src/zlib/gzio.c
-src/zlib/gzio.h
-src/zlib/zutil.h
 ${OC_LICENSES}
 
 	# pcg is a header-only library which we're listing solely so MSVC shows
@@ -1385,9 +1384,9 @@ if(HAVE_PRECOMPILED_HEADERS)
 			get_filename_component(FILE_EXT ${FILE} EXT)
 			get_filename_component(FILE_NAME_WE ${FILE} NAME_WE)
 			if(FILE_EXT STREQUAL ".cpp" AND NOT FILE STREQUAL qt_editor_resources)
-				# The check for .cpp is necessary since gzio.c gets compiled as C
-				# code, which can't use C++ PCH. Also, the auto-generated file
-				# qt_editor_resources does not include the PCH.
+				# The check for .cpp skips any C sources, which can't use C++ PCH.
+				# Also, the auto-generated file qt_editor_resources does not
+				# include the PCH.
 				set_property(SOURCE ${FILE} PROPERTY COMPILE_FLAGS /YuC4Include.h)
 			endif()
 		endforeach()
