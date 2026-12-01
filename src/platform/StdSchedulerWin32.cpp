@@ -133,11 +133,11 @@ CStdMultimediaTimerProc::~CStdMultimediaTimerProc()
 	{
 		timeKillEvent(idCriticalTimer);
 		idCriticalTimer = 0;
-
-		iTimePeriod--;
-		if (!iTimePeriod)
-			timeEndPeriod(uCriticalTimerResolution);
 	}
+	// The constructor always begins a period, even if no timer is running (delay 0)
+	iTimePeriod--;
+	if (!iTimePeriod)
+		timeEndPeriod(uCriticalTimerResolution);
 }
 
 void CStdMultimediaTimerProc::SetDelay(uint32_t iDelay)
@@ -149,6 +149,15 @@ void CStdMultimediaTimerProc::SetDelay(uint32_t iDelay)
 
 	// Set new delay
 	uCriticalTimerDelay = iDelay;
+
+	// timeSetEvent rejects a delay of 0 (--unthrottled): keep the event
+	// signalled instead, so the timer fires on every scheduler cycle
+	if (!uCriticalTimerDelay)
+	{
+		idCriticalTimer = 0;
+		Event.Set();
+		return;
+	}
 
 	// Set critical timer
 	idCriticalTimer=timeSetEvent(
@@ -183,7 +192,7 @@ void StdScheduler::StartOnCurrentThread()
 bool CStdMultimediaTimerProc::CheckAndReset()
 {
 	if (!Check()) return false;
-	Event.Reset();
+	if (uCriticalTimerDelay) Event.Reset();
 	return true;
 }
 #endif
