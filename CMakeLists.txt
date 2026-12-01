@@ -931,11 +931,16 @@ if(APPLE)
 	list(APPEND OC_SYSTEM_SOURCES
 		src/platform/C4AppMac.mm
 		src/platform/C4FileMonitorMac.mm
-		src/platform/C4AppDelegate.h
-		src/platform/C4AppDelegate.mm
 		src/platform/ObjectiveCAssociated.h
 	)
-	list(APPEND OC_GUI_SOURCES ${OC_BUNDLE_RESOURCES})
+	# The Cocoa app delegate provides main() for the GUI; the console
+	# server needs the plain main() from ClonkMain.cpp instead.
+	list(APPEND OC_GUI_SOURCES
+		src/platform/C4AppDelegate.h
+		src/platform/C4AppDelegate.mm
+		${OC_BUNDLE_RESOURCES}
+	)
+	set(OC_SERVER_MAIN_SOURCES src/game/ClonkMain.cpp)
 else()
 	list(APPEND OC_SYSTEM_SOURCES
 		src/game/ClonkMain.cpp
@@ -1284,6 +1289,7 @@ endif()
 if(NOT C4GROUP_TOOL_ONLY)
 	add_executable(openclonk-server
 		${OC_SYSTEM_SOURCES}
+		${OC_SERVER_MAIN_SOURCES}
 		${OC_CLONK_SOURCES}
 		src/platform/C4AppT.cpp
 		src/platform/C4StdInProc.cpp
@@ -1427,7 +1433,7 @@ endif()
 # Some Xcode/OSX specific settings involving building with clang, precompiled headers...
 ############################################################################
 
-if (APPLE)
+if (APPLE AND TARGET openclonk)
 	# for good measure - seems to be part of default OSX installation
 	# linking with static freetype library requires it
 	find_package("BZip2" REQUIRED)
@@ -1571,7 +1577,7 @@ if(NOT C4GROUP_TOOL_ONLY)
 	endif()
 
 	foreach(group ${OC_C4GROUPS})
-		if (APPLE)
+		if (APPLE AND TARGET openclonk)
 			if (CMAKE_GENERATOR STREQUAL Xcode)
 				add_custom_command(TARGET openclonk
 					POST_BUILD COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/osx_pack_gamedata.sh"
