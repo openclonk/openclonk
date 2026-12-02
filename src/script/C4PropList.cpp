@@ -1068,8 +1068,9 @@ unsigned int C4Set<C4PropList *>::Hash<C4PropList *>(C4PropList * const & e)
 template<> template<>
 unsigned int C4Set<C4PropListScript *>::Hash<C4PropListScript *>(C4PropListScript * const & e)
 {
-	// since script prop lists are only put in the set for reference keeping, just hash by pointer
-	// but use only some of the more significant bits because
-	uintptr_t hash = reinterpret_cast<uintptr_t>(e);
-	return (unsigned int)(hash / 63);
+	// since script prop lists are only put in the set for reference keeping, just hash by pointer.
+	// Mix all address bits: prop lists allocated one after another have close addresses, which
+	// with a plain division formed long probe runs that made Add and Remove slow.
+	uint64_t hash = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(e)) * 0x9E3779B97F4A7C15ull;
+	return static_cast<unsigned int>(hash >> 32);
 }
