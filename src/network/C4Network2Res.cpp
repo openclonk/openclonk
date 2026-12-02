@@ -686,16 +686,15 @@ C4Network2Res::Ref C4Network2Res::Derive()
 
 	CStdLock FileLock(&FileCSec);
 	// Save back original file name
-	char szOrgFile[_MAX_PATH_LEN];
-	SCopy(szFile, szOrgFile, _MAX_PATH);
+	StdCopyStrBuf szOrgFile(szFile);
 	bool fOrgTempFile = fTempFile;
 
 	// Create a copy of the file, if neccessary
 	if (!*szStandalone || SEqual(szStandalone, szFile))
 	{
-		if (!pParent->FindTempResFileName(szOrgFile, szFile))
+		if (!pParent->FindTempResFileName(szOrgFile.getData(), szFile))
 			{ Log("Derive: could not find free name for temporary file!"); return nullptr; }
-		if (!C4Group_CopyItem(szOrgFile, szFile))
+		if (!C4Group_CopyItem(szOrgFile.getData(), szFile))
 			{ Log("Derive: could not copy to temporary file!"); return nullptr; }
 		// set standalone
 		if (*szStandalone)
@@ -719,7 +718,7 @@ C4Network2Res::Ref C4Network2Res::Derive()
 	if (!pDRes) return nullptr;
 
 	// initialize
-	if (!pDRes->SetDerived(Core.getFileName(), szOrgFile, fOrgTempFile, getType(), getResID()))
+	if (!pDRes->SetDerived(Core.getFileName(), szOrgFile.getData(), fOrgTempFile, getType(), getResID()))
 		return nullptr;
 
 	// add to list
@@ -739,10 +738,10 @@ bool C4Network2Res::FinishDerive() // by main thread
 	CStdLock FileLock(&FileCSec);
 	// Save back data
 	int32_t iDerID = Core.getDerID();
-	char szName[_MAX_PATH_LEN]; SCopy(Core.getFileName(), szName, _MAX_PATH);
-	char szFileC[_MAX_PATH_LEN]; SCopy(szFile, szFileC, _MAX_PATH);
+	StdCopyStrBuf szName(Core.getFileName() ? Core.getFileName() : "");
+	StdCopyStrBuf szFileC(szFile);
 	// Set by file
-	if (!SetByFile(szFileC, fTempFile, getType(), pParent->nextResID(), szName))
+	if (!SetByFile(szFileC.getData(), fTempFile, getType(), pParent->nextResID(), szName.getData()))
 		return false;
 	// create standalone
 	if (!GetStandalone(nullptr, 0, true))
@@ -1670,15 +1669,16 @@ void C4Network2ResList::OnResComplete(C4Network2Res *pRes)
 bool C4Network2ResList::CreateNetworkFolder()
 {
 	// get network path without trailing backslash
-	char szNetworkPath[_MAX_PATH_LEN];
-	SCopy(Config.AtNetworkPath(""), szNetworkPath, _MAX_PATH);
-	TruncateBackslash(szNetworkPath);
+	StdStrBuf szNetworkPath;
+	szNetworkPath.Copy(Config.AtNetworkPath(""));
+	if (szNetworkPath.getLength() && szNetworkPath[szNetworkPath.getLength() - 1] == DirectorySeparator)
+		szNetworkPath.Shrink(1);
 	// but make sure that the configured path has one
 	AppendBackslash(Config.Network.WorkPath);
 	// does not exist?
-	if (!DirectoryExists(szNetworkPath))
+	if (!DirectoryExists(szNetworkPath.getData()))
 	{
-		if (!CreatePath(szNetworkPath))
+		if (!CreatePath(szNetworkPath.getData()))
 			{ LogFatal("Network: could not create network path!"); return false; }
 		return true;
 	}
@@ -1687,36 +1687,31 @@ bool C4Network2ResList::CreateNetworkFolder()
 
 bool C4Network2ResList::FindTempResFileName(const char *szFilename, char *pTarget)
 {
-	char safeFilename[_MAX_PATH];
-	char* safePos = safeFilename;
+	std::string safeFilename;
 	while (*szFilename)
 	{
 		if ((*szFilename >= 'a' && *szFilename <= 'z') ||
 		    (*szFilename >= 'A' && *szFilename <= 'Z') ||
 		    (*szFilename >= '0' && *szFilename <= '9') ||
 		    (*szFilename == '.') || (*szFilename == '/'))
-			*safePos = *szFilename;
+			safeFilename += *szFilename;
 		else
-			*safePos = '_';
+			safeFilename += '_';
 
-		++safePos;
 		++szFilename;
 	}
-	*safePos = 0;
-	szFilename = safeFilename;
+	szFilename = safeFilename.c_str();
 
 	// create temporary file
 	SCopy(Config.AtNetworkPath(GetFilename(szFilename)), pTarget, _MAX_PATH);
 	// file name is free?
 	if (!ItemExists(pTarget)) return true;
-	// find another file name
-	char szFileMask[_MAX_PATH_LEN];
-	SCopy(pTarget, szFileMask, GetExtension(pTarget)-1-pTarget);
-	SAppend("_%d", szFileMask, _MAX_PATH);
-	SAppend(GetExtension(pTarget)-1, szFileMask, _MAX_PATH);
+	// find another file name: insert _<number> before the extension
+	std::string sFileBase(pTarget, std::max<ptrdiff_t>(GetExtension(pTarget)-1-pTarget, 0));
+	std::string sFileExt(pTarget + sFileBase.size());
 	for (int32_t i = 2; i < 1000; i++)
 	{
-		snprintf(pTarget, _MAX_PATH, szFileMask, i);
+		SCopy(strprintf("%s_%d%s", sFileBase.c_str(), static_cast<int>(i), sFileExt.c_str()).c_str(), pTarget, _MAX_PATH - 1);
 		// doesn't exist?
 		if (!ItemExists(pTarget))
 			return true;

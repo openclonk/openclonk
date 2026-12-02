@@ -680,7 +680,7 @@ std::vector<C4NetIO::HostAddress> C4NetIO::GetLocalAddresses()
 		sa6.sin6_family = AF_INET6;
 		auto a6 = sa6.sin6_addr.s6_addr;
 		uint8_t if_idx, plen, scope, flags;
-		char devname[20];
+		char devname[20 + 1]; // %20s writes up to 20 characters plus terminator
 		while (fscanf(f, "%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx%2hhx %02hhx %02hhx %02hhx %02hhx %20s\n",
 					&a6[0], &a6[1], &a6[2],  &a6[3],  &a6[4],  &a6[5],  &a6[6],  &a6[7],
 					&a6[8], &a6[9], &a6[10], &a6[11], &a6[12], &a6[13], &a6[14], &a6[15],
@@ -3859,23 +3859,21 @@ void C4NetIOUDP::DoCheck() // (mt-safe)
 #endif
 void C4NetIOUDP::OpenDebugLog()
 {
-	const char *szFileBase = "NetIOUDP%d.log";
-	char szFilePath[_MAX_PATH_LEN];
 	for (int i = 0; i < 1000; i++)
 	{
-		sprintf(szFilePath, szFileBase, i);
-		hDebugLog = open(szFilePath, O_CREAT | O_EXCL | O_TRUNC | _O_SEQUENTIAL | _O_TEXT | O_WRONLY, S_IREAD | S_IWRITE);
+		StdStrBuf szFilePath = FormatString("NetIOUDP%d.log", i);
+		hDebugLog = open(szFilePath.getData(), O_CREAT | O_EXCL | O_TRUNC | _O_SEQUENTIAL | _O_TEXT | O_WRONLY, S_IREAD | S_IWRITE);
 		if (hDebugLog != -1) break;
 	}
 	// initial timestamp
 	if (hDebugLog != -1)
 	{
-		char O[1024+1];
+		StdStrBuf O;
 		time_t tTime; time(&tTime);
 		struct tm *pLocalTime;
 		pLocalTime=localtime(&tTime);
 		if (pLocalTime)
-			sprintf(O, "C4NetIOUDP debuglog starting at %d/%d/%d  %d:%2d:%2d - (Daylight %d)\n",
+			O.Format("C4NetIOUDP debuglog starting at %d/%d/%d  %d:%2d:%2d - (Daylight %d)\n",
 			        pLocalTime->tm_mon+1,
 			        pLocalTime->tm_mday,
 			        pLocalTime->tm_year+1900,
@@ -3883,8 +3881,8 @@ void C4NetIOUDP::OpenDebugLog()
 			        pLocalTime->tm_min,
 			        pLocalTime->tm_sec,
 			        pLocalTime->tm_isdst);
-		else sprintf(O, "C4NetIOUDP debuglog; time not available\n");
-		write(hDebugLog, O, strlen(O));
+		else O.Copy("C4NetIOUDP debuglog; time not available\n");
+		write(hDebugLog, O.getData(), O.getLength());
 	}
 }
 

@@ -1355,13 +1355,13 @@ bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStr
 	// Name already in use? Find unused one
 	if (Clients.GetClient(CCore.getName()))
 	{
-		char szNameTmpl[256+1], szNewName[256+1];
-		SCopy(CCore.getName(), szNameTmpl, 254); SAppend("%d", szNameTmpl, 256);
+		StdCopyStrBuf sNameBase(CCore.getName() ? CCore.getName() : "");
+		StdStrBuf szNewName;
 		int32_t i = 1;
 		do
-			sprintf(szNewName, szNameTmpl, ++i);
-		while (Clients.GetClient(szNewName));
-		CCore.SetName(szNewName);
+			szNewName.Format("%s%d", sNameBase.getData(), static_cast<int>(++i));
+		while (Clients.GetClient(szNewName.getData()));
+		CCore.SetName(szNewName.getData());
 	}
 	// join client
 	::Control.DoInput(CID_ClientJoin, new C4ControlClientJoin(CCore), CDT_Direct);
@@ -1775,9 +1775,9 @@ bool C4Network2::CreateDynamic(bool fInit)
 	// log
 	Log(LoadResStr("IDS_NET_SAVING"));
 	// compose file name
-	char szDynamicBase[_MAX_PATH_LEN], szDynamicFilename[_MAX_PATH_LEN];
-	sprintf(szDynamicBase, Config.AtNetworkPath("Dyn%s"), GetFilename(Game.ScenarioFilename), _MAX_PATH);
-	if (!ResList.FindTempResFileName(szDynamicBase, szDynamicFilename))
+	StdCopyStrBuf szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).getData()));
+	char szDynamicFilename[_MAX_PATH_LEN];
+	if (!ResList.FindTempResFileName(szDynamicBase.getData(), szDynamicFilename))
 		Log(LoadResStr("IDS_NET_SAVE_ERR_CREATEDYNFILE"));
 	// save dynamic data
 	C4GameSaveNetwork SaveGame(fInit);
