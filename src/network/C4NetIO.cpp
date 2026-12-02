@@ -2034,11 +2034,20 @@ bool C4NetIOSimpleUDP::InitBroadcast(addr_t *pBroadcastAddr)
 	this->MCAddr = *pBroadcastAddr;
 	std::vector<unsigned int> interfaces;
 #ifndef _WIN32
-	if (struct if_nameindex *names = if_nameindex())
+	// IPv6 interfaces with multicast, but not tunnels (no one else is there)
+	struct ifaddrs *addrs;
+	if (getifaddrs(&addrs) == 0)
 	{
-		for (struct if_nameindex *name = names; name->if_index; ++name)
-			interfaces.push_back(name->if_index);
-		if_freenameindex(names);
+		for (struct ifaddrs *a = addrs; a; a = a->ifa_next)
+		{
+			unsigned int need = IFF_UP | IFF_RUNNING | IFF_MULTICAST;
+			if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET6) continue;
+			if ((a->ifa_flags & need) != need || (a->ifa_flags & IFF_POINTOPOINT)) continue;
+			unsigned int index = if_nametoindex(a->ifa_name);
+			if (index && std::find(interfaces.begin(), interfaces.end(), index) == interfaces.end())
+				interfaces.push_back(index);
+		}
+		freeifaddrs(addrs);
 	}
 #endif
 	interfaces.push_back(0);
