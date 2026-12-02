@@ -3158,28 +3158,39 @@ bool C4Landscape::FindMatSlide(int32_t &fx, int32_t &fy, int32_t ydir, int32_t m
 	// One downwards
 	if (GetDensity(fx, fy + ydir) < mdens) { fy += ydir; return true; }
 
-	// Find downwards slide path
+	// Find downwards slide path. Liquids may search far (MaxSlide), so read the
+	// two rows directly where they are inside the landscape.
+	const CSurface8 *surface = p->Surface8.get();
+	const int32_t *pix2dens = p->Pix2Dens;
+	const int32_t width = p->Width;
+	auto row_ptr = [&](int32_t y) -> const BYTE * {
+		return static_cast<uint32_t>(y) < static_cast<uint32_t>(p->Height) ? surface->Bits + y * surface->Pitch : nullptr;
+	};
+	const BYTE *row = row_ptr(fy), *row_below = row_ptr(fy + ydir);
+	auto density = [&](const BYTE *r, int32_t x, int32_t y) {
+		return (r && static_cast<uint32_t>(x) < static_cast<uint32_t>(width)) ? pix2dens[r[x]] : GetDensity(x, y);
+	};
 	for (cslide = 1; (cslide <= mslide) && (fLeft || fRight); cslide++)
 	{
 		// Check left
 		if (fLeft)
 		{
-			if (GetDensity(fx - cslide, fy) >= mdens && GetDensity(fx - cslide, fy + ydir) >= mdens) // Left clogged
-				fLeft = false;
-			else if (GetDensity(fx - cslide, fy + ydir) < mdens) // Left slide okay
+			if (density(row_below, fx - cslide, fy + ydir) < mdens) // Left slide okay
 			{
 				fx -= cslide; fy += ydir; return true;
 			}
+			if (density(row, fx - cslide, fy) >= mdens) // Left clogged
+				fLeft = false;
 		}
 		// Check right
 		if (fRight)
 		{
-			if (GetDensity(fx + cslide, fy) >= mdens && GetDensity(fx + cslide, fy + ydir) >= mdens) // Right clogged
-				fRight = false;
-			else if (GetDensity(fx + cslide, fy + ydir) < mdens) // Right slide okay
+			if (density(row_below, fx + cslide, fy + ydir) < mdens) // Right slide okay
 			{
 				fx += cslide; fy += ydir; return true;
 			}
+			if (density(row, fx + cslide, fy) >= mdens) // Right clogged
+				fRight = false;
 		}
 	}
 
