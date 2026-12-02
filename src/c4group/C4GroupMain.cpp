@@ -35,7 +35,7 @@ extern bool fQuiet;
 bool fRecursive = false;
 bool fRegisterShell = false;
 bool fUnregisterShell = false;
-char strExecuteAtEnd[_MAX_PATH_LEN] = "";
+std::string strExecuteAtEnd;
 
 int iResult = 0;
 
@@ -469,7 +469,7 @@ int main(int argc, char *argv[])
 				fUnregisterShell = true;
 				break;
 				// Execute at end
-			case 'x': SCopy(argv[i] + 3, strExecuteAtEnd, _MAX_PATH); break;
+			case 'x': strExecuteAtEnd = argv[i] + 3; break;
 				// Show licenses
 			case 'L':
 			{
@@ -563,9 +563,9 @@ int main(int argc, char *argv[])
 	}
 
 	// Execute when done
-	if (strExecuteAtEnd[0])
+	if (!strExecuteAtEnd.empty())
 	{
-		printf("Executing: %s\n", strExecuteAtEnd);
+		printf("Executing: %s\n", strExecuteAtEnd.c_str());
 #ifdef _WIN32
 
 		STARTUPINFOW startInfo;
@@ -574,7 +574,7 @@ int main(int argc, char *argv[])
 
 		PROCESS_INFORMATION procInfo;
 
-		CreateProcessW(GetWideChar(strExecuteAtEnd), nullptr, nullptr, nullptr, false, 0, nullptr, nullptr, &startInfo, &procInfo);
+		CreateProcessW(GetWideChar(strExecuteAtEnd.c_str()), nullptr, nullptr, nullptr, false, 0, nullptr, nullptr, &startInfo, &procInfo);
 #else
 		switch (fork())
 		{
@@ -584,7 +584,7 @@ int main(int argc, char *argv[])
 			break;
 			// Child process
 		case 0:
-			execl(strExecuteAtEnd, strExecuteAtEnd, static_cast<char *>(nullptr)); // currently no parameters are passed to the executed program
+			execl(strExecuteAtEnd.c_str(), strExecuteAtEnd.c_str(), static_cast<char *>(nullptr)); // currently no parameters are passed to the executed program
 			exit(1);
 			// Parent process
 		default:

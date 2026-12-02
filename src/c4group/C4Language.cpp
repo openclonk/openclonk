@@ -28,13 +28,12 @@
 #include "game/C4Application.h"
 #include "c4group/C4Components.h"
 
-template<size_t iBufferSize>
-static bool GetRelativePath(const char *strPath, const char *strRelativeTo, char(&strBuffer)[iBufferSize])
+static bool GetRelativePath(const char *strPath, const char *strRelativeTo, std::string &strBuffer)
 {
 	// Specified path is relative to base path
 	// Copy relative section
 	const char *szCpy;
-	SCopy(szCpy = GetRelativePathS(strPath, strRelativeTo), strBuffer, iBufferSize);
+	strBuffer = (szCpy = GetRelativePathS(strPath, strRelativeTo));
 	// return whether it was made relative
 	return szCpy != strPath;
 }
@@ -44,7 +43,6 @@ C4Language Languages;
 C4Language::C4Language()
 {
 	Infos = nullptr;
-	PackGroupLocation[0] = 0;
 }
 
 C4Language::~C4Language()
@@ -80,14 +78,14 @@ bool C4Language::Init()
 	{
 		// Look for available language packs in Language.ocg
 		C4Group *pPack;
-		char strPackFilename[_MAX_FNAME_LEN], strEntry[_MAX_FNAME_LEN];
+		StdStrBuf strEntry;
 		if (PackDirectory.Open(langPath.getData()))
 		{
-			while (PackDirectory.FindNextEntry("*.ocg", strEntry))
+			while (PackDirectory.FindNextEntry("*.ocg", &strEntry))
 			{
-				sprintf(strPackFilename, "%s" DirSep "%s", C4CFN_Languages, strEntry);
+				StdStrBuf strPackFilename = FormatString("%s" DirSep "%s", C4CFN_Languages, strEntry.getData());
 				pPack = new C4Group();
-				if (pPack->Open(strPackFilename))
+				if (pPack->Open(strPackFilename.getData()))
 				{
 					Packs.RegisterGroup(*pPack, true, C4GSCnt_Language, false);
 				}
@@ -149,32 +147,28 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 {
 	// Build a group set containing the provided group and
 	// alternative groups for cross-loading from a language pack
-	char strRelativePath[_MAX_PATH_LEN];
-	char strTargetLocation[_MAX_PATH_LEN];
-	char strPackPath[_MAX_PATH_LEN];
-	char strPackGroupLocation[_MAX_PATH_LEN];
-	char strAdvance[_MAX_PATH_LEN];
+	std::string strRelativePath;
+	std::string strTargetLocation;
+	std::string strPackPath;
+	std::string strPackGroupLocation;
+	std::string strAdvance;
 
 	// Store wanted target location
-	SCopy(Config.AtRelativePath(hGroup.GetFullName().getData()), strRelativePath, _MAX_PATH);
-	SCopy(strRelativePath, strTargetLocation, _MAX_PATH);
+	strRelativePath = Config.AtRelativePath(hGroup.GetFullName().getData());
+	strTargetLocation = strRelativePath;
 
 	// Adjust location by scenario origin
 	if (Game.C4S.Head.Origin.getLength() && SEqualNoCase(GetExtension(Game.C4S.Head.Origin.getData()), "ocs"))
 	{
-		const char *szScenarioRelativePath = GetRelativePathS(strRelativePath, Config.AtRelativePath(Game.ScenarioFilename));
-		if (szScenarioRelativePath != strRelativePath)
+		const char *szScenarioRelativePath = GetRelativePathS(strRelativePath.c_str(), Config.AtRelativePath(Game.ScenarioFilename));
+		if (szScenarioRelativePath != strRelativePath.c_str())
 		{
 			// this is a path within the scenario! Change to origin.
-			size_t iRestPathLen = SLen(szScenarioRelativePath);
-			if (Game.C4S.Head.Origin.getLength() + 1 + iRestPathLen <= _MAX_PATH)
+			strTargetLocation = Game.C4S.Head.Origin.getData();
+			if (*szScenarioRelativePath)
 			{
-				SCopy(Game.C4S.Head.Origin.getData(), strTargetLocation);
-				if (iRestPathLen)
-				{
-					SAppendChar(DirectorySeparator, strTargetLocation);
-					SAppend(szScenarioRelativePath, strTargetLocation);
-				}
+				strTargetLocation += DirectorySeparator;
+				strTargetLocation += szScenarioRelativePath;
 			}
 		}
 	}
@@ -184,27 +178,27 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 	for (int iPack = 0; (pPack = Packs.GetGroup(iPack)) && (pPackGroup = PackGroups.GetGroup(iPack)); iPack++)
 	{
 		// Get current pack group position within pack
-		SCopy(pPack->GetFullName().getData(), strPackPath, _MAX_PATH);
-		GetRelativePath(pPackGroup->GetFullName().getData(), strPackPath, strPackGroupLocation);
+		strPackPath = pPack->GetFullName().getData();
+		GetRelativePath(pPackGroup->GetFullName().getData(), strPackPath.c_str(), strPackGroupLocation);
 
 		// Pack group is at correct position within pack: continue with next pack
-		if (SEqualNoCase(strPackGroupLocation, strTargetLocation))
+		if (SEqualNoCase(strPackGroupLocation.c_str(), strTargetLocation.c_str()))
 			continue;
 
 		// Try to backtrack until we can reach the target location as a relative child
-		while ( strPackGroupLocation[0]
-		        && !GetRelativePath(strTargetLocation, strPackGroupLocation, strAdvance)
+		while ( !strPackGroupLocation.empty()
+		        && !GetRelativePath(strTargetLocation.c_str(), strPackGroupLocation.c_str(), strAdvance)
 		        && pPackGroup->OpenMother() )
 		{
 			// Update pack group location
-			GetRelativePath(pPackGroup->GetFullName().getData(), strPackPath, strPackGroupLocation);
+			GetRelativePath(pPackGroup->GetFullName().getData(), strPackPath.c_str(), strPackGroupLocation);
 		}
 
 		// We can reach the target location as a relative child
-		if (strPackGroupLocation[0] && GetRelativePath(strTargetLocation, strPackGroupLocation, strAdvance))
+		if (!strPackGroupLocation.empty() && GetRelativePath(strTargetLocation.c_str(), strPackGroupLocation.c_str(), strAdvance))
 		{
 			// Advance pack group to relative child
-			pPackGroup->OpenChild(strAdvance);
+			pPackGroup->OpenChild(strAdvance.c_str());
 		}
 
 		// Cannot reach by advancing: need to close and reopen (rewinding group file)
@@ -213,13 +207,13 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 			// Close pack group (if it is open at all)
 			pPackGroup->Close();
 			// Reopen pack group to relative position in language pack if possible
-			pPackGroup->OpenAsChild(pPack, strTargetLocation);
+			pPackGroup->OpenAsChild(pPack, strTargetLocation.c_str());
 		}
 
 	}
 
 	// Store new target location
-	SCopy(strTargetLocation, PackGroupLocation, _MAX_FNAME);
+	PackGroupLocation = strTargetLocation;
 
 	C4GroupSet r;
 	// Provided group gets highest priority
@@ -307,22 +301,22 @@ namespace
 
 void C4Language::LoadInfos(C4Group &hGroup)
 {
-	char strEntry[_MAX_FNAME_LEN];
+	StdStrBuf strEntry;
 	char *strTable;
 	// Look for language string tables
 	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry(C4CFN_Language, strEntry))
+	while (hGroup.FindNextEntry(C4CFN_Language, &strEntry))
 		// For now, we will only load info on the first string table found for a given
 		// language code as there is currently no handling for selecting different string tables
 		// of the same code - the system always loads the first string table found for a given code
-		if (!FindInfo(GetFilenameOnly(strEntry) + SLen(GetFilenameOnly(strEntry)) - 2))
+		if (!FindInfo(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2))
 			// Load language string table
-			if (hGroup.LoadEntry(strEntry, &strTable, nullptr, 1))
+			if (hGroup.LoadEntry(strEntry.getData(), &strTable, nullptr, 1))
 			{
 				// New language info
 				C4LanguageInfo *pInfo = new C4LanguageInfo;
 				// Get language code by entry name
-				SCopy(GetFilenameOnly(strEntry) + SLen(GetFilenameOnly(strEntry)) - 2, pInfo->Code, 2);
+				SCopy(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2, pInfo->Code, 2);
 				SCapitalize(pInfo->Code);
 				// Get language name, info, fallback from table
 				CopyResStr("IDS_LANG_NAME", strTable, pInfo->Name);
@@ -398,10 +392,9 @@ bool C4Language::InitStringTable(const char *strCode)
 bool C4Language::LoadStringTable(C4Group &hGroup, const char *strCode)
 {
 	// Compose entry name
-	char strEntry[_MAX_FNAME_LEN];
-	sprintf(strEntry, "Language%s.txt", strCode); // ...should use C4CFN_Language here
+	StdStrBuf strEntry = FormatString("Language%s.txt", strCode); // ...should use C4CFN_Language here
 	// Load string table
-	if (!C4LangStringTable::GetSystemStringTable().Load(hGroup, strEntry))
+	if (!C4LangStringTable::GetSystemStringTable().Load(hGroup, strEntry.getData()))
 		return false;
 	// Success
 	return true;

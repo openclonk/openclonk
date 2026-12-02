@@ -195,17 +195,17 @@ C4Group *C4GroupSet::FindSuitableFile(const char *szName, const char * const ext
 	int iPrio = -1;
 	int32_t iPrio2;
 	int32_t GroupID;
-	char FileName[_MAX_FNAME];
-	SCopy(szName, FileName);
+	StdStrBuf FileName;
+	FileName.Copy(szName);
 	for (int i = 0; extensions[i]; ++i)
 	{
-		EnforceExtension(FileName, extensions[i]);
-		pGrp2=FindEntry(FileName, &iPrio2, &GroupID);
+		EnforceExtension(&FileName, extensions[i]);
+		pGrp2=FindEntry(FileName.getData(), &iPrio2, &GroupID);
 		if ((!pGrp || iPrio2 >= iPrio) && pGrp2)
 		{
 			if (pID) *pID = GroupID;
 			pGrp = pGrp2;
-			SCopy(FileName, szFileName);
+			SCopy(FileName.getData(), szFileName);
 		}
 	}
 	// return found group, if any
@@ -295,19 +295,24 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 {
 	// the scenario filename may be a scenario or directly a group folder
 	C4Group *pParentGroup=nullptr; bool fParentC4F;
-	char szParentfolder[_MAX_PATH_LEN];
+	std::string parent_folder;
 	if (SEqualNoCase(GetExtension(szScenFilename), "ocf"))
 	{
 		fParentC4F = true;
-		SCopy(szScenFilename, szParentfolder, _MAX_PATH);
+		parent_folder = szScenFilename;
 	}
 	else
 	{
-		GetParentPath(szScenFilename,szParentfolder);
-		fParentC4F = SEqualNoCase(GetExtension(szParentfolder), "ocf");
+		StdStrBuf parent_path;
+		// (no parent path: use the file name itself)
+		if (!GetParentPath(szScenFilename, &parent_path)) parent_path.Copy(szScenFilename);
+		parent_folder = parent_path.getData();
+		fParentC4F = SEqualNoCase(GetExtension(parent_folder.c_str()), "ocf");
 	}
 	if (fParentC4F)
 	{
+		// (modified in place below)
+		char *szParentfolder = &parent_folder[0];
 		// replace all (back)slashes with zero-fields
 		int32_t iOriginalLen=SLen(szParentfolder);
 		for (int32_t i=0; i<iOriginalLen; ++i) if (szParentfolder[i]==DirectorySeparator || szParentfolder[i]=='/') szParentfolder[i]=0;

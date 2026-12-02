@@ -45,12 +45,12 @@ bool C4Extra::Init()
 	// load from all definitions that are activated
 	// add first definition first, so the priority will be lowest
 	// (according to definition load/overload order)
-	char szSegment[_MAX_PATH_LEN];
-	for (int cseg=0; SCopySegment(Game.DefinitionFilenames,cseg,szSegment,';',_MAX_PATH); cseg++)
+	StdStrBuf szSegment;
+	for (int cseg=0; C4Group_GetSegment(Game.DefinitionFilenames,cseg,&szSegment,';'); cseg++)
 	{
 		for(auto & ExtraGroup : ExtraGroups)
 		{
-			if(LoadDef(*ExtraGroup, GetFilename(szSegment)))
+			if(LoadDef(*ExtraGroup, GetFilename(szSegment.getData())))
 			{
 				break;
 			}

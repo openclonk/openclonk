@@ -30,16 +30,16 @@ bool C4ComponentHost::Load(C4Group &hGroup,
 	if (fname)
 		Filename.Copy(fname);
 	// Load component - try all segmented filenames
-	char strEntry[_MAX_FNAME_LEN];
+	StdStrBuf strEntry;
 	StdStrBuf strEntryWithLanguage;
-	for (int iFilename = 0; SCopySegment(Filename.getData(), iFilename, strEntry, '|'); iFilename++)
+	for (int iFilename = 0; C4Group_GetSegment(Filename.getData(), iFilename, &strEntry, '|'); iFilename++)
 	{
 		// Try to insert all language codes provided into the filename
 		char strCode[3] = "";
 		for (int iLang = 0; SCopySegment(szLanguage ? szLanguage : "", iLang, strCode, ',', 2); iLang++)
 		{
 			// Insert language code
-			strEntryWithLanguage.Format(strEntry, strCode);
+			strEntryWithLanguage.Format(strEntry.getData(), strCode);
 			if (hGroup.LoadEntryString(strEntryWithLanguage, &Data))
 			{
 				FinishLoad(strEntryWithLanguage, hGroup);
@@ -47,7 +47,7 @@ bool C4ComponentHost::Load(C4Group &hGroup,
 				return true;
 			}
 			// Couldn't insert language code anyway - no point in trying other languages
-			if (!SSearch(strEntry, "%s")) break;
+			if (!SSearch(strEntry.getData(), "%s")) break;
 		}
 	}
 	// Truncate any additional segments from stored filename
@@ -67,16 +67,16 @@ bool C4ComponentHost::Load(C4GroupSet &hGroupSet,
 	if (fname)
 		Filename.Copy(fname);
 	// Load component - try all segmented filenames
-	char strEntry[_MAX_FNAME_LEN];
+	StdStrBuf strEntry;
 	StdStrBuf strEntryWithLanguage;
-	for (int iFilename = 0; SCopySegment(Filename.getData(), iFilename, strEntry, '|'); iFilename++)
+	for (int iFilename = 0; C4Group_GetSegment(Filename.getData(), iFilename, &strEntry, '|'); iFilename++)
 	{
 		// Try to insert all language codes provided into the filename
 		char strCode[3] = "";
 		for (int iLang = 0; SCopySegment(szLanguage ? szLanguage : "", iLang, strCode, ',', 2); iLang++)
 		{
 			// Insert language code
-			strEntryWithLanguage.Format(strEntry, strCode);
+			strEntryWithLanguage.Format(strEntry.getData(), strCode);
 			if (hGroupSet.LoadEntryString(strEntryWithLanguage, &Data))
 			{
 				C4Group *pGroup = hGroupSet.FindEntry(strEntryWithLanguage.getData());
@@ -85,7 +85,7 @@ bool C4ComponentHost::Load(C4GroupSet &hGroupSet,
 				return true;
 			}
 			// Couldn't insert language code anyway - no point in trying other languages
-			if (!SSearch(strEntry, "%s")) break;
+			if (!SSearch(strEntry.getData(), "%s")) break;
 		}
 	}
 	// Truncate any additional segments from stored filename
@@ -133,7 +133,7 @@ bool C4ComponentHost::GetLanguageString(const char *szLanguage, StdStrBuf &rTarg
 	char langindex[4] = "";
 	for (int clseg=0; SCopySegment(szLanguage ? szLanguage : "", clseg, langindex, ',', 2); clseg++)
 	{
-		SAppend(":",langindex);
+		SAppend(":",langindex,sizeof(langindex)-1);
 		if ((cptr = SSearch(Data.getData(),langindex)))
 		{
 			// Return the according string
