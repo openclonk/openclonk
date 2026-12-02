@@ -88,6 +88,8 @@ void C4FileMonitor::StopStream()
 
 void C4FileMonitor::StartMonitoring()
 {
+	// FSEvents refuses (and logs an error for) a stream without paths
+	if ([objectiveCObject<NSMutableArray>() count] == 0) return;
 	StartStream();
 	fStarted = true;
 }
