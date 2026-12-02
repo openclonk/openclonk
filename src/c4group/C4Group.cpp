@@ -1441,10 +1441,14 @@ bool C4Group::Advance(int offset)
 	}
 	// uncached advance
 	if (p->SourceType == P::ST_Unpacked) return !!p->StdFile.Advance(offset);
-	// FIXME: reading the file one byte at a time sounds just slow.
-	BYTE buf;
-	for (; offset>0; offset--)
-		if (!Read(&buf, 1)) return false;
+	// packed: read and discard, a block at a time
+	BYTE buf[4096];
+	while (offset > 0)
+	{
+		size_t chunk = std::min<size_t>(offset, sizeof(buf));
+		if (!Read(buf, chunk)) return false;
+		offset -= chunk;
+	}
 	return true;
 }
 
