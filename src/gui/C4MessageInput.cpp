@@ -344,8 +344,10 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		// set
 		eMsgType = C4CMT_Private;
 		iToPlayer = pToPlr->Number;
-		szMsg = szText + 10 + SLen(szText);
-		if (szMsg > szText + SLen(szText)) return false;
+		// the message follows the name after a space
+		const char *szAfterName = szText + 9 + SLen(szTargetPlr);
+		if (*szAfterName != ' ') return false;
+		szMsg = szAfterName + 1;
 	}
 	// Starts with "/me ": Me-Message
 	else if (SEqual2NoCase(szText, "/me "))

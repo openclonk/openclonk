@@ -1565,7 +1565,7 @@ void C4ControlMessage::Execute() const
 		// show only if the target player is local
 		C4Player *pLocalPlr;
 		for (int cnt = 0; (pLocalPlr = ::Players.GetLocalByIndex(cnt)); cnt++)
-			if (pLocalPlr->ID == iToPlayer)
+			if (pLocalPlr->Number == iToPlayer)
 				break;
 		if (pLocalPlr)
 		{
