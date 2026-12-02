@@ -82,9 +82,48 @@ jobs:
           path: OpenClonk-nightly-windows-x64.zip
           retention-days: 7
 
+  macos:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    # Apple Silicon; the app needs at least the macOS version of the runner,
+    # like the Homebrew libraries it bundles.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: brew install ninja libpng jpeg-turbo freetype libepoxy openal-soft libogg libvorbis sdl3 miniupnpc
+      - name: Build
+        # Building the app bundles the Homebrew libraries and packs the game
+        # data into it (tools/osx_bundle_libs, tools/osx_pack_gamedata.sh).
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --target openclonk openclonk-server c4group
+      - name: Determinism check
+        run: python3 tools/ci_checksum.py build 42:1:568891 7:1:625545 42:4:136088
+      - name: Package
+        run: |
+          dist=dist/OpenClonk
+          mkdir -p "$dist"
+          ditto build/openclonk.app "$dist/OpenClonk.app"
+          cp planet/AUTHORS planet/COPYING licenses/LGPL.txt Credits.txt TRADEMARK "$dist"
+          printf "Unofficial nightly build of https://github.com/%s\nCommit %s from %s.\n\n'Clonk' is a registered trademark of Matthes Bender.\n" \
+            "${{ github.repository }}" "$(git rev-parse --short=9 HEAD)" "$(git show -s --format=%cs HEAD)" > "$dist/NIGHTLY.txt"
+          # Libraries that still point outside the app would not exist on players' Macs
+          if otool -L "$dist/OpenClonk.app/Contents/MacOS/openclonk" "$dist"/OpenClonk.app/Contents/Frameworks/*.dylib | grep -E '^\s+/(opt|usr/local)/'; then
+            echo "Found libraries outside the app bundle"; exit 1
+          fi
+          ditto -c -k --keepParent "$dist" OpenClonk-nightly-macos-arm64.zip
+          du -sh "$dist" OpenClonk-nightly-macos-arm64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: OpenClonk-nightly-macos-arm64.zip
+          retention-days: 7
+
   publish:
-    needs: [check, windows]
-    if: needs.check.outputs.build == 'true' && github.ref == 'refs/heads/master'
+    needs: [check, windows, macos]
+    # Publish whatever was built, even if one platform failed
+    if: always() && needs.check.outputs.build == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -96,7 +135,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          ls dist/*.zip || exit 1
           gh release delete nightly --cleanup-tag --yes || true
           gh release create nightly dist/* --prerelease --target "${{ github.sha }}" \
             --title "Nightly build (unofficial)" \
-            --notes "Built automatically from commit ${{ github.sha }}. Unsigned: Windows may warn before starting it."
+            --notes "Built automatically from commit ${{ github.sha }}. Unsigned: Windows may warn before starting it, and on macOS right-click the app and choose Open."
