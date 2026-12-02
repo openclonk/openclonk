@@ -569,7 +569,8 @@ bool CopyFile(const char *szSource, const char *szTarget, bool FailIfExists)
 
 bool RenameFile(const char *szFilename, const char *szNewFilename)
 {
-	return !!MoveFileExW(GetWideChar(szFilename), GetWideChar(szNewFilename), MOVEFILE_COPY_ALLOWED);
+	// replace an existing file like rename() does elsewhere
+	return !!MoveFileExW(GetWideChar(szFilename), GetWideChar(szNewFilename), MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING);
 }
 
 #endif

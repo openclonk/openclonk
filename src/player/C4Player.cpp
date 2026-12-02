@@ -420,9 +420,10 @@ bool C4Player::Save()
 	// Log
 	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename));
 	::GraphicsSystem.MessageBoard->EnsureLastMessage();
-	// copy player to save somewhere else
+	// Save into a copy next to the player file, so the copy can replace the
+	// original in one step and the player file never gets lost halfway
 	StdStrBuf szPath;
-	szPath.Copy(Config.AtTempPath(C4CFN_TempPlayer));
+	szPath.Copy(Filename);
 	MakeTempFilename(&szPath);
 	// For local players, we save over the old player file, as there might
 	// be all kinds of non-essential stuff in it. For non-local players, we
@@ -442,20 +443,24 @@ bool C4Player::Save()
 	}
 	// Open group
 	if (!hGroup.Open(szPath.getData(),true))
-		return false;
+		{ EraseItem(szPath.getData()); return false; }
 	// Save
 	if (!Save(hGroup, false, !LocalControl))
-		{ hGroup.Close(); return false; }
+		{ hGroup.Close(); EraseItem(szPath.getData()); return false; }
 	// Close group
-	if (!hGroup.Close()) return false;
+	if (!hGroup.Close()) { EraseItem(szPath.getData()); return false; }
 	// resource
 	C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(Filename),
 	                          pDRes = nullptr;
 	bool fOfficial = pRes && ::Control.isCtrlHost();
 	if (pRes) pDRes = pRes->Derive();
-	// move back
-	if (ItemExists(Filename)) EraseItem(Filename);
-	if (!C4Group_MoveItem(szPath.getData(), Filename)) return false;
+	// Replace the original. Renaming does that in one step; an unpacked
+	// player folder cannot be replaced like that and is swapped the old way.
+	if (!RenameFile(szPath.getData(), Filename))
+	{
+		if (ItemExists(Filename)) EraseItem(Filename);
+		if (!C4Group_MoveItem(szPath.getData(), Filename)) return false;
+	}
 	// finish update
 	if (pDRes && fOfficial) pDRes->FinishDerive();
 	// Success

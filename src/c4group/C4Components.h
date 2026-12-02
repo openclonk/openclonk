@@ -159,7 +159,6 @@
 #define C4CFN_TempTitle       "~Title.tmp"
 #define C4CFN_TempCtrlRec     "~CtrlRec.tmp"
 #define C4CFN_TempReSync      "~ReSync.tmp"
-#define C4CFN_TempPlayer      "~plr.tmp"
 #define C4CFN_TempRoundResults "~C4Results.tmp"
 #define C4CFN_TempLeagueInfo  "~league.tmp"
 
