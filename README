@@ -25,9 +25,11 @@ OS X Specific
 OpenClonk supports OS X versions 10.8 "Mountain Lion" and later.
 If you are using brew (https://github.com/mxcl/homebrew) or MacPorts
 (http://www.macports.org/), the packages you'll have to install are:
-    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft, sdl3
+    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft, sdl3,
+    miniupnpc
 (Without openal-soft, the deprecated OpenAL framework of macOS is used and
-sound effects such as reverb are disabled. SDL 3 is used for gamepad support.)
+sound effects such as reverb are disabled. SDL 3 is used for gamepad support.
+Without miniupnpc, a hosting game cannot open its ports on the router.)
 
 Linux Specific
 ==============

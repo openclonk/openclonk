@@ -707,6 +707,11 @@ std::vector<C4NetIO::HostAddress> C4NetIO::GetLocalAddresses()
 
 		if ((ad->sa_family == AF_INET || (!have_ipv6 && ad->sa_family == AF_INET6)) && (~ifaddr->ifa_flags & IFF_LOOPBACK)) // Choose only non-loopback IPv4/6 devices
 		{
+			// Nobody else can reach the link-local address of a tunnel (VPNs,
+			// of which macOS has many). Leave room for useful addresses.
+			if (ad->sa_family == AF_INET6 && (ifaddr->ifa_flags & IFF_POINTOPOINT) &&
+			    IN6_IS_ADDR_LINKLOCAL(&reinterpret_cast<sockaddr_in6 *>(ad)->sin6_addr))
+				continue;
 			result.emplace_back(ad);
 		}
 	}
