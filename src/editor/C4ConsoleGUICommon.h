@@ -51,10 +51,10 @@ void C4ToolsDlg::Default()
 	Tool = SelectedTool = C4TLS_Brush;
 	Grade = C4TLS_GradeDefault;
 	ModeIFT = true;
-	SCopy("Earth",Material);
-	SCopy("earth",Texture);
+	SCopy("Earth",Material,C4M_MaxName);
+	SCopy("earth",Texture,C4M_MaxName);
 	ModeBack = false;
-	SCopy("Tunnel", BackMaterial);
-	SCopy("tunnel", BackTexture);
+	SCopy("Tunnel", BackMaterial, C4M_MaxName);
+	SCopy("tunnel", BackTexture, C4M_MaxName);
 	state->Default();
 }

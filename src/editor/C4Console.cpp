@@ -361,17 +361,16 @@ bool C4Console::FileOpenWPlrs()
 		const char *cptr = c4pfile.getData() + SLen(c4pfile.getData()) + 1;
 		while (*cptr)
 		{
-			char c4pfile2[512 + 1] = "";
-			SAppend(c4pfile.getData(), c4pfile2, 512);
-			SAppend(DirSep, c4pfile2, 512);
-			SAppend(cptr, c4pfile2, 512);
-			SAddModule(Game.PlayerFilenames, c4pfile2);
+			StdStrBuf c4pfile2 = FormatString("%s" DirSep "%s", c4pfile.getData(), cptr);
+			if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile2.getLength() < sizeof(Game.PlayerFilenames))
+				SAddModule(Game.PlayerFilenames, c4pfile2.getData());
 			cptr += SLen(cptr) + 1;
 		}
 	}
 	else // Single player
 	{
-		SAddModule(Game.PlayerFilenames, c4pfile.getData());
+		if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile.getLength() < sizeof(Game.PlayerFilenames))
+			SAddModule(Game.PlayerFilenames, c4pfile.getData());
 	}
 	::Config.Developer.AddRecentlyEditedScenario(c4sfile.getData());
 	// Open game

@@ -66,7 +66,7 @@ static void mape_preferences_write_int(MapeConfigFile* file,
                                        gint value)
 {
 	gchar buf[16];
-	sprintf(buf, "%d", value);
+	g_snprintf(buf, sizeof(buf), "%d", value);
 
 	mape_config_file_set_entry(file, key, buf);
 }
