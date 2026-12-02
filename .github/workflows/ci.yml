@@ -14,6 +14,11 @@ concurrency:
 # a different checksum means the platforms would desync in network games.
 env:
   CHECKSUMS: "42:1:568891 7:1:625545 42:4:136088"
+  # Linux and macOS: ccache keeps compiled objects between runs, so a push
+  # only recompiles what changed.
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 500M
+  CMAKE_LAUNCHERS: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
 jobs:
   linux:
@@ -23,11 +28,18 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
+          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
       - name: Build
         run: |
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
           cmake --build build --target openclonk-server c4group
+          ccache -s
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
 
@@ -36,11 +48,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: brew install ninja libpng jpeg-turbo miniupnpc
+        run: brew install ninja ccache libpng jpeg-turbo miniupnpc
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
       - name: Build
         run: |
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
           cmake --build build --target openclonk-server c4group
+          ccache -s
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
 

@@ -6,6 +6,7 @@ checksum on every platform. A different checksum means a desync.
 
 usage: ci_checksum.py <build dir> seed:length:checksum [...]
 """
+import concurrent.futures
 import os
 import re
 import shutil
@@ -74,10 +75,12 @@ def main():
 	build_dir = os.path.abspath(sys.argv[1])
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
 	provide_data(build_dir)
+	specs = [tuple(int(x) for x in spec.split(':')) for spec in sys.argv[2:]]
+	# The runs are independent, so run them side by side.
+	with concurrent.futures.ThreadPoolExecutor(len(specs)) as pool:
+		checksums = list(pool.map(lambda spec: run(server, spec[0], spec[1]), specs))
 	failed = False
-	for spec in sys.argv[2:]:
-		seed, length, expected = (int(x) for x in spec.split(':'))
-		checksum = run(server, seed, length)
+	for (seed, length, expected), checksum in zip(specs, checksums):
 		ok = checksum == expected
 		failed |= not ok
 		print('seed %d, length %d: checksum %s, expected %d - %s' % (seed, length, checksum, expected, 'ok' if ok else 'MISMATCH'))
