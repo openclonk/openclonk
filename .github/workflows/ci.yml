@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The simulation must give the same result on every platform. Each job builds
+# the headless server and runs the ProfileSlice test scenario with fixed seeds;
+# a different checksum means the platforms would desync in network games.
+env:
+  CHECKSUMS: "42:1:568891 7:1:625545 42:4:136088"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON
+          cmake --build build --target openclonk-server c4group
+      - name: Determinism check
+        run: python3 tools/ci_checksum.py build $CHECKSUMS
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install ninja libpng jpeg-turbo miniupnpc
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON
+          cmake --build build --target openclonk-server c4group
+      - name: Determinism check
+        run: python3 tools/ci_checksum.py build $CHECKSUMS
+
+  windows:
+    runs-on: windows-latest
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+      VCPKG_PACKAGES: zlib libpng libjpeg-turbo curl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Game data must not have CRLF line endings
+        shell: bash
+        run: |
+          if git ls-files --eol planet | grep -q 'w/crlf'; then
+            git ls-files --eol planet | grep 'w/crlf' | head
+            exit 1
+          fi
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ env.ImageVersion }}-${{ env.VCPKG_PACKAGES }}
+          restore-keys: vcpkg-${{ runner.os }}-
+      - name: Install dependencies
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows $env:VCPKG_PACKAGES.Split(' ')
+      - name: Build
+        run: |
+          cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build --config RelWithDebInfo --target openclonk-server c4group
+      - name: Determinism check
+        run: python tools/ci_checksum.py build/RelWithDebInfo $env:CHECKSUMS.Split(' ')

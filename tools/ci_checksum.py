@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Run the ProfileSlice test scenario with fixed seeds and compare checksums.
+
+The simulation is deterministic: the same seed and length give the same
+checksum on every platform. A different checksum means a desync.
+
+usage: ci_checksum.py <build dir> seed:length:checksum [...]
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WINDOWS = os.name == 'nt'
+
+
+def link(target, name):
+	if os.path.lexists(name):
+		return
+	if WINDOWS:
+		# junctions need no special privileges
+		subprocess.run(['cmd', '/c', 'mklink', '/J', name, target], check=True, stdout=subprocess.DEVNULL)
+	else:
+		os.symlink(target, name)
+
+
+def provide_data(build_dir):
+	# Unpacked game data next to the executable (macOS looks there), and the
+	# planet folder itself (Linux and Windows look for that).
+	if os.path.exists(os.path.join(build_dir, 'System.ocg')):
+		return
+	planet = os.path.join(SRC, 'planet')
+	for entry in os.listdir(planet):
+		if re.search(r'\.oc[dgf]$', entry):
+			link(os.path.join(planet, entry), os.path.join(build_dir, entry))
+	link(planet, os.path.join(build_dir, 'planet'))
+
+
+def run(server, seed, length, timeout=300):
+	userdata = tempfile.mkdtemp(prefix='oc-ci-')
+	config = os.path.join(userdata, 'config.txt')
+	with open(config, 'w') as f:
+		path = os.path.join(userdata, '').replace('\\', '\\\\')
+		f.write('[General]\nUserDataPath="%s"\nParticipants=""\n' % path)
+	log_path = os.path.join(userdata, 'server.log')
+	args = [server, '--unthrottled', '--config=' + config, '--language=US',
+	        '--seed=%d' % seed, '--scenpar=Length=%d' % length,
+	        os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')]
+	with open(log_path, 'w') as log:
+		# The server quits when stdin closes, so keep a pipe open.
+		proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
+		deadline = time.time() + timeout
+		text = ''
+		while time.time() < deadline:
+			time.sleep(1)
+			with open(log_path, errors='replace') as f:
+				text = f.read()
+			if 'ProfileSlice: done' in text or proc.poll() is not None:
+				break
+		proc.kill()
+		proc.wait()
+	match = re.search(r'ProfileSlice: checksum=(\d+)', text)
+	if not match:
+		print(text[-3000:])
+	shutil.rmtree(userdata, ignore_errors=True)
+	return int(match.group(1)) if match else None
+
+
+def main():
+	build_dir = os.path.abspath(sys.argv[1])
+	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
+	provide_data(build_dir)
+	failed = False
+	for spec in sys.argv[2:]:
+		seed, length, expected = (int(x) for x in spec.split(':'))
+		checksum = run(server, seed, length)
+		ok = checksum == expected
+		failed |= not ok
+		print('seed %d, length %d: checksum %s, expected %d - %s' % (seed, length, checksum, expected, 'ok' if ok else 'MISMATCH'))
+	sys.exit(1 if failed else 0)
+
+
+if __name__ == '__main__':
+	main()
