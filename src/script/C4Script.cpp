@@ -34,7 +34,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 	StdStrBuf StringBuf("", false);
 	const char * cpFormat = FnStringPar(szFormatPar);
 	const char * cpType;
-	char szField[20];
+	std::string szField;
 	while (*cpFormat)
 	{
 		// Copy normal stuff
@@ -46,7 +46,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			// Scan field type
 			for (cpType=cpFormat+1; *cpType && (*cpType == '+' || *cpType == '-' || *cpType == '.' || *cpType == '#' || *cpType == ' ' || Inside(*cpType,'0','9')); cpType++) {}
 			// Copy field
-			SCopy(cpFormat,szField,std::min<unsigned int>(sizeof szField - 1, cpType - cpFormat + 1));
+			szField.assign(cpFormat, cpType - cpFormat + (*cpType ? 1 : 0));
 			// Insert field by type
 			switch (*cpType)
 			{
@@ -54,8 +54,8 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			case 'd': case 'x': case 'X':
 			{
 				if (cPar >= ParCount) throw C4AulExecError("format placeholder without parameter");
-				StringBuf.AppendFormat(szField, Pars[cPar++].getInt());
-				cpFormat+=SLen(szField);
+				StringBuf.AppendFormat(szField.c_str(), Pars[cPar++].getInt());
+				cpFormat+=szField.size();
 				break;
 			}
 			// character
@@ -63,7 +63,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			{
 				if (cPar >= ParCount) throw C4AulExecError("format placeholder without parameter");
 				StringBuf.AppendCharacter(Pars[cPar++].getInt());
-				cpFormat+=SLen(szField);
+				cpFormat+=szField.size();
 				break;
 			}
 			// C4ID
@@ -73,7 +73,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			{
 				if (cPar >= ParCount) throw C4AulExecError("format placeholder without parameter");
 				StringBuf.Append(static_cast<const StdStrBuf&>(Pars[cPar++].GetDataString(10)));
-				cpFormat+=SLen(szField);
+				cpFormat+=szField.size();
 				break;
 			}
 			// String
@@ -89,13 +89,13 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 					szStr = pStr->GetCStr();
 				}
 				++cPar;
-				StringBuf.AppendFormat(szField, szStr);
-				cpFormat+=SLen(szField);
+				StringBuf.AppendFormat(szField.c_str(), szStr);
+				cpFormat+=szField.size();
 				break;
 			}
 			case '%':
 				StringBuf.AppendChar('%');
-				cpFormat+=SLen(szField);
+				cpFormat+=szField.size();
 				break;
 				// Undefined / Empty
 			default:

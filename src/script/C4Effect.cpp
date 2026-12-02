@@ -29,12 +29,18 @@ void C4Effect::AssignCallbackFunctions()
 	C4PropList *p = GetCallbackScript();
 	if (!p) return;
 	// compose function names and search them
-	char fn[C4AUL_MAX_Identifier+1];
-	sprintf(fn, PSF_FxStart,  GetName()); pFnStart  = p->GetFunc(fn);
-	sprintf(fn, PSF_FxStop,   GetName()); pFnStop   = p->GetFunc(fn);
-	sprintf(fn, PSF_FxTimer,  GetName()); pFnTimer  = p->GetFunc(fn);
-	sprintf(fn, PSF_FxEffect, GetName()); pFnEffect = p->GetFunc(fn);
-	sprintf(fn, PSF_FxDamage, GetName()); pFnDamage = p->GetFunc(fn);
+	// (cut to the maximum identifier length, like function names in scripts)
+	auto callback_name = [this](const char *format) -> std::string
+	{
+		std::string fn = strprintf(format, GetName());
+		if (fn.size() > C4AUL_MAX_Identifier) fn.resize(C4AUL_MAX_Identifier);
+		return fn;
+	};
+	pFnStart  = p->GetFunc(callback_name(PSF_FxStart).c_str());
+	pFnStop   = p->GetFunc(callback_name(PSF_FxStop).c_str());
+	pFnTimer  = p->GetFunc(callback_name(PSF_FxTimer).c_str());
+	pFnEffect = p->GetFunc(callback_name(PSF_FxEffect).c_str());
+	pFnDamage = p->GetFunc(callback_name(PSF_FxDamage).c_str());
 }
 
 C4PropList * C4Effect::GetCallbackScript()

@@ -329,7 +329,7 @@ C4MCOverlay::C4MCOverlay(C4MCParser* pParser, C4MCNode *pOwner, C4MCOverlay &rTe
 	RX=rTemplate.RX; RY=rTemplate.RY; RWdt=rTemplate.RWdt; RHgt=rTemplate.RHgt;
 	OffX=rTemplate.OffX; OffY=rTemplate.OffY; ROffX=rTemplate.ROffX; ROffY=rTemplate.ROffY;
 	Material=rTemplate.Material;
-	SCopy(rTemplate.Texture, Texture, C4MaxName);
+	SCopy(rTemplate.Texture, Texture, C4M_MaxName);
 	Algorithm=rTemplate.Algorithm;
 	Sub=rTemplate.Sub;
 	ZoomX=rTemplate.ZoomX; ZoomY=rTemplate.ZoomY;
@@ -911,21 +911,20 @@ BYTE *C4MapCreatorS2::RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t 
 C4MCParserErr::C4MCParserErr(C4MCParser *pParser, const char *szMsg)
 {
 	// create error message
-	sprintf(Msg, "%s: %s (%d)", pParser->Filename, szMsg, pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
+	Msg.Format("%s: %s (%d)", pParser->Filename.getData(), szMsg, pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
 }
 
 C4MCParserErr::C4MCParserErr(C4MCParser *pParser, const char *szMsg, const char *szPar)
 {
-	char Buf[C4MaxMessage];
 	// create error message
-	sprintf(Buf, szMsg, szPar);
-	sprintf(Msg, "%s: %s (%d)", pParser->Filename, Buf, pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
+	StdStrBuf Buf = FormatString(szMsg, szPar);
+	Msg.Format("%s: %s (%d)", pParser->Filename.getData(), Buf.getData(), pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
 }
 
 void C4MCParserErr::show()
 {
 	// log error
-	Log(Msg);
+	Log(Msg.getData());
 }
 
 
@@ -936,7 +935,7 @@ C4MCParser::C4MCParser(C4MapCreatorS2 *pMapCreator)
 	// store map creator
 	MapCreator=pMapCreator;
 	// reset some fields
-	Code=nullptr; BPos = nullptr; CPos=nullptr; *Filename=0;
+	Code=nullptr; BPos = nullptr; CPos=nullptr; Filename.Copy("");
 }
 
 C4MCParser::~C4MCParser()
@@ -950,7 +949,7 @@ void C4MCParser::Clear()
 	// clear code if present
 	delete [] Code; Code=nullptr; BPos = nullptr; CPos=nullptr;
 	// reset filename
-	*Filename=0;
+	Filename.Copy("");
 }
 
 bool C4MCParser::AdvanceSpaces()
@@ -1104,7 +1103,7 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 	C4MCNode *pNewNode=nullptr;  // new node
 	bool Done=false;          // finished?
 	C4MCNodeType LastOperand = C4MCNodeType(-1); // last first operand of operator
-	char FieldName[C4MaxName];// buffer for current field to access
+	char FieldName[C4MaxName + 1];// buffer for current field to access
 	C4MCNode *pCpyNode;       // node to copy from
 	// current state
 	enum ParseState
@@ -1459,7 +1458,7 @@ void C4MCParser::ParseFile(const char *szFilename, C4Group *pGrp)
 	// clear any old data
 	Clear();
 	// store filename
-	SCopy(szFilename, Filename, C4MaxName);
+	Filename.Copy(szFilename ? szFilename : "");
 	// check group
 	if (!pGrp) throw C4MCParserErr(this, C4MCErr_NoGroup);
 	// get file
@@ -1503,7 +1502,7 @@ void C4MCParser::ParseMemFile(const char *szScript, const char *szFilename)
 	// clear any old data
 	Clear();
 	// store filename
-	SCopy(szFilename, Filename, C4MaxName);
+	Filename.Copy(szFilename ? szFilename : "");
 	// parse it
 	BPos=szScript;
 	CPos=szScript;

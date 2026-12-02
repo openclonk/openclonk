@@ -318,7 +318,7 @@ void C4MaterialMap::Clear()
 
 int32_t C4MaterialMap::Load(C4Group &hGroup)
 {
-	char entryname[256+1];
+	StdStrBuf entryname;
 
 	// Determine number of materials in files
 	int32_t mat_num=hGroup.EntryCount(C4CFN_MaterialFiles);
@@ -329,14 +329,14 @@ int32_t C4MaterialMap::Load(C4Group &hGroup)
 
 	// Load material cores to map
 	hGroup.ResetSearch(); int32_t cnt=0;
-	while (hGroup.FindNextEntry(C4CFN_MaterialFiles,entryname))
+	while (hGroup.FindNextEntry(C4CFN_MaterialFiles,&entryname))
 	{
 		if (cnt >= mat_num) {
 			Log("Internal Error: More materials loaded than expected. Make sure your material file names are unique (ignoring case).");
 			break;
 		}
 		// Load mat
-		if (!pNewMap[cnt].Load(hGroup,entryname))
+		if (!pNewMap[cnt].Load(hGroup,entryname.getData()))
 			{ delete [] pNewMap; return 0; }
 		// A new material?
 		if (Get(pNewMap[cnt].Name) == MNone)
@@ -573,15 +573,14 @@ void C4MaterialMap::SetMatReaction(int32_t iPXSMat, int32_t iLSMat, C4MaterialRe
 
 bool C4MaterialMap::SaveEnumeration(C4Group &hGroup)
 {
-	char *mapbuf = new char [1000];
-	mapbuf[0]=0;
-	SAppend("[Enumeration]",mapbuf); SAppend("\n",mapbuf);
+	StdStrBuf mapbuf;
+	mapbuf.Append("[Enumeration]"); mapbuf.Append("\n");
 	for (int32_t cnt=0; cnt<Num; cnt++)
 	{
-		SAppend(Map[cnt].Name,mapbuf);
-		SAppend("\n",mapbuf);
+		mapbuf.Append(Map[cnt].Name);
+		mapbuf.Append("\n");
 	}
-	return hGroup.Add(C4CFN_MatMap,mapbuf,SLen(mapbuf),false,true);
+	return hGroup.Add(C4CFN_MatMap,mapbuf,false,true);
 }
 
 bool C4MaterialMap::LoadEnumeration(C4Group &hGroup)

@@ -124,7 +124,7 @@ bool C4ParticleDef::Load(C4Group &group)
 		if ((def_overload = Particles.definitions.GetDef(Name.getData(), this)))
 		{
 			if (Config.Graphics.VerboseObjectLoading >= 1)
-				{ char ostr[250]; sprintf(ostr,LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.getData(),"<particle>"); Log(ostr); }
+				LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.getData(),"<particle>");
 			delete def_overload;
 		}
 		// success

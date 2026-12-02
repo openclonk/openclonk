@@ -230,9 +230,9 @@ bool C4ScriptHost::ReloadScript(const char *szPath, const char *szLanguage)
 	if (SEqualNoCase(szPath, GetFilePath()) || (stringTable && SEqualNoCase(szPath, stringTable->GetFilePath())))
 	{
 		// try reload
-		char szParentPath[_MAX_PATH_LEN]; C4Group ParentGrp;
-		if (GetParentPath(szPath, szParentPath))
-			if (ParentGrp.Open(szParentPath))
+		StdStrBuf szParentPath; C4Group ParentGrp;
+		if (GetParentPath(szPath, &szParentPath))
+			if (ParentGrp.Open(szParentPath.getData()))
 				if (Load(ParentGrp, nullptr, szLanguage, stringTable))
 					return true;
 	}

@@ -146,7 +146,7 @@ class C4MCNode
 public:
 	C4MCNode *Owner, *Child0, *ChildL, *Prev, *Next; // tree structure
 	C4MapCreatorS2 *MapCreator; // owning map creator
-	char Name[C4MaxName]; // name, if named
+	char Name[C4MaxName + 1]; // name, if named
 
 public:
 	C4MCNode(C4MCNode *pOwner=nullptr); // constructor
@@ -344,7 +344,7 @@ public:
 class C4MCParserErr
 {
 public:
-	char Msg[C4MaxMessage]; // message string
+	StdCopyStrBuf Msg; // message string
 
 	C4MCParserErr(C4MCParser *pParser, const char *szMsg); // construct setting error msg
 	C4MCParserErr(C4MCParser *pParser, const char *szMsg, const char *szPar); // construct setting error msg
@@ -360,9 +360,9 @@ private:
 	const char *BPos; // Beginning of code
 	const char *CPos; // current parser pos in code
 	C4MCTokenType CurrToken; // last token read
-	char CurrTokenIdtf[C4MaxName]; // current token string
+	char CurrTokenIdtf[C4MaxName + 1]; // current token string
 	int32_t CurrTokenVal; // current token value
-	char Filename[C4MaxName]; // filename
+	StdCopyStrBuf Filename; // filename
 
 	bool AdvanceSpaces(); // advance to next token char; return whether EOF is reached
 	bool GetNextToken(); // get token, store in fields and advance to next; return whether not EOF
