@@ -32,8 +32,10 @@ def link(target, name):
 def provide_data(build_dir):
 	# Unpacked game data next to the executable (macOS looks there), and the
 	# planet folder itself (Linux and Windows look for that).
-	if os.path.exists(os.path.join(build_dir, 'System.ocg')):
-		return
+	# Packed data next to the executable, or installed like on Unix
+	for data_dir in (build_dir, os.path.join(build_dir, '..', 'share', 'games', 'openclonk')):
+		if os.path.exists(os.path.join(data_dir, 'System.ocg')):
+			return
 	planet = os.path.join(SRC, 'planet')
 	for entry in os.listdir(planet):
 		if re.search(r'\.oc[dgf]$', entry):

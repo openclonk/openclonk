@@ -86,7 +86,6 @@
 
 /* Enable automatic update system */
 #cmakedefine WITH_AUTOMATIC_UPDATE 1
-#cmakedefine WITH_APPDIR_INSTALLATION 1
 
 /* Select an audio provider */
 #define AUDIO_TK AUDIO_TK_${Audio_TK_UPPER}
@@ -100,7 +99,8 @@
 /* Include OpenAL extensions (alext.h) for sound modifiers */
 #cmakedefine HAVE_ALEXT 1
 
-/* Path to data directory */
+/* Path to data directory (the server needs it too) */
+#cmakedefine WITH_APPDIR_INSTALLATION 1
 #ifdef WITH_APPDIR_INSTALLATION
 #define OC_SYSTEM_DATA_DIR "../share/games/openclonk"
 #else
