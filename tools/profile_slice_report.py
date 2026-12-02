@@ -5,7 +5,10 @@ Prints the functions with the most self time (time spent in the function
 itself) and inclusive time (time spent in it or anything it calls), as a
 percentage of all samples.
 
-Usage: tools/profile_slice_report.py path/to/slice.trace [--top N]
+Usage: tools/profile_slice_report.py path/to/slice.trace [--top N] [--callers NAME]
+
+--callers NAME  also list which functions call NAME (substring match on the
+                function name) and how much time is spent below each caller
 """
 
 import argparse
@@ -66,10 +69,12 @@ def main():
 	ap.add_argument("trace")
 	ap.add_argument("--top", type=int, default=30)
 	ap.add_argument("--process", default="openclonk-server")
+	ap.add_argument("--callers", metavar="NAME", action="append", default=[])
 	args = ap.parse_args()
 
 	self_time = collections.Counter()
 	incl_time = collections.Counter()
+	callers = {name: collections.Counter() for name in args.callers}
 	total = 0
 	for stack in parse(export(args.trace), args.process):
 		if not stack:
@@ -78,6 +83,12 @@ def main():
 		self_time[stack[0]] += 1
 		for name in set(stack):
 			incl_time[name] += 1
+		for wanted, counter in callers.items():
+			# outermost frame matching, so recursion is counted once
+			for i in range(len(stack) - 1, -1, -1):
+				if wanted in stack[i]:
+					counter[stack[i + 1] if i + 1 < len(stack) else "(root)"] += 1
+					break
 	if not total:
 		sys.exit("No samples found")
 
@@ -88,6 +99,8 @@ def main():
 
 	show("Self time", self_time)
 	show("Inclusive time", incl_time)
+	for wanted, counter in callers.items():
+		show(f"Callers of {wanted}", counter)
 
 
 if __name__ == "__main__":
