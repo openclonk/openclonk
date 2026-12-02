@@ -70,6 +70,8 @@ bool CPNGFile::DoLoad()
 	if (iBPC < 8) png_set_packing(png_ptr);
 	if (iClrType == PNG_COLOR_TYPE_GRAY || iClrType == PNG_COLOR_TYPE_GRAY_ALPHA) png_set_gray_to_rgb(png_ptr);
 	png_set_bgr(png_ptr);
+	// interlaced images are read in one go by png_read_image as well
+	png_set_interlace_handling(png_ptr);
 	// update info
 	png_read_update_info(png_ptr, info_ptr);
 	png_get_IHDR(png_ptr, info_ptr, &uWdt, &uHgt, &iBPC, &iClrType, &iIntrlcType, &iCmprType, &iFltrType);
