@@ -37,6 +37,14 @@ static const char *DirectorySeparators = R"(/\)";
 static const char *DirectorySeparators = "/";
 #endif
 
+// Return path with terminating backslash appended if not present (like AppendBackslash).
+static std::string PathWithBackslash(const char *szPath)
+{
+	std::string path(szPath);
+	if (path.empty() || path.back() != DirectorySeparator) path += DirectorySeparator;
+	return path;
+}
+
 // Return pointer to position after last backslash.
 
 char *GetFilename(char *szPath)
@@ -57,12 +65,15 @@ const char *GetFilename(const char *szPath)
 const char* GetFilenameOnly(const char *strFilename)
 {
 	// Get filename to static buffer
-	static char strBuffer[_MAX_PATH_LEN];
-	SCopy(GetFilename(strFilename), strBuffer);
+	// (built in a local first, because strFilename may point into the static buffer)
+	static std::string strBuffer;
+	std::string filename(GetFilename(strFilename));
 	// Truncate extension
-	RemoveExtension(strBuffer);
+	const char *ext = GetExtension(filename.c_str());
+	if (*ext) filename.resize(ext - filename.c_str() - 1);
+	strBuffer = filename;
 	// Return buffer
-	return strBuffer;
+	return strBuffer.c_str();
 }
 
 const char *GetC4Filename(const char *szPath)
@@ -135,73 +146,82 @@ const char *GetExtension(const char *szFilename)
 }
 
 
-void RealPath(const char *szFilename, char *pFullFilename)
+static std::string RealPath(const char *szFilename)
 {
 #ifdef _WIN32
 	wchar_t *wpath = _wfullpath(nullptr, GetWideChar(szFilename), 0);
 	StdStrBuf path(wpath);
-	// I'm pretty sure pFullFilename will always have at least a size of _MAX_PATH, but ughh
-	// This should return a StdStrBuf
-	SCopy(path.getData(), pFullFilename, _MAX_PATH);
 	free(wpath);
+	return path.getData() ? path.getData() : "";
 #else
-	char *pSuffix = nullptr;
-	char szCopy[_MAX_PATH_LEN];
+	std::string path(szFilename);
+	// Position of the '/' at which the path has been cut off (npos: not cut)
+	size_t cut = std::string::npos;
 	for (;;)
 	{
 		// Try to convert to full filename. Note this might fail if the given file doesn't exist
-		if (realpath(szFilename, pFullFilename))
-			break;
+		std::string prefix = (cut == std::string::npos) ? path : path.substr(0, cut);
+		if (char *full = realpath(prefix.c_str(), nullptr))
+		{
+			std::string result(full);
+			free(full);
+			// Append suffix
+			if (cut != std::string::npos)
+				result.append(path, cut, std::string::npos);
+			return result;
+		}
 		// ... which is undesired behaviour here. Try to reduce the filename until it works.
-		if (!pSuffix)
+		size_t end = (cut == std::string::npos) ? path.size() : cut;
+		size_t pos = end ? path.rfind('/', end - 1) : std::string::npos;
+		if (pos == std::string::npos || pos == 0)
 		{
-			SCopy(szFilename, szCopy, _MAX_PATH);
-			szFilename = szCopy;
-			pSuffix = szCopy + SLen(szCopy);
+			// Give up: Just return whatever we got
+			return path;
 		}
-		else
-			*pSuffix = '/';
-		while (pSuffix > szCopy)
-			if (*--pSuffix == '/')
-				break;
-		if (pSuffix <= szCopy)
-		{
-			// Give up: Just copy whatever we got
-			SCopy(szFilename, pFullFilename, _MAX_PATH);
-			return;
-		}
-		*pSuffix = 0;
-	}
-	// Append suffix
-	if (pSuffix)
-	{
-		*pSuffix = '/';
-		SAppend(pSuffix, pFullFilename, _MAX_PATH);
+		cut = pos;
 	}
 #endif
+}
+
+// Get (extended) parent path (without backslash). On failure, path is the (extended) filename.
+static bool GetParentPath(const char *szFilename, std::string &path)
+{
+	// Prepare filename
+	path = szFilename;
+	// Extend relative single filenames
+	if (!SCharCount(DirectorySeparator,szFilename))
+	{
+#ifdef _WIN32
+		if (char *full = _fullpath(nullptr, szFilename, 0))
+		{
+			path = full;
+			free(full);
+		}
+#else
+		path = RealPath(szFilename);
+#endif
+	}
+	// Truncate path
+	bool result = TruncatePath(&path[0]);
+	path.resize(std::strlen(path.c_str()));
+	return result;
 }
 
 // Copy (extended) parent path (without backslash) to target buffer.
 
 bool GetParentPath(const char *szFilename, char *szBuffer)
 {
-	// Prepare filename
-	SCopy(szFilename,szBuffer,_MAX_PATH);
-	// Extend relative single filenames
-#ifdef _WIN32
-	if (!SCharCount(DirectorySeparator,szFilename)) _fullpath(szBuffer,szFilename,_MAX_PATH);
-#else
-	if (!SCharCount(DirectorySeparator,szFilename)) RealPath(szFilename,szBuffer);
-#endif
-	// Truncate path
-	return TruncatePath(szBuffer);
+	std::string path;
+	bool result = GetParentPath(szFilename, path);
+	SCopy(path.c_str(), szBuffer, _MAX_PATH);
+	return result;
 }
 
 bool GetParentPath(const char *szFilename, StdStrBuf *outBuf)
 {
-	char buf[_MAX_PATH_LEN]; *buf='\0';
-	if (!GetParentPath(szFilename, buf)) return false;
-	outBuf->Copy(buf);
+	std::string path;
+	if (!GetParentPath(szFilename, path)) return false;
+	outBuf->Copy(path.c_str());
 	return true;
 }
 
@@ -639,8 +659,12 @@ const char *GetWorkingDirectory()
 	delete[] widebuf;
 	return buffer.getData();
 #else
-	static char buf[_MAX_PATH_LEN];
-	return getcwd(buf,_MAX_PATH);
+	static std::string buffer;
+	char *cwd = getcwd(nullptr, 0);
+	if (!cwd) return nullptr;
+	buffer = cwd;
+	free(cwd);
+	return buffer.c_str();
 #endif
 }
 
@@ -709,15 +733,14 @@ bool DirectoryExists(const char *szFilename)
 {
 	// Ignore trailing slash or backslash, except when we are probing the
 	// root directory '/'.
-	char bufFilename[_MAX_PATH_LEN];
+	std::string bufFilename;
 	if (szFilename && szFilename[0])
 	{
 		unsigned int len = SLen(szFilename);
 		if (len > 1 && ((szFilename[len - 1] == '\\') || (szFilename[len - 1] == '/')))
 		{
-			SCopy(szFilename, bufFilename, _MAX_PATH);
-			bufFilename[SLen(bufFilename) - 1] = 0;
-			szFilename = bufFilename;
+			bufFilename.assign(szFilename, len - 1);
+			szFilename = bufFilename.c_str();
 		}
 	}
 	// Check file attributes
@@ -750,18 +773,16 @@ bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttrib
 #ifdef _WIN32
 	if (_wmkdir(GetWideChar(szTarget))!=0) return false;
 	// Copy contents to target directory
-	char contents[_MAX_PATH_LEN];
-	SCopy(szSource,contents); AppendBackslash(contents);
-	SAppend("*",contents);
+	std::string contents = PathWithBackslash(szSource) + "*";
 	_wfinddata_t fdt; intptr_t hfdt;
-	if ( (hfdt=_wfindfirst(GetWideChar(contents),&fdt)) > -1 )
+	if ( (hfdt=_wfindfirst(GetWideChar(contents.c_str()),&fdt)) > -1 )
 	{
 		do
 		{
-			char itemsource[_MAX_PATH_LEN],itemtarget[_MAX_PATH_LEN];
-			SCopy(szSource,itemsource); AppendBackslash(itemsource); SAppend(StdStrBuf(fdt.name).getData(),itemsource);
-			SCopy(szTarget,itemtarget); AppendBackslash(itemtarget); SAppend(StdStrBuf(fdt.name).getData(),itemtarget);
-			if (!CopyItem(itemsource,itemtarget, fResetAttributes)) status=false;
+			StdStrBuf name(fdt.name);
+			std::string itemsource = PathWithBackslash(szSource) + name.getData();
+			std::string itemtarget = PathWithBackslash(szTarget) + name.getData();
+			if (!CopyItem(itemsource.c_str(),itemtarget.c_str(), fResetAttributes)) status=false;
 		}
 		while (_wfindnext(hfdt,&fdt)==0);
 		_findclose(hfdt);
@@ -770,12 +791,11 @@ bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttrib
 	if (mkdir(szTarget,0777)!=0) return false;
 	DIR * d = opendir(szSource);
 	dirent * ent;
-	char itemsource[_MAX_PATH_LEN],itemtarget[_MAX_PATH_LEN];
 	while ((ent = readdir(d)))
 	{
-		SCopy(szSource,itemsource); AppendBackslash(itemsource); SAppend(ent->d_name,itemsource);
-		SCopy(szTarget,itemtarget); AppendBackslash(itemtarget); SAppend(ent->d_name,itemtarget);
-		if (!CopyItem(itemsource,itemtarget, fResetAttributes)) status=false;
+		std::string itemsource = PathWithBackslash(szSource) + ent->d_name;
+		std::string itemtarget = PathWithBackslash(szTarget) + ent->d_name;
+		if (!CopyItem(itemsource.c_str(),itemtarget.c_str(), fResetAttributes)) status=false;
 	}
 	closedir(d);
 #endif
@@ -788,19 +808,18 @@ bool EraseDirectory(const char *szDirName)
 	if (SEqual(GetFilename(szDirName),".")
 	    || SEqual(GetFilename(szDirName),".."))
 		return true;
-	char path[_MAX_PATH_LEN];
 #ifdef _WIN32
 	// Get path to directory contents
-	SCopy(szDirName,path); SAppend(R"(\*.*)",path);
+	std::string path = std::string(szDirName) + R"(\*.*)";
 	// Erase subdirectories and files
-	ForEachFile(path,&EraseItem);
+	ForEachFile(path.c_str(),&EraseItem);
 #else
 	DIR * d = opendir(szDirName);
 	dirent * ent;
 	while ((ent = readdir(d)))
 	{
-		SCopy(szDirName,path); AppendBackslash(path); SAppend(ent->d_name,path);
-		if (!EraseItem(path)) return false;
+		std::string path = PathWithBackslash(szDirName) + ent->d_name;
+		if (!EraseItem(path.c_str())) return false;
 	}
 	closedir(d);
 #endif
@@ -808,11 +827,11 @@ bool EraseDirectory(const char *szDirName)
 	if (SEqual(szDirName,GetWorkingDirectory()))
 	{
 		// Will work only if szDirName is full path and correct case!
-		SCopy(GetWorkingDirectory(),path);
-		int lbacks = SCharLastPos(DirectorySeparator,path);
+		std::string cwd(GetWorkingDirectory());
+		int lbacks = SCharLastPos(DirectorySeparator,cwd.c_str());
 		if (lbacks > -1)
 		{
-			path[lbacks]=0; SetWorkingDirectory(path);
+			cwd.resize(lbacks); SetWorkingDirectory(cwd.c_str());
 		}
 	}
 	// Remove directory
@@ -878,12 +897,11 @@ bool MoveItem(const char *szSource, const char *szTarget)
 
 bool ItemIdentical(const char *szFilename1, const char *szFilename2)
 {
-	char szFullFile1[_MAX_PATH_LEN],szFullFile2[_MAX_PATH_LEN];
-	RealPath(szFilename1, szFullFile1); RealPath(szFilename2, szFullFile2);
+	std::string szFullFile1 = RealPath(szFilename1), szFullFile2 = RealPath(szFilename2);
 #ifdef _WIN32
-	if (SEqualNoCase(szFullFile1,szFullFile2)) return true;
+	if (SEqualNoCase(szFullFile1.c_str(),szFullFile2.c_str())) return true;
 #else
-	if (SEqual(szFullFile1,szFullFile2)) return true;
+	if (SEqual(szFullFile1.c_str(),szFullFile2.c_str())) return true;
 #endif
 	return false;
 }
@@ -1069,24 +1087,25 @@ int ForEachFile(const char *szDirName, bool (*fnCallback)(const char *))
 {
 	if (!szDirName || !fnCallback)
 		return 0;
-	char szFilename[_MAX_PATH_LEN];
-	SCopy(szDirName,szFilename);
-	bool fHasWildcard = (SCharPos('*', szFilename)>=0);
+	std::string szFilename(szDirName);
+	bool fHasWildcard = (SCharPos('*', szDirName)>=0);
 	if (!fHasWildcard) // parameter without wildcard: Append "/*.*" or "\*.*"
-		AppendBackslash(szFilename);
+		szFilename = PathWithBackslash(szDirName);
 	int iFileCount = 0;
 #ifdef _WIN32
 	struct _wfinddata_t fdt; intptr_t fdthnd;
 	if (!fHasWildcard) // parameter without wildcard: Append "/*.*" or "\*.*"
-		SAppend("*",szFilename,_MAX_PATH);
-	if ((fdthnd = _wfindfirst (GetWideChar(szFilename), &fdt)) < 0)
+		szFilename += "*";
+	// Directory part of the search pattern, to which the found file names are appended
+	const std::string szDirectory = szFilename.substr(0, GetFilename(szFilename.c_str()) - szFilename.c_str());
+	if ((fdthnd = _wfindfirst (GetWideChar(szFilename.c_str()), &fdt)) < 0)
 		return 0;
 	do
 	{
 		if (!wcscmp(fdt.name, L".") || !wcscmp(fdt.name, L"..")) continue;
 		StdStrBuf name(fdt.name);
-		SCopy(name.getData(),GetFilename(szFilename));
-		if ((*fnCallback)(szFilename))
+		std::string item = szDirectory + name.getData();
+		if ((*fnCallback)(item.c_str()))
 			iFileCount++;
 	}
 	while (_wfindnext(fdthnd,&fdt)==0);
@@ -1096,10 +1115,12 @@ int ForEachFile(const char *szDirName, bool (*fnCallback)(const char *))
 	DIR * d = opendir(szDirName);
 	if (!d) return 0;
 	dirent * ent;
+	// Directory part of the path, to which the found file names are appended
+	const std::string szDirectory = szFilename.substr(0, GetFilename(szFilename.c_str()) - szFilename.c_str());
 	while ((ent = readdir(d)))
 	{
-		SCopy(ent->d_name,GetFilename(szFilename));
-		if ((*fnCallback)(szFilename))
+		std::string item = szDirectory + ent->d_name;
+		if ((*fnCallback)(item.c_str()))
 			iFileCount++;
 	}
 	closedir(d);
