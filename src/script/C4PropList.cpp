@@ -287,7 +287,7 @@ C4PropListStatic *C4PropList::FreezeAndMakeStaticRecursively(std::vector<C4Value
 		this_static = NewStatic(GetPrototype(), parent, key);
 		this_static->Properties.Swap(&Properties); // grab properties
 		this_static->Status = Status;
-		RefSet pre_freeze_refs{Refs}; // copy to avoid iterator validity headaches
+		std::vector<C4Value *> pre_freeze_refs = Refs.ToVector(); // copy to avoid iterator validity headaches
 		C4Value holder = C4VPropList(this); // add another reference to prevent premature deletion
 		for (C4Value * ref : pre_freeze_refs)
 			ref->SetPropList(this_static);
