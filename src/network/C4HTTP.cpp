@@ -80,19 +80,27 @@ bool C4HTTPClient::Execute(int iMaxTime, pollfd *readyfd)
 		}
 	}
 #else
-	if (readyfd)
-	{
-		int ev_bitmask = 0;
-		if (readyfd->revents & POLLIN)  ev_bitmask |= CURL_CSELECT_IN;
-		if (readyfd->revents & POLLOUT) ev_bitmask |= CURL_CSELECT_OUT;
-		if (readyfd->revents & POLLERR) ev_bitmask |= CURL_CSELECT_ERR;
-		curl_multi_socket_action(MultiHandle, readyfd->fd, ev_bitmask, &running);
-	}
+	// The scheduler only passes the first of our sockets, and also when it
+	// merely calls us because curl's timeout expired. Check all of them.
+	(void)readyfd;
+	std::vector<pollfd> fds;
+	GetFDs(fds);
+	if (!fds.empty() && poll(&fds[0], fds.size(), 0) > 0)
+		for (const pollfd &fd : fds)
+		{
+			int ev_bitmask = 0;
+			if (fd.revents & POLLIN)  ev_bitmask |= CURL_CSELECT_IN;
+			if (fd.revents & POLLOUT) ev_bitmask |= CURL_CSELECT_OUT;
+			if (fd.revents & (POLLERR | POLLHUP)) ev_bitmask |= CURL_CSELECT_ERR;
+			if (ev_bitmask)
+				curl_multi_socket_action(MultiHandle, fd.fd, ev_bitmask, &running);
+		}
 #endif
-	else
-	{
+	// Let curl handle its timeouts (connection progress, retries, ...)
+	long timeout = -1;
+	curl_multi_timeout(MultiHandle, &timeout);
+	if (timeout == 0)
 		curl_multi_socket_action(MultiHandle, CURL_SOCKET_TIMEOUT, 0, &running);
-	}
 
 	CURLMsg *m;
 	do {
