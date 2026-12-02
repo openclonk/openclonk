@@ -1,14 +1,14 @@
 name: Nightly
 
 # Builds the game every night (if master changed) and publishes it as the
-# "nightly" pre-release. Pushes to the nightly-dev branch build without
-# publishing, to try out changes to this workflow.
+# "nightly" pre-release. Pushes to the nightly-dev and nightly-linux branches
+# build without publishing, to try out changes to this workflow.
 on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
   push:
-    branches: [nightly-dev]
+    branches: [nightly-dev, nightly-linux]
 
 permissions:
   contents: write
@@ -164,8 +164,71 @@ jobs:
           path: OpenClonk-nightly-macos-x86_64.zip
           retention-days: 7
 
+  linux:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    # The oldest available Ubuntu, so that the AppImage runs on older systems too
+    runs-on: ubuntu-22.04
+    env:
+      SDL3_VERSION: release-3.4.22
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev \
+            libfreetype-dev libepoxy-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
+            libminiupnpc-dev libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
+            libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev
+      # Ubuntu 22.04 has no SDL 3
+      - name: Cache SDL 3
+        id: sdl3
+        uses: actions/cache@v6
+        with:
+          path: sdl3
+          key: sdl3-ubuntu-22.04-${{ env.SDL3_VERSION }}
+      - name: Build SDL 3
+        if: steps.sdl3.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL3_VERSION" https://github.com/libsdl-org/SDL.git sdl3-src
+          cmake -G Ninja -S sdl3-src -B sdl3-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/sdl3" -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build sdl3-build --target install
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr \
+            -DWITH_APPDIR_INSTALLATION=ON -DCMAKE_PREFIX_PATH="$PWD/sdl3"
+          cmake --build build --target openclonk openclonk-server c4group groups
+      - name: Determinism check
+        run: python3 tools/ci_checksum.py build 42:1:568891 7:1:625545 42:4:136088
+      - name: Package
+        run: |
+          DESTDIR="$PWD/AppDir" cmake --install build
+          for tool in linuxdeploy linuxdeploy-plugin-appimage; do
+            curl -fsSL -o "$tool" "https://github.com/linuxdeploy/$tool/releases/download/continuous/$tool-x86_64.AppImage"
+            chmod +x "$tool"
+          done
+          cp planet/AUTHORS planet/COPYING licenses/LGPL.txt Credits.txt TRADEMARK AppDir/usr/share/games/openclonk/
+          printf "Unofficial nightly build of https://github.com/%s\nCommit %s from %s.\n\n'Clonk' is a registered trademark of Matthes Bender.\n" \
+            "${{ github.repository }}" "$(git rev-parse --short=9 HEAD)" "$(git show -s --format=%cs HEAD)" > AppDir/usr/share/games/openclonk/NIGHTLY.txt
+          # GitHub's runners have no FUSE, so the tools run extracted
+          export APPIMAGE_EXTRACT_AND_RUN=1 LD_LIBRARY_PATH="$PWD/sdl3/lib" OUTPUT=OpenClonk-nightly-linux-x86_64.AppImage
+          ./linuxdeploy --appdir AppDir --desktop-file AppDir/usr/share/applications/openclonk.desktop \
+            --icon-file src/res/oc256.png --icon-filename openclonk --output appimage
+          ls -la OpenClonk-nightly-linux-x86_64.AppImage
+      - name: Check the AppImage
+        run: |
+          # The packed server must find the game data inside the AppImage
+          ./OpenClonk-nightly-linux-x86_64.AppImage --appimage-extract > /dev/null
+          ldd squashfs-root/usr/bin/openclonk | grep "not found" && exit 1 || true
+          ls squashfs-root/usr/share/games/openclonk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: OpenClonk-nightly-linux-x86_64.AppImage
+          retention-days: 7
+
   publish:
-    needs: [check, windows, macos]
+    needs: [check, windows, macos, linux]
     # Publish whatever was built, even if one platform failed
     if: always() && needs.check.outputs.build == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest

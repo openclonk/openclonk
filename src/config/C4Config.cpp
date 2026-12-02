@@ -522,7 +522,7 @@ void C4ConfigGeneral::DeterminePaths()
 	SCopy(ExePath.getMData(),SystemDataPath,CFG_MaxString - 1);
 #elif defined(__APPLE__)
 	SCopy(::Application.GetGameDataPath().c_str(), SystemDataPath, CFG_MaxString - 1);
-#elif defined(WITH_AUTOMATIC_UPDATE) && defined(WITH_APPDIR_INSTALLATION)
+#elif defined(WITH_APPDIR_INSTALLATION)
 	// AppDir: layout like normal unix installation, but relative to executable.
 	auto str = FormatString("%s%s", ExePath.getMData(), OC_SYSTEM_DATA_DIR);
 	SCopy(str.getMData(), SystemDataPath, CFG_MaxString - 1);
