@@ -289,7 +289,7 @@ bool C4NetIO::HostAddress::IsPrivate() const
 void C4NetIO::HostAddress::SetScopeId(int scopeId)
 {
 	if (gen.sa_family != AF_INET6) return;
-	if (IN6_IS_ADDR_LINKLOCAL(&v6.sin6_addr) != 0)
+	if (IN6_IS_ADDR_LINKLOCAL(&v6.sin6_addr) != 0 || IN6_IS_ADDR_MC_LINKLOCAL(&v6.sin6_addr) != 0)
 		v6.sin6_scope_id = scopeId;
 }
 
@@ -1928,6 +1928,14 @@ bool C4NetIOSimpleUDP::Init(uint16_t inPort)
 		SetError("could not set reuse options", true);
 		return false;
 	}
+#if defined(SO_REUSEPORT) && !defined(__linux__)
+	// BSDs (macOS) only share a port between sockets that both set this
+	if (::setsockopt(sock, SOL_SOCKET, SO_REUSEPORT, reinterpret_cast<char *>(&fAllowReUse), sizeof fAllowReUse) == SOCKET_ERROR)
+	{
+		SetError("could not set reuse options", true);
+		return false;
+	}
+#endif
 
 	// bind socket
 	iPort = inPort;
@@ -2016,17 +2024,33 @@ bool C4NetIOSimpleUDP::InitBroadcast(addr_t *pBroadcastAddr)
 		return false;
 	}
 
-	// set up multicast group information
+	// join multicast group on all interfaces that accept it, or else on the
+	// default interface
 	this->MCAddr = *pBroadcastAddr;
-	MCGrpInfo.ipv6mr_multiaddr = static_cast<sockaddr_in6>(MCAddr).sin6_addr;
-	// TODO: do multicast on all interfaces?
-	MCGrpInfo.ipv6mr_interface = 0; // default interface
-
-	// join multicast group
-	if (setsockopt(sock, IPPROTO_IPV6, IPV6_ADD_MEMBERSHIP,
-	               reinterpret_cast<const char *>(&MCGrpInfo), sizeof(MCGrpInfo)) == SOCKET_ERROR)
+	std::vector<unsigned int> interfaces;
+#ifndef _WIN32
+	if (struct if_nameindex *names = if_nameindex())
 	{
-		SetError("could not join multicast group"); // to do: more error information
+		for (struct if_nameindex *name = names; name->if_index; ++name)
+			interfaces.push_back(name->if_index);
+		if_freenameindex(names);
+	}
+#endif
+	interfaces.push_back(0);
+	MCInterfaces.clear();
+	for (unsigned int interface : interfaces)
+	{
+		if (interface == 0 && !MCInterfaces.empty()) break;
+		ipv6_mreq group;
+		group.ipv6mr_multiaddr = static_cast<sockaddr_in6>(MCAddr).sin6_addr;
+		group.ipv6mr_interface = interface;
+		if (setsockopt(sock, IPPROTO_IPV6, IPV6_ADD_MEMBERSHIP,
+		               reinterpret_cast<const char *>(&group), sizeof(group)) != SOCKET_ERROR)
+			MCInterfaces.push_back(interface);
+	}
+	if (MCInterfaces.empty())
+	{
+		SetError("could not join multicast group", true);
 		return false;
 	}
 
@@ -2085,16 +2109,23 @@ bool C4NetIOSimpleUDP::CloseBroadcast()
 	if (!fMultiCast) return true;
 
 	// leave multicast group
-	if (setsockopt(sock, IPPROTO_IPV6, IPV6_DROP_MEMBERSHIP,
-	               reinterpret_cast<const char *>(&MCGrpInfo), sizeof(MCGrpInfo)) == SOCKET_ERROR)
+	bool success = true;
+	for (unsigned int interface : MCInterfaces)
 	{
-		SetError("could not leave multicast group"); // to do: more error information
-		return false;
+		ipv6_mreq group;
+		group.ipv6mr_multiaddr = static_cast<sockaddr_in6>(MCAddr).sin6_addr;
+		group.ipv6mr_interface = interface;
+		if (setsockopt(sock, IPPROTO_IPV6, IPV6_DROP_MEMBERSHIP,
+		               reinterpret_cast<const char *>(&group), sizeof(group)) == SOCKET_ERROR)
+		{
+			SetError("could not leave multicast group", true);
+			success = false;
+		}
 	}
 
-	// ok
+	MCInterfaces.clear();
 	fMultiCast = false;
-	return true;
+	return success;
 }
 
 bool C4NetIOSimpleUDP::Execute(int iMaxTime, pollfd *)
@@ -2181,12 +2212,20 @@ bool C4NetIOSimpleUDP::Send(const C4NetIOPacket &rPacket)
 {
 	if (!fInit) { SetError("not yet initialized"); return false; }
 
-	// send it
+	// send it - to our multicast group on each interface we joined it on
 	C4NetIO::addr_t addr = rPacket.getAddr();
-	if (::sendto(sock, getBufPtr<char>(rPacket), rPacket.getSize(), 0,
-	             &addr, addr.GetAddrLen())
-	    != int(rPacket.getSize()) &&
-	    !HaveWouldBlockError())
+	bool to_group = fMultiCast && addr == MCAddr;
+	bool sent = false;
+	for (size_t i = 0; i < (to_group ? MCInterfaces.size() : 1); ++i)
+	{
+		if (to_group) addr.SetScopeId(MCInterfaces[i]);
+		if (::sendto(sock, getBufPtr<char>(rPacket), rPacket.getSize(), 0,
+		             &addr, addr.GetAddrLen())
+		    == int(rPacket.getSize()) ||
+		    HaveWouldBlockError())
+			sent = true;
+	}
+	if (!sent)
 	{
 		SetError("socket sendto failed", true);
 		return false;

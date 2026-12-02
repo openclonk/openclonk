@@ -75,14 +75,12 @@ void C4Network2IODiscoverClient::OnPacket(const class C4NetIOPacket &rPacket, C4
 	// discovery?
 	if (rPacket.getSize() == sizeof(C4Network2IODiscoverReply) && rPacket.getStatus() == 4)
 	{
-		// save discovered address
-		if (iDiscoverCount < C4NetMaxDiscover)
-		{
-			const C4Network2IODiscoverReply *pReply = reinterpret_cast<const C4Network2IODiscoverReply *>(rPacket.getData());
-			Discovers[iDiscoverCount] = rPacket.getAddr();
-			Discovers[iDiscoverCount].SetPort(pReply->Port);
-			iDiscoverCount++;
-		}
+		// save discovered address (replies can arrive on several interfaces)
+		const C4Network2IODiscoverReply *pReply = reinterpret_cast<const C4Network2IODiscoverReply *>(rPacket.getData());
+		C4NetIO::addr_t addr = rPacket.getAddr();
+		addr.SetPort(pReply->Port);
+		if (iDiscoverCount < C4NetMaxDiscover && std::find(Discovers, Discovers + iDiscoverCount, addr) == Discovers + iDiscoverCount)
+			Discovers[iDiscoverCount++] = addr;
 	}
 }
 

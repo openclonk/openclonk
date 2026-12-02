@@ -561,7 +561,10 @@ private:
 #endif
 
 	// multicast
-	addr_t MCAddr; ipv6_mreq MCGrpInfo;
+	// The group is joined on every interface that accepts it, because
+	// "the default interface" is no use for link-local groups when VPN
+	// tunnels are around.
+	addr_t MCAddr; std::vector<unsigned int> MCInterfaces;
 	bool fMCLoopback;
 
 	// multibind
