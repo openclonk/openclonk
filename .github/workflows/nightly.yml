@@ -113,8 +113,51 @@ jobs:
           if otool -L "$dist/OpenClonk.app/Contents/MacOS/openclonk" "$dist"/OpenClonk.app/Contents/Frameworks/*.dylib | grep -E '^\s+/(opt|usr/local)/'; then
             echo "Found libraries outside the app bundle"; exit 1
           fi
-          ditto -c -k --keepParent "$dist" OpenClonk-nightly-macos-x86_64.zip
-          du -sh "$dist" OpenClonk-nightly-macos-x86_64.zip
+      - name: Sign and notarize
+        # Only with the signing secrets of the repository; otherwise the app
+        # stays unsigned.
+        env:
+          TEAM_ID: WLCA6C349S
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE" ]; then
+            echo "No signing certificate configured, the app stays unsigned."; exit 0
+          fi
+          app=dist/OpenClonk/OpenClonk.app
+          # A temporary keychain with the Developer ID certificate
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep "Developer ID Application" | grep "($TEAM_ID)" | head -1 | awk '{print $2}')
+          [ -n "$identity" ] || { echo "No Developer ID Application certificate of team $TEAM_ID"; exit 1; }
+          # Sign the bundled libraries first, then the app (hardened runtime, as notarization requires)
+          codesign --force --timestamp --options runtime --sign "$identity" "$app"/Contents/Frameworks/*.dylib
+          codesign --force --timestamp --options runtime --sign "$identity" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          # Notarize with Apple and attach the ticket to the app
+          printf '%s' "$APPLE_API_KEY" > "$RUNNER_TEMP/api_key.p8"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --key "$RUNNER_TEMP/api_key.p8" \
+            --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait
+          rm "$RUNNER_TEMP/api_key.p8"
+          xcrun stapler staple "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+          security delete-keychain "$keychain"
+      - name: Zip
+        run: |
+          ditto -c -k --keepParent dist/OpenClonk OpenClonk-nightly-macos-x86_64.zip
+          du -sh dist/OpenClonk OpenClonk-nightly-macos-x86_64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: macos
