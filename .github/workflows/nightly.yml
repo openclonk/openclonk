@@ -85,9 +85,10 @@ jobs:
   macos:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # Apple Silicon; the app needs at least the macOS version of the runner,
-    # like the Homebrew libraries it bundles.
-    runs-on: macos-15
+    # Intel (x86_64, runs on Apple Silicon via Rosetta): GitHub's Apple Silicon
+    # runners never picked up our jobs. The app needs at least the macOS
+    # version of the runner, like the Homebrew libraries it bundles.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
@@ -112,12 +113,12 @@ jobs:
           if otool -L "$dist/OpenClonk.app/Contents/MacOS/openclonk" "$dist"/OpenClonk.app/Contents/Frameworks/*.dylib | grep -E '^\s+/(opt|usr/local)/'; then
             echo "Found libraries outside the app bundle"; exit 1
           fi
-          ditto -c -k --keepParent "$dist" OpenClonk-nightly-macos-arm64.zip
-          du -sh "$dist" OpenClonk-nightly-macos-arm64.zip
+          ditto -c -k --keepParent "$dist" OpenClonk-nightly-macos-x86_64.zip
+          du -sh "$dist" OpenClonk-nightly-macos-x86_64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: macos
-          path: OpenClonk-nightly-macos-arm64.zip
+          path: OpenClonk-nightly-macos-x86_64.zip
           retention-days: 7
 
   publish:
