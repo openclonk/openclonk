@@ -40,7 +40,7 @@ public:
 	CStdFile();
 	~CStdFile() override;
 	bool Status;
-	char Name[_MAX_PATH_LEN];
+	std::string Name;
 protected:
 	FILE *hFile;
 	class C4GzFile *hgzFile;

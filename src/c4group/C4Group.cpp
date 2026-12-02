@@ -56,8 +56,8 @@ int iC4GroupRewindFilePtrNoWarn = 0;
 
 //---------------------------- Global C4Group_Functions -------------------------------------------
 
-char C4Group_TempPath[_MAX_PATH_LEN] = "";
-char C4Group_Ignore[_MAX_PATH_LEN]="cvs;CVS;Thumbs.db;.orig;.svn";
+static std::string C4Group_TempPath;
+static const char *const C4Group_Ignore = "cvs;CVS;Thumbs.db;.orig;.svn";
 const char **C4Group_SortList = nullptr;
 bool (*C4Group_ProcessCallback)(const char *, int) = nullptr;
 
@@ -75,18 +75,56 @@ void C4Group_SetTempPath(const char *path)
 {
 	if (!path || !path[0])
 	{
-		C4Group_TempPath[0] = 0;
+		C4Group_TempPath.clear();
 	}
 	else
 	{
-		SCopy(path, C4Group_TempPath, _MAX_PATH);
-		AppendBackslash(C4Group_TempPath);
+		C4Group_TempPath = path;
+		if (C4Group_TempPath.back() != DirectorySeparator)
+		{
+			C4Group_TempPath += DirectorySeparator;
+		}
 	}
 }
 
 const char *C4Group_GetTempPath()
 {
-	return C4Group_TempPath;
+	return C4Group_TempPath.c_str();
+}
+
+bool C4Group_GetSegment(const char *list, int index, StdStrBuf *segment, char separator)
+{
+	if (!StdStrBuf(list).GetSection(index, segment, separator))
+	{
+		return false;
+	}
+	// GetSection leaves empty segments null
+	if (!segment->getData())
+	{
+		segment->Copy("");
+	}
+	return true;
+}
+
+// Parent path of filename (see GetParentPath). If there is none, the filename itself.
+static StdStrBuf C4Group_GetParentPath(const char *filename)
+{
+	StdStrBuf parent_path;
+	if (!GetParentPath(filename, &parent_path))
+	{
+		parent_path.Copy(filename);
+	}
+	return parent_path;
+}
+
+// Temporary file name for the given file name in the C4Group temp path
+static StdStrBuf C4Group_MakeTempFilename(const char *filename)
+{
+	StdStrBuf temp_filename;
+	temp_filename.Copy(C4Group_TempPath.c_str());
+	temp_filename.Append(filename);
+	MakeTempFilename(&temp_filename);
+	return temp_filename;
 }
 
 bool C4Group_TestIgnore(const char *filename)
@@ -119,26 +157,26 @@ bool C4Group_CopyItem(const char *source, const char *target, bool no_sorting, b
 	{
 		return false;
 	}
-	char target_path[_MAX_PATH_LEN];
-	SCopy(target, target_path, _MAX_PATH);
+	StdStrBuf target_path;
+	target_path.Copy(target);
 
 	// Backslash terminator indicates target is a path only (append filename)
-	if (target_path[SLen(target_path) - 1] == DirectorySeparator)
+	if (target_path[target_path.getLength() - 1] == DirectorySeparator)
 	{
-		SAppend(GetFilename(source), target_path);
+		target_path.Append(GetFilename(source));
 	}
 
 	// Check for identical source and target
 	// Note that attributes aren't reset here
-	if (ItemIdentical(source, target_path))
+	if (ItemIdentical(source, target_path.getData()))
 	{
 		return true;
 	}
 
 	// Source and target are simple items
-	if (ItemExists(source) && CreateItem(target_path))
+	if (ItemExists(source) && CreateItem(target_path.getData()))
 	{
-		return CopyItem(source, target_path, reset_attributes);
+		return CopyItem(source, target_path.getData(), reset_attributes);
 	}
 
 	// For items within groups, attribute resetting isn't needed, because packing/unpacking will kill all
@@ -147,32 +185,27 @@ bool C4Group_CopyItem(const char *source, const char *target, bool no_sorting, b
 	// Source & target
 	C4Group source_parent;
 	C4Group target_parent;
-	char source_parent_path[_MAX_PATH_LEN];
-	char target_parent_path[_MAX_PATH_LEN];
-	GetParentPath(source, source_parent_path);
-	GetParentPath(target_path, target_parent_path);
+	StdStrBuf source_parent_path = C4Group_GetParentPath(source);
+	StdStrBuf target_parent_path = C4Group_GetParentPath(target_path.getData());
 
 	// Temp filename
-	char temp_filename[_MAX_PATH_LEN];
-	SCopy(C4Group_TempPath, temp_filename, _MAX_PATH);
-	SAppend(GetFilename(source), temp_filename);
-	MakeTempFilename(temp_filename);
+	StdStrBuf temp_filename = C4Group_MakeTempFilename(GetFilename(source));
 
 	// Extract source to temp file
-	if ( !source_parent.Open(source_parent_path)
-	  || !source_parent.Extract(GetFilename(source), temp_filename)
+	if ( !source_parent.Open(source_parent_path.getData())
+	  || !source_parent.Extract(GetFilename(source), temp_filename.getData())
 	  || !source_parent.Close())
 	{
 		return false;
 	}
 
 	// Move temp file to target
-	if ( !target_parent.Open(target_parent_path)
+	if ( !target_parent.Open(target_parent_path.getData())
 	  || !target_parent.SetNoSort(no_sorting)
-	  || !target_parent.Move(temp_filename, GetFilename(target_path))
+	  || !target_parent.Move(temp_filename.getData(), GetFilename(target_path.getData()))
 	  || !target_parent.Close())
 	{
-		EraseItem(temp_filename);
+		EraseItem(temp_filename.getData());
 		return false;
 	}
 
@@ -186,63 +219,58 @@ bool C4Group_MoveItem(const char *source, const char *target, bool no_sorting)
 	{
 		return false;
 	}
-	char target_path[_MAX_PATH_LEN];
-	SCopy(target, target_path, _MAX_PATH);
+	StdStrBuf target_path;
+	target_path.Copy(target);
 
 	// Backslash terminator indicates target is a path only (append filename)
-	if (target_path[SLen(target_path)-1] == DirectorySeparator)
+	if (target_path[target_path.getLength() - 1] == DirectorySeparator)
 	{
-		SAppend(GetFilename(source), target_path);
+		target_path.Append(GetFilename(source));
 	}
 
 	// Check for identical source and target
-	if (ItemIdentical(source, target_path))
+	if (ItemIdentical(source, target_path.getData()))
 	{
 		return true;
 	}
 
 	// Source and target are simple items
-	if (ItemExists(source) && CreateItem(target_path))
+	if (ItemExists(source) && CreateItem(target_path.getData()))
 	{
 		// erase test file, because it may block moving a directory
-		EraseItem(target_path);
-		return MoveItem(source, target_path);
+		EraseItem(target_path.getData());
+		return MoveItem(source, target_path.getData());
 	}
 
 	// Source & target
 	C4Group source_parent;
 	C4Group target_parent;
-	char source_parent_path[_MAX_PATH_LEN];
-	char target_parent_path[_MAX_PATH_LEN];
-	GetParentPath(source, source_parent_path);
-	GetParentPath(target_path, target_parent_path);
+	StdStrBuf source_parent_path = C4Group_GetParentPath(source);
+	StdStrBuf target_parent_path = C4Group_GetParentPath(target_path.getData());
 
 	// Temp filename
-	char temp_filename[_MAX_PATH_LEN];
-	SCopy(C4Group_TempPath, temp_filename, _MAX_PATH);
-	SAppend(GetFilename(source),temp_filename);
-	MakeTempFilename(temp_filename);
+	StdStrBuf temp_filename = C4Group_MakeTempFilename(GetFilename(source));
 
 	// Extract source to temp file
-	if ( !source_parent.Open(source_parent_path)
-	  || !source_parent.Extract(GetFilename(source),temp_filename)
+	if ( !source_parent.Open(source_parent_path.getData())
+	  || !source_parent.Extract(GetFilename(source),temp_filename.getData())
 	  || !source_parent.Close())
 	{
 		return false;
 	}
 
 	// Move temp file to target_path
-	if ( !target_parent.Open(target_parent_path)
+	if ( !target_parent.Open(target_parent_path.getData())
 	  || !target_parent.SetNoSort(no_sorting)
-	  || !target_parent.Move(temp_filename, GetFilename(target_path))
+	  || !target_parent.Move(temp_filename.getData(), GetFilename(target_path.getData()))
 	  || !target_parent.Close())
 	{
-		EraseItem(temp_filename);
+		EraseItem(temp_filename.getData());
 		return false;
 	}
 
 	// Delete original file
-	if ( !source_parent.Open(source_parent_path)
+	if ( !source_parent.Open(source_parent_path.getData())
 	  || !source_parent.DeleteEntry(GetFilename(source))
 	   || !source_parent.Close() )
 	{
@@ -275,11 +303,10 @@ bool C4Group_DeleteItem(const char *item_name, bool do_recycle)
 
 	// delete from mother
 	C4Group parent;
-	char parent_path[_MAX_PATH_LEN];
-	GetParentPath(item_name, parent_path);
+	StdStrBuf parent_path = C4Group_GetParentPath(item_name);
 
 	// Delete original file
-	if ( !parent.Open(parent_path)
+	if ( !parent.Open(parent_path.getData())
 	  || !parent.DeleteEntry(GetFilename(item_name), do_recycle)
 	  || !parent.Close() )
 	{
@@ -329,21 +356,16 @@ bool C4Group_PackDirectoryTo(const char *filename, const char *to_filename)
 		// Must pack?
 		if (DirectoryExists(*i))
 		{
-			// Find temporary filename
-			char temp_filename[_MAX_PATH_LEN];
-			// At C4Group temp path
-			SCopy(C4Group_TempPath, temp_filename, _MAX_PATH);
-			SAppend(GetFilename(*i), temp_filename, _MAX_PATH);
-			// Make temporary filename
-			MakeTempFilename(temp_filename);
+			// Find temporary filename at C4Group temp path
+			StdStrBuf temp_filename = C4Group_MakeTempFilename(GetFilename(*i));
 			// Pack and move into group
-			if (!C4Group_PackDirectoryTo(*i, temp_filename))
+			if (!C4Group_PackDirectoryTo(*i, temp_filename.getData()))
 			{
 				break;
 			}
-			if (!group.Move(temp_filename, GetFilename(*i)))
+			if (!group.Move(temp_filename.getData(), GetFilename(*i)))
 			{
-				EraseFile(temp_filename);
+				EraseFile(temp_filename.getData());
 				break;
 			}
 		}
@@ -371,31 +393,31 @@ bool C4Group_PackDirectoryTo(const char *filename, const char *to_filename)
 bool C4Group_PackDirectory(const char *filename)
 {
 	// Make temporary filename
-	char temp_filename[_MAX_PATH_LEN];
-	SCopy(filename, temp_filename, _MAX_PATH);
-	MakeTempFilename(temp_filename);
+	StdStrBuf temp_filename;
+	temp_filename.Copy(filename);
+	MakeTempFilename(&temp_filename);
 
 	// Pack directory
-	if (!C4Group_PackDirectoryTo(filename, temp_filename))
+	if (!C4Group_PackDirectoryTo(filename, temp_filename.getData()))
 	{
 		return false;
 	}
 
 	// Rename folder
-	char temp_filename2[_MAX_PATH_LEN];
-	SCopy(filename, temp_filename2, _MAX_PATH);
-	MakeTempFilename(temp_filename2);
-	if (!RenameFile(filename, temp_filename2))
+	StdStrBuf temp_filename2;
+	temp_filename2.Copy(filename);
+	MakeTempFilename(&temp_filename2);
+	if (!RenameFile(filename, temp_filename2.getData()))
 	{
 		return false;
 	}
 	// Name group file
-	if (!RenameFile(temp_filename, filename))
+	if (!RenameFile(temp_filename.getData(), filename))
 	{
 		return false;
 	}
 	// Last: Delete folder
-	return EraseDirectory(temp_filename2);
+	return EraseDirectory(temp_filename2.getData());
 }
 
 bool C4Group_UnpackDirectory(const char *filename)
@@ -407,10 +429,10 @@ bool C4Group_UnpackDirectory(const char *filename)
 	}
 
 	// Not a real file: unpack mother directory first
-	char parent_filename[_MAX_PATH_LEN];
+	StdStrBuf parent_filename;
 	if (!FileExists(filename)
-	 && GetParentPath(filename, parent_filename)
-	 && !C4Group_UnpackDirectory(parent_filename))
+	 && GetParentPath(filename, &parent_filename)
+	 && !C4Group_UnpackDirectory(parent_filename.getData()))
 	{
 		return false;
 	}
@@ -429,17 +451,17 @@ bool C4Group_UnpackDirectory(const char *filename)
 	}
 
 	// Create target directory
-	char target_directory[_MAX_PATH_LEN];
-	SCopy(filename, target_directory, _MAX_PATH);
-	MakeTempFilename(target_directory);
-	if (!CreatePath(target_directory))
+	StdStrBuf target_directory;
+	target_directory.Copy(filename);
+	MakeTempFilename(&target_directory);
+	if (!CreatePath(target_directory.getData()))
 	{
 		group.Close();
 		return false;
 	}
 
 	// Extract files to folder
-	if (!group.Extract("*",target_directory))
+	if (!group.Extract("*",target_directory.getData()))
 	{
 		group.Close();
 		return false;
@@ -449,22 +471,22 @@ bool C4Group_UnpackDirectory(const char *filename)
 	group.Close();
 
 	// Rename group file
-	char temp_filename[_MAX_PATH_LEN];
-	SCopy(filename, temp_filename, _MAX_PATH);
-	MakeTempFilename(temp_filename);
-	if (!RenameFile(filename, temp_filename))
+	StdStrBuf temp_filename;
+	temp_filename.Copy(filename);
+	MakeTempFilename(&temp_filename);
+	if (!RenameFile(filename, temp_filename.getData()))
 	{
 		return false;
 	}
 
 	// Rename target directory
-	if (!RenameFile(target_directory, filename))
+	if (!RenameFile(target_directory.getData(), filename))
 	{
 		return false;
 	}
 
 	// Delete renamed group file
-	return EraseItem(temp_filename);
+	return EraseItem(temp_filename.getData());
 }
 
 bool C4Group_ExplodeDirectory(const char *filename)
@@ -497,13 +519,12 @@ bool C4Group_ReadFile(const char *filename, char **data, size_t *size)
 	}
 
 	// get mother path & file name
-	char parent_path[_MAX_PATH_LEN];
-	GetParentPath(filename, parent_path);
+	StdStrBuf parent_path = C4Group_GetParentPath(filename);
 	const char *entry_name = GetFilename(filename);
 
 	// open parent group
 	C4Group parent_group;
-	if (!parent_group.Open(parent_path))
+	if (!parent_group.Open(parent_path.getData()))
 	{
 		return false;
 	}
@@ -610,7 +631,7 @@ void C4GroupEntry::Set(const DirectoryIterator &directories, const char * path)
 	InplaceReconstruct(this);
 
 	SCopy(GetFilename(*directories),FileName, _MAX_FNAME);
-	SCopy(*directories, DiskPath, _MAX_PATH-1);
+	DiskPath = *directories;
 	Size = directories.GetFileSize();
 	Status = C4GRES_OnDisk;
 	Packed = false;
@@ -668,23 +689,22 @@ bool C4Group::Open(const char *group_name, bool do_create)
 		return Error("Open: Empty filename");
 	}
 
-	char group_name_native[_MAX_PATH_LEN];
-	SCopy(group_name, group_name_native, _MAX_PATH);
+	std::string group_name_native(group_name);
 	// Convert to native path
-	SReplaceChar(group_name_native, AltDirectorySeparator, DirectorySeparator);
+	std::replace(group_name_native.begin(), group_name_native.end(), AltDirectorySeparator, DirectorySeparator);
 
 	// Real reference
-	if (FileExists(group_name_native))
+	if (FileExists(group_name_native.c_str()))
 	{
 		Init();
-		return OpenReal(group_name_native);
+		return OpenReal(group_name_native.c_str());
 	}
 
 	// If requested, try creating a new group file
 	if (do_create)
 	{
 		CStdFile temp;
-		if (temp.Create(group_name_native, false))
+		if (temp.Create(group_name_native.c_str(), false))
 		{
 			// Temporary file has been created
 			temp.Close();
@@ -697,28 +717,28 @@ bool C4Group::Open(const char *group_name, bool do_create)
 
 	// While not a real reference (child group), trace back to mother group or folder.
 	// Open mother and child in exclusive mode.
-	char group_name_real[_MAX_PATH_LEN];
-	SCopy(group_name_native, group_name_real, _MAX_PATH);
+	std::string group_name_real(group_name_native);
 	do
 	{
-		if (!TruncatePath(group_name_real))
+		if (!TruncatePath(&group_name_real[0]))
 		{
-			return Error(FormatString(R"(Open("%s"): File not found)", group_name_native).getData());
+			return Error(FormatString(R"(Open("%s"): File not found)", group_name_native.c_str()).getData());
 		}
+		group_name_real.resize(std::strlen(group_name_real.c_str()));
 	}
-	while (!FileExists(group_name_real));
+	while (!FileExists(group_name_real.c_str()));
 
 	// Open mother and child in exclusive mode
 	C4Group *mother = new C4Group;
 	mother->SetStdOutput(p->LogToStdOutput);
-	if (!mother->Open(group_name_real))
+	if (!mother->Open(group_name_real.c_str()))
 	{
 		Clear();
 		Error(mother->GetError());
 		delete mother;
 		return false;
 	}
-	if (!OpenAsChild(mother, group_name_native+SLen(group_name_real) + 1, true))
+	if (!OpenAsChild(mother, group_name_native.c_str() + group_name_real.length() + 1, true))
 	{
 		Clear();
 		return false;
@@ -844,23 +864,23 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 		p->StdFile.Close();
 
 		// Get path to target folder file
-		char target_folder_name[_MAX_PATH_LEN];
-		SCopy(GetName(),target_folder_name, _MAX_PATH-1);
-		AppendBackslash(target_folder_name);
+		StdStrBuf target_folder_name;
+		target_folder_name.Copy(GetName());
+		target_folder_name.AppendBackslash();
 		if (entry_name)
 		{
-			SAppend(entry_name, target_folder_name, _MAX_PATH);
+			target_folder_name.Append(entry_name);
 		}
 		else
 		{
-			SAppend(GetFilename(filename), target_folder_name, _MAX_PATH);
+			target_folder_name.Append(GetFilename(filename));
 		}
 
 		switch (status)
 		{
 
 		case C4GroupEntry::C4GRES_OnDisk: // Copy/move file to folder
-			if (!CopyItem(filename, target_folder_name))
+			if (!CopyItem(filename, target_folder_name.getData()))
 			{
 				return false;
 			}
@@ -875,7 +895,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 		case C4GroupEntry::C4GRES_InMemory: { // Save buffer to file in folder
 			CStdFile file;
 			bool okay = false;
-			if (file.Create(target_folder_name, !!add_as_child))
+			if (file.Create(target_folder_name.getData(), !!add_as_child))
 			{
 				okay = !!file.Write(buffer, size);
 			}
@@ -935,7 +955,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 	}
 
 	// Init list entry data
-	SCopy(filename, next->DiskPath, _MAX_PATH);
+	next->DiskPath = filename ? filename : "";
 	next->Status = status;
 	next->MemoryBuffer = buffer;
 	next->Next = nullptr;
@@ -1030,8 +1050,8 @@ bool C4Group::Close()
 
 bool C4Group::Save(bool reopen)
 {
-	char temp_filename[_MAX_PATH_LEN];
-	char group_filename[_MAX_PATH_LEN];
+	StdStrBuf temp_filename;
+	StdStrBuf group_filename;
 
 	// Create temporary core list with new actual offsets to be saved
 	int32_t contents_size = 0;
@@ -1054,28 +1074,29 @@ bool C4Group::Save(bool reopen)
 	if (!hold_in_memory)
 	{
 		// Create target temp file (in temp directory!)
-		SCopy(GetName(), group_filename, _MAX_PATH);
-		if (C4Group_TempPath[0])
+		group_filename.Copy(GetName());
+		if (!C4Group_TempPath.empty())
 		{
-			SCopy(C4Group_TempPath, temp_filename, _MAX_PATH);
-			SAppend(GetFilename(GetName()),temp_filename, _MAX_PATH);
+			temp_filename.Copy(C4Group_TempPath.c_str());
+			temp_filename.Append(GetFilename(GetName()));
 		}
 		else
 		{
-			SCopy(GetName(), temp_filename, _MAX_PATH);
+			temp_filename.Copy(GetName());
 		}
-		MakeTempFilename(temp_filename);
+		MakeTempFilename(&temp_filename);
 		// (Temp file must not have the same name as the group.)
-		if (SEqual(temp_filename, group_filename))
+		if (SEqual(temp_filename.getData(), group_filename.getData()))
 		{
-			SAppend(".tmp", temp_filename, _MAX_PATH); // Add a second temp extension
-			MakeTempFilename(temp_filename);
+			temp_filename.Append(".tmp"); // Add a second temp extension
+			MakeTempFilename(&temp_filename);
 		}
 	}
 
 	// Create the new (temp) group file
+	// (the file name is not used if held in memory)
 	CStdFile temp_file;
-	if (!temp_file.Create(temp_filename, true, false, hold_in_memory))
+	if (!temp_file.Create(temp_filename.getData(), true, false, hold_in_memory))
 	{
 		delete [] save_core;
 		return Error("Close: ...");
@@ -1137,7 +1158,7 @@ bool C4Group::Save(bool reopen)
 		}
 		else
 		{
-			if (!p->Mother->Move(temp_filename, GetFilename(GetName())))
+			if (!p->Mother->Move(temp_filename.getData(), GetFilename(GetName())))
 			{
 				CloseExclusiveMother();
 				Clear();
@@ -1152,11 +1173,11 @@ bool C4Group::Save(bool reopen)
 	Clear();
 
 	// Delete old group file, rename new file
-	if (!EraseFile(group_filename))
+	if (!EraseFile(group_filename.getData()))
 	{
 		return Error("Close: Cannot erase temp file");
 	}
-	if (!RenameFile(temp_filename, group_filename))
+	if (!RenameFile(temp_filename.getData(), group_filename.getData()))
 	{
 		return Error("Close: Cannot rename group file");
 	}
@@ -1164,7 +1185,7 @@ bool C4Group::Save(bool reopen)
 	// Should reopen the file?
 	if (reopen)
 	{
-		OpenReal(group_filename);
+		OpenReal(group_filename.getData());
 	}
 
 	return true;
@@ -1221,11 +1242,11 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 
 	case C4GroupEntry::C4GRES_OnDisk: // Copy/move from disk item to std file
 	{
-		char file_source[_MAX_PATH_LEN];
-		SCopy(entry->DiskPath, file_source, _MAX_PATH);
+		StdStrBuf file_source;
+		file_source.Copy(entry->DiskPath.c_str());
 
 		// Disk item is a directory
-		if (DirectoryExists(entry->DiskPath))
+		if (DirectoryExists(entry->DiskPath.c_str()))
 		{
 			return Error("AE2S: Cannot add directory to group file");
 		}
@@ -1235,17 +1256,17 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 		bool has_temp_file = false;
 		if (entry->ChildGroup
 		&& !entry->NoSort
-		&& !SEqual(GetFilename(file_source), entry->FileName))
+		&& !SEqual(GetFilename(file_source.getData()), entry->FileName))
 		{
 			// copy group
-			MakeTempFilename(file_source);
-			if (!CopyItem(entry->DiskPath, file_source))
+			MakeTempFilename(&file_source);
+			if (!CopyItem(entry->DiskPath.c_str(), file_source.getData()))
 			{
 				return Error("AE2S: Cannot copy item");
 			}
 			// open group and resort
 			C4Group SortGrp;
-			if (!SortGrp.Open(file_source))
+			if (!SortGrp.Open(file_source.getData()))
 			{
 				return Error("AE2S: Cannot open group");
 			}
@@ -1259,7 +1280,7 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 		}
 
 		// Append disk source to target file
-		if (!source.Open(file_source, !!entry->ChildGroup))
+		if (!source.Open(file_source.getData(), !!entry->ChildGroup))
 		{
 			return Error("AE2S: Cannot open on-disk file");
 		}
@@ -1281,12 +1302,12 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 		// Erase temp file
 		if (has_temp_file)
 		{
-			EraseItem(file_source);
+			EraseItem(file_source.getData());
 		}
 		// Erase disk source if requested
 		if (entry->DeleteOnDisk)
 		{
-			EraseItem(entry->DiskPath);
+			EraseItem(entry->DiskPath.c_str());
 		}
 
 		break;
@@ -1538,15 +1559,15 @@ bool C4Group::Merge(const char *folders)
 	if (p->LogToStdOutput) printf("%s...\n",move ? "Moving" : "Adding");
 
 	// Add files & directories
-	char szFileName[_MAX_FNAME_LEN];
+	StdStrBuf szFileName;
 	int iFileCount = 0;
 	DirectoryIterator i;
 
 	// Process segmented path & search wildcards
 	char cSeparator = (SCharCount(';', folders) ? ';' : '|');
-	for (int cseg = 0; SCopySegment(folders, cseg, szFileName, cSeparator); cseg++)
+	for (int cseg = 0; C4Group_GetSegment(folders, cseg, &szFileName, cSeparator); cseg++)
 	{
-		i.Reset(szFileName);
+		i.Reset(szFileName.getData());
 		while (*i)
 		{
 			// File count
@@ -1574,24 +1595,26 @@ bool C4Group::AddEntryOnDisk(const char *filename,
 	// Do not process yourself
 	if (ItemIdentical(filename, GetName())) return true;
 
+	// Temp filename (when packing a directory, filename is changed to point into it)
+	StdStrBuf temp_filename;
+
 	// File is a directory: copy to temp path, pack, and add packed file
 	if (DirectoryExists(filename))
 	{
 		// Ignore
 		if (C4Group_TestIgnore(filename)) return true;
 		// Temp filename
-		char temp_filename[_MAX_PATH_LEN];
-		if (C4Group_TempPath[0]) { SCopy(C4Group_TempPath, temp_filename, _MAX_PATH); SAppend(GetFilename(filename),temp_filename, _MAX_PATH); }
-		else SCopy(filename, temp_filename, _MAX_PATH);
-		MakeTempFilename(temp_filename);
+		if (!C4Group_TempPath.empty()) { temp_filename.Copy(C4Group_TempPath.c_str()); temp_filename.Append(GetFilename(filename)); }
+		else temp_filename.Copy(filename);
+		MakeTempFilename(&temp_filename);
 		// Copy or move item to temp file (moved items might be killed if later process fails)
-		if (move) { if (!MoveItem(filename, temp_filename)) return Error("AddEntryOnDisk: Move failure"); }
-		else { if (!CopyItem(filename, temp_filename)) return Error("AddEntryOnDisk: Copy failure"); }
+		if (move) { if (!MoveItem(filename, temp_filename.getData())) return Error("AddEntryOnDisk: Move failure"); }
+		else { if (!CopyItem(filename, temp_filename.getData())) return Error("AddEntryOnDisk: Copy failure"); }
 		// Pack temp file
-		if (!C4Group_PackDirectory(temp_filename)) return Error("AddEntryOnDisk: Pack directory failure");
+		if (!C4Group_PackDirectory(temp_filename.getData())) return Error("AddEntryOnDisk: Pack directory failure");
 		// Add temp file
 		if (!entry_name) entry_name = GetFilename(filename);
-		filename = temp_filename;
+		filename = temp_filename.getData();
 		move = true;
 	}
 
@@ -1652,9 +1675,9 @@ bool C4Group::Delete(const char *files, bool recursive)
 	{
 		char cSeparator = (SCharCount(';', files) ? ';' : '|');
 		bool success = true;
-		char filespec[_MAX_FNAME_LEN];
-		for (int cseg = 0; SCopySegment(files, cseg, filespec, cSeparator, _MAX_FNAME); cseg++)
-			if (!Delete(filespec, recursive))
+		StdStrBuf filespec;
+		for (int cseg = 0; C4Group_GetSegment(files, cseg, &filespec, cSeparator); cseg++)
+			if (!Delete(filespec.getData(), recursive))
 				success = false;
 		return success; // Would be nicer to return the file count and add up all counts from recursive actions...
 	}
@@ -1704,7 +1727,7 @@ bool C4Group::DeleteEntry(const char *filename, bool do_recycle)
 		if (pEntry->Status == C4GroupEntry::C4GRES_OnDisk)
 			if (pEntry->DeleteOnDisk)
 			{
-				EraseItem(pEntry->DiskPath);
+				EraseItem(pEntry->DiskPath.c_str());
 			}
 		// (moved buffers are deleted by ~C4GroupEntry)
 		// Delete status and update virtual file count
@@ -1712,21 +1735,22 @@ bool C4Group::DeleteEntry(const char *filename, bool do_recycle)
 		Head.Entries--;
 		break;
 	case P::ST_Unpacked:
+	{
 		p->StdFile.Close();
-		char path[_MAX_PATH_LEN];
-		snprintf(path, sizeof(path), "%s%c%s", GetName(),DirectorySeparator, filename);
+		StdStrBuf path = FormatString("%s%c%s", GetName(),DirectorySeparator, filename);
 
 		if (do_recycle)
 		{
-			if (!EraseItemSafe(path)) return false;
+			if (!EraseItemSafe(path.getData())) return false;
 		}
 		else
 		{
-			if (!EraseItem(path)) return false;
+			if (!EraseItem(path.getData())) return false;
 		}
 		// refresh file list
 		ResetSearch(true);
 		break;
+	}
 	default: break; // InGrp & Deleted ignored
 	}
 	return true;
@@ -1759,25 +1783,27 @@ bool C4Group::Rename(const char *filename, const char *new_name)
 		p->Modified = true;
 		break;
 	case P::ST_Unpacked:
+	{
 		p->StdFile.Close();
 
-		char path[_MAX_PATH_LEN];
-		SCopy(GetName(),path, _MAX_PATH-1);
-		AppendBackslash(path);
-		SAppend(filename, path, _MAX_PATH);
+		StdStrBuf path;
+		path.Copy(GetName());
+		path.AppendBackslash();
+		path.Append(filename);
 
-		char path2[_MAX_PATH_LEN];
-		SCopy(GetName(),path2, _MAX_PATH-1);
-		AppendBackslash(path2);
-		SAppend(new_name, path2, _MAX_PATH);
+		StdStrBuf path2;
+		path2.Copy(GetName());
+		path2.AppendBackslash();
+		path2.Append(new_name);
 
-		if (!RenameFile(path, path2))
+		if (!RenameFile(path.getData(), path2.getData()))
 		{
 			return Error("Rename: Failure");
 		}
 		// refresh file list
 		ResetSearch(true);
 		break;
+	}
 	default: break; // InGrp & Deleted ignored
 	}
 
@@ -1793,10 +1819,10 @@ bool C4Group_IsExcluded(const char *filename, const char *exclude_list)
 	}
 	// Process segmented exclude list
 	char separator = (SCharCount(';', exclude_list) ? ';' : '|');
-	char segment[_MAX_PATH_LEN];
-	for (int i = 0; SCopySegment(exclude_list, i, segment, separator); i++)
+	StdStrBuf segment;
+	for (int i = 0; C4Group_GetSegment(exclude_list, i, &segment, separator); i++)
 	{
-		if (WildcardMatch(segment, GetFilename(filename)))
+		if (WildcardMatch(segment.getData(), GetFilename(filename)))
 		{
 			return true;
 		}
@@ -1826,12 +1852,12 @@ bool C4Group::Extract(const char *files, const char *destination, const char *ex
 
 	// Process segmented list
 	char separator = (SCharCount(';', files) ? ';' : '|');
-	char filename[_MAX_PATH_LEN];
-	for (int segment_index = 0; SCopySegment(files, segment_index, filename, separator); segment_index++)
+	StdStrBuf filename;
+	for (int segment_index = 0; C4Group_GetSegment(files, segment_index, &filename, separator); segment_index++)
 	{
 		// Search all entries
 		ResetSearch();
-		while ((entry = SearchNextEntry(filename)))
+		while ((entry = SearchNextEntry(filename.getData())))
 		{
 			// skip?
 			if (C4Group_IsExcluded(entry->FileName, exclude))
@@ -1871,22 +1897,22 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 {
 	CStdFile temp_file;
 	CStdFile dummy;
-	char temp_file_name[_MAX_PATH_LEN];
-	char target_file_name[_MAX_PATH_LEN];
+	StdStrBuf temp_file_name;
+	StdStrBuf target_file_name;
 
 	// Target file name
 	if (destination)
 	{
-		SCopy(destination, target_file_name, _MAX_PATH-1);
-		if (DirectoryExists(target_file_name))
+		target_file_name.Copy(destination);
+		if (DirectoryExists(target_file_name.getData()))
 		{
-			AppendBackslash(target_file_name);
-			SAppend(filename, target_file_name, _MAX_PATH);
+			target_file_name.AppendBackslash();
+			target_file_name.Append(filename);
 		}
 	}
 	else
 	{
-		SCopy(filename, target_file_name, _MAX_PATH);
+		target_file_name.Copy(filename);
 	}
 
 	// Extract
@@ -1901,15 +1927,15 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 		}
 
 		// Create dummy file to reserve target file name
-		dummy.Create(target_file_name, false);
+		dummy.Create(target_file_name.getData(), false);
 		dummy.Write("Dummy",5);
 		dummy.Close();
 
 		// Make temp target file name
-		SCopy(target_file_name, temp_file_name, _MAX_PATH);
-		MakeTempFilename(temp_file_name);
+		temp_file_name.Copy(target_file_name);
+		MakeTempFilename(&temp_file_name);
 		// Create temp target file
-		if (!temp_file.Create(temp_file_name, !!entry->ChildGroup, !!entry->Executable))
+		if (!temp_file.Create(temp_file_name.getData(), !!entry->ChildGroup, !!entry->Executable))
 		{
 			return Error("Extract: Cannot create target file");
 		}
@@ -1918,32 +1944,33 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 		{
 			// Failure: close and erase temp target file
 			temp_file.Close();
-			EraseItem(temp_file_name);
+			EraseItem(temp_file_name.getData());
 			// Also erase reservation target file
-			EraseItem(target_file_name);
+			EraseItem(target_file_name.getData());
 			// Failure
 			return false;
 		}
 		// Close target file
 		temp_file.Close();
 		// Make temp file to original file
-		if (!EraseItem(target_file_name))
+		if (!EraseItem(target_file_name.getData()))
 		{
 			return Error("Extract: Cannot erase temporary file");
 		}
-		if (!RenameItem(temp_file_name, target_file_name))
+		if (!RenameItem(temp_file_name.getData(), target_file_name.getData()))
 		{
 			return Error("Extract: Cannot rename temporary file");
 		}
 		break;
 	case P::ST_Unpacked: // Copy item from folder to target
-		char path[_MAX_PATH_LEN];
-		snprintf(path, sizeof(path), "%s%c%s", GetName(),DirectorySeparator, filename);
-		if (!CopyItem(path, target_file_name))
+	{
+		StdStrBuf path = FormatString("%s%c%s", GetName(),DirectorySeparator, filename);
+		if (!CopyItem(path.getData(), target_file_name.getData()))
 		{
 			return Error("ExtractEntry: Cannot copy item");
 		}
 		break;
+	}
 	}
 	return true;
 }
@@ -1965,18 +1992,17 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 
 	if (SCharCount(DirectorySeparator, entry_name))
 	{
-		char mothername[_MAX_FNAME_LEN];
-		SCopyUntil(entry_name, mothername, DirectorySeparator, _MAX_FNAME);
+		std::string mothername(entry_name, SCharPos(DirectorySeparator, entry_name));
 
 		C4Group *mother2;
 		mother2 = new C4Group;
 		mother2->SetStdOutput(p->LogToStdOutput);
-		if (!mother2->OpenAsChild(mother, mothername, is_exclusive))
+		if (!mother2->OpenAsChild(mother, mothername.c_str(), is_exclusive))
 		{
 			delete mother2;
 			return Error("OpenAsChild: Cannot open mother");
 		}
-		return OpenAsChild(mother2, entry_name + SLen(mothername) + 1, true);
+		return OpenAsChild(mother2, entry_name + mothername.length() + 1, true);
 	}
 
 	// Init
@@ -1986,11 +2012,10 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 	p->ExclusiveChild = is_exclusive;
 
 	// Folder: Simply set status and return
-	char path[_MAX_PATH_LEN];
-	SCopy( GetFullName().getData(), path, _MAX_PATH);
-	if (DirectoryExists(path))
+	StdStrBuf path = GetFullName();
+	if (DirectoryExists(path.getData()))
 	{
-		p->FileName = path;
+		p->FileName = path.getData();
 		p->SourceType = P::ST_Unpacked;
 		ResetSearch();
 		return true;
@@ -2142,15 +2167,16 @@ bool C4Group::AccessNextEntry(const char *wildcard,
 							  char *filename,
                               bool start_at_filename)
 {
-	char entry_name[_MAX_FNAME_LEN];
-	if (!FindNextEntry(wildcard, entry_name, &p->iCurrFileSize, start_at_filename))
+	// When starting at a file name, the search starts at the passed file name
+	StdStrBuf entry_name(start_at_filename && filename ? filename : "");
+	if (!FindNextEntry(wildcard, &entry_name, &p->iCurrFileSize, start_at_filename))
 	{
 		return false;
 	}
 #ifdef _DEBUG
 	szCurrAccessedEntry = filename;
 #endif
-	bool okay = SetFilePtr2Entry(entry_name);
+	bool okay = SetFilePtr2Entry(entry_name.getData());
 #ifdef _DEBUG
 	szCurrAccessedEntry = nullptr;
 #endif
@@ -2160,7 +2186,7 @@ bool C4Group::AccessNextEntry(const char *wildcard,
 	}
 	if (filename)
 	{
-		SCopy(entry_name, filename);
+		SCopy(entry_name.getData(), filename);
 	}
 	if (size)
 	{
@@ -2196,12 +2222,14 @@ bool C4Group::SetFilePtr2Entry(const char *entry_name, bool needs_to_be_a_group)
 		return SetFilePtr(entry->Offset);
 
 	case P::ST_Unpacked:
+	{
 		p->StdFile.Close();
-		char path[_MAX_PATH_LEN];
-		SCopy(GetName(),path, _MAX_PATH-1);
-		AppendBackslash(path);
-		SAppend(entry_name, path, _MAX_PATH);
-		return p->StdFile.Open(path, needs_to_be_a_group);
+		StdStrBuf path;
+		path.Copy(GetName());
+		path.AppendBackslash();
+		path.Append(entry_name);
+		return p->StdFile.Open(path.getData(), needs_to_be_a_group);
+	}
 
 	default: break; // InGrp & Deleted ignored
 	}
@@ -2454,11 +2482,11 @@ bool C4Group::LoadEntryString(const char *entry_name, StdStrBuf *buffer)
 
 int SortRank(const char *element, const char *sort_list)
 {
-	char segment[_MAX_FNAME_LEN];
+	StdStrBuf segment;
 
-	for (int cnt = 0; SCopySegment(sort_list, cnt, segment,'|',_MAX_FNAME); cnt++)
+	for (int cnt = 0; C4Group_GetSegment(sort_list, cnt, &segment, '|'); cnt++)
 	{
-		if (WildcardMatch(segment, element))
+		if (WildcardMatch(segment.getData(), element))
 		{
 			return (SCharCount('|',sort_list) + 1) - cnt;
 		}
@@ -2614,9 +2642,8 @@ bool C4Group::EnsureChildFilePtr(C4Group *child)
 	}
 
 	// Open standard file is not the child file     ...or StdFile ptr does not match child->FilePtr
-	char child_path[_MAX_PATH_LEN];
-	sprintf(child_path, "%s%c%s", GetName(), DirectorySeparator, GetFilename(child->GetName()));
-	if (!ItemIdentical(p->StdFile.Name, child_path))
+	StdStrBuf child_path = FormatString("%s%c%s", GetName(), DirectorySeparator, GetFilename(child->GetName()));
+	if (!ItemIdentical(p->StdFile.Name.c_str(), child_path.getData()))
 	{
 		// Reopen correct child stdfile
 		if (!SetFilePtr2Entry(GetFilename(child->GetName()), true))
@@ -2637,20 +2664,17 @@ bool C4Group::EnsureChildFilePtr(C4Group *child)
 
 StdStrBuf C4Group::GetFullName() const
 {
-	char name[_MAX_PATH_LEN];
-	*name='\0';
-	char sep[] = "/";
-	sep[0] = DirectorySeparator;
+	std::string name;
 	for (const C4Group *pGroup = this; pGroup; pGroup = pGroup->p->Mother)
 	{
-		if (*name)
+		if (!name.empty())
 		{
-			SInsert(name, sep, 0, _MAX_PATH);
+			name.insert(0, 1, DirectorySeparator);
 		}
 		// Avoid double slash
 		if (pGroup == this || pGroup->p->FileName.length() > 1 || pGroup->p->FileName[0] != '/')
 		{
-			SInsert(name, pGroup->GetName(), 0, _MAX_PATH);
+			name.insert(0, pGroup->GetName());
 		}
 		if (pGroup->p->SourceType == P::ST_Unpacked)
 		{
@@ -2658,7 +2682,7 @@ StdStrBuf C4Group::GetFullName() const
 		}
 	}
 	StdStrBuf result;
-	result.Copy(name);
+	result.Copy(name.c_str());
 	return result;
 }
 
@@ -2666,7 +2690,7 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 {
 	uint32_t CRC;
 	// child group?
-	if (entry->ChildGroup || (entry->Status == C4GroupEntry::C4GRES_OnDisk && (DirectoryExists(entry->DiskPath) || C4Group_IsGroup(entry->DiskPath))))
+	if (entry->ChildGroup || (entry->Status == C4GroupEntry::C4GRES_OnDisk && (DirectoryExists(entry->DiskPath.c_str()) || C4Group_IsGroup(entry->DiskPath.c_str()))))
 	{
 		// open
 		C4Group Child;
@@ -2679,7 +2703,7 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 			}
 			break;
 		case C4GroupEntry::C4GRES_OnDisk:
-			if (!Child.Open(entry->DiskPath))
+			if (!Child.Open(entry->DiskPath.c_str()))
 			{
 				return 0;
 			}
@@ -2724,7 +2748,7 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 			data = new BYTE [entry->Size];
 			own_data = true;
 			// open
-			if (!file.Open(entry->DiskPath))
+			if (!file.Open(entry->DiskPath.c_str()))
 			{
 				delete [] data;
 				return false;

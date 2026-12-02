@@ -75,6 +75,9 @@ bool C4Group_PackDirectory(const char *filename);
 bool C4Group_UnpackDirectory(const char *filename);
 bool C4Group_ExplodeDirectory(const char *filename);
 bool C4Group_ReadFile(const char *filename, char **data, size_t *size);
+// Get a segment of a separated list like SCopySegment, but without length limit.
+// Empty segments are returned as empty (non-null) strings.
+bool C4Group_GetSegment(const char *list, int index, StdStrBuf *segment, char separator);
 
 extern const char *C4CFN_FLS[];
 
@@ -120,7 +123,7 @@ public:
 	};
 
 public:
-	char DiskPath[_MAX_PATH_LEN] = { 0 };
+	std::string DiskPath;
 	EntryStatus Status = C4GRES_InGroup;
 	bool DeleteOnDisk = false;
 	bool HoldBuffer = false;

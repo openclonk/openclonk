@@ -37,7 +37,7 @@ CStdFile::CStdFile()
 	pMemory=nullptr;
 	ClearBuffer();
 	ModeWrite=false;
-	Name[0]=0;
+	Name.clear();
 }
 
 CStdFile::~CStdFile()
@@ -58,21 +58,21 @@ bool CStdFile::Create(const char *szFilename, bool fCompressed, bool fExecutable
 
 		StdStrBuf buf;
 		buf.Format("<%p>", pMemory);
-		SCopy(buf.getData(), Name, _MAX_PATH);
+		Name = buf.getData();
 	}
 	// Open standard file
 	else
 	{
-		SCopy(szFilename,Name,_MAX_PATH);
+		Name = szFilename ? szFilename : "";
 		int flags = _O_BINARY|O_CLOEXEC|O_CREAT|O_WRONLY|O_TRUNC;
 #ifdef _WIN32
 		int mode = _S_IREAD|_S_IWRITE;
-		int fd = _wopen(GetWideChar(Name), flags, mode);
+		int fd = _wopen(GetWideChar(Name.c_str()), flags, mode);
 #else
 		mode_t mode = S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH;
 		if (fExecutable)
 			mode |= S_IXUSR|S_IXGRP|S_IXOTH;
-		int fd = open(Name, flags, mode);
+		int fd = open(Name.c_str(), flags, mode);
 #endif
 		if (fd == -1) return false;
 		if (fCompressed)
@@ -93,17 +93,17 @@ bool CStdFile::Create(const char *szFilename, bool fCompressed, bool fExecutable
 
 bool CStdFile::Open(const char *szFilename, bool fCompressed)
 {
-	SCopy(szFilename,Name,_MAX_PATH);
+	Name = szFilename ? szFilename : "";
 	thread_check.Set();
 	// Set modes
 	ModeWrite=false;
 	int flags = _O_BINARY|O_CLOEXEC|O_RDONLY;
 #ifdef _WIN32
 	int mode = _S_IREAD|_S_IWRITE;
-	int fd = _wopen(GetWideChar(Name), flags, mode);
+	int fd = _wopen(GetWideChar(Name.c_str()), flags, mode);
 #else
 	mode_t mode = S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH;
-	int fd = open(Name, flags, mode);
+	int fd = open(Name.c_str(), flags, mode);
 #endif
 	if(fd == -1) return false;
 	if (fCompressed)
@@ -130,15 +130,15 @@ bool CStdFile::Open(const char *szFilename, bool fCompressed)
 
 bool CStdFile::Append(const char *szFilename, bool text)
 {
-	SCopy(szFilename,Name,_MAX_PATH);
+	Name = szFilename ? szFilename : "";
 	thread_check.Set();
 	// Set modes
 	ModeWrite=true;
 	// Open standard file
 #ifdef _WIN32
-	if (!(hFile = _wfopen(GetWideChar(Name), text ? L"at" : L"ab"))) return false;
+	if (!(hFile = _wfopen(GetWideChar(Name.c_str()), text ? L"at" : L"ab"))) return false;
 #else
-	if (!(hFile=fopen(Name,text ? "at" : "ab"))) return false;
+	if (!(hFile=fopen(Name.c_str(),text ? "at" : "ab"))) return false;
 #endif
 	// Reset buffer
 	ClearBuffer();
@@ -152,7 +152,7 @@ bool CStdFile::Close(StdBuf **ppMemory)
 	thread_check.Check();
 	bool rval=true;
 	Status=false;
-	Name[0]=0;
+	Name.clear();
 	// Save buffer if in write mode
 	if (ModeWrite && BufferLoad) if (!SaveBuffer()) rval=false;
 	// Close file(s)
@@ -177,7 +177,7 @@ bool CStdFile::Close(StdBuf **ppMemory)
 bool CStdFile::Default()
 {
 	Status=false;
-	Name[0]=0;
+	Name.clear();
 	hgzFile=nullptr;
 	hFile=nullptr;
 	pMemory=nullptr;
