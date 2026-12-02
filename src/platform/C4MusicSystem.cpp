@@ -166,12 +166,12 @@ void C4MusicSystem::Load(const char *szFile)
 
 void C4MusicSystem::LoadDir(const char *szPath)
 {
-	char Path[_MAX_FNAME_LEN], File[_MAX_FNAME_LEN];
+	char Path[_MAX_PATH_LEN], File[_MAX_FNAME_LEN];
 	C4Group *pDirGroup = nullptr;
 	// split path
-	SCopy(szPath, Path, _MAX_FNAME);
+	SCopy(szPath, Path, _MAX_PATH);
 	char *pFileName = GetFilename(Path);
-	SCopy(pFileName, File);
+	SCopy(pFileName, File, _MAX_FNAME);
 	*(pFileName - 1) = 0;
 	// no file name?
 	if (!File[0])
@@ -197,7 +197,7 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		else
 		{
 			// ok, set wildcard (load the whole directory)
-			SCopy(szPath, Path);
+			SCopy(szPath, Path, _MAX_PATH);
 			SCopy("*", File);
 		}
 	}
@@ -217,8 +217,8 @@ void C4MusicSystem::LoadDir(const char *szPath)
 	pDirGroup->ResetSearch();
 	while (pDirGroup->FindNextEntry(File, szFile))
 	{
-		char strFullPath[_MAX_FNAME_LEN];
-		sprintf(strFullPath, "%s%c%s", Path, DirectorySeparator, szFile);
+		char strFullPath[_MAX_PATH_LEN];
+		snprintf(strFullPath, sizeof(strFullPath), "%s%c%s", Path, DirectorySeparator, szFile);
 		Load(strFullPath);
 	}
 	// free it

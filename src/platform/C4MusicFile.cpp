@@ -54,7 +54,7 @@ bool C4MusicFile::RemTempFile()
 
 bool C4MusicFile::Init(const char *szFile)
 {
-	SCopy(szFile, FileName);
+	SCopy(szFile, FileName, _MAX_PATH);
 	return true;
 }
 

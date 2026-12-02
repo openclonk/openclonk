@@ -357,7 +357,7 @@ bool C4Def::Load(C4Group &hGroup,
 		AddFileMonitoring = true;
 
 	// Store filename
-	SCopy(hGroup.GetFullName().getData(),Filename);
+	SCopy(hGroup.GetFullName().getData(),Filename, _MAX_PATH);
 
 	// Verbose log filename
 	if (Config.Graphics.VerboseObjectLoading>=3)

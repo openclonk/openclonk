@@ -668,8 +668,8 @@ bool C4Group::Open(const char *group_name, bool do_create)
 		return Error("Open: Empty filename");
 	}
 
-	char group_name_native[_MAX_FNAME];
-	SCopy(group_name, group_name_native, _MAX_FNAME);
+	char group_name_native[_MAX_PATH_LEN];
+	SCopy(group_name, group_name_native, _MAX_PATH);
 	// Convert to native path
 	SReplaceChar(group_name_native, AltDirectorySeparator, DirectorySeparator);
 
@@ -697,8 +697,8 @@ bool C4Group::Open(const char *group_name, bool do_create)
 
 	// While not a real reference (child group), trace back to mother group or folder.
 	// Open mother and child in exclusive mode.
-	char group_name_real[_MAX_FNAME];
-	SCopy(group_name_native, group_name_real, _MAX_FNAME);
+	char group_name_real[_MAX_PATH_LEN];
+	SCopy(group_name_native, group_name_real, _MAX_PATH);
 	do
 	{
 		if (!TruncatePath(group_name_real))
@@ -844,16 +844,16 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 		p->StdFile.Close();
 
 		// Get path to target folder file
-		char target_folder_name[_MAX_FNAME];
-		SCopy(GetName(),target_folder_name, _MAX_FNAME);
+		char target_folder_name[_MAX_PATH_LEN];
+		SCopy(GetName(),target_folder_name, _MAX_PATH-1);
 		AppendBackslash(target_folder_name);
 		if (entry_name)
 		{
-			SAppend(entry_name, target_folder_name);
+			SAppend(entry_name, target_folder_name, _MAX_PATH);
 		}
 		else
 		{
-			SAppend(GetFilename(filename), target_folder_name);
+			SAppend(GetFilename(filename), target_folder_name, _MAX_PATH);
 		}
 
 		switch (status)
@@ -935,7 +935,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 	}
 
 	// Init list entry data
-	SCopy(filename, next->DiskPath, _MAX_FNAME);
+	SCopy(filename, next->DiskPath, _MAX_PATH);
 	next->Status = status;
 	next->MemoryBuffer = buffer;
 	next->Next = nullptr;
@@ -1030,8 +1030,8 @@ bool C4Group::Close()
 
 bool C4Group::Save(bool reopen)
 {
-	char temp_filename[_MAX_FNAME+1];
-	char group_filename[_MAX_FNAME+1];
+	char temp_filename[_MAX_PATH_LEN];
+	char group_filename[_MAX_PATH_LEN];
 
 	// Create temporary core list with new actual offsets to be saved
 	int32_t contents_size = 0;
@@ -1054,21 +1054,21 @@ bool C4Group::Save(bool reopen)
 	if (!hold_in_memory)
 	{
 		// Create target temp file (in temp directory!)
-		SCopy(GetName(), group_filename, _MAX_FNAME);
+		SCopy(GetName(), group_filename, _MAX_PATH);
 		if (C4Group_TempPath[0])
 		{
-			SCopy(C4Group_TempPath, temp_filename, _MAX_FNAME);
-			SAppend(GetFilename(GetName()),temp_filename, _MAX_FNAME);
+			SCopy(C4Group_TempPath, temp_filename, _MAX_PATH);
+			SAppend(GetFilename(GetName()),temp_filename, _MAX_PATH);
 		}
 		else
 		{
-			SCopy(GetName(), temp_filename, _MAX_FNAME);
+			SCopy(GetName(), temp_filename, _MAX_PATH);
 		}
 		MakeTempFilename(temp_filename);
 		// (Temp file must not have the same name as the group.)
 		if (SEqual(temp_filename, group_filename))
 		{
-			SAppend(".tmp", temp_filename); // Add a second temp extension
+			SAppend(".tmp", temp_filename, _MAX_PATH); // Add a second temp extension
 			MakeTempFilename(temp_filename);
 		}
 	}
@@ -1221,8 +1221,8 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 
 	case C4GroupEntry::C4GRES_OnDisk: // Copy/move from disk item to std file
 	{
-		char file_source[_MAX_FNAME_LEN];
-		SCopy(entry->DiskPath, file_source, _MAX_FNAME);
+		char file_source[_MAX_PATH_LEN];
+		SCopy(entry->DiskPath, file_source, _MAX_PATH);
 
 		// Disk item is a directory
 		if (DirectoryExists(entry->DiskPath))
@@ -1713,8 +1713,8 @@ bool C4Group::DeleteEntry(const char *filename, bool do_recycle)
 		break;
 	case P::ST_Unpacked:
 		p->StdFile.Close();
-		char path[_MAX_FNAME_LEN];
-		sprintf(path,"%s%c%s", GetName(),DirectorySeparator, filename);
+		char path[_MAX_PATH_LEN];
+		snprintf(path, sizeof(path), "%s%c%s", GetName(),DirectorySeparator, filename);
 
 		if (do_recycle)
 		{
@@ -1761,12 +1761,12 @@ bool C4Group::Rename(const char *filename, const char *new_name)
 	case P::ST_Unpacked:
 		p->StdFile.Close();
 
-		char path[_MAX_FNAME_LEN];
+		char path[_MAX_PATH_LEN];
 		SCopy(GetName(),path, _MAX_PATH-1);
 		AppendBackslash(path);
 		SAppend(filename, path, _MAX_PATH);
 
-		char path2[_MAX_FNAME_LEN];
+		char path2[_MAX_PATH_LEN];
 		SCopy(GetName(),path2, _MAX_PATH-1);
 		AppendBackslash(path2);
 		SAppend(new_name, path2, _MAX_PATH);
@@ -1871,22 +1871,22 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 {
 	CStdFile temp_file;
 	CStdFile dummy;
-	char temp_file_name[_MAX_FNAME_LEN];
-	char target_file_name[_MAX_FNAME_LEN];
+	char temp_file_name[_MAX_PATH_LEN];
+	char target_file_name[_MAX_PATH_LEN];
 
 	// Target file name
 	if (destination)
 	{
-		SCopy(destination, target_file_name, _MAX_FNAME-1);
+		SCopy(destination, target_file_name, _MAX_PATH-1);
 		if (DirectoryExists(target_file_name))
 		{
 			AppendBackslash(target_file_name);
-			SAppend(filename, target_file_name, _MAX_FNAME);
+			SAppend(filename, target_file_name, _MAX_PATH);
 		}
 	}
 	else
 	{
-		SCopy(filename, target_file_name, _MAX_FNAME);
+		SCopy(filename, target_file_name, _MAX_PATH);
 	}
 
 	// Extract
@@ -1906,7 +1906,7 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 		dummy.Close();
 
 		// Make temp target file name
-		SCopy(target_file_name, temp_file_name, _MAX_FNAME);
+		SCopy(target_file_name, temp_file_name, _MAX_PATH);
 		MakeTempFilename(temp_file_name);
 		// Create temp target file
 		if (!temp_file.Create(temp_file_name, !!entry->ChildGroup, !!entry->Executable))
@@ -1937,8 +1937,8 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 		}
 		break;
 	case P::ST_Unpacked: // Copy item from folder to target
-		char path[_MAX_FNAME_LEN];
-		sprintf(path,"%s%c%s", GetName(),DirectorySeparator, filename);
+		char path[_MAX_PATH_LEN];
+		snprintf(path, sizeof(path), "%s%c%s", GetName(),DirectorySeparator, filename);
 		if (!CopyItem(path, target_file_name))
 		{
 			return Error("ExtractEntry: Cannot copy item");
@@ -1986,8 +1986,8 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 	p->ExclusiveChild = is_exclusive;
 
 	// Folder: Simply set status and return
-	char path[_MAX_FNAME_LEN];
-	SCopy( GetFullName().getData(), path, _MAX_FNAME);
+	char path[_MAX_PATH_LEN];
+	SCopy( GetFullName().getData(), path, _MAX_PATH);
 	if (DirectoryExists(path))
 	{
 		p->FileName = path;
@@ -2197,10 +2197,10 @@ bool C4Group::SetFilePtr2Entry(const char *entry_name, bool needs_to_be_a_group)
 
 	case P::ST_Unpacked:
 		p->StdFile.Close();
-		char path[_MAX_FNAME_LEN];
-		SCopy(GetName(),path, _MAX_FNAME);
+		char path[_MAX_PATH_LEN];
+		SCopy(GetName(),path, _MAX_PATH-1);
 		AppendBackslash(path);
-		SAppend(entry_name, path);
+		SAppend(entry_name, path, _MAX_PATH);
 		return p->StdFile.Open(path, needs_to_be_a_group);
 
 	default: break; // InGrp & Deleted ignored
