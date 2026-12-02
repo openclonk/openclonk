@@ -1,14 +1,14 @@
 name: Nightly
 
 # Builds the game every night (if master changed) and publishes it as the
-# "nightly" pre-release. Pushes to the nightly-dev and nightly-linux branches
-# build without publishing, to try out changes to this workflow.
+# "nightly" pre-release. Pushes to the nightly-dev branch build without
+# publishing, to try out changes to this workflow.
 on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
   push:
-    branches: [nightly-dev, nightly-linux]
+    branches: [nightly-dev]
 
 permissions:
   contents: write
@@ -247,4 +247,4 @@ jobs:
           gh release delete nightly --cleanup-tag --yes || true
           gh release create nightly dist/* --prerelease --target "${{ github.sha }}" \
             --title "Nightly build (unofficial)" \
-            --notes "Built automatically from commit ${{ github.sha }}. Unsigned: Windows may warn before starting it, and on macOS right-click the app and choose Open."
+            --notes "Built automatically from commit ${{ github.sha }}. Windows may warn before starting the unsigned game. On Linux, make the AppImage executable (chmod +x) and start it."
