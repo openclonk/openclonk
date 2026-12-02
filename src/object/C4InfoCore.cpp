@@ -51,14 +51,14 @@ void C4PlayerInfoCore::Default(C4RankSystem *pRanks)
 	ExtraData = C4ValueMapData();
 	PrefControl.Clear();
 	Rank = 0;
-	SCopy("Neuling",PrefName);
+	SCopy("Neuling",PrefName,C4MaxName);
 	if (pRanks)
 	{
-		SCopy(pRanks->GetRankName(Rank, false).getData(), RankName);
+		SCopy(pRanks->GetRankName(Rank, false).getData(), RankName, C4MaxName);
 	}
 	else
 	{
-		SCopy("Rang", RankName);
+		SCopy("Rang", RankName, C4MaxName);
 	}
 	PrefClonkSkin = 0;
 	PrefColor = 0;

@@ -76,7 +76,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 {
 	int32_t iResult=0;
 	C4Def *nDef = nullptr;
-	char szEntryname[_MAX_FNAME_LEN];
+	StdStrBuf szEntryname;
 	C4Group hChild;
 	bool fPrimaryDef=false;
 	bool fThisSearchMessage=false;
@@ -128,8 +128,8 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	// Load sub definitions
 	int i = 0;
 	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry(C4CFN_DefFiles,szEntryname))
-		if (hChild.OpenAsChild(&hGroup,szEntryname))
+	while (hGroup.FindNextEntry(C4CFN_DefFiles,&szEntryname))
+		if (hChild.OpenAsChild(&hGroup,szEntryname.getData()))
 		{
 			// Hack: Assume that there are sixteen sub definitions to avoid unnecessary I/O
 			int iSubMinProgress = std::min(iMaxProgress, iMinProgress + ((iMaxProgress - iMinProgress) * i) / 16);
@@ -188,8 +188,8 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 			LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),pDef->GetName(),pLastDef->id.ToString());
 			if (Config.Graphics.VerboseObjectLoading >= 2)
 			{
-				LogF("      Old def at %s",pLastDef->Filename);
-				LogF("     Overload by %s",pDef->Filename);
+				LogF("      Old def at %s",pLastDef->Filename.getData());
+				LogF("     Overload by %s",pDef->Filename.getData());
 			}
 		}
 
@@ -325,7 +325,7 @@ C4Def *C4DefList::GetByPath(const char *szPath)
 	// search defs
 	const char *szDefPath;
 	for (C4Def *pDef = FirstDef; pDef; pDef = pDef->Next)
-		if ((szDefPath = Config.AtRelativePath(pDef->Filename)))
+		if ((szDefPath = Config.AtRelativePath(pDef->Filename.getData())))
 			if (SEqual2NoCase(szPath, szDefPath))
 			{
 				// the definition itself?
@@ -429,7 +429,7 @@ bool C4DefList::Reload(C4Def *pDef, DWORD dwLoadWhat, const char *szLanguage, C4
 	pDef->Clear(); // Assume filename is being kept
 	// Reload def
 	C4Group hGroup;
-	if (!hGroup.Open(pDef->Filename)) return false;
+	if (!hGroup.Open(pDef->Filename.getData())) return false;
 	// clear all skeletons in that group, so that deleted skeletons are also deleted in the engine
 	SkeletonLoader->RemoveSkeletonsInGroup(hGroup.GetName());
 	// load the definition

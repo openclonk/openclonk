@@ -300,7 +300,7 @@ void C4Def::Default()
 	DefaultDefCore();
 	Next=nullptr;
 	Temporary=false;
-	Filename[0]=0;
+	Filename.Copy("");
 	Creation=0;
 	Count=0;
 	MainFace.Set(nullptr,0,0,0,0);
@@ -353,17 +353,17 @@ bool C4Def::Load(C4Group &hGroup,
 	)
 {
 	bool AddFileMonitoring = false;
-	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().getData(),Filename) && !hGroup.IsPacked())
+	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().getData(),Filename.getData()) && !hGroup.IsPacked())
 		AddFileMonitoring = true;
 
 	// Store filename
-	SCopy(hGroup.GetFullName().getData(),Filename, _MAX_PATH);
+	Filename.Copy(hGroup.GetFullName());
 
 	// Verbose log filename
 	if (Config.Graphics.VerboseObjectLoading>=3)
 		Log(hGroup.GetFullName().getData());
 
-	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename);
+	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename.getData());
 
 	// Pre-read all images and shader stuff because they ar eaccessed in unpredictable order during loading
 	hGroup.PreCacheEntries(C4CFN_ShaderFiles);
@@ -420,14 +420,14 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 	// Load all mesh materials from this folder
 	C4DefAdditionalResourcesLoader loader(hGroup);
 	hGroup.ResetSearch();
-	char MaterialFilename[_MAX_PATH_LEN]; *MaterialFilename = 0;
+	StdStrBuf MaterialFilename;
 	
 	for (const auto &mat : mesh_materials)
 	{
 		::MeshMaterialManager.Remove(mat, &gfx_backup->GetUpdater());
 	}
 	mesh_materials.clear();
-	while (hGroup.FindNextEntry(C4CFN_DefMaterials, MaterialFilename, nullptr, !!*MaterialFilename))
+	while (hGroup.FindNextEntry(C4CFN_DefMaterials, &MaterialFilename, nullptr, MaterialFilename.getLength() > 0))
 	{
 		StdStrBuf material;
 		if (hGroup.LoadEntryString(MaterialFilename, &material))

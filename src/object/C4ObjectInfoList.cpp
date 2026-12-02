@@ -58,15 +58,15 @@ int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 {
 	C4ObjectInfo *ninf;
 	int32_t infn = 0;
-	char entryname[256 + 1];
+	StdStrBuf entryname;
 
 	// Search all oci files
 	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry(C4CFN_ObjectInfoFiles, entryname))
+	while (hGroup.FindNextEntry(C4CFN_ObjectInfoFiles, &entryname))
 	{
 		if ((ninf = new C4ObjectInfo))
 		{
-			if (ninf->Load(hGroup,entryname))
+			if (ninf->Load(hGroup,entryname.getData()))
 			{
 				Add(ninf);
 				infn++;
@@ -80,10 +80,10 @@ int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 
 	// Search subfolders
 	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry("*", entryname))
+	while (hGroup.FindNextEntry("*", &entryname))
 	{
 		C4Group ItemGroup;
-		if (ItemGroup.OpenAsChild(&hGroup, entryname))
+		if (ItemGroup.OpenAsChild(&hGroup, entryname.getData()))
 		{
 			Load(ItemGroup);
 		}
@@ -113,7 +113,7 @@ void C4ObjectInfoList::MakeValidName(char *sName)
 	size_t namelen = SLen(sName);
 	for (int32_t identifier = 2; NameExists(sName); identifier++)
 	{
-		sprintf(number_suffix, " %d", identifier);
+		snprintf(number_suffix, sizeof(number_suffix), " %d", identifier);
 		SCopy(number_suffix, sName + std::min(namelen, C4MaxName - SLen(number_suffix)));
 	}
 }

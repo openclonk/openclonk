@@ -225,14 +225,14 @@ bool C4DefGraphics::LoadSkeleton(C4Group &hGroup, const char* szFileName, StdMes
 
 bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fColorByOwner)
 {
-	char Filename[_MAX_PATH_LEN]; *Filename=0;
+	StdStrBuf Filename;
 
 	// load skeletons
 	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry("*", Filename, nullptr, !!*Filename))
+	while (hGroup.FindNextEntry("*", &Filename, nullptr, Filename.getLength() > 0))
 	{
-		if (!WildcardMatch(C4CFN_DefSkeleton, Filename) && !WildcardMatch(C4CFN_DefSkeletonXml, Filename)) continue;
-		LoadSkeleton(hGroup, Filename, loader);
+		if (!WildcardMatch(C4CFN_DefSkeleton, Filename.getData()) && !WildcardMatch(C4CFN_DefSkeletonXml, Filename.getData())) continue;
+		LoadSkeleton(hGroup, Filename.getData(), loader);
 	}
 
 	// Try from Mesh first
@@ -243,59 +243,58 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 	// load additional graphics
 	C4DefGraphics *pLastGraphics = this;
 	const int32_t iOverlayWildcardPos = SCharPos('*', C4CFN_ClrByOwnerEx);
-	hGroup.ResetSearch(); *Filename=0;
+	hGroup.ResetSearch(); Filename.Clear();
 	const char* const AdditionalGraphics[] = { C4CFN_DefGraphicsEx, C4CFN_DefGraphicsExMesh, C4CFN_DefGraphicsExMeshXml, nullptr };
-	while (hGroup.FindNextEntry("*", Filename, nullptr, !!*Filename))
+	while (hGroup.FindNextEntry("*", &Filename, nullptr, Filename.getLength() > 0))
 	{
 		for(const char* const* szWildcard = AdditionalGraphics; *szWildcard != nullptr; ++szWildcard)
 		{
-			if(!WildcardMatch(*szWildcard, Filename)) continue;
+			if(!WildcardMatch(*szWildcard, Filename.getData())) continue;
 			// skip def graphics
-			if (SEqualNoCase(Filename, C4CFN_DefGraphics) || SEqualNoCase(Filename, C4CFN_DefMesh) || SEqualNoCase(Filename, C4CFN_DefMeshXml)) continue;
+			if (SEqualNoCase(Filename.getData(), C4CFN_DefGraphics) || SEqualNoCase(Filename.getData(), C4CFN_DefMesh) || SEqualNoCase(Filename.getData(), C4CFN_DefMeshXml)) continue;
 			// skip scaled def graphics
-			if (WildcardMatch(C4CFN_DefGraphicsScaled, Filename)) continue;
+			if (WildcardMatch(C4CFN_DefGraphicsScaled, Filename.getData())) continue;
 			// get name
-			char GrpName[_MAX_PATH_LEN];
+			StdStrBuf GrpName;
 			const int32_t iWildcardPos = SCharPos('*', *szWildcard);
-			SCopy(Filename + iWildcardPos, GrpName, _MAX_PATH);
-			RemoveExtension(GrpName);
+			GrpName.Copy(Filename.getData() + iWildcardPos);
+			RemoveExtension(&GrpName);
 			// remove trailing number for scaled graphics
 			int32_t extpos; int scale;
-			if ((extpos = SCharLastPos('.', GrpName)) > -1)
-				if (sscanf(GrpName+extpos+1, "%d", &scale) == 1)
-					GrpName[extpos] = '\0';
+			if ((extpos = SCharLastPos('.', GrpName.getData())) > -1)
+				if (sscanf(GrpName.getData()+extpos+1, "%d", &scale) == 1)
+					GrpName.SetLength(extpos);
 			// clip to max length
-			GrpName[C4MaxName]=0;
+			if (GrpName.getLength() > C4MaxName) GrpName.SetLength(C4MaxName);
 			// create new graphics
-			pLastGraphics->pNext = new C4AdditionalDefGraphics(pDef, GrpName);
+			pLastGraphics->pNext = new C4AdditionalDefGraphics(pDef, GrpName.getData());
 			pLastGraphics = pLastGraphics->pNext;
 			if(*szWildcard == AdditionalGraphics[0])
 			{
 				// create overlay-filename
-				char OverlayFn[_MAX_PATH_LEN];
+				StdStrBuf OverlayFn;
 				if(fColorByOwner)
 				{
 					// GraphicsX.png -> OverlayX.png
-					SCopy(C4CFN_ClrByOwnerEx, OverlayFn, _MAX_PATH);
-					OverlayFn[iOverlayWildcardPos]=0;
-					SAppend(Filename + iWildcardPos, OverlayFn);
-					EnforceExtension(OverlayFn, GetExtension(C4CFN_ClrByOwnerEx));
+					OverlayFn.Copy(C4CFN_ClrByOwnerEx, iOverlayWildcardPos);
+					OverlayFn.Append(Filename.getData() + iWildcardPos);
+					EnforceExtension(&OverlayFn, GetExtension(C4CFN_ClrByOwnerEx));
 				}
 
 				// create normal filename
-				char NormalFn[_MAX_PATH_LEN];
-				SCopy(C4CFN_NormalMapEx, NormalFn, _MAX_PATH);
-				NormalFn[iOverlayWildcardPos]=0;
-				SAppend(Filename + iWildcardPos, NormalFn);
-				EnforceExtension(NormalFn, GetExtension(C4CFN_NormalMapEx));
+				// (note: the prefix length of the overlay file name is used here, too)
+				StdStrBuf NormalFn;
+				NormalFn.Copy(C4CFN_NormalMapEx, iOverlayWildcardPos);
+				NormalFn.Append(Filename.getData() + iWildcardPos);
+				EnforceExtension(&NormalFn, GetExtension(C4CFN_NormalMapEx));
 
 				// load them
-				if (!pLastGraphics->LoadBitmap(hGroup, Filename, fColorByOwner ? OverlayFn : nullptr, NormalFn, fColorByOwner))
+				if (!pLastGraphics->LoadBitmap(hGroup, Filename.getData(), fColorByOwner ? OverlayFn.getData() : nullptr, NormalFn.getData(), fColorByOwner))
 					return false;
 			}
 			else
 			{
-				if (!pLastGraphics->LoadMesh(hGroup, Filename, loader))
+				if (!pLastGraphics->LoadMesh(hGroup, Filename.getData(), loader))
 					return false;
 			}
 		}

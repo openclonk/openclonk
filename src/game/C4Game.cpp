@@ -2509,7 +2509,7 @@ bool C4Game::ReloadDef(C4ID id)
 	if (!::GraphicsResource.RegisterMainGroups()) return false;
 
 	// Message
-	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename));
+	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.getData()));
 
 	// Reload def
 	bool reload_succeeded;
