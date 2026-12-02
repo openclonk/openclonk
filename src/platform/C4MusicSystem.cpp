@@ -166,26 +166,26 @@ void C4MusicSystem::Load(const char *szFile)
 
 void C4MusicSystem::LoadDir(const char *szPath)
 {
-	char Path[_MAX_PATH_LEN], File[_MAX_FNAME_LEN];
+	StdStrBuf Path, File;
 	C4Group *pDirGroup = nullptr;
 	// split path
-	SCopy(szPath, Path, _MAX_PATH);
-	char *pFileName = GetFilename(Path);
-	SCopy(pFileName, File, _MAX_FNAME);
-	*(pFileName - 1) = 0;
+	Path.Copy(szPath ? szPath : "");
+	const char *pFileName = GetFilename(Path.getData());
+	File.Copy(pFileName);
+	if (pFileName > Path.getData()) Path.SetLength(pFileName - Path.getData() - 1);
 	// no file name?
-	if (!File[0])
+	if (!File.getLength())
 		// -> add the whole directory
-		SCopy("*", File);
+		File.Copy("*");
 	// no wildcard match?
-	else if (!SSearch(File, "*?"))
+	else if (!SSearch(File.getData(), "*?"))
 	{
 		// then it's either a file or a directory - do the test with C4Group
 		pDirGroup = new C4Group();
 		if (!pDirGroup->Open(szPath))
 		{
 			// so it must be a file
-			if (!pDirGroup->Open(Path))
+			if (!pDirGroup->Open(Path.getData()))
 			{
 				// -> file/dir doesn't exist
 				LogF("Music File not found: %s", szPath);
@@ -197,15 +197,15 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		else
 		{
 			// ok, set wildcard (load the whole directory)
-			SCopy(szPath, Path, _MAX_PATH);
-			SCopy("*", File);
+			Path.Copy(szPath);
+			File.Copy("*");
 		}
 	}
 	// open directory group, if not already done so
 	if (!pDirGroup)
 	{
 		pDirGroup = new C4Group();
-		if (!pDirGroup->Open(Path))
+		if (!pDirGroup->Open(Path.getData()))
 		{
 			LogF("Music File not found: %s", szPath);
 			delete pDirGroup;
@@ -213,13 +213,12 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		}
 	}
 	// search file(s)
-	char szFile[_MAX_FNAME_LEN];
+	StdStrBuf szFile;
 	pDirGroup->ResetSearch();
-	while (pDirGroup->FindNextEntry(File, szFile))
+	while (pDirGroup->FindNextEntry(File.getData(), &szFile))
 	{
-		char strFullPath[_MAX_PATH_LEN];
-		snprintf(strFullPath, sizeof(strFullPath), "%s%c%s", Path, DirectorySeparator, szFile);
-		Load(strFullPath);
+		StdStrBuf strFullPath = FormatString("%s%c%s", Path.getData(), DirectorySeparator, szFile.getData());
+		Load(strFullPath.getData());
 	}
 	// free it
 	delete pDirGroup;
@@ -235,15 +234,15 @@ void C4MusicSystem::LoadMoreMusic()
 	while (pPos && *pPos)
 	{
 		// get line
-		char szLine[1024 + 1];
-		SCopyUntil(pPos, szLine, '\n', 1024);
+		StdStrBuf szLine;
+		szLine.CopyUntil(pPos, '\n');
 		pPos = strchr(pPos, '\n'); if (pPos) pPos++;
 		// remove leading whitespace
-		char *pLine = szLine;
+		char *pLine = szLine.getMData();
 		while (*pLine == ' ' || *pLine == '\t' || *pLine == '\r') pLine++;
 		// and whitespace at end
-		char *p = pLine + strlen(pLine) - 1;
-		while (*p == ' ' || *p == '\t' || *p == '\r') { *p = 0; --p; }
+		char *p = pLine + strlen(pLine);
+		while (p > pLine && (p[-1] == ' ' || p[-1] == '\t' || p[-1] == '\r')) *--p = 0;
 		// comment?
 		if (*pLine == '#')
 		{
@@ -366,12 +365,12 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 		// Search in list
 		for (NewFile = Songs; NewFile; NewFile = NewFile->pNext)
 		{
-			char songname[_MAX_FNAME_LEN];
-			SCopy(szSongname, songname); DefaultExtension(songname, "mid");
-			if (SEqual(GetFilename(NewFile->FileName), songname))
+			StdStrBuf songname;
+			songname.Copy(szSongname); DefaultExtension(&songname, "mid");
+			if (SEqual(GetFilename(NewFile->FileName.getData()), songname.getData()))
 				break;
-			SCopy(szSongname, songname); DefaultExtension(songname, "ogg");
-			if (SEqual(GetFilename(NewFile->FileName), songname))
+			songname.Copy(szSongname); DefaultExtension(&songname, "ogg");
+			if (SEqual(GetFilename(NewFile->FileName.getData()), songname.getData()))
 				break;
 		}
 	}
@@ -638,10 +637,10 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 	if (szPlayList && *szPlayList)
 	{
 		// match
-		char szFileName[_MAX_FNAME_LEN];
-		for (int cnt = 0; SGetModule(szPlayList, cnt, szFileName, _MAX_FNAME); cnt++)
+		std::string szFileName;
+		for (int cnt = 0; SGetModule(szPlayList, cnt, szFileName); cnt++)
 			for (pFile = Songs; pFile; pFile = pFile->pNext) if (pFile->NoPlay)
-				if (WildcardMatch(szFileName, GetFilename(pFile->FileName)) || pFile->HasCategory(szFileName))
+				if (WildcardMatch(szFileName.c_str(), GetFilename(pFile->FileName.getData())) || pFile->HasCategory(szFileName.c_str()))
 				{
 					ASongCount++;
 					pFile->NoPlay = false;
@@ -652,7 +651,7 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 		// default: all files except the ones beginning with an at ('@')
 		// Ignore frontend and credits music
 		for (pFile = Songs; pFile; pFile = pFile->pNext)
-			if (*GetFilename(pFile->FileName) != '@' &&
+			if (*GetFilename(pFile->FileName.getData()) != '@' &&
 			    !pFile->HasCategory("frontend") &&
 			    !pFile->HasCategory("credits"))
 			{

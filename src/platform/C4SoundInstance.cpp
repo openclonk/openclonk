@@ -29,10 +29,7 @@
 
 using namespace C4SoundLoaders;
 
-C4SoundEffect::C4SoundEffect()
-{
-	Name[0]=0;
-}
+C4SoundEffect::C4SoundEffect() = default;
 
 C4SoundEffect::~C4SoundEffect()
 {
@@ -61,14 +58,14 @@ bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *na
 	if (namespace_prefix)
 	{
 		// Local sound name
-		SAppend(namespace_prefix, Name, C4MaxSoundName);
-		SAppend("::", Name, C4MaxSoundName);
-		SAppend(szFileName, Name, C4MaxSoundName);
+		Name.Append(namespace_prefix);
+		Name.Append("::");
+		Name.Append(szFileName);
 	}
 	else
 	{
 		// Global sound name
-		SCopy(szFileName, Name, C4MaxSoundName);
+		Name.Copy(szFileName);
 	}
 	return true;
 }
@@ -106,7 +103,7 @@ bool C4SoundEffect::Load(BYTE *pData, size_t iDataLen, bool fRaw)
 			break;
 		}
 	}
-	*Name = '\0';
+	Name.Copy("");
 	return !!pSample;
 }
 

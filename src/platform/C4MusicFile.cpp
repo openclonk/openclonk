@@ -28,7 +28,7 @@
 
 void C4MusicFile::Announce()
 {
-	LogF(LoadResStr("IDS_PRC_PLAYMUSIC"), GetFilename(FileName));
+	LogF(LoadResStr("IDS_PRC_PLAYMUSIC"), GetFilename(FileName.getData()));
 	announced = true;
 }
 
@@ -37,7 +37,7 @@ bool C4MusicFile::ExtractFile()
 	// safety
 	if (SongExtracted) return true;
 	// extract entry
-	if (!C4Group_CopyItem(FileName, Config.AtTempPath(C4CFN_TempMusic2))) return false;
+	if (!C4Group_CopyItem(FileName.getData(), Config.AtTempPath(C4CFN_TempMusic2))) return false;
 	// ok
 	SongExtracted = true;
 	return true;
@@ -54,7 +54,7 @@ bool C4MusicFile::RemTempFile()
 
 bool C4MusicFile::Init(const char *szFile)
 {
-	SCopy(szFile, FileName, _MAX_PATH);
+	FileName.Copy(szFile ? szFile : "");
 	return true;
 }
 
@@ -112,7 +112,7 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	{
 		char *file_contents;
 		size_t file_size;
-		if (!C4Group_ReadFile(FileName, &file_contents, &file_size))
+		if (!C4Group_ReadFile(FileName.getData(), &file_contents, &file_size))
 			return false;
 		data.SetOwnedData((BYTE *)file_contents, file_size);
 		// C4Group preloaded ogg reader
@@ -125,7 +125,7 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	else
 	{
 		// Load directly from file
-		if (!source_file.Open(FileName))
+		if (!source_file.Open(FileName.getData()))
 			return false;
 		// Uncompressed file ogg reader
 		callbacks.read_func = &::C4SoundLoaders::VorbisLoader::file_read_func;
@@ -220,7 +220,7 @@ bool C4MusicFileOgg::PrepareSourceFileReading()
 	// ensure file is open
 	if (!source_file.IsOpen())
 	{
-		if (!source_file.Open(FileName)) return false;
+		if (!source_file.Open(FileName.getData())) return false;
 		if (last_source_file_pos) if (source_file.Seek(last_source_file_pos, SEEK_SET) < 0) return false;
 	}
 	return true;

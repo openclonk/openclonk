@@ -31,7 +31,7 @@ public:
 	C4SoundEffect();
 	~C4SoundEffect();
 public:
-	char Name[C4MaxSoundName+1];
+	StdCopyStrBuf Name{""};
 	int32_t Instances{0};
 	int32_t SampleRate, Length;
 	C4SoundHandle pSample{0};
@@ -48,7 +48,7 @@ public:
 	int32_t GetStartedInstanceCount(int32_t iX, int32_t iY, int32_t iRad); // local
 	int32_t GetStartedInstanceCount(); // global
 
-	const char *GetFullName() const { return Name; }; // return full name including the path prefix
+	const char *GetFullName() const { return Name.getData(); }; // return full name including the path prefix
 protected:
 	void AddInst(C4SoundInstance *pInst);
 	void RemoveInst(C4SoundInstance *pInst);

@@ -31,7 +31,7 @@ public:
 	virtual ~C4MusicFile() = default;
 
 	// data
-	char FileName[_MAX_PATH_LEN];
+	StdCopyStrBuf FileName;
 	C4MusicFile *pNext{nullptr};
 	int LastPlayed{-1};
 	bool NoPlay{false};
@@ -49,7 +49,7 @@ public:
 	virtual void ClearResumePos() { }
 	virtual C4TimeMilliseconds GetLastInterruptionTime() const { return C4TimeMilliseconds(); }
 
-	virtual StdStrBuf GetDebugInfo() const { return StdStrBuf(FileName); }
+	virtual StdStrBuf GetDebugInfo() const { return FileName.getRef(); }
 
 	bool IsLooping() const { return loop; }
 
