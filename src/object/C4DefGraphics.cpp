@@ -243,6 +243,7 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 	// load additional graphics
 	C4DefGraphics *pLastGraphics = this;
 	const int32_t iOverlayWildcardPos = SCharPos('*', C4CFN_ClrByOwnerEx);
+	const int32_t iNormalWildcardPos = SCharPos('*', C4CFN_NormalMapEx);
 	hGroup.ResetSearch(); Filename.Clear();
 	const char* const AdditionalGraphics[] = { C4CFN_DefGraphicsEx, C4CFN_DefGraphicsExMesh, C4CFN_DefGraphicsExMeshXml, nullptr };
 	while (hGroup.FindNextEntry("*", &Filename, nullptr, Filename.getLength() > 0))
@@ -281,10 +282,9 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 					EnforceExtension(&OverlayFn, GetExtension(C4CFN_ClrByOwnerEx));
 				}
 
-				// create normal filename
-				// (note: the prefix length of the overlay file name is used here, too)
+				// create normal filename: GraphicsX.png -> NormalX.png
 				StdStrBuf NormalFn;
-				NormalFn.Copy(C4CFN_NormalMapEx, iOverlayWildcardPos);
+				NormalFn.Copy(C4CFN_NormalMapEx, iNormalWildcardPos);
 				NormalFn.Append(Filename.getData() + iWildcardPos);
 				EnforceExtension(&NormalFn, GetExtension(C4CFN_NormalMapEx));
 
