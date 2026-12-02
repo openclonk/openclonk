@@ -17,8 +17,10 @@
 // based on SDL implementation
 
 #include "C4ForbidLibraryCompilation.h"
+#ifndef USE_CONSOLE // the server has no OpenGL
 #define GL_SILENCE_DEPRECATION
 #include <epoxy/gl.h>
+#endif
 
 #include "C4Include.h"
 #include "platform/C4Window.h"
