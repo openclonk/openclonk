@@ -115,22 +115,23 @@ bool C4GameSave::SaveScenarioSections()
 	if (!Game.pScenarioSections) return true;
 	// prepare section filename
 	int iWildcardPos = SCharPos('*', C4CFN_ScenarioSections);
-	char fn[_MAX_FNAME_LEN];
+	StdStrBuf fn;
 	// save all modified sections
 	for (C4ScenarioSection *pSect = Game.pScenarioSections; pSect; pSect = pSect->pNext)
 	{
 		// compose section filename
-		SCopy(C4CFN_ScenarioSections, fn);
-		SDelete(fn, 1, iWildcardPos); SInsert(fn, pSect->name.getData(), iWildcardPos);
+		fn.Copy(C4CFN_ScenarioSections, iWildcardPos);
+		if (pSect->name.getData()) fn.Append(pSect->name);
+		fn.Append(&C4CFN_ScenarioSections[iWildcardPos + 1]);
 		// do not save self, because that is implied in CurrentScenarioSection and the main landscape/object data
 		if (pSect == Game.pCurrentScenarioSection)
-			pSaveGroup->DeleteEntry(fn);
+			pSaveGroup->DeleteEntry(fn.getData());
 		else if (pSect->fModified)
 		{
 			// modified section: delete current
-			pSaveGroup->DeleteEntry(fn);
+			pSaveGroup->DeleteEntry(fn.getData());
 			// replace by new
-			pSaveGroup->Add(pSect->temp_filename.getData(), fn);
+			pSaveGroup->Add(pSect->temp_filename.getData(), fn.getData());
 		}
 	}
 	// done, success
@@ -287,8 +288,8 @@ void C4GameSave::WriteDescGameTime(StdStrBuf &sBuf)
 
 void C4GameSave::WriteDescEngine(StdStrBuf &sBuf)
 {
-	char ver[32]; sprintf(ver, "%d.%d", (int)C4XVER1, (int)C4XVER2);
-	sBuf.AppendFormat(LoadResStr("IDS_DESC_VERSION"), ver);
+	StdStrBuf ver = FormatString("%d.%d", (int)C4XVER1, (int)C4XVER2);
+	sBuf.AppendFormat(LoadResStr("IDS_DESC_VERSION"), ver.getData());
 	WriteDescLineFeed(sBuf);
 }
 
@@ -306,7 +307,7 @@ void C4GameSave::WriteDescDefinitions(StdStrBuf &sBuf)
 	// Definition specs
 	if (Game.DefinitionFilenames[0])
 	{
-		char szDef[_MAX_PATH_LEN];
+		std::string szDef;
 		// Desc
 		sBuf.Append(LoadResStr("IDS_DESC_DEFSPECS"));
 		// Get definition modules
@@ -314,7 +315,7 @@ void C4GameSave::WriteDescDefinitions(StdStrBuf &sBuf)
 		{
 			// Get exe relative path
 			StdStrBuf sDefFilename;
-			sDefFilename.Copy(Config.AtRelativePath(szDef));
+			sDefFilename.Copy(Config.AtRelativePath(szDef.c_str()));
 			// Append comma
 			if (cnt>0) sBuf.Append(", ");
 			// Apend to desc
@@ -526,9 +527,7 @@ void C4GameSaveRecord::AdjustCore(C4Scenario &rC4S)
 	if (!rC4S.Head.Film) rC4S.Head.Film=C4SFilm_Normal; /* default to film */
 	rC4S.Head.Icon=29;
 	// default record title
-	char buf[1024 + 1];
-	sprintf(buf, "%03i %s [%d.%d]", iNum, Game.ScenarioTitle.getData(), (int)C4XVER1, (int)C4XVER2);
-	rC4S.Head.Title = buf;
+	rC4S.Head.Title = strprintf("%03i %s [%d.%d]", iNum, Game.ScenarioTitle.getData(), (int)C4XVER1, (int)C4XVER2);
 }
 
 bool C4GameSaveRecord::SaveComponents()

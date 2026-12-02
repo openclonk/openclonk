@@ -216,7 +216,7 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 {
 	// Scan path for folder names
 	int32_t iBackslash;
-	char szFoldername[_MAX_PATH_LEN];
+	StdStrBuf szFoldername;
 	C4Group hGroup;
 #ifdef _WIN32
 	// Allow both backward and forward slashes when searching because the path
@@ -231,11 +231,11 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 #endif
 	{
 		// Get folder name
-		SCopy(szPath,szFoldername,iBackslash);
+		szFoldername.Copy(szPath, iBackslash);
 		// Open folder
-		if (SEqualNoCase(GetExtension(szFoldername),"ocf"))
+		if (SEqualNoCase(GetExtension(szFoldername.getData()),"ocf"))
 		{
-			if (Reloc.Open(hGroup, szFoldername))
+			if (Reloc.Open(hGroup, szFoldername.getData()))
 			{
 				// Check for contained defs
 				// do not, however, add them to the group set:
@@ -244,14 +244,14 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 				if ((iContents = Game.GroupSet.CheckGroupContents(hGroup, C4GSCnt_Definitions)))
 				{
 					// Add folder to list
-					CreateByFile(NRT_Definitions, szFoldername);
+					CreateByFile(NRT_Definitions, szFoldername.getData());
 				}
 				// Close folder
 				hGroup.Close();
 			}
 			else
 			{
-				LogF("Internal WARNING: Could not inspect folder %s for definitions.", szFoldername);
+				LogF("Internal WARNING: Could not inspect folder %s for definitions.", szFoldername.getData());
 			}
 		}
 	}
@@ -265,10 +265,10 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 	if (szDefinitionFilenames && *szDefinitionFilenames)
 	{
 		// add them
-		char szSegment[_MAX_PATH_LEN];
-		for (int32_t cseg=0; SCopySegment(szDefinitionFilenames,cseg,szSegment,';',_MAX_PATH); ++cseg)
-			if (*szSegment)
-				CreateByFile(NRT_Definitions, szSegment);
+		StdStrBuf szSegment, sDefinitionFilenames(szDefinitionFilenames);
+		for (int32_t cseg=0; sDefinitionFilenames.GetSection(cseg,&szSegment,';'); ++cseg)
+			if (szSegment.getLength())
+				CreateByFile(NRT_Definitions, szSegment.getData());
 	}
 
 	LoadFoldersWithLocalDefs(pScenario->Head.Origin ? pScenario->Head.Origin.getData() : hGroup.GetFullName().getData());

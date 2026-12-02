@@ -1949,33 +1949,33 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				drawY -= 5.0f; // aesthetical offset
 
 				// compose string
-				char text[C4GM_MaxText + 1];
+				StdStrBuf text;
 				if (Config.Graphics.ShowCrewNames)
 				if (Config.Graphics.ShowCrewCNames)
 				{
-					sprintf(text, "%s (%s)", crew->GetName(), player->GetName());
+					text.Format("%s (%s)", crew->GetName(), player->GetName());
 				}
 				else
 				{
-					SCopy(player->GetName(), text);
+					text.Copy(player->GetName() ? player->GetName() : "");
 				}
 				else
 				{
-					SCopy(crew->GetName(), text);
+					text.Copy(crew->GetName() ? crew->GetName() : "");
 				}
 
 				// Word wrap to cgo width
 				int32_t char_width, dummy;
 				::GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
 				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, char_width), 20);
-				SWordWrap(text, ' ', '|', iMaxLine);
+				SWordWrap(text.getMData(), ' ', '|', iMaxLine);
 
 				// Center text vertically, too
 				int textWidth, textHeight;
-				::GraphicsResource.FontRegular.GetTextExtent(text, textWidth, textHeight, true);
+				::GraphicsResource.FontRegular.GetTextExtent(text.getData(), textWidth, textHeight, true);
 
 				// Draw
-				pDraw->TextOut(text, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) / 2.0, player->ColorDw | 0x7f000000, ACenter);
+				pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) / 2.0, player->ColorDw | 0x7f000000, ACenter);
 			}
 		}
 		else if (drawCursorInfo)
@@ -2402,13 +2402,19 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	}
 
 	// Create savegame subfolder(s)
-	char save_folder[_MAX_PATH_LEN];
+	StdStrBuf save_folder;
 	for (uint32_t i = 0; i < SCharCount(DirectorySeparator, filename); i++)
 	{
-		SCopy(Config.AtUserDataPath(C4CFN_Savegames), save_folder);
-		AppendBackslash(save_folder);
-		SCopyUntil(filename, save_folder + SLen(save_folder), DirectorySeparator, _MAX_PATH, i);
-		if (!Config.General.CreateSaveFolder(save_folder, title))
+		save_folder.Copy(Config.AtUserDataPath(C4CFN_Savegames));
+		save_folder.AppendBackslash();
+		// Append filename up to the (i+1)-th directory separator
+		const char *folder_end = filename;
+		for (uint32_t j = 0; j <= i; j++)
+		{
+			folder_end = std::strchr(folder_end, DirectorySeparator) + (j < i ? 1 : 0);
+		}
+		save_folder.Append(filename, folder_end - filename);
+		if (!Config.General.CreateSaveFolder(save_folder.getData(), title))
 		{
 			Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 			return false;
@@ -2998,14 +3004,14 @@ bool C4Game::InitScriptEngine()
 	C4Group &File = Application.SystemGroup;
 
 	// get scripts
-	char filename[_MAX_FNAME_LEN] = { 0 };
+	StdStrBuf filename;
 	File.ResetSearch();
-	while (File.FindNextEntry(C4CFN_ScriptFiles, filename, nullptr, !!filename[0]))
+	while (File.FindNextEntry(C4CFN_ScriptFiles, &filename, nullptr, !!filename.getLength()))
 	{
 		// host will be destroyed by script engine, so drop the references
 		C4ScriptHost *script_host = new C4ExtraScriptHost();
 		script_host->Reg2List(&ScriptEngine);
-		script_host->Load(File, filename, Config.General.LanguageEx, &MainSysLangStringTable);
+		script_host->Load(File, filename.getData(), Config.General.LanguageEx, &MainSysLangStringTable);
 	}
 
 	// if it's a physical group: watch out for changes
@@ -3547,27 +3553,26 @@ bool C4Game::LoadScenarioComponents()
 		Names.Load(ScenarioFile, C4CFN_Names);
 	}
 	// scenario sections
-	char filename[_MAX_FNAME_LEN] = { 0 };
+	StdStrBuf filename;
 	ScenarioFile.ResetSearch();
-	*filename = 0;
-	while (ScenarioFile.FindNextEntry(C4CFN_ScenarioSections, filename, nullptr, !!*filename))
+	while (ScenarioFile.FindNextEntry(C4CFN_ScenarioSections, &filename, nullptr, !!filename.getLength()))
 	{
 		// get section name
-		char section_name[_MAX_FNAME_LEN];
+		StdStrBuf section_name;
 		int32_t wildcard_pos = SCharPos('*', C4CFN_ScenarioSections);
-		SCopy(filename + wildcard_pos, section_name, _MAX_FNAME);
-		RemoveExtension(section_name);
-		if (std::strlen(section_name)>C4MaxName || !*section_name)
+		section_name.Copy(filename.getData() + wildcard_pos);
+		RemoveExtension(&section_name);
+		if (section_name.getLength()>C4MaxName || !section_name.getLength())
 		{
 			DebugLog("invalid section name");
-			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename).getData());
+			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).getData());
 			return false;
 		}
 		// load this section into temp store
-		C4ScenarioSection *pSection = new C4ScenarioSection(section_name);
-		if (!pSection->ScenarioLoad(filename, false))
+		C4ScenarioSection *pSection = new C4ScenarioSection(section_name.getData());
+		if (!pSection->ScenarioLoad(filename.getData(), false))
 		{
-			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename).getData());
+			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).getData());
 			return false;
 		}
 	}
@@ -3579,7 +3584,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 {
 	// called for scenario local and definition local System.ocg groups
 	C4Group SysGroup;
-	char filename[_MAX_FNAME_LEN] = { 0 };
+	StdStrBuf filename;
 	if (SysGroup.OpenAsChild(&parent_group, C4CFN_System))
 	{
 		C4LangStringTable *local_strings = new C4LangStringTable();
@@ -3604,12 +3609,12 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 		}
 		// load all scripts in there
 		SysGroup.ResetSearch();
-		while (SysGroup.FindNextEntry(C4CFN_ScriptFiles, filename, nullptr, !!filename[0]))
+		while (SysGroup.FindNextEntry(C4CFN_ScriptFiles, &filename, nullptr, !!filename.getLength()))
 		{
 			// host will be destroyed by script engine, so drop the references
 			C4ScriptHost *script_host = new C4ExtraScriptHost();
 			script_host->Reg2List(&ScriptEngine);
-			script_host->Load(SysGroup, filename, Config.General.LanguageEx, local_strings);
+			script_host->Load(SysGroup, filename.getData(), Config.General.LanguageEx, local_strings);
 		}
 		// if it's a physical group: watch out for changes
 		if (!SysGroup.IsPacked() && Game.pFileMonitor)
@@ -4480,7 +4485,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	C4PropListNumbered::UnshelveNumberedPropLists();
 	// set new current section
 	pCurrentScenarioSection = section_to_load;
-	SCopy(pCurrentScenarioSection->name.getData(), CurrentScenarioSection);
+	SCopy(pCurrentScenarioSection->name.getData(), CurrentScenarioSection, C4MaxName);
 	// Final init on game re-init (doing mostly player initialization)
 	if (flags & C4S_REINIT_SCENARIO)
 	{

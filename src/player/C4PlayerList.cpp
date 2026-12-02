@@ -325,19 +325,16 @@ void C4PlayerList::JoinNew(const char *szFilename)
 	Game.PlayerInfos.DoLocalNonNetworkPlayerJoin(szFilename);
 }
 
-void SetClientPrefix(char *szFilename, const char *szClient)
+void SetClientPrefix(std::string &sFilename, const char *szClient)
 {
-	char szTemp[1024+1];
 	// Compose prefix
-	char szPrefix[1024+1];
-	SCopy(szClient,szPrefix); SAppendChar('-',szPrefix);
+	std::string sPrefix(szClient ? szClient : "");
+	sPrefix += '-';
 	// Prefix already set?
-	SCopy(GetFilename(szFilename),szTemp,SLen(szPrefix));
-	if (SEqualNoCase(szTemp,szPrefix)) return;
+	size_t iNamePos = GetFilename(sFilename.c_str()) - sFilename.c_str();
+	if (SEqualNoCase(sFilename.substr(iNamePos, sPrefix.size()).c_str(), sPrefix.c_str())) return;
 	// Insert prefix
-	SCopy(GetFilename(szFilename),szTemp);
-	SCopy(szPrefix,GetFilename(szFilename));
-	SAppend(szTemp,szFilename);
+	sFilename.insert(iNamePos, sPrefix);
 }
 
 bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList &rStoreList)
@@ -436,11 +433,10 @@ bool C4PlayerList::FileInUse(const char *szFilename) const
 	// Compare to any network path player files with prefix (hack)
 	if (::Network.isEnabled())
 	{
-		char szWithPrefix[_MAX_PATH_LEN];
-		SCopy(GetFilename(szFilename),szWithPrefix);
+		std::string szWithPrefix(GetFilename(szFilename));
 		SetClientPrefix(szWithPrefix, Game.Clients.getLocalName());
 		for (cPlr=First; cPlr; cPlr=cPlr->Next)
-			if (SEqualNoCase(GetFilename(cPlr->Filename),szWithPrefix))
+			if (SEqualNoCase(GetFilename(cPlr->Filename),szWithPrefix.c_str()))
 				return true;
 	}
 	// Not in use

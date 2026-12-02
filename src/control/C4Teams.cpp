@@ -373,9 +373,8 @@ bool C4TeamList::GenerateDefaultTeams(int32_t iUpToID)
 	// generate until last team ID matches given
 	while (iLastTeamID < iUpToID)
 	{
-		char TeamName[C4MaxName+1];
-		sprintf(TeamName, LoadResStr("IDS_MSG_TEAM"), iLastTeamID+1);
-		if (!CreateTeam(TeamName)) return false;
+		StdStrBuf TeamName = FormatString(LoadResStr("IDS_MSG_TEAM"), iLastTeamID+1);
+		if (!CreateTeam(TeamName.getData())) return false;
 	}
 	return true;
 }

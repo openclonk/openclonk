@@ -394,12 +394,12 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 			ppPlayers = new C4PlayerInfo *[iPlayerCapacity];
 			if (szJoinFilenames)
 			{
-				char szPlrFile[_MAX_PATH_LEN];
+				std::string szPlrFile;
 				for (int32_t i=0; i<iPlayerCapacity; ++i)
-					if (SGetModule(szJoinFilenames, i, szPlrFile, _MAX_PATH))
+					if (SGetModule(szJoinFilenames, i, szPlrFile))
 					{
 						C4PlayerInfo *pNewInfo = new C4PlayerInfo();
-						if (pNewInfo->LoadFromLocalFile(szPlrFile))
+						if (pNewInfo->LoadFromLocalFile(szPlrFile.c_str()))
 						{
 							// player def loaded; register and count it
 							ppPlayers[iPlayerCount++] = pNewInfo;
@@ -409,7 +409,7 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 							// loading failure; clear info class
 							delete pNewInfo;
 							// 
-							Log(FormatString(LoadResStr("IDS_ERR_LOAD_PLAYER"), szPlrFile).getData());
+							Log(FormatString(LoadResStr("IDS_ERR_LOAD_PLAYER"), szPlrFile.c_str()).getData());
 						}
 					}
 			}

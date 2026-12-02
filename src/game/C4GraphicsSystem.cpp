@@ -246,24 +246,24 @@ bool C4GraphicsSystem::SaveScreenshot(bool save_all, float zoom_factor_all)
 {
 	// Find a unique screenshot filename by iterating over all possible names
 	// Keep static counter so multiple screenshots in succession do not use same filename even if the background thread hasn't started writing the file yet
-	char filename[_MAX_PATH_LEN];
+	StdStrBuf filename;
 	static int32_t screenshot_index = 1;
 	const char *filepath = nullptr;
 	do
 	{
-		sprintf(filename,"Screenshot%03i.png", screenshot_index++);
+		filename.Format("Screenshot%03i.png", screenshot_index++);
 	}
-	while (FileExists(filepath = Config.AtScreenshotPath(filename)));
+	while (FileExists(filepath = Config.AtScreenshotPath(filename.getData())));
 
 	// log if successful/where it has been stored
 	bool can_save = DoSaveScreenshot(save_all, filepath, zoom_factor_all);
 	if (!can_save)
 	{
-		LogF(LoadResStr("IDS_PRC_SCREENSHOTERROR"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename)));
+		LogF(LoadResStr("IDS_PRC_SCREENSHOTERROR"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.getData())));
 	}
 	else
 	{
-		LogF(LoadResStr("IDS_PRC_SCREENSHOT"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename)));
+		LogF(LoadResStr("IDS_PRC_SCREENSHOT"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.getData())));
 	}
 
 	// return success

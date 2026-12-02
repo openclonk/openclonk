@@ -380,7 +380,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		}
 		// Reset values default-overriden by old runtime data load (safety?)
 		if (Number==C4P_Number_None) Number=iNumber;
-		if (szFilename) SCopy(Config.AtUserDataPath(szFilename),Filename); else *Filename='\0';
+		if (szFilename) SCopy(Config.AtUserDataPath(szFilename),Filename,_MAX_PATH); else *Filename='\0';
 		// NET2: Direct joins always send accurate client IDs and names in params
 		// do not overwrite them with savegame data, because players might as well
 		// change clients
@@ -421,9 +421,9 @@ bool C4Player::Save()
 	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename));
 	::GraphicsSystem.MessageBoard->EnsureLastMessage();
 	// copy player to save somewhere else
-	char szPath[_MAX_PATH_LEN];
-	SCopy(Config.AtTempPath(C4CFN_TempPlayer), szPath, _MAX_PATH);
-	MakeTempFilename(szPath);
+	StdStrBuf szPath;
+	szPath.Copy(Config.AtTempPath(C4CFN_TempPlayer));
+	MakeTempFilename(&szPath);
 	// For local players, we save over the old player file, as there might
 	// be all kinds of non-essential stuff in it. For non-local players, we
 	// just re-create it every time (it's temporary anyway).
@@ -431,7 +431,7 @@ bool C4Player::Save()
 	{
 		// But make sure to copy it first so full hard (flgr stupid) disks
 		// won't corrupt any player files...
-		C4Group_CopyItem(Filename, szPath);
+		C4Group_CopyItem(Filename, szPath.getData());
 	}
 	else
 	{
@@ -441,7 +441,7 @@ bool C4Player::Save()
 		CrewInfoList.Strip(::Definitions);
 	}
 	// Open group
-	if (!hGroup.Open(szPath,true))
+	if (!hGroup.Open(szPath.getData(),true))
 		return false;
 	// Save
 	if (!Save(hGroup, false, !LocalControl))
@@ -455,7 +455,7 @@ bool C4Player::Save()
 	if (pRes) pDRes = pRes->Derive();
 	// move back
 	if (ItemExists(Filename)) EraseItem(Filename);
-	if (!C4Group_MoveItem(szPath, Filename)) return false;
+	if (!C4Group_MoveItem(szPath.getData(), Filename)) return false;
 	// finish update
 	if (pDRes && fOfficial) pDRes->FinishDerive();
 	// Success
@@ -1209,7 +1209,7 @@ void C4Player::DefaultRuntimeData()
 	Eliminated=0;
 	Surrendered=0;
 	AtClient=C4ClientIDUnknown;
-	SCopy("Local",AtClientName);
+	SCopy("Local",AtClientName,C4MaxTitle);
 	ControlSet = nullptr;
 	ControlSetName.Clear();
 	MouseControl=false;

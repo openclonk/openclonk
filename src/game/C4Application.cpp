@@ -44,6 +44,13 @@
 #include <getopt.h>
 
 static C4Network2IRCClient ApplicationIRCClient;
+
+// Add a file to one of the fixed size file lists of C4Game, if it still fits
+template <size_t N> static void AddModuleIfFits(char (&list)[N], const char *module)
+{
+	if (std::strlen(list) + 1 + std::strlen(module) < N)
+		SAddModule(list, module);
+}
 const std::string C4Application::Revision{ C4REVISION };
 
 C4Application::C4Application():
@@ -422,16 +429,16 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		if (SEqualNoCase(GetExtension(szParameter),"ocp"))
 		{
 			if(IsGlobalPath(szParameter))
-				SAddModule(Game.PlayerFilenames, szParameter);
+				AddModuleIfFits(Game.PlayerFilenames, szParameter);
 			else
-				SAddModule(Game.PlayerFilenames, (std::string(GetWorkingDirectory()) + DirSep + szParameter).c_str());
+				AddModuleIfFits(Game.PlayerFilenames, (std::string(GetWorkingDirectory()) + DirSep + szParameter).c_str());
 
 			continue;
 		}
 		// Definition file
 		if (SEqualNoCase(GetExtension(szParameter),"ocd"))
 		{
-			SAddModule(Game.DefinitionFilenames,szParameter);
+			AddModuleIfFits(Game.DefinitionFilenames,szParameter);
 			continue;
 		}
 		// Key file
@@ -792,10 +799,9 @@ void C4Application::CaptureFrameIfDue()
 	last_frame = frame;
 	// Keep at most one image in flight so a long capture cannot pile up memory.
 	CPNGFile::WaitForSaves();
-	char filename[_MAX_PATH_LEN];
-	snprintf(filename, sizeof(filename), "%s/frame%06d.png", CaptureFramesDir.c_str(), static_cast<int>(frame));
-	if (!GraphicsSystem.DoSaveScreenshot(true, filename, 1.0f))
-		LogF("Frame capture failed: %s", filename);
+	std::string filename = strprintf("%s/frame%06d.png", CaptureFramesDir.c_str(), static_cast<int>(frame));
+	if (!GraphicsSystem.DoSaveScreenshot(true, filename.c_str(), 1.0f))
+		LogF("Frame capture failed: %s", filename.c_str());
 }
 
 void C4Application::SetGameTickDelay(int iDelay)
@@ -848,13 +854,13 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	// OK; reinit all fonts
 	StdStrBuf sOldFont; sOldFont.Copy(Config.General.RXFontName);
 	int32_t iOldFontSize = Config.General.RXFontSize;
-	SCopy(szFontFace, Config.General.RXFontName);
+	SCopy(szFontFace, Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
 	Config.General.RXFontSize = iFontSize;
 	if (!::GraphicsResource.InitFonts() || !C4Startup::Get()->Graphics.InitFonts())
 	{
 		// failed :o
 		// shouldn't happen. Better restore config.
-		SCopy(sOldFont.getData(), Config.General.RXFontName);
+		SCopy(sOldFont.getData(), Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
 		Config.General.RXFontSize = iOldFontSize;
 		return false;
 	}
