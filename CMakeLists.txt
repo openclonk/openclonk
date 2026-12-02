@@ -62,15 +62,19 @@ endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Try to enable link-time optimization / link-time code generation /
-# interprocedural optimization for release builds.
-include(CheckIPOSupported)
-check_ipo_supported(RESULT result OUTPUT output)
-if(result)
-	foreach(_config MINSIZEREL RELWITHDEBINFO RELEASE)
-		set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_${_config} TRUE)
-	endforeach()
-else()
-	message(WARNING "IPO is not supported: ${output}")
+# interprocedural optimization for release builds. (It makes linking slow;
+# CI turns it off on some platforms to get results faster.)
+option(ENABLE_LTO "Use link-time optimization for release builds" ON)
+if(ENABLE_LTO)
+	include(CheckIPOSupported)
+	check_ipo_supported(RESULT result OUTPUT output)
+	if(result)
+		foreach(_config MINSIZEREL RELWITHDEBINFO RELEASE)
+			set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_${_config} TRUE)
+		endforeach()
+	else()
+		message(WARNING "IPO is not supported: ${output}")
+	endif()
 endif()
 
 if(MSVC)

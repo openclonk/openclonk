@@ -18,7 +18,9 @@ env:
   # only recompiles what changed.
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
-  CMAKE_LAUNCHERS: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+  # Link-time optimization makes linking slow and cannot be cached; Windows
+  # keeps it so that one platform checks an optimized build.
+  CMAKE_LAUNCHERS: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DENABLE_LTO=OFF
 
 jobs:
   linux:
