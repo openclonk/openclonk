@@ -185,6 +185,7 @@ bool C4Network2Client::DoTCPSimultaneousOpen(class C4Network2IO *pIO, const C4Ne
 		if (bindAddr.IsNull()) return false;
 		bindAddr.SetPort(0);
 		TcpSimOpenSocket = NetIOTCP->Bind(bindAddr);
+		if (!TcpSimOpenSocket) return false;
 		auto boundAddr = TcpSimOpenSocket->GetAddress();
 		LogSilentF("Network: %s TCP simultaneous open request for client %s from %s...", addr.isIPNull() ? "initiating" : "responding to",
 				getName(), boundAddr.ToString().getData());
