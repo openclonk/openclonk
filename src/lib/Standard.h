@@ -136,6 +136,7 @@ const char *SAdvanceSpace(const char *szSPos);
 const char *SAdvancePast(const char *szSPos, char cPast);
 
 bool SGetModule(const char *szList, int iIndex, char *sTarget, int iSize=-1);
+bool SGetModule(const char *szList, int iIndex, std::string &sTarget);
 bool SIsModule(const char *szList, const char *szString, int *ipIndex=nullptr, bool fCaseSensitive=false);
 bool SAddModule(char *szList, const char *szModule, bool fCaseSensitive=false);
 bool SAddModules(char *szList, const char *szModules, bool fCaseSensitive=false);

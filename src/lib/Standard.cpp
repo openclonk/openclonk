@@ -548,12 +548,32 @@ bool SGetModule(const char *szList, int iIndex, char *sTarget, int iSize)
 	return true;
 }
 
+bool SGetModule(const char *szList, int iIndex, std::string &sTarget)
+{
+	sTarget.clear();
+	if (!szList) return false;
+	// Advance to indexed segment
+	while (iIndex > 0)
+	{
+		const char *szSep = std::strchr(szList, ';');
+		if (!szSep) return false;
+		szList = szSep + 1;
+		iIndex--;
+	}
+	// Segment contents without leading and trailing spaces
+	size_t iEnd = std::strcspn(szList, ";"), iStart = 0;
+	while (iStart < iEnd && szList[iStart] == ' ') iStart++;
+	while (iEnd > iStart && szList[iEnd - 1] == ' ') iEnd--;
+	sTarget.assign(szList + iStart, iEnd - iStart);
+	return true;
+}
+
 bool SIsModule(const char *szList, const char *szString, int *ipIndex, bool fCaseSensitive)
 {
-	char szModule[1024+1];
+	std::string szModule;
 	// Compare all modules
-	for (int iMod=0; SGetModule(szList,iMod,szModule,1024); iMod++)
-		if (fCaseSensitive ? SEqual(szString,szModule) : SEqualNoCase(szString,szModule))
+	for (int iMod=0; SGetModule(szList,iMod,szModule); iMod++)
+		if (fCaseSensitive ? SEqual(szString,szModule.c_str()) : SEqualNoCase(szString,szModule.c_str()))
 		{
 			// Provide index if desired
 			if (ipIndex) *ipIndex = iMod;
@@ -582,9 +602,9 @@ bool SAddModules(char *szList, const char *szModules, bool fCaseSensitive)
 	// Safety / no empties
 	if (!szList || !szModules || !szModules[0]) return false;
 	// Add modules
-	char szModule[1024+1]; // limited
-	for (int cnt=0; SGetModule(szModules,cnt,szModule,1024); cnt++)
-		SAddModule(szList,szModule,fCaseSensitive);
+	std::string szModule;
+	for (int cnt=0; SGetModule(szModules,cnt,szModule); cnt++)
+		SAddModule(szList,szModule.c_str(),fCaseSensitive);
 	// Success
 	return true;
 }
@@ -611,9 +631,9 @@ bool SRemoveModules(char *szList, const char *szModules, bool fCaseSensitive)
 	// Safety / no empties
 	if (!szList || !szModules || !szModules[0]) return false;
 	// Remove modules
-	char szModule[1024+1]; // limited
-	for (int cnt=0; SGetModule(szModules,cnt,szModule,1024); cnt++)
-		SRemoveModule(szList,szModule,fCaseSensitive);
+	std::string szModule;
+	for (int cnt=0; SGetModule(szModules,cnt,szModule); cnt++)
+		SRemoveModule(szList,szModule.c_str(),fCaseSensitive);
 	// Success
 	return true;
 }

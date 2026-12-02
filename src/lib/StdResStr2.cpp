@@ -19,18 +19,18 @@
 #include "C4Include.h"
 
 const int ResStrMaxLen = 4096;
-static char strResult[ResStrMaxLen + 1];
 const char *LoadResStrNoAmp(const char *id)
 {
+	// The returned pointer stays valid until the next call. Keep the capacity,
+	// so it only moves for strings longer than ResStrMaxLen.
+	static std::string strResult;
+	if (strResult.capacity() < ResStrMaxLen) strResult.reserve(ResStrMaxLen);
+	strResult.clear();
 	const char * str = LoadResStr(id);
-	char * cpd = strResult;
-	for (const char * cps = str; *cps; ++cps, ++cpd)
+	for (const char * cps = str; *cps; ++cps)
 	{
-		if (*cps == '&')
-			--cpd;
-		else
-			*cpd = *cps;
+		if (*cps != '&')
+			strResult += *cps;
 	}
-	*cpd = 0;
-	return strResult;
+	return strResult.c_str();
 }
