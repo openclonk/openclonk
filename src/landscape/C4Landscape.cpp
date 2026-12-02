@@ -3759,6 +3759,13 @@ int32_t C4Landscape::GetDensity(int32_t x, int32_t y) const // get landscape den
 	return p->Pix2Dens[GetPix(x, y)];
 }
 
+bool C4Landscape::IsInsideAndNotSolid(int32_t x, int32_t y) const
+{
+	if (static_cast<uint32_t>(x) >= static_cast<uint32_t>(p->Width) || static_cast<uint32_t>(y) >= static_cast<uint32_t>(p->Height))
+		return false;
+	return !DensitySolid(p->Pix2Dens[p->Surface8->_GetPix(x, y)]);
+}
+
 int32_t C4Landscape::GetPlacement(int32_t x, int32_t y) const // get landscape material placement (bounds checked)
 {
 	return p->Pix2Place[GetPix(x, y)];

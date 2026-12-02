@@ -2450,11 +2450,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 
 bool LandscapeFree(int32_t x, int32_t y)
 {
-	if (!Inside<int32_t>(x, 0,::Landscape.GetWidth()-1) || !Inside<int32_t>(y, 0,::Landscape.GetHeight()-1))
-	{
-		return false;
-	}
-	return !DensitySolid(GBackDensity(x, y));
+	return ::Landscape.IsInsideAndNotSolid(x, y);
 }
 
 static void FileMonitorCallback(const char * file, const char * extrafile)

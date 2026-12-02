@@ -31,7 +31,8 @@ public:
 	C4PathFinder();
 	~C4PathFinder();
 
-	typedef std::function<bool(int32_t x, int32_t y)> PointFreeFn;
+	// Called for every pixel a ray passes, so a plain function rather than a std::function
+	typedef bool (*PointFreeFn)(int32_t x, int32_t y);
 	typedef std::function<bool(int32_t x, int32_t y, C4Object *transfer_object)> SetWaypointFn;
 
 	void Draw(C4TargetFacet &cgo);
