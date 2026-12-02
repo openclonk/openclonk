@@ -561,9 +561,20 @@ bool C4Draw::BlitSurfaceTile(C4Surface * sfcSurface, C4Surface * sfcTarget, floa
 bool C4Draw::TextOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol, BYTE byForm, bool fDoMarkup)
 {
 	C4Markup Markup(true);
-	static char szLinebuf[2500+1];
-	for (int cnt=0; SCopySegmentEx(szText,cnt,szLinebuf,fDoMarkup ? '|' : '\n','\n',2500); cnt++,iTy+=int(fZoom*rFont.GetLineHeight()))
-		if (!StringOut(szLinebuf,sfcDest,iTx,iTy,dwFCol,byForm,fDoMarkup,Markup,&rFont,fZoom)) return false;
+	// output line by line; lines are separated by '\n' (and '|' if markup is enabled)
+	const char cSep = fDoMarkup ? '|' : '\n';
+	std::string line;
+	const char *szLine = szText ? szText : "";
+	for (;;)
+	{
+		const char *szLineEnd = szLine;
+		while (*szLineEnd && *szLineEnd != cSep && *szLineEnd != '\n') ++szLineEnd;
+		line.assign(szLine, szLineEnd - szLine);
+		if (!StringOut(line.c_str(),sfcDest,iTx,iTy,dwFCol,byForm,fDoMarkup,Markup,&rFont,fZoom)) return false;
+		if (!*szLineEnd) break;
+		szLine = szLineEnd + 1;
+		iTy+=int(fZoom*rFont.GetLineHeight());
+	}
 	return true;
 }
 

@@ -496,10 +496,10 @@ bool C4Shader::Refresh()
 	// Process file reloading.
 	for (auto& Source : sourcesToUpdate)
 	{
-		char szParentPath[_MAX_PATH_LEN]; C4Group Group;
+		StdStrBuf ParentPath; C4Group Group;
 		StdStrBuf Shader;
-		GetParentPath(Source.getData(),szParentPath);
-		if(!Group.Open(szParentPath) ||
+		GetParentPath(Source.getData(),&ParentPath);
+		if(!Group.Open(ParentPath.getData()) ||
 		   !Group.LoadEntryString(GetFilename(Source.getData()),&Shader) ||
 		   !Group.Close())
 		{

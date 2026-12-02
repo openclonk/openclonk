@@ -308,19 +308,19 @@ C4Facet C4Facet::Truncate(int32_t iAlign, int32_t iSize)
 void C4Facet::DrawValue(C4Facet &cgo, int32_t iValue, int32_t iSectionX, int32_t iSectionY, int32_t iAlign)
 {
 	if (!pDraw) return;
-	char ostr[25]; sprintf(ostr,"%i",iValue);
+	StdStrBuf ostr = FormatString("%i",iValue);
 	switch (iAlign)
 	{
 	case C4FCT_Center:
 		Draw(cgo, true, iSectionX, iSectionY);
-		pDraw->TextOut(ostr, ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		break;
 	case C4FCT_Right:
 	{
 		int32_t textwdt, texthgt;
-		::GraphicsResource.FontRegular.GetTextExtent(ostr, textwdt, texthgt, false);
-		pDraw->TextOut(ostr, ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		::GraphicsResource.FontRegular.GetTextExtent(ostr.getData(), textwdt, texthgt, false);
+		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		cgo.Set(cgo.Surface, cgo.X + cgo.Wdt - 1 - textwdt - 2 * cgo.Hgt, cgo.Y, 2 * cgo.Hgt, cgo.Hgt);
 		Draw(cgo, true, iSectionX, iSectionY);
@@ -332,20 +332,20 @@ void C4Facet::DrawValue(C4Facet &cgo, int32_t iValue, int32_t iSectionX, int32_t
 void C4Facet::DrawValue2(C4Facet &cgo, int32_t iValue1, int32_t iValue2, int32_t iSectionX, int32_t iSectionY, int32_t iAlign, int32_t *piUsedWidth)
 {
 	if (!pDraw) return;
-	char ostr[25]; sprintf(ostr,"%i/%i",iValue1,iValue2);
+	StdStrBuf ostr = FormatString("%i/%i",iValue1,iValue2);
 	switch (iAlign)
 	{
 	case C4FCT_Center:
 		Draw(cgo, true, iSectionX, iSectionY);
-		pDraw->TextOut(ostr, ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		break;
 	case C4FCT_Right:
 	{
 		int32_t textwdt, texthgt;
-		::GraphicsResource.FontRegular.GetTextExtent(ostr, textwdt, texthgt, false);
+		::GraphicsResource.FontRegular.GetTextExtent(ostr.getData(), textwdt, texthgt, false);
 		textwdt += Wdt + 3;
-		pDraw->TextOut(ostr, ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		cgo.Set(cgo.Surface, cgo.X + cgo.Wdt - textwdt, cgo.Y, 2 * cgo.Hgt, cgo.Hgt);
 		Draw(cgo, true, iSectionX, iSectionY);

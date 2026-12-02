@@ -531,11 +531,11 @@ bool CStdFont::GetTextExtent(const char *szText, int32_t &rsx, int32_t &rsy, boo
 		int iImgLgt;
 		if (fCheckMarkup && c=='{' && szText[0]=='{' && szText[1]!='{' && (iImgLgt=SCharPos('}', szText+1))>0 && szText[iImgLgt+2]=='}')
 		{
-			char imgbuf[101];
-			SCopy(szText+1, imgbuf, std::min(iImgLgt, 100));
+			StdStrBuf imgbuf;
+			imgbuf.Copy(szText+1, iImgLgt);
 
 			int w2, h2;
-			if(!GetFontImageSize(imgbuf, w2, h2))
+			if(!GetFontImageSize(imgbuf.getData(), w2, h2))
 				{ w2 = 0; h2 = 0; }
 
 			iRowWdt += w2;
@@ -635,11 +635,11 @@ std::tuple<std::string, int> CStdFont::BreakMessage(const char *szMsg, int iWdt,
 			int iImgLgt;
 			if (fCheckMarkup && c=='{' && szPos[0]=='{' && szPos[1]!='{' && (iImgLgt=SCharPos('}', szPos+1))>0 && szPos[iImgLgt+2]=='}')
 			{
-				char imgbuf[101];
-				SCopy(szPos+1, imgbuf, std::min(iImgLgt, 100));
+				StdStrBuf imgbuf;
+				imgbuf.Copy(szPos+1, iImgLgt);
 
 				int iCharHgt;
-				if(!GetFontImageSize(imgbuf, iCharWdt, iCharHgt))
+				if(!GetFontImageSize(imgbuf.getData(), iCharWdt, iCharHgt))
 					iCharWdt = 0;
 
 				// skip image tag
@@ -846,12 +846,12 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 		int w2, h2; // dst width/height
 		// custom image?
 		int iImgLgt;
-		char imgbuf[101] = "";
+		StdStrBuf imgbuf;
 		if (c=='{' && szText[0]=='{' && szText[1]!='{' && (iImgLgt=SCharPos('}', szText+1))>0 && szText[iImgLgt+2]=='}' && !(dwFlags & STDFONT_NOMARKUP))
 		{
-			SCopy(szText+1, imgbuf, std::min(iImgLgt, 100));
+			imgbuf.Copy(szText+1, iImgLgt);
 			szText+=iImgLgt+3;
-			if(!GetFontImageSize(imgbuf, w2, h2))
+			if(!GetFontImageSize(imgbuf.getData(), w2, h2))
 				continue;
 			//normal: not modulated, unless done by transform or alpha fadeout
 			if ((dwColor>>0x18) >= 0xaf)
@@ -884,11 +884,11 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 			bt.mat[2] += fOffX - fOffX*bt.mat[0] - fOffY*bt.mat[1];
 			bt.mat[5] += fOffY - fOffX*bt.mat[3] - fOffY*bt.mat[4];
 		}
-		if(imgbuf[0])
+		if(imgbuf.getLength())
 		{
 			C4Facet fct;
 			fct.Set(sfcDest, iX, iY + (iGfxLineHgt - h2)/2.0f, w2, h2);
-			pCustomImages->DrawFontImage(imgbuf, fct, pbt);
+			pCustomImages->DrawFontImage(imgbuf.getData(), fct, pbt);
 		}
 		else
 		{

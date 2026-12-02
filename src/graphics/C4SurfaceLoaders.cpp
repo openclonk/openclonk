@@ -28,49 +28,47 @@
 bool C4Surface::LoadAny(C4Group &hGroup, const char *szName, bool fOwnPal, bool fNoErrIfNotFound, int iFlags)
 {
 	// Entry name
-	char szFilename[_MAX_FNAME_LEN];
-	SCopy(szName,szFilename,_MAX_FNAME);
-	char *szExt = GetExtension(szFilename);
-	if (!*szExt)
+	StdStrBuf szFilename;
+	szFilename.Copy(szName ? szName : "");
+	if (!*GetExtension(szFilename.getData()))
 	{
 		// no extension: Default to extension that is found as file in group
 		const char * const extensions[] = { "png", "bmp", "jpeg", "jpg", nullptr };
 		int i = 0; const char *szExt;
 		while ((szExt = extensions[i++]))
 		{
-			EnforceExtension(szFilename, szExt);
-			if (hGroup.FindEntry(szFilename)) break;
+			EnforceExtension(&szFilename, szExt);
+			if (hGroup.FindEntry(szFilename.getData())) break;
 		}
 	}
 	// Load surface
-	return Load(hGroup,szFilename,fOwnPal,fNoErrIfNotFound,iFlags);
+	return Load(hGroup,szFilename.getData(),fOwnPal,fNoErrIfNotFound,iFlags);
 }
 
 
 bool C4Surface::LoadAny(C4GroupSet &hGroupset, const char *szName, bool fOwnPal, bool fNoErrIfNotFound, int iFlags)
 {
 	// Entry name
-	char szFilename[_MAX_FNAME_LEN];
-	SCopy(szName,szFilename,_MAX_FNAME);
-	char *szExt = GetExtension(szFilename);
+	StdStrBuf szFilename;
+	szFilename.Copy(szName ? szName : "");
 	C4Group * pGroup;
-	if (!*szExt)
+	if (!*GetExtension(szFilename.getData()))
 	{
 		// no extension: Default to extension that is found as file in group
 		const char * const extensions[] = { "png", "bmp", "jpeg", "jpg", nullptr };
 		int i = 0; const char *szExt;
 		while ((szExt = extensions[i++]))
 		{
-			EnforceExtension(szFilename, szExt);
-			pGroup = hGroupset.FindEntry(szFilename);
+			EnforceExtension(&szFilename, szExt);
+			pGroup = hGroupset.FindEntry(szFilename.getData());
 			if (pGroup) break;
 		}
 	}
 	else
-		pGroup = hGroupset.FindEntry(szFilename);
+		pGroup = hGroupset.FindEntry(szFilename.getData());
 	if (!pGroup) return false;
 	// Load surface
-	return Load(*pGroup,szFilename,fOwnPal,fNoErrIfNotFound,iFlags);
+	return Load(*pGroup,szFilename.getData(),fOwnPal,fNoErrIfNotFound,iFlags);
 }
 
 bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrIfNotFound, int iFlags)
@@ -78,9 +76,9 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 	int ScaleToSet = 1;
 	// Image is scaled?
 	StdStrBuf strFilename;
-	char strBasename[_MAX_FNAME_LEN]; SCopy(szFilename, strBasename, _MAX_FNAME); RemoveExtension(strBasename);
+	StdStrBuf strBasename; strBasename.Copy(szFilename ? szFilename : ""); RemoveExtension(&strBasename);
 	int32_t extpos; int scale;
-	if (((extpos = SCharLastPos('.', strBasename)) > -1) && (sscanf(strBasename+extpos+1, "%d", &scale) == 1))
+	if (((extpos = SCharLastPos('.', strBasename.getData())) > -1) && (sscanf(strBasename.getData()+extpos+1, "%d", &scale) == 1))
 	{
 		// Filename with scale information was passed. Just store scale.
 		ScaleToSet = scale;
@@ -89,21 +87,21 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 	{
 		// a filename with out scale information was passed in
 		// Look for scaled images
-		const size_t base_length = std::strlen(strBasename);
-		char strExtension[128 + 1]; SCopy(GetExtension(szFilename), strExtension, 128);
-		if (strExtension[0])
+		const size_t base_length = strBasename.getLength();
+		std::string strExtension(GetExtension(szFilename));
+		if (!strExtension.empty())
 		{
-			char scaled_name[_MAX_PATH_LEN];
-			std::string wildcard(strBasename);
+			StdStrBuf scaled_name;
+			std::string wildcard(strBasename.getData());
 			wildcard += ".*.";
 			wildcard += strExtension;
 			int max_scale = -1;
-			if (hGroup.FindEntry(wildcard.c_str(), scaled_name))
+			if (hGroup.FindEntry(wildcard.c_str(), &scaled_name))
 			{
 				do
 				{
 					int scale = -1;
-					if (sscanf(scaled_name + base_length + 1, "%d", &scale) == 1)
+					if (sscanf(scaled_name.getData() + base_length + 1, "%d", &scale) == 1)
 						if (scale > max_scale)
 						{
 							max_scale = scale;
@@ -112,7 +110,7 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 							szFilename = strFilename.getData();
 						}
 				}
-				while (hGroup.FindNextEntry(wildcard.c_str(), scaled_name));
+				while (hGroup.FindNextEntry(wildcard.c_str(), &scaled_name));
 			}
 		}
 	}
@@ -213,14 +211,14 @@ bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
 bool C4Surface::SavePNG(C4Group &hGroup, const char *szFilename, bool fSaveAlpha, bool fSaveOverlayOnly)
 {
 	// Using temporary file at C4Group temp path
-	char szTemp[_MAX_PATH_LEN];
-	SCopy(C4Group_GetTempPath(),szTemp);
-	SAppend(GetFilename(szFilename),szTemp);
-	MakeTempFilename(szTemp);
+	StdStrBuf szTemp;
+	szTemp.Copy(C4Group_GetTempPath());
+	szTemp.Append(GetFilename(szFilename));
+	MakeTempFilename(&szTemp);
 	// Save to temporary file
-	if (!C4Surface::SavePNG(szTemp, fSaveAlpha, fSaveOverlayOnly, false)) return false;
+	if (!C4Surface::SavePNG(szTemp.getData(), fSaveAlpha, fSaveOverlayOnly, false)) return false;
 	// Move temp file to group
-	if (!hGroup.Move(szTemp,GetFilename(szFilename))) return false;
+	if (!hGroup.Move(szTemp.getData(),GetFilename(szFilename))) return false;
 	// Success
 	return true;
 }
