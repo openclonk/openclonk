@@ -24,16 +24,19 @@
 // png reading proc
 void PNGAPI CPNGFile::CPNGReadFn(png_structp png_ptr, png_bytep data, size_t length)
 {
-	static_cast<CPNGFile*>(png_get_io_ptr(png_ptr))->Read(data, length);
+	// png_error does not return; it jumps to the setjmp in DoLoad
+	if (!static_cast<CPNGFile*>(png_get_io_ptr(png_ptr))->Read(data, length))
+		png_error(png_ptr, "unexpected end of file");
 }
 
-void CPNGFile::Read(unsigned char *pData, int iLength)
+bool CPNGFile::Read(unsigned char *pData, size_t iLength)
 {
-	// fixme: overflow check schould be done here
-	// simply copy into buffer
+	// truncated or corrupt files must not make libpng read past the buffer
+	size_t remaining = iFileSize - (pFilePtr - pFile);
+	if (iLength > remaining) return false;
 	memcpy(pData, pFilePtr, iLength);
-	// advance file ptr
 	pFilePtr+=iLength;
+	return true;
 }
 
 bool CPNGFile::DoLoad()
@@ -41,7 +44,7 @@ bool CPNGFile::DoLoad()
 	// reset file ptr
 	pFilePtr=pFile;
 	// check file
-	if (png_sig_cmp((unsigned char *) pFilePtr, 0, 8)) return false;
+	if (iFileSize < 8 || png_sig_cmp((unsigned char *) pFilePtr, 0, 8)) return false;
 	// setup png for reading
 	fWriteMode=false;
 	png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);

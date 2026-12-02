@@ -38,7 +38,7 @@ private:
 	BYTE *pImageData; // uncompressed image in memory
 	int iRowSize;     // size of one row of data (equals pitch)
 
-	void Read(BYTE *pData, int iLength);  // read from file
+	bool Read(BYTE *pData, size_t iLength);  // read from file; false if past the end
 	bool DoLoad();    // perform png-file loading after file data ptr has been set
 public:
 	unsigned long iWdt, iHgt;                               // image size
