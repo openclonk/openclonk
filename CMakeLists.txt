@@ -1374,6 +1374,9 @@ endif()
 if(MSVC)
 	# set target output filenames to a per-configuration value
 	function(oc_set_target_names target_name)
+		if(NOT TARGET ${target_name})
+			return()
+		endif()
 		foreach(CONFIG ${CMAKE_CONFIGURATION_TYPES})
 			string(TOUPPER "${CONFIG}" CONFIG_UPPER)
 			string(TOLOWER "${CONFIG}" CONFIG_LOWER)
@@ -1391,7 +1394,9 @@ if(MSVC)
 	# cmake does not support embedding arbitrary manifests,
 	# so we add it to the resource file ourselves and tell
 	# MSVC not to create its own.
-	set_property(TARGET openclonk APPEND PROPERTY LINK_FLAGS "/MANIFEST:NO")
+	if(TARGET openclonk)
+		set_property(TARGET openclonk APPEND PROPERTY LINK_FLAGS "/MANIFEST:NO")
+	endif()
 endif()
 
 ############################################################################

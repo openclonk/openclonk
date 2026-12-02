@@ -73,4 +73,4 @@ jobs:
           cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
           cmake --build build --config RelWithDebInfo --target openclonk-server c4group
       - name: Determinism check
-        run: python tools/ci_checksum.py build/RelWithDebInfo $env:CHECKSUMS.Split(' ')
+        run: python tools/ci_checksum.py build $env:CHECKSUMS.Split(' ')
