@@ -26,13 +26,13 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
       - name: Restore compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-${{ runner.os }}-${{ github.sha }}
@@ -48,11 +48,11 @@ jobs:
   macos:
     runs-on: macos-15-intel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: brew install ninja ccache libpng jpeg-turbo miniupnpc
       - name: Restore compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ccache
           key: ccache-${{ runner.os }}-${{ github.sha }}
@@ -71,7 +71,7 @@ jobs:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
       VCPKG_PACKAGES: zlib libpng libjpeg-turbo curl
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Game data must not have CRLF line endings
         shell: bash
         run: |
@@ -80,7 +80,7 @@ jobs:
             exit 1
           fi
       - name: Cache vcpkg packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vcpkg-cache
           key: vcpkg-${{ runner.os }}-${{ env.ImageVersion }}-${{ env.VCPKG_PACKAGES }}
