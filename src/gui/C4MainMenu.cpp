@@ -74,25 +74,25 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 	for (DirectoryIterator iter(Config.General.UserDataPath); *iter; ++iter)
 		if (WildcardMatch("*.ocp", *iter))
 		{
-			char szFilename[_MAX_PATH_LEN], szCommand[_MAX_PATH_LEN+30];
-			SCopy(*iter, szFilename, _MAX_PATH);
-			if (DirectoryExists(szFilename)) continue;
-			if (::Players.FileInUse(szFilename)) continue;
+			StdStrBuf szFilename;
+			szFilename.Copy(*iter);
+			if (DirectoryExists(szFilename.getData())) continue;
+			if (::Players.FileInUse(szFilename.getData())) continue;
 			// Open group
 			C4Group hGroup;
-			if (!hGroup.Open(szFilename)) continue;
+			if (!hGroup.Open(szFilename.getData())) continue;
 			// Load player info
 			C4PlayerInfoCore C4P;
 			if (!C4P.Load(hGroup)) { hGroup.Close(); continue; }
 			// Close group
 			hGroup.Close();
 			// Add player item
-			sprintf(szCommand, "JoinPlayer:%s", szFilename);
+			StdStrBuf szCommand = FormatString("JoinPlayer:%s", szFilename.getData());
 			StdStrBuf sItemText;
 			sItemText.Format(LoadResStr("IDS_MENU_NEWPLAYER"), C4P.PrefName);
 			C4FacetSurface fctSymbol;
 			// Add menu item
-			Add(sItemText.getData(), fctSymbol, szCommand);
+			Add(sItemText.getData(), fctSymbol, szCommand.getData());
 			// Reset symbol facet (menu holds on to the surface)
 			fctSymbol.Default();
 		}
@@ -141,16 +141,15 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 					else
 						sMsg.Format(LoadResStr("IDS_MENU_NOATTACK"),pPlr->GetName());
 					// Command
-					char szCommand[1000];
-					sprintf(szCommand,"SetHostility:%i",pPlr->Number);
+					StdStrBuf szCommand = FormatString("SetHostility:%i",pPlr->Number);
 					// Info caption
-					char szInfoCaption[C4MaxTitle+1],szFriendly[50],szNot[30]="";
-					SCopy(LoadResStr(isFriendly ? "IDS_MENU_ATTACKHOSTILE" : "IDS_MENU_ATTACKFRIENDLY"),szFriendly);
-					if (!isFriendly) SCopy(LoadResStr("IDS_MENU_ATTACKNOT"),szNot);
-					sprintf(szInfoCaption,LoadResStr("IDS_MENU_ATTACKINFO"),pPlr->GetName(),szFriendly,szNot);
-					if (iIndex==pPlayer->Number) SCopy(LoadResStr("IDS_MENU_ATTACKSELF"),szInfoCaption);
+					StdStrBuf szInfoCaption;
+					const char *szFriendly = LoadResStr(isFriendly ? "IDS_MENU_ATTACKHOSTILE" : "IDS_MENU_ATTACKFRIENDLY");
+					const char *szNot = isFriendly ? "" : LoadResStr("IDS_MENU_ATTACKNOT");
+					szInfoCaption.Format(LoadResStr("IDS_MENU_ATTACKINFO"),pPlr->GetName(),szFriendly,szNot);
+					if (iIndex==pPlayer->Number) szInfoCaption.Copy(LoadResStr("IDS_MENU_ATTACKSELF"));
 					// Add item
-					Add(sMsg.getData(),fctSymbol,szCommand,C4MN_Item_NoCount,nullptr,szInfoCaption);
+					Add(sMsg.getData(),fctSymbol,szCommand.getData(),C4MN_Item_NoCount,nullptr,szInfoCaption.getData());
 					fctSymbol.Default();
 				}
 		break;
@@ -350,7 +349,7 @@ bool C4MainMenu::ActivateGoals(int32_t iPlayer, bool fDoActivate)
 bool C4MainMenu::ActivateRules(int32_t iPlayer)
 {
 	// Menu symbol/init
-	char Command[256];
+	StdStrBuf Command;
 	C4FacetSurface fctSymbol;
 	InitRefSym(GfxR->fctMenu.GetPhase(5),LoadResStr("IDS_MENU_CPRULES"),iPlayer);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
@@ -361,8 +360,8 @@ bool C4MainMenu::ActivateRules(int32_t iPlayer)
 		if ((pDef=C4Id2Def(idGoal)))
 		{
 			fctSymbol.Create(C4SymbolSize,C4SymbolSize); pDef->Draw(fctSymbol);
-			sprintf(Command, "Player:Rule:%s", idGoal.ToString());
-			Add(pDef->GetName(),fctSymbol,Command,C4MN_Item_NoCount,nullptr,"");
+			Command.Format("Player:Rule:%s", idGoal.ToString());
+			Add(pDef->GetName(),fctSymbol,Command.getData(),C4MN_Item_NoCount,nullptr,"");
 		}
 	// Go back to options menu on close
 	SetCloseCommand("ActivateMenu:Main");
@@ -391,8 +390,8 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 	if (!Game.CanQuickSave()) return false;
 
 	// Menu symbol/init
-	char DirPath[_MAX_PATH_LEN];
-	char ScenName[_MAX_PATH_LEN]; *ScenName=0;
+	StdStrBuf DirPath;
+	StdStrBuf ScenName;
 
 	InitRefSym(GfxR->fctMenu.GetPhase(0), LoadResStr("IDS_MENU_CPSAVEGAME"), iPlayer);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
@@ -401,46 +400,44 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 	// target file name mask
 	// get folder & filename to store in
 	// some magic is needed to ensure savegames are stored properly into their folders
-	SCopy(GetFilename(Game.ScenarioFilename), DirPath);
-	if (DirPath[strlen(DirPath) - 1] == '\\') DirPath[strlen(DirPath) - 1] = 0;
-	RemoveExtension(DirPath);
-	if (LooksLikeInteger(DirPath))
+	DirPath.Copy(GetFilename(Game.ScenarioFilename));
+	if (DirPath.getLength() && DirPath[DirPath.getLength() - 1] == '\\') DirPath.SetLength(DirPath.getLength() - 1);
+	RemoveExtension(&DirPath);
+	if (LooksLikeInteger(DirPath.getData()))
 	{
 		// ScenTitle.ocf\%d.ocs-names (old-style savegames)
 		// get owning folder
 		if (Game.pParentGroup)
 		{
 			// owning folder determines filename
-			SCopy(GetFilenameOnly(Game.pParentGroup->GetName()), ScenName);
+			ScenName.Copy(GetFilenameOnly(Game.pParentGroup->GetName()));
 		}
 		else
 		{
 			// no owning folder known: too bad
 			// make a vague guess based on the scenario title
-			SCopy(GetFilenameOnly(Game.ScenarioFilename), ScenName);
+			ScenName.Copy(GetFilenameOnly(Game.ScenarioFilename));
 		}
 	}
 	else
 	{
 		// DirPath is a valid filename for now...
-		SCopy(DirPath, ScenName);
+		ScenName.Copy(DirPath);
 		// but remove trailing numbers to adjust new-style savegames
-		char *pScenNameEnd = ScenName+SLen(ScenName);
-		while (Inside<char>(*--pScenNameEnd, '0', '9'))
-			if (pScenNameEnd == ScenName)
-			{
-				// should not happen: digit-only-filenames should have been caught earlier
-				SCopy("dbg_error!", ScenName);
-				pScenNameEnd = ScenName+SLen(ScenName)-1;
-			}
-		pScenNameEnd[1]=0;
+		size_t iScenNameLen = ScenName.getLength();
+		while (iScenNameLen && Inside<char>(ScenName[iScenNameLen - 1], '0', '9')) --iScenNameLen;
+		if (!iScenNameLen && ScenName.getLength())
+			// should not happen: digit-only-filenames should have been caught earlier
+			ScenName.Copy("dbg_error");
+		else
+			ScenName.SetLength(iScenNameLen);
 	}
 
 	// New Style 2007:
 	// * scenarios are saved into ScenName.ocf/ScenName123.ocs to keep umlauts out of filenames
 	// * language titles are stored in folders as title component
 	StdStrBuf strFilename, strTitle;
-	strFilename.Format("%s.ocf%c%s%%d.ocs", ScenName, DirectorySeparator, ScenName);
+	strFilename.Format("%s.ocf%c%s%%d.ocs", ScenName.getData(), DirectorySeparator, ScenName.getData());
 	strTitle = Game.ScenarioTitle;
 
 	// Create menu items
@@ -712,9 +709,13 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	// Save game
 	if (SEqual2(szCommand, "Save:Game:"))
 	{
-		char strFilename[_MAX_PATH_LEN]; SCopySegment(szCommand, 2, strFilename, ':', _MAX_PATH);
-		char strTitle[_MAX_PATH_LEN]; SCopy(szCommand + SCharPos(':', szCommand, 2) + 1, strTitle, _MAX_PATH);
-		Game.QuickSave(strFilename, strTitle);
+		// command format: Save:Game:filename:title
+		const char *szFilenameStart = szCommand + SCharPos(':', szCommand, 1) + 1;
+		int iFilenameLen = SCharPos(':', szFilenameStart);
+		StdStrBuf strFilename;
+		if (iFilenameLen < 0) strFilename.Copy(szFilenameStart); else strFilename.Copy(szFilenameStart, iFilenameLen);
+		StdStrBuf strTitle; strTitle.Copy(szCommand + SCharPos(':', szCommand, 2) + 1);
+		Game.QuickSave(strFilename.getData(), strTitle.getData());
 		ActivateSavegame(Player);
 		return true;
 	}

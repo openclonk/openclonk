@@ -247,7 +247,7 @@ bool C4MessageInput::Init()
 void C4MessageInput::Default()
 {
 	// clear backlog
-	for (auto & cnt : BackBuffer) cnt[0]=0;
+	for (auto & cnt : BackBuffer) cnt.Copy("");
 }
 
 void C4MessageInput::Clear()
@@ -311,7 +311,7 @@ bool C4MessageInput::IsTypeIn()
 bool C4MessageInput::ProcessInput(const char *szText)
 {
 	// helper variables
-	char OSTR[402]; // cba
+	StdStrBuf SayText;
 	C4ControlMessageType eMsgType;
 	const char *szMsg = nullptr;
 	int32_t iToPlayer = -1;
@@ -372,11 +372,9 @@ bool C4MessageInput::ProcessInput(const char *szText)
 	{
 		eMsgType = C4CMT_Say;
 		// Append '"', if neccessary
-		StdStrBuf text(szText);
-		SCopy(szText, OSTR, 400);
-		char *pEnd = OSTR + SLen(OSTR) - 1;
-		if (*pEnd != '"') { *++pEnd = '"'; *++pEnd = 0; }
-		szMsg = OSTR;
+		SayText.Copy(szText);
+		if (SayText[SayText.getLength() - 1] != '"') SayText.AppendChar('"');
+		szMsg = SayText.getData();
 	}
 	// Starts with '/': Command
 	else if (szText[0] == '/')
@@ -836,7 +834,7 @@ void C4MessageInput::AddCommand(const char *strCommand, const char *strScript)
 	// create entry
 	C4MessageBoardCommand *pCmd = new C4MessageBoardCommand();
 	SCopy(strCommand, pCmd->Name, C4MaxName);
-	SCopy(strScript, pCmd->Script, _MAX_FNAME+30);
+	pCmd->Script.Copy(strScript ? strScript : "");
 	// add to list
 	pCmd->Next = pCommands; pCommands = pCmd;
 }
@@ -869,23 +867,23 @@ void C4MessageInput::StoreBackBuffer(const char *szMessage)
 	int32_t i,cnt;
 	// Check: Remove doubled buffer
 	for (i=0; i<C4MSGB_BackBufferMax-1; ++i)
-		if (SEqual(BackBuffer[i], szMessage))
+		if (SEqual(BackBuffer[i].getData(), szMessage))
 			break;
 	// Move up buffers
-	for (cnt=i; cnt>0; cnt--) SCopy(BackBuffer[cnt-1],BackBuffer[cnt]);
+	for (cnt=i; cnt>0; cnt--) BackBuffer[cnt].Copy(BackBuffer[cnt-1]);
 	// Add message
-	SCopy(szMessage,BackBuffer[0], C4MaxMessage);
+	BackBuffer[0].Copy(szMessage);
 }
 
 const char *C4MessageInput::GetBackBuffer(int32_t iIndex)
 {
 	if (!Inside<int32_t>(iIndex, 0, C4MSGB_BackBufferMax-1)) return nullptr;
-	return BackBuffer[iIndex];
+	return BackBuffer[iIndex].getData();
 }
 
 C4MessageBoardCommand::C4MessageBoardCommand()
 {
-	Name[0] = '\0'; Script[0] = '\0'; Next = nullptr;
+	Name[0] = '\0'; Script.Copy(""); Next = nullptr;
 }
 
 void C4MessageBoardQuery::CompileFunc(StdCompiler *pComp)

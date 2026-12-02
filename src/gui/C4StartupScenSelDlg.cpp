@@ -576,42 +576,45 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 	// some name sanity validation
 	if (!szNewName || !*szNewName) return false;
 	if (SEqual(szNewName, sName.getData())) return true;
-	char fn[_MAX_PATH_LEN];
-	SCopy(szNewName, fn, _MAX_PATH);
+	StdStrBuf fn;
+	fn.Copy(szNewName);
 	// generate new file name
-	MakeFilenameFromTitle(fn);
-	if (!*fn) return false;
+	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
+	fn.AppendChars('\0', 8);
+	MakeFilenameFromTitle(fn.getMData());
+	fn.SetLength(SLen(fn.getData()));
+	if (!fn.getLength()) return false;
 	const char *szExt = GetDefaultExtension();
-	if (szExt) { SAppend(".", fn, _MAX_PATH); SAppend(szExt, fn, _MAX_PATH); }
-	char fullfn[_MAX_PATH_LEN];
-	SCopy(sFilename.getData(), fullfn, _MAX_PATH);
-	char *fullfn_fn = GetFilename(fullfn);
-	SCopy(fn, fullfn_fn, _MAX_PATH - (fullfn_fn - fullfn));
+	if (szExt) { fn.Append("."); fn.Append(szExt); }
+	StdStrBuf fullfn;
+	fullfn.Copy(sFilename);
+	fullfn.SetLength(GetFilename(fullfn.getData()) - fullfn.getData());
+	fullfn.Append(fn);
 	StdCopyStrBuf strErr(LoadResStr("IDS_FAIL_RENAME"));
 	// check if a rename is due
-	if (!ItemIdentical(sFilename.getData(), fullfn))
+	if (!ItemIdentical(sFilename.getData(), fullfn.getData()))
 	{
 		// check for duplicate filename
-		if (ItemExists(fullfn))
+		if (ItemExists(fullfn.getData()))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_FILEEXISTS"), fullfn);
+			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_FILEEXISTS"), fullfn.getData());
 			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
-		if (!C4Group_MoveItem(sFilename.getData(), fullfn, true))
+		if (!C4Group_MoveItem(sFilename.getData(), fullfn.getData(), true))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_RENAMEFILE"), sFilename.getData(), fullfn);
+			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_RENAMEFILE"), sFilename.getData(), fullfn.getData());
 			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
-		sFilename.Copy(fullfn);
+		sFilename.Copy(fullfn.getData());
 	}
 	// update real name in group, if this is a group
-	if (C4Group_IsGroup(fullfn))
+	if (C4Group_IsGroup(fullfn.getData()))
 	{
 		C4Group Grp;
-		if (!Grp.Open(fullfn))
+		if (!Grp.Open(fullfn.getData()))
 		{
 			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_OPENFILE"), sFilename.getData(), Grp.GetError());
 			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
@@ -1046,15 +1049,14 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 	// initial progress estimate
 	if (!pLoader->DoProcessCallback(0, iEntryCount, nullptr)) return false;
 	// iterate through group contents
-	char ChildFilename[_MAX_FNAME_LEN]; StdStrBuf sChildFilename; int32_t iLoadCount=0;
+	StdStrBuf sChildFilename; int32_t iLoadCount=0;
 	for (szSearchMask = szC4CFN_ScenarioFiles; szSearchMask;)
 	{
 		Group.ResetSearch();
-		while (Group.FindNextEntry(szSearchMask, ChildFilename))
+		while (Group.FindNextEntry(szSearchMask, &sChildFilename))
 		{
 			// mark progress
-			if (!pLoader->DoProcessCallback(iLoadCount, iEntryCount, ChildFilename)) return false;
-			sChildFilename.Ref(ChildFilename);
+			if (!pLoader->DoProcessCallback(iLoadCount, iEntryCount, sChildFilename.getData())) return false;
 			// okay; create this item
 			Entry *pNewEntry = Entry::CreateEntryForFile(sChildFilename, pLoader, this);
 			if (pNewEntry)
@@ -1784,7 +1786,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway
-		SCopy("Objects.ocd", ::Game.DefinitionFilenames);
+		SCopy("Objects.ocd", ::Game.DefinitionFilenames, sizeof(::Game.DefinitionFilenames) - 1);
 	// set other default startup parameters
 	::Game.fLobby = !!::Game.NetworkActive; // always lobby in network
 	::Game.fObserve = false;
@@ -1996,11 +1998,11 @@ void C4StartupScenSelDlg::UpdateAchievements()
 {
 	// Extract all achievements from activated player files and merge them
 	Achievements.Clear();
-	char PlayerFilename[_MAX_FNAME_LEN];
+	StdStrBuf Participants(Config.General.Participants), PlayerFilename;
 	C4Group PlayerGrp;
-	for (int i = 0; SCopySegment(Config.General.Participants, i, PlayerFilename, ';', _MAX_FNAME, true); i++)
+	for (int i = 0; Participants.GetSection(i, &PlayerFilename, ';'); i++)
 	{
-		const char *szPlayerFilename = Config.AtUserDataPath(PlayerFilename);
+		const char *szPlayerFilename = Config.AtUserDataPath(PlayerFilename.getLength() ? SAdvanceSpace(PlayerFilename.getData()) : "");
 		if (!FileExists(szPlayerFilename)) continue;
 		if (!PlayerGrp.Open(szPlayerFilename)) continue;
 		C4PlayerInfoCore nfo;

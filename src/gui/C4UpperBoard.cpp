@@ -27,7 +27,7 @@ void C4UpperBoard::Execute()
 {
 	if (!Config.Graphics.UpperBoard) return;
 	// Make the time strings
-	sprintf(cTimeString,"%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
+	snprintf(cTimeString,sizeof(cTimeString),"%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 	time_t t = time(nullptr); strftime(cTimeString2, sizeof(cTimeString2), "[%H:%M:%S]", localtime(&t));
 	Draw(Output);
 }
@@ -53,7 +53,7 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// FPS
 	if (Config.General.FPS)
 	{
-		sprintf(cTimeString, "%d FPS", Game.FPS);
+		snprintf(cTimeString, sizeof(cTimeString), "%d FPS", Game.FPS);
 		pDraw->TextOut(cTimeString, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	}
 	// Scenario title
@@ -68,7 +68,7 @@ void C4UpperBoard::Init(C4Facet &cgo)
 	// in newgfx, the upperboard may be larger and overlap the scene
 	Output.Hgt = std::max(Output.Hgt, ::GraphicsResource.fctUpperBoard.Hgt);
 	// Generate textposition
-	sprintf(cTimeString,"%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
+	snprintf(cTimeString,sizeof(cTimeString),"%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 	TextWidth = ::GraphicsResource.FontRegular.GetTextWidth(cTimeString);
 	TextYPosition = cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetLineHeight() / 2;
 }

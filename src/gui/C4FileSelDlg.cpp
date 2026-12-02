@@ -559,15 +559,17 @@ void C4PortraitSelDlg::LoaderThread::Execute()
 C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
 		: C4FileSelDlg(Config.General.SystemDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_TYPE_PORTRAIT")).getData(), pSelCallback, false)
 {
-	char path[_MAX_PATH_LEN];
+	StdStrBuf path;
 	// add common picture locations
 	StdStrBuf strLocation;
-	SCopy(Config.General.UserDataPath, path, _MAX_PATH); TruncateBackslash(path);
+	path.Copy(Config.General.UserDataPath);
+	if (path.getLength() && path[path.getLength() - 1] == DirectorySeparator) path.SetLength(path.getLength() - 1);
 	strLocation.Format("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_USERPATH"));
-	AddLocation(strLocation.getData(), path);
-	SCopy(Config.General.SystemDataPath, path, _MAX_PATH); TruncateBackslash(path);
+	AddLocation(strLocation.getData(), path.getData());
+	path.Copy(Config.General.SystemDataPath);
+	if (path.getLength() && path[path.getLength() - 1] == DirectorySeparator) path.SetLength(path.getLength() - 1);
 	strLocation.Format("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_PROGRAMDIRECTORY"));
-	AddCheckedLocation(strLocation.getData(), path);
+	AddCheckedLocation(strLocation.getData(), path.getData());
 #ifdef _WIN32
 	wchar_t wpath[MAX_PATH+1];
 	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_PERSONAL, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_MYDOCUMENTS"), StdStrBuf(wpath).getData());
@@ -580,8 +582,8 @@ C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
 	AddCheckedLocation(LoadResStr("IDS_TEXT_HOMEFOLDER"), getenv("HOME"));
 #endif
 #ifndef _WIN32
-	sprintf(path, "%s%c%s", getenv("HOME"), (char)DirectorySeparator, (const char *)"Desktop");
-	AddCheckedLocation(LoadResStr("IDS_TEXT_DESKTOP"), path);
+	path.Format("%s%c%s", getenv("HOME"), (char)DirectorySeparator, (const char *)"Desktop");
+	AddCheckedLocation(LoadResStr("IDS_TEXT_DESKTOP"), path.getData());
 #endif
 	// build dialog
 	InitElements();

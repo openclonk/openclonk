@@ -1165,7 +1165,7 @@ bool C4StartupNetDlg::DoOK()
 		// Set join parameters
 		*Game.ScenarioFilename = '\0';
 		if (szDirectJoinAddress) SCopy(szDirectJoinAddress, Game.DirectJoinAddress, _MAX_PATH); else *Game.DirectJoinAddress = '\0';
-		SCopy("Objects.ocd", Game.DefinitionFilenames);
+		SCopy("Objects.ocd", Game.DefinitionFilenames, sizeof(Game.DefinitionFilenames) - 1);
 		Game.NetworkActive = true;
 		Game.fObserve = false;
 		Game.pJoinReference.reset(pRef);

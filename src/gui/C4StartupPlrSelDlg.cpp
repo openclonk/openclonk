@@ -376,30 +376,32 @@ bool C4StartupPlrSelDlg::CrewListItem::SetName(const char *szNewName)
 	if (!szNewName || !*szNewName) return false;
 	if (SEqual(szNewName, Core.Name)) return true;
 	// generate filename from new name
-	char fn[_MAX_PATH_LEN];
-	SCopy(szNewName, fn, _MAX_PATH);
-	MakeFilenameFromTitle(fn);
-	if (!*fn) return false;
-	SAppend(".oci", fn, _MAX_PATH);
+	StdStrBuf fn;
+	fn.Copy(szNewName);
+	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
+	fn.AppendChars('\0', 8);
+	MakeFilenameFromTitle(fn.getMData());
+	fn.SetLength(SLen(fn.getData()));
+	if (!fn.getLength()) return false;
+	fn.Append(".oci");
 	// check if a rename is due
-	if (!ItemIdentical(fn, GetFilename().getData()))
+	if (!ItemIdentical(fn.getData(), GetFilename().getData()))
 	{
 		// check for duplicate filename
-		if (pParentGrp->FindEntry(fn))
+		if (pParentGrp->FindEntry(fn.getData()))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_CLONKCOLLISION"), fn);
+			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_CLONKCOLLISION"), fn.getData());
 			::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
-		if (!pParentGrp->Rename(GetFilename().getData(), fn) || !pParentGrp->Save(true))
+		if (!pParentGrp->Rename(GetFilename().getData(), fn.getData()) || !pParentGrp->Save(true))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_RENAMEFILE"), GetFilename().getData(), fn);
+			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_RENAMEFILE"), GetFilename().getData(), fn.getData());
 			::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
-		const char *szConstFn = fn;
-		SetFilename(StdStrBuf(szConstFn));
+		SetFilename(fn);
 	}
 	// update clonk name and core
 	ListItem::SetName(szNewName);
@@ -655,13 +657,13 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 	{
 		SetTitle(FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName).getData());
 		// crew mode: Insert complete crew of player (2do: sort)
-		bool fSucc; char szFn[_MAX_PATH_LEN];
-		for (fSucc=CurrPlayer.Grp.FindEntry(C4CFN_ObjectInfoFiles, szFn); fSucc; fSucc=CurrPlayer.Grp.FindNextEntry(C4CFN_ObjectInfoFiles, szFn, nullptr, true))
+		bool fSucc; StdStrBuf sFn;
+		for (fSucc=CurrPlayer.Grp.FindEntry(C4CFN_ObjectInfoFiles, &sFn); fSucc; fSucc=CurrPlayer.Grp.FindNextEntry(C4CFN_ObjectInfoFiles, &sFn, nullptr, true))
 		{
 			CrewListItem *pCrewItem = new CrewListItem(this, pPlrListBox, CurrPlayer.Core.PrefColorDw);
 			try
 			{
-				pCrewItem->Load(CurrPlayer.Grp, StdStrBuf(szFn));
+				pCrewItem->Load(CurrPlayer.Grp, sFn);
 			}
 			catch (ListItem::LoadError & e)
 			{
@@ -1615,7 +1617,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 					{
 						// no main player selection dialog: This means that this dlg was shown as a creation dialog from the main startup dlg
 						// Just set the newly created player as current selection
-						SCopy(Config.AtRelativePath(Filename.getData()), Config.General.Participants, sizeof Config.General.Participants);
+						SCopy(Config.AtRelativePath(Filename.getData()), Config.General.Participants, sizeof(Config.General.Participants) - 1);
 					}
 				}
 			}

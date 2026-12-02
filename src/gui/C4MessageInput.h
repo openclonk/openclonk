@@ -97,7 +97,7 @@ public:
 
 public:
 	char Name[C4MaxName + 1];
-	char Script[_MAX_FNAME_LEN+30];
+	StdCopyStrBuf Script;
 
 	C4MessageBoardCommand *Next;
 };
@@ -114,7 +114,7 @@ public:
 
 private:
 	// last input messages to be accessed via 'up'/'down' in input dialog
-	char BackBuffer[C4MSGB_BackBufferMax][C4MaxMessage];
+	StdCopyStrBuf BackBuffer[C4MSGB_BackBufferMax];
 
 	// MessageBoard-commands
 private:

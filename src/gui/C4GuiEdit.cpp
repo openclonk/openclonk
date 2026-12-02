@@ -224,7 +224,7 @@ namespace C4GUI
 			iMinBufferSize = ((iMinBufferSize - 1) & ~0xff) + 0x100;
 			// fill new buffer
 			char *pNewBuffer = new char[iMinBufferSize];
-			SCopy(Text, pNewBuffer);
+			SCopy(Text, pNewBuffer, iMinBufferSize - 1);
 			// apply new buffer
 			delete[] Text; Text = pNewBuffer;
 			iBufferSize = iMinBufferSize;

@@ -166,7 +166,7 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextRemove(C4GUI::Element *p
 void C4StartupMainDlg::OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const StdCopyStrBuf &rsFilename)
 {
 	// De-select all other players for now (see #1529)
-	SCopy(rsFilename.getData(), Config.General.Participants);
+	SCopy(rsFilename.getData(), Config.General.Participants, sizeof(Config.General.Participants) - 1);
 	//SAddModule(Config.General.Participants, rsFilename.getData());
 	UpdateParticipants();
 }
@@ -241,7 +241,7 @@ void C4StartupMainDlg::OnNetJoin(const StdStrBuf &rsHostAddress)
 	if (!rsHostAddress || !*rsHostAddress.getData()) return;
 	// set default startup parameters
 	*Game.ScenarioFilename=0;
-	SCopy("Objects.ocd", Game.DefinitionFilenames);
+	SCopy("Objects.ocd", Game.DefinitionFilenames, sizeof(Game.DefinitionFilenames) - 1);
 	Game.NetworkActive = true;
 	Game.fLobby = true;
 	Game.fObserve = false;

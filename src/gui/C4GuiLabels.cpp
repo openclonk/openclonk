@@ -309,9 +309,9 @@ namespace C4GUI
 		// draw progress
 		::GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
 		// print out progress text
-		char szPrg[32+1];
-		sprintf(szPrg, "%i%%", 100 * iProgress / iMax);
-		pDraw->TextOut(szPrg, rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetLineHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
+		StdStrBuf szPrg;
+		szPrg.Format("%i%%", 100 * iProgress / iMax);
+		pDraw->TextOut(szPrg.getData(), rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetLineHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
 	}
 
 
