@@ -113,10 +113,10 @@ void C4ConfigDeveloper::AddRecentlyEditedScenario(const char *filename)
 	// Move them down
 	for (int32_t i = move_down_num; i > 0; --i)
 	{
-		strcpy(RecentlyEditedSzenarios[i], RecentlyEditedSzenarios[i - 1]);
+		SCopy(RecentlyEditedSzenarios[i - 1], RecentlyEditedSzenarios[i], CFG_MaxString);
 	}
 	// Put current scenario in
-	strncpy(RecentlyEditedSzenarios[0], filename, CFG_MaxString);
+	SCopy(filename, RecentlyEditedSzenarios[0], CFG_MaxString);
 }
 
 void C4ConfigGraphics::CompileFunc(StdCompiler *compiler)
@@ -519,20 +519,20 @@ void C4ConfigGeneral::DeterminePaths()
 	// Find system-wide data path
 #if defined(_WIN32)
 	// Use ExePath: on windows, everything is installed to one directory
-	SCopy(ExePath.getMData(),SystemDataPath);
+	SCopy(ExePath.getMData(),SystemDataPath,CFG_MaxString - 1);
 #elif defined(__APPLE__)
-	SCopy(::Application.GetGameDataPath().c_str(), SystemDataPath);
+	SCopy(::Application.GetGameDataPath().c_str(), SystemDataPath, CFG_MaxString - 1);
 #elif defined(WITH_AUTOMATIC_UPDATE) && defined(WITH_APPDIR_INSTALLATION)
 	// AppDir: layout like normal unix installation, but relative to executable.
 	auto str = FormatString("%s%s", ExePath.getMData(), OC_SYSTEM_DATA_DIR);
-	SCopy(str.getMData(), SystemDataPath);
+	SCopy(str.getMData(), SystemDataPath, CFG_MaxString - 1);
 #elif defined(WITH_AUTOMATIC_UPDATE)
 	// WITH_AUTOMATIC_UPDATE builds are our tarball releases and
 	// development snapshots, i.e. where the game data is at the
 	// same location as the executable.
-	SCopy(ExePath.getMData(),SystemDataPath);
+	SCopy(ExePath.getMData(),SystemDataPath,CFG_MaxString - 1);
 #elif defined(OC_SYSTEM_DATA_DIR)
-	SCopy(OC_SYSTEM_DATA_DIR, SystemDataPath);
+	SCopy(OC_SYSTEM_DATA_DIR, SystemDataPath, CFG_MaxString - 1);
 #else
 #error Please define OC_SYSTEM_DATA_DIR!
 #endif
@@ -541,95 +541,103 @@ void C4ConfigGeneral::DeterminePaths()
 	// Find user-specific data path
 	if (ConfigUserPath[0])
 	{
-		SCopy(ConfigUserPath, UserDataPath);
+		SCopy(ConfigUserPath, UserDataPath, CFG_MaxString - 1);
 	}
 	else
 	{
 #if defined(_WIN32)
-		SCopy(R"(%APPDATA%\)" C4ENGINENAME, UserDataPath);
+		SCopy(R"(%APPDATA%\)" C4ENGINENAME, UserDataPath, CFG_MaxString - 1);
 #elif defined(__APPLE__)
-		SCopy("$HOME/Library/Application Support/" C4ENGINENAME, UserDataPath);
+		SCopy("$HOME/Library/Application Support/" C4ENGINENAME, UserDataPath, CFG_MaxString - 1);
 #else
-		SCopy("$HOME/.clonk/" C4ENGINENICK, UserDataPath);
+		SCopy("$HOME/.clonk/" C4ENGINENICK, UserDataPath, CFG_MaxString - 1);
 #endif
 	}
-	C4Config::ExpandEnvironmentVariables(UserDataPath, CFG_MaxString);
+	C4Config::ExpandEnvironmentVariables(UserDataPath, CFG_MaxString - 1);
 	AppendBackslash(UserDataPath);
 
 	// Screenshot path
 	SCopy(UserDataPath, ScreenshotPath, CFG_MaxString - 1);
 	if (ScreenshotFolder.getLength() + std::strlen(ScreenshotPath) + 1 <= CFG_MaxString)
 	{
-		SAppend(ScreenshotFolder.getData(), ScreenshotPath);
+		SAppend(ScreenshotFolder.getData(), ScreenshotPath, CFG_MaxString);
 		AppendBackslash(ScreenshotPath);
 	}
 	// Mods path
 	SCopy(UserDataPath, ModsDataPath, CFG_MaxString - 1);
 	if (ModsFolder.getLength() + std::strlen(ModsDataPath) + 1 <= CFG_MaxString)
 	{
-		SAppend(ModsFolder.getData(), ModsDataPath);
+		SAppend(ModsFolder.getData(), ModsDataPath, CFG_MaxString);
 		AppendBackslash(ModsDataPath);
 	}
 	// Create user path if it doesn't already exist
 	CreatePath(UserDataPath);
 }
 
-static char AtPathFilename[_MAX_PATH_LEN];
+// The At*Path functions return a pointer into this buffer, which stays valid until the next call.
+// Its capacity is kept, so the pointer only moves when a path longer than _MAX_PATH is returned.
+static const char *SetAtPathFilename(const std::string &path)
+{
+	static std::string at_path_filename;
+	if (at_path_filename.capacity() < _MAX_PATH_LEN)
+	{
+		at_path_filename.reserve(_MAX_PATH_LEN);
+	}
+	at_path_filename.assign(path);
+	return at_path_filename.c_str();
+}
+
+static std::string JoinPath(const char *path, const char *filename)
+{
+	std::string result(path ? path : "");
+	if (filename)
+	{
+		result += filename;
+	}
+	return result;
+}
 
 const char* C4Config::AtExePath(const char *filename)
 {
-	SCopy(General.ExePath.getData(), AtPathFilename, _MAX_PATH);
-	SAppend(filename, AtPathFilename, _MAX_PATH);
-	return AtPathFilename;
+	return SetAtPathFilename(JoinPath(General.ExePath.getData(), filename));
 }
 
 const char* C4Config::AtUserDataPath(const char *filename)
 {
-	SCopy(General.UserDataPath, AtPathFilename, _MAX_PATH);
-	SAppend(filename, AtPathFilename, _MAX_PATH);
-	return AtPathFilename;
+	return SetAtPathFilename(JoinPath(General.UserDataPath, filename));
 }
 
 const char* C4Config::AtSystemDataPath(const char *filename)
 {
-	SCopy(General.SystemDataPath, AtPathFilename, _MAX_PATH);
-	SAppend(filename, AtPathFilename, _MAX_PATH);
-	return AtPathFilename;
+	return SetAtPathFilename(JoinPath(General.SystemDataPath, filename));
 }
 
 const char* C4Config::AtTempPath(const char *filename)
 {
-	SCopy(General.TempPath.getData(),AtPathFilename,_MAX_PATH);
-	SAppend(filename,AtPathFilename,_MAX_PATH);
-	return AtPathFilename;
+	return SetAtPathFilename(JoinPath(General.TempPath.getData(), filename));
 }
 
 const char* C4Config::AtNetworkPath(const char *filename)
 {
-	SCopy(General.UserDataPath, AtPathFilename, _MAX_PATH);
-	SAppend(Network.WorkPath, AtPathFilename, _MAX_PATH);
-	SAppend(filename, AtPathFilename, _MAX_PATH);
-	return AtPathFilename;
+	return SetAtPathFilename(JoinPath(JoinPath(General.UserDataPath, Network.WorkPath).c_str(), filename));
 }
 
 const char *C4Config::AtScreenshotPath(const char *filename)
 {
-	int len;
-	SCopy(General.ScreenshotPath, AtPathFilename, _MAX_PATH);
-	if ((len = SLen(AtPathFilename)))
+	std::string path(General.ScreenshotPath);
+	if (!path.empty() && path.back() == DirectorySeparator)
 	{
-		if (AtPathFilename[len-1] == DirectorySeparator)
-		{
-			AtPathFilename[len-1] = '\0';
-		}
+		path.pop_back();
 	}
-	if (!CreatePath(AtPathFilename))
+	if (!CreatePath(path))
 	{
-		SCopy(General.UserDataPath,AtPathFilename,_MAX_PATH);
+		path = General.UserDataPath;
 	}
-	AppendBackslash(AtPathFilename);
-	SAppend(filename, AtPathFilename, _MAX_PATH);
-	return AtPathFilename;
+	if (path.empty() || path.back() != DirectorySeparator)
+	{
+		path += DirectorySeparator;
+	}
+	return SetAtPathFilename(JoinPath(path.c_str(), filename));
 }
 
 
@@ -778,11 +786,11 @@ void C4ConfigGeneral::DefaultLanguage()
 	{
 		if (IsGermanSystem())
 		{
-			SCopy("DE - Deutsch", Language);
+			SCopy("DE - Deutsch", Language, CFG_MaxString);
 		}
 		else
 		{
-			SCopy("US - English", Language);
+			SCopy("US - English", Language, CFG_MaxString);
 		}
 	}
 	// No fallback sequence defined: use primary language list
@@ -805,13 +813,13 @@ bool C4Config::Init()
 
 const char* C4Config::GetSubkeyPath(const char *subkey)
 {
-	static char key[1024 + 1];
+	static std::string key;
 #ifdef _WIN32
-	sprintf(key, R"(Software\%s\%s\%s)", C4CFG_Company, C4ENGINENAME, subkey);
+	key = strprintf(R"(Software\%s\%s\%s)", C4CFG_Company, C4ENGINENAME, subkey);
 #else
-	sprintf(key, "%s", subkey);
+	key = subkey;
 #endif
-	return key;
+	return key.c_str();
 }
 
 int C4ConfigGeneral::GetLanguageSequence(const char *source, char *target)
@@ -914,17 +922,19 @@ const char *C4Config::MakeTempUpdateFolder()
 	StdStrBuf temp_name;
 	temp_name.Copy(AtTempPath("update"));
 	MakeTempFilename(&temp_name);
-	SCopy(temp_name.getData(), General.TempUpdatePath);
+	SCopy(temp_name.getData(), General.TempUpdatePath, CFG_MaxString);
 	CreatePath(General.TempUpdatePath);
 	return General.TempUpdatePath;
 }
 
 const char *C4Config::AtTempUpdatePath(const char *filename)
 {
-	SCopy(General.TempUpdatePath,AtPathFilename,_MAX_PATH-1);
-	AppendBackslash(AtPathFilename);
-	SAppend(filename,AtPathFilename,_MAX_PATH);
-	return AtPathFilename;
+	std::string path(General.TempUpdatePath);
+	if (path.empty() || path.back() != DirectorySeparator)
+	{
+		path += DirectorySeparator;
+	}
+	return SetAtPathFilename(JoinPath(path.c_str(), filename));
 }
 
 C4Config Config;

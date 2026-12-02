@@ -118,27 +118,28 @@ bool C4ScenarioSection::EnsureTempStore(bool fExtractLandscape, bool fExtractObj
 	// if it's temp store already, don't do anything
 	if (temp_filename.getData()) return true;
 	// make temp filename
-	char *szTmp = const_cast<char *>(Config.AtTempPath(filename.getData() ? GetFilename(filename.getData()) : name.getData()));
-	MakeTempFilename(szTmp);
+	StdStrBuf szTmp;
+	szTmp.Copy(Config.AtTempPath(filename.getData() ? GetFilename(filename.getData()) : name.getData()));
+	MakeTempFilename(&szTmp);
 	// main section: extract section files from main scenario group (create group as open dir)
 	if (!filename.getData())
 	{
-		if (!CreatePath(szTmp)) return false;
+		if (!CreatePath(szTmp.getData())) return false;
 		C4Group hGroup;
-		if (!hGroup.Open(szTmp, true)) { EraseItem(szTmp); return false; }
+		if (!hGroup.Open(szTmp.getData(), true)) { EraseItem(szTmp.getData()); return false; }
 		// extract all desired section files
 		Game.ScenarioFile.ResetSearch();
-		char fn[_MAX_FNAME_LEN]; *fn=0;
-		while (Game.ScenarioFile.FindNextEntry(C4FLS_Section, fn))
-			if (fExtractLandscape || !WildcardMatch(C4FLS_SectionLandscape, fn))
-				if (fExtractObjects || !WildcardMatch(C4FLS_SectionObjects, fn))
-					Game.ScenarioFile.ExtractEntry(fn, szTmp);
+		StdStrBuf fn;
+		while (Game.ScenarioFile.FindNextEntry(C4FLS_Section, &fn))
+			if (fExtractLandscape || !WildcardMatch(C4FLS_SectionLandscape, fn.getData()))
+				if (fExtractObjects || !WildcardMatch(C4FLS_SectionObjects, fn.getData()))
+					Game.ScenarioFile.ExtractEntry(fn.getData(), szTmp.getData());
 		hGroup.Close();
 	}
 	else
 	{
 		// subsection: simply extract section from main group
-		if (!Game.ScenarioFile.ExtractEntry(filename.getData(), szTmp)) return false;
+		if (!Game.ScenarioFile.ExtractEntry(filename.getData(), szTmp.getData())) return false;
 		// delete undesired landscape/object files
 		if (!fExtractLandscape || !fExtractObjects)
 		{
