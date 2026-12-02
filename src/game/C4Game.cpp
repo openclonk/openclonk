@@ -3921,17 +3921,21 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 			return false;
 		}
 	}
-	// Wait for response
+	// Wait for response. The HTTP client only makes progress when the
+	// scheduler executes it, so register it for the time of the query.
+	Application.Add(&RefClient);
 	while (RefClient.isBusy())
 	{
 		// Execute GUI
 		if (!Application.ScheduleProcs(100)
 		 || (dialog && dialog->IsAborted()))
 		{
+			Application.Remove(&RefClient);
 			delete dialog;
 			return false;
 		}
 	}
+	Application.Remove(&RefClient);
 	// Close dialog
 	delete dialog;
 
