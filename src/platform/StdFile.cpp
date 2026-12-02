@@ -209,14 +209,6 @@ static bool GetParentPath(const char *szFilename, std::string &path)
 
 // Copy (extended) parent path (without backslash) to target buffer.
 
-bool GetParentPath(const char *szFilename, char *szBuffer)
-{
-	std::string path;
-	bool result = GetParentPath(szFilename, path);
-	SCopy(path.c_str(), szBuffer, _MAX_PATH);
-	return result;
-}
-
 bool GetParentPath(const char *szFilename, StdStrBuf *outBuf)
 {
 	std::string path;
@@ -288,12 +280,6 @@ void TruncateBackslash(char *szFilename)
 
 // Append extension if no extension.
 
-void DefaultExtension(char *szFilename, const char *szExtension)
-{
-	if (!(*GetExtension(szFilename)))
-		{ SAppend(".",szFilename); SAppend(szExtension,szFilename); }
-}
-
 void DefaultExtension(StdStrBuf *sFilename, const char *szExtension)
 {
 	assert(sFilename);
@@ -302,13 +288,6 @@ void DefaultExtension(StdStrBuf *sFilename, const char *szExtension)
 }
 
 // Append or overwrite extension.
-
-void EnforceExtension(char *szFilename, const char *szExtension)
-{
-	char *ext = GetExtension(szFilename);
-	if (ext[0]) { SCopy(szExtension,ext); }
-	else { SAppend(".",szFilename); SAppend(szExtension,szFilename); }
-}
 
 void EnforceExtension(StdStrBuf *sFilename, const char *szExtension)
 {
@@ -320,35 +299,16 @@ void EnforceExtension(StdStrBuf *sFilename, const char *szExtension)
 
 // remove extension
 
-void RemoveExtension(char *szFilename)
-{
-	char *ext = GetExtension(szFilename);
-	if (ext[0]) ext[-1]=0;
-}
-
 void RemoveExtension(StdStrBuf *psFileName)
 {
 	if (psFileName && *psFileName)
 	{
-		RemoveExtension(psFileName->getMData());
-		psFileName->SetLength(strlen(psFileName->getData()));
+		const char *ext = GetExtension(psFileName->getData());
+		if (ext[0]) psFileName->SetLength(ext - 1 - psFileName->getData());
 	}
 }
 
 // Enforce indexed extension until item does not exist.
-
-void MakeTempFilename(char *szFilename)
-{
-	DefaultExtension(szFilename,"tmp");
-	char *fn_ext=GetExtension(szFilename);
-	int cnum=-1;
-	do
-	{
-		cnum++;
-		osprintf(fn_ext,"%03d",cnum);
-	}
-	while (FileExists(szFilename) && (cnum<999));
-}
 
 void MakeTempFilename(StdStrBuf *sFilename)
 {
@@ -613,34 +573,6 @@ bool RenameFile(const char *szFilename, const char *szNewFilename)
 }
 
 #endif
-
-bool MakeOriginalFilename(char *szFilename)
-{
-	// safety
-	if (!szFilename) return false;
-#ifdef _WIN32
-	// root-directory?
-	if (Inside(SLen(szFilename), 2u, 3u)) if (szFilename[1]==':')
-		{
-			szFilename[2]='\\'; szFilename[3]=0;
-			if (GetDriveTypeW(GetWideChar(szFilename)) == DRIVE_NO_ROOT_DIR) return false;
-			return true;
-		}
-	struct _wfinddata_t fdt; intptr_t shnd;
-	if ((shnd=_wfindfirst(GetWideChar(szFilename),&fdt))<0) return false;
-	_findclose(shnd);
-	StdStrBuf name(fdt.name);
-	SCopy(GetFilename(name.getData()),GetFilename(szFilename),_MAX_FNAME);
-#else
-	if (SCharPos('*', szFilename) != -1)
-	{
-		fputs ("Warning: MakeOriginalFilename with \"", stderr);
-		fputs (szFilename, stderr);
-		fputs ("\"!\n", stderr);
-	}
-#endif
-	return true;
-}
 
 /* Directories */
 

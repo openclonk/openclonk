@@ -59,9 +59,7 @@ C4FileSelDlg::DefaultListItem::DefaultListItem(const char *szFilename, bool fTru
 	if (szFilename && fTruncateExtension)
 	{
 		sLabel.Copy();
-		char *szFilename = sLabel.GrabPointer();
-		RemoveExtension(szFilename);
-		sLabel.Take(szFilename);
+		RemoveExtension(&sLabel);
 	}
 	rcBounds.Hgt = ::GraphicsResource.TextFont.GetLineHeight();
 	UpdateSize();

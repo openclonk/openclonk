@@ -458,9 +458,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const StdStrBuf *psFil
 	{
 		// Set default name as filename without extension
 		sName.Copy(GetFilename(sFilename.getData()));
-		char *szBuf = sName.GrabPointer();
-		RemoveExtension(szBuf);
-		sName.Take(szBuf);
+		RemoveExtension(&sName);
 		// load entry specific stuff that's in the front of the group
 		if (!LoadCustomPre(Group))
 			return false;
@@ -647,9 +645,7 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 	if (!IsScenario())
 	{
 		StdStrBuf sNameByFile; sNameByFile.Copy(GetFilename(sFilename.getData()));
-		char *szBuf = sNameByFile.GrabPointer();
-		RemoveExtension(szBuf);
-		sNameByFile.Take(szBuf);
+		RemoveExtension(&sNameByFile);
 		if (SEqual(szNewTitle, sNameByFile.getData())) return true;
 	}
 	// okay, make a title

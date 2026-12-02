@@ -37,22 +37,17 @@ char *GetExtension(char *fname);
 const char *GetFilename(const char *path);
 const char *GetFilenameWeb(const char *path);
 const char *GetExtension(const char *fname);
-void DefaultExtension(char *szFileName, const char *szExtension);
 void DefaultExtension(StdStrBuf *sFilename, const char *szExtension);
-void EnforceExtension(char *szFileName, const char *szExtension);
 void EnforceExtension(StdStrBuf *sFilename, const char *szExtension);
-void RemoveExtension(char *szFileName);
 void RemoveExtension(StdStrBuf *psFileName);
 void AppendBackslash(char *szFileName);
 void TruncateBackslash(char *szFilename);
-void MakeTempFilename(char *szFileName);
 void MakeTempFilename(StdStrBuf *sFileName);
 bool WildcardListMatch(const char *szWildcardList, const char *szString); // match string in list like *.png|*.bmp
 bool IsWildcardString(const char *szString); // does szString contain wildcard characters?
 bool WildcardMatch(const char *szWildcard, const char *szString);
 bool TruncatePath(char *szPath);
 // szBuffer has to be of at least _MAX_PATH length.
-bool GetParentPath(const char *szFilename, char *szBuffer);
 bool GetParentPath(const char *szFilename, StdStrBuf *outBuf);
 const char *GetRelativePathS(const char *strPath, const char *strRelativeTo);
 bool IsGlobalPath(const char *szPath);
@@ -64,7 +59,6 @@ size_t FileSize(int fdes);
 int FileTime(const char *fname);
 bool EraseFile(const char *szFileName);
 bool RenameFile(const char *szFileName, const char *szNewFileName);
-bool MakeOriginalFilename(char *szFilename);
 void MakeFilenameFromTitle(char *szTitle);
 
 bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttributes=false);
