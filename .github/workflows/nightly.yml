@@ -1,0 +1,102 @@
+name: Nightly
+
+# Builds the game every night (if master changed) and publishes it as the
+# "nightly" pre-release. Pushes to the nightly-dev branch build without
+# publishing, to try out changes to this workflow.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [nightly-dev]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The scheduled build is skipped if the last nightly has the same commit.
+          last=$(gh api "repos/${{ github.repository }}/git/ref/tags/nightly" -q .object.sha 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$last" = "${{ github.sha }}" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: windows-latest
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+      VCPKG_PACKAGES: zlib libpng libjpeg-turbo freetype libepoxy openal-soft libvorbis libogg curl sdl3
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache vcpkg packages
+        uses: actions/cache@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-gui-${{ runner.os }}-${{ env.ImageVersion }}-${{ env.VCPKG_PACKAGES }}
+          restore-keys: vcpkg-gui-${{ runner.os }}-
+      - name: Install dependencies
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows $env:VCPKG_PACKAGES.Split(' ')
+      - name: Build
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build --config RelWithDebInfo --target openclonk openclonk-server c4group groups
+          # Music is not part of the "groups" target on Windows
+          build\c4group.exe planet\Music.ocg -t build\Music.ocg
+      - name: Determinism check (with the packed game data)
+        run: python tools/ci_checksum.py build 42:1:568891 7:1:625545 42:4:136088
+      - name: Package
+        run: |
+          $dist = "dist\OpenClonk"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item build\openclonk.exe, build\openclonk-server.exe, build\c4group.exe, build\*.dll, build\*.oc? $dist
+          # Visual C++ runtime, so that players need not install it
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $crt = & $vswhere -latest -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll"
+          Copy-Item $crt $dist
+          Copy-Item planet\AUTHORS, planet\COPYING, licenses\LGPL.txt, Credits.txt, TRADEMARK $dist
+          $sha = git rev-parse --short=9 HEAD
+          $date = git show -s --format=%cs HEAD
+          Set-Content "$dist\NIGHTLY.txt" "Unofficial nightly build of https://github.com/${{ github.repository }}`r`nCommit $sha from $date.`r`n`r`n'Clonk' is a registered trademark of Matthes Bender."
+          Compress-Archive -Path $dist -DestinationPath OpenClonk-nightly-windows-x64.zip
+          Get-ChildItem $dist | Select-Object Name, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: OpenClonk-nightly-windows-x64.zip
+          retention-days: 7
+
+  publish:
+    needs: [check, windows]
+    if: needs.check.outputs.build == 'true' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Replace the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly dist/* --prerelease --target "${{ github.sha }}" \
+            --title "Nightly build (unofficial)" \
+            --notes "Built automatically from commit ${{ github.sha }}. Unsigned: Windows may warn before starting it."
