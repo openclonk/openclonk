@@ -1736,8 +1736,8 @@ void C4Command::Fail(const char *szFailMessage)
 	// silent base command: do nothing
 	}
 
-	char szCommandName[24 + 1];
-	char szObjectName[C4MaxName + 1];
+	const char *szCommandName;
+	const char *szObjectName;
 	StdStrBuf str;
 
 	if (ExecFail && cObj && (cObj->OCF & OCF_CrewMember))
@@ -1754,7 +1754,7 @@ void C4Command::Fail(const char *szFailMessage)
 			int32_t l_Command = Command;
 			if (CallFailed()) return;
 			// Fail-function not available or returned zero: standard message
-			SCopy(LoadResStr(CommandNameID(l_Command)),szCommandName);
+			szCommandName = LoadResStr(CommandNameID(l_Command));
 			str.Format(LoadResStr("IDS_CON_FAILURE"),szCommandName);
 			break;
 		}
@@ -1768,16 +1768,16 @@ void C4Command::Fail(const char *szFailMessage)
 			// Already has a fail message
 			if (szFailMessage) break;
 			// Fail message with name of target type
-			SCopy(LoadResStr(CommandNameID(Command)), szCommandName);
+			szCommandName = LoadResStr(CommandNameID(Command));
 			C4Def *pDef; pDef = Data.getDef();
-			SCopy(pDef ? pDef->GetName() : LoadResStr("IDS_OBJ_UNKNOWN"), szObjectName);
+			szObjectName = pDef ? pDef->GetName() : LoadResStr("IDS_OBJ_UNKNOWN");
 			str.Format(LoadResStr("IDS_CON_FAILUREOF"), szCommandName, szObjectName);
 			break;
 		default:
 			// Already has a fail message
 			if (szFailMessage) break;
 			// Standard no-can-do message
-			SCopy(LoadResStr(CommandNameID(Command)), szCommandName);
+			szCommandName = LoadResStr(CommandNameID(Command));
 			str.Format(LoadResStr("IDS_CON_FAILURE"), szCommandName);
 			break;
 		}
@@ -1920,9 +1920,9 @@ int32_t C4Command::CallFailed()
 	// No function name or no target object: cannot call fail-function
 	if (!Text || !Text->GetCStr() || !Text->GetCStr()[0] || !Target) return 0;
 	// Compose fail-function name
-	char szFunctionFailed[1024+1]; sprintf(szFunctionFailed,"~%sFailed",Text->GetCStr());
+	StdStrBuf szFunctionFailed; szFunctionFailed.Format("~%sFailed",Text->GetCStr());
 	// Call failed-function
-	return Target->Call(szFunctionFailed,&C4AulParSet(cObj, Tx, Ty, Target2))._getInt();
+	return Target->Call(szFunctionFailed.getData(),&C4AulParSet(cObj, Tx, Ty, Target2))._getInt();
 	// Extreme caution notice: the script call might do just about anything
 	// including clearing all commands (including this) i.e. through a call
 	// to SetCommand. Thus, we must not do anything in this command anymore

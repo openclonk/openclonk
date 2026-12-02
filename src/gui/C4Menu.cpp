@@ -52,11 +52,11 @@ C4MenuItem::C4MenuItem(C4Menu *pMenu, int32_t iIndex, const char *szCaption,
 		fOwnValue(fOwnValue), iValue(iValue), fSelected(false), iStyle(iStyle), pMenu(pMenu),
 		iIndex(iIndex), IsSelectable(fIsSelectable), TextDisplayProgress(-1)
 {
-	*Caption=*Command=*Command2=*InfoCaption=0;
+	*Caption=*InfoCaption=0;
 	Symbol.Default();
 	SCopy(szCaption,Caption,C4MaxTitle);
-	SCopy(szCommand,Command,_MAX_FNAME+30);
-	SCopy(szCommand2,Command2,_MAX_FNAME+30);
+	Command.Copy(szCommand ? szCommand : "");
+	Command2.Copy(szCommand2 ? szCommand2 : "");
 	SCopy(szInfoCaption,InfoCaption,C4MaxTitle);
 	// some info caption corrections
 	SReplaceChar(InfoCaption, 10, ' '); SReplaceChar(InfoCaption, 13, '|');
@@ -191,9 +191,9 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	// Draw count
 	if (Count!=C4MN_Item_NoCount)
 	{
-		char szCount[10+1];
-		sprintf(szCount,"%ix",Count);
-		pDraw->TextOut(szCount, ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+		StdStrBuf szCount;
+		szCount.Format("%ix",Count);
+		pDraw->TextOut(szCount.getData(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 	}
 }
 
@@ -496,15 +496,14 @@ bool C4Menu::Enter(bool fRight)
 		return true;
 	}
 	// Copy command to buffer (menu might be cleared)
-	char szCommand[_MAX_FNAME_LEN+30];
-	SCopy(pItem->Command,szCommand);
-	if (fRight && pItem->Command2[0]) SCopy(pItem->Command2,szCommand);
+	StdCopyStrBuf szCommand(pItem->Command);
+	if (fRight && pItem->Command2.getLength()) szCommand.Copy(pItem->Command2);
 
 	// Close if not permanent
 	if (!Permanent) { Close(true); fActive = false; }
 
 	// exec command (note that menu callback may delete this!)
-	MenuCommand(szCommand, false);
+	MenuCommand(szCommand.getData(), false);
 
 	return true;
 }

@@ -126,7 +126,6 @@ public:
 	StdStrBuf GetNameList(C4DefList &defs) const;
 	bool IsClear() const;
 	bool DenumeratePointers();
-	bool Write(char *szTarget);
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers * = nullptr);
 	void CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4ValueNumbers *);
 	void Denumerate(C4ValueNumbers *);

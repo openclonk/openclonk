@@ -314,7 +314,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		C4Command *pCom;
 		int32_t ccx=GetX(),ccy=GetY();
 		float offX1, offY1, offX2, offY2, newzoom;
-		char szCommand[200];
+		StdStrBuf szCommand;
 		StdStrBuf Cmds;
 		int32_t iMoveTos=0;
 		for (pCom=Command; pCom; pCom=pCom->Next)
@@ -335,22 +335,22 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 
 				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
 				// Message
-				iMoveTos++; szCommand[0]=0;
+				iMoveTos++; szCommand.Clear();
 				break;
 			case C4CMD_Put:
-				sprintf(szCommand,"%s %s to %s",CommandName(pCom->Command),pCom->Target2 ? pCom->Target2->GetName() : pCom->Data ? pCom->Data.GetDataString().getData() : "Content",pCom->Target ? pCom->Target->GetName() : "");
+				szCommand.Format("%s %s to %s",CommandName(pCom->Command),pCom->Target2 ? pCom->Target2->GetName() : pCom->Data ? pCom->Data.GetDataString().getData() : "Content",pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			case C4CMD_Buy: case C4CMD_Sell:
-				sprintf(szCommand,"%s %s at %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData(),pCom->Target ? pCom->Target->GetName() : "closest base");
+				szCommand.Format("%s %s at %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData(),pCom->Target ? pCom->Target->GetName() : "closest base");
 				break;
 			case C4CMD_Acquire:
-				sprintf(szCommand,"%s %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData());
+				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData());
 				break;
 			case C4CMD_Call:
-				sprintf(szCommand,"%s %s in %s",CommandName(pCom->Command),pCom->Text->GetCStr(),pCom->Target ? pCom->Target->GetName() : "(null)");
+				szCommand.Format("%s %s in %s",CommandName(pCom->Command),pCom->Text->GetCStr(),pCom->Target ? pCom->Target->GetName() : "(null)");
 				break;
 			case C4CMD_None:
-				szCommand[0]=0;
+				szCommand.Clear();
 				break;
 			case C4CMD_Transfer:
 				// Path
@@ -364,14 +364,14 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 
 				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
 				// Message
-				sprintf(szCommand,"%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
+				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			default:
-				sprintf(szCommand,"%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
+				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			}
 			// Compose command stack message
-			if (szCommand[0])
+			if (szCommand.getLength())
 			{
 				// End MoveTo stack first
 				if (iMoveTos) { Cmds.AppendChar('|'); Cmds.AppendFormat("%dx MoveTo",iMoveTos); iMoveTos=0; }

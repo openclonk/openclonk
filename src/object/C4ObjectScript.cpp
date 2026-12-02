@@ -102,9 +102,8 @@ static void FnDeathAnnounce(C4Object *Obj)
 	}
 	else
 	{
-		char idDeathMsg[128+1];
-		sprintf(idDeathMsg, "IDS_OBJ_DEATH%d", 1 + UnsyncedRandom(MaxDeathMsg));
-		GameMsgObject(FormatString(LoadResStr(idDeathMsg), Obj->GetName()).getData(), Obj);
+		StdStrBuf idDeathMsg = FormatString("IDS_OBJ_DEATH%d", 1 + UnsyncedRandom(MaxDeathMsg));
+		GameMsgObject(FormatString(LoadResStr(idDeathMsg.getData()), Obj->GetName()).getData(), Obj);
 	}
 }
 
@@ -1088,12 +1087,12 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		return false;
 	}
 
-	char caption[256+1];
-	char parameter[256+1];
-	char dummy[256+1];
-	char command[512+1];
-	char command2[512+1];
-	char infocaption[C4MaxTitle+1];
+	StdStrBuf caption;
+	StdStrBuf parameter;
+	StdStrBuf dummy;
+	StdStrBuf command;
+	StdStrBuf command2;
+	const char *infocaption;
 
 	// Get needed symbol size
 	int iSymbolSize = Obj->Menu->GetSymbolSize();
@@ -1105,39 +1104,37 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		const char * sep = strstr(s, "%s");
 		if (sep && pDef)
 		{
-			strncpy(caption, s, std::min<intptr_t>(sep - s,256));
-			caption[std::min<intptr_t>(sep - s,256)] = 0;
-			strncat(caption, pDef->GetName(), 256);
-			strncat(caption, sep + 2, 256);
+			caption.Copy(s, sep - s);
+			caption.Append(pDef->GetName());
+			caption.Append(sep + 2);
 		}
 		else
 		{
-			strncpy(caption, s, 256);
-			caption[256] = 0;
+			caption.Copy(s);
 		}
 	}
 	else
 	{
-		caption[0] = 0;
+		caption.Copy("");
 	}
 
 	// Create string to include type-information in command
 	switch (Parameter.GetType())
 	{
 	case C4V_Int:
-		sprintf(parameter, "%d", Parameter.getInt());
+		parameter.Format("%d", Parameter.getInt());
 		break;
 	case C4V_Bool:
-		SCopy(Parameter.getBool() ? "true" : "false", parameter);
+		parameter.Copy(Parameter.getBool() ? "true" : "false");
 		break;
 	case C4V_PropList:
 		if (Parameter.getPropList()->GetObject())
 		{
-			sprintf(parameter, "Object(%d)", Parameter.getPropList()->GetObject()->Number);
+			parameter.Format("Object(%d)", Parameter.getPropList()->GetObject()->Number);
 		}
 		else if (Parameter.getPropList()->GetDef())
 		{
-			sprintf(parameter, R"(C4Id("%s"))", Parameter.getPropList()->GetDef()->id.ToString());
+			parameter.Format(R"(C4Id("%s"))", Parameter.getPropList()->GetDef()->id.ToString());
 		}
 		else
 		{
@@ -1146,12 +1143,13 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		break;
 	case C4V_String:
 		// note this breaks if there is '"' in the string.
-		parameter[0] = '"';
-		SCopy(Parameter.getStr()->GetCStr(), parameter + 1, sizeof(command)-3);
-		SAppendChar('"', command);
+		// note also that no closing quote is appended (it used to be appended to the
+		// command buffer by mistake, which is overwritten below anyway)
+		parameter.Copy("\"");
+		parameter.Append(Parameter.getStr()->GetCStr());
 		break;
 	case C4V_Nil:
-		SCopy("nil", parameter);
+		parameter.Copy("nil");
 		break;
 	case C4V_Array:
 		// Arrays were never allowed, so tell the scripter
@@ -1181,16 +1179,16 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 	if (i < SLen(FnStringPar(szCommand)))
 	{
 		// Search for "%d" an replace it by "%s" for insertion of formatted parameter
-		SCopy(FnStringPar(szCommand), dummy, 256);
-		auto* pFound = const_cast<char*>(SSearch(dummy, "%d"));
+		dummy.Copy(FnStringPar(szCommand));
+		const char *pFound = SSearch(dummy.getData(), "%d");
 		if (pFound != nullptr)
 		{
-			*(pFound - 1) = 's';
+			*dummy.getMPtr(pFound - 1 - dummy.getData()) = 's';
 		}
 		// Compose left-click command
-		sprintf(command, dummy, parameter, 0);
+		command.Format(dummy.getData(), parameter.getData(), 0);
 		// Compose right-click command
-		sprintf(command2, dummy, parameter, 1);
+		command2.Format(dummy.getData(), parameter.getData(), 1);
 	}
 
 	// Old style: function name with id and parameter
@@ -1202,25 +1200,25 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 			if (iExtra & C4MN_Add_PassValue)
 			{
 				// with value
-				sprintf(command, "%s(%s,%s,0,%ld)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter, iValue);
-				sprintf(command2, "%s(%s,%s,1,%ld)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter, iValue);
+				command.Format("%s(%s,%s,0,%ld)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter.getData(), iValue);
+				command2.Format("%s(%s,%s,1,%ld)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter.getData(), iValue);
 			}
 			else
 			{
 				// without value
-				sprintf(command, "%s(%s,%s)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter);
-				sprintf(command2, "%s(%s,%s,1)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter);
+				command.Format("%s(%s,%s)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter.getData());
+				command2.Format("%s(%s,%s,1)", szScriptCom, pDef ? pDef->id.ToString() : "nil", parameter.getData());
 			}
 		}
 		else
 		{
 			// no command
-			*command = *command2 = '\0';
+			command.Copy(""); command2.Copy("");
 		}
 	}
 
 	// Info caption
-	SCopy(FnStringPar(szInfoCaption), infocaption, C4MaxTitle);
+	infocaption = FnStringPar(szInfoCaption);
 
 	// Create symbol
 	C4FacetSurface fctSymbol;
@@ -1319,7 +1317,7 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 
 	case C4MN_Add_ImgTextSpec:
 	{
-		C4Def* pDef = C4Id2Def(C4ID(std::string(caption)));
+		C4Def* pDef = C4Id2Def(C4ID(std::string(caption.getData())));
 		if(pDef)
 		{
 			pGfx = &pDef->Graphics;
@@ -1328,10 +1326,10 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		{
 			fctSymbol.Create(iSymbolSize,iSymbolSize);
 			uint32_t dwClr = XPar.getInt();
-			if (!szCaption || !Game.DrawTextSpecImage(fctSymbol, caption, nullptr, dwClr ? dwClr : 0xff))
+			if (!szCaption || !Game.DrawTextSpecImage(fctSymbol, caption.getData(), nullptr, dwClr ? dwClr : 0xff))
 				return false;
 		}
-		*caption = '\0';
+		caption.Copy("");
 	}
 	break;
 
@@ -1369,15 +1367,15 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 	if (iCount==0 && !(iExtra & C4MN_Add_ForceCount)) iCount=C4MN_Item_NoCount;
 
 	// menuitems without commands are never selectable
-	bool fIsSelectable = !!*command;
+	bool fIsSelectable = command.getLength() > 0;
 
 	// Add menu item
 	if(pGfxObj)
-		Obj->Menu->Add(caption,pGfxObj,command,iCount,nullptr,infocaption,pDef ? pDef->id : C4ID::None,command2,fOwnValue,iValue,fIsSelectable);
+		Obj->Menu->Add(caption.getData(),pGfxObj,command.getData(),iCount,nullptr,infocaption,pDef ? pDef->id : C4ID::None,command2.getData(),fOwnValue,iValue,fIsSelectable);
 	else if(pGfx)
-		Obj->Menu->Add(caption,pGfx,command,iCount,nullptr,infocaption,pDef ? pDef->id : C4ID::None,command2,fOwnValue,iValue,fIsSelectable);
+		Obj->Menu->Add(caption.getData(),pGfx,command.getData(),iCount,nullptr,infocaption,pDef ? pDef->id : C4ID::None,command2.getData(),fOwnValue,iValue,fIsSelectable);
 	else
-		Obj->Menu->Add(caption,fctSymbol,command,iCount,nullptr,infocaption,pDef ? pDef->id : C4ID::None,command2,fOwnValue,iValue,fIsSelectable);
+		Obj->Menu->Add(caption.getData(),fctSymbol,command.getData(),iCount,nullptr,infocaption,pDef ? pDef->id : C4ID::None,command2.getData(),fOwnValue,iValue,fIsSelectable);
 
 	return true;
 }

@@ -591,22 +591,6 @@ bool C4ObjectList::DenumeratePointers()
 	return true;
 }
 
-bool C4ObjectList::Write(char *szTarget)
-{
-	char ostr[25];
-	szTarget[0] = 0;
-	C4ObjectLink *link;
-	for (link = First; link && link->Obj; link = link->Next)
-	{
-		if (link->Obj->Status)
-		{
-			sprintf(ostr, "%d;", link->Obj->Number);
-			SAppend(ostr, szTarget);
-		}
-	}
-	return true;
-}
-
 void C4ObjectList::Denumerate(C4ValueNumbers * numbers)
 {
 	C4ObjectLink *link;
