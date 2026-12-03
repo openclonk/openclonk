@@ -452,7 +452,7 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 	}
 	else
 	{
-		sInfoText[4].Format("%s: %s", LoadResStr("IDS_CTL_PLAYER"), iPlrCnt ? pRef->Parameters.PlayerInfos.GetActivePlayerNames(false).getData() : LoadResStr("IDS_CTL_NONE"));
+		sInfoText[4].Format("%s: %s", LoadResStr("IDS_CTL_PLAYER"), iPlrCnt ? pRef->Parameters.PlayerInfos.GetActivePlayerNames(false).c_str() : LoadResStr("IDS_CTL_NONE"));
 	}
 	// disabled if join is not possible for some reason
 	C4GameVersion verThis;

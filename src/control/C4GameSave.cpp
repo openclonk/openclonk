@@ -115,23 +115,23 @@ bool C4GameSave::SaveScenarioSections()
 	if (!Game.pScenarioSections) return true;
 	// prepare section filename
 	int iWildcardPos = SCharPos('*', C4CFN_ScenarioSections);
-	StdStrBuf fn;
+	std::string fn;
 	// save all modified sections
 	for (C4ScenarioSection *pSect = Game.pScenarioSections; pSect; pSect = pSect->pNext)
 	{
 		// compose section filename
-		fn.Copy(C4CFN_ScenarioSections, iWildcardPos);
-		if (pSect->name.getData()) fn.Append(pSect->name);
-		fn.Append(&C4CFN_ScenarioSections[iWildcardPos + 1]);
+		fn.assign(C4CFN_ScenarioSections, iWildcardPos);
+		fn += std::string_view(pSect->name);
+		fn += &C4CFN_ScenarioSections[iWildcardPos + 1];
 		// do not save self, because that is implied in CurrentScenarioSection and the main landscape/object data
 		if (pSect == Game.pCurrentScenarioSection)
-			pSaveGroup->DeleteEntry(fn.getData());
+			pSaveGroup->DeleteEntry(fn.c_str());
 		else if (pSect->fModified)
 		{
 			// modified section: delete current
-			pSaveGroup->DeleteEntry(fn.getData());
+			pSaveGroup->DeleteEntry(fn.c_str());
 			// replace by new
-			pSaveGroup->Add(pSect->temp_filename.getData(), fn.getData());
+			pSaveGroup->Add(pSect->temp_filename.getData(), fn.c_str());
 		}
 	}
 	// done, success
@@ -236,37 +236,38 @@ bool C4GameSave::SaveRuntimeData()
 bool C4GameSave::SaveDesc(C4Group &hToGroup)
 {
 	// Unfortunately, there's no way to prealloc the buffer in an appropriate size
-	StdStrBuf sBuffer;
+	std::string sBuffer;
 
 	// Scenario title
-	sBuffer.Append(Game.ScenarioTitle.getData());
-	sBuffer.Append("\n\n");
+	sBuffer += std::string_view(Game.ScenarioTitle);
+	sBuffer += "\n\n";
 
 	// OK; each specializations has its own desc format
 	WriteDesc(sBuffer);
 
 	// Generate Filename
-	StdStrBuf sFilename; char szLang[3];
+	char szLang[3];
 	SCopyUntil(Config.General.Language, szLang, ',', 2);
-	sFilename.Format(C4CFN_ScenarioDesc,szLang);
+	std::string sFilename = FormatString(C4CFN_ScenarioDesc,szLang);
 
 	// Save to file
-	return !!hToGroup.Add(sFilename.getData(),sBuffer,false,true);
+	StdStrBuf sDesc(sBuffer);
+	return !!hToGroup.Add(sFilename.c_str(),sDesc,false,true);
 }
 
-void C4GameSave::WriteDescLineFeed(StdStrBuf &sBuf)
+void C4GameSave::WriteDescLineFeed(std::string &sBuf)
 {
 	// paragraph end + cosmetics
-	sBuf.Append("\n\n");
+	sBuf.append("\n\n");
 }
 
-void C4GameSave::WriteDescDate(StdStrBuf &sBuf, bool fRecord)
+void C4GameSave::WriteDescDate(std::string &sBuf, bool fRecord)
 {
 	// write local time/date
 	time_t tTime; time(&tTime);
 	struct tm *pLocalTime;
 	pLocalTime=localtime(&tTime);
-	sBuf.AppendFormat(LoadResStr(fRecord ? "IDS_DESC_DATEREC" : (::Network.isEnabled() ? "IDS_DESC_DATENET" : "IDS_DESC_DATE")),
+	sBuf += FormatString(LoadResStr(fRecord ? "IDS_DESC_DATEREC" : (::Network.isEnabled() ? "IDS_DESC_DATENET" : "IDS_DESC_DATE")),
 	                  pLocalTime->tm_mday,
 	                  pLocalTime->tm_mon+1,
 	                  pLocalTime->tm_year+1900,
@@ -275,69 +276,68 @@ void C4GameSave::WriteDescDate(StdStrBuf &sBuf, bool fRecord)
 	WriteDescLineFeed(sBuf);
 }
 
-void C4GameSave::WriteDescGameTime(StdStrBuf &sBuf)
+void C4GameSave::WriteDescGameTime(std::string &sBuf)
 {
 	// Write game duration
 	if (Game.Time)
 	{
-		sBuf.AppendFormat(LoadResStr("IDS_DESC_DURATION"),
+		sBuf += FormatString(LoadResStr("IDS_DESC_DURATION"),
 		                  Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 		WriteDescLineFeed(sBuf);
 	}
 }
 
-void C4GameSave::WriteDescEngine(StdStrBuf &sBuf)
+void C4GameSave::WriteDescEngine(std::string &sBuf)
 {
-	StdStrBuf ver = FormatString("%d.%d", (int)C4XVER1, (int)C4XVER2);
-	sBuf.AppendFormat(LoadResStr("IDS_DESC_VERSION"), ver.getData());
+	std::string ver = FormatString("%d.%d", (int)C4XVER1, (int)C4XVER2);
+	sBuf += FormatString(LoadResStr("IDS_DESC_VERSION"), ver.c_str());
 	WriteDescLineFeed(sBuf);
 }
 
-void C4GameSave::WriteDescLeague(StdStrBuf &sBuf, bool fLeague, const char *strLeagueName)
+void C4GameSave::WriteDescLeague(std::string &sBuf, bool fLeague, const char *strLeagueName)
 {
 	if (fLeague)
 	{
-		sBuf.AppendFormat(LoadResStr("IDS_PRC_LEAGUE"), strLeagueName);
+		sBuf += FormatString(LoadResStr("IDS_PRC_LEAGUE"), strLeagueName);
 		WriteDescLineFeed(sBuf);
 	}
 }
 
-void C4GameSave::WriteDescDefinitions(StdStrBuf &sBuf)
+void C4GameSave::WriteDescDefinitions(std::string &sBuf)
 {
 	// Definition specs
 	if (Game.DefinitionFilenames[0])
 	{
 		std::string szDef;
 		// Desc
-		sBuf.Append(LoadResStr("IDS_DESC_DEFSPECS"));
+		sBuf.append(LoadResStr("IDS_DESC_DEFSPECS"));
 		// Get definition modules
 		for (int cnt=0; SGetModule(Game.DefinitionFilenames,cnt,szDef); cnt++)
 		{
 			// Get exe relative path
-			StdStrBuf sDefFilename;
-			sDefFilename.Copy(Config.AtRelativePath(szDef.c_str()));
+			std::string sDefFilename = Config.AtRelativePath(szDef.c_str());
 			// Append comma
-			if (cnt>0) sBuf.Append(", ");
+			if (cnt>0) sBuf += ", ";
 			// Apend to desc
-			sBuf.Append(sDefFilename);
+			sBuf += sDefFilename;
 		}
 		// End of line
 		WriteDescLineFeed(sBuf);
 	}
 }
 
-void C4GameSave::WriteDescNetworkClients(StdStrBuf &sBuf)
+void C4GameSave::WriteDescNetworkClients(std::string &sBuf)
 {
 	// Desc
-	sBuf.Append(LoadResStr("IDS_DESC_CLIENTS"));
+	sBuf.append(LoadResStr("IDS_DESC_CLIENTS"));
 	// Client names
 	for (C4Network2Client *pClient=::Network.Clients.GetNextClient(nullptr); pClient; pClient=::Network.Clients.GetNextClient(pClient))
-		{ sBuf.Append(", ");  sBuf.Append(pClient->getName()); }
+		{ sBuf.append(", ");  sBuf.append(pClient->getName()); }
 	// End of line
 	WriteDescLineFeed(sBuf);
 }
 
-void C4GameSave::WriteDescPlayers(StdStrBuf &sBuf, bool fByTeam, int32_t idTeam)
+void C4GameSave::WriteDescPlayers(std::string &sBuf, bool fByTeam, int32_t idTeam)
 {
 	// write out all players; only if they match the given team if specified
 	C4PlayerInfo *pPlr; bool fAnyPlrWritten = false;
@@ -358,24 +358,24 @@ void C4GameSave::WriteDescPlayers(StdStrBuf &sBuf, bool fByTeam, int32_t idTeam)
 				}
 			}
 			if (fAnyPlrWritten)
-				sBuf.Append(", ");
+				sBuf.append(", ");
 			else if (fByTeam && idTeam)
 			{
 				C4Team *pTeam = Game.Teams.GetTeamByID(idTeam);
-				if (pTeam) sBuf.AppendFormat("%s: ", pTeam->GetName());
+				if (pTeam) sBuf += FormatString("%s: ", pTeam->GetName());
 			}
-			sBuf.Append(pPlr->GetName());
+			sBuf.append(pPlr->GetName());
 			fAnyPlrWritten = true;
 		}
 	if (fAnyPlrWritten) WriteDescLineFeed(sBuf);
 }
 
-void C4GameSave::WriteDescPlayers(StdStrBuf &sBuf)
+void C4GameSave::WriteDescPlayers(std::string &sBuf)
 {
 	// New style using Game.PlayerInfos
 	if (Game.PlayerInfos.GetPlayerCount())
 	{
-		sBuf.Append(LoadResStr("IDS_DESC_PLRS"));
+		sBuf.append(LoadResStr("IDS_DESC_PLRS"));
 		if (Game.Teams.IsMultiTeams() && !Game.Teams.IsAutoGenerateTeams())
 		{
 			// Teams defined: Print players sorted by teams
@@ -505,7 +505,7 @@ bool C4GameSaveSavegame::SaveComponents()
 	return true;
 }
 
-bool C4GameSaveSavegame::WriteDesc(StdStrBuf &sBuf)
+bool C4GameSaveSavegame::WriteDesc(std::string &sBuf)
 {
 	// compose savegame desc
 	WriteDescDate(sBuf);
@@ -539,14 +539,14 @@ bool C4GameSaveRecord::SaveComponents()
 	return true;
 }
 
-bool C4GameSaveRecord::WriteDesc(StdStrBuf &sBuf)
+bool C4GameSaveRecord::WriteDesc(std::string &sBuf)
 {
 	// compose record desc
 	WriteDescDate(sBuf, true);
 	WriteDescGameTime(sBuf);
 	WriteDescEngine(sBuf);
 	WriteDescDefinitions(sBuf);
-	WriteDescLeague(sBuf, fLeague, Game.Parameters.League.getData());
+	WriteDescLeague(sBuf, fLeague, Game.Parameters.League.c_str());
 	if (::Network.isEnabled()) WriteDescNetworkClients(sBuf);
 	WriteDescPlayers(sBuf);
 	// done, success

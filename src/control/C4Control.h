@@ -131,13 +131,13 @@ public:
 
 	C4ControlScript() = default;
 	C4ControlScript(const char *szScript, int32_t iTargetObj, bool fUseVarsFromCallerContext = false, bool editor_select_result = false)
-			: iTargetObj(iTargetObj), fUseVarsFromCallerContext(fUseVarsFromCallerContext), Script(szScript, true), editor_select_result(editor_select_result)
+			: iTargetObj(iTargetObj), fUseVarsFromCallerContext(fUseVarsFromCallerContext), Script(szScript ? szScript : ""), editor_select_result(editor_select_result)
 	{ }
 protected:
 	int32_t iTargetObj{-1};
 	bool fUseVarsFromCallerContext{false};
 	bool editor_select_result; // if true and executed script from local client in editor mode, select the object returned by this script
-	StdStrBuf Script;
+	std::string Script;
 public:
 	void SetTargetObj(int32_t iObj) { iTargetObj = iObj; }
 	DECLARE_C4CONTROL_VIRTUALS
@@ -150,11 +150,13 @@ public:
 		: player(NO_OWNER)
 	{}
 	C4ControlMsgBoardReply(const char *reply, int32_t target, int32_t player)
-		: reply(reply), target(target), player(player)
-	{}
+		: target(target), player(player)
+	{
+		if (reply) this->reply = reply;
+	}
 
 private:
-	StdCopyStrBuf reply;
+	std::optional<std::string> reply; // nothing if the query was cancelled
 	int32_t target{-1};
 	int32_t player;
 
@@ -169,12 +171,12 @@ public:
 		: player(NO_OWNER)
 	{}
 	C4ControlMsgBoardCmd(const char *command, const char *parameter, int32_t player)
-		: command(command), parameter(parameter), player(player)
+		: command(command ? command : ""), parameter(parameter ? parameter : ""), player(player)
 	{}
 
 private:
-	StdCopyStrBuf command;
-	StdCopyStrBuf parameter;
+	std::string command;
+	std::string parameter;
 	int32_t player;
 
 public:
@@ -301,7 +303,7 @@ private:
 	int32_t source;
 	int32_t target;
 	int32_t param_int{0};
-	StdCopyStrBuf param_str;
+	std::optional<std::string> param_str; // name of the control set, if any
 
 	enum IpcParam
 	{
@@ -390,10 +392,10 @@ class C4ControlClientRemove : public C4ControlPacket // not sync, lobby
 {
 public:
 	C4ControlClientRemove() = default;
-	C4ControlClientRemove(int32_t iID, const char *szReason = "") : iID(iID), strReason(szReason) { }
+	C4ControlClientRemove(int32_t iID, const char *szReason = "") : iID(iID), strReason(szReason ? szReason : "") { }
 public:
 	int32_t iID;
-	StdCopyStrBuf strReason;
+	std::string strReason;
 public:
 	bool Sync() const override { return false; }
 	bool Lobby() const override { return true; }
@@ -424,7 +426,7 @@ public:
 	C4ControlJoinPlayer(const char *szFilename, int32_t iAtClient, int32_t iIDInfo, C4Network2ResCore ResCore);
 	C4ControlJoinPlayer(const char *szFilename, int32_t iAtClient, int32_t iIDInfo);
 protected:
-	StdStrBuf Filename;
+	std::string Filename;
 	int32_t iAtClient{-1};
 	int32_t idInfo{-1};
 	bool fByRes{false};
@@ -464,7 +466,7 @@ protected:
 	int32_t iTargetObj{0};   // enumerated ptr to target object
 	int32_t iObjectNum{0};   // number of objects moved
 	int32_t *pObjects{nullptr};    // pointer on array of objects moved
-	StdStrBuf StringParam; // script to execute, or ID of object to create
+	std::string StringParam; // script to execute, or ID of object to create
 	bool drag_finished{false};    // Movement only: Set when mouse drag operation concluded (i.e. mouse up)
 private:
 	void MoveObject(C4Object *moved_object, bool move_forced) const;
@@ -494,10 +496,10 @@ protected:
 	C4ControlEMDrawAction eAction{EMDT_SetMode};  // action to be performed
 	LandscapeMode iMode;        // new mode, or mode action was performed in (action will fail if changed)
 	int32_t iX{0},iY{0},iX2{0},iY2{0},iGrade{0}; // drawing parameters
-	StdStrBuf Material; // used material
-	StdStrBuf Texture;  // used texture
-	StdStrBuf BackMaterial; // used background material
-	StdStrBuf BackTexture;  // used background texture
+	std::string Material; // used material
+	std::string Texture;  // used texture
+	std::string BackMaterial; // used background material
+	std::string BackTexture;  // used background texture
 public:
 	DECLARE_C4CONTROL_VIRTUALS
 };
@@ -519,12 +521,12 @@ class C4ControlMessage : public C4ControlPacket // not sync, lobby
 public:
 	C4ControlMessage() = default;
 	C4ControlMessage(C4ControlMessageType eType, const char *szMessage, int32_t iPlayer = -1, int32_t iToPlayer = -1)
-			: eType(eType), iPlayer(iPlayer), iToPlayer(iToPlayer), Message(szMessage, true)
+			: eType(eType), iPlayer(iPlayer), iToPlayer(iToPlayer), Message(szMessage ? szMessage : "")
 	{ }
 protected:
 	C4ControlMessageType eType{C4CMT_Normal};
 	int32_t iPlayer{-1}, iToPlayer;
-	StdStrBuf Message;
+	std::string Message;
 public:
 	bool Sync() const override { return false; }
 	bool Lobby() const override { return true; }
@@ -581,8 +583,8 @@ public:
 	bool isApprove() const { return fApprove; }
 	int32_t getData() const { return iData; }
 
-	StdStrBuf getDesc() const;
-	StdStrBuf getDescWarning() const;
+	std::string getDesc() const;
+	std::string getDescWarning() const;
 
 	bool Sync() const override { return false; }
 
@@ -626,15 +628,15 @@ public:
 	};
 	C4ControlEditGraph() = default;
 	C4ControlEditGraph(const char *path, Action action, int32_t index, int32_t x, int32_t y)
-		: path(path), action(action), index(index), x(x), y(y) { }
+		: path(path ? path : ""), action(action), index(index), x(x), y(y) { }
 private:
-	StdCopyStrBuf path;
+	std::string path;
 	Action action=CEG_None;
 	int32_t index=-1, x=0, y=0;
 public:
 	DECLARE_C4CONTROL_VIRTUALS
 
-	const char *GetPath() const { return path.getData(); }
+	const char *GetPath() const { return path.c_str(); }
 	Action GetAction() const { return action; }
 	int32_t GetIndex() const { return index; }
 	int32_t GetX() const { return x; }

@@ -70,7 +70,7 @@ protected:
 
 	// savegame specializations
 	virtual void AdjustCore(C4Scenario &rC4S) {}         // set specific C4S values
-	virtual bool WriteDesc(StdStrBuf &sBuf) { return true; } // write desc (contents only)
+	virtual bool WriteDesc(std::string &sBuf) { return true; } // write desc (contents only)
 	virtual bool SaveComponents() { return true; }       // save (or remove) custom components for specialization
 	virtual bool OnSaving() { return true; } // callback for special actions to be performed when saving (like, add sync)
 
@@ -82,15 +82,15 @@ protected:
 	C4GameSave(bool fAInitial, SyncState ASync) : pSaveGroup(nullptr), fOwnGroup(false), fInitial(fAInitial), Sync(ASync) { }
 protected:
 	// some desc writing helpers
-	void WriteDescLineFeed(StdStrBuf &sBuf); // append a line break to desc
-	void WriteDescDate(StdStrBuf &sBuf, bool fRecord = false);     // append current date to desc buffer
-	void WriteDescGameTime(StdStrBuf &sBuf); // append game time to desc buffer, if it's >0
-	void WriteDescDefinitions(StdStrBuf &sBuf);    // append used definition filenames to desc buffer
-	void WriteDescNetworkClients(StdStrBuf &sBuf); // append current network client list to desc buffer
-	void WriteDescPlayers(StdStrBuf &sBuf, bool fByTeam, int32_t idTeam); // helper func used by WriteDescPlayers: Write all players matching team
-	void WriteDescPlayers(StdStrBuf &sBuf);        // append currently participating players to desc buffer
-	void WriteDescLeague(StdStrBuf &sBuf, bool fLeague, const char *strLeagueName); // append league status
-	void WriteDescEngine(StdStrBuf &sBuf);         // append engine build
+	void WriteDescLineFeed(std::string &sBuf); // append a line break to desc
+	void WriteDescDate(std::string &sBuf, bool fRecord = false);     // append current date to desc buffer
+	void WriteDescGameTime(std::string &sBuf); // append game time to desc buffer, if it's >0
+	void WriteDescDefinitions(std::string &sBuf);    // append used definition filenames to desc buffer
+	void WriteDescNetworkClients(std::string &sBuf); // append current network client list to desc buffer
+	void WriteDescPlayers(std::string &sBuf, bool fByTeam, int32_t idTeam); // helper func used by WriteDescPlayers: Write all players matching team
+	void WriteDescPlayers(std::string &sBuf);        // append currently participating players to desc buffer
+	void WriteDescLeague(std::string &sBuf, bool fLeague, const char *strLeagueName); // append league status
+	void WriteDescEngine(std::string &sBuf);         // append engine build
 private:
 	// saving subcalls
 	bool SaveCreateGroup(const char *szFilename, C4Group &hUseGroup); // create/copy group at target filename
@@ -135,7 +135,7 @@ protected:
 	bool GetSaveOrigin() override { return true; }   // origin must be saved in savegames
 	bool GetSaveUserPlayerFiles() override { return false; } // user player files are not needed in savegames, because they will be replaced by player files of resuming playerss
 	void AdjustCore(C4Scenario &rC4S) override;      // set specific C4S values
-	bool WriteDesc(StdStrBuf &sBuf) override;        // write savegame desc (contents only)
+	bool WriteDesc(std::string &sBuf) override;        // write savegame desc (contents only)
 	bool SaveComponents() override;                  // custom savegame components (title)
 	bool OnSaving() override;                        // add sync when saving
 
@@ -163,7 +163,7 @@ protected:
 
 	// savegame specializations
 	void AdjustCore(C4Scenario &rC4S) override;       // set specific C4S values
-	bool WriteDesc(StdStrBuf &sBuf) override;         // write desc (contents only) - using old-style unchecked string buffers here...
+	bool WriteDesc(std::string &sBuf) override;         // write desc (contents only) - using old-style unchecked string buffers here...
 	bool SaveComponents() override;                   // custom components: PlayerInfos even if fInitial
 
 };

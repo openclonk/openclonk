@@ -111,7 +111,7 @@ struct C4RecordChunk
 		class C4PktDebugRec *pDbg;
 		StdBuf *pFileData;
 	};
-	StdCopyStrBuf Filename; // RCT_File only
+	std::string Filename; // RCT_File only
 public:
 	C4RecordChunk();
 	void Delete();
@@ -245,7 +245,7 @@ class C4Record // demo recording
 private:
 	CStdFile CtrlRec; // control file handle
 	CStdFile LogRec; // handle for additional log file in record
-	StdStrBuf sFilename; // recorded scenario file name
+	std::string sFilename; // recorded scenario file name
 	C4Group RecordGrp; // record scenario group
 	bool fRecording{false}; // set if recording is active
 	uint32_t iLastFrame; // frame of last chunk written
@@ -263,7 +263,7 @@ public:
 	const StdBuf &GetStreamingBuf() const { return StreamingData; }
 
 	bool Start(bool fInitial);
-	bool Stop(StdStrBuf *pRecordName = nullptr, BYTE *pRecordSHA1 = nullptr);
+	bool Stop(std::string *pRecordName = nullptr, BYTE *pRecordSHA1 = nullptr);
 
 	bool Rec(const C4Control &Ctrl, int iFrame); // record control
 	bool Rec(C4PacketType eCtrlType, C4ControlPacket *pCtrl, int iFrame); // record control packet
@@ -304,7 +304,7 @@ public:
 	bool ReadText(const StdStrBuf &Buf);
 	void NextChunk(); // point to next prepared chunk in mem or read it
 	bool NextSequentialChunk(); // read from seq file until a new chunk has been filled
-	StdStrBuf ReWriteText();
+	std::string ReWriteText();
 	StdBuf ReWriteBinary();
 	void Strip();
 	bool ExecuteControl(C4Control *pCtrl, int iFrame); // assign control
@@ -312,7 +312,8 @@ public:
 	void Clear();
 	void Check(C4RecordChunkType eType, const uint8_t *pData, int iSize); // compare with debugrec
 	void DebugRecError(const char *szError);
-	static bool StreamToRecord(const char *szStream, StdStrBuf *pRecord);
+	// Returns the name of the created record
+	static std::optional<std::string> StreamToRecord(const char *szStream);
 };
 
 #endif

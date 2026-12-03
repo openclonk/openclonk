@@ -185,14 +185,15 @@ void C4PlayerControlAssignment::KeyComboItem::CompileFunc(StdCompiler *pComp)
 	if (pComp->isDeserializer())
 	{
 		Key.dwShift = 0;
-		sKeyName.Clear();
-		pComp->Value(mkParAdapt(Key, &sKeyName));
+		StdStrBuf key_name;
+		pComp->Value(mkParAdapt(Key, &key_name));
+		sKeyName = std::string(key_name);
 	}
 	else
 	{
 		// decompiler: If there's a stored key name, just write it. Regardless of whether it's a key, undefined or a reference
 		// If no key name is stored, it was probably assigned at runtime and sKeyName needs to be recreated
-		if (!sKeyName) UpdateKeyName();
+		if (sKeyName.empty()) UpdateKeyName();
 		pComp->Value(mkParAdapt(sKeyName, StdCompiler::RCT_Idtf));
 	}
 }
@@ -200,7 +201,7 @@ void C4PlayerControlAssignment::KeyComboItem::CompileFunc(StdCompiler *pComp)
 void C4PlayerControlAssignment::KeyComboItem::UpdateKeyName()
 {
 	// update key name from key
-	sKeyName.Copy(Key.ToString(false, false));
+	sKeyName = std::string(Key.ToString(false, false));
 }
 
 void C4PlayerControlAssignment::CompileFunc(StdCompiler *pComp)
@@ -249,7 +250,7 @@ void C4PlayerControlAssignment::SetKey(const C4KeyCodeEx &key)
 	KeyCombo.resize(1);
 	KeyCombo[0].Key = key;
 	KeyCombo[0].Key.fRepeated = false;
-	KeyCombo[0].sKeyName.Clear();
+	KeyCombo[0].sKeyName.clear();
 	fComboIsSequence = false;
 	TriggerKey = key;
 }
@@ -274,12 +275,12 @@ bool C4PlayerControlAssignment::ResolveRefs(C4PlayerControlAssignmentSet *pParen
 	}
 	++recursion_check;
 	// resolve control name
-	iControl = pControlDefs->GetControlIndexByIdentifier(sControlName.getData());
+	iControl = pControlDefs->GetControlIndexByIdentifier(sControlName.c_str());
 	// resolve keys
 	KeyComboVec NewCombo;
 	for (auto & rKeyComboItem : KeyCombo)
 	{
-		const char *szKeyName = rKeyComboItem.sKeyName.getData();
+		const char *szKeyName = rKeyComboItem.sKeyName.c_str();
 		// check if this is a key reference. A key reference must be preceded by CON_
 		// it may also be preceded by modifiers (Shift+), which are already set in rKeyComboItem.Key.dwShift
 		bool is_key_reference = false;
@@ -321,7 +322,7 @@ bool C4PlayerControlAssignment::ResolveRefs(C4PlayerControlAssignmentSet *pParen
 			else
 			{
 				// undefined reference? Not fatal, but inform user
-				LogF("WARNING: Control %s of set %s contains reference to unassigned control %s.", GetControlName(), pParentSet->GetName(), rKeyComboItem.sKeyName.getData());
+				LogF("WARNING: Control %s of set %s contains reference to unassigned control %s.", GetControlName(), pParentSet->GetName(), rKeyComboItem.sKeyName.c_str());
 				NewCombo.clear();
 			}
 		}
@@ -419,20 +420,20 @@ bool C4PlayerControlAssignment::operator ==(const C4PlayerControlAssignment &cmp
 	       && iPriority == cmp.iPriority;
 }
 
-StdStrBuf C4PlayerControlAssignment::GetKeysAsString(bool human_readable, bool short_name) const
+std::string C4PlayerControlAssignment::GetKeysAsString(bool human_readable, bool short_name) const
 {
 	// create a short, human-readable string of the assigned key
 	// to be displayed e.g. in tutorial messages explaining controls
-	StdStrBuf result;
+	std::string result;
 	if (!KeyCombo.size()) return result;
 	// trigger key
 	KeyComboVec::const_iterator i=KeyCombo.begin();
-	result.Take(i->Key.ToString(human_readable, short_name));
+	result = std::string(i->Key.ToString(human_readable, short_name));
 	// extra keys of combo
 	while (++i != KeyCombo.end())
 	{
-		result.AppendChar(fComboIsSequence ? ',' : '+');
-		result.Append(i->Key.ToString(human_readable, short_name));
+		result += fComboIsSequence ? ',' : '+';
+		result += std::string(i->Key.ToString(human_readable, short_name));
 	}
 	return result;
 }
@@ -440,11 +441,11 @@ StdStrBuf C4PlayerControlAssignment::GetKeysAsString(bool human_readable, bool s
 const char *C4PlayerControlAssignment::GetGUIName(const C4PlayerControlDefs &defs) const
 {
 	// local name?
-	if (sGUIName.getLength())
+	if (!sGUIName.empty())
 	{
 		// special: None defaults to empty name
 		if (sGUIName == "None") return "";
-		return sGUIName.getData();
+		return sGUIName.c_str();
 	}
 	// otherwise, fall back to def
 	const C4PlayerControlDef *def = defs.GetControlByIndex(GetControl());
@@ -456,7 +457,7 @@ const char *C4PlayerControlAssignment::GetGUIName(const C4PlayerControlDefs &def
 const char *C4PlayerControlAssignment::GetGUIDesc(const C4PlayerControlDefs &defs) const
 {
 	// local desc?
-	if (sGUIDesc.getLength()) return sGUIDesc.getData();
+	if (!sGUIDesc.empty()) return sGUIDesc.c_str();
 	// otherwise, fall back to def
 	const C4PlayerControlDef *def = defs.GetControlByIndex(GetControl());
 	if (def) return def->GetGUIDesc();
@@ -479,9 +480,9 @@ int32_t C4PlayerControlAssignment::GetGUIGroup() const
 void C4PlayerControlAssignmentSet::InitEmptyFromTemplate(const C4PlayerControlAssignmentSet &template_set)
 {
 	// copy all fields except assignments
-	sName.Copy(template_set.sName);
-	sGUIName.Copy(template_set.sGUIName);
-	sParentSetName.Copy(template_set.sParentSetName);
+	sName = template_set.sName;
+	sGUIName = template_set.sGUIName;
+	sParentSetName = template_set.sParentSetName;
 	has_keyboard = template_set.has_keyboard;
 	has_mouse = template_set.has_mouse;
 	has_gamepad = template_set.has_gamepad;

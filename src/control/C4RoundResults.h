@@ -43,7 +43,7 @@ private:
 	// game data
 	uint32_t iTotalPlayingTime{0}; // total playing time in seconds
 	int32_t iScoreOld{-1}, iScoreNew{-1};
-	StdCopyStrBuf sCustomEvaluationStrings; // scenario specific
+	std::string sCustomEvaluationStrings; // scenario specific
 
 	// league data
 	int32_t iLeagueScoreNew{-1};    // score on league server after this round - -1 for unknown
@@ -51,14 +51,14 @@ private:
 	int32_t iLeagueRankNew{0};     // rank on league server after this round
 	int32_t iLeagueRankSymbolNew{0}; // rank symbol on league server after this round
 	int32_t iLeaguePerformance{0};		// script-set performance value, effect league-dependent
-	StdCopyStrBuf sLeagueProgressData; // scenario-specific data to store more proigress info (which levels were done, etc.)
+	std::string sLeagueProgressData; // scenario-specific data to store more proigress info (which levels were done, etc.)
 	enum LeagueStatus
 	{
 		RRPLS_Unknown=0, RRPLS_Lost, RRPLS_Won
 	} eLeagueStatus{RRPLS_Unknown}; // whether player lost or won
 
 public:
-	C4RoundResultsPlayer() : sLeagueProgressData() {}
+	C4RoundResultsPlayer() = default;
 	C4RoundResultsPlayer(const C4RoundResultsPlayer &cpy) { *this=cpy; }
 
 	void CompileFunc(StdCompiler *pComp);
@@ -70,7 +70,7 @@ public:
 	int32_t GetScoreOld() const { return iScoreOld; }
 	bool IsScoreNewValid() const { return iScoreNew>=0; }
 	int32_t GetScoreNew() const { return iScoreNew; }
-	const char *GetCustomEvaluationStrings() { return sCustomEvaluationStrings.getData(); }
+	const char *GetCustomEvaluationStrings() { return sCustomEvaluationStrings.c_str(); }
 	int32_t GetLeagueScoreNew() const { return iLeagueScoreNew; } // returns score number on league server after round evaluation (0 for not assigned)
 	bool IsLeagueScoreNewValid() const { return iLeagueScoreNew>=0; }
 	int32_t GetLeagueScoreGain() const { return iLeagueScoreGain; }
@@ -144,12 +144,12 @@ private:
 	bool fHideSettlementScore; // to hide the score in the evaluation dialogue (for melees)
 
 	// league/network result
-	StdCopyStrBuf sNetResult;
+	std::string sNetResult;
 	NetResult eNetResult;
 
 	// scenario-specific
-	StdCopyStrBuf sCustomEvaluationStrings;
-	StdCopyStrBuf Statistics; // stats collected by script at the end of the round
+	std::string sCustomEvaluationStrings;
+	std::string Statistics; // stats collected by script at the end of the round
 
 public:
 	C4RoundResults() = default;
@@ -191,12 +191,12 @@ public:
 	void SetLeaguePerformance(int32_t iNewPerf, int32_t idPlayer = 0);
 	int32_t GetLeaguePerformance(int32_t idPlayer = 0) const;
 
-	StdCopyStrBuf GetStatistics() const { return Statistics; }
+	const std::string &GetStatistics() const { return Statistics; }
 
 	const C4RoundResultsPlayers &GetPlayers() const { return Players; }
-	const char *GetCustomEvaluationStrings() const { return sCustomEvaluationStrings.getData(); }
+	const char *GetCustomEvaluationStrings() const { return sCustomEvaluationStrings.c_str(); }
 	NetResult GetNetResult() const { return eNetResult; }
-	const char *GetNetResultString() const { return sNetResult.getData(); }
+	const char *GetNetResultString() const { return sNetResult.c_str(); }
 	bool HasNetResult() const { return eNetResult != NR_None; }
 
 	bool Load(C4Group &hGroup, const char *szFilename = C4CFN_RoundResults);
@@ -214,12 +214,12 @@ class C4PacketLeagueRoundResults : public C4PacketBase
 {
 public:
 	C4RoundResultsPlayers Players; // league info for players
-	StdCopyStrBuf sResultsString; // league result string - or error message
+	std::string sResultsString; // league result string - or error message
 	bool fSuccess{false}; // whether result was successful or not
 
 	C4PacketLeagueRoundResults() = default; // std ctor
-	C4PacketLeagueRoundResults(const char *szResultsString, bool fSuccess, const C4RoundResultsPlayers &Players) : Players(Players), sResultsString(szResultsString), fSuccess(fSuccess) {} // ctor
-	C4PacketLeagueRoundResults(const char *szResultsString, bool fSuccess) : sResultsString(szResultsString), fSuccess(fSuccess) {} // ctor
+	C4PacketLeagueRoundResults(const char *szResultsString, bool fSuccess, const C4RoundResultsPlayers &Players) : Players(Players), sResultsString(szResultsString ? szResultsString : ""), fSuccess(fSuccess) {} // ctor
+	C4PacketLeagueRoundResults(const char *szResultsString, bool fSuccess) : sResultsString(szResultsString ? szResultsString : ""), fSuccess(fSuccess) {} // ctor
 
 	void CompileFunc(StdCompiler *pComp) override;
 };

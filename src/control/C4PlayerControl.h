@@ -46,9 +46,9 @@ public:
 	};
 
 private:
-	StdCopyStrBuf sIdentifier; // name as seen in script and config
-	StdCopyStrBuf sGUIName;    // name as displayed to player
-	StdCopyStrBuf sGUIDesc;    // key description displayed to player in config dialog
+	std::string sIdentifier; // name as seen in script and config
+	std::string sGUIName;    // name as displayed to player
+	std::string sGUIDesc;    // key description displayed to player in config dialog
 	bool fGlobal{false};             // if true, control can be bound to the global player only
 	bool fIsHoldKey{false};          // if true, the control can be in down and up state
 	bool fDefaultDisabled{false};    // if true, the control is disabled by default and needs to be enabled by script
@@ -67,9 +67,9 @@ public:
 
 	void CompileFunc(StdCompiler *pComp);
 
-	const char *GetIdentifier() const { return sIdentifier.getData(); }
-	const char *GetGUIName() const { return sGUIName.getData(); }
-	const char *GetGUIDesc() const { return sGUIDesc.getData(); }
+	const char *GetIdentifier() const { return sIdentifier.c_str(); }
+	const char *GetGUIName() const { return sGUIName.c_str(); }
+	const char *GetGUIDesc() const { return sGUIDesc.c_str(); }
 	Actions GetAction() const { return eAction; }
 	bool IsHoldKey() const { return fIsHoldKey; }
 	C4ID GetExtraData() const { return idControlExtraData; }
@@ -160,7 +160,7 @@ private:
 	struct KeyComboItem
 	{
 		C4KeyCodeEx Key;
-		StdCopyStrBuf sKeyName;
+		std::string sKeyName;
 		void CompileFunc(StdCompiler *pComp);
 		void UpdateKeyName();
 		bool operator ==(const KeyComboItem &cmp) const { return Key==cmp.Key; }
@@ -172,9 +172,9 @@ private:
 	// trigger key: key/mouse/gamepad event triggering this assignment. For combinations, the last key of the combo.
 	C4KeyCodeEx TriggerKey;
 
-	StdCopyStrBuf sControlName; // name of the control to be executed on this key
-	StdCopyStrBuf sGUIName;    // name as displayed to player. If empty, name stored in control def should be used.
-	StdCopyStrBuf sGUIDesc;    // key description displayed to player in config dialog. If empty, name stored in control def should be used.
+	std::string sControlName; // name of the control to be executed on this key
+	std::string sGUIName;    // name as displayed to player. If empty, name stored in control def should be used.
+	std::string sGUIDesc;    // key description displayed to player in config dialog. If empty, name stored in control def should be used.
 	bool fGUIDisabled;   // whether this key can't be reassigned through the GUI dialogue
 	bool fOverrideAssignments{false};  // override all other assignments to the same key?
 	bool is_inherited{false}; // set for assignments that were copied from a parent set without modification
@@ -200,12 +200,12 @@ public:
 	void SetInheritedAssignment(const C4PlayerControlAssignment *to_val) { inherited_assignment = to_val; }
 	void ResetKeyToInherited();
 	bool IsKeyChanged() const;
-	void SetControlName(const char *control_name) { sControlName.Copy(control_name); }
+	void SetControlName(const char *control_name) { sControlName = control_name ? control_name : ""; }
 	void SetKey(const C4KeyCodeEx &key);
 
 	bool operator ==(const C4PlayerControlAssignment &cmp) const; // doesn't compare resolved TriggerKey/iControl
 	bool operator <(const C4PlayerControlAssignment &cmp) const { return iPriority > cmp.iPriority; } // assignments are processed in DESCENDING priority!
-	const char *GetControlName() const { return sControlName.getData(); }
+	const char *GetControlName() const { return sControlName.c_str(); }
 	int32_t GetControl() const { return iControl; }
 	const char *GetGUIName(const C4PlayerControlDefs &defs) const;
 	const char *GetGUIDesc(const C4PlayerControlDefs &defs) const;
@@ -220,7 +220,7 @@ public:
 	bool IsOverrideAssignments() const { return fOverrideAssignments; }
 	bool IsInherited() const { return is_inherited; }
 	const C4PlayerControlAssignment *GetInheritedAssignment() const { return inherited_assignment; }
-	StdStrBuf GetKeysAsString(bool human_readable, bool short_name) const;
+	std::string GetKeysAsString(bool human_readable, bool short_name) const;
 };
 
 typedef std::vector<C4PlayerControlAssignment> C4PlayerControlAssignmentVec;
@@ -231,7 +231,7 @@ typedef std::vector<const C4PlayerControlAssignment *> C4PlayerControlAssignment
 class C4PlayerControlAssignmentSet
 {
 private:
-	StdCopyStrBuf sName, sGUIName, sParentSetName;
+	std::string sName, sGUIName, sParentSetName;
 	C4PlayerControlAssignmentVec Assignments; // ordered by priority
 
 	bool has_keyboard{true};
@@ -253,9 +253,9 @@ public:
 	C4PlayerControlAssignment *CreateAssignmentForControl(const char *control_name);
 	void RemoveAssignmentByControlName(const char *control_name);
 
-	const char *GetName() const { return sName.getData(); }
-	const char *GetGUIName() const { return sGUIName.getData(); }
-	bool IsWildcardName() const { return IsWildcardString(sName.getData()); }
+	const char *GetName() const { return sName.c_str(); }
+	const char *GetGUIName() const { return sGUIName.c_str(); }
+	bool IsWildcardName() const { return IsWildcardString(sName.c_str()); }
 
 	C4PlayerControlAssignment *GetAssignmentByIndex(int32_t index); // assignments are ordered by priority
 	C4PlayerControlAssignment *GetAssignmentByControlName(const char *szControlName);

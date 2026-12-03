@@ -1678,9 +1678,9 @@ static bool FnIsEditor(C4PropList * _this) { return Game.Parameters.IsEditor; }
 static C4String *FnGetLeague(C4PropList * _this, long idx)
 {
 	// get indexed league
-	StdStrBuf sIdxLeague;
-	if (!Game.Parameters.League.GetSection(idx, &sIdxLeague)) return nullptr;
-	return String(sIdxLeague.getData());
+	std::optional<std::string_view> sIdxLeague = GetSection(Game.Parameters.League, idx);
+	if (!sIdxLeague || sIdxLeague->empty()) return nullptr;
+	return String(std::string(*sIdxLeague).c_str());
 }
 
 static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
@@ -1702,7 +1702,7 @@ static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
 
 static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, long player_id)
 {
-	if (!Game.Parameters.League.getLength() || !player_id)
+	if (Game.Parameters.League.empty() || !player_id)
 	{
 		return false;
 	}
@@ -1717,7 +1717,7 @@ static bool FnSetLeagueProgressData(C4PropList * _this, C4String *pNewData, long
 
 static C4String *FnGetLeagueProgressData(C4PropList * _this, long player_id)
 {
-	if (!Game.Parameters.League.getLength())
+	if (Game.Parameters.League.empty())
 	{
 		return nullptr;
 	}
@@ -3026,7 +3026,7 @@ static C4String *FnGetPlayerControlAssignment(C4PropList * _this, long player, l
 	C4PlayerControlAssignment *assignment = plr->ControlSet->GetAssignmentByControl(control);
 	if (!assignment) return String("");
 	// get assignment as readable string
-	return String(assignment->GetKeysAsString(human_readable, short_name).getData());
+	return String(assignment->GetKeysAsString(human_readable, short_name).c_str());
 }
 
 // strength: 0-1000, length: milliseconds

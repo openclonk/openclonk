@@ -84,7 +84,7 @@ void C4Network2ResCore::Set(C4Network2ResType enType, int32_t iResID, const char
 	fLoadable = false;
 	iFileSize = iFileCRC = ~0; iContentsCRC = inContentsCRC;
 	iChunkSize = C4NetResChunkSize;
-	FileName.Copy(strFileName);
+	FileName = strFileName ? strFileName : "";
 }
 
 void C4Network2ResCore::SetLoadable(uint32_t iSize, uint32_t iCRC)
@@ -99,7 +99,7 @@ void C4Network2ResCore::Clear()
 	eType = NRT_Null;
 	iID = iDerID = -1;
 	fLoadable = false;
-	FileName.Clear();
+	FileName.clear();
 	iFileSize = iFileCRC = iContentsCRC = ~0u;
 	fHasFileSHA = false;
 }
@@ -393,20 +393,18 @@ bool C4Network2Res::SetByGroup(C4Group *pGrp, bool fTemp, C4Network2ResType eTyp
 	Clear();
 	CStdLock FileLock(&FileCSec);
 	// default resource name: relative path
-	StdStrBuf sResName;
+	std::string sFullName = pGrp->GetFullName();
+	std::string sResName;
 	if (szResName)
 		sResName = szResName;
 	else
-	{
-		StdStrBuf sFullName = pGrp->GetFullName();
-		sResName.Copy(Config.AtRelativePath(sFullName.getData()));
-	}
-	SCopy(pGrp->GetFullName().getData(), szFile, sizeof(szFile)-1);
+		sResName = Config.AtRelativePath(sFullName.c_str());
+	SCopy(sFullName.c_str(), szFile, sizeof(szFile)-1);
 	// set core
-	Core.Set(eType, iResID, sResName.getData(), pGrp->EntryCRC32());
+	Core.Set(eType, iResID, sResName.c_str(), pGrp->EntryCRC32());
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, sResName.getData(), szFile, fTemp ? "temp" : "static");
+	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, sResName.c_str(), szFile, fTemp ? "temp" : "static");
 #endif
 	// set data
 	fDirty = true;
@@ -421,7 +419,7 @@ bool C4Network2Res::SetByGroup(C4Group *pGrp, bool fTemp, C4Network2ResType eTyp
 
 bool C4Network2Res::SetByCore(const C4Network2ResCore &nCore, bool fSilent, const char *szAsFilename, int32_t iRecursion) // by main thread
 {
-	StdStrBuf sFilename;
+	std::string sFilename;
 	// try open local file
 	const char *szFilename = szAsFilename ? szAsFilename : GetC4Filename(nCore.getFileName());
 	if (SetByFile(szFilename, false, nCore.getType(), nCore.getID(), nCore.getFileName(), fSilent))
@@ -441,33 +439,32 @@ bool C4Network2Res::SetByCore(const C4Network2ResCore &nCore, bool fSilent, cons
 	const char *szFilenameC4 = GetC4Filename(szFilename);
 	if (szFilenameOnly != szFilenameC4)
 	{
-		sFilename.Copy(szFilename, SLen(szFilename) - SLen(szFilenameC4));
-		sFilename.Append(szFilenameOnly);
+		sFilename.assign(szFilename, SLen(szFilename) - SLen(szFilenameC4));
+		sFilename += szFilenameOnly;
 		if (SetByCore(nCore, fSilent, szFilenameOnly, Config.Network.MaxResSearchRecursion)) return true;
 	}
 	// if it could still not be set, try within all folders of root (ignoring special folders), and try as file outside the folder
 	// but do not recurse any deeper than set by config (default: One folder)
 	if (iRecursion >= Config.Network.MaxResSearchRecursion) return false;
-	StdStrBuf sSearchPath; const char *szSearchPath;
+	std::string sSearchPath; const char *szSearchPath;
 	if (!iRecursion)
 		szSearchPath = Config.General.ExePath.getData();
 	else
 	{
-		sSearchPath.Copy(szFilename, SLen(szFilename) - SLen(szFilenameC4));
-		szSearchPath = sSearchPath.getData();
+		sSearchPath.assign(szFilename, SLen(szFilename) - SLen(szFilenameC4));
+		szSearchPath = sSearchPath.c_str();
 	}
-	StdStrBuf sNetPath; sNetPath.Copy(Config.Network.WorkPath);
-	char *szNetPath = sNetPath.GrabPointer();
-	TruncateBackslash(szNetPath);
-	sNetPath.Take(szNetPath);
+	std::string sNetPath = Config.Network.WorkPath;
+	if (!sNetPath.empty() && sNetPath.back() == DirectorySeparator) sNetPath.pop_back();
+	const char *szNetPath = sNetPath.c_str();
 	for (DirectoryIterator i(szSearchPath); *i; ++i)
 		if (DirectoryExists(*i))
 			if (!*GetExtension(*i)) // directories without extension only
 				if (!szNetPath || !*szNetPath || !ItemIdentical(*i, szNetPath)) // ignore network path
 				{
 					// search for complete name at subpath (e.g. MyFolder\Easy.ocf\Castle.ocs)
-					sFilename.Format("%s%c%s", *i, DirectorySeparator, szFilenameC4);
-					if (SetByCore(nCore, fSilent, sFilename.getData(), iRecursion + 1))
+					sFilename = FormatString("%s%c%s", *i, DirectorySeparator, szFilenameC4);
+					if (SetByCore(nCore, fSilent, sFilename.c_str(), iRecursion + 1))
 						return true;
 				}
 	// file could not be found locally
@@ -686,15 +683,15 @@ C4Network2Res::Ref C4Network2Res::Derive()
 
 	CStdLock FileLock(&FileCSec);
 	// Save back original file name
-	StdCopyStrBuf szOrgFile(szFile);
+	std::string szOrgFile(szFile);
 	bool fOrgTempFile = fTempFile;
 
 	// Create a copy of the file, if neccessary
 	if (!*szStandalone || SEqual(szStandalone, szFile))
 	{
-		if (!pParent->FindTempResFileName(szOrgFile.getData(), szFile))
+		if (!pParent->FindTempResFileName(szOrgFile.c_str(), szFile))
 			{ Log("Derive: could not find free name for temporary file!"); return nullptr; }
-		if (!C4Group_CopyItem(szOrgFile.getData(), szFile))
+		if (!C4Group_CopyItem(szOrgFile.c_str(), szFile))
 			{ Log("Derive: could not copy to temporary file!"); return nullptr; }
 		// set standalone
 		if (*szStandalone)
@@ -718,7 +715,7 @@ C4Network2Res::Ref C4Network2Res::Derive()
 	if (!pDRes) return nullptr;
 
 	// initialize
-	if (!pDRes->SetDerived(Core.getFileName(), szOrgFile.getData(), fOrgTempFile, getType(), getResID()))
+	if (!pDRes->SetDerived(Core.getFileName(), szOrgFile.c_str(), fOrgTempFile, getType(), getResID()))
 		return nullptr;
 
 	// add to list
@@ -738,10 +735,10 @@ bool C4Network2Res::FinishDerive() // by main thread
 	CStdLock FileLock(&FileCSec);
 	// Save back data
 	int32_t iDerID = Core.getDerID();
-	StdCopyStrBuf szName(Core.getFileName() ? Core.getFileName() : "");
-	StdCopyStrBuf szFileC(szFile);
+	std::string szName(Core.getFileName());
+	std::string szFileC(szFile);
 	// Set by file
-	if (!SetByFile(szFileC.getData(), fTempFile, getType(), pParent->nextResID(), szName.getData()))
+	if (!SetByFile(szFileC.c_str(), fTempFile, getType(), pParent->nextResID(), szName.c_str()))
 		return false;
 	// create standalone
 	if (!GetStandalone(nullptr, 0, true))
@@ -1669,16 +1666,15 @@ void C4Network2ResList::OnResComplete(C4Network2Res *pRes)
 bool C4Network2ResList::CreateNetworkFolder()
 {
 	// get network path without trailing backslash
-	StdStrBuf szNetworkPath;
-	szNetworkPath.Copy(Config.AtNetworkPath(""));
-	if (szNetworkPath.getLength() && szNetworkPath[szNetworkPath.getLength() - 1] == DirectorySeparator)
-		szNetworkPath.Shrink(1);
+	std::string szNetworkPath = Config.AtNetworkPath("");
+	if (!szNetworkPath.empty() && szNetworkPath.back() == DirectorySeparator)
+		szNetworkPath.pop_back();
 	// but make sure that the configured path has one
 	AppendBackslash(Config.Network.WorkPath);
 	// does not exist?
-	if (!DirectoryExists(szNetworkPath.getData()))
+	if (!DirectoryExists(szNetworkPath.c_str()))
 	{
-		if (!CreatePath(szNetworkPath.getData()))
+		if (!CreatePath(szNetworkPath.c_str()))
 			{ LogFatal("Network: could not create network path!"); return false; }
 		return true;
 	}

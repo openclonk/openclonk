@@ -2052,8 +2052,8 @@ bool C4Network2::InitLeague(bool *pCancel)
 
 		// Clear parameters
 		MasterServerAddress.Clear();
-		Game.Parameters.League.Clear();
-		Game.Parameters.LeagueAddress.Clear();
+		Game.Parameters.League.clear();
+		Game.Parameters.LeagueAddress.clear();
 		delete pLeagueClient;
 		pLeagueClient = nullptr;
 
@@ -2094,7 +2094,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 		// Clear league
 		delete pLeagueClient; pLeagueClient = nullptr;
 		if (fHost)
-			Game.Parameters.LeagueAddress.Clear();
+			Game.Parameters.LeagueAddress.clear();
 		// Show message, allow abort
 		bool fResult = true;
 		if (!Application.isEditor)
@@ -2116,8 +2116,8 @@ void C4Network2::DeinitLeague()
 {
 	// league clear
 	MasterServerAddress.Clear();
-	Game.Parameters.League.Clear();
-	Game.Parameters.LeagueAddress.Clear();
+	Game.Parameters.League.clear();
+	Game.Parameters.LeagueAddress.clear();
 	if (pLeagueClient)
 	{
 		Application.Remove(pLeagueClient);
@@ -2250,8 +2250,8 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		Game.Parameters.MaxPlayers = MaxPlayersLeague;
 	if (!League.getLength())
 	{
-		Game.Parameters.LeagueAddress.Clear();
-		Game.Parameters.StreamAddress.Clear();
+		Game.Parameters.LeagueAddress.clear();
+		Game.Parameters.StreamAddress.clear();
 	}
 	else
 	{
@@ -2578,7 +2578,7 @@ bool C4Network2::LeaguePlrAuthCheck(C4PlayerInfo *pInfo)
 	}
 
 	// Check if league server approves. pInfo will have league info if this call is successful.
-	if (!pLeagueClient->GetAuthCheckReply(&Message, Game.Parameters.League.getData(), pInfo))
+	if (!pLeagueClient->GetAuthCheckReply(&Message, Game.Parameters.League.c_str(), pInfo))
 	{
 		LeagueShowError(FormatString(LoadResStr("IDS_MSG_LEAGUEJOINREFUSED"), pInfo->GetName(), Message.getData()).c_str());
 		return false;
@@ -2769,12 +2769,12 @@ void C4Network2::OpenVoteDialog()
 		{
 			// Compose message
 			C4Client *pSrcClient = Game.Clients.getClientByID(pVote->getByClient());
-			StdStrBuf Msg; Msg.Format(LoadResStr("IDS_VOTE_WANTSTOALLOW"), pSrcClient ? pSrcClient->getName() : "???", pVote->getDesc().getData());
-			Msg.AppendChar('|');
-			Msg.Append(pVote->getDescWarning());
+			std::string Msg = FormatString(LoadResStr("IDS_VOTE_WANTSTOALLOW"), pSrcClient ? pSrcClient->getName() : "???", pVote->getDesc().c_str());
+			Msg += '|';
+			Msg += pVote->getDescWarning();
 
 			// Open dialog
-			pVoteDialog = new C4VoteDialog(Msg.getData(), pVote->getType(), pVote->getData(), false);
+			pVoteDialog = new C4VoteDialog(Msg.c_str(), pVote->getType(), pVote->getData(), false);
 			pVoteDialog->SetDelOnClose();
 			pVoteDialog->Show(::pGUI, true);
 
