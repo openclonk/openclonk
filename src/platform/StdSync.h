@@ -18,35 +18,45 @@
 #ifndef INC_StdSync
 #define INC_StdSync
 
-#ifdef _WIN32
-#include "platform/C4windowswrapper.h"
+#include <condition_variable>
+#include <chrono>
+#include <mutex>
 
+// Recursive critical section
 class CStdCSec
 {
 public:
-	CStdCSec() { InitializeCriticalSection(&sec); }
-	virtual ~CStdCSec() { DeleteCriticalSection(&sec); }
+	CStdCSec() = default;
+	virtual ~CStdCSec() = default;
+	CStdCSec(const CStdCSec &) = delete;
+	CStdCSec &operator=(const CStdCSec &) = delete;
 
 protected:
-	CRITICAL_SECTION sec;
+	std::recursive_mutex mutex;
 
 public:
-	virtual void Enter() { EnterCriticalSection(&sec); }
-	virtual void Leave() { LeaveCriticalSection(&sec); }
+	virtual void Enter() { mutex.lock(); }
+	virtual void Leave() { mutex.unlock(); }
 };
 
+#ifdef _WIN32
+#include "platform/C4windowswrapper.h"
+
+// The Windows scheduler waits on the event handle together with other
+// handles, so this has to stay a native event.
 class CStdEvent
 {
 public:
 	CStdEvent(bool fManualReset) { hEvent = CreateEvent(nullptr, fManualReset, false, nullptr); }
 	~CStdEvent() { CloseHandle(hEvent); }
+	CStdEvent(const CStdEvent &) = delete;
+	CStdEvent &operator=(const CStdEvent &) = delete;
 
 protected:
 	HANDLE hEvent;
 
 public:
 	void Set() { SetEvent(hEvent); }
-	void Pulse() { PulseEvent(hEvent); }
 	void Reset() { ResetEvent(hEvent); }
 	bool WaitFor(int iMillis) { return WaitForSingleObject(hEvent, iMillis) == WAIT_OBJECT_0; }
 
@@ -57,110 +67,44 @@ public:
 // Value to specify infinite wait.
 #define INFINITE (~0u)
 
-#if defined(HAVE_PTHREAD)
-#include <pthread.h>
-
-class CStdCSec
-{
-public:
-	CStdCSec()
-	{
-		pthread_mutexattr_t attr;
-		pthread_mutexattr_init(&attr);
-		pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
-		pthread_mutex_init(&mutex, &attr);
-	}
-	virtual ~CStdCSec() { pthread_mutex_destroy(&mutex); }
-
-protected:
-	pthread_mutex_t mutex;
-
-public:
-	virtual void Enter() { pthread_mutex_lock(&mutex); }
-	virtual void Leave() { pthread_mutex_unlock(&mutex); }
-};
-
 class CStdEvent
 {
 public:
-	CStdEvent(bool fManualReset) : fManualReset(fManualReset), fSet(false)
-	{
-		pthread_cond_init(&cond, nullptr);
-		pthread_mutex_init(&mutex, nullptr);
-	}
-	~CStdEvent()
-	{
-		pthread_cond_destroy(&cond);
-		pthread_mutex_destroy(&mutex);
-	}
+	CStdEvent(bool fManualReset) : fManualReset(fManualReset) { }
+	CStdEvent(const CStdEvent &) = delete;
+	CStdEvent &operator=(const CStdEvent &) = delete;
 
 protected:
-	pthread_cond_t cond;
-	pthread_mutex_t mutex;
-	bool fManualReset, fSet;
+	std::mutex mutex;
+	std::condition_variable cond;
+	bool fManualReset, fSet = false;
 
 public:
 	void Set()
 	{
-		pthread_mutex_lock(&mutex);
-		fSet = true;
-		pthread_cond_broadcast(&cond);
-		pthread_mutex_unlock(&mutex);
-	}
-	void Pulse()
-	{
-		pthread_cond_broadcast(&cond);
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			fSet = true;
+		}
+		cond.notify_all();
 	}
 	void Reset()
 	{
-		pthread_mutex_lock(&mutex);
+		std::lock_guard<std::mutex> lock(mutex);
 		fSet = false;
-		pthread_mutex_unlock(&mutex);
 	}
 	bool WaitFor(unsigned int iMillis)
 	{
-		pthread_mutex_lock(&mutex);
-		// Already set?
-		while (!fSet)
-		{
-			// Use pthread_cond_wait or pthread_cond_timedwait depending on wait length. Check return value.
-			// Note this will temporarily unlock the mutex, so no deadlock should occur.
-			timespec ts = { static_cast<time_t>(iMillis / 1000),
-				static_cast<long>((iMillis % 1000) * 1000000) };
-			if (0 != (iMillis != INFINITE ? pthread_cond_timedwait(&cond, &mutex, &ts) : pthread_cond_wait(&cond, &mutex)))
-			{
-				pthread_mutex_unlock(&mutex);
-				return false;
-			}
-		}
-		// Reset flag, release mutex, done.
+		std::unique_lock<std::mutex> lock(mutex);
+		auto is_set = [this] { return fSet; };
+		if (iMillis == INFINITE)
+			cond.wait(lock, is_set);
+		else if (!cond.wait_for(lock, std::chrono::milliseconds(iMillis), is_set))
+			return false;
 		if (!fManualReset) fSet = false;
-		pthread_mutex_unlock(&mutex);
 		return true;
 	}
 };
-
-#else
-// Some stubs to silence the compiler
-class CStdCSec
-{
-public:
-	CStdCSec() { }
-	virtual ~CStdCSec() { }
-	virtual void Enter() { }
-	virtual void Leave() { }
-};
-class CStdEvent
-{
-public:
-	CStdEvent(bool) { }
-	~CStdEvent() { }
-	void Set() { }
-	void Pulse() { }
-	void Reset() { }
-	bool WaitFor(int) { return false; }
-};
-#endif // HAVE_PTHREAD
 #endif // _WIN32
 
 class CStdLock
