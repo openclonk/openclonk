@@ -163,7 +163,7 @@ public:
 class C4MapScriptAlgoModifier : public C4MapScriptAlgo
 {
 protected:
-	std::vector<C4MapScriptAlgo *> operands;
+	std::vector<std::unique_ptr<C4MapScriptAlgo>> operands;
 public:
 	C4MapScriptAlgoModifier(const C4PropList *props, int32_t min_ops=0, int32_t max_ops=0);
 	~C4MapScriptAlgoModifier() override { Clear(); }
@@ -269,11 +269,10 @@ public:
 };
 
 class C4MapScriptAlgoSetMaterial : public C4MapScriptAlgo {
-	C4MapScriptAlgo *inner;
+	std::unique_ptr<C4MapScriptAlgo> inner;
 	uint8_t fg, bg;
 public:
-	C4MapScriptAlgoSetMaterial(C4MapScriptAlgo *inner, int fg, int bg);
-	~C4MapScriptAlgoSetMaterial() override;
+	C4MapScriptAlgoSetMaterial(std::unique_ptr<C4MapScriptAlgo> inner, int fg, int bg);
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
 };
 
@@ -332,7 +331,7 @@ public:
 
 class C4MapScriptMap : public C4MapScriptLayer
 {
-	std::list<C4MapScriptLayer *> layers;
+	std::list<std::unique_ptr<C4MapScriptLayer>> layers;
 public:
 	C4MapScriptMap(C4PropList *prototype) : C4MapScriptLayer(prototype, nullptr) { map=this; }
 	~C4MapScriptMap() override { Clear(); }
@@ -347,9 +346,9 @@ public:
 class C4MapScriptHost : public C4ScriptHost
 {
 private:
-	C4PropListStaticMember *LayerPrototype{nullptr}, *MapPrototype{nullptr};
+	std::unique_ptr<C4PropListStaticMember> LayerPrototype, MapPrototype;
 
-	C4MapScriptMap *CreateMap();
+	std::unique_ptr<C4MapScriptMap> CreateMap();
 public:
 	C4MapScriptHost();
 	~C4MapScriptHost() override;
@@ -360,7 +359,7 @@ public:
 	void Clear();
 	C4PropListStatic * GetPropList() override;
 	bool InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTexMap, C4MaterialMap *pMatMap, uint32_t iPlayerCount, std::unique_ptr<CSurface8> *pmap_fg_surface, std::unique_ptr<CSurface8>* pmap_bg_surface);
-	C4PropListStatic *GetLayerPrototype() { return LayerPrototype; }
+	C4PropListStatic *GetLayerPrototype() { return LayerPrototype.get(); }
 
 	C4TextureMap* pTexMap{nullptr};
 	C4MaterialMap* pMatMap{nullptr};

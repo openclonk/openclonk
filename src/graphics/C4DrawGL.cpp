@@ -175,7 +175,7 @@ bool CStdGL::PrepareRendering(C4Surface * sfcToSurface)
 		// target is a render-target?
 		if (!sfcToSurface->IsRenderTarget()) return false;
 		// context
-		if (sfcToSurface->pCtx && sfcToSurface->pCtx != pCurrCtx)
+		if (sfcToSurface->pCtx && sfcToSurface->pCtx.get() != pCurrCtx)
 			if (!sfcToSurface->pCtx->Select()) return false;
 		// set target
 		RenderTarget=sfcToSurface;
@@ -270,30 +270,29 @@ void CStdGL::ObjectLabel(uint32_t identifier, uint32_t name, int32_t length, con
 		glObjectLabel(identifier, name, length, label);
 }
 
-CStdGLCtx *CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
+std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
 {
 	// safety
 	if (!pWindow) return nullptr;
 
 	// create it
-	CStdGLCtx *pCtx;
+	std::unique_ptr<CStdGLCtx> pCtx;
 #ifdef WITH_QT_EDITOR
 	auto app = dynamic_cast<C4Application*>(pApp);
 	if (app->isEditor)
-		pCtx = new CStdGLCtxQt();
+		pCtx = std::make_unique<CStdGLCtxQt>();
 	else
 #endif
-	pCtx = new CStdGLCtx();
+	pCtx = std::make_unique<CStdGLCtx>();
 	bool first_ctx = !pMainCtx;
 	if (first_ctx)
 	{
-		pMainCtx = pCtx;
+		pMainCtx = pCtx.get();
 		LogF("  gl: Create first %scontext...", Config.Graphics.DebugOpenGL ? "debug " : "");
 	}
 	if (!pCtx->Init(pWindow, pApp))
 	{
 		Log("  gl: failed to create context.");
-		delete pCtx;
 		return NULL;
 	}
 	has_khr_debug = epoxy_has_gl_extension("GL_KHR_debug") || epoxy_gl_version() >= 43;
@@ -520,7 +519,7 @@ void CStdGL::PerformMultiLines(C4Surface* sfcTarget, const C4BltVertex* vertices
 	// the lines with some thickness.
 	// In principle, this step could be easily (and probably much more efficiently) performed
 	// by a geometry shader as well, however that would require OpenGL 3.2.
-	C4BltVertex* tri_vertices = new C4BltVertex[n_vertices * 3];
+	std::unique_ptr<C4BltVertex[]> tri_vertices(new C4BltVertex[n_vertices * 3]);
 	for(unsigned int i = 0; i < n_vertices; i += 2)
 	{
 		const float x1 = vertices[i].ftx;
@@ -563,15 +562,13 @@ void CStdGL::PerformMultiLines(C4Surface* sfcTarget, const C4BltVertex* vertices
 	{
 		C4ShaderCall call(GetSpriteShader(true, false, false));
 		SetupMultiBlt(call, nullptr, lines_tex, 0, 0, 0, nullptr);
-		PerformMultiBlt(sfcTarget, OP_TRIANGLES, tri_vertices, n_vertices * 3, true, &call);
+		PerformMultiBlt(sfcTarget, OP_TRIANGLES, tri_vertices.get(), n_vertices * 3, true, &call);
 	}
 	else
 	{
 		SetupMultiBlt(*shader_call, nullptr, lines_tex, 0, 0, 0, nullptr);
-		PerformMultiBlt(sfcTarget, OP_TRIANGLES, tri_vertices, n_vertices * 3, true, shader_call);
+		PerformMultiBlt(sfcTarget, OP_TRIANGLES, tri_vertices.get(), n_vertices * 3, true, shader_call);
 	}
-
-	delete[] tri_vertices;
 }
 
 void CStdGL::PerformMultiTris(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, const C4BltTransform* pTransform, C4TexRef* pTex, C4TexRef* pOverlay, C4TexRef* pNormal, DWORD dwOverlayModClr, C4ShaderCall* shader_call)
@@ -767,7 +764,7 @@ bool CStdGL::RestoreDeviceObjects()
 
 	// set states
 	Active = pMainCtx->Select();
-	RenderTarget = pApp->pWindow->pSurface;
+	RenderTarget = pApp->pWindow->pSurface.get();
 
 	// lines texture
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

@@ -137,7 +137,7 @@ private:
 	C4ParticleValueProviderFunction valueFunction;
 	bool isConstant;
 
-	std::vector<C4ParticleValueProvider*> childrenValueProviders;
+	std::vector<std::unique_ptr<C4ParticleValueProvider>> childrenValueProviders;
 
 	union
 	{
@@ -159,11 +159,7 @@ public:
 	C4ParticleValueProvider() :
 		startValue(0.f), endValue(0.f), currentValue(0.f), rerollInterval(0), smoothing(0), keyFrameCount(0), valueFunction(nullptr), isConstant(true), floatValueToChange(nullptr), typeOfValueToChange(VAL_TYPE_FLOAT)
 	{ }
-	~C4ParticleValueProvider()
-	{
-		for (auto &child : childrenValueProviders)
-			delete child;
-	}
+	~C4ParticleValueProvider() = default;
 	C4ParticleValueProvider(const C4ParticleValueProvider &other) { *this = other; }
 	C4ParticleValueProvider & operator= (const C4ParticleValueProvider &other);
 
@@ -347,7 +343,7 @@ private:
 	// whether the particles are translated according to the object's position
 	uint32_t attachment;
 
-	std::vector<C4Particle*> particles;
+	std::vector<std::unique_ptr<C4Particle>> particles;
 	std::vector<C4Particle::DrawingData::Vertex> vertexCoordinates;
 	size_t particleCount;
 
@@ -391,7 +387,7 @@ public:
 class C4ParticleList
 {
 private:
-	std::list<C4ParticleChunk*> particleChunks;
+	std::list<std::unique_ptr<C4ParticleChunk>> particleChunks;
 
 	C4Object *targetObject;
 

@@ -91,15 +91,13 @@ bool C4ParticleDef::Load(C4Group &group)
 	// store file
 	Filename = group.GetFullName();
 	// load
-	char *particle_source;
-	if (group.LoadEntry(C4CFN_ParticleCore,&particle_source,nullptr,1))
+	if (std::optional<std::string> particle_source = group.LoadEntryString(C4CFN_ParticleCore, true))
 	{
-		if (!Compile(particle_source, Filename.c_str()))
+		if (!Compile(particle_source->data(), Filename.c_str()))
 		{
 			DebugLogF("invalid particle def at '%s'", group.GetFullName().c_str());
-			delete [] particle_source; return false;
+			return false;
 		}
-		delete [] particle_source;
 		// load graphics
 		if (!Gfx.Load(group, C4CFN_DefGraphics, C4FCT_Full, C4FCT_Full, false, C4SF_MipMap))
 		{
@@ -243,9 +241,9 @@ C4ParticleValueProvider & C4ParticleValueProvider::operator= (const C4ParticleVa
 	}
 	
 	// copy the other's children, too
-	for (std::vector<C4ParticleValueProvider*>::const_iterator iter = other.childrenValueProviders.begin(); iter != other.childrenValueProviders.end(); ++iter)
+	for (const auto &child : other.childrenValueProviders)
 	{
-		childrenValueProviders.push_back(new C4ParticleValueProvider(**iter)); // custom copy constructor usage
+		childrenValueProviders.push_back(std::make_unique<C4ParticleValueProvider>(*child)); // custom copy constructor usage
 	}
 	return (*this);
 }
@@ -265,8 +263,8 @@ void C4ParticleValueProvider::SetParameterValue(int type, const C4Value &value, 
 	else if (value.GetType() == C4V_Array)
 	{
 		//  might be another value provider!
-		C4ParticleValueProvider *child = new C4ParticleValueProvider();
-		childrenValueProviders.push_back(child);
+		childrenValueProviders.push_back(std::make_unique<C4ParticleValueProvider>());
+		C4ParticleValueProvider *child = childrenValueProviders.back().get();
 
 		child->Set(*value.getArray());
 		child->typeOfValueToChange = type;
@@ -316,9 +314,9 @@ void C4ParticleValueProvider::UpdatePointerValue(C4Particle *particle, C4Particl
 
 void C4ParticleValueProvider::UpdateChildren(C4Particle *particle)
 {
-	for (std::vector<C4ParticleValueProvider*>::iterator iter = childrenValueProviders.begin(); iter != childrenValueProviders.end(); ++iter)
+	for (auto &child : childrenValueProviders)
 	{
-		(*iter)->UpdatePointerValue(particle, this);
+		child->UpdatePointerValue(particle, this);
 	}
 }
 
@@ -329,9 +327,8 @@ void C4ParticleValueProvider::FloatifyParameterValue(float C4ParticleValueProvid
 	else
 		this->*value /= denominator;
 
-	for (std::vector<C4ParticleValueProvider*>::iterator iter = childrenValueProviders.begin(); iter != childrenValueProviders.end(); ++iter)
+	for (auto &child : childrenValueProviders)
 	{
-		C4ParticleValueProvider *child = *iter;
 		if (value == 0)
 		{
 			if (child->typeOfValueToChange == VAL_TYPE_KEYFRAMES && child->keyFrameIndex == keyFrameIndex)
@@ -961,7 +958,7 @@ void C4ParticleChunk::Clear()
 {
 	for (size_t i = 0; i < particleCount; ++i)
 	{
-		delete particles[i];
+		particles[i].reset();
 	}
 	particleCount = 0;
 	particles.clear();
@@ -972,17 +969,17 @@ void C4ParticleChunk::Clear()
 
 void C4ParticleChunk::DeleteAndReplaceParticle(size_t indexToReplace, size_t indexFrom)
 {
-	C4Particle *oldParticle = particles[indexToReplace];
-
 	// try to replace the soon-to-be empty slot in the array
 	if (indexFrom != indexToReplace) // false when "replacing" the last one
 	{
 		std::copy(&vertexCoordinates[indexFrom * C4Particle::DrawingData::vertexCountPerParticle], &vertexCoordinates[indexFrom * C4Particle::DrawingData::vertexCountPerParticle] + C4Particle::DrawingData::vertexCountPerParticle, &vertexCoordinates[indexToReplace * C4Particle::DrawingData::vertexCountPerParticle]);
-		particles[indexToReplace] = particles[indexFrom];
+		particles[indexToReplace] = std::move(particles[indexFrom]);
 		particles[indexToReplace]->drawingData.SetPointer(&vertexCoordinates[indexToReplace * C4Particle::DrawingData::vertexCountPerParticle]);
 	}
-
-	delete oldParticle;
+	else
+	{
+		particles[indexToReplace].reset();
+	}
 }
 
 bool C4ParticleChunk::Exec(C4Object *obj, float timeDelta)
@@ -1120,15 +1117,15 @@ C4Particle *C4ParticleChunk::AddNewParticle()
 
 	if (currentIndex < particles.size())
 	{
-		particles[currentIndex] = new C4Particle();
+		particles[currentIndex] = std::make_unique<C4Particle>();
 	}
 	else
 	{
-		particles.push_back(new C4Particle());
+		particles.push_back(std::make_unique<C4Particle>());
 		vertexCoordinates.resize(vertexCoordinates.size() + C4Particle::DrawingData::vertexCountPerParticle);
 	}
 
-	C4Particle *newParticle = particles[currentIndex];
+	C4Particle *newParticle = particles[currentIndex].get();
 	newParticle->drawingData.SetPointer(&vertexCoordinates[currentIndex * C4Particle::DrawingData::vertexCountPerParticle], true);
 	return newParticle;
 }
@@ -1139,9 +1136,8 @@ void C4ParticleList::Exec(float timeDelta)
 
 	accessMutex.Enter();
 
-	for (std::list<C4ParticleChunk*>::iterator iter = particleChunks.begin(); iter != particleChunks.end();++iter)
+	for (auto &chunk : particleChunks)
 	{
-		C4ParticleChunk *chunk = *iter;
 		chunk->Exec(targetObject, timeDelta);
 	}
 
@@ -1173,11 +1169,10 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 
 	accessMutex.Enter();
 
-	for (std::list<C4ParticleChunk*>::iterator iter = particleChunks.begin(); iter != particleChunks.end(); )
+	for (auto iter = particleChunks.begin(); iter != particleChunks.end(); )
 	{
 		if ((*iter)->IsEmpty())
 		{
-			delete *iter;
 			iter = particleChunks.erase(iter);
 			lastAccessedChunk = 0;
 		}
@@ -1197,8 +1192,8 @@ void C4ParticleList::Clear()
 {
 	accessMutex.Enter();
 
-	for (std::list<C4ParticleChunk*>::iterator iter = particleChunks.begin(); iter != particleChunks.end(); ++iter)
-		delete *iter;
+	for (auto &chunk : particleChunks)
+		chunk.reset();
 	particleChunks.clear();
 
 	if (targetObject)
@@ -1223,9 +1218,9 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 		chunk = lastAccessedChunk;
 	else
 	{
-		for (std::list<C4ParticleChunk*>::iterator iter = particleChunks.begin(); iter != particleChunks.end(); ++iter)
+		for (auto iter = particleChunks.begin(); iter != particleChunks.end(); ++iter)
 		{
-			C4ParticleChunk *current = *iter;
+			C4ParticleChunk *current = iter->get();
 			if (!current->IsOfType(def, blitMode, attachment)) continue;
 			chunk = current;
 			break;
@@ -1235,8 +1230,8 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 	// add new chunk?
 	if (!chunk)
 	{
-		particleChunks.push_back(new C4ParticleChunk());
-		chunk = particleChunks.back();
+		particleChunks.push_back(std::make_unique<C4ParticleChunk>());
+		chunk = particleChunks.back().get();
 		chunk->sourceDefinition = def;
 		chunk->blitMode = blitMode;
 		chunk->attachment = attachment;

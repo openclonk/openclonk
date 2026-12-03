@@ -58,11 +58,7 @@ void C4GraphicsSystem::Clear()
 	// Clear message board
 	MessageBoard.reset();
 	// clear loader
-	if (pLoaderScreen)
-	{
-		delete pLoaderScreen;
-		pLoaderScreen = nullptr;
-	}
+	pLoaderScreen.reset();
 	// Close viewports
 	::Viewports.Clear();
 	// No debug stuff
@@ -205,7 +201,7 @@ void C4GraphicsSystem::Default()
 	FlashMessageTime = 0;
 	FlashMessageX = 0;
 	FlashMessageY = 0;
-	pLoaderScreen = nullptr;
+	pLoaderScreen.reset();
 }
 
 void C4GraphicsSystem::ClearFullscreenBackground()
@@ -217,18 +213,13 @@ void C4GraphicsSystem::ClearFullscreenBackground()
 bool C4GraphicsSystem::InitLoaderScreen(const char *image_name)
 {
 	// create new loader; overwrite current only if successful
-	C4LoaderScreen *loader = new C4LoaderScreen();
+	auto loader = std::make_unique<C4LoaderScreen>();
 	loader->SetBlackScreen(false);
 	if (!loader->Init(image_name))
 	{
-		delete loader;
 		return false;
 	}
-	if (pLoaderScreen)
-	{
-		delete pLoaderScreen;
-	}
-	pLoaderScreen = loader;
+	pLoaderScreen = std::move(loader);
 	// done, success
 	return true;
 }
@@ -299,7 +290,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		}
 
 		// create image large enough to hold the landscape
-		std::unique_ptr<CPNGFile> png(new CPNGFile());
+		auto png = std::make_unique<CPNGFile>();
 		int32_t lWdt = ::Landscape.GetWidth() * zoom;
 		int32_t lHgt = ::Landscape.GetHeight() * zoom;
 		if (!png->Create(lWdt, lHgt, false))
@@ -352,7 +343,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 					bkHgt2 -= iY + bkHgt2 - lHgt;
 				}
 				// update facet
-				bkFct.Set(FullScreen.pSurface, 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
+				bkFct.Set(FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
 				// draw there
 				viewport->Draw(bkFct, true, false);
 				// render
@@ -400,7 +391,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		::Viewports.RecalculateViewports();
 
 		// save!
-		CPNGFile::ScheduleSaving(png.release(), filename);
+		CPNGFile::ScheduleSaving(std::move(png), filename);
 		return true;
 	}
 	// Save primary surface in background thread
@@ -425,7 +416,7 @@ void C4GraphicsSystem::DrawHoldMessages()
 	if (!Application.isEditor && Game.HaltCount)
 	{
 		pDraw->TextOut("Pause", ::GraphicsResource.FontRegular, 1.0,
-		                           FullScreen.pSurface, C4GUI::GetScreenWdt()/2,
+		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
 		                           C4GUI::GetScreenHgt()/2 - ::GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 		::GraphicsSystem.OverwriteBg();
@@ -467,7 +458,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	{
 		return;
 	}
-	pDraw->TextOut(FlashMessageText.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface,
+	pDraw->TextOut(FlashMessageText.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
@@ -509,7 +500,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").c_str(), LoadResStr("IDS_CTL_SCREENSHOT"));
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").c_str(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
 	text.clear();
@@ -522,7 +513,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").c_str(), "Entrance+Vertices");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").c_str(), "Actions/Commands/Pathfinder/Lights/Menus");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").c_str(), "8-bit surfaces");
-	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()

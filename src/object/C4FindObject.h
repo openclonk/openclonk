@@ -19,6 +19,9 @@
 #include "lib/C4Rect.h"
 #include "script/C4Value.h"
 
+#include <memory>
+#include <vector>
+
 // Condition map
 enum C4FindObjectCondID
 {
@@ -72,12 +75,12 @@ class C4FindObject
 	friend class C4FindObjectAnd;
 	friend class C4FindObjectOr;
 
-	class C4SortObject *pSort{nullptr};
+	std::unique_ptr<class C4SortObject> pSort;
 public:
 	C4FindObject() = default;
 	virtual ~C4FindObject();
 
-	static C4FindObject *CreateByValue(const C4Value &Data, C4SortObject **ppSortObj=nullptr, const C4Object *context=nullptr, bool *has_layer_check=nullptr); // createFindObject or SortObject - if ppSortObj==nullptr, SortObject is not allowed
+	static std::unique_ptr<C4FindObject> CreateByValue(const C4Value &Data, std::unique_ptr<C4SortObject> *ppSortObj=nullptr, const C4Object *context=nullptr, bool *has_layer_check=nullptr); // createFindObject or SortObject - if ppSortObj==nullptr, SortObject is not allowed
 
 	int32_t Count(const C4ObjectList &Objs); // Counts objects for which the condition is true
 	C4Object *Find(const C4ObjectList &Objs); // Returns first object for which the condition is true
@@ -87,7 +90,7 @@ public:
 	C4Object *Find(const C4ObjectList &Objs, const C4LSectors &Sct);  // Returns first object for which the condition is true
 	C4ValueArray *FindMany(const C4ObjectList &Objs, const C4LSectors &Sct); // Returns all objects for which the condition is true
 
-	void SetSort(C4SortObject *pToSort);
+	void SetSort(std::unique_ptr<C4SortObject> pToSort);
 
 protected:
 	// Overridables
@@ -105,11 +108,10 @@ private:
 class C4FindObjectNot : public C4FindObject
 {
 public:
-	C4FindObjectNot(C4FindObject *pCond)
-			: pCond(pCond) { }
-	~C4FindObjectNot() override;
+	C4FindObjectNot(std::unique_ptr<C4FindObject> cond)
+			: pCond(std::move(cond)) { }
 private:
-	C4FindObject *pCond;
+	std::unique_ptr<C4FindObject> pCond;
 protected:
 	bool Check(C4Object *pObj) override;
 	bool IsImpossible() override { return pCond->IsEnsured(); }
@@ -119,11 +121,10 @@ protected:
 class C4FindObjectAnd : public C4FindObject
 {
 public:
-	C4FindObjectAnd(int32_t iCnt, C4FindObject **ppConds, bool fFreeArray = true);
-	~C4FindObjectAnd() override;
+	C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> conds);
 private:
 	int32_t iCnt;
-	C4FindObject **ppConds; bool fFreeArray; bool fUseShapes;
+	std::vector<std::unique_ptr<C4FindObject>> ppConds; bool fUseShapes;
 	C4Rect Bounds; bool fHasBounds;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -131,7 +132,7 @@ protected:
 	bool UseShapes() override { return fUseShapes; }
 	bool IsEnsured() override { return !iCnt; }
 	bool IsImpossible() override;
-	void ForgetConditions() { ppConds=nullptr; iCnt=0; }
+	void ForgetConditions() { for (auto &pCond : ppConds) (void)pCond.release(); ppConds.clear(); iCnt=0; }
 };
 
 // Special variant of C4FindObjectAnd that does not free its conditions
@@ -139,18 +140,17 @@ class C4FindObjectAndStatic : public C4FindObjectAnd
 {
 public:
 	C4FindObjectAndStatic(int32_t iCnt, C4FindObject **ppConds)
-		: C4FindObjectAnd(iCnt, ppConds, true) {}
+		: C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>>(ppConds, ppConds + iCnt)) {}
 	~C4FindObjectAndStatic() override {ForgetConditions(); }
 };
 
 class C4FindObjectOr : public C4FindObject
 {
 public:
-	C4FindObjectOr(int32_t iCnt, C4FindObject **ppConds);
-	~C4FindObjectOr() override;
+	C4FindObjectOr(std::vector<std::unique_ptr<C4FindObject>> conds);
 private:
 	int32_t iCnt;
-	C4FindObject **ppConds; bool fUseShapes;
+	std::vector<std::unique_ptr<C4FindObject>> ppConds; bool fUseShapes;
 	C4Rect Bounds; bool fHasBounds;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -430,8 +430,8 @@ public:
 	virtual int32_t CompareCache(int32_t iObj1, int32_t iObj2, C4Object *pObj1, C4Object *pObj2) { return Compare(pObj1, pObj2); }
 
 public:
-	static C4SortObject *CreateByValue(const C4Value &Data, const C4Object *context=nullptr);
-	static C4SortObject *CreateByValue(int32_t iType, const C4ValueArray &Data, const C4Object *context=nullptr);
+	static std::unique_ptr<C4SortObject> CreateByValue(const C4Value &Data, const C4Object *context=nullptr);
+	static std::unique_ptr<C4SortObject> CreateByValue(int32_t iType, const C4ValueArray &Data, const C4Object *context=nullptr);
 
 	void SortObjects(C4ValueArray *pArray);
 };
@@ -440,10 +440,9 @@ class C4SortObjectByValue : public C4SortObject
 {
 public:
 	C4SortObjectByValue();
-	~C4SortObjectByValue() override;
 
 private:
-	int32_t *pVals{nullptr};
+	std::vector<int32_t> pVals;
 	int32_t iSize{0};
 
 public:
@@ -459,11 +458,10 @@ public:
 class C4SortObjectReverse : public C4SortObject // reverse sort
 {
 public:
-	C4SortObjectReverse(C4SortObject *pSort)
-			: C4SortObject(), pSort(pSort) {}
-	~C4SortObjectReverse() override;
+	C4SortObjectReverse(std::unique_ptr<C4SortObject> sort)
+			: C4SortObject(), pSort(std::move(sort)) {}
 private:
-	C4SortObject *pSort;
+	std::unique_ptr<C4SortObject> pSort;
 
 protected:
 	int32_t Compare(C4Object *pObj1, C4Object *pObj2) override;
@@ -475,13 +473,11 @@ protected:
 class C4SortObjectMultiple : public C4SortObject // apply next sort if previous compares to equality
 {
 public:
-	C4SortObjectMultiple(int32_t iCnt, C4SortObject **ppSorts, bool fFreeArray = true)
-			: C4SortObject(), fFreeArray(fFreeArray), iCnt(iCnt), ppSorts(ppSorts) {}
-	~C4SortObjectMultiple() override;
+	C4SortObjectMultiple(std::vector<std::unique_ptr<C4SortObject>> sorts)
+			: C4SortObject(), iCnt(sorts.size()), ppSorts(std::move(sorts)) {}
 private:
-	bool fFreeArray;
 	int32_t iCnt;
-	C4SortObject **ppSorts;
+	std::vector<std::unique_ptr<C4SortObject>> ppSorts;
 
 protected:
 	int32_t Compare(C4Object *pObj1, C4Object *pObj2) override;

@@ -27,36 +27,27 @@ C4LogBuffer::C4LogBuffer(int iSize, int iMaxLines, int iLBWidth, const char *szI
 	// copy indent
 	if (szIndentChars) Indent = szIndentChars;
 	// create buffers, if buffer size is given. Otherwise, create/grow them dynamically
-	if (iBufSize) szBuf = new char[iBufSize]; else szBuf=nullptr;
-	if (iMaxLineCount) pLineDataBuf = new LineData[iMaxLineCount]; else pLineDataBuf=nullptr;
+	if (iBufSize) szBuf = std::make_unique<char[]>(iBufSize);
+	if (iMaxLineCount) pLineDataBuf = std::make_unique<LineData[]>(iMaxLineCount);
 	assert(fDynamicGrow || (iBufSize && iMaxLineCount));
-}
-
-C4LogBuffer::~C4LogBuffer()
-{
-	// free buffers
-	delete [] pLineDataBuf;
-	delete [] szBuf;
 }
 
 void C4LogBuffer::GrowLineCountBuffer(size_t iGrowBy)
 {
 	assert(fDynamicGrow);
 	if (!iGrowBy) return;
-	LineData *pNewBuf = new LineData[iMaxLineCount += iGrowBy];
-	if (iLineCount) memcpy(pNewBuf, pLineDataBuf, sizeof(LineData) * iLineCount);
-	delete [] pLineDataBuf;
-	pLineDataBuf = pNewBuf;
+	auto pNewBuf = std::make_unique<LineData[]>(iMaxLineCount += iGrowBy);
+	if (iLineCount) memcpy(pNewBuf.get(), pLineDataBuf.get(), sizeof(LineData) * iLineCount);
+	pLineDataBuf = std::move(pNewBuf);
 }
 
 void C4LogBuffer::GrowTextBuffer(size_t iGrowBy)
 {
 	assert(fDynamicGrow);
 	if (!iGrowBy) return;
-	char *pNewBuf = new char[iBufSize += iGrowBy];
-	if (iAfterLastLinePos) memcpy(pNewBuf, szBuf, sizeof(char) * iAfterLastLinePos);
-	delete [] szBuf;
-	szBuf = pNewBuf;
+	auto pNewBuf = std::make_unique<char[]>(iBufSize += iGrowBy);
+	if (iAfterLastLinePos) memcpy(pNewBuf.get(), szBuf.get(), sizeof(char) * iAfterLastLinePos);
+	szBuf = std::move(pNewBuf);
 }
 
 void C4LogBuffer::DiscardFirstLine()
@@ -134,11 +125,11 @@ void C4LogBuffer::AppendSingleLine(const char *szLine, int iLineLength, const ch
 	if (szIndent)
 	{
 		iIndentLen = strlen(szIndent);
-		memcpy(szBuf + iAfterLastLinePos, szIndent, iIndentLen);
+		memcpy(szBuf.get() + iAfterLastLinePos, szIndent, iIndentLen);
 	}
 	// copy message
 	if (iLineLength - iIndentLen > 1)
-		memcpy(szBuf + iAfterLastLinePos + iIndentLen, szLine, iLineLength-iIndentLen-1);
+		memcpy(szBuf.get() + iAfterLastLinePos + iIndentLen, szLine, iLineLength-iIndentLen-1);
 	// add delimeter
 	iAfterLastLinePos += iLineLength;
 	szBuf[iAfterLastLinePos - 1] = 0;
@@ -284,13 +275,13 @@ const char *C4LogBuffer::GetLine(int iLineIndex, CStdFont **ppFont, DWORD *pdwCl
 	if (pdwClr) *pdwClr = rData.dwClr;
 	if (pfNewPar) *pfNewPar = rData.fNewParagraph;
 	// advance in lines until desired line is found
-	char *szResult = szBuf + iFirstLinePos;
+	char *szResult = szBuf.get() + iFirstLinePos;
 	while (iLineIndex--)
 	{
 		// skip this line
 		while (*szResult++) ;
 		// double delimeter or end of buffer: reset searching to front of buffer
-		if (szResult == (szBuf+iBufSize) || !*szResult) szResult = szBuf;
+		if (szResult == (szBuf.get()+iBufSize) || !*szResult) szResult = szBuf.get();
 	}
 	// return found buffer pos
 	return szResult;

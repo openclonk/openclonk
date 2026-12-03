@@ -16,6 +16,7 @@
 #define GL_SILENCE_DEPRECATION
 #include "C4Include.h"
 #include "graphics/C4DrawGL.h"
+#include "graphics/C4Surface.h"
 #include "platform/C4Window.h"
 #include "C4Version.h"
 #include "game/C4Application.h"
@@ -33,8 +34,7 @@
 #define ctrler (this->objectiveCObject<C4WindowController>())
 
 C4Window::C4Window ():
-	Active(false),
-	pSurface(0)
+	Active(false)
 {}
 
 C4Window::~C4Window () {}

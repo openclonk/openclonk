@@ -46,14 +46,13 @@ namespace C4GUI
 		{
 			ControllerKeys::Ok(Keys);
 		}
-		pKeyCheck = new C4KeyBinding(Keys, "GUICheckboxToggle", KEYSCOPE_Gui,
+		pKeyCheck = std::make_unique<C4KeyBinding>(Keys, "GUICheckboxToggle", KEYSCOPE_Gui,
 		                             new ControlKeyCB<CheckBox>(*this, &CheckBox::KeyCheck), C4CustomKey::PRIO_Ctrl);
 		pCBHandler = nullptr;
 	}
 
 	CheckBox::~CheckBox()
 	{
-		delete pKeyCheck;
 		if (pCBHandler) pCBHandler->DeRef();
 	}
 

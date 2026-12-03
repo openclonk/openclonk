@@ -2981,16 +2981,12 @@ C4NetIOUDP::Packet::Packet()
 
 C4NetIOUDP::Packet::Packet(C4NetIOPacket &&rnData, nr_t inNr)
 		: iNr(inNr),
-		Data(rnData),
-		pFragmentGot(nullptr)
+		Data(rnData)
 {
 
 }
 
-C4NetIOUDP::Packet::~Packet()
-{
-	delete [] pFragmentGot; pFragmentGot = nullptr;
-}
+C4NetIOUDP::Packet::~Packet() = default;
 
 // implementation
 
@@ -3051,7 +3047,7 @@ bool C4NetIOUDP::Packet::AddFragment(const C4NetIOPacket &Packet, const C4NetIO:
 		Data.New(pHdr->Size); Data.SetAddr(addr);
 		// fragmented? create fragment list
 		if (FragmentCnt() > 1)
-			memset(pFragmentGot = new bool [FragmentCnt()], false, FragmentCnt());
+			pFragmentGot = std::make_unique<bool[]>(FragmentCnt());
 		// check header
 		if (pHdr->Nr < iNr || pHdr->Nr >= iNr + FragmentCnt()) { Data.Clear(); return false; }
 	}
@@ -4031,8 +4027,7 @@ C4NetIOMan::~C4NetIOMan()
 
 void C4NetIOMan::Clear()
 {
-	delete[] ppNetIO; ppNetIO = nullptr;
-	iNetIOCnt = iNetIOCapacity = 0;
+	ppNetIO.clear();
 	StdSchedulerThread::Clear();
 }
 
@@ -4042,9 +4037,7 @@ void C4NetIOMan::AddIO(C4NetIO *pNetIO, bool fSetCallback)
 	if (fSetCallback)
 		pNetIO->SetCallback(this);
 	// Add to i/o list
-	if (iNetIOCnt + 1 > iNetIOCapacity)
-		EnlargeIO(1);
-	ppNetIO[iNetIOCnt++] = pNetIO;
+	ppNetIO.push_back(pNetIO);
 	// Register with scheduler
 	Add(pNetIO);
 }
@@ -4052,33 +4045,16 @@ void C4NetIOMan::AddIO(C4NetIO *pNetIO, bool fSetCallback)
 void C4NetIOMan::RemoveIO(C4NetIO *pNetIO)
 {
 	// Search
-	int i;
-	for (i = 0; i < iNetIOCnt; i++)
-		if (ppNetIO[i] == pNetIO)
-			break;
+	auto it = std::find(ppNetIO.begin(), ppNetIO.end(), pNetIO);
 	// Not found?
-	if (i >= iNetIOCnt) return;
+	if (it == ppNetIO.end()) return;
 	// Remove
-	for (i++; i < iNetIOCnt; i++)
-		ppNetIO[i-1] = ppNetIO[i];
-	iNetIOCnt--;
+	ppNetIO.erase(it);
 }
 
 void C4NetIOMan::OnError(StdSchedulerProc *pProc)
 {
-	for (int i = 0; i < iNetIOCnt; i++)
+	for (size_t i = 0; i < ppNetIO.size(); i++)
 		if (pProc == ppNetIO[i])
 			OnError(ppNetIO[i]->GetError(), ppNetIO[i]);
-}
-
-void C4NetIOMan::EnlargeIO(int iBy)
-{
-	iNetIOCapacity += iBy;
-	// Realloc
-	C4NetIO **ppnNetIO = new C4NetIO *[iNetIOCapacity];
-	// Set data
-	for (int i = 0; i < iNetIOCnt; i++)
-		ppnNetIO[i] = ppNetIO[i];
-	delete[] ppNetIO;
-	ppNetIO = ppnNetIO;
 }

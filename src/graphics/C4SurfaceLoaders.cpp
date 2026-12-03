@@ -147,14 +147,14 @@ bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
 {
 	// create mem block
 	int iSize=hGroup.AccessedEntrySize();
-	BYTE *pData=new BYTE[iSize];
+	std::unique_ptr<BYTE[]> pData(new BYTE[iSize]);
 	// load file into mem
-	hGroup.Read((void *) pData, iSize);
+	hGroup.Read((void *) pData.get(), iSize);
 	// load as png file
 	CPNGFile png;
-	bool fSuccess=png.Load(pData, iSize);
+	bool fSuccess=png.Load(pData.get(), iSize);
 	// free data
-	delete [] pData;
+	pData.reset();
 	// abort if loading wasn't successful
 	if (!fSuccess) return false;
 	// create surface(s) - do not create an 8bit-buffer!

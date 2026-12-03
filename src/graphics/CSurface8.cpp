@@ -27,16 +27,12 @@ CSurface8::CSurface8()
 {
 	Wdt=Hgt=Pitch=0;
 	ClipX=ClipY=ClipX2=ClipY2=0;
-	Bits=nullptr;
-	pPal=nullptr;
 }
 
 CSurface8::CSurface8(int iWdt, int iHgt)
 {
 	Wdt=Hgt=Pitch=0;
 	ClipX=ClipY=ClipX2=ClipY2=0;
-	Bits=nullptr;
-	pPal=nullptr;
 	Create(iWdt, iHgt);
 }
 
@@ -48,10 +44,9 @@ CSurface8::~CSurface8()
 void CSurface8::Clear()
 {
 	// clear bitmap-copy
-	delete [] Bits; Bits=nullptr;
+	Bits.reset();
 	// clear pal
-	delete pPal;
-	pPal=nullptr;
+	pPal.reset();
 }
 
 void CSurface8::Box(int iX, int iY, int iX2, int iY2, int iCol)
@@ -83,13 +78,11 @@ bool CSurface8::Create(int iWdt, int iHgt)
 	Wdt=iWdt; Hgt=iHgt;
 
 	// create pal
-	pPal = new CStdPalette;
-	if (!pPal) return false;
+	pPal = std::make_unique<CStdPalette>();
 	memset(pPal->Colors, 0, sizeof(pPal->Colors));
 
-	Bits=new BYTE[Wdt*Hgt];
-	if (!Bits) return false;
-	memset(Bits, 0, Wdt*Hgt);
+	Bits.reset(new BYTE[Wdt*Hgt]);
+	memset(Bits.get(), 0, Wdt*Hgt);
 	Pitch=Wdt;
 	// update clipping
 	NoClip();
@@ -131,13 +124,13 @@ bool CSurface8::Read(CStdStream &hGroup)
 
 	// create line buffer
 	int iBufSize=DWordAligned(BitmapInfo.Info.biWidth*BitmapInfo.Info.biBitCount/8);
-	BYTE *pBuf = new BYTE[iBufSize];
+	auto pBuf = std::make_unique<BYTE[]>(iBufSize);
 	// Read lines
 	for (lcnt=Hgt-1; lcnt>=0; lcnt--)
 	{
-		if (!hGroup.Read(pBuf, iBufSize))
-			{ Clear(); delete [] pBuf; return false; }
-		BYTE *pPix=pBuf;
+		if (!hGroup.Read(pBuf.get(), iBufSize))
+			{ Clear(); return false; }
+		BYTE *pPix=pBuf.get();
 		for (int x=0; x<BitmapInfo.Info.biWidth; ++x)
 			switch (BitmapInfo.Info.biBitCount)
 			{
@@ -149,8 +142,6 @@ bool CSurface8::Read(CStdStream &hGroup)
 				break;
 			}
 	}
-	// free buffer again
-	delete [] pBuf;
 
 	return true;
 }
@@ -158,7 +149,7 @@ bool CSurface8::Read(CStdStream &hGroup)
 bool CSurface8::Save(const char *szFilename, CStdPalette *bpPalette)
 {
 	C4BMP256Info BitmapInfo;
-	BitmapInfo.Set(Wdt,Hgt, bpPalette ? bpPalette : pPal);
+	BitmapInfo.Set(Wdt,Hgt, bpPalette ? bpPalette : pPal.get());
 
 	// Create file & write info
 	CStdFile hFile;
@@ -172,7 +163,7 @@ bool CSurface8::Save(const char *szFilename, CStdPalette *bpPalette)
 	const int iEmpty = DWordAligned(Wdt)-Wdt;
 	for (int cnt=Hgt-1; cnt>=0; cnt--)
 	{
-		if (!hFile.Write(Bits+(Pitch*cnt),Wdt))
+		if (!hFile.Write(Bits.get()+(Pitch*cnt),Wdt))
 			{ return false; }
 		if (iEmpty)
 			if (!hFile.Write(bpEmpty,iEmpty))
@@ -244,12 +235,12 @@ void CSurface8::SetBuffer(BYTE *pbyToBuf, int Wdt, int Hgt, int Pitch)
 	this->Wdt=Wdt;
 	this->Hgt=Hgt;
 	this->Pitch=Pitch;
-	this->Bits = pbyToBuf;
+	this->Bits.reset(pbyToBuf);
 	NoClip();
 }
 
 void CSurface8::ReleaseBuffer()
 {
-	this->Bits = nullptr;
+	this->Bits.release();
 	Clear();
 }

@@ -98,13 +98,8 @@ void C4MapFolderData::Clear()
 	rcScenInfoArea.Set(0,0,0,0);
 	MinResX=MinResY=0;
 	fUseFullscreenMap=false;
-	int i;
-	for (i=0; i<iScenCount; ++i) delete ppScenList[i];
-	iScenCount=0;
-	delete [] ppScenList; ppScenList=nullptr;
-	for (i=0; i<iAccessGfxCount; ++i) delete ppAccessGfxList[i];
-	iAccessGfxCount=0;
-	delete [] ppAccessGfxList; ppAccessGfxList=nullptr;
+	ppScenList.clear();
+	ppAccessGfxList.clear();
 	pMainDlg = nullptr;
 }
 
@@ -129,11 +124,10 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 		DebugLogF(R"(C4MapFolderData::Load(%s): Could not load background graphic "%s")", hGroup.GetName(), C4CFN_MapFolderBG);
 		return false;
 	}
-	int i;
-	for (i=0; i<iScenCount; ++i)
+	for (const auto &pScenOwned : ppScenList)
 	{
 		// init scenario entry stuff
-		Scenario *pScen = ppScenList[i];
+		Scenario *pScen = pScenOwned.get();
 		pScen->pScenEntry = pScenLoaderFolder->FindEntryByName(pScen->sFilename.c_str());
 		pScen->pBtn = nullptr;
 		ReplaceAll(pScen->sTitle, "TITLE", pScen->pScenEntry ? pScen->pScenEntry->GetName().c_str() : "<c ff0000>ERROR</c>" /* scenario not loaded; title cannot be referenced */);
@@ -167,9 +161,9 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 				return false;
 			}
 	}
-	for (i=0; i<iAccessGfxCount; ++i)
+	for (const auto &pGfxOwned : ppAccessGfxList)
 	{
-		AccessGfx *pGfx= ppAccessGfxList[i];
+		AccessGfx *pGfx= pGfxOwned.get();
 		if (!pGfx->sOverlayImage.empty()) if (!pGfx->fctOverlay.Load(hGroup, pGfx->sOverlayImage.c_str(), C4FCT_Full, C4FCT_Full, false, 0))
 			{
 				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load graphic "%s")", hGroup.GetName(), pGfx->sOverlayImage.c_str());
@@ -189,44 +183,28 @@ void C4MapFolderData::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt( MinResY,        "MinResY",    0));
 	pComp->Value(mkNamingAdapt( fUseFullscreenMap,"FullscreenBG",    false));
 	// compile scenario list
-	int32_t iOldScenCount = iScenCount;
+	int32_t iScenCount = ppScenList.size();
 	pComp->Value(mkNamingCountAdapt(iScenCount,  "Scenario"));
 	if (pComp->isDeserializer())
 	{
-		while (iOldScenCount--) delete ppScenList[iOldScenCount];
-		delete [] ppScenList;
-		if (iScenCount)
-		{
-			ppScenList = new Scenario *[iScenCount];
-			memset(ppScenList, 0, sizeof(Scenario *)*iScenCount);
-		}
-		else
-			ppScenList = nullptr;
+		ppScenList.clear();
+		ppScenList.resize(iScenCount);
 	}
 	if (iScenCount)
 	{
-		mkPtrAdaptNoNull(*ppScenList);
-		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppScenList, iScenCount, mkPtrAdaptNoNull<Scenario>), "Scenario"));
+		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppScenList.data(), iScenCount, mkUniquePtrAdaptNoNull<Scenario>), "Scenario"));
 	}
 	// compile access gfx list
-	int32_t iOldAccesGfxCount = iAccessGfxCount;
+	int32_t iAccessGfxCount = ppAccessGfxList.size();
 	pComp->Value(mkNamingCountAdapt(iAccessGfxCount,  "AccessGfx"));
 	if (pComp->isDeserializer())
 	{
-		while (iOldAccesGfxCount--) delete ppAccessGfxList[iOldAccesGfxCount];
-		delete [] ppAccessGfxList;
-		if (iAccessGfxCount)
-		{
-			ppAccessGfxList = new AccessGfx *[iAccessGfxCount];
-			memset(ppAccessGfxList, 0, sizeof(AccessGfx *)*iAccessGfxCount);
-		}
-		else
-			ppAccessGfxList = nullptr;
+		ppAccessGfxList.clear();
+		ppAccessGfxList.resize(iAccessGfxCount);
 	}
 	if (iAccessGfxCount)
 	{
-		mkPtrAdaptNoNull(*ppAccessGfxList);
-		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppAccessGfxList, iAccessGfxCount, mkPtrAdaptNoNull<AccessGfx>), "AccessGfx"));
+		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppAccessGfxList.data(), iAccessGfxCount, mkUniquePtrAdaptNoNull<AccessGfx>), "AccessGfx"));
 	}
 }
 
@@ -281,10 +259,9 @@ void C4MapFolderData::ConvertFacet2ScreenCoord(C4Rect &rcMapArea, bool fAspect)
 	rcScenInfoArea.x = (int32_t) rcfScenInfoArea.left; rcScenInfoArea.y = (int32_t) rcfScenInfoArea.top;
 	rcScenInfoArea.Wdt = (int32_t) (rcfScenInfoArea.right - rcfScenInfoArea.left);
 	rcScenInfoArea.Hgt = (int32_t) (rcfScenInfoArea.bottom - rcfScenInfoArea.top);
-	int i;
-	for (i=0; i<iScenCount; ++i)
+	for (const auto &pScenOwned : ppScenList)
 	{
-		Scenario *pScen = ppScenList[i];
+		Scenario *pScen = pScenOwned.get();
 		ConvertFacet2ScreenCoord(pScen->rcOverlayPos, &(pScen->rcfOverlayPos), fBGZoomX, fBGZoomY, iOffX, iOffY);
 		// title sizes
 		ConvertFacet2ScreenCoord(&(pScen->iTitleFontSize), fBGZoomY, 0);
@@ -292,7 +269,7 @@ void C4MapFolderData::ConvertFacet2ScreenCoord(C4Rect &rcMapArea, bool fAspect)
 		ConvertFacet2ScreenCoord(&(pScen->iTitleOffX), fBGZoomX, 0);
 		ConvertFacet2ScreenCoord(&(pScen->iTitleOffY), fBGZoomY, 0);
 	}
-	for (i=0; i<iAccessGfxCount; ++i) ConvertFacet2ScreenCoord(ppAccessGfxList[i]->rcOverlayPos, &(ppAccessGfxList[i]->rcfOverlayPos), fBGZoomX, fBGZoomY, iOffX, iOffY);
+	for (const auto &pGfx : ppAccessGfxList) ConvertFacet2ScreenCoord(pGfx->rcOverlayPos, &(pGfx->rcfOverlayPos), fBGZoomX, fBGZoomY, iOffX, iOffY);
 	// done
 	fCoordinatesAdjusted = true;
 }
@@ -323,10 +300,9 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 		pMainDlg->SetBackground(&fctBackgroundPicture);
 	}
 	// create mission access overlays
-	int i;
-	for (i=0; i<iAccessGfxCount; ++i)
+	for (const auto &pGfxOwned : ppAccessGfxList)
 	{
-		AccessGfx *pGfx = ppAccessGfxList[i];
+		AccessGfx *pGfx = pGfxOwned.get();
 		const char *szPassword = pGfx->sPassword.c_str();
 		if (!*szPassword || IsModule(Config.General.MissionAccess, szPassword))
 		{
@@ -336,9 +312,9 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 	}
 	// create buttons for scenarios
 	C4GUI::Button *pBtnFirst = nullptr;
-	for (i=0; i<iScenCount; ++i)
+	for (const auto &pScenOwned : ppScenList)
 	{
-		Scenario *pScen = ppScenList[i];
+		Scenario *pScen = pScenOwned.get();
 		if (pScen->pScenEntry && !pScen->pScenEntry->HasMissionAccess())
 		{
 			// no access to this scenario: Do not create a button at all; not even base image. The scenario is "invisible".
@@ -347,7 +323,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 		{
 			C4GUI::CallbackButtonEx<C4StartupScenSelDlg, C4GUI::FacetButton> *pBtn = new C4GUI::CallbackButtonEx<C4StartupScenSelDlg, C4GUI::FacetButton>
 			(pScen->fctBase, pScen->fctOverlay, pScen->rcfOverlayPos, 0, pMainDlg, &C4StartupScenSelDlg::OnButtonScenario);
-			ppScenList[i]->pBtn = pBtn;
+			pScen->pBtn = pBtn;
 			if (pScen->pScenEntry)
 				pBtn->SetToolTip(FormatString(LoadResStr("IDS_MSG_MAP_STARTSCEN"), pScen->pScenEntry->GetName().c_str()).c_str());
 			if (!pScen->sTitle.empty())
@@ -378,13 +354,13 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 void C4MapFolderData::OnButtonScenario(C4GUI::Control *pEl)
 {
 	// get associated scenario entry
-	int i;
-	for (i=0; i<iScenCount; ++i)
-		if (pEl == ppScenList[i]->pBtn)
-			break;
-	if (i == iScenCount) return;
-	// select the associated entry
-	pSelectedEntry = ppScenList[i]->pScenEntry;
+	for (const auto &pScen : ppScenList)
+		if (pEl == pScen->pBtn)
+		{
+			// select the associated entry
+			pSelectedEntry = pScen->pScenEntry;
+			return;
+		}
 }
 
 void C4MapFolderData::ResetSelection()
@@ -533,7 +509,7 @@ bool DirContainsScenarios(const char *szDir)
 		return false;
 	}
 	// create iterator on free store to avoid stack overflow with deeply recursed folders
-	DirectoryIterator *pIter = new DirectoryIterator(szDir);
+	auto pIter = std::make_unique<DirectoryIterator>(szDir);
 	const char *szChildFilename;
 	for (; (szChildFilename = **pIter); ++*pIter)
 	{
@@ -544,7 +520,7 @@ bool DirContainsScenarios(const char *szDir)
 			if (DirContainsScenarios(szChildFilename))
 				break;
 	}
-	delete pIter;
+	pIter.reset();
 	// return true if loop was broken, in which case a matching entry was found
 	return !!szChildFilename;
 }
@@ -853,7 +829,7 @@ const char *C4ScenarioListLoader::Scenario::GetOpenTooltip()
 
 C4ScenarioListLoader::Folder::~Folder()
 {
-	if (pMapData) delete pMapData;
+	pMapData.reset();
 	ClearChildren();
 }
 
@@ -911,13 +887,13 @@ void C4ScenarioListLoader::Folder::Sort()
 	// use C-Library-QSort on a buffer of entry pointers; then re-link list
 	if (!pFirst) return;
 	uint32_t iCount,i;
-	Entry **ppEntries = new Entry *[i = iCount = GetEntryCount()], **ppI, *pI=pFirst, **ppIThis;
-	for (ppI = ppEntries; i--; pI = pI->pNext) *ppI++ = pI;
-	qsort(ppEntries, iCount, sizeof(Entry *), &EntrySortFunc);
+	std::vector<Entry *> ppEntries(i = iCount = GetEntryCount());
+	Entry **ppI, *pI=pFirst, **ppIThis;
+	for (ppI = ppEntries.data(); i--; pI = pI->pNext) *ppI++ = pI;
+	qsort(ppEntries.data(), iCount, sizeof(Entry *), &EntrySortFunc);
 	ppIThis = &pFirst;
-	for (ppI = ppEntries; iCount--; ppIThis = &((*ppIThis)->pNext)) *ppIThis = *ppI++;
+	for (ppI = ppEntries.data(); iCount--; ppIThis = &((*ppIThis)->pNext)) *ppIThis = *ppI++;
 	*ppIThis = nullptr;
-	delete [] ppEntries;
 }
 
 void C4ScenarioListLoader::Folder::ClearChildren()
@@ -950,7 +926,7 @@ bool C4ScenarioListLoader::Folder::LoadContents(C4ScenarioListLoader *pLoader, C
 	// contents already loaded?
 	if (fContentsLoaded && !fReload) return true;
 	// clear previous
-	if (pMapData) { delete pMapData; pMapData = nullptr; }
+	pMapData.reset();
 	// if filename is not given, assume it's been loaded in this entry
 	if (!psFilename) psFilename = &this->sFilename; else this->sFilename = *psFilename;
 	// nothing loaded: Load now
@@ -1077,12 +1053,11 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 	// load map folder data
 	if (Group.FindEntry(C4CFN_MapFolderData))
 	{
-		pMapData = new C4MapFolderData();
+		pMapData = std::make_unique<C4MapFolderData>();
 		if (!pMapData->Load(Group, this))
 		{
 			// load error :(
-			delete pMapData;
-			pMapData = nullptr;
+			pMapData.reset();
 		}
 	}
 	// done, success
@@ -1175,15 +1150,12 @@ void C4ScenarioListLoader::RegularFolder::Merge(const char *szPath)
 // ------------------------------------
 // C4ScenarioListLoader
 
-C4ScenarioListLoader::C4ScenarioListLoader(const C4ScenarioParameters &Achievements) : Achievements(Achievements), pRootFolder(nullptr), pCurrFolder(nullptr),
+C4ScenarioListLoader::C4ScenarioListLoader(const C4ScenarioParameters &Achievements) : Achievements(Achievements), pCurrFolder(nullptr),
 		iLoading(0), iProgress(0), iMaxProgress(0), fAbortThis(false), fAbortPrevious(false)
 {
 }
 
-C4ScenarioListLoader::~C4ScenarioListLoader()
-{
-	if (pRootFolder) delete pRootFolder;
-}
+C4ScenarioListLoader::~C4ScenarioListLoader() = default;
 
 bool C4ScenarioListLoader::BeginActivity(bool fAbortPrevious)
 {
@@ -1239,8 +1211,9 @@ bool C4ScenarioListLoader::Load(const std::string &sRootFolder)
 {
 	// (unthreaded) loading of all entries in root folder
 	if (!BeginActivity(true)) return false;
-	if (pRootFolder) { delete pRootFolder; pRootFolder = nullptr; }
-	pCurrFolder = pRootFolder = new RegularFolder(this, nullptr);
+	pRootFolder.reset();
+	pRootFolder = std::make_unique<RegularFolder>(this, nullptr);
+	pCurrFolder = pRootFolder.get();
 	// Load regular game data if no explicit path specified
 	if(sRootFolder.empty())
 
@@ -1279,7 +1252,7 @@ bool C4ScenarioListLoader::FolderBack()
 	// call safety
 	if (!pRootFolder || !pCurrFolder) return false;
 	// already in root: Can't go up
-	if (pCurrFolder == pRootFolder) return false;
+	if (pCurrFolder == pRootFolder.get()) return false;
 	// otherwise, up one level
 	return Load(pCurrFolder->GetParent(), false);
 }
@@ -1414,7 +1387,7 @@ C4GUI::RenameEdit::RenameResult C4StartupScenSelDlg::ScenListItem::DoRenaming(Re
 // ------------------------------------------------
 // --- C4StartupScenSelDlg
 
-C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResStrNoAmp(fNetwork ? "IDS_DLG_NETSTART" : "IDS_DLG_STARTGAME")), pScenLoader(nullptr), pMapData(nullptr), pfctBackground(nullptr), fIsInitialLoading(false), fStartNetworkGame(fNetwork), pRenameEdit(nullptr)
+C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResStrNoAmp(fNetwork ? "IDS_DLG_NETSTART" : "IDS_DLG_STARTGAME")), pMapData(nullptr), pfctBackground(nullptr), fIsInitialLoading(false), fStartNetworkGame(fNetwork), pRenameEdit(nullptr)
 {
 	// ctor
 	// assign singleton
@@ -1521,30 +1494,24 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	SetFocus(pScenSelList, false);
 
 	// key bindings
-	pKeyBack = new C4KeyBinding(C4KeyCodeEx(K_LEFT), "StartupScenSelFolderUp", KEYSCOPE_Gui,
+	pKeyBack = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_LEFT), "StartupScenSelFolderUp", KEYSCOPE_Gui,
 	                            new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyBack), C4CustomKey::PRIO_CtrlOverride);
-	pKeyRefresh = new C4KeyBinding(C4KeyCodeEx(K_F5), "StartupScenSelReload", KEYSCOPE_Gui,
+	pKeyRefresh = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F5), "StartupScenSelReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
-	pKeyForward = new C4KeyBinding(C4KeyCodeEx(K_RIGHT), "StartupScenSelNext", KEYSCOPE_Gui,
+	pKeyForward = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_RIGHT), "StartupScenSelNext", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyForward), C4CustomKey::PRIO_CtrlOverride);
-	pKeyRename = new C4KeyBinding(C4KeyCodeEx(K_F2), "StartupScenSelRename", KEYSCOPE_Gui,
+	pKeyRename = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F2), "StartupScenSelRename", KEYSCOPE_Gui,
 	                              new C4GUI::ControlKeyDlgCB<C4StartupScenSelDlg>(pScenSelList, *this, &C4StartupScenSelDlg::KeyRename), C4CustomKey::PRIO_CtrlOverride);
-	pKeyDelete = new C4KeyBinding(C4KeyCodeEx(K_DELETE), "StartupScenSelDelete", KEYSCOPE_Gui,
+	pKeyDelete = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DELETE), "StartupScenSelDelete", KEYSCOPE_Gui,
 	                              new C4GUI::ControlKeyDlgCB<C4StartupScenSelDlg>(pScenSelList, *this, &C4StartupScenSelDlg::KeyDelete), C4CustomKey::PRIO_CtrlOverride);
-	pKeyCheat = new C4KeyBinding(C4KeyCodeEx(K_M, KEYS_Control), "StartupScenSelCheat", KEYSCOPE_Gui,
+	pKeyCheat = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_M, KEYS_Control), "StartupScenSelCheat", KEYSCOPE_Gui,
 	                             new C4GUI::ControlKeyDlgCB<C4StartupScenSelDlg>(pScenSelList, *this, &C4StartupScenSelDlg::KeyCheat), C4CustomKey::PRIO_CtrlOverride);
 }
 
 C4StartupScenSelDlg::~C4StartupScenSelDlg()
 {
-	if (pScenLoader) delete pScenLoader;
+	pScenLoader.reset();
 	if (this == pInstance) pInstance = nullptr;
-	delete pKeyCheat;
-	delete pKeyDelete;
-	delete pKeyRename;
-	delete pKeyForward;
-	delete pKeyRefresh;
-	delete pKeyBack;
 }
 
 void C4StartupScenSelDlg::DrawElement(C4TargetFacet &cgo)
@@ -1561,7 +1528,7 @@ void C4StartupScenSelDlg::OnShown()
 	UpdateAchievements();
 	// init file list
 	fIsInitialLoading = true;
-	if (!pScenLoader) pScenLoader = new C4ScenarioListLoader(Achievements);
+	if (!pScenLoader) pScenLoader = std::make_unique<C4ScenarioListLoader>(Achievements);
 	pScenLoader->Load(std::string());
 	UpdateList();
 	UpdateSelection();
@@ -1576,8 +1543,7 @@ void C4StartupScenSelDlg::OnClosed(bool fOK)
 	// clear laoded scenarios
 	if (pScenLoader)
 	{
-		delete pScenLoader;
-		pScenLoader = nullptr;
+		pScenLoader.reset();
 		UpdateList(); // must clear scenario list, because it points to deleted stuff
 		UpdateSelection(); // must clear picture facet of selection!
 	}

@@ -39,35 +39,35 @@ namespace C4GUI
 		// calc column count
 		UpdateColumnCount();
 		// create key bindings
-		pKeyContext = new C4KeyBinding(C4KeyCodeEx(K_MENU), "GUIListBoxContext", KEYSCOPE_Gui,
+		pKeyContext = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_MENU), "GUIListBoxContext", KEYSCOPE_Gui,
 		                               new ControlKeyCB<ListBox>(*this, &ListBox::KeyContext), C4CustomKey::PRIO_Ctrl);
 		C4CustomKey::CodeList keys;
 		keys.emplace_back(K_UP);
 		if (Config.Controls.GamepadGuiControl) ControllerKeys::Up(keys);
-		pKeyUp = new C4KeyBinding(keys, "GUIListBoxUp", KEYSCOPE_Gui,
+		pKeyUp = std::make_unique<C4KeyBinding>(keys, "GUIListBoxUp", KEYSCOPE_Gui,
 		                          new ControlKeyCB<ListBox>(*this, &ListBox::KeyUp), C4CustomKey::PRIO_Ctrl);
 		keys.clear();
 		keys.emplace_back(K_DOWN);
 		if (Config.Controls.GamepadGuiControl) ControllerKeys::Down(keys);
-		pKeyDown = new C4KeyBinding(keys, "GUIListBoxDown", KEYSCOPE_Gui,
+		pKeyDown = std::make_unique<C4KeyBinding>(keys, "GUIListBoxDown", KEYSCOPE_Gui,
 		                            new ControlKeyCB<ListBox>(*this, &ListBox::KeyDown), C4CustomKey::PRIO_Ctrl);
 		keys.clear();
 		keys.emplace_back(K_LEFT);
 		if (Config.Controls.GamepadGuiControl) ControllerKeys::Left(keys);
-		pKeyLeft = new C4KeyBinding(keys, "GUIListBoxLeft", KEYSCOPE_Gui,
+		pKeyLeft = std::make_unique<C4KeyBinding>(keys, "GUIListBoxLeft", KEYSCOPE_Gui,
 		                            new ControlKeyCB<ListBox>(*this, &ListBox::KeyLeft), C4CustomKey::PRIO_Ctrl);
 		keys.clear();
 		keys.emplace_back(K_RIGHT);
 		if (Config.Controls.GamepadGuiControl) ControllerKeys::Right(keys);
-		pKeyRight = new C4KeyBinding(keys, "GUIListBoxRight", KEYSCOPE_Gui,
+		pKeyRight = std::make_unique<C4KeyBinding>(keys, "GUIListBoxRight", KEYSCOPE_Gui,
 		                             new ControlKeyCB<ListBox>(*this, &ListBox::KeyRight), C4CustomKey::PRIO_Ctrl);
-		pKeyPageUp = new C4KeyBinding(C4KeyCodeEx(K_PAGEUP), "GUIListBoxPageUp", KEYSCOPE_Gui,
+		pKeyPageUp = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_PAGEUP), "GUIListBoxPageUp", KEYSCOPE_Gui,
 		                              new ControlKeyCB<ListBox>(*this, &ListBox::KeyPageUp), C4CustomKey::PRIO_Ctrl);
-		pKeyPageDown = new C4KeyBinding(C4KeyCodeEx(K_PAGEDOWN), "GUIListBoxPageDown", KEYSCOPE_Gui,
+		pKeyPageDown = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_PAGEDOWN), "GUIListBoxPageDown", KEYSCOPE_Gui,
 		                                new ControlKeyCB<ListBox>(*this, &ListBox::KeyPageDown), C4CustomKey::PRIO_Ctrl);
-		pKeyHome = new C4KeyBinding(C4KeyCodeEx(K_HOME), "GUIListBoxHome", KEYSCOPE_Gui,
+		pKeyHome = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_HOME), "GUIListBoxHome", KEYSCOPE_Gui,
 		                            new ControlKeyCB<ListBox>(*this, &ListBox::KeyHome), C4CustomKey::PRIO_Ctrl);
-		pKeyEnd = new C4KeyBinding(C4KeyCodeEx(K_END), "GUIListBoxEnd", KEYSCOPE_Gui,
+		pKeyEnd = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_END), "GUIListBoxEnd", KEYSCOPE_Gui,
 		                           new ControlKeyCB<ListBox>(*this, &ListBox::KeyEnd), C4CustomKey::PRIO_Ctrl);
 		// "activate" current item
 		keys.clear();
@@ -77,22 +77,12 @@ namespace C4GUI
 		{
 			ControllerKeys::Ok(keys);
 		}
-		pKeyActivate = new C4KeyBinding(keys, "GUIListActivate", KEYSCOPE_Gui,
+		pKeyActivate = std::make_unique<C4KeyBinding>(keys, "GUIListActivate", KEYSCOPE_Gui,
 		                                new ControlKeyCB<ListBox>(*this, &ListBox::KeyActivate), C4CustomKey::PRIO_Ctrl);
 	}
 
 	ListBox::~ListBox()
 	{
-		delete pKeyActivate;
-		delete pKeyEnd;
-		delete pKeyHome;
-		delete pKeyPageDown;
-		delete pKeyPageUp;
-		delete pKeyRight;
-		delete pKeyLeft;
-		delete pKeyDown;
-		delete pKeyUp;
-		delete pKeyContext;
 		if (pSelectionDblClickHandler) pSelectionDblClickHandler->DeRef();
 		if (pSelectionChangeHandler) pSelectionChangeHandler->DeRef();
 	}
@@ -639,22 +629,13 @@ namespace C4GUI
 		if (!pClientWindow) return;
 		int32_t iElemCount = pClientWindow->GetElementCount();
 		if (iElemCount <= 1) return;
-		Element **ppElements = new Element *[iElemCount];
-		try
-		{
-			int32_t i=0;
-			for (Element *pEl = pClientWindow->GetFirst(); pEl; pEl = pEl->GetNext())
-				ppElements[i++] = pEl;
-			std::sort(ppElements, ppElements+iElemCount, SortCompareElements(SortFunc, par));
-			for (i=0; i<iElemCount; ++i)
-				pClientWindow->ReaddElement(ppElements[i]);
-		}
-		catch (...)
-		{
-			delete [] ppElements;
-			throw;
-		}
-		delete [] ppElements;
+		std::vector<Element *> ppElements(iElemCount);
+		int32_t i=0;
+		for (Element *pEl = pClientWindow->GetFirst(); pEl; pEl = pEl->GetNext())
+			ppElements[i++] = pEl;
+		std::sort(ppElements.begin(), ppElements.end(), SortCompareElements(SortFunc, par));
+		for (i=0; i<iElemCount; ++i)
+			pClientWindow->ReaddElement(ppElements[i]);
 		UpdateElementPositions();
 	}
 

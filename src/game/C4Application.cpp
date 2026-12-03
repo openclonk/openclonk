@@ -55,7 +55,7 @@ C4Application::C4Application():
 C4Application::~C4Application()
 {
 	// clear gamepad
-	if (pGamePadControl) delete pGamePadControl;
+	pGamePadControl.reset();
 	// Close log
 	CloseLog();
 }
@@ -166,7 +166,8 @@ bool C4Application::DoInit(int argc, char * argv[])
 	}
 
 	// init timers (needs window)
-	Add(pGameTimer = new C4ApplicationGameTimer());
+	pGameTimer = std::make_unique<C4ApplicationGameTimer>();
+	Add(pGameTimer.get());
 	if (Unthrottled) SetGameTickDelay(0);
 
 	// Initialize OpenGL
@@ -181,7 +182,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 
 	// Initialize gamepad
 	if (!pGamePadControl && Config.General.GamepadEnabled)
-		pGamePadControl = new C4GamePadControl();
+		pGamePadControl = std::make_unique<C4GamePadControl>();
 
 	AppState = C4AS_PreInit;
 
@@ -558,7 +559,7 @@ bool C4Application::PreInit()
 	if (!isEditor)
 		if (Config.Graphics.ShowStartupMessages || Game.NetworkActive)
 		{
-			C4Facet cgo; cgo.Set(FullScreen.pSurface,0,0,C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
+			C4Facet cgo; cgo.Set(FullScreen.pSurface.get(),0,0,C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
 			GraphicsSystem.MessageBoard->Init(cgo,true);
 		}
 
@@ -619,8 +620,8 @@ void C4Application::Clear()
 	// stop timer
 	if (pGameTimer)
 	{
-		Remove(pGameTimer);
-		delete pGameTimer; pGameTimer = nullptr;
+		Remove(pGameTimer.get());
+		pGameTimer.reset();
 	}
 	// quit irc
 	IRCClient.Close();
@@ -633,7 +634,7 @@ void C4Application::Clear()
 	Languages.Clear();
 	Languages.ClearLanguage();
 	// gamepad clear
-	if (pGamePadControl) { delete pGamePadControl; pGamePadControl=nullptr; }
+	pGamePadControl.reset();
 	// music system clear
 	MusicSystem.Clear();
 	SoundSystem.Clear();

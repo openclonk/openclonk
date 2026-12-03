@@ -42,14 +42,14 @@ class C4DefAdditionalResourcesLoader: public StdMeshMaterialLoader
 public:
 	C4DefAdditionalResourcesLoader(C4Group& hGroup): Group(hGroup) {}
 
-	C4Surface* LoadTexture(const char* filename) override
+	std::unique_ptr<C4Surface> LoadTexture(const char* filename) override
 	{
 		if (!Group.AccessEntry(filename)) return nullptr;
-		C4Surface* surface = new C4Surface;
+		auto surface = std::make_unique<C4Surface>();
 		// Suppress error message here, StdMeshMaterial loader
 		// will show one.
 		if (!surface->Read(Group, GetExtension(filename), C4SF_MipMap))
-			{ delete surface; surface = nullptr; }
+			return nullptr;
 		return surface;
 	}
 
@@ -307,7 +307,7 @@ void C4Def::Default()
 	pRankSymbols=nullptr;
 	fClonkNamesOwned = fRankNamesOwned = fRankSymbolsOwned = false;
 	iNumRankSymbols=1;
-	pSolidMask = nullptr;
+	pSolidMask.reset();
 }
 
 C4Def::~C4Def()
@@ -337,7 +337,7 @@ void C4Def::Clear()
 	pRankSymbols = nullptr;
 	
 	fClonkNamesOwned = fRankNamesOwned = fRankSymbolsOwned = false;
-	delete pSolidMask; pSolidMask = nullptr;
+	pSolidMask.reset();
 }
 
 bool C4Def::Load(C4Group &hGroup,
@@ -451,13 +451,10 @@ bool C4Def::LoadParticleDef(C4Group &hGroup)
 		// def loading not successful; abort after reading sounds
 		fSuccess = false;
 		// create new particle def
-		C4ParticleDef *pParticleDef = new C4ParticleDef();
-		// load it
-		if (!pParticleDef->Load(hGroup))
-		{
-			// not successful :( - destroy it again
-			delete pParticleDef;
-		}
+		auto pParticleDef = std::make_unique<C4ParticleDef>();
+		// load it; on success, the particle def list takes ownership
+		if (pParticleDef->Load(hGroup))
+			(void)pParticleDef.release();
 		// done
 	}
 	return fSuccess;
@@ -529,6 +526,9 @@ void C4Def::LoadScript(C4Group &hGroup, const char* szLanguage)
 	Script.Load(hGroup, C4CFN_Script, szLanguage, &StringTable);
 }
 
+// KNOWN BUG: the parameter pClonkNames shadows the member C4Def::pClonkNames.
+// The caller passes the member by value, so the loaded host is only stored in
+// the local copy: the member is never set and the new C4ComponentHost leaks.
 void C4Def::LoadClonkNames(C4Group &hGroup, C4ComponentHost* pClonkNames, const char* szLanguage)
 {
 	// clear any previous

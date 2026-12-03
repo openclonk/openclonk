@@ -74,7 +74,7 @@ bool C4Group_PackDirectoryTo(const char *filename, const char *to_filename);
 bool C4Group_PackDirectory(const char *filename);
 bool C4Group_UnpackDirectory(const char *filename);
 bool C4Group_ExplodeDirectory(const char *filename);
-bool C4Group_ReadFile(const char *filename, char **data, size_t *size);
+bool C4Group_ReadFile(const char *filename, StdBuf *data);
 // Get a segment of a separated list like SCopySegment, but without length limit,
 // or nothing if there are fewer segments. Segments may be empty.
 std::optional<std::string> C4Group_GetSegment(const char *list, int index, char separator);
@@ -180,15 +180,12 @@ public:
 	                     size_t *size = nullptr,
 						 std::string *filename = nullptr,
 	                     bool start_at_filename = false);
-	bool LoadEntry(const char *entry_name,
-			       char **buffer,
-	               size_t *size_info = nullptr,
-				   int zeros_to_append = 0);
 	bool LoadEntry(const char *entry_name, StdBuf * buffer);
 	bool LoadEntry(const std::string &name, StdBuf * buffer) { return LoadEntry(name.c_str(), buffer); }
-	// Contents of the entry, or nothing if it is missing, empty or unreadable
-	std::optional<std::string> LoadEntryString(const char *entry_name);
-	std::optional<std::string> LoadEntryString(const std::string &name) { return LoadEntryString(name.c_str()); }
+	// Contents of the entry, or nothing if it is missing or unreadable, or
+	// empty and allow_empty isn't set
+	std::optional<std::string> LoadEntryString(const char *entry_name, bool allow_empty = false);
+	std::optional<std::string> LoadEntryString(const std::string &name, bool allow_empty = false) { return LoadEntryString(name.c_str(), allow_empty); }
 	bool FindEntry(const char *wildcard,
 	               std::string *filename = nullptr,
 	               size_t *size = nullptr);

@@ -25,7 +25,7 @@ C4FoWRegion::C4FoWRegion(C4FoW *pFoW, C4Player *pPlayer)
 	, hFrameBufDraw(0), hFrameBufRead(0), hVBO(0), vaoid(0)
 #endif
 	, Region(0,0,0,0), OldRegion(0,0,0,0)
-	, pSurface(new C4Surface), pBackSurface(new C4Surface)
+	, pSurface(std::make_unique<C4Surface>()), pBackSurface(std::make_unique<C4Surface>())
 {
 	ViewportRegion.left = ViewportRegion.right = ViewportRegion.top = ViewportRegion.bottom = 0.0f;
 }
@@ -70,8 +70,8 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 		iHgt *= 2;
 
 		// Create the new surfaces
-		std::unique_ptr<C4Surface> pNewSurface(new C4Surface);
-		std::unique_ptr<C4Surface> pNewBackSurface(new C4Surface);
+		auto pNewSurface = std::make_unique<C4Surface>();
+		auto pNewBackSurface = std::make_unique<C4Surface>();
 		if (!pNewSurface->Create(iWdt, iHgt))
 			return false;
 		if (!pNewBackSurface->Create(iWdt, iHgt))

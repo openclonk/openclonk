@@ -304,8 +304,8 @@ namespace Ogre
 
 		void ChunkGeometryVertexData::ReadImpl(DataStream *stream)
 		{
-			data = new char[GetSize()];
-			stream->Read(data, GetSize());
+			data = std::make_unique<char[]>(GetSize());
+			stream->Read(data.get(), GetSize());
 		}
 	}
 

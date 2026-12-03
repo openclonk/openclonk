@@ -28,14 +28,13 @@
 
 C4Texture::C4Texture()
 {
-	Surface32=nullptr;
 	AvgColor = 0x00000000;
 	Next=nullptr;
 }
 
 C4Texture::~C4Texture()
 {
-	delete Surface32;
+	Surface32.reset();
 }
 
 C4TexMapEntry::C4TexMapEntry()
@@ -85,7 +84,7 @@ bool C4TexMapEntry::Init()
 	if (iOverlayType & C4MatOv_Exact) iZoom=1;
 	if (iOverlayType & C4MatOv_HugeZoom) iZoom=4;
 	// Create pattern
-	MatPattern.Set(sfcTexture->Surface32, iZoom);
+	MatPattern.Set(sfcTexture->Surface32.get(), iZoom);
 	return true;
 }
 
@@ -122,12 +121,13 @@ bool C4TextureMap::AddEntry(BYTE byIndex, const char *szMaterial, const char *sz
 	return true;
 }
 
-bool C4TextureMap::AddTexture(const char *szTexture, C4Surface * sfcSurface)
+bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurfaceOwned)
 {
 	C4Texture *pTexture;
 	if (!(pTexture=new C4Texture)) return false;
+	C4Surface *sfcSurface = sfcSurfaceOwned.get();
 	pTexture->Name = szTexture;
-	pTexture->Surface32=sfcSurface;
+	pTexture->Surface32=std::move(sfcSurfaceOwned);
 	pTexture->Next=FirstTexture;
 	FirstTexture=pTexture;
 
@@ -211,14 +211,13 @@ int32_t C4TextureMap::LoadMap(C4Group &hGroup, const char *szEntryName, bool *pO
 {
 	static std::regex line_terminator("\r?\n", static_cast<std::regex::flag_type>(std::regex_constants::optimize | std::regex_constants::ECMAScript));
 
-	char *bpMap;
-	size_t map_size;
 	int32_t iTextures = 0;
 	// Load text file into memory
-	if (!hGroup.LoadEntry(szEntryName,&bpMap,&map_size,1)) return 0;
+	std::optional<std::string> Map = hGroup.LoadEntryString(szEntryName, true);
+	if (!Map) return 0;
 
-	char *begin = bpMap;
-	char *end = begin + map_size;
+	const char *begin = Map->c_str();
+	const char *end = begin + Map->size();
 
 	size_t line = 1; // Counter for error messages
 	for (auto it = std::cregex_token_iterator(begin, end, line_terminator, -1); it != std::cregex_token_iterator(); ++it, ++line)
@@ -282,8 +281,7 @@ int32_t C4TextureMap::LoadMap(C4Group &hGroup, const char *szEntryName, bool *pO
 		}
 	}
 
-	// Delete buffer, return entry count
-	delete [] bpMap;
+	// Return entry count
 	fEntriesAdded=false;
 	return iTextures;
 }
@@ -327,11 +325,12 @@ bool C4TextureMap::SaveMap(C4Group &hGroup, const char *szEntryName)
 	}
 	// create new buffer allocated with new [], because C4Group takes ownership of it
 	size_t iBufSize = sTexMapFile.size();
-	BYTE *pBuf = new BYTE[iBufSize];
-	memcpy(pBuf, sTexMapFile.data(), iBufSize);
+	std::unique_ptr<BYTE[]> pBuf(new BYTE[iBufSize]);
+	memcpy(pBuf.get(), sTexMapFile.data(), iBufSize);
 	// add to group
-	bool fSuccess = !!hGroup.Add(szEntryName, pBuf, iBufSize, false, true);
-	if (!fSuccess) delete [] pBuf;
+	bool fSuccess = !!hGroup.Add(szEntryName, pBuf.get(), iBufSize, false, true);
+	// on success, the group owns the buffer
+	if (fSuccess) pBuf.release();
 	// done
 	return fSuccess;
 }
@@ -343,7 +342,6 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	if (OverloadFile) texnum+=LoadTextures(*OverloadFile);
 
 	std::string texname;
-	C4Surface *ctex;
 	size_t binlen;
 
 	hGroup.ResetSearch();
@@ -355,16 +353,11 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 		// skip shape textures for now. Will be added later after all base textures have been loaded
 		if (WildcardMatch("*" C4CFN_MaterialShapeFiles, texname.c_str())) continue;
 		// create surface
-		ctex = new C4Surface();
+		auto ctex = std::make_unique<C4Surface>();
 		if (ctex->Read(hGroup, GetExtension(texname.c_str()), C4SF_MipMap))
 		{
 			texname = std::string(TextUntil(texname, '.'));
-			if (AddTexture(texname.c_str(),ctex)) texnum++;
-			else delete ctex;
-		}
-		else
-		{
-			delete ctex;
+			if (AddTexture(texname.c_str(),std::move(ctex))) texnum++;
 		}
 	}
 
@@ -381,14 +374,14 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 			LogF("ERROR: Texture shape %s not loaded because associated texture (%s) not found or invalid.", hGroup.GetFullName().c_str(), texname4shape.c_str());
 			continue;
 		}
-		std::unique_ptr<C4TextureShape> shape(new C4TextureShape());
+		auto shape = std::make_unique<C4TextureShape>();
 		int32_t scaler_zoom = 4;
 		if (!shape->Load(hGroup, texname.c_str(), base_tex->Surface32->Wdt / scaler_zoom, base_tex->Surface32->Hgt / scaler_zoom))
 		{
 			LogF("Error loading texture shape %s.", hGroup.GetFullName().c_str());
 			continue;
 		}
-		base_tex->SetMaterialShape(shape.release());
+		base_tex->SetMaterialShape(std::move(shape));
 	}
 
 	return texnum;

@@ -236,7 +236,7 @@ void C4PropertyDelegateStringEditor::OpenLocalizationDialogue()
 			value = C4VPropList(value_proplist);
 		}
 		// Open dialogue on value
-		localization_dialogue.reset(new C4ConsoleQtLocalizeStringDlg(::Console.GetState()->window.get(), value));
+		localization_dialogue = std::make_unique<C4ConsoleQtLocalizeStringDlg>(::Console.GetState()->window.get(), value);
 		connect(localization_dialogue.get(), &C4ConsoleQtLocalizeStringDlg::accepted, this, [this]() {
 			// Usually, the proplist owned by localization_dialogue is the same as this->value
 			// However, it may have changed if there was an update call that modified the value while the dialogue was open
@@ -1144,7 +1144,7 @@ C4PropertyDelegateEnum::C4PropertyDelegateEnum(const C4PropertyDelegateFactory *
 QStandardItemModel *C4PropertyDelegateEnum::CreateOptionModel() const
 {
 	// Create a QStandardItemModel tree from all options and their groups
-	std::unique_ptr<QStandardItemModel> model(new QStandardItemModel());
+	auto model = std::make_unique<QStandardItemModel>();
 	model->setColumnCount(1);
 	int idx = 0;
 	for (const Option &opt : options)
@@ -2329,7 +2329,7 @@ void C4PropertyDelegateGraph::ConnectSignals(C4ConsoleQtShape *shape, const C4Pr
 	C4ConsoleQtGraph *shape_graph = static_cast<C4ConsoleQtGraph *>(shape);
 	connect(shape_graph, &C4ConsoleQtGraph::GraphEdit, this, [this, shape, property_path](C4ControlEditGraph::Action action, int32_t index, int32_t x, int32_t y) {
 		// Send graph editing via queue
-		::Control.DoInput(CID_EditGraph, new C4ControlEditGraph(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
+		::Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
 		// Also send update callback to root object
 		factory->GetPropertyModel()->DoOnUpdateCall(property_path, this);
 	});
@@ -2397,7 +2397,7 @@ C4PropertyDelegateFactory::C4PropertyDelegateFactory() : effect_delegate(this, n
 
 }
 
-C4PropertyDelegate *C4PropertyDelegateFactory::CreateDelegateByPropList(C4PropList *props) const
+std::unique_ptr<C4PropertyDelegate> C4PropertyDelegateFactory::CreateDelegateByPropList(C4PropList *props) const
 {
 	if (props)
 	{
@@ -2405,40 +2405,41 @@ C4PropertyDelegate *C4PropertyDelegateFactory::CreateDelegateByPropList(C4PropLi
 		if (str)
 		{
 			// create default base types
-			if (str->GetData() == "int") return new C4PropertyDelegateInt(this, props);
-			if (str->GetData() == "string") return new C4PropertyDelegateString(this, props);
-			if (str->GetData() == "array") return new C4PropertyDelegateArray(this, props);
-			if (str->GetData() == "proplist") return new C4PropertyDelegatePropList(this, props);
-			if (str->GetData() == "color") return new C4PropertyDelegateColor(this, props);
-			if (str->GetData() == "def") return new C4PropertyDelegateDef(this, props);
-			if (str->GetData() == "object") return new C4PropertyDelegateObject(this, props);
-			if (str->GetData() == "enum") return new C4PropertyDelegateEnum(this, props);
-			if (str->GetData() == "sound") return new C4PropertyDelegateSound(this, props);
-			if (str->GetData() == "bool") return new C4PropertyDelegateBool(this, props);
-			if (str->GetData() == "has_effect") return new C4PropertyDelegateHasEffect(this, props);
-			if (str->GetData() == "c4valueenum") return new C4PropertyDelegateC4ValueEnum(this, props);
-			if (str->GetData() == "rect") return new C4PropertyDelegateRect(this, props);
-			if (str->GetData() == "circle") return new C4PropertyDelegateCircle(this, props);
-			if (str->GetData() == "point") return new C4PropertyDelegatePoint(this, props);
-			if (str->GetData() == "graph") return new C4PropertyDelegateGraph(this, props);
-			if (str->GetData() == "polyline") return new C4PropertyDelegatePolyline(this, props);
-			if (str->GetData() == "polygon") return new C4PropertyDelegatePolygon(this, props);
-			if (str->GetData() == "any") return new C4PropertyDelegateC4ValueInput(this, props);
+			if (str->GetData() == "int") return std::make_unique<C4PropertyDelegateInt>(this, props);
+			if (str->GetData() == "string") return std::make_unique<C4PropertyDelegateString>(this, props);
+			if (str->GetData() == "array") return std::make_unique<C4PropertyDelegateArray>(this, props);
+			if (str->GetData() == "proplist") return std::make_unique<C4PropertyDelegatePropList>(this, props);
+			if (str->GetData() == "color") return std::make_unique<C4PropertyDelegateColor>(this, props);
+			if (str->GetData() == "def") return std::make_unique<C4PropertyDelegateDef>(this, props);
+			if (str->GetData() == "object") return std::make_unique<C4PropertyDelegateObject>(this, props);
+			if (str->GetData() == "enum") return std::make_unique<C4PropertyDelegateEnum>(this, props);
+			if (str->GetData() == "sound") return std::make_unique<C4PropertyDelegateSound>(this, props);
+			if (str->GetData() == "bool") return std::make_unique<C4PropertyDelegateBool>(this, props);
+			if (str->GetData() == "has_effect") return std::make_unique<C4PropertyDelegateHasEffect>(this, props);
+			if (str->GetData() == "c4valueenum") return std::make_unique<C4PropertyDelegateC4ValueEnum>(this, props);
+			if (str->GetData() == "rect") return std::make_unique<C4PropertyDelegateRect>(this, props);
+			if (str->GetData() == "circle") return std::make_unique<C4PropertyDelegateCircle>(this, props);
+			if (str->GetData() == "point") return std::make_unique<C4PropertyDelegatePoint>(this, props);
+			if (str->GetData() == "graph") return std::make_unique<C4PropertyDelegateGraph>(this, props);
+			if (str->GetData() == "polyline") return std::make_unique<C4PropertyDelegatePolyline>(this, props);
+			if (str->GetData() == "polygon") return std::make_unique<C4PropertyDelegatePolygon>(this, props);
+			if (str->GetData() == "any") return std::make_unique<C4PropertyDelegateC4ValueInput>(this, props);
 			// unknown type
 			LogF("Invalid delegate type: %s.", str->GetCStr());
 		}
 	}
 	// Default fallback
-	return new C4PropertyDelegateC4ValueInput(this, props);
+	return std::make_unique<C4PropertyDelegateC4ValueInput>(this, props);
 }
 
 C4PropertyDelegate *C4PropertyDelegateFactory::GetDelegateByValue(const C4Value &val) const
 {
 	auto iter = delegates.find(val.getPropList());
 	if (iter != delegates.end()) return iter->second.get();
-	C4PropertyDelegate *new_delegate = CreateDelegateByPropList(val.getPropList());
-	delegates.insert(std::make_pair(val.getPropList(), std::unique_ptr<C4PropertyDelegate>(new_delegate)));
-	return new_delegate;
+	std::unique_ptr<C4PropertyDelegate> new_delegate = CreateDelegateByPropList(val.getPropList());
+	C4PropertyDelegate *result = new_delegate.get();
+	delegates.insert(std::make_pair(val.getPropList(), std::move(new_delegate)));
+	return result;
 }
 
 C4PropertyDelegate *C4PropertyDelegateFactory::GetDelegateByIndex(const QModelIndex &index) const
@@ -2591,7 +2592,7 @@ void C4PropertyDelegateFactory::CopyToClipboard(const QModelIndex &index)
 	// Presence of the internal type shows that this is a copied property so it can be safely evaluate without sync problems
 	QClipboard *clipboard = QApplication::clipboard();
 	clipboard->clear();
-	std::unique_ptr<QMimeData> data(new QMimeData());
+	auto data = std::make_unique<QMimeData>();
 	data->setData(property_mime_type, QByteArray(data_str.c_str(), data_str.size() + 1)); // including the terminator
 	data->setText(data_str.c_str());
 	clipboard->setMimeData(data.release());
@@ -2793,9 +2794,10 @@ bool C4ConsoleQtPropListModel::AddPropertyGroup(C4PropList *add_proplist, int32_
 				if (!shape)
 				{
 					// New shape or shape type mismatch: Generate new shape at this path and put into the shape holder list
-					shape = ::Console.EditCursor.GetShapes()->CreateShape(base_object ? base_object : target_proplist->GetObject(), new_shape_delegate->GetCreationProps().getPropList(), v, new_shape_delegate);
+					std::unique_ptr<C4ConsoleQtShape> new_shape = ::Console.EditCursor.GetShapes()->CreateShape(base_object ? base_object : target_proplist->GetObject(), new_shape_delegate->GetCreationProps().getPropList(), v, new_shape_delegate);
+					shape = new_shape.get();
 					new_shape_delegate->ConnectSignals(shape, prop->shape_property_path);
-					prop->shape->Set(shape);
+					prop->shape->Set(std::move(new_shape));
 					prop->shape->SetLastValue(v);
 				}
 			}
@@ -3176,14 +3178,14 @@ void C4ConsoleQtPropListModel::DoOnUpdateCall(const C4PropertyPath &updated_path
 	const char *update_callback = delegate->GetUpdateCallback();
 	if (update_callback)
 	{
-		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).c_str(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).c_str(), 0, false));
 	}
 	// Do general object property update control
 	C4PropList *base_proplist = this->base_proplist.getPropList();
 	C4Value q;
 	if (base_proplist && base_proplist->GetProperty(P_EditorPropertyChanged, &q))
 	{
-		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
 	}
 }
 

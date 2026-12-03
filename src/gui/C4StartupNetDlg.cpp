@@ -29,7 +29,7 @@
 // ----------- C4StartupNetListEntry -----------------------------------------------------------------------
 
 C4StartupNetListEntry::C4StartupNetListEntry(C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBefore, C4StartupNetDlg *pNetDlg)
-		: pNetDlg(pNetDlg), pList(pForListBox), pRefClient(nullptr), pRef(nullptr), fError(false), eQueryType(NRQT_Unknown), iTimeout(0), iInfoIconCount(0), iSortOrder(0), fIsSmall(false), fIsCollapsed(false), fIsEnabled(true), fIsImportant(false)
+		: pNetDlg(pNetDlg), pList(pForListBox), fError(false), eQueryType(NRQT_Unknown), iTimeout(0), iInfoIconCount(0), iSortOrder(0), fIsSmall(false), fIsCollapsed(false), fIsEnabled(true), fIsImportant(false)
 {
 	// calc height
 	int32_t iLineHgt = ::GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
@@ -97,10 +97,10 @@ void C4StartupNetListEntry::ClearRef()
 	if (pRefClient)
 	{
 		C4InteractiveThread &Thread = Application.InteractiveThread;
-		Thread.RemoveProc(pRefClient);
-		delete pRefClient; pRefClient = nullptr;
+		Thread.RemoveProc(pRefClient.get());
+		pRefClient.reset();
 	}
-	if (pRef) { delete pRef; pRef = nullptr; }
+	pRef.reset();
 	eQueryType = NRQT_Unknown;
 	iTimeout = iRequestTimeout = 0;
 	fError = false;
@@ -136,7 +136,7 @@ void C4StartupNetListEntry::SetRefQuery(const char *szAddress, enum QueryType eQ
 	// init a new ref client to query
 	sRefClientAddress = szAddress ? szAddress : "";
 	this->eQueryType = eQueryType;
-	pRefClient = new C4Network2RefClient();
+	pRefClient = std::make_unique<C4Network2RefClient>();
 	if (!pRefClient->Init() || !pRefClient->SetServer(szAddress))
 	{
 		// should not happen
@@ -154,7 +154,7 @@ void C4StartupNetListEntry::SetRefQuery(const char *szAddress, enum QueryType eQ
 		iSortOrder = 100;
 	// register proc
 	C4InteractiveThread &Thread = Application.InteractiveThread;
-	Thread.AddProc(pRefClient);
+	Thread.AddProc(pRefClient.get());
 	// start querying!
 	QueryReferences();
 }
@@ -227,14 +227,14 @@ bool C4StartupNetListEntry::OnReference()
 	// Ref getting done!
 	pIcon->SetAnimated(false, 1);
 	// Get reference information from client
-	C4Network2Reference **ppNewRefs=nullptr; int32_t iNewRefCount;
-	if (!pRefClient->GetReferences(ppNewRefs, iNewRefCount))
+	std::vector<std::unique_ptr<C4Network2Reference>> NewRefs;
+	if (!pRefClient->GetReferences(NewRefs))
 	{
 		// References could be retrieved but not read
 		SetError(LoadResStr("IDS_NET_ERR_REFINVALID"), TT_RefReqWait);
-		delete [] ppNewRefs;
 		return true;
 	}
+	int32_t iNewRefCount = NewRefs.size();
 	if (!iNewRefCount)
 	{
 		// References retrieved but no game open: Inform user
@@ -247,14 +247,15 @@ bool C4StartupNetListEntry::OnReference()
 		C4StartupNetListEntry *pNewRefEntry = this; int iPlayerCount = 0;
 		for (int i = 0; i < iNewRefCount; i++)
 		{
-			pNewRefEntry = AddReference(ppNewRefs[i], pNewRefEntry->GetNextLower(ppNewRefs[i]->getSortOrder()));
-			iPlayerCount += ppNewRefs[i]->Parameters.PlayerInfos.GetActivePlayerCount(false);
+			// the list entry now owns the reference and keeps it alive
+			C4Network2Reference *pNewRef = NewRefs[i].get();
+			pNewRefEntry = AddReference(std::move(NewRefs[i]), pNewRefEntry->GetNextLower(pNewRef->getSortOrder()));
+			iPlayerCount += pNewRef->Parameters.PlayerInfos.GetActivePlayerCount(false);
 		}
 		// Count player
 		sInfoText[1] = FormatString(LoadResStr("IDS_NET_INFOGAMES"), (int) iNewRefCount, iPlayerCount);
 		UpdateText();
 	}
-	delete [] ppNewRefs;
 	// special masterserver handling
 	if (eQueryType == NRQT_Masterserver)
 	{
@@ -379,12 +380,12 @@ void C4StartupNetListEntry::AddStatusIcon(C4GUI::Icons eIcon, const char *szTool
 	++iInfoIconCount;
 }
 
-void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
+void C4StartupNetListEntry::SetReference(std::unique_ptr<C4Network2Reference> pNewRef)
 {
 	// safety: clear previous
 	ClearRef();
 	// set info
-	this->pRef = pRef;
+	pRef = std::move(pNewRef);
 	int32_t iIcon = pRef->getIcon();
 	if (!Inside<int32_t>(iIcon, 0, C4StartupScenSel_IconCount-1)) iIcon = C4StartupScenSel_DefaultIcon_Scenario;
 	pIcon->SetFacet(C4Startup::Get()->Graphics.fctScenSelIcons.GetPhase(iIcon));
@@ -493,7 +494,7 @@ void C4StartupNetListEntry::SetTimeout(TimeoutType eTimeout)
 	iTimeout = time(nullptr) + iTime;
 }
 
-C4StartupNetListEntry *C4StartupNetListEntry::AddReference(C4Network2Reference *pAddRef, C4GUI::Element *pInsertBefore)
+C4StartupNetListEntry *C4StartupNetListEntry::AddReference(std::unique_ptr<C4Network2Reference> pAddRef, C4GUI::Element *pInsertBefore)
 {
 	// check list whether the same reference has been added already
 	for (C4GUI::Element *pElem = pList->GetFirst(); pElem; pElem = pElem->GetNext())
@@ -503,18 +504,18 @@ C4StartupNetListEntry *C4StartupNetListEntry::AddReference(C4Network2Reference *
 		// * same host (checking for same name and nick)
 		// * at least one match in address and port
 		// * the incoming reference is newer than (or same as) the current one
-		if ( pEntry->IsSameHost(pAddRef)
-		     && pEntry->IsSameAddress(pAddRef)
+		if ( pEntry->IsSameHost(pAddRef.get())
+		     && pEntry->IsSameAddress(pAddRef.get())
 		     && (pEntry->GetReference()->getStartTime() <= pAddRef->getStartTime()) )
 		{
 			// update existing entry
-			pEntry->SetReference(pAddRef);
+			pEntry->SetReference(std::move(pAddRef));
 			return pEntry;
 		}
 	}
 	// no update - just add
 	C4StartupNetListEntry *pNewRefEntry = new C4StartupNetListEntry(pList, pInsertBefore, pNetDlg);
-	pNewRefEntry->SetReference(pAddRef);
+	pNewRefEntry->SetReference(std::move(pAddRef));
 	pNetDlg->OnReferenceEntryAdd(pNewRefEntry);
 	return pNewRefEntry;
 }
@@ -578,11 +579,9 @@ const char *C4StartupNetListEntry::GetJoinAddress()
 	return pRefClient->getServerName();
 }
 
-C4Network2Reference *C4StartupNetListEntry::GrabReference()
+std::unique_ptr<C4Network2Reference> C4StartupNetListEntry::GrabReference()
 {
-	C4Network2Reference *pOldRef = pRef;
-	pRef = nullptr;
-	return pOldRef;
+	return std::move(pRef);
 }
 
 
@@ -596,9 +595,9 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	// key bindings
 	C4CustomKey::CodeList keys;
 	keys.emplace_back(K_BACK); keys.emplace_back(K_LEFT);
-	pKeyBack = new C4KeyBinding(keys, "StartupNetBack", KEYSCOPE_Gui,
+	pKeyBack = std::make_unique<C4KeyBinding>(keys, "StartupNetBack", KEYSCOPE_Gui,
 	                            new C4GUI::DlgKeyCB<C4StartupNetDlg>(*this, &C4StartupNetDlg::KeyBack), C4CustomKey::PRIO_Dlg);
-	pKeyRefresh = new C4KeyBinding(C4KeyCodeEx(K_F5), "StartupNetReload", KEYSCOPE_Gui,
+	pKeyRefresh = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F5), "StartupNetReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4StartupNetDlg>(*this, &C4StartupNetDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
 
 	// screen calculations
@@ -749,8 +748,6 @@ C4StartupNetDlg::~C4StartupNetDlg()
 	Application.Remove(this);
 	if (pMasterserverClient) delete pMasterserverClient;
 	// dtor
-	delete pKeyBack;
-	delete pKeyRefresh;
 }
 
 void C4StartupNetDlg::DrawElement(C4TargetFacet &cgo)
@@ -1158,14 +1155,14 @@ bool C4StartupNetDlg::DoOK()
 	{
 		// Player mode join
 		// Take over reference
-		pRefEntry->GrabReference();
+		std::unique_ptr<C4Network2Reference> pJoinRef = pRefEntry->GrabReference();
 		// Set join parameters
 		Game.ScenarioFilename.clear();
 		if (szDirectJoinAddress) Game.DirectJoinAddress = szDirectJoinAddress; else Game.DirectJoinAddress.clear();
 		Game.DefinitionFilenames = "Objects.ocd";
 		Game.NetworkActive = true;
 		Game.fObserve = false;
-		Game.pJoinReference.reset(pRef);
+		Game.pJoinReference = std::move(pJoinRef);
 		// start with this set!
 		Application.OpenGame();
 		return true;

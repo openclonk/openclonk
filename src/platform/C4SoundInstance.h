@@ -50,7 +50,7 @@ public:
 
 	const char *GetFullName() const { return Name.c_str(); }; // return full name including the path prefix
 protected:
-	void AddInst(C4SoundInstance *pInst);
+	void AddInst(std::unique_ptr<C4SoundInstance> pInst);
 	void RemoveInst(C4SoundInstance *pInst);
 };
 

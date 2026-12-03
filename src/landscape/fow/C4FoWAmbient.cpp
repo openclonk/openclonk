@@ -164,7 +164,7 @@ void C4FoWAmbient::UpdateFromLandscape(const C4Landscape& landscape, const C4Rec
 	const double norm = AmbientForPix(0, 0, R, LightMapFull()) * FullCoverage;
 	// Create the ambient map
 	LightMapZoom light_mapZoom(landscape, zoom_x, zoom_y);
-	float* ambient = new float[(right - left) * (bottom - top)];
+	std::unique_ptr<float[]> ambient(new float[(right - left) * (bottom - top)]);
 	for(unsigned int y = top; y < bottom; ++y)
 	{
 		for(unsigned int x = left; x < right; ++x)
@@ -191,8 +191,7 @@ void C4FoWAmbient::UpdateFromLandscape(const C4Landscape& landscape, const C4Rec
 
 	// Update the texture
 	glBindTexture(GL_TEXTURE_2D, Tex);
-	glTexSubImage2D(GL_TEXTURE_2D, 0, left, top, (right - left), (bottom - top), GL_RED, GL_FLOAT, ambient);
-	delete[] ambient;
+	glTexSubImage2D(GL_TEXTURE_2D, 0, left, top, (right - left), (bottom - top), GL_RED, GL_FLOAT, ambient.get());
 #endif
 }
 

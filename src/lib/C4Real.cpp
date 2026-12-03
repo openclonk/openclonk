@@ -9043,9 +9043,8 @@ void CompileFunc(C4Real &rValue, StdCompiler *pComp)
 		pComp->Character(cFormat);
 
 	}
-	catch (StdCompiler::NotFoundException *pEx)
+	catch (const StdCompiler::NotFoundException &)
 	{
-		delete pEx;
 		// Expect old format if not found
 		cFormat = 'F';
 	}

@@ -55,13 +55,13 @@ C4ChatInputDialog::C4ChatInputDialog(bool fObjInput, C4Object *pScriptTarget, bo
 	// set custom edit control
 	SetCustomEdit(new C4GUI::CallbackEdit<C4ChatInputDialog>(C4Rect(0,0,10,10), this, &C4ChatInputDialog::OnChatInput, &C4ChatInputDialog::OnChatCancel));
 	// key bindings
-	pKeyHistoryUp  = new C4KeyBinding(C4KeyCodeEx(K_UP  ), "ChatHistoryUp"  , KEYSCOPE_Gui, new C4GUI::DlgKeyCBEx<C4ChatInputDialog, bool>(*this, true , &C4ChatInputDialog::KeyHistoryUpDown), C4CustomKey::PRIO_CtrlOverride);
-	pKeyHistoryDown= new C4KeyBinding(C4KeyCodeEx(K_DOWN), "ChatHistoryDown", KEYSCOPE_Gui, new C4GUI::DlgKeyCBEx<C4ChatInputDialog, bool>(*this, false, &C4ChatInputDialog::KeyHistoryUpDown), C4CustomKey::PRIO_CtrlOverride);
-	pKeyAbort = new C4KeyBinding(C4KeyCodeEx(K_F2), "ChatAbort", KEYSCOPE_Gui, new C4GUI::DlgKeyCB<C4GUI::Dialog>(*this, &C4GUI::Dialog::KeyEscape), C4CustomKey::PRIO_CtrlOverride);
-	pKeyNickComplete = new C4KeyBinding(C4KeyCodeEx(K_TAB), "ChatNickComplete", KEYSCOPE_Gui, new C4GUI::DlgKeyCB<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyCompleteNick), C4CustomKey::PRIO_CtrlOverride);
-	pKeyPlrControl = new C4KeyBinding(C4KeyCodeEx(KEY_Any, KEYS_Control), "ChatForwardPlrCtrl", KEYSCOPE_Gui, new C4GUI::DlgKeyCBPassKey<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyPlrControl), C4CustomKey::PRIO_Dlg);
-	pKeyGamepadControl = new C4KeyBinding(C4KeyCodeEx(KEY_Any), "ChatForwardGamepadCtrl", KEYSCOPE_Gui, new C4GUI::DlgKeyCBPassKey<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyGamepadControlDown, &C4ChatInputDialog::KeyGamepadControlUp, &C4ChatInputDialog::KeyGamepadControlPressed), C4CustomKey::PRIO_PlrControl);
-	pKeyBackClose = new C4KeyBinding(C4KeyCodeEx(K_BACK), "ChatBackspaceClose", KEYSCOPE_Gui, new C4GUI::DlgKeyCB<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyBackspaceClose), C4CustomKey::PRIO_CtrlOverride);
+	pKeyHistoryUp  = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_UP  ), "ChatHistoryUp"  , KEYSCOPE_Gui, new C4GUI::DlgKeyCBEx<C4ChatInputDialog, bool>(*this, true , &C4ChatInputDialog::KeyHistoryUpDown), C4CustomKey::PRIO_CtrlOverride);
+	pKeyHistoryDown= std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DOWN), "ChatHistoryDown", KEYSCOPE_Gui, new C4GUI::DlgKeyCBEx<C4ChatInputDialog, bool>(*this, false, &C4ChatInputDialog::KeyHistoryUpDown), C4CustomKey::PRIO_CtrlOverride);
+	pKeyAbort = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F2), "ChatAbort", KEYSCOPE_Gui, new C4GUI::DlgKeyCB<C4GUI::Dialog>(*this, &C4GUI::Dialog::KeyEscape), C4CustomKey::PRIO_CtrlOverride);
+	pKeyNickComplete = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_TAB), "ChatNickComplete", KEYSCOPE_Gui, new C4GUI::DlgKeyCB<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyCompleteNick), C4CustomKey::PRIO_CtrlOverride);
+	pKeyPlrControl = std::make_unique<C4KeyBinding>(C4KeyCodeEx(KEY_Any, KEYS_Control), "ChatForwardPlrCtrl", KEYSCOPE_Gui, new C4GUI::DlgKeyCBPassKey<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyPlrControl), C4CustomKey::PRIO_Dlg);
+	pKeyGamepadControl = std::make_unique<C4KeyBinding>(C4KeyCodeEx(KEY_Any), "ChatForwardGamepadCtrl", KEYSCOPE_Gui, new C4GUI::DlgKeyCBPassKey<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyGamepadControlDown, &C4ChatInputDialog::KeyGamepadControlUp, &C4ChatInputDialog::KeyGamepadControlPressed), C4CustomKey::PRIO_PlrControl);
+	pKeyBackClose = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_BACK), "ChatBackspaceClose", KEYSCOPE_Gui, new C4GUI::DlgKeyCB<C4ChatInputDialog>(*this, &C4ChatInputDialog::KeyBackspaceClose), C4CustomKey::PRIO_CtrlOverride);
 	// free when closed...
 	SetDelOnClose();
 	// initial team text
@@ -70,13 +70,6 @@ C4ChatInputDialog::C4ChatInputDialog(bool fObjInput, C4Object *pScriptTarget, bo
 
 C4ChatInputDialog::~C4ChatInputDialog()
 {
-	delete pKeyHistoryUp;
-	delete pKeyHistoryDown;
-	delete pKeyAbort;
-	delete pKeyNickComplete;
-	delete pKeyPlrControl;
-	delete pKeyGamepadControl;
-	delete pKeyBackClose;
 	if (this==pInstance) pInstance=nullptr;
 }
 
@@ -92,7 +85,7 @@ void C4ChatInputDialog::OnChatCancel()
 		if (pPlr->MarkMessageBoardQueryAnswered(pTarget))
 		{
 			// there was an associated query - it must be removed on all clients synchronized via queue
-			::Control.DoInput(CID_MsgBoardReply, new C4ControlMsgBoardReply(nullptr, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+			::Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(nullptr, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		}
 	}
 }
@@ -132,7 +125,7 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 		}
 		// then do a script callback, incorporating the input into the answer
 		if (fUppercase) ToUpperCase(sInputText);
-		::Control.DoInput(CID_MsgBoardReply, new C4ControlMsgBoardReply(sInputText.c_str(), pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+		::Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(sInputText.c_str(), pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		return C4GUI::Edit::IR_CloseDlg;
 	}
 	else
@@ -246,6 +239,7 @@ bool C4MessageInput::Init()
 void C4MessageInput::Default()
 {
 	// clear backlog
+	// (Game's constructor calls this too; C4Globals.cpp constructs MessageInput first)
 	for (auto & cnt : BackBuffer) cnt.clear();
 }
 
@@ -413,7 +407,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		C4Player *pPlr = Game.IsRunning ? ::Players.GetLocalByIndex(0) : nullptr;
 		// send
 		::Control.DoInput(CID_Message,
-		                  new C4ControlMessage(eMsgType, sMessage.c_str(), pPlr ? pPlr->Number : -1, iToPlayer),
+		                  std::make_unique<C4ControlMessage>(eMsgType, sMessage.c_str(), pPlr ? pPlr->Number : -1, iToPlayer),
 		                  CDT_Private);
 	}
 
@@ -583,7 +577,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		if (!Game.IsRunning) return false;
 		if (!Game.DebugMode) return false;
 
-		::Control.DoInput(CID_Script, new C4ControlScript(pCmdPar, C4ControlScript::SCOPE_Console), CDT_Decide);
+		::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(pCmdPar, C4ControlScript::SCOPE_Console), CDT_Decide);
 		return true;
 	}
 	// set runtime properties
@@ -599,7 +593,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 					return false;
 				}
 				::Control.DoInput(CID_Set,
-				                  new C4ControlSet(C4CVT_MaxPlayer, atoi(pCmdPar+10)),
+				                  std::make_unique<C4ControlSet>(C4CVT_MaxPlayer, atoi(pCmdPar+10)),
 				                  CDT_Decide);
 				return true;
 			}
@@ -706,7 +700,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (sCmdName == "nodebug")
 	{
 		if (!Game.IsRunning) return false;
-		::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_DisableDebug, 0), CDT_Decide);
+		::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_DisableDebug, 0), CDT_Decide);
 		return true;
 	}
 
@@ -723,16 +717,16 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			return false;
 		}
 		// what to do?
-		C4ControlClientUpdate *pCtrl = nullptr;
+		std::unique_ptr<C4ControlClientUpdate> pCtrl;
 		if (sCmdName[0] == 'a') // activate
-			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_Activate, true);
+			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, true);
 		else if (sCmdName[0] == 'd' && !Game.Parameters.isLeague()) // deactivate
-			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_Activate, false);
+			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false);
 		else if (sCmdName[0] == 'o' && !Game.Parameters.isLeague()) // observer
-			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_SetObserver);
+			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_SetObserver);
 		// perform it
 		if (pCtrl)
-			::Control.DoInput(CID_ClientUpdate, pCtrl, CDT_Sync);
+			::Control.DoInput(CID_ClientUpdate, std::move(pCtrl), CDT_Sync);
 		else
 			Log(LoadResStr("IDS_LOG_COMMANDNOTALLOWEDINLEAGUE"));
 		return true;
@@ -810,7 +804,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			if (player) player_num = player->Number;
 
 			// send command to network
-			::Control.DoInput(CID_MsgBoardCmd, new C4ControlMsgBoardCmd(sCmdName.c_str(), pCmdPar, player_num), CDT_Decide);
+			::Control.DoInput(CID_MsgBoardCmd, std::make_unique<C4ControlMsgBoardCmd>(sCmdName.c_str(), pCmdPar, player_num), CDT_Decide);
 
 			// ok
 			return true;

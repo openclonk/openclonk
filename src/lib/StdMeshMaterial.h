@@ -127,7 +127,7 @@ enum StdMeshMaterialShaderType {
 class StdMeshMaterialLoader
 {
 public:
-	virtual C4Surface* LoadTexture(const char* filename) = 0;
+	virtual std::unique_ptr<C4Surface> LoadTexture(const char* filename) = 0;
 	virtual std::string LoadShaderCode(const char* filename) = 0;
 	virtual void AddShaderSlices(C4Shader& shader, int ssc) = 0; // add default shader slices
 	virtual ~StdMeshMaterialLoader() = default;
@@ -300,7 +300,7 @@ public:
 	class Tex
 	{
 	public:
-		Tex(C4Surface* Surface); // Takes ownership
+		Tex(std::unique_ptr<C4Surface> Surface);
 		~Tex();
 
 		unsigned int RefCount;
@@ -313,7 +313,7 @@ public:
 		// should be free functions instead. I also think the file
 		// loading/saving should be decoupled from the surfaces, so we
 		// can skip the surface here and simply use a C4TexRef. armin.
-		C4Surface* Surf;
+		std::unique_ptr<C4Surface> Surf;
 		C4TexRef& Texture;
 	};
 
@@ -321,7 +321,7 @@ public:
 	class TexPtr
 	{
 	public:
-		TexPtr(C4Surface* Surface);
+		TexPtr(std::unique_ptr<C4Surface> Surface);
 		TexPtr(const TexPtr& other);
 		~TexPtr();
 		

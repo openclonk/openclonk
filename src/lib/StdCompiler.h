@@ -209,9 +209,6 @@ public:
 		std::string Msg;
 protected:
 		Exception(std::string Pos, std::string Msg) : Pos(std::move(Pos)), Msg(std::move(Msg)) { }
-private:
-		// do not copy
-		Exception(const Exception &Exc) { }
 	};
 	class NotFoundException : public Exception
 	{
@@ -238,19 +235,19 @@ private:
 #endif
 		// Throw the appropriate exception
 		va_list args; va_start(args, szMessage);
-		throw new NotFoundException(getPosition(), FormatStringV(szMessage, args));
+		throw NotFoundException(getPosition(), FormatStringV(szMessage, args));
 	}
 	void excEOF(const char *szMessage = "EOF", ...)
 	{
 		// Throw the appropriate exception
 		va_list args; va_start(args, szMessage);
-		throw new EOFException(getPosition(), FormatStringV(szMessage, args));
+		throw EOFException(getPosition(), FormatStringV(szMessage, args));
 	}
 	void excCorrupt(const char *szMessage, ...)
 	{
 		// Throw the appropriate exception
 		va_list args; va_start(args, szMessage);
-		throw new CorruptException(getPosition(), FormatStringV(szMessage, args));
+		throw CorruptException(getPosition(), FormatStringV(szMessage, args));
 	}
 
 protected:
@@ -601,9 +598,9 @@ protected:
 	struct Naming
 	{
 		std::string Name;
-		Naming *Parent;
+		std::unique_ptr<Naming> Parent;
 	};
-	Naming *pNaming;
+	std::unique_ptr<Naming> pNaming;
 	// Recursion depth
 	int iDepth;
 
@@ -742,13 +739,12 @@ bool CompileFromBuf_Log(StructT &&TargetStruct, const typename CompT::InT &SrcBu
 		CompileFromBuf<CompT>(TargetStruct, SrcBuf);
 		return true;
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		if (pExc->Pos.empty())
-			LogF("ERROR: %s (in %s)", pExc->Msg.c_str(), szName);
+		if (pExc.Pos.empty())
+			LogF("ERROR: %s (in %s)", pExc.Msg.c_str(), szName);
 		else
-			LogF("ERROR: %s (in %s, %s)", pExc->Msg.c_str(), pExc->Pos.c_str(), szName);
-		delete pExc;
+			LogF("ERROR: %s (in %s, %s)", pExc.Msg.c_str(), pExc.Pos.c_str(), szName);
 		return false;
 	}
 }
@@ -763,13 +759,12 @@ bool CompileFromBuf_LogWarn(StructT &&TargetStruct, const typename CompT::InT &S
 		Compiler.Compile(TargetStruct);
 		return true;
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		if (pExc->Pos.empty())
-			LogF("ERROR: %s (in %s)", pExc->Msg.c_str(), szName);
+		if (pExc.Pos.empty())
+			LogF("ERROR: %s (in %s)", pExc.Msg.c_str(), szName);
 		else
-			LogF("ERROR: %s (in %s, %s)", pExc->Msg.c_str(), pExc->Pos.c_str(), szName);
-		delete pExc;
+			LogF("ERROR: %s (in %s, %s)", pExc.Msg.c_str(), pExc.Pos.c_str(), szName);
 		return false;
 	}
 }
@@ -786,10 +781,9 @@ bool DecompileToBuf_Log(StructT &&TargetStruct, typename CompT::OutT *pOut, cons
 			pOut->Take(std::move(result));
 		return true;
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		LogF("ERROR: %s (in %s)", pExc->Msg.c_str(), szName);
-		delete pExc;
+		LogF("ERROR: %s (in %s)", pExc.Msg.c_str(), szName);
 		return false;
 	}
 }

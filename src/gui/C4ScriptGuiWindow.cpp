@@ -225,7 +225,7 @@ void C4ScriptGuiWindowAction::Execute(C4ScriptGuiWindow *parent, int32_t player,
 				break;
 			MenuDebugLogF("[ACTION REQUEST] action /call/");
 			// the action needs to be synchronized! Assemble command and put it into control queue!
-			Game.Input.Add(CID_MenuCommand, new C4ControlMenuCommand(id, player, main->GetID(), parent->GetID(), parent->target, actionType));
+			Game.Input.Add(CID_MenuCommand, std::make_unique<C4ControlMenuCommand>(id, player, main->GetID(), parent->GetID(), parent->target, actionType));
 			break;
 		}
 

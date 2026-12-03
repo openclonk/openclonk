@@ -42,13 +42,12 @@ private:
 		class C4StartupPlrSelDlg *pPlrSelDlg;
 		C4GUI::Icon *pIcon;    // item icon
 	private:
-		class C4KeyBinding *pKeyCheck; // space activates/deactivates selected player
+		std::unique_ptr<C4KeyBinding> pKeyCheck; // space activates/deactivates selected player
 		std::string Filename;     // file info was loaded from
 
 	public:
 		ListItem(C4StartupPlrSelDlg *pForDlg, C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBeforeElement=nullptr, bool fActivated=false);
 		const C4FacetSurface &GetIconFacet() const { return pIcon->GetFacet(); }
-		~ListItem() override;
 
 	protected:
 		virtual C4GUI::ContextMenu *ContextMenu() = 0;
@@ -156,10 +155,9 @@ private:
 
 public:
 	C4StartupPlrSelDlg(); // ctor
-	~C4StartupPlrSelDlg() override; // dtor
 
 private:
-	class C4KeyBinding *pKeyBack, *pKeyProperties, *pKeyCrew, *pKeyDelete, *pKeyRename, *pKeyNew;
+	std::unique_ptr<C4KeyBinding> pKeyBack, pKeyProperties, pKeyCrew, pKeyDelete, pKeyRename, pKeyNew;
 	class C4GUI::ListBox *pPlrListBox;
 	C4GUI::TextWindow *pSelectionInfo;
 	Mode eMode{PSDM_Player};

@@ -78,8 +78,8 @@ public:
 	C4IDPacket *firstPkt() const { return Pkts.firstPkt(); }
 	C4IDPacket *nextPkt(C4IDPacket *pPkt) const { return Pkts.nextPkt(pPkt); }
 
-	void AddHead(C4PacketType eType, C4ControlPacket *pCtrl) { Pkts.AddHead(eType, pCtrl); }
-	void Add(C4PacketType eType, C4ControlPacket *pCtrl)  { Pkts.Add(eType, pCtrl); }
+	void AddHead(C4PacketType eType, std::unique_ptr<C4ControlPacket> pCtrl) { Pkts.AddHead(eType, std::move(pCtrl)); }
+	void Add(C4PacketType eType, std::unique_ptr<C4ControlPacket> pCtrl)  { Pkts.Add(eType, std::move(pCtrl)); }
 
 	void Take(C4Control &Ctrl) { Pkts.Take(Ctrl.Pkts); }
 	void Append(const C4Control &Ctrl) { Pkts.Append(Ctrl.Pkts); }
@@ -188,12 +188,12 @@ class C4ControlPlayerSelect : public C4ControlPacket // sync
 public:
 	C4ControlPlayerSelect() = default;
 	C4ControlPlayerSelect(int32_t iPlr, const C4ObjectList &Objs, bool fIsAlt);
-	~C4ControlPlayerSelect() override { delete[] pObjNrs; }
+	~C4ControlPlayerSelect() override = default;
 protected:
 	int32_t iPlr{-1};
 	bool fIsAlt{false};
 	int32_t iObjCnt{0};
-	int32_t *pObjNrs{nullptr};
+	std::unique_ptr<int32_t[]> pObjNrs;
 public:
 	DECLARE_C4CONTROL_VIRTUALS
 };
@@ -244,8 +244,8 @@ public:
 	};
 
 	C4ControlPlayerMouse() : player(NO_OWNER) {}
-	static C4ControlPlayerMouse *Hover(const C4Player *player, const C4Object *target, const C4Object *old_target, const C4Object *drag = nullptr);
-	static C4ControlPlayerMouse *DragDrop(const C4Player *player, const C4Object *target, const C4Object *drag);
+	static std::unique_ptr<C4ControlPlayerMouse> Hover(const C4Player *player, const C4Object *target, const C4Object *old_target, const C4Object *drag = nullptr);
+	static std::unique_ptr<C4ControlPlayerMouse> DragDrop(const C4Player *player, const C4Object *target, const C4Object *drag);
 
 private:
 	int32_t action{CPM_NoAction};
@@ -289,14 +289,14 @@ public:
 	};
 
 	C4ControlPlayerAction(const C4Player *source = nullptr);
-	static C4ControlPlayerAction *Surrender(const C4Player *source);
-	static C4ControlPlayerAction *Eliminate(const C4Player *source);
-	static C4ControlPlayerAction *ActivateGoalMenu(const C4Player *source);
-	static C4ControlPlayerAction *ActivateGoal(const C4Player *source, const C4Object *target);
-	static C4ControlPlayerAction *SetHostility(const C4Player *source, const C4Player *target, bool hostile);
-	static C4ControlPlayerAction *SetTeam(const C4Player *source, int32_t team);
-	static C4ControlPlayerAction *InitScenarioPlayer(const C4Player *source, int32_t team);
-	static C4ControlPlayerAction *InitPlayerControl(const C4Player *source, const C4PlayerControlAssignmentSet *ctrl_set = nullptr);
+	static std::unique_ptr<C4ControlPlayerAction> Surrender(const C4Player *source);
+	static std::unique_ptr<C4ControlPlayerAction> Eliminate(const C4Player *source);
+	static std::unique_ptr<C4ControlPlayerAction> ActivateGoalMenu(const C4Player *source);
+	static std::unique_ptr<C4ControlPlayerAction> ActivateGoal(const C4Player *source, const C4Object *target);
+	static std::unique_ptr<C4ControlPlayerAction> SetHostility(const C4Player *source, const C4Player *target, bool hostile);
+	static std::unique_ptr<C4ControlPlayerAction> SetTeam(const C4Player *source, int32_t team);
+	static std::unique_ptr<C4ControlPlayerAction> InitScenarioPlayer(const C4Player *source, int32_t team);
+	static std::unique_ptr<C4ControlPlayerAction> InitPlayerControl(const C4Player *source, const C4PlayerControlAssignmentSet *ctrl_set = nullptr);
 
 private:
 	Action action{CPA_NoAction};
@@ -457,15 +457,15 @@ class C4ControlEMMoveObject : public C4ControlPacket // sync
 public:
 	C4ControlEMMoveObject() : tx(Fix0), ty(Fix0) { }
 	C4ControlEMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Real ty, C4Object *pTargetObj,
-	                      int32_t iObjectNum = 0, int32_t *pObjects = nullptr, const char *szScript = nullptr, bool drag_finished = false);
-	static C4ControlEMMoveObject *CreateObject(const C4ID &id, C4Real x, C4Real y, C4Object *container);
+	                      int32_t iObjectNum = 0, std::unique_ptr<int32_t[]> pObjects = nullptr, const char *szScript = nullptr, bool drag_finished = false);
+	static std::unique_ptr<C4ControlEMMoveObject> CreateObject(const C4ID &id, C4Real x, C4Real y, C4Object *container);
 	~C4ControlEMMoveObject() override;
 protected:
 	C4ControlEMObjectAction eAction{EMMO_Move}; // action to be performed
 	C4Real tx,ty;        // target position
 	int32_t iTargetObj{0};   // enumerated ptr to target object
 	int32_t iObjectNum{0};   // number of objects moved
-	int32_t *pObjects{nullptr};    // pointer on array of objects moved
+	std::unique_ptr<int32_t[]> pObjects;    // pointer on array of objects moved
 	std::string StringParam; // script to execute, or ID of object to create
 	bool drag_finished{false};    // Movement only: Set when mouse drag operation concluded (i.e. mouse up)
 private:

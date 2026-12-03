@@ -70,18 +70,13 @@ C4FileSelDlg::DefaultListItem::DefaultListItem(const char *szFilename, bool fTru
 		pCheck = new C4GUI::CheckBox(caMain.GetFromLeft(iHeight), nullptr, false);
 		if (fGrayed) pCheck->SetEnabled(false);
 		AddElement(pCheck);
-		pKeyCheck = new C4KeyBinding(C4KeyCodeEx(K_SPACE), "FileSelToggleFileActive", KEYSCOPE_Gui,
+		pKeyCheck = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_SPACE), "FileSelToggleFileActive", KEYSCOPE_Gui,
 		                             new C4GUI::ControlKeyCB<ListItem>(*this, &ListItem::UserToggleCheck), C4CustomKey::PRIO_Ctrl);
 	}
 	C4GUI::Icon *pIco = new C4GUI::Icon(caMain.GetFromLeft(iHeight), eIcon);
 	AddElement(pIco);
 	pLbl = new C4GUI::Label(sLabel.c_str(), caMain.GetAll(), ALeft, fGrayed ? C4GUI_CheckboxDisabledFontClr : C4GUI_CheckboxFontClr);
 	AddElement(pLbl);
-}
-
-C4FileSelDlg::DefaultListItem::~DefaultListItem()
-{
-	if (pKeyCheck) delete pKeyCheck;
 }
 
 void C4FileSelDlg::DefaultListItem::UpdateOwnPos()
@@ -123,13 +118,13 @@ bool C4FileSelDlg::DefaultListItem::UserToggleCheck()
 
 C4FileSelDlg::C4FileSelDlg(const char *szRootPath, const char *szTitle, C4FileSel_BaseCB *pSelCallback, bool fInitElements)
 		: C4GUI::Dialog(Clamp(C4GUI::GetScreenWdt()*2/3+10, 300,600), Clamp(C4GUI::GetScreenHgt()*2/3+10, 220,500), szTitle, false),
-		pLocationComboBox(nullptr), pFileListBox(nullptr), pSelectionInfoBox(nullptr), btnOK(nullptr), pLocations(nullptr), iLocationCount(0), pSelection(nullptr), pSelCallback(pSelCallback)
+		pLocationComboBox(nullptr), pFileListBox(nullptr), pSelectionInfoBox(nullptr), btnOK(nullptr), iLocationCount(0), pSelection(nullptr), pSelCallback(pSelCallback)
 {
 	sTitle = szTitle ? szTitle : "";
 	// key bindings
-	pKeyRefresh = new C4KeyBinding(C4KeyCodeEx(K_F5), "FileSelReload", KEYSCOPE_Gui,
+	pKeyRefresh = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F5), "FileSelReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4FileSelDlg>(*this, &C4FileSelDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
-	pKeyEnterOverride = new C4KeyBinding(C4KeyCodeEx(K_RETURN), "FileSelConfirm", KEYSCOPE_Gui,
+	pKeyEnterOverride = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_RETURN), "FileSelConfirm", KEYSCOPE_Gui,
 	                                     new C4GUI::DlgKeyCB<C4FileSelDlg>(*this, &C4FileSelDlg::KeyEnter), C4CustomKey::PRIO_CtrlOverride);
 	if (fInitElements) InitElements();
 	sPath = szRootPath ? szRootPath : "";
@@ -185,10 +180,7 @@ void C4FileSelDlg::InitElements()
 
 C4FileSelDlg::~C4FileSelDlg()
 {
-	delete [] pLocations;
 	if (pSelCallback) delete pSelCallback;
-	delete pKeyEnterOverride;
-	delete pKeyRefresh;
 }
 
 void C4FileSelDlg::OnLocationComboFill(C4GUI::ComboBox_FillCB *pFiller)
@@ -346,12 +338,10 @@ std::string C4FileSelDlg::GetSelection(const char *szFixedSelection, bool fFilen
 void C4FileSelDlg::AddLocation(const char *szName, const char *szPath)
 {
 	// add to list
-	int32_t iNewLocCount = iLocationCount+1;
-	Location *pNewLocations = new Location[iNewLocCount];
-	for (int32_t i=0; i<iLocationCount; ++i) pNewLocations[i] = pLocations[i];
-	pNewLocations[iLocationCount].sName = szName ? szName : "";
-	pNewLocations[iLocationCount].sPath = szPath ? szPath : "";
-	delete [] pLocations; pLocations = pNewLocations; iLocationCount = iNewLocCount;
+	Location &NewLocation = pLocations.emplace_back();
+	NewLocation.sName = szName ? szName : "";
+	NewLocation.sPath = szPath ? szPath : "";
+	iLocationCount = pLocations.size();
 	// first location? Then set path to this
 	if (iLocationCount == 1) SetPath(szPath, false);
 }
@@ -423,13 +413,12 @@ bool C4DefinitionSelDlg::IsItemGrayed(const char *szFilename) const
 bool C4DefinitionSelDlg::SelectDefinitions(C4GUI::Screen *pOnScreen, std::string *pSelection)
 {
 	// let the user select definitions by showing a modal selection dialog
-	C4DefinitionSelDlg *pDlg = new C4DefinitionSelDlg(nullptr, pSelection->c_str());
+	auto pDlg = std::make_unique<C4DefinitionSelDlg>(nullptr, pSelection->c_str());
 	bool fResult;
-	if ((fResult = pOnScreen->ShowModalDlg(pDlg, false)))
+	if ((fResult = pOnScreen->ShowModalDlg(pDlg.get(), false)))
 	{
 		*pSelection = pDlg->GetSelection(pSelection->c_str(), true);
 	}
-	delete pDlg;
 	return fResult;
 }
 
@@ -634,13 +623,12 @@ void C4PortraitSelDlg::OnIdle()
 bool C4PortraitSelDlg::SelectPortrait(C4GUI::Screen *pOnScreen, std::string *pSelection)
 {
 	// let the user select a portrait by showing a modal selection dialog
-	C4PortraitSelDlg *pDlg = new C4PortraitSelDlg(nullptr);
+	auto pDlg = std::make_unique<C4PortraitSelDlg>(nullptr);
 	bool fResult;
-	if ((fResult = pOnScreen->ShowModalDlg(pDlg, false)))
+	if ((fResult = pOnScreen->ShowModalDlg(pDlg.get(), false)))
 	{
 		*pSelection = pDlg->GetSelection(nullptr, false);
 
 	}
-	delete pDlg;
 	return fResult;
 }

@@ -33,6 +33,7 @@
 #include "script/C4ValueMap.h"
 
 #include <functional>
+#include <memory>
 
 const int32_t
 C4D_None           =     0,
@@ -189,7 +190,7 @@ public:
 	C4FacetSurface *pRankSymbols; bool fRankSymbolsOwned;
 	int32_t iNumRankSymbols;    // number of rank symbols available, if loaded
 	C4DefGraphics Graphics; // base graphics. points to additional graphics
-	CSurface8 *pSolidMask; // SolidMask-bitmap. Nonzero pixels are solid.
+	std::unique_ptr<CSurface8> pSolidMask; // SolidMask-bitmap. Nonzero pixels are solid.
 
 protected:
 	C4Facet MainFace;

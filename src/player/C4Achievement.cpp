@@ -20,6 +20,8 @@
 
 /* C4AchievementGraphics */
 
+C4AchievementGraphics::~C4AchievementGraphics() = default;
+
 bool C4AchievementGraphics::Init(C4Group &File)
 {
 	// Load all graphics matching achievement filename and register them to map
@@ -27,10 +29,9 @@ bool C4AchievementGraphics::Init(C4Group &File)
 	File.ResetSearch();
 	while (File.FindNextEntry(C4CFN_Achievements, &FileName))
 	{
-		C4FacetSurface *new_fct = new C4FacetSurface();
+		auto new_fct = std::make_unique<C4FacetSurface>();
 		if (!new_fct->Load(File, FileName.c_str(), C4FCT_Height, C4FCT_Full, false, 0))
 		{
-			delete new_fct;
 			LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName.c_str(), LoadResStr("IDS_ERR_NOFILE"));
 			return false;
 		}
@@ -38,9 +39,7 @@ bool C4AchievementGraphics::Init(C4Group &File)
 		RemoveExtension(&FileName);
 		int32_t id_offset = SCharPos('*', C4CFN_Achievements); assert(id_offset>=0);
 		std::string sFileName(FileName.c_str() + id_offset);
-		auto i = Graphics.find(sFileName);
-		if (i != Graphics.end()) delete i->second;
-		Graphics[sFileName] = new_fct;
+		Graphics[sFileName] = std::move(new_fct);
 	}
 	// done. success no matter how many files were loaded.
 	return true;
@@ -59,8 +58,6 @@ bool C4AchievementGraphics::Init(C4GroupSet &Files)
 
 void C4AchievementGraphics::Clear()
 {
-	for (auto & Graphic : Graphics)
-		delete Graphic.second;
 	Graphics.clear();
 	idGrp = 0;
 }
@@ -68,5 +65,5 @@ void C4AchievementGraphics::Clear()
 C4FacetSurface *C4AchievementGraphics::FindByName(const char *name) const
 {
 	auto i = Graphics.find(name);
-	if (i != Graphics.end()) return i->second; else return nullptr;
+	if (i != Graphics.end()) return i->second.get(); else return nullptr;
 }

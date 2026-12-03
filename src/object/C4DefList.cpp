@@ -58,7 +58,7 @@ namespace
 	};
 }
 
-C4DefList::C4DefList() : SkeletonLoader(new C4SkeletonManager)
+C4DefList::C4DefList() : SkeletonLoader(std::make_unique<C4SkeletonManager>())
 {
 	Default();
 }
@@ -97,17 +97,12 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	// Load primary definition
 	if (can_be_primary_def)
 	{
-		if ((nDef = new C4Def))
+		auto def = std::make_unique<C4Def>();
+		if (def->Load(hGroup, *SkeletonLoader, dwLoadWhat, szLanguage, pSoundSystem) && Add(def.get(), fOverload))
 		{
-			if (nDef->Load(hGroup, *SkeletonLoader, dwLoadWhat, szLanguage, pSoundSystem) && Add(nDef, fOverload))
-			{
-				iResult++; fPrimaryDef = true;
-			}
-			else
-			{
-				delete nDef;
-				nDef = nullptr;
-			}
+			// the definition list owns it now
+			nDef = def.release();
+			iResult++; fPrimaryDef = true;
 		}
 	}
 

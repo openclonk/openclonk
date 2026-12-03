@@ -442,8 +442,7 @@ bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoad
 			}
 			else
 			{
-				std::unique_ptr<StdMeshMaterialPass::ProgramInstance> program_instance(new StdMeshMaterialPass::ProgramInstance(added_program, &pass.FragmentShader, &pass.VertexShader, &pass.GeometryShader));
-				pass.Program = std::move(program_instance);
+				pass.Program = std::make_unique<StdMeshMaterialPass::ProgramInstance>(added_program, &pass.FragmentShader, &pass.VertexShader, &pass.GeometryShader);
 			}
 		}
 
@@ -983,7 +982,7 @@ namespace
 		// Take the player color from the C4Object, if the attached object is not a definition
 		// This is a bit unfortunate because it requires access to C4Object which is otherwise
 		// avoided in this code. It could be replaced by virtual function calls to StdMeshDenumerator
-		C4MeshDenumerator* denumerator = dynamic_cast<C4MeshDenumerator*>(attach->ChildDenumerator);
+		C4MeshDenumerator* denumerator = dynamic_cast<C4MeshDenumerator*>(attach->ChildDenumerator.get());
 		if(denumerator && denumerator->GetObject())
 		{
 			dwModClr = denumerator->GetObject()->ColorMod;

@@ -70,7 +70,7 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 	if (enable_upnp && (iPortTCP > 0 || iPortUDP > 0))
 	{
 		assert(!UPnPMgr);
-		UPnPMgr = new C4Network2UPnP;
+		UPnPMgr = std::make_unique<C4Network2UPnP>();
 	}
 
 	// initialize net i/o classes: TCP first
@@ -133,37 +133,37 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 	if (iPortDiscover > 0)
 	{
 		// create
-		pNetIODiscover = new C4Network2IODiscover(iPortRefServer);
+		pNetIODiscover = std::make_unique<C4Network2IODiscover>(iPortRefServer);
 		pNetIODiscover->SetDiscoverable(false);
 		// init
 		if (!pNetIODiscover->Init(iPortDiscover))
 		{
 			LogF("Network: could not init discovery (%s)", pNetIODiscover->GetError() ? pNetIODiscover->GetError() : "");
-			delete pNetIODiscover; pNetIODiscover = nullptr;
+			pNetIODiscover.reset();
 		}
 		else
 			LogSilentF("Network: discovery initialized on port %d", iPortDiscover);
 		// add to thread
 		if (pNetIODiscover)
-			Thread.AddProc(pNetIODiscover);
+			Thread.AddProc(pNetIODiscover.get());
 	}
 
 	// plus reference server
 	if (iPortRefServer > 0)
 	{
 		// create
-		pRefServer = new C4Network2RefServer();
+		pRefServer = std::make_unique<C4Network2RefServer>();
 		// init
 		if (!pRefServer->Init(iPortRefServer))
 		{
 			LogF("Network: could not init reference server (%s)", pNetIO_UDP->GetError() ? pNetIO_UDP->GetError() : "");
-			delete pRefServer; pRefServer = nullptr;
+			pRefServer.reset();
 		}
 		else
 			LogSilentF("Network: reference server initialized on port %d", iPortRefServer);
 		// add to thread
 		if (pRefServer)
-			Thread.AddProc(pRefServer);
+			Thread.AddProc(pRefServer.get());
 	}
 
 	// own timer
@@ -197,11 +197,11 @@ void C4Network2IO::Clear() // by main thread
 	ConnListLock.Clear();
 	// close net i/o classes
 	Thread.RemoveProc(this);
-	if (pNetIODiscover) { Thread.RemoveProc(pNetIODiscover); delete pNetIODiscover; pNetIODiscover = nullptr; }
+	if (pNetIODiscover) { Thread.RemoveProc(pNetIODiscover.get()); pNetIODiscover.reset(); }
 	if (pNetIO_TCP) { Thread.RemoveProc(pNetIO_TCP); delete pNetIO_TCP; pNetIO_TCP = nullptr; }
 	if (pNetIO_UDP) { Thread.RemoveProc(pNetIO_UDP); delete pNetIO_UDP; pNetIO_UDP = nullptr; }
-	if (pRefServer) { Thread.RemoveProc(pRefServer); delete pRefServer; pRefServer = nullptr; }
-	if (UPnPMgr) { delete UPnPMgr; UPnPMgr = nullptr; }
+	if (pRefServer) { Thread.RemoveProc(pRefServer.get()); pRefServer.reset(); }
+	UPnPMgr.reset();
 	// remove auto-accepts
 	ClearAutoAccept();
 	// reset flags
@@ -795,12 +795,10 @@ C4Network2IOConnection *C4Network2IO::GetConnectionByID(uint32_t iConnID) // by 
 	return nullptr;
 }
 
-void C4Network2IO::SetReference(C4Network2Reference *pReference)
+void C4Network2IO::SetReference(std::unique_ptr<C4Network2Reference> pReference)
 {
 	if (pRefServer)
-		pRefServer->SetReference(pReference);
-	else
-		delete pReference;
+		pRefServer->SetReference(std::move(pReference));
 }
 
 bool C4Network2IO::IsReferenceNeeded()
@@ -845,10 +843,9 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 	{
 		PktB.unpack(rPacket);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		Application.InteractiveThread.ThreadLog("Network: error: Failed to unpack packet id %02x: %s", rPacket.getStatus(), pExc->Msg.c_str());
-		delete pExc;
+		Application.InteractiveThread.ThreadLog("Network: error: Failed to unpack packet id %02x: %s", rPacket.getStatus(), pExc.Msg.c_str());
 #ifndef _DEBUG
 		pConn->Close();
 #endif

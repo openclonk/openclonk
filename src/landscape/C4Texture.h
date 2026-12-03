@@ -32,11 +32,11 @@ class C4Texture
 public:
 	C4Texture();
 	~C4Texture();
-	C4Surface * Surface32;
+	std::unique_ptr<C4Surface> Surface32;
 
 	void SetAverageColor(uint32_t Color) { AvgColor = Color; }
 	uint32_t GetAverageColor() const { return AvgColor; }
-	void SetMaterialShape(class C4TextureShape *s) { material_shape.reset(s); }
+	void SetMaterialShape(std::unique_ptr<class C4TextureShape> s) { material_shape = std::move(s); }
 	class C4TextureShape *GetMaterialShape() const { return material_shape.get(); }
 protected:
 	std::string Name;
@@ -99,7 +99,7 @@ public:
 	C4Texture * GetTexture(const char *szTexture);
 	bool CheckTexture(const char *szTexture); // return whether texture exists
 	bool AddEntry(BYTE byIndex, const char *szMaterial, const char *szTexture);
-	bool AddTexture(const char *szTexture, C4Surface * sfcSurface);
+	bool AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurface);
 	int32_t GetTextureIndex(const char *pTexName);
 	BYTE DefaultBkgMatTex(BYTE fg) const;
 protected:

@@ -34,7 +34,7 @@ C4Network2Client::C4Network2Client(C4Client *pClient)
 		iLastActivity(0),
 		pMsgConn(nullptr), pDataConn(nullptr),
 		iNextConnAttempt(0),
-		pNext(nullptr), pParent(nullptr), pstatPing(nullptr)
+		pNext(nullptr), pParent(nullptr)
 {
 }
 
@@ -303,11 +303,11 @@ void C4Network2Client::CreateGraphs()
 	int32_t iClientColorNum = sizeof(ClientDefColors)/sizeof(DWORD);
 	DWORD dwClientClr = ClientDefColors[std::max<int32_t>(getID(), 0) % iClientColorNum];
 	// create graphs
-	pstatPing = new C4TableGraph(C4TableGraph::DefaultBlockLength, Game.pNetworkStatistics ? Game.pNetworkStatistics->SecondCounter : 0);
+	pstatPing = std::make_unique<C4TableGraph>(C4TableGraph::DefaultBlockLength, Game.pNetworkStatistics ? Game.pNetworkStatistics->SecondCounter : 0);
 	pstatPing->SetColorDw(dwClientClr);
 	pstatPing->SetTitle(getName());
 	// register into stat module
-	if (Game.pNetworkStatistics) Game.pNetworkStatistics->statPings.AddGraph(pstatPing);
+	if (Game.pNetworkStatistics) Game.pNetworkStatistics->statPings.AddGraph(pstatPing.get());
 }
 
 void C4Network2Client::ClearGraphs()
@@ -315,9 +315,8 @@ void C4Network2Client::ClearGraphs()
 	// del all assigned graphs
 	if (pstatPing)
 	{
-		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statPings.RemoveGraph(pstatPing);
-		delete pstatPing;
-		pstatPing = nullptr;
+		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statPings.RemoveGraph(pstatPing.get());
+		pstatPing.reset();
 	}
 }
 

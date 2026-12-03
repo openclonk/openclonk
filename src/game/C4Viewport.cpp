@@ -124,7 +124,7 @@ C4Viewport::~C4Viewport()
 	DisableFoW();
 	if (pWindow)
 	{
-		delete pWindow->pSurface;
+		pWindow->pSurface.reset();
 		pWindow->Clear();
 	}
 }
@@ -446,7 +446,7 @@ void C4Viewport::Execute()
 	AdjustZoomAndPosition();
 	// Current graphics output
 	C4TargetFacet cgo;
-	C4Surface *target = pWindow ? pWindow->pSurface : FullScreen.pSurface;
+	C4Surface *target = pWindow ? pWindow->pSurface.get() : FullScreen.pSurface.get();
 	cgo.Set(target,DrawX,DrawY,float(ViewWdt)/Zoom,float(ViewHgt)/Zoom,GetViewX(),GetViewY(),Zoom);
 	pDraw->PrepareRendering(target);
 	// Load script uniforms from Global.Uniforms
@@ -1002,7 +1002,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 		return false;
 	}
 	// Player cursor object menu
-	if (player && player->Cursor && player->Cursor->Menu == menu)
+	if (player && player->Cursor && player->Cursor->Menu.get() == menu)
 	{
 		return true;
 	}
@@ -1012,7 +1012,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 		return true;
 	}
 	// Fullscreen menu (if active, only one viewport can exist)
-	if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive() && FullScreen.MainMenu == menu)
+	if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive() && FullScreen.MainMenu.get() == menu)
 	{
 		return true;
 	}
@@ -1066,7 +1066,7 @@ void C4ViewportList::DrawFullscreenBackground()
 	for (int i = 0, num = BackgroundAreas.GetCount(); i < num; ++i)
 	{
 		const C4Rect &rc = BackgroundAreas.Get(i);
-		pDraw->BlitSurfaceTile(::GraphicsResource.fctBackground.Surface, FullScreen.pSurface, rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
+		pDraw->BlitSurfaceTile(::GraphicsResource.fctBackground.Surface, FullScreen.pSurface.get(), rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
 	}
 }
 
@@ -1120,13 +1120,13 @@ bool C4ViewportList::CreateViewport(int32_t player_nr, bool silent)
 {
 	// Create and init new viewport, add to viewport list
 	int32_t last_count = GetViewportCount();
-	C4Viewport *viewport = new C4Viewport;
-	bool is_okay = viewport->Init(player_nr, false);
+	auto new_viewport = std::make_unique<C4Viewport>();
+	bool is_okay = new_viewport->Init(player_nr, false);
 	if (!is_okay)
 	{
-		delete viewport;
 		return false;
 	}
+	C4Viewport *viewport = new_viewport.release();
 	C4Viewport *last;
 	for (last = FirstViewport; last && last->Next; last = last->Next)
 	{
@@ -1238,7 +1238,7 @@ void C4ViewportList::RecalculateViewports()
 	{
 		border_top = C4UpperBoardHeight;
 	}
-	ViewportArea.Set(FullScreen.pSurface, 0, border_top, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt() - border_top);
+	ViewportArea.Set(FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt() - border_top);
 
 	// Redraw flag
 	::GraphicsSystem.InvalidateBg();

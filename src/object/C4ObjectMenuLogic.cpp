@@ -64,7 +64,7 @@ bool C4Object::ActivateMenu(int32_t iMenu, int32_t iMenuSelect,
 	// Close any other menu
 	if (Menu && Menu->IsActive()) if (!Menu->TryClose(true, false)) return false;
 	// Create menu
-	if (!Menu) Menu = new C4ObjectMenu; else Menu->ClearItems();
+	if (!Menu) Menu = std::make_unique<C4ObjectMenu>(); else Menu->ClearItems();
 	// Open menu
 	switch (iMenu)
 	{
@@ -153,7 +153,7 @@ bool C4Object::CloseMenu(bool fForce)
 	if (Menu)
 	{
 		if (Menu->IsActive()) if (!Menu->TryClose(fForce, false)) return false;
-		if (!Menu->IsCloseQuerying()) { delete Menu; Menu=nullptr; } // protect menu deletion from recursive menu operation calls
+		if (!Menu->IsCloseQuerying()) { Menu.reset(); } // protect menu deletion from recursive menu operation calls
 	}
 	return true;
 }

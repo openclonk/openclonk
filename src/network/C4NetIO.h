@@ -685,7 +685,7 @@ protected:
 		// data
 		nr_t iNr;
 		C4NetIOPacket Data;
-		bool *pFragmentGot{nullptr};
+		std::unique_ptr<bool[]> pFragmentGot;
 
 	public:
 		// data access
@@ -964,16 +964,13 @@ public:
 protected:
 
 	// net i/o list
-	int iNetIOCnt{0}, iNetIOCapacity{0};
-	C4NetIO **ppNetIO{nullptr};
+	std::vector<C4NetIO *> ppNetIO;
 
 	// overridables
 	virtual void OnError(const char *strError, C4NetIO *pNetIO) { };
 
 private:
 	void OnError(StdSchedulerProc *pProc) override;
-
-	void EnlargeIO(int iBy);
 };
 
 #ifdef HAVE_WINSOCK

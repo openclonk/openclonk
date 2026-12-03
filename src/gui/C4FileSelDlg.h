@@ -79,7 +79,7 @@ public:
 		typedef ListItem BaseClass;
 		class C4GUI::Label *pLbl;
 		class C4GUI::CheckBox *pCheck;
-		class C4KeyBinding *pKeyCheck; // space activates/deactivates selected file
+		std::unique_ptr<C4KeyBinding> pKeyCheck; // space activates/deactivates selected file
 		bool fGrayed;
 
 	protected:
@@ -87,7 +87,6 @@ public:
 
 	public:
 		DefaultListItem(const char *szFilename, bool fTruncateExtension, bool fCheckbox, bool fGrayed, C4GUI::Icons eIcon);
-		~DefaultListItem() override;
 
 		bool IsChecked() const override;
 		void SetChecked(bool fChecked) override;
@@ -98,7 +97,7 @@ public:
 private:
 	typedef C4GUI::Dialog BaseClass;
 
-	C4KeyBinding *pKeyRefresh, *pKeyEnterOverride;
+	std::unique_ptr<C4KeyBinding> pKeyRefresh, pKeyEnterOverride;
 
 	C4GUI::ComboBox *pLocationComboBox;
 	C4GUI::ListBox *pFileListBox;
@@ -113,7 +112,7 @@ private:
 		std::string sName;
 		std::string sPath;
 	};
-	Location *pLocations;
+	std::vector<Location> pLocations;
 	int32_t iLocationCount;
 	int32_t iCurrentLocationIndex;
 

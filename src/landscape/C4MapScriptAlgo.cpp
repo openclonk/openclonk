@@ -21,7 +21,7 @@
 #include "landscape/C4MapScript.h"
 #include "lib/C4Random.h"
 
-C4MapScriptAlgo *FnParAlgo(C4PropList *algo_par);
+std::unique_ptr<C4MapScriptAlgo> FnParAlgo(C4PropList *algo_par);
 
 bool C4MapScriptAlgo::GetXYProps(const C4PropList *props, C4PropertyName k, int32_t *out_xy, bool zero_defaults)
 {
@@ -246,28 +246,20 @@ C4MapScriptAlgoModifier::C4MapScriptAlgoModifier(const C4PropList *props, int32_
 	if (!ops || n<min_ops || (max_ops && n>max_ops))
 		throw C4AulExecError(FormatString(R"(C4MapScriptAlgo: Expected between %d and %d operands in property "Op".)", (int)min_ops, (int)max_ops).c_str());
 	operands.resize(n);
-	try
+	// can easily crash this by building a recursive prop list
+	// unfortunately, protecting against that is not trivial
+	for (int32_t i=0; i<n; ++i)
 	{
-		// can easily crash this by building a recursive prop list
-		// unfortunately, protecting against that is not trivial
-		for (int32_t i=0; i<n; ++i)
-		{
-			C4MapScriptAlgo *new_algo = FnParAlgo(ops->GetItem(i).getPropList());
-			if (!new_algo) throw C4AulExecError(FormatString(R"(C4MapScriptAlgo: Operand %d in property "Op" not valid.)", (int)i).c_str());
-			operands[i] = new_algo;
-		}
-	}
-	catch (...)
-	{
-		Clear();
-		throw;
+		std::unique_ptr<C4MapScriptAlgo> new_algo = FnParAlgo(ops->GetItem(i).getPropList());
+		if (!new_algo) throw C4AulExecError(FormatString(R"(C4MapScriptAlgo: Operand %d in property "Op" not valid.)", (int)i).c_str());
+		operands[i] = std::move(new_algo);
 	}
 }
 
 void C4MapScriptAlgoModifier::Clear()
 {
 	// Child algos are owned by this algo, so delete them
-	for (auto & operand : operands) delete operand;
+	for (auto & operand : operands) operand.reset();
 	operands.clear();
 }
 
@@ -276,7 +268,7 @@ bool C4MapScriptAlgoAnd::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t
 	// Evaluate MAPALGO_And at x,y: 
 	// Return 0 if any of the operands is 0. Otherwise, returns value of last operand.
 	bool val=false;
-	for (auto operand : operands)
+	for (auto & operand : operands)
 		if (!(val=(*operand)(x, y, fg, bg)))
 			return false;
 	return val;
@@ -287,7 +279,7 @@ bool C4MapScriptAlgoOr::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t&
 	// Evaluate MAPALGO_Or at x,y: 
 	// Return first nonzero operand
 	bool val;
-	for (auto operand : operands)
+	for (auto & operand : operands)
 		if ((val=(*operand)(x, y, fg, bg)))
 			return val;
 	// If all operands are zero, return zero.
@@ -492,15 +484,11 @@ bool C4MapScriptAlgoFilter::operator () (int32_t x, int32_t y, uint8_t& fg, uint
 	return filter(fg, bg);
 }
 
-C4MapScriptAlgoSetMaterial::C4MapScriptAlgoSetMaterial(C4MapScriptAlgo *inner, int fg, int bg)
-	: inner(inner), fg(fg), bg(bg)
+C4MapScriptAlgoSetMaterial::C4MapScriptAlgoSetMaterial(std::unique_ptr<C4MapScriptAlgo> inner, int fg, int bg)
+	: inner(std::move(inner)), fg(fg), bg(bg)
 {
-	assert(inner);
+	assert(this->inner);
 	/* member initializers only */
-}
-
-C4MapScriptAlgoSetMaterial::~C4MapScriptAlgoSetMaterial() {
-	delete inner;
 }
 
 bool C4MapScriptAlgoSetMaterial::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const {
@@ -510,44 +498,44 @@ bool C4MapScriptAlgoSetMaterial::operator () (int32_t x, int32_t y, uint8_t& fg,
 	return result;
 }
 
-static C4MapScriptAlgo *FnParAlgoInner(C4PropList *algo_par)
+static std::unique_ptr<C4MapScriptAlgo> FnParAlgoInner(C4PropList *algo_par)
 {
 	// if algo is a layer, take that directly
 	C4MapScriptLayer *algo_layer = algo_par->GetMapScriptLayer();
-	if (algo_layer) return new C4MapScriptAlgoLayer(algo_layer);
+	if (algo_layer) return std::make_unique<C4MapScriptAlgoLayer>(algo_layer);
 	// otherwise, determine by proplist parameter "algo"
 	switch (algo_par->GetPropertyInt(P_Algo))
 	{
-	case MAPALGO_Layer:       return new C4MapScriptAlgoLayer(algo_par);
-	case MAPALGO_RndChecker:  return new C4MapScriptAlgoRndChecker(algo_par);
-	case MAPALGO_And:         return new C4MapScriptAlgoAnd(algo_par);
-	case MAPALGO_Or:          return new C4MapScriptAlgoOr(algo_par);
-	case MAPALGO_Xor:         return new C4MapScriptAlgoXor(algo_par);
-	case MAPALGO_Not:         return new C4MapScriptAlgoNot(algo_par);
-	case MAPALGO_Offset:      return new C4MapScriptAlgoOffset(algo_par);
-	case MAPALGO_Scale:       return new C4MapScriptAlgoScale(algo_par);
-	case MAPALGO_Rotate:      return new C4MapScriptAlgoRotate(algo_par);
-	case MAPALGO_Rect:        return new C4MapScriptAlgoRect(algo_par);
+	case MAPALGO_Layer:       return std::make_unique<C4MapScriptAlgoLayer>(algo_par);
+	case MAPALGO_RndChecker:  return std::make_unique<C4MapScriptAlgoRndChecker>(algo_par);
+	case MAPALGO_And:         return std::make_unique<C4MapScriptAlgoAnd>(algo_par);
+	case MAPALGO_Or:          return std::make_unique<C4MapScriptAlgoOr>(algo_par);
+	case MAPALGO_Xor:         return std::make_unique<C4MapScriptAlgoXor>(algo_par);
+	case MAPALGO_Not:         return std::make_unique<C4MapScriptAlgoNot>(algo_par);
+	case MAPALGO_Offset:      return std::make_unique<C4MapScriptAlgoOffset>(algo_par);
+	case MAPALGO_Scale:       return std::make_unique<C4MapScriptAlgoScale>(algo_par);
+	case MAPALGO_Rotate:      return std::make_unique<C4MapScriptAlgoRotate>(algo_par);
+	case MAPALGO_Rect:        return std::make_unique<C4MapScriptAlgoRect>(algo_par);
 	case MAPALGO_Ellipsis:    DebugLog("WARNING: MAPALGO_Ellipsis is deprecated. Use MAPALGO_Ellipse instead.");
 	                          /* fallthru */
-	case MAPALGO_Ellipse:     return new C4MapScriptAlgoEllipse(algo_par);
-	case MAPALGO_Polygon:     return new C4MapScriptAlgoPolygon(algo_par);
-	case MAPALGO_Lines:       return new C4MapScriptAlgoLines(algo_par);
-	case MAPALGO_Turbulence:  return new C4MapScriptAlgoTurbulence(algo_par);
-	case MAPALGO_Border:      return new C4MapScriptAlgoBorder(algo_par);
-	case MAPALGO_Filter:      return new C4MapScriptAlgoFilter(algo_par);
+	case MAPALGO_Ellipse:     return std::make_unique<C4MapScriptAlgoEllipse>(algo_par);
+	case MAPALGO_Polygon:     return std::make_unique<C4MapScriptAlgoPolygon>(algo_par);
+	case MAPALGO_Lines:       return std::make_unique<C4MapScriptAlgoLines>(algo_par);
+	case MAPALGO_Turbulence:  return std::make_unique<C4MapScriptAlgoTurbulence>(algo_par);
+	case MAPALGO_Border:      return std::make_unique<C4MapScriptAlgoBorder>(algo_par);
+	case MAPALGO_Filter:      return std::make_unique<C4MapScriptAlgoFilter>(algo_par);
 	default:
 		throw C4AulExecError(FormatString("got invalid algo: %d", algo_par->GetPropertyInt(P_Algo)).c_str());
 	}
 	return nullptr;
 }
 
-C4MapScriptAlgo *FnParAlgo(C4PropList *algo_par)
+std::unique_ptr<C4MapScriptAlgo> FnParAlgo(C4PropList *algo_par)
 {
 	// Convert script function parameter to internal C4MapScriptAlgo class. Also resolve all parameters and nested child algos.
 	if (!algo_par) return nullptr;
 
-	C4MapScriptAlgo *inner = FnParAlgoInner(algo_par);
+	std::unique_ptr<C4MapScriptAlgo> inner = FnParAlgoInner(algo_par);
 
 	// if the Material property is set, use that material:
 	C4String *material = algo_par->GetPropertyStr(P_Material);
@@ -555,7 +543,7 @@ C4MapScriptAlgo *FnParAlgo(C4PropList *algo_par)
 		uint8_t fg = 0, bg = 0;
 		if (!FnParTexCol(material, fg, bg))
 			throw C4AulExecError("Invalid Material in map script algorithm.");
-		return new C4MapScriptAlgoSetMaterial(inner, fg, bg);
+		return std::make_unique<C4MapScriptAlgoSetMaterial>(std::move(inner), fg, bg);
 	}
 
 	return inner; // otherwise, just return the original algo

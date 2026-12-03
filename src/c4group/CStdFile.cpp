@@ -145,7 +145,7 @@ bool CStdFile::Append(const char *szFilename, bool text)
 	return true;
 }
 
-bool CStdFile::Close(StdBuf **ppMemory)
+bool CStdFile::Close(std::unique_ptr<StdBuf> *ppMemory)
 {
 	thread_check.Check();
 	bool rval=true;
@@ -163,7 +163,7 @@ bool CStdFile::Close(StdBuf **ppMemory)
 	if (pMemory)
 	{
 		if (ppMemory)
-			{ *ppMemory = pMemory; pMemory = nullptr; }
+			{ ppMemory->reset(pMemory); pMemory = nullptr; }
 		else
 			delete pMemory;
 	}

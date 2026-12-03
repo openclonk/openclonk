@@ -64,16 +64,12 @@ void C4Object::UpdateGraphics(bool fGraphicsChanged, bool fTemp)
 				attach_parent->Parent->DetachMesh(attach_parent->Number);
 			}
 
-			delete pMeshInstance;
+			pMeshInstance.reset();
 
 			if (pGraphics->Type == C4DefGraphics::TYPE_Mesh)
 			{
-				pMeshInstance = new StdMeshInstance(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
+				pMeshInstance = std::make_unique<StdMeshInstance>(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
 				pMeshInstance->SetFaceOrderingForClrModulation(ColorMod);
-			}
-			else
-			{
-				pMeshInstance = nullptr;
 			}
 		}
 

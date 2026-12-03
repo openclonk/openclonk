@@ -771,14 +771,11 @@ bool C4Network2Res::FinishDerive(const C4Network2ResCore &nCore)
 	return true;
 }
 
-C4Group *C4Network2Res::OpenAsGrp() const
+std::unique_ptr<C4Group> C4Network2Res::OpenAsGrp() const
 {
-	C4Group *pnGrp = new C4Group();
+	auto pnGrp = std::make_unique<C4Group>();
 	if (!pnGrp->Open(File.c_str()))
-	{
-		delete pnGrp;
 		return nullptr;
-	}
 	return pnGrp;
 }
 
@@ -1000,10 +997,8 @@ void C4Network2Res::StartNewLoads()
 	for (pChunks = pCChunks; pChunks; pChunks = pChunks->Next)
 		iCChunkCnt++;
 	// create array
-	ClientChunks **pC = new ClientChunks *[iCChunkCnt];
-	// initialize
+	std::vector<ClientChunks *> pC(iCChunkCnt, nullptr);
 	int32_t i;
-	for (i = 0; i < iCChunkCnt; i++) pC[i] = nullptr;
 	// create shuffled order
 	for (pChunks = pCChunks, i = 0; i < iCChunkCnt; i++, pChunks = pChunks->Next)
 	{
@@ -1035,8 +1030,6 @@ void C4Network2Res::StartNewLoads()
 		if (i >= iCChunkCnt)
 			break;
 	}
-	// clear up
-	delete [] pC;
 }
 
 bool C4Network2Res::StartLoad(int32_t iFromClient, const C4Network2ResChunkData &Available)

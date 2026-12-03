@@ -110,7 +110,7 @@ public:
 
 protected:
 	C4MapCreatorS2 *pMapCreator; // map creator class to query current map of
-	BYTE *pMap;           // bitmap whether or not to call the function for a map pixel
+	std::unique_ptr<BYTE[]> pMap; // bitmap whether or not to call the function for a map pixel
 	int32_t iWdt, iHgt;       // size of the bitmap, when created
 	C4AulFunc *pSF; // script func to be called
 
@@ -309,7 +309,7 @@ public:
 	C4MCMap *GetMap(const char *szMapName); // get map by name
 
 public:
-	bool Render(const char *szMapName, CSurface8*& sfcMap, CSurface8*& sfcMapBkg); // create map surface
+	bool Render(const char *szMapName, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map surface
 	BYTE *RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t &sfcHgt); // create buffer and render it
 
 	void SetC4SLandscape(C4SLandscape *pLandscape) // update source for map size
@@ -356,7 +356,7 @@ class C4MCParser
 {
 private:
 	C4MapCreatorS2 *MapCreator; // map creator parsing into
-	char *Code; // loaded code, can be nullptr if externally owned
+	std::unique_ptr<char[]> Code; // loaded code, can be nullptr if externally owned
 	const char *BPos; // Beginning of code
 	const char *CPos; // current parser pos in code
 	C4MCTokenType CurrToken; // last token read

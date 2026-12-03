@@ -116,7 +116,7 @@ namespace
 		{
 			if (cursors.find(buf->index) != cursors.end())
 				throw Ogre::MultipleSingletonChunks("Multiple vertex buffers were bound to the same stream");
-			cursors[buf->index] = static_cast<const char *>(buf->data->data);
+			cursors[buf->index] = buf->data->data.get();
 			// Check that the vertices don't overlap
 			if (buf->vertexSize < max_offset[buf->index])
 				throw Ogre::InsufficientData("Vertices overlapping");
@@ -403,10 +403,10 @@ void StdMeshSkeletonLoader::LoadSkeletonBinary(const char* groupname, const char
 		for(auto &catrack: canim->tracks)
 		{
 			const StdMeshBone &bone = Skeleton->GetBone(handle_lookup[catrack->bone]);
-			StdMeshTrack *&track = anim.Tracks[bone.Index];
+			std::unique_ptr<StdMeshTrack> &track = anim.Tracks[bone.Index];
 			if (track != nullptr)
 				throw Ogre::Skeleton::MultipleBoneTracks();
-			track = new StdMeshTrack;
+			track = std::make_unique<StdMeshTrack>();
 			for(auto &catkf: catrack->keyframes)
 			{
 				StdMeshKeyFrame &kf = track->Frames[catkf->time];
@@ -419,7 +419,7 @@ void StdMeshSkeletonLoader::LoadSkeletonBinary(const char* groupname, const char
 	}
 
 	// Fixup bone transforms
-	for(StdMeshBone *bone: Skeleton->Bones)
+	for(auto &bone: Skeleton->Bones)
 	{
 		if (bone->Parent)
 			bone->Transformation = bone->Parent->Transformation * OgreToClonk::TransformTransformation(bone->Transformation);

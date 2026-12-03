@@ -210,7 +210,7 @@ struct C4PktHandlingData
 
 	int32_t HandlerID; // (C4PacketHandlerID)
 
-	class C4PacketBase *(*FnUnpack)(StdCompiler *pComp);
+	std::unique_ptr<C4PacketBase> (*FnUnpack)(StdCompiler *pComp);
 };
 extern const C4PktHandlingData PktHandlingData[];
 
@@ -243,7 +243,8 @@ class C4IDPacket : public C4PacketBase
 	friend class C4PacketList;
 public:
 	C4IDPacket();
-	C4IDPacket(C4PacketType eID, C4PacketBase *pPkt, bool fTakePkt = true);
+	C4IDPacket(C4PacketType eID, std::unique_ptr<C4PacketBase> pPkt);
+	C4IDPacket(C4PacketType eID, C4PacketBase *pPkt, bool fTakePkt);
 	C4IDPacket(const C4IDPacket &Packet2);
 	~C4IDPacket() override;
 
@@ -284,10 +285,10 @@ public:
 
 	int32_t getPktCnt() const;
 
-	void Add(C4IDPacket *pPkt);
-	void AddHead(C4IDPacket *pPkt);
-	void Add(C4PacketType eType, C4PacketBase *pPkt);
-	void AddHead(C4PacketType eType, C4PacketBase *pPkt);
+	void Add(std::unique_ptr<C4IDPacket> pPkt);
+	void AddHead(std::unique_ptr<C4IDPacket> pPkt);
+	void Add(C4PacketType eType, std::unique_ptr<C4PacketBase> pPkt);
+	void AddHead(C4PacketType eType, std::unique_ptr<C4PacketBase> pPkt);
 
 	void Take(C4PacketList &List);
 	void Append(const C4PacketList &List);

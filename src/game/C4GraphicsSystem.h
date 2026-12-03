@@ -41,7 +41,7 @@ public:
 	int Show8BitSurface; // 0 normal, 1 foreground mats, 2 background mats
 	bool ShowLights;
 	bool ShowMenuInfo;
-	C4LoaderScreen *pLoaderScreen;
+	std::unique_ptr<C4LoaderScreen> pLoaderScreen;
 	void Default();
 	void Clear();
 	bool StartDrawing();

@@ -18,22 +18,21 @@
 
 C4ConsoleGUI::C4ConsoleGUI()
 {
-	state = new C4ConsoleGUI::State(this);
+	state = std::make_unique<C4ConsoleGUI::State>(this);
 }
 
-C4ConsoleGUI::~C4ConsoleGUI() {delete state;}
+C4ConsoleGUI::~C4ConsoleGUI() = default;
 
 #define DEFINE_STANDARD_DLG_METHODS(cls)\
 cls::cls()\
 {\
-	state = new cls::State(this);\
+	state = std::make_unique<cls::State>(this);\
 	Default();\
 }\
 \
 cls::~cls()\
 {\
 	Clear();\
-	delete state;\
 }\
 
 DEFINE_STANDARD_DLG_METHODS(C4ToolsDlg)

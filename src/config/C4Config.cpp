@@ -367,11 +367,10 @@ bool C4Config::Load(const char *config_file)
 			CompileFromBuf<StdCompilerINIRead>(*this, *buf);
 		}
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
 		// Configuration file syntax error?
-		LogF("Error loading configuration: %s"/*LoadResStr("IDS_ERR_CONFREAD") - restbl not yet loaded*/, pExc->Msg.c_str());
-		delete pExc;
+		LogF("Error loading configuration: %s"/*LoadResStr("IDS_ERR_CONFREAD") - restbl not yet loaded*/, pExc.Msg.c_str());
 		return false;
 	}
 
@@ -452,10 +451,9 @@ bool C4Config::Save()
 			SaveStringToFile(filename.c_str(), IniWrite.getOutput());
 		}
 	}
-	catch (StdCompiler::Exception *exception)
+	catch (const StdCompiler::Exception &exception)
 	{
-		LogF(LoadResStr("IDS_ERR_CONFSAVE"), exception->Msg.c_str());
-		delete exception;
+		LogF(LoadResStr("IDS_ERR_CONFSAVE"), exception.Msg.c_str());
 		return false;
 	}
 	return true;

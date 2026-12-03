@@ -101,11 +101,11 @@ public:
 
 private:
 	CStdCSec RefCSec;
-	C4Network2Reference *pReference{nullptr};
+	std::unique_ptr<C4Network2Reference> pReference;
 
 public:
 	void Clear();
-	void SetReference(C4Network2Reference *pReference);
+	void SetReference(std::unique_ptr<C4Network2Reference> pReference);
 
 protected:
 	// Overridden
@@ -138,7 +138,7 @@ public:
 	C4Network2RefClient() : C4HTTPClient() {}
 
 	bool QueryReferences();
-	bool GetReferences(C4Network2Reference **&rpReferences, int32_t &rRefCount);
+	bool GetReferences(std::vector<std::unique_ptr<C4Network2Reference>> &references);
 };
 
 #endif // C4NETWORK2REFERENCE_H

@@ -214,7 +214,7 @@ void C4Network2Players::HandlePlayerInfoUpdRequest(const class C4ClientPlayerInf
 	// so future player join request will take the other joined  clients into consideration
 	// when assigning player colors, etc.; it will also start resource loading
 	// in running mode, this call will also put the actual player joins into the queue
-	::Control.DoInput(CID_PlrInfo, new C4ControlPlayerInfo(OwnInfoPacket), CDT_Direct);
+	::Control.DoInput(CID_PlrInfo, std::make_unique<C4ControlPlayerInfo>(OwnInfoPacket), CDT_Direct);
 	// notify lobby of updates
 	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
 	if (pLobby) pLobby->OnPlayersChange();
@@ -225,11 +225,10 @@ void C4Network2Players::HandlePlayerInfo(const class C4ClientPlayerInfos &rInfoP
 	// network only
 	assert(::Network.isEnabled());
 	// copy client player infos out of packet to be used in local list
-	C4ClientPlayerInfos *pClientInfo = new C4ClientPlayerInfos(rInfoPacket);
-	// add client info  to local player info list - eventually deleting pClientInfo and
+	// add client info  to local player info list - eventually deleting the copy and
 	// returning a pointer to the new info structure when multiple player infos are merged
 	// may also replace existing info, if this is an update-call
-	pClientInfo = rInfoList.AddInfo(pClientInfo);
+	C4ClientPlayerInfos *pClientInfo = rInfoList.AddInfo(std::make_unique<C4ClientPlayerInfos>(rInfoPacket));
 	// make sure team list reflects teams set in player infos
 	Game.Teams.RecheckPlayers();
 	Game.Teams.RecheckTeams(); // recheck random teams - if a player left, teams may need to be rebalanced
@@ -263,9 +262,9 @@ void C4Network2Players::SendUpdatedPlayers()
 		if (pUpdInfo->IsUpdated())
 		{
 			pUpdInfo->ResetUpdated();
-			C4ControlPlayerInfo *pkSend = new C4ControlPlayerInfo(*pUpdInfo);
+			auto pkSend = std::make_unique<C4ControlPlayerInfo>(*pUpdInfo);
 			// send info to all
-			::Control.DoInput(CID_PlrInfo, pkSend, CDT_Direct);
+			::Control.DoInput(CID_PlrInfo, std::move(pkSend), CDT_Direct);
 		}
 }
 
@@ -355,13 +354,13 @@ void C4Network2Players::JoinUnjoinedPlayersInControlQueue(C4ClientPlayerInfos *p
 				{
 					// join with resource
 					Game.Input.Add(CID_JoinPlr,
-					               new C4ControlJoinPlayer(pPlrRes->getFile(), pNewPacket->GetClientID(), pInfo->GetID(), pPlrRes->getCore()));
+					               std::make_unique<C4ControlJoinPlayer>(pPlrRes->getFile(), pNewPacket->GetClientID(), pInfo->GetID(), pPlrRes->getCore()));
 				}
 				else
 				{
 					// join without resource (script player)
 					Game.Input.Add(CID_JoinPlr,
-					               new C4ControlJoinPlayer(nullptr, pNewPacket->GetClientID(), pInfo->GetID()));
+					               std::make_unique<C4ControlJoinPlayer>(nullptr, pNewPacket->GetClientID(), pInfo->GetID()));
 				}
 			}
 }
@@ -403,23 +402,23 @@ void C4Network2Players::OnClientPart(C4Client *pPartClient)
 {
 	// lobby could be notified about the removal - but this would be redundant, because
 	// client leave notification is already done directly; this will delete any associated players
-	C4ClientPlayerInfos **ppCltInfo = rInfoList.GetInfoPtrByClientID(pPartClient->getID());
+	C4ClientPlayerInfos *pCltInfo = rInfoList.GetInfoByClientID(pPartClient->getID());
 	// abort here if no info is registered - client seems to have had a short life only, anyway...
-	if (!ppCltInfo) return;
+	if (!pCltInfo) return;
 	// remove all unjoined player infos
-	for (int32_t i = 0; i < (*ppCltInfo)->GetPlayerCount();)
+	for (int32_t i = 0; i < pCltInfo->GetPlayerCount();)
 	{
-		C4PlayerInfo *pInfo = (*ppCltInfo)->GetPlayerInfo(i);
+		C4PlayerInfo *pInfo = pCltInfo->GetPlayerInfo(i);
 		// not joined yet? remove it
 		if (!pInfo->HasJoined())
-			(*ppCltInfo)->RemoveIndexedInfo(i);
+			pCltInfo->RemoveIndexedInfo(i);
 		else
 			// just ignore, the "removed" flag will be set eventually
 			i++;
 	}
 	// empty? remove
-	if (!(*ppCltInfo)->GetPlayerCount())
-		rInfoList.RemoveInfo(ppCltInfo);
+	if (!pCltInfo->GetPlayerCount())
+		rInfoList.RemoveInfo(pCltInfo);
 	// update team association to left player
 	Game.Teams.RecheckPlayers();
 	// host: update player data according to leaver

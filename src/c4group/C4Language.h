@@ -34,7 +34,7 @@ public:
 	std::string Info;
 	std::string Fallback;
 private:
-	C4LanguageInfo* Next;
+	std::unique_ptr<C4LanguageInfo> Next;
 };
 
 class C4Language
@@ -46,7 +46,7 @@ private:
 	C4Group PackDirectory;
 	C4GroupSet Packs;
 	C4GroupSet PackGroups;
-	class C4LanguageInfo* Infos;
+	std::unique_ptr<C4LanguageInfo> Infos;
 	std::string PackGroupLocation;
 public:
 	bool CloseGroup(const char *strPath);

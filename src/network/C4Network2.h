@@ -144,9 +144,9 @@ protected:
 	class C4GameControlNetwork *pControl{nullptr};
 
 	// lobby
-	C4GameLobby::MainDlg *pLobby{nullptr};
+	std::unique_ptr<C4GameLobby::MainDlg> pLobby;
 	bool fLobbyRunning{false};
-	C4GameLobby::Countdown *pLobbyCountdown{nullptr};
+	std::unique_ptr<C4GameLobby::Countdown> pLobbyCountdown;
 
 	// master server used
 	std::string MasterServerAddress;
@@ -166,7 +166,7 @@ protected:
 	bool fLeagueEndSent;
 
 	// league
-	class C4LeagueClient *pLeagueClient{nullptr};
+	std::unique_ptr<class C4LeagueClient> pLeagueClient;
 
 	// game password
 	std::string sPassword;
@@ -190,7 +190,7 @@ protected:
 	StdBuf StreamingBuf;
 	z_stream StreamCompressor;
 
-	class C4HTTPClient *pStreamer;
+	std::unique_ptr<class C4HTTPClient> pStreamer;
 	unsigned int iCurrentStreamAmount, iCurrentStreamPosition;
 
 	// puncher
@@ -213,7 +213,7 @@ public:
 	bool isJoinAllowed() const { return fAllowJoin; }
 	bool isObservingAllowed() const { return fAllowObserve; }
 
-	class C4GameLobby::MainDlg *GetLobby() const { return pLobby; } // lobby publication
+	class C4GameLobby::MainDlg *GetLobby() const { return pLobby.get(); } // lobby publication
 	const char *GetPassword() const { return sPassword.c_str(); } // Oh noez, now the password is public!
 	bool isPassworded() const { return !sPassword.empty(); }
 

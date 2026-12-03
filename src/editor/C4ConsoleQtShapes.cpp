@@ -1664,24 +1664,24 @@ bool C4ConsoleQtPolygon::IsVertexHit(int32_t vertex_index, Qt::CursorShape *drag
 
 /* Shape list */
 
-C4ConsoleQtShape *C4ConsoleQtShapes::CreateShape(class C4Object *for_obj, C4PropList *props, const C4Value &val, const class C4PropertyDelegateShape *parent_delegate)
+std::unique_ptr<C4ConsoleQtShape> C4ConsoleQtShapes::CreateShape(class C4Object *for_obj, C4PropList *props, const C4Value &val, const class C4PropertyDelegateShape *parent_delegate)
 {
 	C4String *type = props->GetPropertyStr(P_Type);
 	if (!type) return nullptr;
-	C4ConsoleQtShape *shape = nullptr;
-	if (type->GetData() == "rect") shape = new C4ConsoleQtRect(for_obj, props, parent_delegate, this);
-	else if (type->GetData() == "circle") shape = new C4ConsoleQtCircle(for_obj, props, parent_delegate, this);
-	else if (type->GetData() == "point") shape = new C4ConsoleQtPoint(for_obj, props, parent_delegate, this);
-	else if (type->GetData() == "graph") shape = new C4ConsoleQtGraph(for_obj, props, parent_delegate, this);
-	else if (type->GetData() == "polyline") shape = new C4ConsoleQtPolyline(for_obj, props, parent_delegate, this);
-	else if (type->GetData() == "polygon") shape = new C4ConsoleQtPolygon(for_obj, props, parent_delegate, this);
+	std::unique_ptr<C4ConsoleQtShape> shape;
+	if (type->GetData() == "rect") shape = std::make_unique<C4ConsoleQtRect>(for_obj, props, parent_delegate, this);
+	else if (type->GetData() == "circle") shape = std::make_unique<C4ConsoleQtCircle>(for_obj, props, parent_delegate, this);
+	else if (type->GetData() == "point") shape = std::make_unique<C4ConsoleQtPoint>(for_obj, props, parent_delegate, this);
+	else if (type->GetData() == "graph") shape = std::make_unique<C4ConsoleQtGraph>(for_obj, props, parent_delegate, this);
+	else if (type->GetData() == "polyline") shape = std::make_unique<C4ConsoleQtPolyline>(for_obj, props, parent_delegate, this);
+	else if (type->GetData() == "polygon") shape = std::make_unique<C4ConsoleQtPolygon>(for_obj, props, parent_delegate, this);
 	shape->SetValue(val);
 	return shape;
 }
 
-void C4ConsoleQtShapes::AddShape(C4ConsoleQtShape *shape)
+void C4ConsoleQtShapes::AddShape(std::unique_ptr<C4ConsoleQtShape> shape)
 {
-	if (shape) shapes.emplace_back(shape);
+	if (shape) shapes.push_back(std::move(shape));
 }
 
 void C4ConsoleQtShapes::RemoveShape(C4ConsoleQtShape *shape)
@@ -1819,10 +1819,10 @@ void C4ConsoleQtShapeHolder::Clear()
 	}
 }
 
-void C4ConsoleQtShapeHolder::Set(C4ConsoleQtShape *new_shape)
+void C4ConsoleQtShapeHolder::Set(std::unique_ptr<C4ConsoleQtShape> new_shape)
 {
-	if (shape == new_shape) return;
+	if (shape == new_shape.get()) return;
 	Clear();
-	shape = new_shape;
-	if (shape) ::Console.EditCursor.GetShapes()->AddShape(shape);
+	shape = new_shape.get();
+	if (shape) ::Console.EditCursor.GetShapes()->AddShape(std::move(new_shape));
 }

@@ -40,16 +40,11 @@ namespace C4GUI
 		keys.emplace_back(K_RETURN);
 		if (Config.Controls.GamepadGuiControl)
 			ControllerKeys::Ok(keys);
-		pKeyButton = new C4KeyBinding(keys, "GUIButtonPress", KEYSCOPE_Gui,
+		pKeyButton = std::make_unique<C4KeyBinding>(keys, "GUIButtonPress", KEYSCOPE_Gui,
 		                              new ControlKeyCB<Button>(*this, &Button::KeyButtonDown, &Button::KeyButtonUp), C4CustomKey::PRIO_Ctrl);
 		sText = "";
 		// set new button text
 		SetText(szBtnText);
-	}
-
-	Button::~Button()
-	{
-		delete pKeyButton;
 	}
 
 	void Button::SetText(const char *szToText)

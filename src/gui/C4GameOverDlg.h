@@ -53,7 +53,7 @@ class C4GameOverDlg : public C4GUI::Dialog, private C4ApplicationSec1Timer
 private:
 	static bool is_shown;
 	int32_t iPlrListCount;
-	class C4PlayerInfoListBox **ppPlayerLists;
+	std::vector<class C4PlayerInfoListBox *> ppPlayerLists;
 	C4GUI::Label *pNetResultLabel{nullptr}; // label showing league result, disconnect, etc.
 	C4GUI::Button *pBtnExit, *pBtnContinue;
 	bool fIsNetDone{false}; // set if league is evaluated and round results arrived

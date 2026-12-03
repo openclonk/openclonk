@@ -182,22 +182,21 @@ C4GameResList &C4GameResList::operator = (const C4GameResList &List)
 {
 	Clear();
 	// Copy the list
-	iResCount = iResCapacity = List.iResCount;
-	pResList = new C4GameRes *[iResCapacity];
-	for (int i = 0; i < iResCount; i++)
-		pResList[i] = new C4GameRes(*List.pResList[i]);
+	pResList.reserve(List.pResList.size());
+	for (const auto &pRes : List.pResList)
+		pResList.push_back(std::make_unique<C4GameRes>(*pRes));
 	return *this;
 }
 
 C4GameRes *C4GameResList::iterRes(C4GameRes *pLast, C4Network2ResType eType)
 {
-	for (int i = 0; i < iResCount; i++)
+	for (const auto &pRes : pResList)
 		if (!pLast)
 		{
-			if (eType == NRT_Null || pResList[i]->getType() == eType)
-				return pResList[i];
+			if (eType == NRT_Null || pRes->getType() == eType)
+				return pRes.get();
 		}
-		else if (pLast == pResList[i])
+		else if (pLast == pRes.get())
 			pLast = nullptr;
 	return nullptr;
 }
@@ -205,11 +204,7 @@ C4GameRes *C4GameResList::iterRes(C4GameRes *pLast, C4Network2ResType eType)
 void C4GameResList::Clear()
 {
 	// clear them
-	for (int32_t i = 0; i < iResCount; i++)
-		delete pResList[i];
-	delete [] pResList;
-	pResList = nullptr;
-	iResCount = iResCapacity = 0;
+	pResList.clear();
 }
 
 void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
@@ -292,28 +287,30 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 C4GameRes *C4GameResList::CreateByFile(C4Network2ResType eType, const char *szFile)
 {
 	// Create & set
-	C4GameRes *pRes = new C4GameRes();
+	auto pNewRes = std::make_unique<C4GameRes>();
+	C4GameRes *pRes = pNewRes.get();
 	pRes->SetFile(eType, szFile);
 	// Add to list
-	Add(pRes);
+	Add(std::move(pNewRes));
 	return pRes;
 }
 
 C4GameRes *C4GameResList::CreateByNetRes(C4Network2Res::Ref pNetRes)
 {
 	// Create & set
-	C4GameRes *pRes = new C4GameRes();
+	auto pNewRes = std::make_unique<C4GameRes>();
+	C4GameRes *pRes = pNewRes.get();
 	pRes->SetNetRes(pNetRes);
 	// Add to list
-	Add(pRes);
+	Add(std::move(pNewRes));
 	return pRes;
 }
 
 bool C4GameResList::InitNetwork(C4Network2ResList *pNetResList)
 {
 	// Check all resources without attached network resource object
-	for (int i = 0; i < iResCount; i++)
-		if (!pResList[i]->InitNetwork(pNetResList))
+	for (const auto &pRes : pResList)
+		if (!pRes->InitNetwork(pNetResList))
 			return false;
 	// Success
 	return true;
@@ -321,16 +318,16 @@ bool C4GameResList::InitNetwork(C4Network2ResList *pNetResList)
 
 void C4GameResList::CalcHashes()
 {
-	for (int32_t i = 0; i < iResCount; i++)
-		pResList[i]->CalcHash();
+	for (const auto &pRes : pResList)
+		pRes->CalcHash();
 }
 
 bool C4GameResList::RetrieveFiles()
 {
 	// wait for all resources
-	for (int32_t i = 0; i < iResCount; i++)
+	for (const auto &pRes : pResList)
 	{
-		const C4Network2ResCore &Core = *pResList[i]->getResCore();
+		const C4Network2ResCore &Core = *pRes->getResCore();
 		std::string ResNameBuf = FormatString("%s: %s", LoadResStr("IDS_DLG_DEFINITION"), GetFilename(Core.getFileName()));
 		if (!::Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.c_str()))
 			return false;
@@ -338,19 +335,9 @@ bool C4GameResList::RetrieveFiles()
 	return true;
 }
 
-void C4GameResList::Add(C4GameRes *pRes)
+void C4GameResList::Add(std::unique_ptr<C4GameRes> pRes)
 {
-	// Enlarge
-	if (iResCount >= iResCapacity)
-	{
-		iResCapacity += 10;
-		C4GameRes **pnResList = new C4GameRes *[iResCapacity];
-		for (int i = 0; i < iResCount; i++)
-			pnResList[i] = pResList[i];
-		pResList = pnResList;
-	}
-	// Add
-	pResList[iResCount++] = pRes;
+	pResList.push_back(std::move(pRes));
 }
 
 void C4GameResList::CompileFunc(StdCompiler *pComp)
@@ -359,19 +346,16 @@ void C4GameResList::CompileFunc(StdCompiler *pComp)
 	// Clear previous data
 	if (deserializing) Clear();
 	// Compile resource count
+	int32_t iResCount = pResList.size();
 	pComp->Value(mkNamingCountAdapt(iResCount, "Resource"));
 	// Create list
 	if (deserializing)
-	{
-		pResList = new C4GameRes *[iResCapacity = iResCount];
-		ZeroMem(pResList, sizeof(*pResList) * iResCount);
-	}
+		pResList.resize(iResCount);
 	// Compile list
 	pComp->Value(
 	  mkNamingAdapt(
-	    mkArrayAdaptMap(pResList, iResCount, mkPtrAdaptNoNull<C4GameRes>),
+	    mkArrayAdaptMap(pResList.data(), iResCount, mkUniquePtrAdaptNoNull<C4GameRes>),
 	    "Resource"));
-	mkPtrAdaptNoNull<C4GameRes>(*pResList);
 }
 
 

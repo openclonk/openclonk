@@ -622,7 +622,7 @@ void C4Effect::SetPropertyByS(C4String * k, const C4Value & to)
 				throw C4AulExecError("effect: Target is readonly");
 			case P_Time: iTime = to.getInt(); return;
 			case P_Prototype:
-				throw new C4AulExecError("effect: Prototype is readonly");
+				throw C4AulExecError("effect: Prototype is readonly");
 		}
 	}
 	C4PropListNumbered::SetPropertyByS(k, to);
@@ -645,7 +645,7 @@ void C4Effect::ResetProperty(C4String * k)
 				throw C4AulExecError("effect: Target is readonly");
 			case P_Time: iTime = 0; return;
 			case P_Prototype:
-				throw new C4AulExecError("effect: Prototype is readonly");
+				throw C4AulExecError("effect: Prototype is readonly");
 		}
 	}
 	C4PropListNumbered::ResetProperty(k);

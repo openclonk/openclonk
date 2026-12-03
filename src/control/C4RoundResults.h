@@ -94,8 +94,7 @@ class C4RoundResultsPlayers
 {
 private:
 	// players
-	C4RoundResultsPlayer **ppPlayers{nullptr};
-	int32_t iPlayerCount{0}, iPlayerCapacity{0};
+	std::vector<std::unique_ptr<C4RoundResultsPlayer>> ppPlayers;
 
 public:
 	C4RoundResultsPlayers() = default;
@@ -106,15 +105,11 @@ public:
 
 	void CompileFunc(StdCompiler *pComp);
 
-private:
-	void GrowList(size_t iByVal);
-
-public:
 	C4RoundResultsPlayer *GetByIndex(int32_t idx) const;
 	C4RoundResultsPlayer *GetByID(int32_t id) const;
-	int32_t GetCount() const { return iPlayerCount; }
+	int32_t GetCount() const { return ppPlayers.size(); }
 
-	void Add(C4RoundResultsPlayer *pNewPlayer);
+	void Add(std::unique_ptr<C4RoundResultsPlayer> pNewPlayer);
 	C4RoundResultsPlayer *GetCreateByID(int32_t id);
 
 	bool operator ==(const C4RoundResultsPlayers &cmp);

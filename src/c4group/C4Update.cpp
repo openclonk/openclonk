@@ -31,10 +31,10 @@ C4Config *GetCfg();
 bool C4Group_CopyEntry(C4Group *pFrom, C4Group *pTo, const char *strItemName)
 {
 	// read entry
-	char *pData; size_t iSize;
-	if (!pFrom->LoadEntry(strItemName, &pData, &iSize))
+	StdBuf Data;
+	if (!pFrom->LoadEntry(strItemName, &Data))
 		return false;
-	if (!pTo->Add(strItemName, pData, iSize, false, true))
+	if (!pTo->Add(strItemName, Data, false, true))
 		return false;
 	return true;
 }
@@ -255,9 +255,8 @@ bool C4UpdatePackageCore::Load(C4Group &hGroup)
 		// Compile data
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(*this, "Update"), *Source);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &)
 	{
-		delete pExc;
 		return false;
 	}
 	return true;
@@ -272,9 +271,8 @@ bool C4UpdatePackageCore::Save(C4Group &hGroup)
 		// add to group
 		return hGroup.Add(C4CFN_UpdateCore, Core, false, true);
 	}
-	catch (StdCompiler::Exception * pExc)
+	catch (const StdCompiler::Exception &)
 	{
-		delete pExc;
 		return false;
 	}
 }
@@ -292,11 +290,10 @@ bool C4UpdatePackage::Load(C4Group *pGroup)
 		// Compile data
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(*this, "Update"), *Source);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
 		std::string Name = pGroup->GetFullName() + DirSep + C4CFN_UpdateCore;
-		WriteLog("ERROR: %s (in %s)", pExc->Msg.c_str(), Name.c_str());
-		delete pExc;
+		WriteLog("ERROR: %s (in %s)", pExc.Msg.c_str(), Name.c_str());
 		return false;
 	}
 	return true;
@@ -528,9 +525,8 @@ bool C4UpdatePackage::DoUpdate(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 
 bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 {
-	char *pData;
 	// sort entries
-	if (pUpdateData->LoadEntry(C4CFN_UpdateEntries, &pData, nullptr, 1))
+	if (std::optional<std::string> Data = pUpdateData->LoadEntryString(C4CFN_UpdateEntries, true))
 	{
 		// delete all entries that do not appear in the entries list
 		std::string strItemName;
@@ -538,7 +534,7 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 		while (pGrpTo->FindNextEntry("*", &strItemName))
 		{
 			bool fGotIt = false;
-			for (int i = 0; std::optional<std::string> strItemName2 = C4Group_GetSegment(pData, i, '|'); i++)
+			for (int i = 0; std::optional<std::string> strItemName2 = C4Group_GetSegment(Data->c_str(), i, '|'); i++)
 			{
 				// remove separator; in list?
 				if (TextUntil(*strItemName2, '=') == strItemName)
@@ -552,7 +548,7 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 		}
 		// set entry times, set sort list
 		std::string strSortList;
-		for (int i = 0; std::optional<std::string> segment = C4Group_GetSegment(pData, i, '|'); i++)
+		for (int i = 0; std::optional<std::string> segment = C4Group_GetSegment(Data->c_str(), i, '|'); i++)
 		{
 			// strip checksum/time (if given); copy to sort list
 			strSortList += TextUntil(*segment, '=');
@@ -560,7 +556,6 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 		}
 		// sort by list
 		pGrpTo->Sort(strSortList.c_str());
-		delete[] pData;
 	}
 	// copy header from update group
 	pGrpTo->SetHead(*pUpdateData);
@@ -724,9 +719,9 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 		if (ChildGrp2.OpenAsChild(pGrp2, strItemName))
 		{
 			// open in Grp1
-			C4Group *pChildGrp1 = new C4GroupEx();
+			std::unique_ptr<C4Group> pChildGrp1 = std::make_unique<C4GroupEx>();
 			if (!pGrp1 || !pChildGrp1->OpenAsChild(pGrp1, strItemName))
-				{ delete pChildGrp1; pChildGrp1 = nullptr; }
+				pChildGrp1.reset();
 			// open group for update data
 			C4GroupEx UpdGroup; std::string strTempGroupName;
 			if (!UpdGroup.OpenAsChild(pUpGrp, strItemName))
@@ -735,11 +730,11 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 				strTempGroupName = C4Group_GetTempPath();
 				strTempGroupName += "~upd";
 				MakeTempFilename(&strTempGroupName);
-				if (!UpdGroup.Open(strTempGroupName.c_str(), true)) { delete pChildGrp1; WriteLog("Error: could not create temp group\n"); return false; }
+				if (!UpdGroup.Open(strTempGroupName.c_str(), true)) { pChildGrp1.reset(); WriteLog("Error: could not create temp group\n"); return false; }
 			}
 			// do nested MkUp-search
 			bool Modified = false;
-			bool fSuccess = MkUp(pChildGrp1, &ChildGrp2, &UpdGroup, &Modified);
+			bool fSuccess = MkUp(pChildGrp1.get(), &ChildGrp2, &UpdGroup, &Modified);
 			// sort & close
 			extern const char ** C4Group_SortList;
 			UpdGroup.SortByList(C4Group_SortList, ChildGrp2.GetName());
@@ -768,7 +763,7 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 				if (!strTempGroupName.empty())
 					if (!EraseItem(strTempGroupName.c_str()))
 							{ WriteLog("Error: could not delete temporary directory\n"); return false; }
-			delete pChildGrp1;
+			pChildGrp1.reset();
 		}
 		else
 		{

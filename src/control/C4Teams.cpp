@@ -28,7 +28,7 @@
 // C4Team
 
 C4Team::C4Team(const C4Team &rCopy)
-		: piPlayers(new int32_t[rCopy.GetPlayerCount()]),
+		: piPlayers(std::make_unique<int32_t[]>(rCopy.GetPlayerCount())),
 		iPlayerCount(rCopy.GetPlayerCount()),
 		iPlayerCapacity(rCopy.GetPlayerCount()),
 		iID(rCopy.GetID()), Name(rCopy.Name), iPlrStartIndex(rCopy.iPlrStartIndex), dwClr(rCopy.dwClr),
@@ -41,7 +41,7 @@ C4Team::C4Team(const C4Team &rCopy)
 
 void C4Team::Clear()
 {
-	delete [] piPlayers; piPlayers = nullptr;
+	piPlayers.reset();
 	iPlayerCount = iPlayerCapacity = iMaxPlayer = 0;
 	iID = 0; Name.clear();
 	sIconSpec.clear();
@@ -55,9 +55,9 @@ void C4Team::AddPlayer(C4PlayerInfo &rInfo, bool fAdjustPlayer)
 	// add player; grow vector if necessary
 	if (iPlayerCount >= iPlayerCapacity)
 	{
-		int32_t *piNewPlayers = new int32_t[iPlayerCapacity = (iPlayerCount+4)&~3];
-		if (iPlayerCount) memcpy(piNewPlayers, piPlayers, iPlayerCount*sizeof(int32_t));
-		delete [] piPlayers; piPlayers = piNewPlayers;
+		auto piNewPlayers = std::make_unique<int32_t[]>(iPlayerCapacity = (iPlayerCount+4)&~3);
+		if (iPlayerCount) memcpy(piNewPlayers.get(), piPlayers.get(), iPlayerCount*sizeof(int32_t));
+		piPlayers = std::move(piNewPlayers);
 	}
 	// store new player
 	piPlayers[iPlayerCount++] = rInfo.GetID();
@@ -102,7 +102,7 @@ void C4Team::RemovePlayerByID(int32_t iID)
 
 bool C4Team::IsPlayerIDInTeam(int32_t iID)
 {
-	int32_t i=iPlayerCount, *piPlr = piPlayers;
+	int32_t i=iPlayerCount, *piPlr = piPlayers.get();
 	while (i--) if (*piPlr++ == iID) return true;
 	return false;
 }
@@ -110,7 +110,7 @@ bool C4Team::IsPlayerIDInTeam(int32_t iID)
 int32_t C4Team::GetFirstUnjoinedPlayerID() const
 {
 	// search for a player that does not have the join-flag set
-	int32_t i=iPlayerCount, idPlr, *piPlr = piPlayers;
+	int32_t i=iPlayerCount, idPlr, *piPlr = piPlayers.get();
 	C4PlayerInfo *pInfo;
 	while (i--)
 		if ((pInfo = Game.PlayerInfos.GetPlayerInfoByID(idPlr = *piPlr++)))
@@ -129,8 +129,8 @@ void C4Team::CompileFunc(StdCompiler *pComp)
 	if (pComp->isDeserializer() && Name.size() > C4MaxName) Name.resize(C4MaxName);
 	pComp->Value(mkNamingAdapt(iPlrStartIndex,       "PlrStartIndex",  0));
 	pComp->Value(mkNamingAdapt(iPlayerCount,         "PlayerCount", 0));
-	if (pComp->isDeserializer()) { delete [] piPlayers; piPlayers = new int32_t [iPlayerCapacity = iPlayerCount]; ZeroMem(piPlayers, sizeof(*piPlayers) * iPlayerCount); }
-	pComp->Value(mkNamingAdapt(mkArrayAdapt(piPlayers, iPlayerCount, -1), "Players"));
+	if (pComp->isDeserializer()) { piPlayers = std::make_unique<int32_t[]>(iPlayerCapacity = iPlayerCount); }
+	pComp->Value(mkNamingAdapt(mkArrayAdapt(piPlayers.get(), iPlayerCount, -1), "Players"));
 	pComp->Value(mkNamingAdapt(dwClr,                "Color",        0u));
 	pComp->Value(mkNamingAdapt(mkParAdapt(sIconSpec, StdCompiler::RCT_All),
 	                                                 "IconSpec",     ""));
@@ -255,9 +255,6 @@ void C4TeamList::Clear()
 {
 	// del all teams
 	ClearTeams();
-	// del player team vector
-	delete [] ppList; ppList = nullptr;
-	iTeamCapacity = 0;
 	fAllowHostilityChange = true;
 	fAllowTeamSwitch = false;
 	fCustom = false;
@@ -272,10 +269,9 @@ void C4TeamList::Clear()
 C4TeamList &C4TeamList::operator =(const C4TeamList &rCopy)
 {
 	Clear();
-	if ((iTeamCount = iTeamCapacity = rCopy.iTeamCount))
-		ppList = new C4Team *[iTeamCapacity];
-	for (int i = 0; i < iTeamCount; i++)
-		ppList[i] = new C4Team(*rCopy.ppList[i]);
+	ppList.reserve(rCopy.ppList.size());
+	for (const auto &pTeam : rCopy.ppList)
+		ppList.push_back(std::make_unique<C4Team>(*pTeam));
 	iLastTeamID = rCopy.iLastTeamID;
 	fAllowHostilityChange = rCopy.fAllowHostilityChange;
 	fAllowTeamSwitch = rCopy.fAllowTeamSwitch;
@@ -331,38 +327,29 @@ bool C4TeamList::CanLocalSeeTeam() const
 	return !!Game.IsRunning;
 }
 
-void C4TeamList::AddTeam(C4Team *pNewTeam)
+void C4TeamList::AddTeam(std::unique_ptr<C4Team> pNewTeam)
 {
-	// add team; grow vector if necessary
-	if (iTeamCount >= iTeamCapacity)
-	{
-		// grow up to the nearest multiple of 4 elements
-		// (TODO: Replace the whole thing e.g. with a simple std::vector<C4Team>)
-		C4Team **ppNewTeams = new C4Team*[(iTeamCapacity = ((iTeamCount+4)&~3))];
-		if (iTeamCount) memcpy(ppNewTeams, ppList, iTeamCount*sizeof(C4Team *));
-		delete [] ppList; ppList = ppNewTeams;
-	}
-	// store new team
-	ppList[iTeamCount++] = pNewTeam;
 	// adjust ID
 	iLastTeamID = std::max(pNewTeam->iID, iLastTeamID);
+	// store new team
+	ppList.push_back(std::move(pNewTeam));
 }
 
 void C4TeamList::ClearTeams()
 {
 	// delete all teams
-	C4Team **ppTeam=ppList;
-	if (iTeamCount) { while (iTeamCount--) delete *(ppTeam++); iTeamCount = 0; }
+	ppList.clear();
 	iLastTeamID = 0;
 }
 
 C4Team *C4TeamList::CreateTeam(const char *szName)
 {
 	// custom team
-	C4Team *pNewTeam = new C4Team();
+	auto pNewTeamOwned = std::make_unique<C4Team>();
+	C4Team *pNewTeam = pNewTeamOwned.get();
 	pNewTeam->iID = iLastTeamID + 1;
 	pNewTeam->Name = std::string(szName).substr(0, C4MaxName);
-	AddTeam(pNewTeam);
+	AddTeam(std::move(pNewTeamOwned));
 	pNewTeam->RecheckColor(*this);
 	return pNewTeam;
 }
@@ -380,8 +367,7 @@ bool C4TeamList::GenerateDefaultTeams(int32_t iUpToID)
 
 C4Team *C4TeamList::GetTeamByID(int32_t iID) const
 {
-	C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-	for (; iCnt--; ++ppCheck) if ((*ppCheck)->GetID() == iID) return *ppCheck;
+		for (const auto &pCheck : ppList) if (pCheck->GetID() == iID) return pCheck.get();
 	return nullptr;
 }
 
@@ -402,49 +388,45 @@ C4Team *C4TeamList::GetGenerateTeamByID(int32_t iID)
 C4Team *C4TeamList::GetTeamByIndex(int32_t iIndex) const
 {
 	// safety
-	if (!Inside<int32_t>(iIndex, 0, iTeamCount-1)) return nullptr;
+	if (!Inside<int32_t>(iIndex, 0, GetTeamCount()-1)) return nullptr;
 	// direct list access
-	return ppList[iIndex];
+	return ppList[iIndex].get();
 }
 
 C4Team *C4TeamList::GetTeamByName(const char *szName) const
 {
 	assert(szName);
-	C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-	for (; iCnt--; ++ppCheck) if (SEqual((*ppCheck)->GetName(), szName)) return *ppCheck;
+		for (const auto &pCheck : ppList) if (SEqual(pCheck->GetName(), szName)) return pCheck.get();
 	return nullptr;
 }
 
 C4Team *C4TeamList::GetTeamByPlayerID(int32_t iID) const
 {
-	C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-	for (; iCnt--; ++ppCheck) if ((*ppCheck)->IsPlayerIDInTeam(iID)) return *ppCheck;
+		for (const auto &pCheck : ppList) if (pCheck->IsPlayerIDInTeam(iID)) return pCheck.get();
 	return nullptr;
 }
 
 int32_t C4TeamList::GetLargestTeamID() const
 {
 	int32_t iLargest = 0;
-	C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-	for (; iCnt--; ++ppCheck) iLargest = std::max((*ppCheck)->GetID(), iLargest);
+		for (const auto &pCheck : ppList) iLargest = std::max(pCheck->GetID(), iLargest);
 	return iLargest;
 }
 
 C4Team *C4TeamList::GetRandomSmallestTeam() const
 {
 	C4Team *pLowestTeam = nullptr; int iLowestTeamCount = 0;
-	C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-	for (; iCnt--; ++ppCheck)
+		for (const auto &pCheck : ppList)
 	{
-		if ((*ppCheck)->IsFull()) continue; // do not join into full teams
-		if (!pLowestTeam || pLowestTeam->GetPlayerCount() > (*ppCheck)->GetPlayerCount())
+		if (pCheck->IsFull()) continue; // do not join into full teams
+		if (!pLowestTeam || pLowestTeam->GetPlayerCount() > pCheck->GetPlayerCount())
 		{
-			pLowestTeam = *ppCheck;
+			pLowestTeam = pCheck.get();
 			iLowestTeamCount = 1;
 		}
-		else if (pLowestTeam->GetPlayerCount() == (*ppCheck)->GetPlayerCount())
+		else if (pLowestTeam->GetPlayerCount() == pCheck->GetPlayerCount())
 			if (!UnsyncedRandom(++iLowestTeamCount))
-				pLowestTeam = *ppCheck;
+				pLowestTeam = pCheck.get();
 	}
 	return pLowestTeam;
 }
@@ -564,29 +546,20 @@ void C4TeamList::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(iMaxScriptPlayers, "MaxScriptPlayers", 0));
 	pComp->Value(mkNamingAdapt(mkParAdapt(sScriptPlayerNames, StdCompiler::RCT_All), "ScriptPlayerNames", ""));
 
-	int32_t iOldTeamCount = iTeamCount;
+	int32_t iTeamCount = ppList.size();
 	pComp->Value(mkNamingCountAdapt(iTeamCount,  "Team"));
 
 	if (pComp->isDeserializer())
 	{
-		while (iOldTeamCount--) delete ppList[iOldTeamCount];
-		delete [] ppList;
-		if ((iTeamCapacity = iTeamCount))
-		{
-			ppList = new C4Team *[iTeamCapacity];
-			memset(ppList, 0, sizeof(C4Team *)*iTeamCapacity);
-		}
-		else
-			ppList = nullptr;
+		ppList.clear();
+		ppList.resize(iTeamCount);
 	}
 
 	if (iTeamCount)
 	{
-		// Force compiler to spezialize
-		mkPtrAdaptNoNull(*ppList);
 		// Save team list, using map-function.
 		pComp->Value(mkNamingAdapt(
-		               mkArrayAdaptMap(ppList, iTeamCount, mkPtrAdaptNoNull<C4Team>),
+		               mkArrayAdaptMap(ppList.data(), iTeamCount, mkUniquePtrAdaptNoNull<C4Team>),
 		               "Team"));
 	}
 
@@ -595,7 +568,7 @@ void C4TeamList::CompileFunc(StdCompiler *pComp)
 		// adjust last team ID, which may not be set properly for player-generated team files
 		iLastTeamID = std::max(GetLargestTeamID(), iLastTeamID);
 		// force automatic generation of teams if none are defined
-		if (!iTeamCount) fAutoGenerateTeams = true;
+		if (ppList.empty()) fAutoGenerateTeams = true;
 	}
 }
 
@@ -652,7 +625,7 @@ bool C4TeamList::Save(C4Group &hGroup)
 		// save it
 		hGroup.Add(C4CFN_Teams, Buf, false, true);
 	}
-	catch (StdCompiler::Exception *)
+	catch (const StdCompiler::Exception &)
 		{ return false; }
 	// done, success
 	return true;
@@ -660,8 +633,7 @@ bool C4TeamList::Save(C4Group &hGroup)
 
 void C4TeamList::RecheckPlayers()
 {
-	C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-	for (; iCnt--; ++ppCheck) (*ppCheck)->RecheckPlayers();
+		for (const auto &pCheck : ppList) pCheck->RecheckPlayers();
 }
 
 void C4TeamList::RecheckTeams()
@@ -689,10 +661,9 @@ void C4TeamList::RecheckTeams()
 		if (!pLowestTeam) break; // no teams: Nothing to re-distribute.
 		// get largest team that has relocateable players
 		C4Team *pLargestTeam = nullptr;
-		C4Team **ppCheck=ppList; int32_t iCnt=iTeamCount;
-		for (; iCnt--; ++ppCheck) if (!pLargestTeam || pLargestTeam->GetPlayerCount() > (*ppCheck)->GetPlayerCount())
-				if ((*ppCheck)->GetFirstUnjoinedPlayerID())
-					pLargestTeam = *ppCheck;
+				for (const auto &pCheck : ppList) if (!pLargestTeam || pLargestTeam->GetPlayerCount() > pCheck->GetPlayerCount())
+				if (pCheck->GetFirstUnjoinedPlayerID())
+					pLargestTeam = pCheck.get();
 		// no team can redistribute?
 		if (!pLargestTeam) break;
 		// redistribution won't help much?
@@ -789,7 +760,7 @@ void C4TeamList::SendSetTeamDist(TeamDist eNewTeamDist)
 {
 	assert(::Control.isCtrlHost());
 	// set it for all clients
-	::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
+	::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
 }
 
 std::string C4TeamList::GetTeamDistString() const
@@ -831,7 +802,7 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 void C4TeamList::SendSetTeamColors(bool fEnabled)
 {
 	// set it for all clients
-	::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_TeamColors, fEnabled), CDT_Sync);
+	::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamColors, fEnabled), CDT_Sync);
 }
 
 void C4TeamList::SetTeamColors(bool fEnabled)

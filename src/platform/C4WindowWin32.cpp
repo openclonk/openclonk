@@ -29,6 +29,7 @@
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Viewport.h"
 #include "graphics/C4DrawGL.h"
+#include "graphics/C4Surface.h"
 #include "gui/C4MouseControl.h"
 #include "lib/C4Rect.h"
 #include "platform/C4AppWin32Impl.h"

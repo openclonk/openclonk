@@ -22,6 +22,9 @@
 
 #include "object/C4Id.h"
 
+#include <list>
+#include <memory>
+
 class C4ObjectLink
 {
 public:
@@ -50,7 +53,7 @@ public:
 
 	C4ObjectLink *First, *Last;
 	int Mass;
-	std::list<int32_t> *pEnumerated;
+	std::unique_ptr<std::list<int32_t>> pEnumerated;
 
 	enum SortType { stNone = 0, stMain, stContents, stReverse };
 

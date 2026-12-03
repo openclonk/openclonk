@@ -26,10 +26,9 @@ class C4StartupOptionsDlg : public C4StartupDlg
 	// main dlg stuff -----------------------------------------------------
 public:
 	C4StartupOptionsDlg(); // ctor
-	~C4StartupOptionsDlg() override; // dtor
 
 private:
-	class C4KeyBinding *pKeyBack;
+	std::unique_ptr<C4KeyBinding> pKeyBack;
 	bool fConfigSaved{false}; // set when config has been saved because dlg is closed; prevents double save
 	bool fCanGoBack{true}; // set if dlg has not been recreated yet, in which case going back to a previous dialog is not possible
 	C4GUI::Tabular *pOptionsTabular;
@@ -138,7 +137,7 @@ private:
 
 	// sound tab ----------------------------------------------------------
 private:
-	C4KeyBinding *pKeyToggleMusic; // extra key binding for music: Must also update checkbox in real-time
+	std::unique_ptr<C4KeyBinding> pKeyToggleMusic; // extra key binding for music: Must also update checkbox in real-time
 	BoolConfig *pFESoundCheck;
 	C4GUI::CheckBox *pFEMusicCheck;
 
@@ -228,14 +227,13 @@ private:
 		bool fGamepad;            // if set, gamepad control sets are being configured
 		int32_t iMaxControlSets;  // number of control sets configured in this area - must be smaller or equal to C4MaxControlSet
 		int32_t iSelectedCtrlSet; // keyboard or gamepad set that is currently being configured
-		class C4GUI::IconButton ** ppKeyControlSetBtns; // buttons to select configured control set - array in length of iMaxControlSets
+		std::vector<C4GUI::IconButton *> ppKeyControlSetBtns; // buttons to select configured control set - array in length of iMaxControlSets
 		class KeySelButton * KeyControlBtns[C4MaxKey];  // buttons to configure individual kbd set buttons
 		C4StartupOptionsDlg *pOptionsDlg;
 		ControlConfigListBox *control_list;
 		class C4GUI::CheckBox *pGUICtrl;
 	public:
 		ControlConfigArea(const C4Rect &rcArea, int32_t iHMargin, int32_t iVMargin, bool fGamepad, C4StartupOptionsDlg *pOptionsDlg);
-		~ControlConfigArea() override;
 
 		void UpdateCtrlSet();
 

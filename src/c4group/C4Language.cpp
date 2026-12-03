@@ -40,10 +40,7 @@ static bool GetRelativePath(const char *strPath, const char *strRelativeTo, std:
 
 C4Language Languages;
 
-C4Language::C4Language()
-{
-	Infos = nullptr;
-}
+C4Language::C4Language() = default;
 
 C4Language::~C4Language()
 {
@@ -84,14 +81,10 @@ bool C4Language::Init()
 			while (PackDirectory.FindNextEntry("*.ocg", &strEntry))
 			{
 				std::string strPackFilename = FormatString("%s" DirSep "%s", C4CFN_Languages, strEntry.c_str());
-				pPack = new C4Group();
-				if (pPack->Open(strPackFilename.c_str()))
+				auto pNewPack = std::make_unique<C4Group>();
+				if (pNewPack->Open(strPackFilename.c_str()))
 				{
-					Packs.RegisterGroup(*pPack, true, C4GSCnt_Language, false);
-				}
-				else
-				{
-					delete pPack;
+					Packs.RegisterGroup(*pNewPack.release(), true, C4GSCnt_Language, false);
 				}
 			}
 		}
@@ -118,14 +111,8 @@ void C4Language::Clear()
 	// Close pack directory
 	PackDirectory.Close();
 	// Clear infos
-	C4LanguageInfo* pNext;
 	while (Infos)
-	{
-		pNext = Infos->Next;
-		delete Infos;
-		Infos = pNext;
-	}
-	Infos = nullptr;
+		Infos = std::move(Infos->Next);
 }
 
 int C4Language::GetPackCount()
@@ -136,7 +123,7 @@ int C4Language::GetPackCount()
 int C4Language::GetInfoCount()
 {
 	int iCount = 0;
-	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
+	for (C4LanguageInfo *pInfo = Infos.get(); pInfo; pInfo = pInfo->Next.get())
 		iCount++;
 	return iCount;
 }
@@ -294,7 +281,7 @@ namespace
 void C4Language::LoadInfos(C4Group &hGroup)
 {
 	std::string strEntry;
-	char *strTable;
+	StdBuf strTable;
 	// Look for language string tables
 	hGroup.ResetSearch();
 	while (hGroup.FindNextEntry(C4CFN_Language, &strEntry))
@@ -307,33 +294,33 @@ void C4Language::LoadInfos(C4Group &hGroup)
 		// of the same code - the system always loads the first string table found for a given code
 		if (!FindInfo(strCode.c_str()))
 			// Load language string table
-			if (hGroup.LoadEntry(strEntry.c_str(), &strTable, nullptr, 1))
+			if (hGroup.LoadEntry(strEntry.c_str(), &strTable))
 			{
+				// The table may be empty, so don't use LoadEntryString
+				std::string table(static_cast<const char *>(strTable.getData()), strTable.getSize());
 				// New language info
-				C4LanguageInfo *pInfo = new C4LanguageInfo;
+				auto pInfo = std::make_unique<C4LanguageInfo>();
 				// Get language code by entry name
 				pInfo->Code = strCode;
 				ToUpperCase(pInfo->Code);
 				// Get language name, info, fallback from table
-				pInfo->Name = GetResStr("IDS_LANG_NAME", strTable);
-				pInfo->Info = GetResStr("IDS_LANG_INFO", strTable);
-				pInfo->Fallback = GetResStr("IDS_LANG_FALLBACK", strTable);
+				pInfo->Name = GetResStr("IDS_LANG_NAME", table.c_str());
+				pInfo->Info = GetResStr("IDS_LANG_INFO", table.c_str());
+				pInfo->Fallback = GetResStr("IDS_LANG_FALLBACK", table.c_str());
 				// Safety: pipe character is not allowed in any language info string
 				ReplaceChar(pInfo->Name, '|', ' ');
 				ReplaceChar(pInfo->Info, '|', ' ');
 				ReplaceChar(pInfo->Fallback, '|', ' ');
-				// Delete table
-				delete [] strTable;
 				// Add info to list
-				pInfo->Next = Infos;
-				Infos = pInfo;
+				pInfo->Next = std::move(Infos);
+				Infos = std::move(pInfo);
 			}
 	}
 }
 
 C4LanguageInfo* C4Language::GetInfo(int iIndex)
 {
-	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
+	for (C4LanguageInfo *pInfo = Infos.get(); pInfo; pInfo = pInfo->Next.get())
 		if (iIndex <= 0)
 			return pInfo;
 		else
@@ -343,7 +330,7 @@ C4LanguageInfo* C4Language::GetInfo(int iIndex)
 
 C4LanguageInfo* C4Language::FindInfo(const char *strCode)
 {
-	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
+	for (C4LanguageInfo *pInfo = Infos.get(); pInfo; pInfo = pInfo->Next.get())
 		if (EqualsNoCase(std::string_view(pInfo->Code).substr(0, 2), std::string_view(strCode).substr(0, 2)))
 			return pInfo;
 	return nullptr;

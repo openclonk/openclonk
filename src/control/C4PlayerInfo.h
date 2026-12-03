@@ -208,11 +208,7 @@ public:
 class C4ClientPlayerInfos
 {
 private:
-	// std::vector...
-	int32_t iPlayerCount{0};               // number of clients registered into the list
-	int32_t iPlayerCapacity{0};            // size of pClients-array
-	C4PlayerInfo **ppPlayers{nullptr};       // array of registered client information
-	void GrowList(size_t iByVal); // increase list capacity
+	std::vector<std::unique_ptr<C4PlayerInfo>> ppPlayers; // registered client information
 
 	int32_t iClientID{-1};          // ID of client described by this packet
 
@@ -228,7 +224,7 @@ private:
 	uint32_t dwFlags{0}; // bit mask of the above flags
 
 public:
-	C4ClientPlayerInfos(const char *szJoinFilenames=nullptr, bool fAdd=false, C4PlayerInfo *pAddInfo=nullptr); // ctor; sets local data (or makes an add-player-packet if filename is given) if par is true
+	C4ClientPlayerInfos(const char *szJoinFilenames=nullptr, bool fAdd=false, std::unique_ptr<C4PlayerInfo> pAddInfo=nullptr); // ctor; sets local data (or makes an add-player-packet if filename is given) if par is true
 	C4ClientPlayerInfos(const C4ClientPlayerInfos &rCopy); // copy ctor
 	~C4ClientPlayerInfos() { Clear(); }                   // dtor
 
@@ -236,7 +232,7 @@ public:
 
 	void Clear();                                     // del all players
 	void GrabMergeFrom(C4ClientPlayerInfos &rFrom);   // merge existing player info packed into this one - empties pFrom!
-	void AddInfo(C4PlayerInfo *pAddInfo);             // add info to list
+	void AddInfo(std::unique_ptr<C4PlayerInfo> pAddInfo); // add info to list
 	void RemoveIndexedInfo(int32_t iAtIndex);             // remove info from list (delete it)
 	void RemoveInfo(int32_t idPlr);                       // remove info from list (delete it)
 
@@ -248,7 +244,7 @@ public:
 	void ResetAdd() { dwFlags &= ~CIF_AddPlayers; }
 
 	// query functions
-	int32_t GetPlayerCount() const { return iPlayerCount; } // get number of player infos available
+	int32_t GetPlayerCount() const { return ppPlayers.size(); } // get number of player infos available
 	int32_t GetFlaggedPlayerCount(DWORD dwFlag) const;      // get number of player infos with any of the given flags set
 	C4PlayerInfo *GetPlayerInfo(int32_t iIndex) const;      // get indexed player info
 	C4PlayerInfo *GetPlayerInfo(int32_t iIndex, C4PlayerType eType) const;      // get indexed player info of given type
@@ -305,11 +301,8 @@ public:
 class C4PlayerInfoList
 {
 private:
-	// std::vector...
-	int32_t iClientCount{0};               // number of clients registered into the list
-	int32_t iClientCapacity{0};            // size of pClients-array
-	C4ClientPlayerInfos **ppClients{nullptr}; // array of registered client information
-	void GrowList(size_t iByVal); // increase list capacity
+	std::vector<std::unique_ptr<C4ClientPlayerInfos>> ppClients; // registered client information
+	int32_t GetInfoIndexByClientID(int32_t iClientID) const; // get index of info for a specific client ID; -1 if not found
 
 	int32_t iLastPlayerID{0};              // last ID given to a player
 
@@ -344,7 +337,7 @@ public:
 	// this takes over the pNewClientInfo ptr, and may invalidate (delete) it!
 	// the pointer to the info structure as it is valid in the list is returned
 	// when infos are added, unset IDs will automatically be assigned (should happen for host only!)
-	C4ClientPlayerInfos *AddInfo(C4ClientPlayerInfos *pNewClientInfo);
+	C4ClientPlayerInfos *AddInfo(std::unique_ptr<C4ClientPlayerInfos> pNewClientInfo);
 
 	// resolve any color conflicts in self AND given (optional) packet. Sets Updated-flags.
 	void ResolvePlayerAttributeConflicts(C4ClientPlayerInfos *pSecPacket);
@@ -354,12 +347,11 @@ public:
 	void UpdatePlayerAttributes();
 
 	// query functions
-	int32_t GetInfoCount() const { return iClientCount; }    // get number of registered client infos
+	int32_t GetInfoCount() const { return ppClients.size(); }    // get number of registered client infos
 	C4ClientPlayerInfos *GetIndexedInfo(int32_t iIndex) const // get client player infos by indexed
-	{ return (ppClients && Inside<int32_t>(iIndex, 0, iClientCount-1)) ? ppClients[iIndex] : nullptr; }
-	C4ClientPlayerInfos **GetInfoPtrByClientID(int32_t iClientID) const; // get info for a specific client ID
-	C4ClientPlayerInfos *GetInfoByClientID(int32_t iClientID) const
-	{ C4ClientPlayerInfos **ppNfo = GetInfoPtrByClientID(iClientID); return ppNfo ? *ppNfo : nullptr; }
+	{ return Inside<int32_t>(iIndex, 0, GetInfoCount()-1) ? ppClients[iIndex].get() : nullptr; }
+	C4ClientPlayerInfos *GetInfoByClientID(int32_t iClientID) const // get info for a specific client ID
+	{ int32_t iIndex = GetInfoIndexByClientID(iClientID); return iIndex >= 0 ? ppClients[iIndex].get() : nullptr; }
 	C4PlayerInfo *GetPlayerInfoByIndex(int32_t index) const;  // get player info by index (for running through all players regardless of clients or ids)
 	C4PlayerInfo *GetPlayerInfoByID(int32_t id) const;        // get player info by unique player ID
 	C4PlayerInfo *GetPlayerInfoByID(int32_t id, int32_t *pidClient) const;  // get player info by unique player ID, and assign associated client
@@ -383,8 +375,7 @@ public:
 	bool HasSameTeamPlayers(int32_t iClient1, int32_t iClient2) const; // check all active players; return true if two of them on different clients are in the same team
 	C4PlayerInfo *FindUnassociatedRestoreInfo(const C4PlayerInfoList &rRestoreInfoList); // find a player in the given list that has not been associated by a player in this list
 
-	void RemoveInfo(C4ClientPlayerInfos **ppRemoveInfo) // remove client info given by direct ptr into list
-	{ *ppRemoveInfo = ppClients[--iClientCount]; /* maybe redundant self-assignment; no vector shrink */ }
+	void RemoveInfo(C4ClientPlayerInfos *pRemoveInfo); // remove (and delete) client info; the last info is moved into its place
 
 public:
 	bool Load(C4Group &hGroup, const char *szFromFile, class C4LangStringTable *pLang=nullptr); // clear self and load from group file

@@ -225,9 +225,8 @@ void C4MaterialCore::CompileFunc(StdCompiler *pComp)
 		{
 			pComp->Value(mkNamingAdapt(Incendiary, "Incendiary"));
 		}
-		catch (StdCompiler::NotFoundException *ex)
+		catch (const StdCompiler::NotFoundException &)
 		{
-			delete ex;
 			pComp->Value(mkNamingAdapt(Incendiary, "Incindiary", 0));
 		}
 	}
@@ -315,8 +314,8 @@ C4MaterialMap::~C4MaterialMap()
 
 void C4MaterialMap::Clear()
 {
-	delete [] Map; Map=nullptr; Num=0;
-	delete [] ppReactionMap; ppReactionMap = nullptr;
+	Map.reset(); Num=0;
+	ppReactionMap.reset();
 }
 
 int32_t C4MaterialMap::Load(C4Group &hGroup)
@@ -327,8 +326,7 @@ int32_t C4MaterialMap::Load(C4Group &hGroup)
 	int32_t mat_num=hGroup.EntryCount(C4CFN_MaterialFiles);
 
 	// Allocate new map
-	C4Material *pNewMap = new C4Material [mat_num + Num];
-	if (!pNewMap) return 0;
+	std::unique_ptr<C4Material[]> pNewMap(new C4Material [mat_num + Num]);
 
 	// Load material cores to map
 	hGroup.ResetSearch(); int32_t cnt=0;
@@ -340,7 +338,7 @@ int32_t C4MaterialMap::Load(C4Group &hGroup)
 		}
 		// Load mat
 		if (!pNewMap[cnt].Load(hGroup,entryname.c_str()))
-			{ delete [] pNewMap; return 0; }
+			{ return 0; }
 		// A new material?
 		if (Get(pNewMap[cnt].Name.c_str()) == MNone)
 			cnt++;
@@ -351,8 +349,7 @@ int32_t C4MaterialMap::Load(C4Group &hGroup)
 	{
 		pNewMap[cnt+i] = Map[i];
 	}
-	delete [] Map;
-	Map = pNewMap;
+	Map = std::move(pNewMap);
 
 	// set material number
 	Num+=cnt;
@@ -381,16 +378,15 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 	if (::MaterialMap.Num>C4MaxMaterial)
 		{ LogFatal(LoadResStr("IDS_PRC_TOOMANYMATS")); return false; }
 	// build reaction function map
-	delete [] ppReactionMap;
 	typedef C4MaterialReaction * C4MaterialReactionPtr;
-	ppReactionMap = new C4MaterialReactionPtr[(Num+1)*(Num+1)];
+	ppReactionMap.reset(new C4MaterialReactionPtr[(Num+1)*(Num+1)]);
 	for (int32_t iMatPXS=-1; iMatPXS<Num; iMatPXS++)
 	{
-		C4Material *pMatPXS = (iMatPXS+1) ? Map+iMatPXS : nullptr;
+		C4Material *pMatPXS = (iMatPXS+1) ? Map.get()+iMatPXS : nullptr;
 		for (int32_t iMatLS=-1; iMatLS<Num; iMatLS++)
 		{
 			C4MaterialReaction *pReaction = nullptr;
-			C4Material *pMatLS  = ( iMatLS+1) ? Map+ iMatLS : nullptr;
+			C4Material *pMatLS  = ( iMatLS+1) ? Map.get()+ iMatLS : nullptr;
 			// natural stuff: material conversion here?
 			if (pMatPXS && !pMatPXS->sInMatConvert.empty() && EqualsNoCase(pMatPXS->sInMatConvert, pMatLS ? std::string_view(pMatLS->Name) : C4TLS_MatSky))
 				pReaction = &DefReactConvert;
@@ -423,7 +419,7 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 	int32_t cnt;
 	for (cnt=0; cnt<Num; cnt++)
 	{
-		C4Material *pMat = Map+cnt;
+		C4Material *pMat = Map.get()+cnt;
 		const char *szTextureOverlay = nullptr;
 		// newgfx: init pattern
 		if (!Map[cnt].sTextureOverlay.empty())
@@ -458,7 +454,7 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 		C4Texture * Texture;
 		if (!Map[cnt].sPXSGfx.empty())
 			if ((Texture=::TextureMap.GetTexture(Map[cnt].sPXSGfx.c_str())))
-				if ((sfcTexture=Texture->Surface32))
+				if ((sfcTexture=Texture->Surface32.get()))
 					Map[cnt].PXSFace.Set(sfcTexture, Map[cnt].PXSGfxRt.x, Map[cnt].PXSGfxRt.y, Map[cnt].PXSGfxRt.Wdt, Map[cnt].PXSGfxRt.Hgt);
 		// evaluate reactions for that material
 		for (auto & iRCnt : pMat->CustomReactionList)
@@ -650,8 +646,8 @@ bool C4MaterialMap::SortEnumeration(int32_t iMat, const char *szMatName)
 void C4MaterialMap::Default()
 {
 	Num=0;
-	Map=nullptr;
-	ppReactionMap=nullptr;
+	Map.reset();
+	ppReactionMap.reset();
 	max_shape_width=max_shape_height=0;
 }
 

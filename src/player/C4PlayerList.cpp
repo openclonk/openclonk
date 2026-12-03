@@ -486,7 +486,7 @@ bool C4PlayerList::RemoveAtClient(const char *szName, bool fDisconnect)
 bool C4PlayerList::CtrlRemove(int iPlayer, bool fDisconnect)
 {
 	// Add packet to input
-	Game.Input.Add(CID_RemovePlr, new C4ControlRemovePlr(iPlayer, fDisconnect));
+	Game.Input.Add(CID_RemovePlr, std::make_unique<C4ControlRemovePlr>(iPlayer, fDisconnect));
 	return true;
 }
 

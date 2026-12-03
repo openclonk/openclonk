@@ -21,6 +21,7 @@
 
 #include "game/C4Application.h"
 #include "graphics/C4Draw.h"
+#include "graphics/C4Surface.h"
 #include "platform/C4Window.h"
 
 /* C4AbstractApp */

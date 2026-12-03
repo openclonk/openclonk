@@ -38,7 +38,7 @@ private:
 private:
 	// array - row/col zero are row/coloumn headers
 	int32_t iRows{0},iCols{0};
-	Entry *pEntries{nullptr};
+	std::unique_ptr<Entry[]> pEntries;
 
 	// realloc arrays, copy stuff
 	void AddRow(int32_t iInsertBefore);
@@ -62,7 +62,7 @@ protected:
 	int32_t iDlgShow{0}; // ref counter for dialog show
 
 	// not bounds-checked!
-	Entry *GetCell(int32_t iCol, int32_t iRow) const { return pEntries+iRow*iCols+iCol; }
+	Entry *GetCell(int32_t iCol, int32_t iRow) const { return pEntries.get()+iRow*iCols+iCol; }
 
 	friend class C4ScoreboardDlg;
 

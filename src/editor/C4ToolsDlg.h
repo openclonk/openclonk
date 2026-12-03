@@ -44,7 +44,7 @@ class C4ToolsDlg
 	friend class C4ConsoleGUI;
 	private:
 	class State;
-	State *state;
+	std::unique_ptr<State> state;
 public:
 	C4ToolsDlg();
 	~C4ToolsDlg();

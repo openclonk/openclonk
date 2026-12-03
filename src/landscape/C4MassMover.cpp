@@ -129,7 +129,7 @@ bool C4MassMover::Execute()
 	if (GBackMat(x,y)!=Mat) { Cease(); return false; }
 
 	// Check for transfer target space
-	C4Material *pMat = ::MaterialMap.Map+Mat;
+	C4Material *pMat = ::MaterialMap.Map.get()+Mat;
 	tx=x; ty=y;
 	if (!::Landscape.FindMatPath(tx,ty,+1,pMat->Density,pMat->MaxSlide))
 	{

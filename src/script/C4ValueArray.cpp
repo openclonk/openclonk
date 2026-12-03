@@ -35,7 +35,7 @@ C4ValueArray::C4ValueArray(const C4ValueArray &ValueArray2)
 
 C4ValueArray::~C4ValueArray()
 {
-	delete[] pData; pData = nullptr;
+	pData.reset();
 	iSize = iCapacity = 0;
 }
 
@@ -74,22 +74,22 @@ void C4ValueArray::Sort(class C4SortObject &rSort)
 	if (rSort.PrepareCache(this))
 	{
 		// Initialize position array
-		intptr_t i, *pPos = new intptr_t[iSize];
+		std::vector<intptr_t> pPos(iSize);
+		intptr_t i;
 		for (i = 0; i < iSize; i++) pPos[i] = i;
 		// Sort
-		std::stable_sort(pPos, pPos+iSize, C4SortObjectSTLCache(rSort, pData));
+		std::stable_sort(pPos.begin(), pPos.end(), C4SortObjectSTLCache(rSort, pData.get()));
 		// Save actual object pointers in array (hacky).
 		for (i = 0; i < iSize; i++)
 			pPos[i] = reinterpret_cast<intptr_t>(pData[pPos[i]]._getObj());
 		// Set the values
 		for (i = 0; i < iSize; i++)
 			pData[i].SetPropList(reinterpret_cast<C4PropList *>(pPos[i]));
-		delete [] pPos;
 	}
 	else
 		// Be sure to use stable sort, as otherweise the algorithm isn't garantueed
 		// to produce identical results on all platforms!
-		std::stable_sort(pData, pData+iSize, C4SortObjectSTL(rSort));
+		std::stable_sort(pData.get(), pData.get()+iSize, C4SortObjectSTL(rSort));
 }
 
 struct C4ValueArraySortStringscomp
@@ -105,7 +105,7 @@ struct C4ValueArraySortStringscomp
 void C4ValueArray::SortStrings()
 {
 	assert(!constant);
-	std::stable_sort(pData, pData+iSize, C4ValueArraySortStringscomp());
+	std::stable_sort(pData.get(), pData.get()+iSize, C4ValueArraySortStringscomp());
 }
 
 struct C4ValueArraySortcomp
@@ -129,8 +129,8 @@ void C4ValueArray::Sort(bool descending)
 {
 	assert(!constant);
 	// sort by whatever type the values have
-	std::stable_sort(pData, pData+iSize, C4ValueArraySortcomp());
-	if (descending) std::reverse(pData, pData+iSize);
+	std::stable_sort(pData.get(), pData.get()+iSize, C4ValueArraySortcomp());
+	if (descending) std::reverse(pData.get(), pData.get()+iSize);
 }
 
 struct C4ValueArraySortPropertycomp
@@ -155,8 +155,8 @@ bool C4ValueArray::SortByProperty(C4String *prop_name, bool descending)
 		if (!pData[i].getPropList())
 			return false;
 	// now sort
-	std::stable_sort(pData, pData+iSize, C4ValueArraySortPropertycomp(prop_name));
-	if (descending) std::reverse(pData, pData+iSize);
+	std::stable_sort(pData.get(), pData.get()+iSize, C4ValueArraySortPropertycomp(prop_name));
+	if (descending) std::reverse(pData.get(), pData.get()+iSize);
 	return true;
 }
 
@@ -184,8 +184,8 @@ bool C4ValueArray::SortByArrayElement(int32_t element_idx, bool descending)
 			return false;
 	}
 	// now sort
-	std::stable_sort(pData, pData+iSize, C4ValueArraySortArrayElementcomp(element_idx));
-	if (descending) std::reverse(pData, pData+iSize);
+	std::stable_sort(pData.get(), pData.get()+iSize, C4ValueArraySortArrayElementcomp(element_idx));
+	if (descending) std::reverse(pData.get(), pData.get()+iSize);
 	return true;
 }
 
@@ -235,8 +235,7 @@ void C4ValueArray::SetSize(int32_t inSize)
 	if (inSize > MaxSize) return;
 
 	// create new array
-	C4Value* pnData = new C4Value [inSize];
-	if (!pnData) return;
+	auto pnData = std::make_unique<C4Value[]>(inSize);
 
 	// move existing values
 	int32_t i;
@@ -244,8 +243,7 @@ void C4ValueArray::SetSize(int32_t inSize)
 		pnData[i] = pData[i];
 
 	// replace
-	delete[] pData;
-	pData = pnData;
+	pData = std::move(pnData);
 	iSize = iCapacity = inSize;
 }
 
@@ -260,7 +258,7 @@ bool C4ValueArray::operator==(const C4ValueArray& IntList2) const
 
 void C4ValueArray::Reset()
 {
-	delete[] pData; pData = nullptr;
+	pData.reset();
 	iSize = iCapacity = 0;
 }
 
@@ -276,14 +274,14 @@ void C4ValueArray::CompileFunc(class StdCompiler *pComp, C4ValueNumbers * number
 	// Size. Reset if not found.
 	try
 		{ pComp->Value(inSize); }
-	catch (StdCompiler::NotFoundException *pExc)
-		{ Reset(); delete pExc; return; }
+	catch (const StdCompiler::NotFoundException &)
+		{ Reset(); return; }
 	// Separator
 	pComp->Separator(StdCompiler::SEP_SEP2);
 	// Allocate
 	if (pComp->isDeserializer()) this->SetSize(inSize);
 	// Values
-	pComp->Value(mkArrayAdaptMap(pData, iSize, C4Value(), mkParAdaptMaker(numbers)));
+	pComp->Value(mkArrayAdaptMap(pData.get(), iSize, C4Value(), mkParAdaptMaker(numbers)));
 }
 
 enum { C4VALUEARRAY_DEBUG = 0 };
@@ -337,11 +335,13 @@ void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value 
 		if(iNewSize != iSize)
 		{
 			int32_t i,j;
-			C4Value* pnData = pData;
+			std::unique_ptr<C4Value[]> pnNewData;
+			C4Value* pnData = pData.get();
 
 			if(iNewSize > iCapacity)
 			{
-				 pnData = new C4Value [iNewSize];
+				 pnNewData = std::make_unique<C4Value[]>(iNewSize);
+				 pnData = pnNewData.get();
 
 				 // Copy first part of old array
 				for(i = 0; i < startIndex && i < iSize; ++i)
@@ -366,10 +366,9 @@ void C4ValueArray::SetSlice(int32_t startIndex, int32_t endIndex, const C4Value 
 			}
 
 			// Other values should have been initialized to 0 by new
-			if(pData != pnData)
+			if(pnNewData)
 			{
-				delete [] pData;
-				pData = pnData;
+				pData = std::move(pnNewData);
 				iCapacity = iSize = iNewSize;
 			}
 			else

@@ -337,15 +337,9 @@ StdMeshAnimation::StdMeshAnimation(const StdMeshAnimation& other):
 	// Note that all Tracks are already default-initialized to zero
 	for (unsigned int i = 0; i < Tracks.size(); ++i)
 		if (other.Tracks[i])
-			Tracks[i] = new StdMeshTrack(*other.Tracks[i]);
+			Tracks[i] = std::make_unique<StdMeshTrack>(*other.Tracks[i]);
 
 	OriginSkeleton = other.OriginSkeleton;
-}
-
-StdMeshAnimation::~StdMeshAnimation()
-{
-	for (auto & Track : Tracks)
-		delete Track;
 }
 
 StdMeshAnimation& StdMeshAnimation::operator=(const StdMeshAnimation& other)
@@ -355,30 +349,24 @@ StdMeshAnimation& StdMeshAnimation::operator=(const StdMeshAnimation& other)
 	Name = other.Name;
 	Length = other.Length;
 
-	for (auto & Track : Tracks)
-		delete Track;
-
+	Tracks.clear();
 	Tracks.resize(other.Tracks.size());
 
 	for (unsigned int i = 0; i < Tracks.size(); ++i)
 		if (other.Tracks[i])
-			Tracks[i] = new StdMeshTrack(*other.Tracks[i]);
+			Tracks[i] = std::make_unique<StdMeshTrack>(*other.Tracks[i]);
 
 	return *this;
 }
 
 StdMeshSkeleton::StdMeshSkeleton() = default;
 
-StdMeshSkeleton::~StdMeshSkeleton()
-{
-	for (auto & Bone : Bones)
-		delete Bone;
-}
+StdMeshSkeleton::~StdMeshSkeleton() = default;
 
 void StdMeshSkeleton::AddMasterBone(StdMeshBone *bone)
 {
 	bone->Index = Bones.size(); // Remember index in master bone table
-	Bones.push_back(bone);
+	Bones.emplace_back(bone);
 	for (auto & i : bone->Children)
 		AddMasterBone(i);
 }
@@ -388,7 +376,7 @@ const StdMeshBone* StdMeshSkeleton::GetBoneByName(std::string_view name) const
 	// Lookup parent bone
 	for (const auto & Bone : Bones)
 		if (Bone->Name == name)
-			return Bone;
+			return Bone.get();
 
 	return nullptr;
 }
@@ -493,7 +481,7 @@ void StdMeshSkeleton::InsertAnimation(const StdMeshSkeleton& source, const StdMe
 	{
 		if (bone_index_source[i] > -1 && animation.Tracks[bone_index_source[i]] != nullptr)
 		{
-			anim.Tracks[i] = new StdMeshTrack(*animation.Tracks[bone_index_source[i]]);
+			anim.Tracks[i] = std::make_unique<StdMeshTrack>(*animation.Tracks[bone_index_source[i]]);
 		}
 	}
 
@@ -785,10 +773,10 @@ StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode()
 	Leaf.Position = nullptr;
 }
 
-StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, ValueProvider* position)
+StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, std::unique_ptr<ValueProvider> position)
 {
 	Leaf.Animation = animation;
-	Leaf.Position = position;
+	Leaf.Position = position.release();
 }
 
 StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshBone* bone, const StdMeshTransformation& trans):
@@ -798,12 +786,12 @@ StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshBone* bo
 	Custom.Transformation = new StdMeshTransformation(trans);
 }
 
-StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, ValueProvider* weight):
+StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, std::unique_ptr<ValueProvider> weight):
 		Type(LinearInterpolationNode), Parent(nullptr)
 {
 	LinearInterpolation.ChildLeft = child_left;
 	LinearInterpolation.ChildRight = child_right;
-	LinearInterpolation.Weight = weight;
+	LinearInterpolation.Weight = weight.release();
 }
 
 StdMeshInstanceAnimationNode::~StdMeshInstanceAnimationNode()
@@ -832,7 +820,7 @@ bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTr
 	switch (Type)
 	{
 	case LeafNode:
-		track = Leaf.Animation->Tracks[bone];
+		track = Leaf.Animation->Tracks[bone].get();
 		if (!track) return false;
 		transformation = track->GetTransformAt(fixtof(Leaf.Position->Value), Leaf.Animation->Length);
 		return true;
@@ -967,9 +955,9 @@ void StdMeshInstanceAnimationNode::ClearPointers(class C4Object* pObj)
 
 StdMeshInstance::AttachedMesh::AttachedMesh() = default;
 
-StdMeshInstance::AttachedMesh::AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, Denumerator* denumerator,
+StdMeshInstance::AttachedMesh::AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, std::unique_ptr<Denumerator> denumerator,
 		unsigned int parent_bone, unsigned int child_bone, const StdMeshMatrix& transform, uint32_t flags):
-		Number(number), Parent(parent), Child(child), OwnChild(own_child), ChildDenumerator(denumerator),
+		Number(number), Parent(parent), Child(child), OwnChild(own_child), ChildDenumerator(std::move(denumerator)),
 		ParentBone(parent_bone), ChildBone(child_bone), AttachTrans(transform), Flags(flags),
 		FinalTransformDirty(true)
 {
@@ -980,7 +968,6 @@ StdMeshInstance::AttachedMesh::~AttachedMesh()
 {
 	if (OwnChild)
 		delete Child;
-	delete ChildDenumerator;
 }
 
 bool StdMeshInstance::AttachedMesh::SetParentBone(std::string_view bone)
@@ -1077,11 +1064,12 @@ StdMeshInstance::StdMeshInstance(const StdMesh& mesh, float completion):
 	for (unsigned int i = 0; i < Mesh->GetNumSubMeshes(); ++i)
 	{
 		const StdSubMesh& submesh = Mesh->GetSubMesh(i);
-		SubMeshInstances[i] = new StdSubMeshInstance(*this, submesh, completion);
+		SubMeshInstances[i] = std::make_unique<StdSubMeshInstance>(*this, submesh, completion);
 	}
 
 	// copy, order is fine at the moment since only default materials are used.
-	SubMeshInstancesOrdered = SubMeshInstances;
+	for (auto & SubMeshInstance : SubMeshInstances)
+		SubMeshInstancesOrdered.push_back(SubMeshInstance.get());
 }
 
 StdMeshInstance::~StdMeshInstance()
@@ -1102,12 +1090,6 @@ StdMeshInstance::~StdMeshInstance()
 	while (!AnimationStack.empty())
 		StopAnimation(AnimationStack.front());
 	assert(AnimationNodes.empty());
-
-	// Delete submeshes
-	for (auto & SubMeshInstance : SubMeshInstances)
-	{
-		delete SubMeshInstance;
-	}
 }
 
 void StdMeshInstance::SetFaceOrdering(FaceOrdering ordering)
@@ -1159,26 +1141,26 @@ void StdMeshInstance::SetCompletion(float completion)
 #endif
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(std::string_view animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(std::string_view animation_name, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	const StdMeshAnimation* animation = Mesh->GetSkeleton().GetAnimationByName(animation_name);
-	if (!animation) { delete position; delete weight; return nullptr; }
+	if (!animation) return nullptr;
 
-	return PlayAnimation(*animation, slot, sibling, position, weight, stop_previous_animation);
+	return PlayAnimation(*animation, slot, sibling, std::move(position), std::move(weight), stop_previous_animation);
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	position->Value = Clamp(position->Value, Fix0, ftofix(animation.Length));
-	AnimationNode* child = new AnimationNode(&animation, position);
-	InsertAnimationNode(child, slot, sibling, weight, stop_previous_animation);
+	AnimationNode* child = new AnimationNode(&animation, std::move(position));
+	InsertAnimationNode(child, slot, sibling, std::move(weight), stop_previous_animation);
 	return child;
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	AnimationNode* child = new AnimationNode(bone, trans);
-	InsertAnimationNode(child, slot, sibling, weight, stop_previous_animation);
+	InsertAnimationNode(child, slot, sibling, std::move(weight), stop_previous_animation);
 	return child;
 }
 
@@ -1252,13 +1234,13 @@ StdMeshInstance::AnimationNode* StdMeshInstance::GetRootAnimationForSlot(int slo
 	return *iter;
 }
 
-void StdMeshInstance::SetAnimationPosition(AnimationNode* node, ValueProvider* position)
+void StdMeshInstance::SetAnimationPosition(AnimationNode* node, std::unique_ptr<ValueProvider> position)
 {
 	assert(node->GetType() == AnimationNode::LeafNode);
 	delete node->Leaf.Position;
-	node->Leaf.Position = position;
+	node->Leaf.Position = position.release();
 
-	position->Value = Clamp(position->Value, Fix0, ftofix(node->Leaf.Animation->Length));
+	node->Leaf.Position->Value = Clamp(node->Leaf.Position->Value, Fix0, ftofix(node->Leaf.Animation->Length));
 
 	SetBoneTransformsDirty(true);
 }
@@ -1270,12 +1252,12 @@ void StdMeshInstance::SetAnimationBoneTransform(AnimationNode* node, const StdMe
 	SetBoneTransformsDirty(true);
 }
 
-void StdMeshInstance::SetAnimationWeight(AnimationNode* node, ValueProvider* weight)
+void StdMeshInstance::SetAnimationWeight(AnimationNode* node, std::unique_ptr<ValueProvider> weight)
 {
 	assert(node->GetType() == AnimationNode::LinearInterpolationNode);
-	delete node->LinearInterpolation.Weight; node->LinearInterpolation.Weight = weight;
+	delete node->LinearInterpolation.Weight; node->LinearInterpolation.Weight = weight.release();
 
-	weight->Value = Clamp(weight->Value, Fix0, itofix(1));
+	node->LinearInterpolation.Weight->Value = Clamp(node->LinearInterpolation.Weight->Value, Fix0, itofix(1));
 
 	SetBoneTransformsDirty(true);
 }
@@ -1325,20 +1307,17 @@ void StdMeshInstance::ExecuteAnimation(float dt)
 		iter->Child->ExecuteAnimation(dt);
 }
 
-StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, unsigned int attach_number)
+StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(const StdMesh& mesh, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, unsigned int attach_number)
 {
-	std::unique_ptr<AttachedMesh::Denumerator> auto_denumerator(denumerator);
-
-	StdMeshInstance* instance = new StdMeshInstance(mesh, 1.0f);
-	AttachedMesh* attach = AttachMesh(*instance, auto_denumerator.release(), parent_bone, child_bone, transformation, flags, true, attach_number);
-	if (!attach) { delete instance; return nullptr; }
+	auto instance = std::make_unique<StdMeshInstance>(mesh, 1.0f);
+	AttachedMesh* attach = AttachMesh(*instance, std::move(denumerator), parent_bone, child_bone, transformation, flags, true, attach_number);
+	if (!attach) return nullptr;
+	instance.release(); // now owned by attach
 	return attach;
 }
 
-StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int attach_number)
+StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int attach_number)
 {
-	std::unique_ptr<AttachedMesh::Denumerator> auto_denumerator(denumerator);
-
 	// Owned attach children must be set via the topmost instance, to ensure
 	// attach number uniqueness.
 	if (AttachParent && AttachParent->OwnChild) return nullptr;
@@ -1356,13 +1335,11 @@ StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(StdMeshInstance& inst
 		direct_parent = attach->Child;
 	}
 
-	return direct_parent->AttachMeshImpl(instance, auto_denumerator.release(), parent_bone, child_bone, transformation, flags, own_child, number);
+	return direct_parent->AttachMeshImpl(instance, std::move(denumerator), parent_bone, child_bone, transformation, flags, own_child, number);
 }
 
-StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number)
+StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMeshImpl(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number)
 {
-	std::unique_ptr<AttachedMesh::Denumerator> auto_denumerator(denumerator);
-
 	// We don't allow an instance to be attached to multiple parent instances for now
 	if (instance.AttachParent) return nullptr;
 
@@ -1375,7 +1352,7 @@ StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMeshImpl(StdMeshInstance& 
 	const StdMeshBone* child_bone_obj = instance.Mesh->GetSkeleton().GetBoneByName(child_bone);
 	if (!parent_bone_obj || !child_bone_obj) return nullptr;
 
-	AttachedMesh* attach = new AttachedMesh(new_attach_number, this, &instance, own_child, auto_denumerator.release(), parent_bone_obj->Index, child_bone_obj->Index, transformation, flags);
+	AttachedMesh* attach = new AttachedMesh(new_attach_number, this, &instance, own_child, std::move(denumerator), parent_bone_obj->Index, child_bone_obj->Index, transformation, flags);
 	instance.AttachParent = attach;
 
 	// If DrawInFront is set then sort before others so that drawing order is easy
@@ -1734,7 +1711,7 @@ StdMeshInstance::AnimationNodeList::iterator StdMeshInstance::GetStackIterForSlo
 		return AnimationStack.insert(AnimationStack.end(), nullptr);
 }
 
-void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation)
+void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	assert(!sibling || !stop_previous_animation);
 	// Default
@@ -1770,7 +1747,7 @@ void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, Animati
 
 	if (sibling)
 	{
-		AnimationNode* parent = new AnimationNode(node, sibling, weight);
+		AnimationNode* parent = new AnimationNode(node, sibling, std::move(weight));
 		AnimationNodes[Number2] = parent;
 		parent->Number = Number2;
 		parent->Slot = slot;
@@ -1799,7 +1776,7 @@ void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, Animati
 	}
 	else
 	{
-		delete weight;
+		weight.reset();
 		AnimationNodeList::iterator iter = GetStackIterForSlot(slot, true);
 		assert(!*iter); // we have a sibling if slot is not empty
 		*iter = node;
@@ -1908,7 +1885,7 @@ void StdMeshInstance::UpdateIBO()
 {
 	// First, find out whether we have fixed face ordering or not
 	bool all_submeshes_fixed = true;
-	for (StdSubMeshInstance* inst : SubMeshInstances)
+	for (auto & inst : SubMeshInstances)
 	{
 		all_submeshes_fixed = (inst->GetFaceOrdering() == StdSubMeshInstance::FO_Fixed);
 		if (!all_submeshes_fixed) break;
@@ -1955,7 +1932,7 @@ void StdMeshInstance::UpdateIBO()
 			glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
 		}
 
-		for (StdSubMeshInstance* inst : SubMeshInstances)
+		for (auto & inst : SubMeshInstances)
 		{
 			assert(inst->GetNumFaces() <= inst->GetSubMesh().GetNumFaces());
 			glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, inst->GetSubMesh().GetOffsetInIBO(), inst->GetNumFaces() * 3 * sizeof(GLuint), &inst->Faces[0]);

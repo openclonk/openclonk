@@ -70,11 +70,11 @@ bool C4GameControl::InitNetwork(C4Client *pLocal)
 bool C4GameControl::InitReplay(C4Group &rGroup)
 {
 	// open replay
-	pPlayback = new C4Playback();
+	pPlayback = std::make_unique<C4Playback>();
 	if (!pPlayback->Open(rGroup))
 	{
 		LogFatal(LoadResStr("IDS_ERR_REPLAYREAD"));
-		delete pPlayback; pPlayback = nullptr;
+		pPlayback.reset();
 		return false;
 	}
 	// set mode
@@ -108,7 +108,7 @@ void C4GameControl::ChangeToLocal()
 	}
 	// replay: close playback
 	else if (eMode == CM_Replay)
-		{ delete pPlayback; pPlayback = nullptr; }
+		{ pPlayback.reset(); }
 
 	// we're now managing our own player info list; make sure counter works
 	Game.PlayerInfos.FixIDCounter();
@@ -138,19 +138,19 @@ bool C4GameControl::StartRecord(bool fInitial, bool fStreaming)
 	// already recording?
 	if (pRecord) StopRecord();
 	// start
-	pRecord = new C4Record();
+	pRecord = std::make_unique<C4Record>();
 	if (!pRecord->Start(fInitial))
 	{
-		delete pRecord; pRecord = nullptr;
+		pRecord.reset();
 		return false;
 	}
 	// streaming
 	if (fStreaming)
 	{
 		if (!pRecord->StartStreaming(fInitial) ||
-		    !::Network.StartStreaming(pRecord))
+		    !::Network.StartStreaming(pRecord.get()))
 		{
-			delete pRecord; pRecord = nullptr;
+			pRecord.reset();
 			return false;
 		}
 	}
@@ -168,7 +168,7 @@ void C4GameControl::StopRecord(std::string *pRecordName, BYTE *pRecordSHA1)
 		::Network.FinishStreaming();
 		pRecord->Stop(pRecordName, pRecordSHA1);
 		// just delete
-		delete pRecord; pRecord = nullptr;
+		pRecord.reset();
 	}
 }
 
@@ -179,7 +179,7 @@ void C4GameControl::RequestRuntimeRecord()
 	// request through a synchronize-call
 	// currnetly do not request, but start record with next gamesync, so network runtime join can be debugged
 	if (Config.General.DebugRec)
-		::Control.DoInput(CID_Synchronize, new C4ControlSynchronize(false, true), CDT_Queue);
+		::Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Queue);
 }
 
 bool C4GameControl::IsRuntimeRecordPossible() const
@@ -214,8 +214,8 @@ void C4GameControl::Default()
 	eMode = CM_None;
 	fHost = fInitComplete = false;
 	iClientID = C4ClientIDUnknown;
-	pRecord = nullptr;
-	pPlayback = nullptr;
+	pRecord.reset();
+	pPlayback.reset();
 	SyncChecks.Clear();
 	ControlRate = Clamp<int>(Config.Network.ControlRate, 1, C4MaxControlRate);
 	ControlTick = 0;
@@ -369,7 +369,7 @@ void C4GameControl::AdjustControlRate(int32_t iBy)
 {
 	// control host only
 	if (isCtrlHost())
-		::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_ControlRate, iBy), CDT_Decide);
+		::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_ControlRate, iBy), CDT_Decide);
 }
 
 void C4GameControl::SetActivated(bool fnActivated)
@@ -379,7 +379,7 @@ void C4GameControl::SetActivated(bool fnActivated)
 		Network.SetActivated(fnActivated);
 }
 
-void C4GameControl::DoInput(C4PacketType eCtrlType, C4ControlPacket *pPkt, C4ControlDeliveryType eDelivery)
+void C4GameControl::DoInput(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pPkt, C4ControlDeliveryType eDelivery)
 {
 	assert(fInitComplete || pPkt->Lobby());
 
@@ -395,20 +395,19 @@ void C4GameControl::DoInput(C4PacketType eCtrlType, C4ControlPacket *pPkt, C4Con
 	if (eDelivery == CDT_Queue)
 	{
 		// add, will be executed/sent later
-		Input.Add(eCtrlType, pPkt);
+		Input.Add(eCtrlType, std::move(pPkt));
 		return;
 	}
 
 	// Network?
 	if (isNetwork())
 	{
-		Network.DoInput(eCtrlType, pPkt, eDelivery);
+		Network.DoInput(eCtrlType, std::move(pPkt), eDelivery);
 	}
 	else
 	{
 		// Local mode: execute at once
-		ExecControlPacket(eCtrlType, pPkt);
-		delete pPkt;
+		ExecControlPacket(eCtrlType, pPkt.get());
 	}
 
 }
@@ -445,24 +444,23 @@ void C4GameControl::DoSyncCheck()
 	if (!DoSync) return;
 	DoSync = false;
 	// create sync check
-	C4ControlSyncCheck *pSyncCheck = new C4ControlSyncCheck();
+	auto pSyncCheck = std::make_unique<C4ControlSyncCheck>();
 	pSyncCheck->Set();
 	// host?
 	if (fHost)
 		// add sync check to control queue or send it directly if the queue isn't active
-		DoInput(CID_SyncCheck, pSyncCheck, fActivated ? CDT_Queue : CDT_Direct);
+		DoInput(CID_SyncCheck, std::move(pSyncCheck), fActivated ? CDT_Queue : CDT_Direct);
 	else
 	{
 		// already have sync check?
 		C4ControlSyncCheck* pSyncCheck2 = GetSyncCheck(Game.FrameCounter);
 		if (!pSyncCheck2)
 			// add to sync check array
-			SyncChecks.Add(CID_SyncCheck, pSyncCheck);
+			SyncChecks.Add(CID_SyncCheck, std::move(pSyncCheck));
 		else
 		{
 			// check
 			pSyncCheck->Execute();
-			delete pSyncCheck;
 		}
 	}
 	// remove old

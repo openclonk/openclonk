@@ -119,7 +119,7 @@ template<typename T> class C4Set
 {
 	unsigned int Capacity{2};
 	unsigned int Size{0};
-	T * Table;
+	std::unique_ptr<T[]> Table;
 	T * GetPlaceFor(T const & e)
 	{
 		unsigned int h = Hash(e);
@@ -153,30 +153,26 @@ template<typename T> class C4Set
 		{
 			unsigned int OCapacity = Capacity;
 			Capacity *= 2;
-			T * OTable = Table;
-			Table = new T[Capacity];
+			std::unique_ptr<T[]> OTable = std::move(Table);
+			Table = std::make_unique<T[]>(Capacity);
 			ClearTable();
 			for (unsigned int i = 0; i < OCapacity; ++i)
 			{
 				if (OTable[i])
 					AddInternal(std::move(OTable[i]));
 			}
-			delete [] OTable;
 		}
 	}
 public:
 	template<typename H> static unsigned int Hash(const H &);
 	template<typename H> static bool Equals(const T &, const H &);
 	static bool Equals(const T & a, const T & b) { return a == b; }
-	C4Set(): Table(new T[Capacity])
+	C4Set(): Table(std::make_unique<T[]>(Capacity))
 	{
 		ClearTable();
 	}
-	~C4Set()
-	{
-		delete[] Table;
-	}
-	C4Set(const C4Set & b): Capacity(0), Size(0), Table(0)
+	~C4Set() = default;
+	C4Set(const C4Set & b): Capacity(0), Size(0)
 	{
 		*this = b;
 	}
@@ -184,8 +180,7 @@ public:
 	{
 		Capacity = b.Capacity;
 		Size = b.Size;
-		delete[] Table;
-		Table = new T[Capacity];
+		Table = std::make_unique<T[]>(Capacity);
 		for (unsigned int i = 0; i < Capacity; ++i)
 			Table[i] = b.Table[i];
 		return *this;
@@ -250,7 +245,7 @@ public:
 			AddInternal(std::move(m));
 		}
 	}
-	T const * First() const { return Next(Table - 1); }
+	T const * First() const { return Next(Table.get() - 1); }
 	T const * Next(T const * p) const
 	{
 		while (++p != &Table[Capacity])
@@ -263,13 +258,11 @@ public:
 	{
 		unsigned int Capacity2 = S2->Capacity;
 		unsigned int Size2 = S2->Size;
-		T * Table2 = S2->Table;
 		S2->Capacity = Capacity;
 		S2->Size = Size;
-		S2->Table = Table;
 		Capacity = Capacity2;
 		Size = Size2;
-		Table = Table2;
+		std::swap(Table, S2->Table);
 	}
 	static bool SortFunc(const T *p1, const T*p2)
 	{

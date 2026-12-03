@@ -41,7 +41,7 @@ private:
 	// pattern surface for new-style patterns
 	class C4Surface *sfcPattern32;
 	// Faster access
-	uint32_t * CachedPattern; int Wdt; int Hgt;
+	std::unique_ptr<uint32_t[]> CachedPattern; int Wdt; int Hgt;
 	// pattern zoom factor; 0 means no zoom
 	int Zoom;
 public:
@@ -118,7 +118,9 @@ public:
 	bool Init(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, unsigned int iMonitor);
 	virtual void Clear();
 	virtual void Default();
-	virtual CStdGLCtx *CreateContext(C4Window *, C4AbstractApp *) { return nullptr; }
+#ifndef USE_CONSOLE
+	virtual std::unique_ptr<CStdGLCtx> CreateContext(C4Window *, C4AbstractApp *); // defined in the .cpp, where CStdGLCtx is complete
+#endif
 	virtual bool OnResolutionChanged(unsigned int iXRes, unsigned int iYRes) = 0; // reinit clipper for new resolution
 	// Clipper
 	bool GetPrimaryClipper(int &rX1, int &rY1, int &rX2, int &rY2);

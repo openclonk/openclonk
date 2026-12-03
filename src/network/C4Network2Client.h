@@ -77,7 +77,7 @@ protected:
 	class C4Network2ClientList *pParent;
 
 	// statistics
-	class C4TableGraph *pstatPing;
+	std::unique_ptr<class C4TableGraph> pstatPing;
 
 public:
 
@@ -105,7 +105,7 @@ public:
 	bool        isConnected()   const { return !! pMsgConn; }
 	time_t      getNextConnAttempt() const { return iNextConnAttempt; }
 	int32_t     getLastActivity() const { return iLastActivity; }
-	class C4TableGraph *getStatPing() const { return pstatPing; }
+	class C4TableGraph *getStatPing() const { return pstatPing.get(); }
 
 	C4Network2Client *getNext() const { return pNext; }
 

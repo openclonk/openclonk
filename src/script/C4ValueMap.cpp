@@ -59,8 +59,7 @@ void C4ValueMapData::Reset()
 	if (pNames) UnRegister();
 	pNames = nullptr;
 	// free data
-	delete[] pData;
-	pData = nullptr;
+	pData.reset();
 }
 
 void C4ValueMapData::ResetContent()
@@ -70,8 +69,7 @@ void C4ValueMapData::ResetContent()
 		ReAllocList();
 	else
 	{
-		delete[] pData;
-		pData = nullptr;
+		pData.reset();
 	}
 }
 
@@ -138,29 +136,27 @@ void C4ValueMapData::UnRegister()
 	bTempNameList = false;
 
 	// delete data array
-	delete[] pData;
-	pData = nullptr;
+	pData.reset();
 }
 
 C4ValueMapNames *C4ValueMapData::CreateTempNameList()
 {
 	// create new list
-	C4ValueMapNames *pTempNames = new C4ValueMapNames();
+	auto pTempNames = std::make_unique<C4ValueMapNames>();
 
 	// register (this func will unreg if necessary, too)
-	Register(pTempNames);
+	Register(pTempNames.get());
 
 	// error?
-	if (pNames != pTempNames)
+	if (pNames != pTempNames.get())
 	{
-		delete pTempNames;
 		return nullptr;
 	}
 
 	// set flag
 	bTempNameList = true;
 
-	return pTempNames;
+	return pTempNames.release();
 }
 
 void C4ValueMapData::ReAllocList()
@@ -171,11 +167,8 @@ void C4ValueMapData::ReAllocList()
 		return;
 	}
 
-	// delete old array
-	delete[] pData;
-
-	// create new one
-	pData = new C4Value [pNames->iSize] ();
+	// create new one (deletes old array)
+	pData = std::make_unique<C4Value[]>(pNames->iSize);
 
 	// ok...
 }
@@ -192,10 +185,10 @@ void C4ValueMapData::OnNameListChanged(const std::vector<std::string> &OldNames)
 	// have to be hold.
 
 	// save pointer on old data
-	C4Value *pOldData = pData;
+	std::unique_ptr<C4Value[]> pOldData = std::move(pData);
 
 	// create new data list
-	pData = new C4Value [pNames->iSize] ();
+	pData = std::make_unique<C4Value[]>(pNames->iSize);
 
 	// (try to) copy data
 	int32_t i, j;
@@ -215,8 +208,6 @@ void C4ValueMapData::OnNameListChanged(const std::vector<std::string> &OldNames)
 			}
 		}
 	}
-	// delete old data array
-	delete[] pOldData;
 }
 
 C4Value *C4ValueMapData::GetItem(int32_t iNr)
@@ -273,30 +264,25 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Separator(StdCompiler::SEP_SEP2);
 	// Data
 	std::vector<std::string> Names;
-	if (deserializing) Names.resize(iValueCnt);
-	std::vector<std::string> &rNames = !deserializing ? pNames->pNames : Names;
-	C4Value *pValues = !deserializing ? pData : new C4Value [iValueCnt];
-	// Compile
-	try
+	std::unique_ptr<C4Value[]> pNewValues;
+	if (deserializing)
 	{
-		for (int32_t i = 0; i < iValueCnt; i++)
-		{
-			// Separate
-			if (i) pComp->Separator();
-			// Name
-			pComp->Value(mkParAdapt(rNames[i], StdCompiler::RCT_Idtf));
-			// Separator ('=')
-			pComp->Separator(StdCompiler::SEP_SET);
-			// Value
-			pComp->Value(mkParAdapt(pValues[i], numbers));
-		}
+		Names.resize(iValueCnt);
+		pNewValues = std::make_unique<C4Value[]>(iValueCnt);
 	}
-	catch (...)
+	std::vector<std::string> &rNames = !deserializing ? pNames->pNames : Names;
+	C4Value *pValues = !deserializing ? pData.get() : pNewValues.get();
+	// Compile
+	for (int32_t i = 0; i < iValueCnt; i++)
 	{
-		// make sure no mem is leaked on compiler error in name list
-		if (deserializing)
-			delete [] pValues;
-		throw;
+		// Separate
+		if (i) pComp->Separator();
+		// Name
+		pComp->Value(mkParAdapt(rNames[i], StdCompiler::RCT_Idtf));
+		// Separator ('=')
+		pComp->Separator(StdCompiler::SEP_SET);
+		// Value
+		pComp->Value(mkParAdapt(pValues[i], numbers));
 	}
 	// Set
 	if (deserializing)
@@ -304,8 +290,7 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		// Set
 		CreateTempNameList();
 		pNames->SetNameArray(std::move(Names));
-		delete [] pData;
-		pData = pValues;
+		pData = std::move(pNewValues);
 		// Assign old name list
 		if (pOldNames) SetNameList(pOldNames);
 	}

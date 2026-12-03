@@ -338,7 +338,7 @@ void C4ClientList::CtrlRemove(const C4Client *pClient, const char *szReason)
 		pClient->getNetClient()->SetStatus(NCS_Remove);
 	// add control
 	::Control.DoInput(CID_ClientRemove,
-	                  new C4ControlClientRemove(pClient->getID(), szReason),
+	                  std::make_unique<C4ControlClientRemove>(pClient->getID(), szReason),
 	                  CDT_Sync);
 }
 
@@ -401,9 +401,9 @@ void C4ClientList::CompileFunc(StdCompiler *pComp)
 	if (pComp->isDeserializer())
 		for (uint32_t i = 0; i < iClientCnt; i++)
 		{
-			C4Client *pClient = new C4Client();
+			auto pClient = std::make_unique<C4Client>();
 			pComp->Value(mkNamingAdapt(*pClient, "Client"));
-			Add(pClient);
+			Add(pClient.release());
 		}
 	else
 		for (C4Client *pClient = pFirst; pClient; pClient = pClient->pNext)

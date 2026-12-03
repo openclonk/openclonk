@@ -204,7 +204,7 @@ std::list<const char*> C4AulScriptEngine::GetFunctionNames(C4PropList * p)
 	std::list<const char*> global_functions;
 	auto sort_alpha = [](const char * const &a, const char * const &b) -> bool { return strcmp(a, b) < 0; };
 	if (!p) p = GetPropList();
-	const C4ValueArray * a = p->GetProperties();
+	std::unique_ptr<const C4ValueArray> a(p->GetProperties());
 	for (int i = 0; i < a->GetSize(); ++i)
 	{
 		C4String * key = (*a)[i].getStr();
@@ -217,7 +217,7 @@ std::list<const char*> C4AulScriptEngine::GetFunctionNames(C4PropList * p)
 		else
 			global_functions.push_back(key->GetCStr());
 	}
-	delete a;
+	a.reset();
 	functions.sort(sort_alpha);
 	if (!functions.empty() && !global_functions.empty()) functions.push_back(nullptr); // separator
 	global_functions.sort(sort_alpha);

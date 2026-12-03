@@ -57,10 +57,9 @@ struct StdDefaultAdapt
 			pComp->Value(rValue);
 #endif
 		}
-		catch (StdCompiler::NotFoundException *pEx)
+		catch (const StdCompiler::NotFoundException &)
 		{
 			rValue = rDefault;
-			delete pEx;
 		}
 	}
 };
@@ -82,7 +81,7 @@ struct StdNamingAdapt
 		{
 			pComp->Value(rValue);
 		}
-		catch (StdCompiler::Exception *)
+		catch (const StdCompiler::Exception &)
 		{
 			pComp->NameEnd(true);
 			throw;
@@ -120,7 +119,7 @@ struct StdNamingDefaultAdapt
 			else
 				rValue = rDefault;
 		}
-		catch (StdCompiler::Exception *)
+		catch (const StdCompiler::Exception &)
 		{
 			pComp->NameEnd(true);
 			throw;
@@ -614,6 +613,10 @@ void StdPtrAdaptCompileFunc(StdCompiler* pComp, const T& adapt, P && ...pars)
 		}
 		else
 		{
+			// KNOWN BUG: the null flag is inverted. fNull is true when the pointer is NOT
+			// null, so non-null objects are skipped and null ones are dereferenced. Only
+			// reached by binary compilers with fAllowNull; changing it changes the binary
+			// format, so check all users (and StdUniquePtrAdapt, which shares this code).
 			bool fNull = !! adapt.rpObj;
 			pComp->Value(fNull);
 			// Null? Nothing further to do
@@ -659,6 +662,38 @@ template <class T, class ContextT>
 inline StdContextPtrAdapt<T, ContextT> mkNamingContextPtrAdapt(T *&rpObj, const ContextT& ctx, const char* szNaming) { return StdContextPtrAdapt<T, ContextT>(rpObj, ctx, true, szNaming); }
 template <class T, class ContextT>
 inline StdContextPtrAdapt<T, ContextT> mkContextPtrAdaptNoNull(T *&rpObj, const ContextT& ctx) { return mkContextPtrAdapt<T, ContextT>(rpObj, ctx, false); }
+
+// * Store unique_ptr (contents)
+// Same format as StdPtrAdapt
+template <class T>
+struct StdUniquePtrAdapt
+{
+	StdUniquePtrAdapt(std::unique_ptr<T> &rpObj, bool fAllowNull = true, const char *szNaming = "Data")
+			: rpObj(rpObj), fAllowNull(fAllowNull), szNaming(szNaming) {}
+	std::unique_ptr<T> &rpObj; bool fAllowNull; const char *szNaming;
+
+	template<typename ... P>
+	void CompileFunc(StdCompiler *pComp, P && ...pars) const
+	{
+		if (!pComp->isDeserializer())
+		{
+			T *pObj = rpObj.get();
+			StdPtrAdaptCompileFunc(pComp, StdPtrAdapt<T>(pObj, fAllowNull, szNaming), std::forward<P>(pars)...);
+			return;
+		}
+		// Deserializing: clear object before, then take ownership of whatever was created (also on exceptions)
+		rpObj.reset();
+		struct Owner { std::unique_ptr<T> &rpObj; T *pObj; ~Owner() { rpObj.reset(pObj); } } owner{rpObj, nullptr};
+		StdPtrAdaptCompileFunc(pComp, StdPtrAdapt<T>(owner.pObj, fAllowNull, szNaming), std::forward<P>(pars)...);
+	}
+};
+
+template <class T>
+inline StdUniquePtrAdapt<T> mkUniquePtrAdapt(std::unique_ptr<T> &rpObj, bool fAllowNull = true) { return StdUniquePtrAdapt<T>(rpObj, fAllowNull); }
+template <class T>
+inline StdUniquePtrAdapt<T> mkNamingUniquePtrAdapt(std::unique_ptr<T> &rpObj, const char *szNaming) { return StdUniquePtrAdapt<T>(rpObj, true, szNaming); }
+template <class T>
+inline StdUniquePtrAdapt<T> mkUniquePtrAdaptNoNull(std::unique_ptr<T> &rpObj) { return mkUniquePtrAdapt<T>(rpObj, false); }
 
 // * Adaptor for STL containers
 // Writes a comma-separated list for compilers that support it. Otherwise, the size is calculated and safed.
@@ -711,10 +746,9 @@ struct StdSTLContainerAdapt
 					pComp->Value(val);
 					rStruct.push_back(val);
 				}
-				catch (StdCompiler::NotFoundException *pEx)
+				catch (const StdCompiler::NotFoundException &)
 				{
 					// No value found: Stop reading loop
-					delete pEx;
 					break;
 				}
 			}
@@ -864,9 +898,8 @@ struct StdEnumAdapt
 				pComp->Value(val);
 				rVal = T(val);
 			}
-			catch (StdCompiler::NotFoundException *pEx)
+			catch (const StdCompiler::NotFoundException &)
 			{
-				delete pEx;
 #endif
 				// Try to read as string
 				std::string Name;
@@ -968,9 +1001,8 @@ struct StdBitfieldAdapt
 					pComp->Value(tmp);
 					val |= tmp;
 				}
-				catch (StdCompiler::NotFoundException *pEx)
+				catch (const StdCompiler::NotFoundException &)
 				{
-					delete pEx;
 #endif
 					// Try to read as string
 					std::string Name;

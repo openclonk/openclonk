@@ -96,6 +96,8 @@ void StdCompilerBinWrite::WriteValue(const T &rValue)
 {
 	// Copy data
 	if (fSecondPass)
+		// KNOWN BUG: undefined behaviour: iPos is not aligned for T, so this is a
+		// misaligned write (found by UBSan). Use memcpy instead.
 		*getMBufPtr<T>(Buf, iPos) = rValue;
 	iPos += sizeof(rValue);
 }
@@ -205,6 +207,8 @@ inline void StdCompilerBinRead::ReadValue(T &rValue)
 	if (iPos + sizeof(T) > Buf.getSize())
 		{ excEOF(); return; }
 	// Kopieren
+	// KNOWN BUG: undefined behaviour: misaligned read, same as in StdCompilerBinWrite::WriteValue.
+	// Use memcpy instead.
 	rValue = *getBufPtr<T>(Buf, iPos);
 	iPos += sizeof(T);
 }
@@ -221,10 +225,10 @@ bool StdCompilerINIWrite::Name(const char *szName)
 	// Sub-Namesections exist, so it's a section. Write name if not already done so.
 	if (fPutName) PutName(true);
 	// Push struct
-	Naming *pnNaming = new Naming;
+	auto pnNaming = std::make_unique<Naming>();
 	pnNaming->Name = szName;
-	pnNaming->Parent = pNaming;
-	pNaming = pnNaming;
+	pnNaming->Parent = std::move(pNaming);
+	pNaming = std::move(pnNaming);
 	iDepth++;
 	// Done
 	fPutName = true; fInSection = false;
@@ -242,9 +246,7 @@ void StdCompilerINIWrite::NameEnd(bool fBreak)
 
 	// Pop
 	assert(iDepth);
-	Naming *poNaming = pNaming;
-	pNaming = poNaming->Parent;
-	delete poNaming;
+	pNaming = std::move(pNaming->Parent);
 	iDepth--;
 	// We're inside a section now
 	fInSection = true;
@@ -357,7 +359,7 @@ void StdCompilerINIWrite::String(std::string &str, RawCompileType type)
 
 void StdCompilerINIWrite::Begin()
 {
-	pNaming = nullptr;
+	pNaming.reset();
 	fPutName = false;
 	iDepth = 0;
 	fInSection = false;

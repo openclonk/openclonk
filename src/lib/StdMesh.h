@@ -90,7 +90,6 @@ class StdMeshAnimation
 public:
 	StdMeshAnimation() = default;
 	StdMeshAnimation(const StdMeshAnimation& other);
-	~StdMeshAnimation();
 
 	StdMeshAnimation& operator=(const StdMeshAnimation& other);
 
@@ -98,7 +97,7 @@ public:
 	float Length;
 
 private:
-	std::vector<StdMeshTrack*> Tracks; // bone-indexed
+	std::vector<std::unique_ptr<StdMeshTrack>> Tracks; // bone-indexed
 	const class StdMeshSkeleton* OriginSkeleton; // saves, where the animation came from
 };
 
@@ -131,12 +130,12 @@ public:
 	std::vector<const StdMeshAnimation*> GetAnimations() const;
 
 private:
-	void AddMasterBone(StdMeshBone* bone);
+	void AddMasterBone(StdMeshBone* bone); // takes ownership of bone and all its descendants
 
 	StdMeshSkeleton(const StdMeshSkeleton& other) = delete;
 	StdMeshSkeleton& operator=(const StdMeshSkeleton& other) = delete;
 
-	std::vector<StdMeshBone*> Bones; // Master Bone Table
+	std::vector<std::unique_ptr<StdMeshBone>> Bones; // Master Bone Table
 
 	std::map<std::string, StdMeshAnimation, std::less<>> Animations;
 };
@@ -335,9 +334,9 @@ public:
 	enum NodeType { LeafNode, CustomNode, LinearInterpolationNode };
 
 	StdMeshInstanceAnimationNode();
-	StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, ValueProvider* position);
+	StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, std::unique_ptr<ValueProvider> position);
 	StdMeshInstanceAnimationNode(const StdMeshBone* bone, const StdMeshTransformation& trans);
-	StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, ValueProvider* weight);
+	StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, std::unique_ptr<ValueProvider> weight);
 	~StdMeshInstanceAnimationNode();
 
 	bool GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation);
@@ -424,7 +423,7 @@ public:
 	public:
 		struct IDBase
 		{
-			typedef SerializableValueProvider*(*NewFunc)();
+			typedef std::unique_ptr<SerializableValueProvider>(*NewFunc)();
 		protected:
 			IDBase(const char* name, const std::type_info& type, NewFunc newfunc):
 				name(name), type(type), newfunc(newfunc)
@@ -450,7 +449,7 @@ public:
 		struct ID: IDBase
 		{
 		private:
-			static SerializableValueProvider* CreateFunc() { return new T; }
+			static std::unique_ptr<SerializableValueProvider> CreateFunc() { return std::make_unique<T>(); }
 
 		public:
 			ID(const char* name):
@@ -496,13 +495,13 @@ public:
 			virtual bool ClearPointers(class C4Object* pObj) { return true; }
 		};
 
-		typedef Denumerator*(*DenumeratorFactoryFunc)();
+		typedef std::unique_ptr<Denumerator>(*DenumeratorFactoryFunc)();
 
 		template<typename T>
-		static Denumerator* DenumeratorFactory() { return new T; }
+		static std::unique_ptr<Denumerator> DenumeratorFactory() { return std::make_unique<T>(); }
 
 		AttachedMesh();
-		AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, Denumerator* denumerator,
+		AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, std::unique_ptr<Denumerator> denumerator,
 		             unsigned int parent_bone, unsigned int child_bone, const StdMeshMatrix& transform, uint32_t flags);
 		~AttachedMesh();
 
@@ -510,7 +509,7 @@ public:
 		StdMeshInstance* Parent{nullptr}; // NoSave (set by parent)
 		StdMeshInstance* Child{nullptr};
 		bool OwnChild{true}; // NoSave
-		Denumerator* ChildDenumerator{nullptr};
+		std::unique_ptr<Denumerator> ChildDenumerator;
 
 		bool SetParentBone(std::string_view bone);
 		bool SetChildBone(std::string_view bone);
@@ -553,9 +552,9 @@ public:
 	void SetCompletion(float completion);
 	float GetCompletion() const { return Completion; }
 
-	AnimationNode* PlayAnimation(std::string_view animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
-	AnimationNode* PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
-	AnimationNode* PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(std::string_view animation_name, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
 	void StopAnimation(AnimationNode* node);
 
 	AnimationNode* GetAnimationNodeByNumber(unsigned int number);
@@ -563,18 +562,18 @@ public:
 	// child bone transforms are dirty (saves matrix inversion for unanimated attach children).
 	// Set new value providers for a node's position or weight - cannot be in
 	// class AnimationNode since we need to mark BoneTransforms dirty.
-	void SetAnimationPosition(AnimationNode* node, ValueProvider* position);
+	void SetAnimationPosition(AnimationNode* node, std::unique_ptr<ValueProvider> position);
 	void SetAnimationBoneTransform(AnimationNode* node, const StdMeshTransformation& trans);
-	void SetAnimationWeight(AnimationNode* node, ValueProvider* weight);
+	void SetAnimationWeight(AnimationNode* node, std::unique_ptr<ValueProvider> weight);
 
 	// Update animations; call once a frame
 	// dt is used for texture animation, skeleton animation is updated via value providers
 	void ExecuteAnimation(float dt);
 
 	// Create a new instance and attach it to this mesh. Takes ownership of denumerator
-	AttachedMesh* AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, unsigned int attach_number = 0);
+	AttachedMesh* AttachMesh(const StdMesh& mesh, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, unsigned int attach_number = 0);
 	// Attach an instance to this instance. Takes ownership of denumerator. If own_child is true deletes instance on detach.
-	AttachedMesh* AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, bool own_child = false, unsigned int attach_number = 0);
+	AttachedMesh* AttachMesh(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, bool own_child = false, unsigned int attach_number = 0);
 	// Removes attachment with given number
 	bool DetachMesh(unsigned int number);
 	// Returns attached mesh with given number
@@ -631,7 +630,7 @@ protected:
 	void UpdateIBO();
 #endif
 
-	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
+	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
 
 	template<typename IteratorType, typename FuncObj>
 	static bool ScanAttachTree(IteratorType begin, IteratorType end, const FuncObj& obj);
@@ -639,7 +638,7 @@ protected:
 	typedef std::vector<AnimationNode*> AnimationNodeList;
 
 	AnimationNodeList::iterator GetStackIterForSlot(int slot, bool create);
-	void InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation);
+	void InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
 	bool ExecuteAnimationNode(AnimationNode* node);
 	void ApplyBoneTransformToVertices(const std::vector<StdSubMesh::Vertex>& mesh_vertices, std::vector<StdMeshVertex>& instance_vertices);
 	void SetBoneTransformsDirty(bool value);
@@ -652,7 +651,7 @@ protected:
 	AnimationNodeList AnimationStack; // contains top level nodes only, ordered by slot number
 	std::vector<StdMeshMatrix> BoneTransforms;
 
-	std::vector<StdSubMeshInstance*> SubMeshInstances;
+	std::vector<std::unique_ptr<StdSubMeshInstance>> SubMeshInstances;
 	std::vector<StdSubMeshInstance*> SubMeshInstancesOrdered; // ordered by opacity, in case materials were changed
 
 	// Not asymptotically efficient, but we do not expect many attached meshes anyway.
@@ -677,7 +676,7 @@ private:
 
 inline void CompileNewFuncCtx(StdMeshInstance::SerializableValueProvider *&pStruct, StdCompiler *pComp, const StdMeshInstance::SerializableValueProvider::IDBase& rID)
 {
-	std::unique_ptr<StdMeshInstance::SerializableValueProvider> temp(rID.newfunc());
+	std::unique_ptr<StdMeshInstance::SerializableValueProvider> temp = rID.newfunc();
 	pComp->Value(*temp);
 	pStruct = temp.release();
 }

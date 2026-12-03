@@ -27,7 +27,7 @@
 class C4ScoreboardDlg : public C4GUI::Dialog
 {
 private:
-	int32_t *piColWidths;
+	std::unique_ptr<int32_t[]> piColWidths;
 	C4Scoreboard *pBrd;
 
 	enum { XIndent = 4, YIndent = 4, XMargin = 3, YMargin = 3 };
@@ -37,7 +37,7 @@ public:
 	~C4ScoreboardDlg() override;
 
 protected:
-	void InvalidateRows() { delete [] piColWidths; piColWidths = nullptr; }
+	void InvalidateRows() { piColWidths.reset(); }
 	void Update(); // update row widths and own size and caption
 
 	bool DoPlacement(C4GUI::Screen *pOnScreen, const C4Rect &rPreferredDlgRect) override;
@@ -63,8 +63,7 @@ void C4Scoreboard::Entry::SwapWith(Entry *pSwap)
 void C4Scoreboard::Clear()
 {
 	// del all cells
-	delete [] pEntries;
-	pEntries = nullptr; iRows=iCols=0;
+	pEntries.reset(); iRows=iCols=0;
 	// del dialog
 	iDlgShow = 0;
 	if (pDlg) { delete pDlg; pDlg = nullptr; }
@@ -76,7 +75,7 @@ void C4Scoreboard::AddRow(int32_t iInsertBefore)
 	int32_t iNewEntryCount = (iRows+1) * iCols;
 	if (!iNewEntryCount) { ++iRows; return; }
 	// realloc and copy array
-	Entry *pNewEntries = new Entry[iNewEntryCount];
+	auto pNewEntries = std::make_unique<Entry[]>(iNewEntryCount);
 	for (int32_t iRow = 0, iFromRow = 0; iFromRow < iRows; ++iRow,++iFromRow)
 	{
 		if (iFromRow == iInsertBefore) ++iRow;
@@ -84,7 +83,7 @@ void C4Scoreboard::AddRow(int32_t iInsertBefore)
 			pNewEntries[iRow*iCols+iCol].GrabFrom(GetCell(iCol, iFromRow));
 	}
 	++iRows;
-	delete [] pEntries; pEntries = pNewEntries;
+	pEntries = std::move(pNewEntries);
 }
 
 void C4Scoreboard::AddCol(int32_t iInsertBefore)
@@ -93,7 +92,7 @@ void C4Scoreboard::AddCol(int32_t iInsertBefore)
 	int32_t iNewEntryCount = iRows * (iCols + 1);
 	if (!iNewEntryCount) { ++iCols; return; }
 	// realloc and copy array
-	Entry *pNewEntries = new Entry[iNewEntryCount];
+	auto pNewEntries = std::make_unique<Entry[]>(iNewEntryCount);
 	for (int32_t iRow = 0; iRow < iRows; ++iRow)
 		for (int32_t iCol = 0, iFromCol = 0; iFromCol < iCols; ++iCol, ++iFromCol)
 		{
@@ -101,16 +100,16 @@ void C4Scoreboard::AddCol(int32_t iInsertBefore)
 			pNewEntries[iRow*(iCols+1)+iCol].GrabFrom(GetCell(iFromCol, iRow));
 		}
 	++iCols; // CAUTION: must inc after add, so GetCell won't point into bogus!
-	delete [] pEntries; pEntries = pNewEntries;
+	pEntries = std::move(pNewEntries);
 }
 
 void C4Scoreboard::DelRow(int32_t iDelIndex)
 {
 	// counts
 	int32_t iNewEntryCount = (iRows-1) * iCols;
-	if (!iNewEntryCount) { --iRows; delete [] pEntries; pEntries = nullptr; return; }
+	if (!iNewEntryCount) { --iRows; pEntries.reset(); return; }
 	// realloc and copy array
-	Entry *pNewEntries = new Entry[iNewEntryCount]; Entry *pCpy = pNewEntries;
+	auto pNewEntries = std::make_unique<Entry[]>(iNewEntryCount); Entry *pCpy = pNewEntries.get();
 	for (int32_t iRow = 0, iFromRow = 0; iRow < (iRows-1); ++iRow,++iFromRow)
 	{
 		if (iFromRow == iDelIndex) ++iFromRow;
@@ -118,16 +117,16 @@ void C4Scoreboard::DelRow(int32_t iDelIndex)
 			pCpy++->GrabFrom(GetCell(iCol, iFromRow));
 	}
 	--iRows;
-	delete [] pEntries; pEntries = pNewEntries;
+	pEntries = std::move(pNewEntries);
 }
 
 void C4Scoreboard::DelCol(int32_t iDelIndex)
 {
 	// counts
 	int32_t iNewEntryCount = iRows * (iCols-1);
-	if (!iNewEntryCount) { --iCols; delete [] pEntries; pEntries = nullptr; return; }
+	if (!iNewEntryCount) { --iCols; pEntries.reset(); return; }
 	// realloc and copy array
-	Entry *pNewEntries = new Entry[iNewEntryCount]; Entry *pCpy = pNewEntries;
+	auto pNewEntries = std::make_unique<Entry[]>(iNewEntryCount); Entry *pCpy = pNewEntries.get();
 	for (int32_t iRow = 0; iRow < iRows; ++iRow)
 		for (int32_t iCol = 0, iFromCol = 0; iCol < (iCols-1); ++iCol,++iFromCol)
 		{
@@ -135,13 +134,13 @@ void C4Scoreboard::DelCol(int32_t iDelIndex)
 			pCpy++->GrabFrom(GetCell(iFromCol, iRow));
 		}
 	--iCols; // CAUTION: must dec after add, so GetCell won't point into bogus!
-	delete [] pEntries; pEntries = pNewEntries;
+	pEntries = std::move(pNewEntries);
 }
 
 void C4Scoreboard::SwapRows(int32_t iRow1, int32_t iRow2)
 {
-	Entry *pXChg1 = pEntries+iRow1*iCols;
-	Entry *pXChg2 = pEntries+iRow2*iCols;
+	Entry *pXChg1 = pEntries.get()+iRow1*iCols;
+	Entry *pXChg2 = pEntries.get()+iRow2*iCols;
 	int32_t i = iCols; while (i--) pXChg1++->SwapWith(pXChg2++);
 }
 
@@ -150,7 +149,7 @@ int32_t C4Scoreboard::GetColByKey(int32_t iKey) const
 	// safety
 	if (!iRows) return -1;
 	// check all col headers
-	Entry *pCheck = pEntries;
+	Entry *pCheck = pEntries.get();
 	for (int32_t i = 0; i < iCols; ++i)
 		if (pCheck++->iVal == iKey) return i;
 	return -1;
@@ -161,7 +160,7 @@ int32_t C4Scoreboard::GetRowByKey(int32_t iKey) const
 	// safety
 	if (!iCols) return -1;
 	// check all row headers
-	Entry *pCheck = pEntries;
+	Entry *pCheck = pEntries.get();
 	for (int32_t i = 0; i < iRows; ++i,(pCheck+=iCols))
 		if (pCheck->iVal == iKey) return i;
 	return -1;
@@ -320,7 +319,7 @@ void C4Scoreboard::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(iDlgShow,  "DlgShow",  0));
 	if (iRows * iCols)
 	{
-		if (deserializing) pEntries = new Entry[iRows * iCols];
+		if (deserializing) pEntries = std::make_unique<Entry[]>(iRows * iCols);
 		for (int32_t iRow = 0; iRow < iRows; ++iRow)
 			for (int32_t iCol = 0; iCol < iCols; ++iCol)
 			{
@@ -349,7 +348,6 @@ C4ScoreboardDlg::C4ScoreboardDlg(C4Scoreboard *pForScoreboard)
 
 C4ScoreboardDlg::~C4ScoreboardDlg()
 {
-	delete [] piColWidths;
 	pBrd->pDlg = nullptr;
 }
 
@@ -357,12 +355,12 @@ void C4ScoreboardDlg::Update()
 {
 	// counts
 	int32_t iRowCount = pBrd->iRows; int32_t iColCount = pBrd->iCols;
-	delete [] piColWidths; piColWidths = nullptr;
+	piColWidths.reset();
 	// invalid board - scipters can create those, but there's no reason why the engine
 	// should display something pretty then; just keep dialog defaults
 	if (!iRowCount || !iColCount) return;
 	// calc sizes as max col widths plus some indent pixels
-	piColWidths = new int32_t[iColCount];
+	piColWidths = std::make_unique<int32_t[]>(iColCount);
 	int32_t iWdt=XMargin*2, iHgt=YMargin*2;
 	for (int32_t iCol = 0; iCol < iColCount; ++iCol)
 	{

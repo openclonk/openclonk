@@ -161,7 +161,6 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 	}
 	int32_t iNum=0;
 	std::string szFilename;
-	C4SoundEffect *nsfx;
 	// Process segmented list of file types
 	for (int32_t i = 0; std::optional<std::string_view> section = GetSection(C4CFN_SoundFiles, i, '|'); i++)
 	{
@@ -169,25 +168,24 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 		// Search all sound files in group
 		hGroup.ResetSearch();
 		while (hGroup.FindNextEntry(szFileType.c_str(), &szFilename))
+		{
 			// Create and load effect
-			if ((nsfx = new C4SoundEffect))
+			auto nsfx = std::make_unique<C4SoundEffect>();
+			if (nsfx->Load(szFilename.c_str(), hGroup, namespace_prefix))
 			{
-				if (nsfx->Load(szFilename.c_str(), hGroup, namespace_prefix))
-				{
-					// Overload same name effects
-					RemoveEffect(nsfx->Name.c_str());
-					// Add effect
-					nsfx->Next=FirstSound;
-					FirstSound=nsfx;
-					iNum++;
-				}
-				else
-				{
-					if (Config.Sound.RXSound)
-						LogF("Warning: could not load sound %s", szFilename.c_str());
-					delete nsfx;
-				}
+				// Overload same name effects
+				RemoveEffect(nsfx->Name.c_str());
+				// Add effect
+				nsfx->Next=FirstSound;
+				FirstSound=nsfx.release();
+				iNum++;
 			}
+			else
+			{
+				if (Config.Sound.RXSound)
+					LogF("Warning: could not load sound %s", szFilename.c_str());
+			}
+		}
 	}
 	// Load subgroups from Sound.ocg and other subgroups
 	if (!group_is_root)

@@ -120,7 +120,7 @@ void C4PropertyPath::SetProperty(const char *set_string) const
 	else
 		script = FormatString("%s=%s", set_path_c, set_string);
 	// Execute synced scripted
-	::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script.c_str(), 0, false));
+	::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
 }
 
 void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *ignore_reference_parent) const
@@ -145,7 +145,7 @@ void C4PropertyPath::DoCall(const char *call_string) const
 	// Compose script call
 	std::string script = FormatString(call_string, get_path.c_str());
 	// Execute synced scripted
-	::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script.c_str(), 0, false));
+	::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
 }
 
 

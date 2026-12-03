@@ -123,10 +123,9 @@ TEST(StringSerializationTest, CharArrayStaysInBounds)
 	{
 		CompileFromBuf<StdCompilerBinRead>(adapt, DecompileToBuf<StdCompilerBinWrite>(std::string("abcdefgh")));
 	}
-	catch (StdCompiler::Exception *exc)
+	catch (const StdCompiler::Exception &)
 	{
 		rejected = true;
-		delete exc;
 	}
 	EXPECT_TRUE(rejected);
 	EXPECT_EQ(0, std::memcmp("xxxx", holder.Guard, sizeof(holder.Guard)));

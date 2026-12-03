@@ -83,7 +83,7 @@ bool C4Console::In(const char *szText)
 	// editing enabled?
 	if (!EditCursor.EditingOK()) return false;
 	// pass through network queue
-	::Control.DoInput(CID_Script, new C4ControlScript(szText, C4ControlScript::SCOPE_Console), CDT_Decide);
+	::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szText, C4ControlScript::SCOPE_Console), CDT_Decide);
 	return true;
 }
 
@@ -132,10 +132,11 @@ bool C4Console::SaveGame(const char * path)
 	bool fOkay=true;
 	SetCursor(C4ConsoleGUI::CURSOR_Wait);
 
-	C4GameSave *pGameSave = new C4GameSaveSavegame();
-	if (!pGameSave->Save(path))
-		{ Out("Save failed"); fOkay=false; }
-	delete pGameSave;
+	{
+		C4GameSaveSavegame GameSave;
+		if (!GameSave.Save(path))
+			{ Out("Save failed"); fOkay=false; }
+	}
 
 	SetCursor(C4ConsoleGUI::CURSOR_Normal);
 
@@ -220,10 +221,11 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	SetCursor(C4ConsoleGUI::CURSOR_Wait);
 
 	bool fOkay=true;
-	C4GameSave *pGameSave = new C4GameSaveScenario(!Console.Active || ::Landscape.GetMode() == LandscapeMode::Exact, false);
-	if (!pGameSave->Save(*save_target_group, false))
-		{ Out("Game::Save failed"); fOkay=false; }
-	delete pGameSave;
+	{
+		C4GameSaveScenario GameSave(!Console.Active || ::Landscape.GetMode() == LandscapeMode::Exact, false);
+		if (!GameSave.Save(*save_target_group, false))
+			{ Out("Game::Save failed"); fOkay=false; }
+	}
 
 	// Close and reopen scenario file to fix file changes
 	if (!export_packed)
@@ -414,8 +416,7 @@ void C4Console::Default()
 
 void C4Console::Clear()
 {
-	if (pSurface) delete pSurface;
-	pSurface = nullptr;
+	pSurface.reset();
 
 	C4Window::Clear();
 	C4ConsoleGUI::DeleteConsoleWindow();

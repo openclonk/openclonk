@@ -41,7 +41,7 @@ public:
 	bool operator == (const C4ValueMapData &Data) const;
 
 	// data array
-	C4Value *pData{nullptr};
+	std::unique_ptr<C4Value[]> pData;
 
 	// pointer on name list
 	C4ValueMapNames *pNames{nullptr};

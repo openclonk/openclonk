@@ -116,7 +116,7 @@ public:
 
 private:
 	// surfaces
-	C4Surface *Surfaces[C4LR_SurfaceCount];
+	std::unique_ptr<C4Surface> Surfaces[C4LR_SurfaceCount];
 
 	// shader
 	C4Shader Shader;

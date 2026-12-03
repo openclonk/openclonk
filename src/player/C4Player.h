@@ -142,7 +142,7 @@ public:
 	C4Player *Next;
 
 	// statistics
-	class C4TableGraph *pstatControls, *pstatActions;
+	std::unique_ptr<class C4TableGraph> pstatControls, pstatActions;
 	int32_t ControlCount; // controls issued since value was last recorded
 	int32_t ActionCount;  // non-doubled controls since value was last recorded
 	ControlType LastControlType; int32_t LastControlID; // last control to capture perma-pressers in stats

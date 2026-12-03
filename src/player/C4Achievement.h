@@ -19,11 +19,12 @@
 // Maps IDs to achievement graphics to be shown beside scenarios (and maybe other things)
 class C4AchievementGraphics
 {
-	std::map<std::string, C4FacetSurface *> Graphics;
+	std::map<std::string, std::unique_ptr<C4FacetSurface>> Graphics;
 	int32_t idGrp{0}; // ID of group file from which achievements were loaded
 
 public:
 	C4AchievementGraphics() = default;
+	~C4AchievementGraphics();
 
 	// Init will always  load all achievement files from the first group that contains achievements
 	bool Init(C4Group &File);

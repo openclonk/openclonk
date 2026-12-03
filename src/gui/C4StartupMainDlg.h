@@ -23,7 +23,7 @@
 class C4StartupMainDlg : public C4StartupDlg
 {
 private:
-	C4KeyBinding *pKeyDown, *pKeyUp, *pKeyEnter;
+	std::unique_ptr<C4KeyBinding> pKeyDown, pKeyUp, pKeyEnter;
 	C4GUI::Label *pParticipantsLbl;
 	C4GUI::Button *pStartButton;
 	bool fFirstShown;
@@ -61,7 +61,6 @@ protected:
 
 public:
 	C4StartupMainDlg(); // ctor
-	~C4StartupMainDlg() override; // dtor
 };
 
 #endif // INC_C4StartupMainDlg

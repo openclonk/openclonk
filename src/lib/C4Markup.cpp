@@ -51,7 +51,7 @@ std::string C4MarkupTagColor::OpeningTag() const
 
 bool C4Markup::Read(const char **ppText, bool fSkip)
 {
-	C4MarkupTag *pNewTag=nullptr;
+	std::unique_ptr<C4MarkupTag> pNewTag;
 	// get tag
 	const char *szOpen = std::strchr(*ppText, '<');
 	if (!szOpen) return false;
@@ -76,10 +76,10 @@ bool C4Markup::Read(const char **ppText, bool fSkip)
 		if (!fSkip)
 		{
 			// is this the tag to be closed?
-			if (!pLast) return false;
-			if (Tag.substr(1) != pLast->TagName()) return false;
+			if (Tags.empty()) return false;
+			if (Tag.substr(1) != Tags.back()->TagName()) return false;
 			// close it
-			delete Pop();
+			Tags.pop_back();
 		}
 	}
 	// italic
@@ -88,7 +88,7 @@ bool C4Markup::Read(const char **ppText, bool fSkip)
 		// no parameters
 		if (fPars) return false;
 		// create italic tag
-		if (!fSkip) pNewTag=new C4MarkupTagItalic();
+		if (!fSkip) pNewTag=std::make_unique<C4MarkupTagItalic>();
 	}
 	// colored
 	else if (Tag == "c")
@@ -112,13 +112,13 @@ bool C4Markup::Read(const char **ppText, bool fSkip)
 			// adjust alpha if not given
 			if (iParLen<=6) dwClr|=0xff000000;
 			// create color tag
-			pNewTag=new C4MarkupTagColor(dwClr);
+			pNewTag=std::make_unique<C4MarkupTagColor>(dwClr);
 		}
 	}
 	// unknown tag
 	else return false;
 	// add created tag
-	if (pNewTag) Push(pNewTag);
+	if (pNewTag) Tags.push_back(std::move(pNewTag));
 	// advance past tag
 	*ppText+=iTagLen+2;
 	// success
@@ -139,15 +139,15 @@ bool C4Markup::SkipTags(const char **ppText)
 std::string C4Markup::ClosingTags() const
 {
 	std::string result;
-	for (auto tag = pLast; tag; tag = tag->pPrev)
-		result += tag->ClosingTag();
+	for (auto tag = Tags.rbegin(); tag != Tags.rend(); ++tag)
+		result += (*tag)->ClosingTag();
 	return result;
 }
 
 std::string C4Markup::OpeningTags() const
 {
 	std::string result;
-	for (auto tag = pTags; tag; tag = tag->pNext)
+	for (const auto &tag : Tags)
 		result += tag->OpeningTag();
 	return result;
 }

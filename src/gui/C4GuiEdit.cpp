@@ -67,34 +67,19 @@ namespace C4GUI
 		pKeyCursorRight = RegisterCursorOp(COP_RIGHT , K_RIGHT , "GUIEditCursorRight", eKeyPrio);
 		pKeyCursorHome  = RegisterCursorOp(COP_HOME  , K_HOME  , "GUIEditCursorHome", eKeyPrio);
 		pKeyCursorEnd   = RegisterCursorOp(COP_END   , K_END   , "GUIEditCursorEnd", eKeyPrio);
-		pKeyEnter = new C4KeyBinding(C4KeyCodeEx(K_RETURN), "GUIEditConfirm", KEYSCOPE_Gui,
+		pKeyEnter = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_RETURN), "GUIEditConfirm", KEYSCOPE_Gui,
 		                             new ControlKeyCB<Edit>(*this, &Edit::KeyEnter), eKeyPrio);
-		pKeyCopy = new C4KeyBinding(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,
+		pKeyCopy = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,
 		                            new ControlKeyCB<Edit>(*this, &Edit::KeyCopy), eKeyPrio);
-		pKeyPaste = new C4KeyBinding(C4KeyCodeEx(K_V, KEYS_Control), "GUIEditPaste", KEYSCOPE_Gui,
+		pKeyPaste = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_V, KEYS_Control), "GUIEditPaste", KEYSCOPE_Gui,
 		                             new ControlKeyCB<Edit>(*this, &Edit::KeyPaste), eKeyPrio);
-		pKeyCut = new C4KeyBinding(C4KeyCodeEx(K_X, KEYS_Control), "GUIEditCut", KEYSCOPE_Gui,
+		pKeyCut = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_X, KEYS_Control), "GUIEditCut", KEYSCOPE_Gui,
 		                           new ControlKeyCB<Edit>(*this, &Edit::KeyCut), eKeyPrio);
-		pKeySelAll = new C4KeyBinding(C4KeyCodeEx(K_A, KEYS_Control), "GUIEditSelAll", KEYSCOPE_Gui,
+		pKeySelAll = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_A, KEYS_Control), "GUIEditSelAll", KEYSCOPE_Gui,
 		                              new ControlKeyCB<Edit>(*this, &Edit::KeySelectAll), eKeyPrio);
 	}
 
-	Edit::~Edit()
-	{
-		delete pKeyCursorBack;
-		delete pKeyCursorDel;
-		delete pKeyCursorLeft;
-		delete pKeyCursorRight;
-		delete pKeyCursorHome;
-		delete pKeyCursorEnd;
-		delete pKeyEnter;
-		delete pKeyCopy;
-		delete pKeyPaste;
-		delete pKeyCut;
-		delete pKeySelAll;
-	}
-
-	class C4KeyBinding *Edit::RegisterCursorOp(CursorOperation op, C4KeyCode key, const char *szName, C4CustomKey::Priority eKeyPrio)
+	std::unique_ptr<C4KeyBinding> Edit::RegisterCursorOp(CursorOperation op, C4KeyCode key, const char *szName, C4CustomKey::Priority eKeyPrio)
 	{
 		// register same op for all shift states; distinction will be done in handling proc
 		C4CustomKey::CodeList KeyList;
@@ -102,7 +87,7 @@ namespace C4GUI
 		KeyList.emplace_back(key, KEYS_Shift);
 		KeyList.emplace_back(key, KEYS_Control);
 		KeyList.emplace_back(key, C4KeyShiftState(KEYS_Shift | KEYS_Control));
-		return new C4KeyBinding(KeyList, szName, KEYSCOPE_Gui, new ControlKeyCBExPassKey<Edit, CursorOperation>(*this, op, &Edit::KeyCursorOp), eKeyPrio);
+		return std::make_unique<C4KeyBinding>(KeyList, szName, KEYSCOPE_Gui, new ControlKeyCBExPassKey<Edit, CursorOperation>(*this, op, &Edit::KeyCursorOp), eKeyPrio);
 	}
 
 	int32_t Edit::GetDefaultEditHeight()
@@ -669,13 +654,8 @@ namespace C4GUI
 		{
 			ControllerKeys::Cancel(keys);
 		}
-		pKeyAbort = new C4KeyBinding(keys, "GUIRenameEditAbort", KEYSCOPE_Gui,
+		pKeyAbort = std::make_unique<C4KeyBinding>(keys, "GUIRenameEditAbort", KEYSCOPE_Gui,
 		                             new ControlKeyCB<RenameEdit>(*this, &RenameEdit::KeyAbort), C4CustomKey::PRIO_FocusCtrl);
-	}
-
-	RenameEdit::~RenameEdit()
-	{
-		delete pKeyAbort;
 	}
 
 	void RenameEdit::Abort()

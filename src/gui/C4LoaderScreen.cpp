@@ -29,15 +29,10 @@
 C4LoaderScreen::C4LoaderScreen()
 {
 	// zero fields
-	szInfo=nullptr;
 	fBlackScreen = false;
 }
 
-C4LoaderScreen::~C4LoaderScreen()
-{
-	// clear fields
-	if (szInfo) delete [] szInfo;
-}
+C4LoaderScreen::~C4LoaderScreen() = default;
 
 bool C4LoaderScreen::Init(std::string loaderSpec)
 {
@@ -87,7 +82,7 @@ bool C4LoaderScreen::Init(std::string loaderSpec)
 	if (!fctBackground.Load(*(entry->first), entry->second.c_str(), C4FCT_Full, C4FCT_Full, true, 0)) return false;
 
 	// load info
-	if (szInfo) { delete [] szInfo; szInfo=nullptr; }
+	szInfo.reset();
 
 	// done, success!
 	return true;

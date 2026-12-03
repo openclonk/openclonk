@@ -91,17 +91,17 @@ void C4Object::Default()
 	Command=nullptr;
 	Contained=nullptr;
 	TopFace.Default();
-	Menu=nullptr;
-	MaterialContents=nullptr;
+	Menu.reset();
+	MaterialContents.reset();
 	Marker=0;
 	ColorMod=0xffffffff;
 	BlitMode=0;
 	CrewDisabled=false;
 	Layer=nullptr;
-	pSolidMaskData=nullptr;
+	pSolidMaskData.reset();
 	pGraphics=nullptr;
-	pMeshInstance=nullptr;
-	pDrawTransform=nullptr;
+	pMeshInstance.reset();
+	pDrawTransform.reset();
 	pEffects=nullptr;
 	pGfxOverlay=nullptr;
 	iLastAttachMovementFrame=-1;
@@ -136,12 +136,12 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	pGraphics = &Def->Graphics;
 	if (pGraphics->Type == C4DefGraphics::TYPE_Mesh)
 	{
-		pMeshInstance = new StdMeshInstance(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
+		pMeshInstance = std::make_unique<StdMeshInstance>(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
 		pMeshInstance->SetFaceOrderingForClrModulation(ColorMod);
 	}
 	else
 	{
-		pMeshInstance = nullptr;
+		pMeshInstance.reset();
 	}
 	BlitMode = Def->BlitMode;
 
@@ -318,11 +318,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	ClearRefs();
 	Game.ClearPointers(this);
 	ClearCommands();
-	if (pSolidMaskData)
-	{
-		delete pSolidMaskData;
-		pSolidMaskData = nullptr;
-	}
+	pSolidMaskData.reset();
 	SolidMask.Wdt = 0;
 }
 
@@ -530,7 +526,7 @@ bool C4Object::ChangeDef(C4ID idNew)
 	SetAction(nullptr);
 	ResetProperty(&Strings.P[P_Action]); // Enforce ActIdle because SetAction may have failed due to NoOtherAction
 	SetDir(0); // will drop any outdated flipdir
-	if (pSolidMaskData) { delete pSolidMaskData; pSolidMaskData=nullptr; }
+	pSolidMaskData.reset();
 	Def->Count--;
 	// Def change
 	Def=pDef;
@@ -918,7 +914,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt( CrewDisabled,                     "CrewDisabled",       false             ));
 	pComp->Value(mkNamingAdapt( Layer,                            "Layer",              C4ObjectPtr::Null ));
 	pComp->Value(mkNamingAdapt( C4DefGraphicsAdapt(pGraphics),    "Graphics",           &Def->Graphics    ));
-	pComp->Value(mkNamingPtrAdapt( pDrawTransform,                "DrawTransform"                         ));
+	pComp->Value(mkNamingUniquePtrAdapt( pDrawTransform,          "DrawTransform"                         ));
 	pComp->Value(mkParAdapt(mkNamingPtrAdapt( pEffects,           "Effects"                               ), this, numbers));
 	pComp->Value(mkNamingAdapt( C4GraphicsOverlayListAdapt(pGfxOverlay),"GfxOverlay",   (C4GraphicsOverlay *)nullptr));
 
@@ -928,7 +924,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if(pComp->isDeserializer())
 		{
 			assert(!pMeshInstance);
-			pMeshInstance = new StdMeshInstance(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
+			pMeshInstance = std::make_unique<StdMeshInstance>(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
 		}
 
 		pComp->Value(mkNamingAdapt(mkParAdapt(*pMeshInstance, C4MeshDenumeratorFactory), "Mesh"));
@@ -1087,18 +1083,18 @@ void C4Object::Clear()
 	ClearParticleLists();
 
 	delete pEffects; pEffects = nullptr;
-	delete pSolidMaskData; pSolidMaskData = nullptr;
-	delete Menu; Menu = nullptr;
-	delete MaterialContents; MaterialContents = nullptr;
+	pSolidMaskData.reset();
+	Menu.reset();
+	MaterialContents.reset();
 	// clear commands!
 	C4Command *pCom, *pNext;
 	for (pCom=Command; pCom; pCom=pNext)
 	{
 		pNext=pCom->Next; delete pCom; pCom=pNext;
 	}
-	delete pDrawTransform; pDrawTransform = nullptr;
+	pDrawTransform.reset();
 	delete pGfxOverlay; pGfxOverlay = nullptr;
-	delete pMeshInstance; pMeshInstance = nullptr;
+	pMeshInstance.reset();
 }
 
 void C4Object::SyncClearance()
@@ -1112,7 +1108,7 @@ void C4Object::SyncClearance()
 	// Menu
 	CloseMenu(true);
 	// Material contents
-	delete MaterialContents; MaterialContents=nullptr;
+	MaterialContents.reset();
 	// reset speed of staticback-objects
 	if (Category & C4D_StaticBack)
 	{

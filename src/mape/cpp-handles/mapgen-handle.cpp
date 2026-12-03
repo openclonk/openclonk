@@ -155,7 +155,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 		handle->height = out_ptr_fg->Hgt;
 		handle->rowstride = out_ptr_fg->Wdt;
 		handle->error_message.clear();
-		handle->data = out_ptr_fg->Bits;
+		handle->data = out_ptr_fg->Bits.get();
 		out_ptr_fg->ReleaseBuffer();
 
 		return handle;

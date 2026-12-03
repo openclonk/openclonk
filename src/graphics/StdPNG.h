@@ -35,7 +35,7 @@ private:
 	png_structp png_ptr;          // png main struct
 	png_infop info_ptr, end_info; // png file info
 
-	BYTE *pImageData; // uncompressed image in memory
+	std::unique_ptr<BYTE[]> pImageData; // uncompressed image in memory
 	int iRowSize;     // size of one row of data (equals pitch)
 
 	bool Read(BYTE *pData, size_t iLength);  // read from file; false if past the end
@@ -55,16 +55,16 @@ public:
 	// Use ONLY for PNG_COLOR_TYPE_RGB_ALPHA!
 	uint32_t * GetRow(int iY)
 	{
-		return reinterpret_cast<uint32_t *>(pImageData+iY*iRowSize);
+		return reinterpret_cast<uint32_t *>(pImageData.get()+iY*iRowSize);
 	}
 	bool Create(int iWdt, int iHgt, bool fAlpha); // create empty image
 	bool SetPix(int iX, int iY, DWORD dwValue);   // set pixel value
 	bool Save(const char *szFilename);            // save current image to file; saving to mem is not supported because C4Group doesn't support streamed writing anyway...
 
-	BYTE *GetImageData() { return pImageData; }   // return raw image data
+	BYTE *GetImageData() { return pImageData.get(); }   // return raw image data
 	int GetBitsPerPixel();                        // return number of bits per pixel in raw image data
 
-	static void ScheduleSaving(CPNGFile *png, const char *filename); // start a background thread to save the png file. then free the passed png.
+	static void ScheduleSaving(std::unique_ptr<CPNGFile> png, const char *filename); // start a background thread to save the png file. then free the passed png.
 	static void WaitForSaves(); // wait until all pending saves are finished
 
 private:

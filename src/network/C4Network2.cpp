@@ -464,8 +464,8 @@ bool C4Network2::DoLobby()
 		// fullscreen lobby
 
 		// init lobby dialog
-		pLobby = new C4GameLobby::MainDlg(isHost());
-		if (!pLobby->FadeIn(::pGUI)) { delete pLobby; pLobby = nullptr; Clear(); return false; }
+		pLobby = std::make_unique<C4GameLobby::MainDlg>(isHost());
+		if (!pLobby->FadeIn(::pGUI)) { pLobby.reset(); Clear(); return false; }
 
 		// init lobby countdown if specified
 		if (Game.iLobbyTimeout) StartLobbyCountdown(Game.iLobbyTimeout);
@@ -476,18 +476,18 @@ bool C4Network2::DoLobby()
 				{ Clear(); return false; }
 
 		// check whether lobby was aborted
-		if (pLobby && pLobby->IsAborted()) { delete pLobby; pLobby = nullptr; Clear(); return false; }
+		if (pLobby && pLobby->IsAborted()) { pLobby.reset(); Clear(); return false; }
 
 		// deinit lobby
 		if (pLobby && pLobby->IsShown()) pLobby->Close(true);
-		delete pLobby; pLobby = nullptr;
+		pLobby.reset();
 
 		// close any other dialogs
 		::pGUI->CloseAllDialogs(false);
 	}
 
 	// lobby end
-	delete pLobbyCountdown; pLobbyCountdown = nullptr;
+	pLobbyCountdown.reset();
 	fLobbyRunning = false;
 	fAllowJoin = !Config.Network.NoRuntimeJoin;
 
@@ -548,14 +548,14 @@ bool C4Network2::FinalInit()
 		if (!Application.FlushMessages()) return false;
 
 		// show box
-		C4GUI::Dialog *pDlg = nullptr;
+		std::unique_ptr<C4GUI::Dialog> pDlg;
 		if (!Application.isEditor)
 		{
 			// separate dlgs for host/client
 			if (isHost())
-				pDlg = new C4Network2StartWaitDlg();
+				pDlg = std::make_unique<C4Network2StartWaitDlg>();
 			else
-				pDlg = new C4GUI::MessageDialog(LoadResStr("IDS_NET_WAITFORSTART"), LoadResStr("IDS_NET_CAPTION"),
+				pDlg = std::make_unique<C4GUI::MessageDialog>(LoadResStr("IDS_NET_WAITFORSTART"), LoadResStr("IDS_NET_CAPTION"),
 				                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsSmall);
 			// show it
 			if (!pDlg->Show(::pGUI, true)) return false;
@@ -567,14 +567,14 @@ bool C4Network2::FinalInit()
 			if (pDlg)
 			{
 				// execute
-				if (!pDlg->Execute()) { delete pDlg; Clear(); return false; }
+				if (!pDlg->Execute()) { pDlg.reset(); Clear(); return false; }
 				// aborted?
-				if (pDlg->IsAborted()) { delete pDlg; Clear(); return false; }
+				if (pDlg->IsAborted()) { pDlg.reset(); Clear(); return false; }
 			}
 			else if (!Application.ScheduleProcs())
 				{ Clear(); return false; }
 		}
-		delete pDlg;
+		pDlg.reset();
 		// log
 		Log(LoadResStr("IDS_NET_START"));
 	}
@@ -667,10 +667,10 @@ void C4Network2::Execute()
 			if (NetIO.IsReferenceNeeded())
 			{
 				// create
-				C4Network2Reference *pRef = new C4Network2Reference();
+				auto pRef = std::make_unique<C4Network2Reference>();
 				pRef->InitLocal();
 				// set
-				NetIO.SetReference(pRef);
+				NetIO.SetReference(std::move(pRef));
 				iLastReferenceUpdate = time(nullptr);
 			}
 		// league server reference
@@ -689,7 +689,7 @@ void C4Network2::Execute()
 			C4ControlVote *pVote = static_cast<C4ControlVote *>(Votes.firstPkt()->getPkt());
 			::Control.DoInput(
 			  CID_VoteEnd,
-			  new C4ControlVoteEnd(pVote->getType(), false, pVote->getData()),
+			  std::make_unique<C4ControlVoteEnd>(pVote->getType(), false, pVote->getData()),
 			  CDT_Sync);
 			iVoteStartTime = time(nullptr);
 		}
@@ -720,9 +720,9 @@ void C4Network2::Clear()
 		DeinitLeague();
 	}
 	// stop lobby countdown
-	delete pLobbyCountdown; pLobbyCountdown = nullptr;
+	pLobbyCountdown.reset();
 	// cancel lobby
-	delete pLobby; pLobby = nullptr;
+	pLobby.reset();
 	fLobbyRunning = false;
 	// deactivate
 	Status.Clear();
@@ -784,17 +784,13 @@ std::string C4Network2::QueryClientPassword()
 {
 	// ask client for a password; return nothing if user canceled
 	std::string sCaption = LoadResStr("IDS_MSG_ENTERPASSWORD");
-	C4GUI::InputDialog *pInputDlg = new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), sCaption.c_str(), C4GUI::Ico_Ex_Locked, nullptr, false);
+	auto pInputDlg = std::make_unique<C4GUI::InputDialog>(LoadResStr("IDS_MSG_ENTERPASSWORD"), sCaption.c_str(), C4GUI::Ico_Ex_Locked, nullptr, false);
 	pInputDlg->SetDelOnClose(false);
-	if (!::pGUI->ShowModalDlg(pInputDlg, false))
-	{
-		delete pInputDlg;
+	if (!::pGUI->ShowModalDlg(pInputDlg.get(), false))
 		return std::string();
-	}
 	// copy to buffer
 	const char *szInput = pInputDlg->GetInputText();
 	std::string Buf(szInput ? szInput : "");
-	delete pInputDlg;
 	return Buf;
 }
 
@@ -1363,7 +1359,7 @@ bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, std::s
 		CCore.SetName(szNewName.c_str());
 	}
 	// join client
-	::Control.DoInput(CID_ClientJoin, new C4ControlClientJoin(CCore), CDT_Direct);
+	::Control.DoInput(CID_ClientJoin, std::make_unique<C4ControlClientJoin>(CCore), CDT_Direct);
 	// get client, set status
 	C4Network2Client *pClient = Clients.GetClient(CCore);
 	if (pClient) pClient->SetStatus(NCS_Joining);
@@ -1504,7 +1500,7 @@ void C4Network2::HandleActivateReq(int32_t iTick, C4Network2Client *pByClient)
 	}
 	// activate him
 	::Control.DoInput(CID_ClientUpdate,
-	                  new C4ControlClientUpdate(pByClient->getID(), CUT_Activate, true),
+	                  std::make_unique<C4ControlClientUpdate>(pByClient->getID(), CUT_Activate, true),
 	                  CDT_Sync);
 }
 
@@ -1650,7 +1646,7 @@ void C4Network2::SendJoinData(C4Network2Client *pClient)
 	{
 		fDynamicNeeded = true;
 		// add synchronization control (will callback, see C4Game::Synchronize)
-		::Control.DoInput(CID_Synchronize, new C4ControlSynchronize(false, true), CDT_Sync);
+		::Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Sync);
 		return;
 	}
 	// save his client ID
@@ -1676,7 +1672,7 @@ void C4Network2::SendJoinData(C4Network2Client *pClient)
 
 C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_t iTimeoutLen, const char *szResName, bool fWaitForCore)
 {
-	C4GUI::ProgressDialog *pDlg = nullptr;
+	std::unique_ptr<C4GUI::ProgressDialog> pDlg;
 	bool fLog = false;
 	int32_t iProcess = -1;
 	C4TimeMilliseconds tTimeout = C4TimeMilliseconds::Now() + iTimeoutLen;
@@ -1705,7 +1701,7 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 			// log
 			if (fLog) LogF(LoadResStr("IDS_NET_RECEIVED"), szResName, pRes->getCore().getFileName());
 			// return
-			if (pDlg) delete pDlg;
+			pDlg.reset();
 			return pRes;
 		}
 
@@ -1721,7 +1717,6 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 			if (C4TimeMilliseconds::Now() > tTimeout)
 			{
 				LogFatal(FormatString(LoadResStr("IDS_NET_ERR_RESTIMEOUT"), szResName).c_str());
-				if (pDlg) delete pDlg;
 				return nullptr;
 			}
 		}
@@ -1736,10 +1731,10 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 		if (!pDlg && !Console.Active && ::pGUI)
 		{
 			// create
-			pDlg = new C4GUI::ProgressDialog(FormatString(LoadResStr("IDS_NET_WAITFORRES"), szResName).c_str(),
+			pDlg = std::make_unique<C4GUI::ProgressDialog>(FormatString(LoadResStr("IDS_NET_WAITFORRES"), szResName).c_str(),
 			                                 LoadResStr("IDS_NET_CAPTION"), 100, 0, C4GUI::Ico_NetWait);
 			// show dialog
-			if (!pDlg->Show(::pGUI, true)) { delete pDlg; return nullptr; }
+			if (!pDlg->Show(::pGUI, true)) return nullptr;
 		}
 
 		// wait
@@ -1749,7 +1744,7 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 			pDlg->SetProgress(iProcess);
 			// execute (will do message handling)
 			if (!pDlg->Execute())
-				{ if (pDlg) delete pDlg; return nullptr; }
+				return nullptr;
 			// aborted?
 			if (pDlg->IsAborted()) break;
 		}
@@ -1761,7 +1756,6 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 
 	}
 	// aborted
-	delete pDlg;
 	return nullptr;
 }
 
@@ -1948,7 +1942,7 @@ void C4Network2::RequestActivate()
 	{
 		// activate him
 		::Control.DoInput(CID_ClientUpdate,
-		                  new C4ControlClientUpdate(C4ClientIDHost, CUT_Activate, true),
+		                  std::make_unique<C4ControlClientUpdate>(C4ClientIDHost, CUT_Activate, true),
 		                  CDT_Sync);
 		return;
 	}
@@ -1977,7 +1971,7 @@ void C4Network2::DeactivateInactiveClients()
 	for (C4Network2Client *pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 		if (!pClient->isLocal() && pClient->isActivated())
 			if (pClient->getLastActivity() + C4NetDeactivationDelay < Game.FrameCounter)
-				::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(pClient->getID(), CUT_Activate, false), CDT_Sync);
+				::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false), CDT_Sync);
 }
 
 void C4Network2::UpdateChaseTarget()
@@ -2053,8 +2047,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 		MasterServerAddress.clear();
 		Game.Parameters.League.clear();
 		Game.Parameters.LeagueAddress.clear();
-		delete pLeagueClient;
-		pLeagueClient = nullptr;
+		pLeagueClient.reset();
 
 		// Not needed?
 		if (!Config.Network.MasterServerSignUp && !Config.Network.LeagueServerSignUp)
@@ -2083,7 +2076,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 	}
 
 	// Init
-	pLeagueClient = new C4LeagueClient();
+	pLeagueClient = std::make_unique<C4LeagueClient>();
 	if (!pLeagueClient->Init() ||
 	    !pLeagueClient->SetServer(MasterServerAddress.c_str()))
 	{
@@ -2091,7 +2084,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 		std::string Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUEINIT"), pLeagueClient->GetError());
 		LogFatal(Message.c_str());
 		// Clear league
-		delete pLeagueClient; pLeagueClient = nullptr;
+		pLeagueClient.reset();
 		if (fHost)
 			Game.Parameters.LeagueAddress.clear();
 		// Show message, allow abort
@@ -2105,7 +2098,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 	}
 
 	// Add to message loop
-	Application.Add(pLeagueClient);
+	Application.Add(pLeagueClient.get());
 
 	// OK
 	return true;
@@ -2119,8 +2112,8 @@ void C4Network2::DeinitLeague()
 	Game.Parameters.LeagueAddress.clear();
 	if (pLeagueClient)
 	{
-		Application.Remove(pLeagueClient);
-		delete pLeagueClient; pLeagueClient = nullptr;
+		Application.Remove(pLeagueClient.get());
+		pLeagueClient.reset();
 	}
 }
 
@@ -2163,13 +2156,13 @@ bool C4Network2::LeagueStart(bool *pCancel)
 	std::string Message = FormatString(LoadResStr("IDS_NET_LEAGUE_REGGAME"), pLeagueClient->getServerName());
 	Log(Message.c_str());
 	// Set up a dialog
-	C4GUI::MessageDialog *pDlg = nullptr;
+	std::unique_ptr<C4GUI::MessageDialog> pDlg;
 	if (!Application.isEditor)
 	{
 		// create & show
-		pDlg = new C4GUI::MessageDialog(Message.c_str(), LoadResStr("IDS_NET_LEAGUE_STARTGAME"),
+		pDlg = std::make_unique<C4GUI::MessageDialog>(Message.c_str(), LoadResStr("IDS_NET_LEAGUE_STARTGAME"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
-		if (!pDlg || !pDlg->Show(::pGUI, true))  return false;
+		if (!pDlg->Show(::pGUI, true))  return false;
 	}
 	// Wait for response
 	while (pLeagueClient->isBusy())
@@ -2179,7 +2172,6 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		    (pDlg && pDlg->IsAborted()))
 		{
 			// Clear up
-			if (pDlg) delete pDlg;
 			return false;
 		}
 	}
@@ -2187,7 +2179,7 @@ bool C4Network2::LeagueStart(bool *pCancel)
 	if (pDlg)
 	{
 		pDlg->Close(true);
-		delete pDlg;
+		pDlg.reset();
 	}
 	// Error?
 	std::string LeagueServerMessage, League, StreamingAddr;
@@ -2469,12 +2461,12 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 		std::string Message = FormatString(LoadResStr("IDS_MSG_TRYLEAGUESIGNUP"), pInfo->GetName(), Account.c_str(), pLeagueClient->getServerName());
 		Log(Message.c_str());
 		// Set up a dialog
-		C4GUI::MessageDialog *pDlg = nullptr;
+		std::unique_ptr<C4GUI::MessageDialog> pDlg;
 		if (!Application.isEditor)
 		{
 			// create & show
-			pDlg = new C4GUI::MessageDialog(Message.c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
-			if (!pDlg || !pDlg->Show(::pGUI, true))  return false;
+			pDlg = std::make_unique<C4GUI::MessageDialog>(Message.c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
+			if (!pDlg->Show(::pGUI, true))  return false;
 		}
 		// Wait for response
 		while (pLeagueClient->isBusy())
@@ -2484,7 +2476,6 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 			    (pDlg && pDlg->IsAborted()))
 			{
 				// Clear up
-				if (pDlg) delete pDlg;
 				return false;
 			}
 		}
@@ -2492,7 +2483,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 		if (pDlg)
 		{
 			pDlg->Close(true);
-			delete pDlg;
+			pDlg.reset();
 		}
 
 		// Success?
@@ -2679,7 +2670,7 @@ void C4Network2::Vote(C4ControlVoteType eType, bool fApprove, int32_t iData)
 		fPausedForVote = true;
 	}
 	// send vote control
-	::Control.DoInput(CID_Vote, new C4ControlVote(eType, fApprove, iData), CDT_Direct);
+	::Control.DoInput(CID_Vote, std::make_unique<C4ControlVote>(eType, fApprove, iData), CDT_Direct);
 }
 
 void C4Network2::AddVote(const C4ControlVote &Vote)
@@ -2688,7 +2679,7 @@ void C4Network2::AddVote(const C4ControlVote &Vote)
 	if (!Votes.firstPkt())
 		iVoteStartTime = time(nullptr);
 	// Save vote back
-	Votes.Add(CID_Vote, new C4ControlVote(Vote));
+	Votes.Add(CID_Vote, std::make_unique<C4ControlVote>(Vote));
 	// Set pause mode if this is the host
 	if (isHost() && isRunning())
 	{
@@ -2860,7 +2851,7 @@ void C4Network2::StartLobbyCountdown(int32_t iCountdownTime)
 	// abort previous
 	if (pLobbyCountdown) AbortLobbyCountdown();
 	// start new
-	pLobbyCountdown = new C4GameLobby::Countdown(iCountdownTime);
+	pLobbyCountdown = std::make_unique<C4GameLobby::Countdown>(iCountdownTime);
 }
 
 void C4Network2::AbortLobbyCountdown()
@@ -2869,8 +2860,7 @@ void C4Network2::AbortLobbyCountdown()
 	if (pLobbyCountdown)
 	{
 		pLobbyCountdown->Abort();
-		delete pLobbyCountdown;
-		pLobbyCountdown = nullptr;
+		pLobbyCountdown.reset();
 	}
 }
 
@@ -2894,10 +2884,10 @@ bool C4Network2::StartStreaming(C4Record *pRecord)
 	StreamCompressor.avail_out = C4NetStreamingMaxBlockSize;
 
 	// Initialize HTTP client
-	pStreamer = new C4HTTPClient();
+	pStreamer = std::make_unique<C4HTTPClient>();
 	if (!pStreamer->Init())
 		return false;
-	Application.Add(pStreamer);
+	Application.Add(pStreamer.get());
 
 	return true;
 }
@@ -2924,13 +2914,12 @@ bool C4Network2::StopStreaming()
 	if (!fStreaming) return false;
 
 	// Clear
-	Application.Remove(pStreamer);
+	Application.Remove(pStreamer.get());
 	fStreaming = false;
 	pStreamedRecord = nullptr;
 	deflateEnd(&StreamCompressor);
 	StreamingBuf.Clear();
-	delete pStreamer;
-	pStreamer = nullptr;
+	pStreamer.reset();
 
 	// ... finalization?
 	return true;

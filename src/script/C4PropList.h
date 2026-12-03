@@ -47,7 +47,7 @@ public:
 	C4ValueRefSet() = default;
 	C4ValueRefSet(const C4ValueRefSet &) = delete;
 	C4ValueRefSet &operator=(const C4ValueRefSet &) = delete;
-	~C4ValueRefSet() { delete[] slots; }
+	~C4ValueRefSet() = default;
 
 	bool empty() const { return size == 0; }
 	size_t count(C4Value *ref) const
@@ -116,11 +116,11 @@ public:
 		const_iterator &operator++() { ++pos; Skip(); return *this; }
 		bool operator!=(const const_iterator &other) const { return pos != other.pos; }
 	};
-	const_iterator begin() const { return const_iterator(slots, slots + capacity); }
-	const_iterator end() const { return const_iterator(slots + capacity, slots + capacity); }
+	const_iterator begin() const { return const_iterator(slots.get(), slots.get() + capacity); }
+	const_iterator end() const { return const_iterator(slots.get() + capacity, slots.get() + capacity); }
 
 private:
-	C4Value **slots{nullptr};
+	std::unique_ptr<C4Value *[]> slots;
 	size_t capacity{0}; // 0 or a power of two
 	size_t size{0};
 
@@ -132,14 +132,13 @@ private:
 	}
 	void Grow()
 	{
-		C4Value **old_slots = slots;
+		std::unique_ptr<C4Value *[]> old_slots = std::move(slots);
 		size_t old_capacity = capacity;
 		capacity = capacity ? capacity * 2 : 4;
-		slots = new C4Value *[capacity]();
+		slots = std::make_unique<C4Value *[]>(capacity);
 		size = 0;
 		for (size_t i = 0; i < old_capacity; ++i)
 			if (old_slots[i]) insert(old_slots[i]);
-		delete[] old_slots;
 	}
 };
 

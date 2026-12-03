@@ -63,9 +63,9 @@ void C4LSectors::Init(int iWdt, int iHgt)
 	Wdt = ((PxWdt=iWdt)-1)/C4LSectorWdt+1;
 	Hgt = ((PxHgt=iHgt)-1)/C4LSectorHgt+1;
 	// create sectors
-	Sectors = new C4LSector[Size=Wdt*Hgt];
+	Sectors = std::make_unique<C4LSector[]>(Size=Wdt*Hgt);
 	// init sectors
-	C4LSector *sct=Sectors;
+	C4LSector *sct=Sectors.get();
 	for (int cnt=0; cnt<Size; cnt++, sct++)
 		sct->Init(cnt%Wdt, cnt/Wdt);
 	SectorOut.Init(-1,-1); // outpos at -1,-1 - MUST NOT intersect with an inside sector!
@@ -76,7 +76,7 @@ void C4LSectors::Clear()
 	// clear out-sector
 	SectorOut.Clear();
 	// free sectors
-	delete [] Sectors; Sectors=nullptr;
+	Sectors.reset();
 }
 
 C4LSector *C4LSectors::SectorAt(int ix, int iy)
@@ -85,7 +85,7 @@ C4LSector *C4LSectors::SectorAt(int ix, int iy)
 	if (ix<0 || iy<0 || ix>=PxWdt || iy>=PxHgt)
 		return &SectorOut;
 	// get sector
-	return Sectors+(iy/C4LSectorHgt)*Wdt+(ix/C4LSectorWdt);
+	return Sectors.get()+(iy/C4LSectorHgt)*Wdt+(ix/C4LSectorWdt);
 }
 
 void C4LSectors::Add(C4Object *pObj, C4ObjectList *pMainList)
@@ -168,7 +168,7 @@ void C4LSectors::Remove(C4Object *pObj)
 			fFound = !!SectorOut.Objects.Remove(pObj);
 			if (!fFound)
 			{
-				pSct = Sectors;
+				pSct = Sectors.get();
 				for (int cnt=0; cnt<Size; cnt++, pSct++)
 					if (pSct->Objects.Remove(pObj)) { fFound=true; break; }
 			}
@@ -185,7 +185,7 @@ void C4LSectors::Remove(C4Object *pObj)
 void C4LSectors::AssertObjectNotInList(C4Object *pObj)
 {
 #ifndef NDEBUG
-	C4LSector *sct=Sectors;
+	C4LSector *sct=Sectors.get();
 	for (int cnt=0; cnt<Size; cnt++, sct++)
 	{
 		assert(!sct->Objects.IsContained(pObj));
@@ -209,7 +209,7 @@ void C4LSectors::Dump()
 	C4ValueNumbers numbers;
 	LogSilent(DecompileToBuf<StdCompilerINIWrite>(
 	            mkNamingAdapt(
-	              mkArrayAdaptMap(Sectors, Size, mkParAdaptMaker(&numbers)),
+	              mkArrayAdaptMap(Sectors.get(), Size, mkParAdaptMaker(&numbers)),
 	              "Sector")).c_str());
 }
 

@@ -55,11 +55,7 @@ void C4ObjectList::Clear()
 		delete link;
 	}
 	First = Last = nullptr;
-	if (pEnumerated)
-	{
-		delete pEnumerated;
-		pEnumerated = nullptr;
-	}
+	pEnumerated.reset();
 
 	for (iterator* it = FirstIter; it; it = it->Next)
 	{
@@ -586,8 +582,7 @@ bool C4ObjectList::DenumeratePointers()
 		Add(::Objects.ObjectPointer(*pNum), stNone); // Add to tail, unsorted
 	}
 	// Delete old list
-	delete pEnumerated;
-	pEnumerated = nullptr;
+	pEnumerated.reset();
 	return true;
 }
 
@@ -636,18 +631,17 @@ void C4ObjectList::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4V
 				pComp->Value(mkNamingAdapt(mkParAdapt(mkPtrAdaptNoNull(obj), numbers), "Object"));
 				Add(obj, stReverse);
 			}
-			catch (StdCompiler::Exception *exception)
+			catch (const StdCompiler::Exception &exception)
 			{
 				// Failsafe object loading: If an error occurs during object loading, just skip that object and load the next one
-				if (exception->Pos.empty())
+				if (exception.Pos.empty())
 				{
-					LogF("ERROR: Object loading: %s", exception->Msg.c_str());
+					LogF("ERROR: Object loading: %s", exception.Msg.c_str());
 				}
 				else
 				{
-					LogF("ERROR: Object loading(%s): %s", exception->Pos.c_str(), exception->Msg.c_str());
+					LogF("ERROR: Object loading(%s): %s", exception.Pos.c_str(), exception.Msg.c_str());
 				}
-				delete exception;
 			}
 		}
 	}
@@ -656,8 +650,7 @@ void C4ObjectList::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4V
 void C4ObjectList::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 {
 	// (Re)create list
-	delete pEnumerated;
-	pEnumerated = new std::list<int32_t>();
+	pEnumerated = std::make_unique<std::list<int32_t>>();
 	// Decompiling: Build list
 	if (!pComp->isDeserializer())
 	{
@@ -674,8 +667,7 @@ void C4ObjectList::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	// Decompiling: Delete list
 	if (!pComp->isDeserializer())
 	{
-		delete pEnumerated;
-		pEnumerated = nullptr;
+		pEnumerated.reset();
 	}
 	// Compiling: Nothing to do - list will be denumerated later
 }
@@ -938,7 +930,7 @@ void C4ObjectList::Default()
 {
 	First = Last = nullptr;
 	Mass = 0;
-	pEnumerated = nullptr;
+	pEnumerated.reset();
 }
 
 bool C4ObjectList::ShiftContents(C4Object *new_first_obj)

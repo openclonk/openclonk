@@ -66,7 +66,7 @@ ModXMLData::ModXMLData(const TiXmlElement *xml, Source source)
 		return;
 	}
 	// Remember the XML element in case we need to pretty-print it later.
-	originalXMLElement = xml->Clone();
+	originalXMLElement.reset(xml->Clone());
 	id = getSafeStringValue(xml, "id", "");
 	title = getSafeStringValue(xml, "title", "");
 	assert(IsValidUtf8(title.c_str()));
@@ -155,11 +155,7 @@ ModXMLData::ModXMLData(const TiXmlElement *xml, Source source)
 		}
 }
 
-ModXMLData::~ModXMLData()
-{
-	delete originalXMLElement;
-	originalXMLElement = nullptr;
-}
+ModXMLData::~ModXMLData() = default;
 
 // ----------- C4StartupNetListEntry -----------------------------------------------------------------------
 
@@ -593,6 +589,8 @@ void C4StartupModsDownloader::OnConfirmInstallation(C4GUI::Element *element)
 	progressCallback = std::bind(&C4StartupModsDownloader::ExecuteCheckDownloadProgress, this);
 }
 
+C4StartupModsDownloader::ModInfo::ModInfo() : localDiscoveryCheck(*this) {}
+
 C4StartupModsDownloader::ModInfo::ModInfo(const C4StartupModsListEntry *entry) : ModInfo()
 {
 	FromXMLData(entry->GetModXMLData());
@@ -606,6 +604,11 @@ C4StartupModsDownloader::ModInfo::ModInfo(std::string modID, std::string name) :
 	this->hasOnlyIncompleteInformation = true;
 }
 
+C4StartupModsDownloader::ModInfo::~ModInfo()
+{
+	Clear();
+}
+
 void C4StartupModsDownloader::ModInfo::FromXMLData(const ModXMLData &xmlData)
 {
 	Clear();
@@ -613,7 +616,7 @@ void C4StartupModsDownloader::ModInfo::FromXMLData(const ModXMLData &xmlData)
 	name = xmlData.title;
 	slug = xmlData.slug;
 	dependencies = xmlData.dependencies;
-	originalXMLNode = xmlData.originalXMLElement != nullptr ? xmlData.originalXMLElement->Clone() : nullptr;
+	originalXMLNode.reset(xmlData.originalXMLElement != nullptr ? xmlData.originalXMLElement->Clone() : nullptr);
 	hasOnlyIncompleteInformation = xmlData.requiresUpdate();
 
 	for (const auto & fileInfo : xmlData.files)
@@ -629,8 +632,7 @@ void C4StartupModsDownloader::ModInfo::Clear()
 	files.resize(0);
 	requiredFilenames.clear();
 	downloadedBytes = totalBytes = 0;
-	delete originalXMLNode;
-	originalXMLNode = nullptr;
+	originalXMLNode.reset();
 }
 
 void C4StartupModsDownloader::ModInfo::CancelRequest()
@@ -1138,9 +1140,9 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	// key bindings
 	C4CustomKey::CodeList keys;
 	keys.push_back(C4KeyCodeEx(K_BACK)); keys.push_back(C4KeyCodeEx(K_LEFT));
-	pKeyBack = new C4KeyBinding(keys, "StartupNetBack", KEYSCOPE_Gui,
+	pKeyBack = std::make_unique<C4KeyBinding>(keys, "StartupNetBack", KEYSCOPE_Gui,
 	                            new C4GUI::DlgKeyCB<C4StartupModsDlg>(*this, &C4StartupModsDlg::KeyBack), C4CustomKey::PRIO_Dlg);
-	pKeyRefresh = new C4KeyBinding(C4KeyCodeEx(K_F5), "StartupNetReload", KEYSCOPE_Gui,
+	pKeyRefresh = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F5), "StartupNetReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4StartupModsDlg>(*this, &C4StartupModsDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
 
 	// screen calculations
@@ -1304,8 +1306,6 @@ C4StartupModsDlg::~C4StartupModsDlg()
 
 	Application.Remove(this);
 	// dtor
-	delete pKeyBack;
-	delete pKeyRefresh;
 }
 
 void C4StartupModsDlg::DrawElement(C4TargetFacet &cgo)

@@ -170,13 +170,13 @@ C4Network2RefServer::~C4Network2RefServer()
 void C4Network2RefServer::Clear()
 {
 	C4NetIOTCP::Close();
-	delete pReference; pReference = nullptr;
+	pReference.reset();
 }
 
-void C4Network2RefServer::SetReference(C4Network2Reference *pNewReference)
+void C4Network2RefServer::SetReference(std::unique_ptr<C4Network2Reference> pNewReference)
 {
 	CStdLock RefLock(&RefCSec);
-	delete pReference; pReference = pNewReference;
+	pReference = std::move(pNewReference);
 }
 
 void C4Network2RefServer::PackPacket(const C4NetIOPacket &rPacket, StdBuf &rOutBuf)
@@ -217,7 +217,8 @@ void C4Network2RefServer::RespondReference(const C4NetIO::addr_t &addr)
 {
 	CStdLock RefLock(&RefCSec);
 	// Pack
-	std::string PacketData(DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pReference, "Reference")));
+	C4Network2Reference *pRef = pReference.get();
+	std::string PacketData(DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pRef, "Reference")));
 	// Create header
 	std::string Header = FormatString(
 	                     "HTTP/1.1 200 Found\r\n"
@@ -253,9 +254,9 @@ std::optional<std::string> C4Network2UpdateClient::GetUpdateURL()
 		                                     mkNamingAdapt(mkParAdapt(UpdateURL, StdCompiler::RCT_All), "UpdateURL", ""),
 		                                     C4ENGINENAME), ResultString);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		SetError(pExc->Msg.c_str());
+		SetError(pExc.Msg.c_str());
 		return std::nullopt;
 	}
 	// done; version OK!
@@ -274,9 +275,9 @@ std::optional<std::string> C4Network2UpdateClient::GetVersion()
 		                                     mkNamingAdapt(mkParAdapt(Version, StdCompiler::RCT_All), "Version", ""),
 		                                     C4ENGINENAME), ResultString);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		SetError(pExc->Msg.c_str());
+		SetError(pExc.Msg.c_str());
 		return std::nullopt;
 	}
 	// done; version OK!
@@ -291,10 +292,11 @@ bool C4Network2RefClient::QueryReferences()
 	return Query(nullptr, false);
 }
 
-bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int32_t &rRefCount)
+bool C4Network2RefClient::GetReferences(std::vector<std::unique_ptr<C4Network2Reference>> &references)
 {
 	// Sanity check
 	if (isBusy() || !isSuccess()) return false;
+	std::vector<std::unique_ptr<C4Network2Reference>> new_references;
 	// local update test
 	try
 	{
@@ -303,25 +305,27 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 		Comp.setInput(ResultString);
 		Comp.Begin();
 		// Read reference count
-		Comp.Value(mkNamingCountAdapt(rRefCount, "Reference"));
-		// Create reference array and initialize
-		rpReferences = new C4Network2Reference *[rRefCount];
-		for (int i = 0; i < rRefCount; i++)
-			rpReferences[i] = nullptr;
+		int32_t iRefCount;
+		Comp.Value(mkNamingCountAdapt(iRefCount, "Reference"));
+		// Create references
+		new_references.resize(iRefCount);
+		for (auto &reference : new_references)
+			reference = std::make_unique<C4Network2Reference>();
 		// Get references
-		Comp.Value(mkNamingAdapt(mkArrayAdaptMap(rpReferences, rRefCount, mkPtrAdaptNoNull<C4Network2Reference>), "Reference"));
-		mkPtrAdaptNoNull<C4Network2Reference>(*rpReferences);
+		Comp.Value(mkNamingAdapt(mkArrayAdaptMap(new_references.data(), iRefCount,
+			[](std::unique_ptr<C4Network2Reference> &reference) -> C4Network2Reference & { return *reference; }), "Reference"));
 		// Done
 		Comp.End();
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		SetError(pExc->Msg.c_str());
+		SetError(pExc.Msg.c_str());
 		return false;
 	}
 	// Set source ip
-	for (int i = 0; i < rRefCount; i++)
-		rpReferences[i]->SetSourceAddress(getServerAddress());
+	for (auto &reference : new_references)
+		reference->SetSourceAddress(getServerAddress());
+	references = std::move(new_references);
 	// Done
 	ResetError();
 	return true;

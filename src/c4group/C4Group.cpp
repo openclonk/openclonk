@@ -507,7 +507,7 @@ bool C4Group_ExplodeDirectory(const char *filename)
 	return true;
 }
 
-bool C4Group_ReadFile(const char *filename, char **data, size_t *size)
+bool C4Group_ReadFile(const char *filename, StdBuf *data)
 {
 	// security
 	if (!filename || !data)
@@ -532,20 +532,15 @@ bool C4Group_ReadFile(const char *filename, char **data, size_t *size)
 		return false;
 	}
 	// create buffer
-	*data = new char [filesize];
+	data->New(filesize);
 	// read it
-	if (!parent_group.Read(*data, filesize))
+	if (!parent_group.Read(data->getMData(), filesize))
 	{
-		delete [] *data;
-		*data = nullptr;
+		data->Clear();
 		return false;
 	}
 	// ok
 	parent_group.Close();
-	if (size)
-	{
-		*size = filesize;
-	}
 	return true;
 }
 
@@ -725,16 +720,15 @@ bool C4Group::Open(const char *group_name, bool do_create)
 	while (!FileExists(group_name_real.c_str()));
 
 	// Open mother and child in exclusive mode
-	C4Group *mother = new C4Group;
+	auto mother = std::make_unique<C4Group>();
 	mother->SetStdOutput(p->LogToStdOutput);
 	if (!mother->Open(group_name_real.c_str()))
 	{
 		Clear();
 		Error(mother->GetError());
-		delete mother;
 		return false;
 	}
-	if (!OpenAsChild(mother, group_name_native.c_str() + group_name_real.length() + 1, true))
+	if (!OpenAsChild(mother.release(), group_name_native.c_str() + group_name_real.length() + 1, true))
 	{
 		Clear();
 		return false;
@@ -1050,7 +1044,7 @@ bool C4Group::Save(bool reopen)
 
 	// Create temporary core list with new actual offsets to be saved
 	int32_t contents_size = 0;
-	C4GroupEntryCore *save_core = new C4GroupEntryCore[Head.Entries];
+	std::vector<C4GroupEntryCore> save_core(Head.Entries);
 	int core_index = 0;
 	for (C4GroupEntry *entry = p->FirstEntry; entry; entry = entry->Next)
 	{
@@ -1093,7 +1087,6 @@ bool C4Group::Save(bool reopen)
 	CStdFile temp_file;
 	if (!temp_file.Create(temp_filename.c_str(), true, false, hold_in_memory))
 	{
-		delete [] save_core;
 		return Error("Close: ...");
 	}
 
@@ -1101,13 +1094,11 @@ bool C4Group::Save(bool reopen)
 	C4GroupHeader header_buffer = Head;
 	MemScramble((BYTE*)&header_buffer, sizeof(C4GroupHeader));
 	if (!temp_file.Write((BYTE*)&header_buffer, sizeof(C4GroupHeader))
-	 || !temp_file.Write((BYTE*)save_core, Head.Entries*sizeof(C4GroupEntryCore)))
+	 || !temp_file.Write((BYTE*)save_core.data(), Head.Entries*sizeof(C4GroupEntryCore)))
 	{
 		temp_file.Close();
-		delete [] save_core;
 		return Error("Close: ...");
 	}
-	delete [] save_core;
 
 	// Save Entries to temp file
 	int total_size = 0;
@@ -1134,7 +1125,7 @@ bool C4Group::Save(bool reopen)
 	}
 
 	// Write
-	StdBuf *buffer;
+	std::unique_ptr<StdBuf> buffer;
 	temp_file.Close(hold_in_memory ? &buffer : nullptr);
 
 	// Child: move temp file to mother
@@ -1144,12 +1135,12 @@ bool C4Group::Save(bool reopen)
 		{
 			if (!p->Mother->Add(GetFilename(GetName()), *buffer, true, true))
 			{
-				delete buffer;
+				buffer.reset();
 				CloseExclusiveMother();
 				Clear();
 				return Error("Close: Cannot move rewritten child data to mother");
 			}
-			delete buffer;
+			buffer.reset();
 		}
 		else
 		{
@@ -1986,15 +1977,13 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 	{
 		std::string mothername(entry_name, SCharPos(DirectorySeparator, entry_name));
 
-		C4Group *mother2;
-		mother2 = new C4Group;
+		auto mother2 = std::make_unique<C4Group>();
 		mother2->SetStdOutput(p->LogToStdOutput);
 		if (!mother2->OpenAsChild(mother, mothername.c_str(), is_exclusive))
 		{
-			delete mother2;
 			return Error("OpenAsChild: Cannot open mother");
 		}
-		return OpenAsChild(mother2, entry_name + mothername.length() + 1, true);
+		return OpenAsChild(mother2.release(), entry_name + mothername.length() + 1, true);
 	}
 
 	// Init
@@ -2287,25 +2276,23 @@ bool C4Group::Add(const char *entry_name, void *buffer, int size, bool add_as_ch
 
 bool C4Group::Add(const char *entry_name, StdBuf &buffer, bool add_as_child, bool hold_buffer, bool is_executable)
 {
-	if (!AddEntry(C4GroupEntry::C4GRES_InMemory,
-	              add_as_child,
-	              entry_name,
-	              buffer.getSize(),
-	              entry_name,
-	              (BYTE*) buffer.getMData(),
-	              false,
-	              hold_buffer,
-	              is_executable,
-	              true))
-	{
-		return false;
-	}
+	bool success = AddEntry(C4GroupEntry::C4GRES_InMemory,
+	                        add_as_child,
+	                        entry_name,
+	                        buffer.getSize(),
+	                        entry_name,
+	                        (BYTE*) buffer.getMData(),
+	                        false,
+	                        hold_buffer,
+	                        is_executable,
+	                        true);
 	// Pointer is now owned and released by C4Group!
+	// (AddEntry also releases a held buffer when it fails)
 	if (hold_buffer)
 	{
 		buffer.GrabPointer();
 	}
-	return true;
+	return success;
 }
 
 bool C4Group::Add(const char *entry_name, std::string_view text, bool add_as_child, bool hold_buffer, bool is_executable)
@@ -2382,41 +2369,6 @@ unsigned int C4Group::EntryCRC32(const char *wildcard)
 
 bool C4Group::IsOpen() const { return p->SourceType != P::ST_None; }
 
-bool C4Group::LoadEntry(const char *entry_name, char **buffer, size_t *size_info, int zeros_to_append)
-{
-	size_t size;
-
-	// Access entry, allocate buffer, read data
-	(*buffer) = nullptr;
-	if (size_info)
-	{
-		*size_info = 0;
-	}
-	if (!AccessEntry(entry_name, &size))
-	{
-		return Error("LoadEntry: Not found");
-	}
-	*buffer = new char[size + zeros_to_append];
-	if (!Read(*buffer, size))
-	{
-		delete [] (*buffer);
-		*buffer = nullptr;
-		return Error("LoadEntry: Reading error");
-	}
-
-	if (size_info)
-	{
-		*size_info = size;
-	}
-
-	if (zeros_to_append)
-	{
-		ZeroMem( (*buffer)+size, zeros_to_append );
-	}
-
-	return true;
-}
-
 bool C4Group::LoadEntry(const char *entry_name, StdBuf * buffer)
 {
 	size_t size;
@@ -2437,7 +2389,7 @@ bool C4Group::LoadEntry(const char *entry_name, StdBuf * buffer)
 	return true;
 }
 
-std::optional<std::string> C4Group::LoadEntryString(const char *entry_name)
+std::optional<std::string> C4Group::LoadEntryString(const char *entry_name, bool allow_empty)
 {
 	size_t size;
 	// Access entry, allocate buffer, read data
@@ -2447,8 +2399,10 @@ std::optional<std::string> C4Group::LoadEntryString(const char *entry_name)
 		return std::nullopt;
 	}
 	// other parts crash when they get a zero length buffer, so fail here
+	// unless the caller can handle an empty string
 	if (!size)
 	{
+		if (allow_empty) return std::string();
 		return std::nullopt;
 	}
 	// Load data
@@ -2698,49 +2652,44 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 	else
 	{
 		BYTE *data = nullptr;
-		bool own_data;
+		std::unique_ptr<BYTE[]> owned_data;
 		CStdFile file;
 		// get data
 		switch (entry->Status)
 		{
 		case C4GroupEntry::C4GRES_InGroup:
 			// create buffer
-			data = new BYTE [entry->Size];
-			own_data = true;
+			owned_data = std::make_unique<BYTE[]>(entry->Size);
+			data = owned_data.get();
 			// go to entry
 			if (!SetFilePtr2Entry(entry->FileName))
 			{
-				delete [] data;
 				return false;
 			}
 			// read
 			if (!Read(data, entry->Size))
 			{
-				delete [] data;
 				return false;
 			}
 			break;
 		case C4GroupEntry::C4GRES_OnDisk:
 			// create buffer
-			data = new BYTE [entry->Size];
-			own_data = true;
+			owned_data = std::make_unique<BYTE[]>(entry->Size);
+			data = owned_data.get();
 			// open
 			if (!file.Open(entry->DiskPath.c_str()))
 			{
-				delete [] data;
 				return false;
 			}
 			// read
 			if (!file.Read(data, entry->Size))
 			{
-				delete [] data;
 				return false;
 			}
 			break;
 		case C4GroupEntry::C4GRES_InMemory:
 			// set
 			data = entry->MemoryBuffer;
-			own_data = false;
 			break;
 		default:
 			return false;
@@ -2751,11 +2700,6 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 		}
 		// calc crc
 		CRC = crc32(0, data, entry->Size);
-		// discard buffer
-		if (own_data)
-		{
-			delete [] data;
-		}
 		// add file name
 		CRC = crc32(CRC, reinterpret_cast<BYTE *>(entry->FileName), SLen(entry->FileName));
 	}

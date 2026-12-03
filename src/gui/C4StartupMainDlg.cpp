@@ -89,26 +89,18 @@ C4StartupMainDlg::C4StartupMainDlg() : C4StartupDlg(nullptr) // create w/o title
 	{
 		ControllerKeys::Down(keys); // right will be done by Dialog already
 	}
-	pKeyDown = new C4KeyBinding(keys, "StartupMainCtrlNext", KEYSCOPE_Gui,
+	pKeyDown = std::make_unique<C4KeyBinding>(keys, "StartupMainCtrlNext", KEYSCOPE_Gui,
 	                            new C4GUI::DlgKeyCBEx<C4StartupMainDlg, bool>(*this, false, &C4StartupMainDlg::KeyAdvanceFocus), C4CustomKey::PRIO_CtrlOverride);
 	keys.clear(); keys.emplace_back(K_UP); keys.emplace_back(K_LEFT);
 	if (Config.Controls.GamepadGuiControl)
 	{
 		ControllerKeys::Up(keys); // left will be done by Dialog already
 	}
-	pKeyUp = new C4KeyBinding(keys, "StartupMainCtrlPrev", KEYSCOPE_Gui,
+	pKeyUp = std::make_unique<C4KeyBinding>(keys, "StartupMainCtrlPrev", KEYSCOPE_Gui,
 	                          new C4GUI::DlgKeyCBEx<C4StartupMainDlg, bool>(*this, true, &C4StartupMainDlg::KeyAdvanceFocus), C4CustomKey::PRIO_CtrlOverride);
 	keys.clear(); keys.emplace_back(K_RETURN);
-	pKeyEnter = new C4KeyBinding(keys, "StartupMainOK", KEYSCOPE_Gui,
+	pKeyEnter = std::make_unique<C4KeyBinding>(keys, "StartupMainOK", KEYSCOPE_Gui,
 	                             new C4GUI::DlgKeyCB<C4StartupMainDlg>(*this, &C4StartupMainDlg::KeyEnterDown, &C4StartupMainDlg::KeyEnterUp), C4CustomKey::PRIO_CtrlOverride);
-}
-
-C4StartupMainDlg::~C4StartupMainDlg()
-{
-	// dtor
-	delete pKeyEnter;
-	delete pKeyUp;
-	delete pKeyDown;
 }
 
 void C4StartupMainDlg::DrawElement(C4TargetFacet &cgo)

@@ -49,12 +49,11 @@ void C4Folder::Default()
 
 bool C4Folder::Load(C4Group &hGroup)
 {
-	char *pSource;
 	// Load
-	if (!hGroup.LoadEntry(C4CFN_FolderCore, &pSource, nullptr, 1)) return false;
+	std::optional<std::string> Source = hGroup.LoadEntryString(C4CFN_FolderCore, true);
+	if (!Source) return false;
 	// Compile
-	if (!Compile(pSource)) { delete [] pSource; return false; }
-	delete [] pSource;
+	if (!Compile(Source->c_str())) return false;
 	// Success
 	return true;
 }

@@ -82,7 +82,7 @@ public:
 	bool SortByArrayElement(int32_t array_idx, bool descending=false); // checks that this is an array of all arrays and sorts by array elements at index. returns false if an element is not an array or smaller than array_idx+1
 
 private:
-	C4Value* pData{nullptr};
+	std::unique_ptr<C4Value[]> pData;
 	int32_t iSize{0}, iCapacity{0};
 	bool constant{false}; // if true, this array is not changeable
 };

@@ -50,7 +50,6 @@ const char *const SEPERATOR_TEXTURE = "--SEP--";
 
 C4LandscapeRenderGL::C4LandscapeRenderGL()
 {
-	ZeroMem(Surfaces, sizeof(Surfaces));
 	hMaterialTexture = matMapTexture = 0;
 	hVBO = 0;
 	hVAOIDNoLight = 0;
@@ -120,8 +119,7 @@ bool C4LandscapeRenderGL::ReInit(int32_t iWidth, int32_t iHeight)
 	// Clear old landscape textures
 	for (auto & Surface : Surfaces)
 	{
-		delete Surface;
-		Surface = nullptr;
+		Surface.reset();
 	}
 
 	// Allocate new landscape textures
@@ -141,8 +139,7 @@ void C4LandscapeRenderGL::Clear()
 	int i;
 	for (i = 0; i < C4LR_SurfaceCount; i++)
 	{
-		delete Surfaces[i];
-		Surfaces[i] = nullptr;
+		Surfaces[i].reset();
 	}
 	if (hMaterialTexture) glDeleteTextures(1, &hMaterialTexture);
 	hMaterialTexture = 0;
@@ -183,7 +180,7 @@ bool C4LandscapeRenderGL::InitLandscapeTexture()
 	// Create our surfaces
 	for(auto & Surface : Surfaces)
 	{
-		Surface = new C4Surface();
+		Surface = std::make_unique<C4Surface>();
 		if(!Surface->Create(iSfcWdt, iSfcHgt))
 			return false;
 	}
@@ -205,7 +202,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	// Find the largest texture
 	C4Texture *pTex; C4Surface *pRefSfc = nullptr;
 	for(int iTexIx = 0; (pTex = pTexs->GetTexture(pTexs->GetTexture(iTexIx))); iTexIx++)
-		if(C4Surface *pSfc = pTex->Surface32)
+		if(C4Surface *pSfc = pTex->Surface32.get())
 			if (!pRefSfc || pRefSfc->Wdt < pSfc->Wdt || pRefSfc->Hgt < pSfc->Hgt)
 				pRefSfc = pSfc;
 	if(!pRefSfc)
@@ -233,10 +230,10 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	// Compose together data of all textures
 	const int iTexSize = iTexWdt * iTexHgt * C4Draw::COLOR_DEPTH_BYTES;
 	const int iSize = iTexSize * iMaterialTextureDepth;
-	BYTE *pData = new BYTE [iSize];
+	std::unique_ptr<BYTE[]> pData(new BYTE [iSize]);
 	for(int i = 0; i < iMaterialTextureDepth; i++)
 	{
-		BYTE *p = pData + i * iTexSize;
+		BYTE *p = pData.get() + i * iTexSize;
 		// Get texture at position
 		std::string Texture;
 		bool fNormal = i >= iNormalDepth;
@@ -246,7 +243,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 			Texture = FormatString("%s_NRM", MaterialTextureMap[i-iNormalDepth].c_str());
 		// Try to find the texture
 		C4Texture *pTex; C4Surface *pSurface;
-		if((pTex = pTexs->GetTexture(Texture.c_str())) && (pSurface = pTex->Surface32))
+		if((pTex = pTexs->GetTexture(Texture.c_str())) && (pSurface = pTex->Surface32.get()))
 		{
 #ifdef DEBUG_SOLID_COLOR_TEXTURES
 			// Just write a solid color that depends on the texture index
@@ -321,7 +318,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	// Make it happen!
 	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, iTexWdt, iTexHgt, iMaterialTextureDepth, 0, GL_BGRA,
 				GL_UNSIGNED_INT_8_8_8_8_REV,
-				pData);
+				pData.get());
 
 	glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
 	   
@@ -329,7 +326,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	iSizeSum += iTexWdt * iTexHgt * iMaterialTextureDepth * C4Draw::COLOR_DEPTH_BYTES;
 	
 	// Dispose of data
-	delete [] pData;
+	pData.reset();
 	
 	// Check whether we were successful
 	if(int err = glGetError())
@@ -376,7 +373,8 @@ void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 	// above and below the current row.
 	int x, y;
 	int placementSumsWidth = C4LR_BiasDistanceX * 2 + To.Wdt;
-	int *placementSumsUp = new int [placementSumsWidth * 2];
+	std::unique_ptr<int[]> placementSumsUpBuf(new int [placementSumsWidth * 2]);
+	int *placementSumsUp = placementSumsUpBuf.get();
 	int *placementSumsDown = placementSumsUp + placementSumsWidth;
 	for(x = 0; x < placementSumsWidth; x++)
 	{
@@ -507,7 +505,7 @@ void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 	}
 
 	// done
-	delete[] placementSumsUp;
+	placementSumsUpBuf.reset();
 	for (auto & Surface : Surfaces)
 		Surface->Unlock();
 }

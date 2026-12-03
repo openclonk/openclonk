@@ -38,7 +38,7 @@ public:
 
 protected:
 	C4FacetSurface fctBackground; // background image
-	char *szInfo;      // info text to be drawn on loader screen
+	std::unique_ptr<char[]> szInfo;      // info text to be drawn on loader screen
 	bool fBlackScreen; // if set, a black screen is drawn instead of a loader
 
 	std::map<C4Group*, const std::string> loaders;

@@ -27,7 +27,7 @@ bool IsKeyDown(int iKey);
 class C4FullScreen: public C4Window
 {
 public:
-	C4MainMenu *MainMenu;
+	std::unique_ptr<C4MainMenu> MainMenu;
 public:
 	C4FullScreen();
 	~C4FullScreen() override;

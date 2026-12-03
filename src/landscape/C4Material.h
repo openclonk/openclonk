@@ -166,8 +166,8 @@ public:
 	~C4MaterialMap();
 public:
 	int32_t Num;
-	C4Material *Map;
-	C4MaterialReaction **ppReactionMap;
+	std::unique_ptr<C4Material[]> Map;
+	std::unique_ptr<C4MaterialReaction *[]> ppReactionMap;
 	int32_t max_shape_width,max_shape_height; // maximum size of the largest polygon in any of the used shapes
 
 	C4MaterialReaction DefReactConvert, DefReactPoof, DefReactCorrode, DefReactIncinerate, DefReactInsert;

@@ -311,10 +311,10 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 	// Get current update url and version info from server
 	std::string UpdateURL;
 	std::string VersionInfo;
-	C4GUI::Dialog *pWaitDlg = nullptr;
-	pWaitDlg = new C4GUI::MessageDialog(LoadResStr("IDS_MSG_LOOKINGFORUPDATES"), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_Ex_Update, C4GUI::MessageDialog::dsRegular);
+	std::unique_ptr<C4GUI::Dialog> pWaitDlg;
+	pWaitDlg = std::make_unique<C4GUI::MessageDialog>(LoadResStr("IDS_MSG_LOOKINGFORUPDATES"), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_Ex_Update, C4GUI::MessageDialog::dsRegular);
 	pWaitDlg->SetDelOnClose(false);
-	pScreen->ShowDialog(pWaitDlg, false);
+	pScreen->ShowDialog(pWaitDlg.get(), false);
 
 	C4Network2UpdateClient UpdateClient;
 	bool fSuccess = false, fAborted = false;
@@ -342,7 +342,7 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 		Application.InteractiveThread.RemoveProc(&UpdateClient);
 		UpdateClient.SetNotify(nullptr);
 	}
-	delete pWaitDlg;
+	pWaitDlg.reset();
 	// User abort
 	if (fAborted)
 	{

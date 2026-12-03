@@ -370,7 +370,7 @@ void C4ControlMsgBoardCmd::CompileFunc(StdCompiler *pComp)
 C4ControlPlayerSelect::C4ControlPlayerSelect(int32_t iPlr, const C4ObjectList &Objs, bool fIsAlt)
 		: iPlr(iPlr), fIsAlt(fIsAlt), iObjCnt(Objs.ObjectCount())
 {
-	pObjNrs = new int32_t[iObjCnt];
+	pObjNrs = std::make_unique<int32_t[]>(iObjCnt);
 	int32_t i = 0;
 	for (C4Object *obj : Objs)
 		pObjNrs[i++] = obj->Number;
@@ -410,8 +410,8 @@ void C4ControlPlayerSelect::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(iObjCnt, "ObjCnt", 0));
 	// Compile array
 	if (pComp->isDeserializer())
-		{ delete[] pObjNrs; pObjNrs = new int32_t [iObjCnt]; }
-	pComp->Value(mkNamingAdapt(mkArrayAdapt(pObjNrs, iObjCnt), "Objs", 0));
+		{ pObjNrs = std::make_unique<int32_t[]>(iObjCnt); }
+	pComp->Value(mkNamingAdapt(mkArrayAdapt(pObjNrs.get(), iObjCnt), "Objs", 0));
 
 	C4ControlPacket::CompileFunc(pComp);
 }
@@ -455,12 +455,12 @@ void C4ControlPlayerControl::CompileFunc(StdCompiler *pComp)
 }
 
 // *** C4ControlPlayerMouse
-C4ControlPlayerMouse *C4ControlPlayerMouse::Hover(const C4Player *player, const C4Object *target, const C4Object *old_target, const C4Object *drag)
+std::unique_ptr<C4ControlPlayerMouse> C4ControlPlayerMouse::Hover(const C4Player *player, const C4Object *target, const C4Object *old_target, const C4Object *drag)
 {
 	assert(player != nullptr);
 	if (!player) return nullptr;
 
-	auto control = new C4ControlPlayerMouse();
+	auto control = std::make_unique<C4ControlPlayerMouse>();
 	control->action = CPM_Hover;
 	control->player = player->Number;
 	control->drag_obj = drag ? drag->Number : 0;
@@ -468,12 +468,12 @@ C4ControlPlayerMouse *C4ControlPlayerMouse::Hover(const C4Player *player, const 
 	control->old_obj = old_target ? old_target->Number : 0;
 	return control;
 }
-C4ControlPlayerMouse *C4ControlPlayerMouse::DragDrop(const C4Player *player, const C4Object *target, const C4Object *drag)
+std::unique_ptr<C4ControlPlayerMouse> C4ControlPlayerMouse::DragDrop(const C4Player *player, const C4Object *target, const C4Object *drag)
 {
 	assert(player != nullptr);
 	if (!player) return nullptr;
 
-	auto control = new C4ControlPlayerMouse();
+	auto control = std::make_unique<C4ControlPlayerMouse>();
 	control->action = CPM_Drop;
 	control->player = player->Number;
 	control->drag_obj = drag ? drag->Number : 0;
@@ -566,66 +566,66 @@ C4ControlPlayerAction::C4ControlPlayerAction(const C4Player *source)
 {
 }
 
-C4ControlPlayerAction *C4ControlPlayerAction::Surrender(const C4Player *source)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::Surrender(const C4Player *source)
 {
 	assert(source);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_Surrender;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::Eliminate(const C4Player *source)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::Eliminate(const C4Player *source)
 {
 	assert(source);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_Eliminate;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::ActivateGoal(const C4Player *source, const C4Object *goal)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::ActivateGoal(const C4Player *source, const C4Object *goal)
 {
 	assert(source);
 	assert(goal);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_ActivateGoal;
 	control->target = goal->Number;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::ActivateGoalMenu(const C4Player *source)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::ActivateGoalMenu(const C4Player *source)
 {
 	assert(source);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_ActivateGoalMenu;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::SetHostility(const C4Player *source, const C4Player *target, bool hostile)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::SetHostility(const C4Player *source, const C4Player *target, bool hostile)
 {
 	assert(source);
 	assert(target);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_SetHostility;
 	control->target = target ? target->Number : NO_OWNER;
 	control->param_int = hostile;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::SetTeam(const C4Player *source, int32_t team)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::SetTeam(const C4Player *source, int32_t team)
 {
 	assert(source);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_SetTeam;
 	control->target = team;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::InitScenarioPlayer(const C4Player *source, int32_t team)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::InitScenarioPlayer(const C4Player *source, int32_t team)
 {
 	assert(source);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_InitScenarioPlayer;
 	control->target = team;
 	return control;
 }
-C4ControlPlayerAction *C4ControlPlayerAction::InitPlayerControl(const C4Player *source, const C4PlayerControlAssignmentSet *ctrl_set)
+std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::InitPlayerControl(const C4Player *source, const C4PlayerControlAssignmentSet *ctrl_set)
 {
 	assert(source);
-	C4ControlPlayerAction *control = new C4ControlPlayerAction(source);
+	auto control = std::make_unique<C4ControlPlayerAction>(source);
 	control->action = CPA_InitPlayerControl;
 	if (ctrl_set)
 	{
@@ -786,7 +786,7 @@ void C4ControlSyncCheck::Execute() const
 	C4ControlSyncCheck* pSyncCheck = ::Control.GetSyncCheck(Frame), &SyncCheck = *pSyncCheck;
 	if (!pSyncCheck)
 	{
-		::Control.SyncChecks.Add(CID_SyncCheck, new C4ControlSyncCheck(*this));
+		::Control.SyncChecks.Add(CID_SyncCheck, std::make_unique<C4ControlSyncCheck>(*this));
 		return;
 	}
 
@@ -1213,27 +1213,24 @@ void C4ControlJoinPlayer::CompileFunc(StdCompiler *pComp)
 // *** C4ControlEMMoveObject
 
 C4ControlEMMoveObject::C4ControlEMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Real ty, C4Object *pTargetObj,
-    int32_t iObjectNum, int32_t *pObjects, const char *szScript, bool drag_finished)
+    int32_t iObjectNum, std::unique_ptr<int32_t[]> pObjects, const char *szScript, bool drag_finished)
 		: eAction(eAction), tx(tx), ty(ty), iTargetObj(pTargetObj ? pTargetObj->Number : 0),
-		iObjectNum(iObjectNum), pObjects(pObjects), StringParam(szScript ? szScript : ""), drag_finished(drag_finished)
+		iObjectNum(iObjectNum), pObjects(std::move(pObjects)), StringParam(szScript ? szScript : ""), drag_finished(drag_finished)
 {
 
 }
 
-C4ControlEMMoveObject *C4ControlEMMoveObject::CreateObject(const C4ID &id, C4Real x, C4Real y, C4Object *container)
+std::unique_ptr<C4ControlEMMoveObject> C4ControlEMMoveObject::CreateObject(const C4ID &id, C4Real x, C4Real y, C4Object *container)
 {
 #ifdef WITH_QT_EDITOR
 	::StartSoundEffect("UI::Click2");
 #endif
-	auto ctl = new C4ControlEMMoveObject(EMMO_Create, x, y, container);
+	auto ctl = std::make_unique<C4ControlEMMoveObject>(EMMO_Create, x, y, container);
 	ctl->StringParam = id.ToString();
 	return ctl;
 }
 
-C4ControlEMMoveObject::~C4ControlEMMoveObject()
-{
-	delete [] pObjects; pObjects = nullptr;
-}
+C4ControlEMMoveObject::~C4ControlEMMoveObject() = default;
 
 void C4ControlEMMoveObject::MoveObject(C4Object *moved_object, bool move_forced) const
 {
@@ -1301,7 +1298,7 @@ void C4ControlEMMoveObject::Execute() const
 	{
 		if (!pObjects) break;
 		// perform duplication
-		::Console.EditCursor.PerformDuplication(pObjects, iObjectNum, fLocalCall);
+		::Console.EditCursor.PerformDuplication(pObjects.get(), iObjectNum, fLocalCall);
 	}
 	break;
 	case EMMO_Script:
@@ -1401,8 +1398,8 @@ void C4ControlEMMoveObject::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(ty, "ty", 0));
 	pComp->Value(mkNamingAdapt(iTargetObj, "TargetObj", -1));
 	pComp->Value(mkNamingAdapt(mkIntPackAdapt(iObjectNum), "ObjectNum", 0));
-	if (pComp->isDeserializer()) { delete [] pObjects; pObjects = new int32_t [iObjectNum]; }
-	pComp->Value(mkNamingAdapt(mkArrayAdapt(pObjects, iObjectNum), "Objs", -1));
+	if (pComp->isDeserializer()) { pObjects = std::make_unique<int32_t[]>(iObjectNum); }
+	pComp->Value(mkNamingAdapt(mkArrayAdapt(pObjects.get(), iObjectNum), "Objs", -1));
 	if (eAction == EMMO_Script)
 		pComp->Value(mkNamingAdapt(StringParam, "Script", ""));
 	else if (eAction == EMMO_Create)
@@ -1626,7 +1623,7 @@ void C4ControlPlayerInfo::Execute() const
 	if (::Control.isReplay() || !::Control.isNetwork())
 	{
 		// add info directly
-		Game.PlayerInfos.AddInfo(new C4ClientPlayerInfos(PlrInfo));
+		Game.PlayerInfos.AddInfo(std::make_unique<C4ClientPlayerInfos>(PlrInfo));
 		// make sure team list reflects teams set in player infos
 		Game.Teams.RecheckPlayers();
 		// replay: actual player join packet will follow
@@ -1792,12 +1789,12 @@ void C4ControlVote::Execute() const
 		// Approval? More then 50% needed
 		if (iPositive * 2 > iVotes)
 			::Control.DoInput(CID_VoteEnd,
-			                  new C4ControlVoteEnd(eType, true, iData),
+			                  std::make_unique<C4ControlVoteEnd>(eType, true, iData),
 			                  CDT_Sync);
 		// Disapproval?
 		else if (iNegative * 2 >= iVotes)
 			::Control.DoInput(CID_VoteEnd,
-			                  new C4ControlVoteEnd(eType, false, iData),
+			                  std::make_unique<C4ControlVoteEnd>(eType, false, iData),
 			                  CDT_Sync);
 	}
 }

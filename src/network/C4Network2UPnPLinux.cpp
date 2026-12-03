@@ -170,14 +170,11 @@ void C4Network2UPnPP::RemovePortMapping(const PortMapping& mapping)
 }
 
 C4Network2UPnP::C4Network2UPnP():
-	p(new C4Network2UPnPP)
+	p(std::make_unique<C4Network2UPnPP>())
 {
 }
 
-C4Network2UPnP::~C4Network2UPnP()
-{
-	delete p;
-}
+C4Network2UPnP::~C4Network2UPnP() = default;
 
 void C4Network2UPnP::AddMapping(C4Network2IOProtocol protocol, uint16_t intport, uint16_t extport)
 {

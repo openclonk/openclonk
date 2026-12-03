@@ -97,8 +97,8 @@ struct C4Landscape::P
 	bool InitBorderPix(); // init out-of-landscape pixels for ALL sides
 	bool GetMapColorIndex(const char *szMaterial, const char *szTexture, BYTE &rbyCol) const;
 	//bool SkyToLandscape(int32_t iToX, int32_t iToY, int32_t iToWdt, int32_t iToHgt, int32_t iOffX, int32_t iOffY);
-	bool CreateMap(CSurface8*& sfcMap, CSurface8*& sfcMapBkg); // create map by landscape attributes
-	bool CreateMapS2(C4Group &ScenFile, CSurface8*& sfcMap, CSurface8*& sfcMapBkg); // create map by def file
+	bool CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by landscape attributes
+	bool CreateMapS2(C4Group &ScenFile, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by def file
 	bool Mat2Pal(); // assign material colors to landscape palette
 	void UpdatePixCnt(const C4Landscape *, const C4Rect &Rect, bool fCheck = false);
 	void UpdateMatCnt(const C4Landscape *, C4Rect Rect, bool fPlus);
@@ -187,7 +187,7 @@ namespace
 }
 
 C4Landscape::C4Landscape()
-	: p(new P)
+	: p(std::make_unique<P>())
 {
 	Default();
 }
@@ -574,8 +574,8 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 	if (by_object)
 	{
 		if (!by_object->MaterialContents)
-			by_object->MaterialContents = new C4MaterialList;
-		amount = p->ForPolygon(this, vtcs, length / 2, callback, by_object->MaterialContents);
+			by_object->MaterialContents = std::make_unique<C4MaterialList>();
+		amount = p->ForPolygon(this, vtcs, length / 2, callback, by_object->MaterialContents.get());
 	}
 	else
 		amount = p->ForPolygon(this, vtcs, length / 2, callback, nullptr);
@@ -588,7 +588,7 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 				if (by_object->MaterialContents)
 				{
 					int32_t tx = BoundingBox.GetMiddleX(), ty = BoundingBox.GetBottom();
-					p->DigMaterial2Objects(tx, ty, by_object->MaterialContents, by_object);
+					p->DigMaterial2Objects(tx, ty, by_object->MaterialContents.get(), by_object);
 				}
 	}
 
@@ -600,7 +600,7 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 
 void C4Landscape::BlastFreeShape(int *vtcs, int length, C4Object *by_object, int32_t by_player, int32_t iMaxDensity)
 {
-	C4MaterialList *MaterialContents = nullptr;
+	std::unique_ptr<C4MaterialList> MaterialContents;
 
 	C4Rect BoundingBox = getBoundingBox(vtcs, length);
 
@@ -617,26 +617,26 @@ void C4Landscape::BlastFreeShape(int *vtcs, int length, C4Object *by_object, int
 	if (by_object)
 	{
 		if (!by_object->MaterialContents)
-			by_object->MaterialContents = new C4MaterialList;
-		p->ForPolygon(this, vtcs, length / 2, [this](int32_t x, int32_t y) { return p->BlastFreePix(this, x, y); }, by_object->MaterialContents, 0, 0, pblast_tbl);
+			by_object->MaterialContents = std::make_unique<C4MaterialList>();
+		p->ForPolygon(this, vtcs, length / 2, [this](int32_t x, int32_t y) { return p->BlastFreePix(this, x, y); }, by_object->MaterialContents.get(), 0, 0, pblast_tbl);
 	}
 	else
 	{
-		MaterialContents = new C4MaterialList;
-		p->ForPolygon(this, vtcs, length / 2, [this](int32_t x, int32_t y) { return p->BlastFreePix(this, x, y); }, MaterialContents, iMaxDensity);
+		MaterialContents = std::make_unique<C4MaterialList>();
+		p->ForPolygon(this, vtcs, length / 2, [this](int32_t x, int32_t y) { return p->BlastFreePix(this, x, y); }, MaterialContents.get(), iMaxDensity);
 	}
 
 	// create objects from the material
 	C4MaterialList *mat_list = nullptr;
 	if (by_object)
-		mat_list = by_object->MaterialContents;
+		mat_list = by_object->MaterialContents.get();
 	else
-		mat_list = MaterialContents;
+		mat_list = MaterialContents.get();
 
 	int32_t tx = BoundingBox.GetMiddleX(), ty = BoundingBox.GetMiddleY();
 	p->BlastMaterial2Objects(tx, ty, mat_list, by_player, (BoundingBox.Wdt + BoundingBox.Hgt) / 4, dig_objects.get());
 
-	if (MaterialContents) delete MaterialContents;
+	MaterialContents.reset();
 
 	// Do callbacks to digger for objects that are now dug free
 	p->PostFreeShape(dig_objects.get(), by_object);
@@ -1172,6 +1172,9 @@ static void fill_edge_structure(CPolyEdge *edge, int *i1, int *i2)
 	}
 	edge->y = i1[1];
 	edge->bottom = i2[1] - 1;
+	// KNOWN BUG: undefined behaviour: left-shifting a negative value here and on the
+	// next line (found by UBSan). Use multiplication by (1 << POLYGON_FIX_SHIFT)
+	// instead; check the determinism checksums, since this is simulation code.
 	edge->dx = ((i2[0] - i1[0]) << POLYGON_FIX_SHIFT) / (i2[1] - i1[1]);
 	edge->x = (i1[0] << POLYGON_FIX_SHIFT) + (1 << (POLYGON_FIX_SHIFT - 1)) - 1;
 	edge->prev = nullptr;
@@ -1226,18 +1229,22 @@ int32_t C4Landscape::P::ForPolygon(C4Landscape *d, int *vtcs, int length, const 
 	int bottom = INT_MIN;
 	int *i1, *i2;
 	CPolyEdge *edge, *next_edge, *edgebuf;
+	std::unique_ptr<CPolyEdge[]> owned_edgebuf;
 	CPolyEdge *active_edges = nullptr;
 	CPolyEdge *inactive_edges = nullptr;
-	bool use_qpb = false;
 
 	// Return value
 	int32_t amount = 0;
 	// Poly Buf
 	if (length <= QuickPolyBufSize)
 	{
-		edgebuf = QuickPolyBuf; use_qpb = true;
+		edgebuf = QuickPolyBuf;
 	}
-	else if (!(edgebuf = new CPolyEdge[length])) { return 0; }
+	else
+	{
+		owned_edgebuf.reset(new CPolyEdge[length]);
+		edgebuf = owned_edgebuf.get();
+	}
 
 	// Fill the edge table
 	edge = edgebuf;
@@ -1341,9 +1348,6 @@ int32_t C4Landscape::P::ForPolygon(C4Landscape *d, int *vtcs, int length, const 
 			edge = next_edge;
 		}
 	}
-
-	// Clear scratch memory
-	if (!use_qpb) delete[] edgebuf;
 
 	return amount;
 }
@@ -1487,13 +1491,10 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		}
 
 		// dynamic map from Landscape.txt
-		CSurface8 *rendered_map = nullptr, *rendered_bkg = nullptr;
 		if (!sfcMap)
 		{
-			if (p->CreateMapS2(hGroup, rendered_map, rendered_bkg))
+			if (p->CreateMapS2(hGroup, sfcMap, sfcMapBkg))
 			{
-				sfcMap.reset(rendered_map);
-				sfcMapBkg.reset(rendered_bkg);
 				if (!fLandscapeModeSet) p->mode = LandscapeMode::Dynamic;
 			}
 		}
@@ -1507,10 +1508,8 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		// Dynamic map by scenario
 		if (!sfcMap && !fOverloadCurrent)
 		{
-			if (p->CreateMap(rendered_map, rendered_bkg))
+			if (p->CreateMap(sfcMap, sfcMapBkg))
 			{
-				sfcMap.reset(rendered_map);
-				sfcMapBkg.reset(rendered_bkg);
 				// Although this is a dynamic map, it's probably just the empty default map.
 				// Set the mode to static so people can start drawing directly in the editor.
 				if (!fLandscapeModeSet) p->mode = LandscapeMode::Static;
@@ -1531,7 +1530,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		if (Config.General.DebugRec)
 		{
 			AddDbgRec(RCT_Block, "|---MAP---|", 12);
-			AddDbgRec(RCT_Map, sfcMap->Bits, sfcMap->Pitch*sfcMap->Hgt);
+			AddDbgRec(RCT_Map, sfcMap->Bits.get(), sfcMap->Pitch*sfcMap->Hgt);
 		}
 
 		// Store map size and calculate map zoom
@@ -1628,10 +1627,10 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	if (Config.General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "|---LANDSCAPE---|", 18);
-		AddDbgRec(RCT_Map, p->Surface8->Bits, p->Surface8->Pitch * p->Surface8->Hgt);
+		AddDbgRec(RCT_Map, p->Surface8->Bits.get(), p->Surface8->Pitch * p->Surface8->Hgt);
 
 		AddDbgRec(RCT_Block, "|---LANDSCAPE BKG---|", 22);
-		AddDbgRec(RCT_Map, p->Surface8Bkg->Bits, p->Surface8Bkg->Pitch * p->Surface8Bkg->Hgt);
+		AddDbgRec(RCT_Map, p->Surface8Bkg->Bits.get(), p->Surface8Bkg->Pitch * p->Surface8Bkg->Hgt);
 	}
 
 	// Create FoW
@@ -1928,6 +1927,8 @@ bool C4Landscape::ApplyDiff(C4Group &hGroup)
 
 void C4Landscape::Default()
 {
+	// C4Game::Default() calls this from Game's constructor. That is safe because
+	// C4Globals.cpp constructs Landscape before Game.
 	p = std::make_unique<P>();
 }
 
@@ -1991,7 +1992,7 @@ bool C4Landscape::SaveTextures(C4Group &hGroup) const
 	// if material-texture-combinations have been added, write the texture map
 	if (::TextureMap.fEntriesAdded)
 	{
-		C4Group *pMatGroup = new C4Group();
+		auto pMatGroup = std::make_unique<C4Group>();
 		bool fSuccess = false;
 		// create local material group
 		if (!hGroup.FindEntry(C4CFN_Material))
@@ -2016,7 +2017,7 @@ bool C4Landscape::SaveTextures(C4Group &hGroup) const
 				fSuccess = ::TextureMap.SaveMap(*pMatGroup, C4CFN_TexMap);
 		// close material group again
 		if (pMatGroup->IsOpen()) pMatGroup->Close();
-		delete pMatGroup;
+		pMatGroup.reset();
 		// fail if unsuccessful
 		if (!fSuccess) return false;
 	}
@@ -2404,7 +2405,7 @@ bool C4Landscape::P::MapToLandscape(C4Landscape *d, const CSurface8 &sfcMap, con
 	return true;
 }
 
-bool C4Landscape::P::CreateMap(CSurface8*& sfcMap, CSurface8*& sfcMapBkg)
+bool C4Landscape::P::CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg)
 {
 	int32_t iWidth = 0, iHeight = 0;
 
@@ -2422,12 +2423,12 @@ bool C4Landscape::P::CreateMap(CSurface8*& sfcMap, CSurface8*& sfcMapBkg)
 	if (!bg_map)
 		return false;
 
-	sfcMap = fg_map.release();
-	sfcMapBkg = bg_map.release();
+	sfcMap = std::move(fg_map);
+	sfcMapBkg = std::move(bg_map);
 	return true;
 }
 
-bool C4Landscape::P::CreateMapS2(C4Group &ScenFile, CSurface8*& sfcMap, CSurface8*& sfcMapBkg)
+bool C4Landscape::P::CreateMapS2(C4Group &ScenFile, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg)
 {
 	// file present?
 	if (!ScenFile.AccessEntry(C4CFN_DynLandscape)) return false;
@@ -3163,7 +3164,7 @@ bool C4Landscape::FindMatSlide(int32_t &fx, int32_t &fy, int32_t ydir, int32_t m
 	const int32_t *pix2dens = p->Pix2Dens;
 	const int32_t width = p->Width;
 	auto row_ptr = [&](int32_t y) -> const BYTE * {
-		return static_cast<uint32_t>(y) < static_cast<uint32_t>(p->Height) ? surface->Bits + y * surface->Pitch : nullptr;
+		return static_cast<uint32_t>(y) < static_cast<uint32_t>(p->Height) ? surface->Bits.get() + y * surface->Pitch : nullptr;
 	};
 	const BYTE *row = row_ptr(fy), *row_below = row_ptr(fy + ydir);
 	auto density = [&](const BYTE *r, int32_t x, int32_t y) {
@@ -3674,7 +3675,7 @@ bool C4Landscape::DrawPolygon(int *vtcs, int length, const char *szMaterial, con
 
 CStdPalette * C4Landscape::GetPal() const
 {
-	return p->Surface8 ? p->Surface8->pPal : nullptr;
+	return p->Surface8 ? p->Surface8->pPal.get() : nullptr;
 }
 
 int32_t C4Landscape::GetWidth() const
@@ -3994,15 +3995,11 @@ bool C4Landscape::DrawMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, co
 	// read file
 	MapCreator.ReadScript(szMapDef);
 	// render map
-	CSurface8* sfcMap = nullptr;
-	CSurface8* sfcMapBkg = nullptr;
+	std::unique_ptr<CSurface8> sfcMap, sfcMapBkg;
 	if (!MapCreator.Render(nullptr, sfcMap, sfcMapBkg))
 		return false;
 	// map it to the landscape
 	bool fSuccess = p->MapToLandscape(this, *sfcMap, *sfcMapBkg, 0, 0, iMapWdt, iMapHgt, iX, iY, ignoreSky);
-	// cleanup
-	delete sfcMap;
-	delete sfcMapBkg;
 	// return whether successful
 	return fSuccess;
 }
@@ -4021,15 +4018,11 @@ bool C4Landscape::DrawDefMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt,
 	C4MCMap *pMap = p->pMapCreator->GetMap(szMapDef);
 	if (!pMap) return false;
 	pMap->SetSize(iMapWdt, iMapHgt);
-	CSurface8* sfcMap = nullptr;
-	CSurface8* sfcMapBkg = nullptr;
+	std::unique_ptr<CSurface8> sfcMap, sfcMapBkg;
 	if (p->pMapCreator->Render(szMapDef, sfcMap, sfcMapBkg))
 	{
 		// map to landscape
 		fSuccess = p->MapToLandscape(this, *sfcMap, *sfcMapBkg, 0, 0, iMapWdt, iMapHgt, iX, iY, ignoreSky);
-		// cleanup
-		delete sfcMap;
-		delete sfcMapBkg;
 	}
 	// done
 	return fSuccess;
@@ -4069,7 +4062,7 @@ bool C4Landscape::ReplaceMapColor(BYTE iOldIndex, BYTE iNewIndex)
 	// find every occurance of iOldIndex in map; replace it by new index
 	if (!p->Map) return false;
 	int iPitch, iMapWdt, iMapHgt;
-	BYTE *pMap = p->Map->Bits;
+	BYTE *pMap = p->Map->Bits.get();
 	iMapWdt = p->Map->Wdt;
 	iMapHgt = p->Map->Hgt;
 	iPitch = p->Map->Pitch;
@@ -4189,7 +4182,7 @@ void C4Landscape::RemoveUnusedTexMapEntries()
 	// check usage by materials
 	for (int32_t iMat = 0; iMat < ::MaterialMap.Num; ++iMat)
 	{
-		C4Material *pMat = ::MaterialMap.Map + iMat;
+		C4Material *pMat = ::MaterialMap.Map.get() + iMat;
 		if (pMat->BlastShiftTo >= 0) fTexUsage[pMat->BlastShiftTo] = true;
 		if (pMat->BelowTempConvertTo >= 0) fTexUsage[pMat->BelowTempConvertTo] = true;
 		if (pMat->AboveTempConvertTo >= 0) fTexUsage[pMat->AboveTempConvertTo] = true;

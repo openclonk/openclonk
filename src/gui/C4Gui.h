@@ -1046,7 +1046,7 @@ namespace C4GUI
 	class Control : public Window
 	{
 	private:
-		class C4KeyBinding *pKeyContext;
+		std::unique_ptr<C4KeyBinding> pKeyContext;
 	protected:
 		virtual bool CharIn(const char *) { return false; }         // input: character key pressed - should return false for none-character-inputs
 
@@ -1060,7 +1060,6 @@ namespace C4GUI
 
 	public:
 		Control(const C4Rect &rtBounds);  // ctor
-		~Control() override;
 
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse. left-click sets focus
 
@@ -1092,7 +1091,7 @@ namespace C4GUI
 	class Button : public Control
 	{
 	private:
-		class C4KeyBinding *pKeyButton;
+		std::unique_ptr<C4KeyBinding> pKeyButton;
 		DynBarFacet *pCustomGfx, *pCustomGfxDown;
 
 	protected:
@@ -1119,7 +1118,6 @@ namespace C4GUI
 
 	public:
 		Button(const char *szBtnText, const C4Rect &rtBounds); // ctor
-		~Button() override; // dtor
 
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
 		void MouseEnter(CMouse &rMouse) override; // mouse re-enters with button down: set button down
@@ -1248,7 +1246,6 @@ namespace C4GUI
 	{
 	public:
 		Edit(const C4Rect &rtBounds, bool fFocusEdit=false); // ctor
-		~Edit() override;
 
 		enum InputResult // action to be taken when text is confirmed with enter
 		{
@@ -1269,10 +1266,10 @@ namespace C4GUI
 		bool KeyCut() { Cut(); return true; }
 		bool KeySelectAll() { SelectAll(); return true; }
 
-		class C4KeyBinding *RegisterCursorOp(CursorOperation op, C4KeyCode key, const char *szName, C4CustomKey::Priority eKeyPrio);
+		std::unique_ptr<C4KeyBinding> RegisterCursorOp(CursorOperation op, C4KeyCode key, const char *szName, C4CustomKey::Priority eKeyPrio);
 
-		class C4KeyBinding *pKeyCursorBack, *pKeyCursorDel, *pKeyCursorLeft, *pKeyCursorRight, *pKeyCursorHome, *pKeyCursorEnd,
-					*pKeyEnter, *pKeyCopy, *pKeyPaste, *pKeyCut, *pKeySelAll;
+		std::unique_ptr<C4KeyBinding> pKeyCursorBack, pKeyCursorDel, pKeyCursorLeft, pKeyCursorRight, pKeyCursorHome, pKeyCursorEnd,
+					pKeyEnter, pKeyCopy, pKeyPaste, pKeyCut, pKeySelAll;
 
 	protected:
 		// context callbacks
@@ -1374,7 +1371,7 @@ namespace C4GUI
 	class RenameEdit : public Edit
 	{
 	private:
-		C4KeyBinding *pKeyAbort; // key bindings
+		std::unique_ptr<C4KeyBinding> pKeyAbort; // key bindings
 		bool fFinishing;  // set during deletion process
 		Label *pForLabel; // label that is being renamed
 		Control *pPrevFocusCtrl; // previous focus element to be restored after rename
@@ -1389,7 +1386,6 @@ namespace C4GUI
 
 	public:
 		RenameEdit(Label *pLabel); // ctor - construct for label; add element; set focus
-		~RenameEdit() override;
 
 		void Abort();
 
@@ -1441,7 +1437,7 @@ namespace C4GUI
 	{
 	private:
 		bool fChecked;
-		class C4KeyBinding *pKeyCheck;
+		std::unique_ptr<C4KeyBinding> pKeyCheck;
 		std::string sCaption;
 		bool fMouseOn;
 		BaseCallbackHandler *pCBHandler; // callback handler called if check state changes
@@ -1489,7 +1485,7 @@ namespace C4GUI
 	class ListBox : public Control
 	{
 	private:
-		class C4KeyBinding *pKeyContext, *pKeyUp, *pKeyDown, *pKeyPageUp, *pKeyPageDown, *pKeyHome, *pKeyEnd, *pKeyActivate, *pKeyLeft, *pKeyRight;
+		std::unique_ptr<C4KeyBinding> pKeyContext, pKeyUp, pKeyDown, pKeyPageUp, pKeyPageDown, pKeyHome, pKeyEnd, pKeyActivate, pKeyLeft, pKeyRight;
 
 		bool KeyContext();
 		bool KeyUp();
@@ -1651,7 +1647,7 @@ namespace C4GUI
 		C4Facet *pfctBack, *pfctClip, *pfctIcons; // set for tabulars that have custom gfx
 		CStdFont *pSheetCaptionFont;                // font to be used for caption drawing; nullptr if default GUI font is to be used
 
-		C4KeyBinding *pKeySelUp, *pKeySelDown, *pKeySelUp2, *pKeySelDown2, *pKeyCloseTab; // key bindings
+		std::unique_ptr<C4KeyBinding> pKeySelUp, pKeySelDown, pKeySelUp2, pKeySelDown2, pKeyCloseTab; // key bindings
 
 		void SelectionChanged(bool fByUser); // pActiveSheet changed: sound, tooltip, etc.
 		void SheetsChanged(); // update iMaxTabWidth by new set of sheet labels
@@ -1690,7 +1686,6 @@ namespace C4GUI
 
 	public:
 		Tabular(C4Rect &rtBounds, TabPosition eTabPos); // ctor
-		~Tabular() override; // dtor
 
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
 
@@ -1764,7 +1759,7 @@ namespace C4GUI
 	{
 	private:
 		// key bindings
-		class C4KeyBinding *pKeySelUp, *pKeySelDown, *pKeySubmenu, *pKeyBack, *pKeyAbort, *pKeyConfirm, *pKeyHotkey;
+		std::unique_ptr<C4KeyBinding> pKeySelUp, pKeySelDown, pKeySubmenu, pKeyBack, pKeyAbort, pKeyConfirm, pKeyHotkey;
 
 		bool KeySelUp();
 		bool KeySelDown();
@@ -1891,14 +1886,13 @@ namespace C4GUI
 	class ContextButton : public Control
 	{
 	private:
-		C4KeyBinding *pKeyContext;
+		std::unique_ptr<C4KeyBinding> pKeyContext;
 		int32_t iOpenMenu; // associated menu (used to flag button down)
 		bool fMouseOver;
 
 	public:
 		ContextButton(C4Rect &rtBounds); // ctor
 		ContextButton(Element *pForEl, bool fAdd, int32_t iHIndent=4, int32_t iVIndent=4);  // ctor creating at topright pos of element
-		~ContextButton() override;
 
 	private:
 		bool DoContext(int32_t iX=-1, int32_t iY=-1); // open context menu
@@ -1973,7 +1967,7 @@ namespace C4GUI
 			ComboMenuCBStruct(const char *szText, int32_t id) : sText(szText ? szText : ""), id(id) {}
 		};
 	private:
-		class C4KeyBinding *pKeyOpenCombo, *pKeyCloseCombo;
+		std::unique_ptr<C4KeyBinding> pKeyOpenCombo, pKeyCloseCombo;
 	private:
 		int32_t iOpenMenu; // associated menu (used to flag dropped down)
 		ComboBox_FillCB *pFillCallback; // callback used to display the dropdown
@@ -2072,7 +2066,7 @@ namespace C4GUI
 	private:
 		enum Fade { eFadeNone=0, eFadeOut, eFadeIn };
 
-		C4KeyBinding *pKeyAdvanceControl, *pKeyAdvanceControlB, *pKeyHotkey, *pKeyEnter, *pKeyEscape, *pKeyFocusDefControl;
+		std::unique_ptr<C4KeyBinding> pKeyAdvanceControl, pKeyAdvanceControlB, pKeyHotkey, pKeyEnter, pKeyEscape, pKeyFocusDefControl;
 	protected:
 		WoodenLabel *pTitle; // title bar text
 		CallbackButton<Dialog, C4GUI::IconButton> *pCloseBtn;
@@ -2084,7 +2078,7 @@ namespace C4GUI
 		bool fDelOnClose; // auto-delete when closing
 		std::string TitleString;
 		bool fViewportDlg; // set in ctor: if true, dlg is not independant, but drawn ad controlled within viewports
-		DialogWindow *pWindow;  // window in console mode
+		std::unique_ptr<DialogWindow> pWindow;  // window in console mode
 		FrameDecoration *pFrameDeco;
 
 		bool CreateConsoleWindow();
@@ -2113,7 +2107,7 @@ namespace C4GUI
 		void SetFocus(Control *pCtrl, bool fByMouse);
 		Control *GetFocus() { return pActiveCtrl; }
 		Dialog *GetDlg() override { return this; } // this is the dialog
-		DialogWindow* GetDialogWindow() override { return pWindow; }
+		DialogWindow* GetDialogWindow() override { return pWindow.get(); }
 
 		virtual bool CharIn(const char * c);                                 // input: character key pressed - should return false for none-character-inputs  (forward to focused control)
 
@@ -2328,7 +2322,7 @@ namespace C4GUI
 	private:
 		bool fHasOK;
 		int32_t *piConfigDontShowAgainSetting;
-		class C4KeyBinding *pKeyCopy;
+		std::unique_ptr<C4KeyBinding> pKeyCopy;
 		std::string sCopyText; // text that goes into clipboard if user presses Ctrl+C on this window
 	public:
 		enum Buttons { btnOK=1, btnAbort=2, btnYes=4, btnNo=8, btnRetry=16, btnReset=32,
@@ -2336,7 +2330,6 @@ namespace C4GUI
 		             };
 		enum DlgSize { dsRegular=C4GUI_MessageDlgWdt, dsMedium=C4GUI_MessageDlgWdtMedium, dsSmall=C4GUI_MessageDlgWdtSmall };
 		MessageDialog(const char *szMessage, const char *szCaption, DWORD dwButtons, Icons icoIcon, DlgSize eSize=dsRegular, int32_t *piConfigDontShowAgainSetting=nullptr, bool fDefaultNo=false);
-		~MessageDialog() override;
 
 	protected:
 		bool OnEnter() override { if (!fHasOK) return false; Close(true); return true; }

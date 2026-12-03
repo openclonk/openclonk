@@ -723,7 +723,7 @@ namespace C4GUI
 		Dialog *pDlg;
 		for (Element *pEl = pLast; pEl; pEl = pEl->GetPrev())
 			if ( (pDlg = pEl->GetDlg()) != nullptr)
-				if (pDlg->pWindow == pWindow)
+				if (pDlg->pWindow.get() == pWindow)
 					return pDlg;
 		return nullptr;
 	}
@@ -731,7 +731,7 @@ namespace C4GUI
 	{
 		// get output cgo
 		C4TargetFacet cgo;
-		cgo.Set(FullScreen.pSurface, rcBounds);
+		cgo.Set(FullScreen.pSurface.get(), rcBounds);
 		// draw to it
 		Draw(cgo, fDoBG);
 	}

@@ -55,7 +55,7 @@ void StdMeshMaterialUpdate::Update(StdMeshInstance* instance) const
 {
 	for(unsigned int i = 0; i < instance->SubMeshInstances.size(); ++i)
 	{
-		StdSubMeshInstance* sub_instance = instance->SubMeshInstances[i];
+		StdSubMeshInstance* sub_instance = instance->SubMeshInstances[i].get();
 		std::map<const StdMeshMaterial*, StdMeshMaterial>::const_iterator mat_iter = Materials.find(sub_instance->Material);
 		if(mat_iter != Materials.end())
 		{
@@ -97,16 +97,16 @@ void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) c
 	instance->BoneTransforms = std::vector<StdMeshMatrix>(new_mesh.GetSkeleton().GetNumBones(), StdMeshMatrix::Identity());
 	instance->BoneTransformsDirty = true;
 
-	for (auto & SubMeshInstance : instance->SubMeshInstances)
-		delete SubMeshInstance;
+	instance->SubMeshInstances.clear();
 	instance->SubMeshInstances.resize(new_mesh.GetNumSubMeshes());
+	instance->SubMeshInstancesOrdered.clear();
 	for (unsigned int i = 0; i < instance->SubMeshInstances.size(); ++i)
 	{
-		instance->SubMeshInstances[i] = new StdSubMeshInstance(*instance, new_mesh.GetSubMesh(i), instance->GetCompletion());
+		instance->SubMeshInstances[i] = std::make_unique<StdSubMeshInstance>(*instance, new_mesh.GetSubMesh(i), instance->GetCompletion());
 
 		// Submeshes are reset to their default material,
 		// so the submesh order is unaltered
-		instance->SubMeshInstancesOrdered = instance->SubMeshInstances;
+		instance->SubMeshInstancesOrdered.push_back(instance->SubMeshInstances[i].get());
 
 		// TODO: We might try to restore the previous mesh material here, using global material manager, maybe iff the number of submesh instances is unchanged.
 	}

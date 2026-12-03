@@ -556,25 +556,22 @@ bool C4Playback::ReadBinary(const StdBuf &Buf)
 			Compiler.End();
 			iPos += Compiler.getPosition();
 		}
-		catch (StdCompiler::EOFException *pEx)
+		catch (const StdCompiler::EOFException &pEx)
 		{
 			// This is to be expected for sequential reading
 			if (fLoadSequential)
 			{
 				iPos -= sizeof(C4RecordChunkHead);
-				delete pEx;
 				break;
 			}
-			LogF("Record: Binary unpack error: %s", pEx->Msg.c_str());
+			LogF("Record: Binary unpack error: %s", pEx.Msg.c_str());
 			c.Delete();
-			delete pEx;
 			return false;
 		}
-		catch (StdCompiler::Exception *pEx)
+		catch (const StdCompiler::Exception &pEx)
 		{
-			LogF("Record: Binary unpack error: %s", pEx->Msg.c_str());
+			LogF("Record: Binary unpack error: %s", pEx.Msg.c_str());
 			c.Delete();
-			delete pEx;
 			return false;
 		}
 		// Add to list
@@ -684,10 +681,9 @@ StdBuf C4Playback::ReWriteBinary()
 				break;
 			}
 		}
-		catch (StdCompiler::Exception *pEx)
+		catch (const StdCompiler::Exception &pEx)
 		{
-			LogF("Record: Binary unpack error: %s", pEx->Msg.c_str());
-			delete pEx;
+			LogF("Record: Binary unpack error: %s", pEx.Msg.c_str());
 			return StdBuf();
 		}
 		// Grow output
@@ -767,6 +763,8 @@ void C4Playback::Strip()
 				case CID_SyncCheck:
 					if (fStripSyncChecks)
 					{
+						// KNOWN BUG: Remove() only unlinks the packet from the list; it is never
+						// deleted, so every stripped sync check packet leaks.
 						i->pCtrl->Remove(pPkt);
 					}
 					break;
@@ -857,7 +855,7 @@ bool C4Playback::ExecuteControl(C4Control *pCtrl, int iFrame)
 		case RCT_CtrlPkt:
 		{
 			C4IDPacket Packet(*currChunk->pPkt);
-			pCtrl->Add(Packet.getPktType(), static_cast<C4ControlPacket *>(Packet.getPkt()));
+			pCtrl->Add(Packet.getPktType(), std::unique_ptr<C4ControlPacket>(static_cast<C4ControlPacket *>(Packet.getPkt())));
 			Packet.Default();
 			break;
 		}
@@ -873,7 +871,7 @@ bool C4Playback::ExecuteControl(C4Control *pCtrl, int iFrame)
 				// append to debug rec buffer
 				if (currChunk->pDbg)
 				{
-					DebugRec.Add(CID_DebugRec, currChunk->pDbg);
+					DebugRec.Add(CID_DebugRec, std::unique_ptr<C4PacketBase>(currChunk->pDbg));
 					// the debugrec buffer is now responsible for deleting the packet
 					currChunk->pDbg = nullptr;
 				}

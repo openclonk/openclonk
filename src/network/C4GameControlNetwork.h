@@ -116,7 +116,7 @@ public:
 
 	bool CtrlNeeded(int32_t iTick) const; // by main thread
 	void DoInput(const C4Control &Input); // by main thread
-	void DoInput(C4PacketType eCtrlType, C4ControlPacket *pPkt, enum C4ControlDeliveryType eType); // by main thread
+	void DoInput(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pPkt, enum C4ControlDeliveryType eType); // by main thread
 
 	// sync control
 	C4ControlDeliveryType DecideControlDelivery() const; // by main thread
@@ -149,16 +149,16 @@ protected:
 	// packet handling
 	void HandleControl(int32_t iByClientID, const C4GameControlPacket &rPkt);
 	void HandleControlReq(const C4PacketControlReq &rPkt, C4Network2IOConnection *pConn);
-	void HandleControlPkt(C4PacketType eCtrlType, C4ControlPacket *pPkt, enum C4ControlDeliveryType eType);
+	void HandleControlPkt(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pPkt, enum C4ControlDeliveryType eType);
 
 	// client list
 	C4GameControlClient *getClient(int32_t iID);
-	void AddClient(C4GameControlClient *pClient);
+	void AddClient(std::unique_ptr<C4GameControlClient> pClient);
 	void RemoveClient(C4GameControlClient *pClient);
 
 	// control stack
 	C4GameControlPacket *getCtrl(int32_t iClientID, int32_t iCtrlTick); // by both
-	void AddCtrl(C4GameControlPacket *pCtrl);
+	void AddCtrl(std::unique_ptr<C4GameControlPacket> pCtrl);
 	void ClearCtrl(int32_t iBeforeTick = -1);
 	void CheckCompleteCtrl(bool fSetEvent); // by both
 	C4GameControlPacket *PackCompleteCtrl(int32_t iTick); // by main thread

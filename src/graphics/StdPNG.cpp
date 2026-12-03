@@ -85,10 +85,10 @@ bool CPNGFile::DoLoad()
 	}
 	// allocate mem for the whole image
 	iRowSize=png_get_rowbytes(png_ptr, info_ptr);
-	pImageData = new unsigned char[iRowSize*iHgt];
+	pImageData.reset(new unsigned char[iRowSize*iHgt]);
 	// create row ptr buffer
 	unsigned char **ppRowBuf = new unsigned char *[iHgt];
-	unsigned char **ppRows=ppRowBuf; unsigned char *pRow=pImageData;
+	unsigned char **ppRows=ppRowBuf; unsigned char *pRow=pImageData.get();
 	for (unsigned int i=0; i<iHgt; ++i,pRow+=iRowSize) *ppRows++=pRow;
 	// read image!
 	png_read_image(png_ptr, ppRowBuf);
@@ -111,7 +111,7 @@ void CPNGFile::Default()
 	pFilePtr=nullptr;
 	png_ptr=nullptr;
 	info_ptr=end_info=nullptr;
-	pImageData=nullptr;
+	pImageData.reset();
 	iRowSize=0;
 	iPixSize=0;
 	fp=nullptr;
@@ -141,7 +141,7 @@ void CPNGFile::ClearPngStructs()
 void CPNGFile::Clear()
 {
 	// free image data
-	if (pImageData) { delete [] pImageData; pImageData=nullptr; }
+	pImageData.reset();
 	// clear internal png ptrs
 	ClearPngStructs();
 	// free file ptr if owned
@@ -182,7 +182,7 @@ DWORD CPNGFile::GetPix(int iX, int iY)
 	// image loaded?
 	if (!pImageData) return 0;
 	// return pixel value
-	unsigned char *pPix=pImageData+iY*iRowSize+iX*iPixSize;
+	unsigned char *pPix=pImageData.get()+iY*iRowSize+iX*iPixSize;
 	switch (iClrType)
 	{
 	case PNG_COLOR_TYPE_RGB:
@@ -213,7 +213,7 @@ bool CPNGFile::Create(int iWdt, int iHgt, bool fAlpha)
 	int iBPP = (fAlpha ? 4 : 3) * iBPC;
 	iRowSize = (iBPP*iWdt+7)>>3;
 	// create image data
-	pImageData = new unsigned char[iHgt * iRowSize];
+	pImageData.reset(new unsigned char[iHgt * iRowSize]);
 	// success
 	return true;
 }
@@ -223,7 +223,7 @@ bool CPNGFile::SetPix(int iX, int iY, DWORD dwValue)
 	// image created?
 	if (!pImageData) return false;
 	// set pixel value
-	unsigned char *pPix=pImageData+iY*iRowSize+iX*iPixSize;
+	unsigned char *pPix=pImageData.get()+iY*iRowSize+iX*iPixSize;
 	switch (iClrType)
 	{
 	case PNG_COLOR_TYPE_RGB: // RGB: set r, g and b values
@@ -278,7 +278,7 @@ bool CPNGFile::Save(const char *szFilename)
 	png_set_bgr(png_ptr);
 	// create row array
 	unsigned char **ppRowBuf = new unsigned char *[iHgt];
-	unsigned char **ppRows=ppRowBuf; unsigned char *pRow=pImageData;
+	unsigned char **ppRows=ppRowBuf; unsigned char *pRow=pImageData.get();
 	for (unsigned int i=0; i<iHgt; ++i,pRow+=iRowSize) *ppRows++=pRow;
 	// write image
 	png_write_image(png_ptr, ppRowBuf);
@@ -315,7 +315,7 @@ private:
 	static CStdCSec threads_sec;
 	static std::list<CPNGSaveThread *> threads;
 public:
-	CPNGSaveThread(CPNGFile *png, const char *filename);
+	CPNGSaveThread(std::unique_ptr<CPNGFile> png, const char *filename);
 	~CPNGSaveThread() override;
 
 	static bool HasPendingThreads();
@@ -328,7 +328,7 @@ protected:
 CStdCSec CPNGSaveThread::threads_sec;
 std::list<CPNGSaveThread *> CPNGSaveThread::threads;
 
-CPNGSaveThread::CPNGSaveThread(CPNGFile *png, const char *filename) : png(png), filename(filename)
+CPNGSaveThread::CPNGSaveThread(std::unique_ptr<CPNGFile> png, const char *filename) : png(std::move(png)), filename(filename)
 {
 	// keep track of current saves
 	CStdLock lock(&threads_sec);
@@ -356,12 +356,12 @@ bool CPNGSaveThread::HasPendingThreads()
 	return !threads.empty();
 }
 
-void CPNGFile::ScheduleSaving(CPNGFile *png, const char *filename)
+void CPNGFile::ScheduleSaving(std::unique_ptr<CPNGFile> png, const char *filename)
 {
 	// start a background thread to save the png file
 	// thread is responsible for cleaning up
-	CPNGSaveThread *saver = new CPNGSaveThread(png, filename);
-	if (!saver->Start()) delete saver;
+	auto saver = std::make_unique<CPNGSaveThread>(std::move(png), filename);
+	if (saver->Start()) saver.release();
 }
 
 void CPNGFile::WaitForSaves()

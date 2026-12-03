@@ -25,12 +25,9 @@
 
 // *** C4FindObject
 
-C4FindObject::~C4FindObject()
-{
-	delete pSort;
-}
+C4FindObject::~C4FindObject() = default;
 
-C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject **ppSortObj, const C4Object *context, bool *has_layer_check)
+std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal, std::unique_ptr<C4SortObject> *ppSortObj, const C4Object *context, bool *has_layer_check)
 {
 	// Must be an array
 	C4ValueArray *pArray = C4Value(DataVal).getArray();
@@ -54,10 +51,10 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 	case C4FO_Not:
 	{
 		// Create child condition
-		C4FindObject *pCond = C4FindObject::CreateByValue(Data[1], nullptr, context, has_layer_check);
+		std::unique_ptr<C4FindObject> pCond = C4FindObject::CreateByValue(Data[1], nullptr, context, has_layer_check);
 		if (!pCond) return nullptr;
 		// wrap
-		return new C4FindObjectNot(pCond);
+		return std::make_unique<C4FindObjectNot>(std::move(pCond));
 	}
 
 	case C4FO_And: case C4FO_Or:
@@ -65,22 +62,16 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 		// Trivial case (one condition)
 		if (Data.GetSize() == 2)
 			return C4FindObject::CreateByValue(Data[1], nullptr, context, has_layer_check);
-		// Create all childs
-		int32_t i;
-		C4FindObject **ppConds = new C4FindObject *[Data.GetSize() - 1];
-		for (i = 0; i < Data.GetSize() - 1; i++)
-			ppConds[i] = C4FindObject::CreateByValue(Data[i + 1], nullptr, context, has_layer_check);
-		// Count real entries, move them to start of list
-		int32_t iSize = 0;
-		for (i = 0; i < Data.GetSize() - 1; i++)
-			if (ppConds[i])
-				if (iSize++ != i)
-					ppConds[iSize-1] = ppConds[i];
+		// Create all childs, keeping only real entries
+		std::vector<std::unique_ptr<C4FindObject>> ppConds;
+		for (int32_t i = 0; i < Data.GetSize() - 1; i++)
+			if (std::unique_ptr<C4FindObject> pCond = C4FindObject::CreateByValue(Data[i + 1], nullptr, context, has_layer_check))
+				ppConds.push_back(std::move(pCond));
 		// Create
 		if (iType == C4FO_And)
-			return new C4FindObjectAnd(iSize, ppConds);
+			return std::make_unique<C4FindObjectAnd>(std::move(ppConds));
 		else
-			return new C4FindObjectOr(iSize, ppConds);
+			return std::make_unique<C4FindObjectOr>(std::move(ppConds));
 	}
 
 	case C4FO_Exclude:
@@ -88,11 +79,11 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 		C4Object *obj = Data[1].getObj();
 		if (!obj) return nullptr;
 
-		return new C4FindObjectExclude(obj);
+		return std::make_unique<C4FindObjectExclude>(obj);
 	}
 
 	case C4FO_ID:
-		return new C4FindObjectDef(Data[1].getPropList());
+		return std::make_unique<C4FindObjectDef>(Data[1].getPropList());
 
 
 	// #973: For all criteria using coordinates: If FindObject et al. are called in object context, offset by object center
@@ -107,7 +98,7 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return new C4FindObjectInRect(C4Rect(x, y, w, h));
+		return std::make_unique<C4FindObjectInRect>(C4Rect(x, y, w, h));
 	}
 
 	case C4FO_AtPoint:
@@ -119,7 +110,7 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return new C4FindObjectAtPoint(x, y);
+		return std::make_unique<C4FindObjectAtPoint>(x, y);
 	}
 
 	case C4FO_AtRect:
@@ -133,7 +124,7 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return new C4FindObjectAtRect(x, y, w, h);
+		return std::make_unique<C4FindObjectAtRect>(x, y, w, h);
 	}
 
 	case C4FO_OnLine:
@@ -149,7 +140,7 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 			y1 += context->GetY();
 			y2 += context->GetY();
 		}
-		return new C4FindObjectOnLine(x1, y1, x2, y2);
+		return std::make_unique<C4FindObjectOnLine>(x1, y1, x2, y2);
 	}
 
 	case C4FO_Distance:
@@ -161,7 +152,7 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return new C4FindObjectDistance(x, y, Data[3].getInt());
+		return std::make_unique<C4FindObjectDistance>(x, y, Data[3].getInt());
 	}
 	
 	case C4FO_Cone:
@@ -173,21 +164,21 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return new C4FindObjectCone(x, y, Data[3].getInt(), Data[4].getInt(), Data[5].getInt(), Data[6].getInt());
+		return std::make_unique<C4FindObjectCone>(x, y, Data[3].getInt(), Data[4].getInt(), Data[5].getInt(), Data[6].getInt());
 	}
 
 	case C4FO_OCF:
-		return new C4FindObjectOCF(Data[1].getInt());
+		return std::make_unique<C4FindObjectOCF>(Data[1].getInt());
 
 	case C4FO_Category:
-		return new C4FindObjectCategory(Data[1].getInt());
+		return std::make_unique<C4FindObjectCategory>(Data[1].getInt());
 
 	case C4FO_Action:
 	{
 		C4String *pStr = Data[1].getStr();
 		if (!pStr) return nullptr;
 		// Don't copy, it should be safe
-		return new C4FindObjectAction(pStr->GetCStr());
+		return std::make_unique<C4FindObjectAction>(pStr->GetCStr());
 	}
 
 	case C4FO_Func:
@@ -196,7 +187,7 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 		C4String *pStr = Data[1].getStr();
 		if (!pStr) return nullptr;
 		// Construct
-		C4FindObjectFunc *pFO = new C4FindObjectFunc(pStr);
+		auto pFO = std::make_unique<C4FindObjectFunc>(pStr);
 		// Add parameters
 		for (int i = 2; i < Data.GetSize(); i++)
 			pFO->SetPar(i - 2, Data[i]);
@@ -209,31 +200,31 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 		int index = 0;
 		if (Data.GetSize() >= 3)
 			index = Clamp(Data[2].getInt(), 0, 1);
-		return new C4FindObjectActionTarget(Data[1].getObj(), index);
+		return std::make_unique<C4FindObjectActionTarget>(Data[1].getObj(), index);
 	}
 
 	case C4FO_Procedure:
-		return new C4FindObjectProcedure(Data[1].getStr());
+		return std::make_unique<C4FindObjectProcedure>(Data[1].getStr());
 
 	case C4FO_Container:
-		return new C4FindObjectContainer(Data[1].getObj());
+		return std::make_unique<C4FindObjectContainer>(Data[1].getObj());
 
 	case C4FO_AnyContainer:
-		return new C4FindObjectAnyContainer();
+		return std::make_unique<C4FindObjectAnyContainer>();
 
 	case C4FO_Owner:
-		return new C4FindObjectOwner(Data[1].getInt());
+		return std::make_unique<C4FindObjectOwner>(Data[1].getInt());
 
 	case C4FO_Controller:
-		return new C4FindObjectController(Data[1].getInt());
+		return std::make_unique<C4FindObjectController>(Data[1].getInt());
 
 	case C4FO_Layer:
 		// explicit layer check given. do not add implicit layer check
 		if (has_layer_check) *has_layer_check = true;
-		return new C4FindObjectLayer(Data[1].getObj());
+		return std::make_unique<C4FindObjectLayer>(Data[1].getObj());
 
 	case C4FO_InArray:
-		return new C4FindObjectInArray(Data[1].getArray());
+		return std::make_unique<C4FindObjectInArray>(Data[1].getArray());
 
 	case C4FO_Property:
 	{
@@ -241,9 +232,9 @@ C4FindObject *C4FindObject::CreateByValue(const C4Value &DataVal, C4SortObject *
 		C4String *pStr = Data[1].getStr();
 		if (!pStr) return nullptr;
 		// Construct
-		C4FindObjectProperty *pFO = Data.GetSize() >= 3
-			? new C4FindObjectProperty(pStr, Data[2])
-			: new C4FindObjectProperty(pStr);
+		auto pFO = Data.GetSize() >= 3
+			? std::make_unique<C4FindObjectProperty>(pStr, Data[2])
+			: std::make_unique<C4FindObjectProperty>(pStr);
 		// Done
 		return pFO;
 	}
@@ -496,19 +487,13 @@ void C4FindObject::CheckObjectStatus(C4ValueArray *pArray)
 		}
 }
 
-void C4FindObject::SetSort(C4SortObject *pToSort)
+void C4FindObject::SetSort(std::unique_ptr<C4SortObject> pToSort)
 {
-	delete pSort;
-	pSort = pToSort;
+	pSort = std::move(pToSort);
 }
 
 
 // *** C4FindObjectNot
-
-C4FindObjectNot::~C4FindObjectNot()
-{
-	delete pCond;
-}
 
 bool C4FindObjectNot::Check(C4Object *pObj)
 {
@@ -517,18 +502,16 @@ bool C4FindObjectNot::Check(C4Object *pObj)
 
 // *** C4FindObjectAnd
 
-C4FindObjectAnd::C4FindObjectAnd(int32_t inCnt, C4FindObject **ppConds, bool fFreeArray)
-		: iCnt(inCnt), ppConds(ppConds), fFreeArray(fFreeArray), fUseShapes(false), fHasBounds(false)
+C4FindObjectAnd::C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> conds)
+		: iCnt(conds.size()), ppConds(std::move(conds)), fUseShapes(false), fHasBounds(false)
 {
 	// Filter ensured entries
 	int32_t i;
 	for (i = 0; i < iCnt; )
 		if (ppConds[i]->IsEnsured())
 		{
-			delete ppConds[i];
+			ppConds.erase(ppConds.begin() + i);
 			iCnt--;
-			for (int32_t j = i; j < iCnt; j++)
-				ppConds[j] = ppConds[j + 1];
 		}
 		else
 			i++;
@@ -554,14 +537,6 @@ C4FindObjectAnd::C4FindObjectAnd(int32_t inCnt, C4FindObject **ppConds, bool fFr
 	}
 }
 
-C4FindObjectAnd::~C4FindObjectAnd()
-{
-	for (int32_t i = 0; i < iCnt; i++)
-		delete ppConds[i];
-	if (fFreeArray)
-		delete [] ppConds;
-}
-
 bool C4FindObjectAnd::Check(C4Object *pObj)
 {
 	for (int32_t i = 0; i < iCnt; i++)
@@ -580,18 +555,16 @@ bool C4FindObjectAnd::IsImpossible()
 
 // *** C4FindObjectOr
 
-C4FindObjectOr::C4FindObjectOr(int32_t inCnt, C4FindObject **ppConds)
-		: iCnt(inCnt), ppConds(ppConds), fHasBounds(false)
+C4FindObjectOr::C4FindObjectOr(std::vector<std::unique_ptr<C4FindObject>> conds)
+		: iCnt(conds.size()), ppConds(std::move(conds)), fHasBounds(false)
 {
 	// Filter impossible entries
 	int32_t i;
 	for (i = 0; i < iCnt; )
 		if (ppConds[i]->IsImpossible())
 		{
-			delete ppConds[i];
+			ppConds.erase(ppConds.begin() + i);
 			iCnt--;
-			for (int32_t j = i; j < iCnt; j++)
-				ppConds[j] = ppConds[j + 1];
 		}
 		else
 			i++;
@@ -613,13 +586,6 @@ C4FindObjectOr::C4FindObjectOr(int32_t inCnt, C4FindObject **ppConds)
 			fHasBounds = true;
 		}
 	}
-}
-
-C4FindObjectOr::~C4FindObjectOr()
-{
-	for (int32_t i = 0; i < iCnt; i++)
-		delete ppConds[i];
-	delete [] ppConds;
 }
 
 bool C4FindObjectOr::Check(C4Object *pObj)
@@ -850,7 +816,7 @@ bool C4FindObjectProperty::IsImpossible()
 
 // *** C4SortObject
 
-C4SortObject *C4SortObject::CreateByValue(const C4Value &DataVal, const C4Object *context)
+std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(const C4Value &DataVal, const C4Object *context)
 {
 	// Must be an array
 	const C4ValueArray *pArray = C4Value(DataVal).getArray();
@@ -860,17 +826,17 @@ C4SortObject *C4SortObject::CreateByValue(const C4Value &DataVal, const C4Object
 	return CreateByValue(iType, Data, context);
 }
 
-C4SortObject *C4SortObject::CreateByValue(int32_t iType, const C4ValueArray &Data, const C4Object *context)
+std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(int32_t iType, const C4ValueArray &Data, const C4Object *context)
 {
 	switch (iType)
 	{
 	case  C4SO_Reverse:
 	{
 		// create child sort
-		C4SortObject *pChildSort = C4SortObject::CreateByValue(Data[1], context);
+		std::unique_ptr<C4SortObject> pChildSort = C4SortObject::CreateByValue(Data[1], context);
 		if (!pChildSort) return nullptr;
 		// wrap
-		return new C4SortObjectReverse(pChildSort);
+		return std::make_unique<C4SortObjectReverse>(std::move(pChildSort));
 	}
 
 	case C4SO_Multiple:
@@ -880,21 +846,15 @@ C4SortObject *C4SortObject::CreateByValue(int32_t iType, const C4ValueArray &Dat
 		{
 			return C4SortObject::CreateByValue(Data[1], context);
 		}
-		// Create all children
-		int32_t i;
-		C4SortObject **ppSorts = new C4SortObject *[Data.GetSize() - 1];
-		for (i = 0; i < Data.GetSize() - 1; i++)
+		// Create all children, keeping only real entries
+		std::vector<std::unique_ptr<C4SortObject>> ppSorts;
+		for (int32_t i = 0; i < Data.GetSize() - 1; i++)
 		{
-			ppSorts[i] = C4SortObject::CreateByValue(Data[i+1], context);
+			if (std::unique_ptr<C4SortObject> pSort = C4SortObject::CreateByValue(Data[i+1], context))
+				ppSorts.push_back(std::move(pSort));
 		}
-		// Count real entries, move them to start of list
-		int32_t iSize = 0;
-		for (i = 0; i < Data.GetSize() - 1; i++)
-			if (ppSorts[i])
-				if (iSize++ != i)
-					ppSorts[iSize-1] = ppSorts[i];
 		// Create
-		return new C4SortObjectMultiple(iSize, ppSorts);
+		return std::make_unique<C4SortObjectMultiple>(std::move(ppSorts));
 	}
 
 	case C4SO_Distance:
@@ -906,20 +866,20 @@ C4SortObject *C4SortObject::CreateByValue(int32_t iType, const C4ValueArray &Dat
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return new C4SortObjectDistance(x, y);
+		return std::make_unique<C4SortObjectDistance>(x, y);
 	}
 
 	case C4SO_Random:
-		return new C4SortObjectRandom();
+		return std::make_unique<C4SortObjectRandom>();
 
 	case C4SO_Speed:
-		return new C4SortObjectSpeed();
+		return std::make_unique<C4SortObjectSpeed>();
 
 	case C4SO_Mass:
-		return new C4SortObjectMass();
+		return std::make_unique<C4SortObjectMass>();
 
 	case C4SO_Value:
-		return new C4SortObjectValue();
+		return std::make_unique<C4SortObjectValue>();
 
 	case C4SO_Func:
 	{
@@ -927,7 +887,7 @@ C4SortObject *C4SortObject::CreateByValue(int32_t iType, const C4ValueArray &Dat
 		C4String *pStr = Data[1].getStr();
 		if (!pStr) return nullptr;
 		// Construct
-		C4SortObjectFunc *pSO = new C4SortObjectFunc(pStr);
+		auto pSO = std::make_unique<C4SortObjectFunc>(pStr);
 		// Add parameters
 		for (int i = 2; i < Data.GetSize(); i++)
 			pSO->SetPar(i - 2, Data[i]);
@@ -951,17 +911,12 @@ C4SortObjectByValue::C4SortObjectByValue()
 {
 }
 
-C4SortObjectByValue::~C4SortObjectByValue()
-{
-	delete [] pVals; pVals = nullptr;
-}
-
 bool C4SortObjectByValue::PrepareCache(const C4ValueArray *pObjs)
 {
 	// Clear old cache
-	delete [] pVals; pVals = nullptr; iSize = 0;
+	pVals.clear(); iSize = 0;
 	// Create new cache
-	iSize = pObjs->GetSize(); pVals = new int32_t [iSize];
+	iSize = pObjs->GetSize(); pVals.resize(iSize);
 	for (int32_t i = 0; i < iSize; i++)
 		pVals[i] = CompareGetValue(pObjs->GetItem(i)._getObj());
 	// Okay
@@ -980,14 +935,9 @@ int32_t C4SortObjectByValue::Compare(C4Object *pObj1, C4Object *pObj2)
 
 int32_t C4SortObjectByValue::CompareCache(int32_t iObj1, int32_t iObj2, C4Object *pObj1, C4Object *pObj2)
 {
-	assert(pVals); assert(iObj1 >= 0 && iObj1 < iSize); assert(iObj2 >= 0 && iObj2 < iSize);
+	assert(!pVals.empty()); assert(iObj1 >= 0 && iObj1 < iSize); assert(iObj2 >= 0 && iObj2 < iSize);
 	// Might overflow for large values...!
 	return pVals[iObj2] - pVals[iObj1];
-}
-
-C4SortObjectReverse::~C4SortObjectReverse()
-{
-	delete pSort;
 }
 
 int32_t C4SortObjectReverse::Compare(C4Object *pObj1, C4Object *pObj2)
@@ -1003,12 +953,6 @@ bool C4SortObjectReverse::PrepareCache(const C4ValueArray *pObjs)
 int32_t C4SortObjectReverse::CompareCache(int32_t iObj1, int32_t iObj2, C4Object *pObj1, C4Object *pObj2)
 {
 	return pSort->CompareCache(iObj2, iObj1, pObj2, pObj1);
-}
-
-C4SortObjectMultiple::~C4SortObjectMultiple()
-{
-	for (int32_t i=0; i<iCnt; ++i) delete ppSorts[i];
-	if (fFreeArray) delete [] ppSorts;
 }
 
 int32_t C4SortObjectMultiple::Compare(C4Object *pObj1, C4Object *pObj2)

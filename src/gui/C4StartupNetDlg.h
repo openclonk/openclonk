@@ -59,8 +59,8 @@ private:
 	C4StartupNetDlg *pNetDlg;
 	C4GUI::ListBox *pList;
 	std::string sRefClientAddress;    // set during reference retrieval: reference server address
-	C4Network2RefClient *pRefClient; // set during reference retrieval: reference request client
-	C4Network2Reference *pRef;       // set for retrieved references
+	std::unique_ptr<C4Network2RefClient> pRefClient; // set during reference retrieval: reference request client
+	std::unique_ptr<C4Network2Reference> pRef;       // set for retrieved references
 	
 	bool fError;                     // if set, the label was changed to an error message and no more updates are done
 	std::string sError;
@@ -87,7 +87,7 @@ private:
 	static const char *GetQueryTypeName(QueryType eQueryType); // name of QueryType values
 	void SetError(const char *szErrorText, TimeoutType eTimeout);      // change secondary label to error label, mark error and set a removal timer
 	void SetTimeout(TimeoutType eTimeout);
-	C4StartupNetListEntry *AddReference(C4Network2Reference *pAddRef, C4GUI::Element *pInsertBefore); // add a reference list item to the same list
+	C4StartupNetListEntry *AddReference(std::unique_ptr<C4Network2Reference> pAddRef, C4GUI::Element *pInsertBefore); // add a reference list item to the same list
 	void InvalidateStatusIcons() { iInfoIconCount=0; } // schedule all current status icons for removal when UpdateText is called next
 	void AddStatusIcon(C4GUI::Icons eIcon, const char *szToolTip); // add a status icon with the specified tooltip
 
@@ -104,7 +104,7 @@ protected:
 public:
 	void ClearRef();    // del any ref/refclient/error data
 	void SetRefQuery(const char *szAddress, QueryType eQueryType); // start loading references fromt he specified address
-	void SetReference(C4Network2Reference *pNewRef); // replace the reference
+	void SetReference(std::unique_ptr<C4Network2Reference> pNewRef); // replace the reference
 
 	bool Execute(); // update stuff - if false is returned, the item is to be removed
 	bool OnReference(); // like Execute(), but only called if some reference was received
@@ -113,8 +113,8 @@ public:
 
 	const char *GetError() { return (fError && !sError.empty()) ? sError.c_str() : nullptr; } // return error message, if any is set
 
-	C4Network2Reference *GrabReference(); // grab the reference so it won't be deleted when this item is removed
-	C4Network2Reference *GetReference() const { return pRef; } // have a look at the reference
+	std::unique_ptr<C4Network2Reference> GrabReference(); // grab the reference so it won't be deleted when this item is removed
+	C4Network2Reference *GetReference() const { return pRef.get(); } // have a look at the reference
 	bool IsSameHost(const C4Network2Reference *pRef2); // check whether the reference was created by the same host as this one
 	bool IsSameAddress(const C4Network2Reference *pRef2); // check whether there is at least one matching address (address and port)
 	bool IsSameRefQueryAddress(const char *szJoinAddress); // check whether reference query was created with same host address
@@ -134,7 +134,7 @@ private:
 	enum DlgMode { SNDM_GameList=0, SNDM_Chat=1 };
 	C4GUI::Tabular *pMainTabular;   // main tabular control: Contains game selection list and chat control
 	C4GUI::ListBox *pGameSelList;        // game selection listbox
-	C4KeyBinding *pKeyRefresh, *pKeyBack, *pKeyForward;
+	std::unique_ptr<C4KeyBinding> pKeyRefresh, pKeyBack, pKeyForward;
 	C4GUI::CallbackButton<C4StartupNetDlg, C4GUI::IconButton> *btnGameList , *btnChat; // left side buttons
 	C4GUI::CallbackButton<C4StartupNetDlg, C4GUI::IconButton> *btnInternet, *btnRecord; // right side buttons
 #ifdef WITH_AUTOMATIC_UPDATE
