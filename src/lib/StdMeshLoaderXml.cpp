@@ -19,85 +19,89 @@
 #include "C4Include.h"
 #include "lib/StdMesh.h"
 #include "lib/StdMeshLoader.h"
-#include <tinyxml.h>
+#include <tinyxml2.h>
+
+using tinyxml2::XMLElement;
 
 // Helper class to load things from an XML file with error checking
 class StdMeshLoader::StdMeshXML
 {
 public:
-	StdMeshXML(const char* filename, const char* xml_data);
+	StdMeshXML(const char* filename, const char* xml_data, size_t size);
 
-	const char* RequireStrAttribute(TiXmlElement* element, const char* attribute) const;
-	int RequireIntAttribute(TiXmlElement* element, const char* attribute) const;
-	float RequireFloatAttribute(TiXmlElement* element, const char* attribute) const;
+	const char* RequireStrAttribute(XMLElement* element, const char* attribute) const;
+	int RequireIntAttribute(XMLElement* element, const char* attribute) const;
+	float RequireFloatAttribute(XMLElement* element, const char* attribute) const;
 
-	TiXmlElement* RequireFirstChild(TiXmlElement* element, const char* child);
+	XMLElement* RequireFirstChild(XMLElement* element, const char* child);
 
-	void LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* boneassignments_elem);
-	void LoadBoneAssignments(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* boneassignments_elem);
+	void LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, XMLElement* boneassignments_elem);
+	void LoadBoneAssignments(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, XMLElement* boneassignments_elem);
 
-	void Error(std::string_view message, TiXmlElement* element) const;
+	void Error(std::string_view message, XMLElement* element) const;
 	void Error(std::string_view message, int row) const;
 
 private:
-	TiXmlDocument Document;
+	tinyxml2::XMLDocument Document;
 	std::string FileName;
 };
 
-StdMeshLoader::StdMeshXML::StdMeshXML(const char* filename, const char* xml_data):
+StdMeshLoader::StdMeshXML::StdMeshXML(const char* filename, const char* xml_data, size_t size):
 		FileName(filename)
 {
-	Document.Parse(xml_data);
+	Document.Parse(xml_data, size);
 	if (Document.Error())
-		Error(std::string(Document.ErrorDesc()), Document.ErrorRow());
+		Error(std::string(Document.ErrorStr()), Document.ErrorLineNum());
 }
 
-const char* StdMeshLoader::StdMeshXML::RequireStrAttribute(TiXmlElement* element, const char* attribute) const
+const char* StdMeshLoader::StdMeshXML::RequireStrAttribute(XMLElement* element, const char* attribute) const
 {
 	const char* value = element->Attribute(attribute);
-	if (!value) Error(FormatString("Element '%s' does not have attribute '%s'", element->Value(), attribute), element);
+	if (!value) Error(FormatString("Element '%s' does not have attribute '%s'", element->Name(), attribute), element);
 	return value;
 }
 
-int StdMeshLoader::StdMeshXML::RequireIntAttribute(TiXmlElement* element, const char* attribute) const
+int StdMeshLoader::StdMeshXML::RequireIntAttribute(XMLElement* element, const char* attribute) const
 {
 	int retval;
-	if (element->QueryIntAttribute(attribute, &retval) != TIXML_SUCCESS)
-		Error(FormatString("Element '%s' does not have integer attribute '%s'", element->Value(), attribute), element);
+	if (element->QueryIntAttribute(attribute, &retval) != tinyxml2::XML_SUCCESS)
+		Error(FormatString("Element '%s' does not have integer attribute '%s'", element->Name(), attribute), element);
 	return retval;
 }
 
-float StdMeshLoader::StdMeshXML::RequireFloatAttribute(TiXmlElement* element, const char* attribute) const
+float StdMeshLoader::StdMeshXML::RequireFloatAttribute(XMLElement* element, const char* attribute) const
 {
 	float retval = 0;
-	if (element->QueryFloatAttribute(attribute, &retval) != TIXML_SUCCESS)
-		Error(FormatString("Element '%s' does not have floating point attribute '%s'", element->Value(), attribute), element);
+	if (element->QueryFloatAttribute(attribute, &retval) != tinyxml2::XML_SUCCESS)
+		Error(FormatString("Element '%s' does not have floating point attribute '%s'", element->Name(), attribute), element);
 	return retval;
 }
 
-TiXmlElement* StdMeshLoader::StdMeshXML::RequireFirstChild(TiXmlElement* element, const char* child)
+XMLElement* StdMeshLoader::StdMeshXML::RequireFirstChild(XMLElement* element, const char* child)
 {
-	TiXmlElement* retval;
+	XMLElement* retval;
 
 	if (element)
 	{
 		retval = element->FirstChildElement(child);
 		if (!retval)
-			Error(FormatString("Element '%s' does not contain '%s' child", element->Value(), child), element);
+			Error(FormatString("Element '%s' does not contain '%s' child", element->Name(), child), element);
 	}
 	else
 	{
 		retval = Document.RootElement();
-		if (strcmp(retval->Value(), child) != 0)
+		if (!retval)
+			Error(FormatString("Root element '%s' is missing", child), 1);
+		if (strcmp(retval->Name(), child) != 0)
 			Error(FormatString("Root element is not '%s'", child), retval);
 	}
 
 	return retval;
 }
 
-void StdMeshLoader::StdMeshXML::Error(std::string_view message, TiXmlElement* element) const
+void StdMeshLoader::StdMeshXML::Error(std::string_view message, XMLElement* element) const
 {
-	Error(message, element->Row());
+	Error(message, element->GetLineNum());
 }
 
 void StdMeshLoader::StdMeshXML::Error(std::string_view message, int row) const
@@ -105,7 +109,7 @@ void StdMeshLoader::StdMeshXML::Error(std::string_view message, int row) const
 	throw StdMeshLoader::LoaderException(FormatString("%s:%u: %.*s", FileName.c_str(), row, static_cast<int>(message.size()), message.data()).c_str());
 }
 
-void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* geometry_elem)
+void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, XMLElement* geometry_elem)
 {
 	// Check whether mesh has any vertices so far -- we need this later for
 	// initialization of bounding box and bounding sphere.
@@ -124,7 +128,7 @@ void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMe
 
 	// Individual vertex attributes can be split up in multiple vertex buffers
 	unsigned int loaded_attributes = 0;
-	for(TiXmlElement* buffer_elem = geometry_elem->FirstChildElement("vertexbuffer"); buffer_elem != nullptr; buffer_elem = buffer_elem->NextSiblingElement("vertexbuffer"))
+	for(XMLElement* buffer_elem = geometry_elem->FirstChildElement("vertexbuffer"); buffer_elem != nullptr; buffer_elem = buffer_elem->NextSiblingElement("vertexbuffer"))
 	{
 		unsigned int attributes = 0;
 		if(buffer_elem->Attribute("positions")) attributes |= POSITIONS;
@@ -132,12 +136,12 @@ void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMe
 		if(buffer_elem->Attribute("texture_coords")) attributes |= TEXCOORDS;
 
 		unsigned int i;
-		TiXmlElement* vertex_elem;
+		XMLElement* vertex_elem;
 		for (vertex_elem = buffer_elem->FirstChildElement("vertex"), i = 0; vertex_elem != nullptr && i < vertices.size(); vertex_elem = vertex_elem->NextSiblingElement("vertex"), ++i)
 		{
 			if(attributes & POSITIONS)
 			{
-				TiXmlElement* position_elem = RequireFirstChild(vertex_elem, "position");
+				XMLElement* position_elem = RequireFirstChild(vertex_elem, "position");
 
 				vertices[i].x = RequireFloatAttribute(position_elem, "x");
 				vertices[i].y = RequireFloatAttribute(position_elem, "y");
@@ -146,7 +150,7 @@ void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMe
 
 			if(attributes & NORMALS)
 			{
-				TiXmlElement* normal_elem = RequireFirstChild(vertex_elem, "normal");
+				XMLElement* normal_elem = RequireFirstChild(vertex_elem, "normal");
 
 				vertices[i].nx = RequireFloatAttribute(normal_elem, "x");
 				vertices[i].ny = RequireFloatAttribute(normal_elem, "y");
@@ -157,7 +161,7 @@ void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMe
 			{
 				// FIXME: The Ogre format supports denoting multiple texture coordinates, but the rendering code only supports one
 				// currently only the first set is read, any additional ones are ignored
-				TiXmlElement* texcoord_elem = RequireFirstChild(vertex_elem, "texcoord");
+				XMLElement* texcoord_elem = RequireFirstChild(vertex_elem, "texcoord");
 				vertices[i].u = RequireFloatAttribute(texcoord_elem, "u");
 				vertices[i].v = RequireFloatAttribute(texcoord_elem, "v");
 			}
@@ -206,9 +210,9 @@ void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMe
 		Error(FormatString("Not all required vertex attributes (positions, normals, texcoords) present in mesh geometry"), geometry_elem);
 }
 
-void StdMeshLoader::StdMeshXML::LoadBoneAssignments(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* boneassignments_elem)
+void StdMeshLoader::StdMeshXML::LoadBoneAssignments(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, XMLElement* boneassignments_elem)
 {
-	for (TiXmlElement* vertexboneassignment_elem = boneassignments_elem->FirstChildElement("vertexboneassignment"); vertexboneassignment_elem != nullptr; vertexboneassignment_elem = vertexboneassignment_elem->NextSiblingElement("vertexboneassignment"))
+	for (XMLElement* vertexboneassignment_elem = boneassignments_elem->FirstChildElement("vertexboneassignment"); vertexboneassignment_elem != nullptr; vertexboneassignment_elem = vertexboneassignment_elem->NextSiblingElement("vertexboneassignment"))
 	{
 		int BoneID = RequireIntAttribute(vertexboneassignment_elem, "boneindex");
 		int VertexIndex = RequireIntAttribute(vertexboneassignment_elem, "vertexindex");
@@ -260,21 +264,21 @@ void StdMeshLoader::StdMeshXML::LoadBoneAssignments(StdMesh& mesh, std::vector<S
 
 StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const StdMeshMatManager& manager, StdMeshSkeletonLoader& skel_loader, const char* filename)
 {
-	StdMeshXML xml(filename ? filename : "<unknown>", xml_data);
+	StdMeshXML xml(filename ? filename : "<unknown>", xml_data, size);
 
 	std::unique_ptr<StdMesh> mesh(new StdMesh);
 
-	TiXmlElement* mesh_elem = xml.RequireFirstChild(nullptr, "mesh");
+	XMLElement* mesh_elem = xml.RequireFirstChild(nullptr, "mesh");
 
 	// Load shared geometry, if any
-	TiXmlElement* sharedgeometry_elem = mesh_elem->FirstChildElement("sharedgeometry");
+	XMLElement* sharedgeometry_elem = mesh_elem->FirstChildElement("sharedgeometry");
 	if(sharedgeometry_elem != nullptr)
 		xml.LoadGeometry(*mesh, mesh->SharedVertices, sharedgeometry_elem);
 
-	TiXmlElement* submeshes_elem = xml.RequireFirstChild(mesh_elem, "submeshes");
+	XMLElement* submeshes_elem = xml.RequireFirstChild(mesh_elem, "submeshes");
 
-	TiXmlElement* submesh_elem_base = xml.RequireFirstChild(submeshes_elem, "submesh");
-	for (TiXmlElement* submesh_elem = submesh_elem_base; submesh_elem != nullptr; submesh_elem = submesh_elem->NextSiblingElement("submesh"))
+	XMLElement* submesh_elem_base = xml.RequireFirstChild(submeshes_elem, "submesh");
+	for (XMLElement* submesh_elem = submesh_elem_base; submesh_elem != nullptr; submesh_elem = submesh_elem->NextSiblingElement("submesh"))
 	{
 		mesh->SubMeshes.push_back(StdSubMesh());
 		StdSubMesh& submesh = mesh->SubMeshes.back();
@@ -288,7 +292,7 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		const std::vector<StdMesh::Vertex>* vertices;
 		if(!usesharedvertices || strcmp(usesharedvertices, "true") != 0)
 		{
-			TiXmlElement* geometry_elem = xml.RequireFirstChild(submesh_elem, "geometry");
+			XMLElement* geometry_elem = xml.RequireFirstChild(submesh_elem, "geometry");
 			xml.LoadGeometry(*mesh, submesh.Vertices, geometry_elem);
 			vertices = &submesh.Vertices;
 		}
@@ -299,12 +303,12 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 			vertices = &mesh->SharedVertices;
 		}
 
-		TiXmlElement* faces_elem = xml.RequireFirstChild(submesh_elem, "faces");
+		XMLElement* faces_elem = xml.RequireFirstChild(submesh_elem, "faces");
 		int FaceCount = xml.RequireIntAttribute(faces_elem, "count");
 		submesh.Faces.resize(FaceCount);
 
 		unsigned int i = 0;
-		for (TiXmlElement* face_elem = faces_elem->FirstChildElement("face"); face_elem != nullptr && i < submesh.Faces.size(); face_elem = face_elem->NextSiblingElement("face"), ++i)
+		for (XMLElement* face_elem = faces_elem->FirstChildElement("face"); face_elem != nullptr && i < submesh.Faces.size(); face_elem = face_elem->NextSiblingElement("face"), ++i)
 		{
 			int v[3];
 
@@ -327,7 +331,7 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		xml.Error(std::string("Bounding box is empty"), mesh_elem);
 
 	// Read skeleton, if any
-	TiXmlElement* skeletonlink_elem = mesh_elem->FirstChildElement("skeletonlink");
+	XMLElement* skeletonlink_elem = mesh_elem->FirstChildElement("skeletonlink");
 	if (skeletonlink_elem)
 	{
 		const char* name = xml.RequireStrAttribute(skeletonlink_elem, "name");
@@ -342,18 +346,18 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		// Vertex<->Bone assignments for shared geometry
 		if (sharedgeometry_elem)
 		{
-			TiXmlElement* boneassignments_elem = xml.RequireFirstChild(mesh_elem, "boneassignments");
+			XMLElement* boneassignments_elem = xml.RequireFirstChild(mesh_elem, "boneassignments");
 			xml.LoadBoneAssignments(*mesh, mesh->SharedVertices, boneassignments_elem);
 		}
 
 		// Vertex<->Bone assignments for all vertices (need to go through SubMeshes again...)
 		unsigned int submesh_index = 0;
-		for (TiXmlElement* submesh_elem = submesh_elem_base; submesh_elem != nullptr; submesh_elem = submesh_elem->NextSiblingElement("submesh"), ++submesh_index)
+		for (XMLElement* submesh_elem = submesh_elem_base; submesh_elem != nullptr; submesh_elem = submesh_elem->NextSiblingElement("submesh"), ++submesh_index)
 		{
 			StdSubMesh& submesh = mesh->SubMeshes[submesh_index];
 			if (!submesh.Vertices.empty())
 			{
-				TiXmlElement* boneassignments_elem = xml.RequireFirstChild(submesh_elem, "boneassignments");
+				XMLElement* boneassignments_elem = xml.RequireFirstChild(submesh_elem, "boneassignments");
 				xml.LoadBoneAssignments(*mesh, submesh.Vertices, boneassignments_elem);
 			}
 		}
@@ -363,14 +367,14 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		// Mesh has no skeleton
 		// Bone assignements do not make sense then, as the
 		// actual bones are defined in the skeleton file.
-		for (TiXmlElement* submesh_elem = submesh_elem_base; submesh_elem != nullptr; submesh_elem = submesh_elem->NextSiblingElement("submesh"))
+		for (XMLElement* submesh_elem = submesh_elem_base; submesh_elem != nullptr; submesh_elem = submesh_elem->NextSiblingElement("submesh"))
 		{
-			TiXmlElement* boneassignments_elem = submesh_elem->FirstChildElement("boneassignments");
+			XMLElement* boneassignments_elem = submesh_elem->FirstChildElement("boneassignments");
 			if (boneassignments_elem)
 				xml.Error(std::string("Mesh has bone assignments, but no skeleton"), boneassignments_elem);
 		}
 
-		TiXmlElement* boneassignments_elem = mesh_elem->FirstChildElement("boneassignments");
+		XMLElement* boneassignments_elem = mesh_elem->FirstChildElement("boneassignments");
 		if (boneassignments_elem)
 			xml.Error(std::string("Mesh has bone assignments, but no skeleton"), boneassignments_elem);
 	}
@@ -385,16 +389,16 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 		throw Ogre::InsufficientData(FormatString("Failed to load '%s/%s'", groupname, filename).c_str());
 	}
 
-	std::shared_ptr<StdMeshLoader::StdMeshXML> skeleton(new StdMeshLoader::StdMeshXML(filename, sourcefile));
+	std::shared_ptr<StdMeshLoader::StdMeshXML> skeleton(new StdMeshLoader::StdMeshXML(filename, sourcefile, size));
 
-	TiXmlElement* skeleton_elem = skeleton->RequireFirstChild(nullptr, "skeleton");
-	TiXmlElement* bones_elem = skeleton->RequireFirstChild(skeleton_elem, "bones");
+	XMLElement* skeleton_elem = skeleton->RequireFirstChild(nullptr, "skeleton");
+	XMLElement* bones_elem = skeleton->RequireFirstChild(skeleton_elem, "bones");
 
 	// Read bones. Don't insert into Master bone table yet, as the master bone
 	// table is sorted hierarchically, and we will read the hierarchy only
 	// afterwards.
 	std::vector<std::unique_ptr<StdMeshBone>> bones;
-	for (TiXmlElement* bone_elem = bones_elem->FirstChildElement("bone"); bone_elem != nullptr; bone_elem = bone_elem->NextSiblingElement("bone"))
+	for (XMLElement* bone_elem = bones_elem->FirstChildElement("bone"); bone_elem != nullptr; bone_elem = bone_elem->NextSiblingElement("bone"))
 	{
 		bones.push_back(std::make_unique<StdMeshBone>());
 		StdMeshBone* bone = bones.back().get();
@@ -406,9 +410,9 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 		bone->Parent = nullptr;
 		// Index of bone will be set when building Master Bone Table later
 
-		TiXmlElement* position_elem = skeleton->RequireFirstChild(bone_elem, "position");
-		TiXmlElement* rotation_elem = skeleton->RequireFirstChild(bone_elem, "rotation");
-		TiXmlElement* axis_elem = skeleton->RequireFirstChild(rotation_elem, "axis");
+		XMLElement* position_elem = skeleton->RequireFirstChild(bone_elem, "position");
+		XMLElement* rotation_elem = skeleton->RequireFirstChild(bone_elem, "rotation");
+		XMLElement* axis_elem = skeleton->RequireFirstChild(rotation_elem, "axis");
 
 		StdMeshVector d, r;
 		d.x = skeleton->RequireFloatAttribute(position_elem, "x");
@@ -428,8 +432,8 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 	}
 
 	// Bone hierarchy
-	TiXmlElement* bonehierarchy_elem = skeleton->RequireFirstChild(skeleton_elem, "bonehierarchy");
-	for (TiXmlElement* boneparent_elem = bonehierarchy_elem->FirstChildElement("boneparent"); boneparent_elem != nullptr; boneparent_elem = boneparent_elem->NextSiblingElement("boneparent"))
+	XMLElement* bonehierarchy_elem = skeleton->RequireFirstChild(skeleton_elem, "bonehierarchy");
+	for (XMLElement* boneparent_elem = bonehierarchy_elem->FirstChildElement("boneparent"); boneparent_elem != nullptr; boneparent_elem = boneparent_elem->NextSiblingElement("boneparent"))
 	{
 		const char* child_name = skeleton->RequireStrAttribute(boneparent_elem, "bone");
 		const char* parent_name = skeleton->RequireStrAttribute(boneparent_elem, "parent");
@@ -464,10 +468,10 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 	bones.clear();
 
 	// Load Animations
-	TiXmlElement* animations_elem = skeleton_elem->FirstChildElement("animations");
+	XMLElement* animations_elem = skeleton_elem->FirstChildElement("animations");
 	if (animations_elem)
 	{
-		for (TiXmlElement* animation_elem = animations_elem->FirstChildElement("animation"); animation_elem != nullptr; animation_elem = animation_elem->NextSiblingElement("animation"))
+		for (XMLElement* animation_elem = animations_elem->FirstChildElement("animation"); animation_elem != nullptr; animation_elem = animation_elem->NextSiblingElement("animation"))
 		{
 			std::string name(skeleton->RequireStrAttribute(animation_elem, "name"));
 			if (Skeleton->Animations.find(name) != Skeleton->Animations.end())
@@ -479,8 +483,8 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 			animation.Tracks.resize(Skeleton->GetNumBones());
 			animation.OriginSkeleton = &(*Skeleton);
 
-			TiXmlElement* tracks_elem = skeleton->RequireFirstChild(animation_elem, "tracks");
-			for (TiXmlElement* track_elem = tracks_elem->FirstChildElement("track"); track_elem != nullptr; track_elem = track_elem->NextSiblingElement("track"))
+			XMLElement* tracks_elem = skeleton->RequireFirstChild(animation_elem, "tracks");
+			for (XMLElement* track_elem = tracks_elem->FirstChildElement("track"); track_elem != nullptr; track_elem = track_elem->NextSiblingElement("track"))
 			{
 				const char* bone_name = skeleton->RequireStrAttribute(track_elem, "bone");
 				StdMeshBone* bone = nullptr;
@@ -494,15 +498,15 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 				animation.Tracks[bone->Index] = std::make_unique<StdMeshTrack>();
 				StdMeshTrack* track = animation.Tracks[bone->Index].get();
 
-				TiXmlElement* keyframes_elem = skeleton->RequireFirstChild(track_elem, "keyframes");
-				for (TiXmlElement* keyframe_elem = keyframes_elem->FirstChildElement("keyframe"); keyframe_elem != nullptr; keyframe_elem = keyframe_elem->NextSiblingElement("keyframe"))
+				XMLElement* keyframes_elem = skeleton->RequireFirstChild(track_elem, "keyframes");
+				for (XMLElement* keyframe_elem = keyframes_elem->FirstChildElement("keyframe"); keyframe_elem != nullptr; keyframe_elem = keyframe_elem->NextSiblingElement("keyframe"))
 				{
 					float time = skeleton->RequireFloatAttribute(keyframe_elem, "time");
 					StdMeshKeyFrame& frame = track->Frames[time];
 
-					TiXmlElement* translate_elem = keyframe_elem->FirstChildElement("translate");
-					TiXmlElement* rotate_elem = keyframe_elem->FirstChildElement("rotate");
-					TiXmlElement* scale_elem = keyframe_elem->FirstChildElement("scale");
+					XMLElement* translate_elem = keyframe_elem->FirstChildElement("translate");
+					XMLElement* rotate_elem = keyframe_elem->FirstChildElement("rotate");
+					XMLElement* scale_elem = keyframe_elem->FirstChildElement("scale");
 
 					StdMeshVector d, s, r;
 					d.x = d.y = d.z = 0.0f;
@@ -519,7 +523,7 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 
 					if (rotate_elem)
 					{
-						TiXmlElement* axis_elem = skeleton->RequireFirstChild(rotate_elem, "axis");
+						XMLElement* axis_elem = skeleton->RequireFirstChild(rotate_elem, "axis");
 						angle = skeleton->RequireFloatAttribute(rotate_elem, "angle");
 						r.x = skeleton->RequireFloatAttribute(axis_elem, "x");
 						r.y = skeleton->RequireFloatAttribute(axis_elem, "y");

@@ -25,8 +25,7 @@
 #include <functional>
 #include <tuple>
 
-class TiXmlElement;
-class TiXmlNode;
+namespace tinyxml2 { class XMLElement; }
 class C4StartupModsDlg;
 class C4StartupModsListEntry;
 class C4HTTPClient;
@@ -61,11 +60,11 @@ struct ModXMLData
 	Source source{ Source::Unknown };
 	bool requiresUpdate() const { return source != Source::DetailView; }
 
-	ModXMLData(const TiXmlElement *xml, Source source = Source::Unknown);
+	ModXMLData(const tinyxml2::XMLElement *xml, Source source = Source::Unknown);
 	~ModXMLData();
 
-	// Used to write the element to a file in case the mod gets installed.
-	std::unique_ptr<TiXmlNode> originalXMLElement;
+	// The element as XML text, written to a file in case the mod gets installed.
+	std::string originalXML;
 };
 
 class C4StartupModsLocalModDiscovery : public StdThread
@@ -205,7 +204,7 @@ private:
 		size_t totalBytes{ 0 };
 		std::unique_ptr<C4HTTPClient> postClient;
 		std::string errorMessage;
-		std::unique_ptr<TiXmlNode> originalXMLNode;
+		std::string originalXML;
 	};
 private:
 	std::vector<std::unique_ptr<ModInfo>> items;
@@ -285,7 +284,7 @@ protected:
 	virtual int32_t GetListItemTopSpacing() { return 10; }
 	virtual void DrawElement(C4TargetFacet &cgo);
 public:
-	void FromXML(const TiXmlElement *xml, ModXMLData::Source source, std::string fallbackID="", std::string fallbackName="");
+	void FromXML(const tinyxml2::XMLElement *xml, ModXMLData::Source source, std::string fallbackID="", std::string fallbackName="");
 	const ModXMLData &GetModXMLData() const { assert(modXMLData); return *modXMLData.get(); }
 	void Clear();    // del any ref/refclient/error data
 
@@ -300,7 +299,6 @@ public:
 	void OnError(std::string message);
 	void ShowPageInfo(int page, int totalPages, int totalResults);
 	
-	const TiXmlNode *GetXMLNode() const { return GetModXMLData().originalXMLElement.get(); }
 	std::string GetTitle() const { return GetModXMLData().title; }
 	const std::vector<ModXMLData::FileInfo> & GetFileInfos() const { return GetModXMLData().files; }
 	std::string GetID() const { return GetModXMLData().id; }
@@ -377,15 +375,15 @@ private:
 	void UpdateList(bool fGotReference = false, bool onlyWithLocalFiles = false);
 	// When loading from local files, we must pass a fallback ID in case the XML is corrupted.
 	// Otherwise, it wouldn't be possible to even delete installed mods without a valid XML file.
-	struct TiXmlElementLoaderInfo
+	struct XMLElementLoaderInfo
 	{
-		TiXmlElementLoaderInfo(const TiXmlElement* element, std::string id="", std::string name="") :
+		XMLElementLoaderInfo(const tinyxml2::XMLElement* element, std::string id="", std::string name="") :
 			element(element), id(id), name(name) {}
-		const TiXmlElement* element;
-		const TiXmlElement* operator->() const { return element; }
+		const tinyxml2::XMLElement* element;
+		const tinyxml2::XMLElement* operator->() const { return element; }
 		std::string id, name;
 	};
-	void AddToList(std::vector<TiXmlElementLoaderInfo> elements, ModXMLData::Source source);
+	void AddToList(std::vector<XMLElementLoaderInfo> elements, ModXMLData::Source source);
 	void UpdateSelection();
 	void CheckRemoveMod();
 	void OnConfirmRemoveMod(C4GUI::Element *element);

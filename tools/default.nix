@@ -26,7 +26,7 @@ pkgs.stdenv.mkDerivation {
     libpng
     freetype
     glew
-    tinyxml
+    tinyxml-2
     openal
     libepoxy
     curl

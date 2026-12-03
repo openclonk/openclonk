@@ -27,14 +27,19 @@
 #include "graphics/C4Draw.h"
 #include "network/C4HTTP.h"
 
-#include <tinyxml.h>
+#include <tinyxml2.h>
 
 #include <fstream>
 #include <sstream>
 #include <regex>
 
+using tinyxml2::XMLElement;
+
+// TinyXML, which this code used before, collapsed whitespace in text by default
+static constexpr tinyxml2::Whitespace WhitespaceMode = tinyxml2::COLLAPSE_WHITESPACE;
+
 // Used to parse values of subelements from an XML element.
-std::string getSafeStringValue(const TiXmlElement *xml, const char *childName, std::string fallback = "", bool isAttribute = false)
+std::string getSafeStringValue(const XMLElement *xml, const char *childName, std::string fallback = "", bool isAttribute = false)
 {
 	if (xml == nullptr) return fallback;
 	if (isAttribute)
@@ -44,7 +49,7 @@ std::string getSafeStringValue(const TiXmlElement *xml, const char *childName, s
 			return fallback;
 		return{ value };
 	}
-	const TiXmlElement *child = xml->FirstChildElement(childName);
+	const XMLElement *child = xml->FirstChildElement(childName);
 	if (child == nullptr) return fallback;
 	const char *nodeText = child->GetText();
 	if (nodeText == nullptr) return fallback;
@@ -53,7 +58,7 @@ std::string getSafeStringValue(const TiXmlElement *xml, const char *childName, s
 	return fallback;
 };
 
-ModXMLData::ModXMLData(const TiXmlElement *xml, Source source)
+ModXMLData::ModXMLData(const XMLElement *xml, Source source)
 {
 
 	// Remember whether the loaded the element from a local file / overview, because we
@@ -65,8 +70,10 @@ ModXMLData::ModXMLData(const TiXmlElement *xml, Source source)
 		metadataMissing = true;
 		return;
 	}
-	// Remember the XML element in case we need to pretty-print it later.
-	originalXMLElement.reset(xml->Clone());
+	// Remember the XML element in case we need to write it to a file later.
+	tinyxml2::XMLPrinter printer;
+	xml->Accept(&printer);
+	originalXML = printer.CStr();
 	id = getSafeStringValue(xml, "id", "");
 	title = getSafeStringValue(xml, "title", "");
 	assert(IsValidUtf8(title.c_str()));
@@ -108,31 +115,29 @@ ModXMLData::ModXMLData(const TiXmlElement *xml, Source source)
 	assert(IsValidUtf8(description.c_str()));
 	// Additional meta-information.
 
-	const TiXmlElement* dependencies_node = xml->FirstChildElement("dependencies");
+	const XMLElement* dependencies_node = xml->FirstChildElement("dependencies");
 	if (dependencies_node != nullptr)
-		for (const TiXmlElement *node = dependencies_node->FirstChildElement("item"); node != nullptr; node = node->NextSiblingElement("item"))
+		for (const XMLElement *node = dependencies_node->FirstChildElement("item"); node != nullptr; node = node->NextSiblingElement("item"))
 		{
 			const char *depID = node->GetText();
 			if (depID != nullptr)
 				dependencies.push_back(depID);
 		}
 
-	const TiXmlElement* tags_node = xml->FirstChildElement("tags");
+	const XMLElement* tags_node = xml->FirstChildElement("tags");
 	if (tags_node != nullptr)
-		for (const TiXmlElement *node = tags_node->FirstChildElement("item"); node != nullptr; node = node->NextSiblingElement("item"))
+		for (const XMLElement *node = tags_node->FirstChildElement("item"); node != nullptr; node = node->NextSiblingElement("item"))
 		{
-			const std::string tag = node->GetText();
-			if (!tag.empty())
+			// An empty <item/> has no text
+			const char *tag = node->GetText();
+			if (tag != nullptr && *tag != '\0')
 				tags.push_back(tag);
 		}
 
-	const TiXmlElement* files_node = xml->FirstChildElement("files");
+	const XMLElement* files_node = xml->FirstChildElement("files");
 	if (files_node != nullptr)
-		for (const TiXmlElement *filenode = files_node->FirstChildElement("item"); filenode != nullptr; filenode = filenode->NextSiblingElement("item"))
+		for (const XMLElement *filenode = files_node->FirstChildElement("item"); filenode != nullptr; filenode = filenode->NextSiblingElement("item"))
 		{
-			// We guarantee that we do not modify the handle below, thus the const_cast is safe.
-			const TiXmlHandle nodeHandle(const_cast<TiXmlNode*> (static_cast<const TiXmlNode*> (filenode)));
-
 			const std::string handle = getSafeStringValue(filenode, "id", "");
 			const std::string name = getSafeStringValue(filenode, "filename", "");
 			const std::string lengthString = getSafeStringValue(filenode, "length", "");
@@ -216,7 +221,7 @@ C4StartupModsListEntry::~C4StartupModsListEntry()
 	Clear();
 }
 
-void C4StartupModsListEntry::FromXML(const TiXmlElement *xml, ModXMLData::Source source, std::string fallbackID, std::string fallbackName)
+void C4StartupModsListEntry::FromXML(const XMLElement *xml, ModXMLData::Source source, std::string fallbackID, std::string fallbackName)
 {
 	modXMLData = std::make_unique<ModXMLData>(xml, source);
 	if (modXMLData->id.empty()) modXMLData->id = fallbackID;
@@ -616,7 +621,7 @@ void C4StartupModsDownloader::ModInfo::FromXMLData(const ModXMLData &xmlData)
 	name = xmlData.title;
 	slug = xmlData.slug;
 	dependencies = xmlData.dependencies;
-	originalXMLNode.reset(xmlData.originalXMLElement != nullptr ? xmlData.originalXMLElement->Clone() : nullptr);
+	originalXML = xmlData.originalXML;
 	hasOnlyIncompleteInformation = xmlData.requiresUpdate();
 
 	for (const auto & fileInfo : xmlData.files)
@@ -632,7 +637,7 @@ void C4StartupModsDownloader::ModInfo::Clear()
 	files.resize(0);
 	requiredFilenames.clear();
 	downloadedBytes = totalBytes = 0;
-	originalXMLNode.reset();
+	originalXML.clear();
 }
 
 void C4StartupModsDownloader::ModInfo::CancelRequest()
@@ -716,12 +721,12 @@ void C4StartupModsDownloader::ModInfo::CheckProgress()
 			files.pop_back();
 			if (files.empty())
 			{
-				// Write mod metadata to info file - to bad we don't use tinyxml with STL support.
-				FILE *metadata = std::fopen((path + DirectorySeparator + "resource.xml").c_str(), "w");
-				if (metadata != nullptr)
+				// Write mod metadata to info file
+				std::ofstream metadata(path + DirectorySeparator + "resource.xml", std::ios::binary);
+				metadata << originalXML;
+				metadata.close();
+				if (metadata.good())
 				{
-					originalXMLNode->Print(metadata, 0);
-					std::fclose(metadata);
 					successful = true;
 
 					// Now clean up all files that don't belong to this mod.
@@ -874,20 +879,20 @@ void C4StartupModsDownloader::ExecuteMetadataUpdate()
 			return;
 		}
 
-		TiXmlDocument xmlDocument;
+		tinyxml2::XMLDocument xmlDocument(true, WhitespaceMode);
 		xmlDocument.Parse(postMetadataClient->getResultString());
 		std::cout << postMetadataClient->getResultString();
 
-		if (xmlDocument.Error())
+		if (xmlDocument.Error() || xmlDocument.RootElement() == nullptr)
 		{
-			Log(xmlDocument.ErrorDesc());
+			Log(xmlDocument.ErrorStr());
 			CancelRequest();
 			::pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOINSTALL_UPDATEMETADATAFAILED"), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Resource);
 			return;
 		}
 		const char * resourceElementName = "root";
-		const TiXmlElement *root = xmlDocument.RootElement();
-		assert(strcmp(root->Value(), resourceElementName) == 0);
+		const XMLElement *root = xmlDocument.RootElement();
+		assert(strcmp(root->Name(), resourceElementName) == 0);
 
 		// Re-use the parsing from the list entries.
 		ModXMLData modXMLData(root, ModXMLData::Source::DetailView);
@@ -1444,10 +1449,10 @@ void C4StartupModsDlg::ClearList()
 	}
 }
 
-void C4StartupModsDlg::AddToList(std::vector<TiXmlElementLoaderInfo> elements, ModXMLData::Source source)
+void C4StartupModsDlg::AddToList(std::vector<XMLElementLoaderInfo> elements, ModXMLData::Source source)
 {
 	const bool modsDiscoveryFinished = modsDiscovery.IsDiscoveryFinished();
-	for (const auto e : elements)
+	for (const auto &e : elements)
 	{
 		C4StartupModsListEntry *pEntry = new C4StartupModsListEntry(pGameSelList, nullptr, this);
 		pEntry->FromXML(e.element, source, e.id, e.name);
@@ -1488,11 +1493,13 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 		auto lock = std::move(modsDiscovery.Lock());
 		auto installedMods = modsDiscovery.GetAllModInformation();
 
-		std::vector<TiXmlElementLoaderInfo> elements;
+		std::vector<XMLElementLoaderInfo> elements;
+		// The elements point into these documents
+		std::vector<std::unique_ptr<tinyxml2::XMLDocument>> documents;
 		for (const auto & modData: installedMods)
 		{
 			const auto &mod = modData.second;
-			TiXmlElement *metadataXMLElement{ nullptr };
+			const XMLElement *metadataXMLElement{ nullptr };
 
 			// Try to read the metadata file. Show elements without file, though.
 			std::ifstream metadata(mod.path + DirectorySeparator + "resource.xml", std::ifstream::in);
@@ -1501,20 +1508,18 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 				std::stringstream stream;
 				stream << metadata.rdbuf();
 
-				TiXmlDocument xmlDocument;
-				xmlDocument.Parse(stream.str().c_str());
-				if (!xmlDocument.Error())
+				auto xmlDocument = std::make_unique<tinyxml2::XMLDocument>(true, WhitespaceMode);
+				const std::string text = stream.str();
+				xmlDocument->Parse(text.c_str(), text.size());
+				if (!xmlDocument->Error())
 				{
-					const TiXmlElement *root = xmlDocument.RootElement();
-					metadataXMLElement = static_cast<TiXmlElement*>(root->Clone());
+					metadataXMLElement = xmlDocument->RootElement();
+					documents.push_back(std::move(xmlDocument));
 				}
 			}
 			elements.emplace_back(metadataXMLElement, mod.id, mod.name);
 		}
 		AddToList(elements, ModXMLData::Source::Local);
-		// We took ownership, clear it.
-		for (auto & e : elements)
-			delete e.element;
 		
 		if (elements.empty())
 		{
@@ -1546,24 +1551,24 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 			}
 			queryWasSuccessful = true;
 
-			TiXmlDocument xmlDocument;
+			tinyxml2::XMLDocument xmlDocument(true, WhitespaceMode);
 			xmlDocument.Parse(postClient->getResultString());
 			std::cout << postClient->getResultString() << std::endl;
 
-			if (xmlDocument.Error())
+			if (xmlDocument.Error() || xmlDocument.RootElement() == nullptr)
 			{
-				Log(xmlDocument.ErrorDesc());
+				Log(xmlDocument.ErrorStr());
 				CancelRequest();
-				infoEntry->OnError(xmlDocument.ErrorDesc());
+				infoEntry->OnError(xmlDocument.ErrorStr());
 				return;
 			}
 			const char * rootElementName = "root";
-			const TiXmlElement *root = xmlDocument.RootElement();
-			assert(strcmp(root->Value(), rootElementName) == 0);
+			const XMLElement *root = xmlDocument.RootElement();
+			assert(strcmp(root->Name(), rootElementName) == 0);
 
 			// Parse pagination data.
 			pageInfo.totalResults = pageInfo.currentlySkipped = 0;
-			const TiXmlElement *meta = root->FirstChildElement("meta");
+			const XMLElement *meta = root->FirstChildElement("meta");
 			if (meta != nullptr)
 			{
 				try
@@ -1573,10 +1578,10 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 				}
 				catch (...) {}
 			}
-			const TiXmlElement* resources = root->FirstChildElement("resources");
+			const XMLElement* resources = root->FirstChildElement("resources");
 			const char* resourceElementName = "item";
-			std::vector<TiXmlElementLoaderInfo> elements;
-			for (const TiXmlElement* e = resources->FirstChildElement(resourceElementName); e != NULL; e = e->NextSiblingElement(resourceElementName))
+			std::vector<XMLElementLoaderInfo> elements;
+			for (const XMLElement* e = resources ? resources->FirstChildElement(resourceElementName) : nullptr; e != nullptr; e = e->NextSiblingElement(resourceElementName))
 			{
 				// Ignore empty elements.
 				if (e->FirstChild() == nullptr)

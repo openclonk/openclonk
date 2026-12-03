@@ -239,17 +239,11 @@ if(NOT HAVE_GETOPT_H)
 	set(GETOPT_LIBRARIES getopt)
 endif()
 
-if (NOT C4GROUP_TOOL_ONLY)
-	# TinyXML
-	find_package(TinyXML)
-	if(NOT TinyXML_FOUND)
-		add_subdirectory(thirdparty/tinyxml)
-		set_property(TARGET tinyxml PROPERTY FOLDER "Third-party libraries")
-		set(TinyXML_INCLUDE_DIRS thirdparty/tinyxml)
-		set(TinyXML_LIBRARIES tinyxml)
-		set(TinyXML_FOUND TRUE)
-	endif()
-	include_directories(SYSTEM ${TinyXML_INCLUDE_DIRS})
+# TinyXML-2: use the system's, or the bundled copy
+find_package(tinyxml2 CONFIG QUIET)
+if(NOT tinyxml2_FOUND)
+	add_subdirectory(thirdparty/tinyxml2)
+	set_property(TARGET tinyxml2 PROPERTY FOLDER "Third-party libraries")
 endif()
 
 if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
@@ -395,6 +389,7 @@ set(OC_LICENSE_LIST
 	licenses/LGPL.txt "Various Libraries"
 	thirdparty/pcg/pcg_random.hpp "PCG Random number generator"
 	thirdparty/timsort/README.rst "Timsort"
+	thirdparty/tinyxml2/LICENSE.txt "TinyXML-2"
 )
 if(HAVE_BACKWARD)
 	set(OC_LICENSE_LIST ${OC_LICENSE_LIST} thirdparty/backward-cpp/LICENSE.txt "backward-cpp Stack Trace Pretty Printer")
@@ -1200,7 +1195,7 @@ add_library(libopenclonk STATIC
 	src/platform/C4TimeMilliseconds.h
 )
 
-target_link_libraries(libopenclonk ${PNG_LIBRARIES})
+target_link_libraries(libopenclonk ${PNG_LIBRARIES} tinyxml2::tinyxml2)
 
 target_compile_definitions(libmisc PRIVATE "COMPILED_AS_C4LIBRARY")
 target_compile_definitions(libc4script PRIVATE "COMPILED_AS_C4LIBRARY")
@@ -1239,7 +1234,6 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${GETOPT_LIBRARIES}
 		${Epoxy_LIBRARIES}
 		${OPENGL_LIBRARIES}
-		${TinyXML_LIBRARIES}
 		${X11_LIBRARIES}
 		${XRANDR_LIBRARIES}
 		${DBGHELP_LIBRARIES}
@@ -1294,7 +1288,6 @@ if(NOT C4GROUP_TOOL_ONLY)
 		${EXECINFO_LIBRARY}
 		${READLINE_LIBRARIES}
 		${GETOPT_LIBRARIES}
-		${TinyXML_LIBRARIES}
 		${DBGHELP_LIBRARIES}
 		${CURL_LIBRARIES}
 		libmisc
