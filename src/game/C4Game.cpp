@@ -241,16 +241,16 @@ bool C4Game::OpenScenario()
 	}
 
 	// Add scenario origin to group set
-	if (C4S.Head.Origin.getLength() && !ItemIdentical(C4S.Head.Origin.getData(), ScenarioFilename))
+	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename))
 	{
-		GroupSet.RegisterParentFolders(C4S.Head.Origin.getData());
+		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str());
 	}
 
 	// Scenario definition preset
-	StdStrBuf sDefinitionFilenames;
-	if (!C4S.Definitions.AllowUserChange && C4S.Definitions.GetModules(&sDefinitionFilenames))
+	std::optional<std::string> sDefinitionFilenames;
+	if (!C4S.Definitions.AllowUserChange && (sDefinitionFilenames = C4S.Definitions.GetModules()))
 	{
-		SCopy(sDefinitionFilenames.getData(), DefinitionFilenames, (sizeof DefinitionFilenames)-1);
+		SCopy(sDefinitionFilenames->c_str(), DefinitionFilenames, (sizeof DefinitionFilenames)-1);
 		if (DefinitionFilenames[0])
 		{
 			Log(LoadResStr("IDS_PRC_SCEOWNDEFS"));
@@ -2583,7 +2583,7 @@ bool C4Game::ReloadParticle(const char *name)
 		return false;
 	}
 	// verbose
-	LogF("Reloading particle %s from %s", def->Name.getData(), GetFilename(def->Filename.getData()));
+	LogF("Reloading particle %s from %s", def->Name.c_str(), GetFilename(def->Filename.c_str()));
 	// reload it
 	if (!def->Reload())
 	{
@@ -4258,7 +4258,7 @@ bool C4Game::CreateSectionFromTempFile(const char *section_name, const char *tem
 	C4ScenarioSection *prev = nullptr;
 	while (existing_section)
 	{
-		if (SEqualNoCase(existing_section->name.getData(), section_name))
+		if (SEqualNoCase(existing_section->name.c_str(), section_name))
 		{
 			break;
 		}
@@ -4334,7 +4334,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	C4ScenarioSection *section_to_load = pScenarioSections;
 	while (section_to_load)
 	{
-		if (SEqualNoCase(section_to_load->name.getData(), section_name))
+		if (SEqualNoCase(section_to_load->name.c_str(), section_name))
 		{
 			break;
 		}
@@ -4354,7 +4354,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 		// ensure that the section file does point to temp store
 		if (!pCurrentScenarioSection->EnsureTempStore(!(flags & C4S_SAVE_LANDSCAPE), !(flags & C4S_SAVE_OBJECTS)))
 		{
-			DebugLogF("LoadScenarioSection(%s): could not extract section files of current section %s", section_name, pCurrentScenarioSection->name.getData());
+			DebugLogF("LoadScenarioSection(%s): could not extract section files of current section %s", section_name, pCurrentScenarioSection->name.c_str());
 			return false;
 		}
 		// open current group
@@ -4462,7 +4462,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	old_sky = C4S.Landscape.SkyDef;
 	// do not warn on ignored values in main section
 	// they are caused because not all parts of scenario core are compiled on section change
-	bool is_main_section = SEqualNoCase(section_to_load->name.getData(), C4ScenSect_Main);
+	bool is_main_section = SEqualNoCase(section_to_load->name.c_str(), C4ScenSect_Main);
 	// overload scenario values (fails if no scenario core is present; that's OK)
 	C4S.Load(*section_group, true, is_main_section);
 	// determine whether a new sky has to be loaded
@@ -4489,7 +4489,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	C4PropListNumbered::UnshelveNumberedPropLists();
 	// set new current section
 	pCurrentScenarioSection = section_to_load;
-	SCopy(pCurrentScenarioSection->name.getData(), CurrentScenarioSection, C4MaxName);
+	SCopy(pCurrentScenarioSection->name.c_str(), CurrentScenarioSection, C4MaxName);
 	// Final init on game re-init (doing mostly player initialization)
 	if (flags & C4S_REINIT_SCENARIO)
 	{

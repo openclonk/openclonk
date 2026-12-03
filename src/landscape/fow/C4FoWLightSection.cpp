@@ -140,12 +140,12 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 #ifdef LIGHT_DEBUG
 	if (!::Game.iTick255) {
 		LogSilentF("Full beam list:");
-		StdStrBuf beamsString;
+		std::string beamsString;
 		for(C4FoWBeam *beam = pBeams; beam; beam = beam->getNext()) {
-			beamsString.ApendBeamChar(' ');
-			beamsString.ApendBeam(beam->getDesc());
+			beamsString += ' ';
+			beamsString += beam->getDesc();
 		}
-		LogSilent(beamsString.getData());
+		LogSilent(beamsString.c_str());
 	}
 #endif
 
@@ -178,7 +178,7 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 	C4FoWBeam *beam = startBeam ? startBeam->getNext() : pBeams;
 #ifdef LIGHT_DEBUG
 	if (beam)
-		LogSilentF("Start beam is %s", beam->getDesc().getData());
+		LogSilentF("Start beam is %s", beam->getDesc().c_str());
 #endif
 	C4FoWBeam *endBeam = nullptr;
 	int32_t startY = Rect.GetBottom();
@@ -196,7 +196,7 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 
 	// Update right end coordinates
 #ifdef LIGHT_DEBUG
-	LogSilentF("End beam is %s", endBeam->getDesc().getData());
+	LogSilentF("End beam is %s", endBeam->getDesc().c_str());
 #endif
 
 	if (endBeam->isRight(rx, ry)) {
@@ -336,7 +336,7 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 	for(C4FoWBeam *beam = startBeam ? startBeam->getNext() : pBeams; beam; beam = beam->getNext()) {
 		if (beam->isLeft(iRX, iRY))
 			break;
-		LogSilent(beam->getDesc().getData());
+		LogSilent(beam->getDesc().c_str());
 	}
 #endif
 }

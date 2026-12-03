@@ -77,7 +77,7 @@ public:
 	bool Secret; // if true, scenario is invisible if MissionAccess has not been granted
 	bool NetworkGame;
 	bool NetworkRuntimeJoin;
-	StdCopyStrBuf Origin; // original oath and filename to scenario (for records and savegames)
+	std::string Origin; // original oath and filename to scenario (for records and savegames)
 public:
 	void Default();
 	void CompileFunc(StdCompiler *pComp, bool fSection);
@@ -93,7 +93,7 @@ public:
 	bool AllowUserChange;
 	C4IDList SkipDefs;
 	void SetModules(const char *szList, const char *szRelativeToPath=nullptr, const char *szRelativeToPath2=nullptr);
-	bool GetModules(StdStrBuf *psOutModules) const;
+	std::optional<std::string> GetModules() const; // nothing if no definitions are specified
 	std::list<const char *> GetModulesAsList() const; // get definitions as string pointers into this structure
 	void Default();
 	void CompileFunc(StdCompiler *pComp);
@@ -118,7 +118,7 @@ public:
 class C4SGame
 {
 public:
-	StdCopyStrBuf Mode; // Game mode used by league to determine correct evaluation
+	std::string Mode; // Game mode used by league to determine correct evaluation
 	C4IDList Goals;
 	C4IDList Rules;
 
@@ -257,9 +257,9 @@ public:
 	~C4ScenarioSection(); // dtor
 
 public:
-	StdCopyStrBuf name;          // section name
-	StdCopyStrBuf temp_filename; // filename of data file if in temp dir
-	StdCopyStrBuf filename;      // filename of section in scenario file
+	std::string name;          // section name
+	std::string temp_filename; // filename of data file if in temp dir; empty if none
+	std::string filename;      // filename of section in scenario file; empty if none
 	bool fModified;       // if set, the file is temp and contains runtime landscape and/or object data
 	class C4ScenarioObjectsScriptHost *pObjectScripts; // points to loaded script file for section Objects.c
 

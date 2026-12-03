@@ -45,7 +45,7 @@ C4TexMapEntry::C4TexMapEntry()
 
 void C4TexMapEntry::Clear()
 {
-	Material.Clear(); Texture.Clear();
+	Material.clear(); Texture.clear();
 	iMaterialIndex = MNone;
 	pMaterial = nullptr;
 	MatPattern.Clear();
@@ -56,27 +56,26 @@ bool C4TexMapEntry::Create(const char *szMaterial, const char *szTexture)
 	// Clear previous data
 	Clear();
 	// Save names
-	Material = szMaterial; Texture = szTexture;
+	Material = szMaterial ? szMaterial : ""; Texture = szTexture ? szTexture : "";
 	return true;
 }
 
 bool C4TexMapEntry::Init()
 {
 	// Find material
-	iMaterialIndex = ::MaterialMap.Get(Material.getData());
+	iMaterialIndex = ::MaterialMap.Get(Material.c_str());
 	if (!MatValid(iMaterialIndex))
 	{
-		DebugLogF("Error initializing material %s-%s: Invalid material!", Material.getData(), Texture.getData());
+		DebugLogF("Error initializing material %s-%s: Invalid material!", Material.c_str(), Texture.c_str());
 		return false;
 	}
 	pMaterial = &::MaterialMap.Map[iMaterialIndex];
 	// Find texture
-	StdStrBuf FirstTexture;
-	FirstTexture.CopyUntil(Texture.getData(), '-');
-	C4Texture * sfcTexture = ::TextureMap.GetTexture(FirstTexture.getData());
+	std::string FirstTexture(TextUntil(Texture, '-'));
+	C4Texture * sfcTexture = ::TextureMap.GetTexture(FirstTexture.c_str());
 	if (!sfcTexture)
 	{
-		DebugLogF("Error initializing material %s-%s: Invalid texture!", Material.getData(), FirstTexture.getData());
+		DebugLogF("Error initializing material %s-%s: Invalid texture!", Material.c_str(), FirstTexture.c_str());
 		Clear();
 		return false;
 	}
@@ -127,7 +126,7 @@ bool C4TextureMap::AddTexture(const char *szTexture, C4Surface * sfcSurface)
 {
 	C4Texture *pTexture;
 	if (!(pTexture=new C4Texture)) return false;
-	pTexture->Name.Copy(szTexture);
+	pTexture->Name = szTexture;
 	pTexture->Surface32=sfcSurface;
 	pTexture->Next=FirstTexture;
 	FirstTexture=pTexture;
@@ -309,27 +308,27 @@ int32_t C4TextureMap::Init()
 bool C4TextureMap::SaveMap(C4Group &hGroup, const char *szEntryName)
 {
 	// build file in memory
-	StdStrBuf sTexMapFile;
+	std::string sTexMapFile;
 	// add desc
-	sTexMapFile.Append("# Automatically generated texture map\n");
-	sTexMapFile.Append("# Contains material-texture-combinations added at runtime\n");
+	sTexMapFile += "# Automatically generated texture map\n";
+	sTexMapFile += "# Contains material-texture-combinations added at runtime\n";
 	// add overload-entries
-	if (fOverloadMaterials) sTexMapFile.Append("# Import materials from global file as well\nOverloadMaterials\n");
-	if (fOverloadTextures) sTexMapFile.Append("# Import textures from global file as well\nOverloadTextures\n");
-	sTexMapFile.Append("\n");
+	if (fOverloadMaterials) sTexMapFile += "# Import materials from global file as well\nOverloadMaterials\n";
+	if (fOverloadTextures) sTexMapFile += "# Import textures from global file as well\nOverloadTextures\n";
+	sTexMapFile += "\n";
 	// add entries
 	for (auto i : Order)
 	{
 		if (!Entry[i].isNull())
 		{
 			// compose line
-			sTexMapFile.AppendFormat("%d=%s-%s\n", i, Entry[i].GetMaterialName(), Entry[i].GetTextureName());
+			sTexMapFile += FormatString("%d=%s-%s\n", i, Entry[i].GetMaterialName(), Entry[i].GetTextureName());
 		}
 	}
-	// create new buffer allocated with new [], because C4Group cannot handle StdStrBuf-buffers
-	size_t iBufSize = sTexMapFile.getLength();
+	// create new buffer allocated with new [], because C4Group takes ownership of it
+	size_t iBufSize = sTexMapFile.size();
 	BYTE *pBuf = new BYTE[iBufSize];
-	memcpy(pBuf, sTexMapFile.getData(), iBufSize);
+	memcpy(pBuf, sTexMapFile.data(), iBufSize);
 	// add to group
 	bool fSuccess = !!hGroup.Add(szEntryName, pBuf, iBufSize, false, true);
 	if (!fSuccess) delete [] pBuf;
@@ -374,12 +373,12 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	while (hGroup.AccessNextEntry("*" C4CFN_MaterialShapeFiles, &binlen, texname))
 	{
 		// get associated texture
-		StdStrBuf texname4shape(texname, true);
-		texname4shape.SetLength(texname4shape.getLength() - SLen(C4CFN_MaterialShapeFiles));
-		C4Texture *base_tex = GetTexture(texname4shape.getData());
+		std::string texname4shape(texname);
+		texname4shape.resize(texname4shape.size() - SLen(C4CFN_MaterialShapeFiles));
+		C4Texture *base_tex = GetTexture(texname4shape.c_str());
 		if (!base_tex || !base_tex->Surface32)
 		{
-			LogF("ERROR: Texture shape %s not loaded because associated texture (%s) not found or invalid.", hGroup.GetFullName().getData(), texname4shape.getData());
+			LogF("ERROR: Texture shape %s not loaded because associated texture (%s) not found or invalid.", hGroup.GetFullName().getData(), texname4shape.c_str());
 			continue;
 		}
 		std::unique_ptr<C4TextureShape> shape(new C4TextureShape());
@@ -441,16 +440,15 @@ int32_t C4TextureMap::GetIndex(const char *szMaterial, const char *szTexture, bo
 int32_t C4TextureMap::GetIndexMatTex(const char *szMaterialTexture, const char *szDefaultTexture, bool fAddIfNotExist, const char *szErrorIfFailed)
 {
 	// split material/texture pair
-	StdStrBuf Material, Texture;
-	Material.CopyUntil(szMaterialTexture, '-');
-	Texture.Copy(SSearch(szMaterialTexture, "-"));
+	std::string Material(TextUntil(szMaterialTexture, '-'));
+	const char *szTexture = SSearch(szMaterialTexture, "-");
 	// texture not given or invalid?
 	int32_t iMatTex = 0;
-	if (Texture.getData())
-		if ((iMatTex = GetIndex(Material.getData(), Texture.getData(), fAddIfNotExist)))
+	if (szTexture)
+		if ((iMatTex = GetIndex(Material.c_str(), szTexture, fAddIfNotExist)))
 			return iMatTex;
 	if (szDefaultTexture)
-		if ((iMatTex = GetIndex(Material.getData(), szDefaultTexture, fAddIfNotExist)))
+		if ((iMatTex = GetIndex(Material.c_str(), szDefaultTexture, fAddIfNotExist)))
 			return iMatTex;
 	// search material
 	long iMaterial = ::MaterialMap.Get(szMaterialTexture);
@@ -467,7 +465,7 @@ C4Texture * C4TextureMap::GetTexture(const char *szTexture)
 {
 	C4Texture *pTexture;
 	for (pTexture=FirstTexture; pTexture; pTexture=pTexture->Next)
-		if (SEqualNoCase(pTexture->Name.getData(),szTexture))
+		if (SEqualNoCase(pTexture->Name.c_str(),szTexture))
 			return pTexture;
 	return nullptr;
 }
@@ -477,7 +475,7 @@ int32_t C4TextureMap::GetTextureIndex(const char *szName)
 	C4Texture *pTexture;
 	int32_t i=0;
 	for (pTexture=FirstTexture; pTexture; pTexture=pTexture->Next, i++)
-		if (SEqualNoCase(pTexture->Name.getData(),szName))
+		if (SEqualNoCase(pTexture->Name.c_str(),szName))
 			return i;
 	return -1;
 }
@@ -486,7 +484,7 @@ bool C4TextureMap::CheckTexture(const char *szTexture)
 {
 	C4Texture *pTexture;
 	for (pTexture=FirstTexture; pTexture; pTexture=pTexture->Next)
-		if (SEqualNoCase(pTexture->Name.getData(),szTexture))
+		if (SEqualNoCase(pTexture->Name.c_str(),szTexture))
 			return true;
 	return false;
 }
@@ -497,7 +495,7 @@ const char* C4TextureMap::GetTexture(int32_t iIndex)
 	int32_t cindex;
 	for (pTexture=FirstTexture,cindex=0; pTexture; pTexture=pTexture->Next,cindex++)
 		if (cindex==iIndex)
-			return pTexture->Name.getData();
+			return pTexture->Name.c_str();
 	return nullptr;
 }
 

@@ -95,14 +95,15 @@ bool C4GameSave::SaveCore()
 	if (GetSaveOrigin())
 	{
 		// keep if assigned already (e.g., when doing a record of a savegame)
-		if (!rC4S.Head.Origin.getLength())
+		if (rC4S.Head.Origin.empty())
 		{
-			rC4S.Head.Origin.Copy(Game.ScenarioFilename);
-			Config.ForceRelativePath(&rC4S.Head.Origin);
+			StdStrBuf origin(Game.ScenarioFilename, true);
+			Config.ForceRelativePath(&origin);
+			rC4S.Head.Origin = origin;
 		}
 	}
 	else if (GetClearOrigin())
-		rC4S.Head.Origin.Clear();
+		rC4S.Head.Origin.clear();
 	// adjust specific values (virtual call)
 	AdjustCore(rC4S);
 	// Save scenario core
@@ -121,7 +122,7 @@ bool C4GameSave::SaveScenarioSections()
 	{
 		// compose section filename
 		fn.Copy(C4CFN_ScenarioSections, iWildcardPos);
-		if (pSect->name.getData()) fn.Append(pSect->name);
+		fn.Append(pSect->name.c_str());
 		fn.Append(&C4CFN_ScenarioSections[iWildcardPos + 1]);
 		// do not save self, because that is implied in CurrentScenarioSection and the main landscape/object data
 		if (pSect == Game.pCurrentScenarioSection)
@@ -131,7 +132,7 @@ bool C4GameSave::SaveScenarioSections()
 			// modified section: delete current
 			pSaveGroup->DeleteEntry(fn.getData());
 			// replace by new
-			pSaveGroup->Add(pSect->temp_filename.getData(), fn.getData());
+			pSaveGroup->Add(pSect->temp_filename.c_str(), fn.getData());
 		}
 	}
 	// done, success

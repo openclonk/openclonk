@@ -39,7 +39,7 @@
 #include "res/resource.h"
 #define GetWideLPARAM(c) reinterpret_cast<LPARAM>(static_cast<wchar_t*>(GetWideChar(c)))
 
-inline StdStrBuf::wchar_t_holder LoadResStrW(const char *id) { return GetWideChar(LoadResStr(id)); }
+inline auto LoadResStrW(const char *id) { return GetWideChar(LoadResStr(id)); }
 
 bool SetMenuItemText(HMENU hMenu, WORD id, const char *szText);
 
@@ -382,9 +382,9 @@ INT_PTR CALLBACK ConsoleDlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lPara
 			GetDlgItemTextW(hDlg, IDC_COMBOINPUT, buffer, 16000);
 			if (buffer[0])
 			{
-				StdStrBuf in_char(buffer);
-				::Console.RegisterRecentInput(in_char.getData(), C4Console::MRU_Scenario);
-				::Console.In(in_char.getData());
+				std::string in_char = WStrToString(buffer);
+				::Console.RegisterRecentInput(in_char.c_str(), C4Console::MRU_Scenario);
+				::Console.In(in_char.c_str());
 				::Console.UpdateInputCtrl();
 			}
 			return true;
@@ -674,8 +674,8 @@ INT_PTR CALLBACK ToolsDlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam)
 				int32_t cursel = SendDlgItemMessage(hDlg, idCombo, CB_GETCURSEL, 0, 0);
 				SendDlgItemMessage(hDlg, idCombo, CB_GETLBTEXT, cursel, (LPARAM)str);
 				// Convert to ascii
-				StdStrBuf str_buf(str);
-				const char *astr = str_buf.getData();
+				std::string str_buf = WStrToString(str);
+				const char *astr = str_buf.c_str();
 				// Update appropriate setting in drawing tool
 				switch (idCombo)
 				{
@@ -731,7 +731,7 @@ INT_PTR CALLBACK PropertyDlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lPar
 			wchar_t buffer[16000];
 			GetDlgItemTextW(hDlg,IDC_COMBOINPUT,buffer,16000);
 			if (buffer[0])
-				Console.EditCursor.In(StdStrBuf(buffer).getData());
+				Console.EditCursor.In(WStrToString(buffer).c_str());
 			return true;
 			// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 		case IDC_BUTTONRELOADDEF:
@@ -799,7 +799,7 @@ bool C4ConsoleGUI::CreateConsoleWindow(C4AbstractApp *application)
 		  (wchar_t *)&lpMsgBuf, // really.
 		  0,
 		  nullptr);
-		Log(FormatString("Error creating dialog window: %s", StdStrBuf(lpMsgBuf).getData()).c_str());
+		Log(FormatString("Error creating dialog window: %s", WStrToString(lpMsgBuf).c_str()).c_str());
 		// Free the buffer.
 		LocalFree(lpMsgBuf);
 		return false;
@@ -915,7 +915,7 @@ void C4ConsoleGUI::SetCaptionToFileName(const char* file_name)
 {
 }
 
-void C4ConsoleGUI::DisplayInfoText(C4ConsoleGUI::InfoTextType type, StdStrBuf& text)
+void C4ConsoleGUI::DisplayInfoText(C4ConsoleGUI::InfoTextType type, const std::string &text)
 {
 	if (!Active)
 		return;
@@ -935,7 +935,7 @@ void C4ConsoleGUI::DisplayInfoText(C4ConsoleGUI::InfoTextType type, StdStrBuf& t
 		assert(false);
 		return;
 	}
-	SetDlgItemTextW(hWindow,dialog_item,text.GetWideChar());
+	SetDlgItemTextW(hWindow,dialog_item,GetWideChar(text.c_str()));
 	UpdateWindow(GetDlgItem(hWindow,dialog_item));
 }
 
@@ -949,18 +949,18 @@ void C4ConsoleGUI::RecordingEnabled()
 	EnableMenuItem(GetMenu(hWindow),IDM_FILE_RECORD, MF_BYCOMMAND | MF_GRAYED);
 }
 
-void C4ConsoleGUI::ShowAboutWithCopyright(StdStrBuf &copyright)
+void C4ConsoleGUI::ShowAboutWithCopyright(const std::string &copyright)
 {
-	StdStrBuf strMessage; strMessage.Format("%s %s\n\n%s", C4ENGINECAPTION, C4VERSION, copyright.getData());
-	MessageBoxW(nullptr, strMessage.GetWideChar(), ADDL(C4ENGINECAPTION), MB_ICONINFORMATION | MB_TASKMODAL);
+	std::string strMessage = FormatString("%s %s\n\n%s", C4ENGINECAPTION, C4VERSION, copyright.c_str());
+	MessageBoxW(nullptr, GetWideChar(strMessage.c_str()), ADDL(C4ENGINECAPTION), MB_ICONINFORMATION | MB_TASKMODAL);
 }
 
-bool C4ConsoleGUI::FileSelect(StdStrBuf *sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
+bool C4ConsoleGUI::FileSelect(std::string *sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
 {
 	enum { ArbitraryMaximumLength = 4096 };
 	wchar_t buffer[ArbitraryMaximumLength];
-	sFilename->ReplaceChar('/', '\\'); // GetSaveFileNameW has trouble with forward slashes
-	wcsncpy(buffer, sFilename->GetWideChar(), ArbitraryMaximumLength - 1);
+	ReplaceChar(*sFilename, '/', '\\'); // GetSaveFileNameW has trouble with forward slashes
+	wcsncpy(buffer, GetWideChar(sFilename->c_str()), ArbitraryMaximumLength - 1);
 	buffer[ArbitraryMaximumLength - 1] = 0;
 	OPENFILENAMEW ofn;
 	ZeroMem(&ofn,sizeof(ofn));
@@ -991,19 +991,20 @@ bool C4ConsoleGUI::FileSelect(StdStrBuf *sFilename, const char * szFilter, DWORD
 	SetCurrentDirectoryW(wd);
 	delete[] wd;
 	len = WideCharToMultiByte(CP_UTF8, 0, buffer, ArbitraryMaximumLength, nullptr, 0, nullptr, nullptr);
-	sFilename->SetLength(len - 1);
-	WideCharToMultiByte(CP_UTF8, 0, buffer, ArbitraryMaximumLength, sFilename->getMData(), sFilename->getSize(), nullptr, nullptr);
+	sFilename->resize(len);
+	WideCharToMultiByte(CP_UTF8, 0, buffer, ArbitraryMaximumLength, &(*sFilename)[0], len, nullptr, nullptr);
+	sFilename->resize(len - 1);
 	return fResult;
 }
 
-void C4ConsoleGUI::AddMenuItemForPlayer(C4Player* player, StdStrBuf& player_text)
+void C4ConsoleGUI::AddMenuItemForPlayer(C4Player* player, const std::string &player_text)
 {
-	AddMenuItem(this, GetSubMenu(GetMenu(hWindow),state->MenuIndexViewport),IDM_VIEWPORT_NEW1+player->Number,player_text.getData(), true);
+	AddMenuItem(this, GetSubMenu(GetMenu(hWindow),state->MenuIndexViewport),IDM_VIEWPORT_NEW1+player->Number,player_text.c_str(), true);
 }
 
-void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player *player, StdStrBuf& player_text, bool enabled)
+void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player *player, const std::string &player_text, bool enabled)
 {
-	AddMenuItem(this, GetSubMenu(GetMenu(hWindow),state->MenuIndexPlayer),IDM_PLAYER_QUIT1+player->Number,player_text.getData(),(!::Network.isEnabled() || ::Network.isHost()) && Editing);
+	AddMenuItem(this, GetSubMenu(GetMenu(hWindow),state->MenuIndexPlayer),IDM_PLAYER_QUIT1+player->Number,player_text.c_str(),(!::Network.isEnabled() || ::Network.isHost()) && Editing);
 }
 
 void C4ConsoleGUI::AddNetMenu()

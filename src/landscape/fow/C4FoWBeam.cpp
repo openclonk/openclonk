@@ -33,7 +33,7 @@ static inline int32_t getDoubleTriangleSurface(int32_t x1, int32_t y1, int32_t x
 	return abs(ax * by - ay * bx);
 }
 
-StdStrBuf C4FoWBeam::getDesc() const {
+std::string C4FoWBeam::getDesc() const {
 	return FormatString("%d:%d@%d:%d%s",
 		getLeftX(1000),
 		getRightX(1000),

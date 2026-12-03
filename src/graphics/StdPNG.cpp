@@ -310,7 +310,7 @@ class CPNGSaveThread : public StdThread
 {
 private:
 	std::unique_ptr<CPNGFile> png;
-	StdCopyStrBuf filename;
+	std::string filename;
 
 	static CStdCSec threads_sec;
 	static std::list<CPNGSaveThread *> threads;
@@ -346,7 +346,7 @@ void CPNGSaveThread::Execute()
 {
 	// Save without feedback. There's no way to post e.g. a log message to the main thread at the moment.
 	// But if saving fails, there's just a missing screenshot, which shouldn't be a big deal.
-	png->Save(filename.getData());
+	png->Save(filename.c_str());
 	SignalStop();
 }
 

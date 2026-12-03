@@ -37,13 +37,13 @@ class C4Window;
 class C4DrawGLError: public std::exception
 {
 public:
-	C4DrawGLError(const StdStrBuf& buf): Buf(buf) {}
+	C4DrawGLError(std::string_view buf): Buf(buf) {}
 	~C4DrawGLError() throw() override = default;
 
-	const char* what() const throw() override { return Buf.getData(); }
+	const char* what() const throw() override { return Buf.c_str(); }
 
 private:
-	StdCopyStrBuf Buf;
+	std::string Buf;
 };
 
 // Uniform data we give the sprite shader (constants from its viewpoint)

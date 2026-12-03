@@ -133,7 +133,7 @@ private:
 	// 2D texture array of material textures
 	GLuint hMaterialTexture;
 	// material texture positions in texture array
-	std::vector<StdCopyStrBuf> MaterialTextureMap;
+	std::vector<std::string> MaterialTextureMap;
 	// depth of material texture in layers
 	int32_t iMaterialTextureDepth;
 	// size of material textures (unzoomed)

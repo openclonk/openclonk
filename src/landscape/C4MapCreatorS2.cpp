@@ -911,20 +911,20 @@ BYTE *C4MapCreatorS2::RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t 
 C4MCParserErr::C4MCParserErr(C4MCParser *pParser, const char *szMsg)
 {
 	// create error message
-	Msg.Format("%s: %s (%d)", pParser->Filename.getData(), szMsg, pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
+	Msg = FormatString("%s: %s (%d)", pParser->Filename.c_str(), szMsg, pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
 }
 
 C4MCParserErr::C4MCParserErr(C4MCParser *pParser, const char *szMsg, const char *szPar)
 {
 	// create error message
-	StdStrBuf Buf = FormatString(szMsg, szPar);
-	Msg.Format("%s: %s (%d)", pParser->Filename.getData(), Buf.getData(), pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
+	std::string Buf = FormatString(szMsg, szPar);
+	Msg = FormatString("%s: %s (%d)", pParser->Filename.c_str(), Buf.c_str(), pParser->BPos ? SGetLine(pParser->BPos, pParser->CPos) : 0);
 }
 
 void C4MCParserErr::show()
 {
 	// log error
-	Log(Msg.getData());
+	Log(Msg.c_str());
 }
 
 
@@ -935,7 +935,7 @@ C4MCParser::C4MCParser(C4MapCreatorS2 *pMapCreator)
 	// store map creator
 	MapCreator=pMapCreator;
 	// reset some fields
-	Code=nullptr; BPos = nullptr; CPos=nullptr; Filename.Copy("");
+	Code=nullptr; BPos = nullptr; CPos=nullptr; Filename.clear();
 }
 
 C4MCParser::~C4MCParser()
@@ -949,7 +949,7 @@ void C4MCParser::Clear()
 	// clear code if present
 	delete [] Code; Code=nullptr; BPos = nullptr; CPos=nullptr;
 	// reset filename
-	Filename.Copy("");
+	Filename.clear();
 }
 
 bool C4MCParser::AdvanceSpaces()
@@ -1458,7 +1458,7 @@ void C4MCParser::ParseFile(const char *szFilename, C4Group *pGrp)
 	// clear any old data
 	Clear();
 	// store filename
-	Filename.Copy(szFilename ? szFilename : "");
+	Filename = szFilename ? szFilename : "";
 	// check group
 	if (!pGrp) throw C4MCParserErr(this, C4MCErr_NoGroup);
 	// get file
@@ -1502,7 +1502,7 @@ void C4MCParser::ParseMemFile(const char *szScript, const char *szFilename)
 	// clear any old data
 	Clear();
 	// store filename
-	Filename.Copy(szFilename ? szFilename : "");
+	Filename = szFilename ? szFilename : "";
 	// parse it
 	BPos=szScript;
 	CPos=szScript;

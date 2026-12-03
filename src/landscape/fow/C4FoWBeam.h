@@ -72,7 +72,7 @@ public:
 	int32_t getRightEndX() const { return getRightX(iRightEndY); }
 	float getRightEndXf() const { return getRightXf(iRightEndY); }
 
-	StdStrBuf getDesc() const;
+	std::string getDesc() const;
 
 	/** returns whether the given point is left of an imaginery line drawn from the origin to the left delimiter point (point is left of beam) */
 	bool isLeft(int32_t x, int32_t y) const {

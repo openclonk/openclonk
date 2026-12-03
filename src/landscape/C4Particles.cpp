@@ -83,18 +83,18 @@ C4ParticleDef::~C4ParticleDef()
 
 void C4ParticleDef::Clear()
 {
-	Name.Clear();
+	Name.clear();
 }
 
 bool C4ParticleDef::Load(C4Group &group)
 {
 	// store file
-	Filename.Copy(group.GetFullName());
+	Filename = group.GetFullName();
 	// load
 	char *particle_source;
 	if (group.LoadEntry(C4CFN_ParticleCore,&particle_source,nullptr,1))
 	{
-		if (!Compile(particle_source, Filename.getData()))
+		if (!Compile(particle_source, Filename.c_str()))
 		{
 			DebugLogF("invalid particle def at '%s'", group.GetFullName().getData());
 			delete [] particle_source; return false;
@@ -103,7 +103,7 @@ bool C4ParticleDef::Load(C4Group &group)
 		// load graphics
 		if (!Gfx.Load(group, C4CFN_DefGraphics, C4FCT_Full, C4FCT_Full, false, C4SF_MipMap))
 		{
-			DebugLogF("particle %s has no valid graphics defined", Name.getData());
+			DebugLogF("particle %s has no valid graphics defined", Name.c_str());
 			return false;
 		}
 		// set facet, if assigned - otherwise, assume full surface
@@ -113,7 +113,7 @@ bool C4ParticleDef::Load(C4Group &group)
 		Length = PhasesX * Q;
 		if (!Length)
 		{
-			DebugLogF("invalid facet for particle '%s'", Name.getData());
+			DebugLogF("invalid facet for particle '%s'", Name.c_str());
 			return false;
 		}
 				// calc aspect
@@ -121,10 +121,10 @@ bool C4ParticleDef::Load(C4Group &group)
 		
 		// particle overloading
 		C4ParticleDef *def_overload;
-		if ((def_overload = Particles.definitions.GetDef(Name.getData(), this)))
+		if ((def_overload = Particles.definitions.GetDef(Name, this)))
 		{
 			if (Config.Graphics.VerboseObjectLoading >= 1)
-				LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.getData(),"<particle>");
+				LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.c_str(),"<particle>");
 			delete def_overload;
 		}
 		// success
@@ -136,10 +136,10 @@ bool C4ParticleDef::Load(C4Group &group)
 bool C4ParticleDef::Reload()
 {
 	// no file?
-	if (!Filename[0]) return false;
+	if (Filename.empty()) return false;
 	// open group
 	C4Group group;
-	if (!group.Open(Filename.getData())) return false;
+	if (!group.Open(Filename.c_str())) return false;
 	// reset class
 	Clear();
 	// load
@@ -1496,7 +1496,7 @@ void C4ParticleSystem::ClearAllParticles()
 #endif
 }
 
-C4ParticleDef *C4ParticleSystemDefinitionList::GetDef(const char *name, C4ParticleDef *exclude)
+C4ParticleDef *C4ParticleSystemDefinitionList::GetDef(std::string_view name, C4ParticleDef *exclude)
 {
 #ifndef USE_CONSOLE
 	// seek list

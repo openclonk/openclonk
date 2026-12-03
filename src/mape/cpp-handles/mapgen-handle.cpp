@@ -58,7 +58,7 @@ struct _C4MapgenHandle {
 	unsigned int width;
 	unsigned int height;
 	unsigned int rowstride;
-	StdCopyStrBuf error_message;
+	std::string error_message;
 	BYTE* data;
 };
 
@@ -154,7 +154,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 		handle->width = out_ptr_fg->Wdt;
 		handle->height = out_ptr_fg->Hgt;
 		handle->rowstride = out_ptr_fg->Wdt;
-		handle->error_message = nullptr;
+		handle->error_message.clear();
 		handle->data = out_ptr_fg->Bits;
 		out_ptr_fg->ReleaseBuffer();
 
@@ -165,7 +165,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 		C4MapgenHandle* handle = new C4MapgenHandle;
 		handle->width = 0;
 		handle->height = 0;
-		handle->error_message.Copy(ex.what());
+		handle->error_message = ex.what();
 		handle->data = nullptr;
 		return handle;
 	}
@@ -214,10 +214,10 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 			C4Group File;
 			if(!File.Open(dirname))
 			{
-				StdStrBuf error_msg = FormatString("Failed to open directory '%s': %s", dirname, File.GetError());
+				std::string error_msg = FormatString("Failed to open directory '%s': %s", dirname, File.GetError());
 				g_free(dirname);
 				g_free(basename);
-				throw std::runtime_error(error_msg.getData());
+				throw std::runtime_error(error_msg);
 			}
 
 			// get scripts
@@ -226,8 +226,8 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 			{
 				g_free(dirname);
 				g_free(basename);
-				StdStrBuf error_msg = FormatString("Failed to load '%s': No such file", script_path);
-				throw std::runtime_error(error_msg.getData());
+				std::string error_msg = FormatString("Failed to load '%s': No such file", script_path);
+				throw std::runtime_error(error_msg);
 			}
 
 			c4_log_handle_clear();
@@ -262,7 +262,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 		handle->width = map_width;
 		handle->height = map_height;
 		handle->rowstride = out_width;
-		handle->error_message = nullptr;
+		handle->error_message.clear();
 		handle->data = array;
 		return handle;
 	}
@@ -271,7 +271,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 		C4MapgenHandle* handle = new C4MapgenHandle;
 		handle->width = 0;
 		handle->height = 0;
-		handle->error_message.Copy(err.Msg);
+		handle->error_message = err.Msg;
 		handle->data = nullptr;
 		return handle;
 	}
@@ -280,7 +280,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 		C4MapgenHandle* handle = new C4MapgenHandle;
 		handle->width = 0;
 		handle->height = 0;
-		handle->error_message.Copy(ex.what());
+		handle->error_message = ex.what();
 		handle->data = nullptr;
 		return handle;
 	}
@@ -319,7 +319,7 @@ const char* c4_mapgen_handle_get_error(C4MapgenHandle* mapgen)
 {
 	if(mapgen->data != nullptr)
 		return nullptr;
-	return mapgen->error_message.getData();
+	return mapgen->error_message.c_str();
 }
 
 } // extern "C"

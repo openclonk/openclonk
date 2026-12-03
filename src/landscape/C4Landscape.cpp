@@ -4096,9 +4096,9 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, BYTE iNewIndex, bool fIn
 		return false;
 	}
 	// get last mat index - returns zero for not found (valid for insertion mode)
-	StdStrBuf Material, Texture;
-	Material.CopyUntil(szMatTex, '-'); Texture.Copy(SSearch(szMatTex, "-"));
-	BYTE iOldIndex = (szMatTex && *szMatTex) ? ::TextureMap.GetIndex(Material.getData(), Texture.getData(), false) : 0;
+	std::string Material(szMatTex ? TextUntil(szMatTex, '-') : std::string_view());
+	const char *szTexture = szMatTex ? SSearch(szMatTex, "-") : nullptr;
+	BYTE iOldIndex = (szMatTex && *szMatTex) ? ::TextureMap.GetIndex(Material.c_str(), szTexture, false) : 0;
 	// insertion mode?
 	if (fInsert)
 	{
@@ -4129,10 +4129,8 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, BYTE iNewIndex, bool fIn
 			}
 			else
 			{
-				StdStrBuf Material, Texture;
-				Material.CopyUntil(szMatTex, '-'); Texture.Copy(SSearch(szMatTex, "-"));
 				// new insertion
-				if (!::TextureMap.AddEntry(iNewIndex, Material.getData(), Texture.getData()))
+				if (!::TextureMap.AddEntry(iNewIndex, Material.c_str(), szTexture))
 				{
 					LogF("Cannot insert new texture %s to index %d: Texture map entry error", (const char *)szMatTex, (int)iNewIndex);
 					return false;

@@ -1914,8 +1914,8 @@ bool C4Player::GainScenarioAchievement(const char *achievement_id, int32_t value
 	// Determine full ID of achievement
 	if (!scen_name_override)
 	{
-		if (::Game.C4S.Head.Origin.getLength())
-			scen_name_override = ::Game.C4S.Head.Origin.getData();
+		if (!::Game.C4S.Head.Origin.empty())
+			scen_name_override = ::Game.C4S.Head.Origin.c_str();
 		else
 			scen_name_override = ::Game.ScenarioFilename;
 	}

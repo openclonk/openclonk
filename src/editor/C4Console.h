@@ -71,7 +71,7 @@ public:
 	void PlayerJoin();
 	void ViewportNew();
 	void HelpAbout();
-	bool FileSelect(StdStrBuf *sFilename, const char *szFilter, DWORD dwFlags, bool fSave=false);
+	bool FileSelect(std::string *sFilename, const char *szFilter, DWORD dwFlags, bool fSave=false);
 	bool SaveGame(const char * path);
 	bool SaveScenario(const char * path, bool export_packed=false);
 	bool FileSaveAs(bool fSaveGame, bool export_packed=false);
@@ -99,7 +99,7 @@ public:
 		MRU_Object = 1
 	};
 private:
-	std::list<StdCopyStrBuf> recent_script_input[2];
+	std::list<std::string> recent_script_input[2];
 public:
 	std::list<const char *> GetScriptSuggestions(class C4PropList *target, RecentScriptInputLists section) const;
 	void RegisterRecentInput(const char *input, RecentScriptInputLists section);

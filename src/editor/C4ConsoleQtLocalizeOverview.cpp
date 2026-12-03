@@ -143,7 +143,7 @@ void C4ConsoleQtLocalizeOverviewDlg::Refresh()
 		assert(translations_proplist);
 		
 		// Add name and path
-		SetTableItem(row, 0, TIT_Info, QString(entry.name.getData()));
+		SetTableItem(row, 0, TIT_Info, QString(entry.name.c_str()));
 		SetTableItem(row, 1, TIT_Info, QString(entry.path.GetGetPath()));
 
 		// Add each language

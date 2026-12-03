@@ -1178,7 +1178,7 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 		return false;
 
 	// Copy original scenario
-	const char *szOrigin = Initial.Head.Origin.getData();
+	const char *szOrigin = Initial.Head.Origin.c_str();
 	StdStrBuf szRecord;
 	szRecord.Copy(szStream);
 	size_t iExtensionPos = GetExtension(szRecord.getData()) - szRecord.getData();

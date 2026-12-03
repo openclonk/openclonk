@@ -869,7 +869,7 @@ bool CStdGL::Error(const char *szMsg)
 		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
 		(LPTSTR) &lpMsgBuf,
 		0, nullptr );
-	LogF("  gl: GetLastError() = %d - %s", err, StdStrBuf(lpMsgBuf).getData());
+	LogF("  gl: GetLastError() = %d - %s", err, WStrToString(lpMsgBuf).c_str());
 	LocalFree(lpMsgBuf);
 #endif
 	LogF("  gl: %s", glGetString(GL_VENDOR));

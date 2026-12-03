@@ -308,19 +308,19 @@ C4Facet C4Facet::Truncate(int32_t iAlign, int32_t iSize)
 void C4Facet::DrawValue(C4Facet &cgo, int32_t iValue, int32_t iSectionX, int32_t iSectionY, int32_t iAlign)
 {
 	if (!pDraw) return;
-	StdStrBuf ostr = FormatString("%i",iValue);
+	std::string ostr = FormatString("%i",iValue);
 	switch (iAlign)
 	{
 	case C4FCT_Center:
 		Draw(cgo, true, iSectionX, iSectionY);
-		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		pDraw->TextOut(ostr.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		break;
 	case C4FCT_Right:
 	{
 		int32_t textwdt, texthgt;
-		::GraphicsResource.FontRegular.GetTextExtent(ostr.getData(), textwdt, texthgt, false);
-		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		::GraphicsResource.FontRegular.GetTextExtent(ostr.c_str(), textwdt, texthgt, false);
+		pDraw->TextOut(ostr.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		cgo.Set(cgo.Surface, cgo.X + cgo.Wdt - 1 - textwdt - 2 * cgo.Hgt, cgo.Y, 2 * cgo.Hgt, cgo.Hgt);
 		Draw(cgo, true, iSectionX, iSectionY);
@@ -332,20 +332,20 @@ void C4Facet::DrawValue(C4Facet &cgo, int32_t iValue, int32_t iSectionX, int32_t
 void C4Facet::DrawValue2(C4Facet &cgo, int32_t iValue1, int32_t iValue2, int32_t iSectionX, int32_t iSectionY, int32_t iAlign, int32_t *piUsedWidth)
 {
 	if (!pDraw) return;
-	StdStrBuf ostr = FormatString("%i/%i",iValue1,iValue2);
+	std::string ostr = FormatString("%i/%i",iValue1,iValue2);
 	switch (iAlign)
 	{
 	case C4FCT_Center:
 		Draw(cgo, true, iSectionX, iSectionY);
-		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		pDraw->TextOut(ostr.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		break;
 	case C4FCT_Right:
 	{
 		int32_t textwdt, texthgt;
-		::GraphicsResource.FontRegular.GetTextExtent(ostr.getData(), textwdt, texthgt, false);
+		::GraphicsResource.FontRegular.GetTextExtent(ostr.c_str(), textwdt, texthgt, false);
 		textwdt += Wdt + 3;
-		pDraw->TextOut(ostr.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		pDraw->TextOut(ostr.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		cgo.Set(cgo.Surface, cgo.X + cgo.Wdt - textwdt, cgo.Y, 2 * cgo.Hgt, cgo.Hgt);
 		Draw(cgo, true, iSectionX, iSectionY);
@@ -487,29 +487,30 @@ void C4DrawTransform::CompileFunc(StdCompiler *pComp)
 	for (i = 0; i < 6; i++)
 	{
 		if (i) pComp->Separator();
-		StdStrBuf val;
+		std::string val;
 		if (!deserializing)
 		{
 #ifdef WITH_GLIB
-			val.SetLength(G_ASCII_DTOSTR_BUF_SIZE);
+			val.resize(G_ASCII_DTOSTR_BUF_SIZE);
 			// g_ascii_dtostr is locale-independent which printf is not.
-			g_ascii_dtostr(val.getMData(), G_ASCII_DTOSTR_BUF_SIZE, mat[i]);
+			g_ascii_dtostr(val.data(), G_ASCII_DTOSTR_BUF_SIZE, mat[i]);
+			val.resize(std::strlen(val.c_str()));
 #else
-			val.Format("%g", mat[i]);
+			val = FormatString("%g", mat[i]);
 #endif
 		}
 		pComp->Value(mkParAdapt(val, StdCompiler::RCT_Idtf));
 		if (deserializing && pComp->hasNaming())
 			if (pComp->Separator(StdCompiler::SEP_PART))
 			{
-				StdStrBuf val2;
+				std::string val2;
 				pComp->Value(mkParAdapt(val2, StdCompiler::RCT_Idtf));
-				val.AppendChar('.'); val.Append(val2);
+				val += '.'; val += val2;
 			}
 #ifdef WITH_GLIB
-		mat[i] = g_ascii_strtod (val.getData(), nullptr);
+		mat[i] = g_ascii_strtod (val.c_str(), nullptr);
 #else
-		if (deserializing) sscanf(val.getData(), "%g", &mat[i]);
+		if (deserializing) sscanf(val.c_str(), "%g", &mat[i]);
 #endif
 	}
 	pComp->Separator();
@@ -524,16 +525,16 @@ void C4DrawTransform::CompileFunc(StdCompiler *pComp)
 		}
 		else
 		{
-			StdStrBuf val; if (!deserializing) val.Format("%g", mat[i]);
+			std::string val; if (!deserializing) val = FormatString("%g", mat[i]);
 			pComp->Value(mkParAdapt(val, StdCompiler::RCT_Idtf));
 			if (deserializing && pComp->hasNaming())
 				if (pComp->Separator(StdCompiler::SEP_PART))
 				{
-					StdStrBuf val2;
+					std::string val2;
 					pComp->Value(mkParAdapt(val2, StdCompiler::RCT_Idtf));
-					val.AppendChar('.'); val.Append(val2);
+					val += '.'; val += val2;
 				}
-			if (deserializing) sscanf(val.getData(), "%g", &mat[i]);
+			if (deserializing) sscanf(val.c_str(), "%g", &mat[i]);
 		}
 	}
 }

@@ -27,7 +27,7 @@ const char *C4ScenSect_Main = "main";
 C4ScenarioSection::C4ScenarioSection(const char *szName)
 {
 	// copy name
-	name.Copy(szName);
+	name = szName;
 	// zero fields
 	fModified = false;
 	pObjectScripts = nullptr;
@@ -47,22 +47,22 @@ C4ScenarioSection::~C4ScenarioSection()
 		delete pDel;
 	}
 	// del temp file
-	if (temp_filename.getData())
+	if (!temp_filename.empty())
 	{
-		EraseItem(temp_filename.getData());
+		EraseItem(temp_filename.c_str());
 	}
 }
 
 bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 {
 	// safety
-	if (filename.getData() || !szFilename) return false;
+	if (!filename.empty() || !szFilename) return false;
 	// store name
-	filename.Copy(szFilename);
+	filename = szFilename;
 	if (is_temp_file)
 	{
 		// temp: Remember temp filename to be deleted on destruction
-		temp_filename.Copy(szFilename);
+		temp_filename = szFilename;
 	}
 	else
 	{
@@ -70,7 +70,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 		if (Game.ScenarioFile.IsPacked()) if (!EnsureTempStore(true, true)) return false;
 	}
 	// load section object script
-	if (!SEqualNoCase(name.getData(), C4ScenSect_Main))
+	if (!SEqualNoCase(name.c_str(), C4ScenSect_Main))
 	{
 		C4Group GrpSect, *pGrp;
 		if ((pGrp = GetGroupfile(GrpSect)) && pGrp->FindEntry(C4CFN_ScenarioObjectsScript))
@@ -96,19 +96,19 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 C4Group *C4ScenarioSection::GetGroupfile(C4Group &rGrp)
 {
 	// check temp filename
-	if (temp_filename.getData())
+	if (!temp_filename.empty())
 	{
-		if (rGrp.Open(temp_filename.getData())) return &rGrp;
+		if (rGrp.Open(temp_filename.c_str())) return &rGrp;
 		else return nullptr;
 	}
 	// check filename within scenario
-	if (filename.getData())
+	if (!filename.empty())
 	{
-		if (rGrp.OpenAsChild(&Game.ScenarioFile, filename.getData())) return &rGrp;
+		if (rGrp.OpenAsChild(&Game.ScenarioFile, filename.c_str())) return &rGrp;
 		else return nullptr;
 	}
 	// unmodified main section: return main group
-	if (SEqualNoCase(name.getData(), C4ScenSect_Main)) return &Game.ScenarioFile;
+	if (SEqualNoCase(name.c_str(), C4ScenSect_Main)) return &Game.ScenarioFile;
 	// failure
 	return nullptr;
 }
@@ -116,13 +116,13 @@ C4Group *C4ScenarioSection::GetGroupfile(C4Group &rGrp)
 bool C4ScenarioSection::EnsureTempStore(bool fExtractLandscape, bool fExtractObjects)
 {
 	// if it's temp store already, don't do anything
-	if (temp_filename.getData()) return true;
+	if (!temp_filename.empty()) return true;
 	// make temp filename
 	StdStrBuf szTmp;
-	szTmp.Copy(Config.AtTempPath(filename.getData() ? GetFilename(filename.getData()) : name.getData()));
+	szTmp.Copy(Config.AtTempPath(!filename.empty() ? GetFilename(filename.c_str()) : name.c_str()));
 	MakeTempFilename(&szTmp);
 	// main section: extract section files from main scenario group (create group as open dir)
-	if (!filename.getData())
+	if (filename.empty())
 	{
 		if (!CreatePath(szTmp.getData())) return false;
 		C4Group hGroup;
@@ -139,12 +139,12 @@ bool C4ScenarioSection::EnsureTempStore(bool fExtractLandscape, bool fExtractObj
 	else
 	{
 		// subsection: simply extract section from main group
-		if (!Game.ScenarioFile.ExtractEntry(filename.getData(), szTmp.getData())) return false;
+		if (!Game.ScenarioFile.ExtractEntry(filename.c_str(), szTmp.getData())) return false;
 		// delete undesired landscape/object files
 		if (!fExtractLandscape || !fExtractObjects)
 		{
 			C4Group hGroup;
-			if (hGroup.Open(filename.getData()))
+			if (hGroup.Open(filename.c_str()))
 			{
 				if (!fExtractLandscape) hGroup.Delete(C4FLS_SectionLandscape);
 				if (!fExtractObjects) hGroup.Delete(C4FLS_SectionObjects);
@@ -152,7 +152,7 @@ bool C4ScenarioSection::EnsureTempStore(bool fExtractLandscape, bool fExtractObj
 		}
 	}
 	// copy temp filename
-	temp_filename.Copy(szTmp);
+	temp_filename = szTmp;
 	// done, success
 	return true;
 }

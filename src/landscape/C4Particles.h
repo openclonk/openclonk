@@ -70,7 +70,7 @@ class C4ParticleValueProvider;
 class C4ParticleDefCore
 {
 public:
-	StdStrBuf Name;                   // name
+	std::string Name;                 // name
 	C4Rect GfxFace;                   // rect for graphics
 
 	C4ParticleDefCore();          // ctor
@@ -85,7 +85,7 @@ class C4ParticleDef : public C4ParticleDefCore
 public:
 	C4ParticleDef *previous, *next; // linked list members
 
-	StdStrBuf Filename; // path to group this particle was loaded from (for EM reloading)
+	std::string Filename; // path to group this particle was loaded from (for EM reloading)
 
 	C4FacetSurface Gfx;               // graphics
 	int32_t Length;                   // number of phases in gfx
@@ -435,7 +435,7 @@ private:
 public:
 	C4ParticleSystemDefinitionList() : first(nullptr), last(nullptr) {}
 	void Clear();
-	C4ParticleDef *GetDef(const char *name, C4ParticleDef *exclude=nullptr);
+	C4ParticleDef *GetDef(std::string_view name, C4ParticleDef *exclude=nullptr);
 
 	friend class C4ParticleDef;
 };

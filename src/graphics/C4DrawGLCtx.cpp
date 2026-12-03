@@ -180,9 +180,9 @@ private:
 		LPWSTR buffer = nullptr;
 		FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_FROM_SYSTEM,
 			nullptr, err, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), reinterpret_cast<LPWSTR>(&buffer), 0, nullptr);
-		StdStrBuf str(buffer);
+		std::string str = WStrToString(buffer);
 		LocalFree(buffer);
-		return std::string(str.getData(), str.getLength());
+		return str;
 	}
 };
 

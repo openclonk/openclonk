@@ -37,7 +37,7 @@ class C4ConsoleQtDefinitionListModel : public QAbstractItemModel
 	{
 		std::vector<std::unique_ptr<DefListNode> > items;
 		C4Def *def{nullptr};
-		StdCopyStrBuf name, filename;
+		std::string name, filename;
 		int32_t idx{0};
 		DefListNode *parent{nullptr};
 

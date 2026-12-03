@@ -38,7 +38,7 @@ C4PropertyPath::C4PropertyPath(C4PropList *target) : get_path_type(PPT_Root), se
 		C4PropListStatic *target_static;
 		if (obj)
 		{
-			get_path.Format("Object(%d)", (int)obj->Number);
+			get_path = FormatString("Object(%d)", (int)obj->Number);
 			root = get_path;
 		}
 		else if ((target_static = target->IsStatic()))
@@ -64,43 +64,43 @@ C4PropertyPath::C4PropertyPath(C4Effect *fx, C4Object *target_obj) : get_path_ty
 		if (ofx == fx) break; else if (!strcmp(ofx->GetName(), name)) ++index;
 	if (target_obj)
 	{
-		get_path.Format(R"(GetEffect("%s", Object(%d), %d))", name, (int)target_obj->Number, (int)index);
-		root.Format("Object(%d)", (int)target_obj->Number);
+		get_path = FormatString(R"(GetEffect("%s", Object(%d), %d))", name, (int)target_obj->Number, (int)index);
+		root = FormatString("Object(%d)", (int)target_obj->Number);
 	}
 	else
 	{
-		get_path.Format(R"(GetEffect("%s", nil, %d))", name, (int)index);
-		root = ::Strings.P[P_Global].GetData();
+		get_path = FormatString(R"(GetEffect("%s", nil, %d))", name, (int)index);
+		root = ::Strings.P[P_Global].GetCStr();
 	}
 }
 
 C4PropertyPath::C4PropertyPath(const C4PropertyPath &parent, int32_t elem_index) : root(parent.root)
 {
-	get_path.Format("%s[%d]", parent.GetGetPath(), (int)elem_index);
+	get_path = FormatString("%s[%d]", parent.GetGetPath(), (int)elem_index);
 	get_path_type = set_path_type = PPT_Index;
 }
 
 C4PropertyPath::C4PropertyPath(const C4PropertyPath &parent, const char *child_property)
 	: get_path_type(PPT_Property), set_path_type(PPT_Property), root(parent.root)
 {
-	get_path.Format("%s.%s", parent.GetGetPath(), child_property);
+	get_path = FormatString("%s.%s", parent.GetGetPath(), child_property);
 }
 
 void C4PropertyPath::SetSetPath(const C4PropertyPath &parent, const char *child_property, C4PropertyPath::PathType path_type)
 {
 	set_path_type = path_type;
 	if (path_type == PPT_Property)
-		set_path.Format("%s.%s", parent.GetGetPath(), child_property);
+		set_path = FormatString("%s.%s", parent.GetGetPath(), child_property);
 	else if (path_type == PPT_SetFunction)
-		set_path.Format("%s->%s", parent.GetGetPath(), child_property);
+		set_path = FormatString("%s->%s", parent.GetGetPath(), child_property);
 	else if (path_type == PPT_GlobalSetFunction)
 	{
-		set_path.Copy(parent.GetGetPath());
-		argument.Copy(child_property);
+		set_path = parent.GetGetPath();
+		argument = child_property;
 	}
 	else if (path_type == PPT_RootSetFunction)
 	{
-		set_path.Format("%s->%s", parent.GetRoot(), child_property);
+		set_path = FormatString("%s->%s", parent.GetRoot(), child_property);
 	}
 	else
 	{
@@ -112,15 +112,15 @@ void C4PropertyPath::SetProperty(const char *set_string) const
 {
 	// Compose script to update property
 	const char *set_path_c = GetSetPath();
-	StdStrBuf script;
+	std::string script;
 	if (set_path_type == PPT_SetFunction || set_path_type == PPT_RootSetFunction)
-		script.Format("%s(%s)", set_path_c, set_string);
+		script = FormatString("%s(%s)", set_path_c, set_string);
 	else if (set_path_type == PPT_GlobalSetFunction)
-		script.Format("%s(%s,%s)", argument.getData(), set_path_c, set_string);
+		script = FormatString("%s(%s,%s)", argument.c_str(), set_path_c, set_string);
 	else
-		script.Format("%s=%s", set_path_c, set_string);
+		script = FormatString("%s=%s", set_path_c, set_string);
 	// Execute synced scripted
-	::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script.getData(), 0, false));
+	::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script.c_str(), 0, false));
 }
 
 void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *ignore_reference_parent) const
@@ -130,23 +130,22 @@ void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *
 
 C4Value C4PropertyPath::ResolveValue() const
 {
-	if (!get_path.getLength()) return C4VNull;
-	return AulExec.DirectExec(::ScriptEngine.GetPropList(), get_path.getData(), "resolve property", false, nullptr);
+	if (get_path.empty()) return C4VNull;
+	return AulExec.DirectExec(::ScriptEngine.GetPropList(), get_path.c_str(), "resolve property", false, nullptr);
 }
 
 C4Value C4PropertyPath::ResolveRoot() const
 {
-	if (!root.getLength()) return C4VNull;
-	return AulExec.DirectExec(::ScriptEngine.GetPropList(), root.getData(), "resolve property root", false, nullptr);
+	if (root.empty()) return C4VNull;
+	return AulExec.DirectExec(::ScriptEngine.GetPropList(), root.c_str(), "resolve property root", false, nullptr);
 }
 
 void C4PropertyPath::DoCall(const char *call_string) const
 {
 	// Compose script call
-	StdStrBuf script;
-	script.Format(call_string, get_path.getData());
+	std::string script = FormatString(call_string, get_path.c_str());
 	// Execute synced scripted
-	::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script.getData(), 0, false));
+	::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script.c_str(), 0, false));
 }
 
 

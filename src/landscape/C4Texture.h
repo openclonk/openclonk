@@ -39,7 +39,7 @@ public:
 	void SetMaterialShape(class C4TextureShape *s) { material_shape.reset(s); }
 	class C4TextureShape *GetMaterialShape() const { return material_shape.get(); }
 protected:
-	StdStrBuf Name;
+	std::string Name;
 	uint32_t AvgColor;
 	std::unique_ptr<class C4TextureShape> material_shape;
 	C4Texture *Next;
@@ -51,14 +51,14 @@ class C4TexMapEntry
 public:
 	C4TexMapEntry();
 private:
-	StdCopyStrBuf Material, Texture;
+	std::string Material, Texture; // Material is empty if the entry is unused
 	int32_t iMaterialIndex;
 	C4Material *pMaterial{nullptr};
 	C4Pattern MatPattern;
 public:
-	bool isNull() const { return Material.isNull(); }
-	const char *GetMaterialName() const { return Material.getData(); }
-	const char *GetTextureName() const { return Texture.getData(); }
+	bool isNull() const { return Material.empty(); }
+	const char *GetMaterialName() const { return isNull() ? nullptr : Material.c_str(); }
+	const char *GetTextureName() const { return isNull() ? nullptr : Texture.c_str(); }
 	int32_t GetMaterialIndex() const { return iMaterialIndex; }
 	C4Material *GetMaterial() const { return pMaterial; }
 	const C4Pattern &GetPattern() const { return MatPattern; }

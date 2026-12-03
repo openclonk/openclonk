@@ -211,7 +211,7 @@ public:
 	LandscapeMode landscape_mode;
 	bool flat_chunk_shapes;
 	int32_t editcursor_mode, drawing_tool;
-	StdCopyStrBuf material, texture, back_material, back_texture;
+	std::string material, texture, back_material, back_texture;
 
 	// Updating states to prevent callbacks on internal selection updates
 	int32_t is_object_selection_updating;
@@ -235,10 +235,10 @@ public:
 	void SetLandscapeMode(LandscapeMode to_landscape_mode, bool to_flat_chunk_shapes) { landscape_mode = to_landscape_mode; flat_chunk_shapes = to_flat_chunk_shapes; UpdateActionStates(); }
 	void SetEditCursorMode(int32_t to_editcursor_mode) { editcursor_mode = to_editcursor_mode; UpdateActionStates(); }
 	void SetDrawingTool(int32_t to_drawing_tool) { drawing_tool = to_drawing_tool; UpdateActionStates(); }
-	void SetMaterial(const char *new_material) { material.Copy(new_material); UpdateMatTex(); }
-	void SetTexture(const char *new_texture) { texture.Copy(new_texture); UpdateMatTex(); }
-	void SetBackMaterial(const char *new_material) { back_material.Copy(new_material); UpdateBackMatTex(); }
-	void SetBackTexture(const char *new_texture) { back_texture.Copy(new_texture); UpdateBackMatTex(); }
+	void SetMaterial(const char *new_material) { material = new_material ? new_material : ""; UpdateMatTex(); }
+	void SetTexture(const char *new_texture) { texture = new_texture ? new_texture : ""; UpdateMatTex(); }
+	void SetBackMaterial(const char *new_material) { back_material = new_material ? new_material : ""; UpdateBackMatTex(); }
+	void SetBackTexture(const char *new_texture) { back_texture = new_texture ? new_texture : ""; UpdateBackMatTex(); }
 	void SetRecording(bool to_recording) { recording = to_recording; UpdateActionStates(); }
 	void SetNetEnabled(bool enabled) { net_enabled = enabled; UpdateActionStates(); }
 	
@@ -259,7 +259,7 @@ public:
 	void OnCreatorCurrentChanged(const QModelIndex & current, const QModelIndex & previous);
 	void UpdateActionObject(C4Object *new_action_object);
 
-	bool CreateNewScenario(StdStrBuf *out_filename, bool *out_host_as_network); // show "new scenario" dialogue; return true if new scenario is created
+	bool CreateNewScenario(std::string *out_filename, bool *out_host_as_network); // show "new scenario" dialogue; return true if new scenario is created
 
 #ifdef USE_WIN32_WINDOWS
 	bool HandleWin32KeyboardMessage(MSG *msg);
