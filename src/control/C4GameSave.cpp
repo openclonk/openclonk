@@ -85,7 +85,7 @@ bool C4GameSave::SaveCore()
 	if (IsExact())
 	{
 		// Store used definitions
-		rC4S.Definitions.SetModules(Game.DefinitionFilenames,Config.General.SystemDataPath, Config.General.UserDataPath);
+		rC4S.Definitions.SetModules(Game.DefinitionFilenames,Config.General.SystemDataPath.c_str(), Config.General.UserDataPath.c_str());
 		// Save game parameters
 		if (!Game.Parameters.Save(*pSaveGroup, &Game.C4S)) return false;
 	}
@@ -248,7 +248,7 @@ bool C4GameSave::SaveDesc(C4Group &hToGroup)
 
 	// Generate Filename
 	char szLang[3];
-	SCopyUntil(Config.General.Language, szLang, ',', 2);
+	SCopyUntil(Config.General.Language.c_str(), szLang, ',', 2);
 	std::string sFilename = FormatString(C4CFN_ScenarioDesc,szLang);
 
 	// Save to file

@@ -622,7 +622,7 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 			szFn = Config.AtRelativePath(szFn);
 			if (*GetFilename(szFn) == '.') continue; // ignore ".", ".." and private files (".*")
 			if (!WildcardMatch(C4CFN_PlayerFiles, GetFilename(szFn))) continue;
-			bool fIsParticipating = !!SIsModule(Config.General.Participants, szFn, nullptr, false);
+			bool fIsParticipating = !!IsModule(Config.General.Participants, szFn);
 			pPlrItem = new PlayerListItem(this, pPlrListBox, nullptr, fIsParticipating);
 			try
 			{
@@ -744,13 +744,15 @@ void C4StartupPlrSelDlg::UpdateActivatedPlayers()
 {
 	assert(eMode == PSDM_Player);
 	// refill Config.General.Participants-list
-	*Config.General.Participants = '\0';
+	Config.General.Participants.clear();
 	for (ListItem *pPlrItem = static_cast<ListItem *>(pPlrListBox->GetFirst()); pPlrItem; pPlrItem = pPlrItem->GetNext())
 		if (pPlrItem->IsActivated())
 		{
-			const char *szAddFilename = pPlrItem->GetFilename().c_str();
-			if (std::strlen(Config.General.Participants) + 1 + std::strlen(szAddFilename) < sizeof(Config.General.Participants))
-				SAddModule(Config.General.Participants, szAddFilename);
+			const std::string &add_filename = pPlrItem->GetFilename();
+			// The list used to be a fixed-size buffer; keep its limit, because
+			// it is still copied into such buffers (e.g. C4Game::PlayerFilenames)
+			if (Config.General.Participants.size() + 1 + add_filename.size() <= CFG_MaxString)
+				AddModule(Config.General.Participants, add_filename);
 			else
 			{
 				pPlrItem->SetActivated(false);
@@ -1608,8 +1610,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 					{
 						// no main player selection dialog: This means that this dlg was shown as a creation dialog from the main startup dlg
 						// Just set the newly created player as current selection
-						SCopy(Config.AtRelativePath(Filename.c_str()),
- Config.General.Participants, sizeof(Config.General.Participants) - 1);
+						Config.General.Participants = Config.AtRelativePath(Filename.c_str());
 					}
 				}
 			}

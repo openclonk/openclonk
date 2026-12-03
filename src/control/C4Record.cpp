@@ -473,25 +473,25 @@ bool C4Playback::Open(C4Group &rGrp)
 	currChunk = chunks.begin();
 	Finished = false;
 	// external debugrec file
-	if (Config.General.DebugRecExternalFile[0] && Config.General.DebugRec)
+	if (!Config.General.DebugRecExternalFile.empty() && Config.General.DebugRec)
 	{
 		if (Config.General.DebugRecWrite)
 		{
-			if (!DbgRecFile.Create(Config.General.DebugRecExternalFile))
+			if (!DbgRecFile.Create(Config.General.DebugRecExternalFile.c_str()))
 			{
-				LogFatal(FormatString(R"(DbgRec: Creation of external file "%s" failed!)", Config.General.DebugRecExternalFile).c_str());
+				LogFatal(FormatString(R"(DbgRec: Creation of external file "%s" failed!)", Config.General.DebugRecExternalFile.c_str()).c_str());
 				return false;
 			}
-			else LogF(R"(DbgRec: Writing to "%s"...)", Config.General.DebugRecExternalFile);
+			else LogF(R"(DbgRec: Writing to "%s"...)", Config.General.DebugRecExternalFile.c_str());
 		}
 		else
 		{
-			if (!DbgRecFile.Open(Config.General.DebugRecExternalFile))
+			if (!DbgRecFile.Open(Config.General.DebugRecExternalFile.c_str()))
 			{
-				LogFatal(FormatString(R"(DbgRec: Opening of external file "%s" failed!)", Config.General.DebugRecExternalFile).c_str());
+				LogFatal(FormatString(R"(DbgRec: Opening of external file "%s" failed!)", Config.General.DebugRecExternalFile.c_str()).c_str());
 				return false;
 			}
-			else LogF(R"(DbgRec: Checking against "%s"...)", Config.General.DebugRecExternalFile);
+			else LogF(R"(DbgRec: Checking against "%s"...)", Config.General.DebugRecExternalFile.c_str());
 		}
 	}
 	// ok
@@ -915,7 +915,7 @@ void C4Playback::Clear()
 	{
 		C4IDPacket *pkt;
 		while ((pkt = DebugRec.firstPkt())) DebugRec.Delete(pkt);
-		if (Config.General.DebugRecExternalFile[0])
+		if (!Config.General.DebugRecExternalFile.empty())
 			DbgRecFile.Close();
 	}
 	// done
@@ -994,7 +994,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 
 	C4PktDebugRec PktInReplay;
 	bool fHasPacketFromHead = false;
-	if (Config.General.DebugRecExternalFile[0])
+	if (!Config.General.DebugRecExternalFile.empty())
 	{
 		if (Config.General.DebugRecWrite)
 		{

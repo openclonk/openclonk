@@ -199,7 +199,7 @@
 	Config.Load();
 	Reloc.Init();
 	Languages.Init();
-	Languages.LoadLanguage(Config.General.LanguageEx);
+	Languages.LoadLanguage(Config.General.LanguageEx.c_str());
 }
 
 // Copies the add-on to the clonk directory

@@ -443,7 +443,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (!Game.IsRunning && SEqualNoCase(szCmdName, "joinplr"))
 	{
 		// compose path from given filename
-		std::string plrPath = FormatString("%s%s", Config.General.UserDataPath, pCmdPar);
+		std::string plrPath = FormatString("%s%s", Config.General.UserDataPath.c_str(), pCmdPar);
 		// player join - check filename
 		if (!ItemExists(plrPath.c_str()))
 		{
@@ -773,7 +773,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		// must add something
 		if (!pCmdPar || !*pCmdPar) return false;
 		// try writing main file (usually {SCENARIO}/TODO.txt); if access is not possible, e.g. because scenario is packed, write to alternate file
-		const char *todo_filenames[] = { ::Config.Developer.TodoFilename, ::Config.Developer.AltTodoFilename };
+		const char *todo_filenames[] = { ::Config.Developer.TodoFilename.c_str(), ::Config.Developer.AltTodoFilename.c_str() };
 		bool success = false;
 		for (auto & i : todo_filenames)
 		{

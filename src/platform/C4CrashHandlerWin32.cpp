@@ -375,7 +375,7 @@ LONG WINAPI GenerateDump(EXCEPTION_POINTERS* pExceptionPointers)
 	// Work on the assumption that the config isn't corrupted
 	wchar_t *filename = reinterpret_cast<wchar_t*>(DumpBuffer);
 	const size_t filename_buffer_size = DumpBufferSize / sizeof(wchar_t);
-	if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, ::Config.General.UserDataPath, strnlen(::Config.General.UserDataPath, sizeof(::Config.General.UserDataPath)), filename, filename_buffer_size))
+	if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, ::Config.General.UserDataPath.c_str(), static_cast<int>(::Config.General.UserDataPath.size()), filename, filename_buffer_size))
 	{
 		// Conversion failed; the likely reason for this is a corrupted config.
 		assert (GetLastError() == ERROR_NO_UNICODE_TRANSLATION);

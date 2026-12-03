@@ -145,7 +145,7 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextAdd(C4GUI::Element *pBtn
 		szFn = Config.AtRelativePath(szFn);
 		if (*GetFilename(szFn) == '.') continue;
 		if (!WildcardMatch(C4CFN_PlayerFiles, GetFilename(szFn))) continue;
-		if (!SIsModule(Config.General.Participants, szFn, nullptr, false))
+		if (!IsModule(Config.General.Participants, szFn))
 			pCtx->AddItem(GetFilenameOnly(szFn), "Let this player join in next game", C4GUI::Ico_Player,
 			              new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, std::string>(this, &C4StartupMainDlg::OnPlayerSelContextAddPlr, std::string(szFn)), nullptr);
 	}
@@ -155,56 +155,49 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextAdd(C4GUI::Element *pBtn
 C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextRemove(C4GUI::Element *pBtn, int32_t iX, int32_t iY)
 {
 	C4GUI::ContextMenu *pCtx = new C4GUI::ContextMenu();
-	char szPlayer[1024+1];
-	for (int i = 0; SCopySegment(Config.General.Participants, i, szPlayer, ';', 1024, true); i++)
-		if (*szPlayer)
-			pCtx->AddItem(GetFilenameOnly(szPlayer), "Remove this player from participation list", C4GUI::Ico_Player, new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, int>(this, &C4StartupMainDlg::OnPlayerSelContextRemovePlr, i), nullptr);
+	for (int i = 0; std::optional<std::string> player = GetModule(Config.General.Participants, i); i++)
+		if (!player->empty())
+			pCtx->AddItem(GetFilenameOnly(player->c_str()), "Remove this player from participation list", C4GUI::Ico_Player, new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, int>(this, &C4StartupMainDlg::OnPlayerSelContextRemovePlr, i), nullptr);
 	return pCtx;
 }
 
 void C4StartupMainDlg::OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const std::string &rsFilename)
 {
 	// De-select all other players for now (see #1529)
-	SCopy(rsFilename.c_str(), Config.General.Participants, sizeof(Config.General.Participants) - 1);
-	//SAddModule(Config.General.Participants, rsFilename.getData());
+	Config.General.Participants = rsFilename;
 	UpdateParticipants();
 }
 
 void C4StartupMainDlg::OnPlayerSelContextRemovePlr(C4GUI::Element *pTarget, const int &iIndex)
 {
-	char szPlayer[1024+1];
-	if (SCopySegment(Config.General.Participants, iIndex, szPlayer, ';', 1024, true))
-		SRemoveModule(Config.General.Participants, szPlayer, false);
+	if (std::optional<std::string> player = GetModule(Config.General.Participants, iIndex))
+		RemoveModule(Config.General.Participants, *player, false);
 	UpdateParticipants();
 }
 
 void C4StartupMainDlg::UpdateParticipants()
 {
 	// First validate all participants (files must exist)
-	std::string strPlayers(Config.General.Participants);
-	std::vector<char> strPlayer(1025);
-	*Config.General.Participants=0;
-	for (int i = 0; SCopySegment(strPlayers.c_str(), i, &strPlayer[0], ';', strPlayer.size() - 1, true); i++)
+	std::string strPlayers = Config.General.Participants;
+	Config.General.Participants.clear();
+	for (int i = 0; std::optional<std::string> player = GetModule(strPlayers, i); i++)
 	{
-		const char *szPlayer = &strPlayer[0];
-		std::string strPlayerFile(Config.General.UserDataPath);
-		strPlayerFile.append(szPlayer);
-		if (!szPlayer || !*szPlayer) continue;
-		if (!FileExists(strPlayerFile.c_str())) continue;
-		if (!SEqualNoCase(GetExtension(szPlayer), "ocp")) continue; // additional sanity check to clear strange exe-path-only entries in player list?
-		SAddModule(Config.General.Participants, szPlayer);
+		if (player->empty()) continue;
+		if (!FileExists((Config.General.UserDataPath + *player).c_str())) continue;
+		if (!SEqualNoCase(GetExtension(player->c_str()), "ocp")) continue; // additional sanity check to clear strange exe-path-only entries in player list?
+		AddModule(Config.General.Participants, *player);
 	}
 	// Draw selected players - we are currently displaying the players stored in Config.General.Participants.
 	// Existence of the player files is not validated and player filenames are displayed directly
 	// (names are not loaded from the player core).
 	strPlayers = LoadResStr("IDS_DESC_PLRS");
-	if (!Config.General.Participants[0])
+	if (Config.General.Participants.empty())
 		strPlayers.append(LoadResStr("IDS_DLG_NOPLAYERSSELECTED"));
 	else
-		for (int i = 0; SCopySegment(Config.General.Participants, i, &strPlayer[0], ';', 1024, true); i++)
+		for (int i = 0; std::optional<std::string> player = GetModule(Config.General.Participants, i); i++)
 		{
 			if (i > 0) strPlayers.append(", ");
-			strPlayers.append(GetFilenameOnly(&strPlayer[0]));
+			strPlayers.append(GetFilenameOnly(player->c_str()));
 		}
 	pParticipantsLbl->SetText(strPlayers.c_str());
 }

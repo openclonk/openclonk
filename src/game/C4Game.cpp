@@ -134,7 +134,7 @@ bool C4Game::InitDefs()
 		int min_progress = 25 + (25 * i) / def_res_count;
 		int max_progress = 25 + (25 * (i + 1)) / def_res_count;
 		++i;
-		def_count += ::Definitions.Load(def->getFile(),C4D_Load_RX, Config.General.LanguageEx,&Application.SoundSystem, true, min_progress, max_progress);
+		def_count += ::Definitions.Load(def->getFile(),C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem, true, min_progress, max_progress);
 
 		// Def load failure
 		if (::Definitions.LoadFailure)
@@ -144,7 +144,7 @@ bool C4Game::InitDefs()
 	}
 
 	// Load for scenario file - ignore sys group here, because it has been loaded already
-	def_count += ::Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx,&Application.SoundSystem, true, true, 35, 40, false);
+	def_count += ::Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem, true, true, 35, 40, false);
 
 	// Absolutely no defs: we don't like that
 	if (!def_count)
@@ -266,7 +266,7 @@ bool C4Game::OpenScenario()
 #ifndef _DEBUG
 	if (C4S.Head.MissionAccess[0]
 	 && !Application.isEditor
-	 && !SIsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()))
+	 && !IsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()))
 	{
 		LogFatal(LoadResStr("IDS_PRC_NOMISSIONACCESS"));
 		return false;
@@ -275,8 +275,8 @@ bool C4Game::OpenScenario()
 #endif
 
 	// Title
-	C4Language::LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx);
-	if (std::optional<std::string> title = Title.GetLanguageString(Config.General.LanguageEx))
+	C4Language::LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx.c_str());
+	if (std::optional<std::string> title = Title.GetLanguageString(Config.General.LanguageEx.c_str()))
 	{
 		ScenarioTitle = std::move(*title);
 	}
@@ -286,7 +286,7 @@ bool C4Game::OpenScenario()
 	}
 
 	// String tables
-	C4Language::LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
+	C4Language::LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 
 	// Custom scenario parameter definitions. Load even as network client to get localized option names
 	ScenarioParameterDefs.Load(ScenarioFile, &ScenarioLangStringTable);
@@ -426,7 +426,7 @@ bool C4Game::Init()
 	// Must be done here, because InitGame calls PlayerInfos.InitLocal
 	if (!*PlayerFilenames)
 	{
-		SCopy(Config.General.Participants, PlayerFilenames, std::min(sizeof(PlayerFilenames), sizeof(Config.General.Participants)) - 1);
+		SCopy(Config.General.Participants.c_str(), PlayerFilenames, sizeof(PlayerFilenames) - 1);
 	}
 
 	// Join a game?
@@ -1735,7 +1735,7 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 		{
 			// Get loaded def or try to load def from file
 			if ((def = C4Id2Def(id))
-			 || (::Definitions.Load(filename, C4D_Load_RX, Config.General.LanguageEx,&Application.SoundSystem) && (def = C4Id2Def(id))) )
+			 || (::Definitions.Load(filename, C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
@@ -2483,7 +2483,7 @@ bool C4Game::ReloadFile(const char *filepath)
 		return ReloadDef(def->id);
 	}
 	// script?
-	if (ScriptEngine.ReloadScript(relative_path, Config.General.LanguageEx))
+	if (ScriptEngine.ReloadScript(relative_path, Config.General.LanguageEx.c_str()))
 	{
 		ReLinkScriptEngine();
 	}
@@ -2522,7 +2522,7 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Reload def
 	bool reload_succeeded;
-	if (::Definitions.Reload(def, C4D_Load_RX, Config.General.LanguageEx, &Application.SoundSystem))
+	if (::Definitions.Reload(def, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
@@ -2685,11 +2685,11 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(55);
 
 		// Scenario scripts (and local system.ocg)
-		::GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx, &ScenarioLangStringTable);
+		::GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Map scripts
-		::MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx, &ScenarioLangStringTable);
+		::MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Scenario objects
-		pScenarioObjectsScript->Load(ScenarioFile, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx, &ScenarioLangStringTable);
+		pScenarioObjectsScript->Load(ScenarioFile, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// After defs to get overloading priority
 		if (!LoadAdditionalSystemGroup(ScenarioFile))
 		{
@@ -3014,7 +3014,7 @@ bool C4Game::InitScriptEngine()
 		// host will be destroyed by script engine, so drop the references
 		C4ScriptHost *script_host = new C4ExtraScriptHost();
 		script_host->Reg2List(&ScriptEngine);
-		script_host->Load(File, filename.c_str(), Config.General.LanguageEx, &MainSysLangStringTable);
+		script_host->Load(File, filename.c_str(), Config.General.LanguageEx.c_str(), &MainSysLangStringTable);
 	}
 
 	// if it's a physical group: watch out for changes
@@ -3591,7 +3591,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 	if (SysGroup.OpenAsChild(&parent_group, C4CFN_System))
 	{
 		C4LangStringTable *local_strings = new C4LangStringTable();
-		C4Language::LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
+		C4Language::LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 		// load custom scenario control definitions
 		if (SysGroup.FindEntry(C4CFN_PlayerControls))
 		{
@@ -3617,7 +3617,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 			// host will be destroyed by script engine, so drop the references
 			C4ScriptHost *script_host = new C4ExtraScriptHost();
 			script_host->Reg2List(&ScriptEngine);
-			script_host->Load(SysGroup, filename.c_str(), Config.General.LanguageEx, local_strings);
+			script_host->Load(SysGroup, filename.c_str(), Config.General.LanguageEx.c_str(), local_strings);
 		}
 		// if it's a physical group: watch out for changes
 		if (!SysGroup.IsPacked() && Game.pFileMonitor)
@@ -3728,7 +3728,7 @@ bool C4Game::InitKeyboard()
 void C4Game::UpdateLanguage()
 {
 	// Reload System.ocg string table
-	C4Language::LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
+	C4Language::LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 }
 
 bool C4Game::InitPlayerControlSettings()
@@ -4843,7 +4843,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 	}
 	// This is a proplist. Resolve the language as the key.
 	char lang_code[3] = "";
-	for (int32_t lang_index = 0; SCopySegment(Config.General.LanguageEx, lang_index, lang_code, ',', 2); ++lang_index)
+	for (int32_t lang_index = 0; SCopySegment(Config.General.LanguageEx.c_str(), lang_index, lang_code, ',', 2); ++lang_index)
 	{
 		C4String *lang_string = ::Strings.FindString(lang_code);
 		if (lang_string) // If the string is not found, it cannot be the key in a prop list

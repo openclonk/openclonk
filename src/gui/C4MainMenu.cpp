@@ -71,7 +71,7 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 	if (GfxR->fctPlayerClr.Surface)
 		GfxR->fctPlayerClr.Surface->SetClr(0xff);
 	InitRefSym(GfxR->fctPlayerClr, LoadResStr("IDS_MENU_NOPLRFILES"), iPlayer);
-	for (DirectoryIterator iter(Config.General.UserDataPath); *iter; ++iter)
+	for (DirectoryIterator iter(Config.General.UserDataPath.c_str()); *iter; ++iter)
 		if (WildcardMatch("*.ocp", *iter))
 		{
 			std::string szFilename = *iter;

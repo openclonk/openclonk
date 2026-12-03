@@ -104,8 +104,8 @@ bool C4Application::DoInit(int argc, char * argv[])
 	Log(C4ENGINECAPTION);
 	LogF("Version: %s %s (%s - %s)", C4VERSION, C4_OS, GetRevision(), C4REVISION_TS);
 	LogF(R"(ExePath: "%s")", Config.General.ExePath.c_str());
-	LogF(R"(SystemDataPath: "%s")", Config.General.SystemDataPath);
-	LogF(R"(UserDataPath: "%s")", Config.General.UserDataPath);
+	LogF(R"(SystemDataPath: "%s")", Config.General.SystemDataPath.c_str());
+	LogF(R"(UserDataPath: "%s")", Config.General.UserDataPath.c_str());
 
 	// Init C4Group
 	C4Group_SetProcessCallback(&ProcessCallback);
@@ -139,7 +139,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	// Init external language packs
 	Languages.Init();
 	// Load language string table
-	if (!Languages.LoadLanguage(Config.General.LanguageEx))
+	if (!Languages.LoadLanguage(Config.General.LanguageEx.c_str()))
 		// No language table was loaded - bad luck...
 		if (!Languages.HasStringTable())
 			Log("WARNING: No language string table loaded!");
@@ -325,7 +325,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			if (optarg && optarg[0])
 			{
 				LogF("Reading from DebugRec file '%s'", optarg);
-				SCopy(optarg, Config.General.DebugRecExternalFile, _MAX_PATH);
+				Config.General.DebugRecExternalFile = optarg;
 			}
 			else
 				Log("Reading DebugRec from CtrlRec file in scenario record");
@@ -336,7 +336,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			if (optarg && optarg[0])
 			{
 				LogF("Writing to DebugRec file '%s'", optarg);
-				SCopy(optarg, Config.General.DebugRecExternalFile, _MAX_PATH);
+				Config.General.DebugRecExternalFile = optarg;
 			}
 			else
 				Log("Writing DebugRec to CtrlRec file in scenario record");
@@ -347,7 +347,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		case 'n': Game.NetworkActive = true; break;
 		case 'N': Game.NetworkActive = false; break;
 		// Language override by parameter
-		case 'L': SCopy(optarg, Config.General.LanguageEx, CFG_MaxString); break;
+		case 'L': Config.General.LanguageEx = optarg; break;
 		// port overrides
 		case 't': Config.Network.PortTCP = atoi(optarg); break;
 		case 'u': Config.Network.PortUDP = atoi(optarg); break;
@@ -845,7 +845,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 {
 #ifndef USE_CONSOLE
 	// safety
-	if (!szFontFace || !*szFontFace || iFontSize<1 || SLen(szFontFace)>=static_cast<int>(sizeof Config.General.RXFontName)) return false;
+	if (!szFontFace || !*szFontFace || iFontSize<1 || SLen(szFontFace)>CFG_MaxString) return false;
 	// first, check if the selected font can be created at all
 	// check regular font only - there's no reason why the other fonts couldn't be created
 	CStdFont TestFont;
@@ -854,13 +854,13 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	// OK; reinit all fonts
 	std::string sOldFont = Config.General.RXFontName;
 	int32_t iOldFontSize = Config.General.RXFontSize;
-	SCopy(szFontFace, Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
+	Config.General.RXFontName = szFontFace;
 	Config.General.RXFontSize = iFontSize;
 	if (!::GraphicsResource.InitFonts() || !C4Startup::Get()->Graphics.InitFonts())
 	{
 		// failed :o
 		// shouldn't happen. Better restore config.
-		SCopy(sOldFont.c_str(), Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
+		Config.General.RXFontName = sOldFont.c_str();
 		Config.General.RXFontSize = iOldFontSize;
 		return false;
 	}

@@ -79,7 +79,7 @@ bool C4StartupGraphics::Init()
 #ifndef USE_CONSOLE
 bool C4StartupGraphics::InitFonts()
 {
-	const char *szFont = Config.General.RXFontName;
+	const char *szFont = Config.General.RXFontName.c_str();
 	if (!::FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &::GraphicsResource.Files, false))
 		{ LogFatal("Font Error (1)"); return false; }
 	Game.SetInitProgress(97);

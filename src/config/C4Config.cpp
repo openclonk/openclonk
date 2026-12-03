@@ -47,22 +47,21 @@ void C4ConfigGeneral::CompileFunc(StdCompiler *compiler)
 	// For those without the ability to intuitively guess what the falses and trues mean:
 	// its mkNamingAdapt(field, name, default, fPrefillDefault, fStoreDefault)
 	// where fStoreDefault writes out the value to the config even if it's the same as the default.
-#define s mkStringAdaptM
-	compiler->Value(mkNamingAdapt(s(Name),             "Name",               ""             ));
-	compiler->Value(mkNamingAdapt(s(Language),         "Language",           "", false, true));
-	compiler->Value(mkNamingAdapt(s(LanguageEx),       "LanguageEx",         "", false, true));
-	compiler->Value(mkNamingAdapt(s(Participants),     "Participants",       ""             ));
+	compiler->Value(mkNamingAdapt(Name,             "Name",               ""             ));
+	compiler->Value(mkNamingAdapt(Language,         "Language",           "", false, true));
+	compiler->Value(mkNamingAdapt(LanguageEx,       "LanguageEx",         "", false, true));
+	compiler->Value(mkNamingAdapt(Participants,     "Participants",       ""             ));
 
 	// deliberately not grandfathering UserPath setting, since it was written to config by default
-	compiler->Value(mkNamingAdapt(s(ConfigUserPath),   "UserDataPath",       "", false, true));
-	compiler->Value(mkNamingAdapt(s(ModsDataPath),     "ModsDataPath",       "", false, true));
+	compiler->Value(mkNamingAdapt(ConfigUserPath,   "UserDataPath",       "", false, true));
+	compiler->Value(mkNamingAdapt(ModsDataPath,     "ModsDataPath",       "", false, true));
 	// assimilate old data
-	compiler->Value(mkNamingAdapt(s(Adopt.PlayerPath), "PlayerPath",       ""));
+	compiler->Value(mkNamingAdapt(Adopt.PlayerPath, "PlayerPath",       ""));
 
 	// temporary path only set during updates
-	compiler->Value(mkNamingAdapt(s(TempUpdatePath),   "TempUpdatePath",     ""));
+	compiler->Value(mkNamingAdapt(TempUpdatePath,   "TempUpdatePath",     ""));
 
-	compiler->Value(mkNamingAdapt(s(MissionAccess),    "MissionAccess",      "", false, true));
+	compiler->Value(mkNamingAdapt(MissionAccess,    "MissionAccess",      "", false, true));
 	compiler->Value(mkNamingAdapt(FPS,                 "FPS",                0              ));
 	compiler->Value(mkNamingAdapt(DefRec,              "DefRec",             0              ));
 	compiler->Value(mkNamingAdapt(ScreenshotFolder,    "ScreenshotFolder",   "Screenshots",  false, true));
@@ -73,7 +72,7 @@ void C4ConfigGeneral::CompileFunc(StdCompiler *compiler)
 #ifdef _WIN32
 	compiler->Value(mkNamingAdapt(MMTimer,             "MMTimer",            1              ));
 #endif
-	compiler->Value(mkNamingAdapt(s(RXFontName),       "FontName",           C4DEFAULT_FONT_NAME,   false, true));
+	compiler->Value(mkNamingAdapt(RXFontName,       "FontName",           C4DEFAULT_FONT_NAME,   false, true));
 	compiler->Value(mkNamingAdapt(RXFontSize,          "FontSize",           14,            false, true));
 	compiler->Value(mkNamingAdapt(GamepadEnabled,      "GamepadEnabled",     true           ));
 	compiler->Value(mkNamingAdapt(FirstStart,          "FirstStart",         true           ));
@@ -83,14 +82,14 @@ void C4ConfigGeneral::CompileFunc(StdCompiler *compiler)
 void C4ConfigDeveloper::CompileFunc(StdCompiler *compiler)
 {
 	compiler->Value(mkNamingAdapt(AutoFileReload,      "AutoFileReload",     1                    , false, true));
-	compiler->Value(mkNamingAdapt(s(TodoFilename),     "TodoFilename",       "{SCENARIO}/TODO.txt", false, true));
-	compiler->Value(mkNamingAdapt(s(AltTodoFilename),  "AltTodoFilename2",   "{USERPATH}/TODO.txt", false, true));
+	compiler->Value(mkNamingAdapt(TodoFilename,     "TodoFilename",       "{SCENARIO}/TODO.txt", false, true));
+	compiler->Value(mkNamingAdapt(AltTodoFilename,  "AltTodoFilename2",   "{USERPATH}/TODO.txt", false, true));
 	compiler->Value(mkNamingAdapt(MaxScriptMRU,        "MaxScriptMRU",       30                   , false, false));
 	compiler->Value(mkNamingAdapt(DebugShapeTextures,  "DebugShapeTextures", 0                    , false, true));
 	compiler->Value(mkNamingAdapt(ShowHelp,            "ShowHelp",           true                 , false, false));
 	for (int32_t i = 0; i < CFG_MaxEditorMRU; ++i)
 	{
-		compiler->Value(mkNamingAdapt(s(RecentlyEditedSzenarios[i]), FormatString("EditorMRU%02d", (int)i).c_str(), "", false, false));
+		compiler->Value(mkNamingAdapt(RecentlyEditedSzenarios[i], FormatString("EditorMRU%02d", (int)i).c_str(), "", false, false));
 	}
 }
 
@@ -105,7 +104,7 @@ void C4ConfigDeveloper::AddRecentlyEditedScenario(const char *filename)
 	int32_t move_down_num;
 	for (move_down_num = 0; move_down_num < CFG_MaxEditorMRU - 1; ++move_down_num)
 	{
-		if (!strncmp(filename, RecentlyEditedSzenarios[move_down_num], CFG_MaxString))
+		if (RecentlyEditedSzenarios[move_down_num] == filename)
 		{
 			break;
 		}
@@ -113,10 +112,10 @@ void C4ConfigDeveloper::AddRecentlyEditedScenario(const char *filename)
 	// Move them down
 	for (int32_t i = move_down_num; i > 0; --i)
 	{
-		SCopy(RecentlyEditedSzenarios[i - 1], RecentlyEditedSzenarios[i], CFG_MaxString);
+		RecentlyEditedSzenarios[i] = RecentlyEditedSzenarios[i - 1];
 	}
 	// Put current scenario in
-	SCopy(filename, RecentlyEditedSzenarios[0], CFG_MaxString);
+	RecentlyEditedSzenarios[0] = filename;
 }
 
 void C4ConfigGraphics::CompileFunc(StdCompiler *compiler)
@@ -160,7 +159,7 @@ void C4ConfigNetwork::CompileFunc(StdCompiler *compiler)
 {
 	compiler->Value(mkNamingAdapt(ControlRate,             "ControlRate",          3            ,false, true));
 	compiler->Value(mkNamingAdapt(ControlPreSend,          "ControlPreSend",       -1            ));
-	compiler->Value(mkNamingAdapt(s(WorkPath),             "WorkPath",             "Network"     ,false, true));
+	compiler->Value(mkNamingAdapt(WorkPath,             "WorkPath",             "Network"     ,false, true));
 	compiler->Value(mkNamingAdapt(Lobby,                   "Lobby",                0             ));
 	compiler->Value(mkNamingAdapt(NoRuntimeJoin,           "NoRuntimeJoin",        1             ,false, true));
 	compiler->Value(mkNamingAdapt(NoReferenceRequest,      "NoReferenceRequest",   0             ));
@@ -181,12 +180,12 @@ void C4ConfigNetwork::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(MasterReferencePeriod,   "MasterReferencePeriod",120           ));
 	compiler->Value(mkNamingAdapt(LeagueServerSignUp,      "LeagueServerSignUp",   0             ));
 	compiler->Value(mkNamingAdapt(UseAlternateServer,      "UseAlternateServer",   0             ));
-	compiler->Value(mkNamingAdapt(s(AlternateServerAddress),"AlternateServerAddress", "https://league.openclonk.org/league.php"));
+	compiler->Value(mkNamingAdapt(AlternateServerAddress,"AlternateServerAddress", "https://league.openclonk.org/league.php"));
 	compiler->Value(mkNamingAdapt(UseAlternateModDatabaseServer, "UseAlternateModDatabaseServer", 0));
-	compiler->Value(mkNamingAdapt(s(AlternateModDatabaseServerAddress), "AlternateModDatabaseServerAddress", "https://mods.openclonk.org/api/"));
-	compiler->Value(mkNamingAdapt(s(LastPassword),         "LastPassword",         "Wipf"        ));
+	compiler->Value(mkNamingAdapt(AlternateModDatabaseServerAddress, "AlternateModDatabaseServerAddress", "https://mods.openclonk.org/api/"));
+	compiler->Value(mkNamingAdapt(LastPassword,         "LastPassword",         "Wipf"        ));
 #ifdef WITH_AUTOMATIC_UPDATE
-	compiler->Value(mkNamingAdapt(s(UpdateServerAddress),  "UpdateServerAddress",     "https://www.openclonk.org/update/"));
+	compiler->Value(mkNamingAdapt(UpdateServerAddress,  "UpdateServerAddress",     "https://www.openclonk.org/update/"));
 	compiler->Value(mkNamingAdapt(AutomaticUpdate,         "AutomaticUpdate",      0             ,false, true));
 	compiler->Value(mkNamingAdapt(LastUpdateTime,          "LastUpdateTime",       0             ));
 #endif
@@ -194,7 +193,7 @@ void C4ConfigNetwork::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(PacketLogging,           "PacketLogging",        0             ));
 	
 
-	compiler->Value(mkNamingAdapt(s(PuncherAddress),       "PuncherAddress",       "netpuncher.openclonk.org:11115"));
+	compiler->Value(mkNamingAdapt(PuncherAddress,       "PuncherAddress",       "netpuncher.openclonk.org:11115"));
 	compiler->Value(mkNamingAdapt(mkParAdapt(LastLeagueServer, StdCompiler::RCT_All),     "LastLeagueServer",     ""            ));
 	compiler->Value(mkNamingAdapt(mkParAdapt(LastLeaguePlayerName, StdCompiler::RCT_All), "LastLeaguePlayerName", ""            ));
 	compiler->Value(mkNamingAdapt(mkParAdapt(LastLeagueAccount, StdCompiler::RCT_All),    "LastLeagueAccount",    ""            ));
@@ -209,10 +208,10 @@ void C4ConfigLobby::CompileFunc(StdCompiler *compiler)
 
 void C4ConfigIRC::CompileFunc(StdCompiler *compiler)
 {
-	compiler->Value(mkNamingAdapt(s(Server),               "Server",               "irc.euirc.net", false, true));
-	compiler->Value(mkNamingAdapt(s(Nick),                 "Nick",                 ""                    , false, true));
-	compiler->Value(mkNamingAdapt(s(RealName),             "RealName",             ""                    , false, true));
-	compiler->Value(mkNamingAdapt(s(Channel),              "Channel",              "#openclonk"    , false, true));
+	compiler->Value(mkNamingAdapt(Server,               "Server",               "irc.euirc.net", false, true));
+	compiler->Value(mkNamingAdapt(Nick,                 "Nick",                 ""                    , false, true));
+	compiler->Value(mkNamingAdapt(RealName,             "RealName",             ""                    , false, true));
+	compiler->Value(mkNamingAdapt(Channel,              "Channel",              "#openclonk"    , false, true));
 	compiler->Value(mkNamingAdapt(AllowAllChannels,        "AllowAllChannels",     0                     , false, true));
 }
 
@@ -220,11 +219,11 @@ void C4ConfigSecurity::CompileFunc(StdCompiler *compiler)
 {
 	compiler->Value(mkNamingAdapt(WasRegistered,           "WasRegistered",        0                   ));
 #ifdef _WIN32
-	compiler->Value(mkNamingAdapt(s(KeyPath),              "KeyPath",              R"(%APPDATA%\)" C4ENGINENAME, false, true));
+	compiler->Value(mkNamingAdapt(KeyPath,              "KeyPath",              R"(%APPDATA%\)" C4ENGINENAME, false, true));
 #elif defined(__linux__)
-	compiler->Value(mkNamingAdapt(s(KeyPath),              "KeyPath",              "$HOME/.clonk/" C4ENGINENICK, false, true));
+	compiler->Value(mkNamingAdapt(KeyPath,              "KeyPath",              "$HOME/.clonk/" C4ENGINENICK, false, true));
 #elif defined(__APPLE__)
-	compiler->Value(mkNamingAdapt(s(KeyPath),              "KeyPath",              "$HOME/Library/Application Support/" C4ENGINENAME, false, true));
+	compiler->Value(mkNamingAdapt(KeyPath,              "KeyPath",              "$HOME/Library/Application Support/" C4ENGINENAME, false, true));
 #endif
 }
 
@@ -281,7 +280,6 @@ void C4ConfigControls::CompileFunc(StdCompiler *compiler)
 #endif
 }
 
-#undef s
 
 C4Config::C4Config()
 {
@@ -518,57 +516,51 @@ void C4ConfigGeneral::DeterminePaths()
 	// Find system-wide data path
 #if defined(_WIN32)
 	// Use ExePath: on windows, everything is installed to one directory
-	SCopy(ExePath.c_str(),SystemDataPath,CFG_MaxString - 1);
+	SystemDataPath = ExePath;
 #elif defined(__APPLE__)
-	SCopy(::Application.GetGameDataPath().c_str(), SystemDataPath, CFG_MaxString - 1);
+	SystemDataPath = ::Application.GetGameDataPath();
 #elif defined(WITH_APPDIR_INSTALLATION)
 	// AppDir: layout like normal unix installation, but relative to executable.
 	auto str = FormatString("%s%s", ExePath.c_str(), OC_SYSTEM_DATA_DIR);
-	SCopy(str.c_str(), SystemDataPath, CFG_MaxString - 1);
+	SystemDataPath = str;
 #elif defined(WITH_AUTOMATIC_UPDATE)
 	// WITH_AUTOMATIC_UPDATE builds are our tarball releases and
 	// development snapshots, i.e. where the game data is at the
 	// same location as the executable.
-	SCopy(ExePath.c_str(),SystemDataPath,CFG_MaxString - 1);
+	SystemDataPath = ExePath;
 #elif defined(OC_SYSTEM_DATA_DIR)
-	SCopy(OC_SYSTEM_DATA_DIR, SystemDataPath, CFG_MaxString - 1);
+	SystemDataPath = OC_SYSTEM_DATA_DIR;
 #else
 #error Please define OC_SYSTEM_DATA_DIR!
 #endif
 	AppendBackslash(SystemDataPath);
 
 	// Find user-specific data path
-	if (ConfigUserPath[0])
+	if (!ConfigUserPath.empty())
 	{
-		SCopy(ConfigUserPath, UserDataPath, CFG_MaxString - 1);
+		UserDataPath = ConfigUserPath;
 	}
 	else
 	{
 #if defined(_WIN32)
-		SCopy(R"(%APPDATA%\)" C4ENGINENAME, UserDataPath, CFG_MaxString - 1);
+		UserDataPath = R"(%APPDATA%\)" C4ENGINENAME;
 #elif defined(__APPLE__)
-		SCopy("$HOME/Library/Application Support/" C4ENGINENAME, UserDataPath, CFG_MaxString - 1);
+		UserDataPath = "$HOME/Library/Application Support/" C4ENGINENAME;
 #else
-		SCopy("$HOME/.clonk/" C4ENGINENICK, UserDataPath, CFG_MaxString - 1);
+		UserDataPath = "$HOME/.clonk/" C4ENGINENICK;
 #endif
 	}
-	C4Config::ExpandEnvironmentVariables(UserDataPath, CFG_MaxString - 1);
+	C4Config::ExpandEnvironmentVariables(&UserDataPath);
 	AppendBackslash(UserDataPath);
 
 	// Screenshot path
-	SCopy(UserDataPath, ScreenshotPath, CFG_MaxString - 1);
-	if (ScreenshotFolder.size() + std::strlen(ScreenshotPath) + 1 <= CFG_MaxString)
-	{
-		SAppend(ScreenshotFolder.c_str(), ScreenshotPath, CFG_MaxString);
-		AppendBackslash(ScreenshotPath);
-	}
+	ScreenshotPath = UserDataPath;
+	ScreenshotPath += ScreenshotFolder;
+	AppendBackslash(ScreenshotPath);
 	// Mods path
-	SCopy(UserDataPath, ModsDataPath, CFG_MaxString - 1);
-	if (ModsFolder.size() + std::strlen(ModsDataPath) + 1 <= CFG_MaxString)
-	{
-		SAppend(ModsFolder.c_str(), ModsDataPath, CFG_MaxString);
-		AppendBackslash(ModsDataPath);
-	}
+	ModsDataPath = UserDataPath;
+	ModsDataPath += ModsFolder;
+	AppendBackslash(ModsDataPath);
 	// Create user path if it doesn't already exist
 	CreatePath(UserDataPath);
 }
@@ -603,12 +595,12 @@ const char* C4Config::AtExePath(const char *filename)
 
 const char* C4Config::AtUserDataPath(const char *filename)
 {
-	return SetAtPathFilename(JoinPath(General.UserDataPath, filename));
+	return SetAtPathFilename(JoinPath(General.UserDataPath.c_str(), filename));
 }
 
 const char* C4Config::AtSystemDataPath(const char *filename)
 {
-	return SetAtPathFilename(JoinPath(General.SystemDataPath, filename));
+	return SetAtPathFilename(JoinPath(General.SystemDataPath.c_str(), filename));
 }
 
 const char* C4Config::AtTempPath(const char *filename)
@@ -618,7 +610,7 @@ const char* C4Config::AtTempPath(const char *filename)
 
 const char* C4Config::AtNetworkPath(const char *filename)
 {
-	return SetAtPathFilename(JoinPath(JoinPath(General.UserDataPath, Network.WorkPath).c_str(), filename));
+	return SetAtPathFilename(JoinPath(JoinPath(General.UserDataPath.c_str(), Network.WorkPath.c_str()).c_str(), filename));
 }
 
 const char *C4Config::AtScreenshotPath(const char *filename)
@@ -648,7 +640,7 @@ bool C4ConfigGeneral::CreateSaveFolder(const char *directory, const char *langua
 		return false;
 	}
 	// Create title component if needed
-	char language[3]; SCopy(Config.General.Language, language, 2);
+	char language[3]; SCopy(Config.General.Language.c_str(), language, 2);
 	std::string title_file = FormatString("%s%c%s", directory, DirectorySeparator, C4CFN_WriteTitle);
 	std::string title_data = FormatString("%s:%s", language, language_title);
 
@@ -670,7 +662,7 @@ const char* C4ConfigNetwork::GetLeagueServerAddress()
 	// Alternate (configurable) league server
 	if (UseAlternateServer)
 	{
-		return AlternateServerAddress;
+		return AlternateServerAddress.c_str();
 	}
 	// Standard (hardcoded) official league server
 	else
@@ -683,7 +675,7 @@ const char* C4ConfigNetwork::GetModDatabaseServerAddress()
 {
 	// Alternate (configurable) mod database server
 	if (UseAlternateModDatabaseServer)
-		return AlternateModDatabaseServerAddress;
+		return AlternateModDatabaseServerAddress.c_str();
 	// Standard (hardcoded) official mod database server
 	else
 		return "https://mods.openclonk.org/api/";
@@ -736,21 +728,21 @@ void C4ConfigControls::ResetKeys()
 const char* C4Config::AtUserDataRelativePath(const char *filename)
 {
 	// Specified file is located in UserDataPath: return relative path
-	return GetRelativePathS(filename, General.UserDataPath);
+	return GetRelativePathS(filename, General.UserDataPath.c_str());
 }
 
 const char* C4Config::AtSystemDataRelativePath(const char *filename)
 {
 	// Specified file is located in SystemDataPath: return relative path
-	return GetRelativePathS(filename, General.SystemDataPath);
+	return GetRelativePathS(filename, General.SystemDataPath.c_str());
 }
 
 const char* C4Config::AtRelativePath(const char *filename)
 {
-	const char *path = GetRelativePathS(filename, General.UserDataPath);
+	const char *path = GetRelativePathS(filename, General.UserDataPath.c_str());
 	if (path == filename)
 	{
-		return GetRelativePathS(filename, General.SystemDataPath);
+		return GetRelativePathS(filename, General.SystemDataPath.c_str());
 	}
 	return path;
 }
@@ -759,7 +751,7 @@ void C4Config::ForceRelativePath(std::string *filename)
 {
 	assert(filename);
 	// Specified file is located in SystemDataPath?
-	const char *relative = GetRelativePathS(filename->c_str(), General.SystemDataPath);
+	const char *relative = GetRelativePathS(filename->c_str(), General.SystemDataPath.c_str());
 	if (relative != filename->c_str())
 	{
 		// return relative path
@@ -779,21 +771,21 @@ void C4Config::ForceRelativePath(std::string *filename)
 void C4ConfigGeneral::DefaultLanguage()
 {
 	// No language defined: default to German or English by system language
-	if (!Language[0])
+	if (Language.empty())
 	{
 		if (IsGermanSystem())
 		{
-			SCopy("DE - Deutsch", Language, CFG_MaxString);
+			Language = "DE - Deutsch";
 		}
 		else
 		{
-			SCopy("US - English", Language, CFG_MaxString);
+			Language = "US - English";
 		}
 	}
 	// No fallback sequence defined: use primary language list
-	if (!LanguageEx[0])
+	if (LanguageEx.empty())
 	{
-		GetLanguageSequence(Language, LanguageEx);
+		LanguageEx = GetLanguageSequence(Language.c_str());
 	}
 }
 
@@ -819,23 +811,24 @@ const char* C4Config::GetSubkeyPath(const char *subkey)
 	return key.c_str();
 }
 
-int C4ConfigGeneral::GetLanguageSequence(const char *source, char *target)
+std::string C4ConfigGeneral::GetLanguageSequence(const char *source)
 {
-	// Copy a condensed list of language codes from the source list to the target string,
-	// skipping any whitespace or long language descriptions. Language sequences are
-	// comma separated.
-	int count = 0;
-	char language[2 + 1];
-	for (int i = 0; SCopySegment(source, i, language, ',', 2, true); i++)
+	// A condensed list of the language codes in the source list, skipping any
+	// whitespace or long language descriptions. Language sequences are comma
+	// separated.
+	std::string result;
+	for (size_t i = 0; std::optional<std::string_view> section = GetSection(source ? source : "", i, ','); i++)
 	{
-		if (language[0])
+		std::string_view language = *section;
+		while (!language.empty() && IsWhiteSpace(language.front())) language.remove_prefix(1);
+		language = language.substr(0, 2);
+		if (!language.empty())
 		{
-			if (target[0]) SAppendChar(',', target);
-			SAppend(language, target);
-			count++;
+			if (!result.empty()) result += ',';
+			result += language;
 		}
 	}
-	return count;
+	return result;
 }
 
 void C4ConfigStartup::CompileFunc(StdCompiler *compiler)
@@ -870,47 +863,28 @@ void C4Config::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(Security,    "Security"    ));
 }
 
-bool C4Config::AddModule(const char *path, char *modules)
-{
-	return SAddModule(modules,path);
-}
-
-bool C4Config::IsModule(const char *path, char *modules)
-{
-	return SIsModule(modules,path);
-}
-
-bool C4Config::RemoveModule(const char *path, char *modules)
-{
-	return SRemoveModule(modules,path);
-}
-
-void C4Config::ExpandEnvironmentVariables(char *path, size_t max_length)
+void C4Config::ExpandEnvironmentVariables(std::string *path)
 {
 #ifdef _WIN32
 	wchar_t buf[_MAX_PATH_LEN];
-	ExpandEnvironmentStringsW(GetWideChar(path), buf, _MAX_PATH);
-	SCopy(WStrToString(buf).c_str(), path, max_length);
+	ExpandEnvironmentStringsW(GetWideChar(path->c_str()), buf, _MAX_PATH);
+	*path = WStrToString(buf);
 #else // __linux__ or __APPLE___
+	// Replace the first $HOME
 	const char *home_env = getenv("HOME");
-	std::string home(home_env ? home_env : "");
-	char* rest;
-	if (home_env && (rest = const_cast<char *>(SSearch(path, "$HOME"))) && (std::strlen(path) - 5 + home.size() <= max_length))
-	{
-		// String replace... there might be a more elegant way to do this.
-		memmove(rest + home.size() - SLen("$HOME"), rest, SLen(rest) + 1);
-		strncpy(rest - SLen("$HOME"), home.c_str(), home.size());
-	}
+	size_t pos = path->find("$HOME");
+	if (home_env && pos != std::string::npos)
+		path->replace(pos, std::strlen("$HOME"), home_env);
 #endif
 }
 
 void C4Config::CleanupTempUpdateFolder()
 {
 	// Get rid of update path present from before update
-	if (*General.TempUpdatePath)
+	if (!General.TempUpdatePath.empty())
 	{
-		EraseItem(General.TempUpdatePath);
-		*General.TempUpdatePath = '\0';
+		EraseItem(General.TempUpdatePath.c_str());
+		General.TempUpdatePath.clear();
 	}
 }
 
@@ -919,9 +893,9 @@ const char *C4Config::MakeTempUpdateFolder()
 	// just pick a temp name
 	std::string temp_name(AtTempPath("update"));
 	MakeTempFilename(&temp_name);
-	SCopy(temp_name.c_str(), General.TempUpdatePath, CFG_MaxString);
+	General.TempUpdatePath = temp_name;
 	CreatePath(General.TempUpdatePath);
-	return General.TempUpdatePath;
+	return General.TempUpdatePath.c_str();
 }
 
 const char *C4Config::AtTempUpdatePath(const char *filename)

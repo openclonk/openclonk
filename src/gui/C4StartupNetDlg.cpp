@@ -1268,7 +1268,7 @@ void C4StartupNetDlg::CheckVersionUpdate()
 {
 #ifdef WITH_AUTOMATIC_UPDATE
 	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
-	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.c_str(), C4_OS);
+	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
 
 	if (pUpdateClient.Init() && pUpdateClient.SetServer(strQuery.c_str())
  && pUpdateClient.QueryUpdateURL())

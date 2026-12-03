@@ -351,7 +351,7 @@ bool C4Network2IRCClient::Close()
 			chanstr += ",";
 			chanstr += pChan->getName();
 		}
-		strncpy(Config.IRC.Channel, chanstr.c_str(), sizeof(Config.IRC.Channel)-1);
+		Config.IRC.Channel = chanstr;
 	}
 	while (pChannels)
 		DeleteChannel(pChannels);

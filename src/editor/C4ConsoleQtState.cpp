@@ -514,7 +514,7 @@ void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
 		intptr_t iError = (intptr_t) ::ShellExecute(nullptr, L"open", path, nullptr, path, SW_SHOW);
 		if (iError > 32) success = true;
 #else
-		success = QDesktopServices::openUrl(QUrl::fromLocalFile(::Config.General.UserDataPath));
+		success = QDesktopServices::openUrl(QUrl::fromLocalFile(::Config.General.UserDataPath.c_str()));
 #endif
 		if (!success)
 			QMessageBox::critical(this, LoadResStr("IDS_MNU_EXPLOREUSERPATH"), LoadResStr("IDS_ERR_EXPLOREUSERPATH"));
@@ -1171,8 +1171,9 @@ void C4ConsoleGUIState::InitWelcomeScreen()
 	// Recently opened scenarios
 	bool any_file = false;
 	int recent_idx = ui.welcomeScrollLayout->indexOf(ui.welcomeRecentLabel);
-	for (auto filename : ::Config.Developer.RecentlyEditedSzenarios)
+	for (const std::string &recent_filename : ::Config.Developer.RecentlyEditedSzenarios)
 	{
+		const char *filename = recent_filename.c_str();
 		if (*filename && ::ItemExists(filename))
 		{
 			std::string basename(GetFilename(filename));

@@ -115,8 +115,8 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	if (!nDef)
 	{
 		C4ComponentHost title_file;
-		C4Language::LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx);
-		if (std::optional<std::string> title = title_file.GetLanguageString(Config.General.LanguageEx))
+		C4Language::LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx.c_str());
+		if (std::optional<std::string> title = title_file.GetLanguageString(Config.General.LanguageEx.c_str()))
 		{
 			std::string group_path = hGroup.GetFullName();
 			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);

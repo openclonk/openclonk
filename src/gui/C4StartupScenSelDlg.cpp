@@ -114,7 +114,7 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 	Clear();
 	// load localization info
 	C4LangStringTable LangTable;
-	bool fHasLangTable = C4Language::LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
+	bool fHasLangTable = C4Language::LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 	// load core data
 	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_MapFolderData);
 	if (!Buf) return false;
@@ -328,7 +328,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 	{
 		AccessGfx *pGfx = ppAccessGfxList[i];
 		const char *szPassword = pGfx->sPassword.c_str();
-		if (!*szPassword || SIsModule(Config.General.MissionAccess, szPassword))
+		if (!*szPassword || IsModule(Config.General.MissionAccess, szPassword))
 		{
 			// ACCESS TO GFX GRANTED: draw it
 			rContainer.AddElement(new MapPic(pGfx->rcfOverlayPos, pGfx->fctOverlay));
@@ -465,8 +465,8 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 			return false;
 		// Load entry name
 		C4ComponentHost DefNames;
-		if (C4Language::LoadComponentHost(&DefNames, Group, C4CFN_Title, Config.General.LanguageEx))
-			if (std::optional<std::string> LanguageName = DefNames.GetLanguageString(Config.General.LanguageEx))
+		if (C4Language::LoadComponentHost(&DefNames, Group, C4CFN_Title, Config.General.LanguageEx.c_str()))
+			if (std::optional<std::string> LanguageName = DefNames.GetLanguageString(Config.General.LanguageEx.c_str()))
 			{
 				sName = std::move(*LanguageName);
 				fNameLoaded = true;
@@ -510,7 +510,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 	{
 		// load desc
 		C4ComponentHost DefDesc;
-		if (C4Language::LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, Config.General.LanguageEx))
+		if (C4Language::LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
 		{
 			sDesc = DefDesc.GetDataBuf();
 		}
@@ -563,7 +563,7 @@ C4ScenarioListLoader::Entry *C4ScenarioListLoader::Entry::CreateEntryForFile(con
 	{
 		// do not open folders in the mod directory (and the dir itself - thus match minus the separator),
 		// as contained files will be discovered anyway
-		const char * modsDirectoryPrefix = Config.General.ModsDataPath;
+		const char * modsDirectoryPrefix = Config.General.ModsDataPath.c_str();
 		if (std::strncmp(szFilename, modsDirectoryPrefix, std::strlen(modsDirectoryPrefix) - 1) == 0)
 			return nullptr;
 		// open folders only if they contain a scenario or folder
@@ -654,7 +654,7 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 		if (szNewTitle && szNewTitle == sNameByFile) return true;
 	}
 	// okay, make a title
-	std::string sTitle = FormatString("%s:%s", Config.General.Language, szNewTitle);
+	std::string sTitle = FormatString("%s:%s", Config.General.Language.c_str(), szNewTitle);
 	if (!rGrp.Add(C4CFN_WriteTitle, sTitle, false, true))
 	{
 		std::string sMsg = FormatString(LoadResStr("IDS_ERR_ERRORADDINGNEWTITLEFORFIL"), sFilename.c_str(), rGrp.GetError());
@@ -676,7 +676,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(C4S, false), *sFileContents, (rGrp.GetFullName() + DirSep C4CFN_ScenarioCore).c_str()))
 		return false;
 	// Mission access
-	fNoMissionAccess = (!C4S.Head.MissionAccess.empty() && !SIsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()));
+	fNoMissionAccess = (!C4S.Head.MissionAccess.empty() && !IsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()));
 	// Localized parameter definitions. needed for achievements and parameter input boxes.
 	// Only show them for "real" scenarios
 	if (!C4S.Head.SaveGame && !C4S.Head.Replay)
@@ -685,7 +685,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 		rGrp.PreCacheEntries(C4CFN_AnyScriptStringTbl, true);
 		rGrp.PreCacheEntries(C4CFN_ScenarioParameterDefs, true);
 		C4LangStringTable ScenarioLangStringTable;
-		C4Language::LoadComponentHost(&ScenarioLangStringTable, rGrp, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
+		C4Language::LoadComponentHost(&ScenarioLangStringTable, rGrp, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 		ParameterDefs.Load(rGrp, &ScenarioLangStringTable);
 		// achievement images: Loaded from this entry and parent folder
 		nAchievements = 0;
@@ -795,7 +795,7 @@ bool C4ScenarioListLoader::Scenario::CanOpen(std::string &sErrOut, bool &CanHide
 	else
 	{
 		// check player count
-		int32_t iPlrCount = SModuleCount(Config.General.Participants);
+		int32_t iPlrCount = ModuleCount(Config.General.Participants);
 		int32_t iMaxPlrCount = C4S.Head.MaxPlayer;
 		if (C4S.Head.SaveGame)
 		{
@@ -1030,7 +1030,7 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 		if (!Group.Open(sFilename.c_str())) return false;
 	// Load achievement data contained scenarios can fall back to
 	C4LangStringTable FolderLangStringTable;
-	C4Language::LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
+	C4Language::LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 	AchievementDefs.Load(Group, &FolderLangStringTable);
 	AchievementGfx.Init(Group);
 	// get number of entries, to estimate progress
@@ -1933,7 +1933,7 @@ void C4StartupScenSelDlg::KeyCheat2(const std::string &rsCheatCode)
 		const char *szPass = rsCheatCode.c_str() + 1;
 		if (szPass && *szPass)
 		{
-			SRemoveModules(Config.General.MissionAccess, szPass, false);
+			RemoveModules(Config.General.MissionAccess, szPass, false);
 			UpdateList();
 			UpdateSelection();
 			return;
@@ -1945,7 +1945,7 @@ void C4StartupScenSelDlg::KeyCheat2(const std::string &rsCheatCode)
 
 	if (szPass && *szPass)
 	{
-		SAddModules(Config.General.MissionAccess, szPass, false);
+		AddModules(Config.General.MissionAccess, szPass, false);
 		UpdateList();
 		UpdateSelection();
 		return;

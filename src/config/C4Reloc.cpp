@@ -51,12 +51,12 @@ void C4Reloc::Init()
 	// Add main system path (unless it's using planet/ anyway, in which we would just slow down scenario enumeration by looking throug hthe whole source folder)
 	if (!Paths.size())
 	{
-		AddPath(Config.General.SystemDataPath);
+		AddPath(Config.General.SystemDataPath.c_str());
 	}
 	// Add mods directory before the user path.
-	AddPath(Config.General.ModsDataPath, PATH_IncludingSubdirectories);
+	AddPath(Config.General.ModsDataPath.c_str(), PATH_IncludingSubdirectories);
 	// Add user path for additional data (player files, user scenarios, etc.)
-	AddPath(Config.General.UserDataPath, PATH_PreferredInstallationLocation);
+	AddPath(Config.General.UserDataPath.c_str(), PATH_PreferredInstallationLocation);
 }
 
 bool C4Reloc::AddPath(const char* path, PathType pathType)

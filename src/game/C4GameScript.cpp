@@ -839,11 +839,11 @@ static bool FnGameOver(C4PropList * _this, long iGameOverValue /* provided for f
 
 static bool FnGainScenarioAccess(C4PropList * _this, C4String *szPassword)
 {
-	if (std::strlen(Config.General.MissionAccess)+std::strlen(FnStringPar(szPassword)) + 3 > CFG_MaxString)
+	if (std::strlen(Config.General.MissionAccess.c_str())+std::strlen(FnStringPar(szPassword)) + 3 > CFG_MaxString)
 	{
 		return false;
 	}
-	SAddModule(Config.General.MissionAccess, FnStringPar(szPassword));
+	AddModule(Config.General.MissionAccess, FnStringPar(szPassword));
 	return true;
 }
 
@@ -1808,7 +1808,7 @@ static bool FnGetScenarioAccess(C4PropList * _this, C4String *password)
 		Log("Warning: using GetScenarioAccess may cause desyncs when playing records!");
 	}
 
-	return SIsModule(Config.General.MissionAccess, FnStringPar(password));
+	return IsModule(Config.General.MissionAccess, FnStringPar(password));
 }
 
 // Helper to read or write a value from/to a structure. Must be two

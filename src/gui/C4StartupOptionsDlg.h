@@ -273,10 +273,10 @@ private:
 	class NetworkServerAddressConfig : public C4GUI::Window
 	{
 	public:
-		NetworkServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, char *szConfigAddressValue, int iTabWidth); // ctor
+		NetworkServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, std::string *szConfigAddressValue, int iTabWidth); // ctor
 		virtual ~NetworkServerAddressConfig() {};
 	protected:
-		int32_t *piConfigEnableValue; char *szConfigAddressValue;
+		int32_t *piConfigEnableValue; std::string *szConfigAddressValue;
 		C4GUI::CheckBox *pEnableCheck;
 		C4GUI::Edit *pAddressEdit;
 	public:
@@ -289,7 +289,7 @@ private:
 	class NetworkModDatabaseServerAddressConfig : public NetworkServerAddressConfig
 	{
 	public:
-		NetworkModDatabaseServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, char *szConfigAddressValue, int iTabWidth); // ctor
+		NetworkModDatabaseServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, std::string *szConfigAddressValue, int iTabWidth); // ctor
 	private:
 		virtual void OnEnabledCheckChange(C4GUI::Element *pCheckBox) override; // callback when checkbox is ticked
 	} *pModDatabaseServerCfg;

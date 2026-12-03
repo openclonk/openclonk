@@ -588,7 +588,7 @@ bool C4StartupOptionsDlg::NetworkPortConfig::GetControlSize(int *piWdt, int *piH
 // ------------------------------------------------
 // --- C4StartupOptionsDlg::NetworkServerAddressConfig
 
-C4StartupOptionsDlg::NetworkServerAddressConfig::NetworkServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, char *szConfigAddressValue, int iTabWidth)
+C4StartupOptionsDlg::NetworkServerAddressConfig::NetworkServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, std::string *szConfigAddressValue, int iTabWidth)
 		: C4GUI::Window(), piConfigEnableValue(piConfigEnableValue), szConfigAddressValue(szConfigAddressValue)
 {
 	// ctor
@@ -603,7 +603,7 @@ C4StartupOptionsDlg::NetworkServerAddressConfig::NetworkServerAddressConfig(cons
 	pAddressEdit = new C4GUI::Edit(caMain.GetAll(), true);
 	pAddressEdit->SetColors(C4StartupEditBGColor, C4StartupFontClr, C4StartupEditBorderColor);
 	pAddressEdit->SetFont(pUseFont);
-	pAddressEdit->InsertText(szConfigAddressValue, false);
+	pAddressEdit->InsertText(szConfigAddressValue->c_str(), false);
 	pAddressEdit->SetMaxText(CFG_MaxString);
 	pAddressEdit->SetVisibility(!!*piConfigEnableValue);
 	AddElement(pAddressEdit);
@@ -624,7 +624,7 @@ void C4StartupOptionsDlg::NetworkServerAddressConfig::Save2Config()
 {
 	// controls to config
 	*piConfigEnableValue = pEnableCheck->GetChecked();
-	SCopy(pAddressEdit->GetText(), szConfigAddressValue, CFG_MaxString);
+	*szConfigAddressValue = pAddressEdit->GetText();
 }
 
 bool C4StartupOptionsDlg::NetworkServerAddressConfig::GetControlSize(int *piWdt, int *piHgt, int *piTabPos, const char *szForText)
@@ -640,7 +640,7 @@ bool C4StartupOptionsDlg::NetworkServerAddressConfig::GetControlSize(int *piWdt,
 	return true;
 }
 
-C4StartupOptionsDlg::NetworkModDatabaseServerAddressConfig::NetworkModDatabaseServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, char *szConfigAddressValue, int iTabWidth)
+C4StartupOptionsDlg::NetworkModDatabaseServerAddressConfig::NetworkModDatabaseServerAddressConfig(const C4Rect &rcBounds, const char *szName, int32_t *piConfigEnableValue, std::string *szConfigAddressValue, int iTabWidth)
 	: NetworkServerAddressConfig(rcBounds, szName, piConfigEnableValue, szConfigAddressValue, iTabWidth)
 {
 
@@ -997,10 +997,10 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pSheetNetwork->AddElement(pPortCfgDsc);
 	int iNetHgt0=pPortCfgDsc->GetBounds().GetBottom();
 	caSheetNetwork.ExpandTop(-iNetHgt0);
-	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.c_str(), &(Config.Network.UseAlternateServer), Config.Network.AlternateServerAddress, iServerCfgWdtMid);
+	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.c_str(), &(Config.Network.UseAlternateServer), &Config.Network.AlternateServerAddress, iServerCfgWdtMid);
 	pLeagueServerCfg->SetToolTip(LoadResStr("IDS_NET_MASTERSRV_DESC"));
 	pSheetNetwork->AddElement(pLeagueServerCfg);
-	pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER"), &(Config.Network.UseAlternateModDatabaseServer), Config.Network.AlternateModDatabaseServerAddress, iServerCfgWdtMid);
+	pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER"), &(Config.Network.UseAlternateModDatabaseServer), &Config.Network.AlternateModDatabaseServerAddress, iServerCfgWdtMid);
 	pModDatabaseServerCfg->SetToolTip(LoadResStr("IDS_NET_USEOTHERMODSDATABASESERVER_DESC"));
 	pSheetNetwork->AddElement(pModDatabaseServerCfg);
 #ifdef WITH_AUTOMATIC_UPDATE
@@ -1166,7 +1166,7 @@ bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t
 	}
 	// implied font change
 	if (iNewFontSize != iOldFontSize)
-		if (!Application.SetGameFont(Config.General.RXFontName, iNewFontSize))
+		if (!Application.SetGameFont(Config.General.RXFontName.c_str(), iNewFontSize))
 		{
 			// not changing font size is not fatal - just keep old size
 			iNewFontSize = iOldFontSize;
@@ -1188,7 +1188,7 @@ bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t
 		// abort: Restore screen, if this was not some program abort
 		if (Application.SetVideoMode(iOldResX, iOldResY, iOldRefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
 		{
-			if (iNewFontSize != iOldFontSize) Application.SetGameFont(Config.General.RXFontName, iOldFontSize);
+			if (iNewFontSize != iOldFontSize) Application.SetGameFont(Config.General.RXFontName.c_str(), iOldFontSize);
 			RecreateDialog(false);
 		}
 
@@ -1304,7 +1304,7 @@ bool C4StartupOptionsDlg::SetSubscreen(const char *szToScreen)
 void C4StartupOptionsDlg::UpdateLanguage()
 {
 	// find currently specified language in language list and display its info
-	C4LanguageInfo *pNfo = Languages.FindInfo(Config.General.Language);
+	C4LanguageInfo *pNfo = Languages.FindInfo(Config.General.Language.c_str());
 	if (pNfo)
 	{
 		pLangCombo->SetText(FormatString("%s - %s", pNfo->Code, pNfo->Name).c_str());
@@ -1312,29 +1312,25 @@ void C4StartupOptionsDlg::UpdateLanguage()
 	}
 	else
 	{
-		pLangCombo->SetText(FormatString("unknown (%s)", Config.General.Language).c_str());
+		pLangCombo->SetText(FormatString("unknown (%s)", Config.General.Language.c_str()).c_str());
 		pLangInfoLabel->SetText(LoadResStr("IDS_CTL_NOLANGINFO"));
 		return; // no need to mess with fallbacks
 	}
 	// update language fallbacks
-	char *szLang = Config.General.LanguageEx;
-	SCopy(pNfo->Code, szLang);
+	std::string &lang = Config.General.LanguageEx;
+	lang = pNfo->Code;
 	if (*(pNfo->Fallback))
 	{
-		SAppend(",", szLang);
-		Config.General.GetLanguageSequence(pNfo->Fallback, szLang + SLen(szLang));
+		lang += ',';
+		lang += C4ConfigGeneral::GetLanguageSequence(pNfo->Fallback);
 	}
 	// internal fallbacks
-	if (!SSearch(Config.General.LanguageEx, "US"))
-	{
-		if (*szLang) SAppendChar(',', szLang);
-		SAppend("US", szLang);
-	}
-	if (!SSearch(Config.General.LanguageEx, "DE"))
-	{
-		if (*szLang) SAppendChar(',', szLang);
-		SAppend("DE", szLang);
-	}
+	for (const char *fallback : { "US", "DE" })
+		if (lang.find(fallback) == std::string::npos)
+		{
+			if (!lang.empty()) lang += ',';
+			lang += fallback;
+		}
 }
 
 void C4StartupOptionsDlg::OnLangComboFill(C4GUI::ComboBox_FillCB *pFiller)
@@ -1349,11 +1345,10 @@ void C4StartupOptionsDlg::OnLangComboFill(C4GUI::ComboBox_FillCB *pFiller)
 bool C4StartupOptionsDlg::OnLangComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
 {
 	// set new language by two-character-code
-	Config.General.Language[0] = idNewSelection & 0xff;
-	Config.General.Language[1] = (idNewSelection & 0xff00) >> 8;
-	Config.General.Language[2] = '\0';
+	// The selection ID holds the two-letter language code
+	Config.General.Language = { char(idNewSelection & 0xff), char((idNewSelection & 0xff00) >> 8) };
 	UpdateLanguage();
-	Languages.LoadLanguage(Config.General.LanguageEx);
+	Languages.LoadLanguage(Config.General.LanguageEx.c_str());
 	Game.UpdateLanguage();
 	// recreate everything to reflect language changes
 	RecreateDialog(true);
@@ -1363,7 +1358,7 @@ bool C4StartupOptionsDlg::OnLangComboSelChange(C4GUI::ComboBox *pForCombo, int32
 void C4StartupOptionsDlg::UpdateFontControls()
 {
 	// display current language and size in comboboxes
-	pFontFaceCombo->SetText(Config.General.RXFontName);
+	pFontFaceCombo->SetText(Config.General.RXFontName.c_str());
 	std::string sSize = FormatString("%d", (int) Config.General.RXFontSize);
 	pFontSizeCombo->SetText(sSize.c_str());
 }
@@ -1399,7 +1394,7 @@ void C4StartupOptionsDlg::OnFontSizeComboFill(C4GUI::ComboBox_FillCB *pFiller)
 bool C4StartupOptionsDlg::OnFontComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
 {
 	// set new value
-	const char *szNewFontFace = Config.General.RXFontName;
+	const char *szNewFontFace = Config.General.RXFontName.c_str();
 	int32_t iNewFontSize = Config.General.RXFontSize;
 	if (pForCombo == pFontFaceCombo)
 		szNewFontFace = DefaultFonts[idNewSelection];

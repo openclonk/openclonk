@@ -236,7 +236,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		strUpdateProgEx = strUpdateFile;
 		strUpdateArgs = "";
 		// if group was downloaded to temp path, delete it from there
-		if (fDeleteUpdate) SCopy(strUpdateProgEx.c_str(), Config.General.TempUpdatePath, CFG_MaxString);
+		if (fDeleteUpdate) Config.General.TempUpdatePath = strUpdateProgEx.c_str();
 	}
 
 	// Execute update program
@@ -319,7 +319,7 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 	C4Network2UpdateClient UpdateClient;
 	bool fSuccess = false, fAborted = false;
 	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
-	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.c_str(), C4_OS);
+	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
 	if (UpdateClient.Init() && UpdateClient.SetServer(strQuery.c_str()) && UpdateClient.QueryUpdateURL())
 	{
 		UpdateClient.SetNotify(&Application.InteractiveThread);

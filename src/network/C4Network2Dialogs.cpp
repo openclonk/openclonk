@@ -700,7 +700,7 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), LoadResStr("IDS_DLG_PASSWORD"), C4GUI::Ico_Ex_LockedFrontal, new C4GUI::InputCallback<C4GameOptionButtons>(this, &C4GameOptionButtons::OnPasswordSet), false));
 	pDlg->SetMaxText(CFG_MaxString);
 	const char *szPassPreset = ::Network.GetPassword();
-	if (!szPassPreset || !*szPassPreset) szPassPreset = Config.Network.LastPassword;
+	if (!szPassPreset || !*szPassPreset) szPassPreset = Config.Network.LastPassword.c_str();
 	if (*szPassPreset) pDlg->SetInputText(szPassPreset);
 }
 
@@ -715,7 +715,7 @@ void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 	bool fHasPassword = (szPass && *szPass);
 	if (fHasPassword)
 	{
-		SCopy(szPass, Config.Network.LastPassword, CFG_MaxString);
+		Config.Network.LastPassword = szPass;
 	}
 	// acoustic feedback
 	C4GUI::GUISound("UI::Confirmed");

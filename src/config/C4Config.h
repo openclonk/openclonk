@@ -33,18 +33,18 @@ class C4ConfigGeneral
 public:
 	enum { ConfigResetSafetyVal = 42 };
 
-	char Name[CFG_MaxString + 1];
-	char Language[CFG_MaxString + 1]; // entered by user in frontend options (may contain comma separated list or long language descriptions)
-	char LanguageEx[CFG_MaxString + 1]; // full fallback list composed by frontend options (condensed comma separated list)
-	char Participants[CFG_MaxString + 1];
+	std::string Name;
+	std::string Language; // entered by user in frontend options (may contain comma separated list or long language descriptions)
+	std::string LanguageEx; // full fallback list composed by frontend options (condensed comma separated list)
+	std::string Participants;
 	int32_t  AlwaysDebug; // if set: turns on debugmode whenever engine is started
 	int32_t  OpenScenarioInGameMode; // When the program arguments include a scenario path, open the game regularly
-	char RXFontName[CFG_MaxString + 1];
+	std::string RXFontName;
 	int32_t  RXFontSize;
-	char ConfigUserPath[CFG_MaxString + 1];
+	std::string ConfigUserPath;
 	std::string ScreenshotFolder;
 	std::string ModsFolder;
-	char MissionAccess[CFG_MaxString+1];
+	std::string MissionAccess;
 	int32_t FPS;
 	int32_t DefRec;
 	int32_t MMTimer;  // use multimedia-timers
@@ -53,19 +53,19 @@ public:
 	// Determined at run-time
 	std::string ExePath;
 	std::string TempPath;
-	char UserDataPath[CFG_MaxString + 1];
-	char ModsDataPath[CFG_MaxString + 1];
-	char SystemDataPath[CFG_MaxString + 1];
-	char ScreenshotPath[CFG_MaxString + 1];
-	char TempUpdatePath[CFG_MaxString + 1];
+	std::string UserDataPath;
+	std::string ModsDataPath;
+	std::string SystemDataPath;
+	std::string ScreenshotPath;
+	std::string TempUpdatePath;
 	bool GamepadEnabled;
 	bool FirstStart;
 	int32_t DebugRec;      // if defined, the external file is used for debugrec writing. Otherwise read/check
 	int32_t DebugRecWrite; // if defined, an external file is used for debugrec writing (replays only)
-	char DebugRecExternalFile[_MAX_PATH_LEN];
+	std::string DebugRecExternalFile;
 
 public:
-	static int GetLanguageSequence(const char *source, char *target);
+	static std::string GetLanguageSequence(const char *source);
 	void DefaultLanguage();
 	bool CreateSaveFolder(const char *directory, const char *language_title);
 	void DeterminePaths();
@@ -74,7 +74,7 @@ public:
 private:
 	struct
 	{
-		char PlayerPath[CFG_MaxString + 1];
+		std::string PlayerPath;
 	} Adopt;
 };
 
@@ -82,12 +82,12 @@ class C4ConfigDeveloper
 {
 public:
 	int32_t AutoFileReload;
-	char TodoFilename[CFG_MaxString + 1];
-	char AltTodoFilename[CFG_MaxString + 1];
+	std::string TodoFilename;
+	std::string AltTodoFilename;
 	int32_t MaxScriptMRU; // maximum number of remembered elements in recently used scripts
 	int32_t DebugShapeTextures; // if nonzero, show messages about loaded shape textures
 	bool ShowHelp; // show help buttons and descriptions in editor
-	char RecentlyEditedSzenarios[CFG_MaxEditorMRU][CFG_MaxString + 1];
+	std::string RecentlyEditedSzenarios[CFG_MaxEditorMRU];
 	void CompileFunc(StdCompiler *compiler);
 	void AddRecentlyEditedScenario(const char *filename);
 };
@@ -142,7 +142,7 @@ public:
 	int32_t NoRuntimeJoin;
 	int32_t NoReferenceRequest;
 	int32_t MaxResSearchRecursion;
-	char WorkPath[CFG_MaxString+1];
+	std::string WorkPath;
 	ValidatedString<C4InVal::VAL_Comment> Comment;
 	int32_t MasterServerSignUp;
 	int32_t MasterServerActive;
@@ -155,15 +155,15 @@ public:
 	int32_t ControlMode;
 	ValidatedString<C4InVal::VAL_NameAllowEmpty> Nick;
 	int32_t MaxLoadFileSize;
-	char LastPassword[CFG_MaxString+1];
-	char AlternateServerAddress[CFG_MaxString+1];
-	char PuncherAddress[CFG_MaxString+1];
+	std::string LastPassword;
+	std::string AlternateServerAddress;
+	std::string PuncherAddress;
 	std::string LastLeagueServer, LastLeaguePlayerName, LastLeagueAccount, LastLeagueLoginToken;
 	// For the mod database.
 	int32_t UseAlternateModDatabaseServer;
-	char AlternateModDatabaseServerAddress[CFG_MaxString + 1];
+	std::string AlternateModDatabaseServerAddress;
 #ifdef WITH_AUTOMATIC_UPDATE
-	char UpdateServerAddress[CFG_MaxString+1];
+	std::string UpdateServerAddress;
 	int32_t AutomaticUpdate;
 	int32_t LastUpdateTime;
 #endif
@@ -206,10 +206,10 @@ public:
 class C4ConfigIRC
 {
 public:
-	char Server[CFG_MaxString + 1];
-	char Nick[CFG_MaxString + 1];
-	char RealName[CFG_MaxString + 1];
-	char Channel[CFG_MaxString + 1];
+	std::string Server;
+	std::string Nick;
+	std::string RealName;
+	std::string Channel;
 	void CompileFunc(StdCompiler *compiler);
 	int32_t AllowAllChannels;
 };
@@ -241,7 +241,7 @@ public:
 class C4ConfigSecurity
 {
 public:
-	char KeyPath[CFG_MaxString + 1]; // absolute path; environment variables are stored and only expanded upon evaluation
+	std::string KeyPath; // absolute path; environment variables are stored and only expanded upon evaluation
 	int32_t WasRegistered;
 	void CompileFunc(StdCompiler *compiler);
 };
@@ -286,14 +286,11 @@ public:
 	void ForceRelativePath(std::string *filename); // try AtRelativePath; force GetC4Filename if not possible
 	void CompileFunc(StdCompiler *compiler);
 	bool IsCorrupted() { return (General.ConfigResetSafety != C4ConfigGeneral::ConfigResetSafetyVal) || !Graphics.ResX; }
-	bool RemoveModule(const char *path, char *modules);
-	bool IsModule(const char *path, char *modules);
-	bool AddModule(const char *path, char *modules);
 	std::string GetConfigFileName(const char *config_file);
 	void CleanupTempUpdateFolder();
 	const char *MakeTempUpdateFolder();
 
-	static void ExpandEnvironmentVariables(char *path, size_t max_length);
+	static void ExpandEnvironmentVariables(std::string *path);
 };
 
 extern C4Config Config;

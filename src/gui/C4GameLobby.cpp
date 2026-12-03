@@ -91,7 +91,7 @@ namespace C4GameLobby
 			{
 				// load desc
 				C4ComponentHost DefDesc;
-				if (C4Language::LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, Config.General.LanguageEx))
+				if (C4Language::LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
 					pDescBox->AddTextLine(DefDesc.GetData(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
 				else
 					pDescBox->AddTextLine(Game.ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);

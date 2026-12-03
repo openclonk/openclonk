@@ -51,11 +51,10 @@ void C4ClientCore::SetLocal(int32_t inID, bool fnActivated, bool fnObserver)
 	}
 	else
 	{
-		const char* position = std::strchr(Config.General.Participants, ';');
-		if (!position)
-			position = Config.General.Participants + std::strlen(Config.General.Participants);
-		if (Config.General.Participants + 4 <= position && std::strncmp(position - 4, ".ocp", 4) == 0)
-			Name.CopyValidated(std::string(Config.General.Participants, position - Config.General.Participants - 4).c_str());
+		// The first participant's file name without .ocp
+		std::string_view first(TextUntil(Config.General.Participants, ';'));
+		if (EndsWith(first, ".ocp"))
+			Name.CopyValidated(first.substr(0, first.size() - 4));
 		else
 			Name = "empty";
 		Nick = Name;

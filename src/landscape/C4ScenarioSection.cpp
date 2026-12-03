@@ -77,7 +77,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 		{
 			pObjectScripts = new C4ScenarioObjectsScriptHost();
 			pObjectScripts->Reg2List(&::ScriptEngine);
-			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx, &::Game.ScenarioLangStringTable);
+			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx.c_str(), &::Game.ScenarioLangStringTable);
 		}
 		else
 		{
