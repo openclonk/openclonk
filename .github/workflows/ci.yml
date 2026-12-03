@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      compare_platforms:
+        description: Compare the sync values of the test scenarios between Linux, macOS and Windows
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -51,7 +56,14 @@ jobs:
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
       - name: Test scenarios
-        run: python3 tools/ci_scenarios.py build
+        run: python3 tools/ci_scenarios.py --write-values=sync-values-linux.txt build
+      - name: Upload sync values
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.compare_platforms }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sync-values-linux
+          path: sync-values-linux.txt
+          retention-days: 7
       - name: Savegame round trip
         run: python3 tools/ci_savegame.py build
       - name: Record and playback
@@ -126,7 +138,14 @@ jobs:
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
       - name: Test scenarios
-        run: python3 tools/ci_scenarios.py build
+        run: python3 tools/ci_scenarios.py --write-values=sync-values-macos.txt build
+      - name: Upload sync values
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.compare_platforms }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sync-values-macos
+          path: sync-values-macos.txt
+          retention-days: 7
       - name: Savegame round trip
         run: python3 tools/ci_savegame.py build
       - name: Record and playback
@@ -167,10 +186,36 @@ jobs:
       - name: Determinism check
         run: python tools/ci_checksum.py build $env:CHECKSUMS.Split(' ')
       - name: Test scenarios
-        run: python tools/ci_scenarios.py build
+        run: python tools/ci_scenarios.py --write-values=sync-values-windows.txt build
+      - name: Upload sync values
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.compare_platforms }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sync-values-windows
+          path: sync-values-windows.txt
+          retention-days: 7
       - name: Savegame round trip
         run: python tools/ci_savegame.py build
       - name: Record and playback
         run: python tools/ci_replay.py build
       - name: Network game
         run: python tools/ci_network.py build
+
+  # Only on request (workflow_dispatch with compare_platforms), e.g. after
+  # bigger changes: every test scenario must end with the same sync value on
+  # all platforms, otherwise they would desync in network games.
+  compare-platforms:
+    needs: [linux, macos, windows]
+    # Compare what is there even if a job failed later on, e.g. in the
+    # network test
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.compare_platforms }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sync-values-*
+          path: sync-values
+          merge-multiple: true
+      - name: Compare sync values
+        run: python3 tools/ci_compare_values.py sync-values/sync-values-linux.txt sync-values/sync-values-macos.txt sync-values/sync-values-windows.txt

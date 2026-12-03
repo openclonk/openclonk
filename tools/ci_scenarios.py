@@ -165,6 +165,7 @@ def main():
 				which, message, text = (1, message1, text1) if not ok1 else (2, message2, text2)
 				print('%-28s FAILED (%.1fs): run %d: %s' % (name, seconds, which, message), flush=True)
 				failed.append((name, text))
+				values[name] = 'failed'
 				continue
 			if value1 != value2:
 				comparison = 'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2)
@@ -174,6 +175,7 @@ def main():
 				else:
 					print('%-28s FAILED (%.1fs): %s, but the sync values differ\n%30s%s' % (name, seconds, message1, '', comparison), flush=True)
 					failed.append((name, None))
+					values[name] = 'unstable'
 				continue
 			values[name] = value1
 			print('%-28s ok (%.1fs): %s, sync value %s (%s)' % (name, seconds, message1, value1, details1), flush=True)
