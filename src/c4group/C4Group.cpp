@@ -2125,7 +2125,8 @@ bool C4Group::AccessEntry(const char *wildcard,
 #endif
 	bool okay = SetFilePtr2Entry(fname.c_str(), needs_to_be_a_group);
 #ifdef _DEBUG
-	p->sPrevAccessedEntry = szCurrAccessedEntry;
+	// A nested access may already have reset szCurrAccessedEntry to nullptr
+	p->sPrevAccessedEntry = szCurrAccessedEntry ? szCurrAccessedEntry : "";
 	szCurrAccessedEntry = nullptr;
 #endif
 	if (!okay)

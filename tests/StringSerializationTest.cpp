@@ -29,6 +29,10 @@ namespace
 		std::string Text;
 		void CompileFunc(StdCompiler *comp) { comp->Value(mkNamingAdapt(Text, "Text", "")); }
 	};
+	// INI values must be inside a section (StdCompilerINIWrite asserts that)
+	template <class T> std::string WriteIni(T &obj) { return DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(obj, "Test")); }
+	template <class T> void ReadIni(T &obj, const std::string &ini) { CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(obj, "Test"), ini); }
+
 	struct RawStringHolder
 	{
 		std::string Text;
@@ -54,28 +58,28 @@ TEST(StringSerializationTest, BinaryFormat)
 TEST(StringSerializationTest, IniFormat)
 {
 	StringHolder written; written.Text = "quoted \"text\" with \\ backslash";
-	std::string ini = DecompileToBuf<StdCompilerINIWrite>(written);
-	EXPECT_EQ("Text=\"quoted \\\"text\\\" with \\\\ backslash\"\n", ini);
+	std::string ini = WriteIni(written);
+	EXPECT_EQ("[Test]\nText=\"quoted \\\"text\\\" with \\\\ backslash\"\n", ini);
 
 	StringHolder read;
-	CompileFromBuf<StdCompilerINIRead>(read, ini);
+	ReadIni(read, ini);
 	EXPECT_EQ(written.Text, read.Text);
 }
 
 TEST(StringSerializationTest, IniRawParameter)
 {
 	RawStringHolder written; written.Text = "a;b c";
-	std::string ini = DecompileToBuf<StdCompilerINIWrite>(written);
-	EXPECT_EQ("Text=a;b c\n", ini);
+	std::string ini = WriteIni(written);
+	EXPECT_EQ("[Test]\nText=a;b c\n", ini);
 	RawStringHolder read;
-	CompileFromBuf<StdCompilerINIRead>(read, ini);
+	ReadIni(read, ini);
 	EXPECT_EQ(written.Text, read.Text);
 }
 
 TEST(StringSerializationTest, IniDefaultIsOmitted)
 {
 	StringHolder written;
-	EXPECT_EQ("", DecompileToBuf<StdCompilerINIWrite>(written));
+	EXPECT_EQ("", WriteIni(written));
 }
 
 TEST(StringSerializationTest, CharArrayMatchesString)
@@ -91,10 +95,10 @@ TEST(StringSerializationTest, CharArrayMatchesString)
 	{
 		CharArrayHolder old_holder{}; std::strncpy(old_holder.Text, value, sizeof(old_holder.Text) - 1);
 		StringHolder new_holder; new_holder.Text = value;
-		std::string old_ini = DecompileToBuf<StdCompilerINIWrite>(old_holder);
-		EXPECT_EQ(old_ini, DecompileToBuf<StdCompilerINIWrite>(new_holder));
+		std::string old_ini = WriteIni(old_holder);
+		EXPECT_EQ(old_ini, WriteIni(new_holder));
 		StringHolder read;
-		CompileFromBuf<StdCompilerINIRead>(read, old_ini);
+		ReadIni(read, old_ini);
 		EXPECT_EQ(value, read.Text);
 	}
 }
@@ -110,7 +114,7 @@ TEST(StringSerializationTest, CharArrayStaysInBounds)
 	};
 	Guarded holder;
 	std::memset(&holder, 'x', sizeof(holder));
-	CompileFromBuf<StdCompilerINIRead>(holder, std::string("Text=\"0123456789\"\n"));
+	ReadIni(holder, std::string("[Test]\nText=\"0123456789\"\n"));
 	EXPECT_STREQ("0123456", holder.Text);
 	EXPECT_EQ(0, std::memcmp("xxxx", holder.Guard, sizeof(holder.Guard)));
 
