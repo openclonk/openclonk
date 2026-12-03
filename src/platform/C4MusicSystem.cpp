@@ -178,6 +178,9 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		// -> add the whole directory
 		File = "*";
 	// no wildcard match?
+	// FIXME: This looks for the substring "*?", not for either wildcard
+	// character, so a path with only one of them isn't treated as a wildcard.
+	// It works anyway because the fallback below opens the folder as a group.
 	else if (!SSearch(File.c_str(), "*?"))
 	{
 		// then it's either a file or a directory - do the test with C4Group

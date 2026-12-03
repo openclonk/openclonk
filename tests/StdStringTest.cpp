@@ -164,35 +164,3 @@ TEST(StdStringTest, Modules)
 	RemoveModules(list, "c");
 	EXPECT_EQ("", list);
 }
-
-TEST(StdStringTest, ModulesMatchCharBufferVersions)
-{
-	const char *lists[] = { "", "a", "a;b", " a ; b ;c", "a;;b", "Objects.ocd;Arena.ocd" };
-	const char *modules[] = { "a", "B", "c", "Arena.ocd", "x" };
-	for (const char *list : lists)
-	{
-		EXPECT_EQ((int) SModuleCount(list), (int) ModuleCount(list)) << list;
-		for (const char *module : modules)
-		{
-			int index = -1;
-			bool found = SIsModule(list, module, &index);
-			std::optional<size_t> found_new = FindModule(list, module);
-			EXPECT_EQ(found, found_new.has_value()) << list << " / " << module;
-			if (found && found_new) EXPECT_EQ((size_t) index, *found_new);
-
-			char buf[256]; SCopy(list, buf, 255);
-			std::string text = list;
-			EXPECT_EQ(SAddModule(buf, module), AddModule(text, module));
-			EXPECT_EQ(std::string(buf), text) << "add " << module << " to " << list;
-
-			// SRemoveModule reads past the end of the string when it removes
-			// the last module, so only compare the others.
-			if (found && GetModule(list, index + 1))
-			{
-				SCopy(list, buf, 255); text = list;
-				EXPECT_EQ(SRemoveModule(buf, module), RemoveModule(text, module));
-				EXPECT_EQ(std::string(buf), text) << "remove " << module << " from " << list;
-			}
-		}
-	}
-}

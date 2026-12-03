@@ -616,7 +616,7 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 	if (pEdtPass2)
 	{
 		// Username contains invalid characters
-		if (SCharCountEx(szAccount, C4League_Name_Valid_Characters) != SLen(szAccount))
+		if (!ValidateChars(szAccount, C4League_Name_Valid_Characters, C4League_Name_Valid_Characters))
 		{
 			SetFocus(pEdtAccount->GetEdit(), false);
 			::pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEINVALIDUSERNAME"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);

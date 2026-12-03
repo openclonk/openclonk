@@ -310,7 +310,7 @@ void C4FileSelDlg::SetSelection(const char *szNewSelection, bool fFilenameOnly)
 	{
 		const char *szFileItemFilename = pFileItem->GetFilename();
 		if (fFilenameOnly) szFileItemFilename = GetFilename(szFileItemFilename);
-		pFileItem->SetChecked(SIsModule(szNewSelection, szFileItemFilename));
+		pFileItem->SetChecked(szNewSelection && szFileItemFilename && IsModule(szNewSelection, szFileItemFilename));
 	}
 }
 

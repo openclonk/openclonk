@@ -78,17 +78,14 @@ inline void MemCopy(const void *lpMem1, void *lpMem2, size_t dwSize)
 	std::memmove(lpMem2,lpMem1,dwSize);
 }
 
-inline char CharCapital(char cChar) { return std::toupper(cChar); }
 bool IsIdentifier(char cChar);
+inline char CharCapital(char cChar) { return std::toupper(cChar); }
 inline bool IsWhiteSpace(char cChar) { return !!std::isspace((unsigned char)cChar); }
 
+// Read-only helpers for C strings. They treat a null pointer like an empty
+// string (SEqual and friends: as unequal to everything). Text that the engine
+// keeps is std::string; see lib/StdString.h for its helpers.
 inline size_t SLen(const char *sptr) { return sptr?std::strlen(sptr):0; }
-inline size_t SLenUntil(const char *szStr, char cUntil)
-{
-	if (!szStr) return 0;
-	const char *end = std::strchr(szStr, cUntil);
-	return end ? end-szStr : std::strlen(szStr);
-}
 
 // get a character at the current string pos and advance pos by that character
 uint32_t GetNextUTF8Character(const char **pszString); // GetNextCharacter helper
@@ -103,51 +100,17 @@ int GetCharacterCount(const char * s);
 
 inline bool SEqual(const char *szStr1, const char *szStr2) { return szStr1&&szStr2?!std::strcmp(szStr1,szStr2):false; }
 bool SEqual2(const char *szStr1, const char *szStr2);
-bool SEqualUntil(const char *szStr1, const char *szStr2, char cWild);
 bool SEqualNoCase(const char *szStr1, const char *szStr2, int iLen=-1);
 bool SEqual2NoCase(const char *szStr1, const char *szStr2, int iLen = -1);
 
-void SCopy(const char *szSource, char *sTarget);
-void SCopy(const char *szSource, char *sTarget, size_t iMaxL);
-void SCopyUntil(const char *szSource, char *sTarget, char cUntil, int iMaxL=-1, int iIndex=0);
-void SCopyUntil(const char *szSource, char *sTarget, const char * sUntil, size_t iMaxL);
-void SCopyIdentifier(const char *szSource, char *sTarget, int iMaxL=0);
-bool SCopySegment(const char *fstr, int segn, char *tstr, char sepa=';', int iMaxL=-1, bool fSkipWhitespace=false);
-bool SCopySegmentEx(const char *fstr, int segn, char *tstr, char sepa1, char sepa2, int iMaxL=-1, bool fSkipWhitespace=false);
-bool SCopyEnclosed(const char *szSource, char cOpen, char cClose, char *sTarget, int iSize);
-
-void SAppend(const char *szSource, char *szTarget, int iMaxL=-1);
-void SAppendChar(char cChar, char *szStr);
-
-void SInsert(char *szString, const char *szInsert, int iPosition=0, int iMaxLen=-1);
-void SDelete(char *szString, int iLen, int iPosition=0);
-
 int  SCharPos(char cTarget, const char *szInStr, int iIndex=0);
-int  SCharLastPos(char cTarget, const char *szInStr);
 unsigned int  SCharCount(char cTarget, const char *szInStr, const char *cpUntil=nullptr);
-unsigned int  SCharCountEx(const char *szString, const char *szCharList);
-
-void SReplaceChar(char *str, char fc, char tc);
 
 const char *SSearch(const char *szString, const char *szIndex);
 const char *SSearchNoCase(const char *szString, const char *szIndex);
 
 const char *SAdvanceSpace(const char *szSPos);
 const char *SAdvancePast(const char *szSPos, char cPast);
-
-bool SGetModule(const char *szList, int iIndex, char *sTarget, int iSize=-1);
-bool SGetModule(const char *szList, int iIndex, std::string &sTarget);
-bool SIsModule(const char *szList, const char *szString, int *ipIndex=nullptr, bool fCaseSensitive=false);
-bool SAddModule(char *szList, const char *szModule, bool fCaseSensitive=false);
-bool SAddModules(char *szList, const char *szModules, bool fCaseSensitive=false);
-bool SRemoveModule(char *szList, const char *szModule, bool fCaseSensitive=false);
-bool SRemoveModules(char *szList, const char *szModules, bool fCaseSensitive=false);
-int SModuleCount(const char *szList);
-
-void SNewSegment(char *szStr, const char *szSepa=";");
-void SCapitalize(char *szString);
-void SWordWrap(char *szText, char cSpace, char cSepa, int iMaxLine);
-int  SClearFrontBack(char *szString, char cClear=' ');
 
 int SGetLine(const char *szText, const char *cpPosition);
 int SLineGetCharacters(const char *szText, const char *cpPosition);
@@ -156,37 +119,12 @@ int SLineGetCharacters(const char *szText, const char *cpPosition);
 // can match strings like  "*Cl?nk*vour" to "Clonk Endeavour"
 bool SWildcardMatchEx(const char *szString, const char *szWildcard);
 
-// sprintf wrapper
-
 #ifdef _WIN32
 #define vsnprintf _vsprintf_p
 #endif
 
-// old, insecure sprintf
-inline int osprintf(char *str, const char *fmt, ...) GNUC_FORMAT_ATTRIBUTE_O;
-inline int osprintf(char *str, const char *fmt, ...)
-{
-	va_list args; va_start(args, fmt);
-	return vsprintf(str, fmt, args);
-}
-
-// secure sprintf
-#define sprintf ssprintf
-template <size_t N> inline int ssprintf(char(&str)[N], const char *fmt, ...) GNUC_FORMAT_ATTRIBUTE_O;
-template <size_t N>
-inline int ssprintf(char(&str)[N], const char *fmt, ...)
-{
-	va_list args; va_start(args, fmt);
-	int m = vsnprintf(str, N, fmt, args);
-	// Quick exit if vsnprintf failed
-	if (m < 0) return m;
-	if (static_cast<size_t>(m) >= N) { m = N-1; str[m] = 0; }
-	return m;
-}
-
 // Checks a string for conformance with UTF-8
 bool IsValidUtf8(const char *string, int length = -1);
-
 
 std::string vstrprintf(const char *format, va_list args);
 std::string strprintf(const char *format, ...) GNUC_FORMAT_ATTRIBUTE;

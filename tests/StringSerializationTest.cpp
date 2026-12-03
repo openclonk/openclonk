@@ -89,7 +89,7 @@ TEST(StringSerializationTest, CharArrayMatchesString)
 	const char *values[] = { "plain", "with space", "quote \" and \\ backslash", "semi;colon", "umlaut \xc3\xa4" };
 	for (const char *value : values)
 	{
-		CharArrayHolder old_holder; SCopy(value, old_holder.Text, sizeof(old_holder.Text) - 1);
+		CharArrayHolder old_holder{}; std::strncpy(old_holder.Text, value, sizeof(old_holder.Text) - 1);
 		StringHolder new_holder; new_holder.Text = value;
 		std::string old_ini = DecompileToBuf<StdCompilerINIWrite>(old_holder);
 		EXPECT_EQ(old_ini, DecompileToBuf<StdCompilerINIWrite>(new_holder));
