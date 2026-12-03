@@ -4837,7 +4837,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 		}
 		else
 		{
-			throw C4AulExecError(FormatString("Invalid value for translation: %s", input_string.GetDataString().getData()).c_str());
+			throw C4AulExecError(FormatString("Invalid value for translation: %s", input_string.GetDataString().c_str()).c_str());
 		}
 	}
 	// This is a proplist. Resolve the language as the key.

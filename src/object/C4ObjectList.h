@@ -123,7 +123,7 @@ public:
 
 	virtual bool AssignInfo();
 	virtual bool ValidateOwners();
-	StdStrBuf GetNameList(C4DefList &defs) const;
+	std::string GetNameList(C4DefList &defs) const;
 	bool IsClear() const;
 	bool DenumeratePointers();
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers * = nullptr);

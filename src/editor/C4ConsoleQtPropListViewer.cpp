@@ -97,7 +97,7 @@ bool C4PropertyDelegate::GetPropertyValue(const C4Value &container, C4String *ke
 
 QString C4PropertyDelegate::GetDisplayString(const C4Value &v, C4Object *obj, bool short_names) const
 {
-	return QString(v.GetDataString().getData());
+	return QString(v.GetDataString().c_str());
 }
 
 QColor C4PropertyDelegate::GetDisplayTextColor(const C4Value &val, class C4Object *obj) const
@@ -610,7 +610,7 @@ QString C4PropertyDelegatePropList::GetDisplayString(const C4Value &v, C4Object 
 			}
 		}
 		// If there is no child delegate, fall back to GetDataString()
-		if (display_value.isEmpty()) display_value = cv.GetDataString().getData();
+		if (display_value.isEmpty()) display_value = cv.GetDataString().c_str();
 		// Put value into display string
 		result.replace(pos0, pos1 - pos0 + 2, display_value);
 	}
@@ -1403,7 +1403,7 @@ void C4PropertyDelegateEnum::SetEditorData(QWidget *aeditor, const C4Value &val,
 	{
 		// Custom value
 		C4String *val_string = val.getStr();
-		QString edit_string = val_string ? QString(val_string->GetCStr()) : QString(val.GetDataString().getData());
+		QString edit_string = val_string ? QString(val_string->GetCStr()) : QString(val.GetDataString().c_str());
 		editor->option_box->setEditText(edit_string);
 	}
 	else
@@ -1490,7 +1490,7 @@ void C4PropertyDelegateEnum::SetOptionValue(const C4PropertyPath &use_path, cons
 	const C4PropListStatic *ignore_base_props_static = ignore_base_props ? ignore_base_props->IsStatic() : nullptr;
 	if (option.value_function.GetType() == C4V_Function)
 	{
-		use_path.SetProperty(FormatString("Call(%s, %s, %s)", option.value_function.GetDataString().getData(), use_path.GetRoot(), option_value.GetDataString(20, ignore_base_props_static).getData()).c_str());
+		use_path.SetProperty(FormatString("Call(%s, %s, %s)", option.value_function.GetDataString().c_str(), use_path.GetRoot(), option_value.GetDataString(20, ignore_base_props_static).c_str()).c_str());
 	}
 	else
 	{
@@ -1539,7 +1539,7 @@ void C4PropertyDelegateEnum::UpdateOptionIndex(C4PropertyDelegateEnum::Editor *e
 	if (custom_text)
 	{
 		C4String *last_value_string = editor->last_val.getStr();
-		if (!last_value_string || last_value_string->GetData() != custom_text->toUtf8())
+		if (!last_value_string || last_value_string->GetData() != custom_text->toUtf8().constData())
 		{
 			editor->last_val = C4VString(custom_text->toUtf8());
 			has_changed = true;
@@ -1831,7 +1831,7 @@ QString C4PropertyDelegateObject::GetDisplayString(const C4Value &v, class C4Obj
 	}
 	else
 	{
-		return QString(v.GetDataString().getData());
+		return QString(v.GetDataString().c_str());
 	}
 }
 
@@ -1887,7 +1887,7 @@ QString C4PropertyDelegateSound::GetDisplayString(const C4Value &v, class C4Obje
 {
 	// Always show full sound name
 	C4String *val_string = v.getStr();
-	return val_string ? QString(val_string->GetCStr()) : QString(v.GetDataString().getData());
+	return val_string ? QString(val_string->GetCStr()) : QString(v.GetDataString().c_str());
 }
 
 bool C4PropertyDelegateSound::IsPasteValid(const C4Value &val) const
@@ -1996,7 +1996,7 @@ C4PropertyDelegateC4ValueInputEditor::C4PropertyDelegateC4ValueInputEditor(QWidg
 void C4PropertyDelegateC4ValueInput::SetEditorData(QWidget *aeditor, const C4Value &val, const C4PropertyPath &property_path) const
 {
 	Editor *editor = static_cast<Editor *>(aeditor);
-	editor->edit->setText(val.GetDataString().getData());
+	editor->edit->setText(val.GetDataString().c_str());
 	if (val.GetType() == C4V_PropList || val.GetType() == C4V_Array)
 	{
 		editor->extended_button->show();
@@ -3446,7 +3446,7 @@ void C4ConsoleQtPropListModel::AddArrayElement()
 		info_proplist->GetProperty(P_DefaultValue, &new_val);
 		info_proplist_static = info_proplist->IsStatic();
 	}
-	target_path.DoCall(FormatString("PushBack(%%s, %s)", new_val.GetDataString(10, info_proplist_static).getData()).c_str());
+	target_path.DoCall(FormatString("PushBack(%%s, %s)", new_val.GetDataString(10, info_proplist_static).c_str()).c_str());
 }
 
 void C4ConsoleQtPropListModel::RemoveArrayElement()

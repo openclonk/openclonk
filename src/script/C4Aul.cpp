@@ -58,7 +58,7 @@ public:
 
 const char *C4AulError::what() const noexcept
 {
-	return sMessage ? sMessage.getData() : "(unknown error)";
+	return !sMessage.empty() ? sMessage.c_str() : "(unknown error)";
 }
 
 /*--- C4AulScriptEngine ---*/

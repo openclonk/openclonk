@@ -31,7 +31,6 @@
 
 C4ScriptHost::C4ScriptHost()
 {
-	Script = nullptr;
 	stringTable = nullptr;
 	SourceScripts.push_back(this);
 	// prepare include list
@@ -51,7 +50,7 @@ void C4ScriptHost::Clear()
 	UnlinkOwnedFunctions();
 	C4ComponentHost::Clear();
 	ast.reset();
-	Script.Clear();
+	Script.clear();
 	LocalValues.Clear();
 	DeleteOwnedPropLists();
 	SourceScripts.clear();
@@ -174,7 +173,7 @@ bool C4ScriptHost::Load(C4Group &hGroup, const char *szFilename,
 		if (stringTable) stringTable->AddRef();
 	}
 	// set name
-	ScriptName.Ref(GetFilePath());
+	ScriptName = GetFilePath() ? GetFilePath() : "";
 	// preparse script
 	MakeScript();
 	// Success
@@ -190,16 +189,16 @@ bool C4ScriptHost::LoadData(const char *szFilename, const char *szData, class C4
 		stringTable = pLocalTable;
 		if (stringTable) stringTable->AddRef();
 	}
-	ScriptName.Copy(szFilename);
+	ScriptName = szFilename ? szFilename : "";
 
-	StdStrBuf tempScript;
-	tempScript.Copy(szData);
-
-	Script.Clear();
 	if(stringTable)
-		stringTable->ReplaceStrings(tempScript, Script);
+	{
+		StdStrBuf replaced;
+		stringTable->ReplaceStrings(StdStrBuf(szData), replaced);
+		Script = replaced;
+	}
 	else
-		Script.Take(tempScript);
+		Script = szData ? szData : "";
 
 	Preparse();
 	return true;
@@ -208,16 +207,18 @@ bool C4ScriptHost::LoadData(const char *szFilename, const char *szData, class C4
 void C4ScriptHost::MakeScript()
 {
 	// clear prev
-	Script.Clear();
+	Script.clear();
 
 	// create script
 	if (stringTable)
 	{
-		stringTable->ReplaceStrings(GetDataBuf(), Script);
+		StdStrBuf replaced;
+		stringTable->ReplaceStrings(GetDataBuf(), replaced);
+		Script = replaced;
 	}
 	else
 	{
-		Script.Ref(GetDataBuf());
+		Script = GetDataBuf();
 	}
 
 	// preparse script
@@ -307,7 +308,7 @@ bool C4DefScriptHost::Parse()
 			case C4D_Living | C4D_Foreground: Plane = 1400; break;
 			case C4D_Object | C4D_Foreground: Plane = 1500; break;
 			default:
-				Warn("Def %s (%s) has invalid category", Def->GetName(), Def->GetDataString().getData());
+				Warn("Def %s (%s) has invalid category", Def->GetName(), Def->GetDataString().c_str());
 				gotplane = false;
 				break;
 		}
@@ -315,7 +316,7 @@ bool C4DefScriptHost::Parse()
 	}
 	if (!Def->GetPlane())
 	{
-		Warn("Def %s (%s) has invalid Plane", Def->GetName(), Def->GetDataString().getData());
+		Warn("Def %s (%s) has invalid Plane", Def->GetName(), Def->GetDataString().c_str());
 		Def->SetProperty(P_Plane, C4VInt(1));
 	}
 	return r;

@@ -32,7 +32,7 @@ class DummyScriptHost : public C4ScriptHost
 public:
 	explicit DummyScriptHost(const char *code)
 	{
-		Script.Copy(code);
+		Script = code;
 	}
 };
 

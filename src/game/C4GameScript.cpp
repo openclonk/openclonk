@@ -867,14 +867,13 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	{
 		return C4VBool(false);
 	}
-	StdStrBuf buf;
-	buf.SetLength(message->GetData().getLength());
+	std::string buf(message->GetData().size(), '\0');
 
 	// Speech
 	bool is_spoken = false;
-	if (SCopySegment(FnStringPar(message), 1,buf.getMData(), '$'))
+	if (SCopySegment(FnStringPar(message), 1, buf.data(), '$'))
 	{
-		if (StartSoundEffect(buf.getData(), false, 100, Object(_this)))
+		if (StartSoundEffect(buf.c_str(), false, 100, Object(_this)))
 		{
 			is_spoken = true;
 		}
@@ -883,13 +882,13 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	// Text
 	if (!is_spoken)
 	{
-		buf.Take(FnStringFormat(_this, message, &parameters[2], 8));
-		const char * dollar = strchr(buf.getData(), '$');
+		buf = FnStringFormat(_this, message, &parameters[2], 8);
+		const char * dollar = strchr(buf.c_str(), '$');
 		if (dollar)
 		{
-			buf.Shrink(dollar - buf.getData());
+			buf.resize(dollar - buf.c_str());
 		}
-		GameMsgObjectPlayer(buf.getData(), Object(_this), player_nr);
+		GameMsgObjectPlayer(buf.c_str(), Object(_this), player_nr);
 	}
 	return C4VBool(true);
 }
@@ -899,22 +898,21 @@ static C4Value FnMessage(C4PropList * _this, C4Value * Pars)
 	if (!Object(_this)) throw NeedObjectContext("Message");
 	C4String * szMessage = Pars[0].getStr();
 	if (!szMessage) return C4VBool(false);
-	StdStrBuf buf;
-	buf.SetLength(szMessage->GetData().getLength());
+	std::string buf(szMessage->GetData().size(), '\0');
 
 	// Speech
 	bool fSpoken=false;
-	if (SCopySegment(FnStringPar(szMessage), 1,buf.getMData(), '$'))
-		if (StartSoundEffect(buf.getData(), false, 100, Object(_this)))
+	if (SCopySegment(FnStringPar(szMessage), 1, buf.data(), '$'))
+		if (StartSoundEffect(buf.c_str(), false, 100, Object(_this)))
 			fSpoken=true;
 
 	// Text
 	if (!fSpoken)
 	{
-		buf.Take(FnStringFormat(_this, szMessage, &Pars[1], 9));
-		const char * dollar = strchr(buf.getData(), '$');
-		if (dollar) buf.Shrink(dollar - buf.getData());
-		GameMsgObject(buf.getData(), Object(_this));
+		buf = FnStringFormat(_this, szMessage, &Pars[1], 9);
+		const char * dollar = strchr(buf.c_str(), '$');
+		if (dollar) buf.resize(dollar - buf.c_str());
+		GameMsgObject(buf.c_str(), Object(_this));
 	}
 	return C4VBool(true);
 }
@@ -932,7 +930,7 @@ static C4Value FnAddMessage(C4PropList * _this, C4Value * parameters)
 		return C4VBool(false);
 	}
 
-	::Messages.Append(C4GM_Target, FnStringFormat(_this, message, &parameters[1], 9).getData(),
+	::Messages.Append(C4GM_Target, FnStringFormat(_this, message, &parameters[1], 9).c_str(),
 	                  Object(_this), NO_OWNER, 0,0, C4RGB(0xff, 0xff, 0xff));
 	return C4VBool(true);
 }
@@ -1459,7 +1457,7 @@ static const int32_t CSPF_FixedAttributes = 1 << 0,
 static bool FnCreateScriptPlayer(C4PropList * _this, C4String *name, long dwColor, long team_id, long dwFlags, C4ID idExtra)
 {
 	// safety
-	if (!name || !name->GetData().getLength())
+	if (!name || name->GetData().empty())
 	{
 		return false;
 	}
@@ -2923,7 +2921,7 @@ static bool FnPauseGame(C4PropList * _this, bool fToggle)
 
 static bool FnSetNextScenario(C4PropList * _this, C4String *szNextMission, C4String *szNextMissionText, C4String *szNextMissionDesc)
 {
-	if (!szNextMission || !szNextMission->GetData().getLength())
+	if (!szNextMission || szNextMission->GetData().empty())
 	{
 		// param empty: clear next mission
 		Game.NextMission.Clear();
@@ -3084,7 +3082,7 @@ static int32_t FnGetStartupTeamCount(C4PropList * _this)
 static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_name, Nillable<long> avalue, Nillable<long> player, C4String *for_scenario)
 {
 	// safety
-	if (!achievement_name || !achievement_name->GetData().getLength()) return false;
+	if (!achievement_name || achievement_name->GetData().empty()) return false;
 	// default parameter
 	long value = avalue.IsNil() ? 1 : (long)avalue;
 	// gain achievement

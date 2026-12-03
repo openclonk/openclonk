@@ -27,11 +27,11 @@
 
 //========================== Some Support Functions =======================================
 
-StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pars, int ParCount)
+std::string FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pars, int ParCount)
 {
 	int cPar=0;
 
-	StdStrBuf StringBuf("", false);
+	std::string StringBuf;
 	const char * cpFormat = FnStringPar(szFormatPar);
 	const char * cpType;
 	std::string szField;
@@ -39,7 +39,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 	{
 		// Copy normal stuff
 		while (*cpFormat && (*cpFormat!='%'))
-			StringBuf.AppendChar(*cpFormat++);
+			StringBuf += *cpFormat++;
 		// Field
 		if (*cpFormat=='%')
 		{
@@ -54,7 +54,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			case 'd': case 'x': case 'X':
 			{
 				if (cPar >= ParCount) throw C4AulExecError("format placeholder without parameter");
-				StringBuf.AppendFormat(szField.c_str(), Pars[cPar++].getInt());
+				StringBuf += FormatString(szField.c_str(), Pars[cPar++].getInt());
 				cpFormat+=szField.size();
 				break;
 			}
@@ -62,7 +62,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			case 'c':
 			{
 				if (cPar >= ParCount) throw C4AulExecError("format placeholder without parameter");
-				StringBuf.AppendCharacter(Pars[cPar++].getInt());
+				AppendCharacter(StringBuf, Pars[cPar++].getInt());
 				cpFormat+=szField.size();
 				break;
 			}
@@ -72,7 +72,7 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 			case 'v':
 			{
 				if (cPar >= ParCount) throw C4AulExecError("format placeholder without parameter");
-				StringBuf.Append(static_cast<const StdStrBuf&>(Pars[cPar++].GetDataString(10)));
+				StringBuf += Pars[cPar++].GetDataString(10);
 				cpFormat+=szField.size();
 				break;
 			}
@@ -89,17 +89,17 @@ StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pa
 					szStr = pStr->GetCStr();
 				}
 				++cPar;
-				StringBuf.AppendFormat(szField.c_str(), szStr);
+				StringBuf += FormatString(szField.c_str(), szStr);
 				cpFormat+=szField.size();
 				break;
 			}
 			case '%':
-				StringBuf.AppendChar('%');
+				StringBuf += '%';
 				cpFormat+=szField.size();
 				break;
 				// Undefined / Empty
 			default:
-				StringBuf.AppendChar('%');
+				StringBuf += '%';
 				cpFormat++;
 				break;
 			}
@@ -341,7 +341,7 @@ static C4Value FnCall(C4PropList * _this, C4Value * Pars)
 		}
 	}
 	if (!fn)
-		throw C4AulExecError(FormatString("Call: no function %s", Pars[0].GetDataString().getData()).c_str());
+		throw C4AulExecError(FormatString("Call: no function %s", Pars[0].GetDataString().c_str()).c_str());
 	return fn->Exec(_this, &ParSet, true);
 }
 
@@ -522,9 +522,9 @@ static Nillable<C4ValueArray *> FnRegexSearch(C4PropList * _this, C4String *sour
 		std::cmatch m;
 		long i = 0;
 		// std::regex_iterator would be the better way to do this, but is is broken in libc++ (see LLVM bug #21597).
-		while (pos <= data.getLength() && std::regex_search(data.getData() + pos, data.getData() + data.getLength(), m, re))
+		while (pos <= data.size() && std::regex_search(data.c_str() + pos, data.c_str() + data.size(), m, re))
 		{
-			int char_pos = GetCharacterCount(std::string(data.getData(), pos + m.position()).c_str());
+			int char_pos = GetCharacterCount(std::string(data.c_str(), pos + m.position()).c_str());
 			(*out)[i++] = C4VInt(char_pos);
 			if (flags & Regex_FirstOnly) break;
 			pos += m.position() + std::max<size_t>(m.length(), 1);
@@ -548,7 +548,7 @@ static Nillable<C4ValueArray *> FnRegexMatch(C4PropList * _this, C4String *sourc
 		size_t pos = 0;
 		std::cmatch m;
 		long i = 0;
-		while (pos <= data.getLength() && std::regex_search(data.getData() + pos, data.getData() + data.getLength(), m, re))
+		while (pos <= data.size() && std::regex_search(data.c_str() + pos, data.c_str() + data.size(), m, re))
 		{
 			C4ValueArray *match = new C4ValueArray(m.size());
 			long j = 0;
@@ -579,18 +579,18 @@ static Nillable<C4ValueArray *> FnRegexSplit(C4PropList * _this, C4String *sourc
 		size_t pos = 0;
 		std::cmatch m;
 		long i = 0;
-		while (pos <= data.getLength() && std::regex_search(data.getData() + pos, data.getData() + data.getLength(), m, re))
+		while (pos <= data.size() && std::regex_search(data.c_str() + pos, data.c_str() + data.size(), m, re))
 		{
 			// As we're advancing by one character for zero-length matches, always
 			// include at least one character here.
-			std::string substr(data.getData() + pos, std::max<size_t>(m.position(), 1));
+			std::string substr(data.c_str() + pos, std::max<size_t>(m.position(), 1));
 			(*out)[i++] = C4VString(String(substr.c_str()));
 			if (flags & Regex_FirstOnly) break;
 			pos += m.position() + std::max<size_t>(m.length(), 1);
 		}
-		if (pos <= data.getLength())
+		if (pos <= data.size())
 		{
-			std::string substr(data.getData() + pos, data.getLength() - pos);
+			std::string substr(data.c_str() + pos, data.size() - pos);
 			(*out)[i++] = C4VString(String(substr.c_str()));
 		}
 		return out;
@@ -604,13 +604,13 @@ static Nillable<C4ValueArray *> FnRegexSplit(C4PropList * _this, C4String *sourc
 
 static C4Value FnLog(C4PropList * _this, C4Value * Pars)
 {
-	Log(FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).getData());
+	Log(FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).c_str());
 	return C4VBool(true);
 }
 
 static C4Value FnDebugLog(C4PropList * _this, C4Value * Pars)
 {
-	DebugLog(FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).getData());
+	DebugLog(FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).c_str());
 	return C4VBool(true);
 }
 
@@ -785,7 +785,7 @@ static int FnGetLength(C4PropList * _this, const C4Value & Par)
 		return pArray->GetSize();
 	C4String * pStr = Par.getStr();
 	if (pStr)
-		return GetCharacterCount(pStr->GetData().getData());
+		return GetCharacterCount(pStr->GetCStr());
 	throw C4AulExecError("GetLength: parameter 0 cannot be converted to string or array");
 }
 
@@ -850,7 +850,7 @@ static C4String *FnStringToIdentifier(C4PropList * _this, C4String *pString)
 	// Change an arbitrary string so that it becomes an identifier
 	const char *text = FnStringPar(pString);
 	if (!text) return nullptr;
-	StdStrBuf result;
+	std::string result;
 	bool had_valid = false, had_invalid = false;
 	const char *ptext = text, *t0 = text;
 	uint32_t c = GetNextCharacter(&text);
@@ -861,11 +861,11 @@ static C4String *FnStringToIdentifier(C4PropList * _this, C4String *pString)
 			// Starting with a digit? Needs to prepend a character
 			if (isdigit(c) && !had_valid)
 			{
-				result.Append("_");
+				result += "_";
 				had_invalid = true;
 			}
 			// Valid character: Append to result string if a modification had to be done
-			if (had_invalid) result.Append(ptext, text - ptext);
+			if (had_invalid) result.append(ptext, text - ptext);
 			had_valid = true;
 		}
 		else
@@ -873,7 +873,7 @@ static C4String *FnStringToIdentifier(C4PropList * _this, C4String *pString)
 			// Invalid character. Make sure result is created from previous valid characters
 			if (!had_invalid)
 			{
-				result.Copy(t0, ptext - t0);
+				result.assign(t0, ptext - t0);
 				had_invalid = true;
 			}
 		}
@@ -923,7 +923,7 @@ static bool FnLocateFunc(C4PropList * _this, C4String *funcname, C4PropList * p)
 			else
 			{
 				int32_t iLine = SGetLine(pSFunc->pOrgScript->GetScript(), pSFunc->Script);
-				LogF("%s%s (%s:%d)", szPrefix, pFunc->GetName(), pSFunc->pOrgScript->ScriptName.getData(), (int)iLine);
+				LogF("%s%s (%s:%d)", szPrefix, pFunc->GetName(), pSFunc->pOrgScript->ScriptName.c_str(), (int)iLine);
 			}
 			// next func in overload chain
 			pFunc = pSFunc ? pSFunc->OwnerOverloaded : nullptr;
@@ -956,7 +956,7 @@ static long FnWildcardMatch(C4PropList * _this, C4String *psString, C4String *ps
 
 static C4Value FnFatalError(C4PropList * _this, C4Value * Pars)
 {
-	throw C4AulExecError(FormatString("script: %s", FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).getData()).c_str());
+	throw C4AulExecError(FormatString("script: %s", FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).c_str()).c_str());
 }
 
 static bool FnStartCallTrace(C4PropList * _this)
@@ -996,7 +996,7 @@ static Nillable<C4String *> FnGetConstantNameByValue(C4PropList * _this, int val
 			if (!name_prefix_s || SEqual2(const_name, name_prefix_s->GetCStr()))
 				if (!idx--)
 					// indexed constant found. return name minus prefix
-					return String(const_name + (name_prefix_s ? name_prefix_s->GetData().getLength() : 0));
+					return String(const_name + (name_prefix_s ? name_prefix_s->GetData().size() : 0));
 		}
 	}
 	// nothing found (at index)
@@ -1009,10 +1009,24 @@ static Nillable<C4String *> FnReplaceString(C4PropList * _this, C4String *source
 	if (!source) return C4Void();
 	const char *szto = to ? to->GetCStr() : "";
 	const char *szfrom = from->GetCStr();
-	StdStrBuf s(source->GetData(), true);
-	if (s.Replace(szfrom, szto))
+	// Find the matches with SSearch like this function always did. Note that
+	// SSearch misses some matches (e.g. "ab" in "aab") and matches an empty
+	// search string after every character; scripts may rely on this.
+	size_t from_length = SLen(szfrom);
+	const char *pos = source->GetCStr(), *next;
+	std::string s;
+	int count = 0;
+	while ((next = SSearch(pos, szfrom)))
 	{
-		return ::Strings.RegString(s.getData());
+		s.append(pos, next - pos - from_length);
+		s += szto;
+		pos = next;
+		++count;
+	}
+	if (count)
+	{
+		s += pos;
+		return ::Strings.RegString(s.c_str());
 	}
 	else
 	{
@@ -1057,7 +1071,7 @@ static bool FnFileWrite(C4PropList * _this, int32_t file_handle, C4String *data)
 	// prepare string to write
 	if (!data) return false; // write nullptr? No.
 	// write it
-	file->Write(data->GetCStr(), data->GetData().getLength());
+	file->Write(data->GetCStr(), data->GetData().size());
 	return true;
 }
 

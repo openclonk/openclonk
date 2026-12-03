@@ -36,9 +36,9 @@ class C4String: public C4RefCnt
 public:
 	unsigned int Hash;
 private:
-	StdCopyStrBuf Data; // string data
+	std::string Data; // string data
 
-	explicit C4String(StdStrBuf strString);
+	explicit C4String(std::string strString);
 	C4String();
 	void operator=(const char * s);
 
@@ -46,8 +46,8 @@ private:
 public:
 	~C4String() override;
 
-	const char * GetCStr() const { return Data.getData(); }
-	StdStrBuf GetData() const { return Data.getRef(); }
+	const char * GetCStr() const { return Data.c_str(); }
+	const std::string &GetData() const { return Data; }
 
 };
 
@@ -565,8 +565,8 @@ public:
 	C4StringTable();
 	virtual ~C4StringTable();
 
-	C4String *RegString(StdStrBuf String);
-	C4String *RegString(const char * s) { return RegString(StdStrBuf(s)); }
+	C4String *RegString(std::string String);
+	C4String *RegString(const char * s);
 	// Find existing C4String
 	C4String *FindString(const char *strString) const;
 

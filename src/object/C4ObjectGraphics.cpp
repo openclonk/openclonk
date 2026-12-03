@@ -338,13 +338,13 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				iMoveTos++; szCommand.Clear();
 				break;
 			case C4CMD_Put:
-				szCommand.Format("%s %s to %s",CommandName(pCom->Command),pCom->Target2 ? pCom->Target2->GetName() : pCom->Data ? pCom->Data.GetDataString().getData() : "Content",pCom->Target ? pCom->Target->GetName() : "");
+				szCommand.Format("%s %s to %s",CommandName(pCom->Command),pCom->Target2 ? pCom->Target2->GetName() : pCom->Data ? pCom->Data.GetDataString().c_str() : "Content",pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			case C4CMD_Buy: case C4CMD_Sell:
-				szCommand.Format("%s %s at %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData(),pCom->Target ? pCom->Target->GetName() : "closest base");
+				szCommand.Format("%s %s at %s",CommandName(pCom->Command),pCom->Data.GetDataString().c_str(),pCom->Target ? pCom->Target->GetName() : "closest base");
 				break;
 			case C4CMD_Acquire:
-				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData());
+				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Data.GetDataString().c_str());
 				break;
 			case C4CMD_Call:
 				szCommand.Format("%s %s in %s",CommandName(pCom->Command),pCom->Text->GetCStr(),pCom->Target ? pCom->Target->GetName() : "(null)");

@@ -283,10 +283,10 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			// Separate
 			if (i) pComp->Separator();
 			// Name
-			StdStrBuf Name;
-			if (!deserializing) Name.Ref(ppNames[i]);
+			std::string Name;
+			if (!deserializing && ppNames[i]) Name = ppNames[i];
 			pComp->Value(mkParAdapt(Name, StdCompiler::RCT_Idtf));
-			if (deserializing) ppNames[i] = Name.GrabPointer();
+			if (deserializing) ppNames[i] = strdup(Name.c_str());
 			// Separator ('=')
 			pComp->Separator(StdCompiler::SEP_SET);
 			// Value

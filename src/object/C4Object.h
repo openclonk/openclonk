@@ -291,7 +291,7 @@ public:
 	BYTE GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
 	BYTE GetMomentum(C4Real &rxdir, C4Real &rydir) const;
 	C4Real GetSpeed() const;
-	StdStrBuf GetDataString();
+	std::string GetDataString();
 	void SetName (const char *NewName = nullptr) override;
 	int32_t GetValue(C4Object *pInBase, int32_t iForPlayer);
 	bool SetOwner(int32_t iOwner);

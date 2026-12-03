@@ -239,7 +239,7 @@ void C4ControlScript::Execute() const
 	C4AulDebug* pDebug;
 	if ( (pDebug = C4AulDebug::GetDebugger()) )
 	{
-		pDebug->ControlScriptEvaluated(szScript, rVal.GetDataString().getData());
+		pDebug->ControlScriptEvaluated(szScript, rVal.GetDataString().c_str());
 	}
 #endif
 	// show messages
@@ -259,12 +259,12 @@ void C4ControlScript::Execute() const
 			}
 		}
 		if (pClient)
-			LogF(" = %s (by %s)", rVal.GetDataString().getData(), pClient->getName());
+			LogF(" = %s (by %s)", rVal.GetDataString().c_str(), pClient->getName());
 		else
-			LogF(" = %s (by client %d)", rVal.GetDataString().getData(), iByClient);
+			LogF(" = %s (by client %d)", rVal.GetDataString().c_str(), iByClient);
 	}
 	else
-		LogF(" = %s", rVal.GetDataString().getData());
+		LogF(" = %s", rVal.GetDataString().c_str());
 	// Editor update
 	if (::Console.Active)
 	{
@@ -342,7 +342,7 @@ void C4ControlMsgBoardCmd::Execute() const
 #ifndef NOAULDEBUG
 	C4AulDebug* pDebug = C4AulDebug::GetDebugger();
 	if (pDebug)
-		pDebug->ControlScriptEvaluated(script.getData(), rv.GetDataString().getData());
+		pDebug->ControlScriptEvaluated(script.getData(), rv.GetDataString().c_str());
 #endif
 }
 

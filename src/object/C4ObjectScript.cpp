@@ -2951,7 +2951,7 @@ static bool FnSetMeshMaterial(C4Object *Obj, C4String* Material, int iSubMesh)
 		return false;
 	}
 
-	const StdMeshMaterial* material = ::MeshMaterialManager.GetMaterial(Material->GetData().getData());
+	const StdMeshMaterial* material = ::MeshMaterialManager.GetMaterial(Material->GetCStr());
 	if (!material)
 	{
 		return false;

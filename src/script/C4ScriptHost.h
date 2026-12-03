@@ -50,12 +50,12 @@ public:
 	void Reg2List(C4AulScriptEngine *pEngine); // reg to linked list
 	virtual C4PropListStatic * GetPropList() { return nullptr; }
 	const C4PropListStatic *GetPropList() const { return const_cast<C4ScriptHost*>(this)->GetPropList(); }
-	const char *GetScript() const { return Script.getData(); }
+	const char *GetScript() const { return Script.c_str(); }
 	bool IsReady() { return State == ASS_PARSED; } // whether script calls may be done
 	// Translate a string using the script's lang table
 	std::string Translate(const std::string &text) const;
 	std::deque<C4ScriptHost *> SourceScripts;
-	StdCopyStrBuf ScriptName; // script name
+	std::string ScriptName; // script name
 
 	bool IsWarningEnabled(const char *pos, C4AulWarningId warning) const;
 
@@ -77,8 +77,8 @@ protected:
 	C4AulScriptEngine *Engine{nullptr}; //owning engine
 	C4ScriptHost *Prev{nullptr}, *Next{nullptr}; // tree structure
 
-	std::list<StdCopyStrBuf> Includes; // include list
-	std::list<StdCopyStrBuf> Appends; // append list
+	std::list<std::string> Includes; // include list
+	std::list<std::string> Appends; // append list
 
 	virtual void AddEngineFunctions() {}; // add any engine functions specific to this script host
 	void CopyPropList(C4Set<C4Property> & from, C4PropListStatic * to);
@@ -88,7 +88,7 @@ protected:
 	bool Resolving; // set while include-resolving, to catch circular includes
 	bool IncludesResolved;
 
-	StdStrBuf Script; // script
+	std::string Script; // script
 	C4LangStringTable *stringTable;
 	C4Set<C4Property> LocalValues;
 	C4AulScriptState State{ASS_NONE}; // script state

@@ -726,48 +726,48 @@ BYTE C4Object::GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t 
 	return 1;
 }
 
-StdStrBuf C4Object::GetDataString()
+std::string C4Object::GetDataString()
 {
-	StdStrBuf Output;
+	std::string Output;
 	// Type
-	Output.AppendFormat(LoadResStr("IDS_CNS_TYPE"),GetName(),Def->id.ToString());
+	Output += FormatString(LoadResStr("IDS_CNS_TYPE"),GetName(),Def->id.ToString());
 	// Owner
 	if (ValidPlr(Owner))
 	{
-		Output.Append("\n");
-		Output.AppendFormat(LoadResStr("IDS_CNS_OWNER"),::Players.Get(Owner)->GetName());
+		Output += "\n";
+		Output += FormatString(LoadResStr("IDS_CNS_OWNER"),::Players.Get(Owner)->GetName());
 	}
 	// Contents
 	if (Contents.ObjectCount())
 	{
-		Output.Append("\n");
-		Output.Append(LoadResStr("IDS_CNS_CONTENTS"));
-		Output.Append(Contents.GetNameList(::Definitions));
+		Output += "\n";
+		Output += LoadResStr("IDS_CNS_CONTENTS");
+		Output += Contents.GetNameList(::Definitions);
 	}
 	// Action
 	if (GetAction())
 	{
-		Output.Append("\n");
-		Output.Append(LoadResStr("IDS_CNS_ACTION"));
-		Output.Append(GetAction()->GetName());
+		Output += "\n";
+		Output += LoadResStr("IDS_CNS_ACTION");
+		Output += GetAction()->GetName();
 	}
 	// Properties
-	Output.Append("\n");
-	Output.Append(LoadResStr("IDS_CNS_PROPERTIES"));
-	Output.Append("\n  ");
+	Output += "\n";
+	Output += LoadResStr("IDS_CNS_PROPERTIES");
+	Output += "\n  ";
 	AppendDataString(&Output, "\n  ");
 	// Effects
 	if (pEffects)
 	{
-		Output.Append("\n");
-		Output.Append(LoadResStr("IDS_CNS_EFFECTS"));
-		Output.Append(": ");
+		Output += "\n";
+		Output += LoadResStr("IDS_CNS_EFFECTS");
+		Output += ": ";
 	}
 	for (C4Effect *pEffect = pEffects; pEffect; pEffect = pEffect->pNext)
 	{
-		Output.Append("\n");
+		Output += "\n";
 		// Effect name
-		Output.AppendFormat("  %s: Priority %d, Interval %d", pEffect->GetName(), pEffect->iPriority, pEffect->iInterval);
+		Output += FormatString("  %s: Priority %d, Interval %d", pEffect->GetName(), pEffect->iPriority, pEffect->iInterval);
 	}
 
 	StdStrBuf Output2;
@@ -775,8 +775,8 @@ StdStrBuf C4Object::GetDataString()
 	DecompileToBuf_Log<StdCompilerINIWrite>(mkNamingAdapt(mkInsertAdapt(mkParAdapt(*this, &numbers),
 	                                                                    mkNamingAdapt(numbers, "Values"), false),
 	                                                      "Object"), &Output2, "C4Object::GetDataString");
-	Output.Append("\n");
-	Output.Append(Output2);
+	Output += "\n";
+	Output += std::string_view(Output2);
 	return Output;
 }
 

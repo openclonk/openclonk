@@ -250,8 +250,8 @@ public:
 	virtual ~C4PropList();
 
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers *);
-	void AppendDataString(StdStrBuf * out, const char * delim, int depth = 3, bool ignore_reference_parent = false) const;
-	StdStrBuf ToJSON(int depth = 10, bool ignore_reference_parent = false) const;
+	void AppendDataString(std::string * out, const char * delim, int depth = 3, bool ignore_reference_parent = false) const;
+	std::string ToJSON(int depth = 10, bool ignore_reference_parent = false) const;
 	std::vector< C4String * > GetSortedLocalProperties(bool add_prototype=true) const;
 	std::vector< C4String * > GetSortedLocalProperties(const char *prefix, const C4PropList *ignore_overridden) const;
 	std::vector< C4String * > GetUnsortedProperties(const char *prefix, C4PropList *ignore_parent = nullptr) const;
@@ -376,7 +376,7 @@ public:
 	bool Delete() override { return true; }
 	C4PropListStatic * IsStatic() override { return this; }
 	void RefCompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers) const;
-	StdStrBuf GetDataString() const;
+	std::string GetDataString() const;
 	const char *GetName() const override;
 	const C4PropListStatic * GetParent() const { return Parent; }
 	C4String * GetParentKeyName() { return ParentKeyName; }

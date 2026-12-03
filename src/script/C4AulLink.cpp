@@ -61,7 +61,7 @@ bool C4ScriptHost::ResolveAppends(C4DefList *rDefs)
 				// save id in buffer because AulWarn will use the buffer of C4IdText
 				// to get the id of the object in which the error occurs...
 				// (stupid static buffers...)
-				Warn("#appendto %s not found", Append.getData());
+				Warn("#appendto %s not found", Append.c_str());
 			}
 		}
 		else
@@ -96,7 +96,7 @@ bool C4ScriptHost::ResolveIncludes(C4DefList *rDefs)
 	}
 	Resolving=true;
 	// append all includes to local script
-	for (std::list<StdCopyStrBuf>::reverse_iterator i = Includes.rbegin(); i != Includes.rend(); ++i)
+	for (std::list<std::string>::reverse_iterator i = Includes.rbegin(); i != Includes.rend(); ++i)
 	{
 		C4Def *Def = rDefs ? rDefs->GetByName(*i) : nullptr;
 		if (Def)
@@ -117,7 +117,7 @@ bool C4ScriptHost::ResolveIncludes(C4DefList *rDefs)
 			// save id in buffer because AulWarn will use the buffer of C4IdText
 			// to get the id of the object in which the error occurs...
 			// (stupid static buffers...)
-			Warn("#include %s not found", i->getData());
+			Warn("#include %s not found", i->c_str());
 		}
 	}
 	IncludesResolved = true;

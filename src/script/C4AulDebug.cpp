@@ -35,8 +35,6 @@ C4AulDebug::C4AulDebug()
 
 C4AulDebug::~C4AulDebug()
 {
-	for (auto & it : StackTrace)
-		delete it;
 	if (pDebug == this) pDebug = nullptr;
 }
 
@@ -96,7 +94,7 @@ size_t C4AulDebug::UnpackPacket(const StdBuf &rInBuf, const C4NetIO::addr_t &add
 	if (iLength && *(pSep - 1) == '\r')
 		iLength--;
 	// Copy the line
-	StdStrBuf Buf; Buf.Copy(getBufPtr<char>(rInBuf), iLength);
+	std::string Buf(getBufPtr<char>(rInBuf), iLength);
 	// Password line?
 	if (fConnected)
 	{
@@ -104,7 +102,7 @@ size_t C4AulDebug::UnpackPacket(const StdBuf &rInBuf, const C4NetIO::addr_t &add
 		// Send answer
 		SendLine(result.okay ? "OK" : "ERR", result.answer.length() > 0 ? result.answer.c_str() : nullptr);
 	}
-	else if (!Password.getSize() || Password == Buf)
+	else if (Password.empty() || Password == Buf)
 	{
 		fConnected = true;
 		SendLine("HLO", "This is " C4ENGINECAPTION ", " C4VERSION);
@@ -200,16 +198,15 @@ void C4AulDebug::OnLog(const char *szLine)
 	SendLine("LOG", szLine);
 }
 
-C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
+C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 {
 	// Get command
-	StdStrBuf Cmd;
-	Cmd.CopyUntil(Line.getData(), ' ');
+	std::string Cmd(TextUntil(Line.c_str(), ' '));
 	// Get data
-	const char *szData = Line.getPtr(Cmd.getLength());
+	const char *szData = Line.c_str() + Cmd.size();
 	if (*szData) szData++;
 	// Identify command
-	const char *szCmd = Cmd.getData();
+	const char *szCmd = Cmd.c_str();
 	if (SEqualNoCase(szCmd, "HELP"))
 		return ProcessLineResult(false, "Yeah, like I'm going to explain that /here/");
 	else if (SEqualNoCase(szCmd, "BYE") || SEqualNoCase(szCmd, "QUIT"))
@@ -311,10 +308,10 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
 	}
 	else if (SEqualNoCase(szCmd, "SST"))
 	{
-		std::list<StdStrBuf*>::iterator it = StackTrace.begin();
+		std::list<std::string>::iterator it = StackTrace.begin();
 		for (it++; it != StackTrace.end(); it++)
 		{
-			SendLine("AT", (*it)->getData());
+			SendLine("AT", it->c_str());
 		}
 		SendLine("EST");
 	}
@@ -336,8 +333,8 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
 			}
 		}
 		const char* typeName = val ? GetC4VName(val->GetType()) : "any";
-		StdStrBuf output = FormatString("%s %s %s", szData, typeName, val ? val->GetDataString().getData() : "Unknown");
-		SendLine("VAR", output.getData());
+		std::string output = FormatString("%s %s %s", szData, typeName, val ? val->GetDataString().c_str() : "Unknown");
+		SendLine("VAR", output.c_str());
 	}
 	else
 		return ProcessLineResult(false, "Can't do that");
@@ -422,7 +419,7 @@ void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
 
 	// Position
 	ObtainStackTrace(pCtx, pCPos);
-	SendLine("POS", StackTrace.front()->getData());
+	SendLine("POS", StackTrace.front().c_str());
 
 	// Suspend until we get some command
 	while (fConnected && eState == DS_Stop)
@@ -441,9 +438,9 @@ void C4AulDebug::ControlScriptEvaluated(const char* script, const char* result)
 	SendLine("EVR", FormatString("%s=%s", script, result).c_str());
 }
 
-const char* C4AulDebug::RelativePath(StdStrBuf &path)
+const char* C4AulDebug::RelativePath(const std::string &path)
 {
-	const char* p = path.getData();
+	const char* p = path.c_str();
 	const char* result = Config.AtRelativePath(p);
 	if (p != result)
 		return result;
@@ -455,8 +452,6 @@ const char* C4AulDebug::RelativePath(StdStrBuf &path)
 
 void C4AulDebug::ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos)
 {
-	for (auto & it : StackTrace)
-		delete it;
 	StackTrace.clear();
 	for (int ctxNum = pExec->GetContextDepth()-1; ctxNum >= 0; ctxNum--)
 	{
@@ -464,20 +459,19 @@ void C4AulDebug::ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos)
 		C4AulBCC* _cpos = c == pCtx ? pCPos : c->CPos;
 		if (_cpos)
 		{
-			StdStrBuf* format = new StdStrBuf(FormatCodePos(c, _cpos));
-			StackTrace.push_back(format);
+			StackTrace.push_back(FormatCodePos(c, _cpos));
 		}
 	}
 }
 
-StdStrBuf C4AulDebug::FormatCodePos(C4AulScriptContext *pCtx, C4AulBCC *pCPos)
+std::string C4AulDebug::FormatCodePos(C4AulScriptContext *pCtx, C4AulBCC *pCPos)
 {
 	if (pCtx->Func->pOrgScript)
 		return FormatString("%s:%d",
 		                    RelativePath(pCtx->Func->pOrgScript->ScriptName),
 		                    pCtx->Func->GetLineOfCode(pCPos));
 	else
-		return StdStrBuf("(eval)");
+		return "(eval)";
 }
 
 C4AulDebug * C4AulDebug::pDebug = nullptr;

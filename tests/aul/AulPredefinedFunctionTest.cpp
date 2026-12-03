@@ -197,3 +197,15 @@ TEST_F(AulPredefFunctionTest, Trivial)
 	EXPECT_EQ(C4Value(true), RunCode("var a = [[1,2],[3,1]]; SortArrayByArrayElement(a,1); return DeepEqual([[3,1],[1,2]], a);"));
 	EXPECT_EQ(C4Value(true), RunExpr("DeepEqual([\"a\",\"b\"], GetProperties({a=1,b=2}))"));
 }
+
+TEST_F(AulPredefFunctionTest, StringOrderAndReplace)
+{
+	// SortArray sorts strings by length first, then by content
+	EXPECT_EQ(C4Value(true), RunCode("var a = [\"ab\", \"b\", \"aa\", \"c\"]; SortArray(a); return DeepEqual([\"b\", \"c\", \"aa\", \"ab\"], a);"));
+	// ReplaceString keeps its historical matching
+	EXPECT_EQ(C4VString("xyc"), RunExpr("ReplaceString(\"abc\", \"ab\", \"xy\")"));
+	EXPECT_EQ(C4VString("a-b-"), RunExpr("ReplaceString(\"a+b+\", \"+\", \"-\")"));
+	EXPECT_EQ(C4VString("aab"), RunExpr("ReplaceString(\"aab\", \"ab\", \"x\")"));
+	EXPECT_EQ(C4VString("a-b-"), RunExpr("ReplaceString(\"ab\", \"\", \"-\")"));
+	EXPECT_EQ(C4VString("{a = 1, b = \"x\"}"), RunExpr("Format(\"%v\", {a=1, b=\"x\"})"));
+}

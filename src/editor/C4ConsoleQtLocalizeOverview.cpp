@@ -149,7 +149,7 @@ void C4ConsoleQtLocalizeOverviewDlg::Refresh()
 		// Add each language
 		for (C4String *lang_str : translations_proplist->GetSortedLocalProperties(false))
 		{
-			if (lang_str->GetData().getLength() == 2)
+			if (lang_str->GetData().size() == 2)
 			{
 				C4Value text_val;
 				if (translations_proplist->GetPropertyByS(lang_str, &text_val))

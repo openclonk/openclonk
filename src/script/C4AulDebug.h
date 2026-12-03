@@ -35,7 +35,7 @@ private:
 	C4AulExec *pExec;
 	static C4AulDebug *pDebug;
 	C4NetIO::addr_t PeerAddr, AllowedAddr;
-	StdCopyStrBuf Password;
+	std::string Password;
 
 	enum DebugState
 	{
@@ -49,10 +49,10 @@ private:
 	int iStepCallDepth;
 
 	// temporary stuff
-	std::list<StdStrBuf*> StackTrace;
+	std::list<std::string> StackTrace;
 
 	void ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos);
-	const char* RelativePath(StdStrBuf &path);
+	const char* RelativePath(const std::string &path);
 
 private:
 
@@ -68,7 +68,7 @@ private:
 public:
 	bool isConnected() const { return fConnected; }
 
-	void SetPassword(const char *szPassword) { Password = szPassword; }
+	void SetPassword(const char *szPassword) { Password = szPassword ? szPassword : ""; }
 	bool SetAllowed(const char *szHost);
 	void SetEngine(class C4AulExec *pnExec) { pExec = pnExec; }
 
@@ -90,9 +90,9 @@ private:
 			: okay(okay), answer(answer) {}
 	};
 
-	StdStrBuf FormatCodePos(C4AulScriptContext *pCtx, C4AulBCC *pCPos);
+	std::string FormatCodePos(C4AulScriptContext *pCtx, C4AulBCC *pCPos);
 
-	ProcessLineResult ProcessLine(const StdStrBuf &Line);
+	ProcessLineResult ProcessLine(const std::string &Line);
 
 	bool SendLine(const char *szType, const char *szData = nullptr);
 };

@@ -35,7 +35,7 @@ inline C4Object * Object(C4PropList * _this)
 {
 	return _this ? _this->GetObject() : nullptr;
 }
-StdStrBuf FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pars, int ParCount);
+std::string FnStringFormat(C4PropList * _this, C4String *szFormatPar, C4Value * Pars, int ParCount);
 C4Effect ** FnGetEffectsFor(C4PropList * pTarget);
 
 // Nillable: Allow integer and boolean parameters to be nil

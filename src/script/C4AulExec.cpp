@@ -32,27 +32,27 @@ C4AulExecError::C4AulExecError(const char *szError)
 {
 	assert(szError);
 	// direct error message string
-	sMessage.Copy(szError ? szError : "(no error message)");
+	sMessage = szError ? szError : "(no error message)";
 }
 
-StdStrBuf C4AulScriptContext::ReturnDump(StdStrBuf Dump)
+std::string C4AulScriptContext::ReturnDump(std::string Dump)
 {
 	if (!Func)
-		return StdStrBuf("");
+		return "";
 	// Context
 	if (Obj && Obj->Status)
 	{
 		C4Value ObjVal(Obj);
-		Dump.Append(ObjVal.GetDataString(0));
-		Dump.Append("->");
+		Dump += ObjVal.GetDataString(0);
+		Dump += "->";
 	}
 	bool fDirectExec = !Func->GetName();
 	if (!fDirectExec)
 	{
 		// Function name
-		Dump.Append(Func->GetName());
+		Dump += Func->GetName();
 		// Parameters
-		Dump.AppendChar('(');
+		Dump += '(';
 		int iNullPars = 0;
 		for (int i = 0; i < Func->GetParCount(); i++)
 		{
@@ -61,40 +61,40 @@ StdStrBuf C4AulScriptContext::ReturnDump(StdStrBuf Dump)
 			else
 			{
 				if (i > iNullPars)
-					Dump.AppendChar(',');
+					Dump += ',';
 				// Insert missing null parameters
 				while (iNullPars > 0)
 				{
-					Dump.Append("0,");
+					Dump += "0,";
 					iNullPars--;
 				}
 				// Insert parameter
-				Dump.Append(Pars[i].GetDataString());
+				Dump += Pars[i].GetDataString();
 			}
 		}
-		Dump.AppendChar(')');
+		Dump += ')';
 	}
 	else
-		Dump.Append(Func->Parent->GetDataString());
+		Dump += Func->Parent->GetDataString();
 	// Script
 	if (!fDirectExec && Func->pOrgScript)
-		Dump.AppendFormat(" (%s:%d)",
-		                  Func->pOrgScript->ScriptName.getData(),
+		Dump += FormatString(" (%s:%d)",
+		                  Func->pOrgScript->ScriptName.c_str(),
 		                  CPos ? Func->GetLineOfCode(CPos) : SGetLine(Func->pOrgScript->GetScript(), Func->Script));
 	// Return it
 	return Dump;
 }
 
-void C4AulScriptContext::dump(StdStrBuf Dump)
+void C4AulScriptContext::dump(std::string Dump)
 {
 	// Log it
-	DebugLog(ReturnDump(Dump).getData());
+	DebugLog(ReturnDump(std::move(Dump)).c_str());
 }
 
 void C4AulExec::LogCallStack()
 {
 	for (C4AulScriptContext *pCtx = pCurCtx; pCtx >= Contexts; pCtx--)
-		pCtx->dump(StdStrBuf(" by: "));
+		pCtx->dump(" by: ");
 }
 
 C4String *C4AulExec::FnTranslate(C4PropList * _this, C4String *text)
@@ -113,7 +113,7 @@ C4String *C4AulExec::FnTranslate(C4PropList * _this, C4String *text)
 	} \
 } while(0)
 
-	if (!text || text->GetData().isNull()) return nullptr;
+	if (!text) return nullptr;
 	// Find correct script: translations of the context if possible, containing script as fallback
 	if (_this && _this->GetDef())
 		ReturnIfTranslationAvailable(&(_this->GetDef()->Script), text->GetCStr());
@@ -175,7 +175,7 @@ C4Value C4AulExec::Exec(C4AulScriptFunc *pSFunc, C4PropList * p, C4Value *pnPars
 		// TODO: The stack dump should be passed to the error handler somehow
 		while (pCurCtx > pOldCtx)
 		{
-			pCurCtx->dump(StdStrBuf(" by: "));
+			pCurCtx->dump(" by: ");
 			PopContext();
 		}
 		PopValuesUntil(pPars - 1);
@@ -649,9 +649,9 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 				// Trace
 				if (iTraceStart >= 0)
 				{
-					StdStrBuf Buf("T");
-					Buf.AppendChars('>', ContextStackSize() - iTraceStart);
-					LogF("%s%s returned %s", Buf.getData(), pCurCtx->Func->GetName(), pCurVal->GetDataString().getData());
+					std::string Buf("T");
+					Buf.append(ContextStackSize() - iTraceStart, '>');
+					LogF("%s%s returned %s", Buf.c_str(), pCurCtx->Func->GetName(), pCurVal->GetDataString().c_str());
 				}
 
 				C4Value *pReturn = pCurCtx->Return;
@@ -769,7 +769,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 				// Function not found?
 				if (!pFunc)
-					throw C4AulExecError(FormatString(R"('->': no function "%s" in object "%s")", pCPos->Par.s->GetCStr(), pTargetVal->GetDataString().getData()).c_str());
+					throw C4AulExecError(FormatString(R"('->': no function "%s" in object "%s")", pCPos->Par.s->GetCStr(), pTargetVal->GetDataString().c_str()).c_str());
 
 				// Save current position
 				pCurCtx->CPos = pCPos;
@@ -852,33 +852,33 @@ C4AulBCC *C4AulExec::Call(C4AulFunc *pFunc, C4Value *pReturn, C4Value *pPars, C4
 
 		if (DEBUGREC_SCRIPT && Config.General.DebugRec)
 		{
-			StdStrBuf sCallText;
+			std::string sCallText;
 			if (pContext && pContext->GetObject())
-				sCallText.AppendFormat("Object(%d): ", pContext->GetObject()->Number);
-			sCallText.Append(pFunc->GetName());
-			sCallText.AppendChar('(');
+				sCallText += FormatString("Object(%d): ", pContext->GetObject()->Number);
+			sCallText += pFunc->GetName();
+			sCallText += '(';
 			for (int i=0; i<C4AUL_MAX_Par; ++i)
 			{
-				if (i) sCallText.AppendChar(',');
+				if (i) sCallText += ',';
 				C4Value &rV = pPars[i];
 				if (rV.GetType() == C4V_String)
 				{
 					C4String *s = rV.getStr();
 					if (!s)
-						sCallText.Append("(Snull)");
+						sCallText += "(Snull)";
 					else
 					{
-						sCallText.Append(R"(")");
-						sCallText.Append(s->GetData());
-						sCallText.Append(R"(")");
+						sCallText += R"(")";
+						sCallText += s->GetData();
+						sCallText += R"(")";
 					}
 				}
 				else
-					sCallText.Append(rV.GetDataString());
+					sCallText += rV.GetDataString();
 			}
-			sCallText.AppendChar(')');
-			sCallText.AppendChar(';');
-			AddDbgRec(RCT_AulFunc, sCallText.getData(), sCallText.getLength()+1);
+			sCallText += ')';
+			sCallText += ';';
+			AddDbgRec(RCT_AulFunc, sCallText.c_str(), sCallText.size()+1);
 		}
 
 		// Execute
@@ -930,8 +930,8 @@ void C4AulExec::PushContext(const C4AulScriptContext &rContext)
 	// Trace?
 	if (iTraceStart >= 0)
 	{
-		StdStrBuf Buf("T");
-		Buf.AppendChars('>', ContextStackSize() - iTraceStart);
+		std::string Buf("T");
+		Buf.append(ContextStackSize() - iTraceStart, '>');
 		pCurCtx->dump(Buf);
 	}
 	// Profiler: Safe time to measure difference afterwards
@@ -1003,7 +1003,7 @@ void C4AulProfiler::Show()
 	Log("==============================");
 	for (auto & e : Times)
 	{
-		LogF("%05ums\t%s", e.tProfileTime, e.pFunc ? (e.pFunc->GetFullName().getData()) : "Direct exec");
+		LogF("%05ums\t%s", e.tProfileTime, e.pFunc ? (e.pFunc->GetFullName().c_str()) : "Direct exec");
 	}
 	Log("==============================");
 	// done!

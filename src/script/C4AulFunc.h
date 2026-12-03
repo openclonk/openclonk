@@ -54,7 +54,7 @@ public:
 
 	C4PropListStatic * Parent;
 	const char * GetName() const { return Name ? Name->GetCStr() : nullptr; }
-	virtual StdStrBuf GetFullName() const; // get a fully classified name (C4ID::Name) for debug output
+	virtual std::string GetFullName() const; // get a fully classified name (C4ID::Name) for debug output
 
 protected:
 	C4RefCntPointer<C4String> Name; // function name

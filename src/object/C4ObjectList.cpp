@@ -680,10 +680,10 @@ void C4ObjectList::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	// Compiling: Nothing to do - list will be denumerated later
 }
 
-StdStrBuf C4ObjectList::GetNameList(C4DefList &defs) const
+std::string C4ObjectList::GetNameList(C4DefList &defs) const
 {
 	C4ID id;
-	StdStrBuf Buf;
+	std::string Buf;
 	for (int i = 0; (id = GetListID(C4D_All, i)); i++)
 	{
 		C4Def *current_def = defs.ID2Def(id);
@@ -692,9 +692,9 @@ StdStrBuf C4ObjectList::GetNameList(C4DefList &defs) const
 			int idcount = ObjectCount(id);
 			if (i > 0)
 			{
-				Buf.Append(", ");
+				Buf += ", ";
 			}
-			Buf.AppendFormat("%dx %s", idcount, current_def->GetName());
+			Buf += FormatString("%dx %s", idcount, current_def->GetName());
 		}
 	}
 	return Buf;
