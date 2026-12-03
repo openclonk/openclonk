@@ -66,7 +66,7 @@ namespace C4GUI
 			Control(rtBounds), iOpenMenu(0), pFillCallback(nullptr), fReadOnly(false), fSimple(false), fMouseOver(false),
 			pUseFont(nullptr), dwFontClr(C4GUI_ComboFontClr), dwBGClr(C4GUI_StandardBGColor), dwBorderClr(0), pFctSideArrow(nullptr)
 	{
-		*Text=0;
+		Text.clear();
 		// key callbacks - lots of possibilities to get the dropdown
 		C4CustomKey::CodeList cbKeys;
 		cbKeys.emplace_back(K_DOWN);
@@ -171,11 +171,11 @@ namespace C4GUI
 			(pFctSideArrow ? pFctSideArrow : &(::GraphicsResource.fctContext))->Draw(cgo.Surface, x0, y0 + (rcBounds.Hgt-::GraphicsResource.fctContext.Hgt)/2, iOpenMenu ? 1 : 0);
 		}
 		// draw text
-		if (*Text)
+		if (!Text.empty())
 		{
 			pDraw->StorePrimaryClipper();
 			pDraw->SubPrimaryClipper(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
-			pDraw->TextOut(Text, *pUseFont, 1.0f, cgo.Surface, x0 + ::GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetLineHeight())/2, dwFontClr, ALeft);
+			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + ::GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetLineHeight())/2, dwFontClr, ALeft);
 			pDraw->RestorePrimaryClipper();
 		}
 		// draw selection highlight
@@ -228,13 +228,11 @@ namespace C4GUI
 		// set text without accelerator keys
 		if (szToText)
 		{
-			std::string sTxt(szToText);
-			ReplaceAll(sTxt, "&", "");
-			SCopy(sTxt.c_str(), Text, C4MaxTitle);
-
+			Text = szToText;
+			ReplaceAll(Text, "&", "");
 		}
 		else
-			*Text=0;
+			Text.clear();
 	}
 
 	void ComboBox::OnCtxComboSelect(C4GUI::Element *pListItem, const ComboMenuCBStruct &rNewSel)

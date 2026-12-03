@@ -96,7 +96,7 @@ public:
 	C4MessageBoardCommand();
 
 public:
-	char Name[C4MaxName + 1];
+	std::string Name;
 	std::string Script;
 
 	C4MessageBoardCommand *Next;

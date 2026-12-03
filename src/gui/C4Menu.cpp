@@ -52,15 +52,14 @@ C4MenuItem::C4MenuItem(C4Menu *pMenu, int32_t iIndex, const char *szCaption,
 		fOwnValue(fOwnValue), iValue(iValue), fSelected(false), iStyle(iStyle), pMenu(pMenu),
 		iIndex(iIndex), IsSelectable(fIsSelectable), TextDisplayProgress(-1)
 {
-	*Caption=*InfoCaption=0;
 	Symbol.Default();
-	SCopy(szCaption,Caption,C4MaxTitle);
+	Caption = szCaption ? szCaption : "";
 	Command = szCommand ? szCommand : "";
 	Command2 = szCommand2 ? szCommand2 : "";
-	SCopy(szInfoCaption,InfoCaption,C4MaxTitle);
+	InfoCaption = szInfoCaption ? szInfoCaption : "";
 	// some info caption corrections
-	SReplaceChar(InfoCaption, 10, ' '); SReplaceChar(InfoCaption, 13, '|');
-	SetToolTip(InfoCaption);
+	ReplaceChar(InfoCaption, 10, ' '); ReplaceChar(InfoCaption, 13, '|');
+	SetToolTip(InfoCaption.c_str());
 }
 
 C4MenuItem::~C4MenuItem()
@@ -73,10 +72,10 @@ void C4MenuItem::DoTextProgress(int32_t &riByVal)
 	// any progress to be done?
 	if (TextDisplayProgress<0) return;
 	// if this is an option or empty text, show it immediately
-	if (IsSelectable || !*Caption) { TextDisplayProgress=-1; return; }
+	if (IsSelectable || Caption.empty()) { TextDisplayProgress=-1; return; }
 	// normal text: move forward in unbroken message, ignoring markup
 	C4Markup MarkupChecker(false);
-	const char *szPos = Caption + std::min<int>(TextDisplayProgress, strlen(Caption));
+	const char *szPos = Caption.c_str() + std::min<size_t>(TextDisplayProgress, Caption.size());
 	while (riByVal && *szPos)
 	{
 		MarkupChecker.SkipTags(&szPos);
@@ -96,7 +95,7 @@ void C4MenuItem::DoTextProgress(int32_t &riByVal)
 	if (!*szPos)
 		TextDisplayProgress=-1;
 	else
-		TextDisplayProgress = szPos - Caption;
+		TextDisplayProgress = szPos - Caption.c_str();
 }
 
 bool C4MenuItem::IsDragElement()
@@ -158,29 +157,23 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	switch (iStyle)
 	{
 	case C4MN_Style_Context:
-		pDraw->TextOut(Caption,::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y,C4Draw::DEFAULT_MESSAGE_COLOR,ALeft);
+		pDraw->TextOut(Caption.c_str(),::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y,C4Draw::DEFAULT_MESSAGE_COLOR,ALeft);
 		break;
 	case C4MN_Style_Info:
 	{
-		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(InfoCaption, cgoItemText.Wdt, true));
+		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(InfoCaption.c_str(), cgoItemText.Wdt, true));
 		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
 	case C4MN_Style_Dialog:
 	{
-		// cut buffer at text display pos
-		char cXChg='\0'; int iStopPos = 0;
+		// cut text at text display pos
+		std::string sShown = Caption;
 		if (TextDisplayProgress>-1)
-		{
-			iStopPos = std::min<int>(TextDisplayProgress, strlen(Caption));
-			cXChg = Caption[iStopPos];
-			Caption[iStopPos] = '\0';
-		}
+			sShown.resize(std::min<size_t>(TextDisplayProgress, sShown.size()));
 		// display broken text
-		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(Caption, cgoItemText.Wdt, true));
+		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(sShown.c_str(), cgoItemText.Wdt, true));
 		pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
-		// restore complete text
-		if (cXChg) Caption[iStopPos] = cXChg;
 		break;
 	}
 	}
@@ -247,7 +240,7 @@ void C4Menu::Default()
 	ItemWidth=ItemHeight=C4SymbolSize;
 	NeedRefill=false;
 	Symbol.Default();
-	Caption[0]=0;
+	Caption.clear();
 	Permanent=false;
 	Extra=C4MN_Extra_None;
 	ExtraData=0;
@@ -309,10 +302,10 @@ bool C4Menu::DoInitRefSym(const C4Facet &fctSymbol, const char *szEmpty, int32_t
 
 bool C4Menu::InitMenu(const char *szEmpty, int32_t iExtra, int32_t iExtraData, int32_t iId, int32_t iStyle)
 {
-	SCopy(szEmpty,Caption,C4MaxTitle);
+	Caption = szEmpty ? szEmpty : "";
 	Extra=iExtra; ExtraData=iExtraData;
 	Identification=iId;
-	if (*Caption || iStyle == C4MN_Style_Dialog) SetTitle(Caption, HasMouse()); else SetTitle(" ", HasMouse());
+	if (!Caption.empty() || iStyle == C4MN_Style_Dialog) SetTitle(Caption.c_str(), HasMouse()); else SetTitle(" ", HasMouse());
 	if (pTitle) pTitle->SetIcon(Symbol);
 	Style=iStyle & C4MN_Style_BaseMask;
 	// Menus are synchronous to allow COM_MenuUp/Down to be converted to movements at the clients
@@ -562,9 +555,9 @@ bool C4Menu::SetSelection(int32_t iSelection, bool fAdjustPosition, bool fDoCall
 		if (Style == C4MN_Style_Normal)
 		{
 			if (pSel)
-				SetTitle(*(pSel->Caption) ? pSel->Caption : " ", HasMouse());
+				SetTitle(!pSel->Caption.empty() ? pSel->Caption.c_str() : " ", HasMouse());
 			else
-				SetTitle(*Caption ? Caption : " ", HasMouse());
+				SetTitle(!Caption.empty() ? Caption.c_str() : " ", HasMouse());
 		}
 	}
 	// adjust position, if desired
@@ -629,13 +622,13 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 	{
 		ItemHeight = std::max<int32_t>(C4MN_SymbolSize, ::GraphicsResource.FontRegular.GetLineHeight());
 		int32_t iWdt, iHgt;
-		::GraphicsResource.FontRegular.GetTextExtent(Caption, ItemWidth, iHgt, true);
+		::GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(), ItemWidth, iHgt, true);
 		// FIXME: Blah. This stuff should be calculated correctly by pTitle.
 		ItemWidth += ItemHeight + 16;
 		C4MenuItem *pItem;
 		for (int i = 0; (pItem = GetItem(i)); ++i)
 		{
-			::GraphicsResource.FontRegular.GetTextExtent(pItem->Caption, iWdt, iHgt, true);
+			::GraphicsResource.FontRegular.GetTextExtent(pItem->Caption.c_str(), iWdt, iHgt, true);
 			ItemWidth = std::max(ItemWidth, iWdt + pItem->GetSymbolWidth(ItemHeight));
 		}
 		ItemWidth += 3; // Add some extra space so text doesn't touch right border frame...
@@ -645,14 +638,14 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 	{
 		// calculate size from a default size determined by a window width of C4MN_DefInfoWdt
 		int32_t iWdt,iHgt,iLargestTextWdt;
-		::GraphicsResource.FontRegular.GetTextExtent(Caption,iWdt,iHgt, true);
+		::GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(),iWdt,iHgt, true);
 		iLargestTextWdt = iWdt + 2 * C4MN_SymbolSize + C4MN_FrameWidth;
 		ItemWidth=std::min<int>(cgoArea.Wdt - 2*C4MN_FrameWidth, std::max(iLargestTextWdt, C4MN_DefInfoWdt));
 		ItemHeight=0;
 		C4MenuItem *pItem;
 		for (int32_t i=0; (pItem=GetItem(i)); ++i)
 		{
-			std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption, ItemWidth, true));
+			std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption.c_str(), ItemWidth, true));
 			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,iHgt, true);
 			assert(iWdt <= ItemWidth);
 			ItemWidth=std::max(ItemWidth,iWdt); ItemHeight=std::max(ItemHeight,iHgt);
@@ -675,7 +668,7 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 		// dialog window: Item width is whole dialog, portrait subtracted if any
 		// Item height varies
 		int32_t iWdt,iHgt;
-		::GraphicsResource.FontRegular.GetTextExtent(Caption,iWdt,iHgt, true);
+		::GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(),iWdt,iHgt, true);
 		ItemWidth=std::min<int>(cgoArea.Wdt - 2*C4MN_FrameWidth, std::max<int>(iWdt + 2 * C4MN_SymbolSize + C4MN_FrameWidth, C4MN_DlgWdt));
 		ItemHeight=iHgt; // Items may be multiline and higher
 		if (HasPortrait())
@@ -789,11 +782,11 @@ void C4Menu::Draw(C4TargetFacet &cgo)
 				if (!::pGUI->Mouse.IsActiveInput())
 				{
 					C4MenuItem *pSel = GetSelectedItem();
-					if (pSel && *pSel->InfoCaption)
+					if (pSel && !pSel->InfoCaption.empty())
 					{
 						int32_t iX=0, iY=0;
 						pSel->ClientPos2ScreenPos(iX, iY);
-						C4GUI::Screen::DrawToolTip(pSel->InfoCaption, cgo, iX, iY);
+						C4GUI::Screen::DrawToolTip(pSel->InfoCaption.c_str(), cgo, iX, iY);
 					}
 				}
 }
@@ -1037,7 +1030,7 @@ void C4Menu::UpdateElementPositions()
 			{
 				iSymWdt = std::min<int32_t>(pCurr->GetSymbolWidth(iAssumedItemHeight), iAvailWdt/2);
 				iAvailWdt = ItemWidth - iSymWdt;
-				sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pCurr->Caption, iAvailWdt, true));
+				sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pCurr->Caption.c_str(), iAvailWdt, true));
 				::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,rcNewBounds.Hgt, true);
 				if (!iSymWdt || rcNewBounds.Hgt <= iAssumedItemHeight) break;
 				// If there is a symbol, the symbol grows as more lines become available
@@ -1093,9 +1086,9 @@ void C4Menu::UpdateElementPositions()
 	C4MenuItem *pSel = GetSelectedItem();
 	const char *szCapt;
 	if (pSel && Style == C4MN_Style_Normal)
-		szCapt = pSel->Caption;
+		szCapt = pSel->Caption.c_str();
 	else
-		szCapt = Caption;
+		szCapt = Caption.c_str();
 	SetTitle((*szCapt || Style == C4MN_Style_Dialog) ? szCapt : " ", HasMouse());
 }
 

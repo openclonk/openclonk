@@ -554,7 +554,7 @@ bool C4StartupNetListEntry::IsSameRefQueryAddress(const char *szJoinaddress)
 	if (fError && eQueryType != NRQT_Masterserver) return false;
 	// check equality of address
 	// do it the simple way for now
-	return SEqualNoCase(sRefClientAddress.c_str(), szJoinaddress);
+	return szJoinaddress && EqualsNoCase(sRefClientAddress, szJoinaddress);
 }
 
 bool C4StartupNetListEntry::KeywordMatch(const char *szMatch)

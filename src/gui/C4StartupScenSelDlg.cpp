@@ -585,7 +585,7 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
 	fn.append(8, '\0');
 	MakeFilenameFromTitle(fn.data());
-	fn.resize(SLen(fn.c_str()));
+	fn.resize(std::strlen(fn.c_str()));
 	if (fn.empty()) return false;
 	const char *szExt = GetDefaultExtension();
 	if (szExt) { fn += "."; fn += szExt; }

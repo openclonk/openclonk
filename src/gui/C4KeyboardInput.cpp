@@ -349,7 +349,7 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const std::string &sName)
 	// query map
 	const C4KeyCodeMapEntry *pCheck = KeyCodeMap;
 	while (pCheck->szName) {
-		if (SEqualNoCase(sName.c_str(), pCheck->szName)) {
+		if (EqualsNoCase(sName, pCheck->szName)) {
 			return(pCheck->wCode);
 		}
 		++pCheck;
