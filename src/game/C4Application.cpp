@@ -615,6 +615,9 @@ bool C4Application::ProcessCallback(const char *szMessage, int iProcess)
 
 void C4Application::Clear()
 {
+	// Startup dialogs and fonts are freed here rather than in Quit()
+	C4Startup::Unload();
+	::GraphicsResource.ClearFonts();
 	Game.Clear();
 	NextMission.clear();
 	// stop timer
@@ -659,11 +662,9 @@ void C4Application::Quit()
 
 	// Save config if there was no loading error
 	if (Config.ConfigLoaded) Config.Save();
-	// make sure startup data is unloaded
-	C4Startup::Unload();
-	// fonts are loaded at start and never unloaded
-	::GraphicsResource.ClearFonts();
-	// quit app
+	// Only stop the main loop here. Quit is often called from a dialog callback
+	// or within a modal dialog's message loop, so the startup dialogs and fonts
+	// must stay alive until those return; Clear() frees them.
 	C4AbstractApp::Quit();
 	AppState = C4AS_Quit;
 }

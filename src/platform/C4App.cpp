@@ -23,6 +23,8 @@
 #include "editor/C4ConsoleQt.h"
 #endif
 
+volatile std::sig_atomic_t C4AbstractApp::QuitRequested = 0;
+
 void C4AbstractApp::Run()
 {
 #ifdef WITH_QT_EDITOR
@@ -58,6 +60,12 @@ void C4AbstractApp::Run()
 
 bool C4AbstractApp::DoScheduleProcs(int iTimeout)
 {
+	// Quit requested by a signal handler?
+	if (QuitRequested)
+	{
+		QuitRequested = 0;
+		Quit();
+	}
 	// Always fail after quit message
 	if(fQuitMsgReceived)
 		return false;

@@ -134,8 +134,10 @@ static void crash_handler(int signo, siginfo_t * si, void *)
 	switch (signo)
 	{
 	case SIGINT: case SIGTERM: case SIGHUP:
+		// The first signal quits normally. Quitting is not safe within a
+		// signal handler, so only request it. A second one exits at once.
 		if (signal_count < 2) {
-			Application.Quit();
+			C4AbstractApp::RequestQuit();
 			break;
 		} // else/fallthrough
 	default:

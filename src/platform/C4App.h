@@ -24,6 +24,8 @@
 #include "platform/StdSync.h"
 #include "platform/C4StdInProc.h"
 
+#include <csignal>
+
 #ifdef HAVE_PTHREAD
 #include <pthread.h>
 #endif
@@ -71,6 +73,8 @@ public:
 	bool Init(int argc, char * argv[]);
 	void Run();
 	virtual void Quit();
+	// Safe to call from a signal handler: quits in the next main loop iteration
+	static void RequestQuit() { QuitRequested = 1; }
 
 	bool GetIndexedDisplayMode(int32_t iIndex, int32_t *piXRes, int32_t *piYRes, int32_t *piBitDepth, int32_t *piRefreshRate, uint32_t iMonitor);
 	bool SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate, unsigned int iMonitor, bool fFullScreen);
@@ -78,6 +82,9 @@ public:
 
 	bool DoScheduleProcs(int iTimeout) override;
 	bool FlushMessages();
+private:
+	static volatile std::sig_atomic_t QuitRequested;
+public:
 #ifdef WITH_QT_EDITOR
 	void ProcessQtEvents();
 #endif
