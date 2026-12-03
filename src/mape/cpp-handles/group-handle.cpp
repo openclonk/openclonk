@@ -55,10 +55,8 @@ const gchar* c4_group_handle_get_name(C4GroupHandle* handle)
 
 gchar* c4_group_handle_get_full_name(C4GroupHandle* handle)
 {
-  StdStrBuf buf(HANDLE_TO_GROUP(handle)->GetFullName());
-  gchar* res = static_cast<gchar*>(g_malloc(buf.getSize()*sizeof(gchar)));
-  memcpy(res, buf.getData(), buf.getSize());
-  return res;
+  std::string name = HANDLE_TO_GROUP(handle)->GetFullName();
+  return g_strdup(name.c_str());
 }
 
 void c4_group_handle_reset_search(C4GroupHandle* handle)
