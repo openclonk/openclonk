@@ -236,7 +236,8 @@ jobs:
 
   publish:
     needs: [check, windows, macos, linux]
-    # Publish whatever was built, even if one platform failed
+    # Publish whatever was built, even if one platform failed; that platform
+    # keeps its file from the previous nightly.
     if: always() && needs.check.outputs.build == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
@@ -249,8 +250,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          ls dist/*.zip || exit 1
+          mkdir -p dist
+          ls dist
+          [ -n "$(ls dist)" ] || exit 1
+          kept=""
+          for file in OpenClonk-nightly-windows-x64.zip OpenClonk-nightly-macos-arm64.zip OpenClonk-nightly-linux-x86_64.AppImage; do
+            if [ ! -e "dist/$file" ] && gh release download nightly --pattern "$file" --dir dist 2>/dev/null; then
+              kept="$kept $file"
+            fi
+          done
+          notes="Built automatically from commit ${{ github.sha }}."
+          [ -z "$kept" ] || notes="$notes Not rebuilt this time (from an earlier nightly):$kept."
+          notes="$notes Windows may warn before starting the unsigned game. On Linux, make the AppImage executable (chmod +x) and start it."
           gh release delete nightly --cleanup-tag --yes || true
           gh release create nightly dist/* --prerelease --target "${{ github.sha }}" \
-            --title "Nightly build (unofficial)" \
-            --notes "Built automatically from commit ${{ github.sha }}. Windows may warn before starting the unsigned game. On Linux, make the AppImage executable (chmod +x) and start it."
+            --title "Nightly build (unofficial)" --notes "$notes"
