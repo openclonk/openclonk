@@ -150,7 +150,7 @@ int32_t C4Scenario::GetMinPlayer()
 void C4SDefinitions::Default()
 {
 	LocalOnly=AllowUserChange=false;
-	ZeroMem(Definition,sizeof (Definition));
+	for (std::string &def : Definition) def.clear();
 	SkipDefs.Default();
 }
 
@@ -427,14 +427,14 @@ std::optional<std::string> C4SDefinitions::GetModules() const
 	bool fSpecified = false;
 	int32_t cnt=0;
 	for (; cnt<C4S_MaxDefinitions; cnt++)
-		if (Definition[cnt][0])
+		if (!Definition[cnt].empty())
 			fSpecified = true;
 	// No valid entries
 	if (!fSpecified) return std::nullopt;
 	// Compose entry list
 	std::string modules;
 	for (cnt=0; cnt<C4S_MaxDefinitions; cnt++)
-		if (Definition[cnt][0])
+		if (!Definition[cnt].empty())
 		{
 			if (!modules.empty()) modules += ';';
 			modules += Definition[cnt];
@@ -449,11 +449,11 @@ std::list<const char *> C4SDefinitions::GetModulesAsList() const
 	std::list<const char *> result;
 	if (!LocalOnly)
 	{
-		for (const char *def : Definition)
+		for (const std::string &def : Definition)
 		{
-			if (*def)
+			if (!def.empty())
 			{
-				result.push_back(def);
+				result.push_back(def.c_str());
 			}
 		}
 	}
@@ -466,10 +466,10 @@ void C4SDefinitions::SetModules(const char *szList, const char *szRelativeToPath
 	int32_t cnt;
 
 	// Empty list: local only
-	if (!SModuleCount(szList))
+	if (!szList || !ModuleCount(szList))
 	{
 		LocalOnly=true;
-		for (cnt=0; cnt<C4S_MaxDefinitions; cnt++) Definition[cnt][0]=0;
+		for (cnt=0; cnt<C4S_MaxDefinitions; cnt++) Definition[cnt].clear();
 		return;
 	}
 
@@ -477,21 +477,23 @@ void C4SDefinitions::SetModules(const char *szList, const char *szRelativeToPath
 	LocalOnly=false;
 	for (cnt=0; cnt<C4S_MaxDefinitions; cnt++)
 	{
-		SGetModule(szList,cnt,Definition[cnt],_MAX_PATH);
+		Definition[cnt] = GetModule(szList, cnt).value_or("");
 		// Make relative path
 		if (szRelativeToPath && *szRelativeToPath)
 		{
-			if (GetRelativePathS(Definition[cnt],szRelativeToPath) != Definition[cnt])
+			const char *relative = GetRelativePathS(Definition[cnt].c_str(), szRelativeToPath);
+			if (relative != Definition[cnt].c_str())
 			{
-				SCopy(GetRelativePathS(Definition[cnt],szRelativeToPath),Definition[cnt]);
+				Definition[cnt] = std::string(relative);
 				continue;
 			}
 		}
 		if (szRelativeToPath2 && *szRelativeToPath2)
 		{
-			if (GetRelativePathS(Definition[cnt],szRelativeToPath2) != Definition[cnt])
+			const char *relative = GetRelativePathS(Definition[cnt].c_str(), szRelativeToPath2);
+			if (relative != Definition[cnt].c_str())
 			{
-				SCopy(GetRelativePathS(Definition[cnt],szRelativeToPath2),Definition[cnt]);
+				Definition[cnt] = std::string(relative);
 				continue;
 			}
 		}
@@ -503,9 +505,9 @@ void C4SDefinitions::CompileFunc(StdCompiler *pComp)
 {
 	pComp->Value(mkNamingAdapt(LocalOnly,               "LocalOnly",             false));
 	pComp->Value(mkNamingAdapt(AllowUserChange,         "AllowUserChange",       false));
-	pComp->Value(mkNamingAdapt(mkStringAdaptMA(Definition[0]), "Definition1", "Objects.ocd"));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Definition[0], StdCompiler::RCT_All), "Definition1", "Objects.ocd"));
 	for (int32_t i = 1; i < C4S_MaxDefinitions; i++)
-		pComp->Value(mkNamingAdapt(mkStringAdaptMA(Definition[i]), FormatString("Definition%i", i+1).c_str(), ""));
+		pComp->Value(mkNamingAdapt(mkParAdapt(Definition[i], StdCompiler::RCT_All), FormatString("Definition%i", i+1).c_str(), ""));
 	pComp->Value(mkNamingAdapt(SkipDefs,                "SkipDefs",              C4IDList()));
 }
 

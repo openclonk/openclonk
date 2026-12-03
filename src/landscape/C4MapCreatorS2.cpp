@@ -186,7 +186,7 @@ C4MCNode::C4MCNode(C4MCNode *pOwner)
 	// reg to owner
 	Reg2Owner(pOwner);
 	// no name
-	*Name=0;
+	Name.clear();
 }
 
 C4MCNode::C4MCNode(C4MCParser* pParser, C4MCNode *pOwner, C4MCNode &rTemplate, bool fClone)
@@ -194,14 +194,14 @@ C4MCNode::C4MCNode(C4MCParser* pParser, C4MCNode *pOwner, C4MCNode &rTemplate, b
 	// Make sure the template is not used recursively within itself
 	for(C4MCNode* pParent = pOwner; pParent != nullptr; pParent = pParent->Owner)
 		if(pParent == &rTemplate)
-			throw C4MCParserErr(pParser, C4MCErr_NoRecTemplate, rTemplate.Name);
+			throw C4MCParserErr(pParser, C4MCErr_NoRecTemplate, rTemplate.Name.c_str());
 	// set owner and stuff
 	Reg2Owner(pOwner);
 	// copy children from template
 	for (C4MCNode *pChild=rTemplate.Child0; pChild; pChild=pChild->Next)
 		pChild->clone(pParser, this);
 	// no name
-	*Name=0;
+	Name.clear();
 }
 
 C4MCNode::~C4MCNode()
@@ -257,7 +257,7 @@ C4MCNode *C4MCNode::GetNodeByName(const char *szName)
 	// search local list (backwards: last node has highest priority)
 	for (C4MCNode *pChild=ChildL; pChild; pChild=pChild->Prev)
 		// name match?
-		if (SEqual(pChild->Name, szName))
+		if (szName && pChild->Name == szName)
 			// yeah, success!
 			return pChild;
 	// search owner, if present
@@ -308,7 +308,7 @@ C4MCOverlay::C4MCOverlay(C4MCNode *pOwner) : C4MCNode(pOwner)
 	// zero members
 	X=Y=Wdt=Hgt=OffX=OffY=0;
 	Material=MNone;
-	*Texture=0;
+	Texture.clear();
 	Op=MCT_NONE;
 	MatClr=0;
 	MatClrBkg=0;
@@ -329,7 +329,7 @@ C4MCOverlay::C4MCOverlay(C4MCParser* pParser, C4MCNode *pOwner, C4MCOverlay &rTe
 	RX=rTemplate.RX; RY=rTemplate.RY; RWdt=rTemplate.RWdt; RHgt=rTemplate.RHgt;
 	OffX=rTemplate.OffX; OffY=rTemplate.OffY; ROffX=rTemplate.ROffX; ROffY=rTemplate.ROffY;
 	Material=rTemplate.Material;
-	SCopy(rTemplate.Texture, Texture, C4M_MaxName);
+	Texture=rTemplate.Texture;
 	Algorithm=rTemplate.Algorithm;
 	Sub=rTemplate.Sub;
 	ZoomX=rTemplate.ZoomX; ZoomY=rTemplate.ZoomY;
@@ -352,7 +352,7 @@ void C4MCOverlay::Default()
 	Algorithm=GetAlgo(C4MC_DefAlgo);
 	// no mat (sky) default
 	Material=MNone;
-	*Texture=0;
+	Texture.clear();
 	// but if mat is set, assume it sub
 	Sub=true;
 	// full size
@@ -406,7 +406,7 @@ bool C4MCOverlay::SetField(C4MCParser *pParser, const char *szField, const char 
 				if (!MapCreator->TexMap->CheckTexture(StrPar))
 					throw C4MCParserErr(pParser, C4MCErr_TexNotFound, StrPar);
 				// store
-				SCopy(StrPar, Target.As<char [C4M_MaxName + 1]>(), C4M_MaxName);
+				Target.As<std::string>() = StrPar;
 				break;
 			case C4MCV_Algorithm:
 				// get algo
@@ -462,7 +462,7 @@ void C4MCOverlay::Evaluate()
 	// get mat color
 	if (Inside<int32_t>(Material,0,MapCreator->MatMap->Num-1))
 	{
-		MatClr=MapCreator->TexMap->GetIndexMatTex(MapCreator->MatMap->Map[Material].Name, *Texture ? Texture : nullptr);
+		MatClr=MapCreator->TexMap->GetIndexMatTex(MapCreator->MatMap->Map[Material].Name.c_str(), !Texture.empty() ? Texture.c_str() : nullptr);
 		if(MatClr == 0 || !Sub)
 			MatClrBkg = 0;
 		else
@@ -1043,7 +1043,7 @@ bool C4MCParser::GetNextToken()
 			{
 				// return ident/directive
 				Len = std::min<int32_t>(Len, C4MaxName);
-				SCopy(CPos0, CurrTokenIdtf, Len);
+				CurrTokenIdtf.assign(CPos0, Len);
 				if (State==TGS_Ident) CurrToken=MCT_IDTF; else CurrToken=MCT_DIR;
 				return true;
 			}
@@ -1069,9 +1069,9 @@ bool C4MCParser::GetNextToken()
 					if ('x' == *CPos) ++CPos;
 					CurrToken=MCT_PX;
 				}
-				SCopy(CPos0, CurrTokenIdtf, Len);
+				CurrTokenIdtf.assign(CPos0, Len);
 				// it's not, so return the int32_t
-				sscanf(CurrTokenIdtf, "%d", &CurrTokenVal);
+				sscanf(CurrTokenIdtf.c_str(), "%d", &CurrTokenVal);
 				return true;
 			}
 			break;
@@ -1089,10 +1089,10 @@ static void PrintNodeTree(C4MCNode *pNode, int depth)
 		printf("  ");
 	switch (pNode->Type())
 	{
-	case MCN_Node: printf("Node %s\n", pNode->Name); break;
-	case MCN_Overlay: printf("Overlay %s\n", pNode->Name); break;
-	case MCN_Point: printf("Point %s\n", pNode->Name); break;
-	case MCN_Map: printf("Map %s\n", pNode->Name); break;
+	case MCN_Node: printf("Node %s\n", pNode->Name.c_str()); break;
+	case MCN_Overlay: printf("Overlay %s\n", pNode->Name.c_str()); break;
+	case MCN_Point: printf("Point %s\n", pNode->Name.c_str()); break;
+	case MCN_Map: printf("Map %s\n", pNode->Name.c_str()); break;
 	}
 	for (C4MCNode * pChild = pNode->Child0; pChild; pChild = pChild->Next)
 		PrintNodeTree(pChild, depth + 1);
@@ -1103,7 +1103,7 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 	C4MCNode *pNewNode=nullptr;  // new node
 	bool Done=false;          // finished?
 	C4MCNodeType LastOperand = C4MCNodeType(-1); // last first operand of operator
-	char FieldName[C4MaxName + 1];// buffer for current field to access
+	std::string FieldName;    // current field to access
 	C4MCNode *pCpyNode;       // node to copy from
 	// current state
 	enum ParseState
@@ -1132,17 +1132,17 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 				if (!pToNode->GlobalScope())
 					throw C4MCParserErr(this, C4MCErr_NoDirGlobal);
 				// no directives so far
-				throw C4MCParserErr(this, C4MCErr_UnknownDir, CurrTokenIdtf);
+				throw C4MCParserErr(this, C4MCErr_UnknownDir, CurrTokenIdtf.c_str());
 				break;
 			case MCT_IDTF:
 				// identifier: check keywords
-				if (SEqual(CurrTokenIdtf, C4MC_Overlay))
+				if (CurrTokenIdtf == C4MC_Overlay)
 				{
 					// overlay: create overlay node, using default template
 					pNewNode = new C4MCOverlay(this, pToNode, MapCreator->DefaultOverlay, false);
 					State=PS_KEYWD1;
 				}
-				else if (SEqual(CurrTokenIdtf, C4MC_Point) && !pToNode->GetNodeByName(CurrTokenIdtf))
+				else if (CurrTokenIdtf == C4MC_Point && !pToNode->GetNodeByName(CurrTokenIdtf.c_str()))
 				{
 					// only in overlays
 					if (!pToNode->Overlay())
@@ -1151,7 +1151,7 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 					pNewNode = new C4MCPoint(this, pToNode, MapCreator->DefaultPoint, false);
 					State=PS_KEYWD1;
 				}
-				else if (SEqual(CurrTokenIdtf, C4MC_Map))
+				else if (CurrTokenIdtf == C4MC_Map)
 				{
 					// map: check top level
 					if (!pToNode->GlobalScope())
@@ -1187,7 +1187,7 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 			if (CurrToken==MCT_IDTF)
 			{
 				// name the current node
-				SCopy(CurrTokenIdtf, pNewNode->Name, C4MaxName);
+				pNewNode->Name = CurrTokenIdtf;
 				State=PS_KEYWD1N;
 				break;
 			}
@@ -1219,7 +1219,7 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 				if (State==PS_GOTOPIDTF)
 					throw C4MCParserErr(this, C4MCErr_Obj2Exp);
 				// store field name
-				SCopy(CurrTokenIdtf, FieldName, C4MaxName);
+				FieldName = CurrTokenIdtf;
 				// update state to accept value
 				State=PS_SETFIELD;
 				break;
@@ -1229,11 +1229,11 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 				// so it's a node copy
 				// local scope only
 				if (pToNode->GlobalScope())
-					throw C4MCParserErr(this, C4MCErr_ReinstNoGlobal, CurrTokenIdtf);
+					throw C4MCParserErr(this, C4MCErr_ReinstNoGlobal, CurrTokenIdtf.c_str());
 				// get the node
-				pCpyNode=pToNode->GetNodeByName(CurrTokenIdtf);
+				pCpyNode=pToNode->GetNodeByName(CurrTokenIdtf.c_str());
 				if (!pCpyNode)
-					throw C4MCParserErr(this, C4MCErr_UnknownObj, CurrTokenIdtf);
+					throw C4MCParserErr(this, C4MCErr_UnknownObj, CurrTokenIdtf.c_str());
 				// create the copy
 				switch (pCpyNode->Type())
 				{
@@ -1244,11 +1244,11 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 				case MCN_Map:
 					// maps not allowed
 					if (pCpyNode->Type() == MCN_Map)
-						throw C4MCParserErr(this, C4MCErr_MapNoGlobal, CurrTokenIdtf);
+						throw C4MCParserErr(this, C4MCErr_MapNoGlobal, CurrTokenIdtf.c_str());
 					break;
 				default:
 					// huh?
-					throw C4MCParserErr(this, C4MCErr_ReinstUnknown, CurrTokenIdtf);
+					throw C4MCParserErr(this, C4MCErr_ReinstUnknown, CurrTokenIdtf.c_str());
 					break;
 				}
 				// check type for operators
@@ -1308,7 +1308,7 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 			pNewNode=nullptr;
 			break;
 		case PS_SETFIELD:
-			ParseValue (pToNode, FieldName);
+			ParseValue (pToNode, FieldName.c_str());
 			/*// set field: accept integer constants and identifiers
 			switch (CurrToken)
 			  {
@@ -1318,13 +1318,13 @@ void C4MCParser::ParseTo(C4MCNode *pToNode)
 			  case MCT_INT:
 			    break;
 			  default:
-			    throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf);
+			    throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf.c_str());
 			    break;
 			  }
 			// set field
-			if (!pToNode->SetField(this, FieldName, CurrTokenIdtf, CurrTokenVal, CurrToken))
+			if (!pToNode->SetField(this, FieldName.c_str(), CurrTokenIdtf.c_str(), CurrTokenVal, CurrToken))
 			  // field not found
-			  throw C4MCParserErr(this, C4MCErr_Field404, FieldName);
+			  throw C4MCParserErr(this, C4MCErr_Field404, FieldName.c_str());
 			// now, the one and only thing to get is a semicolon
 			if (!GetNextToken())
 			  throw C4MCParserErr(this, C4MCErr_EOF);
@@ -1356,7 +1356,7 @@ void C4MCParser::ParseValue(C4MCNode *pToNode, const char *szFieldName)
 	case MCT_IDTF:
 	{
 		// set field
-		if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf, 0, CurrToken))
+		if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf.c_str(), 0, CurrToken))
 			// field not found
 			throw C4MCParserErr(this, C4MCErr_Field404, szFieldName);
 		if (!GetNextToken())
@@ -1382,19 +1382,19 @@ void C4MCParser::ParseValue(C4MCNode *pToNode, const char *szFieldName)
 				Value += Random (CurrTokenVal - Value);
 			}
 			else
-				throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf);
+				throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf.c_str());
 			Type = CurrToken;
 			if (!GetNextToken())
 				throw C4MCParserErr(this, C4MCErr_EOF);
 		}
-		if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf, Value, Type))
+		if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf.c_str(), Value, Type))
 			// field not found
 			throw C4MCParserErr(this, C4MCErr_Field404, szFieldName);
 		break;
 	}
 	default:
 	{
-		throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf);
+		throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf.c_str());
 	}
 	}
 
@@ -1411,7 +1411,7 @@ void C4MCParser::ParseValue(C4MCNode *pToNode, const char *szFieldName)
 	    // reset value field
 	    CurrTokenVal=0;
 	    // set field
-	    if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf, CurrTokenVal, CurrToken))
+	    if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf.c_str(), CurrTokenVal, CurrToken))
 	      // field not found
 	      throw C4MCParserErr(this, C4MCErr_Field404, szFieldName);
 	    break;
@@ -1423,7 +1423,7 @@ void C4MCParser::ParseValue(C4MCNode *pToNode, const char *szFieldName)
 	        {
 	        case MCT_SCOLON:
 	          // set field
-	          if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf, Value1, MCT_INT))
+	          if (!pToNode->SetField(this, szFieldName, CurrTokenIdtf.c_str(), Value1, MCT_INT))
 	            // field not found
 	            throw C4MCParserErr(this, C4MCErr_Field404, szFieldName);
 	          return;
@@ -1441,7 +1441,7 @@ void C4MCParser::ParseValue(C4MCNode *pToNode, const char *szFieldName)
 	      }
 	    break;
 	  default:
-	    throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf);
+	    throw C4MCParserErr(this, C4MCErr_FieldConstExp, CurrTokenIdtf.c_str());
 	    break;
 	  }
 	// now, the one and only thing to get is a semicolon
@@ -1642,7 +1642,7 @@ bool AlgoGradient(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 bool AlgoScript(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 {
 	C4AulParSet Pars(iX, iY, pOvrl->Alpha.Evaluate(C4MC_SizeRes), pOvrl->Beta.Evaluate(C4MC_SizeRes));
-	return ::GameScript.Call(FormatString("ScriptAlgo%s", pOvrl->Name).c_str(), &Pars).getBool();
+	return ::GameScript.Call(FormatString("ScriptAlgo%s", pOvrl->Name.c_str()).c_str(), &Pars).getBool();
 }
 
 bool AlgoRndAll(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)

@@ -70,7 +70,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 		if (Game.ScenarioFile.IsPacked()) if (!EnsureTempStore(true, true)) return false;
 	}
 	// load section object script
-	if (!SEqualNoCase(name.c_str(), C4ScenSect_Main))
+	if (!EqualsNoCase(name, C4ScenSect_Main))
 	{
 		C4Group GrpSect, *pGrp;
 		if ((pGrp = GetGroupfile(GrpSect)) && pGrp->FindEntry(C4CFN_ScenarioObjectsScript))
@@ -108,7 +108,7 @@ C4Group *C4ScenarioSection::GetGroupfile(C4Group &rGrp)
 		else return nullptr;
 	}
 	// unmodified main section: return main group
-	if (SEqualNoCase(name.c_str(), C4ScenSect_Main)) return &Game.ScenarioFile;
+	if (EqualsNoCase(name, C4ScenSect_Main)) return &Game.ScenarioFile;
 	// failure
 	return nullptr;
 }

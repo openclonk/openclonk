@@ -2062,7 +2062,7 @@ static C4String *FnMaterialName(C4PropList * _this, long iMat)
 	// mat valid?
 	if (!MatValid(iMat)) return nullptr;
 	// return mat name
-	return String(::MaterialMap.Map[iMat].Name);
+	return String(::MaterialMap.Map[iMat].Name.c_str());
 }
 
 static bool FnSetSky(C4PropList * _this, C4String * name)

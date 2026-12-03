@@ -105,7 +105,7 @@ void C4MaterialCore::Clear()
 	sInMatConvertTo.clear();
 	sBelowTempConvertTo.clear();
 	sAboveTempConvertTo.clear();
-	*Name='\0';
+	Name.clear();
 	MapChunkType = C4M_Flat;
 	Density = 0;
 	Friction = 0;
@@ -185,7 +185,10 @@ void C4MaterialCore::CompileFunc(StdCompiler *pComp)
 	assert(pComp->hasNaming());
 	if (pComp->isDeserializer()) Clear();
 	pComp->Name("Material");
-	pComp->Value(mkNamingAdapt(toC4CStr(Name),      "Name",                ""));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(Name),   "Name",                ""));
+	// Material names used to be cut to this length on load; keep that, since
+	// savegame enumerations and texture maps refer to materials by name.
+	if (pComp->isDeserializer() && Name.size() > C4M_MaxName) Name.resize(C4M_MaxName);
 
 	const StdEnumEntry<C4MaterialCoreShape> Shapes[] =
 	{
@@ -292,7 +295,7 @@ C4Material::C4Material()
 void C4Material::UpdateScriptPointers()
 {
 	for (auto & i : CustomReactionList)
-		i.ResolveScriptFuncs(Name);
+		i.ResolveScriptFuncs(Name.c_str());
 }
 
 
@@ -339,7 +342,7 @@ int32_t C4MaterialMap::Load(C4Group &hGroup)
 		if (!pNewMap[cnt].Load(hGroup,entryname.c_str()))
 			{ delete [] pNewMap; return 0; }
 		// A new material?
-		if (Get(pNewMap[cnt].Name) == MNone)
+		if (Get(pNewMap[cnt].Name.c_str()) == MNone)
 			cnt++;
 	}
 
@@ -366,7 +369,7 @@ int32_t C4MaterialMap::Get(const char *szMaterial)
 {
 	int32_t cnt;
 	for (cnt=0; cnt<Num; cnt++)
-		if (SEqualNoCase(szMaterial,Map[cnt].Name))
+		if (szMaterial && EqualsNoCase(szMaterial,Map[cnt].Name))
 			return cnt;
 	return MNone;
 }
@@ -389,7 +392,7 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 			C4MaterialReaction *pReaction = nullptr;
 			C4Material *pMatLS  = ( iMatLS+1) ? Map+ iMatLS : nullptr;
 			// natural stuff: material conversion here?
-			if (pMatPXS && !pMatPXS->sInMatConvert.empty() && SEqualNoCase(pMatPXS->sInMatConvert.c_str(), pMatLS ? pMatLS->Name : C4TLS_MatSky))
+			if (pMatPXS && !pMatPXS->sInMatConvert.empty() && EqualsNoCase(pMatPXS->sInMatConvert, pMatLS ? std::string_view(pMatLS->Name) : C4TLS_MatSky))
 				pReaction = &DefReactConvert;
 			// non-sky reactions
 			else if (pMatPXS && pMatLS)
@@ -436,20 +439,20 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 				// backwards compatibility: if a pattern was specified although the no-pattern flag was set, overwrite that flag
 				if (Map[cnt].OverlayType & C4MatOv_None)
 				{
-					DebugLogF("Error in overlay of material %s: Flag C4MatOv_None ignored because a custom overlay (%s) was specified!", Map[cnt].Name, szTextureOverlay);
+					DebugLogF("Error in overlay of material %s: Flag C4MatOv_None ignored because a custom overlay (%s) was specified!", Map[cnt].Name.c_str(), szTextureOverlay);
 					Map[cnt].OverlayType &= ~C4MatOv_None;
 				}
 			}
 		// default to first texture in texture map
 		int iTexMapIx;
-		if (!szTextureOverlay && (iTexMapIx = ::TextureMap.GetIndex(Map[cnt].Name, nullptr, false)))
+		if (!szTextureOverlay && (iTexMapIx = ::TextureMap.GetIndex(Map[cnt].Name.c_str(), nullptr, false)))
 			szTextureOverlay = TextureMap.GetEntry(iTexMapIx)->GetTextureName();
 		// default to smooth
 		if (!szTextureOverlay)
 			szTextureOverlay = "none";
 		// search/create entry in texmap
-		Map[cnt].DefaultMatTex = ::TextureMap.GetIndex(Map[cnt].Name, szTextureOverlay, true,
-		                         FormatString("DefaultMatTex of mat %s", Map[cnt].Name).c_str());
+		Map[cnt].DefaultMatTex = ::TextureMap.GetIndex(Map[cnt].Name.c_str(), szTextureOverlay, true,
+		                         FormatString("DefaultMatTex of mat %s", Map[cnt].Name.c_str()).c_str());
 		// init PXS facet
 		C4Surface * sfcTexture;
 		C4Texture * Texture;
@@ -475,30 +478,30 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 							SetMatReaction(cnt, tmat, pReact);
 					}
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "All"))
+			else if (EqualsNoCase(pReact->TargetSpec, "All"))
 			{
 				// add to all materials, including sky
 				if (!pReact->fInverseSpec) for (int32_t cnt2=-1; cnt2<Num; cnt2++) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Solid"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Solid"))
 			{
 				// add to all solid materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (DensitySolid(Map[cnt2].Density) != pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "SemiSolid"))
+			else if (EqualsNoCase(pReact->TargetSpec, "SemiSolid"))
 			{
 				// add to all semisolid materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (DensitySemiSolid(Map[cnt2].Density) != pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Background"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Background"))
 			{
 				// add to all BG materials, including sky
 				if (!pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Density != pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Sky"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Sky"))
 			{
 				// add to sky
 				if (!pReact->fInverseSpec)
@@ -506,31 +509,31 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 				else
 					for (int32_t cnt2=0; cnt2<Num; cnt2++) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Incendiary") || SEqualNoCase(pReact->TargetSpec.c_str(), "Incindiary"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Incendiary") || EqualsNoCase(pReact->TargetSpec, "Incindiary"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Incendiary == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Extinguisher"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Extinguisher"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Extinguisher == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Inflammable"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Inflammable"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Inflammable == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Corrosive"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Corrosive"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Corrosive == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Corrode"))
+			else if (EqualsNoCase(pReact->TargetSpec, "Corrode"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
@@ -542,13 +545,13 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 	for (cnt=0; cnt<Num; cnt++)
 	{
 		if (!Map[cnt].sBlastShiftTo.empty())
-			Map[cnt].BlastShiftTo=::TextureMap.GetIndexMatTex(Map[cnt].sBlastShiftTo.c_str(), nullptr, true, FormatString("BlastShiftTo of mat %s", Map[cnt].Name).c_str());
+			Map[cnt].BlastShiftTo=::TextureMap.GetIndexMatTex(Map[cnt].sBlastShiftTo.c_str(), nullptr, true, FormatString("BlastShiftTo of mat %s", Map[cnt].Name.c_str()).c_str());
 		if (!Map[cnt].sInMatConvertTo.empty())
 			Map[cnt].InMatConvertTo=Get(Map[cnt].sInMatConvertTo.c_str());
 		if (!Map[cnt].sBelowTempConvertTo.empty())
-			Map[cnt].BelowTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sBelowTempConvertTo.c_str(), nullptr, true, FormatString("BelowTempConvertTo of mat %s", Map[cnt].Name).c_str());
+			Map[cnt].BelowTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sBelowTempConvertTo.c_str(), nullptr, true, FormatString("BelowTempConvertTo of mat %s", Map[cnt].Name.c_str()).c_str());
 		if (!Map[cnt].sAboveTempConvertTo.empty())
-			Map[cnt].AboveTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sAboveTempConvertTo.c_str(), nullptr, true, FormatString("AboveTempConvertTo of mat %s", Map[cnt].Name).c_str());
+			Map[cnt].AboveTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sAboveTempConvertTo.c_str(), nullptr, true, FormatString("AboveTempConvertTo of mat %s", Map[cnt].Name.c_str()).c_str());
 	}
 
 	// Get hardcoded system material indices
@@ -595,21 +598,23 @@ bool C4MaterialMap::LoadEnumeration(C4Group &hGroup)
 	if (!mapbuf) return true;
 
 	// Sort material array by enumeration map, fail if some missing
-	const char *csearch;
-	char cmatname[C4M_MaxName+1];
+	size_t pos = mapbuf->find("[Enumeration]");
+	if (pos == std::string::npos) { return false; }
+	const char *csearch = SAdvanceSpace(mapbuf->c_str() + pos + std::strlen("[Enumeration]"));
 	int32_t cmat=0;
-	if (!(csearch = SSearch(mapbuf->c_str(),"[Enumeration]"))) { return false; }
-	csearch=SAdvanceSpace(csearch);
 	while (IsIdentifier(*csearch))
 	{
-		SCopyIdentifier(csearch,cmatname,C4M_MaxName);
-		if (!SortEnumeration(cmat,cmatname))
+		// Names longer than C4M_MaxName are cut there, as material names are
+		size_t len = 0;
+		while (len < C4M_MaxName && IsIdentifier(csearch[len])) ++len;
+		std::string cmatname(csearch, len);
+		if (!SortEnumeration(cmat,cmatname.c_str()))
 		{
 			// Output error message!
 			return false;
 		}
 		cmat++;
-		csearch+=SLen(cmatname);
+		csearch+=len;
 		csearch=SAdvanceSpace(csearch);
 	}
 
@@ -625,7 +630,7 @@ bool C4MaterialMap::SortEnumeration(int32_t iMat, const char *szMatName)
 	// Find requested mat
 	int32_t cmat;
 	for (cmat=iMat; cmat<Num; cmat++)
-		if (SEqual(szMatName,Map[cmat].Name))
+		if (Map[cmat].Name == szMatName)
 			break;
 	// Not found
 	if (cmat>=Num) return false;

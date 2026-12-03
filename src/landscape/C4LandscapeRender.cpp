@@ -779,14 +779,14 @@ int32_t C4LandscapeRenderGL::LookupTextureTransition(const char *szFrom, const c
 	uint32_t i;
 	for(i = 1; i < MaterialTextureMap.size(); i++)
 	{
-		if(SEqual(szFrom, MaterialTextureMap[i].c_str()))
+		if(MaterialTextureMap[i] == szFrom)
 		{
 			// Single texture: We're done
 			if(!fTransit) return i;
 			// Check next texture as well
 			if(i + 1 >= MaterialTextureMap.size())
 				return -1;
-			if(SEqual(szTo, MaterialTextureMap[i+1].c_str()))
+			if(MaterialTextureMap[i+1] == szTo)
 				return i;
 		}
 	}
@@ -804,9 +804,9 @@ void C4LandscapeRenderGL::AddTextureTransition(const char *szFrom, const char *s
 	if (SEqual(szTo, szFrom))
 		MaterialTextureMap.emplace_back(szFrom);
 	// Have one of the textures at the end of the list?
-	else if(SEqual(MaterialTextureMap.back().c_str(), szFrom))
+	else if(MaterialTextureMap.back() == szFrom)
 		MaterialTextureMap.emplace_back(szTo);
-	else if(SEqual(MaterialTextureMap.back().c_str(), szTo))
+	else if(MaterialTextureMap.back() == szTo)
 		MaterialTextureMap.emplace_back(szFrom);
 	else
 	{

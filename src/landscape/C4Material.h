@@ -86,7 +86,7 @@ public:
 
 	std::vector<C4MaterialReaction> CustomReactionList;
 
-	char Name[C4M_MaxName+1];
+	std::string Name; // at most C4M_MaxName characters
 
 	C4MaterialCoreShape MapChunkType;
 	int32_t  Density;
