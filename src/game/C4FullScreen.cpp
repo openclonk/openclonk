@@ -33,17 +33,11 @@
 
 void C4FullScreen::CharIn(const char * c) { ::pGUI->CharIn(c); }
 
-C4FullScreen::C4FullScreen()
-{
-	MainMenu = nullptr;
-}
+C4FullScreen::C4FullScreen() = default;
 
 C4FullScreen::~C4FullScreen()
 {
-	if (MainMenu)
-	{
-		delete MainMenu;
-	}
+	MainMenu.reset();
 	if (pSurface)
 	{
 		delete pSurface;
@@ -188,7 +182,7 @@ bool C4FullScreen::ActivateMenuMain()
 	// Close previous
 	CloseMenu();
 	// Open menu
-	MainMenu = new C4MainMenu();
+	MainMenu = std::make_unique<C4MainMenu>();
 	return MainMenu->ActivateMain(NO_OWNER);
 }
 
@@ -200,8 +194,7 @@ void C4FullScreen::CloseMenu()
 		{
 			MainMenu->Close(false);
 		}
-		delete MainMenu;
-		MainMenu = nullptr;
+		MainMenu.reset();
 	}
 }
 

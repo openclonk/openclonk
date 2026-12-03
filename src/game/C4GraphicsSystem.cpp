@@ -58,11 +58,7 @@ void C4GraphicsSystem::Clear()
 	// Clear message board
 	MessageBoard.reset();
 	// clear loader
-	if (pLoaderScreen)
-	{
-		delete pLoaderScreen;
-		pLoaderScreen = nullptr;
-	}
+	pLoaderScreen.reset();
 	// Close viewports
 	::Viewports.Clear();
 	// No debug stuff
@@ -205,7 +201,7 @@ void C4GraphicsSystem::Default()
 	FlashMessageTime = 0;
 	FlashMessageX = 0;
 	FlashMessageY = 0;
-	pLoaderScreen = nullptr;
+	pLoaderScreen.reset();
 }
 
 void C4GraphicsSystem::ClearFullscreenBackground()
@@ -217,18 +213,13 @@ void C4GraphicsSystem::ClearFullscreenBackground()
 bool C4GraphicsSystem::InitLoaderScreen(const char *image_name)
 {
 	// create new loader; overwrite current only if successful
-	C4LoaderScreen *loader = new C4LoaderScreen();
+	auto loader = std::make_unique<C4LoaderScreen>();
 	loader->SetBlackScreen(false);
 	if (!loader->Init(image_name))
 	{
-		delete loader;
 		return false;
 	}
-	if (pLoaderScreen)
-	{
-		delete pLoaderScreen;
-	}
-	pLoaderScreen = loader;
+	pLoaderScreen = std::move(loader);
 	// done, success
 	return true;
 }
@@ -299,7 +290,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		}
 
 		// create image large enough to hold the landscape
-		std::unique_ptr<CPNGFile> png(new CPNGFile());
+		auto png = std::make_unique<CPNGFile>();
 		int32_t lWdt = ::Landscape.GetWidth() * zoom;
 		int32_t lHgt = ::Landscape.GetHeight() * zoom;
 		if (!png->Create(lWdt, lHgt, false))

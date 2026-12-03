@@ -40,7 +40,7 @@ public:
 	C4Group SystemGroup;
 	C4MusicSystem MusicSystem;
 	C4SoundSystem SoundSystem;
-	C4GamePadControl * pGamePadControl{nullptr};
+	std::unique_ptr<C4GamePadControl> pGamePadControl;
 	// Thread for interactive processes (automatically starts as needed)
 	C4InteractiveThread InteractiveThread;
 	// IRC client for global chat
@@ -95,7 +95,7 @@ public:
 	
 protected:
 	enum State { C4AS_None, C4AS_PreInit, C4AS_Startup, C4AS_StartGame, C4AS_Game, C4AS_AfterGame, C4AS_Quit } AppState{C4AS_None};
-	C4ApplicationGameTimer *pGameTimer{nullptr};
+	std::unique_ptr<C4ApplicationGameTimer> pGameTimer;
 
 	bool DoInit(int argc, char * argv[]) override;
 	void ParseCommandLine(int argc, char * argv[]);

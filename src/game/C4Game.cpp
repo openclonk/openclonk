@@ -105,7 +105,7 @@ C4Game::C4Game():
 		RoundResults(GameRoundResults),
 		Input(Control.Input),
 		KeyboardInput(C4KeyboardInput_Init()),
-		pSec1Timer(new C4GameSec1Timer()),
+		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(GameGlobalSoundModifier)
 {
 	Default();
@@ -629,11 +629,7 @@ bool C4Game::Init()
 	pNetworkStatistics = std::make_unique<C4Network2Stats>();
 
 	// clear loader screen
-	if (GraphicsSystem.pLoaderScreen)
-	{
-		delete GraphicsSystem.pLoaderScreen;
-		GraphicsSystem.pLoaderScreen = nullptr;
-	}
+	GraphicsSystem.pLoaderScreen.reset();
 
 	// game running now!
 	IsRunning = true;
@@ -2254,24 +2250,19 @@ bool C4Game::SaveGameTitle(C4Group &group)
 	// Fullscreen screenshot
 	else if (!Application.isEditor && Application.Active)
 	{
-		C4Surface * sfcPic;
 		int32_t iSfcWdt = 200;
 		int32_t iSfcHgt = 150;
-		if (!(sfcPic = new C4Surface(iSfcWdt, iSfcHgt, 0)))
-		{
-			return false;
-		}
+		auto sfcPic = std::make_unique<C4Surface>(iSfcWdt, iSfcHgt, 0);
 
 		// Fullscreen
 		pDraw->Blit(FullScreen.pSurface,
 		                        0.0f, 0.0f, float(C4GUI::GetScreenWdt()),float(C4GUI::GetScreenHgt()-::GraphicsResource.FontRegular.GetLineHeight()),
-		                        sfcPic, 0,0, iSfcWdt, iSfcHgt);
+		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
 		bool fOkay = true;
 		fOkay = sfcPic->SavePNG(Config.AtTempPath(C4CFN_TempTitle), false, false, false);
 
 		StdStrBuf destFilename = FormatString("%s.png",C4CFN_ScenarioTitle);
-		delete sfcPic;
 		if (!fOkay)
 		{
 			return false;
@@ -2439,15 +2430,12 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	GraphicsSystem.MessageBoard->EnsureLastMessage();
 
 	// Save to target scenario file
-	C4GameSave *game_save;
-	game_save = new C4GameSaveSavegame();
-	if (!game_save->Save(save_path.getData()))
+	C4GameSaveSavegame game_save;
+	if (!game_save.Save(save_path.getData()))
 	{
 		Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
-		delete game_save;
 		return false;
 	}
-	delete game_save;
 
 	// Success
 	Log(LoadResStr("IDS_CNS_GAMESAVED"));
@@ -3910,13 +3898,13 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 	Log(message.getData());
 
 	// Set up wait dialog
-	C4GUI::MessageDialog *dialog = nullptr;
+	std::unique_ptr<C4GUI::MessageDialog> dialog;
 	if (!Application.isEditor)
 	{
 		// create & show
-		dialog = new C4GUI::MessageDialog(message.getData(), LoadResStr("IDS_NET_REFQUERY_QUERYTITLE"),
+		dialog = std::make_unique<C4GUI::MessageDialog>(message.getData(), LoadResStr("IDS_NET_REFQUERY_QUERYTITLE"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsMedium);
-		if (!dialog || !dialog->Show(::pGUI, true))
+		if (!dialog->Show(::pGUI, true))
 		{
 			return false;
 		}
@@ -3931,13 +3919,12 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 		 || (dialog && dialog->IsAborted()))
 		{
 			Application.Remove(&RefClient);
-			delete dialog;
 			return false;
 		}
 	}
 	Application.Remove(&RefClient);
 	// Close dialog
-	delete dialog;
+	dialog.reset();
 
 	// Error?
 	if (!RefClient.isSuccess())

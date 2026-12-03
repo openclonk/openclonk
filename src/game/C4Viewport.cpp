@@ -1012,7 +1012,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 		return true;
 	}
 	// Fullscreen menu (if active, only one viewport can exist)
-	if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive() && FullScreen.MainMenu == menu)
+	if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive() && FullScreen.MainMenu.get() == menu)
 	{
 		return true;
 	}
@@ -1120,13 +1120,13 @@ bool C4ViewportList::CreateViewport(int32_t player_nr, bool silent)
 {
 	// Create and init new viewport, add to viewport list
 	int32_t last_count = GetViewportCount();
-	C4Viewport *viewport = new C4Viewport;
-	bool is_okay = viewport->Init(player_nr, false);
+	auto new_viewport = std::make_unique<C4Viewport>();
+	bool is_okay = new_viewport->Init(player_nr, false);
 	if (!is_okay)
 	{
-		delete viewport;
 		return false;
 	}
+	C4Viewport *viewport = new_viewport.release();
 	C4Viewport *last;
 	for (last = FirstViewport; last && last->Next; last = last->Next)
 	{
