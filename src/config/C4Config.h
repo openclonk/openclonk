@@ -42,8 +42,8 @@ public:
 	char RXFontName[CFG_MaxString + 1];
 	int32_t  RXFontSize;
 	char ConfigUserPath[CFG_MaxString + 1];
-	StdStrBuf ScreenshotFolder;
-	StdStrBuf ModsFolder;
+	std::string ScreenshotFolder;
+	std::string ModsFolder;
 	char MissionAccess[CFG_MaxString+1];
 	int32_t FPS;
 	int32_t DefRec;
@@ -51,8 +51,8 @@ public:
 	int32_t ScrollSmooth; // view movement smoothing
 	int32_t ConfigResetSafety; // safety value: If this value is screwed, the config got corrupted and must be reset
 	// Determined at run-time
-	StdCopyStrBuf ExePath;
-	StdCopyStrBuf TempPath;
+	std::string ExePath;
+	std::string TempPath;
 	char UserDataPath[CFG_MaxString + 1];
 	char ModsDataPath[CFG_MaxString + 1];
 	char SystemDataPath[CFG_MaxString + 1];
@@ -158,7 +158,7 @@ public:
 	char LastPassword[CFG_MaxString+1];
 	char AlternateServerAddress[CFG_MaxString+1];
 	char PuncherAddress[CFG_MaxString+1];
-	StdCopyStrBuf LastLeagueServer, LastLeaguePlayerName, LastLeagueAccount, LastLeagueLoginToken;
+	std::string LastLeagueServer, LastLeaguePlayerName, LastLeagueAccount, LastLeagueLoginToken;
 	// For the mod database.
 	int32_t UseAlternateModDatabaseServer;
 	char AlternateModDatabaseServerAddress[CFG_MaxString + 1];
@@ -175,7 +175,8 @@ public:
 	const char *GetModDatabaseServerAddress();
 	void CheckPortsForCollisions();
 	void SetLeagueLoginData(const char *server_name, const char *player_name, const char *account, const char *login_token);
-	bool GetLeagueLoginData(const char *server_name, const char *player_name, StdStrBuf *account, StdStrBuf *login_token) const;
+	bool GetLeagueLoginData(const char *server_name, const char *player_name, std::string *account, std::string *login_token) const;
+	bool GetLeagueLoginData(const char *server_name, const char *player_name, StdStrBuf *account, StdStrBuf *login_token) const; // transitional
 };
 
 class C4ConfigStartup
@@ -264,7 +265,7 @@ public:
 	C4ConfigStartup   Startup;
 	C4ConfigSecurity  Security;
 	bool ConfigLoaded; // true if config has been successfully loaded
-	StdStrBuf ConfigFilename; // set for configs loaded from a nondefault config file
+	std::string ConfigFilename; // set for configs loaded from a nondefault config file
 public:
 	const char* GetSubkeyPath(const char *subkey);
 	void Default();
@@ -283,13 +284,14 @@ public:
 	const char *AtSystemDataRelativePath(const char *filename);
 	const char *AtRelativePath(const char *filename); // Returns ASDRP or AUDRP depending on location
 	const char *GetRegistrationData(const char* field) { return ""; }
-	void ForceRelativePath(StdStrBuf *filename); // try AtRelativePath; force GetC4Filename if not possible
+	void ForceRelativePath(std::string *filename); // try AtRelativePath; force GetC4Filename if not possible
+	void ForceRelativePath(StdStrBuf *filename); // transitional
 	void CompileFunc(StdCompiler *compiler);
 	bool IsCorrupted() { return (General.ConfigResetSafety != C4ConfigGeneral::ConfigResetSafetyVal) || !Graphics.ResX; }
 	bool RemoveModule(const char *path, char *modules);
 	bool IsModule(const char *path, char *modules);
 	bool AddModule(const char *path, char *modules);
-	void GetConfigFileName(StdStrBuf &filename, const char *config_file);
+	std::string GetConfigFileName(const char *config_file);
 	void CleanupTempUpdateFolder();
 	const char *MakeTempUpdateFolder();
 

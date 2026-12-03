@@ -103,13 +103,13 @@ bool C4Application::DoInit(int argc, char * argv[])
 	// Engine header message
 	Log(C4ENGINECAPTION);
 	LogF("Version: %s %s (%s - %s)", C4VERSION, C4_OS, GetRevision(), C4REVISION_TS);
-	LogF(R"(ExePath: "%s")", Config.General.ExePath.getData());
+	LogF(R"(ExePath: "%s")", Config.General.ExePath.c_str());
 	LogF(R"(SystemDataPath: "%s")", Config.General.SystemDataPath);
 	LogF(R"(UserDataPath: "%s")", Config.General.UserDataPath);
 
 	// Init C4Group
 	C4Group_SetProcessCallback(&ProcessCallback);
-	C4Group_SetTempPath(Config.General.TempPath.getData());
+	C4Group_SetTempPath(Config.General.TempPath.c_str());
 	C4Group_SetSortList(C4CFN_FLS);
 
 	// Cleanup temp folders left behind

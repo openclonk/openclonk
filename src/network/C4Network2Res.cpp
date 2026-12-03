@@ -450,7 +450,7 @@ bool C4Network2Res::SetByCore(const C4Network2ResCore &nCore, bool fSilent, cons
 	if (iRecursion >= Config.Network.MaxResSearchRecursion) return false;
 	StdStrBuf sSearchPath; const char *szSearchPath;
 	if (!iRecursion)
-		szSearchPath = Config.General.ExePath.getData();
+		szSearchPath = Config.General.ExePath.c_str();
 	else
 	{
 		sSearchPath.Copy(szFilename, SLen(szFilename) - SLen(szFilenameC4));

@@ -300,27 +300,28 @@ void C4Config::Default()
 	ConfigLoaded = false;
 }
 
-void C4Config::GetConfigFileName(StdStrBuf &filename, const char *config_file)
+std::string C4Config::GetConfigFileName(const char *config_file)
 {
 	if (config_file)
 	{
 		// Config filename is specified
-		filename.Ref(config_file);
+		return config_file;
 	}
 	else
 	{
 		// Config filename from home
-		StdStrBuf home(getenv("HOME"));
-		if (home)
+		std::string filename;
+		if (const char *home = getenv("HOME"))
 		{
-			home += "/";
+			filename = home;
+			filename += "/";
 		}
-		filename.Copy(home);
 #ifdef __APPLE__
 		filename += "Library/Preferences/" C4ENGINEID ".config";
 #else
 		filename += ".clonk/" C4ENGINENICK "/config";
 #endif
+		return filename;
 	}
 }
 
@@ -339,36 +340,33 @@ bool C4Config::Load(const char *config_file)
 #endif
 		{
 			// Nonwindows or explicit config file: Determine filename to load config from
-			StdStrBuf filename;
-			GetConfigFileName(filename, config_file);
+			std::string filename = GetConfigFileName(config_file);
 
 			// Load config file into buf
-			StdStrBuf buf;
-			buf.LoadFromFile(filename.getData());
+			std::optional<std::string> buf = LoadFileToString(filename.c_str());
 
-			if (buf.isNull())
+			if (!buf)
 			{
 				// Config file not present?
 #ifdef __linux__
 				if (!config_file)
 				{
-					StdStrBuf filename(getenv("HOME"));
-					if (filename)
+					std::string filename;
+					if (const char *home = getenv("HOME"))
 					{
+						filename = home;
 						filename += "/";
 					}
 					filename += ".clonk/" C4ENGINENICK;
-					CreatePath(filename.getData());
+					CreatePath(filename);
 				}
 #endif
 				// Buggy StdCompiler crashes when compiling a Null-StdStrBuf
-				buf.Ref(" ");
+				buf = " ";
 			}
 
 			// Read config from buffer
-			StdCompilerINIRead IniRead;
-			IniRead.setInput(buf);
-			IniRead.Compile(*this);
+			CompileFromBuf<StdCompilerINIRead>(*this, *buf);
 		}
 	}
 	catch (StdCompiler::Exception *pExc)
@@ -427,11 +425,11 @@ bool C4Config::Load(const char *config_file)
 	ConfigLoaded = true;
 	if (config_file)
 	{
-		ConfigFilename.Copy(config_file);
+		ConfigFilename = config_file;
 	}
 	else
 	{
-		ConfigFilename.Clear();
+		ConfigFilename.clear();
 	}
 	return true;
 }
@@ -441,7 +439,7 @@ bool C4Config::Save()
 	try
 	{
 #ifdef _WIN32
-		if (!ConfigFilename.getLength())
+		if (ConfigFilename.empty())
 		{
 			// Windows: Default save to registry, if it wasn't loaded from file
 			StdCompilerConfigWrite CfgWrite(HKEY_CURRENT_USER, "Software\\" C4CFG_Company "\\" C4ENGINENAME);
@@ -450,11 +448,10 @@ bool C4Config::Save()
 		else
 #endif
 		{
-			StdStrBuf filename;
-			GetConfigFileName(filename, ConfigFilename.getLength() ? ConfigFilename.getData() : nullptr);
+			std::string filename = GetConfigFileName(!ConfigFilename.empty() ? ConfigFilename.c_str() : nullptr);
 			StdCompilerINIWrite IniWrite;
 			IniWrite.Decompile(*this);
-			IniWrite.getOutput().SaveToFile(filename.getData());
+			SaveStringToFile(filename.c_str(), IniWrite.getOutput());
 		}
 	}
 	catch (StdCompiler::Exception *exception)
@@ -473,37 +470,38 @@ void C4ConfigGeneral::DeterminePaths()
 	wchar_t apath[CFG_MaxString];
 	if (GetModuleFileNameW(nullptr, apath, CFG_MaxString))
 	{
-		ExePath = StdStrBuf(apath);
-		TruncatePath(ExePath.getMData());
-		ExePath.SetLength(SLen(ExePath.getMData()));
-		ExePath.AppendBackslash();
+		ExePath = WStrToString(apath);
+		TruncatePath(&ExePath[0]);
+		ExePath.resize(std::strlen(ExePath.c_str()));
+		AppendBackslash(ExePath);
 	}
 
 	// Temp path
 	GetTempPathW(CFG_MaxString,apath);
-	TempPath = StdStrBuf(apath);
-	if (TempPath[0])
+	TempPath = WStrToString(apath);
+	if (!TempPath.empty())
 	{
-		TempPath.AppendBackslash();
+		AppendBackslash(TempPath);
 	}
 #elif defined(PROC_SELF_EXE)
-	ExePath.SetLength(1024);
-	ssize_t l = readlink(PROC_SELF_EXE, ExePath.getMData(), 1024);
-	if (l < -1)
+	ExePath.resize(1024);
+	ssize_t l = readlink(PROC_SELF_EXE, &ExePath[0], 1024);
+	if (l < 0)
 	{
-		ExePath.Ref(".");
+		ExePath = ".";
 	}
 	else
 	{
-		ExePath.SetLength(l);
-		GetParentPath(ExePath.getData(), &ExePath);
-		ExePath.AppendBackslash();
+		ExePath.resize(l);
+		if (std::optional<std::string> parent = GetParentPath(ExePath.c_str()))
+			ExePath = std::move(*parent);
+		AppendBackslash(ExePath);
 	}
 	const char * t = getenv("TMPDIR");
 	if (t)
 	{
 		TempPath = t;
-		TempPath.AppendBackslash();
+		AppendBackslash(TempPath);
 	}
 	else
 	{
@@ -511,26 +509,27 @@ void C4ConfigGeneral::DeterminePaths()
 	}
 #else
 	// Mac: Just use the working directory as ExePath.
-	ExePath = GetWorkingDirectory();
-	ExePath.AppendBackslash();
+	const char *working_directory = GetWorkingDirectory();
+	ExePath = working_directory ? working_directory : "";
+	AppendBackslash(ExePath);
 	TempPath = "/tmp/";
 #endif
 
 	// Find system-wide data path
 #if defined(_WIN32)
 	// Use ExePath: on windows, everything is installed to one directory
-	SCopy(ExePath.getMData(),SystemDataPath,CFG_MaxString - 1);
+	SCopy(ExePath.c_str(),SystemDataPath,CFG_MaxString - 1);
 #elif defined(__APPLE__)
 	SCopy(::Application.GetGameDataPath().c_str(), SystemDataPath, CFG_MaxString - 1);
 #elif defined(WITH_APPDIR_INSTALLATION)
 	// AppDir: layout like normal unix installation, but relative to executable.
-	auto str = FormatString("%s%s", ExePath.getMData(), OC_SYSTEM_DATA_DIR);
-	SCopy(str.getMData(), SystemDataPath, CFG_MaxString - 1);
+	auto str = FormatString("%s%s", ExePath.c_str(), OC_SYSTEM_DATA_DIR);
+	SCopy(str.c_str(), SystemDataPath, CFG_MaxString - 1);
 #elif defined(WITH_AUTOMATIC_UPDATE)
 	// WITH_AUTOMATIC_UPDATE builds are our tarball releases and
 	// development snapshots, i.e. where the game data is at the
 	// same location as the executable.
-	SCopy(ExePath.getMData(),SystemDataPath,CFG_MaxString - 1);
+	SCopy(ExePath.c_str(),SystemDataPath,CFG_MaxString - 1);
 #elif defined(OC_SYSTEM_DATA_DIR)
 	SCopy(OC_SYSTEM_DATA_DIR, SystemDataPath, CFG_MaxString - 1);
 #else
@@ -558,16 +557,16 @@ void C4ConfigGeneral::DeterminePaths()
 
 	// Screenshot path
 	SCopy(UserDataPath, ScreenshotPath, CFG_MaxString - 1);
-	if (ScreenshotFolder.getLength() + std::strlen(ScreenshotPath) + 1 <= CFG_MaxString)
+	if (ScreenshotFolder.size() + std::strlen(ScreenshotPath) + 1 <= CFG_MaxString)
 	{
-		SAppend(ScreenshotFolder.getData(), ScreenshotPath, CFG_MaxString);
+		SAppend(ScreenshotFolder.c_str(), ScreenshotPath, CFG_MaxString);
 		AppendBackslash(ScreenshotPath);
 	}
 	// Mods path
 	SCopy(UserDataPath, ModsDataPath, CFG_MaxString - 1);
-	if (ModsFolder.getLength() + std::strlen(ModsDataPath) + 1 <= CFG_MaxString)
+	if (ModsFolder.size() + std::strlen(ModsDataPath) + 1 <= CFG_MaxString)
 	{
-		SAppend(ModsFolder.getData(), ModsDataPath, CFG_MaxString);
+		SAppend(ModsFolder.c_str(), ModsDataPath, CFG_MaxString);
 		AppendBackslash(ModsDataPath);
 	}
 	// Create user path if it doesn't already exist
@@ -599,7 +598,7 @@ static std::string JoinPath(const char *path, const char *filename)
 
 const char* C4Config::AtExePath(const char *filename)
 {
-	return SetAtPathFilename(JoinPath(General.ExePath.getData(), filename));
+	return SetAtPathFilename(JoinPath(General.ExePath.c_str(), filename));
 }
 
 const char* C4Config::AtUserDataPath(const char *filename)
@@ -614,7 +613,7 @@ const char* C4Config::AtSystemDataPath(const char *filename)
 
 const char* C4Config::AtTempPath(const char *filename)
 {
-	return SetAtPathFilename(JoinPath(General.TempPath.getData(), filename));
+	return SetAtPathFilename(JoinPath(General.TempPath.c_str(), filename));
 }
 
 const char* C4Config::AtNetworkPath(const char *filename)
@@ -650,13 +649,13 @@ bool C4ConfigGeneral::CreateSaveFolder(const char *directory, const char *langua
 	}
 	// Create title component if needed
 	char language[3]; SCopy(Config.General.Language, language, 2);
-	StdStrBuf title_file; title_file.Format("%s%c%s", directory, DirectorySeparator, C4CFN_WriteTitle);
-	StdStrBuf title_data; title_data.Format("%s:%s", language, language_title);
+	std::string title_file = FormatString("%s%c%s", directory, DirectorySeparator, C4CFN_WriteTitle);
+	std::string title_data = FormatString("%s:%s", language, language_title);
 
 	CStdFile file;
-	if (!FileExists(title_file.getData()))
+	if (!FileExists(title_file.c_str()))
 	{
-		if (!file.Create(title_file.getData()) || !file.WriteString(title_data.getData()) || !file.Close())
+		if (!file.Create(title_file.c_str()) || !file.WriteString(title_data.c_str()) || !file.Close())
 		{
 			return false;
 		}
@@ -711,22 +710,31 @@ void C4ConfigNetwork::SetLeagueLoginData(const char *server_name, const char *pl
 {
 	// ideally, there would be a list to store multiple logins
 	// however, we don't really support multiplayer at one computer at the moment anyway
-	LastLeagueServer.Copy(server_name);
-	LastLeaguePlayerName.Copy(player_name);
-	LastLeagueAccount.Copy(account);
-	LastLeagueLoginToken.Copy(login_token);
+	LastLeagueServer = server_name ? server_name : "";
+	LastLeaguePlayerName = player_name ? player_name : "";
+	LastLeagueAccount = account ? account : "";
+	LastLeagueLoginToken = login_token ? login_token : "";
+}
+
+bool C4ConfigNetwork::GetLeagueLoginData(const char *server_name, const char *player_name, std::string *account, std::string *login_token) const
+{
+	// check if last login matches and store if desired
+	if (server_name && player_name && LastLeagueServer == server_name && LastLeaguePlayerName == player_name)
+	{
+		*account = LastLeagueAccount;
+		*login_token = LastLeagueLoginToken;
+		return true;
+	}
+	return false;
 }
 
 bool C4ConfigNetwork::GetLeagueLoginData(const char *server_name, const char *player_name, StdStrBuf *account, StdStrBuf *login_token) const
 {
-	// check if last login matches and store if desired
-	if (LastLeagueServer == server_name && LastLeaguePlayerName == player_name)
-	{
-		account->Copy(LastLeagueAccount);
-		login_token->Copy(LastLeagueLoginToken);
-		return true;
-	}
-	return false;
+	std::string account_text, login_token_text;
+	if (!GetLeagueLoginData(server_name, player_name, &account_text, &login_token_text)) return false;
+	account->Copy(account_text.c_str());
+	login_token->Copy(login_token_text.c_str());
+	return true;
 }
 
 void C4ConfigControls::ResetKeys()
@@ -756,27 +764,34 @@ const char* C4Config::AtRelativePath(const char *filename)
 	return path;
 }
 
-void C4Config::ForceRelativePath(StdStrBuf *filename)
+void C4Config::ForceRelativePath(std::string *filename)
 {
 	assert(filename);
 	// Specified file is located in SystemDataPath?
-	const char *relative = GetRelativePathS(filename->getData(), General.SystemDataPath);
-	if (relative != filename->getData())
+	const char *relative = GetRelativePathS(filename->c_str(), General.SystemDataPath);
+	if (relative != filename->c_str())
 	{
 		// return relative path
-		StdStrBuf temp; temp.Copy(relative);
-		filename->Take(std::move(temp));
+		*filename = std::string(relative);
 	}
 	else
 	{
 		// not in ExePath: Is it a global path?
-		if (IsGlobalPath(filename->getData()))
+		if (IsGlobalPath(filename->c_str()))
 		{
 			// then shorten it (e.g. C:\Temp\Missions.ocf\Goldmine.ocs to Missions.ocf\Goldmine.ocs)
-			StdStrBuf temp; temp.Copy(GetC4Filename(filename->getData()));
-			filename->Take(std::move(temp));
+			*filename = std::string(GetC4Filename(filename->c_str()));
 		}
 	}
+}
+
+void C4Config::ForceRelativePath(StdStrBuf *filename)
+{
+	assert(filename);
+	if (!filename->getData()) return;
+	std::string text(filename->getData());
+	ForceRelativePath(&text);
+	filename->Copy(text.c_str());
 }
 
 void C4ConfigGeneral::DefaultLanguage()
@@ -893,15 +908,16 @@ void C4Config::ExpandEnvironmentVariables(char *path, size_t max_length)
 #ifdef _WIN32
 	wchar_t buf[_MAX_PATH_LEN];
 	ExpandEnvironmentStringsW(GetWideChar(path), buf, _MAX_PATH);
-	SCopy(StdStrBuf(buf).getData(), path, max_length);
+	SCopy(WStrToString(buf).c_str(), path, max_length);
 #else // __linux__ or __APPLE___
-	StdStrBuf home(getenv("HOME"));
+	const char *home_env = getenv("HOME");
+	std::string home(home_env ? home_env : "");
 	char* rest;
-	if (home && (rest = const_cast<char *>(SSearch(path, "$HOME"))) && (std::strlen(path) - 5 + home.getLength() <= max_length))
+	if (home_env && (rest = const_cast<char *>(SSearch(path, "$HOME"))) && (std::strlen(path) - 5 + home.size() <= max_length))
 	{
 		// String replace... there might be a more elegant way to do this.
-		memmove(rest + home.getLength() - SLen("$HOME"), rest, SLen(rest) + 1);
-		strncpy(rest - SLen("$HOME"), home.getData(), home.getLength());
+		memmove(rest + home.size() - SLen("$HOME"), rest, SLen(rest) + 1);
+		strncpy(rest - SLen("$HOME"), home.c_str(), home.size());
 	}
 #endif
 }
@@ -919,10 +935,9 @@ void C4Config::CleanupTempUpdateFolder()
 const char *C4Config::MakeTempUpdateFolder()
 {
 	// just pick a temp name
-	StdStrBuf temp_name;
-	temp_name.Copy(AtTempPath("update"));
+	std::string temp_name(AtTempPath("update"));
 	MakeTempFilename(&temp_name);
-	SCopy(temp_name.getData(), General.TempUpdatePath, CFG_MaxString);
+	SCopy(temp_name.c_str(), General.TempUpdatePath, CFG_MaxString);
 	CreatePath(General.TempUpdatePath);
 	return General.TempUpdatePath;
 }
