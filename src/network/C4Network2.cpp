@@ -1288,20 +1288,20 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 	if (fOK && pConn->isHalfAccepted())
 		return;
 
+	// Accepted? Set the status before the answer goes out: the peer may reply
+	// at once (the host sends the join data as soon as it gets the answer), and
+	// the network thread drops the packets that arrive on a connection that is
+	// not half accepted yet.
+	if (fOK && !pConn->isClosed())
+		pConn->SetHalfAccepted();
+
 	// send answer
 	C4PacketConnRe pcr(fOK, fWrongPassword, reply.c_str());
 	if (!pConn->Send(MkC4NetIOPacket(PID_ConnRe, pcr)))
 		return;
 
-	// accepted?
-	if (fOK)
-	{
-		// set status
-		if (!pConn->isClosed())
-			pConn->SetHalfAccepted();
-	}
 	// denied? close
-	else
+	if (!fOK)
 	{
 		// log & close
 		LogSilentF("Network: connection by %s (%s) blocked: %s", CCore.getName(), pConn->getPeerAddr().ToString().c_str(), reply.c_str());
