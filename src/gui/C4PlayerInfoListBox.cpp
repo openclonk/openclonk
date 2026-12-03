@@ -84,7 +84,7 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 	else
 		dwPlayerColor = pInfo->GetLobbyColor() | C4GUI_MessageFontAlpha;
 	// league account name? Overwrite the shown name
-	StdStrBuf sPlayerName(pInfo->GetLobbyName());
+	std::string sPlayerName = pInfo->GetLobbyName();
 	// calc height
 	int32_t iHeight = ::GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
 	// create subcomponents
@@ -121,11 +121,10 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 		// Total playing time (not in team filter because then the second line is taken by the score label)
 		if (!pList->IsTeamFilter())
 		{
-			StdStrBuf sTimeLabelText;
 			C4RoundResultsPlayer *pRoundResultsPlr = Game.RoundResults.GetPlayers().GetByID(idPlayer);
 			uint32_t iTimeTotal = pRoundResultsPlr ? pRoundResultsPlr->GetTotalPlayingTime() : 0 /* unknown - should not happen */;
-			sTimeLabelText.Format(LoadResStr("IDS_CTL_TOTALPLAYINGTIME"), iTimeTotal/3600, (iTimeTotal/60)%60, iTimeTotal%60);
-			pTimeLabel = new C4GUI::Label(sTimeLabelText.getData(), 0, 0, ARight, dwTextColor, pForListBox->GetCustomFont(), false, true);
+			std::string sTimeLabelText = FormatString(LoadResStr("IDS_CTL_TOTALPLAYINGTIME"), iTimeTotal/3600, (iTimeTotal/60)%60, iTimeTotal%60);
+			pTimeLabel = new C4GUI::Label(sTimeLabelText.c_str(), 0, 0, ARight, dwTextColor, pForListBox->GetCustomFont(), false, true);
 		}
 		// Extra info set by script
 		C4RoundResultsPlayer *pEvaluationPlayer = Game.RoundResults.GetPlayers().GetByID(idPlayer);;
@@ -139,7 +138,7 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 			}
 		}
 	}
-	pNameLabel = new C4GUI::Label(sPlayerName.getData(), (iHeight + IconLabelSpacing) * (1+!!pTeamPic), IconLabelSpacing, ALeft, dwPlayerColor, pCustomFont, !fIsEvaluation, true);
+	pNameLabel = new C4GUI::Label(sPlayerName.c_str(), (iHeight + IconLabelSpacing) * (1+!!pTeamPic), IconLabelSpacing, ALeft, dwPlayerColor, pCustomFont, !fIsEvaluation, true);
 	// calc own bounds - list box needs height only; width and pos will be moved by list
 	SetBounds(C4Rect(0,0,10,iHeight));
 	// add components
@@ -358,7 +357,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateScoreLabel(C4PlayerInfo *pInfo)
 			else
 				pScoreLabel->SetToolTip(LoadResStr("IDS_DESC_LEAGUESCOREANDPROJECTEDGA"));
 		}
-		StdStrBuf sText;
+		std::string sText;
 		// Evaluation (GameOver)
 		if (pList->IsEvaluation())
 		{
@@ -372,34 +371,34 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateScoreLabel(C4PlayerInfo *pInfo)
 					int32_t iDiscrepancy = iNewScore - (iOldScore + iScoreGain);
 					if (!iDiscrepancy)
 					{
-						sText.Format("{{Ico:League}}<c afafaf>%d (%+d)</c> %d %s", (int)iOldScore, (int)iScoreGain, (int)iNewScore, LoadResStr("IDS_TEXT_SCORE"));
+						sText = FormatString("{{Ico:League}}<c afafaf>%d (%+d)</c> %d %s", (int)iOldScore, (int)iScoreGain, (int)iNewScore, LoadResStr("IDS_TEXT_SCORE"));
 					}
 					else
 					{
 						// If there's a discrepancy, there must have been some kind of admin intervention during the game - display it in red!
-						sText.Format("{{Ico:League}}<c afafaf>%d (%+d)</c><c ff0000>(%+d)</c> %d %s", (int)iOldScore, (int)iScoreGain, (int)iDiscrepancy, (int)iNewScore, LoadResStr("IDS_TEXT_SCORE"));
+						sText = FormatString("{{Ico:League}}<c afafaf>%d (%+d)</c><c ff0000>(%+d)</c> %d %s", (int)iOldScore, (int)iScoreGain, (int)iDiscrepancy, (int)iNewScore, LoadResStr("IDS_TEXT_SCORE"));
 					}
 				}
 				// Show old league score only
 				else
 				{
-					sText.Format("{{Ico:League}}<c afafaf>(%d)</c> %s", (int)pInfo->getLeagueScore(), LoadResStr("IDS_TEXT_SCORE"));
+					sText = FormatString("{{Ico:League}}<c afafaf>(%d)</c> %s", (int)pInfo->getLeagueScore(), LoadResStr("IDS_TEXT_SCORE"));
 				}
 			}
 			else if (pRoundResultsPlr && pRoundResultsPlr->IsScoreNewValid() && !Game.RoundResults.SettlementScoreIsHidden())
 			{
 				// new score known
-				sText.Format("{{Ico:Settlement}}<c afafaf>%d (%+d)</c> %d %s", (int)pRoundResultsPlr->GetScoreOld(), (int)(pRoundResultsPlr->GetScoreNew()-pRoundResultsPlr->GetScoreOld()), (int)pRoundResultsPlr->GetScoreNew(), LoadResStr("IDS_TEXT_SCORE"));
+				sText = FormatString("{{Ico:Settlement}}<c afafaf>%d (%+d)</c> %d %s", (int)pRoundResultsPlr->GetScoreOld(), (int)(pRoundResultsPlr->GetScoreNew()-pRoundResultsPlr->GetScoreOld()), (int)pRoundResultsPlr->GetScoreNew(), LoadResStr("IDS_TEXT_SCORE"));
 			}
 			else if (pRoundResultsPlr && !pRoundResultsPlr->IsScoreNewValid() && !Game.RoundResults.SettlementScoreIsHidden())
 			{
 				// only old score known (e.g., player disconnected)
-				sText.Format("{{Ico:Settlement}}<c afafaf>(%d)</c> %s", (int)pRoundResultsPlr->GetScoreOld(), LoadResStr("IDS_TEXT_SCORE"));
+				sText = FormatString("{{Ico:Settlement}}<c afafaf>(%d)</c> %s", (int)pRoundResultsPlr->GetScoreOld(), LoadResStr("IDS_TEXT_SCORE"));
 			}
 			else
 			{
 				// nothing known. Shouldn't really happen.
-				sText.Ref("");
+				sText.clear();
 			}
 		}
 		// Pre-evaluation (Lobby)
@@ -408,13 +407,13 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateScoreLabel(C4PlayerInfo *pInfo)
 			// Show current league score and projected gain
 			// Don't show if team invisible, so random surprise teams don't get spoiled
 			if (pInfo->IsLeagueProjectedGainValid() && Game.Teams.IsTeamVisible())
-				sText.Format("%d (%+d)", (int)pInfo->getLeagueScore(), (int)pInfo->GetLeagueProjectedGain());
+				sText = FormatString("%d (%+d)", (int)pInfo->getLeagueScore(), (int)pInfo->GetLeagueProjectedGain());
 			// Show current league score only
 			else
-				sText.Format("%d", (int)pInfo->getLeagueScore());
+				sText = FormatString("%d", (int)pInfo->getLeagueScore());
 		}
 		pScoreLabel->SetX0(iScoreRightPos);
-		pScoreLabel->SetText(sText.getData(), false);
+		pScoreLabel->SetText(sText.c_str(), false);
 	}
 	else if (pScoreLabel)
 	{
@@ -487,8 +486,8 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContext(C4GUI::Elemen
 	{
 		if (pInfo->GetType() != C4PT_Script)
 		{
-			StdCopyStrBuf strTakeOver(LoadResStr("IDS_MSG_TAKEOVERPLR"));
-			pMenu->AddItem(strTakeOver.getData(), LoadResStr("IDS_MSG_TAKEOVERPLR_DESC"), C4GUI::Ico_Player, nullptr,
+			std::string strTakeOver(LoadResStr("IDS_MSG_TAKEOVERPLR"));
+			pMenu->AddItem(strTakeOver.c_str(), LoadResStr("IDS_MSG_TAKEOVERPLR_DESC"), C4GUI::Ico_Player, nullptr,
 			               new C4GUI::CBContextHandler<PlayerListItem>(this, &PlayerListItem::OnContextTakeOver));
 		}
 	}
@@ -500,8 +499,8 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContext(C4GUI::Elemen
 			// player removal (except for joined script players)
 			if (pInfo->GetType() != C4PT_Script || !pInfo->GetAssociatedSavegamePlayerID())
 			{
-				StdCopyStrBuf strRemove(LoadResStr("IDS_MSG_REMOVEPLR"));
-				pMenu->AddItem(strRemove.getData(), LoadResStr("IDS_MSG_REMOVEPLR_DESC"), C4GUI::Ico_Close,
+				std::string strRemove(LoadResStr("IDS_MSG_REMOVEPLR"));
+				pMenu->AddItem(strRemove.c_str(), LoadResStr("IDS_MSG_REMOVEPLR_DESC"), C4GUI::Ico_Close,
 				               new C4GUI::CBMenuHandler<PlayerListItem>(this, &PlayerListItem::OnCtxRemove), nullptr);
 			}
 			// color was changed: Add option to assign a new color
@@ -509,8 +508,8 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContext(C4GUI::Elemen
 			assert (pInfo);
 			if (pInfo && pInfo->HasAutoGeneratedColor() && (!Game.Teams.IsTeamColors() || !pInfo->GetTeam()))
 			{
-				StdCopyStrBuf strNewColor(LoadResStr("IDS_MSG_NEWPLRCOLOR"));
-				pMenu->AddItem(strNewColor.getData(), LoadResStr("IDS_MSG_NEWPLRCOLOR_DESC"), C4GUI::Ico_Player,
+				std::string strNewColor(LoadResStr("IDS_MSG_NEWPLRCOLOR"));
+				pMenu->AddItem(strNewColor.c_str(), LoadResStr("IDS_MSG_NEWPLRCOLOR_DESC"), C4GUI::Ico_Player,
 				               new C4GUI::CBMenuHandler<PlayerListItem>(this, &PlayerListItem::OnCtxNewColor), nullptr);
 			}
 		}
@@ -631,7 +630,7 @@ void C4PlayerInfoListBox::PlayerListItem::Update()
 	{
 		UpdateScoreLabel(pNfo);
 		// update name + color
-		StdStrBuf sShowName(pNfo->GetLobbyName());
+		std::string sShowName = pNfo->GetLobbyName();
 		if (pList->IsEvaluation())
 		{
 			bool fShowWinners = (pList->GetMode() != PILBM_EvaluationNoWinners);
@@ -639,7 +638,7 @@ void C4PlayerInfoListBox::PlayerListItem::Update()
 			// Append "winner" or "loser" to player name
 			if (fShowWinners)
 			{
-				sShowName.Take(FormatString("%s (%s)", sShowName.getData(), LoadResStr(fHasWon ? "IDS_CTL_WON" : "IDS_CTL_LOST")));
+				sShowName = FormatString("%s (%s)", sShowName.c_str(), LoadResStr(fHasWon ? "IDS_CTL_WON" : "IDS_CTL_LOST"));
 			}
 			// evaluation: Golden color+background for winners; gray for losers or no winner show
 			if (fHasWon)
@@ -658,7 +657,7 @@ void C4PlayerInfoListBox::PlayerListItem::Update()
 			// lobby: Label color by player color
 			pNameLabel->SetColor(pNfo->GetLobbyColor());
 		}
-		pNameLabel->SetText(sShowName.getData(), false);
+		pNameLabel->SetText(sShowName.c_str(), false);
 	}
 }
 
@@ -766,18 +765,17 @@ void C4PlayerInfoListBox::ClientListItem::SetPing(int32_t iToPing)
 		return;
 	}
 	// get ping as text
-	StdStrBuf ping;
-	ping.Format("%d ms", iToPing);
+	std::string ping = FormatString("%d ms", iToPing);
 	// create ping label if necessary
 	if (!pPingLabel)
 	{
-		pPingLabel = new C4GUI::Label(ping.getData(), GetBounds().Wdt, 0, ARight, C4GUI_MessageFontClr);
+		pPingLabel = new C4GUI::Label(ping.c_str(), GetBounds().Wdt, 0, ARight, C4GUI_MessageFontClr);
 		pPingLabel->SetToolTip(LoadResStr("IDS_DLGTIP_PING"));
 		AddElement(pPingLabel);
 	}
 	else
 		// or just set updated text
-		pPingLabel->SetText(ping.getData());
+		pPingLabel->SetText(ping.c_str());
 }
 
 void C4PlayerInfoListBox::ClientListItem::UpdateInfo()
@@ -902,23 +900,24 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::ClientListItem::OnContext(C4GUI::Elemen
 	// host options
 	if (::Network.isHost() && GetNetClient())
 	{
-		StdCopyStrBuf strKickDesc(LoadResStr("IDS_NET_KICKCLIENT_DESC"));
-		pMenu->AddItem(LoadResStr("IDS_NET_KICKCLIENT"), strKickDesc.getData(), C4GUI::Ico_None,
+		std::string strKickDesc(LoadResStr("IDS_NET_KICKCLIENT_DESC"));
+		pMenu->AddItem(LoadResStr("IDS_NET_KICKCLIENT"), strKickDesc.c_str(), C4GUI::Ico_None,
 		               new C4GUI::CBMenuHandler<ClientListItem>(this, &ClientListItem::OnCtxKick));
-		StdCopyStrBuf strActivateDesc(LoadResStr("IDS_NET_ACTIVATECLIENT_DESC"));
+		std::string strActivateDesc(LoadResStr("IDS_NET_ACTIVATECLIENT_DESC"));
 		pMenu->AddItem(LoadResStr(pClient->isActivated() ? "IDS_NET_DEACTIVATECLIENT" : "IDS_NET_ACTIVATECLIENT"),
-		               strActivateDesc.getData(), C4GUI::Ico_None,
+		               strActivateDesc.c_str(), C4GUI::Ico_None,
 		               new C4GUI::CBMenuHandler<ClientListItem>(this, &ClientListItem::OnCtxActivate));
 	}
 	// info
-	StdCopyStrBuf strClientInfoDesc(LoadResStr("IDS_NET_CLIENTINFO_DESC"));
-	pMenu->AddItem(LoadResStr("IDS_NET_CLIENTINFO"), strClientInfoDesc.getData(), C4GUI::Ico_None,
+	std::string strClientInfoDesc(LoadResStr("IDS_NET_CLIENTINFO_DESC"));
+	pMenu->AddItem(LoadResStr("IDS_NET_CLIENTINFO"), strClientInfoDesc.c_str(), C4GUI::Ico_None,
 	               new C4GUI::CBMenuHandler<ClientListItem>(this, &ClientListItem::OnCtxInfo));
 	//Ignore button
 	if(!pClient->isLocal())
 	{
-		StdCopyStrBuf strNewColor(LoadResStr(pClient->IsIgnored() ? "IDS_NET_CLIENT_UNIGNORE" : "IDS_NET_CLIENT_IGNORE"));
-		pMenu->AddItem(strNewColor.getData(), FormatString(LoadResStr("IDS_NET_CLIENT_IGNORE_DESC"), pClient->getName()).c_str(),
+		std::string strNewColor(LoadResStr(pClient->IsIgnored() ? "IDS_NET_CLIENT_UNIGNORE" : "IDS_NET_CLIENT_IGNORE"));
+		pMenu->AddItem(strNewColor.c_str(),
+ FormatString(LoadResStr("IDS_NET_CLIENT_IGNORE_DESC"), pClient->getName()).c_str(),
 			C4GUI::Ico_None, new C4GUI::CBMenuHandler<ClientListItem>(this, &ClientListItem::OnCtxIgnore), nullptr);
 	}
 	

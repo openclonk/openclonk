@@ -59,7 +59,7 @@ protected:
 
 	const char *GetID() override { return "ChatDialog"; }
 public:
-	C4ChatInputDialog(bool fObjInput, C4Object *pScriptTarget, bool fUpperCase, bool fTeam, int32_t iPlr, const StdStrBuf &rsInputQuery); // ctor - construct by screen ratios
+	C4ChatInputDialog(bool fObjInput, C4Object *pScriptTarget, bool fUpperCase, bool fTeam, int32_t iPlr, const std::string &rsInputQuery); // ctor - construct by screen ratios
 	~C4ChatInputDialog() override;
 
 	// place on top of normal dialogs
@@ -97,7 +97,7 @@ public:
 
 public:
 	char Name[C4MaxName + 1];
-	StdCopyStrBuf Script;
+	std::string Script;
 
 	C4MessageBoardCommand *Next;
 };
@@ -114,7 +114,7 @@ public:
 
 private:
 	// last input messages to be accessed via 'up'/'down' in input dialog
-	StdCopyStrBuf BackBuffer[C4MSGB_BackBufferMax];
+	std::string BackBuffer[C4MSGB_BackBufferMax];
 
 	// MessageBoard-commands
 private:
@@ -126,7 +126,7 @@ public:
 	// Input
 public:
 	bool CloseTypeIn();
-	bool StartTypeIn(bool fObjInput = false, C4Object *pObj = nullptr, bool fUpperCase = false, bool fTeam = false, int32_t iPlr = -1, const StdStrBuf &rsInputQuery = StdStrBuf());
+	bool StartTypeIn(bool fObjInput = false, C4Object *pObj = nullptr, bool fUpperCase = false, bool fTeam = false, int32_t iPlr = -1, const std::string &rsInputQuery = std::string());
 	bool KeyStartTypeIn(bool fTeam);
 	bool ToggleTypeIn();
 	bool IsTypeIn();
@@ -150,7 +150,7 @@ class C4MessageBoardQuery
 {
 public:
 	C4ObjectPtr CallbackObj; // callback target object
-	StdStrBuf sInputQuery;   // question being asked to the player
+	std::string sInputQuery; // question being asked to the player
 	bool fAnswered{false};          // if set, an answer packet is in the queue (NOSAVE, as the queue isn't saved either!)
 	bool fIsUppercase{false};       // if set, any input is converted to uppercase be4 sending to script
 
@@ -158,11 +158,11 @@ public:
 	C4MessageBoardQuery *pNext{nullptr};
 
 	// ctors
-	C4MessageBoardQuery(C4Object *pCallbackObj, const StdStrBuf &rsInputQuery, bool fIsUppercase)
-			: CallbackObj(pCallbackObj), fIsUppercase(fIsUppercase), pNext(nullptr)
+	C4MessageBoardQuery(C4Object *pCallbackObj, std::string_view rsInputQuery, bool fIsUppercase)
+			: CallbackObj(pCallbackObj), sInputQuery(rsInputQuery), fIsUppercase(fIsUppercase), pNext(nullptr)
 	{
-		sInputQuery.Copy(rsInputQuery);
 	}
+
 
 	C4MessageBoardQuery() : CallbackObj(nullptr) {}
 

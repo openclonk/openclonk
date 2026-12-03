@@ -69,8 +69,8 @@ public:
 	~C4MenuItem() override;
 protected:
 	char Caption[C4MaxTitle+1];
-	StdCopyStrBuf Command;
-	StdCopyStrBuf Command2;
+	std::string Command;
+	std::string Command2;
 	char InfoCaption[2*C4MaxTitle+1];
 	int32_t Count;
 	C4ID id;
@@ -110,7 +110,7 @@ public:
 	C4ID GetC4ID() const { return id; }
 	int32_t GetValue() const { return iValue; }
 	C4Object *GetObject() const { return Object; }
-	const char *GetCommand() const { return Command.getData(); }
+	const char *GetCommand() const { return Command.c_str(); }
 
 	void ClearPointers(C4Object* pObj) { if(pObj == Object) Object = nullptr; if(pObj == pSymbolObj) pSymbolObj = nullptr; }
 
@@ -143,7 +143,8 @@ protected:
 	int32_t Lines; // async
 	int32_t Alignment;
 	int32_t VisibleCount;
-	StdStrBuf CloseCommand; // script command that will be executed on menu close
+	std::string CloseCommand; // script command that will be executed on menu close
+
 	char Caption[C4MaxTitle+1];
 	C4FacetSurface Symbol;
 	C4GUI::ScrollWindow *pClientWindow; // window containing the menu items

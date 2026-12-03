@@ -42,7 +42,7 @@ namespace C4GameLobby
 
 		bool IsAbort() const { return iCountdown == Abort; }
 		int32_t GetCountdown() const { return iCountdown; }
-		StdStrBuf GetCountdownMsg(bool fInitialMsg=false) const;
+		std::string GetCountdownMsg(bool fInitialMsg=false) const;
 
 		void CompileFunc(StdCompiler *pComp) override;
 	};
@@ -50,13 +50,14 @@ namespace C4GameLobby
 	class C4PacketSetScenarioParameter : public C4PacketBase
 	{
 	private:
-		StdCopyStrBuf ID;
+		std::string ID;
 		int32_t Value{0};
 	public:
-		C4PacketSetScenarioParameter(const char *id, int32_t v) : ID(id), Value(v) {} // ctor
+		C4PacketSetScenarioParameter(const char *id, int32_t v) : ID(id ? id : ""), Value(v) {} // ctor
 		C4PacketSetScenarioParameter() = default; // std ctor
 
-		const char *GetID() const { return ID.getData(); }
+		const char *GetID() const { return ID.c_str(); }
+
 		int32_t GetValue() const { return Value; }
 
 		void CompileFunc(StdCompiler *pComp) override;

@@ -36,18 +36,18 @@ C4GameMessage::~C4GameMessage()
 	delete pFrameDeco;
 }
 
-void C4GameMessage::Init(int32_t iType, const StdStrBuf & sText, C4Object *pTarget, int32_t iPlayer, int32_t iX, int32_t iY, uint32_t dwClr, C4ID idDecoID, C4PropList *pSrc, uint32_t dwFlags, int width)
+void C4GameMessage::Init(int32_t iType, std::string_view sText, C4Object *pTarget, int32_t iPlayer, int32_t iX, int32_t iY, uint32_t dwClr, C4ID idDecoID, C4PropList *pSrc, uint32_t dwFlags, int width)
 {
 	// safety!
 	if (pTarget && !pTarget->Status) pTarget = nullptr;
 	// Set data
-	Text.Copy(sText);
+	Text = sText;
 	Target=pTarget;
 	X=iX; Y=iY; Wdt=width; Hgt=0;
 	Player=iPlayer;
 	ColorDw=dwClr;
 	Type=iType;
-	Delay=std::max<int32_t>(C4GM_MinDelay, Text.getLength() * (Target ? ObjectMsgDelayFactor : GlobalMsgDelayFactor));
+	Delay=std::max<int32_t>(C4GM_MinDelay, Text.size() * (Target ? ObjectMsgDelayFactor : GlobalMsgDelayFactor));
 	DecoID=idDecoID;
 	this->dwFlags=dwFlags;
 	PictureDef=nullptr;
@@ -74,11 +74,10 @@ void C4GameMessage::Init(int32_t iType, const StdStrBuf & sText, C4Object *pTarg
 		}
 	}
 	// Permanent message
-	if ('@' == Text[0])
+	if (!Text.empty() && '@' == Text[0])
 	{
 		Delay=-1;
-		Text.Move(1, Text.getLength());
-		Text.Shrink(1);
+		Text.erase(0, 1);
 	}
 	// frame decoration
 	delete pFrameDeco; pFrameDeco = nullptr;
@@ -97,11 +96,11 @@ void C4GameMessage::Append(const char *szText, bool fNoDuplicates)
 {
 	// Check for duplicates
 	if (fNoDuplicates)
-		for (const char *pPos = Text.getData(); *pPos; pPos = SAdvancePast(pPos, '|'))
+		for (const char *pPos = Text.c_str(); *pPos; pPos = SAdvancePast(pPos, '|'))
 			if (SEqual2(pPos, szText))
 				return;
 	// Append new line
-	Text.AppendFormat("|%s", szText);
+	Text += FormatString("|%s", szText);
 	Delay += SLen(szText) * (Target ? ObjectMsgDelayFactor : GlobalMsgDelayFactor);
 }
 
@@ -124,7 +123,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 	if (Type == C4GM_Global || ((Type == C4GM_GlobalPlayer) && (iPlayer == Player)))
 	{
 		int32_t iTextWdt,iTextHgt;
-		StdStrBuf sText;
+		std::string sText;
 		int32_t x,y,wdt;
 		if (dwFlags & C4GM_XRel) x = X * cgo.Wdt / 100; else x = X;
 		if (dwFlags & C4GM_YRel) y = Y * cgo.Hgt / 100; else y = Y;
@@ -135,7 +134,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 			if (PictureDef)
 			{
 				if (!wdt) wdt = Clamp<int32_t>(cgo.Wdt/2, 50, std::min<int32_t>(500, cgo.Wdt-10));
-				int32_t iUnbrokenTextWidth = ::GraphicsResource.FontRegular.GetTextWidth(Text.getData(), true);
+				int32_t iUnbrokenTextWidth = ::GraphicsResource.FontRegular.GetTextWidth(Text.c_str(), true);
 				wdt = std::min<int32_t>(wdt, iUnbrokenTextWidth+10);
 			}
 			else
@@ -146,12 +145,12 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 					wdt = Clamp<int32_t>(wdt, 10, cgo.Wdt-10);
 			}
 			iTextWdt = wdt * cgo.Zoom;
-			iTextHgt = ::GraphicsResource.FontRegular.BreakMessage(Text.getData(), iTextWdt, &sText, true);
+			std::tie(sText, iTextHgt) = ::GraphicsResource.FontRegular.BreakMessage(Text.c_str(), iTextWdt, true);
 		}
 		else
 		{
-			::GraphicsResource.FontRegular.GetTextExtent(Text.getData(), iTextWdt, iTextHgt, true);
-			sText.Ref(Text);
+			::GraphicsResource.FontRegular.GetTextExtent(Text.c_str(), iTextWdt, iTextHgt, true);
+			sText = Text;
 		}
 		int32_t iDrawX = cgo.X+x;
 		int32_t iDrawY = cgo.Y+y;
@@ -191,7 +190,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				Game.DrawPropListSpecImage(facet, PictureDef);
 
 			// draw message
-			pDraw->TextOut(sText.getData(),::GraphicsResource.FontRegular,1.0,cgo.Surface,iDrawX+PictureWidth+PictureIndent,iDrawY,ColorDw,ALeft);
+			pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular,1.0,cgo.Surface,iDrawX+PictureWidth+PictureIndent,iDrawY,ColorDw,ALeft);
 		}
 		else
 		{
@@ -199,7 +198,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 			iDrawX += (cgo.Wdt/2) * cgo.Zoom;
 			iDrawY += (2 * cgo.Hgt / 3 + 50) * cgo.Zoom;
 			if (!(dwFlags & C4GM_Bottom)) iDrawY += DrawMessageOffset;
-			pDraw->TextOut(sText.getData(),::GraphicsResource.FontRegular,1.0,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
+			pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular,1.0,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
 		}
 	}
 	// Positioned
@@ -221,7 +220,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 					if (!Target->IsVisible(iPlayer, false))
 						return;
 				// Word wrap to cgo width
-				StdStrBuf sText;
+				std::string sText;
 				if (~dwFlags & C4GM_NoBreak)
 				{
 					// standard break width
@@ -231,10 +230,10 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 					if (Wdt)
 						breakWdt = Wdt;
 
-					::GraphicsResource.FontRegular.BreakMessage(Text.getData(), breakWdt, &sText, true);
+					sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(Text.c_str(), breakWdt, true));
 				}
 				else
-					sText.Ref(Text);
+					sText = Text;
 
 				// vertical placement
 				if (dwFlags & C4GM_Bottom)
@@ -262,7 +261,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				iTX = (iMsgX - cgo.X) * newzoom;
 				iTY = (iMsgY - cgo.Y) * newzoom;
 				int iTWdt, iTHgt;
-				::GraphicsResource.FontRegular.GetTextExtent(sText.getData(),iTWdt,iTHgt,true);
+				::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iTWdt,iTHgt,true);
 
 				// adjust zoom if needed
 				float zoom = 1.0;
@@ -285,7 +284,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				if (~dwFlags & C4GM_YRel) iTY = Clamp<float>(iTY, 0, cgo.Hgt * cgo.Zoom - iTHgt) + 0.5f;
 
 				// Draw
-				pDraw->TextOut(sText.getData(), ::GraphicsResource.FontRegular, zoom,
+				pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, zoom,
 				                           cgo.Surface,
 				                           cgo.X + iTX,
 				                           cgo.Y + iTY,
@@ -362,10 +361,10 @@ void C4GameMessageList::Execute()
 
 bool C4GameMessageList::New(int32_t iType, const char *szText, C4Object *pTarget, int32_t iPlayer, int32_t iX, int32_t iY, uint32_t dwClr, C4ID idDecoID, C4PropList *pSrc, uint32_t dwFlags, int32_t width)
 {
-	return New(iType, StdStrBuf(szText), pTarget, iPlayer, iX, iY, dwClr, idDecoID, pSrc, dwFlags, width);
+	return New(iType, szText ? std::string_view(szText) : std::string_view(), pTarget, iPlayer, iX, iY, dwClr, idDecoID, pSrc, dwFlags, width);
 }
 
-bool C4GameMessageList::New(int32_t iType, const StdStrBuf & sText, C4Object *pTarget, int32_t iPlayer, int32_t iX, int32_t iY, uint32_t dwClr, C4ID idDecoID, C4PropList *pSrc, uint32_t dwFlags, int32_t width)
+bool C4GameMessageList::New(int32_t iType, std::string_view sText, C4Object *pTarget, int32_t iPlayer, int32_t iX, int32_t iY, uint32_t dwClr, C4ID idDecoID, C4PropList *pSrc, uint32_t dwFlags, int32_t width)
 {
 	if (!(dwFlags & C4GM_Multiple))
 	{
@@ -380,7 +379,8 @@ bool C4GameMessageList::New(int32_t iType, const StdStrBuf & sText, C4Object *pT
 	if (pTarget && !pTarget->Status) return false;
 
 	// Empty message? (only deleting old message)
-	if (!sText.getLength()) return true;
+	if (sText.empty()) return true;
+
 
 	// Add new message
 	C4GameMessage *msgNew = new C4GameMessage;

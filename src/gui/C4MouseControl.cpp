@@ -59,7 +59,7 @@ void C4MouseControl::Default()
 	pPlayer=nullptr;
 	Viewport=nullptr;
 	Cursor=0;
-	Caption.Clear();
+	Caption.clear();
 	CaptionBottomY=0;
 	VpX=VpY=0;
 	DownX=DownY=0;
@@ -181,7 +181,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyFl
 	// Active
 	if (!Active || !fMouseOwned) return;
 	// Execute caption
-	if (KeepCaption) KeepCaption--; else { Caption.Clear(); CaptionBottomY=0; }
+	if (KeepCaption) KeepCaption--; else { Caption.clear(); CaptionBottomY=0; }
 	// Check player
 	if (Player>NO_OWNER)
 	{
@@ -463,11 +463,11 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 	}
 
 	// Draw caption
-	if (Caption && ::pGUI)
+	if (!Caption.empty() && ::pGUI)
 	{
 		C4TargetFacet cgoTip;
 		cgoTip = static_cast<const C4Facet &>(cgo);
-		C4GUI::Screen::DrawToolTip(Caption.getData(), cgoTip, cgo.X+GuiX, cgo.Y+GuiY);
+		C4GUI::Screen::DrawToolTip(Caption.c_str(), cgoTip, cgo.X+GuiX, cgo.Y+GuiY);
 	}
 
 }
@@ -525,7 +525,7 @@ void C4MouseControl::UpdateCursorTarget()
 				objX += TargetObject->Shape.x;
 				objY += TargetObject->Shape.y - TargetObject->addtop();
 				SetTooltipRectangle(C4Rect(objX, objY, TargetObject->Shape.Wdt, TargetObject->Shape.Hgt + TargetObject->addtop()));
-				SetTooltipText(StdStrBuf(newTooltip->GetCStr()));
+				SetTooltipText(newTooltip->GetCStr());
 			}
 			else
 			{
@@ -818,7 +818,7 @@ void C4MouseControl::HideCursor()
 
 const char *C4MouseControl::GetCaption()
 {
-	return Caption.getData();
+	return Caption.empty() ? nullptr : Caption.c_str();
 }
 
 void C4MouseControl::SetTooltipRectangle(const C4Rect &rectangle)
@@ -830,7 +830,8 @@ void C4MouseControl::SetTooltipRectangle(const C4Rect &rectangle)
 	TimeInTooltipRectangle = 0;
 }
 
-void C4MouseControl::SetTooltipText(const StdStrBuf &text)
+void C4MouseControl::SetTooltipText(std::string_view text)
+
 {
 	TooltipText = text;
 }

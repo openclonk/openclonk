@@ -282,8 +282,9 @@ void C4GameOptionsList::OptionTeamDist::DoDropdownSelChange(int32_t idNewSelecti
 
 void C4GameOptionsList::OptionTeamDist::Update()
 {
-	StdStrBuf sOption; sOption.Take(Game.Teams.GetTeamDistString());
-	pDropdownList->SetText(sOption.getData());
+	std::string sOption = Game.Teams.GetTeamDistString();
+	pDropdownList->SetText(sOption.c_str());
+
 }
 
 

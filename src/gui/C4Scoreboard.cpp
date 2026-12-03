@@ -56,9 +56,8 @@ protected:
 
 void C4Scoreboard::Entry::SwapWith(Entry *pSwap)
 {
-	Entry swp; swp.Text.Take(std::move(Text)); swp.iVal = iVal;
-	Text.Take(std::move(pSwap->Text)); iVal = pSwap->iVal;
-	pSwap->Text.Take(std::move(swp.Text)); pSwap->iVal = swp.iVal;
+	std::swap(Text, pSwap->Text);
+	std::swap(iVal, pSwap->iVal);
 }
 
 void C4Scoreboard::Clear()
@@ -184,7 +183,7 @@ void C4Scoreboard::SetCell(int32_t iColKey, int32_t iRowKey, const char *szValue
 	if (iRow<0) { AddRow(iRow=iRows); GetCell(0, iRow)->iVal = iRowKey; }
 	// now set values
 	Entry *pCell = GetCell(iCol, iRow);
-	pCell->Text.Copy(szValue);
+	if (szValue) pCell->Text = szValue; else pCell->Text.reset();
 	if (iCol && iRow) pCell->iVal = iValue; // do NOT overwrite index keys!
 	// if an empty value was set, prune empty
 	if (!szValue || !*szValue)
@@ -219,7 +218,7 @@ const char *C4Scoreboard::GetCellString(int32_t iColKey, int32_t iRowKey)
 	if (iCol<0 || iRow<0) return nullptr;
 	// now get value
 	Entry *pCell = GetCell(iCol, iRow);
-	return pCell->Text.getData();
+	return pCell->Text ? pCell->Text->c_str() : nullptr;
 }
 
 int32_t C4Scoreboard::GetCellData(int32_t iColKey, int32_t iRowKey)
@@ -326,7 +325,10 @@ void C4Scoreboard::CompileFunc(StdCompiler *pComp)
 			for (int32_t iCol = 0; iCol < iCols; ++iCol)
 			{
 				Entry *pEnt = GetCell(iCol, iRow);
-				pComp->Value(mkNamingAdapt(pEnt->Text, FormatString("Cell%i_%iString", iCol, iRow).c_str()));
+				// an empty cell is stored as ""; all loaded cells are set
+				std::string text = pEnt->Text.value_or("");
+				pComp->Value(mkNamingAdapt(text, FormatString("Cell%i_%iString", iCol, iRow).c_str()));
+				if (deserializing) pEnt->Text = std::move(text);
 				pComp->Value(mkNamingAdapt(pEnt->iVal, FormatString("Cell%i_%iValue", iCol, iRow).c_str()));
 			}
 		// recheck dlg show in read mode
@@ -368,12 +370,12 @@ void C4ScoreboardDlg::Update()
 		for (int32_t iRow = 0; iRow < iRowCount; ++iRow)
 		{
 			C4Scoreboard::Entry *pCell = pBrd->GetCell(iCol, iRow);
-			if ((iRow || iCol) && !pCell->Text.isNull()) piColWidths[iCol] = std::max<int32_t>(piColWidths[iCol], ::GraphicsResource.FontRegular.GetTextWidth(pCell->Text.getData()) + XIndent);
+			if ((iRow || iCol) && pCell->Text) piColWidths[iCol] = std::max<int32_t>(piColWidths[iCol], ::GraphicsResource.FontRegular.GetTextWidth(pCell->Text->c_str()) + XIndent);
 		}
 		iWdt += piColWidths[iCol];
 	}
 	iHgt += iRowCount * (::GraphicsResource.FontRegular.GetLineHeight() + YIndent);
-	const char *szTitle = pBrd->GetCell(0,0)->Text.getData();
+	const char *szTitle = pBrd->GetCell(0,0)->Text ? pBrd->GetCell(0,0)->Text->c_str() : nullptr;
 	if (szTitle) iWdt = std::max<int32_t>(iWdt, ::GraphicsResource.FontRegular.GetTextWidth(szTitle) + 40);
 	if (!pTitle != !szTitle) SetTitle(szTitle); // needed for title margin...
 	iWdt += GetMarginLeft() + GetMarginRight();
@@ -413,7 +415,8 @@ void C4ScoreboardDlg::DrawElement(C4TargetFacet &cgo)
 		int32_t iX = XMargin + int32_t(cgo.TargetX) + rcClientRect.x;
 		for (int32_t iCol = 0; iCol < iColCount; ++iCol)
 		{
-			const char *szText = pBrd->GetCell(iCol, iRow)->Text.getData();
+			const char *szText = pBrd->GetCell(iCol, iRow)->Text ? pBrd->GetCell(iCol, iRow)->Text->c_str() : nullptr;
+
 			if (szText && *szText && (iRow || iCol))
 				pDraw->TextOut(szText, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, iCol ? iX + piColWidths[iCol]/2 : iX, iY, 0xffffffff, iCol ? ACenter : ALeft);
 			iX += piColWidths[iCol];

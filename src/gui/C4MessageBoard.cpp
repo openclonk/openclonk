@@ -230,15 +230,14 @@ C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)
 	// Scan message text for heading player name
 	if (SEqual2(szMessage, "* "))
 	{
-		StdStrBuf str;
-		str.CopyUntil(szMessage + 2,' ');
-		return ::Players.GetByName(str.getData());
+		std::string str(TextUntil(szMessage + 2, ' '));
+		return ::Players.GetByName(str.c_str());
 	}
 	if (SCharCount(':',szMessage))
 	{
-		StdStrBuf str;
-		str.CopyUntil(szMessage + 2,':');
-		return ::Players.GetByName(str.getData());
+		std::string str(TextUntil(szMessage + 2, ':'));
+		return ::Players.GetByName(str.c_str());
+
 	}
 	return nullptr;
 }

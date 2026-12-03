@@ -42,7 +42,7 @@ namespace C4GameLobby
 		pComp->Value(mkNamingAdapt(iCountdown, "Countdown", 0));
 	}
 
-	StdStrBuf C4PacketCountdown::GetCountdownMsg(bool fInitialMsg) const
+	std::string C4PacketCountdown::GetCountdownMsg(bool fInitialMsg) const
 	{
 		const char *szCountdownMsg;
 		if (iCountdown < AlmostStartCountdownTime && !fInitialMsg) szCountdownMsg = "%d..."; else szCountdownMsg = LoadResStr("IDS_PRC_COUNTDOWN");
@@ -54,7 +54,7 @@ namespace C4GameLobby
 
 	void C4PacketSetScenarioParameter::CompileFunc(StdCompiler *pComp)
 	{
-		pComp->Value(mkNamingAdapt(mkParAdapt(ID, StdCompiler::RCT_Idtf), "ID", StdCopyStrBuf()));
+		pComp->Value(mkNamingAdapt(mkParAdapt(ID, StdCompiler::RCT_Idtf), "ID", std::string()));
 		pComp->Value(mkNamingAdapt(Value, "Value", 0));
 	}
 
@@ -371,7 +371,7 @@ namespace C4GameLobby
 		if (iTimer)
 		{
 			// first countdown message
-			OnLog(Pkt.GetCountdownMsg(!fWasCountdown).getData(), C4GUI_LogFontClr2);
+			OnLog(Pkt.GetCountdownMsg(!fWasCountdown).c_str(), C4GUI_LogFontClr2);
 			StartSoundEffect("UI::Tick");
 		}
 	}
@@ -410,8 +410,8 @@ namespace C4GameLobby
 		{
 			if (Game.PlayerInfos.FindUnassociatedRestoreInfo(Game.RestorePlayerInfos))
 			{
-				StdStrBuf sMsg; sMsg.Ref(LoadResStr("IDS_MSG_NOTALLSAVEGAMEPLAYERSHAVE"));
-				if (!GetScreen()->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_SavegamePlayer, &Config.Startup.HideMsgPlrNoTakeOver))
+				const char *szMsg = LoadResStr("IDS_MSG_NOTALLSAVEGAMEPLAYERSHAVE");
+				if (!GetScreen()->ShowMessageModal(szMsg, LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_SavegamePlayer, &Config.Startup.HideMsgPlrNoTakeOver))
 					return;
 			}
 
@@ -584,8 +584,9 @@ namespace C4GameLobby
 		               new C4GUI::CBMenuHandler<MainDlg>(this, &MainDlg::OnCtxTabPlayers));
 		if (Game.Teams.IsMultiTeams())
 		{
-			StdCopyStrBuf strShowTeamsDesc(LoadResStr("IDS_MSG_SHOWTEAMS_DESC"));
-			pMenu->AddItem(LoadResStr("IDS_MSG_SHOWTEAMS"), strShowTeamsDesc.getData(), C4GUI::Ico_Team,
+			std::string strShowTeamsDesc(LoadResStr("IDS_MSG_SHOWTEAMS_DESC"));
+			pMenu->AddItem(LoadResStr("IDS_MSG_SHOWTEAMS"), strShowTeamsDesc.c_str(),
+ C4GUI::Ico_Team,
 			               new C4GUI::CBMenuHandler<MainDlg>(this, &MainDlg::OnCtxTabTeams));
 		}
 		pMenu->AddItem(pResSheet->GetTitle(), pResSheet->GetToolTip(), C4GUI::Ico_Resource,
@@ -749,7 +750,7 @@ namespace C4GameLobby
 		else
 		{
 			// no lobby: Message to log for dedicated/console hosts
-			Log(pck.GetCountdownMsg().getData());
+			Log(pck.GetCountdownMsg().c_str());
 		}
 
 		// init timer callback
@@ -780,7 +781,7 @@ namespace C4GameLobby
 			else if (iStartTimer)
 			{
 				// no lobby: Message to log for dedicated/console hosts
-				Log(pck.GetCountdownMsg().getData());
+				Log(pck.GetCountdownMsg().c_str());
 			}
 		}
 		// countdown done
