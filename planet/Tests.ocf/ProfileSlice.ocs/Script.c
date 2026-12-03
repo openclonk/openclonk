@@ -37,7 +37,8 @@ static const PS_Phases = [
 func Initialize()
 {
 	// Run as fast as the engine allows (SetGameSpeed caps at 1000 fps).
-	SetGameSpeed(1000);
+	// --scenpar=Speed=N slows the run down, see tools/ci_network.py.
+	SetGameSpeed(SCENPAR_Speed);
 	// Environment.
 	Tree_Coniferous->Place(25);
 	Tree_Deciduous->Place(15);

@@ -55,6 +55,8 @@ jobs:
         run: python3 tools/ci_savegame.py build
       - name: Record and playback
         run: python3 tools/ci_replay.py build
+      - name: Network game
+        run: python3 tools/ci_network.py build
 
   # The full game with the Qt 6 editor, so that the editor keeps compiling
   linux-editor:
@@ -128,6 +130,8 @@ jobs:
         run: python3 tools/ci_savegame.py build
       - name: Record and playback
         run: python3 tools/ci_replay.py build
+      - name: Network game
+        run: python3 tools/ci_network.py build
 
   windows:
     runs-on: windows-latest
@@ -167,3 +171,5 @@ jobs:
         run: python tools/ci_savegame.py build
       - name: Record and playback
         run: python tools/ci_replay.py build
+      - name: Network game
+        run: python tools/ci_network.py build

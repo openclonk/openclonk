@@ -17,3 +17,19 @@ Default=1
 		[Option]
 		Name=16x (profiling)
 		Value=16
+
+[ParameterDef]
+Name=Speed
+Description=Frames per second, unless the server runs with --unthrottled.
+ID=Speed
+Default=1000
+
+	[Options]
+
+		[Option]
+		Name=As fast as possible
+		Value=1000
+
+		[Option]
+		Name=Slow (network tests)
+		Value=150
