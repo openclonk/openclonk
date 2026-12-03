@@ -30,16 +30,16 @@ bool C4NameList::Set(const char *szName, int32_t iCount)
 	int32_t cnt;
 	// Find existing name, set count
 	for (cnt=0; cnt<C4MaxNameList; cnt++)
-		if (SEqual(Name[cnt],szName))
+		if (szName && Name[cnt] == szName)
 		{
 			Count[cnt]=iCount;
 			return true;
 		}
 	// Find empty spot, set name and count
 	for (cnt=0; cnt<C4MaxNameList; cnt++)
-		if (Name[cnt][0]==0)
+		if (Name[cnt].empty())
 		{
-			SCopy(szName,Name[cnt],C4MaxName);
+			Name[cnt] = std::string(szName ? szName : "").substr(0, C4MaxName);
 			Count[cnt]=iCount;
 			return true;
 		}
@@ -51,9 +51,9 @@ bool C4NameList::Add(const char *szName, int32_t iCount)
 {
 	// Find empty spot, set name and count
 	for (int32_t cnt=0; cnt<C4MaxNameList; cnt++)
-		if (!Name[cnt][0])
+		if (Name[cnt].empty())
 		{
-			SCopy(szName,Name[cnt],C4MaxName);
+			Name[cnt] = std::string(szName ? szName : "").substr(0, C4MaxName);
 			Count[cnt]=iCount;
 			return true;
 		}
@@ -64,7 +64,7 @@ bool C4NameList::Add(const char *szName, int32_t iCount)
 bool C4NameList::IsEmpty()
 {
 	for (auto & cnt : Name)
-		if (cnt[0])
+		if (!cnt.empty())
 			return false;
 	return true;
 }
@@ -73,11 +73,12 @@ void C4NameList::CompileFunc(StdCompiler *pComp, bool fValues)
 {
 	bool deserializing = pComp->isDeserializer();
 	for (int32_t cnt=0; cnt<C4MaxNameList; cnt++)
-		if (deserializing || Name[cnt][0])
+		if (deserializing || !Name[cnt].empty())
 		{
 			if (cnt) pComp->Separator(StdCompiler::SEP_SEP2);
 			// Name
-			pComp->Value(mkDefaultAdapt(mkStringAdapt(Name[cnt], C4MaxName, StdCompiler::RCT_Idtf), ""));
+			pComp->Value(mkDefaultAdapt(mkParAdapt(Name[cnt], StdCompiler::RCT_Idtf), ""));
+			if (deserializing && Name[cnt].size() > C4MaxName) Name[cnt].resize(C4MaxName);
 			// Value
 			if (fValues)
 			{

@@ -151,10 +151,10 @@ void C4MapCreator::Create(CSurface8 *sfcMap,
 
 	// Process layer name list
 	for (clayer=0; clayer<C4MaxNameList; clayer++)
-		if (rLScape.Layers.Name[clayer][0])
+		if (!rLScape.Layers.Name[clayer].empty())
 		{
 			// Draw layers
-			ccol=rTexMap.GetIndexMatTex(rLScape.Layers.Name[clayer]);
+			ccol=rTexMap.GetIndexMatTex(rLScape.Layers.Name[clayer].c_str());
 			layer_num=rLScape.Layers.Count[clayer];
 			layer_num=layer_num*MapWdt*MapHgt/15000;
 			for (cnt=0; cnt<layer_num; cnt++)

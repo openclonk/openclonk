@@ -25,10 +25,14 @@ const int C4MaxNameList = 10;
 #include "config/C4Constants.h"
 #include "lib/C4InputValidation.h"
 
+#include <algorithm>
+#include <iterator>
+#include <string>
+
 class C4NameList
 {
 public:
-	char Name[C4MaxNameList][C4MaxName + 1] = { { 0 } };
+	std::string Name[C4MaxNameList]; // cut to C4MaxName characters
 	int32_t Count[C4MaxNameList] = { 0 };
 public:
 	void Clear();
@@ -37,7 +41,7 @@ public:
 public:
 	bool IsEmpty();
 	bool operator==(const C4NameList& rhs)
-	{ return !std::memcmp((const uint8_t*)this,(const uint8_t*)&rhs,sizeof(C4NameList)); }
+	{ return std::equal(std::begin(Name), std::end(Name), std::begin(rhs.Name)) && std::equal(std::begin(Count), std::end(Count), std::begin(rhs.Count)); }
 	void CompileFunc(StdCompiler *pComp, bool fValues = true);
 };
 
