@@ -501,9 +501,10 @@ void C4DefList::CallEveryDefinition()
 		{
 			// TODO: Might not be synchronous on runtime join since is run by joining
 			// client but not by host. Might need to go to Synchronize().
-			char sz[32+1];
-			strncpy(sz, def->id.ToString(), 32+1);
-			AddDbgRec(RCT_Definition, sz, 32);
+			// 32 bytes, padded with zeros
+			std::string id(def->id.ToString());
+			id.resize(32, '\0');
+			AddDbgRec(RCT_Definition, id.data(), 32);
 		}
 		C4AulParSet Pars(def);
 		def->Call(PSF_Definition, &Pars);

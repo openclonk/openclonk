@@ -126,7 +126,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	Def=pDef->GetDef(); assert(Def);
 	SetProperty(P_Prototype, C4VPropList(pDef));
 	id=Def->id;
-	if (Info) SetName(pInfo->Name);
+	if (Info) SetName(pInfo->Name.c_str());
 	Category=Def->Category;
 	Plane = Def->GetPlane(); assert(Plane);
 	Def->Count++;
@@ -239,7 +239,9 @@ void C4Object::AssignRemoval(bool exit_contents)
 		rc.oei = Number;
 		if (Def && Def->GetName())
 		{
-			strncpy(rc.id, Def->GetName(), 32+1);
+			// rc was zeroed; the name may fill the field without terminator
+			std::string_view name(Def->GetName());
+			std::copy_n(name.data(), std::min(name.size(), sizeof(rc.id)), rc.id);
 		}
 		rc.x = GetX();
 		rc.y = GetY();
@@ -783,7 +785,7 @@ std::string C4Object::GetDataString()
 void C4Object::SetName(const char * NewName)
 {
 	if (!NewName && Info)
-		C4PropList::SetName(Info->Name);
+		C4PropList::SetName(Info->Name.c_str());
 	else
 		C4PropList::SetName(NewName);
 }
@@ -1171,7 +1173,7 @@ bool C4Object::GrabInfo(C4Object *pFrom)
 	// set info
 	Info = pFrom->Info; pFrom->ClearInfo (pFrom->Info);
 	// set name
-	SetName(Info->Name);
+	SetName(Info->Name.c_str());
 	// retire from old crew
 	Info->Retire();
 	// if alive, recruit to new crew

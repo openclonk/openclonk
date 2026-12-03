@@ -1029,7 +1029,7 @@ bool C4Player::MakeCrewMember(C4Object *pObj, bool fForceInfo, bool fDoCalls)
 
 		// Set object info
 		pObj->Info = cInf;
-		pObj->SetName(cInf->Name);
+		pObj->SetName(cInf->Name.c_str());
 	}
 
 	// Add to crew

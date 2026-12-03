@@ -189,8 +189,8 @@ void C4StartupPlrSelDlg::PlayerListItem::Load(const std::string &rsFilename)
 	if (!PlrGroup.Close())
 		throw LoadError(FormatString("Error loading player file from %s: Error closing group: %s", rsFilename.c_str(), PlrGroup.GetError()));
 	// default name
-	if (!*Core.PrefName) SCopy(GetFilenameOnly(rsFilename.c_str()), Core.PrefName, sizeof(Core.PrefName)-1);
-	SetName(Core.PrefName);
+	if (Core.PrefName.empty()) Core.PrefName = std::string(GetFilenameOnly(rsFilename.c_str())).substr(0, C4MaxName);
+	SetName(Core.PrefName.c_str());
 }
 
 C4GUI::ContextMenu *C4StartupPlrSelDlg::PlayerListItem::ContextMenu()
@@ -223,7 +223,7 @@ void C4StartupPlrSelDlg::PlayerListItem::UpdateCore(C4PlayerInfoCore & NewCore)
 		return;
 	}
 	Core = NewCore;
-	SetName(Core.PrefName);
+	SetName(Core.PrefName.c_str());
 	// re-set non-custom icons
 	if (!fHasCustomIcon)
 	{
@@ -242,8 +242,8 @@ void C4StartupPlrSelDlg::PlayerListItem::SetSelectionInfo(C4GUI::TextWindow *pSe
 {
 	// write info text for player
 	pSelectionInfo->ClearText(false);
-	pSelectionInfo->AddTextLine(FormatString("%s", Core.PrefName).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
-	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_PLAYER"), (int)Core.TotalScore, (int)Core.Rounds, (int)Core.RoundsWon, (int)Core.RoundsLost, TimeString(Core.TotalPlayingTime).c_str(), Core.Comment).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
+	pSelectionInfo->AddTextLine(FormatString("%s", Core.PrefName.c_str()).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
+	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_PLAYER"), (int)Core.TotalScore, (int)Core.Rounds, (int)Core.RoundsWon, (int)Core.RoundsLost, TimeString(Core.TotalPlayingTime).c_str(), Core.Comment.c_str()).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	if (Core.LastRound.Title[0])
 		pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_LASTGAME"),Core.LastRound.Title.c_str(),DateString(Core.LastRound.Date).c_str(),TimeString(Core.LastRound.Duration).c_str(),(int)Core.LastRound.FinalScore).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	pSelectionInfo->UpdateHeight();
@@ -251,7 +251,7 @@ void C4StartupPlrSelDlg::PlayerListItem::SetSelectionInfo(C4GUI::TextWindow *pSe
 
 std::string C4StartupPlrSelDlg::PlayerListItem::GetDelWarning()
 {
-	std::string sWarning = FormatString(LoadResStr("IDS_MSG_DELETEPLR"), Core.PrefName);
+	std::string sWarning = FormatString(LoadResStr("IDS_MSG_DELETEPLR"), Core.PrefName.c_str());
 	int32_t iPlrTime = Core.TotalPlayingTime;
 	if (iPlrTime > 60*60*10)
 		sWarning += FormatString(LoadResStr("IDS_MSG_DELETEPLR_PLAYTIME"),
@@ -304,7 +304,7 @@ void C4StartupPlrSelDlg::CrewListItem::Load(C4Group &rGrp, const std::string &rs
 	if (!Core.Load(CrewGroup))
 		throw LoadError(FormatString("Error loading crew file from %s: Core data invalid or missing (Group: %s)!",
 		                             CrewGroup.GetFullName().c_str(), CrewGroup.GetError()));
-	ListItem::SetName(Core.Name);
+	ListItem::SetName(Core.Name.c_str());
 	pCheck->SetChecked(!!Core.Participation);
 	// load rank as icon
 	C4FacetSurface fctIcon;
@@ -342,13 +342,13 @@ void C4StartupPlrSelDlg::CrewListItem::OnDeathMessageCtx(C4GUI::Element *el)
 	C4GUI::InputDialog *pDlg;
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERNEWDEATHMESSAGE"), LoadResStr("IDS_MSG_SETDEATHMESSAGE"), C4GUI::Ico_Ex_Comment, new C4GUI::InputCallback<C4StartupPlrSelDlg::CrewListItem>(this, &C4StartupPlrSelDlg::CrewListItem::OnDeathMessageSet), false));
 	pDlg->SetMaxText(C4MaxDeathMsg);
-	pDlg->SetInputText(Core.DeathMessage);
+	pDlg->SetInputText(Core.DeathMessage.c_str());
 }
 
 void C4StartupPlrSelDlg::CrewListItem::OnDeathMessageSet(const std::string &rsNewMessage)
 {
 	// copy msg
-	SCopy(rsNewMessage.c_str(), Core.DeathMessage, C4MaxDeathMsg);
+	Core.DeathMessage = rsNewMessage.substr(0, C4MaxDeathMsg);
 
 	// save
 	RewriteCore();
@@ -374,7 +374,7 @@ bool C4StartupPlrSelDlg::CrewListItem::SetName(const char *szNewName)
 	if (!fLoaded) return false;
 	// validate name
 	if (!szNewName || !*szNewName) return false;
-	if (SEqual(szNewName, Core.Name)) return true;
+	if (Core.Name == szNewName) return true;
 	// generate filename from new name
 	std::string fn = szNewName;
 	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
@@ -404,7 +404,7 @@ bool C4StartupPlrSelDlg::CrewListItem::SetName(const char *szNewName)
 	}
 	// update clonk name and core
 	ListItem::SetName(szNewName);
-	SCopy(szNewName, Core.Name, C4MaxName);
+	Core.Name = std::string(szNewName).substr(0, C4MaxName);
 	RewriteCore();
 	return true;
 }
@@ -413,7 +413,7 @@ void C4StartupPlrSelDlg::CrewListItem::SetSelectionInfo(C4GUI::TextWindow *pSele
 {
 	// write info text for player
 	pSelectionInfo->ClearText(false);
-	pSelectionInfo->AddTextLine(FormatString("%s %s", Core.sRankName.c_str(), Core.Name).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
+	pSelectionInfo->AddTextLine(FormatString("%s %s", Core.sRankName.c_str(), Core.Name.c_str()).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
 	std::string sPromo;
 	int32_t iNextRankExp; std::string sNextRankName;
 	if (Core.GetNextRankInfo(::DefaultRanks, &iNextRankExp, &sNextRankName))
@@ -421,7 +421,7 @@ void C4StartupPlrSelDlg::CrewListItem::SetSelectionInfo(C4GUI::TextWindow *pSele
 	else
 		sPromo = LoadResStr("IDS_DESC_NOPROMO");
 	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_OBJECT"),
-	                            Core.TypeName, Core.Experience, Core.Rounds, Core.DeathCount,
+	                            Core.TypeName.c_str(), Core.Experience, Core.Rounds, Core.DeathCount,
 	                            sPromo.c_str(), TimeString(Core.TotalPlayingTime).c_str(), DateString(Core.Birthday).c_str()).c_str(),
 	                            &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	pSelectionInfo->UpdateHeight();
@@ -430,7 +430,7 @@ void C4StartupPlrSelDlg::CrewListItem::SetSelectionInfo(C4GUI::TextWindow *pSele
 std::string C4StartupPlrSelDlg::CrewListItem::GetDelWarning()
 {
 	std::string sWarning = FormatString(LoadResStr("IDS_MSG_DELETECLONK"),
-	                Core.sRankName.c_str(), Core.Name, GetFilename().c_str());
+	                Core.sRankName.c_str(), Core.Name.c_str(), GetFilename().c_str());
 	int32_t iPlrTime = Core.TotalPlayingTime;
 	if (iPlrTime > 60*60*10)
 		sWarning += FormatString(LoadResStr("IDS_MSG_DELETECLONK_PLAYTIME"), TimeString(iPlrTime).c_str());
@@ -653,7 +653,7 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 
 	case PSDM_Crew:
 	{
-		SetTitle(FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName).c_str());
+		SetTitle(FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName.c_str()).c_str());
 		// crew mode: Insert complete crew of player (2do: sort)
 		bool fSucc; std::string sFn;
 		for (fSucc=CurrPlayer.Grp.FindEntry(C4CFN_ObjectInfoFiles, &sFn); fSucc; fSucc=CurrPlayer.Grp.FindNextEntry(C4CFN_ObjectInfoFiles, &sFn, nullptr, true))
@@ -861,10 +861,10 @@ void C4StartupPlrSelDlg::SetCrewMode(PlayerListItem *pSel)
 	if (!CurrPlayer.Grp.Open(Path.c_str())) return;
 	if (!CurrPlayer.Grp.FindEntry(C4CFN_ObjectInfoFiles))
 	{
-		std::string strCrew = FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName);
+		std::string strCrew = FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName.c_str());
 		// player has no crew!
 		GetScreen()->ShowMessage(FormatString(LoadResStr("IDS_ERR_PLRNOCREW"),
-		                                      CurrPlayer.Core.PrefName).c_str(),
+		                                      CurrPlayer.Core.PrefName.c_str()).c_str(),
 		                         strCrew.c_str(), C4GUI::Ico_Player);
 		return;
 	}
@@ -1313,7 +1313,7 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 		// FIXME: Use Player, not Clonkranks
 		C4P.Default(&::DefaultRanks);
 		// Set name, color, comment
-		SCopy(LoadResStr("IDS_PLR_NEWCOMMENT"), C4P.Comment, C4MaxComment);
+		C4P.Comment = std::string(LoadResStr("IDS_PLR_NEWCOMMENT")).substr(0, C4MaxComment);
 		C4P.PrefColor = UnsyncedRandom(8);
 		C4P.PrefColorDw = C4P.GetPrefColorValue(C4P.PrefColor);
 		C4P.OldPrefControlStyle = 1;
@@ -1347,7 +1347,7 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	pNameEdit = new C4GUI::Edit(caMain.GetFromTop(C4GUI::Edit::GetCustomEditHeight(pUseFont)));
 	pNameEdit->SetFont(pUseFont);
 	pNameEdit->SetColors(C4StartupEditBGColor, C4StartupFontClr, C4StartupEditBorderColor);
-	pNameEdit->InsertText(C4P.PrefName, false);
+	pNameEdit->InsertText(C4P.PrefName.c_str(), false);
 	pNameEdit->SetMaxText(C4MaxName);
 	AddElement(pNameEdit);
 	SetFocus(pNameEdit, false);
@@ -1556,7 +1556,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 		std::string PlrName(pNameEdit->GetText()), Filename;
 		if (C4StartupPlrSelDlg::CheckPlayerName(PlrName, Filename, pForPlayer ? &pForPlayer->GetFilename() : nullptr, true))
 		{
-			SCopy(PlrName.c_str(), C4P.PrefName, C4MaxName);
+			C4P.PrefName = PlrName.substr(0, C4MaxName);
 			C4Group PlrGroup;
 			bool fSucc=false;
 			// existant player: update file

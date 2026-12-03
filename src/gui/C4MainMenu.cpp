@@ -87,7 +87,7 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 			hGroup.Close();
 			// Add player item
 			std::string szCommand = FormatString("JoinPlayer:%s", szFilename.c_str());
-			std::string sItemText = FormatString(LoadResStr("IDS_MENU_NEWPLAYER"), C4P.PrefName);
+			std::string sItemText = FormatString(LoadResStr("IDS_MENU_NEWPLAYER"), C4P.PrefName.c_str());
 			C4FacetSurface fctSymbol;
 			// Add menu item
 			Add(sItemText.c_str(), fctSymbol, szCommand.c_str());

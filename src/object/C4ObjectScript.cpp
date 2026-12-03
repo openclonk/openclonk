@@ -96,9 +96,9 @@ static void FnDeathAnnounce(C4Object *Obj)
 		return;
 	}
 	// Check if crew member has an own death message
-	if (Obj->Info && *(Obj->Info->DeathMessage))
+	if (Obj->Info && !Obj->Info->DeathMessage.empty())
 	{
-		GameMsgObject(Obj->Info->DeathMessage, Obj);
+		GameMsgObject(Obj->Info->DeathMessage.c_str(), Obj);
 	}
 	else
 	{
@@ -278,7 +278,7 @@ static bool FnSetName(C4PropList * _this, C4String *pNewName, bool fSetInInfo, b
 				return false;
 			}
 			// Any change at all?
-			if (SEqual(szName, pInfo->Name))
+			if (pInfo->Name == szName)
 			{
 				return true;
 			}
@@ -291,18 +291,16 @@ static bool FnSetName(C4PropList * _this, C4String *pNewName, bool fSetInInfo, b
 			{
 				pInfoList = &pOwner->CrewInfoList;
 			}
-			char NameBuf[C4MaxName+1];
+			std::string NameBuf(szName);
 			if (pInfoList && pInfoList->NameExists(szName))
 			{
 				if (!fMakeValidIfExists)
 				{
 					return false;
 				}
-				SCopy(szName, NameBuf, C4MaxName);
 				pInfoList->MakeValidName(NameBuf);
-				szName = NameBuf;
 			}
-			SCopy(szName, pInfo->Name, C4MaxName);
+			pInfo->Name = NameBuf;
 			Object(_this)->SetName(); // make sure object uses info name
 			Object(_this)->Call(PSF_NameChange,&C4AulParSet(true));
 		}

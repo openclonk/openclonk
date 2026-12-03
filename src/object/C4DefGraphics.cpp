@@ -252,7 +252,7 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 		{
 			if(!WildcardMatch(*szWildcard, Filename.c_str())) continue;
 			// skip def graphics
-			if (SEqualNoCase(Filename.c_str(), C4CFN_DefGraphics) || SEqualNoCase(Filename.c_str(), C4CFN_DefMesh) || SEqualNoCase(Filename.c_str(), C4CFN_DefMeshXml)) continue;
+			if (EqualsNoCase(Filename, C4CFN_DefGraphics) || EqualsNoCase(Filename, C4CFN_DefMesh) || EqualsNoCase(Filename, C4CFN_DefMeshXml)) continue;
 			// skip scaled def graphics
 			if (WildcardMatch(C4CFN_DefGraphicsScaled, Filename.c_str())) continue;
 			// get name
@@ -261,8 +261,8 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 			GrpName = Filename.c_str() + iWildcardPos;
 			RemoveExtension(&GrpName);
 			// remove trailing number for scaled graphics
-			int32_t extpos; int scale;
-			if ((extpos = SCharLastPos('.', GrpName.c_str())) > -1)
+			size_t extpos; int scale;
+			if ((extpos = GrpName.rfind('.')) != std::string::npos)
 				if (sscanf(GrpName.c_str()+extpos+1, "%d", &scale) == 1)
 					GrpName.resize(extpos);
 			// clip to max length
@@ -409,8 +409,8 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 
 C4AdditionalDefGraphics::C4AdditionalDefGraphics(C4Def *pOwnDef, const char *szName) : C4DefGraphics(pOwnDef)
 {
-	// store name
-	SCopy(szName, Name, C4MaxName);
+	// store name (the caller cuts it to C4MaxName characters)
+	Name = szName;
 }
 
 // ---------------------------------------------------------------------------
@@ -424,7 +424,7 @@ C4DefGraphicsPtrBackupEntry::C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceG
 	pDef = pSourceGraphics->pDef;
 	// assign name
 	const char *szName = pGraphicsPtr->GetName();
-	if (szName) SCopy(szName, Name, C4MaxName); else *Name=0;
+	Name = szName ? szName : "";
 
 	// assign mesh update
 	if(pSourceGraphics->Type == C4DefGraphics::TYPE_Mesh)
@@ -460,14 +460,14 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 							assert(&pObj->pMeshInstance->GetMesh() == &pMeshUpdate->GetOldMesh()); // mesh instance of correct type even
 
 							// Get new mesh from reloaded graphics
-							C4DefGraphics *pGrp = pDef->Graphics.Get(Name);
+							C4DefGraphics *pGrp = pDef->Graphics.Get(Name.c_str());
 							if(pGrp && pGrp->Type == C4DefGraphics::TYPE_Mesh)
 								pMeshUpdate->Update(pObj->pMeshInstance, *pGrp->Mesh);
 						}
 
 						// try to set new graphics
-						if (!pObj->SetGraphics(Name, pDef))
-							if (!pObj->SetGraphics(Name, pObj->Def))
+						if (!pObj->SetGraphics(Name.c_str(), pDef))
+							if (!pObj->SetGraphics(Name.c_str(), pObj->Def))
 							{
 								// shouldn't happen
 								pObj->AssignRemoval(); pObj->pGraphics=nullptr;
@@ -577,7 +577,7 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 	   instance->GetAttachParent() &&
 	   instance->GetAttachParent()->OwnChild)
 	{
-		C4DefGraphics *pGrp = pDef->Graphics.Get(Name); // null for failed def. reload
+		C4DefGraphics *pGrp = pDef->Graphics.Get(Name.c_str()); // null for failed def. reload
 		if(pGrp && pGrp->Type == C4DefGraphics::TYPE_Mesh)
 		{
 			pMeshUpdate->Update(instance, *pGrp->Mesh); // might detach from parent
@@ -733,7 +733,7 @@ void C4GraphicsOverlay::UpdateFacet()
 		fctBlit.Default();
 
 		// Ensure there is actually an action set
-		if (!Action[0])
+		if (Action.empty())
 			return;
 
 		C4Value v;
@@ -742,7 +742,7 @@ void C4GraphicsOverlay::UpdateFacet()
 		if (!actmap)
 			return;
 
-		actmap->GetPropertyByS(::Strings.RegString(Action), &v);
+		actmap->GetPropertyByS(::Strings.RegString(Action.c_str()), &v);
 		C4PropList *action = v.getPropList();
 		if (!action)
 			return;
@@ -797,7 +797,9 @@ void C4GraphicsOverlay::Set(Mode aMode, C4DefGraphics *pGfx, const char *szActio
 	// set values
 	eMode = aMode;
 	pSourceGfx = pGfx;
-	if (szAction) SCopy(szAction, Action, C4MaxName); else *Action=0;
+	// Cut to C4MaxName characters, as it has always been: this is part of the
+	// simulation
+	Action = szAction ? std::string(szAction).substr(0, C4MaxName) : std::string();
 	dwBlitMode = dwBMode;
 	OverlayObj = pOvrlObj;
 	// (keep transform)
@@ -845,7 +847,9 @@ void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp)
 	// read mode
 	pComp->Value(mkIntAdapt(eMode)); pComp->Separator();
 	// read action (identifier)
-	pComp->Value(mkStringAdaptMIE(Action)); pComp->Separator();
+	pComp->Value(mkParAdapt(Action, StdCompiler::RCT_IdtfAllowEmpty));
+	if (pComp->isDeserializer() && Action.size() > C4MaxName) Action.resize(C4MaxName);
+	pComp->Separator();
 	// read blit mode
 	pComp->Value(dwBlitMode); pComp->Separator();
 	// read phase
@@ -1103,7 +1107,7 @@ bool C4GraphicsOverlay::operator == (const C4GraphicsOverlay &rCmp) const
 	// ignoring phase, because different animation state may be concatenated in graphics display
 	return (eMode == rCmp.eMode)
 	       && (pSourceGfx == rCmp.pSourceGfx)
-	       && SEqual(Action, rCmp.Action)
+	       && Action == rCmp.Action
 	       && (dwBlitMode == rCmp.dwBlitMode)
 	       && (dwClrModulation == rCmp.dwClrModulation)
 	       && (Transform == rCmp.Transform)

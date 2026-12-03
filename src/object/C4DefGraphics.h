@@ -91,11 +91,11 @@ public:
 class C4AdditionalDefGraphics : public C4DefGraphics
 {
 protected:
-	char Name[C4MaxName+1];   // graphics name
+	std::string Name;   // graphics name (at most C4MaxName characters)
 
 public:
 	C4AdditionalDefGraphics(C4Def *pOwnDef, const char *szName);  // ctor
-	const char *GetName() override { return Name; }
+	const char *GetName() override { return Name.c_str(); }
 };
 
 // backup class holding dead graphics pointers and names
@@ -104,7 +104,7 @@ class C4DefGraphicsPtrBackupEntry
 protected:
 	C4DefGraphics *pGraphicsPtr; // dead graphics ptr
 	C4Def *pDef;                 // definition of dead graphics
-	char Name[C4MaxName+1];        // name of graphics
+	std::string Name;              // name of graphics
 	StdMeshUpdate* pMeshUpdate;    // Dead mesh
 
 public:
@@ -182,7 +182,7 @@ protected:
 	Mode eMode{MODE_None};                // overlay mode
 
 	C4DefGraphics *pSourceGfx{nullptr}; // source graphics - used for savegame saving and comparisons in ReloadDef
-	char Action[C4MaxName+1];  // action used as overlay in source gfx
+	std::string Action;  // action used as overlay in source gfx (at most C4MaxName characters)
 	C4TargetFacet fctBlit; // current blit data for bitmap graphics
 	StdMeshInstance* pMeshInstance{nullptr}; // NoSave // - current blit data for mesh graphics 
 	uint32_t dwBlitMode{0};          // extra parameters for additive blits, etc.
@@ -201,7 +201,7 @@ protected:
 
 public:
 	C4GraphicsOverlay() : fctBlit(),
-			OverlayObj(nullptr), Transform(+1) { *Action=0; } // std ctor
+			OverlayObj(nullptr), Transform(+1) { } // std ctor
 	~C4GraphicsOverlay(); // dtor
 
 	void CompileFunc(StdCompiler *pComp);
