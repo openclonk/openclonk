@@ -604,8 +604,8 @@ bool C4TeamList::Load(C4Group &hGroup, class C4Scenario *pInitDefault, class C4L
 	// clear previous
 	Clear();
 	// load file contents
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(C4CFN_Teams, &Buf))
+	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_Teams);
+	if (!Buf)
 	{
 		// no teams: Try default init
 		if (!pInitDefault) return false;
@@ -630,9 +630,9 @@ bool C4TeamList::Load(C4Group &hGroup, class C4Scenario *pInitDefault, class C4L
 	else
 	{
 		// team definition file may be localized
-		if (pLang) pLang->ReplaceStrings(Buf);
+		if (pLang) pLang->ReplaceStrings(*Buf);
 		// compile
-		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "Teams"), Buf, C4CFN_Teams)) return false;
+		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "Teams"), *Buf, C4CFN_Teams)) return false;
 	}
 	// post-initialization: Generate default team colors
 	int32_t iTeam=0; C4Team *pTeam;
@@ -648,7 +648,7 @@ bool C4TeamList::Save(C4Group &hGroup)
 	// decompile
 	try
 	{
-		StdStrBuf Buf = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*this, "Teams"));
+		std::string Buf = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*this, "Teams"));
 		// save it
 		hGroup.Add(C4CFN_Teams, Buf, false, true);
 	}

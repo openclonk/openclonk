@@ -728,15 +728,6 @@ bool C4ConfigNetwork::GetLeagueLoginData(const char *server_name, const char *pl
 	return false;
 }
 
-bool C4ConfigNetwork::GetLeagueLoginData(const char *server_name, const char *player_name, StdStrBuf *account, StdStrBuf *login_token) const
-{
-	std::string account_text, login_token_text;
-	if (!GetLeagueLoginData(server_name, player_name, &account_text, &login_token_text)) return false;
-	account->Copy(account_text.c_str());
-	login_token->Copy(login_token_text.c_str());
-	return true;
-}
-
 void C4ConfigControls::ResetKeys()
 {
 	UserSets.Clear();
@@ -783,15 +774,6 @@ void C4Config::ForceRelativePath(std::string *filename)
 			*filename = std::string(GetC4Filename(filename->c_str()));
 		}
 	}
-}
-
-void C4Config::ForceRelativePath(StdStrBuf *filename)
-{
-	assert(filename);
-	if (!filename->getData()) return;
-	std::string text(filename->getData());
-	ForceRelativePath(&text);
-	filename->Copy(text.c_str());
 }
 
 void C4ConfigGeneral::DefaultLanguage()

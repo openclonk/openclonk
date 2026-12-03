@@ -303,8 +303,8 @@ bool C4Shader::LoadSlices(ShaderSliceList& slices, C4GroupSet *pGroups, const ch
 	C4Group *pGroup = pGroups->FindEntry(szFile);
 	if(!pGroup) return false;
 	// Load it, save the path for later reloading
-	StdStrBuf Shader;
-	if(!pGroup->LoadEntryString(szFile, &Shader))
+	std::optional<std::string> Shader = pGroup->LoadEntryString(szFile);
+	if (!Shader)
 		return false;
 	// If it physically exists, save back creation time so we
 	// can automatically reload it if it changes
@@ -314,7 +314,7 @@ bool C4Shader::LoadSlices(ShaderSliceList& slices, C4GroupSet *pGroups, const ch
 		iSourceTime = FileTime(Source.c_str());
 	// Load
 	std::string What = FormatString("file %s", Config.AtRelativePath(Source.c_str()));
-	AddSlices(slices, What.c_str(), Shader.getData(), Source.c_str(), iSourceTime);
+	AddSlices(slices, What.c_str(), Shader->c_str(), Source.c_str(), iSourceTime);
 	return true;
 }
 
@@ -493,11 +493,11 @@ bool C4Shader::Refresh()
 	// Process file reloading.
 	for (auto& Source : sourcesToUpdate)
 	{
-		StdStrBuf ParentPath; C4Group Group;
-		StdStrBuf Shader;
-		GetParentPath(Source.c_str(),&ParentPath);
-		if(!Group.Open(ParentPath.getData()) ||
-		   !Group.LoadEntryString(GetFilename(Source.c_str()),&Shader) ||
+		C4Group Group;
+		std::optional<std::string> ParentPath = GetParentPath(Source.c_str());
+		std::optional<std::string> Shader;
+		if(!ParentPath || !Group.Open(ParentPath->c_str()) ||
+		   !(Shader = Group.LoadEntryString(GetFilename(Source.c_str()))) ||
 		   !Group.Close())
 		{
 			ShaderLogF("  gl: Failed to refresh %s shader from %s!", Name.c_str(), Source.c_str());
@@ -507,7 +507,7 @@ bool C4Shader::Refresh()
 		// Load slices
 		int iSourceTime = FileTime(Source.c_str());
 		std::string WhatSrc = FormatString("file %s", Config.AtRelativePath(Source.c_str()));
-		AddFragmentSlices(WhatSrc.c_str(), Shader.getData(), Source.c_str(), iSourceTime);
+		AddFragmentSlices(WhatSrc.c_str(), Shader->c_str(), Source.c_str(), iSourceTime);
 	}
 	
 	// Process new script slices.

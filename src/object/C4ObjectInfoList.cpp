@@ -58,7 +58,7 @@ int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 {
 	C4ObjectInfo *ninf;
 	int32_t infn = 0;
-	StdStrBuf entryname;
+	std::string entryname;
 
 	// Search all oci files
 	hGroup.ResetSearch();
@@ -66,7 +66,7 @@ int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 	{
 		if ((ninf = new C4ObjectInfo))
 		{
-			if (ninf->Load(hGroup,entryname.getData()))
+			if (ninf->Load(hGroup,entryname.c_str()))
 			{
 				Add(ninf);
 				infn++;
@@ -83,7 +83,7 @@ int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 	while (hGroup.FindNextEntry("*", &entryname))
 	{
 		C4Group ItemGroup;
-		if (ItemGroup.OpenAsChild(&hGroup, entryname.getData()))
+		if (ItemGroup.OpenAsChild(&hGroup, entryname.c_str()))
 		{
 			Load(ItemGroup);
 		}

@@ -234,10 +234,9 @@ void StdMeshSkeletonLoader::RemoveSkeletonsInGroup(const char* groupname)
 		std::string group(groupname);
 		ToLowerCase(group);
 
-		StdStrBuf skeletongroup;
-		GetParentPath(skeletonpath.c_str(), &skeletongroup);
-		
-		if (skeletongroup == group)
+		std::optional<std::string> skeletongroup = GetParentPath(skeletonpath.c_str());
+
+		if (skeletongroup.value_or("") == group)
 		{
 			// DebugLogF("Found skeleton in group: %s", it->first.c_str());
 

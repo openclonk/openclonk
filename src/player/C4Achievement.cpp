@@ -23,21 +23,21 @@
 bool C4AchievementGraphics::Init(C4Group &File)
 {
 	// Load all graphics matching achievement filename and register them to map
-	StdStrBuf FileName;
+	std::string FileName;
 	File.ResetSearch();
 	while (File.FindNextEntry(C4CFN_Achievements, &FileName))
 	{
 		C4FacetSurface *new_fct = new C4FacetSurface();
-		if (!new_fct->Load(File, FileName.getData(), C4FCT_Height, C4FCT_Full, false, 0))
+		if (!new_fct->Load(File, FileName.c_str(), C4FCT_Height, C4FCT_Full, false, 0))
 		{
 			delete new_fct;
-			LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName.getData(), LoadResStr("IDS_ERR_NOFILE"));
+			LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName.c_str(), LoadResStr("IDS_ERR_NOFILE"));
 			return false;
 		}
 		// Register under filename excluding the leading "Achv" part. Delete any existing file with same name.
 		RemoveExtension(&FileName);
 		int32_t id_offset = SCharPos('*', C4CFN_Achievements); assert(id_offset>=0);
-		std::string sFileName(FileName.getData() + id_offset);
+		std::string sFileName(FileName.c_str() + id_offset);
 		auto i = Graphics.find(sFileName);
 		if (i != Graphics.end()) delete i->second;
 		Graphics[sFileName] = new_fct;

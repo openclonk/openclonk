@@ -216,14 +216,6 @@ std::optional<std::string> GetParentPath(const char *filename)
 	return path;
 }
 
-bool GetParentPath(const char *szFilename, StdStrBuf *outBuf)
-{
-	std::optional<std::string> path = GetParentPath(szFilename);
-	if (!path) return false;
-	outBuf->Copy(path->c_str());
-	return true;
-}
-
 const char *GetRelativePathS(const char *strPath, const char *strRelativeTo)
 {
 	// Specified path is relative to base path
@@ -332,38 +324,6 @@ void MakeTempFilename(std::string *filename)
 	while (FileExists(filename->c_str()) && (cnum<999));
 }
 
-// Transitional overloads for callers that still use StdStrBuf
-
-template<typename F> static void ModifyStdStrBuf(StdStrBuf *buf, F f)
-{
-	std::string text(buf->getData() ? buf->getData() : "");
-	f(&text);
-	buf->Copy(text.c_str());
-}
-
-void DefaultExtension(StdStrBuf *sFilename, const char *szExtension)
-{
-	assert(sFilename);
-	ModifyStdStrBuf(sFilename, [szExtension](std::string *s) { DefaultExtension(s, szExtension); });
-}
-
-void EnforceExtension(StdStrBuf *sFilename, const char *szExtension)
-{
-	assert(sFilename);
-	ModifyStdStrBuf(sFilename, [szExtension](std::string *s) { EnforceExtension(s, szExtension); });
-}
-
-void RemoveExtension(StdStrBuf *psFileName)
-{
-	if (psFileName && *psFileName)
-		ModifyStdStrBuf(psFileName, [](std::string *s) { RemoveExtension(s); });
-}
-
-void MakeTempFilename(StdStrBuf *sFilename)
-{
-	assert(sFilename);
-	ModifyStdStrBuf(sFilename, [](std::string *s) { MakeTempFilename(s); });
-}
 
 bool WildcardListMatch(const char *szWildcardList, const char *szString)
 {

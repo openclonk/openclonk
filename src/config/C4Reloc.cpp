@@ -190,10 +190,3 @@ std::optional<std::string> C4Reloc::LocateItem(const char* filename) const
 	return std::nullopt;
 }
 
-bool C4Reloc::LocateItem(const char* filename, StdStrBuf& str) const
-{
-	std::optional<std::string> path = LocateItem(filename);
-	if (!path) return false;
-	str.Copy(path->c_str());
-	return true;
-}

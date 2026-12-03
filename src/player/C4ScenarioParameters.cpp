@@ -77,10 +77,10 @@ const C4ScenarioParameterDef *C4ScenarioParameterDefs::GetParameterDefByIndex(si
 bool C4ScenarioParameterDefs::Load(C4Group &hGroup, C4LangStringTable *pLang)
 {
 	// Load buffer, localize and parse
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(C4CFN_ScenarioParameterDefs,&Buf)) return false;
-	if (pLang) pLang->ReplaceStrings(Buf);
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Buf, C4CFN_ScenarioParameterDefs))
+	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_ScenarioParameterDefs);
+	if (!Buf) return false;
+	if (pLang) pLang->ReplaceStrings(*Buf);
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, *Buf, C4CFN_ScenarioParameterDefs))
 		{ return false; }
 	return true;
 }

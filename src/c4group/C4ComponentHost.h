@@ -35,7 +35,6 @@ public:
 	bool Load(C4Group &hGroup, const char *szFilename, const char *szLanguage=nullptr);
 	bool Load(C4GroupSet &hGroupSet, const char *szFilename, const char *szLanguage=nullptr);
 	std::optional<std::string> GetLanguageString(const char *szLanguage) const;
-	bool GetLanguageString(const char *szLanguage, StdStrBuf &rTarget); // transitional
 protected:
 	// The component host's Data has changed. This callback can be used by
 	// derived classes to reload internal structures.

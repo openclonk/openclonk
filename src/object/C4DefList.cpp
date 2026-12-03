@@ -76,7 +76,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 {
 	int32_t iResult=0;
 	C4Def *nDef = nullptr;
-	StdStrBuf szEntryname;
+	std::string szEntryname;
 	C4Group hChild;
 	bool fPrimaryDef=false;
 	bool fThisSearchMessage=false;
@@ -115,13 +115,12 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	if (!nDef)
 	{
 		C4ComponentHost title_file;
-		StdStrBuf title;
 		C4Language::LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx);
-		if (title_file.GetLanguageString(Config.General.LanguageEx, title))
+		if (std::optional<std::string> title = title_file.GetLanguageString(Config.General.LanguageEx))
 		{
 			std::string group_path = hGroup.GetFullName();
 			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);
-			localized_group_folder_names[group_path] = title;
+			localized_group_folder_names[group_path] = std::move(*title);
 		}
 	}
 
@@ -129,7 +128,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	int i = 0;
 	hGroup.ResetSearch();
 	while (hGroup.FindNextEntry(C4CFN_DefFiles,&szEntryname))
-		if (hChild.OpenAsChild(&hGroup,szEntryname.getData()))
+		if (hChild.OpenAsChild(&hGroup,szEntryname.c_str()))
 		{
 			// Hack: Assume that there are sixteen sub definitions to avoid unnecessary I/O
 			int iSubMinProgress = std::min(iMaxProgress, iMinProgress + ((iMaxProgress - iMinProgress) * i) / 16);

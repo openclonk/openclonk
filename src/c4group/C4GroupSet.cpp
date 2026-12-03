@@ -231,16 +231,6 @@ std::optional<std::string> C4GroupSet::LoadEntryString(const char *szEntryName)
 	return std::nullopt;
 }
 
-bool C4GroupSet::LoadEntryString(const char *szEntryName, StdStrBuf * rBuf)
-{
-	// Load the entry from the first group that has it
-	C4Group *pGroup;
-	if ((pGroup = FindEntry(szEntryName)))
-		return pGroup->LoadEntryString(szEntryName, rBuf);
-	// Didn't find it
-	return false;
-}
-
 bool C4GroupSet::CloseFolders()
 {
 	// close everything that has folder-priority

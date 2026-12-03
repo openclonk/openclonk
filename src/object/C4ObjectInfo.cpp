@@ -106,9 +106,7 @@ bool C4ObjectInfo::Save(C4Group &hGroup, bool fStoreTiny, C4DefList *pDefs)
 			while (hGroup.FindEntry(Filename.c_str()))
 			{
 				// If a crew info of that name exists already, rename!
-				StdStrBuf without_extension(Filename);
-				RemoveExtension(&without_extension);
-				Filename = without_extension;
+				RemoveExtension(&Filename);
 				int32_t iFinNum = GetTrailingNumber(Filename.c_str());
 				size_t iLen = Filename.size();
 				while (iLen && Inside(Filename[iLen-1], '0', '9'))
@@ -117,9 +115,7 @@ bool C4ObjectInfo::Save(C4Group &hGroup, bool fStoreTiny, C4DefList *pDefs)
 				}
 				Filename.resize(iLen);
 				Filename += FormatString("%d", iFinNum+1);
-				StdStrBuf with_extension(Filename);
-				EnforceExtension(&with_extension, "oci"); // TODO: File extension again
-				Filename = with_extension;
+				EnforceExtension(&Filename, "oci"); // TODO: File extension again
 			}
 		}
 		else

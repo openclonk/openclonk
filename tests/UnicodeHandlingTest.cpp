@@ -191,6 +191,7 @@ TEST(UnicodeHandlingTest, RejectsInvalidMultiByteUtf8)
 #include "lib/StdBuf.h"
 
 #ifdef _WIN32
+#include "platform/C4windowswrapper.h"
 TEST(UnicodeHandlingTest, WideStringConversion)
 {
 	const wchar_t *wide_strings[] = {
@@ -199,8 +200,8 @@ TEST(UnicodeHandlingTest, WideStringConversion)
 	};
 	for (const auto wide_string : wide_strings)
 	{
-		StdStrBuf wide_string_buf(wide_string);
-		EXPECT_STREQ(wide_string, wide_string_buf.GetWideChar()) << "Conversion wchar_t*=>StdStrBuf=>wchar_t* isn't lossless";
+		std::string utf8 = WStrToString(const_cast<wchar_t *>(wide_string));
+		EXPECT_STREQ(wide_string, GetWideChar(utf8.c_str())) << "Conversion wchar_t*=>UTF-8=>wchar_t* isn't lossless";
 	}
 }
 #endif
@@ -217,10 +218,10 @@ TEST(UnicodeHandlingTest, RegistryAccess)
 	const char *key = "SOFTWARE\\OpenClonk Project\\OpenClonk\\Testing";
 	for (const auto wide_string : wide_strings)
 	{
-		ASSERT_TRUE(SetRegistryString(key, "WideCharTest", StdStrBuf(wide_string).getData()));
-		StdCopyStrBuf buffer;
-		ASSERT_TRUE(!(buffer = GetRegistryString(key, "WideCharTest")).isNull());
-		EXPECT_STREQ(wide_string, StdStrBuf(buffer).GetWideChar()) << "Registry read-back returned wrong value";
+		ASSERT_TRUE(SetRegistryString(key, "WideCharTest", WStrToString(const_cast<wchar_t *>(wide_string)).c_str()));
+		std::optional<std::string> buffer = GetRegistryString(key, "WideCharTest");
+		ASSERT_TRUE(buffer.has_value());
+		EXPECT_STREQ(wide_string, GetWideChar(buffer->c_str())) << "Registry read-back returned wrong value";
 	}
 }
 #endif

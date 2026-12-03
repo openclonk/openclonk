@@ -13,9 +13,8 @@
  * for the above references.
  */
 
-// std::string must serialize exactly like StdStrBuf did, so that savegames,
-// configuration files and network packets stay compatible while fields move
-// from StdStrBuf to std::string.
+// Strings must keep serializing exactly as they did when they were StdStrBuf,
+// so that savegames, configuration files and network packets stay compatible.
 
 #include <C4Include.h>
 #include "lib/StdAdaptors.h"
@@ -25,11 +24,6 @@
 
 namespace
 {
-	struct StdStrBufHolder
-	{
-		StdCopyStrBuf Text;
-		void CompileFunc(StdCompiler *comp) { comp->Value(mkNamingAdapt(Text, "Text", "")); }
-	};
 	struct StringHolder
 	{
 		std::string Text;
@@ -42,64 +36,44 @@ namespace
 	};
 }
 
-TEST(StringSerializationTest, BinaryRoundTrip)
+TEST(StringSerializationTest, BinaryFormat)
 {
-	std::string written = "hello world", read = "old";
+	// A string is written with its terminator
+	std::string written = "some text";
 	StdBuf buf = DecompileToBuf<StdCompilerBinWrite>(written);
-	EXPECT_EQ(written.size() + 1, buf.getSize());
+	ASSERT_EQ(written.size() + 1, buf.getSize());
+	EXPECT_EQ(0, std::memcmp("some text", buf.getData(), buf.getSize()));
+
+	// and read back without it
+	std::string read = "old";
 	CompileFromBuf<StdCompilerBinRead>(read, buf);
 	EXPECT_EQ(written, read);
-	EXPECT_EQ(written.size(), read.size()); // no terminator inside the string
+	EXPECT_EQ(written.size(), read.size());
 }
 
-TEST(StringSerializationTest, BinaryMatchesStdStrBuf)
+TEST(StringSerializationTest, IniFormat)
 {
-	StdCopyStrBuf old_text("some text");
-	std::string new_text = "some text";
-	StdBuf old_buf = DecompileToBuf<StdCompilerBinWrite>(old_text);
-	StdBuf new_buf = DecompileToBuf<StdCompilerBinWrite>(new_text);
-	ASSERT_EQ(old_buf.getSize(), new_buf.getSize());
-	EXPECT_EQ(0, std::memcmp(old_buf.getData(), new_buf.getData(), old_buf.getSize()));
-
-	std::string read;
-	CompileFromBuf<StdCompilerBinRead>(read, old_buf);
-	EXPECT_EQ("some text", read);
-}
-
-TEST(StringSerializationTest, IniMatchesStdStrBuf)
-{
-	StdStrBufHolder old_holder; old_holder.Text = "quoted \"text\" with \\ backslash";
-	StringHolder new_holder; new_holder.Text = "quoted \"text\" with \\ backslash";
-	StdStrBuf old_ini = DecompileToBuf<StdCompilerINIWrite>(old_holder);
-	StdStrBuf new_ini = DecompileToBuf<StdCompilerINIWrite>(new_holder);
-	EXPECT_STREQ(old_ini.getData(), new_ini.getData());
+	StringHolder written; written.Text = "quoted \"text\" with \\ backslash";
+	std::string ini = DecompileToBuf<StdCompilerINIWrite>(written);
+	EXPECT_EQ("Text=\"quoted \\\"text\\\" with \\\\ backslash\"\n", ini);
 
 	StringHolder read;
-	CompileFromBuf<StdCompilerINIRead>(read, old_ini);
-	EXPECT_EQ(new_holder.Text, read.Text);
+	CompileFromBuf<StdCompilerINIRead>(read, ini);
+	EXPECT_EQ(written.Text, read.Text);
 }
 
 TEST(StringSerializationTest, IniRawParameter)
 {
 	RawStringHolder written; written.Text = "a;b c";
-	StdStrBuf ini = DecompileToBuf<StdCompilerINIWrite>(written);
+	std::string ini = DecompileToBuf<StdCompilerINIWrite>(written);
+	EXPECT_EQ("Text=a;b c\n", ini);
 	RawStringHolder read;
 	CompileFromBuf<StdCompilerINIRead>(read, ini);
 	EXPECT_EQ(written.Text, read.Text);
 }
 
-TEST(StringSerializationTest, StdStrBufInterop)
+TEST(StringSerializationTest, IniDefaultIsOmitted)
 {
-	StdStrBuf null_buf;
-	EXPECT_EQ(std::string_view(), std::string_view(null_buf));
-	EXPECT_EQ(std::string(), std::string(null_buf));
-
-	StdCopyStrBuf buf("text");
-	std::string_view view = buf;
-	EXPECT_EQ("text", view);
-	std::string copy = buf;
-	EXPECT_EQ("text", copy);
-
-	StdStrBuf from_string = std::string("other");
-	EXPECT_STREQ("other", from_string.getData());
+	StringHolder written;
+	EXPECT_EQ("", DecompileToBuf<StdCompilerINIWrite>(written));
 }

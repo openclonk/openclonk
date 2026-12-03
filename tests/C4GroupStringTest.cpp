@@ -45,13 +45,6 @@ TEST(C4GroupStringTest, Extensions)
 	EXPECT_EQ("Test", name);
 	EnforceExtension(&name, "c");
 	EXPECT_EQ("Test.c", name);
-
-	StdStrBuf buf;
-	buf.Copy("Old.txt");
-	EnforceExtension(&buf, "png");
-	EXPECT_STREQ("Old.png", buf.getData());
-	RemoveExtension(&buf);
-	EXPECT_STREQ("Old", buf.getData());
 }
 
 namespace
@@ -81,9 +74,4 @@ TEST(C4GroupStringTest, ReplaceStrings)
 	std::string text = "$Name$$Name$";
 	table.ReplaceStrings(text);
 	EXPECT_EQ("ClonkClonk", text);
-
-	StdStrBuf buf;
-	buf.Copy("<$Name$>");
-	table.ReplaceStrings(buf);
-	EXPECT_STREQ("<Clonk>", buf.getData());
 }

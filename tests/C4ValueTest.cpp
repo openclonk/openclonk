@@ -35,11 +35,6 @@ TEST(C4ValueTest, SanityTests)
 	EXPECT_FALSE(C4Value(false));
 }
 
-static void PrintTo(const StdStrBuf &v, std::ostream *stream)
-{
-	*stream << testing::PrintToString(v.getData());
-}
-
 TEST(C4ValueTest, ToJSON)
 {
 	// can't use raw strings that contains \" because MSVC 2015's preprocessor fails on those

@@ -37,7 +37,7 @@ void ResetFatalError();               // clear any fatal error message
 const char *GetFatalError();          // return message that was set as fatal error, if any
 
 size_t GetLogPos(); // get current log position;
-bool GetLogSection(size_t iStart, size_t iLength, StdStrBuf &rsOut); // re-read log data from file
+std::optional<std::string> GetLogSection(size_t iStart, size_t iLength); // re-read log data from file
 
 // Used to print a backtrace after a crash
 int GetLogFD();

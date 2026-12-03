@@ -176,7 +176,6 @@ public:
 	void CheckPortsForCollisions();
 	void SetLeagueLoginData(const char *server_name, const char *player_name, const char *account, const char *login_token);
 	bool GetLeagueLoginData(const char *server_name, const char *player_name, std::string *account, std::string *login_token) const;
-	bool GetLeagueLoginData(const char *server_name, const char *player_name, StdStrBuf *account, StdStrBuf *login_token) const; // transitional
 };
 
 class C4ConfigStartup
@@ -285,7 +284,6 @@ public:
 	const char *AtRelativePath(const char *filename); // Returns ASDRP or AUDRP depending on location
 	const char *GetRegistrationData(const char* field) { return ""; }
 	void ForceRelativePath(std::string *filename); // try AtRelativePath; force GetC4Filename if not possible
-	void ForceRelativePath(StdStrBuf *filename); // transitional
 	void CompileFunc(StdCompiler *compiler);
 	bool IsCorrupted() { return (General.ConfigResetSafety != C4ConfigGeneral::ConfigResetSafetyVal) || !Graphics.ResX; }
 	bool RemoveModule(const char *path, char *modules);

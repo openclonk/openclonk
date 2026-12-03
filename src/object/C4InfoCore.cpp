@@ -88,13 +88,12 @@ DWORD C4PlayerInfoCore::GetPrefColorValue(int32_t iPrefColor)
 bool C4PlayerInfoCore::Load(C4Group &hGroup)
 {
 	// New version
-	StdStrBuf Source;
-	if (hGroup.LoadEntryString(C4CFN_PlayerInfoCore, &Source))
+	if (std::optional<std::string> Source = hGroup.LoadEntryString(C4CFN_PlayerInfoCore))
 	{
 		// Compile
 		std::string GrpName = hGroup.GetFullName();
 		GrpName += DirSep C4CFN_PlayerInfoCore;
-		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Source, GrpName.c_str()))
+		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, *Source, GrpName.c_str()))
 		{
 			return false;
 		}
@@ -336,9 +335,8 @@ bool C4ObjectInfoCore::GetNextRankInfo(C4RankSystem &rDefaultRanks, int32_t *piN
 
 bool C4ObjectInfoCore::Load(C4Group &hGroup)
 {
-	StdStrBuf Source;
-	return hGroup.LoadEntryString(C4CFN_ObjectInfoCore, &Source) &&
-	       Compile(Source.getData());
+	std::optional<std::string> Source = hGroup.LoadEntryString(C4CFN_ObjectInfoCore);
+	return Source && Compile(Source->c_str());
 }
 
 bool C4ObjectInfoCore::Save(C4Group &hGroup, C4DefList *pDefs)
@@ -391,7 +389,7 @@ bool C4ObjectInfoCore::Compile(const char *szSource)
 {
 	bool ret = CompileFromBuf_LogWarn<StdCompilerINIRead>(
 	             mkNamingAdapt(*this, "ObjectInfo"),
-	             StdStrBuf(szSource),
+	             szSource ? szSource : "",
 	             "ObjectInfo");
 	// DeathMessages are not allowed to stay forever
 	if ('@' == DeathMessage[0])

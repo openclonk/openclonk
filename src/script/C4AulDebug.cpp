@@ -154,7 +154,7 @@ bool C4AulDebug::SetAllowed(const char *szHost)
 	// No host?
 	if (!szHost || !*szHost) return true;
 	// Resolve the address
-	AllowedAddr.SetAddress(StdStrBuf(szHost));
+	AllowedAddr.SetAddress(szHost ? szHost : "");
 	return !AllowedAddr.IsNull();
 }
 
@@ -445,9 +445,8 @@ const char* C4AulDebug::RelativePath(const std::string &path)
 	if (p != result)
 		return result;
 	// try path relative to scenario container
-	StdStrBuf scenarioContainerPath;
-	GetParentPath(::Game.ScenarioFile.GetName(), &scenarioContainerPath);
-	return GetRelativePathS(p, scenarioContainerPath.getData());
+	std::string scenarioContainerPath = GetParentPath(::Game.ScenarioFile.GetName()).value_or(std::string());
+	return GetRelativePathS(p, scenarioContainerPath.c_str());
 }
 
 void C4AulDebug::ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos)

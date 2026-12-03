@@ -655,13 +655,13 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 	{
 		SetTitle(FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName).c_str());
 		// crew mode: Insert complete crew of player (2do: sort)
-		bool fSucc; StdStrBuf sFn;
+		bool fSucc; std::string sFn;
 		for (fSucc=CurrPlayer.Grp.FindEntry(C4CFN_ObjectInfoFiles, &sFn); fSucc; fSucc=CurrPlayer.Grp.FindNextEntry(C4CFN_ObjectInfoFiles, &sFn, nullptr, true))
 		{
 			CrewListItem *pCrewItem = new CrewListItem(this, pPlrListBox, CurrPlayer.Core.PrefColorDw);
 			try
 			{
-				pCrewItem->Load(CurrPlayer.Grp, std::string(sFn));
+				pCrewItem->Load(CurrPlayer.Grp, sFn);
 			}
 			catch (ListItem::LoadError & e)
 			{
@@ -1647,10 +1647,9 @@ void C4StartupPlrPropertiesDlg::SetNewPicture(const char *szFromFilename)
 		// else set new bigicon by loading and scaling if necessary.
 		C4Surface sfcNewPic;
 		C4Group SrcGrp;
-		StdStrBuf sParentPath;
-		GetParentPath(szFromFilename, &sParentPath);
+		std::optional<std::string> sParentPath = GetParentPath(szFromFilename);
 		bool fSucc = false;
-		if (SrcGrp.Open(sParentPath.getData()))
+		if (sParentPath && SrcGrp.Open(sParentPath->c_str()))
 		{
 			if (sfcNewPic.Load(SrcGrp, GetFilename(szFromFilename), false, false, 0))
 			{

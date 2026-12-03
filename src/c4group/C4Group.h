@@ -163,8 +163,6 @@ public:
 	bool Add(const char *entry_name, StdBuf &buffer, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
 	// Adds a copy of text (hold_buffer doesn't matter)
 	bool Add(const char *entry_name, std::string_view text, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
-	// Transitional overload for callers that still use StdStrBuf
-	bool Add(const char *entry_name, StdStrBuf &buffer, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
 	bool Merge(const char *folders);
 	bool Move(const char *filename, const char *entry_name);
 	bool Extract(const char *files, const char *destination = nullptr, const char *exclude = nullptr);
@@ -191,9 +189,6 @@ public:
 	// Contents of the entry, or nothing if it is missing, empty or unreadable
 	std::optional<std::string> LoadEntryString(const char *entry_name);
 	std::optional<std::string> LoadEntryString(const std::string &name) { return LoadEntryString(name.c_str()); }
-	// Transitional overloads for callers that still use StdStrBuf
-	bool LoadEntryString(const char *entry_name, StdStrBuf * buffer);
-	bool LoadEntryString(const std::string &name, StdStrBuf * buffer) { return LoadEntryString(name.c_str(), buffer); }
 	bool FindEntry(const char *wildcard,
 	               std::string *filename = nullptr,
 	               size_t *size = nullptr);
@@ -223,22 +218,6 @@ public:
 			SCopy(name.c_str(),filename);
 		}
 		return found_entry;
-	}
-	// Transitional overloads for callers that still use StdStrBuf. (Templates,
-	// so that a nullptr filename picks the std::string overload.)
-	template<typename = void> bool FindEntry(const char *wildcard, StdStrBuf *filename, size_t *size = nullptr)
-	{
-		std::string name;
-		if (!FindEntry(wildcard, &name, size)) return false;
-		if (filename) filename->Copy(name.c_str());
-		return true;
-	}
-	template<typename = void> bool FindNextEntry(const char *wildcard, StdStrBuf *filename, size_t *size = nullptr, bool start_at_filename = false)
-	{
-		std::string name(filename && filename->getData() ? filename->getData() : "");
-		if (!FindNextEntry(wildcard, &name, size, start_at_filename)) return false;
-		if (filename) filename->Copy(name.c_str());
-		return true;
 	}
 	bool Read(void *buffer, size_t size) override;
 	bool Advance(int offset) override;

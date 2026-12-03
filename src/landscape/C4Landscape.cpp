@@ -1705,22 +1705,21 @@ bool C4Landscape::Save(C4Group &hGroup) const
 bool C4Landscape::P::SaveInternal(const C4Landscape *d, C4Group &hGroup) const
 {
 	// Save landscape surface
-	StdStrBuf szTempLandscape;
-	szTempLandscape.Copy(Config.AtTempPath(C4CFN_TempLandscape));
+	std::string szTempLandscape = Config.AtTempPath(C4CFN_TempLandscape);
 	MakeTempFilename(&szTempLandscape);
-	if (!Surface8->Save(szTempLandscape.getData()))
+	if (!Surface8->Save(szTempLandscape.c_str()))
 		return false;
 
 	// Move temp file to group
-	if (!hGroup.Move(szTempLandscape.getData(), C4CFN_LandscapeFg))
+	if (!hGroup.Move(szTempLandscape.c_str(), C4CFN_LandscapeFg))
 		return false;
 
 	// Same for background surface
-	szTempLandscape.Copy(Config.AtTempPath(C4CFN_TempLandscapeBkg));
+	szTempLandscape = Config.AtTempPath(C4CFN_TempLandscapeBkg);
 	MakeTempFilename(&szTempLandscape);
-	if (!Surface8Bkg->Save(szTempLandscape.getData()))
+	if (!Surface8Bkg->Save(szTempLandscape.c_str()))
 		return false;
-	if (!hGroup.Move(szTempLandscape.getData(), C4CFN_LandscapeBg))
+	if (!hGroup.Move(szTempLandscape.c_str(), C4CFN_LandscapeBg))
 		return false;
 
 	// Save map

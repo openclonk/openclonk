@@ -67,6 +67,6 @@ void C4Folder::CompileFunc(StdCompiler *pComp)
 bool C4Folder::Compile(const char *szSource)
 {
 	Default();
-	return CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, StdStrBuf(szSource), C4CFN_FolderCore);
+	return CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, szSource ? szSource : "", C4CFN_FolderCore);
 }
 

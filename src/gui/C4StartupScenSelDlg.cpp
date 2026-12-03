@@ -116,10 +116,10 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 	C4LangStringTable LangTable;
 	bool fHasLangTable = C4Language::LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
 	// load core data
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(C4CFN_MapFolderData, &Buf)) return false;
-	if (fHasLangTable) LangTable.ReplaceStrings(Buf);
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "FolderMap"), Buf, C4CFN_MapFolderData)) return false;
+	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_MapFolderData);
+	if (!Buf) return false;
+	if (fHasLangTable) LangTable.ReplaceStrings(*Buf);
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "FolderMap"), *Buf, C4CFN_MapFolderData)) return false;
 	// check resolution requirement
 	if (MinResX && MinResX>C4GUI::GetScreenWdt()) return false;
 	if (MinResY && MinResY>C4GUI::GetScreenHgt()) return false;
@@ -465,11 +465,10 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 			return false;
 		// Load entry name
 		C4ComponentHost DefNames;
-		StdStrBuf LanguageName;
 		if (C4Language::LoadComponentHost(&DefNames, Group, C4CFN_Title, Config.General.LanguageEx))
-			if (DefNames.GetLanguageString(Config.General.LanguageEx, LanguageName))
+			if (std::optional<std::string> LanguageName = DefNames.GetLanguageString(Config.General.LanguageEx))
 			{
-				sName = LanguageName;
+				sName = std::move(*LanguageName);
 				fNameLoaded = true;
 			}
 
@@ -519,8 +518,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 		fctTitle.Load(Group, C4CFN_ScenarioTitle,C4FCT_Full,C4FCT_Full,false,true);
 		fExLoaded = true;
 		// load version
-		StdStrBuf Version;
-		if (Group.LoadEntryString(C4CFN_Version, &Version)) sVersion = Version;
+		if (std::optional<std::string> Version = Group.LoadEntryString(C4CFN_Version)) sVersion = std::move(*Version);
 	}
 	// done, success
 	return true;
@@ -656,7 +654,7 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 		if (szNewTitle && szNewTitle == sNameByFile) return true;
 	}
 	// okay, make a title
-	StdStrBuf sTitle; sTitle.Format("%s:%s", Config.General.Language, szNewTitle);
+	std::string sTitle = FormatString("%s:%s", Config.General.Language, szNewTitle);
 	if (!rGrp.Add(C4CFN_WriteTitle, sTitle, false, true))
 	{
 		std::string sMsg = FormatString(LoadResStr("IDS_ERR_ERRORADDINGNEWTITLEFORFIL"), sFilename.c_str(), rGrp.GetError());
@@ -673,9 +671,9 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 {
 	// load scenario core first
-	StdStrBuf sFileContents;
-	if (!rGrp.LoadEntryString(C4CFN_ScenarioCore, &sFileContents)) return false;
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(C4S, false), sFileContents, (rGrp.GetFullName() + DirSep C4CFN_ScenarioCore).c_str()))
+	std::optional<std::string> sFileContents = rGrp.LoadEntryString(C4CFN_ScenarioCore);
+	if (!sFileContents) return false;
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(C4S, false), *sFileContents, (rGrp.GetFullName() + DirSep C4CFN_ScenarioCore).c_str()))
 		return false;
 	// Mission access
 	fNoMissionAccess = (!C4S.Head.MissionAccess.empty() && !SIsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()));
@@ -993,9 +991,8 @@ bool C4ScenarioListLoader::Folder::IsGrayed()
 bool C4ScenarioListLoader::Folder::LoadCustomPre(C4Group &rGrp)
 {
 	// load folder core if available
-	StdStrBuf sFileContents;
-	if (rGrp.LoadEntryString(C4CFN_FolderCore, &sFileContents))
-		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(C4F, sFileContents, (rGrp.GetFullName() + DirSep C4CFN_FolderCore).c_str()))
+	if (std::optional<std::string> sFileContents = rGrp.LoadEntryString(C4CFN_FolderCore))
+		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(C4F, *sFileContents, (rGrp.GetFullName() + DirSep C4CFN_FolderCore).c_str()))
 			return false;
 	return true;
 }
@@ -1052,7 +1049,7 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 	// initial progress estimate
 	if (!pLoader->DoProcessCallback(0, iEntryCount, nullptr)) return false;
 	// iterate through group contents
-	StdStrBuf ChildFilenameBuf; int32_t iLoadCount=0;
+	std::string ChildFilenameBuf; int32_t iLoadCount=0;
 	for (szSearchMask = szC4CFN_ScenarioFiles; szSearchMask;)
 	{
 		Group.ResetSearch();

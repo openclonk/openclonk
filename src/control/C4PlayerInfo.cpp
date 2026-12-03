@@ -1230,16 +1230,16 @@ bool C4PlayerInfoList::Load(C4Group &hGroup, const char *szFromFile, C4LangStrin
 	// clear previous
 	Clear();
 	// load file contents
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(szFromFile, &Buf))
+	std::optional<std::string> Buf = hGroup.LoadEntryString(szFromFile);
+	if (!Buf)
 		// no file is OK; means no player infos
 		return true;
 	// replace strings
-	if (pLang) pLang->ReplaceStrings(Buf);
+	if (pLang) pLang->ReplaceStrings(*Buf);
 	// (try to) compile
 	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(
 	      mkNamingAdapt(*this, "PlayerInfoList"),
-	      Buf, szFromFile))
+	      *Buf, szFromFile))
 		return false;
 	// done, success
 	return true;
@@ -1255,7 +1255,7 @@ bool C4PlayerInfoList::Save(C4Group &hGroup, const char *szToFile)
 	try
 	{
 		// decompile
-		StdStrBuf Buf = DecompileToBuf<StdCompilerINIWrite>(
+		std::string Buf = DecompileToBuf<StdCompilerINIWrite>(
 		                  mkNamingAdapt(*this, "PlayerInfoList"));
 		// save buffer to group
 		hGroup.Add(szToFile, Buf, false, true);

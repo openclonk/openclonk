@@ -272,7 +272,7 @@ bool C4Record::AddFile(const char *szLocalFilename, const char *szAddAs, bool fD
 		if (SEqualNoCase(GetExtension(szAddAs), "ocp"))
 		{
 			// Create a copy
-			StdStrBuf szTempFile(szFile);
+			std::string szTempFile = szFile;
 			MakeTempFilename(&szTempFile);
 			szFile = szTempFile;
 			if (!CopyItem(szLocalFilename, szFile.c_str()))
@@ -312,24 +312,24 @@ bool C4Record::StartStreaming(bool fInitial)
 	if (fStreaming) return false;
 
 	// Get temporary file name
-	StdStrBuf sTempFilename(sFilename);
+	std::string sTempFilename = sFilename;
 	MakeTempFilename(&sTempFilename);
 
 	// Save start state (without copy of scenario!)
 	C4GameSaveRecord saveRec(fInitial, Index, Game.Parameters.isLeague(), false);
-	if (!saveRec.Save(sTempFilename.getData())) return false;
+	if (!saveRec.Save(sTempFilename.c_str())) return false;
 	saveRec.Close();
 
 	// Add file into stream, delete file
 	fStreaming = true;
-	if (!StreamFile(sTempFilename.getData(), sFilename.c_str()))
+	if (!StreamFile(sTempFilename.c_str(), sFilename.c_str()))
 	{
 		fStreaming = false;
 		return false;
 	}
 
 	// Okay
-	EraseFile(sTempFilename.getData());
+	EraseFile(sTempFilename.c_str());
 	iStreamingPos = 0;
 	return true;
 }
@@ -390,10 +390,9 @@ bool C4Playback::Open(C4Group &rGrp)
 	fLoadSequential = !rGrp.IsPacked() && Game.RecordDumpFile.empty() && !fStrip;
 
 	// get text record file
-	StdStrBuf TextBuf;
-	if (rGrp.LoadEntryString(C4CFN_CtrlRecText, &TextBuf))
+	if (std::optional<std::string> TextBuf = rGrp.LoadEntryString(C4CFN_CtrlRecText))
 	{
-		if (!ReadText(TextBuf))
+		if (!ReadText(*TextBuf))
 			return false;
 	}
 	else
@@ -444,9 +443,9 @@ bool C4Playback::Open(C4Group &rGrp)
 				            LogF("%d binary remaining", iSize);
 				            currChunk = chunks.begin();
 				            if (fStrip) Strip();
-				            StdStrBuf s(ReWriteText());
-				            fOut.WriteString(s.getData());
-				            LogF("Wrote %d text bytes (%d binary remaining)", s.getLength(), iSize);
+				            std::string s = ReWriteText();
+				            fOut.WriteString(s.c_str());
+				            LogF("Wrote %d text bytes (%d binary remaining)", (int) s.size(), iSize);
 				            chunks.clear();
 				            }
 				          fOut.Close();
@@ -599,7 +598,7 @@ bool C4Playback::ReadBinary(const StdBuf &Buf)
 	return true;
 }
 
-bool C4Playback::ReadText(const StdStrBuf &Buf)
+bool C4Playback::ReadText(const std::string &Buf)
 {
 	return CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(mkSTLContainerAdapt(chunks), "Rec"), Buf, C4CFN_CtrlRecText);
 }
@@ -1164,15 +1163,15 @@ std::optional<std::string> C4Playback::StreamToRecord(const char *szStream)
 	StdBuf InitialData = *chunkIter->pFileData;
 
 	// Put to temporary file and unpack
-	StdStrBuf szInitial("~initial.tmp", true);
+	std::string szInitial = "~initial.tmp";
 	MakeTempFilename(&szInitial);
-	if (!InitialData.SaveToFile(szInitial.getData()) ||
-	    !C4Group_UnpackDirectory(szInitial.getData()))
+	if (!InitialData.SaveToFile(szInitial.c_str()) ||
+	    !C4Group_UnpackDirectory(szInitial.c_str()))
 		return std::nullopt;
 
 	// Load Scenario.txt from Initial
 	C4Group Grp; C4Scenario Initial;
-	if (!Grp.Open(szInitial.getData()) ||
+	if (!Grp.Open(szInitial.c_str()) ||
 	    !Initial.Load(Grp) ||
 	    !Grp.Close())
 		return std::nullopt;
@@ -1190,7 +1189,7 @@ std::optional<std::string> C4Playback::StreamToRecord(const char *szStream)
 
 	// Merge initial
 	if (!Grp.Open(szRecord.c_str()) ||
-	    !Grp.Merge(szInitial.getData()))
+	    !Grp.Merge(szInitial.c_str()))
 		return std::nullopt;
 
 	// Process other files in stream
@@ -1200,11 +1199,11 @@ std::optional<std::string> C4Playback::StreamToRecord(const char *szStream)
 		if (chunkIter->Type == RCT_File)
 		{
 			LogF("Inserting %s...", chunkIter->Filename.c_str());
-			StdStrBuf Temp(chunkIter->Filename);
+			std::string Temp = chunkIter->Filename;
 			MakeTempFilename(&Temp);
-			if (!chunkIter->pFileData->SaveToFile(Temp.getData()))
+			if (!chunkIter->pFileData->SaveToFile(Temp.c_str()))
 				return std::nullopt;
-			if (!Grp.Move(Temp.getData(), chunkIter->Filename.c_str()))
+			if (!Grp.Move(Temp.c_str(), chunkIter->Filename.c_str()))
 				return std::nullopt;
 			chunkIter = Playback.chunks.erase(chunkIter);
 		}

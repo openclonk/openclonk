@@ -857,7 +857,7 @@ struct StdEnumAdapt
 				delete pEx;
 #endif
 				// Try to read as string
-				StdStrBuf Name;
+				std::string Name;
 				pComp->Value(mkParAdapt(Name, StdCompiler::RCT_Idtf));
 				// Search in name list
 				const Entry *pName = pNames;
@@ -869,7 +869,7 @@ struct StdEnumAdapt
 					}
 				// Not found? Warn
 				if (!pName->Name)
-					pComp->Warn("Unknown bit name: %s", Name.getData());
+					pComp->Warn("Unknown bit name: %s", Name.c_str());
 			}
 		}
 	}
@@ -961,7 +961,7 @@ struct StdBitfieldAdapt
 					delete pEx;
 #endif
 					// Try to read as string
-					StdStrBuf Name;
+					std::string Name;
 					pComp->Value(mkParAdapt(Name, StdCompiler::RCT_Idtf));
 					// Search in name list
 					const Entry *pName = pNames;
@@ -973,7 +973,7 @@ struct StdBitfieldAdapt
 						}
 					// Not found? Warn
 					if (!pName->Name)
-						pComp->Warn("Unknown bit name: %s", Name.getData());
+						pComp->Warn("Unknown bit name: %s", Name.c_str());
 				}
 				// Expect separation
 			} while (pComp->Separator(StdCompiler::SEP_VLINE));

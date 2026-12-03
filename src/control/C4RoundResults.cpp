@@ -410,10 +410,10 @@ bool C4RoundResults::Load(C4Group &hGroup, const char *szFilename)
 	// clear previous
 	Clear();
 	// load file contents
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(szFilename, &Buf)) return false;
+	std::optional<std::string> Buf = hGroup.LoadEntryString(szFilename);
+	if (!Buf) return false;
 	// compile
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "RoundResults"), Buf, szFilename)) return false;
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "RoundResults"), *Buf, szFilename)) return false;
 	// done, success
 	return true;
 }
@@ -425,9 +425,9 @@ bool C4RoundResults::Save(C4Group &hGroup, const char *szFilename)
 	// decompile
 	try
 	{
-		StdStrBuf Buf = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*this, "RoundResults"));
+		std::string Buf = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*this, "RoundResults"));
 		// save it, if not empty
-		if (Buf.getLength())
+		if (!Buf.empty())
 			if (!hGroup.Add(szFilename, Buf, false, true))
 				return false;
 	}

@@ -422,8 +422,7 @@ bool C4Player::Save()
 	::GraphicsSystem.MessageBoard->EnsureLastMessage();
 	// Save into a copy next to the player file, so the copy can replace the
 	// original in one step and the player file never gets lost halfway
-	StdStrBuf szPath;
-	szPath.Copy(Filename);
+	std::string szPath = Filename;
 	MakeTempFilename(&szPath);
 	// For local players, we save over the old player file, as there might
 	// be all kinds of non-essential stuff in it. For non-local players, we
@@ -432,7 +431,7 @@ bool C4Player::Save()
 	{
 		// But make sure to copy it first so full hard (flgr stupid) disks
 		// won't corrupt any player files...
-		C4Group_CopyItem(Filename, szPath.getData());
+		C4Group_CopyItem(Filename, szPath.c_str());
 	}
 	else
 	{
@@ -442,13 +441,13 @@ bool C4Player::Save()
 		CrewInfoList.Strip(::Definitions);
 	}
 	// Open group
-	if (!hGroup.Open(szPath.getData(),true))
-		{ EraseItem(szPath.getData()); return false; }
+	if (!hGroup.Open(szPath.c_str(),true))
+		{ EraseItem(szPath.c_str()); return false; }
 	// Save
 	if (!Save(hGroup, false, !LocalControl))
-		{ hGroup.Close(); EraseItem(szPath.getData()); return false; }
+		{ hGroup.Close(); EraseItem(szPath.c_str()); return false; }
 	// Close group
-	if (!hGroup.Close()) { EraseItem(szPath.getData()); return false; }
+	if (!hGroup.Close()) { EraseItem(szPath.c_str()); return false; }
 	// resource
 	C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(Filename),
 	                          pDRes = nullptr;
@@ -456,10 +455,10 @@ bool C4Player::Save()
 	if (pRes) pDRes = pRes->Derive();
 	// Replace the original. Renaming does that in one step; an unpacked
 	// player folder cannot be replaced like that and is swapped the old way.
-	if (!RenameFile(szPath.getData(), Filename))
+	if (!RenameFile(szPath.c_str(), Filename))
 	{
 		if (ItemExists(Filename)) EraseItem(Filename);
-		if (!C4Group_MoveItem(szPath.getData(), Filename)) return false;
+		if (!C4Group_MoveItem(szPath.c_str(), Filename)) return false;
 	}
 	// finish update
 	if (pDRes && fOfficial) pDRes->FinishDerive();
@@ -1146,7 +1145,7 @@ bool C4Player::LoadRuntimeData(C4Group &hGroup, C4ValueNumbers * numbers)
 	assert(ID);
 	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(
 	      mkNamingAdapt(mkParAdapt(*this, numbers), FormatString("Player%i", ID).c_str()),
-	      StdStrBuf(pSource),
+	      pSource,
 	      Game.GameText.GetFilePath()))
 		return false;
 	// Denumerate pointers
@@ -1673,7 +1672,7 @@ void C4Player::CallMessageBoard(C4Object *pForObj, std::string_view sQueryString
 	// sort new query to end of list
 	C4MessageBoardQuery **ppTarget = &pMsgBoardQuery;
 	while (*ppTarget) ppTarget = &((*ppTarget)->pNext);
-	*ppTarget = new C4MessageBoardQuery(pForObj, StdStrBuf(sQueryString), fIsUppercase);
+	*ppTarget = new C4MessageBoardQuery(pForObj, sQueryString, fIsUppercase);
 }
 
 bool C4Player::RemoveMessageBoardQuery(C4Object *pForObj)

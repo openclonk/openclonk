@@ -186,14 +186,14 @@ void C4TextureMap::Clear()
 bool C4TextureMap::LoadFlags(C4Group &hGroup, const char *szEntryName, bool *pOverloadMaterials, bool *pOverloadTextures)
 {
 	// Load the file
-	StdStrBuf TexMap;
-	if (!hGroup.LoadEntryString(szEntryName, &TexMap))
+	std::optional<std::string> TexMap = hGroup.LoadEntryString(szEntryName);
+	if (!TexMap)
 		return false;
 	// Reset flags
 	if (pOverloadMaterials) *pOverloadMaterials = false;
 	if (pOverloadTextures) *pOverloadTextures = false;
 	// Check if there are flags in there
-	for (const char *pPos = TexMap.getData(); pPos && *pPos; pPos = SSearch(pPos + 1, "\n"))
+	for (const char *pPos = TexMap->c_str(); pPos && *pPos; pPos = SSearch(pPos + 1, "\n"))
 	{
 		// Go over newlines
 		while (*pPos == '\r' || *pPos == '\n') pPos++;

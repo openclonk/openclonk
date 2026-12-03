@@ -1129,14 +1129,14 @@ bool C4StartupNetDlg::DoOK()
 		// Editor mode join: Serialize reference to temp file and join on that
 		// (could pass through environment, but that's hard to do platform-independent
 		// (QProcessEnvironment? But then there's a Qt dependency in the network init code))
-		StdStrBuf tmpfn(Config.AtTempPath("ocjoin"), true);
+		std::string tmpfn = Config.AtTempPath("ocjoin");
 		MakeTempFilename(&tmpfn);
-		StdStrBuf join_data = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pRef, "Reference"));
-		if (join_data.getSize())
+		std::string join_data = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pRef, "Reference"));
+		if (!join_data.empty())
 		{
-			if (join_data.SaveToFile(tmpfn.getData()))
+			if (SaveStringToFile(tmpfn.c_str(), join_data))
 			{
-				if (RestartApplication({"--editor", FormatString("--join=%s%s", C4Game::DirectJoinFilePrefix, tmpfn.getData()).c_str()})) // hope for no " in temp path
+				if (RestartApplication({"--editor", FormatString("--join=%s%s", C4Game::DirectJoinFilePrefix, tmpfn.c_str()).c_str()})) // hope for no " in temp path
 				{
 					// Application.Quit() has been called. Will quit after returning from this callback.
 					// The temp file will be deleted by the new instance
@@ -1144,7 +1144,7 @@ bool C4StartupNetDlg::DoOK()
 				}
 				else
 				{
-					EraseFile(tmpfn.getData());
+					EraseFile(tmpfn.c_str());
 				}
 			}
 		}

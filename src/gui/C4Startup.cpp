@@ -258,10 +258,9 @@ void C4Startup::DoStartup()
 		else
 		{
 			// fallback to showing complete log
-			StdStrBuf sLastLog;
-			if (GetLogSection(Game.StartupLogPos, Game.QuitLogPos - Game.StartupLogPos, sLastLog))
-				if (!sLastLog.isNull())
-					::pGUI->ShowRemoveDlg(new C4GUI::InfoDialog(LoadResStr("IDS_DLG_LOG"), 10, sLastLog));
+			std::optional<std::string> sLastLog = GetLogSection(Game.StartupLogPos, Game.QuitLogPos - Game.StartupLogPos);
+			if (sLastLog && !sLastLog->empty())
+				::pGUI->ShowRemoveDlg(new C4GUI::InfoDialog(LoadResStr("IDS_DLG_LOG"), 10, *sLastLog));
 		}
 		ResetFatalError();
 	}

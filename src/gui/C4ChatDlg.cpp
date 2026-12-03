@@ -487,44 +487,43 @@ C4GUI::Edit::InputResult C4ChatControl::OnLoginDataEnter(C4GUI::Edit *edt, bool 
 void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 {
 	// check parameters
-	StdCopyStrBuf sNick(pEdtLoginNick->GetText());
-	StdCopyStrBuf sPass(pEdtLoginPass->GetText());
-	StdCopyStrBuf sRealName(pEdtLoginRealName->GetText());
-	StdCopyStrBuf sChannel (pEdtLoginChannel->GetText());
-	StdCopyStrBuf sServer(Config.IRC.Server);
+	std::string sNick = pEdtLoginNick->GetText();
+	std::string sPass = pEdtLoginPass->GetText();
+	std::string sRealName = pEdtLoginRealName->GetText();
+	std::string sChannel = pEdtLoginChannel->GetText();
+	std::string sServer = Config.IRC.Server;
 	if (C4InVal::ValidateString(sNick, C4InVal::VAL_IRCName))
 	{
 		GetScreen()->ShowErrorMessage(LoadResStr("IDS_ERR_INVALIDNICKNAME"));
 		GetDlg()->SetFocus(pEdtLoginNick, false);
 		return;
 	}
-	if (sPass.getLength() && C4InVal::ValidateString(sPass, C4InVal::VAL_IRCPass))
+	if (!sPass.empty() && C4InVal::ValidateString(sPass, C4InVal::VAL_IRCPass))
 	{
 		GetScreen()->ShowErrorMessage(LoadResStr("IDS_ERR_INVALIDPASSWORDMAX31CHARA"));
 		GetDlg()->SetFocus(pEdtLoginPass, false);
 		return;
 	}
-	if (sChannel.getLength() && C4InVal::ValidateString(sChannel, C4InVal::VAL_IRCChannel))
+	if (!sChannel.empty() && C4InVal::ValidateString(sChannel, C4InVal::VAL_IRCChannel))
 	{
 		GetScreen()->ShowErrorMessage(LoadResStr("IDS_ERR_INVALIDCHANNELNAME"));
-		pEdtLoginChannel->SetText(sChannel.getData(), false);
+		pEdtLoginChannel->SetText(sChannel.c_str(), false);
 		GetDlg()->SetFocus(pEdtLoginChannel, false);
 		return;
 	}
-	if (!sPass.getLength()) sPass.Clear();
-	if (!sChannel.getLength()) sChannel.Clear();
 	// store back config values
-	SCopy(sNick.getData(), Config.IRC.Nick, CFG_MaxString);
-	SCopy(sRealName.getData(), Config.IRC.RealName, CFG_MaxString);
-	SCopy(sChannel.getData(), Config.IRC.Channel, CFG_MaxString);
+	SCopy(sNick.c_str(), Config.IRC.Nick, CFG_MaxString);
+	SCopy(sRealName.c_str(), Config.IRC.RealName, CFG_MaxString);
+	SCopy(sChannel.c_str(), Config.IRC.Channel, CFG_MaxString);
 	// show chat warning
-	std::string sWarnMsg = FormatString(LoadResStr("IDS_MSG_YOUAREABOUTTOCONNECTTOAPU"), sServer.getData());
+	std::string sWarnMsg = FormatString(LoadResStr("IDS_MSG_YOUAREABOUTTOCONNECTTOAPU"), sServer.c_str());
 	if (!GetScreen()->ShowMessageModal(sWarnMsg.c_str(), LoadResStr("IDS_MSG_CHATDISCLAIMER"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, &Config.Startup.HideMsgIRCDangerous))
 		return;
 	// set up IRC callback
 	pIRCClient->SetNotify(&Application.InteractiveThread);
 	// initiate connection
-	if (!pIRCClient->Connect(sServer.getData(), sNick.getData(), sRealName.getData(), sPass.getData(), sChannel.getData()))
+	// An empty password or channel is passed as null: none
+	if (!pIRCClient->Connect(sServer.c_str(), sNick.c_str(), sRealName.c_str(), sPass.empty() ? nullptr : sPass.c_str(), sChannel.empty() ? nullptr : sChannel.c_str()))
 	{
 		GetScreen()->ShowErrorMessage(FormatString(LoadResStr("IDS_ERR_IRCCONNECTIONFAILED"), pIRCClient->GetError()).c_str());
 		return;
@@ -537,8 +536,8 @@ void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 	ChatSheet *pServerSheet = GetServerSheet();
 	if (pServerSheet)
 	{
-		pServerSheet->SetChatTitle(sServer.getData());
-		pServerSheet->AddTextLine(FormatString(LoadResStr("IDS_NET_CONNECTING"), sServer.getData(), "").c_str(), C4GUI_MessageFontClr);
+		pServerSheet->SetChatTitle(sServer.c_str());
+		pServerSheet->AddTextLine(FormatString(LoadResStr("IDS_NET_CONNECTING"), sServer.c_str(), "").c_str(), C4GUI_MessageFontClr);
 	}
 	// switch to server window
 	UpdateShownPage();
@@ -891,7 +890,7 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 		}
 		else if (SEqualNoCase(sCommand.c_str(), "nick"))
 		{
-			StdStrBuf sNick(sParam);
+			std::string sNick = sParam;
 			if (C4InVal::ValidateString(sNick, C4InVal::VAL_IRCName))
 				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INVALIDNICKNAME2"), sCommand.c_str()).c_str());
 			else

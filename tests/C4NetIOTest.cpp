@@ -75,7 +75,7 @@ TEST_F(C4NetIOTest, HostAddressCategories)
 			else
 				return ::testing::AssertionFailure() << "addr = " << t->addr << " expected: " << b;
 		};
-		C4NetIO::HostAddress addr(StdStrBuf(t->addr));
+		C4NetIO::HostAddress addr{std::string(t->addr)};
 		EXPECT_TRUE(check(addr.IsNull(), t->null));
 		EXPECT_TRUE(check(addr.IsMulticast(), t->multicast));
 		EXPECT_TRUE(check(addr.IsLoopback(), t->loopback));
@@ -96,7 +96,7 @@ TEST_F(C4NetIOTest, TCPBind)
 	C4NetIOTCP NetIO;
 	ASSERT_TRUE(NetIO.Init());
 
-	C4NetIO::addr_t addr(StdStrBuf("[::1]:0"));
+	C4NetIO::addr_t addr(std::string_view("[::1]:0"));
 	auto socket = NetIO.Bind(addr);
 	ASSERT_NE(socket, nullptr);
 	auto bound_addr = socket->GetAddress();

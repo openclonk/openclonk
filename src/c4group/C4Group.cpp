@@ -2308,30 +2308,6 @@ bool C4Group::Add(const char *entry_name, std::string_view text, bool add_as_chi
 	return Add(entry_name, buffer, add_as_child, true, is_executable);
 }
 
-bool C4Group::Add(const char *entry_name, StdStrBuf &buffer, bool add_as_child, bool hold_buffer, bool is_executable)
-{
-	if (!AddEntry(C4GroupEntry::C4GRES_InMemory,
-	              add_as_child,
-	              entry_name,
-	              buffer.getLength(),
-	              entry_name,
-	              (BYTE*) buffer.getMData(),
-	              false,
-	              hold_buffer,
-	              is_executable,
-	              true))
-	{
-		return false;
-	}
-	// Pointer is now owned and released by C4Group!
-	if (hold_buffer)
-	{
-		buffer.GrabPointer();
-	}
-	return true;
-}
-
-
 const char* C4Group::GetName() const
 {
 	return p->FileName.c_str();
@@ -2475,31 +2451,6 @@ std::optional<std::string> C4Group::LoadEntryString(const char *entry_name)
 		return std::nullopt;
 	}
 	return buffer;
-}
-
-bool C4Group::LoadEntryString(const char *entry_name, StdStrBuf *buffer)
-{
-	size_t size;
-	// Access entry, allocate buffer, read data
-	if (!AccessEntry(entry_name, &size))
-	{
-		return Error("LoadEntry: Not found");
-	}
-	// Allocate memory
-	buffer->SetLength(size);
-	// other parts crash when they get a zero length buffer, so fail here
-	if (!size)
-	{
-		return false;
-	}
-	// Load data
-	if (!Read(buffer->getMData(), size))
-	{
-		buffer->Clear();
-		return Error("LoadEntry: Reading error");
-	}
-	// ok
-	return true;
 }
 
 int SortRank(const char *element, const char *sort_list)

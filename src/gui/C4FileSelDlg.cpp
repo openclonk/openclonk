@@ -470,10 +470,9 @@ void C4PortraitSelDlg::ListItem::Load()
 		fLoaded = false;
 		// load image file
 		C4Group SrcGrp;
-		StdStrBuf sParentPath;
-		GetParentPath(sFilename.c_str(), &sParentPath);
+		std::optional<std::string> sParentPath = GetParentPath(sFilename.c_str());
 		bool fLoadError = true;
-		if (SrcGrp.Open(sParentPath.getData()))
+		if (sParentPath && SrcGrp.Open(sParentPath->c_str()))
 			if (fctLoadedImage.Load(SrcGrp, ::GetFilename(sFilename.c_str()), C4FCT_Full, C4FCT_Full, false, 0))
 			{
 				// image loaded. Can only be put into facet by main thread, because those operations aren't thread safe

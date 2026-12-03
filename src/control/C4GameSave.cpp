@@ -97,7 +97,7 @@ bool C4GameSave::SaveCore()
 		// keep if assigned already (e.g., when doing a record of a savegame)
 		if (rC4S.Head.Origin.empty())
 		{
-			StdStrBuf origin(Game.ScenarioFilename, true);
+			std::string origin = Game.ScenarioFilename;
 			Config.ForceRelativePath(&origin);
 			rC4S.Head.Origin = origin;
 		}
@@ -252,8 +252,7 @@ bool C4GameSave::SaveDesc(C4Group &hToGroup)
 	std::string sFilename = FormatString(C4CFN_ScenarioDesc,szLang);
 
 	// Save to file
-	StdStrBuf sDesc(sBuffer);
-	return !!hToGroup.Add(sFilename.c_str(),sDesc,false,true);
+	return !!hToGroup.Add(sFilename.c_str(),sBuffer,false,true);
 }
 
 void C4GameSave::WriteDescLineFeed(std::string &sBuf)

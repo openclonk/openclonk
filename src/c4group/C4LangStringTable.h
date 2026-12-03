@@ -34,9 +34,6 @@ public:
 	// Replaces $Name$ by the translation of Name
 	std::string ReplaceStrings(std::string_view text) const;
 	void ReplaceStrings(std::string &text) const { text = ReplaceStrings(std::string_view(text)); }
-	// Transitional overloads for callers that still use StdStrBuf
-	void ReplaceStrings(StdStrBuf &rBuf);
-	void ReplaceStrings(std::string_view source, StdStrBuf &rTarget);
 
 	void AddRef() { ++ref_count;  }
 	void DelRef() { if (!--ref_count) delete this; }

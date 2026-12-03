@@ -85,9 +85,8 @@ bool C4FacetSurface::Load(C4Group &hGroup, const char *szName, int iWdt, int iHg
 {
 	Clear();
 	// Entry name
-	StdStrBuf szFilename;
-	szFilename.Copy(szName ? szName : "");
-	if (!*GetExtension(szFilename.getData()))
+	std::string szFilename = szName ? szName : "";
+	if (!*GetExtension(szFilename.c_str()))
 	{
 		// no extension: Default to extension that is found as file in group
 		const char * const extensions[] = { "png", "bmp", "jpeg", "jpg", nullptr };
@@ -95,11 +94,11 @@ bool C4FacetSurface::Load(C4Group &hGroup, const char *szName, int iWdt, int iHg
 		while ((szExt = extensions[i++]))
 		{
 			EnforceExtension(&szFilename, szExt);
-			if (hGroup.FindEntry(szFilename.getData())) break;
+			if (hGroup.FindEntry(szFilename.c_str())) break;
 		}
 	}
 	// Load surface
-	if (!Face.Load(hGroup,szFilename.getData(),false,fNoErrIfNotFound, iFlags)) return false;
+	if (!Face.Load(hGroup,szFilename.c_str(),false,fNoErrIfNotFound, iFlags)) return false;
 	// Set facet
 	if (iWdt == C4FCT_Full || iWdt == C4FCT_Width)
 		iWdt = Face.Wdt;

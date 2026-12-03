@@ -2437,11 +2437,11 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 	bool fRememberLogin = false;
 
 	// Default password from login token if present
-	StdStrBuf SavedAccount, SavedLoginToken;
+	std::string SavedAccount, SavedLoginToken;
 	if (Config.Network.GetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), &SavedAccount, &SavedLoginToken))
 	{
-		Account = std::string(SavedAccount);
-		Password = std::string(SavedLoginToken);
+		Account = SavedAccount;
+		Password = SavedLoginToken;
 		fRememberLogin = !Password.empty();
 	}
 	else

@@ -849,11 +849,11 @@ bool C4PlayerControlFile::Load(C4Group &hGroup, const char *szFilename, C4LangSt
 	// clear previous
 	Clear();
 	// load and prepare file contents
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(szFilename, &Buf)) return false;
-	if (pLang) pLang->ReplaceStrings(Buf);
+	std::optional<std::string> Buf = hGroup.LoadEntryString(szFilename);
+	if (!Buf) return false;
+	if (pLang) pLang->ReplaceStrings(*Buf);
 	// parse it!
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Buf, szFilename)) return false;
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, *Buf, szFilename)) return false;
 	return true;
 }
 

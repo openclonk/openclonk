@@ -193,9 +193,7 @@ bool C4ScriptHost::LoadData(const char *szFilename, const char *szData, class C4
 
 	if(stringTable)
 	{
-		StdStrBuf replaced;
-		stringTable->ReplaceStrings(StdStrBuf(szData), replaced);
-		Script = replaced;
+		Script = stringTable->ReplaceStrings(szData ? szData : "");
 	}
 	else
 		Script = szData ? szData : "";
@@ -212,9 +210,7 @@ void C4ScriptHost::MakeScript()
 	// create script
 	if (stringTable)
 	{
-		StdStrBuf replaced;
-		stringTable->ReplaceStrings(GetDataBuf(), replaced);
-		Script = replaced;
+		Script = stringTable->ReplaceStrings(GetDataBuf());
 	}
 	else
 	{
@@ -231,9 +227,9 @@ bool C4ScriptHost::ReloadScript(const char *szPath, const char *szLanguage)
 	if (SEqualNoCase(szPath, GetFilePath()) || (stringTable && SEqualNoCase(szPath, stringTable->GetFilePath())))
 	{
 		// try reload
-		StdStrBuf szParentPath; C4Group ParentGrp;
-		if (GetParentPath(szPath, &szParentPath))
-			if (ParentGrp.Open(szParentPath.getData()))
+		C4Group ParentGrp;
+		if (std::optional<std::string> szParentPath = GetParentPath(szPath))
+			if (ParentGrp.Open(szParentPath->c_str()))
 				if (Load(ParentGrp, nullptr, szLanguage, stringTable))
 					return true;
 	}

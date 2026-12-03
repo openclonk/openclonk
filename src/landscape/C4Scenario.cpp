@@ -91,19 +91,19 @@ void C4Scenario::Default()
 
 bool C4Scenario::Load(C4Group &hGroup, bool fLoadSection, bool suppress_errors)
 {
-	StdStrBuf Buf;
-	if (!hGroup.LoadEntryString(C4CFN_ScenarioCore,&Buf)) return false;
+	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_ScenarioCore);
+	if (!Buf) return false;
 	if (!fLoadSection) Default();
 	if (suppress_errors)
 	{
-		if (!CompileFromBuf_Log<StdCompilerINIRead>(mkParAdapt(*this, fLoadSection), Buf, C4CFN_ScenarioCore))
+		if (!CompileFromBuf_Log<StdCompilerINIRead>(mkParAdapt(*this, fLoadSection), *Buf, C4CFN_ScenarioCore))
 		{
 			return false;
 		}
 	}
 	else
 	{
-		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(*this, fLoadSection), Buf, C4CFN_ScenarioCore))
+		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(*this, fLoadSection), *Buf, C4CFN_ScenarioCore))
 		{
 			return false;
 		}
@@ -113,10 +113,10 @@ bool C4Scenario::Load(C4Group &hGroup, bool fLoadSection, bool suppress_errors)
 
 bool C4Scenario::Save(C4Group &hGroup, bool fSaveSection)
 {
-	StdStrBuf Buf;
+	std::string Buf;
 	try
 	{
-		Buf.Take(DecompileToBuf<StdCompilerINIWrite>(mkParAdapt(*this, fSaveSection)));
+		Buf = DecompileToBuf<StdCompilerINIWrite>(mkParAdapt(*this, fSaveSection));
 	}
 	catch (StdCompiler::Exception *)
 		{ return false; }

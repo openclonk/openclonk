@@ -309,8 +309,8 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 	// Store the time of this update check (whether it's automatic or not or successful or not)
 	Config.Network.LastUpdateTime = time(nullptr);
 	// Get current update url and version info from server
-	StdStrBuf UpdateURL;
-	StdStrBuf VersionInfo;
+	std::string UpdateURL;
+	std::string VersionInfo;
 	C4GUI::Dialog *pWaitDlg = nullptr;
 	pWaitDlg = new C4GUI::MessageDialog(LoadResStr("IDS_MSG_LOOKINGFORUPDATES"), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_Ex_Update, C4GUI::MessageDialog::dsRegular);
 	pWaitDlg->SetDelOnClose(false);
@@ -336,8 +336,8 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 		{
 			std::optional<std::string> version = UpdateClient.GetVersion();
 			fSuccess = version.has_value();
-			if (version) VersionInfo.Copy(version->c_str());
-			if (std::optional<std::string> url = UpdateClient.GetUpdateURL()) UpdateURL.Copy(url->c_str());
+			if (version) VersionInfo = *version;
+			if (std::optional<std::string> url = UpdateClient.GetUpdateURL()) UpdateURL = *url;
 		}
 		Application.InteractiveThread.RemoveProc(&UpdateClient);
 		UpdateClient.SetNotify(nullptr);
@@ -363,12 +363,12 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 		return false;
 	}
 	// Applicable update available
-	if (C4UpdateDlg::IsValidUpdate(VersionInfo.getData()))
+	if (C4UpdateDlg::IsValidUpdate(VersionInfo.c_str()))
 	{
 		// Prompt user, then apply update
 		if (pScreen->ShowMessageModal(LoadResStr("IDS_MSG_ANUPDATETOVERSIONISAVAILA"), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_Ex_Update))
 		{
-			if (!DoUpdate(UpdateURL.getData(), pScreen))
+			if (!DoUpdate(UpdateURL.c_str(), pScreen))
 				pScreen->ShowMessage(LoadResStr("IDS_MSG_UPDATEFAILED"), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::Ico_Ex_Update);
 			else
 				return true;

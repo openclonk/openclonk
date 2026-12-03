@@ -1022,35 +1022,35 @@ C4ControlJoinPlayer::C4ControlJoinPlayer(const char *szFilename, int32_t iAtClie
 		idInfo(iIDInfo)
 {
 	// load from file if filename is given - which may not be the case for script players
-	StdStrBuf filename;
-	if (szFilename && Reloc.LocateItem(szFilename, filename))
+	std::optional<std::string> located = szFilename ? Reloc.LocateItem(szFilename) : std::nullopt;
+	if (located)
 	{
+		std::string filename = std::move(*located);
 		bool file_is_temp = false;
-		if (DirectoryExists(filename.getData()))
+		if (DirectoryExists(filename.c_str()))
 		{
 			// the player file is unpacked - temp pack and read
-			StdStrBuf filename_buf;
-			filename_buf.Copy(Config.AtTempPath(GetFilenameOnly(filename.getData())));
+			std::string filename_buf = Config.AtTempPath(GetFilenameOnly(filename.c_str()));
 			MakeTempFilename(&filename_buf);
-			if (C4Group_PackDirectoryTo(filename.getData(), filename_buf.getData()))
+			if (C4Group_PackDirectoryTo(filename.c_str(), filename_buf.c_str()))
 			{
-				filename.Take(filename_buf);
+				filename = std::move(filename_buf);
 				file_is_temp = true;
 			}
 			else
 			{
 				// pack failed
-				LogF("[!]Error packing player file %s to %s for join: Pack failed.", filename.getData(), filename_buf.getData());
+				LogF("[!]Error packing player file %s to %s for join: Pack failed.", filename.c_str(), filename_buf.c_str());
 				assert(false);
 			}
 		}
-		bool fSuccess = PlrData.LoadFromFile(filename.getData());
+		bool fSuccess = PlrData.LoadFromFile(filename.c_str());
 		if (!fSuccess)
 		{
-			LogF("[!]Error loading player file from %s.", filename.getData());
+			LogF("[!]Error loading player file from %s.", filename.c_str());
 			assert(false);
 		}
-		if (file_is_temp) EraseFile(filename.getData());
+		if (file_is_temp) EraseFile(filename.c_str());
 	}
 	else if(szFilename)
 	{
@@ -1182,13 +1182,13 @@ void C4ControlJoinPlayer::PreRec(C4Record *pRecord)
 		C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(ResCore.getID());
 		if (!pRes || pRes->isRemoved()) return;
 		// create a copy of the resource
-		StdStrBuf szTemp; szTemp.Copy(pRes->getFile());
+		std::string szTemp = pRes->getFile();
 		MakeTempFilename(&szTemp);
-		if (C4Group_CopyItem(pRes->getFile(), szTemp.getData()))
+		if (C4Group_CopyItem(pRes->getFile(), szTemp.c_str()))
 		{
 			// add to record
 			std::string szTarget = FormatString("%d-%s", ResCore.getID(), GetFilename(ResCore.getFileName()));
-			pRecord->AddFile(szTemp.getData(), szTarget.c_str(), true);
+			pRecord->AddFile(szTemp.c_str(), szTarget.c_str(), true);
 		}
 	}
 	else
@@ -1885,11 +1885,10 @@ void C4ControlVoteEnd::CompileFunc(StdCompiler *pComp)
 C4ControlReInitScenario::C4ControlReInitScenario()
 {
 	// Create a temp file with the scenario files to be loaded as a section
-	StdStrBuf tmp_fn;
-	tmp_fn.Copy(Config.AtTempPath("ReinitSectionSave.ocs"));
+	std::string tmp_fn = Config.AtTempPath("ReinitSectionSave.ocs");
 	MakeTempFilename(&tmp_fn);
 	C4Group grp;
-	grp.Open(tmp_fn.getData(), true);
+	grp.Open(tmp_fn.c_str(), true);
 	StdBuf buf;
 	bool success = true;
 	const char *section_components[] = { C4CFN_ScenarioCore, C4CFN_ScenarioObjects, C4CFN_ScenarioObjectsScript, C4CFN_Map, C4CFN_MapFg, C4CFN_MapBg };
@@ -1904,8 +1903,8 @@ C4ControlReInitScenario::C4ControlReInitScenario()
 	if (!grp.Save(false)) success = false;
 	if (!success) return;
 	// Move into buffer to be sent via queue
-	success = data.LoadFromFile(tmp_fn.getData());
-	EraseFile(tmp_fn.getData());
+	success = data.LoadFromFile(tmp_fn.c_str());
+	EraseFile(tmp_fn.c_str());
 	if (!success) return;
 }
 
@@ -1919,15 +1918,14 @@ void C4ControlReInitScenario::Execute() const
 	// Valid?
 	if (!data.getSize()) return;
 	// Store section group to temp file
-	StdStrBuf tmp_fn;
-	tmp_fn.Copy(Config.AtTempPath("ReinitSection.ocs"));
+	std::string tmp_fn = Config.AtTempPath("ReinitSection.ocs");
 	MakeTempFilename(&tmp_fn);
-	if (!data.SaveToFile(tmp_fn.getData())) return;
+	if (!data.SaveToFile(tmp_fn.c_str())) return;
 	// Group to section
 	const char *reinit_section_name = "EditorReloadSection";
-	if (!::Game.CreateSectionFromTempFile(reinit_section_name, tmp_fn.getData()))
+	if (!::Game.CreateSectionFromTempFile(reinit_section_name, tmp_fn.c_str()))
 	{
-		EraseFile(tmp_fn.getData());
+		EraseFile(tmp_fn.c_str());
 		return;
 	}
 	// Load that section!

@@ -45,7 +45,7 @@ int C4RankSystem::Init(const char *szRegister,
 #ifdef _WIN32
 	int crank=0;
 	char keyname[30];
-	StdCopyStrBuf rankname;
+	char rankname[C4MaxName + 1];
 	bool Checking=true;
 	while (Checking)
 	{
@@ -58,10 +58,8 @@ int C4RankSystem::Init(const char *szRegister,
 		else
 		{
 			// Rank not defined, check for default
-			rankname.Clear();
-			rankname.AppendChars('\0', C4MaxName);
-			if (SCopySegment(szDefRanks,crank,rankname.getMData(),'|',C4MaxName)
-			    && SetRegistryString(Register,keyname,rankname.getData()))
+			if (SCopySegment(szDefRanks,crank,rankname,'|',C4MaxName)
+			    && SetRegistryString(Register,keyname,rankname))
 				crank++;
 			else
 				Checking=false;

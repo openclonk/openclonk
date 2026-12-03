@@ -158,11 +158,11 @@ void C4MaterialCore::Default()
 bool C4MaterialCore::Load(C4Group &hGroup,
                           const char *szEntryName)
 {
-	StdStrBuf Source;
-	if (!hGroup.LoadEntryString(szEntryName,&Source))
+	std::optional<std::string> Source = hGroup.LoadEntryString(szEntryName);
+	if (!Source)
 		return false;
-	std::string Name = std::string(hGroup.GetFullName()) + DirSep + szEntryName;
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Source, Name.c_str()))
+	std::string Name = hGroup.GetFullName() + DirSep + szEntryName;
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, *Source, Name.c_str()))
 		return false;
 	// adjust placement, if not specified
 	if (!Placement)
@@ -318,7 +318,7 @@ void C4MaterialMap::Clear()
 
 int32_t C4MaterialMap::Load(C4Group &hGroup)
 {
-	StdStrBuf entryname;
+	std::string entryname;
 
 	// Determine number of materials in files
 	int32_t mat_num=hGroup.EntryCount(C4CFN_MaterialFiles);
@@ -336,7 +336,7 @@ int32_t C4MaterialMap::Load(C4Group &hGroup)
 			break;
 		}
 		// Load mat
-		if (!pNewMap[cnt].Load(hGroup,entryname.getData()))
+		if (!pNewMap[cnt].Load(hGroup,entryname.c_str()))
 			{ delete [] pNewMap; return 0; }
 		// A new material?
 		if (Get(pNewMap[cnt].Name) == MNone)
@@ -573,12 +573,11 @@ void C4MaterialMap::SetMatReaction(int32_t iPXSMat, int32_t iLSMat, C4MaterialRe
 
 bool C4MaterialMap::SaveEnumeration(C4Group &hGroup)
 {
-	StdStrBuf mapbuf;
-	mapbuf.Append("[Enumeration]"); mapbuf.Append("\n");
+	std::string mapbuf = "[Enumeration]\n";
 	for (int32_t cnt=0; cnt<Num; cnt++)
 	{
-		mapbuf.Append(Map[cnt].Name);
-		mapbuf.Append("\n");
+		mapbuf += Map[cnt].Name;
+		mapbuf += "\n";
 	}
 	return hGroup.Add(C4CFN_MatMap,mapbuf,false,true);
 }
@@ -586,14 +585,14 @@ bool C4MaterialMap::SaveEnumeration(C4Group &hGroup)
 bool C4MaterialMap::LoadEnumeration(C4Group &hGroup)
 {
 	// Load enumeration map (from savegame), succeed if not present
-	StdStrBuf mapbuf;
-	if (!hGroup.LoadEntryString(C4CFN_MatMap, &mapbuf)) return true;
+	std::optional<std::string> mapbuf = hGroup.LoadEntryString(C4CFN_MatMap);
+	if (!mapbuf) return true;
 
 	// Sort material array by enumeration map, fail if some missing
 	const char *csearch;
 	char cmatname[C4M_MaxName+1];
 	int32_t cmat=0;
-	if (!(csearch = SSearch(mapbuf.getData(),"[Enumeration]"))) { return false; }
+	if (!(csearch = SSearch(mapbuf->c_str(),"[Enumeration]"))) { return false; }
 	csearch=SAdvanceSpace(csearch);
 	while (IsIdentifier(*csearch))
 	{

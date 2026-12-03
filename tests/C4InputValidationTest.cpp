@@ -75,13 +75,9 @@ TEST(C4InputValidationTest, Irc)
 	EXPECT_EQ("#openclonk", Validated("x", C4InVal::VAL_IRCChannel));
 }
 
-TEST(C4InputValidationTest, CharArrayAndStdStrBuf)
+TEST(C4InputValidationTest, CharArray)
 {
 	char buf[10] = "a/b";
 	EXPECT_TRUE(C4InVal::ValidateFilename(buf, sizeof(buf) - 1));
 	EXPECT_STREQ("a_b", buf);
-
-	StdStrBuf text("  Sven ", true);
-	EXPECT_TRUE(C4InVal::ValidateString(text, C4InVal::VAL_NameNoEmpty));
-	EXPECT_STREQ("Sven", text.getData());
 }

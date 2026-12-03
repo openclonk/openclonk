@@ -121,14 +121,6 @@ void C4ComponentHost::CopyFilePathFromGroup(const C4Group &hGroup)
 	FilePath += Filename;
 }
 
-bool C4ComponentHost::GetLanguageString(const char *szLanguage, StdStrBuf &rTarget)
-{
-	std::optional<std::string> text = GetLanguageString(szLanguage);
-	if (!text) return false;
-	rTarget.Copy(text->c_str());
-	return true;
-}
-
 std::optional<std::string> C4ComponentHost::GetLanguageString(const char *szLanguage) const
 {
 	const char *cptr;

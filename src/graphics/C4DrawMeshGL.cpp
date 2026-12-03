@@ -165,10 +165,9 @@ namespace
 	{
 		std::string buf;
 
-		StdStrBuf loaded_code;
-		if (::GraphicsResource.Files.LoadEntryString("MeshVertexShader.glsl", &loaded_code))
+		if (std::optional<std::string> loaded_code = ::GraphicsResource.Files.LoadEntryString("MeshVertexShader.glsl"))
 		{
-			buf = loaded_code;
+			buf = std::move(*loaded_code);
 		}
 		else
 		{

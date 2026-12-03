@@ -28,9 +28,8 @@
 bool C4Surface::LoadAny(C4Group &hGroup, const char *szName, bool fOwnPal, bool fNoErrIfNotFound, int iFlags)
 {
 	// Entry name
-	StdStrBuf szFilename;
-	szFilename.Copy(szName ? szName : "");
-	if (!*GetExtension(szFilename.getData()))
+	std::string szFilename = szName ? szName : "";
+	if (!*GetExtension(szFilename.c_str()))
 	{
 		// no extension: Default to extension that is found as file in group
 		const char * const extensions[] = { "png", "bmp", "jpeg", "jpg", nullptr };
@@ -38,21 +37,20 @@ bool C4Surface::LoadAny(C4Group &hGroup, const char *szName, bool fOwnPal, bool 
 		while ((szExt = extensions[i++]))
 		{
 			EnforceExtension(&szFilename, szExt);
-			if (hGroup.FindEntry(szFilename.getData())) break;
+			if (hGroup.FindEntry(szFilename.c_str())) break;
 		}
 	}
 	// Load surface
-	return Load(hGroup,szFilename.getData(),fOwnPal,fNoErrIfNotFound,iFlags);
+	return Load(hGroup,szFilename.c_str(),fOwnPal,fNoErrIfNotFound,iFlags);
 }
 
 
 bool C4Surface::LoadAny(C4GroupSet &hGroupset, const char *szName, bool fOwnPal, bool fNoErrIfNotFound, int iFlags)
 {
 	// Entry name
-	StdStrBuf szFilename;
-	szFilename.Copy(szName ? szName : "");
+	std::string szFilename = szName ? szName : "";
 	C4Group * pGroup;
-	if (!*GetExtension(szFilename.getData()))
+	if (!*GetExtension(szFilename.c_str()))
 	{
 		// no extension: Default to extension that is found as file in group
 		const char * const extensions[] = { "png", "bmp", "jpeg", "jpg", nullptr };
@@ -60,15 +58,15 @@ bool C4Surface::LoadAny(C4GroupSet &hGroupset, const char *szName, bool fOwnPal,
 		while ((szExt = extensions[i++]))
 		{
 			EnforceExtension(&szFilename, szExt);
-			pGroup = hGroupset.FindEntry(szFilename.getData());
+			pGroup = hGroupset.FindEntry(szFilename.c_str());
 			if (pGroup) break;
 		}
 	}
 	else
-		pGroup = hGroupset.FindEntry(szFilename.getData());
+		pGroup = hGroupset.FindEntry(szFilename.c_str());
 	if (!pGroup) return false;
 	// Load surface
-	return Load(*pGroup,szFilename.getData(),fOwnPal,fNoErrIfNotFound,iFlags);
+	return Load(*pGroup,szFilename.c_str(),fOwnPal,fNoErrIfNotFound,iFlags);
 }
 
 bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrIfNotFound, int iFlags)
@@ -76,9 +74,9 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 	int ScaleToSet = 1;
 	// Image is scaled?
 	std::string strFilename;
-	StdStrBuf strBasename; strBasename.Copy(szFilename ? szFilename : ""); RemoveExtension(&strBasename);
+	std::string strBasename = szFilename ? szFilename : ""; RemoveExtension(&strBasename);
 	int32_t extpos; int scale;
-	if (((extpos = SCharLastPos('.', strBasename.getData())) > -1) && (sscanf(strBasename.getData()+extpos+1, "%d", &scale) == 1))
+	if (((extpos = SCharLastPos('.', strBasename.c_str())) > -1) && (sscanf(strBasename.c_str()+extpos+1, "%d", &scale) == 1))
 	{
 		// Filename with scale information was passed. Just store scale.
 		ScaleToSet = scale;
@@ -87,12 +85,12 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 	{
 		// a filename with out scale information was passed in
 		// Look for scaled images
-		const size_t base_length = strBasename.getLength();
+		const size_t base_length = strBasename.size();
 		std::string strExtension(GetExtension(szFilename));
 		if (!strExtension.empty())
 		{
-			StdStrBuf scaled_name;
-			std::string wildcard(strBasename.getData());
+			std::string scaled_name;
+			std::string wildcard(strBasename.c_str());
 			wildcard += ".*.";
 			wildcard += strExtension;
 			int max_scale = -1;
@@ -101,7 +99,7 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 				do
 				{
 					int scale = -1;
-					if (sscanf(scaled_name.getData() + base_length + 1, "%d", &scale) == 1)
+					if (sscanf(scaled_name.c_str() + base_length + 1, "%d", &scale) == 1)
 						if (scale > max_scale)
 						{
 							max_scale = scale;
@@ -211,14 +209,13 @@ bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
 bool C4Surface::SavePNG(C4Group &hGroup, const char *szFilename, bool fSaveAlpha, bool fSaveOverlayOnly)
 {
 	// Using temporary file at C4Group temp path
-	StdStrBuf szTemp;
-	szTemp.Copy(C4Group_GetTempPath());
-	szTemp.Append(GetFilename(szFilename));
+	std::string szTemp = C4Group_GetTempPath();
+	szTemp += GetFilename(szFilename);
 	MakeTempFilename(&szTemp);
 	// Save to temporary file
-	if (!C4Surface::SavePNG(szTemp.getData(), fSaveAlpha, fSaveOverlayOnly, false)) return false;
+	if (!C4Surface::SavePNG(szTemp.c_str(), fSaveAlpha, fSaveOverlayOnly, false)) return false;
 	// Move temp file to group
-	if (!hGroup.Move(szTemp.getData(),GetFilename(szFilename))) return false;
+	if (!hGroup.Move(szTemp.c_str(),GetFilename(szFilename))) return false;
 	// Success
 	return true;
 }

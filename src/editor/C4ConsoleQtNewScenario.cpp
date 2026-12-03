@@ -96,11 +96,11 @@ bool C4ConsoleQtDefinitionFileListModel::DefFileInfo::OpenGroup()
 		if (!grp.OpenAsChild(&parent->grp, filename.c_str())) return false;
 	}
 	// Init child array (without loading full groups)
-	StdStrBuf child_filename;
+	std::string child_filename;
 	children.reserve(grp.EntryCount(C4CFN_DefFiles));
 	grp.ResetSearch();
 	while (grp.FindNextEntry(C4CFN_DefFiles, &child_filename))
-		children.emplace_back(new DefFileInfo(this, child_filename.getData(), nullptr));
+		children.emplace_back(new DefFileInfo(this, child_filename.c_str(), nullptr));
 	return true;
 }
 
@@ -330,11 +330,11 @@ void C4ConsoleQtNewScenarioDlg::InitScenarioTemplateList()
 		{
 			// All scenarios within the template group are possible scenario templates
 			template_group->ResetSearch();
-			StdStrBuf template_filename;
+			std::string template_filename;
 			while (template_group->FindNextEntry(C4CFN_ScenarioFiles, &template_filename))
 			{
 				bool is_default = (template_group == &system_templates) && (template_filename == C4CFN_DefaultScenarioTemplate);
-				AddScenarioTemplate(*template_group, template_filename.getData(), is_default);
+				AddScenarioTemplate(*template_group, template_filename.c_str(), is_default);
 			}
 		}
 	}
@@ -350,12 +350,11 @@ void C4ConsoleQtNewScenarioDlg::AddScenarioTemplate(C4Group &parent, const char 
 	if (!template_c4s.Load(grp)) return;
 	// Title from file or scenario core
 	C4ComponentHost title_file;
-	StdCopyStrBuf title(template_c4s.Head.Title);
 	C4Language::LoadComponentHost(&title_file, grp, C4CFN_Title, Config.General.LanguageEx);
-	title_file.GetLanguageString(Config.General.LanguageEx, title);
+	std::string title = title_file.GetLanguageString(Config.General.LanguageEx).value_or(template_c4s.Head.Title);
 	// Add it; remember full path as user data
 	std::string template_path = grp.GetFullName();
-	ui.templateComboBox->addItem(QString(title.getData()), QString(template_path.c_str()));
+	ui.templateComboBox->addItem(QString(title.c_str()), QString(template_path.c_str()));
 	all_template_c4s.push_back(template_c4s);
 	// Add any extra definition (e.g. pointing into a scenario) to selection model
 	// "extra" definitions are those that use non-ocd-files anywhere in their path

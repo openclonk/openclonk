@@ -40,21 +40,15 @@ const char *GetExtension(const char *fname);
 void DefaultExtension(std::string *filename, const char *extension);
 void EnforceExtension(std::string *filename, const char *extension);
 void RemoveExtension(std::string *filename);
-// Transitional overloads for callers that still use StdStrBuf
-void DefaultExtension(StdStrBuf *sFilename, const char *szExtension);
-void EnforceExtension(StdStrBuf *sFilename, const char *szExtension);
-void RemoveExtension(StdStrBuf *psFileName);
 void AppendBackslash(char *szFileName);
 void TruncateBackslash(char *szFilename);
 void MakeTempFilename(std::string *filename);
-void MakeTempFilename(StdStrBuf *sFileName); // transitional
 bool WildcardListMatch(const char *szWildcardList, const char *szString); // match string in list like *.png|*.bmp
 bool IsWildcardString(const char *szString); // does szString contain wildcard characters?
 bool WildcardMatch(const char *szWildcard, const char *szString);
 bool TruncatePath(char *szPath);
 // (Extended) parent path without trailing backslash, or nothing if there is none
 std::optional<std::string> GetParentPath(const char *filename);
-bool GetParentPath(const char *szFilename, StdStrBuf *outBuf); // transitional
 const char *GetRelativePathS(const char *strPath, const char *strRelativeTo);
 bool IsGlobalPath(const char *szPath);
 

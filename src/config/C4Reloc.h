@@ -84,7 +84,6 @@ public:
 	bool Open(C4Group& group, const char* filename) const;
 	// Full path of the item in the first path that has it
 	std::optional<std::string> LocateItem(const char* filename) const;
-	bool LocateItem(const char* filename, StdStrBuf& str) const; // transitional
 private:
 	PathList Paths;
 };

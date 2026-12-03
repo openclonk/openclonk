@@ -692,8 +692,7 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 	// password is currently set - a single click only clears the password
 	if (::Network.GetPassword() && *::Network.GetPassword())
 	{
-		StdStrBuf empty;
-		OnPasswordSet(empty);
+		OnPasswordSet(std::string());
 		return;
 	}
 	// password button pressed: Show dialog to set/change current password

@@ -142,15 +142,6 @@ public:
 	std::tuple<std::string, int> BreakMessage(const char *szMsg, int iWdt, bool fCheckMarkup, float fZoom=1.0f);
 	int BreakMessage(const char *szMsg, int iWdt, char *szOut, int iMaxOutLen, bool fCheckMarkup, float fZoom=1.0f);
 	int BreakMessage(const char *szMsg, int iWdt, std::string *pOut, bool fCheckMarkup, float fZoom=1.0f);
-	// Transitional overload for callers that are not converted to std::string yet
-	int BreakMessage(const char *szMsg, int iWdt, StdStrBuf *pOut, bool fCheckMarkup, float fZoom=1.0f)
-	{
-		if (!szMsg || !pOut) return 0;
-		std::string out;
-		int height = BreakMessage(szMsg, iWdt, &out, fCheckMarkup, fZoom);
-		pOut->Copy(out.c_str(), out.size());
-		return height;
-	}
 	// get message break and pos after message break - does not regard any manual line breaks!
 	int GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBreakWidth, float fZoom=1.0f);
 

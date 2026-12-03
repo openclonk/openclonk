@@ -124,16 +124,3 @@ std::string C4LangStringTable::ReplaceStrings(std::string_view text) const
 	return result;
 }
 
-void C4LangStringTable::ReplaceStrings(std::string_view source, StdStrBuf &rTarget)
-{
-	if (source.empty())
-	{
-		return;
-	}
-	rTarget.Copy(ReplaceStrings(source).c_str());
-}
-
-void C4LangStringTable::ReplaceStrings(StdStrBuf &rBuf)
-{
-	ReplaceStrings(std::string_view(rBuf), rBuf);
-}

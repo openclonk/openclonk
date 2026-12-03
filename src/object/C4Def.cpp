@@ -55,9 +55,7 @@ public:
 
 	std::string LoadShaderCode(const char* filename) override
 	{
-		StdStrBuf ret;
-		if (!Group.LoadEntryString(filename, &ret)) return std::string();
-		return ret;
+		return Group.LoadEntryString(filename).value_or(std::string());
 	}
 
 	void AddShaderSlices(C4Shader& shader, int ssc) override
@@ -140,13 +138,11 @@ void C4Def::DefaultDefCore()
 
 bool C4Def::LoadDefCore(C4Group &hGroup)
 {
-	StdStrBuf Source;
-	if (hGroup.LoadEntryString(C4CFN_DefCore,&Source))
+	if (std::optional<std::string> Source = hGroup.LoadEntryString(C4CFN_DefCore))
 	{
 		std::string Name = hGroup.GetFullName() + FormatString("%cDefCore.txt", DirectorySeparator);
-		if (!Compile(Source.getData(), Name.c_str()))
+		if (!Compile(Source->c_str(), Name.c_str()))
 			return false;
-		Source.Clear();
 
 		// Check mass
 		if (Mass < 0)
@@ -420,23 +416,22 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 	// Load all mesh materials from this folder
 	C4DefAdditionalResourcesLoader loader(hGroup);
 	hGroup.ResetSearch();
-	StdStrBuf MaterialFilename;
+	std::string MaterialFilename;
 	
 	for (const auto &mat : mesh_materials)
 	{
 		::MeshMaterialManager.Remove(mat, &gfx_backup->GetUpdater());
 	}
 	mesh_materials.clear();
-	while (hGroup.FindNextEntry(C4CFN_DefMaterials, &MaterialFilename, nullptr, MaterialFilename.getLength() > 0))
+	while (hGroup.FindNextEntry(C4CFN_DefMaterials, &MaterialFilename, nullptr, !MaterialFilename.empty()))
 	{
-		StdStrBuf material;
-		if (hGroup.LoadEntryString(MaterialFilename, &material))
+		if (std::optional<std::string> material = hGroup.LoadEntryString(MaterialFilename))
 		{
 			try
 			{
 				std::string buf = hGroup.GetName();
-				buf += "/"; buf += std::string_view(MaterialFilename);
-				auto new_materials = ::MeshMaterialManager.Parse(material.getData(), buf.c_str(), loader);
+				buf += "/"; buf += MaterialFilename;
+				auto new_materials = ::MeshMaterialManager.Parse(material->c_str(), buf.c_str(), loader);
 				mesh_materials.insert(new_materials.begin(), new_materials.end());
 			}
 			catch (const StdMeshMaterialError& ex)

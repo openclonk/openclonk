@@ -50,7 +50,7 @@ C4ParticleDefCore::C4ParticleDefCore()
 bool C4ParticleDefCore::Compile(char *particle_source, const char *name)
 {
 	return CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "Particle"),
-	       StdStrBuf(particle_source), name);
+	       particle_source ? particle_source : "", name);
 }
 
 C4ParticleDef::C4ParticleDef() : C4ParticleDefCore()

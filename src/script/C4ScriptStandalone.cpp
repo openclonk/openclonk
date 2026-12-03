@@ -64,7 +64,7 @@ static int RunFile(const char * filename, bool checkOnly)
 	}
 
 	// get scripts
-	StdStrBuf fn;
+	std::string fn;
 	File.ResetSearch();
 	if (!File.FindNextEntry(filename, &fn))
 	{
@@ -73,7 +73,7 @@ static int RunFile(const char * filename, bool checkOnly)
 	}
 
 	InitializeC4Script();
-	GameScript.Load(File, fn.getData(), nullptr, nullptr);
+	GameScript.Load(File, fn.c_str(), nullptr, nullptr);
 	if (!checkOnly)
 		RunLoadedC4Script();
 	ClearC4Script();

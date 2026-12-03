@@ -301,7 +301,7 @@ public:
 
 	bool Open(C4Group &rGrp);
 	bool ReadBinary(const StdBuf &Buf);
-	bool ReadText(const StdStrBuf &Buf);
+	bool ReadText(const std::string &Buf);
 	void NextChunk(); // point to next prepared chunk in mem or read it
 	bool NextSequentialChunk(); // read from seq file until a new chunk has been filled
 	std::string ReWriteText();

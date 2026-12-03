@@ -103,14 +103,14 @@ void C4LoaderScreen::SetBlackScreen(bool fIsBlack)
 void C4LoaderScreen::SeekLoaderScreens(C4Group &rFromGrp, const std::string &wildcard)
 {
 	// seek for png, jpg, jpeg, bmp
-	StdStrBuf filename;
+	std::string filename;
 	for (bool found = rFromGrp.FindEntry(wildcard.c_str(), &filename); found; found = rFromGrp.FindNextEntry(wildcard.c_str(), &filename))
 	{
 		// potential candidate - check file extension
-		std::string extension{ GetExtension(filename.getData()) };
+		std::string extension{ GetExtension(filename.c_str()) };
 		std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
 		if (extension == "png" || extension == "jpg" || extension == "jpeg" || extension == "bmp") {
-			loaders.emplace(&rFromGrp, std::string(filename.getData()));
+			loaders.emplace(&rFromGrp, std::string(filename.c_str()));
 		}
 	}
 }

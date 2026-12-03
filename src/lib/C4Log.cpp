@@ -295,12 +295,12 @@ size_t GetLogPos()
 	return FileSize(sLogFileName.c_str());
 }
 
-bool GetLogSection(size_t iStart, size_t iLength, StdStrBuf &rsOut)
+std::optional<std::string> GetLogSection(size_t iStart, size_t iLength)
 {
-	if (!iLength) { rsOut.Clear(); return true; }
+	if (!iLength) return std::string();
 	// read section from log file
 	std::optional<std::string> BufOrig = LoadFileToString(sLogFileName.c_str());
-	if (!BufOrig) return false;
+	if (!BufOrig) return std::nullopt;
 	char *szBuf = BufOrig->data();
 	size_t iSize = BufOrig->size();
 	// reduce to desired buffer section
@@ -328,10 +328,8 @@ bool GetLogSection(size_t iStart, size_t iLength, StdStrBuf &rsOut)
 		// write a Clonk-linebreak
 		if (*szPosRead) *szPosWrite++ = '|';
 	}
-	// done; create string buffer from data
-	rsOut.Copy(szBuf, szPosWrite - szBuf);
-	// done, success
-	return true;
+	// done; create string from data
+	return std::string(szBuf, szPosWrite - szBuf);
 }
 
 bool ShaderLog(const char *szMessage)

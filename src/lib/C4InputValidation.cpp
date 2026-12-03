@@ -30,14 +30,6 @@ namespace C4InVal
 		return fInvalid;
 	}
 
-	bool ValidateString(StdStrBuf &rsString, ValidationOption eOption)
-	{
-		std::string text = rsString;
-		bool fInvalid = ValidateString(text, eOption);
-		if (fInvalid) rsString.Copy(text.c_str(), text.size());
-		return fInvalid;
-	}
-
 	bool ValidateString(std::string &rsString, ValidationOption eOption)
 	{
 		bool fValid = true;

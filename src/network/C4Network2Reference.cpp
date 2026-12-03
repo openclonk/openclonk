@@ -251,7 +251,7 @@ std::optional<std::string> C4Network2UpdateClient::GetUpdateURL()
 	{
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(
 		                                     mkNamingAdapt(mkParAdapt(UpdateURL, StdCompiler::RCT_All), "UpdateURL", ""),
-		                                     C4ENGINENAME), StdStrBuf(ResultString));
+		                                     C4ENGINENAME), ResultString);
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
@@ -272,7 +272,7 @@ std::optional<std::string> C4Network2UpdateClient::GetVersion()
 	{
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(
 		                                     mkNamingAdapt(mkParAdapt(Version, StdCompiler::RCT_All), "Version", ""),
-		                                     C4ENGINENAME), StdStrBuf(ResultString));
+		                                     C4ENGINENAME), ResultString);
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
@@ -300,8 +300,7 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 	{
 		// Create compiler
 		StdCompilerINIRead Comp;
-		StdStrBuf Input(ResultString);
-		Comp.setInput(Input);
+		Comp.setInput(ResultString);
 		Comp.Begin();
 		// Read reference count
 		Comp.Value(mkNamingCountAdapt(rRefCount, "Reference"));

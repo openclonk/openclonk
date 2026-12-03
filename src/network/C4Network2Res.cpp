@@ -365,18 +365,18 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 	if (Reloc.Open(Grp, strFilePath))
 		return SetByGroup(&Grp, fTemp, eType, iResID, szResName, fSilent);
 	// so it needs to be a file
-	StdStrBuf szFullFile;
-	if (!Reloc.LocateItem(szFile, szFullFile))
+	std::optional<std::string> szFullFile = Reloc.LocateItem(szFile);
+	if (!szFullFile)
 		{ if (!fSilent) LogF("SetByFile: file %s not found!", strFilePath); return false; }
 	// calc checksum
 	uint32_t iCRC32;
-	if (!GetFileCRC(szFullFile.getData(), &iCRC32)) return false;
+	if (!GetFileCRC(szFullFile->c_str(), &iCRC32)) return false;
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
 	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, szResName, szFile, fTemp ? "temp" : "static");
 #endif
 	// set core
-	Core.Set(eType, iResID, Config.AtRelativePath(szFullFile.getData()), iCRC32);
+	Core.Set(eType, iResID, Config.AtRelativePath(szFullFile->c_str()), iCRC32);
 	// set own data
 	fDirty = true;
 	fTempFile = fTemp;

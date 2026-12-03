@@ -276,10 +276,9 @@ bool C4Game::OpenScenario()
 
 	// Title
 	C4Language::LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx);
-	StdStrBuf title;
-	if (Title.GetLanguageString(Config.General.LanguageEx, title))
+	if (std::optional<std::string> title = Title.GetLanguageString(Config.General.LanguageEx))
 	{
-		ScenarioTitle = title;
+		ScenarioTitle = std::move(*title);
 	}
 	else
 	{
@@ -2230,7 +2229,7 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 			else
 			{
 				// Write objects script to file!
-				StdStrBuf data = file->GrabFileContents();
+				std::string data = file->GrabFileContents();
 				result = group.Add(C4CFN_ScenarioObjectsScript, data, false, true);
 			}
 		}
@@ -2246,13 +2245,13 @@ bool C4Game::SaveGameTitle(C4Group &group)
 	{
 		char* bytes;
 		size_t size;
-		StdStrBuf real_filename;
+		std::string real_filename;
 
 		if (ScenarioFile.FindEntry(FormatString("%s.*",C4CFN_ScenarioTitle).c_str(), &real_filename, &size))
 		{
-			if (ScenarioFile.LoadEntry(real_filename.getData(), &bytes, &size))
+			if (ScenarioFile.LoadEntry(real_filename.c_str(), &bytes, &size))
 			{
-				group.Add(real_filename.getData(), bytes, size, false, true);
+				group.Add(real_filename.c_str(), bytes, size, false, true);
 			}
 		}
 	}
@@ -3008,14 +3007,14 @@ bool C4Game::InitScriptEngine()
 	C4Group &File = Application.SystemGroup;
 
 	// get scripts
-	StdStrBuf filename;
+	std::string filename;
 	File.ResetSearch();
-	while (File.FindNextEntry(C4CFN_ScriptFiles, &filename, nullptr, !!filename.getLength()))
+	while (File.FindNextEntry(C4CFN_ScriptFiles, &filename, nullptr, !!filename.size()))
 	{
 		// host will be destroyed by script engine, so drop the references
 		C4ScriptHost *script_host = new C4ExtraScriptHost();
 		script_host->Reg2List(&ScriptEngine);
-		script_host->Load(File, filename.getData(), Config.General.LanguageEx, &MainSysLangStringTable);
+		script_host->Load(File, filename.c_str(), Config.General.LanguageEx, &MainSysLangStringTable);
 	}
 
 	// if it's a physical group: watch out for changes
@@ -3557,26 +3556,26 @@ bool C4Game::LoadScenarioComponents()
 		Names.Load(ScenarioFile, C4CFN_Names);
 	}
 	// scenario sections
-	StdStrBuf filename;
+	std::string filename;
 	ScenarioFile.ResetSearch();
-	while (ScenarioFile.FindNextEntry(C4CFN_ScenarioSections, &filename, nullptr, !!filename.getLength()))
+	while (ScenarioFile.FindNextEntry(C4CFN_ScenarioSections, &filename, nullptr, !!filename.size()))
 	{
 		// get section name
-		StdStrBuf section_name;
+		std::string section_name;
 		int32_t wildcard_pos = SCharPos('*', C4CFN_ScenarioSections);
-		section_name.Copy(filename.getData() + wildcard_pos);
+		section_name = filename.c_str() + wildcard_pos;
 		RemoveExtension(&section_name);
-		if (section_name.getLength()>C4MaxName || !section_name.getLength())
+		if (section_name.size()>C4MaxName || !section_name.size())
 		{
 			DebugLog("invalid section name");
-			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).c_str());
+			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.c_str()).c_str());
 			return false;
 		}
 		// load this section into temp store
-		C4ScenarioSection *pSection = new C4ScenarioSection(section_name.getData());
-		if (!pSection->ScenarioLoad(filename.getData(), false))
+		C4ScenarioSection *pSection = new C4ScenarioSection(section_name.c_str());
+		if (!pSection->ScenarioLoad(filename.c_str(), false))
 		{
-			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).c_str());
+			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.c_str()).c_str());
 			return false;
 		}
 	}
@@ -3588,7 +3587,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 {
 	// called for scenario local and definition local System.ocg groups
 	C4Group SysGroup;
-	StdStrBuf filename;
+	std::string filename;
 	if (SysGroup.OpenAsChild(&parent_group, C4CFN_System))
 	{
 		C4LangStringTable *local_strings = new C4LangStringTable();
@@ -3613,12 +3612,12 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 		}
 		// load all scripts in there
 		SysGroup.ResetSearch();
-		while (SysGroup.FindNextEntry(C4CFN_ScriptFiles, &filename, nullptr, !!filename.getLength()))
+		while (SysGroup.FindNextEntry(C4CFN_ScriptFiles, &filename, nullptr, !!filename.size()))
 		{
 			// host will be destroyed by script engine, so drop the references
 			C4ScriptHost *script_host = new C4ExtraScriptHost();
 			script_host->Reg2List(&ScriptEngine);
-			script_host->Load(SysGroup, filename.getData(), Config.General.LanguageEx, local_strings);
+			script_host->Load(SysGroup, filename.c_str(), Config.General.LanguageEx, local_strings);
 		}
 		// if it's a physical group: watch out for changes
 		if (!SysGroup.IsPacked() && Game.pFileMonitor)
@@ -4461,8 +4460,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	// clear transfer zones
 	TransferZones.Clear();
 	// backup old sky
-	std::string old_sky;
-	old_sky = C4S.Landscape.SkyDef;
+	std::string old_sky = C4S.Landscape.SkyDef;
 	// do not warn on ignored values in main section
 	// they are caused because not all parts of scenario core are compiled on section change
 	bool is_main_section = SEqualNoCase(section_to_load->name.c_str(), C4ScenSect_Main);

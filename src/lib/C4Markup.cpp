@@ -178,12 +178,3 @@ bool C4Markup::StripMarkup(std::string &text)
 	return stripped;
 }
 
-bool C4Markup::StripMarkup(StdStrBuf *sText)
-{
-	// strip any markup codes from given text buffer
-	char *buf = sText->GrabPointer();
-	if (!buf) return false;
-	bool fSuccess = StripMarkup(buf);
-	sText->Take(buf);
-	return fSuccess;
-}

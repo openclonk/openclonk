@@ -83,7 +83,6 @@ public:
 	std::string OpeningTags() const; // get all opening tags at the current location
 
 	static bool StripMarkup(char *szText); // strip any markup codes from given text buffer
-	static bool StripMarkup(StdStrBuf *sText); // strip any markup codes from given text buffer
 	static bool StripMarkup(std::string &text); // strip any markup codes from given text
 };
 #endif // INC_STDMARKUP

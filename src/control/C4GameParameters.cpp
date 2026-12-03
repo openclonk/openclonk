@@ -431,12 +431,11 @@ bool C4GameParameters::Load(C4Group &hGroup, C4Scenario *pScenario, const char *
 		{ LogFatal(LoadResStr("IDS_PRC_ERRORLOADINGTEAMS")); return false; }
 
 	// Compile data
-	StdStrBuf Buf;
-	if (hGroup.LoadEntryString(C4CFN_Parameters, &Buf))
+	if (std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_Parameters))
 	{
 		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(
 		      mkNamingAdapt(mkParAdapt(*this, pScenario), "Parameters"),
-		      Buf,
+		      *Buf,
 		      C4CFN_Parameters))
 			return false;
 	}
@@ -487,7 +486,7 @@ bool C4GameParameters::Save(C4Group &hGroup, C4Scenario *pScenario)
 {
 
 	// Write Parameters.txt
-	StdStrBuf ParData = DecompileToBuf<StdCompilerINIWrite>(
+	std::string ParData = DecompileToBuf<StdCompilerINIWrite>(
 	                      mkNamingAdapt(mkParAdapt(*this, pScenario), "Parameters"));
 	if (!hGroup.Add(C4CFN_Parameters, ParData, false, true))
 		return false;
