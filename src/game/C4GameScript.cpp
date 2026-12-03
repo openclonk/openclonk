@@ -1273,11 +1273,11 @@ static C4String * FnGetDefinitionGroupPath(C4PropList * _this)
 	}
 	// Resolve definition
 	C4Def *def = _this->GetDef();
-	if (!def || !def->ConsoleGroupPath.getData())
+	if (!def || !def->ConsoleGroupPath)
 	{
 		return nullptr;
 	}
-	return ::Strings.RegString(def->ConsoleGroupPath.getData());
+	return ::Strings.RegString(*def->ConsoleGroupPath);
 }
 
 static C4Value FnGetBaseMaterial(C4PropList * _this, int player_nr, C4ID id, int index, int category)

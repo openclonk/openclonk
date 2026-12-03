@@ -183,34 +183,32 @@ bool C4RankSystem::Load(C4Group &hGroup, const char *szFilenames, int DefRankBas
 	return true;
 }
 
-StdStrBuf C4RankSystem::GetRankName(int iRank, bool fReturnLastIfOver)
+std::optional<std::string> C4RankSystem::GetRankName(int iRank, bool fReturnLastIfOver)
 {
-	if (iRank<0) return StdStrBuf();
+	if (iRank<0) return std::nullopt;
 	// if a new-style ranklist is loaded, seek there
 	if (pszRankNames)
 	{
-		if (iRankNum<=0) return StdStrBuf();
+		if (iRankNum<=0) return std::nullopt;
 		// overflow check
 		if (iRank>=iRankNum*(iRankExtNum+1))
 		{
 			// rank undefined: Fallback to last rank
-			if (!fReturnLastIfOver) return StdStrBuf();
+			if (!fReturnLastIfOver) return std::nullopt;
 			iRank = iRankNum*(iRankExtNum+1)-1;
 		}
-		StdStrBuf sResult;
 		if (iRank >= iRankNum)
 		{
 			// extended rank composed of two parts
 			int iExtension = iRank / iRankNum - 1;
 			iRank = iRank % iRankNum;
-			sResult.Format(pszRankExtensions[iExtension], pszRankNames[iRank]);
+			return FormatString(pszRankExtensions[iExtension], pszRankNames[iRank]);
 		}
 		else
 		{
 			// simple rank
-			sResult.Ref(pszRankNames[iRank]);
+			return std::string(pszRankNames[iRank]);
 		}
-		return sResult;
 	}
 #ifdef _WIN32
 	// old-style registry fallback
@@ -221,12 +219,12 @@ StdStrBuf C4RankSystem::GetRankName(int iRank, bool fReturnLastIfOver)
 		sprintf(keyname,"Rank%03d",iRank+1);
 		rankname = GetRegistryString(Register,keyname);
 		if (!rankname.isNull())
-			return rankname;
-		if (!fReturnLastIfOver) return StdStrBuf();
+			return std::string(rankname);
+		if (!fReturnLastIfOver) return std::nullopt;
 		--iRank;
 	}
 #endif
-	return StdStrBuf();
+	return std::nullopt;
 }
 
 int C4RankSystem::Experience(int iRank)

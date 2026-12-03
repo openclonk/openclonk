@@ -1019,8 +1019,8 @@ bool C4Player::MakeCrewMember(C4Object *pObj, bool fForceInfo, bool fDoCalls)
 	if (!pObj->Info && fForceInfo)
 	{
 		// Find crew info by name
-		if (pObj->nInfo)
-			cInf = CrewInfoList.GetIdle(pObj->nInfo.getData());
+		if (!pObj->nInfo.empty())
+			cInf = CrewInfoList.GetIdle(pObj->nInfo.c_str());
 
 		// Find crew info by id
 		if (!cInf)

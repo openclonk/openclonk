@@ -165,7 +165,7 @@ private:
 	void LoadRankFaces(C4Group &hGroup);
 	void LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem);
 
-	std::set<StdCopyStrBuf> mesh_materials;
+	std::set<std::string> mesh_materials;
 
 // Here begins the C4Def
 	friend class C4DefList;
@@ -173,8 +173,8 @@ public:
 	C4Def();
 	~C4Def() override;
 public:
-	StdCopyStrBuf Filename;
-	StdCopyStrBuf ConsoleGroupPath; // file path as used in the definition list viewer in the console. Only initialized in editor mode.
+	std::string Filename;
+	std::optional<std::string> ConsoleGroupPath; // file path as used in the definition list viewer in the console. Only initialized in editor mode.
 	int32_t Creation;
 	int32_t Count; // number of instanciations
 

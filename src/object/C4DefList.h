@@ -35,7 +35,7 @@ protected:
 	C4Def *FirstDef;
 	// Localized names of definition parent groups that do not contain a definition themselves
 	// Loaded for editor definition list
-	std::map<StdCopyStrBuf, StdCopyStrBuf> localized_group_folder_names;
+	std::map<std::string, std::string> localized_group_folder_names;
 public:
 	void Default();
 	void Clear();
@@ -52,7 +52,7 @@ public:
 	C4Def *GetDef(int32_t Index);
 	std::vector<C4Def*> GetAllDefs(C4String *filter_property=nullptr) const;
 	C4Def *GetByPath(const char *szPath);
-	C4Def *GetByName(const StdStrBuf &);
+	C4Def *GetByName(const std::string &);
 	int32_t GetDefCount();
 	int32_t GetIndex(C4ID id);
 	int32_t RemoveTemporary();

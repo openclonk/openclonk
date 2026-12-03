@@ -68,7 +68,7 @@ C4Def* C4DefList::ID2Def(C4ID id)
 	return nullptr;
 }
 
-C4Def* C4DefList::GetByName(const StdStrBuf& name)
+C4Def* C4DefList::GetByName(const std::string& name)
 {
 	return ID2Def(C4ID(name));
 }

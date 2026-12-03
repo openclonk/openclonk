@@ -164,7 +164,7 @@ public:
 	// Commands
 	C4Command *Command;
 
-	StdCopyStrBuf nInfo;
+	std::string nInfo;
 
 	class C4GraphicsOverlay *pGfxOverlay;  // singly linked list of overlay graphics
 protected:
@@ -353,7 +353,7 @@ public:
 
 	bool AdjustWalkRotation(int32_t iRangeX, int32_t iRangeY, int32_t iSpeed);
 
-	StdStrBuf GetInfoString(); // return def desc plus effects
+	std::string GetInfoString(); // return def desc plus effects
 
 	bool CanConcatPictureWith(C4Object *pOtherObject) const; // return whether this object should be grouped with the other in activation lists, contents list, etc.
 

@@ -1993,7 +1993,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				StdStrBuf str;
 				if (cursor->Info->Rank > 0)
 				{
-					str.Format("%s|%s", cursor->Info->sRankName.getData(), cursor->GetName());
+					str.Format("%s|%s", cursor->Info->sRankName.c_str(), cursor->GetName());
 					texthgt += texthgt;
 				}
 				else
@@ -2515,7 +2515,7 @@ bool C4Game::ReloadDef(C4ID id)
 	if (!::GraphicsResource.RegisterMainGroups()) return false;
 
 	// Message
-	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.getData()));
+	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.c_str()));
 
 	// Reload def
 	bool reload_succeeded;

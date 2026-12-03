@@ -49,12 +49,12 @@ void C4PlayerInfoCore::Default(C4RankSystem *pRanks)
 	*LeagueName = '\0';
 	LastRound.Default();
 	ExtraData = C4ValueMapData();
-	PrefControl.Clear();
+	PrefControl.clear();
 	Rank = 0;
 	SCopy("Neuling",PrefName,C4MaxName);
 	if (pRanks)
 	{
-		SCopy(pRanks->GetRankName(Rank, false).getData(), RankName, C4MaxName);
+		SCopy(pRanks->GetRankName(Rank, false).value_or("").c_str(), RankName, C4MaxName);
 	}
 	else
 	{
@@ -68,7 +68,7 @@ void C4PlayerInfoCore::Default(C4RankSystem *pRanks)
 	PrefMouse = 1;
 	OldPrefControlStyle = 0;
 	OldPrefAutoContextMenu = 0;
-	PrefControl.Clear();
+	PrefControl.clear();
 	ExtraData.Reset();
 }
 
@@ -92,9 +92,9 @@ bool C4PlayerInfoCore::Load(C4Group &hGroup)
 	if (hGroup.LoadEntryString(C4CFN_PlayerInfoCore, &Source))
 	{
 		// Compile
-		StdStrBuf GrpName = hGroup.GetFullName();
-		GrpName.Append(DirSep C4CFN_PlayerInfoCore);
-		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Source, GrpName.getData()))
+		std::string GrpName = hGroup.GetFullName();
+		GrpName += DirSep C4CFN_PlayerInfoCore;
+		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Source, GrpName.c_str()))
 		{
 			return false;
 		}
@@ -123,8 +123,9 @@ bool C4PlayerInfoCore::Load(C4Group &hGroup)
 
 bool C4PlayerInfoCore::Save(C4Group &hGroup)
 {
-	StdStrBuf Source, Name = hGroup.GetFullName(); Name.Append(DirSep C4CFN_PlayerInfoCore);
-	if (!DecompileToBuf_Log<StdCompilerINIWrite>(*this, &Source, Name.getData()))
+	StdStrBuf Source;
+	std::string Name = hGroup.GetFullName(); Name += DirSep C4CFN_PlayerInfoCore;
+	if (!DecompileToBuf_Log<StdCompilerINIWrite>(*this, &Source, Name.c_str()))
 	{
 		return false;
 	}
@@ -139,7 +140,7 @@ bool C4PlayerInfoCore::Save(C4Group &hGroup)
 void C4PlayerInfoCore::Promote(int32_t iRank, C4RankSystem &rRanks)
 {
 	Rank = iRank;
-	SCopy(rRanks.GetRankName(Rank, true).getData(), RankName, C4MaxName);
+	SCopy(rRanks.GetRankName(Rank, true).value_or("").c_str(), RankName, C4MaxName);
 }
 
 bool C4PlayerInfoCore::CheckPromotion(C4RankSystem &rRanks)
@@ -183,7 +184,7 @@ void C4PlayerInfoCore::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(OldPrefControl,           "Control",          1));
 	pComp->Value(mkNamingAdapt(OldPrefControlStyle,      "AutoStopControl",  0));
 	pComp->Value(mkNamingAdapt(OldPrefAutoContextMenu,   "AutoContextMenu",  -1)); // Compiling default is -1  (if this is detected, AutoContextMenus will be defaulted by control style)
-	pComp->Value(mkNamingAdapt(PrefControl,              "ControlSet",       StdStrBuf()));
+	pComp->Value(mkNamingAdapt(PrefControl,              "ControlSet",       std::string()));
 	pComp->Value(mkNamingAdapt(PrefClonkSkin,            "ClonkSkin",        0));
 	pComp->NameEnd();
 
@@ -218,8 +219,8 @@ void C4ObjectInfoCore::Default(C4ID n_id, C4DefList *pDefs, const char *cpNames)
 	TotalPlayingTime = 0;
 	SCopy("Clonk", Name, C4MaxName);
 	SCopy("Clonk", TypeName, C4MaxName);
-	sRankName.Copy("Clonk");
-	sNextRankName.Clear();
+	sRankName = "Clonk";
+	sNextRankName.clear();
 	NextRankExp = 0;
 	DeathMessage[0] = '\0';
 	Age = 0;
@@ -253,10 +254,10 @@ void C4ObjectInfoCore::Promote(int32_t iRank, C4RankSystem &rRanks, bool fForceR
 {
 	Rank = iRank;
 	// Copy new rank name if defined only, or forced to use highest defined rank for too high info ranks
-	StdStrBuf sNewRank(rRanks.GetRankName(Rank, fForceRankName));
+	std::optional<std::string> sNewRank = rRanks.GetRankName(Rank, fForceRankName);
 	if (sNewRank)
 	{
-		sRankName.Copy(sNewRank);
+		sRankName = std::move(*sNewRank);
 	}
 }
 
@@ -267,34 +268,34 @@ void C4ObjectInfoCore::UpdateCustomRanks(C4DefList *pDefs)
 	if (!pDef) return;
 	if (pDef->pRankNames)
 	{
-		StdStrBuf sRank(pDef->pRankNames->GetRankName(Rank, false));
+		std::optional<std::string> sRank = pDef->pRankNames->GetRankName(Rank, false);
 		if (sRank)
 		{
-			sRankName.Copy(sRank);
+			sRankName = std::move(*sRank);
 		}
 		// Next rank data
-		StdStrBuf sNextRank(pDef->pRankNames->GetRankName(Rank + 1, false));
+		std::optional<std::string> sNextRank = pDef->pRankNames->GetRankName(Rank + 1, false);
 		if (sNextRank)
 		{
-			sNextRankName.Copy(sNextRank);
+			sNextRankName = std::move(*sNextRank);
 			NextRankExp = pDef->pRankNames->Experience(Rank + 1);
 		}
 		else
 		{
 			// No more promotion possible by custom rank system
-			sNextRankName.Clear();
+			sNextRankName.clear();
 			NextRankExp = C4RankSystem::EXP_NoPromotion;
 		}
 	}
 	else
 	{
 		// Definition does not have custom rank names
-		sNextRankName.Clear();
+		sNextRankName.clear();
 		NextRankExp = 0;
 	}
 }
 
-bool C4ObjectInfoCore::GetNextRankInfo(C4RankSystem &rDefaultRanks, int32_t *piNextRankExp, StdStrBuf *psNextRankName)
+bool C4ObjectInfoCore::GetNextRankInfo(C4RankSystem &rDefaultRanks, int32_t *piNextRankExp, std::string *psNextRankName)
 {
 	int32_t iNextRankExp;
 	// Custom rank assigned?
@@ -303,19 +304,19 @@ bool C4ObjectInfoCore::GetNextRankInfo(C4RankSystem &rDefaultRanks, int32_t *piN
 		iNextRankExp = NextRankExp;
 		if (psNextRankName)
 		{
-			psNextRankName->Copy(sNextRankName);
+			*psNextRankName = sNextRankName;
 		}
 	}
 	else
 	{
 		// No custom rank: Get from default set
-		StdStrBuf sRank(rDefaultRanks.GetRankName(Rank + 1, false));
+		std::optional<std::string> sRank = rDefaultRanks.GetRankName(Rank + 1, false);
 		if (sRank)
 		{
 			iNextRankExp = rDefaultRanks.Experience(Rank + 1);
 			if (psNextRankName)
 			{
-				psNextRankName->Copy(sRank);
+				*psNextRankName = std::move(*sRank);
 			}
 		}
 		else

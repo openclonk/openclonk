@@ -245,7 +245,7 @@ void C4StartupPlrSelDlg::PlayerListItem::SetSelectionInfo(C4GUI::TextWindow *pSe
 	pSelectionInfo->AddTextLine(FormatString("%s", Core.PrefName).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
 	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_PLAYER"), (int)Core.TotalScore, (int)Core.Rounds, (int)Core.RoundsWon, (int)Core.RoundsLost, TimeString(Core.TotalPlayingTime).getData(), Core.Comment).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	if (Core.LastRound.Title[0])
-		pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_LASTGAME"),Core.LastRound.Title.getData(),DateString(Core.LastRound.Date).getData(),TimeString(Core.LastRound.Duration).getData(),(int)Core.LastRound.FinalScore).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
+		pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_LASTGAME"),Core.LastRound.Title.c_str(),DateString(Core.LastRound.Date).getData(),TimeString(Core.LastRound.Duration).getData(),(int)Core.LastRound.FinalScore).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	pSelectionInfo->UpdateHeight();
 }
 
@@ -414,11 +414,11 @@ void C4StartupPlrSelDlg::CrewListItem::SetSelectionInfo(C4GUI::TextWindow *pSele
 {
 	// write info text for player
 	pSelectionInfo->ClearText(false);
-	pSelectionInfo->AddTextLine(FormatString("%s %s", Core.sRankName.getData(), Core.Name).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
+	pSelectionInfo->AddTextLine(FormatString("%s %s", Core.sRankName.c_str(), Core.Name).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
 	StdStrBuf sPromo;
-	int32_t iNextRankExp; StdStrBuf sNextRankName;
+	int32_t iNextRankExp; std::string sNextRankName;
 	if (Core.GetNextRankInfo(::DefaultRanks, &iNextRankExp, &sNextRankName))
-		sPromo.Format(LoadResStr("IDS_DESC_PROMO"),sNextRankName.getData(),(int) iNextRankExp);
+		sPromo.Format(LoadResStr("IDS_DESC_PROMO"),sNextRankName.c_str(),(int) iNextRankExp);
 	else
 		sPromo.Copy(LoadResStr("IDS_DESC_NOPROMO"));
 	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_OBJECT"),
@@ -432,7 +432,7 @@ StdStrBuf C4StartupPlrSelDlg::CrewListItem::GetDelWarning()
 {
 	StdStrBuf sWarning;
 	sWarning.Format(LoadResStr("IDS_MSG_DELETECLONK"),
-	                Core.sRankName.getData(), Core.Name, GetFilename().getData());
+	                Core.sRankName.c_str(), Core.Name, GetFilename().getData());
 	int32_t iPlrTime = Core.TotalPlayingTime;
 	if (iPlrTime > 60*60*10)
 		sWarning.Append(static_cast<const StdStrBuf &>(FormatString(LoadResStr("IDS_MSG_DELETECLONK_PLAYTIME"), TimeString(iPlrTime).getData())));
@@ -1478,7 +1478,7 @@ void C4StartupPlrPropertiesDlg::OnClrChangeRight(C4GUI::Control *pBtn)
 
 void C4StartupPlrPropertiesDlg::UpdatePlayerControl()
 {
-	C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.getData());
+	C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.c_str());
 	if (!control_set) control_set = Game.PlayerControlUserAssignmentSets.GetDefaultSet();
 	// update keyboard image of selected control
 	C4Facet fctCtrlPic;
@@ -1493,7 +1493,7 @@ void C4StartupPlrPropertiesDlg::UpdatePlayerControl()
 void C4StartupPlrPropertiesDlg::OnCtrlChangeLeft(C4GUI::Control *pBtn)
 {
 	// previous control set in list
-	C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.getData());
+	C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.c_str());
 	int32_t index = Game.PlayerControlUserAssignmentSets.GetSetIndex(control_set);
 	if (index < 0) index = 0; // defined control set not found - probably an old CR player file
 	if (!index--) index = Game.PlayerControlUserAssignmentSets.GetSetCount() - 1;
@@ -1505,7 +1505,7 @@ void C4StartupPlrPropertiesDlg::OnCtrlChangeLeft(C4GUI::Control *pBtn)
 void C4StartupPlrPropertiesDlg::OnCtrlChangeRight(C4GUI::Control *pBtn)
 {
 	// next control set in list
-	C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.getData());
+	C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.c_str());
 	int32_t index = Game.PlayerControlUserAssignmentSets.GetSetIndex(control_set);
 	if (index < 0) index = 0; // defined control set not found - probably an old CR player file
 	if (++index >= int32_t(Game.PlayerControlUserAssignmentSets.GetSetCount())) index = 0;
@@ -1541,7 +1541,7 @@ void C4StartupPlrPropertiesDlg::UserClose(bool fOK)
 		if (!C4StartupPlrSelDlg::CheckPlayerName(PlrName, Filename, pForPlayer ? &pForPlayer->GetFilename() : nullptr, true)) return;
 
 		// Warn that gamepad controls are still unfinished.
-		C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.getData());
+		C4PlayerControlAssignmentSet *control_set = Game.PlayerControlUserAssignmentSets.GetSetByName(C4P.PrefControl.c_str());
 		if (control_set && control_set->HasGamepad())
 		{
 			GetScreen()->ShowMessageModal(

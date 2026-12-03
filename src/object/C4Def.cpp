@@ -143,8 +143,8 @@ bool C4Def::LoadDefCore(C4Group &hGroup)
 	StdStrBuf Source;
 	if (hGroup.LoadEntryString(C4CFN_DefCore,&Source))
 	{
-		StdStrBuf Name = hGroup.GetFullName() + (const StdStrBuf &)FormatString("%cDefCore.txt", DirectorySeparator);
-		if (!Compile(Source.getData(), Name.getData()))
+		std::string Name = std::string(hGroup.GetFullName()) + FormatString("%cDefCore.txt", DirectorySeparator);
+		if (!Compile(Source.getData(), Name.c_str()))
 			return false;
 		Source.Clear();
 
@@ -300,7 +300,7 @@ void C4Def::Default()
 	DefaultDefCore();
 	Next=nullptr;
 	Temporary=false;
-	Filename.Copy("");
+	Filename.clear();
 	Creation=0;
 	Count=0;
 	MainFace.Set(nullptr,0,0,0,0);
@@ -353,17 +353,17 @@ bool C4Def::Load(C4Group &hGroup,
 	)
 {
 	bool AddFileMonitoring = false;
-	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().getData(),Filename.getData()) && !hGroup.IsPacked())
+	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().getData(),Filename.c_str()) && !hGroup.IsPacked())
 		AddFileMonitoring = true;
 
 	// Store filename
-	Filename.Copy(hGroup.GetFullName());
+	Filename = hGroup.GetFullName();
 
 	// Verbose log filename
 	if (Config.Graphics.VerboseObjectLoading>=3)
 		Log(hGroup.GetFullName().getData());
 
-	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename.getData());
+	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename.c_str());
 
 	// Pre-read all images and shader stuff because they ar eaccessed in unpredictable order during loading
 	hGroup.PreCacheEntries(C4CFN_ShaderFiles);
@@ -434,10 +434,9 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 		{
 			try
 			{
-				StdStrBuf buf;
-				buf.Copy(hGroup.GetName());
-				buf.Append("/"); buf.Append(MaterialFilename);
-				auto new_materials = ::MeshMaterialManager.Parse(material.getData(), buf.getData(), loader);
+				std::string buf = hGroup.GetName();
+				buf += "/"; buf += std::string_view(MaterialFilename);
+				auto new_materials = ::MeshMaterialManager.Parse(material.getData(), buf.c_str(), loader);
 				mesh_materials.insert(new_materials.begin(), new_materials.end());
 			}
 			catch (const StdMeshMaterialError& ex)

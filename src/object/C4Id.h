@@ -46,7 +46,6 @@ public:
 	C4ID &operator =(const C4ID &other) = default;
 
 	explicit C4ID(const std::string &s);
-	explicit C4ID(const StdStrBuf &s) { assign(s.getData()); }
 
 	explicit inline C4ID(Handle i): v(i)
 	{

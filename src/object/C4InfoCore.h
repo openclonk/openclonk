@@ -37,8 +37,8 @@ public:
 	char Name[C4MaxName+1];
 	int32_t  Participation;
 	int32_t  Rank;
-	StdStrBuf sRankName;
-	StdStrBuf sNextRankName;
+	std::string sRankName;
+	std::string sNextRankName;
 	int32_t NextRankExp; // EXP_NoPromotion for no more promotion; 0 if standard rank system is used
 	int32_t  Experience,Rounds;
 	int32_t  DeathCount;
@@ -52,7 +52,7 @@ public:
 	bool Load(C4Group &hGroup);
 	void Default(C4ID n_id=C4ID::None, class C4DefList *pDefs=nullptr, const char *cpNames=nullptr);
 	void Promote(int32_t iRank, C4RankSystem &rRanks, bool fForceRankName);
-	bool GetNextRankInfo(C4RankSystem &rDefaultRanks, int32_t *piNextRankExp, StdStrBuf *psNextRankName);
+	bool GetNextRankInfo(C4RankSystem &rDefaultRanks, int32_t *piNextRankExp, std::string *psNextRankName);
 	void CompileFunc(StdCompiler *pComp);
 protected:
 	bool Compile(const char *szSource);
@@ -64,7 +64,7 @@ protected:
 class C4RoundResult
 {
 public:
-	StdCopyStrBuf Title;
+	std::string Title;
 	uint32_t Date = 0;
 	int32_t Duration = 0;
 	int32_t Won = 0;
@@ -93,7 +93,7 @@ public:
 	C4ValueMapData ExtraData;
 	char LeagueName[C4MaxName+1];
 	// Preferences
-	StdCopyStrBuf PrefControl; // name of control set from definition file
+	std::string PrefControl; // name of control set from definition file
 	int32_t PrefMouse;
 	int32_t PrefColor;
 	uint32_t PrefColorDw, PrefColor2Dw;

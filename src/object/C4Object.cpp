@@ -50,7 +50,7 @@ C4Object::C4Object()
 void C4Object::Default()
 {
 	id=C4ID::None;
-	nInfo.Clear();
+	nInfo.clear();
 	RemovalDelay=0;
 	Owner=NO_OWNER;
 	Controller=NO_OWNER;
@@ -870,7 +870,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 	pComp->Value(mkNamingAdapt( mkParAdapt(static_cast<C4PropListNumbered&>(*this), numbers), "Properties"));
 	pComp->Value(mkNamingAdapt( Status,                           "Status",             1                 ));
-	if (Info) nInfo = Info->Name; else nInfo.Clear();
+	if (Info) nInfo = Info->Name; else nInfo.clear();
 	pComp->Value(mkNamingAdapt( toC4CStrBuf(nInfo),               "Info",               ""                ));
 	pComp->Value(mkNamingAdapt( Owner,                            "Owner",              NO_OWNER          ));
 	pComp->Value(mkNamingAdapt( Controller,                       "Controller",         NO_OWNER          ));
@@ -949,8 +949,8 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			for (int i = 1; ; i++)
 			{
 				// Every command has its own naming environment
-				StdStrBuf Naming = FormatString("Command%d", i);
-				pComp->Value(mkParAdapt(mkNamingPtrAdapt(pCmd ? pCmd->Next : Command, Naming.getData()), numbers));
+				std::string Naming = FormatString("Command%d", i);
+				pComp->Value(mkParAdapt(mkNamingPtrAdapt(pCmd ? pCmd->Next : Command, Naming.c_str()), numbers));
 				// Last command?
 				pCmd = (pCmd ? pCmd->Next : Command);
 				if (!pCmd)
@@ -963,8 +963,8 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			C4Command *pCmd = Command;
 			for (int i = 1; pCmd; i++, pCmd = pCmd->Next)
 			{
-				StdStrBuf Naming = FormatString("Command%d", i);
-				pComp->Value(mkNamingAdapt(mkParAdapt(*pCmd, numbers), Naming.getData()));
+				std::string Naming = FormatString("Command%d", i);
+				pComp->Value(mkNamingAdapt(mkParAdapt(*pCmd, numbers), Naming.c_str()));
 			}
 		}
 	}
@@ -1058,7 +1058,7 @@ bool C4Object::AssignInfo()
 	//    a) The savegame is old-style (without crew list)
 	// or b) The clonk is dead
 	// or c) The clonk belongs to a script player that's restored without Game.txt
-	else if (nInfo.getLength())
+	else if (!nInfo.empty())
 	{
 		if (!::Players.Get(Owner)->MakeCrewMember(this, true, false))
 			return false;
@@ -1241,9 +1241,9 @@ bool C4Object::StatusDeactivate(bool fClearPointers)
 	return true;
 }
 
-StdStrBuf C4Object::GetInfoString()
+std::string C4Object::GetInfoString()
 {
-	StdStrBuf sResult;
+	std::string sResult;
 	// no info for invalid objects
 	if (!Status) return sResult;
 	// go through all effects and add their desc
@@ -1261,8 +1261,8 @@ StdStrBuf C4Object::GetInfoString()
 			if (*szEffInfo)
 			{
 				// OK; this effect has a desc. Add it!
-				if (sResult.getLength()) sResult.AppendChar('|');
-				sResult.Append(szEffInfo);
+				if (!sResult.empty()) sResult += '|';
+				sResult += szEffInfo;
 			}
 	}
 	// done
