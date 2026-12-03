@@ -843,10 +843,9 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 	{
 		PktB.unpack(rPacket);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		Application.InteractiveThread.ThreadLog("Network: error: Failed to unpack packet id %02x: %s", rPacket.getStatus(), pExc->Msg.getData());
-		delete pExc;
+		Application.InteractiveThread.ThreadLog("Network: error: Failed to unpack packet id %02x: %s", rPacket.getStatus(), pExc.Msg.getData());
 #ifndef _DEBUG
 		pConn->Close();
 #endif

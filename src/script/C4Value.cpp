@@ -509,10 +509,9 @@ void C4ValueNumbers::CompileFunc(StdCompiler * pComp)
 				LoadedValues.emplace_back();
 				CompileValue(pComp, &LoadedValues.back());
 			}
-			catch (StdCompiler::NotFoundException *pEx)
+			catch (const StdCompiler::NotFoundException &)
 			{
 				// No value found: Stop reading loop
-				delete pEx;
 				break;
 			}
 		}

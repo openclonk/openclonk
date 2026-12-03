@@ -268,8 +268,8 @@ void C4ValueArray::CompileFunc(class StdCompiler *pComp, C4ValueNumbers * number
 	// Size. Reset if not found.
 	try
 		{ pComp->Value(inSize); }
-	catch (StdCompiler::NotFoundException *pExc)
-		{ Reset(); delete pExc; return; }
+	catch (const StdCompiler::NotFoundException &)
+		{ Reset(); return; }
 	// Separator
 	pComp->Separator(StdCompiler::SEP_SEP2);
 	// Allocate

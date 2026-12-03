@@ -39,7 +39,7 @@ std::unique_ptr<C4NetpuncherPacket> C4NetpuncherPacket::Construct(const C4NetIOP
 			default: return nullptr;
 		}
 	}
-	catch (StdCompiler::Exception *e) { delete e; return nullptr; }
+	catch (const StdCompiler::Exception &) { return nullptr; }
 	catch (...) { return nullptr; }
 }
 C4NetIOPacket C4NetpuncherPacket::PackTo(const C4NetIO::addr_t& addr) const {

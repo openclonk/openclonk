@@ -376,9 +376,8 @@ void C4PropList::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			pComp->Value(constant);
 			oldFormat = true;
 		}
-		catch (StdCompiler::NotFoundException *pEx)
+		catch (const StdCompiler::NotFoundException &)
 		{
-			delete pEx;
 			pComp->Value(mkParAdapt(prototype, numbers));
 		}
 	}
@@ -440,10 +439,9 @@ void C4Set<T>::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 				pComp->Value(mkParAdapt(e, numbers));
 				Add(e);
 			}
-			catch (StdCompiler::NotFoundException *pEx)
+			catch (const StdCompiler::NotFoundException &)
 			{
 				// No value found: Stop reading loop
-				delete pEx;
 				break;
 			}
 		}
@@ -516,7 +514,7 @@ StdStrBuf C4PropList::ToJSON(int depth, bool ignore_reference_parent) const
 {
 	if (depth <= 0 && Properties.GetSize())
 	{
-		throw new C4JSONSerializationError("maximum depth reached");
+		throw C4JSONSerializationError("maximum depth reached");
 	}
 	StdStrBuf DataString;
 	DataString = "{";

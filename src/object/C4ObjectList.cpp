@@ -631,18 +631,17 @@ void C4ObjectList::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4V
 				pComp->Value(mkNamingAdapt(mkParAdapt(mkPtrAdaptNoNull(obj), numbers), "Object"));
 				Add(obj, stReverse);
 			}
-			catch (StdCompiler::Exception *exception)
+			catch (const StdCompiler::Exception &exception)
 			{
 				// Failsafe object loading: If an error occurs during object loading, just skip that object and load the next one
-				if (!exception->Pos.getLength())
+				if (!exception.Pos.getLength())
 				{
-					LogF("ERROR: Object loading: %s", exception->Msg.getData());
+					LogF("ERROR: Object loading: %s", exception.Msg.getData());
 				}
 				else
 				{
-					LogF("ERROR: Object loading(%s): %s", exception->Pos.getData(), exception->Msg.getData());
+					LogF("ERROR: Object loading(%s): %s", exception.Pos.getData(), exception.Msg.getData());
 				}
-				delete exception;
 			}
 		}
 	}

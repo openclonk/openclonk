@@ -118,7 +118,7 @@ bool C4Scenario::Save(C4Group &hGroup, bool fSaveSection)
 	{
 		Buf.Take(DecompileToBuf<StdCompilerINIWrite>(mkParAdapt(*this, fSaveSection)));
 	}
-	catch (StdCompiler::Exception *)
+	catch (const StdCompiler::Exception &)
 		{ return false; }
 	if (!hGroup.Add(C4CFN_ScenarioCore,Buf,false,true))
 		{ return false; }

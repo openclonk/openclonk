@@ -253,9 +253,9 @@ bool C4Network2UpdateClient::GetUpdateURL(StdStrBuf *pUpdateURL)
 		                                     mkNamingAdapt(mkParAdapt(*pUpdateURL, StdCompiler::RCT_All), "UpdateURL", ""),
 		                                     C4ENGINENAME), ResultString);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		SetError(pExc->Msg.getData());
+		SetError(pExc.Msg.getData());
 		return false;
 	}
 	// done; version OK!
@@ -273,9 +273,9 @@ bool C4Network2UpdateClient::GetVersion(StdStrBuf *pVersion)
 		                                     mkNamingAdapt(mkParAdapt(*pVersion, StdCompiler::RCT_All), "Version", ""),
 		                                     C4ENGINENAME), ResultString);
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		SetError(pExc->Msg.getData());
+		SetError(pExc.Msg.getData());
 		return false;
 	}
 	// done; version OK!
@@ -313,9 +313,9 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 		// Done
 		Comp.End();
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		SetError(pExc->Msg.getData());
+		SetError(pExc.Msg.getData());
 		return false;
 	}
 	// Set source ip

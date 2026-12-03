@@ -182,10 +182,9 @@ void C4ConsoleQtMainWindow::LoadGeometry()
 			restoreGeometry(geometry);
 			restoreState(window_state);
 		}
-		catch (StdCompiler::Exception *e)
+		catch (const StdCompiler::Exception &)
 		{
 			Log("Editor: Could not restore window settings");
-			delete e;
 		}
 	}
 }

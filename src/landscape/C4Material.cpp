@@ -222,9 +222,8 @@ void C4MaterialCore::CompileFunc(StdCompiler *pComp)
 		{
 			pComp->Value(mkNamingAdapt(Incendiary, "Incendiary"));
 		}
-		catch (StdCompiler::NotFoundException *ex)
+		catch (const StdCompiler::NotFoundException &)
 		{
-			delete ex;
 			pComp->Value(mkNamingAdapt(Incendiary, "Incindiary", 0));
 		}
 	}

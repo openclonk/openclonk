@@ -1967,7 +1967,7 @@ C4Value GetValByStdCompiler(const char *strEntry, const char *strSection, int iE
 		return Comp.getResult();
 	}
 	// Should not happen, catch it anyway.
-	catch (StdCompiler::Exception *)
+	catch (const StdCompiler::Exception &)
 	{
 		return C4VNull;
 	}

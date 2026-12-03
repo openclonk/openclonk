@@ -209,9 +209,6 @@ public:
 		StdStrBuf Msg;
 protected:
 		Exception(StdStrBuf Pos, StdStrBuf Msg) : Pos(std::move(Pos)), Msg(std::move(Msg)) { }
-private:
-		// do not copy
-		Exception(const Exception &Exc) { }
 	};
 	class NotFoundException : public Exception
 	{
@@ -238,19 +235,19 @@ private:
 #endif
 		// Throw the appropriate exception
 		va_list args; va_start(args, szMessage);
-		throw new NotFoundException(getPosition(), FormatStringV(szMessage, args));
+		throw NotFoundException(getPosition(), FormatStringV(szMessage, args));
 	}
 	void excEOF(const char *szMessage = "EOF", ...)
 	{
 		// Throw the appropriate exception
 		va_list args; va_start(args, szMessage);
-		throw new EOFException(getPosition(), FormatStringV(szMessage, args));
+		throw EOFException(getPosition(), FormatStringV(szMessage, args));
 	}
 	void excCorrupt(const char *szMessage, ...)
 	{
 		// Throw the appropriate exception
 		va_list args; va_start(args, szMessage);
-		throw new CorruptException(getPosition(), FormatStringV(szMessage, args));
+		throw CorruptException(getPosition(), FormatStringV(szMessage, args));
 	}
 
 protected:
@@ -741,13 +738,12 @@ bool CompileFromBuf_Log(StructT &&TargetStruct, const typename CompT::InT &SrcBu
 		CompileFromBuf<CompT>(TargetStruct, SrcBuf);
 		return true;
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		if (!pExc->Pos.getLength())
-			LogF("ERROR: %s (in %s)", pExc->Msg.getData(), szName);
+		if (!pExc.Pos.getLength())
+			LogF("ERROR: %s (in %s)", pExc.Msg.getData(), szName);
 		else
-			LogF("ERROR: %s (in %s, %s)", pExc->Msg.getData(), pExc->Pos.getData(), szName);
-		delete pExc;
+			LogF("ERROR: %s (in %s, %s)", pExc.Msg.getData(), pExc.Pos.getData(), szName);
 		return false;
 	}
 }
@@ -762,13 +758,12 @@ bool CompileFromBuf_LogWarn(StructT &&TargetStruct, const typename CompT::InT &S
 		Compiler.Compile(TargetStruct);
 		return true;
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		if (!pExc->Pos.getLength())
-			LogF("ERROR: %s (in %s)", pExc->Msg.getData(), szName);
+		if (!pExc.Pos.getLength())
+			LogF("ERROR: %s (in %s)", pExc.Msg.getData(), szName);
 		else
-			LogF("ERROR: %s (in %s, %s)", pExc->Msg.getData(), pExc->Pos.getData(), szName);
-		delete pExc;
+			LogF("ERROR: %s (in %s, %s)", pExc.Msg.getData(), pExc.Pos.getData(), szName);
 		return false;
 	}
 }
@@ -781,10 +776,9 @@ bool DecompileToBuf_Log(StructT &&TargetStruct, typename CompT::OutT *pOut, cons
 		pOut->Take(DecompileToBuf<CompT>(TargetStruct));
 		return true;
 	}
-	catch (StdCompiler::Exception *pExc)
+	catch (const StdCompiler::Exception &pExc)
 	{
-		LogF("ERROR: %s (in %s)", pExc->Msg.getData(), szName);
-		delete pExc;
+		LogF("ERROR: %s (in %s)", pExc.Msg.getData(), szName);
 		return false;
 	}
 }

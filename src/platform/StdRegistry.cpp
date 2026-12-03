@@ -560,9 +560,8 @@ void StdCompilerConfigRead::Boolean(bool &rBool)
 		ReadString();
 		rBool = (!has_separator_mismatch && (last_read_string == "true"));
 	}
-	catch (NotFoundException *pExc)
+	catch (const NotFoundException &)
 	{
-		delete pExc;
 		uint32_t iVal = ReadDWord();
 		rBool = !! iVal;
 	}
@@ -574,9 +573,8 @@ void StdCompilerConfigRead::Character(char &rChar)
 		ReadString();
 		rChar = (last_read_string.length() && !has_separator_mismatch) ? last_read_string.front() : '\0';
 	}
-	catch (NotFoundException *pExc)
+	catch (const NotFoundException &)
 	{
-		delete pExc;
 		uint32_t iVal = ReadDWord();
 		rChar = char(iVal);
 	}
