@@ -400,7 +400,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		::Viewports.RecalculateViewports();
 
 		// save!
-		CPNGFile::ScheduleSaving(png.release(), filename);
+		CPNGFile::ScheduleSaving(std::move(png), filename);
 		return true;
 	}
 	// Save primary surface in background thread

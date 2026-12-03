@@ -1316,7 +1316,7 @@ void C4ToolsDlg::NeedPreviewUpdate()
 	// Sky material: sky as pattern only
 	if (SEqual(Material,C4TLS_MatSky))
 	{
-		Pattern.Set(::Landscape.GetSky().Surface, 0);
+		Pattern.Set(::Landscape.GetSky().Surface.get(), 0);
 	}
 	// Material-Texture
 	else

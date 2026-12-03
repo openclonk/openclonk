@@ -440,8 +440,7 @@ bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoad
 			}
 			else
 			{
-				std::unique_ptr<StdMeshMaterialPass::ProgramInstance> program_instance(new StdMeshMaterialPass::ProgramInstance(added_program, &pass.FragmentShader, &pass.VertexShader, &pass.GeometryShader));
-				pass.Program = std::move(program_instance);
+				pass.Program = std::make_unique<StdMeshMaterialPass::ProgramInstance>(added_program, &pass.FragmentShader, &pass.VertexShader, &pass.GeometryShader);
 			}
 		}
 

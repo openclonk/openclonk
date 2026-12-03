@@ -34,12 +34,12 @@ protected:
 	C4Real MaskRemovalX;
 	int32_t MaskRemovalY;
 
-	class C4Object **ppAttachingObjects; // objects to be moved with mask motion
+	std::unique_ptr<class C4Object *[]> ppAttachingObjects; // objects to be moved with mask motion
 	int iAttachingObjectsCount, iAttachingObjectsCapacity;
 
 	C4TargetRect MaskPutRect; // absolute bounding screen rect at which the mask is put - tx and ty are offsets within pSolidMask (for rects outside the landscape)
 
-	BYTE *pSolidMaskMatBuff; // material replaced by this solidmask. MCVehic if no solid mask data at this position OR another solidmask was already present during put (independent of MaskMaterial)
+	std::unique_ptr<BYTE[]> pSolidMaskMatBuff; // material replaced by this solidmask. MCVehic if no solid mask data at this position OR another solidmask was already present during put (independent of MaskMaterial)
 
 	BYTE MaskMaterial; // Either MCVehicle or MCHalfVehicle
 
@@ -85,7 +85,7 @@ public:
 	static void RemoveSolidMasks();
 	static void PutSolidMasks();
 
-	static CSurface8 *LoadMaskFromFile(class C4Group &hGroup, const char *szFilename);
+	static std::unique_ptr<CSurface8> LoadMaskFromFile(class C4Group &hGroup, const char *szFilename);
 
 	void SetHalfVehicle(bool set);
 };

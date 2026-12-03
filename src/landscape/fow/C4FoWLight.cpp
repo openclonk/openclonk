@@ -37,16 +37,16 @@ C4FoWLight::C4FoWLight(C4Object *pObj)
 	  pObj(pObj),
 	  sections(4)
 {
-	sections[0] = new C4FoWLightSection(this,0);
-	sections[1] = new C4FoWLightSection(this,90);
-	sections[2] = new C4FoWLightSection(this,180);
-	sections[3] = new C4FoWLightSection(this,270);
+	sections[0] = std::make_unique<C4FoWLightSection>(this,0);
+	sections[1] = std::make_unique<C4FoWLightSection>(this,90);
+	sections[2] = std::make_unique<C4FoWLightSection>(this,180);
+	sections[3] = std::make_unique<C4FoWLightSection>(this,270);
 }
 
 C4FoWLight::~C4FoWLight()
 {
 	for(auto & section : sections)
-		delete section;
+		section.reset();
 }
 
 void C4FoWLight::Invalidate(C4Rect r)

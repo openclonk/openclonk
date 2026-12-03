@@ -26,7 +26,7 @@
 #include "lib/C4Random.h"
 #include "script/C4AulDefFunc.h"
 
-C4MapScriptAlgo *FnParAlgo(C4PropList *algo_par);
+std::unique_ptr<C4MapScriptAlgo> FnParAlgo(C4PropList *algo_par);
 
 static const char *DrawFn_Transparent_Name = "Transparent";
 static const char *DrawFn_Sky_Name         = "Sky";
@@ -238,7 +238,7 @@ static bool FnLayerDraw(C4PropList * _this, C4String *mattex, C4PropList *mask_a
 	if (!layer || !FnParTexCol(mattex, fg, bg)) return false;
 	C4Rect rcBounds;
 	if (!FnParRect(layer, rect, &rcBounds)) return false;
-	std::unique_ptr<C4MapScriptAlgo> algo(FnParAlgo(mask_algo));
+	std::unique_ptr<C4MapScriptAlgo> algo = FnParAlgo(mask_algo);
 	return layer->Fill(fg, bg, rcBounds, algo.get());
 }
 
@@ -249,7 +249,7 @@ static bool FnLayerBlit(C4PropList * _this, C4PropList *mask_algo, C4ValueArray 
 	if (!layer) return false;
 	C4Rect rcBounds;
 	if (!FnParRect(layer, rect, &rcBounds)) return false;
-	std::unique_ptr<C4MapScriptAlgo> algo(FnParAlgo(mask_algo));
+	std::unique_ptr<C4MapScriptAlgo> algo = FnParAlgo(mask_algo);
 	if (!algo.get()) return false;
 	return layer->Blit(rcBounds, algo.get());
 }
@@ -618,19 +618,18 @@ bool C4MapScriptLayer::FindPos(const C4Rect &search_rect, const C4MapScriptMatTe
 void C4MapScriptMap::Clear()
 {
 	// Layers are owned by map. Free them.
-	for (auto & layer : layers) delete layer;
+	for (auto & layer : layers) layer.reset();
 	layers.clear();
 }
 
 C4MapScriptLayer *C4MapScriptMap::CreateLayer(int32_t wdt, int32_t hgt)
 {
 	// Create layer and register to map. Layer's created by a map are freed when the map is freed.
-	C4MapScriptLayer *new_layer = new C4MapScriptLayer(MapScript.GetLayerPrototype(), this);
-	layers.push_back(new_layer); // push before CreateSurface for exception safety
+	layers.push_back(std::make_unique<C4MapScriptLayer>(MapScript.GetLayerPrototype(), this)); // push before CreateSurface for exception safety
+	C4MapScriptLayer *new_layer = layers.back().get();
 	if (!new_layer->CreateSurface(wdt, hgt))
 	{
-		layers.remove(new_layer);
-		delete new_layer;
+		layers.pop_back();
 		return nullptr;
 	}
 	return new_layer;
@@ -645,12 +644,12 @@ void C4MapScriptHost::InitFunctionMap(C4AulScriptEngine *pEngine)
 	// Register script host. Add Map and MapLayer prototypes, related constants and engine functions
 	assert(pEngine && pEngine->GetPropList());
 	Clear();
-	LayerPrototype = new C4PropListStaticMember(nullptr, nullptr, ::Strings.RegString("MapLayer"));
-	MapPrototype = new C4PropListStaticMember(LayerPrototype, nullptr, ::Strings.RegString("Map"));
+	LayerPrototype = std::make_unique<C4PropListStaticMember>(nullptr, nullptr, ::Strings.RegString("MapLayer"));
+	MapPrototype = std::make_unique<C4PropListStaticMember>(LayerPrototype.get(), nullptr, ::Strings.RegString("Map"));
 	LayerPrototype->SetName("MapLayer");
 	MapPrototype->SetName("Map");
-	::ScriptEngine.RegisterGlobalConstant("MapLayer", C4VPropList(LayerPrototype));
-	::ScriptEngine.RegisterGlobalConstant("Map", C4VPropList(MapPrototype));
+	::ScriptEngine.RegisterGlobalConstant("MapLayer", C4VPropList(LayerPrototype.get()));
+	::ScriptEngine.RegisterGlobalConstant("Map", C4VPropList(MapPrototype.get()));
 	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Layer", C4VInt(MAPALGO_Layer));
 	::ScriptEngine.RegisterGlobalConstant("MAPALGO_RndChecker", C4VInt(MAPALGO_RndChecker));
 	::ScriptEngine.RegisterGlobalConstant("MAPALGO_And", C4VInt(MAPALGO_And));
@@ -706,19 +705,18 @@ bool C4MapScriptHost::LoadData(const char * f, const char * d, C4LangStringTable
 void C4MapScriptHost::Clear()
 {
 	C4ScriptHost::Clear();
-	delete LayerPrototype; delete MapPrototype;
-	LayerPrototype = MapPrototype = nullptr;
+	LayerPrototype.reset(); MapPrototype.reset();
 }
 
 C4PropListStatic * C4MapScriptHost::GetPropList()
 {
 	// Scripts are compiled in the MapLayer context so it's possible to use all map drawing functions directly without "map->" prefix
-	return LayerPrototype;
+	return LayerPrototype.get();
 }
 
-C4MapScriptMap *C4MapScriptHost::CreateMap()
+std::unique_ptr<C4MapScriptMap> C4MapScriptHost::CreateMap()
 {
-	return new C4MapScriptMap(MapPrototype);
+	return std::make_unique<C4MapScriptMap>(MapPrototype.get());
 }
 
 bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTexMap, C4MaterialMap *pMatMap, uint32_t iPlayerCount, std::unique_ptr<CSurface8> *pmap_fg_surface, std::unique_ptr <CSurface8>* pmap_bg_surface)
@@ -736,7 +734,7 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 		if (!scen_proplist || !scen_proplist->GetFunc(PSF_InitializeMap)) return false;
 	}
 	// Create proplist as script context
-	std::unique_ptr<C4MapScriptMap> map(CreateMap());
+	std::unique_ptr<C4MapScriptMap> map = CreateMap();
 
 	// Drawing on existing map or create new?
 	if (*pmap_fg_surface && *pmap_bg_surface)

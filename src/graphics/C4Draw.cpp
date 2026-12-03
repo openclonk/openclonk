@@ -95,15 +95,14 @@ C4Pattern& C4Pattern::operator=(const C4Pattern& nPattern)
 {
 	sfcPattern32 = nPattern.sfcPattern32;
 	if (sfcPattern32) sfcPattern32->Lock();
-	delete [] CachedPattern;
 	if (nPattern.CachedPattern)
 	{
-		CachedPattern = new uint32_t[sfcPattern32->Wdt * sfcPattern32->Hgt];
-		memcpy(CachedPattern, nPattern.CachedPattern, sfcPattern32->Wdt * sfcPattern32->Hgt * 4);
+		CachedPattern.reset(new uint32_t[sfcPattern32->Wdt * sfcPattern32->Hgt]);
+		memcpy(CachedPattern.get(), nPattern.CachedPattern.get(), sfcPattern32->Wdt * sfcPattern32->Hgt * 4);
 	}
 	else
 	{
-		CachedPattern = nullptr;
+		CachedPattern.reset();
 	}
 	Wdt = nPattern.Wdt;
 	Hgt = nPattern.Hgt;
@@ -125,8 +124,7 @@ bool C4Pattern::Set(C4Surface * sfcSource, int iZoom)
 	// set zoom
 	Zoom=iZoom;
 	// set flags
-	CachedPattern = new uint32_t[Wdt * Hgt];
-	if (!CachedPattern) return false;
+	CachedPattern.reset(new uint32_t[Wdt * Hgt]);
 	for (int y = 0; y < Hgt; ++y)
 		for (int x = 0; x < Wdt; ++x)
 		{
@@ -139,7 +137,6 @@ C4Pattern::C4Pattern()
 {
 	// disable
 	sfcPattern32=nullptr;
-	CachedPattern = nullptr;
 	Zoom=0;
 }
 
@@ -153,7 +150,7 @@ void C4Pattern::Clear()
 		// clear field
 		sfcPattern32=nullptr;
 	}
-	delete[] CachedPattern; CachedPattern = nullptr;
+	CachedPattern.reset();
 }
 
 DWORD C4Pattern::PatternClr(unsigned int iX, unsigned int iY) const
@@ -268,7 +265,7 @@ void C4Draw::Blit8Fast(CSurface8 * sfcSource, int fx, int fy,
 
 	// blit 8 bit pix in batches of 1024 pixels
 	static const int BUF_SIZE = 1024;
-	C4BltVertex* vertices = new C4BltVertex[BUF_SIZE];
+	std::unique_ptr<C4BltVertex[]> vertices(new C4BltVertex[BUF_SIZE]);
 	int bufcnt = 0;
 
 	for (int ycnt=0; ycnt<thgt; ++ycnt)
@@ -285,15 +282,14 @@ void C4Draw::Blit8Fast(CSurface8 * sfcSource, int fx, int fy,
 
 			if(bufcnt == BUF_SIZE)
 			{
-				PerformMultiPix(sfcTarget, vertices, BUF_SIZE, nullptr);
+				PerformMultiPix(sfcTarget, vertices.get(), BUF_SIZE, nullptr);
 				bufcnt = 0;
 			}
 		}
 
 	}
 	if(bufcnt > 0)
-		PerformMultiPix(sfcTarget, vertices, bufcnt, nullptr);
-	delete[] vertices;
+		PerformMultiPix(sfcTarget, vertices.get(), bufcnt, nullptr);
 	// unlock
 	if (!fRender) sfcTarget->Unlock();
 }

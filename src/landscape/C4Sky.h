@@ -49,7 +49,7 @@ protected:
 	int32_t BackClr;          // background color behind sky
 	bool BackClrEnabled;    // is the background color enabled?
 public:
-	class C4Surface * Surface;
+	std::unique_ptr<class C4Surface> Surface;
 	C4Shader Shader;          // shader to draw sky w/o dynamic light  (global viewport)
 	C4Shader ShaderLight;     // shader to draw sky with dynamic light (player viewport)
 	C4Real xdir,ydir;  // sky movement speed

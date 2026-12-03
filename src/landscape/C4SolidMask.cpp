@@ -83,7 +83,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 		// fill rect with mask
 		for (ycnt=0; ycnt<pClipRect->Hgt; ++ycnt)
 		{
-			BYTE *pPix=pSolidMask->Bits + (ycnt+pClipRect->ty+pForObject->SolidMask.y)*pSolidMask->Pitch + pClipRect->tx + pForObject->SolidMask.x;
+			BYTE *pPix=pSolidMask->Bits.get() + (ycnt+pClipRect->ty+pForObject->SolidMask.y)*pSolidMask->Pitch + pClipRect->tx + pForObject->SolidMask.x;
 			for (xcnt=0; xcnt<pClipRect->Wdt; ++xcnt,++pPix)
 			{
 				if (*pPix)
@@ -230,7 +230,7 @@ int32_t C4SolidMask::DensityProvider::GetDensity(int32_t x, int32_t y) const
 	{
 		// Using put-buffer for rotated masks
 		// for SolidMask-pixels not put because there was another SolidMask already, this will not return solid
-		pix=*(rSolidMaskData.pSolidMaskMatBuff+(y+rSolidMaskData.MaskPutRect.ty)*rSolidMaskData.MatBuffPitch+rSolidMaskData.MaskPutRect.tx+x);
+		pix=*(rSolidMaskData.pSolidMaskMatBuff.get()+(y+rSolidMaskData.MaskPutRect.ty)*rSolidMaskData.MatBuffPitch+rSolidMaskData.MaskPutRect.tx+x);
 		if (IsSomeVehicle(pix))
 			return 0;
 		else
@@ -250,7 +250,7 @@ void C4SolidMask::Remove(bool fBackupAttachment)
 	// reput background pixels
 	for (int ycnt=0; ycnt<MaskPutRect.Hgt; ++ycnt)
 	{
-		BYTE *pPix=pSolidMaskMatBuff+(ycnt+MaskPutRect.ty)*MatBuffPitch+MaskPutRect.tx;
+		BYTE *pPix=pSolidMaskMatBuff.get()+(ycnt+MaskPutRect.ty)*MatBuffPitch+MaskPutRect.tx;
 		for (int xcnt=0; xcnt<MaskPutRect.Wdt; ++xcnt,++pPix)
 			// only if mask was used here
 			if (*pPix != MCVehic)
@@ -315,10 +315,9 @@ void C4SolidMask::Remove(bool fBackupAttachment)
 					if (iAttachingObjectsCapacity == iAttachingObjectsCount)
 					{
 						iAttachingObjectsCapacity += 4;
-						C4Object **ppNewAttachingObjects = new C4Object *[iAttachingObjectsCapacity];
-						if (iAttachingObjectsCount) memcpy(ppNewAttachingObjects, ppAttachingObjects, sizeof(C4Object *) * iAttachingObjectsCount);
-						delete [] ppAttachingObjects;
-						ppAttachingObjects = ppNewAttachingObjects;
+						std::unique_ptr<C4Object *[]> ppNewAttachingObjects(new C4Object *[iAttachingObjectsCapacity]);
+						if (iAttachingObjectsCount) memcpy(ppNewAttachingObjects.get(), ppAttachingObjects.get(), sizeof(C4Object *) * iAttachingObjectsCount);
+						ppAttachingObjects = std::move(ppNewAttachingObjects);
 					}
 					ppAttachingObjects[iAttachingObjectsCount++] = pObj;
 				}
@@ -350,7 +349,7 @@ void C4SolidMask::RemoveTemporary(C4Rect where)
 	{
 		for (int x = where.x; x < where.x + where.Wdt; ++x)
 		{
-			BYTE *pPix = pSolidMaskMatBuff + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+			BYTE *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
 			// only if mask was used here
 			if (!IsSomeVehicle(*pPix)) //
 			{
@@ -371,7 +370,7 @@ void C4SolidMask::PutTemporary(C4Rect where)
 	{
 		for (int x = where.x; x < where.x + where.Wdt; ++x)
 		{
-			BYTE *pPix = pSolidMaskMatBuff + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+			BYTE *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
 			// only if mask was used here
 			if (!IsSomeVehicle(*pPix))
 			{
@@ -392,7 +391,7 @@ void C4SolidMask::Repair(C4Rect where)
 	{
 		for (int x = where.x; x < where.x + where.Wdt; ++x)
 		{
-			BYTE *pPix = pSolidMaskMatBuff + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+			BYTE *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
 			// only if mask was used here
 			if (!IsSomeVehicle(*pPix))
 			{
@@ -412,7 +411,7 @@ C4SolidMask::C4SolidMask(C4Object *pForObject) : pForObject(pForObject)
 	MaskPutRotation=0;
 	MaskRemovalX = Fix0;
 	MaskRemovalY = 0;
-	ppAttachingObjects=nullptr;
+	ppAttachingObjects.reset();
 	iAttachingObjectsCount=iAttachingObjectsCapacity=0;
 	MaskMaterial=MCVehic;
 	// Update linked list
@@ -424,8 +423,8 @@ C4SolidMask::C4SolidMask(C4Object *pForObject) : pForObject(pForObject)
 	// create mat buff to store the material replaced by the solid mask
 	// the upper left corner is here the [objpos]+rot([shapexy]+[targetxy]+[realWH]/2)-maxWH/2
 	MatBuffPitch = (int) sqrt(double(pForObject->SolidMask.Wdt * pForObject->SolidMask.Wdt + pForObject->SolidMask.Hgt * pForObject->SolidMask.Hgt))+1;
-	if (!(pSolidMaskMatBuff= new BYTE [MatBuffPitch * MatBuffPitch] )) return;
-	memset(pSolidMaskMatBuff, 0, MatBuffPitch * MatBuffPitch);
+	pSolidMaskMatBuff.reset(new BYTE [MatBuffPitch * MatBuffPitch]);
+	memset(pSolidMaskMatBuff.get(), 0, MatBuffPitch * MatBuffPitch);
 }
 
 C4SolidMask::~C4SolidMask()
@@ -436,8 +435,8 @@ C4SolidMask::~C4SolidMask()
 	if (Prev) Prev->Next = Next;
 	if (First == this) First = Next;
 	if (Last == this) Last = Prev;
-	delete [] pSolidMaskMatBuff;
-	delete [] ppAttachingObjects;
+	pSolidMaskMatBuff.reset();
+	ppAttachingObjects.reset();
 }
 
 void C4SolidMask::RemoveSolidMasks()
@@ -485,7 +484,7 @@ bool C4SolidMask::CheckConsistency()
 	return true;
 }
 
-CSurface8 *C4SolidMask::LoadMaskFromFile(class C4Group &hGroup, const char *szFilename)
+std::unique_ptr<CSurface8> C4SolidMask::LoadMaskFromFile(class C4Group &hGroup, const char *szFilename)
 {
 	// Construct SolidMask surface from PNG bitmap:
 	// All pixels that are more than 50% transparent are not solid
@@ -493,7 +492,7 @@ CSurface8 *C4SolidMask::LoadMaskFromFile(class C4Group &hGroup, const char *szFi
 	StdBuf png_buf;
 	if (!hGroup.LoadEntry(szFilename, &png_buf)) return nullptr; // error messages done by caller
 	if (!png.Load((BYTE*)png_buf.getMData(), png_buf.getSize())) return nullptr;
-	CSurface8 *result = new CSurface8(png.iWdt, png.iHgt);
+	auto result = std::make_unique<CSurface8>(png.iWdt, png.iHgt);
 	for (size_t y=0u; y<png.iHgt; ++y)
 		for (size_t x=0u; x<png.iWdt; ++x)
 			result->SetPix(x,y,((png.GetPix(x,y)>>24)<128) ? 0x00 : 0xff);

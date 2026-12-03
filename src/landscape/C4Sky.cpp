@@ -53,7 +53,7 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 	}
 
 	// Check for sky bitmap in scenario file
-	Surface = new C4Surface();
+	Surface = std::make_unique<C4Surface>();
 	bool loaded = false;
 	if (names.empty())
 	{
@@ -110,8 +110,7 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 	if (!loaded)
 	{
 		SetFadePalette(Game.C4S.Landscape.SkyDefFade);
-		delete Surface;
-		Surface = nullptr;
+		Surface.reset();
 	}
 
 	// Load sky shaders: regular sprite shaders with OC_SKY define
@@ -142,7 +141,7 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 void C4Sky::Default()
 {
 	Width=Height=0;
-	Surface=nullptr;
+	Surface.reset();
 	x=y=xdir=ydir=0;
 	Modulation=0xffffffff;
 	ParX=ParY=10;
@@ -160,7 +159,7 @@ void C4Sky::Clear()
 {
 	Shader.Clear();
 	ShaderLight.Clear();
-	delete Surface; Surface=nullptr;
+	Surface.reset();
 	Modulation=0xffffffff;
 }
 
@@ -205,7 +204,7 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 
 		ZoomDataStackItem zdsi(resultzoom);
 
-		pDraw->BlitSurfaceTile(Surface, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
+		pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
 	}
 	else
 	{

@@ -82,18 +82,14 @@ C4MCCallbackArray::C4MCCallbackArray(C4AulFunc *pSFunc, C4MapCreatorS2 *pMapCrea
 	// store fn
 	pSF = pSFunc;
 	// zero fields
-	pMap=nullptr; pNext=nullptr;
+	pNext=nullptr;
 	// store and add in map creator
 	if ((this->pMapCreator=pMapCreator))
 		pMapCreator->CallbackArrays.Add(this);
 	// done
 }
 
-C4MCCallbackArray::~C4MCCallbackArray()
-{
-	// clear map, if present
-	if (pMap) delete [] pMap;
-}
+C4MCCallbackArray::~C4MCCallbackArray() = default;
 
 void C4MCCallbackArray::EnablePixel(int32_t iX, int32_t iY)
 {
@@ -108,8 +104,8 @@ void C4MCCallbackArray::EnablePixel(int32_t iX, int32_t iY)
 		iWdt = pCurrMap->Wdt; iHgt = pCurrMap->Hgt;
 		// create bitmap
 		int32_t iSize=(iWdt*iHgt+7)/8;
-		pMap = new BYTE[iSize];
-		memset(pMap, 0, iSize);
+		pMap.reset(new BYTE[iSize]);
+		memset(pMap.get(), 0, iSize);
 		// done
 	}
 	// safety: do not set outside map!
@@ -856,7 +852,7 @@ C4MCMap *C4MapCreatorS2::GetMap(const char *szMapName)
 	return pMap;
 }
 
-bool C4MapCreatorS2::Render(const char *szMapName, CSurface8*& sfcMap, CSurface8*& sfcMapBkg)
+bool C4MapCreatorS2::Render(const char *szMapName, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg)
 {
 	assert(sfcMap == nullptr);
 	assert(sfcMapBkg == nullptr);
@@ -871,12 +867,12 @@ bool C4MapCreatorS2::Render(const char *szMapName, CSurface8*& sfcMap, CSurface8
 	if (!sfcWdt || !sfcHgt) return false;
 
 	// create surfaces
-	sfcMap = new CSurface8(sfcWdt, sfcHgt);
-	sfcMapBkg = new CSurface8(sfcWdt, sfcHgt);
+	sfcMap = std::make_unique<CSurface8>(sfcWdt, sfcHgt);
+	sfcMapBkg = std::make_unique<CSurface8>(sfcWdt, sfcHgt);
 	assert(sfcMap->Pitch == sfcMapBkg->Pitch);
 
 	// render map to surface
-	pMap->RenderTo(sfcMap->Bits, sfcMapBkg->Bits, sfcMap->Pitch);
+	pMap->RenderTo(sfcMap->Bits.get(), sfcMapBkg->Bits.get(), sfcMap->Pitch);
 
 	// success
 	return true;
@@ -935,7 +931,7 @@ C4MCParser::C4MCParser(C4MapCreatorS2 *pMapCreator)
 	// store map creator
 	MapCreator=pMapCreator;
 	// reset some fields
-	Code=nullptr; BPos = nullptr; CPos=nullptr; Filename.Copy("");
+	BPos = nullptr; CPos=nullptr; Filename.Copy("");
 }
 
 C4MCParser::~C4MCParser()
@@ -947,7 +943,7 @@ C4MCParser::~C4MCParser()
 void C4MCParser::Clear()
 {
 	// clear code if present
-	delete [] Code; Code=nullptr; BPos = nullptr; CPos=nullptr;
+	Code.reset(); BPos = nullptr; CPos=nullptr;
 	// reset filename
 	Filename.Copy("");
 }
@@ -1468,13 +1464,13 @@ void C4MCParser::ParseFile(const char *szFilename, C4Group *pGrp)
 	// file is empty?
 	if (!iSize) return;
 	// alloc mem
-	Code = new char[iSize+1];
+	Code.reset(new char[iSize+1]);
 	// read file
-	pGrp->Read((void *) Code, iSize);
+	pGrp->Read((void *) Code.get(), iSize);
 	Code[iSize]=0;
 	// parse it
-	BPos=Code;
-	CPos=Code;
+	BPos=Code.get();
+	CPos=Code.get();
 	ParseTo(MapCreator);
 	if (false) PrintNodeTree(MapCreator, 0);
 	// free code

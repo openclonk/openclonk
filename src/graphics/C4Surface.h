@@ -64,7 +64,7 @@ public:
 public:
 	int Wdt,Hgt; // size of surface
 	int Scale; // scale of image; divide coordinates by this value to get the "original" image size
-	int PrimarySurfaceLockPitch; BYTE *PrimarySurfaceLockBits; // lock data if primary surface is locked
+	int PrimarySurfaceLockPitch; std::unique_ptr<BYTE[]> PrimarySurfaceLockBits; // lock data if primary surface is locked
 	int iTexSize; // size of textures
 	int ClipX,ClipY,ClipX2,ClipY2;
 	bool fIsBackground{false}; // background surfaces fill unused pixels with black, rather than transparency - must be set prior to loading
@@ -73,7 +73,7 @@ public:
 #endif
 #ifndef USE_CONSOLE
 	unsigned int Format;                // used color format in textures
-	CStdGLCtx * pCtx;
+	std::unique_ptr<CStdGLCtx> pCtx;
 #endif
 	std::unique_ptr<C4TexRef> texture;
 	C4Surface *pMainSfc;          // main surface for simple ColorByOwner-surfaces

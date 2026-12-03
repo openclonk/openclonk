@@ -52,7 +52,7 @@ private:
 	C4FoWLight *pNext;
 	C4Object *pObj; // Associated object
 
-	std::vector<C4FoWLightSection*> sections;
+	std::vector<std::unique_ptr<C4FoWLightSection>> sections;
 
 public:
 	int32_t getX() const { return iX; }

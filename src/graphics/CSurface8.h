@@ -27,8 +27,8 @@ public:
 public:
 	int Wdt,Hgt,Pitch; // size of surface
 	int ClipX,ClipY,ClipX2,ClipY2;
-	BYTE *Bits;
-	CStdPalette *pPal;            // pal for this surface (usually points to the main pal)
+	std::unique_ptr<BYTE[]> Bits;
+	std::unique_ptr<CStdPalette> pPal; // pal for this surface (usually points to the main pal)
 	bool HasOwnPal();             // return whether the surface palette is owned
 	void HLine(int iX, int iX2, int iY, int iCol);
 	void Box(int iX, int iY, int iX2, int iY2, int iCol);

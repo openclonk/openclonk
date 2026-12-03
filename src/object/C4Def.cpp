@@ -473,7 +473,7 @@ bool C4Def::LoadSolidMask(C4Group &hGroup)
 {
 	if (hGroup.FindEntry(C4CFN_SolidMask))
 	{
-		pSolidMask = C4SolidMask::LoadMaskFromFile(hGroup, C4CFN_SolidMask);
+		pSolidMask = C4SolidMask::LoadMaskFromFile(hGroup, C4CFN_SolidMask).release();
 		if (!pSolidMask)
 		{
 			DebugLogF("  Error loading SolidMask of %s (%s)", hGroup.GetFullName().getData(), id.ToString());

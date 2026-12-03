@@ -72,7 +72,7 @@ void C4Surface::Default()
 {
 	Wdt=Hgt=0;
 	Scale=1;
-	PrimarySurfaceLockPitch=0; PrimarySurfaceLockBits=nullptr;
+	PrimarySurfaceLockPitch=0; PrimarySurfaceLockBits.reset();
 	ClipX=ClipY=ClipX2=ClipY2=0;
 	Locked=0;
 	Attached=false;
@@ -80,7 +80,7 @@ void C4Surface::Default()
 	pMainSfc=nullptr;
 	pNormalSfc=nullptr;
 #ifndef USE_CONSOLE
-	pCtx=nullptr;
+	pCtx.reset();
 #endif
 	pWindow=nullptr;
 	ClrByOwnerClr=0;
@@ -103,8 +103,7 @@ void C4Surface::MoveFrom(C4Surface *psfcFrom)
 #endif
 	Wdt=psfcFrom->Wdt; Hgt=psfcFrom->Hgt;
 	PrimarySurfaceLockPitch=psfcFrom->PrimarySurfaceLockPitch;
-	PrimarySurfaceLockBits=psfcFrom->PrimarySurfaceLockBits;
-	psfcFrom->PrimarySurfaceLockBits=nullptr;
+	PrimarySurfaceLockBits=std::move(psfcFrom->PrimarySurfaceLockBits);
 	ClipX=psfcFrom->ClipX; ClipY=psfcFrom->ClipY;
 	ClipX2=psfcFrom->ClipX2; ClipY2=psfcFrom->ClipY2;
 	Locked=psfcFrom->Locked;
@@ -129,11 +128,7 @@ void C4Surface::Clear()
 	while (Locked) Unlock();
 	// release surface
 #ifndef USE_CONSOLE
-	if (pCtx)
-	{
-		delete pCtx;
-		pCtx = nullptr;
-	}
+	pCtx.reset();
 #endif
 	texture.reset();
 #ifdef _DEBUG
@@ -347,13 +342,13 @@ bool C4Surface::ReadBMP(CStdStream &hGroup, int iFlags)
 
 	// create line buffer
 	int iBufSize=DWordAligned(BitmapInfo.Info.biWidth*BitmapInfo.Info.biBitCount/8);
-	BYTE *pBuf = new BYTE[iBufSize];
+	auto pBuf = std::make_unique<BYTE[]>(iBufSize);
 	// Read lines
 	for (lcnt=Hgt-1; lcnt>=0; lcnt--)
 	{
-		if (!hGroup.Read(pBuf, iBufSize))
-			{ Clear(); delete [] pBuf; return false; }
-		BYTE *pPix=pBuf;
+		if (!hGroup.Read(pBuf.get(), iBufSize))
+			{ Clear(); return false; }
+		BYTE *pPix=pBuf.get();
 		for (int x=0; x<BitmapInfo.Info.biWidth; ++x)
 			switch (BitmapInfo.Info.biBitCount)
 			{
@@ -370,9 +365,6 @@ bool C4Surface::ReadBMP(CStdStream &hGroup, int iFlags)
 				break;
 			}
 	}
-	// free buffer again
-	delete [] pBuf;
-
 	Unlock();
 
 	return true;
@@ -384,7 +376,7 @@ bool C4Surface::SavePNG(const char *szFilename, bool fSaveAlpha, bool fSaveOverl
 	if (!Lock()) return false;
 
 	// create png file
-	std::unique_ptr<CPNGFile> png(new CPNGFile());
+	auto png = std::make_unique<CPNGFile>();
 	if (!png->Create(Wdt, Hgt, fSaveAlpha)) { Unlock(); return false; }
 
 	// reset overlay if desired
@@ -419,7 +411,7 @@ bool C4Surface::SavePNG(const char *szFilename, bool fSaveAlpha, bool fSaveOverl
 	// save png - either directly or delayed in a background thread if desired
 	if (use_background_thread)
 	{
-		CPNGFile::ScheduleSaving(png.release(), szFilename);
+		CPNGFile::ScheduleSaving(std::move(png), szFilename);
 	}
 	else
 	{
@@ -474,8 +466,7 @@ bool C4Surface::Unlock()
 		if (fPrimary)
 		{
 			// emulated primary locks in OpenGL
-			delete[] PrimarySurfaceLockBits;
-			PrimarySurfaceLockBits = nullptr;
+			PrimarySurfaceLockBits.reset();
 			return true;
 		}
 		else
@@ -499,12 +490,12 @@ DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 #ifndef USE_CONSOLE
 		if (!PrimarySurfaceLockBits)
 		{
-			PrimarySurfaceLockBits = new unsigned char[Wdt*Hgt*3];
+			PrimarySurfaceLockBits.reset(new unsigned char[Wdt*Hgt*3]);
 			glPixelStorei(GL_PACK_ALIGNMENT, 1);
-			glReadPixels( 0, 0, Wdt, Hgt, GL_BGR, GL_UNSIGNED_BYTE, PrimarySurfaceLockBits);
+			glReadPixels( 0, 0, Wdt, Hgt, GL_BGR, GL_UNSIGNED_BYTE, PrimarySurfaceLockBits.get());
 			PrimarySurfaceLockPitch = Wdt*3;
 		}
-		return * (DWORD *) (PrimarySurfaceLockBits+(Hgt-iY-1)*PrimarySurfaceLockPitch+iX*3);
+		return * (DWORD *) (PrimarySurfaceLockBits.get()+(Hgt-iY-1)*PrimarySurfaceLockPitch+iX*3);
 #endif
 	}
 	else
