@@ -231,6 +231,9 @@ public:
 	void SetDefaultGamma();
 
 	std::unique_ptr<C4ScriptGuiWindow> ScriptGuiRoot;
+	// the script GUI as saved by the last savegame: C4ValueNumbers keeps a pointer
+	// to it until the savegame is written, so it cannot be a local
+	std::unique_ptr<C4Value> SavedScriptGuiValue;
 protected:
 	void Default();
 	void InitInEarth();
