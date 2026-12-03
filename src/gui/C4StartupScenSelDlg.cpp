@@ -98,13 +98,8 @@ void C4MapFolderData::Clear()
 	rcScenInfoArea.Set(0,0,0,0);
 	MinResX=MinResY=0;
 	fUseFullscreenMap=false;
-	int i;
-	for (i=0; i<iScenCount; ++i) delete ppScenList[i];
-	iScenCount=0;
-	delete [] ppScenList; ppScenList=nullptr;
-	for (i=0; i<iAccessGfxCount; ++i) delete ppAccessGfxList[i];
-	iAccessGfxCount=0;
-	delete [] ppAccessGfxList; ppAccessGfxList=nullptr;
+	ppScenList.clear();
+	ppAccessGfxList.clear();
 	pMainDlg = nullptr;
 }
 
@@ -129,11 +124,10 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 		DebugLogF(R"(C4MapFolderData::Load(%s): Could not load background graphic "%s")", hGroup.GetName(), C4CFN_MapFolderBG);
 		return false;
 	}
-	int i;
-	for (i=0; i<iScenCount; ++i)
+	for (const auto &pScenOwned : ppScenList)
 	{
 		// init scenario entry stuff
-		Scenario *pScen = ppScenList[i];
+		Scenario *pScen = pScenOwned.get();
 		pScen->pScenEntry = pScenLoaderFolder->FindEntryByName(pScen->sFilename.getData());
 		pScen->pBtn = nullptr;
 		pScen->sTitle.Replace("TITLE", pScen->pScenEntry ? pScen->pScenEntry->GetName().getData() : "<c ff0000>ERROR</c>" /* scenario not loaded; title cannot be referenced */);
@@ -167,9 +161,9 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 				return false;
 			}
 	}
-	for (i=0; i<iAccessGfxCount; ++i)
+	for (const auto &pGfxOwned : ppAccessGfxList)
 	{
-		AccessGfx *pGfx= ppAccessGfxList[i];
+		AccessGfx *pGfx= pGfxOwned.get();
 		if (pGfx->sOverlayImage.getLength()>0) if (!pGfx->fctOverlay.Load(hGroup, pGfx->sOverlayImage.getData(), C4FCT_Full, C4FCT_Full, false, 0))
 			{
 				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load graphic "%s")", hGroup.GetName(), pGfx->sOverlayImage.getData());
@@ -189,44 +183,28 @@ void C4MapFolderData::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt( MinResY,        "MinResY",    0));
 	pComp->Value(mkNamingAdapt( fUseFullscreenMap,"FullscreenBG",    false));
 	// compile scenario list
-	int32_t iOldScenCount = iScenCount;
+	int32_t iScenCount = ppScenList.size();
 	pComp->Value(mkNamingCountAdapt(iScenCount,  "Scenario"));
 	if (pComp->isDeserializer())
 	{
-		while (iOldScenCount--) delete ppScenList[iOldScenCount];
-		delete [] ppScenList;
-		if (iScenCount)
-		{
-			ppScenList = new Scenario *[iScenCount];
-			memset(ppScenList, 0, sizeof(Scenario *)*iScenCount);
-		}
-		else
-			ppScenList = nullptr;
+		ppScenList.clear();
+		ppScenList.resize(iScenCount);
 	}
 	if (iScenCount)
 	{
-		mkPtrAdaptNoNull(*ppScenList);
-		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppScenList, iScenCount, mkPtrAdaptNoNull<Scenario>), "Scenario"));
+		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppScenList.data(), iScenCount, mkUniquePtrAdaptNoNull<Scenario>), "Scenario"));
 	}
 	// compile access gfx list
-	int32_t iOldAccesGfxCount = iAccessGfxCount;
+	int32_t iAccessGfxCount = ppAccessGfxList.size();
 	pComp->Value(mkNamingCountAdapt(iAccessGfxCount,  "AccessGfx"));
 	if (pComp->isDeserializer())
 	{
-		while (iOldAccesGfxCount--) delete ppAccessGfxList[iOldAccesGfxCount];
-		delete [] ppAccessGfxList;
-		if (iAccessGfxCount)
-		{
-			ppAccessGfxList = new AccessGfx *[iAccessGfxCount];
-			memset(ppAccessGfxList, 0, sizeof(AccessGfx *)*iAccessGfxCount);
-		}
-		else
-			ppAccessGfxList = nullptr;
+		ppAccessGfxList.clear();
+		ppAccessGfxList.resize(iAccessGfxCount);
 	}
 	if (iAccessGfxCount)
 	{
-		mkPtrAdaptNoNull(*ppAccessGfxList);
-		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppAccessGfxList, iAccessGfxCount, mkPtrAdaptNoNull<AccessGfx>), "AccessGfx"));
+		pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppAccessGfxList.data(), iAccessGfxCount, mkUniquePtrAdaptNoNull<AccessGfx>), "AccessGfx"));
 	}
 }
 
@@ -281,10 +259,9 @@ void C4MapFolderData::ConvertFacet2ScreenCoord(C4Rect &rcMapArea, bool fAspect)
 	rcScenInfoArea.x = (int32_t) rcfScenInfoArea.left; rcScenInfoArea.y = (int32_t) rcfScenInfoArea.top;
 	rcScenInfoArea.Wdt = (int32_t) (rcfScenInfoArea.right - rcfScenInfoArea.left);
 	rcScenInfoArea.Hgt = (int32_t) (rcfScenInfoArea.bottom - rcfScenInfoArea.top);
-	int i;
-	for (i=0; i<iScenCount; ++i)
+	for (const auto &pScenOwned : ppScenList)
 	{
-		Scenario *pScen = ppScenList[i];
+		Scenario *pScen = pScenOwned.get();
 		ConvertFacet2ScreenCoord(pScen->rcOverlayPos, &(pScen->rcfOverlayPos), fBGZoomX, fBGZoomY, iOffX, iOffY);
 		// title sizes
 		ConvertFacet2ScreenCoord(&(pScen->iTitleFontSize), fBGZoomY, 0);
@@ -292,7 +269,7 @@ void C4MapFolderData::ConvertFacet2ScreenCoord(C4Rect &rcMapArea, bool fAspect)
 		ConvertFacet2ScreenCoord(&(pScen->iTitleOffX), fBGZoomX, 0);
 		ConvertFacet2ScreenCoord(&(pScen->iTitleOffY), fBGZoomY, 0);
 	}
-	for (i=0; i<iAccessGfxCount; ++i) ConvertFacet2ScreenCoord(ppAccessGfxList[i]->rcOverlayPos, &(ppAccessGfxList[i]->rcfOverlayPos), fBGZoomX, fBGZoomY, iOffX, iOffY);
+	for (const auto &pGfx : ppAccessGfxList) ConvertFacet2ScreenCoord(pGfx->rcOverlayPos, &(pGfx->rcfOverlayPos), fBGZoomX, fBGZoomY, iOffX, iOffY);
 	// done
 	fCoordinatesAdjusted = true;
 }
@@ -323,10 +300,9 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 		pMainDlg->SetBackground(&fctBackgroundPicture);
 	}
 	// create mission access overlays
-	int i;
-	for (i=0; i<iAccessGfxCount; ++i)
+	for (const auto &pGfxOwned : ppAccessGfxList)
 	{
-		AccessGfx *pGfx = ppAccessGfxList[i];
+		AccessGfx *pGfx = pGfxOwned.get();
 		const char *szPassword = pGfx->sPassword.getData();
 		if (!szPassword || !*szPassword || SIsModule(Config.General.MissionAccess, szPassword))
 		{
@@ -336,9 +312,9 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 	}
 	// create buttons for scenarios
 	C4GUI::Button *pBtnFirst = nullptr;
-	for (i=0; i<iScenCount; ++i)
+	for (const auto &pScenOwned : ppScenList)
 	{
-		Scenario *pScen = ppScenList[i];
+		Scenario *pScen = pScenOwned.get();
 		if (pScen->pScenEntry && !pScen->pScenEntry->HasMissionAccess())
 		{
 			// no access to this scenario: Do not create a button at all; not even base image. The scenario is "invisible".
@@ -347,7 +323,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 		{
 			C4GUI::CallbackButtonEx<C4StartupScenSelDlg, C4GUI::FacetButton> *pBtn = new C4GUI::CallbackButtonEx<C4StartupScenSelDlg, C4GUI::FacetButton>
 			(pScen->fctBase, pScen->fctOverlay, pScen->rcfOverlayPos, 0, pMainDlg, &C4StartupScenSelDlg::OnButtonScenario);
-			ppScenList[i]->pBtn = pBtn;
+			pScen->pBtn = pBtn;
 			if (pScen->pScenEntry)
 				pBtn->SetToolTip(FormatString(LoadResStr("IDS_MSG_MAP_STARTSCEN"), pScen->pScenEntry->GetName().getData()).getData());
 			if (pScen->sTitle.getLength()>0)
@@ -378,13 +354,13 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 void C4MapFolderData::OnButtonScenario(C4GUI::Control *pEl)
 {
 	// get associated scenario entry
-	int i;
-	for (i=0; i<iScenCount; ++i)
-		if (pEl == ppScenList[i]->pBtn)
-			break;
-	if (i == iScenCount) return;
-	// select the associated entry
-	pSelectedEntry = ppScenList[i]->pScenEntry;
+	for (const auto &pScen : ppScenList)
+		if (pEl == pScen->pBtn)
+		{
+			// select the associated entry
+			pSelectedEntry = pScen->pScenEntry;
+			return;
+		}
 }
 
 void C4MapFolderData::ResetSelection()

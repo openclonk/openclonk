@@ -143,7 +143,7 @@ void C4Object::UpdateFlipDir()
 				if (pDrawTransform)
 					pDrawTransform->SetFlipDir(-1);
 				else
-					pDrawTransform = new C4DrawTransform(-1);
+					pDrawTransform = std::make_unique<C4DrawTransform>(-1);
 				// Done setting flipdir
 				return;
 			}
@@ -157,8 +157,7 @@ void C4Object::UpdateFlipDir()
 		// if it's identity now, remove the matrix
 		if (pDrawTransform->IsIdentity())
 		{
-			delete pDrawTransform;
-			pDrawTransform=nullptr;
+			pDrawTransform.reset();
 		}
 	}
 }

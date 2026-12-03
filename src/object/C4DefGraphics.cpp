@@ -938,23 +938,24 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 		if (pSourceGfx)
 		{
 			C4DefGraphics *pPrevGfx = pForObj->GetGraphics();
-			C4DrawTransform *pPrevTrf = pForObj->pDrawTransform;
-			C4DrawTransform trf;
+			// temporarily replace the object's draw transform by the combined one
+			std::unique_ptr<C4DrawTransform> pPrevTrf = std::move(pForObj->pDrawTransform);
+			auto trf = std::make_unique<C4DrawTransform>();
 			if (pPrevTrf)
 			{
-				trf = *pPrevTrf;
-				trf *= Transform;
+				*trf = *pPrevTrf;
+				*trf *= Transform;
 			}
 			else
 			{
-				trf = Transform;
+				*trf = Transform;
 			}
 			pForObj->SetGraphics(pSourceGfx, true);
-			pForObj->pDrawTransform = &trf;
+			pForObj->pDrawTransform = std::move(trf);
 			pForObj->Draw(cgo, iByPlayer, C4Object::ODM_BaseOnly);
 			pForObj->DrawTopFace(cgo, iByPlayer, C4Object::ODM_BaseOnly);
 			pForObj->SetGraphics(pPrevGfx, true);
-			pForObj->pDrawTransform = pPrevTrf;
+			pForObj->pDrawTransform = std::move(pPrevTrf);
 		}
 	}
 	else if(eMode == MODE_Picture || eMode == MODE_IngamePicture)

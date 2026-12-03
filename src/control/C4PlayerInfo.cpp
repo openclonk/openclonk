@@ -389,9 +389,10 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 			// set initial flag for first-time join packet
 			dwFlags |= CIF_Initial;
 		// join all players in list
-		if ((iPlayerCapacity = (szJoinFilenames ? SModuleCount(szJoinFilenames) : 0) + !!pAddInfo))
+		int32_t iPlayerCapacity = (szJoinFilenames ? SModuleCount(szJoinFilenames) : 0) + !!pAddInfo;
+		if (iPlayerCapacity)
 		{
-			ppPlayers = new C4PlayerInfo *[iPlayerCapacity];
+			ppPlayers.reserve(iPlayerCapacity);
 			if (szJoinFilenames)
 			{
 				std::string szPlrFile;
@@ -402,7 +403,7 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 						if (pNewInfo->LoadFromLocalFile(szPlrFile.c_str()))
 						{
 							// player def loaded; register and count it
-							ppPlayers[iPlayerCount++] = pNewInfo.release();
+							ppPlayers.push_back(std::move(pNewInfo));
 						}
 						else
 						{
@@ -414,7 +415,7 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 					}
 			}
 			if (pAddInfo)
-				ppPlayers[iPlayerCount++] = pAddInfo.release();
+				ppPlayers.push_back(std::move(pAddInfo));
 		}
 	}
 }
@@ -423,20 +424,10 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const C4ClientPlayerInfos &rCopy)
 {
 	// copy fields
 	iClientID = rCopy.iClientID;
-	if ((iPlayerCount = rCopy.iPlayerCount))
-	{
-		// copy player infos
-		ppPlayers = new C4PlayerInfo *[iPlayerCapacity = rCopy.iPlayerCapacity];
-		int32_t i = iPlayerCount;
-		C4PlayerInfo **ppCurrPlrInfo = ppPlayers, **ppSrcPlrInfo = rCopy.ppPlayers;
-		while (i--) *ppCurrPlrInfo++ = new C4PlayerInfo(**ppSrcPlrInfo++);
-	}
-	// no players
-	else
-	{
-		ppPlayers = nullptr;
-		iPlayerCapacity = 0;
-	}
+	// copy player infos
+	ppPlayers.reserve(rCopy.ppPlayers.size());
+	for (const auto &pSrcPlrInfo : rCopy.ppPlayers)
+		ppPlayers.push_back(std::make_unique<C4PlayerInfo>(*pSrcPlrInfo));
 	// misc fields
 	dwFlags = rCopy.dwFlags;
 }
@@ -446,20 +437,10 @@ C4ClientPlayerInfos &C4ClientPlayerInfos::operator = (const C4ClientPlayerInfos 
 	Clear();
 	// copy fields
 	iClientID = rCopy.iClientID;
-	if ((iPlayerCount = rCopy.iPlayerCount))
-	{
-		// copy player infos
-		ppPlayers = new C4PlayerInfo *[iPlayerCapacity = rCopy.iPlayerCapacity];
-		int32_t i = iPlayerCount;
-		C4PlayerInfo **ppCurrPlrInfo = ppPlayers, **ppSrcPlrInfo = rCopy.ppPlayers;
-		while (i--) *ppCurrPlrInfo++ = new C4PlayerInfo(**ppSrcPlrInfo++);
-	}
-	// no players
-	else
-	{
-		ppPlayers = nullptr;
-		iPlayerCapacity = 0;
-	}
+	// copy player infos
+	ppPlayers.reserve(rCopy.ppPlayers.size());
+	for (const auto &pSrcPlrInfo : rCopy.ppPlayers)
+		ppPlayers.push_back(std::make_unique<C4PlayerInfo>(*pSrcPlrInfo));
 	// misc fields
 	dwFlags = rCopy.dwFlags;
 	return *this;
@@ -469,12 +450,8 @@ C4ClientPlayerInfos &C4ClientPlayerInfos::operator = (const C4ClientPlayerInfos 
 void C4ClientPlayerInfos::Clear()
 {
 	// del player infos
-	int32_t i = iPlayerCount; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i--) delete *ppCurrPlrInfo++;
-	// del player info vector
-	delete [] ppPlayers; ppPlayers = nullptr;
+	ppPlayers.clear();
 	// reset other fields
-	iPlayerCount = iPlayerCapacity = 0;
 	iClientID=-1;
 	dwFlags = 0;
 }
@@ -482,84 +459,49 @@ void C4ClientPlayerInfos::Clear()
 void C4ClientPlayerInfos::GrabMergeFrom(C4ClientPlayerInfos &rFrom)
 {
 	// anything to grab?
-	if (!rFrom.iPlayerCount) return;
-	// any previous players to copy?
-	if (iPlayerCount)
-	{
-		// buffer sufficient?
-		if (iPlayerCount + rFrom.iPlayerCount > iPlayerCapacity)
-			GrowList(rFrom.iPlayerCount);
-		// merge into new buffer
-		memcpy(ppPlayers + iPlayerCount, rFrom.ppPlayers, rFrom.iPlayerCount * sizeof(C4PlayerInfo *));
-		iPlayerCount += rFrom.iPlayerCount;
-		rFrom.iPlayerCount = rFrom.iPlayerCapacity = 0;
-		delete [] rFrom.ppPlayers; rFrom.ppPlayers = nullptr;
-	}
-	else
-	{
-		// no own players: take over buffer of pFrom
-		if (ppPlayers) delete [] ppPlayers;
-		ppPlayers = rFrom.ppPlayers; rFrom.ppPlayers = nullptr;
-		iPlayerCount = rFrom.iPlayerCount; rFrom.iPlayerCount = 0;
-		iPlayerCapacity = rFrom.iPlayerCapacity; rFrom.iPlayerCapacity = 0;
-	}
+	if (rFrom.ppPlayers.empty()) return;
+	// append players of pFrom
+	ppPlayers.insert(ppPlayers.end(), std::make_move_iterator(rFrom.ppPlayers.begin()), std::make_move_iterator(rFrom.ppPlayers.end()));
+	rFrom.ppPlayers.clear();
 }
 
 void C4ClientPlayerInfos::AddInfo(std::unique_ptr<C4PlayerInfo> pAddInfo)
 {
-	// grow list if necessary
-	if (iPlayerCount == iPlayerCapacity) GrowList(4);
 	// add info
-	ppPlayers[iPlayerCount++] = pAddInfo.release();
+	ppPlayers.push_back(std::move(pAddInfo));
 }
 
 void C4ClientPlayerInfos::RemoveIndexedInfo(int32_t iAtIndex)
 {
 	// bounds check
-	if (iAtIndex<0 || iAtIndex>=iPlayerCount) return;
+	if (iAtIndex<0 || iAtIndex>=GetPlayerCount()) return;
 	// del player info at index
-	delete ppPlayers[iAtIndex];
+	ppPlayers[iAtIndex].reset();
 	// move down last index (may self-assign a ptr)
-	ppPlayers[iAtIndex] = ppPlayers[--iPlayerCount];
+	ppPlayers[iAtIndex] = std::move(ppPlayers.back());
+	ppPlayers.pop_back();
 }
 
 void C4ClientPlayerInfos::RemoveInfo(int32_t idPlr)
 {
 	// check all infos; remove the one that matches
-	int32_t i = 0; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i < iPlayerCount)
+	for (int32_t i = 0; i < GetPlayerCount(); ++i)
 	{
-		if ((*ppCurrPlrInfo)->GetID() == idPlr)
+		if (ppPlayers[i]->GetID() == idPlr)
 		{
 			RemoveIndexedInfo(i);
 			return;
 		}
-		++ppCurrPlrInfo; ++i;
 	}
 	// none matched
 	return;
-}
-
-void C4ClientPlayerInfos::GrowList(size_t iByVal)
-{
-	// create new list (out of mem: simply returns here; info list remains in a valid state)
-	C4PlayerInfo **ppNewInfo = new C4PlayerInfo *[iPlayerCapacity += iByVal];
-	// move existing
-	if (ppPlayers)
-	{
-		memcpy(ppNewInfo, ppPlayers, iPlayerCount * sizeof(C4PlayerInfo *));
-		delete [] ppPlayers;
-	}
-	// assign new
-	ppPlayers = ppNewInfo;
 }
 
 int32_t C4ClientPlayerInfos::GetFlaggedPlayerCount(DWORD dwFlag) const
 {
 	// check all players
 	int32_t iCount = 0;
-	int32_t i = iPlayerCount; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i--) if ((*ppCurrPlrInfo++)->GetFlags() | dwFlag)
+	for (const auto &pCurrPlrInfo : ppPlayers) if (pCurrPlrInfo->GetFlags() | dwFlag)
 			++iCount;
 	// return number of matching infos
 	return iCount;
@@ -568,17 +510,17 @@ int32_t C4ClientPlayerInfos::GetFlaggedPlayerCount(DWORD dwFlag) const
 C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfo(int32_t iIndex) const
 {
 	// check range
-	if (iIndex<0 || iIndex>=iPlayerCount) return nullptr;
+	if (iIndex<0 || iIndex>=GetPlayerCount()) return nullptr;
 	// return indexed info
-	return ppPlayers[iIndex];
+	return ppPlayers[iIndex].get();
 }
 
 C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfo(int32_t iIndex, C4PlayerType eType) const
 {
 	// get indexed matching info
-	for (int32_t iCheck=0; iCheck<iPlayerCount; ++iCheck)
+	for (const auto &pPlrInfo : ppPlayers)
 	{
-		C4PlayerInfo *pNfo = ppPlayers[iCheck];
+		C4PlayerInfo *pNfo = pPlrInfo.get();
 		if (pNfo->GetType() == eType)
 			if (!iIndex--)
 				return pNfo;
@@ -590,11 +532,9 @@ C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfo(int32_t iIndex, C4PlayerType eT
 C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfoByID(int32_t id) const
 {
 	// check all infos
-	int32_t i = iPlayerCount; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i--)
+	for (const auto &pCurrPlrInfo : ppPlayers)
 	{
-		if ((*ppCurrPlrInfo)->GetID() == id) return *ppCurrPlrInfo;
-		++ppCurrPlrInfo;
+		if (pCurrPlrInfo->GetID() == id) return pCurrPlrInfo.get();
 	}
 	// none matched
 	return nullptr;
@@ -602,16 +542,14 @@ C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfoByID(int32_t id) const
 
 C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfoByRes(int32_t idResID) const
 {
-	int32_t i = iPlayerCount; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
 	C4Network2Res *pRes;
-	while (i--)
+	for (const auto &pCurrPlrInfo : ppPlayers)
 	{
-		if ((pRes = (*ppCurrPlrInfo)->GetRes()))
+		if ((pRes = pCurrPlrInfo->GetRes()))
 			if (pRes->getResID() == idResID)
 				// only if the player is actually using the resource
-				if ((*ppCurrPlrInfo)->IsUsingPlayerFile())
-					return *ppCurrPlrInfo;
-		++ppCurrPlrInfo;
+				if (pCurrPlrInfo->IsUsingPlayerFile())
+					return pCurrPlrInfo.get();
 	}
 	return nullptr;
 }
@@ -619,8 +557,7 @@ C4PlayerInfo *C4ClientPlayerInfos::GetPlayerInfoByRes(int32_t idResID) const
 bool C4ClientPlayerInfos::HasUnjoinedPlayers() const
 {
 	// check all players
-	int32_t i = iPlayerCount; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i--) if (!(*ppCurrPlrInfo++)->HasJoined()) return true;
+	for (const auto &pCurrPlrInfo : ppPlayers) if (!pCurrPlrInfo->HasJoined()) return true;
 	// all joined
 	return false;
 }
@@ -628,8 +565,8 @@ bool C4ClientPlayerInfos::HasUnjoinedPlayers() const
 int32_t C4ClientPlayerInfos::GetJoinedPlayerCount() const
 {
 	// count all players with IsJoined()
-	int32_t i = iPlayerCount; int32_t cnt=0; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i--) if ((*ppCurrPlrInfo++)->IsJoined()) ++cnt;
+	int32_t cnt=0;
+	for (const auto &pCurrPlrInfo : ppPlayers) if (pCurrPlrInfo->IsJoined()) ++cnt;
 	return cnt;
 }
 
@@ -651,26 +588,21 @@ void C4ClientPlayerInfos::CompileFunc(StdCompiler *pComp)
 	};
 	pComp->Value(mkNamingAdapt(mkBitfieldAdapt(dwFlags, Entries), "Flags", 0u));
 
+	int32_t iPlayerCount = ppPlayers.size();
 	pComp->Value(mkNamingCountAdapt<int32_t>(iPlayerCount, "Player"));
 	if (iPlayerCount < 0 || iPlayerCount > C4MaxPlayer)
 		{ pComp->excCorrupt("player count out of range"); return; }
 	// Grow list, if necessary
-	if (deserializing && iPlayerCount > iPlayerCapacity)
-	{
-		GrowList(iPlayerCount - iPlayerCapacity);
-		ZeroMem(ppPlayers, sizeof(*ppPlayers) * iPlayerCount);
-	}
+	if (deserializing)
+		ppPlayers.resize(iPlayerCount);
 	// Compile
-	pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppPlayers, iPlayerCount, mkPtrAdaptNoNull<C4PlayerInfo>), "Player"));
-	// Force specialization
-	mkPtrAdaptNoNull<C4PlayerInfo>(*ppPlayers);
+	pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppPlayers.data(), iPlayerCount, mkUniquePtrAdaptNoNull<C4PlayerInfo>), "Player"));
 }
 
 void C4ClientPlayerInfos::LoadResources()
 {
 	// load for all players
-	int32_t i = iPlayerCount; C4PlayerInfo **ppCurrPlrInfo = ppPlayers;
-	while (i--) (*ppCurrPlrInfo++)->LoadResource();
+	for (const auto &pCurrPlrInfo : ppPlayers) pCurrPlrInfo->LoadResource();
 }
 
 // *** C4PlayerInfoList
@@ -678,61 +610,30 @@ void C4ClientPlayerInfos::LoadResources()
 C4PlayerInfoList::C4PlayerInfoList() = default;
 	// ctor: no need to alloc mem yet
 
-C4PlayerInfoList::C4PlayerInfoList(const C4PlayerInfoList &rCpy) : iClientCount(rCpy.iClientCount), iClientCapacity(rCpy.iClientCapacity),
-		ppClients(nullptr), iLastPlayerID(rCpy.iLastPlayerID)
+C4PlayerInfoList::C4PlayerInfoList(const C4PlayerInfoList &rCpy) : iLastPlayerID(rCpy.iLastPlayerID)
 {
 	// copy client info vector
-	if (rCpy.ppClients)
-	{
-		ppClients = new C4ClientPlayerInfos*[iClientCapacity];
-		C4ClientPlayerInfos **ppInfo = ppClients, **ppCpy = rCpy.ppClients;
-		int32_t i = iClientCount;
-		while (i--) *ppInfo++ = new C4ClientPlayerInfos(**ppCpy++);
-	}
+	ppClients.reserve(rCpy.ppClients.size());
+	for (const auto &pCpy : rCpy.ppClients)
+		ppClients.push_back(std::make_unique<C4ClientPlayerInfos>(*pCpy));
 }
 
 C4PlayerInfoList &C4PlayerInfoList::operator = (const C4PlayerInfoList &rCpy)
 {
 	Clear();
-	iClientCount = rCpy.iClientCount;
-	iClientCapacity = rCpy.iClientCapacity;
 	iLastPlayerID = rCpy.iLastPlayerID;
-	if (rCpy.ppClients)
-	{
-		ppClients = new C4ClientPlayerInfos*[iClientCapacity];
-		C4ClientPlayerInfos **ppInfo = ppClients, **ppCpy = rCpy.ppClients;
-		int32_t i = iClientCount;
-		while (i--) *ppInfo++ = new C4ClientPlayerInfos(**ppCpy++);
-	}
-	else
-		ppClients = nullptr;
+	ppClients.reserve(rCpy.ppClients.size());
+	for (const auto &pCpy : rCpy.ppClients)
+		ppClients.push_back(std::make_unique<C4ClientPlayerInfos>(*pCpy));
 	return *this;
 }
 
 void C4PlayerInfoList::Clear()
 {
 	// delete client infos
-	C4ClientPlayerInfos **ppInfo = ppClients; int32_t i=iClientCount;
-	while (i--) delete *ppInfo++;
-	// clear client infos
-	delete [] ppClients; ppClients = nullptr;
-	iClientCount = iClientCapacity = 0;
+	ppClients.clear();
 	// reset player ID counter
 	iLastPlayerID = 0;
-}
-
-void C4PlayerInfoList::GrowList(size_t iByVal)
-{
-	// create new list (out of mem: simply returns here; info list remains in a valid state)
-	C4ClientPlayerInfos **ppNewInfo = new C4ClientPlayerInfos *[iClientCapacity += iByVal];
-	// move existing
-	if (ppClients)
-	{
-		memcpy(ppNewInfo, ppClients, iClientCount * sizeof(C4ClientPlayerInfos *));
-		delete [] ppClients;
-	}
-	// assign new
-	ppClients = ppNewInfo;
 }
 
 bool C4PlayerInfoList::DoLocalNonNetworkPlayerJoin(const char *szPlayerFile)
@@ -903,44 +804,56 @@ C4ClientPlayerInfos *C4PlayerInfoList::AddInfo(std::unique_ptr<C4ClientPlayerInf
 	}
 	// add info for client; overwriting or appending to existing info if necessary
 	// try to find existing data of same client
-	C4ClientPlayerInfos **ppExistingInfo = GetInfoPtrByClientID(pNewClientInfo->GetClientID());
-	if (ppExistingInfo)
+	int32_t iExistingIndex = GetInfoIndexByClientID(pNewClientInfo->GetClientID());
+	if (iExistingIndex >= 0)
 	{
+		std::unique_ptr<C4ClientPlayerInfos> &pExistingInfo = ppClients[iExistingIndex];
 		// info exists: append to it?
 		if (pNewClientInfo->IsAddPacket())
 		{
-			(*ppExistingInfo)->GrabMergeFrom(*pNewClientInfo);
+			pExistingInfo->GrabMergeFrom(*pNewClientInfo);
 			// info added: remove unused class
 			pNewClientInfo.reset();
 			// assign existing info for further usage in this fn
-			return *ppExistingInfo;
+			return pExistingInfo.get();
 		}
 		// no add packet: overwrite current info
-		delete *ppExistingInfo;
-		return *ppExistingInfo = pNewClientInfo.release();
+		pExistingInfo = std::move(pNewClientInfo);
+		return pExistingInfo.get();
 	}
 	// no existing info: add it directly
 	pNewClientInfo->ResetAdd();
-	// may need to grow list (vector) for that
-	if (iClientCount >= iClientCapacity) GrowList(4);
-	ppClients[iClientCount++] = pNewClientInfo.get();
+	ppClients.push_back(std::move(pNewClientInfo));
 	// done; return actual info
-	return pNewClientInfo.release();
+	return ppClients.back().get();
 }
 
-C4ClientPlayerInfos **C4PlayerInfoList::GetInfoPtrByClientID(int32_t iClientID) const
+int32_t C4PlayerInfoList::GetInfoIndexByClientID(int32_t iClientID) const
 {
 	// search list
-	for (int32_t i=0; i<iClientCount; ++i) if (ppClients[i]->GetClientID() == iClientID) return ppClients+i;
+	for (int32_t i=0; i<GetInfoCount(); ++i) if (ppClients[i]->GetClientID() == iClientID) return i;
 	// nothing found
-	return nullptr;
+	return -1;
+}
+
+void C4PlayerInfoList::RemoveInfo(C4ClientPlayerInfos *pRemoveInfo)
+{
+	// remove (and delete) client info; the last info is moved into its place
+	for (int32_t i=0; i<GetInfoCount(); ++i)
+		if (ppClients[i].get() == pRemoveInfo)
+		{
+			ppClients[i].reset();
+			ppClients[i] = std::move(ppClients.back());
+			ppClients.pop_back();
+			return;
+		}
 }
 
 int32_t C4PlayerInfoList::GetPlayerCount() const
 {
 	// count players of all clients
 	int32_t iCount=0;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 		iCount += ppClients[i]->GetPlayerCount();
 	// return it
 	return iCount;
@@ -950,9 +863,9 @@ int32_t C4PlayerInfoList::GetJoinIssuedPlayerCount() const
 {
 	// count players of all clients
 	int32_t iCount=0;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pClient = ppClients[i];
+		C4ClientPlayerInfos *pClient = ppClients[i].get();
 		for (int32_t j=0; j<pClient->GetPlayerCount(); ++j)
 			if (pClient->GetPlayerInfo(j)->HasJoinIssued())
 				++iCount;
@@ -965,9 +878,9 @@ int32_t C4PlayerInfoList::GetJoinPendingPlayerCount() const
 {
 	// count players of all clients
 	int32_t iCount = 0;
-	for (int32_t i = 0; i<iClientCount; ++i)
+	for (int32_t i = 0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pClient = ppClients[i];
+		C4ClientPlayerInfos *pClient = ppClients[i].get();
 		for (int32_t j = 0; j<pClient->GetPlayerCount(); ++j)
 			if (pClient->GetPlayerInfo(j)->HasJoinPending())
 				++iCount;
@@ -980,9 +893,9 @@ int32_t C4PlayerInfoList::GetActivePlayerCount(bool fCountInvisible) const
 {
 	// count players of all clients
 	int32_t iCount=0;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pClient = ppClients[i];
+		C4ClientPlayerInfos *pClient = ppClients[i].get();
 		for (int32_t j=0; j<pClient->GetPlayerCount(); ++j)
 		{
 			C4PlayerInfo *pInfo = pClient->GetPlayerInfo(j);
@@ -999,9 +912,9 @@ int32_t C4PlayerInfoList::GetActiveScriptPlayerCount(bool fCountSavegameResumes,
 {
 	// count players of all clients
 	int32_t iCount=0;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pClient = ppClients[i];
+		C4ClientPlayerInfos *pClient = ppClients[i].get();
 		for (int32_t j=0; j<pClient->GetPlayerCount(); ++j)
 		{
 			C4PlayerInfo *pNfo = pClient->GetPlayerInfo(j);
@@ -1021,9 +934,9 @@ StdStrBuf C4PlayerInfoList::GetActivePlayerNames(bool fCountInvisible, int32_t i
 	// add up players of all clients
 	StdStrBuf sPlr;
 	int32_t iCount=0;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pClient = ppClients[i];
+		C4ClientPlayerInfos *pClient = ppClients[i].get();
 		if (iAtClientID != -1 && pClient->GetClientID() != iAtClientID) continue;
 		for (int32_t j=0; j<pClient->GetPlayerCount(); ++j)
 		{
@@ -1046,7 +959,7 @@ StdStrBuf C4PlayerInfoList::GetActivePlayerNames(bool fCountInvisible, int32_t i
 C4PlayerInfo *C4PlayerInfoList::GetPlayerInfoByIndex(int32_t index) const
 {
 	// check all packets for a player
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1062,7 +975,7 @@ C4PlayerInfo *C4PlayerInfoList::GetPlayerInfoByID(int32_t id) const
 	// must be a valid ID
 	assert(id);
 	// check all packets for a player
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1076,11 +989,11 @@ C4ClientPlayerInfos *C4PlayerInfoList::GetClientInfoByPlayerID(int32_t id) const
 {
 	// get client info that contains a specific player
 	assert(id);
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
-			if (pInfo->GetID() == id) return ppClients[i];
+			if (pInfo->GetID() == id) return ppClients[i].get();
 	}
 	// nothing found
 	return nullptr;
@@ -1091,7 +1004,7 @@ C4PlayerInfo *C4PlayerInfoList::GetPlayerInfoByID(int32_t id, int32_t *pidClient
 	// must be a valid ID
 	assert(id); assert(pidClient);
 	// check all packets for a player
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1110,7 +1023,7 @@ C4PlayerInfo *C4PlayerInfoList::GetPlayerInfoBySavegameID(int32_t id) const
 	// must be a valid ID
 	assert(id);
 	// check all packets for a player
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1124,7 +1037,7 @@ C4PlayerInfo *C4PlayerInfoList::GetNextPlayerInfoByID(int32_t id) const
 {
 	// check all packets for players
 	C4PlayerInfo *pSmallest=nullptr;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1139,7 +1052,7 @@ C4PlayerInfo *C4PlayerInfoList::GetNextPlayerInfoByID(int32_t id) const
 C4PlayerInfo *C4PlayerInfoList::GetActivePlayerInfoByName(const char *szName)
 {
 	// check all packets for matching players
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1157,7 +1070,7 @@ C4PlayerInfo *C4PlayerInfoList::FindSavegameResumePlayerInfo(const C4PlayerInfo 
 	// try different matching levels using the infamous for-case-paradigm
 	for (int iMatchLvl = mlMatchStart; iMatchLvl <= mlMatchEnd; ++iMatchLvl)
 	{
-		for (int32_t i=0; i<iClientCount; ++i)
+		for (int32_t i=0; i<GetInfoCount(); ++i)
 		{
 			int32_t j=0; C4PlayerInfo *pInfo;
 			while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1250,7 +1163,7 @@ bool C4PlayerInfoList::Save(C4Group &hGroup, const char *szToFile)
 	// remove previous entry from group
 	hGroup.DeleteEntry(szToFile);
 	// anything to save?
-	if (!iClientCount) return true;
+	if (ppClients.empty()) return true;
 	// save it
 	try
 	{
@@ -1290,9 +1203,8 @@ bool C4PlayerInfoList::LocalJoinUnjoinedPlayersInQueue()
 	// local call only - in network, C4Network2Players joins players!
 	assert(!::Network.isEnabled());
 	// get local players
-	C4ClientPlayerInfos **ppkLocal = GetInfoPtrByClientID(::Control.ClientID()), *pkLocal;
-	if (!ppkLocal) return false;
-	pkLocal = *ppkLocal;
+	C4ClientPlayerInfos *pkLocal = GetInfoByClientID(::Control.ClientID());
+	if (!pkLocal) return false;
 	// check all players
 	int32_t i=0; C4PlayerInfo *pInfo;
 	while ((pInfo = pkLocal->GetPlayerInfo(i++)))
@@ -1368,7 +1280,7 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 		{
 			// do several passes: First passes using regular player matching; following passes matching anything but with a warning message
 			for (int eMatchingLevel = 0; eMatchingLevel <= PML_Any; ++eMatchingLevel)
-				for (int32_t i=0; i<iClientCount; ++i)
+				for (int32_t i=0; i<GetInfoCount(); ++i)
 				{
 					C4ClientPlayerInfos *pkInfo = GetIndexedInfo(i);
 					int32_t j=0, id; C4PlayerInfo *pInfo, *pSavegameInfo;
@@ -1389,7 +1301,7 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 				}
 		}
 		// association complete: evaluate it
-		for (i=0; i<iClientCount; ++i)
+		for (i=0; i<GetInfoCount(); ++i)
 		{
 			C4ClientPlayerInfos *pkInfo = GetIndexedInfo(i);
 			int32_t j=0, id; C4PlayerInfo *pInfo, *pSavegameInfo;
@@ -1446,9 +1358,9 @@ bool C4PlayerInfoList::RecreatePlayerFiles()
 	// Note that this method will be called on the main list for savegame resumes (even in network) or regular games with RecreateInfos,
 	//  and on RestorePlayerInfos for runtime network joins
 	// check all player files that need to be recreated
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pkInfo = ppClients[i];
+		C4ClientPlayerInfos *pkInfo = ppClients[i].get();
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = pkInfo->GetPlayerInfo(j++)))
 			if (pInfo->IsJoined())
@@ -1520,9 +1432,9 @@ bool C4PlayerInfoList::RecreatePlayerFiles()
 bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 {
 	// check all player infos
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
-		C4ClientPlayerInfos *pkInfo = ppClients[i];
+		C4ClientPlayerInfos *pkInfo = ppClients[i].get();
 		// skip clients without joined players
 		if (!pkInfo->GetJoinedPlayerCount()) continue;
 		// determine client ID and name
@@ -1700,8 +1612,7 @@ bool C4PlayerInfoList::SetAsRestoreInfos(C4PlayerInfoList &rFromPlayers, bool fS
 		// remove empty clients
 		if (!pClient->GetPlayerCount())
 		{
-			RemoveInfo(GetInfoPtrByClientID(pClient->GetClientID()));
-			delete pClient;
+			RemoveInfo(pClient);
 			--iClient;
 		}
 	}
@@ -1730,36 +1641,30 @@ void C4PlayerInfoList::CompileFunc(StdCompiler *pComp)
 	bool deserializing = pComp->isDeserializer();
 	if (deserializing) Clear();
 	// skip compiling if there is nothing to compile (cosmentics)
-	if (!deserializing && pComp->hasNaming() && iLastPlayerID == 0 && iClientCount == 0)
+	if (!deserializing && pComp->hasNaming() && iLastPlayerID == 0 && ppClients.empty())
 		return;
 	// header
 	pComp->Value(mkNamingAdapt(iLastPlayerID, "LastPlayerID", 0));
 	// client count
-	int32_t iTemp = iClientCount;
+	int32_t iTemp = ppClients.size();
 	pComp->Value(mkNamingCountAdapt<int32_t>(iTemp, "Client"));
 	if (iTemp < 0 || iTemp > C4MaxClient)
 		{ pComp->excCorrupt("client count out of range"); return; }
 	// grow list
 	if (deserializing)
-	{
-		if (iTemp > iClientCapacity) GrowList(iTemp - iClientCapacity);
-		iClientCount = iTemp;
-		ZeroMem(ppClients, sizeof(*ppClients) * iClientCount);
-	}
+		ppClients.resize(iTemp);
 	// client packets
 	pComp->Value(
 	  mkNamingAdapt(
-	    mkArrayAdaptMap(ppClients, iClientCount, mkPtrAdaptNoNull<C4ClientPlayerInfos>),
+	    mkArrayAdaptMap(ppClients.data(), iTemp, mkUniquePtrAdaptNoNull<C4ClientPlayerInfos>),
 	    "Client"));
-	// force compiler to specialize
-	mkPtrAdaptNoNull<C4ClientPlayerInfos>(*ppClients);
 }
 
 int32_t C4PlayerInfoList::GetStartupCount()
 {
 	// count all joined and to-be-joined
 	int32_t iCnt=0;
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))
@@ -1771,14 +1676,13 @@ int32_t C4PlayerInfoList::GetStartupCount()
 void C4PlayerInfoList::LoadResources()
 {
 	// load for all players
-	int32_t i = iClientCount; C4ClientPlayerInfos **ppClient=ppClients;
-	while (i--) (*ppClient++)->LoadResources();
+	for (const auto &pClient : ppClients) pClient->LoadResources();
 }
 
 void C4PlayerInfoList::FixIDCounter()
 {
 	// make sure ID counter is same as largest info
-	for (int32_t i=0; i<iClientCount; ++i)
+	for (int32_t i=0; i<GetInfoCount(); ++i)
 	{
 		int32_t j=0; C4PlayerInfo *pInfo;
 		while ((pInfo = ppClients[i]->GetPlayerInfo(j++)))

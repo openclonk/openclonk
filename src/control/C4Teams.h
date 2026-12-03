@@ -114,10 +114,7 @@ public:
 	};
 
 private:
-	// std::vector...
-	C4Team **ppList{nullptr};
-	int32_t iTeamCount{0};
-	int32_t iTeamCapacity{0};
+	std::vector<std::unique_ptr<C4Team>> ppList;
 
 	int32_t iLastTeamID{0};
 	bool fAllowHostilityChange{true}; // hostility not fixed
@@ -142,7 +139,7 @@ private:
 	C4TeamList(const C4TeamList &rCopy);
 
 private:
-	void AddTeam(C4Team *pNewTeam); // add a team; grow list if necessary
+	void AddTeam(std::unique_ptr<C4Team> pNewTeam); // add a team
 	void ClearTeams(); // delete all teams
 	int32_t GetFreeTeamID();
 	bool GenerateDefaultTeams(int32_t iUpToID); // generate Team 1, Team 2, etc.
@@ -155,7 +152,7 @@ public:
 	C4Team *GetTeamByPlayerID(int32_t iID) const; // get team by player ID (not number!)
 	int32_t GetLargestTeamID() const;
 	C4Team *GetRandomSmallestTeam() const; // get team with least amount of players in it
-	int32_t GetTeamCount() const { return iTeamCount; }
+	int32_t GetTeamCount() const { return ppList.size(); }
 
 	C4Team *CreateTeam(const char *szName); // create a custom team
 

@@ -1994,7 +1994,7 @@ static bool FnSetObjDrawTransform(C4Object *Obj, long iA, long iB, long iC, long
 	else
 	{
 		// set base transform
-		pTransform = Obj->pDrawTransform;
+		pTransform = Obj->pDrawTransform.get();
 		// del transform?
 		if (!iB && !iC && !iD && !iF && iA==iE && (!iA || iA==1000))
 		{
@@ -2007,8 +2007,7 @@ static bool FnSetObjDrawTransform(C4Object *Obj, long iA, long iB, long iC, long
 			if (pTransform->FlipDir == 1)
 			{
 				// kill identity-transform, then
-				delete pTransform;
-				Obj->pDrawTransform = nullptr;
+				Obj->pDrawTransform.reset();
 				return true;
 			}
 			// flipdir must remain: set identity
@@ -2018,7 +2017,8 @@ static bool FnSetObjDrawTransform(C4Object *Obj, long iA, long iB, long iC, long
 		// create draw transform if not already present
 		if (!pTransform)
 		{
-			pTransform = Obj->pDrawTransform = new C4DrawTransform();
+			Obj->pDrawTransform = std::make_unique<C4DrawTransform>();
+			pTransform = Obj->pDrawTransform.get();
 		}
 	}
 	// assign values
@@ -2046,11 +2046,12 @@ static bool FnSetObjDrawTransform2(C4Object *Obj, long iA, long iB, long iC, lon
 	else
 	{
 		// set base transform
-		pTransform = pObj->pDrawTransform;
+		pTransform = pObj->pDrawTransform.get();
 		// create draw transform if not already present
 		if (!pTransform)
 		{
-			pTransform = pObj->pDrawTransform = new C4DrawTransform(1);
+			pObj->pDrawTransform = std::make_unique<C4DrawTransform>(1);
+			pTransform = pObj->pDrawTransform.get();
 		}
 	}
 	// assign values

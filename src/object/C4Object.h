@@ -134,7 +134,7 @@ public:
 	uint32_t OCF;
 	uint32_t Marker; // state var used by Objects::CrossCheck and C4FindObject - NoSave
 	C4ObjectPtr Layer;
-	C4DrawTransform *pDrawTransform; // assigned drawing transformation
+	std::unique_ptr<C4DrawTransform> pDrawTransform; // assigned drawing transformation
 
 	// Menu
 	std::unique_ptr<class C4ObjectMenu> Menu; // SyncClearance-NoSave //

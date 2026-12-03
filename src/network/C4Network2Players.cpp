@@ -402,23 +402,23 @@ void C4Network2Players::OnClientPart(C4Client *pPartClient)
 {
 	// lobby could be notified about the removal - but this would be redundant, because
 	// client leave notification is already done directly; this will delete any associated players
-	C4ClientPlayerInfos **ppCltInfo = rInfoList.GetInfoPtrByClientID(pPartClient->getID());
+	C4ClientPlayerInfos *pCltInfo = rInfoList.GetInfoByClientID(pPartClient->getID());
 	// abort here if no info is registered - client seems to have had a short life only, anyway...
-	if (!ppCltInfo) return;
+	if (!pCltInfo) return;
 	// remove all unjoined player infos
-	for (int32_t i = 0; i < (*ppCltInfo)->GetPlayerCount();)
+	for (int32_t i = 0; i < pCltInfo->GetPlayerCount();)
 	{
-		C4PlayerInfo *pInfo = (*ppCltInfo)->GetPlayerInfo(i);
+		C4PlayerInfo *pInfo = pCltInfo->GetPlayerInfo(i);
 		// not joined yet? remove it
 		if (!pInfo->HasJoined())
-			(*ppCltInfo)->RemoveIndexedInfo(i);
+			pCltInfo->RemoveIndexedInfo(i);
 		else
 			// just ignore, the "removed" flag will be set eventually
 			i++;
 	}
 	// empty? remove
-	if (!(*ppCltInfo)->GetPlayerCount())
-		rInfoList.RemoveInfo(ppCltInfo);
+	if (!pCltInfo->GetPlayerCount())
+		rInfoList.RemoveInfo(pCltInfo);
 	// update team association to left player
 	Game.Teams.RecheckPlayers();
 	// host: update player data according to leaver

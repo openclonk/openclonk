@@ -340,8 +340,8 @@ private:
 	C4GUI::TextWindow *pSelectionInfoBox;
 	int32_t MinResX, MinResY; // minimum resolution for display of the map
 	bool fUseFullscreenMap;
-	Scenario **ppScenList{nullptr}; int32_t iScenCount{0};
-	AccessGfx **ppAccessGfxList{nullptr}; int32_t iAccessGfxCount{0};
+	std::vector<std::unique_ptr<Scenario>> ppScenList;
+	std::vector<std::unique_ptr<AccessGfx>> ppAccessGfxList;
 	class C4StartupScenSelDlg *pMainDlg{nullptr};
 
 public:

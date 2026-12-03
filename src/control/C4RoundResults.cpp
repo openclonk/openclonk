@@ -137,68 +137,44 @@ C4RoundResultsPlayer &C4RoundResultsPlayer::operator =(const C4RoundResultsPlaye
 
 void C4RoundResultsPlayers::Clear()
 {
-	while (iPlayerCount) delete ppPlayers[--iPlayerCount];
-	delete [] ppPlayers;
-	ppPlayers = nullptr;
-	iPlayerCapacity = 0;
+	ppPlayers.clear();
 }
 
 void C4RoundResultsPlayers::CompileFunc(StdCompiler *pComp)
 {
 	bool deserializing = pComp->isDeserializer();
 	if (deserializing) Clear();
-	int32_t iTemp = iPlayerCount;
+	int32_t iTemp = ppPlayers.size();
 	pComp->Value(mkNamingCountAdapt<int32_t>(iTemp, "Player"));
 	if (iTemp < 0 || iTemp > C4MaxPlayer)
 		{ pComp->excCorrupt("player count out of range"); return; }
 	// Grow list, if necessary
-	if (deserializing && iTemp > iPlayerCapacity)
-	{
-		GrowList(iTemp - iPlayerCapacity);
-		iPlayerCount = iTemp;
-		ZeroMem(ppPlayers, sizeof(*ppPlayers) * iPlayerCount);
-	}
+	if (deserializing)
+		ppPlayers.resize(iTemp);
 	// Compile
-	pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppPlayers, iPlayerCount, mkPtrAdaptNoNull<C4RoundResultsPlayer>), "Player"));
-	// Force specialization
-	mkPtrAdaptNoNull<C4RoundResultsPlayer>(*ppPlayers);
+	pComp->Value(mkNamingAdapt(mkArrayAdaptMap(ppPlayers.data(), GetCount(), mkUniquePtrAdaptNoNull<C4RoundResultsPlayer>), "Player"));
 }
 
 C4RoundResultsPlayer *C4RoundResultsPlayers::GetByIndex(int32_t idx) const
 {
-	if (idx>=0 && idx<iPlayerCount)
-		return ppPlayers[idx];
+	if (idx>=0 && idx<GetCount())
+		return ppPlayers[idx].get();
 	else
 		return nullptr;
 }
 
 C4RoundResultsPlayer *C4RoundResultsPlayers::GetByID(int32_t id) const
 {
-	for (int32_t idx=0; idx<iPlayerCount; ++idx)
-		if (ppPlayers[idx]->GetID() == id)
-			return ppPlayers[idx];
+	for (const auto &pPlr : ppPlayers)
+		if (pPlr->GetID() == id)
+			return pPlr.get();
 	return nullptr;
 }
 
-void C4RoundResultsPlayers::GrowList(size_t iByVal)
-{
-	// create new list (out of mem: simply returns here; info list remains in a valid state)
-	C4RoundResultsPlayer **ppNew = new C4RoundResultsPlayer *[iPlayerCapacity += iByVal];
-	// move existing
-	if (ppPlayers)
-	{
-		memcpy(ppNew, ppPlayers, iPlayerCount * sizeof(C4RoundResultsPlayer *));
-		delete [] ppPlayers;
-	}
-	// assign new
-	ppPlayers = ppNew;
-}
-
-void C4RoundResultsPlayers::Add(C4RoundResultsPlayer *pNewPlayer)
+void C4RoundResultsPlayers::Add(std::unique_ptr<C4RoundResultsPlayer> pNewPlayer)
 {
 	assert(pNewPlayer);
-	if (iPlayerCount == iPlayerCapacity) GrowList(4);
-	ppPlayers[iPlayerCount++] = pNewPlayer;
+	ppPlayers.push_back(std::move(pNewPlayer));
 }
 
 C4RoundResultsPlayer *C4RoundResultsPlayers::GetCreateByID(int32_t id)
@@ -209,17 +185,18 @@ C4RoundResultsPlayer *C4RoundResultsPlayers::GetCreateByID(int32_t id)
 	// not found: Add new
 	if (!pPlr)
 	{
-		pPlr = new C4RoundResultsPlayer();
+		auto pNewPlr = std::make_unique<C4RoundResultsPlayer>();
+		pPlr = pNewPlr.get();
 		pPlr->SetID(id);
-		Add(pPlr);
+		Add(std::move(pNewPlr));
 	}
 	return pPlr;
 }
 
 bool C4RoundResultsPlayers::operator ==(const C4RoundResultsPlayers &cmp)
 {
-	if (iPlayerCount != cmp.iPlayerCount) return false;
-	for (int32_t i = 0; i < iPlayerCount; ++i)
+	if (GetCount() != cmp.GetCount()) return false;
+	for (int32_t i = 0; i < GetCount(); ++i)
 		if (!(*ppPlayers[i] == *cmp.ppPlayers[i]))
 			return false;
 	// equal
@@ -231,7 +208,7 @@ C4RoundResultsPlayers &C4RoundResultsPlayers::operator =(const C4RoundResultsPla
 	Clear();
 	C4RoundResultsPlayer *pPlr; int32_t i=0;
 	while ((pPlr = cpy.GetByIndex(i++)))
-		Add(new C4RoundResultsPlayer(*pPlr));
+		Add(std::make_unique<C4RoundResultsPlayer>(*pPlr));
 	return *this;
 }
 

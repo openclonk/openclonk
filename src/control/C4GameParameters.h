@@ -64,8 +64,7 @@ public:
 class C4GameResList
 {
 private:
-	C4GameRes **pResList{nullptr};
-	int32_t iResCount{0}, iResCapacity{0};
+	std::vector<std::unique_ptr<C4GameRes>> pResList;
 
 public:
 	C4GameResList() = default;
@@ -73,7 +72,7 @@ public:
 
 	C4GameResList &operator = (const C4GameResList &List);
 
-	int32_t getResCount() const { return iResCount; }
+	int32_t getResCount() const { return pResList.size(); }
 
 	C4GameRes *iterRes(C4GameRes *pLast, C4Network2ResType eType = NRT_Null);
 
@@ -91,7 +90,7 @@ public:
 	void CompileFunc(StdCompiler *pComp);
 
 protected:
-	void Add(C4GameRes *pRes);
+	void Add(std::unique_ptr<C4GameRes> pRes);
 	void LoadFoldersWithLocalDefs(const char *szPath);
 };
 

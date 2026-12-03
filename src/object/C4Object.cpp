@@ -101,7 +101,7 @@ void C4Object::Default()
 	pSolidMaskData.reset();
 	pGraphics=nullptr;
 	pMeshInstance.reset();
-	pDrawTransform=nullptr;
+	pDrawTransform.reset();
 	pEffects=nullptr;
 	pGfxOverlay=nullptr;
 	iLastAttachMovementFrame=-1;
@@ -912,7 +912,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt( CrewDisabled,                     "CrewDisabled",       false             ));
 	pComp->Value(mkNamingAdapt( Layer,                            "Layer",              C4ObjectPtr::Null ));
 	pComp->Value(mkNamingAdapt( C4DefGraphicsAdapt(pGraphics),    "Graphics",           &Def->Graphics    ));
-	pComp->Value(mkNamingPtrAdapt( pDrawTransform,                "DrawTransform"                         ));
+	pComp->Value(mkNamingUniquePtrAdapt( pDrawTransform,          "DrawTransform"                         ));
 	pComp->Value(mkParAdapt(mkNamingPtrAdapt( pEffects,           "Effects"                               ), this, numbers));
 	pComp->Value(mkNamingAdapt( C4GraphicsOverlayListAdapt(pGfxOverlay),"GfxOverlay",   (C4GraphicsOverlay *)nullptr));
 
@@ -1090,7 +1090,7 @@ void C4Object::Clear()
 	{
 		pNext=pCom->Next; delete pCom; pCom=pNext;
 	}
-	delete pDrawTransform; pDrawTransform = nullptr;
+	pDrawTransform.reset();
 	delete pGfxOverlay; pGfxOverlay = nullptr;
 	pMeshInstance.reset();
 }
