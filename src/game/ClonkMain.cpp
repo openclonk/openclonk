@@ -116,6 +116,9 @@ int main()
 #ifdef HAVE_SYS_TYPES_H
 #include <sys/types.h>
 #endif
+#ifdef HAVE_SIGNAL_H
+#include <signal.h>
+#endif
 
 #ifdef HAVE_BACKWARD
 #include <backward-cpp/backward.hpp>
@@ -231,6 +234,11 @@ int main (int argc, char * argv[])
 	sigaction(SIGSEGV, &sa, nullptr);
 	sigaction(SIGABRT, &sa, nullptr);
 	sigaction(SIGFPE, &sa, nullptr);
+#endif
+#ifdef HAVE_SIGNAL_H
+	// Sending on a TCP connection the peer has just closed raises SIGPIPE,
+	// which would end the program. The failed send is handled instead.
+	signal(SIGPIPE, SIG_IGN);
 #endif
 
 	// Init application
