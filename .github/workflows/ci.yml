@@ -47,6 +47,49 @@ jobs:
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
 
+  # The full game with the Qt 6 editor, so that the editor keeps compiling
+  linux-editor:
+    runs-on: ubuntu-24.04
+    env:
+      SDL3_VERSION: release-3.4.22
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev \
+            libfreetype-dev libepoxy-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
+            libminiupnpc-dev libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
+            libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
+            qt6-base-dev
+      # Ubuntu 24.04 has no SDL 3
+      - name: Cache SDL 3
+        id: sdl3
+        uses: actions/cache@v6
+        with:
+          path: sdl3
+          key: sdl3-ubuntu-24.04-${{ env.SDL3_VERSION }}
+      - name: Build SDL 3
+        if: steps.sdl3.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL3_VERSION" https://github.com/libsdl-org/SDL.git sdl3-src
+          cmake -G Ninja -S sdl3-src -B sdl3-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/sdl3" -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build sdl3-build --target install
+      - name: Restore compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-editor-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-editor-
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH="$PWD/sdl3" $CMAKE_LAUNCHERS
+          cmake --build build --target openclonk
+          ccache -s
+      - name: Check that the editor was built
+        # Without Qt 6, CMake quietly builds the game without the editor
+        run: ldd build/openclonk | grep libQt6Widgets
+
   macos:
     runs-on: macos-15-intel
     steps:
