@@ -19,6 +19,8 @@
 #define STDBUF_H
 
 #include <zlib.h>
+#include <string>
+#include <string_view>
 
 // debug memory management
 #if defined(_DEBUG) && defined(_MSC_VER)
@@ -434,6 +436,15 @@ public:
 			: StdBuf(pData, pData ? iLength + 1 : 0, fCopy)
 	{ }
 
+	// Copies the text. Transitional: lets code that uses std::string and
+	// code that still uses StdStrBuf call each other.
+	explicit StdStrBuf(std::string_view text)
+			: StdStrBuf(text.data(), text.size(), true)
+	{ }
+	StdStrBuf(const std::string &text)
+			: StdStrBuf(text.c_str(), text.size(), true)
+	{ }
+
 public:
 
 	// *** Getters
@@ -566,6 +577,10 @@ public:
 
 	// conversion to "bool"
 	operator const void *() const { return getData(); }
+
+	// A null buffer converts to an empty string.
+	operator std::string_view() const { return isNull() ? std::string_view() : std::string_view(getData(), getLength()); }
+	operator std::string() const { return isNull() ? std::string() : std::string(getData(), getLength()); }
 
 	// less-than operation for map
 	inline bool operator <(const StdStrBuf &v2) const
@@ -710,8 +725,11 @@ public:
 	explicit StdCopyStrBuf(const wchar_t * utf16): StdStrBuf(utf16) {}
 #endif
 
-	StdCopyStrBuf(const std::string &s) noexcept
+	StdCopyStrBuf(const std::string &s)
 		: StdStrBuf(s.c_str(), s.size(), true)
+	{ }
+	explicit StdCopyStrBuf(std::string_view s)
+		: StdStrBuf(s)
 	{ }
 
 	StdCopyStrBuf &operator = (const StdStrBuf &Buf2) { Copy(Buf2); return *this; }
@@ -719,10 +737,6 @@ public:
 	StdCopyStrBuf &operator = (const char *szString) { Copy(szString); return *this; }
 	StdCopyStrBuf &operator = (const std::string &s) { Copy(s.c_str(), s.size()); return *this; }
 
-	operator std::string() const
-	{
-		return std::string(getData(), getLength());
-	}
 };
 
 // Wrappers
