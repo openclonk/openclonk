@@ -68,13 +68,13 @@ public:
 
 private:
 
-	StdStrBuf Name;
+	std::string Name;
 
 	// Program texts
 	struct ShaderSlice {
 		int Position;
-		StdCopyStrBuf Text;
-		StdCopyStrBuf Source;
+		std::string Text;
+		std::string Source;
 		int SourceLine;
 		int SourceTime;
 	};
@@ -162,7 +162,7 @@ public:
 	void Clear();
 
 private:
-	void AddSlice(ShaderSliceList& slices, int iPos, const char *szText, const char *szSource, int line, int iFileTime);
+	void AddSlice(ShaderSliceList& slices, int iPos, std::string text, const char *szSource, int line, int iFileTime);
 	void AddSlices(ShaderSliceList& slices, const char *szWhat, const char *szText, const char *szSource, int iFileTime);
 	bool LoadSlices(ShaderSliceList& slices, C4GroupSet *pGroupSet, const char *szFile);
 	int ParsePosition(const char *szWhat, const char **ppPos);
@@ -170,7 +170,7 @@ private:
 	void LoadScriptSlices();
 	void LoadScriptSlice(int id);
 
-	StdStrBuf Build(const ShaderSliceList &Slices, bool fDebug = false);
+	std::string Build(const ShaderSliceList &Slices, bool fDebug = false);
 
 #ifndef USE_CONSOLE
 	GLuint Create(GLenum iShaderType, const char *szWhat, const char *szShader);

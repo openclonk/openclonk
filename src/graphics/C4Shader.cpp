@@ -64,9 +64,9 @@ int C4Shader::GetSourceFileId(const char *file) const
 
 void C4Shader::AddDefine(const char* name)
 {
-	StdStrBuf define = FormatString("#define %s", name);
-	AddVertexSlice(-1, define.getData());
-	AddFragmentSlice(-1, define.getData());
+	std::string define = FormatString("#define %s", name);
+	AddVertexSlice(-1, define.c_str());
+	AddFragmentSlice(-1, define.c_str());
 }
 
 void C4Shader::AddVertexSlice(int iPos, const char *szText)
@@ -121,20 +121,20 @@ void C4Shader::LoadScriptSlice(int id)
 	switch (s.type)
 	{
 	case C4ScriptShader::VertexShader:
-		AddVertexSlices(Name.getData(), s.source.c_str(), FormatString("[script %d]", id).c_str());
+		AddVertexSlices(Name.c_str(), s.source.c_str(), FormatString("[script %d]", id).c_str());
 		break;
 	case C4ScriptShader::FragmentShader:
-		AddFragmentSlices(Name.getData(), s.source.c_str(), FormatString("[script %d]", id).c_str());
+		AddFragmentSlices(Name.c_str(), s.source.c_str(), FormatString("[script %d]", id).c_str());
 		break;
 	}
 }
 
-void C4Shader::AddSlice(ShaderSliceList& slices, int iPos, const char *szText, const char *szSource, int line, int iSourceTime)
+void C4Shader::AddSlice(ShaderSliceList& slices, int iPos, std::string text, const char *szSource, int line, int iSourceTime)
 {
 	ShaderSlice Slice;
 	Slice.Position = iPos;
-	Slice.Text.Copy(szText);
-	Slice.Source = szSource;
+	Slice.Text = std::move(text);
+	Slice.Source = szSource ? szSource : "";
 	Slice.SourceTime = iSourceTime;
 	Slice.SourceLine = line;
 	slices.push_back(Slice);
@@ -182,8 +182,7 @@ void C4Shader::AddSlices(ShaderSliceList& slices, const char *szWhat, const char
 				// Have a new slice!
 				if (fGotContent)
 				{
-					StdStrBuf Str; Str.Copy(pStart, pPos - pStart);
-					AddSlice(slices, iPosition, Str.getData(), szSource, SGetLine(szText, pStart), iSourceTime);
+					AddSlice(slices, iPosition, std::string(pStart, pPos - pStart), szSource, SGetLine(szText, pStart), iSourceTime);
 				}
 
 				iPosition = -1;
@@ -221,8 +220,7 @@ void C4Shader::AddSlices(ShaderSliceList& slices, const char *szWhat, const char
 						// Add code before "slice" as new slice
 						if (fGotContent)
 						{
-							StdStrBuf Str; Str.Copy(pStart, pSliceEnd - pStart);
-							AddSlice(slices, -1, Str.getData(), szSource, SGetLine(szText, pSliceEnd), iSourceTime);
+							AddSlice(slices, -1, std::string(pStart, pSliceEnd - pStart), szSource, SGetLine(szText, pSliceEnd), iSourceTime);
 						}
 
 						iDepth = 0;
@@ -245,8 +243,7 @@ void C4Shader::AddSlices(ShaderSliceList& slices, const char *szWhat, const char
 	// Add final slice
 	if (fGotContent)
 	{
-		StdStrBuf Str; Str.Copy(pStart, pPos - pStart);
-		AddSlice(slices, iPosition, Str.getData(), szSource, SGetLine(szText, pStart), iSourceTime);
+		AddSlice(slices, iPosition, std::string(pStart, pPos - pStart), szSource, SGetLine(szText, pStart), iSourceTime);
 	}
 #undef SKIP_WHITESPACE
 }
@@ -259,18 +256,18 @@ int C4Shader::ParsePosition(const char *szWhat, const char **ppPos)
 	// Expect a name
 	const char *pStart = pPos;
 	while (isalnum(*pPos)) pPos++;
-	StdStrBuf Name; Name.Copy(pStart, pPos - pStart);
+	std::string Name(pStart, pPos - pStart);
 
 	// Lookup name
 	int iPosition = -1;
 	for (auto & PosName : C4SH_PosNames) {
-		if (SEqual(Name.getData(), PosName.Name)) {
+		if (Name == PosName.Name) {
 			iPosition = PosName.Position;
 			break;
 		}
 	}
 	if (iPosition == -1) {
-		ShaderLogF("  gl: Unknown slice position in %s: %s", szWhat, Name.getData());
+		ShaderLogF("  gl: Unknown slice position in %s: %s", szWhat, Name.c_str());
 		return -1;
 	}
 
@@ -311,13 +308,13 @@ bool C4Shader::LoadSlices(ShaderSliceList& slices, C4GroupSet *pGroups, const ch
 		return false;
 	// If it physically exists, save back creation time so we
 	// can automatically reload it if it changes
-	StdStrBuf Source = FormatString("%s" DirSep "%s", pGroup->GetFullName().getData(), szFile);
+	std::string Source = FormatString("%s" DirSep "%s", pGroup->GetFullName().getData(), szFile);
 	int iSourceTime = 0;
-	if(FileExists(Source.getData()))
-		iSourceTime = FileTime(Source.getData());
+	if(FileExists(Source.c_str()))
+		iSourceTime = FileTime(Source.c_str());
 	// Load
-	StdStrBuf What = FormatString("file %s", Config.AtRelativePath(Source.getData()));
-	AddSlices(slices, What.getData(), Shader.getData(), Source.getData(), iSourceTime);
+	std::string What = FormatString("file %s", Config.AtRelativePath(Source.c_str()));
+	AddSlices(slices, What.c_str(), Shader.getData(), Source.c_str(), iSourceTime);
 	return true;
 }
 
@@ -347,7 +344,7 @@ void C4Shader::Clear()
 
 bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **szAttributes)
 {
-	Name.Copy(szWhat);
+	Name = szWhat;
 	LastRefresh = C4TimeMilliseconds::Now();
 
 	if (!ScriptSlicesLoaded)
@@ -356,26 +353,26 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 		LoadScriptSlices();
 	}
 
-	StdStrBuf VertexShader = Build(VertexSlices, true),
+	std::string VertexShader = Build(VertexSlices, true),
 		FragmentShader = Build(FragmentSlices, true);
 
 	// Dump
 	if (C4Shader::IsLogging())
 	{
 		ShaderLogF("******** Vertex shader for %s:", szWhat);
-		ShaderLog(VertexShader.getData());
+		ShaderLog(VertexShader.c_str());
 		ShaderLogF("******** Fragment shader for %s:", szWhat);
-		ShaderLog(FragmentShader.getData());
+		ShaderLog(FragmentShader.c_str());
 	}
 
 #ifndef USE_CONSOLE
 	// Attempt to create shaders
 	const GLuint hVert = Create(GL_VERTEX_SHADER,
 	                            FormatString("%s vertex shader", szWhat).c_str(),
-	                            VertexShader.getData());
+	                            VertexShader.c_str());
 	const GLuint hFrag = Create(GL_FRAGMENT_SHADER,
 	                            FormatString("%s fragment shader", szWhat).c_str(),
-	                            FragmentShader.getData());
+	                            FragmentShader.c_str());
 
 	if(!hFrag || !hVert)
 	{
@@ -455,34 +452,34 @@ bool C4Shader::Refresh()
 
 	auto removeSlices = [&](ShaderSliceList::iterator& pSlice)
 	{
-		StdCopyStrBuf Source = pSlice->Source;
+		std::string Source = pSlice->Source;
 
 		// Okay, remove all slices that came from this file
 		ShaderSliceList::iterator pNext;
 		for (; pSlice != FragmentSlices.end(); pSlice = pNext)
 		{
 			pNext = pSlice; pNext++;
-			if (SEqual(pSlice->Source.getData(), Source.getData()))
+			if (pSlice->Source == Source)
 				FragmentSlices.erase(pSlice);
 		}
 	};
 
 	// Find slices where the source file has updated.
-	std::vector<StdCopyStrBuf> sourcesToUpdate;
+	std::vector<std::string> sourcesToUpdate;
 	for (ShaderSliceList::iterator pSlice = FragmentSlices.begin(); pSlice != FragmentSlices.end(); pSlice++)
-		if (pSlice->Source.getLength())
+		if (!pSlice->Source.empty())
 		{
-			if (pSlice->Source.BeginsWith("[script "))
+			if (StartsWith(pSlice->Source, "[script "))
 			{
 				// TODO: Maybe save id instead of parsing the string here.
 				int sid = -1;
-				sscanf(pSlice->Source.getData(), "[script %d", &sid);
+				sscanf(pSlice->Source.c_str(), "[script %d", &sid);
 				if (toRemove.find(sid) != toRemove.end())
 					removeSlices(pSlice);
 				// Note: script slices don't change, so we don't have to handle updates like for files.
 			}
-			else if (FileExists(pSlice->Source.getData()) &&
-			         FileTime(pSlice->Source.getData()) > pSlice->SourceTime)
+			else if (FileExists(pSlice->Source.c_str()) &&
+			         FileTime(pSlice->Source.c_str()) > pSlice->SourceTime)
 			{
 				sourcesToUpdate.push_back(pSlice->Source);
 				removeSlices(pSlice);
@@ -498,19 +495,19 @@ bool C4Shader::Refresh()
 	{
 		StdStrBuf ParentPath; C4Group Group;
 		StdStrBuf Shader;
-		GetParentPath(Source.getData(),&ParentPath);
+		GetParentPath(Source.c_str(),&ParentPath);
 		if(!Group.Open(ParentPath.getData()) ||
-		   !Group.LoadEntryString(GetFilename(Source.getData()),&Shader) ||
+		   !Group.LoadEntryString(GetFilename(Source.c_str()),&Shader) ||
 		   !Group.Close())
 		{
-			ShaderLogF("  gl: Failed to refresh %s shader from %s!", Name.getData(), Source.getData());
+			ShaderLogF("  gl: Failed to refresh %s shader from %s!", Name.c_str(), Source.c_str());
 			return false;
 		}
 
 		// Load slices
-		int iSourceTime = FileTime(Source.getData());
-		StdStrBuf WhatSrc = FormatString("file %s", Config.AtRelativePath(Source.getData()));
-		AddFragmentSlices(WhatSrc.getData(), Shader.getData(), Source.getData(), iSourceTime);
+		int iSourceTime = FileTime(Source.c_str());
+		std::string WhatSrc = FormatString("file %s", Config.AtRelativePath(Source.c_str()));
+		AddFragmentSlices(WhatSrc.c_str(), Shader.getData(), Source.c_str(), iSourceTime);
 	}
 	
 	// Process new script slices.
@@ -532,8 +529,8 @@ bool C4Shader::Refresh()
 #endif
 
 	// Reinitialise
-	StdCopyStrBuf What(Name);
-	if (!Init(What.getData(), 
+	std::string What(Name);
+	if (!Init(What.c_str(), 
 #ifndef USE_CONSOLE
 		&UniformNames[0],
 		&AttributeNames[0]
@@ -547,11 +544,11 @@ bool C4Shader::Refresh()
 	return true;
 }
 
-StdStrBuf C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
+std::string C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 {
 	// At the start of the shader set the #version and number of
 	// available uniforms
-	StdStrBuf Buf;
+	std::string Buf;
 #ifndef USE_CONSOLE
 	GLint iMaxFrags = 0, iMaxVerts = 0;
 	glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &iMaxFrags);
@@ -559,7 +556,7 @@ StdStrBuf C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 #else
 	int iMaxFrags = INT_MAX, iMaxVerts = INT_MAX;
 #endif
-	Buf.Format("#version %d\n"
+	Buf = FormatString("#version %d\n"
 	           "#define MAX_FRAGMENT_UNIFORM_COMPONENTS %d\n"
 	           "#define MAX_VERTEX_UNIFORM_COMPONENTS %d\n",
 	           C4Shader_Version, iMaxFrags, iMaxVerts);
@@ -571,7 +568,7 @@ StdStrBuf C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 		iPos = iNextPos; iNextPos = C4Shader_LastPosition+1;
 		// Add all slices at the current level
 		if (fDebug && iPos > 0)
-			Buf.AppendFormat("\t// Position %d:\n", iPos);
+			Buf += FormatString("\t// Position %d:\n", iPos);
 		for (const auto & Slice : Slices)
 		{
 			if (Slice.Position < iPos) continue;
@@ -583,31 +580,31 @@ StdStrBuf C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 			// Same position - add slice!
 			if (fDebug)
 			{
-				if (Slice.Source.getLength())
+				if (!Slice.Source.empty())
 				{
 					// GLSL below 3.30 consider the line after a #line N directive to be N + 1; 3.30 and higher consider it N
-					Buf.AppendFormat("\t// Slice from %s:\n#line %d %d\n", Slice.Source.getData(), Slice.SourceLine - (C4Shader_Version < 330), GetSourceFileId(Slice.Source.getData()) + 1);
+					Buf += FormatString("\t// Slice from %s:\n#line %d %d\n", Slice.Source.c_str(), Slice.SourceLine - (C4Shader_Version < 330), GetSourceFileId(Slice.Source.c_str()) + 1);
 				}
 				else
-					Buf.Append("\t// Built-in slice:\n#line 1 0\n");
+					Buf += "\t// Built-in slice:\n#line 1 0\n";
 				}
-			Buf.Append(Slice.Text);
-			if (Buf[Buf.getLength()-1] != '\n')
-				Buf.AppendChar('\n');
+			Buf += Slice.Text;
+			if (Buf.back() != '\n')
+				Buf += '\n';
 		}
 		// Add seperator - only priority (-1) is top-level
 		if (iPos == -1) {
-			Buf.Append("void main() {\n");
+			Buf += "void main() {\n";
 		}
 	}
 	while (iNextPos <= C4Shader_LastPosition);
 
 	// Terminate
-	Buf.Append("}\n");
+	Buf += "}\n";
 
-	Buf.Append("// File number to name mapping:\n//\t  0: <built-in shader code>\n");
+	Buf += "// File number to name mapping:\n//\t  0: <built-in shader code>\n";
 	for (int i = 0; i < SourceFiles.size(); ++i)
-		Buf.AppendFormat("//\t%3d: %s\n", i + 1, SourceFiles[i].c_str());
+		Buf += FormatString("//\t%3d: %s\n", i + 1, SourceFiles[i].c_str());
 	return Buf;
 }
 

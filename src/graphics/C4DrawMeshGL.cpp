@@ -59,32 +59,32 @@ namespace
 	// to an equivalent fragment shader. The generated code can certainly
 	// be optimized more.
 	////////////////////////////////////////////
-	StdStrBuf Texture2DToCode(int index, bool hasTextureAnimation)
+	std::string Texture2DToCode(int index, bool hasTextureAnimation)
 	{
 		if (hasTextureAnimation) return FormatString("texture(oc_Texture%d, (oc_TextureMatrix%d * vec4(texcoord, 0.0, 1.0)).xy)", index, index);
 		return FormatString("texture(oc_Texture%d, texcoord)", index);
 	}
 
-	StdStrBuf TextureUnitSourceToCode(int index, StdMeshMaterialTextureUnit::BlendOpSourceType source, const float manualColor[3], float manualAlpha, bool hasTextureAnimation)
+	std::string TextureUnitSourceToCode(int index, StdMeshMaterialTextureUnit::BlendOpSourceType source, const float manualColor[3], float manualAlpha, bool hasTextureAnimation)
 	{
 		switch(source)
 		{
-		case StdMeshMaterialTextureUnit::BOS_Current: return StdStrBuf("currentColor");
+		case StdMeshMaterialTextureUnit::BOS_Current: return "currentColor";
 		case StdMeshMaterialTextureUnit::BOS_Texture: return Texture2DToCode(index, hasTextureAnimation);
-		case StdMeshMaterialTextureUnit::BOS_Diffuse: return StdStrBuf("diffuse");
-		case StdMeshMaterialTextureUnit::BOS_Specular: return StdStrBuf("diffuse"); // TODO: Should be specular
-		case StdMeshMaterialTextureUnit::BOS_PlayerColor: return StdStrBuf("vec4(oc_PlayerColor, 1.0)");
+		case StdMeshMaterialTextureUnit::BOS_Diffuse: return "diffuse";
+		case StdMeshMaterialTextureUnit::BOS_Specular: return "diffuse"; // TODO: Should be specular
+		case StdMeshMaterialTextureUnit::BOS_PlayerColor: return "vec4(oc_PlayerColor, 1.0)";
 		case StdMeshMaterialTextureUnit::BOS_Manual: return FormatString("vec4(%f, %f, %f, %f)", manualColor[0], manualColor[1], manualColor[2], manualAlpha);
-		default: assert(false); return StdStrBuf("vec4(0.0, 0.0, 0.0, 0.0)");
+		default: assert(false); return "vec4(0.0, 0.0, 0.0, 0.0)";
 		}
 	}
 
-	StdStrBuf TextureUnitBlendToCode(int index, StdMeshMaterialTextureUnit::BlendOpExType blend_type, const char* source1, const char* source2, float manualFactor, bool hasTextureAnimation)
+	std::string TextureUnitBlendToCode(int index, StdMeshMaterialTextureUnit::BlendOpExType blend_type, const char* source1, const char* source2, float manualFactor, bool hasTextureAnimation)
 	{
 		switch(blend_type)
 		{
-		case StdMeshMaterialTextureUnit::BOX_Source1: return StdStrBuf(source1);
-		case StdMeshMaterialTextureUnit::BOX_Source2: return StdStrBuf(source2);
+		case StdMeshMaterialTextureUnit::BOX_Source1: return source1;
+		case StdMeshMaterialTextureUnit::BOX_Source2: return source2;
 		case StdMeshMaterialTextureUnit::BOX_Modulate: return FormatString("%s * %s", source1, source2);
 		case StdMeshMaterialTextureUnit::BOX_ModulateX2: return FormatString("2.0 * %s * %s", source1, source2);
 		case StdMeshMaterialTextureUnit::BOX_ModulateX4: return FormatString("4.0 * %s * %s", source1, source2);
@@ -93,37 +93,37 @@ namespace
 		case StdMeshMaterialTextureUnit::BOX_AddSmooth: return FormatString("%s + %s - %s*%s", source1, source2, source1, source2);
 		case StdMeshMaterialTextureUnit::BOX_Subtract: return FormatString("%s - %s", source1, source2);
 		case StdMeshMaterialTextureUnit::BOX_BlendDiffuseAlpha: return FormatString("diffuse.a * %s + (1.0 - diffuse.a) * %s", source1, source2);
-		case StdMeshMaterialTextureUnit::BOX_BlendTextureAlpha: return FormatString("%s.a * %s + (1.0 - %s.a) * %s", Texture2DToCode(index, hasTextureAnimation).getData(), source1, Texture2DToCode(index, hasTextureAnimation).getData(), source2);
+		case StdMeshMaterialTextureUnit::BOX_BlendTextureAlpha: return FormatString("%s.a * %s + (1.0 - %s.a) * %s", Texture2DToCode(index, hasTextureAnimation).c_str(), source1, Texture2DToCode(index, hasTextureAnimation).c_str(), source2);
 		case StdMeshMaterialTextureUnit::BOX_BlendCurrentAlpha: return FormatString("currentColor.a * %s + (1.0 - currentColor.a) * %s", source1, source2);
 		case StdMeshMaterialTextureUnit::BOX_BlendManual: return FormatString("%f * %s + (1.0 - %f) * %s", manualFactor, source1, manualFactor, source2);
 		case StdMeshMaterialTextureUnit::BOX_Dotproduct: return FormatString("vec3(4.0 * dot(%s - 0.5, %s - 0.5), 4.0 * dot(%s - 0.5, %s - 0.5), 4.0 * dot(%s - 0.5, %s - 0.5))", source1, source2, source1, source2, source1, source2); // TODO: Needs special handling for the case of alpha
 		case StdMeshMaterialTextureUnit::BOX_BlendDiffuseColor: return FormatString("diffuse.rgb * %s + (1.0 - diffuse.rgb) * %s", source1, source2);
-		default: assert(false); return StdStrBuf(source1);
+		default: assert(false); return source1;
 		}
 	}
 
-	StdStrBuf TextureUnitToCode(int index, const StdMeshMaterialTextureUnit& texunit)
+	std::string TextureUnitToCode(int index, const StdMeshMaterialTextureUnit& texunit)
 	{
 		ScopedLocale<LC_NUMERIC> scoped_c_locale("C");
 		const bool hasTextureAnimation = texunit.HasTexCoordAnimation();
 
-		StdStrBuf color_source1 = FormatString("%s.rgb", TextureUnitSourceToCode(index, texunit.ColorOpSources[0], texunit.ColorOpManualColor1, texunit.AlphaOpManualAlpha1, hasTextureAnimation).getData());
-		StdStrBuf color_source2 = FormatString("%s.rgb", TextureUnitSourceToCode(index, texunit.ColorOpSources[1], texunit.ColorOpManualColor2, texunit.AlphaOpManualAlpha2, hasTextureAnimation).getData());
-		StdStrBuf alpha_source1 = FormatString("%s.a", TextureUnitSourceToCode(index, texunit.AlphaOpSources[0], texunit.ColorOpManualColor1, texunit.AlphaOpManualAlpha1, hasTextureAnimation).getData());
-		StdStrBuf alpha_source2 = FormatString("%s.a", TextureUnitSourceToCode(index, texunit.AlphaOpSources[1], texunit.ColorOpManualColor2, texunit.AlphaOpManualAlpha2, hasTextureAnimation).getData());
+		std::string color_source1 = FormatString("%s.rgb", TextureUnitSourceToCode(index, texunit.ColorOpSources[0], texunit.ColorOpManualColor1, texunit.AlphaOpManualAlpha1, hasTextureAnimation).c_str());
+		std::string color_source2 = FormatString("%s.rgb", TextureUnitSourceToCode(index, texunit.ColorOpSources[1], texunit.ColorOpManualColor2, texunit.AlphaOpManualAlpha2, hasTextureAnimation).c_str());
+		std::string alpha_source1 = FormatString("%s.a", TextureUnitSourceToCode(index, texunit.AlphaOpSources[0], texunit.ColorOpManualColor1, texunit.AlphaOpManualAlpha1, hasTextureAnimation).c_str());
+		std::string alpha_source2 = FormatString("%s.a", TextureUnitSourceToCode(index, texunit.AlphaOpSources[1], texunit.ColorOpManualColor2, texunit.AlphaOpManualAlpha2, hasTextureAnimation).c_str());
 
-		return FormatString("currentColor = vec4(%s, %s);\n", TextureUnitBlendToCode(index, texunit.ColorOpEx, color_source1.getData(), color_source2.getData(), texunit.ColorOpManualFactor, hasTextureAnimation).getData(), TextureUnitBlendToCode(index, texunit.AlphaOpEx, alpha_source1.getData(), alpha_source2.getData(), texunit.AlphaOpManualFactor, hasTextureAnimation).getData());
+		return FormatString("currentColor = vec4(%s, %s);\n", TextureUnitBlendToCode(index, texunit.ColorOpEx, color_source1.c_str(), color_source2.c_str(), texunit.ColorOpManualFactor, hasTextureAnimation).c_str(), TextureUnitBlendToCode(index, texunit.AlphaOpEx, alpha_source1.c_str(), alpha_source2.c_str(), texunit.AlphaOpManualFactor, hasTextureAnimation).c_str());
 	}
 
-	StdStrBuf AlphaTestToCode(const StdMeshMaterialPass& pass)
+	std::string AlphaTestToCode(const StdMeshMaterialPass& pass)
 	{
 		ScopedLocale<LC_NUMERIC> scoped_c_locale("C");
 		switch (pass.AlphaRejectionFunction)
 		{
 		case StdMeshMaterialPass::DF_AlwaysPass:
-			return StdStrBuf("");
+			return "";
 		case StdMeshMaterialPass::DF_AlwaysFail:
-			return StdStrBuf("discard;");
+			return "discard;";
 		case StdMeshMaterialPass::DF_Less:
 			return FormatString("if (!(fragColor.a < %f)) discard;", pass.AlphaRejectionValue);
 		case StdMeshMaterialPass::DF_LessEqual:
@@ -138,7 +138,7 @@ namespace
 			return FormatString("if (!(fragColor.a >= %f)) discard;", pass.AlphaRejectionValue);
 		default:
 			assert(false);
-			return StdStrBuf();
+			return std::string();
 		}
 	}
 
@@ -161,14 +161,19 @@ namespace
 		}
 	}
 
-	StdStrBuf GetVertexShaderCodeForPass(const StdMeshMaterialPass& pass, bool LowMaxVertexUniformCount)
+	std::string GetVertexShaderCodeForPass(const StdMeshMaterialPass& pass, bool LowMaxVertexUniformCount)
 	{
-		StdStrBuf buf;
+		std::string buf;
 
-		if (!::GraphicsResource.Files.LoadEntryString("MeshVertexShader.glsl", &buf))
+		StdStrBuf loaded_code;
+		if (::GraphicsResource.Files.LoadEntryString("MeshVertexShader.glsl", &loaded_code))
+		{
+			buf = loaded_code;
+		}
+		else
 		{
 			// Fall back just in case
-			buf.Copy(
+			buf = (
 				"attribute vec3 oc_Position;\n"
 				"attribute vec3 oc_Normal;\n"
 				"attribute vec2 oc_TexCoord;\n"
@@ -196,39 +201,37 @@ namespace
 		}
 
 		if (pGL->Workarounds.ForceSoftwareTransform)
-			buf.Take(StdStrBuf("#define OC_WA_FORCE_SOFTWARE_TRANSFORM\n") + buf);
+			buf = "#define OC_WA_FORCE_SOFTWARE_TRANSFORM\n" + buf;
 
 		if (LowMaxVertexUniformCount)
-			return StdStrBuf("#define OC_WA_LOW_MAX_VERTEX_UNIFORM_COMPONENTS\n") + buf;
+			return "#define OC_WA_LOW_MAX_VERTEX_UNIFORM_COMPONENTS\n" + buf;
 		else
 			return buf;
 	}
 
 	// Note this only gets the code which inserts the slices specific for the pass
 	// -- other slices are independent from this!
-	StdStrBuf GetFragmentShaderCodeForPass(const StdMeshMaterialPass& pass, StdMeshMaterialShaderParameters& params)
+	std::string GetFragmentShaderCodeForPass(const StdMeshMaterialPass& pass, StdMeshMaterialShaderParameters& params)
 	{
-		StdStrBuf buf;
-
 		// Produce the fragment shader... first we create one code fragment for each
 		// texture unit, and we count the number of active textures, i.e. texture
 		// units that actually use a texture.
 		unsigned int texIndex = 0;
-		StdStrBuf textureUnitCode(""), textureUnitDeclCode("");
+		std::string textureUnitCode, textureUnitDeclCode;
 		for(const auto & texunit : pass.TextureUnits)
 		{
-			textureUnitCode.Append(TextureUnitToCode(texIndex, texunit));
+			textureUnitCode += TextureUnitToCode(texIndex, texunit);
 
 			if(texunit.HasTexture())
 			{
-				textureUnitDeclCode.Append(FormatString("uniform sampler2D oc_Texture%u;\n", texIndex).c_str());
+				textureUnitDeclCode += FormatString("uniform sampler2D oc_Texture%u;\n", texIndex);
 				params.AddParameter(FormatString("oc_Texture%u", texIndex).c_str(), StdMeshMaterialShaderParameter::INT).GetInt() = texIndex;
 
 				// If the texture unit has texture coordinate transformations,
 				// add a corresponding texture matrix uniform.
 				if(texunit.HasTexCoordAnimation())
 				{
-					textureUnitDeclCode.Append(FormatString("uniform mat4 oc_TextureMatrix%u;\n", texIndex).c_str());
+					textureUnitDeclCode += FormatString("uniform mat4 oc_TextureMatrix%u;\n", texIndex);
 					params.AddParameter(FormatString("oc_TextureMatrix%u", texIndex).c_str(), StdMeshMaterialShaderParameter::AUTO_TEXTURE_MATRIX).GetInt() = texIndex;
 				}
 
@@ -252,16 +255,16 @@ namespace
 			"{\n"
 			"  %s\n"
 			"}\n",
-			textureUnitDeclCode.getData(),
-			textureUnitCode.getData(),
-			AlphaTestToCode(pass).getData()
+			textureUnitDeclCode.c_str(),
+			textureUnitCode.c_str(),
+			AlphaTestToCode(pass).c_str()
 		);
 	}
 
-	StdStrBuf GetSHA1HexDigest(const char* text, std::size_t len)
+	std::string GetSHA1HexDigest(std::string_view text)
 	{
 		sha1 ctx;
-		ctx.process_bytes(text, len);
+		ctx.process_bytes(text.data(), text.size());
 		unsigned int digest[5];
 		ctx.get_digest(digest);
 
@@ -396,34 +399,34 @@ bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoad
 			bool custom_shader = true;
 			if(!pass.VertexShader.Shader)
 			{
-				StdStrBuf buf = GetVertexShaderCodeForPass(pass, Workarounds.LowMaxVertexUniformCount);
-				StdStrBuf hash = GetSHA1HexDigest(buf.getData(), buf.getLength());
-				pass.VertexShader.Shader = mat_manager.AddShader("auto-generated vertex shader", hash.getData(), "glsl", SMMS_VERTEX, buf.getData(), StdMeshMatManager::SMM_AcceptExisting);
+				std::string buf = GetVertexShaderCodeForPass(pass, Workarounds.LowMaxVertexUniformCount);
+				std::string hash = GetSHA1HexDigest(buf);
+				pass.VertexShader.Shader = mat_manager.AddShader("auto-generated vertex shader", hash.c_str(), "glsl", SMMS_VERTEX, buf.c_str(), StdMeshMatManager::SMM_AcceptExisting);
 				custom_shader = false;
 			}
 
 			if(!pass.FragmentShader.Shader)
 			{
 				// TODO: Should use shared_params once we introduce them
-				StdStrBuf buf = GetFragmentShaderCodeForPass(pass, pass.FragmentShader.Parameters);
-				StdStrBuf hash = GetSHA1HexDigest(buf.getData(), buf.getLength());
-				pass.FragmentShader.Shader = mat_manager.AddShader("auto-generated fragment shader", hash.getData(), "glsl", SMMS_FRAGMENT, buf.getData(), StdMeshMatManager::SMM_AcceptExisting);
+				std::string buf = GetFragmentShaderCodeForPass(pass, pass.FragmentShader.Parameters);
+				std::string hash = GetSHA1HexDigest(buf);
+				pass.FragmentShader.Shader = mat_manager.AddShader("auto-generated fragment shader", hash.c_str(), "glsl", SMMS_FRAGMENT, buf.c_str(), StdMeshMatManager::SMM_AcceptExisting);
 			}
 
 			// Then, link the program, and resolve parameter locations
-			StdStrBuf name(FormatString("%s:%s:%s", mat.Name.getData(), technique.Name.getData(), pass.Name.getData()));
-			const StdMeshMaterialProgram* added_program = mat_manager.AddProgram(name.getData(), loader, pass.FragmentShader, pass.VertexShader, pass.GeometryShader);
+			std::string name(FormatString("%s:%s:%s", mat.Name.getData(), technique.Name.getData(), pass.Name.getData()));
+			const StdMeshMaterialProgram* added_program = mat_manager.AddProgram(name.c_str(), loader, pass.FragmentShader, pass.VertexShader, pass.GeometryShader);
 			if(!added_program)
 			{
 				// If the program could not be compiled, try again with the LowMaxVertexUniformCount workaround.
 				// See bug #1368.
 				if (!custom_shader && !Workarounds.LowMaxVertexUniformCount)
 				{
-					StdStrBuf buf = GetVertexShaderCodeForPass(pass, true);
-					StdStrBuf hash = GetSHA1HexDigest(buf.getData(), buf.getLength());
-					pass.VertexShader.Shader = mat_manager.AddShader("auto-generated vertex shader", hash.getData(), "glsl", SMMS_VERTEX, buf.getData(), StdMeshMatManager::SMM_AcceptExisting);
+					std::string buf = GetVertexShaderCodeForPass(pass, true);
+					std::string hash = GetSHA1HexDigest(buf);
+					pass.VertexShader.Shader = mat_manager.AddShader("auto-generated vertex shader", hash.c_str(), "glsl", SMMS_VERTEX, buf.c_str(), StdMeshMatManager::SMM_AcceptExisting);
 
-					added_program = mat_manager.AddProgram(name.getData(), loader, pass.FragmentShader, pass.VertexShader, pass.GeometryShader);
+					added_program = mat_manager.AddProgram(name.c_str(), loader, pass.FragmentShader, pass.VertexShader, pass.GeometryShader);
 					if(added_program)
 					{
 						// If this actually work, cache the result, so we don't
