@@ -372,7 +372,7 @@ bool C4Config::Load(const char *config_file)
 	catch (StdCompiler::Exception *pExc)
 	{
 		// Configuration file syntax error?
-		LogF("Error loading configuration: %s"/*LoadResStr("IDS_ERR_CONFREAD") - restbl not yet loaded*/, pExc->Msg.getData());
+		LogF("Error loading configuration: %s"/*LoadResStr("IDS_ERR_CONFREAD") - restbl not yet loaded*/, pExc->Msg.c_str());
 		delete pExc;
 		return false;
 	}
@@ -456,7 +456,7 @@ bool C4Config::Save()
 	}
 	catch (StdCompiler::Exception *exception)
 	{
-		LogF(LoadResStr("IDS_ERR_CONFSAVE"), exception->Msg.getData());
+		LogF(LoadResStr("IDS_ERR_CONFSAVE"), exception->Msg.c_str());
 		delete exception;
 		return false;
 	}

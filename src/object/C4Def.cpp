@@ -162,7 +162,7 @@ bool C4Def::LoadDefCore(C4Group &hGroup)
 
 bool C4Def::Save(C4Group &hGroup)
 {
-	StdStrBuf Out;
+	std::string Out;
 	if (! Decompile(&Out, FormatString("%s::DefCore.txt", id.ToString()).c_str()) )
 		return false;
 	return hGroup.Add(C4CFN_DefCore,Out,false,true);
@@ -170,10 +170,10 @@ bool C4Def::Save(C4Group &hGroup)
 
 bool C4Def::Compile(const char *szSource, const char *szName)
 {
-	return CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "DefCore"), StdStrBuf(szSource), szName);
+	return CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(*this, "DefCore"), szSource, szName);
 }
 
-bool C4Def::Decompile(StdStrBuf *pOut, const char *szName)
+bool C4Def::Decompile(std::string *pOut, const char *szName)
 {
 	return DecompileToBuf_Log<StdCompilerINIWrite>(mkNamingAdapt(*this, "DefCore"), pOut, szName);
 }

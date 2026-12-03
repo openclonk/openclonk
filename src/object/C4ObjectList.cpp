@@ -639,13 +639,13 @@ void C4ObjectList::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4V
 			catch (StdCompiler::Exception *exception)
 			{
 				// Failsafe object loading: If an error occurs during object loading, just skip that object and load the next one
-				if (!exception->Pos.getLength())
+				if (exception->Pos.empty())
 				{
-					LogF("ERROR: Object loading: %s", exception->Msg.getData());
+					LogF("ERROR: Object loading: %s", exception->Msg.c_str());
 				}
 				else
 				{
-					LogF("ERROR: Object loading(%s): %s", exception->Pos.getData(), exception->Msg.getData());
+					LogF("ERROR: Object loading(%s): %s", exception->Pos.c_str(), exception->Msg.c_str());
 				}
 				delete exception;
 			}
@@ -1087,8 +1087,8 @@ bool C4ObjectList::CheckSort(C4ObjectList *list)
 		{
 			Log("CheckSort failure");
 			C4ValueNumbers numbers;
-			LogSilent(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(C4ObjectListDumpHelper(this, &numbers), "SectorList")).getData());
-			LogSilent(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(C4ObjectListDumpHelper(list, &numbers), "MainList")).getData());
+			LogSilent(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(C4ObjectListDumpHelper(this, &numbers), "SectorList")).c_str());
+			LogSilent(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(C4ObjectListDumpHelper(list, &numbers), "MainList")).c_str());
 			return false;
 		}
 		else

@@ -123,7 +123,7 @@ bool C4PlayerInfoCore::Load(C4Group &hGroup)
 
 bool C4PlayerInfoCore::Save(C4Group &hGroup)
 {
-	StdStrBuf Source;
+	std::string Source;
 	std::string Name = hGroup.GetFullName(); Name += DirSep C4CFN_PlayerInfoCore;
 	if (!DecompileToBuf_Log<StdCompilerINIWrite>(*this, &Source, Name.c_str()))
 	{
@@ -348,7 +348,7 @@ bool C4ObjectInfoCore::Save(C4Group &hGroup, C4DefList *pDefs)
 	{
 		UpdateCustomRanks(pDefs);
 	}
-	StdStrBuf Buffer;
+	std::string Buffer;
 	if (!Decompile(Buffer))
 	{
 		return false;
@@ -401,7 +401,7 @@ bool C4ObjectInfoCore::Compile(const char *szSource)
 	return ret;
 }
 
-bool C4ObjectInfoCore::Decompile(StdStrBuf &Buf)
+bool C4ObjectInfoCore::Decompile(std::string &Buf)
 {
 	if (!DecompileToBuf_Log<StdCompilerINIWrite>(
 	      mkNamingAdapt(*this, "ObjectInfo"),

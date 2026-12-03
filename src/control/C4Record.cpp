@@ -566,14 +566,14 @@ bool C4Playback::ReadBinary(const StdBuf &Buf)
 				delete pEx;
 				break;
 			}
-			LogF("Record: Binary unpack error: %s", pEx->Msg.getData());
+			LogF("Record: Binary unpack error: %s", pEx->Msg.c_str());
 			c.Delete();
 			delete pEx;
 			return false;
 		}
 		catch (StdCompiler::Exception *pEx)
 		{
-			LogF("Record: Binary unpack error: %s", pEx->Msg.getData());
+			LogF("Record: Binary unpack error: %s", pEx->Msg.c_str());
 			c.Delete();
 			delete pEx;
 			return false;
@@ -687,7 +687,7 @@ StdBuf C4Playback::ReWriteBinary()
 		}
 		catch (StdCompiler::Exception *pEx)
 		{
-			LogF("Record: Binary unpack error: %s", pEx->Msg.getData());
+			LogF("Record: Binary unpack error: %s", pEx->Msg.c_str());
 			delete pEx;
 			return StdBuf();
 		}
@@ -762,7 +762,7 @@ void C4Playback::Strip()
 				case CID_EMDrawTool:
 				case CID_ReInitScenario:
 				case CID_EditGraph:
-					if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pPkt, FormatString("Frame %d", i->Frame).c_str())).getData());
+					if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pPkt, FormatString("Frame %d", i->Frame).c_str())).c_str());
 					break;
 					// Strip sync check
 				case CID_SyncCheck:
@@ -797,7 +797,7 @@ void C4Playback::Strip()
 			case CID_EMDrawTool:
 			case CID_ReInitScenario:
 			case CID_EditGraph:
-				if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*i->pPkt, FormatString("Frame %d", i->Frame).c_str())).getData());
+				if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*i->pPkt, FormatString("Frame %d", i->Frame).c_str())).c_str());
 				break;
 				// Strip some stuff
 			case CID_SyncCheck:

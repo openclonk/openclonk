@@ -43,6 +43,13 @@ std::string FormatStringV(const char *format, va_list args)
 	return result;
 }
 
+void AppendFormat(std::string &text, const char *format, ...)
+{
+	va_list args; va_start(args, format);
+	text += FormatStringV(format, args);
+	va_end(args);
+}
+
 static char LowerAscii(char c) { return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c; }
 static char UpperAscii(char c) { return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c; }
 

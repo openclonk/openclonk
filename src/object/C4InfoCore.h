@@ -56,7 +56,7 @@ public:
 	void CompileFunc(StdCompiler *pComp);
 protected:
 	bool Compile(const char *szSource);
-	bool Decompile(StdStrBuf &Buf);
+	bool Decompile(std::string &Buf);
 
 	void UpdateCustomRanks(C4DefList *pDefs); // sets NextRankName and NextRankExp
 };

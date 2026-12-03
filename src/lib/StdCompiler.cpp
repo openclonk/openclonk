@@ -24,9 +24,10 @@ void StdCompiler::Warn(const char *szWarning, ...)
 	if (!pWarnCB) return;
 	// Format message
 	va_list args; va_start(args, szWarning);
-	StdStrBuf Msg; Msg.FormatV(szWarning, args);
+	std::string Msg = FormatStringV(szWarning, args);
+	va_end(args);
 	// do callback
-	(*pWarnCB)(pWarnData, getPosition().getData(), Msg.getData());
+	(*pWarnCB)(pWarnData, getPosition().c_str(), Msg.c_str());
 }
 
 char StdCompiler::SeparatorToChar(Sep eSep)
@@ -192,7 +193,7 @@ void StdCompilerBinRead::Raw(void *pData, size_t iSize, RawCompileType eType)
 	iPos += iSize;
 }
 
-StdStrBuf StdCompilerBinRead::getPosition() const
+std::string StdCompilerBinRead::getPosition() const
 {
 	return FormatString("byte %ld", static_cast<unsigned long>(iPos));
 }
@@ -221,7 +222,7 @@ bool StdCompilerINIWrite::Name(const char *szName)
 	if (fPutName) PutName(true);
 	// Push struct
 	Naming *pnNaming = new Naming;
-	pnNaming->Name.Copy(szName);
+	pnNaming->Name = szName;
 	pnNaming->Parent = pNaming;
 	pNaming = pnNaming;
 	iDepth++;
@@ -234,7 +235,7 @@ void StdCompilerINIWrite::NameEnd(bool fBreak)
 {
 	// Append newline
 	if (!fPutName && !fInSection)
-		Buf.Append("\n");
+		Buf.append("\n");
 	fPutName = false;
 	// Note this makes it impossible to distinguish an empty name section from
 	// a non-existing name section.
@@ -259,7 +260,7 @@ bool StdCompilerINIWrite::Separator(Sep eSep)
 	else
 	{
 		PrepareForValue();
-		Buf.AppendChar(SeparatorToChar(eSep));
+		Buf.push_back(SeparatorToChar(eSep));
 	}
 	return true;
 }
@@ -267,42 +268,42 @@ bool StdCompilerINIWrite::Separator(Sep eSep)
 void StdCompilerINIWrite::DWord(int32_t &rInt)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%d", rInt);
+	AppendFormat(Buf, "%d", rInt);
 }
 void StdCompilerINIWrite::DWord(uint32_t &rInt)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%u", rInt);
+	AppendFormat(Buf, "%u", rInt);
 }
 void StdCompilerINIWrite::Word(int16_t &rInt)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%d", rInt);
+	AppendFormat(Buf, "%d", rInt);
 }
 void StdCompilerINIWrite::Word(uint16_t &rInt)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%u", rInt);
+	AppendFormat(Buf, "%u", rInt);
 }
 void StdCompilerINIWrite::Byte(int8_t &rByte)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%d", rByte);
+	AppendFormat(Buf, "%d", rByte);
 }
 void StdCompilerINIWrite::Byte(uint8_t &rInt)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%u", rInt);
+	AppendFormat(Buf, "%u", rInt);
 }
 void StdCompilerINIWrite::Boolean(bool &rBool)
 {
 	PrepareForValue();
-	Buf.Append(rBool ? "true" : "false");
+	Buf.append(rBool ? "true" : "false");
 }
 void StdCompilerINIWrite::Character(char &rChar)
 {
 	PrepareForValue();
-	Buf.AppendFormat("%c", rChar);
+	AppendFormat(Buf, "%c", rChar);
 }
 
 void StdCompilerINIWrite::String(char *szString, size_t iMaxLength, RawCompileType eType)
@@ -322,7 +323,7 @@ void StdCompilerINIWrite::StringN(const char *szString, size_t iLength, RawCompi
 	case RCT_Idtf:
 	case RCT_IdtfAllowEmpty:
 	case RCT_ID:
-		Buf.Append(szString);
+		Buf.append(szString);
 	}
 }
 
@@ -345,7 +346,7 @@ void StdCompilerINIWrite::Raw(void *pData, size_t iSize, RawCompileType eType)
 	case RCT_Idtf:
 	case RCT_IdtfAllowEmpty:
 	case RCT_ID:
-		Buf.Append(reinterpret_cast<char *>(pData), iSize);
+		Buf.append(reinterpret_cast<char *>(pData), iSize);
 	}
 }
 
@@ -360,7 +361,7 @@ void StdCompilerINIWrite::Begin()
 	fPutName = false;
 	iDepth = 0;
 	fInSection = false;
-	Buf.Clear();
+	Buf.clear();
 }
 
 void StdCompilerINIWrite::End()
@@ -381,7 +382,7 @@ void StdCompilerINIWrite::PrepareForValue()
 
 void StdCompilerINIWrite::WriteEscaped(const char *szString, const char *pEnd)
 {
-	Buf.AppendChar('"');
+	Buf.push_back('"');
 	// Try to write chunks as huge as possible of "normal" chars.
 	// Note this excludes '\0', so the standard Append() can be used.
 	const char *pStart, *pPos; pStart = pPos = szString;
@@ -390,22 +391,22 @@ void StdCompilerINIWrite::WriteEscaped(const char *szString, const char *pEnd)
 		if (!isprint((unsigned char)(unsigned char) *pPos) || *pPos == '\\' || *pPos == '"' || (fLastNumEscape && isdigit((unsigned char)*pPos)))
 		{
 			// Write everything up to this point
-			if (pPos - pStart) Buf.Append(pStart, pPos - pStart);
+			if (pPos - pStart) Buf.append(pStart, pPos - pStart);
 			// Escape
 			fLastNumEscape = false;
 			switch (*pPos)
 			{
-			case '\a': Buf.Append(R"(\a)"); break;
-			case '\b': Buf.Append(R"(\b)"); break;
-			case '\f': Buf.Append(R"(\f)"); break;
-			case '\n': Buf.Append(R"(\n)"); break;
-			case '\r': Buf.Append(R"(\r)"); break;
-			case '\t': Buf.Append(R"(\t)"); break;
-			case '\v': Buf.Append(R"(\v)"); break;
-			case '\"': Buf.Append(R"(\")"); break;
-			case '\\': Buf.Append(R"(\\)"); break;
+			case '\a': Buf.append(R"(\a)"); break;
+			case '\b': Buf.append(R"(\b)"); break;
+			case '\f': Buf.append(R"(\f)"); break;
+			case '\n': Buf.append(R"(\n)"); break;
+			case '\r': Buf.append(R"(\r)"); break;
+			case '\t': Buf.append(R"(\t)"); break;
+			case '\v': Buf.append(R"(\v)"); break;
+			case '\"': Buf.append(R"(\")"); break;
+			case '\\': Buf.append(R"(\\)"); break;
 			default:
-				Buf.AppendFormat(R"(\%o)", *reinterpret_cast<const unsigned char *>(pPos));
+				AppendFormat(Buf, R"(\%o)", *reinterpret_cast<const unsigned char *>(pPos));
 				fLastNumEscape = true;
 			}
 			// Set pointer
@@ -414,8 +415,8 @@ void StdCompilerINIWrite::WriteEscaped(const char *szString, const char *pEnd)
 		else
 			fLastNumEscape = false;
 	// Write the rest
-	if (pEnd - pStart) Buf.Append(pStart, pEnd - pStart);
-	Buf.AppendChar('"');
+	if (pEnd - pStart) Buf.append(pStart, pEnd - pStart);
+	Buf.push_back('"');
 }
 
 void StdCompilerINIWrite::WriteIndent(bool fSection)
@@ -426,19 +427,19 @@ void StdCompilerINIWrite::WriteIndent(bool fSection)
 	if (!fSection) iIndent--;
 	// Do indention
 	if (iIndent <= 0) return;
-	Buf.AppendChars(' ',  iIndent * 2);
+	Buf.append(iIndent * 2, ' ');
 }
 
 void StdCompilerINIWrite::PutName(bool fSection)
 {
-	if (fSection && Buf.getLength())
-		Buf.Append("\n");
+	if (fSection && !Buf.empty())
+		Buf.append("\n");
 	WriteIndent(fSection);
 	// Put name
 	if (fSection)
-		Buf.AppendFormat("[%s]\n", pNaming->Name.getData());
+		AppendFormat(Buf, "[%s]\n", pNaming->Name.c_str());
 	else
-		Buf.AppendFormat("%s=", pNaming->Name.getData());
+		AppendFormat(Buf, "%s=", pNaming->Name.c_str());
 	// Set flag
 	fPutName = false;
 }
@@ -495,7 +496,7 @@ void StdCompilerINIRead::NameEnd(bool fBreak)
 		{
 			// Report unused entries
 			if (pNode->Pos && !fBreak)
-				Warn(R"(Unexpected %s "%s"!)", pNode->Section ? "section" : "value", pNode->Name.getData());
+				Warn(R"(Unexpected %s "%s"!)", pNode->Section ? "section" : "value", pNode->Name.c_str());
 			// delete node
 			pNext = pNode->NextChild;
 			delete pNode;
@@ -545,9 +546,9 @@ bool StdCompilerINIRead::Separator(Sep eSep)
 	if (pName->Section)
 	{
 		// Store current name, search another section with the same name
-		StdStrBuf CurrName = pName->Name;
+		std::string CurrName = pName->Name;
 		NameEnd();
-		return Name(CurrName.getData());
+		return Name(CurrName.c_str());
 	}
 	// Position saved back from separator mismatch?
 	if (pReenter) { pPos = pReenter; pReenter = nullptr; }
@@ -592,7 +593,7 @@ const char *StdCompilerINIRead::GetNameByIndex(size_t idx) const
 		// all valid subsections are counted
 		if (pNode->Pos)
 				if (!idx--)
-					return pNode->Name.getData();
+					return pNode->Name.c_str();
 	// index out of range
 	return nullptr;
 }
@@ -703,7 +704,7 @@ uint32_t StdCompilerINIRead::getLineNumberOfPos(const char *pos) const
 	}
 	// Otherwise search through the buffer until we find out, filling the
 	// cache in the process
-	const char *cursor = Buf.getData();
+	const char *cursor = Buf.c_str();
 	if (!lineBreaks.empty())
 		cursor = *(lineBreaks.end() - 1) + 1;
 	for (;;)
@@ -725,16 +726,16 @@ uint32_t StdCompilerINIRead::getLineNumberOfPos(const char *pos) const
 		std::lower_bound(lineBreaks.begin(), lineBreaks.end(), pos)) + 1;
 }
 
-StdStrBuf StdCompilerINIRead::getPosition() const
+std::string StdCompilerINIRead::getPosition() const
 {
 	if (pPos)
 		return FormatString("line %d", getLineNumberOfPos(pPos));
 	else if (iDepth == iRealDepth)
-		return FormatString(pName->Section ? R"(section "%s", after line %d)" : R"(value "%s", line %d)", pName->Name.getData(), getLineNumberOfPos(pName->Pos));
+		return FormatString(pName->Section ? R"(section "%s", after line %d)" : R"(value "%s", line %d)", pName->Name.c_str(), getLineNumberOfPos(pName->Pos));
 	else if (iRealDepth)
-		return FormatString(R"(missing value/section "%s" inside section "%s" (line %d))", NotFoundName.getData(), pName->Name.getData(), getLineNumberOfPos(pName->Pos));
+		return FormatString(R"(missing value/section "%s" inside section "%s" (line %d))", NotFoundName.c_str(), pName->Name.c_str(), getLineNumberOfPos(pName->Pos));
 	else
-		return FormatString(R"(missing value/section "%s")", NotFoundName.getData());
+		return FormatString(R"(missing value/section "%s")", NotFoundName.c_str());
 }
 
 void StdCompilerINIRead::Begin()
@@ -759,9 +760,9 @@ void StdCompilerINIRead::CreateNameTree()
 	// Create root node
 	pName = pNameRoot = new NameNode();
 	// No input? Stop
-	if (!Buf) return;
+	if (Buf.empty()) return;
 	// Start scanning
-	pPos = Buf.getPtr(0);
+	pPos = Buf.c_str();
 	while (*pPos)
 	{
 		// Go over whitespace
@@ -779,9 +780,9 @@ void StdCompilerINIRead::CreateNameTree()
 			while (pName->Parent && pName->Indent >= iIndent)
 				pName = pName->Parent;
 			// Copy name
-			StdStrBuf Name;
+			std::string Name;
 			while (isalnum((unsigned char)*pPos) || *pPos == ' ' || *pPos == '_')
-				Name.AppendChar(*pPos++);
+				Name += *pPos++;
 			while (*pPos == ' ' || *pPos == '\t') pPos++;
 			if ( *pPos != (fSection ? ']' : '=') )
 				// Warn, ignore
@@ -796,7 +797,7 @@ void StdCompilerINIRead::CreateNameTree()
 				    (pName->LastChild ? pName->LastChild->NextChild : pName->FirstChild) =
 				      new NameNode(pName);
 				pName->PrevChild = pPrev;
-				pName->Name.Take(std::move(Name));
+				pName->Name = std::move(Name);
 				pName->Pos = pPos;
 				pName->Indent = iIndent;
 				pName->Section = fSection;

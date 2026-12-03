@@ -148,7 +148,7 @@ public:
 
 	// * Position
 	// May return information about the current position of compilation (used for errors and warnings)
-	virtual StdStrBuf getPosition()         const { return StdStrBuf(); }
+	virtual std::string getPosition()       const { return std::string(); }
 
 	// * Passes
 	virtual void Begin()                          { }
@@ -205,10 +205,10 @@ public:
 	// Compiler exception - thrown when something is wrong with the data to compile
 	struct Exception
 	{
-		StdStrBuf Pos;
-		StdStrBuf Msg;
+		std::string Pos;
+		std::string Msg;
 protected:
-		Exception(StdStrBuf Pos, StdStrBuf Msg) : Pos(std::move(Pos)), Msg(std::move(Msg)) { }
+		Exception(std::string Pos, std::string Msg) : Pos(std::move(Pos)), Msg(std::move(Msg)) { }
 private:
 		// do not copy
 		Exception(const Exception &Exc) { }
@@ -216,17 +216,17 @@ private:
 	class NotFoundException : public Exception
 	{
 		friend class StdCompiler;
-		NotFoundException(StdStrBuf Pos, StdStrBuf Msg) : Exception(Pos, Msg) { }
+		NotFoundException(std::string Pos, std::string Msg) : Exception(std::move(Pos), std::move(Msg)) { }
 	};
 	class EOFException : public Exception
 	{
 		friend class StdCompiler;
-		EOFException(StdStrBuf Pos, StdStrBuf Msg) : Exception(Pos, Msg)  { }
+		EOFException(std::string Pos, std::string Msg) : Exception(std::move(Pos), std::move(Msg))  { }
 	};
 	class CorruptException : public Exception
 	{
 		friend class StdCompiler;
-		CorruptException(StdStrBuf Pos, StdStrBuf Msg) : Exception(Pos, Msg) { }
+		CorruptException(std::string Pos, std::string Msg) : Exception(std::move(Pos), std::move(Msg)) { }
 	};
 
 	// Throw helpers (might redirect)
@@ -379,7 +379,7 @@ template <class CompT, class StructT>
 void CompileFromBuf(StructT &&TargetStruct, const typename CompT::InT &SrcBuf)
 {
 	CompT Compiler;
-	Compiler.setInput(SrcBuf.getRef());
+	Compiler.setInput(SrcBuf);
 	Compiler.Compile(TargetStruct);
 }
 template <class CompT, class StructT>
@@ -489,6 +489,7 @@ public:
 	// Input
 	typedef StdBuf InT;
 	void setInput(InT &&In) { Buf = std::move(In); }
+	void setInput(const InT &In) { Buf = In.getRef(); }
 
 	// Properties
 	bool isDeserializer() override { return true; }
@@ -508,7 +509,7 @@ public:
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override;
 
 	// Position
-	StdStrBuf getPosition() const override;
+	std::string getPosition() const override;
 
 	// Passes
 	void Begin() override;
@@ -559,7 +560,7 @@ class StdCompilerINIWrite : public StdCompiler
 {
 public:
 	// Input
-	typedef StdStrBuf OutT;
+	typedef std::string OutT;
 	inline OutT getOutput() { return Buf; }
 
 	// Properties
@@ -594,12 +595,12 @@ public:
 protected:
 
 	// Result
-	StdStrBuf Buf;
+	std::string Buf;
 
 	// Naming stack
 	struct Naming
 	{
-		StdStrBuf Name;
+		std::string Name;
 		Naming *Parent;
 	};
 	Naming *pNaming;
@@ -626,8 +627,8 @@ public:
 	~StdCompilerINIRead() override;
 
 	// Input
-	typedef StdStrBuf InT;
-	void setInput(const InT &In) { Buf.Ref(In); lineBreaks.clear(); }
+	typedef std::string InT;
+	void setInput(std::string In) { Buf = std::move(In); lineBreaks.clear(); }
 
 	// Properties
 	bool isDeserializer() override { return true; }
@@ -661,7 +662,7 @@ public:
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override;
 
 	// Position
-	StdStrBuf getPosition() const override;
+	std::string getPosition() const override;
 
 	// Passes
 	void Begin() override;
@@ -675,7 +676,7 @@ protected:
 	struct NameNode
 	{
 		// Name
-		StdStrBuf Name;
+		std::string Name;
 		// Section?
 		bool Section{false};
 		// Tree structure
@@ -697,7 +698,7 @@ protected:
 	int iRealDepth{0};
 
 	// Data
-	StdStrBuf Buf;
+	std::string Buf;
 	// Position
 	const char *pPos;
 
@@ -705,7 +706,7 @@ protected:
 	const char *pReenter;
 
 	// Uppermost name that wasn't found
-	StdCopyStrBuf NotFoundName;
+	std::string NotFoundName;
 
 	// * Implementation
 
@@ -743,10 +744,10 @@ bool CompileFromBuf_Log(StructT &&TargetStruct, const typename CompT::InT &SrcBu
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		if (!pExc->Pos.getLength())
-			LogF("ERROR: %s (in %s)", pExc->Msg.getData(), szName);
+		if (pExc->Pos.empty())
+			LogF("ERROR: %s (in %s)", pExc->Msg.c_str(), szName);
 		else
-			LogF("ERROR: %s (in %s, %s)", pExc->Msg.getData(), pExc->Pos.getData(), szName);
+			LogF("ERROR: %s (in %s, %s)", pExc->Msg.c_str(), pExc->Pos.c_str(), szName);
 		delete pExc;
 		return false;
 	}
@@ -757,17 +758,17 @@ bool CompileFromBuf_LogWarn(StructT &&TargetStruct, const typename CompT::InT &S
 	try
 	{
 		CompT Compiler;
-		Compiler.setInput(SrcBuf.getRef());
+		Compiler.setInput(SrcBuf);
 		Compiler.setWarnCallback(StdCompilerWarnCallback, reinterpret_cast<void *>(const_cast<char *>(szName)));
 		Compiler.Compile(TargetStruct);
 		return true;
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		if (!pExc->Pos.getLength())
-			LogF("ERROR: %s (in %s)", pExc->Msg.getData(), szName);
+		if (pExc->Pos.empty())
+			LogF("ERROR: %s (in %s)", pExc->Msg.c_str(), szName);
 		else
-			LogF("ERROR: %s (in %s, %s)", pExc->Msg.getData(), pExc->Pos.getData(), szName);
+			LogF("ERROR: %s (in %s, %s)", pExc->Msg.c_str(), pExc->Pos.c_str(), szName);
 		delete pExc;
 		return false;
 	}
@@ -778,12 +779,16 @@ bool DecompileToBuf_Log(StructT &&TargetStruct, typename CompT::OutT *pOut, cons
 	if (!pOut) return false;
 	try
 	{
-		pOut->Take(DecompileToBuf<CompT>(TargetStruct));
+		auto result = DecompileToBuf<CompT>(TargetStruct);
+		if constexpr (std::is_same_v<typename CompT::OutT, std::string>)
+			*pOut = std::move(result);
+		else
+			pOut->Take(std::move(result));
 		return true;
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		LogF("ERROR: %s (in %s)", pExc->Msg.getData(), szName);
+		LogF("ERROR: %s (in %s)", pExc->Msg.c_str(), szName);
 		delete pExc;
 		return false;
 	}

@@ -770,7 +770,7 @@ std::string C4Object::GetDataString()
 		Output += FormatString("  %s: Priority %d, Interval %d", pEffect->GetName(), pEffect->iPriority, pEffect->iInterval);
 	}
 
-	StdStrBuf Output2;
+	std::string Output2;
 	C4ValueNumbers numbers;
 	DecompileToBuf_Log<StdCompilerINIWrite>(mkNamingAdapt(mkInsertAdapt(mkParAdapt(*this, &numbers),
 	                                                                    mkNamingAdapt(numbers, "Values"), false),

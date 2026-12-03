@@ -255,7 +255,7 @@ std::optional<std::string> C4Network2UpdateClient::GetUpdateURL()
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		SetError(pExc->Msg.getData());
+		SetError(pExc->Msg.c_str());
 		return std::nullopt;
 	}
 	// done; version OK!
@@ -276,7 +276,7 @@ std::optional<std::string> C4Network2UpdateClient::GetVersion()
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		SetError(pExc->Msg.getData());
+		SetError(pExc->Msg.c_str());
 		return std::nullopt;
 	}
 	// done; version OK!
@@ -317,7 +317,7 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		SetError(pExc->Msg.getData());
+		SetError(pExc->Msg.c_str());
 		return false;
 	}
 	// Set source ip

@@ -210,7 +210,7 @@ void C4LSectors::Dump()
 	LogSilent(DecompileToBuf<StdCompilerINIWrite>(
 	            mkNamingAdapt(
 	              mkArrayAdaptMap(Sectors, Size, mkParAdaptMaker(&numbers)),
-	              "Sector")).getData());
+	              "Sector")).c_str());
 }
 
 bool C4LSectors::CheckSort()

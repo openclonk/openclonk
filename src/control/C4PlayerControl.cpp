@@ -860,7 +860,7 @@ bool C4PlayerControlFile::Load(C4Group &hGroup, const char *szFilename, C4LangSt
 bool C4PlayerControlFile::Save(C4Group &hGroup, const char *szFilename)
 {
 	// decompile to buffer and save buffer to group
-	StdStrBuf Buf;
+	std::string Buf;
 	if (!DecompileToBuf_Log<StdCompilerINIWrite>(*this, &Buf, szFilename)) return false;
 	hGroup.Add(szFilename, Buf, false, true);
 	return true;

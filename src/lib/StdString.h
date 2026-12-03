@@ -26,6 +26,8 @@
 // printf-style formatting
 std::string FormatString(const char *format, ...) GNUC_FORMAT_ATTRIBUTE;
 std::string FormatStringV(const char *format, va_list args);
+// Appends printf-style formatted text
+void AppendFormat(std::string &text, const char *format, ...) GNUC_FORMAT_ATTRIBUTE_O;
 
 // Comparison
 bool StartsWith(std::string_view text, std::string_view prefix);

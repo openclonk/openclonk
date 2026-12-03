@@ -2186,14 +2186,14 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 {
 	if (save_exact)
 	{
-		StdStrBuf Buf;
+		std::string Buf;
 		// Decompile (without players for scenario sections)
 		DecompileToBuf_Log<StdCompilerINIWrite>(mkParAdapt(*this, CompileSettings(save_section ? IM_Section : IM_Normal, !save_section && save_exact, save_exact, save_sync), numbers), &Buf, "Game");
 
 		// Empty? All default save a Game.txt anyway because it is used to signal the engine to not load Objects.c
-		if (!Buf.getLength())
+		if (Buf.empty())
 		{
-			Buf.Copy(" ");
+			Buf = " ";
 		}
 
 		// Save

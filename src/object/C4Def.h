@@ -153,7 +153,7 @@ public:
 	void CompileFunc(StdCompiler *pComp);
 protected:
 	bool Compile(const char *szSource, const char *szName);
-	bool Decompile(StdStrBuf *pOut, const char *szName);
+	bool Decompile(std::string *pOut, const char *szName);
 private:
 	void LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backup);
 	bool LoadParticleDef(C4Group &hGroup);

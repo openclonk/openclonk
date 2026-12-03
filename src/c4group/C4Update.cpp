@@ -295,7 +295,7 @@ bool C4UpdatePackage::Load(C4Group *pGroup)
 	catch (StdCompiler::Exception *pExc)
 	{
 		std::string Name = pGroup->GetFullName() + DirSep + C4CFN_UpdateCore;
-		WriteLog("ERROR: %s (in %s)", pExc->Msg.getData(), Name.c_str());
+		WriteLog("ERROR: %s (in %s)", pExc->Msg.c_str(), Name.c_str());
 		delete pExc;
 		return false;
 	}
