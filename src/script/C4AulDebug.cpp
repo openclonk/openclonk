@@ -206,24 +206,23 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 	const char *szData = Line.c_str() + Cmd.size();
 	if (*szData) szData++;
 	// Identify command
-	const char *szCmd = Cmd.c_str();
-	if (SEqualNoCase(szCmd, "HELP"))
+	if (EqualsNoCase(Cmd, "HELP"))
 		return ProcessLineResult(false, "Yeah, like I'm going to explain that /here/");
-	else if (SEqualNoCase(szCmd, "BYE") || SEqualNoCase(szCmd, "QUIT"))
+	else if (EqualsNoCase(Cmd, "BYE") || EqualsNoCase(Cmd, "QUIT"))
 		C4NetIOTCP::Close(PeerAddr);
-	else if (SEqualNoCase(szCmd, "SAY"))
+	else if (EqualsNoCase(Cmd, "SAY"))
 		::Control.DoInput(CID_Message, new C4ControlMessage(C4CMT_Normal, szData), CDT_Direct);
-	else if (SEqualNoCase(szCmd, "CMD"))
+	else if (EqualsNoCase(Cmd, "CMD"))
 		::MessageInput.ProcessCommand(szData);
-	else if (SEqualNoCase(szCmd, "STP") || SEqualNoCase(szCmd, "S"))
+	else if (EqualsNoCase(Cmd, "STP") || EqualsNoCase(Cmd, "S"))
 		eState = DS_Step;
-	else if (SEqualNoCase(szCmd, "GO") || SEqualNoCase(szCmd, "G"))
+	else if (EqualsNoCase(Cmd, "GO") || EqualsNoCase(Cmd, "G"))
 		eState = DS_Go;
-	else if (SEqualNoCase(szCmd, "STO") || SEqualNoCase(szCmd, "O"))
+	else if (EqualsNoCase(Cmd, "STO") || EqualsNoCase(Cmd, "O"))
 		eState = DS_StepOver;
-	else if (SEqualNoCase(szCmd, "STR") || SEqualNoCase(szCmd, "R"))
+	else if (EqualsNoCase(Cmd, "STR") || EqualsNoCase(Cmd, "R"))
 		eState = DS_StepOut;
-	else if (SEqualNoCase(szCmd, "EXC") || SEqualNoCase(szCmd, "E"))
+	else if (EqualsNoCase(Cmd, "EXC") || EqualsNoCase(Cmd, "E"))
 	{
 		C4AulScriptContext* context = pExec->GetContext(pExec->GetContextDepth()-1);
 		int32_t objectNum = C4ControlScript::SCOPE_Global;
@@ -231,7 +230,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 			objectNum = context->Obj->GetObject()->Number;
 		::Control.DoInput(CID_Script, new C4ControlScript(szData, objectNum, true), CDT_Decide);
 	}
-	else if (SEqualNoCase(szCmd, "PSE"))
+	else if (EqualsNoCase(Cmd, "PSE"))
 		if (Game.IsPaused())
 		{
 			Game.Unpause();
@@ -242,7 +241,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 			Game.Pause();
 			return ProcessLineResult(true, "Game paused.");
 		}
-	else if (SEqualNoCase(szCmd, "LST"))
+	else if (EqualsNoCase(Cmd, "LST"))
 	{
 		for (C4ScriptHost* script = ScriptEngine.Child0; script; script = script->Next)
 		{
@@ -251,7 +250,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 	}
 
 	// toggle breakpoint
-	else if (SEqualNoCase(szCmd, "TBR"))
+	else if (EqualsNoCase(Cmd, "TBR"))
 	{
 		using namespace std;
 		// FIXME: this doesn't find functions which were included/appended
@@ -265,7 +264,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		C4ScriptHost *script;
 		for (script = ScriptEngine.Child0; script; script = script->Next)
 		{
-			if (SEqualNoCase(RelativePath(script->ScriptName), scriptPath.c_str()))
+			if (EqualsNoCase(RelativePath(script->ScriptName), scriptPath))
 				break;
 		}
 
@@ -306,7 +305,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		else
 			return ProcessLineResult(false, "Can't find script");
 	}
-	else if (SEqualNoCase(szCmd, "SST"))
+	else if (EqualsNoCase(Cmd, "SST"))
 	{
 		std::list<std::string>::iterator it = StackTrace.begin();
 		for (it++; it != StackTrace.end(); it++)
@@ -315,7 +314,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		}
 		SendLine("EST");
 	}
-	else if (SEqualNoCase(szCmd, "VAR"))
+	else if (EqualsNoCase(Cmd, "VAR"))
 	{
 		
 		C4Value *val = nullptr;

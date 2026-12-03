@@ -993,7 +993,7 @@ static Nillable<C4String *> FnGetConstantNameByValue(C4PropList * _this, int val
 		if (::ScriptEngine.GlobalConsts[i].getInt() == value)
 		{
 			const char *const_name = ::ScriptEngine.GlobalConstNames.GetItemUnsafe(i);
-			if (!name_prefix_s || SEqual2(const_name, name_prefix_s->GetCStr()))
+			if (!name_prefix_s || StartsWith(const_name, name_prefix_s->GetData()))
 				if (!idx--)
 					// indexed constant found. return name minus prefix
 					return String(const_name + (name_prefix_s ? name_prefix_s->GetData().size() : 0));

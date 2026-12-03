@@ -346,7 +346,7 @@ int C4AulParse::GetOperator(const char* pScript)
 	{
 		if (SEqual2(pScript, C4ScriptOpMap[i].Identifier))
 		{
-			int oplen = SLen(C4ScriptOpMap[i].Identifier);
+			int oplen = std::strlen(C4ScriptOpMap[i].Identifier);
 			if (oplen > len)
 			{
 				len = oplen;
@@ -403,7 +403,7 @@ C4AulTokenType C4AulParse::GetNextToken()
 		}
 
 		Len = std::min(Len, C4AUL_MAX_Identifier);
-		SCopy(TokenSPos, Idtf, Len);
+		Idtf.assign(TokenSPos, Len);
 		return dir ? ATT_DIR : ATT_IDTF;
 	}
 	else if (C == '(') return ATT_BOPEN;  // "("
@@ -432,7 +432,7 @@ C4AulTokenType C4AulParse::GetNextToken()
 		{ ++SPos;  return ATT_CALL; } // "->"
 	else if ((cInt = GetOperator(SPos - 1)) != -1)
 	{
-		SPos += SLen(C4ScriptOpMap[cInt].Identifier) - 1;
+		SPos += std::strlen(C4ScriptOpMap[cInt].Identifier) - 1;
 		return ATT_OPERATOR;
 	}
 	else if (C == '=') return ATT_SET;    // "="
@@ -893,7 +893,7 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 		{
 		case ATT_DIR:
 			// check for include statement
-			if (SEqual(Idtf, C4AUL_Include))
+			if (Idtf == C4AUL_Include)
 			{
 				Shift();
 				// get id of script to include
@@ -901,7 +901,7 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 				script->declarations.push_back(::aul::ast::IncludePragma::New(TokenSPos, Idtf));
 				Shift();
 			}
-			else if (SEqual(Idtf, C4AUL_Append))
+			else if (Idtf == C4AUL_Append)
 			{
 				if (pOrgScript->GetPropList()->GetDef())
 					throw C4AulParseError(this, "#appendto in a Definition");
@@ -927,13 +927,13 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 			}
 			else
 				// -> unknown directive
-				Error("unknown directive: %s", Idtf);
+				Error("unknown directive: %s", Idtf.c_str());
 			break;
 		case ATT_IDTF:
 			// need a keyword here to avoid parsing random function contents
 			// after a syntax error in a function
 			// check for object-local variable definition (local)
-			if (SEqual(Idtf, C4AUL_LocalNamed) || SEqual(Idtf, C4AUL_GlobalNamed))
+			if (Idtf == C4AUL_LocalNamed || Idtf == C4AUL_GlobalNamed)
 			{
 				script->declarations.push_back(Parse_Var());
 				Match(ATT_SCOLON);
@@ -963,19 +963,19 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 std::unique_ptr<::aul::ast::FunctionDecl> C4AulParse::Parse_ToplevelFunctionDecl()
 {
 	const char *NodeStart = TokenSPos;
-	bool is_global = SEqual(Idtf, C4AUL_Global);
+	bool is_global = Idtf == C4AUL_Global;
 	// skip access modifier
-	if (SEqual(Idtf, C4AUL_Private) ||
-		SEqual(Idtf, C4AUL_Protected) ||
-		SEqual(Idtf, C4AUL_Public) ||
-		SEqual(Idtf, C4AUL_Global))
+	if (Idtf == C4AUL_Private ||
+		Idtf == C4AUL_Protected ||
+		Idtf == C4AUL_Public ||
+		Idtf == C4AUL_Global)
 	{
 		Shift();
 	}
 
 	// check for func declaration
-	if (!SEqual(Idtf, C4AUL_Func))
-		Error("Declaration expected, but found identifier: %s", Idtf);
+	if (Idtf != C4AUL_Func)
+		Error("Declaration expected, but found identifier: %s", Idtf.c_str());
 	Shift();
 	// get next token, must be func name
 	Check(ATT_IDTF, "function name");
@@ -1009,23 +1009,23 @@ void C4AulParse::Parse_Function(::aul::ast::Function *func)
 		// All recognizable tokens must be listed here explicitly,
 		// because unless we shift the function parsing will not work correctly
 		C4V_Type parameter_type = C4V_Any;
-		if (SEqual(Idtf, C4AUL_TypeInt))           { parameter_type = C4V_Int;      Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeBool))     { parameter_type = C4V_Bool;     Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeC4ID))     { parameter_type = C4V_Def;      Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeDef))      { parameter_type = C4V_Def;      Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeEffect))   { parameter_type = C4V_Effect;   Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeC4Object)) { parameter_type = C4V_Object;   Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypePropList)) { parameter_type = C4V_PropList; Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeString))   { parameter_type = C4V_String;   Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeArray))    { parameter_type = C4V_Array;    Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeFunction)) { parameter_type = C4V_Function; Shift(); }
-		else if (SEqual(Idtf, C4AUL_TypeAny))      { parameter_type = C4V_Any;      Shift(); }
+		if (Idtf == C4AUL_TypeInt)           { parameter_type = C4V_Int;      Shift(); }
+		else if (Idtf == C4AUL_TypeBool)     { parameter_type = C4V_Bool;     Shift(); }
+		else if (Idtf == C4AUL_TypeC4ID)     { parameter_type = C4V_Def;      Shift(); }
+		else if (Idtf == C4AUL_TypeDef)      { parameter_type = C4V_Def;      Shift(); }
+		else if (Idtf == C4AUL_TypeEffect)   { parameter_type = C4V_Effect;   Shift(); }
+		else if (Idtf == C4AUL_TypeC4Object) { parameter_type = C4V_Object;   Shift(); }
+		else if (Idtf == C4AUL_TypePropList) { parameter_type = C4V_PropList; Shift(); }
+		else if (Idtf == C4AUL_TypeString)   { parameter_type = C4V_String;   Shift(); }
+		else if (Idtf == C4AUL_TypeArray)    { parameter_type = C4V_Array;    Shift(); }
+		else if (Idtf == C4AUL_TypeFunction) { parameter_type = C4V_Function; Shift(); }
+		else if (Idtf == C4AUL_TypeAny)      { parameter_type = C4V_Any;      Shift(); }
 		// a parameter name which matched a type name?
 		std::string par_name;
 		if (TokenType == ATT_BCLOSE || TokenType == ATT_COMMA)
 		{
 			par_name = Idtf;
-			Warn(C4AulWarningId::type_name_used_as_par_name, Idtf);
+			Warn(C4AulWarningId::type_name_used_as_par_name, Idtf.c_str());
 		}
 		else
 		{
@@ -1084,35 +1084,35 @@ std::unique_ptr<::aul::ast::Stmt> C4AulParse::Parse_Statement()
 		return ::aul::ast::Noop::New(NodeStart);
 	case ATT_IDTF:
 		// check for variable definition
-		if (SEqual(Idtf, C4AUL_VarNamed) || SEqual(Idtf, C4AUL_LocalNamed) || SEqual(Idtf, C4AUL_GlobalNamed))
+		if (Idtf == C4AUL_VarNamed || Idtf == C4AUL_LocalNamed || Idtf == C4AUL_GlobalNamed)
 			stmt = Parse_Var();
 		// check new-form func begin
-		else if (SEqual(Idtf, C4AUL_Func) ||
-		         SEqual(Idtf, C4AUL_Private) ||
-		         SEqual(Idtf, C4AUL_Protected) ||
-		         SEqual(Idtf, C4AUL_Public) ||
-		         SEqual(Idtf, C4AUL_Global))
+		else if (Idtf == C4AUL_Func ||
+		         Idtf == C4AUL_Private ||
+		         Idtf == C4AUL_Protected ||
+		         Idtf == C4AUL_Public ||
+		         Idtf == C4AUL_Global)
 		{
 			throw C4AulParseError(this, "unexpected end of function");
 		}
 		// get function by identifier: first check special functions
-		else if (SEqual(Idtf, C4AUL_If)) // if
+		else if (Idtf == C4AUL_If) // if
 		{
 			return Parse_If();
 		}
-		else if (SEqual(Idtf, C4AUL_Else)) // else
+		else if (Idtf == C4AUL_Else) // else
 		{
 			throw C4AulParseError(this, "misplaced 'else'");
 		}
-		else if (SEqual(Idtf, C4AUL_Do)) // while
+		else if (Idtf == C4AUL_Do) // while
 		{
 			stmt = Parse_DoWhile();
 		}
-		else if (SEqual(Idtf, C4AUL_While)) // while
+		else if (Idtf == C4AUL_While) // while
 		{
 			return Parse_While();
 		}
-		else if (SEqual(Idtf, C4AUL_For)) // for
+		else if (Idtf == C4AUL_For) // for
 		{
 			PushParsePos();
 			Shift();
@@ -1120,12 +1120,12 @@ std::unique_ptr<::aul::ast::Stmt> C4AulParse::Parse_Statement()
 			// must be followed by a bracket
 			Match(ATT_BOPEN);
 			// optional var
-			if (TokenType == ATT_IDTF && SEqual(Idtf, C4AUL_VarNamed))
+			if (TokenType == ATT_IDTF && Idtf == C4AUL_VarNamed)
 				Shift();
 			// variable and "in"
 			if (TokenType == ATT_IDTF
 			    && GetNextToken() == ATT_IDTF
-			    && SEqual(Idtf, C4AUL_In))
+			    && Idtf == C4AUL_In)
 			{
 				// reparse the stuff in the brackets like normal statements
 				PopParsePos();
@@ -1138,7 +1138,7 @@ std::unique_ptr<::aul::ast::Stmt> C4AulParse::Parse_Statement()
 				return Parse_For();
 			}
 		}
-		else if (SEqual(Idtf, C4AUL_Return)) // return
+		else if (Idtf == C4AUL_Return) // return
 		{
 			Shift();
 			if (TokenType == ATT_SCOLON)
@@ -1152,12 +1152,12 @@ std::unique_ptr<::aul::ast::Stmt> C4AulParse::Parse_Statement()
 				stmt = ::aul::ast::Return::New(NodeStart, Parse_Expression());
 			}
 		}
-		else if (SEqual(Idtf, C4AUL_Break)) // break
+		else if (Idtf == C4AUL_Break) // break
 		{
 			Shift();
 			stmt = ::aul::ast::Break::New(NodeStart);
 		}
-		else if (SEqual(Idtf, C4AUL_Continue)) // continue
+		else if (Idtf == C4AUL_Continue) // continue
 		{
 			Shift();
 			stmt = ::aul::ast::Continue::New(NodeStart);
@@ -1240,7 +1240,7 @@ std::unique_ptr<::aul::ast::ArrayLit> C4AulParse::Parse_Array()
 std::unique_ptr<::aul::ast::ProplistLit> C4AulParse::Parse_PropList()
 {
 	auto proplist = ::aul::ast::ProplistLit::New(TokenSPos);
-	if (TokenType == ATT_IDTF && SEqual(Idtf, C4AUL_New))
+	if (TokenType == ATT_IDTF && Idtf == C4AUL_New)
 	{
 		Shift();
 		proplist->values.emplace_back(Strings.P[P_Prototype].GetCStr(), Parse_Expression());
@@ -1279,7 +1279,7 @@ std::unique_ptr<::aul::ast::DoLoop> C4AulParse::Parse_DoWhile()
 	Shift();
 	loop->body = Parse_Statement();
 	// Execute condition
-	if (TokenType != ATT_IDTF || !SEqual(Idtf, C4AUL_While))
+	if (TokenType != ATT_IDTF || Idtf != C4AUL_While)
 		UnexpectedToken("'while'");
 	Shift();
 	Match(ATT_BOPEN);
@@ -1310,7 +1310,7 @@ std::unique_ptr<::aul::ast::If> C4AulParse::Parse_If()
 	Match(ATT_BCLOSE);
 	// parse controlled statement
 	stmt->iftrue = Parse_Statement();
-	if (TokenType == ATT_IDTF && SEqual(Idtf, C4AUL_Else))
+	if (TokenType == ATT_IDTF && Idtf == C4AUL_Else)
 	{
 		Shift();
 		// expect a command now
@@ -1324,7 +1324,7 @@ std::unique_ptr<::aul::ast::ForLoop> C4AulParse::Parse_For()
 	auto loop = ::aul::ast::ForLoop::New(TokenSPos);
 	Match(ATT_IDTF); Match(ATT_BOPEN);
 	// Initialization
-	if (TokenType == ATT_IDTF && SEqual(Idtf, C4AUL_VarNamed))
+	if (TokenType == ATT_IDTF && Idtf == C4AUL_VarNamed)
 	{
 		loop->init = Parse_Var();
 	}
@@ -1356,7 +1356,7 @@ std::unique_ptr<::aul::ast::RangeLoop> C4AulParse::Parse_ForEach()
 {
 	auto loop = ::aul::ast::RangeLoop::New(TokenSPos);
 	Match(ATT_IDTF); Match(ATT_BOPEN);
-	if (TokenType == ATT_IDTF && SEqual(Idtf, C4AUL_VarNamed))
+	if (TokenType == ATT_IDTF && Idtf == C4AUL_VarNamed)
 	{
 		loop->scoped_var = true;
 		Shift();
@@ -1365,7 +1365,7 @@ std::unique_ptr<::aul::ast::RangeLoop> C4AulParse::Parse_ForEach()
 	Check(ATT_IDTF, "variable name");
 	loop->var = Idtf;
 	Shift();
-	if (TokenType != ATT_IDTF || !SEqual(Idtf, C4AUL_In))
+	if (TokenType != ATT_IDTF || Idtf != C4AUL_In)
 		UnexpectedToken("'in'");
 	Shift();
 	// get expression for array
@@ -1389,22 +1389,22 @@ std::unique_ptr<::aul::ast::Expr> C4AulParse::Parse_Expression(int iParentPrio)
 		// with the names "true", "false", "nil" or "this" anymore. I don't
 		// consider this too much of a problem, because there is never a reason
 		// to do this and it makes my job a lot easier
-		if (SEqual(Idtf, C4AUL_True))
+		if (Idtf == C4AUL_True)
 		{
 			Shift();
 			expr = ::aul::ast::BoolLit::New(NodeStart, true);
 		}
-		else if (SEqual(Idtf, C4AUL_False))
+		else if (Idtf == C4AUL_False)
 		{
 			Shift();
 			expr = ::aul::ast::BoolLit::New(NodeStart, false);
 		}
-		else if (SEqual(Idtf, C4AUL_Nil))
+		else if (Idtf == C4AUL_Nil)
 		{
 			Shift();
 			expr = ::aul::ast::NilLit::New(NodeStart);
 		}
-		else if (SEqual(Idtf, C4AUL_this))
+		else if (Idtf == C4AUL_this)
 		{
 			Shift();
 			if (TokenType == ATT_BOPEN)
@@ -1418,11 +1418,11 @@ std::unique_ptr<::aul::ast::Expr> C4AulParse::Parse_Expression(int iParentPrio)
 		// XXX: Other things that people aren't allowed to do anymore: name their variables or functions any of:
 		// "if", "else", "for", "while", "do", "return", or "Par".
 		// We could allow variables with these names and disambiguate based on the syntax, but no.
-		else if (SEqual(Idtf, C4AUL_If) || SEqual(Idtf, C4AUL_Else) || SEqual(Idtf, C4AUL_For) || SEqual(Idtf, C4AUL_While) || SEqual(Idtf, C4AUL_Do) || SEqual(Idtf, C4AUL_Return))
+		else if (Idtf == C4AUL_If || Idtf == C4AUL_Else || Idtf == C4AUL_For || Idtf == C4AUL_While || Idtf == C4AUL_Do || Idtf == C4AUL_Return)
 		{
-			Error("reserved identifier not allowed in expressions: %s", Idtf);
+			Error("reserved identifier not allowed in expressions: %s", Idtf.c_str());
 		}
-		else if (SEqual(Idtf, C4AUL_Par))
+		else if (Idtf == C4AUL_Par)
 		{
 			Shift();
 			// "Par" is special in that it isn't a function and thus doesn't accept an arbitrary number of parameters
@@ -1430,7 +1430,7 @@ std::unique_ptr<::aul::ast::Expr> C4AulParse::Parse_Expression(int iParentPrio)
 			expr = ::aul::ast::ParExpr::New(NodeStart, Parse_Expression());
 			Match(ATT_BCLOSE);
 		}
-		else if (SEqual(Idtf, C4AUL_New))
+		else if (Idtf == C4AUL_New)
 		{
 			// Because people might call a variables or functions "new", we need to look ahead and guess whether it's a proplist constructor.
 			PushParsePos();
@@ -1447,7 +1447,7 @@ std::unique_ptr<::aul::ast::Expr> C4AulParse::Parse_Expression(int iParentPrio)
 				PopParsePos();
 			}
 		}
-		else if (SEqual(Idtf, C4AUL_Func))
+		else if (Idtf == C4AUL_Func)
 		{
 			PushParsePos();
 			Shift();
@@ -1643,15 +1643,15 @@ std::unique_ptr<::aul::ast::Expr> C4AulParse::Parse_Expression(int iParentPrio)
 std::unique_ptr<::aul::ast::VarDecl> C4AulParse::Parse_Var()
 {
 	auto decl = ::aul::ast::VarDecl::New(TokenSPos);
-	if (SEqual(Idtf, C4AUL_VarNamed))
+	if (Idtf == C4AUL_VarNamed)
 	{
 		decl->scope = ::aul::ast::VarDecl::Scope::Func;
 	}
-	else if (SEqual(Idtf, C4AUL_LocalNamed))
+	else if (Idtf == C4AUL_LocalNamed)
 	{
 		decl->scope = ::aul::ast::VarDecl::Scope::Object;
 	}
-	else if (SEqual(Idtf, C4AUL_GlobalNamed))
+	else if (Idtf == C4AUL_GlobalNamed)
 	{
 		decl->scope = ::aul::ast::VarDecl::Scope::Global;
 	}
@@ -1659,10 +1659,10 @@ std::unique_ptr<::aul::ast::VarDecl> C4AulParse::Parse_Var()
 	{
 		assert(0 && "C4AulParse::Parse_Var called with invalid parse state (current token should be scope of variable)");
 		// Uh this shouldn't happen, ever
-		Error("internal error: C4AulParse::Parse_Var called with invalid parse state (current token should be scope of variable, but is '%s')", Idtf);
+		Error("internal error: C4AulParse::Parse_Var called with invalid parse state (current token should be scope of variable, but is '%s')", Idtf.c_str());
 	}
 	Shift();
-	if (TokenType == ATT_IDTF && SEqual(Idtf, C4AUL_Const))
+	if (TokenType == ATT_IDTF && Idtf == C4AUL_Const)
 	{
 		decl->constant = true;
 		Shift();

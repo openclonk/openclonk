@@ -56,7 +56,7 @@ private:
 	C4AulScriptEngine *Engine;
 	const char *SPos; // current position in the script
 	const char *TokenSPos; // start of the current token in the script
-	char Idtf[C4AUL_MAX_Identifier + 1]; // current identifier (cut to C4AUL_MAX_Identifier characters)
+	std::string Idtf; // current identifier (cut to C4AUL_MAX_Identifier characters)
 	C4AulTokenType TokenType; // current token type
 	int32_t cInt; // current int constant
 	C4String * cStr; // current string constant
