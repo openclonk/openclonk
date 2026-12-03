@@ -799,7 +799,7 @@ bool C4ConsoleGUI::CreateConsoleWindow(C4AbstractApp *application)
 		  (wchar_t *)&lpMsgBuf, // really.
 		  0,
 		  nullptr);
-		Log(FormatString("Error creating dialog window: %s", StdStrBuf(lpMsgBuf).getData()).getData());
+		Log(FormatString("Error creating dialog window: %s", StdStrBuf(lpMsgBuf).getData()).c_str());
 		// Free the buffer.
 		LocalFree(lpMsgBuf);
 		return false;

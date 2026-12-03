@@ -722,7 +722,7 @@ bool C4Group::Open(const char *group_name, bool do_create)
 	{
 		if (!TruncatePath(&group_name_real[0]))
 		{
-			return Error(FormatString(R"(Open("%s"): File not found)", group_name_native.c_str()).getData());
+			return Error(FormatString(R"(Open("%s"): File not found)", group_name_native.c_str()).c_str());
 		}
 		group_name_real.resize(std::strlen(group_name_real.c_str()));
 	}
@@ -763,7 +763,7 @@ bool C4Group::OpenReal(const char *filename)
 		// Ignore
 		if (C4Group_TestIgnore(filename))
 		{
-			return Error(FormatString("OpenReal: filename '%s' ignored", filename).getData());
+			return Error(FormatString("OpenReal: filename '%s' ignored", filename).c_str());
 		}
 		// OpenReal: Simply set status and return
 		p->SourceType = P::ST_Unpacked;

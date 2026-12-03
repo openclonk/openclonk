@@ -221,15 +221,15 @@ namespace
 
 			if(texunit.HasTexture())
 			{
-				textureUnitDeclCode.Append(FormatString("uniform sampler2D oc_Texture%u;\n", texIndex).getData());
-				params.AddParameter(FormatString("oc_Texture%u", texIndex).getData(), StdMeshMaterialShaderParameter::INT).GetInt() = texIndex;
+				textureUnitDeclCode.Append(FormatString("uniform sampler2D oc_Texture%u;\n", texIndex).c_str());
+				params.AddParameter(FormatString("oc_Texture%u", texIndex).c_str(), StdMeshMaterialShaderParameter::INT).GetInt() = texIndex;
 
 				// If the texture unit has texture coordinate transformations,
 				// add a corresponding texture matrix uniform.
 				if(texunit.HasTexCoordAnimation())
 				{
-					textureUnitDeclCode.Append(FormatString("uniform mat4 oc_TextureMatrix%u;\n", texIndex).getData());
-					params.AddParameter(FormatString("oc_TextureMatrix%u", texIndex).getData(), StdMeshMaterialShaderParameter::AUTO_TEXTURE_MATRIX).GetInt() = texIndex;
+					textureUnitDeclCode.Append(FormatString("uniform mat4 oc_TextureMatrix%u;\n", texIndex).c_str());
+					params.AddParameter(FormatString("oc_TextureMatrix%u", texIndex).c_str(), StdMeshMaterialShaderParameter::AUTO_TEXTURE_MATRIX).GetInt() = texIndex;
 				}
 
 				++texIndex;

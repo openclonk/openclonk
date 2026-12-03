@@ -222,7 +222,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 #if 0 // debug code to reroute updating via batch file
 		CStdFile f; - reroute via vi
 		f.Create(Config.AtTempUpdatePath("update.bat"));
-		f.WriteString(FormatString("%s %s\npause\n", strUpdateProgEx.getData(), strUpdateArgs.getData()).getData());
+		f.WriteString(FormatString("%s %s\npause\n", strUpdateProgEx.getData(), strUpdateArgs.getData()).c_str());
 		f.Close();
 		strUpdateProgEx.Copy(Config.AtTempUpdatePath("update.bat"));
 		strUpdateArgs.Copy(strUpdateProgEx);

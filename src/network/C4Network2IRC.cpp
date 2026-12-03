@@ -246,7 +246,7 @@ bool C4Network2IRCClient::OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO:
 	if (!Password.isNull())
 		Send("PASS", Password.getData());
 	Send("NICK", Nick.getData());
-	Send("USER", FormatString("clonk x x :%s", RealName.getLength() ? RealName.getData() : " ").getData());
+	Send("USER", FormatString("clonk x x :%s", RealName.getLength() ? RealName.getData() : " ").c_str());
 	// Okay
 	return true;
 }
@@ -255,7 +255,7 @@ void C4Network2IRCClient::OnDisconn(const C4NetIO::addr_t &AddrPeer, C4NetIO *pN
 {
 	fConnected = false;
 	// Show a message with the reason
-	PushMessage(MSG_Status, "", Nick.getData(), FormatString(LoadResStr("IDS_MSG_DISCONNECTEDFROMSERVER"), szReason).getData());
+	PushMessage(MSG_Status, "", Nick.getData(), FormatString(LoadResStr("IDS_MSG_DISCONNECTEDFROMSERVER"), szReason).c_str());
 }
 
 void C4Network2IRCClient::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
@@ -377,7 +377,7 @@ bool C4Network2IRCClient::Send(const char *szCommand, const char *szParameters)
 
 bool C4Network2IRCClient::Quit(const char *szReason)
 {
-	if (!Send("QUIT", FormatString(":%s", szReason).getData()))
+	if (!Send("QUIT", FormatString(":%s", szReason).c_str()))
 		return false;
 	// Must be last message
 	return Close();
@@ -405,7 +405,7 @@ bool C4Network2IRCClient::Part(const char *szChannel)
 
 bool C4Network2IRCClient::Message(const char *szTarget, const char *szText)
 {
-	if (!Send("PRIVMSG", FormatString("%s :%s", szTarget, szText).getData()))
+	if (!Send("PRIVMSG", FormatString("%s :%s", szTarget, szText).c_str()))
 		return false;
 	PushMessage(MSG_Message, Nick.getData(), szTarget, szText);
 	return true;
@@ -413,7 +413,7 @@ bool C4Network2IRCClient::Message(const char *szTarget, const char *szText)
 
 bool C4Network2IRCClient::Notice(const char *szTarget, const char *szText)
 {
-	if (!Send("NOTICE", FormatString("%s :%s", szTarget, szText).getData()))
+	if (!Send("NOTICE", FormatString("%s :%s", szTarget, szText).c_str()))
 		return false;
 	PushMessage(MSG_Notice, Nick.getData(), szTarget, szText);
 	return true;
@@ -421,7 +421,7 @@ bool C4Network2IRCClient::Notice(const char *szTarget, const char *szText)
 
 bool C4Network2IRCClient::Action(const char *szTarget, const char *szText)
 {
-	if (!Send("PRIVMSG", FormatString("%s :\1ACTION %s\1", szTarget, szText).getData()))
+	if (!Send("PRIVMSG", FormatString("%s :\1ACTION %s\1", szTarget, szText).c_str()))
 		return false;
 	PushMessage(MSG_Action, Nick.getData(), szTarget, szText);
 	return true;
@@ -434,7 +434,7 @@ bool C4Network2IRCClient::ChangeNick(const char *szNewNick)
 
 bool C4Network2IRCClient::RegisterNick(const char *szPassword, const char *szMail)
 {
-	return Send("PRIVMSG", FormatString("NickServ :REGISTER %s %s", szPassword, szMail).getData());
+	return Send("PRIVMSG", FormatString("NickServ :REGISTER %s %s", szPassword, szMail).c_str());
 }
 
 void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand, const char *szParameters)
@@ -472,9 +472,9 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 		pChan->OnJoin(SenderNick.getData());
 		// Myself?
 		if (SenderNick == Nick)
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_YOUHAVEJOINEDCHANNEL"), Channel.getData()).getData());
+			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_YOUHAVEJOINEDCHANNEL"), Channel.getData()).c_str());
 		else
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_HASJOINEDTHECHANNEL"), SenderNick.getData()).getData());
+			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_HASJOINEDTHECHANNEL"), SenderNick.getData()).c_str());
 	}
 	// Channel part?
 	if (SEqualNoCase(szCommand, "PART"))
@@ -490,10 +490,10 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 		if (SenderNick == Nick)
 		{
 			DeleteChannel(pChan);
-			PushMessage(MSG_Status, szSender, Nick.getData(), FormatString(LoadResStr("IDS_MSG_YOUHAVELEFTCHANNEL"), Channel.getData(), Comment.getData()).getData());
+			PushMessage(MSG_Status, szSender, Nick.getData(), FormatString(LoadResStr("IDS_MSG_YOUHAVELEFTCHANNEL"), Channel.getData(), Comment.getData()).c_str());
 		}
 		else
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_HASLEFTTHECHANNEL"), SenderNick.getData(), Comment.getData()).getData());
+			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_HASLEFTTHECHANNEL"), SenderNick.getData(), Comment.getData()).c_str());
 	}
 	// Kick?
 	if (SEqualNoCase(szCommand, "KICK"))
@@ -511,10 +511,10 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 		if (Kicked == Nick)
 		{
 			DeleteChannel(pChan);
-			PushMessage(MSG_Status, szSender, Nick.getData(), FormatString(LoadResStr("IDS_MSG_YOUWEREKICKEDFROMCHANNEL"), Channel.getData(), Comment.getData()).getData());
+			PushMessage(MSG_Status, szSender, Nick.getData(), FormatString(LoadResStr("IDS_MSG_YOUWEREKICKEDFROMCHANNEL"), Channel.getData(), Comment.getData()).c_str());
 		}
 		else
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_WASKICKEDFROMTHECHANNEL"), Kicked.getData(), Comment.getData()).getData());
+			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_WASKICKEDFROMTHECHANNEL"), Kicked.getData(), Comment.getData()).c_str());
 	}
 	// Quit?
 	if (SEqualNoCase(szCommand, "QUIT"))
@@ -540,7 +540,7 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 		// Set topic
 		AddChannel(Channel.getData())->OnTopic(Topic.getData());
 		// Message
-		PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_CHANGESTHETOPICTO"), SenderNick.getData(), Topic.getData()).getData());
+		PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_CHANGESTHETOPICTO"), SenderNick.getData(), Topic.getData()).c_str());
 	}
 	// Mode?
 	if (SEqualNoCase(szCommand, "MODE"))
@@ -555,7 +555,7 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 			// Ask for names, because user prefixes might be out of sync
 			Send("NAMES", Channel.getData());
 		// Show Message
-		PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_SETSMODE"), SenderNick.getData(), Flags.getData(), What.getData()).getData());
+		PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_SETSMODE"), SenderNick.getData(), Flags.getData(), What.getData()).c_str());
 	}
 	// Error?
 	if (SEqualNoCase(szCommand, "ERROR"))
@@ -620,7 +620,7 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 		AddChannel(Channel.getData())->OnTopic(Topic.getData());
 		// Log
 		if (Topic.getLength())
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_TOPICIN"), Channel.getData(), Topic.getData()).getData());
+			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_TOPICIN"), Channel.getData(), Topic.getData()).c_str());
 	}
 	break;
 
@@ -735,14 +735,14 @@ void C4Network2IRCClient::OnMessage(bool fNotice, const char *szSender, const ch
 				Send("NOTICE", FormatString("%s :%cFINGER %s%c",
 				                            Sender.getData(), X_DELIM,
 				                            Answer.getData(),
-				                            X_DELIM).getData());
+				                            X_DELIM).c_str());
 			}
 			if (SEqualNoCase(Tag.getData(), "VERSION") && !fNotice)
 				Send("NOTICE", FormatString("%s :%cVERSION " C4ENGINECAPTION ":" C4VERSION ":" C4_OS "%c",
-				                            Sender.getData(), X_DELIM, X_DELIM).getData());
+				                            Sender.getData(), X_DELIM, X_DELIM).c_str());
 			if (SEqualNoCase(Tag.getData(), "PING") && !fNotice)
 				Send("NOTICE", FormatString("%s :%cPING %s%c",
-				                            Sender.getData(), X_DELIM, szData, X_DELIM).getData());
+				                            Sender.getData(), X_DELIM, szData, X_DELIM).c_str());
 			// Get next message
 			pMsg = pEnd;
 			if (*pMsg == X_DELIM) pMsg++;

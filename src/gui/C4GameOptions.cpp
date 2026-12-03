@@ -77,7 +77,7 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 	SetBounds(C4Rect(0, 0, pForDlg->GetItemWidth(), (!fTabular) * (iCaptHeight + iVerticalMargin*2) + iVerticalMargin*2 + iSelComboHgt));
 	C4GUI::ComponentAligner ca(GetContainedClientRect(), iHorizontalMargin, iVerticalMargin);
 	// create subcomponents
-	AddElement(pCaption = new C4GUI::Label(FormatString("%s:", szCaption).getData(), fTabular ? ca.GetFromLeft(iCaptWidth, iCaptHeight) : ca.GetFromTop(iCaptHeight), ALeft, dwFontClr, &rUseFont, false, false));
+	AddElement(pCaption = new C4GUI::Label(FormatString("%s:", szCaption).c_str(), fTabular ? ca.GetFromLeft(iCaptWidth, iCaptHeight) : ca.GetFromTop(iCaptHeight), ALeft, dwFontClr, &rUseFont, false, false));
 	ca.ExpandLeft(-iComboMargin);
 	AddElement(pPrimarySubcomponent = pDropdownList = new C4GUI::ComboBox(ca.GetAll()));
 	pDropdownList->SetReadOnly(fReadOnly);
@@ -145,7 +145,7 @@ void C4GameOptionsList::OptionScenarioParameter::Update()
 	if (option)
 		pDropdownList->SetText(option->Name.getData());
 	else
-		pDropdownList->SetText(FormatString("%d", (int)val).getData());
+		pDropdownList->SetText(FormatString("%d", (int)val).c_str());
 	LastValueValid = true;
 	LastValue = val;
 }
@@ -209,7 +209,7 @@ C4GameOptionsList::OptionControlRate::OptionControlRate(class C4GameOptionsList 
 void C4GameOptionsList::OptionControlRate::DoDropdownFill(C4GUI::ComboBox_FillCB *pFiller)
 {
 	for (int i = 1; i < std::min(C4MaxControlRate, 10); ++i)
-		pFiller->AddEntry(FormatString("%d", i).getData(), i);
+		pFiller->AddEntry(FormatString("%d", i).c_str(), i);
 }
 
 void C4GameOptionsList::OptionControlRate::DoDropdownSelChange(int32_t idNewSelection)
@@ -223,7 +223,7 @@ void C4GameOptionsList::OptionControlRate::DoDropdownSelChange(int32_t idNewSele
 void C4GameOptionsList::OptionControlRate::Update()
 {
 	if (atoi(pDropdownList->GetText().getData()) == ::Control.ControlRate) return;
-	pDropdownList->SetText(FormatString("%d", ::Control.ControlRate).getData());
+	pDropdownList->SetText(FormatString("%d", ::Control.ControlRate).c_str());
 }
 
 

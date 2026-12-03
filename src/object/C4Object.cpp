@@ -412,7 +412,7 @@ bool C4Object::ExecLife()
 				if (Info->Age != iNewAge && Info->Age)
 				{
 					// message
-					GameMsgObject(FormatString(LoadResStr("IDS_OBJ_BIRTHDAY"),GetName (), Info->TotalPlayingTime / 3600 / 5).getData(),this);
+					GameMsgObject(FormatString(LoadResStr("IDS_OBJ_BIRTHDAY"),GetName (), Info->TotalPlayingTime / 3600 / 5).c_str(),this);
 					StartSoundEffect("UI::Trumpet",false,100,this);
 				}
 

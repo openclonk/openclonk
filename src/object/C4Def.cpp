@@ -163,7 +163,7 @@ bool C4Def::LoadDefCore(C4Group &hGroup)
 bool C4Def::Save(C4Group &hGroup)
 {
 	StdStrBuf Out;
-	if (! Decompile(&Out, FormatString("%s::DefCore.txt", id.ToString()).getData()) )
+	if (! Decompile(&Out, FormatString("%s::DefCore.txt", id.ToString()).c_str()) )
 		return false;
 	return hGroup.Add(C4CFN_DefCore,Out,false,true);
 }

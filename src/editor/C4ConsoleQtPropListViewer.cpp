@@ -1186,7 +1186,7 @@ QStandardItemModel *C4PropertyDelegateEnum::CreateOptionModel() const
 		if (sorted)
 		{
 			// Reverse priority and make positive, so we can sort by descending priority but ascending name
-			new_item->setData(QString(FormatString("%09d%s", (int)(10000000-opt.priority), opt.name->GetCStr()).getData()), C4DeepQComboBox::PriorityNameSortRole);
+			new_item->setData(QString(FormatString("%09d%s", (int)(10000000-opt.priority), opt.name->GetCStr()).c_str()), C4DeepQComboBox::PriorityNameSortRole);
 		}
 		new_item->setData(QVariant(idx), C4DeepQComboBox::OptionIndexRole);
 		C4Object *item_obj_data = opt.value.getObj();
@@ -1490,7 +1490,7 @@ void C4PropertyDelegateEnum::SetOptionValue(const C4PropertyPath &use_path, cons
 	const C4PropListStatic *ignore_base_props_static = ignore_base_props ? ignore_base_props->IsStatic() : nullptr;
 	if (option.value_function.GetType() == C4V_Function)
 	{
-		use_path.SetProperty(FormatString("Call(%s, %s, %s)", option.value_function.GetDataString().getData(), use_path.GetRoot(), option_value.GetDataString(20, ignore_base_props_static).getData()).getData());
+		use_path.SetProperty(FormatString("Call(%s, %s, %s)", option.value_function.GetDataString().getData(), use_path.GetRoot(), option_value.GetDataString(20, ignore_base_props_static).getData()).c_str());
 	}
 	else
 	{
@@ -1719,7 +1719,7 @@ void C4PropertyDelegateDef::AddDefinitions(C4ConsoleQtDefinitionListModel *def_l
 		if (def) AddConstOption(name.Get(), C4Value(def), group);
 		if (def_list_model->rowCount(index))
 		{
-			AddDefinitions(def_list_model, index, group ? ::Strings.RegString(FormatString("%s/%s", group->GetCStr(), name->GetCStr()).getData()) : name.Get());
+			AddDefinitions(def_list_model, index, group ? ::Strings.RegString(FormatString("%s/%s", group->GetCStr(), name->GetCStr()).c_str()) : name.Get());
 		}
 	}
 }
@@ -3154,7 +3154,7 @@ int32_t C4ConsoleQtPropListModel::UpdateValueArray(C4ValueArray *target_array, i
 		Property &prop = properties.props[i];
 		prop.property_path = C4PropertyPath(target_path, i);
 		prop.parent_value = target_value;
-		prop.display_name = ::Strings.RegString(FormatString("%d", (int)i).getData());
+		prop.display_name = ::Strings.RegString(FormatString("%d", (int)i).c_str());
 		prop.help_text = nullptr;
 		prop.key = nullptr;
 		prop.priority = 0;
@@ -3175,14 +3175,14 @@ void C4ConsoleQtPropListModel::DoOnUpdateCall(const C4PropertyPath &updated_path
 	const char *update_callback = delegate->GetUpdateCallback();
 	if (update_callback)
 	{
-		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).getData(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).c_str(), 0, false));
 	}
 	// Do general object property update control
 	C4PropList *base_proplist = this->base_proplist.getPropList();
 	C4Value q;
 	if (base_proplist && base_proplist->GetProperty(P_EditorPropertyChanged, &q))
 	{
-		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).getData(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
 	}
 }
 
@@ -3446,7 +3446,7 @@ void C4ConsoleQtPropListModel::AddArrayElement()
 		info_proplist->GetProperty(P_DefaultValue, &new_val);
 		info_proplist_static = info_proplist->IsStatic();
 	}
-	target_path.DoCall(FormatString("PushBack(%%s, %s)", new_val.GetDataString(10, info_proplist_static).getData()).getData());
+	target_path.DoCall(FormatString("PushBack(%%s, %s)", new_val.GetDataString(10, info_proplist_static).getData()).c_str());
 }
 
 void C4ConsoleQtPropListModel::RemoveArrayElement()
@@ -3459,7 +3459,7 @@ void C4ConsoleQtPropListModel::RemoveArrayElement()
 				script.AppendFormat(",%d", idx.row());
 			else
 				script.AppendFormat("%d", idx.row());
-	if (script.getLength()) target_path.DoCall(FormatString("RemoveArrayIndices(%%s, [%s])", script.getData()).getData());
+	if (script.getLength()) target_path.DoCall(FormatString("RemoveArrayIndices(%%s, [%s])", script.getData()).c_str());
 }
 
 bool C4ConsoleQtPropListModel::IsTargetReadonly() const

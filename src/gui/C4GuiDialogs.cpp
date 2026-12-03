@@ -89,11 +89,11 @@ namespace C4GUI
 		this->pSourceDef = pSrcDef;
 		this->idSourceDef = pSrcDef->id;
 		// query values
-		dwBackClr     = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BackClr"     ).getData()).getInt();
-		iBorderTop    = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderTop"   ).getData()).getInt();
-		iBorderLeft   = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderLeft"  ).getData()).getInt();
-		iBorderRight  = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderRight" ).getData()).getInt();
-		iBorderBottom = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderBottom").getData()).getInt();
+		dwBackClr     = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BackClr"     ).c_str()).getInt();
+		iBorderTop    = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderTop"   ).c_str()).getInt();
+		iBorderLeft   = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderLeft"  ).c_str()).getInt();
+		iBorderRight  = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderRight" ).c_str()).getInt();
+		iBorderBottom = pSrcDef->Call(FormatString(PSF_FrameDecoration, "BorderBottom").c_str()).getInt();
 		// get gfx
 		SetFacetByAction(pSrcDef, fctTop        , "Top"        );
 		SetFacetByAction(pSrcDef, fctTopRight   , "TopRight"   );
@@ -188,7 +188,7 @@ namespace C4GUI
 		{
 			// update pos
 			if (szID && *szID)
-				RestoreWindowPosition(hWindow, FormatString("ConsoleGUI_%s", szID).getData(), Config.GetSubkeyPath("Console"), false);
+				RestoreWindowPosition(hWindow, FormatString("ConsoleGUI_%s", szID).c_str(), Config.GetSubkeyPath("Console"), false);
 			// and show
 			::ShowWindow(hWindow, SW_SHOW);
 		}
@@ -203,7 +203,7 @@ namespace C4GUI
 		{
 			// update pos
 			if (szID && *szID)
-				RestorePosition(FormatString("ConsoleGUI_%s", szID).getData(), Config.GetSubkeyPath("Console"), false);
+				RestorePosition(FormatString("ConsoleGUI_%s", szID).c_str(), Config.GetSubkeyPath("Console"), false);
 			else
 				SetSize(rcBounds.Wdt, rcBounds.Hgt);
 		}

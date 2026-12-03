@@ -526,9 +526,9 @@ C4AulTokenType C4AulParse::GetNextToken()
 	{
 		// show appropriate error message
 		if (C >= '!' && C <= '~')
-			throw C4AulParseError(this, FormatString("unexpected character '%c' found", C).getData());
+			throw C4AulParseError(this, FormatString("unexpected character '%c' found", C).c_str());
 		else
-			throw C4AulParseError(this, FormatString(R"(unexpected character \x%x found)", (int)(unsigned char) C).getData());
+			throw C4AulParseError(this, FormatString(R"(unexpected character \x%x found)", (int)(unsigned char) C).c_str());
 	}
 }
 
@@ -773,7 +773,7 @@ void C4AulParse::Match(C4AulTokenType RefTokenType, const char * Expected)
 }
 void C4AulParse::UnexpectedToken(const char * Expected)
 {
-	throw C4AulParseError(this, FormatString("%s expected, but found %s", Expected, GetTokenName(TokenType)).getData());
+	throw C4AulParseError(this, FormatString("%s expected, but found %s", Expected, GetTokenName(TokenType)).c_str());
 }
 
 void C4AulParse::Parse_WarningPragma()
@@ -802,7 +802,7 @@ void C4AulParse::Parse_WarningPragma()
 	}
 	else
 	{
-		throw C4AulParseError(this, FormatString("'" C4Aul_Warning_enable "' or '" C4Aul_Warning_disable "' expected, but found '%s'", std::string(start, cursor).c_str()).getData());
+		throw C4AulParseError(this, FormatString("'" C4Aul_Warning_enable "' or '" C4Aul_Warning_disable "' expected, but found '%s'", std::string(start, cursor).c_str()).c_str());
 	}
 
 	if (!pOrgScript) // may be null for DirectExec. We cannot do anything here then.

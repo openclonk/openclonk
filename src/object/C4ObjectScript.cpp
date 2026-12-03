@@ -103,7 +103,7 @@ static void FnDeathAnnounce(C4Object *Obj)
 	else
 	{
 		StdStrBuf idDeathMsg = FormatString("IDS_OBJ_DEATH%d", 1 + UnsyncedRandom(MaxDeathMsg));
-		GameMsgObject(FormatString(LoadResStr(idDeathMsg.getData()), Obj->GetName()).getData(), Obj);
+		GameMsgObject(FormatString(LoadResStr(idDeathMsg.getData()), Obj->GetName()).c_str(), Obj);
 	}
 }
 
@@ -832,7 +832,7 @@ static Nillable<long> FnGetVertex(C4Object *Obj, long iIndex, long iValueToGet)
 	case VTX_Friction:
 		return Obj->Shape.VtxFriction[iIndex];
 	default:
-		DebugLog(FormatString("GetVertex: Unknown vertex attribute: %ld", iValueToGet).getData());
+		DebugLog(FormatString("GetVertex: Unknown vertex attribute: %ld", iValueToGet).c_str());
 		return C4Void();
 	}
 	// Impossible mayhem!
@@ -1310,7 +1310,7 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		if (!XPar.CheckConversion(C4V_Object))
 			throw C4AulExecError(FormatString(R"(call to "%s" parameter %d: got "%s", but expected "%s"!)",
 			                                      "AddMenuItem", 8, XPar.GetTypeName(), GetC4VName(C4V_Object)
-			                                     ).getData());
+			                                     ).c_str());
 		pGfxObj = XPar.getObj();
 	}
 	break;

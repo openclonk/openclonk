@@ -401,7 +401,7 @@ bool C4Playback::Open(C4Group &rGrp)
 		if (fLoadSequential)
 		{
 			if (!rGrp.FindEntry(C4CFN_CtrlRec)) return false;
-			if (!playbackFile.Open(FormatString("%s%c%s", rGrp.GetFullName().getData(), (char) DirectorySeparator, (const char *) C4CFN_CtrlRec).getData())) return false;
+			if (!playbackFile.Open(FormatString("%s%c%s", rGrp.GetFullName().getData(), (char) DirectorySeparator, (const char *) C4CFN_CtrlRec).c_str())) return false;
 			// forcing first chunk to be read; will call ReadBinary
 			currChunk = chunks.end();
 			if (!NextSequentialChunk())
@@ -479,7 +479,7 @@ bool C4Playback::Open(C4Group &rGrp)
 		{
 			if (!DbgRecFile.Create(Config.General.DebugRecExternalFile))
 			{
-				LogFatal(FormatString(R"(DbgRec: Creation of external file "%s" failed!)", Config.General.DebugRecExternalFile).getData());
+				LogFatal(FormatString(R"(DbgRec: Creation of external file "%s" failed!)", Config.General.DebugRecExternalFile).c_str());
 				return false;
 			}
 			else LogF(R"(DbgRec: Writing to "%s"...)", Config.General.DebugRecExternalFile);
@@ -488,7 +488,7 @@ bool C4Playback::Open(C4Group &rGrp)
 		{
 			if (!DbgRecFile.Open(Config.General.DebugRecExternalFile))
 			{
-				LogFatal(FormatString(R"(DbgRec: Opening of external file "%s" failed!)", Config.General.DebugRecExternalFile).getData());
+				LogFatal(FormatString(R"(DbgRec: Opening of external file "%s" failed!)", Config.General.DebugRecExternalFile).c_str());
 				return false;
 			}
 			else LogF(R"(DbgRec: Checking against "%s"...)", Config.General.DebugRecExternalFile);
@@ -761,7 +761,7 @@ void C4Playback::Strip()
 				case CID_EMDrawTool:
 				case CID_ReInitScenario:
 				case CID_EditGraph:
-					if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pPkt, FormatString("Frame %d", i->Frame).getData())).getData());
+					if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pPkt, FormatString("Frame %d", i->Frame).c_str())).getData());
 					break;
 					// Strip sync check
 				case CID_SyncCheck:
@@ -796,7 +796,7 @@ void C4Playback::Strip()
 			case CID_EMDrawTool:
 			case CID_ReInitScenario:
 			case CID_EditGraph:
-				if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*i->pPkt, FormatString("Frame %d", i->Frame).getData())).getData());
+				if (fCheckCheat) Log(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*i->pPkt, FormatString("Frame %d", i->Frame).c_str())).getData());
 				break;
 				// Strip some stuff
 			case CID_SyncCheck:
@@ -1051,7 +1051,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 			// unpack directly from head
 			if (currChunk->Type != eType)
 			{
-				DebugRecError(FormatString("Playback type %x, this type %x", currChunk->Type, eType).getData());
+				DebugRecError(FormatString("Playback type %x, this type %x", currChunk->Type, eType).c_str());
 				return;
 			}
 			if (currChunk->pDbg)
@@ -1070,12 +1070,12 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 	// replay packet is unpacked to PktInReplay now; check it
 	if (PktInReplay.getType() != eType)
 	{
-		DebugRecError(FormatString("Type %s != %s", GetRecordChunkTypeName(PktInReplay.getType()), GetRecordChunkTypeName(eType)).getData());
+		DebugRecError(FormatString("Type %s != %s", GetRecordChunkTypeName(PktInReplay.getType()), GetRecordChunkTypeName(eType)).c_str());
 		return;
 	}
 	if (PktInReplay.getSize() != unsigned(iSize))
 	{
-		DebugRecError(FormatString("Size %d != %d", (int) PktInReplay.getSize(), (int) iSize).getData());
+		DebugRecError(FormatString("Size %d != %d", (int) PktInReplay.getSize(), (int) iSize).c_str());
 	}
 	// check packet data
 	if (memcmp(PktInReplay.getData(), pData, iSize))

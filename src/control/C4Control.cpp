@@ -159,7 +159,7 @@ void C4ControlSet::Execute() const
 		if (::Control.isCtrlHost() && !::Control.isReplay() && ::Control.isNetwork())
 			Config.Network.ControlRate = ::Control.ControlRate;
 		// always show msg
-		::GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),::Control.ControlRate,Game.FrameCounter).getData());
+		::GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),::Control.ControlRate,Game.FrameCounter).c_str());
 		break;
 
 	case C4CVT_DisableDebug: // force debug mode disabled
@@ -328,10 +328,10 @@ void C4ControlMsgBoardCmd::Execute() const
 	StdCopyStrBuf script(cmd->Script);
 
 	// interpolate parameters as required
-	script.Replace("%player%", FormatString("%d", player).getData());
+	script.Replace("%player%", FormatString("%d", player).c_str());
 	if (parameter)
 	{
-		script.Replace("%d", FormatString("%d", std::atoi(parameter.getData())).getData());
+		script.Replace("%d", FormatString("%d", std::atoi(parameter.getData())).c_str());
 		StdCopyStrBuf escaped_param(parameter);
 		escaped_param.EscapeString();
 		script.Replace("%s", escaped_param.getData());
@@ -794,8 +794,8 @@ void C4ControlSyncCheck::Execute() const
 			{ const char *szTemp = szThis; szThis = szOther; szOther = szTemp; }
 		// Message
 		LogFatal("Network: Synchronization loss!");
-		LogFatal(FormatString("Network: %s Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", szThis, Frame,ControlTick,RandomCount,AllCrewPosX,PXSCount,MassMoverIndex,ObjectCount,ObjectEnumerationIndex, SectShapeSum).getData());
-		LogFatal(FormatString("Network: %s Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", szOther, SyncCheck.Frame,SyncCheck.ControlTick,SyncCheck.RandomCount,SyncCheck.AllCrewPosX,SyncCheck.PXSCount,SyncCheck.MassMoverIndex,SyncCheck.ObjectCount,SyncCheck.ObjectEnumerationIndex, SyncCheck.SectShapeSum).getData());
+		LogFatal(FormatString("Network: %s Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", szThis, Frame,ControlTick,RandomCount,AllCrewPosX,PXSCount,MassMoverIndex,ObjectCount,ObjectEnumerationIndex, SectShapeSum).c_str());
+		LogFatal(FormatString("Network: %s Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", szOther, SyncCheck.Frame,SyncCheck.ControlTick,SyncCheck.RandomCount,SyncCheck.AllCrewPosX,SyncCheck.PXSCount,SyncCheck.MassMoverIndex,SyncCheck.ObjectCount,SyncCheck.ObjectEnumerationIndex, SyncCheck.SectShapeSum).c_str());
 		StartSoundEffect("UI::SyncError");
 #ifdef _DEBUG
 		// Debug safe
@@ -1341,7 +1341,7 @@ void C4ControlEMMoveObject::Execute() const
 			if (Game.ObjectCount(iddef) >= placement_limit)
 			{
 				// Too many objects
-				::Console.Message(FormatString(LoadResStr("IDS_CNS_CREATORTOOMANYINSTANCES"), int(placement_limit)).getData());
+				::Console.Message(FormatString(LoadResStr("IDS_CNS_CREATORTOOMANYINSTANCES"), int(placement_limit)).c_str());
 				return;
 			}
 		}
@@ -1545,7 +1545,7 @@ void C4ControlMessage::Execute() const
 			for (int cnt = 0; (pLocalPlr = ::Players.GetLocalByIndex(cnt)); cnt++)
 				if (!Hostile(pLocalPlr->Number, iPlayer))
 					break;
-			if (pLocalPlr) Log(FormatString("<c %x>{%s} %s</c>", pPlr->ColorDw, pPlr->GetName(), szMessage).getData());
+			if (pLocalPlr) Log(FormatString("<c %x>{%s} %s</c>", pPlr->ColorDw, pPlr->GetName(), szMessage).c_str());
 		}
 		else if (pLobby)
 		{
@@ -1554,7 +1554,7 @@ void C4ControlMessage::Execute() const
 			// OK - permit message
 			C4Client *pClient = Game.Clients.getClientByID(iByClient);
 			pLobby->OnMessage(Game.Clients.getClientByID(iByClient),
-			                  FormatString("{%s} %s", pClient ? pClient->getNick() : "???", szMessage).getData());
+			                  FormatString("{%s} %s", pClient ? pClient->getNick() : "???", szMessage).c_str());
 		}
 	}
 	break;
@@ -1569,7 +1569,7 @@ void C4ControlMessage::Execute() const
 				break;
 		if (pLocalPlr)
 		{
-			Log(FormatString("<c %x>[%s] %s</c>", pPlr->ColorDw, pPlr->GetName(), szMessage).getData());
+			Log(FormatString("<c %x>[%s] %s</c>", pPlr->ColorDw, pPlr->GetName(), szMessage).c_str());
 		}
 	}
 	break;
@@ -1858,7 +1858,7 @@ void C4ControlVoteEnd::Execute() const
 		{
 			// otherwise, we have been kicked by the host.
 			// Do a regular disconnect and display reason in game over dialog, so the client knows what has happened!
-			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, FormatString(LoadResStr("IDS_ERR_YOUHAVEBEENREMOVEDBYVOTIN"), sMsg.getData()).getData());
+			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, FormatString(LoadResStr("IDS_ERR_YOUHAVEBEENREMOVEDBYVOTIN"), sMsg.getData()).c_str());
 			::Network.Clear();
 			// Game over immediately, so poor player won't continue game alone
 			Game.DoGameOver();

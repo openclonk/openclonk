@@ -462,7 +462,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	}
 	if (!ctx)
 	{
-		return pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).getData());
+		return pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());
 	}
 	// No luck at all?
 	if (!Select(true)) return false;
@@ -474,7 +474,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 bool CStdGLCtx::Select(bool verbose)
 {
 	if (!SDL_GL_MakeCurrent(pWindow->window, static_cast<SDL_GLContext>(ctx)))
-		return pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).getData());
+		return pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).c_str());
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
 	// however, the wrong size might have been assumed

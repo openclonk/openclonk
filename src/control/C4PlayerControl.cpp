@@ -171,7 +171,7 @@ void C4PlayerControlDefs::FinalInit()
 		const char *szIdtf  = (*i).GetIdentifier();
 		if (szIdtf && *szIdtf && !SEqual(szIdtf, "None"))
 		{
-			::ScriptEngine.RegisterGlobalConstant(FormatString("CON_%s", szIdtf).getData(), C4VInt(i-Defs.begin()));
+			::ScriptEngine.RegisterGlobalConstant(FormatString("CON_%s", szIdtf).c_str(), C4VInt(i-Defs.begin()));
 		}
 	}
 }
@@ -269,7 +269,7 @@ bool C4PlayerControlAssignment::ResolveRefs(C4PlayerControlAssignmentSet *pParen
 	static int32_t recursion_check = 0;
 	if (recursion_check > 10)
 	{
-		LogFatal(FormatString("Maximum recursion limit reached while resolving player control assignments of set %s in assignment for key %s. This is probably due to a circular control chain.", pParentSet->GetName(), GetControlName()).getData());
+		LogFatal(FormatString("Maximum recursion limit reached while resolving player control assignments of set %s in assignment for key %s. This is probably due to a circular control chain.", pParentSet->GetName(), GetControlName()).c_str());
 		return false;
 	}
 	++recursion_check;
@@ -1387,7 +1387,7 @@ void C4PlayerControl::RegisterKeyset(int32_t iPlr, C4PlayerControlAssignmentSet 
 void C4PlayerControl::AddKeyBinding(const C4KeyCodeEx &key, bool fHoldKey, int32_t idx)
 {
 	KeyBindings.push_back(new C4KeyBinding(
-	                        key, FormatString("PlrKey%02d", idx).getData(), KEYSCOPE_Control,
+	                        key, FormatString("PlrKey%02d", idx).c_str(), KEYSCOPE_Control,
 	                        new C4KeyCBExPassKey<C4PlayerControl, C4KeyCodeEx>(*this, key, &C4PlayerControl::ProcessKeyDown, fHoldKey ? &C4PlayerControl::ProcessKeyUp : nullptr, nullptr, fHoldKey ? &C4PlayerControl::ProcessKeyMoved : nullptr),
 	                        C4CustomKey::PRIO_PlrControl));
 }

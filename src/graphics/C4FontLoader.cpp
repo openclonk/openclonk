@@ -46,7 +46,7 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 	assert(szFontName);
 	if (!szFontName || !*szFontName)
 	{
-		LogFatal(FormatString(R"(%s ("%s"))", LoadResStr("IDS_ERR_INITFONTS"), szFontName ? szFontName : "(null)").getData());
+		LogFatal(FormatString(R"(%s ("%s"))", LoadResStr("IDS_ERR_INITFONTS"), szFontName ? szFontName : "(null)").c_str());
 		return false;
 	}
 	// if def has not been found, use the def as font name
@@ -140,7 +140,7 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 				pLastUsedFont = CreateFont(FontFaceName);
 				if (!pLastUsedFont)
 					// no match for font face found
-					throw std::runtime_error(FormatString("Font face %s undefined", FontFaceName).getData());
+					throw std::runtime_error(FormatString("Font face %s undefined", FontFaceName).c_str());
 				LastUsedGrpID = -1;
 				LastUsedName = FontFaceName;
 			}
@@ -224,7 +224,7 @@ public:
 	// Load the font
 	FT_Error e;
 	if ((e=FT_New_Memory_Face(library, static_cast<const FT_Byte *>(Data.getData()), Data.getSize(), 0, &face)))
-		throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).getData());
+		throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).c_str());
 #else
 		//FIXME: get path name from OS
 		// Initialize Freetype
@@ -233,7 +233,7 @@ public:
 		// Load the font
 		FT_Error e;
 		if ((e=FT_New_Face(library, FontFaceName, 0, &face)))
-			throw std::runtime_error(std::string("Cannot load ") + FontFaceName + ": " + FormatString("%d",e).getData());
+			throw std::runtime_error(std::string("Cannot load ") + FontFaceName + ": " + FormatString("%d",e).c_str());
 #endif
 	}
 	CStdVectorFont(StdBuf & Data) : Data(Data), RefCnt(1)
@@ -244,7 +244,7 @@ public:
 		// Load the font
 		FT_Error e;
 		if ((e=FT_New_Memory_Face(library, static_cast<const FT_Byte *>(Data.getData()), Data.getSize(), 0, &face)))
-			throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).getData());
+			throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).c_str());
 	}
 	~CStdVectorFont()
 	{

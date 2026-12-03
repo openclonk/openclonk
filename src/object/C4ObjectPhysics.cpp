@@ -193,7 +193,7 @@ bool C4Object::Push(C4Real txdir, C4Real dforce, bool fStraighten)
 	&& !Def->NoHorizontalMove
 	&&  ContactCheck(GetX(), GetY())) // Resets t_contact
 	{
-		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_STUCK"), GetName()).getData(), this);
+		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_STUCK"), GetName()).c_str(), this);
 		Call(PSF_Stuck);
 	}
 
@@ -229,7 +229,7 @@ bool C4Object::Lift(C4Real tydir, C4Real dforce)
 	if (tydir != -GravAccel
 	&& ContactCheck(GetX(), GetY())) // Resets t_contact
 	{
-		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_STUCK"), GetName()).getData(), this);
+		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_STUCK"), GetName()).c_str(), this);
 		Call(PSF_Stuck);
 	}
 	return true;

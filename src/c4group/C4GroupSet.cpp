@@ -351,13 +351,13 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 			{
 				if (!pGroup->OpenAsChild(pParentGroup, szParentfolder+iPos))
 				{
-					LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).getData());
+					LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).c_str());
 					delete pGroup; return nullptr;
 				}
 			}
 			else if (!Reloc.Open(*pGroup, szParentfolder+iPos))
 			{
-				LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).getData());
+				LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).c_str());
 				delete pGroup; return nullptr;
 			}
 			// set this group as new parent

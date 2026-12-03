@@ -424,7 +424,7 @@ C4Value C4Effect::DoCall(C4PropList *pObj, const char *szFn, const C4Value &rVal
 	{
 		// old variant
 		// compose function name
-		C4AulFunc * fn = p->GetFunc(FormatString(PSF_FxCustom, GetName(), szFn).getData());
+		C4AulFunc * fn = p->GetFunc(FormatString(PSF_FxCustom, GetName(), szFn).c_str());
 		if (fn) return fn->Exec(p, &C4AulParSet(Obj(pObj), this, rVal1, rVal2, rVal3, rVal4, rVal5, rVal6, rVal7));
 	}
 	return C4Value();

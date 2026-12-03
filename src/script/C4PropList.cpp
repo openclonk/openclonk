@@ -811,7 +811,7 @@ C4Value C4PropList::Call(const char * s, C4AulParSet *Pars, bool fPassErrors)
 	{
 		if (s[0] != '~')
 		{
-			C4AulExecError err(FormatString("Undefined function: %s", s).getData());
+			C4AulExecError err(FormatString("Undefined function: %s", s).c_str());
 			if (fPassErrors)
 				throw err;
 			::ScriptEngine.GetErrorHandler()->OnError(err.what());

@@ -45,7 +45,7 @@ static struct DeveloperList : public PersonList
 	{
 		for (auto& p : developers)
 		{
-			textbox->AddTextLine(FormatString("%s <c f7f76f>(%s)</c>", p.name, p.nick).getData(), &font, C4GUI_MessageFontClr, false, true);
+			textbox->AddTextLine(FormatString("%s <c f7f76f>(%s)</c>", p.name, p.nick).c_str(), &font, C4GUI_MessageFontClr, false, true);
 		}
 	}
 

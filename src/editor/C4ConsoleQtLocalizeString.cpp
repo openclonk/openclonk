@@ -90,7 +90,7 @@ QLineEdit *C4ConsoleQtLocalizeStringDlg::AddEditor(const char *language, const c
 	// Add editor widgets
 	int32_t row = edited_languages.size();
 	QString language_label_text(language);
-	if (language_name) language_label_text.append(FormatString(" (%s)", language_name).getData());
+	if (language_name) language_label_text.append(FormatString(" (%s)", language_name).c_str());
 	QLabel *language_label = new QLabel(language_label_text, this);
 	ui.mainGrid->addWidget(language_label, row, 0);
 	QLineEdit *value_editor = new QLineEdit(this);

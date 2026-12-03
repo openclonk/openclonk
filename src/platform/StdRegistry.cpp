@@ -353,7 +353,7 @@ void StdCompilerConfigWrite::Boolean(bool &rBool)
 }
 void StdCompilerConfigWrite::Character(char &rChar)
 {
-	WriteString(FormatString("%c", rChar).getData());
+	WriteString(FormatString("%c", rChar).c_str());
 }
 
 void StdCompilerConfigWrite::String(char *szString, size_t iMaxLength, RawCompileType eType)

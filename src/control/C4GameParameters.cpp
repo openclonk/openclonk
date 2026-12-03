@@ -143,7 +143,7 @@ bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 		// Publish on network
 		if (!Publish(pNetResList))
 		{
-			LogFatal(FormatString(LoadResStr("IDS_NET_NOFILEPUBLISH"), getFile()).getData());
+			LogFatal(FormatString(LoadResStr("IDS_NET_NOFILEPUBLISH"), getFile()).c_str());
 			return false;
 		}
 	}
@@ -157,12 +157,12 @@ bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 			const char *szFilename = pResCore->getFileName();
 			if (!pResCore->isLoadable())
 				if (pResCore->getType() == NRT_System)
-					LogFatal(FormatString(LoadResStr("IDS_NET_NOSAMESYSTEM"), szFilename).getData());
+					LogFatal(FormatString(LoadResStr("IDS_NET_NOSAMESYSTEM"), szFilename).c_str());
 				else
-					LogFatal(FormatString(LoadResStr("IDS_NET_NOSAMEANDTOOLARGE"), szFilename).getData());
+					LogFatal(FormatString(LoadResStr("IDS_NET_NOSAMEANDTOOLARGE"), szFilename).c_str());
 			// Should not happen
 			else
-				LogFatal(FormatString(LoadResStr("IDS_NET_NOVALIDCORE"), szFilename).getData());
+				LogFatal(FormatString(LoadResStr("IDS_NET_NOVALIDCORE"), szFilename).c_str());
 			return false;
 		}
 	}

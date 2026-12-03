@@ -280,7 +280,7 @@ void C4FileSelDlg::UpdateFileList()
 	EndFileListUpdate();
 	// path into title
 	const char *szPath = sPath.getData();
-	SetTitle(*szPath ? FormatString("%s [%s]", sTitle.getData(), szPath).getData() : sTitle.getData());
+	SetTitle(*szPath ? FormatString("%s [%s]", sTitle.getData(), szPath).c_str() : sTitle.getData());
 	// initial no-selection
 	UpdateSelection();
 }
@@ -400,7 +400,7 @@ C4PlayerSelDlg::C4PlayerSelDlg(C4FileSel_BaseCB *pSelCallback)
 // C4DefinitionSelDlg
 
 C4DefinitionSelDlg::C4DefinitionSelDlg(C4FileSel_BaseCB *pSelCallback, const char *szFixedSelection)
-		: C4FileSelDlg(Config.General.UserDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_DLG_DEFINITIONS")).getData(), pSelCallback)
+		: C4FileSelDlg(Config.General.UserDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_DLG_DEFINITIONS")).c_str(), pSelCallback)
 {
 	if (szFixedSelection) sFixedSelection.Copy(szFixedSelection);
 }
@@ -555,7 +555,7 @@ void C4PortraitSelDlg::LoaderThread::Execute()
 // C4PortraitSelDlg
 
 C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
-		: C4FileSelDlg(Config.General.SystemDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_TYPE_PORTRAIT")).getData(), pSelCallback, false)
+		: C4FileSelDlg(Config.General.SystemDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_TYPE_PORTRAIT")).c_str(), pSelCallback, false)
 {
 	StdStrBuf path;
 	// add common picture locations

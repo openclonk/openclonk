@@ -347,8 +347,9 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
 
 bool C4AulDebug::SendLine(const char *szType, const char *szData)
 {
-	StdStrBuf Line = szData ? FormatString("%s %s", szType, szData) : StdStrBuf(szType);
-	return Send(C4NetIOPacket(Line.getData(), Line.getSize(), false, PeerAddr));
+	std::string Line = szData ? FormatString("%s %s", szType, szData) : std::string(szType);
+	// the packet includes the terminator
+	return Send(C4NetIOPacket(Line.c_str(), Line.size() + 1, false, PeerAddr));
 }
 
 void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
@@ -415,7 +416,7 @@ void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
 
 	// Signal
 	if (pCPos && pCPos->bccType == AB_DEBUG && pCPos->Par.i)
-		SendLine("STP", FormatString("Stopped on breakpoint %d", pCPos->Par.i).getData());
+		SendLine("STP", FormatString("Stopped on breakpoint %d", pCPos->Par.i).c_str());
 	else
 		SendLine("STP", "Stepped");
 
@@ -437,7 +438,7 @@ void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
 
 void C4AulDebug::ControlScriptEvaluated(const char* script, const char* result)
 {
-	SendLine("EVR", FormatString("%s=%s", script, result).getData());
+	SendLine("EVR", FormatString("%s=%s", script, result).c_str());
 }
 
 const char* C4AulDebug::RelativePath(StdStrBuf &path)

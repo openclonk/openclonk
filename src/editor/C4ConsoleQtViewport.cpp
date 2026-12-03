@@ -86,7 +86,7 @@ void C4ConsoleQtViewportView::AddSelectObjectContextEntry(C4Object *obj, QMenu *
 	menu->addAction(select_object_action);
 	if (obj->Contents.ObjectCount())
 	{
-		QMenu *submenu = menu->addMenu(FormatString(LoadResStr("IDS_CNS_SELECTCONTENTS"), obj->GetName()).getData());
+		QMenu *submenu = menu->addMenu(FormatString(LoadResStr("IDS_CNS_SELECTCONTENTS"), obj->GetName()).c_str());
 		for (C4Object *cobj : obj->Contents)
 		{
 			AddSelectObjectContextEntry(cobj, submenu);

@@ -311,7 +311,7 @@ LRESULT APIENTRY ViewportWinProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 		break;
 		//----------------------------------------------------------------------------------------------------------------------------------
 	case WM_DESTROY:
-		StoreWindowPosition(hwnd, FormatString("Viewport%i",cvp->Player+1).getData(), Config.GetSubkeyPath("Console"));
+		StoreWindowPosition(hwnd, FormatString("Viewport%i",cvp->Player+1).c_str(), Config.GetSubkeyPath("Console"));
 		break;
 		//----------------------------------------------------------------------------------------------------------------------------------
 	case WM_CREATE:
@@ -527,7 +527,7 @@ LRESULT APIENTRY DialogWinProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 	{
 		const char *szID = pDlg->GetID();
 		if (szID && *szID)
-			StoreWindowPosition(hwnd, FormatString("ConsoleGUI_%s", szID).getData(), Config.GetSubkeyPath("Console"), false);
+			StoreWindowPosition(hwnd, FormatString("ConsoleGUI_%s", szID).c_str(), Config.GetSubkeyPath("Console"), false);
 	}
 	break;
 	//----------------------------------------------------------------------------------------------------------------------------------

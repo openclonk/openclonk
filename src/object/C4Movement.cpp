@@ -136,7 +136,7 @@ bool C4Object::Contact(int32_t iCNAT)
 {
 	if (GetPropertyInt(P_ContactCalls))
 	{
-		return !! Call(FormatString(PSF_Contact, CNATName(iCNAT)).getData());
+		return !! Call(FormatString(PSF_Contact, CNATName(iCNAT)).c_str());
 	}
 	return false;
 }

@@ -102,7 +102,7 @@ void StdMeshLoader::StdMeshXML::Error(const StdStrBuf& message, TiXmlElement* el
 
 void StdMeshLoader::StdMeshXML::Error(const StdStrBuf& message, int row) const
 {
-	throw StdMeshLoader::LoaderException(FormatString("%s:%u: %s", FileName.getData(), row, message.getData()).getData());
+	throw StdMeshLoader::LoaderException(FormatString("%s:%u: %s", FileName.getData(), row, message.getData()).c_str());
 }
 
 void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* geometry_elem)
@@ -382,7 +382,7 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 {
 	if (sourcefile == nullptr)
 	{
-		throw Ogre::InsufficientData(FormatString("Failed to load '%s/%s'", groupname, filename).getData());
+		throw Ogre::InsufficientData(FormatString("Failed to load '%s/%s'", groupname, filename).c_str());
 	}
 
 	std::shared_ptr<StdMeshLoader::StdMeshXML> skeleton(new StdMeshLoader::StdMeshXML(filename, sourcefile));

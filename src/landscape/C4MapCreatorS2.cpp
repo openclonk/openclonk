@@ -1642,7 +1642,7 @@ bool AlgoGradient(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 bool AlgoScript(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 {
 	C4AulParSet Pars(iX, iY, pOvrl->Alpha.Evaluate(C4MC_SizeRes), pOvrl->Beta.Evaluate(C4MC_SizeRes));
-	return ::GameScript.Call(FormatString("ScriptAlgo%s", pOvrl->Name).getData(), &Pars).getBool();
+	return ::GameScript.Call(FormatString("ScriptAlgo%s", pOvrl->Name).c_str(), &Pars).getBool();
 }
 
 bool AlgoRndAll(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)

@@ -604,7 +604,7 @@ bool C4Network2::RetrieveScenario(char *szScenario)
 		return false;
 
 	// create unpacked copy of scenario
-	if (!ResList.FindTempResFileName(FormatString("Combined%d.ocs", Game.Clients.getLocalID()).getData(), szScenario) ||
+	if (!ResList.FindTempResFileName(FormatString("Combined%d.ocs", Game.Clients.getLocalID()).c_str(), szScenario) ||
 	    !C4Group_CopyItem(pScenario->getFile(), szScenario) ||
 	    !C4Group_UnpackDirectory(szScenario))
 		return false;
@@ -1721,7 +1721,7 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 			// if not: check timeout
 			if (C4TimeMilliseconds::Now() > tTimeout)
 			{
-				LogFatal(FormatString(LoadResStr("IDS_NET_ERR_RESTIMEOUT"), szResName).getData());
+				LogFatal(FormatString(LoadResStr("IDS_NET_ERR_RESTIMEOUT"), szResName).c_str());
 				if (pDlg) delete pDlg;
 				return nullptr;
 			}
@@ -1737,7 +1737,7 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 		if (!pDlg && !Console.Active && ::pGUI)
 		{
 			// create
-			pDlg = new C4GUI::ProgressDialog(FormatString(LoadResStr("IDS_NET_WAITFORRES"), szResName).getData(),
+			pDlg = new C4GUI::ProgressDialog(FormatString(LoadResStr("IDS_NET_WAITFORRES"), szResName).c_str(),
 			                                 LoadResStr("IDS_NET_CAPTION"), 100, 0, C4GUI::Ico_NetWait);
 			// show dialog
 			if (!pDlg->Show(::pGUI, true)) { delete pDlg; return nullptr; }
@@ -1775,7 +1775,7 @@ bool C4Network2::CreateDynamic(bool fInit)
 	// log
 	Log(LoadResStr("IDS_NET_SAVING"));
 	// compose file name
-	StdCopyStrBuf szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).getData()));
+	StdCopyStrBuf szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).c_str()));
 	char szDynamicFilename[_MAX_PATH_LEN];
 	if (!ResList.FindTempResFileName(szDynamicBase.getData(), szDynamicFilename))
 		Log(LoadResStr("IDS_NET_SAVE_ERR_CREATEDYNFILE"));
@@ -2512,11 +2512,11 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 			else if (AccountMaster.getLength())
 				fSuccess = ::pGUI->ShowMessageModal(
-				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUPAS"), pInfo->GetName(), AccountMaster.getData(), pLeagueClient->getServerName()).getData(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
+				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUPAS"), pInfo->GetName(), AccountMaster.getData(), pLeagueClient->getServerName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 			else
 				fSuccess = ::pGUI->ShowMessageModal(
-				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUP"), pInfo->GetName(), pLeagueClient->getServerName()).getData(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
+				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUP"), pInfo->GetName(), pLeagueClient->getServerName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 
 			// Approved?
@@ -2525,7 +2525,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 				return true;
 			else
 				// Sign-up was cancelled by user
-				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), pInfo->GetName()).getData(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
+				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), pInfo->GetName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
 
 		}
 		else
@@ -2533,7 +2533,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 
 			// Authentification error
 			LogF(LoadResStr("IDS_MSG_LEAGUESIGNUPERROR"), Message.getData());
-				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESERVERMSG"), Message.getData()).getData(), LoadResStr("IDS_DLG_LEAGUESIGNUPFAILED"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESERVERMSG"), Message.getData()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPFAILED"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			// after a league server error message, always fall-through to try again
 		}
 
@@ -2580,7 +2580,7 @@ bool C4Network2::LeaguePlrAuthCheck(C4PlayerInfo *pInfo)
 	// Check if league server approves. pInfo will have league info if this call is successful.
 	if (!pLeagueClient->GetAuthCheckReply(&Message, Game.Parameters.League.getData(), pInfo))
 	{
-		LeagueShowError(FormatString(LoadResStr("IDS_MSG_LEAGUEJOINREFUSED"), pInfo->GetName(), Message.getData()).getData());
+		LeagueShowError(FormatString(LoadResStr("IDS_MSG_LEAGUEJOINREFUSED"), pInfo->GetName(), Message.getData()).c_str());
 		return false;
 	}
 

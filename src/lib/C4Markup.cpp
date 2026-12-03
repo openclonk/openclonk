@@ -46,7 +46,7 @@ void C4MarkupTagColor::Apply(C4BltTransform &rBltTrf, bool fDoClr, DWORD &dwClr)
 
 std::string C4MarkupTagColor::OpeningTag() const
 {
-	return "<c "s + FormatString("%x", dwClr).getData() + ">";
+	return "<c "s + FormatString("%x", dwClr).c_str() + ">";
 }
 
 bool C4Markup::Read(const char **ppText, bool fSkip)

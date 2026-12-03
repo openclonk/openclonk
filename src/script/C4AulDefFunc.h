@@ -81,7 +81,7 @@ public:
 class NeedObjectContext : public C4AulExecError
 {
 public:
-	NeedObjectContext(const char *function) : C4AulExecError(FormatString("%s: must be called from object context", function).getData()) {}
+	NeedObjectContext(const char *function) : C4AulExecError(FormatString("%s: must be called from object context", function).c_str()) {}
 };
 
 // Then there's functions that don't care, but need either defn or object context.
@@ -89,7 +89,7 @@ public:
 class NeedNonGlobalContext : public C4AulExecError
 {
 public:
-	NeedNonGlobalContext(const char *function) : C4AulExecError(FormatString("%s: call must not be from global context", function).getData()) {}
+	NeedNonGlobalContext(const char *function) : C4AulExecError(FormatString("%s: call must not be from global context", function).c_str()) {}
 };
 
 // For functions taking a C4Object as this, check that they got one

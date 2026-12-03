@@ -2609,7 +2609,7 @@ static bool FnSetPreSend(C4PropList * _this, long iToVal, C4String *pNewName)
 	if (!szClient || !*szClient || WildcardMatch(szClient, Game.Clients.getLocalName()))
 	{
 		::Control.Network.setTargetFPS(iToVal);
-		::GraphicsSystem.FlashMessage(FormatString("TargetFPS: %ld", iToVal).getData());
+		::GraphicsSystem.FlashMessage(FormatString("TargetFPS: %ld", iToVal).c_str());
 	}
 	return true;
 }

@@ -185,7 +185,7 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, C4HTTPQueryTimeout);
 	curl_slist *headers = nullptr;
 	headers = curl_slist_append(headers, "Accept-Charset: utf-8");
-	headers = curl_slist_append(headers, FormatString("Accept-Language: %s", Config.General.LanguageEx).getData());
+	headers = curl_slist_append(headers, FormatString("Accept-Language: %s", Config.General.LanguageEx).c_str());
 	if (!headerAcceptedResponseType.empty())
 		headers = curl_slist_append(headers, headerAcceptedResponseType.c_str());
 

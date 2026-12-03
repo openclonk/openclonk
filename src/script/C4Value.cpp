@@ -156,7 +156,7 @@ StdStrBuf C4Value::GetDataString(int depth, const C4PropListStatic *ignore_refer
 		return DataString;
 	}
 	case C4V_String:
-		return (Data.Str && Data.Str->GetCStr()) ? FormatString(R"("%s")", Data.Str->GetCStr()) : StdStrBuf("(nullstring)");
+		return (Data.Str && Data.Str->GetCStr()) ? StdStrBuf(FormatString(R"("%s")", Data.Str->GetCStr())) : StdStrBuf("(nullstring)");
 	case C4V_Array:
 	{
 		if (depth <= 0 && Data.Array->GetSize())

@@ -57,7 +57,7 @@ bool C4Object::Promote(int32_t torank, bool exception, bool fForceRankName)
 	Info->Promote(torank,*pRankSys, fForceRankName);
 	// silent update?
 	if (!pRankSys->GetRankName(torank,false)) return false;
-	GameMsgObject(FormatString(LoadResStr("IDS_OBJ_PROMOTION"),GetName (),Info->sRankName.getData()).getData(),this);
+	GameMsgObject(FormatString(LoadResStr("IDS_OBJ_PROMOTION"),GetName (),Info->sRankName.getData()).c_str(),this);
 
 	// call to object
 	Call(PSF_Promotion);

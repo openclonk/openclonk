@@ -269,7 +269,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 			case AB_PROP:
 				if (!pCurVal->CheckConversion(C4V_PropList))
-					throw C4AulExecError(FormatString("proplist access: proplist expected, got %s", pCurVal->GetTypeName()).getData());
+					throw C4AulExecError(FormatString("proplist access: proplist expected, got %s", pCurVal->GetTypeName()).c_str());
 				if (!pCurVal->_getPropList()->GetPropertyByS(pCPos->Par.s, pCurVal))
 					pCurVal->Set0();
 				break;
@@ -277,7 +277,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 			{
 				C4Value *pPropList = pCurVal - 1;
 				if (!pPropList->CheckConversion(C4V_PropList))
-					throw C4AulExecError(FormatString("proplist write: proplist expected, got %s", pPropList->GetTypeName()).getData());
+					throw C4AulExecError(FormatString("proplist write: proplist expected, got %s", pPropList->GetTypeName()).c_str());
 				if (pPropList->_getPropList()->IsFrozen())
 					throw C4AulExecError("proplist write: proplist is readonly");
 				pPropList->_getPropList()->SetPropertyByS(pCPos->Par.s, pCurVal[0]);
@@ -538,11 +538,11 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 				// Typcheck
 				if (!Array.CheckConversion(C4V_Array))
-					throw C4AulExecError(FormatString("array slice: can't access %s as an array", Array.GetTypeName()).getData());
+					throw C4AulExecError(FormatString("array slice: can't access %s as an array", Array.GetTypeName()).c_str());
 				if (!StartIndex.CheckConversion(C4V_Int))
-					throw C4AulExecError(FormatString("array slice: start index of type %s, int expected", StartIndex.GetTypeName()).getData());
+					throw C4AulExecError(FormatString("array slice: start index of type %s, int expected", StartIndex.GetTypeName()).c_str());
 				if (!EndIndex.CheckConversion(C4V_Int))
-					throw C4AulExecError(FormatString("array slice: end index of type %s, int expected", EndIndex.GetTypeName()).getData());
+					throw C4AulExecError(FormatString("array slice: end index of type %s, int expected", EndIndex.GetTypeName()).c_str());
 
 				Array.SetArray(Array.GetData().Array->GetSlice(StartIndex._getInt(), EndIndex._getInt()));
 
@@ -560,11 +560,11 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 				// Typcheck
 				if (!Array.CheckConversion(C4V_Array))
-					throw C4AulExecError(FormatString("array slice: can't access %s as an array", Array.GetTypeName()).getData());
+					throw C4AulExecError(FormatString("array slice: can't access %s as an array", Array.GetTypeName()).c_str());
 				if (!StartIndex.CheckConversion(C4V_Int))
-					throw C4AulExecError(FormatString("array slice: start index of type %s, int expected", StartIndex.GetTypeName()).getData());
+					throw C4AulExecError(FormatString("array slice: start index of type %s, int expected", StartIndex.GetTypeName()).c_str());
 				if (!EndIndex.CheckConversion(C4V_Int))
-					throw C4AulExecError(FormatString("array slice: end index of type %s, int expected", EndIndex.GetTypeName()).getData());
+					throw C4AulExecError(FormatString("array slice: end index of type %s, int expected", EndIndex.GetTypeName()).c_str());
 
 				C4ValueArray *pArray = Array._getArray();
 				if (pArray->IsFrozen()) throw C4AulExecError("array write: array is readonly");
@@ -703,7 +703,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 			case AB_PAR:
 				if (!pCurVal->CheckConversion(C4V_Int))
-					throw C4AulExecError(FormatString("Par: index of type %s, int expected", pCurVal->GetTypeName()).getData());
+					throw C4AulExecError(FormatString("Par: index of type %s, int expected", pCurVal->GetTypeName()).c_str());
 				// Push reference to parameter on the stack
 				if (pCurVal->_getInt() >= 0 && pCurVal->_getInt() < pCurCtx->Func->GetParCount())
 					pCurVal->Set(pCurCtx->Pars[pCurVal->_getInt()]);
@@ -727,7 +727,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 				if (!iItem)
 				{
 					if (!pCurVal[-1].CheckConversion(C4V_Array))
-						throw C4AulExecError(FormatString("for: array expected, but got %s", pCurVal[-1].GetTypeName()).getData());
+						throw C4AulExecError(FormatString("for: array expected, but got %s", pCurVal[-1].GetTypeName()).c_str());
 				}
 				C4ValueArray *pArray = pCurVal[-1]._getArray();
 				// No more entries?
@@ -756,7 +756,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 					pDest = pTargetVal->_getPropList();
 				}
 				else
-					throw C4AulExecError(FormatString("'->': invalid target type %s, expected proplist", pTargetVal->GetTypeName()).getData());
+					throw C4AulExecError(FormatString("'->': invalid target type %s, expected proplist", pTargetVal->GetTypeName()).c_str());
 
 				// Search function for given context
 				C4AulFunc * pFunc = pDest->GetFunc(pCPos->Par.s);
@@ -769,7 +769,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 				// Function not found?
 				if (!pFunc)
-					throw C4AulExecError(FormatString(R"('->': no function "%s" in object "%s")", pCPos->Par.s->GetCStr(), pTargetVal->GetDataString().getData()).getData());
+					throw C4AulExecError(FormatString(R"('->': no function "%s" in object "%s")", pCPos->Par.s->GetCStr(), pTargetVal->GetDataString().getData()).c_str());
 
 				// Save current position
 				pCurCtx->CPos = pCPos;

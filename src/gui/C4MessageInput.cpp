@@ -448,7 +448,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		// player join - check filename
 		if (!ItemExists(plrPath.getData()))
 		{
-			C4GameLobby::LobbyError(FormatString(LoadResStr("IDS_MSG_CMD_JOINPLR_NOFILE"), plrPath.getData()).getData());
+			C4GameLobby::LobbyError(FormatString(LoadResStr("IDS_MSG_CMD_JOINPLR_NOFILE"), plrPath.getData()).c_str());
 		}
 		else
 			::Network.Players.JoinLocalPlayer(plrPath.getData());

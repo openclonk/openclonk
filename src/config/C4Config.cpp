@@ -90,7 +90,7 @@ void C4ConfigDeveloper::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(ShowHelp,            "ShowHelp",           true                 , false, false));
 	for (int32_t i = 0; i < CFG_MaxEditorMRU; ++i)
 	{
-		compiler->Value(mkNamingAdapt(s(RecentlyEditedSzenarios[i]), FormatString("EditorMRU%02d", (int)i).getData(), "", false, false));
+		compiler->Value(mkNamingAdapt(s(RecentlyEditedSzenarios[i]), FormatString("EditorMRU%02d", (int)i).c_str(), "", false, false));
 	}
 }
 
@@ -235,9 +235,9 @@ void C4ConfigGamepad::CompileFunc(StdCompiler *compiler, bool buttons_only)
 	{
 		for (int i = 0; i < 6; ++i)
 		{
-			compiler->Value(mkNamingAdapt(AxisMin[i],          FormatString("Axis%dMin", i).getData(),     0u));
-			compiler->Value(mkNamingAdapt(AxisMax[i],          FormatString("Axis%dMax", i).getData(),     0u));
-			compiler->Value(mkNamingAdapt(AxisCalibrated[i],   FormatString("Axis%dCalibrated", i).getData(), false));
+			compiler->Value(mkNamingAdapt(AxisMin[i],          FormatString("Axis%dMin", i).c_str(),     0u));
+			compiler->Value(mkNamingAdapt(AxisMax[i],          FormatString("Axis%dMax", i).c_str(),     0u));
+			compiler->Value(mkNamingAdapt(AxisCalibrated[i],   FormatString("Axis%dCalibrated", i).c_str(), false));
 		}
 	}
 	compiler->Value(mkNamingAdapt(Button[0],               "Button1",              -1          ));
@@ -861,7 +861,7 @@ void C4Config::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(Controls,    "Controls"    ));
 	for (int i=0; i<C4ConfigMaxGamepads; ++i)
 	{
-		compiler->Value(mkNamingAdapt(Gamepads[i],     FormatString("Gamepad%d", i).getData()));
+		compiler->Value(mkNamingAdapt(Gamepads[i],     FormatString("Gamepad%d", i).c_str()));
 	}
 	compiler->Value(mkNamingAdapt(Graphics,    "Graphics"    ));
 	compiler->Value(mkNamingAdapt(Sound,       "Sound"       ));

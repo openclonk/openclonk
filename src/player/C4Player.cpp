@@ -837,7 +837,7 @@ void C4Player::Surrender()
 	Eliminated=true;
 	RetireDelay=C4RetireDelay;
 	StartSoundEffect("UI::Eliminated");
-	Log(FormatString(LoadResStr("IDS_PRC_PLRSURRENDERED"),GetName()).getData());
+	Log(FormatString(LoadResStr("IDS_PRC_PLRSURRENDERED"),GetName()).c_str());
 }
 
 bool C4Player::SetHostility(int32_t iOpponent, int32_t hostile, bool fSilent)
@@ -857,7 +857,7 @@ bool C4Player::SetHostility(int32_t iOpponent, int32_t hostile, bool fSilent)
 	// Announce
 	StartSoundEffect("UI::Trumpet");
 	Log(FormatString(LoadResStr(hostile ? "IDS_PLR_HOSTILITY" : "IDS_PLR_NOHOSTILITY"),
-	                 GetName(),opponent->GetName()).getData());
+	                 GetName(),opponent->GetName()).c_str());
 	// Success
 	return true;
 }
@@ -1140,12 +1140,12 @@ bool C4Player::LoadRuntimeData(C4Group &hGroup, C4ValueNumbers * numbers)
 	// Use loaded game text component
 	if (!(pSource = Game.GameText.GetData())) return false;
 	// safety: Do nothing if player section is not even present (could kill initialized values)
-	if (!SSearch(pSource, FormatString("[Player%i]", ID).getData())) return false;
+	if (!SSearch(pSource, FormatString("[Player%i]", ID).c_str())) return false;
 	// Compile (Search player section - runtime data is stored by unique player ID)
 	// Always compile exact. Exact data will not be present for savegame load, so it does not matter
 	assert(ID);
 	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(
-	      mkNamingAdapt(mkParAdapt(*this, numbers), FormatString("Player%i", ID).getData()),
+	      mkNamingAdapt(mkParAdapt(*this, numbers), FormatString("Player%i", ID).c_str()),
 	      StdStrBuf(pSource),
 	      Game.GameText.GetFilePath()))
 		return false;
@@ -1480,7 +1480,7 @@ void C4Player::Eliminate()
 	Eliminated=true;
 	RetireDelay=C4RetireDelay;
 	StartSoundEffect("UI::Eliminated");
-	Log(FormatString(LoadResStr("IDS_PRC_PLRELIMINATED"),GetName()).getData());
+	Log(FormatString(LoadResStr("IDS_PRC_PLRELIMINATED"),GetName()).c_str());
 
 	// Early client deactivation check
 	if (::Control.isCtrlHost() && AtClient > C4ClientIDHost && !::Application.isEditor)

@@ -280,7 +280,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 			const char *material_name = entry->GetMaterialName();
 			if (strcmp(material_name, "Vehicle") && strcmp(material_name, "HalfVehicle"))
 			{
-				items.append(QString(FormatString("%s-%s", material_name, entry->GetTextureName()).getData()));
+				items.append(QString(FormatString("%s-%s", material_name, entry->GetTextureName()).c_str()));
 			}
 		}
 	}
@@ -301,7 +301,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 			C4Material *mat = entry->GetMaterial();
 			if (strcmp(material_name, "Vehicle") && strcmp(material_name, "HalfVehicle") && mat->Density == C4M_Background)
 			{
-				items.append(QString(FormatString("%s-%s", material_name, entry->GetTextureName()).getData()));
+				items.append(QString(FormatString("%s-%s", material_name, entry->GetTextureName()).c_str()));
 			}
 		}
 	}
@@ -318,7 +318,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 			C4Material *mat = entry->GetMaterial();
 			if (strcmp(material_name, "Vehicle") && strcmp(material_name, "HalfVehicle") && mat->Density != C4M_Background)
 			{
-				items.append(QString(FormatString("%s-%s", material_name, entry->GetTextureName()).getData()));
+				items.append(QString(FormatString("%s-%s", material_name, entry->GetTextureName()).c_str()));
 			}
 		}
 	}

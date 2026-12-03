@@ -409,7 +409,7 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 							// loading failure; clear info class
 							delete pNewInfo;
 							// 
-							Log(FormatString(LoadResStr("IDS_ERR_LOAD_PLAYER"), szPlrFile.c_str()).getData());
+							Log(FormatString(LoadResStr("IDS_ERR_LOAD_PLAYER"), szPlrFile.c_str()).c_str());
 						}
 					}
 			}
@@ -840,7 +840,7 @@ bool C4PlayerInfoList::AssignPlayerIDs(C4ClientPlayerInfos *pNewClientInfo)
 			if (GetFreePlayerSlotCount()<1)
 			{
 				// nope - then deny this join!
-				Log(FormatString(LoadResStr("IDS_MSG_TOOMANYPLAYERS"), (int)Game.Parameters.MaxPlayers).getData());
+				Log(FormatString(LoadResStr("IDS_MSG_TOOMANYPLAYERS"), (int)Game.Parameters.MaxPlayers).c_str());
 				pNewClientInfo->RemoveIndexedInfo(--i);
 				continue;
 			}
@@ -1572,7 +1572,7 @@ bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 				{
 					const char *szName = pInfo->GetName();
 					if (!::Network.RetrieveRes(pJoinRes->getCore(), C4NetResRetrieveTimeout,
-					                           FormatString(LoadResStr("IDS_NET_RES_PLRFILE"), szName).getData()))
+					                           FormatString(LoadResStr("IDS_NET_RES_PLRFILE"), szName).c_str()))
 						szFilename=nullptr;
 				}
 				// file present?
@@ -1688,7 +1688,7 @@ bool C4PlayerInfoList::SetAsRestoreInfos(C4PlayerInfoList &rFromPlayers, bool fS
 					if (fSetScriptPlrRefToLocalGroup)
 					{
 						// just compose a unique filename for script player
-						pInfo->SetFilename(FormatString("ScriptPlr-%d.ocp", (int)pInfo->GetID()).getData());
+						pInfo->SetFilename(FormatString("ScriptPlr-%d.ocp", (int)pInfo->GetID()).c_str());
 					}
 				}
 			}

@@ -196,17 +196,17 @@ private:
 		// Typecheck parameters
 		if (!pPar1->CheckParConversion(Type1))
 			throw C4AulExecError(FormatString(R"(operator "%s" left side got %s, but expected %s)",
-			                                      opname, pPar1->GetTypeName(), GetC4VName(Type1)).getData());
+			                                      opname, pPar1->GetTypeName(), GetC4VName(Type1)).c_str());
 		if (!pPar2->CheckParConversion(Type2))
 			throw C4AulExecError(FormatString(R"(operator "%s" right side got %s, but expected %s)",
-			                                      opname, pPar2->GetTypeName(), GetC4VName(Type2)).getData());
+			                                      opname, pPar2->GetTypeName(), GetC4VName(Type2)).c_str());
 	}
 	ALWAYS_INLINE void CheckOpPar(C4V_Type Type1, const char * opname)
 	{
 		// Typecheck parameter
 		if (!pCurVal->CheckParConversion(Type1))
 			throw C4AulExecError(FormatString(R"(operator "%s": got %s, but expected %s)",
-			                                      opname, pCurVal->GetTypeName(), GetC4VName(Type1)).getData());
+			                                      opname, pCurVal->GetTypeName(), GetC4VName(Type1)).c_str());
 	}
 
 	C4V_Type CheckArrayAccess(C4Value *pStructure, C4Value *pIndex)
@@ -214,17 +214,17 @@ private:
 		if (pStructure->CheckConversion(C4V_Array))
 		{
 			if (!pIndex->CheckConversion(C4V_Int))
-				throw C4AulExecError(FormatString("array access: index of type %s, but expected int", pIndex->GetTypeName()).getData());
+				throw C4AulExecError(FormatString("array access: index of type %s, but expected int", pIndex->GetTypeName()).c_str());
 			return C4V_Array;
 		}
 		else if (pStructure->CheckConversion(C4V_PropList))
 		{
 			if (!pIndex->CheckConversion(C4V_String))
-				throw C4AulExecError(FormatString("proplist access: index of type %s, but expected string", pIndex->GetTypeName()).getData());
+				throw C4AulExecError(FormatString("proplist access: index of type %s, but expected string", pIndex->GetTypeName()).c_str());
 			return C4V_PropList;
 		}
 		else
-			throw C4AulExecError(FormatString("can't access %s as array or proplist", pStructure->GetTypeName()).getData());
+			throw C4AulExecError(FormatString("can't access %s as array or proplist", pStructure->GetTypeName()).c_str());
 	}
 	C4AulBCC *Call(C4AulFunc *pFunc, C4Value *pReturn, C4Value *pPars, C4PropList * pContext = nullptr);
 };

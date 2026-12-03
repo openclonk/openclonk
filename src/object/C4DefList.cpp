@@ -160,7 +160,7 @@ int32_t C4DefList::Load(const char *szFilename,
 	if (!Reloc.Open(hGroup, szFilename))
 	{
 		// Specified file not found (failure)
-		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), szFilename).getData());
+		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), szFilename).c_str());
 		LoadFailure=true;
 		return 0; // 0 definitions loaded
 	}

@@ -64,7 +64,7 @@ bool C4AulFunc::CheckParTypes(const C4Value pPars[], bool fPassErrors) const {
 		{
 			C4AulExecError e(FormatString(
 				R"(call to "%s" parameter %d: passed %s, but expected %s)",
-				GetName(), i + 1, pPars[i].GetTypeName(), GetC4VName(pTypes[i])).getData());
+				GetName(), i + 1, pPars[i].GetTypeName(), GetC4VName(pTypes[i])).c_str());
 			if (fPassErrors)
 				throw e;
 			else

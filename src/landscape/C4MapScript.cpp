@@ -195,7 +195,7 @@ void C4MapScriptMatTexMask::Init(const C4Value &spec)
 		for (int32_t i=0; i<arr->GetSize(); ++i)
 		{
 			C4String *smask = arr->GetItem(i).getStr();
-			if (!smask) throw C4AulExecError(FormatString("MatTexMask expected string as %dth element in array.", (int)i).getData());
+			if (!smask) throw C4AulExecError(FormatString("MatTexMask expected string as %dth element in array.", (int)i).c_str());
 			UnmaskSpec(smask);
 		}
 	}
@@ -261,7 +261,7 @@ static C4PropList *FnCreateLayer(C4PropList * _this, C4String *mattex_fill, int3
 	uint8_t fg = 0, bg = 0;
 	if (mattex_fill && mattex_fill->GetCStr())
 		if (!FnParTexCol(mattex_fill, fg, bg))
-			throw C4AulExecError(FormatString("CreateLayer: Invalid fill material.").getData());
+			throw C4AulExecError(FormatString("CreateLayer: Invalid fill material.").c_str());
 
 	C4MapScriptLayer *layer = _this->GetMapScriptLayer();
 	if (!layer) return nullptr;
@@ -270,7 +270,7 @@ static C4PropList *FnCreateLayer(C4PropList * _this, C4String *mattex_fill, int3
 		width = layer->GetWdt();
 		height = layer->GetHgt();
 	}
-	if (width<=0 || height<=0) throw C4AulExecError(FormatString("CreateLayer: Invalid size (%d*%d).", (int)width, (int)height).getData());
+	if (width<=0 || height<=0) throw C4AulExecError(FormatString("CreateLayer: Invalid size (%d*%d).", (int)width, (int)height).c_str());
 	C4MapScriptMap *map = layer->GetMap();
 	if (!map) return nullptr;
 	layer = map->CreateLayer(width, height);

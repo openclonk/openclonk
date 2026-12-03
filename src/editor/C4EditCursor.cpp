@@ -1307,7 +1307,7 @@ void C4EditCursor::ToolFailure()
 {
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	Hold=false;
-	Console.Message(FormatString(LoadResStr("IDS_CNS_NOMATDEF"),pTools->Material,pTools->Texture).getData());
+	Console.Message(FormatString(LoadResStr("IDS_CNS_NOMATDEF"),pTools->Material,pTools->Texture).c_str());
 }
 
 void C4EditCursor::ApplyToolPicker()
@@ -1448,7 +1448,7 @@ void C4EditCursor::DoContextObjCommand(C4Object * obj, const char *cmd)
 {
 	// Command going through queue for sync
 	if (!obj || !cmd) return;
-	In(FormatString("Object(%d)->%s", obj->Number, cmd).getData());
+	In(FormatString("Object(%d)->%s", obj->Number, cmd).c_str());
 }
 
 bool C4EditCursor::GetCurrentSelectionPosition(int32_t *x, int32_t *y)

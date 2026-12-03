@@ -121,10 +121,10 @@ void C4Shader::LoadScriptSlice(int id)
 	switch (s.type)
 	{
 	case C4ScriptShader::VertexShader:
-		AddVertexSlices(Name.getData(), s.source.c_str(), FormatString("[script %d]", id).getData());
+		AddVertexSlices(Name.getData(), s.source.c_str(), FormatString("[script %d]", id).c_str());
 		break;
 	case C4ScriptShader::FragmentShader:
-		AddFragmentSlices(Name.getData(), s.source.c_str(), FormatString("[script %d]", id).getData());
+		AddFragmentSlices(Name.getData(), s.source.c_str(), FormatString("[script %d]", id).c_str());
 		break;
 	}
 }
@@ -371,10 +371,10 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 #ifndef USE_CONSOLE
 	// Attempt to create shaders
 	const GLuint hVert = Create(GL_VERTEX_SHADER,
-	                            FormatString("%s vertex shader", szWhat).getData(),
+	                            FormatString("%s vertex shader", szWhat).c_str(),
 	                            VertexShader.getData());
 	const GLuint hFrag = Create(GL_FRAGMENT_SHADER,
-	                            FormatString("%s fragment shader", szWhat).getData(),
+	                            FormatString("%s fragment shader", szWhat).c_str(),
 	                            FragmentShader.getData());
 
 	if(!hFrag || !hVert)
@@ -395,7 +395,7 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 	glDeleteShader(hVert);
 
 	// Link successful?
-	DumpInfoLog(FormatString("%s shader program", szWhat).getData(), hNewProg, true);
+	DumpInfoLog(FormatString("%s shader program", szWhat).c_str(), hNewProg, true);
 	GLint status;
 	glGetProgramiv(hNewProg, GL_LINK_STATUS, &status);
 	if(status != GL_TRUE) {

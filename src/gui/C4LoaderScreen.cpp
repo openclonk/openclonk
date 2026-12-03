@@ -59,7 +59,7 @@ bool C4LoaderScreen::Init(std::string loaderSpec)
 		GfxGrp.Close();
 		if (!Reloc.Open(GfxGrp, C4CFN_Graphics))
 		{
-			LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,GfxGrp.GetError()).getData());
+			LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,GfxGrp.GetError()).c_str());
 			return false;
 		}
 		// seek for loaders
@@ -73,7 +73,7 @@ bool C4LoaderScreen::Init(std::string loaderSpec)
 		// Not even default loaders available? Fail.
 		if (loaders.empty())
 		{
-			LogFatal(FormatString("No loaders found for loader specification: %s", loaderSpec.c_str()).getData());
+			LogFatal(FormatString("No loaders found for loader specification: %s", loaderSpec.c_str()).c_str());
 			return false;
 		}
 	}
@@ -157,7 +157,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 		{
 			pDraw->DrawBoxDw(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iHIndent + 1 + iProgressBarWdt*iProgress / 100, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - 1, 0xb0ff0000);
 		}
-		pDraw->StringOut(FormatString("%i%%", iProgress).getData(), rProgressBarFont, 1.0f, cgo.Surface,
+		pDraw->StringOut(FormatString("%i%%", iProgress).c_str(), rProgressBarFont, 1.0f, cgo.Surface,
 			cgo.Wdt / 2, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - rProgressBarFont.GetLineHeight() / 2 - iProgressBarHgt / 2, 0xffffffff,
 			ACenter, true);
 	}
@@ -186,7 +186,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 				if (Process)
 				{
 					iY -= h; iX += w;
-					pDraw->TextOut(FormatString("%i%%", (int)Process).getData(), LogFont, fLogBoxFontZoom, cgo.Surface, iX, iY);
+					pDraw->TextOut(FormatString("%i%%", (int)Process).c_str(), LogFont, fLogBoxFontZoom, cgo.Surface, iX, iY);
 				}
 			}
 		}

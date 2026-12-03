@@ -513,7 +513,7 @@ bool C4UpdatePackage::DoUpdate(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 	else
 	{
 #ifdef _WIN32
-		OutputDebugString(FormatString("updating %s\\%s\n", pGrpTo->GetFullName().getData(), strFileName).GetWideChar());
+		OutputDebugString(GetWideChar(FormatString("updating %s\\%s\n", pGrpTo->GetFullName().getData(), strFileName).c_str()));
 #elif defined(_DEBUG)
 		printf("updating %s\\%s\n", pGrpTo->GetFullName().getData(), strFileName);
 #endif
@@ -648,7 +648,7 @@ bool C4UpdatePackage::MakeUpdate(const char *strFile1, const char *strFile2, con
 	if (strName)
 		SCopy(strName, Name, C4MaxName);
 	else
-		SCopy(FormatString("%s Update", GetFilename(strFile1)).getData(), Name, C4MaxName);
+		SCopy(FormatString("%s Update", GetFilename(strFile1)).c_str(), Name, C4MaxName);
 	DestPath.Copy(strFile1);
 	GrpUpdate = true;
 	if (!GetFileCRC(strFile1, &GrpChks1[UpGrpCnt]))

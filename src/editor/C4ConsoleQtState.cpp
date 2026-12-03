@@ -884,7 +884,7 @@ void C4ConsoleGUIState::UpdateMatTex()
 {
 	// Update selection of mattex in combo box
 	int new_index = 0;
-	if (material != C4TLS_MatSky) new_index = ui.foregroundMatTexComboBox->findText(QString(FormatString("%s-%s", material.getData(), texture.getData()).getData()));
+	if (material != C4TLS_MatSky) new_index = ui.foregroundMatTexComboBox->findText(QString(FormatString("%s-%s", material.getData(), texture.getData()).c_str()));
 	if (new_index >= 0) ui.foregroundMatTexComboBox->setCurrentIndex(new_index);
 }
 
@@ -892,7 +892,7 @@ void C4ConsoleGUIState::UpdateBackMatTex()
 {
 	// Update selection of mattex in combo box
 	int new_index = 0;
-	if (back_material != C4TLS_MatSky) new_index = ui.backgroundMatTexComboBox->findText(QString(FormatString("%s-%s", back_material.getData(), back_texture.getData()).getData()));
+	if (back_material != C4TLS_MatSky) new_index = ui.backgroundMatTexComboBox->findText(QString(FormatString("%s-%s", back_material.getData(), back_texture.getData()).c_str()));
 	if (new_index >= 0) ui.backgroundMatTexComboBox->setCurrentIndex(new_index);
 }
 
@@ -1277,7 +1277,7 @@ void C4ConsoleGUIState::UpdateActionObject(C4Object *new_action_object)
 				StdStrBuf script_command_cpy(script_command->GetData(), true);
 				C4Player *local_player = ::Players.GetLocalByIndex(0);
 				int32_t local_player_number = local_player ? local_player->Number : NO_OWNER;
-				script_command_cpy.Replace("%player%", FormatString("%d", (int)local_player_number).getData());
+				script_command_cpy.Replace("%player%", FormatString("%d", (int)local_player_number).c_str());
 				::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script_command_cpy.getData(), object_number, false, select_returned_object));
 			});
 		}

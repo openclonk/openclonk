@@ -159,14 +159,14 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		{
 			if (ItemIdentical(Game.ScenarioFilename, path) || !EraseItem(path))
 			{
-				Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).getData());
+				Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).c_str());
 				return false;
 			}
 		}
 		// Write into new, packed copy
 		if (!C4Group_PackDirectoryTo(Game.ScenarioFilename, path) || !export_group.Open(path))
 		{
-			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).getData());
+			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).c_str());
 			return false;
 		}
 		save_target_group = &export_group;
@@ -187,7 +187,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		// Copy current scenario file to target
 		if (!C4Group_CopyItem(Game.ScenarioFilename,path))
 		{
-			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"),path).getData());
+			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"),path).c_str());
 			return false;
 		}
 		// Re-open at new path (unless exporting, in which case the export is just a copy)
@@ -195,7 +195,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		SetCaptionToFilename(Game.ScenarioFilename);
 		if (!Game.ScenarioFile.Open(Game.ScenarioFilename))
 		{
-			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), Game.ScenarioFilename).getData());
+			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), Game.ScenarioFilename).c_str());
 			return false;
 		}
 	}

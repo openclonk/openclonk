@@ -102,7 +102,7 @@ namespace C4GameLobby
 		}
 		else
 		{
-			pDescBox->AddTextLine(FormatString(LoadResStr("IDS_MSG_SCENARIODESC_LOADING"), (int) pRes->getPresentPercent()).getData(),
+			pDescBox->AddTextLine(FormatString(LoadResStr("IDS_MSG_SCENARIODESC_LOADING"), (int) pRes->getPresentPercent()).c_str(),
 			                      &rTextFont, C4GUI_MessageFontClr, false, true);
 		}
 		pDescBox->UpdateHeight();
@@ -129,7 +129,7 @@ namespace C4GameLobby
 	MainDlg::MainDlg(bool fHost)
 			: C4GUI::FullscreenDialog(!Game.ScenarioTitle ?
 			                          (const char *) LoadResStr("IDS_DLG_LOBBY"):
-			                          FormatString("%s - %s", Game.ScenarioTitle.getData(), LoadResStr("IDS_DLG_LOBBY")).getData(),
+			                          FormatString("%s - %s", Game.ScenarioTitle.getData(), LoadResStr("IDS_DLG_LOBBY")).c_str(),
 			                          Game.ScenarioTitle.getData()),
 			pPlayerList(nullptr), pResList(nullptr), pChatBox(nullptr), pRightTabLbl(nullptr), pRightTab(nullptr),
 			pEdt(nullptr), btnRun(nullptr), btnPlayers(nullptr), btnResources(nullptr), btnTeams(nullptr), btnChat(nullptr)
@@ -601,13 +601,13 @@ namespace C4GameLobby
 		// check client number
 		if (idClient != Game.Clients.getLocalID())
 		{
-			LobbyError(FormatString(LoadResStr("IDS_ERR_JOINPLR_NOLOCALCLIENT"), szFilename, idClient).getData());
+			LobbyError(FormatString(LoadResStr("IDS_ERR_JOINPLR_NOLOCALCLIENT"), szFilename, idClient).c_str());
 			return;
 		}
 		// player join - check filename
 		if (!ItemExists(szFilename))
 		{
-			LobbyError(FormatString(LoadResStr("IDS_ERR_JOINPLR_NOFILE"), szFilename).getData());
+			LobbyError(FormatString(LoadResStr("IDS_ERR_JOINPLR_NOFILE"), szFilename).c_str());
 			return;
 		}
 		// join!

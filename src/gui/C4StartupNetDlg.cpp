@@ -1064,7 +1064,7 @@ bool C4StartupNetDlg::DoOK()
 	{
 		// erroneous ref selected: Oh noes!
 		::pGUI->ShowMessageModal(
-		  FormatString(LoadResStr("IDS_NET_NOJOIN_BADREF"), szError).getData(),
+		  FormatString(LoadResStr("IDS_NET_NOJOIN_BADREF"), szError).c_str(),
 		  strNoJoin.getData(),
 		  C4GUI::MessageDialog::btnOK,
 		  C4GUI::Ico_Error);
@@ -1092,7 +1092,7 @@ bool C4StartupNetDlg::DoOK()
 			::pGUI->ShowMessageModal(
 			  FormatString(LoadResStr("IDS_NET_NOJOIN_BADVER"),
 			               pRef->getGameVersion().GetString().getData(),
-			               verThis.GetString().getData()).getData(),
+			               verThis.GetString().getData()).c_str(),
 			  strNoJoin.getData(),
 			  C4GUI::MessageDialog::btnOK,
 			  C4GUI::Ico_Error);
@@ -1139,7 +1139,7 @@ bool C4StartupNetDlg::DoOK()
 		{
 			if (join_data.SaveToFile(tmpfn.getData()))
 			{
-				if (RestartApplication({"--editor", FormatString("--join=%s%s", C4Game::DirectJoinFilePrefix, tmpfn.getData()).getData()})) // hope for no " in temp path
+				if (RestartApplication({"--editor", FormatString("--join=%s%s", C4Game::DirectJoinFilePrefix, tmpfn.getData()).c_str()})) // hope for no " in temp path
 				{
 					// Application.Quit() has been called. Will quit after returning from this callback.
 					// The temp file will be deleted by the new instance
@@ -1202,7 +1202,7 @@ void C4StartupNetDlg::DoRefresh()
 	{
 		StdCopyStrBuf strNoDiscovery(LoadResStr("IDS_NET_NODISCOVERY"));
 		::pGUI->ShowMessageModal(
-		  FormatString(LoadResStr("IDS_NET_NODISCOVERY_DESC"), DiscoverClient.GetError()).getData(),
+		  FormatString(LoadResStr("IDS_NET_NODISCOVERY_DESC"), DiscoverClient.GetError()).c_str(),
 		  strNoDiscovery.getData(),
 		  C4GUI::MessageDialog::btnAbort,
 		  C4GUI::Ico_Error);
@@ -1285,5 +1285,5 @@ void C4StartupNetDlg::CheckVersionUpdate()
 void C4StartupNetDlg::OnChatTitleChange(const StdStrBuf &sNewTitle)
 {
 	// update label
-	if (pChatTitleLabel) pChatTitleLabel->SetText(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.getData()).getData());
+	if (pChatTitleLabel) pChatTitleLabel->SetText(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.getData()).c_str());
 }

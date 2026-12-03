@@ -236,7 +236,7 @@ bool C4Game::OpenScenario()
 	// Check minimum engine version
 	if (CompareVersion(C4S.Head.C4XVer[0],C4S.Head.C4XVer[1]) > 0)
 	{
-		LogFatal(FormatString(LoadResStr("IDS_PRC_NOREQC4X"), C4S.Head.C4XVer[0],C4S.Head.C4XVer[1]).getData());
+		LogFatal(FormatString(LoadResStr("IDS_PRC_NOREQC4X"), C4S.Head.C4XVer[0],C4S.Head.C4XVer[1]).c_str());
 		return false;
 	}
 
@@ -1737,7 +1737,7 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 			}
 		}
 		// Failure
-		Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),GetFilename(filename)).getData());
+		Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),GetFilename(filename)).c_str());
 		return false;
 	}
 	return false;
@@ -1755,7 +1755,7 @@ bool C4Game::DropDef(C4ID id, float x, float y)
 	else
 	{
 		// Failure
-		Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),id.ToString()).getData());
+		Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),id.ToString()).c_str());
 	}
 	return false;
 }
@@ -2134,7 +2134,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		// Won't work this way for binary mode!
 		for (C4Player *pPlr = Players.First; pPlr; pPlr = pPlr->Next)
 		{
-			compiler->Value(mkNamingAdapt(mkParAdapt(*pPlr, numbers), FormatString("Player%d", pPlr->ID).getData()));
+			compiler->Value(mkNamingAdapt(mkParAdapt(*pPlr, numbers), FormatString("Player%d", pPlr->ID).c_str()));
 		}
 	}
 
@@ -2243,7 +2243,7 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		size_t size;
 		StdStrBuf real_filename;
 
-		if (ScenarioFile.FindEntry(FormatString("%s.*",C4CFN_ScenarioTitle).getData(), &real_filename, &size))
+		if (ScenarioFile.FindEntry(FormatString("%s.*",C4CFN_ScenarioTitle).c_str(), &real_filename, &size))
 		{
 			if (ScenarioFile.LoadEntry(real_filename.getData(), &bytes, &size))
 			{
@@ -3159,12 +3159,12 @@ bool C4Game::InitPlayers(C4ValueNumbers * numbers)
 		{
 			if (!Application.isEditor)
 			{
-				LogFatal(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).getData());
+				LogFatal(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).c_str());
 				return false;
 			}
 			else
 			{
-				Console.Message(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).getData());
+				Console.Message(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).c_str());
 			}
 		}
 	}
@@ -3565,14 +3565,14 @@ bool C4Game::LoadScenarioComponents()
 		if (section_name.getLength()>C4MaxName || !section_name.getLength())
 		{
 			DebugLog("invalid section name");
-			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).getData());
+			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).c_str());
 			return false;
 		}
 		// load this section into temp store
 		C4ScenarioSection *pSection = new C4ScenarioSection(section_name.getData());
 		if (!pSection->ScenarioLoad(filename.getData(), false))
 		{
-			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).getData());
+			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.getData()).c_str());
 			return false;
 		}
 	}
@@ -3901,7 +3901,7 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 	    !RefClient.SetServer(address) ||
 	    !RefClient.QueryReferences())
 	{
-		LogFatal(FormatString(strRefQueryFailed.getData(), RefClient.GetError()).getData());
+		LogFatal(FormatString(strRefQueryFailed.getData(), RefClient.GetError()).c_str());
 		return false;
 	}
 
@@ -3942,7 +3942,7 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 	// Error?
 	if (!RefClient.isSuccess())
 	{
-		LogFatal(FormatString(strRefQueryFailed.getData(), RefClient.GetError()).getData());
+		LogFatal(FormatString(strRefQueryFailed.getData(), RefClient.GetError()).c_str());
 		return false;
 	}
 	// Get references
@@ -3950,7 +3950,7 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 	int32_t ref_count;
 	if (!RefClient.GetReferences(refs, ref_count) || ref_count <= 0)
 	{
-		LogFatal(FormatString(strRefQueryFailed.getData(), LoadResStr("IDS_NET_REFQUERY_NOREF")).getData());
+		LogFatal(FormatString(strRefQueryFailed.getData(), LoadResStr("IDS_NET_REFQUERY_NOREF")).c_str());
 		return false;
 	}
 	// Connect to first reference
@@ -4006,7 +4006,7 @@ bool C4Game::InitNetworkFromReference(const C4Network2Reference &reference)
 	// Connect
 	if (Network.InitClient(reference, false) != C4Network2::IR_Success)
 	{
-		LogFatal(FormatString(LoadResStr("IDS_NET_NOHOSTCON"), host_data->getName()).getData());
+		LogFatal(FormatString(LoadResStr("IDS_NET_NOHOSTCON"), host_data->getName()).c_str());
 		return false;
 	}
 	// init control
@@ -4095,7 +4095,7 @@ bool C4Game::CheckObjectEnumeration()
 			// Invalid number
 			if (obj->Number < 1)
 			{
-				LogFatal(FormatString("Invalid object enumeration number (%d) of object %s (x=%d)", obj->Number, obj->id.ToString(), obj->GetX()).getData());
+				LogFatal(FormatString("Invalid object enumeration number (%d) of object %s (x=%d)", obj->Number, obj->id.ToString(), obj->GetX()).c_str());
 				return false;
 			}
 			// Max
@@ -4110,7 +4110,7 @@ bool C4Game::CheckObjectEnumeration()
 				{
 					if (obj->Number == other->Number)
 					{
-						LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s)", other->Number, obj->GetName(), other->GetName()).getData());
+						LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s)", other->Number, obj->GetName(), other->GetName()).c_str());
 						return false;
 					}
 				}
@@ -4121,7 +4121,7 @@ bool C4Game::CheckObjectEnumeration()
 				{
 					if (obj->Number == inactive->Number)
 					{
-						LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s(i))", inactive->Number, obj->GetName(), inactive->GetName()).getData());
+						LogFatal(FormatString("Duplicate object enumeration number %d (%s and %s(i))", inactive->Number, obj->GetName(), inactive->GetName()).c_str());
 						return false;
 					}
 				}
@@ -4743,7 +4743,7 @@ bool C4Game::SpeedUp()
 	// Use /fast to set to even higher speeds.
 	FrameSkip = Clamp<int32_t>(FrameSkip + 1, 1, 50);
 	FullSpeed = true;
-	GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).getData());
+	GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
 	return true;
 }
 
@@ -4754,7 +4754,7 @@ bool C4Game::SlowDown()
 	{
 		FullSpeed = false;
 	}
-	GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).getData());
+	GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
 	return true;
 }
 
@@ -4837,7 +4837,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 		}
 		else
 		{
-			throw C4AulExecError(FormatString("Invalid value for translation: %s", input_string.GetDataString().getData()).getData());
+			throw C4AulExecError(FormatString("Invalid value for translation: %s", input_string.GetDataString().getData()).c_str());
 		}
 	}
 	// This is a proplist. Resolve the language as the key.

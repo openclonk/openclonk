@@ -56,8 +56,8 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 		SetDlgItemTextW(hWnd,IDOK            ,GetWideChar(LoadResStr("IDS_BTN_RESTART")));
 		// Set Options
 		SendMessage(GetDlgItem(hWnd, IDC_GFXERR_FSCRN), BM_SETCHECK, Config.Graphics.Windowed?0:1, 0);
-		SetDlgItemTextW(hWnd,IDC_GFXERR_XINP ,FormatString("%d",Config.Graphics.ResX).GetWideChar());
-		SetDlgItemTextW(hWnd,IDC_GFXERR_YINP ,FormatString("%d",Config.Graphics.ResY).GetWideChar());
+		SetDlgItemTextW(hWnd,IDC_GFXERR_XINP ,GetWideChar(FormatString("%d",Config.Graphics.ResX).c_str()));
+		SetDlgItemTextW(hWnd,IDC_GFXERR_YINP ,GetWideChar(FormatString("%d",Config.Graphics.ResY).c_str()));
 		return TRUE;
 
 	case WM_DESTROY:

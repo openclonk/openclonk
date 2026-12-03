@@ -489,7 +489,7 @@ void C4ConsoleQtNewScenarioDlg::CreatePressed()
 	std::list<const char *> definitions = def_file_model.GetSelectedDefinitions();
 	if (definitions.size() > C4S_MaxDefinitions)
 	{
-		DoError(FormatString(::LoadResStr("IDS_ERR_TOOMANYDEFINITIONS"), (int)definitions.size(), (int)C4S_MaxDefinitions).getData());
+		DoError(FormatString(::LoadResStr("IDS_ERR_TOOMANYDEFINITIONS"), (int)definitions.size(), (int)C4S_MaxDefinitions).c_str());
 		ui.definitionTreeView->setFocus();
 		return;
 	}

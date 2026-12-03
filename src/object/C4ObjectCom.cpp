@@ -341,7 +341,7 @@ bool ObjectComDig(C4Object *cObj) // by DFA_WALK
 {
 	if (!ObjectActionDig(cObj))
 	{
-		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_NODIG"), cObj->GetName()).getData(), cObj);
+		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_NODIG"), cObj->GetName()).c_str(), cObj);
 		return false;
 	}
 	return true;

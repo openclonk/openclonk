@@ -178,7 +178,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 	if (pPing)
 	{
 		int iWait = ::Control.Network.ClientPerfStat(iClientID);
-		pPing->SetText(FormatString("%d ms", iWait).getData());
+		pPing->SetText(FormatString("%d ms", iWait).c_str());
 		pPing->SetColor(C4RGB(
 		                  Clamp(255-Abs(iWait)*5, 0, 255),
 		                  Clamp(255-iWait*5, 0, 255),
@@ -368,7 +368,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	}
 	// update connection ping
 	int iPing = pConn->getLag();
-	pPing->SetText(FormatString("%d ms", iPing).getData());
+	pPing->SetText(FormatString("%d ms", iPing).c_str());
 	// update description
 	// get connection usage
 	const char *szConnType;
@@ -384,7 +384,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	                            szConnType,
 	                            ::Network.NetIO.getNetIOName(pConn->getNetClass()),
 	                            pConn->getPeerAddr().ToString().getData(),
-	                            pConn->getPacketLoss()).getData());
+	                            pConn->getPacketLoss()).c_str());
 }
 
 void C4Network2ClientListBox::ConnectionListItem::OnButtonDisconnect(C4GUI::Control *pButton)

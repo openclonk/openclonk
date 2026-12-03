@@ -462,7 +462,7 @@ bool C4PlayerList::RemoveAtClient(int iClient, bool fDisconnect)
 	while ((pPlr = GetAtClient(iClient)))
 	{
 		// Log
-		Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).getData());
+		Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).c_str());
 		// Remove
 		Remove(pPlr, fDisconnect, false);
 	}
@@ -476,7 +476,7 @@ bool C4PlayerList::RemoveAtClient(const char *szName, bool fDisconnect)
 	while ((pPlr = GetAtClient(szName)))
 	{
 		// Log
-		Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).getData());
+		Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).c_str());
 		// Remove
 		Remove(pPlr, fDisconnect, false);
 	}
@@ -541,7 +541,7 @@ bool C4PlayerList::RemoveAtRemoteClient(bool fDisconnect, bool fNoCalls)
 	while ((pPlr = GetAtRemoteClient()))
 	{
 		// Log
-		Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).getData());
+		Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).c_str());
 		// Remove
 		Remove(pPlr, fDisconnect, fNoCalls);
 	}
@@ -569,7 +569,7 @@ bool C4PlayerList::RemoveLocal(bool fDisconnect, bool fNoCalls)
 			if (pPlr->LocalControl)
 			{
 				// Log
-				Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).getData());
+				Log(FormatString(LoadResStr("IDS_PRC_REMOVEPLR"),pPlr->GetName()).c_str());
 				// Remove
 				Remove(pPlr, fDisconnect, fNoCalls);
 				break;

@@ -341,7 +341,7 @@ static C4Value FnCall(C4PropList * _this, C4Value * Pars)
 		}
 	}
 	if (!fn)
-		throw C4AulExecError(FormatString("Call: no function %s", Pars[0].GetDataString().getData()).getData());
+		throw C4AulExecError(FormatString("Call: no function %s", Pars[0].GetDataString().getData()).c_str());
 	return fn->Exec(_this, &ParSet, true);
 }
 
@@ -505,7 +505,7 @@ static Nillable<C4String *> FnRegexReplace(C4PropList * _this, C4String *source,
 	}
 	catch (const std::regex_error& e)
 	{
-		throw C4AulExecError(FormatString("RegexReplace: %s", e.what()).getData());
+		throw C4AulExecError(FormatString("RegexReplace: %s", e.what()).c_str());
 	}
 }
 
@@ -533,7 +533,7 @@ static Nillable<C4ValueArray *> FnRegexSearch(C4PropList * _this, C4String *sour
 	}
 	catch (const std::regex_error& e)
 	{
-		throw C4AulExecError(FormatString("RegexSearch: %s", e.what()).getData());
+		throw C4AulExecError(FormatString("RegexSearch: %s", e.what()).c_str());
 	}
 }
 
@@ -564,7 +564,7 @@ static Nillable<C4ValueArray *> FnRegexMatch(C4PropList * _this, C4String *sourc
 	}
 	catch (const std::regex_error& e)
 	{
-		throw C4AulExecError(FormatString("RegexMatch: %s", e.what()).getData());
+		throw C4AulExecError(FormatString("RegexMatch: %s", e.what()).c_str());
 	}
 }
 
@@ -597,7 +597,7 @@ static Nillable<C4ValueArray *> FnRegexSplit(C4PropList * _this, C4String *sourc
 	}
 	catch (const std::regex_error& e)
 	{
-		throw C4AulExecError(FormatString("RegexSplit: %s", e.what()).getData());
+		throw C4AulExecError(FormatString("RegexSplit: %s", e.what()).c_str());
 	}
 }
 
@@ -708,7 +708,7 @@ static std::pair<Nillable<int32_t>, Nillable<int32_t>> minmax(const char *func, 
 		
 		if (!a->GetItem(0).CheckConversion(C4V_Int))
 		{
-			throw C4AulExecError(FormatString("%s: argument 1 must be int or array-of-int, but element %d of array is of type %s", func, 0, a->GetItem(0).GetTypeName()).getData());
+			throw C4AulExecError(FormatString("%s: argument 1 must be int or array-of-int, but element %d of array is of type %s", func, 0, a->GetItem(0).GetTypeName()).c_str());
 		}
 		int32_t min, max;
 		min = max = a->GetItem(0).getInt();
@@ -717,7 +717,7 @@ static std::pair<Nillable<int32_t>, Nillable<int32_t>> minmax(const char *func, 
 		{
 			if (!a->GetItem(i).CheckConversion(C4V_Int))
 			{
-				throw C4AulExecError(FormatString("%s: argument 1 must be int or array-of-int, but element %d of array is of type %s", func, i, a->GetItem(i).GetTypeName()).getData());
+				throw C4AulExecError(FormatString("%s: argument 1 must be int or array-of-int, but element %d of array is of type %s", func, i, a->GetItem(i).GetTypeName()).c_str());
 			}
 			int32_t value = a->GetItem(i).getInt();
 			min = std::min(min, value);
@@ -728,7 +728,7 @@ static std::pair<Nillable<int32_t>, Nillable<int32_t>> minmax(const char *func, 
 	}
 	else
 	{
-		throw C4AulExecError(FormatString("%s: argument 1 must be int or array-of-int, but is of type %s", func, a_val.GetTypeName()).getData());
+		throw C4AulExecError(FormatString("%s: argument 1 must be int or array-of-int, but is of type %s", func, a_val.GetTypeName()).c_str());
 	}
 }
 
@@ -956,7 +956,7 @@ static long FnWildcardMatch(C4PropList * _this, C4String *psString, C4String *ps
 
 static C4Value FnFatalError(C4PropList * _this, C4Value * Pars)
 {
-	throw C4AulExecError(FormatString("script: %s", FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).getData()).getData());
+	throw C4AulExecError(FormatString("script: %s", FnStringFormat(_this, Pars[0].getStr(), &Pars[1], 9).getData()).c_str());
 }
 
 static bool FnStartCallTrace(C4PropList * _this)

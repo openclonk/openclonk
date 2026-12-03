@@ -2060,18 +2060,18 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::SubscriptExpr *n
 
 	if (obj.CheckConversion(C4V_Array))
 	{
-		ENSURE_COND(index.CheckConversion(C4V_Int), FormatString("array access: index of type %s, but expected int", index.GetTypeName()).getData());
+		ENSURE_COND(index.CheckConversion(C4V_Int), FormatString("array access: index of type %s, but expected int", index.GetTypeName()).c_str());
 		v = obj.getArray()->GetItem(index.getInt());
 	}
 	else if (obj.CheckConversion(C4V_PropList))
 	{
-		ENSURE_COND(index.CheckConversion(C4V_String), FormatString("proplist access: index of type %s, but expected string", index.GetTypeName()).getData());
+		ENSURE_COND(index.CheckConversion(C4V_String), FormatString("proplist access: index of type %s, but expected string", index.GetTypeName()).c_str());
 		if (!obj.getPropList()->GetPropertyByS(index.getStr(), &v))
 			v.Set0();
 	}
 	else
 	{
-		ENSURE_COND(false, FormatString("can't access %s as array or proplist", obj.GetTypeName()).getData());
+		ENSURE_COND(false, FormatString("can't access %s as array or proplist", obj.GetTypeName()).c_str());
 	}
 }
 
@@ -2084,9 +2084,9 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::SliceExpr *n)
 	n->end->accept(this);
 	C4Value &end = v;
 
-	ENSURE_COND(obj.CheckConversion(C4V_Array), FormatString("array slice: can't access %s as an array", obj.GetTypeName()).getData());
-	ENSURE_COND(start.CheckConversion(C4V_Int), FormatString("array slice: start index of type %s, int expected", start.GetTypeName()).getData());
-	ENSURE_COND(end.CheckConversion(C4V_Int), FormatString("array slice: end index of type %s, int expected", end.GetTypeName()).getData());
+	ENSURE_COND(obj.CheckConversion(C4V_Array), FormatString("array slice: can't access %s as an array", obj.GetTypeName()).c_str());
+	ENSURE_COND(start.CheckConversion(C4V_Int), FormatString("array slice: start index of type %s, int expected", start.GetTypeName()).c_str());
+	ENSURE_COND(end.CheckConversion(C4V_Int), FormatString("array slice: end index of type %s, int expected", end.GetTypeName()).c_str());
 
 	v.SetArray(obj.getArray()->GetSlice(start.getInt(), end.getInt()));
 }
