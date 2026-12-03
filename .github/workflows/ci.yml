@@ -28,6 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
+        # apt mirrors occasionally hang; fail fast instead of after six hours
+        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
@@ -55,6 +57,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
+        # apt mirrors occasionally hang; fail fast instead of after six hours
+        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev \
