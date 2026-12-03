@@ -77,3 +77,24 @@ TEST(StringSerializationTest, IniDefaultIsOmitted)
 	StringHolder written;
 	EXPECT_EQ("", DecompileToBuf<StdCompilerINIWrite>(written));
 }
+
+TEST(StringSerializationTest, CharArrayMatchesString)
+{
+	// Configuration settings moved from char arrays to std::string
+	struct CharArrayHolder
+	{
+		char Text[64];
+		void CompileFunc(StdCompiler *comp) { comp->Value(mkNamingAdapt(mkStringAdaptM(Text), "Text", "")); }
+	};
+	const char *values[] = { "plain", "with space", "quote \" and \\ backslash", "semi;colon", "umlaut \xc3\xa4" };
+	for (const char *value : values)
+	{
+		CharArrayHolder old_holder; SCopy(value, old_holder.Text, sizeof(old_holder.Text) - 1);
+		StringHolder new_holder; new_holder.Text = value;
+		std::string old_ini = DecompileToBuf<StdCompilerINIWrite>(old_holder);
+		EXPECT_EQ(old_ini, DecompileToBuf<StdCompilerINIWrite>(new_holder));
+		StringHolder read;
+		CompileFromBuf<StdCompilerINIRead>(read, old_ini);
+		EXPECT_EQ(value, read.Text);
+	}
+}
