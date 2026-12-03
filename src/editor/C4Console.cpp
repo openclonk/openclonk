@@ -202,7 +202,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	else
 	{
 		// Do not save to temp network file
-		if (Game.TempScenarioFile && ItemIdentical(Game.TempScenarioFile.getData(), Game.ScenarioFilename))
+		if (!Game.TempScenarioFile.empty() && ItemIdentical(Game.TempScenarioFile.c_str(), Game.ScenarioFilename))
 		{
 			Message(LoadResStr("IDS_CNS_NONETREFSAVE"));
 			return false;

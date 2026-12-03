@@ -126,9 +126,8 @@ bool C4FullScreen::ViewportCheck()
 				// Activate mouse control
 				::MouseControl.Init(player_count);
 				// Display message for how to open observer menu (this message will be cleared if any owned viewport opens)
-				StdStrBuf key;
-				key.Format("<c ffff00><%s></c>", Game.KeyboardInput.GetKeyCodeNameByKeyName("FullscreenMenuOpen", false).getData());
-				::GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_PRESSORPUSHANYGAMEPADBUTT"), key.getData()).c_str());
+				std::string key = FormatString("<c ffff00><%s></c>", GetKeyboardInputName("FullscreenMenuOpen", false).c_str());
+				::GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_PRESSORPUSHANYGAMEPADBUTT"), key.c_str()).c_str());
 			}
 		}
 		break;

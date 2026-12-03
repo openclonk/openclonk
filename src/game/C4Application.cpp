@@ -70,13 +70,13 @@ bool C4Application::DoInit(int argc, char * argv[])
 {
 	assert(AppState == C4AS_None);
 	// Config overwrite by parameter
-	StdStrBuf sConfigFilename;
+	std::optional<std::string> sConfigFilename;
 	for (int32_t iPar=0; iPar < argc; iPar++)
 		if (SEqual2NoCase(argv[iPar], "--config="))
-			sConfigFilename.Copy(argv[iPar] + 9);
+			sConfigFilename = argv[iPar] + 9;
 	// Config check
 	Config.Init();
-	Config.Load(sConfigFilename.getData());
+	Config.Load(sConfigFilename ? sConfigFilename->c_str() : nullptr);
 	Config.Save();
 	// sometimes, the configuration can become corrupted due to loading errors or w/e
 	// check this and reset defaults if necessary
@@ -202,12 +202,12 @@ void C4Application::ClearCommandLine()
 void C4Application::ParseCommandLine(int argc, char * argv[])
 {
 	argv0 = argv[0];
-	StdStrBuf CmdLine("Command line:");
+	std::string CmdLine("Command line:");
 	for(int i = 0; i < argc; ++i) {
-		CmdLine.Append(" ");
-		CmdLine.Append(argv[i]);
+		CmdLine += " ";
+		CmdLine += argv[i];
 	}
-	Log(CmdLine.getData());
+	Log(CmdLine.c_str());
 
 	ClearCommandLine();
 	Game.NetworkActive = false;
@@ -356,9 +356,9 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		// network game comment
 		case 'm': Config.Network.Comment.CopyValidated(optarg); break;
 		// record dump
-		case 'R': Game.RecordDumpFile.Copy(optarg); break;
+		case 'R': Game.RecordDumpFile = optarg; break;
 		// record stream
-		case 'e': Game.RecordStream.Copy(optarg); break;
+		case 'e': Game.RecordStream = optarg; break;
 		// startup start screen
 		case 's': C4Startup::SetStartScreen(optarg); break;
 		// additional read-only data path
@@ -370,10 +370,10 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		// set custom scenario parameter by command line
 		case 'S':
 			{
-			StdStrBuf sopt, soptval; sopt.Copy(optarg);
+			std::string sopt = optarg;
 			int32_t val=1;
-			if (sopt.SplitAtChar('=', &soptval)) val=atoi(soptval.getData());
-			Game.StartupScenarioParameters.SetValue(sopt.getData(), val, false);
+			if (std::optional<std::string> soptval = SplitAtChar(sopt, '=')) val=atoi(soptval->c_str());
+			Game.StartupScenarioParameters.SetValue(sopt.c_str(), val, false);
 			}
 			break;
 		// debug configs
@@ -456,7 +456,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		// record stream
 		if (SEqualNoCase(GetExtension(szParameter),"c4r"))
 		{
-			Game.RecordStream.Copy(szParameter);
+			Game.RecordStream = szParameter;
 		}
 		// Direct join by URL
 		if (SEqual2NoCase(szParameter, "clonk:") || SEqual2NoCase(szParameter, "openclonk:"))
@@ -499,7 +499,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 	SReplaceChar(Game.DefinitionFilenames, AltDirectorySeparator, DirectorySeparator);
 	std::replace(begin(IncomingKeyfile), end(IncomingKeyfile), AltDirectorySeparator, DirectorySeparator);
 	std::replace(begin(IncomingUpdate), end(IncomingUpdate), AltDirectorySeparator, DirectorySeparator);
-	Game.RecordStream.ReplaceChar(AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(Game.RecordStream, AltDirectorySeparator, DirectorySeparator);
 #endif
 
 	// Default to editor if scenario given, player mode otherwise
@@ -852,7 +852,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	if (!::FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &::GraphicsResource.Files))
 		return false;
 	// OK; reinit all fonts
-	StdStrBuf sOldFont; sOldFont.Copy(Config.General.RXFontName);
+	std::string sOldFont = Config.General.RXFontName;
 	int32_t iOldFontSize = Config.General.RXFontSize;
 	SCopy(szFontFace, Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
 	Config.General.RXFontSize = iFontSize;
@@ -860,7 +860,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	{
 		// failed :o
 		// shouldn't happen. Better restore config.
-		SCopy(sOldFont.getData(), Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
+		SCopy(sOldFont.c_str(), Config.General.RXFontName, sizeof Config.General.RXFontName - 1);
 		Config.General.RXFontSize = iOldFontSize;
 		return false;
 	}

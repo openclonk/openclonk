@@ -537,16 +537,8 @@ static Nillable<long> FnGetAverageTextureColor(C4PropList * _this, C4String* tex
 		return C4Void();
 	}
 	// Check texture
-	StdStrBuf texture_name;
-	texture_name.Ref(texture->GetCStr());
-	const char* pch = strchr(texture_name.getData(), '-');
-	if (pch != nullptr)
-	{
-		size_t len = pch - texture_name.getData();
-		texture_name.Copy();
-		texture_name.SetLength(len);
-	}
-	C4Texture* Tex = ::TextureMap.GetTexture(texture_name.getData());
+	std::string texture_name(TextUntil(texture->GetCStr(), '-'));
+	C4Texture* Tex = ::TextureMap.GetTexture(texture_name.c_str());
 	if (!Tex)
 	{
 		return C4Void();
@@ -1676,9 +1668,10 @@ static bool FnIsEditor(C4PropList * _this) { return Game.Parameters.IsEditor; }
 static C4String *FnGetLeague(C4PropList * _this, long idx)
 {
 	// get indexed league
-	StdStrBuf sIdxLeague;
-	if (!Game.Parameters.League.GetSection(idx, &sIdxLeague)) return nullptr;
-	return String(sIdxLeague.getData());
+	std::optional<std::string_view> league = GetSection(Game.Parameters.League, idx);
+	// empty sections give nil, too
+	if (!league || league->empty()) return nullptr;
+	return String(std::string(*league).c_str());
 }
 
 static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
@@ -2838,11 +2831,10 @@ static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, 
 	else
 		iType = C4GM_Global;
 	// remove speech?
-	StdStrBuf sMsg;
-	sMsg.Ref(szMsg);
-	if (dwFlags & C4GM_DropSpeech) sMsg.SplitAtChar('$', nullptr);
+	std::string sMsg = szMsg;
+	if (dwFlags & C4GM_DropSpeech) SplitAtChar(sMsg, '$');
 	// create it!
-	return ::Messages.New(iType, sMsg, pObj, iOwner, iOffX, iOffY, (uint32_t)dwClr, idDeco, pSrc, dwFlags, iHSize);
+	return ::Messages.New(iType, sMsg.c_str(), pObj, iOwner, iOffX, iOffY, (uint32_t)dwClr, idDeco, pSrc, dwFlags, iHSize);
 }
 
 static int FnGuiOpen(C4PropList * _this, C4PropList *menu)
@@ -2924,28 +2916,28 @@ static bool FnSetNextScenario(C4PropList * _this, C4String *szNextMission, C4Str
 	if (!szNextMission || szNextMission->GetData().empty())
 	{
 		// param empty: clear next mission
-		Game.NextMission.Clear();
-		Game.NextMissionText.Clear();
+		Game.NextMission.clear();
+		Game.NextMissionText.clear();
 	}
 	else
 	{
 		// set next mission, button and button desc if given
-		Game.NextMission.Copy(szNextMission->GetData());
+		Game.NextMission = szNextMission->GetData();
 		if (szNextMissionText && szNextMissionText->GetCStr())
 		{
-			Game.NextMissionText.Copy(szNextMissionText->GetData());
+			Game.NextMissionText = szNextMissionText->GetData();
 		}
 		else
 		{
-			Game.NextMissionText.Copy(LoadResStr("IDS_BTN_NEXTMISSION"));
+			Game.NextMissionText = LoadResStr("IDS_BTN_NEXTMISSION");
 		}
 		if (szNextMissionDesc && szNextMissionDesc->GetCStr())
 		{
-			Game.NextMissionDesc.Copy(szNextMissionDesc->GetData());
+			Game.NextMissionDesc = szNextMissionDesc->GetData();
 		}
 		else
 		{
-			Game.NextMissionDesc.Copy(LoadResStr("IDS_DESC_NEXTMISSION"));
+			Game.NextMissionDesc = LoadResStr("IDS_DESC_NEXTMISSION");
 		}
 	}
 	return true;

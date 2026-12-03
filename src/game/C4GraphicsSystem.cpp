@@ -246,24 +246,24 @@ bool C4GraphicsSystem::SaveScreenshot(bool save_all, float zoom_factor_all)
 {
 	// Find a unique screenshot filename by iterating over all possible names
 	// Keep static counter so multiple screenshots in succession do not use same filename even if the background thread hasn't started writing the file yet
-	StdStrBuf filename;
+	std::string filename;
 	static int32_t screenshot_index = 1;
 	const char *filepath = nullptr;
 	do
 	{
-		filename.Format("Screenshot%03i.png", screenshot_index++);
+		filename = FormatString("Screenshot%03i.png", screenshot_index++);
 	}
-	while (FileExists(filepath = Config.AtScreenshotPath(filename.getData())));
+	while (FileExists(filepath = Config.AtScreenshotPath(filename.c_str())));
 
 	// log if successful/where it has been stored
 	bool can_save = DoSaveScreenshot(save_all, filepath, zoom_factor_all);
 	if (!can_save)
 	{
-		LogF(LoadResStr("IDS_PRC_SCREENSHOTERROR"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.getData())));
+		LogF(LoadResStr("IDS_PRC_SCREENSHOTERROR"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.c_str())));
 	}
 	else
 	{
-		LogF(LoadResStr("IDS_PRC_SCREENSHOT"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.getData())));
+		LogF(LoadResStr("IDS_PRC_SCREENSHOT"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.c_str())));
 	}
 
 	// return success
@@ -457,9 +457,8 @@ void C4GraphicsSystem::FlashMessage(const char *message)
 
 void C4GraphicsSystem::FlashMessageOnOff(const char *description, bool switch_on)
 {
-	StdStrBuf message;
-	message.Format("%s: %s", description, LoadResStr(switch_on ? "IDS_CTL_ON" : "IDS_CTL_OFF"));
-	FlashMessage(message.getData());
+	std::string message = FormatString("%s: %s", description, LoadResStr(switch_on ? "IDS_CTL_ON" : "IDS_CTL_OFF"));
+	FlashMessage(message.c_str());
 }
 
 void C4GraphicsSystem::DrawFlashMessage()
@@ -490,40 +489,40 @@ void C4GraphicsSystem::DrawHelp()
 	int32_t x = ::Viewports.ViewportArea.X;
 	int32_t y = ::Viewports.ViewportArea.Y;
 	int32_t wdt = ::Viewports.ViewportArea.Wdt;
-	StdStrBuf text;
+	std::string text;
 	// left coloumn
-	text.AppendFormat("[%s]\n\n", LoadResStr("IDS_CTL_GAMEFUNCTIONS"));
+	text += FormatString("[%s]\n\n", LoadResStr("IDS_CTL_GAMEFUNCTIONS"));
 	// main functions
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ToggleShowHelp").getData(), LoadResStr("IDS_CON_HELP"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("MusicToggle").getData(), LoadResStr("IDS_CTL_MUSIC"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("NetClientListDlgToggle").getData(), LoadResStr("IDS_DLG_NETWORK"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ToggleShowHelp").c_str(), LoadResStr("IDS_CON_HELP"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("MusicToggle").c_str(), LoadResStr("IDS_CTL_MUSIC"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("NetClientListDlgToggle").c_str(), LoadResStr("IDS_DLG_NETWORK"));
 	// messages
-	StdCopyStrBuf strAltChatKey(GetKeyboardInputName("ChatOpen", false, 0));
-	text.AppendFormat("\n<c ffff00>%s/%s</c> - %s\n", GetKeyboardInputName("ChatOpen", false, 1).getData(), strAltChatKey.getData(), LoadResStr("IDS_CTL_SENDMESSAGE"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("MsgBoardScrollUp").getData(), LoadResStr("IDS_CTL_MESSAGEBOARDBACK"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("MsgBoardScrollDown").getData(), LoadResStr("IDS_CTL_MESSAGEBOARDFORWARD"));
+	std::string strAltChatKey(GetKeyboardInputName("ChatOpen", false, 0));
+	text += FormatString("\n<c ffff00>%s/%s</c> - %s\n", GetKeyboardInputName("ChatOpen", false, 1).c_str(), strAltChatKey.c_str(), LoadResStr("IDS_CTL_SENDMESSAGE"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("MsgBoardScrollUp").c_str(), LoadResStr("IDS_CTL_MESSAGEBOARDBACK"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("MsgBoardScrollDown").c_str(), LoadResStr("IDS_CTL_MESSAGEBOARDFORWARD"));
 	// irc chat
-	text.AppendFormat("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ToggleChat").getData(), LoadResStr("IDS_CTL_IRCCHAT"));
+	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ToggleChat").c_str(), LoadResStr("IDS_CTL_IRCCHAT"));
 	// scoreboard
-	text.AppendFormat("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScoreboardToggle").getData(), LoadResStr("IDS_CTL_SCOREBOARD"));
+	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScoreboardToggle").c_str(), LoadResStr("IDS_CTL_SCOREBOARD"));
 	// screenshots
-	text.AppendFormat("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").getData(), LoadResStr("IDS_CTL_SCREENSHOT"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").getData(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
+	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").c_str(), LoadResStr("IDS_CTL_SCREENSHOT"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").c_str(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
-	text.Clear();
+	text.clear();
 	// game speed
-	text.AppendFormat("\n\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("GameSpeedUp").getData(), LoadResStr("IDS_CTL_GAMESPEEDUP"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("GameSlowDown").getData(), LoadResStr("IDS_CTL_GAMESPEEDDOWN"));
+	text += FormatString("\n\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("GameSpeedUp").c_str(), LoadResStr("IDS_CTL_GAMESPEEDUP"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("GameSlowDown").c_str(), LoadResStr("IDS_CTL_GAMESPEEDDOWN"));
 	// debug
-	text.AppendFormat("\n\n[%s]\n\n", "Debug");
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgModeToggle").getData(), LoadResStr("IDS_CTL_DEBUGMODE"));
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").getData(), "Entrance+Vertices");
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").getData(), "Actions/Commands/Pathfinder/Lights/Menus");
-	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").getData(), "8-bit surfaces");
-	pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	text += FormatString("\n\n[%s]\n\n", "Debug");
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgModeToggle").c_str(), LoadResStr("IDS_CTL_DEBUGMODE"));
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").c_str(), "Entrance+Vertices");
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").c_str(), "Actions/Commands/Pathfinder/Lights/Menus");
+	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").c_str(), "8-bit surfaces");
+	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()
