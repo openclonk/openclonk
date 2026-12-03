@@ -44,7 +44,7 @@ import sys
 import tempfile
 import time
 
-from ci_checksum import WINDOWS, provide_data
+from ci_checksum import TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 from ci_savegame import ERROR_LINE, SCENARIO, checksum
 
 SEED = 42
@@ -64,7 +64,7 @@ LEAVE_FRAME = GAME_FRAMES // 2
 HOST_END_FRAME = END_FRAME + 1000
 # Seconds the lobby waits for the clients before the game starts.
 LOBBY_SECONDS = 6
-TIMEOUT = 120
+TIMEOUT = 120 * TIMEOUT_SCALE
 
 DESYNC_LINES = ['Synchronization loss']
 SHUTDOWN_LINE = 'Engine shut down.'
@@ -239,6 +239,7 @@ def main():
 	finally:
 		for p in processes:
 			p.kill()
+			keep_log(p.log_path, 'network-' + p.name)
 	if problems:
 		for p in processes:
 			if p.proc:

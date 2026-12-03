@@ -23,10 +23,10 @@ import sys
 import tempfile
 import time
 
-from ci_checksum import SRC, WINDOWS, provide_data
+from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 
 SCENARIO = os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')
-TIMEOUT = 300
+TIMEOUT = 300 * TIMEOUT_SCALE
 # The server keeps running after the game is over, so every run is ended
 # with --quit-after-frames. That shuts the engine down properly, which
 # finishes records, unlike killing the process.
@@ -36,7 +36,7 @@ TIMEOUT = 300
 # explosions phase with burning objects.
 CASES = [(42, 1, 1000), (7, 1, 1500)]
 
-ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*)$', re.M)
+ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
 CHECKSUM = re.compile(r'ProfileSlice: checksum=(\d+)')
 
 
@@ -68,6 +68,7 @@ def run_server(server, userdata, args, name, timeout=TIMEOUT):
 			proc.wait()
 			log.write('\n*** timed out after %ds\n' % timeout)
 		proc.stdin.close()
+	keep_log(log_path, name)
 	with open(log_path, errors='replace') as f:
 		return f.read()
 

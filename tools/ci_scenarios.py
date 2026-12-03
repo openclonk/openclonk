@@ -11,10 +11,13 @@ a sync value, a hash of the values that network games compare to detect a
 desync; both runs must end with the same sync value, otherwise the
 simulation is not deterministic.
 
+--once runs every scenario only once, for slow builds such as the sanitizer
+build in CI, where the comparison is not the point.
+
 --write-values=<file> writes the sync value of every scenario to a file, so
 that tools/ci_compare_values.py can compare them between platforms.
 
-usage: ci_scenarios.py [--write-values=<file>] <build dir> [scenario name ...]
+usage: ci_scenarios.py [--write-values=<file>] [--once] [--jobs=N] <build dir> [scenario name ...]
 """
 import argparse
 import concurrent.futures
@@ -26,7 +29,7 @@ import sys
 import tempfile
 import time
 
-from ci_checksum import SRC, WINDOWS, provide_data
+from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
 
 TESTS = os.path.join(SRC, 'planet', 'Tests.ocf')
 FRAMES = 5000
@@ -50,8 +53,9 @@ SCENARIOS = {
 }
 
 # Script errors (compile and runtime) and engine errors (LogFatal) are logged
-# as "ERROR: ..." and "FATAL ERROR: ...". Assertion messages go to stderr.
-ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*)$', re.M)
+# as "ERROR: ..." and "FATAL ERROR: ...". Assertion messages and sanitizer
+# errors ("==pid==ERROR: AddressSanitizer: ...") go to stderr.
+ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
 QUIT_LINE = 'Quitting after'
 # "Quitting after 5000 frames, sync value 1a2b3c4d (Frm 5000 Ctrl ... Sct 12)"
 SYNC_LINE = re.compile(r'Quitting after \d+ frames, sync value ([0-9a-f]+) \((.*)\)')
@@ -62,24 +66,28 @@ def make_userdata():
 	with open(os.path.join(userdata, 'config.txt'), 'w') as f:
 		path = os.path.join(userdata, '').replace('\\', '\\\\')
 		f.write('[General]\nUserDataPath="%s"\nParticipants=""\n' % path)
-	player = os.path.join(userdata, 'Tester.ocp')
+	# The engine packs the player file into the system temp directory under
+	# its file name plus a number, and processes running side by side can
+	# pick the same number (C4ControlJoinPlayer, MakeTempFilename). So every
+	# process gets its own file name.
+	player = os.path.join(userdata, 'Tester-%s.ocp' % os.path.basename(userdata))
 	os.mkdir(player)
 	with open(os.path.join(player, 'Player.txt'), 'w') as f:
 		f.write('[Player]\nName=Tester\n')
-	return userdata
+	return userdata, player
 
 
 def run(server, name, settings):
 	"""Run one scenario, return (ok, message, seconds, log, sync value, sync details)."""
 	frames = settings.get('frames', FRAMES)
-	timeout = settings.get('timeout', TIMEOUT)
-	userdata = make_userdata()
+	timeout = settings.get('timeout', TIMEOUT) * TIMEOUT_SCALE
+	userdata, player = make_userdata()
 	log_path = os.path.join(userdata, 'server.log')
 	args = [server, '--unthrottled', '--config=' + os.path.join(userdata, 'config.txt'),
 	        '--language=US', '--seed=1', '--quit-after-frames=%d' % frames,
 	        os.path.join(TESTS, name)]
 	# Most test scenarios only start their tests once a player joins.
-	args.append(os.path.join(userdata, 'Tester.ocp'))
+	args.append(player)
 	start = time.time()
 	with open(log_path, 'w') as log:
 		# The server quits when stdin closes, so keep a pipe open.
@@ -95,6 +103,7 @@ def run(server, name, settings):
 	seconds = time.time() - start
 	with open(log_path, errors='replace') as f:
 		text = f.read()
+	keep_log(log_path, 'scenario-' + name)
 	shutil.rmtree(userdata, ignore_errors=True)
 
 	expected = [re.compile(p) for p in settings.get('expect', [])]
@@ -127,6 +136,8 @@ def run(server, name, settings):
 def main():
 	parser = argparse.ArgumentParser(description='Run every test scenario twice and compare the sync values.')
 	parser.add_argument('--write-values', metavar='FILE', help='write "scenario sync value" lines to FILE')
+	parser.add_argument('--once', action='store_true', help='run every scenario only once, without comparing sync values (for slow builds)')
+	parser.add_argument('--jobs', type=int, default=os.cpu_count() or 2, help='number of servers to run at the same time')
 	parser.add_argument('build_dir')
 	parser.add_argument('scenarios', nargs='*')
 	options = parser.parse_args()
@@ -147,10 +158,10 @@ def main():
 	# The runs are independent, so run them side by side. Both runs of a
 	# scenario are submitted one after the other, so that they finish at
 	# about the same time and the result can be printed right away.
-	with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+	with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
 		futures = {}
 		for name, settings in todo:
-			runs = [pool.submit(run, server, name, settings) for _ in range(2)]
+			runs = [pool.submit(run, server, name, settings) for _ in range(1 if options.once else 2)]
 			for future in runs:
 				futures[future] = (name, settings, runs)
 		done = set()
@@ -159,7 +170,8 @@ def main():
 			if name in done or not all(f.done() for f in runs):
 				continue
 			done.add(name)
-			(ok1, message1, seconds1, text1, value1, details1), (ok2, message2, seconds2, text2, value2, details2) = [f.result() for f in runs]
+			results = [f.result() for f in runs]
+			(ok1, message1, seconds1, text1, value1, details1), (ok2, message2, seconds2, text2, value2, details2) = results[0], results[-1]
 			seconds = max(seconds1, seconds2)
 			if not ok1 or not ok2:
 				which, message, text = (1, message1, text1) if not ok1 else (2, message2, text2)
@@ -186,7 +198,7 @@ def main():
 		with open(options.write_values, 'w') as f:
 			for name in sorted(values):
 				f.write('%s %s\n' % (name, values[name]))
-	print('\n%d scenarios run twice, %d failed, %d skipped in %.0fs' % (len(todo), len(failed), len(names) - len(todo), time.time() - start))
+	print('\n%d scenarios run %s, %d failed, %d skipped in %.0fs' % (len(todo), 'once' if options.once else 'twice', len(failed), len(names) - len(todo), time.time() - start))
 	sys.exit(1 if failed else 0)
 
 

@@ -17,6 +17,22 @@ import time
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WINDOWS = os.name == 'nt'
+# Slow builds (debug, sanitizers) set OC_TEST_TIMEOUT_SCALE to multiply the
+# timeouts of all ci_*.py tests.
+TIMEOUT_SCALE = float(os.environ.get('OC_TEST_TIMEOUT_SCALE', '1'))
+# If set, every server log is copied there, e.g. to look for sanitizer
+# reports in runs that passed.
+LOG_DIR = os.environ.get('OC_TEST_LOG_DIR')
+
+
+def keep_log(path, label):
+	"""Copy a server log to OC_TEST_LOG_DIR, if set."""
+	if not LOG_DIR or not os.path.exists(path):
+		return
+	os.makedirs(LOG_DIR, exist_ok=True)
+	fd, copy = tempfile.mkstemp(prefix=re.sub(r'[^\w.-]', '_', label) + '-', suffix='.log', dir=LOG_DIR)
+	os.close(fd)
+	shutil.copyfile(path, copy)
 
 
 def link(target, name):
@@ -56,7 +72,7 @@ def run(server, seed, length, timeout=300):
 	with open(log_path, 'w') as log:
 		# The server quits when stdin closes, so keep a pipe open.
 		proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
-		deadline = time.time() + timeout
+		deadline = time.time() + timeout * TIMEOUT_SCALE
 		text = ''
 		while time.time() < deadline:
 			time.sleep(1)
@@ -66,9 +82,12 @@ def run(server, seed, length, timeout=300):
 				break
 		proc.kill()
 		proc.wait()
+	keep_log(log_path, 'checksum-%d-%d' % (seed, length))
 	match = re.search(r'ProfileSlice: checksum=(\d+)', text)
 	if not match:
 		print(text[-3000:])
+		if time.time() >= deadline:
+			print('*** timed out after %ds' % (timeout * TIMEOUT_SCALE))
 	shutil.rmtree(userdata, ignore_errors=True)
 	return int(match.group(1)) if match else None
 
