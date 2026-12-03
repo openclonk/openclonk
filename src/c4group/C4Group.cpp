@@ -707,11 +707,10 @@ bool C4Group::Open(const char *group_name, bool do_create)
 	std::string group_name_real(group_name_native);
 	do
 	{
-		if (!TruncatePath(&group_name_real[0]))
+		if (!TruncatePath(&group_name_real))
 		{
 			return Error(FormatString(R"(Open("%s"): File not found)", group_name_native.c_str()).c_str());
 		}
-		group_name_real.resize(std::strlen(group_name_real.c_str()));
 	}
 	while (!FileExists(group_name_real.c_str()));
 

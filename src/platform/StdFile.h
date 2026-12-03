@@ -40,13 +40,12 @@ const char *GetExtension(const char *fname);
 void DefaultExtension(std::string *filename, const char *extension);
 void EnforceExtension(std::string *filename, const char *extension);
 void RemoveExtension(std::string *filename);
-void AppendBackslash(char *szFileName);
-void TruncateBackslash(char *szFilename);
 void MakeTempFilename(std::string *filename);
 bool WildcardListMatch(const char *szWildcardList, const char *szString); // match string in list like *.png|*.bmp
 bool IsWildcardString(const char *szString); // does szString contain wildcard characters?
 bool WildcardMatch(const char *szWildcard, const char *szString);
-bool TruncatePath(char *szPath);
+// Removes the last directory separator and everything after it. Returns false if there is none.
+bool TruncatePath(std::string *path);
 // (Extended) parent path without trailing backslash, or nothing if there is none
 std::optional<std::string> GetParentPath(const char *filename);
 const char *GetRelativePathS(const char *strPath, const char *strRelativeTo);
@@ -59,7 +58,7 @@ size_t FileSize(int fdes);
 int FileTime(const char *fname);
 bool EraseFile(const char *szFileName);
 bool RenameFile(const char *szFileName, const char *szNewFileName);
-void MakeFilenameFromTitle(char *szTitle);
+void MakeFilenameFromTitle(std::string *title);
 
 bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttributes=false);
 bool EraseDirectory(const char *szDirName);

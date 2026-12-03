@@ -51,12 +51,12 @@ void C4Network2Players::Init()
 		// But prepare empty host list before recreation
 		JoinLocalPlayer("", true);
 		Game.PlayerInfos.CreateRestoreInfosForJoinedScriptPlayers(Game.RestorePlayerInfos);
-		JoinLocalPlayer(Game.PlayerFilenames, false);
+		JoinLocalPlayer(Game.PlayerFilenames.c_str(), false);
 	}
 	else
 	{
 		// Client: join the local player(s)
-		JoinLocalPlayer(Game.PlayerFilenames, true);
+		JoinLocalPlayer(Game.PlayerFilenames.c_str(), true);
 	}
 }
 

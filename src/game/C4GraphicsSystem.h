@@ -60,7 +60,7 @@ public:
 	inline void OverwriteBg() { InvalidateBg(); }
 
 private:
-	char FlashMessageText[C4MaxTitle+1];
+	std::string FlashMessageText;
 	int32_t FlashMessageTime;
 	int32_t FlashMessageX;
 	int32_t FlashMessageY;

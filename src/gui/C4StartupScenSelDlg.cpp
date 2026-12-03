@@ -582,10 +582,7 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 	if (szNewName == sName) return true;
 	std::string fn = szNewName;
 	// generate new file name
-	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
-	fn.append(8, '\0');
-	MakeFilenameFromTitle(fn.data());
-	fn.resize(std::strlen(fn.c_str()));
+	MakeFilenameFromTitle(&fn);
 	if (fn.empty()) return false;
 	const char *szExt = GetDefaultExtension();
 	if (szExt) { fn += "."; fn += szExt; }
@@ -1782,12 +1779,11 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;
-		SCopy(sDefinitions.c_str(),
- ::Game.DefinitionFilenames, (sizeof Game.DefinitionFilenames)-1);
+		::Game.DefinitionFilenames = sDefinitions;
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway
-		SCopy("Objects.ocd", ::Game.DefinitionFilenames, sizeof(::Game.DefinitionFilenames) - 1);
+		::Game.DefinitionFilenames = "Objects.ocd";
 	// set other default startup parameters
 	::Game.fLobby = !!::Game.NetworkActive; // always lobby in network
 	::Game.fObserve = false;

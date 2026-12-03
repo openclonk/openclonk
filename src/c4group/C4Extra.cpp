@@ -45,7 +45,7 @@ bool C4Extra::Init()
 	// load from all definitions that are activated
 	// add first definition first, so the priority will be lowest
 	// (according to definition load/overload order)
-	for (int cseg=0; std::optional<std::string> szSegment = C4Group_GetSegment(Game.DefinitionFilenames,cseg,';'); cseg++)
+	for (int cseg=0; std::optional<std::string> szSegment = C4Group_GetSegment(Game.DefinitionFilenames.c_str(),cseg,';'); cseg++)
 	{
 		for(auto & ExtraGroup : ExtraGroups)
 		{

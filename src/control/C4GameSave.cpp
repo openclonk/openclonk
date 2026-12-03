@@ -38,8 +38,8 @@ bool C4GameSave::SaveCreateGroup(const char *szFilename, C4Group &hUseGroup)
 	EraseItem(szFilename);
 	// copy from previous group?
 	if (GetCopyScenario())
-		if (!ItemIdentical(Game.ScenarioFilename, szFilename))
-			if (!C4Group_CopyItem(Game.ScenarioFilename, szFilename))
+		if (!ItemIdentical(Game.ScenarioFilename.c_str(), szFilename))
+			if (!C4Group_CopyItem(Game.ScenarioFilename.c_str(), szFilename))
 				{ LogF(LoadResStr("IDS_CNS_SAVEASERROR"), szFilename); return false; }
 	// open it
 	if (!hUseGroup.Open(szFilename, !GetCopyScenario()))
@@ -85,7 +85,7 @@ bool C4GameSave::SaveCore()
 	if (IsExact())
 	{
 		// Store used definitions
-		rC4S.Definitions.SetModules(Game.DefinitionFilenames,Config.General.SystemDataPath.c_str(), Config.General.UserDataPath.c_str());
+		rC4S.Definitions.SetModules(Game.DefinitionFilenames.c_str(),Config.General.SystemDataPath.c_str(), Config.General.UserDataPath.c_str());
 		// Save game parameters
 		if (!Game.Parameters.Save(*pSaveGroup, &Game.C4S)) return false;
 	}
@@ -306,13 +306,13 @@ void C4GameSave::WriteDescLeague(std::string &sBuf, bool fLeague, const char *st
 void C4GameSave::WriteDescDefinitions(std::string &sBuf)
 {
 	// Definition specs
-	if (Game.DefinitionFilenames[0])
+	if (!Game.DefinitionFilenames.empty())
 	{
 		std::string szDef;
 		// Desc
 		sBuf.append(LoadResStr("IDS_DESC_DEFSPECS"));
 		// Get definition modules
-		for (int cnt=0; SGetModule(Game.DefinitionFilenames,cnt,szDef); cnt++)
+		for (int cnt=0; SGetModule(Game.DefinitionFilenames.c_str(),cnt,szDef); cnt++)
 		{
 			// Get exe relative path
 			std::string sDefFilename = Config.AtRelativePath(szDef.c_str());

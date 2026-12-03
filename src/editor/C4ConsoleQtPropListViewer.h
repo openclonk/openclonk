@@ -92,7 +92,7 @@ private:
 	QPushButton *localization_button;
 	bool text_edited, commit_pending;
 	C4Value value;
-	char lang_code[3];
+	std::string lang_code;
 	C4Value base_proplist;
 	std::unique_ptr<class C4ConsoleQtLocalizeStringDlg> localization_dialogue;
 

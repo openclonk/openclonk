@@ -1275,7 +1275,7 @@ bool C4PlayerInfoList::InitLocal()
 	// no network
 	assert(!::Network.isEnabled());
 	// create player info for local player joins
-	C4ClientPlayerInfos *pLocalInfo = new C4ClientPlayerInfos(Game.PlayerFilenames);
+	C4ClientPlayerInfos *pLocalInfo = new C4ClientPlayerInfos(Game.PlayerFilenames.c_str());
 	// register local info immediately
 	pLocalInfo = AddInfo(pLocalInfo);
 	// Script players in restore infos need to be associated with matching script players in main info list

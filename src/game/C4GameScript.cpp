@@ -859,13 +859,12 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	{
 		return C4VBool(false);
 	}
-	std::string buf(message->GetData().size(), '\0');
 
 	// Speech
 	bool is_spoken = false;
-	if (SCopySegment(FnStringPar(message), 1, buf.data(), '$'))
+	if (std::optional<std::string_view> sound = GetSection(message->GetData(), 1, '$'))
 	{
-		if (StartSoundEffect(buf.c_str(), false, 100, Object(_this)))
+		if (StartSoundEffect(std::string(*sound).c_str(), false, 100, Object(_this)))
 		{
 			is_spoken = true;
 		}
@@ -874,7 +873,7 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	// Text
 	if (!is_spoken)
 	{
-		buf = FnStringFormat(_this, message, &parameters[2], 8);
+		std::string buf = FnStringFormat(_this, message, &parameters[2], 8);
 		const char * dollar = strchr(buf.c_str(), '$');
 		if (dollar)
 		{
@@ -890,18 +889,17 @@ static C4Value FnMessage(C4PropList * _this, C4Value * Pars)
 	if (!Object(_this)) throw NeedObjectContext("Message");
 	C4String * szMessage = Pars[0].getStr();
 	if (!szMessage) return C4VBool(false);
-	std::string buf(szMessage->GetData().size(), '\0');
 
 	// Speech
 	bool fSpoken=false;
-	if (SCopySegment(FnStringPar(szMessage), 1, buf.data(), '$'))
-		if (StartSoundEffect(buf.c_str(), false, 100, Object(_this)))
+	if (std::optional<std::string_view> sound = GetSection(szMessage->GetData(), 1, '$'))
+		if (StartSoundEffect(std::string(*sound).c_str(), false, 100, Object(_this)))
 			fSpoken=true;
 
 	// Text
 	if (!fSpoken)
 	{
-		buf = FnStringFormat(_this, szMessage, &Pars[1], 9);
+		std::string buf = FnStringFormat(_this, szMessage, &Pars[1], 9);
 		const char * dollar = strchr(buf.c_str(), '$');
 		if (dollar) buf.resize(dollar - buf.c_str());
 		GameMsgObject(buf.c_str(), Object(_this));

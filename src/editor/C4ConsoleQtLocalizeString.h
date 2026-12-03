@@ -34,7 +34,7 @@ class C4ConsoleQtLocalizeStringDlg : public QDialog
 
 	struct EditedLanguage
 	{
-		char language[3];
+		std::string language;
 		QLineEdit *value_editor;
 	};
 	std::list<EditedLanguage> edited_languages;

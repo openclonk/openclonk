@@ -469,8 +469,7 @@ void C4ConfigGeneral::DeterminePaths()
 	if (GetModuleFileNameW(nullptr, apath, CFG_MaxString))
 	{
 		ExePath = WStrToString(apath);
-		TruncatePath(&ExePath[0]);
-		ExePath.resize(std::strlen(ExePath.c_str()));
+		TruncatePath(&ExePath);
 		AppendBackslash(ExePath);
 	}
 
@@ -640,9 +639,9 @@ bool C4ConfigGeneral::CreateSaveFolder(const char *directory, const char *langua
 		return false;
 	}
 	// Create title component if needed
-	char language[3]; SCopy(Config.General.Language.c_str(), language, 2);
+	std::string language = Config.General.Language.substr(0, 2);
 	std::string title_file = FormatString("%s%c%s", directory, DirectorySeparator, C4CFN_WriteTitle);
-	std::string title_data = FormatString("%s:%s", language, language_title);
+	std::string title_data = FormatString("%s:%s", language.c_str(), language_title);
 
 	CStdFile file;
 	if (!FileExists(title_file.c_str()))

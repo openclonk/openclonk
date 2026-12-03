@@ -327,10 +327,10 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.backgroundMatTexComboBox->view()->setMinimumWidth(width);
 	state->ui.backgroundMatTexComboBox->setFixedWidth(width);
 	// Select current materials
-	state->SetMaterial(dlg->Material);
-	state->SetTexture(dlg->Texture);
-	state->SetBackMaterial(dlg->BackMaterial);
-	state->SetBackTexture(dlg->BackTexture);
+	state->SetMaterial(dlg->Material.c_str());
+	state->SetTexture(dlg->Texture.c_str());
+	state->SetBackMaterial(dlg->BackMaterial.c_str());
+	state->SetBackTexture(dlg->BackTexture.c_str());
 	state->UpdateMatTex();
 	state->UpdateBackMatTex();
 }

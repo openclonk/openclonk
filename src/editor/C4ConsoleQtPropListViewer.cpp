@@ -301,10 +301,10 @@ void C4PropertyDelegateStringEditor::SetValue(const C4Value &val)
 	{
 		s = ::Game.GetTranslatedString(val, &language, true);
 		C4String *language_string = language.getStr();
-		SCopy(language_string ? language_string->GetCStr() : Config.General.LanguageEx.c_str(), lang_code, 2);
+		lang_code = (language_string ? language_string->GetData() : Config.General.LanguageEx).substr(0, 2);
 		QFontMetrics fm(localization_button->font());
-		localization_button->setFixedWidth(fm.width(lang_code) + 4);
-		localization_button->setText(QString(lang_code));
+		localization_button->setFixedWidth(fm.width(lang_code.c_str()) + 4);
+		localization_button->setText(QString(lang_code.c_str()));
 	}
 	else
 	{
@@ -1866,21 +1866,21 @@ C4PropertyDelegateSound::C4PropertyDelegateSound(const C4PropertyDelegateFactory
 		std::string full_name_s(fx->GetFullName());
 		const char *extension = GetExtension(full_name_s.c_str());
 		if (*extension) full_name_s.resize(extension - 1 - full_name_s.c_str()); // remove extension
-		const char *full_name = full_name_s.c_str();
-		const char *base_name = full_name, *pos;
+		std::string_view base_name = full_name_s;
 		std::string group_string;
-		while ((pos = SSearch(base_name, "::")))
+		size_t pos;
+		while ((pos = base_name.find("::")) != std::string_view::npos)
 		{
 			if (!group_string.empty()) group_string += '/';
-			group_string.append(base_name, pos - base_name - 2);
-			base_name = pos;
+			group_string.append(base_name.substr(0, pos));
+			base_name.remove_prefix(pos + 2);
 		}
 		C4RefCntPointer<C4String> group;
 		if (!group_string.empty()) group = ::Strings.RegString(group_string.c_str());
 		// Script name: Full name (without extension)
 		C4RefCntPointer<C4String> sound_string = ::Strings.RegString(full_name_s.c_str());
 		// Add the option
-		AddConstOption(::Strings.RegString(base_name), C4VString(sound_string.Get()), group.Get(), sound_string.Get());
+		AddConstOption(::Strings.RegString(std::string(base_name)), C4VString(sound_string.Get()), group.Get(), sound_string.Get());
 	}
 }
 

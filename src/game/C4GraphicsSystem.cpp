@@ -201,7 +201,7 @@ void C4GraphicsSystem::Default()
 	ShowLights = false;
 	ShowMenuInfo = false;
 	ShowHelp = false;
-	FlashMessageText[0] = 0;
+	FlashMessageText.clear();
 	FlashMessageTime = 0;
 	FlashMessageX = 0;
 	FlashMessageY = 0;
@@ -435,9 +435,9 @@ void C4GraphicsSystem::DrawHoldMessages()
 void C4GraphicsSystem::FlashMessage(const char *message)
 {
 	// Store message
-	SCopy(message, FlashMessageText, C4MaxTitle);
+	FlashMessageText = std::string_view(message).substr(0, C4MaxTitle);
 	// Calculate message time
-	FlashMessageTime = SLen(FlashMessageText) * 2;
+	FlashMessageTime = FlashMessageText.size() * 2;
 	// Initial position
 	FlashMessageX = -1;
 	FlashMessageY = 10;
@@ -467,7 +467,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	{
 		return;
 	}
-	pDraw->TextOut(FlashMessageText, ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface,
+	pDraw->TextOut(FlashMessageText.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface,
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
