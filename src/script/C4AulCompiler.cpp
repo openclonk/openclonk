@@ -895,6 +895,8 @@ int C4AulCompiler::CodegenAstVisitor::AddBCC(const char *TokenSPos, C4AulBCCType
 		// Join AB_INT + AB_Neg to AB_INT
 		if (eType == AB_Neg && pCPos1->bccType == AB_INT)
 		{
+			// KNOWN BUG: undefined behaviour (signed overflow) when Par.i is INT_MIN, e.g.
+			// for -2147483648 in a script (found by UBSan in aul_test).
 			pCPos1->Par.i *= -1;
 			return Fn->GetCodePos() - 1;
 		}

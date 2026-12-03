@@ -240,6 +240,9 @@ bool C4MessageInput::Init()
 void C4MessageInput::Default()
 {
 	// clear backlog
+	// KNOWN BUG: leaks at startup (found by LeakSanitizer): same static initialization
+	// order problem as C4Landscape::Default(). The global Game calls this before
+	// MessageInput is constructed, and the constructor then overwrites the buffers.
 	for (auto & cnt : BackBuffer) cnt.Copy("");
 }
 

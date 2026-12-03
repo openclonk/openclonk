@@ -165,6 +165,9 @@ public:
 	int Compare(const void *pCData, size_t iCSize, size_t iAt = 0) const
 	{
 		assert(iAt + iCSize <= getSize());
+		// KNOWN BUG: undefined behaviour when comparing empty buffers: getPtr() and
+		// pCData may be nullptr, and memcmp must not get a null pointer even with size 0
+		// (found by UBSan, e.g. via C4MusicSystem::SetPlayList). Return 0 early for iCSize == 0.
 		return std::memcmp(getPtr(iAt), pCData, iCSize);
 	}
 	// Grow the buffer

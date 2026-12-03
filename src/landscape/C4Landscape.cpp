@@ -1172,6 +1172,9 @@ static void fill_edge_structure(CPolyEdge *edge, int *i1, int *i2)
 	}
 	edge->y = i1[1];
 	edge->bottom = i2[1] - 1;
+	// KNOWN BUG: undefined behaviour: left-shifting a negative value here and on the
+	// next line (found by UBSan). Use multiplication by (1 << POLYGON_FIX_SHIFT)
+	// instead; check the determinism checksums, since this is simulation code.
 	edge->dx = ((i2[0] - i1[0]) << POLYGON_FIX_SHIFT) / (i2[1] - i1[1]);
 	edge->x = (i1[0] << POLYGON_FIX_SHIFT) + (1 << (POLYGON_FIX_SHIFT - 1)) - 1;
 	edge->prev = nullptr;
@@ -1925,6 +1928,10 @@ bool C4Landscape::ApplyDiff(C4Group &hGroup)
 
 void C4Landscape::Default()
 {
+	// KNOWN BUG: leaks at startup (found by LeakSanitizer). The global Game is
+	// constructed before the global Landscape and its constructor calls
+	// Landscape.Default() through C4Game::Default(); Landscape's own constructor runs
+	// later and overwrites p without freeing the first one (static initialization order).
 	p = std::make_unique<P>();
 }
 
