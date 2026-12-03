@@ -453,4 +453,3 @@ void GameMsgObjectError(const char *szText, C4Object *pTarget, bool Red)
 	::Messages.New(C4GM_TargetPlayer,szText,pTarget,pTarget->Controller,0,0, Red ? C4RGB(0xca, 0, 0) : C4RGB(0xff, 0xff, 0xff));
 }
 
-C4GameMessageList Messages;

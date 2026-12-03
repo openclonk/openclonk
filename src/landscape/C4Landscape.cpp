@@ -4366,4 +4366,3 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 
 
 
-C4Landscape Landscape;

@@ -293,4 +293,3 @@ bool C4RankSystem::DrawRankSymbol(C4FacetSurface *fctSymbol, int32_t iRank, C4Fa
 	return false;
 }
 
-C4RankSystem DefaultRanks;

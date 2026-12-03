@@ -30,6 +30,15 @@
 #include "network/C4Network2.h"
 #include "script/C4PropList.h"
 #include "script/C4StringTable.h"
+#include "landscape/C4Material.h"
+#include "player/C4PlayerList.h"
+#include "landscape/C4Weather.h"
+#include "landscape/C4Landscape.h"
+#include "player/C4RankSystem.h"
+#include "landscape/C4MassMover.h"
+#include "landscape/C4PXS.h"
+#include "gui/C4GameMessage.h"
+#include "gui/C4MessageInput.h"
 
 #ifdef _DEBUG
 C4Set<C4PropList *> C4PropList::PropLists;
@@ -47,6 +56,18 @@ C4FullScreen   FullScreen;
 C4MouseControl MouseControl;
 C4GameObjects  Objects;
 C4DefList      Definitions;
+// C4Game::Default, run by Game's constructor, uses these, so they must be
+// constructed before Game. Globals in other files may not be constructed yet
+// at that point: the order across files is unspecified.
+C4MaterialMap MaterialMap;
+C4PlayerList Players;
+C4Weather Weather;
+C4Landscape Landscape;
+C4RankSystem DefaultRanks;
+C4MassMoverSet MassMover;
+C4PXSSystem PXS;
+C4GameMessageList Messages;
+C4MessageInput MessageInput;
 // make sure C4Game reference members are initialized before Game because otherwise they're acccessed in C4Game::Default before initialization
 C4GraphicsSystem GraphicsSystem;
 C4Game         Game;

@@ -668,4 +668,3 @@ int32_t Hostile(int32_t plr1, int32_t plr2)
 	return ::Players.Hostile(plr1,plr2);
 }
 
-C4PlayerList Players;

@@ -420,4 +420,3 @@ int32_t C4PXSSystem::GetCount(int32_t mat, int32_t x, int32_t y, int32_t wdt, in
 	return result;
 }
 
-C4PXSSystem PXS;

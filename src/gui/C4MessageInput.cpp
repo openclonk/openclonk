@@ -895,4 +895,3 @@ void C4MessageBoardQuery::CompileFunc(StdCompiler *pComp)
 	pComp->Separator(StdCompiler::SEP_END); // ')'
 }
 
-C4MessageInput MessageInput;

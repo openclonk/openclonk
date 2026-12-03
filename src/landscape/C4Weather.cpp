@@ -203,4 +203,3 @@ void C4Weather::CompileFunc(StdCompiler *pComp)
 	}
 }
 
-C4Weather Weather;

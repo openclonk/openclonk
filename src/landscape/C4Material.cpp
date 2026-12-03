@@ -980,4 +980,3 @@ void C4MaterialMap::UpdateScriptPointers()
 	for (int32_t i=0; i<Num; ++i) Map[i].UpdateScriptPointers();
 }
 
-C4MaterialMap MaterialMap;

@@ -267,4 +267,3 @@ void C4MassMoverSet::Copy(C4MassMoverSet &rSet)
 	for (int32_t cnt=0; cnt<C4MassMoverChunk; cnt++) Set[cnt]=rSet.Set[cnt];
 }
 
-C4MassMoverSet MassMover;
