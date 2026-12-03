@@ -17,6 +17,9 @@
 #ifndef INC_C4ValueMap2
 #define INC_C4ValueMap2
 
+#include <string>
+#include <vector>
+
 // implements a list of C4Values associated with a name list.
 // the list is split in the two components (data/names) to make it possible
 // to have multiple data lists using a single name list
@@ -81,7 +84,7 @@ private:
 
 	// called by names list to tell us that the name list
 	// was changed and from SetNameList (the data list has to be rordered...)
-	void OnNameListChanged(const char **pOldNames, int32_t iOldSize);
+	void OnNameListChanged(const std::vector<std::string> &OldNames);
 
 	// (Re)Allocs data list
 	// old data will be deleted!
@@ -103,14 +106,14 @@ public:
 
 
 	// name array
-	char **pNames{nullptr};
+	std::vector<std::string> pNames;
 
 	// item count
 	int32_t iSize{0};
 
 
 	// set name array
-	void SetNameArray(const char **pnNames, int32_t nSize);
+	void SetNameArray(std::vector<std::string> NewNames);
 
 	// add a name; return index of added element (or index of current if it's already in the list)
 	int32_t AddName(const char *pnName);
@@ -121,7 +124,7 @@ public:
 	int32_t GetItemNr(const char *strName) const;
 
 	// get name by index; awway bounds not checked
-	const char *GetItemUnsafe(int32_t idx) const { return pNames[idx]; }
+	const char *GetItemUnsafe(int32_t idx) const { return pNames[idx].c_str(); }
 
 	void Reset();
 
@@ -134,7 +137,7 @@ private:
 	void UnRegister(C4ValueMapData *pData);
 
 	// changes the name list
-	void ChangeNameList(const char **pnNames, int32_t nSize);
+	void ChangeNameList(std::vector<std::string> NewNames);
 };
 
 #endif

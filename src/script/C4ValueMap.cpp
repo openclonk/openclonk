@@ -81,8 +81,7 @@ void C4ValueMapData::SetNameList(C4ValueMapNames *pnNames)
 	if (pNames)
 	{
 		// save name array from old name list
-		char **pOldNames = pNames->pNames;
-		int32_t iOldSize = pNames->iSize;
+		const std::vector<std::string> &OldNames = pNames->pNames;
 
 		// unreg from old name list
 		// (manually, because Data::UnRegister() would destroy content)
@@ -94,7 +93,7 @@ void C4ValueMapData::SetNameList(C4ValueMapNames *pnNames)
 		pnNames->Register(this);
 
 		// call OnNameListChanged to copy data and realloc data array
-		OnNameListChanged(const_cast<const char **>(pOldNames), iOldSize);
+		OnNameListChanged(OldNames);
 
 		// delete old names list, if it is temporary
 		if (bTempNameList)
@@ -181,7 +180,7 @@ void C4ValueMapData::ReAllocList()
 	// ok...
 }
 
-void C4ValueMapData::OnNameListChanged(const char **pOldNames, int32_t iOldSize)
+void C4ValueMapData::OnNameListChanged(const std::vector<std::string> &OldNames)
 {
 	if (!pNames)
 	{
@@ -200,15 +199,16 @@ void C4ValueMapData::OnNameListChanged(const char **pOldNames, int32_t iOldSize)
 
 	// (try to) copy data
 	int32_t i, j;
+	int32_t iOldSize = OldNames.size();
 	for (i = 0; i < iOldSize; i++)
 	{
-		if (i < pNames->iSize && SEqual(pNames->pNames[i], pOldNames[i]))
+		if (i < pNames->iSize && pNames->pNames[i] == OldNames[i])
 		{
 			pData[i] = pOldData[i];
 		}
 		else for (j = 0; j < pNames->iSize; j++)
 		{
-			if (SEqual(pNames->pNames[j], pOldNames[i]))
+			if (pNames->pNames[j] == OldNames[i])
 			{
 				pData[j] = pOldData[i];
 				break;
@@ -272,8 +272,9 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	// Separator (';')
 	pComp->Separator(StdCompiler::SEP_SEP2);
 	// Data
-	char **ppNames = !deserializing ? pNames->pNames : new char * [iValueCnt];
-	if (deserializing) for (int32_t i = 0; i < iValueCnt; i++) ppNames[i] = nullptr;
+	std::vector<std::string> Names;
+	if (deserializing) Names.resize(iValueCnt);
+	std::vector<std::string> &rNames = !deserializing ? pNames->pNames : Names;
 	C4Value *pValues = !deserializing ? pData : new C4Value [iValueCnt];
 	// Compile
 	try
@@ -283,10 +284,7 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			// Separate
 			if (i) pComp->Separator();
 			// Name
-			std::string Name;
-			if (!deserializing && ppNames[i]) Name = ppNames[i];
-			pComp->Value(mkParAdapt(Name, StdCompiler::RCT_Idtf));
-			if (deserializing) ppNames[i] = strdup(Name.c_str());
+			pComp->Value(mkParAdapt(rNames[i], StdCompiler::RCT_Idtf));
 			// Separator ('=')
 			pComp->Separator(StdCompiler::SEP_SET);
 			// Value
@@ -297,11 +295,7 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	{
 		// make sure no mem is leaked on compiler error in name list
 		if (deserializing)
-		{
-			for (int32_t i = 0; i < iValueCnt; i++) if (ppNames[i]) free(ppNames[i]);
-			delete [] ppNames;
 			delete [] pValues;
-		}
 		throw;
 	}
 	// Set
@@ -309,9 +303,8 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	{
 		// Set
 		CreateTempNameList();
-		pNames->SetNameArray(const_cast<const char **>(ppNames), iValueCnt);
-		for (int32_t i = 0; i < iValueCnt; i++) free(ppNames[i]);
-		delete [] ppNames; delete [] pData;
+		pNames->SetNameArray(std::move(Names));
+		delete [] pData;
 		pData = pValues;
 		// Assign old name list
 		if (pOldNames) SetNameList(pOldNames);
@@ -324,12 +317,12 @@ C4ValueMapNames::C4ValueMapNames() = default;
 
 C4ValueMapNames::C4ValueMapNames(const C4ValueMapNames& NamesToCopy)
 {
-	ChangeNameList(const_cast<const char **>(NamesToCopy.pNames), NamesToCopy.iSize);
+	ChangeNameList(NamesToCopy.pNames);
 }
 
 C4ValueMapNames& C4ValueMapNames::operator = (const C4ValueMapNames &NamesToCopy)
 {
-	ChangeNameList(const_cast<const char **>(NamesToCopy.pNames), NamesToCopy.iSize);
+	ChangeNameList(NamesToCopy.pNames);
 	return *this;
 }
 
@@ -343,10 +336,7 @@ void C4ValueMapNames::Reset()
 	// unreg all data lists
 	while (pFirst) UnRegister(pFirst);
 	// free name list
-	for (int32_t i = 0; i < iSize; i++)
-		delete[] pNames[i];
-	delete[] pNames;
-	pNames = nullptr;
+	pNames.clear();
 	iSize = 0;
 }
 
@@ -383,47 +373,28 @@ void C4ValueMapNames::UnRegister(C4ValueMapData *pData)
 	pData->pNames = nullptr;
 }
 
-void C4ValueMapNames::ChangeNameList(const char **pnNames, int32_t nSize)
+void C4ValueMapNames::ChangeNameList(std::vector<std::string> NewNames)
 {
 	// safe old name list
-	char **pOldNames = pNames;
-	int32_t iOldSize = iSize;
+	std::vector<std::string> OldNames = std::move(pNames);
 
-
-	// create new lists
-	pNames = new char *[nSize];
-
-	// copy names
-	int32_t i;
-	for (i = 0; i < nSize; i++)
-	{
-		pNames[i] = new char [SLen(pnNames[i]) + 1];
-		SCopy(pnNames[i], pNames[i], SLen(pnNames[i]) + 1);
-	}
-
-	// set new size
-	iSize = nSize;
+	// set new list and size
+	pNames = std::move(NewNames);
+	iSize = pNames.size();
 
 	// call OnNameListChanged list for all "child" lists
 	C4ValueMapData *pAktData = pFirst;
 	while (pAktData)
 	{
-		pAktData->OnNameListChanged(const_cast<const char **>(pOldNames), iOldSize);
+		pAktData->OnNameListChanged(OldNames);
 		pAktData = pAktData->pNext;
 	}
-
-	// delete old list
-	for (i = 0; i < iOldSize; i++)
-		delete[] pOldNames[i];
-	delete[] pOldNames;
-
-	// ok.
 }
 
-void C4ValueMapNames::SetNameArray(const char **pnNames, int32_t nSize)
+void C4ValueMapNames::SetNameArray(std::vector<std::string> NewNames)
 {
 	// simply pass it through...
-	ChangeNameList(pnNames, nSize);
+	ChangeNameList(std::move(NewNames));
 }
 
 int32_t C4ValueMapNames::AddName(const char *pnName)
@@ -433,24 +404,10 @@ int32_t C4ValueMapNames::AddName(const char *pnName)
 	if ((iNr=GetItemNr(pnName)) != -1)
 		return iNr;
 
-	// create new dummy lists
-	const char **pDummyNames = new const char *[iSize + 1];
-
-	// copy all data from old list
-	// (danger! if ChangeNameList would now delete them before
-	// creating the new list, this would cause cruel errors...)
-	int32_t i;
-	for (i = 0; i < iSize; i++)
-	{
-		pDummyNames[i] = pNames[i];
-	}
-	pDummyNames[i] = pnName;
-
 	// change list
-	ChangeNameList(pDummyNames, iSize + 1);
-
-	// delete dummy arrays
-	delete[] pDummyNames;
+	std::vector<std::string> NewNames = pNames;
+	NewNames.emplace_back(pnName ? pnName : "");
+	ChangeNameList(std::move(NewNames));
 
 	// return index to new element (simply last element)
 	return iSize-1;
@@ -458,8 +415,9 @@ int32_t C4ValueMapNames::AddName(const char *pnName)
 
 int32_t C4ValueMapNames::GetItemNr(const char *strName) const
 {
+	if (!strName) return -1;
 	for (int32_t i = 0; i < iSize; i++)
-		if (SEqual(pNames[i], strName))
+		if (pNames[i] == strName)
 			return i;
 	return -1;
 }
