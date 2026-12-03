@@ -268,13 +268,13 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 				if(fColorByOwner)
 				{
 					// GraphicsX.png -> OverlayX.png
-					OverlayFn = C4CFN_ClrByOwnerEx, iOverlayWildcardPos;
+					OverlayFn.assign(C4CFN_ClrByOwnerEx, iOverlayWildcardPos);
 					OverlayFn += Filename.c_str() + iWildcardPos;
 					EnforceExtension(&OverlayFn, GetExtension(C4CFN_ClrByOwnerEx));
 				}
 
 				// create normal filename: GraphicsX.png -> NormalX.png
-				std::string NormalFn = C4CFN_NormalMapEx, iNormalWildcardPos;
+				std::string NormalFn(C4CFN_NormalMapEx, iNormalWildcardPos);
 				NormalFn += Filename.c_str() + iWildcardPos;
 				EnforceExtension(&NormalFn, GetExtension(C4CFN_NormalMapEx));
 
