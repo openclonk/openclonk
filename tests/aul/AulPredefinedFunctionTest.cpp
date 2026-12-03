@@ -209,3 +209,10 @@ TEST_F(AulPredefFunctionTest, StringOrderAndReplace)
 	EXPECT_EQ(C4VString("a-b-"), RunExpr("ReplaceString(\"ab\", \"\", \"-\")"));
 	EXPECT_EQ(C4VString("{a = 1, b = \"x\"}"), RunExpr("Format(\"%v\", {a=1, b=\"x\"})"));
 }
+
+TEST_F(AulPredefFunctionTest, ComputeHash)
+{
+	// Scenarios store hashes (e.g. keypad codes), so the output must never change.
+	// The raw BLAKE2b-160 digest of "abc" is 384264f676f39536840523f284921cdc68b6846b.
+	EXPECT_EQ(C4VString("i6}fHCjQ$SGASQ>GPWtgxTSOf"), RunExpr("_Crypto->_ComputeHash(\"abc\", 25)"));
+}

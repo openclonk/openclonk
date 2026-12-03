@@ -1,6 +1,8 @@
 # BLAKE2
 
-This is the reference source code package of BLAKE2, which includes
+OpenClonk bundles only the portable reference implementation of BLAKE2b
+(`blake2.h`, `blake2-impl.h` and `blake2b-ref.c` from `ref/`). The rest of
+the upstream package was removed. Upstream, the package includes
 
 * `ref/`: C implementations of BLAKE2b, BLAKE2bp, BLAKE2s, BLAKE2sp,
   aimed at portability and simplicity.

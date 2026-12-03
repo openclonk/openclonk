@@ -194,7 +194,7 @@ C4PropertyDelegateStringEditor::C4PropertyDelegateStringEditor(QWidget *parent, 
 {
 	auto layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setMargin(0);
+	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	edit = new QLineEdit(this);
 	layout->addWidget(edit);
@@ -303,8 +303,8 @@ void C4PropertyDelegateStringEditor::SetValue(const C4Value &val)
 		C4String *language_string = language.getStr();
 		lang_code = (language_string ? language_string->GetData() : Config.General.LanguageEx).substr(0, 2);
 		QFontMetrics fm(localization_button->font());
-		localization_button->setFixedWidth(fm.width(lang_code.c_str()) + 4);
-		localization_button->setText(QString(lang_code.c_str()));
+		localization_button->setFixedWidth(fm.horizontalAdvance(QString::fromStdString(lang_code)) + 4);
+		localization_button->setText(QString::fromStdString(lang_code));
 	}
 	else
 	{
@@ -411,7 +411,7 @@ C4PropertyDelegateLabelAndButtonWidget::C4PropertyDelegateLabelAndButtonWidget(Q
 {
 	layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setMargin(0);
+	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	label = new QLabel(this);
 	QPalette palette = label->palette();
@@ -650,7 +650,7 @@ C4PropertyDelegateEffectEditor::C4PropertyDelegateEffectEditor(QWidget *parent) 
 {
 	layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setMargin(0);
+	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	remove_button = new QPushButton(QString(LoadResStr("IDS_CNS_REMOVE")), this);
 	layout->addWidget(remove_button);
@@ -837,9 +837,9 @@ bool C4StyledItemDelegateWithButton::editorEvent(QEvent *event, QAbstractItemMod
 		if (!btn.isNull())
 		{
 			QMouseEvent *mevent = static_cast<QMouseEvent *>(event);
-			if (option.rect.contains(mevent->localPos().toPoint()))
+			if (option.rect.contains(mevent->position().toPoint()))
 			{
-				if (mevent->localPos().x() >= option.rect.x() + option.rect.width() - option.rect.height())
+				if (mevent->position().x() >= option.rect.x() + option.rect.width() - option.rect.height())
 				{
 					switch (button_type)
 					{
@@ -847,7 +847,7 @@ bool C4StyledItemDelegateWithButton::editorEvent(QEvent *event, QAbstractItemMod
 						if (Config.Developer.ShowHelp)
 						{
 							QString tooltip_text = model->data(index, Qt::ToolTipRole).toString();
-							QToolTip::showText(mevent->globalPos(), tooltip_text);
+							QToolTip::showText(mevent->globalPosition().toPoint(), tooltip_text);
 						}
 						break;
 					case BT_PlaySound:
@@ -895,7 +895,7 @@ C4DeepQComboBox::C4DeepQComboBox(QWidget *parent, C4StyledItemDelegateWithButton
 				// Get space to contain expanded leaf+1 item
 				QModelIndex last_index = this->model()->index(child_row_count - 1, 0, index);
 				int needed_height = view->visualRect(last_index).bottom() - view->visualRect(index).top() + view->height() - view->parentWidget()->height() + view->visualRect(last_index).height();
-				int available_height = QApplication::desktop()->availableGeometry(view->mapToGlobal(QPoint(1, 1))).height(); // but do not expand past screen size
+				int available_height = view->screen()->availableGeometry().height(); // but do not expand past screen size
 				int new_height = std::min(needed_height, available_height - 20);
 				if (view->parentWidget()->height() < new_height) view->parentWidget()->resize(view->parentWidget()->width(), (this->last_popup_height=new_height));
 			}
@@ -916,7 +916,7 @@ C4DeepQComboBox::C4DeepQComboBox(QWidget *parent, C4StyledItemDelegateWithButton
 	{ 
 		QModelIndex current = this->view()->currentIndex();
 		QVariant selected_data = this->model()->data(current, OptionIndexRole);
-		if (selected_data.type() == QVariant::Int)
+		if (selected_data.typeId() == QMetaType::Int)
 		{
 			// Reset manual text edit flag because the text is now provided by the view
 			manual_text_edited = false;
@@ -993,7 +993,7 @@ void C4DeepQComboBox::setCurrentModelIndex(QModelIndex new_index)
 int32_t C4DeepQComboBox::GetCurrentSelectionIndex()
 {
 	QVariant selected_data = model()->data(model()->index(currentIndex(), 0, rootModelIndex()), OptionIndexRole);
-	if (selected_data.type() == QVariant::Int)
+	if (selected_data.typeId() == QMetaType::Int)
 	{
 		// Valid selection
 		return selected_data.toInt();
@@ -1020,7 +1020,7 @@ bool C4DeepQComboBox::eventFilter(QObject *obj, QEvent *event)
 			if (item_clicked)
 			{
 				QVariant selected_data = model()->data(pressed_index, OptionIndexRole);
-				if (selected_data.type() != QVariant::Int)
+				if (selected_data.typeId() != QMetaType::Int)
 				{
 					// This is a group. Just expand that entry.
 					QTreeView *tview = static_cast<QTreeView *>(view());
@@ -1376,7 +1376,7 @@ QModelIndex C4PropertyDelegateEnum::GetModelIndexByID(QStandardItemModel *model,
 	{
 		QStandardItem *child = parent_item->child(row, 0);
 		QVariant v = child->data(C4DeepQComboBox::OptionIndexRole);
-		if (v.type() == QVariant::Int && v.toInt() == id) return model->index(row, 0, parent);
+		if (v.typeId() == QMetaType::Int && v.toInt() == id) return model->index(row, 0, parent);
 		if (child->rowCount())
 		{
 			QModelIndex child_match = GetModelIndexByID(model, child, id, model->index(row, 0, parent));
@@ -1432,7 +1432,7 @@ void C4PropertyDelegateEnum::SetModelData(QObject *aeditor, const C4PropertyPath
 	/*QStandardItemModel *model = static_cast<QStandardItemModel *>(editor->option_box->model());
 	QModelIndex selected_model_index = model->index(editor->option_box->currentIndex(), 0, editor->option_box->rootModelIndex());
 	QVariant vidx = model->data(selected_model_index, C4DeepQComboBox::OptionIndexRole);
-	if (vidx.type() != QVariant::Int) return;
+	if (vidx.typeId() != QMetaType::Int) return;
 	int32_t idx = vidx.toInt();
 	if (idx < 0 || idx >= options.size()) return;*/
 	int32_t idx = editor->last_selection_index;
@@ -1504,7 +1504,7 @@ QWidget *C4PropertyDelegateEnum::CreateEditor(const C4PropertyDelegateFactory *p
 	Editor *editor = new Editor(parent);
 	editor->layout = new QHBoxLayout(editor);
 	editor->layout->setContentsMargins(0, 0, 0, 0);
-	editor->layout->setMargin(0);
+	editor->layout->setContentsMargins(0, 0, 0, 0);
 	editor->layout->setSpacing(0);
 	editor->updating = true;
 	editor->option_box = new C4DeepQComboBox(editor, GetOptionComboBoxButtonType(), allow_editing);
@@ -1982,7 +1982,7 @@ C4PropertyDelegateC4ValueInputEditor::C4PropertyDelegateC4ValueInputEditor(QWidg
 {
 	layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->setMargin(0);
+	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	edit = new QLineEdit(this);
 	layout->addWidget(edit);
@@ -2540,7 +2540,7 @@ void C4PropertyDelegateFactory::updateEditorGeometry(QWidget *editor, const QSty
 
 QSize C4PropertyDelegateFactory::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
-	int height = QApplication::fontMetrics().height() + 4;
+	int height = QFontMetrics(QApplication::font()).height() + 4;
 	return QSize(100, height);
 }
 
@@ -2666,7 +2666,7 @@ bool C4PropertyDelegateFactory::editorEvent(QEvent *event, QAbstractItemModel *m
 				paste_action->setEnabled(PasteFromClipboard(index_copy, true)); // Paste grayed out if not valid
 				context->addAction(copy_action);
 				context->addAction(paste_action);
-				context->popup(mev->globalPos());
+				context->popup(mev->globalPosition().toPoint());
 				context->connect(context, &QMenu::aboutToHide, context, &QWidget::deleteLater);
 				// It's easier to see which item is affected when it's selected
 				QItemSelectionModel *sel_model = property_model->GetSelectionModel();
@@ -3276,14 +3276,14 @@ QVariant C4ConsoleQtPropListModel::data(const QModelIndex & index, int role) con
 		}
 		}
 	}
-	else if (role == Qt::BackgroundColorRole && index.column()==1)
+	else if (role == Qt::BackgroundRole && index.column()==1)
 	{
 		C4Value v;
 		prop->delegate->GetPropertyValue(prop->parent_value, prop->key, index.row(), &v);
 		QColor bgclr = prop->delegate->GetDisplayBackgroundColor(v, target_value.getObj());
 		if (bgclr.isValid()) return bgclr;
 	}
-	else if (role == Qt::TextColorRole && index.column() == 1)
+	else if (role == Qt::ForegroundRole && index.column() == 1)
 	{
 		C4Value v;
 		prop->delegate->GetPropertyValue(prop->parent_value, prop->key, index.row(), &v);
@@ -3406,7 +3406,7 @@ QMimeData *C4ConsoleQtPropListModel::mimeData(const QModelIndexList &indexes) co
 		if (index.isValid() && index.internalId())
 		{
 			if (count) encodedData.append(",");
-			encodedData.append(QString::number(index.row()));
+			encodedData.append(QByteArray::number(index.row()));
 			++count;
 		}
 	}
