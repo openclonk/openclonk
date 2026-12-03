@@ -399,7 +399,7 @@ struct wchar_t_holder
 
 #ifdef _WIN32
 // Converts a wide char string to UTF-8 std::string
-std::string WStrToString(wchar_t *s);
+std::string WStrToString(const wchar_t *s);
 #endif
 
 #endif
