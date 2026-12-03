@@ -663,8 +663,9 @@ void StdCompilerINIRead::String(char *szString, size_t iMaxLength, RawCompileTyp
 {
 	// Read data
 	StdBuf Buf = ReadString(iMaxLength, eType, true);
-	// Copy
-	SCopy(getBufPtr<char>(Buf), szString, iMaxLength);
+	// Copy (ReadString stops after iMaxLength characters)
+	const char *szRead = Buf.isNull() ? "" : getBufPtr<char>(Buf);
+	std::memcpy(szString, szRead, std::strlen(szRead) + 1);
 }
 void StdCompilerINIRead::String(char **pszString, RawCompileType eType)
 {

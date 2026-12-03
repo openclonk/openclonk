@@ -18,6 +18,10 @@
 
 #include "lib/StdCompiler.h"
 
+#include <cstdio>
+#include <cstring>
+#include <string_view>
+
 // * Wrappers for C4Compiler-types
 
 // Whole-line string, automatic size deduction (C4Compiler-String)
@@ -182,14 +186,22 @@ struct StdStringAdapt
 		pComp->String(szString, iMaxLength, eRawType);
 	}
 	inline bool operator == (const char *szDefault) const { return SEqual(szString, szDefault); }
-	inline StdStringAdapt &operator = (const char *szDefault) { SCopy(szDefault, szString, iMaxLength); return *this; }
+	inline StdStringAdapt &operator = (const char *szDefault)
+	{
+		std::string_view Default(szDefault ? szDefault : "");
+		Default = Default.substr(0, iMaxLength);
+		std::memcpy(szString, Default.data(), Default.size());
+		szString[Default.size()] = '\0';
+		return *this;
+	}
 };
 inline StdStringAdapt mkStringAdapt(char *szString, int iMaxLength, StdCompiler::RawCompileType eRawType = StdCompiler::RCT_Escaped)
 { return StdStringAdapt(szString, iMaxLength, eRawType); }
-template <size_t size> inline StdStringAdapt mkStringAdaptM(char (&szString)[size]) { return mkStringAdapt(szString, size); }
-template <size_t size> inline StdStringAdapt mkStringAdaptMA(char (&szString)[size]) { return mkStringAdapt(szString, size, StdCompiler::RCT_All); }
-template <size_t size> inline StdStringAdapt mkStringAdaptMI(char (&szString)[size]) { return mkStringAdapt(szString, size, StdCompiler::RCT_Idtf); }
-template <size_t size> inline StdStringAdapt mkStringAdaptMIE(char (&szString)[size]) { return mkStringAdapt(szString, size, StdCompiler::RCT_IdtfAllowEmpty); }
+// The maximum length excludes the terminating zero
+template <size_t size> inline StdStringAdapt mkStringAdaptM(char (&szString)[size]) { return mkStringAdapt(szString, size - 1); }
+template <size_t size> inline StdStringAdapt mkStringAdaptMA(char (&szString)[size]) { return mkStringAdapt(szString, size - 1, StdCompiler::RCT_All); }
+template <size_t size> inline StdStringAdapt mkStringAdaptMI(char (&szString)[size]) { return mkStringAdapt(szString, size - 1, StdCompiler::RCT_Idtf); }
+template <size_t size> inline StdStringAdapt mkStringAdaptMIE(char (&szString)[size]) { return mkStringAdapt(szString, size - 1, StdCompiler::RCT_IdtfAllowEmpty); }
 
 // * std::string adaptor
 struct StdStdStringAdapt
@@ -1026,7 +1038,7 @@ public:
 		for (size_t i = 0; i < iSize; i++)
 		{
 			uint8_t *pByte = reinterpret_cast<uint8_t *>(pData) + i;
-			if (!deserializing) sprintf(szData, "%02x", *pByte);
+			if (!deserializing) std::snprintf(szData, sizeof(szData), "%02x", *pByte);
 			pComp->String(szData, 2, StdCompiler::RCT_Idtf);
 			if (deserializing)
 			{

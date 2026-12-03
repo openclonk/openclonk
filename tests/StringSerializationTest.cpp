@@ -98,3 +98,36 @@ TEST(StringSerializationTest, CharArrayMatchesString)
 		EXPECT_EQ(value, read.Text);
 	}
 }
+
+TEST(StringSerializationTest, CharArrayStaysInBounds)
+{
+	// Reading into a char array leaves room for the terminating zero
+	struct Guarded
+	{
+		char Text[8];
+		char Guard[4];
+		void CompileFunc(StdCompiler *comp) { comp->Value(mkNamingAdapt(mkStringAdaptM(Text), "Text", "")); }
+	};
+	Guarded holder;
+	std::memset(&holder, 'x', sizeof(holder));
+	CompileFromBuf<StdCompilerINIRead>(holder, std::string("Text=\"0123456789\"\n"));
+	EXPECT_STREQ("0123456", holder.Text);
+	EXPECT_EQ(0, std::memcmp("xxxx", holder.Guard, sizeof(holder.Guard)));
+
+	// Binary data with a string that doesn't fit is rejected
+	auto adapt = mkStringAdaptM(holder.Text);
+	CompileFromBuf<StdCompilerBinRead>(adapt, DecompileToBuf<StdCompilerBinWrite>(std::string("abcdefg")));
+	EXPECT_STREQ("abcdefg", holder.Text);
+	bool rejected = false;
+	try
+	{
+		CompileFromBuf<StdCompilerBinRead>(adapt, DecompileToBuf<StdCompilerBinWrite>(std::string("abcdefgh")));
+	}
+	catch (StdCompiler::Exception *exc)
+	{
+		rejected = true;
+		delete exc;
+	}
+	EXPECT_TRUE(rejected);
+	EXPECT_EQ(0, std::memcmp("xxxx", holder.Guard, sizeof(holder.Guard)));
+}
