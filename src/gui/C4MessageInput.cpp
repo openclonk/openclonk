@@ -115,9 +115,9 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 	if (fProcessed) return C4GUI::Edit::IR_CloseDlg;
 	// get edit text
 	auto *pEdt = reinterpret_cast<C4GUI::Edit *>(edt);
-	auto *szInputText = const_cast<char *>(pEdt->GetText());
+	std::string sInputText = pEdt->GetText();
 	// Store to back buffer
-	::MessageInput.StoreBackBuffer(szInputText);
+	::MessageInput.StoreBackBuffer(sInputText.c_str());
 	// script queried input?
 	if (fObjInput)
 	{
@@ -131,13 +131,13 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 			return C4GUI::Edit::IR_CloseDlg;
 		}
 		// then do a script callback, incorporating the input into the answer
-		if (fUppercase) SCapitalize(szInputText);
-		::Control.DoInput(CID_MsgBoardReply, new C4ControlMsgBoardReply(szInputText, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+		if (fUppercase) ToUpperCase(sInputText);
+		::Control.DoInput(CID_MsgBoardReply, new C4ControlMsgBoardReply(sInputText.c_str(), pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		return C4GUI::Edit::IR_CloseDlg;
 	}
 	else
 		// reroute to message input class
-		::MessageInput.ProcessInput(szInputText);
+		::MessageInput.ProcessInput(sInputText.c_str());
 	// safety: message board commands may do strange things
 	if (this!=pInstance) return C4GUI::Edit::IR_Abort;
 	// select all text to be removed with next keypress
@@ -210,17 +210,16 @@ bool C4ChatInputDialog::KeyBackspaceClose()
 bool C4ChatInputDialog::KeyCompleteNick()
 {
 	if (!pEdit) return false;
-	char IncompleteNick[256+1];
+	std::string IncompleteNick;
 	// get current word in edit
-	if (!pEdit->GetCurrentWord(IncompleteNick, 256)) return false;
-	if (!*IncompleteNick) return false;
+	if (!pEdit->GetCurrentWord(IncompleteNick)) return false;
 	C4Player *plr = ::Players.First;
 	while (plr)
 	{
 		// Compare name and input
-		if (SEqualNoCase(plr->GetName(), IncompleteNick, SLen(IncompleteNick)))
+		if (StartsWithNoCase(plr->GetName(), IncompleteNick))
 		{
-			pEdit->InsertText(plr->GetName() + SLen(IncompleteNick), true);
+			pEdit->InsertText(plr->GetName() + IncompleteNick.size(), true);
 			return true;
 		}
 		else
@@ -336,16 +335,15 @@ bool C4MessageInput::ProcessInput(const char *szText)
 	else if (Game.IsRunning && SEqual2NoCase(szText, "/private "))
 	{
 		// get target name
-		char szTargetPlr[C4MaxName + 1];
-		SCopyUntil(szText + 9, szTargetPlr, ' ', C4MaxName);
+		std::string sTargetPlr(TextUntil(szText + 9, ' '));
 		// search player
-		C4Player *pToPlr = ::Players.GetByName(szTargetPlr);
+		C4Player *pToPlr = ::Players.GetByName(sTargetPlr.c_str());
 		if (!pToPlr) return false;
 		// set
 		eMsgType = C4CMT_Private;
 		iToPlayer = pToPlr->Number;
 		// the message follows the name after a space
-		const char *szAfterName = szText + 9 + SLen(szTargetPlr);
+		const char *szAfterName = szText + 9 + sTargetPlr.size();
 		if (*szAfterName != ' ') return false;
 		szMsg = szAfterName + 1;
 	}
@@ -391,32 +389,31 @@ bool C4MessageInput::ProcessInput(const char *szText)
 	// message?
 	if (szMsg)
 	{
-		char szMessage[C4MaxMessage + 1];
+		std::string sMessage;
 		// go over whitespaces, check empty message
 		while (IsWhiteSpace(*szMsg)) szMsg++;
 		if (!*szMsg)
 		{
 			if (eMsgType != C4CMT_Alert) return true;
-			*szMessage = '\0';
 		}
 		else
 		{
 			// trim right
-			const char *szEnd = szMsg + SLen(szMsg) - 1;
+			const char *szEnd = szMsg + std::strlen(szMsg) - 1;
 			while (IsWhiteSpace(*szEnd) && szEnd >= szMsg) szEnd--;
 			// Say: Strip quotation marks in cinematic film mode
 			if (Game.C4S.Head.Film == C4SFilm_Cinematic)
 			{
 				if (eMsgType == C4CMT_Say) { ++szMsg; szEnd--; }
 			}
-			// get message
-			SCopy(szMsg, szMessage, std::min<ptrdiff_t>(C4MaxMessage, szEnd - szMsg + 1));
+			// get message (limited to the maximum chat message length)
+			sMessage.assign(szMsg, std::max<ptrdiff_t>(0, std::min<ptrdiff_t>(C4MaxMessage, szEnd - szMsg + 1)));
 		}
 		// get sending player (if any)
 		C4Player *pPlr = Game.IsRunning ? ::Players.GetLocalByIndex(0) : nullptr;
 		// send
 		::Control.DoInput(CID_Message,
-		                  new C4ControlMessage(eMsgType, szMessage, pPlr ? pPlr->Number : -1, iToPlayer),
+		                  new C4ControlMessage(eMsgType, sMessage.c_str(), pPlr ? pPlr->Number : -1, iToPlayer),
 		                  CDT_Private);
 	}
 
@@ -427,20 +424,17 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 {
 	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
 	// command
-	// must be 1 char longer than the longest command only. If given commands are longer, they will be truncated, and such a command won't exist anyway
-	const int32_t MaxCommandLen = 20;
-	char szCmdName[MaxCommandLen + 1];
-	SCopyUntil(szCommand + 1, szCmdName, ' ', MaxCommandLen);
+	std::string sCmdName(TextUntil(szCommand + 1, ' '));
 	// parameter
-	const char *pCmdPar = SSearch(szCommand, " ");
-	if (!pCmdPar) pCmdPar = "";
+	const char *pCmdPar = std::strchr(szCommand, ' ');
+	pCmdPar = pCmdPar ? pCmdPar + 1 : "";
 
 	// CAUTION when implementing special commands (like /quit) here:
 	// those must not be executed when text is pasted, because that could crash the GUI system
 	// when there are additional lines to paste, but the edit field is destructed by the command
 
 	// lobby-only commands
-	if (!Game.IsRunning && SEqualNoCase(szCmdName, "joinplr"))
+	if (!Game.IsRunning && EqualsNoCase(sCmdName, "joinplr"))
 	{
 		// compose path from given filename
 		std::string plrPath = FormatString("%s%s", Config.General.UserDataPath.c_str(), pCmdPar);
@@ -453,7 +447,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			::Network.Players.JoinLocalPlayer(plrPath.c_str());
 		return true;
 	}
-	if (!Game.IsRunning && SEqualNoCase(szCmdName, "plrclr"))
+	if (!Game.IsRunning && EqualsNoCase(sCmdName, "plrclr"))
 	{
 		// get player name from input text
 		int iSepPos = SCharPos(' ', pCmdPar, 0);
@@ -514,7 +508,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		}
 		return true;
 	}
-	if (!Game.IsRunning && SEqualNoCase(szCmdName, "start"))
+	if (!Game.IsRunning && EqualsNoCase(sCmdName, "start"))
 	{
 		// timeout given?
 		int32_t iTimeout = Config.Lobby.CountdownTime;
@@ -538,7 +532,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		}
 		return true;
 	}
-	if (!Game.IsRunning && SEqualNoCase(szCmdName, "abort"))
+	if (!Game.IsRunning && EqualsNoCase(sCmdName, "abort"))
 	{
 		if (!::Network.isHost())
 			C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_HOSTONLY"));
@@ -549,7 +543,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 
-	if (SEqual(szCmdName, "help"))
+	if (sCmdName == "help")
 	{
 		Log(LoadResStr(pLobby ? "IDS_TEXT_COMMANDSAVAILABLEDURINGLO" : "IDS_TEXT_COMMANDSAVAILABLEDURINGGA"));
 		if (!Game.IsRunning)
@@ -584,7 +578,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 	// dev-scripts
-	if (SEqual(szCmdName, "script"))
+	if (sCmdName == "script")
 	{
 		if (!Game.IsRunning) return false;
 		if (!Game.DebugMode) return false;
@@ -593,7 +587,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 	// set runtime properties
-	if (SEqual(szCmdName, "set"))
+	if (sCmdName == "set")
 	{
 		if (SEqual2(pCmdPar, "maxplayer "))
 		{
@@ -630,7 +624,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return false;
 	}
 	// get szen from network folder - not in lobby; use res tab there
-	if (SEqual(szCmdName, "netgetscen"))
+	if (sCmdName == "netgetscen")
 	{
 		if (::Network.isEnabled() && !::Network.isHost() && !pLobby)
 		{
@@ -649,7 +643,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return false;
 	}
 	// clear message board
-	if (SEqual(szCmdName, "clear"))
+	if (sCmdName == "clear")
 	{
 		// lobby
 		if (pLobby)
@@ -667,7 +661,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 	// kick client
-	if (SEqual(szCmdName, "kick"))
+	if (sCmdName == "kick")
 	{
 		if (::Network.isEnabled() && ::Network.isHost())
 		{
@@ -688,7 +682,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 	// set fast mode
-	if (SEqual(szCmdName, "fast"))
+	if (sCmdName == "fast")
 	{
 		if (!Game.IsRunning) return false;
 		int32_t iFS;
@@ -701,7 +695,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 	// reset fast mode
-	if (SEqual(szCmdName, "slow"))
+	if (sCmdName == "slow")
 	{
 		if (!Game.IsRunning) return false;
 		Game.FullSpeed=false;
@@ -709,7 +703,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		return true;
 	}
 
-	if (SEqual(szCmdName, "nodebug"))
+	if (sCmdName == "nodebug")
 	{
 		if (!Game.IsRunning) return false;
 		::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_DisableDebug, 0), CDT_Decide);
@@ -717,7 +711,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	}
 
 	// kick/activate/deactivate/observer
-	if (SEqual(szCmdName, "activate") || SEqual(szCmdName, "deactivate") || SEqual(szCmdName, "observer"))
+	if (sCmdName == "activate" || sCmdName == "deactivate" || sCmdName == "observer")
 	{
 		if (!::Network.isEnabled() || !::Network.isHost())
 			{ Log(LoadResStr("IDS_MSG_CMD_HOSTONLY")); return false; }
@@ -730,11 +724,11 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		}
 		// what to do?
 		C4ControlClientUpdate *pCtrl = nullptr;
-		if (szCmdName[0] == 'a') // activate
+		if (sCmdName[0] == 'a') // activate
 			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_Activate, true);
-		else if (szCmdName[0] == 'd' && !Game.Parameters.isLeague()) // deactivate
+		else if (sCmdName[0] == 'd' && !Game.Parameters.isLeague()) // deactivate
 			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_Activate, false);
-		else if (szCmdName[0] == 'o' && !Game.Parameters.isLeague()) // observer
+		else if (sCmdName[0] == 'o' && !Game.Parameters.isLeague()) // observer
 			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_SetObserver);
 		// perform it
 		if (pCtrl)
@@ -745,21 +739,21 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	}
 
 	// control mode
-	if (SEqual(szCmdName, "centralctrl") || SEqual(szCmdName, "decentralctrl")  || SEqual(szCmdName, "asyncctrl"))
+	if (sCmdName == "centralctrl" || sCmdName == "decentralctrl"  || sCmdName == "asyncctrl")
 	{
 		if (!::Network.isEnabled() || !::Network.isHost())
 			{ Log(LoadResStr("IDS_MSG_CMD_HOSTONLY")); return false; }
-		::Network.SetCtrlMode(*szCmdName == 'c' ? CNM_Central : *szCmdName == 'd' ? CNM_Decentral : CNM_Async);
+		::Network.SetCtrlMode(sCmdName[0] == 'c' ? CNM_Central : sCmdName[0] == 'd' ? CNM_Decentral : CNM_Async);
 		return true;
 	}
 
 	// show chart
 	if (Game.IsRunning)
-		if (SEqual(szCmdName, "chart"))
+		if (sCmdName == "chart")
 			return Game.ToggleChart();
 
 	// whole map screenshot
-	if (SEqual(szCmdName, "screenshot"))
+	if (sCmdName == "screenshot")
 	{
 		double zoom = atof(pCmdPar);
 		if (zoom<=0) zoom = 2;
@@ -768,7 +762,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	}
 
 	// add to TODO list
-	if (SEqual(szCmdName, "todo"))
+	if (sCmdName == "todo")
 	{
 		// must add something
 		if (!pCmdPar || !*pCmdPar) return false;
@@ -807,7 +801,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	// custom command
 	C4MessageBoardCommand *pCmd;
 	if (Game.IsRunning)
-		if ((pCmd = GetCommand(szCmdName)))
+		if ((pCmd = GetCommand(sCmdName.c_str())))
 		{
 			// get player number of first local player; if multiple players
 			// share one computer, we can't distinguish between them anyway
@@ -816,14 +810,14 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			if (player) player_num = player->Number;
 
 			// send command to network
-			::Control.DoInput(CID_MsgBoardCmd, new C4ControlMsgBoardCmd(szCmdName, pCmdPar, player_num), CDT_Decide);
+			::Control.DoInput(CID_MsgBoardCmd, new C4ControlMsgBoardCmd(sCmdName.c_str(), pCmdPar, player_num), CDT_Decide);
 
 			// ok
 			return true;
 		}
 
 	// unknown command
-	std::string sErr = FormatString(LoadResStr("IDS_ERR_UNKNOWNCMD"), szCmdName);
+	std::string sErr = FormatString(LoadResStr("IDS_ERR_UNKNOWNCMD"), sCmdName.c_str());
 	if (pLobby) pLobby->OnError(sErr.c_str()); else Log(sErr.c_str());
 	return false;
 }
@@ -833,7 +827,7 @@ void C4MessageInput::AddCommand(const char *strCommand, const char *strScript)
 	if (GetCommand(strCommand)) return;
 	// create entry
 	C4MessageBoardCommand *pCmd = new C4MessageBoardCommand();
-	SCopy(strCommand, pCmd->Name, C4MaxName);
+	pCmd->Name = strCommand ? strCommand : "";
 	pCmd->Script = strScript ? strScript : "";
 	// add to list
 	pCmd->Next = pCommands; pCommands = pCmd;
@@ -842,7 +836,7 @@ void C4MessageInput::AddCommand(const char *strCommand, const char *strScript)
 C4MessageBoardCommand *C4MessageInput::GetCommand(const char *strName)
 {
 	for (C4MessageBoardCommand *pCmd = pCommands; pCmd; pCmd = pCmd->Next)
-		if (SEqual(pCmd->Name, strName))
+		if (strName && pCmd->Name == strName)
 			return pCmd;
 	return nullptr;
 }
@@ -883,7 +877,7 @@ const char *C4MessageInput::GetBackBuffer(int32_t iIndex)
 
 C4MessageBoardCommand::C4MessageBoardCommand()
 {
-	Name[0] = '\0'; Script.clear(); Next = nullptr;
+	Name.clear(); Script.clear(); Next = nullptr;
 
 }
 

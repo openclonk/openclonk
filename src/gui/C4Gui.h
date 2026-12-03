@@ -1295,7 +1295,6 @@ namespace C4GUI
 
 	private:
 		int32_t GetCharPos(int32_t iControlXPos); // get character index of pixel position; always resides within current text length
-		void EnsureBufferSize(int32_t iMinBufferSize); // ensure buffer has desired size
 		void ScrollCursorInView();                 // ensure cursor pos is visible in edit control
 		bool DoFinishInput(bool fPasting, bool fPastingMore); // do OnFinishInput callback and process result - returns whether pasting operation should be continued
 
@@ -1303,9 +1302,8 @@ namespace C4GUI
 
 	protected:
 		CStdFont *pFont;           // font for edit
-		char *Text;                // edit text
+		std::string Text;          // edit text
 		uint32_t dwBGClr, dwFontClr, dwBorderColor; // drawing colors for edit box
-		int32_t iBufferSize;           // size of current buffer
 		int32_t iCursorPos;            // cursor position: char, before which the cursor is located
 		int32_t iSelectionStart, iSelectionEnd; // selection range (start may be larger than end)
 		int32_t iMaxTextLength;        // maximum number of characters to be input here
@@ -1336,13 +1334,13 @@ namespace C4GUI
 	public:
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
 
-		const char *GetText() { return Text; }
+		const char *GetText() { return Text.c_str(); }
 		void SelectAll(); // select all the text
 
 		static int32_t GetDefaultEditHeight();
 		static int32_t GetCustomEditHeight(CStdFont *pUseFont);
 
-		bool GetCurrentWord(char *szTargetBuf, int32_t iMaxTargetBufLen); // get word before cursor pos (for nick completion)
+		bool GetCurrentWord(std::string &word); // get word before cursor pos (for nick completion)
 
 		// layout
 		void SetFont(CStdFont *pToFont) { pFont=pToFont; ScrollCursorInView(); }
