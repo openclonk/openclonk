@@ -17,6 +17,8 @@
 #include "c4group/C4Group.h"
 #include "mape/cpp-handles/group-handle.h"
 
+#include <cstring>
+
 #define GROUP_TO_HANDLE(group) (reinterpret_cast<C4GroupHandle*>(group))
 #define HANDLE_TO_GROUP(handle) (reinterpret_cast<C4Group*>(handle))
 
@@ -59,6 +61,12 @@ gchar* c4_group_handle_get_full_name(C4GroupHandle* handle)
   return g_strdup(name.c_str());
 }
 
+// The C interface hands out entry names in caller-provided buffers
+static void CopyEntryName(const std::string &name, gchar *filename)
+{
+  std::memcpy(filename, name.c_str(), name.size() + 1);
+}
+
 void c4_group_handle_reset_search(C4GroupHandle* handle)
 {
   HANDLE_TO_GROUP(handle)->ResetSearch();
@@ -66,17 +74,26 @@ void c4_group_handle_reset_search(C4GroupHandle* handle)
 
 gboolean c4_group_handle_find_next_entry(C4GroupHandle* handle, const gchar* wildcard, gsize* size, gchar* filename, gboolean start_at_filename)
 {
-  return HANDLE_TO_GROUP(handle)->FindNextEntry(wildcard, filename, size, start_at_filename);
+  std::string name(start_at_filename && filename ? filename : "");
+  bool found_entry = HANDLE_TO_GROUP(handle)->FindNextEntry(wildcard, &name, size, start_at_filename);
+  if (found_entry && filename) CopyEntryName(name, filename);
+  return found_entry;
 }
 
 gboolean c4_group_handle_access_next_entry(C4GroupHandle* handle, const gchar* wildcard, gsize* size, gchar* filename, gboolean start_at_filename)
 {
-  return HANDLE_TO_GROUP(handle)->AccessNextEntry(wildcard, size, filename, start_at_filename);
+  std::string name(start_at_filename && filename ? filename : "");
+  bool found_entry = HANDLE_TO_GROUP(handle)->AccessNextEntry(wildcard, size, &name, start_at_filename);
+  if (found_entry && filename) CopyEntryName(name, filename);
+  return found_entry;
 }
 
 gboolean c4_group_handle_access_entry(C4GroupHandle* handle, const gchar* wildcard, gsize* size, gchar* filename, gboolean needs_to_be_a_group)
 {
-  return HANDLE_TO_GROUP(handle)->AccessEntry(wildcard, size, filename, needs_to_be_a_group);
+  std::string name;
+  bool found_entry = HANDLE_TO_GROUP(handle)->AccessEntry(wildcard, size, &name, needs_to_be_a_group);
+  if (found_entry && filename) CopyEntryName(name, filename);
+  return found_entry;
 }
 
 gsize c4_group_handle_accessed_entry_size(C4GroupHandle* handle)

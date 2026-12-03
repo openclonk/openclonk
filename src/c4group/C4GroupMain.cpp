@@ -375,30 +375,31 @@ int RegisterShellExtensions()
 #ifdef _WIN32
 	wchar_t strModule[2048+1];
 	wchar_t strCommand[2048+1];
-	char strClass[128];
 	int i;
 	GetModuleFileNameW(nullptr, strModule, 2048);
 	// Groups
 	const char *strClasses =
 	  "Clonk4.Definition;Clonk4.Folder;Clonk4.Group;Clonk4.Player;Clonk4.Scenario;Clonk4.Update;Clonk4.Weblink";
-	for (i = 0; SCopySegment(strClasses, i, strClass); i++)
+	for (i = 0; std::optional<std::string_view> strSegment = GetSection(strClasses, i, ';'); i++)
 	{
+		std::string strClass(*strSegment);
 		// Unpack
 		_snwprintf(strCommand, 2048, L"\"%s\" \"%%1\" \"-u\"", strModule);
-		if (!SetRegShell(GetWideChar(strClass), L"MakeFolder", L"C4Group Unpack", strCommand))
+		if (!SetRegShell(GetWideChar(strClass.c_str()), L"MakeFolder", L"C4Group Unpack", strCommand))
 			return 0;
 		// Explode
 		_snwprintf(strCommand, 2048, L"\"%s\" \"%%1\" \"-x\"", strModule);
-		if (!SetRegShell(GetWideChar(strClass), L"ExplodeFolder", L"C4Group Explode", strCommand))
+		if (!SetRegShell(GetWideChar(strClass.c_str()), L"ExplodeFolder", L"C4Group Explode", strCommand))
 			return 0;
 	}
 	// Directories
 	const char *strClasses2 = "Directory";
-	for (i = 0; SCopySegment(strClasses2, i, strClass); i++)
+	for (i = 0; std::optional<std::string_view> strSegment = GetSection(strClasses2, i, ';'); i++)
 	{
+		std::string strClass(*strSegment);
 		// Pack
 		_snwprintf(strCommand, 2048, L"\"%s\" \"%%1\" \"-p\"", strModule);
-		if (!SetRegShell(GetWideChar(strClass), L"MakeGroupFile", L"C4Group Pack", strCommand))
+		if (!SetRegShell(GetWideChar(strClass.c_str()), L"MakeGroupFile", L"C4Group Pack", strCommand))
 			return 0;
 	}
 	// Done
@@ -409,26 +410,27 @@ int RegisterShellExtensions()
 int UnregisterShellExtensions()
 {
 #ifdef _WIN32
-	char strClass[128];
 	int i;
 	// Groups
 	const char *strClasses =
 	  "Clonk4.Definition;Clonk4.Folder;Clonk4.Group;Clonk4.Player;Clonk4.Scenario;Clonk4.Update;Clonk4.Weblink";
-	for (i = 0; SCopySegment(strClasses, i, strClass); i++)
+	for (i = 0; std::optional<std::string_view> strSegment = GetSection(strClasses, i, ';'); i++)
 	{
+		std::string strClass(*strSegment);
 		// Unpack
-		if (!RemoveRegShell(strClass, "MakeFolder"))
+		if (!RemoveRegShell(strClass.c_str(), "MakeFolder"))
 			return 0;
 		// Explode
-		if (!RemoveRegShell(strClass, "ExplodeFolder"))
+		if (!RemoveRegShell(strClass.c_str(), "ExplodeFolder"))
 			return 0;
 	}
 	// Directories
 	const char *strClasses2 = "Directory";
-	for (i = 0; SCopySegment(strClasses2, i, strClass); i++)
+	for (i = 0; std::optional<std::string_view> strSegment = GetSection(strClasses2, i, ';'); i++)
 	{
+		std::string strClass(*strSegment);
 		// Pack
-		if (!RemoveRegShell(strClass, "MakeGroupFile"))
+		if (!RemoveRegShell(strClass.c_str(), "MakeGroupFile"))
 			return 0;
 	}
 	// Done

@@ -289,14 +289,6 @@ namespace
 		// return the input string so there's at least *something*
 		return id;
 	}
-
-	template<size_t N>
-	void CopyResStr(const char *id, const char *stringtbl, char (&dest)[N])
-	{
-		std::string value = GetResStr(id, stringtbl);
-		std::strncpy(dest, value.c_str(), N);
-		dest[N - 1] = '\0';
-	}
 }
 
 void C4Language::LoadInfos(C4Group &hGroup)
@@ -306,32 +298,37 @@ void C4Language::LoadInfos(C4Group &hGroup)
 	// Look for language string tables
 	hGroup.ResetSearch();
 	while (hGroup.FindNextEntry(C4CFN_Language, &strEntry))
+	{
+		// Language code: the last two characters of the file name without extension
+		std::string_view strFilenameOnly = GetFilenameOnly(strEntry.c_str());
+		std::string strCode(strFilenameOnly.substr(strFilenameOnly.size() >= 2 ? strFilenameOnly.size() - 2 : 0));
 		// For now, we will only load info on the first string table found for a given
 		// language code as there is currently no handling for selecting different string tables
 		// of the same code - the system always loads the first string table found for a given code
-		if (!FindInfo(GetFilenameOnly(strEntry.c_str()) + SLen(GetFilenameOnly(strEntry.c_str())) - 2))
+		if (!FindInfo(strCode.c_str()))
 			// Load language string table
 			if (hGroup.LoadEntry(strEntry.c_str(), &strTable, nullptr, 1))
 			{
 				// New language info
 				C4LanguageInfo *pInfo = new C4LanguageInfo;
 				// Get language code by entry name
-				SCopy(GetFilenameOnly(strEntry.c_str()) + SLen(GetFilenameOnly(strEntry.c_str())) - 2, pInfo->Code, 2);
-				SCapitalize(pInfo->Code);
+				pInfo->Code = strCode;
+				ToUpperCase(pInfo->Code);
 				// Get language name, info, fallback from table
-				CopyResStr("IDS_LANG_NAME", strTable, pInfo->Name);
-				CopyResStr("IDS_LANG_INFO", strTable, pInfo->Info);
-				CopyResStr("IDS_LANG_FALLBACK", strTable, pInfo->Fallback);
+				pInfo->Name = GetResStr("IDS_LANG_NAME", strTable);
+				pInfo->Info = GetResStr("IDS_LANG_INFO", strTable);
+				pInfo->Fallback = GetResStr("IDS_LANG_FALLBACK", strTable);
 				// Safety: pipe character is not allowed in any language info string
-				SReplaceChar(pInfo->Name, '|', ' ');
-				SReplaceChar(pInfo->Info, '|', ' ');
-				SReplaceChar(pInfo->Fallback, '|', ' ');
+				ReplaceChar(pInfo->Name, '|', ' ');
+				ReplaceChar(pInfo->Info, '|', ' ');
+				ReplaceChar(pInfo->Fallback, '|', ' ');
 				// Delete table
 				delete [] strTable;
 				// Add info to list
 				pInfo->Next = Infos;
 				Infos = pInfo;
 			}
+	}
 }
 
 C4LanguageInfo* C4Language::GetInfo(int iIndex)
@@ -347,7 +344,7 @@ C4LanguageInfo* C4Language::GetInfo(int iIndex)
 C4LanguageInfo* C4Language::FindInfo(const char *strCode)
 {
 	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
-		if (SEqualNoCase(pInfo->Code, strCode, 2))
+		if (EqualsNoCase(std::string_view(pInfo->Code).substr(0, 2), std::string_view(strCode).substr(0, 2)))
 			return pInfo;
 	return nullptr;
 }
@@ -357,10 +354,13 @@ bool C4Language::LoadLanguage(const char *strLanguages)
 	// Clear old string table
 	ClearLanguage();
 	// Try to load string table according to language sequence
-	char strLanguageCode[2 + 1];
-	for (int i = 0; SCopySegment(strLanguages, i, strLanguageCode, ',', 2, true); i++)
-		if (InitStringTable(strLanguageCode))
+	for (int i = 0; std::optional<std::string_view> strSegment = GetSection(strLanguages ? strLanguages : "", i, ','); i++)
+	{
+		std::string_view strLanguageCode = *strSegment;
+		while (!strLanguageCode.empty() && IsWhiteSpace(strLanguageCode.front())) strLanguageCode.remove_prefix(1);
+		if (InitStringTable(std::string(strLanguageCode.substr(0, 2)).c_str()))
 			return true;
+	}
 	// No matching string table found: hardcoded fallback to US
 	if (InitStringTable("US"))
 		return true;

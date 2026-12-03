@@ -174,11 +174,11 @@ public:
 	bool SortByList(const char **list, const char *filename = nullptr);
 	bool AccessEntry(const char *wildcard,
 	                 size_t *size = nullptr,
-					 char *filename = nullptr,
+					 std::string *filename = nullptr,
 	                 bool needs_to_be_a_group = false);
 	bool AccessNextEntry(const char *wildcard,
 	                     size_t *size = nullptr,
-						 char *filename = nullptr,
+						 std::string *filename = nullptr,
 	                     bool start_at_filename = false);
 	bool LoadEntry(const char *entry_name,
 			       char **buffer,
@@ -192,33 +192,10 @@ public:
 	bool FindEntry(const char *wildcard,
 	               std::string *filename = nullptr,
 	               size_t *size = nullptr);
-	bool FindEntry(const char *wildcard, char *filename)
-	{
-		std::string name;
-		bool found_entry = FindEntry(wildcard, &name);
-		if (filename)
-		{
-			SCopy(name.c_str(), filename);
-		}
-		return found_entry;
-	}
 	bool FindNextEntry(const char *wildcard,
 	                   std::string *filename = nullptr,
 	                   size_t *size = nullptr,
 	                   bool start_at_filename = false);
-	bool FindNextEntry(const char *wildcard,
-	                   char *filename,
-	                   size_t *size = nullptr,
-	                   bool start_at_filename = false)
-	{
-		std::string name(start_at_filename && filename ? filename : "");
-		bool found_entry = FindNextEntry(wildcard, &name, size, start_at_filename);
-		if (found_entry && filename)
-		{
-			SCopy(name.c_str(),filename);
-		}
-		return found_entry;
-	}
 	bool Read(void *buffer, size_t size) override;
 	bool Advance(int offset) override;
 	void SetStdOutput(bool log_status);

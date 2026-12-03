@@ -112,6 +112,16 @@ static std::string C4Group_GetParentPath(const char *filename)
 	return GetParentPath(filename).value_or(filename);
 }
 
+// Sets the entry's file name field of the group file format, cut to _MAX_FNAME
+// characters like before
+static void C4Group_SetEntryFileName(C4GroupEntryCore *entry, std::string_view name)
+{
+	static_assert(_MAX_FNAME < sizeof(entry->FileName), "file name field too small");
+	size_t length = std::min<size_t>(name.size(), _MAX_FNAME);
+	std::memcpy(entry->FileName, name.data(), length);
+	entry->FileName[length] = '\0';
+}
+
 // Temporary file name for the given file name in the C4Group temp path
 static std::string C4Group_MakeTempFilename(const char *filename)
 {
@@ -129,7 +139,7 @@ bool C4Group_TestIgnore(const char *filename)
 	const char* name = GetFilename(filename);
 	return *name == '.' //no hidden files and the directory itself
 		 || name[strlen(name) - 1] == '~' //no temp files
-		 || SIsModule(C4Group_Ignore, name); //not on Blacklist
+		 || IsModule(C4Group_Ignore, name); //not on Blacklist
 }
 
 bool C4Group_IsGroup(const char *filename)
@@ -617,7 +627,7 @@ void C4GroupEntry::Set(const DirectoryIterator &directories, const char * path)
 {
 	InplaceReconstruct(this);
 
-	SCopy(GetFilename(*directories),FileName, _MAX_FNAME);
+	C4Group_SetEntryFileName(this, GetFilename(*directories));
 	DiskPath = *directories;
 	Size = directories.GetFileSize();
 	Status = C4GRES_OnDisk;
@@ -926,8 +936,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 	for (last = p->FirstEntry; last && last->Next; last = last->Next) {}
 
 	// Init entry core data
-	if (entry_name) SCopy(entry_name, next->FileName, _MAX_FNAME);
-	else SCopy(GetFilename(filename),next->FileName, _MAX_FNAME);
+	C4Group_SetEntryFileName(next, entry_name ? entry_name : GetFilename(filename));
 
 	next->Size = size;
 	next->ChildGroup = add_as_child;
@@ -1767,7 +1776,7 @@ bool C4Group::Rename(const char *filename, const char *new_name)
 			return Error("Rename: File exists already");
 		}
 		// Rename
-		SCopy(new_name, pEntry->FileName, _MAX_FNAME);
+		C4Group_SetEntryFileName(pEntry, new_name);
 		p->Modified = true;
 		break;
 	case P::ST_Unpacked:
@@ -2112,7 +2121,7 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 
 bool C4Group::AccessEntry(const char *wildcard,
                           size_t *size,
-						  char *filename,
+						  std::string *filename,
                           bool needs_to_be_a_group)
 {
 #ifdef C4GROUP_DUMP_ACCESS
@@ -2137,7 +2146,7 @@ bool C4Group::AccessEntry(const char *wildcard,
 	}
 	if (filename)
 	{
-		SCopy(fname.c_str(),filename);
+		*filename = fname;
 	}
 	if (size)
 	{
@@ -2148,17 +2157,17 @@ bool C4Group::AccessEntry(const char *wildcard,
 
 bool C4Group::AccessNextEntry(const char *wildcard,
                               size_t *size,
-							  char *filename,
+							  std::string *filename,
                               bool start_at_filename)
 {
 	// When starting at a file name, the search starts at the passed file name
-	std::string entry_name(start_at_filename && filename ? filename : "");
+	std::string entry_name(start_at_filename && filename ? *filename : "");
 	if (!FindNextEntry(wildcard, &entry_name, &p->iCurrFileSize, start_at_filename))
 	{
 		return false;
 	}
 #ifdef _DEBUG
-	szCurrAccessedEntry = filename;
+	szCurrAccessedEntry = entry_name.c_str();
 #endif
 	bool okay = SetFilePtr2Entry(entry_name.c_str());
 #ifdef _DEBUG
@@ -2170,7 +2179,7 @@ bool C4Group::AccessNextEntry(const char *wildcard,
 	}
 	if (filename)
 	{
-		SCopy(entry_name.c_str(), filename);
+		*filename = entry_name;
 	}
 	if (size)
 	{

@@ -29,10 +29,10 @@ class C4LanguageInfo
 {
 	friend class C4Language;
 public:
-	char Code[2 + 1];
-	char Name[C4MaxLanguageInfo + 1];
-	char Info[C4MaxLanguageInfo + 1];
-	char Fallback[C4MaxLanguageInfo + 1];
+	std::string Code;
+	std::string Name;
+	std::string Info;
+	std::string Fallback;
 private:
 	C4LanguageInfo* Next;
 };

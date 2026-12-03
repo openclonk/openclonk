@@ -35,7 +35,7 @@ C4ConsoleQtLocalizeStringDlg::C4ConsoleQtLocalizeStringDlg(class QMainWindow *pa
 	C4LanguageInfo *lang_info;
 	while (lang_info = ::Languages.GetInfo(lang_index++))
 	{
-		AddEditor(lang_info->Code, lang_info->Name);
+		AddEditor(lang_info->Code.c_str(), lang_info->Name.c_str());
 	}
 	// Fill in values
 	C4PropList *translations_proplist = translations.getPropList();

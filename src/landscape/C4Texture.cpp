@@ -342,24 +342,24 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	// overload: load from other file
 	if (OverloadFile) texnum+=LoadTextures(*OverloadFile);
 
-	char texname[256+1];
+	std::string texname;
 	C4Surface *ctex;
 	size_t binlen;
 
 	hGroup.ResetSearch();
-	while (hGroup.AccessNextEntry("*",&binlen,texname))
+	while (hGroup.AccessNextEntry("*",&binlen,&texname))
 	{
 		// check if it already exists in the map
-		const char *base_filename = GetFilenameOnly(texname);
+		const char *base_filename = GetFilenameOnly(texname.c_str());
 		if (GetTexture(base_filename)) continue;
 		// skip shape textures for now. Will be added later after all base textures have been loaded
-		if (WildcardMatch("*" C4CFN_MaterialShapeFiles, texname)) continue;
+		if (WildcardMatch("*" C4CFN_MaterialShapeFiles, texname.c_str())) continue;
 		// create surface
 		ctex = new C4Surface();
-		if (ctex->Read(hGroup, GetExtension(texname), C4SF_MipMap))
+		if (ctex->Read(hGroup, GetExtension(texname.c_str()), C4SF_MipMap))
 		{
-			SReplaceChar(texname,'.',0);
-			if (AddTexture(texname,ctex)) texnum++;
+			texname = std::string(TextUntil(texname, '.'));
+			if (AddTexture(texname.c_str(),ctex)) texnum++;
 			else delete ctex;
 		}
 		else
@@ -370,7 +370,7 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 
 	// Load texture shapes
 	hGroup.ResetSearch();
-	while (hGroup.AccessNextEntry("*" C4CFN_MaterialShapeFiles, &binlen, texname))
+	while (hGroup.AccessNextEntry("*" C4CFN_MaterialShapeFiles, &binlen, &texname))
 	{
 		// get associated texture
 		std::string texname4shape(texname);
@@ -383,7 +383,7 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 		}
 		std::unique_ptr<C4TextureShape> shape(new C4TextureShape());
 		int32_t scaler_zoom = 4;
-		if (!shape->Load(hGroup, texname, base_tex->Surface32->Wdt / scaler_zoom, base_tex->Surface32->Hgt / scaler_zoom))
+		if (!shape->Load(hGroup, texname.c_str(), base_tex->Surface32->Wdt / scaler_zoom, base_tex->Surface32->Hgt / scaler_zoom))
 		{
 			LogF("Error loading texture shape %s.", hGroup.GetFullName().c_str());
 			continue;

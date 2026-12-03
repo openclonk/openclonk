@@ -1307,8 +1307,8 @@ void C4StartupOptionsDlg::UpdateLanguage()
 	C4LanguageInfo *pNfo = Languages.FindInfo(Config.General.Language.c_str());
 	if (pNfo)
 	{
-		pLangCombo->SetText(FormatString("%s - %s", pNfo->Code, pNfo->Name).c_str());
-		pLangInfoLabel->SetText(pNfo->Info);
+		pLangCombo->SetText(FormatString("%s - %s", pNfo->Code.c_str(), pNfo->Name.c_str()).c_str());
+		pLangInfoLabel->SetText(pNfo->Info.c_str());
 	}
 	else
 	{
@@ -1319,10 +1319,10 @@ void C4StartupOptionsDlg::UpdateLanguage()
 	// update language fallbacks
 	std::string &lang = Config.General.LanguageEx;
 	lang = pNfo->Code;
-	if (*(pNfo->Fallback))
+	if (!pNfo->Fallback.empty())
 	{
 		lang += ',';
-		lang += C4ConfigGeneral::GetLanguageSequence(pNfo->Fallback);
+		lang += C4ConfigGeneral::GetLanguageSequence(pNfo->Fallback.c_str());
 	}
 	// internal fallbacks
 	for (const char *fallback : { "US", "DE" })
@@ -1339,7 +1339,7 @@ void C4StartupOptionsDlg::OnLangComboFill(C4GUI::ComboBox_FillCB *pFiller)
 	C4LanguageInfo *pNfo;
 	for (int i=0; i<Languages.GetInfoCount(); ++i)
 		if ((pNfo = Languages.GetInfo(i)))
-			pFiller->AddEntry(FormatString("%s - %s", pNfo->Code, pNfo->Name).c_str(), (unsigned char)(pNfo->Code[0]) + ((unsigned char)(pNfo->Code[1])<<8));
+			pFiller->AddEntry(FormatString("%s - %s", pNfo->Code.c_str(), pNfo->Name.c_str()).c_str(), (unsigned char)(pNfo->Code[0]) + ((unsigned char)(pNfo->Code[1])<<8));
 }
 
 bool C4StartupOptionsDlg::OnLangComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
