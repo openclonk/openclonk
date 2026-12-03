@@ -290,10 +290,11 @@ bool C4Network2RefClient::QueryReferences()
 	return Query(nullptr, false);
 }
 
-bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int32_t &rRefCount)
+bool C4Network2RefClient::GetReferences(std::vector<std::unique_ptr<C4Network2Reference>> &references)
 {
 	// Sanity check
 	if (isBusy() || !isSuccess()) return false;
+	std::vector<std::unique_ptr<C4Network2Reference>> new_references;
 	// local update test
 	try
 	{
@@ -302,14 +303,15 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 		Comp.setInput(ResultString);
 		Comp.Begin();
 		// Read reference count
-		Comp.Value(mkNamingCountAdapt(rRefCount, "Reference"));
-		// Create reference array and initialize
-		rpReferences = new C4Network2Reference *[rRefCount];
-		for (int i = 0; i < rRefCount; i++)
-			rpReferences[i] = nullptr;
+		int32_t iRefCount;
+		Comp.Value(mkNamingCountAdapt(iRefCount, "Reference"));
+		// Create references
+		new_references.resize(iRefCount);
+		for (auto &reference : new_references)
+			reference = std::make_unique<C4Network2Reference>();
 		// Get references
-		Comp.Value(mkNamingAdapt(mkArrayAdaptMap(rpReferences, rRefCount, mkPtrAdaptNoNull<C4Network2Reference>), "Reference"));
-		mkPtrAdaptNoNull<C4Network2Reference>(*rpReferences);
+		Comp.Value(mkNamingAdapt(mkArrayAdaptMap(new_references.data(), iRefCount,
+			[](std::unique_ptr<C4Network2Reference> &reference) -> C4Network2Reference & { return *reference; }), "Reference"));
 		// Done
 		Comp.End();
 	}
@@ -319,8 +321,9 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 		return false;
 	}
 	// Set source ip
-	for (int i = 0; i < rRefCount; i++)
-		rpReferences[i]->SetSourceAddress(getServerAddress());
+	for (auto &reference : new_references)
+		reference->SetSourceAddress(getServerAddress());
+	references = std::move(new_references);
 	// Done
 	ResetError();
 	return true;

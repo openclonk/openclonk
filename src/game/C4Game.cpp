@@ -3933,22 +3933,14 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 		return false;
 	}
 	// Get references
-	C4Network2Reference **refs = nullptr;
-	int32_t ref_count;
-	if (!RefClient.GetReferences(refs, ref_count) || ref_count <= 0)
+	std::vector<std::unique_ptr<C4Network2Reference>> refs;
+	if (!RefClient.GetReferences(refs) || refs.empty())
 	{
 		LogFatal(FormatString(strRefQueryFailed.getData(), LoadResStr("IDS_NET_REFQUERY_NOREF")).getData());
 		return false;
 	}
 	// Connect to first reference
-	bool connected = InitNetworkFromReference(*refs[0]);
-	// Remove references
-	for (int i = 0; i < ref_count; i++)
-	{
-		delete refs[i];
-	}
-	delete[] refs;
-	return connected;
+	return InitNetworkFromReference(*refs[0]);
 }
 
 bool C4Game::InitNetworkFromReferenceFile(const char *temp_filename)

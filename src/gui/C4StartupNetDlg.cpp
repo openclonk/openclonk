@@ -227,14 +227,14 @@ bool C4StartupNetListEntry::OnReference()
 	// Ref getting done!
 	pIcon->SetAnimated(false, 1);
 	// Get reference information from client
-	C4Network2Reference **ppNewRefs=nullptr; int32_t iNewRefCount;
-	if (!pRefClient->GetReferences(ppNewRefs, iNewRefCount))
+	std::vector<std::unique_ptr<C4Network2Reference>> NewRefs;
+	if (!pRefClient->GetReferences(NewRefs))
 	{
 		// References could be retrieved but not read
 		SetError(LoadResStr("IDS_NET_ERR_REFINVALID"), TT_RefReqWait);
-		delete [] ppNewRefs;
 		return true;
 	}
+	int32_t iNewRefCount = NewRefs.size();
 	if (!iNewRefCount)
 	{
 		// References retrieved but no game open: Inform user
@@ -247,14 +247,15 @@ bool C4StartupNetListEntry::OnReference()
 		C4StartupNetListEntry *pNewRefEntry = this; int iPlayerCount = 0;
 		for (int i = 0; i < iNewRefCount; i++)
 		{
-			pNewRefEntry = AddReference(std::unique_ptr<C4Network2Reference>(ppNewRefs[i]), pNewRefEntry->GetNextLower(ppNewRefs[i]->getSortOrder()));
-			iPlayerCount += ppNewRefs[i]->Parameters.PlayerInfos.GetActivePlayerCount(false);
+			// the list entry now owns the reference and keeps it alive
+			C4Network2Reference *pNewRef = NewRefs[i].get();
+			pNewRefEntry = AddReference(std::move(NewRefs[i]), pNewRefEntry->GetNextLower(pNewRef->getSortOrder()));
+			iPlayerCount += pNewRef->Parameters.PlayerInfos.GetActivePlayerCount(false);
 		}
 		// Count player
 		sInfoText[1].Format(LoadResStr("IDS_NET_INFOGAMES"), (int) iNewRefCount, iPlayerCount);
 		UpdateText();
 	}
-	delete [] ppNewRefs;
 	// special masterserver handling
 	if (eQueryType == NRQT_Masterserver)
 	{
