@@ -1058,6 +1058,8 @@ src/lib/Standard.h
 src/lib/StdBuf.cpp
 src/lib/StdBuf.h
 src/lib/StdCompiler.cpp
+src/lib/StdString.cpp
+src/lib/StdString.h
 src/lib/StdCompiler.h
 src/lib/StdResStr2.cpp
 src/netpuncher/C4PuncherPacket.cpp

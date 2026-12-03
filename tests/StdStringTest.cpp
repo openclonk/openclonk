@@ -1,0 +1,132 @@
+/*
+ * OpenClonk, http://www.openclonk.org
+ *
+ * Copyright (c) 2026, The OpenClonk Team and contributors
+ *
+ * Distributed under the terms of the ISC license; see accompanying file
+ * "COPYING" for details.
+ *
+ * "Clonk" is a registered trademark of Matthes Bender, used with permission.
+ * See accompanying file "TRADEMARK" for details.
+ *
+ * To redistribute this file separately, substitute the full license texts
+ * for the above references.
+ */
+
+#include <C4Include.h>
+#include "lib/StdString.h"
+
+#include <gtest/gtest.h>
+
+TEST(StdStringTest, FormatString)
+{
+	EXPECT_EQ("", FormatString("%s", ""));
+	EXPECT_EQ("a 1 b", FormatString("%s %d %c", "a", 1, 'b'));
+	std::string long_text(1000, 'x');
+	EXPECT_EQ(long_text + "!", FormatString("%s!", long_text.c_str()));
+}
+
+TEST(StdStringTest, Comparison)
+{
+	EXPECT_TRUE(StartsWith("foobar", "foo"));
+	EXPECT_TRUE(StartsWith("foo", ""));
+	EXPECT_FALSE(StartsWith("fo", "foo"));
+	EXPECT_TRUE(EndsWith("foobar", "bar"));
+	EXPECT_FALSE(EndsWith("ar", "bar"));
+	EXPECT_TRUE(EqualsNoCase("Hello", "hELLO"));
+	EXPECT_FALSE(EqualsNoCase("Hello", "Hell"));
+	EXPECT_TRUE(StartsWithNoCase("Hello", "HE"));
+}
+
+TEST(StdStringTest, ReplaceAll)
+{
+	std::string text = "aaab";
+	EXPECT_EQ(1, ReplaceAll(text, "aab", "x"));
+	EXPECT_EQ("ax", text);
+
+	text = "a.b.c";
+	EXPECT_EQ(2, ReplaceAll(text, ".", "::"));
+	EXPECT_EQ("a::b::c", text);
+
+	text = "aaa";
+	EXPECT_EQ(3, ReplaceAll(text, "a", "aa")); // replacement is not searched again
+	EXPECT_EQ("aaaaaa", text);
+
+	text = "a.b.c";
+	EXPECT_EQ(1, ReplaceAll(text, ".", "-", 2));
+	EXPECT_EQ("a.b-c", text);
+
+	EXPECT_EQ(0, ReplaceAll(text, "", "x"));
+	EXPECT_EQ(2, ReplaceChar(text, 'b', 'B') + ReplaceChar(text, 'c', 'C'));
+	EXPECT_EQ("a.B-C", text);
+}
+
+TEST(StdStringTest, Sections)
+{
+	EXPECT_EQ("a", GetSection("a;b;;c", 0).value());
+	EXPECT_EQ("b", GetSection("a;b;;c", 1).value());
+	EXPECT_EQ("", GetSection("a;b;;c", 2).value());
+	EXPECT_EQ("c", GetSection("a;b;;c", 3).value());
+	EXPECT_FALSE(GetSection("a;b;;c", 4));
+	EXPECT_EQ("", GetSection("", 0).value());
+	EXPECT_EQ("y", GetSection("x,y", 1, ',').value());
+
+	std::string text = "key=value=more";
+	EXPECT_EQ("value=more", SplitAtChar(text, '=').value());
+	EXPECT_EQ("key", text);
+	EXPECT_FALSE(SplitAtChar(text, '='));
+	EXPECT_EQ("key", text);
+
+	EXPECT_EQ("ab", TextUntil("ab|c", '|'));
+	EXPECT_EQ("abc", TextUntil("abc", '|'));
+}
+
+TEST(StdStringTest, Trim)
+{
+	std::string text = "  a b \n";
+	EXPECT_TRUE(TrimSpaces(text));
+	EXPECT_EQ("a b", text);
+	EXPECT_FALSE(TrimSpaces(text));
+	text = "   ";
+	EXPECT_TRUE(TrimSpaces(text));
+	EXPECT_EQ("", text);
+	EXPECT_EQ("x", TrimSpaces(std::string_view(" x ")));
+}
+
+TEST(StdStringTest, Characters)
+{
+	std::string text = "MiXed";
+	ToLowerCase(text);
+	EXPECT_EQ("mixed", text);
+	ToUpperCase(text);
+	EXPECT_EQ("MIXED", text);
+
+	EXPECT_TRUE(ValidateChars("a12", "abc", "0123456789"));
+	EXPECT_FALSE(ValidateChars("1a2", "abc", "0123456789"));
+	EXPECT_TRUE(ValidateChars("", "abc", "0123456789"));
+
+	EXPECT_EQ(R"(say \"hi\" \\ bye)", EscapeString(R"(say "hi" \ bye)"));
+
+	text.clear();
+	AppendCharacter(text, 'A');
+	AppendCharacter(text, 0xE4);    // ä
+	AppendCharacter(text, 0x20AC);  // €
+	AppendCharacter(text, 0x1F600); // 😀
+	EXPECT_EQ("A\xc3\xa4\xe2\x82\xac\xf0\x9f\x98\x80", text);
+
+	text = "dir";
+	AppendBackslash(text);
+	AppendBackslash(text);
+	EXPECT_EQ(std::string("dir") + DirectorySeparator, text);
+}
+
+TEST(StdStringTest, EnsureUnicode)
+{
+	std::string text = "already \xc3\xa4";
+	EXPECT_FALSE(EnsureUnicode(text));
+	EXPECT_EQ("already \xc3\xa4", text);
+
+	text = "windows \xe4 \x80"; // ä and € in windows-1252
+	EXPECT_TRUE(EnsureUnicode(text));
+	EXPECT_EQ("windows \xc3\xa4 \xe2\x82\xac", text);
+}

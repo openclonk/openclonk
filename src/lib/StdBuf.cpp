@@ -267,26 +267,6 @@ void StdStrBuf::CompileFunc(StdCompiler *pComp, int iRawType)
 	}
 }
 
-std::string FormatString(const char *szFmt, ...)
-{
-	va_list args; va_start(args, szFmt);
-	std::string result = FormatStringV(szFmt, args);
-	va_end(args);
-	return result;
-}
-
-std::string FormatStringV(const char *szFmt, va_list args)
-{
-	va_list args_copy;
-	va_copy(args_copy, args);
-	int length = vsnprintf(nullptr, 0, szFmt, args_copy);
-	va_end(args_copy);
-	if (length <= 0) return std::string();
-	std::string result(length, '\0');
-	vsnprintf(result.data(), length + 1, szFmt, args);
-	return result;
-}
-
 // replace all occurences of one string with another. Return number of replacements.
 int StdStrBuf::Replace(const char *szOld, const char *szNew, size_t iStartSearch)
 {

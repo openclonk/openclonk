@@ -18,6 +18,8 @@
 #ifndef STDBUF_H
 #define STDBUF_H
 
+#include "lib/StdString.h"
+
 #include <zlib.h>
 #include <string>
 #include <string_view>
@@ -738,10 +740,6 @@ public:
 	StdCopyStrBuf &operator = (const std::string &s) { Copy(s.c_str(), s.size()); return *this; }
 
 };
-
-// Wrappers
-std::string FormatString(const char *szFmt, ...) GNUC_FORMAT_ATTRIBUTE;
-std::string FormatStringV(const char *szFmt, va_list args);
 
 #ifdef _WIN32
 // Converts a wide char string to UTF-8 std::string
