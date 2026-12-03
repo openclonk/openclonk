@@ -130,3 +130,69 @@ TEST(StdStringTest, EnsureUnicode)
 	EXPECT_TRUE(EnsureUnicode(text));
 	EXPECT_EQ("windows \xc3\xa4 \xe2\x82\xac", text);
 }
+
+TEST(StdStringTest, Modules)
+{
+	// Behaves like the char-buffer functions SGetModule, SIsModule, SAddModule...
+	EXPECT_EQ("a", GetModule(" a ;b", 0).value());
+	EXPECT_EQ("b", GetModule(" a ;b", 1).value());
+	EXPECT_FALSE(GetModule(" a ;b", 2));
+
+	EXPECT_EQ(1u, FindModule("Objects.ocd; Arena.ocd", "arena.OCD").value());
+	EXPECT_FALSE(FindModule("Objects.ocd;Arena.ocd", "arena.OCD", true));
+	EXPECT_TRUE(IsModule("x;y", "y"));
+	EXPECT_FALSE(IsModule("x;y", "z"));
+
+	std::string list;
+	EXPECT_TRUE(AddModule(list, "a"));
+	EXPECT_FALSE(AddModule(list, "A"));
+	EXPECT_FALSE(AddModule(list, ""));
+	EXPECT_TRUE(AddModule(list, "b"));
+	EXPECT_EQ("a;b", list);
+	AddModules(list, "b;c; d");
+	EXPECT_EQ("a;b;c;d", list);
+	EXPECT_EQ(4u, ModuleCount(list));
+	EXPECT_EQ(2u, ModuleCount(" ;x; ;y;"));
+
+	EXPECT_TRUE(RemoveModule(list, "b"));
+	EXPECT_EQ("a;c;d", list);
+	EXPECT_TRUE(RemoveModule(list, "a"));
+	EXPECT_EQ("c;d", list);
+	EXPECT_TRUE(RemoveModule(list, "d"));
+	EXPECT_EQ("c", list);
+	EXPECT_FALSE(RemoveModule(list, "x"));
+	RemoveModules(list, "c");
+	EXPECT_EQ("", list);
+}
+
+TEST(StdStringTest, ModulesMatchCharBufferVersions)
+{
+	const char *lists[] = { "", "a", "a;b", " a ; b ;c", "a;;b", "Objects.ocd;Arena.ocd" };
+	const char *modules[] = { "a", "B", "c", "Arena.ocd", "x" };
+	for (const char *list : lists)
+	{
+		EXPECT_EQ((int) SModuleCount(list), (int) ModuleCount(list)) << list;
+		for (const char *module : modules)
+		{
+			int index = -1;
+			bool found = SIsModule(list, module, &index);
+			std::optional<size_t> found_new = FindModule(list, module);
+			EXPECT_EQ(found, found_new.has_value()) << list << " / " << module;
+			if (found && found_new) EXPECT_EQ((size_t) index, *found_new);
+
+			char buf[256]; SCopy(list, buf, 255);
+			std::string text = list;
+			EXPECT_EQ(SAddModule(buf, module), AddModule(text, module));
+			EXPECT_EQ(std::string(buf), text) << "add " << module << " to " << list;
+
+			// SRemoveModule reads past the end of the string when it removes
+			// the last module, so only compare the others.
+			if (found && GetModule(list, index + 1))
+			{
+				SCopy(list, buf, 255); text = list;
+				EXPECT_EQ(SRemoveModule(buf, module), RemoveModule(text, module));
+				EXPECT_EQ(std::string(buf), text) << "remove " << module << " from " << list;
+			}
+		}
+	}
+}

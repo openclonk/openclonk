@@ -233,6 +233,78 @@ bool EnsureUnicode(std::string &text)
 	return true;
 }
 
+std::optional<std::string> GetModule(std::string_view list, size_t idx)
+{
+	std::optional<std::string_view> section = GetSection(list, idx, ';');
+	if (!section) return std::nullopt;
+	std::string_view module = *section;
+	while (!module.empty() && module.front() == ' ') module.remove_prefix(1);
+	while (!module.empty() && module.back() == ' ') module.remove_suffix(1);
+	return std::string(module);
+}
+
+std::optional<size_t> FindModule(std::string_view list, std::string_view module, bool case_sensitive)
+{
+	for (size_t i = 0; std::optional<std::string> candidate = GetModule(list, i); ++i)
+		if (case_sensitive ? *candidate == module : EqualsNoCase(*candidate, module))
+			return i;
+	return std::nullopt;
+}
+
+bool AddModule(std::string &list, std::string_view module, bool case_sensitive)
+{
+	if (module.empty() || IsModule(list, module, case_sensitive)) return false;
+	if (!list.empty()) list += ';';
+	list += module;
+	return true;
+}
+
+void AddModules(std::string &list, std::string_view modules, bool case_sensitive)
+{
+	for (size_t i = 0; std::optional<std::string> module = GetModule(modules, i); ++i)
+		AddModule(list, *module, case_sensitive);
+}
+
+bool RemoveModule(std::string &list, std::string_view module, bool case_sensitive)
+{
+	std::optional<size_t> idx = FindModule(list, module, case_sensitive);
+	if (!idx) return false;
+	// Start of the module: after the separator in front of it
+	size_t start = 0;
+	for (size_t i = 0; i < *idx; ++i) start = list.find(';', start) + 1;
+	// Remove it with the separator behind it, or for the last module, with the
+	// one in front of it. (SRemoveModule read past the end of the string for
+	// the last module.)
+	size_t end = list.find(';', start);
+	if (end != std::string::npos)
+		list.erase(start, end - start + 1);
+	else
+		list.erase(start > 0 ? start - 1 : 0);
+	return true;
+}
+
+void RemoveModules(std::string &list, std::string_view modules, bool case_sensitive)
+{
+	for (size_t i = 0; std::optional<std::string> module = GetModule(modules, i); ++i)
+		RemoveModule(list, *module, case_sensitive);
+}
+
+size_t ModuleCount(std::string_view list)
+{
+	size_t count = 0;
+	bool new_module = true;
+	for (char c : list)
+	{
+		if (c == ';') new_module = true;
+		else if (c != ' ')
+		{
+			if (new_module) ++count;
+			new_module = false;
+		}
+	}
+	return count;
+}
+
 std::optional<std::string> LoadFileToString(const char *filename)
 {
 #ifdef _WIN32

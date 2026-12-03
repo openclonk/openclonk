@@ -70,6 +70,23 @@ void AppendBackslash(std::string &text);
 // UTF-8. Returns whether it converted.
 bool EnsureUnicode(std::string &text);
 
+// Module lists: lists like "Objects.ocd;Arena.ocd" that the configuration and
+// scenarios use. Modules are compared without surrounding spaces, and by
+// default without regard to ASCII case.
+// The idx-th module, or nothing if there are fewer
+std::optional<std::string> GetModule(std::string_view list, size_t idx);
+// Index of module in list, or nothing if it isn't in there
+std::optional<size_t> FindModule(std::string_view list, std::string_view module, bool case_sensitive = false);
+inline bool IsModule(std::string_view list, std::string_view module, bool case_sensitive = false) { return FindModule(list, module, case_sensitive).has_value(); }
+// Appends module unless it is empty or already in the list. Returns whether it appended.
+bool AddModule(std::string &list, std::string_view module, bool case_sensitive = false);
+void AddModules(std::string &list, std::string_view modules, bool case_sensitive = false);
+// Removes module. Returns whether it was in the list.
+bool RemoveModule(std::string &list, std::string_view module, bool case_sensitive = false);
+void RemoveModules(std::string &list, std::string_view modules, bool case_sensitive = false);
+// Number of non-empty modules
+size_t ModuleCount(std::string_view list);
+
 // Whole files
 std::optional<std::string> LoadFileToString(const char *filename);
 bool SaveStringToFile(const char *filename, std::string_view text);
