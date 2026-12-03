@@ -31,7 +31,7 @@ public:
 
 	unsigned int Index; // Index in master bone table
 	int ID; // Bone ID
-	StdCopyStrBuf Name; // Bone name
+	std::string Name; // Bone name
 
 	// Bone transformation
 	StdMeshTransformation Transformation;
@@ -94,7 +94,7 @@ public:
 
 	StdMeshAnimation& operator=(const StdMeshAnimation& other);
 
-	StdCopyStrBuf Name;
+	std::string Name;
 	float Length;
 
 private:
@@ -115,9 +115,9 @@ public:
 
 	const StdMeshBone& GetBone(size_t i) const { return *Bones[i]; }
 	size_t GetNumBones() const { return Bones.size(); }
-	const StdMeshBone* GetBoneByName(const StdStrBuf& name) const;
+	const StdMeshBone* GetBoneByName(std::string_view name) const;
 
-	const StdMeshAnimation* GetAnimationByName(const StdStrBuf& name) const;
+	const StdMeshAnimation* GetAnimationByName(std::string_view name) const;
 	bool IsAnimated() const { return !Animations.empty(); }
 
 	// TODO: This code should maybe better be placed in StdMeshLoader...
@@ -138,7 +138,7 @@ private:
 
 	std::vector<StdMeshBone*> Bones; // Master Bone Table
 
-	std::map<StdCopyStrBuf, StdMeshAnimation> Animations;
+	std::map<std::string, StdMeshAnimation, std::less<>> Animations;
 };
 
 struct StdMeshBox
@@ -512,8 +512,8 @@ public:
 		bool OwnChild{true}; // NoSave
 		Denumerator* ChildDenumerator{nullptr};
 
-		bool SetParentBone(const StdStrBuf& bone);
-		bool SetChildBone(const StdStrBuf& bone);
+		bool SetParentBone(std::string_view bone);
+		bool SetChildBone(std::string_view bone);
 		void SetAttachTransformation(const StdMeshMatrix& transformation);
 		const StdMeshMatrix& GetFinalTransformation() const { return FinalTrans; }
 		uint32_t GetFlags() const { return Flags; }
@@ -553,7 +553,7 @@ public:
 	void SetCompletion(float completion);
 	float GetCompletion() const { return Completion; }
 
-	AnimationNode* PlayAnimation(const StdStrBuf& animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(std::string_view animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
 	AnimationNode* PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
 	AnimationNode* PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation);
 	void StopAnimation(AnimationNode* node);
@@ -572,9 +572,9 @@ public:
 	void ExecuteAnimation(float dt);
 
 	// Create a new instance and attach it to this mesh. Takes ownership of denumerator
-	AttachedMesh* AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, unsigned int attach_number = 0);
+	AttachedMesh* AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, unsigned int attach_number = 0);
 	// Attach an instance to this instance. Takes ownership of denumerator. If own_child is true deletes instance on detach.
-	AttachedMesh* AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, bool own_child = false, unsigned int attach_number = 0);
+	AttachedMesh* AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, bool own_child = false, unsigned int attach_number = 0);
 	// Removes attachment with given number
 	bool DetachMesh(unsigned int number);
 	// Returns attached mesh with given number
@@ -631,7 +631,7 @@ protected:
 	void UpdateIBO();
 #endif
 
-	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
+	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
 
 	template<typename IteratorType, typename FuncObj>
 	static bool ScanAttachTree(IteratorType begin, IteratorType end, const FuncObj& obj);

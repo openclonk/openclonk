@@ -182,9 +182,9 @@ namespace
 	};
 }
 
-StdMeshMaterialError::StdMeshMaterialError(const StdStrBuf& message, const char* file, unsigned int line)
+StdMeshMaterialError::StdMeshMaterialError(std::string_view message, const char* file, unsigned int line)
 {
-	Buf.Format("%s:%u: %s", file, line, message.getData());
+	Buf = FormatString("%s:%u: %.*s", file, line, static_cast<int>(message.size()), message.data());
 }
 
 enum Token
@@ -202,11 +202,11 @@ public:
 	StdMeshMaterialParserCtx(StdMeshMatManager& manager, const char* mat_script, const char* filename, StdMeshMaterialLoader& loader);
 
 	void SkipWhitespace();
-	Token Peek(StdStrBuf& name);
-	Token Advance(StdStrBuf& name);
-	Token AdvanceNonEOF(StdStrBuf& name);
-	Token AdvanceRequired(StdStrBuf& name, Token expect);
-	Token AdvanceRequired(StdStrBuf& name, Token expect1, Token expect2);
+	Token Peek(std::string& name);
+	Token Advance(std::string& name);
+	Token AdvanceNonEOF(std::string& name);
+	Token AdvanceRequired(std::string& name, Token expect);
+	Token AdvanceRequired(std::string& name, Token expect1, Token expect2);
 	int AdvanceInt();
 	bool AdvanceIntOptional(int& value);
 	float AdvanceFloat();
@@ -216,8 +216,8 @@ public:
 	template<typename EnumType> EnumType AdvanceEnum(const Enumerator<EnumType>* enumerators);
 	template<int Num, typename EnumType> void AdvanceEnums(const Enumerator<EnumType>* enumerators, EnumType enums[Num]);
 	template<int Num, typename EnumType> void AdvanceEnums(const Enumerator<EnumType>* enumerators, const EnumeratorShortcut<Num, EnumType>* shortcuts, EnumType enums[Num]);
-	void Error(const StdStrBuf& message);
-	void ErrorUnexpectedIdentifier(const StdStrBuf& identifier);
+	void Error(std::string_view message);
+	void ErrorUnexpectedIdentifier(std::string_view identifier);
 	void WarningNotSupported(const char* identifier);
 
 	// Current parsing data
@@ -225,7 +225,7 @@ public:
 	const char* Script;
 
 	StdMeshMatManager& Manager;
-	StdCopyStrBuf FileName;
+	std::string FileName;
 	StdMeshMaterialLoader& Loader;
 };
 
@@ -276,7 +276,7 @@ void StdMeshMaterialParserCtx::SkipWhitespace()
 	}
 }
 
-Token StdMeshMaterialParserCtx::Peek(StdStrBuf& name)
+Token StdMeshMaterialParserCtx::Peek(std::string& name)
 {
 	SkipWhitespace();
 
@@ -286,14 +286,14 @@ Token StdMeshMaterialParserCtx::Peek(StdStrBuf& name)
 	return tok;
 }
 
-Token StdMeshMaterialParserCtx::Advance(StdStrBuf& name)
+Token StdMeshMaterialParserCtx::Advance(std::string& name)
 {
 	SkipWhitespace();
 
 	switch (*Script)
 	{
 	case '\0':
-		name.Clear();
+		name.clear();
 		return TOKEN_EOF;
 	case '{':
 		++Script;
@@ -312,55 +312,55 @@ Token StdMeshMaterialParserCtx::Advance(StdStrBuf& name)
 		// Advance to next whitespace
 		do { ++Script; }
 		while (!isspace(*Script) && *Script != '{' && *Script != '}' && *Script != ':');
-		name.Copy(begin, Script - begin);
+		name.assign(begin, Script - begin);
 		return TOKEN_IDTF;
 	}
 }
 
-Token StdMeshMaterialParserCtx::AdvanceNonEOF(StdStrBuf& name)
+Token StdMeshMaterialParserCtx::AdvanceNonEOF(std::string& name)
 {
 	Token token = Advance(name);
-	if (token == TOKEN_EOF) Error(StdCopyStrBuf("Unexpected end of file"));
+	if (token == TOKEN_EOF) Error(std::string("Unexpected end of file"));
 	return token;
 }
 
-Token StdMeshMaterialParserCtx::AdvanceRequired(StdStrBuf& name, Token expect)
+Token StdMeshMaterialParserCtx::AdvanceRequired(std::string& name, Token expect)
 {
 	Token token = AdvanceNonEOF(name);
 	// TODO: Explain what was actually expected
-	if (token != expect) Error(StdCopyStrBuf("'") + name + "' unexpected");
+	if (token != expect) Error(std::string("'") + name + "' unexpected");
 	return token;
 }
 
-Token StdMeshMaterialParserCtx::AdvanceRequired(StdStrBuf& name, Token expect1, Token expect2)
+Token StdMeshMaterialParserCtx::AdvanceRequired(std::string& name, Token expect1, Token expect2)
 {
 	Token token = AdvanceNonEOF(name);
 	// TODO: Explain what was actually expected
 	if (token != expect1 && token != expect2)
-		Error(StdStrBuf("'") + name + "' unexpected");
+		Error(std::string("'") + name + "' unexpected");
 	return token;
 }
 
 int StdMeshMaterialParserCtx::AdvanceInt()
 {
-	StdStrBuf buf;
+	std::string buf;
 	AdvanceRequired(buf, TOKEN_IDTF);
 	int i;
 #ifdef WITH_GLIB
 	char* end;
-	i = g_ascii_strtoll(buf.getData(), &end, 10);
+	i = g_ascii_strtoll(buf.c_str(), &end, 10);
 	if (*end != '\0')
 #else
-	if (!(std::istringstream(buf.getData()) >> i))
+	if (!(std::istringstream(buf.c_str()) >> i))
 #endif
-		Error(StdStrBuf("Integer value expected"));
+		Error(std::string("Integer value expected"));
 
 	return i;
 }
 
 bool StdMeshMaterialParserCtx::AdvanceIntOptional(int& value)
 {
-	StdStrBuf buf;
+	std::string buf;
 	Token tok = Peek(buf);
 
 	if (tok == TOKEN_IDTF && isdigit(buf[0]))
@@ -374,23 +374,23 @@ bool StdMeshMaterialParserCtx::AdvanceIntOptional(int& value)
 
 float StdMeshMaterialParserCtx::AdvanceFloat()
 {
-	StdStrBuf buf;
+	std::string buf;
 	AdvanceRequired(buf, TOKEN_IDTF);
 	float f;
 #ifdef WITH_GLIB
 	char* end;
-	f = g_ascii_strtod(buf.getData(), &end);
+	f = g_ascii_strtod(buf.c_str(), &end);
 	if (*end != '\0')
 #else
-	if (!(std::istringstream(buf.getData()) >> f))
+	if (!(std::istringstream(buf.c_str()) >> f))
 #endif
-		Error(StdStrBuf("Floating point value expected"));
+		Error(std::string("Floating point value expected"));
 	return f;
 }
 
 bool StdMeshMaterialParserCtx::AdvanceFloatOptional(float& value)
 {
-	StdStrBuf buf;
+	std::string buf;
 	Token tok = Peek(buf);
 
 	if (tok == TOKEN_IDTF && isdigit(buf[0]))
@@ -412,18 +412,18 @@ void StdMeshMaterialParserCtx::AdvanceColor(bool with_alpha, float Color[4])
 
 bool StdMeshMaterialParserCtx::AdvanceBoolean()
 {
-	StdCopyStrBuf buf;
+	std::string buf;
 	AdvanceRequired(buf, TOKEN_IDTF);
 	if (buf == "on") return true;
 	if (buf == "off") return false;
-	Error(StdCopyStrBuf("Expected either 'on' or 'off', but not '") + buf + "'");
+	Error(std::string("Expected either 'on' or 'off', but not '") + buf + "'");
 	return false; // Never reached
 }
 
 template<typename EnumType>
 EnumType StdMeshMaterialParserCtx::AdvanceEnum(const Enumerator<EnumType>* enumerators)
 {
-	StdCopyStrBuf buf;
+	std::string buf;
 	AdvanceRequired(buf, TOKEN_IDTF);
 
 	for (const Enumerator<EnumType>* cur = enumerators; cur->Name; ++cur)
@@ -444,7 +444,7 @@ void StdMeshMaterialParserCtx::AdvanceEnums(const Enumerator<EnumType>* enumerat
 template<int Num, typename EnumType>
 void StdMeshMaterialParserCtx::AdvanceEnums(const Enumerator<EnumType>* enumerators, const EnumeratorShortcut<Num, EnumType>* shortcuts, EnumType enums[Num])
 {
-	StdCopyStrBuf buf;
+	std::string buf;
 	AdvanceRequired(buf, TOKEN_IDTF);
 
 	const Enumerator<EnumType>* cenum;
@@ -500,19 +500,19 @@ void StdMeshMaterialParserCtx::AdvanceEnums(const Enumerator<EnumType>* enumerat
 	}
 }
 
-void StdMeshMaterialParserCtx::Error(const StdStrBuf& message)
+void StdMeshMaterialParserCtx::Error(std::string_view message)
 {
-	throw StdMeshMaterialError(message, FileName.getData(), Line);
+	throw StdMeshMaterialError(message, FileName.c_str(), Line);
 }
 
-void StdMeshMaterialParserCtx::ErrorUnexpectedIdentifier(const StdStrBuf& identifier)
+void StdMeshMaterialParserCtx::ErrorUnexpectedIdentifier(std::string_view identifier)
 {
-	Error(StdCopyStrBuf("Unexpected identifier: '") + identifier + "'");
+	Error(std::string("Unexpected identifier: '").append(identifier) + "'");
 }
 
 void StdMeshMaterialParserCtx::WarningNotSupported(const char* identifier)
 {
-	DebugLogF(R"(%s:%d: Warning: "%s" is not supported!)", FileName.getData(), Line, identifier);
+	DebugLogF(R"(%s:%d: Warning: "%s" is not supported!)", FileName.c_str(), Line, identifier);
 }
 
 StdMeshMaterialSubLoader::StdMeshMaterialSubLoader() = default;
@@ -522,7 +522,7 @@ void StdMeshMaterialSubLoader::Load(StdMeshMaterialParserCtx& ctx, std::vector<S
 {
 	std::vector<unsigned int> indices;
 
-	StdCopyStrBuf token_name;
+	std::string token_name;
 	Token tok = ctx.AdvanceRequired(token_name, TOKEN_IDTF, TOKEN_BRACE_OPEN);
 	if(tok == TOKEN_BRACE_OPEN)
 	{
@@ -532,7 +532,7 @@ void StdMeshMaterialSubLoader::Load(StdMeshMaterialParserCtx& ctx, std::vector<S
 		if(CurIndex == vec.size())
 		{
 			vec.push_back(SubT());
-			vec.back().Name.Format("%u", CurIndex);
+			vec.back().Name = FormatString("%u", CurIndex);
 		}
 
 		++CurIndex;
@@ -541,13 +541,13 @@ void StdMeshMaterialSubLoader::Load(StdMeshMaterialParserCtx& ctx, std::vector<S
 	{
 		unsigned int size_before = indices.size();
 		for(unsigned int i = 0; i < vec.size(); ++i)
-			if(SWildcardMatchEx(vec[i].Name.getData(), token_name.getData()))
+			if(SWildcardMatchEx(vec[i].Name.c_str(), token_name.c_str()))
 				indices.push_back(i);
 
 		// Only add new SubSection if no wildcard was given
 		if(indices.size() == size_before)
 		{
-			if(std::strchr(token_name.getData(), '*') == nullptr && std::strchr(token_name.getData(), '?') == nullptr)
+			if(std::strchr(token_name.c_str(), '*') == nullptr && std::strchr(token_name.c_str(), '?') == nullptr)
 			{
 				indices.push_back(vec.size());
 				vec.push_back(SubT());
@@ -583,22 +583,22 @@ void StdMeshMaterialSubLoader::Load(StdMeshMaterialParserCtx& ctx, std::vector<S
 
 void LoadShader(StdMeshMaterialParserCtx& ctx, StdMeshMaterialShaderType type)
 {
-	StdStrBuf token_name;
-	StdStrBuf name, language;
+	std::string token_name;
+	std::string name, language;
 	ctx.AdvanceRequired(name, TOKEN_IDTF);
 	ctx.AdvanceRequired(language, TOKEN_IDTF);
 	ctx.AdvanceRequired(token_name, TOKEN_BRACE_OPEN);
 
 	Token token;
-	StdCopyStrBuf source, code, syntax;
+	std::string source, code, syntax;
 	while ((token = ctx.AdvanceNonEOF(token_name)) == TOKEN_IDTF)
 	{
 		if(token_name == "source")
 		{
 			ctx.AdvanceRequired(source, TOKEN_IDTF);
-			code = ctx.Loader.LoadShaderCode(source.getData());
-			if(code.getLength() == 0)
-				ctx.Error(StdCopyStrBuf("Could not load shader code from '") + source + "'");
+			code = ctx.Loader.LoadShaderCode(source.c_str());
+			if(code.size() == 0)
+				ctx.Error(std::string("Could not load shader code from '") + source + "'");
 		}
 		else if(token_name == "syntax")
 		{
@@ -611,9 +611,9 @@ void LoadShader(StdMeshMaterialParserCtx& ctx, StdMeshMaterialShaderType type)
 	}
 
 	if (token != TOKEN_BRACE_CLOSE)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 
-	ctx.Manager.AddShader(source.getData(), name.getData(), language.getData(), type, code.getData(), StdMeshMatManager::SMM_ForceReload);
+	ctx.Manager.AddShader(source.c_str(), name.c_str(), language.c_str(), type, code.c_str(), StdMeshMatManager::SMM_ForceReload);
 }
 
 StdMeshMaterialShaderParameter::StdMeshMaterialShaderParameter() = default;
@@ -722,7 +722,7 @@ StdMeshMaterialShaderParameters::StdMeshMaterialShaderParameters() = default;
 
 StdMeshMaterialShaderParameter StdMeshMaterialShaderParameters::LoadConstParameter(StdMeshMaterialParserCtx& ctx)
 {
-	StdStrBuf type_name;
+	std::string type_name;
 	ctx.AdvanceRequired(type_name, TOKEN_IDTF);
 	if(type_name == "int")
 	{
@@ -762,7 +762,7 @@ StdMeshMaterialShaderParameter StdMeshMaterialShaderParameters::LoadConstParamet
 	}
 	else
 	{
-		ctx.Error(FormatString(R"(Invalid type: "%s")", type_name.getData()));
+		ctx.Error(FormatString(R"(Invalid type: "%s")", type_name.c_str()));
 		return StdMeshMaterialShaderParameter();
 	}
 }
@@ -776,7 +776,7 @@ StdMeshMaterialShaderParameter StdMeshMaterialShaderParameters::LoadAutoParamete
 
 void StdMeshMaterialShaderParameters::Load(StdMeshMaterialParserCtx& ctx)
 {
-	StdStrBuf token_name;
+	std::string token_name;
 	ctx.AdvanceRequired(token_name, TOKEN_BRACE_OPEN);
 
 	Token token;
@@ -784,15 +784,15 @@ void StdMeshMaterialShaderParameters::Load(StdMeshMaterialParserCtx& ctx)
 	{
 		if(token_name == "param_named")
 		{
-			StdStrBuf param_name;
+			std::string param_name;
 			ctx.AdvanceRequired(param_name, TOKEN_IDTF);
-			NamedParameters.push_back(std::make_pair(StdCopyStrBuf(param_name), LoadConstParameter(ctx)));
+			NamedParameters.push_back(std::make_pair(std::string(param_name), LoadConstParameter(ctx)));
 		}
 		else if(token_name == "param_named_auto")
 		{
-			StdStrBuf param_name;
+			std::string param_name;
 			ctx.AdvanceRequired(param_name, TOKEN_IDTF);
-			NamedParameters.push_back(std::make_pair(StdCopyStrBuf(param_name), LoadAutoParameter(ctx)));
+			NamedParameters.push_back(std::make_pair(std::string(param_name), LoadAutoParameter(ctx)));
 		}
 		else
 		{
@@ -801,12 +801,12 @@ void StdMeshMaterialShaderParameters::Load(StdMeshMaterialParserCtx& ctx)
 	}
 
 	if (token != TOKEN_BRACE_CLOSE)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 }
 
 StdMeshMaterialShaderParameter& StdMeshMaterialShaderParameters::AddParameter(const char* name, StdMeshMaterialShaderParameter::Type type)
 {
-	NamedParameters.push_back(std::make_pair(StdCopyStrBuf(name), StdMeshMaterialShaderParameter(type)));
+	NamedParameters.push_back(std::make_pair(std::string(name), StdMeshMaterialShaderParameter(type)));
 	return NamedParameters.back().second;
 }
 
@@ -824,7 +824,7 @@ bool StdMeshMaterialProgram::AddParameterNames(const StdMeshMaterialShaderParame
 	bool added = false;
 	for (const auto & NamedParameter : parameters.NamedParameters)
 	{
-		const std::vector<StdCopyStrBuf>::const_iterator iter = std::find(ParameterNames.begin(), ParameterNames.end(), NamedParameter.first);
+		const std::vector<std::string>::const_iterator iter = std::find(ParameterNames.begin(), ParameterNames.end(), NamedParameter.first);
 		if (iter == ParameterNames.end())
 		{
 			ParameterNames.push_back(NamedParameter.first);
@@ -871,7 +871,7 @@ bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shad
 	uniformNames[C4SSU_CullMode] = "cullMode";
 	uniformNames[C4SSU_FrameCounter] = "frameCounter";
 	for (unsigned int i = 0; i < ParameterNames.size(); ++i)
-		uniformNames[C4SSU_Count + i] = ParameterNames[i].getData();
+		uniformNames[C4SSU_Count + i] = ParameterNames[i].c_str();
 	uniformNames[C4SSU_Count + ParameterNames.size()] = nullptr;
 	attributeNames.resize(C4SSA_Count + 1);
 	attributeNames[C4SSA_Position] = "oc_Position";
@@ -885,13 +885,13 @@ bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shad
 	attributeNames[C4SSA_Count] = nullptr;
 #endif
 	// Compile the shader
-	StdCopyStrBuf name(Name);
+	std::string name(Name);
 #ifndef USE_CONSOLE
-	if (ssc != 0) name.Append(":");
-	if (ssc & C4SSC_LIGHT) name.Append("Light");
-	if (ssc & C4SSC_MOD2) name.Append("Mod2");
+	if (ssc != 0) name += ":";
+	if (ssc & C4SSC_LIGHT) name += "Light";
+	if (ssc & C4SSC_MOD2) name += "Mod2";
 #endif
-	return shader.Init(name.getData(), &uniformNames[0], &attributeNames[0]);
+	return shader.Init(name.c_str(), &uniformNames[0], &attributeNames[0]);
 }
 
 bool StdMeshMaterialProgram::Compile(StdMeshMaterialLoader& loader)
@@ -929,7 +929,7 @@ const C4Shader* StdMeshMaterialProgram::GetShader(int ssc) const
 int StdMeshMaterialProgram::GetParameterIndex(const char* name) const
 {
 #ifndef USE_CONSOLE
-	std::vector<StdCopyStrBuf>::const_iterator iter = std::find(ParameterNames.begin(), ParameterNames.end(), name);
+	std::vector<std::string>::const_iterator iter = std::find(ParameterNames.begin(), ParameterNames.end(), name);
 	if(iter == ParameterNames.end()) return -1;
 	return C4SSU_Count + std::distance(ParameterNames.begin(), iter);
 #else
@@ -1007,10 +1007,10 @@ void StdMeshMaterialTextureUnit::LoadTexture(StdMeshMaterialParserCtx& ctx, cons
 {
 	std::unique_ptr<C4Surface> surface(ctx.Loader.LoadTexture(texname)); // be exception-safe
 	if (!surface.get())
-		ctx.Error(StdCopyStrBuf("Could not load texture '") + texname + "'");
+		ctx.Error(std::string("Could not load texture '") + texname + "'");
 
 	if (surface->Wdt != surface->Hgt)
-		ctx.Error(StdCopyStrBuf("Texture '") + texname + "' is not quadratic");
+		ctx.Error(std::string("Texture '") + texname + "' is not quadratic");
 
 	Textures.emplace_back(surface.release());
 }
@@ -1018,47 +1018,47 @@ void StdMeshMaterialTextureUnit::LoadTexture(StdMeshMaterialParserCtx& ctx, cons
 void StdMeshMaterialTextureUnit::Load(StdMeshMaterialParserCtx& ctx)
 {
 	Token token;
-	StdCopyStrBuf token_name;
+	std::string token_name;
 	while ((token = ctx.AdvanceNonEOF(token_name)) == TOKEN_IDTF)
 	{
 		if (token_name == "texture")
 		{
 			Textures.clear();
 			ctx.AdvanceRequired(token_name, TOKEN_IDTF);
-			LoadTexture(ctx, token_name.getData());
+			LoadTexture(ctx, token_name.c_str());
 		}
 		else if (token_name == "anim_texture")
 		{
 			Textures.clear();
 
-			StdCopyStrBuf base_name;
+			std::string base_name;
 			ctx.AdvanceRequired(base_name, TOKEN_IDTF);
 
 			int num_frames;
 			if (ctx.AdvanceIntOptional(num_frames))
 			{
-				const char* data = base_name.getData();
+				const char* data = base_name.c_str();
 				const char* sep = strrchr(data, '.');
 				for (int i = 0; i < num_frames; ++i)
 				{
-					StdCopyStrBuf buf;
+					std::string buf;
 					if (sep)
-						buf.Format("%.*s_%d.%s", (int)(sep - data), data, i, sep+1);
+						buf = FormatString("%.*s_%d.%s", (int)(sep - data), data, i, sep+1);
 					else
-						buf.Format("%s_%d", data, i);
+						buf = FormatString("%s_%d", data, i);
 
-					LoadTexture(ctx, buf.getData());
+					LoadTexture(ctx, buf.c_str());
 				}
 
 				Duration = ctx.AdvanceFloat();
 			}
 			else
 			{
-				LoadTexture(ctx, base_name.getData());
+				LoadTexture(ctx, base_name.c_str());
 				while (!ctx.AdvanceFloatOptional(Duration))
 				{
 					ctx.AdvanceRequired(token_name, TOKEN_IDTF);
-					LoadTexture(ctx, token_name.getData());
+					LoadTexture(ctx, token_name.c_str());
 				}
 			}
 		}
@@ -1074,9 +1074,9 @@ void StdMeshMaterialTextureUnit::Load(StdMeshMaterialParserCtx& ctx)
 		{
 			ctx.AdvanceEnums<3, StdMeshMaterialTextureUnit::FilteringType>(FilteringEnumerators, FilteringShortcuts, Filtering);
 			if (Filtering[0] == F_None || Filtering[1] == F_None)
-				ctx.Error(StdCopyStrBuf("'none' is only valid for the mip filter"));
+				ctx.Error(std::string("'none' is only valid for the mip filter"));
 			if (Filtering[2] == F_Anisotropic)
-				ctx.Error(StdCopyStrBuf("'anisotropic' is not a valid mip filter"));
+				ctx.Error(std::string("'anisotropic' is not a valid mip filter"));
 		}
 		else if (token_name == "colour_op")
 		{
@@ -1181,7 +1181,7 @@ void StdMeshMaterialTextureUnit::Load(StdMeshMaterialParserCtx& ctx)
 	}
 
 	if (token != TOKEN_BRACE_CLOSE)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 }
 
 StdMeshMaterialPass::ProgramInstance::ProgramInstance(const StdMeshMaterialProgram* program, const ShaderInstance* fragment_instance, const ShaderInstance* vertex_instance, const ShaderInstance* geometry_instance):
@@ -1202,7 +1202,7 @@ void StdMeshMaterialPass::ProgramInstance::LoadParameterRefs(const ShaderInstanc
 {
 	for(const auto & NamedParameter : instance->Parameters.NamedParameters)
 	{
-		const int index = Program->GetParameterIndex(NamedParameter.first.getData());
+		const int index = Program->GetParameterIndex(NamedParameter.first.c_str());
 		assert(index != -1);
 
 		const std::vector<ParameterRef>::const_iterator parameter_iter =
@@ -1237,7 +1237,7 @@ StdMeshMaterialPass::StdMeshMaterialPass()
 
 void StdMeshMaterialPass::LoadShaderRef(StdMeshMaterialParserCtx& ctx, StdMeshMaterialShaderType type)
 {
-	StdStrBuf program_name, token;
+	std::string program_name, token;
 	ctx.AdvanceRequired(program_name, TOKEN_IDTF);
 
 	ShaderInstance* cur_shader;
@@ -1248,17 +1248,17 @@ void StdMeshMaterialPass::LoadShaderRef(StdMeshMaterialParserCtx& ctx, StdMeshMa
 	{
 	case SMMS_FRAGMENT:
 		cur_shader = &FragmentShader;
-		shader = ctx.Manager.GetFragmentShader(program_name.getData());
+		shader = ctx.Manager.GetFragmentShader(program_name.c_str());
 		shader_type_name = "fragment";
 		break;
 	case SMMS_VERTEX:
 		cur_shader = &VertexShader;
-		shader = ctx.Manager.GetVertexShader(program_name.getData());
+		shader = ctx.Manager.GetVertexShader(program_name.c_str());
 		shader_type_name = "vertex";
 		break;
 	case SMMS_GEOMETRY:
 		cur_shader = &GeometryShader;
-		shader = ctx.Manager.GetGeometryShader(program_name.getData());
+		shader = ctx.Manager.GetGeometryShader(program_name.c_str());
 		shader_type_name = "geometry";
 		break;
 	default: // can't happen
@@ -1269,7 +1269,7 @@ void StdMeshMaterialPass::LoadShaderRef(StdMeshMaterialParserCtx& ctx, StdMeshMa
 	if(cur_shader->Shader != nullptr)
 		ctx.Error(FormatString("There is already a %s shader in this pass", shader_type_name));
 	if(!shader)
-		ctx.Error(FormatString("There is no such %s shader with name %s", shader_type_name, program_name.getData()));
+		ctx.Error(FormatString("There is no such %s shader with name %s", shader_type_name, program_name.c_str()));
 
 	cur_shader->Shader = shader;
 	cur_shader->Parameters.Load(ctx);
@@ -1278,7 +1278,7 @@ void StdMeshMaterialPass::LoadShaderRef(StdMeshMaterialParserCtx& ctx, StdMeshMa
 void StdMeshMaterialPass::Load(StdMeshMaterialParserCtx& ctx)
 {
 	Token token;
-	StdCopyStrBuf token_name;
+	std::string token_name;
 	StdMeshMaterialSubLoader texture_unit_loader;
 	while ((token = ctx.AdvanceNonEOF(token_name)) == TOKEN_IDTF)
 	{
@@ -1336,9 +1336,9 @@ void StdMeshMaterialPass::Load(StdMeshMaterialParserCtx& ctx)
 		}
 		else if (token_name == "scene_blend_op")
 		{
-			StdStrBuf op;
+			std::string op;
 			ctx.AdvanceRequired(op, TOKEN_IDTF);
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "alpha_rejection")
 		{
@@ -1357,50 +1357,50 @@ void StdMeshMaterialPass::Load(StdMeshMaterialParserCtx& ctx)
 		}
 		else if (token_name == "depth_func")
 		{
-			StdStrBuf func;
+			std::string func;
 			ctx.AdvanceRequired(func, TOKEN_IDTF);
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "illumination_stage")
 		{
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "light_clip_planes")
 		{
 			ctx.AdvanceBoolean();
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "light_scissor")
 		{
 			ctx.AdvanceBoolean();
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "lighting")
 		{
 			ctx.AdvanceBoolean();
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "normalise_normals" || token_name == "normalize_normals")
 		{
 			ctx.AdvanceBoolean();
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "polygon_mode")
 		{
-			StdStrBuf mode;
+			std::string mode;
 			ctx.AdvanceRequired(mode, TOKEN_IDTF);
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "shading")
 		{
-			StdStrBuf shading;
+			std::string shading;
 			ctx.AdvanceRequired(shading, TOKEN_IDTF);
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "transparent_sorting")
 		{
 			ctx.AdvanceBoolean();
-			ctx.WarningNotSupported(token_name.getData());
+			ctx.WarningNotSupported(token_name.c_str());
 		}
 		else if (token_name == "vertex_program_ref")
 		{
@@ -1419,7 +1419,7 @@ void StdMeshMaterialPass::Load(StdMeshMaterialParserCtx& ctx)
 	}
 
 	if (token != TOKEN_BRACE_CLOSE)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 }
 
 StdMeshMaterialTechnique::StdMeshMaterialTechnique() = default;
@@ -1427,7 +1427,7 @@ StdMeshMaterialTechnique::StdMeshMaterialTechnique() = default;
 void StdMeshMaterialTechnique::Load(StdMeshMaterialParserCtx& ctx)
 {
 	Token token;
-	StdCopyStrBuf token_name;
+	std::string token_name;
 	StdMeshMaterialSubLoader pass_loader;
 	while ((token = ctx.AdvanceNonEOF(token_name)) == TOKEN_IDTF)
 	{
@@ -1440,7 +1440,7 @@ void StdMeshMaterialTechnique::Load(StdMeshMaterialParserCtx& ctx)
 	}
 
 	if (token != TOKEN_BRACE_CLOSE)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 }
 
 bool StdMeshMaterialTechnique::IsOpaque() const
@@ -1460,7 +1460,7 @@ StdMeshMaterial::StdMeshMaterial() = default;
 void StdMeshMaterial::Load(StdMeshMaterialParserCtx& ctx)
 {
 	Token token;
-	StdCopyStrBuf token_name;
+	std::string token_name;
 	StdMeshMaterialSubLoader technique_loader;
 	while ((token = ctx.AdvanceNonEOF(token_name)) == TOKEN_IDTF)
 	{
@@ -1477,7 +1477,7 @@ void StdMeshMaterial::Load(StdMeshMaterialParserCtx& ctx)
 	}
 
 	if (token != TOKEN_BRACE_CLOSE)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 }
 
 void StdMeshMatManager::Clear()
@@ -1490,27 +1490,27 @@ void StdMeshMatManager::Clear()
 	GeometryShaders.clear();
 }
 
-std::set<StdCopyStrBuf> StdMeshMatManager::Parse(const char* mat_script, const char* filename, StdMeshMaterialLoader& loader)
+std::set<std::string> StdMeshMatManager::Parse(const char* mat_script, const char* filename, StdMeshMaterialLoader& loader)
 {
 	StdMeshMaterialParserCtx ctx(*this, mat_script, filename, loader);
 
 	Token token;
-	StdCopyStrBuf token_name;
+	std::string token_name;
 
-	std::set<StdCopyStrBuf> loaded_materials;
+	std::set<std::string> loaded_materials;
 
 	while ((token = ctx.Advance(token_name)) == TOKEN_IDTF)
 	{
 		if (token_name == "material")
 		{
 			// Read name
-			StdCopyStrBuf material_name;
+			std::string material_name;
 			ctx.AdvanceRequired(material_name, TOKEN_IDTF);
 
 			// Check for uniqueness
-			std::map<StdCopyStrBuf, StdMeshMaterial>::iterator iter = Materials.find(material_name);
+			std::map<std::string, StdMeshMaterial, std::less<>>::iterator iter = Materials.find(material_name);
 			if (iter != Materials.end())
-				ctx.Error(FormatString("Material with name '%s' is already defined in %s:%u", material_name.getData(), iter->second.FileName.getData(), iter->second.Line));
+				ctx.Error(FormatString("Material with name '%s' is already defined in %s:%u", material_name.c_str(), iter->second.FileName.c_str(), iter->second.Line));
 
 			// Check if there is a parent given
 			Token next = ctx.AdvanceRequired(token_name, TOKEN_BRACE_OPEN, TOKEN_COLON);
@@ -1522,13 +1522,13 @@ std::set<StdCopyStrBuf> StdMeshMatManager::Parse(const char* mat_script, const c
 				// already. This currently makes only sense when its defined above
 				// in the same material script file or in a parent definition.
 				// We could later support material scripts in the System.ocg.
-				StdCopyStrBuf parent_name;
+				std::string parent_name;
 				ctx.AdvanceRequired(parent_name, TOKEN_IDTF);
 				ctx.AdvanceRequired(token_name, TOKEN_BRACE_OPEN);
 
 				iter = Materials.find(parent_name);
 				if (iter == Materials.end())
-					ctx.Error(StdCopyStrBuf("Parent material '") + parent_name + "' does not exist (or is not yet loaded)");
+					ctx.Error(std::string("Parent material '") + parent_name + "' does not exist (or is not yet loaded)");
 				parent = &iter->second;
 			}
 
@@ -1550,7 +1550,7 @@ std::set<StdCopyStrBuf> StdMeshMatManager::Parse(const char* mat_script, const c
 			if (!pDraw->PrepareMaterial(*this, loader, Materials[material_name]))
 			{
 				Materials.erase(material_name);
-				ctx.Error(StdCopyStrBuf("No working technique for material '") + material_name + "'");
+				ctx.Error(std::string("No working technique for material '") + material_name + "'");
 			}
 #endif
 			loaded_materials.insert(material_name);
@@ -1572,14 +1572,14 @@ std::set<StdCopyStrBuf> StdMeshMatManager::Parse(const char* mat_script, const c
 	}
 
 	if (token != TOKEN_EOF)
-		ctx.Error(StdCopyStrBuf("'") + token_name.getData() + "' unexpected");
+		ctx.Error(std::string("'") + token_name.c_str() + "' unexpected");
 
 	return loaded_materials;
 }
 
 const StdMeshMaterial* StdMeshMatManager::GetMaterial(const char* material_name) const
 {
-	std::map<StdCopyStrBuf, StdMeshMaterial>::const_iterator iter = Materials.find(StdCopyStrBuf(material_name));
+	std::map<std::string, StdMeshMaterial, std::less<>>::const_iterator iter = Materials.find(std::string(material_name));
 	if (iter == Materials.end()) return nullptr;
 	return &iter->second;
 }
@@ -1593,9 +1593,9 @@ StdMeshMatManager::Iterator StdMeshMatManager::Remove(const Iterator& iter, StdM
 	return next_iter;
 }
 
-void StdMeshMatManager::Remove(const StdStrBuf &name, StdMeshMaterialUpdate *update)
+void StdMeshMatManager::Remove(std::string_view name, StdMeshMaterialUpdate *update)
 {
-	auto it = Materials.find(StdCopyStrBuf(name));
+	auto it = Materials.find(std::string(name));
 	if (it == Materials.end())
 		return;
 	if (update) update->Add(&it->second);
@@ -1604,21 +1604,21 @@ void StdMeshMatManager::Remove(const StdStrBuf &name, StdMeshMaterialUpdate *upd
 
 const StdMeshMaterialShader* StdMeshMatManager::GetFragmentShader(const char* name) const
 {
-	ShaderMap::const_iterator iter = FragmentShaders.find(StdCopyStrBuf(name));
+	ShaderMap::const_iterator iter = FragmentShaders.find(std::string(name));
 	if(iter == FragmentShaders.end()) return nullptr;
 	return iter->second.get();
 }
 
 const StdMeshMaterialShader* StdMeshMatManager::GetVertexShader(const char* name) const
 {
-	ShaderMap::const_iterator iter = VertexShaders.find(StdCopyStrBuf(name));
+	ShaderMap::const_iterator iter = VertexShaders.find(std::string(name));
 	if(iter == VertexShaders.end()) return nullptr;
 	return iter->second.get();
 }
 
 const StdMeshMaterialShader* StdMeshMatManager::GetGeometryShader(const char* name) const
 {
-	ShaderMap::const_iterator iter = GeometryShaders.find(StdCopyStrBuf(name));
+	ShaderMap::const_iterator iter = GeometryShaders.find(std::string(name));
 	if(iter == GeometryShaders.end()) return nullptr;
 	return iter->second.get();
 }
@@ -1639,7 +1639,7 @@ const StdMeshMaterialShader* StdMeshMatManager::AddShader(const char* filename, 
 		break;
 	}
 
-	StdCopyStrBuf name_buf(name);
+	std::string name_buf(name);
 	ShaderMap::iterator iter = map->find(name_buf);
 	
 	if(iter != map->end())

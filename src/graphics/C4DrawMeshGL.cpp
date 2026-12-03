@@ -411,7 +411,7 @@ bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoad
 			}
 
 			// Then, link the program, and resolve parameter locations
-			StdStrBuf name(FormatString("%s:%s:%s", mat.Name.getData(), technique.Name.getData(), pass.Name.getData()));
+			StdStrBuf name(FormatString("%s:%s:%s", mat.Name.c_str(), technique.Name.c_str(), pass.Name.c_str()));
 			const StdMeshMaterialProgram* added_program = mat_manager.AddProgram(name.getData(), loader, pass.FragmentShader, pass.VertexShader, pass.GeometryShader);
 			if(!added_program)
 			{

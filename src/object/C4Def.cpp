@@ -53,10 +53,10 @@ public:
 		return surface;
 	}
 
-	StdStrBuf LoadShaderCode(const char* filename) override
+	std::string LoadShaderCode(const char* filename) override
 	{
 		StdStrBuf ret;
-		if (!Group.LoadEntryString(filename, &ret)) return StdStrBuf();
+		if (!Group.LoadEntryString(filename, &ret)) return std::string();
 		return ret;
 	}
 

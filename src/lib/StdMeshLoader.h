@@ -45,30 +45,30 @@ public:
 // Interface to load skeleton files. Given a filename occuring in the
 // mesh file, this should load the skeleton file from wherever the mesh file
 // was loaded from, for example from a C4Group. Return default-construted
-// StdStrBuf with nullptr data in case of error.
+// std::string with nullptr data in case of error.
 class StdMeshSkeletonLoader
 {
 public:
 	virtual ~StdMeshSkeletonLoader() = default;
 
 	void StoreSkeleton(const char* groupname, const char* filename, std::shared_ptr<StdMeshSkeleton> skeleton);
-	void RemoveSkeleton(const StdCopyStrBuf& filepath);
+	void RemoveSkeleton(const std::string &filepath);
 	void RemoveSkeleton(const char* groupname, const char* filename);
 	void RemoveSkeletonsInGroup(const char* groupname);
 
 	virtual StdMeshSkeleton* GetSkeletonByDefinition(const char* definition) const = 0;
-	std::shared_ptr<StdMeshSkeleton> GetSkeletonByName(const StdStrBuf& name) const;
+	std::shared_ptr<StdMeshSkeleton> GetSkeletonByName(std::string_view name) const;
 	void LoadSkeletonXml(const char* groupname, const char* filename, const char *sourcefile, size_t size);
 	void LoadSkeletonBinary(const char* groupname, const char* filename, const char *sourcefile, size_t size);
 
 	void ResolveIncompleteSkeletons();
 
-	static void MakeFullSkeletonPath(StdCopyStrBuf &out, const char* groupname, const char* filename)
+	static void MakeFullSkeletonPath(std::string &out, const char* groupname, const char* filename)
 	{
-		out = StdCopyStrBuf(groupname);
-		out.AppendBackslash();
-		out.Append(filename);
-		out.ToLowerCase();
+		out = groupname;
+		AppendBackslash(out);
+		out += filename;
+		ToLowerCase(out);
 	}
 
 	void Clear()
@@ -79,14 +79,14 @@ public:
 	}
 
 	// Allows to iterate over loaded skeletons:
-	typedef std::map<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>> SkeletonMap;
+	typedef std::map<std::string, std::shared_ptr<StdMeshSkeleton>, std::less<>> SkeletonMap;
 	typedef SkeletonMap::const_iterator skeleton_iterator;
 
 	skeleton_iterator skeletons_begin() const { return Skeletons.begin(); }
 	skeleton_iterator skeletons_end() const { return Skeletons.end(); }
 
 private:
-	void AddSkeleton(const StdCopyStrBuf& filepath, std::shared_ptr<StdMeshSkeleton> skeleton);
+	void AddSkeleton(const std::string &filepath, std::shared_ptr<StdMeshSkeleton> skeleton);
 	void DoResetSkeletons();
 	void DoAppendSkeletons();
 	void DoIncludeSkeletons();
@@ -97,8 +97,8 @@ private:
 	// the old skeleton was still in the map, because the new skeleton was a different object of course
 	// so instead of finding the old skeleton it seemed simpler to just save a key that can be overloaded
 
-	std::map<StdCopyStrBuf, StdCopyStrBuf> AppendtoSkeletons; // key is the filepath, value is the id to append to
-	std::map<StdCopyStrBuf, StdCopyStrBuf> IncludeSkeletons;  // key is the filepath, value is the definition to include
+	std::map<std::string, std::string, std::less<>> AppendtoSkeletons; // key is the filepath, value is the id to append to
+	std::map<std::string, std::string, std::less<>> IncludeSkeletons;  // key is the filepath, value is the definition to include
 };
 
 #define DEFINE_EXCEPTION(_cls, _text) class _cls : public StdMeshLoader::LoaderException { public: _cls(const char *msg = _text) : LoaderException(msg) {} }

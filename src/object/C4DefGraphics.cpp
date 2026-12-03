@@ -629,7 +629,7 @@ void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 	{
 		StdStrBuf Filename;
 		Filename.Copy(pDef->Filename);
-		Filename.Append("/"); Filename.Append(GetFilename(iter->FileName.getData()));
+		Filename.Append("/"); Filename.Append(GetFilename(iter->FileName.c_str()));
 
 		if(Filename == iter->FileName)
 			iter = ::MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);

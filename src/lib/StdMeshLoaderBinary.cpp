@@ -190,21 +190,21 @@ void StdMeshSkeletonLoader::StoreSkeleton(const char* groupname, const char* fil
 
 	
 	// save in map
-	StdCopyStrBuf filepath;
+	std::string filepath;
 	MakeFullSkeletonPath(filepath, groupname, filename);
 	
 	AddSkeleton(filepath, skeleton);
 
 	// memorize which skeletons can be appended
 	// skins get broken down to their original definition, which is a little messy at the moment.
-	StdCopyStrBuf buf_filename(GetFilenameOnly(filename));
-	StdCopyStrBuf command_with_definition(GetFilenameOnly(buf_filename.getData())); // include.Clonk becomes include, include.Clonk.Farmer becomes include.Clonk
-	StdCopyStrBuf command(GetFilenameOnly(command_with_definition.getData()));      // include stays include, include.Clonk becomes include
-	StdCopyStrBuf definition(GetExtension(buf_filename.getData())); // include.Clonk becomes Clonk, include.Clonk.Farmer becomes Farmer
+	std::string buf_filename(GetFilenameOnly(filename));
+	std::string command_with_definition(GetFilenameOnly(buf_filename.c_str())); // include.Clonk becomes include, include.Clonk.Farmer becomes include.Clonk
+	std::string command(GetFilenameOnly(command_with_definition.c_str()));      // include stays include, include.Clonk becomes include
+	std::string definition(GetExtension(buf_filename.c_str())); // include.Clonk becomes Clonk, include.Clonk.Farmer becomes Farmer
 
 	if (!(command_with_definition == command)) // include.Clonk != include?
 	{
-		definition = StdCopyStrBuf(GetExtension(command_with_definition.getData())); // change definition to the part behind the .: Clonk
+		definition = std::string(GetExtension(command_with_definition.c_str())); // change definition to the part behind the .: Clonk
 	}
 
 	const char* appendto = "appendto"; // has to be a constant
@@ -225,21 +225,21 @@ void StdMeshSkeletonLoader::RemoveSkeletonsInGroup(const char* groupname)
 {
 	// DebugLogF("Removing skeletons in group: %s", groupname);
 
-	std::vector<StdCopyStrBuf> delete_skeletons;
+	std::vector<std::string> delete_skeletons;
 
-	std::map<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>>::iterator it;
+	std::map<std::string, std::shared_ptr<StdMeshSkeleton>, std::less<>>::iterator it;
 	for (it = Skeletons.begin(); it != Skeletons.end(); it++)
 	{
-		StdCopyStrBuf skeletonpath(it->first.getData());
-		StdCopyStrBuf group(groupname);
-		group.ToLowerCase();
+		std::string skeletonpath(it->first.c_str());
+		std::string group(groupname);
+		ToLowerCase(group);
 
-		StdCopyStrBuf skeletongroup;
-		GetParentPath(skeletonpath.getData(), &skeletongroup);
+		StdStrBuf skeletongroup;
+		GetParentPath(skeletonpath.c_str(), &skeletongroup);
 		
 		if (skeletongroup == group)
 		{
-			// DebugLogF("Found skeleton in group: %s", it->first.getData());
+			// DebugLogF("Found skeleton in group: %s", it->first.c_str());
 
 			delete_skeletons.push_back(skeletonpath);
 		}
@@ -253,50 +253,50 @@ void StdMeshSkeletonLoader::RemoveSkeletonsInGroup(const char* groupname)
 
 void StdMeshSkeletonLoader::RemoveSkeleton(const char* groupname, const char* filename)
 {
-	StdCopyStrBuf filepath;
+	std::string filepath;
 	MakeFullSkeletonPath(filepath, groupname, filename);
 	RemoveSkeleton(filepath);
 }
 
-void StdMeshSkeletonLoader::RemoveSkeleton(const StdCopyStrBuf &filepath)
+void StdMeshSkeletonLoader::RemoveSkeleton(const std::string &filepath)
 {
-	std::map<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>>::iterator existing_skeleton = Skeletons.find(filepath);
+	std::map<std::string, std::shared_ptr<StdMeshSkeleton>, std::less<>>::iterator existing_skeleton = Skeletons.find(filepath);
 	if (existing_skeleton != Skeletons.end())
 	{
 		Skeletons.erase(existing_skeleton);
 	}
 
-	std::map<StdCopyStrBuf, StdCopyStrBuf>::iterator appendto_skeleton = AppendtoSkeletons.find(filepath);
+	std::map<std::string, std::string, std::less<>>::iterator appendto_skeleton = AppendtoSkeletons.find(filepath);
 	if (appendto_skeleton != AppendtoSkeletons.end())
 	{
 		AppendtoSkeletons.erase(appendto_skeleton);
 	}
 
-	std::map<StdCopyStrBuf, StdCopyStrBuf>::iterator include_skeleton = IncludeSkeletons.find(filepath);
+	std::map<std::string, std::string, std::less<>>::iterator include_skeleton = IncludeSkeletons.find(filepath);
 	if (include_skeleton != IncludeSkeletons.end())
 	{
 		IncludeSkeletons.erase(include_skeleton);
 	}
 }
 
-void StdMeshSkeletonLoader::AddSkeleton(const StdCopyStrBuf& filepath, std::shared_ptr<StdMeshSkeleton> skeleton)
+void StdMeshSkeletonLoader::AddSkeleton(const std::string &filepath, std::shared_ptr<StdMeshSkeleton> skeleton)
 {
-	std::pair<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>> key_and_value = std::make_pair(filepath, skeleton);
-	std::pair<std::map<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>>::iterator, bool> insert = Skeletons.insert(key_and_value);
+	std::pair<std::string, std::shared_ptr<StdMeshSkeleton>> key_and_value = std::make_pair(filepath, skeleton);
+	std::pair<std::map<std::string, std::shared_ptr<StdMeshSkeleton>, std::less<>>::iterator, bool> insert = Skeletons.insert(key_and_value);
 
 	if (insert.second == false)
 	{
-		LogF("WARNING: Overloading skeleton %s", filepath.getData());
+		LogF("WARNING: Overloading skeleton %s", filepath.c_str());
 		
 		Skeletons[filepath] = skeleton;
 	}
 }
 
-std::shared_ptr<StdMeshSkeleton> StdMeshSkeletonLoader::GetSkeletonByName(const StdStrBuf& name) const
+std::shared_ptr<StdMeshSkeleton> StdMeshSkeletonLoader::GetSkeletonByName(std::string_view name) const
 {
-	StdCopyStrBuf filename(name);
+	std::string filename(name);
 
-	std::map<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>>::const_iterator iter = Skeletons.find(filename);
+	std::map<std::string, std::shared_ptr<StdMeshSkeleton>, std::less<>>::const_iterator iter = Skeletons.find(filename);
 	if (iter == Skeletons.end()) return nullptr;
 	return iter->second;
 }
@@ -395,7 +395,7 @@ void StdMeshSkeletonLoader::LoadSkeletonBinary(const char* groupname, const char
 	// Fixup animations
 	for(auto &canim: animations)
 	{
-		StdMeshAnimation &anim = Skeleton->Animations[StdCopyStrBuf(canim->name.c_str())];
+		StdMeshAnimation &anim = Skeleton->Animations[std::string(canim->name.c_str())];
 		anim.Name = canim->name.c_str();
 		anim.Length = canim->duration;
 		anim.Tracks.resize(Skeleton->GetNumBones());
@@ -456,7 +456,7 @@ StdMesh *StdMeshLoader::LoadMeshBinary(const char *sourcefile, size_t length, co
 	// it from the loader by the definition name
 	if (!cmesh.skeletonFile.empty())
 	{
-		StdCopyStrBuf skeleton_filename = StdCopyStrBuf();
+		std::string skeleton_filename = std::string();
 		StdMeshSkeletonLoader::MakeFullSkeletonPath(skeleton_filename, filename, cmesh.skeletonFile.c_str());
 
 		mesh->Skeleton = loader.GetSkeletonByName(skeleton_filename);
@@ -466,9 +466,9 @@ StdMesh *StdMeshLoader::LoadMeshBinary(const char *sourcefile, size_t length, co
 		// so there could be meshes without bones even?
 		if (mesh->Skeleton == nullptr)
 		{
-			StdCopyStrBuf exception("The specified skeleton file was not found: ");
-			exception.Append(skeleton_filename.getData());
-			throw Ogre::InsufficientData(exception.getData());
+			std::string exception("The specified skeleton file was not found: ");
+			exception += skeleton_filename;
+			throw Ogre::InsufficientData(exception.c_str());
 		}
 	}
 
@@ -603,13 +603,13 @@ void StdMeshSkeletonLoader::ResolveIncompleteSkeletons()
 
 void StdMeshSkeletonLoader::DoResetSkeletons()
 {
-	std::map<StdCopyStrBuf, std::shared_ptr<StdMeshSkeleton>>::iterator it;
+	std::map<std::string, std::shared_ptr<StdMeshSkeleton>, std::less<>>::iterator it;
 	for (it = Skeletons.begin(); it != Skeletons.end(); it++)
 	{
 		std::shared_ptr<StdMeshSkeleton> skeleton = it->second;
 
 		// remove animations from destination
-		std::map<StdCopyStrBuf, StdMeshAnimation>::const_iterator animations = skeleton->Animations.begin();
+		std::map<std::string, StdMeshAnimation, std::less<>>::const_iterator animations = skeleton->Animations.begin();
 
 		while (animations != skeleton->Animations.end())
 		{
@@ -629,32 +629,32 @@ void StdMeshSkeletonLoader::DoAppendSkeletons()
 {
 	// handle the "appendto.<C4ID>.skeleton" files.
 
-	std::map<StdCopyStrBuf, StdCopyStrBuf>::iterator it;
+	std::map<std::string, std::string, std::less<>>::iterator it;
 	for (it = AppendtoSkeletons.begin(); it != AppendtoSkeletons.end(); it++)
 	{
-		StdCopyStrBuf id(it->second);
+		std::string id(it->second);
 
-		StdMeshSkeleton* destination = GetSkeletonByDefinition(id.getData());
+		StdMeshSkeleton* destination = GetSkeletonByDefinition(id.c_str());
 
 		// append animations, if the definition has a mesh
 		if (destination == nullptr)
 		{
 			// Note that GetSkeletonByDefinition logs already why
 			// the skeleton does not exist.
-			LogF("WARNING: Appending skeleton '%s' failed", it->first.getData());
+			LogF("WARNING: Appending skeleton '%s' failed", it->first.c_str());
 		}
 		else
 		{
 			std::shared_ptr<StdMeshSkeleton> source = GetSkeletonByName(it->first);
 
-			std::map<StdCopyStrBuf, StdMeshAnimation>::const_iterator animations;
+			std::map<std::string, StdMeshAnimation, std::less<>>::const_iterator animations;
 			
 			// append animations from source
 			for (animations = source->Animations.begin(); animations != source->Animations.end(); animations++)
 			{
 				if (destination->Animations.find(animations->first) != destination->Animations.end())
 				{
-					LogF("WARNING: Overloading animation '%s' is not allowed. This animation already exists in '%s'.", animations->first.getData(), id.getData());
+					LogF("WARNING: Overloading animation '%s' is not allowed. This animation already exists in '%s'.", animations->first.c_str(), id.c_str());
 				}
 				else
 				{
@@ -669,32 +669,32 @@ void StdMeshSkeletonLoader::DoIncludeSkeletons()
 {
 	// handle the "include.<C4ID>.skeleton" files.
 
-	std::map<StdCopyStrBuf, StdCopyStrBuf>::iterator it;
+	std::map<std::string, std::string, std::less<>>::iterator it;
 	for (it = IncludeSkeletons.begin(); it != IncludeSkeletons.end(); it++)
 	{
-		StdCopyStrBuf id(it->second);
+		std::string id(it->second);
 
-		StdMeshSkeleton* source = GetSkeletonByDefinition(id.getData());
+		StdMeshSkeleton* source = GetSkeletonByDefinition(id.c_str());
 
 		// append animations, if the definition has a mesh
 		if (source == nullptr)
 		{
 			// Note that GetSkeletonByDefinition logs already why
 			// the skeleton does not exist.
-			LogF("WARNING: Including skeleton '%s' failed", it->first.getData());
+			LogF("WARNING: Including skeleton '%s' failed", it->first.c_str());
 		}
 		else
 		{
 			std::shared_ptr<StdMeshSkeleton> destination = GetSkeletonByName(it->first);
 
-			std::map<StdCopyStrBuf, StdMeshAnimation>::const_iterator animations;
+			std::map<std::string, StdMeshAnimation, std::less<>>::const_iterator animations;
 
 			// append animations from source
 			for (animations = source->Animations.begin(); animations != source->Animations.end(); animations++)
 			{
 				if (destination->Animations.find(animations->first) != destination->Animations.end())
 				{
-					LogF("WARNING: Animation '%s' from %s is not included. A newer version of the animation exists in the destination file.", animations->first.getData(), id.getData());
+					LogF("WARNING: Animation '%s' from %s is not included. A newer version of the animation exists in the destination file.", animations->first.c_str(), id.c_str());
 				}
 				else
 				{

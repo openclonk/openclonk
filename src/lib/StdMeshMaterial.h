@@ -30,13 +30,13 @@ class StdMeshMaterialParserCtx;
 class StdMeshMaterialError: public std::exception
 {
 public:
-	StdMeshMaterialError(const StdStrBuf& message, const char* file, unsigned int line);
+	StdMeshMaterialError(std::string_view message, const char* file, unsigned int line);
 	~StdMeshMaterialError() throw() override = default;
 
-	const char* what() const throw() override { return Buf.getData(); }
+	const char* what() const throw() override { return Buf.c_str(); }
 
 protected:
-	StdCopyStrBuf Buf;
+	std::string Buf;
 };
 
 class StdMeshMaterialShaderParameter
@@ -107,7 +107,7 @@ public:
 
 	StdMeshMaterialShaderParameter& AddParameter(const char* name, StdMeshMaterialShaderParameter::Type type);
 
-	std::vector<std::pair<StdCopyStrBuf, StdMeshMaterialShaderParameter> > NamedParameters;
+	std::vector<std::pair<std::string, StdMeshMaterialShaderParameter> > NamedParameters;
 private:
 	StdMeshMaterialShaderParameter LoadConstParameter(StdMeshMaterialParserCtx& ctx);
 	StdMeshMaterialShaderParameter LoadAutoParameter(StdMeshMaterialParserCtx& ctx);
@@ -128,7 +128,7 @@ class StdMeshMaterialLoader
 {
 public:
 	virtual C4Surface* LoadTexture(const char* filename) = 0;
-	virtual StdStrBuf LoadShaderCode(const char* filename) = 0;
+	virtual std::string LoadShaderCode(const char* filename) = 0;
 	virtual void AddShaderSlices(C4Shader& shader, int ssc) = 0; // add default shader slices
 	virtual ~StdMeshMaterialLoader() = default;
 };
@@ -143,14 +143,14 @@ public:
 		Filename(filename), Name(name), Language(language), Code(code)
 	{}
 
-	const char* GetFilename() const { return Filename.getData(); }
-	const char* GetCode() const { return Code.getData(); }
+	const char* GetFilename() const { return Filename.c_str(); }
+	const char* GetCode() const { return Code.c_str(); }
 
 private:
-	StdCopyStrBuf Filename;
-	StdCopyStrBuf Name;
-	StdCopyStrBuf Language;
-	StdCopyStrBuf Code;
+	std::string Filename;
+	std::string Name;
+	std::string Language;
+	std::string Code;
 };
 
 class StdMeshMaterialProgram
@@ -172,7 +172,7 @@ private:
 	bool CompileShader(StdMeshMaterialLoader& loader, C4Shader& shader, int ssc);
 
 	// Human-readable program name
-	const StdCopyStrBuf Name;
+	const std::string Name;
 
 	// Program components
 	const StdMeshMaterialShader* FragmentShader;
@@ -186,7 +186,7 @@ private:
 	C4Shader ShaderLightMod2;
 
 	// Filled as program references are encountered;
-	std::vector<StdCopyStrBuf> ParameterNames;
+	std::vector<std::string> ParameterNames;
 };
 
 class StdMeshMaterialTextureUnit
@@ -341,7 +341,7 @@ public:
 	bool HasFrameAnimation() const { return Duration > 0; }
 	bool HasTexCoordAnimation() const { return !Transformations.empty(); }
 
-	StdCopyStrBuf Name;
+	std::string Name;
 	float Duration{0.0f}; // Duration of texture animation, if any.
 
 	TexAddressModeType TexAddressMode{AM_Wrap};
@@ -408,7 +408,7 @@ public:
 
 	bool IsOpaque() const { return SceneBlendFactors[1] == SB_Zero; }
 
-	StdCopyStrBuf Name;
+	std::string Name;
 	std::vector<StdMeshMaterialTextureUnit> TextureUnits;
 
 	float Ambient[4];
@@ -480,7 +480,7 @@ public:
 
 	bool IsOpaque() const;
 
-	StdCopyStrBuf Name;
+	std::string Name;
 	std::vector<StdMeshMaterialPass> Passes;
 
 	// Filled in by gfx implementation: Whether this technique is available on
@@ -497,11 +497,11 @@ public:
 	bool IsOpaque() const { assert(BestTechniqueIndex >= 0); return Techniques[BestTechniqueIndex].IsOpaque(); }
 
 	// Location the Material was loaded from
-	StdCopyStrBuf FileName;
+	std::string FileName;
 	unsigned int Line{0};
 
 	// Material name
-	StdCopyStrBuf Name;
+	std::string Name;
 
 	// Not currently used in Clonk, but don't fail when we see this in a
 	// Material script:
@@ -518,7 +518,7 @@ class StdMeshMatManager
 {
 	friend class StdMeshMaterialUpdate;
 private:
-	typedef std::map<StdCopyStrBuf, StdMeshMaterial> MaterialMap;
+	typedef std::map<std::string, StdMeshMaterial, std::less<>> MaterialMap;
 
 public:
 	enum ShaderLoadFlag {
@@ -553,14 +553,14 @@ public:
 	// for error messages.
 	// Throws StdMeshMaterialError.
 	// Returns a set of all loaded materials.
-	std::set<StdCopyStrBuf> Parse(const char* mat_script, const char* filename, StdMeshMaterialLoader& loader);
+	std::set<std::string> Parse(const char* mat_script, const char* filename, StdMeshMaterialLoader& loader);
 
 	// Get material by name. nullptr if there is no such material with this name.
 	const StdMeshMaterial* GetMaterial(const char* material_name) const;
 
 	Iterator Begin() { return Iterator(Materials.begin()); }
 	Iterator End() { return Iterator(Materials.end()); }
-	void Remove(const StdStrBuf& name, class StdMeshMaterialUpdate* update);
+	void Remove(std::string_view name, class StdMeshMaterialUpdate* update);
 	Iterator Remove(const Iterator& iter, class StdMeshMaterialUpdate* update);
 
 	const StdMeshMaterialShader* AddShader(const char* filename, const char* name, const char* language, StdMeshMaterialShaderType type, const char* text, uint32_t load_flags); // if load_flags & SMM_AcceptExisting, the function returns the existing shader, otherwise returns nullptr.
@@ -573,7 +573,7 @@ private:
 	MaterialMap Materials;
 
 	// Shader code for custom shaders.
-	typedef std::map<StdCopyStrBuf, std::unique_ptr<StdMeshMaterialShader>> ShaderMap;
+	typedef std::map<std::string, std::unique_ptr<StdMeshMaterialShader>, std::less<>> ShaderMap;
 	ShaderMap FragmentShaders;
 	ShaderMap VertexShaders;
 	ShaderMap GeometryShaders;

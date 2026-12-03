@@ -60,7 +60,7 @@ private:
 
 	const StdMesh* OldMesh;
 
-	std::vector<StdCopyStrBuf> BoneNamesByIndex;
+	std::vector<std::string> BoneNamesByIndex;
 };
 
 // This is a helper class to update the animation state of all mesh instances
@@ -79,7 +79,7 @@ public:
 private:
 	bool UpdateAnimationNode(StdMeshInstance* instance, StdMeshInstanceAnimationNode* node) const;
 
-	std::map<const StdMeshAnimation*, StdCopyStrBuf> AnimationNames;
+	std::map<const StdMeshAnimation*, std::string> AnimationNames;
 };
 
 #endif

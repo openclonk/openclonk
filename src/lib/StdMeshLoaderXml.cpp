@@ -36,12 +36,12 @@ public:
 	void LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* boneassignments_elem);
 	void LoadBoneAssignments(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* boneassignments_elem);
 
-	void Error(const StdStrBuf& message, TiXmlElement* element) const;
-	void Error(const StdStrBuf& message, int row) const;
+	void Error(std::string_view message, TiXmlElement* element) const;
+	void Error(std::string_view message, int row) const;
 
 private:
 	TiXmlDocument Document;
-	StdStrBuf FileName;
+	std::string FileName;
 };
 
 StdMeshLoader::StdMeshXML::StdMeshXML(const char* filename, const char* xml_data):
@@ -49,7 +49,7 @@ StdMeshLoader::StdMeshXML::StdMeshXML(const char* filename, const char* xml_data
 {
 	Document.Parse(xml_data);
 	if (Document.Error())
-		Error(StdStrBuf(Document.ErrorDesc()), Document.ErrorRow());
+		Error(std::string(Document.ErrorDesc()), Document.ErrorRow());
 }
 
 const char* StdMeshLoader::StdMeshXML::RequireStrAttribute(TiXmlElement* element, const char* attribute) const
@@ -95,14 +95,14 @@ TiXmlElement* StdMeshLoader::StdMeshXML::RequireFirstChild(TiXmlElement* element
 	return retval;
 }
 
-void StdMeshLoader::StdMeshXML::Error(const StdStrBuf& message, TiXmlElement* element) const
+void StdMeshLoader::StdMeshXML::Error(std::string_view message, TiXmlElement* element) const
 {
 	Error(message, element->Row());
 }
 
-void StdMeshLoader::StdMeshXML::Error(const StdStrBuf& message, int row) const
+void StdMeshLoader::StdMeshXML::Error(std::string_view message, int row) const
 {
-	throw StdMeshLoader::LoaderException(FormatString("%s:%u: %s", FileName.getData(), row, message.getData()).c_str());
+	throw StdMeshLoader::LoaderException(FormatString("%s:%u: %.*s", FileName.c_str(), row, static_cast<int>(message.size()), message.data()).c_str());
 }
 
 void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, TiXmlElement* geometry_elem)
@@ -295,7 +295,7 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		else
 		{
 			if(mesh->SharedVertices.empty())
-				xml.Error(StdCopyStrBuf("Submesh specifies to use shared vertices but there is no shared geometry"), submesh_elem);
+				xml.Error(std::string("Submesh specifies to use shared vertices but there is no shared geometry"), submesh_elem);
 			vertices = &mesh->SharedVertices;
 		}
 
@@ -324,20 +324,20 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 	// We allow bounding box to be empty if it's only due to Z direction since
 	// this is what goes inside the screen in Clonk.
 	if(mesh->BoundingBox.x1 == mesh->BoundingBox.x2 || mesh->BoundingBox.y1 == mesh->BoundingBox.y2)
-		xml.Error(StdCopyStrBuf("Bounding box is empty"), mesh_elem);
+		xml.Error(std::string("Bounding box is empty"), mesh_elem);
 
 	// Read skeleton, if any
 	TiXmlElement* skeletonlink_elem = mesh_elem->FirstChildElement("skeletonlink");
 	if (skeletonlink_elem)
 	{
 		const char* name = xml.RequireStrAttribute(skeletonlink_elem, "name");
-		StdCopyStrBuf xml_filename(name); xml_filename.Append(".xml");
+		std::string xml_filename = std::string(name) + ".xml";
 
-		StdCopyStrBuf skeleton_filename;
-		StdMeshSkeletonLoader::MakeFullSkeletonPath(skeleton_filename, filename, xml_filename.getData());
+		std::string skeleton_filename;
+		StdMeshSkeletonLoader::MakeFullSkeletonPath(skeleton_filename, filename, xml_filename.c_str());
 
 		mesh->Skeleton = skel_loader.GetSkeletonByName(skeleton_filename);
-		if (!mesh->Skeleton) xml.Error(FormatString("Failed to load '%s'", skeleton_filename.getData()), skeletonlink_elem);
+		if (!mesh->Skeleton) xml.Error(FormatString("Failed to load '%s'", skeleton_filename.c_str()), skeletonlink_elem);
 
 		// Vertex<->Bone assignments for shared geometry
 		if (sharedgeometry_elem)
@@ -367,12 +367,12 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		{
 			TiXmlElement* boneassignments_elem = submesh_elem->FirstChildElement("boneassignments");
 			if (boneassignments_elem)
-				xml.Error(StdStrBuf("Mesh has bone assignments, but no skeleton"), boneassignments_elem);
+				xml.Error(std::string("Mesh has bone assignments, but no skeleton"), boneassignments_elem);
 		}
 
 		TiXmlElement* boneassignments_elem = mesh_elem->FirstChildElement("boneassignments");
 		if (boneassignments_elem)
-			xml.Error(StdStrBuf("Mesh has bone assignments, but no skeleton"), boneassignments_elem);
+			xml.Error(std::string("Mesh has bone assignments, but no skeleton"), boneassignments_elem);
 	}
 
 	return mesh.release();
@@ -465,9 +465,9 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 	{
 		for (TiXmlElement* animation_elem = animations_elem->FirstChildElement("animation"); animation_elem != nullptr; animation_elem = animation_elem->NextSiblingElement("animation"))
 		{
-			StdCopyStrBuf name(skeleton->RequireStrAttribute(animation_elem, "name"));
+			std::string name(skeleton->RequireStrAttribute(animation_elem, "name"));
 			if (Skeleton->Animations.find(name) != Skeleton->Animations.end())
-				skeleton->Error(FormatString("There is already an animation with name '%s'", name.getData()), animation_elem);
+				skeleton->Error(FormatString("There is already an animation with name '%s'", name.c_str()), animation_elem);
 
 			StdMeshAnimation& animation = Skeleton->Animations.insert(std::make_pair(name, StdMeshAnimation())).first->second;
 			animation.Name = name;
@@ -485,7 +485,7 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 						bone = Skeleton->Bones[i];
 				if (!bone) skeleton->Error(FormatString("There is no such bone with name '%s'", bone_name), track_elem);
 
-				if (animation.Tracks[bone->Index] != nullptr) skeleton->Error(FormatString("There is already a track for bone '%s' in animation '%s'", bone_name, animation.Name.getData()), track_elem);
+				if (animation.Tracks[bone->Index] != nullptr) skeleton->Error(FormatString("There is already a track for bone '%s' in animation '%s'", bone_name, animation.Name.c_str()), track_elem);
 
 				StdMeshTrack* track = new StdMeshTrack;
 				animation.Tracks[bone->Index] = track;

@@ -32,7 +32,7 @@ void StdMeshMaterialUpdate::Update(StdMesh* mesh) const
 		auto mat_iter = Materials.find(SubMesh.Material);
 		if(mat_iter != Materials.end())
 		{
-			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(mat_iter->second.Name.getData());
+			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(mat_iter->second.Name.c_str());
 
 			if(new_material)
 			{
@@ -45,7 +45,7 @@ void StdMeshMaterialUpdate::Update(StdMesh* mesh) const
 				// going - next time the scenario will be started the mesh will fail
 				// to load because the material cannot be found.
 				MaterialManager.Materials[mat_iter->second.Name] = mat_iter->second; // TODO: could be moved
-				SubMesh.Material = MaterialManager.GetMaterial(mat_iter->second.Name.getData());
+				SubMesh.Material = MaterialManager.GetMaterial(mat_iter->second.Name.c_str());
 			}
 		}
 	}
@@ -60,7 +60,7 @@ void StdMeshMaterialUpdate::Update(StdMeshInstance* instance) const
 		if(mat_iter != Materials.end())
 		{
 			// Material needs to be updated
-			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(mat_iter->second.Name.getData());
+			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(mat_iter->second.Name.c_str());
 			// If new material is not available, fall back to StdMesh (definition) material
 			if(!new_material) new_material = instance->GetMesh().GetSubMesh(i).Material;
 			sub_instance->SetMaterial(*new_material);
@@ -161,7 +161,7 @@ bool StdMeshUpdate::UpdateAnimationNode(StdMeshInstance* instance, StdMeshInstan
 	case StdMeshInstance::AnimationNode::CustomNode:
 		{
 			// Update bone index by bone name
-			StdCopyStrBuf bone_name = BoneNamesByIndex[node->Custom.BoneIndex];
+			std::string bone_name = BoneNamesByIndex[node->Custom.BoneIndex];
 			const StdMeshBone* bone = new_mesh.GetSkeleton().GetBoneByName(bone_name);
 			if(!bone) return false;
 			node->Custom.BoneIndex = bone->Index;
@@ -222,7 +222,7 @@ bool StdMeshAnimationUpdate::UpdateAnimationNode(StdMeshInstance* instance, StdM
 	case StdMeshInstance::AnimationNode::LeafNode:
 		{
 			// Find dead animation
-			std::map<const StdMeshAnimation*, StdCopyStrBuf>::const_iterator iter = AnimationNames.find(node->Leaf.Animation);
+			std::map<const StdMeshAnimation*, std::string>::const_iterator iter = AnimationNames.find(node->Leaf.Animation);
 
 			// If this assertion fires, it typically means that UpdateAnimations() was called twice for the same mesh instance
 			assert(iter != AnimationNames.end());

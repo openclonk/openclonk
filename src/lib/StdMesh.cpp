@@ -156,11 +156,11 @@ namespace
 
 			if(pComp->isDeserializer())
 			{
-				StdCopyStrBuf id_str;
+				std::string id_str;
 				pComp->Value(mkParAdapt(id_str, StdCompiler::RCT_Idtf));
 
-				id = StdMeshInstance::SerializableValueProvider::Lookup(id_str.getData());
-				if(!id) pComp->excCorrupt(R"(No value provider for ID "%s")", id_str.getData());
+				id = StdMeshInstance::SerializableValueProvider::Lookup(id_str.c_str());
+				if(!id) pComp->excCorrupt(R"(No value provider for ID "%s")", id_str.c_str());
 			}
 			else
 			{
@@ -169,7 +169,7 @@ namespace
 				id = StdMeshInstance::SerializableValueProvider::Lookup(typeid(*svp));
 				if(!id) pComp->excCorrupt("No ID for value provider registered");
 
-				StdCopyStrBuf id_str(id->name);
+				std::string id_str(id->name);
 				pComp->Value(mkParAdapt(id_str, StdCompiler::RCT_Idtf));
 			}
 
@@ -273,14 +273,12 @@ namespace
 		// TODO: scale
 	}
 
-	bool MirrorName(StdStrBuf& buf)
+	bool MirrorName(std::string& buf)
 	{
-		unsigned int len = buf.getLength();
-
-		if(buf.Compare_(".R", len-2) == 0)
-			buf.getMData()[len-1] = 'L';
-		else if(buf.Compare_(".L", len-2) == 0)
-			buf.getMData()[len-1] = 'R';
+		if (EndsWith(buf, ".R"))
+			buf.back() = 'L';
+		else if (EndsWith(buf, ".L"))
+			buf.back() = 'R';
 		else
 			return false;
 
@@ -385,7 +383,7 @@ void StdMeshSkeleton::AddMasterBone(StdMeshBone *bone)
 		AddMasterBone(i);
 }
 
-const StdMeshBone* StdMeshSkeleton::GetBoneByName(const StdStrBuf& name) const
+const StdMeshBone* StdMeshSkeleton::GetBoneByName(std::string_view name) const
 {
 	// Lookup parent bone
 	for (const auto & Bone : Bones)
@@ -395,10 +393,9 @@ const StdMeshBone* StdMeshSkeleton::GetBoneByName(const StdStrBuf& name) const
 	return nullptr;
 }
 
-const StdMeshAnimation* StdMeshSkeleton::GetAnimationByName(const StdStrBuf& name) const
+const StdMeshAnimation* StdMeshSkeleton::GetAnimationByName(std::string_view name) const
 {
-	StdCopyStrBuf name2(name);
-	std::map<StdCopyStrBuf, StdMeshAnimation>::const_iterator iter = Animations.find(name2);
+	auto iter = Animations.find(name);
 	if (iter == Animations.end()) return nullptr;
 	return &iter->second;
 }
@@ -414,7 +411,7 @@ std::vector<const StdMeshAnimation*> StdMeshSkeleton::GetAnimations() const
 
 void StdMeshSkeleton::MirrorAnimation(const StdMeshAnimation& animation)
 {
-	StdCopyStrBuf name(animation.Name);
+	std::string name(animation.Name);
 
 	// do nothing if the name cannot be switched from *.L to *.R or vice versa
 	// or if the animation already exists
@@ -430,12 +427,12 @@ void StdMeshSkeleton::MirrorAnimation(const StdMeshAnimation& animation)
 	for (unsigned int i = 0; i < GetNumBones(); ++i)
 	{
 		const StdMeshBone& bone = GetBone(i);
-		StdCopyStrBuf other_bone_name(bone.Name);
+		std::string other_bone_name(bone.Name);
 		if (MirrorName(other_bone_name))
 		{
 			const StdMeshBone* other_bone = GetBoneByName(other_bone_name);
 			if (!other_bone)
-				throw std::runtime_error(std::string("No counterpart for bone ") + bone.Name.getData() + " found");
+				throw std::runtime_error(std::string("No counterpart for bone ") + bone.Name.c_str() + " found");
 
 			// Make sure to not swap tracks twice
 			if ((animation.Tracks[i] != nullptr || animation.Tracks[other_bone->Index] != nullptr) &&
@@ -456,7 +453,7 @@ void StdMeshSkeleton::MirrorAnimation(const StdMeshAnimation& animation)
 						MirrorKeyFrame(Frame.second, other_own_trans, StdMeshTransformation::Inverse(own_trans));
 			}
 		}
-		else if (bone.Name.Compare_(".N", bone.Name.getLength() - 2) != 0)
+		else if (!EndsWith(bone.Name, ".N"))
 		{
 			if (new_anim.Tracks[i] != nullptr)
 			{
@@ -511,7 +508,7 @@ void StdMeshSkeleton::PostInit()
 	{
 		// For debugging purposes:
 		//		if(iter->second.Name == "Jump")
-		//			MirrorAnimation(StdCopyStrBuf("Jump.Mirror"), iter->second);
+		//			MirrorAnimation(std::string("Jump.Mirror"), iter->second);
 
 		// mirrors only if necessary
 		MirrorAnimation(Animation.second);
@@ -757,16 +754,14 @@ void StdSubMeshInstance::CompileFunc(StdCompiler* pComp)
 	// TODO: We should also serialize the texture animation positions
 	if(pComp->isDeserializer())
 	{
-		StdCopyStrBuf material_name;
+		std::string material_name;
 		pComp->Value(mkNamingAdapt(material_name, "Material"));
 		if(material_name != Material->Name)
 		{
-			const StdMeshMaterial* material = ::MeshMaterialManager.GetMaterial(material_name.getData());
+			const StdMeshMaterial* material = ::MeshMaterialManager.GetMaterial(material_name.c_str());
 			if(!material)
 			{
-				StdStrBuf buf;
-				buf.Format(R"(There is no such material with name "%s")", material_name.getData());
-				pComp->excCorrupt(buf.getData());
+				pComp->excCorrupt(R"(There is no such material with name "%s")", material_name.c_str());
 			}
 
 			SetMaterial(*material);
@@ -774,7 +769,7 @@ void StdSubMeshInstance::CompileFunc(StdCompiler* pComp)
 	}
 	else
 	{
-		StdCopyStrBuf material_name = Material->Name;
+		std::string material_name = Material->Name;
 		pComp->Value(mkNamingAdapt(material_name, "Material"));
 	}
 }
@@ -881,10 +876,10 @@ void StdMeshInstanceAnimationNode::CompileFunc(StdCompiler* pComp, const StdMesh
 	case LeafNode:
 		if(pComp->isDeserializer())
 		{
-			StdCopyStrBuf anim_name;
+			std::string anim_name;
 			pComp->Value(mkNamingAdapt(toC4CStrBuf(anim_name), "Animation"));
 			Leaf.Animation = Mesh->GetSkeleton().GetAnimationByName(anim_name);
-			if(!Leaf.Animation) pComp->excCorrupt(R"(No such animation: "%s")", anim_name.getData());
+			if(!Leaf.Animation) pComp->excCorrupt(R"(No such animation: "%s")", anim_name.c_str());
 		}
 		else
 		{
@@ -896,10 +891,10 @@ void StdMeshInstanceAnimationNode::CompileFunc(StdCompiler* pComp, const StdMesh
 	case CustomNode:
 		if(pComp->isDeserializer())
 		{
-			StdCopyStrBuf bone_name;
+			std::string bone_name;
 			pComp->Value(mkNamingAdapt(toC4CStrBuf(bone_name), "Bone"));
 			const StdMeshBone* bone = Mesh->GetSkeleton().GetBoneByName(bone_name);
-			if(!bone) pComp->excCorrupt(R"(No such bone: "%s")", bone_name.getData());
+			if(!bone) pComp->excCorrupt(R"(No such bone: "%s")", bone_name.c_str());
 			Custom.BoneIndex = bone->Index;
 			Custom.Transformation = new StdMeshTransformation;
 		}
@@ -988,7 +983,7 @@ StdMeshInstance::AttachedMesh::~AttachedMesh()
 	delete ChildDenumerator;
 }
 
-bool StdMeshInstance::AttachedMesh::SetParentBone(const StdStrBuf& bone)
+bool StdMeshInstance::AttachedMesh::SetParentBone(std::string_view bone)
 {
 	const StdMeshBone* bone_obj = Parent->GetMesh().GetSkeleton().GetBoneByName(bone);
 	if (!bone_obj) return false;
@@ -998,7 +993,7 @@ bool StdMeshInstance::AttachedMesh::SetParentBone(const StdStrBuf& bone)
 	return true;
 }
 
-bool StdMeshInstance::AttachedMesh::SetChildBone(const StdStrBuf& bone)
+bool StdMeshInstance::AttachedMesh::SetChildBone(std::string_view bone)
 {
 	const StdMeshBone* bone_obj = Child->GetMesh().GetSkeleton().GetBoneByName(bone);
 	if (!bone_obj) return false;
@@ -1164,7 +1159,7 @@ void StdMeshInstance::SetCompletion(float completion)
 #endif
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdStrBuf& animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(std::string_view animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation)
 {
 	const StdMeshAnimation* animation = Mesh->GetSkeleton().GetAnimationByName(animation_name);
 	if (!animation) { delete position; delete weight; return nullptr; }
@@ -1330,7 +1325,7 @@ void StdMeshInstance::ExecuteAnimation(float dt)
 		iter->Child->ExecuteAnimation(dt);
 }
 
-StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation, uint32_t flags, unsigned int attach_number)
+StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, unsigned int attach_number)
 {
 	std::unique_ptr<AttachedMesh::Denumerator> auto_denumerator(denumerator);
 
@@ -1340,7 +1335,7 @@ StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(const StdMesh& mesh, 
 	return attach;
 }
 
-StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int attach_number)
+StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int attach_number)
 {
 	std::unique_ptr<AttachedMesh::Denumerator> auto_denumerator(denumerator);
 
@@ -1364,7 +1359,7 @@ StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMesh(StdMeshInstance& inst
 	return direct_parent->AttachMeshImpl(instance, auto_denumerator.release(), parent_bone, child_bone, transformation, flags, own_child, number);
 }
 
-StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number)
+StdMeshInstance::AttachedMesh* StdMeshInstance::AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number)
 {
 	std::unique_ptr<AttachedMesh::Denumerator> auto_denumerator(denumerator);
 

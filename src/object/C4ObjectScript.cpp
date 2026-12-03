@@ -2534,7 +2534,7 @@ static Nillable<C4String*> FnGetAnimationName(C4Object *Obj, Nillable<int> iAnim
 	{
 		return C4Void();
 	}
-	return String(node->GetAnimation()->Name.getData());
+	return String(node->GetAnimation()->Name.c_str());
 }
 
 static Nillable<int> FnGetAnimationPosition(C4Object *Obj, Nillable<int> iAnimationNumber, Nillable<int> iAttachNumber)
@@ -2918,7 +2918,7 @@ static Nillable<C4String*> FnGetMeshMaterial(C4PropList * _this, int iSubMesh)
 			return C4Void();
 		}
 		const StdSubMesh &submesh = def->Graphics.Mesh->GetSubMesh(iSubMesh);
-		return String(submesh.GetMaterial().Name.getData());
+		return String(submesh.GetMaterial().Name.c_str());
 	}
 	else
 	{
@@ -2932,7 +2932,7 @@ static Nillable<C4String*> FnGetMeshMaterial(C4PropList * _this, int iSubMesh)
 			return C4Void();
 		}
 		StdSubMeshInstance& submesh = Obj->pMeshInstance->GetSubMesh(iSubMesh);
-		return String(submesh.GetMaterial().Name.getData());
+		return String(submesh.GetMaterial().Name.c_str());
 	}
 }
 
