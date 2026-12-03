@@ -363,7 +363,7 @@ C4ChatControl::C4ChatControl(C4Network2IRCClient *pnIRCClient) : C4GUI::Window()
 	pSheetChats->AddElement(pTabChats);
 	// initial connection values
 	const char *szNick = Config.IRC.Nick, *szRealName = Config.IRC.RealName;
-	if (!*szNick) szNick = Config.Network.Nick.getData();
+	if (!*szNick) szNick = Config.Network.Nick.c_str();
 	pEdtLoginNick->SetText(szNick, false);
 	pEdtLoginRealName->SetText(szRealName, false);
 	pEdtLoginChannel->SetText(Config.IRC.Channel, false);

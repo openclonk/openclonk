@@ -37,14 +37,14 @@ public:
 private:
 	// General information
 	int32_t Icon{0};
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameExNoEmpty> Title;
+	ValidatedString<C4InVal::VAL_NameExNoEmpty> Title;
 	std::string GameMode; // Game mode (e.g. "Melee") to decide the correct league for evaluation
 	C4Network2Status GameStatus;
 	int32_t Time{0};
 	int32_t Frame{0};
 	int32_t StartTime{0};
 	int32_t LeaguePerformance{0}; // custom settlement league performance if scenario doesn't use elapsed frames
-	ValidatedStdCopyStrBuf<C4InVal::VAL_Comment> Comment;
+	ValidatedString<C4InVal::VAL_Comment> Comment;
 	bool JoinAllowed{true};
 	bool ObservingAllowed{true};
 	bool PasswordNeeded{false};
@@ -66,10 +66,10 @@ public:
 	const C4Network2Address &getAddr(int i) const { return Addrs[i]; }
 	C4Network2Address &getAddr(int i) { return Addrs[i]; }
 	int getAddrCnt() const { return iAddrCnt; }
-	const char *getTitle() const { return Title.getData(); }
+	const char *getTitle() const { return Title.c_str(); }
 	int32_t getIcon() const { return Icon; }
 	C4Network2Status getGameStatus() const { return GameStatus; }
-	const char *getComment() const { return Comment.getData(); }
+	const char *getComment() const { return Comment.c_str(); }
 	const C4GameVersion &getGameVersion() const { return Game; }
 	bool isPasswordNeeded() const { return PasswordNeeded; }
 	bool isJoinAllowed() const { return JoinAllowed; }

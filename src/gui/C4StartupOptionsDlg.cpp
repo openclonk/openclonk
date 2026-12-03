@@ -672,8 +672,8 @@ void C4StartupOptionsDlg::BoolConfig::OnCheckChange(C4GUI::Element *pCheckBox)
 // ------------------------------------------------
 // --- C4StartupOptionsDlg::EditConfig
 
-C4StartupOptionsDlg::EditConfig::EditConfig(const C4Rect &rcBounds, const char *szName, ValidatedStdCopyStrBufBase *psConfigVal, int32_t *piConfigVal, bool fMultiline)
-		: C4GUI::LabeledEdit(rcBounds, szName, fMultiline, psConfigVal ? psConfigVal->getData() : nullptr, &(C4Startup::Get()->Graphics.BookFont), C4StartupFontClr), psConfigVal(psConfigVal), piConfigVal(piConfigVal)
+C4StartupOptionsDlg::EditConfig::EditConfig(const C4Rect &rcBounds, const char *szName, ValidatedStringBase *psConfigVal, int32_t *piConfigVal, bool fMultiline)
+		: C4GUI::LabeledEdit(rcBounds, szName, fMultiline, psConfigVal ? psConfigVal->c_str() : nullptr, &(C4Startup::Get()->Graphics.BookFont), C4StartupFontClr), psConfigVal(psConfigVal), piConfigVal(piConfigVal)
 {
 	// ctor
 	GetEdit()->SetColors(C4StartupEditBGColor, C4StartupFontClr, C4StartupEditBorderColor);
@@ -1268,7 +1268,7 @@ bool C4StartupOptionsDlg::SaveConfig(bool fForce, bool fKeepOpen)
 	// if nick is same as default by registry, don't save in config
 	// so regkey updates will change the nick as well
 	const char *szRegNick = Config.GetRegistrationData("Nick");
-	if (SEqual(Config.Network.Nick.getData(), szRegNick)) Config.Network.Nick.Clear();
+	if (Config.Network.Nick == szRegNick) Config.Network.Nick.clear();
 	// make sure config is saved, in case the game crashes later on or another instance is started
 	Config.Save();
 	if (!fKeepOpen) fConfigSaved = true;

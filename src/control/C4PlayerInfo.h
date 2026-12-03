@@ -75,8 +75,8 @@ private:
 	uint32_t dwFlags{0}; // DWORD-mask of C4PlayerInfoFlags-constants
 	C4PlayerType eType{C4PT_User};         // user or script player
 
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameNoEmpty> sName;     // player name
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> sForcedName; // player name if a new name is forced e.g. because the current name appeared twice
+	ValidatedString<C4InVal::VAL_NameNoEmpty> sName;     // player name
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> sForcedName; // player name if a new name is forced e.g. because the current name appeared twice
 	int32_t iID{0};          // unique ID set by host
 	C4Network2Res::Ref pRes;    // player resource to load from
 	C4Network2ResCore ResCore;  // core of resource to load from
@@ -89,13 +89,13 @@ private:
 	int32_t iInGameNumber{-1}, iInGameJoinFrame{-1}, iInGamePartFrame{-1}; // information about player in game
 	C4ID idExtraData;           // extra data for script players
 
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> sLeagueAccount; // account name on league server
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> sLeagueAccount; // account name on league server
 	int32_t iLeagueScore{0};       // score on league server at join time
 	int32_t iLeagueRank{0};        // rank on league server at join time
 	int32_t iLeagueRankSymbol{0};  // symbolization of the player's rank
 	int32_t iLeagueScoreProjected;// score on league server in case of win
 	int32_t iLeagueProjectedGain{-1}; // projected league score increase if game is won - -1 for unknown; valid values always positive
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> sClanTag; // clan ("team") tag
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> sClanTag; // clan ("team") tag
 	int32_t iLeaguePerformance{0}; // script-set league performance value, only set temporarily for masterserver end reference
 	std::string sLeagueProgressData; // level progress data as reported by league
 
@@ -145,7 +145,7 @@ public:
 	void ResetLeagueProjectedGain()
 	{ iLeagueProjectedGain = -1; }
 	void SetForcedName(const char *szNewName)
-	{ if (szNewName) sForcedName.CopyValidated(szNewName); else sForcedName.Clear(); }
+	{ if (szNewName) sForcedName.CopyValidated(szNewName); else sForcedName.clear(); }
 
 	void CompileFunc(StdCompiler *pComp);
 
@@ -154,9 +154,9 @@ public:
 	uint32_t GetLobbyColor() const;
 	uint32_t GetOriginalColor() const { return dwOriginalColor; }     // get original player color
 	uint32_t GetAlternateColor() const { return dwAlternateColor; }     // get secondary original player color
-	const char *GetName() const { return sLeagueAccount.getLength() ? sLeagueAccount.getData() : sForcedName.getLength() ? sForcedName.getData() : sName.getData(); } // get player name
-	const char *GetOriginalName() const { return sName.getData(); }
-	const char *GetForcedName() const { return sForcedName.getData(); }
+	const char *GetName() const { return sLeagueAccount.size() ? sLeagueAccount.c_str() : sForcedName.size() ? sForcedName.c_str() : sName.c_str(); } // get player name
+	const char *GetOriginalName() const { return sName.c_str(); }
+	const char *GetForcedName() const { return sForcedName.c_str(); }
 	std::string GetLobbyName() const; // return player name including clan/team tag if known; fallback to regular player name
 	const char *GetFilename() const { return szFilename.empty() ? nullptr : szFilename.c_str(); } // get filename for local games; nullptr if not set
 	const char *GetLocalJoinFilename() const;              // get name of file to join the player from
@@ -167,7 +167,7 @@ public:
 	bool HasJoinIssued() const { return !!(dwFlags & (PIF_Joined | PIF_JoinIssued)); } // return whether player join is in the queue already (or performed long ago, even)
 	bool HasJoinPending() const { return !(dwFlags & (PIF_Joined | PIF_Removed)); } // return whether player join should be done but has not been performed yet
 	bool IsUsingColor() const { return !IsRemoved() && !idSavegamePlayer; } //return whether the player is actually using the player color
-	bool IsUsingName() const { return !IsRemoved() && !sLeagueAccount.getLength(); } //return whether the player is actually using the player name (e.g. not if league name is used)
+	bool IsUsingName() const { return !IsRemoved() && !sLeagueAccount.size(); } //return whether the player is actually using the player name (e.g. not if league name is used)
 	bool IsUsingAttribute(Attribute eAttr) const { if (eAttr == PLRATT_Color) return IsUsingColor(); else return IsUsingName(); }
 	bool IsUsingPlayerFile() const { return !IsRemoved(); } //return whether the player is using the file (i.e., isn't dead yet)
 	bool IsUsingTeam() const { return !IsRemoved(); }       // whether player should be in the team list
@@ -181,7 +181,7 @@ public:
 	bool HasWon() const { return !!(dwFlags & PIF_Won); }
 	bool HasTeamWon() const;
 	const char *getAuthID() const { return szAuthID.c_str(); } // returns authentication ID for this player [league]
-	const char *getLeagueAccount() const { return sLeagueAccount.getData(); } // returns account name on league server
+	const char *getLeagueAccount() const { return sLeagueAccount.c_str(); } // returns account name on league server
 	int32_t getLeagueScore() const { return iLeagueScore; } // returns score number on league server (0 for not assigned)
 	int32_t getLeagueRank() const { return iLeagueRank; } // returns rank on league server (0 for not assigned)
 	int32_t getLeagueRankSymbol() const { return iLeagueRankSymbol; } // returns rank symbol on league server (0 for not assigned)

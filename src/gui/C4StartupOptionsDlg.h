@@ -100,9 +100,9 @@ private:
 	class EditConfig : public C4GUI::LabeledEdit
 	{
 	public:
-		EditConfig(const C4Rect &rcBounds, const char *szName, ValidatedStdCopyStrBufBase *psConfigVal, int32_t *piConfigVal, bool fMultiline);
+		EditConfig(const C4Rect &rcBounds, const char *szName, ValidatedStringBase *psConfigVal, int32_t *piConfigVal, bool fMultiline);
 	private:
-		ValidatedStdCopyStrBufBase *psConfigVal;
+		ValidatedStringBase *psConfigVal;
 		int32_t *piConfigVal;
 	public:
 		void Save2Config(); // control to config

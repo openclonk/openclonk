@@ -41,9 +41,9 @@ protected:
 
 	// identification
 	int32_t iID{-1};
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameNoEmpty> Name, Nick;
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> CUID;
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> Revision; // engine hg revision number
+	ValidatedString<C4InVal::VAL_NameNoEmpty> Name, Nick;
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> CUID;
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> Revision; // engine hg revision number
 
 	// version info
 	int iVersion[4];
@@ -66,11 +66,11 @@ public:
 	void SetLobbyReady(bool fnLobbyReady){ fLobbyReady = fnLobbyReady; }
 
 	// misc
-	const char *getName()     const { return Name.getData(); }
-	const char *getCUID()     const { return CUID.getData(); }
-	const char *getNick()     const { return Nick.getData(); }
-	const char *getRevision()   const { return Revision.getData(); }
-	bool        isRegistered()const { return CUID.getLength()>0; }
+	const char *getName()     const { return Name.c_str(); }
+	const char *getCUID()     const { return CUID.c_str(); }
+	const char *getNick()     const { return Nick.c_str(); }
+	const char *getRevision()   const { return Revision.c_str(); }
+	bool        isRegistered()const { return CUID.size()>0; }
 
 	// initialization
 	void SetLocal(int32_t iID, bool fnActivated, bool fnObserver);

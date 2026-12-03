@@ -30,7 +30,7 @@
 
 C4ClientCore::C4ClientCore()
 {
-	Name.Ref(""); CUID.Ref(""); Nick.Ref("");
+	Name.clear(); CUID.clear(); Nick.clear();
 }
 
 C4ClientCore::~C4ClientCore() = default;
@@ -44,10 +44,10 @@ void C4ClientCore::SetLocal(int32_t inID, bool fnActivated, bool fnObserver)
 	// misc
 	CUID.CopyValidated(Config.GetRegistrationData("Cuid"));
 	Revision.CopyValidated(Application.GetRevision());
-	if (Config.Network.Nick.getLength())
+	if (!Config.Network.Nick.empty())
 	{
 		Name.CopyValidated(Config.Network.Nick);
-		Nick.Copy(Name);
+		Nick = Name;
 	}
 	else
 	{
@@ -57,8 +57,8 @@ void C4ClientCore::SetLocal(int32_t inID, bool fnActivated, bool fnObserver)
 		if (Config.General.Participants + 4 <= position && std::strncmp(position - 4, ".ocp", 4) == 0)
 			Name.CopyValidated(std::string(Config.General.Participants, position - Config.General.Participants - 4).c_str());
 		else
-			Name.Copy("empty");
-		Nick.Copy(Name);
+			Name = "empty";
+		Nick = Name;
 	}
 }
 
@@ -67,8 +67,8 @@ void C4ClientCore::SetUnknown(int32_t inID)
 	// save id
 	iID = inID;
 	// fill everything else with default values
-	Name.Ref("unknown"); CUID.Ref("unknown"); Nick.Ref("unknown");
-	Revision.Ref("unknown");
+	Name = "unknown"; CUID = "unknown"; Nick = "unknown";
+	Revision = "unknown";
 	fActivated = fObserver = false;
 }
 

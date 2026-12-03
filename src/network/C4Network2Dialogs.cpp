@@ -736,7 +736,7 @@ void C4GameOptionButtons::OnBtnComment(C4GUI::Control *btn)
 	C4GUI::InputDialog *pDlg;
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_CTL_ENTERCOMMENT"), LoadResStr("IDS_CTL_COMMENT"), C4GUI::Ico_Ex_Comment, new C4GUI::InputCallback<C4GameOptionButtons>(this, &C4GameOptionButtons::OnCommentSet), false));
 	pDlg->SetMaxText(C4MaxComment);
-	pDlg->SetInputText(Config.Network.Comment.getData());
+	pDlg->SetInputText(Config.Network.Comment.c_str());
 }
 
 void C4GameOptionButtons::OnCommentSet(const std::string &rsNewComment)

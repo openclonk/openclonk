@@ -66,46 +66,42 @@ template <class T> struct C4StrValAdapt
 };
 template <class T> inline C4StrValAdapt<T> mkStrValAdapt(T &&rValue, C4InVal::ValidationOption eValType) { return C4StrValAdapt<T>(rValue, eValType); }
 
-// StdStrBuf that validates on compilation
-struct ValidatedStdCopyStrBufBase : public StdCopyStrBuf
+// A string that validates itself when it is compiled
+struct ValidatedStringBase : public std::string
 {
-	ValidatedStdCopyStrBufBase(const char *szCopy) : StdCopyStrBuf(szCopy) {}
-	ValidatedStdCopyStrBufBase() : StdCopyStrBuf() {}
+	ValidatedStringBase() = default;
+	ValidatedStringBase(const char *text) : std::string(text ? text : "") {}
+	ValidatedStringBase(std::string text) : std::string(std::move(text)) {}
+	ValidatedStringBase(const ValidatedStringBase &) = default;
+	ValidatedStringBase &operator=(const ValidatedStringBase &) = default;
+	virtual ~ValidatedStringBase() = default;
 
 	inline void CompileFunc(StdCompiler *pComp, int iRawType = 0)
 	{
-		pComp->Value(mkParAdapt(static_cast<StdCopyStrBuf &>(*this), iRawType));
+		pComp->String(*this, StdCompiler::RawCompileType(iRawType));
 		if (pComp->isDeserializer()) Validate();
 	}
 
 	virtual bool Validate() = 0;
 
-	void CopyValidated(const char *szFromVal)
+	void CopyValidated(std::string_view text)
 	{
-		Copy(szFromVal);
+		assign(text);
 		Validate();
 	}
-	void CopyValidated(const StdStrBuf &sFromVal)
-	{
-		Copy(sFromVal);
-		Validate();
-	}
-
-	virtual ~ValidatedStdCopyStrBufBase() = default;
 };
 
-template <int V> struct ValidatedStdCopyStrBuf : public ValidatedStdCopyStrBufBase
+template <int V> struct ValidatedString : public ValidatedStringBase
 {
-	ValidatedStdCopyStrBuf(const char *szCopy) : ValidatedStdCopyStrBufBase(szCopy) {}
-	ValidatedStdCopyStrBuf() : ValidatedStdCopyStrBufBase() {}
+	using ValidatedStringBase::ValidatedStringBase;
 
 	bool Validate() override
 	{
 		return C4InVal::ValidateString(*this, (C4InVal::ValidationOption) V);
 	}
 
-	template <class D> inline bool operator == (const D &nValue) const { return static_cast<const StdCopyStrBuf &>(*this) == nValue; }
-	template <class D> inline ValidatedStdCopyStrBuf<V> &operator = (const D &nValue) { static_cast<StdCopyStrBuf &>(*this) = nValue; return *this; }
+	ValidatedString &operator=(std::string_view text) { assign(text); return *this; }
+	ValidatedString &operator=(const char *text) { assign(text ? text : ""); return *this; }
 };
 
 #endif // INC_C4InputValidation

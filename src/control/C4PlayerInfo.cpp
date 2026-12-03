@@ -33,7 +33,7 @@ void C4PlayerInfo::Clear()
 	// del temp file
 	DeleteTempFile();
 	// clear fields
-	sName.Clear(); szFilename.clear();
+	sName.clear(); szFilename.clear();
 	pRes = nullptr;
 	ResCore.Clear();
 	// default fields
@@ -140,20 +140,20 @@ uint32_t C4PlayerInfo::GetLobbyColor() const
 std::string C4PlayerInfo::GetLobbyName() const
 {
 	// return player name including colored clan/team tag if known
-	if (sLeagueAccount.getLength())
+	if (!sLeagueAccount.empty())
 	{
-		if (sClanTag.getLength())
+		if (!sClanTag.empty())
 		{
 			// gray team tag color used in lobby and game evaluation dialog!
-			return FormatString("<c afafaf>%s</c> %s", sClanTag.getData(), sLeagueAccount.getData());
+			return FormatString("<c afafaf>%s</c> %s", sClanTag.c_str(), sLeagueAccount.c_str());
 		}
 		else
-			return std::string(std::string_view(sLeagueAccount));
+			return sLeagueAccount;
 	}
 	else
 	{
 		// fallback to regular player name
-		return std::string(std::string_view(sForcedName.getLength() ? static_cast<const StdStrBuf &>(sForcedName) : static_cast<const StdStrBuf &>(sName)));
+		return !sForcedName.empty() ? std::string(sForcedName) : std::string(sName);
 	}
 }
 

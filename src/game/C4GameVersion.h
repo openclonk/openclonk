@@ -23,7 +23,7 @@
 
 struct C4GameVersion
 {
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> sEngineName; // status only - not used for comparison
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> sEngineName; // status only - not used for comparison
 	int32_t iVer[2];
 
 	C4GameVersion(const char *szEngine=C4ENGINENAME, int32_t iVer1=C4XVER1, int32_t iVer2=C4XVER2)
@@ -31,7 +31,7 @@ struct C4GameVersion
 	void Set(const char *szEngine=C4ENGINENAME, int32_t iVer1=C4XVER1, int32_t iVer2=C4XVER2)
 	{ sEngineName.CopyValidated(szEngine); iVer[0]=iVer1; iVer[1]=iVer2; }
 	std::string GetString() const
-	{ return FormatString("%s %d.%d", sEngineName.getData(), (int)iVer[0], (int)iVer[1]); }
+	{ return FormatString("%s %d.%d", sEngineName.c_str(), (int)iVer[0], (int)iVer[1]); }
 	bool operator == (const C4GameVersion &rCmp) const
 	{ return iVer[0]==rCmp.iVer[0] && iVer[1]==rCmp.iVer[1]; }
 

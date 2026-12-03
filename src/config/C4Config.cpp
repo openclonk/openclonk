@@ -384,14 +384,14 @@ bool C4Config::Load(const char *config_file)
 	WSADATA wsadata;
 	bool fWinSock = !WSAStartup(WINSOCK_VERSION, &wsadata);
 #endif
-	if (SEqual(Network.Nick.getData(), "Unknown"))
+	if (Network.Nick == "Unknown")
 	{
 		char LocalName[25+1];
 		*LocalName = 0;
 		gethostname(LocalName, 25);
 		if (*LocalName)
 		{
-			Network.Nick.Copy(LocalName);
+			Network.Nick = LocalName;
 		}
 	}
 #ifdef HAVE_WINSOCK

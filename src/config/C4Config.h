@@ -143,7 +143,7 @@ public:
 	int32_t NoReferenceRequest;
 	int32_t MaxResSearchRecursion;
 	char WorkPath[CFG_MaxString+1];
-	ValidatedStdCopyStrBuf<C4InVal::VAL_Comment> Comment;
+	ValidatedString<C4InVal::VAL_Comment> Comment;
 	int32_t MasterServerSignUp;
 	int32_t MasterServerActive;
 	int32_t MasterKeepPeriod;
@@ -153,7 +153,7 @@ public:
 	int32_t PortTCP,PortUDP,PortDiscovery,PortRefServer;
 	int32_t EnableUPnP;
 	int32_t ControlMode;
-	ValidatedStdCopyStrBuf<C4InVal::VAL_NameAllowEmpty> Nick;
+	ValidatedString<C4InVal::VAL_NameAllowEmpty> Nick;
 	int32_t MaxLoadFileSize;
 	char LastPassword[CFG_MaxString+1];
 	char AlternateServerAddress[CFG_MaxString+1];
