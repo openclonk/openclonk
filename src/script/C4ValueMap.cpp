@@ -59,8 +59,7 @@ void C4ValueMapData::Reset()
 	if (pNames) UnRegister();
 	pNames = nullptr;
 	// free data
-	delete[] pData;
-	pData = nullptr;
+	pData.reset();
 }
 
 void C4ValueMapData::ResetContent()
@@ -70,8 +69,7 @@ void C4ValueMapData::ResetContent()
 		ReAllocList();
 	else
 	{
-		delete[] pData;
-		pData = nullptr;
+		pData.reset();
 	}
 }
 
@@ -139,29 +137,27 @@ void C4ValueMapData::UnRegister()
 	bTempNameList = false;
 
 	// delete data array
-	delete[] pData;
-	pData = nullptr;
+	pData.reset();
 }
 
 C4ValueMapNames *C4ValueMapData::CreateTempNameList()
 {
 	// create new list
-	C4ValueMapNames *pTempNames = new C4ValueMapNames();
+	auto pTempNames = std::make_unique<C4ValueMapNames>();
 
 	// register (this func will unreg if necessary, too)
-	Register(pTempNames);
+	Register(pTempNames.get());
 
 	// error?
-	if (pNames != pTempNames)
+	if (pNames != pTempNames.get())
 	{
-		delete pTempNames;
 		return nullptr;
 	}
 
 	// set flag
 	bTempNameList = true;
 
-	return pTempNames;
+	return pTempNames.release();
 }
 
 void C4ValueMapData::ReAllocList()
@@ -172,11 +168,8 @@ void C4ValueMapData::ReAllocList()
 		return;
 	}
 
-	// delete old array
-	delete[] pData;
-
-	// create new one
-	pData = new C4Value [pNames->iSize] ();
+	// create new one (deletes old array)
+	pData = std::make_unique<C4Value[]>(pNames->iSize);
 
 	// ok...
 }
@@ -193,10 +186,10 @@ void C4ValueMapData::OnNameListChanged(const char **pOldNames, int32_t iOldSize)
 	// have to be hold.
 
 	// save pointer on old data
-	C4Value *pOldData = pData;
+	std::unique_ptr<C4Value[]> pOldData = std::move(pData);
 
 	// create new data list
-	pData = new C4Value [pNames->iSize] ();
+	pData = std::make_unique<C4Value[]>(pNames->iSize);
 
 	// (try to) copy data
 	int32_t i, j;
@@ -215,8 +208,6 @@ void C4ValueMapData::OnNameListChanged(const char **pOldNames, int32_t iOldSize)
 			}
 		}
 	}
-	// delete old data array
-	delete[] pOldData;
 }
 
 C4Value *C4ValueMapData::GetItem(int32_t iNr)
@@ -272,9 +263,15 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	// Separator (';')
 	pComp->Separator(StdCompiler::SEP_SEP2);
 	// Data
-	char **ppNames = !deserializing ? pNames->pNames : new char * [iValueCnt];
-	if (deserializing) for (int32_t i = 0; i < iValueCnt; i++) ppNames[i] = nullptr;
-	C4Value *pValues = !deserializing ? pData : new C4Value [iValueCnt];
+	std::unique_ptr<char *[]> pNewNames;
+	std::unique_ptr<C4Value[]> pNewValues;
+	if (deserializing)
+	{
+		pNewNames = std::make_unique<char *[]>(iValueCnt);
+		pNewValues = std::make_unique<C4Value[]>(iValueCnt);
+	}
+	char **ppNames = !deserializing ? pNames->pNames : pNewNames.get();
+	C4Value *pValues = !deserializing ? pData.get() : pNewValues.get();
 	// Compile
 	try
 	{
@@ -299,8 +296,6 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if (deserializing)
 		{
 			for (int32_t i = 0; i < iValueCnt; i++) if (ppNames[i]) free(ppNames[i]);
-			delete [] ppNames;
-			delete [] pValues;
 		}
 		throw;
 	}
@@ -311,8 +306,7 @@ void C4ValueMapData::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		CreateTempNameList();
 		pNames->SetNameArray(const_cast<const char **>(ppNames), iValueCnt);
 		for (int32_t i = 0; i < iValueCnt; i++) free(ppNames[i]);
-		delete [] ppNames; delete [] pData;
-		pData = pValues;
+		pData = std::move(pNewValues);
 		// Assign old name list
 		if (pOldNames) SetNameList(pOldNames);
 	}
@@ -434,7 +428,7 @@ int32_t C4ValueMapNames::AddName(const char *pnName)
 		return iNr;
 
 	// create new dummy lists
-	const char **pDummyNames = new const char *[iSize + 1];
+	std::vector<const char *> pDummyNames(iSize + 1);
 
 	// copy all data from old list
 	// (danger! if ChangeNameList would now delete them before
@@ -447,10 +441,7 @@ int32_t C4ValueMapNames::AddName(const char *pnName)
 	pDummyNames[i] = pnName;
 
 	// change list
-	ChangeNameList(pDummyNames, iSize + 1);
-
-	// delete dummy arrays
-	delete[] pDummyNames;
+	ChangeNameList(pDummyNames.data(), iSize + 1);
 
 	// return index to new element (simply last element)
 	return iSize-1;

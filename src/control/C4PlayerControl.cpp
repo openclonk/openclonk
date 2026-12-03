@@ -1009,7 +1009,7 @@ bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4Ke
 	pControlSet->GetAssignmentsByKey(ControlDefs, matched_key, state != CONS_Down, &Matches, DownKeys, RecentKeys);
 	// process async controls
 	bool cursor_pos_added = false;
-	C4ControlPlayerControl *pControlPacket = nullptr;
+	std::unique_ptr<C4ControlPlayerControl> pControlPacket;
 	for (C4PlayerControlAssignmentPVec::const_iterator i = Matches.begin(); i != Matches.end(); ++i)
 	{
 		const C4PlayerControlAssignment *pAssignment = *i;
@@ -1034,7 +1034,7 @@ bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4Ke
 				if (pressed_key.IsRepeated()) return false;
 				// sync control has higher priority - no more async execution then
 				// build a control packet and add control data instead. even for async controls later in chain, as they may be blocked by a sync handler
-				if (!pControlPacket) pControlPacket = new C4ControlPlayerControl(iPlr, state, rKeyExtraData);
+				if (!pControlPacket) pControlPacket = std::make_unique<C4ControlPlayerControl>(iPlr, state, rKeyExtraData);
 				int32_t extra_trigger_mode = 0;
 				if (reset_down_states_only) extra_trigger_mode |= C4PlayerControlAssignment::CTM_HandleDownStatesOnly;
 				pControlPacket->AddControl(iControlIndex, pAssignment->GetTriggerMode() | extra_trigger_mode);
@@ -1060,7 +1060,7 @@ bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4Ke
 	// push sync control to input
 	if (pControlPacket)
 	{
-		Game.Input.Add(CID_PlrControl, pControlPacket);
+		Game.Input.Add(CID_PlrControl, std::move(pControlPacket));
 		// assume processed (although we can't really know that yet)
 		return true;
 	}
@@ -1360,7 +1360,7 @@ void C4PlayerControl::Clear()
 {
 	iPlr = NO_OWNER;
 	pControlSet = nullptr;
-	for (auto & KeyBinding : KeyBindings) delete KeyBinding;
+	for (auto & KeyBinding : KeyBindings) KeyBinding.reset();
 	KeyBindings.clear();
 	RecentKeys.clear();
 	DownKeys.clear();
@@ -1386,7 +1386,7 @@ void C4PlayerControl::RegisterKeyset(int32_t iPlr, C4PlayerControlAssignmentSet 
 
 void C4PlayerControl::AddKeyBinding(const C4KeyCodeEx &key, bool fHoldKey, int32_t idx)
 {
-	KeyBindings.push_back(new C4KeyBinding(
+	KeyBindings.push_back(std::make_unique<C4KeyBinding>(
 	                        key, FormatString("PlrKey%02d", idx).getData(), KEYSCOPE_Control,
 	                        new C4KeyCBExPassKey<C4PlayerControl, C4KeyCodeEx>(*this, key, &C4PlayerControl::ProcessKeyDown, fHoldKey ? &C4PlayerControl::ProcessKeyUp : nullptr, nullptr, fHoldKey ? &C4PlayerControl::ProcessKeyMoved : nullptr),
 	                        C4CustomKey::PRIO_PlrControl));
@@ -1460,11 +1460,11 @@ void C4PlayerControl::PrepareInput()
 				ev.iStrength = 0;
 				ev.vp_x = x; ev.vp_y = y;
 				ev.game_x = game_x; ev.game_y = game_y;
-				C4ControlPlayerControl *pControlPacket = new C4ControlPlayerControl(iPlr, CONS_Down, ev);
+				auto pControlPacket = std::make_unique<C4ControlPlayerControl>(iPlr, CONS_Down, ev);
 				pControlPacket->AddControl(ControlDefs.InternalCons.CON_CursorPos, C4PlayerControlAssignment::CTM_Default);
 				// make sure it's added at head, because controls that have SendCursorPos=1 set will follow, which will rely
 				// on the cursor pos being known
-				Game.Input.AddHead(CID_PlrControl, pControlPacket);
+				Game.Input.AddHead(CID_PlrControl, std::move(pControlPacket));
 			}
 		}
 		else

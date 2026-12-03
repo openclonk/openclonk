@@ -74,8 +74,8 @@ protected:
 	bool                fRecordNeeded;
 	int32_t             iClientID;
 
-	C4Record            *pRecord;
-	C4Playback          *pPlayback;
+	std::unique_ptr<C4Record> pRecord;
+	std::unique_ptr<C4Playback> pPlayback;
 
 	C4Control           SyncChecks;
 
@@ -98,7 +98,7 @@ public:
 	bool isReplay() const { return eMode == CM_Replay; }
 	bool isCtrlHost() const { return fHost; }
 	bool isRecord() const { return !! pRecord; }
-	C4Record * GetRecord() { return pRecord; }
+	C4Record * GetRecord() { return pRecord.get(); }
 	int32_t  ClientID() const { return iClientID; }
 	bool SyncMode() const { return eMode != CM_Local || pRecord; }
 
@@ -144,7 +144,7 @@ public:
 	void SetActivated(bool fActivated);
 
 	// input
-	void DoInput(C4PacketType eCtrlType, C4ControlPacket *pPkt, C4ControlDeliveryType eDelivery);
+	void DoInput(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pPkt, C4ControlDeliveryType eDelivery);
 	void DbgRec(C4RecordChunkType eType, const uint8_t *pData=nullptr, size_t iSize=0); // record debug stuff
 	C4ControlDeliveryType DecideControlDelivery();
 

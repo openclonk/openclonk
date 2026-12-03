@@ -1470,7 +1470,7 @@ static bool FnCreateScriptPlayer(C4PropList * _this, C4String *name, long dwColo
 	{
 		return true;
 	}
-	C4PlayerInfo *pScriptPlrInfo = new C4PlayerInfo();
+	auto pScriptPlrInfo = std::make_unique<C4PlayerInfo>();
 	uint32_t dwInfoFlags = 0u;
 	if (dwFlags & CSPF_FixedAttributes   ) dwInfoFlags |= C4PlayerInfo::PIF_AttributesFixed;
 	if (dwFlags & CSPF_NoScenarioInit    ) dwInfoFlags |= C4PlayerInfo::PIF_NoScenarioInit;
@@ -1479,7 +1479,7 @@ static bool FnCreateScriptPlayer(C4PropList * _this, C4String *name, long dwColo
 	if (dwFlags & CSPF_NoScenarioSave)     dwInfoFlags |= C4PlayerInfo::PIF_NoScenarioSave;
 	pScriptPlrInfo->SetAsScriptPlayer(name->GetCStr(), dwColor, dwInfoFlags, idExtra);
 	pScriptPlrInfo->SetTeam(team_id);
-	C4ClientPlayerInfos JoinPkt(nullptr, true, pScriptPlrInfo);
+	C4ClientPlayerInfos JoinPkt(nullptr, true, std::move(pScriptPlrInfo));
 	// add to queue!
 	Game.PlayerInfos.DoPlayerInfoUpdate(&JoinPkt);
 	// always successful for sync reasons

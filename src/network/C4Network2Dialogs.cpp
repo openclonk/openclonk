@@ -285,7 +285,7 @@ void C4Network2ClientListBox::ClientListItem::OnButtonActivate(C4GUI::Control *p
 		return;
 	}
 	// change to status that is not currently shown
-	::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(iClientID, CUT_Activate, !fShownActive), CDT_Sync);
+	::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(iClientID, CUT_Activate, !fShownActive), CDT_Sync);
 }
 
 void C4Network2ClientListBox::ClientListItem::OnButtonKick(C4GUI::Control *pButton)

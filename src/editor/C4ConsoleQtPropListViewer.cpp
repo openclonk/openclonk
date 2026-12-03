@@ -2328,7 +2328,7 @@ void C4PropertyDelegateGraph::ConnectSignals(C4ConsoleQtShape *shape, const C4Pr
 	C4ConsoleQtGraph *shape_graph = static_cast<C4ConsoleQtGraph *>(shape);
 	connect(shape_graph, &C4ConsoleQtGraph::GraphEdit, this, [this, shape, property_path](C4ControlEditGraph::Action action, int32_t index, int32_t x, int32_t y) {
 		// Send graph editing via queue
-		::Control.DoInput(CID_EditGraph, new C4ControlEditGraph(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
+		::Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
 		// Also send update callback to root object
 		factory->GetPropertyModel()->DoOnUpdateCall(property_path, this);
 	});
@@ -3175,14 +3175,14 @@ void C4ConsoleQtPropListModel::DoOnUpdateCall(const C4PropertyPath &updated_path
 	const char *update_callback = delegate->GetUpdateCallback();
 	if (update_callback)
 	{
-		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).getData(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).getData(), 0, false));
 	}
 	// Do general object property update control
 	C4PropList *base_proplist = this->base_proplist.getPropList();
 	C4Value q;
 	if (base_proplist && base_proplist->GetProperty(P_EditorPropertyChanged, &q))
 	{
-		::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).getData(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).getData(), 0, false));
 	}
 }
 

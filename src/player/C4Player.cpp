@@ -60,7 +60,7 @@ C4Player::C4Player() : C4PlayerInfoCore()
 	fFogOfWar = true;
 	LeagueEvaluated = false;
 	GameJoinTime = 0; // overwritten in Init
-	pstatControls = pstatActions = nullptr;
+	pstatControls.reset(); pstatActions.reset();
 	ControlCount = ActionCount = 0;
 	LastControlType = PCID_None;
 	LastControlID = 0;
@@ -1493,7 +1493,7 @@ void C4Player::Eliminate()
 		// If not, deactivate the client
 		if (!pPlr)
 			::Control.DoInput(CID_ClientUpdate,
-			                  new C4ControlClientUpdate(AtClient, CUT_Activate, false),
+			                  std::make_unique<C4ControlClientUpdate>(AtClient, CUT_Activate, false),
 			                  CDT_Sync);
 	}
 }
@@ -1605,15 +1605,15 @@ void C4Player::CreateGraphs()
 			dwGraphClr = pInfo->GetColor();
 		}
 		C4GUI::MakeColorReadableOnBlack(dwGraphClr); dwGraphClr &= 0xffffff;
-		pstatControls = new C4TableGraph(C4TableGraph::DefaultBlockLength * 20, Game.pNetworkStatistics->ControlCounter);
+		pstatControls = std::make_unique<C4TableGraph>(C4TableGraph::DefaultBlockLength * 20, Game.pNetworkStatistics->ControlCounter);
 		pstatControls->SetColorDw(dwGraphClr);
 		pstatControls->SetTitle(GetName());
-		pstatActions = new C4TableGraph(C4TableGraph::DefaultBlockLength * 20, Game.pNetworkStatistics->ControlCounter);
+		pstatActions = std::make_unique<C4TableGraph>(C4TableGraph::DefaultBlockLength * 20, Game.pNetworkStatistics->ControlCounter);
 		pstatActions->SetColorDw(dwGraphClr);
 		pstatActions->SetTitle(GetName());
 		// register into
-		Game.pNetworkStatistics->statControls.AddGraph(pstatControls);
-		Game.pNetworkStatistics->statActions.AddGraph(pstatActions);
+		Game.pNetworkStatistics->statControls.AddGraph(pstatControls.get());
+		Game.pNetworkStatistics->statActions.AddGraph(pstatActions.get());
 	}
 }
 
@@ -1622,15 +1622,13 @@ void C4Player::ClearGraphs()
 	// del all assigned graphs
 	if (pstatControls)
 	{
-		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statControls.RemoveGraph(pstatControls);
-		delete pstatControls;
-		pstatControls = nullptr;
+		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statControls.RemoveGraph(pstatControls.get());
+		pstatControls.reset();
 	}
 	if (pstatActions)
 	{
-		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statActions.RemoveGraph(pstatActions);
-		delete pstatActions;
-		pstatActions = nullptr;
+		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statActions.RemoveGraph(pstatActions.get());
+		pstatActions.reset();
 	}
 }
 

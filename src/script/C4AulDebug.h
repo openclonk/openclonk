@@ -49,7 +49,7 @@ private:
 	int iStepCallDepth;
 
 	// temporary stuff
-	std::list<StdStrBuf*> StackTrace;
+	std::list<StdStrBuf> StackTrace;
 
 	void ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos);
 	const char* RelativePath(StdStrBuf &path);

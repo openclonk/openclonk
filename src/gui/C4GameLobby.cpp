@@ -300,7 +300,7 @@ namespace C4GameLobby
 	void MainDlg::OnReadyCheck(C4GUI::Element *pCheckBox)
 	{
 		bool rIsOn = static_cast<C4GUI::CheckBox *>(pCheckBox)->GetChecked();
-		::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(::Game.Clients.getLocalID(), CUT_SetReady, rIsOn), CDT_Direct);
+		::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(::Game.Clients.getLocalID(), CUT_SetReady, rIsOn), CDT_Direct);
 	}
 
 	void MainDlg::SetCountdownState(CountdownState eToState, int32_t iTimer)

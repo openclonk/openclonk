@@ -92,7 +92,7 @@ void C4ChatInputDialog::OnChatCancel()
 		if (pPlr->MarkMessageBoardQueryAnswered(pTarget))
 		{
 			// there was an associated query - it must be removed on all clients synchronized via queue
-			::Control.DoInput(CID_MsgBoardReply, new C4ControlMsgBoardReply(nullptr, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+			::Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(nullptr, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		}
 	}
 }
@@ -132,7 +132,7 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 		}
 		// then do a script callback, incorporating the input into the answer
 		if (fUppercase) SCapitalize(szInputText);
-		::Control.DoInput(CID_MsgBoardReply, new C4ControlMsgBoardReply(szInputText, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+		::Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(szInputText, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		return C4GUI::Edit::IR_CloseDlg;
 	}
 	else
@@ -416,7 +416,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		C4Player *pPlr = Game.IsRunning ? ::Players.GetLocalByIndex(0) : nullptr;
 		// send
 		::Control.DoInput(CID_Message,
-		                  new C4ControlMessage(eMsgType, szMessage, pPlr ? pPlr->Number : -1, iToPlayer),
+		                  std::make_unique<C4ControlMessage>(eMsgType, szMessage, pPlr ? pPlr->Number : -1, iToPlayer),
 		                  CDT_Private);
 	}
 
@@ -591,7 +591,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		if (!Game.IsRunning) return false;
 		if (!Game.DebugMode) return false;
 
-		::Control.DoInput(CID_Script, new C4ControlScript(pCmdPar, C4ControlScript::SCOPE_Console), CDT_Decide);
+		::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(pCmdPar, C4ControlScript::SCOPE_Console), CDT_Decide);
 		return true;
 	}
 	// set runtime properties
@@ -607,7 +607,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 					return false;
 				}
 				::Control.DoInput(CID_Set,
-				                  new C4ControlSet(C4CVT_MaxPlayer, atoi(pCmdPar+10)),
+				                  std::make_unique<C4ControlSet>(C4CVT_MaxPlayer, atoi(pCmdPar+10)),
 				                  CDT_Decide);
 				return true;
 			}
@@ -714,7 +714,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (SEqual(szCmdName, "nodebug"))
 	{
 		if (!Game.IsRunning) return false;
-		::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_DisableDebug, 0), CDT_Decide);
+		::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_DisableDebug, 0), CDT_Decide);
 		return true;
 	}
 
@@ -731,16 +731,16 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			return false;
 		}
 		// what to do?
-		C4ControlClientUpdate *pCtrl = nullptr;
+		std::unique_ptr<C4ControlClientUpdate> pCtrl;
 		if (szCmdName[0] == 'a') // activate
-			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_Activate, true);
+			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, true);
 		else if (szCmdName[0] == 'd' && !Game.Parameters.isLeague()) // deactivate
-			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_Activate, false);
+			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false);
 		else if (szCmdName[0] == 'o' && !Game.Parameters.isLeague()) // observer
-			pCtrl = new C4ControlClientUpdate(pClient->getID(), CUT_SetObserver);
+			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_SetObserver);
 		// perform it
 		if (pCtrl)
-			::Control.DoInput(CID_ClientUpdate, pCtrl, CDT_Sync);
+			::Control.DoInput(CID_ClientUpdate, std::move(pCtrl), CDT_Sync);
 		else
 			Log(LoadResStr("IDS_LOG_COMMANDNOTALLOWEDINLEAGUE"));
 		return true;
@@ -818,7 +818,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			if (player) player_num = player->Number;
 
 			// send command to network
-			::Control.DoInput(CID_MsgBoardCmd, new C4ControlMsgBoardCmd(szCmdName, pCmdPar, player_num), CDT_Decide);
+			::Control.DoInput(CID_MsgBoardCmd, std::make_unique<C4ControlMsgBoardCmd>(szCmdName, pCmdPar, player_num), CDT_Decide);
 
 			// ok
 			return true;

@@ -1086,7 +1086,7 @@ void C4EditCursor::ApplyToolBrush()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Brush, ::Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material, pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Brush, ::Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material, pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
 }
 
 void C4EditCursor::ApplyToolLine()
@@ -1094,7 +1094,7 @@ void C4EditCursor::ApplyToolLine()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Line, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material,pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Line, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material,pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
 }
 
 void C4EditCursor::ApplyToolRect()
@@ -1102,7 +1102,7 @@ void C4EditCursor::ApplyToolRect()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Rect, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material, pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Rect, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material, pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
 }
 
 void C4EditCursor::ApplyToolFill()
@@ -1110,7 +1110,7 @@ void C4EditCursor::ApplyToolFill()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Fill, ::Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material, nullptr, nullptr, nullptr));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Fill, ::Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material, nullptr, nullptr, nullptr));
 }
 
 void C4EditCursor::AppendMenuItem(int num, const StdStrBuf & label)
@@ -1374,10 +1374,10 @@ void C4EditCursor::ApplyToolPicker()
 void C4EditCursor::EMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Real ty, C4Object *pTargetObj, const C4EditCursorSelection *pObjs, const char *szScript, bool drag_finished)
 {
 	// construct object list
-	int32_t iObjCnt = 0; int32_t *pObjIDs = nullptr;
+	int32_t iObjCnt = 0; std::unique_ptr<int32_t[]> pObjIDs;
 	if (pObjs && (iObjCnt = pObjs->ObjectCount()))
 	{
-		pObjIDs = new int32_t [iObjCnt];
+		pObjIDs = std::make_unique<int32_t[]>(iObjCnt);
 		// fill
 		int32_t i = 0;
 		for (const C4Value &vobj : *pObjs)
@@ -1392,13 +1392,13 @@ void C4EditCursor::EMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Re
 	}
 
 	// execute control
-	EMControl(CID_EMMoveObj, new C4ControlEMMoveObject(eAction, tx, ty, pTargetObj, iObjCnt, pObjIDs, szScript, drag_finished));
+	EMControl(CID_EMMoveObj, std::make_unique<C4ControlEMMoveObject>(eAction, tx, ty, pTargetObj, iObjCnt, std::move(pObjIDs), szScript, drag_finished));
 
 }
 
-void C4EditCursor::EMControl(C4PacketType eCtrlType, C4ControlPacket *pCtrl)
+void C4EditCursor::EMControl(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pCtrl)
 {
-	::Control.DoInput(eCtrlType, pCtrl, CDT_Decide);
+	::Control.DoInput(eCtrlType, std::move(pCtrl), CDT_Decide);
 }
 
 

@@ -477,7 +477,7 @@ bool C4GameSaveSavegame::OnSaving()
 	// but doing so would be too late when the queue is executed!
 	// TODO: remove it? (-> PeterW ;))
 	if (::Network.isEnabled())
-		Game.Input.Add(CID_Synchronize, new C4ControlSynchronize(true));
+		Game.Input.Add(CID_Synchronize, std::make_unique<C4ControlSynchronize>(true));
 	else
 		::Players.SynchronizeLocalFiles();
 	// OK; save now

@@ -740,7 +740,7 @@ void C4MouseControl::LeftUpDragNone()
 	case C4MC_Cursor_Select:
 		// Object selection to control queue
 		if (!IsPassive() && Selection.GetObject() == DownTarget)
-			Game.Input.Add(CID_PlrSelect, new C4ControlPlayerSelect(Player,Selection,false));
+			Game.Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,false));
 		break;
 	default:
 		// done in script
@@ -782,7 +782,7 @@ void C4MouseControl::RightUpDragNone()
 
 	// Alternative object selection
 	if (Cursor==C4MC_Cursor_Select && !IsPassive() && Selection.GetObject() == DownTarget)
-		{ Game.Input.Add(CID_PlrSelect, new C4ControlPlayerSelect(Player,Selection,true)); }
+		{ Game.Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,true)); }
 
 	// TODO: Evaluate right click
 

@@ -65,10 +65,10 @@ void C4ConsoleClientAction::Execute()
 	switch (op)
 	{
 	case C4ConsoleGUI::CO_Deactivate:
-		::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(client_id, CUT_Activate, false), CDT_Sync);
+		::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, false), CDT_Sync);
 		break;
 	case C4ConsoleGUI::CO_Activate:
-		::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(client_id, CUT_Activate, true), CDT_Sync);
+		::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, true), CDT_Sync);
 		break;
 	case C4ConsoleGUI::CO_Kick:
 		::Game.Clients.CtrlRemove(Game.Clients.getClientByID(client_id), LoadResStr("IDS_MSG_KICKBYMENU"));
@@ -375,7 +375,7 @@ void C4ConsoleQtMainWindow::FileQuit() { ::Console.FileQuit(); }
 
 void C4ConsoleQtMainWindow::FileReInitScenario()
 {
-	::Control.DoInput(CID_ReInitScenario, new C4ControlReInitScenario(), CDT_Decide);
+	::Control.DoInput(CID_ReInitScenario, std::make_unique<C4ControlReInitScenario>(), CDT_Decide);
 }
 
 // Player menu
@@ -1278,7 +1278,7 @@ void C4ConsoleGUIState::UpdateActionObject(C4Object *new_action_object)
 				C4Player *local_player = ::Players.GetLocalByIndex(0);
 				int32_t local_player_number = local_player ? local_player->Number : NO_OWNER;
 				script_command_cpy.Replace("%player%", FormatString("%d", (int)local_player_number).getData());
-				::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script_command_cpy.getData(), object_number, false, select_returned_object));
+				::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script_command_cpy.getData(), object_number, false, select_returned_object));
 			});
 		}
 		ui.objectActionPanel->addWidget(btn, row, column);

@@ -216,7 +216,7 @@ void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, C4ControlPacket *pCtr
 			else
 			{
 				// Safe back otherwise
-				SyncControl.Add(eCtrlType, pCtrl);
+				SyncControl.Add(eCtrlType, std::unique_ptr<C4ControlPacket>(pCtrl));
 				// And sync
 				::Network.Sync();
 			}
@@ -593,7 +593,7 @@ void C4GameControlNetwork::HandleControlPkt(C4PacketType eCtrlType, C4ControlPac
 	else
 	{
 		// Safe back otherwise
-		SyncControl.Add(eCtrlType, pCtrl);
+		SyncControl.Add(eCtrlType, std::unique_ptr<C4ControlPacket>(pCtrl));
 	}
 
 }

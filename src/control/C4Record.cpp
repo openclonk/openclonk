@@ -857,7 +857,7 @@ bool C4Playback::ExecuteControl(C4Control *pCtrl, int iFrame)
 		case RCT_CtrlPkt:
 		{
 			C4IDPacket Packet(*currChunk->pPkt);
-			pCtrl->Add(Packet.getPktType(), static_cast<C4ControlPacket *>(Packet.getPkt()));
+			pCtrl->Add(Packet.getPktType(), std::unique_ptr<C4ControlPacket>(static_cast<C4ControlPacket *>(Packet.getPkt())));
 			Packet.Default();
 			break;
 		}

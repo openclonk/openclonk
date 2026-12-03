@@ -691,7 +691,7 @@ void C4Network2::Execute()
 			C4ControlVote *pVote = static_cast<C4ControlVote *>(Votes.firstPkt()->getPkt());
 			::Control.DoInput(
 			  CID_VoteEnd,
-			  new C4ControlVoteEnd(pVote->getType(), false, pVote->getData()),
+			  std::make_unique<C4ControlVoteEnd>(pVote->getType(), false, pVote->getData()),
 			  CDT_Sync);
 			iVoteStartTime = time(nullptr);
 		}
@@ -1364,7 +1364,7 @@ bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStr
 		CCore.SetName(szNewName.getData());
 	}
 	// join client
-	::Control.DoInput(CID_ClientJoin, new C4ControlClientJoin(CCore), CDT_Direct);
+	::Control.DoInput(CID_ClientJoin, std::make_unique<C4ControlClientJoin>(CCore), CDT_Direct);
 	// get client, set status
 	C4Network2Client *pClient = Clients.GetClient(CCore);
 	if (pClient) pClient->SetStatus(NCS_Joining);
@@ -1505,7 +1505,7 @@ void C4Network2::HandleActivateReq(int32_t iTick, C4Network2Client *pByClient)
 	}
 	// activate him
 	::Control.DoInput(CID_ClientUpdate,
-	                  new C4ControlClientUpdate(pByClient->getID(), CUT_Activate, true),
+	                  std::make_unique<C4ControlClientUpdate>(pByClient->getID(), CUT_Activate, true),
 	                  CDT_Sync);
 }
 
@@ -1651,7 +1651,7 @@ void C4Network2::SendJoinData(C4Network2Client *pClient)
 	{
 		fDynamicNeeded = true;
 		// add synchronization control (will callback, see C4Game::Synchronize)
-		::Control.DoInput(CID_Synchronize, new C4ControlSynchronize(false, true), CDT_Sync);
+		::Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Sync);
 		return;
 	}
 	// save his client ID
@@ -1949,7 +1949,7 @@ void C4Network2::RequestActivate()
 	{
 		// activate him
 		::Control.DoInput(CID_ClientUpdate,
-		                  new C4ControlClientUpdate(C4ClientIDHost, CUT_Activate, true),
+		                  std::make_unique<C4ControlClientUpdate>(C4ClientIDHost, CUT_Activate, true),
 		                  CDT_Sync);
 		return;
 	}
@@ -1978,7 +1978,7 @@ void C4Network2::DeactivateInactiveClients()
 	for (C4Network2Client *pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 		if (!pClient->isLocal() && pClient->isActivated())
 			if (pClient->getLastActivity() + C4NetDeactivationDelay < Game.FrameCounter)
-				::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(pClient->getID(), CUT_Activate, false), CDT_Sync);
+				::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false), CDT_Sync);
 }
 
 void C4Network2::UpdateChaseTarget()
@@ -2677,7 +2677,7 @@ void C4Network2::Vote(C4ControlVoteType eType, bool fApprove, int32_t iData)
 		fPausedForVote = true;
 	}
 	// send vote control
-	::Control.DoInput(CID_Vote, new C4ControlVote(eType, fApprove, iData), CDT_Direct);
+	::Control.DoInput(CID_Vote, std::make_unique<C4ControlVote>(eType, fApprove, iData), CDT_Direct);
 }
 
 void C4Network2::AddVote(const C4ControlVote &Vote)
@@ -2686,7 +2686,7 @@ void C4Network2::AddVote(const C4ControlVote &Vote)
 	if (!Votes.firstPkt())
 		iVoteStartTime = time(nullptr);
 	// Save vote back
-	Votes.Add(CID_Vote, new C4ControlVote(Vote));
+	Votes.Add(CID_Vote, std::make_unique<C4ControlVote>(Vote));
 	// Set pause mode if this is the host
 	if (isHost() && isRunning())
 	{

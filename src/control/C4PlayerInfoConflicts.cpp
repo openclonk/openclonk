@@ -66,7 +66,7 @@ class C4PlayerInfoListAttributeConflictResolver
 private:
 	// info packets that need to be checked yet
 	// info packets sorted by check priority, i.e. last ones checked first
-	C4ClientPlayerInfos **ppCheckInfos;
+	std::unique_ptr<C4ClientPlayerInfos *[]> ppCheckInfos;
 	int32_t iCheckInfoCount;
 
 	// lists to be checked against
@@ -111,12 +111,12 @@ void C4PlayerInfoList::ResolvePlayerAttributeConflicts(C4ClientPlayerInfos *pSec
 
 // implementation of conflict resolver
 C4PlayerInfoListAttributeConflictResolver::C4PlayerInfoListAttributeConflictResolver(C4PlayerInfoList &rPriCheckList, const C4PlayerInfoList &rSecCheckList, C4ClientPlayerInfos *pSecPacket)
-		: ppCheckInfos(nullptr), iCheckInfoCount(0), rPriCheckList(rPriCheckList), rSecCheckList(rSecCheckList), pSecPacket(pSecPacket)
+		: iCheckInfoCount(0), rPriCheckList(rPriCheckList), rSecCheckList(rSecCheckList), pSecPacket(pSecPacket)
 {
 	// prepare check array
 	int32_t iMaxCheckCount = rPriCheckList.GetInfoCount() + !!pSecPacket;
 	if (!iMaxCheckCount) return;
-	ppCheckInfos = new C4ClientPlayerInfos *[iMaxCheckCount];
+	ppCheckInfos = std::make_unique<C4ClientPlayerInfos *[]>(iMaxCheckCount);
 	// resolve all primary packets in reverse order, so late clients have lower priority
 	for (int32_t i=0; i<rPriCheckList.GetInfoCount(); ++i)
 	{
@@ -133,10 +133,7 @@ C4PlayerInfoListAttributeConflictResolver::C4PlayerInfoListAttributeConflictReso
 	if (pSecPacket) ppCheckInfos[iCheckInfoCount++] = pSecPacket;
 }
 
-C4PlayerInfoListAttributeConflictResolver::~C4PlayerInfoListAttributeConflictResolver()
-{
-	delete [] ppCheckInfos;
-}
+C4PlayerInfoListAttributeConflictResolver::~C4PlayerInfoListAttributeConflictResolver() = default;
 
 void C4PlayerInfoListAttributeConflictResolver::ReaddInfoForCheck(C4ClientPlayerInfos *pCheckAdd)
 {

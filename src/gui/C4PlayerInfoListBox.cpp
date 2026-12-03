@@ -945,7 +945,7 @@ void C4PlayerInfoListBox::ClientListItem::OnCtxActivate(C4GUI::Element *pListIte
 	C4Client *pClient = GetClient();
 	if (!::Network.isEnabled() || !::Network.isHost() || !pClient) return;
 	// add control
-	::Control.DoInput(CID_ClientUpdate, new C4ControlClientUpdate(idClient, CUT_Activate, !pClient->isActivated()), CDT_Sync);
+	::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(idClient, CUT_Activate, !pClient->isActivated()), CDT_Sync);
 }
 
 void C4PlayerInfoListBox::ClientListItem::OnCtxInfo(C4GUI::Element *pListItem)
@@ -1183,9 +1183,9 @@ void C4PlayerInfoListBox::ScriptPlayersListItem::OnBtnAddPlr(C4GUI::Control *btn
 	if (!fCanJoinScriptPlayers) return;
 	if (!::Control.isCtrlHost()) return;
 	// request a script player join
-	C4PlayerInfo *pScriptPlrInfo = new C4PlayerInfo();
+	auto pScriptPlrInfo = std::make_unique<C4PlayerInfo>();
 	pScriptPlrInfo->SetAsScriptPlayer(Game.Teams.GetScriptPlayerName().getData(), GenerateRandomPlayerColor(iCurrScriptPlrCount), 0, C4ID::None);
-	C4ClientPlayerInfos JoinPkt(nullptr, true, pScriptPlrInfo);
+	C4ClientPlayerInfos JoinPkt(nullptr, true, std::move(pScriptPlrInfo));
 	// add to queue!
 	Game.PlayerInfos.DoPlayerInfoUpdate(&JoinPkt);
 }

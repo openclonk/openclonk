@@ -148,7 +148,7 @@ public:
 	void SetCreatorDef(C4Def *new_def) { creator_def = new_def; creator_overlay.reset(nullptr); }
 	C4Def *GetCreatorDef() { return creator_def; }
 
-	void EMControl(enum C4PacketType eCtrlType, class C4ControlPacket *pCtrl);
+	void EMControl(enum C4PacketType eCtrlType, std::unique_ptr<class C4ControlPacket> pCtrl);
 	void InvalidateSelection() { selection_invalid = true; }
 	void ValidateSelection() { selection_invalid = false; }
 	bool IsSelectionInvalidated() const { return selection_invalid; }

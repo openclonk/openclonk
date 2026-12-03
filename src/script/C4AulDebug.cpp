@@ -35,8 +35,6 @@ C4AulDebug::C4AulDebug()
 
 C4AulDebug::~C4AulDebug()
 {
-	for (auto & it : StackTrace)
-		delete it;
 	if (pDebug == this) pDebug = nullptr;
 }
 
@@ -215,7 +213,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
 	else if (SEqualNoCase(szCmd, "BYE") || SEqualNoCase(szCmd, "QUIT"))
 		C4NetIOTCP::Close(PeerAddr);
 	else if (SEqualNoCase(szCmd, "SAY"))
-		::Control.DoInput(CID_Message, new C4ControlMessage(C4CMT_Normal, szData), CDT_Direct);
+		::Control.DoInput(CID_Message, std::make_unique<C4ControlMessage>(C4CMT_Normal, szData), CDT_Direct);
 	else if (SEqualNoCase(szCmd, "CMD"))
 		::MessageInput.ProcessCommand(szData);
 	else if (SEqualNoCase(szCmd, "STP") || SEqualNoCase(szCmd, "S"))
@@ -232,7 +230,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
 		int32_t objectNum = C4ControlScript::SCOPE_Global;
 		if (context && context->Obj && context->Obj->GetObject())
 			objectNum = context->Obj->GetObject()->Number;
-		::Control.DoInput(CID_Script, new C4ControlScript(szData, objectNum, true), CDT_Decide);
+		::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szData, objectNum, true), CDT_Decide);
 	}
 	else if (SEqualNoCase(szCmd, "PSE"))
 		if (Game.IsPaused())
@@ -311,10 +309,10 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const StdStrBuf &Line)
 	}
 	else if (SEqualNoCase(szCmd, "SST"))
 	{
-		std::list<StdStrBuf*>::iterator it = StackTrace.begin();
+		std::list<StdStrBuf>::iterator it = StackTrace.begin();
 		for (it++; it != StackTrace.end(); it++)
 		{
-			SendLine("AT", (*it)->getData());
+			SendLine("AT", it->getData());
 		}
 		SendLine("EST");
 	}
@@ -421,7 +419,7 @@ void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
 
 	// Position
 	ObtainStackTrace(pCtx, pCPos);
-	SendLine("POS", StackTrace.front()->getData());
+	SendLine("POS", StackTrace.front().getData());
 
 	// Suspend until we get some command
 	while (fConnected && eState == DS_Stop)
@@ -454,8 +452,6 @@ const char* C4AulDebug::RelativePath(StdStrBuf &path)
 
 void C4AulDebug::ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos)
 {
-	for (auto & it : StackTrace)
-		delete it;
 	StackTrace.clear();
 	for (int ctxNum = pExec->GetContextDepth()-1; ctxNum >= 0; ctxNum--)
 	{
@@ -463,8 +459,7 @@ void C4AulDebug::ObtainStackTrace(C4AulScriptContext* pCtx, C4AulBCC* pCPos)
 		C4AulBCC* _cpos = c == pCtx ? pCPos : c->CPos;
 		if (_cpos)
 		{
-			StdStrBuf* format = new StdStrBuf(FormatCodePos(c, _cpos));
-			StackTrace.push_back(format);
+			StackTrace.push_back(FormatCodePos(c, _cpos));
 		}
 	}
 }

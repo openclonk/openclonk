@@ -228,7 +228,7 @@ private:
 	uint32_t dwFlags{0}; // bit mask of the above flags
 
 public:
-	C4ClientPlayerInfos(const char *szJoinFilenames=nullptr, bool fAdd=false, C4PlayerInfo *pAddInfo=nullptr); // ctor; sets local data (or makes an add-player-packet if filename is given) if par is true
+	C4ClientPlayerInfos(const char *szJoinFilenames=nullptr, bool fAdd=false, std::unique_ptr<C4PlayerInfo> pAddInfo=nullptr); // ctor; sets local data (or makes an add-player-packet if filename is given) if par is true
 	C4ClientPlayerInfos(const C4ClientPlayerInfos &rCopy); // copy ctor
 	~C4ClientPlayerInfos() { Clear(); }                   // dtor
 
@@ -236,7 +236,7 @@ public:
 
 	void Clear();                                     // del all players
 	void GrabMergeFrom(C4ClientPlayerInfos &rFrom);   // merge existing player info packed into this one - empties pFrom!
-	void AddInfo(C4PlayerInfo *pAddInfo);             // add info to list
+	void AddInfo(std::unique_ptr<C4PlayerInfo> pAddInfo); // add info to list
 	void RemoveIndexedInfo(int32_t iAtIndex);             // remove info from list (delete it)
 	void RemoveInfo(int32_t idPlr);                       // remove info from list (delete it)
 
@@ -344,7 +344,7 @@ public:
 	// this takes over the pNewClientInfo ptr, and may invalidate (delete) it!
 	// the pointer to the info structure as it is valid in the list is returned
 	// when infos are added, unset IDs will automatically be assigned (should happen for host only!)
-	C4ClientPlayerInfos *AddInfo(C4ClientPlayerInfos *pNewClientInfo);
+	C4ClientPlayerInfos *AddInfo(std::unique_ptr<C4ClientPlayerInfos> pNewClientInfo);
 
 	// resolve any color conflicts in self AND given (optional) packet. Sets Updated-flags.
 	void ResolvePlayerAttributeConflicts(C4ClientPlayerInfos *pSecPacket);

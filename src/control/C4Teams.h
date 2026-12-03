@@ -32,7 +32,7 @@ class C4Team
 private:
 	// std::vector...
 	// containing player info IDs
-	int32_t *piPlayers{nullptr};
+	std::unique_ptr<int32_t[]> piPlayers;
 	int32_t iPlayerCount{0};
 	int32_t iPlayerCapacity{0};
 

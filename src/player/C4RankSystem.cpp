@@ -73,18 +73,18 @@ int C4RankSystem::Init(const char *szRegister,
 	Clear();
 	if (!szDefRanks) return 0;
 	// make a copy
-	szRankNames = new char[strlen(szDefRanks) + 1];
-	strcpy (szRankNames, szDefRanks);
+	szRankNames = std::make_unique<char[]>(strlen(szDefRanks) + 1);
+	strcpy (szRankNames.get(), szDefRanks);
 	// split into substrings by replacing the | with zeros
-	for (char * p = szRankNames; *p; ++p) if (*p == '|')
+	for (char * p = szRankNames.get(); *p; ++p) if (*p == '|')
 		{
 			*p = 0;
 			++iRankNum;
 		}
 	++ iRankNum; // The last rank is already terminated by zero
 	// build a list of substrings
-	pszRankNames = new char *[iRankNum];
-	char * p = szRankNames;
+	pszRankNames = std::make_unique<char *[]>(iRankNum);
+	char * p = szRankNames.get();
 	for (int i = 0; i < iRankNum; ++i)
 	{
 		pszRankNames[i] = p;
@@ -104,15 +104,15 @@ bool C4RankSystem::Load(C4Group &hGroup, const char *szFilenames, int DefRankBas
 	if (!C4Language::LoadComponentHost(&Ranks, hGroup, szFilenames, szLanguage)) return false;
 	size_t iSize = Ranks.GetDataSize();
 	if (!iSize) return false;
-	szRankNames=new char[iSize+1];
-	memcpy(szRankNames, Ranks.GetData(), iSize * sizeof(char));
+	szRankNames = std::make_unique<char[]>(iSize+1);
+	memcpy(szRankNames.get(), Ranks.GetData(), iSize * sizeof(char));
 	szRankNames[iSize]=0;
 	// replace line breaks by zero-chars
 	unsigned int i=0;
 	for (; i<iSize; ++i)
 		if (szRankNames[i] == 0x0A || szRankNames[i] == 0x0D) szRankNames[i]=0;
 	// count names
-	char *pRank0=szRankNames, *pPos=szRankNames;
+	char *pRank0=szRankNames.get(), *pPos=szRankNames.get();
 	for (i=0; i<iSize; ++i,++pPos)
 		if (!*pPos)
 		{
@@ -137,13 +137,13 @@ bool C4RankSystem::Load(C4Group &hGroup, const char *szFilenames, int DefRankBas
 	// set default rank base
 	RankBase=DefRankBase;
 	// alloc lists
-	pszRankNames = new char *[iRankNum];
-	if (iRankExtNum) pszRankExtensions = new char *[iRankExtNum];
+	pszRankNames = std::make_unique<char *[]>(iRankNum);
+	if (iRankExtNum) pszRankExtensions = std::make_unique<char *[]>(iRankExtNum);
 	// fill list with names
 	// count names
-	pRank0=szRankNames; pPos=szRankNames;
-	char **pszCurrRank=pszRankNames;
-	char **pszCurrRankExt=pszRankExtensions;
+	pRank0=szRankNames.get(); pPos=szRankNames.get();
+	char **pszCurrRank=pszRankNames.get();
+	char **pszCurrRankExt=pszRankExtensions.get();
 	for (i=0; i<iSize; ++i,++pPos)
 		if (!*pPos)
 		{
@@ -260,9 +260,9 @@ bool C4RankSystem::Check(int iRank, const char  *szDefRankName)
 void C4RankSystem::Clear()
 {
 	// clear any loaded rank names
-	if (pszRankNames) { delete [] pszRankNames; pszRankNames=nullptr; }
-	if (pszRankExtensions) { delete [] pszRankExtensions; pszRankExtensions = nullptr; }
-	if (szRankNames) { delete [] szRankNames; szRankNames=nullptr; }
+	pszRankNames.reset();
+	pszRankExtensions.reset();
+	szRankNames.reset();
 	// reset number of ranks
 	iRankNum=0;
 	iRankExtNum=0;

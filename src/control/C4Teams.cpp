@@ -28,7 +28,7 @@
 // C4Team
 
 C4Team::C4Team(const C4Team &rCopy)
-		: piPlayers(new int32_t[rCopy.GetPlayerCount()]),
+		: piPlayers(std::make_unique<int32_t[]>(rCopy.GetPlayerCount())),
 		iPlayerCount(rCopy.GetPlayerCount()),
 		iPlayerCapacity(rCopy.GetPlayerCount()),
 		iID(rCopy.GetID()), iPlrStartIndex(rCopy.iPlrStartIndex), dwClr(rCopy.dwClr),
@@ -43,7 +43,7 @@ C4Team::C4Team(const C4Team &rCopy)
 
 void C4Team::Clear()
 {
-	delete [] piPlayers; piPlayers = nullptr;
+	piPlayers.reset();
 	iPlayerCount = iPlayerCapacity = iMaxPlayer = 0;
 	iID = 0; *Name=0;
 	sIconSpec.Clear();
@@ -57,9 +57,9 @@ void C4Team::AddPlayer(C4PlayerInfo &rInfo, bool fAdjustPlayer)
 	// add player; grow vector if necessary
 	if (iPlayerCount >= iPlayerCapacity)
 	{
-		int32_t *piNewPlayers = new int32_t[iPlayerCapacity = (iPlayerCount+4)&~3];
-		if (iPlayerCount) memcpy(piNewPlayers, piPlayers, iPlayerCount*sizeof(int32_t));
-		delete [] piPlayers; piPlayers = piNewPlayers;
+		auto piNewPlayers = std::make_unique<int32_t[]>(iPlayerCapacity = (iPlayerCount+4)&~3);
+		if (iPlayerCount) memcpy(piNewPlayers.get(), piPlayers.get(), iPlayerCount*sizeof(int32_t));
+		piPlayers = std::move(piNewPlayers);
 	}
 	// store new player
 	piPlayers[iPlayerCount++] = rInfo.GetID();
@@ -104,7 +104,7 @@ void C4Team::RemovePlayerByID(int32_t iID)
 
 bool C4Team::IsPlayerIDInTeam(int32_t iID)
 {
-	int32_t i=iPlayerCount, *piPlr = piPlayers;
+	int32_t i=iPlayerCount, *piPlr = piPlayers.get();
 	while (i--) if (*piPlr++ == iID) return true;
 	return false;
 }
@@ -112,7 +112,7 @@ bool C4Team::IsPlayerIDInTeam(int32_t iID)
 int32_t C4Team::GetFirstUnjoinedPlayerID() const
 {
 	// search for a player that does not have the join-flag set
-	int32_t i=iPlayerCount, idPlr, *piPlr = piPlayers;
+	int32_t i=iPlayerCount, idPlr, *piPlr = piPlayers.get();
 	C4PlayerInfo *pInfo;
 	while (i--)
 		if ((pInfo = Game.PlayerInfos.GetPlayerInfoByID(idPlr = *piPlr++)))
@@ -129,8 +129,8 @@ void C4Team::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(mkStringAdaptMA(Name), "Name",          ""));
 	pComp->Value(mkNamingAdapt(iPlrStartIndex,       "PlrStartIndex",  0));
 	pComp->Value(mkNamingAdapt(iPlayerCount,         "PlayerCount", 0));
-	if (pComp->isDeserializer()) { delete [] piPlayers; piPlayers = new int32_t [iPlayerCapacity = iPlayerCount]; ZeroMem(piPlayers, sizeof(*piPlayers) * iPlayerCount); }
-	pComp->Value(mkNamingAdapt(mkArrayAdapt(piPlayers, iPlayerCount, -1), "Players"));
+	if (pComp->isDeserializer()) { piPlayers = std::make_unique<int32_t[]>(iPlayerCapacity = iPlayerCount); }
+	pComp->Value(mkNamingAdapt(mkArrayAdapt(piPlayers.get(), iPlayerCount, -1), "Players"));
 	pComp->Value(mkNamingAdapt(dwClr,                "Color",        0u));
 	pComp->Value(mkNamingAdapt(mkParAdapt(sIconSpec, StdCompiler::RCT_All),
 	                                                 "IconSpec",     StdCopyStrBuf()));
@@ -790,7 +790,7 @@ void C4TeamList::SendSetTeamDist(TeamDist eNewTeamDist)
 {
 	assert(::Control.isCtrlHost());
 	// set it for all clients
-	::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
+	::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
 }
 
 StdStrBuf C4TeamList::GetTeamDistString() const
@@ -832,7 +832,7 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 void C4TeamList::SendSetTeamColors(bool fEnabled)
 {
 	// set it for all clients
-	::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_TeamColors, fEnabled), CDT_Sync);
+	::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamColors, fEnabled), CDT_Sync);
 }
 
 void C4TeamList::SetTeamColors(bool fEnabled)

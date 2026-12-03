@@ -340,7 +340,7 @@ private:
 
 	// async values
 	C4PlayerControlAssignmentSet *pControlSet{nullptr}; // the control set used by this player - may be nullptr if the player cannot be controlled!
-	typedef std::list<C4KeyBinding *> KeyBindingList;
+	typedef std::list<std::unique_ptr<C4KeyBinding>> KeyBindingList;
 	KeyBindingList KeyBindings;     // keys registered into Game.KeyboardInput
 	C4PlayerControlRecentKeyList RecentKeys;           // keys pressed recently; for combinations
 	C4PlayerControlRecentKeyList DownKeys;         // keys currently held down
