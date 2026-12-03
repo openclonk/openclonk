@@ -48,13 +48,13 @@ void C4Network2Address::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkDefaultAdapt(addr, C4NetIO::addr_t()));
 }
 
-StdStrBuf C4Network2Address::toString() const
+std::string C4Network2Address::toString() const
 {
 	switch (eProtocol)
 	{
-	case P_UDP: return FormatString("UDP:%s", addr.ToString().getData());
-	case P_TCP: return FormatString("TCP:%s", addr.ToString().getData());
-	default:  return StdStrBuf("INVALID");
+	case P_UDP: return FormatString("UDP:%s", addr.ToString().c_str());
+	case P_TCP: return FormatString("TCP:%s", addr.ToString().c_str());
+	default:  return "INVALID";
 	}
 }
 

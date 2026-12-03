@@ -404,26 +404,26 @@ void C4NetIO::HostAddress::SetHost(uint32_t v4addr)
 		memset(&v4.sin_zero, 0, sizeof(v4.sin_zero));
 }
 
-void C4NetIO::HostAddress::SetHost(const StdStrBuf &addr, AddressFamily family)
+void C4NetIO::HostAddress::SetHost(const std::string &addr, AddressFamily family)
 {
 	addrinfo hints = addrinfo();
 	hints.ai_family = family;
 	addrinfo *addresses = nullptr;
-	if (getaddrinfo(addr.getData(), nullptr, &hints, &addresses) != 0)
+	if (getaddrinfo(addr.c_str(), nullptr, &hints, &addresses) != 0)
 		// GAI failed
 		return;
 	SetHost(addresses->ai_addr);
 	freeaddrinfo(addresses);
 }
 
-void C4NetIO::EndpointAddress::SetAddress(const StdStrBuf &addr, AddressFamily family)
+void C4NetIO::EndpointAddress::SetAddress(std::string_view addr, AddressFamily family)
 {
 	Clear();
 
-	if (addr.isNull()) return;
+	if (addr.empty()) return;
 
-	const char *begin = addr.getData();
-	const char *end = begin + addr.getLength();
+	const char *begin = addr.data();
+	const char *end = begin + addr.size();
 
 	const char *ab = begin;
 	const char *ae = end;
@@ -585,7 +585,7 @@ bool C4NetIO::EndpointAddress::operator ==(const addr_t &rhs) const
 	return false;
 }
 
-StdStrBuf C4NetIO::HostAddress::ToString(int flags) const
+std::string C4NetIO::HostAddress::ToString(int flags) const
 {
 	if (gen.sa_family == AF_INET6 && v6.sin6_scope_id != 0 && (flags & TSF_SkipZoneId))
 	{
@@ -596,33 +596,33 @@ StdStrBuf C4NetIO::HostAddress::ToString(int flags) const
 
 	char buf[INET6_ADDRSTRLEN];
 	if (getnameinfo(&gen, GetAddrLen(), buf, sizeof(buf), nullptr, 0, NI_NUMERICHOST) != 0)
-		return StdStrBuf();
+		return std::string();
 
-	return StdStrBuf(buf, true);
+	return buf;
 }
 
-StdStrBuf C4NetIO::EndpointAddress::ToString(int flags) const
+std::string C4NetIO::EndpointAddress::ToString(int flags) const
 {
 	if (flags & TSF_SkipPort)
 		return HostAddress::ToString(flags);
 
 	switch (GetFamily())
 	{
-	case IPv4: return FormatString("%s:%d", HostAddress::ToString(flags).getData(), GetPort());
-	case IPv6: return FormatString("[%s]:%d", HostAddress::ToString(flags).getData(), GetPort());
+	case IPv4: return FormatString("%s:%d", HostAddress::ToString(flags).c_str(), GetPort());
+	case IPv6: return FormatString("[%s]:%d", HostAddress::ToString(flags).c_str(), GetPort());
 	default: assert(!"Shouldn't reach this");
 	}
-	return StdStrBuf();
+	return std::string();
 }
 
 void C4NetIO::EndpointAddress::CompileFunc(StdCompiler *comp)
 {
 	if (!comp->isDeserializer())
 	{
-		StdStrBuf val(ToString(TSF_SkipZoneId));
+		std::string val(ToString(TSF_SkipZoneId));
 		comp->Value(val);
 	} else {
-		StdStrBuf val;
+		std::string val;
 		comp->Value(val);
 		SetAddress(val);
 	}
@@ -756,9 +756,9 @@ void C4NetIO::SetError(const char *strnError, bool fSockErr)
 {
 	fSockErr &= HaveSocketError();
 	if (fSockErr)
-		Error.Format("%s (%s)", strnError, GetSocketErrorMsg());
+		Error = FormatString("%s (%s)", strnError, GetSocketErrorMsg());
 	else
-		Error.Copy(strnError);
+		Error = strnError ? strnError : "";
 }
 
 // *** C4NetIOPacket
@@ -2441,7 +2441,7 @@ struct C4NetIOUDP::BinAddr
 		return result;
 	}
 
-	StdStrBuf ToString() const
+	std::string ToString() const
 	{
 		return static_cast<C4NetIO::addr_t>(*this).ToString();
 	}
@@ -3914,19 +3914,19 @@ void C4NetIOUDP::OpenDebugLog()
 {
 	for (int i = 0; i < 1000; i++)
 	{
-		StdStrBuf szFilePath = FormatString("NetIOUDP%d.log", i);
-		hDebugLog = open(szFilePath.getData(), O_CREAT | O_EXCL | O_TRUNC | _O_SEQUENTIAL | _O_TEXT | O_WRONLY, S_IREAD | S_IWRITE);
+		std::string szFilePath = FormatString("NetIOUDP%d.log", i);
+		hDebugLog = open(szFilePath.c_str(), O_CREAT | O_EXCL | O_TRUNC | _O_SEQUENTIAL | _O_TEXT | O_WRONLY, S_IREAD | S_IWRITE);
 		if (hDebugLog != -1) break;
 	}
 	// initial timestamp
 	if (hDebugLog != -1)
 	{
-		StdStrBuf O;
+		std::string O;
 		time_t tTime; time(&tTime);
 		struct tm *pLocalTime;
 		pLocalTime=localtime(&tTime);
 		if (pLocalTime)
-			O.Format("C4NetIOUDP debuglog starting at %d/%d/%d  %d:%2d:%2d - (Daylight %d)\n",
+			O = FormatString("C4NetIOUDP debuglog starting at %d/%d/%d  %d:%2d:%2d - (Daylight %d)\n",
 			        pLocalTime->tm_mon+1,
 			        pLocalTime->tm_mday,
 			        pLocalTime->tm_year+1900,
@@ -3934,8 +3934,8 @@ void C4NetIOUDP::OpenDebugLog()
 			        pLocalTime->tm_min,
 			        pLocalTime->tm_sec,
 			        pLocalTime->tm_isdst);
-		else O.Copy("C4NetIOUDP debuglog; time not available\n");
-		write(hDebugLog, O.getData(), O.getLength());
+		else O = "C4NetIOUDP debuglog; time not available\n";
+		write(hDebugLog, O.c_str(), O.size());
 	}
 }
 
@@ -3946,10 +3946,9 @@ void C4NetIOUDP::CloseDebugLog()
 
 void C4NetIOUDP::DebugLogPkt(bool fOut, const C4NetIOPacket &Pkt)
 {
-	StdStrBuf O;
-	O.Format("%s %s %s:", fOut ? "out" : "in ",
-	         C4TimeMilliseconds::Now().AsString().getData(),
-			 Pkt.getAddr().ToString().getData());
+	std::string O = FormatString("%s %s %s:", fOut ? "out" : "in ",
+	         std::string(C4TimeMilliseconds::Now().AsString()).c_str(),
+			 Pkt.getAddr().ToString().c_str());
 
 	// header?
 	if (Pkt.getSize() >= sizeof(PacketHdr))
@@ -3958,62 +3957,62 @@ void C4NetIOUDP::DebugLogPkt(bool fOut, const C4NetIOPacket &Pkt)
 
 		switch (Hdr.StatusByte & 0x07f)
 		{
-		case IPID_Ping:   O.Append(" PING"); break;
-		case IPID_Test:   O.Append(" TEST"); break;
-		case IPID_Conn:   O.Append(" CONN"); break;
-		case IPID_ConnOK: O.Append(" CONO"); break;
-		case IPID_Data:   O.Append(" DATA"); break;
-		case IPID_Check:  O.Append(" CHCK"); break;
-		case IPID_Close:  O.Append(" CLSE"); break;
-		default:          O.Append(" UNKN"); break;
+		case IPID_Ping:   O.append(" PING"); break;
+		case IPID_Test:   O.append(" TEST"); break;
+		case IPID_Conn:   O.append(" CONN"); break;
+		case IPID_ConnOK: O.append(" CONO"); break;
+		case IPID_Data:   O.append(" DATA"); break;
+		case IPID_Check:  O.append(" CHCK"); break;
+		case IPID_Close:  O.append(" CLSE"); break;
+		default:          O.append(" UNKN"); break;
 		}
-		O.AppendFormat(" %s %04d", (Hdr.StatusByte & 0x80) ? "MC" : "DU", Hdr.Nr);
+		O += FormatString(" %s %04d", (Hdr.StatusByte & 0x80) ? "MC" : "DU", Hdr.Nr);
 
 #define UPACK(type) \
     const type &P = *getBufPtr<type>(Pkt);
 
 		switch (Hdr.StatusByte)
 		{
-		case IPID_Test:   { UPACK(TestPacket); O.AppendFormat(" (%d)", P.TestNr); break; }
-		case IPID_Conn:   { UPACK(ConnPacket); O.AppendFormat(" (Ver %d, MC: %s)", P.ProtocolVer, P.MCAddr.ToString().getData()); break; }
+		case IPID_Test:   { UPACK(TestPacket); O += FormatString(" (%d)", P.TestNr); break; }
+		case IPID_Conn:   { UPACK(ConnPacket); O += FormatString(" (Ver %d, MC: %s)", P.ProtocolVer, P.MCAddr.ToString().c_str()); break; }
 		case IPID_ConnOK:
 		{
 			UPACK(ConnOKPacket);
 			switch (P.MCMode)
 			{
-			case ConnOKPacket::MCM_NoMC:  O.Append(" (NoMC)"); break;
-			case ConnOKPacket::MCM_MC:    O.Append(" (MC)"); break;
-			case ConnOKPacket::MCM_MCOK:  O.Append(" (MCOK)"); break;
-			default:                      O.Append(" (??""?)");
+			case ConnOKPacket::MCM_NoMC:  O.append(" (NoMC)"); break;
+			case ConnOKPacket::MCM_MC:    O.append(" (MC)"); break;
+			case ConnOKPacket::MCM_MCOK:  O.append(" (MCOK)"); break;
+			default:                      O.append(" (??""?)");
 			}
 			break;
 		}
 		case IPID_Data:
 		{
-			UPACK(DataPacketHdr); O.AppendFormat(" (f: %d s: %d)", P.FNr, P.Size);
+			UPACK(DataPacketHdr); O += FormatString(" (f: %d s: %d)", P.FNr, P.Size);
 			for (int iPos = sizeof(DataPacketHdr); iPos < std::min<int>(Pkt.getSize(), sizeof(DataPacketHdr) + 16); iPos++)
-				O.AppendFormat(" %02x", *getBufPtr<unsigned char>(Pkt, iPos));
+				O += FormatString(" %02x", *getBufPtr<unsigned char>(Pkt, iPos));
 			break;
 		}
 		case IPID_Check:
 		{
 			UPACK(CheckPacketHdr);
-			O.AppendFormat(" (ack: %d, mcack: %d, ask: %d mcask: %d, ", P.AckNr, P.MCAckNr, P.AskCount, P.MCAskCount);
+			O += FormatString(" (ack: %d, mcack: %d, ask: %d mcask: %d, ", P.AckNr, P.MCAckNr, P.AskCount, P.MCAskCount);
 			if (Pkt.getSize() < sizeof(CheckPacketHdr) + sizeof(unsigned int) * (P.AskCount + P.MCAskCount))
-				O.AppendFormat("too small)");
+				O += FormatString("too small)");
 			else
 			{
-				O.Append("[");
+				O.append("[");
 				for (unsigned int i = 0; i < P.AskCount + P.MCAskCount; i++)
-					O.AppendFormat("%s%d", i ? ", " : "", *getBufPtr<unsigned int>(Pkt, sizeof(CheckPacketHdr) + i * sizeof(unsigned int)));
-				O.Append("])");
+					O += FormatString("%s%d", i ? ", " : "", *getBufPtr<unsigned int>(Pkt, sizeof(CheckPacketHdr) + i * sizeof(unsigned int)));
+				O.append("])");
 			}
 			break;
 		}
 		}
 	}
-	O.AppendFormat(" (%d bytes)\n", Pkt.getSize());
-	write(hDebugLog, O.getData(), O.getLength());
+	O += FormatString(" (%d bytes)\n", Pkt.getSize());
+	write(hDebugLog, O.c_str(), O.size());
 }
 #endif
 

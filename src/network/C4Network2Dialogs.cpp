@@ -80,7 +80,7 @@ void C4Network2ClientDlg::UpdateText()
 				C4Network2Address addr = pNetClient->getAddr(i);
 				AddLineFmt("  %d: %s",
 				           i,                        // adress index
-				           addr.toString().getData());
+				           addr.toString().c_str());
 			}
 		}
 		else
@@ -94,12 +94,12 @@ void C4Network2ClientDlg::UpdateText()
 				AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNECTIONS"),
 				           pNetClient->getMsgConn() == pNetClient->getDataConn() ? "Msg/Data" : "Msg",
 				           ::Network.NetIO.getNetIOName(pNetClient->getMsgConn()->getNetClass()),
-						   pNetClient->getMsgConn()->getPeerAddr().ToString().getData(),
+						   pNetClient->getMsgConn()->getPeerAddr().ToString().c_str(),
 				           pNetClient->getMsgConn()->getPingTime());
 				if (pNetClient->getMsgConn() != pNetClient->getDataConn())
 					AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNDATA"),
 					           ::Network.NetIO.getNetIOName(pNetClient->getDataConn()->getNetClass()),
-					           pNetClient->getDataConn()->getPeerAddr().ToString().getData(),
+					           pNetClient->getDataConn()->getPeerAddr().ToString().c_str(),
 					           pNetClient->getDataConn()->getPingTime());
 			}
 			else
@@ -383,7 +383,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	pDesc->SetText(FormatString("%s: %s (%s l%d)",
 	                            szConnType,
 	                            ::Network.NetIO.getNetIOName(pConn->getNetClass()),
-	                            pConn->getPeerAddr().ToString().getData(),
+	                            pConn->getPeerAddr().ToString().c_str(),
 	                            pConn->getPacketLoss()).c_str());
 }
 

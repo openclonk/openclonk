@@ -405,7 +405,7 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 		sInfoText[1].Format(LoadResStr("IDS_NET_INFOPLRSGOALDESC"),
 			(int)iPlrCnt,
 			(int)pRef->Parameters.MaxPlayers,
-			pRef->getGameGoalString().getData(),
+			pRef->getGameGoalString().c_str(),
 			StdStrBuf(pRef->getGameStatus().getDescription(), true).getData());
 	}
 	if (pRef->getTime() > 0)
@@ -992,13 +992,11 @@ void C4StartupNetDlg::UpdateUpdateButton()
 
 	pUpdateClient.SetNotify(nullptr);
 
-	StdCopyStrBuf versionInfo;
-
-	pUpdateClient.GetVersion(&versionInfo);
-	pUpdateClient.GetUpdateURL(&UpdateURL);
+	std::optional<std::string> versionInfo = pUpdateClient.GetVersion();
+	if (std::optional<std::string> url = pUpdateClient.GetUpdateURL()) UpdateURL.Copy(url->c_str());
 
 #ifdef WITH_AUTOMATIC_UPDATE
-	btnUpdate->SetVisibility(C4UpdateDlg::IsValidUpdate(versionInfo.getData()));
+	btnUpdate->SetVisibility(C4UpdateDlg::IsValidUpdate(versionInfo ? versionInfo->c_str() : nullptr));
 #endif
 	fUpdateCheckPending = false;
 }

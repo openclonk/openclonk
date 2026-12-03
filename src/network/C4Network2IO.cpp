@@ -257,7 +257,7 @@ bool C4Network2IO::ConnectWithSocket(const C4NetIO::addr_t &addr, C4Network2IOPr
 	if (!pConn->Connect())
 	{
 		// show error
-		LogSilentF("Network: could not connect to %s using %s: %s", addr.ToString().getData(),
+		LogSilentF("Network: could not connect to %s using %s: %s", addr.ToString().c_str(),
 		     getNetIOName(pNetIO), pNetIO->GetError() ? pNetIO->GetError() : "");
 		pNetIO->ResetError();
 		// remove class
@@ -542,7 +542,7 @@ bool C4Network2IO::OnConn(const C4NetIO::addr_t &PeerAddr, const C4NetIO::addr_t
 	SendConnPackets();
 #if(C4NET2IO_DUMP_LEVEL > 0)
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: got %s connection from %s", getNetIOName(pNetIO), PeerAddr.ToString().getData());
+	Application.InteractiveThread.ThreadLogS("Network: got %s connection from %s", getNetIOName(pNetIO), PeerAddr.ToString().c_str());
 #endif
 	// do event (disabled - unused)
 	// pConn->AddRef(); PushNetEv(NE_Conn, pConn);
@@ -573,7 +573,7 @@ void C4Network2IO::OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const
 #if(C4NET2IO_DUMP_LEVEL > 0)
 	// log
 	Application.InteractiveThread.ThreadLogS("Network: %s connection to %s %s (%s)",
-	    getNetIOName(pNetIO), addr.ToString().getData(), pConn->isConnecting() ? "failed" : "closed" , szReason);
+	    getNetIOName(pNetIO), addr.ToString().c_str(), pConn->isConnecting() ? "failed" : "closed" , szReason);
 #endif
 	// already closed? ignore
 	if (!pConn->isClosed())
@@ -608,7 +608,7 @@ void C4Network2IO::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
 	C4Network2IOConnection *pConn = GetConnection(rPacket.getAddr(), pNetIO);
 	if (!pConn)
 	{
-	    Application.InteractiveThread.ThreadLog("Network: could not find connection for %s packet (status %02x) from %s!", getNetIOName(pNetIO), rPacket.getStatus(), rPacket.getAddr().ToString().getData());
+	    Application.InteractiveThread.ThreadLog("Network: could not find connection for %s packet (status %02x) from %s!", getNetIOName(pNetIO), rPacket.getStatus(), rPacket.getAddr().ToString().c_str());
 	    return;
 	}
 #if(C4NET2IO_DUMP_LEVEL > 2)
@@ -862,7 +862,7 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 		// StdStrBuf PacketDump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdaptrPacket);
 		StdStrBuf PacketHeader = FormatString("HandlePacket: %s by %s (%lu bytes, counter %d)",
 		                                      C4TimeMilliseconds::Now().AsString().getData(),
-		                                      pConn->getPeerAddr().ToString().getData(),
+		                                      pConn->getPeerAddr().ToString().c_str(),
 		                                      static_cast<unsigned long>(rPacket.getSize()), pConn->getInPacketCounter());
 		StdStrBuf Dump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(Pkt, PacketHeader.getData()));
 		// Put it directly. The standard functions behind StdBuf.Format seem to choke when you pass them too much data.
@@ -1195,7 +1195,7 @@ void C4Network2IO::CheckTimeout()
 		if (!pConn->isClosed() && !pConn->isAccepted())
 			if (difftime(time(nullptr), pConn->getTimestamp()) > C4NetAcceptTimeout)
 			{
-				Application.InteractiveThread.ThreadLogS("Network: connection accept timeout to %s", pConn->getPeerAddr().ToString().getData());
+				Application.InteractiveThread.ThreadLogS("Network: connection accept timeout to %s", pConn->getPeerAddr().ToString().c_str());
 				pConn->Close();
 			}
 		// ping timeout
@@ -1204,7 +1204,7 @@ void C4Network2IO::CheckTimeout()
 			    > C4NetPingTimeout)
 			{
 				Application.InteractiveThread.ThreadLogS("%d %d %d", (int)pConn->getLag(), (int)time(nullptr), (int)pConn->getTimestamp());
-				Application.InteractiveThread.ThreadLogS("Network: ping timeout to %s", pConn->getPeerAddr().ToString().getData());
+				Application.InteractiveThread.ThreadLogS("Network: ping timeout to %s", pConn->getPeerAddr().ToString().c_str());
 				pConn->Close();
 			}
 		// delayed connection removal

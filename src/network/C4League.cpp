@@ -55,19 +55,19 @@ void C4LeagueRequestHead::CompileFunc(StdCompiler *pComp)
 
 void C4LeagueRequestHead::SetAuth(const char *szAccount, const char *szPassword, bool fRememberLogin)
 {
-	Account = szAccount;
-	Password = szPassword;
+	Account = szAccount ? szAccount : "";
+	Password = szPassword ? szPassword : "";
 	this->fRememberLogin = fRememberLogin;
 }
 
 void C4LeagueRequestHead::SetNewAccount(const char *szNewAccount)
 {
-	NewAccount = szNewAccount;
+	NewAccount = szNewAccount ? szNewAccount : "";
 }
 
 void C4LeagueRequestHead::SetNewPassword(const char *szNewPassword)
 {
-	NewPassword = szNewPassword;
+	NewPassword = szNewPassword ? szNewPassword : "";
 }
 
 // *** C4LeagueReportDisconnectHead
@@ -92,7 +92,7 @@ void C4LeagueRequestHeadEnd::CompileFunc(StdCompiler *pComp)
 {
 	C4LeagueRequestHead::CompileFunc(pComp);
 	pComp->Value(mkNamingAdapt(mkParAdapt(RecordName, StdCompiler::RCT_All), "RecordName", ""));
-	if (RecordName.getLength())
+	if (!RecordName.empty())
 		pComp->Value(mkNamingAdapt(mkHexAdapt(RecordSHA, sizeof(RecordSHA)), "RecordSHA"));
 }
 
@@ -170,7 +170,7 @@ int32_t C4LeagueResponseHeadAuthCheck::getRankSymbol(const char *szLeague) const
 const char *C4LeagueResponseHeadAuthCheck::getProgressData(const char *szLeague) const
 {
 	// progress data is the same for all leagues
-	return ProgressData.getData();
+	return ProgressData.c_str();
 }
 
 void C4LeagueResponseHeadAuthCheck::CompileFunc(StdCompiler *pComp)
@@ -204,17 +204,14 @@ void C4LeagueFBIDList::Clear()
 	}
 }
 
-bool C4LeagueFBIDList::FindFBIDByAccount(const char *szAccount, StdStrBuf *pFBIDOut)
+std::optional<std::string> C4LeagueFBIDList::FindFBIDByAccount(const char *szAccount)
 {
 	assert(szAccount);
-	if (!szAccount) return false;
+	if (!szAccount) return std::nullopt;
 	for (FBIDItem *pItem = pFirst; pItem; pItem = pItem->pNext)
 		if (pItem->Account == szAccount)
-		{
-			if (pFBIDOut) pFBIDOut->Copy(pItem->FBID);
-			return true;
-		}
-	return false;
+			return pItem->FBID;
+	return std::nullopt;
 }
 
 void C4LeagueFBIDList::RemoveFBIDByAccount(const char *szAccount)
@@ -223,7 +220,7 @@ void C4LeagueFBIDList::RemoveFBIDByAccount(const char *szAccount)
 	while (pItem)
 	{
 		// Delete?
-		if (pItem->Account == szAccount)
+		if (szAccount && pItem->Account == szAccount)
 		{
 			(pPrev ? pPrev->pNext : pFirst) = pItem->pNext;
 			delete pItem;
@@ -242,8 +239,8 @@ void C4LeagueFBIDList::AddFBID(const char *szFBID, const char *szAccount)
 	RemoveFBIDByAccount(szAccount);
 	// add new entry
 	FBIDItem *pNewItem = new FBIDItem();
-	pNewItem->FBID.Copy(szFBID);
-	pNewItem->Account.Copy(szAccount);
+	pNewItem->FBID = szFBID ? szFBID : "";
+	pNewItem->Account = szAccount ? szAccount : "";
 	pNewItem->pNext = pFirst;
 	pFirst = pNewItem;
 }
@@ -278,8 +275,7 @@ public:
 					try
 					{
 						pComp->Value(mkNamingAdapt(mkDecompileAdapt(pInfo->GetID()), "ID"));
-						StdCopyStrBuf sFBID;
-						if (rFBIDList.FindFBIDByAccount(pInfo->getLeagueAccount(), &sFBID)) pComp->Value(mkNamingAdapt(mkParAdapt(sFBID, StdCompiler::RCT_IdtfAllowEmpty), "FBID"));
+						if (std::optional<std::string> sFBID = rFBIDList.FindFBIDByAccount(pInfo->getLeagueAccount())) pComp->Value(mkNamingAdapt(mkParAdapt(*sFBID, StdCompiler::RCT_IdtfAllowEmpty), "FBID"));
 					}
 					catch (StdCompiler::Exception *)
 					{
@@ -300,7 +296,7 @@ bool C4LeagueClient::Start(const C4Network2Reference &Ref)
 	// Create query
 	eCurrAction = C4LA_Start;
 	C4LeagueRequestHead Head(eCurrAction);
-	StdStrBuf QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(Ref), "Reference"),
@@ -309,7 +305,7 @@ bool C4LeagueClient::Start(const C4Network2Reference &Ref)
 	return Query(QueryText.getData(), false);
 }
 
-bool C4LeagueClient::GetStartReply(StdStrBuf *pMessage, StdStrBuf *pLeague, StdStrBuf *pStreamingAddr, int32_t *pSeed, int32_t *pMaxPlayers)
+bool C4LeagueClient::GetStartReply(std::string *pMessage, std::string *pLeague, std::string *pStreamingAddr, int32_t *pSeed, int32_t *pMaxPlayers)
 {
 	if (!isSuccess() || eCurrAction != C4LA_Start) return false;
 	// Parse response head
@@ -318,11 +314,11 @@ bool C4LeagueClient::GetStartReply(StdStrBuf *pMessage, StdStrBuf *pLeague, StdS
 		return false;
 	// Get message, league and seed
 	if (pMessage)
-		pMessage->Copy(Head.getMessage());
+		*pMessage = Head.getMessage();
 	if (pLeague)
-		pLeague->Copy(Head.getLeague());
+		*pLeague = Head.getLeague();
 	if (pStreamingAddr)
-		pStreamingAddr->Copy(Head.getStreamingAddr());
+		*pStreamingAddr = Head.getStreamingAddr();
 	if (pSeed && Head.haveSeed())
 		*pSeed = Head.getSeed();
 	if (pMaxPlayers)
@@ -334,7 +330,7 @@ bool C4LeagueClient::GetStartReply(StdStrBuf *pMessage, StdStrBuf *pLeague, StdS
 	if (!Head.getCSID() || !*Head.getCSID() || *Head.getCSID() == '\0')
 	{
 		if (pMessage)
-			pMessage->Copy(LoadResStr("IDS_LGA_INVALIDRESPONSE3"));
+			*pMessage = LoadResStr("IDS_LGA_INVALIDRESPONSE3");
 		return false;
 	}
 	// So save back CSID
@@ -344,11 +340,11 @@ bool C4LeagueClient::GetStartReply(StdStrBuf *pMessage, StdStrBuf *pLeague, StdS
 
 bool C4LeagueClient::Update(const C4Network2Reference &Ref)
 {
-	assert(CSID.getLength());
+	assert(!CSID.empty());
 	// Create query
 	eCurrAction = C4LA_Update;
-	C4LeagueRequestHead Head(eCurrAction, CSID.getData());
-	StdStrBuf QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	C4LeagueRequestHead Head(eCurrAction, CSID.c_str());
+	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(Ref), "Reference"),
@@ -357,14 +353,14 @@ bool C4LeagueClient::Update(const C4Network2Reference &Ref)
 	return Query(QueryText.getData(), false);
 }
 
-bool C4LeagueClient::GetUpdateReply(StdStrBuf *pMessage, C4ClientPlayerInfos *pPlayerLeagueInfos)
+bool C4LeagueClient::GetUpdateReply(std::string *pMessage, C4ClientPlayerInfos *pPlayerLeagueInfos)
 {
 	C4LeagueResponseHeadUpdate Reply;
 	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(Reply, "Response"), ResultString, "Update Reply"))
 		return false;
 	// Get message
 	if (pMessage)
-		pMessage->Copy(Reply.getMessage());
+		*pMessage = Reply.getMessage();
 	// get plr infos
 	if (pPlayerLeagueInfos)
 		*pPlayerLeagueInfos = Reply.GetPlrInfos();
@@ -374,11 +370,11 @@ bool C4LeagueClient::GetUpdateReply(StdStrBuf *pMessage, C4ClientPlayerInfos *pP
 
 bool C4LeagueClient::End(const C4Network2Reference &Ref, const char *szRecordName, const BYTE *pRecordSHA)
 {
-	assert(CSID.getLength());
+	assert(!CSID.empty());
 	// Create query
 	eCurrAction = C4LA_End;
-	C4LeagueRequestHeadEnd Head(eCurrAction, CSID.getData(), szRecordName, pRecordSHA);
-	StdStrBuf QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	C4LeagueRequestHeadEnd Head(eCurrAction, CSID.c_str(), szRecordName, pRecordSHA);
+	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(Ref), "Reference"),
@@ -387,7 +383,7 @@ bool C4LeagueClient::End(const C4Network2Reference &Ref, const char *szRecordNam
 	return Query(QueryText.getData(), false);
 }
 
-bool C4LeagueClient::GetEndReply(StdStrBuf *pMessage, C4RoundResultsPlayers *pRoundResults)
+bool C4LeagueClient::GetEndReply(std::string *pMessage, C4RoundResultsPlayers *pRoundResults)
 {
 	// Parse response head
 	C4LeagueResponseHead Head;
@@ -395,7 +391,7 @@ bool C4LeagueClient::GetEndReply(StdStrBuf *pMessage, C4RoundResultsPlayers *pRo
 		return false;
 	// Get message
 	if (pMessage)
-		pMessage->Copy(Head.getMessage());
+		*pMessage = Head.getMessage();
 	if (pRoundResults)
 		CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(mkNamingAdapt(*pRoundResults, "PlayerInfos"), "Response"), ResultString, "Round Results");
 	// Done
@@ -413,7 +409,7 @@ bool C4LeagueClient::Auth(const C4PlayerInfo &PlrInfo, const char *szAccount, co
 	if (szNewPassword)
 		Head.SetNewPassword(szNewPassword);
 	// Create query
-	StdStrBuf QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(PlrInfo), "PlrInfo"),
@@ -422,44 +418,44 @@ bool C4LeagueClient::Auth(const C4PlayerInfo &PlrInfo, const char *szAccount, co
 	return Query(QueryText.getData(), false);
 }
 
-bool C4LeagueClient::GetAuthReply(StdStrBuf *pMessage, StdStrBuf *pAUID, StdStrBuf *pAccount, bool *pRegister, StdStrBuf *pLoginToken)
+bool C4LeagueClient::GetAuthReply(std::string *pMessage, std::string *pAUID, std::string *pAccount, bool *pRegister, std::string *pLoginToken)
 {
 	C4LeagueResponseHead Head;
 	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkNamingAdapt(Head, "Response"), ResultString, "Auth Reply"))
 		return false;
 	// Get message & account
 	if (pMessage)
-		pMessage->Copy(Head.getMessage());
+		*pMessage = Head.getMessage();
 	if (pAccount)
-		pAccount->Copy(Head.getAccount());
+		*pAccount = Head.getAccount();
 	if (pRegister)
 		*pRegister = Head.isStatusRegister();
 	if (pLoginToken)
-		pLoginToken->Copy(Head.getLoginToken());
+		*pLoginToken = Head.getLoginToken();
 	// No success?
 	if (!Head.isSuccess())
 		return false;
 	// Check AUID
 	if (!Head.getAUID() || !*Head.getAUID())
 	{
-		pMessage->Ref(LoadResStr("IDS_MSG_LEAGUESERVERREPLYWITHOUTA"));
+		if (pMessage) *pMessage = LoadResStr("IDS_MSG_LEAGUESERVERREPLYWITHOUTA");
 		return false;
 	}
 	// Success
 	if (pAUID)
-		pAUID->Copy(Head.getAUID());
+		*pAUID = Head.getAUID();
 	FBIDList.AddFBID(Head.getFBID(), Head.getAccount());
 	return true;
 }
 
 bool C4LeagueClient::AuthCheck(const C4PlayerInfo &PlrInfo)
 {
-	assert(CSID.getLength());
+	assert(!CSID.empty());
 	// Build header
 	eCurrAction = C4LA_PlrAuthCheck;
-	C4LeagueRequestHead Head(eCurrAction, CSID.getData(), PlrInfo.getAuthID());
+	C4LeagueRequestHead Head(eCurrAction, CSID.c_str(), PlrInfo.getAuthID());
 	// Create query
-	StdStrBuf QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(PlrInfo), "PlrInfo"),
@@ -468,7 +464,7 @@ bool C4LeagueClient::AuthCheck(const C4PlayerInfo &PlrInfo)
 	return Query(QueryText.getData(), false);
 }
 
-bool C4LeagueClient::GetAuthCheckReply(StdStrBuf *pMessage, const char *szLeague, C4PlayerInfo *pPlrInfo)
+bool C4LeagueClient::GetAuthCheckReply(std::string *pMessage, const char *szLeague, C4PlayerInfo *pPlrInfo)
 {
 	// Parse response head
 	C4LeagueResponseHeadAuthCheck Head;
@@ -476,7 +472,7 @@ bool C4LeagueClient::GetAuthCheckReply(StdStrBuf *pMessage, const char *szLeague
 		return false;
 	// Get message and additional data
 	if (pMessage)
-		pMessage->Copy(Head.getMessage());
+		*pMessage = Head.getMessage();
 	if (szLeague && pPlrInfo)
 		pPlrInfo->SetLeagueData(Head.getAccount(), Head.getClanTag(), Head.getScore(szLeague), Head.getRank(szLeague), Head.getRankSymbol(szLeague), Head.getProgressData(szLeague));
 	return Head.isSuccess();
@@ -486,9 +482,9 @@ bool C4LeagueClient::ReportDisconnect(const C4ClientPlayerInfos &rFeedbackClient
 {
 	// Build header
 	eCurrAction = C4LA_ReportDisconnect;
-	C4LeagueReportDisconnectHead Head(CSID.getData(), eReason);
+	C4LeagueReportDisconnectHead Head(CSID.c_str(), eReason);
 	// Create query
-	StdStrBuf QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(DisconnectData(FBIDList, rFeedbackClient), "PlayerInfos"),
@@ -497,7 +493,7 @@ bool C4LeagueClient::ReportDisconnect(const C4ClientPlayerInfos &rFeedbackClient
 	return Query(QueryText.getData(), false);
 }
 
-bool C4LeagueClient::GetReportDisconnectReply(StdStrBuf *pMessage)
+bool C4LeagueClient::GetReportDisconnectReply(std::string *pMessage)
 {
 	// Parse response head
 	C4LeagueResponseHead Head;
@@ -505,7 +501,7 @@ bool C4LeagueClient::GetReportDisconnectReply(StdStrBuf *pMessage)
 		return false;
 	// Get message
 	if (pMessage)
-		pMessage->Copy(Head.getMessage());
+		*pMessage = Head.getMessage();
 	// Done
 	return Head.isSuccess();
 }
@@ -513,7 +509,7 @@ bool C4LeagueClient::GetReportDisconnectReply(StdStrBuf *pMessage)
 // *** C4LeagueSignupDialog
 
 C4LeagueSignupDialog::C4LeagueSignupDialog(const char *szPlayerName, const char *szLeagueName, const char *szLeagueServerName, const char *szAccountPref, const char *szPassPref, bool fWarnThirdParty, bool fRegister, bool fRememberLogin)
-		: C4GUI::Dialog(C4GUI_MessageDlgWdt, 100 /* will be resized as needed */, FormatString(LoadResStr("IDS_DLG_LEAGUESIGNUPON"), szLeagueServerName).c_str(), false), strPlayerName(szPlayerName), pChkRememberLogin(nullptr)
+		: C4GUI::Dialog(C4GUI_MessageDlgWdt, 100 /* will be resized as needed */, FormatString(LoadResStr("IDS_DLG_LEAGUESIGNUPON"), szLeagueServerName).c_str(), false), strPlayerName(szPlayerName ? szPlayerName : ""), pChkRememberLogin(nullptr)
 {
 	// get positions
 	C4GUI::ComponentAligner caMain(GetClientRect(), C4GUI_DefDlgIndent, C4GUI_DefDlgIndent, true);
@@ -523,13 +519,13 @@ C4LeagueSignupDialog::C4LeagueSignupDialog(const char *szPlayerName, const char 
 	caMain.GetFromRight(C4GUI_IconWdt/2);
 	// place message label
 	// use text with line breaks
-	StdStrBuf sMsg, sMsgBroken;
+	std::string sMsg;
 	if (fRegister)
-		sMsg.Format(LoadResStr("IDS_MSG_LEAGUE_REGISTRATION"), szPlayerName);
+		sMsg = FormatString(LoadResStr("IDS_MSG_LEAGUE_REGISTRATION"), szPlayerName);
 	else
-		sMsg.Format(LoadResStr("IDS_MSG_PASSWORDFORPLAYER"), szPlayerName);
-	int32_t iLabelHgt = ::GraphicsResource.TextFont.BreakMessage(sMsg.getData(), caMain.GetInnerWidth(), &sMsgBroken, true);
-	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.getData(), caMain.GetFromTop(iLabelHgt), ALeft, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
+		sMsg = FormatString(LoadResStr("IDS_MSG_PASSWORDFORPLAYER"), szPlayerName);
+	auto [sMsgBroken, iLabelHgt] = ::GraphicsResource.TextFont.BreakMessage(sMsg.c_str(), caMain.GetInnerWidth(), true);
+	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iLabelHgt), ALeft, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
 	AddElement(pLblMessage);
 	// registering and no account pref available
 	if (fRegister && (!szAccountPref || !szAccountPref[0]))
@@ -537,9 +533,9 @@ C4LeagueSignupDialog::C4LeagueSignupDialog(const char *szPlayerName, const char 
 		szAccountPref = szPlayerName;
 	// place username input box
 	bool fSideEdits=true; int iCtrlHeight;
-	StdStrBuf sAccountTxt; sAccountTxt.Copy(LoadResStr("IDS_CTL_LEAGUE_ACCOUNT"));
-	C4GUI::LabeledEdit::GetControlSize(nullptr, &iCtrlHeight, sAccountTxt.getData(), nullptr, fSideEdits);
-	AddElement(pEdtAccount = new C4GUI::LabeledEdit(caMain.GetFromTop(iCtrlHeight), sAccountTxt.getData(), fSideEdits, szAccountPref));
+	std::string sAccountTxt = LoadResStr("IDS_CTL_LEAGUE_ACCOUNT");
+	C4GUI::LabeledEdit::GetControlSize(nullptr, &iCtrlHeight, sAccountTxt.c_str(), nullptr, fSideEdits);
+	AddElement(pEdtAccount = new C4GUI::LabeledEdit(caMain.GetFromTop(iCtrlHeight), sAccountTxt.c_str(), fSideEdits, szAccountPref));
 	// registering? Make password field optional
 	if (fRegister)
 	{
@@ -605,7 +601,7 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 	if (!fOK)
 	{
 		Dialog::UserClose(fOK);
-		::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), strPlayerName.getData()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
+		::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), strPlayerName.c_str()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
 		return;
 	}
 	// Check for empty account name
@@ -658,20 +654,20 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 	Dialog::UserClose(fOK);
 }
 
-bool C4LeagueSignupDialog::ShowModal(const char *szPlayerName, const char *szLeagueName, const char *szLeagueServerName, StdStrBuf *psCUID, StdStrBuf *psPass, bool fWarnThirdParty, bool fRegister, bool *pfRememberLogin)
+bool C4LeagueSignupDialog::ShowModal(const char *szPlayerName, const char *szLeagueName, const char *szLeagueServerName, std::string *psCUID, std::string *psPass, bool fWarnThirdParty, bool fRegister, bool *pfRememberLogin)
 {
 	// show league signup dlg modally; return whether user pressed OK and change user and pass buffers in that case
 	assert(psCUID); assert(psPass);
 	if (!psCUID || !psPass) return false;
-	C4LeagueSignupDialog *pDlg = new C4LeagueSignupDialog(szPlayerName, szLeagueName, szLeagueServerName, psCUID->getData(), psPass->getData(), fWarnThirdParty, fRegister, *pfRememberLogin);
+	C4LeagueSignupDialog *pDlg = new C4LeagueSignupDialog(szPlayerName, szLeagueName, szLeagueServerName, psCUID->c_str(), psPass->c_str(), fWarnThirdParty, fRegister, *pfRememberLogin);
 	bool fResult = ::pGUI->ShowModalDlg(pDlg, false);
 	if (fResult)
 	{
-		psCUID->Copy(pDlg->GetAccount());
+		*psCUID = pDlg->GetAccount();
 		if (pDlg->HasPass())
-			psPass->Copy(pDlg->GetPass());
+			*psPass = pDlg->GetPass();
 		else
-			psPass->Clear();
+			psPass->clear();
 		*pfRememberLogin = pDlg->GetRememberLogin();
 	}
 	delete pDlg;

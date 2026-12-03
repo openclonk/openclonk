@@ -49,7 +49,7 @@ private:
 	std::map<SOCKET, int> sockets;
 
 	// Address information
-	StdCopyStrBuf URL, ServerName;
+	std::string URL, ServerName;
 	C4NetIO::addr_t ServerAddr;
 	std::string headerAcceptedResponseType = "";
 
@@ -75,9 +75,9 @@ private:
 
 protected:
 	StdCopyBuf ResultBin; // set if fBinary
-	StdCopyStrBuf ResultString; // set if !fBinary
-	StdCopyStrBuf Error;
-	void SetError(const char *strnError) { Error = strnError; }
+	std::string ResultString; // set if !fBinary
+	std::string Error; // also serves as curl's error buffer while a query runs
+	void SetError(const char *strnError) { Error = strnError ? strnError : ""; }
 
 public:
 	bool Query(const StdBuf &Data, bool fBinary);
@@ -89,12 +89,12 @@ public:
 	size_t getTotalSize() const { return iTotalSize; }
 	size_t getDownloadedSize() const { return iDownloadedSize; }
 	const StdBuf &getResultBin() const { assert(fBinary); return ResultBin; }
-	const char *getResultString() const { assert(!fBinary); return ResultString.getData(); }
-	const char *getURL() const { return URL.getData(); }
-	const char *getServerName() const { return ServerName.getData(); }
+	const char *getResultString() const { assert(!fBinary); return ResultString.c_str(); }
+	const char *getURL() const { return URL.c_str(); }
+	const char *getServerName() const { return ServerName.c_str(); }
 	const C4NetIO::addr_t &getServerAddress() const { return ServerAddr; }
-	virtual const char *GetError() const { return Error.getData(); }
-	void ResetError() { Error.Clear(); }
+	virtual const char *GetError() const { return *Error.c_str() ? Error.c_str() : nullptr; } // nullptr if no error
+	void ResetError() { Error.clear(); }
 
 	void Cancel(const char *szReason);
 	void Clear();

@@ -158,7 +158,7 @@ bool C4Network2Client::DoConnectAttempt(C4Network2IO *pIO)
 	{
 	    addr.SetScopeId(id);
 	    // log
-	    LogSilentF("Network: connecting client %s on %s...", getName(), addr.ToString().getData());
+	    LogSilentF("Network: connecting client %s on %s...", getName(), addr.ToString().c_str());
 	    // connect
 	    if (pIO->Connect(addr, Addr[iBestAddress].getProtocol(), pClient->getCore()))
 		return true;
@@ -173,7 +173,7 @@ bool C4Network2Client::DoTCPSimultaneousOpen(class C4Network2IO *pIO, const C4Ne
 	// Did we already bind a socket?
 	if (TcpSimOpenSocket)
 	{
-		LogSilentF("Network: connecting client %s on %s with TCP simultaneous open...", getName(), addr.getAddr().ToString().getData());
+		LogSilentF("Network: connecting client %s on %s with TCP simultaneous open...", getName(), addr.getAddr().ToString().c_str());
 		return pIO->ConnectWithSocket(addr.getAddr(), addr.getProtocol(), pClient->getCore(), std::move(TcpSimOpenSocket));
 	}
 	else
@@ -188,7 +188,7 @@ bool C4Network2Client::DoTCPSimultaneousOpen(class C4Network2IO *pIO, const C4Ne
 		if (!TcpSimOpenSocket) return false;
 		auto boundAddr = TcpSimOpenSocket->GetAddress();
 		LogSilentF("Network: %s TCP simultaneous open request for client %s from %s...", addr.isIPNull() ? "initiating" : "responding to",
-				getName(), boundAddr.ToString().getData());
+				getName(), boundAddr.ToString().c_str());
 		// Send address we bound to to the client.
 		if (!SendMsg(MkC4NetIOPacket(PID_TCPSimOpen, C4PacketTCPSimOpen(pParent->GetLocal()->getID(), C4Network2Address(boundAddr, P_TCP)))))
 			return false;

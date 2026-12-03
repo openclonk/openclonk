@@ -38,7 +38,7 @@ private:
 	// General information
 	int32_t Icon{0};
 	ValidatedStdCopyStrBuf<C4InVal::VAL_NameExNoEmpty> Title;
-	StdCopyStrBuf GameMode; // Game mode (e.g. "Melee") to decide the correct league for evaluation
+	std::string GameMode; // Game mode (e.g. "Melee") to decide the correct league for evaluation
 	C4Network2Status GameStatus;
 	int32_t Time{0};
 	int32_t Frame{0};
@@ -51,8 +51,8 @@ private:
 	bool OfficialServer{false};
 	bool IsEditor{false};
 	C4NetpuncherID NetpuncherGameID;
-	StdCopyStrBuf NetpuncherAddr;
-	StdCopyStrBuf Statistics;
+	std::string NetpuncherAddr;
+	std::string Statistics;
 
 	// Engine information
 	C4GameVersion Game;
@@ -77,10 +77,10 @@ public:
 	int32_t getSortOrder() const;
 	int32_t getTime() const { return Time; }
 	int32_t getStartTime() const { return StartTime; }
-	StdStrBuf getGameGoalString() const;
+	std::string getGameGoalString() const;
 	bool isEditor() const { return IsEditor; }
 	C4NetpuncherID getNetpuncherGameID() const { return NetpuncherGameID; }
-	StdStrBuf getNetpuncherAddr() const { return NetpuncherAddr; }
+	const std::string &getNetpuncherAddr() const { return NetpuncherAddr; }
 
 	void SetSourceAddress(const C4NetIO::EndpointAddress &ip);
 	const C4NetIO::EndpointAddress &GetSourceAddress() const { return source; }
@@ -127,8 +127,8 @@ public:
 	C4Network2UpdateClient() : C4HTTPClient() {}
 
 	bool QueryUpdateURL();
-	bool GetUpdateURL(StdStrBuf *pUpdateURL);
-	bool GetVersion(StdStrBuf *pVersion);
+	std::optional<std::string> GetUpdateURL();
+	std::optional<std::string> GetVersion();
 };
 
 // Loads references (mini-HTTP-client)
