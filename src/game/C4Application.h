@@ -87,6 +87,8 @@ public:
 	// save a full-landscape image every N game frames, e.g. to render a replay to video
 	std::string CaptureFramesDir;
 	int32_t CaptureInterval{1};
+	// set by ParseCommandLine (--quit-after-frames=N): quit once the game has run N frames, e.g. for smoke tests
+	int32_t QuitAfterFrames{0};
 	void CaptureFrameIfDue();
 
 	bool FullScreenMode();

@@ -221,6 +221,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"seed", required_argument, nullptr, 0},
 			{"capture-frames", required_argument, nullptr, 0},
 			{"capture-interval", required_argument, nullptr, 0},
+			{"quit-after-frames", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
 			{"noruntimejoin", no_argument, &Config.Network.NoRuntimeJoin, 1},
 			{"runtimejoin", no_argument, &Config.Network.NoRuntimeJoin, 0},
@@ -298,6 +299,8 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 				CaptureFramesDir = optarg;
 			if (SEqualNoCase(long_options[option_index].name, "capture-interval"))
 				CaptureInterval = std::max<int32_t>(1, strtol(optarg, nullptr, 10));
+			if (SEqualNoCase(long_options[option_index].name, "quit-after-frames"))
+				QuitAfterFrames = std::max<int32_t>(0, strtol(optarg, nullptr, 10));
 			// Config: Already handled earlier.
 			break;
 		// Lobby
@@ -765,6 +768,12 @@ void C4Application::GameTick()
 		// Game
 		if (Game.IsRunning)
 			Game.Execute();
+		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
+		{
+			LogF("Quitting after %d frames", static_cast<int>(Game.FrameCounter));
+			Quit();
+			break;
+		}
 		// Sound
 		SoundSystem.Execute();
 		MusicSystem.Execute();

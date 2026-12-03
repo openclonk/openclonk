@@ -12,6 +12,7 @@ concurrency:
 # The simulation must give the same result on every platform. Each job builds
 # the headless server and runs the ProfileSlice test scenario with fixed seeds;
 # a different checksum means the platforms would desync in network games.
+# Then every scenario in Tests.ocf runs for a while as a smoke test.
 env:
   CHECKSUMS: "42:1:568891 7:1:625545 42:4:136088"
   # Linux and macOS: ccache keeps compiled objects between runs, so a push
@@ -48,6 +49,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Test scenarios
+        run: python3 tools/ci_scenarios.py build
 
   # The full game with the Qt 6 editor, so that the editor keeps compiling
   linux-editor:
@@ -115,6 +118,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Test scenarios
+        run: python3 tools/ci_scenarios.py build
 
   windows:
     runs-on: windows-latest
@@ -148,3 +153,5 @@ jobs:
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check
         run: python tools/ci_checksum.py build $env:CHECKSUMS.Split(' ')
+      - name: Test scenarios
+        run: python tools/ci_scenarios.py build
