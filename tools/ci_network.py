@@ -62,8 +62,10 @@ LEAVE_FRAME = GAME_FRAMES // 2
 # The host follows the clients: the dedicated server stops by itself when
 # fewer than two clients are left. Its own limit is only a fallback.
 HOST_END_FRAME = END_FRAME + 1000
-# Seconds the lobby waits for the clients before the game starts.
-LOBBY_SECONDS = 6
+# Seconds the lobby waits for the clients before the game starts. The clients
+# have to start, query the reference, connect and send their player files in
+# this time, which takes a few seconds on a slow CI runner.
+LOBBY_SECONDS = int(10 * TIMEOUT_SCALE)
 TIMEOUT = 120 * TIMEOUT_SCALE
 
 DESYNC_LINES = ['Synchronization loss']

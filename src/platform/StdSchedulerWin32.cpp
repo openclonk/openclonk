@@ -81,6 +81,23 @@ bool StdScheduler::DoScheduleProcs(int iTimeout)
 			fSuccess = false;
 		}
 
+		// WaitForMultipleObjects only reports the first signalled event. Also
+		// execute the processes whose events are signalled after it: an event
+		// that stays signalled (the game timer with --unthrottled) would
+		// otherwise starve all processes added later, e.g. the HTTP client of
+		// --join, which then never got its reply.
+		for (int j = iEventNr + 1; j < iEventCnt; j++)
+		{
+			StdSchedulerProc *proc = eventProcs[j];
+			// The procedures executed so far may have removed this one.
+			if (std::find(procs.begin(), procs.end(), proc) == procs.end())
+				continue;
+			if (proc->IsSignaled() && !proc->Execute(0))
+			{
+				OnError(proc);
+				fSuccess = false;
+			}
+		}
 	}
 
 	// Execute all processes with timeout
