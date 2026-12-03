@@ -68,10 +68,10 @@ class C4MenuItem : public C4GUI::Element
 public:
 	~C4MenuItem() override;
 protected:
-	char Caption[C4MaxTitle+1];
+	std::string Caption;
 	std::string Command;
 	std::string Command2;
-	char InfoCaption[2*C4MaxTitle+1];
+	std::string InfoCaption;
 	int32_t Count;
 	C4ID id;
 	C4Object *Object;
@@ -145,7 +145,7 @@ protected:
 	int32_t VisibleCount;
 	std::string CloseCommand; // script command that will be executed on menu close
 
-	char Caption[C4MaxTitle+1];
+	std::string Caption;
 	C4FacetSurface Symbol;
 	C4GUI::ScrollWindow *pClientWindow; // window containing the menu items
 	bool fHasPortrait; // if set, first menu item is used at a portrait at topleft of menu

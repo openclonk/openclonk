@@ -1979,7 +1979,7 @@ namespace C4GUI
 	private:
 		int32_t iOpenMenu; // associated menu (used to flag dropped down)
 		ComboBox_FillCB *pFillCallback; // callback used to display the dropdown
-		char Text[C4MaxTitle+1]; // currently selected item
+		std::string Text; // currently selected item
 		bool fReadOnly;  // merely a label in ReadOnly-mode
 		bool fSimple;    // combo without border and stuff
 		bool fMouseOver; // mouse hovering over this?
@@ -2014,7 +2014,7 @@ namespace C4GUI
 		void SetText(const char *szToText);
 		void SetReadOnly(bool fToVal) { if ((fReadOnly = fToVal)) AbortDropdown(false); }
 		void SetSimple(bool fToVal) { fSimple = fToVal; }
-		const char *GetText() { return Text; }
+		const char *GetText() { return Text.c_str(); }
 		void SetFont(CStdFont *pToFont) { pUseFont=pToFont; }
 		void SetColors(uint32_t dwFontClr, uint32_t dwBGClr, uint32_t dwBorderClr)
 		{ this->dwFontClr=dwFontClr; this->dwBGClr=dwBGClr; this->dwBorderClr=dwBorderClr; }
