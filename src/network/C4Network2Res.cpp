@@ -44,7 +44,7 @@ class DirSizeHelper
 	static uint32_t iSize, iMaxSize;
 	static bool Helper(const char *szPath)
 	{
-		if (szPath[SLen(szPath)-1] == '.')
+		if (EndsWith(szPath, "."))
 			return false;
 		if (iSize > iMaxSize)
 			return false;
@@ -345,7 +345,6 @@ C4Network2Res::C4Network2Res(C4Network2ResList *pnParent)
 		pNext(nullptr),
 		pParent(pnParent)
 {
-	szFile[0] = szStandalone[0] = '\0';
 }
 
 C4Network2Res::~C4Network2Res()
@@ -359,13 +358,13 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 	CStdLock FileLock(&FileCSec);
 	// default resource name: relative path
 	if (!szResName) szResName = Config.AtRelativePath(strFilePath);
-	SCopy(strFilePath, szFile, sizeof(szFile)-1);
+	File = strFilePath;
 	// group?
 	C4Group Grp;
 	if (Reloc.Open(Grp, strFilePath))
 		return SetByGroup(&Grp, fTemp, eType, iResID, szResName, fSilent);
 	// so it needs to be a file
-	std::optional<std::string> szFullFile = Reloc.LocateItem(szFile);
+	std::optional<std::string> szFullFile = Reloc.LocateItem(File.c_str());
 	if (!szFullFile)
 		{ if (!fSilent) LogF("SetByFile: file %s not found!", strFilePath); return false; }
 	// calc checksum
@@ -373,7 +372,7 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 	if (!GetFileCRC(szFullFile->c_str(), &iCRC32)) return false;
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, szResName, szFile, fTemp ? "temp" : "static");
+	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, szResName, File.c_str(), fTemp ? "temp" : "static");
 #endif
 	// set core
 	Core.Set(eType, iResID, Config.AtRelativePath(szFullFile->c_str()), iCRC32);
@@ -399,12 +398,12 @@ bool C4Network2Res::SetByGroup(C4Group *pGrp, bool fTemp, C4Network2ResType eTyp
 		sResName = szResName;
 	else
 		sResName = Config.AtRelativePath(sFullName.c_str());
-	SCopy(sFullName.c_str(), szFile, sizeof(szFile)-1);
+	File = sFullName;
 	// set core
 	Core.Set(eType, iResID, sResName.c_str(), pGrp->EntryCRC32());
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, sResName.c_str(), szFile, fTemp ? "temp" : "static");
+	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, sResName.c_str(), File.c_str(), fTemp ? "temp" : "static");
 #endif
 	// set data
 	fDirty = true;
@@ -481,14 +480,14 @@ bool C4Network2Res::SetLoad(const C4Network2ResCore &nCore) // by main thread
 	Core = nCore;
 	Chunks.SetIncomplete(Core.getChunkCnt());
 	// create temporary file
-	if (!pParent->FindTempResFileName(Core.getFileName(), szFile))
+	if (!pParent->FindTempResFileName(Core.getFileName(), &File))
 		return false;
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: Resource: loading %d:%s to file %s", Core.getID(), Core.getFileName(), szFile);
+	Application.InteractiveThread.ThreadLogS("Network: Resource: loading %d:%s to file %s", Core.getID(), Core.getFileName(), File.c_str());
 #endif
 	// set standalone (result is going to be binary-compatible)
-	SCopy(szFile, szStandalone, sizeof(szStandalone) - 1);
+	Standalone = File;
 	// set flags
 	fDirty = false;
 	fTempFile = true;
@@ -509,8 +508,8 @@ bool C4Network2Res::SetDerived(const char *strName, const char *strFilePath, boo
 	Core.Set(eType, C4NetResIDAnonymous, strName, ~0);
 	Core.SetDerived(iDResID);
 	// save file path
-	SCopy(strFilePath, szFile, _MAX_PATH);
-	*szStandalone = '\0';
+	File = strFilePath;
+	Standalone.clear();
 	// set flags
 	fDirty = false;
 	fTempFile = fTemp;
@@ -535,22 +534,22 @@ bool C4Network2Res::IsBinaryCompatible()
 
 	CStdLock FileLock(&FileCSec);
 	// standalone set? ok then (see GetStandalone)
-	if (szStandalone[0]) return true;
+	if (!Standalone.empty()) return true;
 	// is a directory?
-	if (DirectoryExists(szFile))
+	if (DirectoryExists(File.c_str()))
 		// forget it - if the file is packed now, the creation time and author
 		// won't match.
 		return false;
 	// try to create the standalone
-	return GetStandalone(nullptr, 0, false, false, true);
+	return GetStandalone(nullptr, false, false, true);
 }
 
-bool C4Network2Res::GetStandalone(char *pTo, int32_t iMaxL, bool fSetOfficial, bool fAllowUnloadable, bool fSilent)
+bool C4Network2Res::GetStandalone(std::string *pTo, bool fSetOfficial, bool fAllowUnloadable, bool fSilent)
 {
 	// already set?
-	if (szStandalone[0])
+	if (!Standalone.empty())
 	{
-		if (pTo) SCopy(szStandalone, pTo, iMaxL);
+		if (pTo) *pTo = Standalone;
 		return true;
 	}
 	// already tried and failed? No point in retrying
@@ -564,80 +563,80 @@ bool C4Network2Res::GetStandalone(char *pTo, int32_t iMaxL, bool fSetOfficial, b
 	CStdLock FileLock(&FileCSec);
 
 	// directory?
-	SCopy(szFile, szStandalone, sizeof(szStandalone)-1);
-	if (DirectoryExists(szFile))
+	Standalone = File;
+	if (DirectoryExists(File.c_str()))
 	{
 		// size check for the directory, if allowed
 		if (fAllowUnloadable)
 		{
 			uint32_t iDirSize;
-			if (!DirSizeHelper::GetDirSize(szFile, &iDirSize, Config.Network.MaxLoadFileSize))
-				{ if (!fSilent) LogF("Network: could not get directory size of %s!", szFile); szStandalone[0] = '\0'; return false; }
+			if (!DirSizeHelper::GetDirSize(File.c_str(), &iDirSize, Config.Network.MaxLoadFileSize))
+				{ if (!fSilent) LogF("Network: could not get directory size of %s!", File.c_str()); Standalone.clear(); return false; }
 			if (iDirSize > uint32_t(Config.Network.MaxLoadFileSize))
-				{ if (!fSilent) LogSilentF("Network: %s over size limit, will be marked unloadable!", szFile); szStandalone[0] = '\0'; return false; }
+				{ if (!fSilent) LogSilentF("Network: %s over size limit, will be marked unloadable!", File.c_str()); Standalone.clear(); return false; }
 		}
 		// log - this may take a few seconds
-		if (!fSilent) LogF(LoadResStr("IDS_PRC_NETPACKING"), GetFilename(szFile));
+		if (!fSilent) LogF(LoadResStr("IDS_PRC_NETPACKING"), GetFilename(File.c_str()));
 		// pack inplace?
 		if (!fTempFile)
 		{
-			if (!pParent->FindTempResFileName(szFile, szStandalone))
-				{ if (!fSilent) Log("GetStandalone: could not find free name for temporary file!"); szStandalone[0] = '\0'; return false; }
-			if (!C4Group_PackDirectoryTo(szFile, szStandalone))
-				{ if (!fSilent) Log("GetStandalone: could not pack directory!"); szStandalone[0] = '\0'; return false; }
+			if (!pParent->FindTempResFileName(File.c_str(), &Standalone))
+				{ if (!fSilent) Log("GetStandalone: could not find free name for temporary file!"); Standalone.clear(); return false; }
+			if (!C4Group_PackDirectoryTo(File.c_str(), Standalone.c_str()))
+				{ if (!fSilent) Log("GetStandalone: could not pack directory!"); Standalone.clear(); return false; }
 		}
-		else if (!C4Group_PackDirectory(szStandalone))
-			{ if (!fSilent) Log("GetStandalone: could not pack directory!"); if (!SEqual(szFile, szStandalone)) EraseDirectory(szStandalone); szStandalone[0] = '\0'; return false; }
+		else if (!C4Group_PackDirectory(Standalone.c_str()))
+			{ if (!fSilent) Log("GetStandalone: could not pack directory!"); if (File != Standalone) EraseDirectory(Standalone.c_str()); Standalone.clear(); return false; }
 		// make sure directory is packed
-		if (DirectoryExists(szStandalone))
-			{ if (!fSilent) Log("GetStandalone: directory hasn't been packed!"); if (!SEqual(szFile, szStandalone)) EraseDirectory(szStandalone); szStandalone[0] = '\0'; return false; }
+		if (DirectoryExists(Standalone.c_str()))
+			{ if (!fSilent) Log("GetStandalone: directory hasn't been packed!"); if (File != Standalone) EraseDirectory(Standalone.c_str()); Standalone.clear(); return false; }
 		// fallthru
 	}
 
 	// doesn't exist physically?
-	if (!FileExists(szStandalone))
+	if (!FileExists(Standalone.c_str()))
 	{
 		// try C4Group (might be packed)
-		if (!pParent->FindTempResFileName(szFile, szStandalone))
-			{ if (!fSilent) Log("GetStandalone: could not find free name for temporary file!"); szStandalone[0] = '\0'; return false; }
-		if (!C4Group_CopyItem(szFile, szStandalone))
-			{ if (!fSilent) Log("GetStandalone: could not copy to temporary file!"); szStandalone[0] = '\0'; return false; }
+		if (!pParent->FindTempResFileName(File.c_str(), &Standalone))
+			{ if (!fSilent) Log("GetStandalone: could not find free name for temporary file!"); Standalone.clear(); return false; }
+		if (!C4Group_CopyItem(File.c_str(), Standalone.c_str()))
+			{ if (!fSilent) Log("GetStandalone: could not copy to temporary file!"); Standalone.clear(); return false; }
 	}
 
 	// remains missing? give up.
-	if (!FileExists(szStandalone))
-		{ if (!fSilent) Log("GetStandalone: file not found!"); szStandalone[0] = '\0'; return false; }
+	if (!FileExists(Standalone.c_str()))
+		{ if (!fSilent) Log("GetStandalone: file not found!"); Standalone.clear(); return false; }
 
 	// do optimizations (delete unneeded entries)
 	if (!OptimizeStandalone(fSilent))
-		{ if (!SEqual(szFile, szStandalone)) EraseItem(szStandalone); szStandalone[0] = '\0'; return false; }
+		{ if (File != Standalone) EraseItem(Standalone.c_str()); Standalone.clear(); return false; }
 
 	// get file size
-	size_t iSize = FileSize(szStandalone);
+	size_t iSize = FileSize(Standalone.c_str());
 	// size limit
 	if (fAllowUnloadable)
 		if (iSize > uint32_t(Config.Network.MaxLoadFileSize))
-			{ if (!fSilent) LogSilentF("Network: %s over size limit, will be marked unloadable!", szFile); szStandalone[0] = '\0'; return false; }
+			{ if (!fSilent) LogSilentF("Network: %s over size limit, will be marked unloadable!", File.c_str()); Standalone.clear(); return false; }
 	// check
 	if (!fSetOfficial && iSize != Core.getFileSize())
 	{
 		// remove file
-		if (!SEqual(szFile, szStandalone)) EraseItem(szStandalone);
-		szStandalone[0] = '\0';
+		if (File != Standalone) EraseItem(Standalone.c_str());
+		Standalone.clear();
 		// sorry, this version isn't good enough :(
 		return false;
 	}
 
 	// calc checksum
 	uint32_t iCRC32;
-	if (!GetFileCRC(szStandalone, &iCRC32))
+	if (!GetFileCRC(Standalone.c_str(), &iCRC32))
 		{ if (!fSilent) Log("GetStandalone: could not calculate checksum!"); return false; }
 	// set / check
 	if (!fSetOfficial && iCRC32 != Core.getFileCRC())
 	{
 		// remove file, return
-		if (!SEqual(szFile, szStandalone)) EraseItem(szStandalone);
-		szStandalone[0] = '\0';
+		if (File != Standalone) EraseItem(Standalone.c_str());
+		Standalone.clear();
 		return false;
 	}
 
@@ -656,12 +655,12 @@ bool C4Network2Res::CalculateSHA()
 	// already present?
 	if (Core.hasFileSHA()) return true;
 	// get the file
-	char szStandalone[_MAX_PATH_LEN];
-	if (!GetStandalone(szStandalone, _MAX_PATH, false))
-		SCopy(szFile, szStandalone, _MAX_PATH);
+	std::string StandaloneFile;
+	if (!GetStandalone(&StandaloneFile, false))
+		StandaloneFile = File;
 	// get the hash
 	BYTE hash[SHA_DIGEST_LENGTH];
-	if (!GetFileSHA1(szStandalone, hash))
+	if (!GetFileSHA1(StandaloneFile.c_str(), hash))
 		return false;
 	// save it back
 	Core.SetFileSHA(hash);
@@ -683,30 +682,30 @@ C4Network2Res::Ref C4Network2Res::Derive()
 
 	CStdLock FileLock(&FileCSec);
 	// Save back original file name
-	std::string szOrgFile(szFile);
+	std::string szOrgFile(File.c_str());
 	bool fOrgTempFile = fTempFile;
 
 	// Create a copy of the file, if neccessary
-	if (!*szStandalone || SEqual(szStandalone, szFile))
+	if (Standalone.empty() || Standalone == File)
 	{
-		if (!pParent->FindTempResFileName(szOrgFile.c_str(), szFile))
+		if (!pParent->FindTempResFileName(szOrgFile.c_str(), &File))
 			{ Log("Derive: could not find free name for temporary file!"); return nullptr; }
-		if (!C4Group_CopyItem(szOrgFile.c_str(), szFile))
+		if (!C4Group_CopyItem(szOrgFile.c_str(), File.c_str()))
 			{ Log("Derive: could not copy to temporary file!"); return nullptr; }
 		// set standalone
-		if (*szStandalone)
-			SCopy(szFile, szStandalone, _MAX_PATH);
+		if (!Standalone.empty())
+			Standalone = File;
 		fTempFile = true;
 	}
 	else
 	{
-		// Standlone exists: Just set szFile to point on the standlone. It's
+		// Standlone exists: Just set File.c_str() to point on the standlone. It's
 		// assumed that the original file isn't of intrest after this point anyway.
-		SCopy(szStandalone, szFile, _MAX_PATH);
+		File = Standalone;
 		fTempFile = true;
 	}
 
-	Application.InteractiveThread.ThreadLogS("Network: Resource: deriving from %d:%s, original at %s", getResID(), Core.getFileName(), szFile);
+	Application.InteractiveThread.ThreadLogS("Network: Resource: deriving from %d:%s, original at %s", getResID(), Core.getFileName(), File.c_str());
 
 	// (note: should remove temp file if something fails after this point)
 
@@ -736,12 +735,12 @@ bool C4Network2Res::FinishDerive() // by main thread
 	// Save back data
 	int32_t iDerID = Core.getDerID();
 	std::string szName(Core.getFileName());
-	std::string szFileC(szFile);
+	std::string FileC(File);
 	// Set by file
-	if (!SetByFile(szFileC.c_str(), fTempFile, getType(), pParent->nextResID(), szName.c_str()))
+	if (!SetByFile(FileC.c_str(), fTempFile, getType(), pParent->nextResID(), szName.c_str()))
 		return false;
 	// create standalone
-	if (!GetStandalone(nullptr, 0, true))
+	if (!GetStandalone(nullptr, true))
 		return false;
 	// Set ID
 	Core.SetDerived(iDerID);
@@ -775,7 +774,7 @@ bool C4Network2Res::FinishDerive(const C4Network2ResCore &nCore)
 C4Group *C4Network2Res::OpenAsGrp() const
 {
 	C4Group *pnGrp = new C4Group();
-	if (!pnGrp->Open(szFile))
+	if (!pnGrp->Open(File.c_str()))
 	{
 		delete pnGrp;
 		return nullptr;
@@ -809,7 +808,7 @@ bool C4Network2Res::SendStatus(C4Network2IOConnection *pTo)
 bool C4Network2Res::SendChunk(uint32_t iChunk, int32_t iToClient)
 {
 	assert(pParent && pParent->getIOClass());
-	if (!szStandalone[0] || iChunk >= Core.getChunkCnt()) return false;
+	if (Standalone.empty() || iChunk >= Core.getChunkCnt()) return false;
 	// find connection for given client (one of the rare uses of the data connection)
 	C4Network2IOConnection *pConn = pParent->getIOClass()->GetDataConnection(iToClient);
 	if (!pConn) return false;
@@ -882,7 +881,7 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 	bool fSuccess = rChunk.AddTo(this, pParent->getIOClass());
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: Res: %s chunk %d to resource %s (%s)%s", fSuccess ? "added" : "could not add", rChunk.getChunkNr(), Core.getFileName(), szFile, fSuccess ? "" : "!");
+	Application.InteractiveThread.ThreadLogS("Network: Res: %s chunk %d to resource %s (%s)%s", fSuccess ? "added" : "could not add", rChunk.getChunkNr(), Core.getFileName(), File.c_str(), fSuccess ? "" : "!");
 #endif
 	if (fSuccess)
 	{
@@ -954,14 +953,14 @@ void C4Network2Res::Clear()
 	CStdLock FileLock(&FileCSec);
 	// delete files
 	if (fTempFile)
-		if (FileExists(szFile))
-			if (!EraseFile(szFile))
+		if (FileExists(File.c_str()))
+			if (!EraseFile(File.c_str()))
 				LogSilentF("Network: Could not delete temporary resource file (%s)", strerror(errno));
-	if (szStandalone[0] && !SEqual(szFile, szStandalone))
-		if (FileExists(szStandalone))
-			if (!EraseFile(szStandalone))
+	if (!Standalone.empty() && File != Standalone)
+		if (FileExists(Standalone.c_str()))
+			if (!EraseFile(Standalone.c_str()))
 				LogSilentF("Network: Could not delete temporary resource file (%s)", strerror(errno));
-	szFile[0] = szStandalone[0] = '\0';
+	File.clear(); Standalone.clear();
 	fDirty = false;
 	fTempFile = false;
 	Core.Clear();
@@ -973,12 +972,12 @@ void C4Network2Res::Clear()
 int32_t C4Network2Res::OpenFileRead()
 {
 	CStdLock FileLock(&FileCSec);
-	if (!GetStandalone(nullptr, 0, false, false, true)) return -1;
+	if (!GetStandalone(nullptr, false, false, true)) return -1;
 	// FIXME: Use standard OC file access api here
 #ifdef _WIN32
-	return _wopen(GetWideChar(szStandalone), _O_BINARY | O_RDONLY);
+	return _wopen(GetWideChar(Standalone.c_str()), _O_BINARY | O_RDONLY);
 #else
-	return open(szStandalone, _O_BINARY | O_CLOEXEC | O_RDONLY);
+	return open(Standalone.c_str(), _O_BINARY | O_CLOEXEC | O_RDONLY);
 #endif
 }
 
@@ -987,9 +986,9 @@ int32_t C4Network2Res::OpenFileWrite()
 	CStdLock FileLock(&FileCSec);
 	// FIXME: Use standard OC file access api here
 #ifdef _WIN32
-	return _wopen(GetWideChar(szStandalone), _O_BINARY | O_CREAT | O_WRONLY, S_IREAD | S_IWRITE);
+	return _wopen(GetWideChar(Standalone.c_str()), _O_BINARY | O_CREAT | O_WRONLY, S_IREAD | S_IWRITE);
 #else
-	return open(szStandalone, _O_BINARY | O_CLOEXEC | O_CREAT | O_WRONLY, S_IREAD | S_IWRITE);
+	return open(Standalone.c_str(), _O_BINARY | O_CLOEXEC | O_CREAT | O_WRONLY, S_IREAD | S_IWRITE);
 #endif
 }
 
@@ -1067,7 +1066,7 @@ bool C4Network2Res::StartLoad(int32_t iFromClient, const C4Network2ResChunkData 
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
 	Application.InteractiveThread.ThreadLogS("Network: Res: requesting chunk %d of %d:%s (%s) from client %d",
-	    iRetrieveChunk, Core.getID(), Core.getFileName(), szFile, iFromClient);
+	    iRetrieveChunk, Core.getID(), Core.getFileName(), File.c_str(), iFromClient);
 #endif
 	// create load class
 	C4Network2ResLoad *pnLoad = new C4Network2ResLoad(iRetrieveChunk, iFromClient);
@@ -1141,20 +1140,20 @@ bool C4Network2Res::OptimizeStandalone(bool fSilent)
 	if (Core.getType() == NRT_Player)
 	{
 		// log - this may take a few seconds
-		if (!fSilent) LogF(LoadResStr("IDS_PRC_NETPREPARING"), GetFilename(szFile));
+		if (!fSilent) LogF(LoadResStr("IDS_PRC_NETPREPARING"), GetFilename(File.c_str()));
 		// copy to temp file, if needed
-		if (!fTempFile && SEqual(szFile, szStandalone))
+		if (!fTempFile && File == Standalone)
 		{
-			char szNewStandalone[_MAX_PATH_LEN];
-			if (!pParent->FindTempResFileName(szStandalone, szNewStandalone))
+			std::string NewStandalone;
+			if (!pParent->FindTempResFileName(Standalone.c_str(), &NewStandalone))
 				{ if (!fSilent) Log("OptimizeStandalone: could not find free name for temporary file!"); return false; }
-			if (!C4Group_CopyItem(szStandalone, szNewStandalone))
+			if (!C4Group_CopyItem(Standalone.c_str(), NewStandalone.c_str()))
 				{ if (!fSilent) Log("OptimizeStandalone: could not copy to temporary file!"); return false; } /* TODO: Test failure */
-			SCopy(szNewStandalone, szStandalone, sizeof(szStandalone) - 1);
+			Standalone = NewStandalone;
 		}
 		// open as group
 		C4Group Grp;
-		if (!Grp.Open(szStandalone))
+		if (!Grp.Open(Standalone.c_str()))
 			{ if (!fSilent) Log("OptimizeStandalone: could not open player file!"); return false; }
 		// remove bigicon, if the file size is too large
 		size_t iBigIconSize=0;
@@ -1681,7 +1680,7 @@ bool C4Network2ResList::CreateNetworkFolder()
 	return true;
 }
 
-bool C4Network2ResList::FindTempResFileName(const char *szFilename, char *pTarget)
+bool C4Network2ResList::FindTempResFileName(const char *szFilename, std::string *pTarget)
 {
 	std::string safeFilename;
 	while (*szFilename)
@@ -1699,17 +1698,18 @@ bool C4Network2ResList::FindTempResFileName(const char *szFilename, char *pTarge
 	szFilename = safeFilename.c_str();
 
 	// create temporary file
-	SCopy(Config.AtNetworkPath(GetFilename(szFilename)), pTarget, _MAX_PATH);
+	*pTarget = Config.AtNetworkPath(GetFilename(szFilename));
 	// file name is free?
-	if (!ItemExists(pTarget)) return true;
+	if (!ItemExists(pTarget->c_str())) return true;
 	// find another file name: insert _<number> before the extension
-	std::string sFileBase(pTarget, std::max<ptrdiff_t>(GetExtension(pTarget)-1-pTarget, 0));
-	std::string sFileExt(pTarget + sFileBase.size());
+	const char *szTarget = pTarget->c_str();
+	std::string sFileBase(szTarget, std::max<ptrdiff_t>(GetExtension(szTarget)-1-szTarget, 0));
+	std::string sFileExt(szTarget + sFileBase.size());
 	for (int32_t i = 2; i < 1000; i++)
 	{
-		SCopy(strprintf("%s_%d%s", sFileBase.c_str(), static_cast<int>(i), sFileExt.c_str()).c_str(), pTarget, _MAX_PATH - 1);
+		*pTarget = FormatString("%s_%d%s", sFileBase.c_str(), static_cast<int>(i), sFileExt.c_str());
 		// doesn't exist?
-		if (!ItemExists(pTarget))
+		if (!ItemExists(pTarget->c_str()))
 			return true;
 	}
 	// not found

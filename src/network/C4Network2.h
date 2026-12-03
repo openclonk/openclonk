@@ -233,7 +233,7 @@ public:
 	bool Sync();
 	bool FinalInit();
 
-	bool RetrieveScenario(char *szScenario);
+	bool RetrieveScenario(std::string *pScenarioFilename);
 	C4Network2Res::Ref RetrieveRes(const C4Network2ResCore &Core, int32_t iTimeout, const char *szResName, bool fWaitForCore = false);
 
 	// idle processes

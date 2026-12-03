@@ -897,7 +897,6 @@ void C4GameControlPacket::CompileFunc(StdCompiler *pComp)
 C4GameControlClient::C4GameControlClient()
 		: iClientID(C4ClientIDUnknown) 
 {
-	szName[0] = '\0';
 }
 
 int32_t C4GameControlClient::getPerfStat() const
@@ -908,7 +907,7 @@ int32_t C4GameControlClient::getPerfStat() const
 void C4GameControlClient::Set(int32_t inClientID, const char *sznName)
 {
 	iClientID = inClientID;
-	SCopy(sznName, szName, sizeof(szName)-1);
+	Name = sznName ? sznName : "";
 }
 
 void C4GameControlClient::AddPerf(int32_t iTime)

@@ -212,7 +212,7 @@ protected:
 
 	// local file data
 	CStdCSec FileCSec;
-	char szFile[_MAX_PATH_LEN], szStandalone[_MAX_PATH_LEN];
+	std::string File, Standalone;
 	bool fTempFile, fStandaloneFailed;
 
 	// references
@@ -241,7 +241,7 @@ public:
 	bool        isAnonymous()   const { return getResID() == C4NetResIDAnonymous; }
 	int32_t     getResID()      const { return Core.getID(); }
 	int32_t     getResClient()  const { return Core.getID() >> 16; }
-	const char *getFile()       const { return szFile; }
+	const char *getFile()       const { return File.c_str(); }
 	CStdCSec   *getFileCSec()         { return &FileCSec; }
 	int32_t     getLastReqTime()const { return iLastReqTime; }
 	bool        isRemoved()     const { return fRemoved; }
@@ -260,7 +260,7 @@ public:
 	void ChangeID(int32_t inID);
 
 	bool IsBinaryCompatible();
-	bool GetStandalone(char *pTo, int32_t iMaxL, bool fSetOfficial, bool fAllowUnloadable = false, bool fSilent = false);
+	bool GetStandalone(std::string *pTo, bool fSetOfficial, bool fAllowUnloadable = false, bool fSilent = false);
 	bool CalculateSHA();
 
 	bool SaveBackFile();
@@ -391,7 +391,7 @@ protected:
 
 	// misc
 	bool CreateNetworkFolder();
-	bool FindTempResFileName(const char *szFilename, char *pTarget);
+	bool FindTempResFileName(const char *szFilename, std::string *pTarget);
 
 };
 

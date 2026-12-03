@@ -586,7 +586,7 @@ bool C4Network2::FinalInit()
 }
 
 
-bool C4Network2::RetrieveScenario(char *szScenario)
+bool C4Network2::RetrieveScenario(std::string *pScenarioFilename)
 {
 	// client only
 	if (isHost()) return false;
@@ -603,21 +603,21 @@ bool C4Network2::RetrieveScenario(char *szScenario)
 		return false;
 
 	// create unpacked copy of scenario
-	if (!ResList.FindTempResFileName(FormatString("Combined%d.ocs", Game.Clients.getLocalID()).c_str(), szScenario) ||
-	    !C4Group_CopyItem(pScenario->getFile(), szScenario) ||
-	    !C4Group_UnpackDirectory(szScenario))
+	if (!ResList.FindTempResFileName(FormatString("Combined%d.ocs", Game.Clients.getLocalID()).c_str(), pScenarioFilename) ||
+	    !C4Group_CopyItem(pScenario->getFile(), pScenarioFilename->c_str()) ||
+	    !C4Group_UnpackDirectory(pScenarioFilename->c_str()))
 		return false;
 
 	// create unpacked copy of dynamic data
-	char szTempDynamic[_MAX_PATH_LEN];
-	if (!ResList.FindTempResFileName(pDynamic->getFile(), szTempDynamic) ||
-	    !C4Group_CopyItem(pDynamic->getFile(), szTempDynamic) ||
-	    !C4Group_UnpackDirectory(szTempDynamic))
+	std::string TempDynamic;
+	if (!ResList.FindTempResFileName(pDynamic->getFile(), &TempDynamic) ||
+	    !C4Group_CopyItem(pDynamic->getFile(), TempDynamic.c_str()) ||
+	    !C4Group_UnpackDirectory(TempDynamic.c_str()))
 		return false;
 
 	// unpack Material.ocg if materials need to be merged
-	std::string MaterialScenario = FormatString("%s" DirSep  C4CFN_Material, szScenario);
-	std::string MaterialDynamic = FormatString("%s" DirSep  C4CFN_Material, szTempDynamic);
+	std::string MaterialScenario = *pScenarioFilename + DirSep C4CFN_Material;
+	std::string MaterialDynamic = TempDynamic + DirSep C4CFN_Material;
 	if (FileExists(MaterialScenario.c_str()) && FileExists(MaterialDynamic.c_str()))
 		if (!C4Group_UnpackDirectory(MaterialScenario.c_str()) ||
 		    !C4Group_UnpackDirectory(MaterialDynamic.c_str()))
@@ -625,13 +625,13 @@ bool C4Network2::RetrieveScenario(char *szScenario)
 
 	// move all dynamic files to scenario
 	C4Group ScenGrp;
-	if (!ScenGrp.Open(szScenario) ||
-	    !ScenGrp.Merge(szTempDynamic))
+	if (!ScenGrp.Open(pScenarioFilename->c_str()) ||
+	    !ScenGrp.Merge(TempDynamic.c_str()))
 		return false;
 	ScenGrp.Close();
 
 	// remove dynamic temp file
-	EraseDirectory(szTempDynamic);
+	EraseDirectory(TempDynamic.c_str());
 
 	// remove dynamic - isn't needed any more and will soon be out-of-date
 	pDynamic->Remove();
@@ -1775,15 +1775,15 @@ bool C4Network2::CreateDynamic(bool fInit)
 	Log(LoadResStr("IDS_NET_SAVING"));
 	// compose file name
 	std::string szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).c_str()));
-	char szDynamicFilename[_MAX_PATH_LEN];
-	if (!ResList.FindTempResFileName(szDynamicBase.c_str(), szDynamicFilename))
+	std::string DynamicFilename;
+	if (!ResList.FindTempResFileName(szDynamicBase.c_str(), &DynamicFilename))
 		Log(LoadResStr("IDS_NET_SAVE_ERR_CREATEDYNFILE"));
 	// save dynamic data
 	C4GameSaveNetwork SaveGame(fInit);
-	if (!SaveGame.Save(szDynamicFilename) || !SaveGame.Close())
+	if (!SaveGame.Save(DynamicFilename.c_str()) || !SaveGame.Close())
 		{ Log(LoadResStr("IDS_NET_SAVE_ERR_SAVEDYNFILE")); return false; }
 	// add resource
-	C4Network2Res::Ref pRes = ResList.AddByFile(szDynamicFilename, true, NRT_Dynamic);
+	C4Network2Res::Ref pRes = ResList.AddByFile(DynamicFilename.c_str(), true, NRT_Dynamic);
 	if (!pRes) { Log(LoadResStr("IDS_NET_SAVE_ERR_ADDDYNDATARES")); return false; }
 	// save
 	ResDynamic = pRes->getCore();

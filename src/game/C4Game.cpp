@@ -498,15 +498,15 @@ bool C4Game::Init()
 		}
 
 		// get scenario
-		char scenario_filename[_MAX_PATH_LEN];
+		std::string scenario_filename;
 		SetInitProgress(6);
-		if (!Network.RetrieveScenario(scenario_filename))
+		if (!Network.RetrieveScenario(&scenario_filename))
 		{
 			return false;
 		}
 
 		// open new scenario
-		SCopy(scenario_filename, ScenarioFilename, _MAX_PATH);
+		SCopy(scenario_filename.c_str(), ScenarioFilename, _MAX_PATH);
 		if (!OpenScenario())
 		{
 			return false;
