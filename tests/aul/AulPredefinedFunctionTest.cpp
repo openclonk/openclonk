@@ -197,3 +197,10 @@ TEST_F(AulPredefFunctionTest, Trivial)
 	EXPECT_EQ(C4Value(true), RunCode("var a = [[1,2],[3,1]]; SortArrayByArrayElement(a,1); return DeepEqual([[3,1],[1,2]], a);"));
 	EXPECT_EQ(C4Value(true), RunExpr("DeepEqual([\"a\",\"b\"], GetProperties({a=1,b=2}))"));
 }
+
+TEST_F(AulPredefFunctionTest, ComputeHash)
+{
+	// Scenarios store hashes (e.g. keypad codes), so the output must never change.
+	// The raw BLAKE2b-160 digest of "abc" is 384264f676f39536840523f284921cdc68b6846b.
+	EXPECT_EQ(C4VString("i6}fHCjQ$SGASQ>GPWtgxTSOf"), RunExpr("_Crypto->_ComputeHash(\"abc\", 25)"));
+}
