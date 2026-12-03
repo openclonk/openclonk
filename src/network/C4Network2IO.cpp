@@ -507,7 +507,7 @@ bool C4Network2IO::OnConn(const C4NetIO::addr_t &PeerAddr, const C4NetIO::addr_t
 
 #if(C4NET2IO_DUMP_LEVEL > 1)
 	Application.InteractiveThread.ThreadLogS("OnConn: %s %s",
-	           C4TimeMilliseconds::Now().AsString().getData(),
+	           C4TimeMilliseconds::Now().AsString().c_str(),
 	           getNetIOName(pNetIO));
 #endif
 	// search connection
@@ -563,7 +563,7 @@ void C4Network2IO::OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const
 	}
 #if(C4NET2IO_DUMP_LEVEL > 1)
 	Application.InteractiveThread.ThreadLogS("OnDisconn: %s %s",
-	           C4TimeMilliseconds::Now().AsString().getData(),
+	           C4TimeMilliseconds::Now().AsString().c_str(),
 	           getNetIOName(pNetIO));
 #endif
 	// find connection
@@ -595,7 +595,7 @@ void C4Network2IO::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
 #endif
 #if(C4NET2IO_DUMP_LEVEL > 1)
 	Application.InteractiveThread.ThreadLogS("OnPacket: %s status %02x %s",
-	           C4TimeMilliseconds::Now().AsString().getData(),
+	           C4TimeMilliseconds::Now().AsString().c_str(),
 	           rPacket.getStatus(), getNetIOName(pNetIO));
 #endif
 	if (pNetIO == pNetIO_UDP && IsPuncherAddr(rPacket.getAddr()))
@@ -861,7 +861,7 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 	{
 		// StdStrBuf PacketDump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdaptrPacket);
 		StdStrBuf PacketHeader = FormatString("HandlePacket: %s by %s (%lu bytes, counter %d)",
-		                                      C4TimeMilliseconds::Now().AsString().getData(),
+		                                      C4TimeMilliseconds::Now().AsString().c_str(),
 		                                      pConn->getPeerAddr().ToString().getData(),
 		                                      static_cast<unsigned long>(rPacket.getSize()), pConn->getInPacketCounter());
 		StdStrBuf Dump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(Pkt, PacketHeader.getData()));

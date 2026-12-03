@@ -96,7 +96,7 @@ bool C4ParticleDef::Load(C4Group &group)
 	{
 		if (!Compile(particle_source, Filename.c_str()))
 		{
-			DebugLogF("invalid particle def at '%s'", group.GetFullName().getData());
+			DebugLogF("invalid particle def at '%s'", group.GetFullName().c_str());
 			delete [] particle_source; return false;
 		}
 		delete [] particle_source;

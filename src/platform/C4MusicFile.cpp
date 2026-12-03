@@ -28,7 +28,7 @@
 
 void C4MusicFile::Announce()
 {
-	LogF(LoadResStr("IDS_PRC_PLAYMUSIC"), GetFilename(FileName.getData()));
+	LogF(LoadResStr("IDS_PRC_PLAYMUSIC"), GetFilename(FileName.c_str()));
 	announced = true;
 }
 
@@ -37,7 +37,7 @@ bool C4MusicFile::ExtractFile()
 	// safety
 	if (SongExtracted) return true;
 	// extract entry
-	if (!C4Group_CopyItem(FileName.getData(), Config.AtTempPath(C4CFN_TempMusic2))) return false;
+	if (!C4Group_CopyItem(FileName.c_str(), Config.AtTempPath(C4CFN_TempMusic2))) return false;
 	// ok
 	SongExtracted = true;
 	return true;
@@ -54,7 +54,7 @@ bool C4MusicFile::RemTempFile()
 
 bool C4MusicFile::Init(const char *szFile)
 {
-	FileName.Copy(szFile ? szFile : "");
+	FileName = szFile ? szFile : "";
 	return true;
 }
 
@@ -112,7 +112,7 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	{
 		char *file_contents;
 		size_t file_size;
-		if (!C4Group_ReadFile(FileName.getData(), &file_contents, &file_size))
+		if (!C4Group_ReadFile(FileName.c_str(), &file_contents, &file_size))
 			return false;
 		data.SetOwnedData((BYTE *)file_contents, file_size);
 		// C4Group preloaded ogg reader
@@ -125,7 +125,7 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	else
 	{
 		// Load directly from file
-		if (!source_file.Open(FileName.getData()))
+		if (!source_file.Open(FileName.c_str()))
 			return false;
 		// Uncompressed file ogg reader
 		callbacks.read_func = &::C4SoundLoaders::VorbisLoader::file_read_func;
@@ -166,9 +166,7 @@ bool C4MusicFileOgg::Init(const char *strFile)
 				for (;;)
 				{
 					int delimeter = SCharPos(';', categories_string);
-					StdCopyStrBuf category;
-					category.Copy(categories_string, delimeter >= 0 ? delimeter : SLen(categories_string));
-					categories.push_back(category);
+					categories.emplace_back(categories_string, delimeter >= 0 ? delimeter : SLen(categories_string));
 					if (delimeter < 0) break;
 					categories_string += delimeter+1;
 				}
@@ -183,20 +181,19 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	return loaded = true;
 }
 
-StdStrBuf C4MusicFileOgg::GetDebugInfo() const
+std::string C4MusicFileOgg::GetDebugInfo() const
 {
-	StdStrBuf result;
-	result.Append(FileName);
-	result.AppendFormat("[%.0lf]", last_playback_pos_sec);
-	result.AppendChar('[');
+	std::string result = FileName;
+	result += FormatString("[%.0lf]", last_playback_pos_sec);
+	result += '[';
 	bool sec = false;
 	for (const auto & category : categories)
 	{
-		if (sec) result.AppendChar(',');
-		result.Append(category.getData());
+		if (sec) result += ',';
+		result += category;
 		sec = true;
 	}
-	result.AppendChar(']');
+	result += ']';
 	return result;
 }
 
@@ -220,7 +217,7 @@ bool C4MusicFileOgg::PrepareSourceFileReading()
 	// ensure file is open
 	if (!source_file.IsOpen())
 	{
-		if (!source_file.Open(FileName.getData())) return false;
+		if (!source_file.Open(FileName.c_str())) return false;
 		if (last_source_file_pos) if (source_file.Seek(last_source_file_pos, SEEK_SET) < 0) return false;
 	}
 	return true;
@@ -331,7 +328,7 @@ bool C4MusicFileOgg::HasCategory(const char *szcat) const
 	if (!szcat) return false;
 	// check all stored categories
 	for (const auto & category : categories)
-		if (WildcardMatch(szcat, category.getData()))
+		if (WildcardMatch(szcat, category.c_str()))
 			return true;
 	return false;
 }

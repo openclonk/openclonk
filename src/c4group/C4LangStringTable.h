@@ -31,10 +31,12 @@ public:
 	C4LangStringTable() = default;
 	const std::string &Translate(const std::string &text) const;
 	bool HasTranslation(const std::string &text) const;
-	// do replacement in buffer
-	// if any replacement is done, the buffer will be realloced
+	// Replaces $Name$ by the translation of Name
+	std::string ReplaceStrings(std::string_view text) const;
+	void ReplaceStrings(std::string &text) const { text = ReplaceStrings(std::string_view(text)); }
+	// Transitional overloads for callers that still use StdStrBuf
 	void ReplaceStrings(StdStrBuf &rBuf);
-	void ReplaceStrings(const StdStrBuf &rBuf, StdStrBuf &rTarget);
+	void ReplaceStrings(std::string_view source, StdStrBuf &rTarget);
 
 	void AddRef() { ++ref_count;  }
 	void DelRef() { if (!--ref_count) delete this; }

@@ -179,7 +179,7 @@ bool C4FileMonitor::Execute(int iTimeout, pollfd *)
 			{
 				const _FILE_NOTIFY_INFORMATION *pNotify = reinterpret_cast<const _FILE_NOTIFY_INFORMATION *>(pPos);
 				// Handle
-				HandleNotify(pWatch->DirName.getData(), pNotify);
+				HandleNotify(pWatch->DirName.c_str(), pNotify);
 				// Get next entry
 				if (!pNotify->NextEntryOffset) break;
 				pPos += pNotify->NextEntryOffset;
@@ -220,19 +220,21 @@ void C4FileMonitor::HandleNotify(const char *szDir, const _FILE_NOTIFY_INFORMATI
 	int iFileNameBytes = WideCharToMultiByte(iCodePage, 0,
 	                     pNotify->FileName, pNotify->FileNameLength / 2, nullptr, 0, nullptr, nullptr);
 	// Set up filename buffer
-	StdCopyStrBuf Path(szDir);
-	Path.AppendChar(DirectorySeparator);
-	Path.Grow(iFileNameBytes);
-	char *pFilename = Path.getMPtr(SLen(Path.getData()));
+	std::string Path(szDir);
+	Path += DirectorySeparator;
+	size_t iFileNamePos = Path.size();
+	Path.resize(iFileNamePos + iFileNameBytes);
 	// Convert filename
 	int iWritten = WideCharToMultiByte(iCodePage, 0,
 	                                   pNotify->FileName, pNotify->FileNameLength / 2,
-	                                   pFilename, iFileNameBytes,
+	                                   &Path[iFileNamePos], iFileNameBytes,
 	                                   nullptr, nullptr);
 	if (iWritten != iFileNameBytes)
-		Path.Shrink(iFileNameBytes+1);
-	// Send notification
-	Application.InteractiveThread.PushEvent(Ev_FileChange, Path.GrabPointer());
+		Path.resize(iFileNamePos - 1);
+	// Send notification (the event data is never freed, as before)
+	char *pEventData = new char[Path.size() + 1];
+	std::memcpy(pEventData, Path.c_str(), Path.size() + 1);
+	Application.InteractiveThread.PushEvent(Ev_FileChange, pEventData);
 }
 
 #elif not defined(__APPLE__)

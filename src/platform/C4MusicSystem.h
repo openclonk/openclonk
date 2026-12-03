@@ -96,7 +96,7 @@ private:
 	// scenario-defined music level
 	int32_t game_music_level{100};
 	// current play list
-	StdCopyStrBuf playlist;
+	std::string playlist;
 	bool playlist_valid{false};
 	// Set to nonzero to allow pauses between songs
 	int32_t music_break_min, music_break_max, music_break_chance;

@@ -90,8 +90,7 @@ C4SoundEffect* C4SoundSystem::GetEffect(const char *szSndName)
 	// Remember wildcards before adding .* extension - if there are 2 versions with different file extensions, play the last added
 	bool bRandomSound = IsWildcardString(szSndName);
 	// Evaluate sound name
-	StdStrBuf szName;
-	szName.Copy(szSndName ? szSndName : "");
+	std::string szName(szSndName ? szSndName : "");
 	// Any extension accepted
 	DefaultExtension(&szName,"*");
 	// Play nth Sound. Standard: 1
@@ -102,7 +101,7 @@ C4SoundEffect* C4SoundSystem::GetEffect(const char *szSndName)
 		iNumber = 0;
 		// Count matching sounds
 		for (C4SoundEffect *pSfx=FirstSound; pSfx; pSfx=pSfx->Next)
-			if (WildcardMatch(szName.getData(),pSfx->Name.getData()))
+			if (WildcardMatch(szName.c_str(),pSfx->Name.c_str()))
 				++iNumber;
 		// Nothing found? Abort
 		if(iNumber == 0)
@@ -112,7 +111,7 @@ C4SoundEffect* C4SoundSystem::GetEffect(const char *szSndName)
 	// Find requested sound effect in bank
 	C4SoundEffect *pSfx;
 	for (pSfx=FirstSound; pSfx; pSfx=pSfx->Next)
-		if (WildcardMatch(szName.getData(),pSfx->Name.getData()))
+		if (WildcardMatch(szName.c_str(),pSfx->Name.c_str()))
 			if(!--iNumber)
 				break;
 	return pSfx; // Is still nullptr if nothing is found
@@ -137,12 +136,11 @@ C4SoundInstance *C4SoundSystem::NewEffect(const char *szSndName, bool fLoop, int
 C4SoundInstance *C4SoundSystem::FindInstance(const char *szSndName, C4Object *pObj)
 {
 	// Evaluate sound name (see GetEffect)
-	StdStrBuf szName;
-	szName.Copy(szSndName ? szSndName : "");
+	std::string szName(szSndName ? szSndName : "");
 	DefaultExtension(&szName,"*");
 	// Find an effect with a matching instance
 	for (C4SoundEffect *csfx = FirstSound; csfx; csfx = csfx->Next)
-		if (WildcardMatch(szName.getData(), csfx->Name.getData()))
+		if (WildcardMatch(szName.c_str(), csfx->Name.c_str()))
 		{
 			C4SoundInstance *pInst = csfx->GetInstance(pObj);
 			if (pInst) return pInst;
@@ -162,22 +160,22 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 		return LoadEffects(g, namespace_prefix, false);
 	}
 	int32_t iNum=0;
-	StdStrBuf szFilename;
-	StdStrBuf szFileType;
+	std::string szFilename;
 	C4SoundEffect *nsfx;
 	// Process segmented list of file types
-	for (int32_t i = 0; StdStrBuf(C4CFN_SoundFiles).GetSection(i, &szFileType, '|'); i++)
+	for (int32_t i = 0; std::optional<std::string_view> section = GetSection(C4CFN_SoundFiles, i, '|'); i++)
 	{
+		std::string szFileType(*section);
 		// Search all sound files in group
 		hGroup.ResetSearch();
-		while (hGroup.FindNextEntry(szFileType.getData(), &szFilename))
+		while (hGroup.FindNextEntry(szFileType.c_str(), &szFilename))
 			// Create and load effect
 			if ((nsfx = new C4SoundEffect))
 			{
-				if (nsfx->Load(szFilename.getData(), hGroup, namespace_prefix))
+				if (nsfx->Load(szFilename.c_str(), hGroup, namespace_prefix))
 				{
 					// Overload same name effects
-					RemoveEffect(nsfx->Name.getData());
+					RemoveEffect(nsfx->Name.c_str());
 					// Add effect
 					nsfx->Next=FirstSound;
 					FirstSound=nsfx;
@@ -186,7 +184,7 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 				else
 				{
 					if (Config.Sound.RXSound)
-						LogF("Warning: could not load sound %s", szFilename.getData());
+						LogF("Warning: could not load sound %s", szFilename.c_str());
 					delete nsfx;
 				}
 			}
@@ -199,18 +197,18 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 		{
 			// Load from subgroup as a sub-namespace
 			// get namespace name
-			StdStrBuf sub_namespace;
+			std::string sub_namespace;
 			if (namespace_prefix)
 			{
-				sub_namespace.Copy(namespace_prefix);
-				sub_namespace.Append("::");
+				sub_namespace = namespace_prefix;
+				sub_namespace += "::";
 			}
-			sub_namespace.Append(szFilename.getData(), szFilename.getLength() - strlen(C4CFN_SoundSubgroups) + 1);
+			sub_namespace.append(szFilename, 0, szFilename.size() - strlen(C4CFN_SoundSubgroups) + 1);
 			// load from child group
 			C4Group subgroup;
-			if (subgroup.OpenAsChild(&hGroup, szFilename.getData(), false, false))
+			if (subgroup.OpenAsChild(&hGroup, szFilename.c_str(), false, false))
 			{
-				iNum += LoadEffects(subgroup, sub_namespace.getData(), false);
+				iNum += LoadEffects(subgroup, sub_namespace.c_str(), false);
 			}
 		}
 	}
@@ -224,7 +222,7 @@ int32_t C4SoundSystem::RemoveEffect(const char *szFilename)
 	for (C4SoundEffect *pSfx=FirstSound; pSfx; pSfx=pNext)
 	{
 		pNext=pSfx->Next;
-		if (WildcardMatch(szFilename,pSfx->Name.getData()))
+		if (WildcardMatch(szFilename,pSfx->Name.c_str()))
 		{
 			delete pSfx;
 			if (pPrev) pPrev->Next=pNext;

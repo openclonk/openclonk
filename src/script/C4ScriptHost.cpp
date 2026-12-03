@@ -217,7 +217,7 @@ void C4ScriptHost::MakeScript()
 	}
 	else
 	{
-		Script.Ref(GetDataBuf());
+		Script.Copy(GetData());
 	}
 
 	// preparse script

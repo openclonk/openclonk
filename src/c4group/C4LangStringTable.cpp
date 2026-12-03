@@ -88,84 +88,52 @@ void C4LangStringTable::PopulateStringTable() const
 	while (*data++);
 }
 
-void C4LangStringTable::ReplaceStrings(const StdStrBuf &rBuf, StdStrBuf &rTarget)
+std::string C4LangStringTable::ReplaceStrings(std::string_view text) const
 {
-	if (!rBuf.getLength())
-	{
-		return;
-	}
-	// grab char ptr from buf
-	const char *Data = rBuf.getData();
-
-	// Find Replace Positions
-	int iScriptLen = SLen(Data);
-	struct RP { const char *Pos; std::string String; unsigned int Len; RP *Next; } *pRPList = nullptr, *pRPListEnd = nullptr;
-	for (const char *pPos = SSearch(Data, "$"); pPos; pPos = SSearch(pPos, "$"))
+	std::string result;
+	// Part of text that has been copied to result
+	size_t copied = 0;
+	for (size_t pos = text.find('$'); pos != std::string_view::npos; pos = text.find('$', pos))
 	{
 		// Get name
-		char szStringName[C4MaxName + 1];
-		SCopyUntil(pPos, szStringName, '$', C4MaxName); pPos += SLen(szStringName) + 1;
-		if (*(pPos-1) != '$') continue;
+		size_t name_start = pos + 1;
+		size_t name_length = std::min<size_t>(text.find('$', name_start) - name_start, C4MaxName);
+		pos = name_start + name_length + 1;
+		if (name_start + name_length >= text.size() || text[name_start + name_length] != '$') continue;
+		std::string name(text.substr(name_start, name_length));
 		// valid?
-		const char *pPos2 = szStringName;
-		while (*pPos2)
-			if (!IsIdentifier(*(pPos2++)))
-				break;
-		if (*pPos2) continue;
-		// check termination
+		bool valid = true;
+		for (char c : name)
+			if (!IsIdentifier(c))
+				valid = false;
+		if (!valid) continue;
 		try
 		{
 			// search in string table
-			std::string pStrTblEntry = Translate(szStringName);
-			// add new replace-position entry
-			RP *pnRP = new RP;
-			pnRP->Pos = pPos - SLen(szStringName) - 2;
-			pnRP->String = pStrTblEntry;
-			pnRP->Len = SLen(szStringName) + 2;
-			pnRP->Next = nullptr;
-			pRPListEnd = (pRPListEnd ? pRPListEnd->Next : pRPList) = pnRP;
-			// calculate new script length
-			iScriptLen += pStrTblEntry.size() - pnRP->Len;
+			const std::string &entry = Translate(name);
+			result.append(text, copied, name_start - 1 - copied);
+			result.append(TextUntil(TextUntil(entry, '\n'), '\r'));
+			copied = pos;
 		}
 		catch (NoSuchTranslation &)
 		{
-			LogF(R"(%s: string table entry not found: "%s")", GetFilePath() ? GetFilePath() : "<unknown>", szStringName);
+			LogF(R"(%s: string table entry not found: "%s")", GetFilePath() ? GetFilePath() : "<unknown>", name.c_str());
 		}
 	}
-	// Alloc new Buffer
-	char *pNewBuf;
-	StdStrBuf sNewBuf;
-	sNewBuf.SetLength(iScriptLen);
-	pNewBuf = sNewBuf.getMData();
-	// Copy data
-	const char *pRPos = Data; char *pWPos = pNewBuf;
-	for (RP *pRPPos = pRPList; pRPPos; pRPPos = pRPPos->Next)
-	{
-		// copy preceding string data
-		SCopy(pRPos, pWPos, pRPPos->Pos - pRPos);
-		pWPos += pRPPos->Pos - pRPos;
-		// copy string
-		SCopyUntil(pRPPos->String.c_str(), pWPos, '\n');
-		SReplaceChar(pWPos, '\r', '\0');
-		// advance
-		pRPos = pRPPos->Pos + pRPPos->Len;
-		pWPos += SLen(pWPos);
-	}
-	SCopy(pRPos, pWPos);
+	result.append(text, copied);
+	return result;
+}
 
-	while (pRPList)
+void C4LangStringTable::ReplaceStrings(std::string_view source, StdStrBuf &rTarget)
+{
+	if (source.empty())
 	{
-		RP *pRP = pRPList;
-		pRPList = pRP->Next;
-		delete pRP;
+		return;
 	}
-
-	// assign this buf
-	rTarget.Clear();
-	rTarget.Take(std::move(sNewBuf));
+	rTarget.Copy(ReplaceStrings(source).c_str());
 }
 
 void C4LangStringTable::ReplaceStrings(StdStrBuf &rBuf)
 {
-	ReplaceStrings(rBuf, rBuf);
+	ReplaceStrings(std::string_view(rBuf), rBuf);
 }

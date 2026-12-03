@@ -72,7 +72,7 @@ private:
 	struct TreeWatch
 	{
 		HANDLE hDir;
-		StdCopyStrBuf DirName;
+		std::string DirName;
 		OVERLAPPED ov;
 		char Buffer[1024];
 		TreeWatch *Next;

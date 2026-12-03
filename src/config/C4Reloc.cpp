@@ -32,19 +32,19 @@ void C4Reloc::Init()
 	// We currently don't have any valid case where overloading system files would make sense so just give higher priority to the system path for now.
 #ifndef __APPLE__
 	// Add planet subfolder with highest priority because it's used when starting directly from the repository with binaries in the root folder
-	StdCopyStrBuf planet(Config.General.ExePath);
-	planet.AppendBackslash();
-	planet.Append("planet");
-	if (DirectoryExists(planet.getData()))
+	std::string planet(Config.General.ExePath);
+	AppendBackslash(planet);
+	planet += "planet";
+	if (DirectoryExists(planet.c_str()))
 	{
 		// Only add planet if it's a valid contents folder.
 		// Because users may create a folder "planet" in their source repos.
-		StdCopyStrBuf planet_system_check(planet);
-		planet_system_check.AppendBackslash();
-		planet_system_check.Append(C4CFN_System);
-		if (ItemExists(planet_system_check.getData()))
+		std::string planet_system_check(planet);
+		AppendBackslash(planet_system_check);
+		planet_system_check += C4CFN_System;
+		if (ItemExists(planet_system_check.c_str()))
 		{
-			AddPath(planet.getData());
+			AddPath(planet.c_str());
 		}
 	}
 #endif
@@ -71,7 +71,7 @@ bool C4Reloc::AddPath(const char* path, PathType pathType)
 		return false;
 	}
 
-	Paths.emplace_back(StdCopyStrBuf(path), pathType);
+	Paths.emplace_back(path, pathType);
 	return true;
 }
 
@@ -82,7 +82,7 @@ C4Reloc::const_iterator& C4Reloc::const_iterator::operator++()
 	{
 		if ((*pathListIter).pathType == C4Reloc::PathType::PATH_IncludingSubdirectories)
 		{
-			DirectoryIterator subdir((*pathListIter).strBuf.getData());
+			DirectoryIterator subdir((*pathListIter).strBuf.c_str());
 			if (*subdir)
 				subdirIters.emplace(subdir);
 			else
@@ -121,7 +121,7 @@ const C4Reloc::PathInfo & C4Reloc::const_iterator::operator*() const
 	if (!subdirIters.empty())
 	{
 		const DirectoryIterator &currentSubdir = subdirIters.top();
-		temporaryPathInfo.reset(new C4Reloc::PathInfo(StdStrBuf(*currentSubdir), PathType::PATH_Regular));
+		temporaryPathInfo.reset(new C4Reloc::PathInfo(*currentSubdir, PathType::PATH_Regular));
 		return *temporaryPathInfo;
 	}
 	return *pathListIter;
@@ -162,7 +162,7 @@ bool C4Reloc::Open(C4Group& group, const char* filename) const
 
 	for (const auto & iter : *this)
 	{
-		if (group.Open((iter.strBuf + DirSep + filename).getData()))
+		if (group.Open((iter.strBuf + DirSep + filename).c_str()))
 		{
 			return true;
 		}
@@ -171,22 +171,29 @@ bool C4Reloc::Open(C4Group& group, const char* filename) const
 	return false;
 }
 
-bool C4Reloc::LocateItem(const char* filename, StdStrBuf& str) const
+std::optional<std::string> C4Reloc::LocateItem(const char* filename) const
 {
 	if (IsGlobalPath(filename))
 	{
-		str.Copy(filename);
-		return true;
+		return std::string(filename);
 	}
 
 	for(const auto & iter : *this)
 	{
-		str.Copy(iter.strBuf + DirSep + filename);
-		if (ItemExists(str.getData()))
+		std::string str = iter.strBuf + DirSep + filename;
+		if (ItemExists(str.c_str()))
 		{
-			return true;
+			return str;
 		}
 	}
 
-	return false;
+	return std::nullopt;
+}
+
+bool C4Reloc::LocateItem(const char* filename, StdStrBuf& str) const
+{
+	std::optional<std::string> path = LocateItem(filename);
+	if (!path) return false;
+	str.Copy(path->c_str());
+	return true;
 }

@@ -54,19 +54,17 @@ C4TimeMilliseconds C4TimeMilliseconds::Now()
 
 #endif
 
-StdCopyStrBuf C4TimeMilliseconds::AsString() const
+std::string C4TimeMilliseconds::AsString() const
 {
 	if (inf == PositiveInfinity)
 	{
-		return StdCopyStrBuf("POSITIVE INFINITY");
+		return "POSITIVE INFINITY";
 	}
 	if (inf == NegativeInfinity)
 	{
-		return StdCopyStrBuf("NEGATIVE INFINITY");
+		return "NEGATIVE INFINITY";
 	}
-	StdCopyStrBuf string;
-	string.Format("%u:%02u:%02u:%03u:",time / 1000 / 60 / 60, (time / 1000 / 60) % 60, (time / 1000) % 60, time % 1000);
-	return StdCopyStrBuf(string);
+	return FormatString("%u:%02u:%02u:%03u:",time / 1000 / 60 / 60, (time / 1000 / 60) % 60, (time / 1000) % 60, time % 1000);
 }
 
 C4TimeMilliseconds& C4TimeMilliseconds::operator=(const C4TimeMilliseconds& rhs) = default;

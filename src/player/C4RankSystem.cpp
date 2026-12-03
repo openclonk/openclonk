@@ -50,8 +50,7 @@ int C4RankSystem::Init(const char *szRegister,
 	while (Checking)
 	{
 		sprintf(keyname,"Rank%03d",crank+1);
-		rankname = GetRegistryString(Register,keyname);
-		if (!rankname.isNull())
+		if (GetRegistryString(Register,keyname))
 		{
 			// Rank present
 			crank++;
@@ -59,6 +58,7 @@ int C4RankSystem::Init(const char *szRegister,
 		else
 		{
 			// Rank not defined, check for default
+			rankname.Clear();
 			rankname.AppendChars('\0', C4MaxName);
 			if (SCopySegment(szDefRanks,crank,rankname.getMData(),'|',C4MaxName)
 			    && SetRegistryString(Register,keyname,rankname.getData()))
@@ -217,11 +217,9 @@ StdStrBuf C4RankSystem::GetRankName(int iRank, bool fReturnLastIfOver)
 	while (iRank>=0)
 	{
 		char keyname[30];
-		StdCopyStrBuf rankname;
 		sprintf(keyname,"Rank%03d",iRank+1);
-		rankname = GetRegistryString(Register,keyname);
-		if (!rankname.isNull())
-			return rankname;
+		if (std::optional<std::string> rankname = GetRegistryString(Register,keyname))
+			return StdStrBuf(*rankname);
 		if (!fReturnLastIfOver) return StdStrBuf();
 		--iRank;
 	}
@@ -247,7 +245,7 @@ bool C4RankSystem::Check(int iRank, const char  *szDefRankName)
 #ifdef _WIN32
 	char keyname[30];
 	sprintf(keyname,"Rank%03d",iRank);
-	if (!GetRegistryString(Register,keyname).isNull())
+	if (GetRegistryString(Register,keyname))
 		return false;
 	if (!szDefRankName || (SLen(szDefRankName)>C4MaxName))
 		return false;

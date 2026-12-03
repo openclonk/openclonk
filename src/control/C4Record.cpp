@@ -401,7 +401,7 @@ bool C4Playback::Open(C4Group &rGrp)
 		if (fLoadSequential)
 		{
 			if (!rGrp.FindEntry(C4CFN_CtrlRec)) return false;
-			if (!playbackFile.Open(FormatString("%s%c%s", rGrp.GetFullName().getData(), (char) DirectorySeparator, (const char *) C4CFN_CtrlRec).c_str())) return false;
+			if (!playbackFile.Open(FormatString("%s%c%s", rGrp.GetFullName().c_str(), (char) DirectorySeparator, (const char *) C4CFN_CtrlRec).c_str())) return false;
 			// forcing first chunk to be read; will call ReadBinary
 			currChunk = chunks.end();
 			if (!NextSequentialChunk())

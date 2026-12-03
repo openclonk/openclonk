@@ -131,7 +131,7 @@ bool C4ObjectInfo::Save(C4Group &hGroup, bool fStoreTiny, C4DefList *pDefs)
 				else
 				{
 					// Could not rename. Not fatal; just use old file
-					LogF("Error adjusting crew info for %s into %s: Rename error from %s to %s!", Name, hGroup.GetFullName().getData(), Filename.getData(), szTempGroup.getData());
+					LogF("Error adjusting crew info for %s into %s: Rename error from %s to %s!", Name, hGroup.GetFullName().c_str(), Filename.getData(), szTempGroup.getData());
 				}
 			}
 		}

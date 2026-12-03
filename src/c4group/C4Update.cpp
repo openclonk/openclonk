@@ -77,19 +77,19 @@ bool C4Group_ApplyUpdate(C4Group &hGroup, unsigned long ParentProcessID)
 				return false;
 				// Target not found: keep going
 			case C4UPD_CHK_NO_SOURCE:
-				fprintf(stderr, "Target %s for update %s not found. Ignoring.\n", Upd.DestPath.getData(), Upd.Name);
+				fprintf(stderr, "Target %s for update %s not found. Ignoring.\n", Upd.DestPath.c_str(), Upd.Name);
 				return true;
 				// Target mismatch: abort updating
 			case C4UPD_CHK_BAD_SOURCE:
-				fprintf(stderr, "Target %s incorrect version for update %s. Ignoring.\n", Upd.DestPath.getData(), Upd.Name);
+				fprintf(stderr, "Target %s incorrect version for update %s. Ignoring.\n", Upd.DestPath.c_str(), Upd.Name);
 				return true;
 				// Target already updated: keep going
 			case C4UPD_CHK_ALREADY_UPDATED:
-				fprintf(stderr,"Target %s already up-to-date at %s.\n", Upd.DestPath.getData(), Upd.Name);
+				fprintf(stderr,"Target %s already up-to-date at %s.\n", Upd.DestPath.c_str(), Upd.Name);
 				return true;
 				// Ok to perform update
 			case C4UPD_CHK_OK:
-				printf("Updating %s to %s... ", Upd.DestPath.getData(), Upd.Name);
+				printf("Updating %s to %s... ", Upd.DestPath.c_str(), Upd.Name);
 				// Make sure the user sees the message while the work is in progress
 				fflush(stdout);
 				// Execute update
@@ -115,28 +115,29 @@ bool C4Group_ApplyUpdate(C4Group &hGroup, unsigned long ParentProcessID)
 		if (hGroup.EntryCount() - hGroup.EntryCount(C4CFN_UpdateCore) - hGroup.EntryCount("*.ocu") > 0)
 		{
 			// Notice: AutoUpdate.txt is currently not processed...
-			StdStrBuf strEntry;
-			StdStrBuf strList;
+			std::string strEntry;
+			std::string strList;
 			printf("Updating binaries...\n");
 			hGroup.ResetSearch();
 			// Look for binaries
 			while (hGroup.FindNextEntry("*", &strEntry))
 				// Accept everything except *.ocu, AutoUpdate.txt, and c4group.exe (which is assumed not to work under Windows)
-				if (!WildcardMatch("*.ocu", strEntry.getData()) && !WildcardMatch(C4CFN_UpdateCore, strEntry.getData()) && !WildcardMatch("c4group.exe", strEntry.getData()))
+				if (!WildcardMatch("*.ocu", strEntry.c_str()) && !WildcardMatch(C4CFN_UpdateCore, strEntry.c_str()) && !WildcardMatch("c4group.exe", strEntry.c_str()))
 					{ strList += strEntry; strList += ";"; }
 			// Extract binaries to current working directory
-			if (!hGroup.Extract(strList.getData()))
+			if (!hGroup.Extract(strList.c_str()))
 				return false;
 			// If extracted file is a group, explode it (this is meant for Clonk.app on Mac)
-			for (int i = 0; C4Group_GetSegment(strList.getData(), i, &strEntry, ';'); i++)
+			for (int i = 0; std::optional<std::string> segment = C4Group_GetSegment(strList.c_str(), i, ';'); i++)
 			{
 				// (like SGetModule: skip surrounding spaces)
-				SClearFrontBack(strEntry.getMData());
-				strEntry.SetLength(std::strlen(strEntry.getData()));
-				if (C4Group_IsGroup(strEntry.getData()))
+				strEntry = *segment;
+				strEntry.erase(0, strEntry.find_first_not_of(' '));
+				strEntry.erase(strEntry.find_last_not_of(' ') + 1);
+				if (C4Group_IsGroup(strEntry.c_str()))
 				{
-					printf("Exploding: %s\n", strEntry.getData());
-					if (!C4Group_ExplodeDirectory(strEntry.getData()))
+					printf("Exploding: %s\n", strEntry.c_str());
+					if (!C4Group_ExplodeDirectory(strEntry.c_str()))
 						return false;
 				}
 			}
@@ -146,11 +147,11 @@ bool C4Group_ApplyUpdate(C4Group &hGroup, unsigned long ParentProcessID)
 	if (hGroup.FindEntry("*.ocu"))
 	{
 		// Process all children
-		StdStrBuf strEntry;
+		std::string strEntry;
 		C4Group hChild;
 		hGroup.ResetSearch();
 		while (hGroup.FindNextEntry("*.ocu", &strEntry))
-			if (hChild.OpenAsChild(&hGroup, strEntry.getData()))
+			if (hChild.OpenAsChild(&hGroup, strEntry.c_str()))
 			{
 				bool ok = C4Group_ApplyUpdate(hChild, 0);
 				hChild.Close();
@@ -246,13 +247,13 @@ void C4UpdatePackageCore::CompileFunc(StdCompiler *pComp)
 bool C4UpdatePackageCore::Load(C4Group &hGroup)
 {
 	// Load from group
-	StdStrBuf Source;
-	if (!hGroup.LoadEntryString(C4CFN_UpdateCore,&Source))
+	std::optional<std::string> Source = hGroup.LoadEntryString(C4CFN_UpdateCore);
+	if (!Source)
 		return false;
 	try
 	{
 		// Compile data
-		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(*this, "Update"), Source);
+		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(*this, "Update"), *Source);
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
@@ -267,11 +268,9 @@ bool C4UpdatePackageCore::Save(C4Group &hGroup)
 	try
 	{
 		// decompile data
-		StdStrBuf Core = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*this, "Update"));
-		char *stupid_buffer = new char[Core.getLength() + 1];
-		memcpy(stupid_buffer, Core.getMData(), Core.getLength() + 1);
+		std::string Core = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*this, "Update"));
 		// add to group
-		return hGroup.Add(C4CFN_UpdateCore, stupid_buffer, Core.getLength(), false, true);
+		return hGroup.Add(C4CFN_UpdateCore, Core, false, true);
 	}
 	catch (StdCompiler::Exception * pExc)
 	{
@@ -285,18 +284,18 @@ bool C4UpdatePackageCore::Save(C4Group &hGroup)
 bool C4UpdatePackage::Load(C4Group *pGroup)
 {
 	// read update core
-	StdStrBuf Source;
-	if (!pGroup->LoadEntryString(C4CFN_UpdateCore,&Source))
+	std::optional<std::string> Source = pGroup->LoadEntryString(C4CFN_UpdateCore);
+	if (!Source)
 		return false;
 	try
 	{
 		// Compile data
-		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(*this, "Update"), Source);
+		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(*this, "Update"), *Source);
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
-		StdStrBuf Name = pGroup->GetFullName() + DirSep + C4CFN_UpdateCore;
-		WriteLog("ERROR: %s (in %s)", pExc->Msg.getData(), Name.getData());
+		std::string Name = pGroup->GetFullName() + DirSep + C4CFN_UpdateCore;
+		WriteLog("ERROR: %s (in %s)", pExc->Msg.getData(), Name.c_str());
 		delete pExc;
 		return false;
 	}
@@ -310,7 +309,7 @@ bool C4UpdatePackage::Execute(C4Group *pGroup)
 
 	// search target
 	C4GroupEx TargetGrp;
-	std::string strTargetBuf(DestPath.getData() ? DestPath.getData() : "");
+	std::string strTargetBuf(DestPath);
 	// (extra terminator: the search below starts one character after the beginning, even for empty paths)
 	strTargetBuf.push_back('\0');
 	char *strTarget = &strTargetBuf[0];
@@ -351,7 +350,7 @@ bool C4UpdatePackage::Execute(C4Group *pGroup)
 	{
 		// check checksum
 		uint32_t iCRC32;
-		if (!GetFileCRC(TargetGrp.GetFullName().getData(), &iCRC32))
+		if (!GetFileCRC(TargetGrp.GetFullName().c_str(), &iCRC32))
 			return false;
 		int i = 0;
 		for (; i < UpGrpCnt; i++)
@@ -363,16 +362,16 @@ bool C4UpdatePackage::Execute(C4Group *pGroup)
 	else
 	{
 		// only allow Extra.ocg-Updates
-		if (!SEqual2(DestPath.getData(), "Extra.ocg"))
+		if (!SEqual2(DestPath.c_str(), "Extra.ocg"))
 			return false;
 	}
 
 	// update children
-	StdStrBuf ItemFileName;
+	std::string ItemFileName;
 	pGroup->ResetSearch();
 	while (pGroup->FindNextEntry("*", &ItemFileName))
-		if (!SEqual(ItemFileName.getData(), C4CFN_UpdateCore) && !SEqual(ItemFileName.getData(), C4CFN_UpdateEntries))
-			DoUpdate(pGroup, &TargetGrp, ItemFileName.getData());
+		if (ItemFileName != C4CFN_UpdateCore && ItemFileName != C4CFN_UpdateEntries)
+			DoUpdate(pGroup, &TargetGrp, ItemFileName.c_str());
 
 	// do GrpUpdate
 	if (GrpUpdate)
@@ -419,11 +418,11 @@ bool C4UpdatePackage::Optimize(C4Group *pGroup, const char *strTarget)
 	}
 
 	// update children
-	StdStrBuf ItemFileName;
+	std::string ItemFileName;
 	pGroup->ResetSearch();
 	while (pGroup->FindNextEntry("*", &ItemFileName))
-		if (!SEqual(ItemFileName.getData(), C4CFN_UpdateCore) && !SEqual(ItemFileName.getData(), C4CFN_UpdateEntries))
-			Optimize(pGroup, &TargetGrp, ItemFileName.getData());
+		if (ItemFileName != C4CFN_UpdateCore && ItemFileName != C4CFN_UpdateEntries)
+			Optimize(pGroup, &TargetGrp, ItemFileName.c_str());
 
 	// set header
 	if (TargetGrp.HeadIdentical(*pGroup, true))
@@ -451,7 +450,7 @@ int C4UpdatePackage::Check(C4Group *pGroup)
 
 	// check source file
 	C4Group TargetGrp;
-	if (!TargetGrp.Open(DestPath.getData()))
+	if (!TargetGrp.Open(DestPath.c_str()))
 		return C4UPD_CHK_NO_SOURCE;
 	if (!TargetGrp.IsPacked())
 		return C4UPD_CHK_BAD_SOURCE;
@@ -459,7 +458,7 @@ int C4UpdatePackage::Check(C4Group *pGroup)
 
 	// check source crc
 	uint32_t iCRC32;
-	if (!GetFileCRC(DestPath.getData(), &iCRC32))
+	if (!GetFileCRC(DestPath.c_str(), &iCRC32))
 		return C4UPD_CHK_BAD_SOURCE;
 	// equal to destination group?
 	if (iCRC32 == GrpChks2)
@@ -488,11 +487,11 @@ bool C4UpdatePackage::DoUpdate(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 		if (!ItemGroupTo.OpenAsChild(pGrpTo, strFileName, false, true))
 			return false;
 		// update children
-		StdStrBuf ItemFileName;
+		std::string ItemFileName;
 		ItemGroupFrom.ResetSearch();
 		while (ItemGroupFrom.FindNextEntry("*", &ItemFileName))
-			if (!SEqual(ItemFileName.getData(), C4CFN_UpdateCore) && !SEqual(ItemFileName.getData(), C4CFN_UpdateEntries))
-				DoUpdate(&ItemGroupFrom, &ItemGroupTo, ItemFileName.getData());
+			if (ItemFileName != C4CFN_UpdateCore && ItemFileName != C4CFN_UpdateEntries)
+				DoUpdate(&ItemGroupFrom, &ItemGroupTo, ItemFileName.c_str());
 		if (GrpUpdate)
 		{
 			DoGrpUpdate(&ItemGroupFrom, &ItemGroupTo);
@@ -513,9 +512,9 @@ bool C4UpdatePackage::DoUpdate(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 	else
 	{
 #ifdef _WIN32
-		OutputDebugString(GetWideChar(FormatString("updating %s\\%s\n", pGrpTo->GetFullName().getData(), strFileName).c_str()));
+		OutputDebugString(GetWideChar(FormatString("updating %s\\%s\n", pGrpTo->GetFullName().c_str(), strFileName).c_str()));
 #elif defined(_DEBUG)
-		printf("updating %s\\%s\n", pGrpTo->GetFullName().getData(), strFileName);
+		printf("updating %s\\%s\n", pGrpTo->GetFullName().c_str(), strFileName);
 #endif
 		if (!C4Group_CopyEntry(pGrpFrom, pGrpTo, strFileName))
 			return false;
@@ -534,37 +533,33 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 	if (pUpdateData->LoadEntry(C4CFN_UpdateEntries, &pData, nullptr, 1))
 	{
 		// delete all entries that do not appear in the entries list
-		StdStrBuf strItemName, strItemName2;
+		std::string strItemName;
 		pGrpTo->ResetSearch();
 		while (pGrpTo->FindNextEntry("*", &strItemName))
 		{
 			bool fGotIt = false;
-			for (int i = 0; (fGotIt = C4Group_GetSegment(pData, i, &strItemName2, '|')); i++)
+			for (int i = 0; std::optional<std::string> strItemName2 = C4Group_GetSegment(pData, i, '|'); i++)
 			{
-				// remove separator
-				const char *pSep = strchr(strItemName2.getData(), '=');
-				if (pSep) strItemName2.SetLength(pSep - strItemName2.getData());
-				// in list?
-				if (SEqual(strItemName.getData(), strItemName2.getData()))
+				// remove separator; in list?
+				if (TextUntil(*strItemName2, '=') == strItemName)
+				{
+					fGotIt = true;
 					break;
+				}
 			}
 			if (!fGotIt)
-				pGrpTo->DeleteEntry(strItemName.getData());
+				pGrpTo->DeleteEntry(strItemName.c_str());
 		}
 		// set entry times, set sort list
-		StdStrBuf strSortList;
-		strSortList.Copy("");
-		for (int i = 0; C4Group_GetSegment(pData, i, &strItemName, '|'); i++)
+		std::string strSortList;
+		for (int i = 0; std::optional<std::string> segment = C4Group_GetSegment(pData, i, '|'); i++)
 		{
-			// strip checksum/time (if given)
-			const char *pTime = strchr(strItemName.getData(), '=');
-			if (pTime) strItemName.SetLength(pTime - strItemName.getData());
-			// copy to sort list
-			strSortList.Append(strItemName);
-			strSortList.AppendChar('|');
+			// strip checksum/time (if given); copy to sort list
+			strSortList += TextUntil(*segment, '=');
+			strSortList += '|';
 		}
 		// sort by list
-		pGrpTo->Sort(strSortList.getData());
+		pGrpTo->Sort(strSortList.c_str());
 		delete[] pData;
 	}
 	// copy header from update group
@@ -584,10 +579,10 @@ bool C4UpdatePackage::Optimize(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 	if (!ItemGroupTo.OpenAsChild(pGrpTo, strFileName))
 		return true;
 	// update children
-	StdStrBuf ItemFileName;
+	std::string ItemFileName;
 	ItemGroupFrom.ResetSearch();
 	while (ItemGroupFrom.FindNextEntry("*", &ItemFileName))
-		Optimize(&ItemGroupFrom, &ItemGroupTo, ItemFileName.getData());
+		Optimize(&ItemGroupFrom, &ItemGroupTo, ItemFileName.c_str());
 	// set head
 	if (ItemGroupTo.HeadIdentical(ItemGroupFrom, true))
 		ItemGroupTo.SetHead(ItemGroupFrom);
@@ -649,7 +644,7 @@ bool C4UpdatePackage::MakeUpdate(const char *strFile1, const char *strFile2, con
 		SCopy(strName, Name, C4MaxName);
 	else
 		SCopy(FormatString("%s Update", GetFilename(strFile1)).c_str(), Name, C4MaxName);
-	DestPath.Copy(strFile1);
+	DestPath = strFile1;
 	GrpUpdate = true;
 	if (!GetFileCRC(strFile1, &GrpChks1[UpGrpCnt]))
 		{ WriteLog("Error: could not calc checksum for %s!\n", strFile1); return false; }
@@ -704,21 +699,21 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 	// set header
 	pUpGrp->SetHead(*pGrp2);
 	// compare entries
-	StdStrBuf strItemNameBuf, strItemName2Buf; StdStrBuf EntryList;
+	std::string strItemNameBuf, strItemName2Buf; std::string EntryList;
 	pGrp2->ResetSearch(); if (!*fModified) pGrp1->ResetSearch();
 	int iChangedEntries = 0;
-	while (pGrp2->FindNextEntry("*", &strItemNameBuf, nullptr, strItemNameBuf.getLength() > 0))
+	while (pGrp2->FindNextEntry("*", &strItemNameBuf, nullptr, !strItemNameBuf.empty()))
 	{
-		const char *strItemName = strItemNameBuf.getData();
+		const char *strItemName = strItemNameBuf.c_str();
 		// add to entry list
-		if (!!EntryList) EntryList.AppendChar('|');
-		EntryList.AppendFormat("%s=%d", strItemName, pGrp2->EntryCRC32(strItemName));
+		if (!EntryList.empty()) EntryList += '|';
+		EntryList += FormatString("%s=%d", strItemName, pGrp2->EntryCRC32(strItemName));
 		// no modification detected yet? then check order
 		if (!*fModified)
 		{
-			if (!pGrp1->FindNextEntry("*", &strItemName2Buf, nullptr, strItemName2Buf.getLength() > 0))
+			if (!pGrp1->FindNextEntry("*", &strItemName2Buf, nullptr, !strItemName2Buf.empty()))
 				*fModified = true;
-			else if (!SEqual(strItemName, strItemName2Buf.getData()))
+			else if (strItemNameBuf != strItemName2Buf)
 				*fModified = true;
 		}
 
@@ -733,14 +728,14 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 			if (!pGrp1 || !pChildGrp1->OpenAsChild(pGrp1, strItemName))
 				{ delete pChildGrp1; pChildGrp1 = nullptr; }
 			// open group for update data
-			C4GroupEx UpdGroup; StdStrBuf strTempGroupName;
+			C4GroupEx UpdGroup; std::string strTempGroupName;
 			if (!UpdGroup.OpenAsChild(pUpGrp, strItemName))
 			{
 				// create new group (may be temporary)
-				strTempGroupName.Copy(C4Group_GetTempPath());
-				strTempGroupName.Append("~upd");
+				strTempGroupName = C4Group_GetTempPath();
+				strTempGroupName += "~upd";
 				MakeTempFilename(&strTempGroupName);
-				if (!UpdGroup.Open(strTempGroupName.getData(), true)) { delete pChildGrp1; WriteLog("Error: could not create temp group\n"); return false; }
+				if (!UpdGroup.Open(strTempGroupName.c_str(), true)) { delete pChildGrp1; WriteLog("Error: could not create temp group\n"); return false; }
 			}
 			// do nested MkUp-search
 			bool Modified = false;
@@ -755,8 +750,8 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 			// add group (if modified)
 			if (fSuccess && Modified)
 			{
-				if (strTempGroupName.getLength())
-					if (!pUpGrp->Move(strTempGroupName.getData(), strItemName))
+				if (!strTempGroupName.empty())
+					if (!pUpGrp->Move(strTempGroupName.c_str(), strItemName))
 					{
 						WriteLog("Error: could not add modified group\n");
 						return false;
@@ -770,8 +765,8 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 			}
 			else
 				// delete group (do not remove groups that existed before!)
-				if (strTempGroupName.getLength())
-					if (!EraseItem(strTempGroupName.getData()))
+				if (!strTempGroupName.empty())
+					if (!EraseItem(strTempGroupName.c_str()))
 							{ WriteLog("Error: could not delete temporary directory\n"); return false; }
 			delete pChildGrp1;
 		}
@@ -805,7 +800,7 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 				}
 				iChangedEntries++;
 
-				WriteLog("%s\\%s: update%s\n", pGrp2->GetFullName().getData(), strItemName, fCopied ? "" : " (already in group)");
+				WriteLog("%s\\%s: update%s\n", pGrp2->GetFullName().c_str(), strItemName, fCopied ? "" : " (already in group)");
 			}
 		}
 	}
@@ -817,7 +812,7 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 	}
 
 	if (iChangedEntries > 0)
-		WriteLog("%s: %d/%d changed (%s)\n", pGrp2->GetFullName().getData(), iChangedEntries, pGrp2->EntryCount(), *fModified ? "update" : "skip");
+		WriteLog("%s: %d/%d changed (%s)\n", pGrp2->GetFullName().c_str(), iChangedEntries, pGrp2->EntryCount(), *fModified ? "update" : "skip");
 
 	// success
 	return true;
@@ -826,10 +821,9 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 void C4UpdatePackage::WriteLog(const char *strMsg, ...)
 {
 	va_list arglist; va_start(arglist, strMsg);
-	StdStrBuf strOutp;
-	strOutp.FormatV(strMsg, arglist);
+	std::string strOutp = FormatStringV(strMsg, arglist);
 	va_end(arglist);
-	Log.Write(strOutp.getData(), strOutp.getLength());
+	Log.Write(strOutp.c_str(), strOutp.size());
 	Log.Flush();
-	::Log(strOutp.getData());
+	::Log(strOutp.c_str());
 }

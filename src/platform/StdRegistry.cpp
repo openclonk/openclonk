@@ -22,13 +22,13 @@
 
 #ifdef _WIN32
 
-StdCopyStrBuf GetRegistryString(const char *szSubKey, const char *szValueName)
+std::optional<std::string> GetRegistryString(const char *szSubKey, const char *szValueName)
 {
 	HKEY ckey;
 
 	// Open the key
 	if (RegOpenKeyExW(HKEY_CURRENT_USER, GetWideChar(szSubKey), 0, KEY_READ, &ckey)!=ERROR_SUCCESS)
-		return StdCopyStrBuf();
+		return std::nullopt;
 
 	// Get the value
 	DWORD dwValSize = 128;
@@ -43,13 +43,13 @@ StdCopyStrBuf GetRegistryString(const char *szSubKey, const char *szValueName)
 			RegCloseKey(ckey);
 			if (valtype == REG_SZ)
 			{
-				StdCopyStrBuf nrv(reinterpret_cast<wchar_t*>(sValue));
+				std::string nrv = WStrToString(reinterpret_cast<wchar_t*>(sValue));
 				delete[] sValue;
 				return nrv;
 			} else {
 		default:
 				delete[] sValue;
-				return StdCopyStrBuf();
+				return std::nullopt;
 			}
 			break;
 		case ERROR_MORE_DATA:
@@ -210,18 +210,18 @@ bool RestoreWindowPosition(HWND hwnd,
 	char buffer2[5];
 	int x,y,wdt,hgt;
 	bool fSetSize=true;
-	StdCopyStrBuf regstr = GetRegistryString(szSubKey,szWindowName);
+	std::optional<std::string> regstr = GetRegistryString(szSubKey,szWindowName);
 	// No position stored: cannot restore
-	if (regstr.isNull())
+	if (!regstr)
 		return false;
-	if (regstr == "Maximized")
+	if (*regstr == "Maximized")
 		return !!ShowWindow(hwnd,SW_MAXIMIZE | SW_NORMAL);
-	if (regstr == "Minimized")
+	if (*regstr == "Minimized")
 		return !!ShowWindow(hwnd,SW_MINIMIZE | SW_NORMAL);
-	SCopySegment(regstr.getData(),0,buffer2,',',4); sscanf(buffer2,"%i",&x);
-	SCopySegment(regstr.getData(),1,buffer2,',',4); sscanf(buffer2,"%i",&y);
-	if (SCopySegment(regstr.getData(),2,buffer2,',',4)) sscanf(buffer2,"%i",&wdt); else fSetSize=false;
-	if (SCopySegment(regstr.getData(),3,buffer2,',',4)) sscanf(buffer2,"%i",&hgt); else fSetSize=false;
+	SCopySegment(regstr->c_str(),0,buffer2,',',4); sscanf(buffer2,"%i",&x);
+	SCopySegment(regstr->c_str(),1,buffer2,',',4); sscanf(buffer2,"%i",&y);
+	if (SCopySegment(regstr->c_str(),2,buffer2,',',4)) sscanf(buffer2,"%i",&wdt); else fSetSize=false;
+	if (SCopySegment(regstr->c_str(),3,buffer2,',',4)) sscanf(buffer2,"%i",&hgt); else fSetSize=false;
 	if (!fSetSize)
 	{
 		RECT winpos; if (!GetWindowRect(hwnd,&winpos)) return false;
@@ -272,7 +272,7 @@ bool StdCompilerConfigWrite::Name(const char *szName)
 	pnKey->Handle = nullptr;
 	pnKey->subindex = 0;
 	if (pKey->LastChildName == szName)
-		pnKey->Name.Format("%s%d", szName, (int)++pKey->subindex);
+		pnKey->Name = FormatString("%s%d", szName, (int)++pKey->subindex);
 	else
 	{
 		pnKey->Name = szName;
@@ -393,20 +393,20 @@ void StdCompilerConfigWrite::CreateKey(HKEY hParent)
 		return;
 	// Open/Create registry key
 	if (RegCreateKeyExW(hParent ? hParent : pKey->Parent->Handle,
-	                   pKey->Name.GetWideChar(),
+	                   GetWideChar(pKey->Name.c_str()),
 	                   0, nullptr, REG_OPTION_NON_VOLATILE,
 	                   KEY_WRITE, nullptr,
 	                   &pKey->Handle, nullptr) != ERROR_SUCCESS)
-		excCorrupt("Could not create key %s!", pKey->Name.getData());
+		excCorrupt("Could not create key %s!", pKey->Name.c_str());
 }
 
 void StdCompilerConfigWrite::WriteDWord(uint32_t iVal)
 {
 	// Set the value
-	if (RegSetValueExW(pKey->Parent->Handle, pKey->Name.GetWideChar(),
+	if (RegSetValueExW(pKey->Parent->Handle, GetWideChar(pKey->Name.c_str()),
 	                  0, REG_DWORD, reinterpret_cast<const BYTE *>(&iVal),
 	                  sizeof(iVal)) != ERROR_SUCCESS)
-		excCorrupt("Could not write key %s!", pKey->Name.getData());
+		excCorrupt("Could not write key %s!", pKey->Name.c_str());
 }
 
 void StdCompilerConfigWrite::WriteString(const char *szString)
@@ -415,9 +415,9 @@ void StdCompilerConfigWrite::WriteString(const char *szString)
 	// This is probably pretty inefficient, but config saving only uses it for a few key overloads
 	last_written_string += szString;
 	StdBuf v = GetWideCharBuf(last_written_string.c_str());
-	if (RegSetValueExW(pKey->Parent->Handle, pKey->Name.GetWideChar(),
+	if (RegSetValueExW(pKey->Parent->Handle, GetWideChar(pKey->Name.c_str()),
 	                  0, REG_SZ, getBufPtr<BYTE>(v), v.getSize()) != ERROR_SUCCESS)
-		excCorrupt("Could not write key %s!", pKey->Name.getData());
+		excCorrupt("Could not write key %s!", pKey->Name.c_str());
 }
 
 // *** StdCompilerConfigRead
@@ -445,9 +445,9 @@ StdCompilerConfigRead::~StdCompilerConfigRead()
 bool StdCompilerConfigRead::Name(const char *szName)
 {
 	// Adjust key name for lists
-	StdCopyStrBuf sName;
+	std::string sName;
 	if (pKey->LastChildName == szName)
-		sName.Format("%s%d", szName, (int)++pKey->subindex);
+		sName = FormatString("%s%d", szName, (int)++pKey->subindex);
 	else
 	{
 		sName = szName;
@@ -456,13 +456,13 @@ bool StdCompilerConfigRead::Name(const char *szName)
 	bool fFound = true;
 	// Try to open registry key
 	HKEY hSubKey; DWORD dwType = 0;
-	if (RegOpenKeyExW(pKey->Handle, sName.GetWideChar(),
+	if (RegOpenKeyExW(pKey->Handle, GetWideChar(sName.c_str()),
 	                 0, KEY_READ,
 	                 &hSubKey) != ERROR_SUCCESS)
 	{
 		hSubKey = nullptr;
 		// Try to query value (exists?)
-		if (RegQueryValueExW(pKey->Handle, sName.GetWideChar(),
+		if (RegQueryValueExW(pKey->Handle, GetWideChar(sName.c_str()),
 		                    nullptr, &dwType, nullptr, nullptr) != ERROR_SUCCESS)
 			fFound = false;
 	}
@@ -594,8 +594,8 @@ void StdCompilerConfigRead::String(char **pszString, RawCompileType eType)
 	// Read string, copy into buffer and release buffer (to use buffer allocation method)
 	std::string s;
 	String(s, eType);
-	StdStrBuf sbuf(s.c_str(), true);
-	*pszString = sbuf.GrabPointer();
+	*pszString = static_cast<char *>(malloc(s.size() + 1));
+	std::memcpy(*pszString, s.c_str(), s.size() + 1);
 }
 
 void StdCompilerConfigRead::String(std::string &str, RawCompileType type)
@@ -638,7 +638,7 @@ uint32_t StdCompilerConfigRead::ReadDWord()
 {
 	// Virtual key?
 	if (pKey->Virtual)
-		{ excNotFound("Could not read value %s! Parent key doesn't exist!", pKey->Name.getData()); return 0; }
+		{ excNotFound("Could not read value %s! Parent key doesn't exist!", pKey->Name.c_str()); return 0; }
 	// Wrong type?
 	if (pKey->Type != REG_DWORD && pKey->Type != REG_DWORD_LITTLE_ENDIAN)
 		{ excNotFound("Wrong value type!"); return 0; }
@@ -646,11 +646,11 @@ uint32_t StdCompilerConfigRead::ReadDWord()
 	ResetLastString();
 	// Read
 	uint32_t iVal; DWORD iSize = sizeof(iVal);
-	if (RegQueryValueExW(pKey->Parent->Handle, pKey->Name.GetWideChar(),
+	if (RegQueryValueExW(pKey->Parent->Handle, GetWideChar(pKey->Name.c_str()),
 	                    nullptr, nullptr,
 	                    reinterpret_cast<LPBYTE>(&iVal),
 	                    &iSize) != ERROR_SUCCESS)
-		{ excNotFound("Could not read value %s!", pKey->Name.getData()); return 0; }
+		{ excNotFound("Could not read value %s!", pKey->Name.c_str()); return 0; }
 	// Check size
 	if (iSize != sizeof(iVal))
 		{ excCorrupt("Wrong size of a DWord!"); return 0; }
@@ -667,7 +667,7 @@ void StdCompilerConfigRead::ReadString()
 		// Virtual key?
 		if (pKey->Virtual)
 		{
-			excNotFound("Could not read value %s! Parent key doesn't exist!", pKey->Name.getData()); return;
+			excNotFound("Could not read value %s! Parent key doesn't exist!", pKey->Name.c_str()); return;
 		}
 		// Wrong type?
 		if (pKey->Type != REG_SZ)
@@ -676,22 +676,22 @@ void StdCompilerConfigRead::ReadString()
 		}
 		// Get size of string
 		DWORD iSize;
-		if (RegQueryValueExW(pKey->Parent->Handle, pKey->Name.GetWideChar(),
+		if (RegQueryValueExW(pKey->Parent->Handle, GetWideChar(pKey->Name.c_str()),
 			nullptr, nullptr,
 			nullptr,
 			&iSize) != ERROR_SUCCESS)
 		{
-			excNotFound("Could not read value %s!", pKey->Name.getData()); return;
+			excNotFound("Could not read value %s!", pKey->Name.c_str()); return;
 		}
 		// Allocate string
 		StdBuf Result; Result.SetSize(iSize);
 		// Read
-		if (RegQueryValueExW(pKey->Parent->Handle, pKey->Name.GetWideChar(),
+		if (RegQueryValueExW(pKey->Parent->Handle, GetWideChar(pKey->Name.c_str()),
 			nullptr, nullptr,
 			reinterpret_cast<BYTE *>(Result.getMData()),
 			&iSize) != ERROR_SUCCESS)
 		{
-			excNotFound("Could not read value %s!", pKey->Name.getData()); return;
+			excNotFound("Could not read value %s!", pKey->Name.c_str()); return;
 		}
 		// Check size
 		if (wcslen(getBufPtr<wchar_t>(Result)) + 1 != iSize / sizeof(wchar_t))
@@ -699,8 +699,7 @@ void StdCompilerConfigRead::ReadString()
 			excCorrupt("Wrong size of a string!"); return;
 		}
 		// Remember string
-		StdStrBuf str_result(getBufPtr<wchar_t>(Result));
-		last_read_string = str_result.getData();
+		last_read_string = WStrToString(getBufPtr<wchar_t>(Result));
 		has_read_string = true;
 	}
 }

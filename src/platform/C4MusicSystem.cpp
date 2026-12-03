@@ -102,17 +102,17 @@ bool C4MusicSystem::InitForScenario(C4Group & hGroup)
 {
 	// check if the scenario contains music
 	bool fLocalMusic = false;
-	StdStrBuf MusicDir;
+	std::string MusicDir;
 	if (GrpContainsMusic(hGroup))
 	{
 		// clear global songs
 		ClearSongs();
 		fLocalMusic = true;
 		// add songs
-		MusicDir.Take(Game.ScenarioFile.GetFullName());
-		LoadDir(MusicDir.getData());
+		MusicDir = Game.ScenarioFile.GetFullName();
+		LoadDir(MusicDir.c_str());
 		// log
-		LogF(LoadResStr("IDS_PRC_LOCALMUSIC"), MusicDir.getData());
+		LogF(LoadResStr("IDS_PRC_LOCALMUSIC"), MusicDir.c_str());
 	}
 	// check for music folders in group set
 	C4Group *pMusicFolder = nullptr;
@@ -125,12 +125,12 @@ bool C4MusicSystem::InitForScenario(C4Group & hGroup)
 			fLocalMusic = true;
 		}
 		// add songs
-		MusicDir.Take(pMusicFolder->GetFullName());
-		MusicDir.AppendChar(DirectorySeparator);
-		MusicDir.Append(C4CFN_Music);
-		LoadDir(MusicDir.getData());
+		MusicDir = pMusicFolder->GetFullName();
+		MusicDir += DirectorySeparator;
+		MusicDir += C4CFN_Music;
+		LoadDir(MusicDir.c_str());
 		// log
-		LogF(LoadResStr("IDS_PRC_LOCALMUSIC"), MusicDir.getData());
+		LogF(LoadResStr("IDS_PRC_LOCALMUSIC"), MusicDir.c_str());
 	}
 	// no music?
 	if (!SongCount) return false;
@@ -166,26 +166,26 @@ void C4MusicSystem::Load(const char *szFile)
 
 void C4MusicSystem::LoadDir(const char *szPath)
 {
-	StdStrBuf Path, File;
+	std::string Path, File;
 	C4Group *pDirGroup = nullptr;
 	// split path
-	Path.Copy(szPath ? szPath : "");
-	const char *pFileName = GetFilename(Path.getData());
-	File.Copy(pFileName);
-	if (pFileName > Path.getData()) Path.SetLength(pFileName - Path.getData() - 1);
+	Path = szPath ? szPath : "";
+	const char *pFileName = GetFilename(Path.c_str());
+	File = pFileName;
+	if (pFileName > Path.c_str()) Path.resize(pFileName - Path.c_str() - 1);
 	// no file name?
-	if (!File.getLength())
+	if (File.empty())
 		// -> add the whole directory
-		File.Copy("*");
+		File = "*";
 	// no wildcard match?
-	else if (!SSearch(File.getData(), "*?"))
+	else if (!SSearch(File.c_str(), "*?"))
 	{
 		// then it's either a file or a directory - do the test with C4Group
 		pDirGroup = new C4Group();
 		if (!pDirGroup->Open(szPath))
 		{
 			// so it must be a file
-			if (!pDirGroup->Open(Path.getData()))
+			if (!pDirGroup->Open(Path.c_str()))
 			{
 				// -> file/dir doesn't exist
 				LogF("Music File not found: %s", szPath);
@@ -197,15 +197,15 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		else
 		{
 			// ok, set wildcard (load the whole directory)
-			Path.Copy(szPath);
-			File.Copy("*");
+			Path = szPath;
+			File = "*";
 		}
 	}
 	// open directory group, if not already done so
 	if (!pDirGroup)
 	{
 		pDirGroup = new C4Group();
-		if (!pDirGroup->Open(Path.getData()))
+		if (!pDirGroup->Open(Path.c_str()))
 		{
 			LogF("Music File not found: %s", szPath);
 			delete pDirGroup;
@@ -213,12 +213,12 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		}
 	}
 	// search file(s)
-	StdStrBuf szFile;
+	std::string szFile;
 	pDirGroup->ResetSearch();
-	while (pDirGroup->FindNextEntry(File.getData(), &szFile))
+	while (pDirGroup->FindNextEntry(File.c_str(), &szFile))
 	{
-		StdStrBuf strFullPath = FormatString("%s%c%s", Path.getData(), DirectorySeparator, szFile.getData());
-		Load(strFullPath.getData());
+		std::string strFullPath = FormatString("%s%c%s", Path.c_str(), DirectorySeparator, szFile.c_str());
+		Load(strFullPath.c_str());
 	}
 	// free it
 	delete pDirGroup;
@@ -226,19 +226,18 @@ void C4MusicSystem::LoadDir(const char *szPath)
 
 void C4MusicSystem::LoadMoreMusic()
 {
-	StdStrBuf MoreMusicFile;
 	// load MoreMusic.txt
-	if (!MoreMusicFile.LoadFromFile(Config.AtUserDataPath(C4CFN_MoreMusic))) return;
+	std::optional<std::string> MoreMusicFile = LoadFileToString(Config.AtUserDataPath(C4CFN_MoreMusic));
+	if (!MoreMusicFile) return;
 	// read contents
-	char *pPos = MoreMusicFile.getMData();
+	const char *pPos = MoreMusicFile->c_str();
 	while (pPos && *pPos)
 	{
 		// get line
-		StdStrBuf szLine;
-		szLine.CopyUntil(pPos, '\n');
+		std::string szLine(TextUntil(pPos, '\n'));
 		pPos = strchr(pPos, '\n'); if (pPos) pPos++;
 		// remove leading whitespace
-		char *pLine = szLine.getMData();
+		char *pLine = &szLine[0];
 		while (*pLine == ' ' || *pLine == '\t' || *pLine == '\r') pLine++;
 		// and whitespace at end
 		char *p = pLine + strlen(pLine);
@@ -365,12 +364,11 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 		// Search in list
 		for (NewFile = Songs; NewFile; NewFile = NewFile->pNext)
 		{
-			StdStrBuf songname;
-			songname.Copy(szSongname); DefaultExtension(&songname, "mid");
-			if (SEqual(GetFilename(NewFile->FileName.getData()), songname.getData()))
+			std::string songname(szSongname); DefaultExtension(&songname, "mid");
+			if (SEqual(GetFilename(NewFile->FileName.c_str()), songname.c_str()))
 				break;
-			songname.Copy(szSongname); DefaultExtension(&songname, "ogg");
-			if (SEqual(GetFilename(NewFile->FileName.getData()), songname.getData()))
+			songname = szSongname; DefaultExtension(&songname, "ogg");
+			if (SEqual(GetFilename(NewFile->FileName.c_str()), songname.c_str()))
 				break;
 		}
 	}
@@ -410,7 +408,7 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 						// 2 = song not played recently
 						// 3 = song was not played yet
 						int32_t check_file_playability = (check_file->LastPlayed < 0) ? 3 : (SCounter - check_file->LastPlayed <= ASongCount / 2) ? 1 : 2;
-						if (::Config.Sound.Verbose) LogF("  Song LastPlayed %d [%d] (%s)", int(check_file->LastPlayed), int(check_file_playability), check_file->GetDebugInfo().getData());
+						if (::Config.Sound.Verbose) LogF("  Song LastPlayed %d [%d] (%s)", int(check_file->LastPlayed), int(check_file_playability), check_file->GetDebugInfo().c_str());
 						if (check_file_playability > new_file_playability)
 						{
 							// Found much better fit. Play this and reset number of songs found in same plyability
@@ -500,7 +498,7 @@ bool C4MusicSystem::Play(C4MusicFile *NewFile, bool fLoop, double max_resume_tim
 	// info
 	if (::Config.Sound.Verbose)
 	{
-		LogF(R"(MusicSystem: PlaySong("%s", %s, %.3lf))", NewFile->GetDebugInfo().getData(), fLoop ? "true" : "false", max_resume_time);
+		LogF(R"(MusicSystem: PlaySong("%s", %s, %.3lf))", NewFile->GetDebugInfo().c_str(), fLoop ? "true" : "false", max_resume_time);
 	}
 	// Play new song directly
 	if (!NewFile->Play(fLoop, max_resume_time)) return false;
@@ -621,7 +619,7 @@ bool C4MusicSystem::GrpContainsMusic(C4Group &rGrp)
 int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fadetime_ms, double max_resume_time)
 {
 	// Shortcut if no change
-	if (playlist_valid && playlist == szPlayList) return 0;
+	if (playlist_valid && playlist == (szPlayList ? szPlayList : "")) return 0;
 	// info
 	if (::Config.Sound.Verbose)
 	{
@@ -640,7 +638,7 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 		std::string szFileName;
 		for (int cnt = 0; SGetModule(szPlayList, cnt, szFileName); cnt++)
 			for (pFile = Songs; pFile; pFile = pFile->pNext) if (pFile->NoPlay)
-				if (WildcardMatch(szFileName.c_str(), GetFilename(pFile->FileName.getData())) || pFile->HasCategory(szFileName.c_str()))
+				if (WildcardMatch(szFileName.c_str(), GetFilename(pFile->FileName.c_str())) || pFile->HasCategory(szFileName.c_str()))
 				{
 					ASongCount++;
 					pFile->NoPlay = false;
@@ -651,7 +649,7 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 		// default: all files except the ones beginning with an at ('@')
 		// Ignore frontend and credits music
 		for (pFile = Songs; pFile; pFile = pFile->pNext)
-			if (*GetFilename(pFile->FileName.getData()) != '@' &&
+			if (*GetFilename(pFile->FileName.c_str()) != '@' &&
 			    !pFile->HasCategory("frontend") &&
 			    !pFile->HasCategory("credits"))
 			{
@@ -678,7 +676,7 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 		}
 	}
 	// Remember setting (e.g. to be saved in savegames)
-	playlist.Copy(szPlayList);
+	playlist = szPlayList ? szPlayList : "";
 	playlist_valid = true; // do not re-calculate available song if playlist is reset to same value in the future
 	return ASongCount;
 }
@@ -706,7 +704,7 @@ bool C4MusicSystem::ToggleOnOff()
 
 void C4MusicSystem::CompileFunc(StdCompiler *comp)
 {
-	comp->Value(mkNamingAdapt(playlist, "PlayList", StdCopyStrBuf()));
+	comp->Value(mkNamingAdapt(playlist, "PlayList", ""));
 	comp->Value(mkNamingAdapt(game_music_level, "Volume", 100));
 	comp->Value(mkNamingAdapt(music_break_min, "MusicBreakMin", DefaultMusicBreak));
 	comp->Value(mkNamingAdapt(music_break_max, "MusicBreakMax", DefaultMusicBreak));
@@ -717,7 +715,7 @@ void C4MusicSystem::CompileFunc(StdCompiler *comp)
 	if (comp->isDeserializer())
 	{
 		SetGameMusicLevel(game_music_level);
-		SetPlayList(playlist.getData());
+		SetPlayList(playlist.c_str());
 	}
 }
 

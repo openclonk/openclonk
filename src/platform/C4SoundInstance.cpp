@@ -58,14 +58,14 @@ bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *na
 	if (namespace_prefix)
 	{
 		// Local sound name
-		Name.Append(namespace_prefix);
-		Name.Append("::");
-		Name.Append(szFileName);
+		Name += namespace_prefix;
+		Name += "::";
+		Name += szFileName;
 	}
 	else
 	{
 		// Global sound name
-		Name.Copy(szFileName);
+		Name = szFileName;
 	}
 	return true;
 }
@@ -103,7 +103,7 @@ bool C4SoundEffect::Load(BYTE *pData, size_t iDataLen, bool fRaw)
 			break;
 		}
 	}
-	Name.Copy("");
+	Name.clear();
 	return !!pSample;
 }
 

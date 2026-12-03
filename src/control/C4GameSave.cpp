@@ -488,7 +488,7 @@ bool C4GameSaveSavegame::OnSaving()
 void C4GameSaveSavegame::AdjustCore(C4Scenario &rC4S)
 {
 	// Determine save game index from trailing number in group file name
-	int iSaveGameIndex = GetTrailingNumber(GetFilenameOnly(pSaveGroup->GetFullName().getData()));
+	int iSaveGameIndex = GetTrailingNumber(GetFilenameOnly(pSaveGroup->GetFullName().c_str()));
 	// Looks like a decent index: set numbered icon
 	if (Inside(iSaveGameIndex, 1, 10))
 		rC4S.Head.Icon = 2 + (iSaveGameIndex - 1);

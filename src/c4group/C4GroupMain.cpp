@@ -51,7 +51,7 @@ void DisplayGroup(C4Group &grp, const char *filter = nullptr)
 	printf("Version: %d.%d  ", head.Ver1, head.Ver2);
 
 	uint32_t crc = 0;
-	bool crc_valid = GetFileCRC(grp.GetFullName().getData(), &crc);
+	bool crc_valid = GetFileCRC(grp.GetFullName().c_str(), &crc);
 	if (crc_valid)
 		printf("File CRC: %u (%X) ", crc, crc);
 	else

@@ -221,7 +221,7 @@ bool C4Game::OpenScenario()
 	}
 
 	// Remember full (absolute) path
-	SCopy(ScenarioFile.GetFullName().getData(), ScenarioFilename, _MAX_PATH);
+	SCopy(ScenarioFile.GetFullName().c_str(), ScenarioFilename, _MAX_PATH);
 
 	// add scenario to group
 	GroupSet.RegisterGroup(ScenarioFile, false, C4GSPrio_Scenario, C4GSCnt_Scenario);
@@ -301,7 +301,7 @@ bool C4Game::OpenScenario()
 	// If scenario is a directory: Watch for changes
 	if (!ScenarioFile.IsPacked() && pFileMonitor)
 	{
-		Game.pFileMonitor->AddDirectory(ScenarioFile.GetFullName().getData());
+		Game.pFileMonitor->AddDirectory(ScenarioFile.GetFullName().c_str());
 	}
 
 	return true;
@@ -3017,7 +3017,7 @@ bool C4Game::InitScriptEngine()
 	// if it's a physical group: watch out for changes
 	if (!File.IsPacked() && Game.pFileMonitor)
 	{
-		Game.pFileMonitor->AddDirectory(File.GetFullName().getData());
+		Game.pFileMonitor->AddDirectory(File.GetFullName().c_str());
 	}
 
 	// Prepare host for Objects.c script
@@ -3619,7 +3619,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 		// if it's a physical group: watch out for changes
 		if (!SysGroup.IsPacked() && Game.pFileMonitor)
 		{
-			Game.pFileMonitor->AddDirectory(SysGroup.GetFullName().getData());
+			Game.pFileMonitor->AddDirectory(SysGroup.GetFullName().c_str());
 		}
 		SysGroup.Close();
 		// release string table if no longer used

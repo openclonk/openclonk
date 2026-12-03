@@ -117,7 +117,7 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 			memset(&piProcessInfo, 0, sizeof(piProcessInfo));
 			siStartupInfo.cb = sizeof(siStartupInfo);
 			if (CreateProcessW(selfpath, nullptr,
-				nullptr, nullptr, FALSE, 0, nullptr, Config.General.ExePath.GetWideChar(), &siStartupInfo, &piProcessInfo))
+				nullptr, nullptr, FALSE, 0, nullptr, GetWideChar(Config.General.ExePath.c_str()), &siStartupInfo, &piProcessInfo))
 			{
 				CloseHandle(piProcessInfo.hProcess);
 				CloseHandle(piProcessInfo.hThread);

@@ -401,7 +401,7 @@ bool C4Network2Res::SetByGroup(C4Group *pGrp, bool fTemp, C4Network2ResType eTyp
 		StdStrBuf sFullName = pGrp->GetFullName();
 		sResName.Copy(Config.AtRelativePath(sFullName.getData()));
 	}
-	SCopy(pGrp->GetFullName().getData(), szFile, sizeof(szFile)-1);
+	SCopy(pGrp->GetFullName().c_str(), szFile, sizeof(szFile)-1);
 	// set core
 	Core.Set(eType, iResID, sResName.getData(), pGrp->EntryCRC32());
 #ifdef C4NET2RES_DEBUG_LOG
@@ -450,7 +450,7 @@ bool C4Network2Res::SetByCore(const C4Network2ResCore &nCore, bool fSilent, cons
 	if (iRecursion >= Config.Network.MaxResSearchRecursion) return false;
 	StdStrBuf sSearchPath; const char *szSearchPath;
 	if (!iRecursion)
-		szSearchPath = Config.General.ExePath.getData();
+		szSearchPath = Config.General.ExePath.c_str();
 	else
 	{
 		sSearchPath.Copy(szFilename, SLen(szFilename) - SLen(szFilenameC4));

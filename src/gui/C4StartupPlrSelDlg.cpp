@@ -301,10 +301,10 @@ void C4StartupPlrSelDlg::CrewListItem::Load(C4Group &rGrp, const StdStrBuf &rsFi
 	C4Group CrewGroup;
 	if (!CrewGroup.OpenAsChild(&rGrp, rsFilename.getData()))
 		throw LoadError(FormatString("Error loading crew file from %s in %s: Error opening group: %s",
-		                             rsFilename.getData(), rGrp.GetFullName().getData(), CrewGroup.GetError()));
+		                             rsFilename.getData(), rGrp.GetFullName().c_str(), CrewGroup.GetError()));
 	if (!Core.Load(CrewGroup))
 		throw LoadError(FormatString("Error loading crew file from %s: Core data invalid or missing (Group: %s)!",
-		                             CrewGroup.GetFullName().getData(), CrewGroup.GetError()));
+		                             CrewGroup.GetFullName().c_str(), CrewGroup.GetError()));
 	ListItem::SetName(Core.Name);
 	pCheck->SetChecked(!!Core.Participation);
 	// load rank as icon

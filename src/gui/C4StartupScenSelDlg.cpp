@@ -668,7 +668,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 	// load scenario core first
 	StdStrBuf sFileContents;
 	if (!rGrp.LoadEntryString(C4CFN_ScenarioCore, &sFileContents)) return false;
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(C4S, false), sFileContents, (rGrp.GetFullName() + DirSep C4CFN_ScenarioCore).getData()))
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(mkParAdapt(C4S, false), sFileContents, (rGrp.GetFullName() + DirSep C4CFN_ScenarioCore).c_str()))
 		return false;
 	// Mission access
 	fNoMissionAccess = (!C4S.Head.MissionAccess.empty() && !SIsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()));
@@ -693,7 +693,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 			{
 				if (def->IsAchievement())
 				{
-					int32_t val = pLoader->GetAchievements().GetValueByID(C4ScenarioParameters::AddFilename2ID(rGrp.GetFullName().getData(), def->GetID()).getData(), def->GetDefault());
+					int32_t val = pLoader->GetAchievements().GetValueByID(C4ScenarioParameters::AddFilename2ID(rGrp.GetFullName().c_str(), def->GetID()).getData(), def->GetDefault());
 					if (val)
 					{
 						// player has this achievement - find graphics for it
@@ -988,7 +988,7 @@ bool C4ScenarioListLoader::Folder::LoadCustomPre(C4Group &rGrp)
 	// load folder core if available
 	StdStrBuf sFileContents;
 	if (rGrp.LoadEntryString(C4CFN_FolderCore, &sFileContents))
-		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(C4F, sFileContents, (rGrp.GetFullName() + DirSep C4CFN_FolderCore).getData()))
+		if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(C4F, sFileContents, (rGrp.GetFullName() + DirSep C4CFN_FolderCore).c_str()))
 			return false;
 	return true;
 }
@@ -1060,7 +1060,7 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 				// ...and load it
 				if (!pNewEntry->Load(&Group, &sChildFilename, fLoadEx))
 				{
-					DebugLogF(R"(Error loading entry "%s" in SubFolder "%s"!)", sChildFilename.getData(), Group.GetFullName().getData());
+					DebugLogF(R"(Error loading entry "%s" in SubFolder "%s"!)", sChildFilename.getData(), Group.GetFullName().c_str());
 					delete pNewEntry;
 				}
 			}
@@ -1242,7 +1242,7 @@ bool C4ScenarioListLoader::Load(const StdStrBuf &sRootFolder)
 	// Load regular game data if no explicit path specified
 	if(!sRootFolder.getData())
 		for(const auto & iter : Reloc)
-			pRootFolder->Merge(iter.strBuf.getData());
+			pRootFolder->Merge(iter.strBuf.c_str());
 	bool fSuccess = pRootFolder->LoadContents(this, nullptr, &sRootFolder, false, false);
 	EndActivity();
 	return fSuccess;
