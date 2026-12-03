@@ -26,7 +26,11 @@ namespace C4InVal
 	{
 		std::string text = szString;
 		bool fInvalid = ValidateString(text, eOption);
-		if (fInvalid) SCopy(text.c_str(), szString, iMaxSize);
+		if (fInvalid)
+		{
+			text.resize(std::min(std::strlen(text.c_str()), iMaxSize));
+			std::memcpy(szString, text.c_str(), text.size() + 1);
+		}
 		return fInvalid;
 	}
 

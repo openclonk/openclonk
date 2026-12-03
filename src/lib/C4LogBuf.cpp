@@ -25,12 +25,7 @@ C4LogBuffer::C4LogBuffer(int iSize, int iMaxLines, int iLBWidth, const char *szI
 		iNextLineDataPos(0), iMaxLineCount(iMaxLines), iLineCount(0), iLineBreakWidth(iLBWidth), fDynamicGrow(fDynamicGrow), fMarkup(fMarkup)
 {
 	// copy indent
-	if (szIndentChars && *szIndentChars)
-	{
-		szIndent = new char[strlen(szIndentChars)+1];
-		strcpy(szIndent, szIndentChars);
-	}
-	else szIndent = nullptr;
+	if (szIndentChars) Indent = szIndentChars;
 	// create buffers, if buffer size is given. Otherwise, create/grow them dynamically
 	if (iBufSize) szBuf = new char[iBufSize]; else szBuf=nullptr;
 	if (iMaxLineCount) pLineDataBuf = new LineData[iMaxLineCount]; else pLineDataBuf=nullptr;
@@ -42,8 +37,6 @@ C4LogBuffer::~C4LogBuffer()
 	// free buffers
 	delete [] pLineDataBuf;
 	delete [] szBuf;
-	// free indent
-	if (szIndent) delete [] szIndent;
 }
 
 void C4LogBuffer::GrowLineCountBuffer(size_t iGrowBy)
@@ -183,9 +176,8 @@ void C4LogBuffer::AppendLines(const char *szLine, CStdFont *pFont, DWORD dwClr, 
 		}
 	if (fAnyLineBreakChar)
 	{
-		char *szBuf = new char[strlen(szLine)+1];
-		char *szBufPos, *szPos2 = szBuf, *szBufFind;
-		strcpy(szBuf, szLine);
+		std::string Buf(szLine);
+		char *szBufPos, *szPos2 = Buf.data(), *szBufFind;
 		while ((szBufPos = szPos2))
 		{
 			// find first occurance of any line break char
@@ -207,7 +199,6 @@ void C4LogBuffer::AppendLines(const char *szLine, CStdFont *pFont, DWORD dwClr, 
 			else
 				AppendLines(szBufPos, pFont, dwClr);
 		}
-		delete [] szBuf;
 		return;
 	}
 	// no line breaks desired: Output all in one line
@@ -226,10 +217,10 @@ void C4LogBuffer::AppendLines(const char *szLine, CStdFont *pFont, DWORD dwClr, 
 		{
 			// get line width of this line
 			int iBreakWdt = iLineBreakWidth;
-			if (iLineIndex && szIndent)
+			if (iLineIndex && !Indent.empty())
 			{
 				int32_t iIndentWdt, Q;
-				pFont->GetTextExtent(szIndent, iIndentWdt, Q, true);
+				pFont->GetTextExtent(Indent.c_str(), iIndentWdt, Q, true);
 				iBreakWdt -= iIndentWdt;
 			}
 			// get number of characters printable into this line
@@ -268,7 +259,7 @@ void C4LogBuffer::AppendLines(const char *szLine, CStdFont *pFont, DWORD dwClr, 
 				}
 			}
 			// add them
-			AppendSingleLine(szLine, iNumChars, iLineIndex ? szIndent : nullptr, pFont, dwClr, !iLineIndex);
+			AppendSingleLine(szLine, iNumChars, iLineIndex && !Indent.empty() ? Indent.c_str() : nullptr, pFont, dwClr, !iLineIndex);
 			// next line
 			szLine = szNextLine;
 			++iLineIndex;

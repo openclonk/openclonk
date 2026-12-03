@@ -51,45 +51,52 @@ std::string C4MarkupTagColor::OpeningTag() const
 
 bool C4Markup::Read(const char **ppText, bool fSkip)
 {
-	char Tag[50]; C4MarkupTag *pNewTag=nullptr; int iTagLen,iParLen;
+	C4MarkupTag *pNewTag=nullptr;
 	// get tag
-	if (!SCopyEnclosed(*ppText, '<', '>', Tag, 49)) return false;
-	iTagLen=SLen(Tag);
+	const char *szOpen = std::strchr(*ppText, '<');
+	if (!szOpen) return false;
+	const char *szClose = std::strchr(szOpen + 1, '>');
+	if (!szClose) return false;
+	std::string_view Tag(szOpen + 1, szClose - szOpen - 1);
+	size_t iTagLen = Tag.size();
 	// split tag to name and pars
-	char *szPars=nullptr; int iSPos;
-	if ((iSPos=SCharPos(' ', Tag))>-1)
+	std::string_view Pars; bool fPars = false;
+	size_t iSPos = Tag.find(' ');
+	if (iSPos != std::string_view::npos)
 	{
-		Tag[iSPos]=0;
-		szPars=Tag+iSPos+1;
+		Pars = Tag.substr(iSPos + 1);
+		Tag = Tag.substr(0, iSPos);
+		fPars = true;
 	}
 	// closing tag?
-	if (Tag[0]=='/')
+	if (!Tag.empty() && Tag[0]=='/')
 	{
 		// no parameters
-		if (szPars) return false;
+		if (fPars) return false;
 		if (!fSkip)
 		{
 			// is this the tag to be closed?
 			if (!pLast) return false;
-			if (!SEqual(pLast->TagName(), Tag+1)) return false;
+			if (Tag.substr(1) != pLast->TagName()) return false;
 			// close it
 			delete Pop();
 		}
 	}
 	// italic
-	else if (SEqual(Tag, "i"))
+	else if (Tag == "i")
 	{
 		// no parameters
-		if (szPars) return false;
+		if (fPars) return false;
 		// create italic tag
 		if (!fSkip) pNewTag=new C4MarkupTagItalic();
 	}
 	// colored
-	else if (SEqual(Tag, "c"))
+	else if (Tag == "c")
 	{
 		// no parameters?
-		if (!szPars) return false;
-		if ((iParLen=SLen(szPars))>8) return false;
+		if (!fPars) return false;
+		int iParLen = Pars.size();
+		if (iParLen>8) return false;
 		if (!fSkip)
 		{
 			// get color value by parameter
@@ -97,8 +104,8 @@ bool C4Markup::Read(const char **ppText, bool fSkip)
 			for (int i=0; i<iParLen; ++i)
 			{
 				BYTE b;
-				if (szPars[i]>='0' && szPars[i]<='9') b=szPars[i]-'0';
-				else if (szPars[i]>='a' && szPars[i]<='f') b=szPars[i]-'a'+10;
+				if (Pars[i]>='0' && Pars[i]<='9') b=Pars[i]-'0';
+				else if (Pars[i]>='a' && Pars[i]<='f') b=Pars[i]-'a'+10;
 				else return false;
 				dwClr|=(b<<((iParLen-i-1)*4));
 			}

@@ -18,6 +18,8 @@
 #ifndef INC_C4LogBuf
 #define INC_C4LogBuf
 
+#include <string>
+
 // circular log buffer to holding line-wise log data
 class C4LogBuffer
 {
@@ -37,7 +39,7 @@ private:
 	int iMaxLineCount;        // max number of valid lines - size of line data buffer
 	int iLineCount;           // number of valid lines in buffer
 	int iLineBreakWidth;      // line breaking width
-	char *szIndent;           // chars inserted as indent space
+	std::string Indent;       // chars inserted as indent space
 	bool fDynamicGrow;        // if true, lines are always added to the buffer. If false, the buffer is used circular and old lines removed
 	bool fMarkup;             // if set, '|' is treated as linebreak
 
