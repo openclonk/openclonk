@@ -35,6 +35,8 @@
 
 const char* KeycodeToString(C4KeyCode code);
 #ifdef __APPLE__
+// Mac virtual key code (as in NSEvent.keyCode) to key code; 0 if unknown
+C4KeyCode MacVirtualKeyToKeyCode(unsigned int mac_key);
 // Converts a key code saved by the former Cocoa frontend; other codes are returned unchanged
 C4KeyCode ConvertCocoaKeyCode(C4KeyCode code);
 #endif

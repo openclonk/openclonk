@@ -34,6 +34,7 @@
 #include "editor/C4Console.h"
 #include "editor/C4ConsoleQtShapes.h"
 #include "editor/C4ViewportWindow.h"
+#include "platform/C4App.h"
 #include "editor/C4Console.h"
 
 /* Console viewports */
@@ -354,8 +355,11 @@ static C4KeyCode QtKeyToUnixScancode(const QKeyEvent &event)
 		}
 #endif
 		// Otherwise rely on native scan code to be the same on all platforms
-#if defined(_WIN32) || defined(Q_OS_DARWIN)
+#if defined(_WIN32)
 		return event.nativeScanCode();
+#elif defined(Q_OS_DARWIN)
+		// macOS has no scan codes (Qt always returns 1); map the Mac virtual key code
+		return MacVirtualKeyToKeyCode(event.nativeVirtualKey());
 #else
 		// Linux, FreeBSD, maybe others?
 		return event.nativeScanCode() - 8;

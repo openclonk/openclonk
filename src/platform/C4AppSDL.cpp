@@ -320,6 +320,12 @@ static const SDL_Scancode darwin_scancode_table[] = {
 	SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN, SDL_SCANCODE_UP, SDL_SCANCODE_POWER,
 };
 
+C4KeyCode MacVirtualKeyToKeyCode(unsigned int mac_key)
+{
+	if (mac_key >= std::size(darwin_scancode_table)) return 0;
+	return sdl_scancode_to_keycode(darwin_scancode_table[mac_key]);
+}
+
 C4KeyCode ConvertCocoaKeyCode(C4KeyCode code)
 {
 	// The former Cocoa frontend saved Mac virtual key codes plus 300. SDL key
@@ -327,7 +333,7 @@ C4KeyCode ConvertCocoaKeyCode(C4KeyCode code)
 	const C4KeyCode CocoaKeycodeOffset = 300;
 	if (code < CocoaKeycodeOffset || code - CocoaKeycodeOffset >= std::size(darwin_scancode_table))
 		return code;
-	C4KeyCode converted = sdl_scancode_to_keycode(darwin_scancode_table[code - CocoaKeycodeOffset]);
+	C4KeyCode converted = MacVirtualKeyToKeyCode(code - CocoaKeycodeOffset);
 	return converted ? converted : code;
 }
 #endif
