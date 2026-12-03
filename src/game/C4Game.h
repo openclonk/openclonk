@@ -98,13 +98,12 @@ public:
 	std::unique_ptr<C4GameSec1Timer> pSec1Timer;
 	C4Value            &GlobalSoundModifier; // contains proplist for sound modifier to be applied to all new sounds played
 
-	char CurrentScenarioSection[C4MaxName+1];
-	char ScenarioFilename[_MAX_PATH_LEN];
+	std::string CurrentScenarioSection;
+	std::string ScenarioFilename;
 	std::string ScenarioTitle;
-	char PlayerFilenames[20*_MAX_PATH_LEN];
-	char DefinitionFilenames[20*_MAX_PATH_LEN];
-	char DirectJoinAddress[_MAX_PATH_LEN];
-	char DirectJoinTempFilename[_MAX_PATH_LEN];
+	std::string PlayerFilenames;
+	std::string DefinitionFilenames;
+	std::string DirectJoinAddress;
 	std::unique_ptr<C4Network2Reference> pJoinReference;
 	int32_t StartupPlayerCount;
 	int32_t StartupTeamCount;
@@ -160,7 +159,7 @@ public:
 	bool Init();
 	bool PreInit();
 	void SetScenarioFilename(const char*);
-	bool HasScenario() { return *DirectJoinAddress || *ScenarioFilename || !RecordStream.empty(); }
+	bool HasScenario() { return !DirectJoinAddress.empty() || !ScenarioFilename.empty() || !RecordStream.empty(); }
 	bool Execute();
 	C4Player *JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info);
 	void OnPlayerJoinFinished();

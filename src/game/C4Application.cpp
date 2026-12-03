@@ -45,12 +45,6 @@
 
 static C4Network2IRCClient ApplicationIRCClient;
 
-// Add a file to one of the fixed size file lists of C4Game, if it still fits
-template <size_t N> static void AddModuleIfFits(char (&list)[N], const char *module)
-{
-	if (std::strlen(list) + 1 + std::strlen(module) < N)
-		SAddModule(list, module);
-}
 const std::string C4Application::Revision{ C4REVISION };
 
 C4Application::C4Application():
@@ -196,7 +190,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 
 void C4Application::ClearCommandLine()
 {
-	*Game.PlayerFilenames = 0;
+	Game.PlayerFilenames.clear();
 }
 
 void C4Application::ParseCommandLine(int argc, char * argv[])
@@ -319,7 +313,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		// Direct join
 		case 'j':
 			Game.NetworkActive = true;
-			SCopy(optarg, Game.DirectJoinAddress, _MAX_PATH);
+			Game.DirectJoinAddress = optarg;
 			break;
 		case 'K':
 			if (optarg && optarg[0])
@@ -386,7 +380,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			break;
 		case 'c':
 			Game.NetworkActive = true;
-			SCopy("localhost", Game.DirectJoinAddress, _MAX_PATH);
+			Game.DirectJoinAddress = "localhost";
 			Game.fLobby = true;
 			Config.Network.PortTCP = 11112 + 2*(atoi(optarg)+1);
 			Config.Network.PortUDP = 11113 + 2*(atoi(optarg)+1);
@@ -404,7 +398,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 	{
 		char * szParameter = argv[optind++];
 		{ // Strip trailing / that result from tab-completing unpacked c4groups
-			int iLen = SLen(szParameter);
+			int iLen = std::strlen(szParameter);
 			if (iLen > 5 && szParameter[iLen-1] == '/' && szParameter[iLen-5] == '.' && szParameter[iLen-4] == 'o' && szParameter[iLen-3] == 'c')
 			{
 				szParameter[iLen-1] = '\0';
@@ -429,16 +423,16 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		if (SEqualNoCase(GetExtension(szParameter),"ocp"))
 		{
 			if(IsGlobalPath(szParameter))
-				AddModuleIfFits(Game.PlayerFilenames, szParameter);
+				AddModule(Game.PlayerFilenames, szParameter);
 			else
-				AddModuleIfFits(Game.PlayerFilenames, (std::string(GetWorkingDirectory()) + DirSep + szParameter).c_str());
+				AddModule(Game.PlayerFilenames, std::string(GetWorkingDirectory()) + DirSep + szParameter);
 
 			continue;
 		}
 		// Definition file
 		if (SEqualNoCase(GetExtension(szParameter),"ocd"))
 		{
-			AddModuleIfFits(Game.DefinitionFilenames,szParameter);
+			AddModule(Game.DefinitionFilenames,szParameter);
 			continue;
 		}
 		// Key file
@@ -462,28 +456,28 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		if (SEqual2NoCase(szParameter, "clonk:") || SEqual2NoCase(szParameter, "openclonk:"))
 		{
 			// Store address
-			SCopy(SAdvancePast(szParameter, ':'), Game.DirectJoinAddress, _MAX_PATH);
-			SClearFrontBack(Game.DirectJoinAddress, '/');
+			std::string &address = Game.DirectJoinAddress;
+			address = std::strchr(szParameter, ':') + 1;
+			// Remove slashes at both ends
+			address.erase(0, address.find_first_not_of('/'));
+			address.erase(address.find_last_not_of('/') + 1);
 			// Special case: if the target address is "update" then this is used for update initiation by url
-			if (SEqualNoCase(Game.DirectJoinAddress, "update"))
+			if (EqualsNoCase(address, "update"))
 			{
 				Application.CheckForUpdates = true;
-				Game.DirectJoinAddress[0] = 0;
+				address.clear();
 				continue;
 			}
 			// Special case: start the mod dialog and initiate installation of a mod.
-			const char* install_mod_command = "installmod";
-			const auto install_mod_command_length = strlen(install_mod_command);
-			if (SEqualNoCase(Game.DirectJoinAddress, install_mod_command, install_mod_command_length))
+			const std::string_view install_mod_command = "installmod";
+			if (StartsWithNoCase(address, install_mod_command))
 			{
-				// Advance the string to the parameter after the command.
-				const char *id = Game.DirectJoinAddress + install_mod_command_length;
-				if (SLen(id) > 1)
+				// The parameter after the command, without the slash
+				if (address.size() > install_mod_command.size() + 1)
 				{
-					++id; // Remove slash.
-					C4Startup::SetStartScreen("mods", id);
+					C4Startup::SetStartScreen("mods", address.c_str() + install_mod_command.size() + 1);
 				}
-				Game.DirectJoinAddress[0] = 0;
+				address.clear();
 				continue;
 			}
 			// Self-enable network
@@ -494,9 +488,9 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 
 #ifdef _WIN32
 	// Clean up some forward/backward slach confusion since many internal OC file functions cannot handle both
-	SReplaceChar(Game.ScenarioFilename, AltDirectorySeparator, DirectorySeparator);
-	SReplaceChar(Game.PlayerFilenames, AltDirectorySeparator, DirectorySeparator);
-	SReplaceChar(Game.DefinitionFilenames, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(Game.ScenarioFilename, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(Game.PlayerFilenames, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(Game.DefinitionFilenames, AltDirectorySeparator, DirectorySeparator);
 	std::replace(begin(IncomingKeyfile), end(IncomingKeyfile), AltDirectorySeparator, DirectorySeparator);
 	std::replace(begin(IncomingUpdate), end(IncomingUpdate), AltDirectorySeparator, DirectorySeparator);
 	ReplaceChar(Game.RecordStream, AltDirectorySeparator, DirectorySeparator);
@@ -504,7 +498,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 
 	// Default to editor if scenario given, player mode otherwise
 	if (isEditor == 2)
-		isEditor = !!*Game.ScenarioFilename && !Config.General.OpenScenarioInGameMode;
+		isEditor = !Game.ScenarioFilename.empty() && !Config.General.OpenScenarioInGameMode;
 
 	// record?
 	Game.Record = Game.Record || (Config.Network.LeagueServerSignUp && Game.NetworkActive);
@@ -845,7 +839,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 {
 #ifndef USE_CONSOLE
 	// safety
-	if (!szFontFace || !*szFontFace || iFontSize<1 || SLen(szFontFace)>CFG_MaxString) return false;
+	if (!szFontFace || !*szFontFace || iFontSize<1 || std::strlen(szFontFace)>CFG_MaxString) return false;
 	// first, check if the selected font can be created at all
 	// check regular font only - there's no reason why the other fonts couldn't be created
 	CStdFont TestFont;

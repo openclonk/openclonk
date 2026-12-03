@@ -1916,7 +1916,7 @@ bool C4Player::GainScenarioAchievement(const char *achievement_id, int32_t value
 		if (!::Game.C4S.Head.Origin.empty())
 			scen_name_override = ::Game.C4S.Head.Origin.c_str();
 		else
-			scen_name_override = ::Game.ScenarioFilename;
+			scen_name_override = ::Game.ScenarioFilename.c_str();
 	}
 	std::string sAchvID = C4ScenarioParameters::AddFilename2ID(scen_name_override, achievement_id);
 	// Gain achievement iff it's an improvement

@@ -232,12 +232,12 @@ void C4StartupMainDlg::OnNetJoin(const std::string &rsHostAddress)
 	// no IP given: No join
 	if (rsHostAddress.empty()) return;
 	// set default startup parameters
-	*Game.ScenarioFilename=0;
-	SCopy("Objects.ocd", Game.DefinitionFilenames, sizeof(Game.DefinitionFilenames) - 1);
+	Game.ScenarioFilename.clear();
+	Game.DefinitionFilenames = "Objects.ocd";
 	Game.NetworkActive = true;
 	Game.fLobby = true;
 	Game.fObserve = false;
-	SCopy(rsHostAddress.c_str(), Game.DirectJoinAddress, sizeof(Game.DirectJoinAddress)-1);
+	Game.DirectJoinAddress = rsHostAddress;
 	// start with this set!
 	Application.OpenGame();
 }

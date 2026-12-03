@@ -160,7 +160,7 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 	// Adjust location by scenario origin
 	if (!Game.C4S.Head.Origin.empty() && SEqualNoCase(GetExtension(Game.C4S.Head.Origin.c_str()), "ocs"))
 	{
-		const char *szScenarioRelativePath = GetRelativePathS(strRelativePath.c_str(), Config.AtRelativePath(Game.ScenarioFilename));
+		const char *szScenarioRelativePath = GetRelativePathS(strRelativePath.c_str(), Config.AtRelativePath(Game.ScenarioFilename.c_str()));
 		if (szScenarioRelativePath != strRelativePath.c_str())
 		{
 			// this is a path within the scenario! Change to origin.

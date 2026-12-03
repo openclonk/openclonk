@@ -155,14 +155,14 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		// Export to packed file: Delete existing
 		if (FileExists(path))
 		{
-			if (ItemIdentical(Game.ScenarioFilename, path) || !EraseItem(path))
+			if (ItemIdentical(Game.ScenarioFilename.c_str(), path) || !EraseItem(path))
 			{
 				Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).c_str());
 				return false;
 			}
 		}
 		// Write into new, packed copy
-		if (!C4Group_PackDirectoryTo(Game.ScenarioFilename, path) || !export_group.Open(path))
+		if (!C4Group_PackDirectoryTo(Game.ScenarioFilename.c_str(), path) || !export_group.Open(path))
 		{
 			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).c_str());
 			return false;
@@ -174,7 +174,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		// When trying to save into a subfolder of the existing scenario, the copy function
 		// below will try to recursively copy everything until it blows the stack. There is
 		// really no good reason to do this, so we just disallow it here.
-		if (SEqual2(path, Game.ScenarioFilename))
+		if (StartsWith(path, Game.ScenarioFilename))
 		{
 			Message(LoadResStr("IDS_CNS_RECURSIVESAVEASERROR"));
 			return false;
@@ -183,24 +183,24 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		// Close current scenario file to allow re-opening at new path
 		Game.ScenarioFile.Close();
 		// Copy current scenario file to target
-		if (!C4Group_CopyItem(Game.ScenarioFilename,path))
+		if (!C4Group_CopyItem(Game.ScenarioFilename.c_str(),path))
 		{
 			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"),path).c_str());
 			return false;
 		}
 		// Re-open at new path (unless exporting, in which case the export is just a copy)
-		SCopy(path, Game.ScenarioFilename, _MAX_PATH);
-		SetCaptionToFilename(Game.ScenarioFilename);
-		if (!Game.ScenarioFile.Open(Game.ScenarioFilename))
+		Game.ScenarioFilename = path;
+		SetCaptionToFilename(Game.ScenarioFilename.c_str());
+		if (!Game.ScenarioFile.Open(Game.ScenarioFilename.c_str()))
 		{
-			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), Game.ScenarioFilename).c_str());
+			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), Game.ScenarioFilename.c_str()).c_str());
 			return false;
 		}
 	}
 	else
 	{
 		// Do not save to temp network file
-		if (!Game.TempScenarioFile.empty() && ItemIdentical(Game.TempScenarioFile.c_str(), Game.ScenarioFilename))
+		if (!Game.TempScenarioFile.empty() && ItemIdentical(Game.TempScenarioFile.c_str(), Game.ScenarioFilename.c_str()))
 		{
 			Message(LoadResStr("IDS_CNS_NONETREFSAVE"));
 			return false;
@@ -232,7 +232,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		{
 			Out("ScenarioFile::Close failed"); fOkay = false;
 		}
-		if (!Game.ScenarioFile.Open(Game.ScenarioFilename))
+		if (!Game.ScenarioFile.Open(Game.ScenarioFilename.c_str()))
 		{
 			Out("ScenarioFile::Open failed"); fOkay = false;
 		}
@@ -358,19 +358,17 @@ bool C4Console::FileOpenWPlrs()
 	Application.ClearCommandLine();
 	if (DirectoryExists(c4pfile.c_str())) // Multiplayer
 	{
-		const char *cptr = c4pfile.c_str() + SLen(c4pfile.c_str()) + 1;
+		const char *cptr = c4pfile.c_str() + std::strlen(c4pfile.c_str()) + 1;
 		while (*cptr)
 		{
 			std::string c4pfile2 = FormatString("%s" DirSep "%s", c4pfile.c_str(), cptr);
-			if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile2.size() < sizeof(Game.PlayerFilenames))
-				SAddModule(Game.PlayerFilenames, c4pfile2.c_str());
-			cptr += SLen(cptr) + 1;
+			AddModule(Game.PlayerFilenames, c4pfile2);
+			cptr += std::strlen(cptr) + 1;
 		}
 	}
 	else // Single player
 	{
-		if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile.size() < sizeof(Game.PlayerFilenames))
-			SAddModule(Game.PlayerFilenames, c4pfile.c_str());
+		AddModule(Game.PlayerFilenames, c4pfile);
 	}
 	::Config.Developer.AddRecentlyEditedScenario(c4sfile.c_str());
 	// Open game
@@ -519,12 +517,12 @@ void C4Console::PlayerJoin()
 	// Multiple players
 	if (DirectoryExists(c4pfile.c_str()))
 	{
-		const char *cptr = c4pfile.c_str() + SLen(c4pfile.c_str()) + 1;
+		const char *cptr = c4pfile.c_str() + std::strlen(c4pfile.c_str()) + 1;
 		while (*cptr)
 		{
 			std::string f(c4pfile.c_str());
 			AppendBackslash(f); f += cptr;
-			cptr += SLen(cptr)+1;
+			cptr += std::strlen(cptr)+1;
 			::Players.JoinNew(f.c_str());
 		}
 	}
@@ -587,7 +585,7 @@ void C4Console::InitGame()
 	if (!Active) return;
 	// Default game dependent members
 	Default();
-	SetCaptionToFilename(Game.ScenarioFilename);
+	SetCaptionToFilename(Game.ScenarioFilename.c_str());
 	// Init game dependent members
 	EditCursor.Init();
 

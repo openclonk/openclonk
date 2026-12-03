@@ -1774,7 +1774,7 @@ bool C4Network2::CreateDynamic(bool fInit)
 	// log
 	Log(LoadResStr("IDS_NET_SAVING"));
 	// compose file name
-	std::string szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).c_str()));
+	std::string szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename.c_str())).c_str()));
 	char szDynamicFilename[_MAX_PATH_LEN];
 	if (!ResList.FindTempResFileName(szDynamicBase.c_str(), szDynamicFilename))
 		Log(LoadResStr("IDS_NET_SAVE_ERR_CREATEDYNFILE"));

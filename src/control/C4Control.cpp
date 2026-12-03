@@ -1114,7 +1114,7 @@ void C4ControlJoinPlayer::Execute() const
 		else if (::Control.isReplay())
 		{
 			// Expect player in scenario file
-			std::string PlayerFilename = FormatString("%s" DirSep "%d-%s", Game.ScenarioFilename, ResCore.getID(), GetFilename(ResCore.getFileName()));
+			std::string PlayerFilename = FormatString("%s" DirSep "%d-%s", Game.ScenarioFilename.c_str(), ResCore.getID(), GetFilename(ResCore.getFileName()));
 			Game.JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient ? pClient->getName() : "Unknown", pInfo);
 		}
 		else

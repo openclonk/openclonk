@@ -186,42 +186,42 @@ bool C4Game::OpenScenario()
 			LogFatal("[!] Could not process record stream data!");
 			return false;
 		}
-		SCopy(RecordFile->c_str(), ScenarioFilename, _MAX_PATH);
+		ScenarioFilename = std::move(*RecordFile);
 	}
 
 	// Scenario filename check & log
-	if (!ScenarioFilename[0])
+	if (ScenarioFilename.empty())
 	{
 		LogFatal(LoadResStr("IDS_PRC_NOC4S"));
 		return false;
 	}
-	LogF(LoadResStr("IDS_PRC_LOADC4S"),ScenarioFilename);
+	LogF(LoadResStr("IDS_PRC_LOADC4S"),ScenarioFilename.c_str());
 
 	// get parent folder, if it's ocf
-	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename);
+	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str());
 
 	// open scenario
 	if (pParentGroup)
 	{
 		// open from parent group
-		if (!ScenarioFile.OpenAsChild(pParentGroup, GetFilename(ScenarioFilename)))
+		if (!ScenarioFile.OpenAsChild(pParentGroup, GetFilename(ScenarioFilename.c_str())))
 		{
-			LogF("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), (const char *)ScenarioFilename);
+			LogF("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), ScenarioFilename.c_str());
 			return false;
 		}
 	}
 	else
 	{
 		// open directly
-		if (!Reloc.Open(ScenarioFile, ScenarioFilename))
+		if (!Reloc.Open(ScenarioFile, ScenarioFilename.c_str()))
 		{
-			LogF("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), (const char *)ScenarioFilename);
+			LogF("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), ScenarioFilename.c_str());
 			return false;
 		}
 	}
 
 	// Remember full (absolute) path
-	SCopy(ScenarioFile.GetFullName().c_str(), ScenarioFilename, _MAX_PATH);
+	ScenarioFilename = ScenarioFile.GetFullName();
 
 	// add scenario to group
 	GroupSet.RegisterGroup(ScenarioFile, false, C4GSPrio_Scenario, C4GSCnt_Scenario);
@@ -241,7 +241,7 @@ bool C4Game::OpenScenario()
 	}
 
 	// Add scenario origin to group set
-	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename))
+	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
 		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str());
 	}
@@ -250,8 +250,8 @@ bool C4Game::OpenScenario()
 	std::optional<std::string> sDefinitionFilenames;
 	if (!C4S.Definitions.AllowUserChange && (sDefinitionFilenames = C4S.Definitions.GetModules()))
 	{
-		SCopy(sDefinitionFilenames->c_str(), DefinitionFilenames, (sizeof DefinitionFilenames)-1);
-		if (DefinitionFilenames[0])
+		DefinitionFilenames = std::move(*sDefinitionFilenames);
+		if (!DefinitionFilenames.empty())
 		{
 			Log(LoadResStr("IDS_PRC_SCEOWNDEFS"));
 		}
@@ -294,7 +294,7 @@ bool C4Game::OpenScenario()
 	// Load parameters (not as network client, because then team info has already been sent by host)
 	if (!Network.isEnabled() || Network.isHost())
 	{
-		if (!Parameters.Load(ScenarioFile, &C4S, GameText.GetData(), &ScenarioLangStringTable, DefinitionFilenames, &StartupScenarioParameters))
+		if (!Parameters.Load(ScenarioFile, &C4S, GameText.GetData(), &ScenarioLangStringTable, DefinitionFilenames.c_str(), &StartupScenarioParameters))
 		{
 			return false;
 		}
@@ -424,13 +424,13 @@ bool C4Game::Init()
 
 	// Get PlayerFilenames from Config, if ParseCommandLine did not fill some in
 	// Must be done here, because InitGame calls PlayerInfos.InitLocal
-	if (!*PlayerFilenames)
+	if (PlayerFilenames.empty())
 	{
-		SCopy(Config.General.Participants.c_str(), PlayerFilenames, sizeof(PlayerFilenames) - 1);
+		PlayerFilenames = Config.General.Participants;
 	}
 
 	// Join a game?
-	if (pJoinReference || *DirectJoinAddress)
+	if (pJoinReference || !DirectJoinAddress.empty())
 	{
 
 		if (!GraphicsSystem.pLoaderScreen)
@@ -464,10 +464,10 @@ bool C4Game::Init()
 				return false;
 			}
 		}
-		else if (SEqual2(DirectJoinAddress, DirectJoinFilePrefix))
+		else if (StartsWith(DirectJoinAddress, DirectJoinFilePrefix))
 		{
 			// By reference serialized to temp file
-			if (!InitNetworkFromReferenceFile(DirectJoinAddress + strlen(DirectJoinFilePrefix)))
+			if (!InitNetworkFromReferenceFile(DirectJoinAddress.c_str() + strlen(DirectJoinFilePrefix)))
 			{
 				return false;
 			}
@@ -475,7 +475,7 @@ bool C4Game::Init()
 		else
 		{
 			// By address
-			if (!InitNetworkFromAddress(DirectJoinAddress))
+			if (!InitNetworkFromAddress(DirectJoinAddress.c_str()))
 			{
 				return false;
 			}
@@ -506,7 +506,7 @@ bool C4Game::Init()
 		}
 
 		// open new scenario
-		SCopy(scenario_filename, ScenarioFilename, _MAX_PATH);
+		ScenarioFilename = scenario_filename;
 		if (!OpenScenario())
 		{
 			return false;
@@ -663,12 +663,13 @@ bool C4Game::Init()
 
 void C4Game::SetScenarioFilename(const char * scenario_filename)
 {
-	SCopy(scenario_filename, ScenarioFilename, _MAX_PATH);
+	ScenarioFilename = scenario_filename;
 	if (SEqualNoCase(GetFilename(scenario_filename), "scenario.txt"))
 	{
-		if (GetFilename(ScenarioFilename) != ScenarioFilename)
+		const char *name = GetFilename(scenario_filename);
+		if (name != scenario_filename)
 		{
-			*(GetFilename(ScenarioFilename) - 1) = 0;
+			ScenarioFilename.resize(name - scenario_filename - 1);
 		}
 	}
 }
@@ -805,7 +806,10 @@ void C4Game::Clear()
 	}
 
 	// clear game starting parameters
-	*DefinitionFilenames = *DirectJoinAddress = *ScenarioFilename = *PlayerFilenames = 0;
+	DefinitionFilenames.clear();
+	DirectJoinAddress.clear();
+	ScenarioFilename.clear();
+	PlayerFilenames.clear();
 
 	// join reference
 	pJoinReference.reset();
@@ -1811,10 +1815,10 @@ void C4Game::Default()
 	IsRunning = false;
 	FrameCounter = 0;
 	GameOver = GameOverDlgShown = InitialPlayersJoined = false;
-	ScenarioFilename[0] = 0;
-	PlayerFilenames[0] = 0;
-	DefinitionFilenames[0] = 0;
-	DirectJoinAddress[0] = 0;
+	ScenarioFilename.clear();
+	PlayerFilenames.clear();
+	DefinitionFilenames.clear();
+	DirectJoinAddress.clear();
 	pJoinReference = nullptr;
 	StartupPlayerCount = 0;
 	StartupTeamCount = 0;
@@ -1853,7 +1857,7 @@ void C4Game::Default()
 	GroupSet.Default();
 	pParentGroup = nullptr;
 	pScenarioSections = pCurrentScenarioSection = nullptr;
-	*CurrentScenarioSection = 0;
+	CurrentScenarioSection.clear();
 	fResortAnyObject = false;
 	pNetworkStatistics.reset();
 	::Application.MusicSystem.ClearGame();
@@ -2079,7 +2083,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		compiler->Value(mkNamingAdapt(StartupPlayerCount,    "StartupPlayerCount",    0));
 		compiler->Value(mkNamingAdapt(StartupTeamCount,      "StartupTeamCount",      0));
 		compiler->Value(mkNamingAdapt(C4PropListNumbered::EnumerationIndex,"ObjectEnumerationIndex",0));
-		compiler->Value(mkNamingAdapt(mkStringAdaptMA(CurrentScenarioSection),        "CurrentScenarioSection", ""));
+		compiler->Value(mkNamingAdapt(mkParAdapt(CurrentScenarioSection, StdCompiler::RCT_All), "CurrentScenarioSection", ""));
 		compiler->Value(mkNamingAdapt(fResortAnyObject,      "ResortAnyObj",          false));
 		compiler->Value(mkNamingAdapt(mkParAdapt(GlobalSoundModifier, numbers),   "GlobalSoundModifier", C4Value()));
 		compiler->Value(mkNamingAdapt(NextMission,           "NextMission",           std::string()));
@@ -2429,7 +2433,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	std::string save_path = FormatString("%s%c%s", Config.AtUserDataPath(C4CFN_Savegames), DirectorySeparator, filename);
 
 	// Must not be the scenario file that is currently open
-	if (ItemIdentical(ScenarioFilename, save_path.c_str()))
+	if (ItemIdentical(ScenarioFilename.c_str(), save_path.c_str()))
 	{
 		StartSoundEffect("UI::Error");
 		::GraphicsSystem.FlashMessage(LoadResStr("IDS_GAME_NOSAVEONCURR"));
@@ -3204,7 +3208,7 @@ bool C4Game::InitControl()
 	if (C4S.Head.Replay)
 	{
 		// no joins
-		PlayerFilenames[0]=0;
+		PlayerFilenames.clear();
 		// start playback
 		if (!Control.InitReplay(ScenarioFile))
 		{
@@ -4325,11 +4329,11 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	// if current section was the loaded section (maybe main, but need not for resumed savegames)
 	if (!pCurrentScenarioSection)
 	{
-		if (!*CurrentScenarioSection)
+		if (CurrentScenarioSection.empty())
 		{
-			SCopy(C4ScenSect_Main, CurrentScenarioSection, C4MaxName);
+			CurrentScenarioSection = C4ScenSect_Main;
 		}
-		pCurrentScenarioSection = new C4ScenarioSection(CurrentScenarioSection);
+		pCurrentScenarioSection = new C4ScenarioSection(CurrentScenarioSection.c_str());
 		pCurrentScenarioSection->pObjectScripts = Game.pScenarioObjectsScript;
 	}
 	// find section to load
@@ -4490,7 +4494,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	C4PropListNumbered::UnshelveNumberedPropLists();
 	// set new current section
 	pCurrentScenarioSection = section_to_load;
-	SCopy(pCurrentScenarioSection->name.c_str(), CurrentScenarioSection, C4MaxName);
+	CurrentScenarioSection = pCurrentScenarioSection->name;
 	// Final init on game re-init (doing mostly player initialization)
 	if (flags & C4S_REINIT_SCENARIO)
 	{

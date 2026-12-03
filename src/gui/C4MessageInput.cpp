@@ -639,9 +639,9 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			{
 				C4Network2Res::Ref pScenario = ::Network.ResList.getRefRes(pResCoreScen->getID());
 				if (pScenario)
-					if (C4Group_CopyItem(pScenario->getFile(), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename))))
+					if (C4Group_CopyItem(pScenario->getFile(), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str()))))
 					{
-						LogF(LoadResStr("IDS_MSG_CMD_NETGETSCEN_SAVED"), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename)));
+						LogF(LoadResStr("IDS_MSG_CMD_NETGETSCEN_SAVED"), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str())));
 						return true;
 					}
 			}

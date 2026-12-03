@@ -394,7 +394,7 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 	// target file name mask
 	// get folder & filename to store in
 	// some magic is needed to ensure savegames are stored properly into their folders
-	DirPath = GetFilename(Game.ScenarioFilename);
+	DirPath = GetFilename(Game.ScenarioFilename.c_str());
 	if (!DirPath.empty() && DirPath.back() == '\\') DirPath.pop_back();
 	const char *szExtension = GetExtension(DirPath.c_str());
 	if (*szExtension) DirPath.resize(szExtension - 1 - DirPath.c_str());
@@ -411,7 +411,7 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 		{
 			// no owning folder known: too bad
 			// make a vague guess based on the scenario title
-			ScenName = GetFilenameOnly(Game.ScenarioFilename);
+			ScenName = GetFilenameOnly(Game.ScenarioFilename.c_str());
 		}
 	}
 	else
