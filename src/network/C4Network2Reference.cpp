@@ -217,7 +217,7 @@ void C4Network2RefServer::RespondReference(const C4NetIO::addr_t &addr)
 {
 	CStdLock RefLock(&RefCSec);
 	// Pack
-	StdStrBuf PacketData = DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pReference, "Reference"));
+	std::string PacketData(DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pReference, "Reference")));
 	// Create header
 	std::string Header = FormatString(
 	                     "HTTP/1.1 200 Found\r\n"
@@ -225,10 +225,10 @@ void C4Network2RefServer::RespondReference(const C4NetIO::addr_t &addr)
 	                     "Content-Type: text/plain; charset=UTF-8\r\n"
 	                     "Server: " C4ENGINENAME "/" C4VERSION "\r\n"
 	                     "\r\n",
-	                     static_cast<unsigned long>(PacketData.getLength()));
+	                     static_cast<unsigned long>(PacketData.size()));
 	// Send back
 	Send(C4NetIOPacket(Header.c_str(), Header.size(), false, addr));
-	Send(C4NetIOPacket(PacketData, PacketData.getLength(), false, addr));
+	Send(C4NetIOPacket(PacketData.c_str(), PacketData.size(), false, addr));
 	// Close the connection
 	Close(addr);
 }

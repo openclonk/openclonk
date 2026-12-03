@@ -448,7 +448,7 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 	// list participating player/client names
 	if (pRef->isEditor())
 	{
-		sInfoText[4].Format("%s%s", LoadResStr("IDS_DESC_CLIENTS"), iPlrCnt ? pRef->Parameters.Clients.GetAllClientNames().getData() : LoadResStr("IDS_CTL_NONE"));
+		sInfoText[4].Format("%s%s", LoadResStr("IDS_DESC_CLIENTS"), iPlrCnt ? pRef->Parameters.Clients.GetAllClientNames().c_str() : LoadResStr("IDS_CTL_NONE"));
 	}
 	else
 	{

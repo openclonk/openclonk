@@ -229,13 +229,13 @@ int32_t C4ClientList::getClientCnt() const
 	return iCnt;
 }
 
-StdStrBuf C4ClientList::GetAllClientNames() const
+std::string C4ClientList::GetAllClientNames() const
 {
-	StdStrBuf result;
+	std::string result;
 	for (C4Client *pClient = pFirst; pClient; pClient = pClient->pNext)
 	{
-		if (result.getSize()) result.Append(", ");
-		result.Append(pClient->getName());
+		if (!result.empty()) result += ", ";
+		result += pClient->getName();
 	}
 	return result;
 }

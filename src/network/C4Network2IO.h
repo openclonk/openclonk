@@ -239,7 +239,7 @@ protected:
 	CStdCSec CCoreCSec;
 	int iIRate, iORate;                     // input/output rates (by C4NetIO, in b/s)
 	int iPacketLoss;                        // lost packets (in the last seconds)
-	StdCopyStrBuf Password;                 // password to use for connect
+	std::string Password;                 // password to use for connect
 	bool fConnSent{false};                         // initial connection packet send
 	bool fPostMortemSent{false};                   // post mortem send
 
@@ -277,7 +277,7 @@ public:
 	int       getIRate()      const { return iIRate; }
 	int       getORate()      const { return iORate; }
 	int       getPacketLoss() const { return iPacketLoss; }
-	const char *getPassword() const { return Password.getData(); }
+	const char *getPassword() const { return Password.c_str(); }
 	bool      isConnSent()    const { return fConnSent; }
 
 	uint32_t  getInPacketCounter()  const { return iInPacketCounter; }
@@ -358,13 +358,13 @@ protected:
 	int32_t iVer;
 	uint32_t iConnID;
 	C4ClientCore CCore;
-	StdCopyStrBuf Password;
+	std::string Password;
 
 public:
 	int32_t getVer() const { return iVer; }
 	uint32_t getConnID() const { return iConnID; }
 	const C4ClientCore &getCCore() const { return CCore; }
-	const char *getPassword() const { return Password.getData(); }
+	const char *getPassword() const { return Password.c_str(); }
 
 	void CompileFunc(StdCompiler *pComp) override;
 };
@@ -377,12 +377,12 @@ public:
 
 protected:
 	bool fOK, fWrongPassword;
-	StdStrBuf szMsg;
+	std::string szMsg;
 
 public:
 	bool isOK() const { return fOK; }
 	bool isPasswordWrong() const { return fWrongPassword; }
-	const char *getMsg() const { return szMsg.getData(); }
+	const char *getMsg() const { return szMsg.c_str(); }
 
 	void CompileFunc(StdCompiler *pComp) override;
 };

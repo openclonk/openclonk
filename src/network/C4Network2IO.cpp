@@ -860,13 +860,13 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 	if (Config.Network.PacketLogging && fThread && Pkt.getPktType() != PID_Ping && Pkt.getPktType() != PID_Pong && Pkt.getPktType() != PID_NetResData)
 	{
 		// StdStrBuf PacketDump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdaptrPacket);
-		StdStrBuf PacketHeader = FormatString("HandlePacket: %s by %s (%lu bytes, counter %d)",
-		                                      C4TimeMilliseconds::Now().AsString().getData(),
+		std::string PacketHeader = FormatString("HandlePacket: %s by %s (%lu bytes, counter %d)",
+		                                      std::string(C4TimeMilliseconds::Now().AsString()).c_str(),
 		                                      pConn->getPeerAddr().ToString().c_str(),
 		                                      static_cast<unsigned long>(rPacket.getSize()), pConn->getInPacketCounter());
-		StdStrBuf Dump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(Pkt, PacketHeader.getData()));
+		auto Dump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(Pkt, PacketHeader.c_str()));
 		// Put it directly. The standard functions behind StdBuf.Format seem to choke when you pass them too much data.
-		Application.InteractiveThread.PushEvent(Ev_LogSilent, Dump.GrabPointer());
+		Application.InteractiveThread.PushEvent(Ev_LogSilent, new std::string(Dump));
 	}
 #endif
 
@@ -1330,7 +1330,7 @@ void C4Network2IOConnection::Set(C4NetIO *pnNetClass, C4Network2IOProtocol enPro
 	pNetClass = pnNetClass; eProt = enProt;
 	PeerAddr = nPeerAddr; ConnectAddr = nConnectAddr;
 	Status = nStatus;
-	Password = szPassword;
+	Password = szPassword ? szPassword : "";
 	iID = inID;
 	// initialize
 	fBroadcastTarget = false;

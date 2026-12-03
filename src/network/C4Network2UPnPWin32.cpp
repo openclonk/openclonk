@@ -137,7 +137,7 @@ void C4Network2UPnPP::ClearNatMappings()
 		mapping->get_InternalClient(&client);
 		mapping->get_Protocol(&proto);
 		if (SUCCEEDED(mappings->Remove(extport, proto)))
-			LogF("UPnP: Closed port %d->%s:%d (%s)", (int)extport, StdStrBuf(client).getData(), (int)intport, StdStrBuf(proto).getData());
+			LogF("UPnP: Closed port %d->%s:%d (%s)", (int)extport, WStrToString(client).c_str(), (int)intport, WStrToString(proto).c_str());
 		::SysFreeString(proto);
 		::SysFreeString(client);
 		SafeRelease(mapping);
@@ -162,7 +162,7 @@ void C4Network2UPnPP::AddMapping(C4Network2IOProtocol protocol, uint16_t intport
 			IStaticPortMapping *mapping = nullptr;
 			if (SUCCEEDED(mappings->Add(extport, protocol == P_TCP ? PROTO_TCP : PROTO_UDP, intport, client, VARIANT_TRUE, description, &mapping)))
 			{
-				LogF("UPnP: Successfully opened port %d->%s:%d (%s)", extport, StdStrBuf(client).getData(), intport, protocol == P_TCP ? "TCP" : "UDP");
+				LogF("UPnP: Successfully opened port %d->%s:%d (%s)", extport, WStrToString(client).c_str(), intport, protocol == P_TCP ? "TCP" : "UDP");
 				added_mappings.insert(mapping);
 			}
 			::SysFreeString(description);

@@ -296,13 +296,13 @@ bool C4LeagueClient::Start(const C4Network2Reference &Ref)
 	// Create query
 	eCurrAction = C4LA_Start;
 	C4LeagueRequestHead Head(eCurrAction);
-	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	std::string QueryText(DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(Ref), "Reference"),
-	                          false));
+	                          false)));
 	// Perform query
-	return Query(QueryText.getData(), false);
+	return Query(QueryText.c_str(), false);
 }
 
 bool C4LeagueClient::GetStartReply(std::string *pMessage, std::string *pLeague, std::string *pStreamingAddr, int32_t *pSeed, int32_t *pMaxPlayers)
@@ -344,13 +344,13 @@ bool C4LeagueClient::Update(const C4Network2Reference &Ref)
 	// Create query
 	eCurrAction = C4LA_Update;
 	C4LeagueRequestHead Head(eCurrAction, CSID.c_str());
-	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	std::string QueryText(DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(Ref), "Reference"),
-	                          false));
+	                          false)));
 	// Perform query
-	return Query(QueryText.getData(), false);
+	return Query(QueryText.c_str(), false);
 }
 
 bool C4LeagueClient::GetUpdateReply(std::string *pMessage, C4ClientPlayerInfos *pPlayerLeagueInfos)
@@ -374,13 +374,13 @@ bool C4LeagueClient::End(const C4Network2Reference &Ref, const char *szRecordNam
 	// Create query
 	eCurrAction = C4LA_End;
 	C4LeagueRequestHeadEnd Head(eCurrAction, CSID.c_str(), szRecordName, pRecordSHA);
-	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	std::string QueryText(DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(Ref), "Reference"),
-	                          false));
+	                          false)));
 	// Perform query
-	return Query(QueryText.getData(), false);
+	return Query(QueryText.c_str(), false);
 }
 
 bool C4LeagueClient::GetEndReply(std::string *pMessage, C4RoundResultsPlayers *pRoundResults)
@@ -409,13 +409,13 @@ bool C4LeagueClient::Auth(const C4PlayerInfo &PlrInfo, const char *szAccount, co
 	if (szNewPassword)
 		Head.SetNewPassword(szNewPassword);
 	// Create query
-	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	std::string QueryText(DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(PlrInfo), "PlrInfo"),
-	                          false));
+	                          false)));
 	// Perform query
-	return Query(QueryText.getData(), false);
+	return Query(QueryText.c_str(), false);
 }
 
 bool C4LeagueClient::GetAuthReply(std::string *pMessage, std::string *pAUID, std::string *pAccount, bool *pRegister, std::string *pLoginToken)
@@ -455,13 +455,13 @@ bool C4LeagueClient::AuthCheck(const C4PlayerInfo &PlrInfo)
 	eCurrAction = C4LA_PlrAuthCheck;
 	C4LeagueRequestHead Head(eCurrAction, CSID.c_str(), PlrInfo.getAuthID());
 	// Create query
-	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	std::string QueryText(DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(mkDecompileAdapt(PlrInfo), "PlrInfo"),
-	                          false));
+	                          false)));
 	// Perform query
-	return Query(QueryText.getData(), false);
+	return Query(QueryText.c_str(), false);
 }
 
 bool C4LeagueClient::GetAuthCheckReply(std::string *pMessage, const char *szLeague, C4PlayerInfo *pPlrInfo)
@@ -484,13 +484,13 @@ bool C4LeagueClient::ReportDisconnect(const C4ClientPlayerInfos &rFeedbackClient
 	eCurrAction = C4LA_ReportDisconnect;
 	C4LeagueReportDisconnectHead Head(CSID.c_str(), eReason);
 	// Create query
-	auto QueryText = DecompileToBuf<StdCompilerINIWrite>(
+	std::string QueryText(DecompileToBuf<StdCompilerINIWrite>(
 	                        mkInsertAdapt(
 	                          mkNamingAdapt(Head, "Request"),
 	                          mkNamingAdapt(DisconnectData(FBIDList, rFeedbackClient), "PlayerInfos"),
-	                          false));
+	                          false)));
 	// Perform query
-	return Query(QueryText.getData(), false);
+	return Query(QueryText.c_str(), false);
 }
 
 bool C4LeagueClient::GetReportDisconnectReply(std::string *pMessage)

@@ -264,7 +264,7 @@ private:
 
 	enum { DialogWidth = 400, DialogHeight = 300 };
 
-	void AddChart(const StdStrBuf &rszName);
+	void AddChart(const char *szName);
 
 protected:
 	const char *GetID() override { return "ChartDialog"; }
