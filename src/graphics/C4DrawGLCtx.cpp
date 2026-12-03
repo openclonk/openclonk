@@ -518,6 +518,8 @@ void CStdGLCtxQt::Clear(bool multisample_change)
 {
 	Deselect();
 
+	// KNOWN BUG: context and surface are deleted but not set to nullptr, so calling
+	// Clear() twice (or Clear() and then the destructor) frees them twice.
 	if (context)
 	{
 		if (!pWindow->glwidget) delete context;

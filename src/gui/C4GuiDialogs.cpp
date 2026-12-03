@@ -1065,6 +1065,8 @@ bool MessageDialog::KeyCopy()
 		// safety
 		if (!pDlg) return false;
 		// show it
+		// KNOWN BUG: this deletes the dialog even when fDestruct is false, so a caller
+		// that owns the dialog (e.g. via unique_ptr) frees it a second time.
 		if (!pDlg->Show(this, true)) { delete pDlg; return false; }
 		// wait until it is closed
 		bool fResult = pDlg->DoModal();

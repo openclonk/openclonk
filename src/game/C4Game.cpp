@@ -2114,6 +2114,9 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 			}
 			else
 			{
+				// KNOWN BUG: this C4Value is never deleted, so every save leaks one. It may be
+				// intentional (keeping the proplist referenced while the value numbers are
+				// written later); check that before turning it into a local.
 				C4Value *val = new C4Value(ScriptGuiRoot->ToC4Value());
 				compiler->Value(mkNamingAdapt(mkParAdapt(*val, numbers), "ScriptGUIs", C4VNull));
 			}

@@ -532,6 +532,9 @@ void C4Def::LoadScript(C4Group &hGroup, const char* szLanguage)
 	Script.Load(hGroup, C4CFN_Script, szLanguage, &StringTable);
 }
 
+// KNOWN BUG: the parameter pClonkNames shadows the member C4Def::pClonkNames.
+// The caller passes the member by value, so the loaded host is only stored in
+// the local copy: the member is never set and the new C4ComponentHost leaks.
 void C4Def::LoadClonkNames(C4Group &hGroup, C4ComponentHost* pClonkNames, const char* szLanguage)
 {
 	// clear any previous

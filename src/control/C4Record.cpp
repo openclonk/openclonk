@@ -763,6 +763,8 @@ void C4Playback::Strip()
 				case CID_SyncCheck:
 					if (fStripSyncChecks)
 					{
+						// KNOWN BUG: Remove() only unlinks the packet from the list; it is never
+						// deleted, so every stripped sync check packet leaks.
 						i->pCtrl->Remove(pPkt);
 					}
 					break;
