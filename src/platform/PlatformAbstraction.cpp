@@ -87,14 +87,14 @@ bool RestartApplication(std::vector<const char *> parameters)
 	DWORD sz = ::GetModuleFileName(::GetModuleHandle(nullptr), buf, _MAX_PATH);
 	if (sz)
 	{
-		StdStrBuf params;
+		std::string params;
 		for (auto p : parameters)
 		{
 			params += R"(")";
 			params += p;
 			params += R"(" )";
 		}
-		intptr_t iError = (intptr_t)::ShellExecute(nullptr, nullptr, buf, params.GetWideChar(), GetWideChar(Config.General.ExePath.c_str()), SW_SHOW);
+		intptr_t iError = (intptr_t)::ShellExecute(nullptr, nullptr, buf, params.empty() ? nullptr : GetWideChar(params.c_str()).p, GetWideChar(Config.General.ExePath.c_str()), SW_SHOW);
 		if (iError > 32) success = true;
 	}
 #else

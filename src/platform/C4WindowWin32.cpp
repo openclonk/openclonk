@@ -334,7 +334,7 @@ LRESULT APIENTRY ViewportWinProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 		for (int32_t cnt=0; cnt<iFileNum; cnt++)
 		{
 			DragQueryFileW(hDrop,cnt,szFilename,500);
-			cvp->DropFile(StdStrBuf(szFilename).getData(), (float)pntPoint.x, (float)pntPoint.y);
+			cvp->DropFile(WStrToString(szFilename).c_str(), (float)pntPoint.x, (float)pntPoint.y);
 		}
 		DragFinish(hDrop);
 		break;
@@ -903,11 +903,12 @@ bool C4AbstractApp::GetIndexedDisplayMode(int32_t iIndex, int32_t *piXRes, int32
 	// prepare search struct
 	DEVMODEW dmode;
 	ZeroMemory(&dmode, sizeof(dmode)); dmode.dmSize = sizeof(dmode);
-	StdStrBuf Mon;
+	// (no monitor name: the current display)
+	std::string Mon;
 	if (iMonitor)
-		Mon.Format(R"(\\.\Display%d)", iMonitor+1);
+		Mon = FormatString(R"(\\.\Display%d)", iMonitor+1);
 	// check if indexed mode exists
-	if (!EnumDisplaySettingsW(Mon.GetWideChar(), iIndex, &dmode))
+	if (!EnumDisplaySettingsW(Mon.empty() ? nullptr : GetWideChar(Mon.c_str()).p, iIndex, &dmode))
 	{
 		SetLastErrorFromOS();
 		return false;
@@ -963,15 +964,16 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate
 			}
 			else return false;
 		}
-		StdStrBuf Mon;
+		// (no monitor name: the current display)
+		std::string Mon;
 		if (iMonitor)
-			Mon.Format(R"(\\.\Display%d)", iMonitor+1);
+			Mon = FormatString(R"(\\.\Display%d)", iMonitor+1);
 
 		ZeroMemory(&dmode, sizeof(dmode));
 		dmode.dmSize = sizeof(dmode);
 
 		// Get current display settings
-		if (!EnumDisplaySettingsW(Mon.GetWideChar(), ENUM_CURRENT_SETTINGS, &dmode))
+		if (!EnumDisplaySettingsW(Mon.empty() ? nullptr : GetWideChar(Mon.c_str()).p, ENUM_CURRENT_SETTINGS, &dmode))
 		{
 			SetLastErrorFromOS();
 			return false;
@@ -984,7 +986,7 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate
 		}
 		// enumerate modes
 		int i=0;
-		if (!fFound) while (EnumDisplaySettingsW(Mon.GetWideChar(), i++, &dmode))
+		if (!fFound) while (EnumDisplaySettingsW(Mon.empty() ? nullptr : GetWideChar(Mon.c_str()).p, i++, &dmode))
 				// compare enumerated mode with requested settings
 				if (static_cast<int>(dmode.dmPelsWidth) == iXRes && static_cast<int>(dmode.dmPelsHeight) == iYRes && dmode.dmBitsPerPel == C4Draw::COLOR_DEPTH && dmode.dmDisplayOrientation == orientation
 				        && (iRefreshRate == 0 || dmode.dmDisplayFrequency == iRefreshRate))
@@ -998,7 +1000,7 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate
 		dspMode.dmFields = DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT;
 		if (iRefreshRate != 0)
 			dspMode.dmFields |= DM_DISPLAYFREQUENCY;
-		LONG rv = ChangeDisplaySettingsExW(iMonitor ? Mon.GetWideChar() : nullptr, &dspMode, nullptr, CDS_FULLSCREEN, nullptr);
+		LONG rv = ChangeDisplaySettingsExW(iMonitor ? GetWideChar(Mon.c_str()).p : nullptr, &dspMode, nullptr, CDS_FULLSCREEN, nullptr);
 		if (rv != DISP_CHANGE_SUCCESSFUL)
 		{
 			switch (rv)

@@ -74,14 +74,14 @@ bool C4StdInProc::Execute(int iTimeout, pollfd *)
 	}
 	if (c == '\n')
 	{
-		if (!CmdBuf.isNull())
+		if (!CmdBuf.empty())
 		{
-			Application.OnCommand(CmdBuf.getData());
-			CmdBuf.Clear();
+			Application.OnCommand(CmdBuf.c_str());
+			CmdBuf.clear();
 		}
 	}
 	else if (isprint((unsigned char)c))
-		CmdBuf.AppendChar(c);
+		CmdBuf += c;
 	return true;
 }
 

@@ -31,7 +31,7 @@ public:
 	virtual ~C4MusicFile() = default;
 
 	// data
-	StdCopyStrBuf FileName;
+	std::string FileName;
 	C4MusicFile *pNext{nullptr};
 	int LastPlayed{-1};
 	bool NoPlay{false};
@@ -49,7 +49,7 @@ public:
 	virtual void ClearResumePos() { }
 	virtual C4TimeMilliseconds GetLastInterruptionTime() const { return C4TimeMilliseconds(); }
 
-	virtual StdStrBuf GetDebugInfo() const { return FileName.getRef(); }
+	virtual std::string GetDebugInfo() const { return FileName; }
 
 	bool IsLooping() const { return loop; }
 
@@ -84,7 +84,7 @@ public:
 	bool HasResumePos() const override { return (last_playback_pos_sec > 0);  }
 	void ClearResumePos() override { last_playback_pos_sec = 0.0; last_interruption_time = C4TimeMilliseconds(); }
 	C4TimeMilliseconds GetLastInterruptionTime() const override { return last_interruption_time; }
-	StdStrBuf GetDebugInfo() const override;
+	std::string GetDebugInfo() const override;
 private:
 	enum { num_buffers = 4, buffer_size = 160*1024 };
 	::C4SoundLoaders::VorbisLoader::CompressedData data;
@@ -101,7 +101,7 @@ private:
 	int current_section{0};
 	size_t byte_pos_total{0};
 	float volume{1.0f};
-	std::vector<StdCopyStrBuf> categories; // cateogries stored in meta info
+	std::vector<std::string> categories; // cateogries stored in meta info
 
 	bool FillBuffer(size_t idx);
 	void Execute(); // fill processed buffers

@@ -38,7 +38,7 @@ public:
 #endif
 private:
 	// commands from stdin
-	StdCopyStrBuf CmdBuf;
+	std::string CmdBuf;
 };
 
 #endif /* INC_C4STDINPROC */

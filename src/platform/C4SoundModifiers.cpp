@@ -236,8 +236,8 @@ void C4SoundModifierList::Init()
 		LogF("ALExt: Error loading efx extensions. Sound modifications disabled.");
 		return; // safety
 	}
-	StdStrBuf sAvailableEffects("");
-	StdStrBuf sUnavailableEffects("");
+	std::string sAvailableEffects;
+	std::string sUnavailableEffects;
 	static const struct {
 		ALenum effect;
 		const char *name;
@@ -261,16 +261,16 @@ void C4SoundModifierList::Init()
 		err = alGetError();
 		bool is_ok = (err == AL_NO_ERROR);
 		is_effect_available[test_effect.effect] = is_ok;
-		StdStrBuf *target_string;
+		std::string *target_string;
 		if (!is_ok) target_string = &sUnavailableEffects; else target_string = &sAvailableEffects;
-		if (target_string->getLength()) target_string->Append(", ");
-		target_string->Append(test_effect.name);
-		if (!is_ok) target_string->AppendFormat(" (%s)", alGetString(err));
+		if (!target_string->empty()) *target_string += ", ";
+		*target_string += test_effect.name;
+		if (!is_ok) *target_string += FormatString(" (%s)", alGetString(err));
 	}
 	if (alIsEffect(effect)) alDeleteEffects(1, &effect);
-	if (sAvailableEffects.getLength() == 0) sAvailableEffects = "(none)";
-	if (sUnavailableEffects.getLength() == 0) sUnavailableEffects = "(none)";
-	LogF("OpenAL extensions loaded. Available: %s. Unavailable: %s.", sAvailableEffects.getData(), sUnavailableEffects.getData());
+	if (sAvailableEffects.empty()) sAvailableEffects = "(none)";
+	if (sUnavailableEffects.empty()) sUnavailableEffects = "(none)";
+	LogF("OpenAL extensions loaded. Available: %s. Unavailable: %s.", sAvailableEffects.c_str(), sUnavailableEffects.c_str());
 #undef LOAD_ALPROC
 #else
 	// modifiers not supported

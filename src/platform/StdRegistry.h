@@ -24,7 +24,8 @@
 #include "lib/StdCompiler.h"
 #include "platform/C4windowswrapper.h"
 
-StdCopyStrBuf GetRegistryString(const char *szSubKey, const char *szValueName);
+// The value, or nothing if it isn't set
+std::optional<std::string> GetRegistryString(const char *szSubKey, const char *szValueName);
 bool SetRegistryString(const char *szSubKey, const char *szValueName, const char *szValue);
 
 bool SetRegShell(const wchar_t *szClassName,
@@ -92,8 +93,8 @@ private:
 	int iDepth;
 	struct Key
 	{
-		StdCopyStrBuf Name;
-		StdCopyStrBuf LastChildName;  // last occuring child name to increase subindex if needed
+		std::string Name;
+		std::string LastChildName;  // last occuring child name to increase subindex if needed
 		int32_t subindex; // incremented when multiple keys of the same name are encountered
 		HKEY Handle;
 		Key *Parent;
@@ -156,8 +157,8 @@ private:
 	int iDepth;
 	struct Key
 	{
-		StdCopyStrBuf Name;
-		StdCopyStrBuf LastChildName;  // last occuring child name to increase subindex if needed
+		std::string Name;
+		std::string LastChildName;  // last occuring child name to increase subindex if needed
 		int32_t subindex; // incremented when multiple keys of the same name are encountered
 		HKEY Handle; // for keys only
 		Key *Parent;

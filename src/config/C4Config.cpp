@@ -719,7 +719,7 @@ void C4ConfigNetwork::SetLeagueLoginData(const char *server_name, const char *pl
 bool C4ConfigNetwork::GetLeagueLoginData(const char *server_name, const char *player_name, std::string *account, std::string *login_token) const
 {
 	// check if last login matches and store if desired
-	if (server_name && player_name && LastLeagueServer == server_name && LastLeaguePlayerName == player_name)
+	if (LastLeagueServer == (server_name ? server_name : "") && LastLeaguePlayerName == (player_name ? player_name : ""))
 	{
 		*account = LastLeagueAccount;
 		*login_token = LastLeagueLoginToken;

@@ -3948,7 +3948,7 @@ void C4NetIOUDP::DebugLogPkt(bool fOut, const C4NetIOPacket &Pkt)
 {
 	StdStrBuf O;
 	O.Format("%s %s %s:", fOut ? "out" : "in ",
-	         C4TimeMilliseconds::Now().AsString().getData(),
+	         C4TimeMilliseconds::Now().AsString().c_str(),
 			 Pkt.getAddr().ToString().getData());
 
 	// header?
