@@ -124,7 +124,7 @@ C4Viewport::~C4Viewport()
 	DisableFoW();
 	if (pWindow)
 	{
-		delete pWindow->pSurface;
+		pWindow->pSurface.reset();
 		pWindow->Clear();
 	}
 }
@@ -446,7 +446,7 @@ void C4Viewport::Execute()
 	AdjustZoomAndPosition();
 	// Current graphics output
 	C4TargetFacet cgo;
-	C4Surface *target = pWindow ? pWindow->pSurface : FullScreen.pSurface;
+	C4Surface *target = pWindow ? pWindow->pSurface.get() : FullScreen.pSurface.get();
 	cgo.Set(target,DrawX,DrawY,float(ViewWdt)/Zoom,float(ViewHgt)/Zoom,GetViewX(),GetViewY(),Zoom);
 	pDraw->PrepareRendering(target);
 	// Load script uniforms from Global.Uniforms
@@ -1066,7 +1066,7 @@ void C4ViewportList::DrawFullscreenBackground()
 	for (int i = 0, num = BackgroundAreas.GetCount(); i < num; ++i)
 	{
 		const C4Rect &rc = BackgroundAreas.Get(i);
-		pDraw->BlitSurfaceTile(::GraphicsResource.fctBackground.Surface, FullScreen.pSurface, rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
+		pDraw->BlitSurfaceTile(::GraphicsResource.fctBackground.Surface, FullScreen.pSurface.get(), rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
 	}
 }
 
@@ -1238,7 +1238,7 @@ void C4ViewportList::RecalculateViewports()
 	{
 		border_top = C4UpperBoardHeight;
 	}
-	ViewportArea.Set(FullScreen.pSurface, 0, border_top, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt() - border_top);
+	ViewportArea.Set(FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt() - border_top);
 
 	// Redraw flag
 	::GraphicsSystem.InvalidateBg();

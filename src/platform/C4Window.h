@@ -272,7 +272,7 @@ public:
 	C4Window ();
 	virtual ~C4Window ();
 	bool Active{false};
-	C4Surface * pSurface{nullptr};
+	std::unique_ptr<C4Surface> pSurface;
 	WindowKind eKind;
 	virtual void Clear();
 	// Only when the wm requests a close

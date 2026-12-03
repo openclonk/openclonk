@@ -222,7 +222,7 @@ namespace C4GUI
 			pSurface->Wdt = r.Wdt;
 			pSurface->Hgt = r.Hgt;
 #ifndef USE_CONSOLE
-			pGL->PrepareRendering(pSurface);
+			pGL->PrepareRendering(pSurface.get());
 			glClear(GL_COLOR_BUFFER_BIT);
 #endif
 		}
@@ -253,7 +253,7 @@ namespace C4GUI
 			return false;
 		}
 		// create rendering context
-		pWindow->pSurface = new C4Surface(&Application, pWindow.get());
+		pWindow->pSurface = std::make_unique<C4Surface>(&Application, pWindow.get());
 		pWindow->pDialog = this;
 		return true;
 	}
@@ -262,7 +262,7 @@ namespace C4GUI
 	{
 		if (pWindow)
 		{
-			delete pWindow->pSurface;
+			pWindow->pSurface.reset();
 			pWindow->Clear();
 			pWindow.reset();
 		}
@@ -429,7 +429,7 @@ namespace C4GUI
 		// Dialogs with a window just ignore the cgo.
 		if (pWindow)
 		{
-			cgo.Surface = pWindow->pSurface;
+			cgo.Surface = pWindow->pSurface.get();
 			cgo.X = 0; cgo.Y = 0; cgo.Wdt = rcBounds.Wdt; cgo.Hgt = rcBounds.Hgt;
 		}
 		Screen *pScreen;

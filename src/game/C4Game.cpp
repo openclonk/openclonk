@@ -968,13 +968,13 @@ void C4Game::InitFullscreenComponents(bool is_running)
 
 	// fullscreen message board
 	C4Facet cgo;
-	cgo.Set(FullScreen.pSurface, 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
+	cgo.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
 	GraphicsSystem.MessageBoard->Init(cgo, !is_running);
 	if (is_running)
 	{
 		// running game: Message board upper board and viewports
 		C4Facet cgo2;
-		cgo2.Set(FullScreen.pSurface, 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
+		cgo2.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
 		GraphicsSystem.UpperBoard.Init(cgo2);
 		::Viewports.RecalculateViewports();
 	}
@@ -2255,7 +2255,7 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		auto sfcPic = std::make_unique<C4Surface>(iSfcWdt, iSfcHgt, 0);
 
 		// Fullscreen
-		pDraw->Blit(FullScreen.pSurface,
+		pDraw->Blit(FullScreen.pSurface.get(),
 		                        0.0f, 0.0f, float(C4GUI::GetScreenWdt()),float(C4GUI::GetScreenHgt()-::GraphicsResource.FontRegular.GetLineHeight()),
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 

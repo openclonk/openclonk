@@ -343,7 +343,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 					bkHgt2 -= iY + bkHgt2 - lHgt;
 				}
 				// update facet
-				bkFct.Set(FullScreen.pSurface, 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
+				bkFct.Set(FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
 				// draw there
 				viewport->Draw(bkFct, true, false);
 				// render
@@ -416,7 +416,7 @@ void C4GraphicsSystem::DrawHoldMessages()
 	if (!Application.isEditor && Game.HaltCount)
 	{
 		pDraw->TextOut("Pause", ::GraphicsResource.FontRegular, 1.0,
-		                           FullScreen.pSurface, C4GUI::GetScreenWdt()/2,
+		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
 		                           C4GUI::GetScreenHgt()/2 - ::GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 		::GraphicsSystem.OverwriteBg();
@@ -459,7 +459,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	{
 		return;
 	}
-	pDraw->TextOut(FlashMessageText, ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface,
+	pDraw->TextOut(FlashMessageText, ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
@@ -501,7 +501,7 @@ void C4GraphicsSystem::DrawHelp()
 	text.AppendFormat("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").getData(), LoadResStr("IDS_CTL_SCREENSHOT"));
 	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").getData(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
 	text.Clear();
@@ -514,7 +514,7 @@ void C4GraphicsSystem::DrawHelp()
 	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").getData(), "Entrance+Vertices");
 	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").getData(), "Actions/Commands/Pathfinder/Lights/Menus");
 	text.AppendFormat("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").getData(), "8-bit surfaces");
-	pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface, x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()

@@ -731,7 +731,7 @@ namespace C4GUI
 	{
 		// get output cgo
 		C4TargetFacet cgo;
-		cgo.Set(FullScreen.pSurface, rcBounds);
+		cgo.Set(FullScreen.pSurface.get(), rcBounds);
 		// draw to it
 		Draw(cgo, fDoBG);
 	}

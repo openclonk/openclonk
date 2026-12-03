@@ -764,7 +764,7 @@ bool CStdGL::RestoreDeviceObjects()
 
 	// set states
 	Active = pMainCtx->Select();
-	RenderTarget = pApp->pWindow->pSurface;
+	RenderTarget = pApp->pWindow->pSurface.get();
 
 	// lines texture
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

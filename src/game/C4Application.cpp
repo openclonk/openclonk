@@ -565,7 +565,7 @@ bool C4Application::PreInit()
 	if (!isEditor)
 		if (Config.Graphics.ShowStartupMessages || Game.NetworkActive)
 		{
-			C4Facet cgo; cgo.Set(FullScreen.pSurface,0,0,C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
+			C4Facet cgo; cgo.Set(FullScreen.pSurface.get(),0,0,C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
 			GraphicsSystem.MessageBoard->Init(cgo,true);
 		}
 

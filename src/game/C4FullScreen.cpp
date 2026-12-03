@@ -38,10 +38,7 @@ C4FullScreen::C4FullScreen() = default;
 C4FullScreen::~C4FullScreen()
 {
 	MainMenu.reset();
-	if (pSurface)
-	{
-		delete pSurface;
-	}
+	pSurface.reset();
 }
 
 
@@ -65,11 +62,7 @@ void C4FullScreen::Close()
 
 void C4FullScreen::Clear()
 {
-	if (pSurface)
-	{
-		delete pSurface;
-	}
-	pSurface = nullptr;
+	pSurface.reset();
 	C4Window::Clear();
 }
 

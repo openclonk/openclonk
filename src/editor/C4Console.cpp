@@ -418,8 +418,7 @@ void C4Console::Default()
 
 void C4Console::Clear()
 {
-	if (pSurface) delete pSurface;
-	pSurface = nullptr;
+	pSurface.reset();
 
 	C4Window::Clear();
 	C4ConsoleGUI::DeleteConsoleWindow();

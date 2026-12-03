@@ -817,7 +817,7 @@ bool C4Draw::Init(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, 
 {
 	this->pApp = pApp;
 
-	pApp->pWindow->pSurface = new C4Surface(pApp, pApp->pWindow);
+	pApp->pWindow->pSurface = std::make_unique<C4Surface>(pApp, pApp->pWindow);
 
 	if (!RestoreDeviceObjects())
 		return false;

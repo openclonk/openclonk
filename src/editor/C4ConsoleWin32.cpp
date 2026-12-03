@@ -1136,12 +1136,7 @@ public:
 	{
 		Init(C4Window::WindowKind::W_Control, &Application, nullptr, nullptr);
 		this->hWindow = this->renderwnd = hwndControl;
-		pSurface = new C4Surface(&Application, this);
-	}
-
-	~C4ConsoleGUIPreviewWindow() override
-	{
-		delete pSurface;
+		pSurface = std::make_unique<C4Surface>(&Application, this);
 	}
 
 	void Close() override {}
@@ -1294,7 +1289,7 @@ void C4ToolsDlg::NeedPreviewUpdate()
 {
 	if (!state->hDialog || !state->pPreviewWindow) return;
 
-	C4Surface * sfcPreview = state->pPreviewWindow->pSurface;
+	C4Surface * sfcPreview = state->pPreviewWindow->pSurface.get();
 	if (!sfcPreview) return;
 
 	int32_t iPrvWdt,iPrvHgt;

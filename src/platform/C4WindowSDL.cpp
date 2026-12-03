@@ -25,12 +25,13 @@
 #include "editor/C4ViewportWindow.h"
 #include "game/C4Application.h"
 #include "graphics/C4DrawGL.h"
+#include "graphics/C4Surface.h"
 #include "gui/C4Gui.h"
 
 /* C4Window */
 
 C4Window::C4Window ():
-		Active(false), pSurface(nullptr), eKind(W_Fullscreen), window(nullptr)
+		Active(false), eKind(W_Fullscreen), window(nullptr)
 #ifdef WITH_QT_EDITOR
 , glwidget(nullptr)
 #endif
