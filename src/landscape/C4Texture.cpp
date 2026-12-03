@@ -374,7 +374,7 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	{
 		// get associated texture
 		std::string texname4shape(texname);
-		texname4shape.resize(texname4shape.size() - SLen(C4CFN_MaterialShapeFiles));
+		texname4shape.resize(texname4shape.size() - std::strlen(C4CFN_MaterialShapeFiles));
 		C4Texture *base_tex = GetTexture(texname4shape.c_str());
 		if (!base_tex || !base_tex->Surface32)
 		{
@@ -441,7 +441,8 @@ int32_t C4TextureMap::GetIndexMatTex(const char *szMaterialTexture, const char *
 {
 	// split material/texture pair
 	std::string Material(TextUntil(szMaterialTexture, '-'));
-	const char *szTexture = SSearch(szMaterialTexture, "-");
+	const char *szTexture = std::strchr(szMaterialTexture, '-');
+	if (szTexture) ++szTexture;
 	// texture not given or invalid?
 	int32_t iMatTex = 0;
 	if (szTexture)
@@ -465,7 +466,7 @@ C4Texture * C4TextureMap::GetTexture(const char *szTexture)
 {
 	C4Texture *pTexture;
 	for (pTexture=FirstTexture; pTexture; pTexture=pTexture->Next)
-		if (SEqualNoCase(pTexture->Name.c_str(),szTexture))
+		if (szTexture && EqualsNoCase(pTexture->Name,szTexture))
 			return pTexture;
 	return nullptr;
 }
@@ -475,7 +476,7 @@ int32_t C4TextureMap::GetTextureIndex(const char *szName)
 	C4Texture *pTexture;
 	int32_t i=0;
 	for (pTexture=FirstTexture; pTexture; pTexture=pTexture->Next, i++)
-		if (SEqualNoCase(pTexture->Name.c_str(),szName))
+		if (szName && EqualsNoCase(pTexture->Name,szName))
 			return i;
 	return -1;
 }
@@ -484,7 +485,7 @@ bool C4TextureMap::CheckTexture(const char *szTexture)
 {
 	C4Texture *pTexture;
 	for (pTexture=FirstTexture; pTexture; pTexture=pTexture->Next)
-		if (SEqualNoCase(pTexture->Name.c_str(),szTexture))
+		if (szTexture && EqualsNoCase(pTexture->Name,szTexture))
 			return true;
 	return false;
 }

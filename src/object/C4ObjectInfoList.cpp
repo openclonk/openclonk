@@ -103,18 +103,16 @@ bool C4ObjectInfoList::Add(C4ObjectInfo *pInfo)
 	return true;
 }
 
-void C4ObjectInfoList::MakeValidName(char *sName)
+void C4ObjectInfoList::MakeValidName(std::string &sName)
 {
-	// Append a number to the name if it already exists, starting at 2
-
-	// 1 space, up to 10 characters for integer max size,
-	// 1 terminating zero, 1 extra space for overflow (negative value) = 13 characters
-	char number_suffix[13];
-	size_t namelen = SLen(sName);
-	for (int32_t identifier = 2; NameExists(sName); identifier++)
+	// Append a number to the name if it already exists, starting at 2,
+	// so that the name is no longer than C4MaxName characters
+	size_t namelen = sName.size();
+	for (int32_t identifier = 2; NameExists(sName.c_str()); identifier++)
 	{
-		snprintf(number_suffix, sizeof(number_suffix), " %d", identifier);
-		SCopy(number_suffix, sName + std::min(namelen, C4MaxName - SLen(number_suffix)));
+		std::string number_suffix = FormatString(" %d", identifier);
+		sName.resize(std::min(namelen, C4MaxName - number_suffix.size()));
+		sName += number_suffix;
 	}
 }
 
@@ -123,7 +121,7 @@ bool C4ObjectInfoList::NameExists(const char *szName)
 	C4ObjectInfo *cinf;
 	for (cinf = First; cinf; cinf = cinf->Next)
 	{
-		if (SEqualNoCase(szName, cinf->Name))
+		if (szName && EqualsNoCase(szName, cinf->Name))
 		{
 			return true;
 		}
@@ -247,7 +245,7 @@ C4ObjectInfo* C4ObjectInfoList::GetIdle(const char *szByName)
 	// Find matching name, participating, alive and not in action
 	for (pInfo = First; pInfo; pInfo = pInfo->Next)
 	{
-		if (SEqualNoCase(pInfo->Name, szByName)
+		if (szByName && EqualsNoCase(pInfo->Name, szByName)
 		&&  pInfo->Participation
 		&& !pInfo->InAction
 		&& !pInfo->HasDied)

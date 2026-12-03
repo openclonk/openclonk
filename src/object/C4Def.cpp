@@ -349,7 +349,7 @@ bool C4Def::Load(C4Group &hGroup,
 	)
 {
 	bool AddFileMonitoring = false;
-	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().c_str(),Filename.c_str()) && !hGroup.IsPacked())
+	if (Game.pFileMonitor && hGroup.GetFullName() != Filename && !hGroup.IsPacked())
 		AddFileMonitoring = true;
 
 	// Store filename

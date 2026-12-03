@@ -78,7 +78,7 @@ bool C4PlayerInfo::LoadFromLocalFile(const char *szFilename)
 	if (!C4P.Load(Grp)) return false;
 	// set values
 	eType = C4PT_User;
-	sName = C4P.PrefName;
+	sName = C4P.PrefName.c_str();
 	this->szFilename = szFilename;
 	dwColor = dwOriginalColor = 0xff000000 | (C4P.PrefColorDw & 0xffffff); // ignore alpha
 	dwAlternateColor = 0xff000000 | (C4P.PrefColor2Dw & 0xffffff); // ignore alpha

@@ -60,8 +60,7 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 		LogFatal(LoadResStr("IDS_ERR_INITFONTS")); return false;
 	}
 	// get font name
-	char FontFaceName[C4MaxName+1], FontParam[C4MaxName+1];
-	SCopyUntil(szFontString, FontFaceName, ',', C4MaxName);
+	std::string FontFaceName(TextUntil(szFontString, ','));
 	// is it an image file?
 	int32_t iDefFontSize; DWORD dwDefWeight=FW_NORMAL;
 	switch (eType)
@@ -75,30 +74,30 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 	}
 	// regular font name: let WinGDI or Freetype draw a font with the given parameters
 	// font size given?
-	if (SCopySegment(szFontString, 1, FontParam, ',', C4MaxName))
-		sscanf(FontParam, "%i", &iDefFontSize);
+	if (std::optional<std::string_view> FontParam = GetSection(szFontString, 1, ','))
+		sscanf(std::string(*FontParam).c_str(), "%i", &iDefFontSize);
 	// font weight given?
-	if (SCopySegment(szFontString, 2, FontParam, ',', C4MaxName))
+	if (std::optional<std::string_view> FontParam = GetSection(szFontString, 2, ','))
 	{
 		int iDefWeight;
-		sscanf(FontParam, "%i", &iDefWeight);
+		sscanf(std::string(*FontParam).c_str(), "%i", &iDefWeight);
 		dwDefWeight = iDefWeight;
 	}
 	// check if it's already loaded from that group with that parameters
-	if (rFont->IsSameAs(FontFaceName, iDefFontSize, dwDefWeight))
+	if (rFont->IsSameAs(FontFaceName.c_str(), iDefFontSize, dwDefWeight))
 		return true;
 	// it's not; so (re-)load it now!
 	if (rFont->IsInitialized())
 	{
 		// reloading
 		rFont->Clear();
-		LogF(LoadResStr("IDS_PRC_UPDATEFONT"), FontFaceName, iDefFontSize, dwDefWeight);
+		LogF(LoadResStr("IDS_PRC_UPDATEFONT"), FontFaceName.c_str(), iDefFontSize, dwDefWeight);
 	}
 	// check if one of the internally listed fonts should be used
 	const char * const extensions[] = { "ttf", "otf", "ttc", "fon", "fnt", "fot", nullptr };
 	std::string FileName;
 	int32_t ID;
-	C4Group * pGrp = pGfxGroups->FindSuitableFile(FontFaceName, extensions, &FileName, &ID);
+	C4Group * pGrp = pGfxGroups->FindSuitableFile(FontFaceName.c_str(), extensions, &FileName, &ID);
 	if (pGrp)
 	{
 		if (LastUsedGrpID != ID || LastUsedName != FontFaceName)
@@ -137,10 +136,10 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 		{
 			try
 			{
-				pLastUsedFont = CreateFont(FontFaceName);
+				pLastUsedFont = CreateFont(FontFaceName.c_str());
 				if (!pLastUsedFont)
 					// no match for font face found
-					throw std::runtime_error(FormatString("Font face %s undefined", FontFaceName).c_str());
+					throw std::runtime_error(FormatString("Font face %s undefined", FontFaceName.c_str()).c_str());
 				LastUsedGrpID = -1;
 				LastUsedName = FontFaceName;
 			}
@@ -157,7 +156,7 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 	}
 	try
 	{
-		rFont->Init(*pLastUsedFont, FontFaceName, iDefFontSize, dwDefWeight, fDoShadow); // throws exception on error
+		rFont->Init(*pLastUsedFont, FontFaceName.c_str(), iDefFontSize, dwDefWeight, fDoShadow); // throws exception on error
 		return true;
 	}
 	catch (std::runtime_error & e)
@@ -288,7 +287,7 @@ CStdFont::CStdFont()
 	dwWeight=FW_NORMAL;
 	fDoShadow=false;
 	// font not yet initialized
-	*szFontName=0;
+	FontName.clear();
 	id=0;
 	pCustomImages=nullptr;
 	pVectorFont = nullptr;
@@ -439,13 +438,13 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWO
 		iSfcSizes = 256;
 	else
 		iSfcSizes = 128;
-	SCopy(font_face_name, szFontName, 80);
+	FontName = font_face_name;
 	dwDefFontHeight = dwHeight;
 	// create surface
 	if (!AddSurface())
 	{
 		Clear();
-		throw std::runtime_error(std::string("Cannot create surface (") + szFontName + ")");
+		throw std::runtime_error(std::string("Cannot create surface (") + FontName + ")");
 	}
 
 	// Store vector font
@@ -468,7 +467,7 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWO
 		{
 			sfcCurrent->Unlock();
 			Clear();
-			throw std::runtime_error(std::string("Cannot render characters for Font (") + szFontName + ")");
+			throw std::runtime_error(std::string("Cannot render characters for Font (") + FontName + ")");
 		}
 	}
 	sfcCurrent->Unlock();
@@ -496,7 +495,7 @@ void CStdFont::Clear()
 	dwWeight=FW_NORMAL;
 	fDoShadow=false;
 	// font not yet initialized
-	*szFontName=0;
+	FontName.clear();
 	id=0;
 #endif
 }

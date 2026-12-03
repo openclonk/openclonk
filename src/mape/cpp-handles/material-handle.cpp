@@ -62,12 +62,12 @@ void c4_material_map_crossmap_materials(C4MaterialMapHandle* material_map, C4Tex
     const char* overlay = mat->sTextureOverlay.c_str();
     if(!overlay || *overlay == '\0')
     {
-      int first_tex_map_entry = HANDLE_TO_TEXTURE_MAP(texture_map)->GetIndex(mat->Name, nullptr, false);
+      int first_tex_map_entry = HANDLE_TO_TEXTURE_MAP(texture_map)->GetIndex(mat->Name.c_str(), nullptr, false);
       overlay = HANDLE_TO_TEXTURE_MAP(texture_map)->GetEntry(first_tex_map_entry)->GetTextureName();
     }
 
     if(overlay)
-      mat->DefaultMatTex = HANDLE_TO_TEXTURE_MAP(texture_map)->GetIndex(mat->Name, overlay, true);
+      mat->DefaultMatTex = HANDLE_TO_TEXTURE_MAP(texture_map)->GetIndex(mat->Name.c_str(), overlay, true);
   }
 }
 
@@ -84,7 +84,7 @@ C4MaterialHandle* c4_material_map_handle_get_material(C4MaterialMapHandle* mater
 
 const gchar* c4_material_handle_get_name(C4MaterialHandle* material)
 {
-  return HANDLE_TO_MATERIAL(material)->Name;
+  return HANDLE_TO_MATERIAL(material)->Name.c_str();
 }
 const gchar* c4_material_handle_get_texture_overlay(C4MaterialHandle* material)
 {

@@ -46,7 +46,7 @@ public:
 	bool IsElement(C4ObjectInfo *pInfo);
 	void Strip(C4DefList &rDefs);
 public:
-	void MakeValidName(char *sName);
+	void MakeValidName(std::string &sName);
 	bool NameExists(const char *szName);
 protected:
 	C4ObjectInfo *GetLast();

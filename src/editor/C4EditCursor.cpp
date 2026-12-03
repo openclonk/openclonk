@@ -314,8 +314,8 @@ void C4EditCursor::UpdateStatusBar()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
 		str = FormatString("%i/%i (fg: %s, bg: %s)",X,Y,
-                           MatValid(::Landscape.GetMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetMat(X,Y)].Name : LoadResStr("IDS_CNS_NOTHING"),
-                           MatValid(::Landscape.GetBackMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetBackMat(X,Y)].Name : LoadResStr("IDS_CNS_NOTHING") );
+                           MatValid(::Landscape.GetMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
+                           MatValid(::Landscape.GetBackMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
@@ -1361,7 +1361,7 @@ void C4EditCursor::ApplyToolPicker()
 		// Material only from landscape
 		if (MatValid(iMaterial=GBackMat(X,Y)))
 		{
-			Console.ToolsDlg.SelectMaterial(::MaterialMap.Map[iMaterial].Name);
+			Console.ToolsDlg.SelectMaterial(::MaterialMap.Map[iMaterial].Name.c_str());
 			Console.ToolsDlg.SetIFT(Landscape.GetBackPix(X, Y) != 0);
 		}
 		else

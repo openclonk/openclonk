@@ -34,7 +34,7 @@ public:
 	C4ObjectInfoCore();
 public:
 	C4ID id;
-	char Name[C4MaxName+1];
+	std::string Name; // at most C4MaxName characters
 	int32_t  Participation;
 	int32_t  Rank;
 	std::string sRankName;
@@ -42,10 +42,10 @@ public:
 	int32_t NextRankExp; // EXP_NoPromotion for no more promotion; 0 if standard rank system is used
 	int32_t  Experience,Rounds;
 	int32_t  DeathCount;
-	char TypeName[C4MaxName+1+1];
+	std::string TypeName; // at most C4MaxName+1 characters
 	int32_t  Birthday,TotalPlayingTime;
 	int32_t  Age;
-	char DeathMessage[C4MaxDeathMsg+1];
+	std::string DeathMessage; // at most C4MaxDeathMsg characters
 	C4ValueMapData ExtraData;
 public:
 	bool Save(C4Group &hGroup, class C4DefList *pDefs);
@@ -82,16 +82,16 @@ public:
 	C4PlayerInfoCore();
 public:
 	// Player Info
-	char PrefName[C4MaxName+1];
-	char Comment[C4MaxComment+1];
+	std::string PrefName; // at most C4MaxName characters
+	std::string Comment; // at most C4MaxComment characters
 	int32_t  Rank;
-	char RankName[C4MaxName+1];
+	std::string RankName; // at most C4MaxName characters
 	int32_t  TotalScore;
 	int32_t  Rounds,RoundsWon,RoundsLost;
 	int32_t  TotalPlayingTime;
 	C4RoundResult LastRound;
 	C4ValueMapData ExtraData;
-	char LeagueName[C4MaxName+1];
+	std::string LeagueName; // at most C4MaxName characters
 	// Preferences
 	std::string PrefControl; // name of control set from definition file
 	int32_t PrefMouse;

@@ -71,7 +71,7 @@ class C4MCParser;
 
 struct C4MCAlgorithm
 {
-	char Identifier[C4MaxName];
+	const char *Identifier;
 	bool (*Function) (C4MCOverlay*, int32_t, int32_t);
 };
 
@@ -146,7 +146,7 @@ class C4MCNode
 public:
 	C4MCNode *Owner, *Child0, *ChildL, *Prev, *Next; // tree structure
 	C4MapCreatorS2 *MapCreator; // owning map creator
-	char Name[C4MaxName + 1]; // name, if named
+	std::string Name; // name, if named
 
 public:
 	C4MCNode(C4MCNode *pOwner=nullptr); // constructor
@@ -209,7 +209,7 @@ public:
 	int_bool RX, RY, RWdt, RHgt, ROffX, ROffY; // extends/offset relatively to owner
 	int32_t Material; // material index
 	bool Sub; // tunnel bg?
-	char Texture[C4M_MaxName+1]; // texture name
+	std::string Texture; // texture name
 	BYTE MatClr; // resolved mat-tex color
 	BYTE MatClrBkg; // resolved mat-tex color
 	C4MCTokenType Op; // following operator
@@ -360,7 +360,7 @@ private:
 	const char *BPos; // Beginning of code
 	const char *CPos; // current parser pos in code
 	C4MCTokenType CurrToken; // last token read
-	char CurrTokenIdtf[C4MaxName + 1]; // current token string
+	std::string CurrTokenIdtf; // current token string (at most C4MaxName characters)
 	int32_t CurrTokenVal; // current token value
 	std::string Filename; // filename
 

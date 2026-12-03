@@ -75,8 +75,8 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 	// Image is scaled?
 	std::string strFilename;
 	std::string strBasename = szFilename ? szFilename : ""; RemoveExtension(&strBasename);
-	int32_t extpos; int scale;
-	if (((extpos = SCharLastPos('.', strBasename.c_str())) > -1) && (sscanf(strBasename.c_str()+extpos+1, "%d", &scale) == 1))
+	size_t extpos; int scale;
+	if (((extpos = strBasename.rfind('.')) != std::string::npos) && (sscanf(strBasename.c_str()+extpos+1, "%d", &scale) == 1))
 	{
 		// Filename with scale information was passed. Just store scale.
 		ScaleToSet = scale;

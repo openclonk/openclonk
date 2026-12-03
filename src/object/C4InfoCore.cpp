@@ -29,6 +29,12 @@
 #include "object/C4GameObjects.h"
 #include "player/C4RankSystem.h"
 
+// Cuts text to at most max_length characters
+static void LimitLength(std::string &text, size_t max_length)
+{
+	if (text.size() > max_length) text.resize(max_length);
+}
+
 
 //------------------------------- Player Info ----------------------------------------
 
@@ -39,26 +45,26 @@ C4PlayerInfoCore::C4PlayerInfoCore()
 
 void C4PlayerInfoCore::Default(C4RankSystem *pRanks)
 {
-	*Comment = '\0';
-	*RankName = '\0';
+	Comment.clear();
+	RankName.clear();
 	TotalScore = 0;
 	Rounds = 0;
 	RoundsWon = 0;
 	RoundsLost = 0;
 	TotalPlayingTime = 0;
-	*LeagueName = '\0';
+	LeagueName.clear();
 	LastRound.Default();
 	ExtraData = C4ValueMapData();
 	PrefControl.clear();
 	Rank = 0;
-	SCopy("Neuling",PrefName,C4MaxName);
+	PrefName = "Neuling";
 	if (pRanks)
 	{
-		SCopy(pRanks->GetRankName(Rank, false).value_or("").c_str(), RankName, C4MaxName);
+		RankName = pRanks->GetRankName(Rank, false).value_or("").substr(0, C4MaxName);
 	}
 	else
 	{
-		SCopy("Rang", RankName, C4MaxName);
+		RankName = "Rang";
 	}
 	PrefClonkSkin = 0;
 	PrefColor = 0;
@@ -139,7 +145,7 @@ bool C4PlayerInfoCore::Save(C4Group &hGroup)
 void C4PlayerInfoCore::Promote(int32_t iRank, C4RankSystem &rRanks)
 {
 	Rank = iRank;
-	SCopy(rRanks.GetRankName(Rank, true).value_or("").c_str(), RankName, C4MaxName);
+	RankName = rRanks.GetRankName(Rank, true).value_or("").substr(0, C4MaxName);
 }
 
 bool C4PlayerInfoCore::CheckPromotion(C4RankSystem &rRanks)
@@ -156,10 +162,10 @@ void C4PlayerInfoCore::CompileFunc(StdCompiler *pComp)
 {
 	C4ValueNumbers numbers;
 	pComp->Name("Player");
-	pComp->Value(mkNamingAdapt(toC4CStr(PrefName),              "Name",                 "Neuling"));
-	pComp->Value(mkNamingAdapt(toC4CStr(Comment),               "Comment",              ""));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(PrefName),           "Name",                 "Neuling"));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(Comment),            "Comment",              ""));
 	pComp->Value(mkNamingAdapt(Rank,                            "Rank",                 0));
-	pComp->Value(mkNamingAdapt(toC4CStr(RankName),              "RankName",             LoadResStr("IDS_MSG_RANK"))); // TODO: check if this would be desirable
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(RankName),           "RankName",             LoadResStr("IDS_MSG_RANK"))); // TODO: check if this would be desirable
 	pComp->Value(mkNamingAdapt(TotalScore,                      "Score",                0));
 	pComp->Value(mkNamingAdapt(Rounds,                          "Rounds",               0));
 	pComp->Value(mkNamingAdapt(RoundsWon,                       "RoundsWon",            0));
@@ -172,8 +178,17 @@ void C4PlayerInfoCore::CompileFunc(StdCompiler *pComp)
 		numbers.Denumerate();
 		ExtraData.Denumerate(&numbers);
 	}
-	pComp->Value(mkNamingAdapt(toC4CStr(LeagueName), "LeagueName", ""));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(LeagueName), "LeagueName", ""));
 	pComp->NameEnd();
+	// Player files come from other players over the network, too: keep the
+	// lengths the text used to be cut to on load.
+	if (pComp->isDeserializer())
+	{
+		LimitLength(PrefName, C4MaxName);
+		LimitLength(Comment, C4MaxComment);
+		LimitLength(RankName, C4MaxName);
+		LimitLength(LeagueName, C4MaxName);
+	}
 
 	pComp->Name("Preferences");
 	pComp->Value(mkNamingAdapt(PrefColor,                "Color",            0));
@@ -216,30 +231,34 @@ void C4ObjectInfoCore::Default(C4ID n_id, C4DefList *pDefs, const char *cpNames)
 	DeathCount = 0;
 	Birthday = 0;
 	TotalPlayingTime = 0;
-	SCopy("Clonk", Name, C4MaxName);
-	SCopy("Clonk", TypeName, C4MaxName);
+	Name = "Clonk";
+	TypeName = "Clonk";
 	sRankName = "Clonk";
 	sNextRankName.clear();
 	NextRankExp = 0;
-	DeathMessage[0] = '\0';
+	DeathMessage.clear();
 	Age = 0;
 	ExtraData.Reset();
 
 	// Type
 	if (pDef)
 	{
-		SCopy(pDef->GetName(), TypeName, C4MaxName);
+		TypeName = std::string(pDef->GetName()).substr(0, C4MaxName);
 	}
 
 	// Name
 	if (cpNames)
 	{
-		SCopySegment(cpNames, Random(SCharCount(0x0A, cpNames)), Name, 0x0A, C4MaxName + 1);
-		SClearFrontBack(Name);
-		SReplaceChar(Name, 0x0D, 0x00);
-		if (!Name[0])
+		std::string_view names(cpNames);
+		Name = std::string(GetSection(names, Random(std::count(names.begin(), names.end(), '\x0A')), '\x0A').value_or("").substr(0, C4MaxName + 1));
+		// Without spaces at either end, and up to a carriage return
+		size_t start = Name.find_first_not_of(' ');
+		Name.erase(0, start == std::string::npos ? Name.size() : start);
+		while (Name.size() > 1 && Name.back() == ' ') Name.pop_back();
+		Name.resize(std::min(Name.find('\x0D'), Name.size()));
+		if (Name.empty())
 		{
-			SCopy("Clonk", Name, C4MaxName);
+			Name = "Clonk";
 		}
 	}
 
@@ -362,12 +381,20 @@ void C4ObjectInfoCore::CompileFunc(StdCompiler *pComp)
 {
 	C4ValueNumbers numbers;
 	pComp->Value(mkNamingAdapt(id,                              "id",               C4ID::None));
-	pComp->Value(mkNamingAdapt(toC4CStr(Name),                  "Name",             "Clonk"));
-	pComp->Value(mkNamingAdapt(toC4CStr(DeathMessage),          "DeathMessage",     ""));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(Name),               "Name",             "Clonk"));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(DeathMessage),       "DeathMessage",     ""));
 	pComp->Value(mkNamingAdapt(Rank,                            "Rank",             0));
 	pComp->Value(mkNamingAdapt(sRankName,                       "RankName",         "Clonk"));
 	pComp->Value(mkNamingAdapt(sNextRankName,                   "NextRankName",     ""));
-	pComp->Value(mkNamingAdapt(toC4CStr(TypeName),              "TypeName",         "Clonk"));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(TypeName),           "TypeName",         "Clonk"));
+	// Crew files come from other players over the network, too, and crew
+	// names reach scripts: keep the lengths the text used to be cut to on load.
+	if (pComp->isDeserializer())
+	{
+		LimitLength(Name, C4MaxName);
+		LimitLength(DeathMessage, C4MaxDeathMsg);
+		LimitLength(TypeName, C4MaxName + 1);
+	}
 	pComp->Value(mkNamingAdapt(Participation,                   "Participation",    1));
 	pComp->Value(mkNamingAdapt(Experience,                      "Experience",       0));
 	pComp->Value(mkNamingAdapt(NextRankExp,                     "NextRankExp",      0));

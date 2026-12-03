@@ -488,7 +488,7 @@ bool C4Console::UpdatePlayerMenu()
 	{
 		std::string sText;
 		if (::Network.isEnabled())
-			sText = FormatString(LoadResStr("IDS_CNS_PLRQUITNET"),pPlr->GetName(),pPlr->AtClientName);
+			sText = FormatString(LoadResStr("IDS_CNS_PLRQUITNET"),pPlr->GetName(),pPlr->AtClientName.c_str());
 		else
 			sText = FormatString(LoadResStr("IDS_CNS_PLRQUIT"),pPlr->GetName());
 		AddKickPlayerMenuItem(pPlr, sText, (!::Network.isEnabled() || ::Network.isHost()) && Editing);

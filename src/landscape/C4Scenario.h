@@ -99,7 +99,7 @@ public:
 	void CompileFunc(StdCompiler *pComp);
 
 private:
-	char Definition[C4S_MaxDefinitions][_MAX_PATH_LEN];
+	std::string Definition[C4S_MaxDefinitions];
 };
 
 
