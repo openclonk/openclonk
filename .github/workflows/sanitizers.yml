@@ -1,0 +1,115 @@
+name: Sanitizers
+
+# AddressSanitizer and UBSan run the same tests as CI on a Linux debug build.
+# That takes 20-25 minutes, so it does not run on every push: nightly on
+# master when there were new commits, and on demand (Actions -> Sanitizers ->
+# Run workflow).
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sanitizers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CHECKSUMS: "42:1:568891 7:1:625545 42:4:136088"
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 500M
+  CMAKE_LAUNCHERS: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DENABLE_LTO=OFF
+
+jobs:
+  # The nightly run is skipped when nothing was committed since the last one
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != schedule ] || [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -lt 90000 ]; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo "No commits in the last 25 hours, skipping."
+            echo run=false >> "$GITHUB_OUTPUT"
+          fi
+
+  # Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. Memory
+  # errors and leaks fail the tests; undefined behaviour is only reported for
+  # now (there are known sites, see the KNOWN BUG comments), by the last steps
+  # and in the server logs uploaded as an artifact.
+  linux-asan:
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      # UBSan's vptr check makes tests and aul_test fail to link (undefined
+      # typeinfo from libc4script).
+      SANITIZE: -fsanitize=address,undefined -fno-sanitize=vptr -fno-omit-frame-pointer
+      # Stack-use-after-return detection makes GCC's ASan runtime spend nearly
+      # all of its time allocating fake stack frames (Minimal.ocs: 360 s
+      # instead of 18 s).
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:detect_stack_use_after_return=0
+      LSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/lsan.supp:print_suppressions=0
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=0
+      # The tests keep all server logs there, for the UBSan reports
+      OC_TEST_LOG_DIR: ${{ github.workspace }}/server-logs
+      # A debug build with sanitizers is many times slower
+      OC_TEST_TIMEOUT_SCALE: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        # apt mirrors occasionally hang; fail fast instead of after six hours
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
+      - name: Restore compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-asan-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-asan-
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Debug -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS \
+            -DCMAKE_C_FLAGS="$SANITIZE" -DCMAKE_CXX_FLAGS="$SANITIZE" \
+            -DCMAKE_EXE_LINKER_FLAGS="$SANITIZE" -DCMAKE_SHARED_LINKER_FLAGS="$SANITIZE"
+          cmake --build build --target openclonk-server c4group tests aul_test StdMeshMath
+          ccache -s
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Determinism check
+        run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Test scenarios
+        # Once each: comparing two runs is done by the other jobs
+        run: python3 tools/ci_scenarios.py --once build
+      - name: Savegame round trip
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci_savegame.py build
+      - name: Record and playback
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci_replay.py build
+      - name: Network game
+        # Stalls in about 2-3% of the runs (engine bug, also without
+        # sanitizers).
+        # Clients leak network connections (C4Network2IO::Connect/OnConn, with
+        # their send queues) and the curl header list of C4HTTPClient::Query.
+        # Until that is fixed, only memory errors are checked here.
+        if: ${{ !cancelled() }}
+        env:
+          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:detect_stack_use_after_return=0
+        run: python3 tools/ci_network.py build
+      - name: Undefined behaviour reports
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci_ubsan_summary.py server-logs
+      - name: Upload server logs
+        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: sanitizer-server-logs
+          path: server-logs
+          if-no-files-found: ignore
+          retention-days: 7
