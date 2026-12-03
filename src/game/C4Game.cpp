@@ -1266,7 +1266,7 @@ C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
 	{
 		C4RCCreateObj rect;
 		memset(&rect, '\0', sizeof(rect));
-		strncpy(rect.id, def->GetName(), 32+1);
+		std::string_view(def->GetName()).copy(rect.id, sizeof(rect.id)); // binary record: keep the char array
 		rect.oei = C4PropListNumbered::GetEnumerationIndex() + 1;
 		rect.x = x;
 		rect.y = y;
@@ -1902,6 +1902,26 @@ void C4Game::Evaluate()
 	Evaluated = true;
 }
 
+// Replaces spaces by line separators so that lines get no longer than max_line
+// characters where possible
+static void WordWrap(std::string &text, char space, char separator, int32_t max_line)
+{
+	size_t last_space = std::string::npos;
+	int32_t line_run = 0;
+	for (size_t pos = 0; pos < text.size(); ++pos)
+	{
+		// Store last space
+		if (text[pos] == space) last_space = pos;
+		// Separator encountered: reset line run
+		if (text[pos] == separator) line_run = 0;
+		// Need a break, insert at last space
+		if (line_run >= max_line && last_space != std::string::npos)
+			{ text[last_space] = separator; line_run = pos - last_space; }
+		// Line run
+		line_run++;
+	}
+}
+
 void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 {
 	// All drawing in this function must not be affected by zoom; but remember zoom and reset later.
@@ -1976,7 +1996,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				int32_t char_width, dummy;
 				::GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
 				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, char_width), 20);
-				SWordWrap(text.data(), ' ', '|', iMaxLine);
+				WordWrap(text, ' ', '|', iMaxLine);
 
 				// Center text vertically, too
 				int textWidth, textHeight;
@@ -3789,7 +3809,7 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 	// Update menus
 	Console.UpdateMenus();
 	// Append player name to list of session player names (no duplicates)
-	if (!SIsModule(PlayerNames.c_str(), player->GetName()))
+	if (!IsModule(PlayerNames, player->GetName()))
 	{
 		if (!PlayerNames.empty())
 		{
@@ -4467,11 +4487,11 @@ bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
 	std::string old_sky = C4S.Landscape.SkyDef;
 	// do not warn on ignored values in main section
 	// they are caused because not all parts of scenario core are compiled on section change
-	bool is_main_section = SEqualNoCase(section_to_load->name.c_str(), C4ScenSect_Main);
+	bool is_main_section = EqualsNoCase(section_to_load->name, C4ScenSect_Main);
 	// overload scenario values (fails if no scenario core is present; that's OK)
 	C4S.Load(*section_group, true, is_main_section);
 	// determine whether a new sky has to be loaded
-	bool should_load_new_sky = !SEqualNoCase(old_sky.c_str(), C4S.Landscape.SkyDef.c_str()) || section_group->FindEntry(C4CFN_Sky ".*");
+	bool should_load_new_sky = !EqualsNoCase(old_sky, C4S.Landscape.SkyDef) || section_group->FindEntry(C4CFN_Sky ".*");
 	// set new Objects.c source
 	Game.pScenarioObjectsScript = section_to_load->pObjectScripts;
 	// remove reference to FoW from viewports, so that we can safely
@@ -4846,10 +4866,10 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 		}
 	}
 	// This is a proplist. Resolve the language as the key.
-	char lang_code[3] = "";
-	for (int32_t lang_index = 0; SCopySegment(Config.General.LanguageEx.c_str(), lang_index, lang_code, ',', 2); ++lang_index)
+	for (int32_t lang_index = 0; std::optional<std::string_view> lang_section = GetSection(Config.General.LanguageEx, lang_index, ','); ++lang_index)
 	{
-		C4String *lang_string = ::Strings.FindString(lang_code);
+		std::string lang_code(lang_section->substr(0, 2));
+		C4String *lang_string = ::Strings.FindString(lang_code.c_str());
 		if (lang_string) // If the string is not found, it cannot be the key in a prop list
 		{
 			C4Value localized_string_val;
