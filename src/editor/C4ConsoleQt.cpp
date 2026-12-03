@@ -51,9 +51,9 @@ void C4ConsoleGUI::RecordingEnabled()
 	if (Active) state->SetRecording(true); // TODO this is never reset. Noone uses it anyway...
 }
 
-void C4ConsoleGUI::ShowAboutWithCopyright(StdStrBuf &copyright)
+void C4ConsoleGUI::ShowAboutWithCopyright(const std::string &copyright)
 {
-	QMessageBox::about(state->window.get(), QString(LoadResStr("IDS_MENU_ABOUT")), QString(copyright.getData()));
+	QMessageBox::about(state->window.get(), QString(LoadResStr("IDS_MENU_ABOUT")), QString(copyright.c_str()));
 }
 
 bool C4ConsoleGUI::UpdateModeCtrls(int iMode)
@@ -127,7 +127,7 @@ bool C4ConsoleGUI::ClearLog()
 	return true;
 }
 
-void C4ConsoleGUI::DisplayInfoText(InfoTextType type, StdStrBuf& text)
+void C4ConsoleGUI::DisplayInfoText(InfoTextType type, const std::string &text)
 {
 	QLabel *target = nullptr;
 	switch (type)
@@ -137,12 +137,12 @@ void C4ConsoleGUI::DisplayInfoText(InfoTextType type, StdStrBuf& text)
 	case CONSOLE_TimeFPS: target = state->status_timefps; break;
 	}
 	if (!target) return;
-	target->setText(text.getData());
+	target->setText(text.c_str());
 }
 
 void C4ConsoleGUI::SetCaptionToFileName(const char* file_name) { /* This is never even called? */ }
 
-bool C4ConsoleGUI::FileSelect(StdStrBuf *sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
+bool C4ConsoleGUI::FileSelect(std::string *sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
 {
 	// Prepare filters from double-zero-terminated list to ";;"-separated list in Qt format
 	QString filter="", selected_filter, filename;
@@ -172,7 +172,7 @@ bool C4ConsoleGUI::FileSelect(StdStrBuf *sFilename, const char * szFilter, DWORD
 #endif
 	// Show dialogue
 	if (fSave)
-		filename = QFileDialog::getSaveFileName(state->window.get(), LoadResStr("IDS_DLG_SAVE"), QString(sFilename->getData()), filter, &selected_filter);
+		filename = QFileDialog::getSaveFileName(state->window.get(), LoadResStr("IDS_DLG_SAVE"), QString(sFilename->c_str()), filter, &selected_filter);
 	else if (!has_multi)
 		filename = QFileDialog::getOpenFileName(state->window.get(), LoadResStr("IDS_DLG_OPEN"), QString(), filter);
 	else
@@ -188,29 +188,29 @@ bool C4ConsoleGUI::FileSelect(StdStrBuf *sFilename, const char * szFilter, DWORD
 		if (!filenames.length()) return false;
 		for (auto fn : filenames)
 		{
-			sFilename->Append(fn.toUtf8());
-			sFilename->AppendChar('\0');
+			*sFilename += fn.toStdString();
+			*sFilename += '\0';
 		}
 		return true;
 	}
 	// Cancelled?
 	if (filename.length() <= 0) return false;
 	// File selected!
-	sFilename->Copy(filename.toUtf8());
-	sFilename->AppendChar('\0');
+	*sFilename = filename.toStdString();
+	*sFilename += '\0';
 	return true;
 }
 
-void C4ConsoleGUI::AddMenuItemForPlayer(C4Player  *player, StdStrBuf& player_text)
+void C4ConsoleGUI::AddMenuItemForPlayer(C4Player  *player, const std::string &player_text)
 {
 	// Add "new viewport for X" to window menu
-	if (Active) state->AddPlayerViewportMenuItem(player->Number, player_text.getData());
+	if (Active) state->AddPlayerViewportMenuItem(player->Number, player_text.c_str());
 }
 
-void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player *player, StdStrBuf& player_text, bool enabled)
+void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player *player, const std::string &player_text, bool enabled)
 {
 	// Add "kick X" to player menu
-	if (Active) state->AddKickPlayerMenuItem(player->Number, player_text.getData(), enabled);
+	if (Active) state->AddKickPlayerMenuItem(player->Number, player_text.c_str(), enabled);
 }
 
 void C4ConsoleGUI::ClearViewportMenu()
@@ -358,7 +358,7 @@ void C4ConsoleGUI::UpdateMenuText(HMENU hMenu) { /* Translation done through QTr
 	 state->RemoveViewport(cvp);
  }
 
-bool C4ConsoleGUI::CreateNewScenario(StdStrBuf *out_filename, bool *out_host_as_network)
+bool C4ConsoleGUI::CreateNewScenario(std::string *out_filename, bool *out_host_as_network)
 {
 #ifdef WITH_QT_EDITOR
 	return state->CreateNewScenario(out_filename, out_host_as_network);

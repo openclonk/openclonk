@@ -47,7 +47,7 @@ private:
 		DefFileInfo *parent{nullptr};
 		C4Group grp;
 		std::vector< std::unique_ptr<DefFileInfo> > children;
-		StdCopyStrBuf filename, root_path, full_filename;
+		std::string filename, root_path, full_filename;
 		bool was_opened{true}, is_root{true};
 		bool user_selected{false}, force_selected{false};
 
@@ -59,7 +59,7 @@ private:
 		DefFileInfo *GetParent() const { return parent; }
 		DefFileInfo *GetChild(int32_t index);
 		int32_t GetChildIndex(const DefFileInfo *child);
-		const char *GetName() const { return filename.getData(); }
+		const char *GetName() const { return filename.c_str(); }
 		bool IsRoot() const { return is_root; }
 		void SetSelected(bool to_val, bool forced);
 		bool IsUserSelected() const { return user_selected; }
@@ -89,14 +89,14 @@ class C4ConsoleQtNewScenarioDlg : public QDialog
 	Q_OBJECT
 
 	Ui::NewScenarioDialog ui;
-	StdCopyStrBuf filename;
+	std::string filename;
 	bool has_custom_filename;
 	C4ConsoleQtDefinitionFileListModel def_file_model;
 	std::vector<C4Scenario> all_template_c4s;
 
 public:
 	C4ConsoleQtNewScenarioDlg(class QMainWindow *parent_window);
-	const char *GetFilename() const { return filename.getData(); }
+	const char *GetFilename() const { return filename.c_str(); }
 	bool IsHostAsNetwork() const;
 
 private:

@@ -510,8 +510,8 @@ void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
 	{
 		bool success = false;
 #ifdef USE_WIN32_WINDOWS
-		StdStrBuf path(::Config.General.UserDataPath);
-		intptr_t iError = (intptr_t) ::ShellExecute(nullptr, L"open", path.GetWideChar(), nullptr, path.GetWideChar(), SW_SHOW);
+		auto path = GetWideChar(::Config.General.UserDataPath);
+		intptr_t iError = (intptr_t) ::ShellExecute(nullptr, L"open", path, nullptr, path, SW_SHOW);
 		if (iError > 32) success = true;
 #else
 		success = QDesktopServices::openUrl(QUrl::fromLocalFile(::Config.General.UserDataPath));
@@ -884,7 +884,7 @@ void C4ConsoleGUIState::UpdateMatTex()
 {
 	// Update selection of mattex in combo box
 	int new_index = 0;
-	if (material != C4TLS_MatSky) new_index = ui.foregroundMatTexComboBox->findText(QString(FormatString("%s-%s", material.getData(), texture.getData()).c_str()));
+	if (material != C4TLS_MatSky) new_index = ui.foregroundMatTexComboBox->findText(QString(FormatString("%s-%s", material.c_str(), texture.c_str()).c_str()));
 	if (new_index >= 0) ui.foregroundMatTexComboBox->setCurrentIndex(new_index);
 }
 
@@ -892,7 +892,7 @@ void C4ConsoleGUIState::UpdateBackMatTex()
 {
 	// Update selection of mattex in combo box
 	int new_index = 0;
-	if (back_material != C4TLS_MatSky) new_index = ui.backgroundMatTexComboBox->findText(QString(FormatString("%s-%s", back_material.getData(), back_texture.getData()).c_str()));
+	if (back_material != C4TLS_MatSky) new_index = ui.backgroundMatTexComboBox->findText(QString(FormatString("%s-%s", back_material.c_str(), back_texture.c_str()).c_str()));
 	if (new_index >= 0) ui.backgroundMatTexComboBox->setCurrentIndex(new_index);
 }
 
@@ -987,7 +987,7 @@ void C4ConsoleGUIState::PropertyDlgUpdate(C4EditCursorSelection &rSelection, boo
 		// Multi object selection: Hide property view; show info label
 		property_model->SetBasePropList(nullptr);
 		ui.propertyTable->setEnabled(false);
-		ui.selectionInfoLabel->setText(rSelection.GetDataString().getData());
+		ui.selectionInfoLabel->setText(rSelection.GetDataString().c_str());
 		ui.propertyEditAscendPathButton->hide();
 		UpdateActionObject(nullptr);
 		ui.selectionHelpLabel->hide();
@@ -1151,13 +1151,13 @@ void C4ConsoleGUIState::OnCreatorCurrentChanged(const QModelIndex & current, con
 	::Console.EditCursor.SetCreatorDef(new_def); // set or clear def in EditCursor
 }
 
-bool C4ConsoleGUIState::CreateNewScenario(StdStrBuf *out_filename, bool *out_host_as_network)
+bool C4ConsoleGUIState::CreateNewScenario(std::string *out_filename, bool *out_host_as_network)
 {
 	// Show dialogue
 	std::unique_ptr<C4ConsoleQtNewScenarioDlg> dlg(new C4ConsoleQtNewScenarioDlg(window.get()));
 	if (!dlg->exec()) return false;
 	// Dlg said OK! Scenario created
-	out_filename->Copy(dlg->GetFilename());
+	*out_filename = dlg->GetFilename();
 	*out_host_as_network = dlg->IsHostAsNetwork();
 	return true;
 }
@@ -1175,23 +1175,23 @@ void C4ConsoleGUIState::InitWelcomeScreen()
 	{
 		if (*filename && ::ItemExists(filename))
 		{
-			StdStrBuf basename(GetFilename(filename), true);
+			std::string basename(GetFilename(filename));
 			if (basename == C4CFN_ScenarioCore)
 			{
 				// If a Scenario.txt was opened, use the enclosing .ocs name
-				basename.Copy(filename, strlen(filename) - basename.getLength());
-				int32_t len = basename.getLength();
-				while (len && (basename.getData()[len - 1] == DirectorySeparator || basename.getData()[len - 1] == AltDirectorySeparator))
-					basename.SetLength(--len);
-				StdStrBuf base_folder_name(GetFilename(basename.getData()), true);
-				basename.Take(base_folder_name);
+				basename.assign(filename, strlen(filename) - basename.size());
+				while (!basename.empty() && (basename.back() == DirectorySeparator || basename.back() == AltDirectorySeparator))
+					basename.pop_back();
+				basename = std::string(GetFilename(basename.c_str()));
 			}
-			RemoveExtension(&basename);
+			// remove extension
+			const char *extension = GetExtension(basename.c_str());
+			if (*extension) basename.resize(extension - 1 - basename.c_str());
 			QLabel *link = new QLabel(ui.welcomeScrollAreaWidgetContents);
 			ui.welcomeScrollLayout->insertWidget(++recent_idx, link);
 			link->setIndent(ui.welcomeOpenLabel->indent());
 			link->setTextInteractionFlags(ui.welcomeOpenLabel->textInteractionFlags());
-			link->setText(QString(R"(<a href="open:%1">%2</a>)").arg(filename).arg(basename.getData())); // let's hope file names never contain "
+			link->setText(QString(R"(<a href="open:%1">%2</a>)").arg(filename).arg(basename.c_str())); // let's hope file names never contain "
 			any_file = true;
 			window->connect(link, SIGNAL(linkActivated(QString)), window.get(), SLOT(WelcomeLinkActivated(QString)));
 		}
@@ -1274,11 +1274,11 @@ void C4ConsoleGUIState::UpdateActionObject(C4Object *new_action_object)
 			btn->connect(btn, &QPushButton::pressed, btn, [script_command, object_number, select_returned_object]()
 			{
 				// Action execution. Replace %player% by first local player.
-				StdStrBuf script_command_cpy(script_command->GetData(), true);
+				std::string script_command_cpy = script_command->GetData();
 				C4Player *local_player = ::Players.GetLocalByIndex(0);
 				int32_t local_player_number = local_player ? local_player->Number : NO_OWNER;
-				script_command_cpy.Replace("%player%", FormatString("%d", (int)local_player_number).c_str());
-				::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script_command_cpy.getData(), object_number, false, select_returned_object));
+				ReplaceAll(script_command_cpy, "%player%", FormatString("%d", (int)local_player_number));
+				::Console.EditCursor.EMControl(CID_Script, new C4ControlScript(script_command_cpy.c_str(), object_number, false, select_returned_object));
 			});
 		}
 		ui.objectActionPanel->addWidget(btn, row, column);

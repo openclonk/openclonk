@@ -27,8 +27,8 @@
 class C4PropertyPath
 {
 	// TODO: For now just storing the path. May want to keep the path info later to allow validation/updating of values
-	StdCopyStrBuf get_path, argument, set_path;
-	StdCopyStrBuf root;
+	std::string get_path, argument, set_path;
+	std::string root;
 
 public:
 	enum PathType
@@ -49,11 +49,11 @@ public:
 	C4PropertyPath(const C4PropertyPath &parent, int32_t elem_index);
 	C4PropertyPath(const C4PropertyPath &parent, const char *child_property);
 	void SetSetPath(const C4PropertyPath &parent, const char *child_property, PathType path_type);
-	void Clear() { get_path.Clear(); set_path.Clear(); }
-	const char *GetGetPath() const { return get_path.getData(); }
-	const char *GetSetPath() const { return set_path ? set_path.getData() : get_path.getData(); }
-	const char *GetRoot() const { return root.getData(); } // Parent-most path (usually the object)
-	bool IsEmpty() const { return get_path.getLength() <= 0; }
+	void Clear() { get_path.clear(); set_path.clear(); }
+	const char *GetGetPath() const { return get_path.c_str(); }
+	const char *GetSetPath() const { return !set_path.empty() ? set_path.c_str() : get_path.c_str(); }
+	const char *GetRoot() const { return root.c_str(); } // Parent-most path (usually the object)
+	bool IsEmpty() const { return get_path.empty(); }
 
 	C4Value ResolveValue() const;
 	C4Value ResolveRoot() const;
@@ -72,10 +72,10 @@ public:
 	{
 		C4PropertyPath path;
 		C4Value value;
-		StdCopyStrBuf name;
+		std::string name;
 
 		Entry(const C4PropertyPath &path, const C4Value &value, const char *name)
-			: path(path), value(value), name(name) {}
+			: path(path), value(value), name(name ? name : "") {}
 	};
 
 private:

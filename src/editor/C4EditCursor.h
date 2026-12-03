@@ -31,7 +31,7 @@
 class C4EditCursorSelection : public std::list<C4Value>
 {
 public:
-	StdStrBuf GetDataString() const; // Return a string like "n objects".
+	std::string GetDataString() const; // Return a string like "n objects".
 	C4Object *GetObject(int32_t index=0) const; // Get indexed C4Object * in list
 	C4Object *GetLastObject() const;
 	void ConsolidateEmpty(); // remove nullptred entries that may happen because objects got deleted
@@ -62,7 +62,7 @@ protected:
 	struct ObjselItemDt {
 		C4EditCursor* EditCursor;
 		C4Object* Object;
-		StdCopyStrBuf Command;
+		std::string Command;
 #if defined(USE_WIN32_WINDOWS)
 		UINT_PTR ItemId;
 #endif
@@ -120,7 +120,7 @@ protected:
 	void PutContents();
 	void UpdateDropTarget(DWORD dwKeyState);
 	bool DoContextMenu(DWORD dwKeyState);
-	void AppendMenuItem(int num, const StdStrBuf & label);
+	void AppendMenuItem(int num, const std::string & label);
 	void ApplyToolFill();
 	void ApplyToolRect();
 	void ApplyToolLine();

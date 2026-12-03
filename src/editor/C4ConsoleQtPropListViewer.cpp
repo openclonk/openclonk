@@ -1863,21 +1863,22 @@ C4PropertyDelegateSound::C4PropertyDelegateSound(const C4PropertyDelegateFactory
 	for (C4SoundEffect *fx = ::Application.SoundSystem.GetFirstSound(); fx; fx = fx->Next)
 	{
 		// Extract group name as path to sound, replacing "::" by "/" for enum groups
-		StdStrBuf full_name_s(fx->GetFullName(), true);
-		RemoveExtension(&full_name_s);
-		const char *full_name = full_name_s.getData();
+		std::string full_name_s(fx->GetFullName());
+		const char *extension = GetExtension(full_name_s.c_str());
+		if (*extension) full_name_s.resize(extension - 1 - full_name_s.c_str()); // remove extension
+		const char *full_name = full_name_s.c_str();
 		const char *base_name = full_name, *pos;
-		StdStrBuf group_string;
+		std::string group_string;
 		while ((pos = SSearch(base_name, "::")))
 		{
-			if (group_string.getLength()) group_string.AppendChar('/');
-			group_string.Append(base_name, pos - base_name - 2);
+			if (!group_string.empty()) group_string += '/';
+			group_string.append(base_name, pos - base_name - 2);
 			base_name = pos;
 		}
 		C4RefCntPointer<C4String> group;
-		if (group_string.getLength()) group = ::Strings.RegString(group_string);
+		if (!group_string.empty()) group = ::Strings.RegString(group_string.c_str());
 		// Script name: Full name (without extension)
-		C4RefCntPointer<C4String> sound_string = ::Strings.RegString(full_name_s);
+		C4RefCntPointer<C4String> sound_string = ::Strings.RegString(full_name_s.c_str());
 		// Add the option
 		AddConstOption(::Strings.RegString(base_name), C4VString(sound_string.Get()), group.Get(), sound_string.Get());
 	}
@@ -2585,14 +2586,14 @@ void C4PropertyDelegateFactory::CopyToClipboard(const QModelIndex &index)
 	// Get data to copy
 	C4Value val;
 	d->GetPropertyValue(prop->parent_value, prop->key, index.row(), &val);
-	StdStrBuf data_str(val.GetDataString(99999));
+	std::string data_str = val.GetDataString(99999);
 	// Copy it as an internal mime type and text
 	// Presence of the internal type shows that this is a copied property so it can be safely evaluate without sync problems
 	QClipboard *clipboard = QApplication::clipboard();
 	clipboard->clear();
 	std::unique_ptr<QMimeData> data(new QMimeData());
-	data->setData(property_mime_type, QByteArray(data_str.getData(), data_str.getSize()));
-	data->setText(data_str.getData());
+	data->setData(property_mime_type, QByteArray(data_str.c_str(), data_str.size() + 1)); // including the terminator
+	data->setText(data_str.c_str());
 	clipboard->setMimeData(data.release());
 }
 
@@ -2607,13 +2608,13 @@ bool C4PropertyDelegateFactory::PasteFromClipboard(const QModelIndex &index, boo
 	const QMimeData *data = clipboard->mimeData();
 	if (!data) return false; // empty clipboard
 	// Prefer copied property; fall back to text
-	StdStrBuf str_data;
+	std::string str_data;
 	if (data->hasFormat(property_mime_type))
 	{
 		QByteArray prop_data = data->data(property_mime_type);
-		str_data.Copy(prop_data);
+		str_data = prop_data.constData();
 		// Check data type
-		C4Value val = ::AulExec.DirectExec(&::ScriptEngine, str_data.getData(), "paste check", false, nullptr, false);
+		C4Value val = ::AulExec.DirectExec(&::ScriptEngine, str_data.c_str(), "paste check", false, nullptr, false);
 		if (!d->IsPasteValid(val)) return false;
 	}
 	else if (data->hasText())
@@ -2621,7 +2622,7 @@ bool C4PropertyDelegateFactory::PasteFromClipboard(const QModelIndex &index, boo
 		// Text can always be pasted.
 		// Cannot perform a type check here because a function may have been copied that affects sync.
 		QString text = data->text();
-		str_data.Copy(text.toUtf8());
+		str_data = text.toStdString();
 	}
 	else
 	{
@@ -2630,7 +2631,7 @@ bool C4PropertyDelegateFactory::PasteFromClipboard(const QModelIndex &index, boo
 	}
 	if (check_only) return true;
 	// Alright, paste!
-	d->GetPathForProperty(prop).SetProperty(str_data.getData());
+	d->GetPathForProperty(prop).SetProperty(str_data.c_str());
 	return true;
 }
 
@@ -3382,9 +3383,8 @@ bool C4ConsoleQtPropListModel::dropMimeData(const QMimeData *data, Qt::DropActio
 	if (!parent.isValid()) return false; // in array only
 	// Decode indices of rows to move
 	QByteArray encodedData = data->data("application/vnd.text");
-	StdStrBuf rearrange_call;
-	rearrange_call.Format("MoveArrayItems(%%s, [%s], %d)", encodedData.constData(), row);
-	target_path.DoCall(rearrange_call.getData());
+	std::string rearrange_call = FormatString("MoveArrayItems(%%s, [%s], %d)", encodedData.constData(), row);
+	target_path.DoCall(rearrange_call.c_str());
 	return true;
 }
 
@@ -3452,14 +3452,14 @@ void C4ConsoleQtPropListModel::AddArrayElement()
 void C4ConsoleQtPropListModel::RemoveArrayElement()
 {
 	// Compose script command to remove all selected array indices
-	StdStrBuf script;
+	std::string script;
 	for (QModelIndex idx : selection_model->selectedIndexes())
 		if (idx.isValid() && idx.column() == 0)
-			if (script.getLength())
-				script.AppendFormat(",%d", idx.row());
+			if (!script.empty())
+				script += FormatString(",%d", idx.row());
 			else
-				script.AppendFormat("%d", idx.row());
-	if (script.getLength()) target_path.DoCall(FormatString("RemoveArrayIndices(%%s, [%s])", script.getData()).c_str());
+				script += FormatString("%d", idx.row());
+	if (!script.empty()) target_path.DoCall(FormatString("RemoveArrayIndices(%%s, [%s])", script.c_str()).c_str());
 }
 
 bool C4ConsoleQtPropListModel::IsTargetReadonly() const

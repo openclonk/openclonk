@@ -91,7 +91,7 @@ public:
 	void AddViewport(C4ViewportWindow *cvp);
 	void RemoveViewport(C4ViewportWindow *cvp);
 	void OnObjectSelectionChanged(class C4EditCursorSelection &selection); // selection changed (through other means than creator or object list view)
-	bool CreateNewScenario(StdStrBuf *out_filename, bool *out_host_as_network);
+	bool CreateNewScenario(std::string *out_filename, bool *out_host_as_network);
 	void OnStartGame();
 	void ClearGamePointers();
 	void EnsureDefinitionListInitialized();
@@ -110,7 +110,7 @@ public:
 	void AddViewport(C4ViewportWindow *cvp) { }
 	void RemoveViewport(C4ViewportWindow *cvp) { }
 	void OnObjectSelectionChanged(class C4EditCursorSelection &selection) { }
-	bool CreateNewScenario(StdStrBuf *out_filename, bool *out_host_as_network) { return false; }
+	bool CreateNewScenario(std::string *out_filename, bool *out_host_as_network) { return false; }
 	void OnStartGame() { }
 	void EnsureDefinitionListInitialized() { }
 	void CloseConsoleWindow() {}
@@ -120,7 +120,7 @@ public:
 
 	void SetCursor(Cursor cursor);
 	void RecordingEnabled();
-	void ShowAboutWithCopyright(StdStrBuf &copyright);
+	void ShowAboutWithCopyright(const std::string &copyright);
 	bool UpdateModeCtrls(int iMode);
 	void AddNetMenu();
 	void ClearNetMenu();
@@ -132,11 +132,12 @@ public:
 	void DeleteConsoleWindow();
 	void Out(const char* message);
 	bool ClearLog();
-	void DisplayInfoText(InfoTextType type, StdStrBuf& text);
+	void DisplayInfoText(InfoTextType type, const std::string &text);
 	void SetCaptionToFileName(const char* file_name);
-	bool FileSelect(StdStrBuf *sFilename, const char * szFilter, DWORD dwFlags, bool fSave);
-	void AddMenuItemForPlayer(C4Player  *player, StdStrBuf& player_text);
-	void AddKickPlayerMenuItem(C4Player *player, StdStrBuf& player_text, bool enabled);
+	// For multi-selection, the result is a list of file names, each followed by '\0'
+	bool FileSelect(std::string *sFilename, const char * szFilter, DWORD dwFlags, bool fSave);
+	void AddMenuItemForPlayer(C4Player  *player, const std::string &player_text);
+	void AddKickPlayerMenuItem(C4Player *player, const std::string &player_text, bool enabled);
 	void ClearViewportMenu();
 	bool Message(const char *message, bool query);
 

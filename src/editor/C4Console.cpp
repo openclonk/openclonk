@@ -109,8 +109,7 @@ void C4Console::UpdateStatusBars()
 	if (Game.FrameCounter!=FrameCounter)
 	{
 		FrameCounter=Game.FrameCounter;
-		StdStrBuf str;
-		str.Format("Frame: %i",FrameCounter);
+		std::string str = FormatString("Frame: %i",FrameCounter);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_FrameCounter, str);
 	}
 	// Time & FPS
@@ -118,8 +117,7 @@ void C4Console::UpdateStatusBars()
 	{
 		Time=Game.Time;
 		FPS=Game.FPS;
-		StdStrBuf str;
-		str.Format("%02d:%02d:%02d (%i FPS)",Time/3600,(Time%3600)/60,Time%60,FPS);
+		std::string str = FormatString("%02d:%02d:%02d (%i FPS)",Time/3600,(Time%3600)/60,Time%60,FPS);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_TimeFPS, str);
 	}
 }
@@ -212,10 +210,9 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	// Can't save to child groups
 	if (save_target_group->GetMother() && save_target_group->GetMother()->IsPacked())
 	{
-		StdStrBuf str;
-		str.Format(LoadResStr("IDS_CNS_NOCHILDSAVE"),
+		std::string str = FormatString(LoadResStr("IDS_CNS_NOCHILDSAVE"),
 		           GetFilename(save_target_group->GetName()));
-		Message(str.getData());
+		Message(str.c_str());
 		return false;
 	}
 
@@ -246,9 +243,9 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	// Initialize/script notification
 	if (Game.fScriptCreatedObjects)
 	{
-		StdStrBuf str(LoadResStr("IDS_CNS_SCRIPTCREATEDOBJECTS"));
+		std::string str(LoadResStr("IDS_CNS_SCRIPTCREATEDOBJECTS"));
 		str += LoadResStr("IDS_CNS_WARNDOUBLE");
-		Message(str.getData());
+		Message(str.c_str());
 		Game.fScriptCreatedObjects = false;
 	}
 
@@ -269,24 +266,27 @@ bool C4Console::FileSave()
 bool C4Console::FileSaveAs(bool fSaveGame, bool export_packed)
 {
 	// Do save-as dialog
-	StdCopyStrBuf filename("");
-	filename.Copy(Game.ScenarioFile.GetName());
+	std::string filename(Game.ScenarioFile.GetName());
 	if (export_packed)
 	{
-		RemoveExtension(&filename);
-		filename.Append("_packed.ocs");
+		// remove extension
+		const char *extension = GetExtension(filename.c_str());
+		if (*extension) filename.resize(extension - 1 - filename.c_str());
+		filename += "_packed.ocs";
 	}
 	if (!FileSelect(&filename,
 	                "OpenClonk Scenario\0*.ocs\0\0",
 	                OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY,
 	                true)) return false;
-	DefaultExtension(&filename,"ocs");
-	if (!export_packed) ::Config.Developer.AddRecentlyEditedScenario(filename.getData());
+	// FileSelect may return the name followed by '\0' and more
+	filename.resize(std::strlen(filename.c_str()));
+	if (!*GetExtension(filename.c_str())) filename += ".ocs";
+	if (!export_packed) ::Config.Developer.AddRecentlyEditedScenario(filename.c_str());
 	if (fSaveGame)
 		// Save game
-		return SaveGame(filename.getData());
+		return SaveGame(filename.c_str());
 	else
-		return SaveScenario(filename.getData(), export_packed);
+		return SaveScenario(filename.c_str(), export_packed);
 }
 
 bool C4Console::Message(const char *szMessage, bool fQuery)
@@ -297,18 +297,18 @@ bool C4Console::Message(const char *szMessage, bool fQuery)
 
 bool C4Console::FileNew()
 {
-	StdCopyStrBuf filename;
+	std::string filename;
 #ifdef WITH_QT_EDITOR
 	bool host_in_network = false;
 	if (!C4ConsoleGUI::CreateNewScenario(&filename, &host_in_network)) return false;
 	Application.ClearCommandLine();
-	::Config.Developer.AddRecentlyEditedScenario(filename.getData());
+	::Config.Developer.AddRecentlyEditedScenario(filename.c_str());
 	if (host_in_network)
 	{
 		Game.NetworkActive = true;
 		Game.fLobby = true;
 	}
-	Application.OpenGame(filename.getData());
+	Application.OpenGame(filename.c_str());
 	return true;
 #endif
 	// Not implemented
@@ -319,14 +319,14 @@ bool C4Console::FileNew()
 bool C4Console::FileOpen(const char *filename, bool host_in_network)
 {
 	// Get scenario file name
-	StdCopyStrBuf c4sfile("");
+	std::string c4sfile;
 	if (!filename)
 	{
 		if (!FileSelect(&c4sfile,
 			FILE_SELECT_FILTER_FOR_C4S,
 			OFN_HIDEREADONLY | OFN_FILEMUSTEXIST))
 			return false;
-		filename = c4sfile.getData();
+		filename = c4sfile.c_str();
 	}
 	Application.ClearCommandLine();
 	::Config.Developer.AddRecentlyEditedScenario(filename);
@@ -343,38 +343,38 @@ bool C4Console::FileOpen(const char *filename, bool host_in_network)
 bool C4Console::FileOpenWPlrs()
 {
 	// Get scenario file name
-	StdCopyStrBuf c4sfile("");
+	std::string c4sfile;
 	if (!FileSelect(&c4sfile,
 	                FILE_SELECT_FILTER_FOR_C4S,
 	                OFN_HIDEREADONLY | OFN_FILEMUSTEXIST))
 		return false;
 	// Get player file name(s)
-	StdCopyStrBuf c4pfile("");
+	std::string c4pfile;
 	if (!FileSelect(&c4pfile,
 	                "OpenClonk Player\0*.ocp\0\0",
 	                OFN_HIDEREADONLY | OFN_ALLOWMULTISELECT | OFN_EXPLORER
 	               )) return false;
 	// Compose command line
 	Application.ClearCommandLine();
-	if (DirectoryExists(c4pfile.getData())) // Multiplayer
+	if (DirectoryExists(c4pfile.c_str())) // Multiplayer
 	{
-		const char *cptr = c4pfile.getData() + SLen(c4pfile.getData()) + 1;
+		const char *cptr = c4pfile.c_str() + SLen(c4pfile.c_str()) + 1;
 		while (*cptr)
 		{
-			StdStrBuf c4pfile2 = FormatString("%s" DirSep "%s", c4pfile.getData(), cptr);
-			if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile2.getLength() < sizeof(Game.PlayerFilenames))
-				SAddModule(Game.PlayerFilenames, c4pfile2.getData());
+			std::string c4pfile2 = FormatString("%s" DirSep "%s", c4pfile.c_str(), cptr);
+			if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile2.size() < sizeof(Game.PlayerFilenames))
+				SAddModule(Game.PlayerFilenames, c4pfile2.c_str());
 			cptr += SLen(cptr) + 1;
 		}
 	}
 	else // Single player
 	{
-		if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile.getLength() < sizeof(Game.PlayerFilenames))
-			SAddModule(Game.PlayerFilenames, c4pfile.getData());
+		if (std::strlen(Game.PlayerFilenames) + 1 + c4pfile.size() < sizeof(Game.PlayerFilenames))
+			SAddModule(Game.PlayerFilenames, c4pfile.c_str());
 	}
-	::Config.Developer.AddRecentlyEditedScenario(c4sfile.getData());
+	::Config.Developer.AddRecentlyEditedScenario(c4sfile.c_str());
 	// Open game
-	Application.OpenGame(c4sfile.getData());
+	Application.OpenGame(c4sfile.c_str());
 	return true;
 }
 
@@ -385,7 +385,7 @@ bool C4Console::FileClose()
 	return true;
 }
 
-bool C4Console::FileSelect(StdStrBuf * sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
+bool C4Console::FileSelect(std::string * sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
 {
 	return C4ConsoleGUI::FileSelect(sFilename, szFilter, dwFlags, fSave);
 }
@@ -447,8 +447,7 @@ bool C4Console::FileQuit()
 
 void C4Console::HelpAbout()
 {
-	StdStrBuf strCopyright;
-	strCopyright.Format("Copyright (c) %s %s", C4COPYRIGHT_YEAR, C4COPYRIGHT_COMPANY);
+	std::string strCopyright = FormatString("Copyright (c) %s %s", C4COPYRIGHT_YEAR, C4COPYRIGHT_COMPANY);
 	ShowAboutWithCopyright(strCopyright);
 }
 
@@ -464,8 +463,7 @@ bool C4Console::UpdateViewportMenu()
 	ClearViewportMenu();
 	for (C4Player *pPlr=::Players.First; pPlr; pPlr=pPlr->Next)
 	{
-		StdStrBuf sText;
-		sText.Format(LoadResStr("IDS_CNS_NEWPLRVIEWPORT"),pPlr->GetName());
+		std::string sText = FormatString(LoadResStr("IDS_CNS_NEWPLRVIEWPORT"),pPlr->GetName());
 		C4ConsoleGUI::AddMenuItemForPlayer(pPlr, sText);
 	}
 	return true;
@@ -490,11 +488,11 @@ bool C4Console::UpdatePlayerMenu()
 	ClearPlayerMenu();
 	for (C4Player *pPlr=::Players.First; pPlr; pPlr=pPlr->Next)
 	{
-		StdStrBuf sText;
+		std::string sText;
 		if (::Network.isEnabled())
-			sText.Format(LoadResStr("IDS_CNS_PLRQUITNET"),pPlr->GetName(),pPlr->AtClientName);
+			sText = FormatString(LoadResStr("IDS_CNS_PLRQUITNET"),pPlr->GetName(),pPlr->AtClientName);
 		else
-			sText.Format(LoadResStr("IDS_CNS_PLRQUIT"),pPlr->GetName());
+			sText = FormatString(LoadResStr("IDS_CNS_PLRQUIT"),pPlr->GetName());
 		AddKickPlayerMenuItem(pPlr, sText, (!::Network.isEnabled() || ::Network.isHost()) && Editing);
 	}
 	return true;
@@ -512,29 +510,28 @@ void C4Console::UpdateMenus()
 void C4Console::PlayerJoin()
 {
 	// Get player file name(s)
-	StdCopyStrBuf c4pfile("");
+	std::string c4pfile;
 	if (!FileSelect(&c4pfile,
 	                "OpenClonk Player\0*.ocp\0\0",
 	                OFN_HIDEREADONLY | OFN_ALLOWMULTISELECT | OFN_EXPLORER
 	               )) return;
 
 	// Multiple players
-	if (DirectoryExists(c4pfile.getData()))
+	if (DirectoryExists(c4pfile.c_str()))
 	{
-		const char *cptr = c4pfile.getData() + SLen(c4pfile.getData()) + 1;
+		const char *cptr = c4pfile.c_str() + SLen(c4pfile.c_str()) + 1;
 		while (*cptr)
 		{
-			StdStrBuf f;
-			f.Copy(c4pfile.getData());
-			f.AppendBackslash(); f.Append(cptr);
+			std::string f(c4pfile.c_str());
+			AppendBackslash(f); f += cptr;
 			cptr += SLen(cptr)+1;
-			::Players.JoinNew(f.getData());
+			::Players.JoinNew(f.c_str());
 		}
 	}
 	// Single player
 	else
 	{
-		::Players.JoinNew(c4pfile.getData());
+		::Players.JoinNew(c4pfile.c_str());
 	}
 }
 
@@ -549,18 +546,17 @@ void C4Console::UpdateNetMenu()
 	C4ConsoleGUI::AddNetMenu();
 
 	// Host
-	StdStrBuf str;
-	str.Format(LoadResStr("IDS_MNU_NETHOST"),Game.Clients.getLocalName(),Game.Clients.getLocalID());
-	AddNetMenuItemForPlayer(Game.Clients.getLocalID(), str.getData(), C4ConsoleGUI::CO_None);
+	std::string str = FormatString(LoadResStr("IDS_MNU_NETHOST"),Game.Clients.getLocalName(),Game.Clients.getLocalID());
+	AddNetMenuItemForPlayer(Game.Clients.getLocalID(), str.c_str(), C4ConsoleGUI::CO_None);
 	// Clients
 	for (C4Network2Client *pClient=::Network.Clients.GetNextClient(nullptr); pClient; pClient=::Network.Clients.GetNextClient(pClient))
 	{
 		if (pClient->isHost()) continue;
-		str.Format(LoadResStr(pClient->isActivated() ? "IDS_MNU_NETCLIENT_DEACTIVATE" : "IDS_MNU_NETCLIENT_ACTIVATE"),
+		str = FormatString(LoadResStr(pClient->isActivated() ? "IDS_MNU_NETCLIENT_DEACTIVATE" : "IDS_MNU_NETCLIENT_ACTIVATE"),
 		           pClient->getName(), pClient->getID());
-		AddNetMenuItemForPlayer(pClient->getID(), str.getData(), pClient->isActivated() ? C4ConsoleGUI::CO_Deactivate : C4ConsoleGUI::CO_Activate);
-		str.Format(LoadResStr("IDS_NET_KICKCLIENTEX"), pClient->getName(), pClient->getID());
-		AddNetMenuItemForPlayer(pClient->getID(), str.getData(), C4ConsoleGUI::CO_Kick);
+		AddNetMenuItemForPlayer(pClient->getID(), str.c_str(), pClient->isActivated() ? C4ConsoleGUI::CO_Deactivate : C4ConsoleGUI::CO_Activate);
+		str = FormatString(LoadResStr("IDS_NET_KICKCLIENTEX"), pClient->getName(), pClient->getID());
+		AddNetMenuItemForPlayer(pClient->getID(), str.c_str(), C4ConsoleGUI::CO_Kick);
 	}
 	return;
 }
@@ -623,23 +619,23 @@ std::list<const char *> C4Console::GetScriptSuggestions(C4PropList *target, Rece
 	// Functions for this object
 	std::list<const char *> functions = ::ScriptEngine.GetFunctionNames(target);
 	// Prepend most recently used script calls in reverse order
-	const std::list<StdCopyStrBuf> &mru = recent_script_input[section];
+	const std::list<std::string> &mru = recent_script_input[section];
 	if (!mru.empty())
 	{
 		functions.insert(functions.begin(), nullptr);
 		// add pointers into string buffer list
 		// do not iterate with for (auto i : mru) because this would copy the buffer and add stack pointers
 		for (const auto & i : mru)
-			functions.insert(functions.begin(), i.getData());
+			functions.insert(functions.begin(), i.c_str());
 	}
 	return functions;
 }
 
 void C4Console::RegisterRecentInput(const char *input, RecentScriptInputLists section)
 {
-	std::list<StdCopyStrBuf> &mru = recent_script_input[section];
+	std::list<std::string> &mru = recent_script_input[section];
 	// remove previous copy (i.e.: Same input just gets pushed to top)
-	mru.remove(StdCopyStrBuf(input));
+	mru.remove(input);
 	// register to list
 	mru.emplace_back(input);
 	// limit history length
@@ -658,8 +654,8 @@ class C4ToolsDlg::State: public C4ConsoleGUI::InternalState<class C4ToolsDlg>
 	void Clear() {}
 	void Default() {}
 };
-void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player*, StdStrBuf&, bool) {}
-void C4ConsoleGUI::AddMenuItemForPlayer(C4Player*, StdStrBuf&) {}
+void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player*, const std::string &, bool) {}
+void C4ConsoleGUI::AddMenuItemForPlayer(C4Player*, const std::string &) {}
 void C4ConsoleGUI::AddNetMenuItemForPlayer(int32_t, const char *, C4ConsoleGUI::ClientOperation) {}
 void C4ConsoleGUI::AddNetMenu() {}
 void C4ConsoleGUI::ToolsDlgClose() {}
@@ -675,10 +671,10 @@ bool C4ConsoleGUI::CreateConsoleWindow(C4AbstractApp * pApp)
 	return true;
 }
 void C4ConsoleGUI::DeleteConsoleWindow() {}
-void C4ConsoleGUI::DisplayInfoText(C4ConsoleGUI::InfoTextType, StdStrBuf&) {}
+void C4ConsoleGUI::DisplayInfoText(C4ConsoleGUI::InfoTextType, const std::string &) {}
 void C4ConsoleGUI::DoEnableControls(bool) {}
 bool C4ConsoleGUI::DoUpdateHaltCtrls(bool) {return false;}
-bool C4ConsoleGUI::FileSelect(StdStrBuf *, char const*, DWORD, bool) {return false;}
+bool C4ConsoleGUI::FileSelect(std::string *, char const*, DWORD, bool) {return false;}
 bool C4ConsoleGUI::Message(char const*, bool) {return false;}
 void C4ConsoleGUI::Out(char const*) {}
 bool C4ConsoleGUI::PropertyDlgOpen() {return false;}
@@ -688,7 +684,7 @@ void C4ConsoleGUI::RecordingEnabled() {}
 void C4ConsoleGUI::SetCaptionToFileName(char const*) {}
 void C4ConsoleGUI::SetCursor(C4ConsoleGUI::Cursor) {}
 void C4ConsoleGUI::SetInputFunctions(std::list<const char*>&) {}
-void C4ConsoleGUI::ShowAboutWithCopyright(StdStrBuf&) {}
+void C4ConsoleGUI::ShowAboutWithCopyright(const std::string &) {}
 void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(C4ToolsDlg*) {}
 bool C4ConsoleGUI::ToolsDlgOpen(C4ToolsDlg*) {return false;}
 void C4ConsoleGUI::ToolsDlgSelectMaterial(C4ToolsDlg*, char const*) {}

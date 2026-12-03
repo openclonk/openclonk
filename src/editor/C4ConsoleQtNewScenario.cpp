@@ -25,11 +25,11 @@
 /* Definition file list model for new scenario definition selection */
 
 C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo(C4ConsoleQtDefinitionFileListModel::DefFileInfo *parent, const char *filename, const char *root_path)
-	: parent(parent), filename(filename), root_path(root_path), was_opened(false), is_root(false), user_selected(parent->IsUserSelected()), force_selected(parent->IsForceSelected())
+	: parent(parent), filename(filename), root_path(root_path ? root_path : ""), was_opened(false), is_root(false), user_selected(parent->IsUserSelected()), force_selected(parent->IsForceSelected())
 {
 	// Delay opening of groups until information is actually requested
 	// Full names into child groups in C4S always delimeted with backslashes
-	if (parent->full_filename.getLength())
+	if (!parent->full_filename.empty())
 		full_filename = parent->full_filename + R"(\)" + filename;
 	else
 		full_filename = filename;
@@ -53,7 +53,7 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 				// Set path of main objects if found
 				if (!has_default_objects_found && !strcmp(C4CFN_Objects, def_file))
 				{
-					main_objects_def->root_path.Copy(root);
+					main_objects_def->root_path = root;
 					continue;
 				}
 				// Avoid duplicates on top level
@@ -89,11 +89,11 @@ bool C4ConsoleQtDefinitionFileListModel::DefFileInfo::OpenGroup()
 	was_opened = true; // mark as opened even if fails to prevent permanent re-loading of broken groups
 	if (parent->IsRoot())
 	{
-		if (!grp.Open((root_path + DirectorySeparator + filename).getData())) return false;
+		if (!grp.Open((root_path + DirectorySeparator + filename).c_str())) return false;
 	}
 	else
 	{
-		if (!grp.OpenAsChild(&parent->grp, filename.getData())) return false;
+		if (!grp.OpenAsChild(&parent->grp, filename.c_str())) return false;
 	}
 	// Init child array (without loading full groups)
 	StdStrBuf child_filename;
@@ -133,7 +133,7 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddUserSelectedDefinitions
 	if (!IsForceSelected())
 	{
 		if (IsUserSelected())
-			result->push_back(full_filename.getData());
+			result->push_back(full_filename.c_str());
 		else
 			for (auto &iter : children) iter->AddUserSelectedDefinitions(result);
 	}
@@ -143,7 +143,7 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddSelectedDefinitions(std
 {
 	// Add parent-most selected
 	if (IsSelected())
-		result->push_back(full_filename.getData());
+		result->push_back(full_filename.c_str());
 	else
 		for (auto &iter : children) iter->AddSelectedDefinitions(result);
 }
@@ -151,12 +151,12 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddSelectedDefinitions(std
 void C4ConsoleQtDefinitionFileListModel::DefFileInfo::SetForcedSelection(const char *selected_def_filepath)
 {
 	// Filenames are assumed to be case insensitive for the Windows client
-	if (SEqualNoCase(selected_def_filepath, full_filename.getData()))
+	if (SEqualNoCase(selected_def_filepath, full_filename.c_str()))
 	{
 		// This is the def to be force-selected
 		SetSelected(true, true);
 	}
-	else if (is_root || (SEqual2NoCase(selected_def_filepath, full_filename.getData()) && selected_def_filepath[full_filename.getLength()] == '\\'))
+	else if (is_root || (SEqual2NoCase(selected_def_filepath, full_filename.c_str()) && selected_def_filepath[full_filename.size()] == '\\'))
 	{
 		// One of the child definitions should be force-selected
 		if (!was_opened) OpenGroup();
@@ -173,7 +173,7 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddExtraDef(const char *de
 	// But it's overkill for a case that will probably never happen and would pose just a minor nuisance if it does.
 	for (auto &iter : children)
 	{
-		if (SEqualNoCase(iter->full_filename.getData(), def))
+		if (SEqualNoCase(iter->full_filename.c_str(), def))
 		{
 			return;
 		}
@@ -354,8 +354,8 @@ void C4ConsoleQtNewScenarioDlg::AddScenarioTemplate(C4Group &parent, const char 
 	C4Language::LoadComponentHost(&title_file, grp, C4CFN_Title, Config.General.LanguageEx);
 	title_file.GetLanguageString(Config.General.LanguageEx, title);
 	// Add it; remember full path as user data
-	StdStrBuf template_path(grp.GetFullName());
-	ui.templateComboBox->addItem(QString(title.getData()), QString(template_path.getData()));
+	std::string template_path = grp.GetFullName();
+	ui.templateComboBox->addItem(QString(title.getData()), QString(template_path.c_str()));
 	all_template_c4s.push_back(template_c4s);
 	// Add any extra definition (e.g. pointing into a scenario) to selection model
 	// "extra" definitions are those that use non-ocd-files anywhere in their path
@@ -406,28 +406,27 @@ bool C4ConsoleQtNewScenarioDlg::CreateScenario()
 	// Try to create scenario from template. Unpack if necessery.
 	QVariant tmpl_data = ui.templateComboBox->currentData();
 	Log(tmpl_data.toString().toUtf8());
-	StdStrBuf template_filename;
-	template_filename.Copy(tmpl_data.toString().toUtf8());
-	if (DirectoryExists(template_filename.getData()))
+	std::string template_filename = tmpl_data.toString().toStdString();
+	if (DirectoryExists(template_filename.c_str()))
 	{
-		if (!CopyDirectory(template_filename.getData(), filename.getData(), true))
+		if (!CopyDirectory(template_filename.c_str(), filename.c_str(), true))
 		{
 			return false;
 		}
 	}
 	else
 	{
-		if (!C4Group_CopyItem(template_filename.getData(), filename.getData(), true, true))
+		if (!C4Group_CopyItem(template_filename.c_str(), filename.c_str(), true, true))
 		{
 			return false;
 		}
-		if (!C4Group_UnpackDirectory(filename.getData()))
+		if (!C4Group_UnpackDirectory(filename.c_str()))
 		{
 			return false;
 		}
 	}
 	C4Group grp;
-	if (!grp.Open(filename.getData()))
+	if (!grp.Open(filename.c_str()))
 	{
 		return false;
 	}
@@ -443,7 +442,7 @@ bool C4ConsoleQtNewScenarioDlg::CreateScenario()
 	c4s.Head.Title = ui.titleEdit->text().toStdString();
 	c4s.Game.Mode = ui.gameModeComboBox->currentText().toStdString();
 	if (c4s.Game.Mode == "Undefined") c4s.Game.Mode.clear();
-	filename.Copy(ui.filenameEdit->text().toUtf8());
+	filename = ui.filenameEdit->text().toStdString();
 	std::list<const char *> definitions = def_file_model.GetUserSelectedDefinitions();
 	std::string forced_definitions = c4s.Definitions.GetModules().value_or(std::string());
 	std::ostringstream definitions_join(forced_definitions, std::ostringstream::ate);
@@ -478,7 +477,7 @@ void C4ConsoleQtNewScenarioDlg::CreatePressed()
 		ui.titleEdit->setFocus();
 		return;
 	}
-	if (ItemExists(filename.getData()))
+	if (ItemExists(filename.c_str()))
 	{
 		DoError(::LoadResStr("IDS_ERR_NEWSCENARIOFILEEXISTS"));
 		ui.titleEdit->setFocus();
@@ -493,7 +492,7 @@ void C4ConsoleQtNewScenarioDlg::CreatePressed()
 	}
 	if (!CreateScenario())
 	{
-		EraseItem(filename.getData());
+		EraseItem(filename.c_str());
 		DoError(::LoadResStr("IDS_ERR_CREATESCENARIO"));
 		ui.titleEdit->setFocus();
 		return;
@@ -520,7 +519,7 @@ void C4ConsoleQtNewScenarioDlg::TitleChanged(const QString &new_title)
 		filename += (C4CFN_ScenarioFiles+1);
 		const char *filename_full = Config.AtUserDataPath(filename.c_str());
 		ui.filenameEdit->setText(filename_full);
-		this->filename.Copy(filename_full);
+		this->filename = filename_full;
 
 	}
 }
@@ -544,8 +543,8 @@ void C4ConsoleQtNewScenarioDlg::BrowsePressed()
 		// Overwriting of existing scenarios not supported
 		QMessageBox::critical(this, ::LoadResStr("IDS_ERR_TITLE"), ::LoadResStr("IDS_ERR_NEWSCENARIOFILEEXISTS"));
 	}
-	filename.Copy(new_file.toUtf8());
-	ui.filenameEdit->setText(filename.getData()); // set from converted filename just in case weird stuff happened in toUtf8
+	filename = new_file.toStdString();
+	ui.filenameEdit->setText(filename.c_str()); // set from converted filename just in case weird stuff happened in toUtf8
 	// After setting a new filename, it no longer changes when changing the title
 	has_custom_filename = true;
 }

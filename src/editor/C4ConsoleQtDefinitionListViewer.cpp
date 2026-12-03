@@ -32,7 +32,7 @@ void C4ConsoleQtDefinitionListModel::DefListNode::SortByName()
 	// sort self
 	std::sort(items.begin(), items.end(),
 		[](const std::unique_ptr<DefListNode> & a, const std::unique_ptr<DefListNode> & b) -> bool
-		{ return a->name.Compare(b->name) < 0; });
+		{ return a->name < b->name; });
 	// sort children recursively
 	int32_t idx = 0;
 	for (auto & child : items)
@@ -72,21 +72,23 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 		if (def->HideInCreator) continue;
 		// Build path leading to this definition
 		DefListNode *node_parent = root.get();
-		StdCopyStrBuf fn(def->Filename), fn2;
-		StdCopyStrBuf fn_full;
-		fn.ReplaceChar(AltDirectorySeparator, DirectorySeparator);
+		std::string fn(def->Filename);
+		std::string fn_full;
+		ReplaceChar(fn, AltDirectorySeparator, DirectorySeparator);
 		for (;;)
 		{
-			bool is_parent_folder = fn.SplitAtChar(DirectorySeparator, &fn2);
-			if (fn_full.getLength())
+			std::optional<std::string> fn2 = SplitAtChar(fn, DirectorySeparator);
+			bool is_parent_folder = fn2.has_value();
+			if (!fn_full.empty())
 			{
-				fn_full.AppendChar(DirectorySeparator);
+				fn_full += DirectorySeparator;
 			}
-			fn_full.Append(fn);
-			if (!is_parent_folder || WildcardMatch(C4CFN_DefFiles, fn.getData())) // ignore non-.ocd-folders (except for final definition)
+			fn_full += fn;
+			if (!is_parent_folder || WildcardMatch(C4CFN_DefFiles, fn.c_str())) // ignore non-.ocd-folders (except for final definition)
 			{
 				// Find if path is already there
-				RemoveExtension(&fn);
+				const char *extension = GetExtension(fn.c_str());
+				if (*extension) fn.resize(extension - 1 - fn.c_str()); // remove extension
 				DefListNode *node_child = nullptr;
 				for (auto &test_node_child : node_parent->items)
 					if (test_node_child->filename == fn)
@@ -100,16 +102,16 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 					node_parent->items.emplace_back((node_child = new DefListNode()));
 					node_child->idx = node_parent->items.size() - 1;
 					node_child->parent = node_parent;
-					const char *localized_name = ::Definitions.GetLocalizedGroupFolderName(fn_full.getData());
-					node_child->name.Copy(localized_name ? localized_name : fn.getData());
-					node_child->filename.Copy(fn);
+					const char *localized_name = ::Definitions.GetLocalizedGroupFolderName(fn_full.c_str());
+					node_child->name = localized_name ? localized_name : fn.c_str();
+					node_child->filename = fn;
 				}
 				// And fill in node if this is not a parent folder
 				if (!is_parent_folder)
 				{
 					node_child->def = def;
 					const char *def_name = def->GetName();
-					if (def_name && *def_name) node_child->name.Copy(def_name);
+					if (def_name && *def_name) node_child->name = def_name;
 					break;
 				}
 				else
@@ -118,7 +120,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 					node_parent = node_child;
 				}
 			}
-			fn = fn2;
+			fn = std::move(*fn2);
 		}
 	}
 	// Descend into singleton root classes. I.e. if all elements are children of Objects/Items, move the root in there.
@@ -142,7 +144,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 		// Walk over tree. Remember groups in group_names string list.
 		if (!node->items.empty())
 		{
-			if (node != root.get()) group_names.append(node->name.getData());
+			if (node != root.get()) group_names.append(node->name.c_str());
 			node = node->items[0].get();
 		}
 		else
@@ -184,7 +186,7 @@ class C4Def *C4ConsoleQtDefinitionListModel::GetDefByModelIndex(const QModelInde
 const char *C4ConsoleQtDefinitionListModel::GetNameByModelIndex(const QModelIndex &idx)
 {
 	DefListNode *node = static_cast<DefListNode *>(idx.internalPointer());
-	if (node) return node->name.getData(); else return nullptr;
+	if (node) return node->name.c_str(); else return nullptr;
 }
 
 int C4ConsoleQtDefinitionListModel::rowCount(const QModelIndex & parent) const
@@ -208,7 +210,7 @@ QVariant C4ConsoleQtDefinitionListModel::data(const QModelIndex & index, int rol
 	if (!node) return QVariant();
 	if (role == Qt::DisplayRole)
 	{
-		return QString(node->name.getData());
+		return QString(node->name.c_str());
 	}
 	// Nothing to show
 	return QVariant();

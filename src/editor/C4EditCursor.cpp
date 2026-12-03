@@ -42,9 +42,9 @@
 #endif
 
 
-StdStrBuf C4EditCursorSelection::GetDataString() const
+std::string C4EditCursorSelection::GetDataString() const
 {
-	StdStrBuf Output;
+	std::string Output;
 	// Compose info text by selected object(s)
 	int32_t obj_count = size();
 	switch (obj_count)
@@ -58,14 +58,14 @@ StdStrBuf C4EditCursorSelection::GetDataString() const
 	{
 		C4Object *obj = GetObject();
 		if (obj)
-			Output.Take(obj->GetDataString());
+			Output = obj->GetDataString();
 		else
-			Output.Take(front().GetDataString());
+			Output = front().GetDataString();
 		break;
 	}
 		// Multiple selected objects
 	default:
-		Output.Format(LoadResStr("IDS_CNS_MULTIPLEOBJECTS"), obj_count);
+		Output = FormatString(LoadResStr("IDS_CNS_MULTIPLEOBJECTS"), obj_count);
 		break;
 	}
 	return Output;
@@ -296,24 +296,24 @@ bool C4EditCursor::Move(DWORD new_key_state)
 void C4EditCursor::UpdateStatusBar()
 {
 	int32_t X=this->X, Y=this->Y;
-	StdStrBuf str;
+	std::string str;
 	switch (Mode)
 	{
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModePlay:
-		if (::MouseControl.GetCaption()) str.CopyUntil(::MouseControl.GetCaption(),'|');
+		if (::MouseControl.GetCaption()) str = TextUntil(::MouseControl.GetCaption(),'|');
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeEdit:
-		str.Format("%i/%i (%s)",X,Y,Target ? (Target->GetName()) : LoadResStr("IDS_CNS_NOTHING") );
+		str = FormatString("%i/%i (%s)",X,Y,Target ? (Target->GetName()) : LoadResStr("IDS_CNS_NOTHING") );
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeCreateObject:
-		str.Format(LoadResStr("IDS_CNS_CREATESTATUS"), creator_def ? (creator_def->GetName()) : LoadResStr("IDS_CNS_NOTHING"));
+		str = FormatString(LoadResStr("IDS_CNS_CREATESTATUS"), creator_def ? (creator_def->GetName()) : LoadResStr("IDS_CNS_NOTHING"));
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
-		str.Format("%i/%i (fg: %s, bg: %s)",X,Y,
+		str = FormatString("%i/%i (fg: %s, bg: %s)",X,Y,
                            MatValid(::Landscape.GetMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetMat(X,Y)].Name : LoadResStr("IDS_CNS_NOTHING"),
                            MatValid(::Landscape.GetBackMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetBackMat(X,Y)].Name : LoadResStr("IDS_CNS_NOTHING") );
 		break;
@@ -1113,12 +1113,12 @@ void C4EditCursor::ApplyToolFill()
 	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Fill, ::Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material, nullptr, nullptr, nullptr));
 }
 
-void C4EditCursor::AppendMenuItem(int num, const StdStrBuf & label)
+void C4EditCursor::AppendMenuItem(int num, const std::string & label)
 {
 #ifdef USE_WIN32_WINDOWS
 	itemsObjselect[num].ItemId = IDM_VPORTDYN_FIRST + num;
 	if (num)
-		AppendMenu(GetSubMenu(hMenu,0), MF_STRING, IDM_VPORTDYN_FIRST + num, label.GetWideChar());
+		AppendMenu(GetSubMenu(hMenu,0), MF_STRING, IDM_VPORTDYN_FIRST + num, GetWideChar(label.c_str()));
 	else
 		AppendMenu(GetSubMenu(hMenu,0), MF_SEPARATOR, IDM_VPORTDYN_FIRST, nullptr);
 #endif
@@ -1164,9 +1164,9 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 		itemsObjselect.resize(entrycount + 1); // +1 for a separator
 		// Add a separator bar
 		itemsObjselect[0].Object = nullptr;
-		itemsObjselect[0].Command.Clear();
+		itemsObjselect[0].Command.clear();
 		itemsObjselect[0].EditCursor = this;
-		AppendMenuItem(0, StdStrBuf());
+		AppendMenuItem(0, std::string());
 		// Add all objects
 		int i_entry = 0;
 		for (int i_item = 0; i_item < itemcount; ++i_item)
@@ -1176,7 +1176,7 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 			C4Object *obj = (*atcursor)[i_item].getObj();
 			assert(obj);
 			itemsObjselect[i_entry].Object = obj;
-			itemsObjselect[i_entry].Command.Clear();
+			itemsObjselect[i_entry].Command.clear();
 			itemsObjselect[i_entry].EditCursor = this;
 			AppendMenuItem(i_entry, FormatString("%s #%i (%i/%i)", obj->GetName(), obj->Number, obj->GetX(), obj->GetY()));
 
@@ -1186,18 +1186,18 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 			{
 				++i_entry; if (i_entry >= maxentries) break;
 				const C4Value &cmd = custom_commands->GetItem(i_cmd);
-				StdStrBuf custom_command_szstr; C4AulFunc *custom_command; C4String *custom_command_string;
+				std::string custom_command_szstr; C4AulFunc *custom_command; C4String *custom_command_string;
 				// Custom command either by string or by function pointer
 				if ((custom_command = cmd.getFunction()))
-					custom_command_szstr.Format("%s()", custom_command->GetName());
+					custom_command_szstr = FormatString("%s()", custom_command->GetName());
 				else if ((custom_command_string = cmd.getStr()))
-					custom_command_szstr.Copy(custom_command_string->GetData()); // copy just in case script get reloaded inbetween
-				if (custom_command_szstr.getLength())
+					custom_command_szstr = custom_command_string->GetCStr(); // copy just in case script get reloaded inbetween
+				if (!custom_command_szstr.empty())
 				{
 					itemsObjselect[i_entry].Object = obj;
-					itemsObjselect[i_entry].Command.Take(custom_command_szstr);
+					itemsObjselect[i_entry].Command = custom_command_szstr;
 					itemsObjselect[i_entry].EditCursor = this;
-					AppendMenuItem(i_entry, FormatString("%s->%s", obj->GetName(), custom_command_szstr.getData()));
+					AppendMenuItem(i_entry, FormatString("%s->%s", obj->GetName(), custom_command_szstr.c_str()));
 				}
 			}
 		}
@@ -1207,7 +1207,7 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 			AppendMenu(hContext, MF_GRAYED, IDM_VPORTDYN_FIRST + maxentries + 1, L"...");
 			itemsObjselect[maxentries + 1].ItemId = IDM_VPORTDYN_FIRST + maxentries + 1;
 			itemsObjselect[maxentries + 1].Object = nullptr;
-			itemsObjselect[maxentries + 1].Command.Clear();
+			itemsObjselect[maxentries + 1].Command.clear();
 		}
 #endif
 	}
@@ -1230,8 +1230,8 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 		for(std::vector<ObjselItemDt>::iterator it = itemsObjselect.begin() + 1; it != itemsObjselect.end(); ++it)
 			if(it->ItemId == iItem)
 			{
-				if (it->Command.getLength())
-					DoContextObjCommand(it->Object, it->Command.getData());
+				if (!it->Command.empty())
+					DoContextObjCommand(it->Object, it->Command.c_str());
 				else
 					DoContextObjsel(it->Object, (dwKeyState & MK_SHIFT) == 0);
 				break;
