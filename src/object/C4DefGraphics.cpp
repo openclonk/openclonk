@@ -758,7 +758,7 @@ void C4GraphicsOverlay::UpdateFacet()
 			const StdMeshAnimation* Animation = pSourceGfx->Mesh->GetSkeleton().GetAnimationByName(AnimationName->GetData());
 			if (!Animation) return;
 
-			pMeshInstance->PlayAnimation(*Animation, 0, nullptr, new C4ValueProviderRef<int32_t>(iPhase, ftofix(Animation->Length / action->GetPropertyInt(P_Length))), new C4ValueProviderConst(itofix(1)), true);
+			pMeshInstance->PlayAnimation(*Animation, 0, nullptr, std::make_unique<C4ValueProviderRef<int32_t>>(iPhase, ftofix(Animation->Length / action->GetPropertyInt(P_Length))), std::make_unique<C4ValueProviderConst>(itofix(1)), true);
 		}
 
 		break;

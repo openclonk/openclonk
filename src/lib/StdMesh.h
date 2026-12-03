@@ -334,9 +334,9 @@ public:
 	enum NodeType { LeafNode, CustomNode, LinearInterpolationNode };
 
 	StdMeshInstanceAnimationNode();
-	StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, ValueProvider* position);
+	StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, std::unique_ptr<ValueProvider> position);
 	StdMeshInstanceAnimationNode(const StdMeshBone* bone, const StdMeshTransformation& trans);
-	StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, ValueProvider* weight);
+	StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, std::unique_ptr<ValueProvider> weight);
 	~StdMeshInstanceAnimationNode();
 
 	bool GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation);
@@ -423,7 +423,7 @@ public:
 	public:
 		struct IDBase
 		{
-			typedef SerializableValueProvider*(*NewFunc)();
+			typedef std::unique_ptr<SerializableValueProvider>(*NewFunc)();
 		protected:
 			IDBase(const char* name, const std::type_info& type, NewFunc newfunc):
 				name(name), type(type), newfunc(newfunc)
@@ -449,7 +449,7 @@ public:
 		struct ID: IDBase
 		{
 		private:
-			static SerializableValueProvider* CreateFunc() { return new T; }
+			static std::unique_ptr<SerializableValueProvider> CreateFunc() { return std::make_unique<T>(); }
 
 		public:
 			ID(const char* name):
@@ -552,9 +552,9 @@ public:
 	void SetCompletion(float completion);
 	float GetCompletion() const { return Completion; }
 
-	AnimationNode* PlayAnimation(const StdStrBuf& animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
-	AnimationNode* PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation);
-	AnimationNode* PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(const StdStrBuf& animation_name, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
+	AnimationNode* PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
 	void StopAnimation(AnimationNode* node);
 
 	AnimationNode* GetAnimationNodeByNumber(unsigned int number);
@@ -562,9 +562,9 @@ public:
 	// child bone transforms are dirty (saves matrix inversion for unanimated attach children).
 	// Set new value providers for a node's position or weight - cannot be in
 	// class AnimationNode since we need to mark BoneTransforms dirty.
-	void SetAnimationPosition(AnimationNode* node, ValueProvider* position);
+	void SetAnimationPosition(AnimationNode* node, std::unique_ptr<ValueProvider> position);
 	void SetAnimationBoneTransform(AnimationNode* node, const StdMeshTransformation& trans);
-	void SetAnimationWeight(AnimationNode* node, ValueProvider* weight);
+	void SetAnimationWeight(AnimationNode* node, std::unique_ptr<ValueProvider> weight);
 
 	// Update animations; call once a frame
 	// dt is used for texture animation, skeleton animation is updated via value providers
@@ -638,7 +638,7 @@ protected:
 	typedef std::vector<AnimationNode*> AnimationNodeList;
 
 	AnimationNodeList::iterator GetStackIterForSlot(int slot, bool create);
-	void InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation);
+	void InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation);
 	bool ExecuteAnimationNode(AnimationNode* node);
 	void ApplyBoneTransformToVertices(const std::vector<StdSubMesh::Vertex>& mesh_vertices, std::vector<StdMeshVertex>& instance_vertices);
 	void SetBoneTransformsDirty(bool value);
@@ -676,7 +676,7 @@ private:
 
 inline void CompileNewFuncCtx(StdMeshInstance::SerializableValueProvider *&pStruct, StdCompiler *pComp, const StdMeshInstance::SerializableValueProvider::IDBase& rID)
 {
-	std::unique_ptr<StdMeshInstance::SerializableValueProvider> temp(rID.newfunc());
+	std::unique_ptr<StdMeshInstance::SerializableValueProvider> temp = rID.newfunc();
 	pComp->Value(*temp);
 	pStruct = temp.release();
 }

@@ -194,7 +194,7 @@ bool C4Object::SetAction(C4PropList * Act, C4Object *pTarget, C4Object *pTarget2
 		if (Animation)
 		{
 			// note that weight is ignored
-			Action.Animation = pMeshInstance->PlayAnimation(Animation->GetData(), 0, nullptr, new C4ValueProviderAction(this), new C4ValueProviderConst(itofix(1)), true);
+			Action.Animation = pMeshInstance->PlayAnimation(Animation->GetData(), 0, nullptr, std::make_unique<C4ValueProviderAction>(this), std::make_unique<C4ValueProviderConst>(itofix(1)), true);
 		}
 	}
 	// Stop previous act sound

@@ -2241,11 +2241,11 @@ static Nillable<int> FnPlayAnimation(C4Object *Obj, C4String *szAnimation, int i
 		return C4Void();
 	}
 
-	StdMeshInstance::ValueProvider* p_provider = CreateValueProviderFromArray(Obj, *PositionProvider, animation);
-	StdMeshInstance::ValueProvider* w_provider;
+	std::unique_ptr<StdMeshInstance::ValueProvider> p_provider = CreateValueProviderFromArray(Obj, *PositionProvider, animation);
+	std::unique_ptr<StdMeshInstance::ValueProvider> w_provider;
 	if (stop_previous_animations)
 	{
-		w_provider = new C4ValueProviderConst(Fix1);
+		w_provider = std::make_unique<C4ValueProviderConst>(Fix1);
 	}
 	else
 	{
@@ -2253,12 +2253,10 @@ static Nillable<int> FnPlayAnimation(C4Object *Obj, C4String *szAnimation, int i
 	}
 	if (!p_provider || !w_provider)
 	{
-		delete p_provider;
-		delete w_provider;
 		return C4Void();
 	}
 
-	StdMeshInstance::AnimationNode* n_node = Instance->PlayAnimation(*animation, iSlot, s_node, p_provider, w_provider, stop_previous_animations);
+	StdMeshInstance::AnimationNode* n_node = Instance->PlayAnimation(*animation, iSlot, s_node, std::move(p_provider), std::move(w_provider), stop_previous_animations);
 	if (!n_node)
 	{
 		return C4Void();
@@ -2318,7 +2316,7 @@ static Nillable<int> FnTransformBone(C4Object *Obj, C4String *szBoneName, C4Valu
 		return C4Void();
 	}
 
-	StdMeshInstance::ValueProvider* w_provider = CreateValueProviderFromArray(Obj, *WeightProvider);
+	std::unique_ptr<StdMeshInstance::ValueProvider> w_provider = CreateValueProviderFromArray(Obj, *WeightProvider);
 	if (!w_provider)
 	{
 		return C4Void();
@@ -2340,7 +2338,7 @@ static Nillable<int> FnTransformBone(C4Object *Obj, C4String *szBoneName, C4Valu
 	// a check here and return nil if the matrix cannot be decomposed.
 	StdMeshTransformation trans = matrix.Decompose();
 
-	StdMeshInstance::AnimationNode* n_node = Instance->PlayAnimation(bone, trans, iSlot, s_node, w_provider, false);
+	StdMeshInstance::AnimationNode* n_node = Instance->PlayAnimation(bone, trans, iSlot, s_node, std::move(w_provider), false);
 	if (!n_node)
 	{
 		return C4Void();
@@ -2640,12 +2638,12 @@ static bool FnSetAnimationPosition(C4Object *Obj, Nillable<int> iAnimationNumber
 	{
 		return false;
 	}
-	StdMeshInstance::ValueProvider* p_provider = CreateValueProviderFromArray(Obj, *PositionProvider);
+	std::unique_ptr<StdMeshInstance::ValueProvider> p_provider = CreateValueProviderFromArray(Obj, *PositionProvider);
 	if (!p_provider)
 	{
 		return false;
 	}
-	Instance->SetAnimationPosition(node, p_provider);
+	Instance->SetAnimationPosition(node, std::move(p_provider));
 	return true;
 }
 
@@ -2728,12 +2726,12 @@ static bool FnSetAnimationWeight(C4Object *Obj, Nillable<int> iAnimationNumber, 
 	{
 		return false;
 	}
-	StdMeshInstance::ValueProvider* w_provider = CreateValueProviderFromArray(Obj, *WeightProvider);
+	std::unique_ptr<StdMeshInstance::ValueProvider> w_provider = CreateValueProviderFromArray(Obj, *WeightProvider);
 	if (!w_provider)
 	{
 		return false;
 	}
-	Instance->SetAnimationWeight(node, w_provider);
+	Instance->SetAnimationWeight(node, std::move(w_provider));
 	return true;
 }
 

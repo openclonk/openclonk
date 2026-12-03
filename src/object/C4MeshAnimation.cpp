@@ -43,13 +43,13 @@ namespace
 	const StdMeshInstance::SerializableValueProvider::ID<C4ValueProviderAction> C4ValueProviderActionID("action");
 }
 
-StdMeshInstance::ValueProvider* CreateValueProviderFromArray(C4Object* pForObj, C4ValueArray& Data, const StdMeshAnimation* pos_for_animation)
+std::unique_ptr<StdMeshInstance::ValueProvider> CreateValueProviderFromArray(C4Object* pForObj, C4ValueArray& Data, const StdMeshAnimation* pos_for_animation)
 {
 	int32_t type = Data[0].getInt();
 	switch (type)
 	{
 	case C4AVP_Const:
-		return new C4ValueProviderConst(itofix(Data[1].getInt(), 1000));
+		return std::make_unique<C4ValueProviderConst>(itofix(Data[1].getInt(), 1000));
 	case C4AVP_Linear:
 	{
 		int32_t end = Data[3].getInt(), len = Data[4].getInt();
@@ -62,76 +62,76 @@ StdMeshInstance::ValueProvider* CreateValueProviderFromArray(C4Object* pForObj, 
 			if (end < 0 || end > max_end)
 				throw C4AulExecError(FormatString("End (%d) not in range of animation '%s' (0-%d).", (int)end, pos_for_animation->Name.getData(), (int)max_end).getData());
 		}
-		return new C4ValueProviderLinear(itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(end, 1000), len, static_cast<C4AnimationEnding>(Data[5].getInt()));
+		return std::make_unique<C4ValueProviderLinear>(itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(end, 1000), len, static_cast<C4AnimationEnding>(Data[5].getInt()));
 	}
 	case C4AVP_X:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() == 0)
 			throw C4AulExecError("Length cannot be zero");
 
-		return new C4ValueProviderX(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
+		return std::make_unique<C4ValueProviderX>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
 	case C4AVP_Y:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() == 0)
 			throw C4AulExecError("Length cannot be zero");
 
-		return new C4ValueProviderY(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
+		return std::make_unique<C4ValueProviderY>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
 	case C4AVP_R:
 		if(Data.GetSize() >= 4 && Data[3] != C4VNull)
 			pForObj = Data[3].getObj();
 		if (!pForObj) return nullptr;
-		return new C4ValueProviderR(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000));
+		return std::make_unique<C4ValueProviderR>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000));
 	case C4AVP_AbsX:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() == 0)
 			throw C4AulExecError("Length cannot be zero");
-		return new C4ValueProviderAbsX(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
+		return std::make_unique<C4ValueProviderAbsX>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
 	case C4AVP_AbsY:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() == 0)
 			throw C4AulExecError("Length cannot be zero");
-		return new C4ValueProviderAbsY(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
+		return std::make_unique<C4ValueProviderAbsY>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
 	case C4AVP_Dist:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() == 0)
 			throw C4AulExecError("Length cannot be zero");
-		return new C4ValueProviderDist(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
+		return std::make_unique<C4ValueProviderDist>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(), 1000), Data[4].getInt());
 	case C4AVP_XDir:
 		if (!pForObj) return nullptr;
 		if (Data[3].getInt() == 0)
 			throw C4AulExecError("MaxXDir cannot be zero");
-		return new C4ValueProviderXDir(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
+		return std::make_unique<C4ValueProviderXDir>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
 	case C4AVP_YDir:
 		if (!pForObj) return nullptr;
 		if (Data[3].getInt() == 0)
 			throw C4AulExecError("MaxYDir cannot be zero");
-		return new C4ValueProviderYDir(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
+		return std::make_unique<C4ValueProviderYDir>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
 	case C4AVP_RDir:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() - Data[3].getInt() == 0)
 			throw C4AulExecError("MaxRDir - MinRDir cannot be zero");
-		return new C4ValueProviderRDir(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[5].getInt()), itofix(Data[4].getInt(),Data[5].getInt()));
+		return std::make_unique<C4ValueProviderRDir>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[5].getInt()), itofix(Data[4].getInt(),Data[5].getInt()));
 
 	case C4AVP_AbsRDir:
 		if (!pForObj) return nullptr;
 		if (Data[4].getInt() - Data[3].getInt() == 0)
 			throw C4AulExecError("MaxRDir - MinRDir cannot be zero");
-		return new C4ValueProviderAbsRDir(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[5].getInt()), itofix(Data[4].getInt(),Data[5].getInt()));
+		return std::make_unique<C4ValueProviderAbsRDir>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[5].getInt()), itofix(Data[4].getInt(),Data[5].getInt()));
 	case C4AVP_CosR:
 		if (!pForObj) return nullptr;
-		return new C4ValueProviderCosR(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
+		return std::make_unique<C4ValueProviderCosR>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
 	case C4AVP_SinR:
 		if (!pForObj) return nullptr;
-		return new C4ValueProviderSinR(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
+		return std::make_unique<C4ValueProviderSinR>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
 	case C4AVP_CosV:
 		if (!pForObj) return nullptr;
-		return new C4ValueProviderCosV(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
+		return std::make_unique<C4ValueProviderCosV>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
 	case C4AVP_SinV:
 		if (!pForObj) return nullptr;
-		return new C4ValueProviderSinV(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
+		return std::make_unique<C4ValueProviderSinV>(pForObj, itofix(Data[1].getInt(), 1000), itofix(Data[2].getInt(), 1000), itofix(Data[3].getInt(),Data[4].getInt()));
 	case C4AVP_Action:
 		if (!pForObj) return nullptr;
-		return new C4ValueProviderAction(pForObj);
+		return std::make_unique<C4ValueProviderAction>(pForObj);
 	default:
 		return nullptr;
 	}

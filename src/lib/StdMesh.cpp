@@ -778,10 +778,10 @@ StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode()
 	Leaf.Position = nullptr;
 }
 
-StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, ValueProvider* position)
+StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, std::unique_ptr<ValueProvider> position)
 {
 	Leaf.Animation = animation;
-	Leaf.Position = position;
+	Leaf.Position = position.release();
 }
 
 StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshBone* bone, const StdMeshTransformation& trans):
@@ -791,12 +791,12 @@ StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshBone* bo
 	Custom.Transformation = new StdMeshTransformation(trans);
 }
 
-StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, ValueProvider* weight):
+StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, std::unique_ptr<ValueProvider> weight):
 		Type(LinearInterpolationNode), Parent(nullptr)
 {
 	LinearInterpolation.ChildLeft = child_left;
 	LinearInterpolation.ChildRight = child_right;
-	LinearInterpolation.Weight = weight;
+	LinearInterpolation.Weight = weight.release();
 }
 
 StdMeshInstanceAnimationNode::~StdMeshInstanceAnimationNode()
@@ -1146,26 +1146,26 @@ void StdMeshInstance::SetCompletion(float completion)
 #endif
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdStrBuf& animation_name, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdStrBuf& animation_name, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	const StdMeshAnimation* animation = Mesh->GetSkeleton().GetAnimationByName(animation_name);
-	if (!animation) { delete position; delete weight; return nullptr; }
+	if (!animation) return nullptr;
 
-	return PlayAnimation(*animation, slot, sibling, position, weight, stop_previous_animation);
+	return PlayAnimation(*animation, slot, sibling, std::move(position), std::move(weight), stop_previous_animation);
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, ValueProvider* position, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshAnimation& animation, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> position, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	position->Value = Clamp(position->Value, Fix0, ftofix(animation.Length));
-	AnimationNode* child = new AnimationNode(&animation, position);
-	InsertAnimationNode(child, slot, sibling, weight, stop_previous_animation);
+	AnimationNode* child = new AnimationNode(&animation, std::move(position));
+	InsertAnimationNode(child, slot, sibling, std::move(weight), stop_previous_animation);
 	return child;
 }
 
-StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation)
+StdMeshInstance::AnimationNode* StdMeshInstance::PlayAnimation(const StdMeshBone* bone, const StdMeshTransformation& trans, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	AnimationNode* child = new AnimationNode(bone, trans);
-	InsertAnimationNode(child, slot, sibling, weight, stop_previous_animation);
+	InsertAnimationNode(child, slot, sibling, std::move(weight), stop_previous_animation);
 	return child;
 }
 
@@ -1239,13 +1239,13 @@ StdMeshInstance::AnimationNode* StdMeshInstance::GetRootAnimationForSlot(int slo
 	return *iter;
 }
 
-void StdMeshInstance::SetAnimationPosition(AnimationNode* node, ValueProvider* position)
+void StdMeshInstance::SetAnimationPosition(AnimationNode* node, std::unique_ptr<ValueProvider> position)
 {
 	assert(node->GetType() == AnimationNode::LeafNode);
 	delete node->Leaf.Position;
-	node->Leaf.Position = position;
+	node->Leaf.Position = position.release();
 
-	position->Value = Clamp(position->Value, Fix0, ftofix(node->Leaf.Animation->Length));
+	node->Leaf.Position->Value = Clamp(node->Leaf.Position->Value, Fix0, ftofix(node->Leaf.Animation->Length));
 
 	SetBoneTransformsDirty(true);
 }
@@ -1257,12 +1257,12 @@ void StdMeshInstance::SetAnimationBoneTransform(AnimationNode* node, const StdMe
 	SetBoneTransformsDirty(true);
 }
 
-void StdMeshInstance::SetAnimationWeight(AnimationNode* node, ValueProvider* weight)
+void StdMeshInstance::SetAnimationWeight(AnimationNode* node, std::unique_ptr<ValueProvider> weight)
 {
 	assert(node->GetType() == AnimationNode::LinearInterpolationNode);
-	delete node->LinearInterpolation.Weight; node->LinearInterpolation.Weight = weight;
+	delete node->LinearInterpolation.Weight; node->LinearInterpolation.Weight = weight.release();
 
-	weight->Value = Clamp(weight->Value, Fix0, itofix(1));
+	node->LinearInterpolation.Weight->Value = Clamp(node->LinearInterpolation.Weight->Value, Fix0, itofix(1));
 
 	SetBoneTransformsDirty(true);
 }
@@ -1716,7 +1716,7 @@ StdMeshInstance::AnimationNodeList::iterator StdMeshInstance::GetStackIterForSlo
 		return AnimationStack.insert(AnimationStack.end(), nullptr);
 }
 
-void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, ValueProvider* weight, bool stop_previous_animation)
+void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, AnimationNode* sibling, std::unique_ptr<ValueProvider> weight, bool stop_previous_animation)
 {
 	assert(!sibling || !stop_previous_animation);
 	// Default
@@ -1752,7 +1752,7 @@ void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, Animati
 
 	if (sibling)
 	{
-		AnimationNode* parent = new AnimationNode(node, sibling, weight);
+		AnimationNode* parent = new AnimationNode(node, sibling, std::move(weight));
 		AnimationNodes[Number2] = parent;
 		parent->Number = Number2;
 		parent->Slot = slot;
@@ -1781,7 +1781,7 @@ void StdMeshInstance::InsertAnimationNode(AnimationNode* node, int slot, Animati
 	}
 	else
 	{
-		delete weight;
+		weight.reset();
 		AnimationNodeList::iterator iter = GetStackIterForSlot(slot, true);
 		assert(!*iter); // we have a sibling if slot is not empty
 		*iter = node;
