@@ -22,6 +22,7 @@
 #include "game/C4Application.h"
 
 #include "C4Version.h"
+#include "control/C4Control.h"
 #include "control/C4GameSave.h"
 #include "editor/C4Console.h"
 #include "game/C4FullScreen.h"
@@ -789,7 +790,11 @@ void C4Application::GameTick()
 		}
 		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
 		{
-			LogF("Quitting after %d frames", static_cast<int>(Game.FrameCounter));
+			// Log the values the network compares to detect desyncs, so that
+			// tests can compare runs. Reading them does not change the game.
+			C4ControlSyncCheck sync_check;
+			sync_check.Set();
+			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}

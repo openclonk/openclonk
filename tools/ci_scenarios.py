@@ -6,8 +6,17 @@ number of frames (--quit-after-frames). A scenario fails if the server
 crashes, hangs, exits before reaching the frame limit, or logs a script
 error the scenario does not expect.
 
-usage: ci_scenarios.py <build dir> [scenario name ...]
+Every scenario runs twice with the same seed. When the server quits it logs
+a sync value, a hash of the values that network games compare to detect a
+desync; both runs must end with the same sync value, otherwise the
+simulation is not deterministic.
+
+--write-values=<file> writes the sync value of every scenario to a file, so
+that tools/ci_compare_values.py can compare them between platforms.
+
+usage: ci_scenarios.py [--write-values=<file>] <build dir> [scenario name ...]
 """
+import argparse
 import concurrent.futures
 import os
 import re
@@ -28,6 +37,8 @@ TIMEOUT = 180
 #   timeout: seconds before the run counts as hung
 #   expect: regexes for ERROR lines the scenario provokes on purpose
 #   skip:    reason not to run it at all
+#   unstable: reason why the sync value may differ between two runs; the
+#            values are still printed, but a difference does not fail
 SCENARIOS = {
 	# Benchmark rounds double the object count each time: stop after the
 	# first rounds, later ones take minutes.
@@ -42,6 +53,8 @@ SCENARIOS = {
 # as "ERROR: ..." and "FATAL ERROR: ...". Assertion messages go to stderr.
 ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*)$', re.M)
 QUIT_LINE = 'Quitting after'
+# "Quitting after 5000 frames, sync value 1a2b3c4d (Frm 5000 Ctrl ... Sct 12)"
+SYNC_LINE = re.compile(r'Quitting after \d+ frames, sync value ([0-9a-f]+) \((.*)\)')
 
 
 def make_userdata():
@@ -57,7 +70,7 @@ def make_userdata():
 
 
 def run(server, name, settings):
-	"""Run one scenario, return (ok, message, seconds, log)."""
+	"""Run one scenario, return (ok, message, seconds, log, sync value, sync details)."""
 	frames = settings.get('frames', FRAMES)
 	timeout = settings.get('timeout', TIMEOUT)
 	userdata = make_userdata()
@@ -101,19 +114,26 @@ def run(server, name, settings):
 		problems.append('%d unexpected error(s): %s' % (len(unexpected), unexpected[0]))
 	if missing:
 		problems.append('expected error not logged: %s' % missing[0])
+	sync = SYNC_LINE.search(text)
+	value, details = (sync.group(1), sync.group(2)) if sync else (None, None)
 	if problems:
-		return False, '; '.join(problems), seconds, text
+		return False, '; '.join(problems), seconds, text, value, details
 	note = '%d frames' % frames
 	if errors:
 		note += ', %d expected error(s)' % len(errors)
-	return True, note, seconds, text
+	return True, note, seconds, text, value, details
 
 
 def main():
-	build_dir = os.path.abspath(sys.argv[1])
+	parser = argparse.ArgumentParser(description='Run every test scenario twice and compare the sync values.')
+	parser.add_argument('--write-values', metavar='FILE', help='write "scenario sync value" lines to FILE')
+	parser.add_argument('build_dir')
+	parser.add_argument('scenarios', nargs='*')
+	options = parser.parse_args()
+	build_dir = os.path.abspath(options.build_dir)
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
 	provide_data(build_dir)
-	names = sys.argv[2:] or sorted(e for e in os.listdir(TESTS) if e.endswith('.ocs'))
+	names = options.scenarios or sorted(e for e in os.listdir(TESTS) if e.endswith('.ocs'))
 	todo = []
 	for name in names:
 		settings = SCENARIOS.get(name, {})
@@ -123,18 +143,48 @@ def main():
 			todo.append((name, settings))
 	start = time.time()
 	failed = []
-	# The runs are independent, so run them side by side.
+	values = {}
+	# The runs are independent, so run them side by side. Both runs of a
+	# scenario are submitted one after the other, so that they finish at
+	# about the same time and the result can be printed right away.
 	with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 2) as pool:
-		futures = {pool.submit(run, server, name, settings): name for name, settings in todo}
+		futures = {}
+		for name, settings in todo:
+			runs = [pool.submit(run, server, name, settings) for _ in range(2)]
+			for future in runs:
+				futures[future] = (name, settings, runs)
+		done = set()
 		for future in concurrent.futures.as_completed(futures):
-			name = futures[future]
-			ok, message, seconds, text = future.result()
-			print('%-28s %s (%.1fs): %s' % (name, 'ok' if ok else 'FAILED', seconds, message), flush=True)
-			if not ok:
+			name, settings, runs = futures[future]
+			if name in done or not all(f.done() for f in runs):
+				continue
+			done.add(name)
+			(ok1, message1, seconds1, text1, value1, details1), (ok2, message2, seconds2, text2, value2, details2) = [f.result() for f in runs]
+			seconds = max(seconds1, seconds2)
+			if not ok1 or not ok2:
+				which, message, text = (1, message1, text1) if not ok1 else (2, message2, text2)
+				print('%-28s FAILED (%.1fs): run %d: %s' % (name, seconds, which, message), flush=True)
 				failed.append((name, text))
+				continue
+			if value1 != value2:
+				comparison = 'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2)
+				if 'unstable' in settings:
+					print('%-28s ok (%.1fs): %s; sync values differ, known unstable: %s\n%30s%s' % (name, seconds, message1, settings['unstable'], '', comparison), flush=True)
+					values[name] = 'unstable'
+				else:
+					print('%-28s FAILED (%.1fs): %s, but the sync values differ\n%30s%s' % (name, seconds, message1, '', comparison), flush=True)
+					failed.append((name, None))
+				continue
+			values[name] = value1
+			print('%-28s ok (%.1fs): %s, sync value %s (%s)' % (name, seconds, message1, value1, details1), flush=True)
 	for name, text in failed:
-		print('\n===== %s: end of log =====\n%s' % (name, text[-3000:]))
-	print('\n%d scenarios run, %d failed, %d skipped in %.0fs' % (len(todo), len(failed), len(names) - len(todo), time.time() - start))
+		if text is not None:
+			print('\n===== %s: end of log =====\n%s' % (name, text[-3000:]))
+	if options.write_values:
+		with open(options.write_values, 'w') as f:
+			for name in sorted(values):
+				f.write('%s %s\n' % (name, values[name]))
+	print('\n%d scenarios run twice, %d failed, %d skipped in %.0fs' % (len(todo), len(failed), len(names) - len(todo), time.time() - start))
 	sys.exit(1 if failed else 0)
 
 

@@ -777,6 +777,24 @@ int32_t C4ControlSyncCheck::GetAllCrewPosX()
 	return cpx;
 }
 
+std::string C4ControlSyncCheck::GetDescription() const
+{
+	return FormatString("Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", Frame, ControlTick, RandomCount, AllCrewPosX, PXSCount, MassMoverIndex, ObjectCount, ObjectEnumerationIndex, SectShapeSum);
+}
+
+uint32_t C4ControlSyncCheck::GetHash() const
+{
+	// FNV-1a over the values, byte by byte so that it does not depend on endianness
+	uint32_t hash = 2166136261u;
+	for (int32_t value : { Frame, ControlTick, RandomCount, AllCrewPosX, PXSCount, MassMoverIndex, ObjectCount, ObjectEnumerationIndex, SectShapeSum })
+		for (int shift = 0; shift < 32; shift += 8)
+		{
+			hash ^= (static_cast<uint32_t>(value) >> shift) & 0xff;
+			hash *= 16777619u;
+		}
+	return hash;
+}
+
 void C4ControlSyncCheck::Execute() const
 {
 	// control host?
@@ -806,8 +824,8 @@ void C4ControlSyncCheck::Execute() const
 			{ const char *szTemp = szThis; szThis = szOther; szOther = szTemp; }
 		// Message
 		LogFatal("Network: Synchronization loss!");
-		LogFatal(FormatString("Network: %s Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", szThis, Frame,ControlTick,RandomCount,AllCrewPosX,PXSCount,MassMoverIndex,ObjectCount,ObjectEnumerationIndex, SectShapeSum).c_str());
-		LogFatal(FormatString("Network: %s Frm %i Ctrl %i Rnc %i Cpx %i PXS %i MMi %i Obc %i Oei %i Sct %i", szOther, SyncCheck.Frame,SyncCheck.ControlTick,SyncCheck.RandomCount,SyncCheck.AllCrewPosX,SyncCheck.PXSCount,SyncCheck.MassMoverIndex,SyncCheck.ObjectCount,SyncCheck.ObjectEnumerationIndex, SyncCheck.SectShapeSum).c_str());
+		LogFatal(FormatString("Network: %s %s", szThis, GetDescription().c_str()).c_str());
+		LogFatal(FormatString("Network: %s %s", szOther, SyncCheck.GetDescription().c_str()).c_str());
 		StartSoundEffect("UI::SyncError");
 #ifdef _DEBUG
 		// Debug safe

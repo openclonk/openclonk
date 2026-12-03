@@ -333,6 +333,10 @@ protected:
 public:
 	void Set();
 	int32_t getFrame() const { return Frame; }
+	// the values in the format of the synchronization loss message
+	std::string GetDescription() const;
+	// a hash of all values, to compare two runs at a glance
+	uint32_t GetHash() const;
 	bool Sync() const override { return false; }
 	DECLARE_C4CONTROL_VIRTUALS
 protected:
