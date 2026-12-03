@@ -219,13 +219,13 @@
 	// Already installed?
 	for (C4Reloc::iterator it = Reloc.begin(); it != Reloc.end(); ++it)
 	{
-		if ([addonSupplied hasPrefix:[NSString stringWithCString:(*it).strBuf.getData() encoding:NSUTF8StringEncoding]])
+		if ([addonSupplied hasPrefix:[NSString stringWithCString:(*it).strBuf.c_str() encoding:NSUTF8StringEncoding]])
 		{
 			[gatheredArguments addObject:addonSupplied];
 			return NO; // run scenarios when they are already containd in one of the Reloc directories
 		}
 		else if (it->pathType == C4Reloc::PATH_PreferredInstallationLocation)
-			destPath = [NSString stringWithCString:it->strBuf.getData() encoding:NSUTF8StringEncoding];
+			destPath = [NSString stringWithCString:it->strBuf.c_str() encoding:NSUTF8StringEncoding];
 	}
 	destPath = [destPath stringByAppendingPathComponent:justFileName];
 	

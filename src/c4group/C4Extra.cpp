@@ -30,7 +30,7 @@ bool C4Extra::InitGroup()
 	for(const auto & iter : Reloc)
 	{
 		std::unique_ptr<C4Group> pGroup(new C4Group);
-		if(pGroup->Open( (iter.strBuf + DirSep + C4CFN_Extra).getData()))
+		if(pGroup->Open( (iter.strBuf + DirSep + C4CFN_Extra).c_str()))
 			ExtraGroups.emplace_back(std::move(pGroup));
 	}
 
@@ -45,12 +45,11 @@ bool C4Extra::Init()
 	// load from all definitions that are activated
 	// add first definition first, so the priority will be lowest
 	// (according to definition load/overload order)
-	StdStrBuf szSegment;
-	for (int cseg=0; C4Group_GetSegment(Game.DefinitionFilenames,cseg,&szSegment,';'); cseg++)
+	for (int cseg=0; std::optional<std::string> szSegment = C4Group_GetSegment(Game.DefinitionFilenames,cseg,';'); cseg++)
 	{
 		for(auto & ExtraGroup : ExtraGroups)
 		{
-			if(LoadDef(*ExtraGroup, GetFilename(szSegment.getData())))
+			if(LoadDef(*ExtraGroup, GetFilename(szSegment->c_str())))
 			{
 				break;
 			}

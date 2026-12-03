@@ -150,9 +150,9 @@ static std::string RealPath(const char *szFilename)
 {
 #ifdef _WIN32
 	wchar_t *wpath = _wfullpath(nullptr, GetWideChar(szFilename), 0);
-	StdStrBuf path(wpath);
+	std::string path = wpath ? WStrToString(wpath) : std::string();
 	free(wpath);
-	return path.getData() ? path.getData() : "";
+	return path;
 #else
 	std::string path(szFilename);
 	// Position of the '/' at which the path has been cut off (npos: not cut)
@@ -209,11 +209,18 @@ static bool GetParentPath(const char *szFilename, std::string &path)
 
 // Copy (extended) parent path (without backslash) to target buffer.
 
-bool GetParentPath(const char *szFilename, StdStrBuf *outBuf)
+std::optional<std::string> GetParentPath(const char *filename)
 {
 	std::string path;
-	if (!GetParentPath(szFilename, path)) return false;
-	outBuf->Copy(path.c_str());
+	if (!GetParentPath(filename, path)) return std::nullopt;
+	return path;
+}
+
+bool GetParentPath(const char *szFilename, StdStrBuf *outBuf)
+{
+	std::optional<std::string> path = GetParentPath(szFilename);
+	if (!path) return false;
+	outBuf->Copy(path->c_str());
 	return true;
 }
 
@@ -280,49 +287,82 @@ void TruncateBackslash(char *szFilename)
 
 // Append extension if no extension.
 
-void DefaultExtension(StdStrBuf *sFilename, const char *szExtension)
+void DefaultExtension(std::string *filename, const char *extension)
 {
-	assert(sFilename);
-	if (!(*GetExtension(sFilename->getData())))
-		{ sFilename->AppendChar('.'); sFilename->Append(szExtension); }
+	assert(filename);
+	if (!(*GetExtension(filename->c_str())))
+		{ *filename += '.'; *filename += extension; }
 }
 
 // Append or overwrite extension.
 
-void EnforceExtension(StdStrBuf *sFilename, const char *szExtension)
+void EnforceExtension(std::string *filename, const char *extension)
 {
-	assert(sFilename);
-	const char *ext = GetExtension(sFilename->getData());
-	if (ext[0]) { sFilename->ReplaceEnd(ext - sFilename->getData(), szExtension); }
-	else { sFilename->AppendChar('.'); sFilename->Append(szExtension); }
+	assert(filename);
+	const char *ext = GetExtension(filename->c_str());
+	if (ext[0]) { filename->replace(ext - filename->c_str(), std::string::npos, extension); }
+	else { *filename += '.'; *filename += extension; }
 }
 
 // remove extension
 
-void RemoveExtension(StdStrBuf *psFileName)
+void RemoveExtension(std::string *filename)
 {
-	if (psFileName && *psFileName)
+	if (filename && !filename->empty())
 	{
-		const char *ext = GetExtension(psFileName->getData());
-		if (ext[0]) psFileName->SetLength(ext - 1 - psFileName->getData());
+		const char *ext = GetExtension(filename->c_str());
+		if (ext[0]) filename->resize(ext - 1 - filename->c_str());
 	}
 }
 
 // Enforce indexed extension until item does not exist.
 
-void MakeTempFilename(StdStrBuf *sFilename)
+void MakeTempFilename(std::string *filename)
 {
-	assert(sFilename);
-	if (!sFilename->getLength()) sFilename->Copy("temp.tmp");
-	EnforceExtension(sFilename, "tmp");
-	char *fn_ext=GetExtension(sFilename->getMData());
+	assert(filename);
+	if (filename->empty()) *filename = "temp.tmp";
+	EnforceExtension(filename, "tmp");
+	size_t ext_pos = GetExtension(filename->c_str()) - filename->c_str();
 	int cnum=-1;
 	do
 	{
 		cnum++;
-		osprintf(fn_ext,"%03d",cnum);
+		filename->replace(ext_pos, std::string::npos, FormatString("%03d", cnum));
 	}
-	while (FileExists(sFilename->getData()) && (cnum<999));
+	while (FileExists(filename->c_str()) && (cnum<999));
+}
+
+// Transitional overloads for callers that still use StdStrBuf
+
+template<typename F> static void ModifyStdStrBuf(StdStrBuf *buf, F f)
+{
+	std::string text(buf->getData() ? buf->getData() : "");
+	f(&text);
+	buf->Copy(text.c_str());
+}
+
+void DefaultExtension(StdStrBuf *sFilename, const char *szExtension)
+{
+	assert(sFilename);
+	ModifyStdStrBuf(sFilename, [szExtension](std::string *s) { DefaultExtension(s, szExtension); });
+}
+
+void EnforceExtension(StdStrBuf *sFilename, const char *szExtension)
+{
+	assert(sFilename);
+	ModifyStdStrBuf(sFilename, [szExtension](std::string *s) { EnforceExtension(s, szExtension); });
+}
+
+void RemoveExtension(StdStrBuf *psFileName)
+{
+	if (psFileName && *psFileName)
+		ModifyStdStrBuf(psFileName, [](std::string *s) { RemoveExtension(s); });
+}
+
+void MakeTempFilename(StdStrBuf *sFilename)
+{
+	assert(sFilename);
+	ModifyStdStrBuf(sFilename, [](std::string *s) { MakeTempFilename(s); });
 }
 
 bool WildcardListMatch(const char *szWildcardList, const char *szString)
@@ -330,11 +370,10 @@ bool WildcardListMatch(const char *szWildcardList, const char *szString)
 	// safety
 	if (!szString || !szWildcardList) return false;
 	// match any item in list
-	StdStrBuf sWildcard, sWildcardList(szWildcardList);
 	int32_t i=0;
-	while (sWildcardList.GetSection(i++, &sWildcard, '|'))
+	while (std::optional<std::string_view> wildcard = GetSection(szWildcardList, i++, '|'))
 	{
-		if (WildcardMatch(sWildcard.getData(), szString)) return true;
+		if (!wildcard->empty() && WildcardMatch(std::string(*wildcard).c_str(), szString)) return true;
 	}
 	// none matched
 	return false;
@@ -580,7 +619,7 @@ bool RenameFile(const char *szFilename, const char *szNewFilename)
 const char *GetWorkingDirectory()
 {
 #ifdef _WIN32
-	static StdStrBuf buffer;
+	static std::string buffer;
 	wchar_t *widebuf = nullptr;
 	DWORD widebufsz = GetCurrentDirectoryW(0, nullptr);
 	widebuf = new wchar_t[widebufsz];
@@ -588,9 +627,9 @@ const char *GetWorkingDirectory()
 		delete[] widebuf;
 		return nullptr;
 	}
-	buffer.Take(StdStrBuf(widebuf));
+	buffer = WStrToString(widebuf);
 	delete[] widebuf;
-	return buffer.getData();
+	return buffer.c_str();
 #else
 	static std::string buffer;
 	char *cwd = getcwd(nullptr, 0);
@@ -634,7 +673,7 @@ bool CreatePath(const std::string &path)
 			if (FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER|FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS,
 			                  nullptr, err, 0, (LPWSTR)&str, 0, nullptr))
 			{
-				LogF("CreateDirectory failed: %s", StdStrBuf(str).getData());
+				LogF("CreateDirectory failed: %s", WStrToString(str).c_str());
 				LocalFree(str);
 			}
 			return false;
@@ -712,9 +751,9 @@ bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttrib
 	{
 		do
 		{
-			StdStrBuf name(fdt.name);
-			std::string itemsource = PathWithBackslash(szSource) + name.getData();
-			std::string itemtarget = PathWithBackslash(szTarget) + name.getData();
+			std::string name = WStrToString(fdt.name);
+			std::string itemsource = PathWithBackslash(szSource) + name;
+			std::string itemtarget = PathWithBackslash(szTarget) + name;
 			if (!CopyItem(itemsource.c_str(),itemtarget.c_str(), fResetAttributes)) status=false;
 		}
 		while (_wfindnext(hfdt,&fdt)==0);
@@ -948,7 +987,7 @@ void DirectoryIterator::Read(const char *dirname)
 
 		size_t size = (file.nFileSizeHigh * (size_t(MAXDWORD) + 1)) + file.nFileSizeLow;
 
-		p->files.emplace_back(StdStrBuf(file.cFileName).getData(), size);
+		p->files.emplace_back(WStrToString(file.cFileName), size);
 	}
 	while (FindNextFileW(fh, &file));
 	FindClose(fh);
@@ -1036,8 +1075,7 @@ int ForEachFile(const char *szDirName, bool (*fnCallback)(const char *))
 	do
 	{
 		if (!wcscmp(fdt.name, L".") || !wcscmp(fdt.name, L"..")) continue;
-		StdStrBuf name(fdt.name);
-		std::string item = szDirectory + name.getData();
+		std::string item = szDirectory + WStrToString(fdt.name);
 		if ((*fnCallback)(item.c_str()))
 			iFileCount++;
 	}

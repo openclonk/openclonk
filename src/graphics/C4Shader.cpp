@@ -311,7 +311,7 @@ bool C4Shader::LoadSlices(ShaderSliceList& slices, C4GroupSet *pGroups, const ch
 		return false;
 	// If it physically exists, save back creation time so we
 	// can automatically reload it if it changes
-	StdStrBuf Source = FormatString("%s" DirSep "%s", pGroup->GetFullName().getData(), szFile);
+	StdStrBuf Source = FormatString("%s" DirSep "%s", pGroup->GetFullName().c_str(), szFile);
 	int iSourceTime = 0;
 	if(FileExists(Source.getData()))
 		iSourceTime = FileTime(Source.getData());

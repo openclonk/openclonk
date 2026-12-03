@@ -56,9 +56,7 @@ bool CStdFile::Create(const char *szFilename, bool fCompressed, bool fExecutable
 		if (!(pMemory = new StdBuf())) return false;
 		MemoryPtr = 0;
 
-		StdStrBuf buf;
-		buf.Format("<%p>", pMemory);
-		Name = buf.getData();
+		Name = FormatString("<%p>", static_cast<void *>(pMemory));
 	}
 	// Open standard file
 	else

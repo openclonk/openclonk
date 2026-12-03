@@ -143,7 +143,7 @@ bool C4Def::LoadDefCore(C4Group &hGroup)
 	StdStrBuf Source;
 	if (hGroup.LoadEntryString(C4CFN_DefCore,&Source))
 	{
-		StdStrBuf Name = hGroup.GetFullName() + (const StdStrBuf &)FormatString("%cDefCore.txt", DirectorySeparator);
+		StdStrBuf Name = hGroup.GetFullName() + FormatString("%cDefCore.txt", DirectorySeparator);
 		if (!Compile(Source.getData(), Name.getData()))
 			return false;
 		Source.Clear();
@@ -151,7 +151,7 @@ bool C4Def::LoadDefCore(C4Group &hGroup)
 		// Check mass
 		if (Mass < 0)
 		{
-			DebugLogF("WARNING: Def %s (%s) at %s has invalid mass!", GetName(), id.ToString(), hGroup.GetFullName().getData());
+			DebugLogF("WARNING: Def %s (%s) at %s has invalid mass!", GetName(), id.ToString(), hGroup.GetFullName().c_str());
 			Mass = 0;
 		}
 
@@ -353,7 +353,7 @@ bool C4Def::Load(C4Group &hGroup,
 	)
 {
 	bool AddFileMonitoring = false;
-	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().getData(),Filename.getData()) && !hGroup.IsPacked())
+	if (Game.pFileMonitor && !SEqual(hGroup.GetFullName().c_str(),Filename.getData()) && !hGroup.IsPacked())
 		AddFileMonitoring = true;
 
 	// Store filename
@@ -361,7 +361,7 @@ bool C4Def::Load(C4Group &hGroup,
 
 	// Verbose log filename
 	if (Config.Graphics.VerboseObjectLoading>=3)
-		Log(hGroup.GetFullName().getData());
+		Log(hGroup.GetFullName().c_str());
 
 	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename.getData());
 
@@ -476,7 +476,7 @@ bool C4Def::LoadSolidMask(C4Group &hGroup)
 		pSolidMask = C4SolidMask::LoadMaskFromFile(hGroup, C4CFN_SolidMask);
 		if (!pSolidMask)
 		{
-			DebugLogF("  Error loading SolidMask of %s (%s)", hGroup.GetFullName().getData(), id.ToString());
+			DebugLogF("  Error loading SolidMask of %s (%s)", hGroup.GetFullName().c_str(), id.ToString());
 			return false;
 		}
 		// check SolidMask size
@@ -485,7 +485,7 @@ bool C4Def::LoadSolidMask(C4Group &hGroup)
 	else if (SolidMask.Wdt)
 	{
 		// Warning in case someone wants to define SolidMasks the old way (in the main graphics file)
-		DebugLogF("WARNING: Definition %s (%s) defines SolidMask in DefCore but has no SolidMask file!", hGroup.GetFullName().getData(), id.ToString());
+		DebugLogF("WARNING: Definition %s (%s) defines SolidMask in DefCore but has no SolidMask file!", hGroup.GetFullName().c_str(), id.ToString());
 		SolidMask.Default();
 	}
 

@@ -67,7 +67,7 @@ public:
 	// Loading of actual resource string table
 	bool LoadLanguage(const char *strLanguages);
 
-	inline bool HasStringTable() const { return !C4LangStringTable::GetSystemStringTable().GetDataBuf().isNull(); }
+	inline bool HasStringTable() const { return !C4LangStringTable::GetSystemStringTable().GetDataBuf().empty(); }
 
 private:
 	// Handling of language info loaded from string tables

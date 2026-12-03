@@ -379,14 +379,14 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 		C4Texture *base_tex = GetTexture(texname4shape.getData());
 		if (!base_tex || !base_tex->Surface32)
 		{
-			LogF("ERROR: Texture shape %s not loaded because associated texture (%s) not found or invalid.", hGroup.GetFullName().getData(), texname4shape.getData());
+			LogF("ERROR: Texture shape %s not loaded because associated texture (%s) not found or invalid.", hGroup.GetFullName().c_str(), texname4shape.getData());
 			continue;
 		}
 		std::unique_ptr<C4TextureShape> shape(new C4TextureShape());
 		int32_t scaler_zoom = 4;
 		if (!shape->Load(hGroup, texname, base_tex->Surface32->Wdt / scaler_zoom, base_tex->Surface32->Hgt / scaler_zoom))
 		{
-			LogF("Error loading texture shape %s.", hGroup.GetFullName().getData());
+			LogF("Error loading texture shape %s.", hGroup.GetFullName().c_str());
 			continue;
 		}
 		base_tex->SetMaterialShape(shape.release());

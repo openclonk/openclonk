@@ -271,7 +271,7 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 				CreateByFile(NRT_Definitions, szSegment.getData());
 	}
 
-	LoadFoldersWithLocalDefs(pScenario->Head.Origin ? pScenario->Head.Origin.getData() : hGroup.GetFullName().getData());
+	LoadFoldersWithLocalDefs(pScenario->Head.Origin ? pScenario->Head.Origin.getData() : hGroup.GetFullName().c_str());
 
 	// add System.ocg
 	CreateByFile(NRT_System, C4CFN_System);
@@ -281,7 +281,7 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 		if (pMatParentGrp != &Game.ScenarioFile)
 		{
 			StdStrBuf MaterialPath = pMatParentGrp->GetFullName() + DirSep C4CFN_Material;
-			CreateByFile(NRT_Material, (pMatParentGrp->GetFullName() + DirSep C4CFN_Material).getData());
+			CreateByFile(NRT_Material, (pMatParentGrp->GetFullName() + DirSep C4CFN_Material).c_str());
 		}
 	// add global Material.ocg
 	CreateByFile(NRT_Material, C4CFN_Material);
@@ -403,7 +403,7 @@ bool C4GameParameters::Load(C4Group &hGroup, C4Scenario *pScenario, const char *
 	Clear();
 
 	// Scenario
-	Scenario.SetFile(NRT_Scenario, hGroup.GetFullName().getData());
+	Scenario.SetFile(NRT_Scenario, hGroup.GetFullName().c_str());
 
 	// Additional game resources
 	if (!GameRes.Load(hGroup, pScenario, DefinitionFilenames))

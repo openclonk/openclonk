@@ -781,7 +781,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		{
 			StdCopyStrBuf todo_filename(i);
 			todo_filename.Replace("{USERPATH}", Config.General.UserDataPath);
-			int replacements = todo_filename.Replace("{SCENARIO}", Game.ScenarioFile.GetFullName().getData());
+			int replacements = todo_filename.Replace("{SCENARIO}", Game.ScenarioFile.GetFullName().c_str());
 			// sanity checks for writing scenario TODO file
 			if (replacements)
 			{

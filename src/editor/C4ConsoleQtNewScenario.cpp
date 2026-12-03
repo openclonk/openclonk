@@ -44,7 +44,7 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 	bool has_default_objects_found = false;
 	for (auto & root_iter : ::Reloc)
 	{
-		const char *root = root_iter.strBuf.getData();
+		const char *root = root_iter.strBuf.c_str();
 		for (DirectoryIterator def_file_iter(root); *def_file_iter; ++def_file_iter)
 		{
 			const char *def_file = ::GetFilename(*def_file_iter);

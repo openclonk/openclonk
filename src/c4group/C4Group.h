@@ -75,9 +75,9 @@ bool C4Group_PackDirectory(const char *filename);
 bool C4Group_UnpackDirectory(const char *filename);
 bool C4Group_ExplodeDirectory(const char *filename);
 bool C4Group_ReadFile(const char *filename, char **data, size_t *size);
-// Get a segment of a separated list like SCopySegment, but without length limit.
-// Empty segments are returned as empty (non-null) strings.
-bool C4Group_GetSegment(const char *list, int index, StdStrBuf *segment, char separator);
+// Get a segment of a separated list like SCopySegment, but without length limit,
+// or nothing if there are fewer segments. Segments may be empty.
+std::optional<std::string> C4Group_GetSegment(const char *list, int index, char separator);
 
 extern const char *C4CFN_FLS[];
 
@@ -161,6 +161,9 @@ public:
 	bool Add(const char *filename, const char *entry_name);
 	bool Add(const char *entry_name, void *buffer, int size, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
 	bool Add(const char *entry_name, StdBuf &buffer, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
+	// Adds a copy of text (hold_buffer doesn't matter)
+	bool Add(const char *entry_name, std::string_view text, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
+	// Transitional overload for callers that still use StdStrBuf
 	bool Add(const char *entry_name, StdStrBuf &buffer, bool add_as_child = false, bool hold_buffer = false, bool is_executable = false);
 	bool Merge(const char *folders);
 	bool Move(const char *filename, const char *entry_name);
@@ -184,24 +187,28 @@ public:
 	               size_t *size_info = nullptr,
 				   int zeros_to_append = 0);
 	bool LoadEntry(const char *entry_name, StdBuf * buffer);
-	bool LoadEntry(const StdStrBuf & name, StdBuf * buffer) { return LoadEntry(name.getData(), buffer); }
+	bool LoadEntry(const std::string &name, StdBuf * buffer) { return LoadEntry(name.c_str(), buffer); }
+	// Contents of the entry, or nothing if it is missing, empty or unreadable
+	std::optional<std::string> LoadEntryString(const char *entry_name);
+	std::optional<std::string> LoadEntryString(const std::string &name) { return LoadEntryString(name.c_str()); }
+	// Transitional overloads for callers that still use StdStrBuf
 	bool LoadEntryString(const char *entry_name, StdStrBuf * buffer);
-	bool LoadEntryString(const StdStrBuf & name, StdStrBuf * buffer) { return LoadEntryString(name.getData(), buffer); }
+	bool LoadEntryString(const std::string &name, StdStrBuf * buffer) { return LoadEntryString(name.c_str(), buffer); }
 	bool FindEntry(const char *wildcard,
-	               StdStrBuf *filename = nullptr,
+	               std::string *filename = nullptr,
 	               size_t *size = nullptr);
 	bool FindEntry(const char *wildcard, char *filename)
 	{
-		StdStrBuf name;
+		std::string name;
 		bool found_entry = FindEntry(wildcard, &name);
 		if (filename)
 		{
-			SCopy(name.getData(), filename);
+			SCopy(name.c_str(), filename);
 		}
 		return found_entry;
 	}
 	bool FindNextEntry(const char *wildcard,
-	                   StdStrBuf *filename = nullptr,
+	                   std::string *filename = nullptr,
 	                   size_t *size = nullptr,
 	                   bool start_at_filename = false);
 	bool FindNextEntry(const char *wildcard,
@@ -209,13 +216,29 @@ public:
 	                   size_t *size = nullptr,
 	                   bool start_at_filename = false)
 	{
-		StdStrBuf name(start_at_filename ? filename : "");
+		std::string name(start_at_filename && filename ? filename : "");
 		bool found_entry = FindNextEntry(wildcard, &name, size, start_at_filename);
 		if (found_entry && filename)
 		{
-			SCopy(name.getData(),filename);
+			SCopy(name.c_str(),filename);
 		}
 		return found_entry;
+	}
+	// Transitional overloads for callers that still use StdStrBuf. (Templates,
+	// so that a nullptr filename picks the std::string overload.)
+	template<typename = void> bool FindEntry(const char *wildcard, StdStrBuf *filename, size_t *size = nullptr)
+	{
+		std::string name;
+		if (!FindEntry(wildcard, &name, size)) return false;
+		if (filename) filename->Copy(name.c_str());
+		return true;
+	}
+	template<typename = void> bool FindNextEntry(const char *wildcard, StdStrBuf *filename, size_t *size = nullptr, bool start_at_filename = false)
+	{
+		std::string name(filename && filename->getData() ? filename->getData() : "");
+		if (!FindNextEntry(wildcard, &name, size, start_at_filename)) return false;
+		if (filename) filename->Copy(name.c_str());
+		return true;
 	}
 	bool Read(void *buffer, size_t size) override;
 	bool Advance(int offset) override;
@@ -223,7 +246,7 @@ public:
 	void ResetSearch(bool reload_contents = false); // reset search pointer so calls to FindNextEntry find first entry again. if reload_contents is set, the file list for directories is also refreshed.
 	const char *GetError();
 	const char *GetName() const;
-	StdStrBuf GetFullName() const;
+	std::string GetFullName() const;
 	int EntryCount(const char *wildcard = nullptr);
 	size_t EntrySize(const char *wildcard = nullptr);
 	size_t AccessedEntrySize() const override; // retrieve size of last accessed entry

@@ -30,11 +30,11 @@ public:
 	};
 	struct PathInfo
 	{
-		StdCopyStrBuf strBuf;
+		std::string strBuf;
 		PathType pathType;
-		PathInfo(const StdCopyStrBuf buf, PathType pathType): strBuf(buf), pathType(pathType) {}
+		PathInfo(std::string buf, PathType pathType): strBuf(std::move(buf)), pathType(pathType) {}
 		bool operator==(const PathInfo&other) {return pathType==other.pathType && strBuf==other.strBuf;}
-		operator const char*() {return strBuf.getData();}
+		operator const char*() {return strBuf.c_str();}
 	};
 	typedef std::vector<PathInfo> PathList;
 
@@ -82,7 +82,9 @@ public:
 	iterator end() const;
 
 	bool Open(C4Group& group, const char* filename) const;
-	bool LocateItem(const char* filename, StdStrBuf& str) const;
+	// Full path of the item in the first path that has it
+	std::optional<std::string> LocateItem(const char* filename) const;
+	bool LocateItem(const char* filename, StdStrBuf& str) const; // transitional
 private:
 	PathList Paths;
 };

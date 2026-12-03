@@ -59,16 +59,16 @@ bool C4Language::Init()
 	// Assume for now that Language.ocg is either at a writable location or unpacked already.
 	// TODO: Use all Language.c4gs that we find, and merge them.
 	// TODO: Use gettext instead?
-	StdStrBuf langPath;
+	std::string langPath;
 	C4Reloc::iterator iter;
 	for(iter = Reloc.begin(); iter != Reloc.end(); ++iter)
 	{
-		langPath.Copy(iter->strBuf + DirSep + C4CFN_Languages);
-		if(ItemExists(langPath.getData()))
+		langPath = iter->strBuf + DirSep + C4CFN_Languages;
+		if(ItemExists(langPath.c_str()))
 		{
-			if(DirectoryExists(langPath.getData()))
+			if(DirectoryExists(langPath.c_str()))
 				break;
-			if(C4Group_UnpackDirectory(langPath.getData()))
+			if(C4Group_UnpackDirectory(langPath.c_str()))
 				break;
 		}
 	}
@@ -78,14 +78,14 @@ bool C4Language::Init()
 	{
 		// Look for available language packs in Language.ocg
 		C4Group *pPack;
-		StdStrBuf strEntry;
-		if (PackDirectory.Open(langPath.getData()))
+		std::string strEntry;
+		if (PackDirectory.Open(langPath.c_str()))
 		{
 			while (PackDirectory.FindNextEntry("*.ocg", &strEntry))
 			{
-				StdStrBuf strPackFilename = FormatString("%s" DirSep "%s", C4CFN_Languages, strEntry.getData());
+				std::string strPackFilename = FormatString("%s" DirSep "%s", C4CFN_Languages, strEntry.c_str());
 				pPack = new C4Group();
-				if (pPack->Open(strPackFilename.getData()))
+				if (pPack->Open(strPackFilename.c_str()))
 				{
 					Packs.RegisterGroup(*pPack, true, C4GSCnt_Language, false);
 				}
@@ -154,7 +154,7 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 	std::string strAdvance;
 
 	// Store wanted target location
-	strRelativePath = Config.AtRelativePath(hGroup.GetFullName().getData());
+	strRelativePath = Config.AtRelativePath(hGroup.GetFullName().c_str());
 	strTargetLocation = strRelativePath;
 
 	// Adjust location by scenario origin
@@ -178,8 +178,8 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 	for (int iPack = 0; (pPack = Packs.GetGroup(iPack)) && (pPackGroup = PackGroups.GetGroup(iPack)); iPack++)
 	{
 		// Get current pack group position within pack
-		strPackPath = pPack->GetFullName().getData();
-		GetRelativePath(pPackGroup->GetFullName().getData(), strPackPath.c_str(), strPackGroupLocation);
+		strPackPath = pPack->GetFullName().c_str();
+		GetRelativePath(pPackGroup->GetFullName().c_str(), strPackPath.c_str(), strPackGroupLocation);
 
 		// Pack group is at correct position within pack: continue with next pack
 		if (SEqualNoCase(strPackGroupLocation.c_str(), strTargetLocation.c_str()))
@@ -191,7 +191,7 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 		        && pPackGroup->OpenMother() )
 		{
 			// Update pack group location
-			GetRelativePath(pPackGroup->GetFullName().getData(), strPackPath.c_str(), strPackGroupLocation);
+			GetRelativePath(pPackGroup->GetFullName().c_str(), strPackPath.c_str(), strPackGroupLocation);
 		}
 
 		// We can reach the target location as a relative child
@@ -301,7 +301,7 @@ namespace
 
 void C4Language::LoadInfos(C4Group &hGroup)
 {
-	StdStrBuf strEntry;
+	std::string strEntry;
 	char *strTable;
 	// Look for language string tables
 	hGroup.ResetSearch();
@@ -309,14 +309,14 @@ void C4Language::LoadInfos(C4Group &hGroup)
 		// For now, we will only load info on the first string table found for a given
 		// language code as there is currently no handling for selecting different string tables
 		// of the same code - the system always loads the first string table found for a given code
-		if (!FindInfo(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2))
+		if (!FindInfo(GetFilenameOnly(strEntry.c_str()) + SLen(GetFilenameOnly(strEntry.c_str())) - 2))
 			// Load language string table
-			if (hGroup.LoadEntry(strEntry.getData(), &strTable, nullptr, 1))
+			if (hGroup.LoadEntry(strEntry.c_str(), &strTable, nullptr, 1))
 			{
 				// New language info
 				C4LanguageInfo *pInfo = new C4LanguageInfo;
 				// Get language code by entry name
-				SCopy(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2, pInfo->Code, 2);
+				SCopy(GetFilenameOnly(strEntry.c_str()) + SLen(GetFilenameOnly(strEntry.c_str())) - 2, pInfo->Code, 2);
 				SCapitalize(pInfo->Code);
 				// Get language name, info, fallback from table
 				CopyResStr("IDS_LANG_NAME", strTable, pInfo->Name);
@@ -392,9 +392,9 @@ bool C4Language::InitStringTable(const char *strCode)
 bool C4Language::LoadStringTable(C4Group &hGroup, const char *strCode)
 {
 	// Compose entry name
-	StdStrBuf strEntry = FormatString("Language%s.txt", strCode); // ...should use C4CFN_Language here
+	std::string strEntry = FormatString("Language%s.txt", strCode); // ...should use C4CFN_Language here
 	// Load string table
-	if (!C4LangStringTable::GetSystemStringTable().Load(hGroup, strEntry.getData()))
+	if (!C4LangStringTable::GetSystemStringTable().Load(hGroup, strEntry.c_str()))
 		return false;
 	// Success
 	return true;
@@ -413,7 +413,7 @@ bool C4Language::CloseGroup(const char *strPath)
 	// Check all open language packs
 	C4Group *pPack;
 	for (int iPack = 0; (pPack = Packs.GetGroup(iPack)); iPack++)
-		if (ItemIdentical(strPath, pPack->GetFullName().getData()))
+		if (ItemIdentical(strPath, pPack->GetFullName().c_str()))
 		{
 			Packs.UnregisterGroup(iPack);
 			return true;

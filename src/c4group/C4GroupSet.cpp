@@ -195,17 +195,16 @@ C4Group *C4GroupSet::FindSuitableFile(const char *szName, const char * const ext
 	int iPrio = -1;
 	int32_t iPrio2;
 	int32_t GroupID;
-	StdStrBuf FileName;
-	FileName.Copy(szName);
+	std::string FileName(szName);
 	for (int i = 0; extensions[i]; ++i)
 	{
 		EnforceExtension(&FileName, extensions[i]);
-		pGrp2=FindEntry(FileName.getData(), &iPrio2, &GroupID);
+		pGrp2=FindEntry(FileName.c_str(), &iPrio2, &GroupID);
 		if ((!pGrp || iPrio2 >= iPrio) && pGrp2)
 		{
 			if (pID) *pID = GroupID;
 			pGrp = pGrp2;
-			SCopy(FileName.getData(), szFileName);
+			SCopy(FileName.c_str(), szFileName);
 		}
 	}
 	// return found group, if any
@@ -220,6 +219,16 @@ bool C4GroupSet::LoadEntry(const char *szEntryName, char **lpbpBuf, size_t *ipSi
 		return pGroup->LoadEntry(szEntryName, lpbpBuf, ipSize, iAppendZeros);
 	// Didn't find it
 	return false;
+}
+
+std::optional<std::string> C4GroupSet::LoadEntryString(const char *szEntryName)
+{
+	// Load the entry from the first group that has it
+	C4Group *pGroup;
+	if ((pGroup = FindEntry(szEntryName)))
+		return pGroup->LoadEntryString(szEntryName);
+	// Didn't find it
+	return std::nullopt;
 }
 
 bool C4GroupSet::LoadEntryString(const char *szEntryName, StdStrBuf * rBuf)
@@ -303,10 +312,8 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 	}
 	else
 	{
-		StdStrBuf parent_path;
 		// (no parent path: use the file name itself)
-		if (!GetParentPath(szScenFilename, &parent_path)) parent_path.Copy(szScenFilename);
-		parent_folder = parent_path.getData();
+		parent_folder = GetParentPath(szScenFilename).value_or(szScenFilename);
 		fParentC4F = SEqualNoCase(GetExtension(parent_folder.c_str()), "ocf");
 	}
 	if (fParentC4F)
