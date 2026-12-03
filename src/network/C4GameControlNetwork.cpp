@@ -473,7 +473,7 @@ void C4GameControlNetwork::HandlePacket(char cStatus, const C4PacketBase *pPacke
 	case PID_ControlReq: // control request
 	{
 		if (!IsEnabled()) break;
-		if (pConn->isClosed() || !pConn->isAccepted()) break;
+		if (pConn->isClosed() || !pConn->isHalfAccepted()) break;
 		GETPKT(C4PacketControlReq, rPkt)
 		HandleControlReq(rPkt, pConn);
 	}
@@ -682,13 +682,13 @@ void C4GameControlNetwork::ClearCtrl(int32_t iBeforeTick) // by main thread
 	}
 }
 
-// KNOWN BUG: in about 2-3% of tools/ci_network.py runs the whole game stalls a
-// few seconds after a runtime join is activated: the clients wait here for a
-// turn's control from all players and never get it (also before the unique_ptr
-// conversion). Suspected cause: the joiner and host open UDP connections to each
-// other at the same moment, the duplicate is closed and one player's input for
-// that turn is lost (host logs "Unhandled packet (status 04)"); in central mode
-// the host never requests it again. Not confirmed.
+// KNOWN BUG: control that gets lost is requested again only while there is a
+// target tick (status change). While the game runs freely, nobody asks for it:
+// in central mode the host waits for the missing client control and the clients
+// wait for the host, so the whole game stalls. tools/ci_network.py saw such
+// stalls after a runtime join (host logged "Unhandled packet (status 04)": a
+// forward request dropped on a connection whose acceptance the main thread had
+// not handled yet, fixed in C4Network2IO::HandlePacket).
 void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 {
 	// only when running (client list may be invalid)

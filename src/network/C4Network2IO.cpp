@@ -878,8 +878,13 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 			// correct thread?
 			if (!pHData->ProcByThread == !fThread)
 			{
-				// connection accepted?
-				if (pHData->AcceptedOnly || pConn->isAccepted() || pConn->isClosed())
+				// Connection accepted? Half accepted (we accepted the peer) is
+				// enough: the peer sends other packets only once it got our reply
+				// and accepted us in turn. The connection is fully accepted only
+				// when the main thread has handled the peer's reply, which may
+				// come later than the packets the peer sends right after it
+				// (control, forward requests), and these must not be lost.
+				if (pHData->AcceptedOnly || pConn->isHalfAccepted() || pConn->isClosed())
 				{
 					fHandled = true;
 #if(C4NET2IO_DUMP_LEVEL > 2)

@@ -1248,6 +1248,9 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 		if (pClient)
 			if (CheckConn(NewCCore, pConn, pClient, &reply))
 			{
+				// save core: packets on the connection are handled for this
+				// client before the main thread gets the peer's reply
+				pConn->SetCCore(pClient->getCore());
 				// accept
 				if (reply.empty()) reply = "connection accepted";
 				fOK = true;
@@ -1256,6 +1259,8 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 		if (!fOK && !isHost() && Status.getState() == GS_Init && !Clients.GetHost())
 			if (HostConnect(NewCCore, pConn, &reply))
 			{
+				// save core
+				pConn->SetCCore(NewCCore);
 				// accept
 				if (reply.empty()) reply = "host connection accepted";
 				fOK = true;
