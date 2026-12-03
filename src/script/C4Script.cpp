@@ -1009,9 +1009,10 @@ static Nillable<C4String *> FnReplaceString(C4PropList * _this, C4String *source
 	if (!source) return C4Void();
 	const char *szto = to ? to->GetCStr() : "";
 	const char *szfrom = from->GetCStr();
-	// Find the matches with SSearch like this function always did. Note that
+	// FIXME: Find the matches with SSearch like this function always did.
 	// SSearch misses some matches (e.g. "ab" in "aab") and matches an empty
-	// search string after every character; scripts may rely on this.
+	// search string after every character. Scripts may rely on this, so a fix
+	// needs a look at the game data; AulPredefinedFunctionTest pins the current behaviour.
 	size_t from_length = SLen(szfrom);
 	const char *pos = source->GetCStr(), *next;
 	std::string s;

@@ -370,6 +370,11 @@ void SCapitalize(char *str)
 	}
 }
 
+// Returns the position after the first match, or nullptr.
+// FIXME: After a partial match it restarts at the current character instead
+// of backtracking, so it misses matches like "ab" in "aab". An empty szIndex
+// matches after the first character. ReplaceString (C4Script) exposes this to
+// scripts.
 const char *SSearch(const char *szString, const char *szIndex)
 {
 	const char *cscr;

@@ -424,6 +424,12 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 		const char *szTextureOverlay = nullptr;
 		// newgfx: init pattern
 		if (!Map[cnt].sTextureOverlay.empty())
+			// FIXME: This passes the *length* of the overlay name to GetTexture,
+			// which picks the GetTexture(int32_t index) overload. So it checks
+			// whether a texture with that index exists, not whether the named
+			// texture exists. It has always done this (it used getLength() on a
+			// StdStrBuf). Fixing it may change which materials get an overlay
+			// and therefore the simulation, so check the checksums when you do.
 			if (::TextureMap.GetTexture(Map[cnt].sTextureOverlay.size()))
 			{
 				szTextureOverlay = Map[cnt].sTextureOverlay.c_str();

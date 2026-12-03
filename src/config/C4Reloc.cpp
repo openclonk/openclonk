@@ -66,6 +66,11 @@ bool C4Reloc::AddPath(const char* path, PathType pathType)
 		return false;
 	}
 
+	// FIXME: This never finds a duplicate. Comparing a PathInfo with a
+	// const char * converts the PathInfo to const char * (its conversion
+	// operator), so this compares pointers, not path text. Fixing it changes
+	// which paths end up in the search list, e.g. when the user path and the
+	// installation path are the same.
 	if (std::find(Paths.begin(), Paths.end(), path) != Paths.end())
 	{
 		return false;
