@@ -682,6 +682,13 @@ void C4GameControlNetwork::ClearCtrl(int32_t iBeforeTick) // by main thread
 	}
 }
 
+// KNOWN BUG: in about 2-3% of tools/ci_network.py runs the whole game stalls a
+// few seconds after a runtime join is activated: the clients wait here for a
+// turn's control from all players and never get it (also before the unique_ptr
+// conversion). Suspected cause: the joiner and host open UDP connections to each
+// other at the same moment, the duplicate is closed and one player's input for
+// that turn is lost (host logs "Unhandled packet (status 04)"); in central mode
+// the host never requests it again. Not confirmed.
 void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 {
 	// only when running (client list may be invalid)

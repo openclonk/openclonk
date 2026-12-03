@@ -1820,6 +1820,9 @@ void *C4NetIOTCP::Peer::GetRecvBuf(int iSize) // (mt-safe)
 	return IBuf.getMPtr(iIBufUsage);
 }
 
+// KNOWN BUG: a segfault in here on the network thread was seen once in 36
+// tools/ci_network.py runs under load, while a client was quitting; looks like
+// a race between receiving and closing the peer during shutdown.
 void C4NetIOTCP::Peer::OnRecv(int iSize) // (mt-safe)
 {
 	CStdLock ILock(&ICSec);

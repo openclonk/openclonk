@@ -247,6 +247,9 @@ bool C4Network2IO::ConnectWithSocket(const C4NetIO::addr_t &addr, C4Network2IOPr
 	uint32_t iConnID = iNextConnID++;
 	C4NetIO::addr_t paddr;
 	// create connection object and add to list
+	// KNOWN BUG: connections created here and in OnConn() leak together with their
+	// queued packets (found by LeakSanitizer in tools/ci_network.py, so the network
+	// test runs with detect_leaks=0 in the linux-asan CI job).
 	C4Network2IOConnection *pConn = new C4Network2IOConnection();
 	pConn->Set(pNetIO, eProt, paddr, addr, CS_Connect, szPassword, iConnID);
 	pConn->SetCCore(nCCore);

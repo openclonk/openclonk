@@ -184,6 +184,8 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 	curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, C4ENGINENAME "/" C4VERSION );
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, C4HTTPQueryTimeout);
+	// KNOWN BUG: this header list is never freed with curl_slist_free_all() (found by
+	// LeakSanitizer).
 	curl_slist *headers = nullptr;
 	headers = curl_slist_append(headers, "Accept-Charset: utf-8");
 	headers = curl_slist_append(headers, FormatString("Accept-Language: %s", Config.General.LanguageEx.c_str()).c_str());

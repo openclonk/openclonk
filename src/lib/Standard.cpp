@@ -22,6 +22,8 @@
 
 //------------------------------------- Basics ----------------------------------------
 
+// KNOWN BUG: UBSan reports a signed integer overflow in this function (line of
+// the dist checks) for very large inputs.
 int32_t Distance(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2)
 {
 	int64_t dx = int64_t(iX1)-iX2, dy = int64_t(iY1)-iY2;

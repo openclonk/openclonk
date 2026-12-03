@@ -255,6 +255,8 @@ struct StdIntAdapt
 	inline void CompileFunc(StdCompiler *pComp) const
 	{
 		// Cast
+		// KNOWN BUG: UBSan reports loading an invalid enum value here (ParameterType),
+		// i.e. an enum variable holds a value outside its enumerators.
 		int_t iVal = int_t(rValue);
 		pComp->Value(iVal);
 		rValue = T(iVal);
@@ -782,6 +784,8 @@ struct StdIntPackAdapt
 	inline T clearUpper(T x) const
 	{
 		const int CLEARBITS = 8 * sizeof(T) - 7;
+		// KNOWN BUG: undefined behaviour: left shift of a negative value / out of range
+		// (found by UBSan); same in the decoding loop below (data << i).
 		return (x << CLEARBITS) >> CLEARBITS;
 	}
 

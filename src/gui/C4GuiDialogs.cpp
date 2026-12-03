@@ -873,6 +873,8 @@ namespace C4GUI
 		// place button(s)
 		ComponentAligner caButtonArea(caMain.GetFromTop(C4GUI_ButtonAreaHgt), 0,0);
 		int32_t iButtonCount = 0;
+		// KNOWN BUG: undefined behaviour: i=i<<1 overflows int32_t when it reaches the
+		// sign bit (found by UBSan). Use an unsigned counter.
 		int32_t i=1; while (i) { if (dwButtons & i) ++iButtonCount; i=i<<1; }
 		fHasOK = !!(dwButtons & btnOK) || !!(dwButtons & btnYes);
 		Button *btnFocus = nullptr;
