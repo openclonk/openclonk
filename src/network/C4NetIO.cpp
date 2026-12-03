@@ -2966,9 +2966,10 @@ void C4NetIOUDP::OnAddAddress(const addr_t &FromAddr, const AddAddrPacket &Packe
 	if (!pPeer || pPeer == pPeer2) return;
 	// Save alternate address
 	pPeer->SetAltAddr(Packet.NewAddr);
-	// Close superflous connection
+	// Close superflous connection, unless it is gone already
 	// (this will generate a close-packet, which will be ignored by the peer)
-	pPeer2->Close("address equivalence detected");
+	if (pPeer2)
+		pPeer2->Close("address equivalence detected");
 }
 
 // * C4NetIOUDP::Packet
@@ -3323,6 +3324,21 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
 		if (pPkt->ProtocolVer != pParent->iVersion) break;
 		if (!fBroadcasted)
 		{
+			// KNOWN BUG: a peer is identified by the address its packets come
+			// from, but the one UDP socket (bound to the any-address) answers
+			// from whatever source address the routing table picks, not from
+			// the address the peer sent to. When a client connects to several
+			// addresses of a multi-homed host at once (C4Network2::InitialConnect)
+			// and the host's packets come from another address than the one
+			// contacted, the client's attempts get mixed up: the ConnOK for one
+			// attempt is taken by another, the AddAddr below closes the
+			// connection that works, and a retried Conn of the other attempt
+			// arrives here with a different packet counter, so the "reconnect"
+			// below drops the working connection. Seen in tools/ci_network.py on
+			// a GitHub runner (docker0 bridge, packets to its address came from
+			// the eth0 address); the test now uses Network.LoopbackOnly. Real
+			// hosts with such asymmetric routing (e.g. a VPN next to the LAN)
+			// can lose UDP connections the same way; TCP is not affected.
 			// Second connection attempt using different address?
 			if (!PeerAddr.IsNull() && PeerAddr != pPkt->Addr)
 			{
