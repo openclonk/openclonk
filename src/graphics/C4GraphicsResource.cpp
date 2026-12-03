@@ -360,17 +360,17 @@ void C4GraphicsResource::CloseFiles()
 	idRegisteredMainGroupSetFiles=-1;
 }
 
-static C4Group *FindSuitableFile(const char *szName, C4GroupSet &rGfxSet, char *szFileName, int32_t * pID)
+static C4Group *FindSuitableFile(const char *szName, C4GroupSet &rGfxSet, std::string *pFileName, int32_t * pID)
 {
 	const char * const extensions[] = { "bmp", "jpeg", "jpg", "png", nullptr };
 
-	return rGfxSet.FindSuitableFile(szName, extensions, szFileName, pID);
+	return rGfxSet.FindSuitableFile(szName, extensions, pFileName, pID);
 }
 
 bool C4GraphicsResource::LoadFile(C4FacetID &fct, const char *szName, C4GroupSet &rGfxSet, int32_t iWdt, int32_t iHgt, bool fNoWarnIfNotFound, int iFlags)
 {
-	char FileName[_MAX_FNAME]; int32_t ID = 0;
-	C4Group *pGrp = FindSuitableFile(szName, rGfxSet, FileName, &ID);
+	std::string FileName; int32_t ID = 0;
+	C4Group *pGrp = FindSuitableFile(szName, rGfxSet, &FileName, &ID);
 	if (!pGrp)
 	{
 		// FIXME: Use LogFatal here
@@ -385,9 +385,9 @@ bool C4GraphicsResource::LoadFile(C4FacetID &fct, const char *szName, C4GroupSet
 		// already up-to-date
 		return true;
 	// load
-	if (!fct.Load(*pGrp, FileName, iWdt, iHgt, false, iFlags))
+	if (!fct.Load(*pGrp, FileName.c_str(), iWdt, iHgt, false, iFlags))
 	{
-		LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName, LoadResStr("IDS_ERR_NOFILE"));
+		LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName.c_str(), LoadResStr("IDS_ERR_NOFILE"));
 		return false;
 	}
 	fct.idSourceGroup = ID;
@@ -399,8 +399,8 @@ bool C4GraphicsResource::LoadFile(C4FacetID &fct, const char *szName, C4GroupSet
 bool C4GraphicsResource::LoadFile(C4Surface& sfc, const char *szName, C4GroupSet &rGfxSet, int32_t &ridCurrSfc, int iFlags)
 {
 	// find
-	char FileName[_MAX_FNAME]; int32_t ID = 0;
-	C4Group *pGrp = FindSuitableFile(szName, rGfxSet, FileName, &ID);
+	std::string FileName; int32_t ID = 0;
+	C4Group *pGrp = FindSuitableFile(szName, rGfxSet, &FileName, &ID);
 	if (!pGrp)
 	{
 		LogF(LoadResStr("IDS_PRC_NOGFXFILE"), szName, LoadResStr("IDS_PRC_FILENOTFOUND"));
@@ -411,9 +411,9 @@ bool C4GraphicsResource::LoadFile(C4Surface& sfc, const char *szName, C4GroupSet
 		// already up-to-date
 		return true;
 	// load
-	if (!sfc.Load(*pGrp, FileName, false, false, iFlags))
+	if (!sfc.Load(*pGrp, FileName.c_str(), false, false, iFlags))
 	{
-		LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName, LoadResStr("IDS_ERR_NOFILE"));
+		LogF(LoadResStr("IDS_PRC_NOGFXFILE"), FileName.c_str(), LoadResStr("IDS_ERR_NOFILE"));
 		return false;
 	}
 	ridCurrSfc = ID;

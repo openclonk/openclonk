@@ -212,7 +212,7 @@ public:
 protected:
 	// core data
 	int32_t iClientID;
-	char szName[C4MaxName + 1];
+	std::string Name;
 
 	// next expected control for this client
 	int32_t iNextControl{0};
@@ -225,7 +225,7 @@ protected:
 
 public:
 	int32_t     getClientID() const { return iClientID; }
-	const char *getName()     const { return szName; }
+	const char *getName()     const { return Name.c_str(); }
 	int32_t     getNextControl() const { return iNextControl; }
 	int32_t     getPerfStat() const;
 

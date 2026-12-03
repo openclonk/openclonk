@@ -44,7 +44,7 @@ public:
 protected:
 	// team identification; usually > 0 for a valid team
 	int32_t iID{0};
-	char Name[C4MaxName+1];
+	std::string Name;
 	int32_t iPlrStartIndex{0}; // 0 for unassigned; 1 to 4 if all players of that team shall be assigned a specific [Player*]-section in the Scenario.txt
 	uint32_t dwClr{0}; // team color
 	std::string sIconSpec; // icon drawing specification for offline or runtime team selection dialog
@@ -53,7 +53,7 @@ protected:
 	friend class C4TeamList;
 
 public:
-	C4Team()  { *Name=0; }
+	C4Team() = default;
 	~C4Team() { Clear(); }
 
 	void Clear();
@@ -62,7 +62,7 @@ public:
 	void RemovePlayerByID(int32_t iID);
 
 	int32_t GetPlayerCount() const { return iPlayerCount; }
-	const char *GetName() const { return Name; }
+	const char *GetName() const { return Name.c_str(); }
 	int32_t GetID() const { return iID; }
 	bool IsPlayerIDInTeam(int32_t iID); // search list for a player with the given ID
 	int32_t GetFirstUnjoinedPlayerID() const; // search for a player that does not have the join-flag set

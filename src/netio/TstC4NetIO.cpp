@@ -186,22 +186,22 @@ int main(int argc, char * argv[])
 		}
 		if (!fHost)
 		{
-			char szAddr[1024];
+			std::string Addr;
 			int iDPort;
 			if (cChoice == 'N')
 			{
-				strcpy(szAddr, "127.0.0.1");
+				Addr = "127.0.0.1";
 				iDPort = 11111;
 			}
 			else
 			{
 				cout << "Wohin (Adresse)? ";
-				cin >> szAddr;
+				cin >> Addr;
 
 				cout << "Wohin (Port)? ";
 				cin >> iDPort;
 			}
-			addr.sin_addr.s_addr = inet_addr(szAddr);
+			addr.sin_addr.s_addr = inet_addr(Addr.c_str());
 			addr.sin_port = htons(iDPort);
 			addr.sin_family = AF_INET;
 		}

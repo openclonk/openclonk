@@ -667,8 +667,8 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 			// Check if it's interesting and safe data if so.
 			if (EqualsNoCase(Parameter, "PREFIX"))
 			{
-				const char *szPrefixes = SSearch(Token.c_str(), "=");
-				Prefixes = szPrefixes ? szPrefixes : "";
+				size_t iPrefixesPos = Token.find('=');
+				Prefixes = iPrefixesPos == std::string::npos ? "" : Token.substr(iPrefixesPos + 1);
 			}
 		}
 		fShowMessage = false;
@@ -726,12 +726,13 @@ void C4Network2IRCClient::OnMessage(bool fNotice, const char *szSender, const ch
 			// Copy CTCP query/reply, get tag
 			std::string CTCP(pMsg, pEnd - pMsg);
 			std::string Tag(TextUntil(CTCP, ' '));
-			const char *szData = SSearch(CTCP.c_str(), " ");
+			size_t iDataPos = CTCP.find(' ');
+			std::string Data = iDataPos == std::string::npos ? "" : CTCP.substr(iDataPos + 1);
 			std::string Sender(TextUntil(szSender ? szSender : "", '!'));
 			// Process
-			if (SEqualNoCase(Tag.c_str(), "ACTION"))
-				PushMessage(MSG_Action, szSender, szTarget, szData ? szData : "");
-			if (SEqualNoCase(Tag.c_str(), "FINGER") && !fNotice)
+			if (EqualsNoCase(Tag, "ACTION"))
+				PushMessage(MSG_Action, szSender, szTarget, Data.c_str());
+			if (EqualsNoCase(Tag, "FINGER") && !fNotice)
 			{
 				std::string Answer = LoadResStr("IDS_PRC_UNREGUSER"); //ToDo: Anser sth. else
 
@@ -740,12 +741,12 @@ void C4Network2IRCClient::OnMessage(bool fNotice, const char *szSender, const ch
 				                            Answer.c_str(),
 				                            X_DELIM).c_str());
 			}
-			if (SEqualNoCase(Tag.c_str(), "VERSION") && !fNotice)
+			if (EqualsNoCase(Tag, "VERSION") && !fNotice)
 				Send("NOTICE", FormatString("%s :%cVERSION " C4ENGINECAPTION ":" C4VERSION ":" C4_OS "%c",
 				                            Sender.c_str(), X_DELIM, X_DELIM).c_str());
-			if (SEqualNoCase(Tag.c_str(), "PING") && !fNotice)
+			if (EqualsNoCase(Tag, "PING") && !fNotice)
 				Send("NOTICE", FormatString("%s :%cPING %s%c",
-				                            Sender.c_str(), X_DELIM, szData, X_DELIM).c_str());
+				                            Sender.c_str(), X_DELIM, Data.c_str(), X_DELIM).c_str());
 			// Get next message
 			pMsg = pEnd;
 			if (*pMsg == X_DELIM) pMsg++;

@@ -188,7 +188,7 @@ C4Group *C4GroupSet::FindEntry(const char *szWildcard, int32_t *pPriority, int32
 	return nullptr;
 }
 
-C4Group *C4GroupSet::FindSuitableFile(const char *szName, const char * const extensions[], char *szFileName, int32_t *pID)
+C4Group *C4GroupSet::FindSuitableFile(const char *szName, const char * const extensions[], std::string *pFileName, int32_t *pID)
 {
 	C4Group *pGrp = nullptr;
 	C4Group *pGrp2;
@@ -204,7 +204,7 @@ C4Group *C4GroupSet::FindSuitableFile(const char *szName, const char * const ext
 		{
 			if (pID) *pID = GroupID;
 			pGrp = pGrp2;
-			SCopy(FileName.c_str(), szFileName);
+			*pFileName = FileName;
 		}
 	}
 	// return found group, if any
@@ -311,7 +311,7 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 		// (modified in place below)
 		char *szParentfolder = &parent_folder[0];
 		// replace all (back)slashes with zero-fields
-		int32_t iOriginalLen=SLen(szParentfolder);
+		int32_t iOriginalLen=parent_folder.size();
 		for (int32_t i=0; i<iOriginalLen; ++i) if (szParentfolder[i]==DirectorySeparator || szParentfolder[i]=='/') szParentfolder[i]=0;
 		// trace back until the file extension is no more .ocf
 		int32_t iPos=iOriginalLen-1;

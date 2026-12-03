@@ -73,23 +73,23 @@ bool C4Group_ApplyUpdate(C4Group &hGroup, unsigned long ParentProcessID)
 			{
 				// Bad version - checks against version of the applying executable (major version must match, minor version must be equal or higher)
 			case C4UPD_CHK_BAD_VERSION:
-				fprintf(stderr, "This update %s can only be applied using version %d.%d.%d.%d or higher.\n", Upd.Name, Upd.RequireVersion[0], Upd.RequireVersion[1], Upd.RequireVersion[2], Upd.RequireVersion[3]);
+				fprintf(stderr, "This update %s can only be applied using version %d.%d.%d.%d or higher.\n", Upd.Name.c_str(), Upd.RequireVersion[0], Upd.RequireVersion[1], Upd.RequireVersion[2], Upd.RequireVersion[3]);
 				return false;
 				// Target not found: keep going
 			case C4UPD_CHK_NO_SOURCE:
-				fprintf(stderr, "Target %s for update %s not found. Ignoring.\n", Upd.DestPath.c_str(), Upd.Name);
+				fprintf(stderr, "Target %s for update %s not found. Ignoring.\n", Upd.DestPath.c_str(), Upd.Name.c_str());
 				return true;
 				// Target mismatch: abort updating
 			case C4UPD_CHK_BAD_SOURCE:
-				fprintf(stderr, "Target %s incorrect version for update %s. Ignoring.\n", Upd.DestPath.c_str(), Upd.Name);
+				fprintf(stderr, "Target %s incorrect version for update %s. Ignoring.\n", Upd.DestPath.c_str(), Upd.Name.c_str());
 				return true;
 				// Target already updated: keep going
 			case C4UPD_CHK_ALREADY_UPDATED:
-				fprintf(stderr,"Target %s already up-to-date at %s.\n", Upd.DestPath.c_str(), Upd.Name);
+				fprintf(stderr,"Target %s already up-to-date at %s.\n", Upd.DestPath.c_str(), Upd.Name.c_str());
 				return true;
 				// Ok to perform update
 			case C4UPD_CHK_OK:
-				printf("Updating %s to %s... ", Upd.DestPath.c_str(), Upd.Name);
+				printf("Updating %s to %s... ", Upd.DestPath.c_str(), Upd.Name.c_str());
 				// Make sure the user sees the message while the work is in progress
 				fflush(stdout);
 				// Execute update
@@ -236,7 +236,7 @@ public:
 void C4UpdatePackageCore::CompileFunc(StdCompiler *pComp)
 {
 	pComp->Value(mkNamingAdapt(toC4CArr(RequireVersion), "RequireVersion"));
-	pComp->Value(mkNamingAdapt(toC4CStr(Name), "Name", ""));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Name, StdCompiler::RCT_All), "Name", ""));
 	pComp->Value(mkNamingAdapt(DestPath, "DestPath", ""));
 	pComp->Value(mkNamingAdapt(GrpUpdate, "GrpUpdate", 0));
 	pComp->Value(mkNamingAdapt(UpGrpCnt, "TargetCount", 0));
@@ -362,7 +362,7 @@ bool C4UpdatePackage::Execute(C4Group *pGroup)
 	else
 	{
 		// only allow Extra.ocg-Updates
-		if (!SEqual2(DestPath.c_str(), "Extra.ocg"))
+		if (!StartsWith(DestPath, "Extra.ocg"))
 			return false;
 	}
 
@@ -641,9 +641,9 @@ bool C4UpdatePackage::MakeUpdate(const char *strFile1, const char *strFile2, con
 
 	// create core info
 	if (strName)
-		SCopy(strName, Name, C4MaxName);
+		Name = strName;
 	else
-		SCopy(FormatString("%s Update", GetFilename(strFile1)).c_str(), Name, C4MaxName);
+		Name = FormatString("%s Update", GetFilename(strFile1));
 	DestPath = strFile1;
 	GrpUpdate = true;
 	if (!GetFileCRC(strFile1, &GrpChks1[UpGrpCnt]))

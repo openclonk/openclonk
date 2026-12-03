@@ -247,9 +247,8 @@ bool C4GameSave::SaveDesc(C4Group &hToGroup)
 	WriteDesc(sBuffer);
 
 	// Generate Filename
-	char szLang[3];
-	SCopyUntil(Config.General.Language.c_str(), szLang, ',', 2);
-	std::string sFilename = FormatString(C4CFN_ScenarioDesc,szLang);
+	std::string Lang(TextUntil(Config.General.Language, ',').substr(0, 2));
+	std::string sFilename = FormatString(C4CFN_ScenarioDesc,Lang.c_str());
 
 	// Save to file
 	return !!hToGroup.Add(sFilename.c_str(),sBuffer,false,true);
@@ -308,14 +307,13 @@ void C4GameSave::WriteDescDefinitions(std::string &sBuf)
 	// Definition specs
 	if (!Game.DefinitionFilenames.empty())
 	{
-		std::string szDef;
 		// Desc
 		sBuf.append(LoadResStr("IDS_DESC_DEFSPECS"));
 		// Get definition modules
-		for (int cnt=0; SGetModule(Game.DefinitionFilenames.c_str(),cnt,szDef); cnt++)
+		for (int cnt=0; std::optional<std::string> Def = GetModule(Game.DefinitionFilenames,cnt); cnt++)
 		{
 			// Get exe relative path
-			std::string sDefFilename = Config.AtRelativePath(szDef.c_str());
+			std::string sDefFilename = Config.AtRelativePath(Def->c_str());
 			// Append comma
 			if (cnt>0) sBuf += ", ";
 			// Apend to desc

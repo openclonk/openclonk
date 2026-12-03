@@ -26,7 +26,7 @@ class C4UpdatePackageCore
 {
 public:
 	int32_t RequireVersion[4] = { 0, 0, 0, 0 };
-	char Name[C4MaxName + 1] = { 0 };
+	std::string Name;
 	std::string DestPath;
 	int32_t GrpUpdate = 0;
 	int32_t UpGrpCnt = 0; // number of file versions that can be updated by this package

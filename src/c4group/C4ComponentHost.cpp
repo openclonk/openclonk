@@ -33,11 +33,10 @@ bool C4ComponentHost::Load(C4Group &hGroup,
 	for (int iFilename = 0; std::optional<std::string> strEntry = C4Group_GetSegment(Filename.c_str(), iFilename, '|'); iFilename++)
 	{
 		// Try to insert all language codes provided into the filename
-		char strCode[3] = "";
-		for (int iLang = 0; SCopySegment(szLanguage ? szLanguage : "", iLang, strCode, ',', 2); iLang++)
+		for (int iLang = 0; std::optional<std::string_view> Code = GetSection(szLanguage ? szLanguage : "", iLang, ','); iLang++)
 		{
 			// Insert language code
-			std::string strEntryWithLanguage = FormatString(strEntry->c_str(), strCode);
+			std::string strEntryWithLanguage = FormatString(strEntry->c_str(), std::string(Code->substr(0, 2)).c_str());
 			if (std::optional<std::string> loaded = hGroup.LoadEntryString(strEntryWithLanguage))
 			{
 				Data = std::move(*loaded);
@@ -46,7 +45,7 @@ bool C4ComponentHost::Load(C4Group &hGroup,
 				return true;
 			}
 			// Couldn't insert language code anyway - no point in trying other languages
-			if (!SSearch(strEntry->c_str(), "%s")) break;
+			if (strEntry->find("%s") == std::string::npos) break;
 		}
 	}
 	// Truncate any additional segments from stored filename
@@ -69,11 +68,10 @@ bool C4ComponentHost::Load(C4GroupSet &hGroupSet,
 	for (int iFilename = 0; std::optional<std::string> strEntry = C4Group_GetSegment(Filename.c_str(), iFilename, '|'); iFilename++)
 	{
 		// Try to insert all language codes provided into the filename
-		char strCode[3] = "";
-		for (int iLang = 0; SCopySegment(szLanguage ? szLanguage : "", iLang, strCode, ',', 2); iLang++)
+		for (int iLang = 0; std::optional<std::string_view> Code = GetSection(szLanguage ? szLanguage : "", iLang, ','); iLang++)
 		{
 			// Insert language code
-			std::string strEntryWithLanguage = FormatString(strEntry->c_str(), strCode);
+			std::string strEntryWithLanguage = FormatString(strEntry->c_str(), std::string(Code->substr(0, 2)).c_str());
 			if (std::optional<std::string> loaded = hGroupSet.LoadEntryString(strEntryWithLanguage))
 			{
 				Data = std::move(*loaded);
@@ -83,7 +81,7 @@ bool C4ComponentHost::Load(C4GroupSet &hGroupSet,
 				return true;
 			}
 			// Couldn't insert language code anyway - no point in trying other languages
-			if (!SSearch(strEntry->c_str(), "%s")) break;
+			if (strEntry->find("%s") == std::string::npos) break;
 		}
 	}
 	// Truncate any additional segments from stored filename
@@ -123,21 +121,21 @@ void C4ComponentHost::CopyFilePathFromGroup(const C4Group &hGroup)
 
 std::optional<std::string> C4ComponentHost::GetLanguageString(const char *szLanguage) const
 {
-	const char *cptr;
 	// No good parameters
 	if (!szLanguage || Data.empty()) return std::nullopt;
 	// Search for two-letter language identifier in text body, i.e. "DE:"
-	char langindex[4] = "";
-	for (int clseg=0; SCopySegment(szLanguage ? szLanguage : "", clseg, langindex, ',', 2); clseg++)
+	for (int clseg=0; std::optional<std::string_view> Code = GetSection(szLanguage, clseg, ','); clseg++)
 	{
-		SAppend(":",langindex,sizeof(langindex)-1);
-		if ((cptr = SSearch(Data.c_str(),langindex)))
+		std::string LangIndex = std::string(Code->substr(0, 2)) + ":";
+		size_t iStartPos = Data.find(LangIndex);
+		if (iStartPos != std::string::npos)
 		{
 			// Return the according string
-			int iEndPos = SCharPos('\r', cptr);
-			if (iEndPos<0) iEndPos = SCharPos('\n', cptr);
-			if (iEndPos<0) iEndPos = strlen(cptr);
-			return std::string(cptr, iEndPos);
+			iStartPos += LangIndex.size();
+			size_t iEndPos = Data.find('\r', iStartPos);
+			if (iEndPos == std::string::npos) iEndPos = Data.find('\n', iStartPos);
+			if (iEndPos == std::string::npos) iEndPos = Data.size();
+			return Data.substr(iStartPos, iEndPos - iStartPos);
 		}
 	}
 	// Language string not found

@@ -131,7 +131,7 @@ void C4ConsoleQtLocalizeOverviewDlg::Refresh()
 	C4LanguageInfo *lang_info;
 	while (lang_info = ::Languages.GetInfo(lang_index++))
 	{
-		AddLanguageColumn(lang_info->Code, lang_info->Name);
+		AddLanguageColumn(lang_info->Code.c_str(), lang_info->Name.c_str());
 	}
 
 	// Add them to the table
