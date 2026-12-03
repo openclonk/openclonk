@@ -365,10 +365,10 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 		for (NewFile = Songs; NewFile; NewFile = NewFile->pNext)
 		{
 			std::string songname(szSongname); DefaultExtension(&songname, "mid");
-			if (SEqual(GetFilename(NewFile->FileName.c_str()), songname.c_str()))
+			if (songname == GetFilename(NewFile->FileName.c_str()))
 				break;
 			songname = szSongname; DefaultExtension(&songname, "ogg");
-			if (SEqual(GetFilename(NewFile->FileName.c_str()), songname.c_str()))
+			if (songname == GetFilename(NewFile->FileName.c_str()))
 				break;
 		}
 	}
@@ -635,10 +635,9 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 	if (szPlayList && *szPlayList)
 	{
 		// match
-		std::string szFileName;
-		for (int cnt = 0; SGetModule(szPlayList, cnt, szFileName); cnt++)
+		for (size_t cnt = 0; std::optional<std::string> szFileName = GetModule(szPlayList, cnt); cnt++)
 			for (pFile = Songs; pFile; pFile = pFile->pNext) if (pFile->NoPlay)
-				if (WildcardMatch(szFileName.c_str(), GetFilename(pFile->FileName.c_str())) || pFile->HasCategory(szFileName.c_str()))
+				if (WildcardMatch(szFileName->c_str(), GetFilename(pFile->FileName.c_str())) || pFile->HasCategory(szFileName->c_str()))
 				{
 					ASongCount++;
 					pFile->NoPlay = false;

@@ -92,10 +92,7 @@ bool C4ObjectInfo::Save(C4Group &hGroup, bool fStoreTiny, C4DefList *pDefs)
 {
 	// Set group file name; rename if necessary
 	std::string szTempGroup = Name;
-	// MakeFilenameFromTitle may replace an empty title by "unnamed": reserve room for that
-	szTempGroup.append(8, '\0');
-	MakeFilenameFromTitle(szTempGroup.data());
-	szTempGroup.resize(SLen(szTempGroup.c_str()));
+	MakeFilenameFromTitle(&szTempGroup);
 	szTempGroup += ".oci"; // TODO: File extension again, this time with a dot
 	if (!SEqualNoCase(Filename.c_str(), szTempGroup.c_str()))
 	{

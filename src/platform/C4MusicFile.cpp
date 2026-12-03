@@ -153,22 +153,21 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	
 	// Get categories from ogg comment header
 	vorbis_comment *comment = ov_comment(&ogg_file, -1);
-	const char *comment_id = "COMMENT=";
-	int comment_id_len = strlen(comment_id);
+	const std::string_view comment_id = "COMMENT=";
 	for (int i = 0; i < comment->comments; ++i)
 	{
-		if (comment->comment_lengths[i] > comment_id_len)
+		if (comment->comment_lengths[i] > static_cast<int>(comment_id.size()))
 		{
-			if (SEqual2NoCase(comment->user_comments[i], comment_id, comment_id_len))
+			if (StartsWithNoCase(comment->user_comments[i], comment_id))
 			{
 				// Add all categories delimeted by ';'
-				const char *categories_string = comment->user_comments[i] + comment_id_len;
+				std::string_view categories_string = comment->user_comments[i] + comment_id.size();
 				for (;;)
 				{
-					int delimeter = SCharPos(';', categories_string);
-					categories.emplace_back(categories_string, delimeter >= 0 ? delimeter : SLen(categories_string));
-					if (delimeter < 0) break;
-					categories_string += delimeter+1;
+					size_t delimeter = categories_string.find(';');
+					categories.emplace_back(categories_string.substr(0, delimeter));
+					if (delimeter == std::string_view::npos) break;
+					categories_string.remove_prefix(delimeter+1);
 				}
 			}
 		}

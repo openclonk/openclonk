@@ -191,15 +191,15 @@ bool StoreWindowPosition(HWND hwnd,
                          bool fStoreSize)
 {
 	RECT winpos;
-	char regstr[100];
+	std::string regstr;
 	if (IsZoomed(hwnd))
 		return SetRegistryString(szSubKey,szWindowName,"Maximized");
 	if (IsIconic(hwnd))
 		return SetRegistryString(szSubKey,szWindowName,"Minimized");
 	if (!GetWindowRect(hwnd,&winpos)) return false;
-	if (fStoreSize) sprintf(regstr,"%ld,%ld,%ld,%ld",winpos.left,winpos.top,winpos.right-winpos.left,winpos.bottom-winpos.top);
-	else sprintf(regstr,"%ld,%ld",winpos.left,winpos.top);
-	return SetRegistryString(szSubKey,szWindowName,regstr);
+	if (fStoreSize) regstr = FormatString("%ld,%ld,%ld,%ld",winpos.left,winpos.top,winpos.right-winpos.left,winpos.bottom-winpos.top);
+	else regstr = FormatString("%ld,%ld",winpos.left,winpos.top);
+	return SetRegistryString(szSubKey,szWindowName,regstr.c_str());
 }
 
 bool RestoreWindowPosition(HWND hwnd,
@@ -207,8 +207,7 @@ bool RestoreWindowPosition(HWND hwnd,
                            const char *szSubKey,
                            bool fHidden)
 {
-	char buffer2[5];
-	int x,y,wdt,hgt;
+	int x=0,y=0,wdt,hgt;
 	bool fSetSize=true;
 	std::optional<std::string> regstr = GetRegistryString(szSubKey,szWindowName);
 	// No position stored: cannot restore
@@ -218,10 +217,18 @@ bool RestoreWindowPosition(HWND hwnd,
 		return !!ShowWindow(hwnd,SW_MAXIMIZE | SW_NORMAL);
 	if (*regstr == "Minimized")
 		return !!ShowWindow(hwnd,SW_MINIMIZE | SW_NORMAL);
-	SCopySegment(regstr->c_str(),0,buffer2,',',4); sscanf(buffer2,"%i",&x);
-	SCopySegment(regstr->c_str(),1,buffer2,',',4); sscanf(buffer2,"%i",&y);
-	if (SCopySegment(regstr->c_str(),2,buffer2,',',4)) sscanf(buffer2,"%i",&wdt); else fSetSize=false;
-	if (SCopySegment(regstr->c_str(),3,buffer2,',',4)) sscanf(buffer2,"%i",&hgt); else fSetSize=false;
+	// Reads the idx-th comma-separated number; returns false if there is no such section
+	auto read_number = [&regstr](size_t idx, int *value)
+	{
+		std::optional<std::string_view> section = GetSection(*regstr, idx, ',');
+		if (!section) return false;
+		sscanf(std::string(*section).c_str(), "%i", value);
+		return true;
+	};
+	read_number(0, &x);
+	read_number(1, &y);
+	if (!read_number(2, &wdt)) fSetSize=false;
+	if (!read_number(3, &hgt)) fSetSize=false;
 	if (!fSetSize)
 	{
 		RECT winpos; if (!GetWindowRect(hwnd,&winpos)) return false;
@@ -586,7 +593,9 @@ void StdCompilerConfigRead::String(char *szString, size_t iMaxLength, RawCompile
 {
 	std::string s;
 	String(s, eType);
-	SCopy(s.c_str(), szString, iMaxLength);
+	size_t length = std::min(std::strlen(s.c_str()), iMaxLength);
+	std::memcpy(szString, s.c_str(), length);
+	szString[length] = '\0';
 }
 
 void StdCompilerConfigRead::String(char **pszString, RawCompileType eType)

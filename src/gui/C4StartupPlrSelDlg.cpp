@@ -377,10 +377,7 @@ bool C4StartupPlrSelDlg::CrewListItem::SetName(const char *szNewName)
 	if (SEqual(szNewName, Core.Name)) return true;
 	// generate filename from new name
 	std::string fn = szNewName;
-	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
-	fn.append(8, '\0');
-	MakeFilenameFromTitle(fn.data());
-	fn.resize(SLen(fn.c_str()));
+	MakeFilenameFromTitle(&fn);
 	if (fn.empty()) return false;
 	fn += ".oci";
 	// check if a rename is due

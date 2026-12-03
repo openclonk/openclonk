@@ -582,10 +582,7 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 	if (szNewName == sName) return true;
 	std::string fn = szNewName;
 	// generate new file name
-	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
-	fn.append(8, '\0');
-	MakeFilenameFromTitle(fn.data());
-	fn.resize(SLen(fn.c_str()));
+	MakeFilenameFromTitle(&fn);
 	if (fn.empty()) return false;
 	const char *szExt = GetDefaultExtension();
 	if (szExt) { fn += "."; fn += szExt; }

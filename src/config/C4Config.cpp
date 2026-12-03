@@ -469,8 +469,7 @@ void C4ConfigGeneral::DeterminePaths()
 	if (GetModuleFileNameW(nullptr, apath, CFG_MaxString))
 	{
 		ExePath = WStrToString(apath);
-		TruncatePath(&ExePath[0]);
-		ExePath.resize(std::strlen(ExePath.c_str()));
+		TruncatePath(&ExePath);
 		AppendBackslash(ExePath);
 	}
 

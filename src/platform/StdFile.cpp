@@ -97,7 +97,7 @@ int GetTrailingNumber(const char *strString)
 	// Default
 	int iNumber = 0;
 	// Start from end
-	const char *cpPos = strString + SLen(strString);
+	const char *cpPos = strString + std::strlen(strString);
 	// Walk back while number
 	while ((cpPos > strString) && Inside(*(cpPos - 1), '0', '9')) cpPos--;
 	// Scan number
@@ -189,7 +189,7 @@ static bool GetParentPath(const char *szFilename, std::string &path)
 	// Prepare filename
 	path = szFilename;
 	// Extend relative single filenames
-	if (!SCharCount(DirectorySeparator,szFilename))
+	if (!std::strchr(szFilename, DirectorySeparator))
 	{
 #ifdef _WIN32
 		if (char *full = _fullpath(nullptr, szFilename, 0))
@@ -202,9 +202,7 @@ static bool GetParentPath(const char *szFilename, std::string &path)
 #endif
 	}
 	// Truncate path
-	bool result = TruncatePath(&path[0]);
-	path.resize(std::strlen(path.c_str()));
-	return result;
+	return TruncatePath(&path);
 }
 
 // Copy (extended) parent path (without backslash) to target buffer.
@@ -226,7 +224,8 @@ const char *GetRelativePathS(const char *strPath, const char *strRelativeTo)
 #endif
 	{
 		// return relative section
-		return strPath + SLen(strRelativeTo) + ((strPath[SLen(strRelativeTo)] == DirectorySeparator) ? +1 : 0);
+		size_t len = std::strlen(strRelativeTo);
+		return strPath + len + ((strPath[len] == DirectorySeparator) ? +1 : 0);
 	}
 	// Not relative: return full path
 	return strPath;
@@ -245,36 +244,16 @@ bool IsGlobalPath(const char *szPath)
 
 // Truncate string before last backslash.
 
-bool TruncatePath(char *szPath)
+bool TruncatePath(std::string *path)
 {
-	if (!szPath) return false;
-	int iBSPos;
-	iBSPos=SCharLastPos(DirectorySeparator,szPath);
+	size_t pos = path->rfind(DirectorySeparator);
 #ifndef _WIN32
-	int iBSPos2;
-	iBSPos2=SCharLastPos('\\',szPath);
-	if (iBSPos2 > iBSPos) fprintf(stderr, "Warning: TruncatePath with a \\ (%s)\n", szPath);
+	size_t pos2 = path->rfind('\\');
+	if (pos2 != std::string::npos && (pos == std::string::npos || pos2 > pos)) fprintf(stderr, "Warning: TruncatePath with a \\ (%s)\n", path->c_str());
 #endif
-	if (iBSPos<0) return false;
-	szPath[iBSPos]=0;
+	if (pos == std::string::npos) return false;
+	path->resize(pos);
 	return true;
-}
-
-// Append terminating backslash if not present.
-
-void AppendBackslash(char *szFilename)
-{
-	int i=SLen(szFilename);
-	if (i>0) if (szFilename[i-1]==DirectorySeparator) return;
-	SAppendChar(DirectorySeparator,szFilename);
-}
-
-// Remove terminating backslash if present.
-
-void TruncateBackslash(char *szFilename)
-{
-	int i=SLen(szFilename);
-	if (i>0) if (szFilename[i-1]==DirectorySeparator) szFilename[i-1]=0;
 }
 
 // Append extension if no extension.
@@ -344,7 +323,7 @@ bool IsWildcardString(const char *szString)
 	// safety
 	if (!szString) return false;
 	// known wildcard characters: *?[
-	return (SCharCount('?', szString)>0) || (SCharCount('*', szString)>0) || (SCharCount('[', szString)>0);
+	return std::strpbrk(szString, "?*[") != nullptr;
 }
 
 // Parses a character class, skips over it and returns whether it matches the given character.
@@ -402,29 +381,26 @@ bool WildcardMatch(const char *szWildcard, const char *szString)
 }
 
 // create a valid file name from some title
-void MakeFilenameFromTitle(char *szTitle)
+void MakeFilenameFromTitle(std::string *title)
 {
 	// copy all chars but those to be stripped
-	char *szFilename=szTitle, *szTitle2=szTitle;
-	while (*szTitle2)
+	std::string filename;
+	for (char c : *title)
 	{
 		bool fStrip;
-		if (IsWhiteSpace(*szTitle2))
-			fStrip = (szFilename==szTitle);
-		else if (static_cast<unsigned int>(*szTitle2) > 127)
+		if (IsWhiteSpace(c))
+			fStrip = filename.empty();
+		else if (static_cast<unsigned char>(c) > 127)
 			fStrip = true;
 		else
-			fStrip = (SCharPos(*szTitle2, R"(!"'%&/=?+*#:;<>\.)") >= 0);
-		if (!fStrip) *szFilename++ = *szTitle2;
-		++szTitle2;
+			fStrip = std::string_view(R"(!"'%&/=?+*#:;<>\.)").find(c) != std::string_view::npos;
+		if (!fStrip) filename += c;
 	}
 	// truncate spaces from end
-	while (IsWhiteSpace(*--szFilename)) if (szFilename==szTitle) { --szFilename; break; }
-	// terminate
-	*++szFilename=0;
+	while (!filename.empty() && IsWhiteSpace(filename.back())) filename.pop_back();
 	// no name? (only invalid chars)
-	if (!*szTitle) SCopy("unnamed", szTitle, 50);
-	// done
+	if (filename.empty()) filename = "unnamed";
+	*title = std::move(filename);
 }
 
 /* Files */
@@ -668,7 +644,7 @@ bool DirectoryExists(const char *szFilename)
 	std::string bufFilename;
 	if (szFilename && szFilename[0])
 	{
-		unsigned int len = SLen(szFilename);
+		unsigned int len = std::strlen(szFilename);
 		if (len > 1 && ((szFilename[len - 1] == '\\') || (szFilename[len - 1] == '/')))
 		{
 			bufFilename.assign(szFilename, len - 1);
@@ -760,8 +736,8 @@ bool EraseDirectory(const char *szDirName)
 	{
 		// Will work only if szDirName is full path and correct case!
 		std::string cwd(GetWorkingDirectory());
-		int lbacks = SCharLastPos(DirectorySeparator,cwd.c_str());
-		if (lbacks > -1)
+		size_t lbacks = cwd.rfind(DirectorySeparator);
+		if (lbacks != std::string::npos)
 		{
 			cwd.resize(lbacks); SetWorkingDirectory(cwd.c_str());
 		}
@@ -831,9 +807,9 @@ bool ItemIdentical(const char *szFilename1, const char *szFilename2)
 {
 	std::string szFullFile1 = RealPath(szFilename1), szFullFile2 = RealPath(szFilename2);
 #ifdef _WIN32
-	if (SEqualNoCase(szFullFile1.c_str(),szFullFile2.c_str())) return true;
+	if (EqualsNoCase(szFullFile1, szFullFile2)) return true;
 #else
-	if (SEqual(szFullFile1.c_str(),szFullFile2.c_str())) return true;
+	if (szFullFile1 == szFullFile2) return true;
 #endif
 	return false;
 }
@@ -1020,7 +996,7 @@ int ForEachFile(const char *szDirName, bool (*fnCallback)(const char *))
 	if (!szDirName || !fnCallback)
 		return 0;
 	std::string szFilename(szDirName);
-	bool fHasWildcard = (SCharPos('*', szDirName)>=0);
+	bool fHasWildcard = (std::strchr(szDirName, '*') != nullptr);
 	if (!fHasWildcard) // parameter without wildcard: Append "/*.*" or "\*.*"
 		szFilename = PathWithBackslash(szDirName);
 	int iFileCount = 0;
