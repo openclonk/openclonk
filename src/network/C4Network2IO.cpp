@@ -831,14 +831,15 @@ bool C4Network2IO::doAutoAccept(const C4ClientCore &CCore, const C4Network2IOCon
 
 bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnection *pConn, bool fThread)
 {
-	// security: add connection reference
 	if (!pConn) return false;
-	pConn->AddRef();
-	
+
 	// accept only PID_Conn and PID_Ping on non-accepted connections
 	if(!pConn->isHalfAccepted())
 		if(rPacket.getStatus() != PID_Conn && rPacket.getStatus() != PID_Ping && rPacket.getStatus() != PID_ConnRe)
 			return false;
+
+	// security: add connection reference
+	pConn->AddRef();
 
 	// unpack packet (yet another no-idea-why-it's-needed-cast)
 	C4IDPacket Pkt; C4PacketBase &PktB = Pkt;
@@ -852,6 +853,7 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 #ifndef _DEBUG
 		pConn->Close();
 #endif
+		pConn->DelRef();
 		return false;
 	}
 
