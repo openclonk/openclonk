@@ -212,14 +212,13 @@ int32_t C4TextureMap::LoadMap(C4Group &hGroup, const char *szEntryName, bool *pO
 {
 	static std::regex line_terminator("\r?\n", static_cast<std::regex::flag_type>(std::regex_constants::optimize | std::regex_constants::ECMAScript));
 
-	char *bpMap;
-	size_t map_size;
+	StdStrBuf Map;
 	int32_t iTextures = 0;
 	// Load text file into memory
-	if (!hGroup.LoadEntry(szEntryName,&bpMap,&map_size,1)) return 0;
+	if (!hGroup.LoadEntryString(szEntryName,&Map, true)) return 0;
 
-	char *begin = bpMap;
-	char *end = begin + map_size;
+	const char *begin = Map.getData();
+	const char *end = begin + Map.getLength();
 
 	size_t line = 1; // Counter for error messages
 	for (auto it = std::cregex_token_iterator(begin, end, line_terminator, -1); it != std::cregex_token_iterator(); ++it, ++line)
@@ -283,8 +282,7 @@ int32_t C4TextureMap::LoadMap(C4Group &hGroup, const char *szEntryName, bool *pO
 		}
 	}
 
-	// Delete buffer, return entry count
-	delete [] bpMap;
+	// Return entry count
 	fEntriesAdded=false;
 	return iTextures;
 }

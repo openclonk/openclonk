@@ -2235,15 +2235,15 @@ bool C4Game::SaveGameTitle(C4Group &group)
 	// Game not running
 	if (!FrameCounter)
 	{
-		char* bytes;
+		StdBuf bytes;
 		size_t size;
 		StdStrBuf real_filename;
 
 		if (ScenarioFile.FindEntry(FormatString("%s.*",C4CFN_ScenarioTitle).getData(), &real_filename, &size))
 		{
-			if (ScenarioFile.LoadEntry(real_filename.getData(), &bytes, &size))
+			if (ScenarioFile.LoadEntry(real_filename.getData(), &bytes))
 			{
-				group.Add(real_filename.getData(), bytes, size, false, true);
+				group.Add(real_filename.getData(), bytes, false, true);
 			}
 		}
 	}

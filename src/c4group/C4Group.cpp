@@ -510,7 +510,7 @@ bool C4Group_ExplodeDirectory(const char *filename)
 	return true;
 }
 
-bool C4Group_ReadFile(const char *filename, char **data, size_t *size)
+bool C4Group_ReadFile(const char *filename, StdBuf *data)
 {
 	// security
 	if (!filename || !data)
@@ -535,20 +535,15 @@ bool C4Group_ReadFile(const char *filename, char **data, size_t *size)
 		return false;
 	}
 	// create buffer
-	*data = new char [filesize];
+	data->New(filesize);
 	// read it
-	if (!parent_group.Read(*data, filesize))
+	if (!parent_group.Read(data->getMData(), filesize))
 	{
-		delete [] *data;
-		*data = nullptr;
+		data->Clear();
 		return false;
 	}
 	// ok
 	parent_group.Close();
-	if (size)
-	{
-		*size = filesize;
-	}
 	return true;
 }
 
@@ -2287,48 +2282,44 @@ bool C4Group::Add(const char *entry_name, void *buffer, int size, bool add_as_ch
 
 bool C4Group::Add(const char *entry_name, StdBuf &buffer, bool add_as_child, bool hold_buffer, bool is_executable)
 {
-	if (!AddEntry(C4GroupEntry::C4GRES_InMemory,
-	              add_as_child,
-	              entry_name,
-	              buffer.getSize(),
-	              entry_name,
-	              (BYTE*) buffer.getMData(),
-	              false,
-	              hold_buffer,
-	              is_executable,
-	              true))
-	{
-		return false;
-	}
+	bool success = AddEntry(C4GroupEntry::C4GRES_InMemory,
+	                        add_as_child,
+	                        entry_name,
+	                        buffer.getSize(),
+	                        entry_name,
+	                        (BYTE*) buffer.getMData(),
+	                        false,
+	                        hold_buffer,
+	                        is_executable,
+	                        true);
 	// Pointer is now owned and released by C4Group!
+	// (AddEntry also releases a held buffer when it fails)
 	if (hold_buffer)
 	{
 		buffer.GrabPointer();
 	}
-	return true;
+	return success;
 }
 
 bool C4Group::Add(const char *entry_name, StdStrBuf &buffer, bool add_as_child, bool hold_buffer, bool is_executable)
 {
-	if (!AddEntry(C4GroupEntry::C4GRES_InMemory,
-	              add_as_child,
-	              entry_name,
-	              buffer.getLength(),
-	              entry_name,
-	              (BYTE*) buffer.getMData(),
-	              false,
-	              hold_buffer,
-	              is_executable,
-	              true))
-	{
-		return false;
-	}
+	bool success = AddEntry(C4GroupEntry::C4GRES_InMemory,
+	                        add_as_child,
+	                        entry_name,
+	                        buffer.getLength(),
+	                        entry_name,
+	                        (BYTE*) buffer.getMData(),
+	                        false,
+	                        hold_buffer,
+	                        is_executable,
+	                        true);
 	// Pointer is now owned and released by C4Group!
+	// (AddEntry also releases a held buffer when it fails)
 	if (hold_buffer)
 	{
 		buffer.GrabPointer();
 	}
-	return true;
+	return success;
 }
 
 
@@ -2398,41 +2389,6 @@ unsigned int C4Group::EntryCRC32(const char *wildcard)
 
 bool C4Group::IsOpen() const { return p->SourceType != P::ST_None; }
 
-bool C4Group::LoadEntry(const char *entry_name, char **buffer, size_t *size_info, int zeros_to_append)
-{
-	size_t size;
-
-	// Access entry, allocate buffer, read data
-	(*buffer) = nullptr;
-	if (size_info)
-	{
-		*size_info = 0;
-	}
-	if (!AccessEntry(entry_name, &size))
-	{
-		return Error("LoadEntry: Not found");
-	}
-	*buffer = new char[size + zeros_to_append];
-	if (!Read(*buffer, size))
-	{
-		delete [] (*buffer);
-		*buffer = nullptr;
-		return Error("LoadEntry: Reading error");
-	}
-
-	if (size_info)
-	{
-		*size_info = size;
-	}
-
-	if (zeros_to_append)
-	{
-		ZeroMem( (*buffer)+size, zeros_to_append );
-	}
-
-	return true;
-}
-
 bool C4Group::LoadEntry(const char *entry_name, StdBuf * buffer)
 {
 	size_t size;
@@ -2453,7 +2409,7 @@ bool C4Group::LoadEntry(const char *entry_name, StdBuf * buffer)
 	return true;
 }
 
-bool C4Group::LoadEntryString(const char *entry_name, StdStrBuf *buffer)
+bool C4Group::LoadEntryString(const char *entry_name, StdStrBuf *buffer, bool allow_empty)
 {
 	size_t size;
 	// Access entry, allocate buffer, read data
@@ -2464,9 +2420,10 @@ bool C4Group::LoadEntryString(const char *entry_name, StdStrBuf *buffer)
 	// Allocate memory
 	buffer->SetLength(size);
 	// other parts crash when they get a zero length buffer, so fail here
+	// unless the caller can handle an empty string
 	if (!size)
 	{
-		return false;
+		return allow_empty;
 	}
 	// Load data
 	if (!Read(buffer->getMData(), size))

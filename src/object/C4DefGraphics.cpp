@@ -156,22 +156,20 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 
 bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSkeletonLoader& loader)
 {
-	char* buf = nullptr;
-	size_t size;
+	StdStrBuf buf;
 
 	try
 	{
-		if(!hGroup.LoadEntry(szFileName, &buf, &size, 1)) return false;
+		if(!hGroup.LoadEntryString(szFileName, &buf, true)) return false;
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			Mesh = StdMeshLoader::LoadMeshXml(buf, size, ::MeshMaterialManager, loader, hGroup.GetName());
+			Mesh = StdMeshLoader::LoadMeshXml(buf.getData(), buf.getLength(), ::MeshMaterialManager, loader, hGroup.GetName());
 		}
 		else
 		{
-			Mesh = StdMeshLoader::LoadMeshBinary(buf, size, ::MeshMaterialManager, loader, hGroup.GetName());
+			Mesh = StdMeshLoader::LoadMeshBinary(buf.getData(), buf.getLength(), ::MeshMaterialManager, loader, hGroup.GetName());
 		}
-		delete[] buf;
 
 		Mesh->SetLabel(pDef->id.ToString());
 
@@ -181,7 +179,6 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 	catch (const std::runtime_error& ex)
 	{
 		DebugLogF("Failed to load mesh in definition %s: %s", hGroup.GetName(), ex.what());
-		delete[] buf;
 		return false;
 	}
 
@@ -191,12 +188,11 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 
 bool C4DefGraphics::LoadSkeleton(C4Group &hGroup, const char* szFileName, StdMeshSkeletonLoader& loader)
 {
-	char* buf = nullptr;
-	size_t size;
+	StdStrBuf buf;
 
 	try
 	{
-		if (!hGroup.LoadEntry(szFileName, &buf, &size, 1)) return false;
+		if (!hGroup.LoadEntryString(szFileName, &buf, true)) return false;
 
 		// delete skeleton from the map for reloading, or else if you delete or rename
 		// a skeleton file in the folder the old skeleton will still exist in the map
@@ -204,19 +200,16 @@ bool C4DefGraphics::LoadSkeleton(C4Group &hGroup, const char* szFileName, StdMes
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			loader.LoadSkeletonXml(hGroup.GetName(), szFileName, buf, size);
+			loader.LoadSkeletonXml(hGroup.GetName(), szFileName, buf.getData(), buf.getLength());
 		}
 		else
 		{
-			loader.LoadSkeletonBinary(hGroup.GetName(), szFileName, buf, size);
+			loader.LoadSkeletonBinary(hGroup.GetName(), szFileName, buf.getData(), buf.getLength());
 		}
-
-		delete[] buf;
 	}
 	catch (const std::runtime_error& ex)
 	{
 		DebugLogF("Failed to load skeleton in definition %s: %s", hGroup.GetName(), ex.what());
-		delete[] buf;
 		return false;
 	}
 

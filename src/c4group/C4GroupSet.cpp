@@ -212,16 +212,6 @@ C4Group *C4GroupSet::FindSuitableFile(const char *szName, const char * const ext
 	return pGrp;
 }
 
-bool C4GroupSet::LoadEntry(const char *szEntryName, char **lpbpBuf, size_t *ipSize, int32_t iAppendZeros)
-{
-	// Load the entry from the first group that has it
-	C4Group *pGroup;
-	if ((pGroup = FindEntry(szEntryName)))
-		return pGroup->LoadEntry(szEntryName, lpbpBuf, ipSize, iAppendZeros);
-	// Didn't find it
-	return false;
-}
-
 bool C4GroupSet::LoadEntryString(const char *szEntryName, StdStrBuf * rBuf)
 {
 	// Load the entry from the first group that has it

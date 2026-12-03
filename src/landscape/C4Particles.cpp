@@ -91,15 +91,14 @@ bool C4ParticleDef::Load(C4Group &group)
 	// store file
 	Filename.Copy(group.GetFullName());
 	// load
-	char *particle_source;
-	if (group.LoadEntry(C4CFN_ParticleCore,&particle_source,nullptr,1))
+	StdStrBuf particle_source;
+	if (group.LoadEntryString(C4CFN_ParticleCore,&particle_source, true))
 	{
-		if (!Compile(particle_source, Filename.getData()))
+		if (!Compile(particle_source.getMData(), Filename.getData()))
 		{
 			DebugLogF("invalid particle def at '%s'", group.GetFullName().getData());
-			delete [] particle_source; return false;
+			return false;
 		}
-		delete [] particle_source;
 		// load graphics
 		if (!Gfx.Load(group, C4CFN_DefGraphics, C4FCT_Full, C4FCT_Full, false, C4SF_MipMap))
 		{

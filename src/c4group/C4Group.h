@@ -74,7 +74,7 @@ bool C4Group_PackDirectoryTo(const char *filename, const char *to_filename);
 bool C4Group_PackDirectory(const char *filename);
 bool C4Group_UnpackDirectory(const char *filename);
 bool C4Group_ExplodeDirectory(const char *filename);
-bool C4Group_ReadFile(const char *filename, char **data, size_t *size);
+bool C4Group_ReadFile(const char *filename, StdBuf *data);
 // Get a segment of a separated list like SCopySegment, but without length limit.
 // Empty segments are returned as empty (non-null) strings.
 bool C4Group_GetSegment(const char *list, int index, StdStrBuf *segment, char separator);
@@ -179,13 +179,9 @@ public:
 	                     size_t *size = nullptr,
 						 char *filename = nullptr,
 	                     bool start_at_filename = false);
-	bool LoadEntry(const char *entry_name,
-			       char **buffer,
-	               size_t *size_info = nullptr,
-				   int zeros_to_append = 0);
 	bool LoadEntry(const char *entry_name, StdBuf * buffer);
 	bool LoadEntry(const StdStrBuf & name, StdBuf * buffer) { return LoadEntry(name.getData(), buffer); }
-	bool LoadEntryString(const char *entry_name, StdStrBuf * buffer);
+	bool LoadEntryString(const char *entry_name, StdStrBuf * buffer, bool allow_empty = false);
 	bool LoadEntryString(const StdStrBuf & name, StdStrBuf * buffer) { return LoadEntryString(name.getData(), buffer); }
 	bool FindEntry(const char *wildcard,
 	               StdStrBuf *filename = nullptr,

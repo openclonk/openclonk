@@ -61,14 +61,11 @@ namespace C4SoundLoaders
 			BYTE* data{nullptr};
 			size_t data_length{0};
 			size_t data_pos{0};
-			bool is_data_owned{false}; // if true, dtor will delete data
+			StdBuf owned_data; // holds data if it is owned
 			CompressedData(BYTE* data, size_t data_length): data(data), data_length(data_length) {}
 			CompressedData() = default;
-			void SetOwnedData(BYTE* data, size_t data_length)
-			{ clear(); this->data=data; this->data_length=data_length; this->data_pos=0; is_data_owned=true; }
-
-			~CompressedData() { clear(); }
-			void clear()  { if (is_data_owned) delete [] data; data=nullptr; }
+			void SetOwnedData(StdBuf &&owned_data)
+			{ this->owned_data=std::move(owned_data); data=static_cast<BYTE*>(this->owned_data.getMData()); data_length=this->owned_data.getSize(); data_pos=0; }
 		};
 		// load from compressed data held in memory buffer
 		static size_t mem_read_func(void* ptr, size_t byte_size, size_t size_to_read, void* datasource);

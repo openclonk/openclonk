@@ -110,11 +110,10 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	void *data_source;
 	if (!is_loading_from_file)
 	{
-		char *file_contents;
-		size_t file_size;
-		if (!C4Group_ReadFile(FileName.getData(), &file_contents, &file_size))
+		StdBuf file_contents;
+		if (!C4Group_ReadFile(FileName.getData(), &file_contents))
 			return false;
-		data.SetOwnedData((BYTE *)file_contents, file_size);
+		data.SetOwnedData(std::move(file_contents));
 		// C4Group preloaded ogg reader
 		callbacks.read_func = &::C4SoundLoaders::VorbisLoader::mem_read_func;
 		callbacks.seek_func = &::C4SoundLoaders::VorbisLoader::mem_seek_func;

@@ -31,10 +31,10 @@ C4Config *GetCfg();
 bool C4Group_CopyEntry(C4Group *pFrom, C4Group *pTo, const char *strItemName)
 {
 	// read entry
-	char *pData; size_t iSize;
-	if (!pFrom->LoadEntry(strItemName, &pData, &iSize))
+	StdBuf Data;
+	if (!pFrom->LoadEntry(strItemName, &Data))
 		return false;
-	if (!pTo->Add(strItemName, pData, iSize, false, true))
+	if (!pTo->Add(strItemName, Data, false, true))
 		return false;
 	return true;
 }
@@ -526,9 +526,9 @@ bool C4UpdatePackage::DoUpdate(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 
 bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 {
-	char *pData;
+	StdStrBuf Data;
 	// sort entries
-	if (pUpdateData->LoadEntry(C4CFN_UpdateEntries, &pData, nullptr, 1))
+	if (pUpdateData->LoadEntryString(C4CFN_UpdateEntries, &Data, true))
 	{
 		// delete all entries that do not appear in the entries list
 		StdStrBuf strItemName, strItemName2;
@@ -536,7 +536,7 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 		while (pGrpTo->FindNextEntry("*", &strItemName))
 		{
 			bool fGotIt = false;
-			for (int i = 0; (fGotIt = C4Group_GetSegment(pData, i, &strItemName2, '|')); i++)
+			for (int i = 0; (fGotIt = C4Group_GetSegment(Data.getData(), i, &strItemName2, '|')); i++)
 			{
 				// remove separator
 				const char *pSep = strchr(strItemName2.getData(), '=');
@@ -551,7 +551,7 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 		// set entry times, set sort list
 		StdStrBuf strSortList;
 		strSortList.Copy("");
-		for (int i = 0; C4Group_GetSegment(pData, i, &strItemName, '|'); i++)
+		for (int i = 0; C4Group_GetSegment(Data.getData(), i, &strItemName, '|'); i++)
 		{
 			// strip checksum/time (if given)
 			const char *pTime = strchr(strItemName.getData(), '=');
@@ -562,7 +562,6 @@ bool C4UpdatePackage::DoGrpUpdate(C4Group *pUpdateData, C4GroupEx *pGrpTo)
 		}
 		// sort by list
 		pGrpTo->Sort(strSortList.getData());
-		delete[] pData;
 	}
 	// copy header from update group
 	pGrpTo->SetHead(*pUpdateData);

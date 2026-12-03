@@ -289,7 +289,7 @@ namespace
 void C4Language::LoadInfos(C4Group &hGroup)
 {
 	StdStrBuf strEntry;
-	char *strTable;
+	StdStrBuf strTable;
 	// Look for language string tables
 	hGroup.ResetSearch();
 	while (hGroup.FindNextEntry(C4CFN_Language, &strEntry))
@@ -298,7 +298,7 @@ void C4Language::LoadInfos(C4Group &hGroup)
 		// of the same code - the system always loads the first string table found for a given code
 		if (!FindInfo(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2))
 			// Load language string table
-			if (hGroup.LoadEntry(strEntry.getData(), &strTable, nullptr, 1))
+			if (hGroup.LoadEntryString(strEntry.getData(), &strTable, true))
 			{
 				// New language info
 				auto pInfo = std::make_unique<C4LanguageInfo>();
@@ -306,15 +306,13 @@ void C4Language::LoadInfos(C4Group &hGroup)
 				SCopy(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2, pInfo->Code, 2);
 				SCapitalize(pInfo->Code);
 				// Get language name, info, fallback from table
-				CopyResStr("IDS_LANG_NAME", strTable, pInfo->Name);
-				CopyResStr("IDS_LANG_INFO", strTable, pInfo->Info);
-				CopyResStr("IDS_LANG_FALLBACK", strTable, pInfo->Fallback);
+				CopyResStr("IDS_LANG_NAME", strTable.getData(), pInfo->Name);
+				CopyResStr("IDS_LANG_INFO", strTable.getData(), pInfo->Info);
+				CopyResStr("IDS_LANG_FALLBACK", strTable.getData(), pInfo->Fallback);
 				// Safety: pipe character is not allowed in any language info string
 				SReplaceChar(pInfo->Name, '|', ' ');
 				SReplaceChar(pInfo->Info, '|', ' ');
 				SReplaceChar(pInfo->Fallback, '|', ' ');
-				// Delete table
-				delete [] strTable;
 				// Add info to list
 				pInfo->Next = std::move(Infos);
 				Infos = std::move(pInfo);
