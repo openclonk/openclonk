@@ -47,9 +47,9 @@ namespace C4GUI
 	Edit::Edit(const C4Rect &rtBounds, bool fFocusEdit) : Control(rtBounds), iCursorPos(0), iSelectionStart(0), iSelectionEnd(0), fLeftBtnDown(false)
 	{
 		// create an initial buffer
-		Text = new char[256];
+		Text = std::make_unique<char[]>(256);
 		iBufferSize = 256;
-		*Text = 0;
+		Text[0] = 0;
 		// def vals
 		iMaxTextLength = 255;
 		iCursorPos = iSelectionStart = iSelectionEnd = 0;
@@ -71,35 +71,19 @@ namespace C4GUI
 		pKeyCursorRight = RegisterCursorOp(COP_RIGHT , K_RIGHT , "GUIEditCursorRight", eKeyPrio);
 		pKeyCursorHome  = RegisterCursorOp(COP_HOME  , K_HOME  , "GUIEditCursorHome", eKeyPrio);
 		pKeyCursorEnd   = RegisterCursorOp(COP_END   , K_END   , "GUIEditCursorEnd", eKeyPrio);
-		pKeyEnter = new C4KeyBinding(C4KeyCodeEx(K_RETURN), "GUIEditConfirm", KEYSCOPE_Gui,
+		pKeyEnter = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_RETURN), "GUIEditConfirm", KEYSCOPE_Gui,
 		                             new ControlKeyCB<Edit>(*this, &Edit::KeyEnter), eKeyPrio);
-		pKeyCopy = new C4KeyBinding(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,
+		pKeyCopy = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,
 		                            new ControlKeyCB<Edit>(*this, &Edit::KeyCopy), eKeyPrio);
-		pKeyPaste = new C4KeyBinding(C4KeyCodeEx(K_V, KEYS_Control), "GUIEditPaste", KEYSCOPE_Gui,
+		pKeyPaste = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_V, KEYS_Control), "GUIEditPaste", KEYSCOPE_Gui,
 		                             new ControlKeyCB<Edit>(*this, &Edit::KeyPaste), eKeyPrio);
-		pKeyCut = new C4KeyBinding(C4KeyCodeEx(K_X, KEYS_Control), "GUIEditCut", KEYSCOPE_Gui,
+		pKeyCut = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_X, KEYS_Control), "GUIEditCut", KEYSCOPE_Gui,
 		                           new ControlKeyCB<Edit>(*this, &Edit::KeyCut), eKeyPrio);
-		pKeySelAll = new C4KeyBinding(C4KeyCodeEx(K_A, KEYS_Control), "GUIEditSelAll", KEYSCOPE_Gui,
+		pKeySelAll = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_A, KEYS_Control), "GUIEditSelAll", KEYSCOPE_Gui,
 		                              new ControlKeyCB<Edit>(*this, &Edit::KeySelectAll), eKeyPrio);
 	}
 
-	Edit::~Edit()
-	{
-		delete[] Text;
-		delete pKeyCursorBack;
-		delete pKeyCursorDel;
-		delete pKeyCursorLeft;
-		delete pKeyCursorRight;
-		delete pKeyCursorHome;
-		delete pKeyCursorEnd;
-		delete pKeyEnter;
-		delete pKeyCopy;
-		delete pKeyPaste;
-		delete pKeyCut;
-		delete pKeySelAll;
-	}
-
-	class C4KeyBinding *Edit::RegisterCursorOp(CursorOperation op, C4KeyCode key, const char *szName, C4CustomKey::Priority eKeyPrio)
+	std::unique_ptr<C4KeyBinding> Edit::RegisterCursorOp(CursorOperation op, C4KeyCode key, const char *szName, C4CustomKey::Priority eKeyPrio)
 	{
 		// register same op for all shift states; distinction will be done in handling proc
 		C4CustomKey::CodeList KeyList;
@@ -107,7 +91,7 @@ namespace C4GUI
 		KeyList.emplace_back(key, KEYS_Shift);
 		KeyList.emplace_back(key, KEYS_Control);
 		KeyList.emplace_back(key, C4KeyShiftState(KEYS_Shift | KEYS_Control));
-		return new C4KeyBinding(KeyList, szName, KEYSCOPE_Gui, new ControlKeyCBExPassKey<Edit, CursorOperation>(*this, op, &Edit::KeyCursorOp), eKeyPrio);
+		return std::make_unique<C4KeyBinding>(KeyList, szName, KEYSCOPE_Gui, new ControlKeyCBExPassKey<Edit, CursorOperation>(*this, op, &Edit::KeyCursorOp), eKeyPrio);
 	}
 
 	int32_t Edit::GetDefaultEditHeight()
@@ -127,12 +111,11 @@ namespace C4GUI
 		// free oversized buffers
 		if (iBufferSize > 256)
 		{
-			delete[] Text;
-			Text = new char[256];
+			Text = std::make_unique<char[]>(256);
 			iBufferSize = 256;
 		}
 		// clear text
-		*Text=0;
+		Text[0]=0;
 		// reset cursor and selection
 		iCursorPos = iSelectionStart = iSelectionEnd = 0;
 		iXScroll = 0;
@@ -151,7 +134,7 @@ namespace C4GUI
 		// move end text to front
 		int32_t iSelBegin = std::min(iSelectionStart, iSelectionEnd), iSelEnd = std::max(iSelectionStart, iSelectionEnd);
 		if (iSelectionStart == iSelectionEnd) return;
-		memmove(Text + iSelBegin, Text + iSelEnd, strlen(Text + iSelEnd)+1);
+		memmove(Text.get() + iSelBegin, Text.get() + iSelEnd, strlen(Text.get() + iSelEnd)+1);
 		// adjust cursor pos
 		if (iCursorPos > iSelBegin) iCursorPos = std::max(iSelBegin, iCursorPos - iSelEnd + iSelBegin);
 		// cursor might have moved: ensure it is shown
@@ -166,7 +149,7 @@ namespace C4GUI
 		if (iSelectionStart != iSelectionEnd) DeleteSelection();
 		// check buffer length
 		int32_t iTextLen = SLen(szText);
-		int32_t iTextEnd = SLen(Text);
+		int32_t iTextEnd = SLen(Text.get());
 		bool fBufferOK = (iTextLen + iTextEnd <= (iMaxTextLength-1));
 		if (!fBufferOK) iTextLen -= iTextEnd+iTextLen - (iMaxTextLength-1);
 		if (iTextLen <= 0) return false;
@@ -200,7 +183,7 @@ namespace C4GUI
 		{
 			int32_t w, h; char strMask[2] = { cPasswordMask, 0 };
 			pFont->GetTextExtent(strMask, w, h, false);
-			return Clamp<int32_t>((iControlXPos + w/2) / std::max<int32_t>(1, w), 0, SLen(Text));
+			return Clamp<int32_t>((iControlXPos + w/2) / std::max<int32_t>(1, w), 0, SLen(Text.get()));
 		}
 		int32_t i = 0;
 		for (int32_t iLastW = 0, w,h; Text[i]; ++i)
@@ -208,7 +191,7 @@ namespace C4GUI
 			int oldi = i;
 			if (IsUtf8StartByte(Text[oldi]))
 				while (IsUtf8ContinuationByte(Text[++i + 1])) /* EMPTY */;
-			char c=Text[i+1]; Text[i+1]=0; pFont->GetTextExtent(Text, w, h, false); Text[i+1]=c;
+			char c=Text[i+1]; Text[i+1]=0; pFont->GetTextExtent(Text.get(), w, h, false); Text[i+1]=c;
 			if (w - (w-iLastW)/2 >= iControlXPos) return oldi;
 			iLastW = w;
 		}
@@ -223,10 +206,10 @@ namespace C4GUI
 			// get new buffer size (rounded up to multiples of 256)
 			iMinBufferSize = ((iMinBufferSize - 1) & ~0xff) + 0x100;
 			// fill new buffer
-			char *pNewBuffer = new char[iMinBufferSize];
-			SCopy(Text, pNewBuffer, iMinBufferSize - 1);
+			auto pNewBuffer = std::make_unique<char[]>(iMinBufferSize);
+			SCopy(Text.get(), pNewBuffer.get(), iMinBufferSize - 1);
 			// apply new buffer
-			delete[] Text; Text = pNewBuffer;
+			Text = std::move(pNewBuffer);
 			iBufferSize = iMinBufferSize;
 		}
 	}
@@ -239,7 +222,7 @@ namespace C4GUI
 		int32_t w,h;
 		if (!cPasswordMask)
 		{
-			char c=Text[iCursorPos]; Text[iCursorPos]=0; pFont->GetTextExtent(Text, w, h, false); Text[iCursorPos]=c;
+			char c=Text[iCursorPos]; Text[iCursorPos]=0; pFont->GetTextExtent(Text.get(), w, h, false); Text[iCursorPos]=c;
 		}
 		else
 		{
@@ -292,7 +275,7 @@ namespace C4GUI
 		int32_t iSelBegin = std::min(iSelectionStart, iSelectionEnd), iSelEnd = std::max(iSelectionStart, iSelectionEnd);
 		if (iSelBegin == iSelEnd) return false;
 		// allocate a global memory object for the text.
-		std::string buf(Text+iSelBegin, iSelEnd-iSelBegin);
+		std::string buf(Text.get()+iSelBegin, iSelEnd-iSelBegin);
 		if (cPasswordMask)
 			buf.assign(buf.size(), cPasswordMask);
 
@@ -380,11 +363,11 @@ namespace C4GUI
 		// movement or regular/word deletion
 		int32_t iMoveDir = 0, iMoveLength = 0;
 		if (op == COP_LEFT && iCursorPos) iMoveDir = -1;
-		else if (op == COP_RIGHT && (uint32_t)iCursorPos < SLen(Text)) iMoveDir = +1;
+		else if (op == COP_RIGHT && (uint32_t)iCursorPos < SLen(Text.get())) iMoveDir = +1;
 		else if (op == COP_BACK && iCursorPos && !fShift) iMoveDir = -1;
-		else if (op == COP_DELETE && (uint32_t)iCursorPos < SLen(Text) && !fShift) iMoveDir = +1;
+		else if (op == COP_DELETE && (uint32_t)iCursorPos < SLen(Text.get()) && !fShift) iMoveDir = +1;
 		else if (op == COP_HOME) iMoveLength = -iCursorPos;
-		else if (op == COP_END) iMoveLength = SLen(Text)-iCursorPos;
+		else if (op == COP_END) iMoveLength = SLen(Text.get())-iCursorPos;
 		if (iMoveDir || iMoveLength)
 		{
 			// evaluate move length? (not home+end)
@@ -395,7 +378,7 @@ namespace C4GUI
 					// move one word
 					iMoveLength = 0;
 					bool fNoneSpaceFound = false, fSpaceFound = false;;
-					while (iCursorPos + iMoveLength + iMoveDir >= 0 && (uint32_t)(iCursorPos + iMoveLength + iMoveDir) <= SLen(Text))
+					while (iCursorPos + iMoveLength + iMoveDir >= 0 && (uint32_t)(iCursorPos + iMoveLength + iMoveDir) <= SLen(Text.get()))
 						if (IsWholeWordSpacer(Text[iCursorPos + iMoveLength + (iMoveDir-1)/2]))
 						{
 							// stop left of a complete word
@@ -426,10 +409,10 @@ namespace C4GUI
 				// delete: make backspace command of it
 				if (op == COP_DELETE) { iCursorPos += iMoveLength; iMoveLength = -iMoveLength; }
 				// move end of string up
-				char *c; for (c = Text+iCursorPos; *c; ++c) *(c+iMoveLength) = *c;
+				char *c; for (c = Text.get()+iCursorPos; *c; ++c) *(c+iMoveLength) = *c;
 				// terminate string
 				*(c+iMoveLength) = 0;
-				assert(IsValidUtf8(Text));
+				assert(IsValidUtf8(Text.get()));
 			}
 			else if (fShift)
 			{
@@ -546,7 +529,7 @@ namespace C4GUI
 		// inherited
 		Control::OnGetFocus(fByMouse);
 		// select all
-		iSelectionStart=0; iSelectionEnd=iCursorPos=SLen(Text);
+		iSelectionStart=0; iSelectionEnd=iCursorPos=SLen(Text.get());
 		// begin with a flashing cursor
 		tLastInputTime = C4TimeMilliseconds::Now();
 	}
@@ -599,11 +582,11 @@ namespace C4GUI
 		StdStrBuf Buf; char *pDrawText;
 		if (cPasswordMask)
 		{
-			Buf.AppendChars(cPasswordMask, SLen(Text));
+			Buf.AppendChars(cPasswordMask, SLen(Text.get()));
 			pDrawText = Buf.getMData();
 		}
 		else
-			pDrawText = Text;
+			pDrawText = Text.get();
 		// draw selection
 		if (iSelectionStart != iSelectionEnd)
 		{
@@ -644,7 +627,7 @@ namespace C4GUI
 		if (!Text) return;
 		// select all
 		iSelectionStart = 0;
-		iSelectionEnd = iCursorPos = SLen(Text);
+		iSelectionEnd = iCursorPos = SLen(Text.get());
 	}
 
 	ContextMenu *Edit::OnContext(C4GUI::Element *pListItem, int32_t iX, int32_t iY)
@@ -667,7 +650,7 @@ namespace C4GUI
 
 		if (fAnythingSelected)
 			pCtx->AddItem(LoadResStr("IDS_DLG_CLEAR"), LoadResStr("IDS_DLGTIP_CLEAR"), Ico_None, new CBMenuHandler<Edit>(this, &Edit::OnCtxClear));
-		if (*Text && (iSelBegin!=0 || iSelEnd!=SLen(Text)))
+		if (Text[0] && (iSelBegin!=0 || iSelEnd!=SLen(Text.get())))
 			pCtx->AddItem(LoadResStr("IDS_DLG_SELALL"), LoadResStr("IDS_DLGTIP_SELALL"), Ico_None, new CBMenuHandler<Edit>(this, &Edit::OnCtxSelAll));
 		// return ctx menu
 		return pCtx;
@@ -680,7 +663,7 @@ namespace C4GUI
 		int32_t iPos = iCursorPos;
 		while (iPos>0)
 				if (IsWholeWordSpacer(Text[iPos-1])) break; else --iPos;
-		SCopy(Text + iPos, szTargetBuf, std::min(iCursorPos - iPos, iMaxTargetBufLen));
+		SCopy(Text.get() + iPos, szTargetBuf, std::min(iCursorPos - iPos, iMaxTargetBufLen));
 		return !!*szTargetBuf;
 	}
 
@@ -712,13 +695,8 @@ namespace C4GUI
 		{
 			ControllerKeys::Cancel(keys);
 		}
-		pKeyAbort = new C4KeyBinding(keys, "GUIRenameEditAbort", KEYSCOPE_Gui,
+		pKeyAbort = std::make_unique<C4KeyBinding>(keys, "GUIRenameEditAbort", KEYSCOPE_Gui,
 		                             new ControlKeyCB<RenameEdit>(*this, &RenameEdit::KeyAbort), C4CustomKey::PRIO_FocusCtrl);
-	}
-
-	RenameEdit::~RenameEdit()
-	{
-		delete pKeyAbort;
 	}
 
 	void RenameEdit::Abort()
@@ -730,13 +708,13 @@ namespace C4GUI
 	Edit::InputResult RenameEdit::OnFinishInput(bool fPasting, bool fPastingMore)
 	{
 		// any text?
-		if (!Text || !*Text)
+		if (!Text || !Text[0])
 		{
 			// OK without text is regarded as abort
 			OnCancelRename();
 			FinishRename();
 		}
-		else switch (OnOKRename(Text))
+		else switch (OnOKRename(Text.get()))
 			{
 			case RR_Invalid:
 			{

@@ -719,13 +719,8 @@ namespace C4GUI
 		// set bounds
 		SetBounds(rtBounds);
 		// context menu key binding
-		pKeyContext = new C4KeyBinding(C4KeyCodeEx(K_MENU), "GUIContext", KEYSCOPE_Gui,
+		pKeyContext = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_MENU), "GUIContext", KEYSCOPE_Gui,
 		                               new ControlKeyCB<Control>(*this, &Control::KeyContext), C4CustomKey::PRIO_Ctrl);
-	}
-
-	Control::~Control()
-	{
-		delete pKeyContext;
 	}
 
 	void Control::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)

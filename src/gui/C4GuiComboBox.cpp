@@ -78,7 +78,7 @@ namespace C4GUI
 			ControllerKeys::Ok(cbKeys);
 			ControllerKeys::Down(cbKeys);
 		}
-		pKeyOpenCombo = new C4KeyBinding(cbKeys, "GUIComboOpen", KEYSCOPE_Gui,
+		pKeyOpenCombo = std::make_unique<C4KeyBinding>(cbKeys, "GUIComboOpen", KEYSCOPE_Gui,
 		                                 new ControlKeyCB<ComboBox>(*this, &ComboBox::KeyDropDown), C4CustomKey::PRIO_Ctrl);
 		cbKeys.clear();
 		cbKeys.emplace_back(K_ESCAPE);
@@ -86,14 +86,12 @@ namespace C4GUI
 		{
 			ControllerKeys::Cancel(cbKeys);
 		}
-		pKeyCloseCombo = new C4KeyBinding(cbKeys, "GUIComboClose", KEYSCOPE_Gui,
+		pKeyCloseCombo = std::make_unique<C4KeyBinding>(cbKeys, "GUIComboClose", KEYSCOPE_Gui,
 		                                  new ControlKeyCB<ComboBox>(*this, &ComboBox::KeyAbortDropDown), C4CustomKey::PRIO_Ctrl);
 	}
 
 	ComboBox::~ComboBox()
 	{
-		delete pKeyCloseCombo;
-		delete pKeyOpenCombo;
 		if (pFillCallback) delete pFillCallback;
 	}
 

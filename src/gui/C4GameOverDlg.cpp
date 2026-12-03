@@ -202,7 +202,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 		iPlrListCount = 2;
 		fSepTeamLists = true;
 	}
-	ppPlayerLists = new C4PlayerInfoListBox *[iPlrListCount];
+	ppPlayerLists.resize(iPlrListCount);
 	for (int32_t i=0; i<iPlrListCount; ++i)
 	{
 		ppPlayerLists[i] = new C4PlayerInfoListBox(caPlayerArea.GetGridCell(i,iPlrListCount,0,1), C4PlayerInfoListBox::PILBM_Evaluation, fSepTeamLists ? Game.Teams.GetTeamByIndex(i)->GetID() : 0);
@@ -242,7 +242,6 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 C4GameOverDlg::~C4GameOverDlg()
 {
 	Application.Remove(this);
-	delete[] ppPlayerLists;
 	is_shown = false;
 }
 

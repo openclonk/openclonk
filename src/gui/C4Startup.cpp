@@ -132,8 +132,8 @@ C4Startup::C4Startup()
 C4Startup::~C4Startup()
 {
 	pInstance = nullptr;
-	delete pLastDlg;
-	delete pCurrDlg;
+	pLastDlg.reset();
+	pCurrDlg.reset();
 }
 
 C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *szSubDialog)
@@ -145,52 +145,52 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	if (eToDlg == SDID_Back && (fLastDlgWasBack || !pLastDlg)) eToDlg = SDID_Main;
 	fLastDlgWasBack = false;
 	// create new dialog
-	C4StartupDlg *pToDlg = nullptr;
+	std::unique_ptr<C4StartupDlg> pToDlg;
 	switch (eToDlg)
 	{
 	case SDID_Main:
-		pToDlg = new C4StartupMainDlg();
+		pToDlg = std::make_unique<C4StartupMainDlg>();
 		break;
 	case SDID_ScenSel:
-		pToDlg = new C4StartupScenSelDlg(false);
+		pToDlg = std::make_unique<C4StartupScenSelDlg>(false);
 		break;
 	case SDID_ScenSelNetwork:
-		pToDlg = new C4StartupScenSelDlg(true);
+		pToDlg = std::make_unique<C4StartupScenSelDlg>(true);
 		break;
 	case SDID_NetJoin:
-		pToDlg = new C4StartupNetDlg();
+		pToDlg = std::make_unique<C4StartupNetDlg>();
 		break;
 	case SDID_Options:
-		pToDlg = new C4StartupOptionsDlg();
+		pToDlg = std::make_unique<C4StartupOptionsDlg>();
 		break;
 	case SDID_About:
-		pToDlg = new C4StartupAboutDlg();
+		pToDlg = std::make_unique<C4StartupAboutDlg>();
 		break;
 	case SDID_Legal:
-		pToDlg = new C4StartupLegalDlg();
+		pToDlg = std::make_unique<C4StartupLegalDlg>();
 		break;
 	case SDID_PlrSel:
-		pToDlg = new C4StartupPlrSelDlg();
+		pToDlg = std::make_unique<C4StartupPlrSelDlg>();
 		break;
 	case SDID_Mods:
-		pToDlg = new C4StartupModsDlg();
+		pToDlg = std::make_unique<C4StartupModsDlg>();
 		break;
 	case SDID_Back:
-		pToDlg = pLastDlg;
+		pToDlg = std::move(pLastDlg);
 		fLastDlgWasBack = true;
 		break;
 	};
 	assert(pToDlg);
 	if (!pToDlg) return nullptr;
-	if (pToDlg != pLastDlg)
+	if (eToDlg != SDID_Back)
 	{
 		// remember current position
 		eLastDlgID = eToDlg;
 		// kill any old dialog
-		if (pLastDlg) delete pLastDlg;
+		pLastDlg.reset();
 	}
 	// retain current dialog as last, so it can fade out and may be used later
-	if ((pLastDlg = pCurrDlg))
+	if ((pLastDlg = std::move(pCurrDlg)))
 	{
 		if (fFade)
 		{
@@ -199,32 +199,32 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 		}
 		else
 		{
-			delete pLastDlg;
-			pLastDlg = nullptr;
+			pLastDlg.reset();
 		}
 	}
 	// Okay; now using this dialog
-	pCurrDlg = pToDlg;
+	C4StartupDlg *pNewDlg = pToDlg.get();
+	pCurrDlg = std::move(pToDlg);
 	// go to dialog subscreen
 	if (szSubDialog) pCurrDlg->SetSubscreen(szSubDialog);
 	// fade in new dlg
 	if (fFade)
 	{
-		if (!pToDlg->FadeIn(::pGUI))
+		if (!pNewDlg->FadeIn(::pGUI))
 		{
-			delete pToDlg; pCurrDlg=nullptr;
+			pCurrDlg.reset();
 			return nullptr;
 		}
 	}
 	else
 	{
-		if (!pToDlg->Show(::pGUI, true))
+		if (!pNewDlg->Show(::pGUI, true))
 		{
-			delete pToDlg; pCurrDlg=nullptr;
+			pCurrDlg.reset();
 			return nullptr;
 		}
 	}
-	return pToDlg;
+	return pNewDlg;
 #endif
 }
 
@@ -239,8 +239,8 @@ void C4Startup::DoStartup()
 	::GraphicsSystem.EnableLoaderDrawing();
 
 	// clear any previous
-	if (pLastDlg) { delete pLastDlg; pLastDlg = nullptr; }
-	if (pCurrDlg) { delete pCurrDlg; pCurrDlg = nullptr; }
+	pLastDlg.reset();
+	pCurrDlg.reset();
 
 	// start with the last dlg that was shown - at first startup main dialog
 	SwitchDialog(eLastDlgID, true, sSubDialog.getData());
@@ -270,7 +270,7 @@ void C4Startup::DoStartup()
 void C4Startup::DontStartup()
 {
 	// check whether startup was aborted
-	delete pLastDlg; pLastDlg = nullptr;
+	pLastDlg.reset();
 	if (pCurrDlg)
 	{
 		// deinit last shown dlg
@@ -278,8 +278,7 @@ void C4Startup::DontStartup()
 		{
 			pCurrDlg->Close(true);
 		}
-		delete pCurrDlg;
-		pCurrDlg = nullptr;
+		pCurrDlg.reset();
 	}
 
 	// now no more in startup!

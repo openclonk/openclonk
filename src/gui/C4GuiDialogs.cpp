@@ -246,15 +246,14 @@ namespace C4GUI
 		// already created?
 		if (pWindow) return true;
 		// create it!
-		pWindow = new DialogWindow();
+		pWindow = std::make_unique<DialogWindow>();
 		if (!pWindow->Init(&Application, TitleString.getData(), rcBounds, GetID()))
 		{
-			delete pWindow;
-			pWindow = nullptr;
+			pWindow.reset();
 			return false;
 		}
 		// create rendering context
-		pWindow->pSurface = new C4Surface(&Application, pWindow);
+		pWindow->pSurface = new C4Surface(&Application, pWindow.get());
 		pWindow->pDialog = this;
 		return true;
 	}
@@ -265,8 +264,7 @@ namespace C4GUI
 		{
 			delete pWindow->pSurface;
 			pWindow->Clear();
-			delete pWindow;
-			pWindow = nullptr;
+			pWindow.reset();
 		}
 	}
 
@@ -289,7 +287,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Right(Keys);
 		}
-		pKeyAdvanceControl = new C4KeyBinding(Keys, "GUIAdvanceFocus", KEYSCOPE_Gui,
+		pKeyAdvanceControl = std::make_unique<C4KeyBinding>(Keys, "GUIAdvanceFocus", KEYSCOPE_Gui,
 		                                      new DlgKeyCBEx<Dialog, bool>(*this, false, &Dialog::KeyAdvanceFocus), C4CustomKey::PRIO_Dlg);
 		Keys.clear();
 		Keys.emplace_back(K_TAB, KEYS_Shift);
@@ -297,12 +295,12 @@ namespace C4GUI
 		{
 			ControllerKeys::Left(Keys);
 		}
-		pKeyAdvanceControlB = new C4KeyBinding(Keys, "GUIAdvanceFocusBack", KEYSCOPE_Gui,
+		pKeyAdvanceControlB = std::make_unique<C4KeyBinding>(Keys, "GUIAdvanceFocusBack", KEYSCOPE_Gui,
 		                                       new DlgKeyCBEx<Dialog, bool>(*this, true, &Dialog::KeyAdvanceFocus), C4CustomKey::PRIO_Dlg);
 		Keys.clear();
 		Keys.emplace_back(KEY_Any, KEYS_Alt);
 		Keys.emplace_back(KEY_Any, C4KeyShiftState(KEYS_Alt | KEYS_Shift));
-		pKeyHotkey = new C4KeyBinding(Keys, "GUIHotkey", KEYSCOPE_Gui,
+		pKeyHotkey = std::make_unique<C4KeyBinding>(Keys, "GUIHotkey", KEYSCOPE_Gui,
 		                              new DlgKeyCBPassKey<Dialog>(*this, &Dialog::KeyHotkey), C4CustomKey::PRIO_Ctrl);
 		Keys.clear();
 		Keys.emplace_back(K_RETURN);
@@ -310,7 +308,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Ok(Keys);
 		}
-		pKeyEnter = new C4KeyBinding(Keys, "GUIDialogOkay", KEYSCOPE_Gui,
+		pKeyEnter = std::make_unique<C4KeyBinding>(Keys, "GUIDialogOkay", KEYSCOPE_Gui,
 		                             new DlgKeyCB<Dialog>(*this, &Dialog::KeyEnter), C4CustomKey::PRIO_Dlg);
 		Keys.clear();
 		Keys.emplace_back(K_ESCAPE);
@@ -318,12 +316,12 @@ namespace C4GUI
 		{
 			ControllerKeys::Cancel(Keys);
 		}
-		pKeyEscape = new C4KeyBinding(Keys, "GUIDialogAbort", KEYSCOPE_Gui,
+		pKeyEscape = std::make_unique<C4KeyBinding>(Keys, "GUIDialogAbort", KEYSCOPE_Gui,
 		                              new DlgKeyCB<Dialog>(*this, &Dialog::KeyEscape), C4CustomKey::PRIO_Dlg);
 		Keys.clear();
 		Keys.emplace_back(KEY_Any);
 		Keys.emplace_back(KEY_Any, KEYS_Shift);
-		pKeyFocusDefControl = new C4KeyBinding(Keys, "GUIFocusDefault", KEYSCOPE_Gui,
+		pKeyFocusDefControl = std::make_unique<C4KeyBinding>(Keys, "GUIFocusDefault", KEYSCOPE_Gui,
 		                                       new DlgKeyCB<Dialog>(*this, &Dialog::KeyFocusDefault), C4CustomKey::PRIO_Dlg);
 	}
 
@@ -380,13 +378,6 @@ namespace C4GUI
 
 	Dialog::~Dialog()
 	{
-		// kill key bindings
-		delete pKeyAdvanceControl;
-		delete pKeyAdvanceControlB;
-		delete pKeyHotkey;
-		delete pKeyEscape;
-		delete pKeyEnter;
-		delete pKeyFocusDefControl;
 		// clear window
 		DestroyConsoleWindow();
 		// avoid endless delete/close-recursion
@@ -946,14 +937,9 @@ namespace C4GUI
 		SetClientSize(GetClientRect().Wdt, GetClientRect().Hgt - caMain.GetHeight());
 		// Control+C copies text to clipboard
 		sCopyText = strprintf("[%s] %s", szCaption ? szCaption : "", szMessage ? szMessage : "");
-		pKeyCopy = new C4KeyBinding(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,
+		pKeyCopy = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,
 		               new DlgKeyCB<MessageDialog>(*this, &MessageDialog::KeyCopy), C4CustomKey::PRIO_CtrlOverride);
 	}
-
-MessageDialog::~MessageDialog()
-{
-	delete pKeyCopy;
-}
 
 bool MessageDialog::KeyCopy()
 {

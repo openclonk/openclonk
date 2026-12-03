@@ -28,7 +28,7 @@ class C4ChatInputDialog : public C4GUI::InputDialog
 {
 private:
 	typedef C4GUI::InputDialog BaseClass;
-	class C4KeyBinding *pKeyHistoryUp, *pKeyHistoryDown, *pKeyAbort, *pKeyNickComplete, *pKeyPlrControl, *pKeyGamepadControl, *pKeyBackClose;
+	std::unique_ptr<C4KeyBinding> pKeyHistoryUp, pKeyHistoryDown, pKeyAbort, pKeyNickComplete, pKeyPlrControl, pKeyGamepadControl, pKeyBackClose;
 
 	bool fObjInput;    // input queried by script?
 	bool fUppercase;   // script input converted to uppercase

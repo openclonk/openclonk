@@ -65,7 +65,7 @@ struct ModXMLData
 	~ModXMLData();
 
 	// Used to write the element to a file in case the mod gets installed.
-	TiXmlNode *originalXMLElement{ nullptr };
+	std::unique_ptr<TiXmlNode> originalXMLElement;
 };
 
 class C4StartupModsLocalModDiscovery : public StdThread
@@ -157,11 +157,11 @@ private:
 		std::string name;
 		std::string slug;
 
-		ModInfo() : localDiscoveryCheck(*this) {}
+		ModInfo();
 		ModInfo(const C4StartupModsListEntry *entry);
 		// From minimal information, will require an update.
 		ModInfo(std::string modID, std::string name);
-		~ModInfo() { Clear(); }
+		~ModInfo();
 
 		std::vector<FileInfo> files;
 		std::vector<std::string> dependencies;
@@ -205,7 +205,7 @@ private:
 		size_t totalBytes{ 0 };
 		std::unique_ptr<C4HTTPClient> postClient;
 		std::string errorMessage;
-		TiXmlNode *originalXMLNode{ nullptr };
+		std::unique_ptr<TiXmlNode> originalXMLNode;
 	};
 private:
 	std::vector<std::unique_ptr<ModInfo>> items;
@@ -299,7 +299,7 @@ public:
 	void OnError(std::string message);
 	void ShowPageInfo(int page, int totalPages, int totalResults);
 	
-	const TiXmlNode *GetXMLNode() const { return GetModXMLData().originalXMLElement; }
+	const TiXmlNode *GetXMLNode() const { return GetModXMLData().originalXMLElement.get(); }
 	std::string GetTitle() const { return GetModXMLData().title; }
 	const std::vector<ModXMLData::FileInfo> & GetFileInfos() const { return GetModXMLData().files; }
 	std::string GetID() const { return GetModXMLData().id; }
@@ -317,7 +317,7 @@ public:
 private:
 	C4GUI::Tabular *pMainTabular;   // main tabular control: Contains game selection list and chat control
 	C4GUI::ListBox *pGameSelList;        // game selection listbox
-	C4KeyBinding *pKeyRefresh, *pKeyBack, *pKeyForward;
+	std::unique_ptr<C4KeyBinding> pKeyRefresh, pKeyBack, pKeyForward;
 	
 	C4GUI::Button *btnInstall, *btnRemove;
 	C4GUI::IconButton* buttonShowInstalled{ nullptr };

@@ -119,7 +119,7 @@ private:
 	static DialogID eLastDlgID;
 	static StdCopyStrBuf sSubDialog; // subdialog to go into (e.g.: property sheet in options dialog)
 
-	C4StartupDlg *pLastDlg{nullptr}, *pCurrDlg{nullptr}; // startup dlg that is currently shown, and dialog that was last shown
+	std::unique_ptr<C4StartupDlg> pLastDlg, pCurrDlg; // startup dlg that is currently shown, and dialog that was last shown
 
 protected:
 	void DoStartup(); // create main dlg

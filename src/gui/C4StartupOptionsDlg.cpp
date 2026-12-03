@@ -266,11 +266,11 @@ void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::MouseInp
 	{
 		if(!assignment->IsGUIDisabled())
 		{
-			KeySelDialog *dlg = new KeySelDialog(assignment, assignment_set);
+			auto dlg = std::make_unique<KeySelDialog>(assignment, assignment_set);
 			dlg->SetDelOnClose(false);
-			bool success = GetScreen()->ShowModalDlg(dlg, false);
+			bool success = GetScreen()->ShowModalDlg(dlg.get(), false);
 			C4KeyCodeEx key = dlg->GetKeyCode();
-			delete dlg;
+			dlg.reset();
 			if (success)
 			{
 				// dialog closed by pressing a key or by the Reset button (in which case, key==KEY_Undefined)
@@ -441,7 +441,7 @@ C4StartupOptionsDlg::ControlConfigArea::ControlConfigArea(const C4Rect &rcArea, 
 	// get number of control sets to be configured
 	C4PlayerControlAssignmentSets &assignment_sets = Game.PlayerControlUserAssignmentSets;
 	iMaxControlSets = std::max<size_t>(assignment_sets.GetSetCount(),1u); // do not devide by zero
-	ppKeyControlSetBtns = new C4GUI::IconButton *[iMaxControlSets];
+	ppKeyControlSetBtns.resize(iMaxControlSets);
 	// top line buttons to select control configuration
 	C4Facet fctCtrlDefPic = ::GraphicsResource.fctKeyboard; // 
 	int32_t iCtrlSetWdt = caArea.GetWidth() - caArea.GetHMargin()*2;
@@ -473,11 +473,6 @@ C4StartupOptionsDlg::ControlConfigArea::ControlConfigArea(const C4Rect &rcArea, 
 	AddElement(control_list);
 
 	UpdateCtrlSet();
-}
-
-C4StartupOptionsDlg::ControlConfigArea::~ControlConfigArea()
-{
-	delete [] ppKeyControlSetBtns;
 }
 
 void C4StartupOptionsDlg::ControlConfigArea::OnCtrlSetBtn(C4GUI::Control *btn)
@@ -713,11 +708,11 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	// key bindings
 	C4CustomKey::CodeList keys;
 	keys.emplace_back(K_BACK); keys.emplace_back(K_LEFT);
-	pKeyBack = new C4KeyBinding(keys, "StartupOptionsBack", KEYSCOPE_Gui,
+	pKeyBack = std::make_unique<C4KeyBinding>(keys, "StartupOptionsBack", KEYSCOPE_Gui,
 	                            new C4GUI::DlgKeyCB<C4StartupOptionsDlg>(*this, &C4StartupOptionsDlg::KeyBack), C4CustomKey::PRIO_Dlg);
 	keys.clear();
 	keys.emplace_back(K_F3); // overloading global toggle with higher priority here, so a new name is required
-	pKeyToggleMusic = new C4KeyBinding(keys, "OptionsMusicToggle", KEYSCOPE_Gui,
+	pKeyToggleMusic = std::make_unique<C4KeyBinding>(keys, "OptionsMusicToggle", KEYSCOPE_Gui,
 	                                   new C4GUI::DlgKeyCB<C4StartupOptionsDlg>(*this, &C4StartupOptionsDlg::KeyMusicToggle), C4CustomKey::PRIO_Dlg);
 
 	// screen calculations
@@ -1033,12 +1028,6 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 
 	// initial focus is on tab selection
 	SetFocus(pOptionsTabular, false);
-}
-
-C4StartupOptionsDlg::~C4StartupOptionsDlg()
-{
-	delete pKeyToggleMusic;
-	delete pKeyBack;
 }
 
 void C4StartupOptionsDlg::OnClosed(bool fOK)

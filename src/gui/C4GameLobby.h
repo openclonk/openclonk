@@ -86,7 +86,7 @@ namespace C4GameLobby
 	private:
 		enum CountdownState { CDS_None=0, CDS_LongCountdown=1, CDS_Countdown=2, CDS_Start=3 } eCountdownState; // nonzero when a packet was received that the game is about to start (starts elevator sound, etc.)
 		int32_t iBackBufferIndex;   // chat message history index
-		C4KeyBinding *pKeyHistoryUp, *pKeyHistoryDown; // keys used to scroll through chat history
+		std::unique_ptr<C4KeyBinding> pKeyHistoryUp, pKeyHistoryDown; // keys used to scroll through chat history
 
 		enum { SheetIdx_PlayerList = 0, SheetIdx_Res = 1, SheetIdx_Options = 2, SheetIdx_Scenario = 3 };
 		C4PlayerInfoListBox *pPlayerList;

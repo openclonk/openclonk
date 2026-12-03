@@ -152,11 +152,11 @@ public:
 		C4Folder C4F;
 		bool fContentsLoaded; // if set, directory contents are already loaded
 		Entry *pFirst; // tree structure
-		class C4MapFolderData *pMapData; // if set, contains gfx and data for special map-style folders
+		std::unique_ptr<class C4MapFolderData> pMapData; // if set, contains gfx and data for special map-style folders
 		friend class Entry;
 
 	public:
-		Folder(class C4ScenarioListLoader *pLoader, Folder *pParent) : Entry(pLoader, pParent), fContentsLoaded(false), pFirst(nullptr), pMapData(nullptr) {}
+		Folder(class C4ScenarioListLoader *pLoader, Folder *pParent) : Entry(pLoader, pParent), fContentsLoaded(false), pFirst(nullptr) {}
 		~Folder() override;
 
 		bool LoadCustomPre(C4Group &rGrp) override; // load folder core
@@ -180,7 +180,7 @@ public:
 		bool IsGrayed() override; // unreg folders can be opened to view stuff but they are still grayed out for clarity
 		StdStrBuf GetOpenText() override; // get open button text
 		StdStrBuf GetOpenTooltip() override;
-		C4MapFolderData *GetMapData() const { return pMapData; }
+		C4MapFolderData *GetMapData() const { return pMapData.get(); }
 
 		virtual const C4ScenarioParameterDefs *GetAchievementDefs() const { return nullptr; }
 		virtual const C4AchievementGraphics *GetAchievementGfx() const { return nullptr; }
@@ -229,7 +229,7 @@ public:
 	};
 
 private:
-	RegularFolder *pRootFolder;
+	std::unique_ptr<RegularFolder> pRootFolder;
 	Folder *pCurrFolder; // scenario list in working directory
 	int32_t iLoading, iProgress, iMaxProgress;
 	StdCopyStrBuf current_load_info; // extra string for currently loaded item
@@ -258,7 +258,7 @@ public:
 	Entry *GetFirstEntry() const { return pCurrFolder ? pCurrFolder->GetFirstEntry() : nullptr; }
 
 	Folder *GetCurrFolder() const { return pCurrFolder; }
-	Folder *GetRootFolder() const { return pRootFolder; }
+	Folder *GetRootFolder() const { return pRootFolder.get(); }
 
 	int32_t GetProgress() const { return iProgress; }
 	int32_t GetMaxProgress() const { return iMaxProgress; }
@@ -427,13 +427,13 @@ private:
 	C4GUI::TextWindow *pSelectionInfo;   // used to display the description of the current selection
 	class C4GameOptionsList *pSelectionOptions; // displays custom scenario options for selected item below description
 
-	C4KeyBinding *pKeyRefresh, *pKeyBack, *pKeyForward, *pKeyRename, *pKeyDelete, *pKeyCheat;
+	std::unique_ptr<C4KeyBinding> pKeyRefresh, pKeyBack, pKeyForward, pKeyRename, pKeyDelete, pKeyCheat;
 	class C4GameOptionButtons *pGameOptionButtons;
 	C4GUI::Button *pOpenBtn;
 	C4GUI::Tabular *pScenSelStyleTabular;
 	C4GUI::Edit *searchBar;
 
-	C4ScenarioListLoader *pScenLoader;
+	std::unique_ptr<C4ScenarioListLoader> pScenLoader;
 
 	// map style scenario selection
 	C4MapFolderData *pMapData;

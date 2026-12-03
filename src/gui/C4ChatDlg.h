@@ -69,11 +69,10 @@ private:
 		bool fHasUnread;
 		StdStrBuf sChatTitle; // topic for channels; name+ident for queries; server name for server sheet
 
-		C4KeyBinding *pKeyHistoryUp, *pKeyHistoryDown; // keys used to scroll through chat history
+		std::unique_ptr<C4KeyBinding> pKeyHistoryUp, pKeyHistoryDown; // keys used to scroll through chat history
 
 	public:
 		ChatSheet(C4ChatControl *pChatControl, const char *szTitle, const char *szIdent, SheetType eType);
-		~ChatSheet() override;
 
 		C4GUI::Edit *GetInputEdit() const { return pInputEdit; }
 		SheetType GetSheetType() const { return eType; }

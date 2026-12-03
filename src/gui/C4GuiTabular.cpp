@@ -184,7 +184,7 @@ namespace C4GUI
 			{
 				ControllerKeys::Up(Keys);
 			}
-			pKeySelUp = new C4KeyBinding(Keys, "GUITabularSelUp", KEYSCOPE_Gui,
+			pKeySelUp = std::make_unique<C4KeyBinding>(Keys, "GUITabularSelUp", KEYSCOPE_Gui,
 			                             new ControlKeyCB<Tabular>(*this, &Tabular::KeySelUp), C4CustomKey::PRIO_Ctrl);
 
 			Keys.clear();
@@ -193,30 +193,17 @@ namespace C4GUI
 			{
 				ControllerKeys::Down(Keys);
 			}
-			pKeySelDown = new C4KeyBinding(Keys, "GUITabularSelDown", KEYSCOPE_Gui,
+			pKeySelDown = std::make_unique<C4KeyBinding>(Keys, "GUITabularSelDown", KEYSCOPE_Gui,
 			                               new ControlKeyCB<Tabular>(*this, &Tabular::KeySelDown), C4CustomKey::PRIO_Ctrl);
 
-			pKeySelUp2 = new C4KeyBinding(C4KeyCodeEx(K_TAB, C4KeyShiftState(KEYS_Shift | KEYS_Control)), "GUITabularSelUp2", KEYSCOPE_Gui,
+			pKeySelUp2 = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_TAB, C4KeyShiftState(KEYS_Shift | KEYS_Control)), "GUITabularSelUp2", KEYSCOPE_Gui,
 			                              new DlgKeyCB<Tabular>(*this, &Tabular::KeySelUp), C4CustomKey::PRIO_Ctrl);
-			pKeySelDown2 = new C4KeyBinding(C4KeyCodeEx(K_TAB, KEYS_Control), "GUITabularSelDown2", KEYSCOPE_Gui,
+			pKeySelDown2 = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_TAB, KEYS_Control), "GUITabularSelDown2", KEYSCOPE_Gui,
 			                                new DlgKeyCB<Tabular>(*this, &Tabular::KeySelDown), C4CustomKey::PRIO_Ctrl);
-			pKeyCloseTab = new C4KeyBinding(C4KeyCodeEx(K_F4, KEYS_Control), "GUITabularCloseTab", KEYSCOPE_Gui,
+			pKeyCloseTab = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F4, KEYS_Control), "GUITabularCloseTab", KEYSCOPE_Gui,
 			                                new DlgKeyCB<Tabular>(*this, &Tabular::KeyCloseTab), C4CustomKey::PRIO_Ctrl);
 		}
-		else
-		{
-			pKeySelUp = pKeySelDown = pKeySelUp2 = pKeySelDown2 = pKeyCloseTab = nullptr;
-		}
 		SheetsChanged();
-	}
-
-	Tabular::~Tabular()
-	{
-		if (pKeyCloseTab) delete pKeyCloseTab;
-		if (pKeySelDown2) delete pKeySelDown2;
-		if (pKeySelUp2) delete pKeySelUp2;
-		if (pKeySelDown) delete pKeySelDown;
-		if (pKeySelUp) delete pKeySelUp;
 	}
 
 	bool Tabular::KeySelUp()

@@ -95,7 +95,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Up(Keys);
 		}
-		pKeySelUp = new C4KeyBinding(Keys, "GUIContextSelUp", KEYSCOPE_Gui,
+		pKeySelUp = std::make_unique<C4KeyBinding>(Keys, "GUIContextSelUp", KEYSCOPE_Gui,
 		                             new C4KeyCB<ContextMenu>(*this, &ContextMenu::KeySelUp), C4CustomKey::PRIO_Context);
 
 		Keys.clear();
@@ -104,7 +104,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Down(Keys);
 		}
-		pKeySelDown = new C4KeyBinding(Keys, "GUIContextSelDown", KEYSCOPE_Gui,
+		pKeySelDown = std::make_unique<C4KeyBinding>(Keys, "GUIContextSelDown", KEYSCOPE_Gui,
 		                               new C4KeyCB<ContextMenu>(*this, &ContextMenu::KeySelDown), C4CustomKey::PRIO_Context);
 
 		Keys.clear();
@@ -113,7 +113,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Right(Keys);
 		}
-		pKeySubmenu = new C4KeyBinding(Keys, "GUIContextSubmenu", KEYSCOPE_Gui,
+		pKeySubmenu = std::make_unique<C4KeyBinding>(Keys, "GUIContextSubmenu", KEYSCOPE_Gui,
 		                               new C4KeyCB<ContextMenu>(*this, &ContextMenu::KeySubmenu), C4CustomKey::PRIO_Context);
 
 		Keys.clear();
@@ -122,7 +122,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Left(Keys);
 		}
-		pKeyBack = new C4KeyBinding(Keys, "GUIContextBack", KEYSCOPE_Gui,
+		pKeyBack = std::make_unique<C4KeyBinding>(Keys, "GUIContextBack", KEYSCOPE_Gui,
 		                            new C4KeyCB<ContextMenu>(*this, &ContextMenu::KeyBack), C4CustomKey::PRIO_Context);
 
 		Keys.clear();
@@ -131,7 +131,7 @@ namespace C4GUI
 		{
 			ControllerKeys::Cancel(Keys);
 		}
-		pKeyAbort = new C4KeyBinding(Keys, "GUIContextAbort", KEYSCOPE_Gui,
+		pKeyAbort = std::make_unique<C4KeyBinding>(Keys, "GUIContextAbort", KEYSCOPE_Gui,
 		                             new C4KeyCB<ContextMenu>(*this, &ContextMenu::KeyAbort), C4CustomKey::PRIO_Context);
 
 		Keys.clear();
@@ -140,10 +140,10 @@ namespace C4GUI
 		{
 			ControllerKeys::Ok(Keys);
 		}
-		pKeyConfirm = new C4KeyBinding(Keys, "GUIContextConfirm", KEYSCOPE_Gui,
+		pKeyConfirm = std::make_unique<C4KeyBinding>(Keys, "GUIContextConfirm", KEYSCOPE_Gui,
 		                               new C4KeyCB<ContextMenu>(*this, &ContextMenu::KeyConfirm), C4CustomKey::PRIO_Context);
 
-		pKeyHotkey = new C4KeyBinding(C4KeyCodeEx(KEY_Any), "GUIContextHotkey", KEYSCOPE_Gui,
+		pKeyHotkey = std::make_unique<C4KeyBinding>(C4KeyCodeEx(KEY_Any), "GUIContextHotkey", KEYSCOPE_Gui,
 		                              new C4KeyCBPassKey<ContextMenu>(*this, &ContextMenu::KeyHotkey), C4CustomKey::PRIO_Context);
 	}
 
@@ -154,14 +154,6 @@ namespace C4GUI
 		// forward RemoveElement to screen
 		Screen *pScreen = GetScreen();
 		if (pScreen) pScreen->RemoveElement(this);
-		// clear key bindings
-		delete pKeySelUp;
-		delete pKeySelDown;
-		delete pKeySubmenu;
-		delete pKeyBack;
-		delete pKeyAbort;
-		delete pKeyConfirm;
-		delete pKeyHotkey;
 		// clear children to get appropriate callbacks
 		Clear();
 	}
@@ -533,7 +525,7 @@ namespace C4GUI
 		// get as entry
 		Entry *pSelEntry = (Entry *) pSelectedItem;
 		// get CB; take over pointer
-		MenuHandler *pCallback = pSelEntry->GetAndZeroCallback();
+		std::unique_ptr<MenuHandler> pCallback(pSelEntry->GetAndZeroCallback());
 		Element *pTarget = this->pTarget;
 		if (!pCallback) return;
 		// close all menus (deletes this class!) w/o sound
@@ -542,8 +534,6 @@ namespace C4GUI
 		GUISound("UI::Click");
 		// do CB
 		pCallback->OnOK(pTarget);
-		// free CB class
-		delete pCallback;
 	}
 
 	void ContextMenu::SelectItem(int32_t iIndex)
@@ -578,11 +568,6 @@ namespace C4GUI
 		RegisterContextKey();
 	}
 
-	ContextButton::~ContextButton()
-	{
-		delete pKeyContext;
-	}
-
 	void ContextButton::RegisterContextKey()
 	{
 		// reg keys for pressing the context button
@@ -593,7 +578,7 @@ namespace C4GUI
 		ContextKeys.emplace_back(K_RIGHT, KEYS_Alt);
 		ContextKeys.emplace_back(K_DOWN, KEYS_Alt);
 		ContextKeys.emplace_back(K_SPACE, KEYS_Alt);
-		pKeyContext = new C4KeyBinding(ContextKeys, "GUIContextButtonPress", KEYSCOPE_Gui,
+		pKeyContext = std::make_unique<C4KeyBinding>(ContextKeys, "GUIContextButtonPress", KEYSCOPE_Gui,
 		                               new ControlKeyCB<ContextButton>(*this, &ContextButton::KeyContext), C4CustomKey::PRIO_Ctrl);
 	}
 
