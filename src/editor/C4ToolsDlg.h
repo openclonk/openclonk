@@ -53,11 +53,11 @@ public:
 	int32_t Tool, SelectedTool;
 	int32_t Grade;
 	bool ModeIFT;
-	char Material[C4M_MaxName+1];
-	char Texture[C4M_MaxName+1];
+	std::string Material;
+	std::string Texture;
 	bool ModeBack; // If true, IFT is ignored and background material/texture is always used
-	char BackMaterial[C4M_MaxName+1];
-	char BackTexture[C4M_MaxName+1];
+	std::string BackMaterial;
+	std::string BackTexture;
 public:
 	void Default();
 	void Clear();

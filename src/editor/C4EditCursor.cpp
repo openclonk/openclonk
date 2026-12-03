@@ -1086,7 +1086,7 @@ void C4EditCursor::ApplyToolBrush()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Brush, ::Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material, pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
+	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Brush, ::Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolLine()
@@ -1094,7 +1094,7 @@ void C4EditCursor::ApplyToolLine()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Line, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material,pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
+	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Line, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(),pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolRect()
@@ -1102,7 +1102,7 @@ void C4EditCursor::ApplyToolRect()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Rect, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material, pTools->Texture, pTools->BackMaterial, pTools->BackTexture));
+	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Rect, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolFill()
@@ -1110,7 +1110,7 @@ void C4EditCursor::ApplyToolFill()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Fill, ::Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material, nullptr, nullptr, nullptr));
+	EMControl(CID_EMDrawTool, new C4ControlEMDrawTool(EMDT_Fill, ::Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material.c_str(), nullptr, nullptr, nullptr));
 }
 
 void C4EditCursor::AppendMenuItem(int num, const std::string & label)
@@ -1307,7 +1307,7 @@ void C4EditCursor::ToolFailure()
 {
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	Hold=false;
-	Console.Message(FormatString(LoadResStr("IDS_CNS_NOMATDEF"),pTools->Material,pTools->Texture).c_str());
+	Console.Message(FormatString(LoadResStr("IDS_CNS_NOMATDEF"),pTools->Material.c_str(),pTools->Texture.c_str()).c_str());
 }
 
 void C4EditCursor::ApplyToolPicker()

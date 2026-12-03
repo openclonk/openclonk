@@ -59,12 +59,12 @@ void C4ToolsDlg::InitMaterialCtrls()
 
 void C4ToolsDlg::SetMaterial(const char *szMaterial)
 {
-	SCopy(szMaterial,Material,C4M_MaxName);
+	Material = szMaterial;
 	AssertValidTexture();
 	EnableControls();
 	if (::Landscape.GetMode() == LandscapeMode::Static) UpdateTextures();
 	NeedPreviewUpdate();
-	if (ModeBack && SEqual(szMaterial, C4TLS_MatSky))
+	if (ModeBack && Material == C4TLS_MatSky)
 		SelectBackMaterial(C4TLS_MatSky);
 }
 
@@ -78,18 +78,18 @@ void C4ToolsDlg::SetTexture(const char *szTexture)
 		return;
 	}
 
-	SCopy(szTexture,Texture,C4M_MaxName);
+	Texture = szTexture;
 	NeedPreviewUpdate();
 
 	// If the front texture changes, reset the background texture
 	// to something sensible.
-	int32_t mat = MaterialMap.Get(Material);
+	int32_t mat = MaterialMap.Get(Material.c_str());
 	if (mat != MNone)
 	{
 		const C4Material* material = &MaterialMap.Map[mat];
 		if(DensitySemiSolid(material->Density))
 		{
-			if (!SEqual(BackMaterial, C4TLS_MatSky))
+			if (BackMaterial != C4TLS_MatSky)
 			{
 				SelectBackMaterial("Tunnel");
 				SelectBackTexture("tunnel");
@@ -97,8 +97,8 @@ void C4ToolsDlg::SetTexture(const char *szTexture)
 		}
 		else
 		{
-			SelectBackMaterial(Material);
-			SelectBackTexture(Texture);
+			SelectBackMaterial(Material.c_str());
+			SelectBackTexture(Texture.c_str());
 		}
 	}
 }
@@ -107,7 +107,7 @@ void C4ToolsDlg::SetBackMaterial(const char *szMaterial)
 {
 	ModeBack = true;
 
-	SCopy(szMaterial,BackMaterial,C4M_MaxName);
+	BackMaterial = szMaterial;
 	AssertValidBackTexture();
 	EnableControls();
 	if (::Landscape.GetMode() == LandscapeMode::Static) UpdateTextures();
@@ -125,7 +125,7 @@ void C4ToolsDlg::SetBackTexture(const char *szTexture)
 		return;
 	}
 
-	SCopy(szTexture,BackTexture,C4M_MaxName);
+	BackTexture = szTexture;
 }
 
 bool C4ToolsDlg::SetIFT(bool fIFT)
@@ -136,20 +136,20 @@ bool C4ToolsDlg::SetIFT(bool fIFT)
 	// Keep sensible default values in BackMaterial / BackTexture
 	if (ModeIFT == 0)
 	{
-		SCopy(C4TLS_MatSky, BackMaterial, C4M_MaxName);
+		BackMaterial = C4TLS_MatSky;
 	}
 	else
 	{
-		SCopy(C4TLS_MatSky, BackMaterial, C4M_MaxName);
-		int32_t index = ::TextureMap.GetIndexMatTex(Material);
+		BackMaterial = C4TLS_MatSky;
+		int32_t index = ::TextureMap.GetIndexMatTex(Material.c_str());
 		if (index != -1)
 		{
 			BYTE bg_index = ::TextureMap.DefaultBkgMatTex(index);
 			const C4TexMapEntry* entry = ::TextureMap.GetEntry(bg_index);
 			if (entry != nullptr)
 			{
-				SCopy(entry->GetMaterialName(), BackMaterial, C4M_MaxName);
-				SCopy(entry->GetTextureName(), BackTexture, C4M_MaxName);
+				BackMaterial = entry->GetMaterialName();
+				BackTexture = entry->GetTextureName();
 			}
 		}
 	}
@@ -219,14 +219,14 @@ void C4ToolsDlg::AssertValidTexture()
 	// Static map mode only
 	if (::Landscape.GetMode() != LandscapeMode::Static) return;
 	// Ignore if sky
-	if (SEqual(Material,C4TLS_MatSky)) return;
+	if (Material == C4TLS_MatSky) return;
 	// Current material-texture valid
-	if (::TextureMap.GetIndex(Material,Texture,false)) return;
+	if (::TextureMap.GetIndex(Material.c_str(),Texture.c_str(),false)) return;
 	// Find valid material-texture
 	const char *szTexture;
 	for (int32_t iTexture=0; (szTexture=::TextureMap.GetTexture(iTexture)); iTexture++)
 	{
-		if (::TextureMap.GetIndex(Material,szTexture,false))
+		if (::TextureMap.GetIndex(Material.c_str(),szTexture,false))
 			{ SelectTexture(szTexture); return; }
 	}
 	// No valid texture found
@@ -240,14 +240,14 @@ void C4ToolsDlg::AssertValidBackTexture()
 	// Ignore if not enabled
 	if (!ModeBack) return;
 	// Ignore if sky
-	if (SEqual(BackMaterial,C4TLS_MatSky)) return;
+	if (BackMaterial == C4TLS_MatSky) return;
 	// Current material-texture valid
-	if (::TextureMap.GetIndex(BackMaterial,BackTexture,false)) return;
+	if (::TextureMap.GetIndex(BackMaterial.c_str(),BackTexture.c_str(),false)) return;
 	// Find valid material-texture
 	const char *szTexture;
 	for (int32_t iTexture=0; (szTexture=::TextureMap.GetTexture(iTexture)); iTexture++)
 	{
-		if (::TextureMap.GetIndex(BackMaterial,szTexture,false))
+		if (::TextureMap.GetIndex(BackMaterial.c_str(),szTexture,false))
 			{ SelectBackTexture(szTexture); return; }
 	}
 	// No valid texture found

@@ -1202,8 +1202,8 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 		}
 	}
 	// Select current materials
-	SendDlgItemMessage(dlg->state->hDialog,IDC_COMBOFGMATERIAL,CB_SELECTSTRING,0,GetWideLPARAM(dlg->Material));
-	SendDlgItemMessage(dlg->state->hDialog, IDC_COMBOBGMATERIAL, CB_SELECTSTRING, 0, GetWideLPARAM(dlg->BackMaterial));
+	SendDlgItemMessage(dlg->state->hDialog,IDC_COMBOFGMATERIAL,CB_SELECTSTRING,0,GetWideLPARAM(dlg->Material.c_str()));
+	SendDlgItemMessage(dlg->state->hDialog, IDC_COMBOBGMATERIAL, CB_SELECTSTRING, 0, GetWideLPARAM(dlg->BackMaterial.c_str()));
 }
 
 void C4ToolsDlg::UpdateToolCtrls()
@@ -1246,8 +1246,8 @@ void C4ToolsDlg::UpdateTextures()
 {
 	// Refill foreground and background combo boxes in dlg
 	WORD boxes[2] = { IDC_COMBOFGTEXTURE, IDC_COMBOBGTEXTURE };
-	const char *materials[2] = { Material, BackMaterial };
-	const char *textures[2] = { Texture, BackTexture };
+	const char *materials[2] = { Material.c_str(), BackMaterial.c_str() };
+	const char *textures[2] = { Texture.c_str(), BackTexture.c_str() };
 	for (int i = 0; i < 2; ++i)
 	{
 		WORD box = boxes[i];
@@ -1315,16 +1315,16 @@ void C4ToolsDlg::NeedPreviewUpdate()
 	BYTE bCol = 0;
 	C4Pattern Pattern;
 	// Sky material: sky as pattern only
-	if (SEqual(Material,C4TLS_MatSky))
+	if (Material == C4TLS_MatSky)
 	{
 		Pattern.Set(::Landscape.GetSky().Surface, 0);
 	}
 	// Material-Texture
 	else
 	{
-		bCol=Mat2PixColDefault(::MaterialMap.Get(Material));
+		bCol=Mat2PixColDefault(::MaterialMap.Get(Material.c_str()));
 		// Get/Create TexMap entry
-		BYTE iTex = ::TextureMap.GetIndex(Material, Texture, true);
+		BYTE iTex = ::TextureMap.GetIndex(Material.c_str(), Texture.c_str(), true);
 		if (iTex)
 		{
 			// Define texture pattern
@@ -1418,11 +1418,11 @@ void C4ToolsDlg::EnableControls()
 	EnableWindow(GetDlgItem(hDialog,IDC_BUTTONFILL),(iLandscapeMode>=LandscapeMode::Exact));
 	EnableWindow(GetDlgItem(hDialog,IDC_BUTTONPICKER),(iLandscapeMode>=LandscapeMode::Static));
 	EnableWindow(GetDlgItem(hDialog,IDC_COMBOFGMATERIAL),(iLandscapeMode>=LandscapeMode::Static));
-	EnableWindow(GetDlgItem(hDialog,IDC_COMBOFGTEXTURE),(iLandscapeMode>=LandscapeMode::Static) && !SEqual(Material,C4TLS_MatSky));
-	EnableWindow(GetDlgItem(hDialog,IDC_COMBOBGMATERIAL), (iLandscapeMode >= LandscapeMode::Static) && !SEqual(Material, C4TLS_MatSky));
-	EnableWindow(GetDlgItem(hDialog, IDC_COMBOBGTEXTURE), (iLandscapeMode >= LandscapeMode::Static) && !SEqual(Material, C4TLS_MatSky) && !SEqual(BackMaterial, C4TLS_MatSky));
+	EnableWindow(GetDlgItem(hDialog,IDC_COMBOFGTEXTURE),(iLandscapeMode>=LandscapeMode::Static) && Material != C4TLS_MatSky);
+	EnableWindow(GetDlgItem(hDialog,IDC_COMBOBGMATERIAL), (iLandscapeMode >= LandscapeMode::Static) && Material != C4TLS_MatSky);
+	EnableWindow(GetDlgItem(hDialog, IDC_COMBOBGTEXTURE), (iLandscapeMode >= LandscapeMode::Static) && Material != C4TLS_MatSky && BackMaterial != C4TLS_MatSky);
 	EnableWindow(GetDlgItem(hDialog,IDC_STATICMATERIAL),(iLandscapeMode>=LandscapeMode::Static));
-	EnableWindow(GetDlgItem(hDialog,IDC_STATICTEXTURE),(iLandscapeMode>=LandscapeMode::Static) && !SEqual(Material,C4TLS_MatSky));
+	EnableWindow(GetDlgItem(hDialog,IDC_STATICTEXTURE),(iLandscapeMode>=LandscapeMode::Static) && Material != C4TLS_MatSky);
 	EnableWindow(GetDlgItem(hDialog,IDC_STATICFOREGROUND), (iLandscapeMode >= LandscapeMode::Static));
 	EnableWindow(GetDlgItem(hDialog,IDC_STATICBACKGROUND), (iLandscapeMode >= LandscapeMode::Static));
 	EnableWindow(GetDlgItem(hDialog,IDC_SLIDERGRADE),(iLandscapeMode>=LandscapeMode::Static));

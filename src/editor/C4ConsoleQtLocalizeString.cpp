@@ -97,7 +97,7 @@ QLineEdit *C4ConsoleQtLocalizeStringDlg::AddEditor(const char *language, const c
 	ui.mainGrid->addWidget(value_editor, row, 1);
 	// Add to list
 	EditedLanguage new_editor;
-	SCopy(language, new_editor.language, 2);
+	new_editor.language = std::string_view(language).substr(0, 2);
 	new_editor.value_editor = value_editor;
 	edited_languages.push_back(new_editor);
 	return value_editor;
@@ -108,7 +108,7 @@ QLineEdit *C4ConsoleQtLocalizeStringDlg::GetEditorByLanguage(const char *languag
 	// Search text editor by language ID
 	for (const auto & langs : edited_languages)
 	{
-		if (!strcmp(langs.language, language))
+		if (langs.language == language)
 		{
 			return langs.value_editor;
 		}

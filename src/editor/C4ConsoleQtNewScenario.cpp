@@ -151,12 +151,12 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddSelectedDefinitions(std
 void C4ConsoleQtDefinitionFileListModel::DefFileInfo::SetForcedSelection(const char *selected_def_filepath)
 {
 	// Filenames are assumed to be case insensitive for the Windows client
-	if (SEqualNoCase(selected_def_filepath, full_filename.c_str()))
+	if (EqualsNoCase(selected_def_filepath, full_filename))
 	{
 		// This is the def to be force-selected
 		SetSelected(true, true);
 	}
-	else if (is_root || (SEqual2NoCase(selected_def_filepath, full_filename.c_str()) && selected_def_filepath[full_filename.size()] == '\\'))
+	else if (is_root || (StartsWithNoCase(selected_def_filepath, full_filename) && selected_def_filepath[full_filename.size()] == '\\'))
 	{
 		// One of the child definitions should be force-selected
 		if (!was_opened) OpenGroup();
@@ -173,7 +173,7 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddExtraDef(const char *de
 	// But it's overkill for a case that will probably never happen and would pose just a minor nuisance if it does.
 	for (auto &iter : children)
 	{
-		if (SEqualNoCase(iter->full_filename.c_str(), def))
+		if (EqualsNoCase(iter->full_filename, def))
 		{
 			return;
 		}
@@ -361,12 +361,10 @@ void C4ConsoleQtNewScenarioDlg::AddScenarioTemplate(C4Group &parent, const char 
 	auto c4s_defs = template_c4s.Definitions.GetModulesAsList();
 	for (const char *c4s_def : c4s_defs)
 	{
-		char c4s_def_component[_MAX_PATH_LEN];
-		int32_t i = 0;
 		bool is_extra_def = false;
-		while (SCopySegment(c4s_def, i++, c4s_def_component, '\\', _MAX_PATH))
+		for (size_t i = 0; std::optional<std::string_view> c4s_def_component = GetSection(c4s_def, i, '\\'); ++i)
 		{
-			if (!WildcardMatch(C4CFN_DefFiles, c4s_def_component))
+			if (!WildcardMatch(C4CFN_DefFiles, std::string(*c4s_def_component).c_str()))
 			{
 				is_extra_def = true;
 				break;
