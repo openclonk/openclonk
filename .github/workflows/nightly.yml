@@ -85,10 +85,9 @@ jobs:
   macos:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # Intel (x86_64, runs on Apple Silicon via Rosetta): GitHub's Apple Silicon
-    # runners never picked up our jobs. The app needs at least the macOS
-    # version of the runner, like the Homebrew libraries it bundles.
-    runs-on: macos-15-intel
+    # Apple Silicon. The app needs at least the macOS version of the runner,
+    # like the Homebrew libraries it bundles.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
@@ -124,10 +123,17 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
-          if [ -z "$MACOS_CERTIFICATE" ]; then
-            echo "No signing certificate configured, the app stays unsigned."; exit 0
-          fi
           app=dist/OpenClonk/OpenClonk.app
+          if [ -z "$MACOS_CERTIFICATE" ]; then
+            # Copying libraries and game data into the app broke the linker's
+            # ad-hoc signature, which makes macOS call the app "damaged".
+            # Sign it ad hoc again, so it is only "from an unidentified developer".
+            echo "No signing certificate configured, signing ad hoc."
+            codesign --force --sign - "$app"/Contents/Frameworks/*.dylib
+            codesign --force --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            exit 0
+          fi
           # A temporary keychain with the Developer ID certificate
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password=$(uuidgen)
@@ -156,12 +162,12 @@ jobs:
           security delete-keychain "$keychain"
       - name: Zip
         run: |
-          ditto -c -k --keepParent dist/OpenClonk OpenClonk-nightly-macos-x86_64.zip
-          du -sh dist/OpenClonk OpenClonk-nightly-macos-x86_64.zip
+          ditto -c -k --keepParent dist/OpenClonk OpenClonk-nightly-macos-arm64.zip
+          du -sh dist/OpenClonk OpenClonk-nightly-macos-arm64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: macos
-          path: OpenClonk-nightly-macos-x86_64.zip
+          path: OpenClonk-nightly-macos-arm64.zip
           retention-days: 7
 
   linux:
