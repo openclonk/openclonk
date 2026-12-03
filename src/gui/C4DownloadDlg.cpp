@@ -48,10 +48,9 @@ void C4DownloadDlg::SetStatus(const char *szNewText, int32_t iProgressPercent)
 	pIcon->SetBounds(caMain.GetFromLeft(C4GUI_IconWdt, C4GUI_IconWdt));
 	// place message label
 	// use text with line breaks
-	StdStrBuf sMsgBroken;
-	int iMsgHeight = ::GraphicsResource.TextFont.BreakMessage(szNewText, caMain.GetInnerWidth(), &sMsgBroken, true);
+	auto [sMsgBroken, iMsgHeight] = ::GraphicsResource.TextFont.BreakMessage(szNewText, caMain.GetInnerWidth(), true);
 	pStatusLabel->SetBounds(caMain.GetFromTop(iMsgHeight));
-	pStatusLabel->SetText(sMsgBroken.getData());
+	pStatusLabel->SetText(sMsgBroken.c_str());
 	// place progress bar
 	if (iProgressPercent >= 0)
 	{
@@ -94,13 +93,13 @@ void C4DownloadDlg::OnIdle()
 		Close(HTTPClient.isSuccess());
 		return;
 	}
-	StdStrBuf sStatus; int32_t iProgress = -1;
-	StdStrBuf sSize("");
+	std::string sStatus; int32_t iProgress = -1;
+	std::string sSize;
 	// download in progress: Update status
 	if (!HTTPClient.isConnected())
 	{
 		// still connecting
-		sStatus.Ref(LoadResStr("IDS_DL_STATUSCONNECTING"));
+		sStatus = LoadResStr("IDS_DL_STATUSCONNECTING");
 	}
 	else
 	{
@@ -109,18 +108,18 @@ void C4DownloadDlg::OnIdle()
 		if (!iSize)
 		{
 			// file size unknown: No header received.
-			sStatus.Ref(LoadResStr("IDS_PRC_CONNECTED"));
+			sStatus = LoadResStr("IDS_PRC_CONNECTED");
 		}
 		else
 		{
 			// file size known: Download in progress
-			sStatus.Ref(LoadResStr("IDS_CTL_DL_PROGRESS"));
+			sStatus = LoadResStr("IDS_CTL_DL_PROGRESS");
 			if (iSize <= 1024)
-				sSize.Format(" (%ld Bytes)", (long)iSize);
+				sSize = FormatString(" (%ld Bytes)", (long)iSize);
 			else if (iSize <= 1024*1024)
-				sSize.Format(" (%ld KB)", (long)(iSize/1024));
+				sSize = FormatString(" (%ld KB)", (long)(iSize/1024));
 			else
-				sSize.Format(" (%ld MB)", (long)(iSize/1024/1024));
+				sSize = FormatString(" (%ld MB)", (long)(iSize/1024/1024));
 			iProgress = int64_t(100) * HTTPClient.getDownloadedSize() / iSize;
 		}
 	}
@@ -178,13 +177,13 @@ bool C4DownloadDlg::DownloadFile(const char *szDLType, C4GUI::Screen *pScreen, c
 		// show an appropriate error
 		const char *szError = pDlg->GetError();
 		if (!szError || !*szError) szError = LoadResStr("IDS_PRC_UNKOWNERROR");
-		StdStrBuf sError;
-		sError.Format(LoadResStr("IDS_PRC_DOWNLOADERROR"), GetFilename(szURL), szError);
+		std::string sError = FormatString(LoadResStr("IDS_PRC_DOWNLOADERROR"), GetFilename(szURL), szError);
 		// it's a 404: display extended message
 		if (SSearch(szError, "404") && szNotFoundMessage)
-			{ sError.Append("|"); sError.Append(szNotFoundMessage); }
+			{ sError += "|"; sError += szNotFoundMessage; }
 		// display message
-		pScreen->ShowMessageModal(sError.getData(), FormatString(LoadResStr("IDS_CTL_DL_TITLE"), szDLType).c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error, nullptr);
+		pScreen->ShowMessageModal(sError.c_str(),
+ FormatString(LoadResStr("IDS_CTL_DL_TITLE"), szDLType).c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error, nullptr);
 		delete pDlg;
 		return false;
 	}

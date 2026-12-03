@@ -57,7 +57,7 @@ namespace C4GUI
 		// set new button text
 		if (szToText)
 		{
-			sText.Copy(szToText);
+			sText = szToText;
 			// expand hotkey markup
 			ExpandHotkeyMarkup(sText, cHotkey);
 		}
@@ -107,7 +107,7 @@ namespace C4GUI
 		    ::GraphicsResource.CaptionFont) :
 				   ::GraphicsResource.TitleFont);
 		iTextHgt = rUseFont.GetLineHeight();
-		pDraw->TextOut(sText.getData(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4GUI_ButtonFontClr, ACenter, true);
+		pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4GUI_ButtonFontClr, ACenter, true);
 	}
 
 	bool Button::KeyButtonDown()
@@ -228,10 +228,10 @@ namespace C4GUI
 				pDraw->ResetBlitMode();
 			}
 		// some icon buttons have captions. draw caption below button
-		if (sText.getLength())
+		if (!sText.empty())
 		{
 			CStdFont &rUseFont = pCustomFont ? *pCustomFont : ::GraphicsResource.TextFont;
-			pDraw->TextOut(sText.getData(), rUseFont, 1.0f, cgo.Surface, x0+rcBounds.Wdt/2, y0+rcBounds.Hgt, pCustomFont ? dwCustomFontClr : C4GUI_CaptionFontClr, ACenter);
+			pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, x0+rcBounds.Wdt/2, y0+rcBounds.Hgt, pCustomFont ? dwCustomFontClr : C4GUI_CaptionFontClr, ACenter);
 		}
 	}
 
@@ -244,9 +244,10 @@ namespace C4GUI
 		// set tooltip and expand hotkey
 		if (tooltip_text)
 		{
-			StdStrBuf tooltip_text_buf(tooltip_text);
+			std::string tooltip_text_buf(tooltip_text);
 			if (!cHotkey) ExpandHotkeyMarkup(tooltip_text_buf, cHotkey, true);
-			SetToolTip(tooltip_text_buf.getData(), true);
+			SetToolTip(tooltip_text_buf.c_str(), true);
+
 		}
 	}
 
@@ -327,10 +328,11 @@ namespace C4GUI
 			dwTextClr = dwTextClrInact;
 		}
 		// draw caption text
-		if (sText.getLength()>0)
+		if (!sText.empty())
+
 		{
 			CStdFont *pUseFont = pFont ? pFont : &(::GraphicsResource.GetFontByHeight(rcBounds.Hgt, &fFontZoom));
-			pDraw->TextOut(sText.getData(), *pUseFont, fFontZoom, cgo.Surface, (int)(x0+iTxtOffX), (int)(y0+iTxtOffY), dwTextClr, byTxtAlign, true);
+			pDraw->TextOut(sText.c_str(), *pUseFont, fFontZoom, cgo.Surface, (int)(x0+iTxtOffX), (int)(y0+iTxtOffY), dwTextClr, byTxtAlign, true);
 		}
 		/*
 		if (fEnabled) if (fMouseOver && IsInActiveDlg(false))

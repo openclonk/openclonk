@@ -26,12 +26,13 @@ public:
 private:
 	struct Entry
 	{
-		StdStrBuf Text;
+		std::optional<std::string> Text; // not set: cell is empty (unlike a cell set to "")
 		int32_t iVal{0};
 
-		Entry() : Text() { }
+		Entry() = default;
 		void GrabFrom(Entry *pFrom) // grab data w/o copy
-		{ Text.Take(std::move(pFrom->Text)); iVal = pFrom->iVal; }
+		{ Text = std::move(pFrom->Text); pFrom->Text.reset(); iVal = pFrom->iVal; }
+
 		void SwapWith(Entry *pSwap);
 	};
 private:

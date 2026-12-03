@@ -267,8 +267,9 @@ private:
 	C4Rect rctIconSmall;    // bounds for small icon
 	C4Rect rctIconLarge;    // bounds for large icon
 
-	StdStrBuf sInfoText[InfoLabelCount];
-	StdStrBuf sInfoTextRight[InfoLabelCount];
+	std::string sInfoText[InfoLabelCount];
+	std::string sInfoTextRight[InfoLabelCount];
+
 
 	void AddStatusIcon(C4GUI::Icons eIcon, const char *szToolTip, bool insertLeft=true); // add a status icon with the specified tooltip
 

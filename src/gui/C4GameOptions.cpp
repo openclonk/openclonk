@@ -222,7 +222,8 @@ void C4GameOptionsList::OptionControlRate::DoDropdownSelChange(int32_t idNewSele
 
 void C4GameOptionsList::OptionControlRate::Update()
 {
-	if (atoi(pDropdownList->GetText().getData()) == ::Control.ControlRate) return;
+	if (atoi(pDropdownList->GetText())
+ == ::Control.ControlRate) return;
 	pDropdownList->SetText(FormatString("%d", ::Control.ControlRate).c_str());
 }
 
@@ -281,8 +282,9 @@ void C4GameOptionsList::OptionTeamDist::DoDropdownSelChange(int32_t idNewSelecti
 
 void C4GameOptionsList::OptionTeamDist::Update()
 {
-	StdStrBuf sOption; sOption.Take(Game.Teams.GetTeamDistString());
-	pDropdownList->SetText(sOption.getData());
+	std::string sOption = Game.Teams.GetTeamDistString();
+	pDropdownList->SetText(sOption.c_str());
+
 }
 
 

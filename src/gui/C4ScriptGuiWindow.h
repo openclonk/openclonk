@@ -134,7 +134,7 @@ class C4ScriptGuiWindowProperty
 		C4Object *obj;
 		C4Def *def;
 		C4GUI::FrameDecoration *deco;
-		StdCopyStrBuf *strBuf;
+		std::string *strBuf;
 		C4ScriptGuiWindowAction *action;
 	} Prop;
 
@@ -164,7 +164,8 @@ class C4ScriptGuiWindowProperty
 	C4Object *GetObject() { return current->obj; }
 	C4Def *GetDef() { return current->def; }
 	C4GUI::FrameDecoration *GetFrameDecoration() { return current->deco; }
-	StdCopyStrBuf *GetStrBuf() { return current->strBuf; }
+	std::string *GetStrBuf() { return current->strBuf; }
+
 	C4ScriptGuiWindowAction *GetAction() { return current->action; }
 	std::list<C4ScriptGuiWindowAction*> GetAllActions(); // used to synchronize actions
 

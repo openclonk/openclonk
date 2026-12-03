@@ -38,21 +38,21 @@ C4GoalDisplay::GoalPicture::GoalPicture(const C4Rect &rcBounds, C4ID idGoal, boo
 	// bounds
 	SetBounds(rcBounds);
 	// can't get specialized desc from object at the moment because of potential script callbacks!
-	StdStrBuf strGoalName;
+	std::string strGoalName;
 	// just get desc from def
 	C4Def *pGoalDef = ::Definitions.ID2Def(idGoal);
 	if (pGoalDef)
 	{
-		strGoalName.Copy(pGoalDef->GetName());
+		strGoalName = pGoalDef->GetName();
 		// strGoalDesc.Copy(pGoalDef->GetDesc());
 	}
 	// get tooltip
-	StdStrBuf sToolTip;
+	std::string sToolTip;
 	if (fFulfilled)
-		sToolTip.Format(LoadResStr("IDS_DESC_GOALFULFILLED"), strGoalName.getData());
+		sToolTip = FormatString(LoadResStr("IDS_DESC_GOALFULFILLED"), strGoalName.c_str());
 	else
-		sToolTip.Format(LoadResStr("IDS_DESC_GOALNOTFULFILLED"), strGoalName.getData());
-	SetToolTip(sToolTip.getData());
+		sToolTip = FormatString(LoadResStr("IDS_DESC_GOALNOTFULFILLED"), strGoalName.c_str());
+	SetToolTip(sToolTip.c_str());
 	// create buffered picture of goal definition
 	C4Def *pDrawDef = ::Definitions.ID2Def(idGoal);
 	if (pDrawDef)
@@ -267,16 +267,16 @@ void C4GameOverDlg::Update()
 void C4GameOverDlg::SetNetResult(const char *szResultString, C4RoundResults::NetResult eResultType, size_t iPendingStreamingData, bool fIsStreaming)
 {
 	// add info about pending streaming data
-	StdStrBuf sResult(szResultString);
+	std::string sResult(szResultString ? szResultString : "");
 	if (fIsStreaming)
 	{
-		sResult.AppendChar('|');
-		sResult.AppendFormat("[!]Transmitting record to league server... (%d kb remaining)", int(iPendingStreamingData/1024));
+		sResult += '|';
+		sResult += FormatString("[!]Transmitting record to league server... (%d kb remaining)", int(iPendingStreamingData/1024));
 	}
 	// message linebreak into box
-	StdStrBuf sBrokenResult;
-	::GraphicsResource.TextFont.BreakMessage(sResult.getData(), pNetResultLabel->GetBounds().Wdt, &sBrokenResult, true);
-	pNetResultLabel->SetText(sBrokenResult.getData(), false);
+	std::string sBrokenResult = std::get<0>(::GraphicsResource.TextFont.BreakMessage(sResult.c_str(), pNetResultLabel->GetBounds().Wdt, true));
+	pNetResultLabel->SetText(sBrokenResult.c_str(), false);
+
 	// all done?
 	if (eResultType != C4RoundResults::NR_None && !fIsStreaming)
 	{

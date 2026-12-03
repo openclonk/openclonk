@@ -35,13 +35,13 @@ namespace C4GUI
 // --------------------------------------------------
 // Generic helpers
 
-	bool ExpandHotkeyMarkup(StdStrBuf &sText, uint32_t &rcHotkey, bool for_tooltip)
+	bool ExpandHotkeyMarkup(std::string &sText, uint32_t &rcHotkey, bool for_tooltip)
 	{
 		const char *HotkeyMarkup = (for_tooltip ? "<c ff800000>%s</c>" : "<c ffffff7f>%s</c>");
 
-		StdStrBuf output;
+		std::string output;
 
-		const char *input = sText.getData();
+		const char *input = sText.c_str();
 		rcHotkey = 0;
 
 		// Iterate over all input characters
@@ -50,7 +50,7 @@ namespace C4GUI
 			if (*input != '&')
 			{
 				// This will correctly copy UTF-8 chars too
-				output.AppendChar(*input++);
+				output += *input++;
 			}
 			else
 			{
@@ -59,16 +59,15 @@ namespace C4GUI
 				{
 					// If the ampersand is followed by another ampersand, or it is the last character, copy it verbatimly
 					// Note: This means you can't use an ampersand as an accelerator key.
-					output.AppendChar(*input);
+					output += *input;
 				}
 				else
 				{
 					// Store the start of the hotkey so we can copy it later
 					const char *accel_start = input;
 					rcHotkey = GetNextCharacter(&input);
-					// Using std::string because StdStrBuf doesn't have a ctor from two iterators
 					std::string accel(accel_start, input);
-					output.AppendFormat(HotkeyMarkup, accel.c_str());
+					output += FormatString(HotkeyMarkup, accel.c_str());
 
 					// Converting a char code to upper case isn't trivial for unicode. (This should really just use ICU.)
 					if (Inside(rcHotkey, static_cast<uint32_t>('a'), static_cast<uint32_t>('z')))
@@ -78,7 +77,7 @@ namespace C4GUI
 					else if (!Inside(rcHotkey, static_cast<uint32_t>('A'), static_cast<uint32_t>('Z')))
 					{
 						// Warn about accelerator keys outside the basic latin alphabet.
-						LogF(LoadResStr("IDS_ERR_UNSUPPORTED_ACCELERATOR"), accel.c_str(), sText.getData());
+						LogF(LoadResStr("IDS_ERR_UNSUPPORTED_ACCELERATOR"), accel.c_str(), sText.c_str());
 					}
 				}
 			}
@@ -90,7 +89,7 @@ namespace C4GUI
 			return false;
 		}
 
-		sText.Take(output);
+		sText = std::move(output);
 		// done, success
 		return true;
 	}
@@ -409,7 +408,7 @@ namespace C4GUI
 	void Element::SetToolTip(const char *szNewTooltip, bool is_immediate)
 	{
 		// store tooltip
-		if (szNewTooltip) ToolTip.Copy(szNewTooltip); else ToolTip.Clear();
+		if (szNewTooltip) ToolTip = szNewTooltip; else ToolTip.reset();
 		// store immediate flag
 		is_immediate_tooltip = is_immediate;
 	}
@@ -423,7 +422,8 @@ namespace C4GUI
 	const char *Element::GetToolTip()
 	{
 		// fallback to parent tooltip, if own is not assigned
-		return (!pParent || !ToolTip.isNull()) ? ToolTip.getData() : pParent->GetToolTip();
+		return (!pParent || ToolTip) ? GetOwnToolTip() : pParent->GetToolTip();
+
 	}
 
 	ContextHandler *Element::GetContextHandler()
@@ -1009,11 +1009,11 @@ namespace C4GUI
 	void Screen::DrawToolTip(const char *szTip, C4TargetFacet &cgo, float x, float y)
 	{
 		CStdFont *pUseFont = &(::GraphicsResource.TooltipFont);
-		StdStrBuf sText;
-		pUseFont->BreakMessage(szTip, std::min<int32_t>(C4GUI_MaxToolTipWdt, std::max<int32_t>(cgo.Wdt, 50)), &sText, true);
+		std::string sText = std::get<0>(pUseFont->BreakMessage(szTip, std::min<int32_t>(C4GUI_MaxToolTipWdt, std::max<int32_t>(cgo.Wdt, 50)), true));
 		// get tooltip rect
 		int32_t tWdt,tHgt;
-		if (pUseFont->GetTextExtent(sText.getData(), tWdt, tHgt, true))
+		if (pUseFont->GetTextExtent(sText.c_str()
+, tWdt, tHgt, true))
 		{
 			tWdt+=6; tHgt+=4;
 			int32_t tX, tY;
@@ -1023,7 +1023,8 @@ namespace C4GUI
 			pDraw->DrawBoxDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-2, C4GUI_ToolTipBGColor);
 			pDraw->DrawFrameDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-1, C4GUI_ToolTipFrameColor);
 			// draw tooltip
-			pDraw->TextOut(sText.getData(), *pUseFont, 1.0f, cgo.Surface, tX+3,tY+1, C4GUI_ToolTipColor, ALeft);
+			pDraw->TextOut(sText.c_str()
+, *pUseFont, 1.0f, cgo.Surface, tX+3,tY+1, C4GUI_ToolTipColor, ALeft);
 			// while there's a tooltip, redraw the bg, because it might overlap
 			::GraphicsSystem.InvalidateBg();
 		}

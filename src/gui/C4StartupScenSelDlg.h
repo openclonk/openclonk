@@ -54,7 +54,7 @@ public:
 		friend class Folder;
 
 	protected:
-		StdCopyStrBuf sName, sFilename, sDesc, sVersion, sAuthor;
+		std::string sName, sFilename, sDesc, sVersion, sAuthor;
 		C4FacetSurface fctIcon, fctTitle;
 		bool fBaseLoaded, fExLoaded;
 		int iIconIndex;
@@ -65,36 +65,36 @@ public:
 		Entry(class C4ScenarioListLoader *pLoader, class Folder *pParent);
 		virtual ~Entry(); // dtor: unlink from tree
 
-		bool Load(C4Group *pFromGrp, const StdStrBuf *psFilename, bool fLoadEx); // load as child if pFromGrp, else directly from filename
+		bool Load(C4Group *pFromGrp, const std::string *psFilename, bool fLoadEx); // load as child if pFromGrp, else directly from filename
 		virtual bool LoadCustom(C4Group &rGrp, bool fNameLoaded, bool fIconLoaded) { return true; } // load custom data for entry type (e.g. scenario title fallback in Scenario.txt)
 		virtual bool LoadCustomPre(C4Group &rGrp) { return true; } // preload stuff that's early in the group (Scenario.txt)
 		virtual bool Start() = 0; // start/open entry
 		virtual Folder *GetIsFolder() { return nullptr; } // return this if this is a folder
 
-		const StdStrBuf &GetName() const { return sName; }
-		const StdStrBuf &GetEntryFilename() const { return sFilename; }
-		const StdStrBuf &GetVersion() const { return sVersion; }
-		const StdStrBuf &GetAuthor() const { return sAuthor; }
+		const std::string &GetName() const { return sName; }
+		const std::string &GetEntryFilename() const { return sFilename; }
+		const std::string &GetVersion() const { return sVersion; }
+		const std::string &GetAuthor() const { return sAuthor; }
 		const C4Facet &GetIconFacet() const { return fctIcon; }
 		const C4Facet &GetTitlePicture() const { return fctTitle; }
-		const StdStrBuf &GetDesc() const { return sDesc; }
+		const std::string &GetDesc() const { return sDesc; }
 		int GetIconIndex() { return iIconIndex; }
 		int GetDifficulty() { return iDifficulty; }
 		int GetFolderIndex() { return iFolderIndex; }
 		Entry *GetNext() const { return pNext; }
 		class Folder *GetParent() const { return pParent; }
-		virtual StdStrBuf GetTypeName() = 0;
+		virtual const char *GetTypeName() = 0;
 		virtual bool GetAchievement(int32_t idx, C4Facet *out_facet, const char **out_description) { return false; } // return true and fill output parameters if player got the indexed achievement
 
-		static Entry *CreateEntryForFile(const StdStrBuf &sFilename, C4ScenarioListLoader *pLoader, Folder *pParent); // create correct entry type based on file extension
+		static Entry *CreateEntryForFile(const std::string &sFilename, C4ScenarioListLoader *pLoader, Folder *pParent); // create correct entry type based on file extension
 
-		virtual bool CanOpen(StdStrBuf &sError, bool &CanHide) { return true; } // whether item can be started/opened (e.g. mission access, unregistered)
+		virtual bool CanOpen(std::string &sError, bool &CanHide) { return true; } // whether item can be started/opened (e.g. mission access, unregistered)
 		virtual bool IsGrayed() { return false; } // additional condition for graying out - notice unreg folders are grayed but can still be opened
 		virtual bool IsHidden() { return false; } // condition for hiding element completely
 		virtual bool HasMissionAccess() const { return true; }
 		virtual bool HasUnregisteredAccess() const { return false; }
-		virtual StdStrBuf GetOpenText() = 0; // get open button text
-		virtual StdStrBuf GetOpenTooltip() = 0;
+		virtual const char *GetOpenText() = 0; // get open button text
+		virtual const char *GetOpenTooltip() = 0;
 
 		virtual const char *GetDefaultExtension() { return nullptr; } // extension to be added when item is renamed
 		virtual bool SetTitleInGroup(C4Group &rGrp, const char *szNewTitle);
@@ -113,7 +113,7 @@ public:
 		C4ScenarioParameterDefs ParameterDefs;
 		C4ScenarioParameters Parameters; // each entry caches its parameters set by the user
 		C4FacetSurface fctAchievements[C4StartupScenSel_MaxAchievements];
-		StdCopyStrBuf sAchievementDescriptions[C4StartupScenSel_MaxAchievements];
+		std::string sAchievementDescriptions[C4StartupScenSel_MaxAchievements];
 		int32_t nAchievements;
 		bool fNoMissionAccess;
 		int32_t iMinPlrCount;
@@ -126,16 +126,16 @@ public:
 		bool LoadCustomPre(C4Group &rGrp) override; // load scenario core
 		bool Start() override; // launch scenario!
 
-		bool CanOpen(StdStrBuf &sError, bool &CanHide) override; // check mission access, player count, etc.
+		bool CanOpen(std::string &sError, bool &CanHide) override; // check mission access, player count, etc.
 		bool IsGrayed() override { return false; } // additional option for graying out
 		bool IsHidden() override { return C4S.Head.Secret && !HasMissionAccess(); } // condition for hiding element completely
 		bool HasMissionAccess() const override { return !fNoMissionAccess; };         // check mission access only
-		StdStrBuf GetOpenText() override; // get open button text
-		StdStrBuf GetOpenTooltip() override;
+		const char *GetOpenText() override; // get open button text
+		const char *GetOpenTooltip() override;
 		const C4Scenario &GetC4S() const { return C4S; } // get scenario core
 		bool GetAchievement(int32_t idx, C4Facet *out_facet, const char **out_description) override; // return true and fill output parameters if player got the indexed achievement
 
-		StdStrBuf GetTypeName() override { return StdCopyStrBuf(LoadResStr("IDS_TYPE_SCENARIO"), true); }
+		const char *GetTypeName() override { return LoadResStr("IDS_TYPE_SCENARIO"); }
 
 		const char *GetDefaultExtension() override { return "ocs"; }
 
@@ -161,13 +161,13 @@ public:
 
 		bool LoadCustomPre(C4Group &rGrp) override; // load folder core
 
-		bool LoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf *psFilename, bool fLoadEx, bool fReload); // load folder contents as child if pFromGrp, else directly from filename
+		bool LoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string *psFilename, bool fLoadEx, bool fReload); // load folder contents as child if pFromGrp, else directly from filename
 		uint32_t GetEntryCount() const;
 
 	protected:
 		void ClearChildren();
 		void Sort();
-		virtual bool DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf &sFilename, bool fLoadEx) = 0; // load folder contents as child if pFromGrp, else directly from filename
+		virtual bool DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string &sFilename, bool fLoadEx) = 0; // load folder contents as child if pFromGrp, else directly from filename
 
 	public:
 		bool Start() override; // open as subfolder
@@ -176,10 +176,10 @@ public:
 		void Resort() { Sort(); }
 		Entry *FindEntryByName(const char *szFilename) const; // find entry by filename comparison
 
-		bool CanOpen(StdStrBuf &sError, bool &CanHide) override { return true; } // can always open folders
+		bool CanOpen(std::string &sError, bool &CanHide) override { return true; } // can always open folders
 		bool IsGrayed() override; // unreg folders can be opened to view stuff but they are still grayed out for clarity
-		StdStrBuf GetOpenText() override; // get open button text
-		StdStrBuf GetOpenTooltip() override;
+		const char *GetOpenText() override; // get open button text
+		const char *GetOpenTooltip() override;
 		C4MapFolderData *GetMapData() const { return pMapData; }
 
 		virtual const C4ScenarioParameterDefs *GetAchievementDefs() const { return nullptr; }
@@ -199,14 +199,14 @@ public:
 
 		const char *GetDefaultExtension() override { return "ocf"; }
 
-		StdStrBuf GetTypeName() override { return StdCopyStrBuf(LoadResStr("IDS_TYPE_FOLDER"), true); }
+		const char *GetTypeName() override { return LoadResStr("IDS_TYPE_FOLDER"); }
 
 		const C4ScenarioParameterDefs *GetAchievementDefs() const override { return &AchievementDefs; }
 		const C4AchievementGraphics *GetAchievementGfx() const override { return &AchievementGfx; }
 
 	protected:
 		bool LoadCustom(C4Group &rGrp, bool fNameLoaded, bool fIconLoaded) override; // load custom data for entry type - icon fallback to folder icon
-		bool DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf &sFilename, bool fLoadEx) override; // load folder contents as child if pFromGrp, else directly from filename
+		bool DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string &sFilename, bool fLoadEx) override; // load folder contents as child if pFromGrp, else directly from filename
 	};
 
 	// regular, open folder: Read through by directory iterator
@@ -216,13 +216,13 @@ public:
 		RegularFolder(class C4ScenarioListLoader *pLoader, Folder *pParent) : Folder(pLoader, pParent) {}
 		~RegularFolder() override;
 
-		StdStrBuf GetTypeName() override { return StdCopyStrBuf(LoadResStr("IDS_TYPE_DIRECTORY"), true); }
+		const char *GetTypeName() override { return LoadResStr("IDS_TYPE_DIRECTORY"); }
 
 		void Merge(const char *szPath);
 
 	protected:
 		bool LoadCustom(C4Group &rGrp, bool fNameLoaded, bool fIconLoaded) override; // load custom data for entry type - icon fallback to folder icon
-		bool DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf &sFilename, bool fLoadEx) override; // load folder contents as child if pFromGrp, else directly from filename
+		bool DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string &sFilename, bool fLoadEx) override; // load folder contents as child if pFromGrp, else directly from filename
 
 		typedef std::list<std::string> NameList;
 		NameList contents;
@@ -232,7 +232,7 @@ private:
 	RegularFolder *pRootFolder;
 	Folder *pCurrFolder; // scenario list in working directory
 	int32_t iLoading, iProgress, iMaxProgress;
-	StdCopyStrBuf current_load_info; // extra string for currently loaded item
+	std::string current_load_info; // extra string for currently loaded item
 	bool fAbortThis, fAbortPrevious; // activity state
 	const C4ScenarioParameters &Achievements;
 
@@ -249,7 +249,7 @@ public:
 	bool DoProcessCallback(int32_t iProgress, int32_t iMaxProgress, const char *current_load_info); // returns false if the activity was aborted
 
 public:
-	bool Load(const StdStrBuf &sRootFolder); // (unthreaded) loading of all entries in root folder
+	bool Load(const std::string &sRootFolder); // (unthreaded) loading of all entries in root folder; empty: load from all data paths
 	bool Load(Folder *pSpecifiedFolder, bool fReload); // (unthreaded) loading of all entries in subfolder
 	bool LoadExtended(Entry *pEntry); // (unthreaded) loading of desc and title image of specified entry
 	bool FolderBack(); // go upwards by one folder
@@ -263,7 +263,7 @@ public:
 	int32_t GetProgress() const { return iProgress; }
 	int32_t GetMaxProgress() const { return iMaxProgress; }
 	int32_t GetProgressPercent() const { return iProgress * 100 / std::max<int32_t>(iMaxProgress, 1); }
-	const char *GetProgressInfo() const { return current_load_info.getData(); }
+	const char *GetProgressInfo() const { return current_load_info.c_str(); }
 
 	const C4ScenarioParameters &GetAchievements() const { return Achievements; }
 };
@@ -280,11 +280,11 @@ private:
 	struct Scenario
 	{
 		// compiled data
-		StdStrBuf sFilename;
-		StdStrBuf sBaseImage, sOverlayImage;
+		std::string sFilename;
+		std::string sBaseImage, sOverlayImage;
 
 		// parameters for title as drawn on the map (if desired; otherwise sTitle empty)
-		StdStrBuf sTitle;
+		std::string sTitle;
 		int32_t iTitleFontSize;
 		uint32_t dwTitleInactClr, dwTitleActClr;
 		int32_t iTitleOffX, iTitleOffY;
@@ -306,8 +306,8 @@ private:
 	struct AccessGfx
 	{
 		// compiled data
-		StdStrBuf sPassword;
-		StdStrBuf sOverlayImage;
+		std::string sPassword;
+		std::string sOverlayImage;
 		C4Rect rcOverlayPos;
 		FLOAT_RECT rcfOverlayPos;
 
@@ -463,7 +463,8 @@ protected:
 	bool KeyRename();
 	bool KeyDelete();
 	bool KeyCheat();
-	void KeyCheat2(const StdStrBuf &rsCheatCode);
+	void KeyCheat2(const std::string &rsCheatCode);
+
 
 	void DeleteConfirm(ScenListItem *pSel);
 

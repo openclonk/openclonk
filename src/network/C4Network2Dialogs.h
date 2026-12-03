@@ -229,9 +229,10 @@ protected:
 	void OnBtnLeague(C4GUI::Control *btn);
 	void OnBtnRecord(C4GUI::Control *btn);
 	void OnBtnPassword(C4GUI::Control *btn);
-	void OnPasswordSet(const StdStrBuf &rsNewPassword);
+	void OnPasswordSet(const std::string &rsNewPassword);
 	void OnBtnComment(C4GUI::Control *btn);
-	void OnCommentSet(const StdStrBuf &rsNewComment);
+	void OnCommentSet(const std::string &rsNewComment);
+
 
 public:
 	void UpdatePasswordBtn();

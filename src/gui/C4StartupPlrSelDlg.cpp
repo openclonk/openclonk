@@ -38,16 +38,16 @@ const uint32_t PlayerColorValueLowBound = 64;
 
 // ----- C4Utilities
 
-StdStrBuf TimeString(int iSeconds)
+std::string TimeString(int iSeconds)
 {
 	int iHours = iSeconds / 3600; iSeconds -= 3600*iHours;
 	int iMinutes = iSeconds / 60; iSeconds -= 60*iMinutes;
 	return FormatString("%02d:%02d:%02d",iHours,iMinutes,iSeconds);
 }
 
-StdStrBuf DateString(int iTime)
+std::string DateString(int iTime)
 {
-	if (!iTime) return StdStrBuf("", true);
+	if (!iTime) return std::string();
 	time_t tTime = iTime;
 	struct tm *pLocalTime;
 	pLocalTime=localtime(&tTime);
@@ -139,10 +139,10 @@ void C4StartupPlrSelDlg::ListItem::UpdateOwnPos()
 	// nothing to reposition for now...
 }
 
-void C4StartupPlrSelDlg::ListItem::SetFilename(const StdStrBuf &sNewFN)
+void C4StartupPlrSelDlg::ListItem::SetFilename(const std::string &sNewFN)
 {
 	// just set fn - UpdateCore-call will follow later
-	Filename.Copy(sNewFN);
+	Filename = sNewFN;
 }
 
 bool C4StartupPlrSelDlg::ListItem::CheckNameHotkey(const char * c)
@@ -163,17 +163,17 @@ C4StartupPlrSelDlg::PlayerListItem::PlayerListItem(C4StartupPlrSelDlg *pForDlg, 
 {
 }
 
-void C4StartupPlrSelDlg::PlayerListItem::Load(const StdStrBuf &rsFilename)
+void C4StartupPlrSelDlg::PlayerListItem::Load(const std::string &rsFilename)
 {
 	int32_t iHeight = GetBounds().Hgt;
 	// backup filename
 	SetFilename(rsFilename);
 	// load player info
 	C4Group PlrGroup;
-	if (!PlrGroup.Open(Config.AtUserDataPath(rsFilename.getData())))
-		throw LoadError(FormatString("Error loading player file from %s: Error opening group: %s", rsFilename.getData(), PlrGroup.GetError()));
+	if (!PlrGroup.Open(Config.AtUserDataPath(rsFilename.c_str())))
+		throw LoadError(FormatString("Error loading player file from %s: Error opening group: %s", rsFilename.c_str(), PlrGroup.GetError()));
 	if (!Core.Load(PlrGroup))
-		throw LoadError(FormatString("Error loading player file from %s: Core data invalid or missing (Group: %s)!", rsFilename.getData(), PlrGroup.GetError()));
+		throw LoadError(FormatString("Error loading player file from %s: Core data invalid or missing (Group: %s)!", rsFilename.c_str(), PlrGroup.GetError()));
 	// load icon
 	C4FacetSurface fctIcon;
 	if (PlrGroup.FindEntry(C4CFN_BigIcon) && fctIcon.Load(PlrGroup, C4CFN_BigIcon, C4FCT_Full, C4FCT_Full, false, 0))
@@ -187,9 +187,9 @@ void C4StartupPlrSelDlg::PlayerListItem::Load(const StdStrBuf &rsFilename)
 	GrabIcon(fctIcon);
 	// done loading
 	if (!PlrGroup.Close())
-		throw LoadError(FormatString("Error loading player file from %s: Error closing group: %s", rsFilename.getData(), PlrGroup.GetError()));
+		throw LoadError(FormatString("Error loading player file from %s: Error closing group: %s", rsFilename.c_str(), PlrGroup.GetError()));
 	// default name
-	if (!*Core.PrefName) SCopy(GetFilenameOnly(rsFilename.getData()), Core.PrefName, sizeof(Core.PrefName)-1);
+	if (!*Core.PrefName) SCopy(GetFilenameOnly(rsFilename.c_str()), Core.PrefName, sizeof(Core.PrefName)-1);
 	SetName(Core.PrefName);
 }
 
@@ -215,7 +215,7 @@ void C4StartupPlrSelDlg::PlayerListItem::GrabCustomIcon(C4FacetSurface &fctGrabF
 void C4StartupPlrSelDlg::PlayerListItem::UpdateCore(C4PlayerInfoCore & NewCore)
 {
 	C4Group PlrGroup;
-	if (!PlrGroup.Open(Config.AtUserDataPath(GetFilename().getData()))
+	if (!PlrGroup.Open(Config.AtUserDataPath(GetFilename().c_str()))
 	    || !NewCore.Save(PlrGroup)
 	    || !PlrGroup.Close())
 	{
@@ -243,35 +243,34 @@ void C4StartupPlrSelDlg::PlayerListItem::SetSelectionInfo(C4GUI::TextWindow *pSe
 	// write info text for player
 	pSelectionInfo->ClearText(false);
 	pSelectionInfo->AddTextLine(FormatString("%s", Core.PrefName).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
-	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_PLAYER"), (int)Core.TotalScore, (int)Core.Rounds, (int)Core.RoundsWon, (int)Core.RoundsLost, TimeString(Core.TotalPlayingTime).getData(), Core.Comment).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
+	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_PLAYER"), (int)Core.TotalScore, (int)Core.Rounds, (int)Core.RoundsWon, (int)Core.RoundsLost, TimeString(Core.TotalPlayingTime).c_str(), Core.Comment).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	if (Core.LastRound.Title[0])
-		pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_LASTGAME"),Core.LastRound.Title.getData(),DateString(Core.LastRound.Date).getData(),TimeString(Core.LastRound.Duration).getData(),(int)Core.LastRound.FinalScore).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
+		pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_LASTGAME"),Core.LastRound.Title.getData(),DateString(Core.LastRound.Date).c_str(),TimeString(Core.LastRound.Duration).c_str(),(int)Core.LastRound.FinalScore).c_str(), &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	pSelectionInfo->UpdateHeight();
 }
 
-StdStrBuf C4StartupPlrSelDlg::PlayerListItem::GetDelWarning()
+std::string C4StartupPlrSelDlg::PlayerListItem::GetDelWarning()
 {
-	StdStrBuf sWarning;
-	sWarning.Format(LoadResStr("IDS_MSG_DELETEPLR"), Core.PrefName);
+	std::string sWarning = FormatString(LoadResStr("IDS_MSG_DELETEPLR"), Core.PrefName);
 	int32_t iPlrTime = Core.TotalPlayingTime;
 	if (iPlrTime > 60*60*10)
-		sWarning.Append(FormatString(LoadResStr("IDS_MSG_DELETEPLR_PLAYTIME"),
-		                             TimeString(iPlrTime).getData()).c_str());
+		sWarning += FormatString(LoadResStr("IDS_MSG_DELETEPLR_PLAYTIME"),
+		                             TimeString(iPlrTime).c_str());
 	return sWarning;
 }
 
 bool C4StartupPlrSelDlg::PlayerListItem::MoveFilename(const char *szToFilename)
 {
 	// anything to do?
-	if (ItemIdentical(GetFilename().getData(), szToFilename)) return true;
+	if (ItemIdentical(GetFilename().c_str(), szToFilename)) return true;
 	// do it
-	StdStrBuf PathFrom(Config.General.UserDataPath);
-	PathFrom.Append(GetFilename());
-	StdStrBuf PathTo(Config.General.UserDataPath);
-	PathTo.Append(szToFilename);
-	if (!MoveItem(PathFrom.getData(), PathTo.getData())) return false;
+	std::string PathFrom(Config.General.UserDataPath);
+	PathFrom += GetFilename();
+	std::string PathTo(Config.General.UserDataPath);
+	PathTo += szToFilename;
+	if (!MoveItem(PathFrom.c_str(), PathTo.c_str())) return false;
 	// reflect change in class
-	SetFilename(StdStrBuf(szToFilename));
+	SetFilename(szToFilename);
 	return true;
 }
 
@@ -293,15 +292,15 @@ void C4StartupPlrSelDlg::CrewListItem::UpdateClonkEnabled()
 	RewriteCore();
 }
 
-void C4StartupPlrSelDlg::CrewListItem::Load(C4Group &rGrp, const StdStrBuf &rsFilename)
+void C4StartupPlrSelDlg::CrewListItem::Load(C4Group &rGrp, const std::string &rsFilename)
 {
 	// backup filename (doesn't include path)
 	SetFilename(rsFilename);
 	// load core
 	C4Group CrewGroup;
-	if (!CrewGroup.OpenAsChild(&rGrp, rsFilename.getData()))
+	if (!CrewGroup.OpenAsChild(&rGrp, rsFilename.c_str()))
 		throw LoadError(FormatString("Error loading crew file from %s in %s: Error opening group: %s",
-		                             rsFilename.getData(), rGrp.GetFullName().c_str(), CrewGroup.GetError()));
+		                             rsFilename.c_str(), rGrp.GetFullName().c_str(), CrewGroup.GetError()));
 	if (!Core.Load(CrewGroup))
 		throw LoadError(FormatString("Error loading crew file from %s: Core data invalid or missing (Group: %s)!",
 		                             CrewGroup.GetFullName().c_str(), CrewGroup.GetError()));
@@ -346,10 +345,11 @@ void C4StartupPlrSelDlg::CrewListItem::OnDeathMessageCtx(C4GUI::Element *el)
 	pDlg->SetInputText(Core.DeathMessage);
 }
 
-void C4StartupPlrSelDlg::CrewListItem::OnDeathMessageSet(const StdStrBuf &rsNewMessage)
+void C4StartupPlrSelDlg::CrewListItem::OnDeathMessageSet(const std::string &rsNewMessage)
 {
 	// copy msg
-	if (!rsNewMessage) *Core.DeathMessage='\0'; else SCopy(rsNewMessage.getData(), Core.DeathMessage, C4MaxDeathMsg);
+	SCopy(rsNewMessage.c_str(), Core.DeathMessage, C4MaxDeathMsg);
+
 	// save
 	RewriteCore();
 	// acoustic feedback
@@ -360,7 +360,7 @@ void C4StartupPlrSelDlg::CrewListItem::RewriteCore()
 {
 	if (!fLoaded) return;
 	C4Group CrewGroup;
-	if (!CrewGroup.OpenAsChild(pParentGrp, GetFilename().getData())
+	if (!CrewGroup.OpenAsChild(pParentGrp, GetFilename().c_str())
 	    || !Core.Save(CrewGroup, nullptr)
 	    || !CrewGroup.Close() || !pParentGrp->Save(true))
 	{
@@ -376,29 +376,28 @@ bool C4StartupPlrSelDlg::CrewListItem::SetName(const char *szNewName)
 	if (!szNewName || !*szNewName) return false;
 	if (SEqual(szNewName, Core.Name)) return true;
 	// generate filename from new name
-	StdStrBuf fn;
-	fn.Copy(szNewName);
+	std::string fn = szNewName;
 	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
-	fn.AppendChars('\0', 8);
-	MakeFilenameFromTitle(fn.getMData());
-	fn.SetLength(SLen(fn.getData()));
-	if (!fn.getLength()) return false;
-	fn.Append(".oci");
+	fn.append(8, '\0');
+	MakeFilenameFromTitle(fn.data());
+	fn.resize(SLen(fn.c_str()));
+	if (fn.empty()) return false;
+	fn += ".oci";
 	// check if a rename is due
-	if (!ItemIdentical(fn.getData(), GetFilename().getData()))
+	if (!ItemIdentical(fn.c_str(), GetFilename().c_str()))
 	{
 		// check for duplicate filename
-		if (pParentGrp->FindEntry(fn.getData()))
+		if (pParentGrp->FindEntry(fn.c_str()))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_CLONKCOLLISION"), fn.getData());
-			::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_CLONKCOLLISION"), fn.c_str());
+			::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
-		if (!pParentGrp->Rename(GetFilename().getData(), fn.getData()) || !pParentGrp->Save(true))
+		if (!pParentGrp->Rename(GetFilename().c_str(), fn.c_str()) || !pParentGrp->Save(true))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_RENAMEFILE"), GetFilename().getData(), fn.getData());
-			::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_RENAMEFILE"), GetFilename().c_str(), fn.c_str());
+			::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		SetFilename(fn);
@@ -415,27 +414,26 @@ void C4StartupPlrSelDlg::CrewListItem::SetSelectionInfo(C4GUI::TextWindow *pSele
 	// write info text for player
 	pSelectionInfo->ClearText(false);
 	pSelectionInfo->AddTextLine(FormatString("%s %s", Core.sRankName.getData(), Core.Name).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
-	StdStrBuf sPromo;
+	std::string sPromo;
 	int32_t iNextRankExp; StdStrBuf sNextRankName;
 	if (Core.GetNextRankInfo(::DefaultRanks, &iNextRankExp, &sNextRankName))
-		sPromo.Format(LoadResStr("IDS_DESC_PROMO"),sNextRankName.getData(),(int) iNextRankExp);
+		sPromo = FormatString(LoadResStr("IDS_DESC_PROMO"),sNextRankName.getData(),(int) iNextRankExp);
 	else
-		sPromo.Copy(LoadResStr("IDS_DESC_NOPROMO"));
+		sPromo = LoadResStr("IDS_DESC_NOPROMO");
 	pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DESC_OBJECT"),
 	                            Core.TypeName, Core.Experience, Core.Rounds, Core.DeathCount,
-	                            sPromo.getData(), TimeString(Core.TotalPlayingTime).getData(), DateString(Core.Birthday).getData()).c_str(),
+	                            sPromo.c_str(), TimeString(Core.TotalPlayingTime).c_str(), DateString(Core.Birthday).c_str()).c_str(),
 	                            &C4Startup::Get()->Graphics.BookFont, ClrPlayerItem, false, false);
 	pSelectionInfo->UpdateHeight();
 }
 
-StdStrBuf C4StartupPlrSelDlg::CrewListItem::GetDelWarning()
+std::string C4StartupPlrSelDlg::CrewListItem::GetDelWarning()
 {
-	StdStrBuf sWarning;
-	sWarning.Format(LoadResStr("IDS_MSG_DELETECLONK"),
-	                Core.sRankName.getData(), Core.Name, GetFilename().getData());
+	std::string sWarning = FormatString(LoadResStr("IDS_MSG_DELETECLONK"),
+	                Core.sRankName.getData(), Core.Name, GetFilename().c_str());
 	int32_t iPlrTime = Core.TotalPlayingTime;
 	if (iPlrTime > 60*60*10)
-		sWarning.Append(static_cast<const StdStrBuf &>(FormatString(LoadResStr("IDS_MSG_DELETECLONK_PLAYTIME"), TimeString(iPlrTime).getData())));
+		sWarning += FormatString(LoadResStr("IDS_MSG_DELETECLONK_PLAYTIME"), TimeString(iPlrTime).c_str());
 	return sWarning;
 }
 
@@ -617,9 +615,9 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 		SetTitle(LoadResStrNoAmp("IDS_DLG_PLAYERSELECTION"));
 		// player mode: insert all players
 		const char *szFn;
-		StdStrBuf sSearchPath(Config.General.UserDataPath);
+		std::string sSearchPath(Config.General.UserDataPath);
 		PlayerListItem *pFirstActivatedPlrItem=nullptr, *pFirstDeactivatedPlrItem=nullptr, *pPlrItem=nullptr;
-		for (DirectoryIterator i(sSearchPath.getData()); (szFn=*i); i++)
+		for (DirectoryIterator i(sSearchPath.c_str()); (szFn=*i); i++)
 		{
 			szFn = Config.AtRelativePath(szFn);
 			if (*GetFilename(szFn) == '.') continue; // ignore ".", ".." and private files (".*")
@@ -628,12 +626,12 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 			pPlrItem = new PlayerListItem(this, pPlrListBox, nullptr, fIsParticipating);
 			try
 			{
-				pPlrItem->Load(StdStrBuf(szFn));
+				pPlrItem->Load(szFn);
 			}
 			catch (ListItem::LoadError & e)
 			{
 				// invalid player: ignore but log error message
-				DebugLog(e.getData());
+				DebugLog(e.c_str());
 				delete pPlrItem;
 				continue;
 			}
@@ -663,12 +661,12 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 			CrewListItem *pCrewItem = new CrewListItem(this, pPlrListBox, CurrPlayer.Core.PrefColorDw);
 			try
 			{
-				pCrewItem->Load(CurrPlayer.Grp, sFn);
+				pCrewItem->Load(CurrPlayer.Grp, std::string(sFn));
 			}
 			catch (ListItem::LoadError & e)
 			{
 				// invalid player: ignore but log error message
-				DebugLog(e.getData());
+				DebugLog(e.c_str());
 				delete pCrewItem;
 				continue;
 			}
@@ -750,7 +748,7 @@ void C4StartupPlrSelDlg::UpdateActivatedPlayers()
 	for (ListItem *pPlrItem = static_cast<ListItem *>(pPlrListBox->GetFirst()); pPlrItem; pPlrItem = pPlrItem->GetNext())
 		if (pPlrItem->IsActivated())
 		{
-			const char *szAddFilename = pPlrItem->GetFilename().getData();
+			const char *szAddFilename = pPlrItem->GetFilename().c_str();
 			if (std::strlen(Config.General.Participants) + 1 + std::strlen(szAddFilename) < sizeof(Config.General.Participants))
 				SAddModule(Config.General.Participants, szAddFilename);
 			else
@@ -798,36 +796,30 @@ void C4StartupPlrSelDlg::OnNewBtn(C4GUI::Control *btn)
 	pDlg->SetPos(std::min<int32_t>(GetBounds().Wdt/10, GetBounds().Wdt - pDlg->GetBounds().Wdt), std::min<int32_t>(GetBounds().Hgt/4, GetBounds().Hgt - pDlg->GetBounds().Hgt));
 }
 
-bool C4StartupPlrSelDlg::CheckPlayerName(const StdStrBuf &Playername, StdStrBuf &Filename, const StdStrBuf *pPrevFilename, bool fWarnEmpty)
+bool C4StartupPlrSelDlg::CheckPlayerName(const std::string &Playername, std::string &Filename, const std::string *pPrevFilename, bool fWarnEmpty)
 {
 	// must not be empty
-	if (!Playername.getLength())
+	if (Playername.empty())
 	{
 		if (fWarnEmpty) C4GUI::Screen::GetScreenS()->ShowMessage(LoadResStr("IDS_ERR_PLRNAME_EMPTY"), "", C4GUI::Ico_Error);
 		return false;
 	}
 	// generate valid filename
-	Filename.Copy(Playername);
+	Filename = Playername;
 	// Slashes in Filenames are no good
-	SReplaceChar(Filename.getMData(), '\\', '_');
-	SReplaceChar(Filename.getMData(), '/', '_');
-	SReplaceChar(Filename.getMData(), ':', '_');
-	SReplaceChar(Filename.getMData(), '*', '_');
-	SReplaceChar(Filename.getMData(), '?', '_');
-	SReplaceChar(Filename.getMData(), '"', '_');
-	SReplaceChar(Filename.getMData(), '<', '_');
-	SReplaceChar(Filename.getMData(), '>', '_');
-	SReplaceChar(Filename.getMData(), '|', '_');
-	if (*Filename.getData() == '.') *Filename.getMData() = '_';
-	Filename.Append(".ocp");
-	StdStrBuf Path(Config.General.UserDataPath); // start at local path
+	for (char &c : Filename)
+		if (std::strchr("\\/:*?\"<>|", c))
+			c = '_';
+	if (Filename[0] == '.') Filename[0] = '_';
+	Filename += ".ocp";
+	std::string Path(Config.General.UserDataPath); // start at local path
 
-	Path.Append(Filename);
+	Path += Filename;
 	// validity check: Must not exist yet if renamed
-	if (!pPrevFilename || !ItemIdentical(Path.getData(), Config.AtUserDataPath(pPrevFilename->getData()))) if (ItemExists(Path.getData()))
+	if (!pPrevFilename || !ItemIdentical(Path.c_str(), Config.AtUserDataPath(pPrevFilename->c_str()))) if (ItemExists(Path.c_str()))
 	{
 		C4GUI::Screen::GetScreenS()->ShowMessage(FormatString(LoadResStr("IDS_ERR_PLRNAME_TAKEN"),
-		    Playername.getData()).c_str(), "", C4GUI::Ico_Error);
+		    Playername.c_str()).c_str(), "", C4GUI::Ico_Error);
 		return false;
 	}
 
@@ -847,8 +839,7 @@ void C4StartupPlrSelDlg::SetPlayerMode()
 {
 	// change view to listing players
 	C4GUI::GUISound("UI::Close");
-	StdStrBuf LastPlrFilename;
-	LastPlrFilename.Copy(static_cast<const StdStrBuf &>(CurrPlayer.Grp.GetFullName()));
+	std::string LastPlrFilename = CurrPlayer.Grp.GetFullName();
 	CurrPlayer.Grp.Close();
 	eMode = PSDM_Player;
 	UpdatePlayerList();
@@ -861,18 +852,18 @@ void C4StartupPlrSelDlg::SetCrewMode(PlayerListItem *pSel)
 	// change view to listing crew of a player
 	CurrPlayer.Core = pSel->GetCore();
 
-	StdStrBuf Path(Config.General.UserDataPath); // start at local path
+	std::string Path(Config.General.UserDataPath); // start at local path
 //  Path.Append(Config.General.PlayerPath);
-	Path.Append(pSel->GetFilename());
+	Path += pSel->GetFilename();
 
-	if (!CurrPlayer.Grp.Open(Path.getData())) return;
+	if (!CurrPlayer.Grp.Open(Path.c_str())) return;
 	if (!CurrPlayer.Grp.FindEntry(C4CFN_ObjectInfoFiles))
 	{
-		StdCopyStrBuf strCrew(FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName));
+		std::string strCrew = FormatString("%s %s", LoadResStrNoAmp("IDS_CTL_CREW"), CurrPlayer.Core.PrefName);
 		// player has no crew!
 		GetScreen()->ShowMessage(FormatString(LoadResStr("IDS_ERR_PLRNOCREW"),
 		                                      CurrPlayer.Core.PrefName).c_str(),
-		                         strCrew.getData(), C4GUI::Ico_Player);
+		                         strCrew.c_str(), C4GUI::Ico_Player);
 		return;
 	}
 	C4GUI::GUISound("UI::Open");
@@ -888,32 +879,32 @@ void C4StartupPlrSelDlg::OnDelBtn(C4GUI::Control *btn)
 	// delete selected player
 	ListItem *pSel = GetSelection();
 	if (!pSel) return;
-	StdStrBuf sWarning; sWarning.Take(pSel->GetDelWarning());
-	GetScreen()->ShowRemoveDlg(new C4GUI::ConfirmationDialog(sWarning.getData(), LoadResStr("IDS_BTN_DELETE"),
+	std::string sWarning = pSel->GetDelWarning();
+	GetScreen()->ShowRemoveDlg(new C4GUI::ConfirmationDialog(sWarning.c_str(), LoadResStr("IDS_BTN_DELETE"),
 	                           new C4GUI::CallbackHandlerExPar<C4StartupPlrSelDlg, ListItem *>(this, &C4StartupPlrSelDlg::OnDelBtnConfirm, pSel), C4GUI::MessageDialog::btnYesNo));
 }
 
 void C4StartupPlrSelDlg::OnDelBtnConfirm(ListItem *pSel)
 {
-	StdStrBuf Path;
+	std::string Path;
 
 	switch (eMode)
 	{
 	case PSDM_Player:
-		Path.Append(Config.General.UserDataPath); // start at local path
-		Path.Append(pSel->GetFilename());
-		if (!C4Group_DeleteItem(Path.getData()))
+		Path += Config.General.UserDataPath; // start at local path
+		Path += pSel->GetFilename();
+		if (!C4Group_DeleteItem(Path.c_str()))
 		{
-			StdStrBuf sMsg; sMsg.Copy(LoadResStr("IDS_FAIL_DELETE"));
-			GetScreen()->ShowMessage(sMsg.getData(), LoadResStr("IDS_DLG_CLEAR"), C4GUI::Ico_Error);
+			std::string sMsg = LoadResStr("IDS_FAIL_DELETE");
+			GetScreen()->ShowMessage(sMsg.c_str(), LoadResStr("IDS_DLG_CLEAR"), C4GUI::Ico_Error);
 		}
 		break;
 
 	case PSDM_Crew:
-		if (!CurrPlayer.Grp.DeleteEntry(pSel->GetFilename().getData()))
+		if (!CurrPlayer.Grp.DeleteEntry(pSel->GetFilename().c_str()))
 		{
-			StdStrBuf sMsg; sMsg.Copy(LoadResStr("IDS_FAIL_DELETE"));
-			GetScreen()->ShowMessage(sMsg.getData(), LoadResStr("IDS_DLG_CLEAR"), C4GUI::Ico_Error);
+			std::string sMsg = LoadResStr("IDS_FAIL_DELETE");
+			GetScreen()->ShowMessage(sMsg.c_str(), LoadResStr("IDS_DLG_CLEAR"), C4GUI::Ico_Error);
 		}
 		break;
 	}
@@ -921,11 +912,11 @@ void C4StartupPlrSelDlg::OnDelBtnConfirm(ListItem *pSel)
 	UpdatePlayerList();
 }
 
-void C4StartupPlrSelDlg::SelectItem(const StdStrBuf &Filename, bool fActivate)
+void C4StartupPlrSelDlg::SelectItem(const std::string &Filename, bool fActivate)
 {
 	// find item
 	for (ListItem *pPlrItem = static_cast<ListItem *>(pPlrListBox->GetFirst()); pPlrItem; pPlrItem = pPlrItem->GetNext())
-		if (ItemIdentical(pPlrItem->GetFilename().getData(), Filename.getData()))
+		if (ItemIdentical(pPlrItem->GetFilename().c_str(), Filename.c_str()))
 		{
 			// select it
 			pPlrListBox->SelectEntry(pPlrItem, false);
@@ -1537,7 +1528,7 @@ void C4StartupPlrPropertiesDlg::UserClose(bool fOK)
 	// check name validity
 	if (fOK)
 	{
-		StdStrBuf PlrName(pNameEdit->GetText()), Filename;
+		std::string PlrName(pNameEdit->GetText()), Filename;
 		if (!C4StartupPlrSelDlg::CheckPlayerName(PlrName, Filename, pForPlayer ? &pForPlayer->GetFilename() : nullptr, true)) return;
 
 		// Warn that gamepad controls are still unfinished.
@@ -1560,22 +1551,22 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 	if (fOK)
 	{
 		// store selected data if desired
-		StdStrBuf PlrName(pNameEdit->GetText()), Filename;
+		std::string PlrName(pNameEdit->GetText()), Filename;
 		if (C4StartupPlrSelDlg::CheckPlayerName(PlrName, Filename, pForPlayer ? &pForPlayer->GetFilename() : nullptr, true))
 		{
-			SCopy(PlrName.getData(), C4P.PrefName, C4MaxName);
+			SCopy(PlrName.c_str(), C4P.PrefName, C4MaxName);
 			C4Group PlrGroup;
 			bool fSucc=false;
 			// existant player: update file
 			if (pForPlayer)
 			{
-				if (!pForPlayer->MoveFilename(Filename.getData()))
+				if (!pForPlayer->MoveFilename(Filename.c_str()))
 					GetScreen()->ShowMessage(LoadResStr("IDS_FAIL_RENAME"), "", C4GUI::Ico_Error);
 				// update bigicon
 				if (fClearBigIcon || fctNewBigIcon.Surface)
 				{
 					C4Group PlrGroup;
-					if (PlrGroup.Open(Config.AtUserDataPath(Filename.getData())))
+					if (PlrGroup.Open(Config.AtUserDataPath(Filename.c_str())))
 					{
 						if (fClearBigIcon || fctNewBigIcon.Surface) PlrGroup.Delete(C4CFN_BigIcon);
 						if (fctNewBigIcon.Surface) fctNewBigIcon.GetFace().SavePNG(PlrGroup, C4CFN_BigIcon);
@@ -1594,7 +1585,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 			else
 			{
 				// NewPlayer: Open new player group
-				if (PlrGroup.Open(Config.AtUserDataPath(Filename.getData()), true))
+				if (PlrGroup.Open(Config.AtUserDataPath(Filename.c_str()), true))
 				{
 					// Do not overwrite (should have been caught earlier anyway)
 					if (PlrGroup.FindEntry(C4CFN_PlayerInfoCore)) return;
@@ -1617,7 +1608,8 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 					{
 						// no main player selection dialog: This means that this dlg was shown as a creation dialog from the main startup dlg
 						// Just set the newly created player as current selection
-						SCopy(Config.AtRelativePath(Filename.getData()), Config.General.Participants, sizeof(Config.General.Participants) - 1);
+						SCopy(Config.AtRelativePath(Filename.c_str()),
+ Config.General.Participants, sizeof(Config.General.Participants) - 1);
 					}
 				}
 			}
@@ -1678,10 +1670,11 @@ void C4StartupPlrPropertiesDlg::SetNewPicture(const char *szFromFilename)
 
 void C4StartupPlrPropertiesDlg::OnPictureBtn(C4GUI::Control *pBtn)
 {
-	StdStrBuf sNewPic;
+	std::string sNewPic;
 	if (C4PortraitSelDlg::SelectPortrait(GetScreen(), &sNewPic))
 	{
-		SetNewPicture(sNewPic.getData());
+		SetNewPicture(sNewPic.empty() ? nullptr : sNewPic.c_str());
+
 	}
 }
 
@@ -1698,7 +1691,7 @@ void C4StartupPlrPropertiesDlg::UpdateBigIcon()
 	else if (!fClearBigIcon && pForPlayer)
 	{
 		C4Group PlrGroup;
-		if (PlrGroup.Open(Config.AtUserDataPath(pForPlayer->GetFilename().getData())))
+		if (PlrGroup.Open(Config.AtUserDataPath(pForPlayer->GetFilename().c_str())))
 		{
 			if (PlrGroup.FindEntry(C4CFN_BigIcon))
 			{

@@ -109,9 +109,9 @@ protected:
 	// Tooltip management
 
 	// currently shown caption
-	StdCopyStrBuf Caption;
+	std::string Caption;
 	// tooltip text that will be shown when the mouse is kept in the tooltip rectangle for some time
-	StdCopyStrBuf TooltipText;
+	std::string TooltipText;
 	int32_t CaptionBottomY;
 	int32_t KeepCaption;
 	int32_t TimeInTooltipRectangle;
@@ -139,7 +139,8 @@ public:
 	bool GetLastCursorPos(int32_t *x_out_gui, int32_t *y_out_gui, int32_t *x_out_game, int32_t *y_out_game) const;
 
 	const char *GetCaption();
-	void SetTooltipText(const StdStrBuf &text);
+	void SetTooltipText(std::string_view text);
+
 	void SetTooltipRectangle(const C4Rect &rectangle);
 protected:
 	void UpdateFogOfWar();

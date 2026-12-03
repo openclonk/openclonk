@@ -46,8 +46,8 @@ bool IsSmallInputQuery(const char *szInputQuery)
 	return w<C4GUI::GetScreenWdt()/5;
 }
 
-C4ChatInputDialog::C4ChatInputDialog(bool fObjInput, C4Object *pScriptTarget, bool fUppercase, bool fTeam, int32_t iPlr, const StdStrBuf &rsInputQuery)
-		: C4GUI::InputDialog(fObjInput ? rsInputQuery.getData() : LoadResStrNoAmp("IDS_CTL_CHAT"), nullptr, C4GUI::Ico_None, nullptr, !fObjInput || IsSmallInputQuery(rsInputQuery.getData())),
+C4ChatInputDialog::C4ChatInputDialog(bool fObjInput, C4Object *pScriptTarget, bool fUppercase, bool fTeam, int32_t iPlr, const std::string &rsInputQuery)
+		: C4GUI::InputDialog(fObjInput ? rsInputQuery.c_str() : LoadResStrNoAmp("IDS_CTL_CHAT"), nullptr, C4GUI::Ico_None, nullptr, !fObjInput || IsSmallInputQuery(rsInputQuery.empty() ? nullptr : rsInputQuery.c_str())),
 		fObjInput(fObjInput), fUppercase(fUppercase), pTarget(pScriptTarget), iPlr(iPlr), BackIndex(-1), fProcessed(false)
 {
 	// singleton-var
@@ -247,7 +247,7 @@ bool C4MessageInput::Init()
 void C4MessageInput::Default()
 {
 	// clear backlog
-	for (auto & cnt : BackBuffer) cnt.Copy("");
+	for (auto & cnt : BackBuffer) cnt.clear();
 }
 
 void C4MessageInput::Clear()
@@ -272,7 +272,7 @@ bool C4MessageInput::CloseTypeIn()
 	return true;
 }
 
-bool C4MessageInput::StartTypeIn(bool fObjInput, C4Object *pObj, bool fUpperCase, bool fTeam, int32_t iPlr, const StdStrBuf &rsInputQuery)
+bool C4MessageInput::StartTypeIn(bool fObjInput, C4Object *pObj, bool fUpperCase, bool fTeam, int32_t iPlr, const std::string &rsInputQuery)
 {
 	// close any previous
 	if (IsTypeIn()) CloseTypeIn();
@@ -311,7 +311,7 @@ bool C4MessageInput::IsTypeIn()
 bool C4MessageInput::ProcessInput(const char *szText)
 {
 	// helper variables
-	StdStrBuf SayText;
+	std::string SayText;
 	C4ControlMessageType eMsgType;
 	const char *szMsg = nullptr;
 	int32_t iToPlayer = -1;
@@ -374,9 +374,9 @@ bool C4MessageInput::ProcessInput(const char *szText)
 	{
 		eMsgType = C4CMT_Say;
 		// Append '"', if neccessary
-		SayText.Copy(szText);
-		if (SayText[SayText.getLength() - 1] != '"') SayText.AppendChar('"');
-		szMsg = SayText.getData();
+		SayText = szText;
+		if (SayText.back() != '"') SayText += '"';
+		szMsg = SayText.c_str();
 	}
 	// Starts with '/': Command
 	else if (szText[0] == '/')
@@ -443,15 +443,14 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (!Game.IsRunning && SEqualNoCase(szCmdName, "joinplr"))
 	{
 		// compose path from given filename
-		StdStrBuf plrPath;
-		plrPath.Format("%s%s", Config.General.UserDataPath, pCmdPar);
+		std::string plrPath = FormatString("%s%s", Config.General.UserDataPath, pCmdPar);
 		// player join - check filename
-		if (!ItemExists(plrPath.getData()))
+		if (!ItemExists(plrPath.c_str()))
 		{
-			C4GameLobby::LobbyError(FormatString(LoadResStr("IDS_MSG_CMD_JOINPLR_NOFILE"), plrPath.getData()).c_str());
+			C4GameLobby::LobbyError(FormatString(LoadResStr("IDS_MSG_CMD_JOINPLR_NOFILE"), plrPath.c_str()).c_str());
 		}
 		else
-			::Network.Players.JoinLocalPlayer(plrPath.getData());
+			::Network.Players.JoinLocalPlayer(plrPath.c_str());
 		return true;
 	}
 	if (!Game.IsRunning && SEqualNoCase(szCmdName, "plrclr"))
@@ -464,13 +463,12 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		if (iSepPos>0)
 		{
 			// a player name is given: Parse it
-			StdStrBuf sPlrName;
-			sPlrName.Copy(pCmdPar, iSepPos);
+			std::string sPlrName(pCmdPar, iSepPos);
 			pCmdPar += iSepPos+1; int32_t id=0;
 			while ((pNfo = Game.PlayerInfos.GetNextPlayerInfoByID(id)))
 			{
 				id = pNfo->GetID();
-				if (WildcardMatch(sPlrName.getData(), pNfo->GetName())) break;
+				if (WildcardMatch(sPlrName.c_str(), pNfo->GetName())) break;
 			}
 		}
 		else
@@ -779,9 +777,9 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		bool success = false;
 		for (auto & i : todo_filenames)
 		{
-			StdCopyStrBuf todo_filename(i);
-			todo_filename.Replace("{USERPATH}", Config.General.UserDataPath);
-			int replacements = todo_filename.Replace("{SCENARIO}", Game.ScenarioFile.GetFullName().c_str());
+			std::string todo_filename(i);
+			ReplaceAll(todo_filename, "{USERPATH}", Config.General.UserDataPath);
+			int replacements = ReplaceAll(todo_filename, "{SCENARIO}", Game.ScenarioFile.GetFullName());
 			// sanity checks for writing scenario TODO file
 			if (replacements)
 			{
@@ -794,7 +792,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			}
 			// try to append. May fail e.g. on packed scenario file, name getting too long, etc. Then fallback to alternate location.
 			CStdFile todo_file;
-			if (!todo_file.Append(todo_filename.getData())) continue;
+			if (!todo_file.Append(todo_filename.c_str())) continue;
 			if (!todo_file.WriteString(pCmdPar)) continue;
 			// check on file close because CStdFile may do a delayed write
 			if (!todo_file.Close()) continue;
@@ -825,8 +823,8 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		}
 
 	// unknown command
-	StdStrBuf sErr; sErr.Format(LoadResStr("IDS_ERR_UNKNOWNCMD"), szCmdName);
-	if (pLobby) pLobby->OnError(sErr.getData()); else Log(sErr.getData());
+	std::string sErr = FormatString(LoadResStr("IDS_ERR_UNKNOWNCMD"), szCmdName);
+	if (pLobby) pLobby->OnError(sErr.c_str()); else Log(sErr.c_str());
 	return false;
 }
 
@@ -836,7 +834,7 @@ void C4MessageInput::AddCommand(const char *strCommand, const char *strScript)
 	// create entry
 	C4MessageBoardCommand *pCmd = new C4MessageBoardCommand();
 	SCopy(strCommand, pCmd->Name, C4MaxName);
-	pCmd->Script.Copy(strScript ? strScript : "");
+	pCmd->Script = strScript ? strScript : "";
 	// add to list
 	pCmd->Next = pCommands; pCommands = pCmd;
 }
@@ -869,23 +867,24 @@ void C4MessageInput::StoreBackBuffer(const char *szMessage)
 	int32_t i,cnt;
 	// Check: Remove doubled buffer
 	for (i=0; i<C4MSGB_BackBufferMax-1; ++i)
-		if (SEqual(BackBuffer[i].getData(), szMessage))
+		if (BackBuffer[i] == szMessage)
 			break;
 	// Move up buffers
-	for (cnt=i; cnt>0; cnt--) BackBuffer[cnt].Copy(BackBuffer[cnt-1]);
+	for (cnt=i; cnt>0; cnt--) BackBuffer[cnt] = BackBuffer[cnt-1];
 	// Add message
-	BackBuffer[0].Copy(szMessage);
+	BackBuffer[0] = szMessage;
 }
 
 const char *C4MessageInput::GetBackBuffer(int32_t iIndex)
 {
 	if (!Inside<int32_t>(iIndex, 0, C4MSGB_BackBufferMax-1)) return nullptr;
-	return BackBuffer[iIndex].getData();
+	return BackBuffer[iIndex].c_str();
 }
 
 C4MessageBoardCommand::C4MessageBoardCommand()
 {
-	Name[0] = '\0'; Script.Copy(""); Next = nullptr;
+	Name[0] = '\0'; Script.clear(); Next = nullptr;
+
 }
 
 void C4MessageBoardQuery::CompileFunc(StdCompiler *pComp)

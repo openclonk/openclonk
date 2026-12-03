@@ -44,7 +44,7 @@
 
 C4FileSelDlg::ListItem::ListItem(const char *szFilename) : C4GUI::Control(C4Rect(0,0,0,0))
 {
-	if (szFilename) sFilename.Copy(szFilename); else sFilename.Clear();
+	if (szFilename) sFilename = szFilename; else sFilename.clear();
 }
 
 C4FileSelDlg::ListItem::~ListItem() = default;
@@ -55,11 +55,11 @@ C4FileSelDlg::ListItem::~ListItem() = default;
 C4FileSelDlg::DefaultListItem::DefaultListItem(const char *szFilename, bool fTruncateExtension, bool fCheckbox, bool fGrayed, C4GUI::Icons eIcon)
 		: C4FileSelDlg::ListItem(szFilename), pLbl(nullptr), pCheck(nullptr), pKeyCheck(nullptr), fGrayed(fGrayed)
 {
-	StdStrBuf sLabel; if (szFilename) sLabel.Ref(::GetFilename(szFilename)); else sLabel.Ref(LoadResStr("IDS_CTL_NONE"));
+	std::string sLabel = szFilename ? ::GetFilename(szFilename) : LoadResStr("IDS_CTL_NONE");
 	if (szFilename && fTruncateExtension)
 	{
-		sLabel.Copy();
-		RemoveExtension(&sLabel);
+		const char *szExtension = GetExtension(sLabel.c_str());
+		if (*szExtension) sLabel.resize(szExtension - 1 - sLabel.c_str());
 	}
 	rcBounds.Hgt = ::GraphicsResource.TextFont.GetLineHeight();
 	UpdateSize();
@@ -75,7 +75,7 @@ C4FileSelDlg::DefaultListItem::DefaultListItem(const char *szFilename, bool fTru
 	}
 	C4GUI::Icon *pIco = new C4GUI::Icon(caMain.GetFromLeft(iHeight), eIcon);
 	AddElement(pIco);
-	pLbl = new C4GUI::Label(sLabel.getData(), caMain.GetAll(), ALeft, fGrayed ? C4GUI_CheckboxDisabledFontClr : C4GUI_CheckboxFontClr);
+	pLbl = new C4GUI::Label(sLabel.c_str(), caMain.GetAll(), ALeft, fGrayed ? C4GUI_CheckboxDisabledFontClr : C4GUI_CheckboxFontClr);
 	AddElement(pLbl);
 }
 
@@ -125,14 +125,14 @@ C4FileSelDlg::C4FileSelDlg(const char *szRootPath, const char *szTitle, C4FileSe
 		: C4GUI::Dialog(Clamp(C4GUI::GetScreenWdt()*2/3+10, 300,600), Clamp(C4GUI::GetScreenHgt()*2/3+10, 220,500), szTitle, false),
 		pLocationComboBox(nullptr), pFileListBox(nullptr), pSelectionInfoBox(nullptr), btnOK(nullptr), pLocations(nullptr), iLocationCount(0), pSelection(nullptr), pSelCallback(pSelCallback)
 {
-	sTitle.Copy(szTitle);
+	sTitle = szTitle ? szTitle : "";
 	// key bindings
 	pKeyRefresh = new C4KeyBinding(C4KeyCodeEx(K_F5), "FileSelReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4FileSelDlg>(*this, &C4FileSelDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
 	pKeyEnterOverride = new C4KeyBinding(C4KeyCodeEx(K_RETURN), "FileSelConfirm", KEYSCOPE_Gui,
 	                                     new C4GUI::DlgKeyCB<C4FileSelDlg>(*this, &C4FileSelDlg::KeyEnter), C4CustomKey::PRIO_CtrlOverride);
 	if (fInitElements) InitElements();
-	sPath.Copy(szRootPath);
+	sPath = szRootPath ? szRootPath : "";
 }
 
 void C4FileSelDlg::InitElements()
@@ -150,11 +150,12 @@ void C4FileSelDlg::InitElements()
 	if (iLocationCount)
 	{
 		C4GUI::ComponentAligner caLocations(caUpperArea.GetFromTop(C4GUI::ComboBox::GetDefaultHeight() + 2*C4GUI_DefDlgSmallIndent), C4GUI_DefDlgIndent,C4GUI_DefDlgSmallIndent, false);
-		StdStrBuf sText(LoadResStr("IDS_TEXT_LOCATION"));
-		AddElement(new C4GUI::Label(sText.getData(), caLocations.GetFromLeft(pUseFont->GetTextWidth(sText.getData())), ALeft));
+		std::string sText(LoadResStr("IDS_TEXT_LOCATION"));
+		AddElement(new C4GUI::Label(sText.c_str(), caLocations.GetFromLeft(pUseFont->GetTextWidth(sText.c_str())), ALeft));
 		pLocationComboBox = new C4GUI::ComboBox(caLocations.GetAll());
 		pLocationComboBox->SetComboCB(new C4GUI::ComboBox_FillCallback<C4FileSelDlg>(this, &C4FileSelDlg::OnLocationComboFill, &C4FileSelDlg::OnLocationComboSelChange));
-		pLocationComboBox->SetText(pLocations[0].sName.getData());
+		pLocationComboBox->SetText(pLocations[0].sName.c_str());
+
 	}
 	// create file selection area
 	bool fHasPreview = HasPreviewArea();
@@ -194,7 +195,7 @@ void C4FileSelDlg::OnLocationComboFill(C4GUI::ComboBox_FillCB *pFiller)
 {
 	// Add all locations
 	for (int32_t i=0; i<iLocationCount; ++i)
-		pFiller->AddEntry(pLocations[i].sName.getData(), i);
+		pFiller->AddEntry(pLocations[i].sName.c_str(), i);
 }
 
 bool C4FileSelDlg::OnLocationComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
@@ -206,7 +207,7 @@ bool C4FileSelDlg::OnLocationComboSelChange(C4GUI::ComboBox *pForCombo, int32_t 
 
 void C4FileSelDlg::SetPath(const char *szNewPath, bool fRefresh)
 {
-	sPath.Copy(szNewPath);
+	sPath = szNewPath ? szNewPath : "";
 	if (fRefresh && IsShown()) UpdateFileList();
 }
 
@@ -266,9 +267,8 @@ void C4FileSelDlg::UpdateFileList()
 	C4GUI::Element *pEl;
 	while ((pEl = pFileListBox->GetFirst())) delete pEl;
 	// file items
-	StdStrBuf sSearch;
 	const char *szFileMask = GetFileMask();
-	for (DirectoryIterator iter(sPath.getData()); *iter; ++iter)
+	for (DirectoryIterator iter(sPath.c_str()); *iter; ++iter)
 		if (!szFileMask || WildcardListMatch(szFileMask, *iter))
 			pFileListBox->AddElement(CreateListItem(*iter));
 	// none-item?
@@ -279,8 +279,8 @@ void C4FileSelDlg::UpdateFileList()
 	// list now done
 	EndFileListUpdate();
 	// path into title
-	const char *szPath = sPath.getData();
-	SetTitle(*szPath ? FormatString("%s [%s]", sTitle.getData(), szPath).c_str() : sTitle.getData());
+	const char *szPath = sPath.c_str();
+	SetTitle(*szPath ? FormatString("%s [%s]", sTitle.c_str(), szPath).c_str() : sTitle.c_str());
 	// initial no-selection
 	UpdateSelection();
 }
@@ -314,18 +314,18 @@ void C4FileSelDlg::SetSelection(const char *szNewSelection, bool fFilenameOnly)
 	}
 }
 
-StdStrBuf C4FileSelDlg::GetSelection(const char *szFixedSelection, bool fFilenameOnly) const
+std::string C4FileSelDlg::GetSelection(const char *szFixedSelection, bool fFilenameOnly) const
 {
-	StdStrBuf sResult;
+	std::string sResult;
 	if (!IsMultiSelection())
 	{
 		// get single selected file for single selection dlg
-		if (pSelection) sResult.Copy(fFilenameOnly ? GetFilename(pSelection->GetFilename()) : pSelection->GetFilename());
+		if (pSelection && pSelection->GetFilename()) sResult = fFilenameOnly ? GetFilename(pSelection->GetFilename()) : pSelection->GetFilename();
 	}
 	else
 	{
 		// force fixed selection first
-		if (szFixedSelection) sResult.Append(szFixedSelection);
+		if (szFixedSelection) sResult += szFixedSelection;
 		//  get ';'-separated list for multi selection dlg
 		for (ListItem *pFileItem = static_cast<ListItem *>(pFileListBox->GetFirst()); pFileItem; pFileItem = static_cast<ListItem *>(pFileItem->GetNext()))
 			if (pFileItem->IsChecked())
@@ -333,10 +333,10 @@ StdStrBuf C4FileSelDlg::GetSelection(const char *szFixedSelection, bool fFilenam
 				const char *szAppendFilename = pFileItem->GetFilename();
 				if (fFilenameOnly) szAppendFilename = GetFilename(szAppendFilename);
 				// prevent adding entries twice (especially those from the fixed selection list)
-				if (!SIsModule(sResult.getData(), szAppendFilename))
+				if (!SIsModule(sResult.c_str(), szAppendFilename))
 				{
-					if (sResult.getLength()) sResult.AppendChar(';');
-					sResult.Append(szAppendFilename);
+					if (!sResult.empty()) sResult += ';';
+					sResult += szAppendFilename;
 				}
 			}
 	}
@@ -349,8 +349,8 @@ void C4FileSelDlg::AddLocation(const char *szName, const char *szPath)
 	int32_t iNewLocCount = iLocationCount+1;
 	Location *pNewLocations = new Location[iNewLocCount];
 	for (int32_t i=0; i<iLocationCount; ++i) pNewLocations[i] = pLocations[i];
-	pNewLocations[iLocationCount].sName.Copy(szName);
-	pNewLocations[iLocationCount].sPath.Copy(szPath);
+	pNewLocations[iLocationCount].sName = szName ? szName : "";
+	pNewLocations[iLocationCount].sPath = szPath ? szPath : "";
 	delete [] pLocations; pLocations = pNewLocations; iLocationCount = iNewLocCount;
 	// first location? Then set path to this
 	if (iLocationCount == 1) SetPath(szPath, false);
@@ -364,7 +364,7 @@ void C4FileSelDlg::AddCheckedLocation(const char *szName, const char *szPath)
 	if (!DirectoryExists(szPath)) return;
 	// path must not be in list yet
 	for (int32_t i=0; i<iLocationCount; ++i)
-		if (ItemIdentical(szPath, pLocations[i].sPath.getData()))
+		if (ItemIdentical(szPath, pLocations[i].sPath.c_str()))
 			return;
 	// OK; add it!
 	AddLocation(szName, szPath);
@@ -381,9 +381,9 @@ void C4FileSelDlg::SetCurrentLocation(int32_t idx, bool fRefresh)
 	if (!Inside<int32_t>(idx, 0,iLocationCount)) return;
 	// update ComboBox-text
 	iCurrentLocationIndex = idx;
-	if (pLocationComboBox) pLocationComboBox->SetText(pLocations[idx].sName.getData());
+	if (pLocationComboBox) pLocationComboBox->SetText(pLocations[idx].sName.c_str());
 	// set new path
-	SetPath(pLocations[idx].sPath.getData(), fRefresh);
+	SetPath(pLocations[idx].sPath.c_str(), fRefresh);
 }
 
 
@@ -402,7 +402,7 @@ C4PlayerSelDlg::C4PlayerSelDlg(C4FileSel_BaseCB *pSelCallback)
 C4DefinitionSelDlg::C4DefinitionSelDlg(C4FileSel_BaseCB *pSelCallback, const char *szFixedSelection)
 		: C4FileSelDlg(Config.General.UserDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_DLG_DEFINITIONS")).c_str(), pSelCallback)
 {
-	if (szFixedSelection) sFixedSelection.Copy(szFixedSelection);
+	if (szFixedSelection) sFixedSelection = szFixedSelection;
 }
 
 void C4DefinitionSelDlg::OnShown()
@@ -410,24 +410,24 @@ void C4DefinitionSelDlg::OnShown()
 	// base call: load file list
 	C4FileSelDlg::OnShown();
 	// initial selection
-	if (sFixedSelection) SetSelection(sFixedSelection.getData(), true);
+	if (!sFixedSelection.empty()) SetSelection(sFixedSelection.c_str(), true);
 }
 
 bool C4DefinitionSelDlg::IsItemGrayed(const char *szFilename) const
 {
 	// cannot change initial selection
-	if (!sFixedSelection) return false;
-	return SIsModule(sFixedSelection.getData(), GetFilename(szFilename));
+	if (sFixedSelection.empty()) return false;
+	return SIsModule(sFixedSelection.c_str(), GetFilename(szFilename));
 }
 
-bool C4DefinitionSelDlg::SelectDefinitions(C4GUI::Screen *pOnScreen, StdStrBuf *pSelection)
+bool C4DefinitionSelDlg::SelectDefinitions(C4GUI::Screen *pOnScreen, std::string *pSelection)
 {
 	// let the user select definitions by showing a modal selection dialog
-	C4DefinitionSelDlg *pDlg = new C4DefinitionSelDlg(nullptr, pSelection->getData());
+	C4DefinitionSelDlg *pDlg = new C4DefinitionSelDlg(nullptr, pSelection->c_str());
 	bool fResult;
 	if ((fResult = pOnScreen->ShowModalDlg(pDlg, false)))
 	{
-		pSelection->Copy(pDlg->GetSelection(pSelection->getData(), true));
+		*pSelection = pDlg->GetSelection(pSelection->c_str(), true);
 	}
 	delete pDlg;
 	return fResult;
@@ -443,35 +443,38 @@ C4PortraitSelDlg::ListItem::ListItem(const char *szFilename) : C4FileSelDlg::Lis
 {
 	CStdFont *pUseFont = &(::GraphicsResource.MiniFont);
 	// determine label text
-	StdStrBuf sDisplayLabel;
+	std::string sDisplayLabel;
 	if (szFilename)
 	{
-		sDisplayLabel.Copy(::GetFilename(szFilename));
-		::RemoveExtension(&sDisplayLabel);
+		sDisplayLabel = ::GetFilename(szFilename);
+		const char *szExtension = GetExtension(sDisplayLabel.c_str());
+		if (*szExtension) sDisplayLabel.resize(szExtension - 1 - sDisplayLabel.c_str());
 	}
 	else
 	{
-		sDisplayLabel.Ref(LoadResStr("IDS_MSG_NOPORTRAIT"));
+		sDisplayLabel = LoadResStr("IDS_MSG_NOPORTRAIT");
 	}
 	// insert linebreaks into label text
-	int32_t iLineHgt = std::max<int32_t>(pUseFont->BreakMessage(sDisplayLabel.getData(), ImagePreviewSize-6, &sFilenameLabelText, false), 1);
+	int iLineHgt;
+	std::tie(sFilenameLabelText, iLineHgt) = pUseFont->BreakMessage(sDisplayLabel.c_str(), ImagePreviewSize-6, false);
+	iLineHgt = std::max<int32_t>(iLineHgt, 1);
 	// set size
 	SetBounds(C4Rect(0,0,ImagePreviewSize,ImagePreviewSize+iLineHgt));
 }
 
 void C4PortraitSelDlg::ListItem::Load()
 {
-	if (sFilename)
+	if (!sFilename.empty())
 	{
 		// safety
 		fLoaded = false;
 		// load image file
 		C4Group SrcGrp;
 		StdStrBuf sParentPath;
-		GetParentPath(sFilename.getData(), &sParentPath);
+		GetParentPath(sFilename.c_str(), &sParentPath);
 		bool fLoadError = true;
 		if (SrcGrp.Open(sParentPath.getData()))
-			if (fctLoadedImage.Load(SrcGrp, ::GetFilename(sFilename.getData()), C4FCT_Full, C4FCT_Full, false, 0))
+			if (fctLoadedImage.Load(SrcGrp, ::GetFilename(sFilename.c_str()), C4FCT_Full, C4FCT_Full, false, 0))
 			{
 				// image loaded. Can only be put into facet by main thread, because those operations aren't thread safe
 				fLoaded = true;
@@ -496,7 +499,7 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 	// Draw picture
 	CStdFont *pUseFont = &(::GraphicsResource.MiniFont);
 	C4Facet cgoPicture(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, ImagePreviewSize, ImagePreviewSize);
-	if (fError || !sFilename)
+	if (fError || sFilename.empty())
 	{
 		C4Facet &fctNoneImg = ::GraphicsResource.fctOKCancel;
 		fctNoneImg.Draw(cgoPicture.Surface, cgoPicture.X+(cgoPicture.Wdt-fctNoneImg.Wdt)/2, cgoPicture.Y+(cgoPicture.Hgt-fctNoneImg.Hgt)/2, 1,0);
@@ -514,7 +517,7 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 		}
 	}
 	// draw filename
-	pDraw->TextOut(sFilenameLabelText.getData(), *pUseFont, 1.0f, cgo.Surface, cgoPicture.X+rcBounds.Wdt/2, cgoPicture.Y+cgoPicture.Hgt, C4GUI_MessageFontClr, ACenter, false);
+	pDraw->TextOut(sFilenameLabelText.c_str(), *pUseFont, 1.0f, cgo.Surface, cgoPicture.X+rcBounds.Wdt/2, cgoPicture.Y+cgoPicture.Hgt, C4GUI_MessageFontClr, ACenter, false);
 }
 
 
@@ -557,22 +560,22 @@ void C4PortraitSelDlg::LoaderThread::Execute()
 C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
 		: C4FileSelDlg(Config.General.SystemDataPath, FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_TYPE_PORTRAIT")).c_str(), pSelCallback, false)
 {
-	StdStrBuf path;
+	std::string path;
 	// add common picture locations
-	StdStrBuf strLocation;
-	path.Copy(Config.General.UserDataPath);
-	if (path.getLength() && path[path.getLength() - 1] == DirectorySeparator) path.SetLength(path.getLength() - 1);
-	strLocation.Format("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_USERPATH"));
-	AddLocation(strLocation.getData(), path.getData());
-	path.Copy(Config.General.SystemDataPath);
-	if (path.getLength() && path[path.getLength() - 1] == DirectorySeparator) path.SetLength(path.getLength() - 1);
-	strLocation.Format("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_PROGRAMDIRECTORY"));
-	AddCheckedLocation(strLocation.getData(), path.getData());
+	std::string strLocation;
+	path = Config.General.UserDataPath;
+	if (!path.empty() && path.back() == DirectorySeparator) path.pop_back();
+	strLocation = FormatString("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_USERPATH"));
+	AddLocation(strLocation.c_str(), path.c_str());
+	path = Config.General.SystemDataPath;
+	if (!path.empty() && path.back() == DirectorySeparator) path.pop_back();
+	strLocation = FormatString("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_PROGRAMDIRECTORY"));
+	AddCheckedLocation(strLocation.c_str(), path.c_str());
 #ifdef _WIN32
 	wchar_t wpath[MAX_PATH+1];
-	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_PERSONAL, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_MYDOCUMENTS"), StdStrBuf(wpath).getData());
-	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_MYPICTURES, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_MYPICTURES"), StdStrBuf(wpath).getData());
-	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_DESKTOPDIRECTORY, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_DESKTOP"), StdStrBuf(wpath).getData());
+	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_PERSONAL, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_MYDOCUMENTS"), WStrToString(wpath).c_str());
+	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_MYPICTURES, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_MYPICTURES"), WStrToString(wpath).c_str());
+	if (SHGetSpecialFolderPathW(nullptr, wpath, CSIDL_DESKTOPDIRECTORY, false)) AddCheckedLocation(LoadResStr("IDS_TEXT_DESKTOP"), WStrToString(wpath).c_str());
 #endif
 #ifdef __APPLE__
 	AddCheckedLocation(LoadResStr("IDS_TEXT_HOME"), getenv("HOME"));
@@ -580,8 +583,8 @@ C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
 	AddCheckedLocation(LoadResStr("IDS_TEXT_HOMEFOLDER"), getenv("HOME"));
 #endif
 #ifndef _WIN32
-	path.Format("%s%c%s", getenv("HOME"), (char)DirectorySeparator, (const char *)"Desktop");
-	AddCheckedLocation(LoadResStr("IDS_TEXT_DESKTOP"), path.getData());
+	path = FormatString("%s%c%s", getenv("HOME"), (char)DirectorySeparator, (const char *)"Desktop");
+	AddCheckedLocation(LoadResStr("IDS_TEXT_DESKTOP"), path.c_str());
 #endif
 	// build dialog
 	InitElements();
@@ -629,14 +632,15 @@ void C4PortraitSelDlg::OnIdle()
 #endif
 }
 
-bool C4PortraitSelDlg::SelectPortrait(C4GUI::Screen *pOnScreen, StdStrBuf *pSelection)
+bool C4PortraitSelDlg::SelectPortrait(C4GUI::Screen *pOnScreen, std::string *pSelection)
 {
 	// let the user select a portrait by showing a modal selection dialog
 	C4PortraitSelDlg *pDlg = new C4PortraitSelDlg(nullptr);
 	bool fResult;
 	if ((fResult = pOnScreen->ShowModalDlg(pDlg, false)))
 	{
-		pSelection->Take(pDlg->GetSelection(nullptr, false));
+		*pSelection = pDlg->GetSelection(nullptr, false);
+
 	}
 	delete pDlg;
 	return fResult;

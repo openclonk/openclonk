@@ -48,8 +48,8 @@ namespace C4GUI
 			rfctIcon.DrawX(cgo.Surface, rcBounds.x + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.Hgt, rcBounds.Hgt);
 		}
 		// print out label
-		if (!!sText)
-			pDraw->TextOut(sText.getData(), ::GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+GetIconIndent(), rcBounds.y + cgo.TargetY, C4GUI_ContextFontClr, ALeft);
+		if (!sText.empty())
+			pDraw->TextOut(sText.c_str(), ::GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+GetIconIndent(), rcBounds.y + cgo.TargetY, C4GUI_ContextFontClr, ALeft);
 		// submenu arrow
 		if (pSubmenuHandler)
 		{
@@ -64,10 +64,11 @@ namespace C4GUI
 		// set text with hotkey
 		if (szText)
 		{
-			sText.Copy(szText);
+			sText = szText;
 			ExpandHotkeyMarkup(sText, cHotkey);
 			// adjust size
-			::GraphicsResource.TextFont.GetTextExtent(sText.getData(), rcBounds.Wdt, rcBounds.Hgt, true);
+			::GraphicsResource.TextFont.GetTextExtent(sText.c_str()
+, rcBounds.Wdt, rcBounds.Hgt, true);
 		}
 		else
 		{
@@ -302,10 +303,11 @@ namespace C4GUI
 		// not if focus is in submenu
 		if (pSubmenu) return false;
 		Element *pPrevSelectedItem = pSelectedItem;
-		StdStrBuf sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);
+		std::string sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);
 		// do hotkey procs for standard alphanumerics only
-		if (sKey.getLength() != 1) return false;
-		WORD wKey = WORD(*sKey.getData());
+		if (sKey.size() != 1) return false;
+		WORD wKey = WORD(sKey[0]);
+
 		if (Inside<C4KeyCode, C4KeyCode, C4KeyCode>(wKey, 'A', 'Z') || Inside<C4KeyCode, C4KeyCode, C4KeyCode>(wKey, '0', '9'))
 		{
 			// process hotkeys

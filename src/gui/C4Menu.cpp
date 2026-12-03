@@ -55,8 +55,8 @@ C4MenuItem::C4MenuItem(C4Menu *pMenu, int32_t iIndex, const char *szCaption,
 	*Caption=*InfoCaption=0;
 	Symbol.Default();
 	SCopy(szCaption,Caption,C4MaxTitle);
-	Command.Copy(szCommand ? szCommand : "");
-	Command2.Copy(szCommand2 ? szCommand2 : "");
+	Command = szCommand ? szCommand : "";
+	Command2 = szCommand2 ? szCommand2 : "";
 	SCopy(szInfoCaption,InfoCaption,C4MaxTitle);
 	// some info caption corrections
 	SReplaceChar(InfoCaption, 10, ' '); SReplaceChar(InfoCaption, 13, '|');
@@ -75,9 +75,8 @@ void C4MenuItem::DoTextProgress(int32_t &riByVal)
 	// if this is an option or empty text, show it immediately
 	if (IsSelectable || !*Caption) { TextDisplayProgress=-1; return; }
 	// normal text: move forward in unbroken message, ignoring markup
-	StdStrBuf sText(Caption);
 	C4Markup MarkupChecker(false);
-	const char *szPos = sText.getPtr(std::min<int>(TextDisplayProgress, sText.getLength()));
+	const char *szPos = Caption + std::min<int>(TextDisplayProgress, strlen(Caption));
 	while (riByVal && *szPos)
 	{
 		MarkupChecker.SkipTags(&szPos);
@@ -163,9 +162,8 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 		break;
 	case C4MN_Style_Info:
 	{
-		StdStrBuf sText;
-		::GraphicsResource.FontRegular.BreakMessage(InfoCaption, cgoItemText.Wdt, &sText, true);
-		pDraw->TextOut(sText.getData(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
+		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(InfoCaption, cgoItemText.Wdt, true));
+		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
 	case C4MN_Style_Dialog:
@@ -179,9 +177,8 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 			Caption[iStopPos] = '\0';
 		}
 		// display broken text
-		StdStrBuf sText;
-		::GraphicsResource.FontRegular.BreakMessage(Caption, cgoItemText.Wdt, &sText, true);
-		pDraw->TextOut(sText.getData(),::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
+		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(Caption, cgoItemText.Wdt, true));
+		pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		// restore complete text
 		if (cXChg) Caption[iStopPos] = cXChg;
 		break;
@@ -191,9 +188,8 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	// Draw count
 	if (Count!=C4MN_Item_NoCount)
 	{
-		StdStrBuf szCount;
-		szCount.Format("%ix",Count);
-		pDraw->TextOut(szCount.getData(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+		std::string szCount = FormatString("%ix",Count);
+		pDraw->TextOut(szCount.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 	}
 }
 
@@ -264,7 +260,7 @@ void C4Menu::Default()
 	fHasPortrait = false;
 	fTextProgressing = false;
 	fEqualIconItemHeight = false;
-	CloseCommand.Clear();
+	CloseCommand.clear();
 	fActive = false;
 }
 
@@ -288,9 +284,9 @@ bool C4Menu::TryClose(bool fOK, bool fControl)
 	::pGUI->RemoveElement(this);
 
 	// invoke close command
-	if (fControl && CloseCommand.getData())
+	if (fControl && !CloseCommand.empty())
 	{
-		MenuCommand(CloseCommand.getData(), true);
+		MenuCommand(CloseCommand.c_str(), true);
 	}
 
 	// done
@@ -496,14 +492,14 @@ bool C4Menu::Enter(bool fRight)
 		return true;
 	}
 	// Copy command to buffer (menu might be cleared)
-	StdCopyStrBuf szCommand(pItem->Command);
-	if (fRight && pItem->Command2.getLength()) szCommand.Copy(pItem->Command2);
+	std::string szCommand(pItem->Command);
+	if (fRight && !pItem->Command2.empty()) szCommand = pItem->Command2;
 
 	// Close if not permanent
 	if (!Permanent) { Close(true); fActive = false; }
 
 	// exec command (note that menu callback may delete this!)
-	MenuCommand(szCommand.getData(), false);
+	MenuCommand(szCommand.c_str(), false);
 
 	return true;
 }
@@ -653,12 +649,11 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 		iLargestTextWdt = iWdt + 2 * C4MN_SymbolSize + C4MN_FrameWidth;
 		ItemWidth=std::min<int>(cgoArea.Wdt - 2*C4MN_FrameWidth, std::max(iLargestTextWdt, C4MN_DefInfoWdt));
 		ItemHeight=0;
-		StdStrBuf sText;
 		C4MenuItem *pItem;
 		for (int32_t i=0; (pItem=GetItem(i)); ++i)
 		{
-			::GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption, ItemWidth, &sText, true);
-			::GraphicsResource.FontRegular.GetTextExtent(sText.getData(),iWdt,iHgt, true);
+			std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption, ItemWidth, true));
+			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,iHgt, true);
 			assert(iWdt <= ItemWidth);
 			ItemWidth=std::max(ItemWidth,iWdt); ItemHeight=std::max(ItemHeight,iHgt);
 			iLargestTextWdt = std::max(iLargestTextWdt, iWdt);
@@ -1035,15 +1030,15 @@ void C4Menu::UpdateElementPositions()
 			// y-margin always, except between options
 			if (!pPrev || (!pPrev->IsSelectable || !pCurr->IsSelectable)) yOff += C4MN_DlgLineMargin; else yOff += C4MN_DlgOptionLineMargin;
 			// determine item height.
-			StdStrBuf sText;
+			std::string sText;
 			int32_t iAssumedItemHeight = ::GraphicsResource.FontRegular.GetLineHeight();
 			int32_t iWdt, iAvailWdt = ItemWidth, iSymWdt;
 			for (;;)
 			{
 				iSymWdt = std::min<int32_t>(pCurr->GetSymbolWidth(iAssumedItemHeight), iAvailWdt/2);
 				iAvailWdt = ItemWidth - iSymWdt;
-				::GraphicsResource.FontRegular.BreakMessage(pCurr->Caption, iAvailWdt, &sText, true);
-				::GraphicsResource.FontRegular.GetTextExtent(sText.getData(),iWdt,rcNewBounds.Hgt, true);
+				sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pCurr->Caption, iAvailWdt, true));
+				::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,rcNewBounds.Hgt, true);
 				if (!iSymWdt || rcNewBounds.Hgt <= iAssumedItemHeight) break;
 				// If there is a symbol, the symbol grows as more lines become available
 				// Thus, less space is available for the text, and it might become larger
@@ -1142,7 +1137,8 @@ void C4Menu::UserClose(bool fOK)
 
 void C4Menu::SetCloseCommand(const char *strCommand)
 {
-	CloseCommand.Copy(strCommand);
+	CloseCommand = strCommand ? strCommand : "";
+
 }
 
 bool C4Menu::HasMouse()

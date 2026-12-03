@@ -62,7 +62,7 @@ void C4StartupOptionsDlg::SmallButton::DrawElement(C4TargetFacet &cgo)
 			pDraw->ResetBlitMode();
 		}
 	// draw button text
-	pDraw->TextOut(sText.getData(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4StartupBtnFontClr, ACenter, true);
+	pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4StartupBtnFontClr, ACenter, true);
 }
 
 int32_t C4StartupOptionsDlg::SmallButton::GetDefaultButtonHeight()
@@ -94,14 +94,13 @@ C4StartupOptionsDlg::ResChangeConfirmDlg::ResChangeConfirmDlg()
 	C4GUI::Icon *pIcon = new C4GUI::Icon(rcIcon, C4GUI::Ico_Confirm); AddElement(pIcon);
 	// place message labels
 	// use text with line breaks
-	StdStrBuf sMsgBroken;
-	int iMsgHeight = ::GraphicsResource.TextFont.BreakMessage(LoadResStr("IDS_MNU_SWITCHRESOLUTION_LIKEIT"), caMain.GetInnerWidth(), &sMsgBroken, true);
-	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.getData(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont, false);
+	auto [sMsgBroken, iMsgHeight] = ::GraphicsResource.TextFont.BreakMessage(LoadResStr("IDS_MNU_SWITCHRESOLUTION_LIKEIT"), caMain.GetInnerWidth(), true);
+	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont, false);
 	AddElement(pLblMessage);
-	iMsgHeight = ::GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
+	std::tie(sMsgBroken, iMsgHeight) = ::GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
 	             (int)iResChangeSwitchTime).c_str(),
-	             caMain.GetInnerWidth(), &sMsgBroken, true);
-	pOperationCancelLabel = new C4GUI::Label(sMsgBroken.getData(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont, false, false);
+	             caMain.GetInnerWidth(), true);
+	pOperationCancelLabel = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont, false, false);
 	AddElement(pOperationCancelLabel);
 	// place buttons
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromTop(C4GUI_ButtonAreaHgt), 0,0);
@@ -134,18 +133,17 @@ void C4StartupOptionsDlg::ResChangeConfirmDlg::OnSec1Timer()
 		Close(false); return;
 	}
 	// update timer label
-	StdStrBuf sTimerText;
-	::GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
+	std::string sTimerText = std::get<0>(::GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
 	                                       (int)iResChangeSwitchTime).c_str(),
-	                                       pOperationCancelLabel->GetBounds().Wdt, &sTimerText, true);
-	pOperationCancelLabel->SetText(sTimerText.getData());
+	                                       pOperationCancelLabel->GetBounds().Wdt, true));
+	pOperationCancelLabel->SetText(sTimerText.c_str());
 }
 
 // ------------------------------------------------
 // --- C4StartupOptionsDlg::KeySelDialog
 
 C4StartupOptionsDlg::KeySelDialog::KeySelDialog(const C4PlayerControlAssignment *assignment, const C4PlayerControlAssignmentSet *assignment_set)
-	: C4GUI::MessageDialog(GetDlgMessage(assignment, assignment_set).getData(), LoadResStr("IDS_MSG_DEFINEKEY"), C4GUI::MessageDialog::btnAbort | C4GUI::MessageDialog::btnReset, GetDlgIcon(assignment_set), C4GUI::MessageDialog::dsRegular),
+	: C4GUI::MessageDialog(GetDlgMessage(assignment, assignment_set).c_str(), LoadResStr("IDS_MSG_DEFINEKEY"), C4GUI::MessageDialog::btnAbort | C4GUI::MessageDialog::btnReset, GetDlgIcon(assignment_set), C4GUI::MessageDialog::dsRegular),
 		key(KEY_Undefined), assignment(assignment), assignment_set(assignment_set)
 {
 	const uint32_t KEYS_Allmod = KEYS_Shift | KEYS_Control | KEYS_Alt;
@@ -169,21 +167,21 @@ C4StartupOptionsDlg::KeySelDialog::KeySelDialog(const C4PlayerControlAssignment 
 	);
 }
 
-StdStrBuf C4StartupOptionsDlg::KeySelDialog::GetDlgMessage(const C4PlayerControlAssignment *assignment, const C4PlayerControlAssignmentSet *assignment_set)
+std::string C4StartupOptionsDlg::KeySelDialog::GetDlgMessage(const C4PlayerControlAssignment *assignment, const C4PlayerControlAssignmentSet *assignment_set)
 {
 	// compose message asking for key, gamepad button and/or mouse button depending on used control set
-	if (!assignment || !assignment_set) return StdStrBuf("err");
-	StdStrBuf result_string;
+	if (!assignment || !assignment_set) return "err";
+	std::string result_string;
 	if (assignment_set->HasGamepad())
-		result_string.Take(FormatString(LoadResStr("IDS_MSG_PRESSBTN"), assignment->GetGUIName(Game.PlayerControlDefs)));
+		result_string = FormatString(LoadResStr("IDS_MSG_PRESSBTN"), assignment->GetGUIName(Game.PlayerControlDefs));
 	else
-		result_string.Take(FormatString(LoadResStr("IDS_MSG_PRESSKEY"), assignment->GetGUIName(Game.PlayerControlDefs)));
+		result_string = FormatString(LoadResStr("IDS_MSG_PRESSKEY"), assignment->GetGUIName(Game.PlayerControlDefs));
 	const char *ctrl_desc = assignment->GetGUIDesc(Game.PlayerControlDefs);
 
 	if (ctrl_desc && *ctrl_desc)
 	{
-		result_string.Append("||");
-		result_string.Append(ctrl_desc);
+		result_string += "||";
+		result_string += ctrl_desc;
 	}
 	return result_string;
 }
@@ -287,7 +285,6 @@ void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::MouseInp
 void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::UpdateAssignmentString()
 {
 	// assignment label text from assigned key
-	StdStrBuf strKey;
 	C4KeyCodeEx key(0);
 	if (assignment)
 	{
@@ -422,7 +419,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::SetUserKey(class C4PlayerControl
 					// only warn for assignable keys, because other keys are typically derived from the settable keys
 					if (gui_name && *gui_name)
 					{
-						C4GUI::TheScreen.ShowMessage(FormatString(LoadResStr("IDS_MSG_DEFINEKEYDUPLICATE"), key.ToString(true, false).getData(), gui_name).c_str(), LoadResStr("IDS_MSG_DEFINEKEY"), C4GUI::Ico_Error);
+						C4GUI::TheScreen.ShowMessage(FormatString(LoadResStr("IDS_MSG_DEFINEKEYDUPLICATE"), key.ToString(true, false).c_str(), gui_name).c_str(), LoadResStr("IDS_MSG_DEFINEKEY"), C4GUI::Ico_Error);
 					}
 				}
 
@@ -774,10 +771,10 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	const char *szLangTip = LoadResStr("IDS_MSG_SELECTLANG");
 	C4GUI::ComponentAligner caLanguage(caSheetProgram.GetGridCell(0,1,0,7,-1,-1,true,1,2), 0, C4GUI_DefDlgSmallIndent, false);
 	C4GUI::ComponentAligner caLanguageBox(caLanguage.GetFromTop(C4GUI::ComboBox::GetDefaultHeight()), 0, 0, false);
-	StdStrBuf sLangStr; sLangStr.Copy(LoadResStr("IDS_CTL_LANGUAGE")); sLangStr.AppendChar(':');
+	std::string sLangStr = LoadResStr("IDS_CTL_LANGUAGE"); sLangStr += ':';
 	int32_t w,q;
-	pUseFont->GetTextExtent(sLangStr.getData(), w,q,true);
-	pLbl = new C4GUI::Label(sLangStr.getData(), caLanguageBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false);
+	pUseFont->GetTextExtent(sLangStr.c_str(), w,q,true);
+	pLbl = new C4GUI::Label(sLangStr.c_str(), caLanguageBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false);
 	pLbl->SetToolTip(szLangTip);
 	pSheetGeneral->AddElement(pLbl);
 	pUseFont->GetTextExtent("XX: Top Secret Language", w,q,true);
@@ -795,9 +792,9 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	// font
 	const char *szFontTip = LoadResStr("IDS_DESC_SELECTFONT");
 	C4GUI::ComponentAligner caFontBox(caSheetProgram.GetGridCell(0,1,2,7,-1,C4GUI::ComboBox::GetDefaultHeight(), true), 0, 0, false);
-	StdStrBuf sFontStr; sFontStr.Copy(LoadResStr("IDS_CTL_FONT")); sFontStr.AppendChar(':');
-	pUseFont->GetTextExtent(sFontStr.getData(), w,q,true);
-	pLbl = new C4GUI::Label(sFontStr.getData(), caFontBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false);
+	std::string sFontStr = LoadResStr("IDS_CTL_FONT"); sFontStr += ':';
+	pUseFont->GetTextExtent(sFontStr.c_str(), w,q,true);
+	pLbl = new C4GUI::Label(sFontStr.c_str(), caFontBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false);
 	pLbl->SetToolTip(szFontTip);
 	pSheetGeneral->AddElement(pLbl);
 	pUseFont->GetTextExtent("Comic Sans MS", w,q,true);
@@ -852,7 +849,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pGfxResCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
 	pGfxResCombo->SetFont(pUseFont);
 	pGfxResCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	pGfxResCombo->SetText(GetGfxResString(Config.Graphics.ResX, Config.Graphics.ResY).getData());
+	pGfxResCombo->SetText(GetGfxResString(Config.Graphics.ResX, Config.Graphics.ResY).c_str());
 	pGroupResolution->AddElement(pGfxResCombo);
 	// fullscreen combobox
 	C4GUI::ComponentAligner fsBox(caGroupResolution.GetGridCell(0,1,iOpt++,iNumGfxOptions), 0, 0, false);
@@ -893,10 +890,10 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pGfxMSCombo->SetFont(pUseFont);
 	pGfxMSCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
 	// Pre-Select current setting
-	StdStrBuf Current;
-	if(Config.Graphics.MultiSampling) Current.Format("%dx", Config.Graphics.MultiSampling);
-	else Current.Copy("Off");
-	pGfxMSCombo->SetText(Current.getData());
+	std::string Current;
+	if(Config.Graphics.MultiSampling) Current = FormatString("%dx", Config.Graphics.MultiSampling);
+	else Current = "Off";
+	pGfxMSCombo->SetText(Current.c_str());
 	// Set control read only if multisampling is not available
 	std::vector<int> multisamples;
 	Application.pWindow->EnumerateMultiSamples(multisamples);
@@ -959,15 +956,15 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	int32_t i;
 	for (i=0; i<2; ++i)
 	{
-		StdStrBuf sLabelTxt;
+		std::string sLabelTxt;
 		C4GUI::ComponentAligner caVolumeSlider(caGroupVolume.GetGridCell(0,1,i,2, -1, pUseFont->GetLineHeight()+iIndentY2*2+C4GUI_ScrollBarHgt, true), 1,0,false);
 		pGroupVolume->AddElement(new C4GUI::Label(FormatString("%s:", LoadResStr(i ? "IDS_CTL_SOUNDFX" : "IDS_CTL_MUSIC")).c_str(), caVolumeSlider.GetFromTop(pUseFont->GetLineHeight()), ALeft, C4StartupFontClr, pUseFont, false, false));
-		sLabelTxt.Copy(LoadResStr("IDS_CTL_SILENT"));
-		w=20; q=12; pUseFont->GetTextExtent(sLabelTxt.getData(), w,q, true);
-		pGroupVolume->AddElement(new C4GUI::Label(sLabelTxt.getData(), caVolumeSlider.GetFromLeft(w,q), ACenter, C4StartupFontClr, pUseFont, false, false));
-		sLabelTxt.Copy(LoadResStr("IDS_CTL_LOUD"));
-		pUseFont->GetTextExtent(sLabelTxt.getData(), w,q, true);
-		pGroupVolume->AddElement(new C4GUI::Label(sLabelTxt.getData(), caVolumeSlider.GetFromRight(w,q), ACenter, C4StartupFontClr, pUseFont, false, false));
+		sLabelTxt = LoadResStr("IDS_CTL_SILENT");
+		w=20; q=12; pUseFont->GetTextExtent(sLabelTxt.c_str(), w,q, true);
+		pGroupVolume->AddElement(new C4GUI::Label(sLabelTxt.c_str(), caVolumeSlider.GetFromLeft(w,q), ACenter, C4StartupFontClr, pUseFont, false, false));
+		sLabelTxt = LoadResStr("IDS_CTL_LOUD");
+		pUseFont->GetTextExtent(sLabelTxt.c_str(), w,q, true);
+		pGroupVolume->AddElement(new C4GUI::Label(sLabelTxt.c_str(), caVolumeSlider.GetFromRight(w,q), ACenter, C4StartupFontClr, pUseFont, false, false));
 		auto *pCB = new C4GUI::ParCallbackHandler<C4StartupOptionsDlg, int32_t>(this, i ? &C4StartupOptionsDlg::OnSoundVolumeSliderChange : &C4StartupOptionsDlg::OnMusicVolumeSliderChange);
 		auto *pSlider = new C4GUI::ScrollBar(caVolumeSlider.GetCentered(caVolumeSlider.GetInnerWidth(), C4GUI_ScrollBarHgt), true, pCB, 101);
 		pSlider->SetDecoration(&C4Startup::Get()->Graphics.sfctBookScroll, false);
@@ -982,8 +979,8 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	// --- page network
 	int iPortCfgWdt=200, iPortCfgHgt=48; NetworkPortConfig::GetControlSize(&iPortCfgWdt, &iPortCfgHgt);
 	int iServerCfgWdt = 120, iServerCfgHgt = 20, iServerCfgWdtMid = 0;
-	StdStrBuf sServerText; sServerText.Copy(LoadResStr("IDS_CTL_USEOTHERSERVER"));
-	NetworkServerAddressConfig::GetControlSize(&iServerCfgWdt, &iServerCfgHgt, &iServerCfgWdtMid, sServerText.getData());
+	std::string sServerText = LoadResStr("IDS_CTL_USEOTHERSERVER");
+	NetworkServerAddressConfig::GetControlSize(&iServerCfgWdt, &iServerCfgHgt, &iServerCfgWdtMid, sServerText.c_str());
 	int32_t net_component_hgt = iPortCfgHgt * 4 + 2 * iServerCfgHgt + 3 * pUseFont->GetLineHeight();
 	C4GUI::ComponentAligner caSheetNetwork(pSheetNetwork->GetClientRect(), caMain.GetWidth() / 20, std::max<int32_t>(0, (caMain.GetHeight() - net_component_hgt)/20), true);
 	pPortCfgTCP = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_TCP"), &(Config.Network.PortTCP), C4NetStdPortTCP);
@@ -1000,7 +997,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pSheetNetwork->AddElement(pPortCfgDsc);
 	int iNetHgt0=pPortCfgDsc->GetBounds().GetBottom();
 	caSheetNetwork.ExpandTop(-iNetHgt0);
-	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.getData(), &(Config.Network.UseAlternateServer), Config.Network.AlternateServerAddress, iServerCfgWdtMid);
+	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.c_str(), &(Config.Network.UseAlternateServer), Config.Network.AlternateServerAddress, iServerCfgWdtMid);
 	pLeagueServerCfg->SetToolTip(LoadResStr("IDS_NET_MASTERSRV_DESC"));
 	pSheetNetwork->AddElement(pLeagueServerCfg);
 	pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER"), &(Config.Network.UseAlternateModDatabaseServer), Config.Network.AlternateModDatabaseServerAddress, iServerCfgWdtMid);
@@ -1027,9 +1024,9 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pNetworkNickEdit->SetToolTip(LoadResStr("IDS_NET_USERNAME_DESC"));
 	pSheetNetwork->AddElement(pNetworkNickEdit);
 
-	StdCopyStrBuf NickBuf(Config.Network.Nick);
-	if (!NickBuf.getLength()) NickBuf.Copy(Config.GetRegistrationData("Nick"));
-	pNetworkNickEdit->GetEdit()->SetText(NickBuf.getData(), false);
+	std::string NickBuf(Config.Network.Nick);
+	if (NickBuf.empty()) NickBuf = Config.GetRegistrationData("Nick");
+	pNetworkNickEdit->GetEdit()->SetText(NickBuf.c_str(), false);
 
 	// initial focus is on tab selection
 	SetFocus(pOptionsTabular, false);
@@ -1051,10 +1048,11 @@ void C4StartupOptionsDlg::OnClosed(bool fOK)
 void C4StartupOptionsDlg::OnResetConfigBtn(C4GUI::Control *btn)
 {
 	// confirmation
-	StdStrBuf sWarningText; sWarningText.Copy(LoadResStr("IDS_MSG_PROMPTRESETCONFIG"));
-	sWarningText.AppendChar('|');
-	sWarningText.Append(LoadResStr("IDS_MSG_RESTARTCHANGECFG"));
-	if (!GetScreen()->ShowMessageModal(sWarningText.getData(), LoadResStr("IDS_BTN_RESETCONFIG"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_Notify))
+	std::string sWarningText = LoadResStr("IDS_MSG_PROMPTRESETCONFIG");
+	sWarningText += '|';
+	sWarningText += LoadResStr("IDS_MSG_RESTARTCHANGECFG");
+
+	if (!GetScreen()->ShowMessageModal(sWarningText.c_str(), LoadResStr("IDS_BTN_RESETCONFIG"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_Notify))
 		// user cancelled
 		return;
 	// reset cfg
@@ -1077,9 +1075,8 @@ void C4StartupOptionsDlg::OnGfxMSComboFill(C4GUI::ComboBox_FillCB *pFiller)
 	std::sort(multisamples.begin(), multisamples.end());
 	for(int multisample : multisamples)
 	{
-		StdStrBuf text;
-		text.Format("%dx", multisample);
-		pFiller->AddEntry(text.getData(), multisample);
+		std::string text = FormatString("%dx", multisample);
+		pFiller->AddEntry(text.c_str(), multisample);
 	}
 }
 
@@ -1119,9 +1116,9 @@ void C4StartupOptionsDlg::OnGfxResComboFill(C4GUI::ComboBox_FillCB *pFiller)
 		if (iBitDepth == C4Draw::COLOR_DEPTH)
 #endif
 		{
-			StdStrBuf sGfxString = GetGfxResString(iXRes, iYRes);
-			if (!pFiller->FindEntry(sGfxString.getData()))
-				pFiller->AddEntry(sGfxString.getData(), iXRes + (uint32_t(iYRes) << 12) + (uint32_t(iRefreshRate) << 24));
+			std::string sGfxString = GetGfxResString(iXRes, iYRes);
+			if (!pFiller->FindEntry(sGfxString.c_str()))
+				pFiller->AddEntry(sGfxString.c_str(), iXRes + (uint32_t(iYRes) << 12) + (uint32_t(iRefreshRate) << 24));
 		}
 }
 
@@ -1163,8 +1160,8 @@ bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t
 	// call application to set it
 	if (!Application.SetVideoMode(iResX, iResY, iRefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
 	{
-		StdCopyStrBuf strChRes(LoadResStr("IDS_MNU_SWITCHRESOLUTION"));
-		pScreen->ShowMessage(FormatString(LoadResStr("IDS_ERR_SWITCHRES"), Application.GetLastError()).c_str(), strChRes.getData(), C4GUI::Ico_Clonk, nullptr);
+		std::string strChRes = LoadResStr("IDS_MNU_SWITCHRESOLUTION");
+		pScreen->ShowMessage(FormatString(LoadResStr("IDS_ERR_SWITCHRES"), Application.GetLastError()).c_str(), strChRes.c_str(), C4GUI::Ico_Clonk, nullptr);
 		return false;
 	}
 	// implied font change
@@ -1206,11 +1203,11 @@ bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t
 	return true;
 }
 
-StdStrBuf C4StartupOptionsDlg::GetGfxResString(int32_t iResX, int32_t iResY)
+std::string C4StartupOptionsDlg::GetGfxResString(int32_t iResX, int32_t iResY)
 {
 	// Display in format like "640 x 480"
 	if (iResX == -1)
-		return StdStrBuf(LoadResStr("IDS_MNU_DEFAULTRESOLUTION"));
+		return LoadResStr("IDS_MNU_DEFAULTRESOLUTION");
 	return FormatString("%d x %d", (int)iResX, (int)iResY);
 }
 
@@ -1248,15 +1245,15 @@ bool C4StartupOptionsDlg::SaveConfig(bool fForce, bool fKeepOpen)
 	// check port validity
 	if (!fForce)
 	{
-		StdCopyStrBuf strError(LoadResStr("IDS_ERR_CONFIG"));
+		std::string strError = LoadResStr("IDS_ERR_CONFIG");
 		if (pPortCfgTCP->GetPort()>0 && pPortCfgTCP->GetPort() == pPortCfgRef->GetPort())
 		{
-			GetScreen()->ShowMessage(LoadResStr("IDS_NET_ERR_PORT_TCPREF"), strError.getData(), C4GUI::Ico_Error);
+			GetScreen()->ShowMessage(LoadResStr("IDS_NET_ERR_PORT_TCPREF"), strError.c_str(), C4GUI::Ico_Error);
 			return false;
 		}
 		if (pPortCfgUDP->GetPort()>0 && pPortCfgUDP->GetPort() == pPortCfgDsc->GetPort())
 		{
-			GetScreen()->ShowMessage(LoadResStr("IDS_NET_ERR_PORT_UDPDISC"), strError.getData(), C4GUI::Ico_Error);
+			GetScreen()->ShowMessage(LoadResStr("IDS_NET_ERR_PORT_UDPDISC"), strError.c_str(), C4GUI::Ico_Error);
 			return false;
 		}
 	}
@@ -1367,8 +1364,8 @@ void C4StartupOptionsDlg::UpdateFontControls()
 {
 	// display current language and size in comboboxes
 	pFontFaceCombo->SetText(Config.General.RXFontName);
-	StdStrBuf sSize; sSize.Format("%d", (int) Config.General.RXFontSize);
-	pFontSizeCombo->SetText(sSize.getData());
+	std::string sSize = FormatString("%d", (int) Config.General.RXFontSize);
+	pFontSizeCombo->SetText(sSize.c_str());
 }
 
 #ifdef _WIN32
@@ -1468,7 +1465,8 @@ void C4StartupOptionsDlg::OnRXSoundCheck(C4GUI::Element *pCheckBox)
 		Config.Sound.RXSound = true;
 		if (!Application.SoundSystem.Init())
 		{
-			GetScreen()->ShowMessage(StdCopyStrBuf(LoadResStr("IDS_PRC_NOSND")).getData(), StdCopyStrBuf(LoadResStr("IDS_DLG_LOG")).getData(), C4GUI::Ico_Error);
+			GetScreen()->ShowMessage(LoadResStr("IDS_PRC_NOSND"), LoadResStr("IDS_DLG_LOG"), C4GUI::Ico_Error);
+
 			Application.SoundSystem.Clear();
 			Config.Sound.RXSound = false;
 			static_cast<C4GUI::CheckBox *>(pCheckBox)->SetChecked(false);

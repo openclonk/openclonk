@@ -228,9 +228,10 @@ namespace C4GUI
 		// set text without accelerator keys
 		if (szToText)
 		{
-			StdStrBuf sTxt(szToText);
-			sTxt.Replace("&", "");
-			SCopy(sTxt.getData(), Text, C4MaxTitle);
+			std::string sTxt(szToText);
+			ReplaceAll(sTxt, "&", "");
+			SCopy(sTxt.c_str(), Text, C4MaxTitle);
+
 		}
 		else
 			*Text=0;
@@ -243,7 +244,8 @@ namespace C4GUI
 		// do callback
 		if (!pFillCallback || !pFillCallback->OnComboSelChange(this, rNewSel.id))
 			// callback didn't process: default behaviour
-			SetText(rNewSel.sText.getData());
+			SetText(rNewSel.sText.c_str()
+);
 		// don't do anything else, because this might be deleted
 	}
 

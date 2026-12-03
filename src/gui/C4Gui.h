@@ -213,7 +213,7 @@ namespace C4GUI
 
 
 	// expand text like "Te&xt" to "Te<c ffff00>x</c>t". Color yellow for normal hotkey and red for tooltip.
-	bool ExpandHotkeyMarkup(StdStrBuf &sText, uint32_t &rcHotkey, bool for_tooltip = false);
+	bool ExpandHotkeyMarkup(std::string &sText, uint32_t &rcHotkey, bool for_tooltip = false);
 
 	// make color readable on black: max alpha to 0x1f, max color hues
 	DWORD MakeColorReadableOnBlack(DWORD &rdwClr);
@@ -369,7 +369,7 @@ namespace C4GUI
 	class Element
 	{
 	private:
-		StdStrBuf ToolTip; // MouseOver - status text
+		std::optional<std::string> ToolTip; // MouseOver - status text; if not set, the parent's tooltip is used
 		bool is_immediate_tooltip{false};
 
 	protected:
@@ -437,7 +437,7 @@ namespace C4GUI
 
 		void SetToolTip(const char *szNewTooltip, bool is_immediate = false); // update used tooltip
 		const char *GetToolTip();                  // return tooltip const char* (own or fallback to parent)
-		const char *GetOwnToolTip() { return ToolTip.getData(); } // return tooltip const char*, without fallback to parent
+		const char *GetOwnToolTip() { return ToolTip ? ToolTip->c_str() : nullptr; } // return tooltip const char*, without fallback to parent
 		bool IsImmediateToolTip() const { return is_immediate_tooltip; }
 
 		int32_t GetWidth() { return rcBounds.Wdt; }
@@ -476,7 +476,7 @@ namespace C4GUI
 	class Label : public Element
 	{
 	protected:
-		StdStrBuf sText; // label text
+		std::string sText; // label text
 		DWORD dwFgClr; // text color
 		int32_t x0, iAlign; // x-textstart-pos; horizontal alignment
 		CStdFont *pFont;
@@ -500,7 +500,7 @@ namespace C4GUI
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse
 
 		void SetText(const char *szToText, bool fAllowHotkey=true); // update text
-		const char *GetText() { return sText.getData(); } // retrieve current text
+		const char *GetText() { return sText.c_str(); } // retrieve current text
 		void SetClickFocusControl(Control *pToCtrl) { pClickFocusControl=pToCtrl; }
 		void SetColor(DWORD dwToClr, bool fMakeReadableOnBlack=true) { dwFgClr = fMakeReadableOnBlack ? MakeColorReadableOnBlack(dwToClr) : dwToClr; } // update label color
 		void SetX0(int32_t iToX0);
@@ -999,7 +999,7 @@ namespace C4GUI
 	class GroupBox : public Window
 	{
 	private:
-		StdStrBuf sTitle;
+		std::string sTitle;
 		CStdFont *pFont;
 		uint32_t dwFrameClr, dwTitleClr, dwBackClr;
 		int32_t iMargin;
@@ -1015,10 +1015,10 @@ namespace C4GUI
 
 		void SetFont(CStdFont *pToFont) { pFont = pToFont; }
 		void SetColors(uint32_t dwFrameClr, uint32_t dwTitleClr, uint32_t dwBackClr=0xffffffff) { this->dwFrameClr = dwFrameClr; this->dwTitleClr = dwTitleClr; this->dwBackClr = dwBackClr; }
-		void SetTitle(const char *szToTitle) { if (szToTitle && *szToTitle) sTitle.Copy(szToTitle); else sTitle.Clear(); UpdateOwnPos(); }
+		void SetTitle(const char *szToTitle) { if (szToTitle && *szToTitle) sTitle = szToTitle; else sTitle.clear(); UpdateOwnPos(); }
 		void SetMargin(int32_t iNewMargin) { iMargin = iNewMargin; UpdateOwnPos(); }
 
-		bool HasTitle() const { return !!sTitle.getLength(); }
+		bool HasTitle() const { return !sTitle.empty(); }
 
 		void DrawElement(C4TargetFacet &cgo) override; // draw frame
 
@@ -1096,7 +1096,7 @@ namespace C4GUI
 		DynBarFacet *pCustomGfx, *pCustomGfxDown;
 
 	protected:
-		StdStrBuf sText;    // button label
+		std::string sText;    // button label
 		CStdFont *pCustomFont;    // custom font (if assigned)
 		DWORD dwCustomFontClr;    // text font color (valid only if pCustomFont)
 		bool fDown;         // if set, button is currently held down
@@ -1444,7 +1444,7 @@ namespace C4GUI
 	private:
 		bool fChecked;
 		class C4KeyBinding *pKeyCheck;
-		StdStrBuf sCaption;
+		std::string sCaption;
 		bool fMouseOn;
 		BaseCallbackHandler *pCBHandler; // callback handler called if check state changes
 		bool fEnabled;
@@ -1479,7 +1479,7 @@ namespace C4GUI
 		void SetOnChecked(BaseCallbackHandler *pCB);
 		void SetEnabled(bool fToVal) { if (!(fEnabled=fToVal)) DisableFocus(); }
 
-		const char *GetText() { return sCaption.getData(); }
+		const char *GetText() { return sCaption.c_str(); }
 
 		void SetFont(CStdFont *pFont, uint32_t dwEnabledClr, uint32_t dwDisabledClr)
 		{ this->pFont=pFont; this->dwEnabledClr=dwEnabledClr; this->dwDisabledClr=dwDisabledClr; }
@@ -1605,7 +1605,7 @@ namespace C4GUI
 		class Sheet : public Window
 		{
 		protected:
-			StdStrBuf sTitle; // sheet label
+			std::string sTitle; // sheet label
 			int32_t icoTitle; // sheet label icon
 			uint32_t cHotkey;
 			uint32_t dwCaptionClr; // caption color - default if 0
@@ -1622,7 +1622,7 @@ namespace C4GUI
 			bool IsActiveSheet();
 
 		public:
-			const char *GetTitle() { return sTitle.getData(); }
+			const char *GetTitle() { return sTitle.c_str(); }
 			char GetHotkey() { return cHotkey; }
 			void SetTitle(const char *szNewTitle);
 			void SetCaptionColor(uint32_t dwNewClr=0) { dwCaptionClr=dwNewClr; }
@@ -1794,7 +1794,7 @@ namespace C4GUI
 			int32_t GetIconIndent() { return (icoIcon==-1) ? 0 : rcBounds.Hgt+2; }
 
 		protected:
-			StdStrBuf sText; // entry text
+			std::string sText; // entry text
 			uint32_t cHotkey;       // entry hotkey
 			Icons icoIcon;      // icon to be drawn left of text
 			MenuHandler *pMenuHandler; // callback when item is selected
@@ -1821,7 +1821,7 @@ namespace C4GUI
 				if (pSubmenuHandler) delete pSubmenuHandler;
 			}
 
-			const char *GetText() { return sText.getData(); }
+			const char *GetText() { return sText.c_str(); }
 
 			friend class ContextMenu;
 		};
@@ -1968,11 +1968,11 @@ namespace C4GUI
 	public:
 		struct ComboMenuCBStruct // struct used as menu callback parameter for dropdown menu
 		{
-			StdCopyStrBuf sText;
+			std::string sText;
 			int32_t id{0};
 
-			ComboMenuCBStruct() : sText() {}
-			ComboMenuCBStruct(const char *szText, int32_t id) : sText(szText), id(id) {}
+			ComboMenuCBStruct() = default;
+			ComboMenuCBStruct(const char *szText, int32_t id) : sText(szText ? szText : ""), id(id) {}
 		};
 	private:
 		class C4KeyBinding *pKeyOpenCombo, *pKeyCloseCombo;
@@ -2014,7 +2014,7 @@ namespace C4GUI
 		void SetText(const char *szToText);
 		void SetReadOnly(bool fToVal) { if ((fReadOnly = fToVal)) AbortDropdown(false); }
 		void SetSimple(bool fToVal) { fSimple = fToVal; }
-		const StdStrBuf GetText() { return StdStrBuf(Text, false); }
+		const char *GetText() { return Text; }
 		void SetFont(CStdFont *pToFont) { pUseFont=pToFont; }
 		void SetColors(uint32_t dwFontClr, uint32_t dwBGClr, uint32_t dwBorderClr)
 		{ this->dwFontClr=dwFontClr; this->dwBGClr=dwBGClr; this->dwBorderClr=dwBorderClr; }
@@ -2084,7 +2084,7 @@ namespace C4GUI
 		int32_t iFade;     // dlg fade (percent)
 		Fade eFade;    // fading mode
 		bool fDelOnClose; // auto-delete when closing
-		StdStrBuf TitleString;
+		std::string TitleString;
 		bool fViewportDlg; // set in ctor: if true, dlg is not independant, but drawn ad controlled within viewports
 		DialogWindow *pWindow;  // window in console mode
 		FrameDecoration *pFrameDeco;
@@ -2385,21 +2385,21 @@ namespace C4GUI
 	class BaseInputCallback
 	{
 	public:
-		virtual void OnOK(const StdStrBuf &sText) = 0;
+		virtual void OnOK(const std::string &sText) = 0;
 		virtual ~BaseInputCallback() = default;
 	};
 
 	template <class T> class InputCallback : public BaseInputCallback
 	{
 	public:
-		typedef void (T::*CBFunc)(const StdStrBuf &);
+		typedef void (T::*CBFunc)(const std::string &);
 	private:
 		T *pTarget;
 		CBFunc pCBFunc;
 	public:
 		InputCallback(T *pTarget, CBFunc pCBFunc) : pTarget(pTarget), pCBFunc(pCBFunc) {}
 
-		void OnOK(const StdStrBuf &sText) override { (pTarget->*pCBFunc)(sText); }
+		void OnOK(const std::string &sText) override { (pTarget->*pCBFunc)(sText); }
 	};
 
 	// a dialog for a one-line text input; contains OK and cancel button
@@ -2418,7 +2418,7 @@ namespace C4GUI
 		InputDialog(const char *szMessage, const char *szCaption, Icons icoIcon, BaseInputCallback *pCB, bool fChatLayout=false);
 		~InputDialog() override { if (pCB) delete pCB; }
 
-		void OnClosed(bool fOK) override { if (pCB && fOK) pCB->OnOK(StdStrBuf(pEdit->GetText())); Dialog::OnClosed(fOK); } // close CB
+		void OnClosed(bool fOK) override { if (pCB && fOK) pCB->OnOK(pEdit->GetText()); Dialog::OnClosed(fOK); } // close CB
 		void SetMaxText(int32_t iMaxLen) { pEdit->SetMaxText(iMaxLen); }
 		void SetInputText(const char *szToText);
 		const char *GetInputText() { return pEdit->GetText(); }
@@ -2448,7 +2448,8 @@ namespace C4GUI
 		void OnSec1Timer() override; // idle proc: update text if necessary
 	public:
 		InfoDialog(const char *szCaption, int32_t iLineCount); // ctor
-		InfoDialog(const char *szCaption, int iLineCount, const StdStrBuf &sText); // ctor - init w/o timer
+		InfoDialog(const char *szCaption, int iLineCount, std::string_view sText); // ctor - init w/o timer
+
 		~InfoDialog() override;
 	};
 

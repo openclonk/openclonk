@@ -36,7 +36,7 @@ namespace C4GUI
 	{
 		if (szCaption)
 		{
-			sCaption.Copy(szCaption);
+			sCaption = szCaption;
 			ExpandHotkeyMarkup(sCaption, cHotkey);
 		}
 		// key callbacks: Check/Uncheck on space and primary joy button
@@ -127,7 +127,8 @@ namespace C4GUI
 			yOff = 0;
 			fZoom = (float) rcBounds.Hgt / std::max(pUseFont->GetLineHeight(), 1);
 		}
-		pDraw->TextOut(sCaption.getData(), *pUseFont, fZoom, cgo.Surface, x0 + rcBounds.Hgt + C4GUI_CheckBoxLabelSpacing, y0 + yOff, fEnabled ? dwEnabledClr : dwDisabledClr, ALeft, true);
+		pDraw->TextOut(sCaption.c_str()
+, *pUseFont, fZoom, cgo.Surface, x0 + rcBounds.Hgt + C4GUI_CheckBoxLabelSpacing, y0 + yOff, fEnabled ? dwEnabledClr : dwDisabledClr, ALeft, true);
 		// selection marker
 		if ((fMouseOn && IsInActiveDlg(false)) || HasDrawFocus())
 		{

@@ -49,22 +49,22 @@ const C4KeyShiftMapEntry KeyShiftMap [] =
 	{ KEYS_Undefined, nullptr }
 };
 
-C4KeyShiftState C4KeyCodeEx::String2KeyShift(const StdStrBuf &sName)
+C4KeyShiftState C4KeyCodeEx::String2KeyShift(std::string_view sName)
 {
 	// query map
 	const C4KeyShiftMapEntry *pCheck = KeyShiftMap;
 	while (pCheck->szName)
-			if (SEqualNoCase(sName.getData(), pCheck->szName)) break; else ++pCheck;
+			if (EqualsNoCase(sName, pCheck->szName)) break; else ++pCheck;
 	return pCheck->eShift;
 }
 
-StdStrBuf C4KeyCodeEx::KeyShift2String(C4KeyShiftState eShift)
+std::string C4KeyCodeEx::KeyShift2String(C4KeyShiftState eShift)
 {
 	// query map
 	const C4KeyShiftMapEntry *pCheck = KeyShiftMap;
 	while (pCheck->szName)
 			if (eShift == pCheck->eShift) break; else ++pCheck;
-	return StdStrBuf(pCheck->szName);
+	return pCheck->szName ? pCheck->szName : "";
 }
 
 struct C4KeyCodeMapEntry
@@ -276,19 +276,19 @@ static const std::unordered_map<std::string, C4KeyCode> controllercodes =
 		{ "RightTrigger",          KEY_CONTROLLER_AxisTriggerRight    },
 };
 
-C4KeyCode C4KeyCodeEx::String2KeyCode(const StdStrBuf &sName)
+C4KeyCode C4KeyCodeEx::String2KeyCode(const std::string &sName)
 {
 	// direct key code, e.g. "$e" (Backspace)?
-	if (sName.getLength() > 1)
+	if (sName.size() > 1)
 	{
 		unsigned int dwRVal;
-		if (sscanf(sName.getData(), R"(\x%x)", &dwRVal) == 1) return dwRVal;
+		if (sscanf(sName.c_str(), R"(\x%x)", &dwRVal) == 1) return dwRVal;
 		// scan code
-		if (*sName.getData() == '$') return GetKeyByScanCode(sName.getData());
+		if (sName[0] == '$') return GetKeyByScanCode(sName.c_str());
 		// direct gamepad code
 		std::regex controller_re(R"/(^Controller(\w+)$)/");
 		std::cmatch matches;
-		if (std::regex_match(sName.getData(), matches, controller_re))
+		if (std::regex_match(sName.c_str(), matches, controller_re))
 		{
 			auto keycode_it = controllercodes.find(matches[1].str());
 			if (keycode_it != controllercodes.end())
@@ -299,14 +299,14 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const StdStrBuf &sName)
 		}
 		bool is_mouse_key;
 #ifdef _WIN32
-		is_mouse_key = !strnicmp(sName.getData(), "Mouse", 5);
+		is_mouse_key = !strnicmp(sName.c_str(), "Mouse", 5);
 #else
-		is_mouse_key = !strncasecmp(sName.getData(), "Mouse", 5);
+		is_mouse_key = !strncasecmp(sName.c_str(), "Mouse", 5);
 #endif
 		if (is_mouse_key)
 		{
 			// skip Mouse/GameMouse
-			const char *key_str = sName.getData()+5;
+			const char *key_str = sName.c_str()+5;
 			int mouse_id;
 			if (sscanf(key_str, "%d",  &mouse_id) == 1)
 			{
@@ -349,19 +349,19 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const StdStrBuf &sName)
 	// query map
 	const C4KeyCodeMapEntry *pCheck = KeyCodeMap;
 	while (pCheck->szName) {
-		if (SEqualNoCase(sName.getData(), pCheck->szName)) {
+		if (SEqualNoCase(sName.c_str(), pCheck->szName)) {
 			return(pCheck->wCode);
 		}
 		++pCheck;
 	}
 #if defined(USE_SDL_MAINLOOP)
-	SDL_Scancode s = SDL_GetScancodeFromName(sName.getData());
+	SDL_Scancode s = SDL_GetScancodeFromName(sName.c_str());
 	if (s != SDL_SCANCODE_UNKNOWN) return s;
 #endif
 	return KEY_Undefined;
 }
 
-StdStrBuf C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool fShort)
+std::string C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool fShort)
 {
 	// Gamepad keys
 	if (Key_IsGamepad(wCode))
@@ -370,32 +370,32 @@ StdStrBuf C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool
 		{
 			switch (Key_GetGamepadEvent(wCode))
 			{
-			case KEY_CONTROLLER_ButtonA             : return StdStrBuf("{{@Ico:A}}");
-			case KEY_CONTROLLER_ButtonB             : return StdStrBuf("{{@Ico:B}}");
-			case KEY_CONTROLLER_ButtonX             : return StdStrBuf("{{@Ico:X}}");
-			case KEY_CONTROLLER_ButtonY             : return StdStrBuf("{{@Ico:Y}}");
-			case KEY_CONTROLLER_ButtonBack          : return StdStrBuf("{{@Ico:Back}}");
-			case KEY_CONTROLLER_ButtonGuide         : return StdStrBuf("Guide");
-			case KEY_CONTROLLER_ButtonStart         : return StdStrBuf("{{@Ico:Start}}");
-			case KEY_CONTROLLER_ButtonLeftStick     : return StdStrBuf("{{@Ico:LeftStick}}");
-			case KEY_CONTROLLER_ButtonRightStick    : return StdStrBuf("{{@Ico:RightStick}}");
-			case KEY_CONTROLLER_ButtonLeftShoulder  : return StdStrBuf("{{@Ico:LeftShoulder}}");
-			case KEY_CONTROLLER_ButtonRightShoulder : return StdStrBuf("{{@Ico:RightShoulder}}");
-			case KEY_CONTROLLER_ButtonDpadUp        : return StdStrBuf("{{@Ico:DpadUp}}");
-			case KEY_CONTROLLER_ButtonDpadDown      : return StdStrBuf("{{@Ico:DpadDown}}");
-			case KEY_CONTROLLER_ButtonDpadLeft      : return StdStrBuf("{{@Ico:DpadLeft}}");
-			case KEY_CONTROLLER_ButtonDpadRight     : return StdStrBuf("{{@Ico:DpadRight}}");
-			case KEY_CONTROLLER_AnyButton           : return StdStrBuf("Any Button");
-			case KEY_CONTROLLER_AxisLeftXLeft       : return StdStrBuf("{{@Ico:LeftStick}} Left");
-			case KEY_CONTROLLER_AxisLeftXRight      : return StdStrBuf("{{@Ico:LeftStick}} Right");
-			case KEY_CONTROLLER_AxisLeftYUp         : return StdStrBuf("{{@Ico:LeftStick}} Up");
-			case KEY_CONTROLLER_AxisLeftYDown       : return StdStrBuf("{{@Ico:LeftStick}} Down");
-			case KEY_CONTROLLER_AxisRightXLeft      : return StdStrBuf("{{@Ico:RightStick}} Left");
-			case KEY_CONTROLLER_AxisRightXRight     : return StdStrBuf("{{@Ico:RightStick}} Right");
-			case KEY_CONTROLLER_AxisRightYUp        : return StdStrBuf("{{@Ico:RightStick}} Up");
-			case KEY_CONTROLLER_AxisRightYDown      : return StdStrBuf("{{@Ico:RightStick}} Down");
-			case KEY_CONTROLLER_AxisTriggerLeft     : return StdStrBuf("{{@Ico:LeftTrigger}}");
-			case KEY_CONTROLLER_AxisTriggerRight    : return StdStrBuf("{{@Ico:RightTrigger}}");
+			case KEY_CONTROLLER_ButtonA             : return "{{@Ico:A}}";
+			case KEY_CONTROLLER_ButtonB             : return "{{@Ico:B}}";
+			case KEY_CONTROLLER_ButtonX             : return "{{@Ico:X}}";
+			case KEY_CONTROLLER_ButtonY             : return "{{@Ico:Y}}";
+			case KEY_CONTROLLER_ButtonBack          : return "{{@Ico:Back}}";
+			case KEY_CONTROLLER_ButtonGuide         : return "Guide";
+			case KEY_CONTROLLER_ButtonStart         : return "{{@Ico:Start}}";
+			case KEY_CONTROLLER_ButtonLeftStick     : return "{{@Ico:LeftStick}}";
+			case KEY_CONTROLLER_ButtonRightStick    : return "{{@Ico:RightStick}}";
+			case KEY_CONTROLLER_ButtonLeftShoulder  : return "{{@Ico:LeftShoulder}}";
+			case KEY_CONTROLLER_ButtonRightShoulder : return "{{@Ico:RightShoulder}}";
+			case KEY_CONTROLLER_ButtonDpadUp        : return "{{@Ico:DpadUp}}";
+			case KEY_CONTROLLER_ButtonDpadDown      : return "{{@Ico:DpadDown}}";
+			case KEY_CONTROLLER_ButtonDpadLeft      : return "{{@Ico:DpadLeft}}";
+			case KEY_CONTROLLER_ButtonDpadRight     : return "{{@Ico:DpadRight}}";
+			case KEY_CONTROLLER_AnyButton           : return "Any Button";
+			case KEY_CONTROLLER_AxisLeftXLeft       : return "{{@Ico:LeftStick}} Left";
+			case KEY_CONTROLLER_AxisLeftXRight      : return "{{@Ico:LeftStick}} Right";
+			case KEY_CONTROLLER_AxisLeftYUp         : return "{{@Ico:LeftStick}} Up";
+			case KEY_CONTROLLER_AxisLeftYDown       : return "{{@Ico:LeftStick}} Down";
+			case KEY_CONTROLLER_AxisRightXLeft      : return "{{@Ico:RightStick}} Left";
+			case KEY_CONTROLLER_AxisRightXRight     : return "{{@Ico:RightStick}} Right";
+			case KEY_CONTROLLER_AxisRightYUp        : return "{{@Ico:RightStick}} Up";
+			case KEY_CONTROLLER_AxisRightYDown      : return "{{@Ico:RightStick}} Down";
+			case KEY_CONTROLLER_AxisTriggerLeft     : return "{{@Ico:LeftTrigger}}";
+			case KEY_CONTROLLER_AxisTriggerRight    : return "{{@Ico:RightTrigger}}";
 			}
 		}
 		else
@@ -408,7 +408,7 @@ StdStrBuf C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool
 			if (it != controllercodes.end())
 				return FormatString("Controller%s", it->first.c_str());
 		}
-		return StdStrBuf("Unknown");
+		return "Unknown";
 	}
 
 	// Mouse keys
@@ -454,7 +454,7 @@ StdStrBuf C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool
 	// Query map
 	const C4KeyCodeMapEntry *pCheck = KeyCodeMap;
 	while (pCheck->szName)
-		if (wCode == pCheck->wCode) return StdStrBuf((pCheck->szShortName && fShort) ? pCheck->szShortName : pCheck->szName); else ++pCheck;
+		if (wCode == pCheck->wCode) return (pCheck->szShortName && fShort) ? pCheck->szShortName : pCheck->szName; else ++pCheck;
 
 //  TODO: Works?
 //  StdStrBuf Name; Name.SetLength(1000);
@@ -470,40 +470,39 @@ StdStrBuf C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool
 	int len = GetKeyNameText(wCode<<16, buf, 100);
 	if (len > 0) {
 		// buf is nullterminated name
-		return StdStrBuf(buf);
+		return WStrToString(buf);
 	}
 #elif defined (USE_COCOA)
 	// query map
 	const C4KeyCodeMapEntry *pCheck = KeyCodeMap;
 	while (pCheck->szName)
-			if (wCode == pCheck->wCode) return StdStrBuf((pCheck->szShortName && fShort) ? pCheck->szShortName : pCheck->szName); else ++pCheck;
+			if (wCode == pCheck->wCode) return (pCheck->szShortName && fShort) ? pCheck->szShortName : pCheck->szName; else ++pCheck;
 	// not found: Compose as direct code
 	return FormatString("\\x%x", static_cast<unsigned int>(wCode));
 #elif defined(USE_SDL_MAINLOOP)
-	StdStrBuf buf;
+	std::string buf;
 	auto name = KeycodeToString(wCode);
-	if (name) buf.Copy(name);
-	if (!buf.getLength()) buf.Format("\\x%lx", wCode);
+	if (name) buf = name;
+	if (buf.empty()) buf = FormatString("\\x%lx", wCode);
 	return buf;
 #endif
 	return FormatString("$%x", static_cast<unsigned int>(wCode));
 }
 
-StdStrBuf C4KeyCodeEx::ToString(bool fHumanReadable, bool fShort) const
+std::string C4KeyCodeEx::ToString(bool fHumanReadable, bool fShort) const
 {
-	static StdStrBuf sResult;
-	sResult.Clear();
+	std::string sResult;
 	// Add shift
 	for (DWORD dwShiftCheck = KEYS_First; dwShiftCheck <= KEYS_Max; dwShiftCheck <<= 1)
 		if (dwShiftCheck & dwShift)
 		{
-			sResult.Append(KeyShift2String((C4KeyShiftState) dwShiftCheck));
-			sResult.AppendChar('+');
+			sResult += KeyShift2String((C4KeyShiftState) dwShiftCheck);
+			sResult += '+';
 		}
 	// Add key
-	if (sResult.getLength())
+	if (!sResult.empty())
 	{
-		sResult.Append(KeyCode2String(Key, fHumanReadable, fShort));
+		sResult += KeyCode2String(Key, fHumanReadable, fShort);
 		return sResult;
 	}
 	else
@@ -516,12 +515,12 @@ StdStrBuf C4KeyCodeEx::ToString(bool fHumanReadable, bool fShort) const
 
 /* ----------------- C4KeyCodeEx ------------------ */
 
-void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, StdStrBuf *pOutBuf)
+void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, std::string *pOutBuf)
 {
 	if (pComp->isDeserializer())
 	{
 		// reading from file
-		StdStrBuf sCode;
+		std::string sCode;
 		bool is_scan_code;
 		// read shifts
 		DWORD dwSetShift = 0;
@@ -532,18 +531,18 @@ void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, StdStrBuf *pOutBuf)
 			pComp->Value(mkParAdapt(sCode, StdCompiler::RCT_Idtf));
 			if (is_scan_code) // scan codes start with $. Reassamble the two tokens that were split by StdCompiler
 			{
-				sCode.Take(FormatString("$%s", sCode.getData()));
+				sCode = "$" + sCode;
 				break;
 			}
 			if (!pComp->Separator(StdCompiler::SEP_PLUS)) break; // no more separator: Parse this as keyboard code
 			// try to convert to shift state
 			C4KeyShiftState eAddState = String2KeyShift(sCode);
 			if (eAddState == KEYS_Undefined)
-				pComp->excCorrupt("undefined key shift state: %s", sCode.getData());
+				pComp->excCorrupt("undefined key shift state: %s", sCode.c_str());
 			dwSetShift |= eAddState;
 		}
 		// any code given? Otherwise, keep default
-		if (sCode.getLength())
+		if (!sCode.empty())
 		{
 			// last section: convert to key code
 			C4KeyCode eCode = String2KeyCode(sCode);
@@ -556,7 +555,7 @@ void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, StdStrBuf *pOutBuf)
 				}
 				else
 				{
-					pComp->excCorrupt("undefined key code: %s", sCode.getData());
+					pComp->excCorrupt("undefined key code: %s", sCode.c_str());
 				}
 			}
 			dwShift = dwSetShift;
@@ -567,9 +566,9 @@ void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, StdStrBuf *pOutBuf)
 				// For Shift+… sCode will only contain the last token. What is correct here?
 				// Reading C4PlayerControlAssignment::KeyComboItem::CompileFunc suggests that setting not value for parsed combinations may be correct.
 				if (eCode == 0)
-					pOutBuf->Take(std::move(sCode));
+					*pOutBuf = std::move(sCode);
 				else
-					pOutBuf->Copy(ToString(false, false));
+					*pOutBuf = ToString(false, false);
 			}
 		}
 	}
@@ -622,7 +621,7 @@ C4CustomKey::C4CustomKey(const C4KeyCodeEx &DefCode, const char *szName, C4KeySc
 	// generate code
 	if (DefCode.Key != KEY_Default) DefaultCodes.push_back(DefCode);
 	// ctor for default key
-	Name.Copy(szName);
+	Name = szName ? szName : "";
 	if (pCallback)
 	{
 		pCallback->Ref();
@@ -635,7 +634,7 @@ C4CustomKey::C4CustomKey(CodeList rDefCodes, const char *szName, C4KeyScope Scop
 		: DefaultCodes(std::move(rDefCodes)), Scope(Scope), Name(), uiPriority(uiPriority), iRef(0), is_down(false)
 {
 	// ctor for default key
-	Name.Copy(szName);
+	Name = szName ? szName : "";
 	if (pCallback)
 	{
 		pCallback->Ref();
@@ -647,7 +646,7 @@ C4CustomKey::C4CustomKey(CodeList rDefCodes, const char *szName, C4KeyScope Scop
 C4CustomKey::C4CustomKey(const C4CustomKey &rCpy, bool fCopyCallbacks)
 		: Codes(rCpy.Codes), DefaultCodes(rCpy.DefaultCodes), Scope(rCpy.Scope), Name(), uiPriority(rCpy.uiPriority), iRef(0), is_down(false)
 {
-	Name.Copy(rCpy.GetName());
+	Name = rCpy.GetName();
 	if (fCopyCallbacks)
 	{
 		for (auto callback : rCpy.vecCallbacks)
@@ -704,7 +703,7 @@ void C4CustomKey::KillCallbacks(const C4CustomKey *pOfKey)
 
 void C4CustomKey::CompileFunc(StdCompiler *pComp)
 {
-	pComp->Value(mkNamingAdapt(mkSTLContainerAdapt(Codes), Name.getData(), DefaultCodes));
+	pComp->Value(mkNamingAdapt(mkSTLContainerAdapt(Codes), Name.c_str(), DefaultCodes));
 }
 
 bool C4CustomKey::Execute(C4KeyEventType eEv, C4KeyCodeEx key)
@@ -800,7 +799,7 @@ void C4KeyboardInput::RegisterKey(C4CustomKey *pRegKey)
 	// key will be added: ref it
 	pRegKey->Ref();
 	// search key of same name first
-	C4CustomKey *pDupKey = KeysByName[pRegKey->GetName().getData()];
+	C4CustomKey *pDupKey = KeysByName[pRegKey->GetName().c_str()];
 	if (pDupKey)
 	{
 		// key of this name exists: Merge them (old codes copied cuz they'll be overwritten)
@@ -815,7 +814,7 @@ void C4KeyboardInput::RegisterKey(C4CustomKey *pRegKey)
 	else
 	{
 		// new unique key: Insert into map
-		KeysByName[pRegKey->GetName().getData()] = pRegKey;
+		KeysByName[pRegKey->GetName().c_str()] = pRegKey;
 		for (C4CustomKey::CodeList::const_iterator i = pRegKey->GetCodes().begin(); i != pRegKey->GetCodes().end(); ++i)
 		{
 			KeysByCode.insert(std::make_pair((*i).Key, pRegKey));
@@ -823,10 +822,10 @@ void C4KeyboardInput::RegisterKey(C4CustomKey *pRegKey)
 	}
 }
 
-void C4KeyboardInput::UnregisterKey(const StdStrBuf &rsName)
+void C4KeyboardInput::UnregisterKey(const std::string &rsName)
 {
 	// kill from name map
-	KeyNameMap::iterator in = KeysByName.find(rsName.getData());
+	KeyNameMap::iterator in = KeysByName.find(rsName.c_str());
 	if (in == KeysByName.end()) return;
 	C4CustomKey *pKey = in->second;
 	KeysByName.erase(in);
@@ -848,7 +847,7 @@ void C4KeyboardInput::UnregisterKey(const StdStrBuf &rsName)
 void C4KeyboardInput::UnregisterKeyBinding(C4CustomKey *pUnregKey)
 {
 	// find key in name map
-	KeyNameMap::iterator in = KeysByName.find(pUnregKey->GetName().getData());
+	KeyNameMap::iterator in = KeysByName.find(pUnregKey->GetName().c_str());
 	if (in == KeysByName.end()) return;
 	C4CustomKey *pKey = in->second;
 	// is this key in the map?
@@ -981,7 +980,7 @@ C4CustomKey *C4KeyboardInput::GetKeyByName(const char *szKeyName)
 	if (i == KeysByName.end()) return nullptr; else return (*i).second;
 }
 
-StdStrBuf C4KeyboardInput::GetKeyCodeNameByKeyName(const char *szKeyName, bool fShort, int32_t iIndex)
+std::string C4KeyboardInput::GetKeyCodeNameByKeyName(const char *szKeyName, bool fShort, int32_t iIndex)
 {
 	C4CustomKey *pKey = GetKeyByName(szKeyName);
 	if (pKey)
@@ -994,8 +993,9 @@ StdStrBuf C4KeyboardInput::GetKeyCodeNameByKeyName(const char *szKeyName, bool f
 		}
 	}
 	// Error
-	return StdStrBuf();
+	return std::string();
 }
+
 
 C4KeyboardInput &C4KeyboardInput_Init()
 {

@@ -37,7 +37,7 @@ namespace C4GUI
 		// store title
 		if (szTitle)
 		{
-			sTitle.Copy(szTitle);
+			sTitle = szTitle;
 			if (fTitleMarkup) ExpandHotkeyMarkup(sTitle, cHotkey);
 		}
 		// set bounds
@@ -60,7 +60,7 @@ namespace C4GUI
 			int32_t iLabelHgt = rUseFont.GetLineHeight(); int32_t iIconLabelSpacing = 2;
 			int32_t yTop = yCenter - (pfctIcon->Hgt+iIconLabelSpacing+iLabelHgt)/2;
 			pfctIcon->Draw(cgo.Surface, xCenter-pfctIcon->Wdt/2, yTop, icoTitle);
-			pDraw->TextOut(sTitle.getData(), rUseFont, 1.0f, cgo.Surface, xCenter, yTop + pfctIcon->Hgt+iIconLabelSpacing, fActive ? C4GUI_GfxTabCaptActiveClr : C4GUI_GfxTabCaptInactiveClr , ACenter);
+			pDraw->TextOut(sTitle.c_str(), rUseFont, 1.0f, cgo.Surface, xCenter, yTop + pfctIcon->Hgt+iIconLabelSpacing, fActive ? C4GUI_GfxTabCaptActiveClr : C4GUI_GfxTabCaptInactiveClr , ACenter);
 		}
 		// focus highlight
 		if (fFocus)
@@ -95,7 +95,7 @@ namespace C4GUI
 			if (!fLarge && fHasCloseButton) x -= iTxtHgt/2;
 			uint32_t dwClr = dwCaptionClr;
 			if (!dwClr) dwClr = fActive ? C4GUI_CaptionFontClr : C4GUI_InactCaptionFontClr;
-			pDraw->TextOut(sTitle.getData(), rUseFont, fLarge ? 1.2f : 1.0f, cgo.Surface, x, y, dwClr, fLarge ? ALeft : ACenter, fTitleMarkup);
+			pDraw->TextOut(sTitle.c_str(), rUseFont, fLarge ? 1.2f : 1.0f, cgo.Surface, x, y, dwClr, fLarge ? ALeft : ACenter, fTitleMarkup);
 			// close button
 			if (fHasCloseButton)
 			{
@@ -120,7 +120,7 @@ namespace C4GUI
 		// caption by text
 		int32_t iWdt, iHgt;
 		CStdFont &rUseFont = pUseFont ? *pUseFont : (fLarge ? ::GraphicsResource.CaptionFont : ::GraphicsResource.TextFont);
-		if (!rUseFont.GetTextExtent(sTitle.getData(), iWdt, iHgt, fTitleMarkup))
+		if (!rUseFont.GetTextExtent(sTitle.c_str(), iWdt, iHgt, fTitleMarkup))
 		{
 			iWdt=70; iHgt=rUseFont.GetLineHeight();
 		}
@@ -142,15 +142,17 @@ namespace C4GUI
 
 	void Tabular::Sheet::SetTitle(const char *szNewTitle)
 	{
-		if (sTitle == szNewTitle) return;
+		if (sTitle == (szNewTitle ? szNewTitle : "")) return;
+
 		if (szNewTitle)
 		{
-			sTitle.Copy(szNewTitle);
+			sTitle = szNewTitle;
 			if (fTitleMarkup) ExpandHotkeyMarkup(sTitle, cHotkey);
 		}
 		else
 		{
-			sTitle.Clear();
+			sTitle.clear();
+
 			cHotkey = '\0';
 		}
 		Tabular *pTabular = static_cast<Tabular *>(GetParent());

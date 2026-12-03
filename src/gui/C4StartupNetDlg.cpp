@@ -104,11 +104,11 @@ void C4StartupNetListEntry::ClearRef()
 	eQueryType = NRQT_Unknown;
 	iTimeout = iRequestTimeout = 0;
 	fError = false;
-	sError.Clear();
+	sError.clear();
 	int32_t i;
-	for (i=0; i<InfoLabelCount; ++i) sInfoText[i].Clear();
+	for (i=0; i<InfoLabelCount; ++i) sInfoText[i].clear();
 	InvalidateStatusIcons();
-	sRefClientAddress.Clear();
+	sRefClientAddress.clear();
 	fIsEnabled = true;
 	fIsImportant = false;
 }
@@ -134,19 +134,19 @@ void C4StartupNetListEntry::SetRefQuery(const char *szAddress, enum QueryType eQ
 	pIcon->SetAnimated(true, 1);
 	pIcon->SetBounds(rctIconLarge);
 	// init a new ref client to query
-	sRefClientAddress.Copy(szAddress);
+	sRefClientAddress = szAddress ? szAddress : "";
 	this->eQueryType = eQueryType;
 	pRefClient = new C4Network2RefClient();
 	if (!pRefClient->Init() || !pRefClient->SetServer(szAddress))
 	{
 		// should not happen
-		sInfoText[0].Clear();
+		sInfoText[0].clear();
 		SetError(pRefClient->GetError(), TT_RefReqWait);
 		return;
 	}
 	// set info
-	sInfoText[0].Format(LoadResStr("IDS_NET_CLIENTONNET"), GetQueryTypeName(eQueryType), pRefClient->getServerName());
-	sInfoText[1].Copy(LoadResStr("IDS_NET_INFOQUERY"));
+	sInfoText[0] = FormatString(LoadResStr("IDS_NET_CLIENTONNET"), GetQueryTypeName(eQueryType), pRefClient->getServerName());
+	sInfoText[1] = LoadResStr("IDS_NET_INFOQUERY");
 	UpdateSmallState(); UpdateText();
 	pRefClient->SetNotify(&Application.InteractiveThread);
 	// masterserver: always on top
@@ -184,11 +184,11 @@ bool C4StartupNetListEntry::Execute()
 			if (pRefClient && eQueryType == NRQT_Masterserver)
 			{
 				fError = false;
-				sError.Clear();
+				sError.clear();
 				pIcon->SetFacet(C4Startup::Get()->Graphics.fctNetGetRef);
 				pIcon->SetAnimated(true, 1);
 				pIcon->SetBounds(rctIconLarge);
-				sInfoText[1].Copy(LoadResStr("IDS_NET_INFOQUERY"));
+				sInfoText[1] = LoadResStr("IDS_NET_INFOQUERY");
 				iTimeout = 0;
 				QueryReferences();
 				// always keep item even if query failed
@@ -238,7 +238,7 @@ bool C4StartupNetListEntry::OnReference()
 	if (!iNewRefCount)
 	{
 		// References retrieved but no game open: Inform user
-		sInfoText[1].Copy(LoadResStr("IDS_NET_INFONOGAME"));
+		sInfoText[1] = LoadResStr("IDS_NET_INFONOGAME");
 		UpdateText();
 	}
 	else
@@ -251,7 +251,7 @@ bool C4StartupNetListEntry::OnReference()
 			iPlayerCount += ppNewRefs[i]->Parameters.PlayerInfos.GetActivePlayerCount(false);
 		}
 		// Count player
-		sInfoText[1].Format(LoadResStr("IDS_NET_INFOGAMES"), (int) iNewRefCount, iPlayerCount);
+		sInfoText[1] = FormatString(LoadResStr("IDS_NET_INFOGAMES"), (int) iNewRefCount, iPlayerCount);
 		UpdateText();
 	}
 	delete [] ppNewRefs;
@@ -259,7 +259,7 @@ bool C4StartupNetListEntry::OnReference()
 	if (eQueryType == NRQT_Masterserver)
 	{
 		// masterserver: schedule next query
-		sInfoText[1].Format(LoadResStr("IDS_NET_INFOGAMES"), (int) iNewRefCount);
+		sInfoText[1] = FormatString(LoadResStr("IDS_NET_INFOGAMES"), (int) iNewRefCount);
 		SetTimeout(TT_Masterserver);
 		return true;
 	}
@@ -302,7 +302,7 @@ void C4StartupNetListEntry::UpdateCollapsed(bool fToCollapseValue)
 void C4StartupNetListEntry::UpdateSmallState()
 {
 	// small view: Always collapsed if there is no extended text
-	bool fNewIsSmall = !sInfoText[2].getLength() || fIsCollapsed;
+	bool fNewIsSmall = sInfoText[2].empty() || fIsCollapsed;
 	if (fNewIsSmall == fIsSmall) return;
 	fIsSmall = fNewIsSmall;
 	for (int i=2; i<InfoLabelCount; ++i) pInfoLbl[i]->SetVisibility(!fIsSmall);
@@ -344,10 +344,9 @@ void C4StartupNetListEntry::UpdateText()
 	{
 		int iAvailableWdt = GetClientRect().Wdt - pInfoLbl[i]->GetBounds().x - 1;
 		if (!i) iAvailableWdt -= sx;
-		StdStrBuf BrokenText;
-		pUseFont->BreakMessage(sInfoText[i].getData(), iAvailableWdt, &BrokenText, true);
+		std::string BrokenText = std::get<0>(pUseFont->BreakMessage(sInfoText[i].c_str(), iAvailableWdt, true));
 		int32_t iHgt, iWdt;
-		if (pUseFont->GetTextExtent(BrokenText.getData(), iWdt, iHgt, true))
+		if (pUseFont->GetTextExtent(BrokenText.c_str(), iWdt, iHgt, true))
 		{
 			if ((pInfoLbl[i]->GetBounds().Hgt != iHgt) || (pInfoLbl[i]->GetBounds().Wdt != iAvailableWdt))
 			{
@@ -358,7 +357,7 @@ void C4StartupNetListEntry::UpdateText()
 				fRestackElements = true;
 			}
 		}
-		pInfoLbl[i]->SetText(BrokenText.getData());
+		pInfoLbl[i]->SetText(BrokenText.c_str());
 		pInfoLbl[i]->SetColor(fIsEnabled ? C4GUI_MessageFontClr : C4GUI_InactMessageFontClr);
 	}
 	if (fRestackElements) UpdateEntrySize();
@@ -393,33 +392,33 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 	pIcon->SetBounds(rctIconSmall);
 	int32_t iPlrCnt = pRef->isEditor() ? pRef->Parameters.PlayerInfos.GetActivePlayerCount(false) : pRef->Parameters.Clients.getClientCnt();
 	C4Client *pHost = pRef->Parameters.Clients.getHost();
-	sInfoText[0].Format(LoadResStr("IDS_NET_REFONCLIENT"), pRef->getTitle(), pHost ? pHost->getName() : "unknown");
+	sInfoText[0] = FormatString(LoadResStr("IDS_NET_REFONCLIENT"), pRef->getTitle(), pHost ? pHost->getName() : "unknown");
 	if (pRef->isEditor())
 	{
-		sInfoText[1].Format(LoadResStr("IDS_NET_INFOEDITOR"),
+		sInfoText[1] = FormatString(LoadResStr("IDS_NET_INFOEDITOR"),
 			(int)iPlrCnt,
-			StdStrBuf(pRef->getGameStatus().getDescription(), true).getData());
+			pRef->getGameStatus().getDescription());
 	}
 	else
 	{
-		sInfoText[1].Format(LoadResStr("IDS_NET_INFOPLRSGOALDESC"),
+		sInfoText[1] = FormatString(LoadResStr("IDS_NET_INFOPLRSGOALDESC"),
 			(int)iPlrCnt,
 			(int)pRef->Parameters.MaxPlayers,
 			pRef->getGameGoalString().getData(),
-			StdStrBuf(pRef->getGameStatus().getDescription(), true).getData());
+			pRef->getGameStatus().getDescription());
 	}
 	if (pRef->getTime() > 0)
 	{
-		StdStrBuf strDuration; strDuration.Format("%02d:%02d:%02d", pRef->getTime()/3600, (pRef->getTime() % 3600) / 60, pRef->getTime() % 60);
-		sInfoText[1].Append(" - "); sInfoText[1].Append(strDuration);
+		std::string strDuration = FormatString("%02d:%02d:%02d", pRef->getTime()/3600, (pRef->getTime() % 3600) / 60, pRef->getTime() % 60);
+		sInfoText[1] += " - "; sInfoText[1] += strDuration;
 	}
-	sInfoText[2].Format(LoadResStr("IDS_DESC_VERSION"), pRef->getGameVersion().GetString().getData());
-	sInfoText[3].Format("%s: %s", LoadResStr("IDS_CTL_COMMENT"), pRef->getComment());
-	StdStrBuf sAddress;
+	sInfoText[2] = FormatString(LoadResStr("IDS_DESC_VERSION"), pRef->getGameVersion().GetString().getData());
+	sInfoText[3] = FormatString("%s: %s", LoadResStr("IDS_CTL_COMMENT"), pRef->getComment());
+	std::string sAddress;
 	for (int i=0; i<pRef->getAddrCnt(); ++i)
 	{
-		if (i) sAddress.Append(", ");
-		sAddress.Append(pRef->getAddr(i).toString());
+		if (i) sAddress += ", ";
+		sAddress += pRef->getAddr(i).toString();
 	}
 	// editor reference
 	if (pRef->isEditor())
@@ -448,11 +447,11 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 	// list participating player/client names
 	if (pRef->isEditor())
 	{
-		sInfoText[4].Format("%s%s", LoadResStr("IDS_DESC_CLIENTS"), iPlrCnt ? pRef->Parameters.Clients.GetAllClientNames().getData() : LoadResStr("IDS_CTL_NONE"));
+		sInfoText[4] = FormatString("%s%s", LoadResStr("IDS_DESC_CLIENTS"), iPlrCnt ? pRef->Parameters.Clients.GetAllClientNames().getData() : LoadResStr("IDS_CTL_NONE"));
 	}
 	else
 	{
-		sInfoText[4].Format("%s: %s", LoadResStr("IDS_CTL_PLAYER"), iPlrCnt ? pRef->Parameters.PlayerInfos.GetActivePlayerNames(false).getData() : LoadResStr("IDS_CTL_NONE"));
+		sInfoText[4] = FormatString("%s: %s", LoadResStr("IDS_CTL_PLAYER"), iPlrCnt ? pRef->Parameters.PlayerInfos.GetActivePlayerNames(false).getData() : LoadResStr("IDS_CTL_NONE"));
 	}
 	// disabled if join is not possible for some reason
 	C4GameVersion verThis;
@@ -471,8 +470,8 @@ void C4StartupNetListEntry::SetError(const char *szErrorText, TimeoutType eTimeo
 {
 	// set error message
 	fError = true;
-	sInfoText[1].Copy(szErrorText);
-	for (int i=2; i<InfoLabelCount; ++i) sInfoText[i].Clear();
+	sInfoText[1] = szErrorText ? szErrorText : "";
+	for (int i=2; i<InfoLabelCount; ++i) sInfoText[i].clear();
 	InvalidateStatusIcons();
 	UpdateSmallState(); UpdateText();
 	pIcon->SetIcon(C4GUI::Ico_Close);
@@ -555,7 +554,7 @@ bool C4StartupNetListEntry::IsSameRefQueryAddress(const char *szJoinaddress)
 	if (fError && eQueryType != NRQT_Masterserver) return false;
 	// check equality of address
 	// do it the simple way for now
-	return SEqualNoCase(sRefClientAddress.getData(), szJoinaddress);
+	return SEqualNoCase(sRefClientAddress.c_str(), szJoinaddress);
 }
 
 bool C4StartupNetListEntry::KeywordMatch(const char *szMatch)
@@ -689,7 +688,7 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 		pChatCtrl = new C4ChatControl(&Application.IRCClient);
 		pChatCtrl->SetBounds(pChatGroup->GetContainedClientRect());
 		pChatCtrl->SetTitleChangeCB(new C4GUI::InputCallback<C4StartupNetDlg>(this, &C4StartupNetDlg::OnChatTitleChange));
-		StdStrBuf sCurrTitle; sCurrTitle.Ref(pChatCtrl->GetTitle()); OnChatTitleChange(sCurrTitle);
+		OnChatTitleChange(pChatCtrl->GetTitle());
 		pChatGroup->AddElement(pChatCtrl);
 	}
 
@@ -850,7 +849,7 @@ void C4StartupNetDlg::OnBtnRecord(C4GUI::Control *btn)
 void C4StartupNetDlg::OnBtnUpdate(C4GUI::Control *btn)
 {
 	// do update
-	if (!C4UpdateDlg::DoUpdate(UpdateURL.getData(), GetScreen()))
+	if (!C4UpdateDlg::DoUpdate(UpdateURL.c_str(), GetScreen()))
 	{
 		GetScreen()->ShowMessage(LoadResStr("IDS_MSG_UPDATEFAILED"), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::Ico_Ex_Update);
 	}
@@ -871,9 +870,9 @@ void C4StartupNetDlg::UpdateMasterserver()
 	else
 	{
 		pMasterserverClient = new C4StartupNetListEntry(pGameSelList, nullptr, this);
-		StdStrBuf strVersion; strVersion.Format("%d.%d", C4XVER1, C4XVER2);
-		StdStrBuf strQuery; strQuery.Format("%s?version=%s&platform=%s", Config.Network.GetLeagueServerAddress(), strVersion.getData(), C4_OS);
-		pMasterserverClient->SetRefQuery(strQuery.getData(), C4StartupNetListEntry::NRQT_Masterserver);
+		std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
+		std::string strQuery = FormatString("%s?version=%s&platform=%s", Config.Network.GetLeagueServerAddress(), strVersion.c_str(), C4_OS);
+		pMasterserverClient->SetRefQuery(strQuery.c_str(), C4StartupNetListEntry::NRQT_Masterserver);
 	}
 }
 
@@ -919,8 +918,8 @@ void C4StartupNetDlg::UpdateList(bool fGotReference)
 	C4NetIO::addr_t Discover;
 	while (DiscoverClient.PopDiscover(Discover))
 	{
-		StdStrBuf Address(Discover.ToString());
-		AddReferenceQuery(Address.getData(), C4StartupNetListEntry::NRQT_GameDiscovery);
+		std::string Address = Discover.ToString();
+		AddReferenceQuery(Address.c_str(), C4StartupNetListEntry::NRQT_GameDiscovery);
 	}
 
 	// check whether view needs to be collapsed or uncollapsed
@@ -995,7 +994,9 @@ void C4StartupNetDlg::UpdateUpdateButton()
 	StdCopyStrBuf versionInfo;
 
 	pUpdateClient.GetVersion(&versionInfo);
-	pUpdateClient.GetUpdateURL(&UpdateURL);
+	StdStrBuf UpdateURLBuf;
+	pUpdateClient.GetUpdateURL(&UpdateURLBuf);
+	UpdateURL = UpdateURLBuf;
 
 #ifdef WITH_AUTOMATIC_UPDATE
 	btnUpdate->SetVisibility(C4UpdateDlg::IsValidUpdate(versionInfo.getData()));
@@ -1047,13 +1048,13 @@ bool C4StartupNetDlg::DoOK()
 	}
 	// get currently selected item
 	C4GUI::Element *pSelection = pGameSelList->GetSelectedItem();
-	StdCopyStrBuf strNoJoin(LoadResStr("IDS_NET_NOJOIN"));
+	std::string strNoJoin(LoadResStr("IDS_NET_NOJOIN"));
 	if (!pSelection)
 	{
 		// no ref selected: Oh noes!
 		::pGUI->ShowMessageModal(
 		  LoadResStr("IDS_NET_NOJOIN_NOREF"),
-		  strNoJoin.getData(),
+		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
 		  C4GUI::Ico_Error);
 		return true;
@@ -1065,7 +1066,7 @@ bool C4StartupNetDlg::DoOK()
 		// erroneous ref selected: Oh noes!
 		::pGUI->ShowMessageModal(
 		  FormatString(LoadResStr("IDS_NET_NOJOIN_BADREF"), szError).c_str(),
-		  strNoJoin.getData(),
+		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
 		  C4GUI::Ico_Error);
 		return true;
@@ -1077,7 +1078,7 @@ bool C4StartupNetDlg::DoOK()
 		// something strange has been selected (e.g., a masterserver entry). Error.
 		::pGUI->ShowMessageModal(
 		  LoadResStr("IDS_NET_NOJOIN_NOREF"),
-		  strNoJoin.getData(),
+		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
 		  C4GUI::Ico_Error);
 		return true;
@@ -1093,7 +1094,7 @@ bool C4StartupNetDlg::DoOK()
 			  FormatString(LoadResStr("IDS_NET_NOJOIN_BADVER"),
 			               pRef->getGameVersion().GetString().getData(),
 			               verThis.GetString().getData()).c_str(),
-			  strNoJoin.getData(),
+			  strNoJoin.c_str(),
 			  C4GUI::MessageDialog::btnOK,
 			  C4GUI::Ico_Error);
 			return true;
@@ -1105,7 +1106,7 @@ bool C4StartupNetDlg::DoOK()
 			{
 				if (!::pGUI->ShowMessageModal(
 					  LoadResStr("IDS_NET_NOJOIN_NORUNTIME"),
-					  strNoJoin.getData(),
+					  strNoJoin.c_str(),
 					  C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo,
 					  C4GUI::Ico_Error))
 				{
@@ -1116,7 +1117,7 @@ bool C4StartupNetDlg::DoOK()
 			{
 				if (!::pGUI->ShowMessageModal(
 					  LoadResStr("IDS_NET_NOJOIN_RUNTIMEBROKEN"),
-					  strNoJoin.getData(),
+					  strNoJoin.c_str(),
 					  C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo,
 					  C4GUI::Ico_Error))
 				{
@@ -1200,10 +1201,10 @@ void C4StartupNetDlg::DoRefresh()
 	// (Re-)Start discovery
 	if (!DiscoverClient.StartDiscovery())
 	{
-		StdCopyStrBuf strNoDiscovery(LoadResStr("IDS_NET_NODISCOVERY"));
+		std::string strNoDiscovery(LoadResStr("IDS_NET_NODISCOVERY"));
 		::pGUI->ShowMessageModal(
 		  FormatString(LoadResStr("IDS_NET_NODISCOVERY_DESC"), DiscoverClient.GetError()).c_str(),
-		  strNoDiscovery.getData(),
+		  strNoDiscovery.c_str(),
 		  C4GUI::MessageDialog::btnAbort,
 		  C4GUI::Ico_Error);
 	}
@@ -1270,10 +1271,11 @@ void C4StartupNetDlg::OnReferenceEntryAdd(C4StartupNetListEntry *pEntry)
 void C4StartupNetDlg::CheckVersionUpdate()
 {
 #ifdef WITH_AUTOMATIC_UPDATE
-	StdStrBuf strVersion; strVersion.Format("%d.%d", C4XVER1, C4XVER2);
-	StdStrBuf strQuery; strQuery.Format("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.getData(), C4_OS);
+	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
+	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.c_str(), C4_OS);
 
-	if (pUpdateClient.Init() && pUpdateClient.SetServer(strQuery.getData()) && pUpdateClient.QueryUpdateURL())
+	if (pUpdateClient.Init() && pUpdateClient.SetServer(strQuery.c_str())
+ && pUpdateClient.QueryUpdateURL())
 	{
 		pUpdateClient.SetNotify(&Application.InteractiveThread);
 		Application.InteractiveThread.AddProc(&pUpdateClient);
@@ -1282,8 +1284,9 @@ void C4StartupNetDlg::CheckVersionUpdate()
 #endif
 }
 
-void C4StartupNetDlg::OnChatTitleChange(const StdStrBuf &sNewTitle)
+void C4StartupNetDlg::OnChatTitleChange(const std::string &sNewTitle)
 {
 	// update label
-	if (pChatTitleLabel) pChatTitleLabel->SetText(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.getData()).c_str());
+	if (pChatTitleLabel) pChatTitleLabel->SetText(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.c_str()).c_str());
+
 }

@@ -37,7 +37,7 @@ protected:
 	C4GUI::ContextMenu *OnPlayerSelContext(C4GUI::Element *pBtn, int32_t iX, int32_t iY); // preliminary player selection via simple context menu
 	C4GUI::ContextMenu *OnPlayerSelContextAdd(C4GUI::Element *pBtn, int32_t iX, int32_t iY);
 	C4GUI::ContextMenu *OnPlayerSelContextRemove(C4GUI::Element *pBtn, int32_t iX, int32_t iY);
-	void OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const StdCopyStrBuf &rsFilename);
+	void OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const std::string &rsFilename);
 	void OnPlayerSelContextRemovePlr(C4GUI::Element *pTarget, const int &iIndex);
 	void UpdateParticipants();
 	void ShowParticipantCreationDlg();
@@ -45,7 +45,8 @@ protected:
 	void OnStartBtn(C4GUI::Control *btn); // callback: run default start button pressed
 	void OnPlayerSelectionBtn(C4GUI::Control *btn); // callback: player selection (preliminary version via context menus...)
 	void OnNetJoinBtn(C4GUI::Control *btn); // callback: join net work game (direct join only for now)
-	void OnNetJoin(const StdStrBuf &rsHostAddress);
+	void OnNetJoin(const std::string &rsHostAddress);
+
 	void OnOptionsBtn(C4GUI::Control *btn); // callback: Show options screen
 	void OnEditorBtn(C4GUI::Control *btn); // callback: Editor
 	void OnModsBtn(C4GUI::Control *btn); // callback: Mods

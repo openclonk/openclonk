@@ -408,8 +408,8 @@ const C4Value C4ScriptGuiWindowProperty::ToC4Value()
 			if (prop.strBuf)
 			{
 				// string existing?
-				C4String *s = Strings.FindString(prop.strBuf->getData());
-				if (!s) s = Strings.RegString(prop.strBuf->getData());
+				C4String *s = Strings.FindString(prop.strBuf->c_str());
+				if (!s) s = Strings.RegString(prop.strBuf->c_str());
 				val = C4Value(s);
 			}
 			break;
@@ -545,10 +545,7 @@ void C4ScriptGuiWindowProperty::Set(const C4Value &value, C4String *tag)
 	case C4ScriptGuiWindowPropertyName::tooltip:
 	{
 		C4String *string = value.getStr();
-		StdCopyStrBuf *buf = new StdCopyStrBuf();
-		if (string)
-			buf->Copy(string->GetCStr());
-		else buf->Copy("");
+		std::string *buf = new std::string(string ? string->GetCStr() : "");
 		current->strBuf = buf;
 		break;
 	}
@@ -848,9 +845,8 @@ C4Value C4ScriptGuiWindow::PositionToC4Value(C4ScriptGuiWindowPropertyName::type
 	for (auto & taggedProperty : relative.taggedProperties)
 	{
 		C4String *tag = taggedProperty.first;
-		StdStrBuf buf;
-		buf.Format("%f%%%+fem", 100.0f * taggedProperty.second.f, absolute.taggedProperties[tag].f);
-		C4String *propString = Strings.RegString(buf);
+		std::string buf = FormatString("%f%%%+fem", 100.0f * taggedProperty.second.f, absolute.taggedProperties[tag].f);
+		C4String *propString = Strings.RegString(buf.c_str());
 
 		if (onlyStdTag)
 			return C4Value(propString);
@@ -975,9 +971,8 @@ const C4Value C4ScriptGuiWindow::ToC4Value()
 		C4String *childName = child->name;
 		if (!childName)
 		{
-			StdStrBuf childNameBuf;
-			childNameBuf.Format("_child_%03d", ++childIndex);
-			childName = Strings.RegString(childNameBuf);
+			std::string childNameBuf = FormatString("_child_%03d", ++childIndex);
+			childName = Strings.RegString(childNameBuf.c_str());
 		}
 		proplist->SetPropertyByS(childName, val);
 	}
@@ -1804,12 +1799,11 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 
 	// If this window contains text, we auto-fit to the text height;
 	// but we only break text when the window /would/ crop it otherwise.
-	StdCopyStrBuf *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
+	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
 	int minRequiredTextHeight = 0;
 	if (strBuf && !(style & C4ScriptGuiWindowStyleFlag::NoCrop))
 	{
-		StdStrBuf sText;
-		const int32_t rawTextHeight = ::GraphicsResource.FontRegular.BreakMessage(strBuf->getData(), rcBounds.Wdt, &sText, true);
+		const int32_t rawTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true));
 		// enable auto scroll
 		if (rawTextHeight - 1 > rcBounds.Hgt)
 		{
@@ -1818,7 +1812,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 			// This is not done in the calculation earlier, because then e.g. a 2x1em field could not contain two letters
 			// but would immediately add a linebreak.
 			// In the case that this window auto-resizes (FitChildren), the small additional margin to the bottom should not matter much.
-			const int32_t actualTextHeight = ::GraphicsResource.FontRegular.BreakMessage(strBuf->getData(), rcBounds.Wdt - pScrollBar->rcBounds.Wdt, &sText, true);
+			const int32_t actualTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - pScrollBar->rcBounds.Wdt, true));
 			minRequiredTextHeight = actualTextHeight;
 		}
 		else
@@ -1954,18 +1948,19 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 	else
 	{
 		C4Def *symbolDef = props[C4ScriptGuiWindowPropertyName::symbolDef].GetDef();
-		StdCopyStrBuf *graphicsName = props[C4ScriptGuiWindowPropertyName::symbolGraphicsName].GetStrBuf();
+		std::string *graphicsName = props[C4ScriptGuiWindowPropertyName::symbolGraphicsName].GetStrBuf();
 		if (symbolDef)
 		{
-			symbolDef->Draw(cgoOut, false, 0UL, nullptr, 0, 0, nullptr, graphicsName ? graphicsName->getData() : nullptr);
+			symbolDef->Draw(cgoOut, false, 0UL, nullptr, 0, 0, nullptr, graphicsName ? graphicsName->c_str() : nullptr);
 		}
 	}
 
-	StdCopyStrBuf *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
+	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
 
 	if (strBuf)
 	{
-		StdStrBuf sText;
+		std::string sText;
+		int32_t textHgt;
 		int alignment = ALeft;
 		// If we are showing a scrollbar, we need to leave a bit of space for it so that it doesn't overlap the text.
 		const int scrollbarXOffset = pScrollBar->IsVisible() ? pScrollBar->rcBounds.Wdt : 0;
@@ -1977,7 +1972,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		
 		if (style & C4ScriptGuiWindowStyleFlag::NoCrop)
 			allowedTextWidth = std::numeric_limits<int>::max();
-		int32_t textHgt = ::GraphicsResource.FontRegular.BreakMessage(strBuf->getData(), allowedTextWidth, &sText, true);
+		std::tie(sText, textHgt) = ::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true);
 		float textYOffset = static_cast<float>(-scrollbarScroll), textXOffset = 0.0f;
 		if (style & C4ScriptGuiWindowStyleFlag::TextVCenter)
 			textYOffset = float(outDrawHgt) / 2.0f - float(textHgt) / 2.0f;
@@ -1986,7 +1981,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		if (style & C4ScriptGuiWindowStyleFlag::TextHCenter)
 		{
 			int wdt, hgt;
-			::GraphicsResource.FontRegular.GetTextExtent(sText.getData(), wdt, hgt, true);
+			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth) / 2.0f;
 			alignment = ACenter;
 		}
@@ -1994,10 +1989,10 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		{
 			alignment = ARight;
 			int wdt, hgt;
-			::GraphicsResource.FontRegular.GetTextExtent(sText.getData(), wdt, hgt, true);
+			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth);
 		}
-		pDraw->TextOut(sText.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
+		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
 	}
 
 
@@ -2009,8 +2004,8 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
 		if (target || id)
 		{
-			StdStrBuf buf = FormatString("%s(%d)", target ? target->GetName() : "", id);
-			pDraw->TextOut(buf.getData(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - ::GraphicsResource.FontCaption.GetLineHeight(), 0xffff00ff, ARight);
+			std::string buf = FormatString("%s(%d)", target ? target->GetName() : "", id);
+			pDraw->TextOut(buf.c_str(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - ::GraphicsResource.FontCaption.GetLineHeight(), 0xffff00ff, ARight);
 		}
 		//StdStrBuf buf2 = FormatString("(%d, %d, %d, %d)", rcBounds.x, rcBounds.y, rcBounds.Wdt, rcBounds.Hgt);
 		//pDraw->TextOut(buf2.getData(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
@@ -2064,7 +2059,8 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 	// no need to notify children, this is done in MouseInput
 
 	// update tooltip info if applicable
-	StdCopyStrBuf *strBuf = props[C4ScriptGuiWindowPropertyName::tooltip].GetStrBuf();
+	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::tooltip].GetStrBuf();
+
 	if (strBuf)
 	{
 		C4Viewport * viewport = ::Viewports.GetViewport(player);

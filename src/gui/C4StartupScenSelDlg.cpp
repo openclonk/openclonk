@@ -40,11 +40,11 @@ C4StartupScenSelDlg *C4StartupScenSelDlg::pInstance=nullptr;
 
 void C4MapFolderData::Scenario::CompileFunc(StdCompiler *pComp)
 {
-	pComp->Value(mkNamingAdapt( sFilename,        "File"         , StdStrBuf()));
-	pComp->Value(mkNamingAdapt( sBaseImage,       "BaseImage"    , StdStrBuf()));
-	pComp->Value(mkNamingAdapt( sOverlayImage,    "OverlayImage" , StdStrBuf()));
+	pComp->Value(mkNamingAdapt( sFilename,        "File"         , std::string()));
+	pComp->Value(mkNamingAdapt( sBaseImage,       "BaseImage"    , std::string()));
+	pComp->Value(mkNamingAdapt( sOverlayImage,    "OverlayImage" , std::string()));
 	pComp->Value(mkNamingAdapt( rcOverlayPos,     "Area",          C4Rect()));
-	pComp->Value(mkNamingAdapt( sTitle,           "Title"        , StdStrBuf()));
+	pComp->Value(mkNamingAdapt( sTitle,           "Title"        , std::string()));
 	pComp->Value(mkNamingAdapt( iTitleFontSize,   "TitleFontSize", 20));
 	pComp->Value(mkNamingAdapt( dwTitleInactClr,  "TitleColorInactive", 0x7fffffffu));
 	pComp->Value(mkNamingAdapt( dwTitleActClr,    "TitleColorActive",   0x0fffffffu));
@@ -57,8 +57,8 @@ void C4MapFolderData::Scenario::CompileFunc(StdCompiler *pComp)
 
 void C4MapFolderData::AccessGfx::CompileFunc(StdCompiler *pComp)
 {
-	pComp->Value(mkNamingAdapt( sPassword,        "Access",        StdStrBuf()));
-	pComp->Value(mkNamingAdapt( sOverlayImage,    "OverlayImage" , StdStrBuf()));
+	pComp->Value(mkNamingAdapt( sPassword,        "Access",        std::string()));
+	pComp->Value(mkNamingAdapt( sOverlayImage,    "OverlayImage" , std::string()));
 	pComp->Value(mkNamingAdapt( rcOverlayPos,     "Area",          C4Rect()));
 }
 
@@ -134,9 +134,9 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 	{
 		// init scenario entry stuff
 		Scenario *pScen = ppScenList[i];
-		pScen->pScenEntry = pScenLoaderFolder->FindEntryByName(pScen->sFilename.getData());
+		pScen->pScenEntry = pScenLoaderFolder->FindEntryByName(pScen->sFilename.c_str());
 		pScen->pBtn = nullptr;
-		pScen->sTitle.Replace("TITLE", pScen->pScenEntry ? pScen->pScenEntry->GetName().getData() : "<c ff0000>ERROR</c>" /* scenario not loaded; title cannot be referenced */);
+		ReplaceAll(pScen->sTitle, "TITLE", pScen->pScenEntry ? pScen->pScenEntry->GetName().c_str() : "<c ff0000>ERROR</c>" /* scenario not loaded; title cannot be referenced */);
 		// developer image dump
 		if (pScen->fImgDump)
 		{
@@ -149,30 +149,30 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 				              fctDump.Surface,
 				              0, 0,
 				              fctDump.Wdt, fctDump.Hgt);
-				fSuccess = fctDump.Surface->SavePNG(pScen->sBaseImage.getData(), true, false, false);
+				fSuccess = fctDump.Surface->SavePNG(pScen->sBaseImage.c_str(), true, false, false);
 			}
 			if (!fSuccess)
-				DebugLogF(R"(C4MapFolderData::Load(%s): Could not dump graphic "%s")", hGroup.GetName(), pScen->sBaseImage.getData());
+				DebugLogF(R"(C4MapFolderData::Load(%s): Could not dump graphic "%s")", hGroup.GetName(), pScen->sBaseImage.c_str());
 			continue;
 		}
 		// load images
-		if (pScen->sBaseImage.getLength()>0) if (!pScen->fctBase.Load(hGroup, pScen->sBaseImage.getData(), C4FCT_Full, C4FCT_Full, false, 0))
+		if (!pScen->sBaseImage.empty()) if (!pScen->fctBase.Load(hGroup, pScen->sBaseImage.c_str(), C4FCT_Full, C4FCT_Full, false, 0))
 			{
-				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load base graphic "%s")", hGroup.GetName(), pScen->sBaseImage.getData());
+				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load base graphic "%s")", hGroup.GetName(), pScen->sBaseImage.c_str());
 				return false;
 			}
-		if (pScen->sOverlayImage.getLength()>0) if (!pScen->fctOverlay.Load(hGroup, pScen->sOverlayImage.getData(), C4FCT_Full, C4FCT_Full, false, 0))
+		if (!pScen->sOverlayImage.empty()) if (!pScen->fctOverlay.Load(hGroup, pScen->sOverlayImage.c_str(), C4FCT_Full, C4FCT_Full, false, 0))
 			{
-				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load graphic "%s")", hGroup.GetName(), pScen->sOverlayImage.getData());
+				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load graphic "%s")", hGroup.GetName(), pScen->sOverlayImage.c_str());
 				return false;
 			}
 	}
 	for (i=0; i<iAccessGfxCount; ++i)
 	{
 		AccessGfx *pGfx= ppAccessGfxList[i];
-		if (pGfx->sOverlayImage.getLength()>0) if (!pGfx->fctOverlay.Load(hGroup, pGfx->sOverlayImage.getData(), C4FCT_Full, C4FCT_Full, false, 0))
+		if (!pGfx->sOverlayImage.empty()) if (!pGfx->fctOverlay.Load(hGroup, pGfx->sOverlayImage.c_str(), C4FCT_Full, C4FCT_Full, false, 0))
 			{
-				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load graphic "%s")", hGroup.GetName(), pGfx->sOverlayImage.getData());
+				DebugLogF(R"(C4MapFolderData::Load(%s): Could not load graphic "%s")", hGroup.GetName(), pGfx->sOverlayImage.c_str());
 				return false;
 			}
 	}
@@ -327,8 +327,8 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 	for (i=0; i<iAccessGfxCount; ++i)
 	{
 		AccessGfx *pGfx = ppAccessGfxList[i];
-		const char *szPassword = pGfx->sPassword.getData();
-		if (!szPassword || !*szPassword || SIsModule(Config.General.MissionAccess, szPassword))
+		const char *szPassword = pGfx->sPassword.c_str();
+		if (!*szPassword || SIsModule(Config.General.MissionAccess, szPassword))
 		{
 			// ACCESS TO GFX GRANTED: draw it
 			rContainer.AddElement(new MapPic(pGfx->rcfOverlayPos, pGfx->fctOverlay));
@@ -349,10 +349,10 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 			(pScen->fctBase, pScen->fctOverlay, pScen->rcfOverlayPos, 0, pMainDlg, &C4StartupScenSelDlg::OnButtonScenario);
 			ppScenList[i]->pBtn = pBtn;
 			if (pScen->pScenEntry)
-				pBtn->SetToolTip(FormatString(LoadResStr("IDS_MSG_MAP_STARTSCEN"), pScen->pScenEntry->GetName().getData()).c_str());
-			if (pScen->sTitle.getLength()>0)
+				pBtn->SetToolTip(FormatString(LoadResStr("IDS_MSG_MAP_STARTSCEN"), pScen->pScenEntry->GetName().c_str()).c_str());
+			if (!pScen->sTitle.empty())
 			{
-				pBtn->SetText(pScen->sTitle.getData());
+				pBtn->SetText(pScen->sTitle.c_str());
 				pBtn->SetTextColors(pScen->dwTitleInactClr, pScen->dwTitleActClr);
 				pBtn->SetTextPos(pScen->iTitleOffX, pScen->iTitleOffY, pScen->byTitleAlign);
 				CStdFont *pUseFont; float fFontZoom=1.0f;
@@ -428,7 +428,7 @@ C4ScenarioListLoader::Entry::~Entry()
 }
 
 
-bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const StdStrBuf *psFilename, bool fLoadEx)
+bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psFilename, bool fLoadEx)
 {
 	// nothing to do if already loaded
 	if (fBaseLoaded && (fExLoaded || !fLoadEx)) return true;
@@ -437,16 +437,16 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const StdStrBuf *psFil
 	if (pFromGrp)
 	{
 		assert(psFilename);
-		if (!Group.OpenAsChild(pFromGrp, psFilename->getData())) return false;
+		if (!Group.OpenAsChild(pFromGrp, psFilename->c_str())) return false;
 		// set FN by complete entry name
-		this->sFilename.Take(Group.GetFullName());
+		this->sFilename = Group.GetFullName();
 	}
 	else
 	{
 		// set FN by complete entry name
-		if (psFilename) this->sFilename.Copy(*psFilename);
+		if (psFilename) this->sFilename = *psFilename;
 		// no parent group: Direct load from filename
-		if (!Group.Open(sFilename.getData())) return false;
+		if (!Group.Open(sFilename.c_str())) return false;
 	}
 	// okay; load standard stuff from group
 	bool fNameLoaded=false, fIconLoaded=false;
@@ -457,16 +457,22 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const StdStrBuf *psFil
 	else
 	{
 		// Set default name as filename without extension
-		sName.Copy(GetFilename(sFilename.getData()));
-		RemoveExtension(&sName);
+		sName = GetFilename(sFilename.c_str());
+		const char *szExtension = GetExtension(sName.c_str());
+		if (*szExtension) sName.resize(szExtension - 1 - sName.c_str());
 		// load entry specific stuff that's in the front of the group
 		if (!LoadCustomPre(Group))
 			return false;
 		// Load entry name
 		C4ComponentHost DefNames;
+		StdStrBuf LanguageName;
 		if (C4Language::LoadComponentHost(&DefNames, Group, C4CFN_Title, Config.General.LanguageEx))
-			if (DefNames.GetLanguageString(Config.General.LanguageEx, sName))
+			if (DefNames.GetLanguageString(Config.General.LanguageEx, LanguageName))
+			{
+				sName = LanguageName;
 				fNameLoaded = true;
+			}
+
 		// load entry icon
 		if (Group.FindEntry(C4CFN_IconPNG) && fctIcon.Load(Group, C4CFN_IconPNG, C4FCT_Full, C4FCT_Full, false, 0))
 			fIconLoaded = true;
@@ -507,13 +513,14 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const StdStrBuf *psFil
 		C4ComponentHost DefDesc;
 		if (C4Language::LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, Config.General.LanguageEx))
 		{
-			sDesc.Copy(DefDesc.GetData());
+			sDesc = DefDesc.GetDataBuf();
 		}
 		// load title
 		fctTitle.Load(Group, C4CFN_ScenarioTitle,C4FCT_Full,C4FCT_Full,false,true);
 		fExLoaded = true;
 		// load version
-		Group.LoadEntryString(C4CFN_Version, &sVersion);
+		StdStrBuf Version;
+		if (Group.LoadEntryString(C4CFN_Version, &Version)) sVersion = Version;
 	}
 	// done, success
 	return true;
@@ -544,16 +551,17 @@ bool DirContainsScenarios(const char *szDir)
 	return !!szChildFilename;
 }
 
-C4ScenarioListLoader::Entry *C4ScenarioListLoader::Entry::CreateEntryForFile(const StdStrBuf &sFilename, C4ScenarioListLoader *pLoader, Folder *pParent)
+C4ScenarioListLoader::Entry *C4ScenarioListLoader::Entry::CreateEntryForFile(const std::string &sFilename, C4ScenarioListLoader *pLoader, Folder *pParent)
 {
 	// determine entry type by file type
-	const char *szFilename = sFilename.getData();
-	if (!szFilename || !*szFilename) return nullptr;
-	if (WildcardMatch(C4CFN_ScenarioFiles, sFilename.getData())) return new Scenario(pLoader, pParent);
-	if (WildcardMatch(C4CFN_FolderFiles, sFilename.getData())) return new SubFolder(pLoader, pParent);
+	const char *szFilename = sFilename.c_str();
+	if (!*szFilename) return nullptr;
+	if (WildcardMatch(C4CFN_ScenarioFiles, szFilename)) return new Scenario(pLoader, pParent);
+	if (WildcardMatch(C4CFN_FolderFiles, szFilename)) return new SubFolder(pLoader, pParent);
 	// regular, open folder (C4Group-packed folders without extensions are not regarded, because they could contain anything!)
 	const char *szExt = GetExtension(szFilename);
-	if ((!szExt || !*szExt) && DirectoryExists(sFilename.getData()))
+	if ((!szExt || !*szExt) && DirectoryExists(szFilename))
+
 	{
 		// do not open folders in the mod directory (and the dir itself - thus match minus the separator),
 		// as contained files will be discovered anyway
@@ -573,67 +581,65 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 	// change name+filename
 	// some name sanity validation
 	if (!szNewName || !*szNewName) return false;
-	if (SEqual(szNewName, sName.getData())) return true;
-	StdStrBuf fn;
-	fn.Copy(szNewName);
+	if (szNewName == sName) return true;
+	std::string fn = szNewName;
 	// generate new file name
 	// (MakeFilenameFromTitle may replace the name by "unnamed": reserve room for that)
-	fn.AppendChars('\0', 8);
-	MakeFilenameFromTitle(fn.getMData());
-	fn.SetLength(SLen(fn.getData()));
-	if (!fn.getLength()) return false;
+	fn.append(8, '\0');
+	MakeFilenameFromTitle(fn.data());
+	fn.resize(SLen(fn.c_str()));
+	if (fn.empty()) return false;
 	const char *szExt = GetDefaultExtension();
-	if (szExt) { fn.Append("."); fn.Append(szExt); }
-	StdStrBuf fullfn;
-	fullfn.Copy(sFilename);
-	fullfn.SetLength(GetFilename(fullfn.getData()) - fullfn.getData());
-	fullfn.Append(fn);
-	StdCopyStrBuf strErr(LoadResStr("IDS_FAIL_RENAME"));
+	if (szExt) { fn += "."; fn += szExt; }
+	std::string fullfn = sFilename;
+	fullfn.resize(GetFilename(fullfn.c_str()) - fullfn.c_str());
+	fullfn += fn;
+	std::string strErr = LoadResStr("IDS_FAIL_RENAME");
 	// check if a rename is due
-	if (!ItemIdentical(sFilename.getData(), fullfn.getData()))
+	if (!ItemIdentical(sFilename.c_str(), fullfn.c_str()))
 	{
 		// check for duplicate filename
-		if (ItemExists(fullfn.getData()))
+		if (ItemExists(fullfn.c_str()))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_FILEEXISTS"), fullfn.getData());
-			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_FILEEXISTS"), fullfn.c_str());
+			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
-		if (!C4Group_MoveItem(sFilename.getData(), fullfn.getData(), true))
+		if (!C4Group_MoveItem(sFilename.c_str(), fullfn.c_str(), true))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_RENAMEFILE"), sFilename.getData(), fullfn.getData());
-			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_RENAMEFILE"), sFilename.c_str(), fullfn.c_str());
+			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
-		sFilename.Copy(fullfn.getData());
+		sFilename = fullfn;
 	}
 	// update real name in group, if this is a group
-	if (C4Group_IsGroup(fullfn.getData()))
+	if (C4Group_IsGroup(fullfn.c_str()))
 	{
 		C4Group Grp;
-		if (!Grp.Open(fullfn.getData()))
+		if (!Grp.Open(fullfn.c_str()))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_OPENFILE"), sFilename.getData(), Grp.GetError());
-			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_OPENFILE"), sFilename.c_str(), Grp.GetError());
+			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		if (!Grp.Delete(C4CFN_Title))
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_DELOLDTITLE"), sFilename.getData(), Grp.GetError());
-			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_DELOLDTITLE"), sFilename.c_str(), Grp.GetError());
+			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		if (!SetTitleInGroup(Grp, szNewName)) return false;
 		if (!Grp.Close())
 		{
-			StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_WRITENEWTITLE"), sFilename.getData(), Grp.GetError());
-			::pGUI->ShowMessageModal(sMsg.getData(), strErr.getData(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			std::string sMsg = FormatString(LoadResStr("IDS_ERR_WRITENEWTITLE"), sFilename.c_str(), Grp.GetError());
+			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 	}
 	// update title
-	sName.Copy(szNewName);
+	sName = szNewName;
 	// done
 	return true;
 }
@@ -644,16 +650,17 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 	// no title needed if filename is sufficient - except for scenarios, where a Scenario.txt could overwrite the title
 	if (!IsScenario())
 	{
-		StdStrBuf sNameByFile; sNameByFile.Copy(GetFilename(sFilename.getData()));
-		RemoveExtension(&sNameByFile);
-		if (SEqual(szNewTitle, sNameByFile.getData())) return true;
+		std::string sNameByFile = GetFilename(sFilename.c_str());
+		const char *szExtension = GetExtension(sNameByFile.c_str());
+		if (*szExtension) sNameByFile.resize(szExtension - 1 - sNameByFile.c_str());
+		if (szNewTitle && szNewTitle == sNameByFile) return true;
 	}
 	// okay, make a title
 	StdStrBuf sTitle; sTitle.Format("%s:%s", Config.General.Language, szNewTitle);
 	if (!rGrp.Add(C4CFN_WriteTitle, sTitle, false, true))
 	{
-		StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_ERR_ERRORADDINGNEWTITLEFORFIL"), sFilename.getData(), rGrp.GetError());
-		::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		std::string sMsg = FormatString(LoadResStr("IDS_ERR_ERRORADDINGNEWTITLEFORFIL"), sFilename.c_str(), rGrp.GetError());
+		::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return false;
 	}
 	return true;
@@ -698,10 +705,10 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 					{
 						// player has this achievement - find graphics for it
 						const char *achievement_gfx = def->GetAchievement();
-						StdStrBuf sAchievementFilename(C4CFN_Achievements);
-						sAchievementFilename.Replace("*", achievement_gfx);
+						std::string sAchievementFilename(C4CFN_Achievements);
+						ReplaceAll(sAchievementFilename, "*", achievement_gfx);
 						// look in scenario
-						if (!fctAchievements[nAchievements].Load(rGrp, sAchievementFilename.getData(), C4FCT_Height, C4FCT_Full, false, true))
+						if (!fctAchievements[nAchievements].Load(rGrp, sAchievementFilename.c_str(), C4FCT_Height, C4FCT_Full, false, true))
 						{
 							// look in parent folder
 							const C4FacetSurface *fct = nullptr;
@@ -754,7 +761,7 @@ bool C4ScenarioListLoader::Scenario::GetAchievement(int32_t idx, C4Facet *out_fa
 	// return true and fill output parameters if player got the indexed achievement
 	if (idx < 0 || idx >= nAchievements) return false;
 	*out_facet = fctAchievements[idx];
-	*out_description = sAchievementDescriptions[idx].getData();
+	*out_description = sAchievementDescriptions[idx].c_str();
 	return true;
 }
 
@@ -765,7 +772,7 @@ bool C4ScenarioListLoader::Scenario::Start()
 	return (C4StartupScenSelDlg::pInstance)->StartScenario(this);
 }
 
-bool C4ScenarioListLoader::Scenario::CanOpen(StdStrBuf &sErrOut, bool &CanHide)
+bool C4ScenarioListLoader::Scenario::CanOpen(std::string &sErrOut, bool &CanHide)
 {
 	// safety
 	C4StartupScenSelDlg *pDlg = C4StartupScenSelDlg::pInstance;
@@ -773,7 +780,7 @@ bool C4ScenarioListLoader::Scenario::CanOpen(StdStrBuf &sErrOut, bool &CanHide)
 	// check mission access
 	if (!HasMissionAccess())
 	{
-		sErrOut.Copy(LoadResStr("IDS_PRC_NOMISSIONACCESS"));
+		sErrOut = LoadResStr("IDS_PRC_NOMISSIONACCESS");
 		return false;
 	}
 	// replay
@@ -782,7 +789,7 @@ bool C4ScenarioListLoader::Scenario::CanOpen(StdStrBuf &sErrOut, bool &CanHide)
 		// replays can currently not be launched in network mode
 		if (pDlg->IsNetworkStart())
 		{
-			sErrOut.Copy(LoadResStr("IDS_PRC_NONETREPLAY"));
+			sErrOut = LoadResStr("IDS_PRC_NONETREPLAY");
 			return false;
 		}
 	}
@@ -802,7 +809,7 @@ bool C4ScenarioListLoader::Scenario::CanOpen(StdStrBuf &sErrOut, bool &CanHide)
 			if (C4S.Head.C4XVer[0] != C4XVER1 || C4S.Head.C4XVer[1] != C4XVER2)
 			{
 				// Only show a warning to let players try it anyways.
-				sErrOut.Format(LoadResStr("IDS_MSG_SAVEGAMEVERSIONMISMATCH"), C4S.Head.C4XVer[0], C4S.Head.C4XVer[1]);
+				sErrOut = FormatString(LoadResStr("IDS_MSG_SAVEGAMEVERSIONMISMATCH"), C4S.Head.C4XVer[0], C4S.Head.C4XVer[1]);
 				CanHide = false;
 			}
 		}
@@ -814,20 +821,20 @@ bool C4ScenarioListLoader::Scenario::CanOpen(StdStrBuf &sErrOut, bool &CanHide)
 			{
 				// network game: Players may yet join in lobby
 				// only issue a warning for too few players (by setting the error but not returning false here)
-				sErrOut.Format(LoadResStr("IDS_MSG_TOOFEWPLAYERSNET"), (int) iMinPlrCount);
+				sErrOut = FormatString(LoadResStr("IDS_MSG_TOOFEWPLAYERSNET"), (int) iMinPlrCount);
 				CanHide = true;
 			}
 			else
 			{
 				// for regular games, this is a fatal no-start-cause
-				sErrOut.Format(LoadResStr("IDS_MSG_TOOFEWPLAYERS"), (int) iMinPlrCount);
+				sErrOut = FormatString(LoadResStr("IDS_MSG_TOOFEWPLAYERS"), (int) iMinPlrCount);
 				return false;
 			}
 		}
 		// scenarios (both normal and savegame) may also impose a maximum player restriction
 		if (iPlrCount > iMaxPlrCount)
 		{
-			sErrOut.Format(LoadResStr("IDS_MSG_TOOMANYPLAYERS"), (int) C4S.Head.MaxPlayer);
+			sErrOut = FormatString(LoadResStr("IDS_MSG_TOOMANYPLAYERS"), (int) C4S.Head.MaxPlayer);
 			return false;
 		}
 	}
@@ -835,14 +842,14 @@ bool C4ScenarioListLoader::Scenario::CanOpen(StdStrBuf &sErrOut, bool &CanHide)
 	return true;
 }
 
-StdStrBuf C4ScenarioListLoader::Scenario::GetOpenText()
+const char *C4ScenarioListLoader::Scenario::GetOpenText()
 {
-	return StdCopyStrBuf(LoadResStr("IDS_BTN_STARTGAME"));
+	return LoadResStr("IDS_BTN_STARTGAME");
 }
 
-StdStrBuf C4ScenarioListLoader::Scenario::GetOpenTooltip()
+const char *C4ScenarioListLoader::Scenario::GetOpenTooltip()
 {
-	return StdCopyStrBuf(LoadResStr("IDS_DLGTIP_SCENSELNEXT"));
+	return LoadResStr("IDS_DLGTIP_SCENSELNEXT");
 }
 
 
@@ -894,7 +901,7 @@ EntrySortFunc(const void *pEl1, const void *pEl2)
 			if (iDiff) return iDiff;
 		}
 	// otherwise, sort by name
-	return stricmp(pEntry1->GetName().getData(), pEntry2->GetName().getData());
+	return stricmp(pEntry1->GetName().c_str(), pEntry2->GetName().c_str());
 }
 
 uint32_t C4ScenarioListLoader::Folder::GetEntryCount() const
@@ -943,7 +950,7 @@ void C4ScenarioListLoader::Folder::ClearChildren()
 	}
 }
 
-bool C4ScenarioListLoader::Folder::LoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf *psFilename, bool fLoadEx, bool fReload)
+bool C4ScenarioListLoader::Folder::LoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string *psFilename, bool fLoadEx, bool fReload)
 {
 	// contents already loaded?
 	if (fContentsLoaded && !fReload) return true;
@@ -962,20 +969,20 @@ C4ScenarioListLoader::Entry *C4ScenarioListLoader::Folder::FindEntryByName(const
 {
 	// do a case-insensitive filename comparison
 	for (Entry *pEntry = pFirst; pEntry; pEntry = pEntry->GetNext())
-		if (SEqualNoCase(szFilename, GetFilename(pEntry->GetEntryFilename().getData())))
+		if (SEqualNoCase(szFilename, GetFilename(pEntry->GetEntryFilename().c_str())))
 			return pEntry;
 	// nothing found
 	return nullptr;
 }
 
-StdStrBuf C4ScenarioListLoader::Folder::GetOpenText()
+const char *C4ScenarioListLoader::Folder::GetOpenText()
 {
-	return StdCopyStrBuf(LoadResStr("IDS_BTN_OPEN"));
+	return LoadResStr("IDS_BTN_OPEN");
 }
 
-StdStrBuf C4ScenarioListLoader::Folder::GetOpenTooltip()
+const char *C4ScenarioListLoader::Folder::GetOpenTooltip()
 {
-	return StdCopyStrBuf(LoadResStr("IDS_DLGTIP_SCENSELNEXT"));
+	return LoadResStr("IDS_DLGTIP_SCENSELNEXT");
 }
 
 bool C4ScenarioListLoader::Folder::IsGrayed()
@@ -1001,7 +1008,7 @@ bool C4ScenarioListLoader::SubFolder::LoadCustom(C4Group &rGrp, bool fNameLoaded
 	// default icon fallback
 	if (!fIconLoaded)
 	{
-		if(WildcardMatch(C4CFN_Savegames, GetFilename(sFilename.getData()))) iIconIndex = C4StartupScenSel_DefaultIcon_SavegamesFolder;
+		if(WildcardMatch(C4CFN_Savegames, GetFilename(sFilename.c_str()))) iIconIndex = C4StartupScenSel_DefaultIcon_SavegamesFolder;
 		else iIconIndex = C4StartupScenSel_DefaultIcon_Folder;
 		fctIcon.Set(C4Startup::Get()->Graphics.fctScenSelIcons.GetSection(iIconIndex));	
 	}
@@ -1010,7 +1017,7 @@ bool C4ScenarioListLoader::SubFolder::LoadCustom(C4Group &rGrp, bool fNameLoaded
 	return true;
 }
 
-bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf &sFilename, bool fLoadEx)
+bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string &sFilename, bool fLoadEx)
 {
 	assert(pLoader);
 	// clear any previous
@@ -1019,11 +1026,11 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 	C4Group Group;
 	if (pFromGrp)
 	{
-		if (!Group.OpenAsChild(pFromGrp, sFilename.getData())) return false;
+		if (!Group.OpenAsChild(pFromGrp, sFilename.c_str())) return false;
 	}
 	else
 		// no parent group: Direct load from filename
-		if (!Group.Open(sFilename.getData())) return false;
+		if (!Group.Open(sFilename.c_str())) return false;
 	// Load achievement data contained scenarios can fall back to
 	C4LangStringTable FolderLangStringTable;
 	C4Language::LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, Config.General.LanguageEx);
@@ -1045,14 +1052,15 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 	// initial progress estimate
 	if (!pLoader->DoProcessCallback(0, iEntryCount, nullptr)) return false;
 	// iterate through group contents
-	StdStrBuf sChildFilename; int32_t iLoadCount=0;
+	StdStrBuf ChildFilenameBuf; int32_t iLoadCount=0;
 	for (szSearchMask = szC4CFN_ScenarioFiles; szSearchMask;)
 	{
 		Group.ResetSearch();
-		while (Group.FindNextEntry(szSearchMask, &sChildFilename))
+		while (Group.FindNextEntry(szSearchMask, &ChildFilenameBuf))
 		{
+			std::string sChildFilename = ChildFilenameBuf;
 			// mark progress
-			if (!pLoader->DoProcessCallback(iLoadCount, iEntryCount, sChildFilename.getData())) return false;
+			if (!pLoader->DoProcessCallback(iLoadCount, iEntryCount, sChildFilename.c_str())) return false;
 			// okay; create this item
 			Entry *pNewEntry = Entry::CreateEntryForFile(sChildFilename, pLoader, this);
 			if (pNewEntry)
@@ -1060,7 +1068,7 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 				// ...and load it
 				if (!pNewEntry->Load(&Group, &sChildFilename, fLoadEx))
 				{
-					DebugLogF(R"(Error loading entry "%s" in SubFolder "%s"!)", sChildFilename.getData(), Group.GetFullName().c_str());
+					DebugLogF(R"(Error loading entry "%s" in SubFolder "%s"!)", sChildFilename.c_str(), Group.GetFullName().c_str());
 					delete pNewEntry;
 				}
 			}
@@ -1104,14 +1112,14 @@ bool C4ScenarioListLoader::RegularFolder::LoadCustom(C4Group &rGrp, bool fNameLo
 	return true;
 }
 
-bool C4ScenarioListLoader::RegularFolder::DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const StdStrBuf &sFilename, bool fLoadEx)
+bool C4ScenarioListLoader::RegularFolder::DoLoadContents(C4ScenarioListLoader *pLoader, C4Group *pFromGrp, const std::string &sFilename, bool fLoadEx)
 {
 	// clear any previous
 	ClearChildren();
 	// regular folders must exist and not be within group!
 	assert(!pFromGrp);
-	if (sFilename.getData() && sFilename[0])
-		Merge(sFilename.getData());
+	if (!sFilename.empty())
+		Merge(sFilename.c_str());
 
 	// get number of entries, to estimate progress
 	int32_t iCountLoaded=0, iCountTotal=0;
@@ -1138,7 +1146,7 @@ bool C4ScenarioListLoader::RegularFolder::DoLoadContents(C4ScenarioListLoader *p
 		if (!pLoader->DoProcessCallback(iCountLoaded, iCountTotal, GetFilename(it->c_str()))) return false;
 		for (DirectoryIterator DirIter(it->c_str()); (szChildFilename = *DirIter); ++DirIter)
 		{
-			StdStrBuf sChildFilename(szChildFilename);
+			std::string sChildFilename(szChildFilename);
 			szChildFilename = GetFilename(szChildFilename);
 			// progress callback
 			if (!pLoader->DoProcessCallback(iCountLoaded, iCountTotal, szChildFilename)) return false;
@@ -1192,7 +1200,7 @@ bool C4ScenarioListLoader::BeginActivity(bool fAbortPrevious)
 	++iLoading;
 	// progress of activity not yet decided
 	iProgress = iMaxProgress = 0;
-	current_load_info.Clear();
+	current_load_info.clear();
 	// okay; start activity
 	return true;
 }
@@ -1206,7 +1214,7 @@ void C4ScenarioListLoader::EndActivity()
 		fAbortThis = false;
 		fAbortPrevious = false;
 		iProgress = iMaxProgress = 0;
-		current_load_info.Clear();
+		current_load_info.clear();
 	}
 	else
 	{
@@ -1219,7 +1227,7 @@ bool C4ScenarioListLoader::DoProcessCallback(int32_t iProgress, int32_t iMaxProg
 {
 	this->iProgress = iProgress;
 	this->iMaxProgress = iMaxProgress;
-	this->current_load_info.Copy(current_load_info);
+	this->current_load_info = current_load_info ? current_load_info : "";
 	// callback to dialog
 	if (C4StartupScenSelDlg::pInstance) C4StartupScenSelDlg::pInstance->ProcessCallback();
 	// process callback - abort at a few ugly circumstances...
@@ -1233,14 +1241,15 @@ bool C4ScenarioListLoader::DoProcessCallback(int32_t iProgress, int32_t iMaxProg
 	return !fAbortThis;
 }
 
-bool C4ScenarioListLoader::Load(const StdStrBuf &sRootFolder)
+bool C4ScenarioListLoader::Load(const std::string &sRootFolder)
 {
 	// (unthreaded) loading of all entries in root folder
 	if (!BeginActivity(true)) return false;
 	if (pRootFolder) { delete pRootFolder; pRootFolder = nullptr; }
 	pCurrFolder = pRootFolder = new RegularFolder(this, nullptr);
 	// Load regular game data if no explicit path specified
-	if(!sRootFolder.getData())
+	if(sRootFolder.empty())
+
 		for(const auto & iter : Reloc)
 			pRootFolder->Merge(iter.strBuf.c_str());
 	bool fSuccess = pRootFolder->LoadContents(this, nullptr, &sRootFolder, false, false);
@@ -1310,14 +1319,14 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 {
 	assert(pScenListEntry);
 	CStdFont &rUseFont = C4Startup::Get()->Graphics.BookFont;
-	StdStrBuf sIgnore; bool bIgnore;
+	std::string sIgnore; bool bIgnore;
 	bool fEnabled = pScenListEntry->CanOpen(sIgnore, bIgnore) && !pScenListEntry->IsGrayed();
 	// calc height
 	int32_t iHeight = rUseFont.GetLineHeight() + 2 * IconLabelSpacing;
 	// create subcomponents
 	pIcon = new C4GUI::Picture(C4Rect(0, 0, iHeight, iHeight), true);
 	pIcon->SetFacet(pScenListEntry->GetIconFacet());
-	pNameLabel = new C4GUI::Label(pScenListEntry->GetName().getData(), iHeight + IconLabelSpacing, IconLabelSpacing, ALeft, fEnabled ? ClrScenarioItem : ClrScenarioItemDisabled, &rUseFont, false, false);
+	pNameLabel = new C4GUI::Label(pScenListEntry->GetName().c_str(), iHeight + IconLabelSpacing, IconLabelSpacing, ALeft, fEnabled ? ClrScenarioItem : ClrScenarioItemDisabled, &rUseFont, false, false);
 	// achievement components
 	for (int32_t i=0; i<C4StartupScenSel_MaxAchievements; ++i)
 	{
@@ -1339,7 +1348,7 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 	AddElement(pIcon); AddElement(pNameLabel);
 	for (auto & ppAchievement : ppAchievements) if (ppAchievement) AddElement(ppAchievement);
 	// tooltip by name, so long names can be read via tooltip
-	SetToolTip(pScenListEntry->GetName().getData());
+	SetToolTip(pScenListEntry->GetName().c_str());
 	// add to listbox (will get resized horizontally and moved) - zero indent; no tree structure in this dialog
 	pForListBox->InsertElement(this, pInsertBeforeElement, 0);
 	// update name label width to reflect new horizontal size
@@ -1376,7 +1385,7 @@ bool C4StartupScenSelDlg::ScenListItem::CheckNameHotkey(const char * c)
 	// first char of name must match
 	// FIXME: make unicode-ready
 	if (!pScenListEntry) return false;
-	const char *szName = pScenListEntry->GetName().getData();
+	const char *szName = pScenListEntry->GetName().c_str();
 	return szName && (toupper(*szName) == toupper(c[0]));
 }
 
@@ -1398,7 +1407,7 @@ C4GUI::RenameEdit::RenameResult C4StartupScenSelDlg::ScenListItem::DoRenaming(Re
 	// check validity for new name
 	if (!GetEntry()->RenameTo(szNewName)) return C4GUI::RenameEdit::RR_Invalid;
 	// rename label
-	pNameLabel->SetText(GetEntry()->GetName().getData());
+	pNameLabel->SetText(GetEntry()->GetName().c_str());
 	// main dlg update
 	C4StartupScenSelDlg::pInstance->SetRenamingDone();
 	C4StartupScenSelDlg::pInstance->ResortFolder();
@@ -1559,7 +1568,7 @@ void C4StartupScenSelDlg::OnShown()
 	// init file list
 	fIsInitialLoading = true;
 	if (!pScenLoader) pScenLoader = new C4ScenarioListLoader(Achievements);
-	pScenLoader->Load(StdStrBuf());
+	pScenLoader->Load(std::string());
 	UpdateList();
 	UpdateSelection();
 	fIsInitialLoading = false;
@@ -1608,9 +1617,8 @@ void C4StartupScenSelDlg::UpdateList()
 	if (!pScenLoader) return;
 	if (pScenLoader->IsLoading())
 	{
-		StdStrBuf sProgressText;
-		sProgressText.Format(LoadResStr("IDS_MSG_SCENARIODESC_LOADING"), (int32_t) pScenLoader->GetProgressPercent());
-		pScenSelProgressLabel->SetText(sProgressText.getData());
+		std::string sProgressText = FormatString(LoadResStr("IDS_MSG_SCENARIODESC_LOADING"), (int32_t) pScenLoader->GetProgressPercent());
+		pScenSelProgressLabel->SetText(sProgressText.c_str());
 		pScenSelProgressLabel->SetVisibility(true);
 		pScenSelProgressInfoLabel->SetText(pScenLoader->GetProgressInfo());
 		pScenSelProgressInfoLabel->SetVisibility(true);
@@ -1633,7 +1641,7 @@ void C4StartupScenSelDlg::UpdateList()
 		for (C4ScenarioListLoader::Entry *pEnt = pScenLoader->GetFirstEntry(); pEnt; pEnt = pEnt->GetNext())
 		{
 			if (pEnt->IsHidden()) continue; // no UI entry at all for hidden items
-			if (!SLen(searchBar->GetText()) || SSearchNoCase(pEnt->GetName().getData(), searchBar->GetText()))
+			if (!SLen(searchBar->GetText()) || SSearchNoCase(pEnt->GetName().c_str(), searchBar->GetText()))
 			{
 				ScenListItem *pEntItem = new ScenListItem(pScenSelList, pEnt);
 				if (pEnt == pOldSelection) pScenSelList->SelectEntry(pEntItem, false);
@@ -1646,7 +1654,7 @@ void C4StartupScenSelDlg::UpdateList()
 		// set title of current folder
 		// but not root
 		if (pFolder && pFolder != pScenLoader->GetRootFolder())
-			pScenSelCaption->SetText(pFolder->GetName().getData());
+			pScenSelCaption->SetText(pFolder->GetName().c_str());
 		else
 		{
 			// special root title
@@ -1690,32 +1698,32 @@ void C4StartupScenSelDlg::UpdateSelection()
 		if (pSel == pScenLoader->GetRootFolder()) pSel = nullptr;
 	}
 	// get title image and desc of selected entry
-	C4Facet fctTitle; StdStrBuf sTitle, sDesc, sVersion, sAuthor;
+	C4Facet fctTitle; std::string sTitle, sDesc, sVersion, sAuthor;
 	if (pSel)
 	{
 		pScenLoader->LoadExtended(pSel); // 2do: Multithreaded
 		fctTitle = pSel->GetTitlePicture();
-		sTitle.Ref(pSel->GetName());
-		sDesc.Ref(pSel->GetDesc());
-		sVersion.Ref(pSel->GetVersion());
-		sAuthor.Ref(pSel->GetAuthor());
+		sTitle = pSel->GetName();
+		sDesc = pSel->GetDesc();
+		sVersion = pSel->GetVersion();
+		sAuthor = pSel->GetAuthor();
 		// never show a pure title string: There must always be some text or an image
-		if (!fctTitle.Surface && (!sDesc || !*sDesc.getData()))
-			sTitle.Clear();
+		if (!fctTitle.Surface && sDesc.empty())
+			sTitle.clear();
 		// selection specific open/start button
-		pOpenBtn->SetText(pSel->GetOpenText().getData());
-		pOpenBtn->SetToolTip(pSel->GetOpenTooltip().getData());
+		pOpenBtn->SetText(pSel->GetOpenText());
+		pOpenBtn->SetToolTip(pSel->GetOpenTooltip());
 	}
 	else
 		SetOpenButtonDefaultText();
 	// set data in selection component
 	pSelectionInfo->ClearText(false);
 	pSelectionInfo->SetPicture(fctTitle);
-	if (sTitle && (!sDesc || !*sDesc.getData())) pSelectionInfo->AddTextLine(sTitle.getData(), &C4Startup::Get()->Graphics.BookFontCapt, ClrScenarioItem, false, false);
-	if (sDesc) pSelectionInfo->AddTextLine(sDesc.getData(), &C4Startup::Get()->Graphics.BookFont, ClrScenarioItem, false, false, &C4Startup::Get()->Graphics.BookFontCapt);
-	if (sAuthor) pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_CTL_AUTHOR"), sAuthor.getData()).c_str(),
+	if (!sTitle.empty() && sDesc.empty()) pSelectionInfo->AddTextLine(sTitle.c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrScenarioItem, false, false);
+	if (!sDesc.empty()) pSelectionInfo->AddTextLine(sDesc.c_str(), &C4Startup::Get()->Graphics.BookFont, ClrScenarioItem, false, false, &C4Startup::Get()->Graphics.BookFontCapt);
+	if (!sAuthor.empty()) pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_CTL_AUTHOR"), sAuthor.c_str()).c_str(),
 		    &C4Startup::Get()->Graphics.BookFont, ClrScenarioItemXtra, false, false);
-	if (sVersion) pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DLG_VERSION"), sVersion.getData()).c_str(),
+	if (!sVersion.empty()) pSelectionInfo->AddTextLine(FormatString(LoadResStr("IDS_DLG_VERSION"), sVersion.c_str()).c_str(),
 		    &C4Startup::Get()->Graphics.BookFont, ClrScenarioItemXtra, false, false);
 	// update custom scenario options panel
 	if (pSel)
@@ -1773,11 +1781,12 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	if (pStartScen->GetC4S().Definitions.AllowUserChange)
 	{
 		// get definitions as user selects them
-		StdStrBuf sDefinitions(pStartScen->GetC4S().Definitions.GetModules().value_or("Objects.ocd"));
+		std::string sDefinitions = pStartScen->GetC4S().Definitions.GetModules().value_or("Objects.ocd");
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;
-		SCopy(sDefinitions.getData(), ::Game.DefinitionFilenames, (sizeof Game.DefinitionFilenames)-1);
+		SCopy(sDefinitions.c_str(),
+ ::Game.DefinitionFilenames, (sizeof Game.DefinitionFilenames)-1);
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway
@@ -1788,7 +1797,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	C4ScenarioParameters *custom_params = pStartScen->GetParameters();
 	if (custom_params) ::Game.StartupScenarioParameters = *custom_params; else ::Game.StartupScenarioParameters.Clear();
 	// start with this set!
-	::Application.OpenGame(pStartScen->GetEntryFilename().getData());
+	::Application.OpenGame(pStartScen->GetEntryFilename().c_str());
 	return true;
 }
 
@@ -1811,17 +1820,17 @@ bool C4StartupScenSelDlg::DoOK()
 	C4ScenarioListLoader::Entry *pSel = GetSelectedEntry();
 	if (!pSel) return false;
 	// check if open is possible
-	StdStrBuf sError;
+	std::string sError;
 	bool CanHide = false;
 	if (!pSel->CanOpen(sError, CanHide))
 	{
-		GetScreen()->ShowMessage(sError.getData(), LoadResStr("IDS_MSG_CANNOTSTARTSCENARIO"), C4GUI::Ico_Error);
+		GetScreen()->ShowMessage(sError.c_str(), LoadResStr("IDS_MSG_CANNOTSTARTSCENARIO"), C4GUI::Ico_Error);
 		return false;
 	}
 	// if CanOpen returned true but set an error message, that means it's a warning. Display it!
-	if (sError.getLength())
+	if (!sError.empty())
 	{
-		if (!GetScreen()->ShowMessageModal(sError.getData(), LoadResStrNoAmp("IDS_DLG_STARTGAME"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, CanHide ? &Config.Startup.HideMsgStartDedicated : nullptr))
+		if (!GetScreen()->ShowMessageModal(sError.c_str(), LoadResStrNoAmp("IDS_DLG_STARTGAME"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, CanHide ? &Config.Startup.HideMsgStartDedicated : nullptr))
 			// user chose to not start it
 			return false;
 	}
@@ -1890,9 +1899,8 @@ bool C4StartupScenSelDlg::KeyDelete()
 	ScenListItem *pSel = GetSelectedItem();
 	if (!pSel) return false;
 	C4ScenarioListLoader::Entry *pEnt = pSel->GetEntry();
-	StdStrBuf sWarning;
-	sWarning.Format(LoadResStr("IDS_MSG_PROMPTDELETE"), FormatString("%s %s", pEnt->GetTypeName().getData(), pEnt->GetName().getData()).c_str(), pEnt->GetEntryFilename().getData());
-	GetScreen()->ShowRemoveDlg(new C4GUI::ConfirmationDialog(sWarning.getData(), LoadResStr("IDS_MNU_DELETE"),
+	std::string sWarning = FormatString(LoadResStr("IDS_MSG_PROMPTDELETE"), FormatString("%s %s", pEnt->GetTypeName(), pEnt->GetName().c_str()).c_str(), pEnt->GetEntryFilename().c_str());
+	GetScreen()->ShowRemoveDlg(new C4GUI::ConfirmationDialog(sWarning.c_str(), LoadResStr("IDS_MNU_DELETE"),
 	                           new C4GUI::CallbackHandlerExPar<C4StartupScenSelDlg, ScenListItem *>(this, &C4StartupScenSelDlg::DeleteConfirm, pSel), C4GUI::MessageDialog::btnYesNo));
 	return true;
 }
@@ -1901,10 +1909,10 @@ void C4StartupScenSelDlg::DeleteConfirm(ScenListItem *pSel)
 {
 	// deletion confirmed. Do it.
 	C4ScenarioListLoader::Entry *pEnt = pSel->GetEntry();
-	if (!C4Group_DeleteItem(pEnt->GetEntryFilename().getData(), true))
+	if (!C4Group_DeleteItem(pEnt->GetEntryFilename().c_str(), true))
 	{
-		StdStrBuf sMsg; sMsg.Format("%s", LoadResStr("IDS_FAIL_DELETE"));
-		::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_MNU_DELETE"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		std::string sMsg = FormatString("%s", LoadResStr("IDS_FAIL_DELETE"));
+		::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MNU_DELETE"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return;
 	}
 	// remove from scenario list
@@ -1920,12 +1928,12 @@ bool C4StartupScenSelDlg::KeyCheat()
 	                             false));
 }
 
-void C4StartupScenSelDlg::KeyCheat2(const StdStrBuf &rsCheatCode)
+void C4StartupScenSelDlg::KeyCheat2(const std::string &rsCheatCode)
 {
 	// Special character "-": remove mission password(s)
-	if (SEqual2(rsCheatCode.getData(), "-"))
+	if (StartsWith(rsCheatCode, "-"))
 	{
-		const char *szPass = rsCheatCode.getPtr(1);
+		const char *szPass = rsCheatCode.c_str() + 1;
 		if (szPass && *szPass)
 		{
 			SRemoveModules(Config.General.MissionAccess, szPass, false);
@@ -1936,7 +1944,8 @@ void C4StartupScenSelDlg::KeyCheat2(const StdStrBuf &rsCheatCode)
 	}
 
 	// No special character: add mission password(s)
-	const char *szPass = rsCheatCode.getPtr(0);
+	const char *szPass = rsCheatCode.c_str();
+
 	if (szPass && *szPass)
 	{
 		SAddModules(Config.General.MissionAccess, szPass, false);
@@ -1993,11 +2002,13 @@ void C4StartupScenSelDlg::UpdateAchievements()
 {
 	// Extract all achievements from activated player files and merge them
 	Achievements.Clear();
-	StdStrBuf Participants(Config.General.Participants), PlayerFilename;
+	std::string_view Participants(Config.General.Participants);
 	C4Group PlayerGrp;
-	for (int i = 0; Participants.GetSection(i, &PlayerFilename, ';'); i++)
+	for (int i = 0; auto Section = GetSection(Participants, i, ';'); i++)
 	{
-		const char *szPlayerFilename = Config.AtUserDataPath(PlayerFilename.getLength() ? SAdvanceSpace(PlayerFilename.getData()) : "");
+		std::string PlayerFilename(*Section);
+		const char *szPlayerFilename = Config.AtUserDataPath(SAdvanceSpace(PlayerFilename.c_str()));
+
 		if (!FileExists(szPlayerFilename)) continue;
 		if (!PlayerGrp.Open(szPlayerFilename)) continue;
 		C4PlayerInfoCore nfo;

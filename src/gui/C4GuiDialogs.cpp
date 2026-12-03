@@ -58,9 +58,8 @@ namespace C4GUI
 	bool FrameDecoration::SetFacetByAction(C4Def *pOfDef, C4TargetFacet &rfctTarget, const char *szFacetName)
 	{
 		// get action
-		StdStrBuf sActName;
-		sActName.Format("FrameDeco%s", szFacetName);
-		C4PropList *act = pOfDef->GetActionByName(sActName.getData());
+		std::string sActName = FormatString("FrameDeco%s", szFacetName);
+		C4PropList *act = pOfDef->GetActionByName(sActName.c_str());
 		if (!act) return false;
 		// set facet by it
 		int32_t x = act->GetPropertyInt(P_X);
@@ -247,7 +246,7 @@ namespace C4GUI
 		if (pWindow) return true;
 		// create it!
 		pWindow = new DialogWindow();
-		if (!pWindow->Init(&Application, TitleString.getData(), rcBounds, GetID()))
+		if (!pWindow->Init(&Application, TitleString.c_str(), rcBounds, GetID()))
 		{
 			delete pWindow;
 			pWindow = nullptr;
@@ -336,7 +335,7 @@ namespace C4GUI
 	void Dialog::SetTitle(const char *szTitle, bool fShowCloseButton)
 	{
 		// always keep local copy of title
-		TitleString.Copy(szTitle);
+		TitleString = szTitle ? szTitle : "";
 		// console mode dialogs: Use window bar
 		if (Application.isEditor && !IsViewportDialog())
 		{
@@ -535,10 +534,10 @@ namespace C4GUI
 
 	bool Dialog::KeyHotkey(const C4KeyCodeEx &key)
 	{
-		StdStrBuf sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);
+		std::string sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);
 		// do hotkey procs for standard alphanumerics only
-		if (sKey.getLength() != 1) return false;
-		WORD wKey = WORD(*sKey.getData());
+		if (sKey.size() != 1) return false;
+		WORD wKey = WORD(sKey[0]);
 		if (Inside<WORD>(TOUPPERIFX11(wKey), 'A', 'Z')) if (OnHotkey(char(TOUPPERIFX11(wKey)))) return true;
 		if (Inside<WORD>(TOUPPERIFX11(wKey), '0', '9')) if (OnHotkey(char(TOUPPERIFX11(wKey)))) return true;
 		return false;
@@ -865,10 +864,9 @@ namespace C4GUI
 		if (fTextCentered) caMain.GetFromRight(C4GUI_IconWdt);
 		// place message label
 		// use text with line breaks
-		StdStrBuf sMsgBroken;
-		int iMsgHeight = rUseFont.BreakMessage(szMessage, caMain.GetInnerWidth(), &sMsgBroken, true);
+		auto [sMsgBroken, iMsgHeight] = rUseFont.BreakMessage(szMessage, caMain.GetInnerWidth(), true);
 		Label *pLblMessage = new Label("", caMain.GetFromTop(iMsgHeight), fTextCentered ? ACenter : ALeft, C4GUI_MessageFontClr, &rUseFont, false);
-		pLblMessage->SetText(sMsgBroken.getData(), false);
+		pLblMessage->SetText(sMsgBroken.c_str(), false);
 		AddElement(pLblMessage);
 		// place do-not-show-again-checkbox
 		if (piConfigDontShowAgainSetting)
@@ -1007,9 +1005,8 @@ bool MessageDialog::KeyCopy()
 		Icon *pIcon = new Icon(rcIcon, icoIcon); AddElement(pIcon);
 		// place message label
 		// use text with line breaks
-		StdStrBuf str;
-		::GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt-3*C4GUI_DefDlgIndent-C4GUI_IconWdt, &str, true);
-		pLblMessage = new Label(str.getData(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
+		std::string str = std::get<0>(::GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt-3*C4GUI_DefDlgIndent-C4GUI_IconWdt, true));
+		pLblMessage = new Label(str.c_str(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
 		AddElement(pLblMessage);
 		// place progress bar
 		pBar = new ProgressBar(rtProgressBar, iMaxProgress);
@@ -1023,8 +1020,7 @@ bool MessageDialog::KeyCopy()
 
 	void ProgressDialog::SetMessage(const char *szMessage)
 	{
-		StdStrBuf str;
-		::GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, &str, true);
+		std::string str = std::get<0>(::GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, true));
 		pLblMessage->SetText(szMessage);
 	}
 
@@ -1136,9 +1132,8 @@ bool MessageDialog::KeyCopy()
 			Icon *pIcon = new Icon(rcIcon, icoIcon); AddElement(pIcon);
 			// place message label
 			// use text with line breaks
-			StdStrBuf str;
-			::GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_InputDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, &str, true);
-			Label *pLblMessage = new Label(str.getData(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
+			std::string str = std::get<0>(::GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_InputDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, true));
+			Label *pLblMessage = new Label(str.c_str(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
 			AddElement(pLblMessage);
 			// place input edit
 			SetCustomEdit(new Edit(rcEditBounds));
@@ -1196,18 +1191,18 @@ bool MessageDialog::KeyCopy()
 		CreateSubComponents();
 	}
 
-	InfoDialog::InfoDialog(const char *szCaption, int iLineCount, const StdStrBuf &sText)
+	InfoDialog::InfoDialog(const char *szCaption, int iLineCount, std::string_view sText)
 			: Dialog(C4GUI_InfoDlgWdt, ::GraphicsResource.TextFont.GetLineHeight()*iLineCount + C4GUI_InfoDlgVRoom, szCaption, false), iScroll(0)
 	{
 		// ctor - init w/o timer
 		CreateSubComponents();
 		// fill in initial text
-		for (size_t i=0; i < sText.getLength(); ++i)
+		for (size_t i=0; i < sText.size(); ++i)
 		{
 			size_t i0 = i;
-			while (sText[i] != '|' && sText[i]) ++i;
-			StdStrBuf sLine = sText.copyPart(i0, i-i0);
-			pTextWin->AddTextLine(sLine.getData(), &::GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
+			while (i < sText.size() && sText[i] != '|' && sText[i]) ++i;
+			std::string sLine(sText.substr(i0, i-i0));
+			pTextWin->AddTextLine(sLine.c_str(), &::GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
 		}
 		pTextWin->UpdateHeight();
 	}
@@ -1240,10 +1235,11 @@ bool MessageDialog::KeyCopy()
 	{
 		// compose formatted line
 		va_list lst; va_start(lst, szFmtString);
-		StdStrBuf buf;
-		buf.FormatV(szFmtString, lst);
+		std::string buf = FormatStringV(szFmtString, lst);
+		va_end(lst);
 		// add it
-		AddLine(buf.getData());
+		AddLine(buf.c_str());
+
 	}
 
 	void InfoDialog::BeginUpdateText()
