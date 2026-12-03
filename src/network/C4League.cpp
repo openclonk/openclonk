@@ -663,8 +663,8 @@ bool C4LeagueSignupDialog::ShowModal(const char *szPlayerName, const char *szLea
 	// show league signup dlg modally; return whether user pressed OK and change user and pass buffers in that case
 	assert(psCUID); assert(psPass);
 	if (!psCUID || !psPass) return false;
-	C4LeagueSignupDialog *pDlg = new C4LeagueSignupDialog(szPlayerName, szLeagueName, szLeagueServerName, psCUID->getData(), psPass->getData(), fWarnThirdParty, fRegister, *pfRememberLogin);
-	bool fResult = ::pGUI->ShowModalDlg(pDlg, false);
+	auto pDlg = std::make_unique<C4LeagueSignupDialog>(szPlayerName, szLeagueName, szLeagueServerName, psCUID->getData(), psPass->getData(), fWarnThirdParty, fRegister, *pfRememberLogin);
+	bool fResult = ::pGUI->ShowModalDlg(pDlg.get(), false);
 	if (fResult)
 	{
 		psCUID->Copy(pDlg->GetAccount());
@@ -674,7 +674,6 @@ bool C4LeagueSignupDialog::ShowModal(const char *szPlayerName, const char *szLea
 			psPass->Clear();
 		*pfRememberLogin = pDlg->GetRememberLogin();
 	}
-	delete pDlg;
 	return fResult;
 }
 

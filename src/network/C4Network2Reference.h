@@ -101,11 +101,11 @@ public:
 
 private:
 	CStdCSec RefCSec;
-	C4Network2Reference *pReference{nullptr};
+	std::unique_ptr<C4Network2Reference> pReference;
 
 public:
 	void Clear();
-	void SetReference(C4Network2Reference *pReference);
+	void SetReference(std::unique_ptr<C4Network2Reference> pReference);
 
 protected:
 	// Overridden

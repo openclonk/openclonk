@@ -282,7 +282,7 @@ public:
 
 	bool NeedsDiscover();
 
-	C4Group *OpenAsGrp() const;
+	std::unique_ptr<C4Group> OpenAsGrp() const;
 
 	void Remove();
 	void Clear();

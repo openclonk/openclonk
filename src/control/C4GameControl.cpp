@@ -402,7 +402,7 @@ void C4GameControl::DoInput(C4PacketType eCtrlType, std::unique_ptr<C4ControlPac
 	// Network?
 	if (isNetwork())
 	{
-		Network.DoInput(eCtrlType, pPkt.release(), eDelivery);
+		Network.DoInput(eCtrlType, std::move(pPkt), eDelivery);
 	}
 	else
 	{

@@ -170,13 +170,13 @@ C4Network2RefServer::~C4Network2RefServer()
 void C4Network2RefServer::Clear()
 {
 	C4NetIOTCP::Close();
-	delete pReference; pReference = nullptr;
+	pReference.reset();
 }
 
-void C4Network2RefServer::SetReference(C4Network2Reference *pNewReference)
+void C4Network2RefServer::SetReference(std::unique_ptr<C4Network2Reference> pNewReference)
 {
 	CStdLock RefLock(&RefCSec);
-	delete pReference; pReference = pNewReference;
+	pReference = std::move(pNewReference);
 }
 
 void C4Network2RefServer::PackPacket(const C4NetIOPacket &rPacket, StdBuf &rOutBuf)
@@ -217,7 +217,8 @@ void C4Network2RefServer::RespondReference(const C4NetIO::addr_t &addr)
 {
 	CStdLock RefLock(&RefCSec);
 	// Pack
-	StdStrBuf PacketData = DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pReference, "Reference"));
+	C4Network2Reference *pRef = pReference.get();
+	StdStrBuf PacketData = DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pRef, "Reference"));
 	// Create header
 	StdStrBuf Header = FormatString(
 	                     "HTTP/1.1 200 Found\r\n"

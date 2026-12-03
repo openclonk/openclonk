@@ -19,9 +19,11 @@
 
 #include "network/C4Network2IO.h"
 
+class C4Network2UPnPP;
+
 class C4Network2UPnP
 {
-	class C4Network2UPnPP *p;
+	std::unique_ptr<C4Network2UPnPP> p;
 public:
 	C4Network2UPnP();
 	//noncopyable

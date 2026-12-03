@@ -27,19 +27,11 @@
 // workaround
 template <class T> struct unpack_class
 {
-	static C4PacketBase *unpack(StdCompiler *pComp)
+	static std::unique_ptr<C4PacketBase> unpack(StdCompiler *pComp)
 	{
 		assert(pComp->isDeserializer());
-		T *pPkt = new T();
-		try
-		{
-			pComp->Value(*pPkt);
-		}
-		catch (...)
-		{
-			delete pPkt;
-			throw;
-		}
+		auto pPkt = std::make_unique<T>();
+		pComp->Value(*pPkt);
 		return pPkt;
 	}
 };
@@ -188,6 +180,12 @@ void C4PktBuf::CompileFunc(StdCompiler *pComp)
 
 C4IDPacket::C4IDPacket() = default;
 
+C4IDPacket::C4IDPacket(C4PacketType eID, std::unique_ptr<C4PacketBase> pPkt)
+		: eID(eID), pPkt(pPkt.release()), fOwnPkt(true), pNext(nullptr)
+{
+
+}
+
 C4IDPacket::C4IDPacket(C4PacketType eID, C4PacketBase *pPkt, bool fTakePkt)
 		: eID(eID), pPkt(pPkt), fOwnPkt(fTakePkt), pNext(nullptr)
 {
@@ -244,7 +242,7 @@ void C4IDPacket::CompileFunc(StdCompiler *pComp)
 		for (const C4PktHandlingData *pPData = PktHandlingData; pPData->ID != PID_None; pPData++)
 			if (pPData->ID == eID && pPData->FnUnpack)
 			{
-				pPkt = pPData->FnUnpack(pComp);
+				pPkt = pPData->FnUnpack(pComp).release();
 				break;
 			}
 		if (!pPkt)
@@ -280,29 +278,31 @@ int32_t C4PacketList::getPktCnt() const
 	return iCnt;
 }
 
-void C4PacketList::Add(C4IDPacket *pPkt)
+void C4PacketList::Add(std::unique_ptr<C4IDPacket> pPkt)
 {
 	assert(!pPkt->pNext);
-	(pLast ? pLast->pNext : pFirst) = pPkt;
-	pLast = pPkt;
+	C4IDPacket *pNew = pPkt.release();
+	(pLast ? pLast->pNext : pFirst) = pNew;
+	pLast = pNew;
 }
 
-void C4PacketList::AddHead(C4IDPacket *pPkt)
+void C4PacketList::AddHead(std::unique_ptr<C4IDPacket> pPkt)
 {
 	assert(!pPkt->pNext);
-	pPkt->pNext = pFirst;
-	pFirst = pPkt;
-	if (!pLast) pLast = pPkt;
+	C4IDPacket *pNew = pPkt.release();
+	pNew->pNext = pFirst;
+	pFirst = pNew;
+	if (!pLast) pLast = pNew;
 }
 
-void C4PacketList::Add(C4PacketType eType, C4PacketBase *pPkt)
+void C4PacketList::Add(C4PacketType eType, std::unique_ptr<C4PacketBase> pPkt)
 {
-	Add(new C4IDPacket(eType, pPkt));
+	Add(std::make_unique<C4IDPacket>(eType, std::move(pPkt)));
 }
 
-void C4PacketList::AddHead(C4PacketType eType, C4PacketBase *pPkt)
+void C4PacketList::AddHead(C4PacketType eType, std::unique_ptr<C4PacketBase> pPkt)
 {
-	AddHead(new C4IDPacket(eType, pPkt));
+	AddHead(std::make_unique<C4IDPacket>(eType, std::move(pPkt)));
 }
 
 void C4PacketList::Take(C4PacketList &List)
@@ -315,7 +315,7 @@ void C4PacketList::Take(C4PacketList &List)
 void C4PacketList::Append(const C4PacketList &List)
 {
 	for (C4IDPacket *pPkt = List.firstPkt(); pPkt; pPkt = List.nextPkt(pPkt))
-		Add(new C4IDPacket(*pPkt));
+		Add(std::make_unique<C4IDPacket>(*pPkt));
 }
 
 void C4PacketList::Clear()
@@ -360,21 +360,13 @@ void C4PacketList::CompileFunc(StdCompiler *pComp)
 		while (pComp->Name("IDPacket"))
 		{
 			// Read the packet
-			C4IDPacket *pPkt = new C4IDPacket();
-			try
-			{
-				pComp->Value(*pPkt);
-				pComp->NameEnd();
-			}
-			catch (...)
-			{
-				delete pPkt;
-				throw;
-			}
+			auto pPkt = std::make_unique<C4IDPacket>();
+			pComp->Value(*pPkt);
+			pComp->NameEnd();
 			// Terminator?
-			if (!pPkt->getPkt()) { delete pPkt; break; }
+			if (!pPkt->getPkt()) break;
 			// Add to list
-			Add(pPkt);
+			Add(std::move(pPkt));
 		}
 		pComp->NameEnd();
 	}

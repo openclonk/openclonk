@@ -873,7 +873,7 @@ bool C4Playback::ExecuteControl(C4Control *pCtrl, int iFrame)
 				// append to debug rec buffer
 				if (currChunk->pDbg)
 				{
-					DebugRec.Add(CID_DebugRec, currChunk->pDbg);
+					DebugRec.Add(CID_DebugRec, std::unique_ptr<C4PacketBase>(currChunk->pDbg));
 					// the debugrec buffer is now responsible for deleting the packet
 					currChunk->pDbg = nullptr;
 				}

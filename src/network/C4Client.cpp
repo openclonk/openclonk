@@ -402,9 +402,9 @@ void C4ClientList::CompileFunc(StdCompiler *pComp)
 	if (pComp->isDeserializer())
 		for (uint32_t i = 0; i < iClientCnt; i++)
 		{
-			C4Client *pClient = new C4Client();
+			auto pClient = std::make_unique<C4Client>();
 			pComp->Value(mkNamingAdapt(*pClient, "Client"));
-			Add(pClient);
+			Add(pClient.release());
 		}
 	else
 		for (C4Client *pClient = pFirst; pClient; pClient = pClient->pNext)

@@ -156,7 +156,7 @@ void C4GameControlNetwork::DoInput(const C4Control &Input) // by main thread
 {
 	if (!fEnabled) return;
 	// pack
-	C4GameControlPacket *pCtrl = new C4GameControlPacket();
+	auto pCtrl = std::make_unique<C4GameControlPacket>();
 	pCtrl->Set(iClientID, iControlSent+1, Input);
 	// client in central or async mode: send to host (will resend it to the other clients)
 	C4NetIOPacket CtrlPkt = MkC4NetIOPacket(PID_Control, *pCtrl);
@@ -174,19 +174,19 @@ void C4GameControlNetwork::DoInput(const C4Control &Input) // by main thread
 			Application.InteractiveThread.ThreadLog("Failed to broadcast control!");
 	}
 	// add to list
-	AddCtrl(pCtrl);
+	AddCtrl(std::move(pCtrl));
 	// ok, control is sent for this control tick
 	iControlSent++;
 	// ctrl complete?
 	CheckCompleteCtrl(false);
 }
 
-void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, C4ControlPacket *pCtrl, C4ControlDeliveryType eDelivery) // by main thread
+void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pCtrl, C4ControlDeliveryType eDelivery) // by main thread
 {
 	if (!fEnabled) return;
 
 	// Create packet
-	C4PacketControlPkt CtrlPkt(eDelivery, C4IDPacket(eCtrlType, pCtrl, false));
+	C4PacketControlPkt CtrlPkt(eDelivery, C4IDPacket(eCtrlType, pCtrl.get(), false));
 
 	switch (eDelivery)
 	{
@@ -199,7 +199,6 @@ void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, C4ControlPacket *pCtr
 			// Client: send to host
 			if (!::Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt)))
 				{ LogFatal("Network: could not send direct control packet!"); break; }
-			delete pCtrl;
 		}
 		else
 		{
@@ -208,15 +207,15 @@ void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, C4ControlPacket *pCtr
 			// Execute at once, if possible
 			if (::Network.isFrozen())
 			{
-				pParent->ExecControlPacket(eCtrlType, pCtrl);
-				delete pCtrl;
+				pParent->ExecControlPacket(eCtrlType, pCtrl.get());
+				pCtrl.reset();
 				C4PacketExecSyncCtrl Pkt(pParent->ControlTick);
 				::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ExecSyncCtrl, Pkt));
 			}
 			else
 			{
 				// Safe back otherwise
-				SyncControl.Add(eCtrlType, std::unique_ptr<C4ControlPacket>(pCtrl));
+				SyncControl.Add(eCtrlType, std::move(pCtrl));
 				// And sync
 				::Network.Sync();
 			}
@@ -232,8 +231,7 @@ void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, C4ControlPacket *pCtr
 		if (!::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt)))
 			{ LogFatal("Network: could not send direct control packet!"); break; }
 		// Exec at once
-		pParent->ExecControlPacket(eCtrlType, pCtrl);
-		delete pCtrl;
+		pParent->ExecControlPacket(eCtrlType, pCtrl.get());
 	}
 	break;
 
@@ -308,11 +306,11 @@ void C4GameControlNetwork::AddClient(int32_t iClientID, const char *szName) // b
 	// security
 	if (!fEnabled || getClient(iClientID)) return;
 	// create new
-	C4GameControlClient *pClient = new C4GameControlClient();
+	auto pClient = std::make_unique<C4GameControlClient>();
 	pClient->Set(iClientID, szName);
 	pClient->SetNextControl(::Control.ControlTick);
 	// add client
-	AddClient(pClient);
+	AddClient(std::move(pClient));
 }
 
 void C4GameControlNetwork::ClearClients()
@@ -489,13 +487,14 @@ void C4GameControlNetwork::HandlePacket(char cStatus, const C4PacketBase *pPacke
 		if (rPkt.getCtrl().getPktType() < CID_First) break;
 		// create copy (HandleControlPkt will store or delete)
 		C4IDPacket Copy(rPkt.getCtrl());
+		C4PacketType eCtrlType = Copy.getPktType();
+		std::unique_ptr<C4ControlPacket> pCtrlPkt(static_cast<C4ControlPacket *>(Copy.getPkt()));
+		Copy.Default();
 		// some sanity checks
-		C4ControlPacket *pCtrlPkt = static_cast<C4ControlPacket *>(Copy.getPkt());
 		if (!pConn->isHost() && pConn->getClientID() != pCtrlPkt->getByClient())
 			break;
 		// handle
-		HandleControlPkt(Copy.getPktType(), pCtrlPkt, rPkt.getDelivery());
-		Copy.Default();
+		HandleControlPkt(eCtrlType, std::move(pCtrlPkt), rPkt.getDelivery());
 	}
 	break;
 
@@ -527,8 +526,7 @@ void C4GameControlNetwork::HandleControl(int32_t iByClientID, const C4GameContro
 	// already got that control? just ignore
 	if (getCtrl(rPkt.getClientID(), rPkt.getCtrlTick())) return;
 	// create copy, add to list
-	C4GameControlPacket *pCopy = new C4GameControlPacket(rPkt);
-	AddCtrl(pCopy);
+	AddCtrl(std::make_unique<C4GameControlPacket>(rPkt));
 	// check: control complete?
 	if (IsEnabled())
 		CheckCompleteCtrl(true);
@@ -563,21 +561,20 @@ void C4GameControlNetwork::HandleControlReq(const C4PacketControlReq &rPkt, C4Ne
 	}
 }
 
-void C4GameControlNetwork::HandleControlPkt(C4PacketType eCtrlType, C4ControlPacket *pCtrl, C4ControlDeliveryType eType) // main thread
+void C4GameControlNetwork::HandleControlPkt(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pCtrl, C4ControlDeliveryType eType) // main thread
 {
 
 	// direct control? execute at once
 	if (eType == CDT_Direct || eType == CDT_Private)
 	{
-		pParent->ExecControlPacket(eCtrlType, pCtrl);
-		delete pCtrl;
+		pParent->ExecControlPacket(eCtrlType, pCtrl.get());
 		return;
 	}
 
 	// sync ctrl from client? resend
 	if (fHost && eType == CDT_Sync)
 	{
-		DoInput(eCtrlType, pCtrl, eType);
+		DoInput(eCtrlType, std::move(pCtrl), eType);
 		return;
 	}
 
@@ -587,13 +584,12 @@ void C4GameControlNetwork::HandleControlPkt(C4PacketType eCtrlType, C4ControlPac
 	// Execute at once, if possible
 	if (::Network.isFrozen())
 	{
-		pParent->ExecControlPacket(eCtrlType, pCtrl);
-		delete pCtrl;
+		pParent->ExecControlPacket(eCtrlType, pCtrl.get());
 	}
 	else
 	{
 		// Safe back otherwise
-		SyncControl.Add(eCtrlType, std::unique_ptr<C4ControlPacket>(pCtrl));
+		SyncControl.Add(eCtrlType, std::move(pCtrl));
 	}
 
 }
@@ -607,7 +603,7 @@ C4GameControlClient *C4GameControlNetwork::getClient(int32_t iID) // by both
 	return nullptr;
 }
 
-void C4GameControlNetwork::AddClient(C4GameControlClient *pClient) // by main thread
+void C4GameControlNetwork::AddClient(std::unique_ptr<C4GameControlClient> pClient) // by main thread
 {
 	if (!pClient) return;
 	// lock
@@ -618,8 +614,8 @@ void C4GameControlNetwork::AddClient(C4GameControlClient *pClient) // by main th
 		if (pPos->getClientID() > pClient->getClientID())
 			break;
 	// insert
-	(pPrev ? pPrev->pNext : pClients) = pClient;
 	pClient->pNext = pPos;
+	(pPrev ? pPrev->pNext : pClients) = pClient.release();
 }
 
 void C4GameControlNetwork::RemoveClient(C4GameControlClient *pClient) // by main thread
@@ -651,13 +647,13 @@ C4GameControlPacket *C4GameControlNetwork::getCtrl(int32_t iClientID, int32_t iC
 	return nullptr;
 }
 
-void C4GameControlNetwork::AddCtrl(C4GameControlPacket *pCtrl) // by both
+void C4GameControlNetwork::AddCtrl(std::unique_ptr<C4GameControlPacket> pCtrl) // by both
 {
 	// lock
 	CStdLock CtrlLock(&CtrlCSec);
 	// add to list
 	pCtrl->pNext = pCtrlStack;
-	pCtrlStack = pCtrl;
+	pCtrlStack = pCtrl.release();
 }
 
 void C4GameControlNetwork::ClearCtrl(int32_t iBeforeTick) // by main thread
@@ -767,7 +763,8 @@ C4GameControlPacket *C4GameControlNetwork::PackCompleteCtrl(int32_t iTick)
 	}
 
 	// create packet
-	C4GameControlPacket *pComplete = new C4GameControlPacket();
+	auto pNewComplete = std::make_unique<C4GameControlPacket>();
+	C4GameControlPacket *pComplete = pNewComplete.get();
 	pComplete->Set(C4ClientIDAll, iTick);
 
 	// pack everything in ID order (client list is ordered this way)
@@ -786,7 +783,7 @@ C4GameControlPacket *C4GameControlNetwork::PackCompleteCtrl(int32_t iTick)
 		}
 
 	// add to list
-	AddCtrl(pComplete);
+	AddCtrl(std::move(pNewComplete));
 
 	// host: send to clients (central and async mode)
 	if (eMode != CNM_Decentral)
@@ -807,11 +804,11 @@ void C4GameControlNetwork::AddSyncCtrlToQueue(const C4Control &Ctrl, int32_t iTi
 	while (pBefore && pBefore->getCtrlTick() <= iTick)
 		{ pAfter = pBefore; pBefore = pBefore->pNext; }
 	// create
-	C4GameControlPacket *pnPkt = new C4GameControlPacket();
+	auto pnPkt = std::make_unique<C4GameControlPacket>();
 	pnPkt->Set(C4ClientIDUnknown, iTick, Ctrl);
 	// insert
-	(pAfter ? pAfter->pNext : pSyncCtrlQueue) = pnPkt;
 	pnPkt->pNext = pBefore;
+	(pAfter ? pAfter->pNext : pSyncCtrlQueue) = pnPkt.release();
 }
 
 void C4GameControlNetwork::ExecQueuedSyncCtrl()  // by main thread

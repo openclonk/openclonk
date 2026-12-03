@@ -24,6 +24,9 @@
 #include <atomic>
 
 class C4Network2IOConnection;
+class C4Network2IODiscover;
+class C4Network2RefServer;
+class C4Network2UPnP;
 
 // enums & constants
 enum C4Network2IOProtocol
@@ -55,13 +58,13 @@ protected:
 	C4NetIO *pNetIO_TCP{nullptr}, *pNetIO_UDP{nullptr};
 
 	// discovery net i/o
-	class C4Network2IODiscover *pNetIODiscover{nullptr};
+	std::unique_ptr<C4Network2IODiscover> pNetIODiscover;
 
 	// reference server
-	class C4Network2RefServer *pRefServer{nullptr};
+	std::unique_ptr<C4Network2RefServer> pRefServer;
 
 	// UPnP port mapping manager
-	class C4Network2UPnP *UPnPMgr{nullptr};
+	std::unique_ptr<C4Network2UPnP> UPnPMgr;
 
 	// local client core
 	C4ClientCore LCCore;
@@ -155,7 +158,7 @@ public:
 	int getProtBCRate(C4Network2IOProtocol eProt) const { return eProt == P_TCP ? iTCPBCRate : iUDPBCRate; }
 
 	// reference
-	void SetReference(class C4Network2Reference *pReference);
+	void SetReference(std::unique_ptr<class C4Network2Reference> pReference);
 	bool IsReferenceNeeded();
 
 protected:
