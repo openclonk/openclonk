@@ -81,7 +81,7 @@ public:
 protected:
 #ifndef USE_CONSOLE
 	DWORD dwDefFontHeight; // configured font size (in points)
-	char szFontName[80+1]; // used font name (or surface file name)
+	std::string FontName; // used font name (or surface file name)
 
 	std::vector<std::unique_ptr<C4Surface>> psfcFontData; // font resource surfaces - additional surfaces created as needed
 	int iSfcSizes;          // size for font surfaces
@@ -160,7 +160,7 @@ public:
 #ifdef USE_CONSOLE
 		return true;
 #else
-		return !!*szFontName;
+		return !FontName.empty();
 #endif
 	}
 
@@ -170,7 +170,7 @@ public:
 #ifdef USE_CONSOLE
 		return true;
 #else
-		return SEqual(szCFontName, szFontName) && iCID==id && iCIndent==-iHSpace;
+		return szCFontName && FontName == szCFontName && iCID==id && iCIndent==-iHSpace;
 #endif
 	}
 	bool IsSameAs(const char *szCFontName, DWORD iCHeight, DWORD dwCWeight) const
@@ -178,7 +178,7 @@ public:
 #ifdef USE_CONSOLE
 		return true;
 #else
-		return SEqual(szCFontName, szFontName) && !id && iCHeight==dwDefFontHeight && dwCWeight==dwWeight;
+		return szCFontName && FontName == szCFontName && !id && iCHeight==dwDefFontHeight && dwCWeight==dwWeight;
 #endif
 	}
 
