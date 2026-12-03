@@ -1385,7 +1385,7 @@ C4Network2Res::Ref C4Network2ResList::AddByFile(const char *strFilePath, bool fT
 	// create standalone for non-system files
 	// system files shouldn't create a standalone; they should never be marked loadable!
 	if (eType != NRT_System)
-		if (!pRes->GetStandalone(nullptr, 0, true, fAllowUnloadable))
+		if (!pRes->GetStandalone(nullptr, true, fAllowUnloadable))
 			if (!fAllowUnloadable)
 			{
 				delete pRes;
@@ -1410,7 +1410,7 @@ C4Network2Res::Ref C4Network2ResList::AddByGroup(C4Group *pGrp, bool fTemp, C4Ne
 		return nullptr;
 	}
 	// create standalone
-	if (!pRes->GetStandalone(nullptr, 0, true, fAllowUnloadable))
+	if (!pRes->GetStandalone(nullptr, true, fAllowUnloadable))
 		if (!fAllowUnloadable)
 		{
 			delete pRes;
