@@ -2641,9 +2641,6 @@ namespace C4GUI
 
 		void CloseAllDialogs(bool fWithOK); // close all dialogs on the screen; top dlgs first
 		void SetPreferredDlgRect(const C4Rect &rtNewPref) { PreferredDlgRect = rtNewPref; }
-#ifdef USE_WIN32_WINDOWS
-		Dialog *GetDialog(HWND hWindow); // get console dialog
-#endif
 		Dialog *GetDialog(C4Window * pWindow); // get console dialog
 		void DoContext(ContextMenu *pNewCtx, Element *pAtElement, int32_t iX, int32_t iY); // open context menu (closes any other contextmenu)
 		void AbortContext(bool fByUser) { if (pContext) pContext->Abort(fByUser); } // close context menu

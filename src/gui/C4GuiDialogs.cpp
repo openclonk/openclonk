@@ -178,23 +178,6 @@ namespace C4GUI
 // --------------------------------------------------
 // DialogWindow
 
-#ifdef USE_WIN32_WINDOWS
-
-	C4Window * DialogWindow::Init(C4AbstractApp * pApp, const char * Title, const C4Rect &rcBounds, const char *szID)
-	{
-		C4Window * result = C4Window::Init(C4Window::W_GuiWindow, pApp, Title, &rcBounds);
-		if (result)
-		{
-			// update pos
-			if (szID && *szID)
-				RestoreWindowPosition(hWindow, FormatString("ConsoleGUI_%s", szID).c_str(), Config.GetSubkeyPath("Console"), false);
-			// and show
-			::ShowWindow(hWindow, SW_SHOW);
-		}
-		return result;
-	}
-
-#else
 	C4Window * DialogWindow::Init(C4AbstractApp * pApp, const char * Title, const C4Rect &rcBounds, const char *szID)
 	{
 		C4Window * result = C4Window::Init(C4Window::W_GuiWindow, pApp, Title, &rcBounds);
@@ -208,7 +191,6 @@ namespace C4GUI
 		}
 		return result;
 	}
-#endif // _WIN32
 
 	void DialogWindow::PerformUpdate()
 	{

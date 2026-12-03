@@ -932,10 +932,6 @@ void C4Application::OnCommand(const char *szCmd)
 
 void C4Application::Activate()
 {
-#ifdef USE_WIN32_WINDOWS
-	BringWindowToTop(FullScreen.hWindow);
-	ShowWindow(FullScreen.hWindow, SW_SHOW);
-#endif
 }
 
 void C4Application::SetNextMission(const char *szMissionFilename)

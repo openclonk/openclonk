@@ -172,14 +172,6 @@ public:
 	void ToolsDlgSelectBackTexture(C4ToolsDlg *dlg, const char *texture);
 	void ToolsDlgSelectBackMaterial(C4ToolsDlg *dlg, const char *material);
 
-#ifdef USE_WIN32_WINDOWS
-	void Win32KeepDialogsFloating(HWND hwnd = nullptr);
-	bool Win32DialogMessageHandling(MSG *msg) override;
-	void UpdateMenuText(HMENU hMenu);
-
-	friend INT_PTR CALLBACK PropertyDlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam);
-	friend INT_PTR CALLBACK ConsoleDlgProc(HWND hDlg, UINT Msg, WPARAM wParam, LPARAM lParam);
-#endif
 };
 
 #endif

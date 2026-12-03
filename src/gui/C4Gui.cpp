@@ -705,18 +705,6 @@ namespace C4GUI
 	{
 		while (pActiveDlg) pActiveDlg->Close(fWithOK);
 	}
-#ifdef USE_WIN32_WINDOWS
-	Dialog *Screen::GetDialog(HWND hWindow)
-	{
-		// get dialog with matching handle
-		Dialog *pDlg;
-		for (Element *pEl = pLast; pEl; pEl = pEl->GetPrev())
-			if ((pDlg = pEl->GetDlg()))
-				if (pDlg->pWindow && pDlg->pWindow->hWindow == hWindow)
-					return pDlg;
-		return nullptr;
-	}
-#endif
 	Dialog *Screen::GetDialog(C4Window * pWindow)
 	{
 		// get dialog with matching window

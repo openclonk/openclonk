@@ -458,30 +458,7 @@ std::string C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bo
 		// for config files and such: dump scancode
 		return FormatString("$%x", static_cast<unsigned int>(wCode));
 	}
-#if defined(USE_WIN32_WINDOWS)
-
-	// Query map
-	const C4KeyCodeMapEntry *pCheck = KeyCodeMap;
-	while (pCheck->szName)
-		if (wCode == pCheck->wCode) return (pCheck->szShortName && fShort) ? pCheck->szShortName : pCheck->szName; else ++pCheck;
-
-//  TODO: Works?
-//  StdStrBuf Name; Name.SetLength(1000);
-//  int res = GetKeyNameText(wCode, Name.getMData(), Name.getSize());
-//  if(!res)
-//    // not found: Compose as direct code
-//    return FormatString("\\x%x", (DWORD) wCode);
-//  // Set size
-//  Name.SetLength(res);
-//  return Name;
-
-	wchar_t buf[100];
-	int len = GetKeyNameText(wCode<<16, buf, 100);
-	if (len > 0) {
-		// buf is nullterminated name
-		return WStrToString(buf);
-	}
-#elif defined(USE_SDL_MAINLOOP)
+#if defined(USE_SDL_MAINLOOP)
 	std::string buf;
 	auto name = KeycodeToString(wCode);
 	if (name) buf = name;

@@ -147,28 +147,6 @@ void C4MouseControl::UpdateClip()
 	// never in debug
 	return;
 #endif
-#ifdef USE_WIN32_WINDOWS
-	// fullscreen only
-	if (Application.isEditor) return;
-	// application or mouse control not active? remove any clips
-	if (!Active || !Application.Active || ::pGUI->HasMouseFocus()) { ClipCursor(nullptr); return; }
-	// get controlled viewport
-	C4Viewport *pVP=::Viewports.GetViewport(Player);
-	if (!pVP) { ClipCursor(nullptr); return; }
-	// adjust size by viewport size
-	RECT vpRct;
-	vpRct.left=pVP->OutX; vpRct.top=pVP->OutY; vpRct.right=pVP->OutX+pVP->ViewWdt; vpRct.bottom=pVP->OutY+pVP->ViewHgt;
-	// adjust by window pos
-	RECT rtWindow;
-	if (GetWindowRect(FullScreen.hWindow, &rtWindow))
-	{
-		vpRct.left += rtWindow.left; vpRct.top += rtWindow.top;
-		vpRct.right += rtWindow.left; vpRct.bottom+= rtWindow.top;
-	}
-	ClipCursor(&vpRct);
-	// and inform GUI
-	::pGUI->SetPreferredDlgRect(C4Rect(pVP->OutX, pVP->OutY, pVP->ViewWdt, pVP->ViewHgt));
-#endif
 	//StdWindow manages this.
 }
 
@@ -199,32 +177,12 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyFl
 	fctViewportGame = Viewport->last_game_draw_cgo;
 	fctViewportGUI = Viewport->last_gui_draw_cgo;
 	// First time viewport attachment: center mouse
-#ifdef USE_WIN32_WINDOWS
-	if (!InitCentered || fCenter)
-	{
-		iX = Viewport->ViewWdt/2;
-		iY = Viewport->ViewHgt/2;
-		if (!Application.isEditor)
-		{
-			int32_t iMidX = Viewport->OutX + iX;
-			int32_t iMidY = Viewport->OutY + iY;
-			RECT rtWindow;
-			if (GetWindowRect(Application.pWindow->hWindow, &rtWindow))
-			{
-				iMidX += rtWindow.left; iMidY += rtWindow.top;
-			}
-			SetCursorPos(iMidX, iMidY);
-		}
-		InitCentered = true;
-	}
-#else
 	if (!InitCentered || fCenter)
 	{
 		iX = Viewport->ViewWdt/2;
 		iY = Viewport->ViewHgt/2;
 		InitCentered = true;
 	}
-#endif
 	// passive mode: scrolling and player buttons only
 	if (IsPassive())
 	{

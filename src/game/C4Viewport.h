@@ -125,7 +125,6 @@ public:
 	void AdjustPosition(bool immediate = false);
 	C4ViewportWindow* GetWindow() {return pWindow.get();}
 	bool UpdateOutputSize(int32_t new_width = 0, int32_t new_height = 0);
-	bool ViewPositionByScrollBars();
 	bool ScrollBarsByViewPosition();
 
 #ifdef WITH_QT_EDITOR
@@ -158,9 +157,6 @@ public:
 	C4Viewport* GetViewport(int32_t player_nr, C4Viewport* prev = nullptr);
 	C4Viewport* GetFirstViewport() { return FirstViewport; }
 	bool CloseViewport(C4Viewport * viewport);
-#ifdef USE_WIN32_WINDOWS
-	C4Viewport* GetViewport(HWND hwnd);
-#endif
 	int32_t GetAudibility(int32_t x, int32_t y, int32_t *pan, int32_t audibility_radius = 0, int32_t *out_player = nullptr);
 	bool ViewportNextPlayer();
 

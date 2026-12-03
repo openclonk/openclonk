@@ -106,9 +106,6 @@ public:
 
 	virtual void Clear(bool multisample_change = false);               // clear objects
 
-#ifdef USE_WGL
-	std::vector<int> EnumerateMultiSamples() const;
-#endif
 	virtual bool Init(C4Window * pWindow, C4AbstractApp *pApp);
 
 	virtual bool Select(bool verbose = false);              // select this context
@@ -120,9 +117,7 @@ protected:
 	void SelectCommon();
 	// this handles are declared as pointers to structs
 	C4Window * pWindow{nullptr}; // window to draw in
-#ifdef USE_WGL
-	HDC hDC{nullptr};                    // device context handle
-#elif defined(USE_SDL_MAINLOOP)
+#if defined(USE_SDL_MAINLOOP)
 	void * ctx;
 #endif
 

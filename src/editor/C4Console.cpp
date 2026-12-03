@@ -47,10 +47,6 @@ C4Console::C4Console(): C4ConsoleGUI()
 	Editing = true;
 	FrameCounter=0;
 	fGameOpen=false;
-
-#ifdef USE_WIN32_WINDOWS
-	hWindow=nullptr;
-#endif
 }
 
 C4Console::~C4Console() = default;
@@ -642,7 +638,7 @@ void C4Console::RegisterRecentInput(const char *input, RecentScriptInputLists se
 		mru.erase(mru.begin());
 }
 
-#if !(defined(USE_WIN32_WINDOWS) || defined(WITH_QT_EDITOR))
+#ifndef WITH_QT_EDITOR
 class C4ConsoleGUI::State: public C4ConsoleGUI::InternalState<class C4ConsoleGUI>
 {
 	public: State(C4ConsoleGUI *console): Super(console) {}

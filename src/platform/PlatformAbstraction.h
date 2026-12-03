@@ -26,9 +26,6 @@
 #include <config.h>
 #endif // HAVE_CONFIG_H
 
-#if defined(USE_WIN32_WINDOWS)
-#define USE_WGL
-#endif
 
 // We need to #define the target Windows version selector macros before we
 // including any MinGW header.

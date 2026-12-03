@@ -23,6 +23,14 @@
 
 #if defined(USE_SDL_MAINLOOP)
 #include <SDL3/SDL.h>
+#ifdef _WIN32
+// windows.h defines these with other values. Include it first, so that it
+// cannot redefine them later.
+#include "platform/C4windowswrapper.h"
+#undef MK_SHIFT
+#undef MK_CONTROL
+#undef MK_ALT
+#endif
 #define MK_SHIFT SDL_KMOD_SHIFT
 #define MK_CONTROL SDL_KMOD_CTRL
 #define MK_ALT SDL_KMOD_ALT
@@ -32,14 +40,9 @@
 #define MK_CONTROL 0
 #endif
 #define MK_ALT 0
-#elif defined(USE_WIN32_WINDOWS)
-#include "platform/C4windowswrapper.h"
-#ifndef MK_ALT
-#define MK_ALT 0x20 // as defined in oleidl.h
-#endif
 #endif
 
-#if defined(USE_WIN32_WINDOWS) || defined(USE_CONSOLE) || defined(USE_SDL_MAINLOOP)
+#if defined(USE_CONSOLE) || defined(USE_SDL_MAINLOOP)
 #define K_ESCAPE 1
 #define K_1 2
 #define K_2 3
@@ -238,16 +241,10 @@ public:
 	virtual void PerformUpdate();
 
 public:
-#if defined(USE_WIN32_WINDOWS)
-	HWND hWindow{nullptr};
-	virtual bool Win32DialogMessageHandling(MSG * msg) { return false; };
-#elif defined(USE_SDL_MAINLOOP)
+#if defined(USE_SDL_MAINLOOP)
 	SDL_Window * window;
 	void HandleSDLEvent(SDL_WindowEvent &e);
 	std::vector<int> available_samples;
-#endif
-#ifdef USE_WGL
-	HWND renderwnd;
 #endif
 #ifdef WITH_QT_EDITOR
 	class QOpenGLWidget *glwidget{nullptr};

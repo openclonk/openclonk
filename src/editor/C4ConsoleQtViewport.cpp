@@ -332,7 +332,7 @@ static C4KeyCode QtKeyToUnixScancode(const QKeyEvent &event)
 	case Qt::Key_ScrollLock:return K_SCROLL;
 	default:
 		// Some native Win32 key mappings...
-#ifdef USE_WIN32_WINDOWS
+#ifdef _WIN32
 		switch (event.nativeVirtualKey())
 		{
 		case VK_LWIN:		return K_WIN_L;
@@ -354,7 +354,7 @@ static C4KeyCode QtKeyToUnixScancode(const QKeyEvent &event)
 		}
 #endif
 		// Otherwise rely on native scan code to be the same on all platforms
-#if defined(USE_WIN32_WINDOWS) || defined(Q_OS_DARWIN)
+#if defined(_WIN32) || defined(Q_OS_DARWIN)
 		return event.nativeScanCode();
 #else
 		// Linux, FreeBSD, maybe others?

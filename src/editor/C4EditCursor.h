@@ -63,14 +63,8 @@ protected:
 		C4EditCursor* EditCursor;
 		C4Object* Object;
 		std::string Command;
-#if defined(USE_WIN32_WINDOWS)
-		UINT_PTR ItemId;
-#endif
 	};
 	std::vector<ObjselItemDt> itemsObjselect;
-#ifdef USE_WIN32_WINDOWS
-	HMENU hMenu;
-#endif
 	// Selection may either be any number of objects or a single non-object prop list
 	C4EditCursorSelection selection;
 #ifdef WITH_QT_EDITOR

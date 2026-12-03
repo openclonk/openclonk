@@ -80,7 +80,7 @@ namespace
 		const char *msg_severity = MsgSeverityToStr(severity);
 
 		LogSilentF("  gl: %s severity %s %s: %s", msg_severity, msg_source, msg_type, message);
-#ifdef USE_WIN32_WINDOWS
+#ifdef _WIN32
 		if (IsDebuggerPresent() && severity == GL_DEBUG_SEVERITY_HIGH_ARB)
 			BREAKPOINT_HERE;
 #endif
@@ -851,24 +851,7 @@ bool CStdGL::InvalidateDeviceObjects()
 
 bool CStdGL::Error(const char *szMsg)
 {
-#ifdef USE_WIN32_WINDOWS
-	DWORD err = GetLastError();
-#endif
 	bool r = C4Draw::Error(szMsg);
-#ifdef USE_WIN32_WINDOWS
-	wchar_t * lpMsgBuf;
-	FormatMessage(
-		FORMAT_MESSAGE_ALLOCATE_BUFFER |
-		FORMAT_MESSAGE_FROM_SYSTEM |
-		FORMAT_MESSAGE_IGNORE_INSERTS,
-		nullptr,
-		err,
-		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-		(LPTSTR) &lpMsgBuf,
-		0, nullptr );
-	LogF("  gl: GetLastError() = %d - %s", err, WStrToString(lpMsgBuf).c_str());
-	LocalFree(lpMsgBuf);
-#endif
 	LogF("  gl: %s", glGetString(GL_VENDOR));
 	LogF("  gl: %s", glGetString(GL_RENDERER));
 	LogF("  gl: %s", glGetString(GL_VERSION));

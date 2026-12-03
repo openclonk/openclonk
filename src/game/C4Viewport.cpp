@@ -1103,19 +1103,6 @@ bool C4ViewportList::CloseViewport(C4Viewport * viewport)
 	// Done
 	return true;
 }
-#ifdef USE_WIN32_WINDOWS
-C4Viewport* C4ViewportList::GetViewport(HWND hwnd)
-{
-	for (C4Viewport *cvp=FirstViewport; cvp; cvp=cvp->Next)
-	{
-		if (cvp->pWindow->hWindow==hwnd)
-		{
-			return cvp;
-		}
-	}
-	return nullptr;
-}
-#endif
 bool C4ViewportList::CreateViewport(int32_t player_nr, bool silent)
 {
 	// Create and init new viewport, add to viewport list

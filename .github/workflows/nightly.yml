@@ -40,7 +40,8 @@ jobs:
     runs-on: windows-latest
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
-      VCPKG_PACKAGES: zlib libpng libjpeg-turbo freetype libepoxy openal-soft libvorbis libogg curl sdl3
+      # qtbase for the editor; vcpkg builds it from source the first time, later runs use the cache
+      VCPKG_PACKAGES: zlib libpng libjpeg-turbo freetype libepoxy openal-soft libvorbis libogg curl sdl3 qtbase
     steps:
       - uses: actions/checkout@v7
       - name: Cache vcpkg packages
@@ -66,6 +67,9 @@ jobs:
           $dist = "dist\OpenClonk"
           New-Item -ItemType Directory -Force $dist | Out-Null
           Copy-Item build\openclonk.exe, build\openclonk-server.exe, build\c4group.exe, build\*.dll, build\*.oc? $dist
+          # Qt plugins (platform, styles) for the editor
+          & "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\Qt6\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --dir $dist build\openclonk.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           # Visual C++ runtime, so that players need not install it
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $crt = & $vswhere -latest -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll"
@@ -91,7 +95,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: brew install ninja libpng jpeg-turbo freetype libepoxy openal-soft libogg libvorbis sdl3 miniupnpc
+        # qtbase for the editor
+        run: brew install ninja libpng jpeg-turbo freetype libepoxy openal-soft libogg libvorbis sdl3 miniupnpc qtbase
       - name: Build
         # Building the app bundles the Homebrew libraries and packs the game
         # data into it (tools/osx_bundle_libs, tools/osx_pack_gamedata.sh).

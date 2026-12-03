@@ -261,9 +261,6 @@ public:
 
 	bool CreateNewScenario(std::string *out_filename, bool *out_host_as_network); // show "new scenario" dialogue; return true if new scenario is created
 
-#ifdef USE_WIN32_WINDOWS
-	bool HandleWin32KeyboardMessage(MSG *msg);
-#endif
 
 	void InitWelcomeScreen();
 	void ShowWelcomeScreen();

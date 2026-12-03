@@ -170,10 +170,6 @@ void C4EditCursor::Execute()
 bool C4EditCursor::Init()
 {
 
-#ifdef USE_WIN32_WINDOWS
-	if (!(hMenu = LoadMenu(Application.GetInstance(),MAKEINTRESOURCE(IDR_CONTEXTMENUS))))
-		return false;
-#endif
 	Console.UpdateModeCtrls(Mode);
 
 	return true;
@@ -569,26 +565,6 @@ bool C4EditCursor::KeyUp(C4KeyCode KeyCode, DWORD dwKeyState)
 	return true;
 }
 
-#ifdef USE_WIN32_WINDOWS
-bool SetMenuItemEnable(HMENU hMenu, WORD id, bool fEnable)
-{
-	return !!EnableMenuItem(hMenu,id,MF_BYCOMMAND | MF_ENABLED | ( fEnable ? 0 : MF_GRAYED));
-}
-
-bool SetMenuItemText(HMENU hMenu, WORD id, const char *szText)
-{
-	MENUITEMINFOW minfo;
-	ZeroMem(&minfo,sizeof(minfo));
-	minfo.cbSize = sizeof(minfo);
-	minfo.fMask = MIIM_ID | MIIM_TYPE | MIIM_DATA;
-	minfo.fType = MFT_STRING;
-	minfo.wID = id;
-	StdBuf td = GetWideCharBuf(szText);
-	minfo.dwTypeData = getMBufPtr<wchar_t>(td);
-	minfo.cch = wcslen(minfo.dwTypeData);
-	return !!SetMenuItemInfoW(hMenu,id,false,&minfo);
-}
-#endif
 
 bool C4EditCursor::RightButtonUp(DWORD dwKeyState)
 {
@@ -979,9 +955,6 @@ void C4EditCursor::Default()
 	Mode = C4CNS_ModeEdit;
 	X=Y=X2=Y2=0;
 	Target=DropTarget=nullptr;
-#ifdef USE_WIN32_WINDOWS
-	hMenu=nullptr;
-#endif
 	Hold=DragFrame=DragLine=DragShape=DragTransform=false;
 	selection.clear();
 	creator_def = nullptr;
@@ -993,9 +966,6 @@ void C4EditCursor::Default()
 
 void C4EditCursor::Clear()
 {
-#ifdef USE_WIN32_WINDOWS
-	if (hMenu) DestroyMenu(hMenu); hMenu=nullptr;
-#endif
 #ifdef WITH_DEBUG_MODE
 	ObjselectDelItems();
 #endif
@@ -1010,9 +980,6 @@ void C4EditCursor::Clear()
 bool C4EditCursor::SetMode(int32_t iMode)
 {
 	// Store focus
-#ifdef USE_WIN32_WINDOWS
-	HWND hFocus=GetFocus();
-#endif
 	// Update console buttons (always)
 	Console.UpdateModeCtrls(iMode);
 	// No change
@@ -1039,9 +1006,6 @@ bool C4EditCursor::SetMode(int32_t iMode)
 		::MouseControl.HideCursor();
 	}
 	// Restore focus
-#ifdef USE_WIN32_WINDOWS
-	SetFocus(hFocus);
-#endif
 	// Done
 	return true;
 }
@@ -1115,28 +1079,10 @@ void C4EditCursor::ApplyToolFill()
 
 void C4EditCursor::AppendMenuItem(int num, const std::string & label)
 {
-#ifdef USE_WIN32_WINDOWS
-	itemsObjselect[num].ItemId = IDM_VPORTDYN_FIRST + num;
-	if (num)
-		AppendMenu(GetSubMenu(hMenu,0), MF_STRING, IDM_VPORTDYN_FIRST + num, GetWideChar(label.c_str()));
-	else
-		AppendMenu(GetSubMenu(hMenu,0), MF_SEPARATOR, IDM_VPORTDYN_FIRST, nullptr);
-#endif
 }
 
 bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 {
-#ifdef USE_WIN32_WINDOWS
-	bool fObjectSelected = !!selection.GetObject();
-	POINT point; GetCursorPos(&point);
-	HMENU hContext = GetSubMenu(hMenu,0);
-	SetMenuItemEnable(hContext, IDM_VIEWPORT_DELETE, fObjectSelected && Console.Editing);
-	SetMenuItemEnable(hContext, IDM_VIEWPORT_DUPLICATE, fObjectSelected && Console.Editing);
-	SetMenuItemEnable(hContext, IDM_VIEWPORT_CONTENTS, fObjectSelected && selection.GetObject()->Contents.ObjectCount() && Console.Editing);
-	SetMenuItemText(hContext,IDM_VIEWPORT_DELETE,LoadResStr("IDS_MNU_DELETE"));
-	SetMenuItemText(hContext,IDM_VIEWPORT_DUPLICATE,LoadResStr("IDS_MNU_DUPLICATE"));
-	SetMenuItemText(hContext,IDM_VIEWPORT_CONTENTS,LoadResStr("IDS_MNU_CONTENTS"));
-#endif
 
 	// Add selection and custom command entries for any objects at the cursor
 	ObjselectDelItems(); // clear previous entries
@@ -1153,14 +1099,7 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 			C4ValueArray *custom_commands = pObj->GetPropertyArray(P_EditCursorCommands);
 			if (custom_commands) entrycount += custom_commands->GetSize();
 		}
-#ifdef USE_WIN32_WINDOWS
-		// If too many entries would be shown, add a "..." in the end
-		const int maxentries = 25; // Maximum displayed objects. if you raise it, also change note with IDM_VPORTDYN_FIRST in resource.h
-		bool has_too_many_entries = (entrycount > maxentries);
-		if (has_too_many_entries) entrycount = maxentries + 1;
-#else
 		const int maxentries = std::numeric_limits<int>::max();
-#endif
 		itemsObjselect.resize(entrycount + 1); // +1 for a separator
 		// Add a separator bar
 		itemsObjselect[0].Object = nullptr;
@@ -1201,45 +1140,9 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 				}
 			}
 		}
-#ifdef USE_WIN32_WINDOWS
-		if (has_too_many_entries)
-		{
-			AppendMenu(hContext, MF_GRAYED, IDM_VPORTDYN_FIRST + maxentries + 1, L"...");
-			itemsObjselect[maxentries + 1].ItemId = IDM_VPORTDYN_FIRST + maxentries + 1;
-			itemsObjselect[maxentries + 1].Object = nullptr;
-			itemsObjselect[maxentries + 1].Command.clear();
-		}
-#endif
 	}
 	atcursor.reset();
 
-#ifdef USE_WIN32_WINDOWS
-	int32_t iItem = TrackPopupMenu(
-	                  hContext,
-	                  TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_LEFTBUTTON | TPM_NONOTIFY,
-	                  point.x,point.y, 0,
-	                  Console.hWindow,
-	                  nullptr);
-	switch (iItem)
-	{
-	case IDM_VIEWPORT_DELETE: Delete(); break;
-	case IDM_VIEWPORT_DUPLICATE: Duplicate(); break;
-	case IDM_VIEWPORT_CONTENTS: GrabContents(); break;
-	case 0: break;
-	default:
-		for(std::vector<ObjselItemDt>::iterator it = itemsObjselect.begin() + 1; it != itemsObjselect.end(); ++it)
-			if(it->ItemId == iItem)
-			{
-				if (!it->Command.empty())
-					DoContextObjCommand(it->Object, it->Command.c_str());
-				else
-					DoContextObjsel(it->Object, (dwKeyState & MK_SHIFT) == 0);
-				break;
-			}
-		break;
-	}
-	ObjselectDelItems();
-#endif
 	return true;
 }
 
@@ -1406,11 +1309,6 @@ void C4EditCursor::ObjselectDelItems() {
 	if(!itemsObjselect.size()) return;
 	std::vector<ObjselItemDt>::iterator it = itemsObjselect.begin();
 	while(it != itemsObjselect.end()) {
-		#if defined(USE_WIN32_WINDOWS)
-		if(!it->ItemId) { ++it; continue; }
-		HMENU hContext = GetSubMenu(hMenu,0);
-		DeleteMenu(hContext, it->ItemId, MF_BYCOMMAND);
-		#endif
 		++it;
 	}
 	itemsObjselect.resize(0);

@@ -40,25 +40,6 @@ C4KeyCode ConvertCocoaKeyCode(C4KeyCode code);
 #endif
 #endif
 
-#ifdef USE_WIN32_WINDOWS
-class CStdMessageProc : public StdSchedulerProc
-{
-public:
-	CStdMessageProc() = default;
-	~CStdMessageProc() override = default;
-
-private:
-	C4AbstractApp *pApp{nullptr};
-
-public:
-	void SetApp(C4AbstractApp *pnApp) { pApp = pnApp; }
-
-	// StdSchedulerProc overrides
-	bool Execute(int iTimeout = -1, pollfd *dummy=nullptr) override;
-	HANDLE GetEvent() override { return STDSCHEDULER_EVENT_MESSAGE; }
-
-};
-#endif
 
 class C4AbstractApp : public StdScheduler
 {
@@ -114,8 +95,6 @@ private:
 	HINSTANCE hInstance{nullptr};
 	DWORD idMainThread; // ID of main thread that initialized the app
 
-	void SetLastErrorFromOS();
-
 public:
 	void SetInstance(HINSTANCE hInst) { hInstance = hInst; }
 	HINSTANCE GetInstance() const { return hInstance; }
@@ -153,15 +132,6 @@ public:
 	std::string GetGameDataPath();
 #endif
 
-#ifdef USE_WIN32_WINDOWS
-private:
-	CStdMessageProc MessageProc;
-public:
-	HMONITOR hMon; // monitor handle of used monitor
-	RECT MonitorRect;     // output window rect
-protected:
-	DEVMODEW dspMode, OldDspMode;// display mode for fullscreen
-#endif
 
 protected:
 	std::string sLastError;

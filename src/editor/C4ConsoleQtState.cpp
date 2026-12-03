@@ -34,7 +34,7 @@
 #include "game/C4Viewport.h"
 #include "config/C4Config.h"
 
-#ifdef USE_WIN32_WINDOWS
+#ifdef _WIN32
 #include <shellapi.h>
 #endif
 
@@ -508,7 +508,7 @@ void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
 	else if (link == "exploreuserpath")
 	{
 		bool success = false;
-#ifdef USE_WIN32_WINDOWS
+#ifdef _WIN32
 		auto path = GetWideChar(::Config.General.UserDataPath);
 		intptr_t iError = (intptr_t) ::ShellExecute(nullptr, L"open", path, nullptr, path, SW_SHOW);
 		if (iError > 32) success = true;

@@ -41,8 +41,7 @@ endif()
 include(CMakeDependentOption)
 option(PROJECT_FOLDERS "Put source files into subfolders in project file" ON)
 option(DEPLOY_QT_LIBRARIES "Deploy Qt libraries to executable path" OFF)
-CMAKE_DEPENDENT_OPTION(USE_WIN32_WINDOWS "Use Microsoft Desktop App User Interface widgets." ON "WIN32" OFF)
-CMAKE_DEPENDENT_OPTION(USE_SDL_MAINLOOP  "Use SDL to create windows etc. Qt editor." ON "NOT USE_WIN32_WINDOWS AND NOT HEADLESS_ONLY" OFF)
+CMAKE_DEPENDENT_OPTION(USE_SDL_MAINLOOP  "Use SDL to create windows etc. Qt editor." ON "NOT HEADLESS_ONLY" OFF)
 option(WITH_AUTOMATIC_UPDATE "Automatic updates are downloaded from the project website." OFF)
 CMAKE_DEPENDENT_OPTION(WITH_APPDIR_INSTALLATION "Install into an AppDir (game data relative to the executable, e.g. for an AppImage)" OFF "UNIX AND NOT APPLE" OFF)
 option(HEADLESS_ONLY "Only build headless parts. Somewhat reduces dependencies. (still needs libpng because that one's small and hard to remove.) Only tested with make/gcc/linux." OFF)
@@ -694,7 +693,6 @@ set(OC_CLONK_SOURCES
 	src/object/C4ObjectVisibility.cpp
 	src/platform/C4App.cpp
 	src/platform/C4App.h
-	src/platform/C4AppWin32Impl.h
 	src/platform/C4FileMonitor.cpp
 	src/platform/C4FileMonitor.h
 	src/platform/C4GamePadCon.cpp
@@ -922,17 +920,6 @@ if(USE_SDL_MAINLOOP)
 	if(WITH_QT_EDITOR)
 		list(APPEND OC_GUI_SOURCES ${QT_EDITOR_SOURCES})
 	endif()
-elseif(USE_WIN32_WINDOWS)
-	if(WITH_QT_EDITOR)
-		list(APPEND OC_GUI_SOURCES ${QT_EDITOR_SOURCES})
-	else()
-		list(APPEND OC_GUI_SOURCES
-			src/editor/C4ConsoleWin32.cpp
-		)
-	endif()
-	list(APPEND OC_GUI_SOURCES
-		src/platform/C4WindowWin32.cpp
-	)
 endif()
 if(WITH_AUTOMATIC_UPDATE)
 	list(APPEND OC_GUI_SOURCES
