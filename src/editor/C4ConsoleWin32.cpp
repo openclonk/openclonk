@@ -1086,7 +1086,7 @@ void C4ConsoleGUI::PropertyDlgUpdate(C4EditCursorSelection &rSelection, bool for
 	HWND hDialog = state->hPropertyDlg;
 	if (!hDialog) return;
 	int iLine = SendDlgItemMessage(hDialog,IDC_EDITOUTPUT,EM_GETFIRSTVISIBLELINE,(WPARAM)0,(LPARAM)0);
-	SetDlgItemTextW(hDialog,IDC_EDITOUTPUT,rSelection.GetDataString().GetWideChar());
+	SetDlgItemTextW(hDialog,IDC_EDITOUTPUT,GetWideChar(rSelection.GetDataString().c_str()));
 	SendDlgItemMessage(hDialog,IDC_EDITOUTPUT,EM_LINESCROLL,(WPARAM)0,(LPARAM)iLine);
 	UpdateWindow(GetDlgItem(hDialog,IDC_EDITOUTPUT));
 

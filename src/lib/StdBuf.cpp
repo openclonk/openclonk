@@ -107,7 +107,7 @@ StdBuf GetWideCharBuf(const char * utf8)
 #endif
 
 #ifdef _WIN32
-std::string WStrToString(wchar_t *ws)
+std::string WStrToString(const wchar_t *ws)
 {
 	int len = WideCharToMultiByte(CP_UTF8, 0, ws, -1, nullptr, 0, nullptr, nullptr);
 	assert(len >= 0);
