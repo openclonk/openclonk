@@ -1680,23 +1680,22 @@ bool C4Network2ResList::CreateNetworkFolder()
 
 bool C4Network2ResList::FindTempResFileName(const char *szFilename, std::string *pTarget)
 {
+	// Only the file name is used: strip the directory before replacing unsafe
+	// characters, which include the Windows directory separator and drive colon.
 	std::string safeFilename;
-	while (*szFilename)
+	for (const char *pos = GetFilename(szFilename); *pos; ++pos)
 	{
-		if ((*szFilename >= 'a' && *szFilename <= 'z') ||
-		    (*szFilename >= 'A' && *szFilename <= 'Z') ||
-		    (*szFilename >= '0' && *szFilename <= '9') ||
-		    (*szFilename == '.') || (*szFilename == '/'))
-			safeFilename += *szFilename;
+		if ((*pos >= 'a' && *pos <= 'z') ||
+		    (*pos >= 'A' && *pos <= 'Z') ||
+		    (*pos >= '0' && *pos <= '9') ||
+		    (*pos == '.'))
+			safeFilename += *pos;
 		else
 			safeFilename += '_';
-
-		++szFilename;
 	}
-	szFilename = safeFilename.c_str();
 
 	// create temporary file
-	*pTarget = Config.AtNetworkPath(GetFilename(szFilename));
+	*pTarget = Config.AtNetworkPath(safeFilename.c_str());
 	// file name is free?
 	if (!ItemExists(pTarget->c_str())) return true;
 	// find another file name: insert _<number> before the extension
