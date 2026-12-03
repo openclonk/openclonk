@@ -477,7 +477,11 @@ struct StdParameterAdapt
 	T && rObj; P && Par;
 	void CompileFunc(StdCompiler *pComp) const
 	{
-		std::forward<T>(rObj).CompileFunc(pComp, std::forward<P>(Par));
+		// std::string has no CompileFunc member; its parameter is the raw compile type
+		if constexpr (std::is_same_v<std::decay_t<T>, std::string>)
+			pComp->String(rObj, StdCompiler::RawCompileType(Par));
+		else
+			std::forward<T>(rObj).CompileFunc(pComp, std::forward<P>(Par));
 	}
 	// Operators for default checking/setting
 	template <class D> inline bool operator == (const D &nValue) const { return rObj == nValue; }
