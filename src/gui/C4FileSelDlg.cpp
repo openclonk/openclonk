@@ -333,7 +333,7 @@ std::string C4FileSelDlg::GetSelection(const char *szFixedSelection, bool fFilen
 				const char *szAppendFilename = pFileItem->GetFilename();
 				if (fFilenameOnly) szAppendFilename = GetFilename(szAppendFilename);
 				// prevent adding entries twice (especially those from the fixed selection list)
-				if (!SIsModule(sResult.c_str(), szAppendFilename))
+				if (!IsModule(sResult, szAppendFilename))
 				{
 					if (!sResult.empty()) sResult += ';';
 					sResult += szAppendFilename;
@@ -417,7 +417,7 @@ bool C4DefinitionSelDlg::IsItemGrayed(const char *szFilename) const
 {
 	// cannot change initial selection
 	if (sFixedSelection.empty()) return false;
-	return SIsModule(sFixedSelection.c_str(), GetFilename(szFilename));
+	return IsModule(sFixedSelection, GetFilename(szFilename));
 }
 
 bool C4DefinitionSelDlg::SelectDefinitions(C4GUI::Screen *pOnScreen, std::string *pSelection)

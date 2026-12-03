@@ -813,18 +813,18 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 	{
 		std::string sCommand(szInput+1), sParam;
 		if (auto param = SplitAtChar(sCommand, ' ')) sParam = std::move(*param);
-		if (SEqualNoCase(sCommand.c_str(), "help"))
+		if (EqualsNoCase(sCommand, "help"))
 		{
 			pChatSheet->DoError(LoadResStr("IDS_ERR_HELPCMD"));
 			fResult = false;
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "quit"))
+		else if (EqualsNoCase(sCommand, "quit"))
 		{
 			// query disconnect from IRC server
 			fIRCSuccess = pIRCClient->Quit(sParam.c_str());
 			fResult = false;
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "part"))
+		else if (EqualsNoCase(sCommand, "part"))
 		{
 			// part channel. Default to current channel if typed within a channel
 			if (sParam.empty() && pChatSheet->GetSheetType() == ChatSheet::CS_Channel)
@@ -834,14 +834,14 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 			}
 			fIRCSuccess = pIRCClient->Part(sParam.c_str());
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "join") || SEqualNoCase(sCommand.c_str(), "j"))
+		else if (EqualsNoCase(sCommand, "join") || EqualsNoCase(sCommand, "j"))
 		{
 			if (sParam.empty()) sParam = Config.IRC.Channel;
 			fIRCSuccess = pIRCClient->Join(sParam.c_str());
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "notice") || SEqualNoCase(sCommand.c_str(), "msg"))
+		else if (EqualsNoCase(sCommand, "notice") || EqualsNoCase(sCommand, "msg"))
 		{
-			bool fMsg = SEqualNoCase(sCommand.c_str(), "msg");
+			bool fMsg = EqualsNoCase(sCommand, "msg");
 			std::optional<std::string> sMsg = SplitAtChar(sParam, ' ');
 			if (!sMsg || sMsg->empty())
 			{
@@ -855,7 +855,7 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 					fIRCSuccess = pIRCClient->Notice(sParam.c_str(), sMsg->c_str());
 			}
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "raw"))
+		else if (EqualsNoCase(sCommand, "raw"))
 		{
 			if (sParam.empty())
 
@@ -863,7 +863,7 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 			else
 				fIRCSuccess = pIRCClient->Send(sParam.c_str());
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "ns") || SEqualNoCase(sCommand.c_str(), "cs") || SEqualNoCase(sCommand.c_str(), "ms"))
+		else if (EqualsNoCase(sCommand, "ns") || EqualsNoCase(sCommand, "cs") || EqualsNoCase(sCommand, "ms"))
 		{
 			if (sParam.empty())
 
@@ -871,13 +871,13 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 			else
 			{
 				const char *szMsgTarget;
-				if (SEqualNoCase(sCommand.c_str(), "ns")) szMsgTarget = "NickServ";
-				else if (SEqualNoCase(sCommand.c_str(), "cs")) szMsgTarget = "ChanServ";
+				if (EqualsNoCase(sCommand, "ns")) szMsgTarget = "NickServ";
+				else if (EqualsNoCase(sCommand, "cs")) szMsgTarget = "ChanServ";
 				else                                             szMsgTarget = "MemoServ";
 				fIRCSuccess = pIRCClient->Message(szMsgTarget, sParam.c_str());
 			}
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "query") || SEqualNoCase(sCommand.c_str(), "q"))
+		else if (EqualsNoCase(sCommand, "query") || EqualsNoCase(sCommand, "q"))
 		{
 			if (sParam.empty())
 
@@ -888,7 +888,7 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 				OpenQuery(sParam.c_str(), true, nullptr);
 			}
 		}
-		else if (SEqualNoCase(sCommand.c_str(), "nick"))
+		else if (EqualsNoCase(sCommand, "nick"))
 		{
 			std::string sNick = sParam;
 			if (C4InVal::ValidateString(sNick, C4InVal::VAL_IRCName))

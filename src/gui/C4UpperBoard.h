@@ -29,7 +29,7 @@ public:
 protected:
 	void Draw(C4Facet &cgo);
 	C4Facet Output;
-	char cTimeString[64];
+	std::string cTimeString;
 	char cTimeString2[64];
 	int TextWidth;
 	int TextYPosition;

@@ -27,7 +27,7 @@ void C4UpperBoard::Execute()
 {
 	if (!Config.Graphics.UpperBoard) return;
 	// Make the time strings
-	snprintf(cTimeString,sizeof(cTimeString),"%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
+	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 	time_t t = time(nullptr); strftime(cTimeString2, sizeof(cTimeString2), "[%H:%M:%S]", localtime(&t));
 	Draw(Output);
 }
@@ -46,15 +46,15 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// Right text sections
 	int32_t iRightOff = 1;
 	// Playing time
-	pDraw->TextOut(cTimeString, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
+	pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
 	// Clock
 	if (Config.Graphics.ShowClock)
 		pDraw->TextOut(cTimeString2, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	// FPS
 	if (Config.General.FPS)
 	{
-		snprintf(cTimeString, sizeof(cTimeString), "%d FPS", Game.FPS);
-		pDraw->TextOut(cTimeString, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
+		cTimeString = FormatString("%d FPS", Game.FPS);
+		pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	}
 	// Scenario title
 	pDraw->TextOut(Game.ScenarioTitle.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetLineHeight() / 2, 0xFFFFFFFF);
@@ -68,7 +68,7 @@ void C4UpperBoard::Init(C4Facet &cgo)
 	// in newgfx, the upperboard may be larger and overlap the scene
 	Output.Hgt = std::max(Output.Hgt, ::GraphicsResource.fctUpperBoard.Hgt);
 	// Generate textposition
-	snprintf(cTimeString,sizeof(cTimeString),"%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
-	TextWidth = ::GraphicsResource.FontRegular.GetTextWidth(cTimeString);
+	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
+	TextWidth = ::GraphicsResource.FontRegular.GetTextWidth(cTimeString.c_str());
 	TextYPosition = cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetLineHeight() / 2;
 }
