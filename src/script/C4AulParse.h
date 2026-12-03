@@ -97,7 +97,7 @@ private:
 	void Warn(C4AulWarningId warning, ...);
 	bool IsWarningEnabled(const char *pos, C4AulWarningId warning) const;
 	void Error(const char *pMsg, ...) GNUC_FORMAT_ATTRIBUTE_O;
-	void AppendPosition(StdStrBuf & Buf);
+	void AppendPosition(std::string & Buf);
 
 	friend class C4AulParseError;
 	std::stack<const char *> parse_pos_stack;

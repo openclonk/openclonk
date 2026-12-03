@@ -47,8 +47,8 @@ struct C4AulScriptContext
 	C4AulBCC *CPos;
 	C4TimeMilliseconds tTime; // initialized only by profiler if active
 
-	void dump(StdStrBuf Dump = StdStrBuf(""));
-	StdStrBuf ReturnDump(StdStrBuf Dump = StdStrBuf(""));
+	void dump(std::string Dump = "");
+	std::string ReturnDump(std::string Dump = "");
 };
 
 class C4AulExec

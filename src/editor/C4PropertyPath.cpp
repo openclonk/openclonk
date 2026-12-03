@@ -125,7 +125,7 @@ void C4PropertyPath::SetProperty(const char *set_string) const
 
 void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *ignore_reference_parent) const
 {
-	SetProperty(to_val.GetDataString(9999999, ignore_reference_parent).getData());
+	SetProperty(to_val.GetDataString(9999999, ignore_reference_parent).c_str());
 }
 
 C4Value C4PropertyPath::ResolveValue() const

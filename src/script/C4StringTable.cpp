@@ -39,11 +39,11 @@ bool C4Set<C4String *>::Equals<const char *>(C4String * const & a, const char * 
 
 // *** C4String
 
-C4String::C4String(StdStrBuf strString)
+C4String::C4String(std::string strString)
 {
 	// take string
-	Data.Take(std::move(strString));
-	Hash = Strings.Set.Hash(Data.getData());
+	Data = std::move(strString);
+	Hash = Strings.Set.Hash(Data.c_str());
 	// reg
 	Strings.Set.Add(this);
 }
@@ -67,10 +67,10 @@ C4String::~C4String()
 void C4String::operator=(const char * s)
 {
 	assert(!RefCnt);
-	assert(!Data);
-	// ref string
-	Data.Ref(s);
-	Hash = Strings.Set.Hash(Data.getData());
+	assert(Data.empty());
+	// copy string
+	Data = s;
+	Hash = Strings.Set.Hash(Data.c_str());
 	// reg
 	Strings.Set.Add(this);
 }
@@ -364,13 +364,22 @@ C4StringTable::~C4StringTable()
 	assert(Set.GetSize() == P_LAST);
 }
 
-C4String *C4StringTable::RegString(StdStrBuf String)
+C4String *C4StringTable::RegString(std::string String)
 {
-	C4String * s = FindString(String.getData());
+	C4String * s = FindString(String.c_str());
 	if (s)
 		return s;
 	else
-		return new C4String(String);
+		return new C4String(std::move(String));
+}
+
+C4String *C4StringTable::RegString(const char * s)
+{
+	C4String * found = FindString(s);
+	if (found)
+		return found;
+	else
+		return new C4String(std::string(s));
 }
 
 C4String *C4StringTable::FindString(const char *strString) const

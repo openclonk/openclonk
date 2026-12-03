@@ -94,7 +94,7 @@ namespace C4GameLobby
 				if (C4Language::LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, Config.General.LanguageEx))
 					pDescBox->AddTextLine(DefDesc.GetData(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
 				else
-					pDescBox->AddTextLine(Game.ScenarioTitle.getData(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
+					pDescBox->AddTextLine(Game.ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
 			}
 			// okay, done loading. No more updates.
 			fDescFinished = true;
@@ -127,10 +127,10 @@ namespace C4GameLobby
 // ----------- MainDlg -----------------------------------------------------------------------------
 
 	MainDlg::MainDlg(bool fHost)
-			: C4GUI::FullscreenDialog(!Game.ScenarioTitle ?
+			: C4GUI::FullscreenDialog(Game.ScenarioTitle.empty() ?
 			                          (const char *) LoadResStr("IDS_DLG_LOBBY"):
-			                          FormatString("%s - %s", Game.ScenarioTitle.getData(), LoadResStr("IDS_DLG_LOBBY")).c_str(),
-			                          Game.ScenarioTitle.getData()),
+			                          FormatString("%s - %s", Game.ScenarioTitle.c_str(), LoadResStr("IDS_DLG_LOBBY")).c_str(),
+			                          Game.ScenarioTitle.c_str()),
 			pPlayerList(nullptr), pResList(nullptr), pChatBox(nullptr), pRightTabLbl(nullptr), pRightTab(nullptr),
 			pEdt(nullptr), btnRun(nullptr), btnPlayers(nullptr), btnResources(nullptr), btnTeams(nullptr), btnChat(nullptr)
 	{

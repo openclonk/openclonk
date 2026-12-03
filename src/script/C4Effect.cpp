@@ -461,7 +461,7 @@ int C4Effect::CallTimer(int time)
 		// TODO: The error message is printed after the stack trace. No way around that currently.
 		::ScriptEngine.GetErrorHandler()->OnError(e.what());
 		// => Removing effect { ... }
-		DebugLogF(" Removing %s", C4Value(this).GetDataString(3).getData());
+		DebugLogF(" Removing %s", C4Value(this).GetDataString(3).c_str());
 	}
 	return C4Fx_Execute_Kill;
 }
@@ -575,11 +575,11 @@ void C4Effect::CompileFunc(StdCompiler *pComp, C4PropList * Owner, C4ValueNumber
 	}
 	else
 	{
-		StdStrBuf s;
+		std::string s;
 		pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
 		// An Object trumps a definition as command target
 		if (!nptr)
-			if (!::ScriptEngine.GetGlobalConstant(s.getData(), &CommandTarget))
+			if (!::ScriptEngine.GetGlobalConstant(s.c_str(), &CommandTarget))
 				CommandTarget.Set0();
 	}
 	pComp->Separator();

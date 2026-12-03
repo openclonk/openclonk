@@ -314,8 +314,8 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		C4Command *pCom;
 		int32_t ccx=GetX(),ccy=GetY();
 		float offX1, offY1, offX2, offY2, newzoom;
-		StdStrBuf szCommand;
-		StdStrBuf Cmds;
+		std::string szCommand;
+		std::string Cmds;
 		int32_t iMoveTos=0;
 		for (pCom=Command; pCom; pCom=pCom->Next)
 		{
@@ -335,22 +335,22 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 
 				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
 				// Message
-				iMoveTos++; szCommand.Clear();
+				iMoveTos++; szCommand.clear();
 				break;
 			case C4CMD_Put:
-				szCommand.Format("%s %s to %s",CommandName(pCom->Command),pCom->Target2 ? pCom->Target2->GetName() : pCom->Data ? pCom->Data.GetDataString().getData() : "Content",pCom->Target ? pCom->Target->GetName() : "");
+				szCommand = FormatString("%s %s to %s",CommandName(pCom->Command),pCom->Target2 ? pCom->Target2->GetName() : pCom->Data ? pCom->Data.GetDataString().c_str() : "Content",pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			case C4CMD_Buy: case C4CMD_Sell:
-				szCommand.Format("%s %s at %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData(),pCom->Target ? pCom->Target->GetName() : "closest base");
+				szCommand = FormatString("%s %s at %s",CommandName(pCom->Command),pCom->Data.GetDataString().c_str(),pCom->Target ? pCom->Target->GetName() : "closest base");
 				break;
 			case C4CMD_Acquire:
-				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Data.GetDataString().getData());
+				szCommand = FormatString("%s %s",CommandName(pCom->Command),pCom->Data.GetDataString().c_str());
 				break;
 			case C4CMD_Call:
-				szCommand.Format("%s %s in %s",CommandName(pCom->Command),pCom->Text->GetCStr(),pCom->Target ? pCom->Target->GetName() : "(null)");
+				szCommand = FormatString("%s %s in %s",CommandName(pCom->Command),pCom->Text->GetCStr(),pCom->Target ? pCom->Target->GetName() : "(null)");
 				break;
 			case C4CMD_None:
-				szCommand.Clear();
+				szCommand.clear();
 				break;
 			case C4CMD_Transfer:
 				// Path
@@ -364,29 +364,29 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 
 				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
 				// Message
-				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
+				szCommand = FormatString("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			default:
-				szCommand.Format("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
+				szCommand = FormatString("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
 				break;
 			}
 			// Compose command stack message
-			if (szCommand.getLength())
+			if (!szCommand.empty())
 			{
 				// End MoveTo stack first
-				if (iMoveTos) { Cmds.AppendChar('|'); Cmds.AppendFormat("%dx MoveTo",iMoveTos); iMoveTos=0; }
+				if (iMoveTos) { Cmds += '|'; Cmds += FormatString("%dx MoveTo",iMoveTos); iMoveTos=0; }
 				// Current message
-				Cmds.AppendChar('|');
-				if (pCom->Finished) Cmds.Append("<i>");
-				Cmds.Append(szCommand);
-				if (pCom->Finished) Cmds.Append("</i>");
+				Cmds += '|';
+				if (pCom->Finished) Cmds += "<i>";
+				Cmds += szCommand;
+				if (pCom->Finished) Cmds += "</i>";
 			}
 		}
 		// Open MoveTo stack
-		if (iMoveTos) { Cmds.AppendChar('|'); Cmds.AppendFormat("%dx MoveTo",iMoveTos); iMoveTos=0; }
+		if (iMoveTos) { Cmds += '|'; Cmds += FormatString("%dx MoveTo",iMoveTos); iMoveTos=0; }
 		// Draw message
-		int32_t cmwdt,cmhgt;  ::GraphicsResource.FontRegular.GetTextExtent(Cmds.getData(),cmwdt,cmhgt,true);
-		pDraw->TextOut(Cmds.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,offX,offY+Shape.GetY()-10-cmhgt,C4Draw::DEFAULT_MESSAGE_COLOR,ACenter);
+		int32_t cmwdt,cmhgt;  ::GraphicsResource.FontRegular.GetTextExtent(Cmds.c_str(),cmwdt,cmhgt,true);
+		pDraw->TextOut(Cmds.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,offX,offY+Shape.GetY()-10-cmhgt,C4Draw::DEFAULT_MESSAGE_COLOR,ACenter);
 	}
 	// Debug Display ///////////////////////////////////////////////////////////////////////////////
 
@@ -488,10 +488,9 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		{
 			if (pActionDef)
 			{
-				StdStrBuf str;
-				str.Format("%s (%d)",pActionDef->GetName(),Action.Phase);
-				int32_t cmwdt,cmhgt; ::GraphicsResource.FontRegular.GetTextExtent(str.getData(),cmwdt,cmhgt,true);
-				pDraw->TextOut(str.getData(), ::GraphicsResource.FontRegular,
+				std::string str = FormatString("%s (%d)",pActionDef->GetName(),Action.Phase);
+				int32_t cmwdt,cmhgt; ::GraphicsResource.FontRegular.GetTextExtent(str.c_str(),cmwdt,cmhgt,true);
+				pDraw->TextOut(str.c_str(), ::GraphicsResource.FontRegular,
 				                           1.0, cgo.Surface, offX, offY + Shape.GetY() - cmhgt,
 				                           InLiquid ? 0xfa0000FF : C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 			}

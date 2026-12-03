@@ -128,7 +128,7 @@ bool C4Value::WarnAboutConversion(C4V_Type Type, C4V_Type vtToType)
 }
 
 // Humanreadable debug output
-StdStrBuf C4Value::GetDataString(int depth, const C4PropListStatic *ignore_reference_parent) const
+std::string C4Value::GetDataString(int depth, const C4PropListStatic *ignore_reference_parent) const
 {
 	// ouput by type info
 	switch (GetType())
@@ -136,11 +136,11 @@ StdStrBuf C4Value::GetDataString(int depth, const C4PropListStatic *ignore_refer
 	case C4V_Int:
 		return FormatString("%ld", static_cast<long>(Data.Int));
 	case C4V_Bool:
-		return StdStrBuf(Data ? "true" : "false");
+		return Data ? "true" : "false";
 	case C4V_PropList:
 	{
 		if (Data.PropList == ScriptEngine.GetPropList())
-			return StdStrBuf("Global");
+			return "Global";
 		C4Object * Obj = Data.PropList->GetObject();
 		if (Obj == Data.PropList)
 			return FormatString("Object(%d)", Obj->Number);
@@ -149,36 +149,36 @@ StdStrBuf C4Value::GetDataString(int depth, const C4PropListStatic *ignore_refer
 			if (!ignore_reference_parent || Def->GetParent() != ignore_reference_parent)
 				return Def->GetDataString();
 		C4Effect * fx = Data.PropList->GetEffect();
-		StdStrBuf DataString;
+		std::string DataString;
 		DataString = (fx ? "effect {" : "{");
 		Data.PropList->AppendDataString(&DataString, ", ", depth, Def && ignore_reference_parent);
-		DataString.AppendChar('}');
+		DataString += '}';
 		return DataString;
 	}
 	case C4V_String:
-		return (Data.Str && Data.Str->GetCStr()) ? StdStrBuf(FormatString(R"("%s")", Data.Str->GetCStr())) : StdStrBuf("(nullstring)");
+		return Data.Str ? FormatString(R"("%s")", Data.Str->GetCStr()) : std::string("(nullstring)");
 	case C4V_Array:
 	{
 		if (depth <= 0 && Data.Array->GetSize())
 		{
-			return StdStrBuf("[...]");
+			return "[...]";
 		}
-		StdStrBuf DataString;
+		std::string DataString;
 		DataString = "[";
 		for (int32_t i = 0; i < Data.Array->GetSize(); i++)
 		{
-			if (i) DataString.Append(", ");
-			DataString.Append(std::move(Data.Array->GetItem(i).GetDataString(depth - 1)));
+			if (i) DataString += ", ";
+			DataString += Data.Array->GetItem(i).GetDataString(depth - 1);
 		}
-		DataString.AppendChar(']');
+		DataString += ']';
 		return DataString;
 	}
 	case C4V_Function:
 		return Data.Fn->GetFullName();
 	case C4V_Nil:
-		return StdStrBuf("nil");
+		return "nil";
 	default:
-		return StdStrBuf("-unknown type- ");
+		return "-unknown type- ";
 	}
 }
 
@@ -186,7 +186,7 @@ StdStrBuf C4Value::GetDataString(int depth, const C4PropListStatic *ignore_refer
 // Only plain data values can be serialized. Throws a C4JSONSerializationError
 // when encountering values that cannot be represented in JSON or when the
 // maximum depth is reached.
-StdStrBuf C4Value::ToJSON(int depth, const C4PropListStatic *ignore_reference_parent) const
+std::string C4Value::ToJSON(int depth, const C4PropListStatic *ignore_reference_parent) const
 {
 	// ouput by type info
 	switch (GetType())
@@ -194,7 +194,7 @@ StdStrBuf C4Value::ToJSON(int depth, const C4PropListStatic *ignore_reference_pa
 	case C4V_Int:
 		return FormatString("%ld", static_cast<long>(Data.Int));
 	case C4V_Bool:
-		return StdStrBuf(Data ? "true" : "false");
+		return Data ? "true" : "false";
 	case C4V_PropList:
 	{
 		const C4PropListStatic * Def = Data.PropList->IsStatic();
@@ -204,16 +204,15 @@ StdStrBuf C4Value::ToJSON(int depth, const C4PropListStatic *ignore_reference_pa
 		return Data.PropList->ToJSON(depth, Def && ignore_reference_parent);
 	}
 	case C4V_String:
-		if (Data.Str && Data.Str->GetCStr())
+		if (Data.Str)
 		{
-			StdStrBuf str = Data.Str->GetData();
-			str.EscapeString();
-			str.Replace("\n", R"(\n)");
-			return FormatString(R"("%s")", str.getData());
+			std::string str = EscapeString(Data.Str->GetData());
+			ReplaceAll(str, "\n", R"(\n)");
+			return FormatString(R"("%s")", str.c_str());
 		}
 		else
 		{
-			return StdStrBuf("null");
+			return "null";
 		}
 	case C4V_Array:
 	{
@@ -221,20 +220,20 @@ StdStrBuf C4Value::ToJSON(int depth, const C4PropListStatic *ignore_reference_pa
 		{
 			throw C4JSONSerializationError("maximum depth reached");
 		}
-		StdStrBuf DataString;
+		std::string DataString;
 		DataString = "[";
 		for (int32_t i = 0; i < Data.Array->GetSize(); i++)
 		{
-			if (i) DataString.Append(",");
-			DataString.Append(std::move(Data.Array->GetItem(i).ToJSON(depth - 1)));
+			if (i) DataString += ",";
+			DataString += Data.Array->GetItem(i).ToJSON(depth - 1);
 		}
-		DataString.AppendChar(']');
+		DataString += ']';
 		return DataString;
 	}
 	case C4V_Function:
 		throw C4JSONSerializationError("cannot serialize function");
 	case C4V_Nil:
-		return StdStrBuf("null");
+		return "null";
 	default:
 		throw C4JSONSerializationError("unknown type");
 	}
@@ -386,26 +385,26 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			if (getFunction())
 			{
 				pComp->Separator(StdCompiler::SEP_PART);
-				StdStrBuf s; s.Ref(Data.Fn->GetName());
+				std::string s = Data.Fn->GetName();
 				pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
 			}
 		}
 		else
 		{
-			StdStrBuf s;
+			std::string s;
 			C4Value temp;
 			pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
-			if (!::ScriptEngine.GetGlobalConstant(s.getData(), &temp))
-				pComp->excCorrupt("Cannot find global constant %s", s.getData());
+			if (!::ScriptEngine.GetGlobalConstant(s.c_str(), &temp))
+				pComp->excCorrupt("Cannot find global constant %s", s.c_str());
 			while(pComp->Separator(StdCompiler::SEP_PART))
 			{
 				C4PropList * p = temp.getPropList();
 				if (!p)
-					pComp->excCorrupt("static proplist %s is not a proplist anymore", s.getData());
+					pComp->excCorrupt("static proplist %s is not a proplist anymore", s.c_str());
 				pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
-				C4String * c4s = ::Strings.FindString(s.getData());
+				C4String * c4s = ::Strings.FindString(s.c_str());
 				if (!c4s || !p->GetPropertyByS(c4s, &temp))
-					pComp->excCorrupt("Cannot find property %s in %s", s.getData(), GetDataString().getData());
+					pComp->excCorrupt("Cannot find property %s in %s", s.c_str(), GetDataString().c_str());
 			}
 			Set(temp);
 		}
@@ -414,12 +413,12 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 	case 's':
 	{
-		StdStrBuf s;
+		std::string s;
 		if (!deserializing)
 			s = Data.Str->GetData();
 		pComp->Value(s);
 		if (deserializing)
-			SetString(::Strings.RegString(s));
+			SetString(::Strings.RegString(std::move(s)));
 		break;
 	}
 
@@ -605,8 +604,8 @@ bool C4Value::operator == (const C4Value& Value2) const
 		Seen *first = top->first();
 		// GetDataString is fine for circular values
 		LogF("Caught infinite recursion comparing %s and %s",
-			first->left->GetDataString().getData(),
-			first->right->GetDataString().getData());
+			first->left->GetDataString().c_str(),
+			first->right->GetDataString().c_str());
 		return false;
 	}
 	top = &here;

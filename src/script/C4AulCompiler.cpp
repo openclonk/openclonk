@@ -57,9 +57,9 @@ static ScriptLinkType GetScriptLinkType(const C4ScriptHost *source_host, const C
 static std::string FormatCodePosition(const C4ScriptHost *source_host, const char *pos, const C4ScriptHost *target_host = nullptr, const C4AulScriptFunc *func = nullptr)
 {
 	std::string s;
-	if (func && func->GetFullName())
+	if (func)
 	{
-		s += strprintf(" (in %s", func->GetFullName().getData());
+		s += strprintf(" (in %s", func->GetFullName().c_str());
 		if (source_host && pos)
 			s += ", ";
 		else
@@ -67,7 +67,7 @@ static std::string FormatCodePosition(const C4ScriptHost *source_host, const cha
 	}
 	if (source_host && pos)
 	{
-		if (!func || !func->GetFullName())
+		if (!func)
 			s += " (";
 
 		int line = SGetLine(source_host->GetScript(), pos);
@@ -78,9 +78,9 @@ static std::string FormatCodePosition(const C4ScriptHost *source_host, const cha
 	if (target_host && source_host != target_host)
 	{
 		if (GetScriptLinkType(source_host, target_host) == ScriptLinkType::Include)
-			s += strprintf(" (included by %s)", target_host->ScriptName.getData());
+			s += strprintf(" (included by %s)", target_host->ScriptName.c_str());
 		else
-			s += strprintf(" (appended to %s)", target_host->ScriptName.getData());
+			s += strprintf(" (appended to %s)", target_host->ScriptName.c_str());
 	}
 	return s;
 }

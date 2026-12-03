@@ -475,15 +475,15 @@ void C4IDList::Draw(C4Facet &cgo, int32_t iSelection,
 	int32_t idcount;
 	C4ID c_id;
 	C4Facet cgo2;
-	StdStrBuf buf;
+	std::string buf;
 	for (int32_t cnt = 0; (cnt<sections) && (c_id = GetID(rDefs, dwCategory, firstid + cnt, &idcount)); cnt++)
 	{
 		cgo2 = cgo.TruncateSection(iAlign);
 		rDefs.Draw(c_id, cgo2, (firstid + cnt == iSelection), 0);
-		buf.Format("%dx", idcount);
+		buf = FormatString("%dx", idcount);
 		if (fCounts)
 		{
-			pDraw->TextOut(buf.getData(), ::GraphicsResource.FontRegular, 1.0, cgo2.Surface, cgo2.X + cgo2.Wdt - 1, cgo2.Y + cgo2.Hgt - 1 - ::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+			pDraw->TextOut(buf.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo2.Surface, cgo2.X + cgo2.Wdt - 1, cgo2.Y + cgo2.Hgt - 1 - ::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		}
 	}
 }

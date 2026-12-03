@@ -133,7 +133,7 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 	// Variables
 	C4FacetSurface fctSymbol;
 	C4Object *pObj;
-	StdStrBuf szCaption,szCommand,szCommand2;
+	std::string szCaption,szCommand,szCommand2;
 	int32_t iCount;
 	C4Def *pDef;
 	C4IDList ListItems;
@@ -165,15 +165,15 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 					if (pObj2) if (pObj2->CanConcatPictureWith(pObj)) pObj = pObj2;
 				}
 				// Caption
-				szCaption.Format(LoadResStr("IDS_MENU_ACTIVATE"),(const char *) pObj->GetName());
+				szCaption = FormatString(LoadResStr("IDS_MENU_ACTIVATE"),(const char *) pObj->GetName());
 				// Picture
 				fctSymbol.Set(fctSymbol.Surface, 0,0,C4SymbolSize,C4SymbolSize);
 				pObj->Picture2Facet(fctSymbol);
 				// Commands
-				szCommand.Format(R"(SetCommand("Activate",Object(%d))&&ExecuteCommand())",pObj->Number);
-				szCommand2.Format(R"(SetCommand("Activate",nil,%d,0,Object(%d),%s)&&ExecuteCommand())",pTarget->Contents.ObjectCount(pDef->id),pTarget->Number,pDef->id.ToString());
+				szCommand = FormatString(R"(SetCommand("Activate",Object(%d))&&ExecuteCommand())",pObj->Number);
+				szCommand2 = FormatString(R"(SetCommand("Activate",nil,%d,0,Object(%d),%s)&&ExecuteCommand())",pTarget->Contents.ObjectCount(pDef->id),pTarget->Number,pDef->id.ToString());
 				// Add menu item
-				Add(szCaption.getData(),fctSymbol,szCommand.getData(),iCount,pObj,"",pDef->id,szCommand2.getData(),true,pObj->GetValue(pTarget, NO_OWNER));
+				Add(szCaption.c_str(),fctSymbol,szCommand.c_str(),iCount,pObj,"",pDef->id,szCommand2.c_str(),true,pObj->GetValue(pTarget, NO_OWNER));
 				// facet taken over (arrg!)
 				fctSymbol.Default();
 			}
@@ -210,18 +210,18 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 				}
 				if (!(pTarget->OCF & OCF_Entrance)) fGet = true; // target object has no entrance: cannot activate - force get
 				// Caption
-				szCaption.Format(LoadResStr(fGet ? "IDS_MENU_GET" : "IDS_MENU_ACTIVATE"), (const char *)pObj->GetName());
+				szCaption = FormatString(LoadResStr(fGet ? "IDS_MENU_GET" : "IDS_MENU_ACTIVATE"), (const char *)pObj->GetName());
 				// Picture
 				fctSymbol.Set(fctSymbol.Surface, 0, 0, C4SymbolSize, C4SymbolSize);
 				pObj->Picture2Facet(fctSymbol);
 				// Primary command: get/activate single object
-				szCommand.Format(R"(SetCommand("%s", Object(%d)) && ExecuteCommand())", fGet ? "Get" : "Activate", pObj->Number);
+				szCommand = FormatString(R"(SetCommand("%s", Object(%d)) && ExecuteCommand())", fGet ? "Get" : "Activate", pObj->Number);
 				// Secondary command: get/activate all objects of the chosen type
-				szCommand2.Copy(""); int32_t iAllCount;
+				szCommand2.clear(); int32_t iAllCount;
 				if ((iAllCount = pTarget->Contents.ObjectCount(pDef->id)) > 1)
-					szCommand2.Format(R"(SetCommand("%s", nil, %d,0, Object(%d), %s) && ExecuteCommand())", fGet ? "Get" : "Activate", iAllCount, pTarget->Number, pDef->id.ToString());
+					szCommand2 = FormatString(R"(SetCommand("%s", nil, %d,0, Object(%d), %s) && ExecuteCommand())", fGet ? "Get" : "Activate", iAllCount, pTarget->Number, pDef->id.ToString());
 				// Add menu item (with object)
-				Add(szCaption.getData(), fctSymbol, szCommand.getData(), iCount, pObj, "", pDef->id, szCommand2.getData());
+				Add(szCaption.c_str(), fctSymbol, szCommand.c_str(), iCount, pObj, "", pDef->id, szCommand2.c_str());
 				fctSymbol.Default();
 			}
 		}

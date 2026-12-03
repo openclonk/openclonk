@@ -22,7 +22,7 @@
 
 inline std::ostream &operator<<(std::ostream &os, const C4Value &val)
 {
-	return os << val.GetDataString().getData();
+	return os << val.GetDataString();
 }
 
 class AulTest : public ::testing::Test

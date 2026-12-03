@@ -93,8 +93,8 @@ public:
 	{ Data.Str = pStr; AddDataRef(); }
 	explicit C4Value(const char * s): Type(s ? C4V_String : C4V_Nil)
 	{ Data.Str = s ? ::Strings.RegString(s) : nullptr; AddDataRef(); }
-	explicit C4Value(const StdStrBuf & s): Type(s.isNull() ? C4V_Nil : C4V_String)
-	{ Data.Str = s.isNull() ? nullptr: ::Strings.RegString(s); AddDataRef(); }
+	explicit C4Value(std::string s): Type(C4V_String)
+	{ Data.Str = ::Strings.RegString(std::move(s)); AddDataRef(); }
 	explicit C4Value(C4ValueArray *pArray): Type(pArray ? C4V_Array : C4V_Nil)
 	{ Data.Array = pArray; AddDataRef(); }
 	explicit C4Value(C4AulFunc * pFn): Type(pFn ? C4V_Function : C4V_Nil)
@@ -165,8 +165,8 @@ public:
 
 	void Denumerate(C4ValueNumbers *);
 
-	StdStrBuf GetDataString(int depth = 10, const class C4PropListStatic *ignore_reference_parent = nullptr) const;
-	StdStrBuf ToJSON(int depth = 10, const class C4PropListStatic *ignore_reference_parent = nullptr) const;
+	std::string GetDataString(int depth = 10, const class C4PropListStatic *ignore_reference_parent = nullptr) const;
+	std::string ToJSON(int depth = 10, const class C4PropListStatic *ignore_reference_parent = nullptr) const;
 
 	ALWAYS_INLINE bool CheckParConversion(C4V_Type vtToType) const // convert to dest type
 	{
@@ -241,7 +241,7 @@ inline C4Value C4VBool(bool b) { return C4Value(b); }
 C4Value C4VObj(C4Object *pObj);
 inline C4Value C4VPropList(C4PropList * p) { return C4Value(p); }
 inline C4Value C4VString(C4String *pStr) { return C4Value(pStr); }
-inline C4Value C4VString(StdStrBuf strString) { return C4Value(strString); }
+inline C4Value C4VString(std::string strString) { return C4Value(std::move(strString)); }
 inline C4Value C4VString(const char *strString) { return C4Value(strString); }
 inline C4Value C4VArray(C4ValueArray *pArray) { return C4Value(pArray); }
 inline C4Value C4VFunction(C4AulFunc * pFn) { return C4Value(pFn); }

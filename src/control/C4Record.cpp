@@ -386,7 +386,7 @@ bool C4Playback::Open(C4Group &rGrp)
 	// open group? Then do some sequential reading for large files
 	// Can't do this when a dump is forced, because the dump needs all data
 	// Also can't do this when stripping is desired
-	fLoadSequential = !rGrp.IsPacked() && !Game.RecordDumpFile.getLength() && !fStrip;
+	fLoadSequential = !rGrp.IsPacked() && Game.RecordDumpFile.empty() && !fStrip;
 
 	// get text record file
 	StdStrBuf TextBuf;
@@ -426,7 +426,7 @@ bool C4Playback::Open(C4Group &rGrp)
 				/*        size_t iSize;
 				        if (rGrp.AccessEntry(C4CFN_CtrlRec, &iSize))
 				          {
-				          CStdFile fOut; fOut.Create(Game.RecordDumpFile.getData());
+				          CStdFile fOut; fOut.Create(Game.RecordDumpFile.c_str());
 				          fLoadSequential = true;
 				          const size_t iChunkSize = 1024*1024*16; // 16M
 				          while (iSize)
@@ -462,12 +462,12 @@ bool C4Playback::Open(C4Group &rGrp)
 	}
 	// rewrite record
 	if (fStrip) Strip();
-	if (Game.RecordDumpFile.getLength())
+	if (!Game.RecordDumpFile.empty())
 	{
-		if (SEqualNoCase(GetExtension(Game.RecordDumpFile.getData()), "txt"))
-			ReWriteText().SaveToFile(Game.RecordDumpFile.getData());
+		if (SEqualNoCase(GetExtension(Game.RecordDumpFile.c_str()), "txt"))
+			ReWriteText().SaveToFile(Game.RecordDumpFile.c_str());
 		else
-			ReWriteBinary().SaveToFile(Game.RecordDumpFile.getData());
+			ReWriteBinary().SaveToFile(Game.RecordDumpFile.c_str());
 	}
 	// reset status
 	currChunk = chunks.begin();

@@ -412,7 +412,7 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 		std::string strDuration = FormatString("%02d:%02d:%02d", pRef->getTime()/3600, (pRef->getTime() % 3600) / 60, pRef->getTime() % 60);
 		sInfoText[1] += " - "; sInfoText[1] += strDuration;
 	}
-	sInfoText[2] = FormatString(LoadResStr("IDS_DESC_VERSION"), pRef->getGameVersion().GetString().getData());
+	sInfoText[2] = FormatString(LoadResStr("IDS_DESC_VERSION"), pRef->getGameVersion().GetString().c_str());
 	sInfoText[3] = FormatString("%s: %s", LoadResStr("IDS_CTL_COMMENT"), pRef->getComment());
 	std::string sAddress;
 	for (int i=0; i<pRef->getAddrCnt(); ++i)
@@ -1092,8 +1092,8 @@ bool C4StartupNetDlg::DoOK()
 		{
 			::pGUI->ShowMessageModal(
 			  FormatString(LoadResStr("IDS_NET_NOJOIN_BADVER"),
-			               pRef->getGameVersion().GetString().getData(),
-			               verThis.GetString().getData()).c_str(),
+			               pRef->getGameVersion().GetString().c_str(),
+			               verThis.GetString().c_str()).c_str(),
 			  strNoJoin.c_str(),
 			  C4GUI::MessageDialog::btnOK,
 			  C4GUI::Ico_Error);

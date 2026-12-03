@@ -395,7 +395,7 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 	if (!pComp->Separator(StdCompiler::SEP_PART2) || !pComp->Separator(StdCompiler::SEP_PART2))
 		pComp->excCorrupt(R"(DefGraphics: expected "::")");
 	// compile name
-	StdStrBuf Name; if (!deserializing) Name = pDefGraphics->GetName();
+	std::string Name; if (!deserializing && pDefGraphics->GetName()) Name = pDefGraphics->GetName();
 	pComp->Value(mkDefaultAdapt(mkParAdapt(Name, StdCompiler::RCT_Idtf), ""));
 	// reading: search def-graphics
 	if (deserializing)
@@ -403,8 +403,8 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 		// search definition, throw expection if not found
 		C4Def *pDef = ::Definitions.ID2Def(id);
 		// search def-graphics
-		if (!pDef || !( pDefGraphics = pDef->Graphics.Get(Name.getData()) ))
-			pComp->excCorrupt(R"(DefGraphics: could not find graphics "%s" in %s(%s)!)", Name.getData(), id.ToString(), pDef ? pDef->GetName() : "def not found");
+		if (!pDef || !( pDefGraphics = pDef->Graphics.Get(Name.c_str()) ))
+			pComp->excCorrupt(R"(DefGraphics: could not find graphics "%s" in %s(%s)!)", Name.c_str(), id.ToString(), pDef ? pDef->GetName() : "def not found");
 	}
 }
 
@@ -627,11 +627,10 @@ void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 	C4Def* pDef = pGfx->pDef;
 	for(StdMeshMatManager::Iterator iter = ::MeshMaterialManager.Begin(); iter != MeshMaterialManager.End(); )
 	{
-		StdStrBuf Filename;
-		Filename.Copy(pDef->Filename);
-		Filename.Append("/"); Filename.Append(GetFilename(iter->FileName.c_str()));
+		std::string Filename = pDef->Filename;
+		Filename += "/"; Filename += GetFilename(iter->FileName.c_str());
 
-		if(Filename == iter->FileName)
+		if(Filename == std::string_view(iter->FileName))
 			iter = ::MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
 		else
 			++iter;

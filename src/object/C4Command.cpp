@@ -1738,7 +1738,7 @@ void C4Command::Fail(const char *szFailMessage)
 
 	const char *szCommandName;
 	const char *szObjectName;
-	StdStrBuf str;
+	std::string str;
 
 	if (ExecFail && cObj && (cObj->OCF & OCF_CrewMember))
 	{
@@ -1755,7 +1755,7 @@ void C4Command::Fail(const char *szFailMessage)
 			if (CallFailed()) return;
 			// Fail-function not available or returned zero: standard message
 			szCommandName = LoadResStr(CommandNameID(l_Command));
-			str.Format(LoadResStr("IDS_CON_FAILURE"),szCommandName);
+			str = FormatString(LoadResStr("IDS_CON_FAILURE"),szCommandName);
 			break;
 		}
 		case C4CMD_Exit:
@@ -1771,22 +1771,22 @@ void C4Command::Fail(const char *szFailMessage)
 			szCommandName = LoadResStr(CommandNameID(Command));
 			C4Def *pDef; pDef = Data.getDef();
 			szObjectName = pDef ? pDef->GetName() : LoadResStr("IDS_OBJ_UNKNOWN");
-			str.Format(LoadResStr("IDS_CON_FAILUREOF"), szCommandName, szObjectName);
+			str = FormatString(LoadResStr("IDS_CON_FAILUREOF"), szCommandName, szObjectName);
 			break;
 		default:
 			// Already has a fail message
 			if (szFailMessage) break;
 			// Standard no-can-do message
 			szCommandName = LoadResStr(CommandNameID(Command));
-			str.Format(LoadResStr("IDS_CON_FAILURE"), szCommandName);
+			str = FormatString(LoadResStr("IDS_CON_FAILURE"), szCommandName);
 			break;
 		}
 		if (l_Obj) if (l_Obj->Status && !l_Obj->Def->SilentCommands)
 			{
 				// Message (if not empty)
-				if (!!str)
+				if (!str.empty())
 				{
-					::Messages.Append(C4GM_Target, str.getData(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
+					::Messages.Append(C4GM_Target, str.c_str(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
 				}
 				// Stop Clonk
 				l_Obj->Action.ComDir = COMD_Stop;
@@ -1888,13 +1888,13 @@ void C4Command::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		pComp->Value(mkIntPackAdapt(BaseMode)); pComp->Separator(StdCompiler::SEP_SEP);
 	}
 	// Text
-	StdStrBuf TextBuf;
+	std::string TextBuf;
 	if (pComp->isSerializer())
 	{
 		if (Text)
-			TextBuf.Ref(Text->GetData());
+			TextBuf = Text->GetData();
 		else
-			TextBuf.Ref("0");
+			TextBuf = "0";
 	}
 	pComp->Value(mkParAdapt(TextBuf, StdCompiler::RCT_All));
 	if (pComp->isDeserializer())
@@ -1904,7 +1904,7 @@ void C4Command::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if (TextBuf == "0")
 			{ Text = nullptr; }
 		else
-			{ Text = Strings.RegString(TextBuf); Text->IncRef(); }
+			{ Text = Strings.RegString(std::move(TextBuf)); Text->IncRef(); }
 	}
 }
 
@@ -1920,9 +1920,9 @@ int32_t C4Command::CallFailed()
 	// No function name or no target object: cannot call fail-function
 	if (!Text || !Text->GetCStr() || !Text->GetCStr()[0] || !Target) return 0;
 	// Compose fail-function name
-	StdStrBuf szFunctionFailed; szFunctionFailed.Format("~%sFailed",Text->GetCStr());
+	std::string szFunctionFailed = FormatString("~%sFailed",Text->GetCStr());
 	// Call failed-function
-	return Target->Call(szFunctionFailed.getData(),&C4AulParSet(cObj, Tx, Ty, Target2))._getInt();
+	return Target->Call(szFunctionFailed.c_str(),&C4AulParSet(cObj, Tx, Ty, Target2))._getInt();
 	// Extreme caution notice: the script call might do just about anything
 	// including clearing all commands (including this) i.e. through a call
 	// to SetCommand. Thus, we must not do anything in this command anymore

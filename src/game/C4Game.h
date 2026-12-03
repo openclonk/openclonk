@@ -78,7 +78,7 @@ public:
 	C4ComponentHost     Names;
 	C4ComponentHost     GameText;
 	C4LangStringTable   MainSysLangStringTable, ScenarioLangStringTable;
-	StdStrBuf           PlayerNames;
+	std::string         PlayerNames;
 	C4Control          &Input; // shortcut
 
 	C4PathFinder        PathFinder;
@@ -100,7 +100,7 @@ public:
 
 	char CurrentScenarioSection[C4MaxName+1];
 	char ScenarioFilename[_MAX_PATH_LEN];
-	StdCopyStrBuf ScenarioTitle;
+	std::string ScenarioTitle;
 	char PlayerFilenames[20*_MAX_PATH_LEN];
 	char DefinitionFilenames[20*_MAX_PATH_LEN];
 	char DirectJoinAddress[_MAX_PATH_LEN];
@@ -122,9 +122,9 @@ public:
 	bool fReferenceDefinitionOverride;
 	bool NetworkActive;
 	bool Record;
-	StdStrBuf RecordDumpFile;
-	StdStrBuf RecordStream;
-	StdStrBuf TempScenarioFile;
+	std::string RecordDumpFile;
+	std::string RecordStream;
+	std::string TempScenarioFile;
 	bool fPreinited{false}; // set after PreInit has been called; unset by Clear and Default
 	int32_t FrameCounter;
 	int32_t iTick2, iTick3, iTick5, iTick10, iTick35, iTick255, iTick1000;
@@ -144,9 +144,9 @@ public:
 	// Show errors and allow debug commands?
 	bool DebugMode;
 	// next mission to be played after this one
-	StdCopyStrBuf NextMission, NextMissionText, NextMissionDesc;
+	std::string NextMission, NextMissionText, NextMissionDesc;
 	// debug settings
-	uint16_t DebugPort; StdStrBuf DebugPassword, DebugHost; int DebugWait;
+	uint16_t DebugPort; std::string DebugPassword, DebugHost; int DebugWait;
 
 	// Init and execution
 	void Clear();
@@ -160,7 +160,7 @@ public:
 	bool Init();
 	bool PreInit();
 	void SetScenarioFilename(const char*);
-	bool HasScenario() { return *DirectJoinAddress || *ScenarioFilename || RecordStream.getSize(); }
+	bool HasScenario() { return *DirectJoinAddress || *ScenarioFilename || !RecordStream.empty(); }
 	bool Execute();
 	C4Player *JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info);
 	void OnPlayerJoinFinished();
@@ -299,7 +299,7 @@ public:
 extern C4Game         Game;
 
 // a global wrapper
-inline StdStrBuf GetKeyboardInputName(const char *key_name, bool abbreviated = false, int32_t index = 0)
+inline std::string GetKeyboardInputName(const char *key_name, bool abbreviated = false, int32_t index = 0)
 {
 	return Game.KeyboardInput.GetKeyCodeNameByKeyName(key_name, abbreviated, index);
 }

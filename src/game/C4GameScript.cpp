@@ -537,16 +537,8 @@ static Nillable<long> FnGetAverageTextureColor(C4PropList * _this, C4String* tex
 		return C4Void();
 	}
 	// Check texture
-	StdStrBuf texture_name;
-	texture_name.Ref(texture->GetCStr());
-	const char* pch = strchr(texture_name.getData(), '-');
-	if (pch != nullptr)
-	{
-		size_t len = pch - texture_name.getData();
-		texture_name.Copy();
-		texture_name.SetLength(len);
-	}
-	C4Texture* Tex = ::TextureMap.GetTexture(texture_name.getData());
+	std::string texture_name(TextUntil(texture->GetCStr(), '-'));
+	C4Texture* Tex = ::TextureMap.GetTexture(texture_name.c_str());
 	if (!Tex)
 	{
 		return C4Void();
@@ -867,14 +859,13 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	{
 		return C4VBool(false);
 	}
-	StdStrBuf buf;
-	buf.SetLength(message->GetData().getLength());
+	std::string buf(message->GetData().size(), '\0');
 
 	// Speech
 	bool is_spoken = false;
-	if (SCopySegment(FnStringPar(message), 1,buf.getMData(), '$'))
+	if (SCopySegment(FnStringPar(message), 1, buf.data(), '$'))
 	{
-		if (StartSoundEffect(buf.getData(), false, 100, Object(_this)))
+		if (StartSoundEffect(buf.c_str(), false, 100, Object(_this)))
 		{
 			is_spoken = true;
 		}
@@ -883,13 +874,13 @@ static C4Value FnPlayerMessage(C4PropList * _this, C4Value * parameters)
 	// Text
 	if (!is_spoken)
 	{
-		buf.Take(FnStringFormat(_this, message, &parameters[2], 8));
-		const char * dollar = strchr(buf.getData(), '$');
+		buf = FnStringFormat(_this, message, &parameters[2], 8);
+		const char * dollar = strchr(buf.c_str(), '$');
 		if (dollar)
 		{
-			buf.Shrink(dollar - buf.getData());
+			buf.resize(dollar - buf.c_str());
 		}
-		GameMsgObjectPlayer(buf.getData(), Object(_this), player_nr);
+		GameMsgObjectPlayer(buf.c_str(), Object(_this), player_nr);
 	}
 	return C4VBool(true);
 }
@@ -899,22 +890,21 @@ static C4Value FnMessage(C4PropList * _this, C4Value * Pars)
 	if (!Object(_this)) throw NeedObjectContext("Message");
 	C4String * szMessage = Pars[0].getStr();
 	if (!szMessage) return C4VBool(false);
-	StdStrBuf buf;
-	buf.SetLength(szMessage->GetData().getLength());
+	std::string buf(szMessage->GetData().size(), '\0');
 
 	// Speech
 	bool fSpoken=false;
-	if (SCopySegment(FnStringPar(szMessage), 1,buf.getMData(), '$'))
-		if (StartSoundEffect(buf.getData(), false, 100, Object(_this)))
+	if (SCopySegment(FnStringPar(szMessage), 1, buf.data(), '$'))
+		if (StartSoundEffect(buf.c_str(), false, 100, Object(_this)))
 			fSpoken=true;
 
 	// Text
 	if (!fSpoken)
 	{
-		buf.Take(FnStringFormat(_this, szMessage, &Pars[1], 9));
-		const char * dollar = strchr(buf.getData(), '$');
-		if (dollar) buf.Shrink(dollar - buf.getData());
-		GameMsgObject(buf.getData(), Object(_this));
+		buf = FnStringFormat(_this, szMessage, &Pars[1], 9);
+		const char * dollar = strchr(buf.c_str(), '$');
+		if (dollar) buf.resize(dollar - buf.c_str());
+		GameMsgObject(buf.c_str(), Object(_this));
 	}
 	return C4VBool(true);
 }
@@ -932,7 +922,7 @@ static C4Value FnAddMessage(C4PropList * _this, C4Value * parameters)
 		return C4VBool(false);
 	}
 
-	::Messages.Append(C4GM_Target, FnStringFormat(_this, message, &parameters[1], 9).getData(),
+	::Messages.Append(C4GM_Target, FnStringFormat(_this, message, &parameters[1], 9).c_str(),
 	                  Object(_this), NO_OWNER, 0,0, C4RGB(0xff, 0xff, 0xff));
 	return C4VBool(true);
 }
@@ -1275,11 +1265,11 @@ static C4String * FnGetDefinitionGroupPath(C4PropList * _this)
 	}
 	// Resolve definition
 	C4Def *def = _this->GetDef();
-	if (!def || !def->ConsoleGroupPath.getData())
+	if (!def || !def->ConsoleGroupPath)
 	{
 		return nullptr;
 	}
-	return ::Strings.RegString(def->ConsoleGroupPath.getData());
+	return ::Strings.RegString(*def->ConsoleGroupPath);
 }
 
 static C4Value FnGetBaseMaterial(C4PropList * _this, int player_nr, C4ID id, int index, int category)
@@ -1459,7 +1449,7 @@ static const int32_t CSPF_FixedAttributes = 1 << 0,
 static bool FnCreateScriptPlayer(C4PropList * _this, C4String *name, long dwColor, long team_id, long dwFlags, C4ID idExtra)
 {
 	// safety
-	if (!name || !name->GetData().getLength())
+	if (!name || name->GetData().empty())
 	{
 		return false;
 	}
@@ -1678,9 +1668,10 @@ static bool FnIsEditor(C4PropList * _this) { return Game.Parameters.IsEditor; }
 static C4String *FnGetLeague(C4PropList * _this, long idx)
 {
 	// get indexed league
-	StdStrBuf sIdxLeague;
-	if (!Game.Parameters.League.GetSection(idx, &sIdxLeague)) return nullptr;
-	return String(sIdxLeague.getData());
+	std::optional<std::string_view> league = GetSection(Game.Parameters.League, idx);
+	// empty sections give nil, too
+	if (!league || league->empty()) return nullptr;
+	return String(std::string(*league).c_str());
 }
 
 static int32_t FnGetLeagueScore(C4PropList * _this, long player_id)
@@ -1759,7 +1750,7 @@ static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_cas
 		return false;
 	}
 	// remove any previous
-	player->CallMessageBoard(obj, StdStrBuf(FnStringPar(query_string)), !!upper_case);
+	player->CallMessageBoard(obj, FnStringPar(query_string), !!upper_case);
 	return true;
 }
 
@@ -2840,11 +2831,10 @@ static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, 
 	else
 		iType = C4GM_Global;
 	// remove speech?
-	StdStrBuf sMsg;
-	sMsg.Ref(szMsg);
-	if (dwFlags & C4GM_DropSpeech) sMsg.SplitAtChar('$', nullptr);
+	std::string sMsg = szMsg;
+	if (dwFlags & C4GM_DropSpeech) SplitAtChar(sMsg, '$');
 	// create it!
-	return ::Messages.New(iType, sMsg, pObj, iOwner, iOffX, iOffY, (uint32_t)dwClr, idDeco, pSrc, dwFlags, iHSize);
+	return ::Messages.New(iType, sMsg.c_str(), pObj, iOwner, iOffX, iOffY, (uint32_t)dwClr, idDeco, pSrc, dwFlags, iHSize);
 }
 
 static int FnGuiOpen(C4PropList * _this, C4PropList *menu)
@@ -2923,31 +2913,31 @@ static bool FnPauseGame(C4PropList * _this, bool fToggle)
 
 static bool FnSetNextScenario(C4PropList * _this, C4String *szNextMission, C4String *szNextMissionText, C4String *szNextMissionDesc)
 {
-	if (!szNextMission || !szNextMission->GetData().getLength())
+	if (!szNextMission || szNextMission->GetData().empty())
 	{
 		// param empty: clear next mission
-		Game.NextMission.Clear();
-		Game.NextMissionText.Clear();
+		Game.NextMission.clear();
+		Game.NextMissionText.clear();
 	}
 	else
 	{
 		// set next mission, button and button desc if given
-		Game.NextMission.Copy(szNextMission->GetData());
+		Game.NextMission = szNextMission->GetData();
 		if (szNextMissionText && szNextMissionText->GetCStr())
 		{
-			Game.NextMissionText.Copy(szNextMissionText->GetData());
+			Game.NextMissionText = szNextMissionText->GetData();
 		}
 		else
 		{
-			Game.NextMissionText.Copy(LoadResStr("IDS_BTN_NEXTMISSION"));
+			Game.NextMissionText = LoadResStr("IDS_BTN_NEXTMISSION");
 		}
 		if (szNextMissionDesc && szNextMissionDesc->GetCStr())
 		{
-			Game.NextMissionDesc.Copy(szNextMissionDesc->GetData());
+			Game.NextMissionDesc = szNextMissionDesc->GetData();
 		}
 		else
 		{
-			Game.NextMissionDesc.Copy(LoadResStr("IDS_DESC_NEXTMISSION"));
+			Game.NextMissionDesc = LoadResStr("IDS_DESC_NEXTMISSION");
 		}
 	}
 	return true;
@@ -3084,7 +3074,7 @@ static int32_t FnGetStartupTeamCount(C4PropList * _this)
 static bool FnGainScenarioAchievement(C4PropList * _this, C4String *achievement_name, Nillable<long> avalue, Nillable<long> player, C4String *for_scenario)
 {
 	// safety
-	if (!achievement_name || !achievement_name->GetData().getLength()) return false;
+	if (!achievement_name || achievement_name->GetData().empty()) return false;
 	// default parameter
 	long value = avalue.IsNil() ? 1 : (long)avalue;
 	// gain achievement

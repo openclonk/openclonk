@@ -180,7 +180,7 @@ class C4ScriptLibraryCrypto : public C4ScriptLibrary
 		int32_t raw_output_length = output_length * 4 / 5 + (output_length % 5 != 0);
 
 		const unsigned char *data = (const unsigned char*) input->GetCStr();
-		const int data_length = input->GetData().getLength();
+		const int data_length = input->GetData().size();
 
 		auto hash_output = std::make_unique<unsigned char[]>(raw_output_length);
 		if (blake2b(hash_output.get(), raw_output_length, data, data_length, nullptr, 0) != 0)
@@ -189,10 +189,8 @@ class C4ScriptLibraryCrypto : public C4ScriptLibrary
 		}
 
 		std::string encoded = b85_encode(hash_output.get(), raw_output_length);
-		// Need to null-terminate here because StdStrBuf doesn't, so then 
-		// C4String's GetCStr() doesn't actually return a C string.
 		encoded.resize(output_length);
-		return C4VString(StdStrBuf(encoded.c_str(), output_length, false));
+		return C4VString(std::move(encoded));
 	}
 
 protected:

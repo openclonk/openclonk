@@ -220,15 +220,15 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	btnContinue->SetToolTip(LoadResStr("IDS_DESC_CONTINUETHEROUNDWITHNOFUR"));
 	AddElement(btnContinue);
 	// convert continue button to "next mission" button if available
-	if (Game.NextMission)
+	if (!Game.NextMission.empty())
 	{
 		// not available for regular replay and network clients, obviously
 		// it is available for films though, so you can create cinematics for adventures
 		if (::Control.isCtrlHost() || (Game.C4S.Head.Film == 2))
 		{
 			fHasNextMissionButton = true;
-			btnContinue->SetText(Game.NextMissionText.getData());
-			btnContinue->SetToolTip(Game.NextMissionDesc.getData());
+			btnContinue->SetText(Game.NextMissionText.c_str());
+			btnContinue->SetToolTip(Game.NextMissionDesc.c_str());
 		}
 	}
 	fIsQuitBtnVisible = fIsNetDone || !::Network.isHost();
@@ -304,7 +304,7 @@ void C4GameOverDlg::OnContinueBtn(C4GUI::Control *btn)
 	if (fHasNextMissionButton)
 	{
 		// switch to next mission if next mission button is pressed
-		Application.SetNextMission(Game.NextMission.getData());
+		Application.SetNextMission(Game.NextMission.c_str());
 		Application.QuitGame();
 	}
 	Close(true); // unpauses and deletes this object

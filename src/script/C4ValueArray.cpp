@@ -113,7 +113,13 @@ struct C4ValueArraySortcomp
 	bool operator ()(const C4Value &v1, const C4Value &v2)
 	{
 		// sort by whatever type the values have
-		if (v1.getStr() && v2.getStr()) return v1._getStr()->GetData() < v2._getStr()->GetData();
+		if (v1.getStr() && v2.getStr())
+		{
+			// shorter strings first, then by content (the order StdStrBuf used to give)
+			const std::string &s1 = v1._getStr()->GetData(), &s2 = v2._getStr()->GetData();
+			if (s1.size() != s2.size()) return s1.size() < s2.size();
+			return s1.size() && std::strcmp(s1.c_str(), s2.c_str()) < 0;
+		}
 		if (v1.CheckConversion(C4V_Int) && v2.CheckConversion(C4V_Int)) return v1._getInt() < v2._getInt();
 		return false;
 	}

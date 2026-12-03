@@ -79,7 +79,7 @@ bool C4GameSave::SaveCore()
 	// Title in language game was started in (not: save scenarios and net references)
 	if (!GetKeepTitle())
 	{
-		rC4S.Head.Title = Game.ScenarioTitle.getData();
+		rC4S.Head.Title = Game.ScenarioTitle.c_str();
 	}
 	// some adjustments for everything but saved scenarios
 	if (IsExact())
@@ -240,7 +240,7 @@ bool C4GameSave::SaveDesc(C4Group &hToGroup)
 	StdStrBuf sBuffer;
 
 	// Scenario title
-	sBuffer.Append(Game.ScenarioTitle.getData());
+	sBuffer.Append(Game.ScenarioTitle.c_str());
 	sBuffer.Append("\n\n");
 
 	// OK; each specializations has its own desc format
@@ -528,7 +528,7 @@ void C4GameSaveRecord::AdjustCore(C4Scenario &rC4S)
 	if (!rC4S.Head.Film) rC4S.Head.Film=C4SFilm_Normal; /* default to film */
 	rC4S.Head.Icon=29;
 	// default record title
-	rC4S.Head.Title = strprintf("%03i %s [%d.%d]", iNum, Game.ScenarioTitle.getData(), (int)C4XVER1, (int)C4XVER2);
+	rC4S.Head.Title = strprintf("%03i %s [%d.%d]", iNum, Game.ScenarioTitle.c_str(), (int)C4XVER1, (int)C4XVER2);
 }
 
 bool C4GameSaveRecord::SaveComponents()

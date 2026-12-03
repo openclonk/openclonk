@@ -23,8 +23,8 @@
 void C4ScenarioParameterDef::Option::CompileFunc(StdCompiler *pComp)
 {
 	if (!pComp->Name("Option")) { pComp->NameEnd(); pComp->excNotFound("Option"); }
-	pComp->Value(mkNamingAdapt(mkParAdapt(Name, StdCompiler::RCT_All),          "Name",         StdCopyStrBuf()));
-	pComp->Value(mkNamingAdapt(mkParAdapt(Description, StdCompiler::RCT_All),   "Description",  StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Name, StdCompiler::RCT_All),          "Name",         std::string()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Description, StdCompiler::RCT_All),   "Description",  std::string()));
 	pComp->Value(mkNamingAdapt(           Value,                                "Value",        0));
 	pComp->NameEnd();
 }
@@ -47,9 +47,9 @@ const C4ScenarioParameterDef::Option *C4ScenarioParameterDef::GetOptionByIndex(s
 void C4ScenarioParameterDef::CompileFunc(StdCompiler *pComp)
 {
 	if (!pComp->Name("ParameterDef")) { pComp->NameEnd(); pComp->excNotFound("ParameterDef"); }
-	pComp->Value(mkNamingAdapt(mkParAdapt(Name, StdCompiler::RCT_All),          "Name",         StdCopyStrBuf()));
-	pComp->Value(mkNamingAdapt(mkParAdapt(Description, StdCompiler::RCT_All),   "Description",  StdCopyStrBuf()));
-	pComp->Value(mkNamingAdapt(mkParAdapt(ID, StdCompiler::RCT_Idtf),           "ID",           StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Name, StdCompiler::RCT_All),          "Name",         std::string()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Description, StdCompiler::RCT_All),   "Description",  std::string()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(ID, StdCompiler::RCT_Idtf),           "ID",           std::string()));
 	StdEnumEntry<ParameterType> ParTypeEntries[] =
 	{
 		{ "Enumeration", SPDT_Enum },
@@ -58,7 +58,7 @@ void C4ScenarioParameterDef::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(mkEnumAdaptT<uint8_t>(Type, ParTypeEntries),         "Type",         SPDT_Enum));
 	pComp->Value(mkNamingAdapt(Default,                                             "Default",      0));
 	pComp->Value(mkNamingAdapt(LeagueValue,                                         "LeagueValue",  0));
-	pComp->Value(mkNamingAdapt(mkParAdapt(Achievement, StdCompiler::RCT_Idtf),      "Achievement",  StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Achievement, StdCompiler::RCT_Idtf),      "Achievement",  std::string()));
 	pComp->Value(mkNamingAdapt(mkSTLContainerAdapt(Options, StdCompiler::SEP_NONE), "Options"));
 	pComp->NameEnd();
 }
@@ -92,10 +92,9 @@ void C4ScenarioParameterDefs::RegisterScriptConstants(const C4ScenarioParameters
 	// old-style: one constant per parameter
 	for (const auto & Parameter : Parameters)
 	{
-		StdStrBuf constant_name;
-		constant_name.Format("SCENPAR_%s", Parameter.GetID());
+		std::string constant_name = FormatString("SCENPAR_%s", Parameter.GetID());
 		int32_t constant_value = values.GetValueByID(Parameter.GetID(), Parameter.GetDefault());
-		::ScriptEngine.RegisterGlobalConstant(constant_name.getData(), C4VInt(constant_value));
+		::ScriptEngine.RegisterGlobalConstant(constant_name.c_str(), C4VInt(constant_value));
 	}
 
 	// new-style: all constants in a proplist
@@ -103,7 +102,7 @@ void C4ScenarioParameterDefs::RegisterScriptConstants(const C4ScenarioParameters
 	for (const auto & Parameter : Parameters)
 	{
 		int32_t constant_value = values.GetValueByID(Parameter.GetID(), Parameter.GetDefault());
-		scenpar->SetPropertyByS(Strings.RegString(StdStrBuf(Parameter.GetID())), C4VInt(constant_value));
+		scenpar->SetPropertyByS(Strings.RegString(Parameter.GetID()), C4VInt(constant_value));
 	}
 	scenpar->Freeze();
 	::ScriptEngine.RegisterGlobalConstant("SCENPAR", C4Value(scenpar));
@@ -131,7 +130,7 @@ void C4ScenarioParameters::Merge(const C4ScenarioParameters &other)
 int32_t C4ScenarioParameters::GetValueByID(const char *id, int32_t default_value) const
 {
 	// return map value if name is in map. Otherwise, return default value.
-	auto i = Parameters.find(StdStrBuf(id));
+	auto i = Parameters.find(id);
 	if (i != Parameters.end()) return i->second; else return default_value;
 }
 
@@ -139,14 +138,14 @@ void C4ScenarioParameters::SetValue(const char *id, int32_t value, bool only_if_
 {
 	if (only_if_larger)
 	{
-		auto i = Parameters.find(StdStrBuf(id));
+		auto i = Parameters.find(id);
 		if (i != Parameters.end())
 			if (i->second >= value)
 				// could become smaller. don't set.
 				return;
 	}
 	// just update map
-	Parameters[StdCopyStrBuf(id)] = value;
+	Parameters[id] = value;
 }
 
 void C4ScenarioParameters::CompileFunc(StdCompiler *pComp)
@@ -163,9 +162,9 @@ void C4ScenarioParameters::CompileFunc(StdCompiler *pComp)
 			{
 				int32_t v=0;
 				const char *name = pComp->GetNameByIndex(0); // always get name index 0, because names are removed after values have been extracted for them
-				StdCopyStrBuf sName(name);
 				if (!name) continue;
-				pComp->Value(mkNamingAdapt(v, sName.getData(), 0));
+				std::string sName(name);
+				pComp->Value(mkNamingAdapt(v, sName.c_str(), 0));
 				Parameters[sName] = v;
 			}
 		}
@@ -176,7 +175,7 @@ void C4ScenarioParameters::CompileFunc(StdCompiler *pComp)
 			pComp->Value(name_count);
 			for (int32_t i=0; i<name_count; ++i)
 			{
-				StdCopyStrBuf name; int32_t v;
+				std::string name; int32_t v;
 				pComp->Value(name);
 				pComp->Value(v);
 				Parameters[name] = v;
@@ -189,7 +188,7 @@ void C4ScenarioParameters::CompileFunc(StdCompiler *pComp)
 		{
 			// save to INI
 			for (auto & Parameter : Parameters)
-				pComp->Value(mkNamingAdapt(Parameter.second, Parameter.first.getData()));
+				pComp->Value(mkNamingAdapt(Parameter.second, Parameter.first.c_str()));
 		}
 		else
 		{
@@ -198,30 +197,30 @@ void C4ScenarioParameters::CompileFunc(StdCompiler *pComp)
 			pComp->Value(name_count);
 			for (auto & Parameter : Parameters)
 			{
-				pComp->Value(const_cast<StdCopyStrBuf &>(Parameter.first));
+				pComp->Value(const_cast<std::string &>(Parameter.first));
 				pComp->Value(Parameter.second);
 			}
 		}
 	}
 }
 
-StdStrBuf C4ScenarioParameters::AddFilename2ID(const char *filename, const char *id)
+std::string C4ScenarioParameters::AddFilename2ID(const char *filename, const char *id)
 {
 	// composes an ID string that contains both the relevant part of the filename and the ID
 	// we care for .oc* folders only
-	StdStrBuf sResult, sSource(filename, true), sPart;
-	sSource.ReplaceChar(AltDirectorySeparator, DirectorySeparator);
+	std::string sResult, sSource(filename ? filename : "");
+	ReplaceChar(sSource, AltDirectorySeparator, DirectorySeparator);
 	size_t idx=0;
-	while (sSource.GetSection(idx++, &sPart, DirectorySeparator))
+	while (std::optional<std::string_view> sPart = GetSection(sSource, idx++, DirectorySeparator))
 	{
-		size_t len = sPart.getLength();
-		if (len > 4 && SEqual2NoCase(sPart.getPtr(len - 4), ".oc", 3))
+		size_t len = sPart->size();
+		if (len > 4 && StartsWithNoCase(sPart->substr(len - 4), ".oc"))
 		{
 			// .oc* folders separated by underscores
-			sResult.Append(sPart.getData(), len - 4);
-			sResult.AppendChar('_');
+			sResult += sPart->substr(0, len - 4);
+			sResult += '_';
 		}
 	}
-	sResult.Append(id);
+	sResult += id;
 	return sResult;
 }

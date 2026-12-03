@@ -223,20 +223,21 @@ void C4PropListStatic::RefCompileFunc(StdCompiler *pComp, C4ValueNumbers * numbe
 	}
 	if (!ParentKeyName)
 		pComp->excCorrupt("C4PropListStatic::RefCompileFunc without ParentKeyName");
-	pComp->Value(mkParAdapt(ParentKeyName->GetData(), StdCompiler::RCT_ID));
+	std::string key_name = ParentKeyName->GetData();
+	pComp->Value(mkParAdapt(key_name, StdCompiler::RCT_ID));
 }
 
-StdStrBuf C4PropListStatic::GetDataString() const
+std::string C4PropListStatic::GetDataString() const
 {
-	StdStrBuf r;
+	std::string r;
 	if (Parent)
 	{
-		r.Take(Parent->GetDataString());
-		r.AppendChar('.');
+		r = Parent->GetDataString();
+		r += '.';
 	}
 	assert(ParentKeyName);
 	if (ParentKeyName)
-		r.Append(ParentKeyName->GetData());
+		r += ParentKeyName->GetData();
 	return r;
 }
 
@@ -261,13 +262,13 @@ void C4PropList::ThawRecursively()
 	//thaw self and all owned properties
 	Thaw();
 	//C4PropListStatic *s = IsStatic();
-	//if (s) LogF("Thaw: %s", s->GetDataString().getData());
+	//if (s) LogF("Thaw: %s", s->GetDataString().c_str());
 	auto prop_names = GetUnsortedProperties(nullptr, ::ScriptEngine.GetPropList());
 	for (auto prop_name : prop_names)
 	{
 		C4Value child_val;
 		GetPropertyByS(prop_name, &child_val);
-		//LogF("  %s=%s", prop_name->GetCStr(), child_val.GetDataString(1).getData());
+		//LogF("  %s=%s", prop_name->GetCStr(), child_val.GetDataString(1).c_str());
 		C4PropList *child_proplist = child_val.getPropList();
 		if (child_proplist && child_proplist->IsFrozen())
 		{
@@ -470,75 +471,75 @@ void C4Set<T>::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 void C4Property::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 {
-	StdStrBuf s;
+	std::string s;
 	if (!pComp->isDeserializer())
 		s = Key->GetData();
 	pComp->Value(s);
 	if (pComp->isDeserializer())
 	{
 		if (Key) Key->DecRef();
-		Key = ::Strings.RegString(s);
+		Key = ::Strings.RegString(std::move(s));
 		Key->IncRef();
 	}
 	pComp->Separator(StdCompiler::SEP_SET);
 	pComp->Value(mkParAdapt(Value, numbers));
 }
 
-void C4PropList::AppendDataString(StdStrBuf * out, const char * delim, int depth, bool ignore_reference_parent) const
+void C4PropList::AppendDataString(std::string * out, const char * delim, int depth, bool ignore_reference_parent) const
 {
-	StdStrBuf & DataString = *out;
+	std::string & DataString = *out;
 	if (depth <= 0 && Properties.GetSize())
 	{
-		DataString.Append("...");
+		DataString += "...";
 		return;
 	}
 	bool has_elements = false;
 	// Append prototype
 	if (prototype)
 	{
-		DataString.Append("Prototype = ");
-		DataString.Append(prototype.GetDataString(depth - 1, ignore_reference_parent ? IsStatic() : nullptr));
+		DataString += "Prototype = ";
+		DataString += prototype.GetDataString(depth - 1, ignore_reference_parent ? IsStatic() : nullptr);
 		has_elements = true;
 	}
 	// Append other properties
 	std::list<const C4Property *> sorted_props = Properties.GetSortedListOfElementPointers();
 	for (std::list<const C4Property *>::const_iterator p = sorted_props.begin(); p != sorted_props.end(); ++p)
 	{
-		if (has_elements) DataString.Append(delim);
-		DataString.Append((*p)->Key->GetData());
-		DataString.Append(" = ");
-		DataString.Append((*p)->Value.GetDataString(depth - 1, ignore_reference_parent ? IsStatic() : nullptr));
+		if (has_elements) DataString += delim;
+		DataString += (*p)->Key->GetData();
+		DataString += " = ";
+		DataString += (*p)->Value.GetDataString(depth - 1, ignore_reference_parent ? IsStatic() : nullptr);
 		has_elements = true;
 	}
 }
 
-StdStrBuf C4PropList::ToJSON(int depth, bool ignore_reference_parent) const
+std::string C4PropList::ToJSON(int depth, bool ignore_reference_parent) const
 {
 	if (depth <= 0 && Properties.GetSize())
 	{
 		throw new C4JSONSerializationError("maximum depth reached");
 	}
-	StdStrBuf DataString;
+	std::string DataString;
 	DataString = "{";
 	bool has_elements = false;
 	// Append prototype
 	if (prototype)
 	{
-		DataString.Append("Prototype:");
-		DataString.Append(prototype.ToJSON(depth - 1, ignore_reference_parent ? IsStatic() : nullptr));
+		DataString += "Prototype:";
+		DataString += prototype.ToJSON(depth - 1, ignore_reference_parent ? IsStatic() : nullptr);
 		has_elements = true;
 	}
 	// Append other properties
 	std::list<const C4Property *> sorted_props = Properties.GetSortedListOfElementPointers();
 	for (std::list<const C4Property *>::const_iterator p = sorted_props.begin(); p != sorted_props.end(); ++p)
 	{
-		if (has_elements) DataString.Append(",");
-		DataString.Append(C4Value((*p)->Key).ToJSON());
-		DataString.Append(":");
-		DataString.Append((*p)->Value.ToJSON(depth - 1, ignore_reference_parent ? IsStatic() : nullptr));
+		if (has_elements) DataString += ",";
+		DataString += C4Value((*p)->Key).ToJSON();
+		DataString += ":";
+		DataString += (*p)->Value.ToJSON(depth - 1, ignore_reference_parent ? IsStatic() : nullptr);
 		has_elements = true;
 	}
-	DataString.Append("}");
+	DataString += "}";
 	return DataString;
 }
 
@@ -560,7 +561,7 @@ std::vector< C4String * > C4PropList::GetSortedLocalProperties(const char *prefi
 	std::vector< C4String * > result;
 	for (const C4Property *pp = Properties.First(); pp; pp = Properties.Next(pp))
 		if (pp->Key != &::Strings.P[P_Prototype])
-			if (!prefix || pp->Key->GetData().BeginsWith(prefix))
+			if (!prefix || StartsWith(pp->Key->GetData(), prefix))
 			{
 				// Override check
 				const C4PropList *check = ignore_overridden;
@@ -590,7 +591,7 @@ std::vector< C4String * > C4PropList::GetUnsortedProperties(const char *prefix, 
 	{
 		for (const C4Property *pp = p->Properties.First(); pp; pp = p->Properties.Next(pp))
 			if (pp->Key != &::Strings.P[P_Prototype])
-				if (!prefix || pp->Key->GetData().BeginsWith(prefix))
+				if (!prefix || StartsWith(pp->Key->GetData(), prefix))
 					result.push_back(pp->Key);
 		p = p->GetPrototype();
 		if (p == ignore_parent) break;

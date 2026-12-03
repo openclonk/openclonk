@@ -700,7 +700,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 			{
 				if (def->IsAchievement())
 				{
-					int32_t val = pLoader->GetAchievements().GetValueByID(C4ScenarioParameters::AddFilename2ID(rGrp.GetFullName().c_str(), def->GetID()).getData(), def->GetDefault());
+					int32_t val = pLoader->GetAchievements().GetValueByID(C4ScenarioParameters::AddFilename2ID(rGrp.GetFullName().c_str(), def->GetID()).c_str(), def->GetDefault());
 					if (val)
 					{
 						// player has this achievement - find graphics for it

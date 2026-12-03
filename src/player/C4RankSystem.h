@@ -46,7 +46,7 @@ public:
 	bool Load(C4Group &hGroup, const char *szFilenames, int DefRankBase, const char *szLanguage); // init based on nk file in group
 	int Experience(int iRank);
 	int RankByExperience(int iExp);  // get rank by experience
-	StdStrBuf GetRankName(int iRank, bool fReturnLastIfOver);
+	std::optional<std::string> GetRankName(int iRank, bool fReturnLastIfOver);
 	bool Check(int iRank, const char  *szDefRankName);
 	int32_t GetExtendedRankNum() const { return iRankExtNum; }
 	int32_t GetBaseRankNum() const { return iRankNum; }

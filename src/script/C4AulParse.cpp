@@ -104,7 +104,7 @@ enum C4AulTokenType : int
 
 C4AulParse::C4AulParse(C4ScriptHost *a) :
 	Fn(nullptr), Host(a), pOrgScript(a), Engine(a->Engine),
-	SPos(a->Script.getData()), TokenSPos(SPos),
+	SPos(a->Script.c_str()), TokenSPos(SPos),
 	TokenType(ATT_INVALID),
 	ContextToExecIn(nullptr)
 { }
@@ -124,9 +124,9 @@ C4AulParse::~C4AulParse()
 void C4ScriptHost::Warn(const char *pMsg, ...)
 {
 	va_list args; va_start(args, pMsg);
-	StdStrBuf Buf = FormatStringV(pMsg, args);
-	Buf.AppendFormat(" (%s)", ScriptName.getData());
-	Engine->GetErrorHandler()->OnWarning(Buf.getData());
+	std::string Buf = FormatStringV(pMsg, args);
+	Buf += FormatString(" (%s)", ScriptName.c_str());
+	Engine->GetErrorHandler()->OnWarning(Buf.c_str());
 	va_end(args);
 }
 
@@ -135,10 +135,10 @@ void C4AulParse::Warn(C4AulWarningId warning, ...)
 	if (!IsWarningEnabled(TokenSPos, warning))
 		return;
 	va_list args; va_start(args, warning);
-	StdStrBuf Buf = FormatStringV(C4AulWarningMessages[static_cast<size_t>(warning)], args);
+	std::string Buf = FormatStringV(C4AulWarningMessages[static_cast<size_t>(warning)], args);
 	AppendPosition(Buf);
-	Buf.AppendFormat(" [%s]", C4AulWarningIDs[static_cast<size_t>(warning)]);
-	Engine->GetErrorHandler()->OnWarning(Buf.getData());
+	Buf += FormatString(" [%s]", C4AulWarningIDs[static_cast<size_t>(warning)]);
+	Engine->GetErrorHandler()->OnWarning(Buf.c_str());
 	va_end(args);
 }
 
@@ -158,79 +158,78 @@ bool C4AulParse::IsWarningEnabled(const char *pos, C4AulWarningId warning) const
 void C4AulParse::Error(const char *pMsg, ...)
 {
 	va_list args; va_start(args, pMsg);
-	StdStrBuf Buf;
-	Buf.FormatV(pMsg, args);
+	std::string Buf = FormatStringV(pMsg, args);
 
-	throw C4AulParseError(this, Buf.getData());
+	throw C4AulParseError(this, Buf.c_str());
 }
 
-void C4AulParse::AppendPosition(StdStrBuf & Buf)
+void C4AulParse::AppendPosition(std::string & Buf)
 {
 	if (Fn && Fn->GetName())
 	{
 		// Show function name
-		Buf.AppendFormat(" (in %s", Fn->GetName());
+		Buf += FormatString(" (in %s", Fn->GetName());
 
 		// Exact position
 		if (Fn->pOrgScript && TokenSPos)
-			Buf.AppendFormat(", %s:%d:%d)",
-			                      Fn->pOrgScript->ScriptName.getData(),
+			Buf += FormatString(", %s:%d:%d)",
+			                      Fn->pOrgScript->ScriptName.c_str(),
 			                      SGetLine(Fn->pOrgScript->GetScript(), TokenSPos),
 			                      SLineGetCharacters(Fn->pOrgScript->GetScript(), TokenSPos));
 		else
-			Buf.AppendChar(')');
+			Buf += ')';
 	}
 	else if (pOrgScript)
 	{
 		// Script name
-		Buf.AppendFormat(" (%s:%d:%d)",
-		                      pOrgScript->ScriptName.getData(),
+		Buf += FormatString(" (%s:%d:%d)",
+		                      pOrgScript->ScriptName.c_str(),
 		                      SGetLine(pOrgScript->GetScript(), TokenSPos),
 		                      SLineGetCharacters(pOrgScript->GetScript(), TokenSPos));
 	}
 	// show a warning if the error is in a remote script
 	if (pOrgScript != Host && Host)
-		Buf.AppendFormat(" (as #appendto/#include to %s)", Host->ScriptName.getData());
+		Buf += FormatString(" (as #appendto/#include to %s)", Host->ScriptName.c_str());
 }
 
 C4AulParseError::C4AulParseError(C4AulParse * state, const char *pMsg)
 {
 	// compose error string
-	sMessage.Copy(pMsg);
+	if (pMsg) sMessage = pMsg;
 	state->AppendPosition(sMessage);
 }
 
 C4AulParseError::C4AulParseError(C4ScriptHost *pScript, const char *pMsg)
 {
 	// compose error string
-	sMessage.Copy(pMsg);
+	if (pMsg) sMessage = pMsg;
 	if (pScript)
 	{
 		// Script name
-		sMessage.AppendFormat(" (%s)",
-		                      pScript->ScriptName.getData());
+		sMessage += FormatString(" (%s)",
+		                      pScript->ScriptName.c_str());
 	}
 }
 
 C4AulParseError::C4AulParseError(C4AulScriptFunc * Fn, const char *SPos, const char *pMsg)
 {
 	// compose error string
-	sMessage.Copy(pMsg);
+	if (pMsg) sMessage = pMsg;
 	if (!Fn) return;
-	sMessage.Append(" (");
+	sMessage += " (";
 	// Show function name
 	if (Fn->GetName())
-		sMessage.AppendFormat("in %s", Fn->GetName());
+		sMessage += FormatString("in %s", Fn->GetName());
 	if (Fn->GetName() && Fn->pOrgScript && SPos)
-		sMessage.Append(", ");
+		sMessage += ", ";
 	// Exact position
 	if (Fn->pOrgScript && SPos)
-		sMessage.AppendFormat("%s:%d:%d)",
-				      Fn->pOrgScript->ScriptName.getData(),
+		sMessage += FormatString("%s:%d:%d)",
+				      Fn->pOrgScript->ScriptName.c_str(),
 				      SGetLine(Fn->pOrgScript->GetScript(), SPos),
 				      SLineGetCharacters(Fn->pOrgScript->GetScript(), SPos));
 	else
-		sMessage.AppendChar(')');
+		sMessage += ')';
 }
 
 bool C4AulParse::AdvanceSpaces()
@@ -511,7 +510,7 @@ C4AulTokenType C4AulParse::GetNextToken()
 				strbuf.push_back(C);
 		}
 		++SPos;
-		cStr = Strings.RegString(StdStrBuf(strbuf.data(),strbuf.size()));
+		cStr = Strings.RegString(std::string(strbuf.data(),strbuf.size()));
 		// hold onto string, ClearToken will deref it
 		cStr->IncRef();
 		return ATT_STRING;
@@ -632,16 +631,16 @@ void C4AulScriptFunc::DumpByteCode()
 			switch (eType)
 			{
 			case AB_FUNC:
-				fprintf(stderr, "\t%s\n", bcc.Par.f->GetFullName().getData()); break;
+				fprintf(stderr, "\t%s\n", bcc.Par.f->GetFullName().c_str()); break;
 			case AB_ERR:
 				if (bcc.Par.s)
 			case AB_CALL: case AB_CALLFS: case AB_LOCALN: case AB_LOCALN_SET: case AB_PROP: case AB_PROP_SET:
 				fprintf(stderr, "\t%s\n", bcc.Par.s->GetCStr()); break;
 			case AB_STRING:
 			{
-				const StdStrBuf &s = bcc.Par.s->GetData();
+				const std::string &s = bcc.Par.s->GetData();
 				std::string es;
-				std::for_each(s.getData(), s.getData() + s.getLength(), [&es](char c) {
+				std::for_each(s.begin(), s.end(), [&es](char c) {
 					if (std::isgraph((unsigned char)c))
 					{
 						es += c;
@@ -678,9 +677,9 @@ void C4AulScriptFunc::DumpByteCode()
 			case AB_EOFN:
 				assert(!bcc.Par.X); fprintf(stderr, "\n"); break;
 			case AB_CARRAY:
-				fprintf(stderr, "\t%s\n", C4VArray(bcc.Par.a).GetDataString().getData()); break;
+				fprintf(stderr, "\t%s\n", C4VArray(bcc.Par.a).GetDataString().c_str()); break;
 			case AB_CPROPLIST:
-				fprintf(stderr, "\t%s\n", C4VPropList(bcc.Par.p).GetDataString().getData()); break;
+				fprintf(stderr, "\t%s\n", C4VPropList(bcc.Par.p).GetDataString().c_str()); break;
 			case AB_JUMP: case AB_JUMPAND: case AB_JUMPOR: case AB_JUMPNNIL: case AB_CONDN: case AB_COND:
 				fprintf(stderr, "\t% -d\n", labels[&bcc + bcc.Par.i]); break;
 			default:
@@ -707,7 +706,7 @@ bool C4ScriptHost::Preparse()
 
 	// Insert default warnings
 	assert(enabledWarnings.empty());
-	auto &warnings = enabledWarnings[Script.getData()];
+	auto &warnings = enabledWarnings[Script.c_str()];
 #define DIAG(id, text, enabled) warnings.set(static_cast<size_t>(C4AulWarningId::id), enabled);
 #include "C4AulWarnings.h"
 #undef DIAG
@@ -878,7 +877,7 @@ std::unique_ptr<::aul::ast::FunctionDecl> C4AulParse::Parse_DirectExec(const cha
 std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scripthost)
 {
 	pOrgScript = scripthost;
-	SPos = pOrgScript->Script.getData();
+	SPos = pOrgScript->Script.c_str();
 	const char * SPos0 = SPos;
 	bool first_error = true;
 	auto script = ::aul::ast::Script::New(SPos0);
@@ -1765,7 +1764,7 @@ bool C4ScriptHost::Parse()
 		C4AulCompiler::Compile(this, s, s->ast.get());
 
 	// save line count
-	Engine->lineCnt += SGetLine(Script.getData(), Script.getPtr(Script.getLength()));
+	Engine->lineCnt += SGetLine(Script.c_str(), Script.c_str() + Script.size());
 
 	// finished
 	State = ASS_PARSED;

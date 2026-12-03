@@ -51,7 +51,7 @@ void C4ObjectInfo::Default()
 	InActionTime = 0;
 	HasDied = false;
 	ControlCount = 0;
-	Filename.Copy("");
+	Filename.clear();
 	Next = nullptr;
 	pDef = nullptr;
 }
@@ -83,7 +83,7 @@ bool C4ObjectInfo::Load(C4Group &hMother, const char *szEntryname)
 bool C4ObjectInfo::Load(C4Group &hGroup)
 {
 	// Store group file name
-	Filename.Copy(GetFilename(hGroup.GetName()));
+	Filename = GetFilename(hGroup.GetName());
 	// Load core
 	return C4ObjectInfoCore::Load(hGroup);
 }
@@ -91,54 +91,57 @@ bool C4ObjectInfo::Load(C4Group &hGroup)
 bool C4ObjectInfo::Save(C4Group &hGroup, bool fStoreTiny, C4DefList *pDefs)
 {
 	// Set group file name; rename if necessary
-	StdStrBuf szTempGroup;
-	szTempGroup.Copy(Name);
+	std::string szTempGroup = Name;
 	// MakeFilenameFromTitle may replace an empty title by "unnamed": reserve room for that
-	szTempGroup.AppendChars('\0', 8);
-	MakeFilenameFromTitle(szTempGroup.getMData());
-	szTempGroup.SetLength(SLen(szTempGroup.getData()));
-	szTempGroup.Append(".oci"); // TODO: File extension again, this time with a dot
-	if (!SEqualNoCase(Filename.getData(), szTempGroup.getData()))
+	szTempGroup.append(8, '\0');
+	MakeFilenameFromTitle(szTempGroup.data());
+	szTempGroup.resize(SLen(szTempGroup.c_str()));
+	szTempGroup += ".oci"; // TODO: File extension again, this time with a dot
+	if (!SEqualNoCase(Filename.c_str(), szTempGroup.c_str()))
 	{
-		if (!Filename.getLength())
+		if (Filename.empty())
 		{
 			// First time creation of file - make sure it's not a duplicate
-			Filename.Copy(szTempGroup);
-			while (hGroup.FindEntry(Filename.getData()))
+			Filename = szTempGroup;
+			while (hGroup.FindEntry(Filename.c_str()))
 			{
 				// If a crew info of that name exists already, rename!
-				RemoveExtension(&Filename);
-				int32_t iFinNum = GetTrailingNumber(Filename.getData());
-				size_t iLen = Filename.getLength();
+				StdStrBuf without_extension(Filename);
+				RemoveExtension(&without_extension);
+				Filename = without_extension;
+				int32_t iFinNum = GetTrailingNumber(Filename.c_str());
+				size_t iLen = Filename.size();
 				while (iLen && Inside(Filename[iLen-1], '0', '9'))
 				{
 					--iLen;
 				}
-				Filename.SetLength(iLen);
-				Filename.AppendFormat("%d", iFinNum+1);
-				EnforceExtension(&Filename, "oci"); // TODO: File extension again
+				Filename.resize(iLen);
+				Filename += FormatString("%d", iFinNum+1);
+				StdStrBuf with_extension(Filename);
+				EnforceExtension(&with_extension, "oci"); // TODO: File extension again
+				Filename = with_extension;
 			}
 		}
 		else
 		{
 			// Crew was renamed; file rename necessary, if the name is not blocked by another crew info
-			if (!hGroup.FindEntry(szTempGroup.getData()))
+			if (!hGroup.FindEntry(szTempGroup.c_str()))
 			{
-				if (hGroup.Rename(Filename.getData(), szTempGroup.getData()))
+				if (hGroup.Rename(Filename.c_str(), szTempGroup.c_str()))
 				{
-					Filename.Copy(szTempGroup);
+					Filename = szTempGroup;
 				}
 				else
 				{
 					// Could not rename. Not fatal; just use old file
-					LogF("Error adjusting crew info for %s into %s: Rename error from %s to %s!", Name, hGroup.GetFullName().c_str(), Filename.getData(), szTempGroup.getData());
+					LogF("Error adjusting crew info for %s into %s: Rename error from %s to %s!", Name, hGroup.GetFullName().c_str(), Filename.c_str(), szTempGroup.c_str());
 				}
 			}
 		}
 	}
 	// Open group
 	C4Group hTemp;
-	if (!hTemp.OpenAsChild(&hGroup, Filename.getData(), false, true))
+	if (!hTemp.OpenAsChild(&hGroup, Filename.c_str(), false, true))
 	{
 		return false;
 	}
@@ -204,10 +207,10 @@ void C4ObjectInfo::Recruit()
 	C4Def *pDef = ::Definitions.ID2Def(id);
 	if (pDef && pDef->pRankNames)
 	{
-		StdStrBuf sRank(pDef->pRankNames->GetRankName(Rank, true));
+		std::optional<std::string> sRank = pDef->pRankNames->GetRankName(Rank, true);
 		if (sRank)
 		{
-			sRankName.Copy(sRank);
+			sRankName = std::move(*sRank);
 		}
 	}
 }

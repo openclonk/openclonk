@@ -37,7 +37,7 @@ public:
 	bool HasDied;
 	int32_t ControlCount;
 	class C4Def *pDef; // definition to ID - only resolved if defs were loaded at object info loading time
-	StdCopyStrBuf Filename;
+	std::string Filename;
 	C4ObjectInfo *Next;
 public:
 	void Default();

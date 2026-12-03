@@ -41,7 +41,7 @@ extern const char *C4AulWarningMessages[];
 class C4AulError : public std::exception
 {
 protected:
-	StdCopyStrBuf sMessage;
+	std::string sMessage;
 
 public:
 	~C4AulError() override = default; // destructor
@@ -88,16 +88,16 @@ protected:
 // actually just writes to an internal buffer
 class C4AulUserFile
 {	
-	StdCopyStrBuf sContents;
+	std::string sContents;
 	int32_t handle;
 
 public:
 	C4AulUserFile(int32_t handle) : handle(handle) {}
-	void Write(const char *data, size_t data_length) { sContents.Append(data, data_length); }
+	void Write(const char *data, size_t data_length) { sContents.append(data, data_length); }
 
-	const char *GetFileContents() { return sContents.getData(); }
-	StdStrBuf GrabFileContents() { StdStrBuf r; r.Take(sContents); return r; }
-	size_t GetFileLength() { return sContents.getLength(); }
+	const char *GetFileContents() { return sContents.c_str(); }
+	std::string GrabFileContents() { return std::move(sContents); }
+	size_t GetFileLength() { return sContents.size(); }
 	int32_t GetHandle() const { return handle; }
 };
 

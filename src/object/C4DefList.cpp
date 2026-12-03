@@ -115,12 +115,12 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	if (!nDef)
 	{
 		C4ComponentHost title_file;
-		StdCopyStrBuf title;
+		StdStrBuf title;
 		C4Language::LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx);
 		if (title_file.GetLanguageString(Config.General.LanguageEx, title))
 		{
-			StdCopyStrBuf group_path(hGroup.GetFullName());
-			group_path.ReplaceChar(AltDirectorySeparator, DirectorySeparator);
+			std::string group_path = hGroup.GetFullName();
+			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);
 			localized_group_folder_names[group_path] = title;
 		}
 	}
@@ -188,8 +188,8 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 			LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),pDef->GetName(),pLastDef->id.ToString());
 			if (Config.Graphics.VerboseObjectLoading >= 2)
 			{
-				LogF("      Old def at %s",pLastDef->Filename.getData());
-				LogF("     Overload by %s",pDef->Filename.getData());
+				LogF("      Old def at %s",pLastDef->Filename.c_str());
+				LogF("     Overload by %s",pDef->Filename.c_str());
 			}
 		}
 
@@ -267,7 +267,7 @@ C4Def* C4DefList::ID2Def(C4ID id)
 	return nullptr;
 }
 
-C4Def * C4DefList::GetByName(const StdStrBuf & name)
+C4Def * C4DefList::GetByName(const std::string & name)
 {
 	return ID2Def(C4ID(name));
 }
@@ -325,7 +325,7 @@ C4Def *C4DefList::GetByPath(const char *szPath)
 	// search defs
 	const char *szDefPath;
 	for (C4Def *pDef = FirstDef; pDef; pDef = pDef->Next)
-		if ((szDefPath = Config.AtRelativePath(pDef->Filename.getData())))
+		if ((szDefPath = Config.AtRelativePath(pDef->Filename.c_str())))
 			if (SEqual2NoCase(szPath, szDefPath))
 			{
 				// the definition itself?
@@ -429,7 +429,7 @@ bool C4DefList::Reload(C4Def *pDef, DWORD dwLoadWhat, const char *szLanguage, C4
 	pDef->Clear(); // Assume filename is being kept
 	// Reload def
 	C4Group hGroup;
-	if (!hGroup.Open(pDef->Filename.getData())) return false;
+	if (!hGroup.Open(pDef->Filename.c_str())) return false;
 	// clear all skeletons in that group, so that deleted skeletons are also deleted in the engine
 	SkeletonLoader->RemoveSkeletonsInGroup(hGroup.GetName());
 	// load the definition
@@ -531,7 +531,7 @@ StdMeshSkeletonLoader& C4DefList::GetSkeletonLoader()
 const char *C4DefList::GetLocalizedGroupFolderName(const char *folder_path) const
 {
 	// lookup in map
-	auto iter = localized_group_folder_names.find(StdCopyStrBuf(folder_path));
+	auto iter = localized_group_folder_names.find(folder_path);
 	if (iter == localized_group_folder_names.end()) return nullptr;
-	return iter->second.getData();
+	return iter->second.c_str();
 }

@@ -178,10 +178,10 @@ bool C4Game::OpenScenario()
 {
 
 	// Scenario from record stream
-	if (RecordStream.getSize())
+	if (!RecordStream.empty())
 	{
 		StdStrBuf RecordFile;
-		if (!C4Playback::StreamToRecord(RecordStream.getData(), &RecordFile))
+		if (!C4Playback::StreamToRecord(RecordStream.c_str(), &RecordFile))
 		{
 			LogFatal("[!] Could not process record stream data!");
 			return false;
@@ -276,7 +276,12 @@ bool C4Game::OpenScenario()
 
 	// Title
 	C4Language::LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx);
-	if (!Title.GetLanguageString(Config.General.LanguageEx, ScenarioTitle))
+	StdStrBuf title;
+	if (Title.GetLanguageString(Config.General.LanguageEx, title))
+	{
+		ScenarioTitle = title;
+	}
+	else
 	{
 		ScenarioTitle = C4S.Head.Title;
 	}
@@ -314,10 +319,10 @@ void C4Game::CloseScenario()
 	GroupSet.CloseFolders();
 	pParentGroup = nullptr;
 	// remove if temporary
-	if (TempScenarioFile)
+	if (!TempScenarioFile.empty())
 	{
-		EraseItem(TempScenarioFile.getData());
-		TempScenarioFile.Clear();
+		EraseItem(TempScenarioFile.c_str());
+		TempScenarioFile.clear();
 	}
 	// clear scenario section
 	// this removes any temp files, which may yet need to be used by any future features
@@ -507,7 +512,7 @@ bool C4Game::Init()
 		{
 			return false;
 		}
-		TempScenarioFile.Copy(ScenarioFilename);
+		TempScenarioFile = ScenarioFilename;
 
 		// get everything else
 		if (!Parameters.GameRes.RetrieveFiles())
@@ -697,9 +702,9 @@ void C4Game::Clear()
 	C4AulProfiler::Abort();
 
 	// next mission (shoud have been transferred to C4Application now if next mission was desired)
-	NextMission.Clear();
-	NextMissionText.Clear();
-	NextMissionDesc.Clear();
+	NextMission.clear();
+	NextMissionText.clear();
+	NextMissionDesc.clear();
 
 	// Clear control
 	Network.Clear();
@@ -722,8 +727,8 @@ void C4Game::Clear()
 	Title.Clear();
 	Names.Clear();
 	GameText.Clear();
-	RecordDumpFile.Clear();
-	RecordStream.Clear();
+	RecordDumpFile.clear();
+	RecordStream.clear();
 
 #ifdef WITH_QT_EDITOR
 	// clear console pointers held into script engine
@@ -1814,7 +1819,7 @@ void C4Game::Default()
 	pJoinReference = nullptr;
 	StartupPlayerCount = 0;
 	StartupTeamCount = 0;
-	ScenarioTitle.Ref("");
+	ScenarioTitle.clear();
 	HaltCount = 0;
 	fReferenceDefinitionOverride = false;
 	Evaluated = false;
@@ -1854,8 +1859,8 @@ void C4Game::Default()
 	pNetworkStatistics.reset();
 	::Application.MusicSystem.ClearGame();
 	DebugPort = 0;
-	DebugPassword.Clear();
-	DebugHost.Clear();
+	DebugPassword.clear();
+	DebugHost.clear();
 	DebugWait = false;
 	assert(!ScriptGuiRoot);
 	ScriptGuiRoot.reset();
@@ -1949,33 +1954,33 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				drawY -= 5.0f; // aesthetical offset
 
 				// compose string
-				StdStrBuf text;
+				std::string text;
 				if (Config.Graphics.ShowCrewNames)
 				if (Config.Graphics.ShowCrewCNames)
 				{
-					text.Format("%s (%s)", crew->GetName(), player->GetName());
+					text = FormatString("%s (%s)", crew->GetName(), player->GetName());
 				}
 				else
 				{
-					text.Copy(player->GetName() ? player->GetName() : "");
+					text = player->GetName() ? player->GetName() : "";
 				}
 				else
 				{
-					text.Copy(crew->GetName() ? crew->GetName() : "");
+					text = crew->GetName() ? crew->GetName() : "";
 				}
 
 				// Word wrap to cgo width
 				int32_t char_width, dummy;
 				::GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
 				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, char_width), 20);
-				SWordWrap(text.getMData(), ' ', '|', iMaxLine);
+				SWordWrap(text.data(), ' ', '|', iMaxLine);
 
 				// Center text vertically, too
 				int textWidth, textHeight;
-				::GraphicsResource.FontRegular.GetTextExtent(text.getData(), textWidth, textHeight, true);
+				::GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
 
 				// Draw
-				pDraw->TextOut(text.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) / 2.0, player->ColorDw | 0x7f000000, ACenter);
+				pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) / 2.0, player->ColorDw | 0x7f000000, ACenter);
 			}
 		}
 		else if (drawCursorInfo)
@@ -1990,18 +1995,18 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 			if (cursor->Info)
 			{
 				int32_t texthgt = ::GraphicsResource.FontRegular.GetLineHeight();
-				StdStrBuf str;
+				std::string str;
 				if (cursor->Info->Rank > 0)
 				{
-					str.Format("%s|%s", cursor->Info->sRankName.getData(), cursor->GetName());
+					str = FormatString("%s|%s", cursor->Info->sRankName.c_str(), cursor->GetName());
 					texthgt += texthgt;
 				}
 				else
 				{
-					str = cursor->GetName();
+					str = cursor->GetName() ? cursor->GetName() : "";
 				}
 
-				pDraw->TextOut(str.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+				pDraw->TextOut(str.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
 					drawX,
 					drawY - static_cast<float>(texthgt) / 2.0,
 					0xffff0000, ACenter);
@@ -2078,9 +2083,9 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		compiler->Value(mkNamingAdapt(mkStringAdaptMA(CurrentScenarioSection),        "CurrentScenarioSection", ""));
 		compiler->Value(mkNamingAdapt(fResortAnyObject,      "ResortAnyObj",          false));
 		compiler->Value(mkNamingAdapt(mkParAdapt(GlobalSoundModifier, numbers),   "GlobalSoundModifier", C4Value()));
-		compiler->Value(mkNamingAdapt(NextMission,           "NextMission",           StdCopyStrBuf()));
-		compiler->Value(mkNamingAdapt(NextMissionText,       "NextMissionText",       StdCopyStrBuf()));
-		compiler->Value(mkNamingAdapt(NextMissionDesc,       "NextMissionDesc",       StdCopyStrBuf()));
+		compiler->Value(mkNamingAdapt(NextMission,           "NextMission",           std::string()));
+		compiler->Value(mkNamingAdapt(NextMissionText,       "NextMissionText",       std::string()));
+		compiler->Value(mkNamingAdapt(NextMissionDesc,       "NextMissionDesc",       std::string()));
 		compiler->NameEnd();
 
 		// Music settings
@@ -2270,13 +2275,13 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		bool fOkay = true;
 		fOkay = sfcPic->SavePNG(Config.AtTempPath(C4CFN_TempTitle), false, false, false);
 
-		StdStrBuf destFilename = FormatString("%s.png",C4CFN_ScenarioTitle);
+		std::string destFilename = FormatString("%s.png",C4CFN_ScenarioTitle);
 		delete sfcPic;
 		if (!fOkay)
 		{
 			return false;
 		}
-		if (!group.Move(Config.AtTempPath(C4CFN_TempTitle),destFilename.getData()))
+		if (!group.Move(Config.AtTempPath(C4CFN_TempTitle),destFilename.c_str()))
 		{
 			return false;
 		}
@@ -2402,19 +2407,19 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	}
 
 	// Create savegame subfolder(s)
-	StdStrBuf save_folder;
+	std::string save_folder;
 	for (uint32_t i = 0; i < SCharCount(DirectorySeparator, filename); i++)
 	{
-		save_folder.Copy(Config.AtUserDataPath(C4CFN_Savegames));
-		save_folder.AppendBackslash();
+		save_folder = Config.AtUserDataPath(C4CFN_Savegames);
+		AppendBackslash(save_folder);
 		// Append filename up to the (i+1)-th directory separator
 		const char *folder_end = filename;
 		for (uint32_t j = 0; j <= i; j++)
 		{
 			folder_end = std::strchr(folder_end, DirectorySeparator) + (j < i ? 1 : 0);
 		}
-		save_folder.Append(filename, folder_end - filename);
-		if (!Config.General.CreateSaveFolder(save_folder.getData(), title))
+		save_folder.append(filename, folder_end - filename);
+		if (!Config.General.CreateSaveFolder(save_folder.c_str(), title))
 		{
 			Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 			return false;
@@ -2422,11 +2427,10 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	}
 
 	// Compose savegame filename
-	StdStrBuf save_path;
-	save_path.Format("%s%c%s", Config.AtUserDataPath(C4CFN_Savegames), DirectorySeparator, filename);
+	std::string save_path = FormatString("%s%c%s", Config.AtUserDataPath(C4CFN_Savegames), DirectorySeparator, filename);
 
 	// Must not be the scenario file that is currently open
-	if (ItemIdentical(ScenarioFilename, save_path.getData()))
+	if (ItemIdentical(ScenarioFilename, save_path.c_str()))
 	{
 		StartSoundEffect("UI::Error");
 		::GraphicsSystem.FlashMessage(LoadResStr("IDS_GAME_NOSAVEONCURR"));
@@ -2441,7 +2445,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	// Save to target scenario file
 	C4GameSave *game_save;
 	game_save = new C4GameSaveSavegame();
-	if (!game_save->Save(save_path.getData()))
+	if (!game_save->Save(save_path.c_str()))
 	{
 		Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 		delete game_save;
@@ -2515,7 +2519,7 @@ bool C4Game::ReloadDef(C4ID id)
 	if (!::GraphicsResource.RegisterMainGroups()) return false;
 
 	// Message
-	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.getData()));
+	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.c_str()));
 
 	// Reload def
 	bool reload_succeeded;
@@ -2608,7 +2612,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		{
 			Log("Debugger disabled. Not allowed in league.");
 		}
-		else if (!::C4AulDebug::InitDebug(DebugPassword.getData(), DebugHost.getData()))
+		else if (!::C4AulDebug::InitDebug(DebugPassword.c_str(), DebugHost.c_str()))
 		{
 			return false;
 		}
@@ -3782,9 +3786,9 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 	// Update menus
 	Console.UpdateMenus();
 	// Append player name to list of session player names (no duplicates)
-	if (!SIsModule(PlayerNames.getData(), player->GetName()))
+	if (!SIsModule(PlayerNames.c_str(), player->GetName()))
 	{
-		if (PlayerNames)
+		if (!PlayerNames.empty())
 		{
 			PlayerNames += ";";
 		}
@@ -3894,27 +3898,27 @@ void C4Game::Synchronize(bool save_player_files)
 
 bool C4Game::InitNetworkFromAddress(const char *address)
 {
-	StdCopyStrBuf strRefQueryFailed(LoadResStr("IDS_NET_REFQUERY_FAILED"));
+	std::string strRefQueryFailed(LoadResStr("IDS_NET_REFQUERY_FAILED"));
 	// Query reference
 	C4Network2RefClient RefClient;
 	if (!RefClient.Init() ||
 	    !RefClient.SetServer(address) ||
 	    !RefClient.QueryReferences())
 	{
-		LogFatal(FormatString(strRefQueryFailed.getData(), RefClient.GetError()).c_str());
+		LogFatal(FormatString(strRefQueryFailed.c_str(), RefClient.GetError()).c_str());
 		return false;
 	}
 
 	// We have to wait for the answer
-	StdStrBuf message = FormatString(LoadResStr("IDS_NET_REFQUERY_QUERYMSG"), address);
-	Log(message.getData());
+	std::string message = FormatString(LoadResStr("IDS_NET_REFQUERY_QUERYMSG"), address);
+	Log(message.c_str());
 
 	// Set up wait dialog
 	C4GUI::MessageDialog *dialog = nullptr;
 	if (!Application.isEditor)
 	{
 		// create & show
-		dialog = new C4GUI::MessageDialog(message.getData(), LoadResStr("IDS_NET_REFQUERY_QUERYTITLE"),
+		dialog = new C4GUI::MessageDialog(message.c_str(), LoadResStr("IDS_NET_REFQUERY_QUERYTITLE"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsMedium);
 		if (!dialog || !dialog->Show(::pGUI, true))
 		{
@@ -3942,7 +3946,7 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 	// Error?
 	if (!RefClient.isSuccess())
 	{
-		LogFatal(FormatString(strRefQueryFailed.getData(), RefClient.GetError()).c_str());
+		LogFatal(FormatString(strRefQueryFailed.c_str(), RefClient.GetError()).c_str());
 		return false;
 	}
 	// Get references
@@ -3950,7 +3954,7 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 	int32_t ref_count;
 	if (!RefClient.GetReferences(refs, ref_count) || ref_count <= 0)
 	{
-		LogFatal(FormatString(strRefQueryFailed.getData(), LoadResStr("IDS_NET_REFQUERY_NOREF")).c_str());
+		LogFatal(FormatString(strRefQueryFailed.c_str(), LoadResStr("IDS_NET_REFQUERY_NOREF")).c_str());
 		return false;
 	}
 	// Connect to first reference
@@ -3971,10 +3975,9 @@ bool C4Game::InitNetworkFromReferenceFile(const char *temp_filename)
 	// Load reference from temp file + delete the temp file
 	bool success = false;
 	C4Network2Reference ref;
-	StdStrBuf join_data;
-	if (join_data.LoadFromFile(temp_filename))
+	if (std::optional<std::string> join_data = LoadFileToString(temp_filename))
 	{
-		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(ref, "Reference"), join_data);
+		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(ref, "Reference"), *join_data);
 		success = true;
 	}
 	EraseFile(temp_filename);
@@ -3995,7 +3998,7 @@ bool C4Game::InitNetworkFromReference(const C4Network2Reference &reference)
 		return false;
 	}
 	// Save scenario title
-	ScenarioTitle = reference.getTitle();
+	ScenarioTitle = reference.getTitle() ? reference.getTitle() : "";
 	// Log
 	LogF(LoadResStr("IDS_NET_JOINGAMEBY"), host_data->getName());
 	// Init clients
@@ -4837,7 +4840,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 		}
 		else
 		{
-			throw C4AulExecError(FormatString("Invalid value for translation: %s", input_string.GetDataString().getData()).c_str());
+			throw C4AulExecError(FormatString("Invalid value for translation: %s", input_string.GetDataString().c_str()).c_str());
 		}
 	}
 	// This is a proplist. Resolve the language as the key.

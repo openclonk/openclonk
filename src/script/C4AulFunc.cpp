@@ -35,23 +35,23 @@ C4AulFunc::~C4AulFunc()
 		::ScriptEngine.FuncLookUp.Remove(this);
 }
 
-StdStrBuf C4AulFunc::GetFullName() const
+std::string C4AulFunc::GetFullName() const
 {
-	StdStrBuf r;
+	std::string r;
 	// "lost" function?
 	if (!Parent)
 	{
-		r.Ref("(unowned) ");
+		r = "(unowned) ";
 	}
 	else
 	{
-		r.Take(Parent->GetDataString());
-		r.AppendChar('.');
+		r = Parent->GetDataString();
+		r += '.';
 	}
 	if (GetName())
-		r.Append(Name->GetData());
+		r += Name->GetData();
 	else
-		r.Append("(unnamed)");
+		r += "(unnamed)";
 	return r;
 }
 

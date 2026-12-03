@@ -339,7 +339,7 @@ void SetClientPrefix(std::string &sFilename, const char *szClient)
 
 bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList &rStoreList)
 {
-	StdStrBuf sTempFilename;
+	std::string sTempFilename;
 	bool fSuccess = true;
 	// Save to external player files and add to group
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
@@ -351,19 +351,19 @@ bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList
 		// save over original file?
 		bool fStoreOnOriginal = (!fStoreTiny && pNfo->GetType() == C4PT_User);
 		// Create temporary file
-		sTempFilename.Copy(Config.AtTempPath(pNfo->GetFilename()));
+		sTempFilename = Config.AtTempPath(pNfo->GetFilename());
 		if (fStoreOnOriginal)
-			if (!C4Group_CopyItem(pPlr->Filename, sTempFilename.getData()))
+			if (!C4Group_CopyItem(pPlr->Filename, sTempFilename.c_str()))
 				return false;
 		// Open group
 		C4Group PlrGroup;
-		if (!PlrGroup.Open(sTempFilename.getData(), !fStoreOnOriginal))
+		if (!PlrGroup.Open(sTempFilename.c_str(), !fStoreOnOriginal))
 			return false;
 		// Save player
 		if (!pPlr->Save(PlrGroup, true, fStoreOnOriginal)) return false;
 		PlrGroup.Close();
 		// Add temp file to group
-		if (!hGroup.Move(sTempFilename.getData(), pNfo->GetFilename())) return false;
+		if (!hGroup.Move(sTempFilename.c_str(), pNfo->GetFilename())) return false;
 	}
 	return fSuccess;
 }

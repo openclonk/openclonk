@@ -164,7 +164,7 @@ public:
 	// Commands
 	C4Command *Command;
 
-	StdCopyStrBuf nInfo;
+	std::string nInfo;
 
 	class C4GraphicsOverlay *pGfxOverlay;  // singly linked list of overlay graphics
 protected:
@@ -291,7 +291,7 @@ public:
 	BYTE GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
 	BYTE GetMomentum(C4Real &rxdir, C4Real &rydir) const;
 	C4Real GetSpeed() const;
-	StdStrBuf GetDataString();
+	std::string GetDataString();
 	void SetName (const char *NewName = nullptr) override;
 	int32_t GetValue(C4Object *pInBase, int32_t iForPlayer);
 	bool SetOwner(int32_t iOwner);
@@ -353,7 +353,7 @@ public:
 
 	bool AdjustWalkRotation(int32_t iRangeX, int32_t iRangeY, int32_t iSpeed);
 
-	StdStrBuf GetInfoString(); // return def desc plus effects
+	std::string GetInfoString(); // return def desc plus effects
 
 	bool CanConcatPictureWith(C4Object *pOtherObject) const; // return whether this object should be grouped with the other in activation lists, contents list, etc.
 

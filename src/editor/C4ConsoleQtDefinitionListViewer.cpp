@@ -139,7 +139,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 	{
 		if (node->def)
 		{
-			node->def->ConsoleGroupPath.Copy(group_names.join('/').toUtf8());
+			node->def->ConsoleGroupPath = group_names.join('/').toUtf8().constData();
 		}
 		// Walk over tree. Remember groups in group_names string list.
 		if (!node->items.empty())
