@@ -31,11 +31,9 @@ C4Team::C4Team(const C4Team &rCopy)
 		: piPlayers(new int32_t[rCopy.GetPlayerCount()]),
 		iPlayerCount(rCopy.GetPlayerCount()),
 		iPlayerCapacity(rCopy.GetPlayerCount()),
-		iID(rCopy.GetID()), iPlrStartIndex(rCopy.iPlrStartIndex), dwClr(rCopy.dwClr),
+		iID(rCopy.GetID()), Name(rCopy.Name), iPlrStartIndex(rCopy.iPlrStartIndex), dwClr(rCopy.dwClr),
 		sIconSpec(rCopy.sIconSpec), iMaxPlayer(rCopy.iMaxPlayer)
 {
-	// copy name
-	SCopy(rCopy.GetName(), Name, C4MaxName);
 	// copy players
 	for (int32_t i = 0; i < iPlayerCount; i++)
 		piPlayers[i] = rCopy.GetIndexedPlayer(i);
@@ -45,7 +43,7 @@ void C4Team::Clear()
 {
 	delete [] piPlayers; piPlayers = nullptr;
 	iPlayerCount = iPlayerCapacity = iMaxPlayer = 0;
-	iID = 0; *Name=0;
+	iID = 0; Name.clear();
 	sIconSpec.clear();
 }
 
@@ -126,7 +124,9 @@ void C4Team::CompileFunc(StdCompiler *pComp)
 {
 	if (pComp->isDeserializer()) Clear();
 	pComp->Value(mkNamingAdapt(iID,                  "id",             0));
-	pComp->Value(mkNamingAdapt(mkStringAdaptMA(Name), "Name",          ""));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Name, StdCompiler::RCT_All), "Name",          ""));
+	// team names come from the network: keep them as short as the old name buffer
+	if (pComp->isDeserializer() && Name.size() > C4MaxName) Name.resize(C4MaxName);
 	pComp->Value(mkNamingAdapt(iPlrStartIndex,       "PlrStartIndex",  0));
 	pComp->Value(mkNamingAdapt(iPlayerCount,         "PlayerCount", 0));
 	if (pComp->isDeserializer()) { delete [] piPlayers; piPlayers = new int32_t [iPlayerCapacity = iPlayerCount]; ZeroMem(piPlayers, sizeof(*piPlayers) * iPlayerCount); }
@@ -361,7 +361,7 @@ C4Team *C4TeamList::CreateTeam(const char *szName)
 	// custom team
 	C4Team *pNewTeam = new C4Team();
 	pNewTeam->iID = iLastTeamID + 1;
-	SCopy(szName, pNewTeam->Name, C4MaxName);
+	pNewTeam->Name = std::string(szName).substr(0, C4MaxName);
 	AddTeam(pNewTeam);
 	pNewTeam->RecheckColor(*this);
 	return pNewTeam;

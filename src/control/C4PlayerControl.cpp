@@ -284,11 +284,11 @@ bool C4PlayerControlAssignment::ResolveRefs(C4PlayerControlAssignmentSet *pParen
 		// check if this is a key reference. A key reference must be preceded by CON_
 		// it may also be preceded by modifiers (Shift+), which are already set in rKeyComboItem.Key.dwShift
 		bool is_key_reference = false;
-		int last_shift_delim_pos;
-		if (szKeyName && *szKeyName)
+		if (*szKeyName)
 		{
-			if ((last_shift_delim_pos=SCharLastPos('+', szKeyName)) > -1) szKeyName += last_shift_delim_pos+1;
-			if (SEqual2(szKeyName, "CON_"))
+			size_t last_shift_delim_pos = rKeyComboItem.sKeyName.rfind('+');
+			if (last_shift_delim_pos != std::string::npos) szKeyName += last_shift_delim_pos+1;
+			if (StartsWith(szKeyName, "CON_"))
 			{
 				is_key_reference = true;
 				szKeyName +=4;

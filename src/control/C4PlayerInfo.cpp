@@ -387,17 +387,16 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 			// set initial flag for first-time join packet
 			dwFlags |= CIF_Initial;
 		// join all players in list
-		if ((iPlayerCapacity = (szJoinFilenames ? SModuleCount(szJoinFilenames) : 0) + !!pAddInfo))
+		if ((iPlayerCapacity = (szJoinFilenames ? ModuleCount(szJoinFilenames) : 0) + !!pAddInfo))
 		{
 			ppPlayers = new C4PlayerInfo *[iPlayerCapacity];
 			if (szJoinFilenames)
 			{
-				std::string szPlrFile;
 				for (int32_t i=0; i<iPlayerCapacity; ++i)
-					if (SGetModule(szJoinFilenames, i, szPlrFile))
+					if (std::optional<std::string> PlrFile = GetModule(szJoinFilenames, i))
 					{
 						C4PlayerInfo *pNewInfo = new C4PlayerInfo();
-						if (pNewInfo->LoadFromLocalFile(szPlrFile.c_str()))
+						if (pNewInfo->LoadFromLocalFile(PlrFile->c_str()))
 						{
 							// player def loaded; register and count it
 							ppPlayers[iPlayerCount++] = pNewInfo;
@@ -407,7 +406,7 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 							// loading failure; clear info class
 							delete pNewInfo;
 							// 
-							Log(FormatString(LoadResStr("IDS_ERR_LOAD_PLAYER"), szPlrFile.c_str()).c_str());
+							Log(FormatString(LoadResStr("IDS_ERR_LOAD_PLAYER"), PlrFile->c_str()).c_str());
 						}
 					}
 			}
