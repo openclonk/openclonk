@@ -509,7 +509,7 @@ void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
 	{
 		bool success = false;
 #ifdef _WIN32
-		auto path = GetWideChar(::Config.General.UserDataPath);
+		auto path = GetWideChar(::Config.General.UserDataPath.c_str());
 		intptr_t iError = (intptr_t) ::ShellExecute(nullptr, L"open", path, nullptr, path, SW_SHOW);
 		if (iError > 32) success = true;
 #else
