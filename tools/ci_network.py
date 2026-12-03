@@ -254,6 +254,16 @@ def main():
 		for problem in problems:
 			print(problem)
 		print('FAILED, logs in %s' % root)
+		# CI uploads this folder: all logs and configs of every process
+		artifacts = os.environ.get('OC_TEST_ARTIFACT_DIR')
+		if artifacts:
+			for folder, _, files in os.walk(root):
+				for name in files:
+					if name.endswith(('.log', '.txt')):
+						target = os.path.join(artifacts, os.path.relpath(folder, root))
+						os.makedirs(target, exist_ok=True)
+						shutil.copy(os.path.join(folder, name), target)
+			print('logs copied to %s' % artifacts)
 	else:
 		print('host and %d clients: checksum %d' % (len(sums) - 1, sums[host.name]))
 		print('%s left at frame %d, %s joined the running game' % (leaver.name, LEAVE_FRAME, joiner.name))

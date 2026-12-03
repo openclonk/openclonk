@@ -69,7 +69,17 @@ jobs:
       - name: Record and playback
         run: python3 tools/ci_replay.py build
       - name: Network game
+        env:
+          OC_TEST_ARTIFACT_DIR: ${{ github.workspace }}/network-logs
         run: python3 tools/ci_network.py build
+      - name: Upload network test logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: network-logs-${{ github.job }}
+          path: network-logs
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The full game with the Qt 6 editor, so that the editor keeps compiling
   linux-editor:
@@ -151,7 +161,17 @@ jobs:
       - name: Record and playback
         run: python3 tools/ci_replay.py build
       - name: Network game
+        env:
+          OC_TEST_ARTIFACT_DIR: ${{ github.workspace }}/network-logs
         run: python3 tools/ci_network.py build
+      - name: Upload network test logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: network-logs-${{ github.job }}
+          path: network-logs
+          if-no-files-found: ignore
+          retention-days: 14
 
   windows:
     runs-on: windows-latest
@@ -199,7 +219,17 @@ jobs:
       - name: Record and playback
         run: python tools/ci_replay.py build
       - name: Network game
+        env:
+          OC_TEST_ARTIFACT_DIR: ${{ github.workspace }}/network-logs
         run: python tools/ci_network.py build
+      - name: Upload network test logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: network-logs-${{ github.job }}
+          path: network-logs
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Only on request (workflow_dispatch with compare_platforms), e.g. after
   # bigger changes: every test scenario must end with the same sync value on
