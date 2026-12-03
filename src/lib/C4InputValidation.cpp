@@ -24,24 +24,31 @@ namespace C4InVal
 {
 	bool ValidateString(char *szString, ValidationOption eOption, size_t iMaxSize)
 	{
-		// validate in a StdStrBuf. Does one alloc and copy :(
-		StdStrBuf buf; buf.Copy(szString);
-		bool fInvalid = ValidateString(buf, eOption);
-		if (fInvalid) SCopy(buf.getData(), szString, iMaxSize);
+		std::string text = szString;
+		bool fInvalid = ValidateString(text, eOption);
+		if (fInvalid) SCopy(text.c_str(), szString, iMaxSize);
 		return fInvalid;
 	}
 
 	bool ValidateString(StdStrBuf &rsString, ValidationOption eOption)
 	{
+		std::string text = rsString;
+		bool fInvalid = ValidateString(text, eOption);
+		if (fInvalid) rsString.Copy(text.c_str(), text.size());
+		return fInvalid;
+	}
+
+	bool ValidateString(std::string &rsString, ValidationOption eOption)
+	{
 		bool fValid = true;
 		// validation depending on option
 		// check min length
-		if (!rsString.getLength())
+		if (rsString.empty())
 		{
 			// empty if not allowed?
 			if (eOption != VAL_NameAllowEmpty && eOption != VAL_NameExAllowEmpty && eOption != VAL_Comment)
 			{
-				rsString.Copy("empty");
+				rsString = "empty";
 				fValid = false;
 			}
 		}
@@ -49,38 +56,38 @@ namespace C4InVal
 		{
 		case VAL_Filename: // regular filenames only
 			// absolutely no directory traversal
-			if (rsString.ReplaceChar('/', '_')) fValid = false;
-			if (rsString.ReplaceChar('\\', '_')) fValid = false;
+			if (ReplaceChar(rsString, '/', '_')) fValid = false;
+			if (ReplaceChar(rsString, '\\', '_')) fValid = false;
 
 			// fallthrough to general file name validation
 		case VAL_SubPathFilename: // filenames and optional subpath
 			// do not traverse upwards in file hierarchy
-			if (rsString.Replace("..", "__")) fValid = false;
-			if (*rsString.getData() == '/' || *rsString.getData() == '\\') { *rsString.getMData() = '_'; fValid = false; }
+			if (ReplaceAll(rsString, "..", "__")) fValid = false;
+			if (!rsString.empty() && (rsString[0] == '/' || rsString[0] == '\\')) { rsString[0] = '_'; fValid = false; }
 
 			// fallthrough to general file name validation
 		case VAL_FullPath:        // full filename paths
 			// some characters are prohibited in filenames in general
-			if (rsString.ReplaceChar('*', '_')) fValid = false;
-			if (rsString.ReplaceChar('?', '_')) fValid = false;
-			if (rsString.ReplaceChar('<', '_')) fValid = false;
-			if (rsString.ReplaceChar('>', '_')) fValid = false;
+			if (ReplaceChar(rsString, '*', '_')) fValid = false;
+			if (ReplaceChar(rsString, '?', '_')) fValid = false;
+			if (ReplaceChar(rsString, '<', '_')) fValid = false;
+			if (ReplaceChar(rsString, '>', '_')) fValid = false;
 			// ';' and '|' is never allowed in filenames, because it would cause problems in many engine internal file lists
-			if (rsString.ReplaceChar(';', '_')) fValid = false;
-			if (rsString.ReplaceChar('|', '_')) fValid = false;
+			if (ReplaceChar(rsString, ';', '_')) fValid = false;
+			if (ReplaceChar(rsString, '|', '_')) fValid = false;
 			// the colon is generally prohibited except at pos 2 (C:\...), because it could lead to creation of (invisible) streams on NTFS
-			if (rsString.ReplaceChar(':', '_')) fValid = false;
-			if (*rsString.getData() == ':') { *rsString.getMData() = '_'; fValid = false; }
+			if (ReplaceChar(rsString, ':', '_')) fValid = false;
+			if (!rsString.empty() && rsString[0] == ':') { rsString[0] = '_'; fValid = false; }
 			// validate drive letter
-			if (rsString.getLength()>=2 && *rsString.getPtr(1) == ':')
+			if (rsString.size() >= 2 && rsString[1] == ':')
 			{
 				if (eOption != VAL_FullPath)
 				{
-					*rsString.getMPtr(1)='_'; fValid = false;
+					rsString[1] = '_'; fValid = false;
 				}
-				else if (!isalpha((unsigned char)*rsString.getData()) || (*rsString.getPtr(2)!='\\' && *rsString.getPtr(2)!='/'))
+				else if (!isalpha((unsigned char)rsString[0]) || rsString.size() < 3 || (rsString[2] != '\\' && rsString[2] != '/'))
 				{
-					*rsString.getMData()=*rsString.getMPtr(1)='_'; fValid = false;
+					rsString[0] = rsString[1] = '_'; fValid = false;
 				}
 			}
 			break;
@@ -88,95 +95,68 @@ namespace C4InVal
 		case VAL_NameNoEmpty:
 		case VAL_NameAllowEmpty:
 			// no markup
-			if (C4Markup::StripMarkup(&rsString)) { fValid = false; }
+			if (C4Markup::StripMarkup(rsString)) { fValid = false; }
 			// trim spaces
-			if (rsString.TrimSpaces()) fValid = false;
+			if (TrimSpaces(rsString)) fValid = false;
 			// min length
-			if (eOption == VAL_NameNoEmpty) if (!rsString.getLength()) { fValid = false; rsString.Copy("Unknown"); }
+			if (eOption == VAL_NameNoEmpty) if (rsString.empty()) { fValid = false; rsString = "Unknown"; }
 			// max length
-			if (rsString.getLength() > C4MaxName) { fValid = false; rsString.SetLength(C4MaxName); }
+			if (rsString.size() > C4MaxName) { fValid = false; rsString.resize(C4MaxName); }
 			break;
 
 		case VAL_NameExNoEmpty:
 		case VAL_NameExAllowEmpty:
 			// trim spaces
-			if (rsString.TrimSpaces()) fValid = false;
+			if (TrimSpaces(rsString)) fValid = false;
 			// min length
-			if (eOption == VAL_NameExNoEmpty) if (!rsString.getLength()) { fValid = false; rsString.Copy("Unknown"); }
+			if (eOption == VAL_NameExNoEmpty) if (rsString.empty()) { fValid = false; rsString = "Unknown"; }
 			// max length
-			if (rsString.getLength() > C4MaxLongName) { fValid = false; rsString.SetLength(C4MaxLongName); }
+			if (rsString.size() > C4MaxLongName) { fValid = false; rsString.resize(C4MaxLongName); }
 			break;
 
 		case VAL_IRCName: // nickname for IRC. a-z, A-Z, _^{[]} only; 0-9|- inbetween; max 30 characters
-			if (rsString.getLength() > 30) fValid = false;
-			if (rsString.getLength() < 2) fValid = false;
-			if (!rsString.ValidateChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_^{[]}", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_^{[]}0123456789|-")) { fValid = false; rsString.Copy("Guest"); }
-			if (SEqualNoCase(rsString.getData(), "NickServ")
-			    || SEqualNoCase(rsString.getData(), "ChanServ")
-			    || SEqualNoCase(rsString.getData(), "MemoServ")
-			    || SEqualNoCase(rsString.getData(), "OperServ")
-			    || SEqualNoCase(rsString.getData(), "HelpServ")) fValid = false;
-			if (!fValid) rsString.Copy("Guest");
+			if (rsString.size() > 30) fValid = false;
+			if (rsString.size() < 2) fValid = false;
+			if (!ValidateChars(rsString, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_^{[]}", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_^{[]}0123456789|-")) { fValid = false; rsString = "Guest"; }
+			if (EqualsNoCase(rsString, "NickServ")
+			    || EqualsNoCase(rsString, "ChanServ")
+			    || EqualsNoCase(rsString, "MemoServ")
+			    || EqualsNoCase(rsString, "OperServ")
+			    || EqualsNoCase(rsString, "HelpServ")) fValid = false;
+			if (!fValid) rsString = "Guest";
 			break;
 
 		case VAL_IRCPass: // password for IRC; max 31 characters
 			// max length; no spaces
-			if (rsString.getLength() > 31) { fValid = false; rsString.SetLength(31); }
-			if (rsString.getLength() < 2) { fValid = false; rsString.Copy("secret"); }
-			if (rsString.ReplaceChar(' ', '_')) fValid = false;
+			if (rsString.size() > 31) { fValid = false; rsString.resize(31); }
+			if (rsString.size() < 2) { fValid = false; rsString = "secret"; }
+			if (ReplaceChar(rsString, ' ', '_')) fValid = false;
 			break;
 
 		case VAL_IRCChannel: // IRC channel name
-		{ // needed for the vector
-			std::vector<StdCopyStrBuf> chans;
-			StdStrBuf SplitPart;
-			StdCopyStrBuf tmp; tmp.Copy(rsString);
-			while(tmp.SplitAtChar(',', &SplitPart)) // Split
+		{
+			std::string channels = rsString;
+			rsString.clear();
+			for (size_t i = 0; std::optional<std::string_view> section = GetSection(channels, i, ','); ++i)
 			{
-				chans.push_back(tmp);
-				tmp.Copy(SplitPart);
+				std::string chan(*section);
+				if (chan.size() > 32) { fValid = false; chan.resize(32); }
+				else if (chan.size() < 2) { fValid = false; chan.clear(); }
+				else if (chan[0] != '#' && chan[0] != '+') { fValid = false; chan.insert(0, 1, '#'); }
+				if (ReplaceChar(chan, ' ', '_')) fValid = false;
+				if (i > 0 && !rsString.empty() && rsString.back() != ',') rsString += ',';
+				rsString += chan;
 			}
-			chans.push_back(tmp);
-			rsString.Clear();
-			for(std::vector<StdCopyStrBuf>::iterator it = chans.begin(); it < chans.end(); ++it) // Reassemble clean
-			{
-				if (it->getLength() > 32) { fValid = false; it->SetLength(32); }
-				else if (it->getLength() < 2) { fValid = false; it->Clear(); }
-				else if (*it->getData() != '#' && *it->getData() != '+') { fValid = false; it->InsertChar('#', 0); }
-				if (it->ReplaceChar(' ', '_')) fValid = false;
-				rsString.Append(*it);
-				if(it+1 < chans.end() && it->getLength() > 0) rsString.Append(",");
-			}
-			if(rsString.getLength() < 2) rsString.Copy("#openclonk");
+			if (rsString.size() < 2) rsString = "#openclonk";
 			break;
 		}
 
 		case VAL_Comment: // comment - just limit length
-			if (rsString.getLength() > C4MaxComment) { fValid = false; rsString.SetLength(C4MaxComment); }
+			if (rsString.size() > C4MaxComment) { fValid = false; rsString.resize(C4MaxComment); }
 			break;
 
 		default:
 			assert(!"not yet implemented");
-		}
-		// issue warning for invalid adjustments
-		if (false) if (!fValid)
-		{
-			const char *szOption = "unknown";
-			switch (eOption)
-			{
-			case VAL_Filename:         szOption = "filename";         break;
-			case VAL_SubPathFilename:  szOption = "(sub-)filename";   break;
-			case VAL_FullPath:         szOption = "free filename";    break;
-			case VAL_NameNoEmpty:      szOption = "strict name";      break;
-			case VAL_NameExNoEmpty:    szOption = "name";             break;
-			case VAL_NameAllowEmpty:   szOption = "strict name*";     break;
-			case VAL_NameExAllowEmpty: szOption = "name*";            break;
-			case VAL_IRCName:          szOption = "IRC nick";         break;
-			case VAL_IRCPass:          szOption = "IRC password";     break;
-			case VAL_IRCChannel:       szOption = "IRC channel";      break;
-			case VAL_Comment:          szOption = "Comment";          break;
-			}
-			LogF(R"(WARNING: Adjusted invalid user input for "%s" to "%s")", szOption, rsString.getData());
 		}
 		return !fValid;
 	}

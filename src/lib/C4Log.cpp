@@ -41,21 +41,21 @@
 FILE *C4LogFile=nullptr;
 FILE *C4ShaderLogFile = nullptr;
 time_t C4LogStartTime;
-StdStrBuf sLogFileName;
+std::string sLogFileName;
 
-StdStrBuf sFatalError;
+std::string sFatalError;
 
 bool OpenLog()
 {
 	// open
 	sLogFileName = C4CFN_Log; int iLog = 2;
 #ifdef _WIN32
-	while (!(C4LogFile = _fsopen(Config.AtUserDataPath(sLogFileName.getData()), "wt", _SH_DENYWR)))
+	while (!(C4LogFile = _fsopen(Config.AtUserDataPath(sLogFileName.c_str()), "wt", _SH_DENYWR)))
 #elif defined(HAVE_SYS_FILE_H)
 	int fd = 0;
-	while (!(fd = open(Config.AtUserDataPath(sLogFileName.getData()), O_WRONLY | O_CREAT, 0644)) || flock(fd, LOCK_EX|LOCK_NB))
+	while (!(fd = open(Config.AtUserDataPath(sLogFileName.c_str()), O_WRONLY | O_CREAT, 0644)) || flock(fd, LOCK_EX|LOCK_NB))
 #else
-	while (!(C4LogFile = fopen(Config.AtUserDataPath(sLogFileName.getData()), "wb")))
+	while (!(C4LogFile = fopen(Config.AtUserDataPath(sLogFileName.c_str()), "wb")))
 #endif
 	{
 		// Already locked by another instance?
@@ -66,10 +66,10 @@ bool OpenLog()
 #endif
 		// If the file does not yet exist, the directory is r/o
 		// don't go on then, or we have an infinite loop
-		if (access(Config.AtUserDataPath(sLogFileName.getData()), 0))
+		if (access(Config.AtUserDataPath(sLogFileName.c_str()), 0))
 			return false;
 		// try different name
-		sLogFileName.Format(C4CFN_LogEx, iLog++);
+		sLogFileName = FormatString(C4CFN_LogEx, iLog++);
 	}
 #if !defined(_WIN32) && defined(HAVE_SYS_FILE_H)
 	ftruncate(fd, 0);
@@ -131,16 +131,14 @@ bool LogSilent(const char *szMessage, bool fConsole)
 
 	// add timestamp
 	time_t timenow; time(&timenow);
-	StdStrBuf TimeMessage;
-	TimeMessage.SetLength(11 + SLen(szMessage) + 1);
-	strftime(TimeMessage.getMData(), 11 + 1, "[%H:%M:%S] ", localtime(&timenow));
+	char timestamp[11 + 1];
+	strftime(timestamp, sizeof(timestamp), "[%H:%M:%S] ", localtime(&timenow));
 
 	// output until all data is written
 	const char *pSrc = szMessage;
 	do
 	{
-		// timestamp will always be that length
-		char *pDest = TimeMessage.getMData() + 11;
+		std::string TimeMessage = timestamp;
 
 		// copy rest of message, skip tags
 		C4Markup Markup(false);
@@ -151,21 +149,21 @@ bool LogSilent(const char *szMessage, bool fConsole)
 			while (*pSrc == '\r') pSrc++;
 			if (*pSrc == '\n') { pSrc++; break; }
 			// copy otherwise
-			if (*pSrc) *pDest++ = *pSrc++;
+			if (*pSrc) TimeMessage += *pSrc++;
 		}
-		*pDest++='\n'; *pDest = '\0';
+		TimeMessage += '\n';
 
 		// Save into log file
 		if (C4LogFile)
 		{
-			fputs(TimeMessage.getData(),C4LogFile);
+			fputs(TimeMessage.c_str(),C4LogFile);
 			fflush(C4LogFile);
 		}
 
 		// Save into record log file, if available
 		if(Control.GetRecord())
 		{
-			Control.GetRecord()->GetLogFile()->Write(TimeMessage.getData(), TimeMessage.getLength());
+			Control.GetRecord()->GetLogFile()->Write(TimeMessage.c_str(), TimeMessage.size());
 			#ifdef IMMEDIATEREC
 				Control.GetRecord()->GetLogFile()->Flush();
 			#endif
@@ -179,11 +177,11 @@ bool LogSilent(const char *szMessage, bool fConsole)
 			// debug: output to VC console when running with debugger
 			// Otherwise, print to stdout to allow capturing the log.
 			if (IsDebuggerPresent())
-				OutputDebugString(TimeMessage.GetWideChar());
+				OutputDebugString(GetWideChar(TimeMessage.c_str()));
 			else
 #endif
 			{
-				fputs(TimeMessage.getData(),stdout);
+				fputs(TimeMessage.c_str(),stdout);
 				fflush(stdout);
 			}
 		}
@@ -240,10 +238,10 @@ bool LogFatal(const char *szMessage)
 {
 	if (!szMessage) szMessage = "(null)";
 	// add to fatal error message stack - if not already in there (avoid duplication)
-	if (!SSearch(sFatalError.getData(), szMessage))
+	if (sFatalError.find(szMessage) == std::string::npos)
 	{
-		if (!sFatalError.isNull()) sFatalError.AppendChar('|');
-		sFatalError.Append(szMessage);
+		if (!sFatalError.empty()) sFatalError += '|';
+		sFatalError += szMessage;
 	}
 	// write to log - note that Log might overwrite a static buffer also used in szMessage
 	return !!Log(FormatString(LoadResStr("IDS_ERR_FATAL"), szMessage).c_str());
@@ -251,32 +249,28 @@ bool LogFatal(const char *szMessage)
 
 void ResetFatalError()
 {
-	sFatalError.Clear();
+	sFatalError.clear();
 }
 
 const char *GetFatalError()
 {
-	return sFatalError.getData();
+	return sFatalError.empty() ? nullptr : sFatalError.c_str();
 }
 
 bool LogF(const char *strMessage, ...)
 {
 	va_list args; va_start(args, strMessage);
-	// Compose formatted message
-	StdStrBuf Buf;
-	Buf.FormatV(strMessage, args);
-	// Log
-	return Log(Buf.getData());
+	std::string message = FormatStringV(strMessage, args);
+	va_end(args);
+	return Log(message.c_str());
 }
 
 bool LogSilentF(const char *strMessage, ...)
 {
 	va_list args; va_start(args, strMessage);
-	// Compose formatted message
-	StdStrBuf Buf;
-	Buf.FormatV(strMessage, args);
-	// Log
-	return LogSilent(Buf.getData());
+	std::string message = FormatStringV(strMessage, args);
+	va_end(args);
+	return LogSilent(message.c_str());
 }
 
 bool DebugLog(const char *strMessage)
@@ -290,25 +284,25 @@ bool DebugLog(const char *strMessage)
 bool DebugLogF(const char *strMessage ...)
 {
 	va_list args; va_start(args, strMessage);
-	StdStrBuf Buf;
-	Buf.FormatV(strMessage, args);
-	return DebugLog(Buf.getData());
+	std::string message = FormatStringV(strMessage, args);
+	va_end(args);
+	return DebugLog(message.c_str());
 }
 
 size_t GetLogPos()
 {
 	// get current log position
-	return FileSize(sLogFileName.getData());
+	return FileSize(sLogFileName.c_str());
 }
 
 bool GetLogSection(size_t iStart, size_t iLength, StdStrBuf &rsOut)
 {
 	if (!iLength) { rsOut.Clear(); return true; }
 	// read section from log file
-	StdStrBuf BufOrig;
-	if (!BufOrig.LoadFromFile(sLogFileName.getData())) return false;
-	char *szBuf = BufOrig.getMData();
-	size_t iSize = BufOrig.getSize(); // size excluding terminator
+	std::optional<std::string> BufOrig = LoadFileToString(sLogFileName.c_str());
+	if (!BufOrig) return false;
+	char *szBuf = BufOrig->data();
+	size_t iSize = BufOrig->size();
 	// reduce to desired buffer section
 	if (iStart > iSize) iStart = iSize;
 	if (iStart + iLength > iSize) iLength = iSize - iStart;
@@ -356,7 +350,7 @@ bool ShaderLog(const char *szMessage)
 bool ShaderLogF(const char *strMessage ...)
 {
 	va_list args; va_start(args, strMessage);
-	StdStrBuf Buf;
-	Buf.FormatV(strMessage, args);
-	return ShaderLog(Buf.getData());
+	std::string message = FormatStringV(strMessage, args);
+	va_end(args);
+	return ShaderLog(message.c_str());
 }

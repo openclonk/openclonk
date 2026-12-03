@@ -170,6 +170,14 @@ bool C4Markup::StripMarkup(char *szText)
 	return szText != szRead;
 }
 
+bool C4Markup::StripMarkup(std::string &text)
+{
+	// Stripping only ever shortens the text
+	bool stripped = StripMarkup(text.data());
+	text.resize(std::strlen(text.c_str()));
+	return stripped;
+}
+
 bool C4Markup::StripMarkup(StdStrBuf *sText)
 {
 	// strip any markup codes from given text buffer

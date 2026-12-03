@@ -44,6 +44,7 @@ namespace C4InVal
 	// input validation functions: Validate input by changing it to an allowed value if possible
 	// issues warnings in log and returns true if such an action is performed
 	bool ValidateString(char *szString, ValidationOption eOption, size_t iMaxSize);
+	bool ValidateString(std::string &rsString, ValidationOption eOption);
 	bool ValidateString(StdStrBuf &rsString, ValidationOption eOption);
 	bool ValidateInt(int32_t &riVal, int32_t iMinVal, int32_t iMaxVal);
 

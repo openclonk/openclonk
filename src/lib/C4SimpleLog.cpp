@@ -36,9 +36,9 @@ bool LogFatal(const char *strMessage) { return Log(strMessage); }
 #define IMPLEMENT_LOGF(func) \
   bool func(const char *msg, ...) { \
     va_list args; va_start(args, msg); \
-    StdStrBuf Buf; \
-    Buf.FormatV(msg, args); \
-    return Log(Buf.getData()); \
+    std::string message = FormatStringV(msg, args); \
+    va_end(args); \
+    return Log(message.c_str()); \
   }
 
 IMPLEMENT_LOGF(DebugLogF)
