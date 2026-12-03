@@ -19,67 +19,36 @@ set(C4SCRIPT_SOURCES
     ../src/script/C4ScriptStandaloneStubs.cpp
 )
 
-# Look for GTest and GMock
-# GMock's source package ships GTest too, so look for it first
-find_path(GMOCK_ROOT
-    NAMES "gmock-all.cc" "src/gmock-all.cc" "gmock/gmock-all.cc"
-    PATHS "/usr/src/gmock"
-    )
-find_path(GMOCK_INCLUDE_DIR
-    NAMES "gmock/gmock.h"
-    HINTS "${GMOCK_ROOT}"
-    PATH_SUFFIXES "include"
-    )
-find_file(GMOCK_SOURCE_ALL
-    NAMES "gmock-all.cc"
-    HINTS "${GMOCK_ROOT}"
-    PATH_SUFFIXES "src" "gtest"
-    NO_DEFAULT_PATH
-    )
-
-find_path(GTEST_ROOT
-    NAMES "src/gtest-all.cc" "gtest/gtest-all.cc"
-    PATHS "${GMOCK_ROOT}" "/usr/src/gtest"
-    )
-find_path(GTEST_INCLUDE_DIR
-    NAMES "gtest/gtest.h"
-    HINTS "${GTEST_ROOT}"
-    PATH_SUFFIXES "include"
-    )
-find_file(GTEST_SOURCE_ALL
-    NAMES "gtest-all.cc"
-    HINTS "${GTEST_ROOT}"
-    PATH_SUFFIXES "src" "gtest"
-    NO_DEFAULT_PATH
-    )
-
-if (GMOCK_SOURCE_ALL AND GMOCK_INCLUDE_DIR)
-    add_library(gmock STATIC
-        "${GMOCK_SOURCE_ALL}"
-        "${GMOCK_INCLUDE_DIR}/gmock/gmock.h"
-        )
-	set_property(TARGET gmock PROPERTY FOLDER "Third-party libraries")
-    if (GMOCK_ROOT)
-        include_directories("${GMOCK_ROOT}")
-    endif()
-    include_directories("${GMOCK_INCLUDE_DIR}")
-    set(GMOCK_FOUND 1)
-endif()
-
-if (GTEST_SOURCE_ALL AND GTEST_INCLUDE_DIR)
-    add_library(gtest STATIC
-        "${GTEST_SOURCE_ALL}"
-        "${GTEST_INCLUDE_DIR}/gtest/gtest.h"
-        )
-	set_property(TARGET gtest PROPERTY FOLDER "Third-party libraries")
-    if (GTEST_ROOT)
-        include_directories("${GTEST_ROOT}")
-    endif()
-     if(HAVE_PTHREAD)
-        target_link_libraries(gtest pthread)
-    endif()
-    include_directories("${GTEST_INCLUDE_DIR}")
-    set(GTEST_FOUND 1)
+# GoogleTest is downloaded at configure time, so the tests build the same way
+# on every platform without a system package. Set OC_FETCH_GTEST=OFF to use
+# an installed GoogleTest instead.
+option(OC_FETCH_GTEST "Download GoogleTest for the unit tests" ON)
+if(OC_FETCH_GTEST)
+	include(FetchContent)
+	FetchContent_Declare(googletest
+		URL https://github.com/google/googletest/releases/download/v1.15.2/googletest-1.15.2.tar.gz
+		URL_HASH SHA256=7b42b4d6ed48810c5362c265a17faebe90dc2373c885e5216439d37927f02926
+		DOWNLOAD_EXTRACT_TIMESTAMP ON
+	)
+	# Link the C runtime the same way as the rest of the project on MSVC
+	set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+	set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+	FetchContent_MakeAvailable(googletest)
+	foreach(_target gtest gtest_main gmock gmock_main)
+		set_property(TARGET ${_target} PROPERTY FOLDER "Third-party libraries")
+		# Built only when a test needs them
+		set_property(TARGET ${_target} PROPERTY EXCLUDE_FROM_ALL ON)
+	endforeach()
+	set(GTEST_FOUND 1)
+	set(GMOCK_FOUND 1)
+else()
+	find_package(GTest CONFIG)
+	if(GTest_FOUND)
+		add_library(gtest ALIAS GTest::gtest)
+		add_library(gmock ALIAS GTest::gmock)
+		set(GTEST_FOUND 1)
+		set(GMOCK_FOUND 1)
+	endif()
 endif()
 
 include(CMakeParseArguments)
@@ -100,7 +69,6 @@ function(create_test testName)
 endfunction()
 
 if (GTEST_FOUND AND GMOCK_FOUND)
-    enable_testing()
 
     create_test(StdMeshMath
         SOURCES
@@ -120,6 +88,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     if(WIN32)
         target_link_libraries(tests winmm)
     endif()
+    add_test(NAME tests COMMAND tests)
 
     create_test(aul_test
         SOURCES
@@ -138,18 +107,5 @@ if (GTEST_FOUND AND GMOCK_FOUND)
             libmisc
             libc4script)
 else()
-    set(_gtest_missing "")
-    if (NOT GTEST_INCLUDE_DIR)
-        set(_gtest_missing "${_gtest_missing} gtest/gtest.h")
-    endif()
-    if (NOT GTEST_SOURCE_ALL)
-        set(_gtest_missing "${_gtest_missing} gtest-all.cc")
-    endif()
-    if (NOT GMOCK_INCLUDE_DIR)
-        set(_gtest_missing "${_gtest_missing} gmock/gmock.h")
-    endif()
-    if (NOT GMOCK_SOURCE_ALL)
-        set(_gtest_missing "${_gtest_missing} gmock-all.cc")
-    endif()
-    message(STATUS "Could NOT find GTest/GMock (missing:${_gtest_missing})")
+	message(STATUS "Could NOT find GoogleTest; unit tests are disabled")
 endif()

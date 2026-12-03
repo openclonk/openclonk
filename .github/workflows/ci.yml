@@ -40,8 +40,10 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk-server c4group
+          cmake --build build --target openclonk-server c4group tests aul_test StdMeshMath
           ccache -s
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
 
@@ -60,8 +62,10 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk-server c4group
+          cmake --build build --target openclonk-server c4group tests aul_test StdMeshMath
           ccache -s
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
 
@@ -92,6 +96,8 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-          cmake --build build --config RelWithDebInfo --target openclonk-server c4group
+          cmake --build build --config RelWithDebInfo --target openclonk-server c4group tests aul_test StdMeshMath
+      - name: Unit tests
+        run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check
         run: python tools/ci_checksum.py build $env:CHECKSUMS.Split(' ')

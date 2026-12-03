@@ -34,7 +34,7 @@ bool operator==(const C4Set<T>& lhs, const C4Set<T>& rhs)
 	while(!!lit) {
 		if (!C4Set<T>::Equals(*lit, *rit)) return false;
 		lit = lhs.Next(lit);
-		rit = lhs.Next(rit);
+		rit = rhs.Next(rit);
 	}
 	return true;
 }

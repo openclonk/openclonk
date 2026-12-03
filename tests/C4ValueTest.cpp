@@ -20,15 +20,13 @@
 
 TEST(C4ValueTest, SanityTests)
 {
-	srand(time(nullptr));
-	int rnd = rand();
+	const int a = 123456;
 	// two C4Values constructed with same parameter are equal
-	EXPECT_TRUE(C4Value(rnd) == C4Value(rnd));
-	EXPECT_EQ(C4Value(rnd), C4Value(rnd));
-	EXPECT_FALSE(C4Value(rnd) != C4Value(rnd));
-	int rnd2 = rand();
-	while(rnd2 == rnd) rnd2 = rand();
-	EXPECT_FALSE(C4Value(rnd) == C4Value(rnd2));
+	EXPECT_TRUE(C4Value(a) == C4Value(a));
+	EXPECT_EQ(C4Value(a), C4Value(a));
+	EXPECT_FALSE(C4Value(a) != C4Value(a));
+	const int b = 654321;
+	EXPECT_FALSE(C4Value(a) == C4Value(b));
 	EXPECT_TRUE(C4Value(42));
 	EXPECT_FALSE(C4Value(0));
 	EXPECT_TRUE(C4Value(true));
