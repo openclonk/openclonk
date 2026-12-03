@@ -952,19 +952,18 @@ double StdMeshMaterialTextureUnit::Transformation::GetWaveXForm(double t) const
 	}
 }
 
-StdMeshMaterialTextureUnit::Tex::Tex(C4Surface* Surface)
-	: RefCount(1), Surf(Surface), Texture(*Surface->texture)
+StdMeshMaterialTextureUnit::Tex::Tex(std::unique_ptr<C4Surface> Surface)
+	: RefCount(1), Surf(std::move(Surface)), Texture(*Surf->texture)
 {
 }
 
 StdMeshMaterialTextureUnit::Tex::~Tex()
 {
 	assert(RefCount == 0);
-	delete Surf;
 }
 
-StdMeshMaterialTextureUnit::TexPtr::TexPtr(C4Surface* Surface)
-		: pTex(new Tex(Surface))
+StdMeshMaterialTextureUnit::TexPtr::TexPtr(std::unique_ptr<C4Surface> Surface)
+		: pTex(new Tex(std::move(Surface)))
 {
 }
 
@@ -1005,14 +1004,14 @@ StdMeshMaterialTextureUnit::StdMeshMaterialTextureUnit()
 
 void StdMeshMaterialTextureUnit::LoadTexture(StdMeshMaterialParserCtx& ctx, const char* texname)
 {
-	std::unique_ptr<C4Surface> surface(ctx.Loader.LoadTexture(texname)); // be exception-safe
+	std::unique_ptr<C4Surface> surface = ctx.Loader.LoadTexture(texname);
 	if (!surface.get())
 		ctx.Error(StdCopyStrBuf("Could not load texture '") + texname + "'");
 
 	if (surface->Wdt != surface->Hgt)
 		ctx.Error(StdCopyStrBuf("Texture '") + texname + "' is not quadratic");
 
-	Textures.emplace_back(surface.release());
+	Textures.emplace_back(std::move(surface));
 }
 
 void StdMeshMaterialTextureUnit::Load(StdMeshMaterialParserCtx& ctx)

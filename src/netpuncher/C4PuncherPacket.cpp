@@ -32,10 +32,10 @@ std::unique_ptr<C4NetpuncherPacket> C4NetpuncherPacket::Construct(const C4NetIOP
 	try {
 		switch (rpack.getStatus())
 		{
-			case PID_Puncher_AssID: return uptr(new C4NetpuncherPacketAssID(rpack));
-			case PID_Puncher_SReq:  return uptr(new C4NetpuncherPacketSReq(rpack));
-			case PID_Puncher_CReq:  return uptr(new C4NetpuncherPacketCReq(rpack));
-			case PID_Puncher_IDReq: return uptr(new C4NetpuncherPacketIDReq(rpack));
+			case PID_Puncher_AssID: return std::make_unique<C4NetpuncherPacketAssID>(rpack);
+			case PID_Puncher_SReq:  return std::make_unique<C4NetpuncherPacketSReq>(rpack);
+			case PID_Puncher_CReq:  return std::make_unique<C4NetpuncherPacketCReq>(rpack);
+			case PID_Puncher_IDReq: return std::make_unique<C4NetpuncherPacketIDReq>(rpack);
 			default: return nullptr;
 		}
 	}

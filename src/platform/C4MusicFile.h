@@ -32,7 +32,7 @@ public:
 
 	// data
 	StdCopyStrBuf FileName;
-	C4MusicFile *pNext{nullptr};
+	std::unique_ptr<C4MusicFile> pNext;
 	int LastPlayed{-1};
 	bool NoPlay{false};
 	bool loop{false};

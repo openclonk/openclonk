@@ -126,12 +126,13 @@ C4SoundInstance *C4SoundEffect::New(bool fLoop, int32_t iVolume, C4Object *pObj,
 	// check: too many instances?
 	if (!fLoop && Instances >= C4MaxSoundInstances) return nullptr;
 	// create & init sound instance
-	C4SoundInstance *pInst = new C4SoundInstance();
-	if (!pInst->Create(this, fLoop, iVolume, pObj, 0, iCustomFalloffDistance, iPitch, modifier)) { delete pInst; return nullptr; }
+	std::unique_ptr<C4SoundInstance> pInst(new C4SoundInstance()); // protected ctor
+	if (!pInst->Create(this, fLoop, iVolume, pObj, 0, iCustomFalloffDistance, iPitch, modifier)) return nullptr;
+	C4SoundInstance *pResult = pInst.get();
 	// add to list
-	AddInst(pInst);
+	AddInst(std::move(pInst));
 	// return
-	return pInst;
+	return pResult;
 }
 
 C4SoundInstance *C4SoundEffect::GetInstance(C4Object *pObj)
@@ -166,10 +167,10 @@ int32_t C4SoundEffect::GetStartedInstanceCount()
 	return cnt;
 }
 
-void C4SoundEffect::AddInst(C4SoundInstance *pInst)
+void C4SoundEffect::AddInst(std::unique_ptr<C4SoundInstance> pInst)
 {
 	pInst->pNext = FirstInst;
-	FirstInst = pInst;
+	FirstInst = pInst.release();
 	Instances++;
 }
 void C4SoundEffect::RemoveInst(C4SoundInstance *pInst)

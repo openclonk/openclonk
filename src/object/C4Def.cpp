@@ -42,14 +42,14 @@ class C4DefAdditionalResourcesLoader: public StdMeshMaterialLoader
 public:
 	C4DefAdditionalResourcesLoader(C4Group& hGroup): Group(hGroup) {}
 
-	C4Surface* LoadTexture(const char* filename) override
+	std::unique_ptr<C4Surface> LoadTexture(const char* filename) override
 	{
 		if (!Group.AccessEntry(filename)) return nullptr;
-		C4Surface* surface = new C4Surface;
+		auto surface = std::make_unique<C4Surface>();
 		// Suppress error message here, StdMeshMaterial loader
 		// will show one.
 		if (!surface->Read(Group, GetExtension(filename), C4SF_MipMap))
-			{ delete surface; surface = nullptr; }
+			return nullptr;
 		return surface;
 	}
 

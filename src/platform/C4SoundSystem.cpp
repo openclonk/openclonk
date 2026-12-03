@@ -164,32 +164,30 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 	int32_t iNum=0;
 	StdStrBuf szFilename;
 	StdStrBuf szFileType;
-	C4SoundEffect *nsfx;
 	// Process segmented list of file types
 	for (int32_t i = 0; StdStrBuf(C4CFN_SoundFiles).GetSection(i, &szFileType, '|'); i++)
 	{
 		// Search all sound files in group
 		hGroup.ResetSearch();
 		while (hGroup.FindNextEntry(szFileType.getData(), &szFilename))
+		{
 			// Create and load effect
-			if ((nsfx = new C4SoundEffect))
+			auto nsfx = std::make_unique<C4SoundEffect>();
+			if (nsfx->Load(szFilename.getData(), hGroup, namespace_prefix))
 			{
-				if (nsfx->Load(szFilename.getData(), hGroup, namespace_prefix))
-				{
-					// Overload same name effects
-					RemoveEffect(nsfx->Name.getData());
-					// Add effect
-					nsfx->Next=FirstSound;
-					FirstSound=nsfx;
-					iNum++;
-				}
-				else
-				{
-					if (Config.Sound.RXSound)
-						LogF("Warning: could not load sound %s", szFilename.getData());
-					delete nsfx;
-				}
+				// Overload same name effects
+				RemoveEffect(nsfx->Name.getData());
+				// Add effect
+				nsfx->Next=FirstSound;
+				FirstSound=nsfx.release();
+				iNum++;
 			}
+			else
+			{
+				if (Config.Sound.RXSound)
+					LogF("Warning: could not load sound %s", szFilename.getData());
+			}
+		}
 	}
 	// Load subgroups from Sound.ocg and other subgroups
 	if (!group_is_root)

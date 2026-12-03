@@ -2762,7 +2762,7 @@ static Nillable<int> FnAttachMesh(C4Object *Obj, C4PropList* Mesh, C4String * sz
 		{
 			return C4Void();
 		}
-		attach = Obj->pMeshInstance->AttachMesh(*pObj->pMeshInstance, new C4MeshDenumerator(pObj), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, false, AttachNumber);
+		attach = Obj->pMeshInstance->AttachMesh(*pObj->pMeshInstance, std::make_unique<C4MeshDenumerator>(pObj), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, false, AttachNumber);
 	}
 	else
 	{
@@ -2775,7 +2775,7 @@ static Nillable<int> FnAttachMesh(C4Object *Obj, C4PropList* Mesh, C4String * sz
 		{
 			return C4Void();
 		}
-		attach = Obj->pMeshInstance->AttachMesh(*pDef->Graphics.Mesh, new C4MeshDenumerator(pDef), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, AttachNumber);
+		attach = Obj->pMeshInstance->AttachMesh(*pDef->Graphics.Mesh, std::make_unique<C4MeshDenumerator>(pDef), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, AttachNumber);
 		if (attach)
 		{
 			attach->Child->SetFaceOrderingForClrModulation(Obj->ColorMod);

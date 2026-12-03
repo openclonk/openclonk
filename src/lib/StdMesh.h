@@ -90,7 +90,6 @@ class StdMeshAnimation
 public:
 	StdMeshAnimation() = default;
 	StdMeshAnimation(const StdMeshAnimation& other);
-	~StdMeshAnimation();
 
 	StdMeshAnimation& operator=(const StdMeshAnimation& other);
 
@@ -98,7 +97,7 @@ public:
 	float Length;
 
 private:
-	std::vector<StdMeshTrack*> Tracks; // bone-indexed
+	std::vector<std::unique_ptr<StdMeshTrack>> Tracks; // bone-indexed
 	const class StdMeshSkeleton* OriginSkeleton; // saves, where the animation came from
 };
 
@@ -131,12 +130,12 @@ public:
 	std::vector<const StdMeshAnimation*> GetAnimations() const;
 
 private:
-	void AddMasterBone(StdMeshBone* bone);
+	void AddMasterBone(StdMeshBone* bone); // takes ownership of bone and all its descendants
 
 	StdMeshSkeleton(const StdMeshSkeleton& other) = delete;
 	StdMeshSkeleton& operator=(const StdMeshSkeleton& other) = delete;
 
-	std::vector<StdMeshBone*> Bones; // Master Bone Table
+	std::vector<std::unique_ptr<StdMeshBone>> Bones; // Master Bone Table
 
 	std::map<StdCopyStrBuf, StdMeshAnimation> Animations;
 };
@@ -496,13 +495,13 @@ public:
 			virtual bool ClearPointers(class C4Object* pObj) { return true; }
 		};
 
-		typedef Denumerator*(*DenumeratorFactoryFunc)();
+		typedef std::unique_ptr<Denumerator>(*DenumeratorFactoryFunc)();
 
 		template<typename T>
-		static Denumerator* DenumeratorFactory() { return new T; }
+		static std::unique_ptr<Denumerator> DenumeratorFactory() { return std::make_unique<T>(); }
 
 		AttachedMesh();
-		AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, Denumerator* denumerator,
+		AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, std::unique_ptr<Denumerator> denumerator,
 		             unsigned int parent_bone, unsigned int child_bone, const StdMeshMatrix& transform, uint32_t flags);
 		~AttachedMesh();
 
@@ -510,7 +509,7 @@ public:
 		StdMeshInstance* Parent{nullptr}; // NoSave (set by parent)
 		StdMeshInstance* Child{nullptr};
 		bool OwnChild{true}; // NoSave
-		Denumerator* ChildDenumerator{nullptr};
+		std::unique_ptr<Denumerator> ChildDenumerator;
 
 		bool SetParentBone(const StdStrBuf& bone);
 		bool SetChildBone(const StdStrBuf& bone);
@@ -572,9 +571,9 @@ public:
 	void ExecuteAnimation(float dt);
 
 	// Create a new instance and attach it to this mesh. Takes ownership of denumerator
-	AttachedMesh* AttachMesh(const StdMesh& mesh, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, unsigned int attach_number = 0);
+	AttachedMesh* AttachMesh(const StdMesh& mesh, std::unique_ptr<AttachedMesh::Denumerator> denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, unsigned int attach_number = 0);
 	// Attach an instance to this instance. Takes ownership of denumerator. If own_child is true deletes instance on detach.
-	AttachedMesh* AttachMesh(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, bool own_child = false, unsigned int attach_number = 0);
+	AttachedMesh* AttachMesh(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation = StdMeshMatrix::Identity(), uint32_t flags = AM_None, bool own_child = false, unsigned int attach_number = 0);
 	// Removes attachment with given number
 	bool DetachMesh(unsigned int number);
 	// Returns attached mesh with given number
@@ -631,7 +630,7 @@ protected:
 	void UpdateIBO();
 #endif
 
-	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, AttachedMesh::Denumerator* denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
+	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, const StdStrBuf& parent_bone, const StdStrBuf& child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
 
 	template<typename IteratorType, typename FuncObj>
 	static bool ScanAttachTree(IteratorType begin, IteratorType end, const FuncObj& obj);
@@ -652,7 +651,7 @@ protected:
 	AnimationNodeList AnimationStack; // contains top level nodes only, ordered by slot number
 	std::vector<StdMeshMatrix> BoneTransforms;
 
-	std::vector<StdSubMeshInstance*> SubMeshInstances;
+	std::vector<std::unique_ptr<StdSubMeshInstance>> SubMeshInstances;
 	std::vector<StdSubMeshInstance*> SubMeshInstancesOrdered; // ordered by opacity, in case materials were changed
 
 	// Not asymptotically efficient, but we do not expect many attached meshes anyway.

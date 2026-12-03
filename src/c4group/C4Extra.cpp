@@ -29,7 +29,7 @@ bool C4Extra::InitGroup()
 	// register extra root into game group set
 	for(const auto & iter : Reloc)
 	{
-		std::unique_ptr<C4Group> pGroup(new C4Group);
+		auto pGroup = std::make_unique<C4Group>();
 		if(pGroup->Open( (iter.strBuf + DirSep + C4CFN_Extra).getData()))
 			ExtraGroups.emplace_back(std::move(pGroup));
 	}
@@ -67,9 +67,9 @@ bool C4Extra::LoadDef(C4Group &hGroup, const char *szName)
 	// log that extra group is loaded
 	LogF(LoadResStr("IDS_PRC_LOADEXTRA"), hGroup.GetName(), szName);
 	// open and add group to set
-	C4Group *pGrp = new C4Group;
-	if (!pGrp->OpenAsChild(&hGroup, szName)) { Log(LoadResStr("IDS_ERR_FAILURE")); delete pGrp; return false; }
-	Game.GroupSet.RegisterGroup(*pGrp, true, C4GSPrio_Extra, C4GSCnt_Extra);
+	auto pGrp = std::make_unique<C4Group>();
+	if (!pGrp->OpenAsChild(&hGroup, szName)) { Log(LoadResStr("IDS_ERR_FAILURE")); return false; }
+	Game.GroupSet.RegisterGroup(*pGrp.release(), true, C4GSPrio_Extra, C4GSCnt_Extra);
 	// done, success
 	return true;
 }

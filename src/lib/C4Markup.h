@@ -22,8 +22,6 @@
 class C4MarkupTag
 {
 public:
-	C4MarkupTag *pPrev{nullptr}, *pNext{nullptr};
-
 	C4MarkupTag() = default; // ctor
 	virtual ~C4MarkupTag() = default;    // dtor
 
@@ -60,23 +58,17 @@ public:
 class C4Markup
 {
 private:
-	C4MarkupTag *pTags, *pLast;  // tag list; double linked
+	std::vector<std::unique_ptr<C4MarkupTag>> Tags;  // tag stack
 	bool fDoClr;                 // set if color changes should be made (not in text shadow!)
 
-	void Push(C4MarkupTag *pTag)
-	{ if ((pTag->pPrev=pLast)) pLast->pNext=pTag; else pTags=pTag; pLast=pTag; }
-	C4MarkupTag *Pop()
-	{ C4MarkupTag *pL=pLast; if (!pL) return nullptr; if ((pLast=pL->pPrev)) pLast->pNext=nullptr; else pTags=nullptr; return pL; }
 public:
-	C4Markup(bool fDoClr) { pTags=pLast=nullptr; this->fDoClr=fDoClr; };   // ctor
-	~C4Markup() // dtor
-	{ C4MarkupTag *pTag=pTags,*pNext; while (pTag) { pNext=pTag->pNext; delete pTag; pTag=pNext; } }
+	C4Markup(bool fDoClr) { this->fDoClr=fDoClr; };   // ctor
 
 	bool Read(const char **ppText, bool fSkip=false);   // get markup from text
 	bool SkipTags(const char **ppText); // extract markup from text; return whether end is reached
 	void Apply(C4BltTransform &rBltTrf, DWORD &dwClr)  // assign markup to vertices
-	{ for (C4MarkupTag *pTag=pTags; pTag; pTag=pTag->pNext) pTag->Apply(rBltTrf, fDoClr, dwClr); }
-	bool Clean() { return !pTags; } // empty?
+	{ for (auto &pTag : Tags) pTag->Apply(rBltTrf, fDoClr, dwClr); }
+	bool Clean() { return Tags.empty(); } // empty?
 
 	// The following two functions are for splitting a markup string.
 	std::string ClosingTags() const; // get all closing tags at the current location

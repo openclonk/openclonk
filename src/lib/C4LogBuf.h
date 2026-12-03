@@ -29,15 +29,15 @@ private:
 		bool fNewParagraph; // if set, this line marks a new paragraph (and is not the wrapped line of a previous par)
 	};
 
-	char *szBuf;              // string buffer
-	LineData *pLineDataBuf;   // line data buffer
+	std::unique_ptr<char[]> szBuf;              // string buffer
+	std::unique_ptr<LineData[]> pLineDataBuf;   // line data buffer
 	int iBufSize;             // size of string buffer
 	int iFirstLinePos, iAfterLastLinePos; // current string buffer positions
 	int iLineDataPos, iNextLineDataPos;   // current line data buffer positions
 	int iMaxLineCount;        // max number of valid lines - size of line data buffer
 	int iLineCount;           // number of valid lines in buffer
 	int iLineBreakWidth;      // line breaking width
-	char *szIndent;           // chars inserted as indent space
+	std::unique_ptr<char[]> szIndent;           // chars inserted as indent space
 	bool fDynamicGrow;        // if true, lines are always added to the buffer. If false, the buffer is used circular and old lines removed
 	bool fMarkup;             // if set, '|' is treated as linebreak
 
@@ -48,7 +48,6 @@ private:
 
 public:
 	C4LogBuffer(int iSize, int iMaxLines, int iLBWidth, const char *szIndentChars="    ", bool fDynamicGrow = false, bool fMarkup = true); // ctor
-	~C4LogBuffer();           // dtor
 
 	void AppendLines(const char *szLine, CStdFont *pFont, DWORD dwClr, CStdFont *pFirstLineFont=nullptr);           // append message line to buffer; overwriting old lines if necessary
 	const char *GetLine(int iLineIndex, CStdFont **ppFont, DWORD *pdwClr, bool *pNewParagraph) const; // get indexed line - negative indices -n return last-n'th-line

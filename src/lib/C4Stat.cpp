@@ -88,12 +88,11 @@ void C4MainStat::Show()
 		iCnt++;
 
 	// create array
-	auto** StatArray = new C4Stat*[iCnt];
-	auto* bHS = new bool[iCnt];
+	std::vector<C4Stat*> StatArray(iCnt);
+	std::vector<bool> bHS(iCnt, false);
 
 	// sort it
 	unsigned int i,ii;
-	for (ii=0; ii<iCnt; ii++) bHS[ii] = false;
 	for (i=0; i<iCnt; i++)
 	{
 		C4Stat* pBestStat = nullptr;
@@ -121,8 +120,6 @@ void C4MainStat::Show()
 		StatArray[i] = pBestStat;
 	}
 
-	delete [] bHS;
-
 	LogSilent("** Stat");
 
 	// output in order
@@ -136,9 +133,6 @@ void C4MainStat::Show()
 			           pAkt->strName, pAkt->iCount, pAkt->tTimeSum,
 			           double(pAkt->tTimeSum) / pAkt->iCount * 1000);
 	}
-
-	// delete...
-	delete[] StatArray;
 
 	// ok. job done
 	LogSilent("** Stat end");

@@ -524,8 +524,7 @@ namespace Ogre
 		{
 		public:
 			ChunkGeometryVertexData() = default;
-			~ChunkGeometryVertexData() override { delete[] static_cast<char*>(data); }
-			void *data{nullptr};
+			std::unique_ptr<char[]> data;
 		protected:
 			void ReadImpl(DataStream *stream) override;
 		};

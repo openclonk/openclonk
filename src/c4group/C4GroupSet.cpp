@@ -139,13 +139,13 @@ bool C4GroupSet::RegisterGroups(const C4GroupSet &rCopy, int32_t Contents, const
 				else
 				{
 					// if a filename is given, open the child group
-					C4Group *pGroup = new C4Group();
+					auto pGroup = std::make_unique<C4Group>();
 					if (!pGroup->OpenAsChild(pNode->pGroup, szFilename))
-						{ delete pGroup; continue; }
+						continue;
 					// add the child group to the local list; contents equal Contents2
 					// but this flag is not likely to be used
-					if (!RegisterGroup(*pGroup, true, pNode->Priority, Contents2, false))
-						delete pGroup;
+					if (RegisterGroup(*pGroup, true, pNode->Priority, Contents2, false))
+						pGroup.release(); // now owned by the group set
 				}
 			}
 	// done, success
@@ -346,22 +346,22 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 			// break if end has been reached
 			if (iPos>=iOriginalLen) break;
 			// open this folder
-			C4Group *pGroup = new C4Group();
+			auto pGroup = std::make_unique<C4Group>();
 			if (pParentGroup)
 			{
 				if (!pGroup->OpenAsChild(pParentGroup, szParentfolder+iPos))
 				{
 					LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).getData());
-					delete pGroup; return nullptr;
+					return nullptr;
 				}
 			}
 			else if (!Reloc.Open(*pGroup, szParentfolder+iPos))
 			{
 				LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).getData());
-				delete pGroup; return nullptr;
+				return nullptr;
 			}
 			// set this group as new parent
-			pParentGroup=pGroup;
+			pParentGroup=pGroup.get();
 			// add to group set, if this is a true scenario folder
 			int32_t iContentsMask;
 			if (WildcardMatch(C4CFN_FolderFiles, pParentGroup->GetName()))
@@ -369,7 +369,8 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 			else
 				iContentsMask = C4GSCnt_Directory;
 			if (!RegisterGroup(*pParentGroup, true, C4GSPrio_Folder+iGroupIndex++, iContentsMask))
-				{ delete pParentGroup; LogFatal ("RegGrp: internal error"); return nullptr; }
+				{ pGroup.reset(); LogFatal ("RegGrp: internal error"); return nullptr; }
+			pGroup.release(); // now owned by the group set
 			// advance by file name length
 			iPos+=SLen(szParentfolder+iPos);
 		}

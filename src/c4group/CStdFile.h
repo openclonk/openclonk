@@ -54,7 +54,7 @@ public:
 	bool Create(const char *szFileName, bool fCompressed=false, bool fExecutable=false, bool fMemory=false);
 	bool Open(const char *szFileName, bool fCompressed=false);
 	bool Append(const char *szFilename, bool text=false); // append (uncompressed only)
-	bool Close(StdBuf **ppMemory = nullptr);
+	bool Close(std::unique_ptr<StdBuf> *ppMemory = nullptr);
 	bool Default();
 	bool Read(void *pBuffer, size_t iSize) override { return Read(pBuffer, iSize, nullptr); }
 	bool Read(void *pBuffer, size_t iSize, size_t *ipFSize);

@@ -600,9 +600,9 @@ protected:
 	struct Naming
 	{
 		StdStrBuf Name;
-		Naming *Parent;
+		std::unique_ptr<Naming> Parent;
 	};
-	Naming *pNaming;
+	std::unique_ptr<Naming> pNaming;
 	// Recursion depth
 	int iDepth;
 

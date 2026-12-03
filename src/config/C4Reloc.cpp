@@ -121,7 +121,7 @@ const C4Reloc::PathInfo & C4Reloc::const_iterator::operator*() const
 	if (!subdirIters.empty())
 	{
 		const DirectoryIterator &currentSubdir = subdirIters.top();
-		temporaryPathInfo.reset(new C4Reloc::PathInfo(StdStrBuf(*currentSubdir), PathType::PATH_Regular));
+		temporaryPathInfo = std::make_unique<C4Reloc::PathInfo>(StdStrBuf(*currentSubdir), PathType::PATH_Regular);
 		return *temporaryPathInfo;
 	}
 	return *pathListIter;

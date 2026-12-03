@@ -99,7 +99,8 @@ void C4LangStringTable::ReplaceStrings(const StdStrBuf &rBuf, StdStrBuf &rTarget
 
 	// Find Replace Positions
 	int iScriptLen = SLen(Data);
-	struct RP { const char *Pos; std::string String; unsigned int Len; RP *Next; } *pRPList = nullptr, *pRPListEnd = nullptr;
+	struct RP { const char *Pos; std::string String; unsigned int Len; };
+	std::vector<RP> RPList;
 	for (const char *pPos = SSearch(Data, "$"); pPos; pPos = SSearch(pPos, "$"))
 	{
 		// Get name
@@ -118,14 +119,12 @@ void C4LangStringTable::ReplaceStrings(const StdStrBuf &rBuf, StdStrBuf &rTarget
 			// search in string table
 			std::string pStrTblEntry = Translate(szStringName);
 			// add new replace-position entry
-			RP *pnRP = new RP;
-			pnRP->Pos = pPos - SLen(szStringName) - 2;
-			pnRP->String = pStrTblEntry;
-			pnRP->Len = SLen(szStringName) + 2;
-			pnRP->Next = nullptr;
-			pRPListEnd = (pRPListEnd ? pRPListEnd->Next : pRPList) = pnRP;
+			RP &rRP = RPList.emplace_back();
+			rRP.Pos = pPos - SLen(szStringName) - 2;
+			rRP.String = pStrTblEntry;
+			rRP.Len = SLen(szStringName) + 2;
 			// calculate new script length
-			iScriptLen += pStrTblEntry.size() - pnRP->Len;
+			iScriptLen += pStrTblEntry.size() - rRP.Len;
 		}
 		catch (NoSuchTranslation &)
 		{
@@ -139,26 +138,19 @@ void C4LangStringTable::ReplaceStrings(const StdStrBuf &rBuf, StdStrBuf &rTarget
 	pNewBuf = sNewBuf.getMData();
 	// Copy data
 	const char *pRPos = Data; char *pWPos = pNewBuf;
-	for (RP *pRPPos = pRPList; pRPPos; pRPPos = pRPPos->Next)
+	for (const RP &rRPPos : RPList)
 	{
 		// copy preceding string data
-		SCopy(pRPos, pWPos, pRPPos->Pos - pRPos);
-		pWPos += pRPPos->Pos - pRPos;
+		SCopy(pRPos, pWPos, rRPPos.Pos - pRPos);
+		pWPos += rRPPos.Pos - pRPos;
 		// copy string
-		SCopyUntil(pRPPos->String.c_str(), pWPos, '\n');
+		SCopyUntil(rRPPos.String.c_str(), pWPos, '\n');
 		SReplaceChar(pWPos, '\r', '\0');
 		// advance
-		pRPos = pRPPos->Pos + pRPPos->Len;
+		pRPos = rRPPos.Pos + rRPPos.Len;
 		pWPos += SLen(pWPos);
 	}
 	SCopy(pRPos, pWPos);
-
-	while (pRPList)
-	{
-		RP *pRP = pRPList;
-		pRPList = pRP->Next;
-		delete pRP;
-	}
 
 	// assign this buf
 	rTarget.Clear();

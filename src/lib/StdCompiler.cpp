@@ -220,10 +220,10 @@ bool StdCompilerINIWrite::Name(const char *szName)
 	// Sub-Namesections exist, so it's a section. Write name if not already done so.
 	if (fPutName) PutName(true);
 	// Push struct
-	Naming *pnNaming = new Naming;
+	auto pnNaming = std::make_unique<Naming>();
 	pnNaming->Name.Copy(szName);
-	pnNaming->Parent = pNaming;
-	pNaming = pnNaming;
+	pnNaming->Parent = std::move(pNaming);
+	pNaming = std::move(pnNaming);
 	iDepth++;
 	// Done
 	fPutName = true; fInSection = false;
@@ -241,9 +241,7 @@ void StdCompilerINIWrite::NameEnd(bool fBreak)
 
 	// Pop
 	assert(iDepth);
-	Naming *poNaming = pNaming;
-	pNaming = poNaming->Parent;
-	delete poNaming;
+	pNaming = std::move(pNaming->Parent);
 	iDepth--;
 	// We're inside a section now
 	fInSection = true;
@@ -356,7 +354,7 @@ void StdCompilerINIWrite::String(std::string &str, RawCompileType type)
 
 void StdCompilerINIWrite::Begin()
 {
-	pNaming = nullptr;
+	pNaming.reset();
 	fPutName = false;
 	iDepth = 0;
 	fInSection = false;

@@ -393,11 +393,11 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 	// Read bones. Don't insert into Master bone table yet, as the master bone
 	// table is sorted hierarchically, and we will read the hierarchy only
 	// afterwards.
-	std::vector<StdMeshBone*> bones;
+	std::vector<std::unique_ptr<StdMeshBone>> bones;
 	for (TiXmlElement* bone_elem = bones_elem->FirstChildElement("bone"); bone_elem != nullptr; bone_elem = bone_elem->NextSiblingElement("bone"))
 	{
-		StdMeshBone* bone = new StdMeshBone;
-		bones.push_back(bone);
+		bones.push_back(std::make_unique<StdMeshBone>());
+		StdMeshBone* bone = bones.back().get();
 
 		bone->ID = skeleton->RequireIntAttribute(bone_elem, "id");
 		bone->Name = skeleton->RequireStrAttribute(bone_elem, "name");
@@ -440,9 +440,9 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 		for (unsigned int i = 0; i < bones.size() && (!child || !parent); ++i)
 		{
 			if (!child && bones[i]->Name == child_name)
-				child = bones[i];
+				child = bones[i].get();
 			if (!parent && bones[i]->Name == parent_name)
-				parent = bones[i];
+				parent = bones[i].get();
 		}
 
 		if (!child) skeleton->Error(FormatString("There is no such bone with name '%s'", child_name), boneparent_elem);
@@ -457,7 +457,11 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 	// Fill master bone table in hierarchical order:
 	for (auto & bone : bones)
 		if (bone->Parent == nullptr)
-			Skeleton->AddMasterBone(bone);
+			Skeleton->AddMasterBone(bone.get());
+
+	// Transfer bone ownership to skeleton
+	for (auto & bone : bones) bone.release();
+	bones.clear();
 
 	// Load Animations
 	TiXmlElement* animations_elem = skeleton_elem->FirstChildElement("animations");
@@ -482,13 +486,13 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 				StdMeshBone* bone = nullptr;
 				for (unsigned int i = 0; !bone && i < Skeleton->GetNumBones(); ++i)
 					if (Skeleton->Bones[i]->Name == bone_name)
-						bone = Skeleton->Bones[i];
+						bone = Skeleton->Bones[i].get();
 				if (!bone) skeleton->Error(FormatString("There is no such bone with name '%s'", bone_name), track_elem);
 
 				if (animation.Tracks[bone->Index] != nullptr) skeleton->Error(FormatString("There is already a track for bone '%s' in animation '%s'", bone_name, animation.Name.getData()), track_elem);
 
-				StdMeshTrack* track = new StdMeshTrack;
-				animation.Tracks[bone->Index] = track;
+				animation.Tracks[bone->Index] = std::make_unique<StdMeshTrack>();
+				StdMeshTrack* track = animation.Tracks[bone->Index].get();
 
 				TiXmlElement* keyframes_elem = skeleton->RequireFirstChild(track_elem, "keyframes");
 				for (TiXmlElement* keyframe_elem = keyframes_elem->FirstChildElement("keyframe"); keyframe_elem != nullptr; keyframe_elem = keyframe_elem->NextSiblingElement("keyframe"))

@@ -40,10 +40,7 @@ static bool GetRelativePath(const char *strPath, const char *strRelativeTo, std:
 
 C4Language Languages;
 
-C4Language::C4Language()
-{
-	Infos = nullptr;
-}
+C4Language::C4Language() = default;
 
 C4Language::~C4Language()
 {
@@ -84,14 +81,10 @@ bool C4Language::Init()
 			while (PackDirectory.FindNextEntry("*.ocg", &strEntry))
 			{
 				StdStrBuf strPackFilename = FormatString("%s" DirSep "%s", C4CFN_Languages, strEntry.getData());
-				pPack = new C4Group();
-				if (pPack->Open(strPackFilename.getData()))
+				auto pNewPack = std::make_unique<C4Group>();
+				if (pNewPack->Open(strPackFilename.getData()))
 				{
-					Packs.RegisterGroup(*pPack, true, C4GSCnt_Language, false);
-				}
-				else
-				{
-					delete pPack;
+					Packs.RegisterGroup(*pNewPack.release(), true, C4GSCnt_Language, false);
 				}
 			}
 		}
@@ -118,14 +111,8 @@ void C4Language::Clear()
 	// Close pack directory
 	PackDirectory.Close();
 	// Clear infos
-	C4LanguageInfo* pNext;
 	while (Infos)
-	{
-		pNext = Infos->Next;
-		delete Infos;
-		Infos = pNext;
-	}
-	Infos = nullptr;
+		Infos = std::move(Infos->Next);
 }
 
 int C4Language::GetPackCount()
@@ -136,7 +123,7 @@ int C4Language::GetPackCount()
 int C4Language::GetInfoCount()
 {
 	int iCount = 0;
-	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
+	for (C4LanguageInfo *pInfo = Infos.get(); pInfo; pInfo = pInfo->Next.get())
 		iCount++;
 	return iCount;
 }
@@ -314,7 +301,7 @@ void C4Language::LoadInfos(C4Group &hGroup)
 			if (hGroup.LoadEntry(strEntry.getData(), &strTable, nullptr, 1))
 			{
 				// New language info
-				C4LanguageInfo *pInfo = new C4LanguageInfo;
+				auto pInfo = std::make_unique<C4LanguageInfo>();
 				// Get language code by entry name
 				SCopy(GetFilenameOnly(strEntry.getData()) + SLen(GetFilenameOnly(strEntry.getData())) - 2, pInfo->Code, 2);
 				SCapitalize(pInfo->Code);
@@ -329,14 +316,14 @@ void C4Language::LoadInfos(C4Group &hGroup)
 				// Delete table
 				delete [] strTable;
 				// Add info to list
-				pInfo->Next = Infos;
-				Infos = pInfo;
+				pInfo->Next = std::move(Infos);
+				Infos = std::move(pInfo);
 			}
 }
 
 C4LanguageInfo* C4Language::GetInfo(int iIndex)
 {
-	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
+	for (C4LanguageInfo *pInfo = Infos.get(); pInfo; pInfo = pInfo->Next.get())
 		if (iIndex <= 0)
 			return pInfo;
 		else
@@ -346,7 +333,7 @@ C4LanguageInfo* C4Language::GetInfo(int iIndex)
 
 C4LanguageInfo* C4Language::FindInfo(const char *strCode)
 {
-	for (C4LanguageInfo *pInfo = Infos; pInfo; pInfo = pInfo->Next)
+	for (C4LanguageInfo *pInfo = Infos.get(); pInfo; pInfo = pInfo->Next.get())
 		if (SEqualNoCase(pInfo->Code, strCode, 2))
 			return pInfo;
 	return nullptr;

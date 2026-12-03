@@ -729,9 +729,9 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 		if (ChildGrp2.OpenAsChild(pGrp2, strItemName))
 		{
 			// open in Grp1
-			C4Group *pChildGrp1 = new C4GroupEx();
+			std::unique_ptr<C4Group> pChildGrp1 = std::make_unique<C4GroupEx>();
 			if (!pGrp1 || !pChildGrp1->OpenAsChild(pGrp1, strItemName))
-				{ delete pChildGrp1; pChildGrp1 = nullptr; }
+				pChildGrp1.reset();
 			// open group for update data
 			C4GroupEx UpdGroup; StdStrBuf strTempGroupName;
 			if (!UpdGroup.OpenAsChild(pUpGrp, strItemName))
@@ -740,11 +740,11 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 				strTempGroupName.Copy(C4Group_GetTempPath());
 				strTempGroupName.Append("~upd");
 				MakeTempFilename(&strTempGroupName);
-				if (!UpdGroup.Open(strTempGroupName.getData(), true)) { delete pChildGrp1; WriteLog("Error: could not create temp group\n"); return false; }
+				if (!UpdGroup.Open(strTempGroupName.getData(), true)) { pChildGrp1.reset(); WriteLog("Error: could not create temp group\n"); return false; }
 			}
 			// do nested MkUp-search
 			bool Modified = false;
-			bool fSuccess = MkUp(pChildGrp1, &ChildGrp2, &UpdGroup, &Modified);
+			bool fSuccess = MkUp(pChildGrp1.get(), &ChildGrp2, &UpdGroup, &Modified);
 			// sort & close
 			extern const char ** C4Group_SortList;
 			UpdGroup.SortByList(C4Group_SortList, ChildGrp2.GetName());
@@ -773,7 +773,7 @@ bool C4UpdatePackage::MkUp(C4Group *pGrp1, C4Group *pGrp2, C4GroupEx *pUpGrp, bo
 				if (strTempGroupName.getLength())
 					if (!EraseItem(strTempGroupName.getData()))
 							{ WriteLog("Error: could not delete temporary directory\n"); return false; }
-			delete pChildGrp1;
+			pChildGrp1.reset();
 		}
 		else
 		{

@@ -52,7 +52,7 @@ public:
 
 protected:
 	// song list
-	C4MusicFile* Songs{nullptr};
+	std::unique_ptr<C4MusicFile> Songs;
 	int SongCount{0}, ASongCount, SCounter;
 
 	// play
