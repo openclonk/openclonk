@@ -327,9 +327,9 @@ if(NOT C4GROUP_TOOL_ONLY)
 		set(SDL3_LIBRARIES SDL3::SDL3)
 	endif()
 
-	# Qt5 for editor
-	find_package(Qt5 5.4 CONFIG COMPONENTS Core Widgets)
-	if(TARGET Qt5::Core)
+	# Qt6 for editor
+	find_package(Qt6 6.2 CONFIG COMPONENTS Core Gui Widgets OpenGL OpenGLWidgets)
+	if(TARGET Qt6::Widgets AND TARGET Qt6::OpenGLWidgets)
 		SET(WITH_QT_EDITOR ON "Qt editor dialogues available")
 		set(CMAKE_AUTOMOC ON)
 		set(CMAKE_AUTOUIC ON)
@@ -337,7 +337,7 @@ if(NOT C4GROUP_TOOL_ONLY)
 		# to always look for includes there:
 		set(CMAKE_INCLUDE_CURRENT_DIR ON)
 	else()
-		message("Qt5Widgets not found. Building openclonk without editor.")		
+		message("Qt6 Widgets not found. Building openclonk without editor.")
 		UNSET(WITH_QT_EDITOR)
 	endif()
 endif()
@@ -792,7 +792,7 @@ set(OC_GUI_SOURCES
 )
 
 if(WITH_QT_EDITOR)
-  qt5_add_resources(qt_editor_resources "src/editor/resource.qrc")
+  qt6_add_resources(qt_editor_resources "src/editor/resource.qrc")
   set(QT_EDITOR_SOURCES
 	  src/editor/C4PropertyPath.cpp
 	  src/editor/C4PropertyPath.h
@@ -1256,7 +1256,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 
 	if(WITH_QT_EDITOR)
 		set_target_properties(openclonk PROPERTIES COMPILE_DEFINITIONS WITH_QT_EDITOR)
-		target_link_libraries(openclonk Qt5::Widgets)
+		target_link_libraries(openclonk Qt6::Widgets Qt6::OpenGLWidgets)
 
 		# Deploy dependency libraries and platforms/ folder
 		if(DEPLOY_QT_LIBRARIES)
@@ -1453,10 +1453,21 @@ if (APPLE AND TARGET openclonk)
 		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LIBRARY "libc++")
 	endif()
 
+	# Qt plugins that the editor needs at runtime
+	set(_bundle_qt_plugins)
+	if(WITH_QT_EDITOR)
+		foreach(_plugin Qt6::QCocoaIntegrationPlugin Qt6::QMacStylePlugin)
+			if(TARGET ${_plugin})
+				list(APPEND _bundle_qt_plugins "--qt-plugin=$<TARGET_FILE:${_plugin}>")
+			endif()
+		endforeach()
+	endif()
+
 	add_custom_command(TARGET openclonk
 		POST_BUILD COMMAND
 		"${CMAKE_CURRENT_SOURCE_DIR}/tools/osx_bundle_libs"
 		"$<$<BOOL:${CMAKE_SYSROOT}>:--sysroot=${CMAKE_SYSROOT}>"
+		${_bundle_qt_plugins}
 		"$<TARGET_FILE:openclonk>"
 	)
 endif()

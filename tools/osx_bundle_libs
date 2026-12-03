@@ -3,12 +3,18 @@
 set -e
 
 _sysroot="${SYSROOT}"
+_qt_plugins=()
 
 # Collect options from the command line
 for i in "$@"; do
 	case "$i" in
 		--sysroot=*)
 			_sysroot="${i#*=}"
+			shift
+			;;
+		--qt-plugin=*)
+			# Qt plugin to bundle, e.g. .../plugins/platforms/libqcocoa.dylib
+			_qt_plugins+=("${i#*=}")
 			shift
 			;;
 		--)
@@ -40,6 +46,7 @@ else
 fi
 _contents_folder="${CONTENTS_FOLDER_PATH:-${_wrapper_name}/Contents}"
 _frameworks_folder_path="${FRAMEWORKS_FOLDER_PATH:-${_contents_folder}/Frameworks}"
+_plugins_folder_path="${_contents_folder}/PlugIns"
 
 # Get tool names/paths from the environment in case we're cross compiling
 _otool="${OTOOL:-otool}"
@@ -159,10 +166,32 @@ if [ -e "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" ] && [ ! -e "${_framewo
 	bundle_dependencies "${_frameworks_folder_path}/libSDL3.dylib" "$(dirname "${_sdl3}")"
 fi
 
+# Qt loads its plugins at runtime, so otool doesn't list them either. Once the
+# Qt libraries are bundled, Qt cannot find its plugins relative to its
+# installation anymore, so put them in Contents/PlugIns and tell Qt via qt.conf.
+for _plugin in "${_qt_plugins[@]}"; do
+	if [ ! -e "${_plugin}" ]; then
+		echo "Cannot find Qt plugin ${_plugin}." >&2
+		exit 1
+	fi
+	_category="$(basename "$(dirname "${_plugin}")")"
+	_plugin_path="${_plugins_folder_path}/${_category}/$(basename "${_plugin}")"
+	echo "Bundling Qt plugin '${_plugin}'..."
+	mkdir -p "${_plugins_folder_path}/${_category}"
+	cp "${_plugin}" "${_plugin_path}"
+	chmod u+w "${_plugin_path}"
+	bundle_dependencies "${_plugin_path}" "$(dirname "${_plugin}")"
+done
+if [ ${#_qt_plugins[@]} -gt 0 ]; then
+	mkdir -p "${_contents_folder}/Resources"
+	printf '[Paths]\nPlugins = PlugIns\n' > "${_contents_folder}/Resources/qt.conf"
+fi
+
 # install_name_tool invalidates code signatures, and arm64 binaries must be
 # signed to run at all, so re-sign everything ad hoc.
 if command -v codesign >/dev/null; then
-	for _f in "${_frameworks_folder_path}"/*.dylib "${_executable_path}"; do
-		[ -e "${_f}" ] && codesign --force -s - "${_f}"
+	# Qt framework binaries are bundled without a .dylib suffix (QtCore, ...)
+	for _f in "${_frameworks_folder_path}"/* "${_plugins_folder_path}"/*/* "${_executable_path}"; do
+		[ -f "${_f}" ] && codesign --force -s - "${_f}"
 	done
 fi

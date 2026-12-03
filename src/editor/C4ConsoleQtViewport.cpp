@@ -63,12 +63,10 @@ bool C4ConsoleQtViewportView::IsPlayViewport() const
 qreal C4ConsoleQtViewportView::GetDevicePixelRatio()
 {
 	// Find the screen the viewport is on to get its pixel ratio.
-	auto desktop = QApplication::desktop();
-	auto screenNumber = desktop->screenNumber(this);
+	auto screen = this->screen();
 	// This can happen while moving to a different screen.
-	if (screenNumber == -1)
+	if (!screen)
 		return 1;
-	auto screen = QApplication::screens()[screenNumber];
 	return screen->devicePixelRatio();
 }
 
@@ -164,14 +162,14 @@ void C4ConsoleQtViewportView::mouseMoveEvent(QMouseEvent *eventMove)
 	auto pr = GetDevicePixelRatio();
 	if (IsPlayViewport())
 	{
-		bool is_in_drawrange = (Inside<int32_t>(eventMove->x() - cvp->DrawX, 0, cvp->ViewWdt - 1)
-		                     && Inside<int32_t>(eventMove->y() - cvp->DrawY, 0, cvp->ViewHgt - 1));
+		bool is_in_drawrange = (Inside<int32_t>(eventMove->position().x() - cvp->DrawX, 0, cvp->ViewWdt - 1)
+		                     && Inside<int32_t>(eventMove->position().y() - cvp->DrawY, 0, cvp->ViewHgt - 1));
 		this->setCursor(is_in_drawrange ? Qt::BlankCursor : Qt::CrossCursor);
-		C4GUI::MouseMove(C4MC_Button_None, eventMove->x() * pr, eventMove->y() * pr, GetShiftWParam(), cvp);
+		C4GUI::MouseMove(C4MC_Button_None, eventMove->position().x() * pr, eventMove->position().y() * pr, GetShiftWParam(), cvp);
 	}
 	else
 	{
-		cvp->pWindow->EditCursorMove(eventMove->x() * pr, eventMove->y() * pr, GetShiftWParam());
+		cvp->pWindow->EditCursorMove(eventMove->position().x() * pr, eventMove->position().y() * pr, GetShiftWParam());
 		UpdateCursor();
 	}
 }
@@ -202,12 +200,12 @@ void C4ConsoleQtViewportView::mousePressEvent(QMouseEvent *eventPress)
 		case Qt::XButton1: btn = C4MC_Button_X1Down; break;
 		case Qt::XButton2: btn = C4MC_Button_X2Down; break;
 		}
-		C4GUI::MouseMove(btn, eventPress->x() * pr, eventPress->y() * pr, GetShiftWParam(), cvp);
+		C4GUI::MouseMove(btn, eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam(), cvp);
 	}
 	else
 	{
 		// movement update needed before, so target is always up-to-date
-		cvp->pWindow->EditCursorMove(eventPress->x() * pr, eventPress->y() * pr, GetShiftWParam());
+		cvp->pWindow->EditCursorMove(eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam());
 		switch (eventPress->button())
 		{
 		case Qt::LeftButton: ::Console.EditCursor.LeftButtonDown(GetShiftWParam()); break;
@@ -230,7 +228,7 @@ void C4ConsoleQtViewportView::mouseDoubleClickEvent(QMouseEvent *eventPress)
 		case Qt::XButton2: btn = C4MC_Button_X2Double; break;
 		}
 		auto pr = GetDevicePixelRatio();
-		C4GUI::MouseMove(btn, eventPress->x() * pr, eventPress->y() * pr, GetShiftWParam(), cvp);
+		C4GUI::MouseMove(btn, eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam(), cvp);
 	}
 }
 
@@ -248,7 +246,7 @@ void C4ConsoleQtViewportView::mouseReleaseEvent(QMouseEvent *releaseEvent)
 		case Qt::XButton2: btn = C4MC_Button_X2Up; break;
 		}
 		auto pr = GetDevicePixelRatio();
-		C4GUI::MouseMove(btn, releaseEvent->x() * pr, releaseEvent->y() * pr, GetShiftWParam(), cvp);
+		C4GUI::MouseMove(btn, releaseEvent->position().x() * pr, releaseEvent->position().y() * pr, GetShiftWParam(), cvp);
 	}
 	else
 	{
@@ -264,12 +262,12 @@ void C4ConsoleQtViewportView::wheelEvent(QWheelEvent *event)
 {
 	if (IsPlayViewport())
 	{
-		int delta = event->delta() / 8;
-		if (!delta) delta = event->delta(); // abs(delta)<8?
+		int delta = event->angleDelta().y() / 8;
+		if (!delta) delta = event->angleDelta().y(); // abs(delta)<8?
 		uint32_t shift = (delta>0) ? (delta<<16) : uint32_t(delta<<16);
 		shift += GetShiftWParam();
 		auto pr = GetDevicePixelRatio();
-		C4GUI::MouseMove(C4MC_Button_Wheel, event->x() * pr, event->y() * pr, shift, cvp);
+		C4GUI::MouseMove(C4MC_Button_Wheel, event->position().x() * pr, event->position().y() * pr, shift, cvp);
 	}
 	else
 	{
@@ -404,7 +402,7 @@ void C4ConsoleQtViewportView::keyReleaseEvent(QKeyEvent * event)
 	event->setAccepted(handled);
 }
 
-void C4ConsoleQtViewportView::enterEvent(QEvent *)
+void C4ConsoleQtViewportView::enterEvent(QEnterEvent *)
 {
 	// TODO: This should better be managed by the viewport
 	// looks weird when there's multiple viewports open
