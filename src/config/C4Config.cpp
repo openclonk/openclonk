@@ -495,8 +495,18 @@ void C4ConfigGeneral::DeterminePaths()
 			ExePath = std::move(*parent);
 		AppendBackslash(ExePath);
 	}
-	const char * t = getenv("TMPDIR");
-	if (t)
+#else
+	// Mac: Just use the working directory as ExePath.
+	const char *working_directory = GetWorkingDirectory();
+	ExePath = working_directory ? working_directory : "";
+	AppendBackslash(ExePath);
+#endif
+#ifndef _WIN32
+	// The temp path is shared with every other process, which pick their temp
+	// file names the same way (MakeTempFilename() is not atomic). TMPDIR is
+	// private to the user on macOS and can be set per process.
+	const char *t = getenv("TMPDIR");
+	if (t && *t)
 	{
 		TempPath = t;
 		AppendBackslash(TempPath);
@@ -505,12 +515,6 @@ void C4ConfigGeneral::DeterminePaths()
 	{
 		TempPath = "/tmp/";
 	}
-#else
-	// Mac: Just use the working directory as ExePath.
-	const char *working_directory = GetWorkingDirectory();
-	ExePath = working_directory ? working_directory : "";
-	AppendBackslash(ExePath);
-	TempPath = "/tmp/";
 #endif
 
 	// Find system-wide data path
