@@ -168,6 +168,9 @@ void C4ConfigNetwork::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(PortTCP,                 "PortTCP",              C4NetStdPortTCP       ,false, true));
 	compiler->Value(mkNamingAdapt(PortUDP,                 "PortUDP",              C4NetStdPortUDP       ,false, true));
 	compiler->Value(mkNamingAdapt(EnableUPnP,              "EnableUPnP",           1             , false, true));
+	// Tell other clients only about 127.0.0.1, so that processes on one machine
+	// talk over loopback even if the machine has other interfaces.
+	compiler->Value(mkNamingAdapt(LoopbackOnly,            "LoopbackOnly",         0             ));
 	compiler->Value(mkNamingAdapt(PortDiscovery,           "PortDiscovery",        C4NetStdPortDiscovery ,false, true));
 	compiler->Value(mkNamingAdapt(PortRefServer,           "PortRefServer",        C4NetStdPortRefServer ,false, true));
 	compiler->Value(mkNamingAdapt(ControlMode,             "ControlMode",          0             ));

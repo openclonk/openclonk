@@ -258,7 +258,13 @@ void C4Network2Client::AddLocalAddrs(int16_t iPortTCP, int16_t iPortUDP)
 {
 	C4NetIO::addr_t addr;
 
-	for (auto& ha : C4NetIO::GetLocalAddresses())
+	// GetLocalAddresses() leaves out loopback, which is all we want here.
+	std::vector<C4NetIO::HostAddress> localAddrs;
+	if (Config.Network.LoopbackOnly)
+		localAddrs.emplace_back(std::string("127.0.0.1"));
+	else
+		localAddrs = C4NetIO::GetLocalAddresses();
+	for (auto& ha : localAddrs)
 	{
 		addr.SetAddress(ha);
 		if (iPortTCP)
