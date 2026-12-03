@@ -640,6 +640,13 @@ bool C4ConsoleGUIState::CreateConsoleWindow(C4AbstractApp *app)
 		format.setOption(QSurfaceFormat::DebugContext);
 	QSurfaceFormat::setDefaultFormat(format);
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+#ifdef _WIN32
+	// The engine needs desktop OpenGL 3.2, like the SDL frontend gets. Without
+	// this, Qt may decide from its GPU blocklist (e.g. when it cannot identify
+	// the GPU) to fall back to opengl32sw.dll, which is not shipped, and then
+	// fail to create any context.
+	QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
+#endif
 
 
 	// Basic Qt+Main window setup from .ui file
