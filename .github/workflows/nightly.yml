@@ -129,12 +129,15 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
           app=dist/OpenClonk/OpenClonk.app
+          # Every binary inside the app: bundled libraries, Qt frameworks
+          # (files without extension) and Qt plugins
+          nested() { find "$app/Contents/Frameworks" "$app/Contents/PlugIns" -type f -print0 2>/dev/null; }
           if [ -z "$MACOS_CERTIFICATE" ]; then
             # Copying libraries and game data into the app broke the linker's
             # ad-hoc signature, which makes macOS call the app "damaged".
             # Sign it ad hoc again, so it is only "from an unidentified developer".
             echo "No signing certificate configured, signing ad hoc."
-            codesign --force --sign - "$app"/Contents/Frameworks/*.dylib
+            nested | xargs -0 codesign --force --sign -
             codesign --force --sign - "$app"
             codesign --verify --deep --strict "$app"
             exit 0
@@ -152,8 +155,8 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           identity=$(security find-identity -v -p codesigning "$keychain" | grep "Developer ID Application" | grep "($TEAM_ID)" | head -1 | awk '{print $2}')
           [ -n "$identity" ] || { echo "No Developer ID Application certificate of team $TEAM_ID"; exit 1; }
-          # Sign the bundled libraries first, then the app (hardened runtime, as notarization requires)
-          codesign --force --timestamp --options runtime --sign "$identity" "$app"/Contents/Frameworks/*.dylib
+          # Sign the bundled binaries first, then the app (hardened runtime, as notarization requires)
+          nested | xargs -0 codesign --force --timestamp --options runtime --sign "$identity"
           codesign --force --timestamp --options runtime --sign "$identity" "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           # Notarize with Apple and attach the ticket to the app
