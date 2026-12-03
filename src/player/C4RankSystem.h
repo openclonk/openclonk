@@ -21,6 +21,7 @@
 #define INC_C4RankSystem
 
 #include "lib/C4InputValidation.h"
+#include <vector>
 
 class C4RankSystem
 {
@@ -31,13 +32,11 @@ public:
 	enum { EXP_NoPromotion = -1 }; // experience value for NextRankExp: No more promotion possible
 
 protected:
-	char Register[256+1];
-	char RankName[C4MaxName+1];
+	std::string Register;
 	int RankBase;
-	char **pszRankNames{nullptr};      // loaded rank names for non-registry ranks
-	char *szRankNames{nullptr};        // loaded rank-name buffer
+	std::vector<std::string> RankNames;      // loaded rank names for non-registry ranks
 	int iRankNum;             // number of ranks for loaded rank-names
-	char **pszRankExtensions{nullptr}; // rank extensions (e.g. "%s First class") for even more ranks!
+	std::vector<std::string> RankExtensions; // rank extensions (e.g. "%s First class") for even more ranks!
 	int iRankExtNum;          // number of rank extensions
 public:
 	void Default();

@@ -77,7 +77,7 @@ public:
 	C4Player();
 	~C4Player();
 public:
-	char Filename[_MAX_PATH_LEN];
+	std::string Filename;
 	std::string Name;
 	int32_t Status;
 	int32_t Eliminated;
@@ -95,7 +95,7 @@ public:
 	int32_t RetireDelay;
 	int32_t GameJoinTime; // Local-NoSave - set in Init; reset in LocalSync
 	int32_t AtClient;
-	char AtClientName[C4MaxTitle+1];
+	std::string AtClientName;
 	bool LocalControl; // Local-NoSave //
 	bool LeagueEvaluated; // Local-NoSave //
 	bool NoEliminationCheck; // Local-NoSave. Always set in init and restore by info //
@@ -132,7 +132,7 @@ public:
 	std::shared_ptr<class C4GamePadOpener> pGamepad;
 	// Message
 	int32_t MessageStatus;
-	char MessageBuf[256+1];
+	std::string MessageBuf;
 	class C4MessageBoardQuery *pMsgBoardQuery;
 	// BigIcon
 	C4FacetSurface BigIcon;

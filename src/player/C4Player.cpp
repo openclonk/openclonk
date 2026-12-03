@@ -46,7 +46,7 @@
 
 C4Player::C4Player() : C4PlayerInfoCore()
 {
-	Filename[0] = 0;
+	Filename.clear();
 	Number = C4P_Number_None;
 	ID = 0;
 	Team = 0;
@@ -272,7 +272,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 	NoEliminationCheck = pInfo->IsNoEliminationCheck();
 
 	// At client
-	AtClient=iAtClient; SCopy(szAtClientName,AtClientName,C4MaxTitle);
+	AtClient=iAtClient; AtClientName = szAtClientName ? szAtClientName : "";
 
 	if (szFilename)
 	{
@@ -380,13 +380,13 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		}
 		// Reset values default-overriden by old runtime data load (safety?)
 		if (Number==C4P_Number_None) Number=iNumber;
-		if (szFilename) SCopy(Config.AtUserDataPath(szFilename),Filename,_MAX_PATH); else *Filename='\0';
+		if (szFilename) Filename = Config.AtUserDataPath(szFilename); else Filename.clear();
 		// NET2: Direct joins always send accurate client IDs and names in params
 		// do not overwrite them with savegame data, because players might as well
 		// change clients
 		// (only call should be savegame recreation by C4PlayerInfoList::RecreatePlayers)
 		AtClient = iAtClient;
-		SCopy(szAtClientName,AtClientName,C4MaxTitle);
+		AtClientName = szAtClientName ? szAtClientName : "";
 		// Number might have changed: Recheck list sorting
 		::Players.RecheckPlayerSort(this);
 		// Init control after loading runtime data, because control init will overwrite some of the values
@@ -418,7 +418,7 @@ bool C4Player::Save()
 	// Regular player saving need not be done for script players
 	if (GetType() == C4PT_Script) return false;
 	// Log
-	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename));
+	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename.c_str()));
 	::GraphicsSystem.MessageBoard->EnsureLastMessage();
 	// Save into a copy next to the player file, so the copy can replace the
 	// original in one step and the player file never gets lost halfway
@@ -431,7 +431,7 @@ bool C4Player::Save()
 	{
 		// But make sure to copy it first so full hard (flgr stupid) disks
 		// won't corrupt any player files...
-		C4Group_CopyItem(Filename, szPath.c_str());
+		C4Group_CopyItem(Filename.c_str(), szPath.c_str());
 	}
 	else
 	{
@@ -449,16 +449,16 @@ bool C4Player::Save()
 	// Close group
 	if (!hGroup.Close()) { EraseItem(szPath.c_str()); return false; }
 	// resource
-	C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(Filename),
+	C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(Filename.c_str()),
 	                          pDRes = nullptr;
 	bool fOfficial = pRes && ::Control.isCtrlHost();
 	if (pRes) pDRes = pRes->Derive();
 	// Replace the original. Renaming does that in one step; an unpacked
 	// player folder cannot be replaced like that and is swapped the old way.
-	if (!RenameFile(szPath.c_str(), Filename))
+	if (!RenameFile(szPath.c_str(), Filename.c_str()))
 	{
-		if (ItemExists(Filename)) EraseItem(Filename);
-		if (!C4Group_MoveItem(szPath.c_str(), Filename)) return false;
+		if (ItemExists(Filename.c_str())) EraseItem(Filename.c_str());
+		if (!C4Group_MoveItem(szPath.c_str(), Filename.c_str())) return false;
 	}
 	// finish update
 	if (pDRes && fOfficial) pDRes->FinishDerive();
@@ -933,8 +933,8 @@ void C4Player::SetTeamHostility()
 bool C4Player::Message(const char *szMsg)
 {
 	if (!szMsg) return false;
-	SCopy(szMsg,MessageBuf,256);
-	MessageStatus=SLen(szMsg)*2;
+	MessageBuf = szMsg;
+	MessageStatus=MessageBuf.size()*2;
 	return true;
 }
 
@@ -944,7 +944,7 @@ bool C4Player::Load(const char *szFilename, bool fSavegame)
 	// Open group
 	if (!Reloc.Open(hGroup, szFilename)) return false;
 	// Remember filename
-	SCopy(hGroup.GetFullName().c_str(), Filename, _MAX_PATH);
+	Filename = hGroup.GetFullName();
 	// Load core
 	if (!C4PlayerInfoCore::Load(hGroup))
 		{ hGroup.Close(); return false; }
@@ -1081,7 +1081,7 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 	pComp->Value(mkNamingAdapt(Status,              "Status",               0));
 	pComp->Value(mkNamingAdapt(AtClient,            "AtClient",             C4ClientIDUnknown));
-	pComp->Value(mkNamingAdapt(toC4CStr(AtClientName),"AtClientName",        "Local"));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(AtClientName),"AtClientName",     "Local"));
 	pComp->Value(mkNamingAdapt(Number,              "Index",                C4P_Number_None));
 	pComp->Value(mkNamingAdapt(ID,                  "ID",                   0));
 	pComp->Value(mkNamingAdapt(Eliminated,          "Eliminated",           0));
@@ -1115,7 +1115,7 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(Cursor,              "Cursor",               C4ObjectPtr::Null));
 	pComp->Value(mkNamingAdapt(ViewCursor,          "ViewCursor",           C4ObjectPtr::Null));
 	pComp->Value(mkNamingAdapt(MessageStatus,       "MessageStatus",        0));
-	pComp->Value(mkNamingAdapt(toC4CStr(MessageBuf),"MessageBuf",           ""));
+	pComp->Value(mkNamingAdapt(toC4CStrBuf(MessageBuf),"MessageBuf",        ""));
 	pComp->Value(mkNamingAdapt(BaseMaterial,        "BaseMaterial"          ));
 	pComp->Value(mkNamingAdapt(BaseProduction,      "BaseProduction"        ));
 	pComp->Value(mkNamingAdapt(Knowledge,           "Knowledge"             ));
@@ -1213,7 +1213,7 @@ void C4Player::DefaultRuntimeData()
 	Eliminated=0;
 	Surrendered=0;
 	AtClient=C4ClientIDUnknown;
-	SCopy("Local",AtClientName,C4MaxTitle);
+	AtClientName = "Local";
 	ControlSet = nullptr;
 	ControlSetName.clear();
 	MouseControl=false;
@@ -1231,7 +1231,7 @@ void C4Player::DefaultRuntimeData()
 	Cursor=ViewCursor=nullptr;
 	CursorFlash=30;
 	MessageStatus=0;
-	MessageBuf[0]=0;
+	MessageBuf.clear();
 	Hostility.clear();
 	BaseMaterial.Default();
 	BaseProduction.Default();

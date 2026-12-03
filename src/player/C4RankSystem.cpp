@@ -38,19 +38,17 @@ int C4RankSystem::Init(const char *szRegister,
 {
 
 	// Init
-	SCopy(szRegister,Register,256);
+	Register = szRegister ? szRegister : "";
 	RankBase=iRankBase;
 
 	// Check registry for present rank names and set defaults
 #ifdef _WIN32
 	int crank=0;
-	char keyname[30];
-	char rankname[C4MaxName + 1];
 	bool Checking=true;
 	while (Checking)
 	{
-		sprintf(keyname,"Rank%03d",crank+1);
-		if (GetRegistryString(Register,keyname))
+		std::string keyname = FormatString("Rank%03d",crank+1);
+		if (GetRegistryString(Register.c_str(),keyname.c_str()))
 		{
 			// Rank present
 			crank++;
@@ -58,8 +56,9 @@ int C4RankSystem::Init(const char *szRegister,
 		else
 		{
 			// Rank not defined, check for default
-			if (SCopySegment(szDefRanks,crank,rankname,'|',C4MaxName)
-			    && SetRegistryString(Register,keyname,rankname))
+			std::optional<std::string_view> rankname = GetSection(szDefRanks,crank,'|');
+			if (rankname
+			    && SetRegistryString(Register.c_str(),keyname.c_str(),std::string(rankname->substr(0, C4MaxName)).c_str()))
 				crank++;
 			else
 				Checking=false;
@@ -70,24 +69,10 @@ int C4RankSystem::Init(const char *szRegister,
 	// clear any loaded rank names
 	Clear();
 	if (!szDefRanks) return 0;
-	// make a copy
-	szRankNames = new char[strlen(szDefRanks) + 1];
-	strcpy (szRankNames, szDefRanks);
-	// split into substrings by replacing the | with zeros
-	for (char * p = szRankNames; *p; ++p) if (*p == '|')
-		{
-			*p = 0;
-			++iRankNum;
-		}
-	++ iRankNum; // The last rank is already terminated by zero
-	// build a list of substrings
-	pszRankNames = new char *[iRankNum];
-	char * p = szRankNames;
-	for (int i = 0; i < iRankNum; ++i)
-	{
-		pszRankNames[i] = p;
-		p += strlen(p) + 1;
-	}
+	// split into names at the |
+	for (size_t i = 0; std::optional<std::string_view> rankname = GetSection(szDefRanks, i, '|'); ++i)
+		RankNames.emplace_back(*rankname);
+	iRankNum = RankNames.size();
 	return iRankNum;
 #endif
 }
@@ -102,79 +87,58 @@ bool C4RankSystem::Load(C4Group &hGroup, const char *szFilenames, int DefRankBas
 	if (!C4Language::LoadComponentHost(&Ranks, hGroup, szFilenames, szLanguage)) return false;
 	size_t iSize = Ranks.GetDataSize();
 	if (!iSize) return false;
-	szRankNames=new char[iSize+1];
-	memcpy(szRankNames, Ranks.GetData(), iSize * sizeof(char));
-	szRankNames[iSize]=0;
-	// replace line breaks by zero-chars
-	unsigned int i=0;
-	for (; i<iSize; ++i)
-		if (szRankNames[i] == 0x0A || szRankNames[i] == 0x0D) szRankNames[i]=0;
-	// count names
-	char *pRank0=szRankNames, *pPos=szRankNames;
-	for (i=0; i<iSize; ++i,++pPos)
-		if (!*pPos)
-		{
-			// zero-character found: content?
-			if (pPos-pRank0>0)
+	std::string_view data(Ranks.GetData(), iSize);
+	// Calls f for every non-empty line. A line ends at a line break or a
+	// zero character; text after the last of them is ignored.
+	auto for_each_line = [data](auto f)
+	{
+		size_t start = 0;
+		for (size_t i = 0; i < data.size(); ++i)
+			if (data[i] == 0x0A || data[i] == 0x0D || data[i] == 0)
 			{
-				// rank extension?
-				if (*pRank0 == '*')
-					++iRankExtNum;
-				// no comment?
-				else if (*pRank0 != '#')
-					// no setting?
-					if (SCharPos('=', pRank0) < 0)
-						// count as name!
-						++iRankNum;
+				if (i > start) f(data.substr(start, i - start));
+				start = i + 1;
 			}
-			// advance pos
-			pRank0=pPos+1;
-		}
+	};
+	// count names
+	for_each_line([this](std::string_view line)
+	{
+		// rank extension, comment or setting?
+		if (line[0] != '*' && line[0] != '#' && line.find('=') == std::string_view::npos)
+			// count as name!
+			++iRankNum;
+	});
 	// safety
 	if (!iRankNum) { Clear(); return false; }
 	// set default rank base
 	RankBase=DefRankBase;
-	// alloc lists
-	pszRankNames = new char *[iRankNum];
-	if (iRankExtNum) pszRankExtensions = new char *[iRankExtNum];
-	// fill list with names
-	// count names
-	pRank0=szRankNames; pPos=szRankNames;
-	char **pszCurrRank=pszRankNames;
-	char **pszCurrRankExt=pszRankExtensions;
-	for (i=0; i<iSize; ++i,++pPos)
-		if (!*pPos)
+	// fill lists with names and extensions
+	for_each_line([this](std::string_view line)
+	{
+		// extension?
+		if (line[0] == '*')
 		{
-			// zero-character found: content?
-			if (pPos-pRank0>0)
-			{
-				// extension?
-				if (*pRank0 == '*')
-				{
-					*pszCurrRankExt++ = pRank0+1;
-				}
-				// no comment?
-				else if (*pRank0 != '#')
-				{
-					// check if it's a setting
-					int iEqPos=SCharPos('=', pRank0);
-					if (iEqPos >= 0)
-					{
-						// get name and value of setting
-						pRank0[iEqPos]=0; char *szValue=pRank0+iEqPos+1;
-						if (SEqual(pRank0, "Base"))
-							// get rankbase
-							// note that invalid numbers may cause desyncs here...not very likely though :)
-							sscanf(szValue, "%d", &RankBase);
-					}
-					else
-						// yeeehaa! it's a name! store it, store it!
-						*pszCurrRank++=pRank0;
-				}
-			}
-			// advance pos
-			pRank0=pPos+1;
+			RankExtensions.emplace_back(line.substr(1));
 		}
+		// no comment?
+		else if (line[0] != '#')
+		{
+			// check if it's a setting
+			size_t iEqPos=line.find('=');
+			if (iEqPos != std::string_view::npos)
+			{
+				// get name and value of setting
+				if (line.substr(0, iEqPos) == "Base")
+					// get rankbase
+					// note that invalid numbers may cause desyncs here...not very likely though :)
+					sscanf(std::string(line.substr(iEqPos + 1)).c_str(), "%d", &RankBase);
+			}
+			else
+				// yeeehaa! it's a name! store it, store it!
+				RankNames.emplace_back(line);
+		}
+	});
+	iRankExtNum = RankExtensions.size();
 	// check rankbase
 	if (!RankBase) RankBase=1000;
 	// ranks read, success
@@ -185,7 +149,7 @@ std::optional<std::string> C4RankSystem::GetRankName(int iRank, bool fReturnLast
 {
 	if (iRank<0) return std::nullopt;
 	// if a new-style ranklist is loaded, seek there
-	if (pszRankNames)
+	if (!RankNames.empty())
 	{
 		if (iRankNum<=0) return std::nullopt;
 		// overflow check
@@ -200,21 +164,20 @@ std::optional<std::string> C4RankSystem::GetRankName(int iRank, bool fReturnLast
 			// extended rank composed of two parts
 			int iExtension = iRank / iRankNum - 1;
 			iRank = iRank % iRankNum;
-			return FormatString(pszRankExtensions[iExtension], pszRankNames[iRank]);
+			return FormatString(RankExtensions[iExtension].c_str(), RankNames[iRank].c_str());
 		}
 		else
 		{
 			// simple rank
-			return std::string(pszRankNames[iRank]);
+			return RankNames[iRank];
 		}
 	}
 #ifdef _WIN32
 	// old-style registry fallback
 	while (iRank>=0)
 	{
-		char keyname[30];
-		sprintf(keyname,"Rank%03d",iRank+1);
-		if (std::optional<std::string> rankname = GetRegistryString(Register,keyname))
+		std::string keyname = FormatString("Rank%03d",iRank+1);
+		if (std::optional<std::string> rankname = GetRegistryString(Register.c_str(),keyname.c_str()))
 			return *rankname;
 		if (!fReturnLastIfOver) return std::nullopt;
 		--iRank;
@@ -239,13 +202,12 @@ int C4RankSystem::RankByExperience(int iExp)
 bool C4RankSystem::Check(int iRank, const char  *szDefRankName)
 {
 #ifdef _WIN32
-	char keyname[30];
-	sprintf(keyname,"Rank%03d",iRank);
-	if (GetRegistryString(Register,keyname))
+	std::string keyname = FormatString("Rank%03d",iRank);
+	if (GetRegistryString(Register.c_str(),keyname.c_str()))
 		return false;
-	if (!szDefRankName || (SLen(szDefRankName)>C4MaxName))
+	if (!szDefRankName || (std::strlen(szDefRankName)>C4MaxName))
 		return false;
-	return SetRegistryString(Register,keyname,szDefRankName);
+	return SetRegistryString(Register.c_str(),keyname.c_str(),szDefRankName);
 #else
 	return true;
 #endif
@@ -254,9 +216,8 @@ bool C4RankSystem::Check(int iRank, const char  *szDefRankName)
 void C4RankSystem::Clear()
 {
 	// clear any loaded rank names
-	if (pszRankNames) { delete [] pszRankNames; pszRankNames=nullptr; }
-	if (pszRankExtensions) { delete [] pszRankExtensions; pszRankExtensions = nullptr; }
-	if (szRankNames) { delete [] szRankNames; szRankNames=nullptr; }
+	RankNames.clear();
+	RankExtensions.clear();
 	// reset number of ranks
 	iRankNum=0;
 	iRankExtNum=0;
@@ -265,8 +226,7 @@ void C4RankSystem::Clear()
 void C4RankSystem::Default()
 {
 	Clear();
-	Register[0]=0;
-	RankName[0]=0;
+	Register.clear();
 	RankBase=1000;
 	iRankExtNum=0;
 }

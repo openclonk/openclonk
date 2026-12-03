@@ -332,7 +332,7 @@ void SetClientPrefix(std::string &sFilename, const char *szClient)
 	sPrefix += '-';
 	// Prefix already set?
 	size_t iNamePos = GetFilename(sFilename.c_str()) - sFilename.c_str();
-	if (SEqualNoCase(sFilename.substr(iNamePos, sPrefix.size()).c_str(), sPrefix.c_str())) return;
+	if (EqualsNoCase(std::string_view(sFilename).substr(iNamePos, sPrefix.size()), sPrefix)) return;
 	// Insert prefix
 	sFilename.insert(iNamePos, sPrefix);
 }
@@ -353,7 +353,7 @@ bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList
 		// Create temporary file
 		sTempFilename = Config.AtTempPath(pNfo->GetFilename());
 		if (fStoreOnOriginal)
-			if (!C4Group_CopyItem(pPlr->Filename, sTempFilename.c_str()))
+			if (!C4Group_CopyItem(pPlr->Filename.c_str(), sTempFilename.c_str()))
 				return false;
 		// Open group
 		C4Group PlrGroup;
@@ -428,7 +428,7 @@ bool C4PlayerList::FileInUse(const char *szFilename) const
 	// Check original player files
 	C4Player *cPlr=First;
 	for (; cPlr; cPlr=cPlr->Next)
-		if (ItemIdentical(cPlr->Filename,szFilename))
+		if (ItemIdentical(cPlr->Filename.c_str(),szFilename))
 			return true;
 	// Compare to any network path player files with prefix (hack)
 	if (::Network.isEnabled())
@@ -436,7 +436,7 @@ bool C4PlayerList::FileInUse(const char *szFilename) const
 		std::string szWithPrefix(GetFilename(szFilename));
 		SetClientPrefix(szWithPrefix, Game.Clients.getLocalName());
 		for (cPlr=First; cPlr; cPlr=cPlr->Next)
-			if (SEqualNoCase(GetFilename(cPlr->Filename),szWithPrefix.c_str()))
+			if (EqualsNoCase(GetFilename(cPlr->Filename.c_str()),szWithPrefix))
 				return true;
 	}
 	// Not in use
@@ -504,7 +504,7 @@ bool C4PlayerList::CtrlRemoveAtClient(const char *szName, bool fDisconnect)
 {
 	// Get players
 	for (C4Player *pPlr = First; pPlr; pPlr = pPlr->Next)
-		if (SEqual(pPlr->AtClientName, szName))
+		if (szName && pPlr->AtClientName == szName)
 			if (!CtrlRemove(pPlr->Number, fDisconnect))
 				return false;
 	return true;
@@ -526,7 +526,7 @@ C4Player* C4PlayerList::GetAtClient(const char *szName, int iIndex) const
 {
 	int cindex=0;
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (SEqualNoCase(pPlr->AtClientName,szName))
+		if (szName && EqualsNoCase(pPlr->AtClientName,szName))
 		{
 			if (cindex==iIndex) return pPlr;
 			cindex++;
