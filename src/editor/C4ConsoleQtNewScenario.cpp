@@ -441,18 +441,16 @@ bool C4ConsoleQtNewScenarioDlg::CreateScenario()
 	c4s.Landscape.MapHgt.SetConstant(ui.mapHeightSpinBox->value());
 	c4s.Landscape.MapZoom.SetConstant(ui.mapZoomSpinBox->value());
 	c4s.Head.Title = ui.titleEdit->text().toStdString();
-	c4s.Game.Mode.Copy(ui.gameModeComboBox->currentText().toUtf8());
-	if (c4s.Game.Mode == "Undefined") c4s.Game.Mode.Clear();
+	c4s.Game.Mode = ui.gameModeComboBox->currentText().toStdString();
+	if (c4s.Game.Mode == "Undefined") c4s.Game.Mode.clear();
 	filename.Copy(ui.filenameEdit->text().toUtf8());
 	std::list<const char *> definitions = def_file_model.GetUserSelectedDefinitions();
-	StdStrBuf forced_definitions;
-	c4s.Definitions.GetModules(&forced_definitions);
-	const char *forced_definitions_c = forced_definitions.getData();
-	std::ostringstream definitions_join(forced_definitions_c ? forced_definitions_c : nullptr, std::ostringstream::ate);
+	std::string forced_definitions = c4s.Definitions.GetModules().value_or(std::string());
+	std::ostringstream definitions_join(forced_definitions, std::ostringstream::ate);
 	if (definitions.size())
 	{
 		// definitions_join = definitions.join(";")
-		if (forced_definitions.getLength())
+		if (!forced_definitions.empty())
 		{
 			// Combine both forced and user-selected definitions
 			definitions_join << ";";

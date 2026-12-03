@@ -1773,8 +1773,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	if (pStartScen->GetC4S().Definitions.AllowUserChange)
 	{
 		// get definitions as user selects them
-		StdStrBuf sDefinitions;
-		if (!pStartScen->GetC4S().Definitions.GetModules(&sDefinitions)) sDefinitions.Copy("Objects.ocd");
+		StdStrBuf sDefinitions(pStartScen->GetC4S().Definitions.GetModules().value_or("Objects.ocd"));
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;

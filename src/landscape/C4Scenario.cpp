@@ -158,7 +158,7 @@ const int32_t C4S_MaxPlayerDefault = 12;
 
 void C4SHead::Default()
 {
-	Origin.Clear();
+	Origin.clear();
 	Icon=18;
 	Title.clear();
 	Loader.clear();
@@ -203,11 +203,11 @@ void C4SHead::CompileFunc(StdCompiler *pComp, bool fSection)
 		pComp->Value(mkNamingAdapt(Secret,                    "Secret",               false));
 		pComp->Value(mkNamingAdapt(NetworkGame,               "NetworkGame",          false));
 		pComp->Value(mkNamingAdapt(NetworkRuntimeJoin,        "NetworkRuntimeJoin",   false));
-		pComp->Value(mkNamingAdapt(mkStrValAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), C4InVal::VAL_SubPathFilename),  "Origin",  StdCopyStrBuf()));
+		pComp->Value(mkNamingAdapt(mkStrValAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), C4InVal::VAL_SubPathFilename),  "Origin",  std::string()));
 		// windows needs backslashes in Origin; other systems use forward slashes
 		if (pComp->isDeserializer())
 		{
-			Origin.ReplaceChar(AltDirectorySeparator, DirectorySeparator);
+			ReplaceChar(Origin, AltDirectorySeparator, DirectorySeparator);
 		}
 	}
 }
@@ -229,7 +229,7 @@ void C4SGame::CompileFunc(StdCompiler *pComp, bool fSection)
 	pComp->Value(mkNamingAdapt(mkRuntimeValueAdapt(Realism.LandscapePushPull),         "LandscapePushPull",   false));
 	pComp->Value(mkNamingAdapt(mkRuntimeValueAdapt(Realism.LandscapeInsertThrust),     "LandscapeInsertThrust",true));
 
-	pComp->Value(mkNamingAdapt(mkParAdapt(Mode, StdCompiler::RCT_IdtfAllowEmpty), "Mode",            StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(Mode, StdCompiler::RCT_IdtfAllowEmpty), "Mode",            std::string()));
 	pComp->Value(mkNamingAdapt(Goals,                                             "Goals",           C4IDList()));
 	pComp->Value(mkNamingAdapt(Rules,                                             "Rules",           C4IDList()));
 	pComp->Value(mkNamingAdapt(FoWEnabled,                                        "FoWEnabled",      true));
@@ -419,10 +419,10 @@ void C4Scenario::SetExactLandscape()
 	Landscape.ExactLandscape = true;
 }
 
-bool C4SDefinitions::GetModules(StdStrBuf *psOutModules) const
+std::optional<std::string> C4SDefinitions::GetModules() const
 {
 	// Local only
-	if (LocalOnly) { psOutModules->Copy(""); return true; }
+	if (LocalOnly) return std::string();
 	// Scan for any valid entries
 	bool fSpecified = false;
 	int32_t cnt=0;
@@ -430,17 +430,17 @@ bool C4SDefinitions::GetModules(StdStrBuf *psOutModules) const
 		if (Definition[cnt][0])
 			fSpecified = true;
 	// No valid entries
-	if (!fSpecified) return false;
+	if (!fSpecified) return std::nullopt;
 	// Compose entry list
-	psOutModules->Copy("");
+	std::string modules;
 	for (cnt=0; cnt<C4S_MaxDefinitions; cnt++)
 		if (Definition[cnt][0])
 		{
-			if (psOutModules->getLength()) psOutModules->AppendChar(';');
-			psOutModules->Append(Definition[cnt]);
+			if (!modules.empty()) modules += ';';
+			modules += Definition[cnt];
 		}
 	// Done
-	return true;
+	return modules;
 }
 
 std::list<const char *> C4SDefinitions::GetModulesAsList() const

@@ -56,21 +56,21 @@ void C4MaterialReaction::CompileFunc(StdCompiler *pComp)
 {
 	if (pComp->isDeserializer()) pScriptFunc = nullptr;
 	// compile reaction func ptr
-	StdStrBuf sReactionFuncName;
+	std::string sReactionFuncName;
 	int32_t i=0; while (ReactionFuncMap[i].szRFName && (ReactionFuncMap[i].pFunc != pFunc)) ++i;
-	sReactionFuncName = ReactionFuncMap[i].szRFName;
-	pComp->Value(mkNamingAdapt(mkParAdapt(sReactionFuncName, StdCompiler::RCT_IdtfAllowEmpty),   "Type",                     StdCopyStrBuf() ));
-	i=0; while (ReactionFuncMap[i].szRFName && !SEqual(ReactionFuncMap[i].szRFName, sReactionFuncName.getData())) ++i;
+	sReactionFuncName = ReactionFuncMap[i].szRFName ? ReactionFuncMap[i].szRFName : "";
+	pComp->Value(mkNamingAdapt(mkParAdapt(sReactionFuncName, StdCompiler::RCT_IdtfAllowEmpty),   "Type",                     std::string() ));
+	i=0; while (ReactionFuncMap[i].szRFName && ReactionFuncMap[i].szRFName != sReactionFuncName) ++i;
 	pFunc = ReactionFuncMap[i].pFunc;
 	// compile the rest
-	pComp->Value(mkNamingAdapt(mkParAdapt(TargetSpec, StdCompiler::RCT_All),          "TargetSpec",               StdCopyStrBuf() ));
-	pComp->Value(mkNamingAdapt(mkParAdapt(ScriptFunc, StdCompiler::RCT_IdtfAllowEmpty),          "ScriptFunc",               StdCopyStrBuf() ));
+	pComp->Value(mkNamingAdapt(mkParAdapt(TargetSpec, StdCompiler::RCT_All),          "TargetSpec",               std::string() ));
+	pComp->Value(mkNamingAdapt(mkParAdapt(ScriptFunc, StdCompiler::RCT_IdtfAllowEmpty),          "ScriptFunc",               std::string() ));
 	pComp->Value(mkNamingAdapt(iExecMask,           "ExecMask",                 ~0u             ));
 	pComp->Value(mkNamingAdapt(fReverse,            "Reverse",                  false           ));
 	pComp->Value(mkNamingAdapt(fInverseSpec,        "InverseSpec",              false           ));
 	pComp->Value(mkNamingAdapt(fInsertionCheck,     "CheckSlide",               true            ));
 	pComp->Value(mkNamingAdapt(iDepth,              "Depth",                    0               ));
-	pComp->Value(mkNamingAdapt(mkParAdapt(sConvertMat, StdCompiler::RCT_IdtfAllowEmpty),         "ConvertMat",               StdCopyStrBuf() ));
+	pComp->Value(mkNamingAdapt(mkParAdapt(sConvertMat, StdCompiler::RCT_IdtfAllowEmpty),         "ConvertMat",               std::string() ));
 	pComp->Value(mkNamingAdapt(iCorrosionRate,      "CorrosionRate",            100             ));
 }
 
@@ -80,9 +80,9 @@ void C4MaterialReaction::ResolveScriptFuncs(const char *szMatName)
 	// get script func for script-defined behaviour
 	if (pFunc == &C4MaterialMap::mrfScript)
 	{
-		pScriptFunc = ::ScriptEngine.GetPropList()->GetFunc(this->ScriptFunc.getData());
+		pScriptFunc = ::ScriptEngine.GetPropList()->GetFunc(this->ScriptFunc.c_str());
 		if (!pScriptFunc)
-			DebugLogF(R"(Error getting function "%s" for Material reaction of "%s")", this->ScriptFunc.getData(), szMatName);
+			DebugLogF(R"(Error getting function "%s" for Material reaction of "%s")", this->ScriptFunc.c_str(), szMatName);
 	}
 	else
 		pScriptFunc = nullptr;
@@ -98,13 +98,13 @@ C4MaterialCore::C4MaterialCore()
 void C4MaterialCore::Clear()
 {
 	CustomReactionList.clear();
-	sTextureOverlay.Clear();
-	sPXSGfx.Clear();
-	sBlastShiftTo.Clear();
-	sInMatConvert.Clear();
-	sInMatConvertTo.Clear();
-	sBelowTempConvertTo.Clear();
-	sAboveTempConvertTo.Clear();
+	sTextureOverlay.clear();
+	sPXSGfx.clear();
+	sBlastShiftTo.clear();
+	sInMatConvert.clear();
+	sInMatConvertTo.clear();
+	sBelowTempConvertTo.clear();
+	sAboveTempConvertTo.clear();
 	*Name='\0';
 	MapChunkType = C4M_Flat;
 	Density = 0;
@@ -161,8 +161,8 @@ bool C4MaterialCore::Load(C4Group &hGroup,
 	StdStrBuf Source;
 	if (!hGroup.LoadEntryString(szEntryName,&Source))
 		return false;
-	StdStrBuf Name = hGroup.GetFullName() + DirSep + szEntryName;
-	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Source, Name.getData()))
+	std::string Name = std::string(hGroup.GetFullName()) + DirSep + szEntryName;
+	if (!CompileFromBuf_LogWarn<StdCompilerINIRead>(*this, Source, Name.c_str()))
 		return false;
 	// adjust placement, if not specified
 	if (!Placement)
@@ -389,7 +389,7 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 			C4MaterialReaction *pReaction = nullptr;
 			C4Material *pMatLS  = ( iMatLS+1) ? Map+ iMatLS : nullptr;
 			// natural stuff: material conversion here?
-			if (pMatPXS && pMatPXS->sInMatConvert.getLength() && SEqualNoCase(pMatPXS->sInMatConvert.getData(), pMatLS ? pMatLS->Name : C4TLS_MatSky))
+			if (pMatPXS && !pMatPXS->sInMatConvert.empty() && SEqualNoCase(pMatPXS->sInMatConvert.c_str(), pMatLS ? pMatLS->Name : C4TLS_MatSky))
 				pReaction = &DefReactConvert;
 			// non-sky reactions
 			else if (pMatPXS && pMatLS)
@@ -423,10 +423,10 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 		C4Material *pMat = Map+cnt;
 		const char *szTextureOverlay = nullptr;
 		// newgfx: init pattern
-		if (Map[cnt].sTextureOverlay.getLength())
-			if (::TextureMap.GetTexture(Map[cnt].sTextureOverlay.getLength()))
+		if (!Map[cnt].sTextureOverlay.empty())
+			if (::TextureMap.GetTexture(Map[cnt].sTextureOverlay.size()))
 			{
-				szTextureOverlay = Map[cnt].sTextureOverlay.getData();
+				szTextureOverlay = Map[cnt].sTextureOverlay.c_str();
 				// backwards compatibility: if a pattern was specified although the no-pattern flag was set, overwrite that flag
 				if (Map[cnt].OverlayType & C4MatOv_None)
 				{
@@ -447,18 +447,18 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 		// init PXS facet
 		C4Surface * sfcTexture;
 		C4Texture * Texture;
-		if (Map[cnt].sPXSGfx.getLength())
-			if ((Texture=::TextureMap.GetTexture(Map[cnt].sPXSGfx.getData())))
+		if (!Map[cnt].sPXSGfx.empty())
+			if ((Texture=::TextureMap.GetTexture(Map[cnt].sPXSGfx.c_str())))
 				if ((sfcTexture=Texture->Surface32))
 					Map[cnt].PXSFace.Set(sfcTexture, Map[cnt].PXSGfxRt.x, Map[cnt].PXSGfxRt.y, Map[cnt].PXSGfxRt.Wdt, Map[cnt].PXSGfxRt.Hgt);
 		// evaluate reactions for that material
 		for (auto & iRCnt : pMat->CustomReactionList)
 		{
 			C4MaterialReaction *pReact = &iRCnt;
-			if (pReact->sConvertMat.getLength()) pReact->iConvertMat = Get(pReact->sConvertMat.getData()); else pReact->iConvertMat = -1;
+			if (!pReact->sConvertMat.empty()) pReact->iConvertMat = Get(pReact->sConvertMat.c_str()); else pReact->iConvertMat = -1;
 			// evaluate target spec
 			int32_t tmat;
-			if (MatValid(tmat=Get(pReact->TargetSpec.getData())))
+			if (MatValid(tmat=Get(pReact->TargetSpec.c_str())))
 			{
 				// single material target
 				if (pReact->fInverseSpec)
@@ -469,30 +469,30 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 							SetMatReaction(cnt, tmat, pReact);
 					}
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "All"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "All"))
 			{
 				// add to all materials, including sky
 				if (!pReact->fInverseSpec) for (int32_t cnt2=-1; cnt2<Num; cnt2++) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Solid"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Solid"))
 			{
 				// add to all solid materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (DensitySolid(Map[cnt2].Density) != pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "SemiSolid"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "SemiSolid"))
 			{
 				// add to all semisolid materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (DensitySemiSolid(Map[cnt2].Density) != pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Background"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Background"))
 			{
 				// add to all BG materials, including sky
 				if (!pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Density != pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Sky"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Sky"))
 			{
 				// add to sky
 				if (!pReact->fInverseSpec)
@@ -500,31 +500,31 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 				else
 					for (int32_t cnt2=0; cnt2<Num; cnt2++) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Incendiary") || SEqualNoCase(pReact->TargetSpec.getData(), "Incindiary"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Incendiary") || SEqualNoCase(pReact->TargetSpec.c_str(), "Incindiary"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Incendiary == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Extinguisher"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Extinguisher"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Extinguisher == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Inflammable"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Inflammable"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Inflammable == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Corrosive"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Corrosive"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
 				for (int32_t cnt2=0; cnt2<Num; cnt2++) if (!Map[cnt2].Corrosive == pReact->fInverseSpec) SetMatReaction(cnt, cnt2, pReact);
 			}
-			else if (SEqualNoCase(pReact->TargetSpec.getData(), "Corrode"))
+			else if (SEqualNoCase(pReact->TargetSpec.c_str(), "Corrode"))
 			{
 				// add to all incendiary materials
 				if (pReact->fInverseSpec) SetMatReaction(cnt, -1, pReact);
@@ -535,14 +535,14 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 	// second loop (DefaultMatTex is needed by GetIndexMatTex)
 	for (cnt=0; cnt<Num; cnt++)
 	{
-		if (Map[cnt].sBlastShiftTo.getLength())
-			Map[cnt].BlastShiftTo=::TextureMap.GetIndexMatTex(Map[cnt].sBlastShiftTo.getData(), nullptr, true, FormatString("BlastShiftTo of mat %s", Map[cnt].Name).c_str());
-		if (Map[cnt].sInMatConvertTo.getLength())
-			Map[cnt].InMatConvertTo=Get(Map[cnt].sInMatConvertTo.getData());
-		if (Map[cnt].sBelowTempConvertTo.getLength())
-			Map[cnt].BelowTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sBelowTempConvertTo.getData(), nullptr, true, FormatString("BelowTempConvertTo of mat %s", Map[cnt].Name).c_str());
-		if (Map[cnt].sAboveTempConvertTo.getLength())
-			Map[cnt].AboveTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sAboveTempConvertTo.getData(), nullptr, true, FormatString("AboveTempConvertTo of mat %s", Map[cnt].Name).c_str());
+		if (!Map[cnt].sBlastShiftTo.empty())
+			Map[cnt].BlastShiftTo=::TextureMap.GetIndexMatTex(Map[cnt].sBlastShiftTo.c_str(), nullptr, true, FormatString("BlastShiftTo of mat %s", Map[cnt].Name).c_str());
+		if (!Map[cnt].sInMatConvertTo.empty())
+			Map[cnt].InMatConvertTo=Get(Map[cnt].sInMatConvertTo.c_str());
+		if (!Map[cnt].sBelowTempConvertTo.empty())
+			Map[cnt].BelowTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sBelowTempConvertTo.c_str(), nullptr, true, FormatString("BelowTempConvertTo of mat %s", Map[cnt].Name).c_str());
+		if (!Map[cnt].sAboveTempConvertTo.empty())
+			Map[cnt].AboveTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sAboveTempConvertTo.c_str(), nullptr, true, FormatString("AboveTempConvertTo of mat %s", Map[cnt].Name).c_str());
 	}
 
 	// Get hardcoded system material indices

@@ -271,7 +271,7 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 				CreateByFile(NRT_Definitions, szSegment.getData());
 	}
 
-	LoadFoldersWithLocalDefs(pScenario->Head.Origin ? pScenario->Head.Origin.getData() : hGroup.GetFullName().getData());
+	LoadFoldersWithLocalDefs(!pScenario->Head.Origin.empty() ? pScenario->Head.Origin.c_str() : hGroup.GetFullName().getData());
 
 	// add System.ocg
 	CreateByFile(NRT_System, C4CFN_System);

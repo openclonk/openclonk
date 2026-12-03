@@ -31,6 +31,14 @@ namespace C4InVal
 		return fInvalid;
 	}
 
+	bool ValidateString(std::string &rsString, ValidationOption eOption)
+	{
+		StdStrBuf buf(rsString);
+		bool fValid = ValidateString(buf, eOption);
+		rsString = std::string_view(buf);
+		return fValid;
+	}
+
 	bool ValidateString(StdStrBuf &rsString, ValidationOption eOption)
 	{
 		bool fValid = true;

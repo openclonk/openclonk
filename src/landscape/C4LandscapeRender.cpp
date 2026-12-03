@@ -238,15 +238,15 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	{
 		BYTE *p = pData + i * iTexSize;
 		// Get texture at position
-		StdStrBuf Texture;
+		std::string Texture;
 		bool fNormal = i >= iNormalDepth;
 		if(i < int32_t(MaterialTextureMap.size()))
-			Texture.Ref(MaterialTextureMap[i]);
+			Texture = MaterialTextureMap[i];
 		else if(fNormal && i < iNormalDepth + int32_t(MaterialTextureMap.size()))
-			Texture.Format("%s_NRM", MaterialTextureMap[i-iNormalDepth].getData());
+			Texture = FormatString("%s_NRM", MaterialTextureMap[i-iNormalDepth].c_str());
 		// Try to find the texture
 		C4Texture *pTex; C4Surface *pSurface;
-		if((pTex = pTexs->GetTexture(Texture.getData())) && (pSurface = pTex->Surface32))
+		if((pTex = pTexs->GetTexture(Texture.c_str())) && (pSurface = pTex->Surface32))
 		{
 #ifdef DEBUG_SOLID_COLOR_TEXTURES
 			// Just write a solid color that depends on the texture index
@@ -261,7 +261,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 			// the smaller texture.
 			if(pSurface->Wdt != iTexWdt || pSurface->Hgt != iTexHgt)
 				if (iTexWdt % pSurface->Wdt != 0 || iTexHgt % pSurface->Hgt != 0)
-					LogF("   gl: texture %s size mismatch (%dx%d vs %dx%d)!", Texture.getData(), pSurface->Wdt, pSurface->Hgt, iTexWdt, iTexHgt);
+					LogF("   gl: texture %s size mismatch (%dx%d vs %dx%d)!", Texture.c_str(), pSurface->Wdt, pSurface->Hgt, iTexWdt, iTexHgt);
 
 			// Copy bytes
 			DWORD *texdata = reinterpret_cast<DWORD *>(p);
@@ -274,7 +274,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 #endif
 		}
 		// Seperator texture?
-		if(SEqual(Texture.getData(), SEPERATOR_TEXTURE))
+		if(Texture == SEPERATOR_TEXTURE)
 		{
 			// Make some ugly stripes
 			DWORD *texdata = reinterpret_cast<DWORD *>(p);
@@ -779,14 +779,14 @@ int32_t C4LandscapeRenderGL::LookupTextureTransition(const char *szFrom, const c
 	uint32_t i;
 	for(i = 1; i < MaterialTextureMap.size(); i++)
 	{
-		if(SEqual(szFrom, MaterialTextureMap[i].getData()))
+		if(SEqual(szFrom, MaterialTextureMap[i].c_str()))
 		{
 			// Single texture: We're done
 			if(!fTransit) return i;
 			// Check next texture as well
 			if(i + 1 >= MaterialTextureMap.size())
 				return -1;
-			if(SEqual(szTo, MaterialTextureMap[i+1].getData()))
+			if(SEqual(szTo, MaterialTextureMap[i+1].c_str()))
 				return i;
 		}
 	}
@@ -804,9 +804,9 @@ void C4LandscapeRenderGL::AddTextureTransition(const char *szFrom, const char *s
 	if (SEqual(szTo, szFrom))
 		MaterialTextureMap.emplace_back(szFrom);
 	// Have one of the textures at the end of the list?
-	else if(SEqual(MaterialTextureMap.back().getData(), szFrom))
+	else if(SEqual(MaterialTextureMap.back().c_str(), szFrom))
 		MaterialTextureMap.emplace_back(szTo);
-	else if(SEqual(MaterialTextureMap.back().getData(), szTo))
+	else if(SEqual(MaterialTextureMap.back().c_str(), szTo))
 		MaterialTextureMap.emplace_back(szFrom);
 	else
 	{
@@ -831,10 +831,9 @@ void C4LandscapeRenderGL::AddTextureAnim(const char *szTextureAnim)
 		const char *pTo = strchr(pFrom, '-');
 		if(!pTo) pTo = szTextureAnim; else pTo++;
 		// Add transition
-		StdStrBuf From, To;
-		From.CopyUntil(pFrom, '-');
-		To.CopyUntil(pTo, '-');
-		AddTextureTransition(From.getData(), To.getData());
+		std::string From(TextUntil(pFrom, '-'));
+		std::string To(TextUntil(pTo, '-'));
+		AddTextureTransition(From.c_str(), To.c_str());
 		// Advance
 		if(pTo == szTextureAnim) break;
 		pFrom = pTo;
@@ -842,7 +841,7 @@ void C4LandscapeRenderGL::AddTextureAnim(const char *szTextureAnim)
 #ifdef DEBUG_SEPERATOR_TEXTURES
 	// Add a seperator texture, if we added any new ones
 	if(MaterialTextureMap.size() > iStartTexCount)
-		MaterialTextureMap.push_back(StdCopyStrBuf(SEPERATOR_TEXTURE));
+		MaterialTextureMap.emplace_back(SEPERATOR_TEXTURE);
 #endif
 }
 
@@ -902,14 +901,13 @@ void C4LandscapeRenderGL::BuildMatMap(uint32_t *pTex)
 			// Add transition
 			if(iP == int(phase))
 			{
-				StdStrBuf From, To;
-				From.CopyUntil(pFrom, '-');
-				To.CopyUntil(pTo, '-');
+				std::string From(TextUntil(pFrom, '-'));
+				std::string To(TextUntil(pTo, '-'));
 				// Find transition
 				int iTrans;
-				if ((iTrans = LookupTextureTransition(From.getData(), To.getData())) >= 0)
+				if ((iTrans = LookupTextureTransition(From.c_str(), To.c_str())) >= 0)
 					gTexCoo = float(iTrans) + fmod(phase, 1.0f);
-				else if ((iTrans = LookupTextureTransition(To.getData(), From.getData())) >= 0)
+				else if ((iTrans = LookupTextureTransition(To.c_str(), From.c_str())) >= 0)
 					gTexCoo = float(iTrans) + 1.0 - fmod(phase, 1.0f);
 				break;
 			}

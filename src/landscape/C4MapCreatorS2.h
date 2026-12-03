@@ -344,7 +344,7 @@ public:
 class C4MCParserErr
 {
 public:
-	StdCopyStrBuf Msg; // message string
+	std::string Msg; // message string
 
 	C4MCParserErr(C4MCParser *pParser, const char *szMsg); // construct setting error msg
 	C4MCParserErr(C4MCParser *pParser, const char *szMsg, const char *szPar); // construct setting error msg
@@ -362,7 +362,7 @@ private:
 	C4MCTokenType CurrToken; // last token read
 	char CurrTokenIdtf[C4MaxName + 1]; // current token string
 	int32_t CurrTokenVal; // current token value
-	StdCopyStrBuf Filename; // filename
+	std::string Filename; // filename
 
 	bool AdvanceSpaces(); // advance to next token char; return whether EOF is reached
 	bool GetNextToken(); // get token, store in fields and advance to next; return whether not EOF
