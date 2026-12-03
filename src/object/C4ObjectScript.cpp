@@ -1050,7 +1050,7 @@ static bool FnCreateMenu(C4Object *Obj, C4Def *pDef, C4Object *pCommandObj,
 	}
 	if (!Obj->Menu)
 	{
-		Obj->Menu = new C4ObjectMenu;
+		Obj->Menu = std::make_unique<C4ObjectMenu>();
 	}
 	else
 	{
@@ -1873,7 +1873,7 @@ static long FnGetDefBottom(C4PropList * _this)
 static bool FnSetMenuSize(C4Object *Obj, long iCols, long iRows)
 {
 	// get menu
-	C4Menu *pMnu=Obj->Menu;
+	C4Menu *pMnu=Obj->Menu.get();
 	if (!pMnu || !pMnu->IsActive())
 	{
 		return false;
@@ -2213,7 +2213,7 @@ static Nillable<int> FnPlayAnimation(C4Object *Obj, C4String *szAnimation, int i
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2290,7 +2290,7 @@ static Nillable<int> FnTransformBone(C4Object *Obj, C4String *szBoneName, C4Valu
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2364,7 +2364,7 @@ static bool FnStopAnimation(C4Object *Obj, Nillable<int> iAnimationNumber, Nilla
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2397,7 +2397,7 @@ static Nillable<int> FnGetRootAnimation(C4Object *Obj, int iSlot, Nillable<int> 
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2446,7 +2446,7 @@ static Nillable<C4ValueArray*> FnGetAnimationList(C4PropList* _this, Nillable<in
 			return C4Void();
 		}
 
-		StdMeshInstance* Instance = Obj->pMeshInstance;
+		StdMeshInstance* Instance = Obj->pMeshInstance.get();
 		if (!iAttachNumber.IsNil())
 		{
 			const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2482,7 +2482,7 @@ static Nillable<int> FnGetAnimationLength(C4Object *Obj, C4String *szAnimation, 
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2517,7 +2517,7 @@ static Nillable<C4String*> FnGetAnimationName(C4Object *Obj, Nillable<int> iAnim
 		return C4Void(); // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2552,7 +2552,7 @@ static Nillable<int> FnGetAnimationPosition(C4Object *Obj, Nillable<int> iAnimat
 		return C4Void(); // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2587,7 +2587,7 @@ static Nillable<int> FnGetAnimationWeight(C4Object *Obj, Nillable<int> iAnimatio
 		return C4Void(); // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2622,7 +2622,7 @@ static bool FnSetAnimationPosition(C4Object *Obj, Nillable<int> iAnimationNumber
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2664,7 +2664,7 @@ static bool FnSetAnimationBoneTransform(C4Object *Obj, Nillable<int> iAnimationN
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2710,7 +2710,7 @@ static bool FnSetAnimationWeight(C4Object *Obj, Nillable<int> iAnimationNumber, 
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance;
+	StdMeshInstance* Instance = Obj->pMeshInstance.get();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);

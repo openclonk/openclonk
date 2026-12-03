@@ -128,10 +128,10 @@ void C4ConsoleQtViewportView::ShowContextMenu(const QPoint &pos)
 		auto pr = GetDevicePixelRatio();
 		int32_t x = cvp->WindowToGameX(pr * pos.x()),
 		        y = cvp->WindowToGameY(pr * pos.y());
-		auto pFOl = new C4FindObjectAtPoint(x, y); // freed by ~C4FindObjectAnd
-		auto pFOc = new C4FindObjectContainer(nullptr);  // freed by ~C4FindObjectAnd
-		C4FindObject *pFO_conds[] = { pFOl , pFOc };
-		C4FindObjectAnd pFO(2, pFO_conds, false);
+		std::vector<std::unique_ptr<C4FindObject>> pFO_conds;
+		pFO_conds.push_back(std::make_unique<C4FindObjectAtPoint>(x, y));
+		pFO_conds.push_back(std::make_unique<C4FindObjectContainer>(nullptr));
+		C4FindObjectAnd pFO(std::move(pFO_conds));
 		std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(::Objects, ::Objects.Sectors)); // needs freeing (single object ptr)
 		int itemcount = atcursor->GetSize();
 		if (itemcount)

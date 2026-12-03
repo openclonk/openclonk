@@ -343,7 +343,7 @@ void C4DefGraphics::Draw(C4Facet &cgo, DWORD iColor, C4Object *pObj, int32_t iPh
 		C4Value value;
 		if (pObj)
 		{
-			instance = pObj->pMeshInstance;
+			instance = pObj->pMeshInstance.get();
 			pObj->GetProperty(P_PictureTransformation, &value);
 		}
 		else
@@ -417,8 +417,7 @@ C4AdditionalDefGraphics::C4AdditionalDefGraphics(C4Def *pOwnDef, const char *szN
 // ---------------------------------------------------------------------------
 // C4DefGraphicsPtrBackup: Functionality to reload def graphics at runtime
 
-C4DefGraphicsPtrBackupEntry::C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceGraphics):
-	pMeshUpdate(nullptr)
+C4DefGraphicsPtrBackupEntry::C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceGraphics)
 {
 	// assign graphics + def
 	pGraphicsPtr = pSourceGraphics;
@@ -429,14 +428,13 @@ C4DefGraphicsPtrBackupEntry::C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceG
 
 	// assign mesh update
 	if(pSourceGraphics->Type == C4DefGraphics::TYPE_Mesh)
-		pMeshUpdate = new StdMeshUpdate(*pSourceGraphics->Mesh);
+		pMeshUpdate = std::make_unique<StdMeshUpdate>(*pSourceGraphics->Mesh);
 }
 
 C4DefGraphicsPtrBackupEntry::~C4DefGraphicsPtrBackupEntry()
 {
 	// graphics ptr still assigned? then remove dead graphics pointers from objects
 	if (pGraphicsPtr) AssignRemoval();
-	delete pMeshUpdate;
 }
 
 void C4DefGraphicsPtrBackupEntry::AssignUpdate()
@@ -463,7 +461,7 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 							// Get new mesh from reloaded graphics
 							C4DefGraphics *pGrp = pDef->Graphics.Get(Name);
 							if(pGrp && pGrp->Type == C4DefGraphics::TYPE_Mesh)
-								pMeshUpdate->Update(pObj->pMeshInstance, *pGrp->Mesh);
+								pMeshUpdate->Update(pObj->pMeshInstance.get(), *pGrp->Mesh);
 						}
 
 						// try to set new graphics
@@ -523,8 +521,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 							assert(&pObj->pMeshInstance->GetMesh() == &pMeshUpdate->GetOldMesh());
 
 							pObj->AssignRemoval();
-							delete pObj->pMeshInstance;
-							pObj->pMeshInstance = nullptr;
+							pObj->pMeshInstance.reset();
 							pObj->pGraphics = nullptr;
 						}
 						// sprite graphics; reset them
@@ -562,10 +559,10 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMeshes()
 		if (pObj && pObj->Status)
 		{
 			if(pObj->pMeshInstance)
-				UpdateAttachedMesh(pObj->pMeshInstance);
+				UpdateAttachedMesh(pObj->pMeshInstance.get());
 			for (C4GraphicsOverlay* pGfxOverlay = pObj->pGfxOverlay; pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
 				if(pGfxOverlay->pMeshInstance)
-					UpdateAttachedMesh(pGfxOverlay->pMeshInstance);
+					UpdateAttachedMesh(pGfxOverlay->pMeshInstance.get());
 		}
 	}
 }
@@ -613,15 +610,12 @@ C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup():
 C4DefGraphicsPtrBackup::~C4DefGraphicsPtrBackup()
 {
 	if(!fApplied) AssignRemoval();
-
-	for(auto & Entry : Entries)
-		delete Entry;
 }
 
 void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 {
 	for(C4DefGraphics* pCur = pGfx; pCur != nullptr; pCur = pCur->pNext)
-		Entries.push_back(new C4DefGraphicsPtrBackupEntry(pCur));
+		Entries.push_back(std::make_unique<C4DefGraphicsPtrBackupEntry>(pCur));
 
 	// Remove all mesh materials that were loaded from this definition
 	C4Def* pDef = pGfx->pDef;
@@ -666,10 +660,10 @@ void C4DefGraphicsPtrBackup::AssignUpdate()
 		if (pObj && pObj->Status)
 		{
 			if(pObj->pMeshInstance)
-				UpdateMesh(pObj->pMeshInstance);
+				UpdateMesh(pObj->pMeshInstance.get());
 			for (C4GraphicsOverlay* pGfxOverlay = pObj->pGfxOverlay; pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
 				if(pGfxOverlay->pMeshInstance)
-					UpdateMesh(pGfxOverlay->pMeshInstance);
+					UpdateMesh(pGfxOverlay->pMeshInstance.get());
 		}
 	}
 
@@ -690,10 +684,16 @@ void C4DefGraphicsPtrBackup::UpdateMesh(StdMeshInstance* instance)
 // ---------------------------------------------------------------------------
 // C4GraphicsOverlay: graphics overlay used to attach additional graphics to objects
 
+C4GraphicsOverlay::C4GraphicsOverlay() : fctBlit(),
+		OverlayObj(nullptr), Transform(+1)
+{
+	*Action=0;
+}
+
 C4GraphicsOverlay::~C4GraphicsOverlay()
 {
 	// Free mesh instance
-	delete pMeshInstance; pMeshInstance = nullptr;
+	pMeshInstance.reset();
 	// free any additional overlays
 	C4GraphicsOverlay *pNextOther = pNext, *pOther;
 	while ((pOther = pNextOther))
@@ -715,7 +715,7 @@ void C4GraphicsOverlay::UpdateFacet()
 	assert(pDef);
 	fZoomToShape = false;
 	// Clear old mesh instance, if any
-	delete pMeshInstance; pMeshInstance = nullptr;
+	pMeshInstance.reset();
 	// update by mode
 	switch (eMode)
 	{
@@ -726,7 +726,7 @@ void C4GraphicsOverlay::UpdateFacet()
 		if (pSourceGfx->Type == C4DefGraphics::TYPE_Bitmap)
 			fctBlit.Set(pSourceGfx->GetBitmap(), 0, 0, pDef->Shape.Wdt, pDef->Shape.Hgt, pDef->Shape.x+pDef->Shape.Wdt/2, pDef->Shape.y+pDef->Shape.Hgt/2);
 		else if (pSourceGfx->Type == C4DefGraphics::TYPE_Mesh)
-			pMeshInstance = new StdMeshInstance(*pSourceGfx->Mesh, 1.0f);
+			pMeshInstance = std::make_unique<StdMeshInstance>(*pSourceGfx->Mesh, 1.0f);
 		break;
 
 	case MODE_Action: // graphics of specified action
@@ -761,7 +761,7 @@ void C4GraphicsOverlay::UpdateFacet()
 			C4String* AnimationName = action->GetPropertyStr(P_Animation);
 			if (!AnimationName) return;
 
-			pMeshInstance = new StdMeshInstance(*pSourceGfx->Mesh, 1.0f);
+			pMeshInstance = std::make_unique<StdMeshInstance>(*pSourceGfx->Mesh, 1.0f);
 			const StdMeshAnimation* Animation = pSourceGfx->Mesh->GetSkeleton().GetAnimationByName(AnimationName->GetData());
 			if (!Animation) return;
 

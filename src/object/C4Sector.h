@@ -22,6 +22,8 @@
 #include "lib/C4Rect.h"
 #include "object/C4ObjectList.h"
 
+#include <memory>
+
 // class predefs
 class C4LSector;
 class C4LSectors;
@@ -58,7 +60,7 @@ public:
 class C4LSectors
 {
 public:
-	C4LSector *Sectors; // mem holding the sector array
+	std::unique_ptr<C4LSector[]> Sectors; // mem holding the sector array
 	int PxWdt, PxHgt; // size in px
 	int Wdt, Hgt, Size; // sector count
 

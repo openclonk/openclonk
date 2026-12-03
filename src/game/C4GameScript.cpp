@@ -293,10 +293,10 @@ static bool FnCheckConstructionSite(C4PropList * _this, C4PropList * PropList, i
 	return ConstructionCheck(PropList, x, y);
 }
 
-C4FindObject *CreateCriterionsFromPars(C4Value *parameters, C4FindObject **pFOs, C4SortObject **pSOs, const C4Object *context)
+std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool allow_sort, const C4Object *context)
 {
-	int count = 0;
-	int sort_count = 0;
+	std::vector<std::unique_ptr<C4FindObject>> pFOs;
+	std::vector<std::unique_ptr<C4SortObject>> pSOs;
 	bool has_layer_check = false;
 	// Read all parameters
 	for (int i = 0; i < C4AUL_MAX_Par; i++)
@@ -308,59 +308,55 @@ C4FindObject *CreateCriterionsFromPars(C4Value *parameters, C4FindObject **pFOs,
 			break;
 		}
 		// Construct
-		C4SortObject *pSO = nullptr;
-		C4FindObject *pFO = C4FindObject::CreateByValue(Data, pSOs ? &pSO : nullptr, context, &has_layer_check);
+		std::unique_ptr<C4SortObject> pSO;
+		std::unique_ptr<C4FindObject> pFO = C4FindObject::CreateByValue(Data, allow_sort ? &pSO : nullptr, context, &has_layer_check);
 		// Add FindObject
 		if (pFO)
 		{
-			pFOs[count++] = pFO;
+			pFOs.push_back(std::move(pFO));
 		}
 		// Add SortObject
 		if (pSO)
 		{
-			pSOs[sort_count++] = pSO;
+			pSOs.push_back(std::move(pSO));
 		}
 	}
 	// No criterions?
-	if (!count)
+	if (pFOs.empty())
 	{
-		for (int i = 0; i < sort_count; ++i)
-		{
-			delete pSOs[i];
-		}
 		return nullptr;
 	}
 	// Implicit layer check
 	if (context && !has_layer_check)
 	{
-		pFOs[count++] = new C4FindObjectLayer(context->Layer);
+		pFOs.push_back(std::make_unique<C4FindObjectLayer>(context->Layer));
 	}
 	// create sort criterion
-	C4SortObject *pSO = nullptr;
-	if (sort_count)
+	std::unique_ptr<C4SortObject> pSO;
+	if (!pSOs.empty())
 	{
-		if (sort_count == 1)
+		if (pSOs.size() == 1)
 		{
-			pSO = pSOs[0];
+			pSO = std::move(pSOs[0]);
 		}
 		else
 		{
-			pSO = new C4SortObjectMultiple(sort_count, pSOs, false);
+			pSO = std::make_unique<C4SortObjectMultiple>(std::move(pSOs));
 		}
 	}
 	// Create search object
-	C4FindObject *pFO;
-	if (count == 1)
+	std::unique_ptr<C4FindObject> pFO;
+	if (pFOs.size() == 1)
 	{
-		pFO = pFOs[0];
+		pFO = std::move(pFOs[0]);
 	}
 	else
 	{
-		pFO = new C4FindObjectAnd(count, pFOs, false);
+		pFO = std::make_unique<C4FindObjectAnd>(std::move(pFOs));
 	}
 	if (pSO)
 	{
-		pFO->SetSort(pSO);
+		pFO->SetSort(std::move(pSO));
 	}
 	return pFO;
 }
@@ -368,8 +364,7 @@ C4FindObject *CreateCriterionsFromPars(C4Value *parameters, C4FindObject **pFOs,
 static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
 {
 	// Create FindObject-structure
-	C4FindObject *pFOs[C4AUL_MAX_Par+1]; // +1 array element to include space for implicit layer check
-	C4FindObject *pFO = CreateCriterionsFromPars(parameters, pFOs, nullptr, Object(_this));
+	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, false, Object(_this));
 	// Error?
 	if (!pFO)
 	{
@@ -378,7 +373,7 @@ static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
 	// Search
 	int32_t count = pFO->Count(::Objects, ::Objects.Sectors);
 	// Free
-	delete pFO;
+	pFO.reset();
 	// Return
 	return C4VInt(count);
 }
@@ -386,9 +381,7 @@ static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
 static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
 {
 	// Create FindObject-structure
-	C4FindObject *pFOs[C4AUL_MAX_Par]; // +1 array element to include space for implicit layer check
-	C4SortObject *pSOs[C4AUL_MAX_Par];
-	C4FindObject *pFO = CreateCriterionsFromPars(parameters, pFOs, pSOs, Object(_this));
+	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, true, Object(_this));
 	// Error?
 	if (!pFO)
 	{
@@ -397,7 +390,7 @@ static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
 	// Search
 	C4Object *obj = pFO->Find(::Objects, ::Objects.Sectors);
 	// Free
-	delete pFO;
+	pFO.reset();
 	// Return
 	return C4VObj(obj);
 }
@@ -405,9 +398,7 @@ static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
 static C4Value FnFindObjects(C4PropList * _this, C4Value *parameters)
 {
 	// Create FindObject-structure
-	C4FindObject *pFOs[C4AUL_MAX_Par]; // +1 array element to include space for implicit layer check
-	C4SortObject *pSOs[C4AUL_MAX_Par];
-	C4FindObject *pFO = CreateCriterionsFromPars(parameters, pFOs, pSOs, Object(_this));
+	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, true, Object(_this));
 	// Error?
 	if (!pFO)
 	{
@@ -416,7 +407,7 @@ static C4Value FnFindObjects(C4PropList * _this, C4Value *parameters)
 	// Search
 	C4ValueArray *results = pFO->FindMany(::Objects, ::Objects.Sectors);
 	// Free
-	delete pFO;
+	pFO.reset();
 	// Return
 	return C4VArray(results);
 }

@@ -261,11 +261,7 @@ C4Real C4Object::GetSpeed() const
 void C4Object::SetSolidMask(int32_t x, int32_t y, int32_t wdt, int32_t hgt, int32_t tx, int32_t ty)
 {
 	// Remove old
-	if (pSolidMaskData)
-	{
-		delete pSolidMaskData;
-		pSolidMaskData = nullptr;
-	}
+	pSolidMaskData.reset();
 	// Set new data
 	SolidMask.Set(x, y, wdt, hgt, tx, ty);
 	// Re-put if valid
@@ -287,7 +283,7 @@ void C4Object::SetHalfVehicleSolidMask(bool set)
 bool C4Object::CheckSolidMaskRect()
 {
 	// Ensure SolidMask rect lies within bounds of SolidMask bitmap in definition
-	CSurface8 *mask = Def->pSolidMask;
+	CSurface8 *mask = Def->pSolidMask.get();
 	if (!mask)
 	{
 		// No graphics to set solid in
@@ -356,7 +352,7 @@ void C4Object::UpdateSolidMask(bool fRestoreAttachedObjects)
 		// Recheck and put mask
 		if (!pSolidMaskData)
 		{
-			pSolidMaskData = new C4SolidMask(this);
+			pSolidMaskData = std::make_unique<C4SolidMask>(this);
 		}
 		else
 		{
@@ -366,10 +362,9 @@ void C4Object::UpdateSolidMask(bool fRestoreAttachedObjects)
 		SetHalfVehicleSolidMask(HalfVehicleSolidMask);
 	}
 	// Otherwise, remove and destroy mask
-	else if (pSolidMaskData)
+	else
 	{
-		delete pSolidMaskData;
-		pSolidMaskData = nullptr;
+		pSolidMaskData.reset();
 	}
 }
 

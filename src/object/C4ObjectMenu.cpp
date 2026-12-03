@@ -116,7 +116,7 @@ void C4ObjectMenu::ClearPointers(C4Object *pObj)
 C4Object* C4ObjectMenu::GetParentObject()
 {
 	for (C4Object *cObj : Objects)
-		if (cObj->Menu == this)
+		if (cObj->Menu.get() == this)
 			return cObj;
 	return nullptr;
 }

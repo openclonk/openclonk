@@ -574,8 +574,8 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 	if (by_object)
 	{
 		if (!by_object->MaterialContents)
-			by_object->MaterialContents = new C4MaterialList;
-		amount = p->ForPolygon(this, vtcs, length / 2, callback, by_object->MaterialContents);
+			by_object->MaterialContents = std::make_unique<C4MaterialList>();
+		amount = p->ForPolygon(this, vtcs, length / 2, callback, by_object->MaterialContents.get());
 	}
 	else
 		amount = p->ForPolygon(this, vtcs, length / 2, callback, nullptr);
@@ -588,7 +588,7 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 				if (by_object->MaterialContents)
 				{
 					int32_t tx = BoundingBox.GetMiddleX(), ty = BoundingBox.GetBottom();
-					p->DigMaterial2Objects(tx, ty, by_object->MaterialContents, by_object);
+					p->DigMaterial2Objects(tx, ty, by_object->MaterialContents.get(), by_object);
 				}
 	}
 
@@ -617,8 +617,8 @@ void C4Landscape::BlastFreeShape(int *vtcs, int length, C4Object *by_object, int
 	if (by_object)
 	{
 		if (!by_object->MaterialContents)
-			by_object->MaterialContents = new C4MaterialList;
-		p->ForPolygon(this, vtcs, length / 2, [this](int32_t x, int32_t y) { return p->BlastFreePix(this, x, y); }, by_object->MaterialContents, 0, 0, pblast_tbl);
+			by_object->MaterialContents = std::make_unique<C4MaterialList>();
+		p->ForPolygon(this, vtcs, length / 2, [this](int32_t x, int32_t y) { return p->BlastFreePix(this, x, y); }, by_object->MaterialContents.get(), 0, 0, pblast_tbl);
 	}
 	else
 	{
@@ -629,7 +629,7 @@ void C4Landscape::BlastFreeShape(int *vtcs, int length, C4Object *by_object, int
 	// create objects from the material
 	C4MaterialList *mat_list = nullptr;
 	if (by_object)
-		mat_list = by_object->MaterialContents;
+		mat_list = by_object->MaterialContents.get();
 	else
 		mat_list = MaterialContents.get();
 

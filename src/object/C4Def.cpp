@@ -311,7 +311,7 @@ void C4Def::Default()
 	pRankSymbols=nullptr;
 	fClonkNamesOwned = fRankNamesOwned = fRankSymbolsOwned = false;
 	iNumRankSymbols=1;
-	pSolidMask = nullptr;
+	pSolidMask.reset();
 }
 
 C4Def::~C4Def()
@@ -341,7 +341,7 @@ void C4Def::Clear()
 	pRankSymbols = nullptr;
 	
 	fClonkNamesOwned = fRankNamesOwned = fRankSymbolsOwned = false;
-	delete pSolidMask; pSolidMask = nullptr;
+	pSolidMask.reset();
 }
 
 bool C4Def::Load(C4Group &hGroup,
@@ -457,13 +457,10 @@ bool C4Def::LoadParticleDef(C4Group &hGroup)
 		// def loading not successful; abort after reading sounds
 		fSuccess = false;
 		// create new particle def
-		C4ParticleDef *pParticleDef = new C4ParticleDef();
-		// load it
-		if (!pParticleDef->Load(hGroup))
-		{
-			// not successful :( - destroy it again
-			delete pParticleDef;
-		}
+		auto pParticleDef = std::make_unique<C4ParticleDef>();
+		// load it; on success, the particle def list takes ownership
+		if (pParticleDef->Load(hGroup))
+			(void)pParticleDef.release();
 		// done
 	}
 	return fSuccess;
@@ -473,7 +470,7 @@ bool C4Def::LoadSolidMask(C4Group &hGroup)
 {
 	if (hGroup.FindEntry(C4CFN_SolidMask))
 	{
-		pSolidMask = C4SolidMask::LoadMaskFromFile(hGroup, C4CFN_SolidMask).release();
+		pSolidMask = C4SolidMask::LoadMaskFromFile(hGroup, C4CFN_SolidMask);
 		if (!pSolidMask)
 		{
 			DebugLogF("  Error loading SolidMask of %s (%s)", hGroup.GetFullName().getData(), id.ToString());

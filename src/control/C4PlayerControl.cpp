@@ -1244,7 +1244,7 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 		pPlr = ::Players.Get(iPlr);
 		if (!pPlr) return false;
 		pCursor = pPlr->Cursor;
-		if (pCursor && pCursor->Menu && pCursor->Menu->IsActive()) pCursorMenu = pCursor->Menu;
+		if (pCursor && pCursor->Menu && pCursor->Menu->IsActive()) pCursorMenu = pCursor->Menu.get();
 	}
 	bool fUp = state == CONS_Up;
 	// exec action (on player)

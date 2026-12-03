@@ -1002,7 +1002,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 		return false;
 	}
 	// Player cursor object menu
-	if (player && player->Cursor && player->Cursor->Menu == menu)
+	if (player && player->Cursor && player->Cursor->Menu.get() == menu)
 	{
 		return true;
 	}

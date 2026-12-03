@@ -58,7 +58,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 		RegularPut = false;
 	}
 	// Get mask surface
-	CSurface8 *pSolidMask = pForObject->Def->pSolidMask;
+	CSurface8 *pSolidMask = pForObject->Def->pSolidMask.get();
 	// Put mask pixels
 	int xcnt,ycnt,iTx,iTy;
 	BYTE byPixel;
@@ -217,7 +217,7 @@ int32_t C4SolidMask::DensityProvider::GetDensity(int32_t x, int32_t y) const
 	BYTE pix;
 	if (!rSolidMaskData.MaskPutRotation)
 	{
-		CSurface8 *pSolidMask = rSolidMaskData.pForObject->Def->pSolidMask;
+		CSurface8 *pSolidMask = rSolidMaskData.pForObject->Def->pSolidMask.get();
 		if (!pSolidMask) return 0; // can't really happen
 		pix=pSolidMask->_GetPix(x+rSolidMaskData.pForObject->SolidMask.x+rSolidMaskData.MaskPutRect.tx,
 		                        y+rSolidMaskData.pForObject->SolidMask.y+rSolidMaskData.MaskPutRect.ty);

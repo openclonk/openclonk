@@ -86,10 +86,10 @@ void C4MeshDenumerator::DenumeratePointers(StdMeshInstance::AttachedMesh* attach
 	if (Object)
 	{
 		assert(!attach->OwnChild);
-		assert(!attach->Child || attach->Child == Object->pMeshInstance);
+		assert(!attach->Child || attach->Child == Object->pMeshInstance.get());
 		if (!attach->Child)
 		{
-			attach->Child = Object->pMeshInstance;
+			attach->Child = Object->pMeshInstance.get();
 		}
 	}
 }

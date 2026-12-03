@@ -24,6 +24,8 @@
 #include "object/C4Id.h"
 #include "object/C4ObjectPtr.h"
 
+#include <memory>
+
 // defintion graphics
 class C4AdditionalDefGraphics;
 class C4DefGraphicsPtrBackup;
@@ -105,7 +107,7 @@ protected:
 	C4DefGraphics *pGraphicsPtr; // dead graphics ptr
 	C4Def *pDef;                 // definition of dead graphics
 	char Name[C4MaxName+1];        // name of graphics
-	StdMeshUpdate* pMeshUpdate;    // Dead mesh
+	std::unique_ptr<StdMeshUpdate> pMeshUpdate;    // Dead mesh
 
 public:
 	C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceGraphics); // ctor
@@ -142,7 +144,7 @@ private:
 	StdMeshMaterialUpdate MeshMaterialUpdate; // Backup of dead mesh materials
 	StdMeshAnimationUpdate MeshAnimationUpdate; // Backup of animation names in the animation tree
 
-	std::list<C4DefGraphicsPtrBackupEntry*> Entries;
+	std::list<std::unique_ptr<C4DefGraphicsPtrBackupEntry>> Entries;
 
 	bool fApplied{false};
 };
@@ -184,7 +186,7 @@ protected:
 	C4DefGraphics *pSourceGfx{nullptr}; // source graphics - used for savegame saving and comparisons in ReloadDef
 	char Action[C4MaxName+1];  // action used as overlay in source gfx
 	C4TargetFacet fctBlit; // current blit data for bitmap graphics
-	StdMeshInstance* pMeshInstance{nullptr}; // NoSave // - current blit data for mesh graphics 
+	std::unique_ptr<StdMeshInstance> pMeshInstance; // NoSave // - current blit data for mesh graphics 
 	uint32_t dwBlitMode{0};          // extra parameters for additive blits, etc.
 	uint32_t dwClrModulation{0xffffff};        // colormod for this overlay
 	C4ObjectPtr OverlayObj; // object to be drawn as overlay in MODE_Object
@@ -200,8 +202,7 @@ protected:
 	void Set(Mode aMode, C4DefGraphics *pGfx, const char *szAction, DWORD dwBMode, C4Object *pOvrlObj);
 
 public:
-	C4GraphicsOverlay() : fctBlit(),
-			OverlayObj(nullptr), Transform(+1) { *Action=0; } // std ctor
+	C4GraphicsOverlay(); // std ctor
 	~C4GraphicsOverlay(); // dtor
 
 	void CompileFunc(StdCompiler *pComp);

@@ -29,6 +29,8 @@
 #include "script/C4PropList.h"
 #include "script/C4Value.h"
 
+#include <memory>
+
 /* Object status */
 
 #define C4OS_DELETED  0
@@ -135,7 +137,7 @@ public:
 	C4DrawTransform *pDrawTransform; // assigned drawing transformation
 
 	// Menu
-	class C4ObjectMenu *Menu; // SyncClearance-NoSave //
+	std::unique_ptr<class C4ObjectMenu> Menu; // SyncClearance-NoSave //
 
 	C4Facet TopFace; // NoSave //
 	C4Def *Def;
@@ -149,9 +151,9 @@ public:
 	bool HalfVehicleSolidMask;
 	C4Rect PictureRect;
 	C4NotifyingObjectList Contents;
-	C4MaterialList *MaterialContents; // SyncClearance-NoSave //
+	std::unique_ptr<C4MaterialList> MaterialContents; // SyncClearance-NoSave //
 	C4DefGraphics *pGraphics; // currently set object graphics
-	StdMeshInstance* pMeshInstance; // Instance for mesh-type objects
+	std::unique_ptr<StdMeshInstance> pMeshInstance; // Instance for mesh-type objects
 	C4Effect *pEffects; // linked list of effects
 	// particle lists that are bound to this object (either in front of behind it)
 	class C4ParticleList *FrontParticles, *BackParticles;
@@ -172,7 +174,7 @@ protected:
 	int32_t Con;
 	int32_t Plane;
 	bool Alive;
-	C4SolidMask *pSolidMaskData; // NoSave //
+	std::unique_ptr<C4SolidMask> pSolidMaskData; // NoSave //
 public:
 	void Resort();
 	void SetPlane(int32_t z) { if (z) Plane = z; Resort(); }

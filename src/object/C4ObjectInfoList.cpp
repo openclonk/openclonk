@@ -56,7 +56,6 @@ void C4ObjectInfoList::Clear()
 
 int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 {
-	C4ObjectInfo *ninf;
 	int32_t infn = 0;
 	StdStrBuf entryname;
 
@@ -64,17 +63,11 @@ int32_t C4ObjectInfoList::Load(C4Group &hGroup)
 	hGroup.ResetSearch();
 	while (hGroup.FindNextEntry(C4CFN_ObjectInfoFiles, &entryname))
 	{
-		if ((ninf = new C4ObjectInfo))
+		auto ninf = std::make_unique<C4ObjectInfo>();
+		if (ninf->Load(hGroup,entryname.getData()))
 		{
-			if (ninf->Load(hGroup,entryname.getData()))
-			{
-				Add(ninf);
-				infn++;
-			}
-			else
-			{
-				delete ninf;
-			}
+			Add(ninf.release());
+			infn++;
 		}
 	}
 
@@ -172,12 +165,8 @@ C4ObjectInfo* C4ObjectInfoList::GetIdle(C4ID c_id, C4DefList &rDefs)
 
 C4ObjectInfo* C4ObjectInfoList::New(C4ID n_id, C4DefList *pDefs)
 {
-	C4ObjectInfo *pInfo;
 	// Create new info object
-	if (!(pInfo = new C4ObjectInfo))
-	{
-		return nullptr;
-	}
+	auto pInfo = std::make_unique<C4ObjectInfo>();
 	// Default type clonk if none specified
 	if (n_id == C4ID::None)
 	{
@@ -187,7 +176,6 @@ C4ObjectInfo* C4ObjectInfoList::New(C4ID n_id, C4DefList *pDefs)
 	C4Def *pDef = nullptr;
 	if (pDefs && !(pDef = pDefs->ID2Def(n_id)))
 	{
-		delete pInfo;
 		return nullptr;
 	}
 	// Set name source
@@ -197,15 +185,16 @@ C4ObjectInfo* C4ObjectInfoList::New(C4ID n_id, C4DefList *pDefs)
 		cpNames = pDef->pClonkNames->GetData();
 	}
 	// Default by type
-	((C4ObjectInfoCore*) pInfo)->Default(n_id, pDefs, cpNames);
+	((C4ObjectInfoCore*) pInfo.get())->Default(n_id, pDefs, cpNames);
 	// Set birthday
 	pInfo->Birthday = time(nullptr); // TODO: Use the function from C4ObjectInfo here, instead of assigning it manually
 	// Make valid names
 	MakeValidName(pInfo->Name);
 	// Add
-	Add(pInfo);
+	C4ObjectInfo *pAdded = pInfo.release();
+	Add(pAdded);
 	++iNumCreated;
-	return pInfo;
+	return pAdded;
 }
 
 void C4ObjectInfoList::Evaluate()
