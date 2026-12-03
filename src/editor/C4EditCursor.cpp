@@ -127,7 +127,7 @@ int32_t C4EditCursorSelection::ObjectCount() const
 
 C4EditCursor::C4EditCursor()
 #ifdef WITH_QT_EDITOR
-	: shapes(new C4ConsoleQtShapes())
+	: shapes(std::make_unique<C4ConsoleQtShapes>())
 #endif
 {
 	Default();
@@ -1141,7 +1141,7 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 	// Add selection and custom command entries for any objects at the cursor
 	ObjselectDelItems(); // clear previous entries
 	C4FindObjectAtPoint pFO(X,Y);
-	C4ValueArray * atcursor; atcursor = pFO.FindMany(::Objects, ::Objects.Sectors); // needs freeing (single object ptr)
+	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(::Objects, ::Objects.Sectors)); // needs freeing (single object ptr)
 	int itemcount = atcursor->GetSize();
 	if(itemcount > 0)
 	{
@@ -1211,7 +1211,7 @@ bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
 		}
 #endif
 	}
-	delete atcursor;
+	atcursor.reset();
 
 #ifdef USE_WIN32_WINDOWS
 	int32_t iItem = TrackPopupMenu(

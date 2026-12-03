@@ -302,8 +302,8 @@ class C4ConsoleQtShapes
 public:
 	C4ConsoleQtShapes() = default;
 
-	C4ConsoleQtShape *CreateShape(class C4Object *for_obj, C4PropList *props, const C4Value &val, const class C4PropertyDelegateShape *parent_delegate);
-	void AddShape(C4ConsoleQtShape *shape);
+	std::unique_ptr<C4ConsoleQtShape> CreateShape(class C4Object *for_obj, C4PropList *props, const C4Value &val, const class C4PropertyDelegateShape *parent_delegate);
+	void AddShape(std::unique_ptr<C4ConsoleQtShape> shape);
 	void RemoveShape(C4ConsoleQtShape *shape);
 	void ClearShapes();
 
@@ -339,7 +339,7 @@ public:
 	~C4ConsoleQtShapeHolder() { Clear(); }
 
 	void Clear();
-	void Set(C4ConsoleQtShape *new_shape);
+	void Set(std::unique_ptr<C4ConsoleQtShape> new_shape);
 	C4ConsoleQtShape *Get() const { return shape; }
 
 	// Check counter to determine unused shapes

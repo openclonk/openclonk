@@ -587,7 +587,7 @@ class C4PropertyDelegateFactory : public QStyledItemDelegate
 	class C4ConsoleQtPropListModel *property_model{nullptr};
 	class C4ConsoleQtDefinitionListModel *def_list_model;
 
-	C4PropertyDelegate *CreateDelegateByPropList(C4PropList *props) const;
+	std::unique_ptr<C4PropertyDelegate> CreateDelegateByPropList(C4PropList *props) const;
 	C4PropertyDelegate *GetDelegateByIndex(const QModelIndex &index) const;
 public:
 	C4PropertyDelegateFactory();

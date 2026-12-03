@@ -78,7 +78,7 @@ public:
 	class State;
 
 private:
-	State *state;
+	std::unique_ptr<State> state;
 public:
 	bool Editing;
 	bool fGameOpen;
@@ -101,7 +101,7 @@ public:
 
 	// TODO some qt editor stuff is in state and needs to be public
 	// Once other editors are removed, C4ConsoleGUI, C4ConsoleQt and C4ConsoleQtState should be reorganized
-	State *GetState() const { return state; }
+	State *GetState() const { return state.get(); }
 
 	friend class C4ConsoleQtMainWindow;
 	friend class C4ToolsDlg;

@@ -134,10 +134,11 @@ bool C4Console::SaveGame(const char * path)
 	bool fOkay=true;
 	SetCursor(C4ConsoleGUI::CURSOR_Wait);
 
-	C4GameSave *pGameSave = new C4GameSaveSavegame();
-	if (!pGameSave->Save(path))
-		{ Out("Save failed"); fOkay=false; }
-	delete pGameSave;
+	{
+		C4GameSaveSavegame GameSave;
+		if (!GameSave.Save(path))
+			{ Out("Save failed"); fOkay=false; }
+	}
 
 	SetCursor(C4ConsoleGUI::CURSOR_Normal);
 
@@ -223,10 +224,11 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	SetCursor(C4ConsoleGUI::CURSOR_Wait);
 
 	bool fOkay=true;
-	C4GameSave *pGameSave = new C4GameSaveScenario(!Console.Active || ::Landscape.GetMode() == LandscapeMode::Exact, false);
-	if (!pGameSave->Save(*save_target_group, false))
-		{ Out("Game::Save failed"); fOkay=false; }
-	delete pGameSave;
+	{
+		C4GameSaveScenario GameSave(!Console.Active || ::Landscape.GetMode() == LandscapeMode::Exact, false);
+		if (!GameSave.Save(*save_target_group, false))
+			{ Out("Game::Save failed"); fOkay=false; }
+	}
 
 	// Close and reopen scenario file to fix file changes
 	if (!export_packed)

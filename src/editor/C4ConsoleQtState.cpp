@@ -347,7 +347,7 @@ void C4ConsoleQtMainWindow::OpenTranslationsOverview()
 	// Open/refresh translations overview dialogue
 	if (!state->translation_overview_dialogue)
 	{
-		state->translation_overview_dialogue.reset(new C4ConsoleQtLocalizeOverviewDlg(this));
+		state->translation_overview_dialogue = std::make_unique<C4ConsoleQtLocalizeOverviewDlg>(this);
 	}
 	state->translation_overview_dialogue->Refresh();
 	state->translation_overview_dialogue->show();
@@ -609,7 +609,7 @@ void C4ConsoleQtMainWindow::GradeDown()
 
 C4ConsoleGUIState::C4ConsoleGUIState(C4ConsoleGUI *console) : viewport_area(nullptr),
 		enabled(false), recording(false), net_enabled(false), landscape_mode(LandscapeMode::Dynamic), flat_chunk_shapes(false),
-	editcursor_mode(C4CNS_ModePlay), drawing_tool(C4TLS_Brush), is_object_selection_updating(0), disable_shortcut_filter(new C4DisableShortcutFilter(nullptr))
+	editcursor_mode(C4CNS_ModePlay), drawing_tool(C4TLS_Brush), is_object_selection_updating(0), disable_shortcut_filter(std::make_unique<C4DisableShortcutFilter>(nullptr))
 {
 }
 
@@ -1154,7 +1154,7 @@ void C4ConsoleGUIState::OnCreatorCurrentChanged(const QModelIndex & current, con
 bool C4ConsoleGUIState::CreateNewScenario(StdStrBuf *out_filename, bool *out_host_as_network)
 {
 	// Show dialogue
-	std::unique_ptr<C4ConsoleQtNewScenarioDlg> dlg(new C4ConsoleQtNewScenarioDlg(window.get()));
+	auto dlg = std::make_unique<C4ConsoleQtNewScenarioDlg>(window.get());
 	if (!dlg->exec()) return false;
 	// Dlg said OK! Scenario created
 	out_filename->Copy(dlg->GetFilename());

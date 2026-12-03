@@ -39,8 +39,8 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 {
 	// Init as root: List definitions in root paths
 	// Objects.ocd is always there (even if not actually found) and always first
-	DefFileInfo *main_objects_def = new DefFileInfo(this, C4CFN_Objects, "");
-	children.emplace_back(main_objects_def);
+	children.emplace_back(std::make_unique<DefFileInfo>(this, C4CFN_Objects, ""));
+	DefFileInfo *main_objects_def = children.back().get();
 	bool has_default_objects_found = false;
 	for (auto & root_iter : ::Reloc)
 	{
@@ -64,7 +64,7 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 						dup = true; break;
 					}
 				if (dup) continue;
-				children.emplace_back(new DefFileInfo(this, def_file, root));
+				children.emplace_back(std::make_unique<DefFileInfo>(this, def_file, root));
 			}
 		}
 	}
@@ -100,7 +100,7 @@ bool C4ConsoleQtDefinitionFileListModel::DefFileInfo::OpenGroup()
 	children.reserve(grp.EntryCount(C4CFN_DefFiles));
 	grp.ResetSearch();
 	while (grp.FindNextEntry(C4CFN_DefFiles, &child_filename))
-		children.emplace_back(new DefFileInfo(this, child_filename.getData(), nullptr));
+		children.emplace_back(std::make_unique<DefFileInfo>(this, child_filename.getData(), nullptr));
 	return true;
 }
 
@@ -179,7 +179,7 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddExtraDef(const char *de
 		}
 	}
 	// Add using user path as root (extra defs will always be in the user path because they are not used by our main system templates)
-	children.emplace_back(new DefFileInfo(this, def, ::Config.General.UserDataPath));
+	children.emplace_back(std::make_unique<DefFileInfo>(this, def, ::Config.General.UserDataPath));
 }
 
 

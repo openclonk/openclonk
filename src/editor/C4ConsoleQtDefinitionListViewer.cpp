@@ -97,7 +97,8 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 				// If not, create it
 				if (!node_child)
 				{
-					node_parent->items.emplace_back((node_child = new DefListNode()));
+					node_parent->items.emplace_back(std::make_unique<DefListNode>());
+					node_child = node_parent->items.back().get();
 					node_child->idx = node_parent->items.size() - 1;
 					node_child->parent = node_parent;
 					const char *localized_name = ::Definitions.GetLocalizedGroupFolderName(fn_full.getData());
