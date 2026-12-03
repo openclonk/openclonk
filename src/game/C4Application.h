@@ -89,6 +89,10 @@ public:
 	int32_t CaptureInterval{1};
 	// set by ParseCommandLine (--quit-after-frames=N): quit once the game has run N frames, e.g. for smoke tests
 	int32_t QuitAfterFrames{0};
+	// set by ParseCommandLine (--save-at-frame=N:path): synchronize and save the game once it has run N frames, e.g. to test resuming savegames
+	int32_t SaveAtFrame{0};
+	std::string SaveAtFramePath;
+	void SaveGameAtSyncPoint();
 	void CaptureFrameIfDue();
 
 	bool FullScreenMode();

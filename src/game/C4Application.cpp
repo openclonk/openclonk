@@ -22,6 +22,7 @@
 #include "game/C4Application.h"
 
 #include "C4Version.h"
+#include "control/C4GameSave.h"
 #include "editor/C4Console.h"
 #include "game/C4FullScreen.h"
 #include "game/C4GraphicsSystem.h"
@@ -222,6 +223,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"capture-frames", required_argument, nullptr, 0},
 			{"capture-interval", required_argument, nullptr, 0},
 			{"quit-after-frames", required_argument, nullptr, 0},
+			{"save-at-frame", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
 			{"noruntimejoin", no_argument, &Config.Network.NoRuntimeJoin, 1},
 			{"runtimejoin", no_argument, &Config.Network.NoRuntimeJoin, 0},
@@ -301,6 +303,18 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 				CaptureInterval = std::max<int32_t>(1, strtol(optarg, nullptr, 10));
 			if (SEqualNoCase(long_options[option_index].name, "quit-after-frames"))
 				QuitAfterFrames = std::max<int32_t>(0, strtol(optarg, nullptr, 10));
+			if (SEqualNoCase(long_options[option_index].name, "save-at-frame"))
+			{
+				// N:path, the path may contain colons itself (Windows drive letters)
+				char *path = nullptr;
+				SaveAtFrame = std::max<int32_t>(0, strtol(optarg, &path, 10));
+				if (*path == ':') SaveAtFramePath = path + 1;
+				if (!SaveAtFrame || SaveAtFramePath.empty())
+				{
+					Log("--save-at-frame expects N:path");
+					SaveAtFrame = 0;
+				}
+			}
 			// Config: Already handled earlier.
 			break;
 		// Lobby
@@ -768,6 +782,11 @@ void C4Application::GameTick()
 		// Game
 		if (Game.IsRunning)
 			Game.Execute();
+		if (SaveAtFrame && Game.IsRunning && Game.FrameCounter >= SaveAtFrame)
+		{
+			SaveAtFrame = 0;
+			SaveGameAtSyncPoint();
+		}
 		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
 		{
 			LogF("Quitting after %d frames", static_cast<int>(Game.FrameCounter));
@@ -781,6 +800,27 @@ void C4Application::GameTick()
 		if (pGamePadControl) pGamePadControl->Execute();
 		break;
 	}
+}
+
+void C4Application::SaveGameAtSyncPoint()
+{
+	// Savegames do not contain the state of the synchronized random number
+	// generator. Synchronizing first resets it to the game's random seed, the
+	// same state a game resumed from the savegame starts with.
+	// That is only possible in a local game, network clients synchronize
+	// through control packets.
+	if (::Network.isEnabled())
+	{
+		Log("ERROR: --save-at-frame is not supported in network games");
+		return;
+	}
+	Game.SyncClearance();
+	Game.Synchronize(false);
+	C4GameSaveSavegame save;
+	if (save.Save(SaveAtFramePath.c_str()))
+		LogF("Saved game at frame %d to %s", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
+	else
+		LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
 }
 
 void C4Application::Draw()
