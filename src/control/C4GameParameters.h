@@ -35,14 +35,14 @@ public:
 
 private:
 	C4Network2ResType eType{NRT_Null};
-	StdCopyStrBuf File;
+	std::string File;
 	const C4Network2ResCore *pResCore{nullptr};
 	C4Network2Res::Ref pNetRes;
 
 public:
 	C4Network2ResType  getType() const { return eType; }
-	const char        *getFile() const { return File.getData(); }
-	bool               isPresent() const { return !! File; }
+	const char        *getFile() const { return File.c_str(); }
+	bool               isPresent() const { return !File.empty(); }
 	const C4Network2ResCore *getResCore() const { return pResCore; }
 	C4Network2Res::Ref getNetRes() const { return pNetRes; }
 
@@ -102,9 +102,9 @@ public:
 	~C4GameParameters();
 
 	// League (empty if it's not a league game)
-	StdCopyStrBuf League;
-	StdCopyStrBuf LeagueAddress;
-	StdCopyStrBuf StreamAddress;
+	std::string League;
+	std::string LeagueAddress;
+	std::string StreamAddress;
 
 	// Maximum player count allowed
 	int32_t MaxPlayers;
@@ -143,10 +143,10 @@ public:
 	// Custom scenario parameters
 	C4ScenarioParameters ScenarioParameters;
 
-	bool isLeague() const { return !!LeagueAddress.getLength(); }
-	bool doStreaming() const { return !!StreamAddress.getLength(); }
-	const char* getLeague() { return League.getData(); }
-	StdStrBuf GetGameGoalString() const;
+	bool isLeague() const { return !LeagueAddress.empty(); }
+	bool doStreaming() const { return !StreamAddress.empty(); }
+	const char* getLeague() { return League.c_str(); }
+	std::string GetGameGoalString() const;
 	void EnforceLeagueRules(class C4Scenario *pScenario);
 
 	void Clear();

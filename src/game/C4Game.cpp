@@ -180,13 +180,13 @@ bool C4Game::OpenScenario()
 	// Scenario from record stream
 	if (!RecordStream.empty())
 	{
-		StdStrBuf RecordFile;
-		if (!C4Playback::StreamToRecord(RecordStream.c_str(), &RecordFile))
+		std::optional<std::string> RecordFile = C4Playback::StreamToRecord(RecordStream.c_str());
+		if (!RecordFile)
 		{
 			LogFatal("[!] Could not process record stream data!");
 			return false;
 		}
-		SCopy(RecordFile.getData(), ScenarioFilename, _MAX_PATH);
+		SCopy(RecordFile->c_str(), ScenarioFilename, _MAX_PATH);
 	}
 
 	// Scenario filename check & log
@@ -1873,7 +1873,7 @@ void C4Game::Evaluate()
 	bool is_league = Network.isEnabled() && Network.isHost() && Parameters.isLeague();
 
 	// Stop record
-	StdStrBuf RecordName;
+	std::string RecordName;
 	BYTE RecordSHA[SHA_DIGEST_LENGTH];
 	if (Control.isRecord())
 	{
@@ -1883,7 +1883,7 @@ void C4Game::Evaluate()
 	// Send league result
 	if (is_league)
 	{
-		Network.LeagueGameEvaluate(RecordName.getData(), RecordSHA);
+		Network.LeagueGameEvaluate(RecordName.c_str(), RecordSHA);
 	}
 
 	// Players

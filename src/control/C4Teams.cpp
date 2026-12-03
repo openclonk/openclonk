@@ -32,7 +32,7 @@ C4Team::C4Team(const C4Team &rCopy)
 		iPlayerCount(rCopy.GetPlayerCount()),
 		iPlayerCapacity(rCopy.GetPlayerCount()),
 		iID(rCopy.GetID()), iPlrStartIndex(rCopy.iPlrStartIndex), dwClr(rCopy.dwClr),
-		sIconSpec(rCopy.GetIconSpec()), iMaxPlayer(rCopy.iMaxPlayer)
+		sIconSpec(rCopy.sIconSpec), iMaxPlayer(rCopy.iMaxPlayer)
 {
 	// copy name
 	SCopy(rCopy.GetName(), Name, C4MaxName);
@@ -46,7 +46,7 @@ void C4Team::Clear()
 	delete [] piPlayers; piPlayers = nullptr;
 	iPlayerCount = iPlayerCapacity = iMaxPlayer = 0;
 	iID = 0; *Name=0;
-	sIconSpec.Clear();
+	sIconSpec.clear();
 }
 
 void C4Team::AddPlayer(C4PlayerInfo &rInfo, bool fAdjustPlayer)
@@ -133,7 +133,7 @@ void C4Team::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(mkArrayAdapt(piPlayers, iPlayerCount, -1), "Players"));
 	pComp->Value(mkNamingAdapt(dwClr,                "Color",        0u));
 	pComp->Value(mkNamingAdapt(mkParAdapt(sIconSpec, StdCompiler::RCT_All),
-	                                                 "IconSpec",     StdCopyStrBuf()));
+	                                                 "IconSpec",     ""));
 	pComp->Value(mkNamingAdapt(iMaxPlayer,           "MaxPlayer",    0));
 }
 
@@ -206,15 +206,14 @@ void C4Team::RecheckColor(C4TeamList &rForList)
 	}
 }
 
-StdStrBuf C4Team::GetNameWithParticipants() const
+std::string C4Team::GetNameWithParticipants() const
 {
 	// compose team name like "Team 1 (boni, GhostBear, Clonko)"
 	// or just "Team 1" for empty team
-	StdStrBuf sTeamName;
-	sTeamName.Copy(GetName());
+	std::string sTeamName = GetName();
 	if (GetPlayerCount())
 	{
-		sTeamName.Append(" (");
+		sTeamName += " (";
 		int32_t iTeamPlrCount=0;
 		for (int32_t j=0; j<GetPlayerCount(); ++j)
 		{
@@ -222,11 +221,11 @@ StdStrBuf C4Team::GetNameWithParticipants() const
 			C4PlayerInfo *pPlrInfo;
 			if (iPlr) if  ((pPlrInfo = Game.PlayerInfos.GetPlayerInfoByID(iPlr)))
 				{
-					if (iTeamPlrCount++) sTeamName.Append(", ");
-					sTeamName.Append(pPlrInfo->GetName());
+					if (iTeamPlrCount++) sTeamName += ", ";
+					sTeamName += pPlrInfo->GetName();
 				}
 		}
-		sTeamName.AppendChar(')');
+		sTeamName += ')';
 	}
 	return sTeamName;
 }
@@ -267,7 +266,7 @@ void C4TeamList::Clear()
 	eTeamDist = TEAMDIST_Free;
 	fAutoGenerateTeams = false;
 	iMaxScriptPlayers = 0;
-	sScriptPlayerNames.Clear();
+	sScriptPlayerNames.clear();
 }
 
 C4TeamList &C4TeamList::operator =(const C4TeamList &rCopy)
@@ -373,8 +372,8 @@ bool C4TeamList::GenerateDefaultTeams(int32_t iUpToID)
 	// generate until last team ID matches given
 	while (iLastTeamID < iUpToID)
 	{
-		StdStrBuf TeamName = FormatString(LoadResStr("IDS_MSG_TEAM"), iLastTeamID+1);
-		if (!CreateTeam(TeamName.getData())) return false;
+		std::string TeamName = FormatString(LoadResStr("IDS_MSG_TEAM"), iLastTeamID+1);
+		if (!CreateTeam(TeamName.c_str())) return false;
 	}
 	return true;
 }
@@ -563,7 +562,7 @@ void C4TeamList::CompileFunc(StdCompiler *pComp)
 
 	pComp->Value(mkNamingAdapt(fTeamColors, "TeamColors", false));
 	pComp->Value(mkNamingAdapt(iMaxScriptPlayers, "MaxScriptPlayers", 0));
-	pComp->Value(mkNamingAdapt(mkParAdapt(sScriptPlayerNames, StdCompiler::RCT_All), "ScriptPlayerNames", StdStrBuf()));
+	pComp->Value(mkNamingAdapt(mkParAdapt(sScriptPlayerNames, StdCompiler::RCT_All), "ScriptPlayerNames", ""));
 
 	int32_t iOldTeamCount = iTeamCount;
 	pComp->Value(mkNamingCountAdapt(iTeamCount,  "Team"));
@@ -761,15 +760,15 @@ void C4TeamList::ReassignAllTeams()
 	}
 }
 
-StdStrBuf C4TeamList::GetTeamDistName(TeamDist eTeamDist) const
+std::string C4TeamList::GetTeamDistName(TeamDist eTeamDist) const
 {
 	switch (eTeamDist)
 	{
-	case TEAMDIST_Free:      return(StdStrBuf(LoadResStr("IDS_MSG_TEAMDIST_FREE"), true));
-	case TEAMDIST_Host:      return(StdStrBuf(LoadResStr("IDS_MSG_TEAMDIST_HOST"), true));
-	case TEAMDIST_None:      return(StdStrBuf(LoadResStr("IDS_MSG_TEAMDIST_NONE"), true));
-	case TEAMDIST_Random:    return(StdStrBuf(LoadResStr("IDS_MSG_TEAMDIST_RND"), true));
-	case TEAMDIST_RandomInv: return(StdStrBuf(LoadResStr("IDS_MSG_TEAMDIST_RNDINV"), true));
+	case TEAMDIST_Free:      return LoadResStr("IDS_MSG_TEAMDIST_FREE");
+	case TEAMDIST_Host:      return LoadResStr("IDS_MSG_TEAMDIST_HOST");
+	case TEAMDIST_None:      return LoadResStr("IDS_MSG_TEAMDIST_NONE");
+	case TEAMDIST_Random:    return LoadResStr("IDS_MSG_TEAMDIST_RND");
+	case TEAMDIST_RandomInv: return LoadResStr("IDS_MSG_TEAMDIST_RNDINV");
 	default: return(FormatString("TEAMDIST_undefined(%d)", (int) eTeamDist));
 	}
 }
@@ -779,11 +778,11 @@ void C4TeamList::FillTeamDistOptions(C4GUI::ComboBox_FillCB *pFiller) const
 	// no teams if disabled
 	if (!fActive) return;
 	// team distribution options
-	pFiller->AddEntry(GetTeamDistName(TEAMDIST_Free).getData(), TEAMDIST_Free);
-	pFiller->AddEntry(GetTeamDistName(TEAMDIST_Host).getData(), TEAMDIST_Host);
-	if (IsAutoGenerateTeams()) pFiller->AddEntry(GetTeamDistName(TEAMDIST_None).getData(), TEAMDIST_None); // no teams: only for regular melees
-	pFiller->AddEntry(GetTeamDistName(TEAMDIST_Random).getData(), TEAMDIST_Random);
-	pFiller->AddEntry(GetTeamDistName(TEAMDIST_RandomInv).getData(), TEAMDIST_RandomInv);
+	pFiller->AddEntry(GetTeamDistName(TEAMDIST_Free).c_str(), TEAMDIST_Free);
+	pFiller->AddEntry(GetTeamDistName(TEAMDIST_Host).c_str(), TEAMDIST_Host);
+	if (IsAutoGenerateTeams()) pFiller->AddEntry(GetTeamDistName(TEAMDIST_None).c_str(), TEAMDIST_None); // no teams: only for regular melees
+	pFiller->AddEntry(GetTeamDistName(TEAMDIST_Random).c_str(), TEAMDIST_Random);
+	pFiller->AddEntry(GetTeamDistName(TEAMDIST_RandomInv).c_str(), TEAMDIST_RandomInv);
 	}
 
 void C4TeamList::SendSetTeamDist(TeamDist eNewTeamDist)
@@ -793,7 +792,7 @@ void C4TeamList::SendSetTeamDist(TeamDist eNewTeamDist)
 	::Control.DoInput(CID_Set, new C4ControlSet(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
 }
 
-StdStrBuf C4TeamList::GetTeamDistString() const
+std::string C4TeamList::GetTeamDistString() const
 {
 	// return name of current team distribution setting
 	return GetTeamDistName(eTeamDist);
@@ -895,18 +894,20 @@ int32_t C4TeamList::GetForcedTeamSelection(int32_t idForPlayer) const
 	return 0;
 }
 
-StdStrBuf C4TeamList::GetScriptPlayerName() const
+std::string C4TeamList::GetScriptPlayerName() const
 {
 	// get a name to assign to a new script player. Try to avoid name conflicts
-	if (!sScriptPlayerNames.getLength()) return StdStrBuf(LoadResStr("IDS_TEXT_COMPUTER")); // default name
+	if (sScriptPlayerNames.empty()) return LoadResStr("IDS_TEXT_COMPUTER"); // default name
 	// test available script names
-	int32_t iNameIdx = 0; StdStrBuf sOut;
-	while (sScriptPlayerNames.GetSection(iNameIdx++, &sOut, '|'))
-		if (!Game.PlayerInfos.GetActivePlayerInfoByName(sOut.getData()))
+	int32_t iNameIdx = 0;
+	while (std::optional<std::string_view> section = GetSection(sScriptPlayerNames, iNameIdx++, '|'))
+	{
+		std::string sOut(*section);
+		if (!Game.PlayerInfos.GetActivePlayerInfoByName(sOut.c_str()))
 			return sOut;
+	}
 	// none are available: Return a random name
-	sScriptPlayerNames.GetSection(UnsyncedRandom(iNameIdx-1), &sOut, '|');
-	return sOut;
+	return std::string(GetSection(sScriptPlayerNames, UnsyncedRandom(iNameIdx-1), '|').value_or(""));
 }
 
 int32_t C4TeamList::GetStartupTeamCount(int32_t startup_player_count)

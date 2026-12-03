@@ -49,7 +49,7 @@ public:
 	uint16_t              getPort() const { return addr.GetPort(); }
 	C4Network2IOProtocol  getProtocol() const { return eProtocol; }
 
-	StdStrBuf toString() const;
+	std::string toString() const;
 
 	void SetAddr(C4NetIO::addr_t naddr) { addr = naddr.AsIPv4(); }
 	//void SetIP(in_addr ip) { addr.SetAddress(ip); }

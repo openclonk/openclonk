@@ -243,23 +243,22 @@ C4Network2::InitResult C4Network2::InitClient(const C4Network2Reference &Ref, bo
 	// host core revision check
 	if (!SEqualNoCase(HostCore.getRevision(), Application.GetRevision()))
 	{
-		StdStrBuf msg;
-		msg.Format(LoadResStr("IDS_NET_ERR_VERSIONMISMATCH"), HostCore.getRevision(), Application.GetRevision());
+		std::string msg = FormatString(LoadResStr("IDS_NET_ERR_VERSIONMISMATCH"), HostCore.getRevision(), Application.GetRevision());
 		if (!Application.isEditor)
 		{
-			if (!pGUI->ShowMessageModal(msg.getData(), "[!]Network warning", C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, nullptr /* do not allow to skip this message! */))
+			if (!pGUI->ShowMessageModal(msg.c_str(), "[!]Network warning", C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, nullptr /* do not allow to skip this message! */))
 				return IR_Fatal;
 		}
 		else
 		{
-			Log(msg.getData());
+			Log(msg.c_str());
 		}
 	}
 	// repeat if wrong password
 	fWrongPassword = Ref.isPasswordNeeded();
 	NetpuncherGameID = Ref.getNetpuncherGameID();
 	NetpuncherAddr = Ref.getNetpuncherAddr();
-	StdStrBuf Password;
+	std::string Password;
 
 	// copy addresses
 	std::vector<C4Network2Address> Addrs;
@@ -275,13 +274,13 @@ C4Network2::InitResult C4Network2::InitClient(const C4Network2Reference &Ref, bo
 		// ask for password (again)?
 		if (fWrongPassword)
 		{
-			Password.Take(QueryClientPassword());
-			if (!Password.getLength())
+			Password = QueryClientPassword();
+			if (Password.empty())
 				return IR_Error;
 			fWrongPassword = false;
 		}
 		// Try to connect to host
-		if (InitClient(Addrs, HostCore, Password.getData()) == IR_Fatal)
+		if (InitClient(Addrs, HostCore, Password.c_str()) == IR_Fatal)
 			return IR_Fatal;
 		// success?
 		if (isEnabled())
@@ -332,7 +331,7 @@ bool C4Network2::InitialConnect::Execute(int, pollfd *)
 
 void C4Network2::InitialConnect::TryNext()
 {
-	StdStrBuf strAddresses; int Successes = 0;
+	std::string strAddresses; int Successes = 0;
 	for (; Successes < ADDR_PER_TRY && CurrentAddr != Addrs.cend(); ++CurrentAddr)
 	{
 		if (!CurrentAddr->isIPNull())
@@ -357,15 +356,15 @@ void C4Network2::InitialConnect::TryNext()
 					cnt++;
 			if (cnt == 0) continue;
 			// format for message
-			if (strAddresses.getLength())
-				strAddresses.Append(", ");
-			strAddresses.Append(CurrentAddr->toString());
+			if (!strAddresses.empty())
+				strAddresses += ", ";
+			strAddresses += CurrentAddr->toString();
 			Successes++;
 		}
 	}
 	if (Successes > 0)
 	{
-		LogF(LoadResStr("IDS_NET_CONNECTHOST"), strAddresses.getData());
+		LogF(LoadResStr("IDS_NET_CONNECTHOST"), strAddresses.c_str());
 	}
 	else
 	{
@@ -407,10 +406,10 @@ C4Network2::InitResult C4Network2::InitClient(const std::vector<class C4Network2
 	std::unique_ptr<C4GUI::MessageDialog> pDlg = nullptr;
 	if (!Application.isEditor)
 	{
-		StdStrBuf strMessage = FormatString(LoadResStr("IDS_NET_JOINGAMEBY"), HostCore.getName());
+		std::string strMessage = FormatString(LoadResStr("IDS_NET_JOINGAMEBY"), HostCore.getName());
 		// create & show
 		pDlg = std::make_unique<C4GUI::MessageDialog>(
-				strMessage.getData(), LoadResStr("IDS_NET_JOINGAME"),
+				strMessage.c_str(), LoadResStr("IDS_NET_JOINGAME"),
 				C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
 		if (!pDlg->Show(::pGUI, true)) { Clear(); return IR_Fatal; }
 	}
@@ -617,12 +616,11 @@ bool C4Network2::RetrieveScenario(char *szScenario)
 		return false;
 
 	// unpack Material.ocg if materials need to be merged
-	StdStrBuf MaterialScenario, MaterialDynamic;
-	MaterialScenario.Format("%s" DirSep  C4CFN_Material, szScenario);
-	MaterialDynamic.Format("%s" DirSep  C4CFN_Material, szTempDynamic);
-	if (FileExists(MaterialScenario.getData()) && FileExists(MaterialDynamic.getData()))
-		if (!C4Group_UnpackDirectory(MaterialScenario.getData()) ||
-		    !C4Group_UnpackDirectory(MaterialDynamic.getData()))
+	std::string MaterialScenario = FormatString("%s" DirSep  C4CFN_Material, szScenario);
+	std::string MaterialDynamic = FormatString("%s" DirSep  C4CFN_Material, szTempDynamic);
+	if (FileExists(MaterialScenario.c_str()) && FileExists(MaterialDynamic.c_str()))
+		if (!C4Group_UnpackDirectory(MaterialScenario.c_str()) ||
+		    !C4Group_UnpackDirectory(MaterialDynamic.c_str()))
 			return false;
 
 	// move all dynamic files to scenario
@@ -741,7 +739,7 @@ void C4Network2::Clear()
 	// clear resources
 	ResList.Clear();
 	// clear password
-	sPassword.Clear();
+	sPassword.clear();
 	// stuff
 	fAllowJoin = false;
 	iDynamicTick = -1; fDynamicNeeded = false;
@@ -774,27 +772,28 @@ void C4Network2::SetPassword(const char *szToPassword)
 	bool fHadPassword = isPassworded();
 	// clear password?
 	if (!szToPassword || !*szToPassword)
-		sPassword.Clear();
+		sPassword.clear();
 	else
 		// no? then set it
-		sPassword.Copy(szToPassword);
+		sPassword = szToPassword;
 	// if the has-password-state has changed, the reference is invalidated
 	if (fHadPassword != isPassworded()) InvalidateReference();
 }
 
-StdStrBuf C4Network2::QueryClientPassword()
+std::string C4Network2::QueryClientPassword()
 {
 	// ask client for a password; return nothing if user canceled
-	StdStrBuf sCaption; sCaption.Copy(LoadResStr("IDS_MSG_ENTERPASSWORD"));
-	C4GUI::InputDialog *pInputDlg = new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), sCaption.getData(), C4GUI::Ico_Ex_Locked, nullptr, false);
+	std::string sCaption = LoadResStr("IDS_MSG_ENTERPASSWORD");
+	C4GUI::InputDialog *pInputDlg = new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), sCaption.c_str(), C4GUI::Ico_Ex_Locked, nullptr, false);
 	pInputDlg->SetDelOnClose(false);
 	if (!::pGUI->ShowModalDlg(pInputDlg, false))
 	{
 		delete pInputDlg;
-		return StdStrBuf();
+		return std::string();
 	}
 	// copy to buffer
-	StdStrBuf Buf; Buf.Copy(pInputDlg->GetInputText());
+	const char *szInput = pInputDlg->GetInputText();
+	std::string Buf(szInput ? szInput : "");
 	delete pInputDlg;
 	return Buf;
 }
@@ -1018,7 +1017,7 @@ void C4Network2::OnPuncherConnect(C4NetIO::addr_t addr)
 {
 	// NAT punching is only relevant for IPv4, so convert here to show a proper address.
 	auto maybe_v4 = addr.AsIPv4();
-	Application.InteractiveThread.ThreadLogS("Adding address from puncher: %s", maybe_v4.ToString().getData());
+	Application.InteractiveThread.ThreadLogS("Adding address from puncher: %s", maybe_v4.ToString().c_str());
 	// Add for local client
 	C4Network2Client *pLocal = Clients.GetLocal();
 	if (pLocal)
@@ -1087,15 +1086,15 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 
 	C4Network2Client *pLocal = Clients.GetLocal();
 
-	StdStrBuf Stat;
+	std::string Stat;
 
 	// local client status
-	Stat.AppendFormat("Local: %s %s %s (ID %d)",
+	Stat += FormatString("Local: %s %s %s (ID %d)",
 	                  pLocal->isObserver() ? "Observing" : pLocal->isActivated() ? "Active" : "Inactive", pLocal->isHost() ? "host" : "client",
 	                  pLocal->getName(), pLocal->getID());
 
 	// game status
-	Stat.AppendFormat( "|Game Status: %s (tick %d)%s%s",
+	Stat += FormatString( "|Game Status: %s (tick %d)%s%s",
 	                   Status.getStateName(), Status.getTargetCtrlTick(),
 	                   fStatusReached ? " reached" : "", fStatusAck ? " ack" : "");
 
@@ -1118,34 +1117,34 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 		case P_UDP: iDataPort = Config.Network.PortUDP; break;
 		case P_NONE: assert(eMsgProt != P_NONE); break;
 		}
-		Stat.AppendFormat( "|Protocols: %s: %s (%d i%d o%d bc%d)",
+		Stat += FormatString( "|Protocols: %s: %s (%d i%d o%d bc%d)",
 		                   pMsgIO != pDataIO ? "Msg" : "Msg/Data",
 		                   NetIO.getNetIOName(pMsgIO), iMsgPort,
 		                   NetIO.getProtIRate(eMsgProt), NetIO.getProtORate(eMsgProt), NetIO.getProtBCRate(eMsgProt));
 		if (pMsgIO != pDataIO)
-			Stat.AppendFormat( ", Data: %s (%d i%d o%d bc%d)",
+			Stat += FormatString( ", Data: %s (%d i%d o%d bc%d)",
 			                   NetIO.getNetIOName(pDataIO), iDataPort,
 			                   NetIO.getProtIRate(eDataProt), NetIO.getProtORate(eDataProt), NetIO.getProtBCRate(eDataProt));
 	}
 	else
-		Stat.Append("|Protocols: none");
+		Stat.append("|Protocols: none");
 
 	// some control statistics
-	Stat.AppendFormat( "|Control: %s, Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
+	Stat += FormatString( "|Control: %s, Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
 	                   Status.getCtrlMode() == CNM_Decentral ? "Decentral" : Status.getCtrlMode() == CNM_Central ? "Central" : "Async",
 	                   ::Control.ControlTick, pControl->GetBehind(::Control.ControlTick),
 	                   ::Control.ControlRate, pControl->getControlPreSend(), pControl->getAvgControlSendTime());
 
 	// Streaming statistics
 	if (fStreaming)
-		Stat.AppendFormat( "|Streaming: %lu waiting, %u in, %lu out, %lu sent",
+		Stat += FormatString( "|Streaming: %lu waiting, %u in, %lu out, %lu sent",
 		                   static_cast<unsigned long>(pStreamedRecord ? pStreamedRecord->GetStreamingBuf().getSize() : 0),
 		                   pStreamedRecord ? pStreamedRecord->GetStreamingPos() : 0,
 		                   static_cast<unsigned long>(getPendingStreamData()),
 		                   static_cast<unsigned long>(iCurrentStreamPosition));
 
 	// clients
-	Stat.Append("|Clients:");
+	Stat.append("|Clients:");
 	for (C4Network2Client *pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 	{
 		// ignore local
@@ -1161,7 +1160,7 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 		case NCS_Remove: szClientStatus = " (removed)"; break;
 		default: szClientStatus = ""; break;
 		}
-		Stat.AppendFormat( "|- %s %s %s (ID %d) (wait %d ms, behind %d)%s%s",
+		Stat += FormatString( "|- %s %s %s (ID %d) (wait %d ms, behind %d)%s%s",
 		                   Core.isObserver() ? "Observing" : Core.isActivated() ? "Active" : "Inactive", Core.isHost() ? "host" : "client",
 		                   Core.getName(), Core.getID(),
 		                   pControl->ClientPerfStat(pClient->getID()),
@@ -1171,27 +1170,27 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 		// connections
 		if (pClient->isConnected())
 		{
-			Stat.AppendFormat( "|   Connections: %s: %s (%s p%d l%d)",
+			Stat += FormatString( "|   Connections: %s: %s (%s p%d l%d)",
 			                   pClient->getMsgConn() == pClient->getDataConn() ? "Msg/Data" : "Msg",
 			                   NetIO.getNetIOName(pClient->getMsgConn()->getNetClass()),
-							   pClient->getMsgConn()->getPeerAddr().ToString().getData(),
+							   pClient->getMsgConn()->getPeerAddr().ToString().c_str(),
 			                   pClient->getMsgConn()->getPingTime(),
 			                   pClient->getMsgConn()->getPacketLoss());
 			if (pClient->getMsgConn() != pClient->getDataConn())
-				Stat.AppendFormat( ", Data: %s (%s p%d l%d)",
+				Stat += FormatString( ", Data: %s (%s p%d l%d)",
 				                   NetIO.getNetIOName(pClient->getDataConn()->getNetClass()),
-								   pClient->getDataConn()->getPeerAddr().ToString().getData(),
+								   pClient->getDataConn()->getPeerAddr().ToString().c_str(),
 				                   pClient->getDataConn()->getPingTime(),
 				                   pClient->getDataConn()->getPacketLoss());
 		}
 		else
-			Stat.Append("|   Not connected");
+			Stat.append("|   Not connected");
 	}
 	if (!Clients.GetNextClient(nullptr))
-		Stat.Append("| - none -");
+		Stat.append("| - none -");
 
 	// draw
-	pDraw->TextOut(Stat.getData(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,cgo.X + 20,cgo.Y + 50);
+	pDraw->TextOut(Stat.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,cgo.X + 20,cgo.Y + 50);
 }
 
 bool C4Network2::InitNetIO(bool fNoClientID, bool fHost)
@@ -1234,7 +1233,7 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 	C4ClientCore NewCCore = CCore;
 
 	// accept connection?
-	StdStrBuf reply;
+	std::string reply;
 	bool fOK = false;
 
 	// search client
@@ -1245,7 +1244,7 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 	bool fWrongPassword = false;
 	if (Pkt.getVer() != C4XVER1*100 + C4XVER2)
 	{
-		reply.Format("wrong engine (%d.%d, I have %d.%d)", Pkt.getVer()/100, Pkt.getVer()%100, C4XVER1, C4XVER2);
+		reply = FormatString("wrong engine (%d.%d, I have %d.%d)", Pkt.getVer()/100, Pkt.getVer()%100, C4XVER1, C4XVER2);
 		fOK = false;
 	}
 	else
@@ -1254,7 +1253,7 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 			if (CheckConn(NewCCore, pConn, pClient, &reply))
 			{
 				// accept
-				if (!reply) reply = "connection accepted";
+				if (reply.empty()) reply = "connection accepted";
 				fOK = true;
 			}
 		// client: host connection?
@@ -1262,14 +1261,14 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 			if (HostConnect(NewCCore, pConn, &reply))
 			{
 				// accept
-				if (!reply) reply = "host connection accepted";
+				if (reply.empty()) reply = "host connection accepted";
 				fOK = true;
 			}
 		// host: client join? (NewCCore will be changed by Join()!)
 		if (!fOK && isHost() && !pClient)
 		{
 			// check password
-			if (!sPassword.isNull() && !SEqual(Pkt.getPassword(), sPassword.getData()))
+			if (!sPassword.empty() && !SEqual(Pkt.getPassword(), sPassword.c_str()))
 			{
 				reply = "wrong password";
 				fWrongPassword = true;
@@ -1280,21 +1279,21 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 				// save core
 				pConn->SetCCore(NewCCore);
 				// accept
-				if (!reply) reply = "join accepted";
+				if (reply.empty()) reply = "join accepted";
 				fOK = true;
 			}
 		}
 	}
 
 	// denied? set default reason
-	if (!fOK && !reply) reply = "connection denied";
+	if (!fOK && reply.empty()) reply = "connection denied";
 
 	// OK and already half accepted? Skip (double-checked: ok).
 	if (fOK && pConn->isHalfAccepted())
 		return;
 
 	// send answer
-	C4PacketConnRe pcr(fOK, fWrongPassword, reply.getData());
+	C4PacketConnRe pcr(fOK, fWrongPassword, reply.c_str());
 	if (!pConn->Send(MkC4NetIOPacket(PID_ConnRe, pcr)))
 		return;
 
@@ -1309,12 +1308,12 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 	else
 	{
 		// log & close
-		LogSilentF("Network: connection by %s (%s) blocked: %s", CCore.getName(), pConn->getPeerAddr().ToString().getData(), reply.getData());
+		LogSilentF("Network: connection by %s (%s) blocked: %s", CCore.getName(), pConn->getPeerAddr().ToString().c_str(), reply.c_str());
 		pConn->Close();
 	}
 }
 
-bool C4Network2::CheckConn(const C4ClientCore &CCore, C4Network2IOConnection *pConn, C4Network2Client *pClient, StdStrBuf * szReply)
+bool C4Network2::CheckConn(const C4ClientCore &CCore, C4Network2IOConnection *pConn, C4Network2Client *pClient, std::string *szReply)
 {
 	if (!pConn || !pClient) return false;
 	// already connected? (shouldn't happen really)
@@ -1327,7 +1326,7 @@ bool C4Network2::CheckConn(const C4ClientCore &CCore, C4Network2IOConnection *pC
 	return true;
 }
 
-bool C4Network2::HostConnect(const C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStrBuf *szReply)
+bool C4Network2::HostConnect(const C4ClientCore &CCore, C4Network2IOConnection *pConn, std::string *szReply)
 {
 	if (!pConn) return false;
 	if (!CCore.isHost()) { *szReply = "not host"; return false; }
@@ -1339,7 +1338,7 @@ bool C4Network2::HostConnect(const C4ClientCore &CCore, C4Network2IOConnection *
 	return true;
 }
 
-bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStrBuf *szReply)
+bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, std::string *szReply)
 {
 	if (!pConn) return false;
 	// security
@@ -1355,13 +1354,13 @@ bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStr
 	// Name already in use? Find unused one
 	if (Clients.GetClient(CCore.getName()))
 	{
-		StdCopyStrBuf sNameBase(CCore.getName() ? CCore.getName() : "");
-		StdStrBuf szNewName;
+		std::string sNameBase(CCore.getName() ? CCore.getName() : "");
+		std::string szNewName;
 		int32_t i = 1;
 		do
-			szNewName.Format("%s%d", sNameBase.getData(), static_cast<int>(++i));
-		while (Clients.GetClient(szNewName.getData()));
-		CCore.SetName(szNewName.getData());
+			szNewName = FormatString("%s%d", sNameBase.c_str(), static_cast<int>(++i));
+		while (Clients.GetClient(szNewName.c_str()));
+		CCore.SetName(szNewName.c_str());
 	}
 	// join client
 	::Control.DoInput(CID_ClientJoin, new C4ControlClientJoin(CCore), CDT_Direct);
@@ -1400,7 +1399,7 @@ void C4Network2::HandleConnRe(const C4PacketConnRe &Pkt, C4Network2IOConnection 
 		// wrong password?
 		fWrongPassword = Pkt.isPasswordWrong();
 		// show message
-		LogSilentF("Network: connection to %s (%s) refused: %s", pClient->getName(), pConn->getPeerAddr().ToString().getData(), Pkt.getMsg());
+		LogSilentF("Network: connection to %s (%s) refused: %s", pClient->getName(), pConn->getPeerAddr().ToString().c_str(), Pkt.getMsg());
 		// close connection
 		pConn->Close();
 		return;
@@ -1556,7 +1555,7 @@ void C4Network2::OnConnect(C4Network2Client *pClient, C4Network2IOConnection *pC
 {
 	// log
 	LogSilentF("Network: %s %s connected (%s/%s) (%s)", pClient->isHost() ? "host" : "client",
-	           pClient->getName(), pConn->getPeerAddr().ToString().getData(),
+	           pClient->getName(), pConn->getPeerAddr().ToString().c_str(),
 	           NetIO.getNetIOName(pConn->getNetClass()), szMsg ? szMsg : "");
 
 	// first connection for this peer? call special handler
@@ -1566,7 +1565,7 @@ void C4Network2::OnConnect(C4Network2Client *pClient, C4Network2IOConnection *pC
 void C4Network2::OnConnectFail(C4Network2IOConnection *pConn)
 {
 	LogSilentF("Network: %s connection to %s failed!", NetIO.getNetIOName(pConn->getNetClass()),
-	           pConn->getPeerAddr().ToString().getData());
+	           pConn->getPeerAddr().ToString().c_str());
 
 	// maybe client connection failure
 	// (happens if the connection is not fully accepted and the client disconnects.
@@ -1579,7 +1578,7 @@ void C4Network2::OnConnectFail(C4Network2IOConnection *pConn)
 void C4Network2::OnDisconnect(C4Network2Client *pClient, C4Network2IOConnection *pConn)
 {
 	LogSilentF("Network: %s connection to %s (%s) lost!", NetIO.getNetIOName(pConn->getNetClass()),
-	           pClient->getName(), pConn->getPeerAddr().ToString().getData());
+	           pClient->getName(), pConn->getPeerAddr().ToString().c_str());
 
 	// connection lost?
 	if (!pClient->isConnected())
@@ -1633,10 +1632,10 @@ void C4Network2::OnClientDisconnect(C4Network2Client *pClient)
 	// host disconnected? Clear up
 	if (!isHost() && pClient->isHost())
 	{
-		StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_NET_HOSTDISCONNECTED"), pClient->getName());
-		Log(sMsg.getData());
+		std::string sMsg = FormatString(LoadResStr("IDS_NET_HOSTDISCONNECTED"), pClient->getName());
+		Log(sMsg.c_str());
 		// host connection lost: clear up everything
-		Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, sMsg.getData());
+		Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, sMsg.c_str());
 		Clear();
 	}
 }
@@ -1775,9 +1774,9 @@ bool C4Network2::CreateDynamic(bool fInit)
 	// log
 	Log(LoadResStr("IDS_NET_SAVING"));
 	// compose file name
-	StdCopyStrBuf szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).c_str()));
+	std::string szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename)).c_str()));
 	char szDynamicFilename[_MAX_PATH_LEN];
-	if (!ResList.FindTempResFileName(szDynamicBase.getData(), szDynamicFilename))
+	if (!ResList.FindTempResFileName(szDynamicBase.c_str(), szDynamicFilename))
 		Log(LoadResStr("IDS_NET_SAVE_ERR_CREATEDYNFILE"));
 	// save dynamic data
 	C4GameSaveNetwork SaveGame(fInit);
@@ -2051,9 +2050,9 @@ bool C4Network2::InitLeague(bool *pCancel)
 	{
 
 		// Clear parameters
-		MasterServerAddress.Clear();
-		Game.Parameters.League.Clear();
-		Game.Parameters.LeagueAddress.Clear();
+		MasterServerAddress.clear();
+		Game.Parameters.League.clear();
+		Game.Parameters.LeagueAddress.clear();
 		delete pLeagueClient;
 		pLeagueClient = nullptr;
 
@@ -2078,7 +2077,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 		MasterServerAddress = Game.Parameters.LeagueAddress;
 
 		// Not needed?
-		if (!MasterServerAddress.getLength())
+		if (MasterServerAddress.empty())
 			return true;
 
 	}
@@ -2086,19 +2085,19 @@ bool C4Network2::InitLeague(bool *pCancel)
 	// Init
 	pLeagueClient = new C4LeagueClient();
 	if (!pLeagueClient->Init() ||
-	    !pLeagueClient->SetServer(MasterServerAddress.getData()))
+	    !pLeagueClient->SetServer(MasterServerAddress.c_str()))
 	{
 		// Log message
-		StdStrBuf Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUEINIT"), pLeagueClient->GetError());
-		LogFatal(Message.getData());
+		std::string Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUEINIT"), pLeagueClient->GetError());
+		LogFatal(Message.c_str());
 		// Clear league
 		delete pLeagueClient; pLeagueClient = nullptr;
 		if (fHost)
-			Game.Parameters.LeagueAddress.Clear();
+			Game.Parameters.LeagueAddress.clear();
 		// Show message, allow abort
 		bool fResult = true;
 		if (!Application.isEditor)
-			fResult = ::pGUI->ShowMessageModal(Message.getData(), LoadResStr("IDS_NET_ERR_LEAGUE"),
+			fResult = ::pGUI->ShowMessageModal(Message.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                                   (pCancel ? C4GUI::MessageDialog::btnOK : 0) | C4GUI::MessageDialog::btnAbort,
 			                                   C4GUI::Ico_Error);
 		if (pCancel) *pCancel = fResult;
@@ -2115,9 +2114,9 @@ bool C4Network2::InitLeague(bool *pCancel)
 void C4Network2::DeinitLeague()
 {
 	// league clear
-	MasterServerAddress.Clear();
-	Game.Parameters.League.Clear();
-	Game.Parameters.LeagueAddress.Clear();
+	MasterServerAddress.clear();
+	Game.Parameters.League.clear();
+	Game.Parameters.LeagueAddress.clear();
 	if (pLeagueClient)
 	{
 		Application.Remove(pLeagueClient);
@@ -2140,14 +2139,14 @@ bool C4Network2::LeagueStart(bool *pCancel)
 	if (!pLeagueClient->Start(Ref))
 	{
 		// Log message
-		StdStrBuf Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_STARTGAME"), pLeagueClient->GetError());
-		LogFatal(Message.getData());
+		std::string Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_STARTGAME"), pLeagueClient->GetError());
+		LogFatal(Message.c_str());
 		// Show message
 		if (!Application.isEditor)
 		{
 			// Show option to cancel, if possible
 			bool fResult = ::pGUI->ShowMessageModal(
-			                 Message.getData(),
+			                 Message.c_str(),
 			                 LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                 pCancel ? (C4GUI::MessageDialog::btnOK | C4GUI::MessageDialog::btnAbort) : C4GUI::MessageDialog::btnOK,
 			                 C4GUI::Ico_Error);
@@ -2161,14 +2160,14 @@ bool C4Network2::LeagueStart(bool *pCancel)
 	InitPuncher();
 
 	// Let's wait for response
-	StdStrBuf Message = FormatString(LoadResStr("IDS_NET_LEAGUE_REGGAME"), pLeagueClient->getServerName());
-	Log(Message.getData());
+	std::string Message = FormatString(LoadResStr("IDS_NET_LEAGUE_REGGAME"), pLeagueClient->getServerName());
+	Log(Message.c_str());
 	// Set up a dialog
 	C4GUI::MessageDialog *pDlg = nullptr;
 	if (!Application.isEditor)
 	{
 		// create & show
-		pDlg = new C4GUI::MessageDialog(Message.getData(), LoadResStr("IDS_NET_LEAGUE_STARTGAME"),
+		pDlg = new C4GUI::MessageDialog(Message.c_str(), LoadResStr("IDS_NET_LEAGUE_STARTGAME"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
 		if (!pDlg || !pDlg->Show(::pGUI, true))  return false;
 	}
@@ -2191,23 +2190,23 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		delete pDlg;
 	}
 	// Error?
-	StdStrBuf LeagueServerMessage, League, StreamingAddr;
+	std::string LeagueServerMessage, League, StreamingAddr;
 	int32_t Seed = Game.RandomSeed, MaxPlayersLeague = 0;
 	if (!pLeagueClient->isSuccess() ||
 	    !pLeagueClient->GetStartReply(&LeagueServerMessage, &League, &StreamingAddr, &Seed, &MaxPlayersLeague))
 	{
 		const char *pError = pLeagueClient->GetError() ? pLeagueClient->GetError() :
-		                     LeagueServerMessage.getLength() ? LeagueServerMessage.getData() :
+		                     !LeagueServerMessage.empty() ? LeagueServerMessage.c_str() :
 		                     LoadResStr("IDS_NET_ERR_LEAGUE_EMPTYREPLY");
-		StdStrBuf Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_REGGAME"), pError);
+		std::string Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_REGGAME"), pError);
 		// Log message
-		Log(Message.getData());
+		Log(Message.c_str());
 		// Show message
 		if (!Application.isEditor)
 		{
 			// Show option to cancel, if possible
 			bool fResult = ::pGUI->ShowMessageModal(
-			                 Message.getData(),
+			                 Message.c_str(),
 			                 LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                 pCancel ? (C4GUI::MessageDialog::btnOK | C4GUI::MessageDialog::btnAbort) : C4GUI::MessageDialog::btnOK,
 			                 C4GUI::Ico_Error);
@@ -2219,17 +2218,17 @@ bool C4Network2::LeagueStart(bool *pCancel)
 	}
 
 	// Show message
-	if (LeagueServerMessage.getLength())
+	if (!LeagueServerMessage.empty())
 	{
-		StdStrBuf Message = FormatString(LoadResStr("IDS_MSG_LEAGUEGAMESIGNUP"), pLeagueClient->getServerName(), LeagueServerMessage.getData());
+		std::string Message = FormatString(LoadResStr("IDS_MSG_LEAGUEGAMESIGNUP"), pLeagueClient->getServerName(), LeagueServerMessage.c_str());
 		// Log message
-		Log(Message.getData());
+		Log(Message.c_str());
 		// Show message
 		if (!Application.isEditor)
 		{
 			// Show option to cancel, if possible
 			bool fResult = ::pGUI->ShowMessageModal(
-			                 Message.getData(),
+			                 Message.c_str(),
 			                 LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                 pCancel ? (C4GUI::MessageDialog::btnOK | C4GUI::MessageDialog::btnAbort) : C4GUI::MessageDialog::btnOK,
 			                 C4GUI::Ico_Error);
@@ -2248,10 +2247,10 @@ bool C4Network2::LeagueStart(bool *pCancel)
 	Game.RandomSeed = Seed;
 	if (MaxPlayersLeague)
 		Game.Parameters.MaxPlayers = MaxPlayersLeague;
-	if (!League.getLength())
+	if (League.empty())
 	{
-		Game.Parameters.LeagueAddress.Clear();
-		Game.Parameters.StreamAddress.Clear();
+		Game.Parameters.LeagueAddress.clear();
+		Game.Parameters.StreamAddress.clear();
 	}
 	else
 	{
@@ -2301,17 +2300,17 @@ bool C4Network2::LeagueUpdateProcessReply()
 	assert(pLeagueClient->getCurrentAction() == C4LA_Update);
 	// check reply success
 	C4ClientPlayerInfos PlayerLeagueInfos;
-	StdStrBuf LeagueServerMessage;
+	std::string LeagueServerMessage;
 	bool fSucc = pLeagueClient->isSuccess() && pLeagueClient->GetUpdateReply(&LeagueServerMessage, &PlayerLeagueInfos);
 	pLeagueClient->ResetCurrentAction();
 	if (!fSucc)
 	{
 		const char *pError = pLeagueClient->GetError() ? pLeagueClient->GetError() :
-		                     LeagueServerMessage.getLength() ? LeagueServerMessage.getData() :
+		                     !LeagueServerMessage.empty() ? LeagueServerMessage.c_str() :
 		                     LoadResStr("IDS_NET_ERR_LEAGUE_EMPTYREPLY");
-		StdStrBuf Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_UPDATEGAME"), pError);
+		std::string Message = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_UPDATEGAME"), pError);
 		// Show message - no dialog, because it's not really fatal and might happen in the running game
-		Log(Message.getData());
+		Log(Message.c_str());
 		return false;
 	}
 	// evaluate reply: Transfer data to players
@@ -2340,7 +2339,7 @@ bool C4Network2::LeagueUpdateProcessReply()
 bool C4Network2::LeagueEnd(const char *szRecordName, const BYTE *pRecordSHA)
 {
 	C4RoundResultsPlayers RoundResults;
-	StdStrBuf sResultMessage;
+	std::string sResultMessage;
 	bool fIsError = true;
 
 	// Not needed?
@@ -2362,17 +2361,17 @@ bool C4Network2::LeagueEnd(const char *szRecordName, const BYTE *pRecordSHA)
 		{
 			// Log message
 			sResultMessage = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_FINISHGAME"), pLeagueClient->GetError());
-			Log(sResultMessage.getData());
+			Log(sResultMessage.c_str());
 			// Show message, allow retry
 			if (Application.isEditor) break;
-			bool fRetry = ::pGUI->ShowMessageModal(sResultMessage.getData(), LoadResStr("IDS_NET_ERR_LEAGUE"),
+			bool fRetry = ::pGUI->ShowMessageModal(sResultMessage.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                                       C4GUI::MessageDialog::btnRetryAbort, C4GUI::Ico_Error);
 			if (fRetry) continue;
 			break;
 		}
 		// Let's wait for response
-		StdStrBuf Message = FormatString(LoadResStr("IDS_NET_LEAGUE_SENDRESULT"), pLeagueClient->getServerName());
-		Log(Message.getData());
+		std::string Message = FormatString(LoadResStr("IDS_NET_LEAGUE_SENDRESULT"), pLeagueClient->getServerName());
+		Log(Message.c_str());
 		// Wait for response
 		while (pLeagueClient->isBusy())
 		{
@@ -2381,17 +2380,17 @@ bool C4Network2::LeagueEnd(const char *szRecordName, const BYTE *pRecordSHA)
 				break;
 		}
 		// Error?
-		StdStrBuf LeagueServerMessage;
+		std::string LeagueServerMessage;
 		if (!pLeagueClient->isSuccess() || !pLeagueClient->GetEndReply(&LeagueServerMessage, &RoundResults))
 		{
 			const char *pError = pLeagueClient->GetError() ? pLeagueClient->GetError() :
-			                     LeagueServerMessage.getLength() ? LeagueServerMessage.getData() :
+			                     !LeagueServerMessage.empty() ? LeagueServerMessage.c_str() :
 			                     LoadResStr("IDS_NET_ERR_LEAGUE_EMPTYREPLY");
-			sResultMessage.Take(FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_SENDRESULT"), pError));
+			sResultMessage = FormatString(LoadResStr("IDS_NET_ERR_LEAGUE_SENDRESULT"), pError);
 			if (Application.isEditor) continue;
 			// Only retry if we didn't get an answer from the league server
 			bool fRetry = !pLeagueClient->isSuccess();
-			fRetry = ::pGUI->ShowMessageModal(sResultMessage.getData(), LoadResStr("IDS_NET_ERR_LEAGUE"),
+			fRetry = ::pGUI->ShowMessageModal(sResultMessage.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                                  fRetry ? C4GUI::MessageDialog::btnRetryAbort : C4GUI::MessageDialog::btnAbort,
 			                                  C4GUI::Ico_Error);
 			if (fRetry) continue;
@@ -2399,7 +2398,7 @@ bool C4Network2::LeagueEnd(const char *szRecordName, const BYTE *pRecordSHA)
 		else
 		{
 			// All OK!
-			sResultMessage.Copy(LoadResStr(Game.Parameters.isLeague() ? "IDS_MSG_LEAGUEEVALUATIONSUCCESSFU" : "IDS_MSG_INTERNETGAMEEVALUATED"));
+			sResultMessage = (LoadResStr(Game.Parameters.isLeague() ? "IDS_MSG_LEAGUEEVALUATIONSUCCESSFU" : "IDS_MSG_INTERNETGAMEEVALUATED"));
 			fIsError = false;
 		}
 		// Done
@@ -2407,13 +2406,13 @@ bool C4Network2::LeagueEnd(const char *szRecordName, const BYTE *pRecordSHA)
 	}
 
 	// Show message
-	Log(sResultMessage.getData());
+	Log(sResultMessage.c_str());
 
 	// Take round results
-	Game.RoundResults.EvaluateLeague(sResultMessage.getData(), !fIsError, RoundResults);
+	Game.RoundResults.EvaluateLeague(sResultMessage.c_str(), !fIsError, RoundResults);
 
 	// Send round results to other clients
-	C4PacketLeagueRoundResults LeagueUpdatePacket(sResultMessage.getData(), !fIsError, RoundResults);
+	C4PacketLeagueRoundResults LeagueUpdatePacket(sResultMessage.c_str(), !fIsError, RoundResults);
 	Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LeagueRoundResults, LeagueUpdatePacket));
 
 	// All done
@@ -2434,44 +2433,47 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 	// Official league?
 	bool fOfficialLeague = SEqual(pLeagueClient->getServerName(), "league.openclonk.org");
 
-	StdStrBuf Account, Password;
+	std::string Account, Password;
 	bool fRememberLogin = false;
 
 	// Default password from login token if present
-	if (Config.Network.GetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), &Account, &Password))
+	StdStrBuf SavedAccount, SavedLoginToken;
+	if (Config.Network.GetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), &SavedAccount, &SavedLoginToken))
 	{
-		fRememberLogin = (Password.getLength()>0);
+		Account = std::string(SavedAccount);
+		Password = std::string(SavedLoginToken);
+		fRememberLogin = !Password.empty();
 	}
 	else
 	{
-		Account.Copy(pInfo->GetName());
+		Account = pInfo->GetName();
 	}
 
 	for (;;)
 	{
 		// ask for account name and password
-		if (!C4LeagueSignupDialog::ShowModal(pInfo->GetName(), Account.getData(), pLeagueClient->getServerName(), &Account, &Password, !fOfficialLeague, false, &fRememberLogin))
+		if (!C4LeagueSignupDialog::ShowModal(pInfo->GetName(), Account.c_str(), pLeagueClient->getServerName(), &Account, &Password, !fOfficialLeague, false, &fRememberLogin))
 			return false;
 
 		// safety (modal dlg may have deleted network)
 		if (!pLeagueClient) return false;
 
 		// Send authentication request
-		if (!pLeagueClient->Auth(*pInfo, Account.getData(), Password.getData(), nullptr, nullptr, fRememberLogin))
+		if (!pLeagueClient->Auth(*pInfo, Account.c_str(), Password.c_str(), nullptr, nullptr, fRememberLogin))
 			return false;
 
 		// safety (modal dlg may have deleted network)
 		if (!pLeagueClient) return false;
 
 		// Wait for a response
-		StdStrBuf Message = FormatString(LoadResStr("IDS_MSG_TRYLEAGUESIGNUP"), pInfo->GetName(), Account.getData(), pLeagueClient->getServerName());
-		Log(Message.getData());
+		std::string Message = FormatString(LoadResStr("IDS_MSG_TRYLEAGUESIGNUP"), pInfo->GetName(), Account.c_str(), pLeagueClient->getServerName());
+		Log(Message.c_str());
 		// Set up a dialog
 		C4GUI::MessageDialog *pDlg = nullptr;
 		if (!Application.isEditor)
 		{
 			// create & show
-			pDlg = new C4GUI::MessageDialog(Message.getData(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
+			pDlg = new C4GUI::MessageDialog(Message.c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
 			if (!pDlg || !pDlg->Show(::pGUI, true))  return false;
 		}
 		// Wait for response
@@ -2494,25 +2496,25 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 		}
 
 		// Success?
-		StdStrBuf AUID, AccountMaster, LoginToken; bool fUnregistered = false;
+		std::string AUID, AccountMaster, LoginToken; bool fUnregistered = false;
 		if (pLeagueClient->GetAuthReply(&Message, &AUID, &AccountMaster, &fUnregistered, &LoginToken))
 		{
 
 			// Set AUID
-			pInfo->SetAuthID(AUID.getData());
+			pInfo->SetAuthID(AUID.c_str());
 
 			// Remember login data; set or clear login token
-			Config.Network.SetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), Account.getData(), fRememberLogin ? LoginToken.getData() : "");
+			Config.Network.SetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), Account.c_str(), fRememberLogin ? LoginToken.c_str() : "");
 
 			// Show welcome message, if any
 			bool fSuccess;
-			if (Message.getLength())
+			if (!Message.empty())
 				fSuccess = ::pGUI->ShowMessageModal(
-				             Message.getData(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
+				             Message.c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
-			else if (AccountMaster.getLength())
+			else if (!AccountMaster.empty())
 				fSuccess = ::pGUI->ShowMessageModal(
-				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUPAS"), pInfo->GetName(), AccountMaster.getData(), pLeagueClient->getServerName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
+				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUPAS"), pInfo->GetName(), AccountMaster.c_str(), pLeagueClient->getServerName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 			else
 				fSuccess = ::pGUI->ShowMessageModal(
@@ -2532,14 +2534,14 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 		{
 
 			// Authentification error
-			LogF(LoadResStr("IDS_MSG_LEAGUESIGNUPERROR"), Message.getData());
-				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESERVERMSG"), Message.getData()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPFAILED"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			LogF(LoadResStr("IDS_MSG_LEAGUESIGNUPERROR"), Message.c_str());
+				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESERVERMSG"), Message.c_str()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPFAILED"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			// after a league server error message, always fall-through to try again
 		}
 
 		// Try given account name as default next time
-		if (AccountMaster.getLength())
-			Account.Take(std::move(AccountMaster));
+		if (!AccountMaster.empty())
+			Account = std::move(AccountMaster);
 
 		// safety (modal dlg may have deleted network)
 		if (!pLeagueClient) return false;
@@ -2562,8 +2564,8 @@ bool C4Network2::LeaguePlrAuthCheck(C4PlayerInfo *pInfo)
 		return false;
 
 	// Log
-	StdStrBuf Message = FormatString(LoadResStr("IDS_MSG_LEAGUEJOINING"), pInfo->GetName());
-	Log(Message.getData());
+	std::string Message = FormatString(LoadResStr("IDS_MSG_LEAGUEJOINING"), pInfo->GetName());
+	Log(Message.c_str());
 
 	// Wait for response
 	while (pLeagueClient->isBusy())
@@ -2578,9 +2580,9 @@ bool C4Network2::LeaguePlrAuthCheck(C4PlayerInfo *pInfo)
 	}
 
 	// Check if league server approves. pInfo will have league info if this call is successful.
-	if (!pLeagueClient->GetAuthCheckReply(&Message, Game.Parameters.League.getData(), pInfo))
+	if (!pLeagueClient->GetAuthCheckReply(&Message, Game.Parameters.League.c_str(), pInfo))
 	{
-		LeagueShowError(FormatString(LoadResStr("IDS_MSG_LEAGUEJOINREFUSED"), pInfo->GetName(), Message.getData()).c_str());
+		LeagueShowError(FormatString(LoadResStr("IDS_MSG_LEAGUEJOINREFUSED"), pInfo->GetName(), Message.c_str()).c_str());
 		return false;
 	}
 
@@ -2610,12 +2612,12 @@ void C4Network2::LeagueNotifyDisconnect(int32_t iClientID, C4LeagueDisconnectRea
 	LeagueWaitNotBusy();
 	// display it
 	const char *szMsg;
-	StdStrBuf sMessage;
+	std::string sMessage;
 	if (pLeagueClient->GetReportDisconnectReply(&sMessage))
 		szMsg = LoadResStr("IDS_MSG_LEAGUEUNEXPECTEDDISCONNEC");
 	else
 		szMsg = LoadResStr("IDS_ERR_LEAGUEERRORREPORTINGUNEXP");
-	LogF(szMsg, sMessage.getData());
+	LogF(szMsg, sMessage.c_str());
 }
 
 void C4Network2::LeagueWaitNotBusy()
@@ -2769,12 +2771,12 @@ void C4Network2::OpenVoteDialog()
 		{
 			// Compose message
 			C4Client *pSrcClient = Game.Clients.getClientByID(pVote->getByClient());
-			StdStrBuf Msg; Msg.Format(LoadResStr("IDS_VOTE_WANTSTOALLOW"), pSrcClient ? pSrcClient->getName() : "???", pVote->getDesc().getData());
-			Msg.AppendChar('|');
-			Msg.Append(pVote->getDescWarning());
+			std::string Msg = FormatString(LoadResStr("IDS_VOTE_WANTSTOALLOW"), pSrcClient ? pSrcClient->getName() : "???", pVote->getDesc().c_str());
+			Msg += '|';
+			Msg += pVote->getDescWarning();
 
 			// Open dialog
-			pVoteDialog = new C4VoteDialog(Msg.getData(), pVote->getType(), pVote->getData(), false);
+			pVoteDialog = new C4VoteDialog(Msg.c_str(), pVote->getType(), pVote->getData(), false);
 			pVoteDialog->SetDelOnClose();
 			pVoteDialog->Show(::pGUI, true);
 
@@ -3028,10 +3030,9 @@ bool C4Network2::StreamOut()
 	}
 
 	// Set stream address
-	StdStrBuf StreamAddr;
-	StreamAddr.Copy(Game.Parameters.StreamAddress);
-	StreamAddr.AppendFormat("pos=%d&end=%d", iCurrentStreamPosition, !pStreamedRecord);
-	pStreamer->SetServer(StreamAddr.getData());
+	std::string StreamAddr = Game.Parameters.StreamAddress;
+	StreamAddr += FormatString("pos=%d&end=%d", iCurrentStreamPosition, !pStreamedRecord);
+	pStreamer->SetServer(StreamAddr.c_str());
 
 	// Send data
 	size_t iStreamAmount = getPendingStreamData();

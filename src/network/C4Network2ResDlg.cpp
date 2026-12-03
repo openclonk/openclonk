@@ -60,13 +60,12 @@ void C4Network2ResDlg::ListItem::Update(const C4Network2Res *pByRes)
 	iProgress = pByRes->getPresentPercent();
 	if (iProgress < 100)
 	{
-		StdStrBuf progress;
-		progress.Format("%d%%", iProgress);
+		std::string progress = FormatString("%d%%", iProgress);
 		if (pProgress)
-			pProgress->SetText(progress.getData());
+			pProgress->SetText(progress.c_str());
 		else
 		{
-			pProgress = new C4GUI::Label(progress.getData(), GetBounds().Wdt - IconLabelSpacing, 0, ARight);
+			pProgress = new C4GUI::Label(progress.c_str(), GetBounds().Wdt - IconLabelSpacing, 0, ARight);
 			pProgress->SetToolTip(LoadResStr("IDS_NET_RESPROGRESS_DESC"));
 			AddElement(pProgress);
 		}
@@ -101,10 +100,10 @@ void C4Network2ResDlg::ListItem::LocalSaveResource(bool fDoOverwrite)
 	C4Network2Res::Ref pRes = GetRefRes();
 	if (!pRes) return;
 	const char *szResFile = pRes->getFile();
-	StdCopyStrBuf strErrCopyFile(LoadResStr("IDS_NET_ERR_COPYFILE"));
+	std::string strErrCopyFile(LoadResStr("IDS_NET_ERR_COPYFILE"));
 	if (!pRes->isTempFile())
 	{
-		GetScreen()->ShowMessage(LoadResStr("IDS_NET_ERR_COPYFILE_LOCAL"), strErrCopyFile.getData(), C4GUI::Ico_Error);
+		GetScreen()->ShowMessage(LoadResStr("IDS_NET_ERR_COPYFILE_LOCAL"), strErrCopyFile.c_str(), C4GUI::Ico_Error);
 		return;
 	}
 	const char *szFilename = GetFilename(pRes->getCore().getFileName());
@@ -123,7 +122,7 @@ void C4Network2ResDlg::ListItem::LocalSaveResource(bool fDoOverwrite)
 		return;
 	}
 	if (!C4Group_CopyItem(szResFile, szTarget))
-		GetScreen()->ShowMessage(strErrCopyFile.getData(), strErrCopyFile.getData(), C4GUI::Ico_Error);
+		GetScreen()->ShowMessage(strErrCopyFile.c_str(), strErrCopyFile.c_str(), C4GUI::Ico_Error);
 	else
 	{
 		GetScreen()->ShowMessage(FormatString(LoadResStr("IDS_NET_RES_SAVED_DESC"), GetFilename(szTarget)).c_str(),

@@ -47,7 +47,7 @@ protected:
 	char Name[C4MaxName+1];
 	int32_t iPlrStartIndex{0}; // 0 for unassigned; 1 to 4 if all players of that team shall be assigned a specific [Player*]-section in the Scenario.txt
 	uint32_t dwClr{0}; // team color
-	StdCopyStrBuf sIconSpec; // icon drawing specification for offline or runtime team selection dialog
+	std::string sIconSpec; // icon drawing specification for offline or runtime team selection dialog
 	int32_t iMaxPlayer{0}; // maximum number of players allowed in this team - 0 for infinite
 
 	friend class C4TeamList;
@@ -68,9 +68,9 @@ public:
 	int32_t GetFirstUnjoinedPlayerID() const; // search for a player that does not have the join-flag set
 	int32_t GetPlrStartIndex() const { return iPlrStartIndex; }
 	uint32_t GetColor() const { return dwClr; }
-	const char *GetIconSpec() const { return sIconSpec.getData(); }
+	const char *GetIconSpec() const { return sIconSpec.c_str(); }
 	bool IsFull() const { return iMaxPlayer && (iPlayerCount >= iMaxPlayer); } // whether no more players may join this team
-	StdStrBuf GetNameWithParticipants() const; // compose team name like "Team 1 (boni, GhostBear, Clonko)"
+	std::string GetNameWithParticipants() const; // compose team name like "Team 1 (boni, GhostBear, Clonko)"
 	bool HasWon() const; // return true if any member player of the team has won
 
 	int32_t GetIndexedPlayer(int32_t iIndex) const { return Inside<int32_t>(iIndex, 0, iPlayerCount-1) ? piPlayers[iIndex] : 0; }
@@ -128,7 +128,7 @@ private:
 	bool fAutoGenerateTeams{false}; // teams are generated automatically so there's enough teams for everyone
 	TeamDist eTeamDist{TEAMDIST_Free};
 	int32_t iMaxScriptPlayers{0}; // maximum number of script players to be added in the lobby
-	StdStrBuf sScriptPlayerNames; // default script player names
+	std::string sScriptPlayerNames; // default script player names
 
 public:
 	C4TeamList() = default;
@@ -173,7 +173,7 @@ public:
 	bool IsRuntimeJoinTeamChoice() const { return IsCustom() && IsMultiTeams(); } // whether players joining at runtime must select a team first
 	int32_t GetMaxScriptPlayers() const { return iMaxScriptPlayers; } // return max number of script players to be added inthe lobby
 	int32_t GetForcedTeamSelection(int32_t idForPlayer) const; // if there's only one team for the player to join, return that team ID
-	StdStrBuf GetScriptPlayerName() const; // get a name to assign to a new script player. Try to avoid name conflicts
+	std::string GetScriptPlayerName() const; // get a name to assign to a new script player. Try to avoid name conflicts
 	bool IsTeamVisible() const; // teams invisible during lobby time if TEAMDIST_RandomInv
 
 	void EnforceLeagueRules(); // enforce some league settings, such as disallowing runtime team change
@@ -204,12 +204,12 @@ public:
 
 private:
 	// team distribution configuration
-	StdStrBuf GetTeamDistName(TeamDist eTeamDist) const;
+	std::string GetTeamDistName(TeamDist eTeamDist) const;
 public:
 	void FillTeamDistOptions(C4GUI::ComboBox_FillCB *pFiller) const;
 	void SendSetTeamDist(TeamDist eNewDist);
 	TeamDist GetTeamDist() const { return eTeamDist; }
-	StdStrBuf GetTeamDistString() const;
+	std::string GetTeamDistString() const;
 	bool HasTeamDistOptions() const;
 	void SetTeamDistribution(TeamDist eToVal);
 	void SendSetTeamColors(bool fEnabled);

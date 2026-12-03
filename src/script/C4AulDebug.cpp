@@ -124,11 +124,11 @@ bool C4AulDebug::OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO::addr_t &
 		if (AllowedAddr.GetHost() != AddrPeer.GetHost() ||
 		    (AllowedAddr.GetPort() && AllowedAddr.GetPort() != AddrPeer.GetPort()))
 		{
-			LogF("C4AulDebug blocked connection from %s", AddrPeer.ToString().getData());
+			LogF("C4AulDebug blocked connection from %s", AddrPeer.ToString().c_str());
 			return false;
 		}
 	// Log
-	LogF("C4AulDebug got connection from %s", AddrPeer.ToString().getData());
+	LogF("C4AulDebug got connection from %s", AddrPeer.ToString().c_str());
 	// Accept connection
 	PeerAddr = AddrPeer;
 	return true;

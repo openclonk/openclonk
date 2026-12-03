@@ -48,6 +48,23 @@
 #include "script/C4AulDebug.h"
 #endif
 
+// Compiles a string that may be absent. On the wire and in records, an absent
+// string looks like an empty one (as a null StdStrBuf did): reading binary data
+// always yields a string, while reading named (text) data yields nothing for
+// an empty or missing string.
+static void CompileOptionalString(StdCompiler *comp, std::optional<std::string> &value, const char *name)
+{
+	std::string text = value.value_or("");
+	comp->Value(mkNamingAdapt(text, name, ""));
+	if (comp->isDeserializer())
+	{
+		if (comp->hasNaming() && text.empty())
+			value.reset();
+		else
+			value = std::move(text);
+	}
+}
+
 // *** C4ControlPacket
 C4ControlPacket::C4ControlPacket()
 		: iByClient(::Control.ClientID())
@@ -219,7 +236,7 @@ void C4ControlSet::CompileFunc(StdCompiler *pComp)
 
 void C4ControlScript::Execute() const
 {
-	const char *szScript = Script.getData();
+	const char *szScript = Script.c_str();
 	// user script: from host only
 	if ((iByClient != C4ClientIDHost) && !Console.Active) return;
 	// only allow scripts when debug mode is not forbidden
@@ -301,7 +318,7 @@ void C4ControlMsgBoardReply::Execute() const
 
 	// execute callback if answer present
 	if (!reply) return;
-	C4AulParSet pars(C4VString(reply), player);
+	C4AulParSet pars(C4VString(reply->c_str()), player);
 	if (target_object)
 		target_object->Call(PSF_InputCallback, &pars);
 	else
@@ -312,7 +329,7 @@ void C4ControlMsgBoardReply::CompileFunc(StdCompiler *pComp)
 {
 	pComp->Value(mkNamingAdapt(target, "TargetObj", -1));
 	pComp->Value(mkNamingAdapt(player, "Player", NO_OWNER));
-	pComp->Value(mkNamingAdapt(reply, "Reply", nullptr));
+	CompileOptionalString(pComp, reply, "Reply");
 	C4ControlPacket::CompileFunc(pComp);
 }
 
@@ -323,26 +340,21 @@ void C4ControlMsgBoardCmd::Execute() const
 	if (!::Game.IsRunning) return;
 
 	// fetch command script
-	C4MessageBoardCommand *cmd = ::MessageInput.GetCommand(command.getData());
+	C4MessageBoardCommand *cmd = ::MessageInput.GetCommand(command.c_str());
 	if (!cmd) return;
-	StdCopyStrBuf script(cmd->Script);
+	std::string script(cmd->Script);
 
 	// interpolate parameters as required
-	script.Replace("%player%", FormatString("%d", player).c_str());
-	if (parameter)
-	{
-		script.Replace("%d", FormatString("%d", std::atoi(parameter.getData())).c_str());
-		StdCopyStrBuf escaped_param(parameter);
-		escaped_param.EscapeString();
-		script.Replace("%s", escaped_param.getData());
-	}
+	ReplaceAll(script, "%player%", FormatString("%d", player));
+	ReplaceAll(script, "%d", FormatString("%d", std::atoi(parameter.c_str())));
+	ReplaceAll(script, "%s", EscapeString(parameter));
 
 	// Run script
-	C4Value rv(::AulExec.DirectExec(::ScriptEngine.GetPropList(), script.getData(), "message board command"));
+	C4Value rv(::AulExec.DirectExec(::ScriptEngine.GetPropList(), script.c_str(), "message board command"));
 #ifndef NOAULDEBUG
 	C4AulDebug* pDebug = C4AulDebug::GetDebugger();
 	if (pDebug)
-		pDebug->ControlScriptEvaluated(script.getData(), rv.GetDataString().c_str());
+		pDebug->ControlScriptEvaluated(script.c_str(), rv.GetDataString().c_str());
 #endif
 }
 
@@ -704,7 +716,7 @@ void C4ControlPlayerAction::Execute() const
 		// If the player is using a control set, its name is stored in param_str
 		if (param_str)
 		{
-			pars[1] = C4VString(param_str);
+			pars[1] = C4VString(param_str->c_str());
 			pars[2] = C4VBool(CPA_IPC_HasKeyboard == (param_int & CPA_IPC_HasKeyboard));
 			pars[3] = C4VBool(CPA_IPC_HasMouse == (param_int & CPA_IPC_HasMouse));
 			pars[4] = C4VBool(CPA_IPC_HasGamepad == (param_int & CPA_IPC_HasGamepad));
@@ -735,7 +747,7 @@ void C4ControlPlayerAction::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(mkEnumAdapt<Action, int32_t>(action, ActionNames), "Action", CPA_NoAction));
 	pComp->Value(mkNamingAdapt(target, "Target", NO_OWNER));
 	pComp->Value(mkNamingAdapt(param_int, "DataI", 0));
-	pComp->Value(mkNamingAdapt(param_str, "DataS", nullptr));
+	CompileOptionalString(pComp, param_str, "DataS");
 	C4ControlPacket::CompileFunc(pComp);
 }
 
@@ -878,7 +890,7 @@ void C4ControlClientUpdate::Execute() const
 	// find client
 	C4Client *pClient = Game.Clients.getClientByID(iID);
 	if (!pClient) return;
-	StdCopyStrBuf strClient(LoadResStr(pClient->isLocal() ? "IDS_NET_LOCAL_CLIENT" : "IDS_NET_CLIENT"));
+	const char *strClient = LoadResStr(pClient->isLocal() ? "IDS_NET_LOCAL_CLIENT" : "IDS_NET_CLIENT");
 	// do whatever specified
 	switch (eType)
 	{
@@ -887,7 +899,7 @@ void C4ControlClientUpdate::Execute() const
 		// nothing to do?
 		if (pClient->isActivated() == !!iData) break;
 		// log
-		LogF(LoadResStr(iData ? "IDS_NET_CLIENT_ACTIVATED" : "IDS_NET_CLIENT_DEACTIVATED"), strClient.getData(), pClient->getName());
+		LogF(LoadResStr(iData ? "IDS_NET_CLIENT_ACTIVATED" : "IDS_NET_CLIENT_DEACTIVATED"), strClient, pClient->getName());
 		// activate/deactivate
 		pClient->SetActivated(!!iData);
 		// local?
@@ -898,7 +910,7 @@ void C4ControlClientUpdate::Execute() const
 		// nothing to do?
 		if (pClient->isObserver()) break;
 		// log
-		LogF(LoadResStr("IDS_NET_CLIENT_OBSERVE"), strClient.getData(), pClient->getName());
+		LogF(LoadResStr("IDS_NET_CLIENT_OBSERVE"), strClient, pClient->getName());
 		// set observer (will deactivate)
 		pClient->SetObserver();
 		// local?
@@ -919,7 +931,7 @@ void C4ControlClientUpdate::Execute() const
 		{
 			if (!pClient->isLocal())
 			{
-				LogF(LoadResStr(iData ? "IDS_NET_CLIENT_READY" : "IDS_NET_CLIENT_UNREADY"), strClient.getData(), pClient->getName());
+				LogF(LoadResStr(iData ? "IDS_NET_CLIENT_READY" : "IDS_NET_CLIENT_UNREADY"), strClient, pClient->getName());
 			}
 			// Also update icons
 			C4GameLobby::MainDlg *lobby = ::Network.GetLobby();
@@ -959,21 +971,20 @@ void C4ControlClientRemove::Execute() const
 		if (::Control.isReplay()) ::Players.RemoveAtClient(iID, true);
 		return;
 	}
-	StdCopyStrBuf strClient(LoadResStr(pClient->isLocal() ? "IDS_NET_LOCAL_CLIENT" : "IDS_NET_CLIENT"));
+	const char *strClient = LoadResStr(pClient->isLocal() ? "IDS_NET_LOCAL_CLIENT" : "IDS_NET_CLIENT");
 	// local?
 	if (pClient->isLocal())
 	{
-		StdStrBuf sMsg;
-		sMsg.Format(LoadResStr("IDS_NET_CLIENT_REMOVED"), strClient.getData(), pClient->getName(), strReason.getData());
-		Log(sMsg.getData());
-		Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, sMsg.getData());
+		std::string sMsg = FormatString(LoadResStr("IDS_NET_CLIENT_REMOVED"), strClient, pClient->getName(), strReason.c_str());
+		Log(sMsg.c_str());
+		Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, sMsg.c_str());
 		::Control.ChangeToLocal();
 		return;
 	}
 	// remove client
 	if (!Game.Clients.Remove(pClient)) return;
 	// log
-	LogF(LoadResStr("IDS_NET_CLIENT_REMOVED"), strClient.getData(), pClient->getName(), strReason.getData());
+	LogF(LoadResStr("IDS_NET_CLIENT_REMOVED"), strClient, pClient->getName(), strReason.c_str());
 	// remove all players
 	::Players.RemoveAtClient(iID, true);
 	// remove all resources
@@ -1001,13 +1012,13 @@ void C4ControlClientRemove::CompileFunc(StdCompiler *pComp)
 // *** C4ControlJoinPlayer
 
 C4ControlJoinPlayer::C4ControlJoinPlayer(const char *szFilename, int32_t iAtClient, int32_t iIDInfo, C4Network2ResCore ResCore)
-		: Filename(szFilename, true), iAtClient(iAtClient),
+		: Filename(szFilename ? szFilename : ""), iAtClient(iAtClient),
 		idInfo(iIDInfo), fByRes(true), ResCore(std::move(ResCore))
 {
 }
 
 C4ControlJoinPlayer::C4ControlJoinPlayer(const char *szFilename, int32_t iAtClient, int32_t iIDInfo)
-		: Filename(szFilename, true), iAtClient(iAtClient),
+		: Filename(szFilename ? szFilename : ""), iAtClient(iAtClient),
 		idInfo(iIDInfo)
 {
 	// load from file if filename is given - which may not be the case for script players
@@ -1050,7 +1061,7 @@ C4ControlJoinPlayer::C4ControlJoinPlayer(const char *szFilename, int32_t iAtClie
 
 void C4ControlJoinPlayer::Execute() const
 {
-	const char *szFilename = Filename.getData();
+	const char *szFilename = Filename.c_str();
 
 	// get client
 	C4Client *pClient = Game.Clients.getClientByID(iAtClient);
@@ -1073,13 +1084,12 @@ void C4ControlJoinPlayer::Execute() const
 			if (PlrData.getSize())
 			{
 				// create temp file
-				StdStrBuf PlayerFilename; PlayerFilename.Format("%s-%s", pClient->getName(), GetFilename(szFilename));
-				PlayerFilename = Config.AtTempPath(PlayerFilename.getData());
+				std::string PlayerFilename = Config.AtTempPath(FormatString("%s-%s", pClient->getName(), GetFilename(szFilename)).c_str());
 				// copy to it
-				if (PlrData.SaveToFile(PlayerFilename.getData()))
+				if (PlrData.SaveToFile(PlayerFilename.c_str()))
 				{
-					Game.JoinPlayer(PlayerFilename.getData(), iAtClient, pClient->getName(), pInfo);
-					EraseFile(PlayerFilename.getData());
+					Game.JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient->getName(), pInfo);
+					EraseFile(PlayerFilename.c_str());
 				}
 			}
 			else if (pInfo->GetType() == C4PT_Script)
@@ -1104,8 +1114,8 @@ void C4ControlJoinPlayer::Execute() const
 		else if (::Control.isReplay())
 		{
 			// Expect player in scenario file
-			StdStrBuf PlayerFilename; PlayerFilename.Format("%s" DirSep "%d-%s", Game.ScenarioFilename, ResCore.getID(), GetFilename(ResCore.getFileName()));
-			Game.JoinPlayer(PlayerFilename.getData(), iAtClient, pClient ? pClient->getName() : "Unknown", pInfo);
+			std::string PlayerFilename = FormatString("%s" DirSep "%d-%s", Game.ScenarioFilename, ResCore.getID(), GetFilename(ResCore.getFileName()));
+			Game.JoinPlayer(PlayerFilename.c_str(), iAtClient, pClient ? pClient->getName() : "Unknown", pInfo);
 		}
 		else
 		{
@@ -1122,15 +1132,14 @@ void C4ControlJoinPlayer::Strip()
 	// By resource? Can't touch player file, then.
 	if (fByRes) return;
 	// create temp file
-	StdStrBuf PlayerFilename; PlayerFilename = GetFilename(Filename.getData());
-	PlayerFilename = Config.AtTempPath(PlayerFilename.getData());
+	std::string PlayerFilename = Config.AtTempPath(GetFilename(Filename.c_str()));
 	// Copy to it
-	if (PlrData.SaveToFile(PlayerFilename.getData()))
+	if (PlrData.SaveToFile(PlayerFilename.c_str()))
 	{
 		// open as group
 		C4Group Grp;
-		if (!Grp.Open(PlayerFilename.getData()))
-			{ EraseFile(PlayerFilename.getData()); return; }
+		if (!Grp.Open(PlayerFilename.c_str()))
+			{ EraseFile(PlayerFilename.c_str()); return; }
 		// remove bigicon, if the file size is too large
 		size_t iBigIconSize=0;
 		if (Grp.FindEntry(C4CFN_BigIcon, nullptr, &iBigIconSize))
@@ -1139,11 +1148,11 @@ void C4ControlJoinPlayer::Strip()
 		Grp.Close();
 		// Set new data
 		StdBuf NewPlrData;
-		if (!NewPlrData.LoadFromFile(PlayerFilename.getData()))
-			{ EraseFile(PlayerFilename.getData()); return; }
+		if (!NewPlrData.LoadFromFile(PlayerFilename.c_str()))
+			{ EraseFile(PlayerFilename.c_str()); return; }
 		PlrData = std::move(NewPlrData);
 		// Done
-		EraseFile(PlayerFilename.getData());
+		EraseFile(PlayerFilename.c_str());
 	}
 }
 
@@ -1178,8 +1187,8 @@ void C4ControlJoinPlayer::PreRec(C4Record *pRecord)
 		if (C4Group_CopyItem(pRes->getFile(), szTemp.getData()))
 		{
 			// add to record
-			StdStrBuf szTarget = FormatString("%d-%s", ResCore.getID(), GetFilename(ResCore.getFileName()));
-			pRecord->AddFile(szTemp.getData(), szTarget.getData(), true);
+			std::string szTarget = FormatString("%d-%s", ResCore.getID(), GetFilename(ResCore.getFileName()));
+			pRecord->AddFile(szTemp.getData(), szTarget.c_str(), true);
 		}
 	}
 	else
@@ -1206,7 +1215,7 @@ void C4ControlJoinPlayer::CompileFunc(StdCompiler *pComp)
 C4ControlEMMoveObject::C4ControlEMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Real ty, C4Object *pTargetObj,
     int32_t iObjectNum, int32_t *pObjects, const char *szScript, bool drag_finished)
 		: eAction(eAction), tx(tx), ty(ty), iTargetObj(pTargetObj ? pTargetObj->Number : 0),
-		iObjectNum(iObjectNum), pObjects(pObjects), StringParam(szScript, true), drag_finished(drag_finished)
+		iObjectNum(iObjectNum), pObjects(pObjects), StringParam(szScript ? szScript : ""), drag_finished(drag_finished)
 {
 
 }
@@ -1299,7 +1308,7 @@ void C4ControlEMMoveObject::Execute() const
 	{
 		if (!pObjects) return;
 		// execute script ...
-		C4ControlScript ScriptCtrl(StringParam.getData(), C4ControlScript::SCOPE_Global);
+		C4ControlScript ScriptCtrl(StringParam.c_str(), C4ControlScript::SCOPE_Global);
 		ScriptCtrl.SetByClient(iByClient);
 		// ... for each object in selection
 		for (int i=0; i<iObjectNum; ++i)
@@ -1407,8 +1416,8 @@ C4ControlEMDrawTool::C4ControlEMDrawTool(C4ControlEMDrawAction eAction, Landscap
     int32_t iX, int32_t iY, int32_t iX2, int32_t iY2, int32_t iGrade,
     const char *szMaterial, const char *szTexture, const char *szBackMaterial, const char *szBackTexture)
 		: eAction(eAction), iMode(iMode), iX(iX), iY(iY), iX2(iX2), iY2(iY2), iGrade(iGrade),
-		Material(szMaterial, true), Texture(szTexture, true),
-		BackMaterial(szBackMaterial, true), BackTexture(szBackTexture, true)
+		Material(szMaterial ? szMaterial : ""), Texture(szTexture ? szTexture : ""),
+		BackMaterial(szBackMaterial ? szBackMaterial : ""), BackTexture(szBackTexture ? szBackTexture : "")
 {
 
 }
@@ -1424,25 +1433,20 @@ void C4ControlEMDrawTool::Execute() const
 	// check current mode
 	assert(::Landscape.GetMode() == iMode);
 	if (::Landscape.GetMode() != iMode) return;
-	// assert validity of parameters
-	if (!Material.getSize()) return;
-	const char *szMaterial = Material.getData(),
-	           *szTexture = Texture.getData();
-	const char *szBackMaterial = BackMaterial.getData(),
-	           *szBackTexture = BackTexture.getData();
+	const char *szMaterial = Material.c_str(),
+	           *szTexture = Texture.c_str();
+	const char *szBackMaterial = BackMaterial.c_str(),
+	           *szBackTexture = BackTexture.c_str();
 	// perform action
 	switch (eAction)
 	{
 	case EMDT_Brush: // brush tool
-		if (!Texture.getSize()) break;
 		::Landscape.DrawBrush(iX, iY, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
 		break;
 	case EMDT_Line: // line tool
-		if (!Texture.getSize()) break;
 		::Landscape.DrawLine(iX,iY,iX2,iY2, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
 		break;
 	case EMDT_Rect: // rect tool
-		if (!Texture.getSize()) break;
 		::Landscape.DrawBox(iX,iY,iX2,iY2, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
 		break;
 	case EMDT_Fill: // fill tool
@@ -1483,7 +1487,7 @@ void C4ControlEMDrawTool::CompileFunc(StdCompiler *pComp)
 
 void C4ControlMessage::Execute() const
 {
-	const char *szMessage = Message.getData();
+	const char *szMessage = Message.c_str();
 	// get player
 	C4Player *pPlr = (iPlayer < 0 ? nullptr : ::Players.Get(iPlayer));
 	// security
@@ -1491,7 +1495,7 @@ void C4ControlMessage::Execute() const
 	// do not record message as control, because it is not synced!
 	// get lobby to forward to
 	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
-	StdStrBuf str;
+	std::string str;
 	switch (eType)
 	{
 	case C4CMT_Normal:
@@ -1500,23 +1504,23 @@ void C4ControlMessage::Execute() const
 		if (pPlr)
 		{
 			if (pPlr->AtClient != iByClient) break;
-			str.Format((eType == C4CMT_Normal ? "<c %x><<i></i>%s> %s</c>" : "<c %x> * %s %s</c>"),
+			str = FormatString((eType == C4CMT_Normal ? "<c %x><<i></i>%s> %s</c>" : "<c %x> * %s %s</c>"),
 			           pPlr->ColorDw, pPlr->GetName(), szMessage);
 		}
 		else
 		{
 			C4Client *pClient = Game.Clients.getClientByID(iByClient);
-			str.Format((eType == C4CMT_Normal ? "<%s> %s" : " * %s %s"),
+			str = FormatString((eType == C4CMT_Normal ? "<%s> %s" : " * %s %s"),
 			           pClient ? pClient->getNick() : "???", szMessage);
 		}
 		// to lobby
 		if (pLobby)
-			pLobby->OnMessage(Game.Clients.getClientByID(iByClient), str.getData());
+			pLobby->OnMessage(Game.Clients.getClientByID(iByClient), str.c_str());
 #ifndef USE_CONSOLE
 		else
 #endif
 		// to log
-		Log(str.getData());
+		Log(str.c_str());
 		break;
 
 	case C4CMT_Say:
@@ -1525,10 +1529,10 @@ void C4ControlMessage::Execute() const
 		{
 			if (Game.C4S.Head.Film == C4SFilm_Cinematic)
 			{
-				StdStrBuf sMessage; sMessage.Format("<%s> %s", pPlr->Cursor->GetName(), szMessage);
+				std::string sMessage = FormatString("<%s> %s", pPlr->Cursor->GetName(), szMessage);
 				uint32_t dwClr = pPlr->Cursor->Color;
 				if (!dwClr) dwClr = 0xff;
-				GameMsgObjectDw(sMessage.getData(), pPlr->Cursor, dwClr|0xff000000);
+				GameMsgObjectDw(sMessage.c_str(), pPlr->Cursor, dwClr|0xff000000);
 			}
 			else
 				GameMsgObjectDw(szMessage, pPlr->Cursor, pPlr->ColorDw|0xff000000);
@@ -1672,10 +1676,10 @@ void C4ControlDebugRec::CompileFunc(StdCompiler *pComp)
 
 // *** C4ControlVote
 
-StdStrBuf C4ControlVote::getDesc() const
+std::string C4ControlVote::getDesc() const
 {
 	// Describe action
-	StdStrBuf Action;
+	std::string Action;
 	switch (eType)
 	{
 	case VT_Cancel:
@@ -1686,7 +1690,7 @@ StdStrBuf C4ControlVote::getDesc() const
 		else
 		{
 			C4Client *pTargetClient = Game.Clients.getClientByID(iData);
-			Action.Format(LoadResStr("IDS_VOTE_KICKCLIENT"), pTargetClient ? pTargetClient->getName() : "???");
+			Action = FormatString(LoadResStr("IDS_VOTE_KICKCLIENT"), pTargetClient ? pTargetClient->getName() : "???");
 		}
 		break;
 	case VT_Pause:
@@ -1701,9 +1705,9 @@ StdStrBuf C4ControlVote::getDesc() const
 	return Action;
 }
 
-StdStrBuf C4ControlVote::getDescWarning() const
+std::string C4ControlVote::getDescWarning() const
 {
-	StdStrBuf Warning;
+	std::string Warning;
 	switch (eType)
 	{
 	case VT_Cancel:
@@ -1721,9 +1725,9 @@ void C4ControlVote::Execute() const
 	// Log
 	C4Client *pClient = Game.Clients.getClientByID(iByClient);
 	if (fApprove)
-		LogF(LoadResStr("IDS_VOTE_WANTSTO"), pClient->getName(), getDesc().getData());
+		LogF(LoadResStr("IDS_VOTE_WANTSTO"), pClient->getName(), getDesc().c_str());
 	else
-		LogF(LoadResStr("IDS_VOTE_DOESNOTWANTTO"), pClient->getName(), getDesc().getData());
+		LogF(LoadResStr("IDS_VOTE_DOESNOTWANTTO"), pClient->getName(), getDesc().c_str());
 	// Save vote back
 	if (::Network.isEnabled())
 		::Network.AddVote(*this);
@@ -1815,12 +1819,12 @@ void C4ControlVoteEnd::Execute() const
 	if (::Network.isEnabled())
 		::Network.EndVote(getType(), isApprove(), getData());
 	// Log
-	StdStrBuf sMsg;
+	std::string sMsg;
 	if (isApprove())
-		sMsg.Format(LoadResStr("IDS_TEXT_ITWASDECIDEDTO"), getDesc().getData());
+		sMsg = FormatString(LoadResStr("IDS_TEXT_ITWASDECIDEDTO"), getDesc().c_str());
 	else
-		sMsg.Format(LoadResStr("IDS_TEXT_ITWASDECIDEDNOTTO"), getDesc().getData());
-	Log(sMsg.getData());
+		sMsg = FormatString(LoadResStr("IDS_TEXT_ITWASDECIDEDNOTTO"), getDesc().c_str());
+	Log(sMsg.c_str());
 	// Approved?
 	if (!isApprove()) return;
 	// Do it
@@ -1858,7 +1862,7 @@ void C4ControlVoteEnd::Execute() const
 		{
 			// otherwise, we have been kicked by the host.
 			// Do a regular disconnect and display reason in game over dialog, so the client knows what has happened!
-			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, FormatString(LoadResStr("IDS_ERR_YOUHAVEBEENREMOVEDBYVOTIN"), sMsg.getData()).c_str());
+			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, FormatString(LoadResStr("IDS_ERR_YOUHAVEBEENREMOVEDBYVOTIN"), sMsg.c_str()).c_str());
 			::Network.Clear();
 			// Game over immediately, so poor player won't continue game alone
 			Game.DoGameOver();
@@ -1932,7 +1936,7 @@ void C4ControlReInitScenario::Execute() const
 
 void C4ControlEditGraph::CompileFunc(StdCompiler *comp)
 {
-	comp->Value(mkNamingAdapt(path, "Path", StdCopyStrBuf()));
+	comp->Value(mkNamingAdapt(path, "Path", ""));
 	comp->Value(mkNamingAdapt(mkIntAdaptT<uint8_t>(action), "Action", CEG_None));
 	comp->Value(mkNamingAdapt(index, "Index", -1));
 	comp->Value(mkNamingAdapt(x, "x", 0));

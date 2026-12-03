@@ -50,7 +50,7 @@ C4TableGraph::~C4TableGraph()
 void C4TableGraph::Reset(TimeType iToTime)
 {
 	// flush buffer
-	if (!!szDumpFile) DumpToFile(szDumpFile, fWrapped);
+	if (!szDumpFile.empty()) DumpToFile(szDumpFile.c_str(), fWrapped);
 	// reset stuff
 	iInitialStartTime = iTime = iToTime;
 	fWrapped = false;
@@ -146,34 +146,34 @@ void C4TableGraph::RecordValue(ValueType iValue)
 	if (++iBackLogPos >= iBackLogLength)
 	{
 		// create dump before overwriting last buffer
-		if (!!szDumpFile) DumpToFile(szDumpFile, fWrapped);
+		if (!szDumpFile.empty()) DumpToFile(szDumpFile.c_str(), fWrapped);
 		// restart buffer
 		fWrapped = true;
 		iBackLogPos = 0;
 	}
 }
 
-bool C4TableGraph::DumpToFile(const StdStrBuf &rszFilename, bool fAppend) const
+bool C4TableGraph::DumpToFile(const char *szFilename, bool fAppend) const
 {
-	assert(!!rszFilename);
+	assert(szFilename && *szFilename);
 	// nothing to write?
 	if (!fWrapped && !iBackLogPos) return false;
 	// try append if desired; create if unsuccessful
 	CStdFile out;
-	if (fAppend) if (!out.Append(rszFilename.getData())) fAppend = false;
+	if (fAppend) if (!out.Append(szFilename)) fAppend = false;
 	if (!fAppend)
 	{
-		if (!out.Create(rszFilename.getData())) return false;
+		if (!out.Create(szFilename)) return false;
 		// print header
 		out.WriteString("t\tv\n\r");
 	}
 	// write out current timeframe
 	int iEndTime = GetEndTime();
-	StdStrBuf buf;
+	std::string buf;
 	for (int iWriteTime = GetStartTime(); iWriteTime < iEndTime; ++iWriteTime)
 	{
-		buf.Format("%d\t%d\n\r", (int) iWriteTime, (int) GetValue(iWriteTime));
-		out.WriteString(buf.getData());
+		buf = FormatString("%d\t%d\n\r", (int) iWriteTime, (int) GetValue(iWriteTime));
+		out.WriteString(buf.c_str());
 	}
 	return true;
 }
@@ -372,18 +372,18 @@ void C4Network2Stats::ExecuteControlFrame()
 	++ControlCounter;
 }
 
-C4Graph *C4Network2Stats::GetGraphByName(const StdStrBuf &rszName, bool &rfIsTemp)
+C4Graph *C4Network2Stats::GetGraphByName(std::string_view szName, bool &rfIsTemp)
 {
 	// compare against default graph names
 	rfIsTemp = false;
-	if (SEqualNoCase(rszName.getData(), "oc")) return &statObjCount;
-	if (SEqualNoCase(rszName.getData(), "fps")) return &statFPS;
-	if (SEqualNoCase(rszName.getData(), "netio")) return &graphNetIO;
-	if (SEqualNoCase(rszName.getData(), "pings")) return &statPings;
-	if (SEqualNoCase(rszName.getData(), "control")) return &statControls;
-	if (SEqualNoCase(rszName.getData(), "apm")) return &statActions;
+	if (EqualsNoCase(szName, "oc")) return &statObjCount;
+	if (EqualsNoCase(szName, "fps")) return &statFPS;
+	if (EqualsNoCase(szName, "netio")) return &graphNetIO;
+	if (EqualsNoCase(szName, "pings")) return &statPings;
+	if (EqualsNoCase(szName, "control")) return &statControls;
+	if (EqualsNoCase(szName, "apm")) return &statActions;
 	// no match
 	return nullptr;
 }
 
-// MassGraph.SetDumpFile(StdStrBuf("C:\\test.txt"));
+// MassGraph.SetDumpFile("C:\\test.txt");

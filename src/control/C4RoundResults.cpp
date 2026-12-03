@@ -39,7 +39,7 @@ void C4RoundResultsPlayer::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(iLeagueScoreGain,  "GameScore",    -1));     // name used in league reply!
 	pComp->Value(mkNamingAdapt(iLeagueRankNew,  "Rank",    0));             // name used in league reply!
 	pComp->Value(mkNamingAdapt(iLeagueRankSymbolNew,  "RankSymbol",    0)); // name used in league reply!
-	pComp->Value(mkNamingAdapt(sLeagueProgressData,  "LeagueProgressData",    StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(sLeagueProgressData,  "LeagueProgressData",    ""));
 	StdEnumEntry<LeagueStatus> LeagueStatusEntries[] =
 	{
 		{ "",     RRPLS_Unknown },
@@ -75,7 +75,8 @@ void C4RoundResultsPlayer::EvaluatePlayer(C4Player *pPlr)
 	C4PlayerInfo *pInfo = pPlr->GetInfo();
 	if (pInfo)
 		{
-		sLeagueProgressData.Copy(pInfo->GetLeagueProgressData());
+		const char *szProgressData = pInfo->GetLeagueProgressData();
+		sLeagueProgressData = szProgressData ? szProgressData : "";
 		}
 }
 
@@ -93,8 +94,8 @@ void C4RoundResultsPlayer::EvaluateLeague(C4RoundResultsPlayer *pLeaguePlayerInf
 
 void C4RoundResultsPlayer::AddCustomEvaluationString(const char *szCustomString)
 {
-	if (sCustomEvaluationStrings.getLength()) sCustomEvaluationStrings.Append("   ");
-	sCustomEvaluationStrings.Append(szCustomString);
+	if (!sCustomEvaluationStrings.empty()) sCustomEvaluationStrings += "   ";
+	sCustomEvaluationStrings += szCustomString;
 }
 
 bool C4RoundResultsPlayer::operator ==(const C4RoundResultsPlayer &cmp)
@@ -243,12 +244,12 @@ void C4RoundResults::Clear()
 	Players.Clear();
 	Goals.Clear();
 	iPlayingTime = 0;
-	sCustomEvaluationStrings.Clear();
+	sCustomEvaluationStrings.clear();
 	iLeaguePerformance = 0;
-	sNetResult.Clear();
+	sNetResult.clear();
 	eNetResult = NR_None;
 	fHideSettlementScore=false;
-	Statistics.Clear();
+	Statistics.clear();
 }
 
 void C4RoundResults::Init()
@@ -265,10 +266,10 @@ void C4RoundResults::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(Goals, "Goals", C4IDList()));
 	pComp->Value(mkNamingAdapt(iPlayingTime, "PlayingTime", 0u));
 	pComp->Value(mkNamingAdapt(fHideSettlementScore, "HideSettlementScore", Game.C4S.Game.IsMelee()));
-	pComp->Value(mkNamingAdapt(sCustomEvaluationStrings, "CustomEvaluationStrings", StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(sCustomEvaluationStrings, "CustomEvaluationStrings", ""));
 	pComp->Value(mkNamingAdapt(iLeaguePerformance, "LeaguePerformance", 0));
 	pComp->Value(mkNamingAdapt(Players, "PlayerInfos", C4RoundResultsPlayers()));
-	pComp->Value(mkNamingAdapt(sNetResult, "NetResult", StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(sNetResult, "NetResult", ""));
 	StdEnumEntry<NetResult> NetResultEntries[] =
 	{
 		{ "",            NR_None       },
@@ -329,7 +330,7 @@ void C4RoundResults::EvaluateNetwork(C4RoundResults::NetResult eNetResult, const
 	if (!HasNetResult())
 	{
 		this->eNetResult = eNetResult;
-		if (szResultMsg) sNetResult.Copy(szResultMsg); else sNetResult.Clear();
+		if (szResultMsg) sNetResult = szResultMsg; else sNetResult.clear();
 	}
 }
 
@@ -360,8 +361,8 @@ void C4RoundResults::AddCustomEvaluationString(const char *szCustomString, int32
 	// idPlayer==0 for global strings
 	if (!idPlayer)
 	{
-		if (sCustomEvaluationStrings.getLength()) sCustomEvaluationStrings.AppendChar('|');
-		sCustomEvaluationStrings.Append(szCustomString);
+		if (!sCustomEvaluationStrings.empty()) sCustomEvaluationStrings += '|';
+		sCustomEvaluationStrings += szCustomString;
 	}
 	else
 	{
@@ -442,7 +443,7 @@ bool C4RoundResults::Save(C4Group &hGroup, const char *szFilename)
 void C4PacketLeagueRoundResults::CompileFunc(StdCompiler *pComp)
 {
 	pComp->Value(mkNamingAdapt(fSuccess, "Success", false));
-	pComp->Value(mkNamingAdapt(sResultsString, "ResultString", StdCopyStrBuf()));
+	pComp->Value(mkNamingAdapt(sResultsString, "ResultString", ""));
 	pComp->Value(Players);
 }
 

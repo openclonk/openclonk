@@ -111,7 +111,6 @@ bool C4Record::Start(bool fInitial)
 		return false;
 
 	// various infos
-	StdStrBuf sDemoFolder(C4CFN_Records);
 	std::string sScenName(GetFilenameOnly(Game.Parameters.Scenario.getFile()));
 
 	// remove trailing numbers from scenario name (e.g. from savegames) - could we perhaps use C4S.Head.Origin instead...?
@@ -127,33 +126,33 @@ bool C4Record::Start(bool fInitial)
 			Index++;
 
 	// compose record filename
-	sFilename.Format("%s" DirSep "%03i-%s.ocs", Config.AtUserDataPath(sDemoFolder.getData()), Index, sScenName.c_str());
+	sFilename = FormatString("%s" DirSep "%03i-%s.ocs", Config.AtUserDataPath(C4CFN_Records), Index, sScenName.c_str());
 
 	// log
-	StdStrBuf sLog; sLog.Format(LoadResStr("IDS_PRC_RECORDINGTO"),sFilename.getData());
-	if (Game.FrameCounter) sLog.AppendFormat(" (Frame %d)", Game.FrameCounter);
-	Log(sLog.getData());
+	std::string sLog = FormatString(LoadResStr("IDS_PRC_RECORDINGTO"), sFilename.c_str());
+	if (Game.FrameCounter) sLog += FormatString(" (Frame %d)", Game.FrameCounter);
+	Log(sLog.c_str());
 
 	// save game - this also saves player info list
 	C4GameSaveRecord saveRec(fInitial, Index, Game.Parameters.isLeague());
-	if (!saveRec.Save(sFilename.getData())) return false;
+	if (!saveRec.Save(sFilename.c_str())) return false;
 	saveRec.Close();
 
 	// unpack group, if neccessary
-	if ( !DirectoryExists(sFilename.getData()) &&
-	     !C4Group_UnpackDirectory(sFilename.getData()) )
+	if ( !DirectoryExists(sFilename.c_str()) &&
+	     !C4Group_UnpackDirectory(sFilename.c_str()) )
 		return false;
 
 	// open control record file
-	StdStrBuf szCtrlRecFilename = FormatString("%s" DirSep C4CFN_CtrlRec, sFilename.getData());
-	if (!CtrlRec.Create(szCtrlRecFilename.getData())) return false;
+	std::string szCtrlRecFilename = FormatString("%s" DirSep C4CFN_CtrlRec, sFilename.c_str());
+	if (!CtrlRec.Create(szCtrlRecFilename.c_str())) return false;
 
 	// open log file in record
-	StdStrBuf szLogRecFilename = FormatString("%s" DirSep C4CFN_LogRec, sFilename.getData());
-	if (!LogRec.Create(szLogRecFilename.getData())) return false;
+	std::string szLogRecFilename = FormatString("%s" DirSep C4CFN_LogRec, sFilename.c_str());
+	if (!LogRec.Create(szLogRecFilename.c_str())) return false;
 
 	// open record group
-	if (!RecordGrp.Open(sFilename.getData()))
+	if (!RecordGrp.Open(sFilename.c_str()))
 		return false;
 
 	// record go
@@ -163,11 +162,11 @@ bool C4Record::Start(bool fInitial)
 	return true;
 }
 
-bool C4Record::Stop(StdStrBuf *pRecordName, BYTE *pRecordSHA1)
+bool C4Record::Stop(std::string *pRecordName, BYTE *pRecordSHA1)
 {
 	// safety
 	if (!fRecording) return false;
-	if (!DirectoryExists(sFilename.getData())) return false;
+	if (!DirectoryExists(sFilename.c_str())) return false;
 
 	// streaming finished
 	StopStreaming();
@@ -191,13 +190,13 @@ bool C4Record::Stop(StdStrBuf *pRecordName, BYTE *pRecordSHA1)
 
 	// pack group
 	if (!Config.General.DebugRec)
-		if (!C4Group_PackDirectory(sFilename.getData())) return false;
+		if (!C4Group_PackDirectory(sFilename.c_str())) return false;
 
 	// return record data
 	if (pRecordName)
-		pRecordName->Copy(sFilename);
+		*pRecordName = sFilename;
 	if (pRecordSHA1)
-		if (!GetFileSHA1(sFilename.getData(), pRecordSHA1))
+		if (!GetFileSHA1(sFilename.c_str(), pRecordSHA1))
 			return false;
 
 	// ok
@@ -269,25 +268,27 @@ bool C4Record::AddFile(const char *szLocalFilename, const char *szAddAs, bool fD
 	{
 
 		// Special stripping for streaming
-		StdCopyStrBuf szFile(szLocalFilename);
+		std::string szFile(szLocalFilename);
 		if (SEqualNoCase(GetExtension(szAddAs), "ocp"))
 		{
 			// Create a copy
-			MakeTempFilename(&szFile);
-			if (!CopyItem(szLocalFilename, szFile.getData()))
+			StdStrBuf szTempFile(szFile);
+			MakeTempFilename(&szTempFile);
+			szFile = szTempFile;
+			if (!CopyItem(szLocalFilename, szFile.c_str()))
 				return false;
 			// Strip it
-			if (!C4Player::Strip(szFile.getData(), true))
+			if (!C4Player::Strip(szFile.c_str(), true))
 				return false;
 		}
 
 		// Add to stream
-		if (!StreamFile(szFile.getData(), szAddAs))
+		if (!StreamFile(szFile.c_str(), szAddAs))
 			return false;
 
 		// Remove temporary file
 		if (szFile != szLocalFilename)
-			EraseItem(szFile.getData());
+			EraseItem(szFile.c_str());
 	}
 
 	// Add to record group
@@ -311,7 +312,7 @@ bool C4Record::StartStreaming(bool fInitial)
 	if (fStreaming) return false;
 
 	// Get temporary file name
-	StdCopyStrBuf sTempFilename(sFilename);
+	StdStrBuf sTempFilename(sFilename);
 	MakeTempFilename(&sTempFilename);
 
 	// Save start state (without copy of scenario!)
@@ -321,7 +322,7 @@ bool C4Record::StartStreaming(bool fInitial)
 
 	// Add file into stream, delete file
 	fStreaming = true;
-	if (!StreamFile(sTempFilename.getData(), sFilename.getData()))
+	if (!StreamFile(sTempFilename.getData(), sFilename.c_str()))
 	{
 		fStreaming = false;
 		return false;
@@ -360,7 +361,7 @@ bool C4Record::StreamFile(const char *szLocalFilename, const char *szAddAs)
 
 	// Prepend name
 	StdBuf Packed = DecompileToBuf<StdCompilerBinWrite>(
-	                  mkInsertAdapt(StdStrBuf(szAddAs), FileData, false));
+	                  mkInsertAdapt(std::string(szAddAs), FileData, false));
 
 	// Add to stream
 	C4RecordChunkHead Head = { 0, RCT_File };
@@ -465,7 +466,7 @@ bool C4Playback::Open(C4Group &rGrp)
 	if (!Game.RecordDumpFile.empty())
 	{
 		if (SEqualNoCase(GetExtension(Game.RecordDumpFile.c_str()), "txt"))
-			ReWriteText().SaveToFile(Game.RecordDumpFile.c_str());
+			SaveStringToFile(Game.RecordDumpFile.c_str(), ReWriteText());
 		else
 			ReWriteBinary().SaveToFile(Game.RecordDumpFile.c_str());
 	}
@@ -639,15 +640,15 @@ bool C4Playback::NextSequentialChunk()
 	return false;
 }
 
-StdStrBuf C4Playback::ReWriteText()
+std::string C4Playback::ReWriteText()
 {
 	// Would work, too, but is currently too slow due to bad buffering inside StdCompilerINIWrite:
 	// return DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(mkSTLContainerAdapt(chunks), "Rec"));
-	StdStrBuf Output;
+	std::string Output;
 	for (chunks_t::const_iterator i = chunks.begin(); i != chunks.end(); i++)
 	{
-		Output.Append(static_cast<const StdStrBuf&>(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(mkDecompileAdapt(*i), "Rec"))));
-		Output.Append("\n\n");
+		Output += std::string_view(DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(mkDecompileAdapt(*i), "Rec")));
+		Output += "\n\n";
 	}
 	return Output;
 }
@@ -971,16 +972,16 @@ case RCT_Undefined: default: return "Undefined";
 	};
 }
 
-StdStrBuf GetDbgRecPktData(C4RecordChunkType eType, const StdBuf & RawData)
+std::string GetDbgRecPktData(C4RecordChunkType eType, const StdBuf & RawData)
 {
-	StdStrBuf r;
+	std::string r;
 	switch (eType)
 	{
-	case RCT_AulFunc: r.Ref(reinterpret_cast<const char*>(RawData.getData()), RawData.getSize()-1);
+	case RCT_AulFunc: r.assign(reinterpret_cast<const char*>(RawData.getData()), RawData.getSize()-1);
 		break;
 	default:
 		for (unsigned int i=0; i<RawData.getSize(); ++i)
-			r.AppendFormat("%02x ", (uint32_t) *getBufPtr<uint8_t>(RawData, i));
+			r += FormatString("%02x ", (uint32_t) *getBufPtr<uint8_t>(RawData, i));
 		break;
 	}
 	return r;
@@ -1080,15 +1081,14 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 	// check packet data
 	if (memcmp(PktInReplay.getData(), pData, iSize))
 	{
-		StdStrBuf sErr;
-		sErr.Format("DbgRecPkt Type %s, size %d", GetRecordChunkTypeName(eType), iSize);
-		sErr.Append(" Replay: ");
+		std::string sErr = FormatString("DbgRecPkt Type %s, size %d", GetRecordChunkTypeName(eType), iSize);
+		sErr += " Replay: ";
 		StdBuf replay(PktInReplay.getData(), PktInReplay.getSize());
-		sErr.Append(GetDbgRecPktData(eType, replay));
-		sErr.Append(" Here: ");
+		sErr += GetDbgRecPktData(eType, replay);
+		sErr += " Here: ";
 		StdBuf here(pData, iSize);
-		sErr.Append(GetDbgRecPktData(eType, here));
-		DebugRecError(sErr.getData());
+		sErr += GetDbgRecPktData(eType, here);
+		DebugRecError(sErr.c_str());
 	}
 	// packet is fine, jump over it
 	if (fHasPacketFromHead)
@@ -1101,14 +1101,14 @@ void C4Playback::DebugRecError(const char *szError)
 	BREAKPOINT_HERE;
 }
 
-bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
+std::optional<std::string> C4Playback::StreamToRecord(const char *szStream)
 {
 
 	// Load data
 	StdBuf CompressedData;
 	Log("Reading stream...");
 	if (!CompressedData.LoadFromFile(szStream))
-		return false;
+		return std::nullopt;
 
 	// Decompress
 	unsigned long iStreamSize = CompressedData.getSize() * 5;
@@ -1126,7 +1126,7 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 
 		// Decompress
 		if (inflateInit(&strm) != Z_OK)
-			return false;
+			return std::nullopt;
 		int ret = inflate(&strm, Z_FINISH);
 		if (ret == Z_OK)
 		{
@@ -1134,7 +1134,7 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 			break;
 		}
 		if (ret != Z_BUF_ERROR)
-			return false;
+			return std::nullopt;
 
 		// All input consumed?
 		iStreamSize = strm.total_out;
@@ -1158,7 +1158,7 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 	// Get first chunk, which must contain the initial
 	chunks_t::iterator chunkIter = Playback.chunks.begin();
 	if (chunkIter == Playback.chunks.end() || chunkIter->Type != RCT_File)
-		return false;
+		return std::nullopt;
 
 	// Get initial chunk, go over file name
 	StdBuf InitialData = *chunkIter->pFileData;
@@ -1168,31 +1168,30 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 	MakeTempFilename(&szInitial);
 	if (!InitialData.SaveToFile(szInitial.getData()) ||
 	    !C4Group_UnpackDirectory(szInitial.getData()))
-		return false;
+		return std::nullopt;
 
 	// Load Scenario.txt from Initial
 	C4Group Grp; C4Scenario Initial;
 	if (!Grp.Open(szInitial.getData()) ||
 	    !Initial.Load(Grp) ||
 	    !Grp.Close())
-		return false;
+		return std::nullopt;
 
 	// Copy original scenario
 	const char *szOrigin = Initial.Head.Origin.c_str();
-	StdStrBuf szRecord;
-	szRecord.Copy(szStream);
-	size_t iExtensionPos = GetExtension(szRecord.getData()) - szRecord.getData();
+	std::string szRecord(szStream);
+	size_t iExtensionPos = GetExtension(szStream) - szStream;
 	if (iExtensionPos > 0)
-		szRecord.SetLength(iExtensionPos - 1);
-	szRecord.Append(".ocs");
-	LogF("Original scenario is %s, creating %s.", szOrigin, szRecord.getData());
-	if (!C4Group_CopyItem(szOrigin, szRecord.getData(), false, false))
-		return false;
+		szRecord.resize(iExtensionPos - 1);
+	szRecord += ".ocs";
+	LogF("Original scenario is %s, creating %s.", szOrigin, szRecord.c_str());
+	if (!C4Group_CopyItem(szOrigin, szRecord.c_str(), false, false))
+		return std::nullopt;
 
 	// Merge initial
-	if (!Grp.Open(szRecord.getData()) ||
+	if (!Grp.Open(szRecord.c_str()) ||
 	    !Grp.Merge(szInitial.getData()))
-		return false;
+		return std::nullopt;
 
 	// Process other files in stream
 	chunkIter->Delete();
@@ -1200,13 +1199,13 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 	while (chunkIter != Playback.chunks.end())
 		if (chunkIter->Type == RCT_File)
 		{
-			LogF("Inserting %s...", chunkIter->Filename.getData());
-			StdStrBuf Temp; Temp.Copy(chunkIter->Filename);
+			LogF("Inserting %s...", chunkIter->Filename.c_str());
+			StdStrBuf Temp(chunkIter->Filename);
 			MakeTempFilename(&Temp);
 			if (!chunkIter->pFileData->SaveToFile(Temp.getData()))
-				return false;
-			if (!Grp.Move(Temp.getData(), chunkIter->Filename.getData()))
-				return false;
+				return std::nullopt;
+			if (!Grp.Move(Temp.getData(), chunkIter->Filename.c_str()))
+				return std::nullopt;
 			chunkIter = Playback.chunks.erase(chunkIter);
 		}
 		else
@@ -1215,11 +1214,10 @@ bool C4Playback::StreamToRecord(const char *szStream, StdStrBuf *pRecordFile)
 	// Write record data
 	StdBuf RecordData = Playback.ReWriteBinary();
 	if (!Grp.Add(C4CFN_CtrlRec, RecordData, false, true))
-		return false;
+		return std::nullopt;
 
 	// Done
 	Log("Writing record file...");
 	Grp.Close();
-	pRecordFile->Copy(szRecord);
-	return true;
+	return szRecord;
 }

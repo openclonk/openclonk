@@ -143,12 +143,12 @@ int32_t C4Network2Reference::getSortOrder() const // Don't go over 100, because 
 	return iOrder;
 }
 
-StdStrBuf C4Network2Reference::getGameGoalString() const
+std::string C4Network2Reference::getGameGoalString() const
 {
-	if (GameMode.getLength() > 0)
+	if (!GameMode.empty())
 	{
 		// Prefer to derive string from game mode
-		return FormatString("%s: %s", LoadResStr("IDS_MENU_CPGOALS"), GameMode.getData());
+		return FormatString("%s: %s", LoadResStr("IDS_MENU_CPGOALS"), GameMode.c_str());
 	}
 	else
 	{
@@ -207,8 +207,8 @@ size_t C4Network2RefServer::UnpackPacket(const StdBuf &rInBuf, const C4NetIO::ad
 void C4Network2RefServer::RespondNotImplemented(const C4NetIO::addr_t &addr, const char *szMessage)
 {
 	// Send the message
-	StdStrBuf Data = FormatString("HTTP/1.0 501 %s\r\n\r\n", szMessage);
-	Send(C4NetIOPacket(Data.getData(), Data.getLength(), false, addr));
+	std::string Data = FormatString("HTTP/1.0 501 %s\r\n\r\n", szMessage);
+	Send(C4NetIOPacket(Data.c_str(), Data.size(), false, addr));
 	// Close the connection
 	Close(addr);
 }
@@ -217,18 +217,18 @@ void C4Network2RefServer::RespondReference(const C4NetIO::addr_t &addr)
 {
 	CStdLock RefLock(&RefCSec);
 	// Pack
-	StdStrBuf PacketData = DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pReference, "Reference"));
+	std::string PacketData(DecompileToBuf<StdCompilerINIWrite>(mkNamingPtrAdapt(pReference, "Reference")));
 	// Create header
-	StdStrBuf Header = FormatString(
+	std::string Header = FormatString(
 	                     "HTTP/1.1 200 Found\r\n"
 	                     "Content-Length: %lu\r\n"
 	                     "Content-Type: text/plain; charset=UTF-8\r\n"
 	                     "Server: " C4ENGINENAME "/" C4VERSION "\r\n"
 	                     "\r\n",
-	                     static_cast<unsigned long>(PacketData.getLength()));
+	                     static_cast<unsigned long>(PacketData.size()));
 	// Send back
-	Send(C4NetIOPacket(Header, Header.getLength(), false, addr));
-	Send(C4NetIOPacket(PacketData, PacketData.getLength(), false, addr));
+	Send(C4NetIOPacket(Header.c_str(), Header.size(), false, addr));
+	Send(C4NetIOPacket(PacketData.c_str(), PacketData.size(), false, addr));
 	// Close the connection
 	Close(addr);
 }
@@ -241,44 +241,46 @@ bool C4Network2UpdateClient::QueryUpdateURL()
 	return Query(nullptr, false);
 }
 
-bool C4Network2UpdateClient::GetUpdateURL(StdStrBuf *pUpdateURL)
+std::optional<std::string> C4Network2UpdateClient::GetUpdateURL()
 {
 	// Sanity check
-	if (isBusy() || !isSuccess()) return false;
+	if (isBusy() || !isSuccess()) return std::nullopt;
 	// Parse response
+	std::string UpdateURL;
 	try
 	{
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(
-		                                     mkNamingAdapt(mkParAdapt(*pUpdateURL, StdCompiler::RCT_All), "UpdateURL", ""),
-		                                     C4ENGINENAME), ResultString);
+		                                     mkNamingAdapt(mkParAdapt(UpdateURL, StdCompiler::RCT_All), "UpdateURL", ""),
+		                                     C4ENGINENAME), StdStrBuf(ResultString));
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
 		SetError(pExc->Msg.getData());
-		return false;
+		return std::nullopt;
 	}
 	// done; version OK!
-	return true;
+	return UpdateURL;
 }
 
-bool C4Network2UpdateClient::GetVersion(StdStrBuf *pVersion)
+std::optional<std::string> C4Network2UpdateClient::GetVersion()
 {
 	// Sanity check
-	if (isBusy() || !isSuccess()) return false;
+	if (isBusy() || !isSuccess()) return std::nullopt;
 	// Parse response
+	std::string Version;
 	try
 	{
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(
-		                                     mkNamingAdapt(mkParAdapt(*pVersion, StdCompiler::RCT_All), "Version", ""),
-		                                     C4ENGINENAME), ResultString);
+		                                     mkNamingAdapt(mkParAdapt(Version, StdCompiler::RCT_All), "Version", ""),
+		                                     C4ENGINENAME), StdStrBuf(ResultString));
 	}
 	catch (StdCompiler::Exception *pExc)
 	{
 		SetError(pExc->Msg.getData());
-		return false;
+		return std::nullopt;
 	}
 	// done; version OK!
-	return true;
+	return Version;
 }
 
 // *** C4Network2RefClient
@@ -298,7 +300,8 @@ bool C4Network2RefClient::GetReferences(C4Network2Reference **&rpReferences, int
 	{
 		// Create compiler
 		StdCompilerINIRead Comp;
-		Comp.setInput(ResultString);
+		StdStrBuf Input(ResultString);
+		Comp.setInput(Input);
 		Comp.Begin();
 		// Read reference count
 		Comp.Value(mkNamingCountAdapt(rRefCount, "Reference"));

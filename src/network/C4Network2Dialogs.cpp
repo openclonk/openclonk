@@ -61,15 +61,15 @@ void C4Network2ClientDlg::UpdateText()
 		// get client (may be nullptr for local info)
 		C4Network2Client *pNetClient = pClient->getNetClient();
 		// show some info
-		StdCopyStrBuf strInfo;
-		if (!pClient->isActivated()) { strInfo.Append(LoadResStr("IDS_MSG_INACTIVE")); strInfo.Append(" "); }
-		if (pClient->isLocal()) { strInfo.Append(LoadResStr("IDS_MSG_LOCAL")); strInfo.Append(" "); }
-		strInfo.AppendFormat("%s %s (ID #%d)%s",
+		std::string strInfo;
+		if (!pClient->isActivated()) { strInfo += LoadResStr("IDS_MSG_INACTIVE"); strInfo += " "; }
+		if (pClient->isLocal()) { strInfo += LoadResStr("IDS_MSG_LOCAL"); strInfo += " "; }
+		strInfo += FormatString("%s %s (ID #%d)%s",
 			LoadResStr(pClient->isHost() ? "IDS_MSG_HOST" : "IDS_MSG_CLIENT"),
 			pClient->getName(),
 			iClientID,
 			::Network.isHost() && pNetClient && !pNetClient->isReady() ? " (!ack)" : "");
-		AddLine(strInfo.getData());
+		AddLine(strInfo.c_str());
 		// show addresses
 		int iCnt;
 		if ((iCnt=pNetClient->getAddrCnt()))
@@ -80,7 +80,7 @@ void C4Network2ClientDlg::UpdateText()
 				C4Network2Address addr = pNetClient->getAddr(i);
 				AddLineFmt("  %d: %s",
 				           i,                        // adress index
-				           addr.toString().getData());
+				           addr.toString().c_str());
 			}
 		}
 		else
@@ -94,12 +94,12 @@ void C4Network2ClientDlg::UpdateText()
 				AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNECTIONS"),
 				           pNetClient->getMsgConn() == pNetClient->getDataConn() ? "Msg/Data" : "Msg",
 				           ::Network.NetIO.getNetIOName(pNetClient->getMsgConn()->getNetClass()),
-						   pNetClient->getMsgConn()->getPeerAddr().ToString().getData(),
+						   pNetClient->getMsgConn()->getPeerAddr().ToString().c_str(),
 				           pNetClient->getMsgConn()->getPingTime());
 				if (pNetClient->getMsgConn() != pNetClient->getDataConn())
 					AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNDATA"),
 					           ::Network.NetIO.getNetIOName(pNetClient->getDataConn()->getNetClass()),
-					           pNetClient->getDataConn()->getPeerAddr().ToString().getData(),
+					           pNetClient->getDataConn()->getPeerAddr().ToString().c_str(),
 					           pNetClient->getDataConn()->getPingTime());
 			}
 			else
@@ -129,19 +129,19 @@ C4Network2ClientListBox::ClientListItem::ClientListItem(class C4Network2ClientLi
 	// create subcomponents
 	bool fIsHost = pClient && pClient->isHost();
 	pStatusIcon = new C4GUI::Icon(ca.GetFromLeft(iIconSize), fIsHost ? C4GUI::Ico_Host : C4GUI::Ico_Client);
-	StdStrBuf sNameLabel;
+	std::string sNameLabel;
 	if (pClient)
 	{
 		if (pForDlg->IsStartup())
-			sNameLabel.Ref(pClient->getName());
+			sNameLabel = pClient->getName();
 		else
-			sNameLabel.Format("%s:%s", pClient->getName(), pClient->getNick());
+			sNameLabel = FormatString("%s:%s", pClient->getName(), pClient->getNick());
 	}
 	else
 	{
-		sNameLabel.Ref("???");
+		sNameLabel = "???";
 	}
-	pName = new C4GUI::Label(sNameLabel.getData(), iIconSize + IconLabelSpacing,iVerticalIndent, ALeft);
+	pName = new C4GUI::Label(sNameLabel.c_str(), iIconSize + IconLabelSpacing,iVerticalIndent, ALeft);
 	int iPingRightPos = GetBounds().Wdt - IconLabelSpacing;
 	if (::Network.isHost()) iPingRightPos -= 48;
 	if (::Network.isHost() && pClient && !pClient->isHost())
@@ -198,8 +198,8 @@ void C4Network2ClientListBox::ClientListItem::Update()
 		}
 	}
 	// update players in tooltip
-	StdStrBuf sCltPlrs(Game.PlayerInfos.GetActivePlayerNames(false, iClientID));
-	pName->SetToolTip(sCltPlrs.getData());
+	std::string sCltPlrs(Game.PlayerInfos.GetActivePlayerNames(false, iClientID));
+	pName->SetToolTip(sCltPlrs.c_str());
 	// update icon: Network status
 	C4GUI::Icons icoStatus = C4GUI::Ico_UnknownClient;
 	C4Network2Client *pClt = pClient->getNetClient();
@@ -383,7 +383,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	pDesc->SetText(FormatString("%s: %s (%s l%d)",
 	                            szConnType,
 	                            ::Network.NetIO.getNetIOName(pConn->getNetClass()),
-	                            pConn->getPeerAddr().ToString().getData(),
+	                            pConn->getPeerAddr().ToString().c_str(),
 	                            pConn->getPacketLoss()).c_str());
 }
 
@@ -532,13 +532,12 @@ C4Network2ClientListDlg::~C4Network2ClientListDlg()
 void C4Network2ClientListDlg::Update()
 {
 	// Compose status text
-	StdStrBuf sStatusText;
-	sStatusText.Format("Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
+	std::string sStatusText = FormatString("Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
 	                   (int)::Control.ControlTick, (int)::Control.Network.GetBehind(::Control.ControlTick),
 	                   (int)::Control.ControlRate, (int)::Control.Network.getControlPreSend(),
 	                   (int)::Control.Network.getAvgControlSendTime());
 	// Update status label
-	pStatusLabel->SetText(sStatusText.getData());
+	pStatusLabel->SetText(sStatusText.c_str());
 }
 
 bool C4Network2ClientListDlg::Toggle()
@@ -793,7 +792,7 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 	int iSeriesCount = pDisplayGraph->GetSeriesCount();
 	if (!iSeriesCount) return;
 	assert(iSeriesCount>0);
-	StdStrBuf sbuf;
+	std::string sbuf;
 	pDisplayGraph->Update(); // update averages, etc.
 	// calc metrics
 	CStdFont &rFont = ::GraphicsResource.MiniFont;
@@ -821,8 +820,8 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 		iMinVal = ((iMinVal-(iMinVal<0))/ddv+(iMinVal<0))*ddv;
 	ValueType dv=iMaxVal-iMinVal; TimeType dt=iMaxTime-iMinTime;
 	// axis calculations
-	sbuf.Format("-%d", (int) std::max(Abs(iMaxVal), Abs(iMinVal)));
-	rFont.GetTextExtent(sbuf.getData(), XAxisMinStepWdt, YAxisMinStepHgt, false);
+	sbuf = FormatString("-%d", (int) std::max(Abs(iMaxVal), Abs(iMinVal)));
+	rFont.GetTextExtent(sbuf.c_str(), XAxisMinStepWdt, YAxisMinStepHgt, false);
 	YAxisWdt += XAxisMinStepWdt; XAxisHgt += YAxisMinStepHgt;
 	XAxisMinStepWdt += 2; YAxisMinStepHgt += 2;
 	int tw = rcBounds.Wdt - YAxisWdt;
@@ -869,16 +868,16 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 	{
 		iX = tx + tw * (iTime-iMinTime) / dt;
 		pDraw->DrawLineDw(cgo.Surface, iX, ty+th+1, iX, ty+th+AxisMarkerLen, C4RGB(0x91, 0x91, 0x91));
-		sbuf.Format("%d", (int) iTime);
-		pDraw->TextOut(sbuf.getData(), rFont, 1.0f, cgo.Surface, iX, ty+th+AxisMarkerLen, 0xff7f7f7f, ACenter, false);
+		sbuf = FormatString("%d", (int) iTime);
+		pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, iX, ty+th+AxisMarkerLen, 0xff7f7f7f, ACenter, false);
 	}
 	iVal = int( ((iMinVal-(iMinVal>0))/iYAxisSteps+(iMinVal>0))*iYAxisSteps );
 	for (; iVal <= iMaxVal; iVal += iYAxisSteps)
 	{
 		iY = ty+th - int((iVal-iMinVal) / dv * th);
 		pDraw->DrawLineDw(cgo.Surface, tx-AxisMarkerLen, iY, tx-1, iY, C4RGB(0x91, 0x91, 0x91));
-		sbuf.Format("%d", (int) iVal);
-		pDraw->TextOut(sbuf.getData(), rFont, 1.0f, cgo.Surface, tx-AxisMarkerLen, iY-rFont.GetLineHeight()/2, 0xff7f7f7f, ARight, false);
+		sbuf = FormatString("%d", (int) iVal);
+		pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, tx-AxisMarkerLen, iY-rFont.GetLineHeight()/2, 0xff7f7f7f, ARight, false);
 	}
 	// draw graph series(es)
 	int iSeries = 0;
@@ -922,24 +921,24 @@ C4ChartDialog::C4ChartDialog() : Dialog(DialogWidth, DialogHeight, LoadResStr("I
 	pChartTabular = new C4GUI::Tabular(caAll.GetAll(), C4GUI::Tabular::tbTop);
 	AddElement(pChartTabular);
 	// add some graphs as subcomponents
-	AddChart(StdStrBuf("oc"));
-	AddChart(StdStrBuf("FPS"));
-	AddChart(StdStrBuf("NetIO"));
+	AddChart("oc");
+	AddChart("FPS");
+	AddChart("NetIO");
 	if (::Network.isEnabled())
-		AddChart(StdStrBuf("Pings"));
-	AddChart(StdStrBuf("Control"));
-	AddChart(StdStrBuf("APM"));
+		AddChart("Pings");
+	AddChart("Control");
+	AddChart("APM");
 }
 
-void C4ChartDialog::AddChart(const StdStrBuf &rszName)
+void C4ChartDialog::AddChart(const char *szName)
 {
 	// get graph by name
 	if (!Game.pNetworkStatistics || !pChartTabular) return;
 	bool fOwnGraph = false;
-	C4Graph *pGraph = Game.pNetworkStatistics->GetGraphByName(rszName, fOwnGraph);
+	C4Graph *pGraph = Game.pNetworkStatistics->GetGraphByName(szName, fOwnGraph);
 	if (!pGraph) return;
 	// add sheet for name
-	C4GUI::Tabular::Sheet *pSheet = pChartTabular->AddSheet(rszName.getData());
+	C4GUI::Tabular::Sheet *pSheet = pChartTabular->AddSheet(szName);
 	if (!pSheet) { if (fOwnGraph) delete pGraph; return; }
 	// add chart to sheet
 	C4Chart *pNewChart = new C4Chart(pSheet->GetClientRect());

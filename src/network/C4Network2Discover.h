@@ -20,7 +20,7 @@
 
 const int C4NetMaxDiscover = 64;
 
-const StdStrBuf C4NetDiscoveryAddress = StdStrBuf("ff02::1");
+const char *const C4NetDiscoveryAddress = "ff02::1";
 
 class C4Network2IODiscover : public C4NetIOSimpleUDP, private C4NetIO::CBClass
 {

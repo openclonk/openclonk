@@ -32,7 +32,7 @@ C4GameRes::C4GameRes()
 }
 
 C4GameRes::C4GameRes(const C4GameRes &Res)
-		: eType(Res.getType()), File(Res.getFile()), pResCore(Res.getResCore()), pNetRes(Res.getNetRes())
+		: eType(Res.getType()), File(Res.File), pResCore(Res.getResCore()), pNetRes(Res.getNetRes())
 {
 	if (pResCore && !pNetRes)
 		pResCore = new C4Network2ResCore(*pResCore);
@@ -48,7 +48,7 @@ C4GameRes &C4GameRes::operator = (const C4GameRes &Res)
 {
 	Clear();
 	eType = Res.getType();
-	File = Res.getFile();
+	File = Res.File;
 	pResCore = Res.getResCore();
 	pNetRes = Res.getNetRes();
 	if (pResCore && !pNetRes)
@@ -59,7 +59,7 @@ C4GameRes &C4GameRes::operator = (const C4GameRes &Res)
 void C4GameRes::Clear()
 {
 	eType = NRT_Null;
-	File.Clear();
+	File.clear();
 	if (pResCore && !pNetRes)
 		delete pResCore;
 	pResCore = nullptr;
@@ -70,7 +70,7 @@ void C4GameRes::SetFile(C4Network2ResType enType, const char *sznFile)
 {
 	assert(!pNetRes && !pResCore);
 	eType = enType;
-	File = sznFile;
+	File = sznFile ? sznFile : "";
 }
 
 void C4GameRes::SetResCore(C4Network2ResCore *pnResCore)
@@ -112,7 +112,7 @@ bool C4GameRes::Publish(C4Network2ResList *pNetResList)
 	bool fAllowUnloadable = false;
 	if (eType == NRT_Definitions) fAllowUnloadable = true;
 	// Add to network resource list
-	C4Network2Res::Ref pNetRes = pNetResList->AddByFile(File.getData(), false, eType, -1, nullptr, fAllowUnloadable);
+	C4Network2Res::Ref pNetRes = pNetResList->AddByFile(File.c_str(), false, eType, -1, nullptr, fAllowUnloadable);
 	if (!pNetRes) return false;
 	// Set resource
 	SetNetRes(pNetRes);
@@ -216,7 +216,7 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 {
 	// Scan path for folder names
 	int32_t iBackslash;
-	StdStrBuf szFoldername;
+	std::string szFoldername;
 	C4Group hGroup;
 #ifdef _WIN32
 	// Allow both backward and forward slashes when searching because the path
@@ -231,11 +231,11 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 #endif
 	{
 		// Get folder name
-		szFoldername.Copy(szPath, iBackslash);
+		szFoldername.assign(szPath, iBackslash);
 		// Open folder
-		if (SEqualNoCase(GetExtension(szFoldername.getData()),"ocf"))
+		if (SEqualNoCase(GetExtension(szFoldername.c_str()),"ocf"))
 		{
-			if (Reloc.Open(hGroup, szFoldername.getData()))
+			if (Reloc.Open(hGroup, szFoldername.c_str()))
 			{
 				// Check for contained defs
 				// do not, however, add them to the group set:
@@ -244,14 +244,14 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 				if ((iContents = Game.GroupSet.CheckGroupContents(hGroup, C4GSCnt_Definitions)))
 				{
 					// Add folder to list
-					CreateByFile(NRT_Definitions, szFoldername.getData());
+					CreateByFile(NRT_Definitions, szFoldername.c_str());
 				}
 				// Close folder
 				hGroup.Close();
 			}
 			else
 			{
-				LogF("Internal WARNING: Could not inspect folder %s for definitions.", szFoldername.getData());
+				LogF("Internal WARNING: Could not inspect folder %s for definitions.", szFoldername.c_str());
 			}
 		}
 	}
@@ -265,10 +265,10 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 	if (szDefinitionFilenames && *szDefinitionFilenames)
 	{
 		// add them
-		StdStrBuf szSegment, sDefinitionFilenames(szDefinitionFilenames);
-		for (int32_t cseg=0; sDefinitionFilenames.GetSection(cseg,&szSegment,';'); ++cseg)
-			if (szSegment.getLength())
-				CreateByFile(NRT_Definitions, szSegment.getData());
+		std::string_view sDefinitionFilenames(szDefinitionFilenames);
+		for (int32_t cseg=0; std::optional<std::string_view> szSegment = GetSection(sDefinitionFilenames,cseg,';'); ++cseg)
+			if (!szSegment->empty())
+				CreateByFile(NRT_Definitions, std::string(*szSegment).c_str());
 	}
 
 	LoadFoldersWithLocalDefs(!pScenario->Head.Origin.empty() ? pScenario->Head.Origin.c_str() : hGroup.GetFullName().c_str());
@@ -280,8 +280,8 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 	while ((pMatParentGrp = Game.GroupSet.FindGroup(C4GSCnt_Material, pMatParentGrp)))
 		if (pMatParentGrp != &Game.ScenarioFile)
 		{
-			StdStrBuf MaterialPath = pMatParentGrp->GetFullName() + DirSep C4CFN_Material;
-			CreateByFile(NRT_Material, (pMatParentGrp->GetFullName() + DirSep C4CFN_Material).c_str());
+			std::string MaterialPath = pMatParentGrp->GetFullName() + DirSep C4CFN_Material;
+			CreateByFile(NRT_Material, MaterialPath.c_str());
 		}
 	// add global Material.ocg
 	CreateByFile(NRT_Material, C4CFN_Material);
@@ -331,8 +331,8 @@ bool C4GameResList::RetrieveFiles()
 	for (int32_t i = 0; i < iResCount; i++)
 	{
 		const C4Network2ResCore &Core = *pResList[i]->getResCore();
-		StdStrBuf ResNameBuf = FormatString("%s: %s", LoadResStr("IDS_DLG_DEFINITION"), GetFilename(Core.getFileName()));
-		if (!::Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.getData()))
+		std::string ResNameBuf = FormatString("%s: %s", LoadResStr("IDS_DLG_DEFINITION"), GetFilename(Core.getFileName()));
+		if (!::Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.c_str()))
 			return false;
 	}
 	return true;
@@ -384,8 +384,8 @@ C4GameParameters::~C4GameParameters() = default;
 
 void C4GameParameters::Clear()
 {
-	League.Clear();
-	LeagueAddress.Clear();
+	League.clear();
+	LeagueAddress.clear();
 	Rules.Clear();
 	Goals.Clear();
 	Scenario.Clear();
@@ -521,7 +521,7 @@ void C4GameParameters::CompileFunc(StdCompiler *pComp, C4Scenario *pScenario)
 	pComp->Value(mkNamingAdapt(AutoFrameSkip,     "AutoFrameSkip",    false));
 	pComp->Value(mkNamingAdapt(Rules,             "Rules",            !pScenario ? C4IDList() : pScenario->Game.Rules));
 	pComp->Value(mkNamingAdapt(Goals,             "Goals",            !pScenario ? C4IDList() : pScenario->Game.Goals));
-	pComp->Value(mkNamingAdapt(League,            "League",           StdStrBuf()));
+	pComp->Value(mkNamingAdapt(League,            "League",           ""));
 
 	// These values are either stored separately (see Load/Save) or
 	// don't make sense for savegames.
@@ -543,11 +543,11 @@ void C4GameParameters::CompileFunc(StdCompiler *pComp, C4Scenario *pScenario)
 
 }
 
-StdStrBuf C4GameParameters::GetGameGoalString() const
+std::string C4GameParameters::GetGameGoalString() const
 {
 	// getting game goals from the ID list
 	// unfortunately, names cannot be deduced before object definitions are loaded
-	StdStrBuf sResult;
+	std::string sResult;
 	C4ID idGoal;
 	for (int32_t i=0; i<Goals.GetNumberOfIDs(); ++i)
 		if ((idGoal = Goals.GetID(i))) if (idGoal != C4ID::None)
@@ -557,21 +557,21 @@ StdStrBuf C4GameParameters::GetGameGoalString() const
 					C4Def *pDef = C4Id2Def(idGoal);
 					if (pDef)
 					{
-						if (sResult.getLength()) sResult.Append(", ");
-						sResult.Append(pDef->GetName());
+						if (!sResult.empty()) sResult += ", ";
+						sResult += pDef->GetName();
 					}
 				}
 				else
 				{
-					if (sResult.getLength()) sResult.Append(", ");
-					sResult.Append(idGoal.ToString());
+					if (!sResult.empty()) sResult += ", ";
+					sResult += idGoal.ToString();
 				}
 			}
 	// Max length safety
-	if (sResult.getLength() > C4MaxTitle) sResult.SetLength(C4MaxTitle);
+	if (sResult.size() > C4MaxTitle) sResult.resize(C4MaxTitle);
 	// Compose desc string
-	if (sResult.getLength())
-		return FormatString("%s: %s", LoadResStr("IDS_MENU_CPGOALS"), sResult.getData());
+	if (!sResult.empty())
+		return FormatString("%s: %s", LoadResStr("IDS_MENU_CPGOALS"), sResult.c_str());
 	else
-		return StdCopyStrBuf(LoadResStr("IDS_CTL_NOGOAL"), true);
+		return LoadResStr("IDS_CTL_NOGOAL");
 }

@@ -127,19 +127,18 @@ void C4InteractiveThread::ProcessEvents() // by main thread
 			// Logging
 		case Ev_Log: case Ev_LogSilent: case Ev_LogFatal: case Ev_LogDebug:
 		{
-			// Reconstruct the StdStrBuf which allocated the data.
-			StdStrBuf pLog;
-			pLog.Take(reinterpret_cast<char *>(pEventData));
+			// Take the string allocated by the sender.
+			std::unique_ptr<std::string> pLog(static_cast<std::string *>(pEventData));
 			switch (eEventType)
 			{
 			case Ev_Log:
-				Log(pLog.getData()); break;
+				Log(pLog->c_str()); break;
 			case Ev_LogSilent:
-				LogSilent(pLog.getData()); break;
+				LogSilent(pLog->c_str()); break;
 			case Ev_LogFatal:
-				LogFatal(pLog.getData()); break;
+				LogFatal(pLog->c_str()); break;
 			case Ev_LogDebug:
-				DebugLog(pLog.getData()); break;
+				DebugLog(pLog->c_str()); break;
 			default: assert(eEventType == Ev_Log || eEventType == Ev_LogSilent || eEventType == Ev_LogFatal || eEventType == Ev_LogDebug); // obviously will not happen, but someone tell gcc
 			}
 
@@ -166,36 +165,36 @@ bool C4InteractiveThread::ThreadLog(const char *szMessage, ...)
 {
 	// format message
 	va_list lst; va_start(lst, szMessage);
-	StdStrBuf Msg = FormatStringV(szMessage, lst);
+	std::string *Msg = new std::string(FormatStringV(szMessage, lst));
 	// send to main thread
-	return PushEvent(Ev_Log, Msg.GrabPointer());
+	return PushEvent(Ev_Log, Msg);
 }
 
 bool C4InteractiveThread::ThreadLogFatal(const char *szMessage, ...)
 {
 	// format message
 	va_list lst; va_start(lst, szMessage);
-	StdStrBuf Msg = FormatStringV(szMessage, lst);
+	std::string *Msg = new std::string(FormatStringV(szMessage, lst));
 	// send to main thread
-	return PushEvent(Ev_LogFatal, Msg.GrabPointer());
+	return PushEvent(Ev_LogFatal, Msg);
 }
 
 bool C4InteractiveThread::ThreadLogS(const char *szMessage, ...)
 {
 	// format message
 	va_list lst; va_start(lst, szMessage);
-	StdStrBuf Msg = FormatStringV(szMessage, lst);
+	std::string *Msg = new std::string(FormatStringV(szMessage, lst));
 	// send to main thread
-	return PushEvent(Ev_LogSilent, Msg.GrabPointer());
+	return PushEvent(Ev_LogSilent, Msg);
 }
 
 bool C4InteractiveThread::ThreadLogDebug(const char *szMessage, ...)
 {
 	// format message
 	va_list lst; va_start(lst, szMessage);
-	StdStrBuf Msg = FormatStringV(szMessage, lst);
+	std::string *Msg = new std::string(FormatStringV(szMessage, lst));
 	// send to main thread
-	return PushEvent(Ev_LogDebug, Msg.GrabPointer());
+	return PushEvent(Ev_LogDebug, Msg);
 }
 
 bool C4InteractiveThreadNotifyProc::Execute(int, pollfd*)

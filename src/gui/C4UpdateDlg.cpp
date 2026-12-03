@@ -334,8 +334,10 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 		}
 		if (!fAborted) 
 		{
-			fSuccess = UpdateClient.GetVersion(&VersionInfo);
-			UpdateClient.GetUpdateURL(&UpdateURL);
+			std::optional<std::string> version = UpdateClient.GetVersion();
+			fSuccess = version.has_value();
+			if (version) VersionInfo.Copy(version->c_str());
+			if (std::optional<std::string> url = UpdateClient.GetUpdateURL()) UpdateURL.Copy(url->c_str());
 		}
 		Application.InteractiveThread.RemoveProc(&UpdateClient);
 		UpdateClient.SetNotify(nullptr);

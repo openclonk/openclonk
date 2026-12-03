@@ -90,7 +90,7 @@ public:
 		HostAddress(const HostAddress &other) { SetHost(other); }
 		HostAddress(SpecialAddress addr) { SetHost(addr); }
 		explicit HostAddress(uint32_t addr) { SetHost(addr); }
-		HostAddress(const StdStrBuf &addr) { SetHost(addr); }
+		explicit HostAddress(const std::string &addr) { SetHost(addr); }
 		HostAddress(const sockaddr *addr) { SetHost(addr); }
 
 		AddressFamily GetFamily() const;
@@ -103,7 +103,7 @@ public:
 		void SetHost(const sockaddr *addr);
 		void SetHost(const HostAddress &host);
 		void SetHost(SpecialAddress host);
-		void SetHost(const StdStrBuf &host, AddressFamily family = UnknownFamily);
+		void SetHost(const std::string &host, AddressFamily family = UnknownFamily);
 		void SetHost(uint32_t host);
 
 		C4NetIO::HostAddress AsIPv6() const; // convert an IPv4 address to an IPv6-mapped IPv4 address
@@ -117,7 +117,7 @@ public:
 		bool IsPrivate() const; // IPv6 ULA or IPv4 private address range
 //		bool IsBroadcast() const;
 
-		StdStrBuf ToString(int flags = 0) const;
+		std::string ToString(int flags = 0) const;
 
 		bool operator ==(const HostAddress &rhs) const;
 		bool operator !=(const HostAddress &rhs) const { return !(*this == rhs); }
@@ -141,9 +141,9 @@ public:
 		EndpointAddress& operator=(const EndpointAddress &other) { SetAddress(other); return *this; }
 		EndpointAddress(const HostAddress &host, uint16_t port = IPPORT_NONE) : HostAddress(host) { SetPort(port); }
 		EndpointAddress(HostAddress::SpecialAddress addr, uint16_t port = IPPORT_NONE) : HostAddress(addr) { SetPort(port); }
-		explicit EndpointAddress(const StdStrBuf &addr) { SetAddress(addr); }
+		explicit EndpointAddress(std::string_view addr) { SetAddress(addr); }
 
-		StdStrBuf ToString(int flags = 0) const;
+		std::string ToString(int flags = 0) const;
 
 		void Clear();
 
@@ -151,7 +151,7 @@ public:
 		void SetAddress(const EndpointAddress &other);
 		void SetAddress(HostAddress::SpecialAddress addr, uint16_t port = IPPORT_NONE);
 		void SetAddress(const HostAddress &host, uint16_t port = IPPORT_NONE);
-		void SetAddress(const StdStrBuf &addr, AddressFamily family = UnknownFamily);
+		void SetAddress(std::string_view addr, AddressFamily family = UnknownFamily);
 
 		HostAddress GetHost() const { return *this; }	// HostAddress copy ctor slices off port information
 		EndpointAddress AsIPv6() const; // convert an IPv4 address to an IPv6-mapped IPv4 address
@@ -206,7 +206,7 @@ public:
 		void CompileFunc(StdCompiler *comp);
 
 	private:
-		bool SetAddressByString(const StdStrBuf &address, short family);
+		bool SetAddressByString(std::string_view address, short family);
 
 		friend class EndpointAddressPtr;
 	};
@@ -280,11 +280,11 @@ protected:
 
 	// *** errors
 protected:
-	StdCopyStrBuf Error;
+	std::string Error;
 	void SetError(const char *strnError, bool fSockErr = false);
 public:
-	virtual const char *GetError() const { return Error.getData(); }
-	void ResetError() { Error.Clear(); }
+	virtual const char *GetError() const { return Error.empty() ? nullptr : Error.c_str(); } // nullptr if no error
+	void ResetError() { Error.clear(); }
 
 	// *** callbacks
 	virtual void SetCallback(CBClass *pnCallback) = 0;

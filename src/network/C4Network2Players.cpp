@@ -393,7 +393,7 @@ void C4Network2Players::HandlePacket(char cStatus, const C4PacketBase *pPacket, 
 		// accepted from the host only
 		if (!pClient || !pClient->isHost()) return;
 		// process
-		Game.RoundResults.EvaluateLeague(pkLeagueInfo.sResultsString.getData(), pkLeagueInfo.fSuccess, pkLeagueInfo.Players);
+		Game.RoundResults.EvaluateLeague(pkLeagueInfo.sResultsString.c_str(), pkLeagueInfo.fSuccess, pkLeagueInfo.Players);
 	}
 
 #undef GETPKT

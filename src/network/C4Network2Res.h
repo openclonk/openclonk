@@ -73,7 +73,7 @@ public:
 protected:
 	C4Network2ResType eType{NRT_Null};
 	int32_t iID{-1}, iDerID{-1};
-	StdCopyStrBuf FileName;
+	std::string FileName;
 	bool fLoadable{false};
 	uint32_t iFileSize, iFileCRC, iContentsCRC;
 	uint8_t fHasFileSHA{false};
@@ -91,7 +91,7 @@ public:
 	uint32_t      getContentsCRC()const { return iContentsCRC; }
 	bool          hasFileSHA()    const { return !!fHasFileSHA; }
 	const uint8_t*getFileSHA()    const { return FileSHA; }
-	const char *  getFileName()   const { return FileName.getData(); }
+	const char *  getFileName()   const { return FileName.c_str(); }
 	uint32_t      getChunkSize()  const { return iChunkSize; }
 	uint32_t      getChunkCnt()   const { return iFileSize && iChunkSize ? (iFileSize - 1) / iChunkSize + 1 : 0; }
 

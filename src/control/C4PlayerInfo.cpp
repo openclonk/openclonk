@@ -33,7 +33,7 @@ void C4PlayerInfo::Clear()
 	// del temp file
 	DeleteTempFile();
 	// clear fields
-	sName.Clear(); szFilename.Clear();
+	sName.Clear(); szFilename.clear();
 	pRes = nullptr;
 	ResCore.Clear();
 	// default fields
@@ -47,19 +47,19 @@ void C4PlayerInfo::Clear()
 	eType = C4PT_User;
 	idExtraData = C4ID::None;
 	iLeaguePerformance = 0;
-	sLeagueProgressData.Clear();
+	sLeagueProgressData.clear();
 }
 
 void C4PlayerInfo::DeleteTempFile()
 {
 	// is temp file?
-	if (!! szFilename && (dwFlags & PIF_TempFile))
+	if (!szFilename.empty() && (dwFlags & PIF_TempFile))
 	{
 		// erase it
-		EraseItem(szFilename.getData());
+		EraseItem(szFilename.c_str());
 		// reset flag and filename to prevent double deletion
 		dwFlags &= ~PIF_TempFile;
-		szFilename.Clear();
+		szFilename.clear();
 	}
 }
 
@@ -121,7 +121,7 @@ const char *C4PlayerInfo::GetLocalJoinFilename() const
 	// preferred: by resource
 	if (pRes) return pRes->getFile();
 	// if no resource is known (replay or non-net), return filename
-	return szFilename.getData();
+	return GetFilename();
 }
 
 uint32_t C4PlayerInfo::GetLobbyColor() const
@@ -137,26 +137,24 @@ uint32_t C4PlayerInfo::GetLobbyColor() const
 	return GetColor();
 }
 
-StdStrBuf C4PlayerInfo::GetLobbyName() const
+std::string C4PlayerInfo::GetLobbyName() const
 {
 	// return player name including colored clan/team tag if known
-	StdStrBuf sResult;
 	if (sLeagueAccount.getLength())
 	{
 		if (sClanTag.getLength())
 		{
 			// gray team tag color used in lobby and game evaluation dialog!
-			sResult.Format("<c afafaf>%s</c> %s", sClanTag.getData(), sLeagueAccount.getData());
+			return FormatString("<c afafaf>%s</c> %s", sClanTag.getData(), sLeagueAccount.getData());
 		}
 		else
-			sResult.Ref(sLeagueAccount);
+			return std::string(std::string_view(sLeagueAccount));
 	}
 	else
 	{
 		// fallback to regular player name
-		sResult.Ref(sForcedName.getLength() ? static_cast<const StdStrBuf &>(sForcedName) : static_cast<const StdStrBuf &>(sName));
+		return std::string(std::string_view(sForcedName.getLength() ? static_cast<const StdStrBuf &>(sForcedName) : static_cast<const StdStrBuf &>(sName)));
 	}
-	return sResult;
 }
 
 bool C4PlayerInfo::HasTeamWon() const
@@ -273,7 +271,7 @@ void C4PlayerInfo::CompileFunc(StdCompiler *pComp)
 
 void C4PlayerInfo::SetFilename(const char *szToFilename)
 {
-	szFilename = szToFilename;
+	szFilename = szToFilename ? szToFilename : "";
 }
 
 void C4PlayerInfo::SetToScenarioFilename(const char *szScenFilename)
@@ -1018,10 +1016,10 @@ int32_t C4PlayerInfoList::GetActiveScriptPlayerCount(bool fCountSavegameResumes,
 	return iCount;
 }
 
-StdStrBuf C4PlayerInfoList::GetActivePlayerNames(bool fCountInvisible, int32_t iAtClientID) const
+std::string C4PlayerInfoList::GetActivePlayerNames(bool fCountInvisible, int32_t iAtClientID) const
 {
 	// add up players of all clients
-	StdStrBuf sPlr;
+	std::string sPlr;
 	int32_t iCount=0;
 	for (int32_t i=0; i<iClientCount; ++i)
 	{
@@ -1035,9 +1033,9 @@ StdStrBuf C4PlayerInfoList::GetActivePlayerNames(bool fCountInvisible, int32_t i
 					if (iCount++)
 					{
 						// not first name: Add separator
-						sPlr.Append(", ");
+						sPlr += ", ";
 					}
-					sPlr.Append(pInfo->GetName());
+					sPlr += pInfo->GetName();
 				}
 		}
 	}
@@ -1384,10 +1382,10 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 								if (eMatchingLevel > PML_PlrName)
 								{
 									// this is a "wild" match: Warn the player (but not in replays)
-									StdStrBuf sMsg; sMsg.Format(LoadResStr("IDS_MSG_PLAYERASSIGNMENT"), pInfo->GetName(), pSavegameInfo->GetName());
-									Log(sMsg.getData());
+									std::string sMsg = FormatString(LoadResStr("IDS_MSG_PLAYERASSIGNMENT"), pInfo->GetName(), pSavegameInfo->GetName());
+									Log(sMsg.c_str());
 									if (::pGUI && FullScreen.Active && !Game.C4S.Head.Replay)
-										::pGUI->ShowMessageModal(sMsg.getData(), LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify, &Config.Startup.HideMsgPlrTakeOver);
+										::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify, &Config.Startup.HideMsgPlrTakeOver);
 								}
 							}
 				}
@@ -1464,12 +1462,12 @@ bool C4PlayerInfoList::RecreatePlayerFiles()
 					// and mark a file inside the scenario file
 					// get filename of joined player - this should always be valid!
 					const char *szCurrPlrFile;
-					StdStrBuf sFilenameInRecord;
+					std::string sFilenameInRecord;
 					if (Game.C4S.Head.Replay)
 					{
 						// replay of resumed savegame: RecreatePlayers saves used player files into the record group in this manner
-						sFilenameInRecord.Format("Recreate-%d.ocp", pInfo->GetID());
-						szCurrPlrFile = sFilenameInRecord.getData();
+						sFilenameInRecord = FormatString("Recreate-%d.ocp", pInfo->GetID());
+						szCurrPlrFile = sFilenameInRecord.c_str();
 					}
 					else
 						szCurrPlrFile = pInfo->GetFilename();
@@ -1484,10 +1482,9 @@ bool C4PlayerInfoList::RecreatePlayerFiles()
 						continue;
 					}
 					// join from temp file
-					StdCopyStrBuf szJoinPath;
-					szJoinPath = Config.AtTempPath(GetFilename(szCurrPlrFile));
+					std::string szJoinPath = Config.AtTempPath(GetFilename(szCurrPlrFile));
 					// extract player there
-					if (!Game.ScenarioFile.FindEntry(GetFilename(szCurrPlrFile)) || !Game.ScenarioFile.Extract(GetFilename(szCurrPlrFile), szJoinPath.getData()))
+					if (!Game.ScenarioFile.FindEntry(GetFilename(szCurrPlrFile)) || !Game.ScenarioFile.Extract(GetFilename(szCurrPlrFile), szJoinPath.c_str()))
 					{
 						// that's okay for script players, because those may join w/o recreation files
 						if (pInfo->GetType() != C4PT_Script)
@@ -1497,7 +1494,7 @@ bool C4PlayerInfoList::RecreatePlayerFiles()
 						continue;
 					}
 					// set join source
-					pInfo->SetFilename(szJoinPath.getData());
+					pInfo->SetFilename(szJoinPath.c_str());
 					pInfo->DiscardResource();
 					// setting a temp file here will cause the player file to be deleted directly after recreation
 					// if recreation fails (e.g. the game gets aborted due to invalid files), the info dtor will delete the file
@@ -1594,9 +1591,8 @@ bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 				// record file handling: Save to the record file in the manner it's expected by C4PlayerInfoList::RecreatePlayers
 				if (::Control.isRecord() && szFilename)
 				{
-					StdStrBuf sFilenameInRecord;
-					sFilenameInRecord.Format("Recreate-%d.ocp", pInfo->GetID());
-					::Control.RecAddFile(szFilename, sFilenameInRecord.getData());
+					std::string sFilenameInRecord = FormatString("Recreate-%d.ocp", pInfo->GetID());
+					::Control.RecAddFile(szFilename, sFilenameInRecord.c_str());
 				}
 				// recreate join directly
 				::Players.Join(szFilename, false, idAtClient, szAtClientName, pInfo, numbers);
@@ -1654,19 +1650,19 @@ bool C4PlayerInfoList::SetAsRestoreInfos(C4PlayerInfoList &rFromPlayers, bool fS
 					if (fSetUserPlrRefToLocalGroup)
 					{
 						// in the game: Set filename for inside savegame file
-						StdStrBuf sNewName;
+						std::string sNewName;
 						if (::Network.isEnabled())
 						{
 							C4Client *pGameClient = Game.Clients.getClientByID(pClient->GetClientID());
 							const char *szName = pGameClient ? pGameClient->getName() : "Unknown";
-							sNewName.Format("%s-%s", szName, (const char *) GetFilename(pInfo->GetLocalJoinFilename()));
+							sNewName = FormatString("%s-%s", szName, (const char *) GetFilename(pInfo->GetLocalJoinFilename()));
 						}
-						else
-							sNewName.Copy(GetFilename(pInfo->GetFilename()));
+						else if (pInfo->GetFilename())
+							sNewName = GetFilename(pInfo->GetFilename());
 
 						// O(n) is fast.
 						// If not, blame whoever wrote Replace! ;)
-						sNewName.Replace("%", "%25", 0);
+						ReplaceAll(sNewName, "%", "%25");
 						for (int ch = 128; ch < 256; ++ch)
 						{
 							const char* hexChars = "0123456789abcdef";
@@ -1674,10 +1670,10 @@ bool C4PlayerInfoList::SetAsRestoreInfos(C4PlayerInfoList &rFromPlayers, bool fS
 							char safe[] = { '%', 'x', 'x', 0 };
 							safe[1] = hexChars[ch / 16];
 							safe[2] = hexChars[ch % 16];
-							sNewName.Replace(old, safe, 0);
+							ReplaceAll(sNewName, old, safe);
 						}
 
-						pInfo->SetFilename(sNewName.getData());
+						pInfo->SetFilename(sNewName.c_str());
 					}
 				}
 				else if (pInfo->GetType() == C4PT_Script)

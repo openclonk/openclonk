@@ -288,7 +288,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::UpdateAs
 	C4KeyCodeEx key(0);
 	if (assignment)
 	{
-		SetText(assignment->GetKeysAsString(true, false).getData());
+		SetText(assignment->GetKeysAsString(true, false).c_str());
 	}
 	else
 	{

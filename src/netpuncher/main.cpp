@@ -43,7 +43,7 @@ private:
 		} while(peer_addrs.count(nid) && !nid);
 		peer_ids.emplace(AddrPeer, nid);
 		peer_addrs.emplace(nid, AddrPeer);
-		printf("Punched %s... #%u\n", AddrPeer.ToString().getData(), nid);
+		printf("Punched %s... #%u\n", AddrPeer.ToString().c_str(), nid);
 		return true;
 	}
 	void OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO) override {
@@ -73,12 +73,12 @@ private:
 	void OnDisconn(const addr_t &AddrPeer, C4NetIO *pNetIO, const char *szReason) override {
 		auto it = peer_ids.find(AddrPeer);
 		if (it == peer_ids.end()) {
-			printf("ERROR: closing connection for %s: (%s) but no connection is known\n", AddrPeer.ToString().getData(), szReason);
+			printf("ERROR: closing connection for %s: (%s) but no connection is known\n", AddrPeer.ToString().c_str(), szReason);
 			return;
 		}
 		peer_addrs.erase(it->second);
 		peer_ids.erase(it);
-		printf("Stopped punching %s: %s...\n", AddrPeer.ToString().getData(), szReason);
+		printf("Stopped punching %s: %s...\n", AddrPeer.ToString().c_str(), szReason);
 	};
 } Puncher;
 

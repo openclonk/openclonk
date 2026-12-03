@@ -115,11 +115,12 @@ bool C4HTTPClient::Execute(int iMaxTime, pollfd *readyfd)
 			// Check for errors and notify listeners. Note that curl fills
 			// the Error buffer automatically.
 			fSuccess = m->data.result == CURLE_OK;
-			if (!fSuccess && !*Error.getData())
-				Error.Copy(curl_easy_strerror(m->data.result));
+			Error.resize(std::strlen(Error.c_str()));
+			if (!fSuccess && Error.empty())
+				Error = curl_easy_strerror(m->data.result);
 			char *ip;
 			curl_easy_getinfo(e, CURLINFO_PRIMARY_IP, &ip);
-			ServerAddr.SetHost(StdStrBuf(ip));
+			ServerAddr.SetHost(ip ? ip : "");
 			if (pNotify)
 				pNotify->PushEvent(Ev_HTTP_Response, this);
 
@@ -165,12 +166,12 @@ void C4HTTPClient::GetFDs(std::vector<pollfd> &pollfds)
 
 bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 {
-	if (URL.isNull()) return false;
+	if (URL.empty()) return false;
 	// Cancel previous request
 	if (CurlHandle)
 		Cancel("Cancelled");
 	// No result known yet
-	ResultString.Clear();
+	ResultString.clear();
 	// store mode
 	this->fBinary = fBinary;
 	// Create request
@@ -179,7 +180,7 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 #ifdef C4HTTP_DEBUG
 	curl_easy_setopt(curl, CURLOPT_VERBOSE, 1);
 #endif
-	curl_easy_setopt(curl, CURLOPT_URL, URL.getData());
+	curl_easy_setopt(curl, CURLOPT_URL, URL.c_str());
 	curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, C4ENGINENAME "/" C4VERSION );
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, C4HTTPQueryTimeout);
@@ -205,10 +206,8 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, this);
 	curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &C4HTTPClient::SProgressCallback);
 	curl_easy_setopt(curl, CURLOPT_XFERINFODATA, this);
-	Error.Clear();
-	Error.SetLength(CURL_ERROR_SIZE);
-	*Error.getMData() = '\0';
-	curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, Error.getMData());
+	Error.assign(CURL_ERROR_SIZE, '\0');
+	curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, Error.data());
 
 	curl_multi_add_handle(MultiHandle, curl);
 	CurlHandle = curl;
@@ -231,7 +230,7 @@ size_t C4HTTPClient::WriteCallback(char *ptr, size_t realsize)
 	if (fBinary)
 		ResultBin.Append(ptr, realsize);
 	else
-		ResultString.Append(ptr, realsize);
+		ResultString.append(ptr, realsize);
 	return realsize;
 }
 
@@ -292,7 +291,7 @@ void C4HTTPClient::Cancel(const char *szReason)
 	}
 	fBinary = false;
 	iDownloadedSize = iTotalSize = 0;
-	Error = szReason;
+	Error = szReason ? szReason : "";
 }
 
 void C4HTTPClient::Clear()
@@ -300,7 +299,7 @@ void C4HTTPClient::Clear()
 	Cancel(nullptr);
 	ServerAddr.Clear();
 	ResultBin.Clear();
-	ResultString.Clear();
+	ResultString.clear();
 }
 
 bool C4HTTPClient::SetServer(const char *szServerAddress)
@@ -310,8 +309,8 @@ bool C4HTTPClient::SetServer(const char *szServerAddress)
 	if (std::regex_match(szServerAddress, match, HostnameRegex))
 	{
 		// CURL validates URLs only on connect.
-		URL.Copy(szServerAddress);
-		ServerName.Copy(match[2].str().c_str());
+		URL = szServerAddress;
+		ServerName = match[2].str();
 		return true;
 	}
 	// The HostnameRegex above is pretty stupid, so we will reject only very

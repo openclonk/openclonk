@@ -347,7 +347,8 @@ void C4PlayerInfoListAttributeConflictResolver::ResolveInPacket()
 		// not already joined? Joined player must not change their attributes!
 		if (pResolveInfo->HasJoined()) continue;
 		DWORD dwPrevColor = pResolveInfo->GetColor();
-		StdStrBuf sPrevForcedName; sPrevForcedName.Copy(pResolveInfo->GetForcedName());
+		const char *szPrevForcedName = pResolveInfo->GetForcedName();
+		std::string sPrevForcedName(szPrevForcedName ? szPrevForcedName : "");
 		// check attributes: Name and color
 		for (eAttr = C4PlayerInfo::PLRATT_Color; eAttr != C4PlayerInfo::PLRATT_Last; eAttr = (C4PlayerInfo::Attribute) (eAttr+1))
 		{
@@ -369,7 +370,8 @@ void C4PlayerInfoListAttributeConflictResolver::ResolveInPacket()
 			ResolveInInfo();
 		}
 		// mark change for return value if anything was changed
-		if (pResolveInfo->GetColor() != dwPrevColor || (pResolveInfo->GetForcedName() != sPrevForcedName))
+		const char *szForcedName = pResolveInfo->GetForcedName();
+		if (pResolveInfo->GetColor() != dwPrevColor || sPrevForcedName != (szForcedName ? szForcedName : ""))
 			fAnyChange = true;
 		// next player info check
 	}

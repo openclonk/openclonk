@@ -47,19 +47,19 @@ class C4LeagueRequestHead
 {
 public:
 	C4LeagueRequestHead(C4LeagueAction eAction, const char *szCSID = "", const char *szAUID = "")
-			: eAction(eAction), CSID(szCSID), AUID(szAUID), fRememberLogin(false)
+			: eAction(eAction), CSID(szCSID ? szCSID : ""), AUID(szAUID ? szAUID : ""), fRememberLogin(false)
 	{ }
 
 private:
 	C4LeagueAction eAction;
-	StdCopyStrBuf CSID;
-	StdCopyStrBuf AUID;
+	std::string CSID;
+	std::string AUID;
 
 	// Auth
-	StdCopyStrBuf Account;
-	StdCopyStrBuf Password;
-	StdCopyStrBuf NewAccount;
-	StdCopyStrBuf NewPassword;
+	std::string Account;
+	std::string Password;
+	std::string NewAccount;
+	std::string NewPassword;
 	bool fRememberLogin;
 
 public:
@@ -85,14 +85,14 @@ class C4LeagueRequestHeadEnd : public C4LeagueRequestHead
 {
 public:
 	C4LeagueRequestHeadEnd(C4LeagueAction eAction, const char *szCSID, const char *szRecordName = nullptr, const BYTE *pRecordSHA = nullptr)
-			: C4LeagueRequestHead(eAction, szCSID), RecordName(szRecordName)
+			: C4LeagueRequestHead(eAction, szCSID), RecordName(szRecordName ? szRecordName : "")
 	{
 		if (pRecordSHA)
 			memcpy(RecordSHA, pRecordSHA, SHA_DIGEST_LENGTH);
 	}
 
 private:
-	StdCopyStrBuf RecordName;
+	std::string RecordName;
 	uint8_t RecordSHA[SHA_DIGEST_LENGTH];
 
 public:
@@ -105,25 +105,25 @@ public:
 	C4LeagueResponseHead() = default;
 
 private:
-	StdCopyStrBuf Status;
-	StdCopyStrBuf CSID;
-	StdCopyStrBuf Message;
+	std::string Status;
+	std::string CSID;
+	std::string Message;
 
 	// Auth
-	StdCopyStrBuf Account;
-	StdCopyStrBuf AUID;
-	StdCopyStrBuf FBID;
-	StdCopyStrBuf LoginToken;
+	std::string Account;
+	std::string AUID;
+	std::string FBID;
+	std::string LoginToken;
 
 public:
-	const char *getCSID() const { return CSID.getData(); }
-	const char *getMessage() const { return Message.getData(); }
-	bool isSuccess() const { return SEqualNoCase(Status.getData(), "Success"); }
-	bool isStatusRegister() const { return SEqualNoCase(Status.getData(), "Register"); }
-	const char *getAccount() const { return Account.getData(); }
-	const char *getAUID() const { return AUID.getData(); }
-	const char *getFBID() const { return FBID.getData(); }
-	const char *getLoginToken() const { return LoginToken.getData(); }
+	const char *getCSID() const { return CSID.c_str(); }
+	const char *getMessage() const { return Message.c_str(); }
+	bool isSuccess() const { return EqualsNoCase(Status, "Success"); }
+	bool isStatusRegister() const { return EqualsNoCase(Status, "Register"); }
+	const char *getAccount() const { return Account.c_str(); }
+	const char *getAUID() const { return AUID.c_str(); }
+	const char *getFBID() const { return FBID.c_str(); }
+	const char *getLoginToken() const { return LoginToken.c_str(); }
 
 	void CompileFunc(StdCompiler *pComp);
 };
@@ -131,15 +131,15 @@ public:
 class C4LeagueResponseHeadStart : public C4LeagueResponseHead
 {
 private:
-	StdCopyStrBuf League;
-	StdCopyStrBuf StreamingAddr;
+	std::string League;
+	std::string StreamingAddr;
 	int32_t fHaveSeed;
 	int32_t iSeed;
 	int32_t iMaxPlayers;
 
 public:
-	const char *getLeague() const { return League.getData(); }
-	const char *getStreamingAddr() const { return StreamingAddr.getData(); }
+	const char *getLeague() const { return League.c_str(); }
+	const char *getStreamingAddr() const { return StreamingAddr.c_str(); }
 	bool haveSeed() const { return !!fHaveSeed; }
 	int32_t getSeed() const { return iSeed; }
 	int32_t getMaxPlayers() const { return iMaxPlayers; }
@@ -150,11 +150,11 @@ public:
 class C4LeagueResponseHeadUpdate : public C4LeagueResponseHead
 {
 private:
-	StdCopyStrBuf League;
+	std::string League;
 	C4ClientPlayerInfos PlrInfos;
 
 public:
-	const char *getLeague() const { return League.getData(); }
+	const char *getLeague() const { return League.c_str(); }
 	const C4ClientPlayerInfos &GetPlrInfos() const { return PlrInfos; }
 
 	void CompileFunc(StdCompiler *pComp);
@@ -164,18 +164,18 @@ class C4LeagueResponseHeadAuthCheck : public C4LeagueResponseHead
 {
 
 private:
-	StdCopyStrBuf Leagues[C4NetMaxLeagues];
+	std::string Leagues[C4NetMaxLeagues];
 	int32_t Scores[C4NetMaxLeagues];
 	int32_t Ranks[C4NetMaxLeagues];
 	int32_t RankSymbols[C4NetMaxLeagues];
-	StdCopyStrBuf ClanTag;
-	StdCopyStrBuf ProgressData;
+	std::string ClanTag;
+	std::string ProgressData;
 
 public:
 	int32_t getScore(const char *szLeague) const;
 	int32_t getRank(const char *szLeague) const;
 	int32_t getRankSymbol(const char *szLeague) const;
-	const char *getClanTag() const { return ClanTag.getData(); }
+	const char *getClanTag() const { return ClanTag.c_str(); }
 	const char *getProgressData(const char *szLeague) const;
 
 	void CompileFunc(StdCompiler *pComp);
@@ -187,8 +187,8 @@ class C4LeagueFBIDList
 private:
 	struct FBIDItem
 	{
-		StdCopyStrBuf Account;
-		StdCopyStrBuf FBID;
+		std::string Account;
+		std::string FBID;
 		FBIDItem *pNext;
 	} *pFirst{nullptr};
 
@@ -197,7 +197,7 @@ public:
 	~C4LeagueFBIDList() { Clear(); }
 	void Clear();
 	void RemoveFBIDByAccount(const char *szAccount);
-	bool FindFBIDByAccount(const char *szAccount, StdStrBuf *pFBIDOut);
+	std::optional<std::string> FindFBIDByAccount(const char *szAccount);
 
 	void AddFBID(const char *szFBID, const char *szAccount);
 };
@@ -206,39 +206,39 @@ class C4LeagueClient : public C4Network2RefClient
 {
 
 private:
-	StdCopyStrBuf CSID;
+	std::string CSID;
 	C4LeagueAction eCurrAction{C4LA_None};
 	C4LeagueFBIDList FBIDList;
 
 public:
 	C4LeagueClient() : C4Network2RefClient(), CSID() { }
-	const char *getCSID() const { return CSID.getData(); }
+	const char *getCSID() const { return CSID.c_str(); }
 	C4LeagueAction getCurrentAction() const { return eCurrAction; }
 	void ResetCurrentAction() { eCurrAction = C4LA_None; }
 
 	// Action "Start"
 	bool Start(const C4Network2Reference &Ref);
-	bool GetStartReply(StdStrBuf *pMessage, StdStrBuf *pLeague, StdStrBuf *pStreamingAddr, int32_t *pSeed, int32_t *pMaxPlayers);
+	bool GetStartReply(std::string *pMessage, std::string *pLeague, std::string *pStreamingAddr, int32_t *pSeed, int32_t *pMaxPlayers);
 
 	// Action "Update"
 	bool Update(const C4Network2Reference &Ref);
-	bool GetUpdateReply(StdStrBuf *pMessage, C4ClientPlayerInfos *pPlayerLeagueInfos);
+	bool GetUpdateReply(std::string *pMessage, C4ClientPlayerInfos *pPlayerLeagueInfos);
 
 	// Action "End"
 	bool End(const C4Network2Reference &Ref, const char *szRecordName, const BYTE *pRecordSHA);
-	bool GetEndReply(StdStrBuf *pMessage, class C4RoundResultsPlayers *pRoundResults);
+	bool GetEndReply(std::string *pMessage, class C4RoundResultsPlayers *pRoundResults);
 
 	// Action "Auth"
 	bool Auth(const C4PlayerInfo &PlrInfo, const char *szAccount, const char *szPassword, const char *szNewAccount = nullptr, const char *szNewPassword = nullptr, bool fRememberLogin = false);
-	bool GetAuthReply(StdStrBuf *pMessage, StdStrBuf *pAUID, StdStrBuf *pAccount, bool *pRegister, StdStrBuf *pLoginToken);
+	bool GetAuthReply(std::string *pMessage, std::string *pAUID, std::string *pAccount, bool *pRegister, std::string *pLoginToken);
 
 	// Action "Join"
 	bool AuthCheck(const C4PlayerInfo &PlrInfo);
-	bool GetAuthCheckReply(StdStrBuf *pMessage, const char *szLeague, class C4PlayerInfo *pPlrInfo);
+	bool GetAuthCheckReply(std::string *pMessage, const char *szLeague, class C4PlayerInfo *pPlrInfo);
 
 	// Action "Disconnect" - sent by host and client when one or more clients are disconnected irregularly
 	bool ReportDisconnect(const C4ClientPlayerInfos &rSendPlayerFBIDs, C4LeagueDisconnectReason eReason);
-	bool GetReportDisconnectReply(StdStrBuf *pMessage);
+	bool GetReportDisconnectReply(std::string *pMessage);
 };
 
 // dialog shown for each participating player to enter league authentication data
@@ -249,7 +249,7 @@ private:
 	C4GUI::LabeledEdit *pEdtAccount, *pEdtPass, *pEdtPass2;
 	C4GUI::Button *pBtnOK, *pBtnAbort;
 	int32_t iEdtPassSpace;
-	StdStrBuf strPlayerName;
+	std::string strPlayerName;
 public:
 	C4LeagueSignupDialog(const char *szPlayerName, const char *szLeagueName, const char *szLeagueServerName, const char *szAccountPref, const char *szPassPref, bool fWarnThirdParty, bool fRegister, bool fRememberLogin);
 	~C4LeagueSignupDialog() override = default;
@@ -263,7 +263,7 @@ public:
 	void UserClose(bool fOK) override;
 
 	// show modal league dialog to query password for player; return
-	static bool ShowModal(const char *szPlayerName, const char *szLeagueName, const char *szLeagueServerName, StdStrBuf *psAccount, StdStrBuf *psPass, bool fWarnThirdParty, bool fRegister, bool *pfRememberLogin);
+	static bool ShowModal(const char *szPlayerName, const char *szLeagueName, const char *szLeagueServerName, std::string *psAccount, std::string *psPass, bool fWarnThirdParty, bool fRegister, bool *pfRememberLogin);
 
 private:
 	void OnChkPassword();

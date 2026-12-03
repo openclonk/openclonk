@@ -28,14 +28,14 @@ public:
 	typedef int TimeType;
 
 private:
-	StdStrBuf szTitle;
+	std::string szTitle;
 	DWORD dwColor{0x7fff0000};
 
 public:
 	C4Graph();
 	virtual ~C4Graph() = default;
 
-	void SetTitle(const char *szNewTitle) { szTitle.Copy(szNewTitle); }
+	void SetTitle(const char *szNewTitle) { szTitle = szNewTitle ? szNewTitle : ""; }
 	void SetColorDw(DWORD dwClr) { dwColor = dwClr; }
 
 	// retrieve timeframe covered by backlog
@@ -53,7 +53,7 @@ public:
 	virtual const C4Graph *GetSeries(int iIndex) const = 0;
 
 	DWORD GetColorDw() const { return dwColor; }
-	const char *GetTitle() const { return szTitle.getData(); }
+	const char *GetTitle() const { return szTitle.c_str(); }
 
 	// called before drawing procedure: Make sure graph values are up-to-date
 	virtual void Update() const {}
@@ -79,7 +79,7 @@ private:
 	TimeType iInitialStartTime; // initial table start time; used to calc offset in buffer
 	TimeType iTime; // next timeframe to be recorded
 	mutable TimeType iAveragedTime; // last timeframe for which average has been calculated
-	StdStrBuf szDumpFile; // if set, the buffer is dumped to file regularly
+	std::string szDumpFile; // if set, the buffer is dumped to file regularly
 	TimeType iAvgRange{1};   // range used for averaging
 
 public:
@@ -91,7 +91,7 @@ public:
 	// flush dump; reset time, etc
 	void Reset(TimeType iToTime);
 
-	void SetDumpFile(StdStrBuf &szFile) { szDumpFile = szFile; }
+	void SetDumpFile(std::string_view szFile) { szDumpFile = szFile; }
 
 	// retrieve timeframe covered by backlog
 	TimeType GetStartTime() const override; // inclusively
@@ -109,7 +109,7 @@ public:
 	void RecordValue(ValueType iValue);
 
 	// write table to file
-	virtual bool DumpToFile(const StdStrBuf &rszFilename, bool fAppend) const;
+	virtual bool DumpToFile(const char *szFilename, bool fAppend) const;
 
 	// base graph has always just one series (self)
 	int GetSeriesCount() const override { return 1; }
@@ -198,7 +198,7 @@ public:
 
 	void OnSec1Timer() override { ExecuteSecond(); }
 
-	C4Graph *GetGraphByName(const StdStrBuf &rszName, bool &rfIsTemp);
+	C4Graph *GetGraphByName(std::string_view szName, bool &rfIsTemp);
 };
 
 #endif // INC_C4Network2Stats

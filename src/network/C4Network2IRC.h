@@ -35,13 +35,13 @@ class C4Network2IRCMessage
 	friend class C4Network2IRCClient;
 public:
 	C4Network2IRCMessage(C4Network2IRCMessageType enType, const char *szSource, const char *szTarget, const char *szData)
-			: iTimestamp(time(nullptr)), eType(enType), Source(szSource), Target(szTarget), Data(szData), Next(nullptr)
+			: iTimestamp(time(nullptr)), eType(enType), Source(szSource ? szSource : ""), Target(szTarget ? szTarget : ""), Data(szData ? szData : ""), Next(nullptr)
 	{ }
 
 private:
 	time_t iTimestamp;
 	C4Network2IRCMessageType eType;
-	StdCopyStrBuf Source, Target, Data;
+	std::string Source, Target, Data;
 
 	// used by C4Network2IRCClient
 	C4Network2IRCMessage *Next;
@@ -49,10 +49,10 @@ private:
 public:
 	time_t getTimestamp() const { return iTimestamp; }
 	C4Network2IRCMessageType getType() const { return eType; }
-	const char *getSource() const { return Source.getData(); }
-	const char *getTarget() const { return Target.getData(); }
-	const char *getData() const { return Data.getData(); }
-	bool isChannel() const { return Target.getLength() && (*Target.getData() == '#' || *Target.getData() == '+'); }
+	const char *getSource() const { return Source.c_str(); }
+	const char *getTarget() const { return Target.c_str(); }
+	const char *getData() const { return Data.c_str(); }
+	bool isChannel() const { return !Target.empty() && (Target[0] == '#' || Target[0] == '+'); }
 
 	C4Network2IRCMessage *getNext() const { return Next; }
 };
@@ -64,20 +64,20 @@ public:
 	C4Network2IRCUser(const char *szName);
 
 private:
-	StdCopyStrBuf Prefix;
-	StdCopyStrBuf Name;
+	std::string Prefix;
+	std::string Name;
 
 	// used by C4Network2IRCChannel
 	C4Network2IRCUser *Next;
 
 public:
-	const char *getPrefix() const { return Prefix.getData(); }
-	const char *getName() const { return Name.getData(); }
+	const char *getPrefix() const { return Prefix.c_str(); }
+	const char *getName() const { return Name.c_str(); }
 	C4Network2IRCUser *getNext() const { return Next; }
 
 private:
 	// called by C4Network2IRCChannel
-	void SetPrefix(const char *szPrefix) { Prefix = szPrefix; }
+	void SetPrefix(const char *szPrefix) { Prefix = szPrefix ? szPrefix : ""; }
 
 };
 
@@ -89,8 +89,8 @@ public:
 	~C4Network2IRCChannel();
 
 private:
-	StdCopyStrBuf Name;
-	StdCopyStrBuf Topic;
+	std::string Name;
+	std::optional<std::string> Topic; // nothing until the server tells us
 	C4Network2IRCUser *pUsers;
 
 	bool fReceivingUsers;
@@ -99,8 +99,8 @@ private:
 	C4Network2IRCChannel *Next;
 
 public:
-	const char *getName() const { return Name.getData(); }
-	const char *getTopic() const { return Topic.getData(); }
+	const char *getName() const { return Name.c_str(); }
+	const char *getTopic() const { return Topic ? Topic->c_str() : nullptr; }
 	C4Network2IRCUser *getUsers() const { return pUsers; }
 	C4Network2IRCUser *getUser(const char *szName) const;
 	bool isUsersLocked() const { return fReceivingUsers; }
@@ -132,12 +132,12 @@ private:
 	bool fConnecting{false}, fConnected{false};
 
 	// Status information
-	StdCopyStrBuf Nick, RealName, Password;
-	StdCopyStrBuf AutoJoin;
+	std::string Nick, RealName, Password;
+	std::string AutoJoin;
 	C4Network2IRCChannel *pChannels{nullptr};
 
 	// User mode/prefix map
-	StdCopyStrBuf Prefixes;
+	std::string Prefixes;
 
 	// Message log
 	C4Network2IRCMessage *pLog{nullptr}, *pLogLastRead, *pLogEnd{nullptr};
@@ -172,7 +172,7 @@ public:
 	C4Network2IRCMessage *getUnreadMessageLog() const { return pLogLastRead ? pLogLastRead->getNext() : pLog; }
 	void ClearMessageLog();
 	void MarkMessageLogRead();
-	const char *getUserName() const { return Nick.getData(); }
+	const char *getUserName() const { return Nick.c_str(); }
 
 	using C4NetIOTCP::Connect;
 	// Simple network communication

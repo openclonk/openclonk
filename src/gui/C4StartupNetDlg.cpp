@@ -404,7 +404,7 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 		sInfoText[1] = FormatString(LoadResStr("IDS_NET_INFOPLRSGOALDESC"),
 			(int)iPlrCnt,
 			(int)pRef->Parameters.MaxPlayers,
-			pRef->getGameGoalString().getData(),
+			pRef->getGameGoalString().c_str(),
 			pRef->getGameStatus().getDescription());
 	}
 	if (pRef->getTime() > 0)
@@ -447,11 +447,11 @@ void C4StartupNetListEntry::SetReference(C4Network2Reference *pRef)
 	// list participating player/client names
 	if (pRef->isEditor())
 	{
-		sInfoText[4] = FormatString("%s%s", LoadResStr("IDS_DESC_CLIENTS"), iPlrCnt ? pRef->Parameters.Clients.GetAllClientNames().getData() : LoadResStr("IDS_CTL_NONE"));
+		sInfoText[4] = FormatString("%s%s", LoadResStr("IDS_DESC_CLIENTS"), iPlrCnt ? pRef->Parameters.Clients.GetAllClientNames().c_str() : LoadResStr("IDS_CTL_NONE"));
 	}
 	else
 	{
-		sInfoText[4] = FormatString("%s: %s", LoadResStr("IDS_CTL_PLAYER"), iPlrCnt ? pRef->Parameters.PlayerInfos.GetActivePlayerNames(false).getData() : LoadResStr("IDS_CTL_NONE"));
+		sInfoText[4] = FormatString("%s: %s", LoadResStr("IDS_CTL_PLAYER"), iPlrCnt ? pRef->Parameters.PlayerInfos.GetActivePlayerNames(false).c_str() : LoadResStr("IDS_CTL_NONE"));
 	}
 	// disabled if join is not possible for some reason
 	C4GameVersion verThis;
@@ -991,15 +991,11 @@ void C4StartupNetDlg::UpdateUpdateButton()
 
 	pUpdateClient.SetNotify(nullptr);
 
-	StdCopyStrBuf versionInfo;
-
-	pUpdateClient.GetVersion(&versionInfo);
-	StdStrBuf UpdateURLBuf;
-	pUpdateClient.GetUpdateURL(&UpdateURLBuf);
-	UpdateURL = UpdateURLBuf;
+	std::optional<std::string> versionInfo = pUpdateClient.GetVersion();
+	if (std::optional<std::string> url = pUpdateClient.GetUpdateURL()) UpdateURL = *url;
 
 #ifdef WITH_AUTOMATIC_UPDATE
-	btnUpdate->SetVisibility(C4UpdateDlg::IsValidUpdate(versionInfo.getData()));
+	btnUpdate->SetVisibility(C4UpdateDlg::IsValidUpdate(versionInfo ? versionInfo->c_str() : nullptr));
 #endif
 	fUpdateCheckPending = false;
 }

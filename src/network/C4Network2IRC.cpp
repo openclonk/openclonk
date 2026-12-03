@@ -23,25 +23,25 @@
 #include "network/C4InteractiveThread.h"
 
 // Helper for IRC command parameter parsing
-StdStrBuf ircExtractPar(const char **ppPar)
+std::string ircExtractPar(const char **ppPar)
 {
 	// No parameter left?
 	if (!ppPar || !*ppPar || !**ppPar)
-		return StdStrBuf("");
+		return std::string();
 	// Last parameter?
-	StdStrBuf Result;
+	std::string Result;
 	if (**ppPar == ':')
 	{
-		// Reference everything after the double-colon
-		Result.Ref(*ppPar + 1);
+		// Everything after the double-colon
+		Result = *ppPar + 1;
 		*ppPar = nullptr;
 	}
 	else
 	{
 		// Copy until next space (or end of string)
-		Result.CopyUntil(*ppPar, ' ');
+		Result = TextUntil(*ppPar, ' ');
 		// Go over parameters
-		*ppPar += Result.getLength();
+		*ppPar += Result.size();
 		if (**ppPar == ' ')
 			(*ppPar)++;
 		else
@@ -54,7 +54,7 @@ StdStrBuf ircExtractPar(const char **ppPar)
 // *** C4Network2IRCUser
 
 C4Network2IRCUser::C4Network2IRCUser(const char *szName)
-		: Name(szName)
+		: Name(szName ? szName : "")
 {
 
 }
@@ -62,7 +62,7 @@ C4Network2IRCUser::C4Network2IRCUser(const char *szName)
 // *** C4Network2IRCChannel
 
 C4Network2IRCChannel::C4Network2IRCChannel(const char *szName)
-		: Name(szName), pUsers(nullptr), fReceivingUsers(false)
+		: Name(szName ? szName : ""), pUsers(nullptr), fReceivingUsers(false)
 {
 
 }
@@ -90,17 +90,16 @@ void C4Network2IRCChannel::OnUsers(const char *szUsers, const char *szPrefixes)
 	while (szUsers && *szUsers)
 	{
 		// Get user name
-		StdStrBuf PrefixedName = ircExtractPar(&szUsers);
+		std::string PrefixedName = ircExtractPar(&szUsers);
 		// Remove prefix(es)
-		const char *szName = PrefixedName.getData();
+		const char *szName = PrefixedName.c_str();
 		if (szPrefixes)
 			while (strchr(szPrefixes, *szName))
 				szName++;
 		// Copy prefix
-		StdStrBuf Prefix;
-		Prefix.Copy(PrefixedName.getData(), szName - PrefixedName.getData());
+		std::string Prefix(PrefixedName.c_str(), szName - PrefixedName.c_str());
 		// Add user
-		AddUser(szName)->SetPrefix(Prefix.getData());
+		AddUser(szName)->SetPrefix(Prefix.c_str());
 	}
 	// Set flag the user list won't get cleared again until OnUsersEnd is called
 	fReceivingUsers = true;
@@ -114,7 +113,7 @@ void C4Network2IRCChannel::OnUsersEnd()
 
 void C4Network2IRCChannel::OnTopic(const char *szTopic)
 {
-	Topic = szTopic;
+	Topic = szTopic ? szTopic : "";
 }
 
 void C4Network2IRCChannel::OnKick(const char *szUser, const char *szComment)
@@ -209,14 +208,16 @@ size_t C4Network2IRCClient::UnpackPacket(const StdBuf &rInBuf, const C4NetIO::ad
 	if (iLength && *(pSep - 1) == '\r')
 		iLength--;
 	// Copy the line
-	StdStrBuf Buf; Buf.Copy(getBufPtr<char>(rInBuf), iLength);
+	std::string Buf(getBufPtr<char>(rInBuf), iLength);
 	// Ignore prefix
-	const char *pMsg = Buf.getData();
-	StdStrBuf Prefix;
+	const char *pMsg = Buf.c_str();
+	std::string Prefix;
+	const char *szPrefix = nullptr;
 	if (*pMsg == ':')
 	{
-		Prefix.CopyUntil(pMsg + 1, ' ');
-		pMsg += Prefix.getLength() + 1;
+		Prefix = TextUntil(pMsg + 1, ' ');
+		szPrefix = Prefix.c_str();
+		pMsg += Prefix.size() + 1;
 	}
 	// Strip whitespace
 	while (*pMsg == ' ')
@@ -225,10 +226,10 @@ size_t C4Network2IRCClient::UnpackPacket(const StdBuf &rInBuf, const C4NetIO::ad
 	if (!*pMsg)
 		return iSize;
 	// Get command
-	StdStrBuf Cmd; Cmd.CopyUntil(pMsg, ' ');
+	std::string Cmd(TextUntil(pMsg, ' '));
 	// Precess command
 	const char *szParameters = SSearch(pMsg, " ");
-	OnCommand(Prefix.getData(), Cmd.getData(), szParameters ? szParameters : "");
+	OnCommand(szPrefix, Cmd.c_str(), szParameters ? szParameters : "");
 	// Consume the line
 	return iSize;
 }
@@ -243,10 +244,10 @@ bool C4Network2IRCClient::OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO:
 	fConnecting = false;
 	C4Network2IRCClient::PeerAddr = AddrPeer;
 	// Send welcome message
-	if (!Password.isNull())
-		Send("PASS", Password.getData());
-	Send("NICK", Nick.getData());
-	Send("USER", FormatString("clonk x x :%s", RealName.getLength() ? RealName.getData() : " ").c_str());
+	if (!Password.empty())
+		Send("PASS", Password.c_str());
+	Send("NICK", Nick.c_str());
+	Send("USER", FormatString("clonk x x :%s", !RealName.empty() ? RealName.c_str() : " ").c_str());
 	// Okay
 	return true;
 }
@@ -255,7 +256,7 @@ void C4Network2IRCClient::OnDisconn(const C4NetIO::addr_t &AddrPeer, C4NetIO *pN
 {
 	fConnected = false;
 	// Show a message with the reason
-	PushMessage(MSG_Status, "", Nick.getData(), FormatString(LoadResStr("IDS_MSG_DISCONNECTEDFROMSERVER"), szReason).c_str());
+	PushMessage(MSG_Status, "", Nick.c_str(), FormatString(LoadResStr("IDS_MSG_DISCONNECTEDFROMSERVER"), szReason).c_str());
 }
 
 void C4Network2IRCClient::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
@@ -308,16 +309,16 @@ bool C4Network2IRCClient::Connect(const char *szServer, const char *szNick, cons
 	if (!Init())
 		return false;
 	// Resolve address
-	ServerAddr.SetAddress(StdStrBuf(szServer));
+	ServerAddr.SetAddress(szServer ? szServer : "");
 	if (ServerAddr.IsNull())
 		{ SetError("Could no resolve server address!"); return false; }
 	ServerAddr.SetDefaultPort(6666);
 	// Set connection data
-	Nick = szNick; RealName = szRealName;
-	Password = szPassword; AutoJoin = szAutoJoin;
+	Nick = szNick ? szNick : ""; RealName = szRealName ? szRealName : "";
+	Password = szPassword ? szPassword : ""; AutoJoin = szAutoJoin ? szAutoJoin : "";
 	// Truncate password
-	if (Password.getLength() > 31)
-		Password.SetLength(31);
+	if (Password.size() > 31)
+		Password.resize(31);
 	// Start connecting
 	if (!C4NetIOTCP::Connect(ServerAddr))
 		return false;
@@ -336,21 +337,21 @@ bool C4Network2IRCClient::Close()
 	if(pChannels) // Don't override empty
 	{
 		// It's somewhat weird to loop backward through a singly linked list, but it's necessary to keep the order
-		StdStrBuf chanstr;
+		std::string chanstr;
 		C4Network2IRCChannel * pChan = pChannels;
 		while(pChan->Next)
 			pChan = pChan->Next;
-		chanstr.Append(pChan->getName());
+		chanstr += pChan->getName();
 		while (pChan != pChannels)
 		{
 			C4Network2IRCChannel * pChanPrev = pChannels;
 			while(pChanPrev->Next != pChan)
 				pChanPrev = pChanPrev->Next;
 			pChan = pChanPrev;
-			chanstr.Append(",");
-			chanstr.Append(pChan->getName());
+			chanstr += ",";
+			chanstr += pChan->getName();
 		}
-		strncpy(Config.IRC.Channel, chanstr.getData(), sizeof(Config.IRC.Channel)-1);
+		strncpy(Config.IRC.Channel, chanstr.c_str(), sizeof(Config.IRC.Channel)-1);
 	}
 	while (pChannels)
 		DeleteChannel(pChannels);
@@ -366,13 +367,13 @@ bool C4Network2IRCClient::Send(const char *szCommand, const char *szParameters)
 	if (!fConnected)
 		{ SetError("not connected"); return false; }
 	// Create message
-	StdStrBuf Msg;
+	std::string Msg;
 	if (szParameters)
-		Msg.Format("%s %s", szCommand, szParameters);
+		Msg = FormatString("%s %s", szCommand, szParameters);
 	else
-		Msg.Ref(szCommand);
+		Msg = szCommand;
 	// Send
-	return C4NetIOTCP::Send(C4NetIOPacket(Msg.getData(), Msg.getLength(), false, PeerAddr));
+	return C4NetIOTCP::Send(C4NetIOPacket(Msg.c_str(), Msg.size(), false, PeerAddr));
 }
 
 bool C4Network2IRCClient::Quit(const char *szReason)
@@ -407,7 +408,7 @@ bool C4Network2IRCClient::Message(const char *szTarget, const char *szText)
 {
 	if (!Send("PRIVMSG", FormatString("%s :%s", szTarget, szText).c_str()))
 		return false;
-	PushMessage(MSG_Message, Nick.getData(), szTarget, szText);
+	PushMessage(MSG_Message, Nick.c_str(), szTarget, szText);
 	return true;
 }
 
@@ -415,7 +416,7 @@ bool C4Network2IRCClient::Notice(const char *szTarget, const char *szText)
 {
 	if (!Send("NOTICE", FormatString("%s :%s", szTarget, szText).c_str()))
 		return false;
-	PushMessage(MSG_Notice, Nick.getData(), szTarget, szText);
+	PushMessage(MSG_Notice, Nick.c_str(), szTarget, szText);
 	return true;
 }
 
@@ -423,7 +424,7 @@ bool C4Network2IRCClient::Action(const char *szTarget, const char *szText)
 {
 	if (!Send("PRIVMSG", FormatString("%s :\1ACTION %s\1", szTarget, szText).c_str()))
 		return false;
-	PushMessage(MSG_Action, Nick.getData(), szTarget, szText);
+	PushMessage(MSG_Action, Nick.c_str(), szTarget, szText);
 	return true;
 }
 
@@ -447,8 +448,8 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 		return;
 	}
 	// Sender's nick
-	StdStrBuf SenderNick;
-	if (szSender) SenderNick.CopyUntil(szSender, '!');
+	std::string SenderNick;
+	if (szSender) SenderNick = TextUntil(szSender, '!');
 	// Ping?
 	if (SEqualNoCase(szCommand, "PING"))
 		Send("PONG", szParameters);
@@ -456,129 +457,129 @@ void C4Network2IRCClient::OnCommand(const char *szSender, const char *szCommand,
 	if (SEqualNoCase(szCommand, "NOTICE") || SEqualNoCase(szCommand, "PRIVMSG"))
 	{
 		// Get target
-		StdStrBuf Target = ircExtractPar(&szParameters);
+		std::string Target = ircExtractPar(&szParameters);
 		// Get text
-		StdStrBuf Text = ircExtractPar(&szParameters);
+		std::string Text = ircExtractPar(&szParameters);
 		// Process message
-		OnMessage(SEqualNoCase(szCommand, "NOTICE"), szSender, Target.getData(), Text.getData());
+		OnMessage(SEqualNoCase(szCommand, "NOTICE"), szSender, Target.c_str(), Text.c_str());
 	}
 	// Channel join?
 	if (SEqualNoCase(szCommand, "JOIN"))
 	{
 		// Get channel
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		C4Network2IRCChannel *pChan = AddChannel(Channel.getData());
+		std::string Channel = ircExtractPar(&szParameters);
+		C4Network2IRCChannel *pChan = AddChannel(Channel.c_str());
 		// Add user
-		pChan->OnJoin(SenderNick.getData());
+		pChan->OnJoin(SenderNick.c_str());
 		// Myself?
 		if (SenderNick == Nick)
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_YOUHAVEJOINEDCHANNEL"), Channel.getData()).c_str());
+			PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_YOUHAVEJOINEDCHANNEL"), Channel.c_str()).c_str());
 		else
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_HASJOINEDTHECHANNEL"), SenderNick.getData()).c_str());
+			PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_HASJOINEDTHECHANNEL"), SenderNick.c_str()).c_str());
 	}
 	// Channel part?
 	if (SEqualNoCase(szCommand, "PART"))
 	{
 		// Get channel
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		C4Network2IRCChannel *pChan = AddChannel(Channel.getData());
+		std::string Channel = ircExtractPar(&szParameters);
+		C4Network2IRCChannel *pChan = AddChannel(Channel.c_str());
 		// Get message
-		StdStrBuf Comment = ircExtractPar(&szParameters);
+		std::string Comment = ircExtractPar(&szParameters);
 		// Remove user
-		pChan->OnPart(SenderNick.getData(), Comment.getData());
+		pChan->OnPart(SenderNick.c_str(), Comment.c_str());
 		// Myself?
 		if (SenderNick == Nick)
 		{
 			DeleteChannel(pChan);
-			PushMessage(MSG_Status, szSender, Nick.getData(), FormatString(LoadResStr("IDS_MSG_YOUHAVELEFTCHANNEL"), Channel.getData(), Comment.getData()).c_str());
+			PushMessage(MSG_Status, szSender, Nick.c_str(), FormatString(LoadResStr("IDS_MSG_YOUHAVELEFTCHANNEL"), Channel.c_str(), Comment.c_str()).c_str());
 		}
 		else
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_HASLEFTTHECHANNEL"), SenderNick.getData(), Comment.getData()).c_str());
+			PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_HASLEFTTHECHANNEL"), SenderNick.c_str(), Comment.c_str()).c_str());
 	}
 	// Kick?
 	if (SEqualNoCase(szCommand, "KICK"))
 	{
 		// Get channel
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		C4Network2IRCChannel *pChan = AddChannel(Channel.getData());
+		std::string Channel = ircExtractPar(&szParameters);
+		C4Network2IRCChannel *pChan = AddChannel(Channel.c_str());
 		// Get kicked user
-		StdStrBuf Kicked = ircExtractPar(&szParameters);
+		std::string Kicked = ircExtractPar(&szParameters);
 		// Get message
-		StdStrBuf Comment = ircExtractPar(&szParameters);
+		std::string Comment = ircExtractPar(&szParameters);
 		// Remove user
-		pChan->OnKick(Kicked.getData(), Comment.getData());
+		pChan->OnKick(Kicked.c_str(), Comment.c_str());
 		// Myself?
 		if (Kicked == Nick)
 		{
 			DeleteChannel(pChan);
-			PushMessage(MSG_Status, szSender, Nick.getData(), FormatString(LoadResStr("IDS_MSG_YOUWEREKICKEDFROMCHANNEL"), Channel.getData(), Comment.getData()).c_str());
+			PushMessage(MSG_Status, szSender, Nick.c_str(), FormatString(LoadResStr("IDS_MSG_YOUWEREKICKEDFROMCHANNEL"), Channel.c_str(), Comment.c_str()).c_str());
 		}
 		else
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_WASKICKEDFROMTHECHANNEL"), Kicked.getData(), Comment.getData()).c_str());
+			PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_WASKICKEDFROMTHECHANNEL"), Kicked.c_str(), Comment.c_str()).c_str());
 	}
 	// Quit?
 	if (SEqualNoCase(szCommand, "QUIT"))
 	{
 		// Get comment
-		StdStrBuf Comment = ircExtractPar(&szParameters);
+		std::string Comment = ircExtractPar(&szParameters);
 		// Format status message
-		StdStrBuf Message = FormatString(LoadResStr("IDS_MSG_HASDISCONNECTED"), SenderNick.getData(), Comment.getData());
+		std::string Message = FormatString(LoadResStr("IDS_MSG_HASDISCONNECTED"), SenderNick.c_str(), Comment.c_str());
 		// Remove him from all channels
 		for (C4Network2IRCChannel *pChan = pChannels; pChan; pChan = pChan->Next)
-			if (pChan->getUser(SenderNick.getData()))
+			if (pChan->getUser(SenderNick.c_str()))
 			{
-				pChan->OnPart(SenderNick.getData(), "Quit");
-				PushMessage(MSG_Status, szSender, pChan->getName(), Message.getData());
+				pChan->OnPart(SenderNick.c_str(), "Quit");
+				PushMessage(MSG_Status, szSender, pChan->getName(), Message.c_str());
 			}
 	}
 	// Topic change?
 	if (SEqualNoCase(szCommand, "TOPIC"))
 	{
 		// Get channel and topic
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		StdStrBuf Topic = ircExtractPar(&szParameters);
+		std::string Channel = ircExtractPar(&szParameters);
+		std::string Topic = ircExtractPar(&szParameters);
 		// Set topic
-		AddChannel(Channel.getData())->OnTopic(Topic.getData());
+		AddChannel(Channel.c_str())->OnTopic(Topic.c_str());
 		// Message
-		PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_CHANGESTHETOPICTO"), SenderNick.getData(), Topic.getData()).c_str());
+		PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_CHANGESTHETOPICTO"), SenderNick.c_str(), Topic.c_str()).c_str());
 	}
 	// Mode?
 	if (SEqualNoCase(szCommand, "MODE"))
 	{
 		// Get all data
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		StdStrBuf Flags = ircExtractPar(&szParameters);
-		StdStrBuf What = ircExtractPar(&szParameters);
+		std::string Channel = ircExtractPar(&szParameters);
+		std::string Flags = ircExtractPar(&szParameters);
+		std::string What = ircExtractPar(&szParameters);
 		// Make sure it's a channel
-		C4Network2IRCChannel *pChan = getChannel(Channel.getData());
+		C4Network2IRCChannel *pChan = getChannel(Channel.c_str());
 		if (pChan)
 			// Ask for names, because user prefixes might be out of sync
-			Send("NAMES", Channel.getData());
+			Send("NAMES", Channel.c_str());
 		// Show Message
-		PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_SETSMODE"), SenderNick.getData(), Flags.getData(), What.getData()).c_str());
+		PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_SETSMODE"), SenderNick.c_str(), Flags.c_str(), What.c_str()).c_str());
 	}
 	// Error?
 	if (SEqualNoCase(szCommand, "ERROR"))
 	{
 		// Get message
-		StdStrBuf Message = ircExtractPar(&szParameters);
+		std::string Message = ircExtractPar(&szParameters);
 		// Push it
-		PushMessage(MSG_Server, szSender, Nick.getData(), Message.getData());
+		PushMessage(MSG_Server, szSender, Nick.c_str(), Message.c_str());
 	}
 	// Nickchange?
 	if (SEqualNoCase(szCommand, "NICK"))
 	{
 		// Get new nick
-		StdStrBuf NewNick = ircExtractPar(&szParameters);
+		std::string NewNick = ircExtractPar(&szParameters);
 		// Format status message
-		StdStrBuf Message = FormatString(LoadResStr("IDS_MSG_ISNOWKNOWNAS"), SenderNick.getData(), NewNick.getData());
+		std::string Message = FormatString(LoadResStr("IDS_MSG_ISNOWKNOWNAS"), SenderNick.c_str(), NewNick.c_str());
 		// Rename on all channels
 		for (C4Network2IRCChannel *pChan = pChannels; pChan; pChan = pChan->Next)
-			if (pChan->getUser(SenderNick.getData()))
+			if (pChan->getUser(SenderNick.c_str()))
 			{
-				pChan->OnPart(SenderNick.getData(), "Nickchange");
-				pChan->OnJoin(NewNick.getData());
-				PushMessage(MSG_Status, szSender, pChan->getName(), Message.getData());
+				pChan->OnPart(SenderNick.c_str(), "Nickchange");
+				pChan->OnJoin(NewNick.c_str());
+				PushMessage(MSG_Status, szSender, pChan->getName(), Message.c_str());
 			}
 		// Self?
 		if (SenderNick == Nick)
@@ -590,17 +591,17 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 {
 	bool fShowMessage = true;
 	// Get target
-	StdStrBuf Target = ircExtractPar(&szParameters);
+	std::string Target = ircExtractPar(&szParameters);
 	// Handle command
 	switch (iCommand)
 	{
 
 	case 433: // Nickname already in use
 	{
-		StdStrBuf DesiredNick = ircExtractPar(&szParameters);
+		std::string DesiredNick = ircExtractPar(&szParameters);
 		// Automatically try to choose a new one
-		DesiredNick.AppendChar('_');
-		Send("NICK", DesiredNick.getData());
+		DesiredNick += '_';
+		Send("NICK", DesiredNick.c_str());
 		break;
 	}
 
@@ -614,13 +615,13 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 	case 332: // Topic notify / change
 	{
 		// Get Channel name and topic
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		StdStrBuf Topic = (iCommand == 332 ? ircExtractPar(&szParameters) : StdStrBuf(""));
+		std::string Channel = ircExtractPar(&szParameters);
+		std::string Topic = (iCommand == 332 ? ircExtractPar(&szParameters) : std::string());
 		// Set it
-		AddChannel(Channel.getData())->OnTopic(Topic.getData());
+		AddChannel(Channel.c_str())->OnTopic(Topic.c_str());
 		// Log
-		if (Topic.getLength())
-			PushMessage(MSG_Status, szSender, Channel.getData(), FormatString(LoadResStr("IDS_MSG_TOPICIN"), Channel.getData(), Topic.getData()).c_str());
+		if (!Topic.empty())
+			PushMessage(MSG_Status, szSender, Channel.c_str(), FormatString(LoadResStr("IDS_MSG_TOPICIN"), Channel.c_str(), Topic.c_str()).c_str());
 	}
 	break;
 
@@ -631,11 +632,11 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 	case 353: // Names in channel
 	{
 		// Get Channel name and name list
-		StdStrBuf Junk = ircExtractPar(&szParameters); // ??!
-		StdStrBuf Channel = ircExtractPar(&szParameters);
-		StdStrBuf Names = ircExtractPar(&szParameters);
+		std::string Junk = ircExtractPar(&szParameters); // ??!
+		std::string Channel = ircExtractPar(&szParameters);
+		std::string Names = ircExtractPar(&szParameters);
 		// Set it
-		AddChannel(Channel.getData())->OnUsers(Names.getData(), Prefixes.getData());
+		AddChannel(Channel.c_str())->OnUsers(Names.c_str(), Prefixes.c_str());
 		fShowMessage = false;
 	}
 	break;
@@ -643,9 +644,9 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 	case 366: // End of names list
 	{
 		// Get Channel name
-		StdStrBuf Channel = ircExtractPar(&szParameters);
+		std::string Channel = ircExtractPar(&szParameters);
 		// Finish
-		AddChannel(Channel.getData())->OnUsersEnd();
+		AddChannel(Channel.c_str())->OnUsersEnd();
 		fShowMessage = false;
 		// Notify
 		if (pNotify) pNotify->PushEvent(Ev_IRC_Message, this);
@@ -661,11 +662,14 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 		while (szParameters && *szParameters)
 		{
 			// Get support-token.
-			StdStrBuf Token = ircExtractPar(&szParameters);
-			StdStrBuf Parameter; Parameter.CopyUntil(Token.getData(), '=');
+			std::string Token = ircExtractPar(&szParameters);
+			std::string_view Parameter = TextUntil(Token, '=');
 			// Check if it's interesting and safe data if so.
-			if (SEqualNoCase(Parameter.getData(), "PREFIX"))
-				Prefixes.Copy(SSearch(Token.getData(), "="));
+			if (EqualsNoCase(Parameter, "PREFIX"))
+			{
+				const char *szPrefixes = SSearch(Token.c_str(), "=");
+				Prefixes = szPrefixes ? szPrefixes : "";
+			}
 		}
 		fShowMessage = false;
 	}
@@ -678,7 +682,7 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 		// Check if first parameter is some sort of channel name
 		C4Network2IRCChannel *pChannel = nullptr;
 		if (szParameters && *szParameters && *szParameters != ':')
-			pChannel = getChannel(ircExtractPar(&szParameters).getData());
+			pChannel = getChannel(ircExtractPar(&szParameters).c_str());
 		// Go over other parameters
 		const char *pMsg = szParameters;
 		while (pMsg && *pMsg && *pMsg != ':')
@@ -687,7 +691,7 @@ void C4Network2IRCClient::OnNumericCommand(const char *szSender, int iCommand, c
 		if (pMsg && *pMsg)
 		{
 			if (!pChannel)
-				PushMessage(MSG_Server, szSender, Nick.getData(), pMsg + 1);
+				PushMessage(MSG_Server, szSender, Nick.c_str(), pMsg + 1);
 			else
 				PushMessage(MSG_Status, szSender, pChannel->getName(), pMsg + 1);
 		}
@@ -701,8 +705,8 @@ void C4Network2IRCClient::OnConnected()
 	fConnected = true;
 
 	// Try to join channel(s)
-	if (AutoJoin.getLength())
-		Join(AutoJoin.getData());
+	if (!AutoJoin.empty())
+		Join(AutoJoin.c_str());
 
 }
 
@@ -720,29 +724,28 @@ void C4Network2IRCClient::OnMessage(bool fNotice, const char *szSender, const ch
 			const char *pEnd = strchr(pMsg, X_DELIM);
 			if (!pEnd) pEnd = pMsg + SLen(pMsg);
 			// Copy CTCP query/reply, get tag
-			StdStrBuf CTCP; CTCP.Copy(pMsg, pEnd - pMsg);
-			StdStrBuf Tag; Tag.CopyUntil(CTCP.getData(), ' ');
-			const char *szData = SSearch(CTCP.getData(), " ");
-			StdStrBuf Sender; Sender.CopyUntil(szSender, '!');
+			std::string CTCP(pMsg, pEnd - pMsg);
+			std::string Tag(TextUntil(CTCP, ' '));
+			const char *szData = SSearch(CTCP.c_str(), " ");
+			std::string Sender(TextUntil(szSender ? szSender : "", '!'));
 			// Process
-			if (SEqualNoCase(Tag.getData(), "ACTION"))
+			if (SEqualNoCase(Tag.c_str(), "ACTION"))
 				PushMessage(MSG_Action, szSender, szTarget, szData ? szData : "");
-			if (SEqualNoCase(Tag.getData(), "FINGER") && !fNotice)
+			if (SEqualNoCase(Tag.c_str(), "FINGER") && !fNotice)
 			{
-				StdStrBuf Answer;
-				Answer = LoadResStr("IDS_PRC_UNREGUSER"); //ToDo: Anser sth. else
+				std::string Answer = LoadResStr("IDS_PRC_UNREGUSER"); //ToDo: Anser sth. else
 
 				Send("NOTICE", FormatString("%s :%cFINGER %s%c",
-				                            Sender.getData(), X_DELIM,
-				                            Answer.getData(),
+				                            Sender.c_str(), X_DELIM,
+				                            Answer.c_str(),
 				                            X_DELIM).c_str());
 			}
-			if (SEqualNoCase(Tag.getData(), "VERSION") && !fNotice)
+			if (SEqualNoCase(Tag.c_str(), "VERSION") && !fNotice)
 				Send("NOTICE", FormatString("%s :%cVERSION " C4ENGINECAPTION ":" C4VERSION ":" C4_OS "%c",
-				                            Sender.getData(), X_DELIM, X_DELIM).c_str());
-			if (SEqualNoCase(Tag.getData(), "PING") && !fNotice)
+				                            Sender.c_str(), X_DELIM, X_DELIM).c_str());
+			if (SEqualNoCase(Tag.c_str(), "PING") && !fNotice)
 				Send("NOTICE", FormatString("%s :%cPING %s%c",
-				                            Sender.getData(), X_DELIM, szData, X_DELIM).c_str());
+				                            Sender.c_str(), X_DELIM, szData, X_DELIM).c_str());
 			// Get next message
 			pMsg = pEnd;
 			if (*pMsg == X_DELIM) pMsg++;

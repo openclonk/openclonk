@@ -46,31 +46,31 @@ inline C4NetIOPacket MkC4NetIOPacket(char cStatus, const class C4PacketBase &Pkt
 // Converts the network filename separator to the native filename separator
 struct C4NetFilenameAdapt
 {
-	StdStrBuf &FileName;
-	explicit C4NetFilenameAdapt(StdStrBuf &FileName) : FileName(FileName) { }
+	std::string &FileName;
+	explicit C4NetFilenameAdapt(std::string &FileName) : FileName(FileName) { }
 	inline void CompileFunc(StdCompiler *pComp) const
 	{
 #ifdef _WIN32
 		pComp->Value(FileName);
 #else
-		StdCopyStrBuf FileName2;
-		if (pComp->isSerializer() && FileName)
+		std::string FileName2;
+		if (pComp->isSerializer())
 		{
-			FileName2.Copy(FileName);
-			SReplaceChar(FileName2.getMData(),DirectorySeparator,'\\');
+			FileName2 = FileName;
+			ReplaceChar(FileName2, DirectorySeparator, '\\');
 		}
 		pComp->Value(FileName2);
 		if (pComp->isDeserializer())
 		{
-			FileName.Take(FileName2);
-			SReplaceChar(FileName.getMData(),'\\',DirectorySeparator);
+			FileName = std::move(FileName2);
+			ReplaceChar(FileName, '\\', DirectorySeparator);
 		}
 #endif
 	}
 	template <class T> bool operator == (const T &rVal) { return FileName == rVal; }
 	template <class T> C4NetFilenameAdapt &operator = (const T &rVal) { FileName = rVal; return *this; }
 };
-inline C4NetFilenameAdapt mkNetFilenameAdapt(StdStrBuf &FileName) { return C4NetFilenameAdapt(FileName); }
+inline C4NetFilenameAdapt mkNetFilenameAdapt(std::string &FileName) { return C4NetFilenameAdapt(FileName); }
 
 // enumaration of all used packet types
 enum C4PacketType

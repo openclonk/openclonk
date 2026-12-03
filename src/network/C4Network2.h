@@ -149,7 +149,7 @@ protected:
 	C4GameLobby::Countdown *pLobbyCountdown{nullptr};
 
 	// master server used
-	StdCopyStrBuf MasterServerAddress;
+	std::string MasterServerAddress;
 
 	// clients
 	int32_t iNextClientID{0};
@@ -169,7 +169,7 @@ protected:
 	class C4LeagueClient *pLeagueClient{nullptr};
 
 	// game password
-	StdStrBuf sPassword;
+	std::string sPassword;
 
 	// connection failed because password needed?
 	bool fWrongPassword;
@@ -195,7 +195,7 @@ protected:
 
 	// puncher
 	C4NetpuncherID NetpuncherGameID;
-	StdCopyStrBuf NetpuncherAddr;
+	std::string NetpuncherAddr;
 
 public:
 
@@ -214,8 +214,8 @@ public:
 	bool isObservingAllowed() const { return fAllowObserve; }
 
 	class C4GameLobby::MainDlg *GetLobby() const { return pLobby; } // lobby publication
-	const char *GetPassword() const { return sPassword.getData(); } // Oh noez, now the password is public!
-	bool isPassworded() const { return !sPassword.isNull(); }
+	const char *GetPassword() const { return sPassword.c_str(); } // Oh noez, now the password is public!
+	bool isPassworded() const { return !sPassword.empty(); }
 
 	// initialization result type
 	enum InitResult
@@ -250,7 +250,7 @@ public:
 	void SetAllowObserve(bool fAllow);
 	void SetCtrlMode(int32_t iCtrlMode);
 	void SetPassword(const char *szToPassword);
-	StdStrBuf QueryClientPassword(); // ask client for a password; empty if user canceled
+	std::string QueryClientPassword(); // ask client for a password; empty if user canceled
 
 	// interface for C4Network2IO
 	void OnConn(C4Network2IOConnection *pConn);
@@ -306,7 +306,7 @@ public:
 	// netpuncher
 	C4NetpuncherID::value& getNetpuncherGameID(C4NetIO::HostAddress::AddressFamily family);
 	C4NetpuncherID getNetpuncherGameID() const { return NetpuncherGameID; };
-	StdStrBuf getNetpuncherAddr() const { return NetpuncherAddr; }
+	const std::string &getNetpuncherAddr() const { return NetpuncherAddr; }
 
 protected:
 
@@ -317,9 +317,9 @@ protected:
 
 	// handling of own packets
 	void HandleConn(const class C4PacketConn &Pkt, C4Network2IOConnection *pConn, C4Network2Client *pClient);
-	bool CheckConn(const C4ClientCore &CCore, C4Network2IOConnection *pConn, C4Network2Client *pClient, StdStrBuf * szReply);
-	bool HostConnect(const C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStrBuf *szReply);
-	bool Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, StdStrBuf *szReply);
+	bool CheckConn(const C4ClientCore &CCore, C4Network2IOConnection *pConn, C4Network2Client *pClient, std::string *szReply);
+	bool HostConnect(const C4ClientCore &CCore, C4Network2IOConnection *pConn, std::string *szReply);
+	bool Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, std::string *szReply);
 	void HandleConnRe(const class C4PacketConnRe &Pkt, C4Network2IOConnection *pConn, C4Network2Client *pClient);
 	void HandleStatus(const C4Network2Status &nStatus);
 	void HandleStatusAck(const C4Network2Status &nStatus, C4Network2Client *pClient);
