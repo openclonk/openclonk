@@ -65,9 +65,9 @@ private:
 		C4GUI::Edit *pInputEdit;
 		int32_t iBackBufferIndex;   // chat message history index
 		SheetType eType;
-		StdStrBuf sIdent;
+		std::string sIdent;
 		bool fHasUnread;
-		StdStrBuf sChatTitle; // topic for channels; name+ident for queries; server name for server sheet
+		std::string sChatTitle; // topic for channels; name+ident for queries; server name for server sheet
 
 		C4KeyBinding *pKeyHistoryUp, *pKeyHistoryDown; // keys used to scroll through chat history
 
@@ -77,10 +77,10 @@ private:
 
 		C4GUI::Edit *GetInputEdit() const { return pInputEdit; }
 		SheetType GetSheetType() const { return eType; }
-		const char *GetIdent() const { return sIdent.getData(); }
-		void SetIdent(const char *szToIdent) { sIdent.Copy(szToIdent); }
-		const char *GetChatTitle() const { return sChatTitle.getData(); }
-		void SetChatTitle(const char *szNewTitle) { sChatTitle.Copy(szNewTitle); }
+		const char *GetIdent() const { return sIdent.empty() ? nullptr : sIdent.c_str(); }
+		void SetIdent(const char *szToIdent) { sIdent = szToIdent ? szToIdent : ""; }
+		const char *GetChatTitle() const { return sChatTitle.c_str(); }
+		void SetChatTitle(const char *szNewTitle) { sChatTitle = szNewTitle ? szNewTitle : ""; }
 
 		void AddTextLine(const char *szText, uint32_t dwClr);
 		void DoError(const char *szError);
@@ -110,7 +110,7 @@ private:
 	C4GUI::Edit *pEdtLoginNick, *pEdtLoginPass, *pEdtLoginRealName, *pEdtLoginChannel;
 	C4GUI::Button *pBtnLogin;
 
-	StdStrBuf sTitle;
+	std::string sTitle;
 	C4GUI::BaseInputCallback *pTitleChangeBC;
 
 	C4Network2IRCClient *pIRCClient;
@@ -137,7 +137,8 @@ public:
 	bool DlgEnter();
 	void OnSec1Timer() { Update(); }              // timer proc
 	bool ProcessInput(const char *szInput, ChatSheet *pChatSheet); // process chat input - return false if no more pasting is to be done (i.e., on /quit or /part in channel)
-	const char *GetTitle() { return sTitle.getData(); }
+	const char *GetTitle() { return sTitle.c_str(); }
+
 	void UserQueryQuit();
 	ChatSheet *OpenQuery(const char *szForNick, bool fSelect, const char *szIdentFallback);
 

@@ -58,12 +58,12 @@ public:
 private:
 	C4StartupNetDlg *pNetDlg;
 	C4GUI::ListBox *pList;
-	StdStrBuf sRefClientAddress;      // set during reference retrieval: reference server address
+	std::string sRefClientAddress;    // set during reference retrieval: reference server address
 	C4Network2RefClient *pRefClient; // set during reference retrieval: reference request client
 	C4Network2Reference *pRef;       // set for retrieved references
 	
 	bool fError;                     // if set, the label was changed to an error message and no more updates are done
-	StdStrBuf sError;
+	std::string sError;
 	QueryType eQueryType;            // valid if pRefClient is set: Where the ref query is originating
 
 	time_t iTimeout;             // lifetime: If set, marks time when the item is removed or should re-query
@@ -81,7 +81,7 @@ private:
 	C4Rect rctIconSmall;    // bounds for small icon
 	C4Rect rctIconLarge;    // bounds for large icon
 
-	StdStrBuf sInfoText[InfoLabelCount];
+	std::string sInfoText[InfoLabelCount];
 
 	bool QueryReferences();
 	static const char *GetQueryTypeName(QueryType eQueryType); // name of QueryType values
@@ -111,7 +111,8 @@ public:
 	void UpdateCollapsed(bool fToCollapseValue);
 	void SetVisibility(bool fToValue) override;
 
-	const char *GetError() { return fError ? sError.getData() : nullptr; } // return error message, if any is set
+	const char *GetError() { return (fError && !sError.empty()) ? sError.c_str() : nullptr; } // return error message, if any is set
+
 	C4Network2Reference *GrabReference(); // grab the reference so it won't be deleted when this item is removed
 	C4Network2Reference *GetReference() const { return pRef; } // have a look at the reference
 	bool IsSameHost(const C4Network2Reference *pRef2); // check whether the reference was created by the same host as this one
@@ -147,7 +148,8 @@ private:
 	C4StartupNetListEntry *pMasterserverClient{nullptr}; // set if masterserver query is enabled: Checks clonk.de for new games
 	bool fIsCollapsed{false}; // set if the number of games in the list requires them to be displayed in a condensed format
 	bool fUpdatingList{false}; // set during list update - prevent selection update calls
-	StdCopyStrBuf UpdateURL; // set if update button is visible: Version to be updated to
+	std::string UpdateURL; // set if update button is visible: Version to be updated to
+
 
 	C4Network2IODiscoverClient DiscoverClient; // disocver client to search for local hosts
 	int iGameDiscoverInterval{0};                 // next time until a game discovery is started

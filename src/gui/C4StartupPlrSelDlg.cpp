@@ -1670,10 +1670,11 @@ void C4StartupPlrPropertiesDlg::SetNewPicture(const char *szFromFilename)
 
 void C4StartupPlrPropertiesDlg::OnPictureBtn(C4GUI::Control *pBtn)
 {
-	StdStrBuf sNewPic;
+	std::string sNewPic;
 	if (C4PortraitSelDlg::SelectPortrait(GetScreen(), &sNewPic))
 	{
-		SetNewPicture(sNewPic.getData());
+		SetNewPicture(sNewPic.empty() ? nullptr : sNewPic.c_str());
+
 	}
 }
 

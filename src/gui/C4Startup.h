@@ -117,7 +117,8 @@ private:
 	bool fInStartup{false}, fLastDlgWasBack;
 	static C4Startup *pInstance; // singleton instance
 	static DialogID eLastDlgID;
-	static StdCopyStrBuf sSubDialog; // subdialog to go into (e.g.: property sheet in options dialog)
+	static std::string sSubDialog; // subdialog to go into (e.g.: property sheet in options dialog); empty for none
+
 
 	C4StartupDlg *pLastDlg{nullptr}, *pCurrDlg{nullptr}; // startup dlg that is currently shown, and dialog that was last shown
 

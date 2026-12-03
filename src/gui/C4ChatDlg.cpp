@@ -89,7 +89,7 @@ int32_t C4ChatControl::ChatSheet::NickItem::SortFunc(const C4GUI::Element *pEl1,
 C4ChatControl::ChatSheet::ChatSheet(C4ChatControl *pChatControl, const char *szTitle, const char *szIdent, SheetType eType)
 		: C4GUI::Tabular::Sheet(szTitle, C4Rect(0,0,10,10), C4GUI::Ico_None, true, false), pChatControl(pChatControl), pNickList(nullptr), pInputLbl(nullptr), iBackBufferIndex(-1), eType(eType), fHasUnread(false)
 {
-	if (szIdent) sIdent.Copy(szIdent);
+	if (szIdent) sIdent = szIdent;
 	// create elements - positioned later
 	C4Rect rcDefault(0,0,10,10);
 	pChatBox = new C4GUI::TextWindow(rcDefault,0,0,0,100,4096,"  ",false,nullptr,0,true);
@@ -200,14 +200,14 @@ void C4ChatControl::ChatSheet::OnNickDblClick(class C4GUI::Element *pEl)
 void C4ChatControl::ChatSheet::AddTextLine(const char *szText, uint32_t dwClr)
 {
 	// strip stuff that would confuse Clonk
-	StdStrBuf sText; sText.Copy(szText);
+	std::string sText(szText ? szText : "");
 	for (char c='\x01'; c<' '; ++c)
-		sText.ReplaceChar(c, ' ');
+		ReplaceChar(sText, c, ' ');
 	// convert incoming Windows-1252
-	sText.EnsureUnicode();
+	EnsureUnicode(sText);
 	// add text line to chat box
 	CStdFont *pUseFont = &::GraphicsResource.TextFont;
-	pChatBox->AddTextLine(sText.getData(), pUseFont, dwClr, true, false);
+	pChatBox->AddTextLine(sText.c_str(), pUseFont, dwClr, true, false);
 	pChatBox->ScrollToBottom();
 	// sheet now has unread messages if not selected
 	if (!fHasUnread && !IsActiveSheet())
@@ -255,8 +255,8 @@ void C4ChatControl::ChatSheet::Update(bool fLock)
 			if (!pIRCChan->isUsersLocked()) UpdateUsers(pIRCChan->getUsers());
 			// update topic
 			const char *szTopic = pIRCChan->getTopic();
-			sChatTitle.Format("%s%s%s", sIdent.getData(), szTopic ? ": " : "", szTopic ? szTopic : "");
-			sChatTitle.EnsureUnicode();
+			sChatTitle = FormatString("%s%s%s", sIdent.c_str(), szTopic ? ": " : "", szTopic ? szTopic : "");
+			EnsureUnicode(sChatTitle);
 		}
 	}
 }
@@ -311,7 +311,7 @@ void C4ChatControl::ChatSheet::UserClose()
 
 	case CS_Channel:
 		// channel: Send part. Close done by server.
-		pChatControl->getIRCClient()->Part(sIdent.getData());
+		pChatControl->getIRCClient()->Part(GetIdent());
 		break;
 
 	case CS_Query:
@@ -363,7 +363,6 @@ C4ChatControl::C4ChatControl(C4Network2IRCClient *pnIRCClient) : C4GUI::Window()
 	pSheetChats->AddElement(pTabChats);
 	// initial connection values
 	const char *szNick = Config.IRC.Nick, *szRealName = Config.IRC.RealName;
-	StdStrBuf sNick, sRealName;
 	if (!*szNick) szNick = Config.Network.Nick.getData();
 	pEdtLoginNick->SetText(szNick, false);
 	pEdtLoginRealName->SetText(szRealName, false);
@@ -519,9 +518,8 @@ void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 	SCopy(sRealName.getData(), Config.IRC.RealName, CFG_MaxString);
 	SCopy(sChannel.getData(), Config.IRC.Channel, CFG_MaxString);
 	// show chat warning
-	StdStrBuf sWarnMsg;
-	sWarnMsg.Format(LoadResStr("IDS_MSG_YOUAREABOUTTOCONNECTTOAPU"), sServer.getData());
-	if (!GetScreen()->ShowMessageModal(sWarnMsg.getData(), LoadResStr("IDS_MSG_CHATDISCLAIMER"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, &Config.Startup.HideMsgIRCDangerous))
+	std::string sWarnMsg = FormatString(LoadResStr("IDS_MSG_YOUAREABOUTTOCONNECTTOAPU"), sServer.getData());
+	if (!GetScreen()->ShowMessageModal(sWarnMsg.c_str(), LoadResStr("IDS_MSG_CHATDISCLAIMER"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, &Config.Startup.HideMsgIRCDangerous))
 		return;
 	// set up IRC callback
 	pIRCClient->SetNotify(&Application.InteractiveThread);
@@ -617,7 +615,7 @@ void C4ChatControl::Update()
 	for (; pMsg; pMsg = pMsg->getNext())
 	{
 		// get target sheet to put message into
-		ChatSheet *pChatSheet; StdStrBuf sUser, sIdent;
+		ChatSheet *pChatSheet; std::string sUser, sIdent;
 		bool fMsgToService = false;
 		if (pMsg->getType() == MSG_Server)
 		{
@@ -626,15 +624,15 @@ void C4ChatControl::Update()
 		}
 		else
 		{
-			if (pMsg->getType() != MSG_Status) sUser.Copy(pMsg->getSource());
-			if (!sUser.SplitAtChar('!', &sIdent)) sIdent.Ref(sUser);
+			if (pMsg->getType() != MSG_Status && pMsg->getSource()) sUser = pMsg->getSource();
+			if (auto ident = SplitAtChar(sUser, '!')) sIdent = std::move(*ident); else sIdent = sUser;
 			// message: Either channel or user message (or channel notify). Get correct sheet.
 			if (pMsg->isChannel())
 			{
 				// if no sheet is found, don't create - assume it's an outdated message with the cahnnel window already closed
 				pChatSheet = GetSheetByIdent(pMsg->getTarget(), ChatSheet::CS_Channel);
 			}
-			else if (IsServiceName(sUser.getData()))
+			else if (IsServiceName(sUser.c_str()))
 			{
 				// notices and messages by services always in server sheet
 				pChatSheet = GetServerSheet();
@@ -645,12 +643,12 @@ void C4ChatControl::Update()
 				pChatSheet = GetActiveChatSheet();
 				if (!pChatSheet) pChatSheet = GetServerSheet();
 			}
-			else if (pMsg->getType() == MSG_Status || !sUser.getLength())
+			else if (pMsg->getType() == MSG_Status || sUser.empty())
 			{
 				// server message
 				pChatSheet = GetServerSheet();
 			}
-			else if (sUser == pIRCClient->getUserName())
+			else if (pIRCClient->getUserName() && sUser == pIRCClient->getUserName())
 			{
 				// private message by myself
 				// message to a service into service window; otherwise (new) query
@@ -668,58 +666,58 @@ void C4ChatControl::Update()
 			else
 			{
 				// private message
-				pChatSheet = OpenQuery(sUser.getData(), false, sIdent.getData());
+				pChatSheet = OpenQuery(sUser.c_str(), false, sIdent.empty() ? nullptr : sIdent.c_str());
 				if (pChatSheet) pChatSheet->SetChatTitle(pMsg->getSource());
 			}
 		}
 		if (pChatSheet)
 		{
 			// get message formatting and color
-			StdStrBuf sMsg; uint32_t dwClr = C4GUI_MessageFontClr;
+			std::string sMsg; uint32_t dwClr = C4GUI_MessageFontClr;
 			switch (pMsg->getType())
 			{
 			case MSG_Server:
-				sMsg.Format("- %s", pMsg->getData());
+				sMsg = FormatString("- %s", pMsg->getData());
 				break;
 
 			case MSG_Status:
-				sMsg.Format("- %s", pMsg->getData());
+				sMsg = FormatString("- %s", pMsg->getData());
 				dwClr = C4GUI_InactMessageFontClr;
 				break;
 
 			case MSG_Notice:
-				if (sUser.getLength())
-					if (sUser != pIRCClient->getUserName())
-						sMsg.Format("-%s- %s", sUser.getData(), pMsg->getData());
+				if (!sUser.empty())
+					if (!pIRCClient->getUserName() || sUser != pIRCClient->getUserName())
+						sMsg = FormatString("-%s- %s", sUser.c_str(), pMsg->getData());
 					else
-						sMsg.Format("-> -%s- %s", pMsg->getTarget(), pMsg->getData());
+						sMsg = FormatString("-> -%s- %s", pMsg->getTarget(), pMsg->getData());
 				else
-					sMsg.Format("* %s", pMsg->getData());
+					sMsg = FormatString("* %s", pMsg->getData());
 				dwClr = C4GUI_NotifyFontClr;
 				break;
 
 			case MSG_Message:
 				if (fMsgToService)
-					sMsg.Format("-> *%s* %s", pMsg->getTarget(), pMsg->getData());
-				else if (sUser.getLength())
-					sMsg.Format("<%s> %s", sUser.getData(), pMsg->getData());
+					sMsg = FormatString("-> *%s* %s", pMsg->getTarget(), pMsg->getData());
+				else if (!sUser.empty())
+					sMsg = FormatString("<%s> %s", sUser.c_str(), pMsg->getData());
 				else
-					sMsg.Format("* %s", pMsg->getData());
+					sMsg = FormatString("* %s", pMsg->getData());
 				break;
 
 			case MSG_Action:
-				if (sUser.getLength())
-					sMsg.Format("* %s %s", sUser.getData(), pMsg->getData());
+				if (!sUser.empty())
+					sMsg = FormatString("* %s %s", sUser.c_str(), pMsg->getData());
 				else
-					sMsg.Format("* %s", pMsg->getData());
+					sMsg = FormatString("* %s", pMsg->getData());
 				break;
 
 			default:
-				sMsg.Format("??? %s", pMsg->getData());
+				sMsg = FormatString("??? %s", pMsg->getData());
 				dwClr = C4GUI_ErrorFontClr;
 				break;
 			}
-			pChatSheet->AddTextLine(sMsg.getData(), dwClr);
+			pChatSheet->AddTextLine(sMsg.c_str(), dwClr);
 		}
 	}
 	// OK; all messages processed. Delete overflow messages.
@@ -756,7 +754,7 @@ C4ChatControl::ChatSheet *C4ChatControl::OpenQuery(const char *szForNick, bool f
 
 void C4ChatControl::UpdateTitle()
 {
-	StdCopyStrBuf sNewTitle;
+	std::string sNewTitle;
 	if (pTabMain->GetActiveSheetIndex() == 0)
 	{
 		// login title
@@ -776,7 +774,7 @@ void C4ChatControl::UpdateTitle()
 	// call update proc only if title changed
 	if (sTitle != sNewTitle)
 	{
-		sTitle.Take(std::move(sNewTitle));
+		sTitle = std::move(sNewTitle);
 		if (pTitleChangeBC) pTitleChangeBC->OnOK(sTitle);
 	}
 	// reload the channel join string from config to fetch C4Network2IRCClient's changes
@@ -814,92 +812,95 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 	// command?
 	if (*szInput == '/' && !SEqual2NoCase(szInput + 1, "me "))
 	{
-		StdStrBuf sCommand, sParam(""); sCommand.Copy(szInput+1);
-		sCommand.SplitAtChar(' ', &sParam);
-		if (SEqualNoCase(sCommand.getData(), "help"))
+		std::string sCommand(szInput+1), sParam;
+		if (auto param = SplitAtChar(sCommand, ' ')) sParam = std::move(*param);
+		if (SEqualNoCase(sCommand.c_str(), "help"))
 		{
 			pChatSheet->DoError(LoadResStr("IDS_ERR_HELPCMD"));
 			fResult = false;
 		}
-		else if (SEqualNoCase(sCommand.getData(), "quit"))
+		else if (SEqualNoCase(sCommand.c_str(), "quit"))
 		{
 			// query disconnect from IRC server
-			fIRCSuccess = pIRCClient->Quit(sParam.getData());
+			fIRCSuccess = pIRCClient->Quit(sParam.c_str());
 			fResult = false;
 		}
-		else if (SEqualNoCase(sCommand.getData(), "part"))
+		else if (SEqualNoCase(sCommand.c_str(), "part"))
 		{
 			// part channel. Default to current channel if typed within a channel
-			if (!sParam.getLength() && pChatSheet->GetSheetType() == ChatSheet::CS_Channel)
+			if (sParam.empty() && pChatSheet->GetSheetType() == ChatSheet::CS_Channel)
 			{
-				sParam.Copy(pChatSheet->GetIdent());
+				if (pChatSheet->GetIdent()) sParam = pChatSheet->GetIdent();
 				fResult = false;
 			}
-			fIRCSuccess = pIRCClient->Part(sParam.getData());
+			fIRCSuccess = pIRCClient->Part(sParam.c_str());
 		}
-		else if (SEqualNoCase(sCommand.getData(), "join") || SEqualNoCase(sCommand.getData(), "j"))
+		else if (SEqualNoCase(sCommand.c_str(), "join") || SEqualNoCase(sCommand.c_str(), "j"))
 		{
-			if (!sParam.getLength()) sParam.Copy(Config.IRC.Channel);
-			fIRCSuccess = pIRCClient->Join(sParam.getData());
+			if (sParam.empty()) sParam = Config.IRC.Channel;
+			fIRCSuccess = pIRCClient->Join(sParam.c_str());
 		}
-		else if (SEqualNoCase(sCommand.getData(), "notice") || SEqualNoCase(sCommand.getData(), "msg"))
+		else if (SEqualNoCase(sCommand.c_str(), "notice") || SEqualNoCase(sCommand.c_str(), "msg"))
 		{
-			bool fMsg = SEqualNoCase(sCommand.getData(), "msg");
-			StdStrBuf sMsg;
-			if (!sParam.SplitAtChar(' ', &sMsg) || !sMsg.getLength())
+			bool fMsg = SEqualNoCase(sCommand.c_str(), "msg");
+			std::optional<std::string> sMsg = SplitAtChar(sParam, ' ');
+			if (!sMsg || sMsg->empty())
 			{
-				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.getData()).c_str());
+				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.c_str()).c_str());
 			}
 			else
 			{
 				if (fMsg)
-					fIRCSuccess = pIRCClient->Message(sParam.getData(), sMsg.getData());
+					fIRCSuccess = pIRCClient->Message(sParam.c_str(), sMsg->c_str());
 				else
-					fIRCSuccess = pIRCClient->Notice(sParam.getData(), sMsg.getData());
+					fIRCSuccess = pIRCClient->Notice(sParam.c_str(), sMsg->c_str());
 			}
 		}
-		else if (SEqualNoCase(sCommand.getData(), "raw"))
+		else if (SEqualNoCase(sCommand.c_str(), "raw"))
 		{
-			if (!sParam.getLength())
-				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.getData()).c_str());
+			if (sParam.empty())
+
+				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.c_str()).c_str());
 			else
-				fIRCSuccess = pIRCClient->Send(sParam.getData());
+				fIRCSuccess = pIRCClient->Send(sParam.c_str());
 		}
-		else if (SEqualNoCase(sCommand.getData(), "ns") || SEqualNoCase(sCommand.getData(), "cs") || SEqualNoCase(sCommand.getData(), "ms"))
+		else if (SEqualNoCase(sCommand.c_str(), "ns") || SEqualNoCase(sCommand.c_str(), "cs") || SEqualNoCase(sCommand.c_str(), "ms"))
 		{
-			if (!sParam.getLength())
-				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.getData()).c_str());
+			if (sParam.empty())
+
+				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.c_str()).c_str());
 			else
 			{
 				const char *szMsgTarget;
-				if (SEqualNoCase(sCommand.getData(), "ns")) szMsgTarget = "NickServ";
-				else if (SEqualNoCase(sCommand.getData(), "cs")) szMsgTarget = "ChanServ";
+				if (SEqualNoCase(sCommand.c_str(), "ns")) szMsgTarget = "NickServ";
+				else if (SEqualNoCase(sCommand.c_str(), "cs")) szMsgTarget = "ChanServ";
 				else                                             szMsgTarget = "MemoServ";
-				fIRCSuccess = pIRCClient->Message(szMsgTarget, sParam.getData());
+				fIRCSuccess = pIRCClient->Message(szMsgTarget, sParam.c_str());
 			}
 		}
-		else if (SEqualNoCase(sCommand.getData(), "query") || SEqualNoCase(sCommand.getData(), "q"))
+		else if (SEqualNoCase(sCommand.c_str(), "query") || SEqualNoCase(sCommand.c_str(), "q"))
 		{
-			if (!sParam.getLength())
-				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.getData()).c_str());
+			if (sParam.empty())
+
+				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INSUFFICIENTPARAMETERS"), sCommand.c_str()).c_str());
 			else
 			{
-				StdStrBuf sMsg;
-				sParam.SplitAtChar(' ', &sMsg);
-				OpenQuery(sParam.getData(), true, nullptr);
+				SplitAtChar(sParam, ' ');
+				OpenQuery(sParam.c_str(), true, nullptr);
 			}
 		}
-		else if (SEqualNoCase(sCommand.getData(), "nick"))
+		else if (SEqualNoCase(sCommand.c_str(), "nick"))
 		{
-			if (C4InVal::ValidateString(sParam, C4InVal::VAL_IRCName))
-				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INVALIDNICKNAME2"), sCommand.getData()).c_str());
+			StdStrBuf sNick(sParam);
+			if (C4InVal::ValidateString(sNick, C4InVal::VAL_IRCName))
+				pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_INVALIDNICKNAME2"), sCommand.c_str()).c_str());
 			else
-				fIRCSuccess = pIRCClient->ChangeNick(sParam.getData());
+				fIRCSuccess = pIRCClient->ChangeNick(sParam.c_str());
 		}
 		else
 		{
 			// unknown command
-			pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_UNKNOWNCMD"), sCommand.getData()).c_str());
+			pChatSheet->DoError(FormatString(LoadResStr("IDS_ERR_UNKNOWNCMD"), sCommand.c_str()).c_str());
 		}
 	}
 	else

@@ -31,8 +31,8 @@ static int edittext_toi(HWND hWnd, int field)
 {
 	WCHAR buf[512]; buf[511] = 0;
 	GetDlgItemTextW(hWnd,field,buf,509);
-	StdStrBuf data(buf);
-	const char* bufp = data.getData();
+	std::string data = WStrToString(buf);
+	const char* bufp = data.c_str();
 	while(*bufp == ' ') ++bufp;
 	int res = strtol(bufp, nullptr, 0);
 	if(errno != ERANGE)
@@ -157,7 +157,8 @@ void ShowGfxErrorDialog()
 			MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
 			(LPTSTR) &lpMsgBuf,
 			0, nullptr );
-		LogF("Error in GfxErrorDlg: %d - %s", err, StdStrBuf((wchar_t*)lpMsgBuf).getData());
+		LogF("Error in GfxErrorDlg: %d - %s", err, WStrToString((wchar_t*)lpMsgBuf).c_str());
+
 		LocalFree(lpMsgBuf);
 	}
 

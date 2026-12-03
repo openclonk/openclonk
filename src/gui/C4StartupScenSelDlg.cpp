@@ -1781,12 +1781,17 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	if (pStartScen->GetC4S().Definitions.AllowUserChange)
 	{
 		// get definitions as user selects them
-		StdStrBuf sDefinitions;
-		if (!pStartScen->GetC4S().Definitions.GetModules(&sDefinitions)) sDefinitions.Copy("Objects.ocd");
+		StdStrBuf DefinitionModules;
+		std::string sDefinitions;
+		if (pStartScen->GetC4S().Definitions.GetModules(&DefinitionModules))
+			sDefinitions = DefinitionModules;
+		else
+			sDefinitions = "Objects.ocd";
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;
-		SCopy(sDefinitions.getData(), ::Game.DefinitionFilenames, (sizeof Game.DefinitionFilenames)-1);
+		SCopy(sDefinitions.c_str(),
+ ::Game.DefinitionFilenames, (sizeof Game.DefinitionFilenames)-1);
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway

@@ -24,7 +24,9 @@
 #include "gui/C4DownloadDlg.h"
 
 #ifdef _WIN32
+#include "platform/C4windowswrapper.h"
 #include <shellapi.h>
+
 #else
 #include <fcntl.h>
 #include <sys/wait.h>
@@ -84,9 +86,9 @@ void C4UpdateDlg::UpdateText()
 	{
 		if (errno == EAGAIN)
 			return;
-		StdStrBuf Errormessage = FormatString("read error from c4group: %s", strerror(errno));
-		Log(Errormessage.getData());
-		AddLine(Errormessage.getData());
+		std::string Errormessage = FormatString("read error from c4group: %s", strerror(errno));
+		Log(Errormessage.c_str());
+		AddLine(Errormessage.c_str());
 		UpdateRunning = false;
 		succeeded = false;
 	}
@@ -158,12 +160,12 @@ bool C4UpdateDlg::DoUpdate(const char *szUpdateURL, C4GUI::Screen *pScreen)
 	}
 
 	// Determine local filename for update group
-	StdCopyStrBuf strLocalFilename(Config.AtTempPath(GetFilename(szUpdateURL)));
-	StdCopyStrBuf strRemoteURL(szUpdateURL);
+	std::string strLocalFilename(Config.AtTempPath(GetFilename(szUpdateURL)));
+	std::string strRemoteURL(szUpdateURL);
 	// cut off http://
-	strRemoteURL.Replace("http://","");
+	ReplaceAll(strRemoteURL, "http://", "");
 	// Download update group
-	if (!C4DownloadDlg::DownloadFile(LoadResStr("IDS_TYPE_UPDATE"), pScreen, strRemoteURL.getData(), strLocalFilename.getData(), LoadResStr("IDS_MSG_UPDATENOTAVAILABLE")))
+	if (!C4DownloadDlg::DownloadFile(LoadResStr("IDS_TYPE_UPDATE"), pScreen, strRemoteURL.c_str(), strLocalFilename.c_str(), LoadResStr("IDS_MSG_UPDATENOTAVAILABLE")))
 	{
 		// Download failed, open browser so the user can download a full package
 		RedirectToDownloadPage();
@@ -172,14 +174,14 @@ bool C4UpdateDlg::DoUpdate(const char *szUpdateURL, C4GUI::Screen *pScreen)
 	}
 
 	// Apply downloaded update
-	return ApplyUpdate(strLocalFilename.getData(), true, pScreen);
+	return ApplyUpdate(strLocalFilename.c_str(), true, pScreen);
 }
 
 bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4GUI::Screen *pScreen)
 {
 	// Apply update: If the update file is a .ocu, it will extract c4group and apply the update.
 	// If the update file is an installer, it will just launch that installer.
-	StdStrBuf strUpdateProgEx, strUpdateArgs;
+	std::string strUpdateProgEx, strUpdateArgs;
 	bool fIsGroupUpdate = SEqualNoCase(GetExtension(strUpdateFile), C4CFN_UpdateGroupExtension+1);
 	// Is this an update executable or an update group?
 	if (fIsGroupUpdate)
@@ -188,14 +190,13 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		// Find a place to extract the update
 		Config.MakeTempUpdateFolder();
 		// Determine name of update program
-		StdStrBuf strUpdateProg;
-		strUpdateProg.Copy(C4CFN_UpdateProgram);
+		std::string strUpdateProg = C4CFN_UpdateProgram;
 		// Windows: manually append extension because ExtractEntry() cannot properly glob and Extract() doesn't return failure values
 #ifdef _WIN32
 		strUpdateProg += ".exe";
 #endif
 		// Determine name of local extract of update program
-		strUpdateProgEx.Copy(Config.AtTempUpdatePath(strUpdateProg.getData()));
+		strUpdateProgEx = Config.AtTempUpdatePath(strUpdateProg.c_str());
 
 		// Extract update program (the update should be applied using the new version)
 		C4Group UpdateGroup;
@@ -205,9 +206,9 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 			return false;
 		}
 		// Look for update program at top level
-		if (!UpdateGroup.ExtractEntry(strUpdateProg.getData(), strUpdateProgEx.getData()))
+		if (!UpdateGroup.ExtractEntry(strUpdateProg.c_str(), strUpdateProgEx.c_str()))
 		{
-			LogF("Error extracting \"%s\": %s", strUpdateProg.getData(), UpdateGroup.GetError());
+			LogF("Error extracting \"%s\": %s", strUpdateProg.c_str(), UpdateGroup.GetError());
 			return false;
 		}
 		// Extract any needed library files
@@ -217,7 +218,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		// Notice: even if the update program and update group are in the temp path, they must be executed in our working directory
 		DWORD ProcessID = GetCurrentProcessId();
 		//strUpdateArgs.Format("\"%s\" \"%s\" %s %lu", strUpdateProgEx.getData(), strUpdateFile, fDeleteUpdate ? "-yd" : "-y", (unsigned long)ProcessID);
-		strUpdateArgs.Format("\"%s\" %s %lu", strUpdateFile, fDeleteUpdate ? "-yd" : "-y", (unsigned long)ProcessID);
+		strUpdateArgs = FormatString("\"%s\" %s %lu", strUpdateFile, fDeleteUpdate ? "-yd" : "-y", (unsigned long)ProcessID);
 
 #if 0 // debug code to reroute updating via batch file
 		CStdFile f; - reroute via vi
@@ -235,7 +236,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		strUpdateProgEx = strUpdateFile;
 		strUpdateArgs = "";
 		// if group was downloaded to temp path, delete it from there
-		if (fDeleteUpdate) SCopy(strUpdateProgEx.getData(), Config.General.TempUpdatePath, CFG_MaxString);
+		if (fDeleteUpdate) SCopy(strUpdateProgEx.c_str(), Config.General.TempUpdatePath, CFG_MaxString);
 	}
 
 	// Execute update program
@@ -245,7 +246,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 #ifdef _WIN32
 	// Notice: even if the update program and update group are in the temp path, they must be executed in our working directory
 	// the magic verb "runas" opens the update program in a shell requesting elevation
-	int iError = (intptr_t)ShellExecute(nullptr, L"runas", strUpdateProgEx.GetWideChar(), strUpdateArgs.GetWideChar(), Config.General.ExePath.GetWideChar(), SW_SHOW);
+	int iError = (intptr_t)ShellExecute(nullptr, L"runas", GetWideChar(strUpdateProgEx.c_str()), GetWideChar(strUpdateArgs.c_str()), Config.General.ExePath.GetWideChar(), SW_SHOW);
 	if (iError <= 32) return false;
 
 	// must quit ourselves for update program to work
@@ -294,9 +295,9 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 
 bool C4UpdateDlg::IsValidUpdate(const char *szVersion)
 {
-	StdStrBuf strVersion; strVersion.Format("%d.%d", C4XVER1, C4XVER2);
+	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
 	if (szVersion == nullptr || strlen(szVersion) == 0) return false;
-	return strcmp(szVersion,strVersion.getData()) != 0;
+	return strcmp(szVersion,strVersion.c_str()) != 0;
 }
 
 bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
@@ -317,9 +318,9 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 
 	C4Network2UpdateClient UpdateClient;
 	bool fSuccess = false, fAborted = false;
-	StdStrBuf strVersion; strVersion.Format("%d.%d", C4XVER1, C4XVER2);
-	StdStrBuf strQuery; strQuery.Format("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.getData(), C4_OS);
-	if (UpdateClient.Init() && UpdateClient.SetServer(strQuery.getData()) && UpdateClient.QueryUpdateURL())
+	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
+	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress, strVersion.c_str(), C4_OS);
+	if (UpdateClient.Init() && UpdateClient.SetServer(strQuery.c_str()) && UpdateClient.QueryUpdateURL())
 	{
 		UpdateClient.SetNotify(&Application.InteractiveThread);
 		Application.InteractiveThread.AddProc(&UpdateClient);
@@ -348,14 +349,15 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 	// Error during update check
 	if (!fSuccess)
 	{
-		StdStrBuf sError; sError.Copy(LoadResStr("IDS_MSG_UPDATEFAILED"));
+		std::string sError = LoadResStr("IDS_MSG_UPDATEFAILED");
 		const char *szErrMsg = UpdateClient.GetError();
 		if (szErrMsg)
 		{
-			sError.Append(": ");
-			sError.Append(szErrMsg);
+			sError += ": ";
+			sError += szErrMsg;
 		}
-		pScreen->ShowMessage(sError.getData(), LoadResStr("IDS_TYPE_UPDATE"), C4GUI::Ico_Ex_Update);
+		pScreen->ShowMessage(sError.c_str(),
+ LoadResStr("IDS_TYPE_UPDATE"), C4GUI::Ico_Ex_Update);
 		return false;
 	}
 	// Applicable update available

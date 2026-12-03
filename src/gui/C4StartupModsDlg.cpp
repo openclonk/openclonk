@@ -229,7 +229,7 @@ void C4StartupModsListEntry::FromXML(const TiXmlElement *xml, ModXMLData::Source
 	// Fallback for when only the folder is available.
 	if (xml == nullptr)
 	{
-		sInfoText[0].Format(LoadResStr("IDS_MODS_TITLE"), fallbackName.c_str(), "???");
+		sInfoText[0] = FormatString(LoadResStr("IDS_MODS_TITLE"), fallbackName.c_str(), "???");
 		return;
 	}
 
@@ -243,11 +243,11 @@ void C4StartupModsListEntry::FromXML(const TiXmlElement *xml, ModXMLData::Source
 		}
 		else
 			updated = "/";
-		sInfoTextRight[0].Format(LoadResStr("IDS_MODS_METAINFO"), updated.c_str());
+		sInfoTextRight[0] = FormatString(LoadResStr("IDS_MODS_METAINFO"), updated.c_str());
 	}
 	const std::string author = getSafeStringValue(xml, "author", "???");
 	const std::string title = modXMLData->title.empty() ? "???" : modXMLData->title;
-	sInfoText[0].Format(LoadResStr("IDS_MODS_TITLE"), title.c_str(), author.c_str());
+	sInfoText[0] = FormatString(LoadResStr("IDS_MODS_TITLE"), title.c_str(), author.c_str());
 
 	bool hasScenario = false;
 	bool hasObjectPackage = false;
@@ -307,30 +307,30 @@ void C4StartupModsListEntry::MakeInfoEntry()
 	pIcon->SetBounds(rctIconLarge);
 
 	// set info
-	sInfoText[0].Copy(LoadResStr("IDS_MODS_SEARCHING"));
+	sInfoText[0] = LoadResStr("IDS_MODS_SEARCHING");
 	UpdateText();
 }
 
 void C4StartupModsListEntry::OnNoResultsFound()
 {
 	pIcon->SetAnimated(false, 1);
-	sInfoText[0].Copy(LoadResStr("IDS_MODS_SEARCH_NORESULTS"));
+	sInfoText[0] = LoadResStr("IDS_MODS_SEARCH_NORESULTS");
 	UpdateText();
 }
 
 void C4StartupModsListEntry::ShowPageInfo(int page, int totalPages, int totalResults)
 {
 	pIcon->SetAnimated(false, 1);
-	sInfoText[0].Copy(LoadResStr("IDS_MODS_SEARCH_NEXTPAGE"));
-	sInfoText[1].Format(LoadResStr("IDS_MODS_SEARCH_NEXTPAGE_DESC"), page, totalPages, totalResults);
+	sInfoText[0] = LoadResStr("IDS_MODS_SEARCH_NEXTPAGE");
+	sInfoText[1] = FormatString(LoadResStr("IDS_MODS_SEARCH_NEXTPAGE_DESC"), page, totalPages, totalResults);
 	UpdateText();
 }
 
 void C4StartupModsListEntry::OnError(std::string message)
 {
 	pIcon->SetAnimated(false, 1);
-	sInfoText[0].Copy(LoadResStr("IDS_MODS_SEARCH_ERROR"));
-	sInfoText[1].Copy(message.c_str());
+	sInfoText[0] = LoadResStr("IDS_MODS_SEARCH_ERROR");
+	sInfoText[1] = message.c_str();
 	UpdateText();
 }
 
@@ -346,8 +346,8 @@ void C4StartupModsListEntry::Clear()
 	int32_t i;
 	for (i = 0; i < InfoLabelCount; ++i)
 	{
-		sInfoText[i].Clear();
-		sInfoTextRight[i].Clear();
+		sInfoText[i].clear();
+		sInfoTextRight[i].clear();
 	}
 }
 
@@ -403,7 +403,7 @@ void C4StartupModsListEntry::UpdateInstalledState(C4StartupModsLocalModDiscovery
 		pIcon->SetIcon(defaultIcon);
 	}
 
-	sInfoText[1].Format("%s", fullDescription.c_str());
+	sInfoText[1] = FormatString("%s", fullDescription.c_str());
 	UpdateText();
 }
 
@@ -423,16 +423,15 @@ void C4StartupModsListEntry::UpdateText()
 	for (int c = 0; c < 2; ++c)
 	{
 		C4GUI::Label **infoLabels = (c == 0) ? pInfoLbl : pInfoLabelsRight;
-		StdStrBuf *infoTexts = (c == 0) ? sInfoText : sInfoTextRight;
+		std::string *infoTexts = (c == 0) ? sInfoText : sInfoTextRight;
 		for (i = 0; i < InfoLabelCount; ++i)
 		{
 			C4GUI::Label *infoLabel = infoLabels[i];
 			int iAvailableWdt = GetClientRect().Wdt - infoLabel->GetBounds().x - 1;
 			if (!i) iAvailableWdt -= sx;
-			StdStrBuf BrokenText;
-			pUseFont->BreakMessage(infoTexts[i].getData(), iAvailableWdt, &BrokenText, true);
+			std::string BrokenText = std::get<0>(pUseFont->BreakMessage(infoTexts[i].c_str(), iAvailableWdt, true));
 			int32_t iHgt, iWdt;
-			if (pUseFont->GetTextExtent(BrokenText.getData(), iWdt, iHgt, true))
+			if (pUseFont->GetTextExtent(BrokenText.c_str(), iWdt, iHgt, true))
 			{
 				if ((infoLabel->GetBounds().Hgt != iHgt) || (infoLabel->GetBounds().Wdt != iAvailableWdt))
 				{
@@ -443,7 +442,7 @@ void C4StartupModsListEntry::UpdateText()
 					fRestackElements = true;
 				}
 			}
-			infoLabel->SetText(BrokenText.getData());
+			infoLabel->SetText(BrokenText.c_str());
 			infoLabel->SetColor(C4GUI_MessageFontClr);
 		}
 	}
@@ -830,9 +829,8 @@ void C4StartupModsDownloader::ExecuteMetadataUpdate()
 			auto &mod = items[i];
 			if (!mod->RequiresMetadataUpdate() || mod->HasError()) continue;
 			
-			StdStrBuf progressMessage;
-			progressMessage.Format(LoadResStr("IDS_MODS_INSTALL_UPDATEMETADATA_FOR"), mod->name.c_str());
-			progressDialog->SetMessage(progressMessage.getData());
+			std::string progressMessage = FormatString(LoadResStr("IDS_MODS_INSTALL_UPDATEMETADATA_FOR"), mod->name.c_str());
+			progressDialog->SetMessage(progressMessage.c_str());
 
 			postMetadataClient = std::make_unique<C4HTTPClient>();
 
@@ -1069,10 +1067,9 @@ void C4StartupModsDownloader::ExecuteRequestConfirmation()
 		filesizeString = std::string("~ ") + std::to_string(totalSizeMB) + " MB";
 	}
 
-	StdStrBuf confirmationMessage;
-	confirmationMessage.Format(LoadResStr("IDS_MODS_INSTALL_CONFIRM"), allMissingModNames.c_str(), filesizeString.c_str());
+	std::string confirmationMessage = FormatString(LoadResStr("IDS_MODS_INSTALL_CONFIRM"), allMissingModNames.c_str(), filesizeString.c_str());
 	auto *callbackHandler = new C4GUI::CallbackHandler<C4StartupModsDownloader>(this, &C4StartupModsDownloader::OnConfirmInstallation);
-	auto *dialog = new C4GUI::ConfirmationDialog(confirmationMessage.getData(), LoadResStr("IDS_MODS_INSTALL_CONFIRM_TITLE"), callbackHandler, C4GUI::MessageDialog::btnYesNo, false, C4GUI::Icons::Ico_Save);
+	auto *dialog = new C4GUI::ConfirmationDialog(confirmationMessage.c_str(), LoadResStr("IDS_MODS_INSTALL_CONFIRM_TITLE"), callbackHandler, C4GUI::MessageDialog::btnYesNo, false, C4GUI::Icons::Ico_Save);
 	parent->GetScreen()->ShowRemoveDlg(dialog);
 }
 
@@ -1243,9 +1240,8 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	AddElement(buttonShowInstalled);
 
 	const auto showInstalledHint = LoadResStr("IDS_MODS_SHOWINSTALLED_HINT");
-	StdStrBuf showInstalledHintBroken;
-	const int32_t rawTextHeight = ::GraphicsResource.FontRegular.BreakMessage(showInstalledHint, caLeftBtnArea.GetWidth(), &showInstalledHintBroken, true);
-	auto installedInfo = new C4GUI::Label(showInstalledHintBroken.getData(), caLeftBtnArea.GetFromTop(rawTextHeight), ACenter);
+	const auto [showInstalledHintBroken, rawTextHeight] = ::GraphicsResource.FontRegular.BreakMessage(showInstalledHint, caLeftBtnArea.GetWidth(), true);
+	auto installedInfo = new C4GUI::Label(showInstalledHintBroken.c_str(), caLeftBtnArea.GetFromTop(rawTextHeight), ACenter);
 	AddElement(installedInfo);
 
 	// Right button area.
@@ -1706,10 +1702,9 @@ void C4StartupModsDlg::CheckRemoveMod()
 	if (selected == nullptr) return;
 	if (selected->IsInfoEntry()) return;
 
-	StdStrBuf confirmationMessage;
-	confirmationMessage.Format(LoadResStr("IDS_MODS_UNINSTALL_CONFIRM"), selected->GetTitle().c_str());
+	std::string confirmationMessage = FormatString(LoadResStr("IDS_MODS_UNINSTALL_CONFIRM"), selected->GetTitle().c_str());
 	auto *callbackHandler = new C4GUI::CallbackHandler<C4StartupModsDlg>(this, &C4StartupModsDlg::OnConfirmRemoveMod);
-	auto *dialog = new C4GUI::ConfirmationDialog(confirmationMessage.getData(), LoadResStr("IDS_MODS_UNINSTALL"), callbackHandler, C4GUI::MessageDialog::btnYesNo, false, C4GUI::Icons::Ico_Confirm);
+	auto *dialog = new C4GUI::ConfirmationDialog(confirmationMessage.c_str(), LoadResStr("IDS_MODS_UNINSTALL"), callbackHandler, C4GUI::MessageDialog::btnYesNo, false, C4GUI::Icons::Ico_Confirm);
 	GetScreen()->ShowRemoveDlg(dialog);
 }
 
@@ -1760,13 +1755,14 @@ bool C4StartupModsDlg::DoOK()
 	}
 	// get currently selected item
 	C4GUI::Element *pSelection = pGameSelList->GetSelectedItem();
-	StdCopyStrBuf strNoJoin(LoadResStr("IDS_MODS_NOINSTALL"));
+	std::string strNoJoin(LoadResStr("IDS_MODS_NOINSTALL"));
+
 	if (!pSelection)
 	{
 		// no ref selected: Oh noes!
 		::pGUI->ShowMessageModal(
 		  LoadResStr("IDS_MODS_NOINSTALL_NOMOD"),
-		  strNoJoin.getData(),
+		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
 		  C4GUI::Ico_Error);
 		return true;

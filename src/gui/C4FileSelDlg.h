@@ -56,7 +56,7 @@ public:
 	class ListItem : public C4GUI::Control
 	{
 	protected:
-		StdStrBuf sFilename; // full path to file
+		std::string sFilename; // full path to file; empty for the "none" item
 
 		bool IsFocusOnClick() override { return false; } // do not focus; keep focus on listbox
 
@@ -64,7 +64,7 @@ public:
 		ListItem(const char *szFilename);
 		~ListItem() override;
 
-		const char *GetFilename() { return sFilename.getData(); }
+		const char *GetFilename() { return sFilename.empty() ? nullptr : sFilename.c_str(); }
 
 		// multisel-checkbox-options
 		virtual bool IsChecked() const { return false; }
@@ -105,13 +105,13 @@ private:
 	C4GUI::TextWindow *pSelectionInfoBox;
 	C4GUI::Button *btnOK;
 
-	StdCopyStrBuf sTitle; // dlg title
+	std::string sTitle; // dlg title
 
-	StdCopyStrBuf sPath; // current path
+	std::string sPath; // current path
 	struct Location
 	{
-		StdCopyStrBuf sName;
-		StdCopyStrBuf sPath;
+		std::string sName;
+		std::string sPath;
 	};
 	Location *pLocations;
 	int32_t iLocationCount;
@@ -161,7 +161,7 @@ public:
 
 	void SetPath(const char *szNewPath, bool fRefresh=true);
 	void SetSelection(const char *szNewSelection, bool fFilenameOnly);
-	StdStrBuf GetSelection(const char *szFixedSelection, bool fFilenameOnly) const; // get single selected file for single selection dlg ';'-separated list for multi selection dlg
+	std::string GetSelection(const char *szFixedSelection, bool fFilenameOnly) const; // get single selected file for single selection dlg (empty if none) ';'-separated list for multi selection dlg
 };
 
 // dialog to select a player file
@@ -179,7 +179,7 @@ public:
 class C4DefinitionSelDlg : public C4FileSelDlg
 {
 private:
-	StdStrBuf sFixedSelection; // initial selection which cannot be deselected
+	std::string sFixedSelection; // initial selection which cannot be deselected
 
 protected:
 	void OnShown() override;
@@ -191,7 +191,7 @@ protected:
 public:
 	C4DefinitionSelDlg(C4FileSel_BaseCB *pSelCallback, const char *szFixedSelection);
 
-	static bool SelectDefinitions(C4GUI::Screen *pOnScreen, StdStrBuf *pSelection);
+	static bool SelectDefinitions(C4GUI::Screen *pOnScreen, std::string *pSelection);
 };
 
 // dialog to select portrait files
@@ -208,7 +208,7 @@ private:
 		bool fLoaded; // image loaded but not yet scaled
 		C4FacetSurface fctImage; // portrait, if loaded
 		C4FacetSurface fctLoadedImage; // image as loaded by background thread. Must be scaled by main thread
-		StdCopyStrBuf sFilenameLabelText;
+		std::string sFilenameLabelText;
 
 	protected:
 		void DrawElement(C4TargetFacet &cgo) override;
@@ -255,7 +255,8 @@ protected:
 public:
 	C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback);
 
-	static bool SelectPortrait(C4GUI::Screen *pOnScreen, StdStrBuf *pSelection);
+	static bool SelectPortrait(C4GUI::Screen *pOnScreen, std::string *pSelection); // pSelection is empty if the user chose "none"
+
 };
 
 #endif // INC_C4FileSelDlg

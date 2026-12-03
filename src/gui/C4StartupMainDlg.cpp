@@ -121,9 +121,8 @@ void C4StartupMainDlg::DrawElement(C4TargetFacet &cgo)
 	float fLogoZoom = 1.0f;
 	fctStartupLogo->DrawX(cgo.Surface, rcBounds.Wdt *1/21, rcBounds.Hgt/28, int32_t(fLogoZoom*fctStartupLogo->Wdt), int32_t(fLogoZoom*fctStartupLogo->Hgt));
 	// draw version info
-	StdStrBuf sVer;
-	sVer.Format(LoadResStr("IDS_DLG_VERSION"), C4VERSION);
-	pDraw->TextOut(sVer.getData(), ::GraphicsResource.TextFont, 1.0f, cgo.Surface, rcBounds.Wdt*1/40, rcBounds.Hgt*38/40, 0xffffffff, ALeft, true);
+	std::string sVer = FormatString(LoadResStr("IDS_DLG_VERSION"), C4VERSION);
+	pDraw->TextOut(sVer.c_str(), ::GraphicsResource.TextFont, 1.0f, cgo.Surface, rcBounds.Wdt*1/40, rcBounds.Hgt*38/40, 0xffffffff, ALeft, true);
 }
 
 C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContext(C4GUI::Element *pBtn, int32_t iX, int32_t iY)
@@ -139,16 +138,16 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextAdd(C4GUI::Element *pBtn
 {
 	C4GUI::ContextMenu *pCtx = new C4GUI::ContextMenu();
 	const char *szFn;
-	StdStrBuf sSearchPath(Config.General.UserDataPath);
+	std::string sSearchPath(Config.General.UserDataPath);
 //  sSearchPath.Format("%s%s", (const char *) Config.General.ExePath, (const char *) Config.General.PlayerPath);
-	for (DirectoryIterator i(sSearchPath.getData()); (szFn=*i); i++)
+	for (DirectoryIterator i(sSearchPath.c_str()); (szFn=*i); i++)
 	{
 		szFn = Config.AtRelativePath(szFn);
 		if (*GetFilename(szFn) == '.') continue;
 		if (!WildcardMatch(C4CFN_PlayerFiles, GetFilename(szFn))) continue;
 		if (!SIsModule(Config.General.Participants, szFn, nullptr, false))
 			pCtx->AddItem(GetFilenameOnly(szFn), "Let this player join in next game", C4GUI::Ico_Player,
-			              new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, StdCopyStrBuf>(this, &C4StartupMainDlg::OnPlayerSelContextAddPlr, StdCopyStrBuf(szFn)), nullptr);
+			              new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, std::string>(this, &C4StartupMainDlg::OnPlayerSelContextAddPlr, std::string(szFn)), nullptr);
 	}
 	return pCtx;
 }
@@ -163,10 +162,10 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextRemove(C4GUI::Element *p
 	return pCtx;
 }
 
-void C4StartupMainDlg::OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const StdCopyStrBuf &rsFilename)
+void C4StartupMainDlg::OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const std::string &rsFilename)
 {
 	// De-select all other players for now (see #1529)
-	SCopy(rsFilename.getData(), Config.General.Participants, sizeof(Config.General.Participants) - 1);
+	SCopy(rsFilename.c_str(), Config.General.Participants, sizeof(Config.General.Participants) - 1);
 	//SAddModule(Config.General.Participants, rsFilename.getData());
 	UpdateParticipants();
 }
@@ -235,17 +234,17 @@ void C4StartupMainDlg::OnNetJoinBtn(C4GUI::Control *btn)
 	C4Startup::Get()->SwitchDialog(C4Startup::SDID_NetJoin);
 }
 
-void C4StartupMainDlg::OnNetJoin(const StdStrBuf &rsHostAddress)
+void C4StartupMainDlg::OnNetJoin(const std::string &rsHostAddress)
 {
 	// no IP given: No join
-	if (!rsHostAddress || !*rsHostAddress.getData()) return;
+	if (rsHostAddress.empty()) return;
 	// set default startup parameters
 	*Game.ScenarioFilename=0;
 	SCopy("Objects.ocd", Game.DefinitionFilenames, sizeof(Game.DefinitionFilenames) - 1);
 	Game.NetworkActive = true;
 	Game.fLobby = true;
 	Game.fObserve = false;
-	SCopy(rsHostAddress.getData(), Game.DirectJoinAddress, sizeof(Game.DirectJoinAddress)-1);
+	SCopy(rsHostAddress.c_str(), Game.DirectJoinAddress, sizeof(Game.DirectJoinAddress)-1);
 	// start with this set!
 	Application.OpenGame();
 }
@@ -329,10 +328,11 @@ void C4StartupMainDlg::OnShown()
 	}
 	// first thing that's needed is a new player, if there's none - independent of first start
 	bool fHasPlayer = false;
-	StdStrBuf sSearchPath(Config.General.UserDataPath);
+	std::string sSearchPath(Config.General.UserDataPath);
 	const char *szFn;
 //  sSearchPath.Format("%s%s", (const char *) Config.General.ExePath, (const char *) Config.General.PlayerPath);
-	for (DirectoryIterator i(sSearchPath.getData()); (szFn=*i); i++)
+	for (DirectoryIterator i(sSearchPath.c_str()); (szFn=*i); i++)
+
 	{
 		szFn = Config.AtRelativePath(szFn);
 		if (*GetFilename(szFn) == '.') continue; // ignore ".", ".." and private files (".*")

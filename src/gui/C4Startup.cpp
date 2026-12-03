@@ -117,7 +117,7 @@ CStdFont &C4StartupGraphics::GetBlackFontByHeight(int32_t iHgt, float *pfZoom)
 
 // statics
 C4Startup::DialogID C4Startup::eLastDlgID = C4Startup::SDID_Main;
-StdCopyStrBuf C4Startup::sSubDialog = StdCopyStrBuf();
+std::string C4Startup::sSubDialog;
 
 // startup singleton instance
 C4Startup *C4Startup::pInstance = nullptr;
@@ -243,7 +243,7 @@ void C4Startup::DoStartup()
 	if (pCurrDlg) { delete pCurrDlg; pCurrDlg = nullptr; }
 
 	// start with the last dlg that was shown - at first startup main dialog
-	SwitchDialog(eLastDlgID, true, sSubDialog.getData());
+	SwitchDialog(eLastDlgID, true, sSubDialog.empty() ? nullptr : sSubDialog.c_str());
 
 	// show error dlg if restart
 	if (Game.fQuitWithError || GetFatalError())
@@ -331,7 +331,7 @@ void C4Startup::InitStartup()
 
 bool C4Startup::SetStartScreen(const char *szScreen, const char *szSubDialog)
 {
-	sSubDialog.Clear();
+	sSubDialog.clear();
 	if (szSubDialog != nullptr)
 		sSubDialog = szSubDialog;
 
@@ -352,7 +352,8 @@ bool C4Startup::SetStartScreen(const char *szScreen, const char *szSubDialog)
 	{
 		eLastDlgID = SDID_Options;
 		// subscreen of options
-		sSubDialog.Copy(szScreen+8);
+		sSubDialog = szScreen+8;
+
 	}
 	else if (SEqualNoCase(szScreen, "plrsel"))
 		eLastDlgID = SDID_PlrSel;
