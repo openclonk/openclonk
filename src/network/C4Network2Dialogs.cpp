@@ -706,11 +706,11 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 	if (*szPassPreset) pDlg->SetInputText(szPassPreset);
 }
 
-void C4GameOptionButtons::OnPasswordSet(const StdStrBuf &rsNewPassword)
+void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 {
 	// password input dialog answered with OK: Set/clear network password
 	const char *szPass;
-	::Network.SetPassword(szPass=rsNewPassword.getData());
+	::Network.SetPassword(szPass=rsNewPassword.c_str());
 	// update icon to reflect if a password is set
 	UpdatePasswordBtn();
 	// remember password for next round
@@ -740,12 +740,13 @@ void C4GameOptionButtons::OnBtnComment(C4GUI::Control *btn)
 	pDlg->SetInputText(Config.Network.Comment.getData());
 }
 
-void C4GameOptionButtons::OnCommentSet(const StdStrBuf &rsNewComment)
+void C4GameOptionButtons::OnCommentSet(const std::string &rsNewComment)
 {
 	// check for change; no reference invalidation if not changed
-	if (rsNewComment == Config.Network.Comment) return;
+	if (rsNewComment == std::string_view(Config.Network.Comment)) return;
 	// Set in configuration, update reference
-	Config.Network.Comment.CopyValidated(rsNewComment.getData());
+	Config.Network.Comment.CopyValidated(rsNewComment.c_str());
+
 	::Network.InvalidateReference();
 	// message feedback
 	Log(LoadResStr("IDS_NET_COMMENTCHANGED"));

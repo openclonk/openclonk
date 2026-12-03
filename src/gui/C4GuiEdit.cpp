@@ -243,8 +243,8 @@ namespace C4GUI
 		}
 		else
 		{
-			StdStrBuf Buf; Buf.AppendChars(cPasswordMask, iCursorPos);
-			pFont->GetTextExtent(Buf.getData(), w, h, false);
+			std::string Buf(iCursorPos, cPasswordMask);
+			pFont->GetTextExtent(Buf.c_str(), w, h, false);
 		}
 		// need to scroll?
 		while (w-iXScroll < rcClientRect.Wdt/5 && w<iScrollOff+iXScroll && iXScroll > 0)
@@ -314,9 +314,9 @@ namespace C4GUI
 		bool fSuccess = false;
 		// check clipboard contents
 		if(!Application.IsClipboardFull()) return false;
-		StdCopyStrBuf text(Application.Paste().c_str());
-		char * szText = text.getMData();
-		if (text)
+		std::string text = Application.Paste();
+		char * szText = text.data();
+		if (!text.empty())
 		{
 			fSuccess = !!*szText;
 			// replace any '|'
@@ -596,11 +596,12 @@ namespace C4GUI
 			iHgt-=2;
 		}
 		// get text to draw, apply password mask if neccessary
-		StdStrBuf Buf; char *pDrawText;
+		std::string Buf; char *pDrawText;
 		if (cPasswordMask)
 		{
-			Buf.AppendChars(cPasswordMask, SLen(Text));
-			pDrawText = Buf.getMData();
+			Buf.assign(SLen(Text), cPasswordMask);
+			pDrawText = Buf.data();
+
 		}
 		else
 			pDrawText = Text;

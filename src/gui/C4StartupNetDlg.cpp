@@ -689,7 +689,7 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 		pChatCtrl = new C4ChatControl(&Application.IRCClient);
 		pChatCtrl->SetBounds(pChatGroup->GetContainedClientRect());
 		pChatCtrl->SetTitleChangeCB(new C4GUI::InputCallback<C4StartupNetDlg>(this, &C4StartupNetDlg::OnChatTitleChange));
-		StdStrBuf sCurrTitle; sCurrTitle.Ref(pChatCtrl->GetTitle()); OnChatTitleChange(sCurrTitle);
+		OnChatTitleChange(pChatCtrl->GetTitle());
 		pChatGroup->AddElement(pChatCtrl);
 	}
 
@@ -1282,8 +1282,9 @@ void C4StartupNetDlg::CheckVersionUpdate()
 #endif
 }
 
-void C4StartupNetDlg::OnChatTitleChange(const StdStrBuf &sNewTitle)
+void C4StartupNetDlg::OnChatTitleChange(const std::string &sNewTitle)
 {
 	// update label
-	if (pChatTitleLabel) pChatTitleLabel->SetText(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.getData()).c_str());
+	if (pChatTitleLabel) pChatTitleLabel->SetText(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.c_str()).c_str());
+
 }

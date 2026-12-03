@@ -186,7 +186,10 @@ void C4PlayerControlAssignment::KeyComboItem::CompileFunc(StdCompiler *pComp)
 	{
 		Key.dwShift = 0;
 		sKeyName.Clear();
-		pComp->Value(mkParAdapt(Key, &sKeyName));
+		std::string key_name;
+		pComp->Value(mkParAdapt(Key, &key_name));
+		if (!key_name.empty()) sKeyName.Copy(key_name.c_str());
+
 	}
 	else
 	{

@@ -1052,7 +1052,8 @@ void C4ChatDlg::OnExitBtn(C4GUI::Control *btn)
 	UserClose(false);
 }
 
-void C4ChatDlg::OnChatTitleChange(const StdStrBuf &sNewTitle)
+void C4ChatDlg::OnChatTitleChange(const std::string &sNewTitle)
 {
-	SetTitle(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.getData()).c_str());
+	SetTitle(FormatString("%s - %s", LoadResStr("IDS_DLG_CHAT"), sNewTitle.c_str()).c_str());
+
 }

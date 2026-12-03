@@ -32,7 +32,8 @@ namespace C4GUI
 	void Label::DrawElement(C4TargetFacet &cgo)
 	{
 		// print out
-		pDraw->TextOut(sText.getData(), *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX, rcBounds.y + cgo.TargetY, dwFgClr, iAlign, fMarkup);
+		pDraw->TextOut(sText.c_str()
+, *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX, rcBounds.y + cgo.TargetY, dwFgClr, iAlign, fMarkup);
 	}
 
 	Label::Label(const char *szLblText, int32_t iX0, int32_t iTop, int32_t iAlign, DWORD dwFClr, CStdFont *pFont, bool fMakeReadableOnBlack, bool fMarkup)
@@ -76,7 +77,7 @@ namespace C4GUI
 		// set new text
 		if (szToText)
 		{
-			sText.Copy(szToText);
+			sText = szToText;
 			// expand hotkey markup
 			if (fAllowHotkey && fMarkup) ExpandHotkeyMarkup(sText, cHotkey);
 		}
@@ -88,7 +89,8 @@ namespace C4GUI
 		// update according to text only if autosize label (not wooden)
 		if (!fAutosize) return;
 		// get text extents
-		pFont->GetTextExtent(sText.getData(), rcBounds.Wdt, rcBounds.Hgt, fMarkup);
+		pFont->GetTextExtent(sText.c_str()
+, rcBounds.Wdt, rcBounds.Hgt, fMarkup);
 		// update pos
 		SetX0(x0);
 	}
@@ -152,7 +154,8 @@ namespace C4GUI
 			if (tNow >= tLastChangeTime + iAutoScrollDelay)
 			{
 				if (!iScrollDir) iScrollDir=1;
-				int32_t iMaxScroll = std::max<int32_t>(pFont->GetTextWidth(sText.getData(), true) + (x0 - rcBounds.x) + iXOff + GetRightIndent() - rcBounds.Wdt, 0);
+				int32_t iMaxScroll = std::max<int32_t>(pFont->GetTextWidth(sText.c_str()
+, true) + (x0 - rcBounds.x) + iXOff + GetRightIndent() - rcBounds.Wdt, 0);
 				if (iMaxScroll)
 				{
 					iScrollPos += iScrollDir;
@@ -169,7 +172,8 @@ namespace C4GUI
 		// print out text; clipped
 		pDraw->StorePrimaryClipper();
 		pDraw->SetPrimaryClipper(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
-		pDraw->TextOut(sText.getData(), *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetLineHeight())/2-1, dwFgClr, iAlign);
+		pDraw->TextOut(sText.c_str()
+, *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetLineHeight())/2-1, dwFgClr, iAlign);
 		pDraw->RestorePrimaryClipper();
 	}
 
@@ -309,9 +313,9 @@ namespace C4GUI
 		// draw progress
 		::GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
 		// print out progress text
-		StdStrBuf szPrg;
-		szPrg.Format("%i%%", 100 * iProgress / iMax);
-		pDraw->TextOut(szPrg.getData(), rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetLineHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
+		std::string szPrg = FormatString("%i%%", 100 * iProgress / iMax);
+		pDraw->TextOut(szPrg.c_str(),
+ rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetLineHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
 	}
 
 

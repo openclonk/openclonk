@@ -43,7 +43,7 @@ private:
 		C4GUI::Icon *pIcon;    // item icon
 	private:
 		class C4KeyBinding *pKeyCheck; // space activates/deactivates selected player
-		StdStrBuf Filename;       // file info was loaded from
+		std::string Filename;     // file info was loaded from
 
 	public:
 		ListItem(C4StartupPlrSelDlg *pForDlg, C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBeforeElement=nullptr, bool fActivated=false);
@@ -62,7 +62,7 @@ private:
 		void SetName(const char *szNewName);
 		void SetIcon(C4GUI::Icons icoNew);
 
-		void SetFilename(const StdStrBuf &sNewFN);
+		void SetFilename(const std::string &sNewFN);
 
 	public:
 		C4GUI::CheckBox *GetCheckBox() const { return pCheck; }
@@ -72,16 +72,16 @@ private:
 		void SetActivated(bool fToVal) { pCheck->SetChecked(fToVal); }
 		const char *GetName() const;
 		virtual void SetSelectionInfo(C4GUI::TextWindow *pSelectionInfo) = 0; // clears text field and writes selection info text into it
-		const StdStrBuf &GetFilename() const { return Filename; }
-		virtual StdStrBuf GetDelWarning() = 0;
+		const std::string &GetFilename() const { return Filename; }
+		virtual std::string GetDelWarning() = 0;
 		void GrabIcon(C4FacetSurface &rFromFacet);
 
 		bool CheckNameHotkey(const char * c) override; // return whether this item can be selected by entering given char
 
-		class LoadError : public StdStrBuf
+		class LoadError : public std::string
 		{
 		public:
-			LoadError(StdStrBuf &&rTakeFrom) { Take(std::move(rTakeFrom)); }
+			LoadError(std::string &&rTakeFrom) : std::string(std::move(rTakeFrom)) { }
 		}; // class thrown off load function if load failed
 	};
 
@@ -97,7 +97,7 @@ public:
 		PlayerListItem(C4StartupPlrSelDlg *pForDlg, C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBeforeElement=nullptr, bool fActivated=false);
 		~PlayerListItem() override = default;
 
-		void Load(const StdStrBuf &rsFilename); // may throw LoadError
+		void Load(const std::string &rsFilename); // may throw LoadError
 
 	protected:
 		C4GUI::ContextMenu *ContextMenu() override;
@@ -108,7 +108,7 @@ public:
 		void GrabCustomIcon(C4FacetSurface &fctGrabFrom);
 		void SetSelectionInfo(C4GUI::TextWindow *pSelectionInfo) override;
 		uint32_t GetColorDw() const override { return Core.PrefColorDw; }
-		StdStrBuf GetDelWarning() override;
+		std::string GetDelWarning() override;
 		bool MoveFilename(const char *szToFilename); // change filename to given
 	};
 
@@ -126,7 +126,7 @@ private:
 		CrewListItem(C4StartupPlrSelDlg *pForDlg, C4GUI::ListBox *pForListBox, uint32_t dwPlrClr);
 		~CrewListItem() override = default;
 
-		void Load(C4Group &rGrp, const StdStrBuf &rsFilename); // may throw LoadError
+		void Load(C4Group &rGrp, const std::string &rsFilename); // may throw LoadError
 
 	protected:
 		C4GUI::ContextMenu *ContextMenu() override;
@@ -142,7 +142,7 @@ private:
 
 		uint32_t GetColorDw() const override { return dwPlrClr; }; // get drawing color for portrait
 		void SetSelectionInfo(C4GUI::TextWindow *pSelectionInfo) override; // clears text field and writes selection info text into it
-		StdStrBuf GetDelWarning() override;
+		std::string GetDelWarning() override;
 		const C4ObjectInfoCore &GetCore() const { return Core; }
 
 		CrewListItem *GetNext() const { return static_cast<CrewListItem *>(ListItem::GetNext()); }
@@ -150,7 +150,8 @@ private:
 		void CrewRename(); // shows the edit-field to rename a crew member
 		bool SetName(const char *szNewName); // update clonk name and core
 		void OnDeathMessageCtx(C4GUI::Element *el);
-		void OnDeathMessageSet(const StdStrBuf &rsNewMessage);
+		void OnDeathMessageSet(const std::string &rsNewMessage);
+
 	};
 
 public:
@@ -181,7 +182,7 @@ private:
 	void OnSelChange(class C4GUI::Element *pEl) { UpdateSelection(); }
 	void OnSelDblClick(class C4GUI::Element *pEl) { C4GUI::GUISound("UI::Click"); OnPropertyBtn(nullptr); }
 	void UpdateActivatedPlayers(); // update Config.General.Participants by currently activated players
-	void SelectItem(const StdStrBuf &Filename, bool fActivate); // find item by filename and select (and activate it, if desired)
+	void SelectItem(const std::string &Filename, bool fActivate); // find item by filename and select (and activate it, if desired)
 
 	void SetPlayerMode(); // change view to listing players
 	void SetCrewMode(PlayerListItem *pForPlayer);   // change view to listing crew of a player
@@ -191,7 +192,7 @@ private:
 
 protected:
 	void OnItemCheckChange(C4GUI::Element *pCheckBox);
-	static bool CheckPlayerName(const StdStrBuf &Playername, StdStrBuf &Filename, const StdStrBuf *pPrevFilename, bool fWarnEmpty);
+	static bool CheckPlayerName(const std::string &Playername, std::string &Filename, const std::string *pPrevFilename, bool fWarnEmpty);
 	ListItem *GetSelection();
 	void SetSelection(ListItem *pNewItem);
 
@@ -215,7 +216,8 @@ protected:
 	bool KeyNew() { OnNewBtn(nullptr); return true; }
 
 	void OnNewBtn(C4GUI::Control *btn);
-	void OnNew(const StdStrBuf &Playername);
+	void OnNew(const std::string &Playername);
+
 	void OnActivateBtn(C4GUI::Control *btn);
 	void OnPropertyBtn(C4GUI::Control *btn);
 	void OnPropertyCtx(C4GUI::Element *el) { OnPropertyBtn(nullptr); }

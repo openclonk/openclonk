@@ -186,7 +186,8 @@ protected:
 	{ DoOK(); return C4GUI::Edit::IR_Abort; }
 	C4GUI::Edit::InputResult OnSearchFieldEnter(C4GUI::Edit *edt, bool fPasting, bool fPastingMore)
 	{ DoOK(); return C4GUI::Edit::IR_Abort; }
-	void OnChatTitleChange(const StdStrBuf &sNewTitle);
+	void OnChatTitleChange(const std::string &sNewTitle);
+
 
 private:
 	void UpdateMasterserver(); // creates masterserver object if masterserver is enabled; destroy otherwise

@@ -679,9 +679,11 @@ namespace C4GUI
 		{
 			CStdFont *pTitleFont = GetTitleFont();
 			iBorderYOff = pTitleFont->GetLineHeight()/2;
-			pTitleFont->GetTextExtent(sTitle.getData(), iTitleGapWdt, iTitleGapX, true);
+			pTitleFont->GetTextExtent(sTitle.c_str()
+, iTitleGapWdt, iTitleGapX, true);
 			iTitleGapX = 7; iTitleGapWdt += 4;
-			pDraw->TextOut(sTitle.getData(), *pTitleFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+iTitleGapX+2, cgo.TargetY+rcBounds.y, dwTitleClr);
+			pDraw->TextOut(sTitle.c_str()
+, *pTitleFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+iTitleGapX+2, cgo.TargetY+rcBounds.y, dwTitleClr);
 		}
 		// draw frame
 		if (dwFrameClr)

@@ -191,7 +191,8 @@ protected:
 	void UpdateSize() override;
 
 	void OnExitBtn(C4GUI::Control *btn); // callback: exit button pressed
-	void OnChatTitleChange(const StdStrBuf &sNewTitle);
+	void OnChatTitleChange(const std::string &sNewTitle);
+
 };
 
 #endif // INC_C4ChatDlg

@@ -222,7 +222,8 @@ void C4GameOptionsList::OptionControlRate::DoDropdownSelChange(int32_t idNewSele
 
 void C4GameOptionsList::OptionControlRate::Update()
 {
-	if (atoi(pDropdownList->GetText().getData()) == ::Control.ControlRate) return;
+	if (atoi(pDropdownList->GetText())
+ == ::Control.ControlRate) return;
 	pDropdownList->SetText(FormatString("%d", ::Control.ControlRate).c_str());
 }
 

@@ -210,11 +210,11 @@ struct C4KeyCodeEx
 	bool fRepeated;
 
 	// helpers
-	static C4KeyShiftState String2KeyShift(const StdStrBuf &sName);
-	static C4KeyCode String2KeyCode(const StdStrBuf &sName);
-	static StdStrBuf KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool fShort);
-	StdStrBuf ToString(bool fHumanReadable, bool fShort) const;
-	static StdStrBuf KeyShift2String(C4KeyShiftState eShift);
+	static C4KeyShiftState String2KeyShift(std::string_view sName);
+	static C4KeyCode String2KeyCode(const std::string &sName);
+	static std::string KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bool fShort);
+	std::string ToString(bool fHumanReadable, bool fShort) const;
+	static std::string KeyShift2String(C4KeyShiftState eShift);
 
 	// comparison operator for map access
 	inline bool operator <(const C4KeyCodeEx &v2) const
@@ -227,7 +227,7 @@ struct C4KeyCodeEx
 		return Key == v2.Key && dwShift == v2.dwShift;
 	}
 
-	void CompileFunc(StdCompiler *pComp, StdStrBuf *pOutBuf=nullptr);
+	void CompileFunc(StdCompiler *pComp, std::string *pOutBuf=nullptr);
 
 	C4KeyCodeEx(C4KeyCode Key = KEY_Default, DWORD Shift = KEYS_None, bool fIsRepeated = false, int32_t deviceId = -1);
 	static C4KeyCodeEx FromC4MC(int8_t mouse_id, int32_t button, DWORD param, bool * is_down = nullptr);
@@ -422,7 +422,7 @@ public:
 private:
 	CodeList Codes, DefaultCodes; // keyboard scancodes of OS plus shift state
 	C4KeyScope Scope;              // scope in which key is processed
-	StdStrBuf Name;                // custom key name; used for association in config files
+	std::string Name;              // custom key name; used for association in config files
 	typedef std::vector<C4KeyboardCallbackInterface *> CBVec;
 	unsigned int uiPriority;       // key priority: If multiple keys of same code are defined, high prio overwrites low prio keys
 	bool is_down;                  // down-callbacks have been executed but up-callbacks have not (not compiled)
@@ -457,7 +457,7 @@ public:
 	inline void Deref() { if (!--iRef) delete this; }
 
 	const CodeList &GetCodes() const { return Codes.size() ? Codes : DefaultCodes; } // return assigned codes; default if no custom has been assigned
-	const StdStrBuf &GetName() const { return Name; }
+	const std::string &GetName() const { return Name; }
 	C4KeyScope GetScope() const { return Scope; }
 	unsigned int GetPriority() const { return uiPriority; }
 	bool IsCodeMatched(const C4KeyCodeEx &key) const;
@@ -515,7 +515,7 @@ private:
 
 public:
 	void RegisterKey(C4CustomKey *pRegKey); // register key into code and name maps, or update specific key
-	void UnregisterKey(const StdStrBuf &rsName); // remove key from all maps
+	void UnregisterKey(const std::string &rsName); // remove key from all maps
 	void UnregisterKeyBinding(C4CustomKey *pKey); // just remove callbacks from a key
 
 	bool DoInput(const C4KeyCodeEx &InKey, C4KeyEventType InEvent, DWORD InScope, int32_t iStrength);
@@ -524,7 +524,8 @@ public:
 	bool LoadCustomConfig(); // load keyboard customization file
 
 	C4CustomKey *GetKeyByName(const char *szKeyName);
-	StdStrBuf GetKeyCodeNameByKeyName(const char *szKeyName, bool fShort = false, int32_t iIndex = 0);
+	std::string GetKeyCodeNameByKeyName(const char *szKeyName, bool fShort = false, int32_t iIndex = 0);
+
 	const C4KeyEventData &GetLastKeyExtraData() const { return LastKeyExtraData; }
 	void SetLastKeyExtraData(const C4KeyEventData &data) { LastKeyExtraData=data; }
 };
