@@ -26,9 +26,6 @@
 
 #include <epoxy/gl.h>
 
-#ifdef USE_COCOA
-#import "platform/ObjectiveCAssociated.h"
-#endif
 #include "graphics/C4Draw.h"
 #include "graphics/C4Shader.h"
 
@@ -102,9 +99,6 @@ enum C4SS_Attributes
 
 // one OpenGL context
 class CStdGLCtx
-#ifdef USE_COCOA
-	: public ObjectiveCAssociated
-#endif
 {
 public:
 	CStdGLCtx();  // ctor

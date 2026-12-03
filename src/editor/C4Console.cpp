@@ -700,9 +700,7 @@ void C4ToolsDlg::UpdateIFTControls() {}
 void C4ToolsDlg::UpdateLandscapeModeCtrls() {}
 void C4ToolsDlg::UpdateTextures() {}
 void C4ToolsDlg::UpdateToolCtrls() {}
-#if !defined(USE_COCOA)
 bool C4Viewport::ScrollBarsByViewPosition() {return false;}
 bool C4Viewport::TogglePlayerLock() {return false;}
-#endif
 #include "editor/C4ConsoleGUICommon.h"
 #endif

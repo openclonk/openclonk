@@ -233,10 +233,8 @@ void CStdMultimediaTimerProc::GetFDs(std::vector<struct pollfd> & checkfds)
 }
 #endif // HAVE_SYS_TIMERFD_H
 
-#if !defined(USE_COCOA)
 void StdScheduler::Added(StdSchedulerProc *pProc) {}
 void StdScheduler::Removing(StdSchedulerProc *pProc) {}
 void StdScheduler::Changed(StdSchedulerProc* pProc) {}
 void StdScheduler::StartOnCurrentThread() {}
-#endif
 #endif // HAVE_POLL_H

@@ -61,7 +61,7 @@ bool C4AbstractApp::DoScheduleProcs(int iTimeout)
 	// Always fail after quit message
 	if(fQuitMsgReceived)
 		return false;
-#if defined(USE_SDL_MAINLOOP) || defined(USE_COCOA)
+#if defined(USE_SDL_MAINLOOP)
 	// Unfortunately, the SDL event loop needs to be polled
 	FlushMessages();
 #endif

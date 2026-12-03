@@ -74,9 +74,6 @@ struct C4KeyCodeMapEntry
 	const char *szShortName;
 };
 
-#if defined(USE_COCOA)
-#include "platform/CocoaKeycodeMap.h"
-#else
 const C4KeyCodeMapEntry KeyCodeMap[] = {
 	{K_ESCAPE,        "Escape",       "Esc"},
 	{K_1,             "1",            nullptr},
@@ -185,7 +182,6 @@ const C4KeyCodeMapEntry KeyCodeMap[] = {
 	{K_PRINT,         "Print",        nullptr},
 	{0x00,            nullptr,           nullptr}
 };
-#endif
 
 C4KeyCodeEx::C4KeyCodeEx(C4KeyCode key, DWORD Shift, bool fIsRepeated, int32_t deviceId)
 : Key(key), dwShift(Shift), fRepeated(fIsRepeated), deviceId(deviceId)
@@ -243,7 +239,12 @@ C4KeyCode C4KeyCodeEx::GetKeyByScanCode(const char *scan_code)
 	// scan code is in hex format
 	unsigned int scan_code_int;
 	if (sscanf(scan_code, "$%x", &scan_code_int) != 1) return KEY_Undefined;
+#if defined(USE_SDL_MAINLOOP) && defined(__APPLE__)
+	// Configurations from the former Cocoa frontend
+	return ConvertCocoaKeyCode(scan_code_int);
+#else
 	return scan_code_int;
+#endif
 }
 
 static const std::unordered_map<std::string, C4KeyCode> controllercodes =
@@ -282,7 +283,15 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const std::string &sName)
 	if (sName.size() > 1)
 	{
 		unsigned int dwRVal;
-		if (sscanf(sName.c_str(), R"(\x%x)", &dwRVal) == 1) return dwRVal;
+		if (sscanf(sName.c_str(), R"(\x%x)", &dwRVal) == 1)
+		{
+#if defined(USE_SDL_MAINLOOP) && defined(__APPLE__)
+			// Configurations from the former Cocoa frontend
+			return ConvertCocoaKeyCode(dwRVal);
+#else
+			return dwRVal;
+#endif
+		}
 		// scan code
 		if (sName[0] == '$') return GetKeyByScanCode(sName.c_str());
 		// direct gamepad code
@@ -472,13 +481,6 @@ std::string C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bo
 		// buf is nullterminated name
 		return WStrToString(buf);
 	}
-#elif defined (USE_COCOA)
-	// query map
-	const C4KeyCodeMapEntry *pCheck = KeyCodeMap;
-	while (pCheck->szName)
-			if (wCode == pCheck->wCode) return (pCheck->szShortName && fShort) ? pCheck->szShortName : pCheck->szName; else ++pCheck;
-	// not found: Compose as direct code
-	return FormatString("\\x%x", static_cast<unsigned int>(wCode));
 #elif defined(USE_SDL_MAINLOOP)
 	std::string buf;
 	auto name = KeycodeToString(wCode);

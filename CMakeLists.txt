@@ -41,9 +41,8 @@ endif()
 include(CMakeDependentOption)
 option(PROJECT_FOLDERS "Put source files into subfolders in project file" ON)
 option(DEPLOY_QT_LIBRARIES "Deploy Qt libraries to executable path" OFF)
-CMAKE_DEPENDENT_OPTION(USE_COCOA         "Use Apple Cocoa widgets." ON "APPLE" OFF)
 CMAKE_DEPENDENT_OPTION(USE_WIN32_WINDOWS "Use Microsoft Desktop App User Interface widgets." ON "WIN32" OFF)
-CMAKE_DEPENDENT_OPTION(USE_SDL_MAINLOOP  "Use SDL to create windows etc. Qt editor." ON "NOT USE_COCOA AND NOT USE_WIN32_WINDOWS AND NOT HEADLESS_ONLY" OFF)
+CMAKE_DEPENDENT_OPTION(USE_SDL_MAINLOOP  "Use SDL to create windows etc. Qt editor." ON "NOT USE_WIN32_WINDOWS AND NOT HEADLESS_ONLY" OFF)
 option(WITH_AUTOMATIC_UPDATE "Automatic updates are downloaded from the project website." OFF)
 CMAKE_DEPENDENT_OPTION(WITH_APPDIR_INSTALLATION "Install into an AppDir (game data relative to the executable, e.g. for an AppImage)" OFF "UNIX AND NOT APPLE" OFF)
 option(HEADLESS_ONLY "Only build headless parts. Somewhat reduces dependencies. (still needs libpng because that one's small and hard to remove.) Only tested with make/gcc/linux." OFF)
@@ -412,37 +411,7 @@ if(APPLE)
 		src/res/oc.icns
 		src/res/ocd.icns src/res/ocf.icns src/res/ocg.icns
 		src/res/C4P.icns src/res/ocs.icns src/res/ocu.icns
-		src/res/Mouse_Trans.png
-		src/res/Cursor_Trans.png
-		src/res/Brush_Trans.png
-		src/res/Play_Trans.png
-		src/res/Halt_Trans.png
-		src/res/Dynamic_Trans.png
-		src/res/Static_Trans.png
-		src/res/Exact_Trans.png
-		src/res/Line_Trans.png
-		src/res/Rect_Trans.png
-		src/res/Fill_Trans.png
-		src/res/Picker_Trans.png
 	)
-
-	if (CMAKE_GENERATOR STREQUAL Xcode)
-		list(APPEND OC_BUNDLE_RESOURCES
-			src/res/MainMenu.xib
-			src/res/FullScreen.xib
-			src/res/EditorGUIWindow.xib
-			src/res/EditorViewport.xib
-			src/res/Editor.xib
-		)
-	else()
-		list(APPEND OC_BUNDLE_RESOURCES
-			src/res/nib/MainMenu.nib
-			src/res/nib/FullScreen.nib
-			src/res/nib/EditorGUIWindow.nib
-			src/res/nib/EditorViewport.nib
-			src/res/nib/Editor.nib
-		)
-	endif()
 
 	# Add icon resources
 	set_source_files_properties(
@@ -911,16 +880,7 @@ if(APPLE)
 		src/platform/C4FileMonitorMac.mm
 		src/platform/ObjectiveCAssociated.h
 	)
-	# The Cocoa app delegate provides main() for the Cocoa GUI; the console
-	# server and an SDL build use the plain main() from ClonkMain.cpp instead.
-	if(USE_COCOA)
-		list(APPEND OC_GUI_SOURCES
-			src/platform/C4AppDelegate.h
-			src/platform/C4AppDelegate.mm
-		)
-	else()
-		list(APPEND OC_GUI_SOURCES src/game/ClonkMain.cpp)
-	endif()
+	list(APPEND OC_GUI_SOURCES src/game/ClonkMain.cpp)
 	list(APPEND OC_GUI_SOURCES ${OC_BUNDLE_RESOURCES})
 	set(OC_SERVER_MAIN_SOURCES src/game/ClonkMain.cpp)
 else()
@@ -973,20 +933,6 @@ elseif(USE_WIN32_WINDOWS)
 	list(APPEND OC_GUI_SOURCES
 		src/platform/C4WindowWin32.cpp
 	)
-elseif(USE_COCOA)
-	list(APPEND OC_GUI_SOURCES
-		src/platform/C4WindowMac.mm
-		src/platform/C4AppDelegate+MainMenuActions.h
-		src/platform/C4AppDelegate+MainMenuActions.mm
-		src/graphics/C4DrawGLMac.h
-		src/graphics/C4DrawGLMac.mm
-		src/platform/C4WindowController.h
-		src/platform/C4WindowController.mm
-		src/platform/CocoaKeycodeMap.h
-	)
-	if(WITH_QT_EDITOR)
-		list(APPEND OC_GUI_SOURCES ${QT_EDITOR_SOURCES})
-	endif()
 endif()
 if(WITH_AUTOMATIC_UPDATE)
 	list(APPEND OC_GUI_SOURCES
@@ -1068,7 +1014,6 @@ src/platform/StdFile.h
 src/platform/StdRegistry.cpp
 src/platform/StdRegistry.h
 src/platform/StdScheduler.cpp
-$<$<BOOL:${APPLE}>:src/platform/StdSchedulerMac.mm>
 src/platform/StdSchedulerWin32.cpp
 src/platform/StdSchedulerPoll.cpp
 src/platform/StdScheduler.h
@@ -1243,10 +1188,8 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		libc4script
 		libopenclonk
 	)
-	if(USE_COCOA)
-		target_link_libraries(openclonk "-framework Cocoa -framework AppKit -framework Quartz")
-	elseif(APPLE)
-		# Without Cocoa (SDL build), the macOS-specific system code still needs these
+	if(APPLE)
+		# For the macOS-specific system code (C4AppMac.mm, C4FileMonitorMac.mm)
 		target_link_libraries(openclonk "-framework Cocoa -framework CoreServices")
 	endif()
 

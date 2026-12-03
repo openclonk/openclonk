@@ -32,11 +32,6 @@
 #define MK_CONTROL 0
 #endif
 #define MK_ALT 0
-#elif defined(USE_COCOA)
-// declare as extern variables and initialize them in StdMacWindow.mm so as to not include objc headers
-extern int MK_SHIFT;
-extern int MK_CONTROL;
-extern int MK_ALT;
 #elif defined(USE_WIN32_WINDOWS)
 #include "platform/C4windowswrapper.h"
 #ifndef MK_ALT
@@ -193,71 +188,10 @@ extern int MK_ALT;
 #define K_PRINT 99
 #define K_CENTER 76
 
-#elif defined(USE_COCOA)
-#import "platform/ObjectiveCAssociated.h"
-// FIXME
-// declare as extern variables and initialize them in StdMacWindow.mm so as to not include objc headers
-const int CocoaKeycodeOffset = 300;
-extern C4KeyCode K_SHIFT_L;
-extern C4KeyCode K_SHIFT_R;
-extern C4KeyCode K_CONTROL_L;
-extern C4KeyCode K_CONTROL_R;
-extern C4KeyCode K_ALT_L;
-extern C4KeyCode K_ALT_R;
-extern C4KeyCode K_COMMAND_L;
-extern C4KeyCode K_COMMAND_R;
-extern C4KeyCode K_F1;
-extern C4KeyCode K_F2;
-extern C4KeyCode K_F3;
-extern C4KeyCode K_F4;
-extern C4KeyCode K_F5;
-extern C4KeyCode K_F6;
-extern C4KeyCode K_F7;
-extern C4KeyCode K_F8;
-extern C4KeyCode K_F9;
-extern C4KeyCode K_F10;
-extern C4KeyCode K_F11;
-extern C4KeyCode K_F12;
-extern C4KeyCode K_ADD;
-extern C4KeyCode K_SUBTRACT;
-extern C4KeyCode K_MULTIPLY;
-extern C4KeyCode K_ESCAPE;
-extern C4KeyCode K_PAUSE;
-extern C4KeyCode K_TAB;
-extern C4KeyCode K_RETURN;
-extern C4KeyCode K_DELETE;
-extern C4KeyCode K_INSERT;
-extern C4KeyCode K_BACK;
-extern C4KeyCode K_SPACE;
-extern C4KeyCode K_UP;
-extern C4KeyCode K_DOWN;
-extern C4KeyCode K_LEFT;
-extern C4KeyCode K_RIGHT;
-extern C4KeyCode K_HOME;
-extern C4KeyCode K_END;
-extern C4KeyCode K_SCROLL;
-extern C4KeyCode K_MENU;
-extern C4KeyCode K_PAGEUP;
-extern C4KeyCode K_PAGEDOWN;
-extern C4KeyCode K_M;
-extern C4KeyCode K_T;
-extern C4KeyCode K_W;
-extern C4KeyCode K_I;
-extern C4KeyCode K_C;
-extern C4KeyCode K_V;
-extern C4KeyCode K_X;
-extern C4KeyCode K_A;
-extern C4KeyCode K_S;
-extern C4KeyCode K_NUM;
-extern C4KeyCode K_PRINT;
-extern C4KeyCode K_CENTER;
 #endif
 
 
 class C4Window
-#ifdef USE_COCOA
-	: public ObjectiveCAssociated
-#endif
 {
 public:
 	enum WindowKind

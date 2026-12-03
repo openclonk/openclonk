@@ -174,8 +174,6 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>${C4XVERBUILD}</string>
-	<key>NSMainNibFile</key>
-	<string>MainMenu.nib</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key>
