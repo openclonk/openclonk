@@ -34,39 +34,39 @@ public:
 	struct Option
 	{
 		int32_t Value; // integer value that will be assigned to the script constant
-		StdCopyStrBuf Name; // localized name
-		StdCopyStrBuf Description; // localized description. to be displayed as hover text for this option.
+		std::string Name; // localized name
+		std::string Description; // localized description. to be displayed as hover text for this option.
 
 		void CompileFunc(StdCompiler *pComp);
 	};
 
 private:
-	StdCopyStrBuf Name; // localized name
-	StdCopyStrBuf Description; // localized description. to be displayed as hover text for this parameter input control
-	StdCopyStrBuf ID; // Identifier for value storage and script access
+	std::string Name; // localized name
+	std::string Description; // localized description. to be displayed as hover text for this parameter input control
+	std::string ID; // Identifier for value storage and script access
 	ParameterType Type; // Type of parameter. Always enum.
 
 	std::vector<Option> Options; // possible options to be selected for an enum type
 	int32_t Default{0}; // value of option selected by default for an enum type
 	int32_t LeagueValue{0}; // if nonzero, option is forced to this value in league games
 
-	StdCopyStrBuf Achievement; // if this parameter is an achievement, this string contains the name of the achievement graphics to be used
+	std::string Achievement; // if this parameter is an achievement, this string contains the name of the achievement graphics to be used
 
 public:
 	C4ScenarioParameterDef() = default;
 	~C4ScenarioParameterDef() = default;
 
-	const char *GetName() const { return Name.getData(); }
-	const char *GetDescription() const { return Description.getData(); }
-	const char *GetID() const { return ID.getData(); }
+	const char *GetName() const { return Name.c_str(); }
+	const char *GetDescription() const { return Description.empty() ? nullptr : Description.c_str(); } // nullptr if there is none
+	const char *GetID() const { return ID.c_str(); }
 	ParameterType GetType() const { return Type; }
 	int32_t GetDefault() const { return Default; }
 	int32_t GetLeagueValue() const { return LeagueValue; }
 	const Option *GetOptionByValue(int32_t val) const;
 	const Option *GetOptionByIndex(size_t idx) const;
 
-	bool IsAchievement() const { return Achievement.getLength()>0; }
-	const char *GetAchievement() const { return Achievement.getData(); }
+	bool IsAchievement() const { return !Achievement.empty(); }
+	const char *GetAchievement() const { return Achievement.c_str(); }
 
 	void CompileFunc(StdCompiler *pComp);
 };
@@ -93,7 +93,7 @@ public:
 // Parameter values that correspond to settings offered in C4ScenarioParameterDefs
 class C4ScenarioParameters
 {
-	std::map<StdCopyStrBuf, int32_t> Parameters;
+	std::map<std::string, int32_t> Parameters;
 
 public:
 	C4ScenarioParameters() = default;
@@ -107,7 +107,7 @@ public:
 
 	void CompileFunc(StdCompiler *pComp);
 
-	static StdStrBuf AddFilename2ID(const char *filename, const char *id);
+	static std::string AddFilename2ID(const char *filename, const char *id);
 };
 
 

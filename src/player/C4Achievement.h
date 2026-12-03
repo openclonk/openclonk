@@ -19,7 +19,7 @@
 // Maps IDs to achievement graphics to be shown beside scenarios (and maybe other things)
 class C4AchievementGraphics
 {
-	std::map<StdCopyStrBuf, C4FacetSurface *> Graphics;
+	std::map<std::string, C4FacetSurface *> Graphics;
 	int32_t idGrp{0}; // ID of group file from which achievements were loaded
 
 public:

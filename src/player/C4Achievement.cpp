@@ -37,7 +37,7 @@ bool C4AchievementGraphics::Init(C4Group &File)
 		// Register under filename excluding the leading "Achv" part. Delete any existing file with same name.
 		RemoveExtension(&FileName);
 		int32_t id_offset = SCharPos('*', C4CFN_Achievements); assert(id_offset>=0);
-		StdCopyStrBuf sFileName(FileName.getData() + id_offset);
+		std::string sFileName(FileName.getData() + id_offset);
 		auto i = Graphics.find(sFileName);
 		if (i != Graphics.end()) delete i->second;
 		Graphics[sFileName] = new_fct;
@@ -67,6 +67,6 @@ void C4AchievementGraphics::Clear()
 
 C4FacetSurface *C4AchievementGraphics::FindByName(const char *name) const
 {
-	auto i = Graphics.find(StdCopyStrBuf(name));
+	auto i = Graphics.find(name);
 	if (i != Graphics.end()) return i->second; else return nullptr;
 }

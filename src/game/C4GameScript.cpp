@@ -1757,7 +1757,7 @@ static bool FnCallMessageBoard(C4PropList * _this, C4Object *obj, bool upper_cas
 		return false;
 	}
 	// remove any previous
-	player->CallMessageBoard(obj, StdStrBuf(FnStringPar(query_string)), !!upper_case);
+	player->CallMessageBoard(obj, FnStringPar(query_string), !!upper_case);
 	return true;
 }
 

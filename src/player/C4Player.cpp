@@ -222,7 +222,7 @@ void C4Player::Execute()
 			// in after someone tripped over the wire.
 			if (!FindGamepad())
 			{
-				LogF("%s: No gamepad available.", Name.getData());
+				LogF("%s: No gamepad available.", Name.c_str());
 				::Game.Pause();
 			}
 		}
@@ -287,7 +287,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 	}
 
 	// Take player name from player info; forcing overloads by the league or because of doubled player names
-	Name.Copy(pInfo->GetName());
+	Name = pInfo->GetName() ? pInfo->GetName() : "";
 
 	// view pos init: Start at center pos
 	ViewX = ::Landscape.GetWidth()/2; ViewY = ::Landscape.GetHeight()/2;
@@ -1216,7 +1216,7 @@ void C4Player::DefaultRuntimeData()
 	AtClient=C4ClientIDUnknown;
 	SCopy("Local",AtClientName,C4MaxTitle);
 	ControlSet = nullptr;
-	ControlSetName.Clear();
+	ControlSetName.clear();
 	MouseControl=false;
 	Position=-1;
 	PlrStartIndex=0;
@@ -1381,7 +1381,7 @@ void C4Player::ClearControl()
 	Control.Clear();
 	// Reset control
 	LocalControl = false;
-	ControlSetName.Clear();
+	ControlSetName.clear();
 	ControlSet=nullptr;
 	MouseControl = false;
 	if (pGamepad)
@@ -1407,7 +1407,7 @@ void C4Player::InitControl()
 	{
 		// Preferred control
 		ControlSetName = PrefControl;
-		ControlSet = Game.PlayerControlUserAssignmentSets.GetSetByName(ControlSetName.getData());
+		ControlSet = Game.PlayerControlUserAssignmentSets.GetSetByName(ControlSetName.c_str());
 		// control set unassigned/not known? fallback to some default then (=first defined control set)
 		if (!ControlSet) ControlSet = Game.PlayerControlUserAssignmentSets.GetDefaultSet();
 		// gamepad control safety (assuming the default control set is not using gamepad)
@@ -1422,7 +1422,7 @@ void C4Player::InitControl()
 		{
 			if (!FindGamepad())
 			{
-				LogF("No gamepad available for %s, please plug one in!", Name.getData());
+				LogF("No gamepad available for %s, please plug one in!", Name.c_str());
 				::Game.Pause();
 			}
 		}
@@ -1446,7 +1446,7 @@ bool C4Player::FindGamepad()
 	// Release the old gamepad.
 	if (pGamepad) pGamepad->SetPlayer(NO_OWNER);
 	pGamepad = newPad;
-	LogF("%s: Using gamepad #%d.", Name.getData(), pGamepad->GetID());
+	LogF("%s: Using gamepad #%d.", Name.c_str(), pGamepad->GetID());
 	return true;
 }
 
@@ -1666,14 +1666,14 @@ void C4Player::ExecMsgBoardQueries()
 	::MessageInput.StartTypeIn(true, pCheck->CallbackObj, pCheck->fIsUppercase, false, Number, pCheck->sInputQuery);
 }
 
-void C4Player::CallMessageBoard(C4Object *pForObj, const StdStrBuf &sQueryString, bool fIsUppercase)
+void C4Player::CallMessageBoard(C4Object *pForObj, std::string_view sQueryString, bool fIsUppercase)
 {
 	// remove any previous query for the same object
 	RemoveMessageBoardQuery(pForObj);
 	// sort new query to end of list
 	C4MessageBoardQuery **ppTarget = &pMsgBoardQuery;
 	while (*ppTarget) ppTarget = &((*ppTarget)->pNext);
-	*ppTarget = new C4MessageBoardQuery(pForObj, sQueryString, fIsUppercase);
+	*ppTarget = new C4MessageBoardQuery(pForObj, StdStrBuf(sQueryString), fIsUppercase);
 }
 
 bool C4Player::RemoveMessageBoardQuery(C4Object *pForObj)
@@ -1919,9 +1919,9 @@ bool C4Player::GainScenarioAchievement(const char *achievement_id, int32_t value
 		else
 			scen_name_override = ::Game.ScenarioFilename;
 	}
-	StdStrBuf sAchvID = C4ScenarioParameters::AddFilename2ID(scen_name_override, achievement_id);
+	std::string sAchvID = C4ScenarioParameters::AddFilename2ID(scen_name_override, achievement_id);
 	// Gain achievement iff it's an improvement
-	Achievements.SetValue(sAchvID.getData(), value, true);
+	Achievements.SetValue(sAchvID.c_str(), value, true);
 	return true;
 }
 

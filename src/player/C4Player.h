@@ -78,7 +78,7 @@ public:
 	~C4Player();
 public:
 	char Filename[_MAX_PATH_LEN];
-	StdStrBuf Name;
+	std::string Name;
 	int32_t Status;
 	int32_t Eliminated;
 	int32_t Surrendered;
@@ -88,7 +88,7 @@ public:
 	int32_t Team; // team ID - may be 0 for no teams
 	uint32_t ColorDw;
 	class C4PlayerControlAssignmentSet *ControlSet;
-	StdCopyStrBuf ControlSetName;
+	std::string ControlSetName;
 	int32_t MouseControl;
 	int32_t Position;
 	int32_t PlrStartIndex;
@@ -148,7 +148,7 @@ public:
 	ControlType LastControlType; int32_t LastControlID; // last control to capture perma-pressers in stats
 
 public:
-	const char *GetName() const { return Name.getData(); }
+	const char *GetName() const { return Name.c_str(); }
 	C4PlayerType GetType() const;
 
 public:
@@ -237,7 +237,7 @@ private:
 	void ExecMsgBoardQueries();
 public:
 	void ToggleMouseControl();
-	void CallMessageBoard(C4Object *pForObj, const StdStrBuf &sQueryString, bool fUppercase);
+	void CallMessageBoard(C4Object *pForObj, std::string_view sQueryString, bool fUppercase);
 	bool RemoveMessageBoardQuery(C4Object *pForObj);
 	bool MarkMessageBoardQueryAnswered(C4Object *pForObj);
 	bool HasMessageBoardQuery(); // return whether any object has a messageboard-query

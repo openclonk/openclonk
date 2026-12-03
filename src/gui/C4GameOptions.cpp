@@ -108,7 +108,7 @@ void C4GameOptionsList::OptionScenarioParameter::DoDropdownFill(C4GUI::ComboBox_
 	size_t idx=0; const C4ScenarioParameterDef::Option *option;
 	while ((option = ParameterDef->GetOptionByIndex(idx++)))
 	{
-		pFiller->AddEntry(option->Name.getData(), option->Value);
+		pFiller->AddEntry(option->Name.c_str(), option->Value);
 	}
 }
 
@@ -143,7 +143,7 @@ void C4GameOptionsList::OptionScenarioParameter::Update()
 	if (LastValueValid && val == LastValue) return;
 	const C4ScenarioParameterDef::Option *option = ParameterDef->GetOptionByValue(val);
 	if (option)
-		pDropdownList->SetText(option->Name.getData());
+		pDropdownList->SetText(option->Name.c_str());
 	else
 		pDropdownList->SetText(FormatString("%d", (int)val).c_str());
 	LastValueValid = true;
