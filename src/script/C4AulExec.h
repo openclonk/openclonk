@@ -56,8 +56,10 @@ class C4AulExec
 
 public:
 	C4AulExec()
-			: pCurCtx(Contexts - 1), pCurVal(Values - 1)
+			: pCurCtx(ContextStack), pCurVal(ValueStack)
 	{ }
+	C4AulExec(const C4AulExec &) = delete;
+	C4AulExec &operator=(const C4AulExec &) = delete;
 
 private:
 	C4AulScriptContext *pCurCtx;
@@ -69,8 +71,12 @@ private:
 	uint32_t tDirectExecTotal; // profiler time for DirectExec
 	C4ScriptHost *pProfiledScript;
 
-	C4AulScriptContext Contexts[MAX_CONTEXT_STACK];
-	C4Value Values[MAX_VALUE_STACK];
+	// The stacks start at index 1 of these arrays, so that the pointers to the
+	// top of the empty stacks (Contexts - 1, Values - 1) point into the arrays
+	C4AulScriptContext ContextStack[MAX_CONTEXT_STACK + 1];
+	C4Value ValueStack[MAX_VALUE_STACK + 1];
+	C4AulScriptContext *const Contexts{ContextStack + 1};
+	C4Value *const Values{ValueStack + 1};
 
 	void StartProfiling(C4ScriptHost *pScript); // starts recording the times
 	bool IsProfiling() { return fProfiling; }
