@@ -46,8 +46,7 @@ namespace
 		}
 		void CompileFunc(StdCompiler *pComp)
 		{
-			if (pComp->hasNaming()) // nullable pointers only work with naming
-				pComp->Value(mkNamingPtrAdapt(pSingle, "Single"));
+			pComp->Value(mkNamingPtrAdapt(pSingle, "Single"));
 			pComp->Value(mkNamingCountAdapt(iCount, "Item"));
 			if (pComp->isDeserializer())
 			{
@@ -65,8 +64,7 @@ namespace
 		std::vector<std::unique_ptr<Item>> ppList;
 		void CompileFunc(StdCompiler *pComp)
 		{
-			if (pComp->hasNaming())
-				pComp->Value(mkNamingUniquePtrAdapt(pSingle, "Single"));
+			pComp->Value(mkNamingUniquePtrAdapt(pSingle, "Single"));
 			int32_t iCount = ppList.size();
 			pComp->Value(mkNamingCountAdapt(iCount, "Item"));
 			if (pComp->isDeserializer())
@@ -124,10 +122,14 @@ TEST(StdUniquePtrAdaptTest, SameFormatAsPtrAdapt)
 		UniqueList from_ini, from_bin;
 		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(from_ini, "List"), raw_ini);
 		CompileFromBuf<StdCompilerBinRead>(from_bin, raw_bin);
-		EXPECT_EQ(with_single, !!from_ini.pSingle);
-		if (from_ini.pSingle) EXPECT_EQ(7, from_ini.pSingle->Value);
 		for (UniqueList *loaded : { &from_ini, &from_bin })
 		{
+			EXPECT_EQ(with_single, !!loaded->pSingle);
+			if (loaded->pSingle)
+			{
+				EXPECT_EQ(7, loaded->pSingle->Value);
+				EXPECT_EQ("single", loaded->pSingle->Name);
+			}
 			ASSERT_EQ(3u, loaded->ppList.size());
 			for (int32_t i = 0; i < 3; ++i)
 			{
@@ -136,5 +138,24 @@ TEST(StdUniquePtrAdaptTest, SameFormatAsPtrAdapt)
 				EXPECT_EQ("item", loaded->ppList[i]->Name);
 			}
 		}
+	}
+}
+
+// Binary compilers write a null flag before nullable pointers
+TEST(StdUniquePtrAdaptTest, NullFlagInBinaryFormat)
+{
+	for (bool with_single : { false, true })
+	{
+		std::unique_ptr<Item> single;
+		if (with_single) single.reset(MakeItem(7, "single"));
+		StdBuf bin = DecompileToBuf<StdCompilerBinWrite>(mkUniquePtrAdapt(single));
+		ASSERT_LE(1u, bin.getSize());
+		// The flag is true for null pointers, and nothing follows it then
+		EXPECT_EQ(with_single ? 0 : 1, *getBufPtr<uint8_t>(bin));
+		EXPECT_EQ(with_single ? 1u + sizeof(int32_t) + strlen("single") + 1 : 1u, bin.getSize());
+		std::unique_ptr<Item> loaded(MakeItem(1, "old"));
+		CompileFromBuf<StdCompilerBinRead>(mkUniquePtrAdapt(loaded), bin);
+		EXPECT_EQ(with_single, !!loaded);
+		if (loaded) EXPECT_EQ("single", loaded->Name);
 	}
 }

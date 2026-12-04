@@ -613,11 +613,7 @@ void StdPtrAdaptCompileFunc(StdCompiler* pComp, const T& adapt, P && ...pars)
 		}
 		else
 		{
-			// KNOWN BUG: the null flag is inverted. fNull is true when the pointer is NOT
-			// null, so non-null objects are skipped and null ones are dereferenced. Only
-			// reached by binary compilers with fAllowNull; changing it changes the binary
-			// format, so check all users (and StdUniquePtrAdapt, which shares this code).
-			bool fNull = !! adapt.rpObj;
+			bool fNull = ! adapt.rpObj;
 			pComp->Value(fNull);
 			// Null? Nothing further to do
 			if(fNull) return;
