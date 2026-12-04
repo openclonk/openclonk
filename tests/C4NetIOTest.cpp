@@ -18,6 +18,10 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <mutex>
+#include <thread>
+
 class C4NetIOTest : public ::testing::Test
 {
 protected:
@@ -218,4 +222,78 @@ TEST_F(C4NetIOTest, UDPMultiHomedHost)
 
 	Client.Close();
 	Host.Close();
+}
+
+// Two hosts connect to each other at the same time (two clients that learn
+// of each other at once), each executing its C4NetIOUDP in its own thread
+// like the game does. The connection must come up once on each side and
+// stay: when the peer's Conn was handled while the other thread was still
+// sending its own Conn, that Conn carried an outdated packet counter and the
+// peer dropped the connection ("reconnect"). The race needs one thread to
+// run in a window of a few instructions, so this rarely catches it; it does
+// check that simultaneous connects end up with one working connection.
+TEST_F(C4NetIOTest, UDPSimultaneousConnect)
+{
+	struct Events : public C4NetIO::CBClass
+	{
+		C4NetIOUDP *pNetIO = nullptr;
+		std::mutex Lock;
+		int iConnected = 0, iDisconnected = 0, iPackets = 0;
+		bool OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO::addr_t &AddrConnect, const C4NetIO::addr_t *pOwnAddr, C4NetIO *) override
+		{
+			{ std::lock_guard<std::mutex> Guard(Lock); ++iConnected; }
+			// say hello at once, like C4Network2IO does
+			const char szHello[] = "hello";
+			pNetIO->Send(C4NetIOPacket(szHello, sizeof(szHello), false, AddrPeer));
+			return true;
+		}
+		void OnDisconn(const C4NetIO::addr_t &, C4NetIO *, const char *) override
+			{ std::lock_guard<std::mutex> Guard(Lock); ++iDisconnected; }
+		void OnPacket(const class C4NetIOPacket &, C4NetIO *) override
+			{ std::lock_guard<std::mutex> Guard(Lock); ++iPackets; }
+	};
+	for (int iTry = 0; iTry < 20; ++iTry)
+	{
+		C4NetIOUDP A, B;
+		Events EventsA, EventsB;
+		EventsA.pNetIO = &A; EventsB.pNetIO = &B;
+		A.SetCallback(&EventsA); B.SetCallback(&EventsB);
+		uint16_t iPort = 0;
+		for (int i = 0; i < 20 && !iPort; ++i)
+		{
+			uint16_t iPortTry = 20000 + rand() % 10000;
+			if (A.Init(iPortTry))
+			{
+				if (B.Init(iPortTry + 1))
+					iPort = iPortTry;
+				else
+					A.Close();
+			}
+		}
+		ASSERT_NE(iPort, 0);
+		C4NetIO::addr_t AddrA(std::string_view("127.0.0.1")), AddrB(std::string_view("127.0.0.1"));
+		AddrA.SetPort(iPort); AddrB.SetPort(iPort + 1);
+		std::atomic<bool> fStop(false);
+		std::thread ThreadA([&] { while (!fStop) A.Execute(5); });
+		std::thread ThreadB([&] { while (!fStop) B.Execute(5); });
+		std::thread ConnectB([&] { B.Connect(AddrA); });
+		A.Connect(AddrB);
+		ConnectB.join();
+		// wait for the hellos, and a bit for anything that would follow
+		auto Greeted = [](Events &E) { std::lock_guard<std::mutex> Guard(E.Lock); return E.iPackets > 0; };
+		C4TimeMilliseconds tEnd = C4TimeMilliseconds::Now() + 1000;
+		while (C4TimeMilliseconds::Now() < tEnd && !(Greeted(EventsA) && Greeted(EventsB)))
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		fStop = true;
+		ThreadA.join(); ThreadB.join();
+		EXPECT_EQ(EventsA.iConnected, 1) << "try " << iTry;
+		EXPECT_EQ(EventsB.iConnected, 1) << "try " << iTry;
+		EXPECT_EQ(EventsA.iDisconnected, 0) << "try " << iTry;
+		EXPECT_EQ(EventsB.iDisconnected, 0) << "try " << iTry;
+		EXPECT_EQ(EventsA.iPackets, 1) << "try " << iTry;
+		EXPECT_EQ(EventsB.iPackets, 1) << "try " << iTry;
+		A.Close(); B.Close();
+		if (HasFailure()) break;
+	}
 }

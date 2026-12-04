@@ -4113,11 +4113,23 @@ C4NetIOUDP::Peer *C4NetIOUDP::ConnectPeer(const addr_t &PeerAddr, bool fFailCall
 	// create new Peer class
 	pnPeer = new Peer(PeerAddr, LocalAddr, this);
 	if (!pnPeer) return nullptr;
+	// Send the connection request before the peer is in the list: once it
+	// is, the network thread handles the packets of the peer, and when both
+	// sides connect at the same time, the peer's Conn would be answered and
+	// the connection established while this thread is still building its own
+	// Conn. That Conn then has an outdated packet counter, and the peer
+	// drops the established connection for it ("reconnect"). A Conn of the
+	// peer that comes in meanwhile is ignored (see OnPacket): the peer
+	// answers ours.
+	if (!pnPeer->Connect(fFailCallback))
+	{
+		PeerListAddLock.Clear();
+		pnPeer->Close("connect failed");
+		delete pnPeer;
+		return nullptr;
+	}
 	// add peer to list
 	AddPeer(pnPeer);
-	PeerListAddLock.Clear();
-	// send connection request
-	if (!pnPeer->Connect(fFailCallback)) { pnPeer->Close("connect failed"); return nullptr; }
 	// ok (do not wait for peer)
 	return pnPeer;
 }
