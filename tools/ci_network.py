@@ -119,6 +119,8 @@ class Process:
 		self.log_path = os.path.join(self.userdata, 'log.txt')
 		# Has the network details that are not printed to the console.
 		self.full_log_path = os.path.join(self.userdata, 'OpenClonk.log')
+		# Thread stacks of a process that hung, see dump_stacks.
+		self.stacks_path = os.path.join(self.userdata, 'stacks.txt')
 		self.proc = None
 		self.log = None
 		self.timed_out = False
@@ -154,7 +156,47 @@ class Process:
 			self.proc.wait(timeout=max(deadline - time.time(), 0))
 		except subprocess.TimeoutExpired:
 			self.timed_out = True
+			self.dump_stacks()
 			self.kill()
+
+	def dump_stacks(self):
+		"""Write the thread stacks of the hanging process to stacks.txt.
+
+		Tells a deadlock (threads blocked on a lock) from a stall (the main
+		loop idles, waiting for something that never comes). Uses whatever
+		debugger the system has and gives up quietly if there is none.
+		"""
+		pid = str(self.proc.pid)
+		if sys.platform == 'darwin':
+			tools = [['/usr/bin/sample', pid, '3', '-file', self.stacks_path],
+			         ['lldb', '-p', pid, '--batch', '-o', 'thread backtrace all']]
+		elif sys.platform.startswith('linux'):
+			gdb = ['gdb', '-p', pid, '-batch', '-ex', 'thread apply all bt']
+			# Ubuntu only lets a process trace its descendants
+			# (kernel.yama.ptrace_scope=1); CI runners have sudo.
+			tools = [gdb, ['sudo', '-n'] + gdb, ['eu-stack', '-p', pid]]
+		else:
+			# Windows has no debugger installed by default.
+			tools = []
+		report = []
+		for tool in tools:
+			try:
+				result = subprocess.run(tool, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+				                        stderr=subprocess.STDOUT, timeout=60, errors='replace')
+			except (OSError, subprocess.SubprocessError) as e:
+				report.append('%s: %s' % (tool[0], e))
+				continue
+			# sample writes to the file, the others to stdout.
+			if os.path.exists(self.stacks_path):
+				return
+			# gdb may succeed without attaching, then it shows no frame.
+			if result.returncode == 0 and '#0' in result.stdout:
+				with open(self.stacks_path, 'w') as f:
+					f.write(result.stdout)
+				return
+			report.append('%s failed (%d): %s' % (' '.join(tool), result.returncode, result.stdout[-500:]))
+		with open(self.stacks_path, 'w') as f:
+			f.write('no thread stacks: %s\n' % ('; '.join(report) or 'no debugger for this platform'))
 
 	def kill(self):
 		if self.proc and self.proc.poll() is None:
@@ -250,6 +292,8 @@ def main():
 			if p.proc:
 				print('\n===== %s: end of console output =====\n%s' % (p.name, p.text()[-2000:]))
 				print('\n===== %s: end of OpenClonk.log =====\n%s' % (p.name, p.text(p.full_log_path)[-4000:]))
+				if p.timed_out:
+					print('\n===== %s: thread stacks before it was killed =====\n%s' % (p.name, p.text(p.stacks_path)[:20000]))
 		print()
 		for problem in problems:
 			print(problem)
