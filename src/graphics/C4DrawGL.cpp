@@ -293,7 +293,9 @@ std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractA
 	if (!pCtx->Init(pWindow, pApp))
 	{
 		Log("  gl: failed to create context.");
-		return NULL;
+		// pCtx is freed on return; do not keep it as the main context
+		if (first_ctx) pMainCtx = nullptr;
+		return nullptr;
 	}
 	has_khr_debug = epoxy_has_gl_extension("GL_KHR_debug") || epoxy_gl_version() >= 43;
 	if (Config.Graphics.DebugOpenGL && (has_khr_debug || epoxy_has_gl_extension("GL_ARB_debug_output")))
