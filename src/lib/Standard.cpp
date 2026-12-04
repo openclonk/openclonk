@@ -22,17 +22,20 @@
 
 //------------------------------------- Basics ----------------------------------------
 
-// KNOWN BUG: UBSan reports a signed integer overflow in this function (line of
-// the dist checks) for very large inputs.
+// Distances that do not fit into int32_t (2^31 and more) are returned as INT32_MAX
 int32_t Distance(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2)
 {
 	int64_t dx = int64_t(iX1)-iX2, dy = int64_t(iY1)-iY2;
+	// (2^31)^2 = 2^62; the squares and their sum must not overflow either
+	const int64_t limit = int64_t(1) << 31;
+	if (dx <= -limit || dx >= limit || dy <= -limit || dy >= limit) return INT32_MAX;
 	int64_t d2 = dx*dx+dy*dy;
-	if (d2 < 0) return -1;
-	int32_t dist = int32_t(sqrt(double(d2)));
-	if (int64_t(dist)*dist < d2) ++dist;
-	if (int64_t(dist)*dist > d2) --dist;
-	return dist;
+	if (d2 >= limit*limit) return INT32_MAX;
+	// The square root may still be rounded up to 2^31
+	int64_t dist = int64_t(sqrt(double(d2)));
+	if (dist*dist < d2) ++dist;
+	if (dist*dist > d2) --dist;
+	return int32_t(dist);
 }
 
 // Angle between points (iX1, iY1) and (iX2, iY2) with range [0, 360), angle = 0 means vertically upward and increasing angles in clockwise direction.
