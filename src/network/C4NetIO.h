@@ -28,6 +28,7 @@
 #include "platform/C4windowswrapper.h"
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <mswsock.h>
 #ifndef WINSOCK_VERSION
 #define WINSOCK_VERSION MAKEWORD(2,2)
 #endif
@@ -572,10 +573,26 @@ private:
 	// multibind
 	int fAllowReUse{false};
 
+	// The socket tells the local address each packet was sent to
+	// (IP_PKTINFO), and packets can be sent from a given local address.
+	bool fPktInfo{false};
+	addr_t RecvLocalAddr;
+#ifdef HAVE_WINSOCK
+	LPFN_WSARECVMSG pWSARecvMsg{nullptr};
+#endif
+
 protected:
 
 	// multicast address
 	const addr_t &getMCAddr() const { return MCAddr; }
+
+	// The local address the packet that is passed to OnPacket was sent to
+	// (IPv6, IPv4 mapped), null if unknown or a multicast address.
+	const addr_t &getRecvLocalAddr() const { return RecvLocalAddr; }
+	// Send a packet from the given local address, if it isn't null and the
+	// system allows it. A multi-homed host has to answer from the address it
+	// was contacted on, or the peer will not know who is answering.
+	bool SendFrom(const C4NetIOPacket &rPacket, const addr_t &LocalAddr);
 
 	// (try to) control loopback
 	bool SetMCLoopback(int fLoopback);
@@ -589,6 +606,11 @@ private:
 	// socket wait (check for readability)
 	enum WaitResult { WR_Timeout, WR_Readable, WR_Cancelled, WR_Error = -1 };
 	WaitResult WaitForSocket(int iTimeout);
+
+	// local addresses of packets (IP_PKTINFO)
+	void InitPktInfo();
+	int Receive(char *pBuf, int iSize, addr_t &SrcAddr, socklen_t &iSrcAddrLen);
+	int SendTo(const C4NetIOPacket &rPacket, const addr_t &addr, const addr_t &LocalAddr);
 
 	// *** callbacks
 public:
@@ -622,7 +644,7 @@ public:
 	bool Close(const addr_t &addr) override;
 
 	bool Send(const C4NetIOPacket &rPacket) override;
-	bool SendDirect(C4NetIOPacket &&rPacket); // (mt-safe)
+	bool SendDirect(C4NetIOPacket &&rPacket, const addr_t &LocalAddr = addr_t()); // (mt-safe)
 	bool Broadcast(const C4NetIOPacket &rPacket) override;
 	bool SetBroadcast(const addr_t &addr, bool fSet = true) override;
 
@@ -743,7 +765,7 @@ protected:
 	public:
 
 		// construction / destruction
-		Peer(const C4NetIO::addr_t &naddr, C4NetIOUDP *pnParent);
+		Peer(const C4NetIO::addr_t &naddr, const C4NetIO::addr_t &nLocalAddr, C4NetIOUDP *pnParent);
 		~Peer();
 
 	protected:
@@ -761,6 +783,9 @@ protected:
 		C4NetIO::addr_t addr2;
 		// the address used by the peer
 		addr_t PeerAddr;
+		// our address the peer sends to, so we answer from it
+		// (null: let the system choose; protected by StatCSec)
+		addr_t LocalAddr;
 		// connection status
 		enum ConnStatus
 		{
@@ -814,7 +839,7 @@ protected:
 		bool Check(bool fForceCheck = true);
 
 		// called if something from this peer was received
-		void OnRecv(const C4NetIOPacket &Packet);
+		void OnRecv(const C4NetIOPacket &Packet, const C4NetIO::addr_t &PacketLocalAddr);
 
 		// close connection
 		void Close(const char *szReason);
@@ -839,6 +864,10 @@ protected:
 
 		// alternate address
 		void SetAltAddr(const C4NetIO::addr_t &naddr2) { addr2 = naddr2; }
+		// the address the peer uses for us (ignored if already set)
+		void SetPeerAddr(const C4NetIO::addr_t &nPeerAddr) { if (PeerAddr.IsNull()) PeerAddr = nPeerAddr; }
+		// our address to send from (ignored if null or already set)
+		void SetLocalAddr(const C4NetIO::addr_t &nLocalAddr);
 
 		// statistics
 		int GetIRate() const { return iIRate; }
@@ -920,7 +949,7 @@ protected:
 	// peer list
 	void AddPeer(Peer *pPeer);
 	Peer *GetPeer(const addr_t &addr);
-	Peer *ConnectPeer(const addr_t &PeerAddr, bool fFailCallback);
+	Peer *ConnectPeer(const addr_t &PeerAddr, bool fFailCallback, const addr_t &LocalAddr = addr_t());
 	void OnShareFree(CStdCSecEx *pCSec) override;
 
 	// connection check

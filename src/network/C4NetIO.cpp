@@ -57,6 +57,12 @@ int pipe(int *phandles) { return _pipe(phandles, 10, O_BINARY); }
 #define IPV6_ADD_MEMBERSHIP IPV6_JOIN_GROUP
 #define IPV6_DROP_MEMBERSHIP IPV6_LEAVE_GROUP
 #endif
+// macOS only defines the RFC 3542 options with __APPLE_USE_RFC_3542, which
+// would have to come before the (precompiled) system headers.
+#if defined(__APPLE__) && !defined(IPV6_RECVPKTINFO)
+#define IPV6_RECVPKTINFO 61
+#define IPV6_PKTINFO 46
+#endif
 
 #ifdef __linux__
 #include <linux/in6.h>
@@ -1965,6 +1971,8 @@ bool C4NetIOSimpleUDP::Init(uint16_t inPort)
 		return false;
 	}
 
+	InitPktInfo();
+
 #ifdef STDSCHEDULER_USE_EVENTS
 
 	// create event
@@ -2195,7 +2203,7 @@ bool C4NetIOSimpleUDP::Execute(int iMaxTime, pollfd *)
 		C4NetIOPacket Pkt; Pkt.New(iMaxMsgSize);
 		// read data (note: it is _not_ garantueed that iMaxMsgSize bytes are available)
 		addr_t SrcAddr; socklen_t iSrcAddrLen = sizeof(sockaddr_in6);
-		int iMsgSize = ::recvfrom(sock, getMBufPtr<char>(Pkt), iMaxMsgSize, 0, &SrcAddr, &iSrcAddrLen);
+		int iMsgSize = Receive(getMBufPtr<char>(Pkt), iMaxMsgSize, SrcAddr, iSrcAddrLen);
 		// error?
 		if (iMsgSize == SOCKET_ERROR)
 		{
@@ -2237,6 +2245,11 @@ bool C4NetIOSimpleUDP::Execute(int iMaxTime, pollfd *)
 
 bool C4NetIOSimpleUDP::Send(const C4NetIOPacket &rPacket)
 {
+	return SendFrom(rPacket, addr_t());
+}
+
+bool C4NetIOSimpleUDP::SendFrom(const C4NetIOPacket &rPacket, const addr_t &LocalAddr)
+{
 	if (!fInit) { SetError("not yet initialized"); return false; }
 
 	// send it - to our multicast group on each interface we joined it on
@@ -2246,9 +2259,7 @@ bool C4NetIOSimpleUDP::Send(const C4NetIOPacket &rPacket)
 	for (size_t i = 0; i < (to_group ? MCInterfaces.size() : 1); ++i)
 	{
 		if (to_group) addr.SetScopeId(MCInterfaces[i]);
-		if (::sendto(sock, getBufPtr<char>(rPacket), rPacket.getSize(), 0,
-		             &addr, addr.GetAddrLen())
-		    == int(rPacket.getSize()) ||
+		if (SendTo(rPacket, addr, to_group ? addr_t() : LocalAddr) == int(rPacket.getSize()) ||
 		    HaveWouldBlockError())
 			sent = true;
 	}
@@ -2261,6 +2272,195 @@ bool C4NetIOSimpleUDP::Send(const C4NetIOPacket &rPacket)
 	// ok
 	ResetError();
 	return true;
+}
+
+// A buffer for the control messages with the packet information (aligned)
+union PktInfoControl
+{
+#ifdef HAVE_WINSOCK
+	WSACMSGHDR Hdr;
+#else
+	cmsghdr Hdr;
+#endif
+	char Buf[256];
+};
+
+void C4NetIOSimpleUDP::InitPktInfo()
+{
+	// Ask for the local address each packet is sent to. IPv4 packets come
+	// to the dual-stack socket as IPv4 mapped IPv6 addresses; depending on
+	// the system, their address comes as IPv6 or IPv4 packet information,
+	// so ask for both. Without it, packets are sent from wherever the
+	// system wants, like before.
+	fPktInfo = false;
+	int on = 1;
+#ifdef HAVE_WINSOCK
+	GUID guid = WSAID_WSARECVMSG;
+	DWORD iBytes;
+	if (WSAIoctl(sock, SIO_GET_EXTENSION_FUNCTION_POINTER, &guid, sizeof(guid),
+	             &pWSARecvMsg, sizeof(pWSARecvMsg), &iBytes, nullptr, nullptr) == SOCKET_ERROR)
+	{
+		pWSARecvMsg = nullptr;
+		return;
+	}
+	const int recv_pktinfo_v6 = IPV6_PKTINFO;
+#else
+	const int recv_pktinfo_v6 = IPV6_RECVPKTINFO;
+#endif
+	if (setsockopt(sock, IPPROTO_IPV6, recv_pktinfo_v6, reinterpret_cast<char *>(&on), sizeof(on)) != SOCKET_ERROR)
+		fPktInfo = true;
+	if (setsockopt(sock, IPPROTO_IP, IP_PKTINFO, reinterpret_cast<char *>(&on), sizeof(on)) != SOCKET_ERROR)
+		fPktInfo = true;
+}
+
+int C4NetIOSimpleUDP::Receive(char *pBuf, int iSize, addr_t &SrcAddr, socklen_t &iSrcAddrLen)
+{
+	RecvLocalAddr.Clear();
+	if (!fPktInfo)
+		return ::recvfrom(sock, pBuf, iSize, 0, &SrcAddr, &iSrcAddrLen);
+
+	PktInfoControl Control;
+	int iReceived;
+	addr_t LocalAddr;
+	// read the packet and the local address from the packet information
+	auto ReadPktInfo = [&LocalAddr](int level, int type, const void *data)
+	{
+		if (level == IPPROTO_IPV6 && type == IPV6_PKTINFO)
+		{
+			in6_pktinfo info; memcpy(&info, data, sizeof(info));
+			sockaddr_in6 sa = {};
+			sa.sin6_family = AF_INET6;
+			sa.sin6_addr = info.ipi6_addr;
+			LocalAddr.SetAddress(reinterpret_cast<sockaddr *>(&sa));
+		}
+		else if (level == IPPROTO_IP && type == IP_PKTINFO)
+		{
+			in_pktinfo info; memcpy(&info, data, sizeof(info));
+			sockaddr_in sa = {};
+			sa.sin_family = AF_INET;
+			sa.sin_addr = info.ipi_addr;
+			LocalAddr.SetAddress(reinterpret_cast<sockaddr *>(&sa));
+		}
+	};
+#ifdef HAVE_WINSOCK
+	WSABUF Buf = { ULONG(iSize), pBuf };
+	WSAMSG Msg = {};
+	Msg.name = static_cast<sockaddr *>(&SrcAddr);
+	Msg.namelen = iSrcAddrLen;
+	Msg.lpBuffers = &Buf;
+	Msg.dwBufferCount = 1;
+	Msg.Control.buf = Control.Buf;
+	Msg.Control.len = sizeof(Control.Buf);
+	DWORD iBytes = 0;
+	if (pWSARecvMsg(sock, &Msg, &iBytes, nullptr, nullptr) == SOCKET_ERROR)
+		return SOCKET_ERROR;
+	iReceived = int(iBytes);
+	iSrcAddrLen = Msg.namelen;
+	for (WSACMSGHDR *pCMsg = WSA_CMSG_FIRSTHDR(&Msg); pCMsg; pCMsg = WSA_CMSG_NXTHDR(&Msg, pCMsg))
+		ReadPktInfo(pCMsg->cmsg_level, pCMsg->cmsg_type, WSA_CMSG_DATA(pCMsg));
+#else
+	iovec Buf = { pBuf, size_t(iSize) };
+	msghdr Msg = {};
+	Msg.msg_name = static_cast<sockaddr *>(&SrcAddr);
+	Msg.msg_namelen = iSrcAddrLen;
+	Msg.msg_iov = &Buf;
+	Msg.msg_iovlen = 1;
+	Msg.msg_control = Control.Buf;
+	Msg.msg_controllen = sizeof(Control.Buf);
+	iReceived = ::recvmsg(sock, &Msg, 0);
+	if (iReceived == SOCKET_ERROR)
+		return SOCKET_ERROR;
+	iSrcAddrLen = Msg.msg_namelen;
+	for (cmsghdr *pCMsg = CMSG_FIRSTHDR(&Msg); pCMsg; pCMsg = CMSG_NXTHDR(&Msg, pCMsg))
+		ReadPktInfo(pCMsg->cmsg_level, pCMsg->cmsg_type, CMSG_DATA(pCMsg));
+#endif
+	// Packets to a multicast group are not answered from there.
+	if (!LocalAddr.IsNullHost() && !LocalAddr.IsMulticast())
+		RecvLocalAddr = LocalAddr.AsIPv6();
+	return iReceived;
+}
+
+int C4NetIOSimpleUDP::SendTo(const C4NetIOPacket &rPacket, const addr_t &addr, const addr_t &LocalAddr)
+{
+	// Send from the given local address: IPv4 packets (to IPv4 mapped
+	// addresses) need IPv4 packet information, IPv6 packets IPv6.
+	bool fIPv4 = addr.AsIPv4().GetFamily() == HostAddress::IPv4;
+	addr_t From = fIPv4 ? LocalAddr.AsIPv4() : LocalAddr.AsIPv6();
+	if (fPktInfo && !From.IsNullHost() && (From.GetFamily() == HostAddress::IPv4) == fIPv4)
+	{
+		PktInfoControl Control = {};
+#ifdef HAVE_WINSOCK
+		WSABUF Buf = { ULONG(rPacket.getSize()), const_cast<char *>(getBufPtr<char>(rPacket)) };
+		WSAMSG Msg = {};
+		Msg.name = const_cast<sockaddr *>(static_cast<const sockaddr *>(&addr));
+		Msg.namelen = addr.GetAddrLen();
+		Msg.lpBuffers = &Buf;
+		Msg.dwBufferCount = 1;
+		Msg.Control.buf = Control.Buf;
+		WSACMSGHDR *pCMsg = &Control.Hdr;
+		if (fIPv4)
+		{
+			in_pktinfo info = {};
+			info.ipi_addr = static_cast<sockaddr_in>(From).sin_addr;
+			Msg.Control.len = WSA_CMSG_SPACE(sizeof(info));
+			pCMsg->cmsg_level = IPPROTO_IP;
+			pCMsg->cmsg_type = IP_PKTINFO;
+			pCMsg->cmsg_len = WSA_CMSG_LEN(sizeof(info));
+			memcpy(WSA_CMSG_DATA(pCMsg), &info, sizeof(info));
+		}
+		else
+		{
+			in6_pktinfo info = {};
+			info.ipi6_addr = static_cast<sockaddr_in6>(From).sin6_addr;
+			Msg.Control.len = WSA_CMSG_SPACE(sizeof(info));
+			pCMsg->cmsg_level = IPPROTO_IPV6;
+			pCMsg->cmsg_type = IPV6_PKTINFO;
+			pCMsg->cmsg_len = WSA_CMSG_LEN(sizeof(info));
+			memcpy(WSA_CMSG_DATA(pCMsg), &info, sizeof(info));
+		}
+		DWORD iBytes = 0;
+		if (WSASendMsg(sock, &Msg, 0, &iBytes, nullptr, nullptr) != SOCKET_ERROR)
+			return int(iBytes);
+#else
+		iovec Buf = { const_cast<char *>(getBufPtr<char>(rPacket)), rPacket.getSize() };
+		msghdr Msg = {};
+		Msg.msg_name = const_cast<sockaddr *>(static_cast<const sockaddr *>(&addr));
+		Msg.msg_namelen = addr.GetAddrLen();
+		Msg.msg_iov = &Buf;
+		Msg.msg_iovlen = 1;
+		Msg.msg_control = Control.Buf;
+		cmsghdr *pCMsg = &Control.Hdr;
+		if (fIPv4)
+		{
+			// (ipi_spec_dst is the source address, ipi_addr is ignored)
+			in_pktinfo info = {};
+			info.ipi_spec_dst = static_cast<sockaddr_in>(From).sin_addr;
+			Msg.msg_controllen = CMSG_SPACE(sizeof(info));
+			pCMsg->cmsg_level = IPPROTO_IP;
+			pCMsg->cmsg_type = IP_PKTINFO;
+			pCMsg->cmsg_len = CMSG_LEN(sizeof(info));
+			memcpy(CMSG_DATA(pCMsg), &info, sizeof(info));
+		}
+		else
+		{
+			in6_pktinfo info = {};
+			info.ipi6_addr = static_cast<sockaddr_in6>(From).sin6_addr;
+			Msg.msg_controllen = CMSG_SPACE(sizeof(info));
+			pCMsg->cmsg_level = IPPROTO_IPV6;
+			pCMsg->cmsg_type = IPV6_PKTINFO;
+			pCMsg->cmsg_len = CMSG_LEN(sizeof(info));
+			memcpy(CMSG_DATA(pCMsg), &info, sizeof(info));
+		}
+		int iSent = ::sendmsg(sock, &Msg, 0);
+		if (iSent != SOCKET_ERROR)
+			return iSent;
+#endif
+		if (HaveWouldBlockError())
+			return SOCKET_ERROR;
+		// The address may be gone, or the system may not take it for this
+		// destination: send from wherever the system wants.
+	}
+	return ::sendto(sock, getBufPtr<char>(rPacket), rPacket.getSize(), 0, &addr, addr.GetAddrLen());
 }
 
 bool C4NetIOSimpleUDP::Broadcast(const C4NetIOPacket &rPacket)
@@ -2911,7 +3111,9 @@ void C4NetIOUDP::OnPacket(const C4NetIOPacket &Packet, C4NetIO *pNetIO)
 			return;
 	// loopback test packet? ignore
 	if ((Packet.getStatus() & 0x7F) == IPID_Test) return;
-	// address add? process directly
+	// Our address the packet was sent to. Answers have to come from there:
+	// the peer knows us by it. (Copied: a nested Execute can change it.)
+	const addr_t LocalAddr = getRecvLocalAddr();
 
 	// find out who's responsible
 	Peer *pPeer = GetPeer(Packet.getAddr());
@@ -2922,14 +3124,19 @@ void C4NetIOUDP::OnPacket(const C4NetIOPacket &Packet, C4NetIO *pNetIO)
 		if ((Packet.getStatus() & 0x7F) == IPID_Ping)
 		{
 			PacketHdr PingPacket = { uint8_t(IPID_Ping | (Packet.getStatus() & 0x80)), 0 };
-			SendDirect(C4NetIOPacket(&PingPacket, sizeof(PingPacket), false, Packet.getAddr()));
+			SendDirect(C4NetIOPacket(&PingPacket, sizeof(PingPacket), false, Packet.getAddr()), LocalAddr);
 			return;
 		}
 		// conn? create connection (du only!)
 		else if (Packet.getStatus() == IPID_Conn)
 		{
-			pPeer = ConnectPeer(Packet.getAddr(), false);
+			pPeer = ConnectPeer(Packet.getAddr(), false, LocalAddr);
 			if (!pPeer) return;
+			// Remember which of our addresses the peer used: we answer from
+			// it, and a Conn of the peer to another of our addresses gets an
+			// AddAddr, so the peer does not keep two connections.
+			if (Packet.getSize() == sizeof(ConnPacket))
+				pPeer->SetPeerAddr(getBufPtr<ConnPacket>(Packet)->Addr);
 		}
 		// ignore all other packets
 	}
@@ -2940,7 +3147,7 @@ void C4NetIOUDP::OnPacket(const C4NetIOPacket &Packet, C4NetIO *pNetIO)
 			{ OnAddAddress(Packet.getAddr(), *getBufPtr<AddAddrPacket>(Packet)); return; }
 
 		// forward to Peer object
-		pPeer->OnRecv(Packet);
+		pPeer->OnRecv(Packet, LocalAddr);
 	}
 }
 
@@ -3221,8 +3428,8 @@ const unsigned int C4NetIOUDP::Peer::iReCheckInterval = 1000; // (ms)
 
 // construction / destruction
 
-C4NetIOUDP::Peer::Peer(const addr_t &naddr, C4NetIOUDP *pnParent)
-		: pParent(pnParent), addr(naddr),
+C4NetIOUDP::Peer::Peer(const addr_t &naddr, const addr_t &nLocalAddr, C4NetIOUDP *pnParent)
+		: pParent(pnParent), addr(naddr), LocalAddr(nLocalAddr),
 		eStatus(CS_None),
 		fMultiCast(false), fDoBroadcast(false),
 		OPackets(iMaxOPacketBacklog),
@@ -3306,7 +3513,7 @@ bool C4NetIOUDP::Peer::Check(bool fForceCheck)
 	return true;
 }
 
-void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
+void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &PacketLocalAddr) // (mt-safe)
 {
 	// statistics
 	{ CStdLock StatLock(&StatCSec); iIRate += rPacket.getSize() + iUDPHeaderSize; }
@@ -3336,21 +3543,6 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
 		if (pPkt->ProtocolVer != pParent->iVersion) break;
 		if (!fBroadcasted)
 		{
-			// KNOWN BUG: a peer is identified by the address its packets come
-			// from, but the one UDP socket (bound to the any-address) answers
-			// from whatever source address the routing table picks, not from
-			// the address the peer sent to. When a client connects to several
-			// addresses of a multi-homed host at once (C4Network2::InitialConnect)
-			// and the host's packets come from another address than the one
-			// contacted, the client's attempts get mixed up: the ConnOK for one
-			// attempt is taken by another, the AddAddr below closes the
-			// connection that works, and a retried Conn of the other attempt
-			// arrives here with a different packet counter, so the "reconnect"
-			// below drops the working connection. Seen in tools/ci_network.py on
-			// a GitHub runner (docker0 bridge, packets to its address came from
-			// the eth0 address); the test now uses Network.LoopbackOnly. Real
-			// hosts with such asymmetric routing (e.g. a VPN next to the LAN)
-			// can lose UDP connections the same way; TCP is not affected.
 			// Second connection attempt using different address?
 			if (!PeerAddr.IsNull() && PeerAddr != pPkt->Addr)
 			{
@@ -3364,8 +3556,10 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
 				// But do nothing else - don't interfere with this connection
 				break;
 			}
+			// answer from our address the peer sent to (unless known already)
+			SetLocalAddr(PacketLocalAddr);
 			// reinit?
-			else if (eStatus == CS_Works && iIPacketCounter != pPkt->Nr)
+			if (eStatus == CS_Works && iIPacketCounter != pPkt->Nr)
 			{
 				// close (callback!) ...
 				OnClose("reconnect"); eStatus = CS_Closed;
@@ -3431,6 +3625,7 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
 		const ConnOKPacket *pPkt = getBufPtr<ConnOKPacket>(rPacket);
 		// save port
 		PeerAddr = pPkt->Addr;
+		SetLocalAddr(PacketLocalAddr);
 		// Needs another Conn/ConnOK-sequence?
 		switch (pPkt->MCMode)
 		{
@@ -3627,9 +3822,25 @@ bool C4NetIOUDP::Peer::SendDirect(C4NetIOPacket &&rPacket) // (mt-safe)
 	C4NetIO::addr_t v6Addr(addr.AsIPv6());
 	if (!(rPacket.getStatus() & 0x80)) rPacket.SetAddr(v6Addr);
 	// count outgoing
-	{ CStdLock StatLock(&StatCSec); iORate += rPacket.getSize() + iUDPHeaderSize; }
+	C4NetIO::addr_t From;
+	{ CStdLock StatLock(&StatCSec); iORate += rPacket.getSize() + iUDPHeaderSize; From = LocalAddr; }
 	// forward call
-	return pParent->SendDirect(std::move(rPacket));
+	return pParent->SendDirect(std::move(rPacket), From);
+}
+
+void C4NetIOUDP::Peer::SetLocalAddr(const C4NetIO::addr_t &nLocalAddr) // (mt-safe)
+{
+	// A host with several addresses has to answer a peer from the address
+	// the peer contacted, as the peer is known by the address its packets
+	// come from. Otherwise, when a client tries several addresses of the
+	// host at once (C4Network2::InitialConnect), the answers to one attempt
+	// end up at another, and the attempts close each other's connections.
+	// The first address stays: when the peer contacts us on another address
+	// too, it learns from the AddAddr packet that both lead here.
+	if (nLocalAddr.IsNullHost()) return;
+	CStdLock StatLock(&StatCSec);
+	if (LocalAddr.IsNullHost())
+		LocalAddr = nLocalAddr;
 }
 
 void C4NetIOUDP::Peer::OnConn()
@@ -3751,11 +3962,12 @@ bool C4NetIOUDP::BroadcastDirect(const Packet &rPacket, unsigned int iNr) // (mt
 	return fSuccess;
 }
 
-bool C4NetIOUDP::SendDirect(C4NetIOPacket &&rPacket) // (mt-safe)
+bool C4NetIOUDP::SendDirect(C4NetIOPacket &&rPacket, const addr_t &LocalAddr) // (mt-safe)
 {
 	addr_t toaddr = rPacket.getAddr();
+	bool fBroadcast = !!(rPacket.getStatus() & 0x80);
 	// packet meant to be broadcasted?
-	if (rPacket.getStatus() & 0x80)
+	if (fBroadcast)
 	{
 		// set addr
 		toaddr = C4NetIOSimpleUDP::getMCAddr();
@@ -3775,7 +3987,7 @@ bool C4NetIOUDP::SendDirect(C4NetIOPacket &&rPacket) // (mt-safe)
 #endif
 
 	// send it
-	return C4NetIOSimpleUDP::Send(C4NetIOPacket(rPacket.getRef(), toaddr));
+	return C4NetIOSimpleUDP::SendFrom(C4NetIOPacket(rPacket.getRef(), toaddr), fBroadcast ? addr_t() : LocalAddr);
 }
 
 bool C4NetIOUDP::DoLoopbackTest()
@@ -3882,7 +4094,7 @@ C4NetIOUDP::Peer *C4NetIOUDP::GetPeer(const addr_t &addr)
 	return nullptr;
 }
 
-C4NetIOUDP::Peer *C4NetIOUDP::ConnectPeer(const addr_t &PeerAddr, bool fFailCallback) // (mt-safe)
+C4NetIOUDP::Peer *C4NetIOUDP::ConnectPeer(const addr_t &PeerAddr, bool fFailCallback, const addr_t &LocalAddr) // (mt-safe)
 {
 	CStdShareLock PeerListLock(&PeerListCSec);
 	// lock so no new peer can be added after this point
@@ -3891,7 +4103,7 @@ C4NetIOUDP::Peer *C4NetIOUDP::ConnectPeer(const addr_t &PeerAddr, bool fFailCall
 	Peer *pnPeer = GetPeer(PeerAddr);
 	if (pnPeer) return pnPeer;
 	// create new Peer class
-	pnPeer = new Peer(PeerAddr, this);
+	pnPeer = new Peer(PeerAddr, LocalAddr, this);
 	if (!pnPeer) return nullptr;
 	// add peer to list
 	AddPeer(pnPeer);
