@@ -546,8 +546,10 @@ void C4Def::LoadClonkNames(C4Group &hGroup, const char* szLanguage)
 
 void C4Def::LoadRankNames(C4Group &hGroup, const char* szLanguage)
 {
-	// clear any previous
-	delete pRankNames; pRankNames = nullptr;
+	// clear any previous (only delete names this def owns, not ones borrowed
+	// from an included def)
+	if (fRankNamesOwned) delete pRankNames;
+	pRankNames = nullptr; fRankNamesOwned = false;
 	if (hGroup.FindEntry(C4CFN_RankNameFiles))
 	{
 		// create new
