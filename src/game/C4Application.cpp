@@ -888,6 +888,12 @@ uint32_t C4Application::GetGameTickDelay() const
 
 void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 {
+	// Update the primary surface size first: pDraw->OnResolutionChanged recreates the clipper,
+	// which derives the GL viewport from the render target height. With a stale height the
+	// viewport ends up vertically offset until something else resets the clipper (visible as
+	// the startup loader background jumping when the main menu appears).
+	if (pWindow && pWindow->pSurface)
+		pWindow->pSurface->UpdateSize(iXRes, iYRes);
 	// notify game
 	if (pDraw)
 	{
@@ -896,8 +902,6 @@ void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 	}
 	if (pWindow)
 	{
-		if (pWindow->pSurface)
-			pWindow->pSurface->UpdateSize(iXRes, iYRes);
 		if (!FullScreenMode())
 		{
 			C4Rect r;
