@@ -161,7 +161,7 @@ private:
 	bool LoadSolidMask(C4Group &hGroup);
 	bool LoadGraphics(C4Group &hGroup, StdMeshSkeletonLoader &loader);
 	void LoadScript(C4Group &hGroup, const char* szLanguage);
-	void LoadClonkNames(C4Group &hGroup, C4ComponentHost* pClonkNames, const char* szLanguage);
+	void LoadClonkNames(C4Group &hGroup, const char* szLanguage);
 	void LoadRankNames(C4Group &hGroup, const char* szLanguage);
 	void LoadRankFaces(C4Group &hGroup);
 	void LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem);

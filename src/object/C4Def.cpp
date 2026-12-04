@@ -397,7 +397,7 @@ bool C4Def::Load(C4Group &hGroup,
 	if (dwLoadWhat & C4D_Load_Script) LoadScript(hGroup, szLanguage);
 
 	// Read clonknames
-	if (dwLoadWhat & C4D_Load_ClonkNames) LoadClonkNames(hGroup, pClonkNames, szLanguage);
+	if (dwLoadWhat & C4D_Load_ClonkNames) LoadClonkNames(hGroup, szLanguage);
 
 	// Read clonkranks
 	if (dwLoadWhat & C4D_Load_RankNames) LoadRankNames(hGroup, szLanguage);
@@ -526,13 +526,11 @@ void C4Def::LoadScript(C4Group &hGroup, const char* szLanguage)
 	Script.Load(hGroup, C4CFN_Script, szLanguage, &StringTable);
 }
 
-// KNOWN BUG: the parameter pClonkNames shadows the member C4Def::pClonkNames.
-// The caller passes the member by value, so the loaded host is only stored in
-// the local copy: the member is never set and the new C4ComponentHost leaks.
-void C4Def::LoadClonkNames(C4Group &hGroup, C4ComponentHost* pClonkNames, const char* szLanguage)
+void C4Def::LoadClonkNames(C4Group &hGroup, const char* szLanguage)
 {
 	// clear any previous
-	delete pClonkNames; pClonkNames = nullptr;
+	if (fClonkNamesOwned) delete pClonkNames;
+	pClonkNames = nullptr; fClonkNamesOwned = false;
 	if (hGroup.FindEntry(C4CFN_ClonkNameFiles))
 	{
 		// create new
