@@ -93,14 +93,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/ci_replay.py build
       - name: Network game
-        # Stalls in about 2-3% of the runs (engine bug, also without
-        # sanitizers).
-        # Clients leak network connections (C4Network2IO::Connect/OnConn, with
-        # their send queues) and the curl header list of C4HTTPClient::Query.
-        # Until that is fixed, only memory errors are checked here.
         if: ${{ !cancelled() }}
-        env:
-          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:detect_stack_use_after_return=0
         run: python3 tools/ci_network.py build
       - name: Undefined behaviour reports
         if: ${{ !cancelled() }}
