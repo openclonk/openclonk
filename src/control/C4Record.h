@@ -100,6 +100,9 @@ struct C4RecordChunkHead // record file chunk head
 	uint8_t Type; // chunk type
 };
 
+#pragma pack()
+
+// Only in memory, so not packed: its pointers are compiled by reference
 struct C4RecordChunk
 {
 	int32_t Frame;
@@ -118,6 +121,8 @@ public:
 	virtual void CompileFunc(StdCompiler *pComp);
 	virtual ~C4RecordChunk() = default;
 };
+
+#pragma pack(1)
 
 struct C4RCSetPix
 {
