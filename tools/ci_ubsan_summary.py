@@ -9,8 +9,7 @@ the logs that the tests check.) This prints each distinct report (source
 location and message) once, with the number of processes that hit it and the
 first stack trace.
 
-Undefined behaviour is only reported, not a failure, as long as there are
-known sites (KNOWN BUG comments); pass --fail to exit with 1 on any report.
+Pass --fail to exit with 1 on any report (the sanitizer CI job does).
 
 usage: ci_ubsan_summary.py [--fail] <log dir>
 """

@@ -37,9 +37,10 @@ jobs:
           fi
 
   # Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. Memory
-  # errors and leaks fail the tests; undefined behaviour is only reported for
-  # now (there are known sites, see the KNOWN BUG comments), by the last steps
-  # and in the server logs uploaded as an artifact.
+  # errors, leaks and undefined behaviour fail the job. Undefined behaviour
+  # aborts the unit tests; the servers of the other tests keep running and
+  # write all reports to their logs, which the last steps summarize (and fail
+  # on) and upload as an artifact.
   linux-asan:
     needs: changes
     if: ${{ needs.changes.outputs.run == 'true' }}
@@ -80,6 +81,10 @@ jobs:
           cmake --build build --target openclonk-server c4group tests aul_test StdMeshMath
           ccache -s
       - name: Unit tests
+        # ctest shows the output of failed tests only, so abort on undefined
+        # behaviour here
+        env:
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
@@ -97,7 +102,7 @@ jobs:
         run: python3 tools/ci_network.py build
       - name: Undefined behaviour reports
         if: ${{ !cancelled() }}
-        run: python3 tools/ci_ubsan_summary.py server-logs
+        run: python3 tools/ci_ubsan_summary.py --fail server-logs
       - name: Upload server logs
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
