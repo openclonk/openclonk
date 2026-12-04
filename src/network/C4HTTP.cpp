@@ -109,7 +109,6 @@ bool C4HTTPClient::Execute(int iMaxTime, pollfd *readyfd)
 		if(m && (m->msg == CURLMSG_DONE)) {
 			CURL *e = m->easy_handle;
 			assert(e == CurlHandle);
-			CurlHandle = nullptr;
 			curl_multi_remove_handle(MultiHandle, e);
 
 			// Check for errors and notify listeners. Note that curl fills
@@ -121,10 +120,9 @@ bool C4HTTPClient::Execute(int iMaxTime, pollfd *readyfd)
 			char *ip;
 			curl_easy_getinfo(e, CURLINFO_PRIMARY_IP, &ip);
 			ServerAddr.SetHost(ip ? ip : "");
+			FinishRequest();
 			if (pNotify)
 				pNotify->PushEvent(Ev_HTTP_Response, this);
-
-			curl_easy_cleanup(e);
 		}
 	} while(m);
 
@@ -184,8 +182,7 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 	curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, C4ENGINENAME "/" C4VERSION );
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, C4HTTPQueryTimeout);
-	// KNOWN BUG: this header list is never freed with curl_slist_free_all() (found by
-	// LeakSanitizer).
+	// curl uses the header list until the request is done (see FinishRequest)
 	curl_slist *headers = nullptr;
 	headers = curl_slist_append(headers, "Accept-Charset: utf-8");
 	headers = curl_slist_append(headers, FormatString("Accept-Language: %s", Config.General.LanguageEx.c_str()).c_str());
@@ -213,6 +210,7 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 
 	curl_multi_add_handle(MultiHandle, curl);
 	CurlHandle = curl;
+	Headers = headers;
 	iDownloadedSize = iTotalSize = 0;
 
 	int running;
@@ -283,13 +281,20 @@ int C4HTTPClient::SocketCallback(CURL *easy, curl_socket_t s, int what, void *so
 	return 0;
 }
 
+void C4HTTPClient::FinishRequest()
+{
+	curl_easy_cleanup(CurlHandle);
+	CurlHandle = nullptr;
+	curl_slist_free_all(Headers);
+	Headers = nullptr;
+}
+
 void C4HTTPClient::Cancel(const char *szReason)
 {
 	if (CurlHandle)
 	{
 		curl_multi_remove_handle(MultiHandle, CurlHandle);
-		curl_easy_cleanup(CurlHandle);
-		CurlHandle = nullptr;
+		FinishRequest();
 	}
 	fBinary = false;
 	iDownloadedSize = iTotalSize = 0;

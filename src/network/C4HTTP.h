@@ -41,6 +41,7 @@ private:
 
 	CURLM *MultiHandle{nullptr};
 	CURL *CurlHandle{nullptr};
+	curl_slist *Headers{nullptr}; // of the running request
 
 #ifdef STDSCHEDULER_USE_EVENTS
 	// event indicating network activity
@@ -71,6 +72,7 @@ private:
 	static int SProgressCallback(void *clientp, int64_t dltotal, int64_t dlnow, int64_t ultotal, int64_t ulnow);
 	int ProgressCallback(int64_t dltotal, int64_t dlnow, int64_t ultotal, int64_t ulnow);
 	static int SSocketCallback(CURL *easy, SOCKET s, int what, void *userp, void *socketp);
+	void FinishRequest(); // free the request's handle and headers
 	int SocketCallback(CURL *easy, SOCKET s, int what, void *socketp);
 
 protected:
