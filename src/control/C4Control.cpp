@@ -801,14 +801,13 @@ void C4ControlSyncCheck::Execute() const
 	if (::Control.isCtrlHost()) return;
 
 	// get the saved sync check data
-	// KNOWN BUG: undefined behaviour: SyncCheck dereferences pSyncCheck before the
-	// null check below (found by UBSan).
-	C4ControlSyncCheck* pSyncCheck = ::Control.GetSyncCheck(Frame), &SyncCheck = *pSyncCheck;
+	C4ControlSyncCheck* pSyncCheck = ::Control.GetSyncCheck(Frame);
 	if (!pSyncCheck)
 	{
 		::Control.SyncChecks.Add(CID_SyncCheck, std::make_unique<C4ControlSyncCheck>(*this));
 		return;
 	}
+	C4ControlSyncCheck &SyncCheck = *pSyncCheck;
 
 	// Not equal
 	if ( Frame                  != pSyncCheck->Frame
