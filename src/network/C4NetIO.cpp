@@ -1757,6 +1757,9 @@ C4NetIOTCP::Peer::~Peer()
 bool C4NetIOTCP::Peer::Send(const C4NetIOPacket &rPacket) // (mt-safe)
 {
 	CStdLock OLock(&OCSec);
+	// Closed by another thread since the caller found the peer? Its socket
+	// is closed (and the descriptor may already belong to another socket).
+	if (!fOpen) { pParent->SetError("send failed: peer closed"); return false; }
 
 	// already data pending to be sent? try to sent them first (empty buffer)
 	if (!OBuf.isNull()) Send();
@@ -1773,6 +1776,7 @@ bool C4NetIOTCP::Peer::Send() // (mt-safe)
 {
 	CStdLock OLock(&OCSec);
 	if (OBuf.isNull()) return true;
+	if (!fOpen) { pParent->SetError("send failed: peer closed"); return false; }
 
 	// send as much as possibile
 	int iBytesSent;

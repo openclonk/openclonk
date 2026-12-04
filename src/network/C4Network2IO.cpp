@@ -1536,7 +1536,11 @@ bool C4Network2IOConnection::Send(const C4NetIOPacket &rPkt)
 		PacketLogLock.Clear();
 		Close();
 	}
-	return fSuccess;
+	// Even if sending failed: the packet is in the packet log, and the post
+	// mortem resends it on another connection, like the packets sent after
+	// the connection closed. (The send fails in particular when the peer has
+	// just disconnected and the network thread has closed its socket.)
+	return true;
 }
 
 void C4Network2IOConnection::SetBroadcastTarget(bool fSet)
