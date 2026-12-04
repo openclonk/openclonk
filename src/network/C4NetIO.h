@@ -22,6 +22,8 @@
 #include "platform/StdScheduler.h"
 #include "platform/StdSync.h"
 
+#include <atomic>
+
 #ifdef _WIN32
 #include "platform/C4windowswrapper.h"
 #include <winsock2.h>
@@ -417,8 +419,8 @@ protected:
 		int iIBufUsage;
 		// statistics
 		int iIRate, iORate;
-		// status (1 = open, 0 = closed)
-		bool fOpen;
+		// status (1 = open, 0 = closed), set by any thread
+		std::atomic<bool> fOpen;
 		// selected for broadcast?
 		bool fDoBroadcast;
 		// IO critical sections

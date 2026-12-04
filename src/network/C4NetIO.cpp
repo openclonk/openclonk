@@ -1085,7 +1085,8 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 			cur_fd = fdmap.find(sock);
 			if (cur_fd != fdmap.end() && (POLLIN & cur_fd->second->revents))
 #endif
-				for (;;)
+				// (another thread may close the peer meanwhile)
+				while (pPeer->Open())
 				{
 					// how much?
 #ifdef _WIN32
@@ -1820,9 +1821,6 @@ void *C4NetIOTCP::Peer::GetRecvBuf(int iSize) // (mt-safe)
 	return IBuf.getMPtr(iIBufUsage);
 }
 
-// KNOWN BUG: a segfault in here on the network thread was seen once in 36
-// tools/ci_network.py runs under load, while a client was quitting; looks like
-// a race between receiving and closing the peer during shutdown.
 void C4NetIOTCP::Peer::OnRecv(int iSize) // (mt-safe)
 {
 	CStdLock ILock(&ICSec);
@@ -1871,17 +1869,24 @@ void C4NetIOTCP::Peer::OnRecv(int iSize) // (mt-safe)
 
 void C4NetIOTCP::Peer::Close() // (mt-safe)
 {
-	CStdLock ILock(&ICSec); CStdLock OLock(&OCSec);
+	// Leave the input side alone: the network thread may be receiving on this
+	// peer right now, and it holds ICSec while it passes the packets to the
+	// callback, which takes the locks of the callback's owner. Waiting for ICSec
+	// here deadlocked the main thread when it closed the peer while holding
+	// such a lock (C4Network2IO's connection list during a broadcast whose send
+	// failed). Clearing the input buffer here also pulled it away under the
+	// network thread between GetRecvBuf and OnRecv. The buffer is freed with the
+	// peer, which is deleted only once no thread uses the peer list anymore.
+	CStdLock OLock(&OCSec);
 	if (!fOpen) return;
 	// close socket
 	closesocket(sock);
 	// set flag
 	fOpen = false;
-	// clear buffers
-	IBuf.Clear(); OBuf.Clear();
-	iIBufUsage = 0;
+	// clear buffer
+	OBuf.Clear();
 	// reset statistics
-	iIRate = iORate = 0;
+	iORate = 0;
 }
 
 void C4NetIOTCP::Peer::ClearStatistics() // (mt-safe)
