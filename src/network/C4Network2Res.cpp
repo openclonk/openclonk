@@ -1287,8 +1287,7 @@ void C4Network2ResList::SetLocalID(int32_t inClientID)
 {
 	CStdLock ResIDLock(&ResIDCSec);
 	int32_t iOldClientID = iClientID;
-	// KNOWN BUG: undefined behaviour: left shift of a negative value (found by UBSan).
-	int32_t iIDDiff = (inClientID - iClientID) << 16;
+	int32_t iIDDiff = int32_t(uint32_t(inClientID - iClientID) << 16); // may be negative
 	// set new counter
 	iClientID = inClientID;
 	iNextResID += iIDDiff;
