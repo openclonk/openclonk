@@ -2227,6 +2227,11 @@ bool C4NetIOSimpleUDP::Execute(int iMaxTime, pollfd *)
 			SetError("recvfrom returned an invalid address");
 			return false;
 		}
+		// An IPv4 mapped address may come with the scope id of the interface
+		// (Windows). IPv4 has none, and the address would not match the same
+		// address without it, so the peer would not be recognized.
+		if (SrcAddr.GetScopeId() && SrcAddr.AsIPv4().GetFamily() == addr_t::IPv4)
+			SrcAddr = SrcAddr.AsIPv4().AsIPv6();
 		// again: nothing?
 		if (!iMsgSize)
 			// docs say that the connection has been closed (whatever that means for a connectionless socket...)
@@ -2990,8 +2995,18 @@ bool C4NetIOUDP::Execute(int iMaxTime, pollfd *) // (mt-safe)
 
 bool C4NetIOUDP::Connect(const addr_t &addr) // (mt-safe)
 {
+	// Has the host contacted us before? Then connect from the address it
+	// used, it knows us by that. Otherwise, the system picks one, which may
+	// be another one than the host knows (and connects to at the same time).
+	addr_t LocalAddr;
+	{
+		CStdShareLock PeerListLock(&PeerListCSec);
+		for (Peer *pPeer = pPeerList; pPeer && LocalAddr.IsNullHost(); pPeer = pPeer->Next)
+			if (pPeer->GetAddr().GetHost() == addr.GetHost())
+				LocalAddr = pPeer->GetLocalAddr();
+	}
 	// connect
-	return !! ConnectPeer(addr, true);
+	return !! ConnectPeer(addr, true, LocalAddr);
 }
 
 bool C4NetIOUDP::Close(const addr_t &addr) // (mt-safe)
@@ -3849,6 +3864,12 @@ void C4NetIOUDP::Peer::SetLocalAddr(const C4NetIO::addr_t &nLocalAddr) // (mt-sa
 	CStdLock StatLock(&StatCSec);
 	if (LocalAddr.IsNullHost())
 		LocalAddr = nLocalAddr;
+}
+
+C4NetIO::addr_t C4NetIOUDP::Peer::GetLocalAddr() // (mt-safe)
+{
+	CStdLock StatLock(&StatCSec);
+	return LocalAddr;
 }
 
 void C4NetIOUDP::Peer::OnConn()

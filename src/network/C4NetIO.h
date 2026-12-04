@@ -871,6 +871,7 @@ protected:
 		void SetPeerAddr(const C4NetIO::addr_t &nPeerAddr) { if (PeerAddr.IsNull()) PeerAddr = nPeerAddr; }
 		// our address to send from (ignored if null or already set)
 		void SetLocalAddr(const C4NetIO::addr_t &nLocalAddr);
+		C4NetIO::addr_t GetLocalAddr();
 
 		// statistics
 		int GetIRate() const { return iIRate; }
