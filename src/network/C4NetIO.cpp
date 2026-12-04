@@ -1704,7 +1704,8 @@ void C4NetIOTCP::PackPacket(const C4NetIOPacket &rPacket, StdBuf &rOutBuf)
 
 	// write packet at end of outgoing buffer
 	*getMBufPtr<uint8_t>(rOutBuf, iPos) = cFirstByte; iPos += sizeof(uint8_t);
-	*getMBufPtr<uint32_t>(rOutBuf, iPos) = iSize; iPos += sizeof(uint32_t);
+	// (not aligned)
+	std::memcpy(getMBufPtr<uint8_t>(rOutBuf, iPos), &iSize, sizeof(iSize)); iPos += sizeof(uint32_t);
 	rOutBuf.Write(rPacket, iPos);
 }
 
@@ -1720,7 +1721,7 @@ size_t C4NetIOTCP::UnpackPacket(const StdBuf &IBuf, const C4NetIO::addr_t &addr)
 	uint32_t iPacketSize;
 	if (iPos + sizeof(uint32_t) > IBuf.getSize())
 		return 0;
-	iPacketSize = *getBufPtr<uint32_t>(IBuf, iPos);
+	std::memcpy(&iPacketSize, getBufPtr<uint8_t>(IBuf, iPos), sizeof(iPacketSize)); // (not aligned)
 	iPos += sizeof(uint32_t);
 	// packet incomplete?
 	if (iPos + iPacketSize > IBuf.getSize())
@@ -3313,8 +3314,10 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
 	if (rPacket.getSize()  < sizeof(PacketHdr)) return;
 	const PacketHdr *pHdr = getBufPtr<PacketHdr>(rPacket);
 	bool fBroadcasted = !!(pHdr->StatusByte & 0x80);
-	// save packet nr
-	(fBroadcasted ? iRIMCPacketCounter : iRIPacketCounter) = std::max<unsigned int>((fBroadcasted ? iRIMCPacketCounter : iRIPacketCounter), pHdr->Nr);
+	// save packet nr (copied: std::max takes a reference, and the member of
+	// the packed header is not aligned)
+	unsigned int iNr = pHdr->Nr;
+	(fBroadcasted ? iRIMCPacketCounter : iRIPacketCounter) = std::max<unsigned int>((fBroadcasted ? iRIMCPacketCounter : iRIPacketCounter), iNr);
 #ifdef C4NETIOUDP_OPT_RECV_CHECK_IMMEDIATE
 	// do check
 	if (eStatus == CS_Works)
@@ -3496,22 +3499,24 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket) // (mt-safe)
 			pParent->ClearMCPackets();
 		}
 		OutLock.Clear();
-		// read ask list
-		const int *pAskList = getBufPtr<int>(rPacket, sizeof(CheckPacketHdr));
+		// read ask list (not aligned in the packet)
+		const uint8_t *pAskList = getBufPtr<uint8_t>(rPacket, sizeof(CheckPacketHdr));
 		// send the packets he asks for
 		unsigned int i;
 		for (i = 0; i < pPkt->AskCount + pPkt->MCAskCount; i++)
 		{
+			int iAsk;
+			std::memcpy(&iAsk, pAskList + i * sizeof(int), sizeof(iAsk));
 			// packet available?
 			bool fMCPacket = i >= pPkt->AskCount;
 			CStdLock OutLock(fMCPacket ? &pParent->OutCSec : &OutCSec);
-			Packet *pPkt2Send = (fMCPacket ? pParent->OPackets : OPackets).GetPacketFrgm(pAskList[i]);
+			Packet *pPkt2Send = (fMCPacket ? pParent->OPackets : OPackets).GetPacketFrgm(iAsk);
 			if (!pPkt2Send) { Close("starvation"); break; }
 			// send the fragment
 			if (fMCPacket)
-				pParent->BroadcastDirect(*pPkt2Send, pAskList[i]);
+				pParent->BroadcastDirect(*pPkt2Send, iAsk);
 			else
-				SendDirect(*pPkt2Send, pAskList[i]);
+				SendDirect(*pPkt2Send, iAsk);
 		}
 	}
 	break;
