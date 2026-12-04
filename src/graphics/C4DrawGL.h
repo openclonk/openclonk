@@ -140,7 +140,7 @@ class CStdGLCtxQt : public CStdGLCtx
 {
 public:
 	CStdGLCtxQt();
-	~CStdGLCtxQt() override { Clear(); }
+	~CStdGLCtxQt() override;
 
 	void Clear(bool multisample_change = false) override;               // clear objects
 	bool Init(C4Window * pWindow, C4AbstractApp *pApp) override;
@@ -149,8 +149,11 @@ public:
 	bool PageFlip() override;            // present scene
 
 private:
+	// The context in use: either owned_context or, for windows with a Qt GL widget,
+	// the widget's own context, which belongs to the widget.
 	class QOpenGLContext *context = nullptr;
-	class QOffscreenSurface *surface = nullptr;
+	std::unique_ptr<class QOpenGLContext> owned_context;
+	std::unique_ptr<class QOffscreenSurface> surface;
 };
 #endif
 

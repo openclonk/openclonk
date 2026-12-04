@@ -143,20 +143,20 @@ bool CStdGLCtx::PageFlip()
 #include <QOpenGLContext>
 #include <QOffscreenSurface>
 
-CStdGLCtxQt::CStdGLCtxQt() { context = nullptr; surface = nullptr; }
+CStdGLCtxQt::CStdGLCtxQt() = default;
+
+CStdGLCtxQt::~CStdGLCtxQt() { Clear(); }
 
 void CStdGLCtxQt::Clear(bool multisample_change)
 {
 	Deselect();
-
-	// KNOWN BUG: context and surface are deleted but not set to nullptr, so calling
-	// Clear() twice (or Clear() and then the destructor) frees them twice.
-	if (context)
-	{
-		if (!pWindow->glwidget) delete context;
-		delete surface;
-	}
-	pWindow = nullptr;
+	// Only delete a context we created ourselves; a Qt GL widget's context belongs
+	// to the widget.
+	context = nullptr;
+	owned_context.reset();
+	surface.reset();
+	// Forget the window and unregister from the context list
+	CStdGLCtx::Clear(multisample_change);
 }
 
 bool CStdGLCtxQt::Init(C4Window *window, C4AbstractApp *app)
@@ -166,9 +166,10 @@ bool CStdGLCtxQt::Init(C4Window *window, C4AbstractApp *app)
 
 	if (!pWindow->glwidget)
 	{
-		surface = new QOffscreenSurface();
+		surface = std::make_unique<QOffscreenSurface>();
 		surface->create();
-		context = new QOpenGLContext();
+		owned_context = std::make_unique<QOpenGLContext>();
+		context = owned_context.get();
 		QOpenGLContext* share_context = QOpenGLContext::globalShareContext();
 		if (share_context) context->setShareContext(share_context);
 		if (!context->create())
@@ -188,9 +189,10 @@ bool CStdGLCtxQt::Init(C4Window *window, C4AbstractApp *app)
 
 bool CStdGLCtxQt::Select(bool verbose)
 {
-	if (!pWindow->glwidget)
+	if (!pWindow) return false;
+	if (owned_context)
 	{
-		if (!context->makeCurrent(surface))
+		if (!owned_context->makeCurrent(surface.get()))
 			return false;
 	}
 	else
@@ -212,8 +214,8 @@ bool CStdGLCtxQt::Select(bool verbose)
 
 void CStdGLCtxQt::Deselect()
 {
-	if (!pWindow->glwidget)
-		context->doneCurrent();
+	if (owned_context)
+		owned_context->doneCurrent();
 	else
 	{
 		// done automatically
