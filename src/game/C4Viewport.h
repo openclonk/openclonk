@@ -77,9 +77,9 @@ public:
 	/** Return y-position of upper left corner of viewport in landscape coordinates */
 	float GetViewY() { return viewY; }
 	/** Return x-position of the center of viewport in landscape coordinates */
-	float GetViewCenterX() { return viewX + ViewWdt/Zoom/2; }
+	float GetViewCenterX() { return viewX + (Zoom ? ViewWdt/Zoom/2 : 0); } // Zoom is 0 for empty viewports (e.g. on servers)
 	/** Return y-position of the center of viewport in landscape coordinates */
-	float GetViewCenterY() { return viewY + ViewHgt/Zoom/2; }
+	float GetViewCenterY() { return viewY + (Zoom ? ViewHgt/Zoom/2 : 0); }
 
 	// Convert window coordinates to game coordinates
 	float WindowToGameX(int32_t win_x) { return GetViewX() + float(win_x) / Zoom; }

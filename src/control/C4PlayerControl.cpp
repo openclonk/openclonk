@@ -1403,10 +1403,11 @@ bool C4PlayerControl::DoMouseInput(uint8_t mouse_id, int32_t mouseevent, float g
 	//  and would get rid of the Game.KeyboardInput.SetLastKeyExtraData-hack
 	C4KeyEventData mouseevent_data;
 	mouseevent_data.iStrength = 100*is_down; // TODO: May get pressure from tablet here
-	mouseevent_data.vp_x = uint32_t(gui_x);
-	mouseevent_data.vp_y = uint32_t(gui_y);
-	mouseevent_data.game_x = uint32_t(game_x);
-	mouseevent_data.game_y = uint32_t(game_y);
+	// The positions may be negative (converting negative values to unsigned is undefined)
+	mouseevent_data.vp_x = int32_t(gui_x);
+	mouseevent_data.vp_y = int32_t(gui_y);
+	mouseevent_data.game_x = int32_t(game_x);
+	mouseevent_data.game_y = int32_t(game_y);
 	Game.KeyboardInput.SetLastKeyExtraData(mouseevent_data); // ProcessKeyDown/Up queries it from there...
 	bool result;
 	if (is_down)

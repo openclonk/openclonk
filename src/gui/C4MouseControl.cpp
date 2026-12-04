@@ -189,7 +189,8 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyFl
 		if (iButton != C4MC_Button_Wheel)
 		{
 			VpX=iX; VpY=iY;
-			GameX=ViewX+VpX/Viewport->Zoom; GameY=ViewY+VpY/Viewport->Zoom;
+			// Zoom is 0 for empty viewports (e.g. on servers)
+			GameX=ViewX+(Viewport->Zoom ? VpX/Viewport->Zoom : 0); GameY=ViewY+(Viewport->Zoom ? VpY/Viewport->Zoom : 0);
 			GuiX=float(VpX)/Viewport->GetGUIZoom(); GuiY=float(VpY)/Viewport->GetGUIZoom();
 		}
 		UpdateScrolling();
@@ -203,7 +204,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyFl
 	{
 		// Position
 		VpX=iX; VpY=iY;
-		GameX=ViewX+VpX/Viewport->Zoom; GameY=ViewY+VpY/Viewport->Zoom;
+		GameX=ViewX+(Viewport->Zoom ? VpX/Viewport->Zoom : 0); GameY=ViewY+(Viewport->Zoom ? VpY/Viewport->Zoom : 0);
 		GuiX=float(VpX)/Viewport->GetGUIZoom(); GuiY=float(VpY)/Viewport->GetGUIZoom();
 		// Scrolling
 		UpdateScrolling();
