@@ -106,3 +106,116 @@ TEST_F(C4NetIOTest, TCPBind)
 
 	NetIO.Close();
 }
+
+namespace
+{
+	// Records what a C4NetIO reports.
+	struct UDPEvents : public C4NetIO::CBClass
+	{
+		std::vector<C4NetIO::addr_t> Connected, Disconnected;
+		std::vector<std::pair<C4NetIO::addr_t, std::string>> Packets;
+		bool OnConn(const C4NetIO::addr_t &AddrPeer, const C4NetIO::addr_t &AddrConnect, const C4NetIO::addr_t *pOwnAddr, C4NetIO *pNetIO) override
+		{
+			Connected.push_back(AddrPeer);
+			return true;
+		}
+		void OnDisconn(const C4NetIO::addr_t &AddrPeer, C4NetIO *pNetIO, const char *szReason) override
+		{
+			Disconnected.push_back(AddrPeer);
+		}
+		void OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO) override
+		{
+			Packets.emplace_back(rPacket.getAddr(), std::string(getBufPtr<char>(rPacket), rPacket.getSize()));
+		}
+		bool IsConnected(const C4NetIO::addr_t &addr) const
+		{
+			return std::count(Connected.begin(), Connected.end(), addr) > std::count(Disconnected.begin(), Disconnected.end(), addr);
+		}
+	};
+
+	void ExecuteFor(std::initializer_list<C4NetIO *> NetIOs, int iMilliseconds)
+	{
+		C4TimeMilliseconds tEnd = C4TimeMilliseconds::Now() + iMilliseconds;
+		while (C4TimeMilliseconds::Now() < tEnd)
+			for (C4NetIO *pNetIO : NetIOs)
+				pNetIO->Execute(5);
+	}
+}
+
+// A client connects to two addresses of the host at once, and the host's
+// packets to the client all leave from one of them (on Linux, the client
+// sends to 127.0.0.2 from 127.0.0.1, so the host answers it at 127.0.0.1).
+// The host has to answer each attempt from the address it was sent to, or
+// the client's attempts get each other's answers and close the connection
+// that works.
+TEST_F(C4NetIOTest, UDPMultiHomedHost)
+{
+	// needs a second loopback address
+	SOCKET probe = ::socket(AF_INET, SOCK_DGRAM, 0);
+	sockaddr_in probe_addr = {};
+	probe_addr.sin_family = AF_INET;
+	probe_addr.sin_addr.s_addr = htonl(0x7f000002);
+	bool have_second_address = ::bind(probe, reinterpret_cast<sockaddr *>(&probe_addr), sizeof(probe_addr)) == 0;
+#ifdef _WIN32
+	closesocket(probe);
+#else
+	close(probe);
+#endif
+	if (!have_second_address)
+		GTEST_SKIP() << "127.0.0.2 is not a local address";
+
+	C4NetIOUDP Host, Client;
+	UDPEvents HostEvents, ClientEvents;
+	Host.SetCallback(&HostEvents);
+	Client.SetCallback(&ClientEvents);
+	uint16_t iPort = 0;
+	for (int i = 0; i < 20 && !iPort; ++i)
+	{
+		uint16_t iTry = 20000 + rand() % 10000;
+		if (Host.Init(iTry))
+		{
+			if (Client.Init(iTry + 1))
+				iPort = iTry;
+			else
+				Host.Close();
+		}
+	}
+	ASSERT_NE(iPort, 0);
+
+	C4NetIO::addr_t First(std::string_view("127.0.0.1")), Second(std::string_view("127.0.0.2"));
+	First.SetPort(iPort); Second.SetPort(iPort);
+	ASSERT_TRUE(Client.Connect(First));
+	ASSERT_TRUE(Client.Connect(Second));
+	// Connection attempts are repeated every second, five times.
+	ExecuteFor({&Host, &Client}, 3000);
+
+	// The client keeps one connection to the host, the host one to the
+	// client, and neither is dropped and made again ("reconnect").
+	EXPECT_EQ(ClientEvents.Connected.size(), 1u);
+	EXPECT_TRUE(ClientEvents.IsConnected(First.AsIPv6()) || ClientEvents.IsConnected(Second.AsIPv6()));
+	ASSERT_FALSE(HostEvents.Connected.empty());
+	EXPECT_EQ(HostEvents.Connected.size(), 1u);
+	C4NetIO::addr_t ClientAddr = HostEvents.Connected.back();
+	EXPECT_TRUE(HostEvents.IsConnected(ClientAddr));
+	EXPECT_TRUE(HostEvents.Disconnected.empty());
+
+	// and packets get through both ways.
+	const char szToClient[] = "to client", szToHost[] = "to host";
+	EXPECT_TRUE(Host.Send(C4NetIOPacket(szToClient, sizeof(szToClient), false, ClientAddr)));
+	for (const C4NetIO::addr_t &addr : ClientEvents.Connected)
+		if (ClientEvents.IsConnected(addr))
+			Client.Send(C4NetIOPacket(szToHost, sizeof(szToHost), false, addr));
+	ExecuteFor({&Host, &Client}, 500);
+	auto Received = [](const UDPEvents &Events, const char *szData)
+	{
+		for (auto &Packet : Events.Packets)
+			if (Packet.second == std::string(szData, strlen(szData) + 1))
+				return true;
+		return false;
+	};
+	EXPECT_TRUE(Received(ClientEvents, szToClient));
+	EXPECT_TRUE(Received(HostEvents, szToHost));
+
+	Client.Close();
+	Host.Close();
+}
