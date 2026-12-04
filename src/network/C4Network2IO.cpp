@@ -1495,7 +1495,10 @@ bool C4Network2IOConnection::Send(const C4NetIOPacket &rPkt)
 	// some packets shouldn't go into the log
 	if (rPkt.getStatus() < PID_PacketLogStart)
 	{
-		assert(isOpen());
+		// The callers check that the connection is open, but another thread may
+		// have closed it since (e.g. the main thread while the network thread
+		// pings). These packets are not resent, nothing to do.
+		if (!isOpen()) return false;
 		C4NetIOPacket Copy(rPkt);
 		Copy.SetAddr(PeerAddr);
 		return pNetClass->Send(Copy);
