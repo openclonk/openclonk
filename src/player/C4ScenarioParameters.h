@@ -44,7 +44,7 @@ private:
 	std::string Name; // localized name
 	std::string Description; // localized description. to be displayed as hover text for this parameter input control
 	std::string ID; // Identifier for value storage and script access
-	ParameterType Type; // Type of parameter. Always enum.
+	ParameterType Type{SPDT_Enum}; // Type of parameter. Always enum.
 
 	std::vector<Option> Options; // possible options to be selected for an enum type
 	int32_t Default{0}; // value of option selected by default for an enum type

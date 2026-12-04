@@ -255,8 +255,6 @@ struct StdIntAdapt
 	inline void CompileFunc(StdCompiler *pComp) const
 	{
 		// Cast
-		// KNOWN BUG: UBSan reports loading an invalid enum value here (ParameterType),
-		// i.e. an enum variable holds a value outside its enumerators.
 		int_t iVal = int_t(rValue);
 		pComp->Value(iVal);
 		rValue = T(iVal);
