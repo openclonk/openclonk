@@ -231,6 +231,7 @@ protected:
 
 	// status data
 	C4Network2IOConnStatus Status;
+	bool fWasHalfAccepted{false};          // has been half accepted (may be closed by now)
 	uint32_t iID, iRemoteID;                // connection ID for this and the remote client
 	bool fAutoAccept{false};                       // auto accepted by thread?
 	bool fBroadcastTarget{false};                  // broadcast target?
@@ -291,6 +292,7 @@ public:
 	bool      isHalfAccepted()const { return Status == CS_HalfAccepted || Status == CS_Accepted; }
 	bool      isAccepted()    const { return Status == CS_Accepted; }
 	bool      isClosed()      const { return Status == CS_Closed || Status == CS_ConnectFail; }
+	bool      wasHalfAccepted() const { return fWasHalfAccepted; } // now or before it was closed
 	bool      isAutoAccepted()const { return fAutoAccept; }
 	bool      isBroadcastTarget() const { return fBroadcastTarget; }
 	bool      isFailed()      const { return Status == CS_ConnectFail; }

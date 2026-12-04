@@ -833,8 +833,11 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 {
 	if (!pConn) return false;
 
-	// accept only PID_Conn and PID_Ping on non-accepted connections
-	if(!pConn->isHalfAccepted())
+	// accept only PID_Conn and PID_Ping on non-accepted connections. A connection
+	// that was accepted and has been closed since still gets its packets that
+	// were waiting for the main thread when it closed, and those the peer
+	// resends in its post-mortem.
+	if(!pConn->wasHalfAccepted())
 		if(rPacket.getStatus() != PID_Conn && rPacket.getStatus() != PID_Ping && rPacket.getStatus() != PID_ConnRe)
 			return false;
 
@@ -1081,26 +1084,27 @@ void C4Network2IO::HandlePacket(char cStatus, const C4PacketBase *pPacket, C4Net
 	case PID_PostMortem:
 	{
 		GETPKT(C4PacketPostMortem, rPkt);
-		// Get connection
-		C4Network2IOConnection *pConn = GetConnectionByID(rPkt.getConnID());
-		if (!pConn) return;
+		// Get the connection that failed. It must be one of the same peer.
+		C4Network2IOConnection *pDeadConn = GetConnectionByID(rPkt.getConnID());
+		if (!pDeadConn) return;
+		if (!pDeadConn->wasHalfAccepted() || pDeadConn->getClientID() != pConn->getClientID()) return;
 		// Handle all packets
 		uint32_t iCounter;
-		for (iCounter = pConn->getInPacketCounter(); ; iCounter++)
+		for (iCounter = pDeadConn->getInPacketCounter(); ; iCounter++)
 		{
 			// Get packet
 			const C4NetIOPacket *pPkt = rPkt.getPacket(iCounter);
 			if (!pPkt) break;
 			// Handle it
-			HandlePacket(*pPkt, pConn, true);
+			HandlePacket(*pPkt, pDeadConn, true);
 		}
 		// Log
-		if (iCounter > pConn->getInPacketCounter())
-			Application.InteractiveThread.ThreadLogS("Network: Recovered %d packets", iCounter - pConn->getInPacketCounter());
+		if (iCounter > pDeadConn->getInPacketCounter())
+			Application.InteractiveThread.ThreadLogS("Network: Recovered %d packets", iCounter - pDeadConn->getInPacketCounter());
 		// Remove the connection from our list
-		if (!pConn->isClosed())
-			pConn->Close();
-		RemoveConnection(pConn);
+		if (!pDeadConn->isClosed())
+			pDeadConn->Close();
+		RemoveConnection(pDeadConn);
 	}
 	break;
 
@@ -1386,6 +1390,7 @@ void C4Network2IOConnection::SetStatus(C4Network2IOConnStatus nStatus)
 		assert(!isClosed());
 		// set status
 		Status = nStatus;
+		if (isHalfAccepted()) fWasHalfAccepted = true;
 		// reset timestamp for connect/accept/close
 		if (Status == CS_Connect || Status == CS_Connected || Status == CS_Accepted || Status == CS_Closed)
 			iTimestamp = time(nullptr);
@@ -1494,8 +1499,9 @@ bool C4Network2IOConnection::Send(const C4NetIOPacket &rPkt)
 	// closed? No sweat, post mortem will reroute it later.
 	if (!isOpen())
 	{
-		// post mortem already sent? This shouldn't happen
-		if (fPostMortemSent) { assert(false); return false; }
+		// post mortem already sent? Then it's too late (a reply to a packet that
+		// the connection got before it closed): the packet is lost.
+		if (fPostMortemSent) return false;
 		// okay then
 		return true;
 	}
