@@ -1365,10 +1365,6 @@ void C4Network2ResList::Add(C4Network2Res *pRes)
 	pFirst = pRes;
 }
 
-// KNOWN BUG: the `delete pRes` calls here and in AddByGroup() delete an object
-// that the reference-counted pRes still owns; when pRes goes out of scope it is
-// released a second time and the process aborts. Seen when GetStandalone() fails
-// (tools/ci_network.py, two hosts packing at once). Fix: drop the deletes.
 C4Network2Res::Ref C4Network2ResList::AddByFile(const char *strFilePath, bool fTemp, C4Network2ResType eType, int32_t iResID, const char *szResName, bool fAllowUnloadable)
 {
 	// already in list?
@@ -1386,10 +1382,7 @@ C4Network2Res::Ref C4Network2ResList::AddByFile(const char *strFilePath, bool fT
 	if (eType != NRT_System)
 		if (!pRes->GetStandalone(nullptr, true, fAllowUnloadable))
 			if (!fAllowUnloadable)
-			{
-				delete pRes;
-				return nullptr;
-			}
+				return nullptr; // the reference deletes the resource
 	// add to list
 	Add(pRes);
 	return pRes;
@@ -1402,19 +1395,13 @@ C4Network2Res::Ref C4Network2ResList::AddByGroup(C4Group *pGrp, bool fTemp, C4Ne
 	if (iResID < 0) { Log("AddByGroup: no more resource IDs available!"); return nullptr; }
 	// create new
 	C4Network2Res::Ref pRes = new C4Network2Res(this);
-	// initialize
+	// initialize (on failure, the reference deletes the resource)
 	if (!pRes->SetByGroup(pGrp, fTemp, eType, iResID, szResName))
-	{
-		delete pRes;
 		return nullptr;
-	}
 	// create standalone
 	if (!pRes->GetStandalone(nullptr, true, fAllowUnloadable))
 		if (!fAllowUnloadable)
-		{
-			delete pRes;
 			return nullptr;
-		}
 	// add to list
 	Add(pRes);
 	return pRes;
