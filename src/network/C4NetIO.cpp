@@ -2303,6 +2303,11 @@ void C4NetIOSimpleUDP::InitPktInfo()
 		pWSARecvMsg = nullptr;
 		return;
 	}
+	// WSASendMsg (Windows Vista); without it, packets are sent with sendto
+	GUID guid_send = { 0xa441e712, 0x754f, 0x43ca, { 0x84, 0xa7, 0x0d, 0xee, 0x44, 0xcf, 0x60, 0x6d } }; // WSAID_WSASENDMSG
+	if (WSAIoctl(sock, SIO_GET_EXTENSION_FUNCTION_POINTER, &guid_send, sizeof(guid_send),
+	             &pWSASendMsg, sizeof(pWSASendMsg), &iBytes, nullptr, nullptr) == SOCKET_ERROR)
+		pWSASendMsg = nullptr;
 	const int recv_pktinfo_v6 = IPV6_PKTINFO;
 #else
 	const int recv_pktinfo_v6 = IPV6_RECVPKTINFO;
@@ -2386,6 +2391,9 @@ int C4NetIOSimpleUDP::SendTo(const C4NetIOPacket &rPacket, const addr_t &addr, c
 	// addresses) need IPv4 packet information, IPv6 packets IPv6.
 	bool fIPv4 = addr.AsIPv4().GetFamily() == HostAddress::IPv4;
 	addr_t From = fIPv4 ? LocalAddr.AsIPv4() : LocalAddr.AsIPv6();
+#ifdef HAVE_WINSOCK
+	if (!pWSASendMsg) From.Clear();
+#endif
 	if (fPktInfo && !From.IsNullHost() && (From.GetFamily() == HostAddress::IPv4) == fIPv4)
 	{
 		PktInfoControl Control = {};
@@ -2419,7 +2427,7 @@ int C4NetIOSimpleUDP::SendTo(const C4NetIOPacket &rPacket, const addr_t &addr, c
 			memcpy(WSA_CMSG_DATA(pCMsg), &info, sizeof(info));
 		}
 		DWORD iBytes = 0;
-		if (WSASendMsg(sock, &Msg, 0, &iBytes, nullptr, nullptr) != SOCKET_ERROR)
+		if (pWSASendMsg(sock, &Msg, 0, &iBytes, nullptr, nullptr) != SOCKET_ERROR)
 			return int(iBytes);
 #else
 		iovec Buf = { const_cast<char *>(getBufPtr<char>(rPacket)), rPacket.getSize() };

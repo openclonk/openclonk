@@ -579,6 +579,9 @@ private:
 	addr_t RecvLocalAddr;
 #ifdef HAVE_WINSOCK
 	LPFN_WSARECVMSG pWSARecvMsg{nullptr};
+	// (the headers declare WSASendMsg only for _WIN32_WINNT >= 0x0600)
+	using WSASendMsgFn = int (PASCAL *)(SOCKET, LPWSAMSG, DWORD, LPDWORD, LPWSAOVERLAPPED, LPWSAOVERLAPPED_COMPLETION_ROUTINE);
+	WSASendMsgFn pWSASendMsg{nullptr};
 #endif
 
 protected:
