@@ -1510,6 +1510,11 @@ bool C4Network2IOConnection::Send(const C4NetIOPacket &rPkt)
 		// ideally sort everything out from here.
 		LogF("Network: Fatal: Send failed (%s)", pNetClass->GetError());
 		pNetClass->ResetError();
+		// Closing calls back into C4Network2IO (OnDisconn), which takes the
+		// connection list lock. Do not hold the packet log lock meanwhile: a
+		// thread that holds the list lock may be about to send on this
+		// connection (forwarding), and the two would wait for each other.
+		PacketLogLock.Clear();
 		Close();
 	}
 	return fSuccess;
