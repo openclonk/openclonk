@@ -12,7 +12,17 @@ the state of the synchronized random number generator: loading a game
 reseeds it, and so does the synchronization before saving. The resumed game
 is started with the same --seed as the original one.
 
-usage: ci_savegame.py <build dir> [seed:length:frame ...]
+The game has a local player, which ProfileSlice eliminates right away and
+the engine removes 60 frames later. An earlier savegame has to resume that
+player, so the resumed run gets the player file too. The runs must also end
+with the same sync values (the ones the network compares to detect
+desyncs). A case can end the runs early, before ProfileSlice logs its
+checksum, then only the sync values are compared.
+
+Every server process gets its own temp directory: the engine picks temp file
+names that processes running side by side can share.
+
+usage: ci_savegame.py <build dir> [--jobs=N] [seed:length:frame[:end frame] ...]
 """
 import concurrent.futures
 import os
@@ -31,13 +41,18 @@ TIMEOUT = 300 * TIMEOUT_SCALE
 # with --quit-after-frames. That shuts the engine down properly, which
 # finishes records, unlike killing the process.
 
-# Seed, length and save frame. With length 1 each of the five phases takes
-# 360 frames: frame 1000 is in the liquids phase, frame 1500 in the
-# explosions phase with burning objects.
-CASES = [(42, 1, 1000), (7, 1, 1500)]
+# Seed, length, save frame and optionally the frame to end the runs at.
+# With length 1 each of the five phases takes 360 frames: frame 1000 is in
+# the liquids phase, frame 1500 in the explosions phase with burning
+# objects. At frame 30 the eliminated player is still in the game. The
+# engine removes it at frame 59, so at frame 58 a resumed game that removed
+# it a frame or more too early is one object short.
+CASES = [(42, 1, 1000), (7, 1, 1500), (42, 1, 30, 58)]
 
 ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
 CHECKSUM = re.compile(r'ProfileSlice: checksum=(\d+)')
+# "Quitting after 1900 frames, sync value 1a2b3c4d (Frm 1900 Ctrl 1900 ...)"
+SYNC_VALUES = re.compile(r'Quitting after \d+ frames, sync value [0-9a-f]+ \((.*)\)')
 
 
 def make_userdata():
@@ -46,6 +61,14 @@ def make_userdata():
 		path = os.path.join(userdata, '').replace('\\', '\\\\')
 		f.write('[General]\nUserDataPath="%s"\nParticipants=""\n' % path)
 	return userdata
+
+
+def make_player(userdata):
+	player = os.path.join(userdata, 'Tester.ocp')
+	os.mkdir(player)
+	with open(os.path.join(player, 'Player.txt'), 'w') as f:
+		f.write('[Player]\nName=Tester\n')
+	return player
 
 
 def end_frame(length):
@@ -60,7 +83,8 @@ def run_server(server, userdata, args, name, timeout=TIMEOUT):
 	args = [server, '--unthrottled', '--config=' + os.path.join(userdata, 'config.txt'), '--language=US'] + args
 	with open(log_path, 'w') as log:
 		# The server quits when stdin closes, so keep a pipe open.
-		proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
+		env = dict(os.environ, TMPDIR=userdata, TMP=userdata, TEMP=userdata)
+		proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, env=env)
 		try:
 			proc.wait(timeout=timeout)
 		except subprocess.TimeoutExpired:
@@ -78,36 +102,52 @@ def checksum(text):
 	return int(match.group(1)) if match else None
 
 
-def run(server, seed, length, frame):
+def sync_values(text):
+	"""The sync values at the end, without the control tick, which counts from the start of each run."""
+	match = SYNC_VALUES.search(text)
+	return re.sub(r' Ctrl \d+', '', match.group(1)) if match else None
+
+
+def run(server, seed, length, frame, end=None):
 	"""Save at the given frame and resume, return (ok, message, logs)."""
 	userdata = make_userdata()
+	player = make_player(userdata)
 	try:
 		save = os.path.join(userdata, 'Save.ocs')
-		quit = '--quit-after-frames=%d' % end_frame(length)
+		quit = '--quit-after-frames=%d' % (end or end_frame(length))
 		saving = run_server(server, userdata, ['--seed=%d' % seed, '--scenpar=Length=%d' % length, quit,
-		                                       '--save-at-frame=%d:%s' % (frame, save), SCENARIO], 'saving')
+		                                       '--save-at-frame=%d:%s' % (frame, save), SCENARIO, player], 'saving')
 		logs = [('saving run', saving)]
 		problems = []
 		if 'Saved game at frame %d' % frame not in saving:
 			problems.append('no savegame written')
 		else:
 			# Same seed: loading reseeds the random number generator with it.
-			resumed = run_server(server, userdata, ['--seed=%d' % seed, quit, save], 'resumed')
+			# The player file is saved when the player is removed. After that
+			# the player would join the resumed game as a new one.
+			removed = 'Saving player file' in saving[:saving.index('Saved game at frame')]
+			resumed = run_server(server, userdata, ['--seed=%d' % seed, quit, save] + ([] if removed else [player]), 'resumed')
 			logs.append(('resumed run', resumed))
 			if 'Game resumed' not in resumed or 'ProfileSlice: start' in resumed:
 				problems.append('savegame did not resume')
+			# A run that ends early ends before ProfileSlice logs its checksum.
 			expected, actual = checksum(saving), checksum(resumed)
-			if expected is None or actual is None:
+			if not end and (expected is None or actual is None):
 				problems.append('no checksum')
 			elif expected != actual:
-				problems.append('checksum %d after resuming, %d without' % (actual, expected))
+				problems.append('checksum %s after resuming, %s without' % (actual, expected))
+			expected_sync, actual_sync = sync_values(saving), sync_values(resumed)
+			if expected_sync is None or actual_sync is None:
+				problems.append('no sync values')
+			elif expected_sync != actual_sync:
+				problems.append('sync values after resuming: %s, without: %s' % (actual_sync, expected_sync))
 			for label, text in logs:
 				errors = ERROR_LINE.findall(text)
 				if errors:
 					problems.append('%s: %s' % (label, errors[0]))
 		if problems:
 			return False, '; '.join(problems), logs
-		return True, 'checksum %d' % expected, logs
+		return True, ('checksum %d' % expected) if expected is not None else 'sync values', logs
 	finally:
 		shutil.rmtree(userdata, ignore_errors=True)
 
@@ -116,14 +156,18 @@ def main():
 	build_dir = os.path.abspath(sys.argv[1])
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
 	provide_data(build_dir)
-	cases = [tuple(int(x) for x in spec.split(':')) for spec in sys.argv[2:]] or CASES
+	args = sys.argv[2:]
+	jobs = [int(arg.split('=', 1)[1]) for arg in args if arg.startswith('--jobs=')]
+	cases = [tuple(int(x) for x in spec.split(':')) for spec in args if not spec.startswith('--')] or CASES
 	start = time.time()
 	# The cases are independent, so run them side by side.
-	with concurrent.futures.ThreadPoolExecutor(len(cases)) as pool:
+	with concurrent.futures.ThreadPoolExecutor(jobs[-1] if jobs else len(cases)) as pool:
 		results = list(pool.map(lambda case: run(server, *case), cases))
 	failed = False
-	for (seed, length, frame), (ok, message, logs) in zip(cases, results):
-		print('seed %d, length %d, saved at frame %d: %s - %s' % (seed, length, frame, message, 'ok' if ok else 'FAILED'))
+	for case, (ok, message, logs) in zip(cases, results):
+		seed, length, frame = case[:3]
+		ending = ', ended at frame %d' % case[3] if len(case) > 3 else ''
+		print('seed %d, length %d, saved at frame %d%s: %s - %s' % (seed, length, frame, ending, message, 'ok' if ok else 'FAILED'))
 		if not ok:
 			failed = True
 			for label, text in logs:

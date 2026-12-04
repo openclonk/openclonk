@@ -819,13 +819,18 @@ void C4Application::SaveGameAtSyncPoint()
 		Log("ERROR: --save-at-frame is not supported in network games");
 		return;
 	}
+	// Save at the same point as a network host saves the runtime join
+	// savegame: before the OnSynchronized callbacks, which run again when the
+	// savegame is loaded.
 	Game.SyncClearance();
-	Game.Synchronize(false);
-	C4GameSaveSavegame save;
-	if (save.Save(SaveAtFramePath.c_str()))
-		LogF("Saved game at frame %d to %s", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
-	else
-		LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
+	Game.Synchronize(false, [this]
+	{
+		C4GameSaveSavegame save;
+		if (save.Save(SaveAtFramePath.c_str()))
+			LogF("Saved game at frame %d to %s", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
+		else
+			LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
+	});
 }
 
 void C4Application::Draw()

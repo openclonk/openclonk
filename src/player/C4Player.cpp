@@ -700,7 +700,7 @@ bool C4Player::ScenarioInit()
 	return true;
 }
 
-bool C4Player::FinalInit(bool fInitialScore)
+bool C4Player::FinalInit(bool fInitialScore, bool fResumed)
 {
 	if (!Status) return true;
 
@@ -719,7 +719,12 @@ bool C4Player::FinalInit(bool fInitialScore)
 	if (!Cursor) AdjustCursorCommand();
 
 	// Update counts, pointers, views
-	Execute();
+	// A resumed savegame already has the state after the player execution
+	// of its frame. Executing again would count down delays twice.
+	if (fResumed)
+		UpdateView();
+	else
+		Execute();
 
 	return true;
 }
@@ -1085,6 +1090,7 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(Number,              "Index",                C4P_Number_None));
 	pComp->Value(mkNamingAdapt(ID,                  "ID",                   0));
 	pComp->Value(mkNamingAdapt(Eliminated,          "Eliminated",           0));
+	pComp->Value(mkNamingAdapt(RetireDelay,         "RetireDelay",          0));
 	pComp->Value(mkNamingAdapt(Surrendered,         "Surrendered",          0));
 	pComp->Value(mkNamingAdapt(Evaluated,            "Evaluated",            false));
 	pComp->Value(mkNamingAdapt(ColorDw,             "ColorDw",              0u));

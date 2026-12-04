@@ -2965,7 +2965,7 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 		{
 			player->ScenarioInit();
 		}
-		player->FinalInit(!C4S.Head.SaveGame);
+		player->FinalInit(!C4S.Head.SaveGame, C4S.Head.SaveGame);
 	}
 
 	// Create viewports
@@ -3879,7 +3879,7 @@ void C4Game::SyncClearance()
 	Objects.SyncClearance();
 }
 
-void C4Game::Synchronize(bool save_player_files)
+void C4Game::Synchronize(bool save_player_files, const std::function<void()> &save_game)
 {
 	// Log
 	LogSilentF("Network: Synchronization (Frame %i) [PlrSave: %d]",FrameCounter, save_player_files);
@@ -3903,6 +3903,10 @@ void C4Game::Synchronize(bool save_player_files)
 	if (Network.isEnabled())
 	{
 		Network.OnGameSynchronized();
+	}
+	if (save_game)
+	{
+		save_game();
 	}
 	// TransferZone synchronization: Must do this after dynamic creation to avoid synchronization loss
 	// if OnSynchronized-callbacks do sync-relevant changes

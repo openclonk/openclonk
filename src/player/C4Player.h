@@ -173,7 +173,7 @@ public:
 	bool Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientName, const char *szFilename, bool fScenarioInit, class C4PlayerInfo *pInfo, C4ValueNumbers *);
 	bool ScenarioAndTeamInit(int32_t idTeam);
 	bool ScenarioInit();
-	bool FinalInit(bool fInitialScore);
+	bool FinalInit(bool fInitialScore, bool fResumed = false);
 	bool Save();
 	bool Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny);
 	bool MakeCrewMember(C4Object *pObj, bool fForceInfo=true, bool fDoCalls=true);

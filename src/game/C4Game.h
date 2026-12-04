@@ -27,6 +27,8 @@
 #include "landscape/C4Scenario.h"
 #include "landscape/C4TransferZone.h"
 
+#include <functional>
+
 class C4ScriptGuiWindow;
 
 class C4Game
@@ -177,7 +179,8 @@ public:
 	bool Unpause();
 	bool IsPaused();
 	// Network
-	void Synchronize(bool save_player_files);
+	// save_game is called where a network host saves the runtime join savegame: before the OnSynchronized callbacks, which run again when the savegame is loaded
+	void Synchronize(bool save_player_files, const std::function<void()> &save_game = nullptr);
 	void SyncClearance();
 	// Editing
 	bool DropFile(const char *filename, float x, float y);
