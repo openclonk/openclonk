@@ -70,6 +70,8 @@ protected:
 	// connections
 	C4Network2IOConnection *pMsgConn, *pDataConn;
 	time_t iNextConnAttempt;
+	time_t iConnectDelay{0}; // first connection attempt postponed until then (see DoConnectAttempt)
+	time_t iLastConnAttempt{0};
 	std::unique_ptr<C4NetIOTCP::Socket> TcpSimOpenSocket;
 
 	// part of client list
@@ -124,6 +126,7 @@ public:
 	bool SendData(C4NetIOPacket rPkt) const;
 
 	bool DoConnectAttempt(class C4Network2IO *pIO);
+	void OnConnectAttemptFailed() { if (!isLocal()) iNextConnAttempt = time(nullptr); } // try the next address at once
 	bool DoTCPSimultaneousOpen(class C4Network2IO *pIO, const C4Network2Address &addr);
 
 	// addresses

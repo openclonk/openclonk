@@ -121,49 +121,79 @@ bool C4Network2Client::DoConnectAttempt(C4Network2IO *pIO)
 	if (getMsgConn() != getDataConn()) { iNextConnAttempt = time(nullptr) + 10; return true; }
 	// too early?
 	if (iNextConnAttempt && iNextConnAttempt > time(nullptr)) return true;
-	// find address to try
-	int32_t iBestAddress = -1;
-	for (int32_t i = 0; i < iAddrCnt; i++)
-		// no connection for this protocol?
-		if ((!pDataConn || Addr[i].getProtocol() != pDataConn->getProtocol()) &&
-		    (!pMsgConn  || Addr[i].getProtocol() != pMsgConn->getProtocol()))
-			// protocol available?
-			if (pIO->getNetIO(Addr[i].getProtocol()))
+	// Two clients learn of each other at the same time and would connect to
+	// each other at once, often over different addresses, and get two
+	// connections. Only one of them connects: a client to the host (which it
+	// does when joining anyway), the client that joined first (lower ID) to
+	// another one. The other one tries only if no connection has come in a
+	// while later.
+	bool fWait = pParent->GetLocal()->isHost() || (!isHost() && pParent->GetLocal()->getID() > getID());
+	if (!iConnectDelay && fWait)
+		iConnectDelay = time(nullptr) + C4NetClientConnectInterval;
+	if (iConnectDelay > time(nullptr))
+		{ iNextConnAttempt = iConnectDelay; return true; }
+	// try one address for each protocol that is not connected yet, so UDP
+	// does not wait for TCP
+	bool fSuccess = true, fWaiting = false;
+	for (C4Network2IOProtocol eProt : { P_UDP, P_TCP })
+	{
+		// connection for this protocol? protocol available?
+		if ((pDataConn && pDataConn->getProtocol() == eProt) || (pMsgConn && pMsgConn->getProtocol() == eProt) ||
+		    !pIO->getNetIO(eProt))
+			continue;
+		// attempt (or connection not handled yet)? check again later
+		if (pIO->hasConnection(getID(), eProt))
+			{ fWaiting = true; continue; }
+		// find address to try
+		int32_t iBestAddress = -1;
+		for (int32_t i = 0; i < iAddrCnt; i++)
+			if (Addr[i].getProtocol() == eProt)
 				// new best address?
 				if (iBestAddress < 0 || AddrAttempts[i] < AddrAttempts[iBestAddress])
 					iBestAddress = i;
-	// too many attempts or nothing found?
-	if (iBestAddress < 0 || AddrAttempts[iBestAddress] > C4NetClientConnectAttempts)
-		{ iNextConnAttempt = time(nullptr) + 10; return true; }
-	// save attempt
-	AddrAttempts[iBestAddress]++; iNextConnAttempt = time(nullptr) + C4NetClientConnectInterval;
-	auto addr = Addr[iBestAddress].getAddr();
+		// too many attempts or nothing found?
+		if (iBestAddress < 0 || AddrAttempts[iBestAddress] > C4NetClientConnectAttempts)
+			continue;
+		// An address that was tried before only after the interval (the
+		// next untried one at once, when an attempt fails).
+		fWaiting = true;
+		if (AddrAttempts[iBestAddress] && iLastConnAttempt + C4NetClientConnectInterval > time(nullptr))
+			continue;
+		// save attempt
+		AddrAttempts[iBestAddress]++; iLastConnAttempt = time(nullptr);
+		auto addr = Addr[iBestAddress].getAddr();
 
-	// try TCP simultaneous open if the stars align right
-	if (addr.GetFamily() == C4NetIO::addr_t::IPv6 && // address needs to be IPv6...
-	    !addr.IsLocal() && !addr.IsPrivate() &&      // ...global unicast...
-	    Addr[iBestAddress].getProtocol() == P_TCP && // ...TCP,
-	    !TcpSimOpenSocket &&                         // there is no previous request,
-	    pParent->GetLocal()->getID() < getID())      // and make sure that only one client per pair initiates a request.
-	{
-		DoTCPSimultaneousOpen(pIO, C4Network2Address());
-	}
+		// try TCP simultaneous open if the stars align right
+		if (addr.GetFamily() == C4NetIO::addr_t::IPv6 && // address needs to be IPv6...
+		    !addr.IsLocal() && !addr.IsPrivate() &&      // ...global unicast...
+		    Addr[iBestAddress].getProtocol() == P_TCP && // ...TCP,
+		    !TcpSimOpenSocket &&                         // there is no previous request,
+		    pParent->GetLocal()->getID() < getID())      // and make sure that only one client per pair initiates a request.
+		{
+			DoTCPSimultaneousOpen(pIO, C4Network2Address());
+		}
 
-	std::set<int> interfaceIDs;
-	if (addr.IsLocal())
-	    interfaceIDs = Network.Clients.GetLocal()->getInterfaceIDs();
-	else
-	    interfaceIDs = {0};
-	for (auto id : interfaceIDs)
-	{
-	    addr.SetScopeId(id);
-	    // log
-	    LogSilentF("Network: connecting client %s on %s...", getName(), addr.ToString().c_str());
-	    // connect
-	    if (pIO->Connect(addr, Addr[iBestAddress].getProtocol(), pClient->getCore()))
-		return true;
+		std::set<int> interfaceIDs;
+		if (addr.IsLocal())
+		    interfaceIDs = Network.Clients.GetLocal()->getInterfaceIDs();
+		else
+		    interfaceIDs = {0};
+		bool fConnected = false;
+		for (auto id : interfaceIDs)
+		{
+		    addr.SetScopeId(id);
+		    // log
+		    LogSilentF("Network: connecting client %s on %s...", getName(), addr.ToString().c_str());
+		    // connect
+		    if (pIO->Connect(addr, Addr[iBestAddress].getProtocol(), pClient->getCore()))
+			{ fConnected = true; break; }
+		}
+		fSuccess &= fConnected;
 	}
-	return false;
+	// Nothing to try? Wait for new addresses (see AddAddr). Otherwise, try
+	// again later, or at once when an attempt fails (OnConnectAttemptFailed).
+	iNextConnAttempt = fWaiting ? std::max(iLastConnAttempt + C4NetClientConnectInterval, time(nullptr) + 1) : 0;
+	return fSuccess;
 }
 
 bool C4Network2Client::DoTCPSimultaneousOpen(class C4Network2IO *pIO, const C4Network2Address &addr)
@@ -244,8 +274,9 @@ bool C4Network2Client::AddAddr(const C4Network2Address &addr, bool fAnnounce)
 	// add
 	Addr[iAddrCnt] = addr; AddrAttempts[iAddrCnt] = 0;
 	iAddrCnt++;
-	// attempt to use this one
-	if (!iNextConnAttempt) iNextConnAttempt = time(nullptr);
+	// attempt to use this one (at once: DoConnectAttempt does not try a
+	// protocol that is connected or being connected)
+	iNextConnAttempt = time(nullptr);
 	// announce
 	if (fAnnounce)
 		if (!pParent->BroadcastMsgToConnClients(MkC4NetIOPacket(PID_Addr, C4PacketAddr(getID(), addr))))

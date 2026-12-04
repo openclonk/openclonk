@@ -852,6 +852,8 @@ void C4Network2::OnDisconn(C4Network2IOConnection *pConn)
 	if (!pClient) pClient = Clients.GetClientByID(pConn->getClientID());
 	// not found? ignore
 	if (!pClient) return;
+	// an attempt that did not make it? try the next address
+	if (!pClient->hasConn(pConn)) pClient->OnConnectAttemptFailed();
 	// remove connection
 	pClient->RemoveConn(pConn);
 
@@ -1594,6 +1596,8 @@ void C4Network2::OnConnectFail(C4Network2IOConnection *pConn)
 	// (happens if the connection is not fully accepted and the client disconnects.
 	//  See C4Network2::Join)
 	C4Network2Client *pClient = Clients.GetClientByID(pConn->getClientID());
+	// try the next address
+	if (pClient) pClient->OnConnectAttemptFailed();
 	if (pClient && !pClient->isConnected())
 		OnClientDisconnect(pClient);
 }

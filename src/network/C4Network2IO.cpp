@@ -394,6 +394,18 @@ C4Network2IOConnection *C4Network2IO::GetDataConnection(int iClientID) // by mai
 	return pRes;
 }
 
+bool C4Network2IO::hasConnection(int iClientID, C4Network2IOProtocol eProt) // by main thread
+{
+	CStdLock ConnListLock(&ConnListCSec);
+	// a connection (or attempt) to the client that is not closed? (It may be
+	// accepted by the network thread and not handled by the main thread yet.)
+	for (C4Network2IOConnection *pConn = pConnList; pConn; pConn = pConn->pNext)
+		if (!pConn->isClosed())
+			if (pConn->getClientID() == iClientID && pConn->getProtocol() == eProt)
+				return true;
+	return false;
+}
+
 void C4Network2IO::BeginBroadcast(bool fSelectAll)
 {
 	// lock

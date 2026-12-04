@@ -134,6 +134,7 @@ public:
 
 	C4Network2IOConnection *GetMsgConnection(int iClientID); // by both (returns referenced connection!)
 	C4Network2IOConnection *GetDataConnection(int iClientID); // by both (returns referenced connection!)
+	bool hasConnection(int iClientID, C4Network2IOProtocol eProt); // by main thread
 
 	// broadcasting
 	void BeginBroadcast(bool fSelectAll = false); // by both
