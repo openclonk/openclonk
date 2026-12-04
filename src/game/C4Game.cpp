@@ -34,7 +34,9 @@
 #include "game/C4FullScreen.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Viewport.h"
+#include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
+#include "graphics/C4Surface.h"
 #include "gui/C4ChatDlg.h"
 #include "gui/C4GameLobby.h"
 #include "gui/C4GameMessage.h"
@@ -121,20 +123,39 @@ bool C4Game::InitDefs()
 {
 	int32_t def_count = 0;
 	Log(LoadResStr("IDS_PRC_INITDEFS"));
-	int def_res_count = 0;
-	C4GameRes *def;
-	for (def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
+	// Weight progress across definition packs by their top-level .ocd entry count
+	// (e.g. Objects.ocd gets ~44% instead of the same slice as a 1-def overload).
+	struct WeightedDefRes
 	{
-		++def_res_count;
+		C4GameRes *res;
+		int weight;
+	};
+	std::vector<WeightedDefRes> def_packs;
+	int total_weight = 0;
+	for (C4GameRes *def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
+	{
+		int w = 1;
+		C4Group probe;
+		if (Reloc.Open(probe, def->getFile()))
+		{
+			w = std::max<int>(1, static_cast<int>(probe.EntryCount(C4CFN_DefFiles)));
+		}
+		def_packs.push_back({def, w});
+		total_weight += w;
 	}
-	int i = 0;
+	int scen_weight = std::max<int>(1, static_cast<int>(ScenarioFile.EntryCount(C4CFN_DefFiles)));
+	total_weight += scen_weight;
+
+	constexpr float kDefsStart = 12.0f;
+	constexpr float kDefsSpan = 46.0f; // 12% -> 58%
+	int acc_weight = 0;
 	// Load specified defs
-	for (def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
+	for (const auto &pack : def_packs)
 	{
-		int min_progress = 25 + (25 * i) / def_res_count;
-		int max_progress = 25 + (25 * (i + 1)) / def_res_count;
-		++i;
-		def_count += ::Definitions.Load(def->getFile(),C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem, true, min_progress, max_progress);
+		float min_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
+		acc_weight += pack.weight;
+		float max_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
+		def_count += ::Definitions.Load(pack.res->getFile(), C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, min_progress, max_progress);
 
 		// Def load failure
 		if (::Definitions.LoadFailure)
@@ -144,7 +165,8 @@ bool C4Game::InitDefs()
 	}
 
 	// Load for scenario file - ignore sys group here, because it has been loaded already
-	def_count += ::Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem, true, true, 35, 40, false);
+	float scen_min = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
+	def_count += ::Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
 
 	// Absolutely no defs: we don't like that
 	if (!def_count)
@@ -2653,6 +2675,29 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 
 	if (init_mode == IM_Normal)
 	{
+		// Start background PNG/JPEG discovery & pre-decoding early so worker threads run
+		// concurrently with script init, graphics init, def loading, and material loading.
+		std::unique_ptr<C4ImagePreloader> image_preloader;
+#ifndef USE_CONSOLE
+		if (pDraw && pDraw->DeviceReady())
+		{
+			image_preloader = std::make_unique<C4ImagePreloader>();
+			for (C4GameRes *def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
+			{
+				C4Group probe;
+				if (Reloc.Open(probe, def->getFile()) && !probe.IsPacked())
+					image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());
+			}
+			if (!ScenarioFile.IsPacked())
+				image_preloader->EnqueueDirectoryTreeAsync(ScenarioFile.GetFullName().c_str());
+			for (C4GameRes *mat = Parameters.GameRes.iterRes(nullptr, NRT_Material); mat; mat = Parameters.GameRes.iterRes(mat, NRT_Material))
+			{
+				C4Group probe;
+				if (Reloc.Open(probe, mat->getFile()) && !probe.IsPacked())
+					image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());
+			}
+		}
+#endif
 
 		// file monitor
 		if (Config.Developer.AutoFileReload && Application.isEditor && !pFileMonitor)
@@ -2709,14 +2754,15 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 			LogFatal(LoadResStr("IDS_PRC_FAIL"));
 			return false;
 		}
-		SetInitProgress(25);
+		SetInitProgress(12);
 
 		// Definitions
+		GraphicsSystem.MessageBoard->FlushStartup();
 		if (!InitDefs())
 		{
 			return false;
 		}
-		SetInitProgress(55);
+		SetInitProgress(58);
 
 		// Scenario scripts (and local system.ocg)
 		::GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
@@ -2730,7 +2776,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 			LogFatal(LoadResStr("IDS_PRC_FAIL"));
 			return false;
 		}
-		SetInitProgress(57);
+		SetInitProgress(60);
 
 		// Final init for loaded player commands. Before linking scripts, so CON_* constants are registered
 		PlayerControlDefs.FinalInit();
@@ -2748,11 +2794,12 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// (Theoretically, PlayerControlDefaultAssignmentSets could be cleared now. However, the amount of memory used is negligible)
 
 		// Link scripts
+		GraphicsSystem.MessageBoard->FlushStartup();
 		if (!LinkScriptEngine())
 		{
 			return false;
 		}
-		SetInitProgress(58);
+		SetInitProgress(68);
 
 		// Materials
 		if (!InitMaterialTexture())
@@ -2760,7 +2807,8 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 			LogFatal(LoadResStr("IDS_PRC_MATERROR"));
 			return false;
 		}
-		SetInitProgress(60);
+		image_preloader.reset();
+		SetInitProgress(74);
 
 		// prepare script menus
 		assert(!ScriptGuiRoot);
@@ -2793,13 +2841,16 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	}
 	// Landscape
 	Log(LoadResStr("IDS_PRC_LANDSCAPE"));
+	GraphicsSystem.MessageBoard->FlushStartup();
 	bool landscape_loaded = false;
 	if (!Landscape.Init(group, init_mode != IM_Normal, load_sky, landscape_loaded, !!C4S.Head.SaveGame))
 	{
+		TextureMap.ClearCachedPixels();
 		LogFatal(LoadResStr("IDS_ERR_GBACK"));
 		return false;
 	}
-	SetInitProgress(88);
+	TextureMap.ClearCachedPixels();
+	SetInitProgress(96);
 	// the savegame flag is set if runtime data is present, in which case this is to be used
 	// except for scenario sections
 	if (landscape_loaded && (!C4S.Head.SaveGame || init_mode == IM_Section))

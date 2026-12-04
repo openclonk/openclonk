@@ -2777,6 +2777,12 @@ bool C4Group::OpenMother()
 int C4Group::PreCacheEntries(const char *search_pattern, bool cache_previous)
 {
 	assert(search_pattern);
+	// Pre-caching only exists to avoid gzip rewinds on packed archives;
+	// unpacked directories already have O(1) random file access.
+	if (p->SourceType != P::ST_Packed)
+	{
+		return 0;
+	}
 	int result = 0;
 	// pre-load entries to memory. return number of loaded entries.
 	for (C4GroupEntry * entry = p->FirstEntry; entry; entry = entry->Next)

@@ -1117,12 +1117,14 @@ bool C4ScenarioListLoader::RegularFolder::DoLoadContents(C4ScenarioListLoader *p
 		{
 			std::string sChildFilename(szChildFilename);
 			szChildFilename = GetFilename(szChildFilename);
+			// Dot-prefixed entries are not counted in iCountTotal
+			if (szChildFilename[0] == '.') continue;
+			// Ignore directory navigation entries and CVS folders
+			if (C4Group_TestIgnore(szChildFilename)) { ++iCountLoaded; continue; }
+			if (names.find(szChildFilename) != names.end()) { ++iCountLoaded; continue; }
+			names.insert(szChildFilename);
 			// progress callback
 			if (!pLoader->DoProcessCallback(iCountLoaded, iCountTotal, szChildFilename)) return false;
-			// Ignore directory navigation entries and CVS folders
-			if (C4Group_TestIgnore(szChildFilename)) continue;
-			if (names.find(szChildFilename) != names.end()) continue;
-			names.insert(szChildFilename);
 			// filename okay; create this item
 			Entry *pNewEntry = Entry::CreateEntryForFile(sChildFilename, pLoader, this);
 			if (pNewEntry)
@@ -1167,6 +1169,7 @@ bool C4ScenarioListLoader::BeginActivity(bool fAbortPrevious)
 	// progress of activity not yet decided
 	iProgress = iMaxProgress = 0;
 	current_load_info.clear();
+	tLastProcessCallback = C4TimeMilliseconds::Now();
 	// okay; start activity
 	return true;
 }
@@ -1194,6 +1197,17 @@ bool C4ScenarioListLoader::DoProcessCallback(int32_t iProgress, int32_t iMaxProg
 	this->iProgress = iProgress;
 	this->iMaxProgress = iMaxProgress;
 	this->current_load_info = current_load_info ? current_load_info : "";
+	if (!C4StartupScenSelDlg::pInstance // host dialog removed?
+	    || !C4StartupScenSelDlg::pInstance->IsShown() // host dialog closed?
+	   ) return false;
+	if (fAbortThis) return false;
+	// Throttle UI progress redraws and event-loop pumps to avoid blocking on a VSync PageFlip
+	// for every scanned entry (most folders finish well under 50 ms).
+	constexpr uint32_t kProcessCallbackIntervalMs = 50;
+	const auto tNow = C4TimeMilliseconds::Now();
+	if (tNow < tLastProcessCallback + kProcessCallbackIntervalMs)
+		return true;
+	tLastProcessCallback = tNow;
 	// callback to dialog
 	if (C4StartupScenSelDlg::pInstance) C4StartupScenSelDlg::pInstance->ProcessCallback();
 	// process callback - abort at a few ugly circumstances...

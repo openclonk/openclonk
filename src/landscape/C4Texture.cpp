@@ -22,6 +22,7 @@
 
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
+#include "graphics/C4Draw.h"
 #include "landscape/C4Landscape.h"
 #include "lib/C4Random.h"
 #include "lib/StdColors.h"
@@ -121,21 +122,26 @@ bool C4TextureMap::AddEntry(BYTE byIndex, const char *szMaterial, const char *sz
 	return true;
 }
 
-bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurfaceOwned)
+bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurfaceOwned, std::optional<uint32_t> precomputed_avg_color, C4DecodedImage *cached_pixels)
 {
 	C4Texture *pTexture;
 	if (!(pTexture=new C4Texture)) return false;
 	C4Surface *sfcSurface = sfcSurfaceOwned.get();
 	pTexture->Name = szTexture;
 	pTexture->Surface32=std::move(sfcSurfaceOwned);
+	if (cached_pixels) pTexture->CachedPixels = std::move(*cached_pixels);
 	pTexture->Next=FirstTexture;
 	FirstTexture=pTexture;
 
-	// Compute average texture color
-	if(sfcSurface)
+	// Compute average texture color (prefer CPU-precomputed color to avoid glGetTexImage stall)
+	if (precomputed_avg_color)
+	{
+		pTexture->SetAverageColor(*precomputed_avg_color);
+	}
+	else if(sfcSurface)
 	{
 		sfcSurface->Lock();
-		uint32_t avg_c[4] = { 0, 0, 0, 0 };
+		uint64_t avg_c[4] = { 0, 0, 0, 0 };
 		for(int32_t y = 0; y < sfcSurface->Hgt; ++y)
 		{
 			for(int32_t x = 0; x < sfcSurface->Wdt; ++x)
@@ -149,12 +155,12 @@ bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> 
 		}
 		sfcSurface->Unlock();
 
-		double Size = sfcSurface->Wdt * sfcSurface->Hgt;
-		avg_c[0] = static_cast<uint32_t>(avg_c[0] / Size + 0.5);
-		avg_c[1] = static_cast<uint32_t>(avg_c[1] / Size + 0.5);
-		avg_c[2] = static_cast<uint32_t>(avg_c[2] / Size + 0.5);
-		avg_c[3] = static_cast<uint32_t>(avg_c[3] / Size + 0.5);
-		pTexture->SetAverageColor(avg_c[0] | (avg_c[1] << 8) | (avg_c[2] << 16) | (avg_c[3] << 24));
+		double Size = static_cast<double>(sfcSurface->Wdt) * static_cast<double>(sfcSurface->Hgt);
+		uint32_t c0 = static_cast<uint32_t>(avg_c[0] / Size + 0.5);
+		uint32_t c1 = static_cast<uint32_t>(avg_c[1] / Size + 0.5);
+		uint32_t c2 = static_cast<uint32_t>(avg_c[2] / Size + 0.5);
+		uint32_t c3 = static_cast<uint32_t>(avg_c[3] / Size + 0.5);
+		pTexture->SetAverageColor(c0 | (c1 << 8) | (c2 << 16) | (c3 << 24));
 	}
 	else
 	{
@@ -162,6 +168,12 @@ bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> 
 	}
 
 	return true;
+}
+
+void C4TextureMap::ClearCachedPixels()
+{
+	for (C4Texture *pTex = FirstTexture; pTex; pTex = pTex->Next)
+		pTex->ClearCachedPixels();
 }
 
 void C4TextureMap::Clear()
@@ -344,20 +356,96 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	std::string texname;
 	size_t binlen;
 
+	// Collect base textures in archive order and decode PNG/JPEG in parallel on worker threads,
+	// computing average color on CPU pixels to avoid glGetTexImage readbacks.
+	struct PendingTex
+	{
+		std::string filename;
+		std::string key;
+		bool is_parallel{false};
+	};
+	std::vector<PendingTex> pending;
+	std::unique_ptr<C4ImagePreloader> owned_preloader;
+	C4ImagePreloader *preloader = nullptr;
+	if (C4ImagePreloader::CanPreload())
+	{
+		preloader = C4ImagePreloader::GetActive();
+		if (!preloader)
+		{
+			owned_preloader = std::make_unique<C4ImagePreloader>();
+			preloader = owned_preloader.get();
+		}
+	}
+	const std::string group_full = hGroup.GetFullName();
+
 	hGroup.ResetSearch();
-	while (hGroup.AccessNextEntry("*",&binlen,&texname))
+	while (hGroup.FindNextEntry("*", &texname))
 	{
 		// check if it already exists in the map
 		const char *base_filename = GetFilenameOnly(texname.c_str());
 		if (GetTexture(base_filename)) continue;
 		// skip shape textures for now. Will be added later after all base textures have been loaded
 		if (WildcardMatch("*" C4CFN_MaterialShapeFiles, texname.c_str())) continue;
-		// create surface
-		auto ctex = std::make_unique<C4Surface>();
-		if (ctex->Read(hGroup, GetExtension(texname.c_str()), C4SF_MipMap))
+		const char *ext = GetExtension(texname.c_str());
+		const bool is_png_or_jpg = SEqualNoCase(ext, "png") || SEqualNoCase(ext, "jpeg") || SEqualNoCase(ext, "jpg");
+		if (is_png_or_jpg && preloader)
 		{
-			texname = std::string(TextUntil(texname, '.'));
-			if (AddTexture(texname.c_str(),std::move(ctex))) texnum++;
+			PendingTex pt;
+			pt.filename = texname;
+			pt.key = C4ImagePreloader::MakeKey(group_full, texname.c_str());
+			pt.is_parallel = true;
+			pending.push_back(std::move(pt));
+		}
+		else if (is_png_or_jpg || SEqualNoCase(ext, "bmp"))
+		{
+			PendingTex pt;
+			pt.filename = texname;
+			pending.push_back(std::move(pt));
+		}
+	}
+
+	if (preloader)
+	{
+		if (!hGroup.IsPacked())
+		{
+			preloader->EnqueueDirectoryTree(group_full.c_str());
+		}
+		else
+		{
+			// Single sequential forward read of packed group entries into parallel decode queue
+			for (const auto &pt : pending)
+			{
+				if (!pt.is_parallel) continue;
+				StdBuf buf;
+				if (hGroup.LoadEntry(pt.filename.c_str(), &buf))
+				{
+					preloader->EnqueueMemory(pt.key, std::move(buf), GetExtension(pt.filename.c_str()));
+				}
+			}
+		}
+	}
+
+	for (const auto &pt : pending)
+	{
+		const char *base_filename = GetFilenameOnly(pt.filename.c_str());
+		if (GetTexture(base_filename)) continue;
+		auto ctex = std::make_unique<C4Surface>();
+		bool loaded_parallel = false;
+		if (pt.is_parallel && preloader)
+		{
+			C4DecodedImage decoded;
+			if (preloader->Take(pt.key, decoded) && ctex->CreateFromPixels(decoded.Wdt, decoded.Hgt, C4SF_MipMap, decoded.Pixels.get()))
+			{
+				uint32_t avg = decoded.ComputeAverageColor();
+				std::string name(TextUntil(pt.filename, '.'));
+				if (AddTexture(name.c_str(), std::move(ctex), avg, &decoded)) texnum++;
+				loaded_parallel = true;
+			}
+		}
+		if (!loaded_parallel && hGroup.AccessEntry(pt.filename.c_str()) && ctex->Read(hGroup, GetExtension(pt.filename.c_str()), C4SF_MipMap))
+		{
+			std::string name(TextUntil(pt.filename, '.'));
+			if (AddTexture(name.c_str(), std::move(ctex))) texnum++;
 		}
 	}
 

@@ -22,6 +22,8 @@
 
 #include "c4group/C4Group.h"
 #include "platform/C4SoundIncludes.h"
+#include <future>
+#include <utility>
 
 class C4MusicFileInfoNode;
 class C4MusicFile;
@@ -68,7 +70,7 @@ protected:
 	C4TimeMilliseconds wait_time_end;
 
 	void LoadDir(const char *szPath); // load some music files (by wildcard / directory)
-	void Load(const char *szFile); // load a music file
+	void Load(const char *szFile, C4Group *pFromGroup = nullptr, const char *szEntryName = nullptr); // load a music file
 	void LoadMoreMusic(); // load music file names from MoreMusic.txt
 	void ClearSongs();
 
@@ -84,10 +86,15 @@ protected:
 private:
 	ALCdevice* alcDevice{nullptr};
 	ALCcontext* alcContext{nullptr};
+	std::future<std::pair<ALCdevice*, ALCcontext*>> asyncMODInit;
 public:
+	void StartAsyncInitMOD();
 	void SelectContext();
 	ALCcontext *GetContext() const { return alcContext; }
 	ALCdevice *GetDevice() const { return alcDevice; }
+#else
+public:
+	void StartAsyncInitMOD() {}
 #endif
 public:
 	inline bool IsMODInitialized() {return MODInitialized;}

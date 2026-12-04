@@ -23,6 +23,7 @@
 
 #include "c4group/C4Components.h"
 #include "graphics/C4Draw.h"
+#include "graphics/C4Surface.h"
 #include "graphics/C4DrawGL.h"
 #include "graphics/C4GraphicsResource.h"
 #include "graphics/CSurface8.h"
@@ -44,8 +45,25 @@ public:
 
 	std::unique_ptr<C4Surface> LoadTexture(const char* filename) override
 	{
-		if (!Group.AccessEntry(filename)) return nullptr;
 		auto surface = std::make_unique<C4Surface>();
+		// Fast path: reuse background-decoded RGBA pixels when an active C4ImagePreloader has them
+		if (auto *preloader = C4ImagePreloader::GetActive())
+		{
+			const char *ext = GetExtension(filename);
+			if (SEqualNoCase(ext, "png") || SEqualNoCase(ext, "jpg") || SEqualNoCase(ext, "jpeg"))
+			{
+				std::string preload_key = C4ImagePreloader::MakeKey(Group.GetFullName(), filename);
+				C4DecodedImage decoded;
+				if (preloader->Take(preload_key, decoded))
+				{
+					if (!surface->CreateFromPixels(decoded.Wdt, decoded.Hgt, C4SF_MipMap, decoded.Pixels.get()))
+						return nullptr;
+					return surface;
+				}
+				preloader->MarkConsumed(preload_key);
+			}
+		}
+		if (!Group.AccessEntry(filename)) return nullptr;
 		// Suppress error message here, StdMeshMaterial loader
 		// will show one.
 		if (!surface->Read(Group, GetExtension(filename), C4SF_MipMap))
@@ -364,6 +382,8 @@ bool C4Def::Load(C4Group &hGroup,
 	// Pre-read all images and shader stuff because they ar eaccessed in unpredictable order during loading
 	hGroup.PreCacheEntries(C4CFN_ShaderFiles);
 	hGroup.PreCacheEntries(C4CFN_ImageFiles);
+	if (auto *preloader = C4ImagePreloader::GetActive(); preloader && hGroup.IsPacked())
+		preloader->EnqueueGroupImages(hGroup);
 
 	LoadMeshMaterials(hGroup, gfx_backup);
 	bool fSuccess = LoadParticleDef(hGroup);

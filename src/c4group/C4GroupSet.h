@@ -88,7 +88,9 @@ public:
 	C4GroupSet(const C4GroupSet &rCopy); // copy-constructor that registers all groups with all contents	
 	~C4GroupSet();  // dtor
 
-	bool RegisterGroup(C4Group &rGroup, bool fOwnGrp, int32_t Priority, int32_t Contents, bool fCheckContent=true); // add group to list
+	bool RegisterGroup(C4Group &rGroup, bool fOwnGrp, int32_t Priority, int32_t Contents, bool fCheckContent=true, int32_t FixedID=0); // add group to list
+	bool HasGroupWithID(int32_t id) const;
+	std::vector<int32_t> GetGroupIDsWithEntry(const char *szWildcard) const;
 	bool RegisterGroups(const C4GroupSet &rCopy, int32_t Contents, const char *szFilename=nullptr, int32_t iMaxSkipID=0);  // add all matching (child-)groups of the set
 	C4Group *FindGroup(int32_t Contents, C4Group *pAfter=nullptr, bool fSamePrio=false);       // search for suitable group in list
 	C4Group *FindEntry(const char *szWildcard, int32_t *pPriority=nullptr, int32_t *pID=nullptr);                   // find entry in groups; store priority of group if ptr is given

@@ -125,6 +125,7 @@ protected:
 	bool LoadFile(C4Surface& sfc, const char *szName, C4GroupSet &rGfxSet, int32_t &ridCurrSfc, int iFlags);
 	bool FindLoadRes(C4Group *pSecondFile, const char *szName);
 	bool LoadCursorGfx();
+	std::vector<int32_t> LastShaderGroupIDs;
 
 	friend class C4StartupGraphics;
 };

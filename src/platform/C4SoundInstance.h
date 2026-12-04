@@ -33,14 +33,17 @@ public:
 public:
 	std::string Name;
 	int32_t Instances{0};
-	int32_t SampleRate, Length;
+	int32_t SampleRate{0}, Length{0};
 	C4SoundHandle pSample{0};
 	C4SoundInstance *FirstInst{nullptr};
 	C4SoundEffect *Next{nullptr};
 public:
 	void Clear();
 	bool Load(const char *szFileName, C4Group &hGroup, const char *namespace_prefix);
+	bool LoadLazy(const char *szFileName, C4Group &hGroup, const char *namespace_prefix);
 	bool Load(BYTE *pData, size_t iDataLen, bool fRaw=false); // load directly from memory
+	bool EnsureLoaded();
+	bool IsLazyFailed() const { return fLazyAttempted && !pSample; }
 	void Execute();
 	C4SoundInstance *New(bool fLoop = false, int32_t iVolume = 100, C4Object *pObj = nullptr, int32_t iCustomFalloffDistance = 0, int32_t iPitch = 0, C4SoundModifier *modifier = nullptr);
 	C4SoundInstance *GetInstance(C4Object *pObj);
@@ -50,6 +53,9 @@ public:
 
 	const char *GetFullName() const { return Name.c_str(); }; // return full name including the path prefix
 protected:
+	std::string LazyFilePath;
+	StdBuf LazyRawData;
+	bool fLazyAttempted{false};
 	void AddInst(std::unique_ptr<C4SoundInstance> pInst);
 	void RemoveInst(C4SoundInstance *pInst);
 };

@@ -176,6 +176,32 @@ bool C4Surface::Create(int iWdt, int iHgt, int iFlags)
 	return true;
 }
 
+bool C4Surface::CreateFromPixels(int iWdt, int iHgt, int iFlags, const uint32_t *pPixels)
+{
+	Clear(); Default();
+	if (!iWdt || !iHgt || !pPixels) return false;
+	Wdt = iWdt; Hgt = iHgt;
+	if (!pDraw) return false;
+	if (!pDraw->DeviceReady()) return false;
+#ifdef USE_CONSOLE
+	// In console/headless mode there is no GL texture; retain pixels in CPU lock buffer
+	iTexSize = std::max(iWdt, iHgt);
+	texture = std::make_unique<C4TexRef>(iWdt, iHgt, iFlags);
+	if (texture && texture->texLock.pBits)
+	{
+		memcpy(texture->texLock.pBits.get(), pPixels, static_cast<size_t>(iWdt) * iHgt * sizeof(uint32_t));
+	}
+#else
+	Format = pGL->sfcFmt;
+	iTexSize = std::max(iWdt, iHgt);
+	// Upload decoded pixels directly in a single glTexImage2D + single glGenerateMipmap
+	// without allocating/zeroing a temporary lock buffer or doing a redundant glTexSubImage2D.
+	texture = std::make_unique<C4TexRef>(iWdt, iHgt, iFlags | C4SF_Unlocked, pPixels);
+#endif
+	NoClip();
+	return true;
+}
+
 bool C4Surface::Copy(C4Surface &fromSfc)
 {
 	// Clear anything old
@@ -625,7 +651,7 @@ void C4Surface::ClearBoxDw(int iX, int iY, int iWdt, int iHgt)
 	texture->ClearRect(rtClear);
 }
 
-C4TexRef::C4TexRef(int iSizeX, int iSizeY, int iFlags)
+C4TexRef::C4TexRef(int iSizeX, int iSizeY, int iFlags, const void *initial_pixels)
 {
 	// zero fields
 #ifndef USE_CONSOLE
@@ -643,8 +669,8 @@ C4TexRef::C4TexRef(int iSizeX, int iSizeY, int iFlags)
 	if (!pDraw) return;
 	if (!pDraw->DeviceReady()) return;
 	// create it!
-	// Reserve video memory
-	CreateTexture();
+	// Reserve video memory (and upload initial pixels directly if provided)
+	CreateTexture(initial_pixels);
 
 	if ((iFlags & C4SF_Unlocked) == 0 && pDraw)
 	{
@@ -669,7 +695,7 @@ C4TexRef::~C4TexRef()
 	pTexMgr->UnregTex(this);
 }
 
-void C4TexRef::CreateTexture()
+void C4TexRef::CreateTexture(const void *initial_pixels)
 {
 #ifndef USE_CONSOLE
 	assert(texName == 0);
@@ -683,8 +709,10 @@ void C4TexRef::CreateTexture()
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, fTileable ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, fMipMap ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, iSizeX, iSizeY, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, nullptr);
-	if (fMipMap) glGenerateMipmap(GL_TEXTURE_2D);
+	if (initial_pixels) glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, iSizeX, iSizeY, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, initial_pixels);
+	if (fMipMap && (initial_pixels || (iFlags & C4SF_Unlocked) != 0))
+		glGenerateMipmap(GL_TEXTURE_2D);
 #endif
 }
 
@@ -786,8 +814,9 @@ bool C4TexRef::ClearRect(C4Rect &rtClear)
 
 bool C4TexRef::FillBlack()
 {
-	// ensure locked
-	if (!Lock()) return false;
+	// overwrite entire texture without reading back from GPU
+	C4Rect rtAll(0, 0, iSizeX, iSizeY);
+	if (!LockForUpdate(rtAll)) return false;
 	// clear pixels
 	int y;
 	for (y=0; y<iSizeY; ++y)

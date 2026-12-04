@@ -632,11 +632,20 @@ namespace C4GUI
 				if (pOtherDlg->GetZOrdering() > iNewZ)
 					break;
 		InsertElement(pDlg, pEl);
-		// set as active, if not fading and on top
-		if (!fFade && !pEl)
-			// but not viewport dialogs!
-			if (!pDlg->IsExternalDrawDialog())
-				pActiveDlg = pDlg;
+		// set as active if on top (fullscreen startup transitions accept input immediately;
+		// modal popups wait for fade-in to finish so stray clicks/keys cannot accidentally confirm them)
+		if (!pEl && !pDlg->IsExternalDrawDialog())
+		{
+			if (!fFade || pDlg->IsFullscreenDialog())
+			{
+				ActivateDialog(pDlg);
+			}
+			else
+			{
+				if (IsExclusive()) Mouse.ReleaseElements();
+				AbortContext(false);
+			}
+		}
 		// show it
 		pDlg->fOK = false;
 		pDlg->fShow = true;
@@ -673,8 +682,8 @@ namespace C4GUI
 			AbortContext(false);
 			// set new active dlg
 			pActiveDlg = GetTopDialog();
-			// do not set yet if it's fading
-			if (pActiveDlg && pActiveDlg->IsFading()) pActiveDlg = nullptr;
+			// do not set if input is blocked by fade
+			if (pActiveDlg && pActiveDlg->IsInputBlockedByFade()) pActiveDlg = nullptr;
 		}
 		// redraw background; clip update
 		::GraphicsSystem.InvalidateBg(); UpdateMouseFocus();
@@ -685,8 +694,8 @@ namespace C4GUI
 		Dialog *pNewTop = GetTopDialog();
 		if (pActiveDlg == pNewTop) return;
 		Mouse.ReleaseElements();
-		// do not set yet if it's fading
-		if (pActiveDlg && pActiveDlg->IsFading()) pActiveDlg = nullptr;
+		// do not keep active if input is blocked by fade
+		if (pActiveDlg && pActiveDlg->IsInputBlockedByFade()) pActiveDlg = nullptr;
 	}
 
 	Dialog *Screen::GetTopDialog()
@@ -880,7 +889,7 @@ namespace C4GUI
 			// exclusive mode: process active dialog only
 			if (IsExclusive() && !pForDlg && !pForVP)
 			{
-				if (pActiveDlg && pActiveDlg->IsVisible() && !pActiveDlg->IsFading())
+				if (pActiveDlg && pActiveDlg->IsVisible() && !pActiveDlg->IsInputBlockedByFade())
 				{
 					// bounds check to dlg: only if not dragging
 					C4Rect &rcDlgBounds = pActiveDlg->GetBounds();

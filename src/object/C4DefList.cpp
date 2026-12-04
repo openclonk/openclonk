@@ -72,7 +72,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
                         const char *szLanguage,
                         C4SoundSystem *pSoundSystem,
                         bool fOverload,
-                        bool fSearchMessage, int32_t iMinProgress, int32_t iMaxProgress, bool fLoadSysGroups)
+                        bool fSearchMessage, float fMinProgress, float fMaxProgress, bool fLoadSysGroups)
 {
 	int32_t iResult=0;
 	C4Def *nDef = nullptr;
@@ -119,27 +119,30 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 		}
 	}
 
-	// Load sub definitions
-	int i = 0;
+	// Load sub definitions (collect names from already-loaded C4Group entry list so progress distributes evenly)
+	std::vector<std::string> sub_entries;
 	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry(C4CFN_DefFiles,&szEntryname))
-		if (hChild.OpenAsChild(&hGroup,szEntryname.c_str()))
+	while (hGroup.FindNextEntry(C4CFN_DefFiles, &szEntryname))
+		sub_entries.push_back(szEntryname);
+	const size_t sub_count = sub_entries.size();
+	for (size_t i = 0; i < sub_count; ++i)
+	{
+		if (hChild.OpenAsChild(&hGroup, sub_entries[i].c_str()))
 		{
-			// Hack: Assume that there are sixteen sub definitions to avoid unnecessary I/O
-			int iSubMinProgress = std::min(iMaxProgress, iMinProgress + ((iMaxProgress - iMinProgress) * i) / 16);
-			int iSubMaxProgress = std::min(iMaxProgress, iMinProgress + ((iMaxProgress - iMinProgress) * (i + 1)) / 16);
-			++i;
-			iResult += Load(hChild,dwLoadWhat,szLanguage,pSoundSystem,fOverload,fSearchMessage,iSubMinProgress,iSubMaxProgress);
+			float fSubMinProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i)) / static_cast<float>(sub_count);
+			float fSubMaxProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i + 1)) / static_cast<float>(sub_count);
+			iResult += Load(hChild, dwLoadWhat, szLanguage, pSoundSystem, fOverload, fSearchMessage, fSubMinProgress, fSubMaxProgress);
 			hChild.Close();
 		}
+	}
 
 	// Load additional system scripts: Def groups (primary def), as well as real definitions
 	if (fLoadSysGroups) Game.LoadAdditionalSystemGroup(hGroup);
 
 	if (fThisSearchMessage) { LogF(LoadResStr("IDS_PRC_DEFSLOADED"),iResult); }
 
-	// progress (could go down one level of recursion...)
-	if (iMinProgress != iMaxProgress) Game.SetInitProgress(float(iMaxProgress));
+	// progress
+	if (fMaxProgress > fMinProgress) Game.SetInitProgress(fMaxProgress);
 
 	return iResult;
 }
@@ -147,7 +150,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 int32_t C4DefList::Load(const char *szFilename,
                         DWORD dwLoadWhat, const char *szLanguage,
                         C4SoundSystem *pSoundSystem,
-                        bool fOverload, int32_t iMinProgress, int32_t iMaxProgress)
+                        bool fOverload, float fMinProgress, float fMaxProgress)
 {
 	// Load from specified file
 	C4Group hGroup;
@@ -158,11 +161,11 @@ int32_t C4DefList::Load(const char *szFilename,
 		LoadFailure=true;
 		return 0; // 0 definitions loaded
 	}
-	int32_t nDefs = Load(hGroup,dwLoadWhat,szLanguage,pSoundSystem,fOverload,true,iMinProgress,iMaxProgress);
+	int32_t nDefs = Load(hGroup,dwLoadWhat,szLanguage,pSoundSystem,fOverload,true,fMinProgress,fMaxProgress);
 	hGroup.Close();
 
-	// progress (could go down one level of recursion...)
-	if (iMinProgress != iMaxProgress) Game.SetInitProgress(float(iMaxProgress));
+	// progress
+	if (fMaxProgress > fMinProgress) Game.SetInitProgress(fMaxProgress);
 
 	return nDefs;
 }

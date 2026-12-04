@@ -22,6 +22,7 @@
 
 #include "c4group/C4Group.h"
 #include "platform/C4SoundModifiers.h"
+#include <unordered_map>
 
 const int32_t
 	C4MaxSoundName=100,
@@ -54,7 +55,8 @@ public:
 	C4SoundModifierList Modifiers;
 protected:
 	C4Group SoundFile;
-	C4SoundEffect *FirstSound{nullptr}; // TODO: Add a hash map for sound lookup. Also add a global list for all running sound instances.
+	C4SoundEffect *FirstSound{nullptr};
+	std::unordered_map<std::string, C4SoundEffect *> EffectsByName;
 	bool initialized{false};
 	void ClearEffects();
 	C4SoundEffect* GetEffect(const char *szSound);

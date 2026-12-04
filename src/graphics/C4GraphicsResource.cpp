@@ -140,6 +140,7 @@ void C4GraphicsResource::Clear()
 	FontRegular.SetCustomImages(nullptr);
 
 	Achievements.Clear();
+	LastShaderGroupIDs.clear();
 
 	// closing the group set will also close the graphics.ocg
 	// this is just for games that failed to init
@@ -188,12 +189,18 @@ bool C4GraphicsResource::Init()
 	}
 
 #ifndef USE_CONSOLE
-	// Pre-load all shader files
-	Files.PreCacheEntries(C4CFN_ShaderFiles);
-	if (!pGL->InitShaders(&Files))
+	// Only (re-)initialize shaders if they haven't been compiled yet or if a scenario/overload group provides shader files
+	auto shader_group_ids = Files.GetGroupIDsWithEntry(C4CFN_ShaderFiles);
+	if (shader_group_ids != LastShaderGroupIDs)
 	{
-		LogFatal(LoadResStr("IDS_ERR_GFX_INITSHADERS"));
-		return false;
+		// Pre-load all shader files
+		Files.PreCacheEntries(C4CFN_ShaderFiles);
+		if (!pGL->InitShaders(&Files))
+		{
+			LogFatal(LoadResStr("IDS_ERR_GFX_INITSHADERS"));
+			return false;
+		}
+		LastShaderGroupIDs = std::move(shader_group_ids);
 	}
 #endif
 
@@ -321,21 +328,12 @@ bool C4GraphicsResource::LoadCursorGfx()
 
 bool C4GraphicsResource::RegisterGlobalGraphics()
 {
-	// Create main gfx group - register with fixed ID 1, to prevent unnecessary font reloading.
-	// FontLoader-initializations always check whether the font has already been initialized
-	// with the same parameters. If the game is simply reloaded in console-mode, this means
-	// that fonts are not reinitialized. This will also apply for InGame-scenario switches yet
-	// to be implemented.
-	// Bitmap fonts from other groups are always reloaded, because the group indices of the gfx
-	// group set are not reset, and will then differ for subsequent group registrations.
-	// Resetting the group index of the gfx group set at game reset would cause problems if a
-	// scenario with its own font face is being closed, and then another scenario with another,
-	// overloaded font face is opened. The group indices could match and the old font would
-	// then be kept.
-	// The cleanest alternative would be to reinit all the fonts whenever a scenario is reloaded
-	// FIXME: Test whether vector fonts from a scenario are correctly reloaded
+	// Keep global Graphics.ocg registered with fixed ID 1 so subsequent Init() calls
+	// (e.g. startup -> round start) hit idSourceGroup caches instead of reloading every bitmap.
+	if (Files.HasGroupWithID(1))
+		return true;
 	auto pMainGfxGrp = std::make_unique<C4Group>();
-	if (!Reloc.Open(*pMainGfxGrp, C4CFN_Graphics) || !Files.RegisterGroup(*pMainGfxGrp, true, C4GSPrio_Base, C4GSCnt_Graphics, true))
+	if (!Reloc.Open(*pMainGfxGrp, C4CFN_Graphics) || !Files.RegisterGroup(*pMainGfxGrp, true, C4GSPrio_Base, C4GSCnt_Graphics, true, 1))
 	{
 		// error
 		LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,pMainGfxGrp->GetError()).c_str());

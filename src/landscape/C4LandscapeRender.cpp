@@ -260,13 +260,42 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 				if (iTexWdt % pSurface->Wdt != 0 || iTexHgt % pSurface->Hgt != 0)
 					LogF("   gl: texture %s size mismatch (%dx%d vs %dx%d)!", Texture.c_str(), pSurface->Wdt, pSurface->Hgt, iTexWdt, iTexHgt);
 
-			// Copy bytes
-			DWORD *texdata = reinterpret_cast<DWORD *>(p);
-			pSurface->Lock();
-			for (int y = 0; y < iTexHgt; ++y)
-				for (int x = 0; x < iTexWdt; ++x)
-					*texdata++ = pSurface->GetPixDw(x % pSurface->Wdt, y % pSurface->Hgt, false);
-			pSurface->Unlock();
+			// Copy bytes (prefer CPU-cached decoded pixels to avoid glGetTexImage readback + Unlock re-upload stalls)
+			if (pTex->CachedPixels.Pixels && pTex->CachedPixels.Wdt == pSurface->Wdt && pTex->CachedPixels.Hgt == pSurface->Hgt)
+			{
+				const uint32_t *src = pTex->CachedPixels.Pixels.get();
+				const int srcW = pSurface->Wdt;
+				const int srcH = pSurface->Hgt;
+				if (srcW == iTexWdt && srcH == iTexHgt)
+				{
+					memcpy(p, src, iTexSize);
+				}
+				else
+				{
+					DWORD *texdata = reinterpret_cast<DWORD *>(p);
+					for (int y = 0; y < iTexHgt; ++y)
+					{
+						const uint32_t *src_row = src + static_cast<size_t>(y % srcH) * srcW;
+						for (int x = 0; x < iTexWdt; )
+						{
+							int chunk = std::min(srcW, iTexWdt - x);
+							memcpy(texdata + x, src_row, static_cast<size_t>(chunk) * sizeof(uint32_t));
+							x += chunk;
+						}
+						texdata += iTexWdt;
+					}
+				}
+				pTex->ClearCachedPixels();
+			}
+			else
+			{
+				DWORD *texdata = reinterpret_cast<DWORD *>(p);
+				pSurface->Lock();
+				for (int y = 0; y < iTexHgt; ++y)
+					for (int x = 0; x < iTexWdt; ++x)
+						*texdata++ = pSurface->GetPixDw(x % pSurface->Wdt, y % pSurface->Hgt, false);
+				pSurface->Unlock();
+			}
 			continue;
 #endif
 		}
@@ -327,6 +356,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	
 	// Dispose of data
 	pData.reset();
+	pTexs->ClearCachedPixels();
 	
 	// Check whether we were successful
 	if(int err = glGetError())

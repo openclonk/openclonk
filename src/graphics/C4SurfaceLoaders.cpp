@@ -22,8 +22,24 @@
 
 #include "c4group/C4GroupSet.h"
 #include "c4group/C4Group.h"
+#include "c4group/C4Components.h"
+#include "graphics/C4Draw.h"
 #include "graphics/StdPNG.h"
 #include "lib/StdColors.h"
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <system_error>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#ifndef _WIN32
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
 
 bool C4Surface::LoadAny(C4Group &hGroup, const char *szName, bool fOwnPal, bool fNoErrIfNotFound, int iFlags)
 {
@@ -112,6 +128,26 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 			}
 		}
 	}
+	// Fast path: check if an active parallel C4ImagePreloader has already decoded this image on a worker thread
+	if (auto *preloader = C4ImagePreloader::GetActive())
+	{
+		const char *ext = GetExtension(szFilename);
+		if (SEqualNoCase(ext, "png") || SEqualNoCase(ext, "jpg") || SEqualNoCase(ext, "jpeg"))
+		{
+			std::string preload_key = C4ImagePreloader::MakeKey(hGroup.GetFullName(), szFilename);
+			C4DecodedImage decoded;
+			if (preloader->Take(preload_key, decoded))
+			{
+				bool fSuccess = CreateFromPixels(decoded.Wdt, decoded.Hgt, iFlags, decoded.Pixels.get());
+				if (!fSuccess)
+					LogF("%s: %s%c%s", LoadResStr("IDS_ERR_NOFILE"), hGroup.GetFullName().c_str(), (char) DirectorySeparator, szFilename);
+				Scale = ScaleToSet;
+				return fSuccess;
+			}
+			// Mark key consumed so background scanner does not decode it later after we load it synchronously
+			preloader->MarkConsumed(preload_key);
+		}
+	}
 	// Access entry
 	if (!hGroup.AccessEntry(szFilename))
 	{
@@ -143,67 +179,56 @@ bool C4Surface::Read(CStdStream &hGroup, const char * extension, int iFlags)
 		return false;
 }
 
-bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
+static bool DecodePNGFromMemory(const BYTE *pData, size_t iSize, C4DecodedImage &rOut)
 {
-	// create mem block
-	int iSize=hGroup.AccessedEntrySize();
-	std::unique_ptr<BYTE[]> pData(new BYTE[iSize]);
-	// load file into mem
-	hGroup.Read((void *) pData.get(), iSize);
-	// load as png file
+	if (!pData || !iSize) return false;
 	CPNGFile png;
-	bool fSuccess=png.Load(pData.get(), iSize);
-	// free data
-	pData.reset();
-	// abort if loading wasn't successful
-	if (!fSuccess) return false;
-	// create surface(s) - do not create an 8bit-buffer!
-	if (!Create(png.iWdt, png.iHgt, iFlags)) return false;
-	// lock for writing data
-	if (!Lock()) return false;
-	if (!texture)
+	if (!png.Load(const_cast<unsigned char *>(pData), static_cast<int>(iSize))) return false;
+	if (png.iWdt <= 0 || png.iHgt <= 0) return false;
+	auto pixels = std::make_unique<uint32_t[]>(static_cast<size_t>(png.iWdt) * png.iHgt);
+	for (int iY = 0; iY < png.iHgt; ++iY)
 	{
-		Unlock();
-		return false;
-	}
-	// write pixels
-	// Get Texture and lock it
-	if (!texture->Lock()) return false;
-	int maxX = std::min(Wdt, iTexSize);
-	int maxY = std::min(Hgt, iTexSize);
-	for (int iY = 0; iY < maxY; ++iY)
-	{
+		uint32_t *pRow = pixels.get() + static_cast<size_t>(iY) * png.iWdt;
 #ifndef __BIG_ENDIAN__
 		if (png.iClrType == PNG_COLOR_TYPE_RGB_ALPHA)
 		{
-			// Optimize the easy case of a png in the same format as the display
-			// 32 bit
-			DWORD *pPix=(DWORD *) (((char *) texture->texLock.pBits.get()) + iY * texture->texLock.Pitch);
-			memcpy (pPix, png.GetRow(iY), maxX * sizeof(*pPix));
-			int iX = maxX;
-			while (iX--) { if (((BYTE *)pPix)[3] == 0x00) *pPix = 0x00000000; ++pPix; }
+			memcpy(pRow, png.GetRow(iY), static_cast<size_t>(png.iWdt) * sizeof(uint32_t));
+			for (int iX = 0; iX < png.iWdt; ++iX)
+			{
+				if ((pRow[iX] >> 24) == 0x00) pRow[iX] = 0x00000000;
+			}
 		}
 		else
 #endif
 		{
-			// Loop through every pixel and convert
-			for (int iX = 0; iX < maxX; ++iX)
+			for (int iX = 0; iX < png.iWdt; ++iX)
 			{
 				uint32_t dwCol = png.GetPix(iX, iY);
-				// if color is fully transparent, ensure it's black
-				if (dwCol>>24 == 0x00) dwCol=0x00000000;
-				// set pix in surface
-				DWORD *pPix=(DWORD *) (((char *) texture->texLock.pBits.get()) + iY * texture->texLock.Pitch + iX * 4);
-				*pPix=dwCol;
+				if ((dwCol >> 24) == 0x00) dwCol = 0x00000000;
+				pRow[iX] = dwCol;
 			}
 		}
 	}
-	
-	// unlock
-	texture->Unlock();
-	Unlock();
-	// return if successful
-	return fSuccess;
+	rOut.Wdt = png.iWdt;
+	rOut.Hgt = png.iHgt;
+	rOut.Pixels = std::move(pixels);
+	return true;
+}
+
+bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
+{
+	// create mem block
+	size_t iSize = hGroup.AccessedEntrySize();
+	if (!iSize) return false;
+	std::unique_ptr<BYTE[]> pData(new BYTE[iSize]);
+	// load file into mem
+	hGroup.Read((void *) pData.get(), iSize);
+	// decode PNG to RGBA buffer
+	C4DecodedImage decoded;
+	bool fSuccess = DecodePNGFromMemory(pData.get(), iSize, decoded);
+	pData.reset();
+	if (!fSuccess) return false;
+	return CreateFromPixels(decoded.Wdt, decoded.Hgt, iFlags, decoded.Pixels.get());
 }
 
 bool C4Surface::SavePNG(C4Group &hGroup, const char *szFilename, bool fSaveAlpha, bool fSaveOverlayOnly)
@@ -276,33 +301,29 @@ static void skip_input_data (j_decompress_ptr cinfo, long num_bytes)
 	}
 }
 
-bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
+static void my_output_message_silent (j_common_ptr) {}
+
+static bool DecodeJPEGFromMemory(const BYTE *pData, size_t size, C4DecodedImage &rOut, bool log_errors)
 {
-	// create mem block
-	size_t size=hGroup.AccessedEntrySize();
-	unsigned char *pData=new unsigned char[size];
-	// load file into mem
-	hGroup.Read(pData, size);
-	// stuff for libjpeg
+	if (!pData || !size) return false;
 	struct jpeg_decompress_struct cinfo;
 	struct my_error_mgr jerr;
-	JSAMPARRAY buffer;    /* Output row buffer */
-	int row_stride;   /* physical row width in output buffer */
-	/* We set up the normal JPEG error routines, then override error_exit. */
+	JSAMPARRAY buffer;
+	int row_stride;
 	cinfo.err = jpeg_std_error(&jerr.pub);
 	jerr.pub.error_exit = my_error_exit;
-	jerr.pub.output_message = my_output_message;
-	// apparantly, this is needed so libjpeg does not exit() the engine away
+	jerr.pub.output_message = log_errors ? my_output_message : my_output_message_silent;
+	// Keep pixel buffer as a raw pointer declared before setjmp so longjmp from libjpeg
+	// never skips a C++ destructor (no UB or leak on corrupt JPEGs).
+	uint32_t * volatile raw_pixels = nullptr;
 	if (setjmp(jerr.setjmp_buffer))
 	{
-		// some fatal error
+		delete[] raw_pixels;
 		jpeg_destroy_decompress(&cinfo);
-		delete [] pData;
 		return false;
 	}
 	jpeg_create_decompress(&cinfo);
 
-	// no fancy function calling
 	jpeg_source_mgr blub;
 	cinfo.src = &blub;
 	blub.next_input_byte = pData;
@@ -313,41 +334,540 @@ bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
 	blub.resync_to_restart = jpeg_resync_to_restart;
 	blub.term_source = jpeg_noop;
 
-	// a missing image is an error
 	jpeg_read_header(&cinfo, (boolean)true);
-
-	// Let libjpeg convert for us
 	cinfo.out_color_space = JCS_RGB;
 	jpeg_start_decompress(&cinfo);
 
-	// create surface(s) - do not create an 8bit-buffer!
-	if (!Create(cinfo.output_width, cinfo.output_height, iFlags)) return false;
-	// JSAMPLEs per row in output buffer
-	row_stride = cinfo.output_width * cinfo.output_components;
-	// Make a one-row-high sample array that will go away at jpeg_destroy_decompress
+	const unsigned int w = cinfo.output_width;
+	const unsigned int h = cinfo.output_height;
+	if (!w || !h)
+	{
+		jpeg_destroy_decompress(&cinfo);
+		return false;
+	}
+	raw_pixels = new uint32_t[static_cast<size_t>(w) * h];
+	row_stride = w * cinfo.output_components;
 	buffer = (*cinfo.mem->alloc_sarray)
 	         ((j_common_ptr) &cinfo, JPOOL_IMAGE, row_stride, 1);
-	// lock for writing data
-	if (!Lock()) return false;
-	while (cinfo.output_scanline < cinfo.output_height)
+	while (cinfo.output_scanline < h)
 	{
-		// read an 1-row-array of scanlines
 		jpeg_read_scanlines(&cinfo, buffer, 1);
-		// put the data in the image
-		for (unsigned int i = 0; i < cinfo.output_width; ++i)
+		uint32_t *pRow = raw_pixels + static_cast<size_t>(cinfo.output_scanline - 1) * w;
+		const unsigned char *src = buffer[0];
+		for (unsigned int i = 0; i < w; ++i, src += cinfo.output_components)
 		{
-			const unsigned char * const start = buffer[0] + i * cinfo.output_components;
-			const uint32_t c = C4RGB(*start, *(start + 1), *(start + 2));
-			SetPixDw(i, cinfo.output_scanline - 1, c);
+			pRow[i] = C4RGB(src[0], src[1], src[2]);
 		}
 	}
-	// unlock
-	Unlock();
-	// clean up
 	jpeg_finish_decompress(&cinfo);
 	jpeg_destroy_decompress(&cinfo);
-	// free data
-	delete [] pData;
-	// return if successful
+	rOut.Wdt = static_cast<int>(w);
+	rOut.Hgt = static_cast<int>(h);
+	rOut.Pixels.reset(raw_pixels);
 	return true;
+}
+
+bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
+{
+	// create mem block
+	size_t size = hGroup.AccessedEntrySize();
+	if (!size) return false;
+	std::unique_ptr<BYTE[]> pData(new BYTE[size]);
+	// load file into mem
+	hGroup.Read(pData.get(), size);
+	C4DecodedImage decoded;
+	bool ok = DecodeJPEGFromMemory(pData.get(), size, decoded, true);
+	pData.reset();
+	if (!ok) return false;
+	return CreateFromPixels(decoded.Wdt, decoded.Hgt, iFlags, decoded.Pixels.get());
+}
+
+uint32_t C4DecodedImage::ComputeAverageColor() const
+{
+	if (!Pixels || Wdt <= 0 || Hgt <= 0) return 0;
+	uint64_t avg_c[4] = { 0, 0, 0, 0 };
+	const size_t count = static_cast<size_t>(Wdt) * Hgt;
+	const uint32_t *p = Pixels.get();
+	for (size_t i = 0; i < count; ++i)
+	{
+		const uint32_t c = p[i];
+		avg_c[0] += c & 0xff;
+		avg_c[1] += (c >> 8) & 0xff;
+		avg_c[2] += (c >> 16) & 0xff;
+		avg_c[3] += (c >> 24) & 0xff;
+	}
+	const double dcount = static_cast<double>(count);
+	const uint32_t c0 = static_cast<uint32_t>(avg_c[0] / dcount + 0.5);
+	const uint32_t c1 = static_cast<uint32_t>(avg_c[1] / dcount + 0.5);
+	const uint32_t c2 = static_cast<uint32_t>(avg_c[2] / dcount + 0.5);
+	const uint32_t c3 = static_cast<uint32_t>(avg_c[3] / dcount + 0.5);
+	return c0 | (c1 << 8) | (c2 << 16) | (c3 << 24);
+}
+
+bool C4Surface::DecodeImageFromMemory(const BYTE *pData, size_t iSize, const char *szExt, C4DecodedImage &rOut)
+{
+	if (!szExt) return false;
+	if (SEqualNoCase(szExt, "png"))
+		return DecodePNGFromMemory(pData, iSize, rOut);
+	if (SEqualNoCase(szExt, "jpeg") || SEqualNoCase(szExt, "jpg"))
+		return DecodeJPEGFromMemory(pData, iSize, rOut, false);
+	return false;
+}
+
+bool C4Surface::DecodeImageFromFile(const char *szPath, const char *szExt, C4DecodedImage &rOut)
+{
+	if (!szPath || !*szPath) return false;
+	StdBuf buf;
+	if (!buf.LoadFromFile(szPath)) return false;
+	return DecodeImageFromMemory(static_cast<const BYTE *>(buf.getData()), buf.getSize(), szExt, rOut);
+}
+
+namespace
+{
+	C4ImagePreloader *g_active_preloader = nullptr;
+
+	std::string NormalizeImageKey(const std::string &path)
+	{
+		std::string key;
+		key.reserve(path.size());
+		for (unsigned char ch : path)
+		{
+			if (ch == '/' || ch == '\\') ch = static_cast<unsigned char>(DirectorySeparator);
+			key.push_back(static_cast<char>(std::tolower(ch)));
+		}
+		return key;
+	}
+
+	bool IsPreloadableImageExt(const char *ext)
+	{
+		return ext && (SEqualNoCase(ext, "png") || SEqualNoCase(ext, "jpg") || SEqualNoCase(ext, "jpeg"));
+	}
+
+	// Filter out scenario/preview/shape images that are never loaded through C4Surface def/material loaders
+	bool ShouldSkipPreloadFilename(const char *fn)
+	{
+		if (!fn || !*fn) return true;
+		if (WildcardMatch("*" C4CFN_MaterialShapeFiles, fn)) return true;
+		if (WildcardMatch("Title.*", fn) || WildcardMatch("Loader*.*", fn) ||
+		    WildcardMatch("Landscape*.*", fn) || WildcardMatch("Map.*", fn) ||
+		    WildcardMatch("MapFg.*", fn) || WildcardMatch("MapBg.*", fn) ||
+		    WildcardMatch("Preview.*", fn))
+			return true;
+		return false;
+	}
+
+	// Silent, thread-safe directory listing that never calls C4Log / MessageBoard from background threads.
+	void ListDirectorySilent(const std::string &dir, std::vector<std::string> &out_files, std::vector<std::string> &out_subdirs)
+	{
+#ifdef _WIN32
+		std::string pattern = dir;
+		AppendBackslash(pattern);
+		pattern += "*";
+		WIN32_FIND_DATAW ffd;
+		HANDLE hFind = FindFirstFileW(GetWideChar(pattern.c_str()), &ffd);
+		if (hFind == INVALID_HANDLE_VALUE) return;
+		do
+		{
+			std::string name = WStrToString(ffd.cFileName);
+			if (name == "." || name == ".." || C4Group_TestIgnore(name.c_str())) continue;
+			std::string full = dir;
+			AppendBackslash(full);
+			full += name;
+			if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+				out_subdirs.push_back(std::move(full));
+			else
+				out_files.push_back(std::move(full));
+		} while (FindNextFileW(hFind, &ffd));
+		FindClose(hFind);
+#else
+		DIR *d = opendir(dir.c_str());
+		if (!d) return;
+		while (struct dirent *ent = readdir(d))
+		{
+			const char *name = ent->d_name;
+			if (!name || name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) continue;
+			if (C4Group_TestIgnore(name)) continue;
+			std::string full = dir;
+			AppendBackslash(full);
+			full += name;
+			struct stat st;
+			if (stat(full.c_str(), &st) == 0)
+			{
+				if (S_ISDIR(st.st_mode))
+					out_subdirs.push_back(std::move(full));
+				else if (S_ISREG(st.st_mode))
+					out_files.push_back(std::move(full));
+			}
+		}
+		closedir(d);
+#endif
+		std::sort(out_subdirs.begin(), out_subdirs.end());
+		std::sort(out_files.begin(), out_files.end());
+	}
+}
+
+struct C4ImagePreloader::Impl
+{
+	static constexpr size_t kMaxDecodedBytes = 64u * 1024u * 1024u;
+
+	struct Slot
+	{
+		std::string key;
+		std::string file_path;
+		StdBuf raw_bytes;
+		std::string ext;
+		std::atomic<bool> claimed{false};
+		std::mutex done_mtx;
+		std::condition_variable done_cv;
+		bool done{false};
+		bool ok{false};
+		size_t accounted_bytes{0}; // guarded solely by Impl::queue_mtx
+		C4DecodedImage decoded;
+
+		void Execute(Impl *owner, bool account_budget)
+		{
+			C4DecodedImage result;
+			bool success = false;
+			if (!raw_bytes.isNull())
+			{
+				success = C4Surface::DecodeImageFromMemory(static_cast<const BYTE *>(raw_bytes.getData()), raw_bytes.getSize(), ext.c_str(), result);
+				raw_bytes.Clear();
+			}
+			else if (!file_path.empty())
+			{
+				success = C4Surface::DecodeImageFromFile(file_path.c_str(), ext.c_str(), result);
+			}
+			if (account_budget && success && owner)
+			{
+				const size_t bytes = static_cast<size_t>(result.Wdt) * static_cast<size_t>(result.Hgt) * sizeof(uint32_t);
+				std::lock_guard<std::mutex> qlk(owner->queue_mtx);
+				// Only charge the budget if this slot hasn't already been marked consumed while decoding
+				if (!owner->consumed_keys.count(key))
+				{
+					accounted_bytes = bytes;
+					owner->decoded_bytes += bytes;
+				}
+			}
+			{
+				std::lock_guard<std::mutex> lk(done_mtx);
+				if (success) decoded = std::move(result);
+				ok = success;
+				done = true;
+			}
+			done_cv.notify_all();
+		}
+	};
+
+	std::mutex queue_mtx;
+	std::condition_variable queue_cv;
+	std::deque<std::shared_ptr<Slot>> queue;
+	std::unordered_map<std::string, std::shared_ptr<Slot>> slots;
+	std::unordered_set<std::string> consumed_keys;
+	size_t decoded_bytes{0};
+	std::vector<std::thread> workers;
+	std::mutex scan_mtx;
+	std::condition_variable scan_cv;
+	std::deque<std::string> scan_roots;
+	std::thread scanner;
+	bool stopping{false};
+
+	Impl()
+	{
+		unsigned hw = std::thread::hardware_concurrency();
+		unsigned num_workers = hw > 2 ? std::min<unsigned>(8, hw - 1) : 2;
+		workers.reserve(num_workers);
+		for (unsigned i = 0; i < num_workers; ++i)
+		{
+			try
+			{
+				workers.emplace_back([this]() { WorkerLoop(); });
+			}
+			catch (const std::system_error &)
+			{
+				break;
+			}
+		}
+	}
+
+	~Impl()
+	{
+		{
+			std::lock_guard<std::mutex> lk(scan_mtx);
+			std::lock_guard<std::mutex> qlk(queue_mtx);
+			stopping = true;
+			scan_roots.clear();
+			queue.clear();
+		}
+		scan_cv.notify_all();
+		queue_cv.notify_all();
+		if (scanner.joinable()) scanner.join();
+		for (auto &t : workers)
+		{
+			if (t.joinable()) t.join();
+		}
+	}
+
+	void ScanDirectoryTree(const std::string &root_dir)
+	{
+		if (root_dir.empty()) return;
+		std::vector<std::string> dirs;
+		dirs.push_back(root_dir);
+		while (!dirs.empty())
+		{
+			{
+				std::lock_guard<std::mutex> lk(queue_mtx);
+				if (stopping) return;
+			}
+			std::string cur = std::move(dirs.back());
+			dirs.pop_back();
+			std::vector<std::string> files, subdirs;
+			ListDirectorySilent(cur, files, subdirs);
+			for (const auto &full : files)
+			{
+				const char *fn = GetFilename(full.c_str());
+				if (ShouldSkipPreloadFilename(fn)) continue;
+				const char *ext = GetExtension(fn);
+				if (IsPreloadableImageExt(ext))
+				{
+					auto slot = std::make_shared<Slot>();
+					slot->file_path = full;
+					slot->ext = ext;
+					EnqueueSlot(NormalizeImageKey(full), std::move(slot));
+				}
+			}
+			// Push subdirs in reverse so LIFO traversal visits directories in C4Group order
+			for (auto rit = subdirs.rbegin(); rit != subdirs.rend(); ++rit)
+			{
+				dirs.push_back(std::move(*rit));
+			}
+		}
+	}
+
+	void ScannerLoop()
+	{
+		for (;;)
+		{
+			std::string root;
+			{
+				std::unique_lock<std::mutex> lk(scan_mtx);
+				scan_cv.wait(lk, [this]() { return stopping || !scan_roots.empty(); });
+				if (stopping) return;
+				root = std::move(scan_roots.front());
+				scan_roots.pop_front();
+			}
+			ScanDirectoryTree(root);
+		}
+	}
+
+	void EnqueueRootAsync(const char *szRootDir)
+	{
+		if (!szRootDir || !*szRootDir) return;
+		{
+			std::lock_guard<std::mutex> lk(scan_mtx);
+			if (stopping) return;
+			if (!scanner.joinable())
+			{
+				try
+				{
+					scanner = std::thread([this]() { ScannerLoop(); });
+				}
+				catch (const std::system_error &)
+				{
+					return;
+				}
+			}
+			scan_roots.emplace_back(szRootDir);
+		}
+		scan_cv.notify_one();
+	}
+
+	void WorkerLoop()
+	{
+		for (;;)
+		{
+			std::shared_ptr<Slot> slot;
+			{
+				std::unique_lock<std::mutex> lk(queue_mtx);
+				queue_cv.wait(lk, [this]() {
+					return stopping || (!queue.empty() && decoded_bytes < kMaxDecodedBytes);
+				});
+				if (stopping) return;
+				slot = std::move(queue.front());
+				queue.pop_front();
+			}
+			if (slot && !slot->claimed.exchange(true, std::memory_order_acq_rel))
+			{
+				slot->Execute(this, true);
+			}
+		}
+	}
+
+	void EnqueueSlot(const std::string &key, std::shared_ptr<Slot> slot)
+	{
+		{
+			std::lock_guard<std::mutex> lk(queue_mtx);
+			if (stopping || consumed_keys.count(key) || slots.find(key) != slots.end()) return;
+			slot->key = key;
+			slots.emplace(key, slot);
+			queue.push_back(std::move(slot));
+		}
+		queue_cv.notify_one();
+	}
+
+	void MarkConsumed(const std::string &key)
+	{
+		bool freed = false;
+		{
+			std::lock_guard<std::mutex> lk(queue_mtx);
+			consumed_keys.insert(key);
+			auto it = slots.find(key);
+			if (it != slots.end())
+			{
+				auto slot = std::move(it->second);
+				slots.erase(it);
+				// Prevent any worker from decoding this slot if not yet claimed
+				slot->claimed.exchange(true, std::memory_order_acq_rel);
+				if (slot->accounted_bytes)
+				{
+					if (decoded_bytes >= slot->accounted_bytes) decoded_bytes -= slot->accounted_bytes;
+					else decoded_bytes = 0;
+					slot->accounted_bytes = 0;
+					freed = true;
+				}
+			}
+		}
+		if (freed) queue_cv.notify_all();
+	}
+
+	bool Take(const std::string &key, C4DecodedImage &rOut)
+	{
+		std::shared_ptr<Slot> slot;
+		{
+			std::lock_guard<std::mutex> lk(queue_mtx);
+			consumed_keys.insert(key);
+			auto it = slots.find(key);
+			if (it == slots.end()) return false;
+			slot = std::move(it->second);
+			slots.erase(it);
+		}
+		// If no worker has claimed this slot yet, decode inline immediately (zero head-of-line wait)
+		if (!slot->claimed.exchange(true, std::memory_order_acq_rel))
+		{
+			slot->Execute(this, false);
+		}
+		else
+		{
+			{
+				std::unique_lock<std::mutex> lk(slot->done_mtx);
+				slot->done_cv.wait(lk, [&slot]() { return slot->done; });
+			}
+			bool freed = false;
+			{
+				std::lock_guard<std::mutex> qlk(queue_mtx);
+				if (slot->accounted_bytes)
+				{
+					if (decoded_bytes >= slot->accounted_bytes) decoded_bytes -= slot->accounted_bytes;
+					else decoded_bytes = 0;
+					slot->accounted_bytes = 0;
+					freed = true;
+				}
+			}
+			if (freed) queue_cv.notify_all();
+		}
+		if (!slot->ok) return false;
+		rOut = std::move(slot->decoded);
+		return true;
+	}
+};
+
+C4ImagePreloader::C4ImagePreloader() : p(std::make_unique<Impl>())
+{
+	pPrevActive = g_active_preloader;
+	g_active_preloader = this;
+}
+
+C4ImagePreloader::~C4ImagePreloader()
+{
+	assert(g_active_preloader == this);
+	if (g_active_preloader == this)
+		g_active_preloader = pPrevActive;
+}
+
+bool C4ImagePreloader::CanPreload()
+{
+#ifdef USE_CONSOLE
+	return false;
+#else
+	return pDraw && pDraw->DeviceReady();
+#endif
+}
+
+C4ImagePreloader *C4ImagePreloader::GetActive()
+{
+	return g_active_preloader;
+}
+
+bool C4ImagePreloader::TryTakeActive(const std::string &key, C4DecodedImage &rOut)
+{
+	return g_active_preloader ? g_active_preloader->Take(key, rOut) : false;
+}
+
+void C4ImagePreloader::MarkConsumed(const std::string &key)
+{
+	p->MarkConsumed(NormalizeImageKey(key));
+}
+
+std::string C4ImagePreloader::MakeKey(const std::string &group_full_name, const char *entry_name)
+{
+	std::string full = group_full_name;
+	AppendBackslash(full);
+	if (entry_name) full += entry_name;
+	return NormalizeImageKey(full);
+}
+
+void C4ImagePreloader::EnqueueMemory(const std::string &key, StdBuf raw_bytes, std::string ext)
+{
+	auto slot = std::make_shared<Impl::Slot>();
+	slot->raw_bytes = std::move(raw_bytes);
+	slot->ext = std::move(ext);
+	p->EnqueueSlot(NormalizeImageKey(key), std::move(slot));
+}
+
+void C4ImagePreloader::EnqueueDirectoryTree(const char *szRootDir)
+{
+	if (!szRootDir) return;
+	p->ScanDirectoryTree(szRootDir);
+}
+
+void C4ImagePreloader::EnqueueDirectoryTreeAsync(const char *szRootDir)
+{
+	p->EnqueueRootAsync(szRootDir);
+}
+
+void C4ImagePreloader::EnqueueGroupImages(C4Group &hGroup)
+{
+	if (!hGroup.IsPacked()) return;
+	std::vector<std::string> names;
+	std::string name;
+	hGroup.ResetSearch();
+	while (hGroup.FindNextEntry("*", &name))
+	{
+		if (IsPreloadableImageExt(GetExtension(name.c_str())))
+			names.push_back(name);
+	}
+	if (names.size() < 2) return;
+	const std::string group_full = hGroup.GetFullName();
+	for (const auto &entry : names)
+	{
+		StdBuf buf;
+		if (hGroup.LoadEntry(entry.c_str(), &buf))
+		{
+			EnqueueMemory(MakeKey(group_full, entry.c_str()), std::move(buf), GetExtension(entry.c_str()));
+		}
+	}
+}
+
+bool C4ImagePreloader::Take(const std::string &key, C4DecodedImage &rOut)
+{
+	return p->Take(NormalizeImageKey(key), rOut);
 }

@@ -110,6 +110,9 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 {
 	Output=cgo;
 	Startup=fStartup;
+	tLastStartupFlip = C4TimeMilliseconds::NegativeInfinity;
+	bHadLoaderScreen = false;
+	bStartupDirty = false;
 	iLineHgt=::GraphicsResource.FontRegular.GetLineHeight();
 	LogBuffer.SetLBWidth(Output.Wdt);
 
@@ -220,10 +223,37 @@ void C4MessageBoard::LogNotify()
 	// Draw
 	if (pDraw)
 	{
+		if (Startup)
+		{
+			// Throttle startup progress redraws and VSync PageFlips (~30 FPS) so loading feels
+			// smooth without blocking on VSync swaps on every log line / 1% progress tick.
+			constexpr uint32_t kStartupFlipIntervalMs = 33;
+			const bool has_loader = ::GraphicsSystem.pLoaderScreen != nullptr;
+			const auto tNow = C4TimeMilliseconds::Now();
+			const bool loader_just_appeared = has_loader && !bHadLoaderScreen;
+			if (!loader_just_appeared && !tLastStartupFlip.IsInfinite() && tNow < tLastStartupFlip + kStartupFlipIntervalMs)
+			{
+				bStartupDirty = true;
+				return;
+			}
+			tLastStartupFlip = tNow;
+			bHadLoaderScreen = has_loader;
+			bStartupDirty = false;
+		}
 		Draw(Output);
 		// startup: Draw message board only and do page flip
 		if (Startup) FullScreen.pSurface->PageFlip();
 	}
+}
+
+void C4MessageBoard::FlushStartup()
+{
+	if (!Startup || !bStartupDirty || ::pGUI->IsActive() || !pDraw) return;
+	tLastStartupFlip = C4TimeMilliseconds::Now();
+	bHadLoaderScreen = ::GraphicsSystem.pLoaderScreen != nullptr;
+	bStartupDirty = false;
+	Draw(Output);
+	FullScreen.pSurface->PageFlip();
 }
 
 C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)

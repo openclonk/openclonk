@@ -47,6 +47,9 @@ private:
 	std::unique_ptr<C4KeyBinding> ScrollUpBinding, ScrollDownBinding;
 
 	C4LogBuffer LogBuffer; // backbuffer for log
+	C4TimeMilliseconds tLastStartupFlip{C4TimeMilliseconds::NegativeInfinity};
+	bool bHadLoaderScreen{false};
+	bool bStartupDirty{false};
 public:
 	void Init(C4Facet &cgo, bool fStartup);
 	void Tick();
@@ -55,6 +58,7 @@ public:
 	void AddLog(const char *szMessage);
 	void ClearLog();
 	void LogNotify();
+	void FlushStartup();
 	void EnsureLastMessage();
 	bool ControlScrollUp();
 	bool ControlScrollDown();

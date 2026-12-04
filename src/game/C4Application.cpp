@@ -130,6 +130,12 @@ bool C4Application::DoInit(int argc, char * argv[])
 	// Parse command line
 	ParseCommandLine(argc, argv);
 
+	// Pre-initialize OpenAL device/context asynchronously so it overlaps with SDL/GL/shader init
+#ifndef USE_CONSOLE
+	if (!fQuitMsgReceived)
+		MusicSystem.StartAsyncInitMOD();
+#endif
+
 	// Open additional logs that depend on command line
 	OpenExtraLogs();
 

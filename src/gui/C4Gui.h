@@ -2078,6 +2078,8 @@ namespace C4GUI
 		bool fOK;      // if set, the user pressed OK
 		int32_t iFade;     // dlg fade (percent)
 		Fade eFade;    // fading mode
+		C4TimeMilliseconds tFadeStart;
+		int32_t iFadeStart{100};
 		bool fDelOnClose; // auto-delete when closing
 		std::string TitleString;
 		bool fViewportDlg; // set in ctor: if true, dlg is not independant, but drawn ad controlled within viewports
@@ -2146,6 +2148,8 @@ namespace C4GUI
 		bool IsAborted() { return !fShow && !fOK; } // returns whether dialog has been aborted
 		bool IsActive(bool fForKeyboard); // return whether dlg has mouse control focus
 		bool IsFading() { return eFade != eFadeNone; }
+		bool IsFadingOut() { return eFade == eFadeOut; }
+		bool IsInputBlockedByFade() { return eFade == eFadeOut || (eFade == eFadeIn && !IsFullscreenDialog()); }
 
 		virtual bool IsFullscreenDialog() { return false; }
 		virtual bool HasBackground() { return false; } // true if dlg draws screen background (fullscreen dialogs only)

@@ -234,6 +234,7 @@ private:
 	int32_t iLoading, iProgress, iMaxProgress;
 	std::string current_load_info; // extra string for currently loaded item
 	bool fAbortThis, fAbortPrevious; // activity state
+	C4TimeMilliseconds tLastProcessCallback;
 	const C4ScenarioParameters &Achievements;
 
 public:
@@ -262,7 +263,7 @@ public:
 
 	int32_t GetProgress() const { return iProgress; }
 	int32_t GetMaxProgress() const { return iMaxProgress; }
-	int32_t GetProgressPercent() const { return iProgress * 100 / std::max<int32_t>(iMaxProgress, 1); }
+	int32_t GetProgressPercent() const { return std::min<int32_t>(100, iProgress * 100 / std::max<int32_t>(iMaxProgress, 1)); }
 	const char *GetProgressInfo() const { return current_load_info.c_str(); }
 
 	const C4ScenarioParameters &GetAchievements() const { return Achievements; }

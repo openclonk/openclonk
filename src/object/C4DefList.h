@@ -43,11 +43,11 @@ public:
 	             DWORD dwLoadWhat, const char *szLanguage,
 	             C4SoundSystem *pSoundSystem = nullptr,
 	             bool fOverload = false,
-	             bool fSearchMessage = false, int32_t iMinProgress=0, int32_t iMaxProgress=0, bool fLoadSysGroups = true);
+	             bool fSearchMessage = false, float fMinProgress=0.0f, float fMaxProgress=0.0f, bool fLoadSysGroups = true);
 	int32_t Load(const char *szFilename,
 	             DWORD dwLoadWhat, const char *szLanguage,
 	             C4SoundSystem *pSoundSystem = nullptr,
-	             bool fOverload = false, int32_t iMinProgress=0, int32_t iMaxProgress=0);
+	             bool fOverload = false, float fMinProgress=0.0f, float fMaxProgress=0.0f);
 	C4Def *ID2Def(C4ID id);
 	C4Def *GetDef(int32_t Index);
 	std::vector<C4Def*> GetAllDefs(C4String *filter_property=nullptr) const;

@@ -414,31 +414,41 @@ namespace C4GUI
 			cgo.X = 0; cgo.Y = 0; cgo.Wdt = rcBounds.Wdt; cgo.Hgt = rcBounds.Hgt;
 		}
 		Screen *pScreen;
-		// evaluate fading
+		// evaluate fading (time-based over ~120ms so fade speed is independent of display refresh rate)
+		constexpr int32_t kFadeDurationMs = 120;
 		switch (eFade)
 		{
 		case eFadeNone: break; // no fading
 		case eFadeIn:
-			// fade in
-			if ((iFade+=10) >= 100)
 			{
-				if ((pScreen = GetScreen()))
+				int32_t elapsed = std::max<int32_t>(0, C4TimeMilliseconds::Now() - tFadeStart);
+				int32_t target = iFadeStart + (elapsed * 100) / kFadeDurationMs;
+				if ((iFade = target) >= 100)
 				{
-					if (pScreen->GetTopDialog() == this)
-						pScreen->ActivateDialog(this);
+					iFade = 100;
+					if ((pScreen = GetScreen()))
+					{
+						if (pScreen->GetTopDialog() == this)
+							pScreen->ActivateDialog(this);
+					}
+					eFade = eFadeNone;
 				}
-				eFade = eFadeNone;
 			}
 			break;
 		case eFadeOut:
-			// fade out
-			if ((iFade-=10) <= 0)
 			{
-				fVisible = fShow = false;
-				if ((pScreen = GetScreen()))
-					pScreen->RecheckActiveDialog();
-				eFade = eFadeNone;
+				int32_t elapsed = std::max<int32_t>(0, C4TimeMilliseconds::Now() - tFadeStart);
+				int32_t target = iFadeStart - (elapsed * 100) / kFadeDurationMs;
+				if ((iFade = target) <= 0)
+				{
+					iFade = 0;
+					fVisible = fShow = false;
+					if ((pScreen = GetScreen()))
+						pScreen->RecheckActiveDialog();
+					eFade = eFadeNone;
+				}
 			}
+			break;
 		}
 		// set fade
 		if (iFade < 100)
@@ -677,8 +687,8 @@ namespace C4GUI
 
 	bool Dialog::IsActive(bool fForKeyboard)
 	{
-		// must be fully visible
-		if (!IsShown() || IsFading()) return false;
+		// must be visible and not blocked by fade
+		if (!IsShown() || IsInputBlockedByFade()) return false;
 		// screen-less dialogs are always inactive (not yet added)
 		Screen *pScreen = GetScreen();
 		if (!pScreen) return false;
@@ -697,6 +707,8 @@ namespace C4GUI
 		// fade in there
 		pOnScreen->ShowDialog(this, true);
 		iFade = 0;
+		iFadeStart = 0;
+		tFadeStart = C4TimeMilliseconds::Now();
 		eFade = eFadeIn;
 		fVisible = true;
 		OnShown();
@@ -714,6 +726,8 @@ namespace C4GUI
 		Screen *pOnScreen = GetScreen();
 		if (!pOnScreen) return;
 		pOnScreen->CloseDialog(this, true);
+		iFadeStart = iFade;
+		tFadeStart = C4TimeMilliseconds::Now();
 		eFade = eFadeOut;
 		// do callback - last call, because it might do perilous things
 		OnClosed(fCloseWithOK);

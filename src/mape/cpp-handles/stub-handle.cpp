@@ -46,9 +46,26 @@ void C4Facet::Set(C4Surface*, float, float, float, float) {}
 C4Surface::C4Surface() {}
 C4Surface::~C4Surface() {}
 bool C4Surface::Read(CStdStream &, const char *, int) { return false; }
+bool C4Surface::CreateFromPixels(int, int, int, const uint32_t *) { return false; }
 bool C4Surface::Lock() { return false; }
 bool C4Surface::Unlock() { return false; }
 DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation) { return 0; }
+
+uint32_t C4DecodedImage::ComputeAverageColor() const { return 0; }
+
+struct C4ImagePreloader::Impl {};
+C4ImagePreloader::C4ImagePreloader() = default;
+C4ImagePreloader::~C4ImagePreloader() = default;
+void C4ImagePreloader::EnqueueDirectoryTree(const char *) {}
+void C4ImagePreloader::EnqueueDirectoryTreeAsync(const char *) {}
+void C4ImagePreloader::EnqueueGroupImages(C4Group &) {}
+void C4ImagePreloader::EnqueueMemory(const std::string &, StdBuf, std::string) {}
+bool C4ImagePreloader::Take(const std::string &, C4DecodedImage &) { return false; }
+void C4ImagePreloader::MarkConsumed(const std::string &) {}
+bool C4ImagePreloader::CanPreload() { return false; }
+C4ImagePreloader *C4ImagePreloader::GetActive() { return nullptr; }
+bool C4ImagePreloader::TryTakeActive(const std::string &, C4DecodedImage &) { return false; }
+std::string C4ImagePreloader::MakeKey(const std::string &, const char *) { return {}; }
 
 C4TexRef::~C4TexRef() {}
 

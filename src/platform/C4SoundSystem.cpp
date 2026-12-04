@@ -27,6 +27,18 @@
 #include "platform/C4SoundIncludes.h"
 #include "platform/C4SoundInstance.h"
 #include "platform/C4SoundLoaders.h"
+#include <algorithm>
+#include <cctype>
+
+static std::string NormalizeSoundKey(const char *szName)
+{
+	std::string key;
+	if (!szName) return key;
+	key.reserve(std::strlen(szName));
+	for (const unsigned char *p = reinterpret_cast<const unsigned char *>(szName); *p; ++p)
+		key.push_back(static_cast<char>(std::tolower(*p)));
+	return key;
+}
 
 C4SoundSystem::C4SoundSystem() = default;
 
@@ -63,6 +75,7 @@ void C4SoundSystem::Clear()
 void C4SoundSystem::ClearEffects()
 {
 	// Clear sound bank
+	EffectsByName.clear();
 	C4SoundEffect *csfx,*next;
 	for (csfx=FirstSound; csfx; csfx=next)
 	{
@@ -99,9 +112,9 @@ C4SoundEffect* C4SoundSystem::GetEffect(const char *szSndName)
 	if (bRandomSound)
 	{
 		iNumber = 0;
-		// Count matching sounds
+		// Count matching sounds (skip effects whose lazy decode failed)
 		for (C4SoundEffect *pSfx=FirstSound; pSfx; pSfx=pSfx->Next)
-			if (WildcardMatch(szName.c_str(),pSfx->Name.c_str()))
+			if (!pSfx->IsLazyFailed() && WildcardMatch(szName.c_str(),pSfx->Name.c_str()))
 				++iNumber;
 		// Nothing found? Abort
 		if(iNumber == 0)
@@ -111,7 +124,7 @@ C4SoundEffect* C4SoundSystem::GetEffect(const char *szSndName)
 	// Find requested sound effect in bank
 	C4SoundEffect *pSfx;
 	for (pSfx=FirstSound; pSfx; pSfx=pSfx->Next)
-		if (WildcardMatch(szName.c_str(),pSfx->Name.c_str()))
+		if (!pSfx->IsLazyFailed() && WildcardMatch(szName.c_str(),pSfx->Name.c_str()))
 			if(!--iNumber)
 				break;
 	return pSfx; // Is still nullptr if nothing is found
@@ -160,51 +173,70 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 		return LoadEffects(g, namespace_prefix, false);
 	}
 	int32_t iNum=0;
-	std::string szFilename;
-	// Process segmented list of file types
-	for (int32_t i = 0; std::optional<std::string_view> section = GetSection(C4CFN_SoundFiles, i, '|'); i++)
+	// Collect matching sound files and subgroups in a single archive-order pass so packed
+	// C4Groups stream forward once without gzip rewinds across multiple wildcard passes.
+	struct PendingEntry
 	{
-		std::string szFileType(*section);
-		// Search all sound files in group
-		hGroup.ResetSearch();
-		while (hGroup.FindNextEntry(szFileType.c_str(), &szFilename))
+		std::string filename;
+		bool is_subgroup;
+	};
+	std::vector<PendingEntry> entries;
+	std::string szFilename;
+	hGroup.ResetSearch();
+	while (hGroup.FindNextEntry("*", &szFilename))
+	{
+		if (WildcardListMatch(C4CFN_SoundFiles, szFilename.c_str()))
+			entries.push_back({szFilename, false});
+		else if (!group_is_root && WildcardMatch(C4CFN_SoundSubgroups, szFilename.c_str()))
+			entries.push_back({szFilename, true});
+	}
+	if (!hGroup.IsPacked())
+	{
+		// Preserve historical extension-pass precedence (e.g. .wav before .ogg so .ogg wins on same base name)
+		auto extRank = [](const PendingEntry &e) -> int {
+			if (e.is_subgroup) return 2;
+			return SEqualNoCase(GetExtension(e.filename.c_str()), "ogg") ? 1 : 0;
+		};
+		std::stable_sort(entries.begin(), entries.end(), [&](const PendingEntry &a, const PendingEntry &b) {
+			return extRank(a) < extRank(b);
+		});
+	}
+	for (const auto &entry : entries)
+	{
+		if (!entry.is_subgroup)
 		{
-			// Create and load effect
+			// Create and lazily register effect (decoding deferred to first play)
 			auto nsfx = std::make_unique<C4SoundEffect>();
-			if (nsfx->Load(szFilename.c_str(), hGroup, namespace_prefix))
+			if (nsfx->LoadLazy(entry.filename.c_str(), hGroup, namespace_prefix))
 			{
 				// Overload same name effects
 				RemoveEffect(nsfx->Name.c_str());
 				// Add effect
-				nsfx->Next=FirstSound;
-				FirstSound=nsfx.release();
+				C4SoundEffect *raw = nsfx.release();
+				raw->Next = FirstSound;
+				FirstSound = raw;
+				EffectsByName[NormalizeSoundKey(raw->Name.c_str())] = raw;
 				iNum++;
 			}
 			else
 			{
 				if (Config.Sound.RXSound)
-					LogF("Warning: could not load sound %s", szFilename.c_str());
+					LogF("Warning: could not load sound %s", entry.filename.c_str());
 			}
 		}
-	}
-	// Load subgroups from Sound.ocg and other subgroups
-	if (!group_is_root)
-	{
-		hGroup.ResetSearch();
-		while (hGroup.FindNextEntry(C4CFN_SoundSubgroups, &szFilename))
+		else
 		{
 			// Load from subgroup as a sub-namespace
-			// get namespace name
 			std::string sub_namespace;
 			if (namespace_prefix)
 			{
 				sub_namespace = namespace_prefix;
 				sub_namespace += "::";
 			}
-			sub_namespace.append(szFilename, 0, szFilename.size() - strlen(C4CFN_SoundSubgroups) + 1);
+			sub_namespace.append(entry.filename, 0, entry.filename.size() - strlen(C4CFN_SoundSubgroups) + 1);
 			// load from child group
 			C4Group subgroup;
-			if (subgroup.OpenAsChild(&hGroup, szFilename.c_str(), false, false))
+			if (subgroup.OpenAsChild(&hGroup, entry.filename.c_str(), false, false))
 			{
 				iNum += LoadEffects(subgroup, sub_namespace.c_str(), false);
 			}
@@ -215,6 +247,26 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 
 int32_t C4SoundSystem::RemoveEffect(const char *szFilename)
 {
+	if (!szFilename) return 0;
+	if (!IsWildcardString(szFilename))
+	{
+		auto it = EffectsByName.find(NormalizeSoundKey(szFilename));
+		if (it == EffectsByName.end()) return 0;
+		C4SoundEffect *target = it->second;
+		EffectsByName.erase(it);
+		C4SoundEffect *pPrev = nullptr;
+		for (C4SoundEffect *pSfx = FirstSound; pSfx; pPrev = pSfx, pSfx = pSfx->Next)
+		{
+			if (pSfx == target)
+			{
+				if (pPrev) pPrev->Next = pSfx->Next;
+				else FirstSound = pSfx->Next;
+				delete pSfx;
+				return 1;
+			}
+		}
+		return 0;
+	}
 	int32_t iResult=0;
 	C4SoundEffect *pNext,*pPrev=nullptr;
 	for (C4SoundEffect *pSfx=FirstSound; pSfx; pSfx=pNext)
@@ -222,6 +274,7 @@ int32_t C4SoundSystem::RemoveEffect(const char *szFilename)
 		pNext=pSfx->Next;
 		if (WildcardMatch(szFilename,pSfx->Name.c_str()))
 		{
+			EffectsByName.erase(NormalizeSoundKey(pSfx->Name.c_str()));
 			delete pSfx;
 			if (pPrev) pPrev->Next=pNext;
 			else FirstSound=pNext;

@@ -93,6 +93,11 @@ void C4MusicFileOgg::Clear()
 
 bool C4MusicFileOgg::Init(const char *strFile)
 {
+	return Init(strFile, nullptr, nullptr);
+}
+
+bool C4MusicFileOgg::Init(const char *strFile, C4Group *pFromGroup, const char *szEntryName)
+{
 	// Clear previous
 	Clear();
 	// Base init file
@@ -106,12 +111,17 @@ bool C4MusicFileOgg::Init(const char *strFile)
 	// This increases startup time a bit.
 	// Later, this could be replaced with proper random access in c4group. Either replacing the file format or e.g. storing the current zlib state here
 	//  and then updating callbacks.read/seek/close/tell_func to read data from the group directly as needed
-	bool is_loading_from_file = FileExists(strFile);
+	bool is_loading_from_file = !(pFromGroup && pFromGroup->IsPacked()) && FileExists(strFile);
 	void *data_source;
 	if (!is_loading_from_file)
 	{
 		StdBuf file_contents;
-		if (!C4Group_ReadFile(FileName.c_str(), &file_contents))
+		if (pFromGroup && szEntryName)
+		{
+			if (!pFromGroup->LoadEntry(szEntryName, &file_contents))
+				return false;
+		}
+		else if (!C4Group_ReadFile(FileName.c_str(), &file_contents))
 			return false;
 		data.SetOwnedData(std::move(file_contents));
 		// C4Group preloaded ogg reader

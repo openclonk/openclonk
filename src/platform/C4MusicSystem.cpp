@@ -43,20 +43,59 @@ void C4MusicSystem::SelectContext()
 {
 	alcMakeContextCurrent(alcContext);
 }
+
+void C4MusicSystem::StartAsyncInitMOD()
+{
+	if (MODInitialized || asyncMODInit.valid()) return;
+	asyncMODInit = std::async(std::launch::async, []() -> std::pair<ALCdevice*, ALCcontext*>
+	{
+		ALCdevice *dev = alcOpenDevice(nullptr);
+		if (!dev) return {nullptr, nullptr};
+		ALCcontext *ctx = alcCreateContext(dev, nullptr);
+		if (!ctx)
+		{
+			alcCloseDevice(dev);
+			return {nullptr, nullptr};
+		}
+		return {dev, ctx};
+	});
+}
 #endif
 
 bool C4MusicSystem::InitializeMOD()
 {
 #if AUDIO_TK == AUDIO_TK_OPENAL
+	if (asyncMODInit.valid())
+	{
+		auto [dev, ctx] = asyncMODInit.get();
+		alcDevice = dev;
+		alcContext = ctx;
+		if (!alcDevice)
+		{
+			LogF("Sound system: OpenAL open device error");
+			return false;
+		}
+		if (!alcContext)
+		{
+			alcCloseDevice(alcDevice);
+			alcDevice = nullptr;
+			LogF("Sound system: OpenAL create context error");
+			return false;
+		}
+		MODInitialized = true;
+		return true;
+	}
 	alcDevice = alcOpenDevice(nullptr);
 	if (!alcDevice)
 	{
-		LogF("Sound system: OpenAL create context error");
+		LogF("Sound system: OpenAL open device error");
 		return false;
 	}
 	alcContext = alcCreateContext(alcDevice, nullptr);
 	if (!alcContext)
 	{
+		alcCloseDevice(alcDevice);
+		alcDevice = nullptr;
 		LogF("Sound system: OpenAL create context error");
 		return false;
 	}
@@ -69,8 +108,14 @@ bool C4MusicSystem::InitializeMOD()
 void C4MusicSystem::DeinitializeMOD()
 {
 #if AUDIO_TK == AUDIO_TK_OPENAL
-	alcDestroyContext(alcContext);
-	alcCloseDevice(alcDevice);
+	if (asyncMODInit.valid())
+	{
+		auto [dev, ctx] = asyncMODInit.get();
+		if (ctx) alcDestroyContext(ctx);
+		if (dev) alcCloseDevice(dev);
+	}
+	if (alcContext) alcDestroyContext(alcContext);
+	if (alcDevice) alcCloseDevice(alcDevice);
 	alcContext = nullptr;
 	alcDevice = nullptr;
 #endif
@@ -140,7 +185,7 @@ bool C4MusicSystem::InitForScenario(C4Group & hGroup)
 	return true;
 }
 
-void C4MusicSystem::Load(const char *szFile)
+void C4MusicSystem::Load(const char *szFile, C4Group *pFromGroup, const char *szEntryName)
 {
 	// safety
 	if (!szFile || !*szFile) return;
@@ -153,7 +198,7 @@ void C4MusicSystem::Load(const char *szFile)
 	// unrecognized type/mod not initialized?
 	if (!NewSong) return;
 	// init music file
-	NewSong->Init(szFile);
+	NewSong->Init(szFile, pFromGroup, szEntryName);
 	// add song to list (push back)
 	std::unique_ptr<C4MusicFile> *ppEnd = &Songs;
 	while (*ppEnd) ppEnd = &(*ppEnd)->pNext;
@@ -212,13 +257,17 @@ void C4MusicSystem::LoadDir(const char *szPath)
 			return;
 		}
 	}
-	// search file(s)
+	// search file(s): collect entry names first so sequential LoadEntry calls on
+	// packed groups advance forward in archive order without resetting SearchPtr or rewinding
+	std::vector<std::string> entries;
 	std::string szFile;
 	pDirGroup->ResetSearch();
 	while (pDirGroup->FindNextEntry(File.c_str(), &szFile))
+		entries.push_back(szFile);
+	for (const auto &entry : entries)
 	{
-		std::string strFullPath = FormatString("%s%c%s", Path.c_str(), DirectorySeparator, szFile.c_str());
-		Load(strFullPath.c_str());
+		std::string strFullPath = FormatString("%s%c%s", Path.c_str(), DirectorySeparator, entry.c_str());
+		Load(strFullPath.c_str(), pDirGroup.get(), entry.c_str());
 	}
 }
 
@@ -266,7 +315,7 @@ void C4MusicSystem::ClearSongs()
 void C4MusicSystem::Clear()
 {
 	ClearSongs();
-	if (MODInitialized) { DeinitializeMOD(); }
+	DeinitializeMOD();
 }
 
 void C4MusicSystem::ClearGame()

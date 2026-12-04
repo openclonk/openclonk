@@ -1459,7 +1459,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// They might be accessed in map scripts, so they should be ready before map creation
 	UpdatePixMaps();
 
-	Game.SetInitProgress(60);
+	Game.SetInitProgress(74);
 	// create map if necessary
 	if (!Game.C4S.Landscape.ExactLandscape)
 	{
@@ -1556,7 +1556,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		// Sky (might need to know landscape height)
 		if (fLoadSky)
 		{
-			Game.SetInitProgress(70);
+			Game.SetInitProgress(84);
 			if (!p->Sky.Init(fSavegame)) return false;
 		}
 	}
@@ -1574,7 +1574,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	}
 
 	// progress
-	Game.SetInitProgress(75);
+	Game.SetInitProgress(86);
 
 	// copy noscan-var
 	p->NoScan = Game.C4S.Landscape.NoScan != 0;
@@ -1620,7 +1620,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// Init out-of-landscape pixels for bottom
 	p->InitBorderPix();
 
-	Game.SetInitProgress(80);
+	Game.SetInitProgress(90);
 
 	if (Config.General.DebugRec)
 	{
@@ -1656,6 +1656,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 				return false;
 		}
 	}
+	Game.SetInitProgress(93);
 
 	// Save initial landscape
 	if (!SaveInitial())
@@ -1671,7 +1672,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 	// Create initial landscape render data (after applying diff so landscape is complete)
 	if (p->pLandscapeRender) p->pLandscapeRender->Update(C4Rect(0, 0, GetWidth(), GetHeight()), this);
-	Game.SetInitProgress(87);
+	Game.SetInitProgress(95);
 
 	// after map/landscape creation, the seed must be fixed again, so there's no difference between clients creating
 	// and not creating the map
@@ -1679,7 +1680,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 	// Create ambient light map after landscape creation
 	if (p->pFoW) p->pFoW->Ambient.CreateFromLandscape(*this, 10., 50., 0.25);
-	Game.SetInitProgress(84);
+	Game.SetInitProgress(96);
 
 	// Success
 	rfLoaded = true;
@@ -1892,7 +1893,7 @@ bool C4Landscape::Load(C4Group &hGroup, bool fLoadSky, bool fSavegame)
 	// Init sky
 	if (fLoadSky)
 	{
-		Game.SetInitProgress(70);
+		Game.SetInitProgress(84);
 		if (p->Sky.Init(fSavegame)) return false;
 	}
 	// Success

@@ -43,6 +43,9 @@ void C4SoundEffect::Clear()
 	if (pSample) alDeleteBuffers(1, &pSample);
 #endif
 	pSample = 0;
+	LazyFilePath.clear();
+	LazyRawData.Clear();
+	fLazyAttempted = false;
 }
 
 bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *namespace_prefix)
@@ -68,6 +71,91 @@ bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *na
 		Name = szFileName;
 	}
 	return true;
+}
+
+static bool HasValidSoundHeader(const BYTE *data, size_t len)
+{
+	if (!data || len < 4) return false;
+	// Ogg Vorbis ("OggS")
+	if (data[0] == 'O' && data[1] == 'g' && data[2] == 'g' && data[3] == 'S') return true;
+	// RIFF WAVE ("RIFF....WAVE")
+	if (len >= 12 &&
+	    data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F' &&
+	    data[8] == 'W' && data[9] == 'A' && data[10] == 'V' && data[11] == 'E')
+		return true;
+	return false;
+}
+
+bool C4SoundEffect::LoadLazy(const char *szFileName, C4Group &hGroup, const char *namespace_prefix)
+{
+	// Sound check
+	if (!Config.Sound.RXSound) return false;
+	Clear();
+	// Set name
+	if (namespace_prefix)
+	{
+		Name = namespace_prefix;
+		Name += "::";
+		Name += szFileName;
+	}
+	else
+	{
+		Name = szFileName;
+	}
+	if (!hGroup.IsPacked())
+	{
+		// Unpacked directory: verify file header before registering so corrupt/unsupported
+		// overloads do not replace a valid base sound, while deferring full decoding to first play.
+		std::string full_path = hGroup.GetFullName();
+		AppendBackslash(full_path);
+		full_path += szFileName;
+		CStdFile hdr_file;
+		BYTE hdr[12] = {};
+		size_t bytes_read = 0;
+		if (!hdr_file.Open(full_path.c_str()) || !hdr_file.Read(hdr, sizeof(hdr), &bytes_read) || !HasValidSoundHeader(hdr, bytes_read))
+		{
+			Name.clear();
+			return false;
+		}
+		LazyFilePath = std::move(full_path);
+		return true;
+	}
+	// Packed group: read compressed entry bytes now in sequential archive order,
+	// validate header, and defer Vorbis/WAV decoding + OpenAL buffer upload until first play.
+	if (!hGroup.LoadEntry(szFileName, &LazyRawData) ||
+	    !HasValidSoundHeader(static_cast<const BYTE *>(LazyRawData.getData()), LazyRawData.getSize()))
+	{
+		LazyRawData.Clear();
+		Name.clear();
+		return false;
+	}
+	return true;
+}
+
+bool C4SoundEffect::EnsureLoaded()
+{
+	if (pSample) return true;
+	if (fLazyAttempted) return false;
+	if (LazyRawData.isNull() && LazyFilePath.empty()) return false;
+	fLazyAttempted = true;
+	std::string saved_name = std::move(Name);
+	bool ok = false;
+	if (!LazyRawData.isNull())
+	{
+		ok = Load(static_cast<BYTE*>(LazyRawData.getMData()), LazyRawData.getSize());
+		LazyRawData.Clear();
+	}
+	else if (!LazyFilePath.empty())
+	{
+		StdBuf file_buf;
+		if (file_buf.LoadFromFile(LazyFilePath.c_str()))
+			ok = Load(static_cast<BYTE*>(file_buf.getMData()), file_buf.getSize());
+		LazyFilePath.clear();
+	}
+	Name = std::move(saved_name);
+	if (!ok && Config.Sound.RXSound)
+		LogF("Warning: could not load sound %s", Name.c_str());
+	return ok;
 }
 
 bool C4SoundEffect::Load(BYTE *pData, size_t iDataLen, bool fRaw)
@@ -123,6 +211,8 @@ void C4SoundEffect::Execute()
 
 C4SoundInstance *C4SoundEffect::New(bool fLoop, int32_t iVolume, C4Object *pObj, int32_t iCustomFalloffDistance, int32_t iPitch, C4SoundModifier *modifier)
 {
+	// decode lazily on first playback
+	if (!EnsureLoaded()) return nullptr;
 	// check: too many instances?
 	if (!fLoop && Instances >= C4MaxSoundInstances) return nullptr;
 	// create & init sound instance

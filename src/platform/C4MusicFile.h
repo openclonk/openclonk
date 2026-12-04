@@ -39,6 +39,7 @@ public:
 	bool announced{false};
 
 	virtual bool Init(const char *strFile);
+	virtual bool Init(const char *strFile, class C4Group *pFromGroup, const char *szEntryName) { return Init(strFile); }
 	virtual bool Play(bool loop = false, double max_resume_time = 0.0) = 0;
 	virtual void Stop(int fadeout_ms = 0) = 0;
 	virtual void CheckIfPlaying() = 0;
@@ -75,6 +76,7 @@ public:
 	~C4MusicFileOgg() override;
 	void Clear();
 	bool Init(const char *strFile) override;
+	bool Init(const char *strFile, class C4Group *pFromGroup, const char *szEntryName) override;
 	bool Play(bool loop = false, double max_resume_time = 0.0) override;
 	void Stop(int fadeout_ms = 0) override;
 	void CheckIfPlaying() override;

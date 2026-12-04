@@ -33,9 +33,11 @@ public:
 	C4Texture();
 	~C4Texture();
 	std::unique_ptr<C4Surface> Surface32;
+	C4DecodedImage CachedPixels;
 
 	void SetAverageColor(uint32_t Color) { AvgColor = Color; }
 	uint32_t GetAverageColor() const { return AvgColor; }
+	void ClearCachedPixels() { CachedPixels = {}; }
 	void SetMaterialShape(std::unique_ptr<class C4TextureShape> s) { material_shape = std::move(s); }
 	class C4TextureShape *GetMaterialShape() const { return material_shape.get(); }
 protected:
@@ -99,7 +101,8 @@ public:
 	C4Texture * GetTexture(const char *szTexture);
 	bool CheckTexture(const char *szTexture); // return whether texture exists
 	bool AddEntry(BYTE byIndex, const char *szMaterial, const char *szTexture);
-	bool AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurface);
+	bool AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurface, std::optional<uint32_t> precomputed_avg_color = std::nullopt, C4DecodedImage *cached_pixels = nullptr);
+	void ClearCachedPixels();
 	int32_t GetTextureIndex(const char *pTexName);
 	BYTE DefaultBkgMatTex(BYTE fg) const;
 protected:

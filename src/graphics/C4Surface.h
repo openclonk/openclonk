@@ -20,6 +20,11 @@
 
 #include "C4ForbidLibraryCompilation.h"
 #include "lib/C4Rect.h"
+#include "lib/StdBuf.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 
 // blitting modes
 #define C4GFXBLIT_NORMAL          0 // regular blit
@@ -100,6 +105,7 @@ public:
 	bool SetPixDw(int iX, int iY, DWORD dwCol);       // set pix in surface only
 	bool BltPix(int iX, int iY, C4Surface *sfcSource, int iSrcX, int iSrcY, bool fTransparency); // blit pixel from source to this surface (assumes clipped coordinates!)
 	bool Create(int iWdt, int iHgt, int iFlags = 0);
+	bool CreateFromPixels(int iWdt, int iHgt, int iFlags, const uint32_t *pPixels);
 	bool Copy(C4Surface &fromSfc);
 	bool CreateColorByOwner(C4Surface *pBySurface);  // create ColorByOwner-surface
 	bool SetAsClrByOwnerOf(C4Surface *pOfSurface);   // assume that ColorByOwner-surface has been created, and just assign it; fails if the size doesn't match
@@ -126,6 +132,9 @@ public:
 	bool ReadPNG(CStdStream &hGroup, int iFlags);
 	bool ReadJPEG(CStdStream &hGroup, int iFlags);
 	bool ReadBMP(CStdStream &hGroup, int iFlags);
+
+	static bool DecodeImageFromMemory(const BYTE *pData, size_t iSize, const char *szExt, struct C4DecodedImage &rOut);
+	static bool DecodeImageFromFile(const char *szPath, const char *szExt, struct C4DecodedImage &rOut);
 
 	bool AttachPalette();
 	bool GetSurfaceSize(int &irX, int &irY); // get surface size
@@ -160,7 +169,7 @@ public:
 	int iFlags;
 	C4Rect LockSize;
 
-	C4TexRef(int iSizeX, int iSizeY, int iFlags);   // create texture with given size
+	C4TexRef(int iSizeX, int iSizeY, int iFlags, const void *initial_pixels = nullptr);   // create texture with given size
 	~C4TexRef();           // release texture
 	bool Lock();          // lock texture
 						  // Lock a part of the rect, discarding the content
@@ -174,8 +183,44 @@ public:
 		*((DWORD *)(((BYTE *)texLock.pBits.get()) + (iY - LockSize.y) * texLock.Pitch + (iX - LockSize.x) * 4)) = v;
 	}
 private:
-	void CreateTexture();
+	void CreateTexture(const void *initial_pixels = nullptr);
 	friend class C4TexMgr;
+};
+
+struct C4DecodedImage
+{
+	int Wdt{0};
+	int Hgt{0};
+	std::unique_ptr<uint32_t[]> Pixels;
+	uint32_t ComputeAverageColor() const;
+};
+
+// Scoped parallel CPU image pre-decoder (PNG/JPEG) used during Def and Material loading.
+// Workers never call OpenGL or touch C4Group; decoded RGBA pixels are uploaded on the main thread.
+class C4ImagePreloader
+{
+public:
+	C4ImagePreloader();
+	~C4ImagePreloader();
+	C4ImagePreloader(const C4ImagePreloader &) = delete;
+	C4ImagePreloader &operator=(const C4ImagePreloader &) = delete;
+
+	void EnqueueDirectoryTree(const char *szRootDir);
+	void EnqueueDirectoryTreeAsync(const char *szRootDir);
+	void EnqueueGroupImages(C4Group &hGroup);
+	void EnqueueMemory(const std::string &key, StdBuf raw_bytes, std::string ext);
+	bool Take(const std::string &key, C4DecodedImage &rOut);
+	void MarkConsumed(const std::string &key);
+
+	static bool CanPreload();
+	static C4ImagePreloader *GetActive();
+	static bool TryTakeActive(const std::string &key, C4DecodedImage &rOut);
+	static std::string MakeKey(const std::string &group_full_name, const char *entry_name);
+
+private:
+	struct Impl;
+	std::unique_ptr<Impl> p;
+	C4ImagePreloader *pPrevActive{nullptr};
 };
 
 // texture management
