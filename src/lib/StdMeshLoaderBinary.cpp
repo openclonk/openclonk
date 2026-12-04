@@ -409,7 +409,7 @@ void StdMeshSkeletonLoader::LoadSkeletonBinary(const char* groupname, const char
 			track = std::make_unique<StdMeshTrack>();
 			for(auto &catkf: catrack->keyframes)
 			{
-				StdMeshKeyFrame &kf = track->Frames[catkf->time];
+				StdMeshKeyFrame &kf = track->InsertFrame(catkf->time);
 				kf.Transformation.rotate = catkf->rotation;
 				kf.Transformation.scale = catkf->scale;
 				kf.Transformation.translate = bone.InverseTransformation.rotate * (bone.InverseTransformation.scale * catkf->translation);

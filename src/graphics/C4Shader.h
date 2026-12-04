@@ -179,6 +179,8 @@ private:
 
 public:
 	static bool IsLogging();
+	static void UpdateFrameTime();
+	static C4TimeMilliseconds FrameTime;
 };
 
 #ifndef USE_CONSOLE

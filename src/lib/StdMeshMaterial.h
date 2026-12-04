@@ -159,7 +159,7 @@ public:
 	StdMeshMaterialProgram(const char* name, const StdMeshMaterialShader* fragment_shader, const StdMeshMaterialShader* vertex_shader, const StdMeshMaterialShader* geometry_shader);
 	bool AddParameterNames(const StdMeshMaterialShaderParameters& parameters); // returns true if some parameter names were not yet registered.
 
-	bool IsCompiled() const { return Shader.Initialised(); }
+	bool IsCompiled() const { return Shaders[0].Initialised(); }
 	bool Compile(StdMeshMaterialLoader& loader);
 
 	const C4Shader* GetShader(int ssc) const;
@@ -179,11 +179,11 @@ private:
 	const StdMeshMaterialShader* VertexShader;
 	const StdMeshMaterialShader* GeometryShader;
 
-	// Compiled shaders
-	C4Shader Shader;
-	C4Shader ShaderMod2;
-	C4Shader ShaderLight;
-	C4Shader ShaderLightMod2;
+	// Compiled shaders: 3 bone tiers (8, 4, 0) x 4 (base, mod2, light, light+mod2)
+	// Custom vertex shaders that do not support bone-count specialization only compile the first 4.
+	static constexpr size_t NumShaderVariants = 12;
+	bool HasBoneVariants{false};
+	C4Shader Shaders[NumShaderVariants];
 
 	// Filled as program references are encountered;
 	std::vector<std::string> ParameterNames;

@@ -83,11 +83,11 @@ StdMeshQuaternion StdMeshQuaternion::AngleAxis(float theta, const StdMeshVector&
 
 void StdMeshQuaternion::Normalize()
 {
-	float length = sqrt(LenSqr());
-	w /= length;
-	x /= length;
-	y /= length;
-	z /= length;
+	const float inv_length = 1.0f / std::sqrt(LenSqr());
+	w *= inv_length;
+	x *= inv_length;
+	y *= inv_length;
+	z *= inv_length;
 }
 
 StdMeshQuaternion StdMeshQuaternion::Nlerp(const StdMeshQuaternion& lhs, const StdMeshQuaternion& rhs, float w)
@@ -195,39 +195,40 @@ StdMeshMatrix StdMeshMatrix::Inverse(const StdMeshMatrix& mat)
 
 	const float det = mat.Determinant();
 	assert(det != 0.0f);
+	const float inv_det = 1.0f / det;
 
-	m.a[0][0] = (mat.a[1][1]*mat.a[2][2] - mat.a[1][2]*mat.a[2][1]) / det;
-	m.a[1][0] = (mat.a[1][2]*mat.a[2][0] - mat.a[1][0]*mat.a[2][2]) / det;
-	m.a[2][0] = (mat.a[1][0]*mat.a[2][1] - mat.a[1][1]*mat.a[2][0]) / det;
+	m.a[0][0] = (mat.a[1][1]*mat.a[2][2] - mat.a[1][2]*mat.a[2][1]) * inv_det;
+	m.a[1][0] = (mat.a[1][2]*mat.a[2][0] - mat.a[1][0]*mat.a[2][2]) * inv_det;
+	m.a[2][0] = (mat.a[1][0]*mat.a[2][1] - mat.a[1][1]*mat.a[2][0]) * inv_det;
 
-	m.a[0][1] = (mat.a[0][2]*mat.a[2][1] - mat.a[0][1]*mat.a[2][2]) / det;
-	m.a[1][1] = (mat.a[0][0]*mat.a[2][2] - mat.a[0][2]*mat.a[2][0]) / det;
-	m.a[2][1] = (mat.a[0][1]*mat.a[2][0] - mat.a[0][0]*mat.a[2][1]) / det;
+	m.a[0][1] = (mat.a[0][2]*mat.a[2][1] - mat.a[0][1]*mat.a[2][2]) * inv_det;
+	m.a[1][1] = (mat.a[0][0]*mat.a[2][2] - mat.a[0][2]*mat.a[2][0]) * inv_det;
+	m.a[2][1] = (mat.a[0][1]*mat.a[2][0] - mat.a[0][0]*mat.a[2][1]) * inv_det;
 
-	m.a[0][2] = (mat.a[0][1]*mat.a[1][2] - mat.a[0][2]*mat.a[1][1]) / det;
-	m.a[1][2] = (mat.a[0][2]*mat.a[1][0] - mat.a[0][0]*mat.a[1][2]) / det;
-	m.a[2][2] = (mat.a[0][0]*mat.a[1][1] - mat.a[0][1]*mat.a[1][0]) / det;
+	m.a[0][2] = (mat.a[0][1]*mat.a[1][2] - mat.a[0][2]*mat.a[1][1]) * inv_det;
+	m.a[1][2] = (mat.a[0][2]*mat.a[1][0] - mat.a[0][0]*mat.a[1][2]) * inv_det;
+	m.a[2][2] = (mat.a[0][0]*mat.a[1][1] - mat.a[0][1]*mat.a[1][0]) * inv_det;
 
 	m.a[0][3] = (mat.a[0][1]*mat.a[1][3]*mat.a[2][2]
 	             +  mat.a[0][2]*mat.a[1][1]*mat.a[2][3]
 	             +  mat.a[0][3]*mat.a[1][2]*mat.a[2][1]
 	             -  mat.a[0][1]*mat.a[1][2]*mat.a[2][3]
 	             -  mat.a[0][2]*mat.a[1][3]*mat.a[2][1]
-	             -  mat.a[0][3]*mat.a[1][1]*mat.a[2][2]) / det;
+	             -  mat.a[0][3]*mat.a[1][1]*mat.a[2][2]) * inv_det;
 
 	m.a[1][3] = (mat.a[0][0]*mat.a[1][2]*mat.a[2][3]
 	             +  mat.a[0][2]*mat.a[1][3]*mat.a[2][0]
 	             +  mat.a[0][3]*mat.a[1][0]*mat.a[2][2]
 	             -  mat.a[0][0]*mat.a[1][3]*mat.a[2][2]
 	             -  mat.a[0][2]*mat.a[1][0]*mat.a[2][3]
-	             -  mat.a[0][3]*mat.a[1][2]*mat.a[2][0]) / det;
+	             -  mat.a[0][3]*mat.a[1][2]*mat.a[2][0]) * inv_det;
 
 	m.a[2][3] = (mat.a[0][0]*mat.a[1][3]*mat.a[2][1]
 	             +  mat.a[0][1]*mat.a[1][0]*mat.a[2][3]
 	             +  mat.a[0][3]*mat.a[1][1]*mat.a[2][0]
 	             -  mat.a[0][0]*mat.a[1][1]*mat.a[2][3]
 	             -  mat.a[0][1]*mat.a[1][3]*mat.a[2][0]
-	             -  mat.a[0][3]*mat.a[1][0]*mat.a[2][1]) / det;
+	             -  mat.a[0][3]*mat.a[1][0]*mat.a[2][1]) * inv_det;
 
 	return m;
 }

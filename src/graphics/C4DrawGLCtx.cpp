@@ -41,6 +41,8 @@ void CStdGLCtx::SelectCommon()
 	glDepthFunc(GL_LESS);
 	glDisable(GL_CULL_FACE);
 	glEnable(GL_BLEND);
+	CurrentProgram = 0;
+	glUseProgram(0);
 	// Delete pending VAOs
 	std::vector<GLuint> toBeDeleted;
 	if (!VAOsToBeDeleted.empty())
@@ -59,6 +61,24 @@ void CStdGLCtx::SelectCommon()
 	}
 }
 
+void CStdGLCtx::UseProgram(GLuint prog)
+{
+	if (CurrentProgram != prog)
+	{
+		glUseProgram(prog);
+		CurrentProgram = prog;
+	}
+}
+
+void CStdGLCtx::InvalidateProgram(GLuint prog)
+{
+	if (CurrentProgram == prog && prog != 0)
+	{
+		glUseProgram(0);
+		CurrentProgram = 0;
+	}
+}
+
 #if defined(USE_SDL_MAINLOOP)
 
 CStdGLCtx::CStdGLCtx(): pWindow(0), this_context(contexts.end()) { ctx = nullptr; }
@@ -66,6 +86,9 @@ CStdGLCtx::CStdGLCtx(): pWindow(0), this_context(contexts.end()) { ctx = nullptr
 void CStdGLCtx::Clear(bool multisample_change)
 {
 	Deselect();
+	DepthSliceCount = 0;
+	DepthSliceIndex = 0;
+	DepthBufferNeedsClear = true;
 	if (ctx) SDL_GL_DestroyContext(static_cast<SDL_GLContext>(ctx));
 	ctx = 0;
 	pWindow = 0;
@@ -137,6 +160,11 @@ void CStdGLCtx::Deselect()
 {
 	if (pGL && pGL->pCurrCtx == this)
 	{
+		if (CurrentProgram != 0)
+		{
+			glUseProgram(0);
+			CurrentProgram = 0;
+		}
 		pGL->pCurrCtx = 0;
 		pGL->RenderTarget = 0;
 	}
@@ -144,10 +172,18 @@ void CStdGLCtx::Deselect()
 
 bool CStdGLCtx::PageFlip()
 {
+	if (CurrentProgram != 0)
+	{
+		glUseProgram(0);
+		CurrentProgram = 0;
+	}
 	// flush GL buffer
 	glFlush();
 	if (!pWindow) return false;
 	SDL_GL_SwapWindow(pWindow->window);
+	DepthBufferNeedsClear = true;
+	DepthSliceIndex = 0;
+	C4Shader::UpdateFrameTime();
 	return true;
 }
 
@@ -229,6 +265,11 @@ bool CStdGLCtxQt::Select(bool verbose)
 
 void CStdGLCtxQt::Deselect()
 {
+	if (pGL && pGL->pCurrCtx == this && CurrentProgram != 0)
+	{
+		glUseProgram(0);
+		CurrentProgram = 0;
+	}
 	if (owned_context)
 		owned_context->doneCurrent();
 	else
@@ -245,11 +286,19 @@ void CStdGLCtxQt::Deselect()
 
 bool CStdGLCtxQt::PageFlip()
 {
+	if (CurrentProgram != 0)
+	{
+		glUseProgram(0);
+		CurrentProgram = 0;
+	}
 	// flush GL buffer
 	glFlush();
 	if (!pWindow) return false;
 	if (!pWindow->glwidget)
 		return false;
+	DepthBufferNeedsClear = true;
+	DepthSliceIndex = 0;
+	C4Shader::UpdateFrameTime();
 	return true;
 }
 

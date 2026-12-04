@@ -79,6 +79,8 @@ static const int C4SSC_BASE = 2; // use a base texture instead of just a single 
 static const int C4SSC_OVERLAY = 4; // use a colored overlay on top of base texture
 static const int C4SSC_LIGHT = 8; // use dynamic+ambient lighting
 static const int C4SSC_NORMAL = 16; // extract normals from normal map instead of (0,0,1)
+static const int C4SSC_NO_BONES = 32; // mesh shader without skeletal skinning
+static const int C4SSC_BONES_4 = 64; // mesh shader with up to 4 bone influences per vertex
 
 // direct draw encapsulation
 class C4Draw

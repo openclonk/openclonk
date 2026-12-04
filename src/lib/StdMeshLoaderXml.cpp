@@ -502,7 +502,7 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 				for (XMLElement* keyframe_elem = keyframes_elem->FirstChildElement("keyframe"); keyframe_elem != nullptr; keyframe_elem = keyframe_elem->NextSiblingElement("keyframe"))
 				{
 					float time = skeleton->RequireFloatAttribute(keyframe_elem, "time");
-					StdMeshKeyFrame& frame = track->Frames[time];
+					StdMeshKeyFrame& frame = track->InsertFrame(time);
 
 					XMLElement* translate_elem = keyframe_elem->FirstChildElement("translate");
 					XMLElement* rotate_elem = keyframe_elem->FirstChildElement("rotate");

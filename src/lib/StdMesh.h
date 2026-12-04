@@ -75,9 +75,10 @@ class StdMeshTrack
 	friend class StdMeshSkeletonLoader;
 public:
 	StdMeshTransformation GetTransformAt(float time, float length) const;
+	StdMeshKeyFrame& InsertFrame(float time);
 
 private:
-	std::map<float, StdMeshKeyFrame> Frames;
+	std::vector<std::pair<float, StdMeshKeyFrame>> Frames;
 };
 
 // Animation, consists of one Track for each animated Bone
@@ -204,6 +205,7 @@ public:
 
 	const StdMeshBox& GetBoundingBox() const { return BoundingBox; }
 	float GetBoundingRadius() const { return BoundingRadius; }
+	unsigned int GetMaxBoneWeightsPerVertex() const { return MaxBoneWeightsPerVertex; }
 
 	void PostInit();
 
@@ -236,6 +238,7 @@ private:
 
 	StdMeshBox BoundingBox;
 	float BoundingRadius;
+	unsigned int MaxBoneWeightsPerVertex{StdMeshVertex::MaxBoneWeightCount};
 };
 
 class StdSubMeshInstance
@@ -271,8 +274,8 @@ public:
 	FaceOrdering GetFaceOrdering() const { return CurrentFaceOrdering; }
 protected:
 	void SetMaterial(const StdMeshMaterial& material);
-	void SetFaceOrdering(class StdMeshInstance& instance, const StdSubMesh& submesh, FaceOrdering ordering);
-	void SetFaceOrderingForClrModulation(class StdMeshInstance& instance, const StdSubMesh& submesh, uint32_t clrmod);
+	bool SetFaceOrdering(class StdMeshInstance& instance, const StdSubMesh& submesh, FaceOrdering ordering);
+	bool SetFaceOrderingForClrModulation(class StdMeshInstance& instance, const StdSubMesh& submesh, uint32_t clrmod);
 
 	const StdSubMesh *base;
 	// Faces sorted according to current face ordering
@@ -342,7 +345,8 @@ public:
 	StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, std::unique_ptr<ValueProvider> weight);
 	~StdMeshInstanceAnimationNode();
 
-	bool GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation, float alpha = 1.0f);
+	void PrepareEval(float alpha);
+	bool GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation);
 
 	int GetSlot() const { return Slot; }
 	unsigned int GetNumber() const { return Number; }
@@ -367,6 +371,7 @@ protected:
 	unsigned int Number;
 	NodeType Type{LeafNode};
 	AnimationNode* Parent{nullptr}; // NoSave
+	float CachedEvalValue{0.0f}; // NoSave: precomputed position or weight for current render alpha
 
 	union
 	{
@@ -534,12 +539,14 @@ public:
 		uint32_t Flags;
 
 		// Cache final attach transformation, updated in UpdateBoneTransform
+		StdMeshMatrix CachedMiddleTrans; // NoSave: ParentBone.Trans * AttachTrans * ChildBone.InvTrans
 		StdMeshMatrix FinalTrans; // NoSave
 		bool FinalTransformDirty{false}; // NoSave; Whether FinalTrans is up to date or not
 
 		std::vector<int> MatchedBoneInParentSkeleton; // Only filled if AM_MatchSkeleton is set
 
 		void MapBonesOfChildToParent(const StdMeshSkeleton& parent_skeleton, const StdMeshSkeleton& child_skeleton);
+		void UpdateMiddleTrans();
 	};
 
 	typedef std::vector<AttachedMesh*> AttachedMeshList;
@@ -597,6 +604,9 @@ public:
 
 	const StdMeshMatrix& GetBoneTransform(size_t i) const;
 	size_t GetBoneCount() const;
+	bool HasActiveSkinning() const;
+	// Returns direct pointer to contiguous bone matrices when not using AM_MatchSkeleton, else nullptr
+	const StdMeshMatrix* GetBoneTransformsDirect() const;
 
 	// Update bone transformation matrices, vertex positions and final attach transformations of attached children.
 	// This is called recursively for attached children, so there is no need to call it on attached children only
@@ -615,7 +625,7 @@ public:
 	// to correctly do face ordering.
 	//
 	// TODO: Should maybe introduce a FaceOrderingDirty flag
-	void ReorderFaces(StdMeshMatrix* global_trans);
+	void ReorderFaces(const StdMeshMatrix* global_trans);
 
 	void CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorFactoryFunc Factory);
 	void DenumeratePointers();
@@ -664,6 +674,10 @@ protected:
 
 	bool BoneTransformsDirty;
 	float BoneTransformsAlpha{1.0f}; // NoSave: alpha used for cached BoneTransforms
+	bool FaceOrderingDirty{true}; // NoSave
+	bool IBODirty{true}; // NoSave
+	bool HasFaceOrderZ{false}; // NoSave
+	float LastFaceOrderZ[3]{0.0f, 0.0f, 1.0f}; // NoSave: last Z-row direction used for face sorting
 
 #ifndef USE_CONSOLE
 	// private instance index buffer, and a VAO that is bound to it

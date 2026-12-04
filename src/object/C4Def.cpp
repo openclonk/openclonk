@@ -85,6 +85,8 @@ public:
 
 		if (ssc & C4SSC_MOD2) shader.AddDefine("OC_CLRMOD_MOD2");
 		if (ssc & C4SSC_LIGHT) shader.AddDefine("OC_DYNAMIC_LIGHT");
+		if (ssc & C4SSC_NO_BONES) shader.AddDefine("OC_NO_BONES");
+		if (ssc & C4SSC_BONES_4) shader.AddDefine("OC_MAX_BONES_4");
 
 		// Note these are never set for meshes at the moment:
 		if (ssc & C4SSC_BASE) shader.AddDefine("OC_HAVE_BASE");

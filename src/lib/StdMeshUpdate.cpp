@@ -64,6 +64,8 @@ void StdMeshMaterialUpdate::Update(StdMeshInstance* instance) const
 			// If new material is not available, fall back to StdMesh (definition) material
 			if(!new_material) new_material = instance->GetMesh().GetSubMesh(i).Material;
 			sub_instance->SetMaterial(*new_material);
+			instance->FaceOrderingDirty = true;
+			instance->IBODirty = true;
 		}
 	}
 }
@@ -100,6 +102,9 @@ void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) c
 	instance->SubMeshInstances.clear();
 	instance->SubMeshInstances.resize(new_mesh.GetNumSubMeshes());
 	instance->SubMeshInstancesOrdered.clear();
+	instance->FaceOrderingDirty = true;
+	instance->IBODirty = true;
+	instance->HasFaceOrderZ = false;
 	for (unsigned int i = 0; i < instance->SubMeshInstances.size(); ++i)
 	{
 		instance->SubMeshInstances[i] = std::make_unique<StdSubMeshInstance>(*instance, new_mesh.GetSubMesh(i), instance->GetCompletion());

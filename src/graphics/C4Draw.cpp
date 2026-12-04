@@ -407,9 +407,7 @@ bool C4Draw::RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float 
 	// Update bone matrices and vertex data (note this also updates attach transforms and child transforms)
 	instance.UpdateBoneTransforms(::GraphicsSystem.GetRenderAlpha());
 	// Order faces according to MeshTransformation (note pTransform does not affect Z coordinate, so does not need to be taken into account for correct ordering)
-	StdMeshMatrix mat = StdMeshMatrix::Identity();
-	if(MeshTransform) mat = *MeshTransform * mat;
-	instance.ReorderFaces(&mat);
+	instance.ReorderFaces(MeshTransform);
 	// Render mesh
 	PerformMesh(instance, tx, ty, twdt, thgt, dwPlayerColor, pTransform);
 	// success

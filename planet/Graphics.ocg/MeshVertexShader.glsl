@@ -47,19 +47,19 @@ uniform mat4 projectionMatrix;
 uniform mat4 modelviewMatrix;
 uniform mat3 normalMatrix;
 
+#if defined(OC_WA_FORCE_SOFTWARE_TRANSFORM) || defined(OC_NO_BONES)
+#define BONE_COUNT 0
+#elif defined(OC_MAX_BONES_4)
+#define BONE_COUNT 4
+#else
+#define BONE_COUNT 8
+#endif
+
+#if BONE_COUNT > 0
 #ifndef OC_WA_LOW_MAX_VERTEX_UNIFORM_COMPONENTS
 uniform mat4x3 bones[MAX_BONE_COUNT];
 #else
 uniform mat3x4 bones[MAX_BONE_COUNT];
-#endif
-
-// For more performance, this should be set by the engine, and this shader
-// should be compiled three times: with BONE_COUNT set to 0, 4, and 8,
-// respectively. (Or we could split it even further.)
-#ifndef OC_WA_FORCE_SOFTWARE_TRANSFORM
-#define BONE_COUNT 8
-#else
-#define BONE_COUNT 0
 #endif
 
 in vec4 oc_BoneIndices0;
@@ -80,6 +80,7 @@ vec4 merge_bone(vec4 vertex, vec4 original, mat3x4 bone, float weight)
 {
 	return (mat4(transpose(bone)) * original) * weight + vertex;
 }
+#endif
 #endif
 
 slice(position)

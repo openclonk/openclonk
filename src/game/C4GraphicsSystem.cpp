@@ -26,6 +26,7 @@
 #include "game/C4FullScreen.h"
 #include "game/C4Viewport.h"
 #include "graphics/C4Draw.h"
+#include "graphics/C4Shader.h"
 #include "graphics/C4GraphicsResource.h"
 #include "graphics/StdPNG.h"
 #include "gui/C4Gui.h"
@@ -128,6 +129,7 @@ void C4GraphicsSystem::Execute()
 	{
 		return;
 	}
+	C4Shader::UpdateFrameTime();
 
 	bool did_draw_background = false;
 

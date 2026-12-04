@@ -837,6 +837,8 @@ bool StdMeshMaterialProgram::AddParameterNames(const StdMeshMaterialShaderParame
 
 bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shader& shader, int ssc)
 {
+	shader.Clear();
+	shader.ClearSlices();
 	// Add standard slices
 	loader.AddShaderSlices(shader, ssc);
 	// Add our slices
@@ -890,6 +892,8 @@ bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shad
 	if (ssc != 0) name += ":";
 	if (ssc & C4SSC_LIGHT) name += "Light";
 	if (ssc & C4SSC_MOD2) name += "Mod2";
+	if (ssc & C4SSC_NO_BONES) name += "NoBones";
+	else if (ssc & C4SSC_BONES_4) name += "Bones4";
 #endif
 	return shader.Init(name.c_str(), &uniformNames[0], &attributeNames[0]);
 }
@@ -897,10 +901,23 @@ bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shad
 bool StdMeshMaterialProgram::Compile(StdMeshMaterialLoader& loader)
 {
 #ifndef USE_CONSOLE
-	if (!CompileShader(loader, Shader, 0)) return false;
-	if (!CompileShader(loader, ShaderMod2, C4SSC_MOD2)) return false;
-	if (!CompileShader(loader, ShaderLight, C4SSC_LIGHT)) return false;
-	if (!CompileShader(loader, ShaderLightMod2, C4SSC_LIGHT | C4SSC_MOD2)) return false;
+	const char* vcode = VertexShader ? VertexShader->GetCode() : nullptr;
+	HasBoneVariants = vcode && (std::strstr(vcode, "OC_NO_BONES") != nullptr || std::strstr(vcode, "OC_MAX_BONES_4") != nullptr);
+
+	const int bone_flags[3] = { 0, C4SSC_BONES_4, C4SSC_NO_BONES };
+	const int num_tiers = HasBoneVariants ? 3 : 1;
+	for (int b = 0; b < num_tiers; ++b)
+	{
+		for (int m = 0; m < 4; ++m)
+		{
+			const int idx = b * 4 + m;
+			int ssc = bone_flags[b];
+			if (m & 1) ssc |= C4SSC_MOD2;
+			if (m & 2) ssc |= C4SSC_LIGHT;
+			if (!CompileShader(loader, Shaders[idx], ssc))
+				return false;
+		}
+	}
 #endif
 	return true;
 }
@@ -908,19 +925,17 @@ bool StdMeshMaterialProgram::Compile(StdMeshMaterialLoader& loader)
 const C4Shader* StdMeshMaterialProgram::GetShader(int ssc) const
 {
 #ifndef USE_CONSOLE
-	const C4Shader* shaders[4] = {
-		&Shader,
-		&ShaderMod2,
-		&ShaderLight,
-		&ShaderLightMod2
-	};
-
 	int index = 0;
-	if(ssc & C4SSC_MOD2) index += 1;
-	if(ssc & C4SSC_LIGHT) index += 2;
+	if (ssc & C4SSC_MOD2) index += 1;
+	if (ssc & C4SSC_LIGHT) index += 2;
+	if (HasBoneVariants)
+	{
+		if (ssc & C4SSC_NO_BONES) index += 8;
+		else if (ssc & C4SSC_BONES_4) index += 4;
+	}
 
-	assert(index < 4);
-	return shaders[index];
+	assert(index >= 0 && static_cast<size_t>(index) < NumShaderVariants);
+	return &Shaders[index];
 #else
 	return nullptr;
 #endif

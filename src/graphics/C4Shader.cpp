@@ -334,6 +334,7 @@ void C4Shader::Clear()
 #ifndef USE_CONSOLE
 	if (!hProg) return;
 	// Need to be detached, then deleted
+	if (pGL) pGL->InvalidateProgram(hProg);
 	glDeleteProgram(hProg);
 	hProg = 0;
 	// Clear uniform data
@@ -386,6 +387,11 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 	pGL->ObjectLabel(GL_PROGRAM, hNewProg, -1, szWhat);
 	glAttachShader(hNewProg, hVert);
 	glAttachShader(hNewProg, hFrag);
+	if (szAttributes != nullptr)
+	{
+		for (int i = 0; szAttributes[i] != nullptr; ++i)
+			glBindAttribLocation(hNewProg, static_cast<GLuint>(i), szAttributes[i]);
+	}
 	glLinkProgram(hNewProg);
 	// Delete vertex and fragment shader after we linked the program
 	glDeleteShader(hFrag);
@@ -403,7 +409,11 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 	ShaderLogF("  gl: %s shader linked successfully", szWhat);
 
 	// Everything successful, delete old shader
-	if (hProg != 0) glDeleteProgram(hProg);
+	if (hProg != 0)
+	{
+		if (pGL) pGL->InvalidateProgram(hProg);
+		glDeleteProgram(hProg);
+	}
 	hProg = hNewProg;
 
 	// Allocate uniform and attribute arrays
@@ -659,7 +669,14 @@ void C4Shader::DumpInfoLog(const char *szWhat, GLuint hShader, bool forProgram)
 }
 #endif
 
+C4TimeMilliseconds C4Shader::FrameTime = C4TimeMilliseconds::NegativeInfinity;
+
 bool C4Shader::IsLogging() { return Config.Graphics.DebugOpenGL != 0 || !!Application.isEditor; }
+
+void C4Shader::UpdateFrameTime()
+{
+	FrameTime = C4TimeMilliseconds::Now();
+}
 
 #ifndef USE_CONSOLE
 GLint C4ShaderCall::AllocTexUnit(int iUniform)
@@ -690,22 +707,22 @@ void C4ShaderCall::Start()
 	assert(!fStarted);
 	assert(pShader->hProg != 0); // Shader must be initialized
 
-	// Possibly refresh shader
-	if (ScriptShader.LastUpdate > pShader->LastRefresh || C4TimeMilliseconds::Now() > pShader->LastRefresh + C4Shader_RefreshInterval)
+	// Possibly refresh shader (use cached per-frame timestamp when available to avoid a clock query per draw call)
+	const C4TimeMilliseconds now = C4Shader::FrameTime.IsInfinite() ? C4TimeMilliseconds::Now() : C4Shader::FrameTime;
+	if (ScriptShader.LastUpdate > pShader->LastRefresh || now > pShader->LastRefresh + C4Shader_RefreshInterval)
 		const_cast<C4Shader *>(pShader)->Refresh();
 
-	// Activate shader
-	glUseProgram(pShader->hProg);
+	// Activate shader (cached on current context to avoid redundant glUseProgram calls)
+	if (pGL)
+		pGL->UseProgram(pShader->hProg);
+	else
+		glUseProgram(pShader->hProg);
 	fStarted = true;
 }
 
 void C4ShaderCall::Finish()
 {
-	// Remove shader
-	if (fStarted) {
-		glUseProgram(0);
-	}
-
+	// Keep the shader bound until another shader is activated or the context flips/deselects
 	iUnits = 0;
 	fStarted = false;
 }

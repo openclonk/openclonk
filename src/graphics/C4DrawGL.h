@@ -113,6 +113,9 @@ public:
 
 	virtual bool PageFlip();            // present scene
 
+	void UseProgram(GLuint prog);
+	void InvalidateProgram(GLuint prog);
+
 protected:
 	void SelectCommon();
 	// this handles are declared as pointers to structs
@@ -129,6 +132,12 @@ protected:
 	std::vector<GLuint> hVAOs;
 	// VAOs to be deleted the next time this context is being made current.
 	std::vector<unsigned int> VAOsToBeDeleted;
+
+	// Depth buffer Z-slicing state to avoid clearing the depth buffer after every mesh
+	int DepthSliceCount{0};
+	int DepthSliceIndex{0};
+	bool DepthBufferNeedsClear{true};
+	GLuint CurrentProgram{0};
 
 	friend class CStdGL;
 	friend class C4Surface;
@@ -238,6 +247,9 @@ public:
 	// If the function returns false, the VAO was newly created, otherwise
 	// an existing VAO is returned.
 	bool GetVAO(unsigned int vaoid, GLuint& vao);
+
+	void UseProgram(GLuint prog) { if (pCurrCtx) pCurrCtx->UseProgram(prog); else glUseProgram(prog); }
+	void InvalidateProgram(GLuint prog) { if (pCurrCtx) pCurrCtx->InvalidateProgram(prog); }
 
 	// General
 	void Clear() override;

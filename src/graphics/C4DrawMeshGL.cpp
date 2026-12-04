@@ -503,7 +503,32 @@ namespace
 		return true;
 	}
 
-	void SetStandardUniforms(C4ShaderCall& call, DWORD dwModClr, DWORD dwPlayerColor, DWORD dwBlitMode, bool cullFace, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect)
+	struct MeshRenderContext
+	{
+		const C4FoWRegion* pFoW;
+		C4Rect clipRect;
+		C4Rect outRect;
+		GLuint lightTex{0};
+		GLuint ambientTex{0};
+		float ambientBrightness{1.0f};
+		float lightTransform[6]{};
+		float ambientTransform[6]{};
+
+		MeshRenderContext(const C4FoWRegion* fow, const C4Rect& clip, const C4Rect& out)
+			: pFoW(fow), clipRect(clip), outRect(out)
+		{
+			if (pFoW != nullptr)
+			{
+				lightTex = pFoW->getSurfaceName();
+				pFoW->GetFragTransform(clipRect, outRect, lightTransform);
+				ambientTex = pFoW->getFoW()->Ambient.Tex;
+				ambientBrightness = pFoW->getFoW()->Ambient.GetBrightness();
+				pFoW->getFoW()->Ambient.GetFragTransform(pFoW->getViewportRegion(), clipRect, outRect, ambientTransform);
+			}
+		}
+	};
+
+	void SetStandardUniforms(C4ShaderCall& call, DWORD dwModClr, DWORD dwPlayerColor, bool cullFace, const MeshRenderContext& ctx)
 	{
 		// Draw transform
 		const float fMod[4] = {
@@ -514,7 +539,7 @@ namespace
 		};
 		call.SetUniform4fv(C4SSU_ClrMod, 1, fMod);
 		call.SetUniform3fv(C4SSU_Gamma, 1, pDraw->gammaOut);
-		call.SetUniform2f(C4SSU_Resolution, outRect.Wdt, outRect.Hgt);
+		call.SetUniform2f(C4SSU_Resolution, ctx.outRect.Wdt, ctx.outRect.Hgt);
 
 		// Player color
 		const float fPlrClr[3] = {
@@ -528,20 +553,16 @@ namespace
 		call.SetUniform1f(C4SSU_CullMode, cullFace ? 0.0f : 1.0f);
 
 		// Dynamic light
-		if(pFoW != nullptr)
+		if (ctx.pFoW != nullptr)
 		{
 			call.AllocTexUnit(C4SSU_LightTex);
-			glBindTexture(GL_TEXTURE_2D, pFoW->getSurfaceName());
-			float lightTransform[6];
-			pFoW->GetFragTransform(clipRect, outRect, lightTransform);
-			call.SetUniformMatrix2x3fv(C4SSU_LightTransform, 1, lightTransform);
+			glBindTexture(GL_TEXTURE_2D, ctx.lightTex);
+			call.SetUniformMatrix2x3fv(C4SSU_LightTransform, 1, ctx.lightTransform);
 
 			call.AllocTexUnit(C4SSU_AmbientTex);
-			glBindTexture(GL_TEXTURE_2D, pFoW->getFoW()->Ambient.Tex);
-			call.SetUniform1f(C4SSU_AmbientBrightness, pFoW->getFoW()->Ambient.GetBrightness());
-			float ambientTransform[6];
-			pFoW->getFoW()->Ambient.GetFragTransform(pFoW->getViewportRegion(), clipRect, outRect, ambientTransform);
-			call.SetUniformMatrix2x3fv(C4SSU_AmbientTransform, 1, ambientTransform);
+			glBindTexture(GL_TEXTURE_2D, ctx.ambientTex);
+			call.SetUniform1f(C4SSU_AmbientBrightness, ctx.ambientBrightness);
+			call.SetUniformMatrix2x3fv(C4SSU_AmbientTransform, 1, ctx.ambientTransform);
 		}
 
 		// Current frame counter
@@ -617,43 +638,27 @@ namespace
 		return matrix;
 	}
 
-	struct BoneTransform
-	{
-		float m[3][4];
-	};
+	static_assert(sizeof(StdMeshMatrix) == 12 * sizeof(float), "StdMeshMatrix must be tightly packed 3x4 floats");
 
-	std::vector<BoneTransform> CookBoneTransforms(const StdMeshInstance& mesh_instance)
+	// Returns pointer to contiguous 3x4 bone transform floats without heap allocation.
+	const float* GetBoneTransformData(const StdMeshInstance& mesh_instance, size_t& out_count, std::vector<StdMeshMatrix>& scratch)
 	{
-		// Cook the bone transform matrixes into something that OpenGL can use. This could be moved into RenderMeshImpl.
-		// Or, even better, we could upload them into a UBO, but Intel doesn't support them prior to Sandy Bridge.
-
-		std::vector<BoneTransform> bones;
-		if (mesh_instance.GetBoneCount() == 0)
+		const size_t count = mesh_instance.GetBoneCount();
+		if (count == 0)
 		{
-#pragma clang diagnostic ignored "-Wmissing-braces" 
-			// Upload dummy bone so we don't have to do branching in the vertex shader
-			static const BoneTransform dummy_bone = {
-				1.0f, 0.0f, 0.0f, 0.0f,
-				0.0f, 1.0f, 0.0f, 0.0f,
-				0.0f, 0.0f, 1.0f, 0.0f
-			};
-			bones.push_back(dummy_bone);
+			static const StdMeshMatrix dummy_bone = StdMeshMatrix::Identity();
+			out_count = 1;
+			return dummy_bone.data();
 		}
-		else
+		out_count = count;
+		if (const StdMeshMatrix* direct = mesh_instance.GetBoneTransformsDirect())
 		{
-			bones.reserve(mesh_instance.GetBoneCount());
-			for (size_t bone_index = 0; bone_index < mesh_instance.GetBoneCount(); ++bone_index)
-			{
-				const StdMeshMatrix &bone = mesh_instance.GetBoneTransform(bone_index);
-				BoneTransform cooked_bone = {
-					bone(0, 0), bone(0, 1), bone(0, 2), bone(0, 3),
-					bone(1, 0), bone(1, 1), bone(1, 2), bone(1, 3),
-					bone(2, 0), bone(2, 1), bone(2, 2), bone(2, 3)
-				};
-				bones.push_back(cooked_bone);
-			}
+			return direct->data();
 		}
-		return bones;
+		scratch.resize(count);
+		for (size_t i = 0; i < count; ++i)
+			scratch[i] = mesh_instance.GetBoneTransform(i);
+		return scratch[0].data();
 	}
 
 	struct PretransformedMeshVertex
@@ -718,38 +723,24 @@ namespace
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 	}
 
-	void RenderSubMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, const StdMeshInstance& mesh_instance, const StdSubMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect, bool parity)
+	void RenderSubMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, const StdMeshMatrix& normalMatrixTranspose, const StdMeshInstance& mesh_instance, const StdSubMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity, int bone_ssc, const float* bones_data, size_t bone_count)
 	{
-		// Don't render with degenerate matrix
-		if (fabs(modelviewMatrix.Determinant()) < 1e-6)
-			return;
-
 		const StdMeshMaterial& material = instance.GetMaterial();
 		assert(material.BestTechniqueIndex != -1);
 		const StdMeshMaterialTechnique& technique = material.Techniques[material.BestTechniqueIndex];
 
 		bool using_shared_vertices = instance.GetSubMesh().GetVertices().empty();
-		GLuint vbo = mesh_instance.GetMesh().GetVBO();
-		GLuint ibo = mesh_instance.GetIBO();
-		unsigned int vaoid = mesh_instance.GetVAOID();
 		size_t vertex_buffer_offset = using_shared_vertices ? 0 : instance.GetSubMesh().GetOffsetInVBO();
 		size_t index_buffer_offset = instance.GetSubMesh().GetOffsetInIBO(); // note this is constant
 
 		const bool ForceSoftwareTransform = pGL->Workarounds.ForceSoftwareTransform;
-		GLuint pretransform_vbo;
+		GLuint pretransform_vbo = 0;
 
-		std::vector<BoneTransform> bones;
-		if (!ForceSoftwareTransform)
-		{
-			bones = CookBoneTransforms(mesh_instance);
-		}
-		else
+		if (ForceSoftwareTransform)
 		{
 			glGenBuffers(1, &pretransform_vbo);
 			PretransformMeshVertices(mesh_instance, instance, pretransform_vbo);
 		}
-		// Modelview matrix does not change between passes, so cache it here
-		const StdMeshMatrix normalMatrixTranspose = StdMeshMatrix::Inverse(modelviewMatrix);
 
 		// Render each pass
 		for (unsigned int i = 0; i < technique.Passes.size(); ++i)
@@ -814,9 +805,9 @@ namespace
 			assert(pass.Program.get() != nullptr);
 
 			// Upload all parameters to the shader
-			int ssc = 0;
+			int ssc = bone_ssc;
 			if (dwBlitMode & C4GFXBLIT_MOD2) ssc |= C4SSC_MOD2;
-			if (pFoW != nullptr) ssc |= C4SSC_LIGHT;
+			if (ctx.pFoW != nullptr) ssc |= C4SSC_LIGHT;
 			const C4Shader* shader = pass.Program->Program->GetShader(ssc);
 			if (!shader) return;
 			C4ShaderCall call(shader);
@@ -827,7 +818,6 @@ namespace
 			call.SetUniformMatrix4x4(C4SSU_ModelViewMatrix, modelviewMatrix);
 			call.SetUniformMatrix3x3Transpose(C4SSU_NormalMatrix, normalMatrixTranspose);
 
-
 			// Upload material properties
 			call.SetUniform4fv(C4SSU_MaterialAmbient, 1, pass.Ambient);
 			call.SetUniform4fv(C4SSU_MaterialDiffuse, 1, pass.Diffuse);
@@ -835,65 +825,29 @@ namespace
 			call.SetUniform4fv(C4SSU_MaterialEmission, 1, pass.Emissive);
 			call.SetUniform1f(C4SSU_MaterialShininess, pass.Shininess);
 
-			// Upload the current bone transformation matrixes (if there are any)
-			if (!ForceSoftwareTransform)
+			// Upload the current bone transformation matrices only if the shader uses them
+			if (!ForceSoftwareTransform && shader->HaveUniform(C4SSU_Bones))
 			{
-				if (!bones.empty())
-				{
-					if (pGL->Workarounds.LowMaxVertexUniformCount)
-						glUniformMatrix3x4fv(shader->GetUniform(C4SSU_Bones), bones.size(), GL_FALSE, &bones[0].m[0][0]);
-					else
-						glUniformMatrix4x3fv(shader->GetUniform(C4SSU_Bones), bones.size(), GL_TRUE, &bones[0].m[0][0]);
-				}
-			}
+				const float* upload_bones = bones_data;
+				size_t upload_count = bone_count;
+				thread_local std::vector<StdMeshMatrix> fallback_scratch;
+				if (!upload_bones)
+					upload_bones = GetBoneTransformData(mesh_instance, upload_count, fallback_scratch);
 
-			GLuint vao;
-			const bool has_vao = pGL->GetVAO(vaoid, vao);
-			glBindVertexArray(vao);
-			if (!has_vao)
-			{
-				// Bind the vertex data of the mesh
-				// Note this relies on the fact that all vertex
-				// attributes for all shaders are at the same
-				// locations.
-				// TODO: And this fails if the mesh changes
-				// from a material with texture to one without
-				// or vice versa.
-				glBindBuffer(GL_ARRAY_BUFFER, vbo);
-				glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-#define VERTEX_OFFSET(field) reinterpret_cast<const uint8_t *>(offsetof(StdMeshVertex, field))
-				if (shader->GetAttribute(C4SSA_TexCoord) != -1)
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_TexCoord), 2, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(u));
-				if (!ForceSoftwareTransform)
-				{
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_Position), 3, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(x));
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_Normal), 3, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(nx));
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_Position));
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_Normal));
-
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_BoneWeights0), 4, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_weight));
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_BoneWeights1), 4, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_weight) + 4 * sizeof(std::remove_all_extents<decltype(StdMeshVertex::bone_weight)>::type));
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_BoneIndices0), 4, GL_SHORT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_index));
-					glVertexAttribPointer(shader->GetAttribute(C4SSA_BoneIndices1), 4, GL_SHORT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_index) + 4 * sizeof(std::remove_all_extents<decltype(StdMeshVertex::bone_index)>::type));
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_BoneWeights0));
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_BoneWeights1));
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_BoneIndices0));
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_BoneIndices1));
-				}
-				if (shader->GetAttribute(C4SSA_TexCoord) != -1)
-					glEnableVertexAttribArray(shader->GetAttribute(C4SSA_TexCoord));
-
-#undef VERTEX_OFFSET
+				if (pGL->Workarounds.LowMaxVertexUniformCount)
+					glUniformMatrix3x4fv(shader->GetUniform(C4SSU_Bones), static_cast<GLsizei>(upload_count), GL_FALSE, upload_bones);
+				else
+					glUniformMatrix4x3fv(shader->GetUniform(C4SSU_Bones), static_cast<GLsizei>(upload_count), GL_TRUE, upload_bones);
 			}
 
 			if (ForceSoftwareTransform)
 			{
 				glBindBuffer(GL_ARRAY_BUFFER, pretransform_vbo);
 #define VERTEX_OFFSET(field) reinterpret_cast<const uint8_t *>(offsetof(PretransformedMeshVertex, field))
-				glVertexAttribPointer(shader->GetAttribute(C4SSA_Position), 3, GL_FLOAT, GL_FALSE, sizeof(PretransformedMeshVertex), VERTEX_OFFSET(x));
-				glEnableVertexAttribArray(shader->GetAttribute(C4SSA_Position));
-				glVertexAttribPointer(shader->GetAttribute(C4SSA_Normal), 3, GL_FLOAT, GL_FALSE, sizeof(PretransformedMeshVertex), VERTEX_OFFSET(nx));
-				glEnableVertexAttribArray(shader->GetAttribute(C4SSA_Normal));
+				glVertexAttribPointer(C4SSA_Position, 3, GL_FLOAT, GL_FALSE, sizeof(PretransformedMeshVertex), VERTEX_OFFSET(x));
+				glEnableVertexAttribArray(C4SSA_Position);
+				glVertexAttribPointer(C4SSA_Normal, 3, GL_FLOAT, GL_FALSE, sizeof(PretransformedMeshVertex), VERTEX_OFFSET(nx));
+				glEnableVertexAttribArray(C4SSA_Normal);
 #undef VERTEX_OFFSET
 				glBindBuffer(GL_ARRAY_BUFFER, 0);
 			}
@@ -911,7 +865,7 @@ namespace
 			}
 
 			// Set uniforms and instance parameters
-			SetStandardUniforms(call, dwModClr, dwPlayerColor, dwBlitMode, pass.CullHardware != StdMeshMaterialPass::CH_None, pFoW, clipRect, outRect);
+			SetStandardUniforms(call, dwModClr, dwPlayerColor, pass.CullHardware != StdMeshMaterialPass::CH_None, ctx);
 			for(auto & Parameter : pass.Program->Parameters)
 			{
 				const int uniform = Parameter.UniformIndex;
@@ -922,7 +876,7 @@ namespace
 				StdMeshMaterialShaderParameter auto_resolved;
 				if(parameter->GetType() == StdMeshMaterialShaderParameter::AUTO)
 				{
-					if(!ResolveAutoParameter(call, auto_resolved, parameter->GetAuto(), dwModClr, dwPlayerColor, dwBlitMode, pFoW, clipRect))
+					if(!ResolveAutoParameter(call, auto_resolved, parameter->GetAuto(), dwModClr, dwPlayerColor, dwBlitMode, ctx.pFoW, ctx.clipRect))
 						continue;
 					parameter = &auto_resolved;
 				}
@@ -962,7 +916,6 @@ namespace
 			assert (vertex_buffer_offset % sizeof(StdMeshVertex) == 0);
 			size_t base_vertex = vertex_buffer_offset / sizeof(StdMeshVertex);
 			glDrawElementsBaseVertex(GL_TRIANGLES, vertex_count, GL_UNSIGNED_INT, reinterpret_cast<void*>(index_buffer_offset), base_vertex);
-			glBindVertexArray(0);
 			call.Finish();
 
 			if(!pass.DepthCheck)
@@ -973,9 +926,9 @@ namespace
 			glDeleteBuffers(1, &pretransform_vbo);
 	}
 
-	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect, bool parity); // Needed by RenderAttachedMesh
+	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity); // Needed by RenderAttachedMesh
 
-	void RenderAttachedMesh(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance::AttachedMesh* attach, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect, bool parity)
+	void RenderAttachedMesh(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance::AttachedMesh* attach, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity)
 	{
 		const StdMeshMatrix& FinalTrans = attach->GetFinalTransformation();
 
@@ -992,10 +945,10 @@ namespace
 
 		// TODO: Take attach transform's parity into account
 		StdMeshMatrix newModelviewMatrix = modelviewMatrix * FinalTrans;
-		RenderMeshImpl(projectionMatrix, newModelviewMatrix, *attach->Child, dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+		RenderMeshImpl(projectionMatrix, newModelviewMatrix, *attach->Child, dwModClr, dwBlitMode, dwPlayerColor, ctx, parity);
 	}
 
-	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const C4FoWRegion* pFoW, const C4Rect& clipRect, const C4Rect& outRect, bool parity)
+	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity)
 	{
 		const StdMesh& mesh = instance.GetMesh();
 
@@ -1003,28 +956,88 @@ namespace
 		StdMeshInstance::AttachedMeshIter attach_iter = instance.AttachedMeshesBegin();
 
 		for (; attach_iter != instance.AttachedMeshesEnd() && ((*attach_iter)->GetFlags() & StdMeshInstance::AM_DrawBefore); ++attach_iter)
-			RenderAttachedMesh(projectionMatrix, modelviewMatrix, *attach_iter, dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+			RenderAttachedMesh(projectionMatrix, modelviewMatrix, *attach_iter, dwModClr, dwBlitMode, dwPlayerColor, ctx, parity);
 
-		// Check if we should draw in wireframe or normal mode
-		if(dwBlitMode & C4GFXBLIT_WIREFRAME)
-			glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+		// Render this mesh's own submeshes if modelview matrix is non-degenerate
+		if (mesh.GetNumSubMeshes() > 0 && std::fabs(modelviewMatrix.Determinant()) >= 1e-6f)
+		{
+			// Hoist matrix inverse, bone shader selection, bone data lookup, and VAO binding out of the per-submesh loop
+			const StdMeshMatrix normalMatrixTranspose = StdMeshMatrix::Inverse(modelviewMatrix);
+			const bool ForceSoftwareTransform = pGL->Workarounds.ForceSoftwareTransform;
 
-		// Render each submesh
-		for (unsigned int i = 0; i < mesh.GetNumSubMeshes(); ++i)
-			RenderSubMeshImpl(projectionMatrix, modelviewMatrix, instance, instance.GetSubMeshOrdered(i), dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+			int bone_ssc = 0;
+			const float* bones_data = nullptr;
+			size_t bone_count = 0;
+			thread_local std::vector<StdMeshMatrix> bone_scratch;
+			if (!ForceSoftwareTransform)
+			{
+				if (!instance.HasActiveSkinning())
+				{
+					bone_ssc = C4SSC_NO_BONES;
+				}
+				else
+				{
+					if (mesh.GetMaxBoneWeightsPerVertex() <= 4)
+						bone_ssc = C4SSC_BONES_4;
+					bones_data = GetBoneTransformData(instance, bone_count, bone_scratch);
+				}
+			}
 
-		// reset old mode to prevent rendering errors
-		if(dwBlitMode & C4GFXBLIT_WIREFRAME)
-			glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+			// Bind the VAO once for all submeshes of this instance (attributes are at fixed C4SSA_* locations)
+			GLuint vao;
+			const bool has_vao = pGL->GetVAO(instance.GetVAOID(), vao);
+			glBindVertexArray(vao);
+			if (!has_vao)
+			{
+				glBindBuffer(GL_ARRAY_BUFFER, mesh.GetVBO());
+				glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, instance.GetIBO());
+#define VERTEX_OFFSET(field) reinterpret_cast<const uint8_t *>(offsetof(StdMeshVertex, field))
+				glVertexAttribPointer(C4SSA_TexCoord, 2, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(u));
+				glEnableVertexAttribArray(C4SSA_TexCoord);
+				if (!ForceSoftwareTransform)
+				{
+					glVertexAttribPointer(C4SSA_Position, 3, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(x));
+					glVertexAttribPointer(C4SSA_Normal, 3, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(nx));
+					glEnableVertexAttribArray(C4SSA_Position);
+					glEnableVertexAttribArray(C4SSA_Normal);
+
+					glVertexAttribPointer(C4SSA_BoneWeights0, 4, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_weight));
+					glVertexAttribPointer(C4SSA_BoneWeights1, 4, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_weight) + 4 * sizeof(std::remove_all_extents<decltype(StdMeshVertex::bone_weight)>::type));
+					glVertexAttribPointer(C4SSA_BoneIndices0, 4, GL_SHORT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_index));
+					glVertexAttribPointer(C4SSA_BoneIndices1, 4, GL_SHORT, GL_FALSE, sizeof(StdMeshVertex), VERTEX_OFFSET(bone_index) + 4 * sizeof(std::remove_all_extents<decltype(StdMeshVertex::bone_index)>::type));
+					glEnableVertexAttribArray(C4SSA_BoneWeights0);
+					glEnableVertexAttribArray(C4SSA_BoneWeights1);
+					glEnableVertexAttribArray(C4SSA_BoneIndices0);
+					glEnableVertexAttribArray(C4SSA_BoneIndices1);
+				}
+#undef VERTEX_OFFSET
+			}
+
+			// Check if we should draw in wireframe or normal mode
+			if(dwBlitMode & C4GFXBLIT_WIREFRAME)
+				glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+
+			// Render each submesh
+			for (unsigned int i = 0; i < mesh.GetNumSubMeshes(); ++i)
+				RenderSubMeshImpl(projectionMatrix, modelviewMatrix, normalMatrixTranspose, instance, instance.GetSubMeshOrdered(i), dwModClr, dwBlitMode, dwPlayerColor, ctx, parity, bone_ssc, bones_data, bone_count);
+
+			// reset old mode to prevent rendering errors
+			if(dwBlitMode & C4GFXBLIT_WIREFRAME)
+				glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+			glBindVertexArray(0);
+		}
 
 		// Render non-AM_DrawBefore attached meshes
 		for (; attach_iter != instance.AttachedMeshesEnd(); ++attach_iter)
-			RenderAttachedMesh(projectionMatrix, modelviewMatrix, *attach_iter, dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+			RenderAttachedMesh(projectionMatrix, modelviewMatrix, *attach_iter, dwModClr, dwBlitMode, dwPlayerColor, ctx, parity);
 	}
 }
 
 void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float twdt, float thgt, DWORD dwPlayerColor, C4BltTransform* pTransform)
 {
+	if (!pCurrCtx) return;
+
 	// Field of View for perspective projection, in degrees
 	static const float FOV = 60.0f;
 	static const float TAN_FOV = tan(FOV / 2.0f / 180.0f * M_PI);
@@ -1053,6 +1066,62 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 
 	// Vector from origin of mesh to center of mesh
 	const StdMeshVector MeshCenter = (v1 + v2)/2.0f;
+
+	// Lazily query depth buffer precision on the currently bound draw framebuffer
+	if (pCurrCtx->DepthSliceCount == 0)
+	{
+		// Drain any unrelated pre-existing GL error so we only test our attachment query
+		while (glGetError() != GL_NO_ERROR) {}
+		GLint fbo = 0;
+		glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+		GLint depth_bits = 0;
+		glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, fbo == 0 ? GL_DEPTH : GL_DEPTH_ATTACHMENT, GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &depth_bits);
+		if (glGetError() != GL_NO_ERROR) depth_bits = 0;
+		if (depth_bits >= 24)
+			pCurrCtx->DepthSliceCount = 256;
+		else if (depth_bits >= 16)
+			pCurrCtx->DepthSliceCount = 16;
+		else
+			pCurrCtx->DepthSliceCount = 1;
+		pCurrCtx->DepthSliceIndex = 0;
+		pCurrCtx->DepthBufferNeedsClear = true;
+	}
+
+	// Perspective projection has non-linear depth distribution, so give perspective meshes the full
+	// [0, 1] depth range; orthographic meshes share the depth buffer via back-to-front Z-slices.
+	bool used_depth_slice = false;
+	if (fUsePerspective)
+	{
+		if (pCurrCtx->DepthBufferNeedsClear || pCurrCtx->DepthSliceIndex > 0)
+		{
+			glDepthMask(GL_TRUE);
+			glClear(GL_DEPTH_BUFFER_BIT);
+		}
+		glDepthRange(0.0, 1.0);
+		pCurrCtx->DepthSliceIndex = 0;
+		pCurrCtx->DepthBufferNeedsClear = true;
+	}
+	else
+	{
+		if (pCurrCtx->DepthBufferNeedsClear || pCurrCtx->DepthSliceIndex >= pCurrCtx->DepthSliceCount)
+		{
+			glDepthMask(GL_TRUE);
+			glClear(GL_DEPTH_BUFFER_BIT);
+			pCurrCtx->DepthBufferNeedsClear = false;
+			pCurrCtx->DepthSliceIndex = 0;
+		}
+		const int depth_slice = pCurrCtx->DepthSliceIndex++;
+		const int depth_slices = pCurrCtx->DepthSliceCount;
+		if (depth_slices > 1)
+		{
+			const double slot = 1.0 / static_cast<double>(depth_slices);
+			const double gap = slot / 256.0;
+			const double far_d = 1.0 - depth_slice * slot;
+			const double near_d = 1.0 - (depth_slice + 1) * slot + gap;
+			glDepthRange(near_d, far_d);
+			used_depth_slice = true;
+		}
+	}
 
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_BLEND); // TODO: Shouldn't this always be enabled? - blending does not work for meshes without this though.
@@ -1196,20 +1265,18 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 
 	DWORD dwModClr = BlitModulated ? BlitModulateClr : 0xffffffff;
 
-	const C4Rect clipRect = GetClipRect();
-	const C4Rect outRect = GetOutRect();
+	const MeshRenderContext ctx(pFoW, GetClipRect(), GetOutRect());
 
-	RenderMeshImpl(projectionMatrix, modelviewMatrix, instance, dwModClr, dwBlitMode, dwPlayerColor, pFoW, clipRect, outRect, parity);
+	RenderMeshImpl(projectionMatrix, modelviewMatrix, instance, dwModClr, dwBlitMode, dwPlayerColor, ctx, parity);
 
 	// Reset state
 	//glActiveTexture(GL_TEXTURE0);
+	if (used_depth_slice)
+		glDepthRange(0.0, 1.0);
 	glDepthMask(GL_TRUE);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_CULL_FACE);
 	glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
-
-	// TODO: glScissor, so that we only clear the area the mesh covered.
-	glClear(GL_DEPTH_BUFFER_BIT);
 }
 
 #endif // USE_CONSOLE

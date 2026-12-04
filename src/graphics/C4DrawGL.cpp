@@ -111,6 +111,7 @@ void CStdGL::Clear()
 	NoPrimaryClipper();
 	RenderTarget = nullptr;
 	// Clear all shaders
+	C4Shader::FrameTime = C4TimeMilliseconds::NegativeInfinity;
 	SpriteShader.Clear();
 	SpriteShaderMod2.Clear();
 	SpriteShaderBase.Clear();
@@ -138,6 +139,8 @@ void CStdGL::FillBG(DWORD dwClr)
 	if (!pCurrCtx) return;
 	glClearColor((float)GetRedValue(dwClr)/255.0f, (float)GetGreenValue(dwClr)/255.0f, (float)GetBlueValue(dwClr)/255.0f, 0.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	pCurrCtx->DepthBufferNeedsClear = false;
+	pCurrCtx->DepthSliceIndex = 0;
 }
 
 bool CStdGL::UpdateClipper()
