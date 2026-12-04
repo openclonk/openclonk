@@ -157,7 +157,7 @@ void C4ConfigSound::CompileFunc(StdCompiler *compiler)
 
 void C4ConfigNetwork::CompileFunc(StdCompiler *compiler)
 {
-	compiler->Value(mkNamingAdapt(ControlRate,             "ControlRate",          3            ,false, true));
+	compiler->Value(mkNamingAdapt(ControlRate,             "ControlRate",          1            ,false, true));
 	compiler->Value(mkNamingAdapt(ControlPreSend,          "ControlPreSend",       -1            ));
 	compiler->Value(mkNamingAdapt(WorkPath,             "WorkPath",             "Network"     ,false, true));
 	compiler->Value(mkNamingAdapt(Lobby,                   "Lobby",                0             ));

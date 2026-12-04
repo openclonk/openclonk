@@ -34,8 +34,8 @@ enum C4Network2IOProtocol
 	P_UDP, P_TCP, P_NONE = -1
 };
 
-const int C4NetTimer                = 500,  // ms
-          C4NetPingFreq             = 1000, // ms
+const int C4NetTimer                = 250,  // ms
+          C4NetPingFreq             = 500,  // ms
           C4NetStatisticsFreq       = 1000, // ms
           C4NetAcceptTimeout        = 10,   // s
           C4NetPingTimeout          = 30000;// ms

@@ -19,6 +19,7 @@
 #define INC_C4GameControlNetwork
 
 #include "control/C4Control.h"
+#include "network/C4ControlPreSend.h"
 #include "network/C4Network2.h"
 #include "network/C4PacketBase.h"
 
@@ -28,7 +29,8 @@ const int32_t C4ControlBacklog = 100, // (ctrl ticks)
               C4ControlOverflowLimit = 3, // (ctrl ticks)
               C4MaxPreSend = 15; // (frames) - must be smaller than C4ControlBacklog!
 
-const uint32_t C4ControlRequestInterval = 2000; // (ms)
+const uint32_t C4ControlRequestInterval = 500, // (ms) minimum control request interval
+               C4MaxControlRequestInterval = 2000; // (ms) maximum control request interval
 
 enum C4GameControlNetworkMode
 {
@@ -66,8 +68,10 @@ protected:
 	// time started to wait.
 	C4TimeMilliseconds tWaitStart;
 
+	C4ControlPreSendEstimator PreSendEstimator;
+	C4TimeMilliseconds tLastPerfUpdate;
 	int32_t iAvgControlSendTime;
-	int32_t iTargetFPS; // used for PreSend-colculation
+	int32_t iTargetFPS; // used for PreSend-calculation
 
 	// control send / recv status
 	volatile int32_t iControlSent, iControlReady;
@@ -107,7 +111,7 @@ public:
 
 	void Execute(); // by main thread
 	bool CtrlReady(int32_t iTick); // by main thread
-	bool CtrlOverflow(int32_t iTick) const { return fRunning && iControlReady >= iTick + C4ControlOverflowLimit; } // by main thread
+	bool CtrlOverflow(int32_t iTick) const; // by main thread
 	int32_t GetBehind(int32_t iTick) const { return iControlReady - iTick + 1; } // by main thread
 	bool GetControl(C4Control *pCtrl, int32_t iTick); // by main thread
 	bool ClientReady(int32_t iClientID, int32_t iTick); // by main thread
@@ -166,6 +170,9 @@ protected:
 	// sync control
 	void AddSyncCtrlToQueue(const C4Control &Ctrl, int32_t iTick); // by main thread
 	void ExecQueuedSyncCtrl(); // by main thread
+
+	// adaptive request interval
+	uint32_t GetControlRequestInterval() const;
 
 };
 

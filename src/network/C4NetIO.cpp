@@ -2976,10 +2976,14 @@ bool C4NetIOUDP::Execute(int iMaxTime, pollfd *) // (mt-safe)
 	// connection check needed?
 	if (tNextCheck <= C4TimeMilliseconds::Now())
 		DoCheck();
-	// client timeout?
+	// client timeouts and per-peer adaptive timers (ACK flush, NACK retry, tail-loss retransmit)
 	for (Peer *pPeer = pPeerList; pPeer; pPeer = pPeer->Next)
 		if (!pPeer->Closed())
+		{
 			pPeer->CheckTimeout();
+			if (!pPeer->Closed())
+				pPeer->CheckTimers();
+		}
 
 	// do a delayed loopback test once the incoming buffer is empty
 	if (fDelayedLoopbackTest)
@@ -3074,12 +3078,15 @@ C4TimeMilliseconds C4NetIOUDP::GetNextTick(C4TimeMilliseconds tNow) // (mt-safe)
 	// maximum time: check interval
 	C4TimeMilliseconds tTiming = tNextCheck.IsInfinite() ? tNow : std::max(tNow, tNextCheck);
 	
-	// client timeouts (e.g. connection timeout)
+	// client timeouts and adaptive per-peer timers (retransmit, NACK retry, delayed ACK)
 	CStdShareLock PeerListLock(&PeerListCSec);
 	for (Peer *pPeer = pPeerList; pPeer; pPeer = pPeer->Next)
 		if (!pPeer->Closed())
-			if (!pPeer->GetTimeout().IsInfinite())
-				tTiming = std::min(tTiming, pPeer->GetTimeout());
+		{
+			C4TimeMilliseconds tPeerNext = pPeer->GetNextActionTime();
+			if (!tPeerNext.IsInfinite())
+				tTiming = std::min(tTiming, std::max(tNow, tPeerNext));
+		}
 	// return timing value
 	return tTiming;
 }
@@ -3100,7 +3107,16 @@ bool C4NetIOUDP::GetConnStatistic(const addr_t &addr, int *pIRate, int *pORate, 
 	// return statistics
 	if (pIRate) *pIRate = pPeer->GetIRate();
 	if (pORate) *pORate = pPeer->GetORate();
-	if (pLoss) *pLoss = 0;
+	if (pLoss) *pLoss = pPeer->GetLoss();
+	return true;
+}
+
+bool C4NetIOUDP::GetConnRTT(const addr_t &addr, int *pRTT) // (mt-safe)
+{
+	CStdShareLock PeerListLock(&PeerListCSec);
+	Peer *pPeer = GetPeer(addr);
+	if (!pPeer || !pPeer->Open() || !pPeer->HasRTT()) return false;
+	if (pRTT) *pRTT = pPeer->GetSRTT();
 	return true;
 }
 
@@ -3371,10 +3387,31 @@ C4NetIOUDP::Packet *C4NetIOUDP::PacketList::GetPacketFrgm(unsigned int iNr)
 	return nullptr;
 }
 
+C4NetIOUDP::Packet *C4NetIOUDP::PacketList::GetFirstPacket()
+{
+	CStdShareLock ListLock(&ListCSec);
+	return pFront;
+}
+
 C4NetIOUDP::Packet *C4NetIOUDP::PacketList::GetFirstPacketComplete()
 {
 	CStdShareLock ListLock(&ListCSec);
 	return pFront && pFront->Complete() ? pFront : nullptr;
+}
+
+C4TimeMilliseconds C4NetIOUDP::PacketList::GetNewestAckedFirstSent(unsigned int iUntil)
+{
+	CStdShareLock ListLock(&ListCSec);
+	C4TimeMilliseconds tNewest = C4TimeMilliseconds::PositiveInfinity;
+	for (Packet *pPkt = pFront; pPkt; pPkt = pPkt->Next)
+	{
+		if (pPkt->GetNr() + pPkt->FragmentCnt() > iUntil)
+			break;
+		// Karn's algorithm: only sample packets that were never retransmitted
+		if (pPkt->GetRetransmitCount() == 0 && !pPkt->GetFirstSent().IsInfinite())
+			tNewest = pPkt->GetFirstSent();
+	}
+	return tNewest;
 }
 
 bool C4NetIOUDP::PacketList::FragmentPresent(unsigned int iNr)
@@ -3447,7 +3484,13 @@ void C4NetIOUDP::PacketList::Clear()
 // constants
 
 const unsigned int C4NetIOUDP::Peer::iConnectRetries = 5;
-const unsigned int C4NetIOUDP::Peer::iReCheckInterval = 1000; // (ms)
+const unsigned int C4NetIOUDP::Peer::iMinRetransmitInterval = 35; // (ms)
+const unsigned int C4NetIOUDP::Peer::iMaxRetransmitInterval = 1000; // (ms)
+const unsigned int C4NetIOUDP::Peer::iMinReCheckInterval = 40; // (ms)
+const unsigned int C4NetIOUDP::Peer::iMaxReCheckInterval = 1000; // (ms)
+const unsigned int C4NetIOUDP::Peer::iAckCoalesceInterval = 10; // (ms)
+const unsigned int C4NetIOUDP::Peer::iAckCoalesceCount = 2;
+const unsigned int C4NetIOUDP::Peer::iMaxRetransmitBurst = 2;
 
 // construction / destruction
 
@@ -3480,23 +3523,39 @@ bool C4NetIOUDP::Peer::Connect(bool fFailCallback) // (mt-safe)
 
 bool C4NetIOUDP::Peer::Send(const C4NetIOPacket &rPacket) // (mt-safe)
 {
-	CStdLock OutLock(&OutCSec);
-	// encapsulate packet
-	Packet *pnPacket = new Packet(rPacket.Duplicate(), iOPacketCounter);
-	iOPacketCounter += pnPacket->FragmentCnt();
-	pnPacket->GetData().SetAddr(addr);
-	// add it to outgoing packet stack
-	if (!OPackets.AddPacket(pnPacket))
-		return false;
-	// This should be ensured by calling function anyway.
-	// It is not secure to send packets before the connection
-	// is etablished completly.
-	if (eStatus != CS_Works) return true;
-	// send it
-	if (!SendDirect(*pnPacket)) {
-		Close("failed to send packet");
-		return false;
+	bool fShouldUnblock = false;
+	{
+		CStdLock OutLock(&OutCSec);
+		bool fWasEmpty = OPackets.Empty();
+		// encapsulate packet
+		Packet *pnPacket = new Packet(rPacket.Duplicate(), iOPacketCounter);
+		iOPacketCounter += pnPacket->FragmentCnt();
+		pnPacket->GetData().SetAddr(addr);
+		// add it to outgoing packet stack
+		if (!OPackets.AddPacket(pnPacket))
+		{
+			delete pnPacket;
+			return false;
+		}
+		// This should be ensured by calling function anyway.
+		// It is not secure to send packets before the connection
+		// is etablished completly.
+		if (eStatus != CS_Works) return true;
+		// send it
+		pnPacket->MarkSent(C4TimeMilliseconds::Now());
+		if (!SendDirect(*pnPacket))
+		{
+			OutLock.Clear();
+			Close("failed to send packet");
+			return false;
+		}
+		UpdateNextRetransmit();
+		fShouldUnblock = fWasEmpty;
 	}
+	// Wake the network thread when transitioning from idle to unacked so
+	// GetNextTick() picks up the adaptive retransmit deadline immediately.
+	if (fShouldUnblock)
+		pParent->UnBlock();
 	return true;
 }
 
@@ -3504,9 +3563,10 @@ bool C4NetIOUDP::Peer::Check(bool fForceCheck)
 {
 	// only on working connections
 	if (eStatus != CS_Works) return true;
+	C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
 	// prevent re-check (check floods)
 	// instead, ask for other packets that are missing until recheck is allowed
-	bool fNoReCheck = tNextReCheck > C4TimeMilliseconds::Now();
+	bool fNoReCheck = tNextReCheck > tNow;
 	if (!fNoReCheck) iLastPacketAsked = iLastMCPacketAsked = 0;
 	unsigned int iStartAt = fNoReCheck ? std::max(iLastPacketAsked + 1, iIPacketCounter) : iIPacketCounter;
 	unsigned int iStartAtMC = fNoReCheck ? std::max(iLastMCPacketAsked + 1, iIMCPacketCounter) : iIMCPacketCounter;
@@ -3526,9 +3586,15 @@ bool C4NetIOUDP::Peer::Check(bool fForceCheck)
 	if (!fNoReCheck)
 	{
 		if (iEAskCnt)
-			tNextReCheck = C4TimeMilliseconds::Now() + iReCheckInterval;
+		{
+			tNextReCheck = tNow + GetReCheckInterval();
+			if (iReCheckBackoff < 4) ++iReCheckBackoff;
+		}
 		else
+		{
 			tNextReCheck = C4TimeMilliseconds::NegativeInfinity;
+			iReCheckBackoff = 0;
+		}
 	}
 	// something to ask for? (or check forced?)
 	if (iEAskCnt || fForceCheck)
@@ -3548,11 +3614,6 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 	// the packed header is not aligned)
 	unsigned int iNr = pHdr->Nr;
 	(fBroadcasted ? iRIMCPacketCounter : iRIPacketCounter) = std::max<unsigned int>((fBroadcasted ? iRIMCPacketCounter : iRIPacketCounter), iNr);
-#ifdef C4NETIOUDP_OPT_RECV_CHECK_IMMEDIATE
-	// do check
-	if (eStatus == CS_Works)
-		Check(false);
-#endif
 	// what type of packet is it?
 	switch (pHdr->StatusByte & 0x7f)
 	{
@@ -3594,14 +3655,17 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		}
 		// set packet counter
 		if (fBroadcasted)
-			iRIMCPacketCounter = iIMCPacketCounter = pPkt->Nr;
+			iRIMCPacketCounter = iIMCPacketCounter = iLastAckedIMCPacketCounter = pPkt->Nr;
 		else
-			iRIPacketCounter = iIPacketCounter = pPkt->Nr;
+			iRIPacketCounter = iIPacketCounter = iLastAckedIPacketCounter = pPkt->Nr;
 		// clear incoming packets
 		IPackets.Clear();
 		IMCPackets.Clear();
 		
 		tNextReCheck = C4TimeMilliseconds::NegativeInfinity;
+		tDelayedAck = C4TimeMilliseconds::PositiveInfinity;
+		iUnackedRecvCount = 0;
+		iReCheckBackoff = 0;
 
 		iLastPacketAsked = iLastMCPacketAsked = 0;
 		// Activate Multicast?
@@ -3646,6 +3710,12 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		// check size
 		if (rPacket.getSize() != sizeof(ConnOKPacket)) break;
 		const ConnOKPacket *pPkt = getBufPtr<ConnOKPacket>(rPacket);
+		// record initial RTT sample from un-retried Conn -> ConnOK handshake
+		if (fConnSampleValid)
+		{
+			UpdateRTT(std::max<int>(1, C4TimeMilliseconds::Now() - tConnSent));
+			fConnSampleValid = false;
+		}
 		// save port
 		PeerAddr = pPkt->Addr;
 		SetLocalAddr(PacketLocalAddr);
@@ -3681,7 +3751,18 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		if (rPacket.getSize() < sizeof(DataPacketHdr)) return;
 		const DataPacketHdr *pHdr = getBufPtr<DataPacketHdr>(rPacket);
 		// already complet?
-		if (pHdr->Nr < (fBroadcasted ? iIMCPacketCounter : iIPacketCounter)) break;
+		if (pHdr->Nr < (fBroadcasted ? iIMCPacketCounter : iIPacketCounter))
+		{
+			// Sender retransmitted a packet we already delivered (e.g. our ACK was lost or delayed).
+			// Send an ACK so the sender can clear its outgoing queue and stop probing.
+			if (!fBroadcasted && eStatus == CS_Works)
+			{
+				C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
+				if (iIPacketCounter > iLastAckedIPacketCounter || tLastAckSent + iAckCoalesceInterval <= tNow)
+					DoCheck(0, 0, nullptr);
+			}
+			break;
+		}
 		// find or create packet
 		bool fAddPacket = false;
 		PacketList *pPacketList = fBroadcasted ? &IMCPackets : &IPackets;
@@ -3710,12 +3791,16 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 		if (rPacket.getSize() < sizeof(CheckPacketHdr) + (pPkt->AskCount + pPkt->MCAskCount) * sizeof(int)) break;
 		// clear all acknowledged packets
 		CStdLock OutLock(&OutCSec);
+		C4TimeMilliseconds tAckedSent = OPackets.GetNewestAckedFirstSent(pPkt->AckNr);
+		if (!tAckedSent.IsInfinite())
+			UpdateRTT(std::max<int>(1, C4TimeMilliseconds::Now() - tAckedSent));
 		OPackets.ClearPackets(pPkt->AckNr);
 		if (pPkt->MCAckNr > iMCAckPacketCounter)
 		{
 			iMCAckPacketCounter = pPkt->MCAckNr;
 			pParent->ClearMCPackets();
 		}
+		UpdateNextRetransmit();
 		OutLock.Clear();
 		// read ask list (not aligned in the packet)
 		const uint8_t *pAskList = getBufPtr<uint8_t>(rPacket, sizeof(CheckPacketHdr));
@@ -3729,12 +3814,16 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 			bool fMCPacket = i >= pPkt->AskCount;
 			CStdLock OutLock(fMCPacket ? &pParent->OutCSec : &OutCSec);
 			Packet *pPkt2Send = (fMCPacket ? pParent->OPackets : OPackets).GetPacketFrgm(iAsk);
-			if (!pPkt2Send) { Close("starvation"); break; }
+			if (!pPkt2Send) { OutLock.Clear(); Close("starvation"); break; }
 			// send the fragment
+			pPkt2Send->MarkRetransmitted(C4TimeMilliseconds::Now());
 			if (fMCPacket)
 				pParent->BroadcastDirect(*pPkt2Send, iAsk);
 			else
+			{
 				SendDirect(*pPkt2Send, iAsk);
+				UpdateNextRetransmit();
+			}
 		}
 	}
 	break;
@@ -3753,6 +3842,12 @@ void C4NetIOUDP::Peer::OnRecv(const C4NetIOPacket &rPacket, const addr_t &Packet
 	break;
 
 	}
+#ifdef C4NETIOUDP_OPT_RECV_CHECK_IMMEDIATE
+	// Immediately NACK any newly-detected missing packets (after processing
+	// the received packet so we don't NACK a fragment that just arrived).
+	if (eStatus == CS_Works)
+		Check(false);
+#endif
 }
 
 void C4NetIOUDP::Peer::Close(const char *szReason) // (mt-safe)
@@ -3770,11 +3865,106 @@ void C4NetIOUDP::Peer::Close(const char *szReason) // (mt-safe)
 	OnClose(szReason);
 }
 
+C4TimeMilliseconds C4NetIOUDP::Peer::GetNextActionTime()
+{
+	C4TimeMilliseconds tNext = tTimeout;
+	if (eStatus == CS_Works)
+	{
+		{
+			CStdLock OutLock(&OutCSec);
+			if (!tNextRetransmit.IsInfinite())
+				tNext = std::min(tNext, tNextRetransmit);
+		}
+		if (!tDelayedAck.IsInfinite())
+			tNext = std::min(tNext, tDelayedAck);
+		bool fHasGap = (iIPacketCounter < iRIPacketCounter) || (iIMCPacketCounter < iRIMCPacketCounter);
+		if (fHasGap && !tNextReCheck.IsInfinite())
+			tNext = std::min(tNext, tNextReCheck);
+	}
+	return tNext;
+}
+
 void C4NetIOUDP::Peer::CheckTimeout()
 {
 	// check
 	if (C4TimeMilliseconds::Now() > tTimeout)
 		OnTimeout();
+}
+
+void C4NetIOUDP::Peer::CheckTimers()
+{
+	if (eStatus != CS_Works) return;
+	C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
+
+	// 1. Receiver-side adaptive NACK re-check when missing packets remain
+	bool fHasGap = (iIPacketCounter < iRIPacketCounter) || (iIMCPacketCounter < iRIMCPacketCounter);
+	if (fHasGap && tNextReCheck <= tNow)
+		Check(false);
+
+	// 2. Receiver-side immediate / coalesced ACK flush so the sender can clear
+	//    OPackets and measure RTT promptly without waiting for iCheckInterval
+	if (iIPacketCounter > iLastAckedIPacketCounter || iIMCPacketCounter > iLastAckedIMCPacketCounter)
+	{
+		if (iUnackedRecvCount >= iAckCoalesceCount ||
+		    tLastAckSent + iAckCoalesceInterval <= tNow ||
+		    (!tDelayedAck.IsInfinite() && tDelayedAck <= tNow))
+		{
+			DoCheck(0, 0, nullptr);
+		}
+		else if (tDelayedAck.IsInfinite())
+		{
+			tDelayedAck = tNow + iAckCoalesceInterval;
+		}
+	}
+
+	// 3. Sender-side adaptive retransmit / tail-loss probe (TLP)
+	bool fSendFailed = false;
+	bool fSendProbeCheck = false;
+	{
+		CStdLock OutLock(&OutCSec);
+		if (OPackets.Empty())
+		{
+			tNextRetransmit = C4TimeMilliseconds::PositiveInfinity;
+		}
+		else if (!tNextRetransmit.IsInfinite() && tNextRetransmit <= tNow)
+		{
+			unsigned int iSent = 0;
+			for (Packet *pPkt = OPackets.GetFirstPacket(); pPkt && iSent < iMaxRetransmitBurst; pPkt = pPkt->GetNext())
+			{
+				if (pPkt->GetLastSent().IsInfinite()) continue;
+				unsigned int iRTO = GetRetransmitInterval(pPkt->GetRetransmitCount());
+				if (pPkt->GetLastSent() + iRTO <= tNow)
+				{
+					pPkt->MarkRetransmitted(tNow);
+					++iSent;
+					if (pPkt->FragmentCnt() <= 2)
+					{
+						// Small packet (e.g. lockstep control): retransmit directly for 0.5-RTT tail-loss recovery
+						{ CStdLock StatLock(&StatCSec); ++iLoss; }
+						if (!SendDirect(*pPkt))
+						{
+							fSendFailed = true;
+							break;
+						}
+					}
+					else
+					{
+						// Large fragmented packet: send a Check carrying iOPacketCounter so the receiver
+						// selectively NACKs only the specific missing fragment(s).
+						fSendProbeCheck = true;
+					}
+				}
+			}
+			UpdateNextRetransmit();
+		}
+	}
+	if (fSendFailed)
+	{
+		Close("failed to send packet");
+		return;
+	}
+	if (fSendProbeCheck)
+		DoCheck(0, 0, nullptr);
 }
 
 void C4NetIOUDP::Peer::ClearStatistics()
@@ -3784,12 +3974,25 @@ void C4NetIOUDP::Peer::ClearStatistics()
 	iLoss = 0;
 }
 
-bool C4NetIOUDP::Peer::DoConn(bool fMC) // (mt-safe)
+bool C4NetIOUDP::Peer::DoConn(bool fMC, bool fRetry) // (mt-safe)
 {
 	// set status
 	eStatus = CS_Conn;
 	// set timeout
 	SetTimeout(iStdTimeout, iConnectRetries);
+	// track initial Conn send time for RTT estimation (Karn's algorithm: invalidate on retry)
+	if (!fMC)
+	{
+		if (!fRetry)
+		{
+			tConnSent = C4TimeMilliseconds::Now();
+			fConnSampleValid = true;
+		}
+		else
+		{
+			fConnSampleValid = false;
+		}
+	}
 	// send packet (include current outgoing packet counter and mc addr)
 	ConnPacket Pkt;
 	Pkt.StatusByte = uint8_t(IPID_Conn) | (fMC ?  0x80 : 0x00);
@@ -3823,8 +4026,74 @@ bool C4NetIOUDP::Peer::DoCheck(int iAskCnt, int iMCAskCnt, unsigned int *pAskLis
 	pChkPkt->MCAskCount = iMCAskCnt;
 	if (pAskList)
 		Packet.Write(pAskList, iAskListSize, sizeof(CheckPacketHdr));
+	// record ACK state
+	iLastAckedIPacketCounter = iIPacketCounter;
+	iLastAckedIMCPacketCounter = iIMCPacketCounter;
+	iUnackedRecvCount = 0;
+	tLastAckSent = C4TimeMilliseconds::Now();
+	tDelayedAck = C4TimeMilliseconds::PositiveInfinity;
 	// send packet
 	return SendDirect(C4NetIOPacket(Packet, addr));
+}
+
+void C4NetIOUDP::Peer::UpdateRTT(int iSampleMs)
+{
+	iSampleMs = Clamp(iSampleMs, 1, 5000);
+	if (!fHasRTT.load(std::memory_order_relaxed))
+	{
+		iSRTT.store(iSampleMs, std::memory_order_relaxed);
+		iRTTVar.store(std::max(iSampleMs / 2, 10), std::memory_order_relaxed);
+		fHasRTT.store(true, std::memory_order_relaxed);
+	}
+	else
+	{
+		int srtt = iSRTT.load(std::memory_order_relaxed);
+		int rttvar = iRTTVar.load(std::memory_order_relaxed);
+		int iDiff = std::abs(srtt - iSampleMs);
+		// RFC 6298: RTTVAR = 3/4 * RTTVAR + 1/4 * |SRTT - R|, SRTT = 7/8 * SRTT + 1/8 * R
+		rttvar = (3 * rttvar + iDiff + 2) / 4;
+		srtt = (7 * srtt + iSampleMs + 4) / 8;
+		iRTTVar.store(rttvar, std::memory_order_relaxed);
+		iSRTT.store(srtt, std::memory_order_relaxed);
+	}
+}
+
+unsigned int C4NetIOUDP::Peer::GetRetransmitInterval(unsigned int iRetransmitCount) const
+{
+	int iBase = fHasRTT.load(std::memory_order_relaxed)
+		? (iSRTT.load(std::memory_order_relaxed) + std::max(4 * iRTTVar.load(std::memory_order_relaxed), 20))
+		: 150;
+	unsigned int iClamped = static_cast<unsigned int>(Clamp<int>(iBase, iMinRetransmitInterval, iMaxRetransmitInterval));
+	unsigned int iShift = std::min<unsigned int>(iRetransmitCount, 4);
+	return std::min<unsigned int>(iMaxRetransmitInterval, iClamped << iShift);
+}
+
+unsigned int C4NetIOUDP::Peer::GetReCheckInterval() const
+{
+	int iBase = fHasRTT.load(std::memory_order_relaxed)
+		? (iSRTT.load(std::memory_order_relaxed) + std::max(2 * iRTTVar.load(std::memory_order_relaxed), 20))
+		: 150;
+	unsigned int iClamped = static_cast<unsigned int>(Clamp<int>(iBase, iMinReCheckInterval, iMaxReCheckInterval));
+	unsigned int iShift = std::min<unsigned int>(iReCheckBackoff, 4);
+	return std::min<unsigned int>(iMaxReCheckInterval, iClamped << iShift);
+}
+
+void C4NetIOUDP::Peer::UpdateNextRetransmit()
+{
+	if (eStatus != CS_Works || OPackets.Empty())
+	{
+		tNextRetransmit = C4TimeMilliseconds::PositiveInfinity;
+		return;
+	}
+	C4TimeMilliseconds tEarliest = C4TimeMilliseconds::PositiveInfinity;
+	unsigned int iChecked = 0;
+	for (Packet *pPkt = OPackets.GetFirstPacket(); pPkt && iChecked < 8; pPkt = pPkt->GetNext(), ++iChecked)
+	{
+		if (pPkt->GetLastSent().IsInfinite()) continue;
+		C4TimeMilliseconds tDue = pPkt->GetLastSent() + GetRetransmitInterval(pPkt->GetRetransmitCount());
+		tEarliest = std::min(tEarliest, tDue);
+	}
+	tNextRetransmit = tEarliest;
 }
 
 bool C4NetIOUDP::Peer::SendDirect(const Packet &rPacket, unsigned int iNr)
@@ -3885,6 +4154,30 @@ void C4NetIOUDP::Peer::OnConn()
 		Close("closed");
 		return;
 	}
+	// transmit any packets queued before the connection finished opening
+	bool fSendFailed = false;
+	{
+		CStdLock OutLock(&OutCSec);
+		C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
+		for (Packet *pPkt = OPackets.GetFirstPacket(); pPkt; pPkt = pPkt->GetNext())
+		{
+			if (pPkt->GetFirstSent().IsInfinite())
+			{
+				pPkt->MarkSent(tNow);
+				if (!SendDirect(*pPkt))
+				{
+					fSendFailed = true;
+					break;
+				}
+			}
+		}
+		UpdateNextRetransmit();
+	}
+	if (fSendFailed)
+	{
+		Close("failed to send packet");
+		return;
+	}
 	// do packet callback (in case the peer sent data while the connection was in progress)
 	CheckCompleteIPackets();
 }
@@ -3911,6 +4204,7 @@ void C4NetIOUDP::Peer::CheckCompleteIPackets()
 	//  yet)
 
 	// check for complete incoming packets
+	bool fDelivered = false;
 	Packet *pPkt;
 	while ((pPkt = IPackets.GetFirstPacketComplete()))
 	{
@@ -3921,6 +4215,8 @@ void C4NetIOUDP::Peer::CheckCompleteIPackets()
 			pParent->pCB->OnPacket(pPkt->GetData(), pParent);
 		// advance packet counter
 		iIPacketCounter = pPkt->GetNr() + pPkt->FragmentCnt();
+		++iUnackedRecvCount;
+		fDelivered = true;
 		// remove packet from queue
 		int iNr = pPkt->GetNr();
 		IPackets.DeletePacket(pPkt);
@@ -3935,10 +4231,18 @@ void C4NetIOUDP::Peer::CheckCompleteIPackets()
 			pParent->pCB->OnPacket(pPkt->GetData(), pParent);
 		// advance packet counter
 		iIMCPacketCounter = pPkt->GetNr() + pPkt->FragmentCnt();
+		++iUnackedRecvCount;
+		fDelivered = true;
 		// remove packet from queue
 		int iNr = pPkt->GetNr();
 		IMCPackets.DeletePacket(pPkt);
 		assert(!IMCPackets.GetPacketFrgm(iNr)); (void)iNr;
+	}
+	if (fDelivered)
+	{
+		iReCheckBackoff = 0;
+		if (iIPacketCounter >= iRIPacketCounter && iIMCPacketCounter >= iRIMCPacketCounter)
+			tNextReCheck = C4TimeMilliseconds::NegativeInfinity;
 	}
 }
 
@@ -3965,7 +4269,7 @@ void C4NetIOUDP::Peer::OnTimeout()
 		{
 			int iRetryCnt = iRetries - 1;
 			// call DoConn (will set timeout)
-			DoConn(fMultiCast);
+			DoConn(fMultiCast, true);
 			// set retry count
 			iRetries = iRetryCnt;
 			return;
@@ -4070,7 +4374,7 @@ void C4NetIOUDP::ClearMCPackets()
 		// find minimum acknowledged packet number
 		unsigned int iAckNr = pPeerList->GetMCAckPacketCounter();
 		for (Peer *pPeer = pPeerList->Next; pPeer; pPeer = pPeer->Next)
-			iAckNr = std::min(iAckNr, pPeerList->GetMCAckPacketCounter());
+			iAckNr = std::min(iAckNr, pPeer->GetMCAckPacketCounter());
 		// clear packets
 		OPackets.ClearPackets(iAckNr);
 	}

@@ -27,7 +27,8 @@
 C4GameControlNetwork::C4GameControlNetwork(C4GameControl *pnParent)
 		: fEnabled(false), fRunning(false), iClientID(C4ClientIDUnknown),
 		fActivated(false), iTargetTick(-1),
-		iControlPreSend(1), tWaitStart(C4TimeMilliseconds::PositiveInfinity), iAvgControlSendTime(0), iTargetFPS(38),
+		iControlPreSend(1), tWaitStart(C4TimeMilliseconds::PositiveInfinity),
+		tLastPerfUpdate(C4TimeMilliseconds::NegativeInfinity), iAvgControlSendTime(0), iTargetFPS(38),
 		iControlSent(0), iControlReady(0),
 		pCtrlStack(nullptr),
 		tNextControlRequest(0),
@@ -57,7 +58,11 @@ bool C4GameControlNetwork::Init(int32_t inClientID, bool fnHost, int32_t iStartT
 	// ok
 	fEnabled = true; fRunning = false;
 	iTargetFPS = 38;
-	tNextControlRequest = C4TimeMilliseconds::Now() + C4ControlRequestInterval;
+	PreSendEstimator.Reset();
+	tLastPerfUpdate = C4TimeMilliseconds::NegativeInfinity;
+	iAvgControlSendTime = 0;
+	iControlPreSend = 1;
+	tNextControlRequest = C4TimeMilliseconds::Now() + GetControlRequestInterval();
 	tWaitStart = C4TimeMilliseconds::PositiveInfinity;
 	return true;
 }
@@ -65,6 +70,8 @@ bool C4GameControlNetwork::Init(int32_t inClientID, bool fnHost, int32_t iStartT
 void C4GameControlNetwork::Clear() // by main thread
 {
 	fEnabled = false; fRunning = false;
+	PreSendEstimator.Reset();
+	tLastPerfUpdate = C4TimeMilliseconds::NegativeInfinity;
 	iAvgControlSendTime = 0;
 	ClearCtrl(); ClearClients();
 	// clear sync control
@@ -96,6 +103,18 @@ bool C4GameControlNetwork::CtrlReady(int32_t iTick) // by main thread
 	CheckCompleteCtrl(false);
 	// control ready?
 	return iControlReady >= iTick;
+}
+
+bool C4GameControlNetwork::CtrlOverflow(int32_t iTick) const // by main thread
+{
+	if (!fRunning) return false;
+	int32_t iOverflowLimit = ComputeControlOverflowLimit(iControlPreSend, pParent->ControlRate, C4ControlOverflowLimit);
+	return iControlReady >= iTick + iOverflowLimit;
+}
+
+uint32_t C4GameControlNetwork::GetControlRequestInterval() const
+{
+	return ComputeControlRequestIntervalMs(iAvgControlSendTime, C4ControlRequestInterval, C4MaxControlRequestInterval);
 }
 
 bool C4GameControlNetwork::GetControl(C4Control *pCtrl, int32_t iTick) // by main thread
@@ -343,7 +362,7 @@ void C4GameControlNetwork::SetRunning(bool fnRunning, int32_t inTargetTick) // b
 	if (fRunning)
 	{
 		// control may be missing for a while from now on before it is lost
-		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
+		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + GetControlRequestInterval());
 		// refresh client list
 		CopyClientList(Game.Clients);
 		// check for complete ctrl
@@ -370,6 +389,8 @@ void C4GameControlNetwork::SetCtrlMode(C4GameControlNetworkMode enMode) // by ma
 	if (eMode == enMode) return;
 	// set mode
 	eMode = enMode;
+	PreSendEstimator.Reset();
+	tLastPerfUpdate = C4TimeMilliseconds::NegativeInfinity;
 	// changed to decentral? rebroadcast all own control
 	if (enMode == CNM_Decentral)
 	{
@@ -391,11 +412,16 @@ void C4GameControlNetwork::CalcPerformance(int32_t iCtrlTick)
 	CStdLock ClientLock(&ClientsCSec);
 	// should only be called if ready
 	assert(CtrlReady(iCtrlTick));
-	// calc perfomance for all clients
-	int32_t iClientsPing=0; int32_t iPingClientCount=0; int32_t iNumTunnels=0; int32_t iHostPing=0;
+	// calc performance for all clients and collect peer ping samples
+	C4ControlPreSendInput PreSendIn;
+	PreSendIn.fDecentral = (eMode == CNM_Decentral);
+	PreSendIn.fHost = fHost;
+	PreSendIn.iTargetFPS = iTargetFPS;
+	PreSendIn.iManualPreSend = Config.Network.ControlPreSend;
+	PreSendIn.iMaxPreSend = C4MaxPreSend;
+
 	for (C4GameControlClient *pClient = pClients; pClient; pClient = pClient->pNext)
 	{
-		// Some rudimentary PreSend-calculation
 		// get associated connection - nullptr for self
 		C4Network2Client *pNetClt = ::Network.Clients.GetClientByID(pClient->getClientID());
 		if (pNetClt && !pNetClt->isLocal())
@@ -403,16 +429,19 @@ void C4GameControlNetwork::CalcPerformance(int32_t iCtrlTick)
 			C4Network2IOConnection *pConn = pNetClt->getMsgConn();
 			if (!pConn)
 				// remember tunnel
-				++iNumTunnels;
+				++PreSendIn.iNumTunnels;
 			else
-				// store ping
-				if (pClient->getClientID() == C4ClientIDHost)
-					iHostPing = pConn->getPingTime();
-				else
+			{
+				// store ping (ignore unknown ping == -1)
+				int32_t iPing = pConn->getPingTime();
+				if (iPing >= 0)
 				{
-					iClientsPing += pConn->getPingTime();
-					++iPingClientCount;
+					if (pClient->getClientID() == C4ClientIDHost)
+						PreSendIn.iHostPing = iPing;
+					else
+						PreSendIn.DirectPeerPings.push_back(iPing);
 				}
+			}
 		}
 		// Performance statistics
 		// find control (may not be found, if we only got the complete ctrl)
@@ -421,34 +450,22 @@ void C4GameControlNetwork::CalcPerformance(int32_t iCtrlTick)
 		// calc stats
 		pClient->AddPerf(pCtrl->getTime() - tWaitStart);
 	}
-	// Now do PreSend-calcs based on ping times
-	int32_t iControlSendTime;
-	if (eMode == CNM_Decentral)
-	{
-		// average ping time
-		iControlSendTime = (iClientsPing + iHostPing * (iNumTunnels + 1)) / (iPingClientCount + iNumTunnels + 1);
-		// decentral mode: Only half the ping is used if there are no tunnels
-		if (!iNumTunnels) iControlSendTime /= 2;
-	}
+
+	// Elapsed wall-clock time since previous performance update (ControlRate-independent)
+	C4TimeMilliseconds tNow = C4TimeMilliseconds::Now();
+	if (!tLastPerfUpdate.IsInfinite())
+		PreSendIn.iElapsedMs = std::max<int32_t>(1, tNow - tLastPerfUpdate);
 	else
+		PreSendIn.iElapsedMs = (pParent->ControlRate * 1000) / std::max<int32_t>(iTargetFPS, 1);
+	tLastPerfUpdate = tNow;
+
+	// Update PreSend estimator
+	int32_t iBestPreSend = PreSendEstimator.Update(PreSendIn, getControlPreSend());
+	iAvgControlSendTime = PreSendEstimator.GetAvgControlSendTimeUs();
+	if (getControlPreSend() != iBestPreSend)
 	{
-		// central mode: Control must go to host and back
-		iControlSendTime = iHostPing;
-	}
-	// calc some average
-	if (iControlSendTime)
-	{
-		iAvgControlSendTime = (iAvgControlSendTime * 149 + iControlSendTime * 1000) / 150;
-		// now calculate the all-time optimum PreSend there is
-		int32_t iBestPreSend = Clamp((iTargetFPS * iAvgControlSendTime) / 1000000 + 1, 1, 15);
-		// fixed PreSend?
-		if (iTargetFPS <= 0) iBestPreSend = -iTargetFPS;
-		// Ha! Set it!
-		if (getControlPreSend() != iBestPreSend)
-		{
-			setControlPreSend(iBestPreSend);
-			::GraphicsSystem.FlashMessage(FormatString("PreSend: %d  - TargetFPS: %d", iBestPreSend, iTargetFPS).c_str());
-		}
+		setControlPreSend(iBestPreSend);
+		::GraphicsSystem.FlashMessage(FormatString("PreSend: %d  - TargetFPS: %d", iBestPreSend, iTargetFPS).c_str());
 	}
 }
 
@@ -731,7 +748,7 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 				if (pClient->getNextControl() <= iControlReady)
 					pClient->SetNextControl(iControlReady + 1);
 		// request missing control only once it has been missing for a while
-		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
+		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + GetControlRequestInterval());
 		// tell the main thread to move on
 		if (fSetEvent && Game.GameGo && iControlReady >= ::Control.ControlTick)
 			Application.NextTick();
@@ -760,7 +777,7 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 		else
 			::Network.Clients.BroadcastMsgToConnClients(Pkt);
 		// set time for next request
-		tNextControlRequest = C4TimeMilliseconds::Now() + C4ControlRequestInterval;
+		tNextControlRequest = C4TimeMilliseconds::Now() + GetControlRequestInterval();
 	}
 }
 
@@ -810,7 +827,7 @@ C4GameControlPacket *C4GameControlNetwork::PackCompleteCtrl(int32_t iTick)
 		::Network.Clients.BroadcastMsgToConnClients(MkC4NetIOPacket(PID_Control, *pComplete));
 
 	// advance control request time
-	tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
+	tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + GetControlRequestInterval());
 
 	// return
 	return pComplete;

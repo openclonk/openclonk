@@ -655,6 +655,7 @@ public:
 
 	bool GetStatistic(int *pBroadcastRate) override;
 	bool GetConnStatistic(const addr_t &addr, int *pIRate, int *pORate, int *pLoss) override;
+	bool GetConnRTT(const addr_t &addr, int *pRTT);
 	void ClearStatistic() override;
 
 protected:
@@ -713,6 +714,10 @@ protected:
 		nr_t iNr;
 		C4NetIOPacket Data;
 		std::unique_ptr<bool[]> pFragmentGot;
+		// transmission timing (for outgoing packets)
+		C4TimeMilliseconds tFirstSent{C4TimeMilliseconds::PositiveInfinity};
+		C4TimeMilliseconds tLastSent{C4TimeMilliseconds::PositiveInfinity};
+		unsigned int iRetransmitCount{0};
 
 	public:
 		// data access
@@ -721,6 +726,22 @@ protected:
 		nr_t                 GetNr()      const { return iNr; }
 		bool                 Empty()      const { return Data.isNull(); }
 		bool                 Multicast()  const { return !!(Data.getStatus() & 0x80); }
+		Packet              *GetNext()    const { return Next; }
+
+		// transmission tracking
+		void MarkSent(C4TimeMilliseconds tNow)
+		{
+			if (tFirstSent.IsInfinite()) tFirstSent = tNow;
+			tLastSent = tNow;
+		}
+		void MarkRetransmitted(C4TimeMilliseconds tNow)
+		{
+			tLastSent = tNow;
+			++iRetransmitCount;
+		}
+		C4TimeMilliseconds GetFirstSent() const { return tFirstSent; }
+		C4TimeMilliseconds GetLastSent() const { return tLastSent; }
+		unsigned int GetRetransmitCount() const { return iRetransmitCount; }
 
 		// fragmention
 		nr_t                 FragmentCnt() const;
@@ -752,8 +773,11 @@ protected:
 	public:
 		Packet *GetPacket(unsigned int iNr);
 		Packet *GetPacketFrgm(unsigned int iNr);
+		Packet *GetFirstPacket();
 		Packet *GetFirstPacketComplete();
 		bool FragmentPresent(unsigned int iNr);
+		bool Empty() const { return iPacketCnt == 0; }
+		C4TimeMilliseconds GetNewestAckedFirstSent(unsigned int iUntil);
 
 		bool AddPacket(Packet *pPacket);
 		bool DeletePacket(Packet *pPacket);
@@ -775,7 +799,13 @@ protected:
 
 		// constants
 		static const unsigned int iConnectRetries; // = 5
-		static const unsigned int iReCheckInterval; // = 1000 (ms)
+		static const unsigned int iMinRetransmitInterval; // = 35 (ms)
+		static const unsigned int iMaxRetransmitInterval; // = 1000 (ms)
+		static const unsigned int iMinReCheckInterval; // = 40 (ms)
+		static const unsigned int iMaxReCheckInterval; // = 1000 (ms)
+		static const unsigned int iAckCoalesceInterval; // = 10 (ms)
+		static const unsigned int iAckCoalesceCount; // = 2
+		static const unsigned int iMaxRetransmitBurst; // = 2
 
 		// parent class
 		C4NetIOUDP *const pParent;
@@ -819,6 +849,23 @@ protected:
 		// connection check time limit.
 		C4TimeMilliseconds tNextReCheck;
 		unsigned int iLastPacketAsked, iLastMCPacketAsked;
+		unsigned int iReCheckBackoff{0};
+
+		// receiver ACK coalescing state
+		unsigned int iLastAckedIPacketCounter{0}, iLastAckedIMCPacketCounter{0};
+		unsigned int iUnackedRecvCount{0};
+		C4TimeMilliseconds tLastAckSent{C4TimeMilliseconds::NegativeInfinity};
+		C4TimeMilliseconds tDelayedAck{C4TimeMilliseconds::PositiveInfinity};
+
+		// sender-side adaptive retransmit / tail-loss probe state (protected by OutCSec)
+		C4TimeMilliseconds tNextRetransmit{C4TimeMilliseconds::PositiveInfinity};
+
+		// RTT estimation (RFC 6298)
+		std::atomic<bool> fHasRTT{false};
+		std::atomic<int> iSRTT{100};
+		std::atomic<int> iRTTVar{50};
+		C4TimeMilliseconds tConnSent{C4TimeMilliseconds::PositiveInfinity};
+		bool fConnSampleValid{false};
 
 		// timeout time.
 		C4TimeMilliseconds tTimeout;
@@ -856,9 +903,11 @@ protected:
 		// acknowledgment check
 		unsigned int GetMCAckPacketCounter() const { return iMCAckPacketCounter; }
 
-		// timeout checking
+		// timeout checking & adaptive timers
 		C4TimeMilliseconds GetTimeout() { return tTimeout; }
+		C4TimeMilliseconds GetNextActionTime();
 		void CheckTimeout();
+		void CheckTimers();
 
 		// selected for broadcast?
 		bool doBroadcast() const { return fDoBroadcast; }
@@ -877,13 +926,19 @@ protected:
 		int GetIRate() const { return iIRate; }
 		int GetORate() const { return iORate; }
 		int GetLoss() const { return iLoss; }
+		bool HasRTT() const { return fHasRTT.load(std::memory_order_relaxed); }
+		int GetSRTT() const { return iSRTT.load(std::memory_order_relaxed); }
 		void ClearStatistics();
 
 	protected:
 
 		// helpers
-		bool DoConn(bool fMC);
+		bool DoConn(bool fMC, bool fRetry = false);
 		bool DoCheck(int iAskCnt = 0, int iMCAskCnt = 0, unsigned int *pAskList = nullptr);
+		void UpdateRTT(int iSampleMs);
+		unsigned int GetRetransmitInterval(unsigned int iRetransmitCount = 0) const;
+		unsigned int GetReCheckInterval() const;
+		void UpdateNextRetransmit(); // caller must hold OutCSec
 
 		// sending
 		bool SendDirect(const Packet &rPacket, unsigned int iNr = ~0);
