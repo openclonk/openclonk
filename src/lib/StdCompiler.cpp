@@ -96,9 +96,8 @@ void StdCompilerBinWrite::WriteValue(const T &rValue)
 {
 	// Copy data
 	if (fSecondPass)
-		// KNOWN BUG: undefined behaviour: iPos is not aligned for T, so this is a
-		// misaligned write (found by UBSan). Use memcpy instead.
-		*getMBufPtr<T>(Buf, iPos) = rValue;
+		// iPos is not aligned for T
+		std::memcpy(getMBufPtr<char>(Buf, iPos), &rValue, sizeof(rValue));
 	iPos += sizeof(rValue);
 }
 
@@ -206,10 +205,8 @@ inline void StdCompilerBinRead::ReadValue(T &rValue)
 	// Pufferüberhang prüfen
 	if (iPos + sizeof(T) > Buf.getSize())
 		{ excEOF(); return; }
-	// Kopieren
-	// KNOWN BUG: undefined behaviour: misaligned read, same as in StdCompilerBinWrite::WriteValue.
-	// Use memcpy instead.
-	rValue = *getBufPtr<T>(Buf, iPos);
+	// Kopieren (iPos is not aligned for T)
+	std::memcpy(&rValue, getBufPtr<char>(Buf, iPos), sizeof(T));
 	iPos += sizeof(T);
 }
 
