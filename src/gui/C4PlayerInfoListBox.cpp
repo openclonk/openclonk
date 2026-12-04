@@ -993,7 +993,7 @@ C4PlayerInfoListBox::TeamListItem::TeamListItem(C4PlayerInfoListBox *pForListBox
 	}
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_Team);
-	pNameLabel = new C4GUI::Label(szTeamName, iIconSize + IconLabelSpacing, (iIconSize - pFont->GetLineHeight())/2, ALeft, pList->GetTextColor(), pFont, false);
+	pNameLabel = new C4GUI::Label(szTeamName, iIconSize + IconLabelSpacing, (iIconSize - pFont->GetFontHeight())/2, ALeft, pList->GetTextColor(), pFont, false);
 	if (fEvaluation && pTeam && pTeam->GetIconSpec() && *pTeam->GetIconSpec())
 	{
 		C4FacetSurface fctSymbol;

@@ -309,7 +309,7 @@ namespace C4GUI
 	int32_t Dialog::GetDefaultTitleHeight()
 	{
 		// default title font
-		return std::min<int32_t>(::GraphicsResource.TextFont.GetLineHeight(), C4GUI_MinWoodBarHgt);
+		return std::min<int32_t>(::GraphicsResource.TextFont.GetFontHeight(), C4GUI_MinWoodBarHgt);
 	}
 
 	void Dialog::SetTitle(const char *szTitle, bool fShowCloseButton)
@@ -790,7 +790,7 @@ namespace C4GUI
 		// create subtitle (only with upperboard)
 		if (szSubtitle && *szSubtitle && HasUpperBoard())
 		{
-			AddElement(pSubTitle = new Label(szSubtitle, rcClientRect.Wdt, C4UpperBoardHeight-::GraphicsResource.CaptionFont.GetLineHeight()/2-25-GetMarginTop(), ARight, C4GUI_CaptionFontClr, &::GraphicsResource.TextFont));
+			AddElement(pSubTitle = new Label(szSubtitle, rcClientRect.Wdt, C4UpperBoardHeight-::GraphicsResource.CaptionFont.GetFontHeight()/2-25-GetMarginTop(), ARight, C4GUI_CaptionFontClr, &::GraphicsResource.TextFont));
 			pSubTitle->SetToolTip(szTitle);
 		}
 		else pSubTitle = nullptr;
@@ -804,10 +804,10 @@ namespace C4GUI
 		{
 			// not using dlg label, which is a wooden label
 			if (HasUpperBoard())
-				pFullscreenTitle = new Label(szTitle, 0, C4UpperBoardHeight/2 - ::GraphicsResource.TitleFont.GetLineHeight()/2-GetMarginTop(), ALeft, C4GUI_CaptionFontClr, &::GraphicsResource.TitleFont);
+				pFullscreenTitle = new Label(szTitle, 0, C4UpperBoardHeight/2 - ::GraphicsResource.TitleFont.GetFontHeight()/2-GetMarginTop(), ALeft, C4GUI_CaptionFontClr, &::GraphicsResource.TitleFont);
 			else
 				// non-woodbar: Title is centered and in big font
-				pFullscreenTitle = new Label(szTitle, GetClientRect().Wdt/2, C4UpperBoardHeight/2 - ::GraphicsResource.TitleFont.GetLineHeight()/2-GetMarginTop(), ACenter, C4GUI_FullscreenCaptionFontClr, &::GraphicsResource.TitleFont);
+				pFullscreenTitle = new Label(szTitle, GetClientRect().Wdt/2, C4UpperBoardHeight/2 - ::GraphicsResource.TitleFont.GetFontHeight()/2-GetMarginTop(), ACenter, C4GUI_FullscreenCaptionFontClr, &::GraphicsResource.TitleFont);
 			AddElement(pFullscreenTitle);
 			pFullscreenTitle->SetToolTip(szTitle);
 		}

@@ -137,7 +137,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 
 	if (options & Flag::TITLE) {
 		// draw scenario title
-		pDraw->StringOut(Game.ScenarioTitle.c_str(), TitleFont, 1.0f, cgo.Surface, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt - iVMargin - TitleFont.GetLineHeight(), 0xdddddddd, ARight, false);
+		pDraw->StringOut(Game.ScenarioTitle.c_str(), TitleFont, 1.0f, cgo.Surface, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt - iVMargin - TitleFont.GetFontHeight(), 0xdddddddd, ARight, false);
 	}
 
 	if (options & Flag::PROGRESS) {
@@ -153,7 +153,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 			pDraw->DrawBoxDw(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iHIndent + 1 + iProgressBarWdt*iProgress / 100, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - 1, 0xb0ff0000);
 		}
 		pDraw->StringOut(FormatString("%i%%", iProgress).c_str(), rProgressBarFont, 1.0f, cgo.Surface,
-			cgo.Wdt / 2, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - rProgressBarFont.GetLineHeight() / 2 - iProgressBarHgt / 2, 0xffffffff,
+			cgo.Wdt / 2, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - rProgressBarFont.GetFontHeight() / 2 - iProgressBarHgt / 2, 0xffffffff,
 			ACenter, true);
 	}
 

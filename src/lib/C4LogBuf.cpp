@@ -211,12 +211,12 @@ void C4LogBuffer::AppendLines(const char *szLine, CStdFont *pFont, DWORD dwClr, 
 			if (iLineIndex && !Indent.empty())
 			{
 				int32_t iIndentWdt, Q;
-				pFont->GetTextExtent(Indent.c_str(), iIndentWdt, Q, true);
+				pFont->GetTextExtent(Indent.c_str(), iIndentWdt, Q, fMarkup);
 				iBreakWdt -= iIndentWdt;
 			}
 			// get number of characters printable into this line
 			const char *szNextLine;
-			int iNumChars = pFont->GetMessageBreak(szLine, &szNextLine, iBreakWdt);
+			int iNumChars = pFont->GetMessageBreak(szLine, &szNextLine, iBreakWdt, 1.0f, fMarkup);
 			// make sure not to break markup
 			if (fMarkup)
 			{

@@ -182,7 +182,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	if (Count!=C4MN_Item_NoCount)
 	{
 		std::string szCount = FormatString("%ix",Count);
-		pDraw->TextOut(szCount.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetLineHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+		pDraw->TextOut(szCount.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 	}
 }
 
@@ -1024,7 +1024,7 @@ void C4Menu::UpdateElementPositions()
 			if (!pPrev || (!pPrev->IsSelectable || !pCurr->IsSelectable)) yOff += C4MN_DlgLineMargin; else yOff += C4MN_DlgOptionLineMargin;
 			// determine item height.
 			std::string sText;
-			int32_t iAssumedItemHeight = ::GraphicsResource.FontRegular.GetLineHeight();
+			int32_t iAssumedItemHeight = ::GraphicsResource.FontRegular.GetFontHeight();
 			int32_t iWdt, iAvailWdt = ItemWidth, iSymWdt;
 			for (;;)
 			{

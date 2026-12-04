@@ -99,7 +99,7 @@ namespace C4GUI
 	int32_t Edit::GetCustomEditHeight(CStdFont *pUseFont)
 	{
 		// edit height for custom font: Make it so edits and wooden labels have same height
-		return std::max<int32_t>(pUseFont->GetLineHeight()+3, C4GUI_MinWoodBarHgt);
+		return std::max<int32_t>(pUseFont->GetFontHeight()+3, C4GUI_MinWoodBarHgt);
 	}
 
 	void Edit::ClearText()
@@ -531,7 +531,7 @@ namespace C4GUI
 		pDraw->ApplyZoom(nclx2, ncly2);
 		fOwnClip = pDraw->SetPrimaryClipper(nclx1, ncly1, nclx2, ncly2);
 		// get usable height of edit field
-		int32_t iHgt = pFont->GetLineHeight(), iY0;
+		int32_t iHgt = pFont->GetFontHeight(), iY0;
 		if (rcClientRect.Hgt <= iHgt)
 		{
 			// very narrow edit field: use all of it

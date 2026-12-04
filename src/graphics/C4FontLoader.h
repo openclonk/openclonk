@@ -24,6 +24,8 @@
 #include "graphics/C4Surface.h"
 #include "graphics/C4FontLoaderCustomImages.h"
 
+#include <unordered_map>
+
 // Font rendering flags
 #define STDFONT_CENTERED    0x0001
 #define STDFONT_TWOSIDED    0x0002
@@ -89,30 +91,57 @@ protected:
 
 	C4Surface *sfcCurrent;  // current surface font data can be written to at runtime
 	int32_t iCurrentSfcX, iCurrentSfcY; // current character rendering position
+	int32_t iCurrentRowHgt; // tallest glyph packed in the current atlas row
 
-	int iHSpace; // horizontal space to be added betwen two characters
-	int iGfxLineHgt; // height of chaacters; may be larger than line height
+	int iHSpace; // horizontal space to be added between two characters (kept for legacy IsSameAsID)
+	int iGfxLineHgt; // height of characters; may be larger than line height
+	int iBaseline; // distance from top of line to font baseline (in pixels)
 	DWORD dwWeight; // font weight (usually FW_NORMAL or FW_BOLD)
 	bool fDoShadow; // if the font is shadowed
+	bool fHasKerning; // whether the underlying vector font provides kerning pairs
 
-	C4Facet fctAsciiTexCoords[256-' '];     // texture coordinates of ASCII letters
-	std::map<uint32_t, C4Facet> fctUnicodeMap; // texture coordinates of Unicode letters
+	struct GlyphData
+	{
+		C4Facet facet;         // tight glyph rect in atlas surface; Surface == nullptr for empty glyphs
+		bool rendered{false};  // whether AddRenderedChar has been attempted
+		uint32_t glyphIndex{0};// FreeType glyph index (for kerning)
+		float advanceX{0.0f};  // horizontal pen advance in pixels
+		int32_t bearingX{0};   // signed horizontal offset from pen X to left edge of facet
+		int32_t bearingY{0};   // signed vertical offset from baseline to top edge of facet
+
+		void Default()
+		{
+			facet.Default();
+			rendered = false;
+			glyphIndex = 0;
+			advanceX = 0.0f;
+			bearingX = 0;
+			bearingY = 0;
+		}
+	};
+
+	GlyphData asciiGlyphs[128 - ' ']; // cached metrics and texture coordinates of ASCII letters
+	std::unordered_map<uint32_t, GlyphData> unicodeGlyphs; // cached metrics and texture coordinates of Unicode letters
+	std::unordered_map<uint64_t, float> kerningCache; // cached kerning deltas keyed by (prevGlyph << 32) | curGlyph
 
 	CustomImages *pCustomImages; // callback class for custom images
 
 	CStdVectorFont *pVectorFont; // class assumed to be held externally!
 
-	bool AddSurface();
+	bool AddSurface(bool fKeepLocked = false);
 	bool CheckRenderedCharSpace(uint32_t iCharWdt, uint32_t iCharHgt);
-	bool AddRenderedChar(uint32_t dwChar, C4Facet *pfctTarget);
+	bool AddRenderedChar(uint32_t dwChar, GlyphData &rTarget);
 
-	C4Facet &GetCharacterFacet(uint32_t c)
+	const GlyphData &GetGlyphData(uint32_t c)
 	{
-		if (c<128) return fctAsciiTexCoords[c-' ']; else return GetUnicodeCharacterFacet(c);
+		if (c >= ' ' && c < 128) return asciiGlyphs[c - ' '];
+		return GetUnicodeGlyphData(c);
 	}
-	C4Facet &GetUnicodeCharacterFacet(uint32_t c);
+	const GlyphData &GetUnicodeGlyphData(uint32_t c);
+	float GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex);
 
-	int iLineHgt;        // height of one line of font (in pixels)
+	int iLineHgt;        // height of one line of font including line spacing (in pixels)
+	int iFontHgt;        // height of the font glyphs without extra line spacing (in pixels)
 #endif
 
 public:
@@ -133,8 +162,11 @@ public:
 	// get height of the font in pixels (without line spacing)
 	inline int GetFontHeight() const
 	{
-		// Currently, we do not use spacing between lines - if someone implements that, this needs to be adjusted.
-		return GetLineHeight();
+#ifdef USE_CONSOLE
+		return 1;
+#else
+		return iFontHgt;
+#endif
 	}
 	// Sometimes, only the width of a text is needed
 	int32_t GetTextWidth(const char *szText, bool fCheckMarkup = true) { int32_t x, y; GetTextExtent(szText, x, y, fCheckMarkup); return x; }
@@ -143,7 +175,7 @@ public:
 	int BreakMessage(const char *szMsg, int iWdt, char *szOut, int iMaxOutLen, bool fCheckMarkup, float fZoom=1.0f);
 	int BreakMessage(const char *szMsg, int iWdt, std::string *pOut, bool fCheckMarkup, float fZoom=1.0f);
 	// get message break and pos after message break - does not regard any manual line breaks!
-	int GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBreakWidth, float fZoom=1.0f);
+	int GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBreakWidth, float fZoom=1.0f, bool fCheckMarkup=true);
 
 	// ctor
 	CStdFont();

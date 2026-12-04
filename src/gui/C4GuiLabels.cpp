@@ -173,14 +173,14 @@ namespace C4GUI
 		pDraw->StorePrimaryClipper();
 		pDraw->SetPrimaryClipper(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
 		pDraw->TextOut(sText.c_str()
-, *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetLineHeight())/2-1, dwFgClr, iAlign);
+, *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetFontHeight())/2-1, dwFgClr, iAlign);
 		pDraw->RestorePrimaryClipper();
 	}
 
 	int32_t WoodenLabel::GetDefaultHeight(CStdFont *pUseFont)
 	{
 		if (!pUseFont) pUseFont = &(::GraphicsResource.TextFont);
-		return std::max<int32_t>(pUseFont->GetLineHeight(), C4GUI_MinWoodBarHgt);
+		return std::max<int32_t>(pUseFont->GetFontHeight(), C4GUI_MinWoodBarHgt);
 	}
 
 	void WoodenLabel::SetIcon(const C4Facet &rfctIcon)
@@ -315,7 +315,7 @@ namespace C4GUI
 		// print out progress text
 		std::string szPrg = FormatString("%i%%", 100 * iProgress / iMax);
 		pDraw->TextOut(szPrg.c_str(),
- rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetLineHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
+ rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetFontHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
 	}
 
 

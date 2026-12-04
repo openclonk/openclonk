@@ -425,16 +425,16 @@ CStdFont &C4GraphicsResource::GetFontByHeight(int32_t iHgt, float *pfZoom)
 {
 	// get optimal font for given control size
 	CStdFont *pUseFont;
-	if (iHgt <= MiniFont.GetLineHeight()) pUseFont = &MiniFont;
-	else if (iHgt <= TextFont.GetLineHeight()) pUseFont = &TextFont;
-	else if (iHgt <= CaptionFont.GetLineHeight()) pUseFont = &CaptionFont;
+	if (iHgt <= MiniFont.GetFontHeight()) pUseFont = &MiniFont;
+	else if (iHgt <= TextFont.GetFontHeight()) pUseFont = &TextFont;
+	else if (iHgt <= CaptionFont.GetFontHeight()) pUseFont = &CaptionFont;
 	else pUseFont = &TitleFont;
 	// determine zoom
 	if (pfZoom)
 	{
-		int32_t iLineHgt = pUseFont->GetLineHeight();
-		if (iLineHgt)
-			*pfZoom = (float) iHgt / (float) iLineHgt;
+		int32_t iFontHgt = pUseFont->GetFontHeight();
+		if (iFontHgt)
+			*pfZoom = (float) iHgt / (float) iFontHgt;
 		else
 			*pfZoom = 1.0f; // error
 	}

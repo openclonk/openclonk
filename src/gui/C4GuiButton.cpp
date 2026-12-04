@@ -96,12 +96,12 @@ namespace C4GUI
 		// draw text
 		int32_t iTextHgt = rcBounds.Hgt-2;
 		CStdFont &rUseFont =
-		  (::GraphicsResource.TitleFont.GetLineHeight() > iTextHgt ?
-		   (::GraphicsResource.CaptionFont.GetLineHeight() > iTextHgt ?
+		  (::GraphicsResource.TitleFont.GetFontHeight() > iTextHgt ?
+		   (::GraphicsResource.CaptionFont.GetFontHeight() > iTextHgt ?
 		    ::GraphicsResource.TextFont :
 		    ::GraphicsResource.CaptionFont) :
 				   ::GraphicsResource.TitleFont);
-		iTextHgt = rUseFont.GetLineHeight();
+		iTextHgt = rUseFont.GetFontHeight();
 		pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4GUI_ButtonFontClr, ACenter, true);
 	}
 

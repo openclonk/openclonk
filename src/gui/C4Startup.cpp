@@ -99,16 +99,16 @@ CStdFont &C4StartupGraphics::GetBlackFontByHeight(int32_t iHgt, float *pfZoom)
 {
 	// get optimal font for given control size
 	CStdFont *pUseFont;
-	if (iHgt <= BookSmallFont.GetLineHeight()) pUseFont = &BookSmallFont;
-	else if (iHgt <= BookFont.GetLineHeight()) pUseFont = &BookFont;
-	else if (iHgt <= BookFontCapt.GetLineHeight()) pUseFont = &BookFontCapt;
+	if (iHgt <= BookSmallFont.GetFontHeight()) pUseFont = &BookSmallFont;
+	else if (iHgt <= BookFont.GetFontHeight()) pUseFont = &BookFont;
+	else if (iHgt <= BookFontCapt.GetFontHeight()) pUseFont = &BookFontCapt;
 	else pUseFont = &BookFontTitle;
 	// determine zoom
 	if (pfZoom)
 	{
-		int32_t iLineHgt = pUseFont->GetLineHeight();
-		if (iLineHgt)
-			*pfZoom = (float) iHgt / (float) iLineHgt;
+		int32_t iFontHgt = pUseFont->GetFontHeight();
+		if (iFontHgt)
+			*pfZoom = (float) iHgt / (float) iFontHgt;
 		else
 			*pfZoom = 1.0f; // error
 	}

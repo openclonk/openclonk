@@ -1801,21 +1801,22 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 	// but we only break text when the window /would/ crop it otherwise.
 	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
 	int minRequiredTextHeight = 0;
+	const bool allowTextScroll = !(style & C4ScriptGuiWindowStyleFlag::NoCrop) && rcBounds.Wdt > C4GUI_ScrollBarWdt * 3;
 	if (strBuf && !(style & C4ScriptGuiWindowStyleFlag::NoCrop))
 	{
 		const int32_t rawTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true));
-		// enable auto scroll
-		if (rawTextHeight - 1 > rcBounds.Hgt)
+		// enable auto scroll (skip scrollbar on tiny icon/button controls too narrow to fit one)
+		if (allowTextScroll && rawTextHeight - 1 > rcBounds.Hgt)
 		{
 			// If we need to scroll, we will also have to add a scrollbar that takes up some width.
 			// Recalculate the actual height, taking into account the scrollbar.
 			// This is not done in the calculation earlier, because then e.g. a 2x1em field could not contain two letters
 			// but would immediately add a linebreak.
 			// In the case that this window auto-resizes (FitChildren), the small additional margin to the bottom should not matter much.
-			const int32_t actualTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - pScrollBar->rcBounds.Wdt, true));
+			const int32_t actualTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true));
 			minRequiredTextHeight = actualTextHeight;
 		}
-		else
+		else if (allowTextScroll || (style & C4ScriptGuiWindowStyleFlag::FitChildren))
 		{
 			// Otherwise, still set the minimum size to the text height (without scrollbar).
 			// This is necessary so that e.g. Style::FitChildren works properly with pure text windows.
@@ -2005,7 +2006,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		if (target || id)
 		{
 			std::string buf = FormatString("%s(%d)", target ? target->GetName() : "", id);
-			pDraw->TextOut(buf.c_str(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - ::GraphicsResource.FontCaption.GetLineHeight(), 0xffff00ff, ARight);
+			pDraw->TextOut(buf.c_str(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - ::GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
 		}
 		//StdStrBuf buf2 = FormatString("(%d, %d, %d, %d)", rcBounds.x, rcBounds.y, rcBounds.Wdt, rcBounds.Hgt);
 		//pDraw->TextOut(buf2.getData(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);

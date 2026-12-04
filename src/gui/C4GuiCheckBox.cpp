@@ -116,15 +116,15 @@ namespace C4GUI
 		// right of it: checkbox text
 		CStdFont *pUseFont = pFont ? pFont : &(::GraphicsResource.TextFont);
 		int32_t yOff; float fZoom;
-		if (pUseFont->GetLineHeight() <= rcBounds.Hgt)
+		if (pUseFont->GetFontHeight() <= rcBounds.Hgt)
 		{
-			yOff = std::max<int32_t>(rcBounds.Hgt - pUseFont->GetLineHeight(), 0)/2;
+			yOff = std::max<int32_t>(rcBounds.Hgt - pUseFont->GetFontHeight(), 0)/2;
 			fZoom = 1.0f;
 		}
 		else
 		{
 			yOff = 0;
-			fZoom = (float) rcBounds.Hgt / std::max(pUseFont->GetLineHeight(), 1);
+			fZoom = (float) rcBounds.Hgt / std::max(pUseFont->GetFontHeight(), 1);
 		}
 		pDraw->TextOut(sCaption.c_str()
 , *pUseFont, fZoom, cgo.Surface, x0 + rcBounds.Hgt + C4GUI_CheckBoxLabelSpacing, y0 + yOff, fEnabled ? dwEnabledClr : dwDisabledClr, ALeft, true);

@@ -876,7 +876,7 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 		iY = ty+th - int((iVal-iMinVal) / dv * th);
 		pDraw->DrawLineDw(cgo.Surface, tx-AxisMarkerLen, iY, tx-1, iY, C4RGB(0x91, 0x91, 0x91));
 		sbuf = FormatString("%d", (int) iVal);
-		pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, tx-AxisMarkerLen, iY-rFont.GetLineHeight()/2, 0xff7f7f7f, ARight, false);
+		pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, tx-AxisMarkerLen, iY-rFont.GetFontHeight()/2, 0xff7f7f7f, ARight, false);
 	}
 	// draw graph series(es)
 	int iSeries = 0;

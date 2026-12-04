@@ -173,7 +173,7 @@ namespace C4GUI
 		{
 			pDraw->StorePrimaryClipper();
 			pDraw->SubPrimaryClipper(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
-			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + ::GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetLineHeight())/2, dwFontClr, ALeft);
+			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + ::GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, dwFontClr, ALeft);
 			pDraw->RestorePrimaryClipper();
 		}
 		// draw selection highlight
@@ -218,7 +218,7 @@ namespace C4GUI
 
 	int32_t ComboBox::GetDefaultHeight()
 	{
-		return ::GraphicsResource.TextFont.GetLineHeight() + 4;
+		return ::GraphicsResource.TextFont.GetFontHeight() + 4;
 	}
 
 	void ComboBox::SetText(const char *szToText)

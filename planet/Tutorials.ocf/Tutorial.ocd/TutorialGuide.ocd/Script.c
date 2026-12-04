@@ -120,7 +120,6 @@ private func InitializeMenu()
 	var menu_width = 25; // in percentage of whole screen
 	var meny_offset = 4; // in em
 	var menu_height = 6; // in em, should correspond to six lines of text
-	var text_margin = 1; // margins in 1/10 em
 	
 	// Menu proplist.
 	prop_menu =
@@ -145,7 +144,9 @@ private func InitializeMenu()
 	};
 	var prop_text = 
 	{
-		Left = Format("0%%%s", ToEmString(10 * menu_height + text_margin)),
+		Left = Format("0%%%s", ToEmString(10 * menu_height + 4)),
+		Top = "0%+0.45em",
+		Bottom = "100%-0.45em",
 		// 'Right' will be set on update
 		Target = this,
 		ID = 2,
@@ -155,7 +156,7 @@ private func InitializeMenu()
 	{
 		Target = this,
 		ID = 3,
-		Left = Format("100%%-%dem", menu_height / 2),
+		Left = "100%-4.2em",
 		Top = Format("100%%-%dem", menu_height / 2),
 		Symbol = Icon_Arrow,
 		GraphicsName = "Down",
@@ -170,7 +171,7 @@ private func InitializeMenu()
 	{
 		Target = this,
 		ID = 4,
-		Left = Format("100%%-%dem", menu_height / 2),
+		Left = "100%-4.2em",
 		Bottom = Format("0%%+%dem", menu_height / 2),
 		Symbol = Icon_Arrow,
 		GraphicsName = "Up",
@@ -223,10 +224,10 @@ private func UpdateGuideMenu(string guide_message, bool has_next, bool has_prev,
 	// Don't usually leave a margin for the text - just when actually showing buttons.
 	var is_showing_buttons = has_next || has_close || has_prev;
 	
-	var text_right_side = "100%";
+	var text_right_side = "100%-0.4em";
 	if (is_showing_buttons)
 	{
-		text_right_side = Format("100%-2.9em");
+		text_right_side = "100%-4.4em";
 	}
 	GuiUpdate({Right = text_right_side, Text = guide_message}, id_menu, prop_menu.text.ID, this);
 	

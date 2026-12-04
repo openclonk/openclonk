@@ -59,7 +59,7 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 		pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}
 	// Scenario title
-	pDraw->TextOut(Game.ScenarioTitle.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetLineHeight() / 2, 0xFFFFFFFF);
+	pDraw->TextOut(Game.ScenarioTitle.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetFontHeight() / 2, 0xFFFFFFFF);
 }
 
 void C4UpperBoard::Init(C4Facet &cgo)
@@ -72,5 +72,5 @@ void C4UpperBoard::Init(C4Facet &cgo)
 	// Generate textposition
 	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 	TextWidth = ::GraphicsResource.FontRegular.GetTextWidth(cTimeString.c_str());
-	TextYPosition = cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetLineHeight() / 2;
+	TextYPosition = cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetFontHeight() / 2;
 }
