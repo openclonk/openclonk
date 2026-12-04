@@ -36,16 +36,16 @@ Default=1000
 
 [ParameterDef]
 Name=Wait for runtime join
-Description=Slow the last phase down until a client joins the running game (network tests).
+Description=Frames per second of the last phase until a client joins the running game (network tests).
 ID=WaitForJoin
 Default=0
 
 	[Options]
 
 		[Option]
-		Name=No
+		Name=Do not wait
 		Value=0
 
 		[Option]
-		Name=Yes
-		Value=1
+		Name=15 frames per second
+		Value=15

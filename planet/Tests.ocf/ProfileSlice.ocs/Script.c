@@ -16,9 +16,6 @@
 
 static const PS_BasePhaseFrames = 360;
 static const PS_NumCrew = 16;
-// Frames per second of the last phase while a runtime join is awaited
-// (--scenpar=WaitForJoin=1, see tools/ci_network.py).
-static const PS_WaitForJoinSpeed = 15;
 
 static ps_player;
 static ps_phase_frames;
@@ -123,12 +120,13 @@ func PS_Tick()
 	{
 		// A network test expects a client to join the running game, and
 		// the other clients quit at a fixed frame. Give a slow joiner time:
-		// the last phase runs slowly until it has joined. That changes
-		// only the wall clock time, not what happens in the game.
+		// the last phase runs at --scenpar=WaitForJoin=<frames per second>
+		// until it has joined. That changes only the wall clock time, not
+		// what happens in the game.
 		if (SCENPAR_WaitForJoin && !ps_runtime_join && ps_phase == GetLength(PS_Phases) - 1)
 		{
 			Log("ProfileSlice: waiting for the runtime join");
-			SetGameSpeed(PS_WaitForJoinSpeed);
+			SetGameSpeed(SCENPAR_WaitForJoin);
 		}
 		return FX_OK;
 	}
