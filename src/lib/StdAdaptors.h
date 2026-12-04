@@ -779,12 +779,17 @@ struct StdIntPackAdapt
 	StdIntPackAdapt(T &rVal) : rVal(rVal) { }
 	T &rVal;
 
+	// The type T is promoted to for the shifts, and its unsigned counterpart:
+	// left shifts are done unsigned, because they may shift out bits of
+	// negative values (wrapping around like two's complement)
+	typedef decltype(+T()) prom_t;
+	typedef typename std::make_unsigned<prom_t>::type uprom_t;
+	static inline prom_t shiftLeft(prom_t x, int bits) { return prom_t(uprom_t(x) << bits); }
+
 	inline T clearUpper(T x) const
 	{
 		const int CLEARBITS = 8 * sizeof(T) - 7;
-		// KNOWN BUG: undefined behaviour: left shift of a negative value / out of range
-		// (found by UBSan); same in the decoding loop below (data << i).
-		return (x << CLEARBITS) >> CLEARBITS;
+		return shiftLeft(x, CLEARBITS) >> CLEARBITS;
 	}
 
 	void CompileFunc(StdCompiler *pComp) const
@@ -827,8 +832,10 @@ struct StdIntPackAdapt
 				// read byte
 				pComp->Value(tmp);
 				// add to value
+				if (i >= int(8 * sizeof(prom_t)))
+					pComp->excCorrupt("IntPackAdapt: too many bytes");
 				data = clearUpper(T(tmp));
-				val = (data << i) | (val & ((1 << i) - 1));
+				val = shiftLeft(data, i) | (val & ((1 << i) - 1));
 				// next byte
 				i+=7;
 			}
