@@ -1172,11 +1172,9 @@ static void fill_edge_structure(CPolyEdge *edge, int *i1, int *i2)
 	}
 	edge->y = i1[1];
 	edge->bottom = i2[1] - 1;
-	// KNOWN BUG: undefined behaviour: left-shifting a negative value here and on the
-	// next line (found by UBSan). Use multiplication by (1 << POLYGON_FIX_SHIFT)
-	// instead; check the determinism checksums, since this is simulation code.
-	edge->dx = ((i2[0] - i1[0]) << POLYGON_FIX_SHIFT) / (i2[1] - i1[1]);
-	edge->x = (i1[0] << POLYGON_FIX_SHIFT) + (1 << (POLYGON_FIX_SHIFT - 1)) - 1;
+	// The values may be negative, so shift them unsigned
+	edge->dx = int(unsigned(i2[0] - i1[0]) << POLYGON_FIX_SHIFT) / (i2[1] - i1[1]);
+	edge->x = int(unsigned(i1[0]) << POLYGON_FIX_SHIFT) + (1 << (POLYGON_FIX_SHIFT - 1)) - 1;
 	edge->prev = nullptr;
 	edge->next = nullptr;
 	if (edge->dx < 0)
