@@ -36,6 +36,12 @@ The test must not use the internet: no masterserver or league signup, no
 netpuncher, no UPnP, no LAN discovery. All ports are picked at random among
 the free ones.
 
+Every process tells the others only its loopback address
+(Network.LoopbackOnly), so the network interfaces of the machine do not
+matter. With OC_NETWORK_ALL_ADDRESSES=1 they announce all their addresses
+like in a normal game, and the clients connect to the host over all of
+them at once: a test of multi-homed hosts.
+
 usage: ci_network.py <build dir>
 """
 import os
@@ -102,6 +108,7 @@ class Process:
 		os.mkdir(self.userdata)
 		self.config = os.path.join(self.userdata, 'config.txt')
 		path = os.path.join(self.userdata, '').replace('\\', '\\\\')
+		loopback_only = 0 if os.environ.get('OC_NETWORK_ALL_ADDRESSES') == '1' else 1
 		with open(self.config, 'w') as f:
 			f.write('[General]\nUserDataPath="%s"\nParticipants=""\n' % path)
 			# Stay off the internet and the local network: no signup,
@@ -110,7 +117,7 @@ class Process:
 			# CI runners (Docker bridges and the like) must not matter.
 			f.write('[Network]\nNick="%s"\nMasterServerSignUp=0\nLeagueServerSignUp=0\n'
 			        'PuncherAddress=""\nEnableUPnP=0\nPortDiscovery=-1\nPortRefServer=%d\n'
-			        'LoopbackOnly=1\n' % (name, refserver))
+			        'LoopbackOnly=%d\n' % (name, refserver, loopback_only))
 		self.args = [server, '--config=' + self.config, '--language=US', '--nosignup',
 		             '--tcpport=%d' % tcp, '--udpport=%d' % udp]
 		if with_player:
