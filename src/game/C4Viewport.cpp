@@ -755,9 +755,9 @@ void C4Viewport::AdjustPosition(bool immediate)
 void C4Viewport::CenterPosition()
 {
 	// center viewport position on map
-	// set center position
-	SetViewX(::Landscape.GetWidth()/2 + ViewWdt/Zoom/2);
-	SetViewY(::Landscape.GetHeight()/2 + ViewHgt/Zoom/2);
+	// set center position (Zoom is 0 for empty viewports, e.g. on servers)
+	SetViewX(::Landscape.GetWidth()/2 + (Zoom ? ViewWdt/Zoom/2 : 0));
+	SetViewY(::Landscape.GetHeight()/2 + (Zoom ? ViewHgt/Zoom/2 : 0));
 }
 
 void C4Viewport::UpdateBordersX()
