@@ -1399,8 +1399,10 @@ void C4Network2IOConnection::SetStatus(C4Network2IOConnStatus nStatus)
 {
 	if (nStatus != Status)
 	{
-		// Connection can't return from these
-		assert(!isClosed());
+		// Connection can't return from these. Another thread may have closed
+		// it since the caller looked (e.g. the main thread accepting a
+		// connection that the network thread just closed): keep it closed.
+		if (isClosed()) return;
 		// set status
 		Status = nStatus;
 		if (isHalfAccepted()) fWasHalfAccepted = true;
