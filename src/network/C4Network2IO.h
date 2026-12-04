@@ -79,6 +79,8 @@ protected:
 
 	// allow incoming connections?
 	bool fAllowConnect{false};
+	// Clear(): release the remaining events instead of handling them
+	bool fDiscardEvents{false};
 
 	// connection acceptance
 	struct AutoAccept

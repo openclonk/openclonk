@@ -179,10 +179,13 @@ void C4Network2IO::Clear() // by main thread
 	// process remaining events
 	C4InteractiveThread &Thread = Application.InteractiveThread;
 	Thread.ProcessEvents();
-	// clear event callbacks
-	Thread.ClearCallback(Ev_Net_Conn, this);
-	Thread.ClearCallback(Ev_Net_Disconn, this);
-	Thread.ClearCallback(Ev_Net_Packet, this);
+	// Stop the network thread from using the net i/o classes first: until it
+	// stopped, it could accept new connections that nobody would close.
+	Thread.RemoveProc(this);
+	if (pNetIODiscover) Thread.RemoveProc(pNetIODiscover.get());
+	if (pNetIO_TCP) Thread.RemoveProc(pNetIO_TCP);
+	if (pNetIO_UDP) Thread.RemoveProc(pNetIO_UDP);
+	if (pRefServer) Thread.RemoveProc(pRefServer.get());
 	// close all connections
 	CStdLock ConnListLock(&ConnListCSec);
 	for (C4Network2IOConnection *pConn = pConnList, *pNext; pConn; pConn = pNext)
@@ -196,12 +199,22 @@ void C4Network2IO::Clear() // by main thread
 	pConnList = nullptr;
 	ConnListLock.Clear();
 	// close net i/o classes
-	Thread.RemoveProc(this);
-	if (pNetIODiscover) { Thread.RemoveProc(pNetIODiscover.get()); pNetIODiscover.reset(); }
-	if (pNetIO_TCP) { Thread.RemoveProc(pNetIO_TCP); delete pNetIO_TCP; pNetIO_TCP = nullptr; }
-	if (pNetIO_UDP) { Thread.RemoveProc(pNetIO_UDP); delete pNetIO_UDP; pNetIO_UDP = nullptr; }
-	if (pRefServer) { Thread.RemoveProc(pRefServer.get()); pRefServer.reset(); }
+	pNetIODiscover.reset();
+	delete pNetIO_TCP; pNetIO_TCP = nullptr;
+	delete pNetIO_UDP; pNetIO_UDP = nullptr;
+	pRefServer.reset();
 	UPnPMgr.reset();
+	// Closing the connections queued disconnection events, and the network
+	// thread may have queued packets until it stopped. These events hold
+	// references to the connections, which would never be deleted: release
+	// them without handling the events.
+	fDiscardEvents = true;
+	Thread.ProcessEvents();
+	fDiscardEvents = false;
+	// clear event callbacks
+	Thread.ClearCallback(Ev_Net_Conn, this);
+	Thread.ClearCallback(Ev_Net_Disconn, this);
+	Thread.ClearCallback(Ev_Net_Packet, this);
 	// remove auto-accepts
 	ClearAutoAccept();
 	// reset flags
@@ -247,9 +260,6 @@ bool C4Network2IO::ConnectWithSocket(const C4NetIO::addr_t &addr, C4Network2IOPr
 	uint32_t iConnID = iNextConnID++;
 	C4NetIO::addr_t paddr;
 	// create connection object and add to list
-	// KNOWN BUG: connections created here and in OnConn() leak together with their
-	// queued packets (found by LeakSanitizer in tools/ci_network.py, so the network
-	// test runs with detect_leaks=0 in the linux-asan CI job).
 	C4Network2IOConnection *pConn = new C4Network2IOConnection();
 	pConn->Set(pNetIO, eProt, paddr, addr, CS_Connect, szPassword, iConnID);
 	pConn->SetCCore(nCCore);
@@ -678,7 +688,8 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 	{
 		C4Network2IOConnection *pConn = reinterpret_cast<C4Network2IOConnection *>(pEventData);
 		// do callback
-		::Network.OnConn(pConn);
+		if (!fDiscardEvents)
+			::Network.OnConn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -689,7 +700,8 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 		C4Network2IOConnection *pConn = reinterpret_cast<C4Network2IOConnection *>(pEventData);
 		assert(pConn->isClosed());
 		// do callback
-		::Network.OnDisconn(pConn);
+		if (!fDiscardEvents)
+			::Network.OnDisconn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -699,7 +711,8 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 	{
 		NetEvPacketData *pData = reinterpret_cast<NetEvPacketData *>(pEventData);
 		// handle
-		HandlePacket(pData->Packet, pData->Conn, false);
+		if (!fDiscardEvents)
+			HandlePacket(pData->Packet, pData->Conn, false);
 		// clear up
 		pData->Conn->DelRef();
 		delete pData;
