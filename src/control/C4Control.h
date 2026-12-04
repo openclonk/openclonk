@@ -84,7 +84,6 @@ public:
 	void Take(C4Control &Ctrl) { Pkts.Take(Ctrl.Pkts); }
 	void Append(const C4Control &Ctrl) { Pkts.Append(Ctrl.Pkts); }
 	void Copy(const C4Control &Ctrl) { Clear(); Pkts.Append(Ctrl.Pkts); }
-	void Remove(C4IDPacket *pPkt) { Pkts.Remove(pPkt); }
 	void Delete(C4IDPacket *pPkt) { Pkts.Delete(pPkt); }
 
 	// control execution
