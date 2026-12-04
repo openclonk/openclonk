@@ -330,8 +330,12 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 		return Blit8(sfcSource, int(fx), int(fy), int(fwdt), int(fhgt), sfcTarget, int(tx), int(ty), int(twdt), int(thgt), fSrcColKey, pTransform);
 	}
 
-	// bound
-	if (ClipAll) return true;
+	// bound (ClipAll may be stale if the target was resized; PrepareRendering refreshes it)
+	if (ClipAll)
+	{
+		PrepareRendering(sfcTarget);
+		if (ClipAll) return true;
+	}
 	// inside screen?
 	if (twdt<=0 || thgt<=0) return false;
 	// prepare rendering to surface
@@ -585,8 +589,12 @@ bool C4Draw::StringOut(const char *szText, CStdFont &rFont, float fZoom, C4Surfa
 
 bool C4Draw::StringOut(const char *szText, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol, BYTE byForm, bool fDoMarkup, C4Markup &Markup, CStdFont *pFont, float fZoom)
 {
-	// clip
-	if (ClipAll) return true;
+	// clip (ClipAll may be stale if the target was resized; PrepareRendering refreshes it)
+	if (ClipAll)
+	{
+		PrepareRendering(sfcDest);
+		if (ClipAll) return true;
+	}
 	// safety
 	if (!PrepareRendering(sfcDest)) return false;
 	// convert align

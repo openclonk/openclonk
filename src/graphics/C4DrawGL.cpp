@@ -817,6 +817,8 @@ bool CStdGL::InvalidateDeviceObjects()
 	bool fSuccess=true;
 	// deactivate
 	Active=false;
+	// GL viewport must be set again for whatever context comes next
+	ClipperTargetWdt = ClipperTargetHgt = -1;
 	// invalidate font objects
 	// invalidate primary surfaces
 	if (lines_tex)
@@ -911,6 +913,7 @@ void CStdGL::Default()
 	C4Draw::Default();
 	pCurrCtx = nullptr;
 	iPixelFormat=0;
+	ClipperTargetWdt = ClipperTargetHgt = -1;
 	sfcFmt=0;
 	Workarounds.LowMaxVertexUniformCount = false;
 	Workarounds.ForceSoftwareTransform = false;
