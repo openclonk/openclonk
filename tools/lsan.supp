@@ -1,8 +1,4 @@
 # LeakSanitizer suppressions for the CI sanitizer job (LSAN_OPTIONS=suppressions=...)
 #
-# Both leak once at startup because of the static initialization order (see
-# the KNOWN BUG comments): the global Game calls these Default() functions
-# before the global Landscape and MessageInput are constructed, and their
-# constructors then overwrite what Default() allocated.
-leak:C4Landscape::Default
-leak:C4MessageInput::Default
+# Add entries as "leak:<function>", with a comment explaining why the leak is
+# known and not fixed yet. Currently there are none.
