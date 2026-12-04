@@ -342,6 +342,8 @@ void C4GameControlNetwork::SetRunning(bool fnRunning, int32_t inTargetTick) // b
 	// run?
 	if (fRunning)
 	{
+		// control may be missing for a while from now on before it is lost
+		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
 		// refresh client list
 		CopyClientList(Game.Clients);
 		// check for complete ctrl
@@ -682,13 +684,6 @@ void C4GameControlNetwork::ClearCtrl(int32_t iBeforeTick) // by main thread
 	}
 }
 
-// KNOWN BUG: control that gets lost is requested again only while there is a
-// target tick (status change). While the game runs freely, nobody asks for it:
-// in central mode the host waits for the missing client control and the clients
-// wait for the host, so the whole game stalls. tools/ci_network.py saw such
-// stalls after a runtime join (host logged "Unhandled packet (status 04)": a
-// forward request dropped on a connection whose acceptance the main thread had
-// not handled yet, fixed in C4Network2IO::HandlePacket).
 void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 {
 	// only when running (client list may be invalid)
@@ -707,6 +702,7 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 			if (iStopTick < 0 || iStopTick > pSyncCtrlQueue->getCtrlTick())
 				iStopTick = pSyncCtrlQueue->getCtrlTick();
 		// pack control?
+		bool fPacked = !pComplete;
 		if (!pComplete)
 		{
 			// own control not ready?
@@ -726,6 +722,16 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 			break;
 		// ok, control for this tick is ready
 		iControlReady++;
+		// Got the complete control from another client (the host, or in
+		// decentral mode as the answer to a control request)? It contains the
+		// control of all clients up to this tick, which must not be packed
+		// again into the control of the next tick.
+		if (!fPacked)
+			for (C4GameControlClient *pClient = pClients; pClient; pClient = pClient->pNext)
+				if (pClient->getNextControl() <= iControlReady)
+					pClient->SetNextControl(iControlReady + 1);
+		// request missing control only once it has been missing for a while
+		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + C4ControlRequestInterval);
 		// tell the main thread to move on
 		if (fSetEvent && Game.GameGo && iControlReady >= ::Control.ControlTick)
 			Application.NextTick();
@@ -733,16 +739,23 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 	// clear old ctrl
 	if (::Control.ControlTick >= C4ControlBacklog)
 		ClearCtrl(::Control.ControlTick - C4ControlBacklog);
-	// target ctrl tick to reach?
-	if (iControlReady < iTargetTick &&
+	// Control missing for the target tick or for the tick the main thread waits
+	// for, and no progress for a while? Then it got lost (a connection failed
+	// to send it, a packet was dropped): request it again. Nobody would send
+	// it again otherwise, and in central mode the host would wait for a
+	// client's control while the clients wait for the host.
+	int32_t iNeededTick = std::max<int32_t>(iTargetTick, ::Control.ControlTick);
+	if (iControlReady < iNeededTick &&
 	    (!fActivated || iControlSent > iControlReady) &&
 	    C4TimeMilliseconds::Now() >= tNextControlRequest)
 	{
 		Application.InteractiveThread.ThreadLogS("Network: Recovering: Requesting control for tick %d...", iControlReady + 1);
 		// make request
 		C4NetIOPacket Pkt = MkC4NetIOPacket(PID_ControlReq, C4PacketControlReq(iControlReady + 1));
-		// send control requests
-		if (eMode == CNM_Central)
+		// send control requests: clients that get their control from the host
+		// ask the host, everybody else asks all clients (the host in central
+		// mode needs the clients' own control)
+		if (eMode != CNM_Decentral && !fHost)
 			::Network.Clients.SendMsgToHost(Pkt);
 		else
 			::Network.Clients.BroadcastMsgToConnClients(Pkt);
