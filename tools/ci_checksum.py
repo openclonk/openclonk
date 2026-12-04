@@ -42,7 +42,11 @@ def link(target, name):
 		# junctions need no special privileges
 		subprocess.run(['cmd', '/c', 'mklink', '/J', name, target], check=True, stdout=subprocess.DEVNULL)
 	else:
-		os.symlink(target, name)
+		try:
+			os.symlink(target, name)
+		except FileExistsError:
+			# another test run with the same build folder was faster
+			pass
 
 
 def provide_data(build_dir):
