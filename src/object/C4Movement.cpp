@@ -666,8 +666,15 @@ void C4Object::CopyMotion(C4Object *from_object)
 
 void C4Object::ForcePosition(C4Real target_x, C4Real target_y)
 {
+	const float dx = fixtof(target_x) - fixtof(fix_x);
+	const float dy = fixtof(target_y) - fixtof(fix_y);
 	fix_x = target_x;
 	fix_y = target_y;
+	// Suppress interpolation on teleports/warps (> 32px jump) while preserving small adjustments
+	if (dx * dx + dy * dy > 32.0f * 32.0f)
+	{
+		ResetRenderInterpolation();
+	}
 	UpdatePos();
 	UpdateSolidMask(false);
 }

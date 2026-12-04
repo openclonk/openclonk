@@ -22,6 +22,7 @@
 
 #include "c4group/C4Components.h"
 #include "control/C4Record.h"
+#include "game/C4GraphicsSystem.h"
 #include "game/C4Physics.h"
 #include "graphics/C4Draw.h"
 #include "landscape/C4Weather.h"
@@ -180,6 +181,8 @@ bool C4PXSSystem::Create(int32_t mat, C4Real ix, C4Real iy, C4Real ixdir, C4Real
 	pxp->Mat=mat;
 	pxp->x=ix; pxp->y=iy;
 	pxp->xdir=ixdir; pxp->ydir=iydir;
+	const size_t idx = static_cast<size_t>(pxp - PXS);
+	PrevPXS[idx] = { fixtof(ix), fixtof(iy), false };
 	return true;
 }
 
@@ -187,10 +190,14 @@ void C4PXSSystem::Execute()
 {
 	for (size_t i = 0; i < Count; i++)
 	{
+		PrevPXS[i] = { fixtof(PXS[i].x), fixtof(PXS[i].y), true };
 		if (!PXS[i].Execute())
 		{
 			assert(PXS[i].Mat == MNone);
-			PXS[i--] = PXS[--Count];
+			const size_t last = --Count;
+			PXS[i] = PXS[last];
+			PrevPXS[i] = PrevPXS[last];
+			--i;
 		}
 	}
 }
@@ -210,11 +217,19 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 	// TODO: keep vertex mem allocated between draw invocations
 
 	float cgox = cgo.X - cgo.TargetX, cgoy = cgo.Y - cgo.TargetY;
+	const float alpha = ::GraphicsSystem.GetRenderAlpha();
 	// First pass: draw simple PXS (lines/pixels)
 	for (size_t i = 0; i < Count; i++)
 	{
 		C4PXS *pxp = &PXS[i];
-		if (pxp->Mat != MNone && VisibleRect.Contains(fixtoi(pxp->x), fixtoi(pxp->y)))
+		if (pxp->Mat == MNone) continue;
+		const float px = (alpha < 1.0f && PrevPXS[i].valid)
+			? (PrevPXS[i].x + (fixtof(pxp->x) - PrevPXS[i].x) * alpha)
+			: fixtof(pxp->x);
+		const float py = (alpha < 1.0f && PrevPXS[i].valid)
+			? (PrevPXS[i].y + (fixtof(pxp->y) - PrevPXS[i].y) * alpha)
+			: fixtof(pxp->y);
+		if (VisibleRect.Contains(static_cast<int32_t>(px), static_cast<int32_t>(py)))
 		{
 			C4Material *pMat = &::MaterialMap.Map[pxp->Mat];
 			const DWORD dwMatClr = ::Landscape.GetPal()->GetClr((BYTE) (Mat2PixColDefault(pxp->Mat)));
@@ -231,8 +246,8 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 
 				const float w = z;
 				const float h = z * fcHgt / fcWdt;
-				const float x1 = fixtof(pxp->x) + cgox + z * pMat->PXSGfxRt.tx / fcWdt;
-				const float y1 = fixtof(pxp->y) + cgoy + z * pMat->PXSGfxRt.ty / fcHgt;
+				const float x1 = px + cgox + z * pMat->PXSGfxRt.tx / fcWdt;
+				const float y1 = py + cgoy + z * pMat->PXSGfxRt.ty / fcHgt;
 				const float x2 = x1 + w;
 				const float y2 = y1 + h;
 
@@ -272,8 +287,8 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 					int len = fixtoi(Abs(pxp->xdir) + Abs(pxp->ydir));
 					const DWORD dwMatClrLen = uint32_t(std::max<int>(dwMatClr >> 24, 195 - (195 - (dwMatClr >> 24)) / len)) << 24 | (dwMatClr & 0xffffff);
 					C4BltVertex begin, end;
-					begin.ftx = fixtof(pxp->x - pxp->xdir) + cgox; begin.fty = fixtof(pxp->y - pxp->ydir) + cgoy;
-					end.ftx = fixtof(pxp->x) + cgox; end.fty = fixtof(pxp->y) + cgoy;
+					begin.ftx = px - fixtof(pxp->xdir) + cgox; begin.fty = py - fixtof(pxp->ydir) + cgoy;
+					end.ftx = px + cgox; end.fty = py + cgoy;
 					DwTo4UB(dwMatClrLen, begin.color);
 					DwTo4UB(dwMatClrLen, end.color);
 					lineVtx.push_back(begin);
@@ -283,8 +298,8 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 				{
 					// single pixels for slow stuff
 					C4BltVertex vtx;
-					vtx.ftx = fixtof(pxp->x) + cgox;
-					vtx.fty = fixtof(pxp->y) + cgoy;
+					vtx.ftx = px + cgox;
+					vtx.fty = py + cgoy;
 					DwTo4UB(dwMatClr, vtx.color);
 					pixVtx.push_back(vtx);
 				}
@@ -391,6 +406,7 @@ bool C4PXSSystem::Load(C4Group &hGroup)
 			if (iNumForm == 1) { FIXED_TO_FLOAT(&pxp->x); FIXED_TO_FLOAT(&pxp->y); FIXED_TO_FLOAT(&pxp->xdir); FIXED_TO_FLOAT(&pxp->ydir); }
 #endif
 		}
+		PrevPXS[i] = { fixtof(pxp->x), fixtof(pxp->y), false };
 	}
 	return true;
 }

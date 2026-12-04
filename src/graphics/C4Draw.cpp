@@ -20,6 +20,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4Draw.h"
 
+#include "game/C4GraphicsSystem.h"
 #include "graphics/C4DrawGL.h"
 #include "graphics/C4DrawT.h"
 #include "graphics/C4FontLoader.h"
@@ -400,7 +401,7 @@ bool C4Draw::RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float 
 	// prepare rendering to surface
 	if (!PrepareRendering(sfcTarget)) return false;
 	// Update bone matrices and vertex data (note this also updates attach transforms and child transforms)
-	instance.UpdateBoneTransforms();
+	instance.UpdateBoneTransforms(::GraphicsSystem.GetRenderAlpha());
 	// Order faces according to MeshTransformation (note pTransform does not affect Z coordinate, so does not need to be taken into account for correct ordering)
 	StdMeshMatrix mat = StdMeshMatrix::Identity();
 	if(MeshTransform) mat = *MeshTransform * mat;

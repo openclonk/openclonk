@@ -23,6 +23,7 @@
 #ifndef USE_CONSOLE
 // headers for particle execution
 #include "game/C4Application.h"
+#include "game/C4GraphicsSystem.h"
 #include "graphics/C4DrawGL.h"
 #include "landscape/C4Material.h"
 #include "landscape/C4Landscape.h"
@@ -963,6 +964,8 @@ void C4ParticleChunk::Clear()
 	particleCount = 0;
 	particles.clear();
 	vertexCoordinates.clear();
+	prevVertexCoordinates.clear();
+	interpVertexCoordinates.clear();
 
 	ClearBufferObjects();
 }
@@ -973,6 +976,7 @@ void C4ParticleChunk::DeleteAndReplaceParticle(size_t indexToReplace, size_t ind
 	if (indexFrom != indexToReplace) // false when "replacing" the last one
 	{
 		std::copy(&vertexCoordinates[indexFrom * C4Particle::DrawingData::vertexCountPerParticle], &vertexCoordinates[indexFrom * C4Particle::DrawingData::vertexCountPerParticle] + C4Particle::DrawingData::vertexCountPerParticle, &vertexCoordinates[indexToReplace * C4Particle::DrawingData::vertexCountPerParticle]);
+		std::copy(&prevVertexCoordinates[indexFrom * C4Particle::DrawingData::vertexCountPerParticle], &prevVertexCoordinates[indexFrom * C4Particle::DrawingData::vertexCountPerParticle] + C4Particle::DrawingData::vertexCountPerParticle, &prevVertexCoordinates[indexToReplace * C4Particle::DrawingData::vertexCountPerParticle]);
 		particles[indexToReplace] = std::move(particles[indexFrom]);
 		particles[indexToReplace]->drawingData.SetPointer(&vertexCoordinates[indexToReplace * C4Particle::DrawingData::vertexCountPerParticle]);
 	}
@@ -984,6 +988,12 @@ void C4ParticleChunk::DeleteAndReplaceParticle(size_t indexToReplace, size_t ind
 
 bool C4ParticleChunk::Exec(C4Object *obj, float timeDelta)
 {
+	// Snapshot previous tick vertices for sub-tick render interpolation
+	if (particleCount > 0)
+	{
+		const size_t activeVertices = particleCount * C4Particle::DrawingData::vertexCountPerParticle;
+		std::copy(vertexCoordinates.begin(), vertexCoordinates.begin() + activeVertices, prevVertexCoordinates.begin());
+	}
 	for (size_t i = 0; i < particleCount; ++i)
 	{
 		if (!particles[i]->Exec(obj, timeDelta, sourceDefinition))
@@ -1008,7 +1018,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 	if ((attachment & C4ATTACH_MoveRelative) && (obj != 0))
 	{
 		StdProjectionMatrix new_modelview(modelview);
-		Translate(new_modelview, fixtof(obj->GetFixedX()), fixtof(obj->GetFixedY()), 0.0f);
+		Translate(new_modelview, obj->GetRenderX(), obj->GetRenderY(), 0.0f);
 		call.SetUniformMatrix4x4(C4SSU_ModelViewMatrix, new_modelview);
 	}
 	else
@@ -1042,9 +1052,32 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 	}
 
 
-	// Push the new vertex data
+	// Push the new vertex data (interpolated between previous and current tick when alpha < 1)
+	const size_t totalVertices = static_cast<size_t>(C4Particle::DrawingData::vertexCountPerParticle) * particleCount;
+	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	const C4Particle::DrawingData::Vertex *uploadVertices = &vertexCoordinates[0];
+	if (alpha < 1.0f && prevVertexCoordinates.size() >= totalVertices)
+	{
+		interpVertexCoordinates.resize(totalVertices);
+		for (size_t v = 0; v < totalVertices; ++v)
+		{
+			const auto &prev = prevVertexCoordinates[v];
+			const auto &curr = vertexCoordinates[v];
+			auto &out = interpVertexCoordinates[v];
+			out.x = prev.x + (curr.x - prev.x) * alpha;
+			out.y = prev.y + (curr.y - prev.y) * alpha;
+			out.u = curr.u;
+			out.v = curr.v;
+			out.r = prev.r + (curr.r - prev.r) * alpha;
+			out.g = prev.g + (curr.g - prev.g) * alpha;
+			out.b = prev.b + (curr.b - prev.b) * alpha;
+			out.alpha = prev.alpha + (curr.alpha - prev.alpha) * alpha;
+		}
+		uploadVertices = &interpVertexCoordinates[0];
+	}
+
 	glBindBuffer(GL_ARRAY_BUFFER, drawingDataVertexBufferObject);
-	glBufferData(GL_ARRAY_BUFFER, 4 * sizeof(C4Particle::DrawingData::Vertex) * particleCount, &vertexCoordinates[0], GL_DYNAMIC_DRAW);
+	glBufferData(GL_ARRAY_BUFFER, totalVertices * sizeof(C4Particle::DrawingData::Vertex), uploadVertices, GL_DYNAMIC_DRAW);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	// set up the vertex array structure
@@ -1103,12 +1136,21 @@ void C4ParticleChunk::ReserveSpace(uint32_t forAmount)
 	// resizing the points vector is relatively costly, hopefully we only do it rarely
 	while (vertexCoordinates.capacity() <= newSize * C4Particle::DrawingData::vertexCountPerParticle)
 	{
-		vertexCoordinates.reserve(std::max<uint32_t>(C4Particle::DrawingData::vertexCountPerParticle * newSize, vertexCoordinates.capacity() * 2));
+		const size_t newCap = std::max<uint32_t>(C4Particle::DrawingData::vertexCountPerParticle * newSize, vertexCoordinates.capacity() * 2);
+		vertexCoordinates.reserve(newCap);
+		prevVertexCoordinates.reserve(newCap);
 
 		// update all existing particles' pointers..
 		for (size_t i = 0; i < particleCount; ++i)
 			particles[i]->drawingData.SetPointer(&vertexCoordinates[i * C4Particle::DrawingData::vertexCountPerParticle]);
 	}
+}
+
+void C4ParticleChunk::InitLastParticleInterpolation()
+{
+	if (particleCount == 0) return;
+	const size_t base = (particleCount - 1) * C4Particle::DrawingData::vertexCountPerParticle;
+	std::copy(&vertexCoordinates[base], &vertexCoordinates[base] + C4Particle::DrawingData::vertexCountPerParticle, &prevVertexCoordinates[base]);
 }
 
 C4Particle *C4ParticleChunk::AddNewParticle()
@@ -1122,7 +1164,9 @@ C4Particle *C4ParticleChunk::AddNewParticle()
 	else
 	{
 		particles.push_back(std::make_unique<C4Particle>());
-		vertexCoordinates.resize(vertexCoordinates.size() + C4Particle::DrawingData::vertexCountPerParticle);
+		const size_t newVertCount = vertexCoordinates.size() + C4Particle::DrawingData::vertexCountPerParticle;
+		vertexCoordinates.resize(newVertCount);
+		prevVertexCoordinates.resize(newVertCount);
 	}
 
 	C4Particle *newParticle = particles[currentIndex].get();
@@ -1426,6 +1470,7 @@ void C4ParticleSystem::Create(C4ParticleDef *of_def, C4ParticleValueProvider &x,
 		particle->SetPosition(x.GetValue(particle) + xoff, y.GetValue(particle) + yoff);
 		particle->drawingData.SetColor(particle->properties.colorR.GetValue(particle), particle->properties.colorG.GetValue(particle), particle->properties.colorB.GetValue(particle), particle->properties.colorAlpha.GetValue(particle));
 		particle->drawingData.SetPhase((int)(particle->properties.phase.GetValue(particle) + 0.5f), of_def);
+		chunk->InitLastParticleInterpolation();
 	}
 
 	pxList->Unlock();

@@ -60,6 +60,7 @@ public:
 	static void RequestQuit() { QuitRequested = 1; }
 
 	bool GetIndexedDisplayMode(int32_t iIndex, int32_t *piXRes, int32_t *piYRes, int32_t *piBitDepth, int32_t *piRefreshRate, uint32_t iMonitor);
+	int32_t GetDisplayRefreshRate(uint32_t iMonitor) const;
 	bool SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate, unsigned int iMonitor, bool fFullScreen);
 	void RestoreVideoMode();
 

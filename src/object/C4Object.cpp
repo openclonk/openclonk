@@ -69,6 +69,7 @@ void C4Object::Default()
 	lightColor=0xffffffff;
 	fix_x=fix_y=fix_r=0;
 	xdir=ydir=rdir=0;
+	ResetRenderInterpolation();
 	Mobile=false;
 	Unsorted=false;
 	Initializing=false;
@@ -151,6 +152,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	fix_y=itofix(ny);
 	fix_r=itofix(nr);
 	xdir=nxdir; ydir=nydir; rdir=nrdir;
+	ResetRenderInterpolation();
 
 	// Initial mobility
 	if (!!xdir || !!ydir || !!rdir)
@@ -998,6 +1000,8 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 		// object needs to be resorted? May happen if there's unsorted objects in savegame
 		if (Unsorted) Game.fResortAnyObject = true;
+
+		ResetRenderInterpolation();
 	}
 
 }

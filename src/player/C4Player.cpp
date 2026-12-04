@@ -1133,6 +1133,7 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	if (pComp->isDeserializer())
 	{
 		SoundModifier.Denumerate(numbers);
+		ResetRenderInterpolation();
 	}
 
 	// Keys held down
@@ -1213,6 +1214,60 @@ void C4Player::UpdateView()
 	}
 }
 
+float C4Player::GetRenderViewX() const
+{
+	switch (ViewMode)
+	{
+	case C4PVM_Cursor:
+	{
+		C4Object *pViewObj = ViewCursor ? ViewCursor : Cursor;
+		if (pViewObj && pViewObj->Status)
+			return pViewObj->GetRenderX();
+		break;
+	}
+	case C4PVM_Target:
+		if (ViewTarget && ViewTarget->Status)
+			return ViewTarget->GetRenderX();
+		break;
+	case C4PVM_Scrolling:
+		if (prevViewValid)
+		{
+			const float alpha = ::GraphicsSystem.GetRenderAlpha();
+			if (alpha < 1.0f)
+				return prevViewX + (fixtof(ViewX) - prevViewX) * alpha;
+		}
+		break;
+	}
+	return fixtof(ViewX);
+}
+
+float C4Player::GetRenderViewY() const
+{
+	switch (ViewMode)
+	{
+	case C4PVM_Cursor:
+	{
+		C4Object *pViewObj = ViewCursor ? ViewCursor : Cursor;
+		if (pViewObj && pViewObj->Status)
+			return pViewObj->GetRenderY();
+		break;
+	}
+	case C4PVM_Target:
+		if (ViewTarget && ViewTarget->Status)
+			return ViewTarget->GetRenderY();
+		break;
+	case C4PVM_Scrolling:
+		if (prevViewValid)
+		{
+			const float alpha = ::GraphicsSystem.GetRenderAlpha();
+			if (alpha < 1.0f)
+				return prevViewY + (fixtof(ViewY) - prevViewY) * alpha;
+		}
+		break;
+	}
+	return fixtof(ViewY);
+}
+
 void C4Player::DefaultRuntimeData()
 {
 	Status=0;
@@ -1228,6 +1283,7 @@ void C4Player::DefaultRuntimeData()
 	RetireDelay=0;
 	ViewMode=C4PVM_Cursor;
 	ViewX=ViewY=0;
+	ResetRenderInterpolation();
 	ViewTarget=nullptr;
 	ShowStartup=true;
 	Wealth=0;

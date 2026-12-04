@@ -220,6 +220,7 @@ protected:
 	std::set<unsigned int>::iterator NextVAOID;
 
 	bool has_khr_debug;
+	bool VSyncActive{false};
 
 public:
 	// Create a new (unique) VAO ID. A VAO ID is a number that identifies
@@ -249,6 +250,7 @@ public:
 	bool PrepareRendering(C4Surface * sfcToSurface) override; // check if/make rendering possible to given surface
 	bool PrepareSpriteShader(C4Shader& shader, const char* name, int ssc, C4GroupSet* pGroups, const char* const* additionalDefines, const char* const* additionalSlices) override;
 	bool EnsureMainContextSelected() override;
+	bool IsVSyncActive() const override { return VSyncActive; }
 
 	std::unique_ptr<CStdGLCtx> CreateContext(C4Window * pWindow, C4AbstractApp *pApp) override;
 	// Blit

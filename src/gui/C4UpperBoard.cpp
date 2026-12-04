@@ -16,6 +16,7 @@
 #include "C4Include.h"
 #include "gui/C4UpperBoard.h"
 
+#include "game/C4GraphicsSystem.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 
@@ -50,11 +51,12 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// Clock
 	if (Config.Graphics.ShowClock)
 		pDraw->TextOut(cTimeString2, ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
-	// FPS
+	// FPS (render FPS and simulation TPS)
 	if (Config.General.FPS)
 	{
-		cTimeString = FormatString("%d FPS", Game.FPS);
-		pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
+		cTimeString = FormatString("%d FPS (%d TPS)", GraphicsSystem.GetRenderFPS(), Game.FPS);
+		const int32_t fps_right = C4GUI::GetScreenWdt() - (iRightOff - 1) * TextWidth - (Config.Graphics.ShowClock ? 45 : 25);
+		pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}
 	// Scenario title
 	pDraw->TextOut(Game.ScenarioTitle.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetLineHeight() / 2, 0xFFFFFFFF);

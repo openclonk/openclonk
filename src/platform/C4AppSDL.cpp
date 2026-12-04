@@ -473,6 +473,16 @@ bool C4AbstractApp::GetIndexedDisplayMode(int32_t iIndex, int32_t *piXRes, int32
 	return found;
 }
 
+int32_t C4AbstractApp::GetDisplayRefreshRate(uint32_t iMonitor) const
+{
+	const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(GetDisplayID(iMonitor));
+	if (!mode)
+		mode = SDL_GetDesktopDisplayMode(GetDisplayID(iMonitor));
+	if (mode && mode->refresh_rate > 0.0f)
+		return static_cast<int32_t>(mode->refresh_rate + 0.5f);
+	return 0;
+}
+
 bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,  unsigned int iMonitor, bool fFullScreen)
 {
 	SDL_DisplayID display = GetDisplayID(iMonitor);

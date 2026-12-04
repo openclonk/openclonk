@@ -141,6 +141,8 @@ void C4ConfigGraphics::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(NoOffscreenBlits,      "NoOffscreenBlits",     1             ));
 	compiler->Value(mkNamingAdapt(MultiSampling,         "MultiSampling",        4             ));
 	compiler->Value(mkNamingAdapt(AutoFrameSkip,         "AutoFrameSkip",        1          ));
+	compiler->Value(mkNamingAdapt(VSync,                 "VSync",                1          ));
+	compiler->Value(mkNamingAdapt(MaxFPS,                "MaxFPS",               0          ));
 	compiler->Value(mkNamingAdapt(MouseCursorSize,       "MouseCursorSize",      50            ));
 }
 

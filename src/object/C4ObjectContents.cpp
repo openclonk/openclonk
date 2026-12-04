@@ -49,6 +49,7 @@ bool C4Object::Exit(int32_t iX, int32_t iY, int32_t iR, C4Real iXDir, C4Real iYD
 	fix_x=itofix(iX); fix_y=itofix(iY);
 	fix_r=itofix(iR);
 	BoundsCheck(fix_x, fix_y);
+	ResetRenderInterpolation();
 	xdir=iXDir; ydir=iYDir; rdir=iRDir;
 	// Misc updates
 	Mobile=true;

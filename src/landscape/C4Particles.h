@@ -345,6 +345,8 @@ private:
 
 	std::vector<std::unique_ptr<C4Particle>> particles;
 	std::vector<C4Particle::DrawingData::Vertex> vertexCoordinates;
+	std::vector<C4Particle::DrawingData::Vertex> prevVertexCoordinates;
+	std::vector<C4Particle::DrawingData::Vertex> interpVertexCoordinates;
 	size_t particleCount;
 
 	// OpenGL optimizations
@@ -376,6 +378,8 @@ public:
 
 	// before adding a particle, you should ReserveSpace for it
 	C4Particle *AddNewParticle();
+	// copies current vertices to previous vertices for the most recently added particle so it doesn't streak on spawn
+	void InitLastParticleInterpolation();
 	// sets up internal data structures to be large enough for the passed amount of ADDITIONAL particles
 	void ReserveSpace(uint32_t forAmount);
 

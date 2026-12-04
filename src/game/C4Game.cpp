@@ -892,6 +892,9 @@ bool C4Game::Execute() // Returns true if the game is over
 		return false;
 	}
 
+	// Snapshot render-only previous tick positions before any simulation mutations this tick
+	PrepareRenderInterpolation();
+
 	if (Config.General.DebugRec)
 	{
 		Landscape.DoRelights();
@@ -1650,6 +1653,22 @@ void C4Game::ObjectRemovalCheck() // Every ::Game.iTick255 by ExecObjects
 	}
 }
 
+void C4Game::PrepareRenderInterpolation()
+{
+	// Render-only snapshot; never affects simulation state, serialization, or network sync.
+	for (C4Object *obj : Objects)
+	{
+		if (obj && obj->Status)
+		{
+			obj->SaveRenderInterpolationState();
+		}
+	}
+	for (C4Player *plr = Players.First; plr; plr = plr->Next)
+	{
+		plr->SaveRenderInterpolationState();
+	}
+}
+
 void C4Game::ExecObjects() // Every Tick1 by Execute
 {
 	if (Config.General.DebugRec)
@@ -1804,6 +1823,7 @@ void C4GameSec1Timer::OnSec1Timer()
 	}
 	Game.FPS = Game.cFPS;
 	Game.cFPS = 0;
+	GraphicsSystem.OnSec1Timer();
 }
 
 void C4Game::Default()
@@ -1954,7 +1974,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 		float drawX, drawY, drawZoom;
 		auto calculateObjectTextPosition = [&](C4Object *obj)
 		{
-			obj->GetDrawPosition(cgo, fixtof(obj->fix_x), fixtof(obj->fix_y), 1.0, drawX, drawY, drawZoom);
+			obj->GetDrawPosition(cgo, obj->GetRenderX(), obj->GetRenderY(), 1.0, drawX, drawY, drawZoom);
 			drawX = drawX * cgo.Zoom + fixedOffsetX;
 			drawY = drawY * cgo.Zoom - static_cast<float>(obj->Def->Shape.Hgt) / 2.0 + fixedOffsetY;
 		};

@@ -315,7 +315,15 @@ void C4Object::SetRotation(int32_t new_rotation)
 	// Remove solid mask
 	RemoveSolidMask(false);
 	// Set rotation
+	const float old_r = fixtof(fix_r);
 	fix_r = itofix(new_rotation);
+	float delta = std::fmod(static_cast<float>(new_rotation) - old_r + 180.0f, 360.0f);
+	if (delta < 0.0f) delta += 360.0f;
+	delta -= 180.0f;
+	if (std::abs(delta) > 90.0f)
+	{
+		prev_r = static_cast<float>(new_rotation);
+	}
 	// Update face
 	UpdateFace(true);
 }

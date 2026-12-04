@@ -22,6 +22,8 @@
 
 #include "graphics/C4FacetEx.h"
 
+#include <chrono>
+
 class C4ViewportWindow;
 class C4FoWRegion;
 struct ZoomData;
@@ -97,6 +99,8 @@ private:
 	float viewX, viewY;	// current view position in landscape coordinates (upper left corner)
 	float targetViewX, targetViewY; // target view position for smooth scrolling
 	int32_t viewOffsX, viewOffsY;	// desired view offset in landscape coordinates
+	std::chrono::steady_clock::time_point lastAdjustTime{};
+	bool hasLastAdjustTime{false};
 
 	void UpdateBordersX();
 	void UpdateBordersY();
@@ -122,7 +126,7 @@ protected:
 	void AdjustZoomAndPosition();
 public:
 	float GetZoom() const { return Zoom; }
-	void AdjustPosition(bool immediate = false);
+	void AdjustPosition(bool immediate = false, float dt_ticks = 1.0f);
 	C4ViewportWindow* GetWindow() {return pWindow.get();}
 	bool UpdateOutputSize(int32_t new_width = 0, int32_t new_height = 0);
 	bool ScrollBarsByViewPosition();

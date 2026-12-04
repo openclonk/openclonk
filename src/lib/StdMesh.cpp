@@ -812,7 +812,7 @@ StdMeshInstanceAnimationNode::~StdMeshInstanceAnimationNode()
 	}
 }
 
-bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation)
+bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTransformation& transformation, float alpha)
 {
 	StdMeshTransformation combine_with;
 	StdMeshTrack* track;
@@ -820,10 +820,31 @@ bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTr
 	switch (Type)
 	{
 	case LeafNode:
+	{
 		track = Leaf.Animation->Tracks[bone].get();
 		if (!track) return false;
-		transformation = track->GetTransformAt(fixtof(Leaf.Position->Value), Leaf.Animation->Length);
+		float pos = fixtof(Leaf.Position->Value);
+		if (alpha < 1.0f && Leaf.Position->HasPrevValue)
+		{
+			const float prev = Leaf.Position->PrevValue;
+			const float len = Leaf.Animation->Length;
+			float delta = pos - prev;
+			if (len > 0.0f)
+			{
+				// Handle wrap-around for looping animations cleanly
+				if (delta < -len * 0.5f) delta += len;
+				else if (delta > len * 0.5f) delta -= len;
+				pos = std::fmod(prev + delta * alpha, len);
+				if (pos < 0.0f) pos += len;
+			}
+			else
+			{
+				pos = prev + delta * alpha;
+			}
+		}
+		transformation = track->GetTransformAt(pos, Leaf.Animation->Length);
 		return true;
+	}
 	case CustomNode:
 		if(bone == Custom.BoneIndex)
 			transformation = *Custom.Transformation;
@@ -831,13 +852,20 @@ bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTr
 			return false;
 		return true;
 	case LinearInterpolationNode:
-		if (!LinearInterpolation.ChildLeft->GetBoneTransform(bone, transformation))
-			return LinearInterpolation.ChildRight->GetBoneTransform(bone, transformation);
-		if (!LinearInterpolation.ChildRight->GetBoneTransform(bone, combine_with))
+	{
+		if (!LinearInterpolation.ChildLeft->GetBoneTransform(bone, transformation, alpha))
+			return LinearInterpolation.ChildRight->GetBoneTransform(bone, transformation, alpha);
+		if (!LinearInterpolation.ChildRight->GetBoneTransform(bone, combine_with, alpha))
 			return true; // First Child affects bone
 
-		transformation = StdMeshTransformation::Nlerp(transformation, combine_with, fixtof(LinearInterpolation.Weight->Value));
+		float weight = fixtof(LinearInterpolation.Weight->Value);
+		if (alpha < 1.0f && LinearInterpolation.Weight->HasPrevValue)
+		{
+			weight = Clamp(LinearInterpolation.Weight->PrevValue + (weight - LinearInterpolation.Weight->PrevValue) * alpha, 0.0f, 1.0f);
+		}
+		transformation = StdMeshTransformation::Nlerp(transformation, combine_with, weight);
 		return true;
+	}
 	default:
 		assert(false);
 		return false;
@@ -1440,12 +1468,13 @@ size_t StdMeshInstance::GetBoneCount() const
 		return BoneTransforms.size();
 }
 
-bool StdMeshInstance::UpdateBoneTransforms()
+bool StdMeshInstance::UpdateBoneTransforms(float alpha)
 {
-	bool was_dirty = BoneTransformsDirty;
+	const bool needs_update = BoneTransformsDirty || (!AnimationStack.empty() && BoneTransformsAlpha != alpha);
+	bool was_dirty = needs_update;
 
 	// Nothing changed since last time
-	if (BoneTransformsDirty)
+	if (needs_update)
 	{
 		// Compute transformation matrix for each bone.
 		for (unsigned int i = 0; i < BoneTransforms.size(); ++i)
@@ -1462,12 +1491,12 @@ bool StdMeshInstance::UpdateBoneTransforms()
 				if (have_transform)
 				{
 					StdMeshTransformation other;
-					if (j->GetBoneTransform(i, other))
+					if (j->GetBoneTransform(i, other, alpha))
 						Transformation = StdMeshTransformation::Nlerp(Transformation, other, 1.0f); // TODO: Allow custom weighing for slot combination
 				}
 				else
 				{
-					have_transform = j->GetBoneTransform(i, Transformation);
+					have_transform = j->GetBoneTransform(i, Transformation, alpha);
 				}
 			}
 
@@ -1484,15 +1513,15 @@ bool StdMeshInstance::UpdateBoneTransforms()
 				if (parent) BoneTransforms[i] = BoneTransforms[parent->Index] * BoneTransforms[i];
 			}
 		}
+		BoneTransformsAlpha = alpha;
 	}
 
 	// Update attachment's attach transformations. Note this is done recursively.
 	for (auto attach : AttachChildren)
 	{
-		const bool ChildBoneTransformsDirty = attach->Child->BoneTransformsDirty;
-		attach->Child->UpdateBoneTransforms();
+		const bool child_updated = attach->Child->UpdateBoneTransforms(alpha);
 
-		if (BoneTransformsDirty || ChildBoneTransformsDirty || attach->FinalTransformDirty)
+		if (needs_update || child_updated || attach->FinalTransformDirty)
 		{
 			was_dirty = true;
 
@@ -1813,6 +1842,8 @@ bool StdMeshInstance::ExecuteAnimationNode(AnimationNode* node)
 
 	assert(provider);
 	const C4Real old_value = provider->Value;
+	provider->PrevValue = fixtof(old_value);
+	provider->HasPrevValue = true;
 
 	if (!provider->Execute())
 	{

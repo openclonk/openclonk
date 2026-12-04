@@ -20,6 +20,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4DrawGL.h"
 
+#include "game/C4Application.h"
 #include "platform/C4App.h"
 #include "platform/C4Window.h"
 
@@ -97,6 +98,20 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	}
 	// No luck at all?
 	if (!Select(true)) return false;
+
+	// Configure vertical sync (disabled in --unthrottled mode so benchmarks are not throttled)
+	const int swap_interval = (!Application.Unthrottled && Config.Graphics.VSync) ? 1 : 0;
+	if (swap_interval != 0)
+	{
+		pGL->VSyncActive = SDL_GL_SetSwapInterval(swap_interval);
+		if (!pGL->VSyncActive)
+			SDL_GL_SetSwapInterval(0);
+	}
+	else
+	{
+		SDL_GL_SetSwapInterval(0);
+		pGL->VSyncActive = false;
+	}
 
 	this_context = contexts.insert(contexts.end(), this);
 	return true;

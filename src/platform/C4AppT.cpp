@@ -66,6 +66,11 @@ bool C4AbstractApp::GetIndexedDisplayMode(int32_t iIndex, int32_t *piXRes, int32
 	return false;
 }
 
+int32_t C4AbstractApp::GetDisplayRefreshRate(uint32_t iMonitor) const
+{
+	return 0;
+}
+
 void C4AbstractApp::RestoreVideoMode() {}
 
 bool C4AbstractApp::SetVideoMode(int, int, unsigned int, unsigned int, bool)

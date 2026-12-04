@@ -68,12 +68,7 @@ void C4FullScreen::Clear()
 
 void C4FullScreen::Execute()
 {
-	// Execute menu
-	if (MainMenu)
-	{
-		MainMenu->Execute();
-	}
-	// Draw
+	// Draw (MainMenu->Execute() runs in C4Application::GameTick() at the fixed simulation tick rate)
 	RequestUpdate();
 }
 

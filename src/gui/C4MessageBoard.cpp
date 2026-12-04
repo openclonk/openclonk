@@ -54,10 +54,10 @@ C4MessageBoard::~C4MessageBoard()
 	LogBuffer.SetLBWidth(0);
 }
 
-void C4MessageBoard::Execute()
+void C4MessageBoard::Tick()
 {
-	// Startup? draw only
-	if (Startup) { Draw(Output); return; }
+	// Startup? nothing to animate
+	if (Startup) return;
 
 	// typein or messages waiting? fade in
 	if (::MessageInput.IsTypeIn() || iBackScroll >= 0)
@@ -66,8 +66,6 @@ void C4MessageBoard::Execute()
 	// no curr msg?
 	if (iBackScroll<0)
 	{
-		// draw anyway
-		Draw(Output);
 		if (!::MessageInput.IsTypeIn())
 			ScreenFader = std::min(ScreenFader + 0.05f, 1.0f);
 		return;
@@ -100,8 +98,11 @@ void C4MessageBoard::Execute()
 			Delay = -1;
 		}
 	}
+}
 
-	// Draw
+void C4MessageBoard::Execute()
+{
+	// Draw only (animation timing runs in Tick() at the fixed simulation rate)
 	Draw(Output);
 }
 

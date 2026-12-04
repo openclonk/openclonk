@@ -248,6 +248,7 @@ protected:
 	void InitEnvironment();
 	void CloseScenario();
 	void DeleteObjects(bool delete_inactive);
+	void PrepareRenderInterpolation();
 	void ExecObjects();
 	void Ticks();
 	bool CheckObjectEnumeration();

@@ -46,6 +46,7 @@ C4Console::C4Console(): C4ConsoleGUI()
 	Active = false;
 	Editing = true;
 	FrameCounter=0;
+	Time=FPS=RenderFPS=0;
 	fGameOpen=false;
 }
 
@@ -109,11 +110,12 @@ void C4Console::UpdateStatusBars()
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_FrameCounter, str);
 	}
 	// Time & FPS
-	if ((Game.Time!=Time) || (Game.FPS!=FPS))
+	if ((Game.Time!=Time) || (Game.FPS!=FPS) || (GraphicsSystem.GetRenderFPS()!=RenderFPS))
 	{
 		Time=Game.Time;
 		FPS=Game.FPS;
-		std::string str = FormatString("%02d:%02d:%02d (%i FPS)",Time/3600,(Time%3600)/60,Time%60,FPS);
+		RenderFPS=GraphicsSystem.GetRenderFPS();
+		std::string str = FormatString("%02d:%02d:%02d (%i FPS / %i TPS)",Time/3600,(Time%3600)/60,Time%60,RenderFPS,FPS);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_TimeFPS, str);
 	}
 }
