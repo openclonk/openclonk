@@ -736,8 +736,11 @@ bool C4Network2Res::FinishDerive() // by main thread
 	int32_t iDerID = Core.getDerID();
 	std::string szName(Core.getFileName());
 	std::string FileC(File);
-	// Set by file
-	if (!SetByFile(FileC.c_str(), fTempFile, getType(), pParent->nextResID(), szName.c_str()))
+	bool fTemp = fTempFile;
+	// Set by file. That clears the resource first, which deletes a temporary
+	// file: do not let it delete the file we are setting it to.
+	fTempFile = false;
+	if (!SetByFile(FileC.c_str(), fTemp, getType(), pParent->nextResID(), szName.c_str()))
 		return false;
 	// create standalone
 	if (!GetStandalone(nullptr, true))
