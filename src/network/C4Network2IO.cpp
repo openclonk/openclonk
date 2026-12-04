@@ -254,8 +254,10 @@ bool C4Network2IO::ConnectWithSocket(const C4NetIO::addr_t &addr, C4Network2IOPr
 	// get network class
 	C4NetIO *pNetIO = getNetIO(eProt);
 	if (!pNetIO) return false;
-	// already connected/connecting?
-	if (GetConnectionByConnAddr(addr, pNetIO)) return true;
+	// already connected/connecting? (A closed connection stays in the list
+	// for a while, but must not keep us from connecting again.)
+	C4Network2IOConnection *pOldConn = GetConnectionByConnAddr(addr, pNetIO);
+	if (pOldConn && !pOldConn->isClosed()) return true;
 	// assign new connection ID, peer address isn't known yet
 	uint32_t iConnID = iNextConnID++;
 	C4NetIO::addr_t paddr;
@@ -527,6 +529,10 @@ bool C4Network2IO::OnConn(const C4NetIO::addr_t &PeerAddr, const C4NetIO::addr_t
 	C4Network2IOConnection *pConn = nullptr;
 	if (!ConnectAddr.IsNull())
 		pConn = GetConnectionByConnAddr(ConnectAddr, pNetIO);
+	// An old connection that has closed? This is a new one (the peer
+	// connected again).
+	if (pConn && pConn->isClosed() && pConn->wasConnected())
+		pConn = nullptr;
 	// not found?
 	if (!pConn)
 	{
@@ -784,21 +790,29 @@ void C4Network2IO::RemoveConnection(C4Network2IOConnection *pConn) // by both
 C4Network2IOConnection *C4Network2IO::GetConnection(const C4NetIO::addr_t &addr, C4NetIO *pNetIO) // by both
 {
 	CStdLock ConnListLock(&ConnListCSec);
-	// search
+	// search (prefer a connection that is not closed)
+	C4Network2IOConnection *pRes = nullptr;
 	for (C4Network2IOConnection *pConn = pConnList; pConn; pConn = pConn->pNext)
 		if (pConn->getNetClass() == pNetIO && pConn->getPeerAddr() == addr)
-			return pConn;
-	return nullptr;
+		{
+			if (!pConn->isClosed()) return pConn;
+			if (!pRes) pRes = pConn;
+		}
+	return pRes;
 }
 
 C4Network2IOConnection *C4Network2IO::GetConnectionByConnAddr(const C4NetIO::addr_t &addr, C4NetIO *pNetIO) // by both
 {
 	CStdLock ConnListLock(&ConnListCSec);
-	// search
+	// search (prefer a connection that is not closed)
+	C4Network2IOConnection *pRes = nullptr;
 	for (C4Network2IOConnection *pConn = pConnList; pConn; pConn = pConn->pNext)
 		if (pConn->getNetClass() == pNetIO && pConn->getConnectAddr() == addr)
-			return pConn;
-	return nullptr;
+		{
+			if (!pConn->isClosed()) return pConn;
+			if (!pRes) pRes = pConn;
+		}
+	return pRes;
 }
 
 C4Network2IOConnection *C4Network2IO::GetConnectionByID(uint32_t iConnID) // by thread
@@ -1291,6 +1305,22 @@ void C4Network2IO::SendConnPackets()
 	for (C4Network2IOConnection *pConn = pConnList; pConn; pConn = pConn->pNext)
 		if (pConn->isOpen() && !pConn->isConnSent())
 		{
+			// Another connection to the same client and protocol has been
+			// introduced already? Then this one is not needed. (A joining
+			// client tries all addresses of the host at once, see
+			// C4Network2::InitialConnect. Closing it before the peer accepts
+			// it lets both sides keep the same connection.)
+			C4Network2IOConnection *pOther = nullptr;
+			if (pConn->getClientID() != C4ClientIDUnknown)
+				for (pOther = pConnList; pOther; pOther = pOther->pNext)
+					if (pOther != pConn && pOther->isOpen() && pOther->isConnSent() &&
+					    pOther->getProtocol() == pConn->getProtocol() && pOther->getClientID() == pConn->getClientID())
+						break;
+			if (pOther)
+			{
+				pConn->Close();
+				continue;
+			}
 			// make packet
 			CStdLock LCCoreLock(&LCCoreCSec);
 			C4NetIOPacket Pkt = MkC4NetIOPacket(PID_Conn, C4PacketConn(LCCore, pConn->getID(), pConn->getPassword()));

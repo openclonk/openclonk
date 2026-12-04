@@ -1289,9 +1289,15 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 	// denied? set default reason
 	if (!fOK && reply.empty()) reply = "connection denied";
 
-	// OK and already half accepted? Skip (double-checked: ok).
+	// OK and already half accepted? Skip (double-checked: ok). If it was
+	// auto-accepted and the peer has accepted it before (see HandleConnRe),
+	// it is established now.
 	if (fOK && pConn->isHalfAccepted())
+	{
+		if (pClient && pConn->isPeerAccepted())
+			HandleConnRe(C4PacketConnRe(true, false, reply.c_str()), pConn, pClient);
 		return;
+	}
 
 	// Accepted? Set the status before the answer goes out: the peer may reply
 	// at once (the host sends the join data as soon as it gets the answer), and
@@ -1312,6 +1318,10 @@ void C4Network2::HandleConn(const C4PacketConn &Pkt, C4Network2IOConnection *pCo
 		LogSilentF("Network: connection by %s (%s) blocked: %s", CCore.getName(), pConn->getPeerAddr().ToString().c_str(), reply.c_str());
 		pConn->Close();
 	}
+	// The peer has accepted the connection before (see HandleConnRe)? Then
+	// it is established now.
+	else if (pClient && pConn->isPeerAccepted())
+		HandleConnRe(C4PacketConnRe(true, false, reply.c_str()), pConn, pClient);
 }
 
 bool C4Network2::CheckConn(const C4ClientCore &CCore, C4Network2IOConnection *pConn, C4Network2Client *pClient, std::string *szReply)
@@ -1392,7 +1402,19 @@ void C4Network2::HandleConnRe(const C4PacketConnRe &Pkt, C4Network2IOConnection 
 
 	// security
 	if (!pConn) return;
-	if (!pClient) { pConn->Close(); return; }
+	if (!pClient)
+	{
+		// The peer accepted a connection it has not introduced itself on yet:
+		// a joining client tries all addresses of the host at once
+		// (InitialConnect), but sends its connection packet on the other
+		// connections only once it has joined on one of them. Accept the
+		// connection when that packet comes (see HandleConn).
+		if (Pkt.isOK() && pConn->isOpen() && !pConn->isHalfAccepted())
+			pConn->SetPeerAccepted();
+		else
+			pConn->Close();
+		return;
+	}
 
 	// negative reply?
 	if (!Pkt.isOK())

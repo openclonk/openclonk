@@ -247,6 +247,7 @@ protected:
 	int iPacketLoss;                        // lost packets (in the last seconds)
 	std::string Password;                 // password to use for connect
 	bool fConnSent{false};                         // initial connection packet send
+	bool fPeerAccepted{false};                     // peer accepted us before it sent its connection packet
 	bool fPostMortemSent{false};                   // post mortem send
 
 	// packet backlog
@@ -285,6 +286,7 @@ public:
 	int       getPacketLoss() const { return iPacketLoss; }
 	const char *getPassword() const { return Password.c_str(); }
 	bool      isConnSent()    const { return fConnSent; }
+	bool      isPeerAccepted() const { return fPeerAccepted; }
 
 	uint32_t  getInPacketCounter()  const { return iInPacketCounter; }
 	uint32_t  getOutPacketCounter() const { return iOutPacketCounter; }
@@ -298,6 +300,7 @@ public:
 	bool      isAutoAccepted()const { return fAutoAccept; }
 	bool      isBroadcastTarget() const { return fBroadcastTarget; }
 	bool      isFailed()      const { return Status == CS_ConnectFail; }
+	bool      wasConnected()  const { return !PeerAddr.IsNull(); } // (peer address known)
 
 protected:
 	// called by C4Network2IO only
@@ -319,6 +322,7 @@ public:
 	void SetCCore(const C4ClientCore &nCCore);
 	void ResetAutoAccepted() { fAutoAccept = false; }
 	void SetConnSent()      { fConnSent = true; }
+	void SetPeerAccepted()  { fPeerAccepted = true; }
 
 	// connection operations
 	bool Connect();
