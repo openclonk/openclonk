@@ -16,6 +16,9 @@
 
 static const PS_BasePhaseFrames = 360;
 static const PS_NumCrew = 16;
+// Frames per second of the last phase while a runtime join is awaited
+// (--scenpar=WaitForJoin=1, see tools/ci_network.py).
+static const PS_WaitForJoinSpeed = 15;
 
 static ps_player;
 static ps_phase_frames;
@@ -24,6 +27,7 @@ static ps_phase_frame;
 static ps_phase_start_time;
 static ps_total_start_time;
 static ps_results;
+static ps_runtime_join;
 
 // Phase table: name and per-frame workload function.
 static const PS_Phases = [
@@ -56,6 +60,13 @@ func InitializePlayer(int player)
 {
 	if (GetPlayerType(player) != C4PT_Script)
 	{
+		// A player of a client that joined the running game: stop waiting.
+		if (FrameCounter() > 0 && !ps_runtime_join)
+		{
+			Log("ProfileSlice: runtime join at frame %d", FrameCounter());
+			ps_runtime_join = true;
+			SetGameSpeed(SCENPAR_Speed);
+		}
 		// Human players (e.g. auto-joined local profiles) only watch.
 		for (var i = GetCrewCount(player) - 1; i >= 0; i--)
 			GetCrew(player, i)->RemoveObject();
@@ -109,7 +120,18 @@ func PS_Tick()
 	ps_phase_start_time = now;
 	ps_phase_frame = 0;
 	if (++ps_phase < GetLength(PS_Phases))
+	{
+		// A network test expects a client to join the running game, and
+		// the other clients quit at a fixed frame. Give a slow joiner time:
+		// the last phase runs slowly until it has joined. That changes
+		// only the wall clock time, not what happens in the game.
+		if (SCENPAR_WaitForJoin && !ps_runtime_join && ps_phase == GetLength(PS_Phases) - 1)
+		{
+			Log("ProfileSlice: waiting for the runtime join");
+			SetGameSpeed(PS_WaitForJoinSpeed);
+		}
 		return FX_OK;
+	}
 	PS_Finish();
 	return FX_Execute_Kill;
 }

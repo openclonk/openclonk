@@ -28,6 +28,9 @@ built next to the server.
 
 The host runs slower than the clients (--scenpar=Speed=), otherwise the
 runtime joiner could never catch up with the game and get activated.
+Loading the game takes the joiner several seconds, more on a busy machine,
+and the other clients quit at a fixed frame, so the scenario runs its last
+phase slowly until the joiner's player has joined (--scenpar=WaitForJoin=1).
 
 The test must not use the internet: no masterserver or league signup, no
 netpuncher, no UPnP, no LAN discovery. All ports are picked at random among
@@ -53,7 +56,9 @@ GAME_FRAMES = 5 * 360 * LENGTH
 # Frames per second of the host. A client that joins the running game first
 # catches up with it, and is only activated (gets to play) once it has. It
 # could not catch up with a host that runs as fast as it can itself. 1800
-# frames at this speed give the runtime join about 12 seconds.
+# frames at this speed give the runtime join about 12 seconds, and if that
+# is not enough, the last 460 frames run at 15 frames per second until the
+# joiner's player joined (WaitForJoin, about 30 more seconds).
 HOST_SPEED = 150
 # Clients quit shortly after the game is over, the leaving client in the
 # middle of it.
@@ -265,6 +270,7 @@ def main():
 		deadline = time.time() + TIMEOUT
 		host.start(['--lobby=%d' % LOBBY_SECONDS, '--runtimejoin', '--seed=%d' % SEED,
 		            '--scenpar=Length=%d' % LENGTH, '--scenpar=Speed=%d' % HOST_SPEED,
+		            '--scenpar=WaitForJoin=1',
 		            '--quit-after-frames=%d' % HOST_END_FRAME, SCENARIO])
 		if not host.wait_for('Awaiting participants', deadline):
 			problems.append('host did not open the lobby')
