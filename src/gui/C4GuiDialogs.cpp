@@ -505,6 +505,13 @@ namespace C4GUI
 		return false;
 	}
 
+	bool Dialog::WantsTextInput()
+	{
+		if (pActiveCtrl && pActiveCtrl->WantsTextInput()) return true;
+		Control *pDefCtrl = GetDefaultControl();
+		return pDefCtrl && pDefCtrl->WantsTextInput();
+	}
+
 	bool Dialog::KeyHotkey(const C4KeyCodeEx &key)
 	{
 		std::string sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);

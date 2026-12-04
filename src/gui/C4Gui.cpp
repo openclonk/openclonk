@@ -782,6 +782,14 @@ namespace C4GUI
 		return pActiveDlg->CharIn(c) || fResult;
 	}
 
+	bool Screen::WantsTextInput()
+	{
+		if (!HasKeyboardFocus()) return false;
+		if (pContext) return false;
+		if (!pActiveDlg || !pActiveDlg->IsVisible()) return false;
+		return pActiveDlg->WantsTextInput();
+	}
+
 	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, class C4Viewport *pVP)
 	{
 		// Special: Pass to MouseControl if dragging and button is not upped

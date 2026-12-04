@@ -1065,6 +1065,7 @@ namespace C4GUI
 
 		bool HasFocus() { return pParent && pParent->IsFocused(this); }
 		bool HasDrawFocus();
+		virtual bool WantsTextInput() const { return false; }
 
 		friend class Dialog; friend class ListBox;
 	};
@@ -1329,6 +1330,7 @@ namespace C4GUI
 		int32_t GetMarginBottom() override { return 2; }
 
 	public:
+		bool WantsTextInput() const override { return true; }
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
 
 		const char *GetText() { return Text.c_str(); }
@@ -1529,6 +1531,7 @@ namespace C4GUI
 		ListBox(const C4Rect &rtBounds, int32_t iMultiColItemWidth=0); // ctor
 		~ListBox() override; // dtor
 
+		bool WantsTextInput() const override { return true; }
 		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
 
 		void RemoveElement(Element *pChild) override; // remove child component
@@ -2110,6 +2113,7 @@ namespace C4GUI
 		DialogWindow* GetDialogWindow() override { return pWindow.get(); }
 
 		virtual bool CharIn(const char * c);                                 // input: character key pressed - should return false for none-character-inputs  (forward to focused control)
+		bool WantsTextInput();
 
 	private:
 		bool KeyHotkey(const C4KeyCodeEx &key);
@@ -2626,6 +2630,7 @@ namespace C4GUI
 
 		bool KeyAny(); // to be called on keystrokes; resets some tooltip-times
 		virtual bool CharIn(const char * c);        // input: character key pressed - should return false for none-character-inputs
+		bool WantsTextInput();
 		using Window::MouseInput;
 		bool MouseInput(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, Dialog *pDlg, class C4Viewport *pVP); // input: mouse movement or buttons; sends MouseEnter/Leave; return whether inside dialog
 		void MouseMove(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, class C4Viewport *pVP); // pVP specified for console mode viewports only

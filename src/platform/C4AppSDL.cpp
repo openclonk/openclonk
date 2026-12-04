@@ -134,17 +134,42 @@ void C4AbstractApp::Quit()
 	fQuitMsgReceived = true;
 }
 
+void C4AbstractApp::UpdateTextInput()
+{
+	// Only enable SDL text input when a GUI control actually accepts text.
+	// Keeping it active during gameplay triggers OS IMEs and macOS's
+	// press-and-hold character accent popup when holding movement keys.
+	bool want = ::pGUI && ::pGUI->WantsTextInput();
+	auto sync = [want](SDL_Window *window)
+	{
+		if (!window) return;
+		if (want == SDL_TextInputActive(window)) return;
+		if (want)
+			SDL_StartTextInput(window);
+		else
+			SDL_StopTextInput(window);
+	};
+	SDL_Window *main_window = pWindow ? pWindow->window : nullptr;
+	sync(main_window);
+	SDL_Window *focused = SDL_GetKeyboardFocus();
+	if (focused && focused != main_window)
+		sync(focused);
+}
+
 bool C4AbstractApp::FlushMessages()
 {
 	// Always fail after quit message
 	if (fQuitMsgReceived)
 		return false;
 
+	UpdateTextInput();
+
 	// Handle pending SDL messages
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
 		HandleSDLEvent(event);
+		UpdateTextInput();
 	}
 	return true;
 }

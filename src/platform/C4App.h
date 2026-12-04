@@ -123,6 +123,8 @@ public:
 #if defined(USE_SDL_MAINLOOP)
 public:
 	void HandleSDLEvent(SDL_Event& event);
+private:
+	void UpdateTextInput();
 
 #elif defined(USE_CONSOLE)
 protected:

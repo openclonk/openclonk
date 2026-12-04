@@ -120,8 +120,6 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	SDL_SetPointerProperty(SDL_GetWindowProperties(window), "C4Window", this);
 	Active = true;
 	SDL_HideCursor();
-	// SDL 3 only delivers text input events after this
-	SDL_StartTextInput(window);
 	return this;
 }
 
