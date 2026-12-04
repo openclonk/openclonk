@@ -148,11 +148,13 @@ bool CStdGL::UpdateClipper()
 	C4Rect clipRect = GetClipRect();
 	if (clipRect.Wdt<=0 || clipRect.Hgt<=0)
 	{
+		ClipperTargetWdt = RenderTarget->Wdt; ClipperTargetHgt = RenderTarget->Hgt;
 		ClipAll=true;
 		return true;
 	}
 	ClipAll=false;
 	// set it
+	ClipperTargetWdt = RenderTarget->Wdt; ClipperTargetHgt = RenderTarget->Hgt;
 	glViewport(clipRect.x, RenderTarget->Hgt-clipRect.y-clipRect.Hgt, clipRect.Wdt, clipRect.Hgt);
 	ProjectionMatrix = StdProjectionMatrix::Orthographic(clipRect.x, clipRect.x + clipRect.Wdt, clipRect.y + clipRect.Hgt, clipRect.y);
 	return true;
@@ -180,6 +182,12 @@ bool CStdGL::PrepareRendering(C4Surface * sfcToSurface)
 		// set target
 		RenderTarget=sfcToSurface;
 		// new target has different size; needs other clipping rect
+		UpdateClipper();
+	}
+	else if (RenderTarget->Wdt != ClipperTargetWdt || RenderTarget->Hgt != ClipperTargetHgt)
+	{
+		// current target was resized in place (window/viewport resize): viewport and
+		// projection were derived from the old size
 		UpdateClipper();
 	}
 	// done
@@ -890,9 +898,11 @@ CStdGL *pGL=nullptr;
 
 bool CStdGL::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 {
+	// Restore device objects first: it (re)activates the main context and render target, which
+	// UpdateClipper needs. Otherwise the new clipper would not reach the GL viewport.
+	RestoreDeviceObjects();
 	// Re-create primary clipper to adapt to new size.
 	CreatePrimaryClipper(iXRes, iYRes);
-	RestoreDeviceObjects();
 	return true;
 }
 

@@ -186,7 +186,14 @@ bool C4Application::DoInit(int argc, char * argv[])
 	if (!isEditor)
 	{
 		if (!SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
+		{
 			pWindow->SetSize(Config.Graphics.WindowX, Config.Graphics.WindowY);
+			// SetVideoMode did not report a resolution; set up surface size and clipper from the
+			// actual drawable size so drawing does not stay clipped away until a resize event.
+			C4Rect rcWindow;
+			if (pWindow->GetSize(&rcWindow) && rcWindow.Wdt > 0 && rcWindow.Hgt > 0)
+				OnResolutionChanged(rcWindow.Wdt, rcWindow.Hgt);
+		}
 	}
 
 	// Initialize gamepad
