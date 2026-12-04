@@ -138,7 +138,7 @@ bool C4Group_TestIgnore(const char *filename)
 	}
 	const char* name = GetFilename(filename);
 	return *name == '.' //no hidden files and the directory itself
-		 || name[strlen(name) - 1] == '~' //no temp files
+		 || (*name && name[strlen(name) - 1] == '~') //no temp files (name is empty for paths ending with a separator)
 		 || IsModule(C4Group_Ignore, name); //not on Blacklist
 }
 
