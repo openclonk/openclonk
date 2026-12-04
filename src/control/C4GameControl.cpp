@@ -263,6 +263,16 @@ bool C4GameControl::Prepare()
 		if (Game.FrameCounter % ControlRate)
 			return true;
 
+		// Handle the packets that are waiting for the main thread first. The
+		// network thread handles the control as soon as it arrives, while other
+		// packets that came before it wait in the main thread's event queue.
+		// Among them is direct control, like the player infos that a player
+		// join in the queued control needs: executing the control first would
+		// not find the info ("Ghost player join") and desynchronize.
+		Application.InteractiveThread.ProcessEvents();
+		// (the network game may have ended meanwhile)
+		if (eMode != CM_Network) return false;
+
 		// check GameGo
 		return Network.CtrlReady(ControlTick);
 	default:
