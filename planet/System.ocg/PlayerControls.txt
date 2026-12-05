@@ -828,11 +828,13 @@
 
 		[Assignment]
 		Key=ControllerButtonA
+		Priority=100
 		GUIGroup=50
 		Control=MenuOK
 
 		[Assignment]
 		Key=ControllerButtonB
+		Priority=100
 		GUIGroup=50
 		Control=MenuCancel
 
