@@ -27,6 +27,8 @@
 #include "platform/C4GamePadCon.h"
 #include "platform/C4Window.h"
 
+#include <utility>
+
 static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, DWORD& flags)
 {
 	button = C4MC_Button_None;
@@ -486,6 +488,8 @@ int32_t C4AbstractApp::GetDisplayRefreshRate(uint32_t iMonitor) const
 bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,  unsigned int iMonitor, bool fFullScreen)
 {
 	SDL_DisplayID display = GetDisplayID(iMonitor);
+	// Only the first video mode set after window creation may rely on the creation flags
+	const bool created_borderless_fullscreen = std::exchange(pWindow->created_borderless_fullscreen, false);
 	auto fail = [this](const char *function)
 	{
 		Error(SDL_GetError());
@@ -508,9 +512,14 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 	}
 	if (iXRes < 0 || iYRes < 0)
 	{
-		// Borderless fullscreen at desktop resolution
-		if (!SDL_SetWindowFullscreenMode(pWindow->window, nullptr)) return fail("SDL_SetWindowFullscreenMode");
-		if (!SDL_SetWindowFullscreen(pWindow->window, true)) return fail("SDL_SetWindowFullscreen");
+		// Borderless fullscreen at desktop resolution. If the window was already created like this,
+		// don't set it again: the transition is already underway (asynchronously on macOS). The
+		// caller can wait for it with SyncVideoMode.
+		if (!created_borderless_fullscreen)
+		{
+			if (!SDL_SetWindowFullscreenMode(pWindow->window, nullptr)) return fail("SDL_SetWindowFullscreenMode");
+			if (!SDL_SetWindowFullscreen(pWindow->window, true)) return fail("SDL_SetWindowFullscreen");
+		}
 		const SDL_DisplayMode *desktop_mode = SDL_GetDesktopDisplayMode(display);
 		if (!desktop_mode) return fail("SDL_GetDesktopDisplayMode");
 		OnResolutionChanged(desktop_mode->w, desktop_mode->h);
@@ -543,6 +552,18 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 	}
 	SDL_free(modes);
 	return ok;
+}
+
+void C4AbstractApp::SyncVideoMode()
+{
+	if (!pWindow || !pWindow->window || !pWindow->pSurface) return;
+	// Blocks until pending window state changes (like the macOS fullscreen animation) are applied
+	SDL_SyncWindow(pWindow->window);
+	// Resize events from the transition are now queued; drop them and apply the final size directly
+	SDL_FlushEvent(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED);
+	C4Rect rc;
+	if (pWindow->GetSize(&rc) && rc.Wdt > 0 && rc.Hgt > 0 && (rc.Wdt != pWindow->pSurface->Wdt || rc.Hgt != pWindow->pSurface->Hgt))
+		OnResolutionChanged(rc.Wdt, rc.Hgt);
 }
 
 void C4AbstractApp::RestoreVideoMode()

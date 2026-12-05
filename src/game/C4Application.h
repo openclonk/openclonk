@@ -74,6 +74,7 @@ public:
 
 	bool IsQuittingGame() const { return AppState >= C4AS_AfterGame; }
 	bool IsInGameState() const { return AppState == C4AS_Game; }
+	bool IsInStartupState() const { return AppState == C4AS_PreInit || AppState == C4AS_Startup; } // starting up into the main menu
 	bool IsInImmediateState() const { return AppState == C4AS_PreInit || AppState == C4AS_StartGame || AppState == C4AS_AfterGame; }
 
 	const char *GetRevision() const { return Revision.c_str(); }

@@ -140,7 +140,13 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 	if (Startup)
 	{
 		if (::GraphicsSystem.pLoaderScreen)
-			::GraphicsSystem.pLoaderScreen->Draw(cgo, C4LoaderScreen::Flag::ALL, Game.InitProgress, &LogBuffer);
+		{
+			// Application startup into the main menu takes only a fraction of a second: show just the
+			// menu background instead of a loading screen, so the menu appears seamlessly on top of it.
+			// (Scenario loading happens in a later application state and keeps the full loading screen.)
+			const bool app_startup = Application.IsInStartupState();
+			::GraphicsSystem.pLoaderScreen->Draw(cgo, app_startup ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, Game.InitProgress, &LogBuffer);
+		}
 		else
 			// loader not yet loaded: black BG
 			pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt, cgo.Hgt, 0x00000000);
@@ -216,8 +222,8 @@ void C4MessageBoard::ClearLog()
 
 void C4MessageBoard::LogNotify()
 {
-	// do not show startup board if GUI is active
-	if (::pGUI->IsActive()) return;
+	// do not show startup board if GUI is active, or while shutting down (keep the last frame)
+	if (::pGUI->IsActive() || Application.fQuitMsgReceived) return;
 	// Reset
 	iBackScroll=0;
 	// Draw
@@ -248,7 +254,7 @@ void C4MessageBoard::LogNotify()
 
 void C4MessageBoard::FlushStartup()
 {
-	if (!Startup || !bStartupDirty || ::pGUI->IsActive() || !pDraw) return;
+	if (!Startup || !bStartupDirty || ::pGUI->IsActive() || !pDraw || Application.fQuitMsgReceived) return;
 	tLastStartupFlip = C4TimeMilliseconds::Now();
 	bHadLoaderScreen = ::GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;

@@ -73,6 +73,8 @@ int32_t C4AbstractApp::GetDisplayRefreshRate(uint32_t iMonitor) const
 
 void C4AbstractApp::RestoreVideoMode() {}
 
+void C4AbstractApp::SyncVideoMode() {}
+
 bool C4AbstractApp::SetVideoMode(int, int, unsigned int, unsigned int, bool)
 {
 	return true;

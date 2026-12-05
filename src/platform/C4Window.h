@@ -243,6 +243,9 @@ public:
 public:
 #if defined(USE_SDL_MAINLOOP)
 	SDL_Window * window;
+	// Window was created in borderless desktop fullscreen and no video mode has been set since.
+	// On macOS the fullscreen (Spaces) transition runs asynchronously after creation.
+	bool created_borderless_fullscreen{false};
 	void HandleSDLEvent(SDL_WindowEvent &e);
 	std::vector<int> available_samples;
 #endif

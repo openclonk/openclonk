@@ -63,6 +63,8 @@ public:
 	int32_t GetDisplayRefreshRate(uint32_t iMonitor) const;
 	bool SetVideoMode(int iXRes, int iYRes, unsigned int iRefreshRate, unsigned int iMonitor, bool fFullScreen);
 	void RestoreVideoMode();
+	// Wait for pending window mode changes (e.g. asynchronous fullscreen transition) and apply the final size
+	void SyncVideoMode();
 
 	bool DoScheduleProcs(int iTimeout) override;
 	bool FlushMessages();

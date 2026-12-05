@@ -124,6 +124,12 @@ void C4GraphicsSystem::Tick()
 void C4GraphicsSystem::Execute()
 {
 	bDidDrawLastFrame = false;
+	// Shutting down: keep the last frame on screen. Startup dialogs may already be closed, so
+	// drawing now would briefly show the loader screen behind them.
+	if (Application.fQuitMsgReceived)
+	{
+		return;
+	}
 	// activity check
 	if (!StartDrawing())
 	{

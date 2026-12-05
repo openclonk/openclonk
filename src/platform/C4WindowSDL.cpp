@@ -121,6 +121,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		Log(SDL_GetError());
 		return nullptr;
 	}
+	created_borderless_fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
 	Config.Graphics.MultiSampling = samples;
 	SDL_SetPointerProperty(SDL_GetWindowProperties(window), "C4Window", this);
 	Active = true;
@@ -200,7 +201,11 @@ void C4Window::HandleSDLEvent(SDL_WindowEvent &e)
 	switch (e.type)
 	{
 	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-		// Drawable size in pixels, as returned by GetSize
+		// Drawable size in pixels, as returned by GetSize. Ignore events that don't change the
+		// size (e.g. already applied by C4AbstractApp::SyncVideoMode).
+		if (Application.pWindow && Application.pWindow->pSurface
+		    && Application.pWindow->pSurface->Wdt == e.data1 && Application.pWindow->pSurface->Hgt == e.data2)
+			break;
 		Application.OnResolutionChanged(e.data1, e.data2);
 		break;
 	default:

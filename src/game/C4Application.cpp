@@ -187,14 +187,12 @@ bool C4Application::DoInit(int argc, char * argv[])
 	if (!isEditor)
 	{
 		if (!SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
-		{
 			pWindow->SetSize(Config.Graphics.WindowX, Config.Graphics.WindowY);
-			// SetVideoMode did not report a resolution; set up surface size and clipper from the
-			// actual drawable size so drawing does not stay clipped away until a resize event.
-			C4Rect rcWindow;
-			if (pWindow->GetSize(&rcWindow) && rcWindow.Wdt > 0 && rcWindow.Hgt > 0)
-				OnResolutionChanged(rcWindow.Wdt, rcWindow.Hgt);
-		}
+		// Wait for the window to reach its final size (on macOS, the fullscreen transition runs
+		// asynchronously) and apply it before anything is drawn. Frames drawn for an intermediate
+		// size would be shown scaled during the transition. This also sets up the surface size if
+		// SetVideoMode failed.
+		SyncVideoMode();
 	}
 
 	// Initialize gamepad
@@ -774,7 +772,10 @@ bool C4Application::GameTick()
 			break;
 		}
 		if(Config.Graphics.Windowed == 2 && FullScreenMode())
+		{
 			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, true);
+			SyncVideoMode();
+		}
 		if (!isEditor)
 			pWindow->GrabMouse(true);
 		// Gamepad events have to be polled here so that the controller
@@ -786,7 +787,11 @@ bool C4Application::GameTick()
 		// stop game
 		Game.Clear();
 		if(Config.Graphics.Windowed == 2 && NextMission.empty() && !isEditor)
+		{
 			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, false);
+			// apply the final window size before PreInit draws the startup screen
+			SyncVideoMode();
+		}
 		if (!isEditor)
 			pWindow->GrabMouse(false);
 		AppState = C4AS_PreInit;
