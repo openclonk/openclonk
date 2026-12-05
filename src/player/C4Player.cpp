@@ -154,6 +154,9 @@ bool C4Player::ScenarioAndTeamInit(int32_t idTeam)
 	if (pTeam) pTeam->AddPlayer(*pInfo, true);
 	if (!ScenarioInit()) return false;
 	if (!FinalInit(false)) return false;
+	// Snap any existing viewports for this player to their initial view position
+	for (C4Viewport *vp = ::Viewports.GetViewport(Number); vp; vp = ::Viewports.GetViewport(Number, vp))
+		vp->AdjustPosition(true);
 	// perform any pending InitializePlayers() callback
 	::Game.OnPlayerJoinFinished();
 	return true;

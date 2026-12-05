@@ -1146,12 +1146,13 @@ bool C4ViewportList::CreateViewport(int32_t player_nr, bool silent)
 	RecalculateViewports();
 	// Viewports start off at centered position
 	viewport->CenterPosition();
-	// Initial player zoom values to viewport (in case they were set early in InitializePlayer, loaded from savegame, etc.)
+	// Initial player zoom and position to viewport (in case they were set early in InitializePlayer, loaded from savegame, etc.)
 	C4Player *player = ::Players.Get(player_nr);
 	if (player)
 	{
 		player->ZoomToViewport(viewport, true, false, false);
 		player->ZoomLimitsToViewport(viewport);
+		viewport->AdjustPosition(true);
 	}
 	// Action sound
 	if (!silent && GetViewportCount() != last_count)
