@@ -86,7 +86,7 @@ public:
 	C4FacetID fctNetGetRef;
 
 	bool Init();
-	bool InitFonts();
+	bool InitFonts(bool fReportProgress = true);
 
 	CStdFont &GetBlackFontByHeight(int32_t iHgt, float *pfZoom); // get optimal font for given control size
 };
@@ -149,6 +149,7 @@ public:
 	void OnLeagueOptionChanged(); // callback from network options dialogue: Updates settings in scenario selction
 
 	static C4Startup *Get() { assert(pInstance); return pInstance; }
+	static C4Startup *GetIfLoaded() { return pInstance; }
 
 };
 

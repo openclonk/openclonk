@@ -49,7 +49,7 @@ public:
 
 	float GetZoom() { return Zoom; }
 	void SetZoom(float zoom_value);
-	float GetGUIZoom() const { return Clamp<float>(float(ViewWdt)/1280, 0.5f, 1.0f); }
+	float GetGUIZoom() const; // screen pixels per pixel of the HUD and script GUIs
 	void Execute();
 	void ClearPointers(C4Object *obj);
 	void SetOutputSize(int32_t draw_x, int32_t draw_y, int32_t out_x, int32_t out_y, int32_t out_wdt, int32_t out_hgt);
@@ -167,6 +167,7 @@ public:
 	bool FreeScroll(C4Vec2D scroll_by); // key callback: Scroll ownerless viewport by some offset
 	bool ViewportZoomOut();
 	bool ViewportZoomIn();
+	const C4Facet &GetViewportArea() const { return ViewportArea; } // area of all viewports in screen pixels
 protected:
 	void MouseMoveToViewport(int32_t button, int32_t x, int32_t y, DWORD key_param);
 	void DrawFullscreenBackground();

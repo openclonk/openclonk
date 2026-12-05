@@ -232,6 +232,39 @@ bool C4Draw::SubPrimaryClipper(int iX1, int iY1, int iX2, int iY2)
 	return true;
 }
 
+static void ZoomedClipperToPixels(C4Draw *draw, float fX1, float fY1, float fX2, float fY2, int &iX1, int &iY1, int &iX2, int &iY2)
+{
+	// x2/y2 are inclusive: convert the far edge of the last unit
+	fX2 += 1.0f; fY2 += 1.0f;
+	draw->ApplyZoom(fX1, fY1);
+	draw->ApplyZoom(fX2, fY2);
+	iX1 = static_cast<int>(std::floor(fX1 + 0.001f)); iY1 = static_cast<int>(std::floor(fY1 + 0.001f));
+	iX2 = static_cast<int>(std::ceil(fX2 - 0.001f)) - 1; iY2 = static_cast<int>(std::ceil(fY2 - 0.001f)) - 1;
+}
+
+bool C4Draw::SetPrimaryClipperZoomed(float fX1, float fY1, float fX2, float fY2)
+{
+	int iX1, iY1, iX2, iY2;
+	ZoomedClipperToPixels(this, fX1, fY1, fX2, fY2, iX1, iY1, iX2, iY2);
+	return SetPrimaryClipper(iX1, iY1, iX2, iY2);
+}
+
+bool C4Draw::SubPrimaryClipperZoomed(float fX1, float fY1, float fX2, float fY2)
+{
+	int iX1, iY1, iX2, iY2;
+	ZoomedClipperToPixels(this, fX1, fY1, fX2, fY2, iX1, iY1, iX2, iY2);
+	return SubPrimaryClipper(iX1, iY1, iX2, iY2);
+}
+
+bool C4Draw::GetPrimaryClipperZoomed(float &rX1, float &rY1, float &rX2, float &rY2)
+{
+	rX1 = fClipX1; rY1 = fClipY1; rX2 = fClipX2 + 1.0f; rY2 = fClipY2 + 1.0f;
+	RemoveZoom(rX1, rY1);
+	RemoveZoom(rX2, rY2);
+	rX2 -= 1.0f; rY2 -= 1.0f;
+	return true;
+}
+
 bool C4Draw::StorePrimaryClipper()
 {
 	// Store current primary clipper

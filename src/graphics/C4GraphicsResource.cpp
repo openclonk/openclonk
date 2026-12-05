@@ -22,6 +22,8 @@
 #include "graphics/C4GraphicsResource.h"
 
 #include "c4group/C4Components.h"
+#include "game/C4Application.h"
+#include "gui/C4Startup.h"
 #include "graphics/C4FontLoader.h"
 #include "graphics/C4DrawGL.h"
 #include "object/C4DefList.h"
@@ -148,21 +150,28 @@ void C4GraphicsResource::Clear()
 	CloseFiles();
 }
 
-bool C4GraphicsResource::InitFonts()
+bool C4GraphicsResource::InitFonts(bool fReportProgress)
 {
 	// this regards scenario-specific fonts or overloads in Extra.ocg
 	const char *szFont;
 	if (!Game.C4S.Head.Font.empty()) szFont = Game.C4S.Head.Font.c_str(); else szFont = Config.General.RXFontName.c_str();
-	if (!::FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files)) return false;
-	Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
-	if (!::FontLoader.InitFont(&FontTiny, szFont, C4FontLoader::C4FT_Log, Config.General.RXFontSize, &Files)) return false;
-	Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
-	if (!::FontLoader.InitFont(&FontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &Files)) return false;
-	Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
-	if (!::FontLoader.InitFont(&FontCaption, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &Files)) return false;
-	Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
-	if (!::FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, false)) return false;
-	Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
+	// render the glyphs at the resolution the UI is drawn at
+	const float fZoom = Application.GetFontScale();
+	auto progress = [this, fReportProgress]()
+	{
+		if (!fReportProgress) return;
+		Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
+	};
+	if (!::FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	progress();
+	if (!::FontLoader.InitFont(&FontTiny, szFont, C4FontLoader::C4FT_Log, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	progress();
+	if (!::FontLoader.InitFont(&FontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	progress();
+	if (!::FontLoader.InitFont(&FontCaption, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	progress();
+	if (!::FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, false, fZoom)) return false;
+	progress();
 	// assign def list as custom image source
 	FontRegular.SetCustomImages(&::Definitions);
 	return true;
@@ -459,7 +468,16 @@ bool C4GraphicsResource::ReloadResolutionDependantFiles()
 	}
 
 	fctMouseCursor.idSourceGroup = 0;
-	const bool result = true;
+	bool result = true;
+
+	// render the fonts again if the UI is drawn at a different zoom now
+	// (InitFont does nothing for fonts that are already rendered at the requested zoom)
+	if (FontRegular.GetTextureZoom() != Application.GetFontScale())
+		result = InitFonts(false);
+#ifndef USE_CONSOLE
+	if (C4Startup::GetIfLoaded() && C4Startup::Get()->Graphics.BookFont.IsInitialized() && C4Startup::Get()->Graphics.BookFont.GetTextureZoom() != Application.GetUIScale())
+		result = C4Startup::Get()->Graphics.InitFonts(false) && result;
+#endif
 	
 	if(!hadGroupsRegistered)
 		CloseFiles();

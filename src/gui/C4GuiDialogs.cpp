@@ -741,8 +741,10 @@ namespace C4GUI
 		C4Viewport *pVP = GetViewport();
 		if (pVP)
 		{
+			// output rect is in screen pixels, element positions in GUI coordinates
 			C4Rect rcVP(pVP->GetOutputRect());
-			riX -= rcVP.x; riY -= rcVP.y;
+			const float fZoom = GetZoom();
+			riX -= int32_t(rcVP.x / fZoom); riY -= int32_t(rcVP.y / fZoom);
 		}
 	}
 
@@ -754,8 +756,10 @@ namespace C4GUI
 		C4Viewport *pVP = GetViewport();
 		if (pVP)
 		{
+			// output rect is in screen pixels, element positions in GUI coordinates
 			C4Rect rcVP(pVP->GetOutputRect());
-			riX += rcVP.x; riY += rcVP.y;
+			const float fZoom = GetZoom();
+			riX += int32_t(rcVP.x / fZoom); riY += int32_t(rcVP.y / fZoom);
 		}
 	}
 
@@ -767,8 +771,9 @@ namespace C4GUI
 		rcBounds.x += (rcBounds.Wdt - iToWdt)/2;
 		rcBounds.y += (rcBounds.Hgt - iToHgt)/2;
 		rcBounds.Wdt = iToWdt; rcBounds.Hgt = iToHgt;
-		// reflect changes
+		// reflect changes (the size update also resizes the title bar)
 		UpdatePos();
+		UpdateSize();
 	}
 
 
@@ -838,55 +843,71 @@ namespace C4GUI
 	MessageDialog::MessageDialog(const char *szMessage, const char *szCaption, DWORD dwButtons, Icons icoIcon, DlgSize eSize, int32_t *piConfigDontShowAgainSetting, bool fDefaultNo)
 			: Dialog(eSize, 100 /* will be resized */, szCaption, false), piConfigDontShowAgainSetting(piConfigDontShowAgainSetting), pKeyCopy(nullptr), sCopyText()
 	{
-		CStdFont &rUseFont = ::GraphicsResource.TextFont;
-		// get positions
-		ComponentAligner caMain(GetClientRect(), C4GUI_DefDlgIndent, C4GUI_DefDlgIndent, true);
-		// place icon
-		C4Rect rcIcon = caMain.GetFromLeft(C4GUI_IconWdt); rcIcon.Hgt = C4GUI_IconHgt;
-		Icon *pIcon = new Icon(rcIcon, icoIcon); AddElement(pIcon);
-		// centered text for small dialogs and/or dialogs w/o much text (i.e.: no linebreaks)
-		bool fTextCentered;
-		if (eSize != dsRegular)
-			fTextCentered = true;
-		else
-		{
-			int32_t iMsgWdt=0, iMsgHgt=0;
-			rUseFont.GetTextExtent(szMessage, iMsgWdt, iMsgHgt);
-			fTextCentered = ((iMsgWdt <= caMain.GetInnerWidth() - C4GUI_IconWdt - C4GUI_DefDlgIndent*2) && iMsgHgt<=rUseFont.GetLineHeight());
-		}
-		// centered text dialog: waste some icon space on the right to balance dialog
-		if (fTextCentered) caMain.GetFromRight(C4GUI_IconWdt);
-		// place message label
-		// use text with line breaks
-		auto [sMsgBroken, iMsgHeight] = rUseFont.BreakMessage(szMessage, caMain.GetInnerWidth(), true);
-		Label *pLblMessage = new Label("", caMain.GetFromTop(iMsgHeight), fTextCentered ? ACenter : ALeft, C4GUI_MessageFontClr, &rUseFont, false);
-		pLblMessage->SetText(sMsgBroken.c_str(), false);
-		AddElement(pLblMessage);
-		// place do-not-show-again-checkbox
+		// Layout: icon and message (plus "don't show again" checkbox) form a group, which is centered
+		// above a centered row of buttons. The group leaves some room on its right, which shifts it
+		// a bit to the left to balance the icon optically. The dialog is as wide as its contents.
+		// Message and buttons use the same font.
+		CStdFont &rUseFont = ::GraphicsResource.CaptionFont;
+		const int32_t iPadX = C4GUI_DefDlgIndent, iPadTop = 12, iPadBottom = C4GUI_DefDlgIndent;
+		const int32_t iIconGap = 10, iGroupRightSpace = 40, iCheckGap = 16, iButtonGap = 12;
+		const int32_t iMinWdt = C4GUI_MessageDlgWdtSmall, iMaxWdt = C4GUI_MessageDlgWdt;
+		const int32_t iMaxTextWdt = iMaxWdt - 2*iPadX - C4GUI_IconWdt - iIconGap - iGroupRightSpace;
+		// message text with line breaks
+		auto [sMsgBroken, iMsgHeight] = rUseFont.BreakMessage(szMessage, iMaxTextWdt, true);
+		int32_t iMsgWdt = 0, iMsgHgtDummy = 0;
+		rUseFont.GetTextExtent(sMsgBroken.c_str(), iMsgWdt, iMsgHgtDummy, true);
+		iMsgWdt = std::min(iMsgWdt + 1, iMaxTextWdt);
+		// checkbox size
+		const char *szCheckText = LoadResStr("IDS_MSG_DONTSHOW");
+		int32_t iCheckWdt = 0, iCheckHgt = 0;
 		if (piConfigDontShowAgainSetting)
 		{
-			int w=100,h=20;
-			const char *szCheckText = LoadResStr("IDS_MSG_DONTSHOW");
+			int w=100, h=20;
 			CheckBox::GetStandardCheckBoxSize(&w, &h, szCheckText, nullptr);
-			CheckBox *pCheck = new C4GUI::CheckBox(caMain.GetFromTop(h, w), szCheckText, !!*piConfigDontShowAgainSetting);
+			iCheckWdt = w; iCheckHgt = h;
+		}
+		// sizes of text block, group and button row
+		const int32_t iBlockWdt = std::max(iMsgWdt, iCheckWdt);
+		const int32_t iBlockHgt = iMsgHeight + (piConfigDontShowAgainSetting ? iCheckGap + iCheckHgt : 0);
+		const int32_t iGroupWdt = C4GUI_IconWdt + iIconGap + iBlockWdt;
+		const int32_t iGroupHgt = std::max<int32_t>(C4GUI_IconHgt, iBlockHgt);
+		int32_t iButtonCount = 0;
+		for (uint32_t i = 1; i; i <<= 1) if (dwButtons & i) ++iButtonCount;
+		const int32_t iButtonRowWdt = iButtonCount ? iButtonCount*C4GUI_DefButton2Wdt+(iButtonCount-1)*C4GUI_DefButton2HSpace : 0;
+		const int32_t iButtonRowY = iPadTop + iGroupHgt + (iButtonCount ? iButtonGap : 0);
+		// resize to contents
+		const int32_t iClientWdt = Clamp<int32_t>(std::max(iGroupWdt + iGroupRightSpace, iButtonRowWdt) + 2*iPadX, iMinWdt, iMaxWdt);
+		const int32_t iClientHgt = iButtonRowY + (iButtonCount ? C4GUI_ButtonHgt : 0) + iPadBottom;
+		SetClientSize(iClientWdt, iClientHgt);
+		// element positions are relative to the top left corner of the client area
+		const int32_t iOrgX = 0, iOrgY = 0;
+		const int32_t iGroupX = iOrgX + std::max(iPadX, (iClientWdt - iGroupWdt - iGroupRightSpace) / 2);
+		const int32_t iGroupY = iOrgY + iPadTop;
+		// place icon, vertically centered next to the text block
+		C4Rect rcIcon(iGroupX, iGroupY + (iGroupHgt - C4GUI_IconHgt) / 2, C4GUI_IconWdt, C4GUI_IconHgt);
+		AddElement(new Icon(rcIcon, icoIcon));
+		// place message label
+		const int32_t iBlockX = iGroupX + C4GUI_IconWdt + iIconGap, iBlockY = iGroupY + (iGroupHgt - iBlockHgt) / 2;
+		Label *pLblMessage = new Label("", C4Rect(iBlockX, iBlockY, iBlockWdt, iMsgHeight), ALeft, C4GUI_MessageFontClr, &rUseFont, false);
+		pLblMessage->SetText(sMsgBroken.c_str(), false);
+		AddElement(pLblMessage);
+		// place do-not-show-again-checkbox below the message
+		if (piConfigDontShowAgainSetting)
+		{
+			CheckBox *pCheck = new C4GUI::CheckBox(C4Rect(iBlockX, iBlockY + iMsgHeight + iCheckGap, iCheckWdt, iCheckHgt), szCheckText, !!*piConfigDontShowAgainSetting);
 			pCheck->SetOnChecked(new C4GUI::CallbackHandler<MessageDialog>(this, &MessageDialog::OnDontShowAgainCheck));
 			AddElement(pCheck);
 		}
-		if (!fTextCentered) caMain.ExpandLeft(C4GUI_DefDlgIndent*2 + C4GUI_IconWdt);
-		// place button(s)
-		ComponentAligner caButtonArea(caMain.GetFromTop(C4GUI_ButtonAreaHgt), 0,0);
-		int32_t iButtonCount = 0;
-		uint32_t i=1; while (i) { if (dwButtons & i) ++iButtonCount; i=i<<1; }
 		fHasOK = !!(dwButtons & btnOK) || !!(dwButtons & btnYes);
 		Button *btnFocus = nullptr;
 		if (iButtonCount)
 		{
-			C4Rect rcBtn = caButtonArea.GetCentered(iButtonCount*C4GUI_DefButton2Wdt+(iButtonCount-1)*C4GUI_DefButton2HSpace, C4GUI_ButtonHgt);
-			rcBtn.Wdt = C4GUI_DefButton2Wdt;
+			C4Rect rcBtn(iOrgX + (iClientWdt - iButtonRowWdt) / 2, iOrgY + iButtonRowY, C4GUI_DefButton2Wdt, C4GUI_ButtonHgt);
 			// OK
 			if (dwButtons & btnOK)
 			{
 				Button *pBtnOK = new OKButton(rcBtn);
+				pBtnOK->SetLabelFont(&rUseFont);
 				AddElement(pBtnOK);
 				rcBtn.x += C4GUI_DefButton2Wdt+C4GUI_DefButton2HSpace;
 				if (!fDefaultNo) btnFocus = pBtnOK;
@@ -895,6 +916,7 @@ namespace C4GUI
 			if (dwButtons & btnRetry)
 			{
 				Button *pBtnRetry = new RetryButton(rcBtn);
+				pBtnRetry->SetLabelFont(&rUseFont);
 				AddElement(pBtnRetry);
 				rcBtn.x += C4GUI_DefButton2Wdt+C4GUI_DefButton2HSpace;
 				if (!btnFocus) btnFocus = pBtnRetry;
@@ -904,6 +926,7 @@ namespace C4GUI
 			if (dwButtons & btnAbort)
 			{
 				Button *pBtnAbort = new CancelButton(rcBtn);
+				pBtnAbort->SetLabelFont(&rUseFont);
 				AddElement(pBtnAbort);
 				rcBtn.x += C4GUI_DefButton2Wdt+C4GUI_DefButton2HSpace;
 				if (!btnFocus) btnFocus = pBtnAbort;
@@ -912,6 +935,7 @@ namespace C4GUI
 			if (dwButtons & btnYes)
 			{
 				Button *pBtnYes = new YesButton(rcBtn);
+				pBtnYes->SetLabelFont(&rUseFont);
 				AddElement(pBtnYes);
 				rcBtn.x += C4GUI_DefButton2Wdt+C4GUI_DefButton2HSpace;
 				if (!btnFocus && !fDefaultNo) btnFocus = pBtnYes;
@@ -920,6 +944,7 @@ namespace C4GUI
 			if (dwButtons & btnNo)
 			{
 				Button *pBtnNo = new NoButton(rcBtn);
+				pBtnNo->SetLabelFont(&rUseFont);
 				AddElement(pBtnNo);
 				if (!btnFocus) btnFocus = pBtnNo;
 			}
@@ -927,6 +952,7 @@ namespace C4GUI
 			if (dwButtons & btnReset)
 			{
 				Button *pBtnReset = new ResetButton(rcBtn);
+				pBtnReset->SetLabelFont(&rUseFont);
 				AddElement(pBtnReset);
 				rcBtn.x += C4GUI_DefButton2Wdt+C4GUI_DefButton2HSpace;
 				if (!btnFocus) btnFocus = pBtnReset;
@@ -934,8 +960,6 @@ namespace C4GUI
 			}
 		}
 		if (btnFocus) SetFocus(btnFocus, false);
-		// resize to actually needed size
-		SetClientSize(GetClientRect().Wdt, GetClientRect().Hgt - caMain.GetHeight());
 		// Control+C copies text to clipboard
 		sCopyText = strprintf("[%s] %s", szCaption ? szCaption : "", szMessage ? szMessage : "");
 		pKeyCopy = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_C, KEYS_Control), "GUIEditCopy", KEYSCOPE_Gui,

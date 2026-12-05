@@ -415,7 +415,7 @@ bool C4Game::PreInit()
 	{
 		FullScreen.GetSize(&r);
 	}
-	pGUI->Init(0, 0, r.Wdt, r.Hgt);
+	pGUI->Init(0, 0, r.Wdt, r.Hgt, Application.GetUIScale());
 #endif
 
 	fPreinited = true;
@@ -1973,6 +1973,8 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 	const float zoom = r.Zoom;
 	r.Zoom = 1.0;
 	pDraw->SetZoom(r);
+	// Text and cursor mark are scaled like the rest of the UI
+	const float ui_zoom = Application.GetHUDScale();
 
 	// Offset for all text/objects
 	const float fixedOffsetX = -cgo.X * cgo.Zoom + cgo.X;
@@ -2038,7 +2040,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				// Word wrap to cgo width
 				int32_t char_width, dummy;
 				::GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
-				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, char_width), 20);
+				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, static_cast<int32_t>(char_width * ui_zoom)), 20);
 				WordWrap(text, ' ', '|', iMaxLine);
 
 				// Center text vertically, too
@@ -2046,7 +2048,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				::GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
 
 				// Draw
-				pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) / 2.0, player->ColorDw | 0x7f000000, ACenter);
+				pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
 			}
 		}
 		else if (drawCursorInfo)
@@ -2055,12 +2057,13 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 			calculateObjectTextPosition(cursor);
 
 			// Draw a down-arrow above the Clonk's head
-			drawY += -fctCursor.Hgt;
-			fctCursor.Draw(cgo.Surface, drawX - static_cast<float>(fctCursor.Wdt) / 2.0, drawY, 4);
+			const float cursor_wdt = fctCursor.Wdt * ui_zoom, cursor_hgt = fctCursor.Hgt * ui_zoom;
+			drawY += -cursor_hgt;
+			fctCursor.DrawX(cgo.Surface, drawX - cursor_wdt / 2.0, drawY, cursor_wdt, cursor_hgt, 4);
 			// And possibly draw some info text, too
 			if (cursor->Info)
 			{
-				int32_t texthgt = ::GraphicsResource.FontRegular.GetLineHeight();
+				int32_t texthgt = ::GraphicsResource.FontRegular.GetLineHeight() * ui_zoom;
 				std::string str;
 				if (cursor->Info->Rank > 0)
 				{
@@ -2072,7 +2075,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 					str = cursor->GetName() ? cursor->GetName() : "";
 				}
 
-				pDraw->TextOut(str.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,
+				pDraw->TextOut(str.c_str(), ::GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
 					drawX,
 					drawY - static_cast<float>(texthgt) / 2.0,
 					0xffff0000, ACenter);
@@ -2332,7 +2335,7 @@ bool C4Game::SaveGameTitle(C4Group &group)
 
 		// Fullscreen
 		pDraw->Blit(FullScreen.pSurface.get(),
-		                        0.0f, 0.0f, float(C4GUI::GetScreenWdt()),float(C4GUI::GetScreenHgt()-::GraphicsResource.FontRegular.GetLineHeight()),
+		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-::GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
 		bool fOkay = true;
@@ -4387,7 +4390,7 @@ void C4Game::SetInitProgress(float to_progress)
 void C4Game::OnResolutionChanged(unsigned int res_x, unsigned int res_y)
 {
 	// update anything that's dependant on screen resolution
-	pGUI->SetBounds(C4Rect(0, 0, res_x, res_y));
+	pGUI->SetPixelBounds(C4Rect(0, 0, res_x, res_y), Application.GetUIScale());
 	if (FullScreen.Active)
 	{
 		InitFullscreenComponents(!!IsRunning);

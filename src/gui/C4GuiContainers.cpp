@@ -303,9 +303,7 @@ namespace C4GUI
 		int clx1, cly1, clx2, cly2;
 		pDraw->GetPrimaryClipper(clx1, cly1, clx2, cly2);
 		float nclx1 = cgo.TargetX+rcClipArea.x, ncly1 = cgo.TargetY+rcClipArea.y, nclx2 = cgo.TargetX+rcClipArea.x+rcClipArea.Wdt-1, ncly2 = cgo.TargetY+rcClipArea.y+rcClipArea.Hgt-1;
-		pDraw->ApplyZoom(nclx1, ncly1);
-		pDraw->ApplyZoom(nclx2, ncly2);
-		pDraw->SubPrimaryClipper(nclx1, ncly1, nclx2, ncly2);
+		pDraw->SubPrimaryClipperZoomed(nclx1, ncly1, nclx2, ncly2);
 		// update target area
 		cgo.TargetX += rcClientRect.x; cgo.TargetY += rcClientRect.y;
 		// draw contents

@@ -1441,8 +1441,9 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 	float screen_x = (float(game_x) - vp->last_game_draw_cgo.TargetX - vp->last_game_draw_cgo.X) * vp->GetZoom();
 	float screen_y = (float(game_y) - vp->last_game_draw_cgo.TargetY - vp->last_game_draw_cgo.Y) * vp->GetZoom();
 	// ...and screen coordinates to GUI coordinates (might push this into a helper function of C4Viewport?)
-	float gui_x = (screen_x - vp->last_game_draw_cgo.X) / C4GUI::GetZoom() + vp->last_game_draw_cgo.X;
-	float gui_y = (screen_y - vp->last_game_draw_cgo.Y) / C4GUI::GetZoom() + vp->last_game_draw_cgo.Y;
+	// (the same conversion as for the mouse in C4MouseControl)
+	float gui_x = (screen_x - vp->last_game_draw_cgo.X) / vp->GetGUIZoom() + vp->last_game_draw_cgo.X;
+	float gui_y = (screen_y - vp->last_game_draw_cgo.Y) / vp->GetGUIZoom() + vp->last_game_draw_cgo.Y;
 	*x_out = int32_t(gui_x); *y_out = int32_t(gui_y);
 	return true;
 }

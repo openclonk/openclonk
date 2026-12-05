@@ -95,7 +95,7 @@ namespace C4GUI
 			}
 		// draw text
 		int32_t iTextHgt = rcBounds.Hgt-2;
-		CStdFont &rUseFont =
+		CStdFont &rUseFont = pLabelFont ? *pLabelFont :
 		  (::GraphicsResource.TitleFont.GetFontHeight() > iTextHgt ?
 		   (::GraphicsResource.CaptionFont.GetFontHeight() > iTextHgt ?
 		    ::GraphicsResource.TextFont :

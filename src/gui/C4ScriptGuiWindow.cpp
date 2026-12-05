@@ -51,14 +51,34 @@
 const float C4ScriptGuiWindow::standardWidth = 50.0f;
 const float C4ScriptGuiWindow::standardHeight = 31.0f;
 
+float C4ScriptGuiWindow::viewportZoom = 1.0f;
+float C4ScriptGuiWindow::uiZoom = 1.0f;
+
+float C4ScriptGuiWindow::GetTotalScale()
+{
+	float total = 1.0f;
+	for (C4ScriptGuiWindow *window = this; window; window = static_cast<C4ScriptGuiWindow*>(window->GetParent()))
+		total *= window->scale / 100.0f;
+	return total;
+}
+
+class C4ScriptGuiWindow::ScopedWindowZoom
+{
+	float oldZoom;
+public:
+	explicit ScopedWindowZoom(C4ScriptGuiWindow *window) : oldZoom(uiZoom) { uiZoom = viewportZoom * window->GetTotalScale(); }
+	~ScopedWindowZoom() { uiZoom = oldZoom; }
+};
+
+// Windows are laid out in screen pixels; the font height is in UI pixels.
 float C4ScriptGuiWindow::Em2Pix(float em)
 {
-	return static_cast<float>(::GraphicsResource.FontRegular.GetFontHeight()) * em;
+	return static_cast<float>(::GraphicsResource.FontRegular.GetFontHeight()) * uiZoom * em;
 }
 
 float C4ScriptGuiWindow::Pix2Em(float pix)
 {
-	return pix / static_cast<float>(std::max<int32_t>(1, ::GraphicsResource.FontRegular.GetFontHeight()));
+	return pix / (static_cast<float>(std::max<int32_t>(1, ::GraphicsResource.FontRegular.GetFontHeight())) * uiZoom);
 }
 
 C4ScriptGuiWindowAction::~C4ScriptGuiWindowAction()
@@ -630,6 +650,7 @@ void C4ScriptGuiWindow::Init()
 
 	isMainWindow = false;
 	mainWindowNeedsLayoutUpdate = false;
+	scale = 100;
 
 	// properties must know what they stand for
 	for (int32_t i = 0; i < C4ScriptGuiWindowPropertyName::_lastProp; ++i)
@@ -906,7 +927,8 @@ const C4Value C4ScriptGuiWindow::ToC4Value()
 		P_Mode,
 		P_Priority,
 		P_Player,
-		P_Tooltip
+		P_Tooltip,
+		P_Scale
 	};
 
 	for (int prop : toSave)
@@ -950,6 +972,7 @@ const C4Value C4ScriptGuiWindow::ToC4Value()
 		case P_Mode: val = C4Value(int32_t(currentMouseState)); break;
 		case P_Priority: val = props[C4ScriptGuiWindowPropertyName::priority].ToC4Value(); break;
 		case P_Player: val = props[C4ScriptGuiWindowPropertyName::player].ToC4Value(); break;
+		case P_Scale: if (scale != 100) val = C4Value(scale); break;
 
 		default:
 			assert(false);
@@ -1102,6 +1125,11 @@ bool C4ScriptGuiWindow::CreateFromPropList(C4PropList *proplist, bool resetStdTa
 		}
 		else if(&Strings.P[P_Player] == key)
 			props[C4ScriptGuiWindowPropertyName::player].Set(property, stdTag);
+		else if(&Strings.P[P_Scale] == key)
+		{
+			scale = property.getInt() > 0 ? Clamp<int32_t>(property.getInt(), 10, 1000) : 100;
+			layoutUpdateRequired = true;
+		}
 		else
 		{
 			// possibly sub-window?
@@ -1414,6 +1442,8 @@ void C4ScriptGuiWindow::UpdateLayoutGrid()
 		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow*>(element);
 		// calculate the space the child needs, correctly respecting the margins
 		using namespace C4ScriptGuiWindowPropertyName;
+		// EM margins of the child are scaled with the child's own scale
+		ScopedWindowZoom childZoom(child);
 		const float childLeftMargin = child->CalculateRelativeSize(width, leftMargin, relLeftMargin);
 		const float childTopMargin = child->CalculateRelativeSize(height, topMargin, relTopMargin);
 		const float childRightMargin = child->CalculateRelativeSize(width, rightMargin, relRightMargin);
@@ -1469,6 +1499,8 @@ void C4ScriptGuiWindow::UpdateLayoutTightGrid()
 		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow*>(element);
 		// calculate the space the child needs, correctly respecting the margins
 		using namespace C4ScriptGuiWindowPropertyName;
+		// EM margins of the child are scaled with the child's own scale
+		ScopedWindowZoom childZoom(child);
 		const float childLeftMargin = child->CalculateRelativeSize(width, leftMargin, relLeftMargin);
 		const float childTopMargin = child->CalculateRelativeSize(height, topMargin, relTopMargin);
 		const float childRightMargin = child->CalculateRelativeSize(width, rightMargin, relRightMargin);
@@ -1551,6 +1583,8 @@ void C4ScriptGuiWindow::UpdateLayoutVertical()
 		// Do the calculations in floats first to not lose accuracy.
 		// Take the height of the child and then add the margins.
 		using namespace C4ScriptGuiWindowPropertyName;
+		// EM margins of the child are scaled with the child's own scale
+		ScopedWindowZoom childZoom(child);
 		const float childTopMargin = child->CalculateRelativeSize(rcBounds.Hgt, topMargin, relTopMargin);
 		const float childBottomMargin = child->CalculateRelativeSize(rcBounds.Hgt, bottomMargin, relBottomMargin);
 
@@ -1705,7 +1739,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo)
 	const float &targetHeightEm = C4ScriptGuiWindow::standardHeight;
 	
 	// adjust by viewport size
-	const float minMarginPx = 50.0f;
+	const float minMarginPx = 50.0f * uiZoom;
 	const float targetWidthPx = std::min(Em2Pix(targetWidthEm), fullWidth - 2.0f * minMarginPx);
 	const float targetHeightPx = std::min(Em2Pix(targetHeightEm), fullHeight - 2.0f * minMarginPx);
 
@@ -1760,6 +1794,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo)
 
 bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, float parentHeight)
 {
+	ScopedWindowZoom zoom(this);
 	// fetch style
 	const int32_t &style = props[C4ScriptGuiWindowPropertyName::style].GetInt();
 	// fetch current position as shortcut for overview
@@ -1801,10 +1836,10 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 	// but we only break text when the window /would/ crop it otherwise.
 	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf();
 	int minRequiredTextHeight = 0;
-	const bool allowTextScroll = !(style & C4ScriptGuiWindowStyleFlag::NoCrop) && rcBounds.Wdt > C4GUI_ScrollBarWdt * 3;
+	const bool allowTextScroll = !(style & C4ScriptGuiWindowStyleFlag::NoCrop) && rcBounds.Wdt > C4GUI_ScrollBarWdt * 3 * uiZoom;
 	if (strBuf && !(style & C4ScriptGuiWindowStyleFlag::NoCrop))
 	{
-		const int32_t rawTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true));
+		const int32_t rawTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true, uiZoom));
 		// enable auto scroll (skip scrollbar on tiny icon/button controls too narrow to fit one)
 		if (allowTextScroll && rawTextHeight - 1 > rcBounds.Hgt)
 		{
@@ -1813,7 +1848,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 			// This is not done in the calculation earlier, because then e.g. a 2x1em field could not contain two letters
 			// but would immediately add a linebreak.
 			// In the case that this window auto-resizes (FitChildren), the small additional margin to the bottom should not matter much.
-			const int32_t actualTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true));
+			const int32_t actualTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true, uiZoom));
 			minRequiredTextHeight = actualTextHeight;
 		}
 		else if (allowTextScroll || (style & C4ScriptGuiWindowStyleFlag::FitChildren))
@@ -1883,6 +1918,13 @@ bool C4ScriptGuiWindow::DrawAll(C4TargetFacet &cgo, int32_t player)
 	const int oldTargetY = cgo.TargetY;
 	cgo.TargetX += cgo.X;
 	cgo.TargetY += cgo.Y;
+	// sizes in EM and text scale with the GUI zoom of the viewport
+	if (cgo.Zoom > 0.0f && cgo.Zoom != viewportZoom)
+	{
+		viewportZoom = cgo.Zoom;
+		RequestLayoutUpdate();
+	}
+	uiZoom = viewportZoom;
 	// this will check whether the viewport resized and we need an update
 	UpdateLayout(cgo);
 	// step one: draw all multiple-tagged windows
@@ -1902,6 +1944,8 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 
 	// message hidden?
 	if (!IsVisibleTo(player)) return false;
+
+	ScopedWindowZoom windowZoom(this);
 	
 	const int32_t &style = props[C4ScriptGuiWindowPropertyName::style].GetInt();
 
@@ -1932,13 +1976,16 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 
 	if (frameDecoration)
 	{
-		// the frame decoration will adjust for cgo.TargetX/Y itself
+		// draw the decoration graphics scaled with the GUI zoom: in zoomed coordinates without target offset
+		ZoomDataStackItem zoom(0.0f, 0.0f, uiZoom);
+		C4TargetFacet cgoDeco; cgoDeco.Set(cgo);
+		cgoDeco.TargetX = cgoDeco.TargetY = 0;
 		C4Rect rect(
-			outDrawX - frameDecoration->iBorderLeft - cgo.TargetX,
-			outDrawY - frameDecoration->iBorderTop - cgo.TargetY,
-			outDrawWdt + frameDecoration->iBorderRight + frameDecoration->iBorderLeft,
-			outDrawHgt + frameDecoration->iBorderBottom + frameDecoration->iBorderTop);
-		frameDecoration->Draw(cgo, rect);
+			static_cast<int32_t>(std::lround(outDrawX / uiZoom)) - frameDecoration->iBorderLeft,
+			static_cast<int32_t>(std::lround(outDrawY / uiZoom)) - frameDecoration->iBorderTop,
+			static_cast<int32_t>(std::lround(outDrawWdt / uiZoom)) + frameDecoration->iBorderRight + frameDecoration->iBorderLeft,
+			static_cast<int32_t>(std::lround(outDrawHgt / uiZoom)) + frameDecoration->iBorderBottom + frameDecoration->iBorderTop);
+		frameDecoration->Draw(cgoDeco, rect);
 	}
 
 	C4Object *symbolObject = props[C4ScriptGuiWindowPropertyName::symbolObject].GetObject();
@@ -1973,7 +2020,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		
 		if (style & C4ScriptGuiWindowStyleFlag::NoCrop)
 			allowedTextWidth = std::numeric_limits<int>::max();
-		std::tie(sText, textHgt) = ::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true);
+		std::tie(sText, textHgt) = ::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true, uiZoom);
 		float textYOffset = static_cast<float>(-scrollbarScroll), textXOffset = 0.0f;
 		if (style & C4ScriptGuiWindowStyleFlag::TextVCenter)
 			textYOffset = float(outDrawHgt) / 2.0f - float(textHgt) / 2.0f;
@@ -1993,7 +2040,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth);
 		}
-		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
+		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
 	}
 
 

@@ -172,7 +172,7 @@ namespace C4GUI
 		if (!Text.empty())
 		{
 			pDraw->StorePrimaryClipper();
-			pDraw->SubPrimaryClipper(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
+			pDraw->SubPrimaryClipperZoomed(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
 			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + ::GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, dwFontClr, ALeft);
 			pDraw->RestorePrimaryClipper();
 		}

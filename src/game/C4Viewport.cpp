@@ -129,8 +129,23 @@ C4Viewport::~C4Viewport()
 	}
 }
 
+float C4Viewport::GetGUIZoom() const
+{
+	// Editor viewports: only shrink the HUD in small viewports
+	if (Application.isEditor) return Clamp<float>(float(ViewWdt)/1280, 0.5f, 1.0f);
+	// Fullscreen: scaled with the screen size
+	float zoom = Application.GetHUDScale();
+	// Split screen: smaller viewports get a smaller HUD
+	const C4Facet &area = ::Viewports.GetViewportArea();
+	if (area.Wdt > 0 && area.Hgt > 0)
+		zoom *= Clamp<float>(std::min(float(ViewWdt) / area.Wdt, float(ViewHgt) / area.Hgt), 0.5f, 1.0f);
+	return zoom;
+}
+
 void C4Viewport::DrawOverlay(C4TargetFacet &cgo, const ZoomData &GameZoom)
 {
+	// cgo is in GUI coordinates of this viewport
+	pDraw->SetZoom(cgo.X, cgo.Y, cgo.Zoom);
 	if (!Game.C4S.Head.Film || !Game.C4S.Head.Replay)
 	{
 		// Player info
@@ -166,21 +181,24 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 	C4Player *player = ::Players.Get(Player);
 
 	// for menus, cgo is using GUI-syntax: TargetX/Y marks the drawing offset; x/y/Wdt/Hgt marks the offset rect
+	// Menus are GUI dialogs, so they use GUI coordinates (screen pixels divided by the GUI zoom)
+	const float gui_zoom = C4GUI::GetZoom();
 	C4TargetFacet cgo; cgo.Set(cgo0);
 	cgo.X = 0;
 	cgo.Y = 0;
-	cgo.Wdt = cgo0.Wdt * cgo0.Zoom;
-	cgo.Hgt = cgo0.Hgt * cgo0.Zoom;
-	cgo.TargetX = float(cgo0.X);
-	cgo.TargetY = float(cgo0.Y);
+	cgo.Wdt = cgo0.Wdt * cgo0.Zoom / gui_zoom;
+	cgo.Hgt = cgo0.Hgt * cgo0.Zoom / gui_zoom;
+	cgo.TargetX = float(cgo0.X) / gui_zoom;
+	cgo.TargetY = float(cgo0.Y) / gui_zoom;
 	cgo.Zoom = 1;
-	pDraw->SetZoom(cgo.X, cgo.Y, cgo.Zoom);
+	pDraw->SetZoom(0, 0, gui_zoom);
 
 	// Player eliminated
 	if (player && player->Eliminated)
 	{
 		pDraw->TextOut(FormatString(LoadResStr(player->Surrendered ? "IDS_PLR_SURRENDERED" :  "IDS_PLR_ELIMINATED"),player->GetName()).c_str(),
 		                           ::GraphicsResource.FontRegular, 1.0, cgo.Surface,cgo.TargetX+cgo.Wdt/2,cgo.TargetY+2*cgo.Hgt/3,0xfaFF0000,ACenter);
+		pDraw->SetZoom(cgo0.X, cgo0.Y, cgo0.Zoom);
 		return;
 	}
 
@@ -1242,13 +1260,14 @@ void C4ViewportList::RecalculateViewports()
 	// Sort viewports
 	SortViewportsByPlayerControl();
 
-	// Viewport area
+	// Viewport area (in screen pixels; the upper board is drawn zoomed like the GUI)
+	const float gui_zoom = C4GUI::GetZoom();
 	int32_t border_top = 0;
 	if (Config.Graphics.UpperBoard)
 	{
-		border_top = C4UpperBoardHeight;
+		border_top = static_cast<int32_t>(std::floor(C4UpperBoard::GetSolidHeight() * gui_zoom));
 	}
-	ViewportArea.Set(FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt() - border_top);
+	ViewportArea.Set(FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenPixelWdt(), C4GUI::GetScreenPixelHgt() - border_top);
 
 	// Redraw flag
 	::GraphicsSystem.InvalidateBg();
@@ -1259,7 +1278,7 @@ void C4ViewportList::RecalculateViewports()
 	// StdWindow handles this.
 #endif
 	// reset GUI dlg pos
-	::pGUI->SetPreferredDlgRect(C4Rect(ViewportArea.X, ViewportArea.Y, ViewportArea.Wdt, ViewportArea.Hgt));
+	::pGUI->SetPreferredDlgRect(C4Rect(int32_t(ViewportArea.X / gui_zoom), int32_t(ViewportArea.Y / gui_zoom), int32_t(ViewportArea.Wdt / gui_zoom), int32_t(ViewportArea.Hgt / gui_zoom)));
 
 	// fullscreen background: First, cover all of screen
 	BackgroundAreas.Clear();

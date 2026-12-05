@@ -117,7 +117,8 @@ public:
 	int32_t VSync; // 0: off, 1: vertical sync enabled
 	int32_t MaxFPS; // render FPS cap (0 = unlimited / VSync paced)
 	int32_t DebugOpenGL; // if true, enables OpenGL debugging
-	int32_t MouseCursorSize; // size in pixels
+	int32_t MouseCursorSize; // size in UI pixels (scaled with the UI)
+	int32_t UIScale; // size of menus, HUD and text in percent; 0: automatic, scaled with the screen size
 
 	void CompileFunc(StdCompiler *compiler);
 };

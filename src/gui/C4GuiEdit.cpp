@@ -527,9 +527,7 @@ namespace C4GUI
 		int cx0,cy0,cx1,cy1; bool fClip, fOwnClip;
 		fClip = pDraw->GetPrimaryClipper(cx0,cy0,cx1,cy1);
 		float nclx1 = rcClientRect.x+cgo.TargetX-2, ncly1 = rcClientRect.y+cgo.TargetY, nclx2 = rcClientRect.x+rcClientRect.Wdt+cgo.TargetX+1, ncly2 = rcClientRect.y+rcClientRect.Hgt+cgo.TargetY;
-		pDraw->ApplyZoom(nclx1, ncly1);
-		pDraw->ApplyZoom(nclx2, ncly2);
-		fOwnClip = pDraw->SetPrimaryClipper(nclx1, ncly1, nclx2, ncly2);
+		fOwnClip = pDraw->SetPrimaryClipperZoomed(nclx1, ncly1, nclx2, ncly2);
 		// get usable height of edit field
 		int32_t iHgt = pFont->GetFontHeight(), iY0;
 		if (rcClientRect.Hgt <= iHgt)

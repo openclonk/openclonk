@@ -215,6 +215,9 @@ void C4GraphicsSystem::Execute()
 
 	if (!Application.isEditor)
 	{
+		// Boards and messages are drawn in GUI coordinates
+		ZoomDataStackItem zoom(0.0f, 0.0f, C4GUI::GetZoom());
+
 		// Upper board
 		UpperBoard.Execute();
 
@@ -366,8 +369,8 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		}
 
 		// get backbuffer size
-		int32_t bkWdt = C4GUI::GetScreenWdt();
-		int32_t bkHgt = C4GUI::GetScreenHgt();
+		int32_t bkWdt = C4GUI::GetScreenPixelWdt();
+		int32_t bkHgt = C4GUI::GetScreenPixelHgt();
 		if (!bkWdt || !bkHgt)
 		{
 			return false;
@@ -480,7 +483,8 @@ void C4GraphicsSystem::DeactivateDebugOutput()
 
 void C4GraphicsSystem::DrawHoldMessages()
 {
-	if (!Application.isEditor && Game.HaltCount)
+	// Not while a dialog is shown: it usually explains the pause, and the text would shine through it
+	if (!Application.isEditor && Game.HaltCount && !C4GUI::IsActive())
 	{
 		pDraw->TextOut("Pause", ::GraphicsResource.FontRegular, 1.0,
 		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
@@ -502,7 +506,7 @@ void C4GraphicsSystem::FlashMessage(const char *message)
 	// Upper board active: stay below upper board
 	if (Config.Graphics.UpperBoard)
 	{
-		FlashMessageY += C4UpperBoardHeight;
+		FlashMessageY += C4UpperBoard::GetHeight();
 	}
 	// More than one viewport: try to stay below portraits etc.
 	if (::Viewports.GetViewportCount() > 1)
@@ -538,9 +542,11 @@ void C4GraphicsSystem::DrawHelp()
 	{
 		return;
 	}
-	int32_t x = ::Viewports.ViewportArea.X;
-	int32_t y = ::Viewports.ViewportArea.Y;
-	int32_t wdt = ::Viewports.ViewportArea.Wdt;
+	// viewport area is in screen pixels, the help is drawn in GUI coordinates
+	const float gui_zoom = C4GUI::GetZoom();
+	int32_t x = static_cast<int32_t>(::Viewports.ViewportArea.X / gui_zoom);
+	int32_t y = static_cast<int32_t>(::Viewports.ViewportArea.Y / gui_zoom);
+	int32_t wdt = static_cast<int32_t>(::Viewports.ViewportArea.Wdt / gui_zoom);
 	std::string text;
 	// left coloumn
 	text += FormatString("[%s]\n\n", LoadResStr("IDS_CTL_GAMEFUNCTIONS"));

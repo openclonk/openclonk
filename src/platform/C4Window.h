@@ -230,8 +230,9 @@ public:
 
 	bool StorePosition(const char *szWindowName, const char *szSubKey, bool fStoreSize = true);
 	bool RestorePosition(const char *szWindowName, const char *szSubKey, bool fHidden = false);
-	bool GetSize(C4Rect * pRect);
-	void SetSize(unsigned int cx, unsigned int cy); // resize
+	bool GetSize(C4Rect * pRect); // drawable size in pixels
+	void SetSize(unsigned int cx, unsigned int cy); // resize; size in window coordinates (points on high-DPI screens)
+	float GetPixelDensity(); // pixels per window coordinate unit
 	void SetTitle(const char * Title);
 	void FlashWindow();
 	void GrabMouse(bool grab);

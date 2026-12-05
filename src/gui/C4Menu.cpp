@@ -153,7 +153,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 		Symbol.DrawClr(cgoItemSymbol, true, dwSymbolClr);
 
 	// Draw item text
-	pDraw->StorePrimaryClipper(); pDraw->SubPrimaryClipper(cgoItemText.X, cgoItemText.Y, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1);
+	pDraw->StorePrimaryClipper(); pDraw->SubPrimaryClipperZoomed(cgoItemText.X, cgoItemText.Y, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1);
 	switch (iStyle)
 	{
 	case C4MN_Style_Context:

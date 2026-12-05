@@ -171,7 +171,7 @@ namespace C4GUI
 		}
 		// print out text; clipped
 		pDraw->StorePrimaryClipper();
-		pDraw->SetPrimaryClipper(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
+		pDraw->SetPrimaryClipperZoomed(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
 		pDraw->TextOut(sText.c_str()
 , *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetFontHeight())/2-1, dwFgClr, iAlign);
 		pDraw->RestorePrimaryClipper();
@@ -215,8 +215,8 @@ namespace C4GUI
 	void MultilineLabel::DrawElement(C4TargetFacet &cgo)
 	{
 		// get clipping
-		int iClipX, iClipY, iClipX2, iClipY2;
-		pDraw->GetPrimaryClipper(iClipX, iClipY, iClipX2, iClipY2);
+		float iClipX, iClipY, iClipX2, iClipY2;
+		pDraw->GetPrimaryClipperZoomed(iClipX, iClipY, iClipX2, iClipY2);
 		// draw all lines
 		int32_t iIndex = 0; const char *szLine;
 		int32_t iY = rcBounds.y + cgo.TargetY;

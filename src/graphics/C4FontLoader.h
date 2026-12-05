@@ -57,7 +57,8 @@ public:
 	void Clear();                   // clear loaded fonts
 	// init a font class of the given type
 	// iSize is always the size of the normal font, which is adjusted for larger (title) and smaller (log) font types
-	bool InitFont(CStdFont * Font, const char *szFontName, FontType eType, int32_t iSize, C4GroupSet *pGfxGroups, bool fDoShadow=true);
+	// iSize is in UI pixels; glyphs are rendered at iSize*fTextureZoom screen pixels so text stays sharp when the UI is drawn zoomed
+	bool InitFont(CStdFont * Font, const char *szFontName, FontType eType, int32_t iSize, C4GroupSet *pGfxGroups, bool fDoShadow=true, float fTextureZoom=1.0f);
 
 protected:
 #ifndef USE_CONSOLE
@@ -82,20 +83,22 @@ public:
 
 protected:
 #ifndef USE_CONSOLE
-	DWORD dwDefFontHeight; // configured font size (in points)
+	DWORD dwDefFontHeight; // configured font size (in UI pixels)
+	int iRasterHgt;        // size the glyphs are rendered at (dwDefFontHeight * fFontZoom)
 	std::string FontName; // used font name (or surface file name)
 
 	std::vector<std::unique_ptr<C4Surface>> psfcFontData; // font resource surfaces - additional surfaces created as needed
 	int iSfcSizes;          // size for font surfaces
-	int iFontZoom;          // zoom of font in texture
+	float fFontZoom;        // texture pixels per UI pixel
 
 	C4Surface *sfcCurrent;  // current surface font data can be written to at runtime
 	int32_t iCurrentSfcX, iCurrentSfcY; // current character rendering position
 	int32_t iCurrentRowHgt; // tallest glyph packed in the current atlas row
 
 	int iHSpace; // horizontal space to be added between two characters (kept for legacy IsSameAsID)
-	int iGfxLineHgt; // height of characters; may be larger than line height
-	int iBaseline; // distance from top of line to font baseline (in pixels)
+	int iGfxLineHgt; // height of characters; may be larger than line height (in texture pixels)
+	int iBaseline; // distance from top of line to font baseline (in texture pixels)
+	int iShadowOffset; // shadow offset (in texture pixels); 0 if not shadowed
 	DWORD dwWeight; // font weight (usually FW_NORMAL or FW_BOLD)
 	bool fDoShadow; // if the font is shadowed
 	bool fHasKerning; // whether the underlying vector font provides kerning pairs
@@ -140,8 +143,8 @@ protected:
 	const GlyphData &GetUnicodeGlyphData(uint32_t c);
 	float GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex);
 
-	int iLineHgt;        // height of one line of font including line spacing (in pixels)
-	int iFontHgt;        // height of the font glyphs without extra line spacing (in pixels)
+	int iLineHgt;        // height of one line of font including line spacing (in UI pixels)
+	int iFontHgt;        // height of the font glyphs without extra line spacing (in UI pixels)
 #endif
 
 public:
@@ -168,6 +171,15 @@ public:
 		return iFontHgt;
 #endif
 	}
+	// texture pixels per UI pixel
+	float GetTextureZoom() const
+	{
+#ifdef USE_CONSOLE
+		return 1.0f;
+#else
+		return fFontZoom;
+#endif
+	}
 	// Sometimes, only the width of a text is needed
 	int32_t GetTextWidth(const char *szText, bool fCheckMarkup = true) { int32_t x, y; GetTextExtent(szText, x, y, fCheckMarkup); return x; }
 	// insert line breaks into a message and return overall height - uses and regards '|' as line breaks
@@ -183,7 +195,7 @@ public:
 
 	// function throws std::runtime_error in case of failure
 	// font initialization from vector font
-	void Init(CStdVectorFont & VectorFont, const char *font_face_name, DWORD dwHeight, DWORD dwFontWeight=FW_NORMAL, bool fDoShadow=true);
+	void Init(CStdVectorFont & VectorFont, const char *font_face_name, DWORD dwHeight, DWORD dwFontWeight=FW_NORMAL, bool fDoShadow=true, float fTextureZoom=1.0f);
 
 	void Clear(); // clear font
 
@@ -205,12 +217,12 @@ public:
 		return szCFontName && FontName == szCFontName && iCID==id && iCIndent==-iHSpace;
 #endif
 	}
-	bool IsSameAs(const char *szCFontName, DWORD iCHeight, DWORD dwCWeight) const
+	bool IsSameAs(const char *szCFontName, DWORD iCHeight, DWORD dwCWeight, float fCTextureZoom) const
 	{
 #ifdef USE_CONSOLE
 		return true;
 #else
-		return szCFontName && FontName == szCFontName && !id && iCHeight==dwDefFontHeight && dwCWeight==dwWeight;
+		return szCFontName && FontName == szCFontName && !id && iCHeight==dwDefFontHeight && dwCWeight==dwWeight && fCTextureZoom==fFontZoom;
 #endif
 	}
 

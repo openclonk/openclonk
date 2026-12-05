@@ -61,6 +61,16 @@ public:
 	void SetGameTickDelay(int iDelay);
 	uint32_t GetGameTickDelay() const;
 	void OnResolutionChanged(unsigned int iXRes, unsigned int iYRes) override;
+	// Screen pixels per UI pixel. Menus, HUD and text are laid out in UI pixels and drawn
+	// zoomed by this factor, so they cover the same part of the screen at any resolution.
+	float GetUIScale() const { return UIScale; }
+	// Screen pixels per UI pixel of the in-game HUD and of texts in the game world. The HUD is
+	// larger than the menus, which need more room (see C4Viewport::GetGUIZoom for split screen).
+	float GetHUDScale() const { return HUDScale; }
+	// Resolution the shared game fonts are rendered at: sharp for both menus and HUD
+	float GetFontScale() const { return std::max(UIScale, HUDScale); }
+	static float CalculateUIScale(int32_t iXRes, int32_t iYRes, int32_t iConfigScale, bool fEditor);
+	static float CalculateHUDScale(int32_t iXRes, int32_t iYRes, int32_t iConfigScale, bool fEditor);
 	void OnKeyboardLayoutChanged() override;
 	bool SetGameFont(const char *szFontFace, int32_t iFontSize);
 	void NextTick();
@@ -122,6 +132,9 @@ protected:
 	// set by ParseCommandLine, for installing registration keys
 	std::string IncomingKeyfile;
 private:
+	float UIScale{1.0f};
+	float HUDScale{1.0f};
+	void UpdateUIScale(unsigned int iXRes, unsigned int iYRes);
 	// if set, this mission will be launched next
 	std::string NextMission;
 	// version information strings

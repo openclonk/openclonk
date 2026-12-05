@@ -33,14 +33,46 @@ void C4UpperBoard::Execute()
 	Draw(Output);
 }
 
+int32_t C4UpperBoard::GetHeight()
+{
+	return std::max<int32_t>(C4UpperBoardHeight, ::GraphicsResource.fctUpperBoard.Hgt);
+}
+
+int32_t C4UpperBoard::GetSolidHeight()
+{
+	// last row from which on the middle of the board graphics is (nearly) opaque
+	// (only needed when the layout changes, so it is not cached)
+	const C4Facet &fct = ::GraphicsResource.fctUpperBoard;
+	if (!fct.Surface || fct.Hgt <= 0) return C4UpperBoardHeight;
+	int32_t height = fct.Hgt;
+	if (fct.Surface->Lock())
+	{
+		const int32_t x = fct.X + fct.Wdt / 2;
+		while (height > 1 && (fct.Surface->GetPixDw(x, fct.Y + height - 1, false) >> 24) < 0xf0)
+			--height;
+		fct.Surface->Unlock();
+	}
+	return std::max<int32_t>(C4UpperBoardHeight, height);
+}
+
 void C4UpperBoard::Draw(C4Facet &cgo)
 {
 	if (!cgo.Surface) return;
-	// Background
-	pDraw->BlitSurfaceTile(::GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt,0,0,nullptr);
+	// Background. The graphics tile horizontally only: when drawn zoomed, keep linear filtering from
+	// blending the top and bottom edges of the graphics into each other (sample half a texel inside;
+	// the last row is fully transparent shadow and can be left out).
+	ZoomData zoom;
+	pDraw->GetZoom(&zoom);
+	if (std::fabs(zoom.Zoom - 1.0f) > 0.001f && Output.Hgt > 1)
+		pDraw->BlitSurfaceTile(::GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt-1,0,0.5f,nullptr);
+	else
+		pDraw->BlitSurfaceTile(::GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt,0,0,nullptr);
 	// Logo
 	C4Facet cgo2;
+	// fit the logo into the board, so it does not cover the HUD below
 	float fLogoZoom = 1.0f;
+	if (::GraphicsResource.fctLogo.Hgt > Output.Hgt && Output.Hgt > 0)
+		fLogoZoom = float(Output.Hgt) / ::GraphicsResource.fctLogo.Hgt;
 	cgo2.Set(cgo.Surface, (int32_t)(cgo.Wdt/2-(::GraphicsResource.fctLogo.Wdt/2)*fLogoZoom), 0,
 	         (int32_t)(::GraphicsResource.fctLogo.Wdt*fLogoZoom), (int32_t)(::GraphicsResource.fctLogo.Hgt*fLogoZoom));
 	::GraphicsResource.fctLogo.Draw(cgo2);
@@ -59,7 +91,7 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 		pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}
 	// Scenario title
-	pDraw->TextOut(Game.ScenarioTitle.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetFontHeight() / 2, 0xFFFFFFFF);
+	pDraw->TextOut(Game.ScenarioTitle.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, TextYPosition, 0xFFFFFFFF);
 }
 
 void C4UpperBoard::Init(C4Facet &cgo)
@@ -72,5 +104,6 @@ void C4UpperBoard::Init(C4Facet &cgo)
 	// Generate textposition
 	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 	TextWidth = ::GraphicsResource.FontRegular.GetTextWidth(cTimeString.c_str());
-	TextYPosition = cgo.Hgt / 2 - ::GraphicsResource.FontRegular.GetFontHeight() / 2;
+	// all texts are centered on the opaque part of the board
+	TextYPosition = GetSolidHeight() / 2 - ::GraphicsResource.FontRegular.GetFontHeight() / 2;
 }

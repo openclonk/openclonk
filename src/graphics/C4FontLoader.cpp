@@ -39,7 +39,7 @@
 
 /* Initialization */
 
-bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType eType, int32_t iSize, C4GroupSet *pGfxGroups, bool fDoShadow)
+bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType eType, int32_t iSize, C4GroupSet *pGfxGroups, bool fDoShadow, float fTextureZoom)
 {
 #ifdef USE_CONSOLE
 	return true;
@@ -86,14 +86,16 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 		dwDefWeight = iDefWeight;
 	}
 	// check if it's already loaded from that group with that parameters
-	if (rFont->IsSameAs(FontFaceName.c_str(), iDefFontSize, dwDefWeight))
+	if (rFont->IsSameAs(FontFaceName.c_str(), iDefFontSize, dwDefWeight, fTextureZoom))
 		return true;
 	// it's not; so (re-)load it now!
 	if (rFont->IsInitialized())
 	{
-		// reloading
+		// reloading; don't report rendering the same font at another resolution
+		const bool fOnlyZoomChanged = rFont->IsSameAs(FontFaceName.c_str(), iDefFontSize, dwDefWeight, rFont->GetTextureZoom());
 		rFont->Clear();
-		LogF(LoadResStr("IDS_PRC_UPDATEFONT"), FontFaceName.c_str(), iDefFontSize, dwDefWeight);
+		if (!fOnlyZoomChanged)
+			LogF(LoadResStr("IDS_PRC_UPDATEFONT"), FontFaceName.c_str(), iDefFontSize, dwDefWeight);
 	}
 	// check if one of the internally listed fonts should be used
 	const char * const extensions[] = { "ttf", "otf", "ttc", "fon", "fnt", "fot", nullptr };
@@ -158,7 +160,7 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 	}
 	try
 	{
-		rFont->Init(*pLastUsedFont, FontFaceName.c_str(), iDefFontSize, dwDefWeight, fDoShadow); // throws exception on error
+		rFont->Init(*pLastUsedFont, FontFaceName.c_str(), iDefFontSize, dwDefWeight, fDoShadow, fTextureZoom); // throws exception on error
 		return true;
 	}
 	catch (std::runtime_error & e)
@@ -283,9 +285,10 @@ CStdFont::CStdFont()
 	sfcCurrent = nullptr;
 	iSfcSizes = 256;
 	iCurrentSfcX = iCurrentSfcY = iCurrentRowHgt = 0;
-	dwDefFontHeight = iLineHgt = iFontHgt = 10;
+	dwDefFontHeight = iLineHgt = iFontHgt = iRasterHgt = 10;
 	iBaseline = 8;
-	iFontZoom = 1;
+	iShadowOffset = 0;
+	fFontZoom = 1.0f;
 	iHSpace = 0;
 	iGfxLineHgt = iLineHgt + 1;
 	dwWeight = FW_NORMAL;
@@ -367,7 +370,7 @@ bool CStdFont::AddRenderedChar(uint32_t dwChar, GlyphData &rTarget)
 	rTarget.Default();
 	rTarget.rendered = true;
 	// Freetype character rendering
-	FT_Set_Pixel_Sizes(*pVectorFont, dwDefFontHeight, dwDefFontHeight);
+	FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
 	FT_Set_Transform(*pVectorFont, nullptr, nullptr);
 
 	const FT_UInt glyphIndex = FT_Get_Char_Index(*pVectorFont, dwChar);
@@ -479,7 +482,7 @@ float CStdFont::GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex)
 	auto it = kerningCache.find(key);
 	if (it != kerningCache.end())
 		return it->second;
-	FT_Set_Pixel_Sizes(*pVectorFont, dwDefFontHeight, dwDefFontHeight);
+	FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
 	FT_Vector delta{};
 	float kern = 0.0f;
 	if (FT_Get_Kerning(*pVectorFont, prevGlyphIndex, curGlyphIndex, FT_KERNING_UNFITTED, &delta) == 0)
@@ -489,7 +492,7 @@ float CStdFont::GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex)
 }
 #endif
 
-void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWORD dwHeight, DWORD dwFontWeight, bool fDoShadow)
+void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWORD dwHeight, DWORD dwFontWeight, bool fDoShadow, float fTextureZoom)
 {
 #ifndef USE_CONSOLE
 	// clear previous
@@ -498,10 +501,16 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWO
 	iHSpace = 0;
 	dwWeight = dwFontWeight;
 	this->fDoShadow = fDoShadow;
+	// glyphs are rendered at a higher resolution if the UI is drawn zoomed
+	fFontZoom = std::max(fTextureZoom, 0.1f);
+	iRasterHgt = std::max<int>(1, static_cast<int>(std::lround(dwHeight * fFontZoom)));
+	iShadowOffset = fDoShadow ? std::max<int>(1, static_cast<int>(std::lround(fFontZoom))) : 0;
 	// determine needed texture size (minimum 256 so ASCII + common Latin-1 fit on one atlas)
-	if (dwHeight * iFontZoom > 64)
+	if (iRasterHgt > 96)
+		iSfcSizes = 2048;
+	else if (iRasterHgt > 64)
 		iSfcSizes = 1024;
-	else if (dwHeight * iFontZoom > 24)
+	else if (iRasterHgt > 24)
 		iSfcSizes = 512;
 	else
 		iSfcSizes = 256;
@@ -521,10 +530,12 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWO
 	// Get vertical metrics: separate glyph height (iFontHgt) from multi-line advance (iLineHgt)
 	// with comfortable ~1.35x line spacing. Line 0 occupies [0, iFontHgt] so single-line 1em
 	// controls never clip or trigger scrollbars, while consecutive lines advance by iLineHgt.
+	// Rendering metrics are in texture pixels, layout metrics (iFontHgt, iLineHgt) in UI pixels.
+	const int iTexFontHgt = std::max<int>(1, (VectorFont->ascender - VectorFont->descender) * iRasterHgt / VectorFont->units_per_EM);
 	iFontHgt = std::max<int>(1, (VectorFont->ascender - VectorFont->descender) * dwHeight / VectorFont->units_per_EM);
 	iLineHgt = std::max<int>(iFontHgt, static_cast<int>(std::lround(iFontHgt * 1.35f)));
-	iBaseline = (VectorFont->ascender * dwHeight + VectorFont->units_per_EM / 2) / VectorFont->units_per_EM;
-	iGfxLineHgt = iFontHgt + fDoShadow; // vertical shadow
+	iBaseline = (VectorFont->ascender * iRasterHgt + VectorFont->units_per_EM / 2) / VectorFont->units_per_EM;
+	iGfxLineHgt = iTexFontHgt + iShadowOffset; // vertical shadow
 
 	// loop through all ASCII printable characters and prepare them
 	// Non-ASCII Unicode characters will be created on the fly
@@ -543,15 +554,12 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWO
 	// has little or no internal leading above cap height (such as Endeavour), so
 	// button labels and top-aligned dialogue boxes look visually balanced.
 	const int32_t capHgt = asciiGlyphs['H' - ' '].bearingY;
-	if (capHgt > 0 && capHgt < iFontHgt)
+	if (capHgt > 0 && capHgt < iTexFontHgt)
 	{
-		const int32_t opticalBaseline = (iFontHgt + capHgt + 1) / 2;
+		const int32_t opticalBaseline = (iTexFontHgt + capHgt + 1) / 2;
 		if (opticalBaseline > iBaseline)
-			iBaseline = std::min<int32_t>(opticalBaseline, iFontHgt - 1);
+			iBaseline = std::min<int32_t>(opticalBaseline, iTexFontHgt - 1);
 	}
-	// adjust line height
-	iFontHgt /= iFontZoom;
-	iLineHgt /= iFontZoom;
 #endif
 }
 
@@ -569,9 +577,10 @@ void CStdFont::Clear()
 	kerningCache.clear();
 	// set default values
 	iCurrentSfcX = iCurrentSfcY = iCurrentRowHgt = 0;
-	dwDefFontHeight = iLineHgt = iFontHgt = 10;
+	dwDefFontHeight = iLineHgt = iFontHgt = iRasterHgt = 10;
 	iBaseline = 8;
-	iFontZoom = 1;
+	iShadowOffset = 0;
+	fFontZoom = 1.0f;
 	iHSpace = 0;
 	iGfxLineHgt = iLineHgt + 1;
 	dwWeight = FW_NORMAL;
@@ -638,14 +647,14 @@ bool CStdFont::GetTextExtent(const char *szText, int32_t &rsx, int32_t &rsy, boo
 		{
 			// regular char
 			const GlyphData &g = GetGlyphData(c);
-			fRowWdt += GetKerning(prevGlyph, g.glyphIndex) / iFontZoom;
+			fRowWdt += GetKerning(prevGlyph, g.glyphIndex) / fFontZoom;
 			if (g.facet.Surface)
 			{
 				const float snappedX = std::floor(fRowWdt + 0.5f);
-				const float inkRight = snappedX + (static_cast<float>(g.bearingX + g.facet.Wdt) + (fDoShadow ? 1.0f : 0.0f)) / iFontZoom;
+				const float inkRight = snappedX + (static_cast<float>(g.bearingX + g.facet.Wdt) + static_cast<float>(iShadowOffset)) / fFontZoom;
 				fRowInkWdt = std::max(fRowInkWdt, inkRight);
 			}
-			fRowWdt += g.advanceX / iFontZoom;
+			fRowWdt += g.advanceX / fFontZoom;
 			prevGlyph = g.glyphIndex;
 		}
 		// adjust max row size
@@ -752,10 +761,10 @@ std::tuple<std::string, int> CStdFont::BreakMessage(const char *szMsg, int iWdt,
 				{
 					const GlyphData &g = GetGlyphData(c);
 					const float kern = GetKerning(prevGlyph, g.glyphIndex);
-					fCharWdt = fZoom * (kern + g.advanceX) / iFontZoom;
+					fCharWdt = fZoom * (kern + g.advanceX) / fFontZoom;
 					if (g.facet.Surface)
 					{
-						const float rightExtent = fZoom * (kern + static_cast<float>(g.bearingX + g.facet.Wdt) + (fDoShadow ? 1.0f : 0.0f)) / iFontZoom;
+						const float rightExtent = fZoom * (kern + static_cast<float>(g.bearingX + g.facet.Wdt) + static_cast<float>(iShadowOffset)) / fFontZoom;
 						fCharOverhang = std::max(0.0f, rightExtent - fCharWdt);
 					}
 					prevGlyph = g.glyphIndex;
@@ -888,10 +897,10 @@ int CStdFont::GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBre
 		{
 			const GlyphData &g = GetGlyphData(c);
 			const float kern = GetKerning(prevGlyph, g.glyphIndex);
-			fCharWdt = fZoom * (kern + g.advanceX) / iFontZoom;
+			fCharWdt = fZoom * (kern + g.advanceX) / fFontZoom;
 			if (g.facet.Surface)
 			{
-				const float rightExtent = fZoom * (kern + static_cast<float>(g.bearingX + g.facet.Wdt) + (fDoShadow ? 1.0f : 0.0f)) / iFontZoom;
+				const float rightExtent = fZoom * (kern + static_cast<float>(g.bearingX + g.facet.Wdt) + static_cast<float>(iShadowOffset)) / fFontZoom;
 				fCharOverhang = std::max(0.0f, rightExtent - fCharWdt);
 			}
 			prevGlyph = g.glyphIndex;
@@ -971,8 +980,9 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 		GetTextExtent(szText, sx, sy, !(dwFlags & STDFONT_NOMARKUP));
 		iX -= std::ceil(fZoom * sx);
 	}
-	// apply texture zoom
-	fZoom /= iFontZoom;
+	// fUIZoom converts UI pixels to target coordinates; fZoom converts texture pixels
+	const float fUIZoom = fZoom;
+	fZoom /= fFontZoom;
 
 	struct PendingItem
 	{
@@ -989,10 +999,17 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 
 	// set start markup transformation
 	bool fUseMarkupTransform = !Markup.Clean();
-	const bool fSnapToPixels = (fZoom == 1.0f);
-	const float fBaseY = fSnapToPixels ? std::floor(iY + 0.5f) : iY;
+	// Snap glyphs to screen pixels if texture pixels map 1:1 to screen pixels.
+	// The target may be zoomed (e.g. GUI drawn zoomed), so snap in screen space.
+	ZoomData DrawZoom;
+	pDraw->GetZoom(&DrawZoom);
+	const float fScreenZoom = DrawZoom.Zoom > 0.0f ? DrawZoom.Zoom : 1.0f;
+	const bool fSnapToPixels = std::fabs(fZoom * fScreenZoom - 1.0f) < 0.001f;
+	auto snapX = [&](float x) { return std::floor((x - DrawZoom.X) * fScreenZoom + 0.5f) / fScreenZoom + DrawZoom.X; };
+	auto snapY = [&](float y) { return std::floor((y - DrawZoom.Y) * fScreenZoom + 0.5f) / fScreenZoom + DrawZoom.Y; };
+	const float fBaseY = fSnapToPixels ? snapY(iY) : iY;
 	// Consistent vertical pivot for italic shear across the whole line so baseline stays level
-	const float fItalicPivotY = fBaseY + (static_cast<float>(iBaseline) - static_cast<float>(iFontHgt) * 0.25f) * fZoom;
+	const float fItalicPivotY = fBaseY + static_cast<float>(iBaseline) * fZoom - static_cast<float>(iFontHgt) * 0.25f * fUIZoom;
 
 	float penX = iX;
 	uint32_t prevGlyph = 0;
@@ -1024,9 +1041,9 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 
 			PendingItem item;
 			item.imgTag = std::move(imgbuf);
-			item.w = static_cast<float>(imgW) * fZoom;
-			item.h = static_cast<float>(imgH) * fZoom;
-			item.x = fSnapToPixels ? std::floor(penX + 0.5f) : penX;
+			item.w = static_cast<float>(imgW) * fUIZoom;
+			item.h = static_cast<float>(imgH) * fUIZoom;
+			item.x = fSnapToPixels ? snapX(penX) : penX;
 			item.y = fBaseY + (static_cast<float>(iGfxLineHgt) * fZoom - item.h) * 0.5f;
 			if ((dwColor >> 0x18) >= 0xaf)
 			{
@@ -1053,7 +1070,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 				item.transform.mat[5] += fOffY - fOffX * item.transform.mat[3] - fOffY * item.transform.mat[4];
 			}
 			items.push_back(std::move(item));
-			penX += static_cast<float>(imgW) * fZoom;
+			penX += static_cast<float>(imgW) * fUIZoom;
 			prevGlyph = 0;
 			continue;
 		}
@@ -1069,7 +1086,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 			item.facet = g.facet;
 			item.w = static_cast<float>(g.facet.Wdt) * fZoom;
 			item.h = static_cast<float>(g.facet.Hgt) * fZoom;
-			item.x = (fSnapToPixels ? std::floor(penX + 0.5f) : penX) + static_cast<float>(g.bearingX) * fZoom;
+			item.x = (fSnapToPixels ? snapX(penX) : penX) + static_cast<float>(g.bearingX) * fZoom;
 			item.y = fBaseY + static_cast<float>(iBaseline - g.bearingY) * fZoom;
 			item.color = dwColor;
 			if (fUseMarkupTransform)
@@ -1095,7 +1112,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 	// glyphs' shadows never darken adjacent foreground pixels
 	if (fDoShadow)
 	{
-		const float shadowOff = fSnapToPixels ? 1.0f : fZoom;
+		const float shadowOff = static_cast<float>(iShadowOffset) * fZoom;
 		for (const auto &item : items)
 		{
 			if (!item.imgTag.empty()) continue;

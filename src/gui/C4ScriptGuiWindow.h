@@ -201,6 +201,12 @@ public:
 	bool isMainWindow;
 	// whether this menu is the root of all script-created menus (aka of the isMainWindow windows)
 	bool IsRoot();
+	// size of this window and its children (EM, text, decoration) in percent; set by the Scale property
+	int32_t scale{100};
+	// scale of this window including the scales of all parent windows
+	float GetTotalScale();
+	// sets uiZoom for laying out and drawing a window and restores it afterwards
+	class ScopedWindowZoom;
 	bool mainWindowNeedsLayoutUpdate;
 
 	bool wasRemovedFromParent{ false }; // to notify the window that it should not inform its parent on Close() a second time
@@ -356,6 +362,10 @@ private:
 	// Use the currently loaded font to determine on-screen size of 1 EM.
 	static float Em2Pix(float em);
 	static float Pix2Em(float pix);
+	// Screen pixels per UI pixel of the viewport that is currently laid out and drawn (its GUI zoom)
+	static float viewportZoom;
+	// ...multiplied by the scale of the window that is currently laid out or drawn
+	static float uiZoom;
 };
 
 #endif

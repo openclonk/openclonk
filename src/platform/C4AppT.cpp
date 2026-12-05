@@ -114,6 +114,7 @@ void C4Window::EnumerateMultiSamples(std::vector<int, std::allocator<int> >&, in
 void C4Window::FlashWindow() {}
 void C4Window::GrabMouse(bool) {}
 bool C4Window::GetSize(C4Rect*) {return false;}
+float C4Window::GetPixelDensity() {return 1.0f;}
 C4Window* C4Window::Init(C4Window::WindowKind, C4AbstractApp*, char const*, const C4Rect *) {return this;}
 bool C4Window::ReInit(C4AbstractApp*) {return false;}
 bool C4Window::RestorePosition(char const*, char const*, bool) {return false;}

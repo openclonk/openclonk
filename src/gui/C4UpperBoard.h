@@ -26,6 +26,11 @@ public:
 	~C4UpperBoard();
 	void Init(C4Facet &cgo);
 	void Execute();
+	// Height of the upper board as drawn (in GUI coordinates); the board graphics may be higher than C4UpperBoardHeight
+	static int32_t GetHeight();
+	// Height of the opaque part of the board (in GUI coordinates): the game is drawn below it, so the
+	// semi-transparent shadow at the bottom of the board graphics falls onto the game
+	static int32_t GetSolidHeight();
 protected:
 	void Draw(C4Facet &cgo);
 	C4Facet Output;

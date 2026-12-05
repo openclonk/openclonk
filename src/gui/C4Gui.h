@@ -1094,6 +1094,7 @@ namespace C4GUI
 	private:
 		std::unique_ptr<C4KeyBinding> pKeyButton;
 		DynBarFacet *pCustomGfx, *pCustomGfxDown;
+		CStdFont *pLabelFont{nullptr}; // if set, label font instead of the largest font that fits the button height
 
 	protected:
 		std::string sText;    // button label
@@ -1127,6 +1128,7 @@ namespace C4GUI
 		void SetText(const char *szToText); // update button text (and hotkey)
 		void SetCustomGraphics(DynBarFacet *pCustomGfx, DynBarFacet *pCustomGfxDown)
 		{ this->pCustomGfx = pCustomGfx; this->pCustomGfxDown = pCustomGfxDown; }
+		void SetLabelFont(CStdFont *pFont) { pLabelFont = pFont; }
 		void SetEnabled(bool fToVal) { fEnabled=fToVal; if (!fEnabled) fDown=false; }
 		void SetFont(CStdFont *pFont, DWORD dwCustomFontClr=C4GUI_CaptionFontClr) { this->pCustomFont = pFont; this->dwCustomFontClr=dwCustomFontClr; }
 	};
@@ -2595,6 +2597,7 @@ namespace C4GUI
 		bool fExclusive{true};       // default true. if false, input is shared with the game
 		C4Rect PreferredDlgRect; // rectangle in which dialogs should be placed
 		float fZoom{1.0f};
+		C4Rect rcPixelBounds; // screen size in pixels
 
 		static Screen *pScreen; // static singleton var
 
@@ -2619,7 +2622,8 @@ namespace C4GUI
 		Screen();
 		~Screen() override;
 
-		void Init(int32_t tx, int32_t ty, int32_t twdt, int32_t thgt);
+		void Init(int32_t tx, int32_t ty, int32_t twdt, int32_t thgt, float zoom = 1.0f); // size in screen pixels
+		void SetPixelBounds(const C4Rect &rcPixels, float zoom); // set size in screen pixels; GUI coordinates are pixels/zoom
 		void Clear();
 
 		void Render(bool fDoBG);                 // render to pDraw
@@ -2629,6 +2633,7 @@ namespace C4GUI
 		static Screen *GetScreenS() { return pScreen; } // get global screen
 
 		float GetZoom() const { return fZoom; }; // get GUI zoom
+		const C4Rect &GetPixelBounds() const { return rcPixelBounds; }
 
 		bool IsActive() { return !!GetTopDialog(); } // return whether GUI is active
 
@@ -2818,9 +2823,12 @@ namespace C4GUI
 	inline bool IsActive() { return Screen::GetScreenS()->IsActive(); }
 	inline bool IsExclusive() { return Screen::GetScreenS()->IsExclusive(); }
 
-	// shortcut for GUI screen size
+	// shortcut for GUI screen size (in GUI coordinates, i.e. screen pixels divided by GetZoom())
 	inline int32_t GetScreenWdt() { return Screen::GetScreenS()->GetBounds().Wdt; }
 	inline int32_t GetScreenHgt() { return Screen::GetScreenS()->GetBounds().Hgt; }
+	// GUI screen size in screen pixels
+	inline int32_t GetScreenPixelWdt() { return Screen::GetScreenS()->GetPixelBounds().Wdt; }
+	inline int32_t GetScreenPixelHgt() { return Screen::GetScreenS()->GetPixelBounds().Hgt; }
 
 	// sound effect in GUI: Only if enabled
 	void GUISound(const char *szSound);

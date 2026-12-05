@@ -304,6 +304,36 @@ namespace C4GUI
 		pDraw->DrawLineDw(cgo.Surface, (float)(x1-1),(float)(y0+1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
 	}
 
+	// Draw a piece of a bar. The pieces of a bar are cut from one image. When drawn zoomed (e.g. by
+	// the GUI zoom), linear filtering at the inner edges of a piece would blend in the neighbouring
+	// pieces of the image and show as stripes, so sample half a texel inside the piece there.
+	static void DrawBarPiece(const C4Facet &fct, C4Surface *target, float x, float y, float wdt, float hgt, bool inset_left, bool inset_right)
+	{
+		if (!fct.Surface || fct.Wdt <= 0 || fct.Hgt <= 0 || wdt <= 0) return;
+		ZoomData zoom;
+		pDraw->GetZoom(&zoom);
+		const float scale = zoom.Zoom * wdt / fct.Wdt;
+		const float inset = (std::fabs(scale - 1.0f) > 0.001f && fct.Wdt > 1) ? 0.5f : 0.0f;
+		const float left = inset_left ? inset : 0.0f, right = inset_right ? inset : 0.0f;
+		pDraw->Blit(fct.Surface, float(fct.X) + left, float(fct.Y), float(fct.Wdt) - left - right, float(fct.Hgt), target, x, y, wdt, hgt, true);
+	}
+
+	// Draw the end piece of a bar ending at x_right. Only its last show_length columns are outside
+	// the middle part; draw them separately, so they are not blended with the rest of the end piece
+	// (which is transparent for the button graphics).
+	static void DrawBarEnd(const C4Facet &fct, C4Surface *target, int32_t x_right, float y, int32_t wdt, float hgt, int32_t show_length, int32_t show_wdt)
+	{
+		if (show_length <= 0 || show_length >= fct.Wdt || show_wdt <= 0 || show_wdt >= wdt)
+		{
+			DrawBarPiece(fct, target, x_right - wdt, y, wdt, hgt, true, false);
+			return;
+		}
+		C4Facet inner(fct.Surface, fct.X, fct.Y, fct.Wdt - show_length, fct.Hgt);
+		C4Facet outer(fct.Surface, fct.X + fct.Wdt - show_length, fct.Y, show_length, fct.Hgt);
+		DrawBarPiece(inner, target, x_right - wdt, y, wdt - show_wdt, hgt, true, true);
+		DrawBarPiece(outer, target, x_right - show_wdt, y, show_wdt, hgt, true, false);
+	}
+
 	void Element::DrawBar(C4TargetFacet &cgo, DynBarFacet &rFacets)
 	{
 		if (rcBounds.Hgt == rFacets.fctMiddle.Hgt)
@@ -314,12 +344,12 @@ namespace C4GUI
 			int32_t iRightShowLength = wRight/3;
 			bool fOverflow = (wLeft > rcBounds.Wdt);
 			if (fOverflow) rFacets.fctBegin.Wdt = rcBounds.Wdt;
-			rFacets.fctBegin.Draw(cgo.Surface, x0,y0);
+			DrawBarPiece(rFacets.fctBegin, cgo.Surface, x0, y0, rFacets.fctBegin.Wdt, rFacets.fctBegin.Hgt, false, true);
 			if (fOverflow) rFacets.fctBegin.Wdt = wLeft;
 			while (iX < rcBounds.Wdt-iRightShowLength)
 			{
 				int32_t w2=std::min(w, rcBounds.Wdt-iRightShowLength-iX); rFacets.fctMiddle.Wdt=w2;
-				rFacets.fctMiddle.Draw(cgo.Surface, x0+iX, y0);
+				DrawBarPiece(rFacets.fctMiddle, cgo.Surface, x0+iX, y0, w2, rFacets.fctMiddle.Hgt, true, true);
 				iX += w;
 			}
 			rFacets.fctMiddle.Wdt=w;
@@ -329,7 +359,10 @@ namespace C4GUI
 				rFacets.fctEnd.X += wRight - rcBounds.Wdt;
 				rFacets.fctEnd.Wdt = rcBounds.Wdt;
 			}
-			rFacets.fctEnd.Draw(cgo.Surface, x0+rcBounds.Wdt-rFacets.fctEnd.Wdt, y0);
+			if (fOverflow)
+				DrawBarPiece(rFacets.fctEnd, cgo.Surface, x0+rcBounds.Wdt-rFacets.fctEnd.Wdt, y0, rFacets.fctEnd.Wdt, rFacets.fctEnd.Hgt, true, false);
+			else
+				DrawBarEnd(rFacets.fctEnd, cgo.Surface, x0+rcBounds.Wdt, y0, rFacets.fctEnd.Wdt, rFacets.fctEnd.Hgt, iRightShowLength, iRightShowLength);
 			if (fOverflow)
 			{
 				rFacets.fctEnd.X -= wRight - rcBounds.Wdt;
@@ -343,15 +376,15 @@ namespace C4GUI
 			int32_t x0=cgo.TargetX+rcBounds.x, y0=cgo.TargetY+rcBounds.y;
 			int32_t iX = int32_t(fZoom*rFacets.fctBegin.Wdt), w=int32_t(fZoom*rFacets.fctMiddle.Wdt), wOld=rFacets.fctMiddle.Wdt;
 			int32_t iRightShowLength = rFacets.fctEnd.Wdt/3;
-			rFacets.fctBegin.DrawX(cgo.Surface, x0,y0,int32_t(fZoom*rFacets.fctBegin.Wdt),rcBounds.Hgt);
+			DrawBarPiece(rFacets.fctBegin, cgo.Surface, x0, y0, int32_t(fZoom*rFacets.fctBegin.Wdt), rcBounds.Hgt, false, true);
 			while (iX < rcBounds.Wdt-(fZoom*iRightShowLength))
 			{
 				int32_t w2=std::min<int32_t>(w, rcBounds.Wdt-int32_t(fZoom*iRightShowLength)-iX); rFacets.fctMiddle.Wdt=long(float(w2)/fZoom);
-				rFacets.fctMiddle.DrawX(cgo.Surface, x0+iX, y0, w2,rcBounds.Hgt);
+				DrawBarPiece(rFacets.fctMiddle, cgo.Surface, x0+iX, y0, w2, rcBounds.Hgt, true, true);
 				iX += w;
 			}
 			rFacets.fctMiddle.Wdt=wOld;
-			rFacets.fctEnd.DrawX(cgo.Surface, x0+rcBounds.Wdt-int32_t(fZoom*rFacets.fctEnd.Wdt), y0,int32_t(fZoom*rFacets.fctEnd.Wdt),rcBounds.Hgt);
+			DrawBarEnd(rFacets.fctEnd, cgo.Surface, x0+rcBounds.Wdt, y0, int32_t(fZoom*rFacets.fctEnd.Wdt), rcBounds.Hgt, iRightShowLength, int32_t(fZoom*iRightShowLength));
 		}
 	}
 
@@ -487,11 +520,12 @@ namespace C4GUI
 		// only if owned
 		if (!fActive) return;
 
-		// Make sure to draw the cursor without zoom.
+		// Draw the cursor with the GUI zoom only, because the cursor position is in GUI coordinates.
 		ZoomData GuiZoom;
 		pDraw->GetZoom(&GuiZoom);
-		const float oldZoom = GuiZoom.Zoom;
-		GuiZoom.Zoom = 1.0;
+		const ZoomData oldZoom = GuiZoom;
+		GuiZoom.X = GuiZoom.Y = 0.0f;
+		GuiZoom.Zoom = Screen::GetScreenS() ? Screen::GetScreenS()->GetZoom() : 1.0f;
 		pDraw->SetZoom(GuiZoom);
 
 		int32_t iOffsetX = -GfxR->fctMouseCursor.Wdt/2;
@@ -512,8 +546,7 @@ namespace C4GUI
 		}
 
 		// And restore old zoom settings.
-		GuiZoom.Zoom = oldZoom;
-		pDraw->SetZoom(GuiZoom);
+		pDraw->SetZoom(oldZoom);
 	}
 
 	void CMouse::ReleaseElements()
@@ -575,14 +608,21 @@ namespace C4GUI
 		pScreen = this;
 	}
 
-	void Screen::Init(int32_t tx, int32_t ty, int32_t twdt, int32_t thgt)
+	void Screen::Init(int32_t tx, int32_t ty, int32_t twdt, int32_t thgt, float zoom)
 	{
-		Mouse.x = tx+twdt/2;
-		Mouse.y = ty+thgt/2;
-		fZoom = 1.0f;
-		// set size - calcs client area as well
-		SetBounds(C4Rect(tx,ty,twdt,thgt));
-		SetPreferredDlgRect(C4Rect(0,0,twdt,thgt));
+		SetPixelBounds(C4Rect(tx,ty,twdt,thgt), zoom);
+		Mouse.x = rcBounds.x+rcBounds.Wdt/2;
+		Mouse.y = rcBounds.y+rcBounds.Hgt/2;
+	}
+
+	void Screen::SetPixelBounds(const C4Rect &rcPixels, float zoom)
+	{
+		fZoom = zoom > 0.0f ? zoom : 1.0f;
+		rcPixelBounds = rcPixels;
+		// set size - calcs client area as well. Round the size up, so the GUI covers the whole screen.
+		C4Rect rcNewBounds(int32_t(rcPixels.x / fZoom), int32_t(rcPixels.y / fZoom), int32_t(std::ceil(rcPixels.Wdt / fZoom - 0.001f)), int32_t(std::ceil(rcPixels.Hgt / fZoom - 0.001f)));
+		SetBounds(rcNewBounds);
+		SetPreferredDlgRect(C4Rect(0,0,rcNewBounds.Wdt,rcNewBounds.Hgt));
 	}
 
 	void Screen::Clear()
@@ -742,6 +782,8 @@ namespace C4GUI
 
 	void Screen::Draw(C4TargetFacet &cgo, bool fDoBG)
 	{
+		// GUI coordinates are zoomed to screen pixels
+		ZoomDataStackItem zoom(0.0f, 0.0f, fZoom);
 		// draw bg, if this won't be done by a fullscreen dialog
 		if (fDoBG)
 		{
@@ -925,8 +967,10 @@ namespace C4GUI
 							{
 								// ignore external drawing dialogs without a viepwort assigned
 								if (!pVP) continue;
-								// always clip to viewport bounds
+								// always clip to viewport bounds (converted from screen pixels to GUI coordinates)
 								C4Rect rcOut(pVP->GetOutputRect());
+								rcOut.x = int32_t(rcOut.x / fZoom); rcOut.y = int32_t(rcOut.y / fZoom);
+								rcOut.Wdt = int32_t(rcOut.Wdt / fZoom); rcOut.Hgt = int32_t(rcOut.Hgt / fZoom);
 								if (!rcOut.Contains(fX + rcBounds.x, fY + rcBounds.y)) continue;
 								// viewport dialogs: Offset determined by viewport position
 								iOffX = rcOut.x; iOffY = rcOut.y;

@@ -132,6 +132,11 @@ public:
 	bool GetPrimaryClipper(int &rX1, int &rY1, int &rX2, int &rY2);
 	bool SetPrimaryClipper(int iX1, int iY1, int iX2, int iY2);
 	bool SubPrimaryClipper(int iX1, int iY1, int iX2, int iY2);
+	// Clipper given in the coordinates of the current zoom (e.g. GUI coordinates); x2/y2 are inclusive
+	bool SetPrimaryClipperZoomed(float fX1, float fY1, float fX2, float fY2);
+	bool SubPrimaryClipperZoomed(float fX1, float fY1, float fX2, float fY2);
+	// Get the clipper in the coordinates of the current zoom
+	bool GetPrimaryClipperZoomed(float &rX1, float &rY1, float &rX2, float &rY2);
 	C4Rect GetClipRect() const;
 	C4Rect GetOutRect() const;
 	bool StorePrimaryClipper();

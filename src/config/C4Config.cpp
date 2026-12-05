@@ -144,6 +144,7 @@ void C4ConfigGraphics::CompileFunc(StdCompiler *compiler)
 	compiler->Value(mkNamingAdapt(VSync,                 "VSync",                1          ));
 	compiler->Value(mkNamingAdapt(MaxFPS,                "MaxFPS",               0          ));
 	compiler->Value(mkNamingAdapt(MouseCursorSize,       "MouseCursorSize",      50            ));
+	compiler->Value(mkNamingAdapt(UIScale,               "UIScale",              0             ));
 }
 
 void C4ConfigSound::CompileFunc(StdCompiler *compiler)

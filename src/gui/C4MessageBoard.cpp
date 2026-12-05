@@ -134,6 +134,8 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 
 void C4MessageBoard::Draw(C4Facet &cgo)
 {
+	// the message board is laid out in GUI coordinates
+	ZoomDataStackItem zoom(0.0f, 0.0f, C4GUI::GetZoom());
 	if (!Application.Active) return;
 
 	// Startup: draw Loader

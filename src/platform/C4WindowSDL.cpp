@@ -98,7 +98,9 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		if (samples < e && e <= Config.Graphics.MultiSampling)
 			samples = e;
 	SetMultisamplingAttributes(samples);
-	SDL_WindowFlags flags = SDL_WINDOW_OPENGL;
+	// Draw at the full resolution of high-DPI screens. The UI is scaled to the
+	// screen size in pixels (see C4Application::GetUIScale).
+	SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 	int width = size->Wdt, height = size->Hgt;
 	// Fullscreen windows start borderless at desktop resolution; SetVideoMode
 	// switches to an exclusive mode if a specific resolution is configured.
@@ -168,6 +170,12 @@ bool C4Window::GetSize(C4Rect * pRect)
 	pRect->x = pRect->y = 0;
 	SDL_GetWindowSizeInPixels(window, &pRect->Wdt, &pRect->Hgt);
 	return true;
+}
+
+float C4Window::GetPixelDensity()
+{
+	const float density = window ? SDL_GetWindowPixelDensity(window) : 0.0f;
+	return density > 0.0f ? density : 1.0f;
 }
 
 void C4Window::SetSize(unsigned int X, unsigned int Y)

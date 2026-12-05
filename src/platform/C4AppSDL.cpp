@@ -29,6 +29,14 @@
 
 #include <utility>
 
+// Drawable pixels per window coordinate unit (2 on most high-DPI screens)
+static float WindowPixelDensity(SDL_WindowID id)
+{
+	SDL_Window *window = SDL_GetWindowFromID(id);
+	const float density = window ? SDL_GetWindowPixelDensity(window) : 0.0f;
+	return density > 0.0f ? density : 1.0f;
+}
+
 static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, DWORD& flags)
 {
 	button = C4MC_Button_None;
@@ -403,23 +411,30 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 		                     e.key.mod & SDL_KMOD_CTRL,
 		                     e.key.mod & SDL_KMOD_SHIFT, false, nullptr);
 		break;
+	// SDL reports mouse positions in window coordinates (points on high-DPI
+	// screens); the game works in drawable pixels.
 	case SDL_EVENT_MOUSE_MOTION:
-		C4GUI::MouseMove(C4MC_Button_None, static_cast<int32_t>(e.motion.x), static_cast<int32_t>(e.motion.y), 0, nullptr);
+	{
+		const float density = WindowPixelDensity(e.motion.windowID);
+		C4GUI::MouseMove(C4MC_Button_None, static_cast<int32_t>(e.motion.x * density), static_cast<int32_t>(e.motion.y * density), 0, nullptr);
 		break;
+	}
 	case SDL_EVENT_MOUSE_BUTTON_UP:
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
+	{
 		int32_t button;
 		sdlToC4MCBtn(e.button, button, flags);
-		C4GUI::MouseMove(button, static_cast<int32_t>(e.button.x), static_cast<int32_t>(e.button.y), flags, nullptr);
+		const float density = WindowPixelDensity(e.button.windowID);
+		C4GUI::MouseMove(button, static_cast<int32_t>(e.button.x * density), static_cast<int32_t>(e.button.y * density), flags, nullptr);
 		break;
+	}
 	case SDL_EVENT_MOUSE_WHEEL:
 	{
 		if (e.wheel.y == 0) break;
 		flags = e.wheel.y > 0 ? (+32) << 16 : (DWORD) (-32) << 16;
 		flags += SDL_GetModState();
-		float x, y;
-		SDL_GetMouseState(&x, &y);
-		C4GUI::MouseMove(C4MC_Button_Wheel, static_cast<int32_t>(x), static_cast<int32_t>(y), flags, nullptr);
+		const float density = WindowPixelDensity(e.wheel.windowID);
+		C4GUI::MouseMove(C4MC_Button_Wheel, static_cast<int32_t>(e.wheel.mouse_x * density), static_cast<int32_t>(e.wheel.mouse_y * density), flags, nullptr);
 		break;
 	}
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
@@ -507,7 +522,9 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 		}
 		if (!SDL_SetWindowFullscreen(pWindow->window, false)) return fail("SDL_SetWindowFullscreen");
 		pWindow->SetSize(iXRes, iYRes);
-		OnResolutionChanged(iXRes, iYRes);
+		// window sizes are in points, the game works in pixels
+		const float density = pWindow->GetPixelDensity();
+		OnResolutionChanged(static_cast<unsigned int>(std::lround(iXRes * density)), static_cast<unsigned int>(std::lround(iYRes * density)));
 		return true;
 	}
 	if (iXRes < 0 || iYRes < 0)
@@ -522,7 +539,8 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 		}
 		const SDL_DisplayMode *desktop_mode = SDL_GetDesktopDisplayMode(display);
 		if (!desktop_mode) return fail("SDL_GetDesktopDisplayMode");
-		OnResolutionChanged(desktop_mode->w, desktop_mode->h);
+		const float density = desktop_mode->pixel_density > 0.0f ? desktop_mode->pixel_density : 1.0f;
+		OnResolutionChanged(static_cast<unsigned int>(std::lround(desktop_mode->w * density)), static_cast<unsigned int>(std::lround(desktop_mode->h * density)));
 		return true;
 	}
 
@@ -547,7 +565,8 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 		fail("SDL_SetWindowFullscreen");
 	else
 	{
-		OnResolutionChanged(found->w, found->h);
+		const float density = found->pixel_density > 0.0f ? found->pixel_density : 1.0f;
+		OnResolutionChanged(static_cast<unsigned int>(std::lround(found->w * density)), static_cast<unsigned int>(std::lround(found->h * density)));
 		ok = true;
 	}
 	SDL_free(modes);

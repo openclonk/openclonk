@@ -117,15 +117,17 @@ local prop_prev;
 
 private func InitializeMenu()
 {
-	var menu_width = 25; // in percentage of whole screen
+	var menu_width = 20; // in percentage of whole screen
 	var meny_offset = 4; // in em
 	var menu_height = 6; // in em, should correspond to six lines of text
+	var menu_scale = 80; // size of the text and decoration relative to the HUD, in percent
 	
 	// Menu proplist.
 	prop_menu =
 	{
 		Target = this,
 		Style = GUI_Multiple,
+		Scale = menu_scale,
 		Decoration = GUI_MenuDeco,
 		Left = Format("%d%%", 50 - menu_width),
 		Right = Format("%d%%", 50 + menu_width),

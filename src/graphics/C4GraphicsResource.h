@@ -108,7 +108,7 @@ public:
 	CStdFont &GetFontByHeight(int32_t iHgt, float *pfZoom=nullptr); // get optimal font for given control size
 	void Default();
 	void Clear();
-	bool InitFonts();
+	bool InitFonts(bool fReportProgress = true);
 	void ClearFonts(); // clear fonts ()
 	bool Init();
 

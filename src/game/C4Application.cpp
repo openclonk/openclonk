@@ -905,8 +905,43 @@ uint32_t C4Application::GetGameTickDelay() const
 	return pGameTimer ? pGameTimer->GetGameTickDelay() : 26;
 }
 
+float C4Application::CalculateUIScale(int32_t iXRes, int32_t iYRes, int32_t iConfigScale, bool fEditor)
+{
+	// Editor windows have their own size; their dialogs are not zoomed
+	if (fEditor) return 1.0f;
+	// Fixed scale set by the user
+	if (iConfigScale > 0) return Clamp<int32_t>(iConfigScale, 50, 400) / 100.0f;
+	// Automatic: the UI covers as much of the screen as it does on a 1280x720 screen without
+	// scaling. Rounding down to quarter steps avoids odd factors that blur the GUI graphics.
+	// Small screens keep the unscaled UI, because the menus need at least about 800x600 UI pixels.
+	if (iXRes <= 0 || iYRes <= 0) return 1.0f;
+	const float fScale = std::min(iXRes / 1280.0f, iYRes / 720.0f);
+	return std::max(1.0f, std::floor(fScale * 4.0f + 0.25f) / 4.0f);
+}
+
+float C4Application::CalculateHUDScale(int32_t iXRes, int32_t iYRes, int32_t iConfigScale, bool fEditor)
+{
+	// Editor viewports scale their HUD themselves (see C4Viewport::GetGUIZoom)
+	if (fEditor) return 1.0f;
+	// The HUD is a third larger than the menus
+	if (iConfigScale > 0) return Clamp<int32_t>(iConfigScale, 50, 400) / 75.0f;
+	// Automatic: the HUD covers as much of the screen as it does on a 960x540 screen without
+	// scaling. It may shrink on small screens, unlike the menus.
+	if (iXRes <= 0 || iYRes <= 0) return 1.0f;
+	const float fScale = std::min(iXRes / 960.0f, iYRes / 540.0f);
+	return std::max(0.5f, std::floor(fScale * 4.0f + 0.25f) / 4.0f);
+}
+
+void C4Application::UpdateUIScale(unsigned int iXRes, unsigned int iYRes)
+{
+	UIScale = CalculateUIScale(iXRes, iYRes, Config.Graphics.UIScale, isEditor);
+	HUDScale = CalculateHUDScale(iXRes, iYRes, Config.Graphics.UIScale, isEditor);
+	// The fonts are rendered again for the new scale in C4GraphicsResource::ReloadResolutionDependantFiles
+}
+
 void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 {
+	UpdateUIScale(iXRes, iYRes);
 	// Update the primary surface size first: pDraw->OnResolutionChanged recreates the clipper,
 	// which derives the GL viewport from the render target height. With a stale height the
 	// viewport ends up vertically offset until something else resets the clipper (visible as
@@ -923,10 +958,12 @@ void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 	{
 		if (!FullScreenMode())
 		{
+			// the window size is stored in points, like SetSize expects it
 			C4Rect r;
 			pWindow->GetSize(&r);
-			Config.Graphics.WindowX = r.Wdt;
-			Config.Graphics.WindowY = r.Hgt;
+			const float density = pWindow->GetPixelDensity();
+			Config.Graphics.WindowX = static_cast<int32_t>(std::lround(r.Wdt / density));
+			Config.Graphics.WindowY = static_cast<int32_t>(std::lround(r.Hgt / density));
 		}
 	}
 }
@@ -946,7 +983,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	// first, check if the selected font can be created at all
 	// check regular font only - there's no reason why the other fonts couldn't be created
 	CStdFont TestFont;
-	if (!::FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &::GraphicsResource.Files))
+	if (!::FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &::GraphicsResource.Files, true, GetFontScale()))
 		return false;
 	// OK; reinit all fonts
 	std::string sOldFont = Config.General.RXFontName;

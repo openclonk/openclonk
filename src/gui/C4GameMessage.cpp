@@ -20,6 +20,8 @@
 #include "C4Include.h"
 #include "gui/C4GameMessage.h"
 
+#include "game/C4Application.h"
+
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 #include "object/C4Def.h"
@@ -115,6 +117,8 @@ bool C4GameMessage::Execute()
 
 int32_t DrawMessageOffset = -35; // For finding the optimum place to draw startup info & player messages...
 int32_t PictureWidth = 64;
+// Size of dialogue boxes (messages with a portrait) relative to the HUD; matches Scale of the tutorial guide box
+constexpr float C4GM_DialogueScale = 0.8f;
 int32_t PictureIndent = 10;
 
 void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
@@ -122,66 +126,87 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 	// Globals or player
 	if (Type == C4GM_Global || ((Type == C4GM_GlobalPlayer) && (iPlayer == Player)))
 	{
+		// cgo is the GUI facet of the viewport: cgo.X/Y is its position in screen pixels, its size is
+		// in GUI coordinates (screen pixels / cgo.Zoom). Messages are laid out in message units, which
+		// are GUI coordinates, but smaller for dialogue boxes with a portrait (like the tutorial guide).
+		// Everything is drawn in screen pixels (pDraw is not zoomed here).
+		const float zoom = cgo.Zoom * (PictureDef ? C4GM_DialogueScale : 1.0f);
+		const float view_wdt = cgo.Wdt * cgo.Zoom / zoom, view_hgt = cgo.Hgt * cgo.Zoom / zoom; // viewport size in message units
 		int32_t iTextWdt,iTextHgt;
 		std::string sText;
-		int32_t x,y,wdt;
-		if (dwFlags & C4GM_XRel) x = X * cgo.Wdt / 100; else x = X;
-		if (dwFlags & C4GM_YRel) y = Y * cgo.Hgt / 100; else y = Y;
-		if (dwFlags & C4GM_WidthRel) wdt = Wdt * cgo.Wdt / 100; else wdt = Wdt;
+		float x,y,wdt;
+		if (dwFlags & C4GM_XRel) x = X * view_wdt / 100; else x = X;
+		if (dwFlags & C4GM_YRel) y = Y * view_hgt / 100; else y = Y;
+		if (dwFlags & C4GM_WidthRel) wdt = Wdt * view_wdt / 100; else wdt = Wdt;
 		if (~dwFlags & C4GM_NoBreak)
 		{
 			// Word wrap to cgo width
 			if (PictureDef)
 			{
-				if (!wdt) wdt = Clamp<int32_t>(cgo.Wdt/2, 50, std::min<int32_t>(500, cgo.Wdt-10));
+				if (!wdt) wdt = Clamp<float>(view_wdt/2, 50, std::min<float>(500, view_wdt-10));
 				int32_t iUnbrokenTextWidth = ::GraphicsResource.FontRegular.GetTextWidth(Text.c_str(), true);
-				wdt = std::min<int32_t>(wdt, iUnbrokenTextWidth+10);
+				wdt = std::min<float>(wdt, iUnbrokenTextWidth+10);
 			}
 			else
 			{
 				if (!wdt)
-					wdt = Clamp<int32_t>(cgo.Wdt-50, 50, 500);
+					wdt = Clamp<float>(view_wdt-50, 50, 500);
 				else
-					wdt = Clamp<int32_t>(wdt, 10, cgo.Wdt-10);
+					wdt = Clamp<float>(wdt, 10, view_wdt-10);
 			}
-			iTextWdt = wdt * cgo.Zoom;
-			std::tie(sText, iTextHgt) = ::GraphicsResource.FontRegular.BreakMessage(Text.c_str(), iTextWdt, true);
+			iTextWdt = static_cast<int32_t>(wdt * zoom);
+			std::tie(sText, iTextHgt) = ::GraphicsResource.FontRegular.BreakMessage(Text.c_str(), iTextWdt, true, zoom);
 		}
 		else
 		{
 			::GraphicsResource.FontRegular.GetTextExtent(Text.c_str(), iTextWdt, iTextHgt, true);
+			iTextWdt = static_cast<int32_t>(iTextWdt * zoom); iTextHgt = static_cast<int32_t>(iTextHgt * zoom);
 			sText = Text;
 		}
-		int32_t iDrawX = cgo.X+x;
-		int32_t iDrawY = cgo.Y+y;
+		float iDrawX = cgo.X + x * zoom;
+		float iDrawY = cgo.Y + y * zoom;
 		// draw message
 		if (PictureDef)
 		{
+			const float picture_wdt = PictureWidth * zoom, picture_indent = PictureIndent * zoom;
+			// inside a frame, leave some room above and below the text (like the tutorial guide box)
+			const float text_padding = pFrameDeco ? 0.45f * ::GraphicsResource.FontRegular.GetFontHeight() * zoom : 0.0f;
 			// message with portrait
 			// bottom-placed portrait message: Y-Positioning 0 refers to bottom of viewport
-			if (dwFlags & C4GM_Bottom) iDrawY += cgo.Hgt;
-			else if (dwFlags & C4GM_VCenter) iDrawY += cgo.Hgt/2;
-			if (dwFlags & C4GM_Right) iDrawX += cgo.Wdt;
-			else if (dwFlags & C4GM_HCenter) iDrawX += cgo.Wdt/2;
+			if (dwFlags & C4GM_Bottom) iDrawY += view_hgt * zoom;
+			else if (dwFlags & C4GM_VCenter) iDrawY += view_hgt * zoom / 2;
+			if (dwFlags & C4GM_Right) iDrawX += view_wdt * zoom;
+			else if (dwFlags & C4GM_HCenter) iDrawX += view_wdt * zoom / 2;
 			// draw decoration
 			if (pFrameDeco)
 			{
-				iDrawX *= cgo.Zoom; iDrawY *= cgo.Zoom;
-				C4Rect rect(iDrawX-cgo.TargetX, iDrawY-cgo.TargetY, iTextWdt + PictureWidth + PictureIndent + pFrameDeco->iBorderLeft + pFrameDeco->iBorderRight, std::max(iTextHgt, PictureWidth) + pFrameDeco->iBorderTop + pFrameDeco->iBorderBottom);
-				if (dwFlags & C4GM_Bottom) { rect.y -= rect.Hgt; iDrawY -= rect.Hgt; }
-				else if (dwFlags & C4GM_VCenter) { rect.y -= rect.Hgt/2; iDrawY -= rect.Hgt/2; }
-				if (dwFlags & C4GM_Right) { rect.x -= rect.Wdt; iDrawX -= rect.Wdt; }
-				else if (dwFlags & C4GM_HCenter) { rect.x -= rect.Wdt/2; iDrawX -= rect.Wdt/2; }
-				pFrameDeco->Draw(cgo, rect);
-				iDrawX += pFrameDeco->iBorderLeft;
-				iDrawY += pFrameDeco->iBorderTop;
+				const float border_left = pFrameDeco->iBorderLeft * zoom, border_right = pFrameDeco->iBorderRight * zoom;
+				const float border_top = pFrameDeco->iBorderTop * zoom, border_bottom = pFrameDeco->iBorderBottom * zoom;
+				float rect_x = iDrawX, rect_y = iDrawY;
+				const float rect_wdt = iTextWdt + picture_wdt + picture_indent + border_left + border_right;
+				const float rect_hgt = std::max<float>(iTextHgt + 2 * text_padding, picture_wdt) + border_top + border_bottom;
+				if (dwFlags & C4GM_Bottom) rect_y -= rect_hgt;
+				else if (dwFlags & C4GM_VCenter) rect_y -= rect_hgt/2;
+				if (dwFlags & C4GM_Right) rect_x -= rect_wdt;
+				else if (dwFlags & C4GM_HCenter) rect_x -= rect_wdt/2;
+				// the decoration graphics are drawn zoomed like the text
+				{
+					ZoomDataStackItem deco_zoom(0.0f, 0.0f, zoom);
+					C4TargetFacet cgo_deco; cgo_deco.Set(cgo);
+					cgo_deco.TargetX = cgo_deco.TargetY = 0;
+					C4Rect rect(static_cast<int32_t>(std::lround(rect_x / zoom)), static_cast<int32_t>(std::lround(rect_y / zoom)),
+					            static_cast<int32_t>(std::lround(rect_wdt / zoom)), static_cast<int32_t>(std::lround(rect_hgt / zoom)));
+					pFrameDeco->Draw(cgo_deco, rect);
+				}
+				iDrawX = rect_x + border_left;
+				iDrawY = rect_y + border_top;
 			}
 			else
 				iDrawY -= iTextHgt;
 			// draw picture
 			// can only be def or object because has been checked on assignment
 
-			C4Facet facet(cgo.Surface, iDrawX, iDrawY, PictureWidth, PictureWidth);
+			C4Facet facet(cgo.Surface, iDrawX, iDrawY, picture_wdt, picture_wdt);
 			if(PictureDef->GetObject())
 				PictureDef->GetObject()->DrawPicture(facet);
 			else if (PictureDef->GetDef())
@@ -190,15 +215,15 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				Game.DrawPropListSpecImage(facet, PictureDef);
 
 			// draw message
-			pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular,1.0,cgo.Surface,iDrawX+PictureWidth+PictureIndent,iDrawY,ColorDw,ALeft);
+			pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX+picture_wdt+picture_indent,iDrawY+text_padding,ColorDw,ALeft);
 		}
 		else
 		{
 			// message without picture
-			iDrawX += (cgo.Wdt/2) * cgo.Zoom;
-			iDrawY += (2 * cgo.Hgt / 3 + 50) * cgo.Zoom;
-			if (!(dwFlags & C4GM_Bottom)) iDrawY += DrawMessageOffset;
-			pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular,1.0,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
+			iDrawX += view_wdt * zoom / 2;
+			iDrawY += (2 * view_hgt / 3 + 50) * zoom;
+			if (!(dwFlags & C4GM_Bottom)) iDrawY += DrawMessageOffset * zoom;
+			pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
 		}
 	}
 	// Positioned
@@ -223,14 +248,15 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				std::string sText;
 				if (~dwFlags & C4GM_NoBreak)
 				{
-					// standard break width
-					int breakWdt = Clamp<int32_t>(cgo.Wdt * cgo.Zoom, 50, 200);
+					// standard break width (in screen pixels; the text is scaled like the HUD or zoomed with the game)
+					const float ui_zoom = (dwFlags & C4GM_Zoom) ? cgo.Zoom : Application.GetHUDScale();
+					int breakWdt = Clamp<int32_t>(cgo.Wdt * cgo.Zoom, 50 * ui_zoom, 200 * ui_zoom);
 
 					// user supplied width?
 					if (Wdt)
-						breakWdt = Wdt;
+						breakWdt = Wdt * ui_zoom;
 
-					sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(Text.c_str(), breakWdt, true));
+					sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(Text.c_str(), breakWdt, true, ui_zoom));
 				}
 				else
 					sText = Text;
@@ -263,8 +289,8 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				int iTWdt, iTHgt;
 				::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iTWdt,iTHgt,true);
 
-				// adjust zoom if needed
-				float zoom = 1.0;
+				// adjust zoom if needed; otherwise scaled like the UI
+				float zoom = Application.GetHUDScale();
 				if(dwFlags & C4GM_Zoom)
 					zoom = cgo.Zoom;
 
@@ -275,13 +301,13 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				else if (~dwFlags & C4GM_Top)
 					iTY -= zoom * float(iTHgt); // above object is standard
 
-				if (dwFlags & C4GM_Right)
+				if ((dwFlags & C4GM_Right) && (dwFlags & C4GM_Zoom))
 					iTX += 0.25f * float(iTWdt) * (1.0f - zoom);
 
 				// adjustment for objects at border of screen?
 				// +0.5f for proper rounding; avoids oscillations near pixel border:
-				if (~dwFlags & C4GM_XRel) iTX = Clamp<float>(iTX, iTWdt/2, cgo.Wdt * cgo.Zoom - iTWdt / 2) + 0.5f;
-				if (~dwFlags & C4GM_YRel) iTY = Clamp<float>(iTY, 0, cgo.Hgt * cgo.Zoom - iTHgt) + 0.5f;
+				if (~dwFlags & C4GM_XRel) iTX = Clamp<float>(iTX, zoom * iTWdt/2, cgo.Wdt * cgo.Zoom - zoom * iTWdt / 2) + 0.5f;
+				if (~dwFlags & C4GM_YRel) iTY = Clamp<float>(iTY, 0, cgo.Hgt * cgo.Zoom - zoom * iTHgt) + 0.5f;
 
 				// Draw
 				pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, zoom,
