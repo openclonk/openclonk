@@ -952,8 +952,15 @@ void C4Viewport::SetOutputSize(int32_t draw_x, int32_t draw_y, int32_t out_x, in
 	ViewHgt = out_hgt;
 	// update view position: Remain centered at previous position
 	// scrolling the view must be done after setting the new view width and height
-	ScrollView(deltaWidth/2, deltaHeight/2);
+	ScrollView(deltaWidth / (Zoom > 0 ? 2.0f * Zoom : 2.0f), deltaHeight / (Zoom > 0 ? 2.0f * Zoom : 2.0f));
 	CalculateZoom();
+	// Viewports may be resized on their creation frame (e.g. when NO_OWNER viewport is closed
+	// immediately after JoinPlayer, or when multiple local players join). Re-snap position
+	// so the camera starts directly on the player instead of scrolling from the old offset.
+	if (ViewportOpenFrame >= Game.FrameCounter && ValidPlr(Player))
+	{
+		AdjustPosition(true);
+	}
 	// Reset menus
 	ResetMenuPositions = true;
 	// player uses mouse control? then clip the cursor
