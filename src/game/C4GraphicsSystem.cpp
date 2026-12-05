@@ -21,6 +21,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4GraphicsSystem.h"
 
+#include "control/C4PlayerInfo.h"
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
 #include "game/C4FullScreen.h"
@@ -174,6 +175,26 @@ void C4GraphicsSystem::Execute()
 		return;
 	}
 
+
+	// While initial local user players are still queued to join on the first tick,
+	// keep the screen black instead of flashing the temporary NO_OWNER viewport.
+	if (!Application.isEditor && Game.IsRunning && Game.FrameCounter <= 1
+	    && ::Viewports.GetViewportCount() == 1 && ::Viewports.GetViewport(NO_OWNER))
+	{
+		if (C4ClientPlayerInfos *local_infos = Game.PlayerInfos.GetInfoByClientID(::Control.ClientID()))
+		{
+			for (int32_t i = 0; i < local_infos->GetPlayerCount(); ++i)
+			{
+				C4PlayerInfo *info = local_infos->GetPlayerInfo(i);
+				if (info && info->GetType() == C4PT_User && info->HasJoinPending())
+				{
+					pDraw->FillBG(0);
+					FinishDrawing();
+					return;
+				}
+			}
+		}
+	}
 
 	// Reset object audibility
 	::Objects.ResetAudibility();
