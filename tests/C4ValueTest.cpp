@@ -83,3 +83,53 @@ TEST(C4ValueTest, ToJSON)
 		EXPECT_EQ(C4Value(array).ToJSON(), R"#([{"Options":123}])#");
 	}
 }
+
+TEST(C4ValueTest, GetSortedLocalPropertiesIgnoreOverridden)
+{
+	auto k_alpha = Strings.RegString("alpha");
+	auto k_beta = Strings.RegString("beta");
+	auto k_gamma = Strings.RegString("gamma");
+	auto k_other = Strings.RegString("other");
+
+	C4Value base_val(C4PropList::New());
+	C4PropList *base = base_val.getPropList();
+	base->SetPropertyByS(k_alpha, C4Value(1));
+	base->SetPropertyByS(k_beta, C4Value(2));
+	base->SetPropertyByS(k_gamma, C4Value(3));
+	base->SetPropertyByS(k_other, C4Value(4));
+
+	C4Value child_val(C4PropList::New(base));
+	C4PropList *child = child_val.getPropList();
+	child->SetPropertyByS(k_beta, C4Value(20));
+
+	C4Value grandchild_val(C4PropList::New(child));
+	C4PropList *grandchild = grandchild_val.getPropList();
+	grandchild->SetPropertyByS(k_alpha, C4Value(100));
+
+	auto to_names = [](const std::vector<C4String *> &props) {
+		std::vector<std::string> names;
+		names.reserve(props.size());
+		for (C4String *s : props) names.push_back(s->GetData());
+		return names;
+	};
+
+	// Without ignore_overridden (or when equal to this), all local properties are returned sorted.
+	EXPECT_EQ(to_names(base->GetSortedLocalProperties(nullptr, nullptr)),
+		(std::vector<std::string>{"alpha", "beta", "gamma", "other"}));
+	EXPECT_EQ(to_names(base->GetSortedLocalProperties(nullptr, base)),
+		(std::vector<std::string>{"alpha", "beta", "gamma", "other"}));
+
+	// Direct child overrides only "beta"; remaining properties must still be returned.
+	EXPECT_EQ(to_names(base->GetSortedLocalProperties(nullptr, child)),
+		(std::vector<std::string>{"alpha", "gamma", "other"}));
+
+	// Multi-level prototype chain: grandchild overrides "alpha", child overrides "beta".
+	EXPECT_EQ(to_names(base->GetSortedLocalProperties(nullptr, grandchild)),
+		(std::vector<std::string>{"gamma", "other"}));
+
+	// Prefix filtering combined with override exclusion.
+	EXPECT_EQ(to_names(base->GetSortedLocalProperties("g", grandchild)),
+		(std::vector<std::string>{"gamma"}));
+	EXPECT_EQ(to_names(base->GetSortedLocalProperties("a", grandchild)),
+		(std::vector<std::string>{}));
+}

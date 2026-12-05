@@ -563,12 +563,13 @@ std::vector< C4String * > C4PropList::GetSortedLocalProperties(const char *prefi
 			{
 				// Override check
 				const C4PropList *check = ignore_overridden;
-				if (check && check != this)
+				bool overridden = false;
+				while (check && check != this)
 				{
-					if (check->HasProperty(pp->Key)) { break; }
+					if (check->HasProperty(pp->Key)) { overridden = true; break; }
 					check = check->GetPrototype();
 				}
-				result.push_back(pp->Key);
+				if (!overridden) result.push_back(pp->Key);
 			}
 	// Sort
 	std::sort(result.begin(), result.end(), [](const C4String *a, const C4String *b) -> bool
