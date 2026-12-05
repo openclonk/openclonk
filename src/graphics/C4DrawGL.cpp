@@ -311,6 +311,7 @@ std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractA
 		return nullptr;
 	}
 	has_khr_debug = epoxy_has_gl_extension("GL_KHR_debug") || epoxy_gl_version() >= 43;
+	has_depth_clamp = epoxy_gl_version() >= 32 || epoxy_has_gl_extension("GL_ARB_depth_clamp");
 	if (Config.Graphics.DebugOpenGL && (has_khr_debug || epoxy_has_gl_extension("GL_ARB_debug_output")))
 	{
 		if (first_ctx) Log("  gl: Setting OpenGLDebugProc callback");

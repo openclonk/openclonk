@@ -304,6 +304,9 @@ StdMeshKeyFrame& StdMeshTrack::InsertFrame(float time)
 
 StdMeshTransformation StdMeshTrack::GetTransformAt(float time, float length) const
 {
+	if (Frames.empty())
+		return StdMeshTransformation::Identity();
+
 	auto iter = std::lower_bound(Frames.begin(), Frames.end(), time,
 		[](const std::pair<float, StdMeshKeyFrame>& entry, float t) { return entry.first < t; });
 
@@ -1574,7 +1577,8 @@ const StdMeshMatrix& StdMeshInstance::GetBoneTransform(size_t i) const
 
 		if (parent_bone_index > -1)
 		{
-			return AttachParent->Parent->BoneTransforms[i];
+			assert(static_cast<size_t>(parent_bone_index) < AttachParent->Parent->BoneTransforms.size());
+			return AttachParent->Parent->BoneTransforms[parent_bone_index];
 		}
 	}
 

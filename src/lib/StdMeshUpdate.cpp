@@ -19,6 +19,9 @@
 #include "lib/StdMesh.h"
 #include "lib/StdMeshMaterial.h"
 #include "lib/StdMeshLoader.h"
+#ifndef USE_CONSOLE
+#include "graphics/C4DrawGL.h"
+#endif
 
 StdMeshMaterialUpdate::StdMeshMaterialUpdate(StdMeshMatManager& manager):
 	MaterialManager(manager)
@@ -98,6 +101,20 @@ void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) c
 	instance->Mesh = &new_mesh;
 	instance->BoneTransforms = std::vector<StdMeshMatrix>(new_mesh.GetSkeleton().GetNumBones(), StdMeshMatrix::Identity());
 	instance->BoneTransformsDirty = true;
+
+#ifndef USE_CONSOLE
+	// Private IBO/VAO were bound to the old mesh's VBO; release them so a fresh VAO is created if needed.
+	if (instance->ibo)
+	{
+		glDeleteBuffers(1, &instance->ibo);
+		instance->ibo = 0;
+	}
+	if (instance->vaoid)
+	{
+		pGL->FreeVAOID(instance->vaoid);
+		instance->vaoid = 0;
+	}
+#endif
 
 	instance->SubMeshInstances.clear();
 	instance->SubMeshInstances.resize(new_mesh.GetNumSubMeshes());

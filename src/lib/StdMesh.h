@@ -503,6 +503,7 @@ public:
 			virtual void CompileFunc(StdCompiler* pComp, AttachedMesh* attach) = 0;
 			virtual void DenumeratePointers(AttachedMesh* attach) {}
 			virtual bool ClearPointers(class C4Object* pObj) { return true; }
+			virtual bool GetRenderProperties(uint32_t& mod_clr, uint32_t& blit_mode, uint32_t& player_clr) const { return false; }
 		};
 
 		typedef std::unique_ptr<Denumerator>(*DenumeratorFactoryFunc)();

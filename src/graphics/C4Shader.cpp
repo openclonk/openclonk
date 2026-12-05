@@ -322,6 +322,7 @@ void C4Shader::ClearSlices()
 {
 	VertexSlices.clear();
 	FragmentSlices.clear();
+	SourceFiles.clear();
 	iTexCoords = 0;
 	// Script slices
 	ScriptSlicesLoaded = false;

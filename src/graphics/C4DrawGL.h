@@ -229,7 +229,8 @@ protected:
 	std::set<unsigned int> VAOIDs;
 	std::set<unsigned int>::iterator NextVAOID;
 
-	bool has_khr_debug;
+	bool has_khr_debug{false};
+	bool has_depth_clamp{false};
 	bool VSyncActive{false};
 
 public:

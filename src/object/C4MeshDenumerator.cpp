@@ -105,3 +105,12 @@ bool C4MeshDenumerator::ClearPointers(C4Object* pObj)
 
 	return true;
 }
+
+bool C4MeshDenumerator::GetRenderProperties(uint32_t& mod_clr, uint32_t& blit_mode, uint32_t& player_clr) const
+{
+	if (!Object) return false;
+	mod_clr = Object->ColorMod;
+	blit_mode = Object->BlitMode;
+	player_clr = Object->Color;
+	return true;
+}

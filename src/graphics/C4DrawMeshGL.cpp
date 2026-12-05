@@ -24,8 +24,6 @@
 #include "landscape/fow/C4FoWRegion.h"
 #include "lib/SHA1.h"
 #include "lib/StdMesh.h"
-#include "object/C4Object.h"
-#include "object/C4MeshDenumerator.h"
 
 #include <clocale>
 
@@ -800,7 +798,12 @@ namespace
 			if (dwBlitMode & C4GFXBLIT_MOD2) ssc |= C4SSC_MOD2;
 			if (ctx.pFoW != nullptr) ssc |= C4SSC_LIGHT;
 			const C4Shader* shader = pass.Program->Program->GetShader(ssc);
-			if (!shader) return;
+			if (!shader)
+			{
+				if (!pass.DepthCheck)
+					glEnable(GL_DEPTH_TEST);
+				continue;
+			}
 			C4ShaderCall call(shader);
 			call.Start();
 
@@ -932,18 +935,21 @@ namespace
 	{
 		const StdMeshMatrix& FinalTrans = attach->GetFinalTransformation();
 
-		// Take the player color from the C4Object, if the attached object is not a definition
-		// This is a bit unfortunate because it requires access to C4Object which is otherwise
-		// avoided in this code. It could be replaced by virtual function calls to StdMeshDenumerator
-		C4MeshDenumerator* denumerator = dynamic_cast<C4MeshDenumerator*>(attach->ChildDenumerator.get());
-		if(denumerator && denumerator->GetObject())
+		// Take render overrides (ColorMod, BlitMode, PlayerColor) from the attached object if present.
+		if (attach->ChildDenumerator)
 		{
-			dwModClr = denumerator->GetObject()->ColorMod;
-			dwBlitMode = denumerator->GetObject()->BlitMode;
-			dwPlayerColor = denumerator->GetObject()->Color;
+			uint32_t mod_clr = dwModClr, blit_mode = dwBlitMode, player_clr = dwPlayerColor;
+			if (attach->ChildDenumerator->GetRenderProperties(mod_clr, blit_mode, player_clr))
+			{
+				dwModClr = mod_clr;
+				dwBlitMode = blit_mode;
+				dwPlayerColor = player_clr;
+			}
 		}
 
-		// TODO: Take attach transform's parity into account
+		if (FinalTrans.Determinant() < 0.0f)
+			parity = !parity;
+
 		StdMeshMatrix newModelviewMatrix = modelviewMatrix * FinalTrans;
 		RenderMeshImpl(projectionMatrix, newModelviewMatrix, *attach->Child, dwModClr, dwBlitMode, dwPlayerColor, ctx, parity);
 	}
@@ -1124,6 +1130,9 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 	}
 
 	glEnable(GL_DEPTH_TEST);
+	const bool enable_depth_clamp = !fUsePerspective && has_depth_clamp;
+	if (enable_depth_clamp)
+		glEnable(GL_DEPTH_CLAMP);
 	glEnable(GL_BLEND); // TODO: Shouldn't this always be enabled? - blending does not work for meshes without this though.
 
 	// TODO: We ignore the additive drawing flag for meshes but instead
@@ -1173,11 +1182,16 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 		// Take also into account that the depth is not linear but linear
 		// in the logarithm (if I am not mistaken), so goes as 1/z
 
-		// Don't scale by Z extents since mesh might be transformed
-		// by MeshTransformation, so use GetBoundingRadius to be safe.
-		// Note this still fails if mesh is scaled in Z direction or
-		// there are attached meshes.
-		const float scz = 1.0/(mesh.GetBoundingRadius());
+		// Scale Z so the mesh (including any MeshTransform Z scaling/translation) fits in [-1, 1].
+		// GL_DEPTH_CLAMP (when available) also prevents oversized attached meshes from clipping.
+		float max_z = mesh.GetBoundingRadius();
+		if (MeshTransform)
+		{
+			const StdMeshMatrix& m = *MeshTransform;
+			const float z_row_norm = std::sqrt(m(2, 0) * m(2, 0) + m(2, 1) * m(2, 1) + m(2, 2) * m(2, 2));
+			max_z = max_z * z_row_norm + std::fabs(m(2, 3));
+		}
+		const float scz = (max_z > 1e-6f) ? (1.0f / max_z) : 1.0f;
 
 		Translate(projectionMatrix, dx, dy, 0.0f);
 		Scale(projectionMatrix, 1.0f, 1.0f, scz);
@@ -1271,6 +1285,8 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 
 	// Reset state
 	//glActiveTexture(GL_TEXTURE0);
+	if (enable_depth_clamp)
+		glDisable(GL_DEPTH_CLAMP);
 	if (used_depth_slice)
 		glDepthRange(0.0, 1.0);
 	glDepthMask(GL_TRUE);
