@@ -78,7 +78,6 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 	C4Def *nDef = nullptr;
 	std::string szEntryname;
 	C4Group hChild;
-	bool fPrimaryDef=false;
 	bool fThisSearchMessage=false;
 	bool can_be_primary_def = SEqualNoCase(GetExtension(hGroup.GetName()), "ocd");
 
@@ -102,7 +101,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 		{
 			// the definition list owns it now
 			nDef = def.release();
-			iResult++; fPrimaryDef = true;
+			iResult++;
 		}
 	}
 

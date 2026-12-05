@@ -237,6 +237,7 @@ protected:
 public:
 	C4PktDebugRec() : C4PktBuf() {}
 	C4PktDebugRec(const C4PktDebugRec &rCopy) = default;
+	C4PktDebugRec &operator=(const C4PktDebugRec &rCopy) = default;
 	C4PktDebugRec(C4RecordChunkType eType, const StdBuf &rCpyData)
 			: C4PktBuf(rCpyData), eType(eType) {}
 

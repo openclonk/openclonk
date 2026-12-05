@@ -1963,6 +1963,8 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 		}
 		break;
 	}
+	case P::ST_None:
+		break;
 	}
 	return true;
 }

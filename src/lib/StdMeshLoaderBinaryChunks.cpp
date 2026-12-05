@@ -110,10 +110,10 @@ namespace Ogre
 				case CID_Geometry:
 					if (geometry)
 						throw MultipleSingletonChunks("There's only one CID_Geometry chunk allowed within a CID_Mesh chunk");
-					geometry = static_unique_cast<ChunkGeometry>(move(chunk));
+					geometry = static_unique_cast<ChunkGeometry>(std::move(chunk));
 					break;
 				case CID_Submesh:
-					submeshes.push_back(static_unique_cast<ChunkSubmesh>(move(chunk)));
+					submeshes.push_back(static_unique_cast<ChunkSubmesh>(std::move(chunk)));
 					break;
 				case CID_Mesh_Skeleton_Link:
 					if (!skeletonFile.empty())
@@ -180,7 +180,7 @@ namespace Ogre
 						throw SharedVertexGeometryForbidden();
 					if (geometry)
 						throw MultipleSingletonChunks("There's only one CID_Geometry chunk allowed within a CID_Submesh chunk");
-					geometry = static_unique_cast<ChunkGeometry>(move(chunk));
+					geometry = static_unique_cast<ChunkGeometry>(std::move(chunk));
 					break;
 				case CID_Submesh_Op:
 					operation = static_cast<ChunkSubmeshOp*>(chunk.get())->operation;
@@ -250,7 +250,7 @@ namespace Ogre
 					vertexDeclaration.swap(static_cast<ChunkGeometryVertexDecl*>(chunk.get())->declaration);
 					break;
 				case CID_Geometry_Vertex_Buffer:
-					vertexBuffers.push_back(static_unique_cast<ChunkGeometryVertexBuffer>(move(chunk)));
+					vertexBuffers.push_back(static_unique_cast<ChunkGeometryVertexBuffer>(std::move(chunk)));
 					break;
 				default:
 					LogF("StdMeshLoader: I don't know what to do with a chunk of type 0x%xu inside a CID_Geometry chunk", chunk->GetType());
@@ -297,7 +297,7 @@ namespace Ogre
 				assert(chunk->GetType() == CID_Geometry_Vertex_Data);
 				if (data)
 					throw MultipleSingletonChunks("There's only one CID_Geometry_Vertex_Data chunk allowed within a CID_Geometry_Vertex_Buffer chunk");
-				data = static_unique_cast<ChunkGeometryVertexData>(move(chunk));
+				data = static_unique_cast<ChunkGeometryVertexData>(std::move(chunk));
 				if (stream->AtEof()) break;
 			}
 		}
@@ -420,7 +420,7 @@ namespace Ogre
 			{
 				std::unique_ptr<Chunk> chunk = Chunk::Read(stream);
 				assert(chunk->GetType() == CID_Animation_Track);
-				tracks.push_back(static_unique_cast<ChunkAnimationTrack>(move(chunk)));
+				tracks.push_back(static_unique_cast<ChunkAnimationTrack>(std::move(chunk)));
 			}
 		}
 
@@ -437,7 +437,7 @@ namespace Ogre
 			{
 				std::unique_ptr<Chunk> chunk = Chunk::Read(stream);
 				assert(chunk->GetType() == CID_Animation_Track_KF);
-				keyframes.push_back(static_unique_cast<ChunkAnimationTrackKF>(move(chunk)));
+				keyframes.push_back(static_unique_cast<ChunkAnimationTrackKF>(std::move(chunk)));
 				if (stream->AtEof()) break;
 			}
 		}

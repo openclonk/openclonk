@@ -164,9 +164,6 @@ bool C4SoundEffect::Load(BYTE *pData, size_t iDataLen, bool fRaw)
 	if (!Config.Sound.RXSound) return false;
 
 	SoundInfo info;
-	int32_t options = 0;
-	if (fRaw)
-		options |= SoundLoader::OPTION_Raw;
 	for (SoundLoader* loader = SoundLoader::first_loader; loader; loader = loader->next)
 	{
 		if (loader->ReadInfo(&info, pData, iDataLen))

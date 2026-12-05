@@ -65,10 +65,16 @@ C4IDList::C4IDList(const C4IDList &rCopy): C4IDListChunk()
 
 C4IDList &C4IDList::operator = (const C4IDList &rCopy)
 {
+	if (this == &rCopy) return *this;
 	// Clear previous list
 	Clear();
 	// Copy primary
-	memcpy(this, &rCopy, sizeof(C4IDList));
+	for (size_t i = 0; i < C4IDListChunkSize; ++i)
+	{
+		id[i] = rCopy.id[i];
+		C4IDListChunk::Count[i] = rCopy.C4IDListChunk::Count[i];
+	}
+	Count = rCopy.Count;
 	// Copy all chunks
 	C4IDListChunk *pTo = this;
 	for (C4IDListChunk *pFrom = rCopy.pNext; pFrom; pFrom = pFrom->pNext)

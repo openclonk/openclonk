@@ -475,7 +475,7 @@ void C4ConsoleQtGraph::GraphData::SetEdgesValue(const C4ValueArray *vedges)
 				edge.vertex_indices[1] = vedgevertices->GetItem(1).getInt();
 				// Ignore invalid edge definitions
 				if (edge.vertex_indices[0] < 0 || edge.vertex_indices[1] < 0) continue;
-				if (edge.vertex_indices[0] >= vertices.size() || edge.vertex_indices[1] >= vertices.size()) continue;
+				if (static_cast<size_t>(edge.vertex_indices[0]) >= vertices.size() || static_cast<size_t>(edge.vertex_indices[1]) >= vertices.size()) continue;
 				// Optional properties
 				if (vedgeprops->HasProperty(&::Strings.P[P_Color])) edge.color = vedgeprops->GetPropertyInt(P_Color) | 0xff000000;
 				edge.line_thickness = vedgeprops->GetPropertyInt(P_LineWidth, edge.line_thickness);
@@ -526,7 +526,7 @@ C4ValueArray *C4ConsoleQtGraph::GraphData::GetEdgesValue() const
 void C4ConsoleQtGraph::GraphData::SetVertexPos(int32_t vertex_index, int32_t new_x, int32_t new_y)
 {
 	// Validity check
-	if (vertex_index < 0 || vertex_index >= vertices.size()) return;
+	if (vertex_index < 0 || static_cast<size_t>(vertex_index) >= vertices.size()) return;
 	// Do change
 	vertices[vertex_index].x = new_x;
 	vertices[vertex_index].y = new_y;
@@ -535,8 +535,8 @@ void C4ConsoleQtGraph::GraphData::SetVertexPos(int32_t vertex_index, int32_t new
 void C4ConsoleQtGraph::GraphData::EditEdge(int32_t edge_index, int32_t change_vertex_index, int32_t new_vertex_index)
 {
 	// Validity check
-	if (edge_index < 0 || edge_index >= edges.size()) return;
-	if (new_vertex_index < 0 || new_vertex_index >= vertices.size()) return;
+	if (edge_index < 0 || static_cast<size_t>(edge_index) >= edges.size()) return;
+	if (new_vertex_index < 0 || static_cast<size_t>(new_vertex_index) >= vertices.size()) return;
 	if (change_vertex_index < 0 || change_vertex_index > 1) return;
 	// No loopback edges
 	Edge &edge = edges[edge_index];
@@ -557,9 +557,9 @@ void C4ConsoleQtGraph::GraphData::EditEdge(int32_t edge_index, int32_t change_ve
 void C4ConsoleQtGraph::GraphData::InsertEdgeBefore(int32_t insert_edge_index, int32_t vertex1, int32_t vertex2)
 {
 	// Validity check
-	if (insert_edge_index < 0 || insert_edge_index > edges.size()) return;
-	if (vertex1 < 0 || vertex1 >= vertices.size()) return;
-	if (vertex2 < 0 || vertex2 >= vertices.size()) return;
+	if (insert_edge_index < 0 || static_cast<size_t>(insert_edge_index) > edges.size()) return;
+	if (vertex1 < 0 || static_cast<size_t>(vertex1) >= vertices.size()) return;
+	if (vertex2 < 0 || static_cast<size_t>(vertex2) >= vertices.size()) return;
 	// Do not allow duplicates
 	for (Edge &check_edge : edges)
 	{
@@ -575,7 +575,7 @@ void C4ConsoleQtGraph::GraphData::InsertEdgeBefore(int32_t insert_edge_index, in
 void C4ConsoleQtGraph::GraphData::InsertVertexBefore(int32_t insert_vertex_index, int32_t x, int32_t y)
 {
 	// Validity check
-	if (insert_vertex_index < 0 || insert_vertex_index > vertices.size()) return;
+	if (insert_vertex_index < 0 || static_cast<size_t>(insert_vertex_index) > vertices.size()) return;
 	// Insert new vertex at desired position
 	Vertex new_vertex;
 	new_vertex.x = x;
@@ -597,7 +597,7 @@ void C4ConsoleQtGraph::GraphData::InsertVertexBefore(int32_t insert_vertex_index
 void C4ConsoleQtGraph::GraphData::RemoveEdge(int32_t edge_index)
 {
 	// Validity check
-	if (edge_index < 0 || edge_index >= edges.size()) return;
+	if (edge_index < 0 || static_cast<size_t>(edge_index) >= edges.size()) return;
 	// Kill the edge
 	edges.erase(edges.begin() + edge_index);
 }
@@ -605,10 +605,10 @@ void C4ConsoleQtGraph::GraphData::RemoveEdge(int32_t edge_index)
 void C4ConsoleQtGraph::GraphData::RemoveVertex(int32_t remove_vertex_index)
 {
 	// Validity vheck
-	if (remove_vertex_index < 0 || remove_vertex_index >= vertices.size()) return;
+	if (remove_vertex_index < 0 || static_cast<size_t>(remove_vertex_index) >= vertices.size()) return;
 	// Always keep at least one vertex
 	if (vertices.size() == 1) return;
-	assert(remove_vertex_index >= 0 && remove_vertex_index < vertices.size() && vertices.size() >= 2);
+	assert(remove_vertex_index >= 0 && static_cast<size_t>(remove_vertex_index) < vertices.size() && vertices.size() >= 2);
 	// Remove all edges involving this vertex
 	auto rm_check = [remove_vertex_index](const Edge &edge) { return edge.connects_to(remove_vertex_index); };
 	edges.erase(std::remove_if(edges.begin(), edges.end(), rm_check), edges.end());
@@ -1099,9 +1099,9 @@ bool C4ConsoleQtGraph::StartDragging(int32_t *border, int32_t x, int32_t y, bool
 void C4ConsoleQtGraph::Drag(int32_t x, int32_t y, int32_t dx, int32_t dy, int32_t hit_range, Qt::CursorShape *drag_cursor)
 {
 	// Dragging: Only vertices
-	if (IsVertexDrag(dragging_border) && DragBorderToVertex(dragging_border) < graph.vertices.size())
+	int32_t dragged_vertex_index = IsVertexDrag(dragging_border) ? DragBorderToVertex(dragging_border) : -1;
+	if (dragged_vertex_index >= 0 && static_cast<size_t>(dragged_vertex_index) < graph.vertices.size())
 	{
-		int32_t dragged_vertex_index = DragBorderToVertex(dragging_border);
 		Vertex &dragged_vertex = graph.vertices[dragged_vertex_index];
 		// Regular vertex movement
 		dx -= drag_snap_offset_x;
@@ -1521,11 +1521,11 @@ void C4ConsoleQtPolyline::SetValue(const C4Value &val)
 	if (graph.vertices.size() >= 2)
 	{
 		graph.edges.reserve(graph.vertices.size());
-		for (int32_t i = 0; i < graph.vertices.size() - 1; ++i)
+		for (size_t i = 0; i < graph.vertices.size() - 1; ++i)
 		{
 			Edge edge;
-			edge.vertex_indices[0] = i;
-			edge.vertex_indices[1] = i + 1;
+			edge.vertex_indices[0] = static_cast<int32_t>(i);
+			edge.vertex_indices[1] = static_cast<int32_t>(i + 1);
 			graph.edges.push_back(edge);
 		}
 	}
@@ -1555,7 +1555,7 @@ int32_t C4ConsoleQtPolyline::InsertVertexOnVertex(int32_t target_vertex_index, i
 		InsertEdgeBefore(0, 0, 1);
 		return target_vertex_index;
 	}
-	else if (target_vertex_index == graph.vertices.size() - 1)
+	else if (static_cast<size_t>(target_vertex_index) == graph.vertices.size() - 1)
 	{
 		InsertVertexBefore(target_vertex_index + 1, x, y);
 		InsertEdgeBefore(target_vertex_index, target_vertex_index, target_vertex_index + 1);
@@ -1595,7 +1595,7 @@ bool C4ConsoleQtPolyline::IsVertexHit(int32_t vertex_index, Qt::CursorShape *dra
 {
 	// Cannot add vertices from other vertices; only from edges
 	// Except for end points where it would expand the poly line
-	if (shift_down && !ctrl_down && vertex_index && vertex_index != graph.vertices.size()-1)
+	if (shift_down && !ctrl_down && vertex_index && static_cast<size_t>(vertex_index) != graph.vertices.size() - 1)
 	{
 		return false;
 	}

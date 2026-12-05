@@ -165,7 +165,7 @@ ModXMLData::~ModXMLData() = default;
 // ----------- C4StartupNetListEntry -----------------------------------------------------------------------
 
 C4StartupModsListEntry::C4StartupModsListEntry(C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBefore, C4StartupModsDlg *pModsDlg)
-		: pModsDlg(pModsDlg), pList(pForListBox), iInfoIconCount(0)
+		: iInfoIconCount(0)
 {
 	// calc height
 	int32_t iLineHgt = ::GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
@@ -523,7 +523,7 @@ C4StartupModsDownloader::C4StartupModsDownloader(C4StartupModsDlg *parent, const
 	this->parent = parent;
 
 	if (entry != nullptr)
-		items.emplace_back(std::move(std::make_unique<ModInfo>(entry)));
+		items.emplace_back(std::make_unique<ModInfo>(entry));
 
 	// Register timer.
 	Application.Add(this);
@@ -534,7 +534,7 @@ void C4StartupModsDownloader::AddModToQueue(std::string modID, std::string name)
 	// Not if already contained.
 	for (auto &mod : items)
 		if (mod->modID == modID) return;
-	items.emplace_back(std::move(std::make_unique<ModInfo>(modID, name)));
+	items.emplace_back(std::make_unique<ModInfo>(modID, name));
 }
 
 C4StartupModsDownloader::~C4StartupModsDownloader()
@@ -581,10 +581,12 @@ void C4StartupModsDownloader::OnConfirmInstallation(C4GUI::Element *element)
 	CStdLock lock(&guiThreadResponse);
 
 	assert(!items.empty());
+#ifndef NDEBUG
 	bool hasFile = false;
 	for (auto & item : items)
 		if (!item->files.empty()) hasFile = true;
 	assert(hasFile);
+#endif
 
 	GetProgressDialog()->SetTitle(LoadResStr("IDS_MODS_INSTALLANDDOWNLOAD"));
 	GetProgressDialog()->SetMessage("");
@@ -890,9 +892,8 @@ void C4StartupModsDownloader::ExecuteMetadataUpdate()
 			::pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOINSTALL_UPDATEMETADATAFAILED"), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Resource);
 			return;
 		}
-		const char * resourceElementName = "root";
 		const XMLElement *root = xmlDocument.RootElement();
-		assert(strcmp(root->Name(), resourceElementName) == 0);
+		assert(strcmp(root->Name(), "root") == 0);
 
 		// Re-use the parsing from the list entries.
 		ModXMLData modXMLData(root, ModXMLData::Source::DetailView);
@@ -1562,9 +1563,8 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 				infoEntry->OnError(xmlDocument.ErrorStr());
 				return;
 			}
-			const char * rootElementName = "root";
 			const XMLElement *root = xmlDocument.RootElement();
-			assert(strcmp(root->Name(), rootElementName) == 0);
+			assert(strcmp(root->Name(), "root") == 0);
 
 			// Parse pagination data.
 			pageInfo.totalResults = pageInfo.currentlySkipped = 0;

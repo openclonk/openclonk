@@ -37,12 +37,8 @@ bool OpenURL(const char* szURL)
 bool EraseItemSafe(const char* szFilename)
 {
 	NSString* filename = [NSString stringWithUTF8String: szFilename];
-	return [[NSWorkspace sharedWorkspace]
-		performFileOperation: NSWorkspaceRecycleOperation
-		source: [filename stringByDeletingLastPathComponent]
-		destination: @""
-		files: [NSArray arrayWithObject: [filename lastPathComponent]]
-		tag: 0];
+	NSURL* url = [NSURL fileURLWithPath: filename];
+	return [[NSFileManager defaultManager] trashItemAtURL: url resultingItemURL: nil error: nil];
 }
 
 std::string C4AbstractApp::GetGameDataPath()

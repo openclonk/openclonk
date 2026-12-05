@@ -33,7 +33,7 @@ C4ConsoleQtLocalizeStringDlg::C4ConsoleQtLocalizeStringDlg(class QMainWindow *pa
 	// Add language editors
 	int32_t lang_index = 0;
 	C4LanguageInfo *lang_info;
-	while (lang_info = ::Languages.GetInfo(lang_index++))
+	while ((lang_info = ::Languages.GetInfo(lang_index++)))
 	{
 		AddEditor(lang_info->Code.c_str(), lang_info->Name.c_str());
 	}

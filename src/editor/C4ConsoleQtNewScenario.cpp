@@ -113,7 +113,7 @@ int32_t C4ConsoleQtDefinitionFileListModel::DefFileInfo::GetChildCount()
 C4ConsoleQtDefinitionFileListModel::DefFileInfo *C4ConsoleQtDefinitionFileListModel::DefFileInfo::GetChild(int32_t index)
 {
 	if (!was_opened) OpenGroup();
-	if (index >= children.size()) return nullptr;
+	if (index < 0 || static_cast<size_t>(index) >= children.size()) return nullptr;
 	return children[index].get();
 }
 
@@ -387,7 +387,7 @@ bool C4ConsoleQtNewScenarioDlg::IsHostAsNetwork() const
 void C4ConsoleQtNewScenarioDlg::SelectedTemplateChanged(int new_selection)
 {
 	// Update forced definition selection for template
-	if (new_selection >= 0 && new_selection < all_template_c4s.size())
+	if (new_selection >= 0 && static_cast<size_t>(new_selection) < all_template_c4s.size())
 	{
 		const C4Scenario &template_c4s = all_template_c4s[new_selection];
 		def_file_model.SetForcedSelection(template_c4s.Definitions.GetModulesAsList());
@@ -513,7 +513,7 @@ void C4ConsoleQtNewScenarioDlg::TitleChanged(const QString &new_title)
 		// Default filename by title
 		std::string filename = new_title.toStdString();
 		std::transform(filename.begin(), filename.end(), filename.begin(), ReplaceSpecialFilenameChars);
-		filename += (C4CFN_ScenarioFiles+1);
+		filename += &C4CFN_ScenarioFiles[1];
 		const char *filename_full = Config.AtUserDataPath(filename.c_str());
 		ui.filenameEdit->setText(filename_full);
 		this->filename = filename_full;
@@ -535,7 +535,7 @@ void C4ConsoleQtNewScenarioDlg::BrowsePressed()
 		new_file = QFileDialog::getSaveFileName(this, LoadResStr("IDS_CNS_NEWSCENARIO"), Config.General.UserDataPath.c_str(), QString("%1 (%2)").arg(LoadResStr("IDS_CNS_SCENARIOFILE")).arg(C4CFN_ScenarioFiles), nullptr, QFileDialog::DontConfirmOverwrite);
 		if (!new_file.size()) return;
 		// Extension must be .ocs
-		if (!new_file.endsWith(C4CFN_ScenarioFiles + 1)) new_file += (C4CFN_ScenarioFiles + 1);
+		if (!new_file.endsWith(&C4CFN_ScenarioFiles[1])) new_file += &C4CFN_ScenarioFiles[1];
 		if (!ItemExists(new_file.toUtf8())) break;
 		// Overwriting of existing scenarios not supported
 		QMessageBox::critical(this, ::LoadResStr("IDS_ERR_TITLE"), ::LoadResStr("IDS_ERR_NEWSCENARIOFILEEXISTS"));

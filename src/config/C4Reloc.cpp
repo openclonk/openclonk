@@ -148,14 +148,14 @@ C4Reloc::iterator C4Reloc::begin() const
 {
 	C4Reloc::iterator iter;
 	iter.pathListIter = Paths.begin();
-	return std::move(iter);
+	return iter;
 }
 
 C4Reloc::iterator C4Reloc::end() const
 {
 	C4Reloc::iterator iter;
 	iter.pathListIter = Paths.end();
-	return std::move(iter);
+	return iter;
 }
 
 bool C4Reloc::Open(C4Group& group, const char* filename) const

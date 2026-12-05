@@ -1520,7 +1520,7 @@ void C4ScriptGuiWindow::UpdateLayoutTightGrid()
 						// Start forcing change once we start repeating the check. Otherwise, there might
 						// be a composition of children that lead to infinite loop. The worst-case number
 						// of sensible checks might O(N^2) be with a really unfortunate children list.
-						const int32_t forcedMinimalChange = (overlapRepeats > alreadyPlacedChildren.size()) ? 1 : 0;
+						const int32_t forcedMinimalChange = (overlapRepeats > static_cast<int>(alreadyPlacedChildren.size())) ? 1 : 0;
 						currentY = std::max(currentY + forcedMinimalChange, currentMinY);
 					}
 				}

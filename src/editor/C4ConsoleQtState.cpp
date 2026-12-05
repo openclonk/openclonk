@@ -73,6 +73,8 @@ void C4ConsoleClientAction::Execute()
 	case C4ConsoleGUI::CO_Kick:
 		::Game.Clients.CtrlRemove(Game.Clients.getClientByID(client_id), LoadResStr("IDS_MSG_KICKBYMENU"));
 		break;
+	case C4ConsoleGUI::CO_None:
+		break;
 	}	
 }
 

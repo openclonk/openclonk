@@ -30,7 +30,7 @@ void C4PropList::AddRef(C4Value *pRef)
 
 void C4PropList::DelRef(C4Value * pRef)
 {
-	auto erased = Refs.erase(pRef);
+	[[maybe_unused]] auto erased = Refs.erase(pRef);
 	assert(erased == 1);
 	// Only pure script proplists are garbage collected here, host proplists
 	// like definitions and effects have their own memory management.
@@ -563,10 +563,9 @@ std::vector< C4String * > C4PropList::GetSortedLocalProperties(const char *prefi
 			{
 				// Override check
 				const C4PropList *check = ignore_overridden;
-				bool overridden = false;
 				if (check && check != this)
 				{
-					if (check->HasProperty(pp->Key)) { overridden = true; break; }
+					if (check->HasProperty(pp->Key)) { break; }
 					check = check->GetPrototype();
 				}
 				result.push_back(pp->Key);
@@ -904,7 +903,7 @@ C4ValueArray * C4PropList::GetProperties() const
 		bool skipProperty = false;
 		if (hasInheritedProperties)
 		{
-			for (size_t j = 0; j < i; ++j)
+			for (int j = 0; j < i; ++j)
 			{
 				if ((*a)[j].getStr() != newPropertyName) continue;
 				skipProperty = true;

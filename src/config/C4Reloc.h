@@ -43,7 +43,7 @@ public:
 	{
 	public:
 		const_iterator() = default;
-		const_iterator(const const_iterator&) = default;
+		const_iterator(const const_iterator&) = delete;
 		const_iterator(const const_iterator&& other) :
 			temporaryPathInfo(std::move(other.temporaryPathInfo)),
 			pathListIter(std::move(other.pathListIter)),

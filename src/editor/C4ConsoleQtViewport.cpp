@@ -200,6 +200,7 @@ void C4ConsoleQtViewportView::mousePressEvent(QMouseEvent *eventPress)
 		case Qt::MiddleButton: btn = C4MC_Button_MiddleDown; break;
 		case Qt::XButton1: btn = C4MC_Button_X1Down; break;
 		case Qt::XButton2: btn = C4MC_Button_X2Down; break;
+		default: break;
 		}
 		C4GUI::MouseMove(btn, eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam(), cvp);
 	}
@@ -211,6 +212,7 @@ void C4ConsoleQtViewportView::mousePressEvent(QMouseEvent *eventPress)
 		{
 		case Qt::LeftButton: ::Console.EditCursor.LeftButtonDown(GetShiftWParam()); break;
 		case Qt::RightButton: ::Console.EditCursor.RightButtonDown(GetShiftWParam()); break;
+		default: break;
 		}
 	}
 }
@@ -227,6 +229,7 @@ void C4ConsoleQtViewportView::mouseDoubleClickEvent(QMouseEvent *eventPress)
 		case Qt::MiddleButton: btn = C4MC_Button_MiddleDouble; break;
 		case Qt::XButton1: btn = C4MC_Button_X1Double; break;
 		case Qt::XButton2: btn = C4MC_Button_X2Double; break;
+		default: break;
 		}
 		auto pr = GetDevicePixelRatio();
 		C4GUI::MouseMove(btn, eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam(), cvp);
@@ -245,6 +248,7 @@ void C4ConsoleQtViewportView::mouseReleaseEvent(QMouseEvent *releaseEvent)
 		case Qt::MiddleButton: btn = C4MC_Button_MiddleUp; break;
 		case Qt::XButton1: btn = C4MC_Button_X1Up; break;
 		case Qt::XButton2: btn = C4MC_Button_X2Up; break;
+		default: break;
 		}
 		auto pr = GetDevicePixelRatio();
 		C4GUI::MouseMove(btn, releaseEvent->position().x() * pr, releaseEvent->position().y() * pr, GetShiftWParam(), cvp);
@@ -255,6 +259,7 @@ void C4ConsoleQtViewportView::mouseReleaseEvent(QMouseEvent *releaseEvent)
 		{
 		case Qt::LeftButton: ::Console.EditCursor.LeftButtonUp(GetShiftWParam()); break;
 		case Qt::RightButton: ::Console.EditCursor.RightButtonUp(GetShiftWParam()); break;
+		default: break;
 		}
 	}
 }

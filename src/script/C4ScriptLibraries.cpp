@@ -117,7 +117,7 @@ namespace {
 		return encoded;
 	}
 	
-	std::string b85_decode(const std::string &input)
+	[[maybe_unused]] std::string b85_decode(const std::string &input)
 	{
 		// Input strings need to be padded to a multiple of 5 bytes
 		size_t length = input.size();

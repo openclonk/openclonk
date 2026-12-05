@@ -71,7 +71,7 @@ void C4FileMonitor::StartStream()
 {
 	eventStream = FSEventStreamCreate(kCFAllocatorDefault, &FSEvents_Callback, &context, (__bridge CFArrayRef)objectiveCObject<NSMutableArray>(), kFSEventStreamEventIdSinceNow, 0.3,
 		kFSEventStreamCreateFlagNone);
-	FSEventStreamScheduleWithRunLoop(eventStream, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
+	FSEventStreamSetDispatchQueue(eventStream, dispatch_get_main_queue());
 	FSEventStreamStart(eventStream);
 }
 

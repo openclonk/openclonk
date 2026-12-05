@@ -76,6 +76,7 @@ public:
 	// constructors
 	inline C4Fixed () = default;
 	inline C4Fixed (const C4Fixed &) = default;
+	inline C4Fixed &operator = (const C4Fixed &) = default;
 
 	// Conversion must be done by the conversion routines itofix, fixtoi, ftofix and fixtof
 	// in order to be backward compatible, so everything is private.

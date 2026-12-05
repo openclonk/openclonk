@@ -186,14 +186,14 @@ static bool DecodePNGFromMemory(const BYTE *pData, size_t iSize, C4DecodedImage 
 	if (!png.Load(const_cast<unsigned char *>(pData), static_cast<int>(iSize))) return false;
 	if (png.iWdt <= 0 || png.iHgt <= 0) return false;
 	auto pixels = std::make_unique<uint32_t[]>(static_cast<size_t>(png.iWdt) * png.iHgt);
-	for (int iY = 0; iY < png.iHgt; ++iY)
+	for (unsigned long iY = 0; iY < png.iHgt; ++iY)
 	{
 		uint32_t *pRow = pixels.get() + static_cast<size_t>(iY) * png.iWdt;
 #ifndef __BIG_ENDIAN__
 		if (png.iClrType == PNG_COLOR_TYPE_RGB_ALPHA)
 		{
 			memcpy(pRow, png.GetRow(iY), static_cast<size_t>(png.iWdt) * sizeof(uint32_t));
-			for (int iX = 0; iX < png.iWdt; ++iX)
+			for (unsigned long iX = 0; iX < png.iWdt; ++iX)
 			{
 				if ((pRow[iX] >> 24) == 0x00) pRow[iX] = 0x00000000;
 			}
@@ -201,7 +201,7 @@ static bool DecodePNGFromMemory(const BYTE *pData, size_t iSize, C4DecodedImage 
 		else
 #endif
 		{
-			for (int iX = 0; iX < png.iWdt; ++iX)
+			for (unsigned long iX = 0; iX < png.iWdt; ++iX)
 			{
 				uint32_t dwCol = png.GetPix(iX, iY);
 				if ((dwCol >> 24) == 0x00) dwCol = 0x00000000;
@@ -508,7 +508,7 @@ namespace
 		while (struct dirent *ent = readdir(d))
 		{
 			const char *name = ent->d_name;
-			if (!name || name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) continue;
+			if (!name || (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0')))) continue;
 			if (C4Group_TestIgnore(name)) continue;
 			std::string full = dir;
 			AppendBackslash(full);

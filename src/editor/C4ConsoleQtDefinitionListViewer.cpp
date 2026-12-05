@@ -153,7 +153,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 			int32_t idx = node->idx + 1;
 			while ((node = node->parent))
 			{
-				if (node->items.size() > idx)
+				if (node->items.size() > static_cast<size_t>(idx))
 				{
 					node = node->items[idx].get();
 					break;
@@ -223,7 +223,7 @@ QModelIndex C4ConsoleQtDefinitionListModel::index(int row, int column, const QMo
 	if (row < 0 || column != 0) return QModelIndex();
 	DefListNode *parent_node = parent.isValid() ? static_cast<DefListNode *>(parent.internalPointer()) : nullptr;
 	if (!parent_node) parent_node = root.get();
-	if (parent_node->items.size() <= row) return QModelIndex();
+	if (parent_node->items.size() <= static_cast<size_t>(row)) return QModelIndex();
 	// Index into tree
 	DefListNode *node = parent_node->items[row].get();
 	return createIndex(row, column, node);
@@ -253,7 +253,7 @@ QModelIndex C4ConsoleQtDefinitionListModel::GetModelIndexByItem(C4Def *def) cons
 			int32_t idx = node->idx + 1;
 			while ((node = node->parent))
 			{
-				if (node->items.size() > idx)
+				if (node->items.size() > static_cast<size_t>(idx))
 				{
 					node = node->items[idx].get();
 					break;

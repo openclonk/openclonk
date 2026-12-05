@@ -437,8 +437,6 @@ void C4NetIO::EndpointAddress::SetAddress(std::string_view addr, AddressFamily f
 	const char *pb = end;
 	const char *pe = end;
 
-	bool isIPv6 = false;
-
 	// If addr begins with [, it's an IPv6 address
 	if (ab[0] == '[')
 	{
@@ -456,12 +454,11 @@ void C4NetIO::EndpointAddress::SetAddress(std::string_view addr, AddressFamily f
 				// Trailing colon: invalid
 				return;
 		}
-		isIPv6 = true;
 	}
 	// If there's more than 1 colon in the address, it's IPv6
 	else if (std::count(ab, ae, ':') > 1)
 	{
-		isIPv6 = true;
+		// Unbracketed IPv6 address: do not treat a colon as a port separator
 	}
 	// It's probably not IPv6, but look for a port specification
 	else
@@ -3043,7 +3040,6 @@ bool C4NetIOUDP::Broadcast(const C4NetIOPacket &rPacket) // (mt-safe)
 	for (pPeer = pPeerList; pPeer; pPeer = pPeer->Next)
 		if (pPeer->Open() && pPeer->MultiCast() && pPeer->doBroadcast())
 			break;
-	bool fSuccess = true;
 	if (pPeer)
 	{
 		CStdLock OutLock(&OutCSec);
@@ -3053,7 +3049,7 @@ bool C4NetIOUDP::Broadcast(const C4NetIOPacket &rPacket) // (mt-safe)
 		// add to list
 		OPackets.AddPacket(pPkt);
 		// send it
-		fSuccess &= BroadcastDirect(*pPkt);
+		BroadcastDirect(*pPkt);
 	}
 	// send to all clients connected via du, too
 	for (pPeer = pPeerList; pPeer; pPeer = pPeer->Next)

@@ -1300,7 +1300,7 @@ void C4PropertyDelegateEnum::UpdateEditorParameter(C4PropertyDelegateEnum::Edito
 		idx = editor->option_box->GetCurrentSelectionIndex();
 	}
 	// No parameter delegate if not a known option (custom text or invalid value)
-	if (idx < 0 || idx >= options.size()) return;
+	if (idx < 0 || static_cast<size_t>(idx) >= options.size()) return;
 	const Option &option = options[idx];
 	// Lazy-resolve parameter delegate
 	EnsureOptionDelegateResolved(option);
@@ -1434,7 +1434,7 @@ void C4PropertyDelegateEnum::SetModelData(QObject *aeditor, const C4PropertyPath
 	QVariant vidx = model->data(selected_model_index, C4DeepQComboBox::OptionIndexRole);
 	if (vidx.typeId() != QMetaType::Int) return;
 	int32_t idx = vidx.toInt();
-	if (idx < 0 || idx >= options.size()) return;*/
+	if (idx < 0 || static_cast<size_t>(idx) >= options.size()) return;*/
 	int32_t idx = editor->last_selection_index;
 	const Option *option;
 	const C4Value *option_value;
@@ -1799,7 +1799,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 		C4RefCntPointer<C4String> nearby_group;
 		// If there are main objects, Create a subgroup. Otherwise, just put all elements into the main group.
 		if (has_all_objects_list) nearby_group = ::Strings.RegString(LoadResStr("IDS_CNS_NEARBYOBJECTS"));
-		for (int32_t i = 0; i < num_nearby; ++i)
+		for (size_t i = 0; i < num_nearby; ++i)
 		{
 			C4Object *obj = objects_by_distance[i];
 			AddConstOption(GetObjectEntryString(obj).Get(), C4VObj(obj), nearby_group.Get());
@@ -2327,7 +2327,7 @@ bool C4PropertyDelegateGraph::IsPasteValid(const C4Value &val) const
 void C4PropertyDelegateGraph::ConnectSignals(C4ConsoleQtShape *shape, const C4PropertyPath &property_path) const
 {
 	C4ConsoleQtGraph *shape_graph = static_cast<C4ConsoleQtGraph *>(shape);
-	connect(shape_graph, &C4ConsoleQtGraph::GraphEdit, this, [this, shape, property_path](C4ControlEditGraph::Action action, int32_t index, int32_t x, int32_t y) {
+	connect(shape_graph, &C4ConsoleQtGraph::GraphEdit, this, [this, property_path](C4ControlEditGraph::Action action, int32_t index, int32_t x, int32_t y) {
 		// Send graph editing via queue
 		::Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
 		// Also send update callback to root object
@@ -2701,7 +2701,7 @@ bool C4ConsoleQtPropListModel::AddPropertyGroup(C4PropList *add_proplist, int32_
 	std::vector<C4String *> property_names = add_proplist->GetUnsortedProperties(nullptr);
 	if (!property_names.size()) return false;
 	// Prepare group array
-	if (property_groups.size() == group_index)
+	if (property_groups.size() == static_cast<size_t>(group_index))
 	{
 		layout_valid = false;
 		property_groups.resize(group_index + 1);
@@ -2745,7 +2745,7 @@ bool C4ConsoleQtPropListModel::AddPropertyGroup(C4PropList *add_proplist, int32_
 		layout_valid = false;
 		properties.props.resize(new_properties_resolved.size());
 	}
-	for (int32_t i = 0; i < new_properties_resolved.size(); ++i)
+	for (size_t i = 0; i < new_properties_resolved.size(); ++i)
 	{
 		Property *prop = &properties.props[i];
 		// Property access path
@@ -2753,7 +2753,7 @@ bool C4ConsoleQtPropListModel::AddPropertyGroup(C4PropList *add_proplist, int32_
 		prop->property_path = group_target_path;
 		// ID for default selection memory
 		const PropAndKey &prop_def = new_properties_resolved[i];
-		if (default_selection == prop_def.key) *default_selection_index = i;
+		if (default_selection == prop_def.key) *default_selection_index = static_cast<int32_t>(i);
 		// Property data
 		prop->help_text = nullptr;
 		prop->delegate_info.Set0(); // default C4Value delegate
@@ -2833,13 +2833,13 @@ bool C4ConsoleQtPropListModel::AddEffectGroup(int32_t group_index, C4Object *bas
 	// Return false to signal that no effect group has been added
 	if (!num_effects) return false;
 	// Prepare group array
-	if (property_groups.size() == group_index)
+	if (property_groups.size() == static_cast<size_t>(group_index))
 	{
 		layout_valid = false;
 		property_groups.resize(group_index + 1);
 	}
 	PropertyGroup &properties = property_groups[group_index];
-	if (properties.props.size() != num_effects)
+	if (properties.props.size() != static_cast<size_t>(num_effects))
 	{
 		layout_valid = false;
 		properties.props.resize(num_effects);
@@ -2959,7 +2959,7 @@ void C4ConsoleQtPropListModel::UpdateValue(bool select_default)
 		}
 	}
 	// Update model range
-	if (num_groups != property_groups.size())
+	if (static_cast<size_t>(num_groups) != property_groups.size())
 	{
 		layout_valid = false;
 		property_groups.resize(num_groups);
@@ -3092,11 +3092,11 @@ int32_t C4ConsoleQtPropListModel::UpdateValuePropList(C4PropList *target_proplis
 	}
 	// Always: Internal properties
 	auto new_properties = target_proplist->GetSortedLocalProperties();
-	if (property_groups.size() == num_groups) property_groups.resize(num_groups + 1);
+	if (property_groups.size() == static_cast<size_t>(num_groups)) property_groups.resize(num_groups + 1);
 	PropertyGroup &internal_properties = property_groups[num_groups];
 	internal_properties.name = LoadResStr("IDS_CNS_INTERNAL");
 	internal_properties.props.resize(new_properties.size());
-	for (int32_t i = 0; i < new_properties.size(); ++i)
+	for (size_t i = 0; i < new_properties.size(); ++i)
 	{
 		internal_properties.props[i].parent_value = this->target_value;
 		internal_properties.props[i].property_path = target_path;
@@ -3146,16 +3146,16 @@ int32_t C4ConsoleQtPropListModel::UpdateValueArray(C4ValueArray *target_array, i
 	if (info_proplist) info_proplist->GetProperty(P_Elements, &elements_delegate_value);
 	property_groups[0].name = (info_proplist ? info_proplist->GetName() : LoadResStr("IDS_CNS_ARRAYEDIT"));
 	PropertyGroup &properties = property_groups[0];
-	if (properties.props.size() != target_array->GetSize())
+	if (properties.props.size() != static_cast<size_t>(target_array->GetSize()))
 	{
 		layout_valid = false;
 		properties.props.resize(target_array->GetSize());
 	}
 	C4PropertyDelegate *item_delegate = delegate_factory->GetDelegateByValue(elements_delegate_value);
-	for (int32_t i = 0; i < properties.props.size(); ++i)
+	for (size_t i = 0; i < properties.props.size(); ++i)
 	{
 		Property &prop = properties.props[i];
-		prop.property_path = C4PropertyPath(target_path, i);
+		prop.property_path = C4PropertyPath(target_path, static_cast<int32_t>(i));
 		prop.parent_value = target_value;
 		prop.display_name = ::Strings.RegString(FormatString("%d", (int)i).c_str());
 		prop.help_text = nullptr;
@@ -3197,8 +3197,8 @@ C4ConsoleQtPropListModel::Property *C4ConsoleQtPropListModel::GetPropByIndex(con
 	// Prop list access: Properties are on 2nd level
 	if (!group_index) return nullptr;
 	--group_index;
-	if (group_index >= property_groups.size()) return nullptr;
-	if (row < 0 || row >= property_groups[group_index].props.size()) return nullptr;
+	if (group_index < 0 || static_cast<size_t>(group_index) >= property_groups.size()) return nullptr;
+	if (row < 0 || static_cast<size_t>(row) >= property_groups[group_index].props.size()) return nullptr;
 	return const_cast<Property *>(&property_groups[group_index].props[row]);
 }
 
@@ -3214,7 +3214,7 @@ int C4ConsoleQtPropListModel::rowCount(const QModelIndex & parent) const
 	grandparent = parent.parent();
 	if (!grandparent.isValid())
 	{
-		if (parent.row() >= 0 && parent.row() < property_groups.size())
+		if (parent.row() >= 0 && static_cast<size_t>(parent.row()) < property_groups.size())
 			return property_groups[parent.row()].props.size();
 	}
 	return 0; // no 3rd level depth
@@ -3231,10 +3231,12 @@ QVariant C4ConsoleQtPropListModel::headerData(int section, Qt::Orientation orien
 	if (role == Qt::DisplayRole && orientation == Qt::Orientation::Horizontal)
 	{
 		if (section == 0)
+		{
 			if (target_value.GetType() == C4V_Array)
 				return QVariant(LoadResStr("IDS_CNS_INDEXSHORT"));
 			else
 				return QVariant(LoadResStr("IDS_CTL_NAME"));
+		}
 		if (section == 1) return QVariant(LoadResStr("IDS_CNS_VALUE"));
 	}
 	return QVariant();
@@ -3250,7 +3252,7 @@ QVariant C4ConsoleQtPropListModel::data(const QModelIndex & index, int role) con
 		{
 			if (role == Qt::DisplayRole)
 			{
-				if (index.row() >= 0 && index.row() < property_groups.size())
+				if (index.row() >= 0 && static_cast<size_t>(index.row()) < property_groups.size())
 					return property_groups[index.row()].name;
 			}
 			else if (role == Qt::FontRole)
@@ -3320,16 +3322,16 @@ QModelIndex C4ConsoleQtPropListModel::index(int row, int column, const QModelInd
 	if (!parent.isValid())
 	{
 		// Top level has headers only
-		if (row < 0 || row >= property_groups.size()) return QModelIndex();
+		if (row < 0 || static_cast<size_t>(row) >= property_groups.size()) return QModelIndex();
 		return createIndex(row, column, (quintptr)0u);
 	}
 	if (parent.internalId()) return QModelIndex(); // No 3rd level depth
 	// Validate range of property
 	const PropertyGroup *property_group = nullptr;
-	if (parent.row() >= 0 && parent.row() < property_groups.size())
+	if (parent.row() >= 0 && static_cast<size_t>(parent.row()) < property_groups.size())
 	{
 		property_group = &property_groups[parent.row()];
-		if (row < 0 || row >= property_group->props.size()) return QModelIndex();
+		if (row < 0 || static_cast<size_t>(row) >= property_group->props.size()) return QModelIndex();
 		return createIndex(row, column, (quintptr)parent.row()+1);
 	}
 	return QModelIndex();
@@ -3457,10 +3459,12 @@ void C4ConsoleQtPropListModel::RemoveArrayElement()
 	std::string script;
 	for (QModelIndex idx : selection_model->selectedIndexes())
 		if (idx.isValid() && idx.column() == 0)
+		{
 			if (!script.empty())
 				script += FormatString(",%d", idx.row());
 			else
 				script += FormatString("%d", idx.row());
+		}
 	if (!script.empty()) target_path.DoCall(FormatString("RemoveArrayIndices(%%s, [%s])", script.c_str()).c_str());
 }
 

@@ -90,7 +90,7 @@ public:
 	bool IsDiscoveryFinished() const { return discoveryFinished; }
 	void WaitForDiscoveryFinished() { discoveryFinishedEvent.WaitFor(-1); }
 
-	const bool IsModInstalled(const std::string &id)
+	bool IsModInstalled(const std::string &id)
 	{
 		CStdLock lock(&modInformationModification);
 		assert(IsDiscoveryFinished());
@@ -241,7 +241,7 @@ public:
 	void RequestConfirmation();
 	void OnConfirmInstallation(C4GUI::Element *element);
 	// callback from C4Network2ReferenceClient
-	virtual void OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData) {}
+	void OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData) override {}
 };
 
 class C4StartupModsListEntry : public C4GUI::Window
@@ -254,9 +254,6 @@ public:
 	enum { InfoLabelCount = 2, MaxInfoIconCount = 10 };
 
 private:
-	C4StartupModsDlg *pModsDlg;
-	C4GUI::ListBox *pList;
-
 	C4GUI::Icon *pIcon;       // scenario icon
 	C4GUI::Label *pInfoLbl[InfoLabelCount]; // info labels for reference or query; left side
 	C4GUI::Label *pInfoLabelsRight[InfoLabelCount]; // info labels on the right side
@@ -336,20 +333,20 @@ private:
 	bool requiredSyncWithDiscovery{ false };
 
 protected:
-	virtual bool HasBackground() { return false; }
-	virtual void DrawElement(C4TargetFacet &cgo);
+	bool HasBackground() override { return false; }
+	void DrawElement(C4TargetFacet &cgo) override;
 
-	virtual C4GUI::Control *GetDefaultControl(); // get Auto-Focus control
+	C4GUI::Control *GetDefaultControl() override; // get Auto-Focus control
 	C4GUI::Control *GetDlgModeFocusControl(); // get control to be focused when main tabular sheet changes
 
-	virtual bool OnEnter() { DoOK(); return true; }
-	virtual bool OnEscape() { DoBack(); return true; }
+	bool OnEnter() override { DoOK(); return true; }
+	bool OnEscape() override { DoBack(); return true; }
 	bool KeyBack() { return DoBack(); }
 	bool KeyRefresh();
 	bool KeyForward() { DoOK(); return true; }
 
-	virtual void OnShown();             // callback when shown: Start searching for games
-	virtual void OnClosed(bool fOK);    // callback when dlg got closed: Return to main screen
+	void OnShown() override;             // callback when shown: Start searching for games
+	void OnClosed(bool fOK) override;    // callback when dlg got closed: Return to main screen
 	void OnBackBtn(C4GUI::Control *btn) { DoBack(); }
 	void OnSearchOnlineBtn(C4GUI::Control *btn) { KeyRefresh(); }
 	void OnInstallModBtn(C4GUI::Control *btn) { DoOK(); }
@@ -396,7 +393,7 @@ private:
 	std::unique_ptr<C4StartupModsDownloader> downloader;
 
 	// callback from C4Network2ReferenceClient
-	virtual void OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData);
+	void OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData) override;
 
 	struct SortingOption
 	{
@@ -436,7 +433,7 @@ public:
 	void QueueSyncWithDiscovery() { requiredSyncWithDiscovery = true; }
 	//void OnReferenceEntryAdd(C4StartupNetListEntry *pEntry);
 
-	void OnSec1Timer(); // idle proc: update list
+	void OnSec1Timer() override; // idle proc: update list
 
 	friend class C4StartupModsListEntry;
 	friend class C4StartupModsDownloader;

@@ -633,6 +633,8 @@ void C4AulScriptFunc::DumpByteCode()
 				fprintf(stderr, "\t%s\n", bcc.Par.f->GetFullName().c_str()); break;
 			case AB_ERR:
 				if (bcc.Par.s)
+					fprintf(stderr, "\t%s\n", bcc.Par.s->GetCStr());
+				break;
 			case AB_CALL: case AB_CALLFS: case AB_LOCALN: case AB_LOCALN_SET: case AB_PROP: case AB_PROP_SET:
 				fprintf(stderr, "\t%s\n", bcc.Par.s->GetCStr()); break;
 			case AB_STRING:

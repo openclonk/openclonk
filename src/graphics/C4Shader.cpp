@@ -613,8 +613,8 @@ std::string C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 	Buf += "}\n";
 
 	Buf += "// File number to name mapping:\n//\t  0: <built-in shader code>\n";
-	for (int i = 0; i < SourceFiles.size(); ++i)
-		Buf += FormatString("//\t%3d: %s\n", i + 1, SourceFiles[i].c_str());
+	for (size_t i = 0; i < SourceFiles.size(); ++i)
+		Buf += FormatString("//\t%3d: %s\n", static_cast<int>(i) + 1, SourceFiles[i].c_str());
 	return Buf;
 }
 

@@ -309,7 +309,7 @@ class C4AulCompiler::CodegenAstVisitor : public ::aul::DefaultRecursiveVisitor
 
 		// moveable, not copyable
 		ScopeGuard(ScopeGuard &&rhs) = default;
-		ScopeGuard &operator=(ScopeGuard &&) = default;
+		ScopeGuard &operator=(ScopeGuard &&) = delete;
 
 		ScopeGuard(const ScopeGuard &) = delete;
 		ScopeGuard &operator=(const ScopeGuard &) = delete;
@@ -400,7 +400,6 @@ private:
 	C4ScriptHost *host = nullptr;
 	C4Value v;
 	bool ignore_unset_values = false;
-	bool quiet = false;
 
 	struct ProplistMagic
 	{
@@ -1323,7 +1322,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::CallExpr *n)
 		throw Error(target_host, host, n, Fn, "inherited function not found (use " C4AUL_SafeInherited " to disable this message)");
 	}
 
-	const auto pre_call_stack = stack_height;
+	[[maybe_unused]] const auto pre_call_stack = stack_height;
 
 	if (n->context)
 		SafeVisit(n->context);
@@ -1418,7 +1417,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::CallExpr *n)
 			expected_par_types.assign(candidate->GetParType(), candidate->GetParType() + candidate->GetParCount());
 			while ((candidate = target_host->Engine->GetNextSNFunc(candidate)) != nullptr)
 			{
-				if (candidate->GetParCount() > expected_par_types.size())
+				if (static_cast<size_t>(candidate->GetParCount()) > expected_par_types.size())
 				{
 					expected_par_types.resize(candidate->GetParCount(), C4V_Any);
 				}

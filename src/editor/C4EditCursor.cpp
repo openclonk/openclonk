@@ -1270,6 +1270,9 @@ void C4EditCursor::ApplyToolPicker()
 		else
 			Console.ToolsDlg.SelectMaterial(C4TLS_MatSky);
 		break;
+	case LandscapeMode::Undefined:
+	case LandscapeMode::Dynamic:
+		break;
 	}
 	Hold=false;
 }
