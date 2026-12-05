@@ -256,6 +256,7 @@ public:
 		int32_t lastCx{0};
 		int32_t lastCy{0};
 		bool hasLastPos{false};
+		bool mouseClearedFocus{false};
 	};
 	std::map<int32_t, PlayerFocusState> focusedSubwindows;
 	struct FocusableCandidate
@@ -263,8 +264,10 @@ public:
 		C4ScriptGuiWindow *window;
 		int32_t x, y, w, h;
 		int32_t parentOffsetX, parentOffsetY;
+		bool inGrid;
 	};
-	void CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, std::vector<FocusableCandidate> &out);
+	void CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, bool inGrid, std::vector<FocusableCandidate> &out);
+	static const FocusableCandidate *PickInitialCandidate(const std::vector<FocusableCandidate> &candidates);
 	void SetFocusedSubwindow(int32_t player, int32_t mainWindowID, C4ScriptGuiWindow *targetWin, int32_t cx = 0, int32_t cy = 0, int32_t parentOffsetX = 0, int32_t parentOffsetY = 0);
 	void RestoreFocusIfNeeded(int32_t player);
 	void ScrollSubwindowIntoView(C4ScriptGuiWindow *targetWin);

@@ -822,7 +822,7 @@
 		# Menu
 
 		[Assignment]
-		Key=ControllerButtonY
+		Key=ControllerButtonStart
 		GUIGroup=50
 		Control=PlayerMenu
 
@@ -873,7 +873,7 @@
 		Control=Up
 
 		[Assignment]
-		Key=ControllerButtonRightStick
+		Key=ControllerButtonA
 		Priority=10
 		GUIGroup=10
 		Control=Jump
@@ -915,7 +915,7 @@
 		# Object interaction
 
 		[Assignment]
-		Key=ControllerButtonA
+		Key=ControllerButtonY
 		Priority=35
 		GUIGroup=40
 		Control=Interact
