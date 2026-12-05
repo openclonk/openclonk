@@ -40,8 +40,8 @@ public:
 	void FeedEvent(const SDL_Event& e, int feed);
 	void CheckGamePad(const SDL_Event& e);
 private:
-	std::set<C4KeyCode> PressedAxis; // for button emulation
-	std::map<C4KeyCode, SDL_Event> AxisEvents; // for analog movement events
+	std::set<std::pair<SDL_JoystickID, C4KeyCode>> PressedAxis; // for button emulation, per gamepad
+	std::map<std::pair<SDL_JoystickID, uint8_t>, SDL_Event> AxisEvents; // latest analog movement event per (gamepad, axis)
 	std::map<int32_t, std::shared_ptr<C4GamePadOpener> > Gamepads; // gamepad instance id -> gamepad
 #endif
 public:

@@ -386,6 +386,7 @@ private:
 	CSync Sync;
 
 	// callbacks from Game.KeyboardInput
+	bool MatchesGamepadDevice(const C4KeyCodeEx &pressed_key) const;
 	bool ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key, ControlState state, const C4KeyEventData &rKeyExtraData, bool reset_down_states_only=false, bool *clear_recent_keys=nullptr);
 	bool ProcessKeyDown(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key);
 	bool ProcessKeyUp(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key);

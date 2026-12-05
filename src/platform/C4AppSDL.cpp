@@ -440,12 +440,14 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 	case SDL_EVENT_GAMEPAD_BUTTON_UP:
-		Application.pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
+		if (Application.pGamePadControl)
+			Application.pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
 		break;
 	case SDL_EVENT_JOYSTICK_ADDED:
 	case SDL_EVENT_GAMEPAD_ADDED:
 	case SDL_EVENT_GAMEPAD_REMOVED:
-		Application.pGamePadControl->CheckGamePad(e);
+		if (Application.pGamePadControl)
+			Application.pGamePadControl->CheckGamePad(e);
 		break;
 	}
 }

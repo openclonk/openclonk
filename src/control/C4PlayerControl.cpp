@@ -26,6 +26,7 @@
 #include "game/C4Viewport.h"
 #include "graphics/C4GraphicsResource.h"
 #include "gui/C4MouseControl.h"
+#include "gui/C4ScriptGuiWindow.h"
 #include "object/C4DefList.h"
 #include "object/C4Object.h"
 #include "object/C4ObjectMenu.h"
@@ -995,15 +996,18 @@ void C4PlayerControl::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(Sync, "PlayerControl", DefaultSync));
 }
 
+bool C4PlayerControl::MatchesGamepadDevice(const C4KeyCodeEx &pressed_key) const
+{
+	if (!Key_IsGamepad(pressed_key.Key))
+		return true;
+	C4Player *plr = ::Players.Get(iPlr);
+	return plr && plr->pGamepad && plr->pGamepad->GetID() == pressed_key.deviceId;
+}
+
 bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key, ControlState state, const C4KeyEventData &rKeyExtraData, bool reset_down_states_only, bool *clear_recent_keys)
 {
-	if (Key_IsGamepad(pressed_key.Key))
-	{
-		// We have to filter gamepad events here.
-		C4Player *plr = ::Players.Get(iPlr);
-		if (!plr || !plr->pGamepad || plr->pGamepad->GetID() != pressed_key.deviceId)
-			return false;
-	}
+	if (!MatchesGamepadDevice(pressed_key))
+		return false;
 	// collect all matching keys
 	C4PlayerControlAssignmentPVec Matches;
 	assert(pControlSet); // shouldn't get this callback for players without control set
@@ -1070,6 +1074,8 @@ bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4Ke
 
 bool C4PlayerControl::ProcessKeyDown(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key)
 {
+	if (!MatchesGamepadDevice(pressed_key))
+		return false;
 	// add key to local "down" list if it's not already in there
 	// except for some mouse events for which a down state does not make sense
 	C4PlayerControlRecentKey RKey(pressed_key,matched_key,C4TimeMilliseconds::Now());
@@ -1090,6 +1096,8 @@ bool C4PlayerControl::ProcessKeyDown(const C4KeyCodeEx &pressed_key, const C4Key
 
 bool C4PlayerControl::ProcessKeyUp(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key)
 {
+	if (!MatchesGamepadDevice(pressed_key))
+		return false;
 	// remove key from "down" list
 	// except for some mouse events for which a down state does not make sense
 	if (!Key_IsMouse(pressed_key.Key) || Inside<uint8_t>(Key_GetMouseEvent(pressed_key.Key), KEY_MOUSE_Button1, KEY_MOUSE_ButtonMax))
@@ -1257,12 +1265,27 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 
 		// menu controls
 	case C4PlayerControlDef::CDA_Menu: if (!pPlr || fUp) return false; if (pPlr->Menu.IsActive()) pPlr->Menu.TryClose(false, true); else pPlr->ActivateMenuMain(); return true; // toggle
-	case C4PlayerControlDef::CDA_MenuOK:     if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuEnter,0); return true; // ok on item
+	case C4PlayerControlDef::CDA_MenuOK:
+		if (!pPlr || fUp) return false;
+		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuEnter, 0); return true; }
+		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::OK);
 	case C4PlayerControlDef::CDA_MenuCancel: if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuClose,0); return true; // close menu
-	case C4PlayerControlDef::CDA_MenuLeft:   if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuLeft ,0); return true; // navigate
-	case C4PlayerControlDef::CDA_MenuUp:     if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuUp   ,0); return true; // navigate
-	case C4PlayerControlDef::CDA_MenuRight:  if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuRight,0); return true; // navigate
-	case C4PlayerControlDef::CDA_MenuDown:  if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuDown,0); return true; // navigate
+	case C4PlayerControlDef::CDA_MenuLeft:
+		if (!pPlr || fUp) return false;
+		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuLeft, 0); return true; }
+		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Left);
+	case C4PlayerControlDef::CDA_MenuUp:
+		if (!pPlr || fUp) return false;
+		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuUp, 0); return true; }
+		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Up);
+	case C4PlayerControlDef::CDA_MenuRight:
+		if (!pPlr || fUp) return false;
+		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuRight, 0); return true; }
+		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Right);
+	case C4PlayerControlDef::CDA_MenuDown:
+		if (!pPlr || fUp) return false;
+		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuDown, 0); return true; }
+		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Down);
 	case C4PlayerControlDef::CDA_ObjectMenuTextComplete:   if (!pCursorMenu || fUp || !pCursorMenu->IsTextProgressing()) return false; pCursorMenu->Control(COM_MenuShowText,0); return true; // fast-foward text display
 	case C4PlayerControlDef::CDA_ObjectMenuOK:     if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuEnter,0); return true; // ok on item
 	case C4PlayerControlDef::CDA_ObjectMenuOKAll:  if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuEnterAll,0); return true; // alt ok on item

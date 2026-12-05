@@ -1511,6 +1511,7 @@ void C4Player::InitControl()
 
 bool C4Player::FindGamepad()
 {
+	if (!Application.pGamePadControl) return false;
 	auto newPad = Application.pGamePadControl->GetAvailableGamePad();
 	if (!newPad) return false;
 	newPad->SetPlayer(ID);

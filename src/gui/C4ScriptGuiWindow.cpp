@@ -705,6 +705,13 @@ void C4ScriptGuiWindow::Init()
 
 C4ScriptGuiWindow::~C4ScriptGuiWindow()
 {
+	if (::Game.ScriptGuiRoot)
+	{
+		if (::Game.ScriptGuiRoot.get() == this)
+			focusedSubwindows.clear();
+		else
+			::Game.ScriptGuiRoot->OnWindowRemoved(this);
+	}
 	ClearChildren(false);
 
 	// delete certain properties that contain allocated elements or referenced strings
@@ -1368,6 +1375,8 @@ void C4ScriptGuiWindow::Close()
 	if (wasClosed)
 		return;
 	wasClosed = true;
+	if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot.get() != this)
+		::Game.ScriptGuiRoot->OnWindowRemoved(this);
 	// first, close all children and dispose of them properly
 	ClearChildren(true);
 
@@ -2059,6 +2068,14 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		//pDraw->TextOut(buf2.getData(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
 	}
 
+	if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->GetFocusedSubwindow(player) == this)
+	{
+		const DWORD focusColor = C4RGB(255, 220, 80);
+		pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1, outDrawBottom - 1, focusColor);
+		if (outDrawWdt > 4 && outDrawHgt > 4)
+			pDraw->DrawFrameDw(cgo.Surface, outDrawX + 1, outDrawY + 1, outDrawRight - 2, outDrawBottom - 2, focusColor);
+	}
+
 	DrawChildren(cgo, player, -1, currentClippingRect);
 	return true;
 }
@@ -2218,6 +2235,9 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 			}
 		}
 	}
+
+	if (oneActionAlreadyExecuted && player != NO_OWNER)
+		focusedSubwindows.erase(player);
 
 	return oneActionAlreadyExecuted;
 }
@@ -2435,4 +2455,206 @@ void C4ScriptGuiWindow::unlockRemovalForClosingCallback()
 	lockRemovalForClosingCallbackCounter -= 1;
 	if (!isMainWindow)
 		static_cast<C4ScriptGuiWindow*>(GetParent())->unlockRemovalForClosingCallback();
+}
+
+void C4ScriptGuiWindow::OnWindowRemoved(C4ScriptGuiWindow *removed)
+{
+	for (auto it = focusedSubwindows.begin(); it != focusedSubwindows.end(); )
+	{
+		if (it->second == removed)
+			it = focusedSubwindows.erase(it);
+		else
+			++it;
+	}
+}
+
+C4ScriptGuiWindow *C4ScriptGuiWindow::GetActiveMainWindow(int32_t player)
+{
+	assert(IsRoot());
+	for (C4GUI::Element *element : *this)
+	{
+		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow*>(element);
+		const int32_t style = child->props[C4ScriptGuiWindowPropertyName::style].GetInt();
+		if (style & C4ScriptGuiWindowStyleFlag::Multiple) continue;
+		if (!child->IsVisibleTo(player)) continue;
+		return child;
+	}
+	return nullptr;
+}
+
+C4ScriptGuiWindow *C4ScriptGuiWindow::GetFocusedSubwindow(int32_t player) const
+{
+	auto it = focusedSubwindows.find(player);
+	return it != focusedSubwindows.end() ? it->second : nullptr;
+}
+
+void C4ScriptGuiWindow::CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, std::vector<FocusableCandidate> &out)
+{
+	const int32_t scrollY = GetScrollY();
+	for (C4GUI::Element *element : *this)
+	{
+		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow*>(element);
+		if (!child->IsVisibleTo(player)) continue;
+		const int32_t style = child->props[C4ScriptGuiWindowPropertyName::style].GetInt();
+		if (style & C4ScriptGuiWindowStyleFlag::IgnoreMouse) continue;
+
+		const int32_t childX = offsetX + child->rcBounds.x;
+		const int32_t childY = offsetY + child->rcBounds.y - scrollY;
+
+		if (child->props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction() != nullptr
+			&& child->rcBounds.Wdt > 0 && child->rcBounds.Hgt > 0)
+		{
+			out.push_back({child, childX, childY, child->rcBounds.Wdt, child->rcBounds.Hgt, offsetX, offsetY - scrollY});
+		}
+
+		child->CollectFocusableSubwindows(player, childX, childY, out);
+	}
+}
+
+void C4ScriptGuiWindow::ScrollSubwindowIntoView(C4ScriptGuiWindow *targetWin)
+{
+	C4ScriptGuiWindow *child = targetWin;
+	while (child && child->GetParent())
+	{
+		C4ScriptGuiWindow *parent = static_cast<C4ScriptGuiWindow*>(child->GetParent());
+		if (parent->IsRoot()) break;
+		if (parent->pScrollBar && parent->pScrollBar->IsVisible())
+			parent->ScrollRangeInView(child->rcBounds.y, child->rcBounds.Hgt);
+		child = parent;
+	}
+}
+
+void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, C4ScriptGuiWindow *targetWin, int32_t parentOffsetX, int32_t parentOffsetY)
+{
+	C4ScriptGuiWindow *oldFocus = GetFocusedSubwindow(player);
+	if (oldFocus == targetWin)
+	{
+		if (targetWin) ScrollSubwindowIntoView(targetWin);
+		return;
+	}
+
+	if (targetWin)
+		focusedSubwindows[player] = targetWin;
+	else
+		focusedSubwindows.erase(player);
+
+	if (oldFocus && oldFocus->HasMouseFocus())
+		oldFocus->OnMouseOut(player);
+
+	if (targetWin)
+	{
+		ScrollSubwindowIntoView(targetWin);
+		if (!targetWin->HasMouseFocus())
+			targetWin->OnMouseIn(player, parentOffsetX, parentOffsetY);
+	}
+}
+
+bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
+{
+	assert(IsRoot());
+	C4ScriptGuiWindow *mainWin = GetActiveMainWindow(player);
+	if (!mainWin)
+	{
+		SetFocusedSubwindow(player, nullptr);
+		return false;
+	}
+
+	std::vector<FocusableCandidate> candidates;
+	mainWin->CollectFocusableSubwindows(player, mainWin->rcBounds.x, mainWin->rcBounds.y, candidates);
+	if (candidates.empty())
+		return false;
+
+	C4ScriptGuiWindow *currentWin = GetFocusedSubwindow(player);
+	const FocusableCandidate *current = nullptr;
+	for (const auto &cand : candidates)
+	{
+		if (cand.window == currentWin)
+		{
+			current = &cand;
+			break;
+		}
+	}
+
+	// If nothing in this menu is focused yet, focus the top-leftmost clickable element first.
+	if (!current)
+	{
+		const FocusableCandidate *initial = &candidates[0];
+		for (const auto &cand : candidates)
+		{
+			if (cand.y < initial->y || (cand.y == initial->y && cand.x < initial->x))
+				initial = &cand;
+		}
+		SetFocusedSubwindow(player, initial->window, initial->parentOffsetX, initial->parentOffsetY);
+		return true;
+	}
+
+	if (control == MenuControl::OK)
+	{
+		C4ScriptGuiWindowAction *action = current->window->props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction();
+		if (action)
+			action->Execute(current->window, player, C4ScriptGuiWindowPropertyName::onClickAction);
+		return true;
+	}
+
+	int32_t dx = 0, dy = 0;
+	switch (control)
+	{
+	case MenuControl::Left:  dx = -1; break;
+	case MenuControl::Right: dx = +1; break;
+	case MenuControl::Up:    dy = -1; break;
+	case MenuControl::Down:  dy = +1; break;
+	default: return false;
+	}
+
+	const int32_t curCx = current->x + current->w / 2;
+	const int32_t curCy = current->y + current->h / 2;
+	const FocusableCandidate *best = nullptr;
+	int64_t bestScore = std::numeric_limits<int64_t>::max();
+	int32_t bestPerpCenter = std::numeric_limits<int32_t>::max();
+
+	for (const auto &cand : candidates)
+	{
+		if (cand.window == current->window) continue;
+		const int32_t candCx = cand.x + cand.w / 2;
+		const int32_t candCy = cand.y + cand.h / 2;
+
+		int32_t primary = 0;
+		int32_t perpGap = 0;
+		int32_t perpCenter = 0;
+		if (dx != 0)
+		{
+			const int32_t delta = (candCx - curCx) * dx;
+			if (delta <= 0) continue;
+			primary = delta;
+			if (cand.y + cand.h < current->y)
+				perpGap = current->y - (cand.y + cand.h);
+			else if (cand.y > current->y + current->h)
+				perpGap = cand.y - (current->y + current->h);
+			perpCenter = Abs(candCy - curCy);
+		}
+		else
+		{
+			const int32_t delta = (candCy - curCy) * dy;
+			if (delta <= 0) continue;
+			primary = delta;
+			if (cand.x + cand.w < current->x)
+				perpGap = current->x - (cand.x + cand.w);
+			else if (cand.x > current->x + current->w)
+				perpGap = cand.x - (current->x + current->w);
+			perpCenter = Abs(candCx - curCx);
+		}
+
+		const int64_t score = static_cast<int64_t>(primary) + static_cast<int64_t>(perpGap) * 3;
+		if (score < bestScore || (score == bestScore && perpCenter < bestPerpCenter))
+		{
+			bestScore = score;
+			bestPerpCenter = perpCenter;
+			best = &cand;
+		}
+	}
+
+	if (best)
+		SetFocusedSubwindow(player, best->window, best->parentOffsetX, best->parentOffsetY);
+
+	return true;
 }

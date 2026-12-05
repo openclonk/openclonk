@@ -248,7 +248,34 @@ public:
 	// children height should be set when enabling a scroll bar so that, with style FitChildren, the size can simply be changed
 	void EnableScrollBar(bool enable = true, float childrenHeight = 0.0f);
 
+	// per-player focus tracking for keyboard/gamepad navigation (only used on root)
+	std::map<int32_t, C4ScriptGuiWindow *> focusedSubwindows;
+	struct FocusableCandidate
+	{
+		C4ScriptGuiWindow *window;
+		int32_t x, y, w, h;
+		int32_t parentOffsetX, parentOffsetY;
+	};
+	void CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, std::vector<FocusableCandidate> &out);
+	void SetFocusedSubwindow(int32_t player, C4ScriptGuiWindow *targetWin, int32_t parentOffsetX = 0, int32_t parentOffsetY = 0);
+	void ScrollSubwindowIntoView(C4ScriptGuiWindow *targetWin);
+	void OnWindowRemoved(C4ScriptGuiWindow *removed);
+
 	public:
+	enum class MenuControl
+	{
+		Left,
+		Right,
+		Up,
+		Down,
+		OK,
+	};
+	// Returns the first visible non-Multiple top-level menu for the given player (only called on root).
+	C4ScriptGuiWindow *GetActiveMainWindow(int32_t player);
+	// Returns the currently focused subwindow for the given player (only called on root).
+	C4ScriptGuiWindow *GetFocusedSubwindow(int32_t player) const;
+	// Handles keyboard/gamepad menu navigation and confirmation for a player (only called on root).
+	bool ProcessControl(int32_t player, MenuControl control);
 	// used by mouse input, this is in screen coordinates
 	/*struct _lastDrawPosition
 	{
