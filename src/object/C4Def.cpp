@@ -43,6 +43,24 @@ class C4DefAdditionalResourcesLoader: public StdMeshMaterialLoader
 public:
 	C4DefAdditionalResourcesLoader(C4Group& hGroup): Group(hGroup) {}
 
+	bool LoadTextureLazy(const char* filename, std::string &out_file_path, StdBuf &out_raw_bytes, std::string &out_ext) override
+	{
+		if (!filename || !*filename) return false;
+		const char *ext = GetExtension(filename);
+		if (!SEqualNoCase(ext, "png") && !SEqualNoCase(ext, "jpg") && !SEqualNoCase(ext, "jpeg"))
+			return false;
+		if (!Group.FindEntry(filename)) return false;
+		out_ext = ext;
+		if (!Group.IsPacked())
+		{
+			out_file_path = Group.GetFullName();
+			AppendBackslash(out_file_path);
+			out_file_path += filename;
+			return true;
+		}
+		return Group.LoadEntry(filename, &out_raw_bytes);
+	}
+
 	std::unique_ptr<C4Surface> LoadTexture(const char* filename) override
 	{
 		auto surface = std::make_unique<C4Surface>();
@@ -97,6 +115,34 @@ public:
 
 		// Categories for script shaders.
 		shader.SetScriptCategories({"Common", "Object"});
+#endif
+	}
+
+	bool CaptureBaseShaderSlices(std::vector<StdMeshBaseShaderSlice>& out_slices) override
+	{
+#ifndef USE_CONSOLE
+		auto load_slice = [&](const char *filename) -> bool
+		{
+			C4Group *pGroup = ::GraphicsResource.Files.FindEntry(filename);
+			if (!pGroup) return false;
+			std::optional<std::string> text = pGroup->LoadEntryString(filename);
+			if (!text) return false;
+			StdMeshBaseShaderSlice slice;
+			slice.Source = FormatString("%s" DirSep "%s", pGroup->GetFullName().c_str(), filename);
+			if (FileExists(slice.Source.c_str()))
+				slice.SourceTime = FileTime(slice.Source.c_str());
+			slice.What = FormatString("file %s", Config.AtRelativePath(slice.Source.c_str()));
+			slice.Text = std::move(*text);
+			out_slices.push_back(std::move(slice));
+			return true;
+		};
+		out_slices.clear();
+		load_slice("CommonShader.glsl");
+		load_slice("ObjectShader.glsl");
+		return !out_slices.empty();
+#else
+		(void)out_slices;
+		return false;
 #endif
 	}
 
@@ -384,8 +430,6 @@ bool C4Def::Load(C4Group &hGroup,
 	// Pre-read all images and shader stuff because they ar eaccessed in unpredictable order during loading
 	hGroup.PreCacheEntries(C4CFN_ShaderFiles);
 	hGroup.PreCacheEntries(C4CFN_ImageFiles);
-	if (auto *preloader = C4ImagePreloader::GetActive(); preloader && hGroup.IsPacked())
-		preloader->EnqueueGroupImages(hGroup);
 
 	LoadMeshMaterials(hGroup, gfx_backup);
 	bool fSuccess = LoadParticleDef(hGroup);
@@ -513,8 +557,8 @@ bool C4Def::LoadGraphics(C4Group &hGroup, StdMeshSkeletonLoader &loader)
 
 	if (Graphics.Type == C4DefGraphics::TYPE_Bitmap)
 	{
-		// Bitmap post-load settings
-		if (Graphics.GetBitmap())
+		// Bitmap post-load settings (defer pixel decode/GL upload until first draw unless TopFace bounds need validation)
+		if (Graphics.HasBitmap())
 		{
 			// Set MainFace (unassigned bitmap: will be set by GetMainFace())
 			MainFace.Set(nullptr, 0, 0, Shape.Wdt, Shape.Hgt);
@@ -522,14 +566,23 @@ bool C4Def::LoadGraphics(C4Group &hGroup, StdMeshSkeletonLoader &loader)
 
 		// Adjust picture rect
 		if ((PictureRect.Wdt == 0) || (PictureRect.Hgt == 0))
-			PictureRect.Set(0, 0, Shape.Wdt*Graphics.Bmp.Bitmap->Scale, Shape.Hgt*Graphics.Bmp.Bitmap->Scale);
+			PictureRect.Set(0, 0, Shape.Wdt * Graphics.GetBitmapScale(), Shape.Hgt * Graphics.GetBitmapScale());
 
-		// validate TopFace
-		if (TopFace.x<0 || TopFace.y<0 || TopFace.x + TopFace.Wdt>Graphics.Bmp.Bitmap->Wdt || TopFace.y + TopFace.Hgt>Graphics.Bmp.Bitmap->Hgt)
+		// validate TopFace (only decode eagerly if TopFace actually specifies a rect)
+		if (TopFace.x < 0 || TopFace.y < 0)
 		{
 			TopFace.Default();
-			// warn in debug mode
 			DebugLogF("invalid TopFace in %s (%s)", GetName(), id.ToString());
+		}
+		else if (TopFace.Wdt > 0 || TopFace.Hgt > 0)
+		{
+			Graphics.EnsureBitmapLoaded();
+			if (!Graphics.Bmp.Bitmap || TopFace.x + TopFace.Wdt > Graphics.Bmp.Bitmap->Wdt || TopFace.y + TopFace.Hgt > Graphics.Bmp.Bitmap->Hgt)
+			{
+				TopFace.Default();
+				// warn in debug mode
+				DebugLogF("invalid TopFace in %s (%s)", GetName(), id.ToString());
+			}
 		}
 	}
 	else

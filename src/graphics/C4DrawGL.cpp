@@ -22,6 +22,8 @@
 
 #include "game/C4Application.h"
 #include "graphics/C4Surface.h"
+#include "landscape/C4LandscapeRender.h"
+#include "lib/StdMeshMaterial.h"
 #include "landscape/fow/C4FoWRegion.h"
 #include "lib/C4Rect.h"
 #include "lib/StdColors.h"
@@ -839,6 +841,11 @@ bool CStdGL::InvalidateDeviceObjects()
 		for (unsigned int GenericVAO : GenericVAOs)
 			FreeVAOID(GenericVAO);
 	}
+
+	// invalidate cross-round GL caches before context destruction / MSAA recreation
+	::MeshMaterialManager.ClearShaderCache();
+	C4LandscapeRenderGL::ClearMaterialTextureCache();
+	C4MaterialTextureCache::ClearSurfaces();
 
 	// invalidate shaders
 

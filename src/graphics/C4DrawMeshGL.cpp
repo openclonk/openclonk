@@ -271,6 +271,62 @@ namespace
 	}
 } // anonymous namespace
 
+namespace
+{
+	void ApplyMeshTextureGLParams(const StdMeshMaterialTextureUnit &texunit, const C4TexRef &texture)
+	{
+		glBindTexture(GL_TEXTURE_2D, texture.texName);
+		switch (texunit.TexAddressMode)
+		{
+		case StdMeshMaterialTextureUnit::AM_Wrap:
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+			break;
+		case StdMeshMaterialTextureUnit::AM_Border:
+			glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, texunit.TexBorderColor);
+			// fallthrough
+		case StdMeshMaterialTextureUnit::AM_Clamp:
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+			break;
+		case StdMeshMaterialTextureUnit::AM_Mirror:
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_MIRRORED_REPEAT);
+			break;
+		}
+
+		switch (texunit.Filtering[0]) // min
+		{
+		case StdMeshMaterialTextureUnit::F_Point:
+			switch (texunit.Filtering[2]) // mip
+			{
+			case StdMeshMaterialTextureUnit::F_None:   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); break;
+			case StdMeshMaterialTextureUnit::F_Point:  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST); break;
+			case StdMeshMaterialTextureUnit::F_Linear: glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR); break;
+			default: break;
+			}
+			break;
+		case StdMeshMaterialTextureUnit::F_Linear:
+			switch (texunit.Filtering[2]) // mip
+			{
+			case StdMeshMaterialTextureUnit::F_None:   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); break;
+			case StdMeshMaterialTextureUnit::F_Point:  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST); break;
+			case StdMeshMaterialTextureUnit::F_Linear: glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); break;
+			default: break;
+			}
+			break;
+		default: break;
+		}
+
+		switch (texunit.Filtering[1]) // max
+		{
+		case StdMeshMaterialTextureUnit::F_Point:  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); break;
+		case StdMeshMaterialTextureUnit::F_Linear: glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); break;
+		default: break;
+		}
+	}
+}
+
 bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoader& loader, StdMeshMaterial& mat)
 {
 	// TODO: If a technique is not available, show an error message what the problem is
@@ -304,91 +360,26 @@ bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoad
 
 			for (auto & texunit : pass.TextureUnits)
 			{
-				for (unsigned int l = 0; l < texunit.GetNumTextures(); ++l)
+				// Validate filtering parameters upfront without forcing lazy textures to decode/upload yet
+				if (texunit.HasTexture())
 				{
-					const C4TexRef& texture = texunit.GetTexture(l);
-					glBindTexture(GL_TEXTURE_2D, texture.texName);
-					switch (texunit.TexAddressMode)
+					if (texunit.Filtering[0] == StdMeshMaterialTextureUnit::F_None ||
+					    texunit.Filtering[0] == StdMeshMaterialTextureUnit::F_Anisotropic ||
+					    texunit.Filtering[2] == StdMeshMaterialTextureUnit::F_Anisotropic ||
+					    texunit.Filtering[1] == StdMeshMaterialTextureUnit::F_None ||
+					    texunit.Filtering[1] == StdMeshMaterialTextureUnit::F_Anisotropic)
 					{
-					case StdMeshMaterialTextureUnit::AM_Wrap:
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-						break;
-					case StdMeshMaterialTextureUnit::AM_Border:
-						glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, texunit.TexBorderColor);
-						// fallthrough
-					case StdMeshMaterialTextureUnit::AM_Clamp:
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
-						break;
-					case StdMeshMaterialTextureUnit::AM_Mirror:
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_MIRRORED_REPEAT);
-						break;
-					}
-
-					switch (texunit.Filtering[0]) // min
-					{
-					case StdMeshMaterialTextureUnit::F_None:
 						technique.Available = false;
-						break;
-					case StdMeshMaterialTextureUnit::F_Point:
-						switch (texunit.Filtering[2]) // mip
+					}
+					for (unsigned int l = 0; l < texunit.GetNumTextures(); ++l)
+					{
+						if (texunit.IsTextureLoaded(l))
 						{
-						case StdMeshMaterialTextureUnit::F_None:
-							glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-							break;
-						case StdMeshMaterialTextureUnit::F_Point:
-							glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
-							break;
-						case StdMeshMaterialTextureUnit::F_Linear:
-							glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
-							break;
-						case StdMeshMaterialTextureUnit::F_Anisotropic:
-							technique.Available = false; // invalid
-							break;
+							ApplyMeshTextureGLParams(texunit, texunit.GetTexture(l));
+							texunit.MarkTextureGLParamsApplied(l);
 						}
-						break;
-					case StdMeshMaterialTextureUnit::F_Linear:
-						switch (texunit.Filtering[2]) // mip
-						{
-						case StdMeshMaterialTextureUnit::F_None:
-							glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-							break;
-						case StdMeshMaterialTextureUnit::F_Point:
-							glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
-							break;
-						case StdMeshMaterialTextureUnit::F_Linear:
-							glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-							break;
-						case StdMeshMaterialTextureUnit::F_Anisotropic:
-							technique.Available = false; // invalid
-							break;
-						}
-						break;
-					case StdMeshMaterialTextureUnit::F_Anisotropic:
-						// unsupported
-						technique.Available = false;
-						break;
 					}
-
-					switch (texunit.Filtering[1]) // max
-					{
-					case StdMeshMaterialTextureUnit::F_None:
-						technique.Available = false; // invalid
-						break;
-					case StdMeshMaterialTextureUnit::F_Point:
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-						break;
-					case StdMeshMaterialTextureUnit::F_Linear:
-						glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-						break;
-					case StdMeshMaterialTextureUnit::F_Anisotropic:
-						// unsupported
-						technique.Available = false;
-						break;
-					}
-				} // loop over textures
+				}
 			} // loop over texture units
 
 			// Create fragment and/or vertex shader
@@ -860,7 +851,16 @@ namespace
 				{
 					call.AllocTexUnit(-1);
 					const unsigned int Phase = instance.GetTexturePhase(i, j);
-					glBindTexture(GL_TEXTURE_2D, texunit.GetTexture(Phase).texName);
+					const C4TexRef &texture = texunit.GetTexture(Phase);
+					if (!texunit.AreTextureGLParamsApplied(Phase))
+					{
+						ApplyMeshTextureGLParams(texunit, texture);
+						texunit.MarkTextureGLParamsApplied(Phase);
+					}
+					else
+					{
+						glBindTexture(GL_TEXTURE_2D, texture.texName);
+					}
 				}
 			}
 

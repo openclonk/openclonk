@@ -94,12 +94,16 @@ void C4BltTransform::TransformPoint(float &rX, float &rY) const
 
 C4Pattern& C4Pattern::operator=(const C4Pattern& nPattern)
 {
+	if (this == &nPattern) return *this;
+	Clear();
 	sfcPattern32 = nPattern.sfcPattern32;
-	if (sfcPattern32) sfcPattern32->Lock();
-	if (nPattern.CachedPattern)
+	bSurfaceLocked = nPattern.bSurfaceLocked && sfcPattern32 != nullptr;
+	if (bSurfaceLocked) sfcPattern32->Lock();
+	SharedCachedPattern = nPattern.SharedCachedPattern;
+	if (nPattern.CachedPattern && nPattern.Wdt > 0 && nPattern.Hgt > 0)
 	{
-		CachedPattern.reset(new uint32_t[sfcPattern32->Wdt * sfcPattern32->Hgt]);
-		memcpy(CachedPattern.get(), nPattern.CachedPattern.get(), sfcPattern32->Wdt * sfcPattern32->Hgt * 4);
+		CachedPattern.reset(new uint32_t[nPattern.Wdt * nPattern.Hgt]);
+		memcpy(CachedPattern.get(), nPattern.CachedPattern.get(), static_cast<size_t>(nPattern.Wdt) * nPattern.Hgt * sizeof(uint32_t));
 	}
 	else
 	{
@@ -120,6 +124,7 @@ bool C4Pattern::Set(C4Surface * sfcSource, int iZoom)
 	// new style: simply store pattern for modulation or shifting, which will be decided upon use
 	sfcPattern32=sfcSource;
 	sfcPattern32->Lock();
+	bSurfaceLocked = true;
 	Wdt = sfcPattern32->Wdt;
 	Hgt = sfcPattern32->Hgt;
 	// set zoom
@@ -134,10 +139,35 @@ bool C4Pattern::Set(C4Surface * sfcSource, int iZoom)
 	return true;
 }
 
+bool C4Pattern::SetFromPixels(C4Surface *sfcSource, int iZoom, std::shared_ptr<const C4SharedPixels> shared_pixels, const uint32_t *raw_pixels)
+{
+	if (!sfcSource || sfcSource->Wdt <= 0 || sfcSource->Hgt <= 0) return false;
+	const bool has_shared = shared_pixels && shared_pixels->Data;
+	if (!has_shared && !raw_pixels) return Set(sfcSource, iZoom);
+	Clear();
+	sfcPattern32 = sfcSource;
+	bSurfaceLocked = false;
+	Wdt = sfcSource->Wdt;
+	Hgt = sfcSource->Hgt;
+	Zoom = iZoom;
+	if (has_shared)
+	{
+		SharedCachedPattern = std::move(shared_pixels);
+	}
+	else
+	{
+		const size_t count = static_cast<size_t>(Wdt) * static_cast<size_t>(Hgt);
+		CachedPattern.reset(new uint32_t[count]);
+		memcpy(CachedPattern.get(), raw_pixels, count * sizeof(uint32_t));
+	}
+	return true;
+}
+
 C4Pattern::C4Pattern()
 {
 	// disable
 	sfcPattern32=nullptr;
+	bSurfaceLocked=false;
 	Zoom=0;
 }
 
@@ -146,20 +176,24 @@ void C4Pattern::Clear()
 	// pattern assigned
 	if (sfcPattern32)
 	{
-		// unlock it
-		sfcPattern32->Unlock();
+		// unlock only if we actually locked it
+		if (bSurfaceLocked)
+			sfcPattern32->Unlock();
 		// clear field
 		sfcPattern32=nullptr;
 	}
+	bSurfaceLocked = false;
 	CachedPattern.reset();
+	SharedCachedPattern.reset();
 }
 
 DWORD C4Pattern::PatternClr(unsigned int iX, unsigned int iY) const
 {
-	if (!CachedPattern) return 0;
+	const uint32_t *pixels = (SharedCachedPattern && SharedCachedPattern->Data) ? SharedCachedPattern->Data.get() : CachedPattern.get();
+	if (!pixels || Wdt <= 0 || Hgt <= 0) return 0;
 	// wrap position
 	iX %= Wdt; iY %= Hgt;
-	return CachedPattern[iY * Wdt + iX];
+	return pixels[iY * Wdt + iX];
 }
 
 //--------------------------------------------------------------------

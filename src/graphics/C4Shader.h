@@ -409,6 +409,7 @@ public: // Interface for script
 	int Add(const std::string& shaderName, ShaderType type, const std::string& source);
 	// Removes a shader, returning true on success.
 	bool Remove(int id);
+	bool IsEmpty() const { return shaders.empty(); }
 };
 
 extern C4ScriptShader ScriptShader;

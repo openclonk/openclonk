@@ -515,18 +515,42 @@ C4Rect C4MapScriptLayer::GetBounds() const
 bool C4MapScriptLayer::Fill(uint8_t fg, uint8_t bg, const C4Rect &rcBounds, const C4MapScriptAlgo *algo)
 {
 	// safety
-	uint8_t temp_fg, temp_bg;
 	if (!HasSurface()) return false;
 	assert(rcBounds.x>=0 && rcBounds.y>=0 && rcBounds.x+rcBounds.Wdt<=fg_surface->Wdt && rcBounds.y+rcBounds.Hgt<=fg_surface->Hgt);
-	// set all non-masked pixels within bounds that fulfill algo
-	for (int32_t y=rcBounds.y; y<rcBounds.y+rcBounds.Hgt; ++y)
-		for (int32_t x=rcBounds.x; x<rcBounds.x+rcBounds.Wdt; ++x)
-			if (!algo || (*algo)(x,y,temp_fg,temp_bg))
+	if (!algo)
+	{
+		for (int32_t y=rcBounds.y; y<rcBounds.y+rcBounds.Hgt; ++y)
+			for (int32_t x=rcBounds.x; x<rcBounds.x+rcBounds.Wdt; ++x)
 			{
 				fg_surface->_SetPix(x,y,fg);
 				bg_surface->_SetPix(x,y,bg);
 			}
-
+		return true;
+	}
+	// If algo reads from this same layer, keep sequential evaluation so in-place writes preserve exact order
+	if (algo->ReferencesLayer(this))
+	{
+		uint8_t temp_fg, temp_bg;
+		for (int32_t y=rcBounds.y; y<rcBounds.y+rcBounds.Hgt; ++y)
+			for (int32_t x=rcBounds.x; x<rcBounds.x+rcBounds.Wdt; ++x)
+				if ((*algo)(x,y,temp_fg,temp_bg))
+				{
+					fg_surface->_SetPix(x,y,fg);
+					bg_surface->_SetPix(x,y,bg);
+				}
+		return true;
+	}
+	algo->PrepareForRect(rcBounds);
+	C4MapParallelForRows(rcBounds.y, rcBounds.y + rcBounds.Hgt, rcBounds.Wdt, [&](int32_t y_start, int32_t y_end) {
+		uint8_t temp_fg, temp_bg;
+		for (int32_t y = y_start; y < y_end; ++y)
+			for (int32_t x = rcBounds.x; x < rcBounds.x + rcBounds.Wdt; ++x)
+				if ((*algo)(x, y, temp_fg, temp_bg))
+				{
+					fg_surface->_SetPix(x, y, fg);
+					bg_surface->_SetPix(x, y, bg);
+				}
+	});
 	return true;
 }
 
@@ -536,15 +560,29 @@ bool C4MapScriptLayer::Blit(const C4Rect &rcBounds, const C4MapScriptAlgo *algo)
 	if (!HasSurface()) return false;
 	assert(rcBounds.x>=0 && rcBounds.y>=0 && rcBounds.x+rcBounds.Wdt<=fg_surface->Wdt && rcBounds.y+rcBounds.Hgt<=fg_surface->Hgt);
 	assert(algo);
-	// set all pixels within bounds by algo, if algo is not transparent
-	uint8_t fg, bg;
-	for (int32_t y=rcBounds.y; y<rcBounds.y+rcBounds.Hgt; ++y)
-		for (int32_t x=rcBounds.x; x<rcBounds.x+rcBounds.Wdt; ++x)
-			if (((*algo)(x,y,fg,bg)))
-			{
-				if (fg) fg_surface->_SetPix(x,y,fg);
-				if (bg) bg_surface->_SetPix(x,y,bg);
-			}
+	if (algo->ReferencesLayer(this) || !algo->AlwaysWritesPixel())
+	{
+		uint8_t fg = 0, bg = 0;
+		for (int32_t y=rcBounds.y; y<rcBounds.y+rcBounds.Hgt; ++y)
+			for (int32_t x=rcBounds.x; x<rcBounds.x+rcBounds.Wdt; ++x)
+				if (((*algo)(x,y,fg,bg)))
+				{
+					if (fg) fg_surface->_SetPix(x,y,fg);
+					if (bg) bg_surface->_SetPix(x,y,bg);
+				}
+		return true;
+	}
+	algo->PrepareForRect(rcBounds);
+	C4MapParallelForRows(rcBounds.y, rcBounds.y + rcBounds.Hgt, rcBounds.Wdt, [&](int32_t y_start, int32_t y_end) {
+		uint8_t fg, bg;
+		for (int32_t y = y_start; y < y_end; ++y)
+			for (int32_t x = rcBounds.x; x < rcBounds.x + rcBounds.Wdt; ++x)
+				if ((*algo)(x, y, fg, bg))
+				{
+					if (fg) fg_surface->_SetPix(x, y, fg);
+					if (bg) bg_surface->_SetPix(x, y, bg);
+				}
+	});
 	return true;
 }
 

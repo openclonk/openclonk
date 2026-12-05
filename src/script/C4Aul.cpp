@@ -95,6 +95,8 @@ void C4AulScriptEngine::Clear()
 	C4PropListStaticMember::Clear();
 	// reset values
 	warnCnt = errCnt = lineCnt = 0;
+	BulkLoading = false;
+	DeferredPreparseOrder.clear();
 	// resetting name lists will reset all data lists, too
 	// except not...
 	GlobalNamedNames.Reset();

@@ -20,6 +20,7 @@
 
 #include "lib/StdMeshUpdate.h"
 #include "graphics/C4DrawGL.h"
+#include "graphics/C4Shader.h"
 
 #ifdef WITH_GLIB
 #include <glib.h>
@@ -835,7 +836,58 @@ bool StdMeshMaterialProgram::AddParameterNames(const StdMeshMaterialShaderParame
 	return added;
 }
 
-bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shader& shader, int ssc)
+namespace
+{
+	void FillMeshShaderUniformsAndAttributes(const std::vector<std::string>& parameter_names,
+		std::vector<const char*>& uniformNames, std::vector<const char*>& attributeNames)
+	{
+#ifndef USE_CONSOLE
+		uniformNames.resize(C4SSU_Count + parameter_names.size() + 1);
+		uniformNames[C4SSU_ProjectionMatrix] = "projectionMatrix";
+		uniformNames[C4SSU_ModelViewMatrix] = "modelviewMatrix";
+		uniformNames[C4SSU_NormalMatrix] = "normalMatrix";
+		uniformNames[C4SSU_ClrMod] = "clrMod";
+		uniformNames[C4SSU_Gamma] = "gamma";
+		uniformNames[C4SSU_Resolution] = "resolution";
+		uniformNames[C4SSU_BaseTex] = "baseTex"; // unused
+		uniformNames[C4SSU_OverlayTex] = "overlayTex"; // unused
+		uniformNames[C4SSU_OverlayClr] = "oc_PlayerColor";
+		uniformNames[C4SSU_LightTex] = "lightTex";
+		uniformNames[C4SSU_LightTransform] = "lightTransform";
+		uniformNames[C4SSU_NormalTex] = "normalTex"; // unused
+		uniformNames[C4SSU_AmbientTex] = "ambientTex";
+		uniformNames[C4SSU_AmbientTransform] = "ambientTransform";
+		uniformNames[C4SSU_AmbientBrightness] = "ambientBrightness";
+		uniformNames[C4SSU_MaterialAmbient] = "materialAmbient";
+		uniformNames[C4SSU_MaterialDiffuse] = "materialDiffuse";
+		uniformNames[C4SSU_MaterialSpecular] = "materialSpecular";
+		uniformNames[C4SSU_MaterialEmission] = "materialEmission";
+		uniformNames[C4SSU_MaterialShininess] = "materialShininess";
+		uniformNames[C4SSU_Bones] = "bones";
+		uniformNames[C4SSU_CullMode] = "cullMode";
+		uniformNames[C4SSU_FrameCounter] = "frameCounter";
+		for (unsigned int i = 0; i < parameter_names.size(); ++i)
+			uniformNames[C4SSU_Count + i] = parameter_names[i].c_str();
+		uniformNames[C4SSU_Count + parameter_names.size()] = nullptr;
+		attributeNames.resize(C4SSA_Count + 1);
+		attributeNames[C4SSA_Position] = "oc_Position";
+		attributeNames[C4SSA_Normal] = "oc_Normal";
+		attributeNames[C4SSA_TexCoord] = "oc_TexCoord";
+		attributeNames[C4SSA_Color] = "oc_Color"; // unused
+		attributeNames[C4SSA_BoneIndices0] = "oc_BoneIndices0";
+		attributeNames[C4SSA_BoneIndices1] = "oc_BoneIndices1";
+		attributeNames[C4SSA_BoneWeights0] = "oc_BoneWeights0";
+		attributeNames[C4SSA_BoneWeights1] = "oc_BoneWeights1";
+		attributeNames[C4SSA_Count] = nullptr;
+#else
+		(void)parameter_names;
+		uniformNames.push_back(nullptr);
+		attributeNames.push_back(nullptr);
+#endif
+	}
+}
+
+bool StdMeshMaterialProgram::CompileShaderWithLoader(StdMeshMaterialLoader& loader, C4Shader& shader, int ssc) const
 {
 	shader.Clear();
 	shader.ClearSlices();
@@ -844,48 +896,9 @@ bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shad
 	// Add our slices
 	shader.AddVertexSlices(VertexShader->GetFilename(), VertexShader->GetCode(), VertexShader->GetFilename());
 	shader.AddFragmentSlices(FragmentShader->GetFilename(), FragmentShader->GetCode(), FragmentShader->GetFilename());
-	// Construct the list of uniforms
 	std::vector<const char*> uniformNames;
 	std::vector<const char*> attributeNames;
-#ifndef USE_CONSOLE
-	uniformNames.resize(C4SSU_Count + ParameterNames.size() + 1);
-	uniformNames[C4SSU_ProjectionMatrix] = "projectionMatrix";
-	uniformNames[C4SSU_ModelViewMatrix] = "modelviewMatrix";
-	uniformNames[C4SSU_NormalMatrix] = "normalMatrix";
-	uniformNames[C4SSU_ClrMod] = "clrMod";
-	uniformNames[C4SSU_Gamma] = "gamma";
-	uniformNames[C4SSU_Resolution] = "resolution";
-	uniformNames[C4SSU_BaseTex] = "baseTex"; // unused
-	uniformNames[C4SSU_OverlayTex] = "overlayTex"; // unused
-	uniformNames[C4SSU_OverlayClr] = "oc_PlayerColor";
-	uniformNames[C4SSU_LightTex] = "lightTex";
-	uniformNames[C4SSU_LightTransform] = "lightTransform";
-	uniformNames[C4SSU_NormalTex] = "normalTex"; // unused
-	uniformNames[C4SSU_AmbientTex] = "ambientTex";
-	uniformNames[C4SSU_AmbientTransform] = "ambientTransform";
-	uniformNames[C4SSU_AmbientBrightness] = "ambientBrightness";
-	uniformNames[C4SSU_MaterialAmbient] = "materialAmbient";
-	uniformNames[C4SSU_MaterialDiffuse] = "materialDiffuse";
-	uniformNames[C4SSU_MaterialSpecular] = "materialSpecular";
-	uniformNames[C4SSU_MaterialEmission] = "materialEmission";
-	uniformNames[C4SSU_MaterialShininess] = "materialShininess";
-	uniformNames[C4SSU_Bones] = "bones";
-	uniformNames[C4SSU_CullMode] = "cullMode";
-	uniformNames[C4SSU_FrameCounter] = "frameCounter";
-	for (unsigned int i = 0; i < ParameterNames.size(); ++i)
-		uniformNames[C4SSU_Count + i] = ParameterNames[i].c_str();
-	uniformNames[C4SSU_Count + ParameterNames.size()] = nullptr;
-	attributeNames.resize(C4SSA_Count + 1);
-	attributeNames[C4SSA_Position] = "oc_Position";
-	attributeNames[C4SSA_Normal] = "oc_Normal";
-	attributeNames[C4SSA_TexCoord] = "oc_TexCoord";
-	attributeNames[C4SSA_Color] = "oc_Color"; // unused
-	attributeNames[C4SSA_BoneIndices0] = "oc_BoneIndices0";
-	attributeNames[C4SSA_BoneIndices1] = "oc_BoneIndices1";
-	attributeNames[C4SSA_BoneWeights0] = "oc_BoneWeights0";
-	attributeNames[C4SSA_BoneWeights1] = "oc_BoneWeights1";
-	attributeNames[C4SSA_Count] = nullptr;
-#endif
+	FillMeshShaderUniformsAndAttributes(ParameterNames, uniformNames, attributeNames);
 	// Compile the shader
 	std::string name(Name);
 #ifndef USE_CONSOLE
@@ -898,12 +911,98 @@ bool StdMeshMaterialProgram::CompileShader(StdMeshMaterialLoader& loader, C4Shad
 	return shader.Init(name.c_str(), &uniformNames[0], &attributeNames[0]);
 }
 
+std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(int ssc) const
+{
+#ifndef USE_CONSOLE
+	const bool script_shaders_empty = ScriptShader.IsEmpty();
+	std::string cache_key;
+	if (script_shaders_empty)
+	{
+		cache_key.reserve(512);
+		cache_key += std::to_string(ssc);
+		cache_key.push_back('\0');
+		for (const auto& s : BaseSlices)
+		{
+			cache_key += s.Text;
+			cache_key.push_back('\0');
+		}
+		cache_key += VertexShader->GetCode();
+		cache_key.push_back('\0');
+		cache_key += FragmentShader->GetCode();
+		cache_key.push_back('\0');
+		for (const auto& p : ParameterNames)
+		{
+			cache_key += p;
+			cache_key.push_back('\0');
+		}
+		if (auto cached = ::MeshMaterialManager.FindCachedShader(cache_key))
+			return cached;
+	}
+
+	auto shader = std::make_shared<C4Shader>();
+	shader->AddDefine("OPENCLONK");
+	shader->AddDefine("OC_MESH");
+	if (ssc & C4SSC_MOD2) shader->AddDefine("OC_CLRMOD_MOD2");
+	if (ssc & C4SSC_LIGHT) shader->AddDefine("OC_DYNAMIC_LIGHT");
+	if (ssc & C4SSC_NO_BONES) shader->AddDefine("OC_NO_BONES");
+	if (ssc & C4SSC_BONES_4) shader->AddDefine("OC_MAX_BONES_4");
+	if (ssc & C4SSC_BASE) shader->AddDefine("OC_HAVE_BASE");
+	if (ssc & C4SSC_OVERLAY) shader->AddDefine("OC_HAVE_OVERLAY");
+	for (const auto& s : BaseSlices)
+		shader->AddFragmentSlices(s.What.c_str(), s.Text.c_str(), s.Source.c_str(), s.SourceTime);
+	shader->SetScriptCategories({"Common", "Object"});
+	shader->AddVertexSlices(VertexShader->GetFilename(), VertexShader->GetCode(), VertexShader->GetFilename());
+	shader->AddFragmentSlices(FragmentShader->GetFilename(), FragmentShader->GetCode(), FragmentShader->GetFilename());
+
+	std::vector<const char*> uniformNames;
+	std::vector<const char*> attributeNames;
+	FillMeshShaderUniformsAndAttributes(ParameterNames, uniformNames, attributeNames);
+
+	std::string name(Name);
+	if (ssc != 0) name += ":";
+	if (ssc & C4SSC_LIGHT) name += "Light";
+	if (ssc & C4SSC_MOD2) name += "Mod2";
+	if (ssc & C4SSC_NO_BONES) name += "NoBones";
+	else if (ssc & C4SSC_BONES_4) name += "Bones4";
+	if (!shader->Init(name.c_str(), &uniformNames[0], &attributeNames[0]))
+		return nullptr;
+
+	if (script_shaders_empty)
+		::MeshMaterialManager.CacheShader(cache_key, shader);
+	return shader;
+#else
+	(void)ssc;
+	return nullptr;
+#endif
+}
+
 bool StdMeshMaterialProgram::Compile(StdMeshMaterialLoader& loader)
 {
 #ifndef USE_CONSOLE
+	for (size_t i = 0; i < NumShaderVariants; ++i)
+	{
+		Shaders[i].reset();
+		CompileFailed[i] = false;
+	}
 	const char* vcode = VertexShader ? VertexShader->GetCode() : nullptr;
 	HasBoneVariants = vcode && (std::strstr(vcode, "OC_NO_BONES") != nullptr || std::strstr(vcode, "OC_MAX_BONES_4") != nullptr);
 
+	BaseSlices.clear();
+	HasBaseSlices = loader.CaptureBaseShaderSlices(BaseSlices);
+	if (HasBaseSlices)
+	{
+		// Compile only the base variant (ssc=0) upfront to validate shader/driver compatibility
+		// (e.g. LowMaxVertexUniformCount fallback). Mod2/Light/Bones4/NoBones variants compile lazily
+		// on first draw and hit the cross-round CompiledShaderCache on subsequent rounds.
+		Shaders[0] = CompileVariantFromBaseSlices(0);
+		if (!Shaders[0])
+		{
+			CompileFailed[0] = true;
+			return false;
+		}
+		return true;
+	}
+	// Fallback for custom loaders without base slice capture: compile all variants eagerly.
 	const int bone_flags[3] = { 0, C4SSC_BONES_4, C4SSC_NO_BONES };
 	const int num_tiers = HasBoneVariants ? 3 : 1;
 	for (int b = 0; b < num_tiers; ++b)
@@ -914,10 +1013,14 @@ bool StdMeshMaterialProgram::Compile(StdMeshMaterialLoader& loader)
 			int ssc = bone_flags[b];
 			if (m & 1) ssc |= C4SSC_MOD2;
 			if (m & 2) ssc |= C4SSC_LIGHT;
-			if (!CompileShader(loader, Shaders[idx], ssc))
+			auto sh = std::make_shared<C4Shader>();
+			if (!CompileShaderWithLoader(loader, *sh, ssc))
 				return false;
+			Shaders[idx] = std::move(sh);
 		}
 	}
+#else
+	(void)loader;
 #endif
 	return true;
 }
@@ -935,8 +1038,24 @@ const C4Shader* StdMeshMaterialProgram::GetShader(int ssc) const
 	}
 
 	assert(index >= 0 && static_cast<size_t>(index) < NumShaderVariants);
-	return &Shaders[index];
+	if (!Shaders[index] && HasBaseSlices && !CompileFailed[index])
+	{
+		const int bone_flags[3] = { 0, C4SSC_BONES_4, C4SSC_NO_BONES };
+		const int variant_ssc = bone_flags[index / 4]
+			| ((index & 1) ? C4SSC_MOD2 : 0)
+			| ((index & 2) ? C4SSC_LIGHT : 0);
+		Shaders[index] = CompileVariantFromBaseSlices(variant_ssc);
+		if (!Shaders[index])
+		{
+			CompileFailed[index] = true;
+			LogF("  gl: Failed to lazily compile mesh shader variant %s (ssc=%d), falling back to base shader", Name.c_str(), variant_ssc);
+		}
+	}
+	if (!Shaders[index] && index != 0)
+		return Shaders[0].get();
+	return Shaders[index].get();
 #else
+	(void)ssc;
 	return nullptr;
 #endif
 }
@@ -968,7 +1087,12 @@ double StdMeshMaterialTextureUnit::Transformation::GetWaveXForm(double t) const
 }
 
 StdMeshMaterialTextureUnit::Tex::Tex(std::unique_ptr<C4Surface> Surface)
-	: RefCount(1), Surf(std::move(Surface)), Texture(*Surf->texture)
+	: RefCount(1), Surf(std::move(Surface))
+{
+}
+
+StdMeshMaterialTextureUnit::Tex::Tex(std::string file_path, StdBuf raw_bytes, std::string ext, std::string texname)
+	: RefCount(1), LazyFilePath(std::move(file_path)), LazyRawBytes(std::move(raw_bytes)), LazyExt(std::move(ext)), TexName(std::move(texname))
 {
 }
 
@@ -977,8 +1101,52 @@ StdMeshMaterialTextureUnit::Tex::~Tex()
 	assert(RefCount == 0);
 }
 
+const C4TexRef &StdMeshMaterialTextureUnit::Tex::EnsureLoaded()
+{
+	if (!Surf)
+	{
+		C4DecodedImage decoded;
+		bool ok = false;
+		if (!LazyRawBytes.isNull())
+		{
+			ok = C4Surface::DecodeImageFromMemory(static_cast<const BYTE *>(LazyRawBytes.getData()), LazyRawBytes.getSize(), LazyExt.c_str(), decoded);
+			LazyRawBytes.Clear();
+		}
+		else if (!LazyFilePath.empty())
+		{
+			ok = C4Surface::DecodeImageFromFile(LazyFilePath.c_str(), LazyExt.c_str(), decoded);
+			LazyFilePath.clear();
+		}
+		auto sfc = std::make_unique<C4Surface>();
+		if (ok && decoded.Wdt > 0 && decoded.Hgt > 0)
+		{
+			if (decoded.Wdt != decoded.Hgt)
+				LogF("Warning: mesh texture '%s' is not quadratic (%dx%d)", TexName.c_str(), decoded.Wdt, decoded.Hgt);
+			ok = sfc->CreateFromPixels(decoded.Wdt, decoded.Hgt, C4SF_MipMap, decoded.Pixels.get());
+		}
+		else
+		{
+			ok = false;
+		}
+		if (!ok || !sfc->texture)
+		{
+			LogF("Warning: failed to lazy-load mesh texture '%s'", TexName.c_str());
+			uint32_t fallback_px = 0xffffffff;
+			sfc->CreateFromPixels(1, 1, C4SF_MipMap, &fallback_px);
+		}
+		Surf = std::move(sfc);
+		GlParamsApplied = false;
+	}
+	return *Surf->texture;
+}
+
 StdMeshMaterialTextureUnit::TexPtr::TexPtr(std::unique_ptr<C4Surface> Surface)
 		: pTex(new Tex(std::move(Surface)))
+{
+}
+
+StdMeshMaterialTextureUnit::TexPtr::TexPtr(std::string file_path, StdBuf raw_bytes, std::string ext, std::string texname)
+		: pTex(new Tex(std::move(file_path), std::move(raw_bytes), std::move(ext), std::move(texname)))
 {
 }
 
@@ -1019,6 +1187,13 @@ StdMeshMaterialTextureUnit::StdMeshMaterialTextureUnit()
 
 void StdMeshMaterialTextureUnit::LoadTexture(StdMeshMaterialParserCtx& ctx, const char* texname)
 {
+	std::string lazy_path, lazy_ext;
+	StdBuf lazy_raw;
+	if (ctx.Loader.LoadTextureLazy(texname, lazy_path, lazy_raw, lazy_ext))
+	{
+		Textures.emplace_back(std::move(lazy_path), std::move(lazy_raw), std::move(lazy_ext), texname ? texname : "");
+		return;
+	}
 	std::unique_ptr<C4Surface> surface = ctx.Loader.LoadTexture(texname);
 	if (!surface.get())
 		ctx.Error(std::string("Could not load texture '") + texname + "'");
@@ -1502,6 +1677,27 @@ void StdMeshMatManager::Clear()
 	FragmentShaders.clear();
 	VertexShaders.clear();
 	GeometryShaders.clear();
+}
+
+void StdMeshMatManager::ClearShaderCache()
+{
+	CompiledShaderCache.clear();
+}
+
+std::shared_ptr<C4Shader> StdMeshMatManager::FindCachedShader(const std::string& key) const
+{
+	auto it = CompiledShaderCache.find(key);
+	if (it == CompiledShaderCache.end()) return nullptr;
+	return it->second;
+}
+
+void StdMeshMatManager::CacheShader(const std::string& key, std::shared_ptr<C4Shader> shader)
+{
+	if (!shader) return;
+	// Cap cache size to prevent unbounded growth in pathological modding sessions
+	if (CompiledShaderCache.size() >= 256)
+		return;
+	CompiledShaderCache.emplace(key, std::move(shader));
 }
 
 std::set<std::string> StdMeshMatManager::Parse(const char* mat_script, const char* filename, StdMeshMaterialLoader& loader)

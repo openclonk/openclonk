@@ -124,12 +124,25 @@ enum StdMeshMaterialShaderType {
 // material script, this should load the texture from wherever the material
 // script is actually loaded, for example from a C4Group.
 // Given a shader filename, this should load the shader text.
+struct StdMeshBaseShaderSlice
+{
+	std::string What;
+	std::string Text;
+	std::string Source;
+	int SourceTime{0};
+};
+
 class StdMeshMaterialLoader
 {
 public:
 	virtual std::unique_ptr<C4Surface> LoadTexture(const char* filename) = 0;
+	// Optional lazy texture descriptor: returns true if the texture exists and can be decoded/uploaded on first draw.
+	virtual bool LoadTextureLazy(const char* filename, std::string &out_file_path, StdBuf &out_raw_bytes, std::string &out_ext) { return false; }
 	virtual std::string LoadShaderCode(const char* filename) = 0;
 	virtual void AddShaderSlices(C4Shader& shader, int ssc) = 0; // add default shader slices
+	// Optional: capture default fragment shader slices (e.g. CommonShader.glsl, ObjectShader.glsl)
+	// so Mod2/Light shader variants can be compiled lazily on first draw and cached across rounds.
+	virtual bool CaptureBaseShaderSlices(std::vector<StdMeshBaseShaderSlice>& /*out_slices*/) { return false; }
 	virtual ~StdMeshMaterialLoader() = default;
 };
 
@@ -159,7 +172,7 @@ public:
 	StdMeshMaterialProgram(const char* name, const StdMeshMaterialShader* fragment_shader, const StdMeshMaterialShader* vertex_shader, const StdMeshMaterialShader* geometry_shader);
 	bool AddParameterNames(const StdMeshMaterialShaderParameters& parameters); // returns true if some parameter names were not yet registered.
 
-	bool IsCompiled() const { return Shaders[0].Initialised(); }
+	bool IsCompiled() const { return Shaders[0] && Shaders[0]->Initialised(); }
 	bool Compile(StdMeshMaterialLoader& loader);
 
 	const C4Shader* GetShader(int ssc) const;
@@ -169,7 +182,8 @@ public:
 	const StdMeshMaterialShader* GetVertexShader() const { return VertexShader; }
 	const StdMeshMaterialShader* GetGeometryShader() const { return GeometryShader; }
 private:
-	bool CompileShader(StdMeshMaterialLoader& loader, C4Shader& shader, int ssc);
+	bool CompileShaderWithLoader(StdMeshMaterialLoader& loader, C4Shader& shader, int ssc) const;
+	std::shared_ptr<C4Shader> CompileVariantFromBaseSlices(int ssc) const;
 
 	// Human-readable program name
 	const std::string Name;
@@ -179,11 +193,16 @@ private:
 	const StdMeshMaterialShader* VertexShader;
 	const StdMeshMaterialShader* GeometryShader;
 
+	// Captured base shader slices (CommonShader.glsl, ObjectShader.glsl) for lazy variant compilation & cross-round caching
+	bool HasBaseSlices{false};
+	std::vector<StdMeshBaseShaderSlice> BaseSlices;
+
 	// Compiled shaders: 3 bone tiers (8, 4, 0) x 4 (base, mod2, light, light+mod2)
 	// Custom vertex shaders that do not support bone-count specialization only compile the first 4.
 	static constexpr size_t NumShaderVariants = 12;
 	bool HasBoneVariants{false};
-	C4Shader Shaders[NumShaderVariants];
+	mutable std::shared_ptr<C4Shader> Shaders[NumShaderVariants];
+	mutable bool CompileFailed[NumShaderVariants]{};
 
 	// Filled as program references are encountered;
 	std::vector<std::string> ParameterNames;
@@ -301,20 +320,18 @@ public:
 	{
 	public:
 		Tex(std::unique_ptr<C4Surface> Surface);
+		Tex(std::string file_path, StdBuf raw_bytes, std::string ext, std::string texname);
 		~Tex();
 
-		unsigned int RefCount;
+		const C4TexRef &EnsureLoaded();
 
-		// TODO: Note this cannot be C4Surface here, because C4Surface
-		// does not have a virtual destructor, so we couldn't delete it
-		// properly in that case. I am a bit annoyed that this
-		// currently requires a cross-ref to lib/texture. I think
-		// C4Surface should go away and the file loading/saving
-		// should be free functions instead. I also think the file
-		// loading/saving should be decoupled from the surfaces, so we
-		// can skip the surface here and simply use a C4TexRef. armin.
+		unsigned int RefCount;
 		std::unique_ptr<C4Surface> Surf;
-		C4TexRef& Texture;
+		std::string LazyFilePath;
+		StdBuf LazyRawBytes;
+		std::string LazyExt;
+		std::string TexName;
+		bool GlParamsApplied{false};
 	};
 
 	// Simple wrapper which handles refcounting of Tex
@@ -322,6 +339,7 @@ public:
 	{
 	public:
 		TexPtr(std::unique_ptr<C4Surface> Surface);
+		TexPtr(std::string file_path, StdBuf raw_bytes, std::string ext, std::string texname);
 		TexPtr(const TexPtr& other);
 		~TexPtr();
 		
@@ -337,7 +355,10 @@ public:
 
 	bool HasTexture() const { return !Textures.empty(); }
 	size_t GetNumTextures() const { return Textures.size(); }
-	const C4TexRef& GetTexture(unsigned int i) const { return Textures[i].pTex->Texture; }
+	bool IsTextureLoaded(unsigned int i) const { return Textures[i].pTex->Surf != nullptr; }
+	bool AreTextureGLParamsApplied(unsigned int i) const { return Textures[i].pTex->GlParamsApplied; }
+	void MarkTextureGLParamsApplied(unsigned int i) const { Textures[i].pTex->GlParamsApplied = true; }
+	const C4TexRef& GetTexture(unsigned int i) const { return Textures[i].pTex->EnsureLoaded(); }
 	bool HasFrameAnimation() const { return Duration > 0; }
 	bool HasTexCoordAnimation() const { return !Transformations.empty(); }
 
@@ -547,6 +568,11 @@ public:
 	// Remove all materials from manager. Make sure there is no StdMesh
 	// referencing any out there before calling this.
 	void Clear();
+	// Clear persistent compiled GLSL shader cache (must be called before GL context teardown).
+	void ClearShaderCache();
+
+	std::shared_ptr<C4Shader> FindCachedShader(const std::string& key) const;
+	void CacheShader(const std::string& key, std::shared_ptr<C4Shader> shader);
 
 	// Parse a material script file, and add the materials to the manager.
 	// filename may be nullptr if the source is not a file. It will only be used
@@ -581,6 +607,9 @@ private:
 	// Linked programs
 	typedef std::map<std::tuple<const StdMeshMaterialShader*, const StdMeshMaterialShader*, const StdMeshMaterialShader*>, std::unique_ptr<StdMeshMaterialProgram> > ProgramMap;
 	ProgramMap Programs;
+
+	// Persistent compiled GLSL shader cache across rounds (keyed by full source + defines + uniform list)
+	std::map<std::string, std::shared_ptr<C4Shader>> CompiledShaderCache;
 };
 
 extern StdMeshMatManager MeshMaterialManager;

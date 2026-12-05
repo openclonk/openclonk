@@ -19,6 +19,7 @@
 
 #include "C4Include.h"
 #include "platform/StdFile.h"
+#include "c4group/C4PackCache.h"
 
 #ifdef HAVE_IO_H
 #include <io.h>
@@ -881,12 +882,24 @@ void DirectoryIterator::Reset (const char * dirname, bool force_reread)
 	}
 	p->files.clear();
 	iter = p->files.end();
+	if (!force_reread && dirname && *dirname && C4PackCache::TryGetDirListing(dirname, p->files))
+	{
+		iter = p->files.begin();
+		p->directory = dirname;
+		return;
+	}
 	Read(dirname);
 }
 
 DirectoryIterator::DirectoryIterator (const char * dirname)
 		: p(new DirectoryIteratorP), iter(p->files.end())
 {
+	if (dirname && *dirname && C4PackCache::TryGetDirListing(dirname, p->files))
+	{
+		iter = p->files.begin();
+		p->directory = dirname;
+		return;
+	}
 	Read(dirname);
 }
 

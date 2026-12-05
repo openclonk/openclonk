@@ -193,6 +193,43 @@ struct C4DecodedImage
 	int Hgt{0};
 	std::unique_ptr<uint32_t[]> Pixels;
 	uint32_t ComputeAverageColor() const;
+	uint64_t ComputePixelFingerprint() const;
+};
+
+struct C4SharedPixels
+{
+	std::unique_ptr<uint32_t[]> Data;
+};
+
+struct C4CachedMaterialTexture
+{
+	int Wdt{0};
+	int Hgt{0};
+	uint32_t AvgColor{0};
+	uint64_t Fingerprint{0};
+	std::string SourcePath;
+	uint64_t FileSize{0};
+	int64_t FileMtime{0};
+	std::shared_ptr<const C4SharedPixels> Pixels;
+	std::shared_ptr<C4Surface> Surface;
+};
+
+// Persistent cache for immutable unpacked Material.ocg decoded pixels and uploaded surfaces across rounds.
+// Pre-warmed in the background during main menu; surfaces cleared on GL context teardown.
+class C4MaterialTextureCache
+{
+public:
+	static void SetEnabled(bool enabled);
+	static bool IsEnabled();
+	static void SetPaused(bool paused);
+	static void PrewarmDirectoryAsync(const char *szDir);
+	static bool IsTrackedDir(const char *szDir);
+	static bool HasPrewarmedDir(const char *szDir);
+	static bool GetFileStamp(const char *path, uint64_t &out_size, int64_t &out_mtime);
+	static bool TryGet(const std::string &key, C4CachedMaterialTexture &rOut);
+	static void Store(const std::string &key, C4CachedMaterialTexture entry);
+	static void ClearSurfaces();
+	static void Shutdown();
 };
 
 // Scoped parallel CPU image pre-decoder (PNG/JPEG) used during Def and Material loading.

@@ -16,6 +16,7 @@
 #include "C4Include.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/C4LandscapeRender.h"
+#include "landscape/C4MapScript.h"
 
 #include "c4group/C4Components.h"
 #include "c4group/C4GroupSet.h"
@@ -47,6 +48,26 @@ const int C4LR_BiasDistanceY = 7;
 
 // Name used for the seperator texture
 const char *const SEPERATOR_TEXTURE = "--SEP--";
+
+namespace
+{
+	struct CachedLandscapeMatTexArray
+	{
+		std::string Key;
+		GLuint Handle{0};
+	};
+	CachedLandscapeMatTexArray g_cached_mat_tex_array;
+}
+
+void C4LandscapeRenderGL::ClearMaterialTextureCache()
+{
+	if (g_cached_mat_tex_array.Handle)
+	{
+		glDeleteTextures(1, &g_cached_mat_tex_array.Handle);
+		g_cached_mat_tex_array.Handle = 0;
+	}
+	g_cached_mat_tex_array.Key.clear();
+}
 
 C4LandscapeRenderGL::C4LandscapeRenderGL()
 {
@@ -141,8 +162,9 @@ void C4LandscapeRenderGL::Clear()
 	{
 		Surfaces[i].reset();
 	}
-	if (hMaterialTexture) glDeleteTextures(1, &hMaterialTexture);
+	if (hMaterialTexture && !bMaterialTextureCached) glDeleteTextures(1, &hMaterialTexture);
 	hMaterialTexture = 0;
+	bMaterialTextureCached = false;
 	if (matMapTexture) glDeleteTextures(1, &matMapTexture);
 	matMapTexture = 0;
 
@@ -227,6 +249,59 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	iMaterialWidth = iTexWdt;
 	iMaterialHeight = iTexHgt;
 
+	// Check persistent GL_TEXTURE_2D_ARRAY cache across rounds (keyed by exact ordered slot fingerprints).
+	bool can_cache_array = true;
+	std::string array_cache_key;
+#if !defined(DEBUG_SOLID_COLOR_TEXTURES)
+	array_cache_key.reserve(2048);
+	array_cache_key += FormatString("%d|%d|%d|", iTexWdt, iTexHgt, iMaterialTextureDepth);
+	for (int i = 0; i < iMaterialTextureDepth; i++)
+	{
+		std::string Texture;
+		bool fNormal = i >= iNormalDepth;
+		if (i < int32_t(MaterialTextureMap.size()))
+			Texture = MaterialTextureMap[i];
+		else if (fNormal && i < iNormalDepth + int32_t(MaterialTextureMap.size()))
+			Texture = FormatString("%s_NRM", MaterialTextureMap[i - iNormalDepth].c_str());
+		C4Texture *pSlotTex = pTexs->GetTexture(Texture.c_str());
+		C4Surface *pSlotSfc = pSlotTex ? pSlotTex->Surface32.get() : nullptr;
+		if (pSlotTex && pSlotSfc)
+		{
+			if (pSlotTex->PixelFingerprint == 0)
+			{
+				can_cache_array = false;
+				break;
+			}
+			array_cache_key += FormatString("%s:%llx:%dx%d;", Texture.c_str(),
+				static_cast<unsigned long long>(pSlotTex->PixelFingerprint), pSlotSfc->Wdt, pSlotSfc->Hgt);
+		}
+		else if (Texture == SEPERATOR_TEXTURE)
+		{
+			array_cache_key += "SEP;";
+		}
+		else
+		{
+			array_cache_key += fNormal ? "N;" : "E;";
+		}
+	}
+	if (can_cache_array && g_cached_mat_tex_array.Handle != 0 && g_cached_mat_tex_array.Key == array_cache_key)
+	{
+		while (glGetError()) {}
+		glGenTextures(1, &matMapTexture);
+		hMaterialTexture = g_cached_mat_tex_array.Handle;
+		bMaterialTextureCached = true;
+		pTexs->ClearCachedPixels();
+		const int iSizeSum = iTexWdt * iTexHgt * iMaterialTextureDepth * C4Draw::COLOR_DEPTH_BYTES;
+		LogF("  gl: Texturing uses %d slots at %dx%d (%d MB total)",
+			static_cast<int>(MaterialTextureMap.size()),
+			iMaterialWidth, iMaterialHeight,
+			iSizeSum / 1000000);
+		return true;
+	}
+#else
+	can_cache_array = false;
+#endif
+
 	// Compose together data of all textures
 	const int iTexSize = iTexWdt * iTexHgt * C4Draw::COLOR_DEPTH_BYTES;
 	const int iSize = iTexSize * iMaterialTextureDepth;
@@ -261,9 +336,15 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 					LogF("   gl: texture %s size mismatch (%dx%d vs %dx%d)!", Texture.c_str(), pSurface->Wdt, pSurface->Hgt, iTexWdt, iTexHgt);
 
 			// Copy bytes (prefer CPU-cached decoded pixels to avoid glGetTexImage readback + Unlock re-upload stalls)
+			const uint32_t *cached_src = nullptr;
 			if (pTex->CachedPixels.Pixels && pTex->CachedPixels.Wdt == pSurface->Wdt && pTex->CachedPixels.Hgt == pSurface->Hgt)
+				cached_src = pTex->CachedPixels.Pixels.get();
+			else if (pTex->SharedCachedPixels && pTex->SharedCachedPixels->Data && pTex->SharedCachedWdt == pSurface->Wdt && pTex->SharedCachedHgt == pSurface->Hgt)
+				cached_src = pTex->SharedCachedPixels->Data.get();
+
+			if (cached_src)
 			{
-				const uint32_t *src = pTex->CachedPixels.Pixels.get();
+				const uint32_t *src = cached_src;
 				const int srcW = pSurface->Wdt;
 				const int srcH = pSurface->Hgt;
 				if (srcW == iTexWdt && srcH == iTexHgt)
@@ -365,6 +446,15 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 		return false;
 	}
 
+	if (can_cache_array)
+	{
+		if (g_cached_mat_tex_array.Handle)
+			glDeleteTextures(1, &g_cached_mat_tex_array.Handle);
+		g_cached_mat_tex_array.Handle = hMaterialTexture;
+		g_cached_mat_tex_array.Key = std::move(array_cache_key);
+		bMaterialTextureCached = true;
+	}
+
 	// Announce the good news
 	LogF("  gl: Texturing uses %d slots at %dx%d (%d MB total)",
 		static_cast<int>(MaterialTextureMap.size()),
@@ -387,155 +477,141 @@ void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 	// everything clipped?
 	if (To.Wdt<=0 || To.Hgt<=0) return;
 
-	// Lock surfaces
-	// We clear the affected region here because ClearBoxDw allocates the
-	// main memory buffer for the box, so that only that box needs to be
-	// sent to the gpu, and not the whole texture, or every pixel
-	// separately. It's an important optimization.
+	// Lock surfaces for direct rect update without redundant GPU readback or zero-fill
 	for (auto & Surface : Surfaces)
 	{
 		if (!Surface->Lock()) return;
-		Surface->ClearBoxDw(To.x, To.y, To.Wdt, To.Hgt);
-	}
-
-	// Initialize up & down placement arrays. These arrays are always updated
-	// so that they contain the placement sums of C4LR_BiasDistanceY pixels
-	// above and below the current row.
-	int x, y;
-	int placementSumsWidth = C4LR_BiasDistanceX * 2 + To.Wdt;
-	std::unique_ptr<int[]> placementSumsUpBuf(new int [placementSumsWidth * 2]);
-	int *placementSumsUp = placementSumsUpBuf.get();
-	int *placementSumsDown = placementSumsUp + placementSumsWidth;
-	for(x = 0; x < placementSumsWidth; x++)
-	{
-		placementSumsUp[x] = 0;
-		placementSumsDown[x] = 0;
-		if (To.x + x - C4LR_BiasDistanceX < 0 || To.x + x - C4LR_BiasDistanceX >= iWidth) continue;
-		for(y = 1; y <= std::min(C4LR_BiasDistanceY, To.y); y++)
-			placementSumsUp[x] += pSource->_GetPlacement(To.x+x-C4LR_BiasDistanceX, To.y-y);
-		for(y = 1; y <= std::min(C4LR_BiasDistanceY, iHeight - 1 - To.y); y++)
-			placementSumsDown[x] += pSource->_GetPlacement(To.x+x-C4LR_BiasDistanceX, To.y+y);
+		if (!Surface->texture || !Surface->texture->LockForUpdate(To))
+		{
+			for (auto & S : Surfaces)
+				if (S->IsLocked()) S->Unlock();
+			return;
+		}
 	}
 
 	// Get tex refs (shortcut, we will use them quite heavily)
 	C4TexRef *texture[C4LR_SurfaceCount];
-	x = y = 0;
 	for(int i = 0; i < C4LR_SurfaceCount; i++)
 		texture[i] = Surfaces[i]->texture.get();
 
-	// Go through it from top to bottom
-	for(y = 0; y < To.Hgt; y++)
-	{
-		// Initialize left & right placement sums. These are meant to contain
-		// the placement sum of a (C4LR_BiasDistanceX, 2*C4LR_BiasDistanceY+1)
-		// rectangle left/right of the current pixel. So we initialise it to
-		// be correct at x=0. Note that the placementSum arrays don't contain
-		// information about the current row, therefore we need a special case
-		// for those pixels.
-		int sumLeft = 0, sumRight = 0;
-		for(x = 1; x <= std::min(C4LR_BiasDistanceX, To.x); x++)
-			sumLeft += pSource->_GetPlacement(To.x-x,To.y+y);
-		for(x = 1; x <= std::min(C4LR_BiasDistanceX, iWidth - 1 - To.x ); x++)
-			sumRight += pSource->_GetPlacement(To.x+x,To.y+y);
-		for (int i = 1; i <= C4LR_BiasDistanceX; i++) {
-			sumLeft += placementSumsUp[C4LR_BiasDistanceX - i];
-			sumLeft += placementSumsDown[C4LR_BiasDistanceX - i];
-			sumRight += placementSumsUp[C4LR_BiasDistanceX + i];
-			sumRight += placementSumsDown[C4LR_BiasDistanceX + i];
-		}
-
-		// Initialise up & down sums. Same principle as above, but slightly
-		// easier as we do not miss pixels if we just use the placement sums.
-		int sumUp = 0, sumDown = 0;
-		for (int i = -C4LR_BiasDistanceX; i <= C4LR_BiasDistanceX; i++) {
-			sumUp += placementSumsUp[C4LR_BiasDistanceX + i];
-			sumDown += placementSumsDown[C4LR_BiasDistanceX + i];
-		}
-
-		for(x = 0; x < To.Wdt; x++)
+	const int placementSumsWidth = C4LR_BiasDistanceX * 2 + To.Wdt;
+	C4MapParallelForRows(0, To.Hgt, To.Wdt, [&](int32_t y_start, int32_t y_end) {
+		// Initialize up & down placement arrays for this stripe's starting row y_start.
+		std::unique_ptr<int[]> placementSumsUpBuf(new int [placementSumsWidth * 2]);
+		int *placementSumsUp = placementSumsUpBuf.get();
+		int *placementSumsDown = placementSumsUp + placementSumsWidth;
+		const int baseY = To.y + y_start;
+		for (int x = 0; x < placementSumsWidth; x++)
 		{
-			int pixel = pSource->_GetPix(To.x+x, To.y+y);
-			int placement = pSource->_GetPlacement(To.x+x, To.y+y);
-
-			// Calculate bias. The scale here is the size of the rectangle (see above)
-			const int horizontalFactor = C4LR_BiasDistanceX * (2 * C4LR_BiasDistanceY + 1);
-			int horizontalBias = std::max(0, placement * horizontalFactor - sumRight) -
-			                     std::max(0, placement * horizontalFactor - sumLeft);
-			const int verticalFactor = C4LR_BiasDistanceY * (2 * C4LR_BiasDistanceX + 1);
-			int verticalBias = std::max(0, placement * verticalFactor - sumDown) -
-			                   std::max(0, placement * verticalFactor - sumUp);
-
-			// Maximum placement differences that make a difference in the result,  after which we are at the limits of
-			// what can be packed into a byte
-			const int maximumPlacementDifference = 40;
-			int horizontalBiasScaled = Clamp(horizontalBias * 127 / maximumPlacementDifference / horizontalFactor + 128, 0, 255);
-			int verticalBiasScaled = Clamp(verticalBias * 127 / maximumPlacementDifference / verticalFactor + 128, 0, 255);
-
-			// Collect data to save per pixel
-			unsigned char data[C4LR_SurfaceCount * 4];
-			memset(data, 0, sizeof(data));
-
-			data[C4LR_Material] = pixel;
-			data[C4LR_BiasX] = horizontalBiasScaled;
-			data[C4LR_BiasY] = verticalBiasScaled;
-			data[C4LR_Scaler] = CalculateScalerBitmask(x, y, To, pSource);
-			data[C4LR_Place] = placement;
-
-			for(int i = 0; i < C4LR_SurfaceCount; i++)
-				texture[i]->SetPix(To.x+x, To.y+y, 
-					RGBA(data[i*4+0], data[i*4+1], data[i*4+2], data[i*4+3]));
-
-			// Update sums (last column would be out-of-bounds, and not
-			// necessary as we will re-initialise it for the next row)
-			if (x < To.Wdt - 1) {
-				sumLeft -= placementSumsUp[x] + placementSumsDown[x];
-				sumLeft += placementSumsUp[x + C4LR_BiasDistanceX] + placementSumsDown[x + C4LR_BiasDistanceX];
-				sumRight -= placementSumsUp[x + C4LR_BiasDistanceX + 1] + placementSumsDown[x + C4LR_BiasDistanceX + 1];
-				sumUp -= placementSumsUp[x];
-				sumDown -= placementSumsDown[x];
-				sumRight += placementSumsUp[x + 2 * C4LR_BiasDistanceX + 1] + placementSumsDown[x + 2 * C4LR_BiasDistanceX + 1];
-				sumUp += placementSumsUp[x + 2 * C4LR_BiasDistanceX + 1];
-				sumDown += placementSumsDown[x + 2 * C4LR_BiasDistanceX + 1];
-			}
-
-			// Update left & right for next pixel in line
-			if(x + To.x + 1 < iWidth)
-				sumRight -= pSource->_GetPlacement(To.x+x + 1, To.y+y);
-			if(To.x+x + C4LR_BiasDistanceX + 1 < iWidth)
-				sumRight += pSource->_GetPlacement(To.x+x + C4LR_BiasDistanceX + 1, To.y+y);
-			sumLeft += placement;
-			if(To.x+x - C4LR_BiasDistanceX >= 0)
-				sumLeft -= pSource->_GetPlacement(To.x+x - C4LR_BiasDistanceX, To.y+y);
-
-			// Update up & down arrays (for next line already)
-			if (To.x + x >= C4LR_BiasDistanceX) {
-				if (To.y + y + 1 < iHeight)
-					placementSumsDown[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
-				if (To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
-					placementSumsDown[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
-				if (To.y + y - C4LR_BiasDistanceY >= 0)
-					placementSumsUp[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
-				placementSumsUp[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
-			}
+			placementSumsUp[x] = 0;
+			placementSumsDown[x] = 0;
+			const int sx = To.x + x - C4LR_BiasDistanceX;
+			if (sx < 0 || sx >= iWidth) continue;
+			for (int dy = 1; dy <= std::min(C4LR_BiasDistanceY, baseY); dy++)
+				placementSumsUp[x] += pSource->_GetPlacement(sx, baseY - dy);
+			for (int dy = 1; dy <= std::min(C4LR_BiasDistanceY, iHeight - 1 - baseY); dy++)
+				placementSumsDown[x] += pSource->_GetPlacement(sx, baseY + dy);
 		}
 
-		// Finish updating up & down arrays for the next line
-		if (To.x + x >= C4LR_BiasDistanceX)
+		for (int y = y_start; y < y_end; y++)
 		{
-			for (; x < std::min(placementSumsWidth, iWidth - To.x + C4LR_BiasDistanceX); x++) {
-				if (To.y + y + 1 < iHeight)
-					placementSumsDown[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
-				if (To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
-					placementSumsDown[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
-				if (To.y + y - C4LR_BiasDistanceY >= 0)
-					placementSumsUp[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
-				placementSumsUp[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+			int sumLeft = 0, sumRight = 0;
+			for (int x = 1; x <= std::min(C4LR_BiasDistanceX, To.x); x++)
+				sumLeft += pSource->_GetPlacement(To.x - x, To.y + y);
+			for (int x = 1; x <= std::min(C4LR_BiasDistanceX, iWidth - 1 - To.x); x++)
+				sumRight += pSource->_GetPlacement(To.x + x, To.y + y);
+			for (int i = 1; i <= C4LR_BiasDistanceX; i++)
+			{
+				sumLeft += placementSumsUp[C4LR_BiasDistanceX - i];
+				sumLeft += placementSumsDown[C4LR_BiasDistanceX - i];
+				sumRight += placementSumsUp[C4LR_BiasDistanceX + i];
+				sumRight += placementSumsDown[C4LR_BiasDistanceX + i];
+			}
+
+			int sumUp = 0, sumDown = 0;
+			for (int i = -C4LR_BiasDistanceX; i <= C4LR_BiasDistanceX; i++)
+			{
+				sumUp += placementSumsUp[C4LR_BiasDistanceX + i];
+				sumDown += placementSumsDown[C4LR_BiasDistanceX + i];
+			}
+
+			int x = 0;
+			for (; x < To.Wdt; x++)
+			{
+				int pixel = pSource->_GetPix(To.x + x, To.y + y);
+				int placement = pSource->_GetPlacement(To.x + x, To.y + y);
+
+				const int horizontalFactor = C4LR_BiasDistanceX * (2 * C4LR_BiasDistanceY + 1);
+				int horizontalBias = std::max(0, placement * horizontalFactor - sumRight) -
+				                     std::max(0, placement * horizontalFactor - sumLeft);
+				const int verticalFactor = C4LR_BiasDistanceY * (2 * C4LR_BiasDistanceX + 1);
+				int verticalBias = std::max(0, placement * verticalFactor - sumDown) -
+				                   std::max(0, placement * verticalFactor - sumUp);
+
+				const int maximumPlacementDifference = 40;
+				int horizontalBiasScaled = Clamp(horizontalBias * 127 / maximumPlacementDifference / horizontalFactor + 128, 0, 255);
+				int verticalBiasScaled = Clamp(verticalBias * 127 / maximumPlacementDifference / verticalFactor + 128, 0, 255);
+
+				unsigned char data[C4LR_SurfaceCount * 4] = {};
+				data[C4LR_Material] = pixel;
+				data[C4LR_BiasX] = horizontalBiasScaled;
+				data[C4LR_BiasY] = verticalBiasScaled;
+				data[C4LR_Scaler] = CalculateScalerBitmask(x, y, To, pSource);
+				data[C4LR_Place] = placement;
+
+				for (int i = 0; i < C4LR_SurfaceCount; i++)
+					texture[i]->SetPix(To.x + x, To.y + y,
+						RGBA(data[i * 4 + 0], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]));
+
+				if (x < To.Wdt - 1)
+				{
+					sumLeft -= placementSumsUp[x] + placementSumsDown[x];
+					sumLeft += placementSumsUp[x + C4LR_BiasDistanceX] + placementSumsDown[x + C4LR_BiasDistanceX];
+					sumRight -= placementSumsUp[x + C4LR_BiasDistanceX + 1] + placementSumsDown[x + C4LR_BiasDistanceX + 1];
+					sumUp -= placementSumsUp[x];
+					sumDown -= placementSumsDown[x];
+					sumRight += placementSumsUp[x + 2 * C4LR_BiasDistanceX + 1] + placementSumsDown[x + 2 * C4LR_BiasDistanceX + 1];
+					sumUp += placementSumsUp[x + 2 * C4LR_BiasDistanceX + 1];
+					sumDown += placementSumsDown[x + 2 * C4LR_BiasDistanceX + 1];
+				}
+
+				if (x + To.x + 1 < iWidth)
+					sumRight -= pSource->_GetPlacement(To.x + x + 1, To.y + y);
+				if (To.x + x + C4LR_BiasDistanceX + 1 < iWidth)
+					sumRight += pSource->_GetPlacement(To.x + x + C4LR_BiasDistanceX + 1, To.y + y);
+				sumLeft += placement;
+				if (To.x + x - C4LR_BiasDistanceX >= 0)
+					sumLeft -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+
+				if (To.x + x >= C4LR_BiasDistanceX)
+				{
+					if (To.y + y + 1 < iHeight)
+						placementSumsDown[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
+					if (To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
+						placementSumsDown[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
+					if (To.y + y - C4LR_BiasDistanceY >= 0)
+						placementSumsUp[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
+					placementSumsUp[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+				}
+			}
+
+			if (To.x + x >= C4LR_BiasDistanceX)
+			{
+				for (; x < std::min(placementSumsWidth, iWidth - To.x + C4LR_BiasDistanceX); x++)
+				{
+					if (To.y + y + 1 < iHeight)
+						placementSumsDown[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
+					if (To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
+						placementSumsDown[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
+					if (To.y + y - C4LR_BiasDistanceY >= 0)
+						placementSumsUp[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
+					placementSumsUp[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+				}
 			}
 		}
-	}
+	});
 
 	// done
-	placementSumsUpBuf.reset();
 	for (auto & Surface : Surfaces)
 		Surface->Unlock();
 }

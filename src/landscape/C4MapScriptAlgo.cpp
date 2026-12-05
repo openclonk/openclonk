@@ -20,6 +20,173 @@
 #include "C4Include.h"
 #include "landscape/C4MapScript.h"
 #include "lib/C4Random.h"
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <exception>
+#include <mutex>
+#include <system_error>
+#include <thread>
+
+namespace
+{
+	thread_local bool g_in_map_worker = false;
+
+	class C4MapRowPool
+	{
+	public:
+		C4MapRowPool()
+		{
+			unsigned hw = std::thread::hardware_concurrency();
+			unsigned count = hw > 2 ? std::min<unsigned>(8, hw) : (hw ? hw : 1);
+			if (count <= 1) return;
+			workers.reserve(count - 1);
+			for (unsigned i = 1; i < count; ++i)
+			{
+				try
+				{
+					workers.emplace_back([this, i]() { WorkerLoop(i); });
+				}
+				catch (const std::system_error &)
+				{
+					break;
+				}
+			}
+		}
+
+		~C4MapRowPool()
+		{
+			{
+				std::lock_guard<std::mutex> lk(mtx);
+				stopping = true;
+				++generation;
+			}
+			cv_start.notify_all();
+			for (auto &t : workers)
+			{
+				if (t.joinable()) t.join();
+			}
+		}
+
+		void Run(int32_t y0, int32_t y1, int32_t row_width, const std::function<void(int32_t, int32_t)> &fn)
+		{
+			const int32_t rows = y1 - y0;
+			if (rows <= 0) return;
+			if (g_in_map_worker || workers.empty() || rows < 8 || int64_t(rows) * row_width < 4096)
+			{
+				fn(y0, y1);
+				return;
+			}
+			const uint32_t total_threads = static_cast<uint32_t>(workers.size() + 1);
+			{
+				std::lock_guard<std::mutex> lk(mtx);
+				cur_y0 = y0;
+				cur_y1 = y1;
+				cur_fn = &fn;
+				cur_threads = total_threads;
+				cur_exception = nullptr;
+				remaining = workers.size();
+				++generation;
+			}
+			cv_start.notify_all();
+
+			// Calling thread executes stripe 0
+			std::exception_ptr main_exception;
+			g_in_map_worker = true;
+			const int32_t s0 = y0;
+			const int32_t e0 = y0 + (rows / static_cast<int32_t>(total_threads));
+			if (e0 > s0)
+			{
+				try
+				{
+					fn(s0, e0);
+				}
+				catch (...)
+				{
+					main_exception = std::current_exception();
+				}
+			}
+			g_in_map_worker = false;
+
+			std::exception_ptr worker_exception;
+			{
+				std::unique_lock<std::mutex> lk(mtx);
+				cv_done.wait(lk, [this]() { return remaining == 0; });
+				cur_fn = nullptr;
+				worker_exception = cur_exception;
+				cur_exception = nullptr;
+			}
+			if (main_exception) std::rethrow_exception(main_exception);
+			if (worker_exception) std::rethrow_exception(worker_exception);
+		}
+
+	private:
+		void WorkerLoop(unsigned idx)
+		{
+			g_in_map_worker = true;
+			uint64_t seen_gen = 0;
+			for (;;)
+			{
+				int32_t y0 = 0, y1 = 0;
+				uint32_t total_threads = 1;
+				const std::function<void(int32_t, int32_t)> *fn = nullptr;
+				{
+					std::unique_lock<std::mutex> lk(mtx);
+					cv_start.wait(lk, [this, seen_gen]() { return stopping || generation != seen_gen; });
+					if (stopping) return;
+					seen_gen = generation;
+					y0 = cur_y0;
+					y1 = cur_y1;
+					total_threads = cur_threads;
+					fn = cur_fn;
+				}
+				std::exception_ptr local_exc;
+				if (fn)
+				{
+					const int32_t rows = y1 - y0;
+					const int32_t s = y0 + (rows * static_cast<int32_t>(idx)) / static_cast<int32_t>(total_threads);
+					const int32_t e = y0 + (rows * static_cast<int32_t>(idx + 1)) / static_cast<int32_t>(total_threads);
+					if (e > s)
+					{
+						try
+						{
+							(*fn)(s, e);
+						}
+						catch (...)
+						{
+							local_exc = std::current_exception();
+						}
+					}
+				}
+				{
+					std::lock_guard<std::mutex> lk(mtx);
+					if (local_exc && !cur_exception)
+						cur_exception = local_exc;
+					if (--remaining == 0)
+						cv_done.notify_one();
+				}
+			}
+		}
+
+		std::mutex mtx;
+		std::condition_variable cv_start;
+		std::condition_variable cv_done;
+		std::vector<std::thread> workers;
+		uint64_t generation{0};
+		size_t remaining{0};
+		int32_t cur_y0{0}, cur_y1{0};
+		uint32_t cur_threads{1};
+		const std::function<void(int32_t, int32_t)> *cur_fn{nullptr};
+		std::exception_ptr cur_exception;
+		bool stopping{false};
+	};
+}
+
+void C4MapParallelForRows(int32_t y0, int32_t y1, int32_t row_width, const std::function<void(int32_t, int32_t)> &fn)
+{
+	static C4MapRowPool pool;
+	pool.Run(y0, y1, row_width, fn);
+}
 
 std::unique_ptr<C4MapScriptAlgo> FnParAlgo(C4PropList *algo_par);
 
@@ -159,10 +326,29 @@ C4MapScriptAlgoPolygon::C4MapScriptAlgoPolygon(const C4PropList *props)
 	empty = !!props->GetPropertyInt(P_Empty);
 	open = !!props->GetPropertyInt(P_Open);
 	if (open && !empty) throw C4AulExecError("C4MapScriptAlgoPolygon: Only empty polygons may be open.");
+	if (!poly.empty())
+	{
+		int32_t min_x = poly[0].x, max_x = poly[0].x;
+		int32_t min_y = poly[0].y, max_y = poly[0].y;
+		for (const auto &pt : poly)
+		{
+			if (pt.x < min_x) min_x = pt.x;
+			if (pt.x > max_x) max_x = pt.x;
+			if (pt.y < min_y) min_y = pt.y;
+			if (pt.y > max_y) max_y = pt.y;
+		}
+		int32_t pad = Abs(wdt);
+		bbox_min_x = min_x - pad;
+		bbox_max_x = max_x + pad;
+		bbox_min_y = min_y - pad;
+		bbox_max_y = max_y + pad;
+	}
 }
 
 bool C4MapScriptAlgoPolygon::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const
 {
+	if (poly.empty()) return false;
+	if (x < bbox_min_x || x > bbox_max_x || y < bbox_min_y || y > bbox_max_y) return false;
 	// Evaluate MAPALGO_Polygon at x,y: Return 1 for pixels within the polygon or its borders, 0 otherwise
 	int32_t crossings = 0;
 	for (size_t i=0; i<poly.size(); ++i)
@@ -261,6 +447,60 @@ void C4MapScriptAlgoModifier::Clear()
 	// Child algos are owned by this algo, so delete them
 	for (auto & operand : operands) operand.reset();
 	operands.clear();
+}
+
+bool C4MapScriptAlgoModifier::ReferencesLayer(const C4MapScriptLayer *target) const
+{
+	for (const auto &op : operands)
+		if (op && op->ReferencesLayer(target))
+			return true;
+	return false;
+}
+
+bool C4MapScriptAlgoModifier::AlwaysWritesPixel() const
+{
+	if (operands.empty()) return false;
+	for (const auto &op : operands)
+		if (!op || !op->AlwaysWritesPixel())
+			return false;
+	return true;
+}
+
+void C4MapScriptAlgoAnd::PrepareForRect(const C4Rect &rc) const
+{
+	for (const auto &op : operands)
+		if (op) op->PrepareForRect(rc);
+}
+
+void C4MapScriptAlgoOr::PrepareForRect(const C4Rect &rc) const
+{
+	for (const auto &op : operands)
+		if (op) op->PrepareForRect(rc);
+}
+
+void C4MapScriptAlgoNot::PrepareForRect(const C4Rect &rc) const
+{
+	for (const auto &op : operands)
+		if (op) op->PrepareForRect(rc);
+}
+
+void C4MapScriptAlgoXor::PrepareForRect(const C4Rect &rc) const
+{
+	for (const auto &op : operands)
+		if (op) op->PrepareForRect(rc);
+}
+
+void C4MapScriptAlgoOffset::PrepareForRect(const C4Rect &rc) const
+{
+	C4Rect shifted(rc.x - ox, rc.y - oy, rc.Wdt, rc.Hgt);
+	for (const auto &op : operands)
+		if (op) op->PrepareForRect(shifted);
+}
+
+void C4MapScriptAlgoFilter::PrepareForRect(const C4Rect &rc) const
+{
+	for (const auto &op : operands)
+		if (op) op->PrepareForRect(rc);
 }
 
 bool C4MapScriptAlgoAnd::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const
@@ -440,13 +680,67 @@ C4MapScriptAlgoBorder::C4MapScriptAlgoBorder(const C4PropList *props) : C4MapScr
 	}
 }
 
+void C4MapScriptAlgoBorder::PrepareForRect(const C4Rect &rc) const
+{
+	const int32_t pad_l = std::max(left[0], left[1]);
+	const int32_t pad_r = std::max(right[0], right[1]);
+	const int32_t pad_t = std::max(top[0], top[1]);
+	const int32_t pad_b = std::max(bottom[0], bottom[1]);
+	C4Rect padded(rc.x - pad_l, rc.y - pad_t, rc.Wdt + pad_l + pad_r, rc.Hgt + pad_t + pad_b);
+	if (padded.Wdt <= 0 || padded.Hgt <= 0 || int64_t(padded.Wdt) * padded.Hgt > 2000000)
+	{
+		cache_rc = C4Rect(0, 0, 0, 0);
+		cache_val.clear();
+		cache_fg.clear();
+		cache_bg.clear();
+		return;
+	}
+	const C4MapScriptAlgo &l = *operands[0];
+	l.PrepareForRect(padded);
+	const size_t total = static_cast<size_t>(padded.Wdt) * static_cast<size_t>(padded.Hgt);
+	cache_val.resize(total);
+	cache_fg.resize(total);
+	cache_bg.resize(total);
+	cache_rc = padded;
+	C4MapParallelForRows(0, padded.Hgt, padded.Wdt, [&](int32_t y_start, int32_t y_end) {
+		for (int32_t ry = y_start; ry < y_end; ++ry)
+		{
+			const int32_t py = padded.y + ry;
+			const size_t row_off = static_cast<size_t>(ry) * static_cast<size_t>(padded.Wdt);
+			for (int32_t rx = 0; rx < padded.Wdt; ++rx)
+			{
+				uint8_t tfg = 0, tbg = 0;
+				const bool v = l(padded.x + rx, py, tfg, tbg);
+				cache_val[row_off + rx] = v ? 1 : 0;
+				cache_fg[row_off + rx] = tfg;
+				cache_bg[row_off + rx] = tbg;
+			}
+		}
+	});
+}
+
 bool C4MapScriptAlgoBorder::operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const
 {
 	// Evaluate MAPALGO_Border at x,y: Check if position is at a border of operand layer
 	// For borders inside operand layer, return the operand material. For outside borders, just return 1. For non-borders, return 0.
-	// Are we inside or outside?
 	const C4MapScriptAlgo &l = *operands[0];
-	bool inside = l(x,y,fg,bg);
+	const bool use_cache = !cache_val.empty();
+	auto eval_cached = [&](int32_t qx, int32_t qy, uint8_t &ofg, uint8_t &obg, bool want_mat) -> bool {
+		if (use_cache && qx >= cache_rc.x && qx < cache_rc.x + cache_rc.Wdt &&
+		    qy >= cache_rc.y && qy < cache_rc.y + cache_rc.Hgt)
+		{
+			const size_t idx = static_cast<size_t>(qy - cache_rc.y) * static_cast<size_t>(cache_rc.Wdt) + static_cast<size_t>(qx - cache_rc.x);
+			if (want_mat)
+			{
+				ofg = cache_fg[idx];
+				obg = cache_bg[idx];
+			}
+			return cache_val[idx] != 0;
+		}
+		return l(qx, qy, ofg, obg);
+	};
+	// Are we inside or outside?
+	bool inside = eval_cached(x, y, fg, bg, true);
 	// Check four sideways directions
 	const int32_t *ymove[] = { top, bottom }, *xmove [] ={ left, right };
 	const int32_t d[] = { -1, +1 };
@@ -455,11 +749,11 @@ bool C4MapScriptAlgoBorder::operator () (int32_t x, int32_t y, uint8_t& fg, uint
 		uint8_t fake_fg, fake_bg;
 		int32_t hgt = ymove[inside!=!dir][!inside];
 		for (int32_t dy=0; dy<hgt; ++dy)
-			if (inside==!l(x,y+d[dir]*(dy+1), fake_fg, fake_bg))
+			if (inside==!eval_cached(x,y+d[dir]*(dy+1), fake_fg, fake_bg, false))
 				return true;
 		int32_t wdt = xmove[inside!=!dir][!inside];
 		for (int32_t dx=0; dx<wdt; ++dx)
-			if (inside==!l(x+d[dir]*(dx+1),y, fake_fg, fake_bg))
+			if (inside==!eval_cached(x+d[dir]*(dx+1),y, fake_fg, fake_bg, false))
 				return true;
 	}
 	// Not on border

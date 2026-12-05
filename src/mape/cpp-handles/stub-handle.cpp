@@ -52,6 +52,19 @@ bool C4Surface::Unlock() { return false; }
 DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation) { return 0; }
 
 uint32_t C4DecodedImage::ComputeAverageColor() const { return 0; }
+uint64_t C4DecodedImage::ComputePixelFingerprint() const { return 0; }
+
+void C4MaterialTextureCache::SetEnabled(bool) {}
+bool C4MaterialTextureCache::IsEnabled() { return false; }
+void C4MaterialTextureCache::SetPaused(bool) {}
+void C4MaterialTextureCache::PrewarmDirectoryAsync(const char *) {}
+bool C4MaterialTextureCache::IsTrackedDir(const char *) { return false; }
+bool C4MaterialTextureCache::HasPrewarmedDir(const char *) { return false; }
+bool C4MaterialTextureCache::GetFileStamp(const char *, uint64_t &, int64_t &) { return false; }
+bool C4MaterialTextureCache::TryGet(const std::string &, C4CachedMaterialTexture &) { return false; }
+void C4MaterialTextureCache::Store(const std::string &, C4CachedMaterialTexture) {}
+void C4MaterialTextureCache::ClearSurfaces() {}
+void C4MaterialTextureCache::Shutdown() {}
 
 struct C4ImagePreloader::Impl {};
 C4ImagePreloader::C4ImagePreloader() = default;
@@ -72,6 +85,7 @@ C4TexRef::~C4TexRef() {}
 C4Pattern::C4Pattern() {}
 void C4Pattern::Clear() {}
 bool C4Pattern::Set(C4Surface *, int) { return false; }
+bool C4Pattern::SetFromPixels(C4Surface *, int, std::shared_ptr<const C4SharedPixels>, const uint32_t *) { return false; }
 DWORD C4Pattern::PatternClr(unsigned int, unsigned int) const { return 0; }
 C4Pattern& C4Pattern::operator=(C4Pattern const&) { return *this; }
 

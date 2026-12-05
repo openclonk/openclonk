@@ -22,6 +22,7 @@
 #include "game/C4Application.h"
 
 #include "C4Version.h"
+#include "c4group/C4PackCache.h"
 #include "control/C4Control.h"
 #include "control/C4GameSave.h"
 #include "editor/C4Console.h"
@@ -676,6 +677,9 @@ void C4Application::Clear()
 	RestoreVideoMode();
 	// clear editcursor holding graphics before clearing draw
 	::Console.EditCursor.Clear();
+	// Clear background pre-warmer caches before tearing down OpenGL / exit
+	C4PackCache::Shutdown();
+	C4MaterialTextureCache::Shutdown();
 	// Clear direct draw (late, because it's needed for e.g. Log)
 	if (pDraw) { delete pDraw; pDraw=nullptr; }
 	// Close window

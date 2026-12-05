@@ -59,6 +59,39 @@ public:
 	};
 
 	bool fColorBitmapAutoCreated;  // if set, the color-by-owner-bitmap has been created automatically by all blue shades of the bitmap
+	bool fColorByOwnerRequested{false}; // preserved across lazy load so IsColorByOwner() stays deterministic
+
+	struct LazyBitmapDesc
+	{
+		bool pending{false};
+		bool fColorByOwner{false};
+		int bmp_scale{1}, ovl_scale{1}, nrm_scale{1};
+		std::string group_name;
+		std::string bmp_name, ovl_name, nrm_name;
+		std::string bmp_path, ovl_path, nrm_path;
+		StdBuf bmp_raw, ovl_raw, nrm_raw;
+		std::string bmp_ext, ovl_ext, nrm_ext;
+		void Clear()
+		{
+			pending = false;
+			fColorByOwner = false;
+			bmp_scale = ovl_scale = nrm_scale = 1;
+			group_name.clear();
+			bmp_name.clear(); ovl_name.clear(); nrm_name.clear();
+			bmp_path.clear(); ovl_path.clear(); nrm_path.clear();
+			bmp_raw.Clear(); ovl_raw.Clear(); nrm_raw.Clear();
+			bmp_ext.clear(); ovl_ext.clear(); nrm_ext.clear();
+		}
+	};
+	LazyBitmapDesc LazyBmp;
+
+	void EnsureBitmapLoaded();
+	void ClearOwnBitmapSurfaces();
+	int GetBitmapScale() const;
+	bool HasBitmap() const
+	{
+		return Type == TYPE_Bitmap && (LazyBmp.pending || Bmp.Bitmap != nullptr);
+	}
 
 	C4Surface *GetBitmap(DWORD dwClr=0); 
 
@@ -74,7 +107,7 @@ public:
 	void Clear(); // clear fields; delete additional graphics
 	bool IsMesh() const { return Type == TYPE_Mesh; }
 	bool IsColorByOwner() // returns whether ColorByOwner-surfaces have been created
-	{ return Type == TYPE_Mesh || (Type == TYPE_Bitmap && !!Bmp.BitmapClr); } // Mesh can always apply PlayerColor (if used in its material)
+	{ return Type == TYPE_Mesh || (Type == TYPE_Bitmap && (!!Bmp.BitmapClr || fColorByOwnerRequested)); } // Mesh can always apply PlayerColor (if used in its material)
 
 	void Draw(C4Facet &cgo, DWORD iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans);
 

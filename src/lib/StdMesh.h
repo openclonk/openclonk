@@ -210,20 +210,22 @@ public:
 	void PostInit();
 
 #ifndef USE_CONSOLE
-	GLuint GetVBO() const { return vbo; }
-	GLuint GetIBO() const { return ibo; }
-	unsigned int GetVAOID() const { return vaoid; }
+	GLuint GetVBO() const { EnsureGLBuffers(); return vbo; }
+	GLuint GetIBO() const { EnsureGLBuffers(); return ibo; }
+	unsigned int GetVAOID() const { EnsureGLBuffers(); return vaoid; }
 #endif
 
 	void SetLabel(const std::string &label) { Label = label; }
 
 private:
 #ifndef USE_CONSOLE
-	GLuint vbo{0};
-	GLuint ibo{0};
-	unsigned int vaoid{0};
-	void UpdateVBO();
-	void UpdateIBO();
+	mutable GLuint vbo{0};
+	mutable GLuint ibo{0};
+	mutable unsigned int vaoid{0};
+	mutable bool gl_buffers_ready{false};
+	void EnsureGLBuffers() const;
+	void UpdateVBO() const;
+	void UpdateIBO() const;
 #endif
 
 	StdMesh(const StdMesh& other) = delete;

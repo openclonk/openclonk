@@ -126,10 +126,20 @@ protected:
 	std::vector<C4Value> OwnedPropLists;
 
 	C4AulErrorHandler *ErrorHandler;
+	bool BulkLoading{false};
+	std::vector<C4ScriptHost *> DeferredPreparseOrder;
 
 public:
 	int warnCnt{0}, errCnt{0}; // number of warnings/errors
 	int lineCnt{0}; // line count parsed
+
+	void BeginBulkLoad() { BulkLoading = true; }
+	void CancelBulkLoad() { BulkLoading = false; DeferredPreparseOrder.clear(); }
+	bool IsBulkLoading() const { return BulkLoading; }
+	void QueueDeferredPreparse(C4ScriptHost *host);
+	void RemoveDeferredPreparse(C4ScriptHost *host);
+	void FlushDeferredPreparse();
+	void EndBulkLoad() { BulkLoading = false; FlushDeferredPreparse(); }
 
 	C4ValueMapNames GlobalNamedNames;
 	C4ValueMapData GlobalNamed;

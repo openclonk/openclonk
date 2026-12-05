@@ -24,6 +24,8 @@
 #include "graphics/StdPNG.h"
 #include "landscape/C4Landscape.h"
 
+#include <unordered_map>
+
 // -------------------------------------- C4TextureShape
 
 void C4TextureShape::Clear()
@@ -55,7 +57,8 @@ bool C4TextureShape::Load(C4Group &group, const char *filename, int32_t base_tex
 	shape_border_x.resize(255, false);
 	shape_border_y.resize(255, false);
 	// Create shape data surface as downscaled version where equal pixel colors are assigned the same index
-	std::map<uint32_t, uint8_t> clr2shape;
+	std::unordered_map<uint32_t, uint8_t> clr2shape;
+	clr2shape.reserve(64);
 	std::vector<int32_t> first_px_pos_x(255), first_px_pos_y(255);
 	if (!data.Create(base_tex_wdt, base_tex_hgt)) return false;
 	for (int32_t y = 0; y < data.Hgt; ++y)

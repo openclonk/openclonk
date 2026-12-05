@@ -21,6 +21,7 @@
 
 #include "C4Include.h"
 #include "c4group/C4Group.h"
+#include "c4group/C4PackCache.h"
 
 #include "c4group/C4Components.h"
 #include "lib/C4InputValidation.h"
@@ -591,6 +592,7 @@ struct C4Group::P
 	C4GroupEntry *FirstEntry = nullptr;
 	BYTE *pInMemEntry = nullptr;
 	size_t iInMemEntrySize = 0; // for reading from entries prefetched into memory
+	std::shared_ptr<const std::vector<uint8_t>> CachedEntryBuf;
 #ifdef _DEBUG
 	std::string sPrevAccessedEntry;
 #endif
@@ -748,7 +750,7 @@ bool C4Group::OpenReal(const char *filename)
 	p->FileName = filename;
 
 	// Folder
-	if (DirectoryExists(GetName()))
+	if (C4PackCache::HasDirectory(GetName()) || DirectoryExists(GetName()))
 	{
 		// Ignore
 		if (C4Group_TestIgnore(filename))
@@ -851,6 +853,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
 	// Folder: add file to folder immediately
 	if (p->SourceType == P::ST_Unpacked)
 	{
+		C4PackCache::InvalidatePath(GetName());
 		// Close open StdFile
 		p->StdFile.Close();
 
@@ -1443,7 +1446,7 @@ bool C4Group::Read(void *buffer, size_t size)
 	if (p->pInMemEntry)
 	{
 		if (p->iInMemEntrySize < size) return Error("ReadCached:");
-		memcpy(buffer, p->pInMemEntry, size);
+		if (size > 0) memcpy(buffer, p->pInMemEntry, size);
 		p->iInMemEntrySize -= size;
 		p->pInMemEntry += size;
 		return true;
@@ -1670,6 +1673,8 @@ bool C4Group::Delete(const char *files, bool recursive)
 	}
 
 	// Delete all matching Entries
+	if (p->SourceType == P::ST_Unpacked)
+		C4PackCache::InvalidatePath(GetName());
 	ResetSearch();
 	while ((tentry = SearchNextEntry(files)))
 	{
@@ -1704,6 +1709,8 @@ bool C4Group::Delete(const char *files, bool recursive)
 
 bool C4Group::DeleteEntry(const char *filename, bool do_recycle)
 {
+	if (p->SourceType == P::ST_Unpacked)
+		C4PackCache::InvalidatePath(GetName());
 	switch (p->SourceType)
 	{
 	case P::ST_Packed:
@@ -1751,6 +1758,8 @@ bool C4Group::Rename(const char *filename, const char *new_name)
 		printf("Renaming %s to %s...\n",filename, new_name);
 	}
 
+	if (p->SourceType == P::ST_Unpacked)
+		C4PackCache::InvalidatePath(GetName());
 	switch (p->SourceType)
 	{
 	case P::ST_Packed:
@@ -1994,7 +2003,7 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 
 	// Folder: Simply set status and return
 	std::string path = GetFullName();
-	if (DirectoryExists(path.c_str()))
+	if (C4PackCache::HasDirectory(path.c_str()) || DirectoryExists(path.c_str()))
 	{
 		p->FileName = path;
 		p->SourceType = P::ST_Unpacked;
@@ -2183,13 +2192,16 @@ bool C4Group::SetFilePtr2Entry(const char *entry_name, bool needs_to_be_a_group)
 	// Read cached entries directly from memory (except child groups. that is not supported.)
 	if (entry && entry->MemoryBuffer && !needs_to_be_a_group)
 	{
+		p->CachedEntryBuf.reset();
 		p->pInMemEntry = entry->MemoryBuffer;
 		p->iInMemEntrySize = entry->Size;
 		return true;
 	}
 	else
 	{
+		p->CachedEntryBuf.reset();
 		p->pInMemEntry = nullptr;
+		p->iInMemEntrySize = 0;
 	}
 
 	// Not cached. Access from disk.
@@ -2206,9 +2218,24 @@ bool C4Group::SetFilePtr2Entry(const char *entry_name, bool needs_to_be_a_group)
 	case P::ST_Unpacked:
 	{
 		p->StdFile.Close();
+		p->StdFile.Name.clear();
 		std::string path(GetName());
 		AppendBackslash(path);
 		path += entry_name;
+		if (!needs_to_be_a_group)
+		{
+			if (auto cached = C4PackCache::TryGetFile(path.c_str()))
+			{
+				if (cached->size() == p->iCurrFileSize)
+				{
+					static BYTE kEmptyCachedByte = 0;
+					p->CachedEntryBuf = std::move(cached);
+					p->pInMemEntry = p->CachedEntryBuf->empty() ? &kEmptyCachedByte : const_cast<BYTE *>(p->CachedEntryBuf->data());
+					p->iInMemEntrySize = p->CachedEntryBuf->size();
+					return true;
+				}
+			}
+		}
 		return p->StdFile.Open(path.c_str(), needs_to_be_a_group);
 	}
 
@@ -2577,7 +2604,7 @@ bool C4Group::EnsureChildFilePtr(C4Group *child)
 
 	// Open standard file is not the child file     ...or StdFile ptr does not match child->FilePtr
 	std::string child_path = FormatString("%s%c%s", GetName(), DirectorySeparator, GetFilename(child->GetName()));
-	if (!ItemIdentical(p->StdFile.Name.c_str(), child_path.c_str()))
+	if (p->pInMemEntry || !p->StdFile.IsOpen() || !ItemIdentical(p->StdFile.Name.c_str(), child_path.c_str()))
 	{
 		// Reopen correct child stdfile
 		if (!SetFilePtr2Entry(GetFilename(child->GetName()), true))

@@ -36,6 +36,8 @@ enum C4AulScriptState
 	ASS_PARSED      // byte code generated
 };
 
+struct C4AulDeferredDiagnostic;
+
 // generic script host for objects
 class C4ScriptHost: public C4ComponentHost
 {
@@ -66,6 +68,9 @@ protected:
 	virtual bool ReloadScript(const char *szPath, const char *szLanguage);
 
 	bool Preparse(); // preparse script; return if successfull
+	bool BeginPreparse();
+	void ParseAST(std::vector<C4AulDeferredDiagnostic> *deferred_diagnostics);
+	void FinishPreparse();
 	virtual bool Parse(); // parse preparsed script; return if successfull
 	virtual void UnLink(); // reset to unlinked state
 
@@ -113,6 +118,7 @@ protected:
 private:
 	std::map<const char*, std::bitset<(size_t)C4AulWarningId::WarningCount>> enabledWarnings;
 	std::unique_ptr<::aul::ast::Script> ast;
+	bool DeferredPreparse{false};
 };
 
 // script host for System.ocg scripts and scenario section Objects.c

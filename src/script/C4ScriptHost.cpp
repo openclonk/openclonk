@@ -65,6 +65,11 @@ void C4ScriptHost::Clear()
 	Appends.clear();
 	// reset flags
 	State = ASS_NONE;
+	if (DeferredPreparse)
+	{
+		if (Engine) Engine->RemoveDeferredPreparse(this);
+		DeferredPreparse = false;
+	}
 	enabledWarnings.clear();
 }
 
@@ -135,6 +140,11 @@ void C4ScriptHost::DeleteOwnedPropLists()
 
 void C4ScriptHost::Unreg()
 {
+	if (DeferredPreparse)
+	{
+		if (Engine) Engine->RemoveDeferredPreparse(this);
+		DeferredPreparse = false;
+	}
 	// remove from list
 	if (Prev) Prev->Next = Next; else if (Engine) Engine->Child0 = Next;
 	if (Next) Next->Prev = Prev; else if (Engine) Engine->ChildL = Prev;

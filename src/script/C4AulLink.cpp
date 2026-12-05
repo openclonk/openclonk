@@ -17,6 +17,13 @@
 
 #include "C4Include.h"
 #include "script/C4Aul.h"
+#include "script/C4AulParse.h"
+
+#include <atomic>
+#include <exception>
+#include <mutex>
+#include <numeric>
+#include <thread>
 
 #include "game/C4Game.h"
 #include "landscape/C4Material.h"
@@ -162,8 +169,133 @@ void C4AulScriptEngine::UnLink()
 	// variable or constant at runtime by removing it from the script.
 }
 
+void C4AulScriptEngine::QueueDeferredPreparse(C4ScriptHost *host)
+{
+	if (host)
+		DeferredPreparseOrder.push_back(host);
+}
+
+void C4AulScriptEngine::RemoveDeferredPreparse(C4ScriptHost *host)
+{
+	DeferredPreparseOrder.erase(
+		std::remove(DeferredPreparseOrder.begin(), DeferredPreparseOrder.end(), host),
+		DeferredPreparseOrder.end());
+}
+
+void C4AulScriptEngine::FlushDeferredPreparse()
+{
+	std::vector<C4ScriptHost *> queued;
+	queued.swap(DeferredPreparseOrder);
+
+	std::vector<C4ScriptHost *> pending;
+	pending.reserve(queued.size());
+	for (C4ScriptHost *s : queued)
+	{
+		if (s && s->DeferredPreparse)
+		{
+			s->DeferredPreparse = false;
+			if (s->BeginPreparse())
+				pending.push_back(s);
+		}
+	}
+	// Defensive fallback for any host flagged without queue entry
+	for (C4ScriptHost *s = Child0; s; s = s->Next)
+	{
+		if (s->DeferredPreparse)
+		{
+			s->DeferredPreparse = false;
+			if (s->BeginPreparse())
+				pending.push_back(s);
+		}
+	}
+	if (pending.empty())
+		return;
+
+	std::vector<std::vector<C4AulDeferredDiagnostic>> diagnostics(pending.size());
+
+	// Schedule largest scripts first so no single giant script creates a worker tail.
+	std::vector<size_t> order(pending.size());
+	std::iota(order.begin(), order.end(), 0);
+	std::sort(order.begin(), order.end(), [&pending](size_t a, size_t b)
+	{
+		return pending[a]->Script.size() > pending[b]->Script.size();
+	});
+
+	const size_t hw = std::max<size_t>(1, std::thread::hardware_concurrency());
+	const size_t workers = (pending.size() >= 8) ? std::min<size_t>(hw, pending.size()) : 1;
+
+	if (workers <= 1)
+	{
+		for (size_t idx : order)
+			pending[idx]->ParseAST(&diagnostics[idx]);
+	}
+	else
+	{
+		std::atomic<size_t> next_slot{0};
+		std::mutex exc_mtx;
+		std::exception_ptr first_exc;
+		auto worker_fn = [&]()
+		{
+			for (;;)
+			{
+				const size_t slot = next_slot.fetch_add(1, std::memory_order_relaxed);
+				if (slot >= order.size()) break;
+				const size_t idx = order[slot];
+				try
+				{
+					pending[idx]->ParseAST(&diagnostics[idx]);
+				}
+				catch (...)
+				{
+					std::lock_guard<std::mutex> lk(exc_mtx);
+					if (!first_exc) first_exc = std::current_exception();
+					break;
+				}
+			}
+		};
+
+		std::vector<std::thread> threads;
+		threads.reserve(workers - 1);
+		for (size_t i = 1; i < workers; ++i)
+		{
+			try
+			{
+				threads.emplace_back(worker_fn);
+			}
+			catch (const std::system_error &)
+			{
+				break;
+			}
+		}
+		worker_fn();
+		for (auto &t : threads)
+			t.join();
+		if (first_exc)
+			std::rethrow_exception(first_exc);
+	}
+
+	// Replay diagnostics and run C4AulCompiler::Preparse in exact original load order.
+	for (size_t i = 0; i < pending.size(); ++i)
+	{
+		for (const auto &d : diagnostics[i])
+		{
+			if (d.is_error)
+			{
+				++errCnt;
+				ErrorHandler->OnError(d.message.c_str());
+			}
+			else
+			{
+				ErrorHandler->OnWarning(d.message.c_str());
+			}
+		}
+		pending[i]->FinishPreparse();
+	}
+}
+
 void C4AulScriptEngine::Link(C4DefList *rDefs)
 {
+	FlushDeferredPreparse();
 	try
 	{
 		// resolve appends

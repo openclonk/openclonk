@@ -42,24 +42,34 @@ struct C4ScriptOpDef
 
 extern const C4ScriptOpDef C4ScriptOpMap[];
 
+struct C4AulDeferredDiagnostic
+{
+	bool is_error;
+	std::string message;
+};
+
 class C4AulParse
 {
 public:
+	using DeferredDiagnostic = C4AulDeferredDiagnostic;
+
 	C4AulParse(class C4ScriptHost *host);
 	C4AulParse(C4AulScriptFunc * Fn, C4AulScriptContext* context, C4AulScriptEngine *Engine);
 	~C4AulParse();
+	void SetDeferredDiagnostics(std::vector<DeferredDiagnostic> *out) { DeferredDiagnostics = out; }
 	std::unique_ptr<::aul::ast::FunctionDecl> Parse_DirectExec(const char *code, bool whole_function);
 	std::unique_ptr<::aul::ast::Script> Parse_Script(C4ScriptHost *);
 
 private:
 	C4AulScriptFunc *Fn; C4ScriptHost * Host; C4ScriptHost * pOrgScript;
 	C4AulScriptEngine *Engine;
+	std::vector<DeferredDiagnostic> *DeferredDiagnostics{nullptr};
 	const char *SPos; // current position in the script
 	const char *TokenSPos; // start of the current token in the script
 	std::string Idtf; // current identifier (cut to C4AUL_MAX_Identifier characters)
 	C4AulTokenType TokenType; // current token type
 	int32_t cInt; // current int constant
-	C4String * cStr; // current string constant
+	std::string cStr; // current string constant
 	C4AulScriptContext* ContextToExecIn;
 	void Parse_Function(bool parse_for_direct_exec);
 	void Parse_WarningPragma();

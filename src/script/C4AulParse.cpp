@@ -138,7 +138,10 @@ void C4AulParse::Warn(C4AulWarningId warning, ...)
 	std::string Buf = FormatStringV(C4AulWarningMessages[static_cast<size_t>(warning)], args);
 	AppendPosition(Buf);
 	Buf += FormatString(" [%s]", C4AulWarningIDs[static_cast<size_t>(warning)]);
-	Engine->GetErrorHandler()->OnWarning(Buf.c_str());
+	if (DeferredDiagnostics)
+		DeferredDiagnostics->push_back({false, std::move(Buf)});
+	else
+		Engine->GetErrorHandler()->OnWarning(Buf.c_str());
 	va_end(args);
 }
 
@@ -333,10 +336,12 @@ int C4AulParse::GetOperator(const char* pScript)
 	unsigned int i;
 
 	if (!*pScript) return 0;
-	// operators are not alphabetical
-	if ((*pScript >= 'a' && *pScript <= 'z') ||
-	    (*pScript >= 'A' && *pScript <= 'Z'))
+	switch (*pScript)
 	{
+	case '+': case '-': case '~': case '!': case '*': case '/': case '%':
+	case '<': case '>': case '=': case '&': case '^': case '|': case '?':
+		break;
+	default:
 		return -1;
 	}
 
@@ -359,10 +364,8 @@ int C4AulParse::GetOperator(const char* pScript)
 
 void C4AulParse::ClearToken()
 {
-	// if last token was a string, make sure its ref is deleted
-	if (TokenType == ATT_STRING && cStr)
+	if (TokenType == ATT_STRING)
 	{
-		cStr->DecRef();
 		TokenType = ATT_INVALID;
 	}
 }
@@ -426,23 +429,18 @@ C4AulTokenType C4AulParse::GetNextToken()
 			return ATT_INT;
 		}
 	}
-	else if (C == '-' && *SPos == '>' && *(SPos + 1) == '~')
-		{ SPos+=2; return ATT_CALLFS;}// "->~"
-	else if (C == '-' && *SPos == '>')
-		{ ++SPos;  return ATT_CALL; } // "->"
-	else if ((cInt = GetOperator(SPos - 1)) != -1)
-	{
-		SPos += std::strlen(C4ScriptOpMap[cInt].Identifier) - 1;
-		return ATT_OPERATOR;
-	}
-	else if (C == '=') return ATT_SET;    // "="
 	else if (C == '{') return ATT_BLOPEN; // "{"
 	else if (C == '}') return ATT_BLCLOSE;// "}"
+	else if (C == '[') return ATT_BOPEN2; // "["
+	else if (C == ']') return ATT_BCLOSE2;// "]"
+	else if (C == '.' && *SPos == '.' && *(SPos + 1) == '.')
+		{ SPos+=2; return ATT_LDOTS; } // "..."
+	else if (C == '.') return ATT_DOT;    // "."
+	else if (C == ':') return ATT_COLON;  // ":"
 	else if (C == '"')
 	{
 		// string
-		std::string strbuf;
-		strbuf.reserve(512); // assume most strings to be smaller than this
+		cStr.clear();
 		// string end
 		while (*SPos != '"')
 		{
@@ -451,10 +449,10 @@ C4AulTokenType C4AulParse::GetNextToken()
 			if (C == '\\') // escape
 				switch (*SPos)
 				{
-				case '"':  ++SPos; strbuf.push_back('"');  break;
-				case '\\': ++SPos; strbuf.push_back('\\'); break;
-				case 'n':  ++SPos; strbuf.push_back('\n'); break;
-				case 't':  ++SPos; strbuf.push_back('\t'); break;
+				case '"':  ++SPos; cStr.push_back('"');  break;
+				case '\\': ++SPos; cStr.push_back('\\'); break;
+				case 'n':  ++SPos; cStr.push_back('\n'); break;
+				case 't':  ++SPos; cStr.push_back('\t'); break;
 				case 'x':
 				{
 					++SPos;
@@ -463,7 +461,7 @@ C4AulTokenType C4AulParse::GetNextToken()
 					if (!std::isxdigit(*SPos))
 					{
 						Warn(C4AulWarningId::invalid_hex_escape);
-						strbuf.push_back('\\'); strbuf.push_back('x');
+						cStr.push_back('\\'); cStr.push_back('x');
 					}
 					else
 					{
@@ -479,7 +477,7 @@ C4AulTokenType C4AulParse::GetNextToken()
 								ch += *SPos - 'A' + 10;
 							++SPos;
 						};
-						strbuf.push_back(ch);
+						cStr.push_back(ch);
 					}
 					break;
 				}
@@ -492,13 +490,13 @@ C4AulTokenType C4AulParse::GetNextToken()
 						ch *= 8;
 						ch += *SPos++ -'0';
 					}
-					strbuf.push_back(ch);
+					cStr.push_back(ch);
 					break;
 				}
 				default:
 				{
 					// just insert "\"
-					strbuf.push_back('\\');
+					cStr.push_back('\\');
 					// show warning
 					Warn(C4AulWarningId::invalid_escape_sequence, *(SPos + 1));
 				}
@@ -507,20 +505,21 @@ C4AulTokenType C4AulParse::GetNextToken()
 				throw C4AulParseError(this, "string not closed");
 			else
 				// copy character
-				strbuf.push_back(C);
+				cStr.push_back(C);
 		}
 		++SPos;
-		cStr = Strings.RegString(std::string(strbuf.data(),strbuf.size()));
-		// hold onto string, ClearToken will deref it
-		cStr->IncRef();
 		return ATT_STRING;
 	}
-	else if (C == '[') return ATT_BOPEN2; // "["
-	else if (C == ']') return ATT_BCLOSE2;// "]"
-	else if (C == '.' && *SPos == '.' && *(SPos + 1) == '.')
-		{ SPos+=2; return ATT_LDOTS; } // "..."
-	else if (C == '.') return ATT_DOT;    // "."
-	else if (C == ':') return ATT_COLON;  // ":"
+	else if (C == '-' && *SPos == '>' && *(SPos + 1) == '~')
+		{ SPos+=2; return ATT_CALLFS;}// "->~"
+	else if (C == '-' && *SPos == '>')
+		{ ++SPos;  return ATT_CALL; } // "->"
+	else if ((cInt = GetOperator(SPos - 1)) != -1)
+	{
+		SPos += std::strlen(C4ScriptOpMap[cInt].Identifier) - 1;
+		return ATT_OPERATOR;
+	}
+	else if (C == '=') return ATT_SET;    // "="
 	else
 	{
 		// show appropriate error message
@@ -689,7 +688,7 @@ void C4AulScriptFunc::DumpByteCode()
 	}
 }
 
-bool C4ScriptHost::Preparse()
+bool C4ScriptHost::BeginPreparse()
 {
 	// handle easiest case first
 	if (State < ASS_NONE) return false;
@@ -705,15 +704,24 @@ bool C4ScriptHost::Preparse()
 	AddEngineFunctions();
 
 	// Insert default warnings
-	assert(enabledWarnings.empty());
+	enabledWarnings.clear();
 	auto &warnings = enabledWarnings[Script.c_str()];
 #define DIAG(id, text, enabled) warnings.set(static_cast<size_t>(C4AulWarningId::id), enabled);
 #include "C4AulWarnings.h"
 #undef DIAG
 
-	C4AulParse parser(this);
-	ast = parser.Parse_Script(this);
+	return true;
+}
 
+void C4ScriptHost::ParseAST(std::vector<C4AulDeferredDiagnostic> *deferred_diagnostics)
+{
+	C4AulParse parser(this);
+	parser.SetDeferredDiagnostics(deferred_diagnostics);
+	ast = parser.Parse_Script(this);
+}
+
+void C4ScriptHost::FinishPreparse()
+{
 	C4AulCompiler::Preparse(this, this, ast.get());
 
 	// #include will have to be resolved now...
@@ -724,6 +732,28 @@ bool C4ScriptHost::Preparse()
 
 	// return success
 	this->State = ASS_PREPARSED;
+}
+
+bool C4ScriptHost::Preparse()
+{
+	if (State < ASS_NONE) return false;
+	if (Engine && Engine->IsBulkLoading())
+	{
+		if (!DeferredPreparse)
+		{
+			DeferredPreparse = true;
+			Engine->QueueDeferredPreparse(this);
+		}
+		return true;
+	}
+	if (DeferredPreparse)
+	{
+		if (Engine) Engine->RemoveDeferredPreparse(this);
+		DeferredPreparse = false;
+	}
+	if (!BeginPreparse()) return false;
+	ParseAST(nullptr);
+	FinishPreparse();
 	return true;
 }
 
@@ -953,8 +983,15 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 	{
 		if (first_error)
 		{
-			++Engine->errCnt;
-			::ScriptEngine.ErrorHandler->OnError(err.what());
+			if (DeferredDiagnostics)
+			{
+				DeferredDiagnostics->push_back({true, err.what()});
+			}
+			else
+			{
+				++Engine->errCnt;
+				::ScriptEngine.ErrorHandler->OnError(err.what());
+			}
 		}
 		first_error = false;
 	}
@@ -1256,7 +1293,7 @@ std::unique_ptr<::aul::ast::ProplistLit> C4AulParse::Parse_PropList()
 		}
 		else if (TokenType == ATT_STRING)
 		{
-			key = cStr->GetCStr();
+			key = cStr.c_str();
 			Shift();
 		}
 		else UnexpectedToken("string or identifier");
@@ -1489,7 +1526,7 @@ std::unique_ptr<::aul::ast::Expr> C4AulParse::Parse_Expression(int iParentPrio)
 		Shift();
 		break;
 	case ATT_STRING: // reference in cStr
-		expr = ::aul::ast::StringLit::New(NodeStart, cStr->GetCStr());
+		expr = ::aul::ast::StringLit::New(NodeStart, cStr.c_str());
 		Shift();
 		break;
 	case ATT_OPERATOR:

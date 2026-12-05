@@ -32,18 +32,27 @@ class C4Texture
 public:
 	C4Texture();
 	~C4Texture();
-	std::unique_ptr<C4Surface> Surface32;
+	std::shared_ptr<C4Surface> Surface32;
 	C4DecodedImage CachedPixels;
+	std::shared_ptr<const C4SharedPixels> SharedCachedPixels;
+	int SharedCachedWdt{0};
+	int SharedCachedHgt{0};
+	uint64_t PixelFingerprint{0};
 
 	void SetAverageColor(uint32_t Color) { AvgColor = Color; }
 	uint32_t GetAverageColor() const { return AvgColor; }
-	void ClearCachedPixels() { CachedPixels = {}; }
-	void SetMaterialShape(std::unique_ptr<class C4TextureShape> s) { material_shape = std::move(s); }
+	void ClearCachedPixels()
+	{
+		CachedPixels = {};
+		SharedCachedPixels.reset();
+		SharedCachedWdt = SharedCachedHgt = 0;
+	}
+	void SetMaterialShape(std::shared_ptr<class C4TextureShape> s) { material_shape = std::move(s); }
 	class C4TextureShape *GetMaterialShape() const { return material_shape.get(); }
 protected:
 	std::string Name;
 	uint32_t AvgColor;
-	std::unique_ptr<class C4TextureShape> material_shape;
+	std::shared_ptr<class C4TextureShape> material_shape;
 	C4Texture *Next;
 };
 
@@ -101,7 +110,7 @@ public:
 	C4Texture * GetTexture(const char *szTexture);
 	bool CheckTexture(const char *szTexture); // return whether texture exists
 	bool AddEntry(BYTE byIndex, const char *szMaterial, const char *szTexture);
-	bool AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurface, std::optional<uint32_t> precomputed_avg_color = std::nullopt, C4DecodedImage *cached_pixels = nullptr);
+	bool AddTexture(const char *szTexture, std::shared_ptr<C4Surface> sfcSurface, std::optional<uint32_t> precomputed_avg_color = std::nullopt, C4DecodedImage *cached_pixels = nullptr, std::shared_ptr<const C4SharedPixels> shared_pixels = nullptr, int shared_wdt = 0, int shared_hgt = 0, uint64_t pixel_fingerprint = 0);
 	void ClearCachedPixels();
 	int32_t GetTextureIndex(const char *pTexName);
 	BYTE DefaultBkgMatTex(BYTE fg) const;

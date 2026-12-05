@@ -303,9 +303,9 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				}
 	}
 
-	// ensure correct color is set
+	// ensure correct color is set (and lazy bitmap is uploaded before blitting)
 	if (GetGraphics()->Type == C4DefGraphics::TYPE_Bitmap)
-		if (GetGraphics()->Bmp.BitmapClr) GetGraphics()->Bmp.BitmapClr->SetClr(Color);
+		GetGraphics()->GetBitmap(Color);
 
 	// Debug Display //////////////////////////////////////////////////////////////////////
 	if (::GraphicsSystem.ShowCommand && !eDrawMode)
@@ -546,7 +546,8 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 			TopFace.Y = pActionDef->GetPropertyInt(P_Y) + Def->TopFace.y + pActionDef->GetPropertyInt(P_Hgt) * Action.DrawDir;
 		}
 		// ensure correct color is set
-		if (GetGraphics()->Bmp.BitmapClr) GetGraphics()->Bmp.BitmapClr->SetClr(Color);
+		if (GetGraphics()->Type == C4DefGraphics::TYPE_Bitmap)
+			GetGraphics()->GetBitmap(Color);
 		// color modulation
 		if (!eDrawMode) PrepareDrawing();
 		// Draw top face bitmap

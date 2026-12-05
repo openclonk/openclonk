@@ -40,8 +40,11 @@ class C4Pattern
 private:
 	// pattern surface for new-style patterns
 	class C4Surface *sfcPattern32;
+	bool bSurfaceLocked{false};
 	// Faster access
-	std::unique_ptr<uint32_t[]> CachedPattern; int Wdt; int Hgt;
+	std::unique_ptr<uint32_t[]> CachedPattern;
+	std::shared_ptr<const C4SharedPixels> SharedCachedPattern;
+	int Wdt{0}; int Hgt{0};
 	// pattern zoom factor; 0 means no zoom
 	int Zoom;
 public:
@@ -49,6 +52,7 @@ public:
 	const C4Surface *getSurface() const { return sfcPattern32; }
 	DWORD PatternClr(unsigned int iX, unsigned int iY) const; // apply pattern to color
 	bool Set(class C4Surface *sfcSource, int iZoom=0); // set and enable pattern
+	bool SetFromPixels(class C4Surface *sfcSource, int iZoom, std::shared_ptr<const C4SharedPixels> shared_pixels, const uint32_t *raw_pixels = nullptr);
 	void SetZoom(int iZoom) { Zoom = iZoom; }
 	void Clear();                     // clear pattern
 	C4Pattern();         // ctor

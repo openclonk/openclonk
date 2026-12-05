@@ -132,6 +132,7 @@ private:
 	GLuint matMapTexture;
 	// 2D texture array of material textures
 	GLuint hMaterialTexture;
+	bool bMaterialTextureCached{false};
 	// material texture positions in texture array
 	std::vector<std::string> MaterialTextureMap;
 	// depth of material texture in layers
@@ -154,6 +155,8 @@ public:
 	void Update(C4Rect Rect, C4Landscape *pSource) override;
 
 	void Draw(const C4TargetFacet &cgo, const C4FoWRegion *Light, uint32_t clrMod) override;
+
+	static void ClearMaterialTextureCache();
 
 private:
 	bool InitLandscapeTexture();

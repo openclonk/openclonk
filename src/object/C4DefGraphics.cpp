@@ -65,9 +65,8 @@ void C4DefGraphics::Clear()
 	case TYPE_None:
 		break;
 	case TYPE_Bitmap:
-		if (Bmp.BitmapNormal) { delete Bmp.BitmapNormal; Bmp.BitmapNormal=nullptr; }
-		if (Bmp.BitmapClr) { delete Bmp.BitmapClr; Bmp.BitmapClr=nullptr; }
-		if (Bmp.Bitmap) { delete Bmp.Bitmap; Bmp.Bitmap=nullptr; }
+		LazyBmp.Clear();
+		ClearOwnBitmapSurfaces();
 		break;
 	case TYPE_Mesh:
 		if (Mesh) { delete Mesh; Mesh = nullptr; }
@@ -78,12 +77,244 @@ void C4DefGraphics::Clear()
 	// delete additonal graphics
 	C4AdditionalDefGraphics *pGrp2N = pNext, *pGrp2;
 	while ((pGrp2=pGrp2N)) { pGrp2N = pGrp2->pNext; pGrp2->pNext = nullptr; delete pGrp2; }
-	pNext = nullptr; fColorBitmapAutoCreated = false;
+	pNext = nullptr; fColorBitmapAutoCreated = false; fColorByOwnerRequested = false;
+}
+
+void C4DefGraphics::ClearOwnBitmapSurfaces()
+{
+	if (Type != TYPE_Bitmap) return;
+	if (Bmp.BitmapNormal) { delete Bmp.BitmapNormal; Bmp.BitmapNormal = nullptr; }
+	if (Bmp.BitmapClr) { delete Bmp.BitmapClr; Bmp.BitmapClr = nullptr; }
+	if (Bmp.Bitmap) { delete Bmp.Bitmap; Bmp.Bitmap = nullptr; }
+}
+
+int C4DefGraphics::GetBitmapScale() const
+{
+	if (Type != TYPE_Bitmap) return 1;
+	if (LazyBmp.pending) return LazyBmp.bmp_scale;
+	return Bmp.Bitmap ? Bmp.Bitmap->Scale : 1;
+}
+
+namespace
+{
+	bool ResolveScaledEntry(C4Group &hGroup, const char *szFilename, std::string &out_name, int &out_scale)
+	{
+		if (!szFilename || !*szFilename) return false;
+		out_scale = 1;
+		std::string strFilename = szFilename;
+		std::string strBasename = szFilename;
+		RemoveExtension(&strBasename);
+		size_t extpos;
+		int scale = 1;
+		if (((extpos = strBasename.rfind('.')) != std::string::npos) && (sscanf(strBasename.c_str() + extpos + 1, "%d", &scale) == 1))
+		{
+			out_scale = scale;
+		}
+		else
+		{
+			const size_t base_length = strBasename.size();
+			std::string strExtension(GetExtension(szFilename));
+			if (!strExtension.empty())
+			{
+				std::string scaled_name;
+				std::string wildcard = strBasename + ".*." + strExtension;
+				int max_scale = -1;
+				if (hGroup.FindEntry(wildcard.c_str(), &scaled_name))
+				{
+					do
+					{
+						int sc = -1;
+						if (sscanf(scaled_name.c_str() + base_length + 1, "%d", &sc) == 1 && sc > max_scale)
+						{
+							max_scale = sc;
+							out_scale = sc;
+							strFilename = scaled_name;
+						}
+					} while (hGroup.FindNextEntry(wildcard.c_str(), &scaled_name));
+				}
+			}
+		}
+		if (!hGroup.FindEntry(strFilename.c_str())) return false;
+		out_name = std::move(strFilename);
+		return true;
+	}
+
+	bool IsLazyImageExt(const char *ext)
+	{
+		return ext && (SEqualNoCase(ext, "png") || SEqualNoCase(ext, "jpg") || SEqualNoCase(ext, "jpeg"));
+	}
+
+	bool LoadLazySurface(const std::string &path, StdBuf &raw, const std::string &ext, int scale, C4Surface &out_sfc)
+	{
+		C4DecodedImage decoded;
+		bool ok = false;
+		if (!raw.isNull())
+		{
+			ok = C4Surface::DecodeImageFromMemory(static_cast<const BYTE *>(raw.getData()), raw.getSize(), ext.c_str(), decoded);
+			raw.Clear();
+		}
+		else if (!path.empty())
+		{
+			ok = C4Surface::DecodeImageFromFile(path.c_str(), ext.c_str(), decoded);
+		}
+		if (!ok || !out_sfc.CreateFromPixels(decoded.Wdt, decoded.Hgt, C4SF_MipMap, decoded.Pixels.get()))
+			return false;
+		out_sfc.Scale = scale;
+		return true;
+	}
+}
+
+void C4DefGraphics::EnsureBitmapLoaded()
+{
+	if (Type != TYPE_Bitmap || !LazyBmp.pending) return;
+	LazyBmp.pending = false;
+
+	Bmp.Bitmap = new C4Surface();
+	if (!LoadLazySurface(LazyBmp.bmp_path, LazyBmp.bmp_raw, LazyBmp.bmp_ext, LazyBmp.bmp_scale, *Bmp.Bitmap))
+	{
+		LogF("%s: %s%c%s", LoadResStr("IDS_ERR_NOFILE"), LazyBmp.group_name.c_str(), (char)DirectorySeparator, LazyBmp.bmp_name.c_str());
+		ClearOwnBitmapSurfaces();
+		LazyBmp.Clear();
+		return;
+	}
+
+	if (LazyBmp.fColorByOwner)
+	{
+		Bmp.BitmapClr = new C4Surface();
+		const bool has_overlay = !LazyBmp.ovl_path.empty() || !LazyBmp.ovl_raw.isNull();
+		if (has_overlay && LoadLazySurface(LazyBmp.ovl_path, LazyBmp.ovl_raw, LazyBmp.ovl_ext, LazyBmp.ovl_scale, *Bmp.BitmapClr))
+		{
+			if (!Bmp.BitmapClr->SetAsClrByOwnerOf(Bmp.Bitmap))
+			{
+				DebugLogF("    Gfx loading error in %s: %s (%d x %d) doesn't match overlay %s (%d x %d) - invalid file or size mismatch",
+				          LazyBmp.group_name.c_str(), LazyBmp.bmp_name.c_str(), Bmp.Bitmap->Wdt, Bmp.Bitmap->Hgt,
+				          LazyBmp.ovl_name.c_str(), Bmp.BitmapClr->Wdt, Bmp.BitmapClr->Hgt);
+				ClearOwnBitmapSurfaces();
+				LazyBmp.Clear();
+				return;
+			}
+		}
+		else
+		{
+			if (!Bmp.BitmapClr->CreateColorByOwner(Bmp.Bitmap))
+			{
+				ClearOwnBitmapSurfaces();
+				LazyBmp.Clear();
+				return;
+			}
+		}
+		fColorBitmapAutoCreated = true;
+	}
+
+	const bool has_normal = !LazyBmp.nrm_path.empty() || !LazyBmp.nrm_raw.isNull();
+	if (has_normal)
+	{
+		Bmp.BitmapNormal = new C4Surface();
+		if (LoadLazySurface(LazyBmp.nrm_path, LazyBmp.nrm_raw, LazyBmp.nrm_ext, LazyBmp.nrm_scale, *Bmp.BitmapNormal))
+		{
+			if (Bmp.BitmapNormal->Wdt != Bmp.Bitmap->Wdt || Bmp.BitmapNormal->Hgt != Bmp.Bitmap->Hgt)
+			{
+				DebugLogF("    Gfx loading error in %s: %s (%d x %d) doesn't match normal %s (%d x %d) - invalid file or size mismatch",
+				          LazyBmp.group_name.c_str(), LazyBmp.bmp_name.c_str(), Bmp.Bitmap->Wdt, Bmp.Bitmap->Hgt,
+				          LazyBmp.nrm_name.c_str(), Bmp.BitmapNormal->Wdt, Bmp.BitmapNormal->Hgt);
+				ClearOwnBitmapSurfaces();
+				LazyBmp.Clear();
+				return;
+			}
+			Bmp.Bitmap->pNormalSfc = Bmp.BitmapNormal;
+			if (Bmp.BitmapClr) Bmp.BitmapClr->pNormalSfc = Bmp.BitmapNormal;
+		}
+		else
+		{
+			delete Bmp.BitmapNormal;
+			Bmp.BitmapNormal = nullptr;
+		}
+	}
+
+	LazyBmp.Clear();
 }
 
 bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const char *szOverlay, const char *szNormal, bool fColorByOwner)
 {
 	if (!szFilename) return false;
+
+	// Fast lazy path: defer PNG/JPEG decoding and GL upload until this def is actually rendered.
+	std::string main_name;
+	int main_scale = 1;
+	if (ResolveScaledEntry(hGroup, szFilename, main_name, main_scale) && IsLazyImageExt(GetExtension(main_name.c_str())))
+	{
+		std::string ovl_name, nrm_name;
+		int ovl_scale = 1, nrm_scale = 1;
+		bool has_ovl = fColorByOwner && szOverlay && ResolveScaledEntry(hGroup, szOverlay, ovl_name, ovl_scale);
+		bool has_nrm = szNormal && ResolveScaledEntry(hGroup, szNormal, nrm_name, nrm_scale);
+		bool ovl_lazy_ok = !has_ovl || IsLazyImageExt(GetExtension(ovl_name.c_str()));
+		bool nrm_lazy_ok = !has_nrm || IsLazyImageExt(GetExtension(nrm_name.c_str()));
+		if (ovl_lazy_ok && nrm_lazy_ok)
+		{
+			LazyBmp.Clear();
+			LazyBmp.group_name = hGroup.GetFullName();
+			LazyBmp.bmp_name = main_name;
+			LazyBmp.bmp_ext = GetExtension(main_name.c_str());
+			LazyBmp.bmp_scale = main_scale;
+			LazyBmp.fColorByOwner = fColorByOwner;
+			bool ok = true;
+			if (!hGroup.IsPacked())
+			{
+				LazyBmp.bmp_path = LazyBmp.group_name;
+				AppendBackslash(LazyBmp.bmp_path);
+				LazyBmp.bmp_path += main_name;
+				if (has_ovl)
+				{
+					LazyBmp.ovl_name = ovl_name;
+					LazyBmp.ovl_ext = GetExtension(ovl_name.c_str());
+					LazyBmp.ovl_scale = ovl_scale;
+					LazyBmp.ovl_path = LazyBmp.group_name;
+					AppendBackslash(LazyBmp.ovl_path);
+					LazyBmp.ovl_path += ovl_name;
+				}
+				if (has_nrm)
+				{
+					LazyBmp.nrm_name = nrm_name;
+					LazyBmp.nrm_ext = GetExtension(nrm_name.c_str());
+					LazyBmp.nrm_scale = nrm_scale;
+					LazyBmp.nrm_path = LazyBmp.group_name;
+					AppendBackslash(LazyBmp.nrm_path);
+					LazyBmp.nrm_path += nrm_name;
+				}
+			}
+			else
+			{
+				ok = hGroup.LoadEntry(main_name.c_str(), &LazyBmp.bmp_raw);
+				if (ok && has_ovl)
+				{
+					LazyBmp.ovl_name = ovl_name;
+					LazyBmp.ovl_ext = GetExtension(ovl_name.c_str());
+					LazyBmp.ovl_scale = ovl_scale;
+					if (!hGroup.LoadEntry(ovl_name.c_str(), &LazyBmp.ovl_raw))
+						LazyBmp.ovl_raw.Clear();
+				}
+				if (ok && has_nrm)
+				{
+					LazyBmp.nrm_name = nrm_name;
+					LazyBmp.nrm_ext = GetExtension(nrm_name.c_str());
+					LazyBmp.nrm_scale = nrm_scale;
+					if (!hGroup.LoadEntry(nrm_name.c_str(), &LazyBmp.nrm_raw))
+						LazyBmp.nrm_raw.Clear();
+				}
+			}
+			if (ok)
+			{
+				Type = TYPE_Bitmap;
+				Bmp.Bitmap = Bmp.BitmapClr = Bmp.BitmapNormal = nullptr;
+				fColorBitmapAutoCreated = fColorByOwner;
+				fColorByOwnerRequested = fColorByOwner;
+				LazyBmp.pending = true;
+				return true;
+			}
+			LazyBmp.Clear();
+		}
+	}
+
 	Type = TYPE_Bitmap; // will be reset to TYPE_None in Clear() if loading fails
 	Bmp.Bitmap = new C4Surface();
 	if (!Bmp.Bitmap->Load(hGroup, szFilename, false, true, C4SF_MipMap))
@@ -367,6 +598,7 @@ void C4DefGraphics::Draw(C4Facet &cgo, DWORD iColor, C4Object *pObj, int32_t iPh
 void C4DefGraphics::DrawClr(C4Facet &cgo, bool fAspect, DWORD dwClr)
 {
 	if (Type != TYPE_Bitmap) return; // TODO
+	EnsureBitmapLoaded();
 	// create facet and draw it
 	C4Surface *pSfc = Bmp.BitmapClr ? Bmp.BitmapClr : Bmp.Bitmap; if (!pSfc) return;
 	C4Facet fct(pSfc, 0,0,pSfc->Wdt, pSfc->Hgt);
@@ -1177,6 +1409,7 @@ C4Surface *C4DefGraphics::GetBitmap(DWORD dwClr)
 {
 	if (Type != TYPE_Bitmap)
 		return nullptr;
+	EnsureBitmapLoaded();
 	if (Bmp.BitmapClr)
 	{
 		Bmp.BitmapClr->SetClr(dwClr);

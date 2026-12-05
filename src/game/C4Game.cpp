@@ -22,6 +22,7 @@
 #include "game/C4Game.h"
 
 #include "C4Version.h"
+#include "c4group/C4PackCache.h"
 #include "control/C4GameControl.h"
 #include "control/C4GameParameters.h"
 #include "control/C4GameSave.h"
@@ -36,6 +37,7 @@
 #include "game/C4Viewport.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
+#include "graphics/C4Shader.h"
 #include "graphics/C4Surface.h"
 #include "gui/C4ChatDlg.h"
 #include "gui/C4GameLobby.h"
@@ -807,6 +809,8 @@ void C4Game::Clear()
 	// Clear remaining graphics
 #ifndef USE_CONSOLE
 	::FontLoader.Clear();
+	if (!ScriptShader.IsEmpty())
+		::MeshMaterialManager.ClearShaderCache();
 #endif
 	::MeshMaterialManager.Clear();
 	GraphicsSystem.Clear();
@@ -2530,7 +2534,9 @@ bool C4Game::ReloadFile(const char *filepath)
 	{
 		return false;
 	}
+	C4PackCache::InvalidatePath(filepath);
 	const char *relative_path = Config.AtRelativePath(filepath);
+	C4PackCache::InvalidatePath(relative_path);
 
 	// a definition? or part of a definition?
 	C4Def *def;
@@ -2575,6 +2581,14 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Message
 	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.c_str()));
+
+	// Ensure pack cache does not serve stale files for this definition
+	C4PackCache::InvalidatePath(def->Filename.c_str());
+	{
+		C4Group probe;
+		if (Reloc.Open(probe, def->Filename.c_str()))
+			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
+	}
 
 	// Reload def
 	bool reload_succeeded;
@@ -2643,6 +2657,13 @@ bool C4Game::ReloadParticle(const char *name)
 	}
 	// verbose
 	LogF("Reloading particle %s from %s", def->Name.c_str(), GetFilename(def->Filename.c_str()));
+	// Ensure pack cache does not serve stale files for this particle
+	C4PackCache::InvalidatePath(def->Filename.c_str());
+	{
+		C4Group probe;
+		if (Reloc.Open(probe, def->Filename.c_str()))
+			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
+	}
 	// reload it
 	if (!def->Reload())
 	{
@@ -2673,37 +2694,82 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		}
 	}
 
+	struct PrewarmPauseGuard
+	{
+		bool active{false};
+		bool keep_paused{false};
+		explicit PrewarmPauseGuard(bool pause) : active(pause)
+		{
+			if (active)
+			{
+				C4PackCache::SetPaused(true);
+				C4MaterialTextureCache::SetPaused(true);
+			}
+		}
+		~PrewarmPauseGuard()
+		{
+			if (active && !keep_paused)
+			{
+				C4PackCache::SetPaused(false);
+				C4MaterialTextureCache::SetPaused(false);
+			}
+		}
+	} prewarm_pause_guard(init_mode == IM_Normal);
+
 	if (init_mode == IM_Normal)
 	{
-		// Start background PNG/JPEG discovery & pre-decoding early so worker threads run
-		// concurrently with script init, graphics init, def loading, and material loading.
+		// Disable immutable pack & material texture caches in editor mode (where live file reload runs).
+		// Any still-running menu pre-warmers stay paused throughout InitGame and gameplay,
+		// and resume automatically on return to the menu in C4Startup::DoStartup().
+		const bool allow_immutable_cache = !Application.isEditor;
+		C4MaterialTextureCache::SetEnabled(allow_immutable_cache);
+		if (!allow_immutable_cache)
+			C4PackCache::SetEnabled(false);
+
+		// Start background PNG/JPEG pre-decoding for landscape materials early so worker threads
+		// decode Material.ocg concurrently with script init, def loading, and script linking.
+		// (Def bitmaps and mesh textures are now lazy-loaded on demand, so Objects.ocd needs no eager scan.)
 		std::unique_ptr<C4ImagePreloader> image_preloader;
-#ifndef USE_CONSOLE
-		if (pDraw && pDraw->DeviceReady())
+		if (C4ImagePreloader::CanPreload())
 		{
 			image_preloader = std::make_unique<C4ImagePreloader>();
-			for (C4GameRes *def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
-			{
-				C4Group probe;
-				if (Reloc.Open(probe, def->getFile()) && !probe.IsPacked())
-					image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());
-			}
-			if (!ScenarioFile.IsPacked())
-				image_preloader->EnqueueDirectoryTreeAsync(ScenarioFile.GetFullName().c_str());
 			for (C4GameRes *mat = Parameters.GameRes.iterRes(nullptr, NRT_Material); mat; mat = Parameters.GameRes.iterRes(mat, NRT_Material))
 			{
 				C4Group probe;
 				if (Reloc.Open(probe, mat->getFile()) && !probe.IsPacked())
-					image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());
+				{
+					if (!C4MaterialTextureCache::HasPrewarmedDir(probe.GetFullName().c_str()))
+						image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());
+				}
 			}
 		}
-#endif
 
 		// file monitor
 		if (Config.Developer.AutoFileReload && Application.isEditor && !pFileMonitor)
 		{
 			pFileMonitor = std::make_unique<C4FileMonitor>(FileMonitorCallback);
 		}
+
+		// Defer C4Script AST parsing until all system, definition, and scenario scripts are loaded
+		// so we can parse all scripts in parallel and replay preparsing in deterministic order.
+		struct BulkScriptLoadGuard
+		{
+			bool active{true};
+			BulkScriptLoadGuard() { ::ScriptEngine.BeginBulkLoad(); }
+			void Finish()
+			{
+				if (active)
+				{
+					active = false;
+					::ScriptEngine.EndBulkLoad();
+				}
+			}
+			~BulkScriptLoadGuard()
+			{
+				if (active)
+					::ScriptEngine.CancelBulkLoad();
+			}
+		} bulk_script_guard;
 
 		// system scripts
 		if (!InitScriptEngine())
@@ -2777,6 +2843,10 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 			return false;
 		}
 		SetInitProgress(60);
+
+		// Parse all loaded scripts in parallel and finish preparsing in deterministic order
+		// before player controls and scenario parameters register their global constants.
+		bulk_script_guard.Finish();
 
 		// Final init for loaded player commands. Before linking scripts, so CON_* constants are registered
 		PlayerControlDefs.FinalInit();
@@ -3001,6 +3071,8 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(97);
 	}
 
+	// Keep background menu pre-warmers paused during gameplay; C4Startup::DoStartup() resumes them in the menu.
+	prewarm_pause_guard.keep_paused = true;
 	return true;
 }
 

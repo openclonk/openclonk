@@ -966,6 +966,8 @@ add_library(libmisc STATIC
 src/C4Include.cpp
 src/c4group/C4Group.cpp
 src/c4group/C4Group.h
+src/c4group/C4PackCache.cpp
+src/c4group/C4PackCache.h
 src/c4group/C4Update.cpp
 src/c4group/C4Update.h
 src/c4group/C4GzFile.cpp

@@ -593,17 +593,33 @@ void StdMesh::PostInit()
 #ifndef USE_CONSOLE
 	// Order submeshes so that opaque submeshes come before non-opaque ones
 	std::sort(SubMeshes.begin(), SubMeshes.end(), StdMeshSubMeshVisibilityCmpPred());
-	UpdateVBO();
-	UpdateIBO();
 
-	// Allocate a VAO ID as well
-	assert(vaoid == 0);
-	vaoid = pGL->GenVAOID();
+	// Precompute VBO/IBO byte offsets on CPU; defer actual OpenGL buffer creation
+	// and upload until the mesh is first drawn.
+	size_t vbo_offset = SharedVertices.size() * sizeof(StdMeshVertex);
+	size_t face_offset = 0;
+	for (auto &submesh : SubMeshes)
+	{
+		submesh.vertex_buffer_offset = vbo_offset;
+		vbo_offset += submesh.Vertices.size() * sizeof(StdMeshVertex);
+		submesh.index_buffer_offset = face_offset * 3 * sizeof(GLuint);
+		face_offset += submesh.GetNumFaces();
+	}
 #endif
 }
 
 #ifndef USE_CONSOLE
-void StdMesh::UpdateVBO()
+void StdMesh::EnsureGLBuffers() const
+{
+	if (gl_buffers_ready) return;
+	gl_buffers_ready = true;
+	UpdateVBO();
+	UpdateIBO();
+	assert(vaoid == 0);
+	vaoid = pGL->GenVAOID();
+}
+
+void StdMesh::UpdateVBO() const
 {
 	// We're only uploading vertices once, so there shouldn't be a VBO so far
 	assert(vbo == 0);
@@ -613,7 +629,7 @@ void StdMesh::UpdateVBO()
 
 	// Calculate total number of vertices
 	size_t total_vertices = SharedVertices.size();
-	for (auto &submesh : SubMeshes)
+	for (const auto &submesh : SubMeshes)
 	{
 		total_vertices += submesh.GetNumVertices();
 	}
@@ -621,61 +637,73 @@ void StdMesh::UpdateVBO()
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
 	pGL->ObjectLabel(GL_BUFFER, vbo, -1, (Label + "/VBO").c_str());
 
-	// Unmapping the buffer may fail for certain reasons, in which case we need to try again.
-	do
+	// Upload via glBufferData directly (avoids synchronous glMapBuffer stalls on Windows GL drivers).
+	if (total_vertices == 0)
 	{
-		// Allocate VBO backing memory. If this mesh's skeleton has no animations
-		// defined, we assume that the VBO will not change frequently.
-		glBufferData(GL_ARRAY_BUFFER, total_vertices * sizeof(StdMeshVertex), nullptr, GL_STATIC_DRAW);
-		void *map = glMapBuffer(GL_ARRAY_BUFFER, GL_WRITE_ONLY);
-		uint8_t *buffer = static_cast<uint8_t*>(map);
-		uint8_t *cursor = buffer;
-
-		// Add shared vertices to buffer
-		if (!SharedVertices.empty())
+		glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+	}
+	else if (!SharedVertices.empty() && total_vertices == SharedVertices.size())
+	{
+		glBufferData(GL_ARRAY_BUFFER, total_vertices * sizeof(StdMeshVertex), SharedVertices.data(), GL_STATIC_DRAW);
+	}
+	else if (SharedVertices.empty() && SubMeshes.size() == 1 && !SubMeshes[0].Vertices.empty())
+	{
+		glBufferData(GL_ARRAY_BUFFER, total_vertices * sizeof(StdMeshVertex), SubMeshes[0].Vertices.data(), GL_STATIC_DRAW);
+	}
+	else
+	{
+		std::vector<StdMeshVertex> staging;
+		staging.reserve(total_vertices);
+		staging.insert(staging.end(), SharedVertices.begin(), SharedVertices.end());
+		for (const auto &submesh : SubMeshes)
 		{
-			size_t shared_vertices_size = SharedVertices.size() * sizeof(SharedVertices[0]);
-			std::memcpy(cursor, &SharedVertices[0], shared_vertices_size);
-			cursor += shared_vertices_size;
+			if (!submesh.Vertices.empty())
+				staging.insert(staging.end(), submesh.Vertices.begin(), submesh.Vertices.end());
 		}
-
-		// Add all submeshes to buffer
-		for (auto &submesh : SubMeshes)
-		{
-			// Store the offset, so the render code can use it later
-			submesh.vertex_buffer_offset = cursor - buffer;
-
-			if (submesh.Vertices.empty()) continue;
-			size_t vertices_size = sizeof(submesh.Vertices[0]) * submesh.Vertices.size();
-			std::memcpy(cursor, &submesh.Vertices[0], vertices_size);
-			cursor += vertices_size;
-		}
-	} while (glUnmapBuffer(GL_ARRAY_BUFFER) == GL_FALSE);
+		glBufferData(GL_ARRAY_BUFFER, staging.size() * sizeof(StdMeshVertex), staging.data(), GL_STATIC_DRAW);
+	}
 	// Unbind the buffer so following rendering calls do not use it
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-void StdMesh::UpdateIBO()
+void StdMesh::UpdateIBO() const
 {
 	assert(ibo == 0);
 	if (ibo != 0)
 		glDeleteBuffers(1, &ibo);
+	GLint prev_vao = 0;
+	glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prev_vao);
+	if (prev_vao) glBindVertexArray(0);
+
 	glGenBuffers(1, &ibo);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
 	pGL->ObjectLabel(GL_BUFFER, ibo, -1, (Label + "/IBO").c_str());
 
 	size_t total_faces = 0;
-	for (auto &submesh : SubMeshes)
+	for (const auto &submesh : SubMeshes)
 		total_faces += submesh.GetNumFaces();
-	glBufferData(GL_ELEMENT_ARRAY_BUFFER, total_faces * 3 * sizeof(GLuint), nullptr, GL_STATIC_DRAW);
-	size_t offset = 0;
-	for (auto &submesh : SubMeshes)
+
+	if (total_faces == 0)
 	{
-		submesh.index_buffer_offset = offset * 3 * sizeof(GLuint);
-		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, submesh.index_buffer_offset, submesh.GetNumFaces() * 3 * sizeof(GLuint), &submesh.Faces[0]);
-		offset += submesh.GetNumFaces();
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+	}
+	else if (SubMeshes.size() == 1 && !SubMeshes[0].Faces.empty())
+	{
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, total_faces * 3 * sizeof(GLuint), SubMeshes[0].Faces.data(), GL_STATIC_DRAW);
+	}
+	else
+	{
+		std::vector<StdMeshFace> staging;
+		staging.reserve(total_faces);
+		for (const auto &submesh : SubMeshes)
+		{
+			if (!submesh.Faces.empty())
+				staging.insert(staging.end(), submesh.Faces.begin(), submesh.Faces.end());
+		}
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, staging.size() * 3 * sizeof(GLuint), staging.data(), GL_STATIC_DRAW);
 	}
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	if (prev_vao) glBindVertexArray(prev_vao);
 }
 #endif
 

@@ -27,6 +27,8 @@
 #include "lib/C4Random.h"
 #include "lib/StdColors.h"
 
+#include <unordered_map>
+
 C4Texture::C4Texture()
 {
 	AvgColor = 0x00000000;
@@ -85,7 +87,15 @@ bool C4TexMapEntry::Init()
 	if (iOverlayType & C4MatOv_Exact) iZoom=1;
 	if (iOverlayType & C4MatOv_HugeZoom) iZoom=4;
 	// Create pattern
-	MatPattern.Set(sfcTexture->Surface32.get(), iZoom);
+	if (sfcTexture->Surface32)
+	{
+		if (sfcTexture->SharedCachedPixels && sfcTexture->SharedCachedPixels->Data && sfcTexture->SharedCachedWdt == sfcTexture->Surface32->Wdt && sfcTexture->SharedCachedHgt == sfcTexture->Surface32->Hgt)
+			MatPattern.SetFromPixels(sfcTexture->Surface32.get(), iZoom, sfcTexture->SharedCachedPixels);
+		else if (sfcTexture->CachedPixels.Pixels && sfcTexture->CachedPixels.Wdt == sfcTexture->Surface32->Wdt && sfcTexture->CachedPixels.Hgt == sfcTexture->Surface32->Hgt)
+			MatPattern.SetFromPixels(sfcTexture->Surface32.get(), iZoom, nullptr, sfcTexture->CachedPixels.Pixels.get());
+		else
+			MatPattern.Set(sfcTexture->Surface32.get(), iZoom);
+	}
 	return true;
 }
 
@@ -122,7 +132,7 @@ bool C4TextureMap::AddEntry(BYTE byIndex, const char *szMaterial, const char *sz
 	return true;
 }
 
-bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> sfcSurfaceOwned, std::optional<uint32_t> precomputed_avg_color, C4DecodedImage *cached_pixels)
+bool C4TextureMap::AddTexture(const char *szTexture, std::shared_ptr<C4Surface> sfcSurfaceOwned, std::optional<uint32_t> precomputed_avg_color, C4DecodedImage *cached_pixels, std::shared_ptr<const C4SharedPixels> shared_pixels, int shared_wdt, int shared_hgt, uint64_t pixel_fingerprint)
 {
 	C4Texture *pTexture;
 	if (!(pTexture=new C4Texture)) return false;
@@ -130,6 +140,13 @@ bool C4TextureMap::AddTexture(const char *szTexture, std::unique_ptr<C4Surface> 
 	pTexture->Name = szTexture;
 	pTexture->Surface32=std::move(sfcSurfaceOwned);
 	if (cached_pixels) pTexture->CachedPixels = std::move(*cached_pixels);
+	if (shared_pixels)
+	{
+		pTexture->SharedCachedPixels = std::move(shared_pixels);
+		pTexture->SharedCachedWdt = shared_wdt;
+		pTexture->SharedCachedHgt = shared_hgt;
+	}
+	pTexture->PixelFingerprint = pixel_fingerprint;
 	pTexture->Next=FirstTexture;
 	FirstTexture=pTexture;
 
@@ -408,7 +425,9 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 	{
 		if (!hGroup.IsPacked())
 		{
-			preloader->EnqueueDirectoryTree(group_full.c_str());
+			// Only scan the directory if not already pre-warmed in C4MaterialTextureCache
+			if (!C4MaterialTextureCache::HasPrewarmedDir(group_full.c_str()))
+				preloader->EnqueueDirectoryTree(group_full.c_str());
 		}
 		else
 		{
@@ -425,33 +444,103 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 		}
 	}
 
+	const bool allow_mat_cache = !hGroup.IsPacked() && C4MaterialTextureCache::IsTrackedDir(group_full.c_str());
+
 	for (const auto &pt : pending)
 	{
 		const char *base_filename = GetFilenameOnly(pt.filename.c_str());
 		if (GetTexture(base_filename)) continue;
-		auto ctex = std::make_unique<C4Surface>();
 		bool loaded_parallel = false;
-		if (pt.is_parallel && preloader)
+		if (pt.is_parallel && allow_mat_cache)
 		{
+			C4CachedMaterialTexture cached;
+			if (C4MaterialTextureCache::TryGet(pt.key, cached))
+			{
+				if (!cached.Surface && cached.Pixels && cached.Pixels->Data)
+				{
+					auto sfc = std::make_shared<C4Surface>();
+					if (sfc->CreateFromPixels(cached.Wdt, cached.Hgt, C4SF_MipMap, cached.Pixels->Data.get()))
+					{
+						cached.Surface = std::move(sfc);
+						C4MaterialTextureCache::Store(pt.key, cached);
+					}
+				}
+				if (cached.Surface)
+				{
+					std::string name(TextUntil(pt.filename, '.'));
+					if (AddTexture(name.c_str(), cached.Surface, cached.AvgColor, nullptr, cached.Pixels, cached.Wdt, cached.Hgt, cached.Fingerprint))
+						texnum++;
+					loaded_parallel = true;
+				}
+			}
+		}
+		if (!loaded_parallel && pt.is_parallel && preloader)
+		{
+			auto ctex = std::make_shared<C4Surface>();
 			C4DecodedImage decoded;
 			if (preloader->Take(pt.key, decoded) && ctex->CreateFromPixels(decoded.Wdt, decoded.Hgt, C4SF_MipMap, decoded.Pixels.get()))
 			{
 				uint32_t avg = decoded.ComputeAverageColor();
+				uint64_t fp = decoded.ComputePixelFingerprint();
 				std::string name(TextUntil(pt.filename, '.'));
-				if (AddTexture(name.c_str(), std::move(ctex), avg, &decoded)) texnum++;
+				std::string full_path;
+				uint64_t file_size = 0;
+				int64_t file_mtime = 0;
+				bool have_stamp = false;
+				if (allow_mat_cache)
+				{
+					full_path = group_full;
+					AppendBackslash(full_path);
+					full_path += pt.filename;
+					have_stamp = C4MaterialTextureCache::GetFileStamp(full_path.c_str(), file_size, file_mtime);
+				}
+				if (allow_mat_cache && have_stamp)
+				{
+					C4CachedMaterialTexture cached;
+					cached.Wdt = decoded.Wdt;
+					cached.Hgt = decoded.Hgt;
+					cached.AvgColor = avg;
+					cached.Fingerprint = fp;
+					cached.SourcePath = std::move(full_path);
+					cached.FileSize = file_size;
+					cached.FileMtime = file_mtime;
+					auto shared_pixels = std::make_shared<C4SharedPixels>();
+					shared_pixels->Data = std::move(decoded.Pixels);
+					cached.Pixels = std::move(shared_pixels);
+					cached.Surface = ctex;
+					C4MaterialTextureCache::Store(pt.key, cached);
+					if (AddTexture(name.c_str(), std::move(ctex), avg, nullptr, cached.Pixels, cached.Wdt, cached.Hgt, fp)) texnum++;
+				}
+				else
+				{
+					if (AddTexture(name.c_str(), std::move(ctex), avg, &decoded, nullptr, 0, 0, fp)) texnum++;
+				}
 				loaded_parallel = true;
 			}
 		}
-		if (!loaded_parallel && hGroup.AccessEntry(pt.filename.c_str()) && ctex->Read(hGroup, GetExtension(pt.filename.c_str()), C4SF_MipMap))
+		if (!loaded_parallel)
 		{
-			std::string name(TextUntil(pt.filename, '.'));
-			if (AddTexture(name.c_str(), std::move(ctex))) texnum++;
+			auto ctex = std::make_shared<C4Surface>();
+			if (hGroup.AccessEntry(pt.filename.c_str()) && ctex->Read(hGroup, GetExtension(pt.filename.c_str()), C4SF_MipMap))
+			{
+				std::string name(TextUntil(pt.filename, '.'));
+				if (AddTexture(name.c_str(), std::move(ctex))) texnum++;
+			}
 		}
 	}
 
-	// Load texture shapes
+	// Load texture shapes (cached across rounds for tracked base Material.ocg, validated by size+mtime)
+	struct CachedShapeEntry
+	{
+		std::shared_ptr<C4TextureShape> shape;
+		uint64_t file_size{0};
+		int64_t file_mtime{0};
+	};
+	static std::unordered_map<std::string, CachedShapeEntry> s_shape_cache;
+	if (!C4MaterialTextureCache::IsEnabled() && !s_shape_cache.empty())
+		s_shape_cache.clear();
 	hGroup.ResetSearch();
-	while (hGroup.AccessNextEntry("*" C4CFN_MaterialShapeFiles, &binlen, &texname))
+	while (hGroup.FindNextEntry("*" C4CFN_MaterialShapeFiles, &texname, &binlen))
 	{
 		// get associated texture
 		std::string texname4shape(texname);
@@ -462,13 +551,42 @@ int32_t C4TextureMap::LoadTextures(C4Group &hGroup, C4Group* OverloadFile)
 			LogF("ERROR: Texture shape %s not loaded because associated texture (%s) not found or invalid.", hGroup.GetFullName().c_str(), texname4shape.c_str());
 			continue;
 		}
-		auto shape = std::make_unique<C4TextureShape>();
-		int32_t scaler_zoom = 4;
-		if (!shape->Load(hGroup, texname.c_str(), base_tex->Surface32->Wdt / scaler_zoom, base_tex->Surface32->Hgt / scaler_zoom))
+		const int32_t scaler_zoom = 4;
+		const int32_t target_w = base_tex->Surface32->Wdt / scaler_zoom;
+		const int32_t target_h = base_tex->Surface32->Hgt / scaler_zoom;
+		std::string shape_key;
+		uint64_t shape_size = 0;
+		int64_t shape_mtime = 0;
+		bool have_shape_stamp = false;
+		if (allow_mat_cache)
+		{
+			std::string shape_full = group_full;
+			AppendBackslash(shape_full);
+			shape_full += texname;
+			have_shape_stamp = C4MaterialTextureCache::GetFileStamp(shape_full.c_str(), shape_size, shape_mtime);
+			if (have_shape_stamp)
+			{
+				shape_key = FormatString("%s|%dx%d", C4ImagePreloader::MakeKey(group_full, texname.c_str()).c_str(), target_w, target_h);
+				auto it = s_shape_cache.find(shape_key);
+				if (it != s_shape_cache.end())
+				{
+					if (it->second.file_size == shape_size && it->second.file_mtime == shape_mtime)
+					{
+						base_tex->SetMaterialShape(it->second.shape);
+						continue;
+					}
+					s_shape_cache.erase(it);
+				}
+			}
+		}
+		auto shape = std::make_shared<C4TextureShape>();
+		if (!shape->Load(hGroup, texname.c_str(), target_w, target_h))
 		{
 			LogF("Error loading texture shape %s.", hGroup.GetFullName().c_str());
 			continue;
 		}
+		if (allow_mat_cache && have_shape_stamp && s_shape_cache.size() < 128)
+			s_shape_cache.emplace(std::move(shape_key), CachedShapeEntry{shape, shape_size, shape_mtime});
 		base_tex->SetMaterialShape(std::move(shape));
 	}
 

@@ -19,10 +19,14 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "gui/C4Startup.h"
 
+#include "c4group/C4Components.h"
+#include "c4group/C4PackCache.h"
+#include "config/C4Reloc.h"
 #include "game/C4Application.h"
 #include "game/C4GraphicsSystem.h"
 #include "graphics/C4FontLoader.h"
 #include "graphics/C4GraphicsResource.h"
+#include "graphics/C4Surface.h"
 #include "gui/C4StartupAboutDlg.h"
 #include "gui/C4StartupLegalDlg.h"
 #include "gui/C4StartupMainDlg.h"
@@ -244,6 +248,26 @@ void C4Startup::DoStartup()
 
 	// start with the last dlg that was shown - at first startup main dialog
 	SwitchDialog(eLastDlgID, true, sSubDialog.empty() ? nullptr : sSubDialog.c_str());
+
+	// Pre-warm immutable base packs and Material.ocg textures in the background while
+	// the player is in the menu so starting a round avoids disk scans and PNG decoding.
+	// Note: live file monitoring (AutoFileReload) is only active when Application.isEditor is true.
+	if (!Application.isEditor)
+	{
+		C4PackCache::SetPaused(false);
+		C4MaterialTextureCache::SetPaused(false);
+		const char *base_packs[] = { C4CFN_Objects, C4CFN_Material, C4CFN_System, C4CFN_Graphics };
+		for (const char *pack : base_packs)
+		{
+			C4Group probe;
+			if (Reloc.Open(probe, pack) && !probe.IsPacked())
+			{
+				C4PackCache::PrewarmPackAsync(probe.GetFullName().c_str());
+				if (SEqual(pack, C4CFN_Material))
+					C4MaterialTextureCache::PrewarmDirectoryAsync(probe.GetFullName().c_str());
+			}
+		}
+	}
 
 	// show error dlg if restart
 	if (Game.fQuitWithError || GetFatalError())

@@ -26,6 +26,7 @@
 #include "lib/C4Rect.h"
 #include "script/C4Aul.h"
 #include "script/C4ScriptHost.h"
+#include <functional>
 
 bool FnParTexCol(C4String *mattex, uint8_t& fg, uint8_t& bg);
 
@@ -59,8 +60,13 @@ protected:
 	bool GetXYProps(const C4PropList *props, C4PropertyName k, int32_t *out_xy, bool zero_defaults);
 public:
 	virtual bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const = 0;
+	virtual bool ReferencesLayer(const class C4MapScriptLayer *target) const { return false; }
+	virtual bool AlwaysWritesPixel() const { return false; }
+	virtual void PrepareForRect(const C4Rect &rc) const {}
 	virtual ~C4MapScriptAlgo() = default;
 };
+
+void C4MapParallelForRows(int32_t y0, int32_t y1, int32_t row_width, const std::function<void(int32_t, int32_t)> &fn);
 
 // List of possible algorithms. Also registered as script constants in void C4MapScriptHost::InitFunctionMap.
 enum C4MapScriptAlgoType
@@ -100,6 +106,8 @@ public:
 	C4MapScriptAlgoLayer(const C4PropList *props);
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	bool ReferencesLayer(const C4MapScriptLayer *target) const override { return layer == target; }
+	bool AlwaysWritesPixel() const override { return true; }
 };
 
 // MAPALGO_RndChecker: checkerboard on which areas are randomly set or unset
@@ -140,6 +148,7 @@ class C4MapScriptAlgoPolygon : public C4MapScriptAlgo
 	struct Pt { int32_t x,y; };
 	std::vector<Pt> poly;
 	int32_t wdt;
+	int32_t bbox_min_x{0}, bbox_max_x{0}, bbox_min_y{0}, bbox_max_y{0};
 	bool empty; // don't fill inside of polygon
 	bool open; // don't draw closing segment. only valid if empty=true
 public:
@@ -168,6 +177,8 @@ public:
 	C4MapScriptAlgoModifier(const C4PropList *props, int32_t min_ops=0, int32_t max_ops=0);
 	~C4MapScriptAlgoModifier() override { Clear(); }
 	void Clear();
+	bool ReferencesLayer(const C4MapScriptLayer *target) const override;
+	bool AlwaysWritesPixel() const override;
 };
 
 // MAPALGO_And: 0 if any of the operands is 0. Otherwise, returns value of last operand.
@@ -177,6 +188,8 @@ public:
 	C4MapScriptAlgoAnd(const C4PropList *props) : C4MapScriptAlgoModifier(props) { }
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	bool AlwaysWritesPixel() const override { return !operands.empty() && operands.back() && operands.back()->AlwaysWritesPixel(); }
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 // MAPALGO_Or: First nonzero operand
@@ -186,6 +199,7 @@ public:
 	C4MapScriptAlgoOr(const C4PropList *props) : C4MapScriptAlgoModifier(props) { }
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 // MAPALGO_Not: 1 if operand is 0, 0 otherwise.
@@ -195,6 +209,8 @@ public:
 	C4MapScriptAlgoNot(const C4PropList *props) : C4MapScriptAlgoModifier(props,1,1) { }
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	bool AlwaysWritesPixel() const override { return false; }
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 // MAPALGO_Xor: If exactly one of the two operands is nonzero, return it. Otherwise, return zero.
@@ -204,6 +220,7 @@ public:
 	C4MapScriptAlgoXor(const C4PropList *props) : C4MapScriptAlgoModifier(props,2,2) { }
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 // MAPALGO_Offset: Base layer shifted by ox,oy
@@ -214,6 +231,7 @@ public:
 	C4MapScriptAlgoOffset(const C4PropList *props);
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 // MAPALGO_Scale: Base layer scaled by sx,sy percent from fixed point cx,cy
@@ -251,11 +269,16 @@ public:
 class C4MapScriptAlgoBorder : public C4MapScriptAlgoModifier
 {
 	int32_t left[2], top[2], right[2], bottom[2];
+	mutable C4Rect cache_rc{0, 0, 0, 0};
+	mutable std::vector<uint8_t> cache_val;
+	mutable std::vector<uint8_t> cache_fg;
+	mutable std::vector<uint8_t> cache_bg;
 	void ResolveBorderProps(int32_t *p);
 public:
 	C4MapScriptAlgoBorder(const C4PropList *props);
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 // MAPALGO_Filter: Original color of operand if it's marked to go through filter. 0 otherwise.
@@ -266,6 +289,7 @@ public:
 	C4MapScriptAlgoFilter(const C4PropList *props);
 
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	void PrepareForRect(const C4Rect &rc) const override;
 };
 
 class C4MapScriptAlgoSetMaterial : public C4MapScriptAlgo {
@@ -274,6 +298,9 @@ class C4MapScriptAlgoSetMaterial : public C4MapScriptAlgo {
 public:
 	C4MapScriptAlgoSetMaterial(std::unique_ptr<C4MapScriptAlgo> inner, int fg, int bg);
 	bool operator () (int32_t x, int32_t y, uint8_t& fg, uint8_t& bg) const override;
+	bool ReferencesLayer(const C4MapScriptLayer *target) const override { return inner && inner->ReferencesLayer(target); }
+	bool AlwaysWritesPixel() const override { return true; }
+	void PrepareForRect(const C4Rect &rc) const override { if (inner) inner->PrepareForRect(rc); }
 };
 
 // layer of a script-controlled map

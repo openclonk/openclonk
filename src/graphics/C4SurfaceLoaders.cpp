@@ -404,6 +404,29 @@ uint32_t C4DecodedImage::ComputeAverageColor() const
 	return c0 | (c1 << 8) | (c2 << 16) | (c3 << 24);
 }
 
+uint64_t C4DecodedImage::ComputePixelFingerprint() const
+{
+	if (!Pixels || Wdt <= 0 || Hgt <= 0) return 0;
+	uint64_t h = 14695981039346656037ull;
+	auto mix64 = [&h](uint64_t v)
+	{
+		h ^= v;
+		h *= 1099511628211ull;
+	};
+	mix64(static_cast<uint64_t>(static_cast<uint32_t>(Wdt)) | (static_cast<uint64_t>(static_cast<uint32_t>(Hgt)) << 32));
+	const size_t count = static_cast<size_t>(Wdt) * static_cast<size_t>(Hgt);
+	const uint32_t *p = Pixels.get();
+	size_t i = 0;
+	for (; i + 1 < count; i += 2)
+	{
+		uint64_t pair = static_cast<uint64_t>(p[i]) | (static_cast<uint64_t>(p[i + 1]) << 32);
+		mix64(pair);
+	}
+	if (i < count)
+		mix64(static_cast<uint64_t>(p[i]));
+	return h ? h : 1ull;
+}
+
 bool C4Surface::DecodeImageFromMemory(const BYTE *pData, size_t iSize, const char *szExt, C4DecodedImage &rOut)
 {
 	if (!szExt) return false;
@@ -870,4 +893,325 @@ void C4ImagePreloader::EnqueueGroupImages(C4Group &hGroup)
 bool C4ImagePreloader::Take(const std::string &key, C4DecodedImage &rOut)
 {
 	return p->Take(NormalizeImageKey(key), rOut);
+}
+
+namespace
+{
+	struct MaterialTexCacheState
+	{
+		std::atomic<bool> enabled{false};
+		std::atomic<bool> stop_requested{false};
+		std::atomic<bool> paused{false};
+		std::mutex pause_mtx;
+		std::condition_variable pause_cv;
+		std::mutex mtx;
+		std::unordered_map<std::string, C4CachedMaterialTexture> entries;
+		std::unordered_set<std::string> started_dirs;
+		std::unordered_set<std::string> completed_dirs;
+		std::mutex worker_mtx;
+		std::vector<std::thread> workers;
+
+		~MaterialTexCacheState()
+		{
+			StopWorkers();
+		}
+
+		bool WaitIfPaused()
+		{
+			if (!paused.load(std::memory_order_acquire))
+				return !stop_requested.load(std::memory_order_acquire);
+			std::unique_lock<std::mutex> lk(pause_mtx);
+			pause_cv.wait(lk, [this]() {
+				return stop_requested.load(std::memory_order_acquire) || !paused.load(std::memory_order_acquire);
+			});
+			return !stop_requested.load(std::memory_order_acquire);
+		}
+
+		void StopWorkers()
+		{
+			stop_requested.store(true, std::memory_order_release);
+			{
+				std::lock_guard<std::mutex> lk(pause_mtx);
+				paused.store(false, std::memory_order_release);
+			}
+			pause_cv.notify_all();
+			std::vector<std::thread> to_join;
+			{
+				std::lock_guard<std::mutex> lk(worker_mtx);
+				to_join.swap(workers);
+			}
+			for (auto &t : to_join)
+			{
+				if (t.joinable()) t.join();
+			}
+		}
+
+		void PrewarmDir(std::string dir_path)
+		{
+#ifdef _WIN32
+			SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#endif
+			std::vector<std::string> files;
+			std::vector<std::string> subdirs;
+			ListDirectorySilent(dir_path, files, subdirs);
+
+			struct Job { std::string full_path; std::string key; std::string ext; };
+			std::vector<Job> jobs;
+			for (const auto &full : files)
+			{
+				const char *fn = GetFilename(full.c_str());
+				if (ShouldSkipPreloadFilename(fn)) continue;
+				const char *ext = GetExtension(fn);
+				if (!IsPreloadableImageExt(ext)) continue;
+				jobs.push_back({full, NormalizeImageKey(full), ext});
+			}
+			if (jobs.empty()) return;
+
+			std::atomic<size_t> next_job{0};
+			std::atomic<bool> all_stored{true};
+			const size_t hw = std::max<size_t>(1, std::thread::hardware_concurrency());
+			const size_t n_threads = std::min<size_t>(std::min<size_t>(hw, 2), jobs.size());
+
+			auto decode_loop = [&]()
+			{
+#ifdef _WIN32
+				SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#endif
+				for (;;)
+				{
+					if (!WaitIfPaused())
+						return;
+					const size_t idx = next_job.fetch_add(1, std::memory_order_relaxed);
+					if (idx >= jobs.size()) return;
+					const auto &job = jobs[idx];
+					{
+						std::lock_guard<std::mutex> lk(mtx);
+						if (entries.find(job.key) != entries.end())
+							continue;
+					}
+					uint64_t file_size = 0;
+					int64_t file_mtime = 0;
+					if (!C4MaterialTextureCache::GetFileStamp(job.full_path.c_str(), file_size, file_mtime))
+					{
+						all_stored.store(false, std::memory_order_relaxed);
+						continue;
+					}
+					C4DecodedImage decoded;
+					if (!C4Surface::DecodeImageFromFile(job.full_path.c_str(), job.ext.c_str(), decoded))
+					{
+						all_stored.store(false, std::memory_order_relaxed);
+						continue;
+					}
+					C4CachedMaterialTexture cached;
+					cached.Wdt = decoded.Wdt;
+					cached.Hgt = decoded.Hgt;
+					cached.AvgColor = decoded.ComputeAverageColor();
+					cached.Fingerprint = decoded.ComputePixelFingerprint();
+					cached.SourcePath = job.full_path;
+					cached.FileSize = file_size;
+					cached.FileMtime = file_mtime;
+					auto shared_pixels = std::make_shared<C4SharedPixels>();
+					shared_pixels->Data = std::move(decoded.Pixels);
+					cached.Pixels = std::move(shared_pixels);
+					{
+						std::lock_guard<std::mutex> lk(mtx);
+						if (entries.find(job.key) == entries.end())
+						{
+							if (entries.size() < 256)
+								entries.emplace(job.key, std::move(cached));
+							else
+								all_stored.store(false, std::memory_order_relaxed);
+						}
+					}
+				}
+			};
+
+			std::vector<std::thread> helpers;
+			for (size_t i = 1; i < n_threads; ++i)
+			{
+				try { helpers.emplace_back(decode_loop); }
+				catch (const std::system_error &) { break; }
+			}
+			decode_loop();
+			for (auto &t : helpers)
+				t.join();
+			if (!stop_requested.load(std::memory_order_acquire)
+				&& next_job.load(std::memory_order_relaxed) >= jobs.size()
+				&& all_stored.load(std::memory_order_relaxed))
+			{
+				std::lock_guard<std::mutex> lk(mtx);
+				completed_dirs.insert(NormalizeImageKey(dir_path));
+			}
+		}
+	};
+
+	MaterialTexCacheState &GetMatTexCache()
+	{
+		// Intentionally immortal singleton; normal teardown happens explicitly in C4MaterialTextureCache::Shutdown().
+		static auto *st = new MaterialTexCacheState();
+		return *st;
+	}
+}
+
+void C4MaterialTextureCache::SetEnabled(bool enabled)
+{
+	GetMatTexCache().enabled.store(enabled, std::memory_order_release);
+}
+
+bool C4MaterialTextureCache::IsEnabled()
+{
+	return GetMatTexCache().enabled.load(std::memory_order_acquire);
+}
+
+void C4MaterialTextureCache::SetPaused(bool paused)
+{
+	auto &st = GetMatTexCache();
+	{
+		std::lock_guard<std::mutex> lk(st.pause_mtx);
+		st.paused.store(paused, std::memory_order_release);
+	}
+	if (!paused)
+		st.pause_cv.notify_all();
+}
+
+void C4MaterialTextureCache::PrewarmDirectoryAsync(const char *szDir)
+{
+#ifndef USE_CONSOLE
+	if (!szDir || !*szDir) return;
+	auto &st = GetMatTexCache();
+	st.stop_requested.store(false, std::memory_order_release);
+	st.enabled.store(true, std::memory_order_release);
+	const std::string key = NormalizeImageKey(szDir);
+	{
+		std::lock_guard<std::mutex> lk(st.mtx);
+		if (!st.started_dirs.insert(key).second)
+			return;
+	}
+	std::string dir_copy(szDir);
+	std::lock_guard<std::mutex> lk(st.worker_mtx);
+	try
+	{
+		st.workers.emplace_back([&st, dir = std::move(dir_copy)]() mutable {
+			st.PrewarmDir(std::move(dir));
+		});
+	}
+	catch (const std::system_error &)
+	{
+		std::lock_guard<std::mutex> lk2(st.mtx);
+		st.started_dirs.erase(key);
+	}
+#else
+	(void)szDir;
+#endif
+}
+
+bool C4MaterialTextureCache::IsTrackedDir(const char *szDir)
+{
+	if (!szDir || !*szDir) return false;
+	auto &st = GetMatTexCache();
+	if (!st.enabled.load(std::memory_order_acquire)) return false;
+	const std::string key = NormalizeImageKey(szDir);
+	std::lock_guard<std::mutex> lk(st.mtx);
+	return st.started_dirs.find(key) != st.started_dirs.end();
+}
+
+bool C4MaterialTextureCache::HasPrewarmedDir(const char *szDir)
+{
+	if (!szDir || !*szDir) return false;
+	auto &st = GetMatTexCache();
+	if (!st.enabled.load(std::memory_order_acquire)) return false;
+	const std::string key = NormalizeImageKey(szDir);
+	std::lock_guard<std::mutex> lk(st.mtx);
+	return st.completed_dirs.find(key) != st.completed_dirs.end();
+}
+
+bool C4MaterialTextureCache::GetFileStamp(const char *path, uint64_t &out_size, int64_t &out_mtime)
+{
+	if (!path || !*path) return false;
+#ifdef _WIN32
+	WIN32_FILE_ATTRIBUTE_DATA fad{};
+	if (!GetFileAttributesExW(GetWideChar(path), GetFileExInfoStandard, &fad))
+		return false;
+	if (fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+		return false;
+	out_size = (static_cast<uint64_t>(fad.nFileSizeHigh) << 32) | fad.nFileSizeLow;
+	out_mtime = (static_cast<int64_t>(fad.ftLastWriteTime.dwHighDateTime) << 32) | fad.ftLastWriteTime.dwLowDateTime;
+	return true;
+#else
+	struct stat st{};
+	if (stat(path, &st) != 0 || S_ISDIR(st.st_mode))
+		return false;
+	out_size = static_cast<uint64_t>(st.st_size);
+	out_mtime = static_cast<int64_t>(st.st_mtime);
+	return true;
+#endif
+}
+
+bool C4MaterialTextureCache::TryGet(const std::string &key, C4CachedMaterialTexture &rOut)
+{
+	auto &st = GetMatTexCache();
+	if (!st.enabled.load(std::memory_order_acquire)) return false;
+	const std::string norm = NormalizeImageKey(key);
+	C4CachedMaterialTexture candidate;
+	{
+		std::lock_guard<std::mutex> lk(st.mtx);
+		auto it = st.entries.find(norm);
+		if (it == st.entries.end()) return false;
+		candidate = it->second;
+	}
+	uint64_t cur_size = 0;
+	int64_t cur_mtime = 0;
+	if (candidate.SourcePath.empty()
+		|| !GetFileStamp(candidate.SourcePath.c_str(), cur_size, cur_mtime)
+		|| cur_size != candidate.FileSize
+		|| cur_mtime != candidate.FileMtime)
+	{
+		std::lock_guard<std::mutex> lk(st.mtx);
+		auto it = st.entries.find(norm);
+		if (it != st.entries.end()
+			&& it->second.FileSize == candidate.FileSize
+			&& it->second.FileMtime == candidate.FileMtime)
+		{
+			st.entries.erase(it);
+		}
+		return false;
+	}
+	rOut = std::move(candidate);
+	return true;
+}
+
+void C4MaterialTextureCache::Store(const std::string &key, C4CachedMaterialTexture entry)
+{
+	auto &st = GetMatTexCache();
+	if (!st.enabled.load(std::memory_order_acquire)) return;
+	const std::string norm = NormalizeImageKey(key);
+	std::lock_guard<std::mutex> lk(st.mtx);
+	auto it = st.entries.find(norm);
+	if (it != st.entries.end())
+	{
+		it->second = std::move(entry);
+	}
+	else if (st.entries.size() < 256)
+	{
+		st.entries.emplace(norm, std::move(entry));
+	}
+}
+
+void C4MaterialTextureCache::ClearSurfaces()
+{
+	auto &st = GetMatTexCache();
+	std::lock_guard<std::mutex> lk(st.mtx);
+	for (auto &kv : st.entries)
+		kv.second.Surface.reset();
+}
+
+void C4MaterialTextureCache::Shutdown()
+{
+	auto &st = GetMatTexCache();
+	st.enabled.store(false, std::memory_order_release);
+	st.StopWorkers();
+	std::lock_guard<std::mutex> lk(st.mtx);
+	st.entries.clear();
+	st.started_dirs.clear();
+	st.completed_dirs.clear();
 }
