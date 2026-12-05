@@ -2626,12 +2626,14 @@ void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
 	if (it != focusedSubwindows.end() && it->second.window != nullptr && it->second.mainWindowID == mainWin->GetID())
 		return;
 
-	// If a new main window opened, preserve lastCx/lastCy only if the previous main window
-	// closed on this same frame (i.e. a settings-driven menu reopen). Otherwise start fresh.
+	// If a new main window opened, preserve lastCx/lastCy if the previous main window
+	// was just closed or a menu click just triggered a reopen (e.g. ReopenWithSetting).
 	bool reopenedSameFrame = false;
 	if (it != focusedSubwindows.end() && it->second.mainWindowID != mainWin->GetID())
 	{
-		if (it->second.hasLastPos && it->second.removedFrame >= 0 && (::Game.FrameCounter - it->second.removedFrame) <= 1)
+		const bool recentlyRemoved = it->second.removedFrame >= 0 && (::Game.FrameCounter - it->second.removedFrame) <= 2;
+		const bool recentlyClicked = it->second.lastClickFrame >= 0 && (::Game.FrameCounter - it->second.lastClickFrame) <= 10;
+		if (it->second.hasLastPos && (recentlyRemoved || recentlyClicked))
 		{
 			reopenedSameFrame = true;
 		}
@@ -2744,10 +2746,12 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 
 	if (control == MenuControl::OK)
 	{
-		// Record the latest center position before executing OnClick in case the item is removed.
+		// Record the latest center position and click frame before executing OnClick
+		// in case the item is removed or the menu reopens itself (e.g. settings buttons).
 		auto &state = focusedSubwindows[player];
 		state.lastCx = current->x + current->w / 2;
 		state.lastCy = current->y + current->h / 2;
+		state.lastClickFrame = ::Game.FrameCounter;
 		state.hasLastPos = true;
 		C4ScriptGuiWindowAction *action = current->window->props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction();
 		if (action)
@@ -2777,14 +2781,24 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 		const int32_t candCx = cand.x + cand.w / 2;
 		const int32_t candCy = cand.y + cand.h / 2;
 
-		int32_t primary = 0;
+		int32_t edgeGap = 0;
 		int32_t perpGap = 0;
 		int32_t perpCenter = 0;
+		bool strictlyAhead = false;
 		if (dx != 0)
 		{
 			const int32_t delta = (candCx - curCx) * dx;
 			if (delta <= 0) continue;
-			primary = delta;
+			if (dx > 0)
+			{
+				strictlyAhead = cand.x >= current->x + current->w - 2;
+				edgeGap = std::max<int32_t>(0, cand.x - (current->x + current->w));
+			}
+			else
+			{
+				strictlyAhead = cand.x + cand.w <= current->x + 2;
+				edgeGap = std::max<int32_t>(0, current->x - (cand.x + cand.w));
+			}
 			if (cand.y + cand.h < current->y)
 				perpGap = current->y - (cand.y + cand.h);
 			else if (cand.y > current->y + current->h)
@@ -2795,7 +2809,16 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 		{
 			const int32_t delta = (candCy - curCy) * dy;
 			if (delta <= 0) continue;
-			primary = delta;
+			if (dy > 0)
+			{
+				strictlyAhead = cand.y >= current->y + current->h - 2;
+				edgeGap = std::max<int32_t>(0, cand.y - (current->y + current->h));
+			}
+			else
+			{
+				strictlyAhead = cand.y + cand.h <= current->y + 2;
+				edgeGap = std::max<int32_t>(0, current->y - (cand.y + cand.h));
+			}
 			if (cand.x + cand.w < current->x)
 				perpGap = current->x - (cand.x + cand.w);
 			else if (cand.x > current->x + current->w)
@@ -2803,7 +2826,8 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 			perpCenter = Abs(candCx - curCx);
 		}
 
-		const int64_t score = static_cast<int64_t>(primary) + static_cast<int64_t>(perpGap) * 3;
+		// Strongly prefer candidates strictly ahead along the requested axis and aligned on the perpendicular axis.
+		const int64_t score = (strictlyAhead ? 0 : 100000) + static_cast<int64_t>(edgeGap) + static_cast<int64_t>(perpGap) * 8;
 		if (score < bestScore || (score == bestScore && perpCenter < bestPerpCenter))
 		{
 			bestScore = score;
