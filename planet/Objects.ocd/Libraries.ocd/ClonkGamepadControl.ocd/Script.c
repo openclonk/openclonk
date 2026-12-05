@@ -21,6 +21,14 @@ local virtual_cursor;
 Fullscreen menus are handled differently. */
 func Control2Menu(int ctrl, int x, int y, int strength, bool repeat, int status)
 {
+	if (status == CONS_Down && this->GetMenu())
+	{
+		if (ctrl == CON_InventoryShiftBackward && this->GetMenu()->~CycleSidebar(0))
+			return true;
+		if (ctrl == CON_InventoryShiftForward && this->GetMenu()->~CycleSidebar(1))
+			return true;
+	}
+
 	/* all this stuff is already done on a higher layer - in playercontrol.c
 	   now this is just the same for gamepad control */
 	if (!HasVirtualCursor())

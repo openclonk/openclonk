@@ -2471,7 +2471,11 @@ void C4ScriptGuiWindow::OnWindowRemoved(C4ScriptGuiWindow *removed)
 	{
 		if (removed->isMainWindow && removed->GetID() == it->second.mainWindowID)
 		{
-			it = focusedSubwindows.erase(it);
+			// Keep lastCx/lastCy for this frame in case the menu immediately reopens itself
+			// (e.g. ObjectInteractionMenu::ReopenWithSetting on settings buttons).
+			it->second.window = nullptr;
+			it->second.removedFrame = ::Game.FrameCounter;
+			++it;
 		}
 		else
 		{
@@ -2587,6 +2591,7 @@ void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, int32_t mainWindowID
 		state.mainWindowID = mainWindowID;
 		state.lastCx = cx;
 		state.lastCy = cy;
+		state.removedFrame = -1;
 		state.hasLastPos = true;
 		state.mouseClearedFocus = false;
 	}
@@ -2621,14 +2626,23 @@ void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
 	if (it != focusedSubwindows.end() && it->second.window != nullptr && it->second.mainWindowID == mainWin->GetID())
 		return;
 
-	// If a new main window opened, reset mouseClearedFocus so gamepad auto-focus works on it.
+	// If a new main window opened, preserve lastCx/lastCy only if the previous main window
+	// closed on this same frame (i.e. a settings-driven menu reopen). Otherwise start fresh.
+	bool reopenedSameFrame = false;
 	if (it != focusedSubwindows.end() && it->second.mainWindowID != mainWin->GetID())
 	{
-		focusedSubwindows.erase(it);
-		it = focusedSubwindows.end();
+		if (it->second.hasLastPos && it->second.removedFrame >= 0 && (::Game.FrameCounter - it->second.removedFrame) <= 1)
+		{
+			reopenedSameFrame = true;
+		}
+		else
+		{
+			focusedSubwindows.erase(it);
+			it = focusedSubwindows.end();
+		}
 	}
 
-	const bool restoringAfterRemoval = (it != focusedSubwindows.end() && it->second.hasLastPos);
+	const bool restoringAfterRemoval = (it != focusedSubwindows.end() && it->second.hasLastPos && (it->second.mainWindowID == mainWin->GetID() || reopenedSameFrame));
 	if (!restoringAfterRemoval)
 	{
 		// Only auto-focus freshly opened menus for gamepad players (unless they switched to mouse).

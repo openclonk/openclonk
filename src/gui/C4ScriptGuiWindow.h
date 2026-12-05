@@ -255,6 +255,7 @@ public:
 		int32_t mainWindowID{0};
 		int32_t lastCx{0};
 		int32_t lastCy{0};
+		int32_t removedFrame{-1};
 		bool hasLastPos{false};
 		bool mouseClearedFocus{false};
 	};
