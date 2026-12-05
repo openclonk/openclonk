@@ -76,20 +76,21 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 	int iHorizontalMargin = 1;
 	int iVerticalMargin = 1;
 	int iComboMargin = 5;
-	int iSelComboHgt = C4GUI::ComboBox::GetDefaultHeight();
+	int iSelComboHgt = fIsPreGame ? C4GUI::ComboBox::GetFormHeight() : C4GUI::ComboBox::GetDefaultHeight();
 	SetBounds(C4Rect(0, 0, pForDlg->GetItemWidth(), (!fTabular) * (iCaptHeight + iVerticalMargin*2) + iVerticalMargin*2 + iSelComboHgt));
 	C4GUI::ComponentAligner ca(GetContainedClientRect(), iHorizontalMargin, iVerticalMargin);
 	// create subcomponents
-	AddElement(pCaption = new C4GUI::Label(FormatString("%s:", szCaption).c_str(), fTabular ? ca.GetFromLeft(iCaptWidth, iCaptHeight) : ca.GetFromTop(iCaptHeight), ALeft, dwFontClr, &rUseFont, false, false));
+	C4Rect rcCaption = fTabular ? ca.GetFromLeft(iCaptWidth, iCaptHeight) : ca.GetFromTop(iCaptHeight);
+	if (fTabular) rcCaption.y = (GetBounds().Hgt - iCaptHeight) / 2; // centered next to the drop-down
+	AddElement(pCaption = new C4GUI::Label(FormatString("%s:", szCaption).c_str(), rcCaption, ALeft, dwFontClr, &rUseFont, false, false));
 	ca.ExpandLeft(-iComboMargin);
 	AddElement(pPrimarySubcomponent = pDropdownList = new C4GUI::ComboBox(ca.GetAll()));
 	pDropdownList->SetReadOnly(fReadOnly);
 	pDropdownList->SetComboCB(new C4GUI::ComboBox_FillCallback<C4GameOptionsList::OptionDropdown>(this, &C4GameOptionsList::OptionDropdown::OnDropdownFill, &C4GameOptionsList::OptionDropdown::OnDropdownSelChange));
 	if (fIsPreGame)
 	{
-		pDropdownList->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
 		pDropdownList->SetFont(&rUseFont);
-		pDropdownList->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
+		pDropdownList->SetFormStyle(C4GUI::FormVariant::Subtle);
 	}
 	// final init
 	InitOption(pForDlg);

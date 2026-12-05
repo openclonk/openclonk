@@ -114,6 +114,17 @@ namespace C4GUI
 		// left side: check facet (squared)
 		int x0 = rcBounds.x + cgo.TargetX;
 		int y0 = rcBounds.y + cgo.TargetY;
+		if (pForm)
+		{
+			// form style: field square with a check mark, label right of it
+			const float size = std::min<int32_t>(C4GUI_FormCheckSize, rcBounds.Hgt);
+			const float by = y0 + (rcBounds.Hgt - size) / 2;
+			DrawFormField(cgo.Surface, x0, by, size, size, *pForm, fEnabled && ((fMouseOn && IsInActiveDlg(false)) || HasDrawFocus()));
+			if (fChecked) DrawFormCheckMark(cgo.Surface, x0, by, size, fEnabled ? pForm->check : 0xff8f7f5f);
+			CStdFont *pUseFont = pFont ? pFont : &(C4Application::Instance().GraphicsResource.TextFont);
+			C4Application::Instance().pDraw->TextOut(sCaption.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + size + C4GUI_FormFieldPadding, y0 + (rcBounds.Hgt - pUseFont->GetFontHeight())/2, fEnabled ? dwEnabledClr : dwDisabledClr, ALeft, true);
+			return;
+		}
 		C4Application::Instance().GraphicsResource.fctCheckbox.GetPhase(fChecked + 2*!fEnabled).DrawX(cgo.Surface, x0, y0, rcBounds.Hgt, rcBounds.Hgt);
 		// right of it: checkbox text
 		CStdFont *pUseFont = pFont ? pFont : &(C4Application::Instance().GraphicsResource.TextFont);

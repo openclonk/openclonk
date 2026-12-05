@@ -1454,14 +1454,16 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	// search bar
 	const char *labelText = LoadResStr("IDS_DLG_SEARCH");
 	int32_t width = 100;
-	int32_t height; // there's no point in specifying a default height - it's set by GetTextExtent, and we can't know how high the text is
+	int32_t height;
 	C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(labelText, width, height, true);
-	C4GUI::ComponentAligner caSearchBar(caBookLeft.GetFromBottom(height), 0, 0);
-	auto *searchLabel = new C4GUI::WoodenLabel(labelText, caSearchBar.GetFromLeft(width + 10), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont);
+	// as high as the form fields; the wooden label is drawn zoomed to that height
+	C4GUI::ComponentAligner caSearchBar(caBookLeft.GetFromBottom(C4GUI_FormFieldHgt), 0, 0);
+	auto *searchLabel = new C4GUI::WoodenLabel(labelText, caSearchBar.GetFromLeft(width + 24), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont);
 	searchLabel->SetToolTip(LoadResStr("IDS_DLGTIP_SEARCHLIST"));
 	pSheetBook->AddElement(searchLabel);
 
 	searchBar = new C4GUI::CallbackEdit<C4StartupScenSelDlg>(caSearchBar.GetAll(), this, &C4StartupScenSelDlg::OnSearchBarEnter);
+	searchBar->SetFormStyle(C4GUI::FormVariant::Subtle);
 	searchBar->SetToolTip(LoadResStr("IDS_DLGTIP_SEARCHLIST"));
 	pSheetBook->AddElement(searchBar);
 

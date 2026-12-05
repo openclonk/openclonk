@@ -33,46 +33,124 @@
 
 #include "graphics/C4DrawGL.h"
 
+namespace
+{
+	// label text with a trailing colon
+	std::string FormLabelText(const char *szText)
+	{
+		std::string text = szText ? szText : "";
+		while (!text.empty() && text.back() == ' ') text.pop_back();
+		if (!text.empty() && text.back() != ':') text += ':';
+		return text;
+	}
+
+	// Lays out a form on an options page: section headings, then rows of a label and a control
+	class FormLayout
+	{
+		C4GUI::Window *pPage;
+		CStdFont *pFont;
+		int32_t x, y, wdt, label_wdt;
+		bool fFirst = true;
+	public:
+		FormLayout(C4GUI::Window *pPage, CStdFont *pFont, int32_t x, int32_t y, int32_t wdt, int32_t label_wdt, bool fContinued = false)
+			: pPage(pPage), pFont(pFont), x(x), y(y), wdt(wdt), label_wdt(label_wdt), fFirst(!fContinued) {}
+
+		int32_t GetY() const { return y; }
+		void SetY(int32_t new_y) { y = new_y; }
+		int32_t GetX() const { return x; }
+		int32_t GetWidth() const { return wdt; }
+		int32_t GetLabelWidth() const { return label_wdt; }
+		void Gap(int32_t hgt) { y += hgt; }
+
+		// width of a label column that fits all given label texts
+		static int32_t LabelWidth(CStdFont *pFont, std::initializer_list<const char *> labels)
+		{
+			int32_t max_wdt = 80;
+			for (const char *label : labels)
+			{
+				int32_t w = 0, h = 0;
+				pFont->GetTextExtent(FormLabelText(label).c_str(), w, h, true);
+				max_wdt = std::max(max_wdt, w);
+			}
+			return max_wdt + C4GUI_FormLabelSpacing;
+		}
+
+		void Section(const char *szTitle)
+		{
+			if (!fFirst) y += 2*C4GUI_FormRowSpacing;
+			C4Rect rc(x, y, wdt, C4Startup::Get()->Graphics.BookFontCapt.GetFontHeight() + 5);
+			auto *pHeading = new C4GUI::GroupBox(rc);
+			pHeading->SetFont(&C4Startup::Get()->Graphics.BookFontCapt);
+			pHeading->SetTitle(szTitle);
+			pHeading->SetFormStyle();
+			pPage->AddElement(pHeading);
+			y += pHeading->GetMarginTop();
+			fFirst = false;
+		}
+
+		// row with a label on the left; returns the area of the control
+		C4Rect Row(const char *szLabel, const char *szToolTip = nullptr, int32_t control_wdt = -1, int32_t hgt = C4GUI_FormFieldHgt)
+		{
+			if (szLabel)
+			{
+				const int32_t font_hgt = pFont->GetFontHeight();
+				auto *pLabel = new C4GUI::Label(FormLabelText(szLabel).c_str(), C4Rect(x, y + (hgt - font_hgt)/2, label_wdt, font_hgt), ALeft, C4StartupFontClr, pFont, false, false);
+				if (szToolTip) pLabel->SetToolTip(szToolTip);
+				pPage->AddElement(pLabel);
+			}
+			const int32_t avail_wdt = wdt - label_wdt;
+			C4Rect rc(x + label_wdt, y, control_wdt < 0 ? avail_wdt : std::min(control_wdt, avail_wdt), hgt);
+			y += hgt + C4GUI_FormRowSpacing;
+			fFirst = false;
+			return rc;
+		}
+
+		// row for a checkbox; indented to the control column if fIndent
+		C4Rect CheckRow(bool fIndent)
+		{
+			const int32_t indent = fIndent ? label_wdt : 0;
+			C4Rect rc(x + indent, y, wdt - indent, std::max<int32_t>(C4GUI_FormCheckSize + 4, pFont->GetFontHeight()));
+			y += rc.Hgt + C4GUI_FormRowSpacing;
+			fFirst = false;
+			return rc;
+		}
+	};
+
+	C4GUI::ComboBox *NewFormCombo(const C4Rect &rc, CStdFont *pFont)
+	{
+		auto *pCombo = new C4GUI::ComboBox(rc);
+		pCombo->SetFont(pFont);
+		pCombo->SetFormStyle();
+		return pCombo;
+	}
+
+	// checkbox width needed for a caption in form style
+	int32_t FormCheckWidth(CStdFont *pFont, const char *szCaption)
+	{
+		int32_t w = 0, h = 0;
+		pFont->GetTextExtent(szCaption, w, h, true);
+		return C4GUI_FormCheckSize + C4GUI_FormFieldPadding + w + 4;
+	}
+}
+
 // ------------------------------------------------
 // --- C4StartupOptionsDlg::SmallButton
 
 void C4StartupOptionsDlg::SmallButton::DrawElement(C4TargetFacet &cgo)
 {
-	// draw the button
+	// form style button: field with the label in the accent color
 	CStdFont &rUseFont = C4Startup::Get()->Graphics.BookFont;
-	// get text pos
-	float x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y, x1 = cgo.TargetX + rcBounds.x + rcBounds.Wdt, y1 = cgo.TargetY + rcBounds.y + rcBounds.Hgt;
-	int32_t iTextHgt = rUseFont.GetLineHeight();
-	// draw frame
-	uint32_t dwClrHigh = C4StartupBtnBorderColor1, dwClrLow = C4StartupBtnBorderColor2;
-	if (fDown) std::swap(dwClrHigh, dwClrLow);
-	int32_t iIndent = Clamp<int32_t>((rcBounds.Hgt-iTextHgt)/3, 2, 5);
-	float iDrawQuadTop[8] = { x0,y0, x1,y0, x1-iIndent,y0+iIndent, x0,y0+iIndent };
-	float iDrawQuadLeft[8] = { x0,y0, x0+iIndent,y0, x0+iIndent,y1-iIndent, x0,y1 };
-	float iDrawQuadRight[8] = { x1,y0, x1,y1, x1-iIndent,y1, x1-iIndent,y0+iIndent };
-	float iDrawQuadBottom[8] = { x1,y1, x0,y1, x0+iIndent,y1-iIndent, x1,y1-iIndent };
-	// TODO: Switch to PerformMultiTris
-	C4Application::Instance().pDraw->DrawQuadDw(cgo.Surface, iDrawQuadTop, dwClrHigh,dwClrHigh,dwClrHigh,dwClrHigh, nullptr);
-	C4Application::Instance().pDraw->DrawQuadDw(cgo.Surface, iDrawQuadLeft, dwClrHigh,dwClrHigh,dwClrHigh,dwClrHigh, nullptr);
-	C4Application::Instance().pDraw->DrawQuadDw(cgo.Surface, iDrawQuadRight, dwClrLow,dwClrLow,dwClrLow,dwClrLow, nullptr);
-	C4Application::Instance().pDraw->DrawQuadDw(cgo.Surface, iDrawQuadBottom, dwClrLow,dwClrLow,dwClrLow,dwClrLow, nullptr);
-	// draw selection highlight
-	int32_t iTxtOff = fDown ? iIndent : 0;
-	if (fEnabled) if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
-		{
-			C4Application::Instance().pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			C4Application::Instance().GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0+5+iTxtOff, y0+3+iTxtOff, rcBounds.Wdt-10, rcBounds.Hgt-6);
-			C4Application::Instance().pDraw->ResetBlitMode();
-		}
-	// draw button text
-	C4Application::Instance().pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4StartupBtnFontClr, ACenter, true);
+	const float x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
+	const bool fHighlight = fEnabled && (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)));
+	const C4GUI::FormColors &colors = C4GUI::GetFormColors(C4GUI::FormVariant::Strong);
+	C4GUI::DrawFormField(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt, colors, fHighlight, fDown);
+	const int32_t iTxtOff = fDown ? 1 : 0;
+	C4Application::Instance().pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, x0 + rcBounds.Wdt/2.0f + iTxtOff, y0 + (rcBounds.Hgt - rUseFont.GetFontHeight())/2 + iTxtOff, fEnabled ? colors.button_text : 0xff8f7f5f, ACenter, true);
 }
 
 int32_t C4StartupOptionsDlg::SmallButton::GetDefaultButtonHeight()
 {
-	// button height is used font height plus a small indent
-	CStdFont *pUseFont = &(C4Startup::Get()->Graphics.BookFont);
-	return pUseFont->GetLineHeight()*6/5+6;
+	return C4GUI_FormFieldHgt;
 }
 
 
@@ -525,24 +603,23 @@ void C4StartupOptionsDlg::ControlConfigArea::OnGUIGamepadCheckChange(C4GUI::Elem
 C4StartupOptionsDlg::NetworkPortConfig::NetworkPortConfig(const C4Rect &rcBounds, const char *szName, int32_t *pConfigValue, int32_t iDefault)
 		: C4GUI::Window(), pConfigValue(pConfigValue)
 {
-	// ctor
+	// ctor: "Active" checkbox and port field side by side (the name is shown in the label column of the form)
 	CStdFont *pUseFont = &(C4Startup::Get()->Graphics.BookFont);
 	SetBounds(rcBounds);
-	C4GUI::ComponentAligner caMain(GetClientRect(), 0,2, true);
 	bool fEnabled = (*pConfigValue != -1);
-	C4GUI::Label *pLbl = new C4GUI::Label(szName, caMain.GetFromTop(pUseFont->GetLineHeight()), ALeft, C4StartupFontClr, pUseFont, false);
-	AddElement(pLbl);
-	C4GUI::ComponentAligner caBottomLine(caMain.GetAll(), 2,0, false);
 	const char *szText = LoadResStr("IDS_CTL_ACTIVE");
-	int iWdt=100, iHgt=12;
-	C4GUI::CheckBox::GetStandardCheckBoxSize(&iWdt, &iHgt, szText, pUseFont);
-	pEnableCheck = new C4GUI::CheckBox(caBottomLine.GetFromLeft(iWdt, iHgt), szText, fEnabled);
+	const int32_t iCheckWdt = FormCheckWidth(pUseFont, szText);
+	pEnableCheck = new C4GUI::CheckBox(C4Rect(0, 0, iCheckWdt, rcBounds.Hgt), szText, fEnabled);
 	pEnableCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+	pEnableCheck->SetFormStyle();
 	pEnableCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg::NetworkPortConfig>(this, &C4StartupOptionsDlg::NetworkPortConfig::OnEnabledCheckChange));
 	AddElement(pEnableCheck);
-	pPortEdit = new C4GUI::Edit(caBottomLine.GetAll(), true);
-	pPortEdit->SetColors(C4StartupEditBGColor, C4StartupFontClr, C4StartupEditBorderColor);
+	int32_t iEditWdt = 0, iEditHgt = 0;
+	pUseFont->GetTextExtent("000000", iEditWdt, iEditHgt, false);
+	iEditWdt += 2*C4GUI_FormFieldPadding;
+	pPortEdit = new C4GUI::Edit(C4Rect(iCheckWdt + C4GUI_FormFieldPadding, 0, std::min<int32_t>(iEditWdt, rcBounds.Wdt - iCheckWdt - C4GUI_FormFieldPadding), rcBounds.Hgt), true);
 	pPortEdit->SetFont(pUseFont);
+	pPortEdit->SetFormStyle();
 	pPortEdit->InsertText(FormatString("%d", fEnabled ? ((int) *pConfigValue) : (int) iDefault).c_str(), false);
 	pPortEdit->SetMaxText(10); // 65535 is five characters long - but allow some more for easier editing
 	pPortEdit->SetVisibility(fEnabled);
@@ -592,15 +669,16 @@ C4StartupOptionsDlg::NetworkServerAddressConfig::NetworkServerAddressConfig(cons
 	// ctor
 	CStdFont *pUseFont = &(C4Startup::Get()->Graphics.BookFont);
 	SetBounds(rcBounds);
-	C4GUI::ComponentAligner caMain(GetClientRect(), 0,2, true);
-	pEnableCheck = new C4GUI::CheckBox(caMain.GetFromLeft(iTabWidth, pUseFont->GetLineHeight()), szName, !!*piConfigEnableValue);
+	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
+	pEnableCheck = new C4GUI::CheckBox(caMain.GetFromLeft(iTabWidth), szName, !!*piConfigEnableValue);
 	pEnableCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+	pEnableCheck->SetFormStyle();
 	pEnableCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg::NetworkServerAddressConfig>(this, &C4StartupOptionsDlg::NetworkServerAddressConfig::OnEnabledCheckChange));
 	AddElement(pEnableCheck);
-	caMain.ExpandLeft(-2);
+	caMain.ExpandLeft(-C4GUI_FormFieldPadding);
 	pAddressEdit = new C4GUI::Edit(caMain.GetAll(), true);
-	pAddressEdit->SetColors(C4StartupEditBGColor, C4StartupFontClr, C4StartupEditBorderColor);
 	pAddressEdit->SetFont(pUseFont);
+	pAddressEdit->SetFormStyle();
 	pAddressEdit->InsertText(szConfigAddressValue->c_str(), false);
 	pAddressEdit->SetMaxText(CFG_MaxString);
 	pAddressEdit->SetVisibility(!!*piConfigEnableValue);
@@ -674,7 +752,7 @@ C4StartupOptionsDlg::EditConfig::EditConfig(const C4Rect &rcBounds, const char *
 		: C4GUI::LabeledEdit(rcBounds, szName, fMultiline, psConfigVal ? psConfigVal->c_str() : nullptr, &(C4Startup::Get()->Graphics.BookFont), C4StartupFontClr), psConfigVal(psConfigVal), piConfigVal(piConfigVal)
 {
 	// ctor
-	GetEdit()->SetColors(C4StartupEditBGColor, C4StartupFontClr, C4StartupEditBorderColor);
+	GetEdit()->SetFormStyle();
 	if (piConfigVal) SetIntVal(*piConfigVal);
 	GetEdit()->SetMaxText(CFG_MaxString);
 }
@@ -758,273 +836,230 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	C4GUI::Tabular::Sheet *pSheetControls= pOptionsTabular->AddSheet(LoadResStr("IDS_DLG_CONTROLS"), 3);
 	C4GUI::Tabular::Sheet *pSheetNetwork  = pOptionsTabular->AddSheet(LoadResStr("IDS_DLG_NETWORK") , 5);
 
-	C4GUI::CheckBox *pCheck; C4GUI::Label *pLbl;
-	int iCheckWdt=100, iCheckHgt=20, iEdit2Wdt=100, iEdit2Hgt=40;
-	BoolConfig::GetStandardCheckBoxSize(&iCheckWdt, &iCheckHgt, "Default text", pUseFont);
-	EditConfig::GetControlSize(&iEdit2Wdt, &iEdit2Hgt, "Default text", false);
+	C4GUI::CheckBox *pCheck;
+
+	// Pages are laid out as forms (see FormLayout): section headings, labels in a left column
+	const C4Rect &rcPage = pSheetGeneral->GetClientRect();
+	const int32_t iFormX = std::max<int32_t>(C4GUI_DefDlgIndent, rcPage.Wdt / 16), iFormY = std::max<int32_t>(C4GUI_DefDlgIndent, rcPage.Hgt / 14);
+	const int32_t iFormWdt = std::min<int32_t>(560, rcPage.Wdt - 2*iFormX);
+	const int32_t iFieldHgt = C4GUI_FormFieldHgt;
+	int32_t w, q;
 
 	// --- page program
-	C4GUI::ComponentAligner caSheetProgram(pSheetGeneral->GetClientRect(), caMain.GetWidth()/20, caMain.GetHeight()/20, true);
-	// language
-	const char *szLangTip = LoadResStr("IDS_MSG_SELECTLANG");
-	C4GUI::ComponentAligner caLanguage(caSheetProgram.GetGridCell(0,1,0,7,-1,-1,true,1,2), 0, C4GUI_DefDlgSmallIndent, false);
-	C4GUI::ComponentAligner caLanguageBox(caLanguage.GetFromTop(C4GUI::ComboBox::GetDefaultHeight()), 0, 0, false);
-	std::string sLangStr = LoadResStr("IDS_CTL_LANGUAGE"); sLangStr += ':';
-	int32_t w,q;
-	pUseFont->GetTextExtent(sLangStr.c_str(), w,q,true);
-	pLbl = new C4GUI::Label(sLangStr.c_str(), caLanguageBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false);
-	pLbl->SetToolTip(szLangTip);
-	pSheetGeneral->AddElement(pLbl);
-	pUseFont->GetTextExtent("XX: Top Secret Language", w,q,true);
-	pLangCombo = new C4GUI::ComboBox(caLanguageBox.GetFromLeft(std::min(w, caLanguageBox.GetWidth())));
-	pLangCombo->SetToolTip(szLangTip);
-	pLangCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnLangComboFill, &C4StartupOptionsDlg::OnLangComboSelChange));
-	pLangCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
-	pLangCombo->SetFont(pUseFont);
-	pLangCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	pSheetGeneral->AddElement(pLangCombo);
-	pLangInfoLabel = new C4GUI::Label(nullptr, caLanguage.GetFromTop(C4Application::Instance().GraphicsResource.TextFont.GetLineHeight()*3), ALeft, C4StartupFontClr, pUseFont, false);
-	pLangInfoLabel->SetToolTip(szLangTip);
-	pSheetGeneral->AddElement(pLangInfoLabel);
-	UpdateLanguage();
-	// font
-	const char *szFontTip = LoadResStr("IDS_DESC_SELECTFONT");
-	C4GUI::ComponentAligner caFontBox(caSheetProgram.GetGridCell(0,1,2,7,-1,C4GUI::ComboBox::GetDefaultHeight(), true), 0, 0, false);
-	std::string sFontStr = LoadResStr("IDS_CTL_FONT"); sFontStr += ':';
-	pUseFont->GetTextExtent(sFontStr.c_str(), w,q,true);
-	pLbl = new C4GUI::Label(sFontStr.c_str(), caFontBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false);
-	pLbl->SetToolTip(szFontTip);
-	pSheetGeneral->AddElement(pLbl);
-	pUseFont->GetTextExtent("Comic Sans MS", w,q,true);
-	pFontFaceCombo = new C4GUI::ComboBox(caFontBox.GetFromLeft(std::min<int32_t>(caFontBox.GetInnerWidth()*3/4, w*3)));
-	pFontFaceCombo->SetToolTip(szFontTip);
-	pFontFaceCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFontFaceComboFill, &C4StartupOptionsDlg::OnFontComboSelChange));
-	pFontFaceCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
-	pFontFaceCombo->SetFont(pUseFont);
-	pFontFaceCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	caFontBox.ExpandLeft(-C4GUI_DefDlgSmallIndent);
-	pSheetGeneral->AddElement(pFontFaceCombo);
-	pFontSizeCombo = new C4GUI::ComboBox(caFontBox.GetFromLeft(std::min<int32_t>(caFontBox.GetInnerWidth(), w)));
-	pFontSizeCombo->SetToolTip(LoadResStr("IDS_DESC_FONTSIZE"));
-	pFontSizeCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFontSizeComboFill, &C4StartupOptionsDlg::OnFontComboSelChange));
-	pFontSizeCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
-	pFontSizeCombo->SetFont(pUseFont);
-	pFontSizeCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	pSheetGeneral->AddElement(pFontSizeCombo);
-	UpdateFontControls();
-	// MM timer
-	pCheck = new BoolConfig(caSheetProgram.GetGridCell(0,1,3,7,-1,iCheckHgt, true), LoadResStr("IDS_CTL_MMTIMER"), nullptr, &C4Config::Active().General.MMTimer, true, &C4Config::Active().Startup.HideMsgMMTimerChange);
-	pCheck->SetToolTip(LoadResStr("IDS_MSG_MMTIMER_DESC"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pSheetGeneral->AddElement(pCheck);
-	// reset configuration
-	const char *szBtnText = LoadResStr("IDS_BTN_RESETCONFIG");
-	C4GUI::CallbackButton<C4StartupOptionsDlg, SmallButton> *pSmallBtn;
-	C4Application::Instance().GraphicsResource.CaptionFont.GetTextExtent(szBtnText, iButtonWidth, iButtonHeight, true);
-	C4Rect rcResetBtn = caSheetProgram.GetGridCell(1,2,6,7, std::min<int32_t>(iButtonWidth+iButtonHeight*4, caSheetProgram.GetInnerWidth()*2/5), SmallButton::GetDefaultButtonHeight(), true);
-	pSmallBtn = new C4GUI::CallbackButton<C4StartupOptionsDlg, SmallButton>(szBtnText, rcResetBtn, &C4StartupOptionsDlg::OnResetConfigBtn, this);
-	pSheetGeneral->AddElement(pSmallBtn);
-	pSmallBtn->SetToolTip(LoadResStr("IDS_DESC_RESETCONFIG"));
+	{
+		const char *szLangTip = LoadResStr("IDS_MSG_SELECTLANG");
+		const char *szFontTip = LoadResStr("IDS_DESC_SELECTFONT");
+		FormLayout form(pSheetGeneral, pUseFont, iFormX, iFormY, iFormWdt, FormLayout::LabelWidth(pUseFont, {LoadResStr("IDS_CTL_LANGUAGE"), LoadResStr("IDS_CTL_FONT")}));
+		// language
+		pUseFont->GetTextExtent("XX: Top Secret Language", w,q,true);
+		pLangCombo = NewFormCombo(form.Row(LoadResStr("IDS_CTL_LANGUAGE"), szLangTip, w + 3*C4GUI_FormFieldPadding + 10), pUseFont);
+		pLangCombo->SetToolTip(szLangTip);
+		pLangCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnLangComboFill, &C4StartupOptionsDlg::OnLangComboSelChange));
+		pSheetGeneral->AddElement(pLangCombo);
+		// language description below the combo box
+		const int32_t iInfoHgt = pUseFont->GetLineHeight()*2;
+		C4Rect rcInfo(form.GetX() + form.GetLabelWidth(), form.GetY() - C4GUI_FormRowSpacing/2, form.GetWidth() - form.GetLabelWidth(), iInfoHgt);
+		pLangInfoLabel = new C4GUI::Label(nullptr, rcInfo, ALeft, C4StartupFontClr, pUseFont, false);
+		pLangInfoLabel->SetToolTip(szLangTip);
+		pSheetGeneral->AddElement(pLangInfoLabel);
+		form.Gap(iInfoHgt);
+		UpdateLanguage();
+		// font face and size
+		pUseFont->GetTextExtent("Comic Sans MS", w,q,true);
+		C4Rect rcFont = form.Row(LoadResStr("IDS_CTL_FONT"), szFontTip);
+		const int32_t iFaceWdt = std::min<int32_t>(w*2, rcFont.Wdt*2/3);
+		pFontFaceCombo = NewFormCombo(C4Rect(rcFont.x, rcFont.y, iFaceWdt, rcFont.Hgt), pUseFont);
+		pFontFaceCombo->SetToolTip(szFontTip);
+		pFontFaceCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFontFaceComboFill, &C4StartupOptionsDlg::OnFontComboSelChange));
+		pSheetGeneral->AddElement(pFontFaceCombo);
+		pUseFont->GetTextExtent("00", w,q,true);
+		pFontSizeCombo = NewFormCombo(C4Rect(rcFont.x + iFaceWdt + C4GUI_FormFieldPadding, rcFont.y, std::min<int32_t>(w + 3*C4GUI_FormFieldPadding + 10, rcFont.Wdt - iFaceWdt - C4GUI_FormFieldPadding), rcFont.Hgt), pUseFont);
+		pFontSizeCombo->SetToolTip(LoadResStr("IDS_DESC_FONTSIZE"));
+		pFontSizeCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFontSizeComboFill, &C4StartupOptionsDlg::OnFontComboSelChange));
+		pSheetGeneral->AddElement(pFontSizeCombo);
+		UpdateFontControls();
+		// MM timer
+		pCheck = new BoolConfig(form.CheckRow(true), LoadResStr("IDS_CTL_MMTIMER"), nullptr, &C4Config::Active().General.MMTimer, true, &C4Config::Active().Startup.HideMsgMMTimerChange);
+		pCheck->SetToolTip(LoadResStr("IDS_MSG_MMTIMER_DESC"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetGeneral->AddElement(pCheck);
+		// reset configuration
+		form.Gap(2*C4GUI_FormRowSpacing);
+		const char *szBtnText = LoadResStr("IDS_BTN_RESETCONFIG");
+		pUseFont->GetTextExtent(szBtnText, w, q, true);
+		C4GUI::CallbackButton<C4StartupOptionsDlg, SmallButton> *pSmallBtn;
+		C4Rect rcResetBtn = form.Row(nullptr, nullptr, w + 4*C4GUI_FormFieldPadding, SmallButton::GetDefaultButtonHeight());
+		pSmallBtn = new C4GUI::CallbackButton<C4StartupOptionsDlg, SmallButton>(szBtnText, rcResetBtn, &C4StartupOptionsDlg::OnResetConfigBtn, this);
+		pSheetGeneral->AddElement(pSmallBtn);
+		pSmallBtn->SetToolTip(LoadResStr("IDS_DESC_RESETCONFIG"));
+	}
 
 	// --- page graphics
-	C4GUI::ComponentAligner caSheetGraphics(pSheetGraphics->GetClientRect(), iIndentX1, iIndentY1, true);
-	// --subgroup display
-	C4GUI::GroupBox *pGroupResolution = new C4GUI::GroupBox(caSheetGraphics.GetGridCell(0,1,0,2));
-	pGroupResolution->SetTitle(LoadResStrNoAmp("IDS_CTL_DISPLAY"));
-	pGroupResolution->SetFont(pUseFont);
-	pGroupResolution->SetColors(C4StartupEditBorderColor, C4StartupFontClr);
-	pSheetGraphics->AddElement(pGroupResolution);
-	C4GUI::ComponentAligner caGroupResolution(pGroupResolution->GetClientRect(), iIndentX1, iIndentY2, true);
-	int32_t iNumGfxOptions = 3, iOpt = 0;
-	// resolution combobox
-	C4GUI::ComponentAligner resBox(caGroupResolution.GetGridCell(0,1,iOpt++,iNumGfxOptions), 0, 0, false);
-	w=20; q=12; pUseFont->GetTextExtent(LoadResStr("IDS_CTL_RESOLUTION"), w,q, true);
-	pGroupResolution->EmplaceElement<C4GUI::Label>(LoadResStr("IDS_CTL_RESOLUTION"), resBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent,q), ALeft, C4StartupFontClr, pUseFont, false, false);
-	pUseFont->GetTextExtent("1600 x 1200", w,q,true); w = std::min<int32_t>(caGroupResolution.GetInnerWidth(), w+40);
-	C4GUI::ComboBox *pGfxResCombo = new C4GUI::ComboBox(resBox.GetFromLeft(w+40,C4GUI::ComboBox::GetDefaultHeight()));
-	pGfxResCombo->SetToolTip(LoadResStr("IDS_MSG_RESOLUTION_DESC"));
-	pGfxResCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnGfxResComboFill, &C4StartupOptionsDlg::OnGfxResComboSelChange));
-	pGfxResCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
-	pGfxResCombo->SetFont(pUseFont);
-	pGfxResCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	pGfxResCombo->SetText(GetGfxResString(C4Config::Active().Graphics.ResX, C4Config::Active().Graphics.ResY).c_str());
-	pGroupResolution->AddElement(pGfxResCombo);
-	// fullscreen combobox
-	C4GUI::ComponentAligner fsBox(caGroupResolution.GetGridCell(0,1,iOpt++,iNumGfxOptions), 0, 0, false);
-	w=20; q=12; pUseFont->GetTextExtent(LoadResStr("IDS_CTL_FULLSCREENMODE"), w,q, true);
-	pGroupResolution->EmplaceElement<C4GUI::Label>(LoadResStr("IDS_CTL_FULLSCREENMODE"), fsBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent,q), ALeft, C4StartupFontClr, pUseFont, false, false);
-	uint32_t wmax = 0;
-	for(int i = 0; i < 3; ++i)
 	{
-		pUseFont->GetTextExtent(GetWindowedName(i),w,q,true);
-		wmax = std::max<int32_t>(w, wmax);
+		FormLayout form(pSheetGraphics, pUseFont, iFormX, iFormY, iFormWdt, FormLayout::LabelWidth(pUseFont, {LoadResStr("IDS_CTL_RESOLUTION"), LoadResStr("IDS_CTL_FULLSCREENMODE"), LoadResStr("IDS_CTL_ANTIALIASING")}));
+		form.Section(LoadResStrNoAmp("IDS_CTL_DISPLAY"));
+		// resolution
+		pUseFont->GetTextExtent("1600 x 1200 (60 Hz)", w,q,true);
+		C4GUI::ComboBox *pGfxResCombo = NewFormCombo(form.Row(LoadResStr("IDS_CTL_RESOLUTION"), LoadResStr("IDS_MSG_RESOLUTION_DESC"), w + 3*C4GUI_FormFieldPadding + 10), pUseFont);
+		pGfxResCombo->SetToolTip(LoadResStr("IDS_MSG_RESOLUTION_DESC"));
+		pGfxResCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnGfxResComboFill, &C4StartupOptionsDlg::OnGfxResComboSelChange));
+		pGfxResCombo->SetText(GetGfxResString(C4Config::Active().Graphics.ResX, C4Config::Active().Graphics.ResY).c_str());
+		pSheetGraphics->AddElement(pGfxResCombo);
+		// window mode: wide enough for the longest mode name
+		int32_t wmax = 0;
+		for (int i = 0; i < 3; ++i)
+		{
+			pUseFont->GetTextExtent(GetWindowedName(i),w,q,true);
+			wmax = std::max<int32_t>(w, wmax);
+		}
+		C4GUI::ComboBox *pCombo = NewFormCombo(form.Row(LoadResStr("IDS_CTL_FULLSCREENMODE"), LoadResStr("IDS_MSG_FULLSCREEN_DESC"), wmax + 3*C4GUI_FormFieldPadding + 10), pUseFont);
+		pCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnWindowedModeComboFill, &C4StartupOptionsDlg::OnWindowedModeComboSelChange));
+		pCombo->SetToolTip(LoadResStr("IDS_MSG_FULLSCREEN_DESC"));
+		pCombo->SetText(GetWindowedName());
+		pSheetGraphics->AddElement(pCombo);
+		form.Section(LoadResStrNoAmp("IDS_DLG_OPTIONS"));
+		// multisampling
+		pUseFont->GetTextExtent("Off", w, q, true);
+		C4GUI::ComboBox *pGfxMSCombo = NewFormCombo(form.Row(LoadResStr("IDS_CTL_ANTIALIASING"), LoadResStr("IDS_MSG_ANTIALIASING_DESC"), std::max<int32_t>(w, 40) + 3*C4GUI_FormFieldPadding + 10), pUseFont);
+		pGfxMSCombo->SetToolTip(LoadResStr("IDS_MSG_ANTIALIASING_DESC"));
+		pGfxMSCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnGfxMSComboFill, &C4StartupOptionsDlg::OnGfxMSComboSelChange));
+		// Pre-Select current setting
+		std::string Current;
+		if(C4Config::Active().Graphics.MultiSampling) Current = FormatString("%dx", C4Config::Active().Graphics.MultiSampling);
+		else Current = "Off";
+		pGfxMSCombo->SetText(Current.c_str());
+		// Set control read only if multisampling is not available
+		std::vector<int> multisamples;
+		C4Application::Instance().pWindow->EnumerateMultiSamples(multisamples);
+		pGfxMSCombo->SetReadOnly(multisamples.empty());
+		pSheetGraphics->AddElement(pGfxMSCombo);
+		// automatic gfx frame skip
+		pCheck = new BoolConfig(form.CheckRow(true), LoadResStr("IDS_MSG_AUTOFRAMESKIP"), nullptr, &C4Config::Active().Graphics.AutoFrameSkip);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_AUTOFRAMESKIP"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetGraphics->AddElement(pCheck);
 	}
-	C4GUI::ComboBox * pCombo = new C4GUI::ComboBox(fsBox.GetFromLeft(w+40,C4GUI::ComboBox::GetDefaultHeight()));
-	pCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnWindowedModeComboFill, &C4StartupOptionsDlg::OnWindowedModeComboSelChange));
-	pCombo->SetToolTip(LoadResStr("IDS_MSG_FULLSCREEN_DESC"));
-	pCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
-	pCombo->SetFont(pUseFont);
-	pCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	pCombo->SetText(GetWindowedName());
-	pGroupResolution->AddElement(pCombo);
-	// --subgroup options
-	iNumGfxOptions = 5, iOpt=0;
-	C4GUI::GroupBox *pGroupOptions = new C4GUI::GroupBox(caSheetGraphics.GetGridCell(0,1,1,2));
-	pGroupOptions->SetTitle(LoadResStrNoAmp("IDS_DLG_OPTIONS"));
-	pGroupOptions->SetFont(pUseFont);
-	pGroupOptions->SetColors(C4StartupEditBorderColor, C4StartupFontClr);
-	pSheetGraphics->AddElement(pGroupOptions);
-	C4GUI::ComponentAligner caGroupOptions(pGroupOptions->GetClientRect(), iIndentX1, iIndentY2, true);
-	// multisampling
-	C4GUI::ComponentAligner msBox(caGroupOptions.GetFromTop(C4GUI::ComboBox::GetDefaultHeight()), 0, 0, false);
-	w=20; q=12; pUseFont->GetTextExtent(LoadResStr("IDS_CTL_ANTIALIASING"), w,q, true);
-	pGroupOptions->EmplaceElement<C4GUI::Label>(LoadResStr("IDS_CTL_ANTIALIASING"), msBox.GetFromLeft(w+C4GUI_DefDlgSmallIndent), ALeft, C4StartupFontClr, pUseFont, false, false);
-
-	pUseFont->GetTextExtent("Off", w, q, true);
-	C4GUI::ComboBox *pGfxMSCombo = new C4GUI::ComboBox(msBox.GetFromLeft(w+40,C4GUI::ComboBox::GetDefaultHeight()));
-	pGfxMSCombo->SetToolTip(LoadResStr("IDS_MSG_ANTIALIASING_DESC"));
-	pGfxMSCombo->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnGfxMSComboFill, &C4StartupOptionsDlg::OnGfxMSComboSelChange));
-	pGfxMSCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
-	pGfxMSCombo->SetFont(pUseFont);
-	pGfxMSCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	// Pre-Select current setting
-	std::string Current;
-	if(C4Config::Active().Graphics.MultiSampling) Current = FormatString("%dx", C4Config::Active().Graphics.MultiSampling);
-	else Current = "Off";
-	pGfxMSCombo->SetText(Current.c_str());
-	// Set control read only if multisampling is not available
-	std::vector<int> multisamples;
-	C4Application::Instance().pWindow->EnumerateMultiSamples(multisamples);
-	pGfxMSCombo->SetReadOnly(multisamples.empty());
-	pGroupOptions->AddElement(pGfxMSCombo);
-	// automatic gfx frame skip
-	pCheck = new BoolConfig(caGroupOptions.GetGridCell(0,1,iOpt++,iNumGfxOptions,-1,iCheckHgt,true), LoadResStr("IDS_MSG_AUTOFRAMESKIP"), nullptr, &C4Config::Active().Graphics.AutoFrameSkip);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_AUTOFRAMESKIP"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pGroupOptions->AddElement(pCheck);
 
 	// --- page sound
-	C4GUI::ComponentAligner caSheetSound(pSheetSound->GetClientRect(), iIndentX1, iIndentY1, true);
-	if (!C4GUI::CheckBox::GetStandardCheckBoxSize(&iCheckWdt, &iCheckHgt, "Lorem ipsum", pUseFont)) { iCheckWdt=100; iCheckHgt=20; }
-	int32_t iGridWdt = iCheckWdt * 2, iGridHgt = iCheckHgt * 5/2;
-	// --subgroup menu system sound
-	C4GUI::GroupBox *pGroupFESound = new C4GUI::GroupBox(caSheetSound.GetGridCell(0,2,0,5, iGridWdt, iGridHgt, false, 1,2));
-	pGroupFESound->SetTitle(LoadResStrNoAmp("IDS_CTL_FRONTEND"));
-	pGroupFESound->SetFont(pUseFont);
-	pGroupFESound->SetColors(C4StartupEditBorderColor, C4StartupFontClr);
-	pSheetSound->AddElement(pGroupFESound);
-	C4GUI::ComponentAligner caGroupFESound(pGroupFESound->GetClientRect(), iIndentX1, iIndentY2, true);
-	// menu system music
-	pCheck = pFEMusicCheck = new C4GUI::CheckBox(caGroupFESound.GetGridCell(0,1,0,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_MUSIC"), !!C4Config::Active().Sound.FEMusic);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_MENUMUSIC"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFEMusicCheck));
-	pGroupFESound->AddElement(pCheck);
-	// menu system sound effects
-	pCheck = pFESoundCheck = new BoolConfig(caGroupFESound.GetGridCell(0,1,1,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_SOUNDFX"), nullptr, &C4Config::Active().Sound.FESamples);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_MENUSOUND"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pGroupFESound->AddElement(pCheck);
-	// --subgroup game sound
-	C4GUI::GroupBox *pGroupRXSound = new C4GUI::GroupBox(caSheetSound.GetGridCell(1,2,0,5, iGridWdt, iGridHgt, false, 1,2));
-	pGroupRXSound->SetTitle(LoadResStrNoAmp("IDS_CTL_GAME"));
-	pGroupRXSound->SetFont(pUseFont);
-	pGroupRXSound->SetColors(C4StartupEditBorderColor, C4StartupFontClr);
-	pSheetSound->AddElement(pGroupRXSound);
-	C4GUI::ComponentAligner caGroupRXSound(pGroupRXSound->GetClientRect(), iIndentX1, iIndentY2, true);
-	// game music
-	pCheck = new BoolConfig(caGroupRXSound.GetGridCell(0,1,0,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_MUSIC"), nullptr, &C4Config::Active().Sound.RXMusic);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_GAMEMUSIC"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pGroupRXSound->AddElement(pCheck);
-	// game sound effects
-	pCheck = new C4GUI::CheckBox(caGroupRXSound.GetGridCell(0,1,1,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_SOUNDFX"), !!C4Config::Active().Sound.RXSound);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_GAMESOUND"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnRXSoundCheck));
-	pGroupRXSound->AddElement(pCheck);
-	// -- subgroup volume
-	C4GUI::GroupBox *pGroupVolume = new C4GUI::GroupBox(caSheetSound.GetGridCell(0,2,2,5, iGridWdt, iGridHgt, false, 2,3));
-	pGroupVolume->SetTitle(LoadResStrNoAmp("IDS_BTN_VOLUME"));
-	pGroupVolume->SetFont(pUseFont);
-	pGroupVolume->SetColors(C4StartupEditBorderColor, C4StartupFontClr);
-	pSheetSound->AddElement(pGroupVolume);
-	C4GUI::ComponentAligner caGroupVolume(pGroupVolume->GetClientRect(), iIndentX1, iIndentY2, true);
-	// volume sliders
-	int32_t i;
-	for (i=0; i<2; ++i)
 	{
-		std::string sLabelTxt;
-		C4GUI::ComponentAligner caVolumeSlider(caGroupVolume.GetGridCell(0,1,i,2, -1, pUseFont->GetLineHeight()+iIndentY2*2+C4GUI_ScrollBarHgt, true), 1,0,false);
-		pGroupVolume->EmplaceElement<C4GUI::Label>(FormatString("%s:", LoadResStr(i ? "IDS_CTL_SOUNDFX" : "IDS_CTL_MUSIC")).c_str(), caVolumeSlider.GetFromTop(pUseFont->GetLineHeight()), ALeft, C4StartupFontClr, pUseFont, false, false);
-		sLabelTxt = LoadResStr("IDS_CTL_SILENT");
-		w=20; q=12; pUseFont->GetTextExtent(sLabelTxt.c_str(), w,q, true);
-		pGroupVolume->EmplaceElement<C4GUI::Label>(sLabelTxt.c_str(), caVolumeSlider.GetFromLeft(w,q), ACenter, C4StartupFontClr, pUseFont, false, false);
-		sLabelTxt = LoadResStr("IDS_CTL_LOUD");
-		pUseFont->GetTextExtent(sLabelTxt.c_str(), w,q, true);
-		pGroupVolume->EmplaceElement<C4GUI::Label>(sLabelTxt.c_str(), caVolumeSlider.GetFromRight(w,q), ACenter, C4StartupFontClr, pUseFont, false, false);
-		auto *pCB = new C4GUI::ParCallbackHandler<C4StartupOptionsDlg, int32_t>(this, i ? &C4StartupOptionsDlg::OnSoundVolumeSliderChange : &C4StartupOptionsDlg::OnMusicVolumeSliderChange);
-		auto *pSlider = new C4GUI::ScrollBar(caVolumeSlider.GetCentered(caVolumeSlider.GetInnerWidth(), C4GUI_ScrollBarHgt), true, pCB, 101);
-		pSlider->SetDecoration(&C4Startup::Get()->Graphics.sfctBookScroll, false);
-		pSlider->SetToolTip(i ? LoadResStr("IDS_DESC_VOLUMESOUND") : LoadResStr("IDS_DESC_VOLUMEMUSIC"));
-		pSlider->SetScrollPos(i ? C4Config::Active().Sound.SoundVolume : C4Config::Active().Sound.MusicVolume);
-		pGroupVolume->AddElement(pSlider);
+		// menu and game sound side by side
+		const int32_t iColWdt = (iFormWdt - 3*C4GUI_FormFieldPadding) / 2;
+		FormLayout menu(pSheetSound, pUseFont, iFormX, iFormY, iColWdt, 0);
+		FormLayout game(pSheetSound, pUseFont, iFormX + iFormWdt - iColWdt, iFormY, iColWdt, 0);
+		menu.Section(LoadResStrNoAmp("IDS_CTL_FRONTEND"));
+		pCheck = pFEMusicCheck = new C4GUI::CheckBox(menu.CheckRow(false), LoadResStr("IDS_CTL_MUSIC"), !!C4Config::Active().Sound.FEMusic);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_MENUMUSIC"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFEMusicCheck));
+		pSheetSound->AddElement(pCheck);
+		pCheck = pFESoundCheck = new BoolConfig(menu.CheckRow(false), LoadResStr("IDS_CTL_SOUNDFX"), nullptr, &C4Config::Active().Sound.FESamples);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_MENUSOUND"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetSound->AddElement(pCheck);
+		game.Section(LoadResStrNoAmp("IDS_CTL_GAME"));
+		pCheck = new BoolConfig(game.CheckRow(false), LoadResStr("IDS_CTL_MUSIC"), nullptr, &C4Config::Active().Sound.RXMusic);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_GAMEMUSIC"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetSound->AddElement(pCheck);
+		pCheck = new C4GUI::CheckBox(game.CheckRow(false), LoadResStr("IDS_CTL_SOUNDFX"), !!C4Config::Active().Sound.RXSound);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_GAMESOUND"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnRXSoundCheck));
+		pSheetSound->AddElement(pCheck);
+		// volume sliders
+		FormLayout volume(pSheetSound, pUseFont, iFormX, std::max(menu.GetY(), game.GetY()), iFormWdt, FormLayout::LabelWidth(pUseFont, {LoadResStr("IDS_CTL_MUSIC"), LoadResStr("IDS_CTL_SOUNDFX")}), true);
+		volume.Section(LoadResStrNoAmp("IDS_CTL_VOLUME"));
+		for (int32_t i=0; i<2; ++i)
+		{
+			const char *szTip = i ? LoadResStr("IDS_DESC_VOLUMESOUND") : LoadResStr("IDS_DESC_VOLUMEMUSIC");
+			C4Rect rcSlider = volume.Row(LoadResStr(i ? "IDS_CTL_SOUNDFX" : "IDS_CTL_MUSIC"), szTip);
+			const int32_t font_hgt = pUseFont->GetFontHeight(), label_y = rcSlider.y + (rcSlider.Hgt - font_hgt)/2;
+			int32_t iQuietWdt = 0, iLoudWdt = 0;
+			pUseFont->GetTextExtent(LoadResStr("IDS_CTL_SILENT"), iQuietWdt, q, true);
+			pUseFont->GetTextExtent(LoadResStr("IDS_CTL_LOUD"), iLoudWdt, q, true);
+			pSheetSound->AddElement(new C4GUI::Label(LoadResStr("IDS_CTL_SILENT"), C4Rect(rcSlider.x, label_y, iQuietWdt, font_hgt), ALeft, C4GUI_FormMutedTextClr, pUseFont, false, false));
+			pSheetSound->AddElement(new C4GUI::Label(LoadResStr("IDS_CTL_LOUD"), C4Rect(rcSlider.x + rcSlider.Wdt - iLoudWdt, label_y, iLoudWdt, font_hgt), ALeft, C4GUI_FormMutedTextClr, pUseFont, false, false));
+			auto *pCB = new C4GUI::ParCallbackHandler<C4StartupOptionsDlg, int32_t>(this, i ? &C4StartupOptionsDlg::OnSoundVolumeSliderChange : &C4StartupOptionsDlg::OnMusicVolumeSliderChange);
+			// the visible track starts after the (invisible) arrow area and half a thumb; let those overlap the labels
+			const int32_t iTrackInset = C4GUI_ScrollArrowWdt + C4GUI_ScrollThumbWdt/2 - C4GUI_FormFieldPadding;
+			const int32_t slider_x = rcSlider.x + iQuietWdt - iTrackInset;
+			C4Rect rcBar(slider_x, rcSlider.y + (rcSlider.Hgt - C4GUI_ScrollBarHgt)/2, rcSlider.x + rcSlider.Wdt - iLoudWdt + iTrackInset - slider_x, C4GUI_ScrollBarHgt);
+			auto *pSlider = new C4GUI::ScrollBar(rcBar, true, pCB, 101);
+			pSlider->SetDecoration(&C4Startup::Get()->Graphics.sfctBookScroll, false);
+			pSlider->SetFormSlider();
+			pSlider->SetToolTip(szTip);
+			pSlider->SetScrollPos(i ? C4Config::Active().Sound.SoundVolume : C4Config::Active().Sound.MusicVolume);
+			pSheetSound->AddElement(pSlider);
+		}
 	}
 
 	// --- page controls
 	pSheetControls->AddElement(pControlConfigArea = new ControlConfigArea(pSheetControls->GetClientRect(), caMain.GetWidth()/20, caMain.GetHeight()/40, false, this));
 
 	// --- page network
-	int iPortCfgWdt=200, iPortCfgHgt=48; NetworkPortConfig::GetControlSize(&iPortCfgWdt, &iPortCfgHgt);
-	int iServerCfgWdt = 120, iServerCfgHgt = 20, iServerCfgWdtMid = 0;
-	std::string sServerText = LoadResStr("IDS_CTL_USEOTHERSERVER");
-	NetworkServerAddressConfig::GetControlSize(&iServerCfgWdt, &iServerCfgHgt, &iServerCfgWdtMid, sServerText.c_str());
-	int32_t net_component_hgt = iPortCfgHgt * 4 + 2 * iServerCfgHgt + 3 * pUseFont->GetLineHeight();
-	C4GUI::ComponentAligner caSheetNetwork(pSheetNetwork->GetClientRect(), caMain.GetWidth() / 20, std::max<int32_t>(0, (caMain.GetHeight() - net_component_hgt)/20), true);
-	pPortCfgTCP = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_TCP"), &(C4Config::Active().Network.PortTCP), C4NetStdPortTCP);
-	pPortCfgUDP = new NetworkPortConfig(caSheetNetwork.GetGridCell(1,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_UDP"), &(C4Config::Active().Network.PortUDP), C4NetStdPortUDP);
-	pPortCfgRef = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,1,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_REFERENCE"), &(C4Config::Active().Network.PortRefServer), C4NetStdPortRefServer);
-	pPortCfgDsc = new NetworkPortConfig(caSheetNetwork.GetGridCell(1,2,1,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_DISCOVERY"), &(C4Config::Active().Network.PortDiscovery), C4NetStdPortDiscovery);
-	pPortCfgTCP->SetToolTip(LoadResStr("IDS_NET_PORT_TCP_DESC"));
-	pPortCfgUDP->SetToolTip(LoadResStr("IDS_NET_PORT_UDP_DESC"));
-	pPortCfgRef->SetToolTip(LoadResStr("IDS_NET_PORT_REFERENCE_DESC"));
-	pPortCfgDsc->SetToolTip(LoadResStr("IDS_NET_PORT_DISCOVERY_DESC"));
-	pSheetNetwork->AddElement(pPortCfgTCP);
-	pSheetNetwork->AddElement(pPortCfgUDP);
-	pSheetNetwork->AddElement(pPortCfgRef);
-	pSheetNetwork->AddElement(pPortCfgDsc);
-	int iNetHgt0=pPortCfgDsc->GetBounds().GetBottom();
-	caSheetNetwork.ExpandTop(-iNetHgt0);
-	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.c_str(), &(C4Config::Active().Network.UseAlternateServer), &C4Config::Active().Network.AlternateServerAddress, iServerCfgWdtMid);
-	pLeagueServerCfg->SetToolTip(LoadResStr("IDS_NET_MASTERSRV_DESC"));
-	pSheetNetwork->AddElement(pLeagueServerCfg);
-	pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER"), &(C4Config::Active().Network.UseAlternateModDatabaseServer), &C4Config::Active().Network.AlternateModDatabaseServerAddress, iServerCfgWdtMid);
-	pModDatabaseServerCfg->SetToolTip(LoadResStr("IDS_NET_USEOTHERMODSDATABASESERVER_DESC"));
-	pSheetNetwork->AddElement(pModDatabaseServerCfg);
+	{
+		const char *szNick = LoadResStr("IDS_NET_USERNAME");
+		FormLayout form(pSheetNetwork, pUseFont, iFormX, iFormY, iFormWdt, FormLayout::LabelWidth(pUseFont, {LoadResStr("IDS_NET_PORT_TCP"), LoadResStr("IDS_NET_PORT_UDP"), LoadResStr("IDS_NET_PORT_REFERENCE"), LoadResStr("IDS_NET_PORT_DISCOVERY"), szNick}));
+		form.Section(LoadResStrNoAmp("IDS_CTL_PORTS"));
+		auto port_row = [&](const char *szName, const char *szTip, int32_t *piConfig, int32_t iDefault)
+		{
+			auto *pCfg = new NetworkPortConfig(form.Row(szName, szTip), szName, piConfig, iDefault);
+			pCfg->SetToolTip(szTip);
+			pSheetNetwork->AddElement(pCfg);
+			return pCfg;
+		};
+		pPortCfgTCP = port_row(LoadResStr("IDS_NET_PORT_TCP"), LoadResStr("IDS_NET_PORT_TCP_DESC"), &(C4Config::Active().Network.PortTCP), C4NetStdPortTCP);
+		pPortCfgUDP = port_row(LoadResStr("IDS_NET_PORT_UDP"), LoadResStr("IDS_NET_PORT_UDP_DESC"), &(C4Config::Active().Network.PortUDP), C4NetStdPortUDP);
+		pPortCfgRef = port_row(LoadResStr("IDS_NET_PORT_REFERENCE"), LoadResStr("IDS_NET_PORT_REFERENCE_DESC"), &(C4Config::Active().Network.PortRefServer), C4NetStdPortRefServer);
+		pPortCfgDsc = port_row(LoadResStr("IDS_NET_PORT_DISCOVERY"), LoadResStr("IDS_NET_PORT_DISCOVERY_DESC"), &(C4Config::Active().Network.PortDiscovery), C4NetStdPortDiscovery);
+		// alternate servers: checkbox, and the address next to it when checked
+		form.Section(LoadResStrNoAmp("IDS_CTL_SERVERS"));
+		std::string sServerText = LoadResStr("IDS_CTL_USEOTHERSERVER");
+		const char *szModServerText = LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER");
+		const int32_t iServerTabWdt = std::max(FormCheckWidth(pUseFont, sServerText.c_str()), FormCheckWidth(pUseFont, szModServerText)) + C4GUI_FormFieldPadding;
+		C4Rect rcServer = form.CheckRow(false); rcServer.Hgt = iFieldHgt; form.Gap(iFieldHgt - (C4GUI_FormCheckSize + 4));
+		pLeagueServerCfg = new NetworkServerAddressConfig(rcServer, sServerText.c_str(), &(C4Config::Active().Network.UseAlternateServer), &C4Config::Active().Network.AlternateServerAddress, iServerTabWdt);
+		pLeagueServerCfg->SetToolTip(LoadResStr("IDS_NET_MASTERSRV_DESC"));
+		pSheetNetwork->AddElement(pLeagueServerCfg);
+		rcServer = form.CheckRow(false); rcServer.Hgt = iFieldHgt; form.Gap(iFieldHgt - (C4GUI_FormCheckSize + 4));
+		pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(rcServer, szModServerText, &(C4Config::Active().Network.UseAlternateModDatabaseServer), &C4Config::Active().Network.AlternateModDatabaseServerAddress, iServerTabWdt);
+		pModDatabaseServerCfg->SetToolTip(LoadResStr("IDS_NET_USEOTHERMODSDATABASESERVER_DESC"));
+		pSheetNetwork->AddElement(pModDatabaseServerCfg);
+		// connection
+		form.Section(LoadResStrNoAmp("IDS_CTL_CONNECTION"));
 #ifdef WITH_AUTOMATIC_UPDATE
-	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_AUTOMATICUPDATES"), nullptr, &C4Config::Active().Network.AutomaticUpdate, false);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_AUTOMATICUPDATES"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pSheetNetwork->AddElement(pCheck);
+		pCheck = new BoolConfig(form.CheckRow(false), LoadResStr("IDS_CTL_AUTOMATICUPDATES"), nullptr, &C4Config::Active().Network.AutomaticUpdate, false);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_AUTOMATICUPDATES"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetNetwork->AddElement(pCheck);
 #endif
-	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_UPNP"), nullptr, &C4Config::Active().Network.EnableUPnP, false);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_UPNP"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pSheetNetwork->AddElement(pCheck);
-	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_PACKETLOGGING"), nullptr, &C4Config::Active().Network.PacketLogging, false);
-	pCheck->SetToolTip(LoadResStr("IDS_DESC_PACKETLOGGING"));
-	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-	pSheetNetwork->AddElement(pCheck);
-	const char *szNameCfgText = LoadResStr("IDS_NET_USERNAME");
-	int iNameCfgWdt=200, iNameCfgHgt=48; C4StartupOptionsDlg::EditConfig::GetControlSize(&iNameCfgWdt, &iNameCfgHgt, szNameCfgText, false);
-	iNameCfgWdt += 5;
-	pNetworkNickEdit = new EditConfig(caSheetNetwork.GetFromTop(iNameCfgHgt), szNameCfgText, &C4Config::Active().Network.Nick, nullptr, false);
-	pNetworkNickEdit->SetToolTip(LoadResStr("IDS_NET_USERNAME_DESC"));
-	pSheetNetwork->AddElement(pNetworkNickEdit);
+		pCheck = new BoolConfig(form.CheckRow(false), LoadResStr("IDS_CTL_UPNP"), nullptr, &C4Config::Active().Network.EnableUPnP, false);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_UPNP"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetNetwork->AddElement(pCheck);
+		pCheck = new BoolConfig(form.CheckRow(false), LoadResStr("IDS_CTL_PACKETLOGGING"), nullptr, &C4Config::Active().Network.PacketLogging, false);
+		pCheck->SetToolTip(LoadResStr("IDS_DESC_PACKETLOGGING"));
+		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
+		pCheck->SetFormStyle();
+		pSheetNetwork->AddElement(pCheck);
+		// chat name: the label is in the label column, so the edit gets no label of its own
+		form.Gap(C4GUI_FormRowSpacing);
+		pNetworkNickEdit = new EditConfig(form.Row(szNick, LoadResStr("IDS_NET_USERNAME_DESC"), 260), "", &C4Config::Active().Network.Nick, nullptr, false);
+		pNetworkNickEdit->SetToolTip(LoadResStr("IDS_NET_USERNAME_DESC"));
+		pSheetNetwork->AddElement(pNetworkNickEdit);
 
-	std::string NickBuf(C4Config::Active().Network.Nick);
-	if (NickBuf.empty()) NickBuf = C4Config::Active().GetRegistrationData("Nick");
-	pNetworkNickEdit->GetEdit()->SetText(NickBuf.c_str(), false);
+		std::string NickBuf(C4Config::Active().Network.Nick);
+		if (NickBuf.empty()) NickBuf = C4Config::Active().GetRegistrationData("Nick");
+		pNetworkNickEdit->GetEdit()->SetText(NickBuf.c_str(), false);
+	}
 
 	// initial focus is on tab selection
 	SetFocus(pOptionsTabular, false);

@@ -35,8 +35,27 @@ namespace C4GUI
 // ----------------------------------------------------
 // ContextMenu::Entry
 
+	void ContextMenu::Entry::SetFormStyle()
+	{
+		fFormStyle = true;
+		// taller, padded entry; the text is centered vertically
+		rcBounds.Hgt = std::max<int32_t>(rcBounds.Hgt, C4GUI_FormListItemHgt);
+		rcBounds.Wdt += 2*C4GUI_FormFieldPadding;
+	}
+
 	void ContextMenu::Entry::DrawElement(C4TargetFacet &cgo)
 	{
+		if (fFormStyle)
+		{
+			if (!sText.empty())
+				C4Application::Instance().pDraw->TextOut(sText.c_str(), C4Application::Instance().GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+C4GUI_FormFieldPadding, cgo.TargetY+rcBounds.y+(rcBounds.Hgt-C4Application::Instance().GraphicsResource.TextFont.GetFontHeight())/2, C4GUI_FormListTextClr, ALeft);
+			if (pSubmenuHandler)
+			{
+				C4Facet &rSubFct = C4Application::Instance().GraphicsResource.fctSubmenu;
+				rSubFct.Draw(cgo.Surface, cgo.TargetX+rcBounds.x+rcBounds.Wdt - rSubFct.Wdt - C4GUI_FormFieldPadding/2, cgo.TargetY+rcBounds.y+(rcBounds.Hgt - rSubFct.Hgt)/2);
+			}
+			return;
+		}
 		// icon
 		if (icoIcon > Ico_None)
 		{
@@ -171,6 +190,21 @@ namespace C4GUI
 
 	void ContextMenu::DrawElement(C4TargetFacet &cgo)
 	{
+		if (fFormStyle)
+		{
+			// drop-down list of a form field
+			DrawFormBox(cgo.Surface, rcBounds.x+cgo.TargetX, rcBounds.y+cgo.TargetY, rcBounds.Wdt, rcBounds.Hgt, C4GUI_FormListBGClr, C4GUI_FormListBorderClr);
+			if (pSelectedItem)
+			{
+				C4Rect rcSelArea = pSelectedItem->GetBounds();
+				rcSelArea.x += GetClientRect().x;
+				rcSelArea.y += GetClientRect().y;
+				C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, rcSelArea.x+cgo.TargetX, rcSelArea.y+cgo.TargetY,
+				                   rcSelArea.x+rcSelArea.Wdt+cgo.TargetX-1, rcSelArea.y+rcSelArea.Hgt+cgo.TargetY-1,
+				                   C4GUI_FormSelClr);
+			}
+			return;
+		}
 		// draw context menu bg
 		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, rcBounds.x+cgo.TargetX, rcBounds.y+cgo.TargetY,
 		                   rcBounds.x+rcBounds.Wdt+cgo.TargetX-1, rcBounds.y+rcBounds.Hgt+cgo.TargetY-1,

@@ -122,6 +122,22 @@ class C4ScriptGuiWindow;
 #define C4GUI_CheckBoxHgt         32
 #define C4GUI_CheckBoxLabelSpacing 4 // pixels between checkbox box and label
 
+// form style: controls on the parchment pages of the startup menus (opt-in per control via SetFormStyle)
+// (field colors come in two variants, see C4GUI::FormVariant)
+#define C4GUI_FormListBGClr         0xf0231104 // opened drop-down list (dark popup)
+#define C4GUI_FormListBorderClr     0xd9190a00 // outline of the opened drop-down list
+#define C4GUI_FormListTextClr       0xffffffff // text in the opened drop-down list
+#define C4GUI_FormSelClr            0x73af2800 // selected item in a list
+#define C4GUI_FormSectionClr        0xff3b2208 // section headings
+#define C4GUI_FormMutedTextClr      0xff5a3a18 // secondary text on parchment, e.g. slider ends
+#define C4GUI_FormRuleClr           0x59461e0a // line under section headings
+#define C4GUI_FormFieldHgt          28 // height of fields, drop-downs and buttons
+#define C4GUI_FormListItemHgt       26 // height of items in a drop-down list
+#define C4GUI_FormFieldPadding       8 // horizontal text padding in fields
+#define C4GUI_FormCheckSize         18 // size of the checkbox square
+#define C4GUI_FormRowSpacing         8 // vertical space between rows of a form
+#define C4GUI_FormLabelSpacing      10 // space between a label and its field
+
 // list box item spacing
 #define C4GUI_DefaultListSpacing  1 // 1 px of free space between two list items
 #define C4GUI_ListBoxBarIndent   10
@@ -220,6 +236,23 @@ namespace C4GUI
 
 	// make color readable on black: max alpha to 0x1f, max color hues
 	uint32_t MakeColorReadableOnBlack(uint32_t &rdwClr);
+
+	// Form style: two color variants of the same controls.
+	// Strong: dark fields, for pages that consist of a form (options).
+	// Subtle: light fields that blend into the parchment, for controls next to other content (scenario selection).
+	enum class FormVariant { Strong, Subtle };
+	struct FormColors
+	{
+		DWORD field_bg, border, hover, pressed, text, arrow, check, fill, handle, button_text;
+	};
+	const FormColors &GetFormColors(FormVariant variant);
+
+	// form style drawing helpers (coordinates in the current zoom, i.e. GUI coordinates)
+	void DrawFormField(C4Surface *sfc, float x, float y, float wdt, float hgt, const FormColors &colors, bool highlight = false, bool pressed = false);
+	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, DWORD bg, DWORD border);
+	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, DWORD clr);
+	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, DWORD clr);
+	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, DWORD clr);
 
 	// menu handler: generic context menu callback
 	class MenuHandler
@@ -899,6 +932,7 @@ namespace C4GUI
 		int32_t iScrollPos;         // y(/x) offset of scroll thumb
 		bool fTopDown, fBottomDown; // whether scrolling buttons are pressed
 		bool fHorizontal;           // if set, the scroll bar is horizontal instead of vertical
+		const FormColors *pFormSlider{nullptr}; // drawn as a form style slider: track, filled part and a dot
 		int32_t iCBMaxRange;        // range for callback class
 
 		ScrollWindow *pScrollWindow; // associated scrolled window - may be 0 for callback scrollbars
@@ -941,6 +975,7 @@ namespace C4GUI
 		// change style
 		void SetDecoration(ScrollBarFacets *pToGfx, bool fAutoHide)
 		{ pCustomGfx = pToGfx; this->fAutoHide=fAutoHide; }
+		void SetFormSlider(FormVariant variant = FormVariant::Strong) { pFormSlider = &GetFormColors(variant); } // horizontal slider in form style
 		// change scroll pos in a [0, iCBMaxRange-1] scale
 		void SetScrollPos(int32_t iToPos) { iScrollPos = iToPos * GetMaxScroll() / (iCBMaxRange-1); }
 
@@ -1016,6 +1051,7 @@ namespace C4GUI
 		CStdFont *pFont;
 		uint32_t dwFrameClr, dwTitleClr, dwBackClr;
 		int32_t iMargin;
+		bool fFormStyle{false}; // section of a form: heading with a line below, no frame
 
 		CStdFont *GetTitleFont() const;
 
@@ -1030,15 +1066,20 @@ namespace C4GUI
 		void SetColors(uint32_t dwFrameClr, uint32_t dwTitleClr, uint32_t dwBackClr=0xffffffff) { this->dwFrameClr = dwFrameClr; this->dwTitleClr = dwTitleClr; this->dwBackClr = dwBackClr; }
 		void SetTitle(const char *szToTitle) { if (szToTitle && *szToTitle) sTitle = szToTitle; else sTitle.clear(); UpdateOwnPos(); }
 		void SetMargin(int32_t iNewMargin) { iMargin = iNewMargin; UpdateOwnPos(); }
+		void SetFormStyle() { fFormStyle = true; dwTitleClr = C4GUI_FormSectionClr; UpdateOwnPos(); }
 
 		bool HasTitle() const { return !sTitle.empty(); }
 
 		void DrawElement(C4TargetFacet &cgo) override; // draw frame
 
-		int32_t GetMarginTop() override { return HasTitle() ? iMargin + GetTitleFont()->GetLineHeight() : iMargin; }
-		int32_t GetMarginLeft() override { return iMargin; }
-		int32_t GetMarginRight() override { return iMargin; }
-		int32_t GetMarginBottom() override { return iMargin; }
+		int32_t GetMarginTop() override
+		{
+			if (fFormStyle) return HasTitle() ? GetTitleFont()->GetFontHeight() + 4 + 1 + C4GUI_FormRowSpacing : 0;
+			return HasTitle() ? iMargin + GetTitleFont()->GetLineHeight() : iMargin;
+		}
+		int32_t GetMarginLeft() override { return fFormStyle ? 0 : iMargin; }
+		int32_t GetMarginRight() override { return fFormStyle ? 0 : iMargin; }
+		int32_t GetMarginBottom() override { return fFormStyle ? 0 : iMargin; }
 	};
 
 	// a drawing area
@@ -1338,11 +1379,16 @@ namespace C4GUI
 		virtual InputResult OnFinishInput(bool fPasting, bool fPastingMore) { return IR_CloseDlg; }
 		virtual void OnAbortInput() {}
 
+		const FormColors *pForm{nullptr}; // drawn as a form field in these colors (see FormVariant)
+
 		// get margins from bounds to client rect
 		int32_t GetMarginTop() override { return 2; }
-		int32_t GetMarginLeft() override { return 4; }
-		int32_t GetMarginRight() override { return 4; }
+		int32_t GetMarginLeft() override { return pForm ? C4GUI_FormFieldPadding : 4; }
+		int32_t GetMarginRight() override { return pForm ? C4GUI_FormFieldPadding : 4; }
 		int32_t GetMarginBottom() override { return 2; }
+	public:
+		void SetFormStyle(FormVariant variant = FormVariant::Strong) { pForm = &GetFormColors(variant); dwFontClr = pForm->text; UpdateOwnPos(); } // drawn as a form field
+	protected:
 
 	public:
 		bool WantsTextInput() const override { return true; }
@@ -1461,6 +1507,7 @@ namespace C4GUI
 		bool fEnabled;
 		CStdFont *pFont;
 		uint32_t dwEnabledClr, dwDisabledClr;
+		const FormColors *pForm{nullptr}; // square drawn as a form field with a check mark
 		uint32_t cHotkey;
 
 	public:
@@ -1489,6 +1536,7 @@ namespace C4GUI
 		bool GetChecked() const { return fChecked; }
 		void SetOnChecked(BaseCallbackHandler *pCB);
 		void SetEnabled(bool fToVal) { if (!(fEnabled=fToVal)) DisableFocus(); }
+		void SetFormStyle(FormVariant variant = FormVariant::Strong) { pForm = &GetFormColors(variant); }
 
 		const char *GetText() { return sCaption.c_str(); }
 
@@ -1825,6 +1873,7 @@ namespace C4GUI
 			int32_t GetIconIndent() { return (icoIcon==-1) ? 0 : rcBounds.Hgt+2; }
 
 		protected:
+			bool fFormStyle{false}; // entry of a form style list
 			std::string sText; // entry text
 			uint32_t cHotkey;       // entry hotkey
 			Icons icoIcon;      // icon to be drawn left of text
@@ -1853,6 +1902,7 @@ namespace C4GUI
 			}
 
 			const char *GetText() { return sText.c_str(); }
+			void SetFormStyle(); // taller, padded entry of a drop-down list
 
 			friend class ContextMenu;
 		};
@@ -1862,6 +1912,7 @@ namespace C4GUI
 		Element *pSelectedItem{nullptr}; // currently highlighted menu item
 
 		ContextMenu *pSubmenu{nullptr}; // currently open submenu
+		bool fFormStyle{false}; // drop-down list of a form style control
 
 		// mouse movement or buttons forwarded from screen:
 		// Check bounds and forward as MouseInput to context menu or submenus
@@ -1879,10 +1930,10 @@ namespace C4GUI
 
 		Screen *GetScreen() override; // return screen by static var
 
-		int32_t GetMarginTop() override { return 5; }
-		int32_t GetMarginLeft() override { return 5; }
-		int32_t GetMarginRight() override { return 5; }
-		int32_t GetMarginBottom() override { return 5; }
+		int32_t GetMarginTop() override { return fFormStyle ? 2 : 5; }
+		int32_t GetMarginLeft() override { return fFormStyle ? 1 : 5; }
+		int32_t GetMarginRight() override { return fFormStyle ? 1 : 5; }
+		int32_t GetMarginBottom() override { return fFormStyle ? 2 : 5; }
 
 		void SelectionChanged(bool fByUser); // other item selected: Close any submenu; do callbacks
 
@@ -1904,9 +1955,11 @@ namespace C4GUI
 
 		void AddItem(const char *szText, const char *szToolTip=nullptr, Icons icoIcon=Ico_None, MenuHandler *pMenuHandler=nullptr, ContextHandler *pSubmenuHandler=nullptr)
 		{
-			Element *pNew = new ContextMenu::Entry(szText, icoIcon, pMenuHandler, pSubmenuHandler);
+			auto *pNew = new ContextMenu::Entry(szText, icoIcon, pMenuHandler, pSubmenuHandler);
+			if (fFormStyle) pNew->SetFormStyle();
 			AddElement(pNew); pNew->SetToolTip(szToolTip);
 		}
+		void SetFormStyle() { fFormStyle = true; UpdateOwnPos(); } // call before adding items
 
 		Entry *GetIndexedEntry(int32_t iIndex) { return static_cast<Entry *>(GetElementByIndex(iIndex)); }
 
@@ -2016,6 +2069,7 @@ namespace C4GUI
 		CStdFont *pUseFont;                       // font used to draw this control
 		uint32_t dwFontClr, dwBGClr, dwBorderClr; // colors used to draw this control
 		C4Facet *pFctSideArrow;                   // arrow gfx used to start combo-dropdown
+		const FormColors *pForm{nullptr};         // drawn as a form field in these colors (see FormVariant)
 
 	private:
 		bool DoDropdown(); // open dropdown menu (context menu)
@@ -2050,6 +2104,8 @@ namespace C4GUI
 		{ this->dwFontClr=dwFontClr; this->dwBGClr=dwBGClr; this->dwBorderClr=dwBorderClr; }
 		void SetDecoration(C4Facet *pFctSideArrow)
 		{ this->pFctSideArrow = pFctSideArrow; }
+		void SetFormStyle(FormVariant variant = FormVariant::Strong) { pForm = &GetFormColors(variant); } // drawn as a form field, opens a form style list
+		static int32_t GetFormHeight() { return C4GUI_FormFieldHgt; }
 
 		friend class ComboBox_FillCB;
 	};

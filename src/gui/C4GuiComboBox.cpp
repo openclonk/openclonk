@@ -117,6 +117,7 @@ namespace C4GUI
 		// item list as context menu
 		if (!pFillCallback) return false;
 		ContextMenu *pNewMenu = new C4GUI::ContextMenu();
+		if (pForm) pNewMenu->SetFormStyle();
 		// init with minimum size
 		pNewMenu->GetBounds().Wdt = std::max(rcBounds.Wdt, pNewMenu->GetBounds().Wdt);
 		// fill with items
@@ -148,6 +149,27 @@ namespace C4GUI
 		if (!pScr || (iOpenMenu != pScr->GetContextMenuIndex())) iOpenMenu = 0;
 		// calc drawing bounds
 		int32_t x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
+		if (pForm)
+		{
+			// form field: text on the left, arrow on the right
+			const bool fHighlight = !fReadOnly && (HasDrawFocus() || iOpenMenu || fMouseOver);
+			DrawFormField(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt, *pForm, fHighlight);
+			const int32_t iArrowHalfWdt = 5, iArrowHgt = 6;
+			int32_t iTextEnd = x0 + rcBounds.Wdt - C4GUI_FormFieldPadding;
+			if (!fReadOnly)
+			{
+				DrawFormArrowDown(cgo.Surface, iTextEnd - iArrowHalfWdt, y0 + rcBounds.Hgt / 2.0f, iArrowHalfWdt, iArrowHgt, pForm->arrow);
+				iTextEnd -= 2*iArrowHalfWdt + C4GUI_FormFieldPadding;
+			}
+			if (!Text.empty())
+			{
+				C4Application::Instance().pDraw->StorePrimaryClipper();
+				C4Application::Instance().pDraw->SubPrimaryClipperZoomed(x0, y0, iTextEnd-1, y0+rcBounds.Hgt-1);
+				C4Application::Instance().pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + C4GUI_FormFieldPadding, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, pForm->text, ALeft);
+				C4Application::Instance().pDraw->RestorePrimaryClipper();
+			}
+			return;
+		}
 		int32_t iRightTextEnd = x0 + rcBounds.Wdt - C4Application::Instance().GraphicsResource.fctContext.Wdt - 1;
 		if (!fReadOnly && !fSimple)
 		{

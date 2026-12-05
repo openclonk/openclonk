@@ -477,6 +477,21 @@ namespace C4GUI
 		{
 			if (iScrollPos < GetMaxScroll()) { ++iScrollPos; OnPosChanged(); }
 		}
+		if (pFormSlider && fHorizontal)
+		{
+			// form style slider: thin track, filled up to a dot at the scroll position
+			// (same geometry as the pin, so mouse input works unchanged)
+			const float x0 = cgo.TargetX + rcBounds.x, cy = cgo.TargetY + rcBounds.y + rcBounds.Hgt / 2.0f;
+			const float track_x1 = x0 + C4GUI_ScrollArrowWdt + iScrollThumbSize / 2.0f;
+			const float track_x2 = x0 + rcBounds.Wdt - C4GUI_ScrollArrowWdt - iScrollThumbSize / 2.0f;
+			const float track_hgt = 6, dot_x = track_x1 + iScrollPos;
+			const FormColors &colors = *pFormSlider;
+			DrawFormField(cgo.Surface, track_x1, cy - track_hgt/2, track_x2 - track_x1, track_hgt, colors);
+			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, track_x1, cy - track_hgt/2, dot_x - track_x1, track_hgt, colors.fill, colors.fill, colors.fill, colors.fill, nullptr);
+			DrawFormDot(cgo.Surface, dot_x, cy, 6.5f, colors.border);
+			DrawFormDot(cgo.Surface, dot_x, cy, 5.5f, colors.handle);
+			return;
+		}
 		// draw bar
 		ScrollBarFacets &rUseGfx = pCustomGfx ? *pCustomGfx : C4Application::Instance().GraphicsResource.sfctScroll;
 		DynBarFacet bar = rUseGfx.barScroll;
@@ -665,6 +680,19 @@ namespace C4GUI
 
 	void GroupBox::DrawElement(C4TargetFacet &cgo)
 	{
+		if (fFormStyle)
+		{
+			// section heading with a line below it
+			if (HasTitle())
+			{
+				CStdFont *pTitleFont = GetTitleFont();
+				const int32_t x0 = cgo.TargetX+rcBounds.x, y0 = cgo.TargetY+rcBounds.y;
+				C4Application::Instance().pDraw->TextOut(sTitle.c_str(), *pTitleFont, 1.0f, cgo.Surface, x0, y0, dwTitleClr);
+				const float y_rule = y0 + pTitleFont->GetFontHeight() + 4;
+				C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y_rule, rcBounds.Wdt, 1, C4GUI_FormRuleClr, C4GUI_FormRuleClr, C4GUI_FormRuleClr, C4GUI_FormRuleClr, nullptr);
+			}
+			return;
+		}
 		// draw background
 		if (dwBackClr != 0xffffffff)
 		{

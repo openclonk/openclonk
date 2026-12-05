@@ -307,6 +307,85 @@ namespace C4GUI
 		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(x1-1),(float)(y0+1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
 	}
 
+	const FormColors &GetFormColors(FormVariant variant)
+	{
+		static const FormColors strong = {
+			0x94231104, // field_bg: dark brown, semi-transparent
+			0xd9190a00, // border
+			0xb4d6a028, // hover: golden outline
+			0xf0231104, // pressed
+			0xffffffff, // text
+			0xffffd23f, // arrow
+			0xffffd23f, // check
+			0xcc8c5f1e, // fill: slider
+			0xf02a1505, // handle: slider
+			C4GUI_ButtonFontClr // button_text
+		};
+		static const FormColors subtle = {
+			0x2efff5dc, // field_bg: faint light fill over the parchment
+			0x73461e0a, // border: thin brown outline
+			0xcc461e0a, // hover
+			0x40461e0a, // pressed
+			0xff1a0f05, // text
+			0xff5a3a18, // arrow
+			0xff3b2208, // check
+			0xcc8c5f1e, // fill
+			0xf02a1505, // handle
+			0xff1a0f05  // button_text
+		};
+		return variant == FormVariant::Subtle ? subtle : strong;
+	}
+
+	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, DWORD bg, DWORD border)
+	{
+		C4Application::Instance().pDraw->DrawBoxFade(sfc, x, y, wdt, hgt, bg, bg, bg, bg, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(sfc, x, y, wdt, 1, border, border, border, border, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(sfc, x, y + hgt - 1, wdt, 1, border, border, border, border, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(sfc, x, y + 1, 1, hgt - 2, border, border, border, border, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(sfc, x + wdt - 1, y + 1, 1, hgt - 2, border, border, border, border, nullptr);
+	}
+
+	void DrawFormField(C4Surface *sfc, float x, float y, float wdt, float hgt, const FormColors &colors, bool highlight, bool pressed)
+	{
+		DrawFormBox(sfc, x, y, wdt, hgt, pressed ? colors.pressed : colors.field_bg, highlight ? colors.hover : colors.border);
+	}
+
+	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, DWORD clr)
+	{
+		float vtx[8] = { cx - half_wdt, cy - hgt/2, cx + half_wdt, cy - hgt/2, cx, cy + hgt/2, cx, cy + hgt/2 };
+		C4Application::Instance().pDraw->DrawQuadDw(sfc, vtx, clr, clr, clr, clr, nullptr);
+	}
+
+	static void DrawFormStroke(C4Surface *sfc, float x1, float y1, float x2, float y2, float thickness, DWORD clr)
+	{
+		const float dx = x2 - x1, dy = y2 - y1, len = std::sqrt(dx*dx + dy*dy);
+		if (len <= 0.0f) return;
+		// perpendicular offset; extend the ends a bit so joined strokes meet without gaps
+		const float nx = -dy / len * thickness / 2, ny = dx / len * thickness / 2;
+		const float ex = dx / len * thickness / 4, ey = dy / len * thickness / 4;
+		float vtx[8] = { x1 - ex + nx, y1 - ey + ny, x2 + ex + nx, y2 + ey + ny, x2 + ex - nx, y2 + ey - ny, x1 - ex - nx, y1 - ey - ny };
+		C4Application::Instance().pDraw->DrawQuadDw(sfc, vtx, clr, clr, clr, clr, nullptr);
+	}
+
+	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, DWORD clr)
+	{
+		const float thickness = std::max(1.5f, size * 0.15f);
+		DrawFormStroke(sfc, x + size*0.22f, y + size*0.52f, x + size*0.42f, y + size*0.72f, thickness, clr);
+		DrawFormStroke(sfc, x + size*0.42f, y + size*0.72f, x + size*0.78f, y + size*0.28f, thickness, clr);
+	}
+
+	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, DWORD clr)
+	{
+		const int segments = 20;
+		for (int i = 0; i < segments; i += 2)
+		{
+			// two triangles of the fan per quad
+			const float a0 = float(i) * 2.0f * float(M_PI) / segments, a1 = float(i+1) * 2.0f * float(M_PI) / segments, a2 = float(i+2) * 2.0f * float(M_PI) / segments;
+			float vtx[8] = { cx, cy, cx + std::cos(a0)*r, cy + std::sin(a0)*r, cx + std::cos(a1)*r, cy + std::sin(a1)*r, cx + std::cos(a2)*r, cy + std::sin(a2)*r };
+			C4Application::Instance().pDraw->DrawQuadDw(sfc, vtx, clr, clr, clr, clr, nullptr);
+		}
+	}
+
 	// Draw a piece of a bar. The pieces of a bar are cut from one image. When drawn zoomed (e.g. by
 	// the GUI zoom), linear filtering at the inner edges of a piece would blend in the neighbouring
 	// pieces of the image and show as stripes, so sample half a texel inside the piece there.

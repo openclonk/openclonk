@@ -513,6 +513,10 @@ namespace C4GUI
 
 	void Edit::DrawElement(C4TargetFacet &cgo)
 	{
+		if (pForm)
+			DrawFormField(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, rcBounds.Wdt, rcBounds.Hgt, *pForm, HasDrawFocus());
+		else
+		{
 		// draw background
 		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt+cgo.TargetX-1,rcClientRect.y+rcClientRect.Hgt+cgo.TargetY, dwBGClr);
 		// draw frame
@@ -525,6 +529,7 @@ namespace C4GUI
 		else
 			// default frame color
 			Draw3DFrame(cgo);
+		}
 		// clipping
 		int cx0,cy0,cx1,cy1; bool fClip, fOwnClip;
 		fClip = C4Application::Instance().pDraw->GetPrimaryClipper(cx0,cy0,cx1,cy1);
