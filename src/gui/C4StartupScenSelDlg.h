@@ -365,6 +365,7 @@ public:
 	void CompileFunc(StdCompiler *pComp);
 	void CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Window &rContainer);
 	void ResetSelection();
+	void SelectEntry(C4ScenarioListLoader::Entry *pEntry);
 
 	C4GUI::TextWindow *GetSelectionInfoBox() const { return pSelectionInfoBox; }
 	C4ScenarioListLoader::Entry *GetSelectedEntry() const { return pSelectedEntry; }
@@ -488,7 +489,8 @@ protected:
 	friend class C4MapFolderData;
 
 private:
-	void UpdateList();
+	void UpdateList(C4ScenarioListLoader::Entry *pSelectEntry = nullptr);
+	C4ScenarioListLoader::Entry *NavigateToEntry(const std::string &filename);
 	void UpdateSelection();
 	void ResortFolder();
 	ScenListItem *GetSelectedItem();

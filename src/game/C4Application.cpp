@@ -784,6 +784,9 @@ bool C4Application::GameTick()
 		if (pGamePadControl) pGamePadControl->Execute();
 		break;
 	case C4AS_AfterGame:
+		// remember played scenario so scenario selection can re-select it on return
+		if (NextMission.empty() && !Game.ScenarioFilename.empty())
+			C4Startup::SetLastPlayedScenario(Game.ScenarioFilename);
 		// stop game
 		Game.Clear();
 		if(Config.Graphics.Windowed == 2 && NextMission.empty() && !isEditor)

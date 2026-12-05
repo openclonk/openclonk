@@ -118,6 +118,7 @@ private:
 	static C4Startup *pInstance; // singleton instance
 	static DialogID eLastDlgID;
 	static std::string sSubDialog; // subdialog to go into (e.g.: property sheet in options dialog); empty for none
+	static std::string sLastPlayedScenario; // full filename of last played scenario to re-select on return
 
 
 	std::unique_ptr<C4StartupDlg> pLastDlg, pCurrDlg; // startup dlg that is currently shown, and dialog that was last shown
@@ -142,6 +143,8 @@ public:
 	static void InitStartup();
 	static void CloseStartup();
 	static bool SetStartScreen(const char *szScreen, const char *szSubDialog=nullptr); // set screen that is shown first by case insensitive identifier
+	static void SetLastPlayedScenario(const std::string &filename) { sLastPlayedScenario = filename; }
+	static std::string TakeLastPlayedScenario();
 	void OnKeyboardLayoutChanged();
 	void OnLeagueOptionChanged(); // callback from network options dialogue: Updates settings in scenario selction
 

@@ -368,6 +368,17 @@ void C4MapFolderData::ResetSelection()
 	pSelectedEntry = nullptr;
 }
 
+void C4MapFolderData::SelectEntry(C4ScenarioListLoader::Entry *pEntry)
+{
+	for (const auto &pScen : ppScenList)
+		if (pScen->pScenEntry == pEntry && pScen->pBtn)
+		{
+			pSelectedEntry = pEntry;
+			if (pMainDlg) pMainDlg->SetFocus(pScen->pBtn, false);
+			return;
+		}
+}
+
 
 
 // ----------------------------------------------------------------
@@ -1508,12 +1519,15 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	SetFocus(pScenSelList, false);
 
 	// key bindings
-	pKeyBack = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_LEFT), "StartupScenSelFolderUp", KEYSCOPE_Gui,
-	                            new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyBack), C4CustomKey::PRIO_CtrlOverride);
+	C4CustomKey::CodeList backKeys;
+	backKeys.emplace_back(K_BACK);
+	backKeys.emplace_back(K_LEFT);
+	pKeyBack = std::make_unique<C4KeyBinding>(backKeys, "StartupScenSelFolderUp", KEYSCOPE_Gui,
+	                            new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyBack), C4CustomKey::PRIO_Dlg);
 	pKeyRefresh = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F5), "StartupScenSelReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
 	pKeyForward = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_RIGHT), "StartupScenSelNext", KEYSCOPE_Gui,
-	                               new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyForward), C4CustomKey::PRIO_CtrlOverride);
+	                               new C4GUI::DlgKeyCB<C4StartupScenSelDlg>(*this, &C4StartupScenSelDlg::KeyForward), C4CustomKey::PRIO_Dlg);
 	pKeyRename = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F2), "StartupScenSelRename", KEYSCOPE_Gui,
 	                              new C4GUI::ControlKeyDlgCB<C4StartupScenSelDlg>(pScenSelList, *this, &C4StartupScenSelDlg::KeyRename), C4CustomKey::PRIO_CtrlOverride);
 	pKeyDelete = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DELETE), "StartupScenSelDelete", KEYSCOPE_Gui,
@@ -1544,7 +1558,11 @@ void C4StartupScenSelDlg::OnShown()
 	fIsInitialLoading = true;
 	if (!pScenLoader) pScenLoader = std::make_unique<C4ScenarioListLoader>(Achievements);
 	pScenLoader->Load(std::string());
-	UpdateList();
+	C4ScenarioListLoader::Entry *pRestoreEntry = nullptr;
+	std::string lastPlayed = C4Startup::TakeLastPlayedScenario();
+	if (!lastPlayed.empty())
+		pRestoreEntry = NavigateToEntry(lastPlayed);
+	UpdateList(pRestoreEntry);
 	UpdateSelection();
 	fIsInitialLoading = false;
 	// network activation by dialog type
@@ -1570,7 +1588,51 @@ void C4StartupScenSelDlg::OnClosed(bool fOK)
 	}
 }
 
-void C4StartupScenSelDlg::UpdateList()
+C4ScenarioListLoader::Entry *C4StartupScenSelDlg::NavigateToEntry(const std::string &filename)
+{
+	if (!pScenLoader || filename.empty()) return nullptr;
+	std::string target = filename;
+	while (target.size() > 1 && (target.back() == '/' || target.back() == '\\'))
+		target.pop_back();
+	// collect all ancestor directory paths of target
+	std::vector<std::string> ancestors;
+	std::string cur = target;
+	for (;;)
+	{
+		size_t sep = cur.find_last_of("/\\");
+		if (sep == std::string::npos || sep == 0) break;
+		cur.resize(sep);
+		ancestors.push_back(cur);
+	}
+	// walk down from current (root) folder toward target
+	for (;;)
+	{
+		C4ScenarioListLoader::Folder *pNextFolder = nullptr;
+		for (C4ScenarioListLoader::Entry *pEnt = pScenLoader->GetFirstEntry(); pEnt; pEnt = pEnt->GetNext())
+		{
+			if (ItemIdentical(pEnt->GetEntryFilename().c_str(), target.c_str()))
+				return pEnt;
+			if (!pNextFolder)
+			{
+				if (C4ScenarioListLoader::Folder *pSub = pEnt->GetIsFolder())
+				{
+					for (const std::string &anc : ancestors)
+					{
+						if (ItemIdentical(pSub->GetEntryFilename().c_str(), anc.c_str()))
+						{
+							pNextFolder = pSub;
+							break;
+						}
+					}
+				}
+			}
+		}
+		if (!pNextFolder) return nullptr;
+		if (!pScenLoader->Load(pNextFolder, false)) return nullptr;
+	}
+}
+
+void C4StartupScenSelDlg::UpdateList(C4ScenarioListLoader::Entry *pSelectEntry)
 {
 	AbortRenaming();
 	// default: Show book (also for loading screen)
@@ -1582,8 +1644,8 @@ void C4StartupScenSelDlg::UpdateList()
 	pfctBackground = nullptr;
 	// for now, all the list is loaded at once anyway
 	// so just clear and add all loaded items
-	// remember old selection
-	C4ScenarioListLoader::Entry *pOldSelection = GetSelectedEntry();
+	// remember target selection (explicit override, or keep current selection)
+	C4ScenarioListLoader::Entry *pTargetSelection = pSelectEntry ? pSelectEntry : GetSelectedEntry();
 	C4GUI::Element *pEl;
 	while ((pEl = pScenSelList->GetFirst())) delete pEl;
 	pScenSelCaption->SetText("");
@@ -1607,22 +1669,21 @@ void C4StartupScenSelDlg::UpdateList()
 		pMapData->ResetSelection();
 		pMapData->CreateGUIElements(this, *pScenSelStyleTabular->GetSheet(ShowStyle_Map));
 		pScenSelStyleTabular->SelectSheet(ShowStyle_Map, false);
+		if (pSelectEntry)
+			pMapData->SelectEntry(pSelectEntry);
 	}
 	else
 	{
 		// book style selection
 		// add what has been loaded
+		ScenListItem *pSelectItem = nullptr;
 		for (C4ScenarioListLoader::Entry *pEnt = pScenLoader->GetFirstEntry(); pEnt; pEnt = pEnt->GetNext())
 		{
 			if (pEnt->IsHidden()) continue; // no UI entry at all for hidden items
 			if (!SLen(searchBar->GetText()) || SSearchNoCase(pEnt->GetName().c_str(), searchBar->GetText()))
 			{
 				ScenListItem *pEntItem = new ScenListItem(pScenSelList, pEnt);
-				if (pEnt == pOldSelection) pScenSelList->SelectEntry(pEntItem, false);
-			}
-			else if (pEnt == pOldSelection)
-			{
-				pOldSelection = nullptr;
+				if (pEnt == pTargetSelection) pSelectItem = pEntItem;
 			}
 		}
 		// set title of current folder
@@ -1634,8 +1695,11 @@ void C4StartupScenSelDlg::UpdateList()
 			// special root title
 			pScenSelCaption->SetText(LoadResStr("IDS_DLG_SCENARIOS"));
 		}
-		// new list has been loaded: Select first entry if nothing else had been selected
-		if (!pOldSelection) pScenSelList->SelectFirstEntry(false);
+		// select requested/previous entry if present, otherwise first entry
+		if (pSelectItem)
+			pScenSelList->SelectEntry(pSelectItem, false);
+		else
+			pScenSelList->SelectFirstEntry(false);
 	}
 }
 
@@ -1815,11 +1879,13 @@ bool C4StartupScenSelDlg::DoBack(bool fAllowClose)
 {
 	AbortRenaming();
 	// if in a subfolder, try backtrace folders first
+	C4ScenarioListLoader::Folder *pPrevFolder = pScenLoader ? pScenLoader->GetCurrFolder() : nullptr;
 	if (pScenLoader && pScenLoader->FolderBack())
 	{
 		searchBar->ClearText();
-		UpdateList();
+		UpdateList(pPrevFolder);
 		UpdateSelection();
+		if (!pMapData) SetFocus(pScenSelList, false);
 		return true;
 	}
 	// while this isn't multithreaded, the dialog must not be aborted while initial load...

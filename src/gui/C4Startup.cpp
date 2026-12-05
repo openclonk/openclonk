@@ -122,6 +122,7 @@ CStdFont &C4StartupGraphics::GetBlackFontByHeight(int32_t iHgt, float *pfZoom)
 // statics
 C4Startup::DialogID C4Startup::eLastDlgID = C4Startup::SDID_Main;
 std::string C4Startup::sSubDialog;
+std::string C4Startup::sLastPlayedScenario;
 
 // startup singleton instance
 C4Startup *C4Startup::pInstance = nullptr;
@@ -190,6 +191,8 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	{
 		// remember current position
 		eLastDlgID = eToDlg;
+		if (eToDlg != SDID_ScenSel && eToDlg != SDID_ScenSelNetwork)
+			sLastPlayedScenario.clear();
 		// kill any old dialog
 		pLastDlg.reset();
 	}
@@ -383,6 +386,13 @@ bool C4Startup::SetStartScreen(const char *szScreen, const char *szSubDialog)
 		eLastDlgID = SDID_About;
 	else return false;
 	return true;
+}
+
+std::string C4Startup::TakeLastPlayedScenario()
+{
+	std::string result = std::move(sLastPlayedScenario);
+	sLastPlayedScenario.clear();
+	return result;
 }
 
 void C4Startup::OnKeyboardLayoutChanged()
