@@ -985,7 +985,7 @@ func FxIntRefreshContentsMenuTimer(object target, effect, int time)
 		// an extra slot item is in the container and the HUD breaks
 		Priority = -10000,
 		Bottom = "1em",
-		Style = GUI_NoCrop,
+		Style = GUI_NoCrop | GUI_IgnoreMouse,
 		text = 
 		{
 			Priority = 3,

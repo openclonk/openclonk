@@ -1941,6 +1941,9 @@ bool C4ScriptGuiWindow::DrawAll(C4TargetFacet &cgo, int32_t player)
 	// TODO: adjust rectangle for main menu if multiple windows exist
 	// step two: draw one "main" menu
 	DrawChildren(cgo, player, 0);
+	// If the previously focused item in this menu was removed (e.g. transferred),
+	// restore focus to the nearest remaining item now that layout has updated.
+	RestoreFocusIfNeeded(player);
 	// ..and restore the offset
 	cgo.TargetX = oldTargetX;
 	cgo.TargetY = oldTargetY;
@@ -2461,10 +2464,16 @@ void C4ScriptGuiWindow::OnWindowRemoved(C4ScriptGuiWindow *removed)
 {
 	for (auto it = focusedSubwindows.begin(); it != focusedSubwindows.end(); )
 	{
-		if (it->second == removed)
+		if (removed->isMainWindow && removed->GetID() == it->second.mainWindowID)
+		{
 			it = focusedSubwindows.erase(it);
+		}
 		else
+		{
+			if (it->second.window == removed)
+				it->second.window = nullptr; // keep mainWindowID + lastCx/lastCy so focus stays on the next item
 			++it;
+		}
 	}
 }
 
@@ -2485,7 +2494,7 @@ C4ScriptGuiWindow *C4ScriptGuiWindow::GetActiveMainWindow(int32_t player)
 C4ScriptGuiWindow *C4ScriptGuiWindow::GetFocusedSubwindow(int32_t player) const
 {
 	auto it = focusedSubwindows.find(player);
-	return it != focusedSubwindows.end() ? it->second : nullptr;
+	return it != focusedSubwindows.end() ? it->second.window : nullptr;
 }
 
 void C4ScriptGuiWindow::CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, std::vector<FocusableCandidate> &out)
@@ -2524,19 +2533,36 @@ void C4ScriptGuiWindow::ScrollSubwindowIntoView(C4ScriptGuiWindow *targetWin)
 	}
 }
 
-void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, C4ScriptGuiWindow *targetWin, int32_t parentOffsetX, int32_t parentOffsetY)
+void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, int32_t mainWindowID, C4ScriptGuiWindow *targetWin, int32_t cx, int32_t cy, int32_t parentOffsetX, int32_t parentOffsetY)
 {
 	C4ScriptGuiWindow *oldFocus = GetFocusedSubwindow(player);
 	if (oldFocus == targetWin)
 	{
-		if (targetWin) ScrollSubwindowIntoView(targetWin);
+		if (targetWin)
+		{
+			auto &state = focusedSubwindows[player];
+			state.mainWindowID = mainWindowID;
+			state.lastCx = cx;
+			state.lastCy = cy;
+			state.hasLastPos = true;
+			ScrollSubwindowIntoView(targetWin);
+		}
 		return;
 	}
 
 	if (targetWin)
-		focusedSubwindows[player] = targetWin;
+	{
+		auto &state = focusedSubwindows[player];
+		state.window = targetWin;
+		state.mainWindowID = mainWindowID;
+		state.lastCx = cx;
+		state.lastCy = cy;
+		state.hasLastPos = true;
+	}
 	else
+	{
 		focusedSubwindows.erase(player);
+	}
 
 	if (oldFocus && oldFocus->HasMouseFocus())
 		oldFocus->OnMouseOut(player);
@@ -2549,13 +2575,49 @@ void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, C4ScriptGuiWindow *t
 	}
 }
 
+void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
+{
+	auto it = focusedSubwindows.find(player);
+	if (it == focusedSubwindows.end() || it->second.window != nullptr || !it->second.hasLastPos)
+		return;
+
+	C4ScriptGuiWindow *mainWin = GetActiveMainWindow(player);
+	if (!mainWin || mainWin->GetID() != it->second.mainWindowID)
+	{
+		focusedSubwindows.erase(it);
+		return;
+	}
+
+	std::vector<FocusableCandidate> candidates;
+	mainWin->CollectFocusableSubwindows(player, mainWin->rcBounds.x, mainWin->rcBounds.y, candidates);
+	if (candidates.empty())
+		return;
+
+	const int32_t lastCx = it->second.lastCx;
+	const int32_t lastCy = it->second.lastCy;
+	const FocusableCandidate *nearest = &candidates[0];
+	int64_t bestDistSq = std::numeric_limits<int64_t>::max();
+	for (const auto &cand : candidates)
+	{
+		const int64_t dx = static_cast<int64_t>(cand.x + cand.w / 2) - lastCx;
+		const int64_t dy = static_cast<int64_t>(cand.y + cand.h / 2) - lastCy;
+		const int64_t distSq = dx * dx + dy * dy;
+		if (distSq < bestDistSq)
+		{
+			bestDistSq = distSq;
+			nearest = &cand;
+		}
+	}
+	SetFocusedSubwindow(player, mainWin->GetID(), nearest->window, nearest->x + nearest->w / 2, nearest->y + nearest->h / 2, nearest->parentOffsetX, nearest->parentOffsetY);
+}
+
 bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 {
 	assert(IsRoot());
 	C4ScriptGuiWindow *mainWin = GetActiveMainWindow(player);
 	if (!mainWin)
 	{
-		SetFocusedSubwindow(player, nullptr);
+		SetFocusedSubwindow(player, 0, nullptr);
 		return false;
 	}
 
@@ -2575,21 +2637,47 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 		}
 	}
 
-	// If nothing in this menu is focused yet, focus the top-leftmost clickable element first.
+	// If the previously focused element was removed from this same menu, restore focus to the nearest remaining item.
 	if (!current)
 	{
+		auto it = focusedSubwindows.find(player);
 		const FocusableCandidate *initial = &candidates[0];
-		for (const auto &cand : candidates)
+		if (it != focusedSubwindows.end() && it->second.hasLastPos && it->second.mainWindowID == mainWin->GetID())
 		{
-			if (cand.y < initial->y || (cand.y == initial->y && cand.x < initial->x))
-				initial = &cand;
+			const int32_t lastCx = it->second.lastCx;
+			const int32_t lastCy = it->second.lastCy;
+			int64_t bestDistSq = std::numeric_limits<int64_t>::max();
+			for (const auto &cand : candidates)
+			{
+				const int64_t dx = static_cast<int64_t>(cand.x + cand.w / 2) - lastCx;
+				const int64_t dy = static_cast<int64_t>(cand.y + cand.h / 2) - lastCy;
+				const int64_t distSq = dx * dx + dy * dy;
+				if (distSq < bestDistSq)
+				{
+					bestDistSq = distSq;
+					initial = &cand;
+				}
+			}
 		}
-		SetFocusedSubwindow(player, initial->window, initial->parentOffsetX, initial->parentOffsetY);
+		else
+		{
+			for (const auto &cand : candidates)
+			{
+				if (cand.y < initial->y || (cand.y == initial->y && cand.x < initial->x))
+					initial = &cand;
+			}
+		}
+		SetFocusedSubwindow(player, mainWin->GetID(), initial->window, initial->x + initial->w / 2, initial->y + initial->h / 2, initial->parentOffsetX, initial->parentOffsetY);
 		return true;
 	}
 
 	if (control == MenuControl::OK)
 	{
+		// Record the latest center position before executing OnClick in case the item is removed.
+		auto &state = focusedSubwindows[player];
+		state.lastCx = current->x + current->w / 2;
+		state.lastCy = current->y + current->h / 2;
+		state.hasLastPos = true;
 		C4ScriptGuiWindowAction *action = current->window->props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction();
 		if (action)
 			action->Execute(current->window, player, C4ScriptGuiWindowPropertyName::onClickAction);
@@ -2654,7 +2742,7 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 	}
 
 	if (best)
-		SetFocusedSubwindow(player, best->window, best->parentOffsetX, best->parentOffsetY);
+		SetFocusedSubwindow(player, mainWin->GetID(), best->window, best->x + best->w / 2, best->y + best->h / 2, best->parentOffsetX, best->parentOffsetY);
 
 	return true;
 }

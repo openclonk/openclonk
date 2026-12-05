@@ -249,7 +249,15 @@ public:
 	void EnableScrollBar(bool enable = true, float childrenHeight = 0.0f);
 
 	// per-player focus tracking for keyboard/gamepad navigation (only used on root)
-	std::map<int32_t, C4ScriptGuiWindow *> focusedSubwindows;
+	struct PlayerFocusState
+	{
+		C4ScriptGuiWindow *window{nullptr};
+		int32_t mainWindowID{0};
+		int32_t lastCx{0};
+		int32_t lastCy{0};
+		bool hasLastPos{false};
+	};
+	std::map<int32_t, PlayerFocusState> focusedSubwindows;
 	struct FocusableCandidate
 	{
 		C4ScriptGuiWindow *window;
@@ -257,7 +265,8 @@ public:
 		int32_t parentOffsetX, parentOffsetY;
 	};
 	void CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, std::vector<FocusableCandidate> &out);
-	void SetFocusedSubwindow(int32_t player, C4ScriptGuiWindow *targetWin, int32_t parentOffsetX = 0, int32_t parentOffsetY = 0);
+	void SetFocusedSubwindow(int32_t player, int32_t mainWindowID, C4ScriptGuiWindow *targetWin, int32_t cx = 0, int32_t cy = 0, int32_t parentOffsetX = 0, int32_t parentOffsetY = 0);
+	void RestoreFocusIfNeeded(int32_t player);
 	void ScrollSubwindowIntoView(C4ScriptGuiWindow *targetWin);
 	void OnWindowRemoved(C4ScriptGuiWindow *removed);
 
