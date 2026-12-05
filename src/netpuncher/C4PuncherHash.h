@@ -77,6 +77,7 @@ namespace std {
 				return hash<decltype(unpack)>()(unpack);
 			}
 			case C4NetIO::HostAddress::UnknownFamily:
+			default:
 				assert(!"Unexpected address family");
 				return 0;
 			}
