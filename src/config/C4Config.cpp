@@ -282,7 +282,7 @@ void C4ConfigControls::CompileFunc(StdCompiler *compiler)
 	}
 	compiler->Value(mkNamingAdapt(UserSets, "UserSets",    C4PlayerControlAssignmentSets()));
 	compiler->Value(mkNamingAdapt(MouseAutoScroll,      "MouseAutoScroll",      0 /* change default 33 to enable */ ));
-	compiler->Value(mkNamingAdapt(GamepadGuiControl, "GamepadGuiControl",    0,     false, true));
+	compiler->Value(mkNamingAdapt(GamepadGuiControl, "GamepadGuiControl",    1,     false, true));
 #endif
 }
 
