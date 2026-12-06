@@ -76,8 +76,10 @@ static int RunFile(const char * filename, bool checkOnly)
 	GameScript.Load(File, fn.getData(), nullptr, nullptr);
 	if (!checkOnly)
 		RunLoadedC4Script();
+	// Clear resets the diagnostic counters; preserve the result first.
+	const int errors = ScriptEngine.errCnt;
 	ClearC4Script();
-	return ScriptEngine.errCnt;
+	return errors;
 }
 
 static int RunString(const char *script, bool checkOnly)
@@ -86,8 +88,10 @@ static int RunString(const char *script, bool checkOnly)
 	GameScript.LoadData("<memory>", script, nullptr);
 	if (!checkOnly)
 		RunLoadedC4Script();
+	// Clear resets the diagnostic counters; preserve the result first.
+	const int errors = ScriptEngine.errCnt;
 	ClearC4Script();
-	return ScriptEngine.errCnt;
+	return errors;
 }
 
 
