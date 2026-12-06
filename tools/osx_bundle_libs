@@ -53,13 +53,28 @@ echo "Bundling libraries..."
 
 bundle_dependencies() {
 	local _object_path="$1"
+	# Directory the object originally came from, used to resolve @rpath
+	local _origin_dir="${2:-$(dirname "$1")}"
 	local _library_name
 
 	"${_otool}" -L "${_object_path}" | \
-	awk '/^\t+\// { print $1 }' | \
+	awk '/^\t+(\/|@rpath\/)/ { print $1 }' | \
 	grep -v '@executable_path.*' | \
 	while read _library_name; do
 		local _library_path="${_library_name}"
+
+		# Resolve @rpath references (e.g. Homebrew's brotli libraries refer to
+		# each other this way): look next to the referencing library first,
+		# then in Homebrew's lib directory.
+		case "${_library_name}" in
+			@rpath/*)
+				local _rpath_name="${_library_name#@rpath/}"
+				_library_path="${_origin_dir}/${_rpath_name}"
+				if [ ! -e "${_library_path}" ] && command -v brew >/dev/null; then
+					_library_path="$(brew --prefix)/lib/${_rpath_name}"
+				fi
+				;;
+		esac
 
 		# If the library isn't available at the stored path, it may be
 		# stored inside the sysroot (when cross-compiling for example)
@@ -118,9 +133,36 @@ bundle_dependencies() {
 		fi
 
 		# And also recursively bundle the dependencies of this dependency.
-		bundle_dependencies "${_bundle_path}"
+		bundle_dependencies "${_bundle_path}" "$(dirname "${_library_path}")"
 	done
 }
 
 mkdir -p "${_frameworks_folder_path}"
 bundle_dependencies "${_executable_path}"
+
+# sdl2-compat (which Homebrew's "sdl2" now is) loads SDL3 at runtime via
+# dlopen() from @loader_path, so otool doesn't list it as a dependency.
+if [ -e "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" ] && [ ! -e "${_frameworks_folder_path}/libSDL3.dylib" ] \
+	&& strings "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" | grep -q 'libSDL3.dylib'; then
+	_sdl3=""
+	if command -v brew >/dev/null; then
+		_sdl3="$(brew --prefix sdl3 2>/dev/null)/lib/libSDL3.0.dylib"
+	fi
+	if [ ! -e "${_sdl3}" ]; then
+		echo "SDL2 is sdl2-compat, but libSDL3 could not be found to bundle." >&2
+		exit 1
+	fi
+	echo "Bundling '${_sdl3}' as 'libSDL3.dylib'..."
+	cp "${_sdl3}" "${_frameworks_folder_path}/libSDL3.dylib"
+	chmod u+w "${_frameworks_folder_path}/libSDL3.dylib"
+	"${_install_name_tool}" -id "@executable_path/../Frameworks/libSDL3.dylib" "${_frameworks_folder_path}/libSDL3.dylib"
+	bundle_dependencies "${_frameworks_folder_path}/libSDL3.dylib" "$(dirname "${_sdl3}")"
+fi
+
+# install_name_tool invalidates code signatures, and arm64 binaries must be
+# signed to run at all, so re-sign everything ad hoc.
+if command -v codesign >/dev/null; then
+	for _f in "${_frameworks_folder_path}"/*.dylib "${_executable_path}"; do
+		[ -e "${_f}" ] && codesign --force -s - "${_f}"
+	done
+fi
