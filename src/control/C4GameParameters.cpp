@@ -20,6 +20,7 @@
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
 #include "game/C4Application.h"
+#include "gui/C4Gui.h"
 #include "network/C4Network2.h"
 
 // *** C4GameRes
@@ -135,7 +136,7 @@ bool C4GameRes::Load(C4Network2ResList *pNetResList)
 bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 {
 	// Already initialized?
-	if (getNetRes())
+	if (getNetRes() || (pResCore && isPresent()))
 		return true;
 	// Present? [Host]
 	if (isPresent())
@@ -155,6 +156,26 @@ bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 		{
 			// Give some hints to why this might happen.
 			const char *szFilename = pResCore->getFileName();
+			const char *local_name = GetFilename(szFilename);
+			const bool is_game_pack = eType == NRT_Definitions
+				? SEqualNoCase(GetExtension(local_name), "ocd")
+				: eType == NRT_System && SEqualNoCase(local_name, C4CFN_System);
+			if (!pResCore->isLoadable() && !Game.Parameters.isLeague() &&
+			    !Application.isEditor && ::pGUI && is_game_pack && !std::strpbrk(local_name, "\\:"))
+			{
+				C4Group local_group;
+				// Resolve a local pack by name, never open a host-supplied path.
+				if (Reloc.Open(local_group, local_name))
+				{
+					const auto message = FormatString(LoadResStr("IDS_NET_JOINRESMISMATCH"), local_name);
+					if (!::pGUI->ShowMessageModal(message.getData(), LoadResStr("IDS_NET_JOINGAME"),
+						C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo, C4GUI::Ico_Notify))
+						return false;
+					// Keep the host core for serialization, but don't advertise our local bytes as that resource.
+					File = local_group.GetFullName();
+					return true;
+				}
+			}
 			if (!pResCore->isLoadable())
 				if (pResCore->getType() == NRT_System)
 					LogFatal(FormatString(LoadResStr("IDS_NET_NOSAMESYSTEM"), szFilename).getData());
@@ -330,6 +351,8 @@ bool C4GameResList::RetrieveFiles()
 	// wait for all resources
 	for (int32_t i = 0; i < iResCount; i++)
 	{
+		if (pResList[i]->isPresent() && !pResList[i]->getNetRes())
+			continue; // The player elected to use a mismatched local pack.
 		const C4Network2ResCore &Core = *pResList[i]->getResCore();
 		StdStrBuf ResNameBuf = FormatString("%s: %s", LoadResStr("IDS_DLG_DEFINITION"), GetFilename(Core.getFileName()));
 		if (!::Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.getData()))

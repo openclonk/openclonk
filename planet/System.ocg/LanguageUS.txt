@@ -908,6 +908,7 @@ IDS_NET_NONETGAME=Transferred scenario does not contain network game data.
 IDS_NET_NOOFFICIALLEAGUE=Warning: when connecting to an unofficial internet server, you should NEVER use your password which you might use on official servers!
 IDS_NET_NOSAMEANDTOOLARGE=File %s differs from that used by the host!
 IDS_NET_NOSAMESYSTEM=System file %s differs from that used by the host!
+IDS_NET_JOINRESMISMATCH=Your local copy of %s differs from the host's copy and cannot be downloaded. The game may go out of sync. Join anyway using your local copy?
 IDS_NET_NOVALIDCORE=Network: Resource core for file %s is invalid!
 IDS_NET_OFFICIALSERVER=Official Server
 IDS_NET_OUTPUT=Network Output

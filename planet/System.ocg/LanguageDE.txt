@@ -908,6 +908,7 @@ IDS_NET_NONETGAME=Übertragenes Szenario enthält keine Netzwerkspieldaten.
 IDS_NET_NOOFFICIALLEAGUE=Achtung: bei der Verwendung eines inoffiziellen Internetservers sollte auf gar keinen Fall ein Passwort, welches auch auf offiziellen Servern verwendet wird, eingegeben werden!
 IDS_NET_NOSAMEANDTOOLARGE=Datei %s weicht vom Host ab!
 IDS_NET_NOSAMESYSTEM=Systemdatei %s weicht vom Host ab!
+IDS_NET_JOINRESMISMATCH=Deine lokale Datei %s weicht von der des Hosts ab und kann nicht heruntergeladen werden. Das Spiel kann asynchron werden. Trotzdem mit der lokalen Datei beitreten?
 IDS_NET_NOVALIDCORE=Kerndaten der Datei %s sind ungültig!
 IDS_NET_OFFICIALSERVER=Offizieller Server
 IDS_NET_OUTPUT=Netzwerk Ausgehend

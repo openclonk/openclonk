@@ -1541,8 +1541,8 @@ void C4Network2::HandleJoinData(const C4PacketJoinData &rPkt)
 	pControl->CopyClientList(Game.Parameters.Clients);
 	// set local core
 	NetIO.SetLocalCCore(pLocalClient->getCore());
-	// add the resources to the network resource list
-	Game.Parameters.GameRes.InitNetwork(&ResList);
+	// InitClient initializes the game resources after the connection wait.
+	// A resource warning can open a modal dialog and must not interrupt this packet handler.
 	// load dynamic
 	if (!ResList.AddByCore(ResDynamic))
 		{ LogFatal("Network: can not not retrieve dynamic!"); Clear(); return; }
