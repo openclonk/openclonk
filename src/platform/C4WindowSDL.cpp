@@ -24,10 +24,11 @@
 #include "editor/C4Console.h"
 #include "editor/C4ViewportWindow.h"
 #include "game/C4Application.h"
-#include "graphics/C4DrawGL.h"
 #include "gui/C4Gui.h"
 
-#ifdef SDL_VIDEO_DRIVER_X11
+#ifdef OC_PLATFORM_WEB
+#include <emscripten/html5.h>
+#elif defined(SDL_VIDEO_DRIVER_X11)
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <SDL_syswm.h>
@@ -54,15 +55,12 @@ static void SetMultisamplingAttributes(int samples)
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
 }
 
-// TODO: This is pretty slow and looks weird on Wayland
+#ifndef OC_PLATFORM_WEB
+// SDL can reject unsupported window formats before any GL context is current.
 static void EnumerateMultiSamplesSDL(std::vector<int>& samples)
 {
-	int max_samples;
-	glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
-	// we seem to get 0 sometimes, default to trying up to 16
-	max_samples = std::max(max_samples, 16);
 	samples.clear();
-	for (int s = 2; s <= max_samples; s *= 2)
+	for (int s = 2; s <= 16; s *= 2)
 	{
 		// Not all multisampling options seem to work. Verify by creating a hidden window.
 		SetMultisamplingAttributes(s);
@@ -75,8 +73,8 @@ static void EnumerateMultiSamplesSDL(std::vector<int>& samples)
 		else
 			break;
 	}
-	SetMultisamplingAttributes(Config.Graphics.MultiSampling);
 }
+#endif
 
 C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const char * Title, const C4Rect * size)
 {
@@ -89,28 +87,38 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		return this;
 	}
 #endif
-/*	    SDL_GL_MULTISAMPLEBUFFERS,
-	    SDL_GL_MULTISAMPLESAMPLES,*/
 	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, /*REQUESTED_GL_CTX_MAJOR*/ 3);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, /*REQUESTED_GL_CTX_MINOR*/ 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	uint32_t flags = SDL_WINDOW_OPENGL;
+	int width = size->Wdt, height = size->Hgt;
+	int samples = 0;
+#ifdef OC_PLATFORM_WEB
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+	available_samples.clear();
+	flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+	// SDL sizes the backing canvas from the page's CSS when it is present.
+	if (width <= 0) width = 800;
+	if (height <= 0) height = 600;
+#else
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, (Config.Graphics.DebugOpenGL ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 	EnumerateMultiSamplesSDL(available_samples);
-	int samples = 0; // Default to initializing without AA if nothing was available
 	for (auto e : available_samples)
 		if (samples < e && e <= Config.Graphics.MultiSampling)
 			samples = e;
-	SetMultisamplingAttributes(samples);
-	uint32_t flags = SDL_WINDOW_OPENGL;
 	if (windowKind == W_Fullscreen && size->Wdt == -1)
 		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 	else if (windowKind == W_Fullscreen && !Config.Graphics.Windowed)
 		flags |= SDL_WINDOW_FULLSCREEN;
-	window = SDL_CreateWindow(Title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, size->Wdt, size->Hgt, flags);
+#endif
+	SetMultisamplingAttributes(samples);
+	window = SDL_CreateWindow(Title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, flags);
 	if (!window)
 	{
 		Log(SDL_GetError());
@@ -135,6 +143,7 @@ void C4Window::Clear()
 {
 	if (window) SDL_DestroyWindow(window);
 	window = nullptr;
+	Active = false;
 
 #ifdef WITH_QT_EDITOR
 	if (eKind == W_Viewport)
@@ -159,14 +168,23 @@ bool C4Window::RestorePosition(const char *, const char *, bool) { return true; 
 
 bool C4Window::GetSize(C4Rect * pRect)
 {
+	if (!window) return false;
 	pRect->x = pRect->y = 0;
+#ifdef OC_PLATFORM_WEB
+	// SDL's Emscripten backend uses #canvas. Read its pixel dimensions,
+	// including any rounding of CSS sizes at fractional device pixel ratios.
+	if (emscripten_get_canvas_element_size("#canvas", &pRect->Wdt, &pRect->Hgt) == EMSCRIPTEN_RESULT_SUCCESS)
+		return true;
+#endif
 	SDL_GL_GetDrawableSize(window, &pRect->Wdt, &pRect->Hgt);
 	return true;
 }
 
 void C4Window::SetSize(unsigned int X, unsigned int Y)
 {
+#ifndef OC_PLATFORM_WEB
 	SDL_SetWindowSize(window, X, Y);
+#endif
 }
 
 void C4Window::SetTitle(const char * Title)
@@ -182,7 +200,7 @@ void C4Window::RequestUpdate()
 
 static void SetUrgencyHint(SDL_Window *window, bool urgency_hint)
 {
-#ifdef SDL_VIDEO_DRIVER_X11
+#if defined(SDL_VIDEO_DRIVER_X11) && !defined(OC_PLATFORM_WEB)
 	SDL_SysWMinfo wminfo;
 	SDL_VERSION(&wminfo.version);
 	if (!SDL_GetWindowWMInfo(window, &wminfo))
@@ -215,7 +233,9 @@ void C4Window::FlashWindow()
 
 void C4Window::GrabMouse(bool grab)
 {
+#ifndef OC_PLATFORM_WEB
 	SDL_SetWindowGrab(window, grab ? SDL_TRUE : SDL_FALSE);
+#endif
 }
 
 void C4Window::HandleSDLEvent(SDL_WindowEvent &e)
@@ -224,11 +244,32 @@ void C4Window::HandleSDLEvent(SDL_WindowEvent &e)
 	{
 	case SDL_WINDOWEVENT_FOCUS_GAINED:
 		SetUrgencyHint(window, false);
+		if (Application.pWindow == this)
+			Application.Active = !(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN);
 		break;
+	case SDL_WINDOWEVENT_FOCUS_LOST:
+		if (Application.pWindow == this) Application.Active = false;
+		break;
+#ifdef OC_PLATFORM_WEB
+	case SDL_WINDOWEVENT_HIDDEN:
+		if (Application.pWindow == this) Application.Active = false;
+		break;
+	case SDL_WINDOWEVENT_SHOWN:
+		if (Application.pWindow == this)
+			Application.Active = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+		break;
+#endif
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+	case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+#endif
 	case SDL_WINDOWEVENT_RESIZED:
 	case SDL_WINDOWEVENT_SIZE_CHANGED:
-		Application.OnResolutionChanged(e.data1, e.data2);
+	{
+		C4Rect drawable;
+		if (Application.pWindow == this && GetSize(&drawable) && drawable.Wdt > 0 && drawable.Hgt > 0)
+			Application.OnResolutionChanged(drawable.Wdt, drawable.Hgt);
 		break;
+	}
 	default:
 		// We don't care about most events. We should care about more, though.
 		break;

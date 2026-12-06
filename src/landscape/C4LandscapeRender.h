@@ -22,7 +22,9 @@
 #include "graphics/C4Shader.h"
 #include "graphics/C4Surface.h"
 
+#include <array>
 #include <chrono>
+#include <list>
 
 // Data we want to store per landscape pixel
 enum C4LR_Byte {
@@ -49,6 +51,9 @@ enum C4LR_Uniforms
 
 	C4LRU_Gamma,
 	C4LRU_Resolution,
+#ifdef OC_PLATFORM_WEB
+	C4LRU_MetadataTile,
+#endif
 	C4LRU_Center,
 	C4LRU_MatMapTex,
 	C4LRU_MaterialDepth,
@@ -115,8 +120,22 @@ public:
 	~C4LandscapeRenderGL() override;
 
 private:
-	// surfaces
-	C4Surface *Surfaces[C4LR_SurfaceCount];
+	using MetadataSurfaces = std::array<std::unique_ptr<C4Surface>, C4LR_SurfaceCount>;
+#ifdef OC_PLATFORM_WEB
+	struct MetadataTile
+	{
+		C4Rect textureRect;
+		C4Rect dirty;
+		MetadataSurfaces surfaces;
+	};
+	// Most recently drawn tile first.
+	std::list<MetadataTile> metadataTiles;
+	size_t metadataCacheBytes{0};
+	int metadataTileSize{0};
+	C4Landscape *metadataSource{nullptr};
+#else
+	MetadataSurfaces surfaces;
+#endif
 
 	// shader
 	C4Shader Shader;
@@ -128,7 +147,7 @@ private:
 	unsigned int hVAOIDNoLight;
 	unsigned int hVAOIDLight;
 
-	// 1D texture for material map
+	// Texture for the material map
 	GLuint matMapTexture;
 	// 2D texture array of material textures
 	GLuint hMaterialTexture;
@@ -157,6 +176,15 @@ public:
 
 private:
 	bool InitLandscapeTexture();
+	void ClearLandscapeTexture();
+	bool CreateMetadataSurfaces(MetadataSurfaces &target, int width, int height, int flags = 0);
+	bool UpdateMetadata(C4Rect rect, C4Landscape *source, const MetadataSurfaces &target, const C4Rect &textureRect);
+	void DrawMetadata(const C4TargetFacet &cgo, const C4FoWRegion *light, const FLOAT_RECT &worldRect,
+	                  const MetadataSurfaces &target, const GLint *units, C4ShaderCall &call);
+#ifdef OC_PLATFORM_WEB
+	MetadataTile *GetMetadataTile(int x, int y);
+	void DrawMetadataTiles(const C4TargetFacet &cgo, const C4FoWRegion *light, const GLint *units, C4ShaderCall &call);
+#endif
 	bool InitMaterialTexture(C4TextureMap *pMap);
 	bool LoadShader(C4GroupSet *pGraphics, C4Shader& shader, const char* name, int ssc);
 	bool LoadShaders(C4GroupSet *pGraphics);

@@ -29,6 +29,7 @@
 
 #ifndef USE_CONSOLE
 
+#ifndef OC_PLATFORM_WEB
 namespace
 {
 	const char *MsgSourceToStr(GLenum source)
@@ -86,6 +87,8 @@ namespace
 #endif
 	}
 }
+
+#endif
 
 CStdGL::CStdGL():
 	NextVAOID(VAOIDs.end())
@@ -266,8 +269,10 @@ bool CStdGL::PrepareSpriteShader(C4Shader& shader, const char* name, int ssc, C4
 
 void CStdGL::ObjectLabel(uint32_t identifier, uint32_t name, int32_t length, const char * label)
 {
+#ifndef OC_PLATFORM_WEB
 	if (has_khr_debug)
 		glObjectLabel(identifier, name, length, label);
+#endif
 }
 
 CStdGLCtx *CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
@@ -296,6 +301,7 @@ CStdGLCtx *CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
 		delete pCtx;
 		return NULL;
 	}
+#ifndef OC_PLATFORM_WEB
 	has_khr_debug = epoxy_has_gl_extension("GL_KHR_debug") || epoxy_gl_version() >= 43;
 	if (Config.Graphics.DebugOpenGL && (has_khr_debug || epoxy_has_gl_extension("GL_ARB_debug_output")))
 	{
@@ -305,6 +311,7 @@ CStdGLCtx *CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
 		if (has_khr_debug)
 			glEnable(GL_DEBUG_OUTPUT);
 	}
+#endif
 	// First context: Log some information about hardware/drivers
 	// Must log after context creation to get valid results
 	if (first_ctx)
@@ -314,6 +321,18 @@ CStdGLCtx *CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
 		const auto *gl_version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
 		LogF("GL %s on %s (%s)", gl_version ? gl_version : "", gl_renderer ? gl_renderer : "", gl_vendor ? gl_vendor : "");
 		
+#ifdef OC_PLATFORM_WEB
+		GLint texture_size, array_layers, texture_units, vertex_uniforms, fragment_uniforms, draw_buffers, samples;
+		glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_size);
+		glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &array_layers);
+		glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &texture_units);
+		glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &vertex_uniforms);
+		glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &fragment_uniforms);
+		glGetIntegerv(GL_MAX_DRAW_BUFFERS, &draw_buffers);
+		glGetIntegerv(GL_SAMPLES, &samples);
+		LogF("  gl: WebGL 2 limits: texture %d, array layers %d, fragment texture units %d, uniform vectors %d/%d (vertex/fragment), draw buffers %d, samples %d",
+			texture_size, array_layers, texture_units, vertex_uniforms, fragment_uniforms, draw_buffers, samples);
+#else
 		if (Config.Graphics.DebugOpenGL)
 		{
 			// Dump extension list
@@ -341,6 +360,7 @@ CStdGLCtx *CStdGL::CreateContext(C4Window * pWindow, C4AbstractApp *pApp)
 				LogSilentF("GLExt: %s", gl_extensions ? gl_extensions : "");
 			}
 		}
+#endif
 	}
 	// creation selected the new context - switch back to previous context
 	RenderTarget = nullptr;
@@ -778,7 +798,11 @@ bool CStdGL::RestoreDeviceObjects()
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	static const char * linedata = "\xff\xff\xff\x00\xff\xff\xff\xff";
+#ifdef OC_PLATFORM_WEB
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, linedata);
+#else
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 2, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, linedata);
+#endif
 
 	MaxTexSize = 64;
 	GLint s = 0;
@@ -889,9 +913,13 @@ const char* CStdGL::GLErrorString(GLenum code)
 	case GL_INVALID_OPERATION: return "The specified operation is not allowed in the current state";
 	case GL_INVALID_FRAMEBUFFER_OPERATION: return "The framebuffer object is not complete";
 	case GL_OUT_OF_MEMORY: return "There is not enough memory left to execute the command";
+#ifndef OC_PLATFORM_WEB
 	case GL_STACK_UNDERFLOW: return "An attempt has been made to perform an operation that would cause an internal stack to underflow";
 	case GL_STACK_OVERFLOW: return "An attempt has been made to perform an operation that would cause an internal stack to overflow";
 	default: assert(false); return "";
+#else
+	default: return "Unknown GL error";
+#endif
 	}
 }
 

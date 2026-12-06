@@ -1,0 +1,4 @@
+node_modules/
+relay.local.json
+*.pem
+!test/fixtures/*.pem

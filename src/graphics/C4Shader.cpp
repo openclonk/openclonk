@@ -389,6 +389,12 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 	pGL->ObjectLabel(GL_PROGRAM, hNewProg, -1, szWhat);
 	glAttachShader(hNewProg, hVert);
 	glAttachShader(hNewProg, hFrag);
+#ifdef OC_PLATFORM_WEB
+	// VAOs cache attribute locations across shader permutations and reloads.
+	if (szAttributes)
+		for (GLuint i = 0; szAttributes[i]; ++i)
+			glBindAttribLocation(hNewProg, i, szAttributes[i]);
+#endif
 	glLinkProgram(hNewProg);
 	// Delete vertex and fragment shader after we linked the program
 	glDeleteShader(hFrag);
@@ -554,15 +560,32 @@ StdStrBuf C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 	StdStrBuf Buf;
 #ifndef USE_CONSOLE
 	GLint iMaxFrags = 0, iMaxVerts = 0;
+#ifdef OC_PLATFORM_WEB
+	glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &iMaxFrags);
+	glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &iMaxVerts);
+	iMaxFrags *= 4;
+	iMaxVerts *= 4;
+#else
 	glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &iMaxFrags);
 	glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &iMaxVerts);
+#endif
 #else
 	int iMaxFrags = INT_MAX, iMaxVerts = INT_MAX;
 #endif
-	Buf.Format("#version %d\n"
-	           "#define MAX_FRAGMENT_UNIFORM_COMPONENTS %d\n"
+#ifdef OC_PLATFORM_WEB
+	Buf.Copy("#version 300 es\n"
+	         "precision highp float;\n"
+	         "precision highp int;\n"
+	         "precision highp sampler2D;\n"
+	         "precision highp sampler2DArray;\n"
+	         "#define OC_PLATFORM_WEB 1\n"
+	         "#define OC_WA_FORCE_SOFTWARE_TRANSFORM 1\n");
+#else
+	Buf.Format("#version %d\n", C4Shader_Version);
+#endif
+	Buf.AppendFormat(	           "#define MAX_FRAGMENT_UNIFORM_COMPONENTS %d\n"
 	           "#define MAX_VERTEX_UNIFORM_COMPONENTS %d\n",
-	           C4Shader_Version, iMaxFrags, iMaxVerts);
+	           iMaxFrags, iMaxVerts);
 
 	// Put slices
 	int iPos = -1, iNextPos = -1;
@@ -586,7 +609,12 @@ StdStrBuf C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 				if (Slice.Source.getLength())
 				{
 					// GLSL below 3.30 consider the line after a #line N directive to be N + 1; 3.30 and higher consider it N
-					Buf.AppendFormat("\t// Slice from %s:\n#line %d %d\n", Slice.Source.getData(), Slice.SourceLine - (C4Shader_Version < 330), GetSourceFileId(Slice.Source.getData()) + 1);
+#ifdef OC_PLATFORM_WEB
+					const int sourceLine = Slice.SourceLine;
+#else
+					const int sourceLine = Slice.SourceLine - (C4Shader_Version < 330);
+#endif
+					Buf.AppendFormat("\t// Slice from %s:\n#line %d %d\n", Slice.Source.getData(), sourceLine, GetSourceFileId(Slice.Source.getData()) + 1);
 				}
 				else
 					Buf.Append("\t// Built-in slice:\n#line 1 0\n");
@@ -631,7 +659,11 @@ GLuint C4Shader::Create(GLenum iShaderType, const char *szWhat, const char *szSh
 	if (status == GL_TRUE)
 		return hShader;
 
-	// Did not work :/
+#ifdef OC_PLATFORM_WEB
+	// Include the source-number mapping and generated code when a shader fails.
+	LogF("  gl: %s failed to compile as GLSL ES 3.00. See Shader.log for the assembled source.", szWhat);
+	ShaderLog(szShader);
+#endif
 	glDeleteShader(hShader);
 	return 0;
 }

@@ -18,6 +18,9 @@
 /* Log file handling */
 
 #include "C4Include.h"
+#ifdef OC_PLATFORM_WEB
+#include <emscripten.h>
+#endif
 #include "lib/C4Log.h"
 
 #include "c4group/C4Components.h"
@@ -51,7 +54,7 @@ bool OpenLog()
 	sLogFileName = C4CFN_Log; int iLog = 2;
 #ifdef _WIN32
 	while (!(C4LogFile = _fsopen(Config.AtUserDataPath(sLogFileName.getData()), "wt", _SH_DENYWR)))
-#elif defined(HAVE_SYS_FILE_H)
+#elif defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
 	int fd = 0;
 	while (!(fd = open(Config.AtUserDataPath(sLogFileName.getData()), O_WRONLY | O_CREAT, 0644)) || flock(fd, LOCK_EX|LOCK_NB))
 #else
@@ -59,7 +62,7 @@ bool OpenLog()
 #endif
 	{
 		// Already locked by another instance?
-#if !defined(_WIN32) && defined(HAVE_SYS_FILE_H)
+#if !defined(_WIN32) && defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
 		if (fd) close(fd);
 #else
 		if (C4LogFile) fclose(C4LogFile);
@@ -71,7 +74,7 @@ bool OpenLog()
 		// try different name
 		sLogFileName.Format(C4CFN_LogEx, iLog++);
 	}
-#if !defined(_WIN32) && defined(HAVE_SYS_FILE_H)
+#if !defined(_WIN32) && defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
 	ftruncate(fd, 0);
 	C4LogFile = fdopen(fd, "wb");
 #endif
@@ -88,7 +91,7 @@ bool OpenExtraLogs()
 	{
 #ifdef _WIN32
 		C4ShaderLogFile = _fsopen(Config.AtUserDataPath(C4CFN_LogShader), "wt", _SH_DENYWR);
-#elif defined(HAVE_SYS_FILE_H)
+#elif defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
 		C4ShaderLogFile = fopen(Config.AtUserDataPath(C4CFN_LogShader), "wb");
 		if (C4ShaderLogFile && flock(fileno(C4ShaderLogFile), LOCK_EX | LOCK_NB) != 0)
 		{
@@ -171,6 +174,10 @@ bool LogSilent(const char *szMessage, bool fConsole)
 			#endif
 		}
 
+
+#ifdef OC_PLATFORM_WEB
+		EM_ASM({ if (Module.onOpenClonkLog) Module.onOpenClonkLog(UTF8ToString($0)); }, TimeMessage.getData());
+#endif
 
 		// Write to console
 		if (fConsole)

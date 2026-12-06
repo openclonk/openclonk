@@ -80,6 +80,7 @@
 #ifndef USE_CONSOLE
 /* The widgets for the windows and the editor GUI */
 #cmakedefine USE_SDL_MAINLOOP 1
+#cmakedefine OC_PLATFORM_WEB 1
 #cmakedefine USE_WIN32_WINDOWS 1
 #cmakedefine USE_COCOA 1
 #cmakedefine USE_GTK 1

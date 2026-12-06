@@ -589,7 +589,7 @@ local active_shaders;
 
 local CommonShaders = {
 	Grayscale = ["Common", "slice(finish + 20) { fragColor = vec4(vec3(0.299*fragColor.r + 0.587*fragColor.g + 0.114*fragColor.b), fragColor.a); }"],
-	Psycho = ["Landscape", "slice(color + 1) { fragColor = scalerPx.r < 1 ? materialPx : vec4(vec3(0), materialPx.a); }"],
+	Psycho = ["Landscape", "slice(color + 1) { fragColor = scalerPx.r < 1.0 ? materialPx : vec4(vec3(0.0), materialPx.a); }"],
 };
 
 public func SetShaderStatus(shader_name, bool to_active)

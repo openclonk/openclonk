@@ -119,6 +119,9 @@ public:
 #  endif
 		return true;
 	}
+#elif defined(OC_PLATFORM_WEB)
+	// The browser build runs engine callbacks on a single cooperative thread.
+	bool AssertMainThread() { return true; }
 #else
 	bool AssertMainThread()
 	{

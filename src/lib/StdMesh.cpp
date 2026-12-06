@@ -599,6 +599,21 @@ void StdMesh::UpdateVBO()
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
 	pGL->ObjectLabel(GL_BUFFER, vbo, -1, (Label + "/VBO").c_str());
 
+#ifdef OC_PLATFORM_WEB
+	// Upload shared vertices first, then each submesh's local range.
+	glBufferData(GL_ARRAY_BUFFER, total_vertices * sizeof(StdMeshVertex), nullptr, GL_STATIC_DRAW);
+	size_t offset = SharedVertices.size() * sizeof(StdMeshVertex);
+	if (offset != 0)
+		glBufferSubData(GL_ARRAY_BUFFER, 0, offset, SharedVertices.data());
+	for (auto &submesh : SubMeshes)
+	{
+		submesh.vertex_buffer_offset = offset;
+		const size_t bytes = submesh.Vertices.size() * sizeof(StdMeshVertex);
+		if (bytes == 0) continue;
+		glBufferSubData(GL_ARRAY_BUFFER, offset, bytes, submesh.Vertices.data());
+		offset += bytes;
+	}
+#else
 	// Unmapping the buffer may fail for certain reasons, in which case we need to try again.
 	do
 	{
@@ -629,6 +644,7 @@ void StdMesh::UpdateVBO()
 			cursor += vertices_size;
 		}
 	} while (glUnmapBuffer(GL_ARRAY_BUFFER) == GL_FALSE);
+#endif
 	// Unbind the buffer so following rendering calls do not use it
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 }

@@ -34,6 +34,9 @@ out vec2 texcoord;
 slice(position)
 {
 	// model-view matrix is always the identity matrix
+#ifdef OC_PLATFORM_WEB
+	gl_PointSize = 1.0;
+#endif
 	gl_Position = projectionMatrix * modelviewMatrix * vec4(oc_Position, 0.0, 1.0);
 }
 

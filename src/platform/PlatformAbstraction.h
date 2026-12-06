@@ -107,6 +107,8 @@ typedef ptrdiff_t ssize_t;
 #if defined(_DEBUG) && defined(_MSC_VER)
 // use inline assembler to invoke the "breakpoint exception"
 #  define BREAKPOINT_HERE __debugbreak()
+#elif defined(_DEBUG) && defined(__EMSCRIPTEN__)
+#  define BREAKPOINT_HERE __builtin_trap()
 #elif defined(_DEBUG) && defined(__GNUC__)
 #  define BREAKPOINT_HERE asm volatile("int $3")
 #elif defined(_DEBUG) && defined(HAVE_SIGNAL_H)
