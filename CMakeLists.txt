@@ -1328,8 +1328,14 @@ if(OC_PLATFORM_WEB)
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
+	set(OC_SERVER_SYSTEM_SOURCES ${OC_SYSTEM_SOURCES})
+	if(APPLE)
+		# Console servers need the command-line entry point, not NSApplicationMain.
+		list(REMOVE_ITEM OC_SERVER_SYSTEM_SOURCES src/platform/C4AppDelegate.mm)
+		list(APPEND OC_SERVER_SYSTEM_SOURCES src/game/ClonkMain.cpp)
+	endif()
 	add_executable(openclonk-server
-		${OC_SYSTEM_SOURCES}
+		${OC_SERVER_SYSTEM_SOURCES}
 		${OC_CLONK_SOURCES}
 		src/platform/C4AppT.cpp
 		src/platform/C4StdInProc.cpp
@@ -1353,7 +1359,7 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	if(UPNP_FOUND)
 		target_link_libraries(openclonk-server ${UPNP_LIBRARIES})
 	endif()
-	if(USE_COCOA)
+	if(APPLE)
 		target_link_libraries(openclonk-server "-framework Cocoa")
 	endif()
 	if(HAVE_BACKWARD)
@@ -1476,7 +1482,7 @@ endif()
 # Some Xcode/OSX specific settings involving building with clang, precompiled headers...
 ############################################################################
 
-if (APPLE)
+if (APPLE AND TARGET openclonk)
 	# for good measure - seems to be part of default OSX installation
 	# linking with static freetype library requires it
 	find_package("BZip2" REQUIRED)
@@ -1500,11 +1506,16 @@ if (APPLE)
 		set(CMAKE_XCODE_ATTRIBUTE_CLANG_CXX_LIBRARY "libc++")
 	endif()
 
+	if(CMAKE_SYSROOT)
+		set(OC_BUNDLE_SYSROOT_ARG "--sysroot=${CMAKE_SYSROOT}")
+	endif()
 	add_custom_command(TARGET openclonk
 		POST_BUILD COMMAND
+		"${CMAKE_COMMAND}" -E env "SDL2_RUNTIME_LIBRARY=${SDL2_RUNTIME_LIBRARY}"
 		"${CMAKE_CURRENT_SOURCE_DIR}/tools/osx_bundle_libs"
-		"$<$<BOOL:${CMAKE_SYSROOT}>:--sysroot=${CMAKE_SYSROOT}>"
+		${OC_BUNDLE_SYSROOT_ARG}
 		"$<TARGET_FILE:openclonk>"
+		VERBATIM
 	)
 endif()
 
@@ -1600,7 +1611,7 @@ IF(NOT CMAKE_CROSSCOMPILING)
 	EXPORT(TARGETS c4group oc-licenses-into-code FILE ${CMAKE_BINARY_DIR}/NativeToolsExport.cmake NAMESPACE native- )
 ENDIF()
 
-if(NOT C4GROUP_TOOL_ONLY)
+if(NOT C4GROUP_TOOL_ONLY AND (NOT APPLE OR TARGET openclonk))
 	# NOTE: The scripts that does the autobuilds and ultimately the automated
 	# releases as well do keep their own list of group files around currently.
 	# So if you change anything here, change it in the release scripts as well.
@@ -1654,6 +1665,16 @@ if(NOT C4GROUP_TOOL_ONLY)
 			install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${group} DESTINATION share/games/openclonk)
 		endif()
 	endforeach()
+	if(APPLE)
+		# Signing an executable inside an app also seals its resources. Do this
+		# after packing game data, once all bundle contents are final.
+		find_program(OC_CODESIGN codesign)
+		if(OC_CODESIGN)
+			add_custom_command(TARGET openclonk POST_BUILD
+				COMMAND "${OC_CODESIGN}" --force --sign - "$<TARGET_BUNDLE_DIR:openclonk>"
+				VERBATIM)
+		endif()
+	endif()
 endif()
 
 if(NOT APPLE)

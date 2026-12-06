@@ -20,6 +20,7 @@ const C4KeyCodeMapEntry KeyCodeMap [] =
 	{ K_TAB             , "Tab"           , nullptr },
 	//{ VK_CLEAR          , "Clear"         , nullptr },
 	{ K_RETURN          , "Return"        , nullptr },
+	{ K_ESCAPE          , "Escape"        , "Esc" },
 
 	{ K_SHIFT_L        , "LeftShift"     , "LShift" },
 	{ K_SHIFT_R        , "RightShift"    , "RShift" },

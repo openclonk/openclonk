@@ -129,9 +129,6 @@
 	{
 		if (Application.isEditor)
 			Console.FileClose();
-		Application.fQuitMsgReceived = true;
-		Application.ScheduleProcs();
-		Application.Clear();
 		Application.Quit();
 	}
 }

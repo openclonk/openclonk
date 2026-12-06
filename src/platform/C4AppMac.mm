@@ -29,6 +29,7 @@
 
 #ifndef USE_CONSOLE
 #import "platform/C4WindowController.h"
+#import "platform/C4AppDelegate.h"
 #import "graphics/C4DrawGLMac.h"
 
 bool C4AbstractApp::Copy(const std::string &text, bool fClipboard)
@@ -99,7 +100,14 @@ void C4AbstractApp::Clear() {}
 
 void C4AbstractApp::Quit()
 {
-	[NSApp terminate:[NSApp delegate]];
+	if (fQuitMsgReceived) return;
+	fQuitMsgReceived = true;
+	// Quit can be requested by a GUI callback or a scheduler timer. Let that
+	// callback unwind before deleting the game, GUI and timer, and clean up
+	// before AppKit exits and runs the global C++ destructors.
+	dispatch_async(dispatch_get_main_queue(), ^{
+		[C4AppDelegate.instance finishTermination];
+	});
 }
 
 bool C4AbstractApp::FlushMessages()

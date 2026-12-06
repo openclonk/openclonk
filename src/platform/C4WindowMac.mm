@@ -133,7 +133,8 @@ bool C4Window::GetSize(C4Rect * pRect)
 	{
 		C4WindowController* controller = ctrler;
 		NSView* view = controller.openGLView ? controller.openGLView : controller.window.contentView;
-		NSRect r = [view frame];
+		// OpenGL renders in drawable pixels, while Cocoa view sizes are points.
+		NSRect r = controller.openGLView ? [view convertRectToBacking:view.bounds] : view.bounds;
 		pRect->x = 0;
 		pRect->y = 0;
 		pRect->Wdt = r.size.width;

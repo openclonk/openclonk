@@ -35,6 +35,7 @@
 #ifdef USE_COCOA
 	C4EditorWindowController *editorWindowController;
 	C4WindowController *gameWindowController;
+	BOOL terminationReady;
 #endif
 	BOOL running;
 	std::vector<char*> args;
@@ -48,6 +49,7 @@
 + (BOOL) isEditorAndGameRunning;
 
 #ifdef USE_COCOA
+- (void)finishTermination;
 @property(weak, readonly) NSMenuItem* addViewportForPlayerMenuItem;
 @property(weak, readonly) NSMenuItem* kickPlayerMenuItem;
 @property(readwrite, strong) C4EditorWindowController* editorWindowController;

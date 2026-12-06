@@ -133,8 +133,8 @@
 		// Init application
 		if (!Application.Init(args.size(), &args[0]))
 		{
-			Application.Clear();
-			[NSApp terminate:self];
+			Application.Quit();
+			return;
 		}
 		[[NSRunLoop currentRunLoop] performSelector:@selector(delayedRun:) target:self argument:self order:0 modes:[NSArray arrayWithObject:NSDefaultRunLoopMode]];
 		if (!lionAndBeyond())
@@ -143,7 +143,11 @@
 	}
 	else
 	{
+#ifdef USE_COCOA
+		Application.Quit();
+#else
 		[NSApp terminate:self];
+#endif
 	}
 }
 
@@ -163,10 +167,33 @@
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)application
 {
+#ifdef USE_COCOA
+	if (terminationReady) return NSTerminateNow;
+#endif
 	if (!Application.fQuitMsgReceived)
+	{
 		[self suggestQuitting:self];
+		// Gameplay may show a confirmation dialog; an accepted quit schedules
+		// cleanup and another termination request after the callback returns.
+#ifdef USE_COCOA
+		return NSTerminateCancel;
+#endif
+	}
+#ifdef USE_COCOA
+	return NSTerminateCancel;
+#else
 	return NSTerminateNow;
+#endif
 }
+
+#ifdef USE_COCOA
+- (void)finishTermination
+{
+	Application.Clear();
+	terminationReady = YES;
+	[NSApp terminate:self];
+}
+#endif
 
 - (void)terminate:(NSApplication*)sender
 {
@@ -177,7 +204,7 @@
 	SDL_PushEvent(&event);
 #endif
 #ifdef USE_COCOA
-	Application.fQuitMsgReceived = true;
+	Application.Quit();
 #endif
 }
 
