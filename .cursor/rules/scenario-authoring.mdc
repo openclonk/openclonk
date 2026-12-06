@@ -1,0 +1,16 @@
+---
+description: Before creating or editing an OpenClonk scenario or custom object, read the native scenario-authoring rules
+alwaysApply: true
+---
+
+# Scenario and object authoring
+
+When the user asks to create or edit an OpenClonk scenario (`.ocs`) or custom object (item, creature, building, goal, or `.ocd`), read the native rules before writing or changing files.
+
+1. Read `tools/scenario-authoring/AGENTS.md`.
+2. Read only the rule files that table names for this task. Follow those files; do not invent a parallel scenario or object format.
+3. New or edited scenario: read `tools/scenario-authoring/rules/scenario-structure.md`, then `tools/scenario-authoring/rules/gameplay.md`. Also read the map, material, landscape, script, dialogue, audio, or test rule when that work is part of the request.
+4. New or edited custom object: read `tools/scenario-authoring/rules/custom-objects.md`, then `tools/scenario-authoring/rules/scripting.md` and `tools/scenario-authoring/rules/callbacks.md`.
+5. Treat this checkout's SDK, engine, and nearby scenarios as the authority. Keep scenarios and definitions unpacked.
+
+For other work, leave the detailed rule files unread. The rule text stays in `tools/scenario-authoring/`; this file only routes to it.
