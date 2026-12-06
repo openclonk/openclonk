@@ -98,6 +98,7 @@ C4MaterialCore::C4MaterialCore()
 void C4MaterialCore::Clear()
 {
 	CustomReactionList.clear();
+	HitCallback.Clear();
 	sTextureOverlay.Clear();
 	sPXSGfx.Clear();
 	sBlastShiftTo.Clear();
@@ -201,6 +202,8 @@ void C4MaterialCore::CompileFunc(StdCompiler *pComp)
 	                                                "Shape",               C4M_Flat));
 	pComp->Value(mkNamingAdapt(Density,             "Density",             0));
 	pComp->Value(mkNamingAdapt(Friction,            "Friction",            0));
+	pComp->Value(mkNamingAdapt(mkParAdapt(HitCallback, StdCompiler::RCT_IdtfAllowEmpty),
+	                                                "HitCallback",         StdCopyStrBuf()));
 	pComp->Value(mkNamingAdapt(DigFree,             "DigFree",             0));
 	pComp->Value(mkNamingAdapt(BlastFree,           "BlastFree",           0));
 	pComp->Value(mkNamingAdapt(Blast2Object,        "Blast2Object",        C4ID::None));
@@ -291,6 +294,13 @@ C4Material::C4Material()
 
 void C4Material::UpdateScriptPointers()
 {
+	ObjectHitFunc = nullptr;
+	if (HitCallback.getLength())
+	{
+		ObjectHitFunc = ::ScriptEngine.GetPropList()->GetFunc(HitCallback.getData());
+		if (!ObjectHitFunc)
+			DebugLogF(R"(Error getting HitCallback "%s" for material "%s")", HitCallback.getData(), Name);
+	}
 	for (auto & i : CustomReactionList)
 		i.ResolveScriptFuncs(Name);
 }
@@ -313,6 +323,7 @@ C4MaterialMap::~C4MaterialMap()
 void C4MaterialMap::Clear()
 {
 	delete [] Map; Map=nullptr; Num=0;
+	HasObjectHitCallbacks = false;
 	delete [] ppReactionMap; ppReactionMap = nullptr;
 }
 
@@ -967,8 +978,12 @@ bool C4MaterialMap::mrfScript(C4MaterialReaction *pReaction, int32_t &iX, int32_
 
 void C4MaterialMap::UpdateScriptPointers()
 {
-	// update in all materials
-	for (int32_t i=0; i<Num; ++i) Map[i].UpdateScriptPointers();
+	HasObjectHitCallbacks = false;
+	for (int32_t i = 0; i < Num; ++i)
+	{
+		Map[i].UpdateScriptPointers();
+		HasObjectHitCallbacks |= Map[i].ObjectHitFunc != nullptr;
+	}
 }
 
 C4MaterialMap MaterialMap;

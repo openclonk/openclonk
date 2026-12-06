@@ -41,6 +41,19 @@
           <col>0-100. Friction.</col>
         </row>
         <row>
+          <col>HitCallback</col>
+          <col>Global script function name</col>
+          <col>Optional callback for an object vertex blocked by this material during movement.
+            The signature is <code>func Callback(object obj, int material, int vertex, int x, int y, int direction, int xdir, int ydir)</code>.
+            The coordinates are the contacted landscape pixel. The direction is a bitmask of the attempted movement
+            (<code>CNAT_Left</code>, <code>CNAT_Right</code>, <code>CNAT_Top</code>, <code>CNAT_Bottom</code>);
+            rotation without translation uses <code>CNAT_None</code>.
+            The velocities are pre-movement values at precision 100, as in <code>Hit</code>.
+            The engine calls the function after the object's normal hit callbacks, once per vertex, material,
+            and direction per movement pass, even for low-speed collisions. No callback runs for an object
+            removed or collected by an earlier callback. The return value is ignored.</col>
+        </row>
+        <row>
           <col>DigFree</col>
           <col>Integer</col>
           <col>0 or 1. Determines wether the material can be dug into.</col>
