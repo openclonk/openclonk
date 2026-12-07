@@ -87,68 +87,93 @@ if(ENABLE_LTO AND NOT OC_PLATFORM_WEB)
 	endif()
 endif()
 
+add_library(openclonk-common INTERFACE)
+target_include_directories(openclonk-common INTERFACE
+	${CMAKE_CURRENT_BINARY_DIR}
+	${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+# Mark thirdparty as system headers so we don't get warnings from them
+target_include_directories(openclonk-common SYSTEM INTERFACE
+	${CMAKE_CURRENT_SOURCE_DIR}/thirdparty
+)
+target_compile_definitions(openclonk-common INTERFACE
+	HAVE_CONFIG_H
+	$<$<CONFIG:Debug>:_DEBUG>
+	$<$<NOT:$<CONFIG:Debug>>:NDEBUG>
+)
+
 if(MSVC)
 	if(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
 		# Set up some additional flags only if we're using the MS compiler,
 		# and not the clang-based toolchain
-
-		# Disable non-standard conversion from string literal to (nonconst) char*
-		set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /Zc:strictStrings")
-
-		# Activate edit-and-continue
-		set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /ZI /Gy")
+		target_compile_options(openclonk-common INTERFACE
+			# Disable non-standard conversion from string literal to (nonconst) char*
+			$<$<COMPILE_LANGUAGE:CXX>:/Zc:strictStrings>
+			# Activate edit-and-continue in Debug builds
+			$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:/ZI /Gy>
+		)
 	endif()
 
-	# Enable multi-core builds
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP")
-
-	# Fix inlining option that CMake overrides per default.
-	set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} /Ob2")    
-	set(CMAKE_CXX_FLAGS_MINSIZEREL "${CMAKE_CXX_FLAGS_MINSIZEREL} /Ob2")
+	# Fix inlining option that CMake overrides per default (/Ob1 -> /Ob2).
+	foreach(_cfg RELWITHDEBINFO MINSIZEREL)
+		if(CMAKE_CXX_FLAGS_${_cfg} MATCHES "/Ob1")
+			string(REPLACE "/Ob1" "/Ob2" CMAKE_CXX_FLAGS_${_cfg} "${CMAKE_CXX_FLAGS_${_cfg}}")
+		else()
+			set(CMAKE_CXX_FLAGS_${_cfg} "${CMAKE_CXX_FLAGS_${_cfg}} /Ob2")
+		endif()
+	endforeach()
 
 	# do not link the release CRT in debug builds
-	set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /NODEFAULTLIB:MSVCRT")
+	target_link_options(openclonk-common INTERFACE $<$<CONFIG:Debug>:/NODEFAULTLIB:MSVCRT>)
 	set(HAVE_PRECOMPILED_HEADERS ON CACHE INTERNAL "Compiler supports precompiled headers")
 
-	# Enable warning level 3 explicitly (CMP0092 no longer adds /W3 by default)
-	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} /W3")
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W3")
 	# Suppress warnings about "non-secure" functions
-	add_definitions(-D_CRT_SECURE_NO_WARNINGS -D_SCL_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_WARNINGS)
-	# Disable warning C4244: 'conversion' conversion from 'type1' to 'type2', possible loss of data
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /wd4244")
-	# Disable warning C4267: 'var' : conversion from 'size_t' to 'type', possible loss of data (64 bit build only)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /wd4267")
+	target_compile_definitions(openclonk-common INTERFACE
+		_CRT_SECURE_NO_WARNINGS
+		_SCL_SECURE_NO_WARNINGS
+		_CRT_NONSTDC_NO_WARNINGS
+	)
+	target_compile_options(openclonk-common INTERFACE
+		# Enable warning level 3 explicitly (CMP0092 no longer adds /W3 by default)
+		/W3
+		# Enable multi-core builds
+		$<$<COMPILE_LANGUAGE:CXX>:/MP>
+		# Disable warning C4244: 'conversion' conversion from 'type1' to 'type2', possible loss of data
+		$<$<COMPILE_LANGUAGE:CXX>:/wd4244>
+		# Disable warning C4267: 'var' : conversion from 'size_t' to 'type', possible loss of data (64 bit build only)
+		$<$<COMPILE_LANGUAGE:CXX>:/wd4267>
+		# Deleting a pointer to an incomplete type is undefined behavior in almost all cases
+		$<$<COMPILE_LANGUAGE:CXX>:/we4150>
+	)
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wextra-tokens -Wpointer-arith -Wno-cast-align -Wno-reorder -Wno-unused-parameter -Wnon-virtual-dtor -Woverloaded-virtual")
+	target_compile_options(openclonk-common INTERFACE
+		$<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wextra-tokens -Wpointer-arith -Wno-cast-align -Wno-reorder -Wno-unused-parameter -Wnon-virtual-dtor -Woverloaded-virtual>
+	)
 elseif(CMAKE_COMPILER_IS_GNUCXX)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wredundant-decls -Wendif-labels -Wpointer-arith -Wcast-qual -Wcast-align -Wwrite-strings -Winit-self -Wsign-promo -Wno-reorder -Wno-unused-parameter -Wnon-virtual-dtor -Woverloaded-virtual -Wformat-security")
+	target_compile_options(openclonk-common INTERFACE
+		$<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wredundant-decls -Wendif-labels -Wpointer-arith -Wcast-qual -Wcast-align -Wwrite-strings -Winit-self -Wsign-promo -Wno-reorder -Wno-unused-parameter -Wnon-virtual-dtor -Woverloaded-virtual -Wformat-security>
+	)
 endif()
 
 # The simulation must compute identically on every platform. Clang (e.g. on
 # arm64) and GCC may fuse a*b+c into one FMA instruction that rounds
 # differently, so turn that off. MSVC does not contract by default.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_COMPILER_IS_GNUCXX)
-	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffp-contract=off")
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffp-contract=off")
-endif()
-
-# Deleting a pointer to an incomplete type is undefined behavior in almost all cases, so we don't want that to happen
-if(MSVC)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /we4150")
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_COMPILER_IS_GNUCXX)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Werror=delete-incomplete")
+	target_compile_options(openclonk-common INTERFACE
+		-ffp-contract=off
+		$<$<COMPILE_LANGUAGE:CXX>:-Werror=delete-incomplete>
+	)
 endif()
 
 if(WIN32 AND MINGW)
 	# Activate DEP and ASLR
-	set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--nxcompat -Wl,--dynamicbase")
+	target_link_options(openclonk-common INTERFACE -Wl,--nxcompat -Wl,--dynamicbase)
 endif()
 
 if(APPLE)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fobjc-arc")
+	target_compile_options(openclonk-common INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fobjc-arc>)
 	set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -headerpad_max_install_names")
 endif()
 
@@ -194,23 +219,15 @@ if(NOT OC_PLATFORM_WEB)
 SET(JPEG_NAMES ${JPEG_NAMES} libjpeg jpeg-static)
 if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	find_package(Freetype REQUIRED)
-	include_directories(
-		${FREETYPE_INCLUDE_DIRS})
-	link_directories(
-		${FREETYPE_LIBRARY_DIRS})
 endif()
 
-# Needed for c4group
+# Needed for c4group (and StdBuf.h included via C4Include.h)
 find_package(ZLIB REQUIRED)
-include_directories(${ZLIB_INCLUDE_DIRS})
+target_link_libraries(openclonk-common INTERFACE ZLIB::ZLIB)
 
 if (NOT C4GROUP_TOOL_ONLY)
 	find_package(JPEG REQUIRED)
 	find_package(PNG REQUIRED)
-	include_directories(
-		${JPEG_INCLUDE_DIR}
-		${PNG_INCLUDE_DIR}
-		${ZLIB_INCLUDE_DIR})
 	if(CMAKE_SYSTEM MATCHES "Windows")
 		message(STATUS "Using Win32 threading.")
 	else()
@@ -237,7 +254,6 @@ if(HAVE_EXECINFO_H)
 endif()
 
 if(NOT HAVE_GETOPT_H)
-	include_directories(SYSTEM thirdparty/getopt)
 	add_subdirectory(thirdparty/getopt)
 	set_property(TARGET getopt PROPERTY FOLDER "Third-party libraries")
 	set(GETOPT_LIBRARIES getopt)
@@ -257,7 +273,6 @@ endif()
 if(NOT OC_PLATFORM_WEB AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	find_package(OpenGL)
 	find_package(Epoxy REQUIRED)
-	include_directories(${Epoxy_INCLUDE_DIRS})
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY)
@@ -285,34 +300,21 @@ endif()
 
 if (WIN32)
 	find_package(DbgHelp)
-	if(DBGHELP_FOUND)
-		include_directories(${DBGHELP_INCLUDE_DIR})
-	endif()
 	set(HAVE_DBGHELP ${DBGHELP_FOUND})
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	find_package(Upnp)
-	if(UPNP_FOUND)
-		include_directories(SYSTEM ${UPNP_INCLUDE_DIR})
-	endif()
 
 	find_package(Readline)
-	if(READLINE_FOUND)
-		include_directories(SYSTEM ${READLINE_INCLUDE_DIR})
-	endif()
 	SET(HAVE_LIBREADLINE ${READLINE_FOUND} CACHE INTERNAL "libreadline available")
 
 	find_package(GTK3 COMPONENTS gthread gio gobject glib OPTIONAL_COMPONENTS gtksourceview)
 
 	find_package(CURL REQUIRED)
-	include_directories(SYSTEM ${CURL_INCLUDE_DIR})
 
 	# Select an audio library
 	find_package("Audio")
-	if(Audio_FOUND)
-		include_directories(${Audio_INCLUDE_DIRS})
-	endif()
 
 	# SDL 3 (its own CMake package config)
 	if(USE_SDL_MAINLOOP)
@@ -323,9 +325,6 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	endif()
 	set(HAVE_SDL ${SDL3_FOUND})
 	if(SDL3_FOUND)
-		# Engine libraries include SDL headers as well, not only the executable
-		get_target_property(SDL3_INCLUDE_DIRS SDL3::Headers INTERFACE_INCLUDE_DIRECTORIES)
-		include_directories(SYSTEM ${SDL3_INCLUDE_DIRS})
 		set(SDL3_LIBRARIES SDL3::SDL3)
 	endif()
 
@@ -973,20 +972,9 @@ if(PROJECT_FOLDERS)
   source_group("Mape" src/mape/.*)
 endif()
 
-include_directories(
-	${CMAKE_CURRENT_BINARY_DIR}
-	${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-
-# Mark thirdparty as system headers so we don't get warnings from them
-include_directories(SYSTEM
-	${CMAKE_CURRENT_SOURCE_DIR}/thirdparty
-)
-
 ############################################################################
 # Generate output files
 ############################################################################
-add_definitions(-DHAVE_CONFIG_H)
 
 add_library(libmisc STATIC
 src/C4Include.cpp
@@ -1046,15 +1034,15 @@ ${OC_LICENSES}
 	thirdparty/pcg/pcg_uint128.hpp
 )
 
-target_link_libraries(libmisc ${ZLIB_LIBRARIES})
+target_link_libraries(libmisc PUBLIC openclonk-common)
 if (WIN32)
-	target_link_libraries(libmisc winmm)
+	target_link_libraries(libmisc PUBLIC winmm)
 endif()
 if(HAVE_PTHREAD)
-	target_link_libraries(libmisc pthread)
+	target_link_libraries(libmisc PUBLIC pthread)
 endif()
 if(UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB)
-	target_link_libraries(libmisc rt)
+	target_link_libraries(libmisc PUBLIC rt)
 endif()
 
 add_library(libc4script STATIC
@@ -1104,7 +1092,7 @@ src/script/C4ValueMap.h
 )
 add_subdirectory(thirdparty/blake2)
 set_property(TARGET blake2 PROPERTY FOLDER "Third-party libraries")
-target_link_libraries(libc4script blake2 libmisc)
+target_link_libraries(libc4script PUBLIC blake2 libmisc)
 # Make sure the bundled blake2.h wins over a system-wide one (e.g. Homebrew libb2 in /opt/homebrew/include)
 target_include_directories(libc4script BEFORE PRIVATE $<TARGET_PROPERTY:blake2,INTERFACE_INCLUDE_DIRECTORIES>)
 
@@ -1156,11 +1144,16 @@ add_library(libopenclonk STATIC
 	src/platform/C4TimeMilliseconds.h
 )
 
-target_link_libraries(libopenclonk ${PNG_LIBRARIES} tinyxml2::tinyxml2)
+target_link_libraries(libopenclonk PUBLIC openclonk-common tinyxml2::tinyxml2)
+if(TARGET PNG::PNG)
+	target_link_libraries(libopenclonk PUBLIC PNG::PNG)
+elseif(PNG_LIBRARIES)
+	target_link_libraries(libopenclonk PUBLIC ${PNG_LIBRARIES})
+endif()
 
 if(OC_PLATFORM_WEB)
 	foreach(engine_lib libmisc libc4script libopenclonk)
-		target_link_libraries(${engine_lib} openclonk-web-dependencies)
+		target_link_libraries(${engine_lib} PUBLIC openclonk-web-dependencies)
 	endforeach()
 endif()
 
@@ -1179,7 +1172,7 @@ set_property(TARGET c4script PROPERTY FOLDER "Utilities")
 
 target_compile_definitions(c4script PRIVATE "USE_CONSOLE")
 
-target_link_libraries(c4script
+target_link_libraries(c4script PRIVATE
 	libmisc
 	libc4script
 	${GETOPT_LIBRARIES}
@@ -1194,10 +1187,11 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${OC_CLONK_SOURCES}
 	)
 
-	target_link_libraries(openclonk
-		${FREETYPE_LIBRARIES}
-		${PNG_LIBRARIES}
-		${JPEG_LIBRARIES}
+	target_link_libraries(openclonk PRIVATE
+		$<$<TARGET_EXISTS:Freetype::Freetype>:Freetype::Freetype>
+		$<$<TARGET_EXISTS:PNG::PNG>:PNG::PNG>
+		$<$<TARGET_EXISTS:JPEG::JPEG>:JPEG::JPEG>
+		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
 		${EXECINFO_LIBRARY}
 		${SDL3_LIBRARIES}
 		${Audio_LIBRARIES}
@@ -1208,19 +1202,30 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${XRANDR_LIBRARIES}
 		${DBGHELP_LIBRARIES}
 		${UPNP_LIBRARIES}
-		${CURL_LIBRARIES}
 		libmisc
 		libc4script
 		libopenclonk
 	)
+	if(Epoxy_INCLUDE_DIRS)
+		target_include_directories(openclonk SYSTEM PRIVATE ${Epoxy_INCLUDE_DIRS})
+	endif()
+	if(Audio_FOUND AND Audio_INCLUDE_DIRS)
+		target_include_directories(openclonk SYSTEM PRIVATE ${Audio_INCLUDE_DIRS})
+	endif()
+	if(DBGHELP_FOUND AND DBGHELP_INCLUDE_DIR)
+		target_include_directories(openclonk SYSTEM PRIVATE ${DBGHELP_INCLUDE_DIR})
+	endif()
+	if(UPNP_FOUND AND UPNP_INCLUDE_DIR)
+		target_include_directories(openclonk SYSTEM PRIVATE ${UPNP_INCLUDE_DIR})
+	endif()
 	if(APPLE)
 		# For the macOS-specific system code (C4AppMac.mm, C4FileMonitorMac.mm)
-		target_link_libraries(openclonk "-framework Cocoa -framework CoreServices")
+		target_link_libraries(openclonk PRIVATE "-framework Cocoa -framework CoreServices")
 	endif()
 
 	if(WITH_QT_EDITOR)
-		set_target_properties(openclonk PROPERTIES COMPILE_DEFINITIONS WITH_QT_EDITOR)
-		target_link_libraries(openclonk Qt6::Widgets Qt6::OpenGLWidgets)
+		target_compile_definitions(openclonk PRIVATE WITH_QT_EDITOR)
+		target_link_libraries(openclonk PRIVATE Qt6::Widgets Qt6::OpenGLWidgets)
 
 		# Deploy dependency libraries and platforms/ folder
 		if(DEPLOY_QT_LIBRARIES)
@@ -1235,7 +1240,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	endif()
 
 	if(HAVE_BACKWARD)
-		target_link_libraries(openclonk Backward::Backward)
+		target_link_libraries(openclonk PRIVATE Backward::Backward)
 	endif()
 endif()
 
@@ -1260,26 +1265,39 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	)
 	target_compile_definitions(openclonk-server PRIVATE "USE_CONSOLE")
 
-	target_link_libraries(openclonk-server
-		${PNG_LIBRARIES}
-		${JPEG_LIBRARIES}
+	target_link_libraries(openclonk-server PRIVATE
+		$<$<TARGET_EXISTS:PNG::PNG>:PNG::PNG>
+		$<$<TARGET_EXISTS:JPEG::JPEG>:JPEG::JPEG>
+		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
+		$<$<TARGET_EXISTS:SDL3::Headers>:SDL3::Headers>
 		${EXECINFO_LIBRARY}
 		${READLINE_LIBRARIES}
 		${GETOPT_LIBRARIES}
 		${DBGHELP_LIBRARIES}
-		${CURL_LIBRARIES}
 		libmisc
 		libc4script
 		libopenclonk
 	)
+	if(Audio_FOUND AND Audio_INCLUDE_DIRS)
+		target_include_directories(openclonk-server SYSTEM PRIVATE ${Audio_INCLUDE_DIRS})
+	endif()
+	if(READLINE_FOUND AND READLINE_INCLUDE_DIR)
+		target_include_directories(openclonk-server SYSTEM PRIVATE ${READLINE_INCLUDE_DIR})
+	endif()
+	if(DBGHELP_FOUND AND DBGHELP_INCLUDE_DIR)
+		target_include_directories(openclonk-server SYSTEM PRIVATE ${DBGHELP_INCLUDE_DIR})
+	endif()
 	if(UPNP_FOUND)
-		target_link_libraries(openclonk-server ${UPNP_LIBRARIES})
+		if(UPNP_INCLUDE_DIR)
+			target_include_directories(openclonk-server SYSTEM PRIVATE ${UPNP_INCLUDE_DIR})
+		endif()
+		target_link_libraries(openclonk-server PRIVATE ${UPNP_LIBRARIES})
 	endif()
 	if(APPLE)
-		target_link_libraries(openclonk-server "-framework Cocoa -framework CoreServices")
+		target_link_libraries(openclonk-server PRIVATE "-framework Cocoa -framework CoreServices")
 	endif()
 	if(HAVE_BACKWARD)
-		target_link_libraries(openclonk-server Backward::Backward)
+		target_link_libraries(openclonk-server PRIVATE Backward::Backward)
 	endif()
 	install(TARGETS openclonk-server DESTINATION bin)
 endif()
@@ -1293,7 +1311,7 @@ if(GTK3_FOUND AND GTK3_gtksourceview_FOUND AND NOT HEADLESS_ONLY AND NOT C4GROUP
 		${GTK3_LIBRARY_DIRS}
 		${GTK3_gtksourceview_LIBRARY_DIRS}
 	)
-	target_link_libraries(mape
+	target_link_libraries(mape PRIVATE
 		${GTK3_LIBRARIES}
 		${GTK3_gtksourceview_LIBRARIES}
 		libmisc
@@ -1312,7 +1330,7 @@ add_executable(c4group
 )
 set_property(TARGET c4group PROPERTY FOLDER "Utilities")
 
-target_link_libraries(c4group
+target_link_libraries(c4group PRIVATE
 	libmisc
 )
 
@@ -1322,19 +1340,16 @@ if(NOT C4GROUP_TOOL_ONLY)
 		src/netpuncher/main.cpp
 	)
 
-	target_link_libraries(netpuncher
+	target_link_libraries(netpuncher PRIVATE
 		libmisc
 	)
 
 	if(WIN32)
-		target_link_libraries(libmisc iphlpapi ws2_32)
+		target_link_libraries(libmisc PUBLIC iphlpapi ws2_32)
 	endif()
 endif()
 
 endif()
-
-set_property(DIRECTORY APPEND PROPERTY COMPILE_DEFINITIONS $<$<CONFIG:Debug>:_DEBUG>)
-set_property(DIRECTORY APPEND PROPERTY COMPILE_DEFINITIONS $<$<NOT:$<CONFIG:Debug>>:NDEBUG>)
 
 # This expands some variables in Info.plist as a side-effect. XCode might then 
 # expand a second time, using the same syntax. Try not to get confused by this!
@@ -1408,7 +1423,7 @@ if (APPLE AND TARGET openclonk)
 	# A static freetype library needs bzip2; a shared one brings its own dependency
 	if(FREETYPE_LIBRARIES MATCHES "\\.a(;|$)")
 		find_package(BZip2 REQUIRED)
-		target_link_libraries(openclonk ${BZIP2_LIBRARIES})
+		target_link_libraries(openclonk PRIVATE ${BZIP2_LIBRARIES})
 	endif()
 
 	if(CMAKE_GENERATOR STREQUAL Xcode)

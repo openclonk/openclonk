@@ -10,7 +10,7 @@ target_link_options(openclonk-web-dependencies INTERFACE ${oc_web_ports} -fexcep
 function(oc_configure_web_client target)
 	set(web_dir "${CMAKE_CURRENT_BINARY_DIR}/web")
 	set_target_properties(${target} PROPERTIES SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${web_dir}")
-	target_link_libraries(${target} openclonk-web-dependencies)
+	target_link_libraries(${target} PRIVATE openclonk-web-dependencies)
 	target_link_options(${target} PRIVATE
 		-sMIN_WEBGL_VERSION=2
 		-sMAX_WEBGL_VERSION=2
