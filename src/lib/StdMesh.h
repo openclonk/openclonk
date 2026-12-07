@@ -356,12 +356,12 @@ public:
 	AnimationNode* GetParent() { return Parent; }
 
 	const StdMeshAnimation* GetAnimation() const { assert(Type == LeafNode); return Leaf.Animation; }
-	ValueProvider* GetPositionProvider() { assert(Type == LeafNode); return Leaf.Position; }
+	ValueProvider* GetPositionProvider() { assert(Type == LeafNode); return Leaf.Position.get(); }
 	C4Real GetPosition() const { assert(Type == LeafNode); return Leaf.Position->Value; }
 
 	AnimationNode* GetLeftChild() { assert(Type == LinearInterpolationNode); return LinearInterpolation.ChildLeft; }
 	AnimationNode* GetRightChild() { assert(Type == LinearInterpolationNode); return LinearInterpolation.ChildRight; }
-	ValueProvider* GetWeightProvider() { assert(Type == LinearInterpolationNode); return LinearInterpolation.Weight; }
+	ValueProvider* GetWeightProvider() { assert(Type == LinearInterpolationNode); return LinearInterpolation.Weight.get(); }
 	C4Real GetWeight() const { assert(Type == LinearInterpolationNode); return LinearInterpolation.Weight->Value; }
 
 	void CompileFunc(StdCompiler* pComp, const StdMesh *Mesh);
@@ -375,27 +375,24 @@ protected:
 	AnimationNode* Parent{nullptr}; // NoSave
 	float CachedEvalValue{0.0f}; // NoSave: precomputed position or weight for current render alpha
 
-	union
+	struct
 	{
-		struct
-		{
-			const StdMeshAnimation* Animation;
-			ValueProvider* Position;
-		} Leaf;
+		const StdMeshAnimation* Animation{nullptr};
+		std::unique_ptr<ValueProvider> Position;
+	} Leaf;
 
-		struct
-		{
-			unsigned int BoneIndex;
-			StdMeshTransformation* Transformation;
-		} Custom;
+	struct
+	{
+		unsigned int BoneIndex{0};
+		StdMeshTransformation Transformation;
+	} Custom;
 
-		struct
-		{
-			AnimationNode* ChildLeft;
-			AnimationNode* ChildRight;
-			ValueProvider* Weight;
-		} LinearInterpolation;
-	};
+	struct
+	{
+		AnimationNode* ChildLeft{nullptr};
+		AnimationNode* ChildRight{nullptr};
+		std::unique_ptr<ValueProvider> Weight;
+	} LinearInterpolation;
 };
 
 

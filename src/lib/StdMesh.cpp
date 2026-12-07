@@ -146,10 +146,10 @@ namespace
 	// Serialize a ValueProvider with StdCompiler
 	struct ValueProviderAdapt
 	{
-		ValueProviderAdapt(StdMeshInstance::ValueProvider** Provider):
+		ValueProviderAdapt(std::unique_ptr<StdMeshInstance::ValueProvider> &Provider):
 				ValueProvider(Provider) {}
 
-		StdMeshInstance::ValueProvider** ValueProvider;
+		std::unique_ptr<StdMeshInstance::ValueProvider> &ValueProvider;
 
 		void CompileFunc(StdCompiler* pComp)
 		{
@@ -166,7 +166,7 @@ namespace
 			}
 			else
 			{
-				svp = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(*ValueProvider);
+				svp = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(ValueProvider.get());
 				if(!svp) pComp->excCorrupt("Value provider cannot be compiled");
 				id = StdMeshInstance::SerializableValueProvider::Lookup(typeid(*svp));
 				if(!id) pComp->excCorrupt("No ID for value provider registered");
@@ -180,11 +180,11 @@ namespace
 			pComp->Separator(StdCompiler::SEP_END);
 
 			if(pComp->isDeserializer())
-				*ValueProvider = svp;
+				ValueProvider.reset(svp);
 		}
 	};
 
-	ValueProviderAdapt mkValueProviderAdapt(StdMeshInstance::ValueProvider** ValueProvider) { return ValueProviderAdapt(ValueProvider); }
+	ValueProviderAdapt mkValueProviderAdapt(std::unique_ptr<StdMeshInstance::ValueProvider> &ValueProvider) { return ValueProviderAdapt(ValueProvider); }
 
 	void CompileFloat(StdCompiler* pComp, float& f)
 	{
@@ -839,23 +839,19 @@ void StdMeshInstance::SerializableValueProvider::CompileFunc(StdCompiler* pComp)
 	pComp->Value(Value);
 }
 
-StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode() 
-{
-	Leaf.Animation = nullptr;
-	Leaf.Position = nullptr;
-}
+StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode() = default;
 
 StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshAnimation* animation, std::unique_ptr<ValueProvider> position)
 {
 	Leaf.Animation = animation;
-	Leaf.Position = position.release();
+	Leaf.Position = std::move(position);
 }
 
 StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(const StdMeshBone* bone, const StdMeshTransformation& trans):
 		Type(CustomNode), Parent(nullptr)
 {
 	Custom.BoneIndex = bone->Index;
-	Custom.Transformation = new StdMeshTransformation(trans);
+	Custom.Transformation = trans;
 }
 
 StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(AnimationNode* child_left, AnimationNode* child_right, std::unique_ptr<ValueProvider> weight):
@@ -863,24 +859,15 @@ StdMeshInstanceAnimationNode::StdMeshInstanceAnimationNode(AnimationNode* child_
 {
 	LinearInterpolation.ChildLeft = child_left;
 	LinearInterpolation.ChildRight = child_right;
-	LinearInterpolation.Weight = weight.release();
+	LinearInterpolation.Weight = std::move(weight);
 }
 
 StdMeshInstanceAnimationNode::~StdMeshInstanceAnimationNode()
 {
-	switch (Type)
+	if (Type == LinearInterpolationNode)
 	{
-	case LeafNode:
-		delete Leaf.Position;
-		break;
-	case CustomNode:
-		delete Custom.Transformation;
-		break;
-	case LinearInterpolationNode:
 		delete LinearInterpolation.ChildLeft;
 		delete LinearInterpolation.ChildRight;
-		delete LinearInterpolation.Weight;
-		break;
 	}
 }
 
@@ -948,7 +935,7 @@ bool StdMeshInstanceAnimationNode::GetBoneTransform(unsigned int bone, StdMeshTr
 	}
 	case CustomNode:
 		if(bone == Custom.BoneIndex)
-			transformation = *Custom.Transformation;
+			transformation = Custom.Transformation;
 		else
 			return false;
 		return true;
@@ -998,7 +985,7 @@ void StdMeshInstanceAnimationNode::CompileFunc(StdCompiler* pComp, const StdMesh
 			pComp->Value(mkNamingAdapt(mkParAdapt(mkDecompileAdapt(Leaf.Animation->Name), StdCompiler::RCT_All), "Animation"));
 		}
 
-		pComp->Value(mkNamingAdapt(mkValueProviderAdapt(&Leaf.Position), "Position"));
+		pComp->Value(mkNamingAdapt(mkValueProviderAdapt(Leaf.Position), "Position"));
 		break;
 	case CustomNode:
 		if(pComp->isDeserializer())
@@ -1008,19 +995,18 @@ void StdMeshInstanceAnimationNode::CompileFunc(StdCompiler* pComp, const StdMesh
 			const StdMeshBone* bone = Mesh->GetSkeleton().GetBoneByName(bone_name);
 			if(!bone) pComp->excCorrupt(R"(No such bone: "%s")", bone_name.c_str());
 			Custom.BoneIndex = bone->Index;
-			Custom.Transformation = new StdMeshTransformation;
 		}
 		else
 		{
 			pComp->Value(mkNamingAdapt(mkParAdapt(mkDecompileAdapt(Mesh->GetSkeleton().GetBone(Custom.BoneIndex).Name), StdCompiler::RCT_All), "Bone"));
 		}
 
-		pComp->Value(mkNamingAdapt(mkTransformAdapt(*Custom.Transformation), "Transformation"));
+		pComp->Value(mkNamingAdapt(mkTransformAdapt(Custom.Transformation), "Transformation"));
 		break;
 	case LinearInterpolationNode:
 		pComp->Value(mkParAdapt(mkNamingPtrAdapt(LinearInterpolation.ChildLeft, "ChildLeft"), Mesh));
 		pComp->Value(mkParAdapt(mkNamingPtrAdapt(LinearInterpolation.ChildRight, "ChildRight"), Mesh));
-		pComp->Value(mkNamingAdapt(mkValueProviderAdapt(&LinearInterpolation.Weight), "Weight"));
+		pComp->Value(mkNamingAdapt(mkValueProviderAdapt(LinearInterpolation.Weight), "Weight"));
 		if(pComp->isDeserializer())
 		{
 			if(LinearInterpolation.ChildLeft->Slot != Slot)
@@ -1043,13 +1029,13 @@ void StdMeshInstanceAnimationNode::DenumeratePointers()
 	switch(Type)
 	{
 	case LeafNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(Leaf.Position);
+		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(Leaf.Position.get());
 		break;
 	case CustomNode:
 		value_provider = nullptr;
 		break;
 	case LinearInterpolationNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(LinearInterpolation.Weight);
+		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(LinearInterpolation.Weight.get());
 		// non-recursive, StdMeshInstance::DenumeratePointers walks over all nodes
 		break;
 	}
@@ -1063,13 +1049,13 @@ void StdMeshInstanceAnimationNode::ClearPointers(class C4Object* pObj)
 	switch(Type)
 	{
 	case LeafNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(Leaf.Position);
+		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(Leaf.Position.get());
 		break;
 	case CustomNode:
 		value_provider = nullptr;
 		break;
 	case LinearInterpolationNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(LinearInterpolation.Weight);
+		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(LinearInterpolation.Weight.get());
 		// non-recursive, StdMeshInstance::ClearPointers walks over all nodes
 		break;
 	}
@@ -1387,8 +1373,7 @@ StdMeshInstance::AnimationNode* StdMeshInstance::GetRootAnimationForSlot(int slo
 void StdMeshInstance::SetAnimationPosition(AnimationNode* node, std::unique_ptr<ValueProvider> position)
 {
 	assert(node->GetType() == AnimationNode::LeafNode);
-	delete node->Leaf.Position;
-	node->Leaf.Position = position.release();
+	node->Leaf.Position = std::move(position);
 
 	node->Leaf.Position->Value = Clamp(node->Leaf.Position->Value, Fix0, ftofix(node->Leaf.Animation->Length));
 
@@ -1398,14 +1383,14 @@ void StdMeshInstance::SetAnimationPosition(AnimationNode* node, std::unique_ptr<
 void StdMeshInstance::SetAnimationBoneTransform(AnimationNode* node, const StdMeshTransformation& trans)
 {
 	assert(node->GetType() == AnimationNode::CustomNode);
-	*node->Custom.Transformation = trans;
+	node->Custom.Transformation = trans;
 	SetBoneTransformsDirty(true);
 }
 
 void StdMeshInstance::SetAnimationWeight(AnimationNode* node, std::unique_ptr<ValueProvider> weight)
 {
 	assert(node->GetType() == AnimationNode::LinearInterpolationNode);
-	delete node->LinearInterpolation.Weight; node->LinearInterpolation.Weight = weight.release();
+	node->LinearInterpolation.Weight = std::move(weight);
 
 	node->LinearInterpolation.Weight->Value = Clamp(node->LinearInterpolation.Weight->Value, Fix0, itofix(1));
 
