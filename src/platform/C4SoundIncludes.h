@@ -19,8 +19,13 @@
 #define INC_C4SoundIncludes
 
 #if AUDIO_TK == AUDIO_TK_OPENAL
-#	include <al.h>
-#	include <alc.h>
+#	ifdef OC_PLATFORM_WEB
+#		include <AL/al.h>
+#		include <AL/alc.h>
+#	else
+#		include <al.h>
+#		include <alc.h>
+#	endif
 #   ifdef HAVE_ALEXT
 #	  include <alext.h>
 #   endif

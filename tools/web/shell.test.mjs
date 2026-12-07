@@ -13,6 +13,8 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 test("direct scenario links accept only bundled scenario names", () => {
   assert.equal(linkedScenarioPath("SlimeWorld"), "/oc/assets/Experimental.ocf/SlimeWorld.ocs");
   assert.equal(linkedScenarioPath("TUTORIAL01.ocs"), "/oc/assets/Tutorials.ocf/Tutorial01.ocs");
+  assert.equal(linkedScenarioPath("SlimeWorld", ["Tutorials.ocf/Tutorial01.ocs"]), null);
+  assert.equal(linkedScenarioPath("Tutorial01", ["Tutorials.ocf/Tutorial01.ocs"]), "/oc/assets/Tutorials.ocf/Tutorial01.ocs");
   for (const name of ["", "Browser.ocs", "../SlimeWorld", "Experimental.ocf/SlimeWorld.ocs", null]) {
     assert.equal(linkedScenarioPath(name), null);
   }

@@ -1,6 +1,6 @@
 import { ASSET_ROOT, loadManifest, stageAssets } from "./assets.mjs";
 import { createFlushQueue, prepareStorage } from "./storage.mjs";
-import { SCENARIOS, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
+import { bundledScenarios, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
 let canvas = byId("canvas");
@@ -13,7 +13,8 @@ const player = byId("player");
 const exportFile = byId("export-file");
 const importFile = byId("import-file");
 const baseURL = new URL(".", import.meta.url);
-const bundled = SCENARIOS.map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
+let availableScenarios = null;
+let bundled = bundledScenarios().map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
 const graphicsLossMessage = "Graphics context lost. Return to the launcher to resume your last save.";
 let module;
 let loading;
@@ -108,6 +109,8 @@ async function boot() {
   try {
     checkBrowser();
     const manifest = await loadManifest(baseURL, signal);
+    availableScenarios = manifest.scenarios;
+    bundled = bundledScenarios(availableScenarios).map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
     status.dataset.buildId = manifest.buildId;
     signal.throwIfAborted();
     setStatus("loading", "Loading the game engine…");
@@ -175,7 +178,7 @@ async function boot() {
     progress.hidden = true;
   }
   if (state === "ready" && linkedScenarioName !== null) {
-    const linkedPath = linkedScenarioPath(linkedScenarioName);
+    const linkedPath = linkedScenarioPath(linkedScenarioName, availableScenarios);
     linkedScenarioName = null;
     if (!linkedPath) {
       setStatus("ready", "Unknown scenario in this link. Choose a scenario to start.");
@@ -231,14 +234,14 @@ function stopWithError(message) {
 }
 
 function resumeAudio(reportUnavailable = false) {
-  const context = module?.SDL2?.audioContext;
-  if (!context) {
+  if (typeof module?._OpenClonkWebResumeAudio !== "function") {
     if (reportUnavailable) setStatus(state, "The engine has not opened an audio device.");
     return;
   }
-  if (context.state === "running") return;
   try {
-    void context.resume().catch((error) => console.warn("Unable to resume game audio", error));
+    if (!module._OpenClonkWebResumeAudio() && reportUnavailable) {
+      setStatus(state, "The engine has not opened an audio device.");
+    }
   } catch (error) {
     console.warn("Unable to resume game audio", error);
   }
@@ -284,7 +287,7 @@ function downloadSelected() {
 function startGame() {
   if (state !== "ready" || editing || !player.value) return;
   try {
-    const argv = launchArguments(scenario.value, player.value);
+    const argv = launchArguments(scenario.value, player.value, availableScenarios);
     setStatus("starting", "Starting the game…");
     byId("launcher").hidden = true;
     byId("game").hidden = false;

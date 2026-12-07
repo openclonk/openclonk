@@ -8,10 +8,16 @@ export const SCENARIOS = Object.freeze([
   { path: "Experimental.ocf/SlimeWorld.ocs", label: "Slime World" },
 ]);
 
-export function linkedScenarioPath(name) {
+export function bundledScenarios(availablePaths = null) {
+  if (!Array.isArray(availablePaths)) return SCENARIOS;
+  const available = new Set(availablePaths);
+  return SCENARIOS.filter(({ path }) => available.has(path));
+}
+
+export function linkedScenarioPath(name, availablePaths = null) {
   if (!name || !/^[a-z0-9_-]+(?:\.ocs)?$/i.test(name)) return null;
   const canonical = name.toLowerCase().replace(/\.ocs$/, "");
-  const scenario = SCENARIOS.find(({ path }) =>
+  const scenario = bundledScenarios(availablePaths).find(({ path }) =>
     path.slice(path.lastIndexOf("/") + 1, -4).toLowerCase() === canonical);
   return scenario ? `${ASSET_ROOT}/${scenario.path}` : null;
 }
@@ -201,8 +207,8 @@ export function listArchives(fs, kind) {
   return paths.sort((a, b) => a.localeCompare(b));
 }
 
-export function launchArguments(scenario, player) {
-  const bundled = SCENARIOS.some(({ path }) => scenario === `${ASSET_ROOT}/${path}`);
+export function launchArguments(scenario, player, availablePaths = null) {
+  const bundled = bundledScenarios(availablePaths).some(({ path }) => scenario === `${ASSET_ROOT}/${path}`);
   const savePath = scenario.startsWith(SAVE_ROOT + "/") && scenario.toLowerCase().endsWith(".ocs") &&
     scenario.slice(SAVE_ROOT.length + 1).split("/").every(isSafeName);
   if (!bundled && !savePath) throw new Error("Select a scenario or saved game.");

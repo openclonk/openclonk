@@ -91,6 +91,7 @@ class PackAssetsTest(unittest.TestCase):
         manifest_path = output / pack_assets.MANIFEST_NAME
         self.assertEqual(json.loads(manifest_path.read_text(encoding="utf-8")), manifest)
         self.assertEqual(len(manifest["entries"]), 8)
+        self.assertEqual(manifest["scenarios"], ["Tutorials.ocf/Tutorial01.ocs"])
         self.assertEqual(
             {path.name for path in (output / "assets" / manifest["buildId"]).iterdir()},
             set(pack_assets.GROUPS),
@@ -109,6 +110,32 @@ class PackAssetsTest(unittest.TestCase):
         self.assertNotEqual(music["buildId"], manifest["buildId"])
         self.assertEqual(len(music["entries"]), 9)
         self.assertFalse(music["entries"][-1]["required"])
+
+    @patch("pack_assets.subprocess.run")
+    def test_staging_overlays_optional_slime_world_scenarios(self, run):
+        planet = self.root / "planet"
+        planet.mkdir()
+        for name in pack_assets.GROUPS:
+            (planet / name).mkdir()
+        scenarios = self.root / "openclonk_scenarios"
+        (scenarios / "SlimeWorld.ocs").mkdir(parents=True)
+        (scenarios / "SlimeWorld.ocs" / "Scenario.txt").write_text("[Head]\n", encoding="utf-8")
+        output = self.root / "web"
+
+        def run_tool(command, **kwargs):
+            _, source, _, destination = command
+            name = Path(source).name
+            required = pack_assets.SLIME_WORLD_ENTRIES if name == "Experimental.ocf" else pack_assets.GROUPS[name]
+            write_pack(Path(destination), required_tree(required))
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        run.side_effect = run_tool
+        manifest = pack_assets.stage_release(planet, self.root / "c4group", output, scenarios=scenarios)
+        self.assertEqual(len(manifest["entries"]), 8)
+        self.assertEqual(
+            manifest["scenarios"],
+            ["Tutorials.ocf/Tutorial01.ocs", "Experimental.ocf/SlimeWorld.ocs"],
+        )
 
 
 if __name__ == "__main__":

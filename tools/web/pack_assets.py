@@ -20,14 +20,15 @@ GROUPS = {
     "Objects.ocd": ("Clonk.ocd/DefCore.txt", "Clonk.ocd/Graphics.mesh"),
     "Decoration.ocd": ("System.ocg/Scorches.c",),
     "Sound.ocg": ("Liquids.ocg/Splash1.wav",),
-    "Experimental.ocf": (
-        "SlimeWorld.ocs/Scenario.txt",
-        "SlimeWorld.ocs/Map.c",
-        "SlimeWorld.ocs/Material.ocg/TexMap.txt",
-        "SlimeWorld.ocs/Sound.ocg/Slime.ocg/SlimeBounce24.wav",
-    ),
+    "Experimental.ocf": ("Title.txt",),
     "Tutorials.ocf": ("Tutorial01.ocs/Scenario.txt", "Tutorial.ocd/TutorialGoal.ocd/DefCore.txt"),
 }
+SLIME_WORLD_ENTRIES = (
+    "SlimeWorld.ocs/Scenario.txt",
+    "SlimeWorld.ocs/Map.c",
+    "SlimeWorld.ocs/Material.ocg/TexMap.txt",
+    "SlimeWorld.ocs/Sound.ocg/Slime.ocg/SlimeBounce24.wav",
+)
 MUSIC_GROUP = "Music.ocg"
 MUSIC_ENTRIES = ("Cavern.ogg",)
 GZIP_MAGIC = b"\x1f\x8b"
@@ -105,16 +106,19 @@ def pack_group(tool, source, destination, work_dir, required_entries):
         raise ValueError(f"c4group did not produce a valid {source.name}: {error}\n{details}") from error
 
 
-def build_manifest(entries):
+def build_manifest(entries, scenarios=None):
     index = "".join(
         f"{entry['path']}\t{entry['size']}\t{entry['sha256']}\t{int(entry['required'])}\n"
         for entry in sorted(entries, key=lambda entry: entry["path"])
     )
-    return {
+    manifest = {
         "version": 1,
         "buildId": hashlib.sha256(index.encode("ascii")).hexdigest(),
         "entries": entries,
     }
+    if scenarios is not None:
+        manifest["scenarios"] = list(scenarios)
+    return manifest
 
 
 def stage_release(planet, tool, output, include_music=False, scenarios=None):
@@ -122,6 +126,9 @@ def stage_release(planet, tool, output, include_music=False, scenarios=None):
         raise ValueError("The staging directory must be outside planet")
     source_groups = {path.name: path for path in planet.iterdir()}
     groups = dict(GROUPS)
+    has_slime_world = scenarios is not None or (planet / "Experimental.ocf" / "SlimeWorld.ocs").is_dir()
+    if has_slime_world:
+        groups["Experimental.ocf"] = SLIME_WORLD_ENTRIES
     if include_music:
         groups[MUSIC_GROUP] = MUSIC_ENTRIES
     missing = groups.keys() - source_groups.keys()
@@ -144,7 +151,10 @@ def stage_release(planet, tool, output, include_music=False, scenarios=None):
             entries.append({"path": name, "size": size, "sha256": digest, "required": name != MUSIC_GROUP})
         if sum(entry["size"] for entry in entries) > MAX_ASSET_BYTES:
             raise ValueError("Packed release exceeds the browser asset size limit")
-        manifest = build_manifest(entries)
+        available_scenarios = ["Tutorials.ocf/Tutorial01.ocs"]
+        if has_slime_world:
+            available_scenarios.append("Experimental.ocf/SlimeWorld.ocs")
+        manifest = build_manifest(entries, available_scenarios)
         (work / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         for name in SHELL_FILES:
             shutil.copyfile(Path(__file__).with_name(name), work / name)

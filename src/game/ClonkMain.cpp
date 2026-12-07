@@ -45,6 +45,26 @@ extern "C" EMSCRIPTEN_KEEPALIVE void OpenClonkWebQuit()
 		Application.Quit();
 }
 
+EM_JS(int, ResumeWebAudioContext, (), {
+	var ctx = typeof AL !== "undefined" && AL.currentCtx && AL.currentCtx.audioCtx;
+	if (!ctx) return 0;
+	if (ctx.state !== "running") {
+		try {
+			Promise.resolve(ctx.resume()).catch(function(error) {
+				console.warn("Unable to resume game audio", error);
+			});
+		} catch (error) {
+			console.warn("Unable to resume game audio", error);
+		}
+	}
+	return 1;
+});
+
+extern "C" EMSCRIPTEN_KEEPALIVE int OpenClonkWebResumeAudio()
+{
+	return ResumeWebAudioContext();
+}
+
 EM_JS(void, NotifyWebReady, (), {
 	if (Module.onOpenClonkReady) Module.onOpenClonkReady();
 });

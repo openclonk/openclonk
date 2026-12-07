@@ -2,9 +2,9 @@
 
 ## Build and stage
 
-Use Emscripten SDK 4.0.23, Ninja, CMake 3.16 or later, Python 3.9 or later, and a native C++ toolchain with the core OpenClonk dependencies. The bootstrap below was checked on Windows with the MinGW UCRT toolchain and CMake 4.5.1. Put the native compiler and its libraries on PATH. Activate Emscripten in the shell running `emcmake`.
+Use Emscripten SDK 7.0.3 (with the built-in SDL 3, OpenAL, Ogg, and Vorbis ports), Ninja, CMake 3.16 or later, Python 3.9 or later, and a native C++ toolchain with zlib for the host tools. Activate Emscripten in the shell running `emcmake`.
 
-Clone [openclonk_scenarios](https://github.com/SvenTwo/openclonk_scenarios) beside this checkout for the Slime World pack, or set `-DOC_WEB_SCENARIOS_DIR=/path/to/openclonk_scenarios` when configuring the Web build. Slime World's bounce requires the engine's material hit callback support.
+Optionally clone [openclonk_scenarios](https://github.com/SvenTwo/openclonk_scenarios) beside this checkout to include the Slime World pack, or set `-DOC_WEB_SCENARIOS_DIR=/path/to/openclonk_scenarios` when configuring the Web build. Without it, the build stages the built-in Web scenarios only. Slime World's bounce requires the engine's material hit callback support.
 
 ```powershell
 cmake -S . -B out/host -G Ninja -DC4GROUP_TOOL_ONLY=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5

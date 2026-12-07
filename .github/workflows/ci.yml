@@ -126,6 +126,54 @@ jobs:
         # Without Qt 6, CMake quietly builds the game without the editor
         run: ldd build/openclonk | grep libQt6Widgets
 
+  # Browser client (Emscripten / WebAssembly + WebGL 2)
+  web:
+    runs-on: ubuntu-latest
+    env:
+      EMSDK_VERSION: "7.0.3"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache zlib1g-dev
+      - name: Cache Emscripten SDK
+        id: emsdk
+        uses: actions/cache@v6
+        with:
+          path: emsdk
+          key: emsdk-ubuntu-${{ env.EMSDK_VERSION }}
+      - name: Install Emscripten SDK
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git emsdk
+          ./emsdk/emsdk install "$EMSDK_VERSION"
+          ./emsdk/emsdk activate "$EMSDK_VERSION"
+      - name: Restore compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-web-${{ env.EMSDK_VERSION }}-${{ github.sha }}
+          restore-keys: ccache-web-${{ env.EMSDK_VERSION }}-
+      - name: Build native host tools
+        run: |
+          cmake -G Ninja -S . -B build-host -DCMAKE_BUILD_TYPE=Release -DC4GROUP_TOOL_ONLY=ON
+          cmake --build build-host --target c4group oc-licenses-into-code
+      - name: Build Web client
+        run: |
+          source emsdk/emsdk_env.sh
+          emcmake cmake -G Ninja -S . -B build-web -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DIMPORT_NATIVE_TOOLS="$PWD/build-host/NativeToolsExport.cmake" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 $CMAKE_LAUNCHERS
+          cmake --build build-web --target web-assets
+          ccache -s
+      - name: Web shell and asset packer tests
+        working-directory: tools/web
+        run: |
+          node --test shell.test.mjs
+          python3 -B -m unittest -v test_pack_assets
+
   macos:
     runs-on: macos-15-intel
     steps:

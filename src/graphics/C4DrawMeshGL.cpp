@@ -281,11 +281,19 @@ namespace
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 			break;
 		case StdMeshMaterialTextureUnit::AM_Border:
-			glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, texunit.TexBorderColor);
+#ifndef OC_PLATFORM_WEB
+			if (!pGL->IsGLES)
+			{
+				glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, texunit.TexBorderColor);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+				break;
+			}
+#endif
 			// fallthrough
 		case StdMeshMaterialTextureUnit::AM_Clamp:
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 			break;
 		case StdMeshMaterialTextureUnit::AM_Mirror:
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
@@ -1100,25 +1108,47 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 	// Vector from origin of mesh to center of mesh
 	const StdMeshVector MeshCenter = (v1 + v2)/2.0f;
 
-	// Lazily query depth buffer precision on the currently bound draw framebuffer
+	// Lazily query depth buffer precision on the currently bound draw framebuffer.
+	// Without GL_DEPTH_CLAMP (e.g. WebGL 2 / GLES 3.0), narrow Z-slices would clip
+	// orthographic meshes whose depth extends outside the slice, so fall back to 1 slice.
 	if (pCurrCtx->DepthSliceCount == 0)
 	{
-		// Drain any unrelated pre-existing GL error so we only test our attachment query
-		while (glGetError() != GL_NO_ERROR) {}
-		GLint fbo = 0;
-		glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
-		GLint depth_bits = 0;
-		glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, fbo == 0 ? GL_DEPTH : GL_DEPTH_ATTACHMENT, GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &depth_bits);
-		if (glGetError() != GL_NO_ERROR) depth_bits = 0;
-		if (depth_bits >= 24)
-			pCurrCtx->DepthSliceCount = 256;
-		else if (depth_bits >= 16)
-			pCurrCtx->DepthSliceCount = 16;
-		else
+		if (!has_depth_clamp)
+		{
 			pCurrCtx->DepthSliceCount = 1;
+		}
+		else
+		{
+			// Drain any unrelated pre-existing GL error so we only test our attachment query
+			while (glGetError() != GL_NO_ERROR) {}
+			GLint fbo = 0;
+			glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+			GLint depth_bits = 0;
+			glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, fbo == 0 ? GL_DEPTH : GL_DEPTH_ATTACHMENT, GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &depth_bits);
+			if (glGetError() != GL_NO_ERROR) depth_bits = 0;
+			if (depth_bits >= 24)
+				pCurrCtx->DepthSliceCount = 256;
+			else if (depth_bits >= 16)
+				pCurrCtx->DepthSliceCount = 16;
+			else
+				pCurrCtx->DepthSliceCount = 1;
+		}
 		pCurrCtx->DepthSliceIndex = 0;
 		pCurrCtx->DepthBufferNeedsClear = true;
 	}
+
+	const bool use_gles_depth_range = IsGLES;
+	const auto set_depth_range = [use_gles_depth_range](double near_d, double far_d) {
+#ifdef OC_PLATFORM_WEB
+		(void)use_gles_depth_range;
+		glDepthRangef(static_cast<GLfloat>(near_d), static_cast<GLfloat>(far_d));
+#else
+		if (use_gles_depth_range)
+			glDepthRangef(static_cast<GLfloat>(near_d), static_cast<GLfloat>(far_d));
+		else
+			glDepthRange(near_d, far_d);
+#endif
+	};
 
 	// Perspective projection has non-linear depth distribution, so give perspective meshes the full
 	// [0, 1] depth range; orthographic meshes share the depth buffer via back-to-front Z-slices.
@@ -1130,7 +1160,7 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 			glDepthMask(GL_TRUE);
 			glClear(GL_DEPTH_BUFFER_BIT);
 		}
-		glDepthRange(0.0, 1.0);
+		set_depth_range(0.0, 1.0);
 		pCurrCtx->DepthSliceIndex = 0;
 		pCurrCtx->DepthBufferNeedsClear = true;
 	}
@@ -1151,15 +1181,17 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 			const double gap = slot / 256.0;
 			const double far_d = 1.0 - depth_slice * slot;
 			const double near_d = 1.0 - (depth_slice + 1) * slot + gap;
-			glDepthRange(near_d, far_d);
+			set_depth_range(near_d, far_d);
 			used_depth_slice = true;
 		}
 	}
 
 	glEnable(GL_DEPTH_TEST);
+#ifndef OC_PLATFORM_WEB
 	const bool enable_depth_clamp = !fUsePerspective && has_depth_clamp;
 	if (enable_depth_clamp)
 		glEnable(GL_DEPTH_CLAMP);
+#endif
 	glEnable(GL_BLEND); // TODO: Shouldn't this always be enabled? - blending does not work for meshes without this though.
 
 	// TODO: We ignore the additive drawing flag for meshes but instead
@@ -1312,10 +1344,12 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 
 	// Reset state
 	//glActiveTexture(GL_TEXTURE0);
+#ifndef OC_PLATFORM_WEB
 	if (enable_depth_clamp)
 		glDisable(GL_DEPTH_CLAMP);
+#endif
 	if (used_depth_slice)
-		glDepthRange(0.0, 1.0);
+		set_depth_range(0.0, 1.0);
 	glDepthMask(GL_TRUE);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_CULL_FACE);
