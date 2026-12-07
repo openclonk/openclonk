@@ -642,6 +642,36 @@
 		GUIGroup=50
 
 		[Assignment]
+		Key=Return
+		GUIName=None
+		Priority=100
+		Control=MenuOK
+
+		[Assignment]
+		Key=Left
+		GUIName=None
+		Priority=100
+		Control=MenuLeft
+
+		[Assignment]
+		Key=Right
+		GUIName=None
+		Priority=100
+		Control=MenuRight
+
+		[Assignment]
+		Key=Up
+		GUIName=None
+		Priority=100
+		Control=MenuUp
+
+		[Assignment]
+		Key=Down
+		GUIName=None
+		Priority=100
+		Control=MenuDown
+
+		[Assignment]
 		Key=BackSpace
 		Priority=100
 		Control=MenuCancel

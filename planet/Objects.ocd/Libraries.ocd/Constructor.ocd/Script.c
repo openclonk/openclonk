@@ -66,7 +66,10 @@ func CanBuild(id construction_plan)
 
 public func ShowConstructionPreview(object clonk, id structure_id)
 {
-	AddEffect("ControlConstructionPreview", clonk, 1, 0, this, nil, structure_id, clonk);
+	var interval = 0;
+	if (PlayerHasVirtualCursor(clonk->GetOwner()))
+		interval = 1;
+	AddEffect("ControlConstructionPreview", clonk, 1, interval, this, nil, structure_id, clonk);
 	SetPlayerControlEnabled(clonk->GetOwner(), CON_Aim, true);
 	return true;
 }
@@ -77,14 +80,52 @@ public func FxControlConstructionPreviewStart(object clonk, effect, int temp, id
 
 	effect.structure = structure_id;
 	effect.flipable = !structure_id->~NoConstructionFlip();
+	effect.aim_x = 0;
+	effect.aim_y = 0;
 	effect.preview = structure_id->~CreateConstructionPreview(clonk);
 	if (!effect.preview) effect.preview = CreateObjectAbove(ConstructionPreviewer, AbsX(clonk->GetX()), AbsY(clonk->GetY()), clonk->GetOwner());
 	effect.preview->Set(structure_id, clonk);
+	if (PlayerHasVirtualCursor(clonk->GetOwner()))
+		UpdateGamepadConstructionPreview(clonk, effect);
+}
+
+private func UpdateGamepadConstructionPreview(object clonk, proplist effect)
+{
+	if (!effect.preview) return;
+	var x = 0, y = 0;
+	if (Sqrt(effect.aim_x * effect.aim_x + effect.aim_y * effect.aim_y) >= PLRCON_MaxStrength / 5)
+	{
+		var max_x = effect.preview.dimension_x + clonk->GetObjWidth() / 2;
+		var max_y = effect.preview.dimension_y + clonk->GetObjHeight() / 2;
+		x = effect.aim_x * max_x / PLRCON_MaxStrength;
+		y = effect.aim_y * max_y / PLRCON_MaxStrength;
+	}
+	effect.preview->Reposition(x, y);
+}
+
+public func FxControlConstructionPreviewTimer(object clonk, proplist effect)
+{
+	if (!effect.preview) return FX_Execute_Kill;
+	UpdateGamepadConstructionPreview(clonk, effect);
+	return FX_OK;
 }
 
 // Called by Control2Effect
 public func FxControlConstructionPreviewControl(object clonk, effect, int ctrl, int x, int y, int strength, bool repeat, int status)
 {
+	if (ctrl == CON_AimAxisUp || ctrl == CON_AimAxisDown || ctrl == CON_AimAxisLeft || ctrl == CON_AimAxisRight)
+	{
+		if (status == CONS_Moved)
+		{
+			if (ctrl == CON_AimAxisUp) effect.aim_y = -strength;
+			else if (ctrl == CON_AimAxisDown) effect.aim_y = strength;
+			else if (ctrl == CON_AimAxisLeft) effect.aim_x = -strength;
+			else if (ctrl == CON_AimAxisRight) effect.aim_x = strength;
+			UpdateGamepadConstructionPreview(clonk, effect);
+		}
+		return true;
+	}
+
 	if (ctrl != CON_Aim)
 	{
 		// CON_Use is accept, but don't remove the preview, this is done on releasing the button.
@@ -97,8 +138,8 @@ public func FxControlConstructionPreviewControl(object clonk, effect, int ctrl, 
 				clonk->~PlaySoundDecline();
 			return true;	
 		}
-		// movement is allowed
-		else if (IsMovementControl(ctrl))
+		// movement and jumping are allowed
+		else if (IsMovementControl(ctrl) || ctrl == CON_Jump)
 			return false;
 		// Flipping
 		// this is actually realized twice. Once as an Extra-Interaction in the clonk, and here. We don't want the Clonk to get any non-movement controls though, so we handle it here too.
