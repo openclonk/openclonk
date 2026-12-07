@@ -27,7 +27,7 @@ public:
 	// denumerated null pointer which can be repeatedly denumerated.
 	static const C4ObjectPtr Null;
 
-	C4ObjectPtr() = default; // uninitialized
+	C4ObjectPtr() = default;
 
 	C4ObjectPtr(C4Object* pObj)
 #ifndef NDEBUG
@@ -61,12 +61,12 @@ public:
 
 protected:
 #ifndef NDEBUG
-	bool fDenumerated;
+	bool fDenumerated{true};
 #endif
 
 	union
 	{
-		C4Object* ptr;
+		C4Object* ptr{nullptr};
 		intptr_t nptr; // needs to have same size as ptr for operator== to work when enumerated
 	} data;
 };

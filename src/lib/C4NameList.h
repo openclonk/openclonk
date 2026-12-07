@@ -20,28 +20,27 @@
 #ifndef INC_C4NameList
 #define INC_C4NameList
 
-const int C4MaxNameList = 10;
+constexpr int C4MaxNameList = 10;
 
 #include "config/C4Constants.h"
 #include "lib/C4InputValidation.h"
 
-#include <algorithm>
-#include <iterator>
+#include <array>
 #include <string>
 
 class C4NameList
 {
 public:
-	std::string Name[C4MaxNameList]; // cut to C4MaxName characters
-	int32_t Count[C4MaxNameList] = { 0 };
+	std::array<std::string, C4MaxNameList> Name; // cut to C4MaxName characters
+	std::array<int32_t, C4MaxNameList> Count{};
 public:
 	void Clear();
 	bool Add(const char *szName, int32_t iCount=0);
 	bool Set(const char *szName, int32_t iCount);
 public:
-	bool IsEmpty();
-	bool operator==(const C4NameList& rhs)
-	{ return std::equal(std::begin(Name), std::end(Name), std::begin(rhs.Name)) && std::equal(std::begin(Count), std::end(Count), std::begin(rhs.Count)); }
+	bool IsEmpty() const;
+	bool operator==(const C4NameList& rhs) const
+	{ return Name == rhs.Name && Count == rhs.Count; }
 	void CompileFunc(StdCompiler *pComp, bool fValues = true);
 };
 

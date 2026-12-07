@@ -63,7 +63,6 @@ constexpr bool SOLIDMASK_DEBUG = false;
 #include <utility>
 #include <vector>
 #include <unordered_set>
-#include <math.h>
 
 #include "C4Prototypes.h"
 #include "lib/C4Log.h"

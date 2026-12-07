@@ -22,7 +22,8 @@
 
 void C4NameList::Clear()
 {
-	InplaceReconstruct(this);
+	for (auto &n : Name) n.clear();
+	Count.fill(0);
 }
 
 bool C4NameList::Set(const char *szName, int32_t iCount)
@@ -61,7 +62,7 @@ bool C4NameList::Add(const char *szName, int32_t iCount)
 	return false;
 }
 
-bool C4NameList::IsEmpty()
+bool C4NameList::IsEmpty() const
 {
 	for (auto & cnt : Name)
 		if (!cnt.empty())

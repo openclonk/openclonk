@@ -22,42 +22,26 @@
 
 #include "object/C4Id.h"
 
-// note that setting the chunk size for ID-Lists so low looks like an enormous waste
-// at first glance - however, due there's an incredibly large number of small ID-Lists
-// (99% of the lists have only one to three items!)
-const size_t C4IDListChunkSize = 5; // size of id-chunks
+#include <utility>
+#include <vector>
 
-class C4IDListChunk
+class C4IDList
 {
 public:
-	C4ID id[C4IDListChunkSize];
-	int32_t Count[C4IDListChunkSize];
-
-	C4IDListChunk *pNext; // next chunk
-
-public:
-	C4IDListChunk();  // ctor
-	~C4IDListChunk(); // dtor
-
-public:
-	void Clear();   // empty chunk and all behind
-};
-
-class C4IDList : protected C4IDListChunk
-{
-public:
-	C4IDList();
-	C4IDList(const C4IDList &rCopy);    // copy ctor
-	C4IDList &operator = (const C4IDList &rCopy); // assignment
-	~C4IDList();
-	bool operator==(const C4IDList& rhs) const;
+	C4IDList() = default;
+	C4IDList(const C4IDList &rCopy) = default;
+	C4IDList(C4IDList &&rMove) noexcept = default;
+	C4IDList &operator = (const C4IDList &rCopy) = default;
+	C4IDList &operator = (C4IDList &&rMove) noexcept = default;
+	~C4IDList() = default;
+	bool operator==(const C4IDList& rhs) const { return Entries == rhs.Entries; }
 protected:
-	size_t Count;                   // number of IDs in this list
+	std::vector<std::pair<C4ID, int32_t>> Entries;
 public:
 	// General
-	void Default();
-	void Clear();
-	bool IsClear() const;
+	void Default() { Clear(); }
+	void Clear() { Entries.clear(); }
+	bool IsClear() const { return Entries.empty(); }
 	// Access by direct index
 	C4ID GetID(size_t index, int32_t *ipCount=nullptr) const;
 	int32_t  GetCount(size_t index) const;
@@ -68,7 +52,7 @@ public:
 	bool IncreaseIDCount(C4ID c_id, bool fAddNewID=true, int32_t IncreaseBy=1, bool fRemoveEmpty=false);
 	bool DecreaseIDCount(C4ID c_id, bool fRemoveEmptyID=true)
 	{ return IncreaseIDCount(c_id, false, -1, fRemoveEmptyID); }
-	int32_t  GetNumberOfIDs() const;
+	int32_t  GetNumberOfIDs() const { return static_cast<int32_t>(Entries.size()); }
 	int32_t GetIndex(C4ID c_id) const;
 	// Access by category-sorted index
 	C4ID GetID(C4DefList &rDefs, int32_t dwCategory, int32_t index, int32_t *ipCount=nullptr) const;
