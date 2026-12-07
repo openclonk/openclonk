@@ -1479,6 +1479,7 @@ if (APPLE AND TARGET openclonk)
 		${_bundle_qt_plugins}
 		"$<TARGET_FILE:openclonk>"
 		VERBATIM
+		COMMAND_EXPAND_LISTS
 	)
 endif()
 

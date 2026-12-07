@@ -4,7 +4,7 @@
 
 - **Fast worktree setup**: run `python3 tools/worktree_setup.py` to configure `build/` with Ninja + scoped `ccache` + `build/planet` symlink, then build with `ninja -C build openclonk openclonk-server c4script`.
 - **Isolated runner (`tools/oc_run.py`)**: handles isolated `UserDataPath`, silent windowed config, auto-generated dummy `.ocp` player (no first-run popup), timeouts, and merged stdout/`OpenClonk.log` error checking:
-  - **UI / menu / HUD screenshot & interaction** (works even when the desktop is locked or unfocused):
+  - **UI / menu / HUD screenshot & interaction** (runs in a hidden 1× background window by default so it never disturbs desktop work; pass `--visible` to show a window):
     ```sh
     python3 tools/oc_run.py --mode gui --startup options --size 1280x720 \
       --actions "r15:screen:options.png;r20:click:900,600;r25:screen:after.png;r30:quit"

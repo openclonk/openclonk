@@ -38,6 +38,10 @@
       <dd>
         <text>Quits cleanly as soon as the round reaches GameOver (instead of waiting on the evaluation dialog or stdin EOF) and logs the network sync-check hash.</text>
       </dd>
+      <dt id="hidden-window">--hidden-window</dt>
+      <dd>
+        <text>Creates a hidden 1x-scale background window (and sets SDL_HINT_MAC_BACKGROUND_APP=1 on macOS) so automated UI and world screenshot captures run without stealing focus, showing a window, or interfering with desktop work.</text>
+      </dd>
       <dt id="save-at-frame">--save-at-frame=N:Filename</dt>
       <dd>
         <text>Synchronizes and saves a savegame once the game reaches simulation frame N.</text>

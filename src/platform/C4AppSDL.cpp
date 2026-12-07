@@ -79,6 +79,9 @@ static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, DWORD& 
 
 /* C4AbstractApp */
 
+// Enabled via --hidden-window before SDL_Init for background UI/screenshot tests.
+bool g_oc_hidden_window = false;
+
 C4AbstractApp::C4AbstractApp():
 	Active(false), pWindow(nullptr), fQuitMsgReceived(false),
 	// main thread
@@ -98,6 +101,16 @@ bool C4AbstractApp::Init(int argc, char * argv[])
 {
 	// Set locale
 	setlocale(LC_ALL,"");
+
+	for (int i = 1; i < argc; ++i)
+	{
+		if (argv[i] && strcmp(argv[i], "--hidden-window") == 0)
+		{
+			g_oc_hidden_window = true;
+			SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+			break;
+		}
+	}
 
 	if (!SDL_Init(SDL_INIT_VIDEO))
 	{
@@ -513,6 +526,8 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 		LogF("%s: %s", function, SDL_GetError());
 		return false;
 	};
+	if (g_oc_hidden_window)
+		fFullScreen = false;
 	if (!fFullScreen)
 	{
 		if (iXRes == -1)

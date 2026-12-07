@@ -142,10 +142,11 @@ def run(args: argparse.Namespace) -> dict:
 
     ud_str = str(userdata).replace("\\", "\\\\") + ("\\\\" if os.name == "nt" else "/")
     participants = player_path.name if (player_path and args.startup) else ""
+    vsync = 0 if (args.mode == "gui" and not args.visible) else 1
     config = out_dir / "config.txt"
     config.write_text(
         f'[General]\nUserDataPath="{ud_str}"\nParticipants="{participants}"\nLanguageEx="US"\nFirstStart=0\n'
-        f"[Graphics]\nWindowed=1\nWindowX={w}\nWindowY={h}\nResX={w}\nResY={h}\nShowStartupMessages=0\n"
+        f"[Graphics]\nWindowed=1\nWindowX={w}\nWindowY={h}\nResX={w}\nResY={h}\nShowStartupMessages=0\nVSync={vsync}\n"
         f"[Sound]\nSound=0\nMusic=0\nFEMusic=0\nMenuMusic=0\nMenuSound=0\n",
         encoding="utf-8",
     )
@@ -159,6 +160,8 @@ def run(args: argparse.Namespace) -> dict:
     ]
     if args.mode == "gui":
         cmd.append("--fullscreen")
+        if not args.visible:
+            cmd.append("--hidden-window")
     if args.unthrottled:
         cmd.append("--unthrottled")
     if args.seed is not None:
@@ -281,6 +284,7 @@ def main() -> int:
     p.add_argument("--engine", type=Path, help="Override engine executable path")
     p.add_argument("--out", type=Path, help="Output directory for logs, captures, result.json (default: temp dir)")
     p.add_argument("--size", default="1280x720", help="Window size WxH for GUI mode (default: 1280x720)")
+    p.add_argument("--visible", action="store_true", help="Show a visible GUI window (default in gui mode: hidden background window)")
     p.add_argument("--startup", help="Startup menu screen (main, scen, netscen, net, options, plrsel)")
     p.add_argument("--player", type=Path, help="Existing .ocp player profile to copy")
     p.add_argument("--no-player", action="store_true", help="Do not create or attach a dummy player")

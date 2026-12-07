@@ -126,11 +126,14 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	SetMultisamplingAttributes(samples);
 	// Draw at the full resolution of high-DPI screens. The UI is scaled to the
 	// screen size in pixels (see C4Application::GetUIScale).
-	SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	// In --hidden-window mode, create a 1x hidden window so captures run in the
+	// background without stealing focus and use identical pixel sizes across displays.
+	extern bool g_oc_hidden_window;
+	SDL_WindowFlags flags = SDL_WINDOW_OPENGL | (g_oc_hidden_window ? SDL_WINDOW_HIDDEN : SDL_WINDOW_HIGH_PIXEL_DENSITY);
 	int width = size->Wdt, height = size->Hgt;
 	// Fullscreen windows start borderless at desktop resolution; SetVideoMode
 	// switches to an exclusive mode if a specific resolution is configured.
-	if (windowKind == W_Fullscreen && (size->Wdt == -1 || !Config.Graphics.Windowed))
+	if (!g_oc_hidden_window && windowKind == W_Fullscreen && (size->Wdt == -1 || !Config.Graphics.Windowed))
 		flags |= SDL_WINDOW_FULLSCREEN;
 	if (width <= 0 || height <= 0)
 	{

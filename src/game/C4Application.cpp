@@ -274,6 +274,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"debug-actions", required_argument, nullptr, 0},
 			{"quit-after-frames", required_argument, nullptr, 0},
 			{"quit-on-gameover", no_argument, &g_quit_on_gameover, 1},
+			{"hidden-window", no_argument, nullptr, 0},
 			{"save-at-frame", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
 			{"noruntimejoin", no_argument, &Config.Network.NoRuntimeJoin, 1},
