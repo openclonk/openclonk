@@ -78,7 +78,24 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         "math/StdMeshQuaternionTest.cpp"
         )
 
-    AUX_SOURCE_DIRECTORY("${CMAKE_CURRENT_LIST_DIR}" TESTS_SOURCES)
+    set(TESTS_SOURCES
+        Blake2Test.cpp
+        C4ControlPreSendTest.cpp
+        C4GroupStringTest.cpp
+        C4InputValidationTest.cpp
+        C4NetIOTest.cpp
+        C4StringTableTest.cpp
+        C4ValueTest.cpp
+        DirectExecTest.cpp
+        StdFileTest.cpp
+        StdStringTest.cpp
+        StdUniquePtrAdaptTest.cpp
+        StringSerializationTest.cpp
+        TestLog.cpp
+        TestLog.h
+        UnicodeHandlingTest.cpp
+        main.cpp
+    )
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})
     set_property(TARGET "tests" PROPERTY FOLDER "Testing")
     target_link_libraries(tests gtest gmock libmisc libc4script)
