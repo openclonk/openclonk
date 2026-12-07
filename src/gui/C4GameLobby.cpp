@@ -16,6 +16,7 @@
 // the ingame-lobby
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "gui/C4GameLobby.h"
 

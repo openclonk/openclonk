@@ -18,6 +18,7 @@
 /* Material definitions used by the landscape */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "landscape/C4Material.h"
 
 #include "c4group/C4Components.h"

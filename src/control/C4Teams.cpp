@@ -16,6 +16,7 @@
 // player team management for teamwork melees
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "control/C4Teams.h"
 
 #include "c4group/C4Components.h"

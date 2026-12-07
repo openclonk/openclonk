@@ -17,6 +17,7 @@
 /* Global interdependent objects */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "game/C4Application.h"
 #include "script/C4Aul.h"
 #include "editor/C4Console.h"

@@ -16,6 +16,7 @@
  // Screen for mod handling
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4StartupModsDlg.h"
 
 #include "C4Version.h"

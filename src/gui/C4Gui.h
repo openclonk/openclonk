@@ -23,6 +23,7 @@
 #ifndef INC_C4Gui
 #define INC_C4Gui
 
+#include "c4group/C4Language.h"
 #include "graphics/C4FacetEx.h"
 #include "graphics/C4FontLoader.h"
 #include "gui/C4KeyboardInput.h"

@@ -18,6 +18,7 @@
 /* Dynamic list to hold runtime player data */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "player/C4PlayerList.h"
 
 #include "c4group/C4Components.h"

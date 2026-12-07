@@ -17,6 +17,7 @@
 /* Editor windows using Qt*/
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "landscape/C4Texture.h"
 #include "landscape/C4Landscape.h"
 // Make sure to include landscape/* first. Otherwise, Qt will either include gltypes and that forbids including glew, or, if glew is inlcuded first, QT will undefine glew partially, and then it can't be included again.

@@ -15,6 +15,7 @@
 /* Win32 implementation of a UPnP port mapper */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "platform/C4windowswrapper.h"
 #include "network/C4Network2UPnP.h"
 #include "C4Version.h"

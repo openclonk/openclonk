@@ -16,6 +16,7 @@
 // String handling of C4Group helpers, file name helpers and string tables
 
 #include <C4Include.h>
+#include "c4group/C4Language.h"
 #include "c4group/C4Group.h"
 #include "c4group/C4LangStringTable.h"
 

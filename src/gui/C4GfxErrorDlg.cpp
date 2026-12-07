@@ -16,6 +16,7 @@
 /* Functions for displaying a settings dialogue to users when the graphics system failed */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 
 #ifdef _WIN32
 

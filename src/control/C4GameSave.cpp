@@ -16,6 +16,7 @@
 // game saving functionality
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "control/C4GameSave.h"
 
 #include "C4Version.h"

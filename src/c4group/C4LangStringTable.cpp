@@ -16,6 +16,7 @@
 // Loads StringTbl* and replaces $..$-strings by localized versions
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "c4group/C4LangStringTable.h"
 
 #include "lib/C4InputValidation.h"

@@ -17,6 +17,7 @@
 // room for textual deconvolution
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4Gui.h"
 
 #include "game/C4Application.h"

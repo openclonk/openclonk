@@ -18,6 +18,8 @@
 /* Loads all standard graphics from Graphics.ocg */
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
+#include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4GraphicsResource.h"
 

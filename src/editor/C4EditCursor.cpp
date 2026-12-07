@@ -18,6 +18,7 @@
 /* Handles viewport editing in console mode */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "editor/C4EditCursor.h"
 
 #include "editor/C4Console.h"

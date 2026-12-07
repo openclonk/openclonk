@@ -16,6 +16,7 @@
 // HTTP download dialog; downloads a file
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4DownloadDlg.h"
 #include "network/C4HTTP.h"
 

@@ -16,6 +16,7 @@
 // Startup screen for non-parameterized engine start: Network game selection dialog
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4StartupNetDlg.h"
 
 #include "game/C4Application.h"

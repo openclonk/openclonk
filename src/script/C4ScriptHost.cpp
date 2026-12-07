@@ -18,6 +18,7 @@
 /* Handles script file components (calls, inheritance, function maps) */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "script/C4ScriptHost.h"
 
 #include "object/C4Def.h"

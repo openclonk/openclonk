@@ -17,6 +17,7 @@
 /* Editor windows using Qt*/
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "editor/C4ConsoleQtState.h"
 #include "editor/C4ConsoleQtPropListViewer.h"
 #include "editor/C4ConsoleQtObjectListViewer.h"

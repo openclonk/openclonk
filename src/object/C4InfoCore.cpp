@@ -18,6 +18,7 @@
 /* Structures for object and player info components */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "object/C4InfoCore.h"
 
 #include "c4group/C4Components.h"

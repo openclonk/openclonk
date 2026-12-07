@@ -17,6 +17,8 @@
 // manages system file overwriting by scearios or folders
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
+#include "c4group/C4Language.h"
 #include "c4group/C4GroupSet.h"
 
 #include "c4group/C4Components.h"

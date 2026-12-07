@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "network/C4Network2.h"
 

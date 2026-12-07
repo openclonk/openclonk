@@ -16,6 +16,7 @@
 // Keyboard input mapping to engine functions
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4KeyboardInput.h"
 
 #include "gui/C4MouseControl.h"

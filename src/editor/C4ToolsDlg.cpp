@@ -18,6 +18,7 @@
 /* Drawing tools dialog for landscape editing in console mode */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "editor/C4ToolsDlg.h"
 
 #include "control/C4GameControl.h"

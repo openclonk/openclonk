@@ -16,6 +16,7 @@
 // IRC client dialog
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4ChatDlg.h"
 
 #include "game/C4Application.h"

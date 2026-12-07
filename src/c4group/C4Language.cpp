@@ -23,6 +23,7 @@
 */
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 
 #include "game/C4Application.h"

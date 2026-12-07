@@ -18,6 +18,7 @@
 /* Handles scripted map creation */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "landscape/C4MapScript.h"
 
 #include "game/C4GameScript.h"

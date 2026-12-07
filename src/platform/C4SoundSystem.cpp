@@ -18,6 +18,7 @@
 /* Handles the sound bank and plays effects using DSoundX */
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
 #include "platform/C4SoundSystem.h"
 
 #include "lib/C4Random.h"

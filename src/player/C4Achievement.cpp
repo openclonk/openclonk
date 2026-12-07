@@ -13,6 +13,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "player/C4Achievement.h"
 
 #include "c4group/C4Components.h"

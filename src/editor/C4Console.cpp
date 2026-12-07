@@ -18,6 +18,7 @@
 /* Handles engine execution in developer mode */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "editor/C4Console.h"
 
 #include "C4Version.h"

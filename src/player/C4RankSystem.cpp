@@ -18,6 +18,7 @@
 /* Rank list for players or crew members */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "player/C4RankSystem.h"
 
 #include "c4group/C4ComponentHost.h"

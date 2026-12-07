@@ -17,6 +17,8 @@
 /* "New scenario" editor dialogue */
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
+#include "c4group/C4Language.h"
 #include "script/C4Value.h"
 #include "config/C4Config.h"
 #include "editor/C4ConsoleQtNewScenario.h"

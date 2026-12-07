@@ -16,6 +16,7 @@
 /* control management */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "control/C4GameControl.h"
 
 #include "control/C4Record.h"

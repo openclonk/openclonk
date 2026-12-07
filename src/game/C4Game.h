@@ -21,6 +21,7 @@
 #define INC_C4Game
 
 #include "c4group/C4Extra.h"
+#include "c4group/C4GroupSet.h"
 #include "control/C4PlayerControl.h"
 #include "gui/C4Scoreboard.h"
 #include "landscape/C4PathFinder.h"

@@ -18,6 +18,8 @@
 /* Control packets contain all player input in the message queue */
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
+#include "c4group/C4Language.h"
 #include "control/C4Control.h"
 
 #include "control/C4GameControl.h"

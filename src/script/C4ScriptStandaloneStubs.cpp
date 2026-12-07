@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 
 #include "config/C4Reloc.h"
 #include "control/C4Record.h"

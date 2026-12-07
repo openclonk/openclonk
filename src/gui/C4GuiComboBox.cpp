@@ -18,6 +18,7 @@
 // implemented via context menu
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4Gui.h"
 
 #include "graphics/C4Draw.h"

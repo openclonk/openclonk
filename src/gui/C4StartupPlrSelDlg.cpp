@@ -17,6 +17,7 @@
 // Also contains player creation, editing and crew management
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4StartupPlrSelDlg.h"
 
 #include "graphics/C4Draw.h"

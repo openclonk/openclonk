@@ -17,6 +17,7 @@
 /* Load strings from a primitive memory string table */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 
 const int ResStrMaxLen = 4096;
 const char *LoadResStrNoAmp(const char *id)

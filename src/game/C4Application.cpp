@@ -18,6 +18,8 @@
 /* Main class to initialize configuration and execute the game */
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
+#include "c4group/C4Language.h"
 #ifdef OC_PLATFORM_WEB
 #include <emscripten.h>
 #endif

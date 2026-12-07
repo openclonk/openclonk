@@ -18,6 +18,7 @@
 /* Operates viewports, message board and draws the game */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4GraphicsSystem.h"
 

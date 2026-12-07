@@ -16,6 +16,8 @@
 // startup screen
 
 #include "C4Include.h"
+#include "config/C4Reloc.h"
+#include "c4group/C4Language.h"
 #include "gui/C4LoaderScreen.h"
 
 #include "c4group/C4Components.h"

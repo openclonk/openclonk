@@ -16,6 +16,7 @@
 // handles input dialogs, last-message-buffer, MessageBoard-commands
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4MessageInput.h"
 
 #include "control/C4GameControl.h"

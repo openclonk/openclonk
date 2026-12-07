@@ -71,9 +71,7 @@ constexpr bool SOLIDMASK_DEBUG = false;
 #include "lib/StdBuf.h"
 #include "platform/StdFile.h"
 
-#include "c4group/C4Language.h"
 #include "config/C4Config.h"
-#include "config/C4Reloc.h"
 #include "game/C4Game.h"
 
 #endif // INC_C4Include

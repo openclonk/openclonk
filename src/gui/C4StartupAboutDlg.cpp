@@ -16,6 +16,7 @@
 // About/credits screen
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4StartupAboutDlg.h"
 
 #include "C4Version.h"

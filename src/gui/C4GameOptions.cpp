@@ -16,6 +16,7 @@
 // Custom game options and configuration dialog
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4GameOptions.h"
 
 #include "control/C4GameControl.h"

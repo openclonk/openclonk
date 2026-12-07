@@ -18,6 +18,7 @@
 /* Lots of handler functions for object action */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "object/C4ObjectCom.h"
 
 #include "game/C4Physics.h"

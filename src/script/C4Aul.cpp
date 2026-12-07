@@ -16,6 +16,7 @@
 // Miscellaneous script engine bits
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "script/C4Aul.h"
 
 #include "c4group/C4Components.h"

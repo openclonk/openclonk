@@ -16,6 +16,7 @@
 // resource display list box
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "network/C4Network2Dialogs.h"
 
 #include "control/C4PlayerInfo.h"

@@ -15,6 +15,7 @@
 */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "script/C4Value.h"
 #include "editor/C4ConsoleQtPropListViewer.h"
 #include "editor/C4ConsoleQtDefinitionListViewer.h"

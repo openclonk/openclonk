@@ -16,6 +16,7 @@
 // Startup screen for non-parameterized engine start
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "gui/C4Startup.h"
 

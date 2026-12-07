@@ -18,6 +18,7 @@
 /* Handles Music.ocg and randomly plays songs */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "platform/C4MusicSystem.h"
 
 #include "game/C4Application.h"

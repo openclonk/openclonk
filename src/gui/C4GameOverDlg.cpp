@@ -16,6 +16,7 @@
 // game over dialog showing winners and losers
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4GameOverDlg.h"
 
 #include "control/C4GameControl.h"

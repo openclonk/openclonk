@@ -18,6 +18,7 @@
 /* Log file handling */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #ifdef OC_PLATFORM_WEB
 #include <emscripten.h>
 #endif

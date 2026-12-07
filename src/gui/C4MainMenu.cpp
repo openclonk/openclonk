@@ -17,6 +17,7 @@
 // Engine internal C4Menus: Main menu, Options, Player join, Hostility, etc.
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4MainMenu.h"
 
 #include "control/C4GameControl.h"

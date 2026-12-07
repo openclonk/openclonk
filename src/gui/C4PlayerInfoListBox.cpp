@@ -16,6 +16,7 @@
 // player listbox used in lobby and game over dlg
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "gui/C4PlayerInfoListBox.h"
 
 #include "control/C4GameControl.h"

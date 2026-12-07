@@ -18,6 +18,7 @@
 // "There must be some easier way to do it"(tm)
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "control/C4PlayerInfo.h"
 #include "control/C4Teams.h"
 #include "lib/StdColors.h"

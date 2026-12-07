@@ -17,6 +17,7 @@
 /* engine handler of league system */
 
 #include "C4Include.h"
+#include "c4group/C4Language.h"
 #include "network/C4League.h"
 
 #include "control/C4RoundResults.h"
