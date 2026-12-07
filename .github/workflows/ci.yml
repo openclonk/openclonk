@@ -131,6 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EMSDK_VERSION: "7.0.3"
+      PLAYWRIGHT_VERSION: "1.65.2"
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
@@ -173,6 +174,34 @@ jobs:
         run: |
           node --test shell.test.mjs
           python3 -B -m unittest -v test_pack_assets
+      - name: Cache Playwright Chromium
+        id: playwright
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-ubuntu-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Install Playwright Chromium
+        timeout-minutes: 10
+        run: |
+          mkdir -p playwright-runner
+          npm --prefix playwright-runner install --no-save "playwright@${PLAYWRIGHT_VERSION}"
+          if [ "${{ steps.playwright.outputs.cache-hit }}" != "true" ]; then
+            playwright-runner/node_modules/.bin/playwright install chromium
+          fi
+          playwright-runner/node_modules/.bin/playwright install-deps chromium
+      - name: Browser smoke test
+        timeout-minutes: 5
+        env:
+          OC_PLAYWRIGHT_PACKAGE: ${{ github.workspace }}/playwright-runner/node_modules/playwright
+        run: node tools/web-tests/playwright-smoke.mjs build-web/web chromium web-smoke-evidence
+      - name: Upload browser smoke test evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-smoke-evidence
+          path: web-smoke-evidence
+          if-no-files-found: ignore
+          retention-days: 14
 
   macos:
     runs-on: macos-15-intel

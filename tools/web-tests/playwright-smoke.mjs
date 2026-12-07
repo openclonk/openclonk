@@ -9,8 +9,8 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
 const [distribution, browserName = "chrome", output = "./web-test-output"] = process.argv.slice(2);
-if (!distribution || !["chrome", "firefox", "webkit"].includes(browserName)) {
-  throw new Error("Usage: node playwright-smoke.mjs <distribution directory> [chrome|firefox|webkit] [evidence directory]");
+if (!distribution || !["chrome", "chromium", "firefox", "webkit"].includes(browserName)) {
+  throw new Error("Usage: node playwright-smoke.mjs <distribution directory> [chrome|chromium|firefox|webkit] [evidence directory]");
 }
 const playwright = process.env.OC_PLAYWRIGHT_PACKAGE
   ? createRequire(import.meta.url)(resolve(process.env.OC_PLAYWRIGHT_PACKAGE))
@@ -71,9 +71,10 @@ function watchEngine() {
 }
 
 try {
-  const engine = browserName === "chrome" ? playwright.chromium : playwright[browserName];
-  browser = await engine.launch(browserName === "chrome" ? {
-    channel: "chrome",
+  const isChromium = browserName === "chrome" || browserName === "chromium";
+  const engine = isChromium ? playwright.chromium : playwright[browserName];
+  browser = await engine.launch(isChromium ? {
+    ...(browserName === "chrome" ? { channel: "chrome" } : {}),
     args: realGpu ? [] : ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
   } : {});
   trace.push(`BROWSER ${browserName} ${browser.version()} ${address}`);
