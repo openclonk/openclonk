@@ -32,6 +32,8 @@ oc-icon.h
 NativeToolsExport.cmake
 engine-resource.c
 tests/CTestTestfile.cmake
+CMakeUserPresets.json
+vcpkg_installed/
 
 # Documentation
 *.pyc

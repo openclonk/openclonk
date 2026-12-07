@@ -177,7 +177,6 @@ jobs:
     runs-on: windows-latest
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
-      VCPKG_PACKAGES: zlib libpng libjpeg-turbo curl
     steps:
       - uses: actions/checkout@v7
       - name: Game data must not have CRLF line endings
@@ -191,14 +190,11 @@ jobs:
         uses: actions/cache@v6
         with:
           path: vcpkg-cache
-          key: vcpkg-${{ runner.os }}-${{ env.ImageVersion }}-${{ env.VCPKG_PACKAGES }}
+          key: vcpkg-${{ runner.os }}-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-${{ runner.os }}-
-      - name: Install dependencies
-        run: |
-          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows $env:VCPKG_PACKAGES.Split(' ')
       - name: Build
         run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
           cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
           cmake --build build --config RelWithDebInfo --target openclonk-server c4group c4script tests aul_test StdMeshMath
       - name: Unit tests

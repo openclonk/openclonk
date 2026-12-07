@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "openclonk",
+  "version-string": "9.0",
+  "description": "OpenClonk multiplayer action/tactic/skill game",
+  "homepage": "https://www.openclonk.org",
+  "license": "ISC",
+  "dependencies": [
+    "curl",
+    "libjpeg-turbo",
+    "libpng",
+    "zlib"
+  ],
+  "features": {
+    "client": {
+      "description": "Graphical OpenClonk client dependencies (SDL3, OpenGL/Epoxy, FreeType, OpenAL)",
+      "dependencies": [
+        "freetype",
+        "libepoxy",
+        "libogg",
+        "libvorbis",
+        "openal-soft",
+        "sdl3"
+      ]
+    },
+    "editor": {
+      "description": "Qt6 scenario editor support",
+      "dependencies": [
+        "qtbase"
+      ]
+    }
+  }
+}
