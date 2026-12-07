@@ -21,6 +21,7 @@
 
 #include "game/C4Physics.h"
 #include "landscape/C4Landscape.h"
+#include "landscape/C4Material.h"
 #include "landscape/C4SolidMask.h"
 #include "object/C4Def.h"
 #include "object/C4Object.h"
@@ -155,10 +156,33 @@ void C4Object::StopAndContact(C4Real &contact_coordinate, C4Real limit, C4Real &
 	Contact(cnat);
 }
 
-int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_contacts, bool collide_halfvehic)
+int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_contacts,
+                               bool collide_halfvehic, std::vector<MaterialContact> *material_contacts)
 {
 	// Check shape contact at given position
 	Shape.ContactCheck(at_x, at_y, border_hack_contacts, collide_halfvehic);
+
+	// Record the actual blocked vertex pixels before another probe or contact script can change the shape.
+	if (material_contacts && Shape.ContactCount)
+	{
+		const int32_t horizontal = at_x < GetX() ? CNAT_Left : at_x > GetX() ? CNAT_Right : CNAT_None;
+		const int32_t vertical = at_y < GetY() ? CNAT_Top : at_y > GetY() ? CNAT_Bottom : CNAT_None;
+		const int32_t direction = horizontal | vertical;
+		for (int32_t vertex = 0; vertex < Shape.VtxNum; ++vertex)
+		{
+			if ((Shape.VtxCNAT[vertex] & CNAT_NoCollision) || !(Shape.VtxContactCNAT[vertex] & CNAT_Center))
+				continue;
+			const int32_t material = Shape.VtxContactMat[vertex];
+			if (!MatValid(material) || !MaterialMap.Map[material].ObjectHitFunc)
+				continue;
+			const auto repeated_contact = [=](const MaterialContact &contact)
+			{
+				return contact.vertex == vertex && contact.material == material && contact.direction == direction;
+			};
+			if (std::none_of(material_contacts->begin(), material_contacts->end(), repeated_contact))
+				material_contacts->push_back({material, vertex, at_x + Shape.VtxX[vertex], at_y + Shape.VtxY[vertex], direction});
+		}
+	}
 
 	// Store shape contact values in object t_contact
 	t_contact = Shape.ContactCNAT;
@@ -268,6 +292,8 @@ void C4Object::DoMovement()
 	C4Real old_xdir(xdir);
 	C4Real old_ydir(ydir);
 	uint32_t old_ocf = OCF;
+	std::vector<MaterialContact> material_contacts;
+	auto *record_material_contacts = MaterialMap.HasObjectHitCallbacks ? &material_contacts : nullptr;
 
 	// Store new target x and y
 	C4Real new_x = fix_x + xdir;
@@ -364,7 +390,9 @@ void C4Object::DoMovement()
 			}
 			// Contact check & evaluation
 			uint32_t border_hack_contacts = 0;
-			int32_t current_contacts = ContactCheck(step_target_x, step_target_y, &border_hack_contacts);
+			const bool has_step = step_target_x != GetX() || step_target_y != GetY();
+			int32_t current_contacts = ContactCheck(step_target_x, step_target_y, &border_hack_contacts, false,
+			                                       has_step ? record_material_contacts : nullptr);
 			if (current_contacts || border_hack_contacts)
 			{
 				has_contact = true;
@@ -391,7 +419,7 @@ void C4Object::DoMovement()
 			if (step_x != 0)
 			{
 				uint32_t border_hack_contacts = 0;
-				int32_t current_contacts = ContactCheck(GetX() + step_x, GetY(), &border_hack_contacts, false);
+				int32_t current_contacts = ContactCheck(GetX() + step_x, GetY(), &border_hack_contacts, false, record_material_contacts);
 				if (current_contacts || border_hack_contacts)
 				{
 					has_contact = true;
@@ -416,7 +444,7 @@ void C4Object::DoMovement()
 			}
 			if (step_y != 0)
 			{
-				int32_t current_contacts = ContactCheck(GetX(), GetY() + step_y, nullptr, ydir > 0);
+				int32_t current_contacts = ContactCheck(GetX(), GetY() + step_y, nullptr, ydir > 0, record_material_contacts);
 				if (current_contacts)
 				{
 					has_contact = true;
@@ -504,7 +532,7 @@ void C4Object::DoMovement()
 				Shape.Attach(current_x, current_y, Action.t_attach);
 			}
 			// Check for contact
-			int32_t current_contacts = ContactCheck(current_x, current_y);
+			int32_t current_contacts = ContactCheck(current_x, current_y, nullptr, false, record_material_contacts);
 			if (current_contacts) // Contact
 			{
 				has_contact = true;
@@ -596,6 +624,18 @@ void C4Object::DoMovement()
 		if (old_ocf & OCF_HitSpeed3)
 		{
 			Call(PSF_Hit3, &pars);
+		}
+		for (const auto &contact : material_contacts)
+		{
+			// An earlier impact callback may have destroyed or collected the object.
+			if (Status != C4OS_NORMAL || Contained) break;
+			if (!MatValid(contact.material)) continue;
+			if (auto *callback = MaterialMap.Map[contact.material].ObjectHitFunc)
+			{
+				C4AulParSet impact(C4VObj(this), contact.material, contact.vertex, contact.x, contact.y,
+				                   contact.direction, fixtoi(old_xdir, 100), fixtoi(old_ydir, 100));
+				callback->Exec(nullptr, &impact);
+			}
 		}
 	}
 	// Update graphics to rotation
