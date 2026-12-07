@@ -255,7 +255,7 @@ bool C4SPlrStart::EquipmentEqual(C4SPlrStart &rhs)
 	return *this == rhs;
 }
 
-bool C4SPlrStart::operator==(const C4SPlrStart& rhs)
+bool C4SPlrStart::operator==(const C4SPlrStart& rhs) const
 {
 	return (Wealth == rhs.Wealth)
 	       && (ReadyCrew == rhs.ReadyCrew)

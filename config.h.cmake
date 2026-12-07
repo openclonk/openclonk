@@ -8,17 +8,11 @@
 /* The backtrace function is declared in execinfo.h and works */
 #cmakedefine HAVE_EXECINFO_H 1
 
-/* Define to 1 if you have the <history.h> header file. */
-#cmakedefine HAVE_HISTORY_H 1
-
 /* Define to 1 if you have the <io.h> header file. */
 #cmakedefine HAVE_IO_H 1
 
 /* Define if you have a readline compatible library */
 #cmakedefine HAVE_LIBREADLINE 1
-
-/* Define to 1 if you have the <locale.h> header file. */
-#cmakedefine HAVE_LOCALE_H 1
 
 /* Define to 1 if you have the <poll.h> header file. */
 #cmakedefine HAVE_POLL_H 1
@@ -68,12 +62,6 @@
 /* compile without debug options */
 #cmakedefine NDEBUG 1
 
-/* MP3 music */
-#cmakedefine USE_MP3 1
-
-/* Glib */
-#cmakedefine WITH_GLIB 1
-
 /* compile with debug options */
 #cmakedefine _DEBUG 1
 
@@ -81,7 +69,6 @@
 /* The widgets for the windows and the editor GUI */
 #cmakedefine USE_SDL_MAINLOOP 1
 #cmakedefine OC_PLATFORM_WEB 1
-#cmakedefine USE_GTK 1
 
 /* Enable automatic update system */
 #cmakedefine WITH_AUTOMATIC_UPDATE 1

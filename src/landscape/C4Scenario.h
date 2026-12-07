@@ -154,7 +154,7 @@ public:
 public:
 	void Default();
 	bool EquipmentEqual(C4SPlrStart &rhs);
-	bool operator==(const C4SPlrStart& rhs);
+	bool operator==(const C4SPlrStart& rhs) const;
 	void CompileFunc(StdCompiler *pComp);
 };
 

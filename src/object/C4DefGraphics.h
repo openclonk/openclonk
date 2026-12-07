@@ -191,7 +191,7 @@ public:
 	C4DefGraphicsAdapt(C4DefGraphics *&pDefGraphics) : pDefGraphics(pDefGraphics) { }
 	void CompileFunc(StdCompiler *pComp);
 	// Default checking / setting
-	bool operator == (C4DefGraphics *pDef2) { return pDefGraphics == pDef2; }
+	bool operator == (C4DefGraphics *pDef2) const { return pDefGraphics == pDef2; }
 	void operator = (C4DefGraphics *pDef2) { pDefGraphics = pDef2; }
 };
 
@@ -295,7 +295,7 @@ public:
 	C4GraphicsOverlayListAdapt(C4GraphicsOverlay *&pOverlay) : pOverlay(pOverlay) { }
 	void CompileFunc(StdCompiler *pComp);
 	// Default checking / setting
-	bool operator == (C4GraphicsOverlay *pDefault) { return pOverlay == pDefault; }
+	bool operator == (C4GraphicsOverlay *pDefault) const { return pOverlay == pDefault; }
 	void operator = (C4GraphicsOverlay *pDefault) { delete pOverlay; pOverlay = pDefault; }
 };
 

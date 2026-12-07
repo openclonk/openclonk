@@ -33,7 +33,7 @@ public:
 		std::string strBuf;
 		PathType pathType;
 		PathInfo(std::string buf, PathType pathType): strBuf(std::move(buf)), pathType(pathType) {}
-		bool operator==(const PathInfo&other) {return pathType==other.pathType && strBuf==other.strBuf;}
+		bool operator==(const PathInfo&other) const {return pathType==other.pathType && strBuf==other.strBuf;}
 		operator const char*() {return strBuf.c_str();}
 	};
 	typedef std::vector<PathInfo> PathList;

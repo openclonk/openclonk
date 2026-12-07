@@ -67,7 +67,7 @@ struct C4NetFilenameAdapt
 		}
 #endif
 	}
-	template <class T> bool operator == (const T &rVal) { return FileName == rVal; }
+	template <class T> bool operator == (const T &rVal) const { return FileName == rVal; }
 	template <class T> C4NetFilenameAdapt &operator = (const T &rVal) { FileName = rVal; return *this; }
 };
 inline C4NetFilenameAdapt mkNetFilenameAdapt(std::string &FileName) { return C4NetFilenameAdapt(FileName); }

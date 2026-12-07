@@ -573,7 +573,7 @@ bool C4Value::operator == (const C4Value& Value2) const
 		const C4Value *right;
 		inline Seen(Seen *prev, const C4Value *left, const C4Value *right):
 			prev(prev), left(left), right(right) {}
-		inline bool operator == (const Seen& other)
+		inline bool operator == (const Seen& other) const
 		{
 			return left == other.left && right == other.right;
 		}
