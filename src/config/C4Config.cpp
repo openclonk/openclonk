@@ -516,17 +516,12 @@ void C4ConfigGeneral::DeterminePaths()
 	}
 	else
 	{
-		TempPath = "/tmp/";
-	}
-#else
-	// Platforms without a native executable path use the working directory.
-	ExePath = GetWorkingDirectory();
-	AppendBackslash(ExePath);
 #ifdef OC_PLATFORM_WEB
-	TempPath = "/oc/tmp/";
+		TempPath = "/oc/tmp/";
 #else
-	TempPath = "/tmp/";
+		TempPath = "/tmp/";
 #endif
+	}
 #endif
 
 	// Find system-wide data path
