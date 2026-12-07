@@ -48,7 +48,7 @@ namespace Ogre
 
 		// Only read directly into T when T is trivially copyable (i.e., allows bit-wise copy)
 		template<class T>
-		typename std::enable_if<std::is_pod<T>::value && !std::is_pointer<T>::value, T>::type
+		std::enable_if_t<std::is_trivially_copyable_v<T> && !std::is_pointer_v<T>, T>
 		Peek() const
 		{
 			if (GetRemainingBytes() < sizeof(T))
@@ -59,7 +59,7 @@ namespace Ogre
 		}
 
 		// declaration for non-trivially copyable types
-		template<class T> typename std::enable_if<!std::is_pod<T>::value, T>::type
+		template<class T> std::enable_if_t<!std::is_trivially_copyable_v<T>, T>
 		Peek() const;
 
 		template<class T> T Read()

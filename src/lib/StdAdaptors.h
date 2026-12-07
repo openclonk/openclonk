@@ -277,8 +277,8 @@ struct StdCastAdapt
 	{
 		// Cast
 		static_assert(sizeof(to_t) == sizeof(T), "CastAdapt sanity: sizes match");
-		static_assert(std::is_pod<to_t>::value, "CastAdapt sanity: to-type is POD");
-		static_assert(std::is_pod<T>::value, "CastAdapt sanity: from-type is POD");
+		static_assert(std::is_trivially_copyable_v<to_t>, "CastAdapt sanity: to-type is trivially copyable");
+		static_assert(std::is_trivially_copyable_v<T>, "CastAdapt sanity: from-type is trivially copyable");
 		to_t vVal;
 		std::memcpy(&vVal, &rValue, sizeof(to_t));
 		pComp->Value(vVal);
