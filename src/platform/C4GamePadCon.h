@@ -32,17 +32,26 @@ class C4GamePadControl
 {
 #ifdef HAVE_SDL
 public:
-	enum {
-		FEED_BUTTONS = 1,
-		FEED_MOVED   = 2,
-	};
 	// Called from C4AppSDL
-	void FeedEvent(const SDL_Event& e, int feed);
+	void FeedEvent(const SDL_Event& e);
 	void CheckGamePad(const SDL_Event& e);
 private:
-	std::set<C4KeyCode> PressedAxis; // for button emulation
-	std::map<C4KeyCode, SDL_Event> AxisEvents; // for analog movement events
-	std::map<int32_t, std::shared_ptr<C4GamePadOpener> > Gamepads; // gamepad instance id -> gamepad
+	struct AxisState
+	{
+		int32_t strength{0};
+		bool pending{false};
+	};
+	struct GamepadState
+	{
+		std::shared_ptr<C4GamePadOpener> device;
+		std::set<C4KeyCode> pressedButtons;
+		std::map<C4KeyCode, AxisState> axes;
+	};
+	std::map<SDL_JoystickID, GamepadState> Gamepads;
+	bool controllersInitialized{false};
+	bool hapticsInitialized{false};
+
+	void AddGamePad(int deviceIndex);
 #endif
 public:
 	static const int32_t MaxStrength = 32767; // 2^15 - 1
@@ -64,7 +73,7 @@ class C4GamePadOpener
 	int32_t player = -1;
 
 public:
-	C4GamePadOpener(int iGamePad);
+	explicit C4GamePadOpener(int deviceIndex);
 	~C4GamePadOpener();
 
 	// A gamepad can be assigned to a player.
@@ -79,8 +88,13 @@ public:
 	void StopRumble();
 
 #ifdef HAVE_SDL
-	SDL_GameController *controller;
-	SDL_Haptic *haptic;
+private:
+	friend class C4GamePadControl;
+	void Close();
+
+	SDL_GameController *controller{nullptr};
+	SDL_Haptic *haptic{nullptr};
+	SDL_JoystickID id{-1};
 #endif
 };
 

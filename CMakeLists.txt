@@ -55,6 +55,12 @@ else()
 endif()
 
 project (openclonk CXX C)
+if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+	set(OC_PLATFORM_WEB ON)
+	if(CMAKE_VERSION VERSION_LESS 3.16 OR HEADLESS_ONLY OR C4GROUP_TOOL_ONLY)
+		message(FATAL_ERROR "The Web client needs CMake 3.16+ and a separate native tools build.")
+	endif()
+endif()
 
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -78,6 +84,11 @@ option(WITH_AUTOMATIC_UPDATE "Automatic updates are downloaded from the project 
 CMAKE_DEPENDENT_OPTION(WITH_APPDIR_INSTALLATION "Install into an AppDir" OFF "UNIX AND NOT APPLE AND WITH_AUTOMATIC_UPDATE" OFF)
 option(HEADLESS_ONLY "Only build headless parts. Somewhat reduces dependencies. (still needs libpng because that one's small and hard to remove.) Only tested with make/gcc/linux." OFF)
 option(C4GROUP_TOOL_ONLY "Only build c4group binary." OFF)
+if(OC_PLATFORM_WEB)
+	set(USE_SDL_MAINLOOP ON)
+	set(WITH_AUTOMATIC_UPDATE OFF)
+	set(WITH_APPDIR_INSTALLATION OFF)
+endif()
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ${PROJECT_FOLDERS})
 
@@ -91,7 +102,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Try to enable link-time optimization / link-time code generation /
 # interprocedural optimization for release builds.
-if(POLICY CMP0069)
+if(POLICY CMP0069 AND NOT OC_PLATFORM_WEB)
 	cmake_policy(SET CMP0069 NEW)
 
 	include(CheckIPOSupported)
@@ -103,7 +114,7 @@ if(POLICY CMP0069)
 	else()
 		message(WARNING "IPO is not supported: ${output}")
 	endif()
-else()
+elseif(NOT OC_PLATFORM_WEB)
 	message(WARNING "IPO is not supported because CMake is too old")
 endif()
 
@@ -212,6 +223,7 @@ CHECK_CXX_SOURCE_COMPILES("#include <getopt.h>\nint main(int argc, char * argv[]
 ############################################################################
 # Locate libraries
 ############################################################################
+if(NOT OC_PLATFORM_WEB)
 SET(JPEG_NAMES ${JPEG_NAMES} libjpeg jpeg-static)
 if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	find_package(Freetype REQUIRED)
@@ -223,6 +235,7 @@ endif()
 
 # Needed for c4group
 find_package(ZLIB REQUIRED)
+include_directories(${ZLIB_INCLUDE_DIRS})
 
 if (NOT C4GROUP_TOOL_ONLY)
 	find_package(JPEG REQUIRED)
@@ -237,6 +250,8 @@ if (NOT C4GROUP_TOOL_ONLY)
 		find_package("Threads" REQUIRED)
 		SET(HAVE_PTHREAD ${CMAKE_USE_PTHREADS_INIT} CACHE INTERNAL "libpthread available")
 	endif()
+endif()
+
 endif()
 
 # FINDLIB works the same as find_library, but also marks the resulting var as
@@ -263,7 +278,9 @@ endif()
 
 if (NOT C4GROUP_TOOL_ONLY)
 	# TinyXML
-	find_package(TinyXML)
+	if(NOT OC_PLATFORM_WEB)
+		find_package(TinyXML)
+	endif()
 	if(NOT TinyXML_FOUND)
 		add_subdirectory(thirdparty/tinyxml)
 		set_property(TARGET tinyxml PROPERTY FOLDER "Third-party libraries")
@@ -274,14 +291,14 @@ if (NOT C4GROUP_TOOL_ONLY)
 	include_directories(SYSTEM ${TinyXML_INCLUDE_DIRS})
 endif()
 
-if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
+if(NOT OC_PLATFORM_WEB AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	find_package(OpenGL)
 	find_package(Epoxy REQUIRED)
 	include_directories(${Epoxy_INCLUDE_DIRS})
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY)
-	if(UNIX AND NOT APPLE)
+	if(UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB)
 		FINDLIB(X11_LIBRARIES X11)
 
 		set(Backward_DIR thirdparty/backward-cpp)
@@ -311,7 +328,7 @@ if (WIN32)
 	set(HAVE_DBGHELP ${DBGHELP_FOUND})
 endif()
 
-if(NOT C4GROUP_TOOL_ONLY)
+if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	find_package(Upnp)
 	if(UPNP_FOUND)
 		include_directories(SYSTEM ${UPNP_INCLUDE_DIR})
@@ -362,8 +379,23 @@ endif()
 ############################################################################
 # native tools
 ############################################################################
+if(OC_PLATFORM_WEB)
+	set(HAVE_SDL ON)
+	set(Audio_TK "SDL_Mixer" CACHE STRING "Browser audio backend (SDL_Mixer or none)")
+	if(Audio_TK STREQUAL "SDL_Mixer")
+		set(Audio_TK_UPPER SDL_MIXER)
+	elseif(Audio_TK STREQUAL "none")
+		set(Audio_TK_UPPER NONE)
+	else()
+		message(FATAL_ERROR "The Web client supports Audio_TK=SDL_Mixer or none.")
+	endif()
+	include(OpenClonkWeb)
+endif()
 IF(CMAKE_CROSSCOMPILING)
 	SET(IMPORT_NATIVE_TOOLS "IMPORT_NATIVE_TOOLS-NOTFOUND" CACHE FILEPATH "Export file from a native build")
+	if(NOT EXISTS "${IMPORT_NATIVE_TOOLS}")
+		message(FATAL_ERROR "Set IMPORT_NATIVE_TOOLS to NativeToolsExport.cmake from a native tools build.")
+	endif()
 	INCLUDE(${IMPORT_NATIVE_TOOLS})
 	SET(native_c4group native-c4group)
 	SET(native_oc-licenses-into-code native-oc-licenses-into-code)
@@ -375,7 +407,7 @@ ENDIF()
 ############################################################################
 # generated source files
 ############################################################################
-if(NOT C4GROUP_TOOL_ONLY)
+if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	find_program(GLIB_COMPILE_RESOURCES glib-compile-resources)
 
 	add_custom_command(
@@ -680,6 +712,7 @@ set(OC_CLONK_SOURCES
 	src/network/C4GameControlNetwork.cpp
 	src/network/C4GameControlNetwork.h
 	src/network/C4HTTP.cpp
+	$<$<BOOL:${OC_PLATFORM_WEB}>:src/network/C4HTTPWeb.cpp>
 	src/network/C4HTTP.h
 	src/network/C4InteractiveThread.cpp
 	src/network/C4InteractiveThread.h
@@ -1104,7 +1137,7 @@ endif()
 if(HAVE_PTHREAD)
 	target_link_libraries(libmisc pthread)
 endif()
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB)
 	target_link_libraries(libmisc rt)
 endif()
 
@@ -1209,10 +1242,17 @@ add_library(libopenclonk STATIC
 
 target_link_libraries(libopenclonk ${PNG_LIBRARIES})
 
+if(OC_PLATFORM_WEB)
+	foreach(engine_lib libmisc libc4script libopenclonk)
+		target_link_libraries(${engine_lib} openclonk-web-dependencies)
+	endforeach()
+endif()
+
 target_compile_definitions(libmisc PRIVATE "COMPILED_AS_C4LIBRARY")
 target_compile_definitions(libc4script PRIVATE "COMPILED_AS_C4LIBRARY")
 target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
 
+if(NOT OC_PLATFORM_WEB)
 add_executable(c4script
 	include/c4script/c4script.h
 	src/script/C4ScriptMain.cpp
@@ -1228,6 +1268,8 @@ target_link_libraries(c4script
 	libc4script
 	${GETOPT_LIBRARIES}
 )
+
+endif()
 
 if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	add_executable(openclonk WIN32 MACOSX_BUNDLE
@@ -1281,7 +1323,11 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 	endif()
 endif()
 
-if(NOT C4GROUP_TOOL_ONLY)
+if(OC_PLATFORM_WEB)
+	oc_configure_web_client(openclonk)
+endif()
+
+if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	add_executable(openclonk-server
 		${OC_SYSTEM_SOURCES}
 		${OC_CLONK_SOURCES}
@@ -1338,6 +1384,7 @@ if(GTK3_FOUND AND GTK3_gtksourceview_FOUND AND NOT HEADLESS_ONLY AND NOT C4GROUP
 	endif()
 endif()
 
+if(NOT OC_PLATFORM_WEB)
 add_executable(c4group
 	src/c4group/C4GroupMain.cpp
 )
@@ -1360,6 +1407,8 @@ if(NOT C4GROUP_TOOL_ONLY)
 	if(WIN32)
 		target_link_libraries(libmisc iphlpapi ws2_32)
 	endif()
+endif()
+
 endif()
 
 set_property(DIRECTORY APPEND PROPERTY COMPILE_DEFINITIONS $<$<CONFIG:Debug>:_DEBUG>)
@@ -1462,7 +1511,7 @@ endif()
 ############################################################################
 # Miscellaneous
 ############################################################################
-if(NOT C4GROUP_TOOL_ONLY)
+if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	add_subdirectory(tests)
 endif()
 
@@ -1491,6 +1540,9 @@ endif()
 ############################################################################
 # installation
 ############################################################################
+if(OC_PLATFORM_WEB)
+	return()
+endif()
 # Don't allow installation for WITH_AUTOMATIC_UPDATE because otherwise
 # the installed binary wouldn't find its game data in the system data path.
 IF(WITH_AUTOMATIC_UPDATE)

@@ -1,0 +1,417 @@
+import { ASSET_ROOT, loadManifest, stageAssets } from "./assets.mjs";
+import { createFlushQueue, prepareStorage } from "./storage.mjs";
+import { SCENARIOS, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
+
+const byId = (id) => document.getElementById(id);
+let canvas = byId("canvas");
+const status = byId("status");
+const storageStatus = byId("storage-status");
+const fileStatus = byId("file-status");
+const progress = byId("progress");
+const scenario = byId("scenario");
+const player = byId("player");
+const exportFile = byId("export-file");
+const importFile = byId("import-file");
+const baseURL = new URL(".", import.meta.url);
+const bundled = SCENARIOS.map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
+const graphicsLossMessage = "Graphics context lost. Return to the launcher to resume your last save.";
+let module;
+let loading;
+let flush = () => Promise.resolve(false);
+let activeStorage;
+let state = "loading";
+let editing = false;
+let skippedMusic = false;
+let graphicsContextLost = false;
+let linkedScenarioName = new URL(location.href).searchParams.get("scenario");
+
+function setStatus(next, message) {
+  state = next;
+  status.dataset.state = next;
+  status.toggleAttribute("data-error", next === "error");
+  status.textContent = message;
+}
+
+function setStorageStatus(next, message) {
+  storageStatus.dataset.state = next;
+  storageStatus.toggleAttribute("data-error", next === "error");
+  storageStatus.textContent = message;
+}
+
+function setFileStatus(message, error = false) {
+  fileStatus.toggleAttribute("data-error", error);
+  fileStatus.textContent = message;
+}
+
+function emit(name, detail) {
+  window.dispatchEvent(new CustomEvent(`openclonk:${name}`, { detail }));
+}
+
+function filename(path) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+function replaceOptions(select, entries, emptyLabel) {
+  const current = select.value;
+  select.replaceChildren(...entries.map(([path, label]) => new Option(label, path)));
+  if (!entries.length) select.add(new Option(emptyLabel, ""));
+  if (entries.some(([path]) => path === current)) select.value = current;
+}
+
+function updateControls() {
+  byId("start").disabled = state !== "ready" || editing || !player.value;
+  byId("create").disabled = editing;
+  importFile.disabled = editing || (state !== "ready" && state !== "exited");
+  byId("export").disabled = !exportFile.value;
+}
+
+function refreshFiles() {
+  const players = listArchives(module.FS, "player");
+  const saves = listArchives(module.FS, "save");
+  const playerOptions = players.map((path) => [path, filename(path)]);
+  const saveOptions = saves.map((path) => [path, `Save · ${path.split("/").slice(4).join("/")}`]);
+  replaceOptions(player, playerOptions, "Create or import a player");
+  replaceOptions(scenario, [...bundled, ...saveOptions]);
+  replaceOptions(exportFile, [...playerOptions, ...saveOptions], "No files available");
+  updateControls();
+}
+
+function waitForStartup(promise, signal) {
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) cancel();
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+  });
+}
+
+function checkBrowser() {
+  if (!window.isSecureContext || !globalThis.crypto?.subtle) {
+    throw new Error("Serve OpenClonk over HTTPS or from localhost.");
+  }
+  const probe = document.createElement("canvas").getContext("webgl2");
+  if (!probe) throw new Error("OpenClonk requires WebGL 2. Enable hardware acceleration and retry.");
+  probe.getExtension("WEBGL_lose_context")?.loseContext();
+}
+
+async function boot() {
+  if (loading) return;
+  graphicsContextLost = false;
+  loading = new AbortController();
+  const { signal } = loading;
+  let preparedStorage;
+  byId("cancel").hidden = false;
+  byId("retry").hidden = true;
+  progress.hidden = false;
+  progress.removeAttribute("value");
+  setStatus("loading", "Checking game files…");
+  try {
+    checkBrowser();
+    const manifest = await loadManifest(baseURL, signal);
+    status.dataset.buildId = manifest.buildId;
+    signal.throwIfAborted();
+    setStatus("loading", "Loading the game engine…");
+    const { default: createModule } = await waitForStartup(import("./openclonk.mjs"), signal);
+    const instance = await waitForStartup(createModule({
+      canvas,
+      noInitialRun: true,
+      locateFile: (path) => new URL(path, baseURL).href,
+      print: (text) => console.info(text),
+      printErr: (text) => console.error(text),
+      onAbort: (reason) => {
+        if (module && (state === "starting" || state === "running")) {
+          stopWithError(`The engine stopped: ${reason}`);
+        }
+      },
+    }), signal);
+    if (!instance.FS || typeof instance.callMain !== "function") {
+      throw new Error("The engine must export FS and callMain.");
+    }
+
+    const skipped = await stageAssets(instance.FS, manifest, baseURL, signal, (path, received, total) => {
+      status.textContent = `Loading ${path}…`;
+      progress.max = total;
+      progress.value = received;
+    });
+    signal.throwIfAborted();
+    progress.removeAttribute("value");
+    setStatus("loading", "Opening browser storage…");
+    preparedStorage = await prepareStorage(instance, navigator.locks);
+    signal.throwIfAborted();
+
+    module = instance;
+    activeStorage = preparedStorage;
+    skippedMusic = skipped.length > 0;
+    flush = createFlushQueue(preparedStorage.sync, (next, error) => {
+      if (next === "saving") setStorageStatus(next, "Saving to browser storage…");
+      if (next === "saved") setStorageStatus(next, "Saved to browser storage.");
+      if (next === "error") setStorageStatus(next, `Browser save failed. Download your files. ${error.message ?? error}`);
+    });
+    if (preparedStorage.temporaryReason) {
+      setStorageStatus("temporary", `Temporary storage. Download your files before reloading. ${preparedStorage.temporaryReason}`);
+    } else {
+      setStorageStatus("available", "Browser storage is available.");
+    }
+    byId("sync").disabled = !preparedStorage.sync;
+    wireEngine(instance);
+    refreshFiles();
+    byId("launcher").hidden = false;
+    byId("reload").hidden = true;
+    byId("files").hidden = false;
+    setStatus("ready", skippedMusic ? "Ready to play. The optional music pack could not be loaded." : "Ready to play.");
+    updateControls();
+  } catch (error) {
+    preparedStorage?.close();
+    module = undefined;
+    if (signal.aborted) setStatus("cancelled", "Loading cancelled.");
+    else {
+      console.error(error);
+      setStatus("error", `Could not load OpenClonk. ${error.message ?? error}`);
+    }
+    byId("retry").hidden = false;
+  } finally {
+    loading = undefined;
+    byId("cancel").hidden = true;
+    progress.hidden = true;
+  }
+  if (state === "ready" && linkedScenarioName !== null) {
+    const linkedPath = linkedScenarioPath(linkedScenarioName);
+    linkedScenarioName = null;
+    if (!linkedPath) {
+      setStatus("ready", "Unknown scenario in this link. Choose a scenario to start.");
+      return;
+    }
+    scenario.value = linkedPath;
+    if (!player.value) {
+      await addArchive(async () => ({ kind: "player", ...await createProfile("Player") }));
+    }
+    startGame();
+  }
+}
+
+function wireEngine(instance) {
+  instance.onOpenClonkReady = () => {
+    if (state !== "starting") return;
+    byId("save-game").disabled = false;
+    byId("end-game").disabled = false;
+    setStatus("running", skippedMusic ? "Game running without the optional music pack." : "Game running.");
+    emit("ready", {});
+  };
+  instance.onOpenClonkFilesChanged = () => {
+    refreshFiles();
+    const saved = flush();
+    emit("files-changed", {});
+    return saved;
+  };
+  instance.onOpenClonkExit = (code) => {
+    if (state !== "starting" && state !== "running") return;
+    showExitControls();
+    if (graphicsContextLost) setStatus("exited", graphicsLossMessage);
+    else if (code === 1) setStatus("error", "The engine was unable to start or complete the game.");
+    else setStatus("exited", "Game ended.");
+    refreshFiles();
+    void flush();
+    emit("exit", { status: code });
+  };
+  instance.onOpenClonkLog = (text) => emit("log", { text: String(text) });
+}
+
+function showExitControls() {
+  byId("game").hidden = true;
+  byId("save-game").disabled = true;
+  byId("end-game").disabled = true;
+  byId("reload").hidden = false;
+  if (document.fullscreenElement === canvas) void document.exitFullscreen().catch(() => {});
+}
+
+function stopWithError(message) {
+  showExitControls();
+  setStatus("error", message);
+  updateControls();
+}
+
+function resumeAudio(reportUnavailable = false) {
+  const context = module?.SDL2?.audioContext;
+  if (!context) {
+    if (reportUnavailable) setStatus(state, "The engine has not opened an audio device.");
+    return;
+  }
+  if (context.state === "running") return;
+  try {
+    void context.resume().catch((error) => console.warn("Unable to resume game audio", error));
+  } catch (error) {
+    console.warn("Unable to resume game audio", error);
+  }
+}
+
+async function addArchive(work) {
+  if (editing || (state !== "ready" && state !== "exited")) return;
+  editing = true;
+  updateControls();
+  setFileStatus("");
+  try {
+    const { kind, filename: name, bytes } = await work();
+    const path = storeArchive(module.FS, kind, name, bytes);
+    refreshFiles();
+    (kind === "player" ? player : scenario).value = path;
+    exportFile.value = path;
+    setFileStatus(`Added ${filename(path)}.`);
+    await flush();
+  } catch (error) {
+    setFileStatus(error.message ?? String(error), true);
+  } finally {
+    editing = false;
+    updateControls();
+  }
+}
+
+function downloadSelected() {
+  try {
+    const bytes = module.FS.readFile(exportFile.value);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename(exportFile.value);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  } catch (error) {
+    setFileStatus(`Download failed. ${error.message ?? error}`, true);
+  }
+}
+
+function startGame() {
+  if (state !== "ready" || editing || !player.value) return;
+  try {
+    const argv = launchArguments(scenario.value, player.value);
+    setStatus("starting", "Starting the game…");
+    byId("launcher").hidden = true;
+    byId("game").hidden = false;
+    updateControls();
+    canvas.focus({ preventScroll: true });
+    // Keep callMain in the Start gesture so SDL can open its AudioContext there.
+    const code = module.callMain(argv);
+    if (typeof code === "number" && code !== 0) module.onOpenClonkExit(code);
+  } catch (error) {
+    if (error !== "unwind") {
+      console.error(error);
+      stopWithError(`Could not start OpenClonk. ${error.message ?? error}`);
+    }
+  } finally {
+    resumeAudio();
+  }
+}
+
+byId("launch-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  startGame();
+});
+
+byId("create-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = byId("player-name");
+  void addArchive(async () => {
+    const profile = await createProfile(input.value);
+    input.value = "";
+    return { kind: "player", ...profile };
+  });
+});
+
+importFile.addEventListener("change", () => {
+  const file = importFile.files[0];
+  importFile.value = "";
+  if (file) void addArchive(() => readImport(file));
+});
+player.addEventListener("change", updateControls);
+exportFile.addEventListener("change", updateControls);
+byId("export").addEventListener("click", downloadSelected);
+byId("sync").addEventListener("click", () => {
+  refreshFiles();
+  void flush();
+});
+byId("audio").addEventListener("click", () => {
+  resumeAudio(true);
+  canvas.focus({ preventScroll: true });
+});
+byId("fullscreen").addEventListener("click", () => {
+  canvas.focus({ preventScroll: true });
+  if (!canvas.requestFullscreen) {
+    setStatus(state, "Fullscreen is unavailable in this browser.");
+    return;
+  }
+  void canvas.requestFullscreen().catch((error) => setStatus(state, `Fullscreen failed. ${error.message}`));
+});
+byId("cancel").addEventListener("click", () => {
+  setStatus("loading", "Cancelling…");
+  byId("cancel").disabled = true;
+  loading?.abort();
+});
+byId("retry").addEventListener("click", () => {
+  byId("cancel").disabled = false;
+  void boot();
+});
+byId("save-game").addEventListener("click", async () => {
+  if (state !== "running") return;
+  const button = byId("save-game");
+  button.disabled = true;
+  try {
+    if (!module._OpenClonkWebSave()) throw new Error("The engine could not save this game.");
+    if (await flush()) setFileStatus("Quick save stored in this browser.");
+    else setFileStatus("Quick save is available to download.");
+  } catch (error) {
+    setFileStatus(error.message ?? String(error), true);
+  } finally {
+    if (state === "running") button.disabled = false;
+    canvas.focus({ preventScroll: true });
+  }
+});
+
+function requestEnd() {
+  if (state !== "running" && state !== "starting") return;
+  byId("save-game").disabled = true;
+  byId("end-game").disabled = true;
+  module._OpenClonkWebQuit();
+}
+
+byId("end-game").addEventListener("click", requestEnd);
+byId("reload").addEventListener("click", async () => {
+  if (loading) return;
+  // A WebGL context keeps its browser-global event handlers until its canvas is replaced.
+  const button = byId("reload");
+  button.disabled = true;
+  const persisted = await flush();
+  if (!persisted && activeStorage && !confirm("Browser storage did not save. Export your files before ending this session. Continue?")) {
+    button.disabled = false;
+    return;
+  }
+  activeStorage?.close();
+  activeStorage = undefined;
+  module = undefined;
+  flush = () => Promise.resolve(false);
+  const freshCanvas = canvas.cloneNode(false);
+  canvas.replaceWith(freshCanvas);
+  canvas = freshCanvas;
+  bindCanvas();
+  await boot();
+  button.disabled = false;
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") void flush();
+});
+window.addEventListener("pagehide", () => { void flush(); });
+function bindCanvas() {
+  for (const event of ["pointerup", "keydown"])
+    canvas.addEventListener(event, () => resumeAudio(), { capture: true });
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    if (state === "running" || state === "starting") {
+      graphicsContextLost = true;
+      setStatus(state, graphicsLossMessage);
+      requestEnd();
+    }
+  });
+}
+
+bindCanvas();
+void boot();

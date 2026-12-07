@@ -1,0 +1,16 @@
+{
+  "enabled": false,
+  "port": 8443,
+  "tls": {
+    "key": "local-tls-key.pem",
+    "cert": "local-tls-cert.pem"
+  },
+  "grantKeyFile": "local-grant-key.pem",
+  "rooms": {
+    "test-room": {
+      "target": { "host": "127.0.0.1", "port": 11112 },
+      "origins": ["https://127.0.0.1:5173"],
+      "maxPlayers": 4
+    }
+  }
+}

@@ -27,7 +27,7 @@
 #endif
 
 #ifndef USE_CONSOLE
-#include <epoxy/gl.h>
+#include "graphics/C4GL.h"
 #endif
 
 #include <stack>
@@ -303,25 +303,62 @@ public:
 			glUniform4fv(pShader->GetUniform(iUniform), iLength, pVals);
 	}
 
+#ifdef OC_PLATFORM_WEB
+private:
+	template<int Rows, int Columns>
+	void SetWebUniformMatrix(int uniform, int count, const float *values,
+	                         decltype(&glUniformMatrix4fv) upload) const
+	{
+		if (!pShader->HaveUniform(uniform) || count <= 0) return;
+		constexpr int Size = Rows * Columns;
+		float single[Size];
+		std::vector<float> multiple;
+		if (count > 1) multiple.resize(static_cast<size_t>(count) * Size);
+		float *columns = count == 1 ? single : multiple.data();
+		for (int i = 0; i < count; ++i)
+			for (int row = 0; row < Rows; ++row)
+				for (int col = 0; col < Columns; ++col)
+					columns[i * Size + col * Rows + row] = values[i * Size + row * Columns + col];
+		upload(pShader->GetUniform(uniform), count, GL_FALSE, columns);
+	}
+public:
+#endif
+
 	// Matrices are in row-major order
 	void SetUniformMatrix2x3fv(int iUniform, int iLength, const float* pVals) const {
+#ifdef OC_PLATFORM_WEB
+		SetWebUniformMatrix<2, 3>(iUniform, iLength, pVals, glUniformMatrix3x2fv);
+#else
 		if (pShader->HaveUniform(iUniform))
 			glUniformMatrix3x2fv(pShader->GetUniform(iUniform), iLength, GL_TRUE, pVals);
+#endif
 	}
 
 	void SetUniformMatrix3x3fv(int iUniform, int iLength, const float *pVals) const {
+#ifdef OC_PLATFORM_WEB
+		SetWebUniformMatrix<3, 3>(iUniform, iLength, pVals, glUniformMatrix3fv);
+#else
 		if (pShader->HaveUniform(iUniform))
 			glUniformMatrix3fv(pShader->GetUniform(iUniform), iLength, GL_TRUE, pVals);
+#endif
 	}
 
 	void SetUniformMatrix3x4fv(int iUniform, int iLength, const float *pVals) const {
+#ifdef OC_PLATFORM_WEB
+		SetWebUniformMatrix<3, 4>(iUniform, iLength, pVals, glUniformMatrix4x3fv);
+#else
 		if (pShader->HaveUniform(iUniform))
 			glUniformMatrix4x3fv(pShader->GetUniform(iUniform), iLength, GL_TRUE, pVals);
+#endif
 	}
 
 	void SetUniformMatrix4x4fv(int iUniform, int iLength, const float* pVals) const {
+#ifdef OC_PLATFORM_WEB
+		SetWebUniformMatrix<4, 4>(iUniform, iLength, pVals, glUniformMatrix4fv);
+#else
 		if (pShader->HaveUniform(iUniform))
 			glUniformMatrix4fv(pShader->GetUniform(iUniform), iLength, GL_TRUE, pVals);
+#endif
 	}
 
 	void SetUniformMatrix3x3(int iUniform, const StdMeshMatrix& matrix)
@@ -344,8 +381,12 @@ public:
 
 	void SetUniformMatrix3x4(int iUniform, const StdMeshMatrix& matrix)
 	{
+#ifdef OC_PLATFORM_WEB
+		SetUniformMatrix3x4fv(iUniform, 1, matrix.data());
+#else
 		if (pShader->HaveUniform(iUniform))
 			glUniformMatrix4x3fv(pShader->GetUniform(iUniform), 1, GL_TRUE, matrix.data());
+#endif
 	}
 
 	void SetUniformMatrix4x4(int iUniform, const StdMeshMatrix& matrix)
@@ -359,8 +400,12 @@ public:
 
 	void SetUniformMatrix4x4(int iUniform, const StdProjectionMatrix& matrix)
 	{
+#ifdef OC_PLATFORM_WEB
+		SetUniformMatrix4x4fv(iUniform, 1, matrix.data());
+#else
 		if (pShader->HaveUniform(iUniform))
 			glUniformMatrix4fv(pShader->GetUniform(iUniform), 1, GL_TRUE, matrix.data());
+#endif
 	}
 
 	void Start();

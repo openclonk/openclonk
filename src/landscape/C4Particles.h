@@ -21,7 +21,7 @@
 
 #include <pcg/pcg_random.hpp>
 #ifndef USE_CONSOLE
-#include <epoxy/gl.h>
+#include "graphics/C4GL.h"
 #endif
 #include "graphics/C4Shader.h"
 
@@ -444,6 +444,7 @@ public:
 class C4ParticleSystem
 {
 #ifndef USE_CONSOLE
+#ifndef OC_PLATFORM_WEB
 	class CalculationThread : public StdThread
 	{
 	protected:
@@ -452,6 +453,7 @@ class C4ParticleSystem
 		CalculationThread() { StdThread::Start(); }
 	};
 	friend class CalculationThread;
+#endif
 
 private:
 	// contains an array with indices for vertices, separated by a primitive restart index
@@ -461,8 +463,10 @@ private:
 	void PreparePrimitiveRestartIndices(uint32_t forSize);
 
 	CStdCSec particleListAccessMutex;
+#ifndef OC_PLATFORM_WEB
 	CStdEvent frameCounterAdvancedEvent;
 	CalculationThread calculationThread;
+#endif
 
 	int currentSimulationTime; // in game time
 
@@ -481,7 +485,11 @@ public:
 	void CalculateNextStep()
 	{
 #ifndef USE_CONSOLE
+#ifdef OC_PLATFORM_WEB
+		ExecuteCalculation();
+#else
 		frameCounterAdvancedEvent.Set();
+#endif
 #endif
 	}
 	// resets the internal state of the particle system and unloads all definitions

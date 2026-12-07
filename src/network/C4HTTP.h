@@ -20,12 +20,14 @@
 
 #include <map>
 
+#ifndef OC_PLATFORM_WEB
 #define CURL_STRICTER
 #include <curl/curl.h>
 // TODO: Replace the include with forward declaration once we stop supporting
 // ancient curl that typedefs these to void
 //typedef struct Curl_multi CURLM;
 //typedef struct Curl_easy CURL;
+#endif
 
 const int C4HTTPQueryTimeout = 10; // (s)
 
@@ -39,8 +41,10 @@ public:
 
 private:
 
+#ifndef OC_PLATFORM_WEB
 	CURLM *MultiHandle{nullptr};
 	CURL *CurlHandle{nullptr};
+#endif
 
 #ifdef STDSCHEDULER_USE_EVENTS
 	// event indicating network activity
@@ -66,12 +70,14 @@ private:
 	class C4InteractiveThread *pNotify{nullptr};
 
 	// CURL callbacks
+#ifndef OC_PLATFORM_WEB
 	static size_t SWriteCallback(char *ptr, size_t size, size_t nmemb, void *userdata);
 	size_t WriteCallback(char *ptr, size_t realsize);
 	static int SProgressCallback(void *clientp, int64_t dltotal, int64_t dlnow, int64_t ultotal, int64_t ulnow);
 	int ProgressCallback(int64_t dltotal, int64_t dlnow, int64_t ultotal, int64_t ulnow);
 	static int SSocketCallback(CURL *easy, SOCKET s, int what, void *userp, void *socketp);
 	int SocketCallback(CURL *easy, SOCKET s, int what, void *socketp);
+#endif
 
 protected:
 	StdCopyBuf ResultBin; // set if fBinary
@@ -83,7 +89,14 @@ public:
 	bool Query(const StdBuf &Data, bool fBinary);
 	bool Query(const char *szData, bool fBinary) { return Query(StdBuf(szData, SLen(szData)), fBinary); }
 
-	bool isBusy() const { return !!CurlHandle; }
+	bool isBusy() const
+	{
+#ifdef OC_PLATFORM_WEB
+		return false;
+#else
+		return !!CurlHandle;
+#endif
+	}
 	bool isConnected() const { return iDownloadedSize + iTotalSize != 0; }
 	bool isSuccess() const { return fSuccess; }
 	size_t getTotalSize() const { return iTotalSize; }

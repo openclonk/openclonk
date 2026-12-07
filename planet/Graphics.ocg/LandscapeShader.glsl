@@ -10,13 +10,31 @@ uniform sampler2D landscapeTex[2];
 uniform sampler2D scalerTex;
 uniform sampler2DArray materialTex;
 
-// Resolution of the landscape texture
+// Dimensions of the full landscape, including when metadata is tiled.
 uniform vec2 resolution;
+#ifdef OC_PLATFORM_WEB
+// Tile origin in world pixels, followed by the border-inclusive texture size.
+uniform vec4 metadataTile;
+#endif
+
+// Use for either metadata surface when sampling from a world UV.
+vec2 landscapeMetadataCoord(vec2 worldUV)
+{
+#ifdef OC_PLATFORM_WEB
+	return (worldUV * resolution - metadataTile.xy) / metadataTile.zw;
+#else
+	return worldUV;
+#endif
+}
 
 // Center position
 uniform vec2 center;
 // Texture map
+#ifdef OC_PLATFORM_WEB
+uniform sampler2D matMapTex;
+#else
 uniform sampler1D matMapTex;
+#endif
 uniform float materialDepth;
 uniform vec2 materialSize;
 
@@ -33,7 +51,11 @@ const vec2 scalerPixel = vec2(scalerStepX.x, scalerStepY.y) / 3.0;
 
 vec4 queryMatMap(int pix)
 {
+#ifdef OC_PLATFORM_WEB
+	return texelFetch(matMapTex, ivec2(pix, 0), 0);
+#else
 	return texture(matMapTex, float(pix) / 2.0 / 256.0 + 0.5 / 2.0 / 256.0);
+#endif
 }
 
 slice(init)
@@ -72,8 +94,8 @@ slice(coordinate)
 slice(texture)
 {
 	// our pixel color (without/with interpolation)
-	vec4 landscapePx = texture(landscapeTex[0], centerCoo);
-	vec4 realLandscapePx = texture(landscapeTex[0], texCoo);
+	vec4 landscapePx = texture(landscapeTex[0], landscapeMetadataCoord(centerCoo));
+	vec4 realLandscapePx = texture(landscapeTex[0], landscapeMetadataCoord(texCoo));
 
 	// find scaler coordinate
 	vec2 scalerCoo = scalerOffset + mod(pixelCoo, vec2(1.0, 1.0)) * scalerPixel;
@@ -87,7 +109,7 @@ slice(texture)
 	// Get "second" landscape pixel
 	vec2 centerCoo2 = centerCoo + fullStep * floor(vec2(-0.5, -0.5) +
 	                                               scalerPx.gb * 255.0 / 64.0);
-	vec4 landscapePx2 = texture(landscapeTex[0], centerCoo2);
+	vec4 landscapePx2 = texture(landscapeTex[0], landscapeMetadataCoord(centerCoo2));
 
 }
 
@@ -105,9 +127,9 @@ slice(material)
 	int matMapIx = f2i(landscapePx.r);
 	vec4 matMap = queryMatMap(2*matMapIx);
 	vec4 matMapX = queryMatMap(2*matMapIx+1);
-	float materialIx = int(matMap.a * (materialDepth - 1) + 0.5);
+	float materialIx = float(int(matMap.a * (materialDepth - 1.0) + 0.5));
 	vec3 matEmit = matMap.rgb;
-	vec3 matSpot = matMapX.rgb * 255.9f / 16.0f;
+	vec3 matSpot = matMapX.rgb * 255.9 / 16.0;
 	float matAngle = matMapX.a;
 
 	// Query material texture pixels
@@ -117,9 +139,9 @@ slice(material)
 	int matMapIx2 = f2i(landscapePx2.r);
 	vec4 matMap2 = queryMatMap(2*matMapIx2);
 	vec4 matMapX2 = queryMatMap(2*matMapIx2+1);
-	float materialIx2 = int(matMap2.a * (materialDepth - 1) + 0.5);
+	float materialIx2 = float(int(matMap2.a * (materialDepth - 1.0) + 0.5));
 	vec3 matEmit2 = matMap2.rgb;
-	vec3 matSpot2 = matMapX2.rgb * 255.9f / 16.0f;
+	vec3 matSpot2 = matMapX2.rgb * 255.9 / 16.0;
 	float matAngle2 = matMapX2.a;
 
 	// Query material texture pixels

@@ -23,7 +23,66 @@
 #include "C4Version.h"
 #include "network/C4Network2.h"
 
-#ifdef _WIN32
+#if defined(OC_PLATFORM_WEB)
+
+#include <emscripten.h>
+
+EM_JS(void, NotifyWebExit, (int status), {
+	if (Module.onOpenClonkExit) Module.onOpenClonkExit(status);
+});
+
+static bool web_ready = false;
+
+extern "C" EMSCRIPTEN_KEEPALIVE int OpenClonkWebSave()
+{
+	if (!web_ready || !Game.IsRunning || Application.fQuitMsgReceived) return 0;
+	return Game.QuickSave("Browser.ocs", "Browser quick save");
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void OpenClonkWebQuit()
+{
+	if (!Application.fQuitMsgReceived)
+		Application.Quit();
+}
+
+EM_JS(void, NotifyWebReady, (), {
+	if (Module.onOpenClonkReady) Module.onOpenClonkReady();
+});
+
+static void RunWebFrame(void *)
+{
+	Application.ScheduleProcs(0);
+	if (!Application.fQuitMsgReceived)
+	{
+		if (!web_ready && Game.IsRunning && Game.FrameCounter > 0)
+		{
+			web_ready = true;
+			NotifyWebReady();
+		}
+		return;
+	}
+
+	emscripten_cancel_main_loop();
+	const int result = Game.fQuitWithError ? C4XRV_Failure : (Game.GameOver ? C4XRV_Completed : C4XRV_Aborted);
+	Application.Clear();
+	web_ready = false;
+	NotifyWebExit(result);
+}
+
+int main(int argc, char *argv[])
+{
+	if (!Application.Init(argc, argv))
+	{
+		Application.Clear();
+		NotifyWebExit(C4XRV_Failure);
+		return C4XRV_Failure;
+	}
+
+	emscripten_set_main_loop_arg(&RunWebFrame, nullptr, 0, false);
+	return 0;
+}
+
+#elif defined(_WIN32)
 #include <shellapi.h>
 
 void InstallCrashHandler();

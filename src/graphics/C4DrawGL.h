@@ -24,7 +24,7 @@
 #include "platform/C4windowswrapper.h"
 #endif
 
-#include <epoxy/gl.h>
+#include "graphics/C4GL.h"
 
 #ifdef USE_COCOA
 #import "platform/ObjectiveCAssociated.h"

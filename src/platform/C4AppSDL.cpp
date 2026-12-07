@@ -21,49 +21,57 @@
 
 #include "C4Version.h"
 #include "game/C4Application.h"
-#include "graphics/C4DrawGL.h"
+#include "graphics/C4Draw.h"
 #include "gui/C4Gui.h"
 #include "gui/C4MouseControl.h"
+#include "lib/C4Rect.h"
 #include "platform/C4GamePadCon.h"
 #include "platform/C4Window.h"
 
-static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, DWORD& flags)
+static C4Window *GetEventWindow(Uint32 windowID)
 {
-	button = C4MC_Button_None;
-	flags = SDL_GetModState();
+	auto window = SDL_GetWindowFromID(windowID);
+	return window ? static_cast<C4Window *>(SDL_GetWindowData(window, "C4Window")) : nullptr;
+}
 
-	switch (e.button)
+static void DispatchSDLMouse(C4Window *window, int32_t button, int x, int y, DWORD flags)
+{
+	int width, height;
+	SDL_GetWindowSize(window->window, &width, &height);
+	C4Rect drawable;
+	if (width <= 0 || height <= 0 || !window->GetSize(&drawable) || drawable.Wdt <= 0 || drawable.Hgt <= 0)
+		return;
+
+	C4GUI::MouseMove(button, static_cast<int64_t>(x) * drawable.Wdt / width,
+	                 static_cast<int64_t>(y) * drawable.Hgt / height, flags, nullptr);
+}
+
+#ifdef OC_PLATFORM_WEB
+// SDL resets keys on browser blur, but a mouse release can be lost to the page.
+static Uint32 webMouseButtons = 0;
+#endif
+
+static int32_t sdlToC4MCBtn(Uint8 button, Uint8 state, Uint8 clicks)
+{
+	switch (button)
 	{
 	case SDL_BUTTON_LEFT:
-		if (e.state == SDL_PRESSED)
-			button = e.clicks == 2 ? C4MC_Button_LeftDouble : C4MC_Button_LeftDown;
-		else
-			button = C4MC_Button_LeftUp;
-		break;
+		if (state == SDL_RELEASED) return C4MC_Button_LeftUp;
+		return clicks == 2 ? C4MC_Button_LeftDouble : C4MC_Button_LeftDown;
 	case SDL_BUTTON_RIGHT:
-		if (e.state == SDL_PRESSED)
-			button = e.clicks == 2 ? C4MC_Button_RightDouble : C4MC_Button_RightDown;
-		else
-			button = C4MC_Button_RightUp;
-		break;
+		if (state == SDL_RELEASED) return C4MC_Button_RightUp;
+		return clicks == 2 ? C4MC_Button_RightDouble : C4MC_Button_RightDown;
 	case SDL_BUTTON_MIDDLE:
-		if (e.state == SDL_PRESSED)
-			button = e.clicks == 2 ? C4MC_Button_MiddleDouble : C4MC_Button_MiddleDown;
-		else
-			button = C4MC_Button_MiddleUp;
-		break;
+		if (state == SDL_RELEASED) return C4MC_Button_MiddleUp;
+		return clicks == 2 ? C4MC_Button_MiddleDouble : C4MC_Button_MiddleDown;
 	case SDL_BUTTON_X1:
-		if (e.state == SDL_PRESSED)
-			button = e.clicks == 2 ? C4MC_Button_X1Double : C4MC_Button_X1Down;
-		else
-			button = C4MC_Button_X1Up;
-		break;
+		if (state == SDL_RELEASED) return C4MC_Button_X1Up;
+		return clicks == 2 ? C4MC_Button_X1Double : C4MC_Button_X1Down;
 	case SDL_BUTTON_X2:
-		if (e.state == SDL_PRESSED)
-			button = e.clicks == 2 ? C4MC_Button_X2Double : C4MC_Button_X2Down;
-		else
-			button = C4MC_Button_X2Up;
-		break;
+		if (state == SDL_RELEASED) return C4MC_Button_X2Up;
+		return clicks == 2 ? C4MC_Button_X2Double : C4MC_Button_X2Down;
+	default:
+		return C4MC_Button_None;
 	}
 }
 
@@ -104,6 +112,9 @@ bool C4AbstractApp::Init(int argc, char * argv[])
 
 void C4AbstractApp::Clear()
 {
+#ifdef OC_PLATFORM_WEB
+	webMouseButtons = 0;
+#endif
 	SDL_Quit();
 }
 
@@ -120,11 +131,11 @@ bool C4AbstractApp::FlushMessages()
 
 	// Handle pending SDL messages
 	SDL_Event event;
-	while (SDL_PollEvent(&event))
+	while (!fQuitMsgReceived && SDL_PollEvent(&event))
 	{
 		HandleSDLEvent(event);
 	}
-	return true;
+	return !fQuitMsgReceived;
 }
 
 #define SDL_SCANCODE_KEYCODE \
@@ -241,7 +252,7 @@ static C4KeyCode sdl_scancode_to_keycode(SDL_Scancode scancode)
 #define X(sdl, oc) case sdl: return oc;
 	SDL_SCANCODE_KEYCODE
 #undef X
-		default: return 0; // silence warnings.
+	default: return KEY_Undefined;
 	}
 }
 
@@ -259,9 +270,14 @@ const char* KeycodeToString(C4KeyCode code)
 	return SDL_GetScancodeName(scancode);
 }
 
+// Use the same mapping for SDL names and key events.
+C4KeyCode SDLKeycodeFromString(const char *name)
+{
+	return sdl_scancode_to_keycode(SDL_GetScancodeFromName(name));
+}
+
 void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 {
-	DWORD flags;
 	// Directly handle QUIT messages.
 	switch (e.type)
 	{
@@ -269,59 +285,99 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 		Quit();
 		break;
 	case SDL_TEXTINPUT:
-		::pGUI->CharIn(e.text.text);
+		if (::pGUI) ::pGUI->CharIn(e.text.text);
 		break;
 	case SDL_KEYDOWN:
+	case SDL_KEYUP:
 	{
-		Game.DoKeyboardInput(sdl_scancode_to_keycode(e.key.keysym.scancode), KEYEV_Down,
-		                     e.key.keysym.mod & (KMOD_LALT | KMOD_RALT),
-		                     e.key.keysym.mod & (KMOD_LCTRL | KMOD_RCTRL),
-		                     e.key.keysym.mod & (KMOD_LSHIFT | KMOD_RSHIFT),
-		                     e.key.repeat > 0, nullptr);
+		const C4KeyCode key = sdl_scancode_to_keycode(e.key.keysym.scancode);
+		if (key != KEY_Undefined)
+			Game.DoKeyboardInput(key, e.type == SDL_KEYDOWN ? KEYEV_Down : KEYEV_Up,
+			                     e.key.keysym.mod & KMOD_ALT, e.key.keysym.mod & KMOD_CTRL,
+			                     e.key.keysym.mod & KMOD_SHIFT, e.type == SDL_KEYDOWN && e.key.repeat > 0, nullptr);
 		break;
 	}
-	case SDL_KEYUP:
-		Game.DoKeyboardInput(sdl_scancode_to_keycode(e.key.keysym.scancode), KEYEV_Up,
-		                     e.key.keysym.mod & (KMOD_LALT | KMOD_RALT),
-		                     e.key.keysym.mod & (KMOD_LCTRL | KMOD_RCTRL),
-		                     e.key.keysym.mod & (KMOD_LSHIFT | KMOD_RSHIFT), false, nullptr);
-		break;
 	case SDL_MOUSEMOTION:
-		C4GUI::MouseMove(C4MC_Button_None, e.motion.x, e.motion.y, 0, nullptr);
+		if (auto window = GetEventWindow(e.motion.windowID))
+			DispatchSDLMouse(window, C4MC_Button_None, e.motion.x, e.motion.y, SDL_GetModState());
 		break;
 	case SDL_MOUSEBUTTONUP:
 	case SDL_MOUSEBUTTONDOWN:
-		int32_t button;
-		sdlToC4MCBtn(e.button, button, flags);
-		C4GUI::MouseMove(button, e.button.x, e.button.y, flags, nullptr);
+	{
+		auto window = GetEventWindow(e.button.windowID);
+		const int32_t button = sdlToC4MCBtn(e.button.button, e.button.state, e.button.clicks);
+		if (!window || button == C4MC_Button_None) break;
+#ifdef OC_PLATFORM_WEB
+		const Uint32 mask = SDL_BUTTON(e.button.button);
+		if (e.type == SDL_MOUSEBUTTONDOWN)
+			webMouseButtons |= mask;
+		else
+		{
+			if (!(webMouseButtons & mask)) break;
+			webMouseButtons &= ~mask;
+		}
+#endif
+		DispatchSDLMouse(window, button, e.button.x, e.button.y, SDL_GetModState());
 		break;
+	}
 	case SDL_MOUSEWHEEL:
-		flags = e.wheel.y > 0 ? (+32) << 16 : (DWORD) (-32) << 16;
-		flags += SDL_GetModState();
+	{
+		auto window = GetEventWindow(e.wheel.windowID);
+		if (!window || e.wheel.y == 0) break;
+		const bool up = (e.wheel.y > 0) != (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
+		const DWORD flags = (static_cast<DWORD>(up ? 32 : -32) << 16) | SDL_GetModState();
 		int x, y;
+#if SDL_VERSION_ATLEAST(2, 26, 0)
+		x = e.wheel.mouseX;
+		y = e.wheel.mouseY;
+#else
 		SDL_GetMouseState(&x, &y);
-		C4GUI::MouseMove(C4MC_Button_Wheel, x, y, flags, nullptr);
+#endif
+		DispatchSDLMouse(window, C4MC_Button_Wheel, x, y, flags);
 		break;
+	}
 	case SDL_CONTROLLERAXISMOTION:
 	case SDL_CONTROLLERBUTTONDOWN:
 	case SDL_CONTROLLERBUTTONUP:
-		Application.pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
+		if (Application.pGamePadControl) Application.pGamePadControl->FeedEvent(e);
 		break;
 	case SDL_JOYDEVICEADDED:
 	case SDL_CONTROLLERDEVICEADDED:
 	case SDL_CONTROLLERDEVICEREMOVED:
-		Application.pGamePadControl->CheckGamePad(e);
+		if (Application.pGamePadControl) Application.pGamePadControl->CheckGamePad(e);
 		break;
 	case SDL_WINDOWEVENT:
-		// Forward to C4Window instance.
-		auto window = static_cast<C4Window*>(SDL_GetWindowData(SDL_GetWindowFromID(e.window.windowID), "C4Window"));
+	{
+		auto window = GetEventWindow(e.window.windowID);
+		if (!window) break;
+#ifdef OC_PLATFORM_WEB
+		if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST || e.window.event == SDL_WINDOWEVENT_HIDDEN)
+		{
+			const Uint32 pressed = webMouseButtons;
+			webMouseButtons = 0;
+			int x, y;
+			SDL_GetMouseState(&x, &y);
+			for (Uint8 button = SDL_BUTTON_LEFT; button <= SDL_BUTTON_X2; ++button)
+			{
+				if (!(pressed & SDL_BUTTON(button))) continue;
+				auto currentWindow = GetEventWindow(e.window.windowID);
+				if (!currentWindow) break;
+				DispatchSDLMouse(currentWindow, sdlToC4MCBtn(button, SDL_RELEASED, 0), x, y, 0);
+			}
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+			if (e.window.event == SDL_WINDOWEVENT_HIDDEN) SDL_ResetKeyboard();
+#endif
+			window = GetEventWindow(e.window.windowID);
+			if (!window) break;
+		}
+#endif
 		window->HandleSDLEvent(e.window);
 		break;
 	}
+	}
 }
 
-static int modeCount = 0;
-
+#ifndef OC_PLATFORM_WEB
 static int bits_per_pixel(int format)
 {
 	// C4Draw::BITS_PER_PIXEL is 32, and other parts of the code expect
@@ -331,32 +387,43 @@ static int bits_per_pixel(int format)
 	if (bbp == 24) bbp = 32;
 	return bbp;
 }
+#endif
 
 bool C4AbstractApp::GetIndexedDisplayMode(int32_t iIndex, int32_t *piXRes, int32_t *piYRes, int32_t *piBitDepth, int32_t *piRefreshRate, uint32_t iMonitor)
 {
-	if (!modeCount)
-	{
-		modeCount = SDL_GetNumDisplayModes(iMonitor);
-	}
-
-	if (iIndex >= modeCount)
-		return false;
-
+#ifdef OC_PLATFORM_WEB
+	return false;
+#else
 	SDL_DisplayMode mode;
-	SDL_GetDisplayMode(iMonitor, iIndex, &mode);
+	if (iIndex < 0 || SDL_GetDisplayMode(iMonitor, iIndex, &mode) != 0)
+		return false;
 	*piXRes = mode.w;
 	*piYRes = mode.h;
 	*piBitDepth = bits_per_pixel(mode.format);
 	if (piRefreshRate) *piRefreshRate = mode.refresh_rate;
 	return true;
+#endif
 }
 
 bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,  unsigned int iMonitor, bool fFullScreen)
 {
+	if (!pWindow || !pWindow->window) return false;
+	auto reportDrawableSize = [this]()
+	{
+		C4Rect drawable;
+		if (pWindow->GetSize(&drawable) && drawable.Wdt > 0 && drawable.Hgt > 0)
+			OnResolutionChanged(drawable.Wdt, drawable.Hgt);
+		return true;
+	};
+#ifdef OC_PLATFORM_WEB
+	// The page's CSS and SDL's backing canvas define the actual video mode.
+	// Browser fullscreen is entered by the page from a user gesture.
+	return reportDrawableSize();
+#else
 	int res;
 	if (!fFullScreen)
 	{
-		if (iXRes == -1)
+		if (iXRes < 0 || iYRes < 0)
 		{
 			SDL_DisplayMode desktop_mode;
 			res = SDL_GetDesktopDisplayMode(iMonitor, &desktop_mode);
@@ -380,10 +447,8 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 		}
 
 		pWindow->SetSize(iXRes, iYRes);
-		OnResolutionChanged(iXRes, iYRes);
-		return true;
+		return reportDrawableSize();
 	}
-	SDL_DisplayMode mode;
 	if (iXRes < 0 || iYRes < 0)
 	{
 		res = SDL_SetWindowFullscreen(pWindow->window, SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -393,17 +458,17 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 			LogF("SDL_SetWindowFullscreen: %s", SDL_GetError());
 			return false;
 		}
-		res = SDL_GetDesktopDisplayMode(iMonitor, &mode);
-		if (res)
-		{
-			Error(SDL_GetError());
-			LogF("SDL_GetDesktopDisplayMode: %s", SDL_GetError());
-			return false;
-		}
-		OnResolutionChanged(mode.w, mode.h);
-		return true;
+		return reportDrawableSize();
 	}
 
+	const int modeCount = SDL_GetNumDisplayModes(iMonitor);
+	if (modeCount < 0)
+	{
+		Error(SDL_GetError());
+		LogF("SDL_GetNumDisplayModes: %s", SDL_GetError());
+		return false;
+	}
+	SDL_DisplayMode mode;
 	for (int i = 0; i < modeCount; ++i)
 	{
 		res = SDL_GetDisplayMode(iMonitor, i, &mode);
@@ -415,7 +480,7 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 			return false;
 		}
 
-		if (mode.w == iXRes && mode.h == iYRes && (RefreshRate == 0 || mode.refresh_rate == RefreshRate) && bits_per_pixel(mode.format) == C4Draw::COLOR_DEPTH)
+		if (mode.w == iXRes && mode.h == iYRes && (RefreshRate == 0 || static_cast<unsigned int>(mode.refresh_rate) == RefreshRate) && bits_per_pixel(mode.format) == C4Draw::COLOR_DEPTH)
 		{
 			res = SDL_SetWindowDisplayMode(pWindow->window, &mode);
 			if (res)
@@ -431,19 +496,21 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 				LogF("SDL_SetWindowFullscreen: %s", SDL_GetError());
 				return false;
 			}
-			OnResolutionChanged(mode.w, mode.h);
-			return true;
+			return reportDrawableSize();
 		}
 	}
 
 	Error("No such resolution available");
 	return false;
+#endif
 }
 
 void C4AbstractApp::RestoreVideoMode()
 {
+#ifndef OC_PLATFORM_WEB
 	if (pWindow && pWindow->window)
 		SDL_SetWindowFullscreen(pWindow->window, 0);
+#endif
 }
 
 bool C4AbstractApp::Copy(const std::string &text, bool fClipboard)
@@ -454,6 +521,7 @@ bool C4AbstractApp::Copy(const std::string &text, bool fClipboard)
 std::string C4AbstractApp::Paste(bool fClipboard)
 {
 	char * text = SDL_GetClipboardText();
+	if (!text) return {};
 	std::string buf(text);
 	SDL_free(text);
 	return buf;

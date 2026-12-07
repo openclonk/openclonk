@@ -24,13 +24,10 @@
 
 #include <unordered_map>
 
-#ifdef HAVE_SDL
-#include <SDL.h>
-#endif
-
 #ifdef USE_SDL_MAINLOOP
 // Required for KeycodeToString translation table.
 #include "platform/C4App.h"
+C4KeyCode SDLKeycodeFromString(const char *name);
 #endif
 
 /* ----------------- Key maps ------------------ */
@@ -355,8 +352,7 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const StdStrBuf &sName)
 		++pCheck;
 	}
 #if defined(USE_SDL_MAINLOOP)
-	SDL_Scancode s = SDL_GetScancodeFromName(sName.getData());
-	if (s != SDL_SCANCODE_UNKNOWN) return s;
+	if (sName.getLength()) return SDLKeycodeFromString(sName.getData());
 #endif
 	return KEY_Undefined;
 }

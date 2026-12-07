@@ -18,6 +18,9 @@
 /* Main class to initialize configuration and execute the game */
 
 #include "C4Include.h"
+#ifdef OC_PLATFORM_WEB
+#include <emscripten.h>
+#endif
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Application.h"
 
@@ -125,6 +128,12 @@ bool C4Application::DoInit(int argc, char * argv[])
 	}
 	// Parse command line
 	ParseCommandLine(argc, argv);
+#ifdef OC_PLATFORM_WEB
+	isEditor = false;
+	Game.NetworkActive = false;
+	Game.DirectJoinAddress[0] = 0;
+	Config.Graphics.Windowed = 1;
+#endif
 
 	// Open additional logs that depend on command line
 	OpenExtraLogs();
@@ -643,6 +652,9 @@ void C4Application::Quit()
 
 	// Save config if there was no loading error
 	if (Config.ConfigLoaded) Config.Save();
+#ifdef OC_PLATFORM_WEB
+	EM_ASM({ if (Module.onOpenClonkFilesChanged) Module.onOpenClonkFilesChanged(); });
+#endif
 	// make sure startup data is unloaded
 	C4Startup::Unload();
 	// fonts are loaded at start and never unloaded

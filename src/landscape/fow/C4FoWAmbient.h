@@ -20,7 +20,7 @@
 
 #include "landscape/C4Landscape.h"
 #ifndef USE_CONSOLE
-#include <epoxy/gl.h>
+#include "graphics/C4GL.h"
 #endif
 
 /**

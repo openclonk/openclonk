@@ -254,13 +254,14 @@ class C4ValueNumbers
 {
 public:
 	C4ValueNumbers() = default;
-	uint32_t GetNumberForValue(C4Value * v);
+	uint32_t GetNumberForValue(const C4Value &value);
 	const C4Value & GetValue(uint32_t);
 	void Denumerate();
 	void CompileFunc(StdCompiler *);
 	void CompileValue(StdCompiler *, C4Value *);
 private:
-	std::list<C4Value *> ValuesToSave;
+	// Keep each numbered value alive until its contents have been serialized.
+	std::list<C4Value> ValuesToSave;
 	std::vector<C4Value> LoadedValues;
 	std::map<void *, uint32_t> ValueNumbers;
 };

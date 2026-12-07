@@ -22,7 +22,7 @@
 #include "player/C4Player.h"
 #include "landscape/fow/C4FoW.h"
 #ifndef USE_CONSOLE
-#include <epoxy/gl.h>
+#include "graphics/C4GL.h"
 #endif
 
 class C4Surface;

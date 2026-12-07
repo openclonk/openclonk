@@ -18,6 +18,9 @@
 /* Main class to run the game */
 
 #include "C4Include.h"
+#ifdef OC_PLATFORM_WEB
+#include <emscripten.h>
+#endif
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Game.h"
 
@@ -2118,8 +2121,8 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 			}
 			else
 			{
-				C4Value *val = new C4Value(ScriptGuiRoot->ToC4Value());
-				compiler->Value(mkNamingAdapt(mkParAdapt(*val, numbers), "ScriptGUIs", C4VNull));
+				C4Value val = ScriptGuiRoot->ToC4Value();
+				compiler->Value(mkNamingAdapt(mkParAdapt(val, numbers), "ScriptGUIs", C4VNull));
 			}
 			compiler->NameEnd();
 		}
@@ -2445,6 +2448,9 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 
 	// Success
 	Log(LoadResStr("IDS_CNS_GAMESAVED"));
+#ifdef OC_PLATFORM_WEB
+	EM_ASM({ if (Module.onOpenClonkFilesChanged) Module.onOpenClonkFilesChanged(); });
+#endif
 	return true;
 }
 
