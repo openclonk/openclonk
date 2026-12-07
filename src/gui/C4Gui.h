@@ -767,8 +767,18 @@ namespace C4GUI
 		void RemoveElement(Element *pChild) override; // remove child element from container
 		void MakeLastElement(Element *pChild);       // resort to the end of the list
 		void AddElement(Element *pChild); // add child element to container
+		void AddElement(std::unique_ptr<Element> pChild) { AddElement(pChild.release()); }
+		template <typename T, typename... Args>
+		T *EmplaceElement(Args &&...args)
+		{
+			auto child = std::make_unique<T>(std::forward<Args>(args)...);
+			T *ptr = child.get();
+			AddElement(std::move(child));
+			return ptr;
+		}
 		void ReaddElement(Element *pChild); // resort child element to end of list
 		void InsertElement(Element *pChild, Element *pInsertBefore); // add child element to container, ordered directly before given, other element
+		void InsertElement(std::unique_ptr<Element> pChild, Element *pInsertBefore) { InsertElement(pChild.release(), pInsertBefore); }
 		Element *GetNextNestedElement(Element *pPrevElement, bool fBackwards); // get next element after given, applying recursion
 		Element *GetFirstContained() override { return pFirst; }
 		virtual Element *GetLastContained() { return pLast; }
@@ -1538,7 +1548,19 @@ namespace C4GUI
 
 		void RemoveElement(Element *pChild) override; // remove child component
 		bool AddElement(Element *pChild, int32_t iIndent=0); // add element and adjust its pos
+		bool AddElement(std::unique_ptr<Element> pChild, int32_t iIndent=0)
+		{
+			Element *raw = pChild.get();
+			if (AddElement(raw, iIndent)) { pChild.release(); return true; }
+			return false;
+		}
 		bool InsertElement(Element *pChild, Element *pInsertBefore, int32_t iIndent=0); // insert element and adjust its pos
+		bool InsertElement(std::unique_ptr<Element> pChild, Element *pInsertBefore, int32_t iIndent=0)
+		{
+			Element *raw = pChild.get();
+			if (InsertElement(raw, pInsertBefore, iIndent)) { pChild.release(); return true; }
+			return false;
+		}
 		void ElementSizeChanged(Element *pOfElement) override; // called when an element size is changed
 		void ElementPosChanged(Element *pOfElement) override;  // called when an element position is changed
 

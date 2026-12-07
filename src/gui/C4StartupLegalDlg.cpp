@@ -40,14 +40,12 @@ C4StartupLegalDlg::C4StartupLegalDlg() : C4StartupDlg(LoadResStr("IDS_DLG_DISPLA
 	// bottom line buttons and copyright messages
 	C4GUI::ComponentAligner caMain(rcClient, 0,0, true);
 	C4GUI::ComponentAligner caButtons(caMain.GetFromBottom(caMain.GetHeight()*1/8), 0,0, false);
-	C4GUI::CallbackButton<C4StartupLegalDlg> *btn;
 	int32_t iButtonWidth = caButtons.GetInnerWidth() / 4;
-	AddElement(btn = new C4GUI::CallbackButton<C4StartupLegalDlg>(LoadResStr("IDS_BTN_BACK"), caButtons.GetGridCell(0,3,0,1,iButtonWidth,C4GUI_ButtonHgt,true), &C4StartupLegalDlg::OnBackBtn));
+	auto *btn = EmplaceElement<C4GUI::CallbackButton<C4StartupLegalDlg>>(LoadResStr("IDS_BTN_BACK"), caButtons.GetGridCell(0,3,0,1,iButtonWidth,C4GUI_ButtonHgt,true), &C4StartupLegalDlg::OnBackBtn);
 	btn->SetToolTip(LoadResStr("IDS_DLGTIP_BACKMAIN"));
 
 	C4Rect rect = caMain.GetFromTop(caMain.GetHeight());
-	auto textbox = new C4GUI::TextWindow(rect, 0, 0, 0, 100, 4096, "", true, nullptr, 0, true);
-	AddElement(textbox);
+	auto *textbox = EmplaceElement<C4GUI::TextWindow>(rect, 0, 0, 0, 100, 4096, "", true, nullptr, 0, true);
 	textbox->SetDecoration(false, false, nullptr, true);
 
 	for(const auto& license : OCLicenses) {
