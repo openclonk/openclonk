@@ -100,7 +100,6 @@ function(create_test testName)
 endfunction()
 
 if (GTEST_FOUND AND GMOCK_FOUND)
-    enable_testing()
 
     create_test(StdMeshMath
         SOURCES
@@ -153,3 +152,8 @@ else()
     endif()
     message(STATUS "Could NOT find GTest/GMock (missing:${_gtest_missing})")
 endif()
+
+# Does not require GTest/GMock; exercises the public standalone CLI.
+add_test(NAME c4script_check_exit
+    COMMAND ${CMAKE_COMMAND} -DC4SCRIPT=$<TARGET_FILE:c4script>
+        -P ${CMAKE_CURRENT_LIST_DIR}/C4ScriptCheck.cmake)

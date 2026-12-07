@@ -98,6 +98,9 @@ protected:
 	// set by ParseCommandLine, for installing registration keys
 	std::string IncomingKeyfile;
 private:
+	// Opt-in CLI smoke capture; never active during ordinary gameplay.
+	std::string WorldSmokePath;
+	int32_t WorldSmokeCaptureFrame{-1};
 	// if set, this mission will be launched next
 	std::string NextMission;
 	// version information strings

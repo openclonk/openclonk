@@ -261,6 +261,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"debug-opengl", no_argument, &Config.Graphics.DebugOpenGL, 1},
 			{"config", required_argument, nullptr, 0},
 			{"show-licenses", no_argument, nullptr, 0},
+			{"world-smoke", required_argument, nullptr, 0},
 			{nullptr, 0, nullptr, 0}
 		};
 		int option_index = 0;
@@ -272,6 +273,11 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		switch (c)
 		{
 		case 0:
+			if (SEqualNoCase(long_options[option_index].name, "world-smoke"))
+			{
+				WorldSmokePath = optarg;
+				WorldSmokeCaptureFrame = -1;
+			}
 			// Signup
 			if (SEqualNoCase(long_options[option_index].name, "signup"))
 			{
@@ -779,6 +785,26 @@ void C4Application::Draw()
 	// Console mode
 	else
 		Console.Execute();
+
+	// Run after drawing, while the render context is current. Capture the entire
+	// landscape rather than an OS screenshot, so this also works without screen
+	// recording permissions. The caller supplies an absolute output filename.
+	if (!WorldSmokePath.empty() && !isEditor && AppState == C4AS_Game && Game.IsRunning)
+	{
+		if (WorldSmokeCaptureFrame < 0 && Game.FrameCounter >= 60)
+		{
+			WorldSmokeCaptureFrame = Game.FrameCounter;
+			bool captured = ::GraphicsSystem.DoSaveScreenshot(true, WorldSmokePath.c_str(), 1.0f);
+			CPNGFile::WaitForSaves();
+			Log(captured && FileExists(WorldSmokePath.c_str()) ? "OCWORLD_CAPTURE_READY" : "OCWORLD_CAPTURE_FAILED");
+		}
+		else if (WorldSmokeCaptureFrame >= 0 && Game.FrameCounter >= WorldSmokeCaptureFrame + 5)
+		{
+			Log("OCWORLD_SMOKE_COMPLETE");
+			WorldSmokePath.clear();
+			Quit();
+		}
+	}
 }
 
 void C4Application::SetGameTickDelay(int iDelay)

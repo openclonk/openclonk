@@ -1512,6 +1512,7 @@ endif()
 # Miscellaneous
 ############################################################################
 if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
+	enable_testing()
 	add_subdirectory(tests)
 endif()
 
