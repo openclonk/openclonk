@@ -27,6 +27,23 @@ If you are using brew (https://github.com/mxcl/homebrew) or MacPorts
 (http://www.macports.org/), the packages you'll have to install are:
     libjpeg, libpng, freetype, epoxy, libogg, libvorbis
 
+On current macOS (including Apple Silicon), install the dependencies with
+Homebrew and build the native Cocoa application:
+
+    brew install cmake freetype libpng jpeg-turbo libepoxy libogg libvorbis freealut sdl2
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    cmake --build build --parallel 10
+    open build/openclonk.app
+
+The bundle includes packed game data and the non-system libraries. When
+Homebrew supplies SDL2 through sdl2-compat, SDL3 is bundled as well. The
+build ad-hoc signs the libraries and the completed app for local execution
+on Apple Silicon; this is not a notarized distribution build. Apple's
+OpenAL framework is used together with Homebrew's freealut.
+
+Qt5 is optional for the Qt editor; the native Cocoa game builds without it.
+The c4group, c4script, and openclonk-server tools are also built in build/.
+
 Linux Specific
 ==============
 For building OpenClonk on Linux, you need the following libraries in addition
