@@ -256,7 +256,7 @@ try {
         export default async function(options) {
           const engine = await instantiate(options);
           const callMain = engine.callMain;
-          engine.callMain = (args) => callMain(["--world-smoke=/oc/tmp/landscape.png", ...args]);
+          engine.callMain = (args) => callMain(["--debug-actions=f60:world:/oc/tmp/landscape.png;f65:quit", ...args]);
           window.ocCaptureEngine = engine;
           return engine;
         }`,
@@ -271,10 +271,10 @@ try {
     await capturePage.locator("#start").click({ timeout: 120_000 });
     await capturePage.waitForFunction(() => window.ocSmoke.exits.length === 1, undefined, { timeout: 120_000 });
     const capture = await capturePage.evaluate(() => ({
-      logs: window.ocSmoke.logs.slice(-10),
+      logs: window.ocSmoke.logs,
       png: Array.from(window.ocCaptureEngine.FS.readFile("/oc/tmp/landscape.png")),
     }));
-    assert.ok(capture.logs.some((line) => /OCWORLD_CAPTURE_READY/.test(line)), capture.logs.join("\n"));
+    assert.ok(capture.logs.some((line) => /OCDEBUG_CAPTURE: mode=world ok=1/.test(line)), capture.logs.join("\n"));
     const png = Buffer.from(capture.png);
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.readUInt32BE(16), 480);

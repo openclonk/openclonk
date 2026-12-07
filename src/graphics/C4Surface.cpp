@@ -352,6 +352,7 @@ bool C4Surface::PageFlip(C4Rect *pSrcRt, C4Rect *pDstRt)
 	// call from gfx thread only!
 	if (!pDraw->pApp || !pDraw->pApp->AssertMainThread()) return false;
 #ifndef USE_CONSOLE
+	pDraw->pApp->OnBeforePageFlip(this);
 	return pCtx->PageFlip();
 #endif
 	return true;

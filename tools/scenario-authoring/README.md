@@ -40,7 +40,7 @@ python3 tools/scenario-authoring/run_tests.py tools/scenario-authoring/examples/
   --output build/scenario-tests/bounce-capture
 ```
 
-Capture requires this checkout's `--world-smoke` flag in the graphical engine. Cases must complete by frame 55; capture occurs at frame 60 and quits five frames later. The output includes `landscape.png`, copied test inputs, logs and `result.json`. Use headless mode for longer tests; use interactive play for controls/UI/audio. No tool silently creates a player or stops another running game.
+Capture uses `--debug-actions` in the graphical engine (defaulting to frame 60, configurable via `--capture-frame N`, quitting five frames later). The output includes `landscape.png`, copied test inputs, logs and `result.json`. Use headless mode for longer tests; use interactive play for controls/UI/audio. No tool stops another running game.
 
 ## Maintain the kit
 

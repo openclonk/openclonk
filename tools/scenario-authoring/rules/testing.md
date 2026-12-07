@@ -30,7 +30,7 @@ SATestRun([
 - `SA_TEST_PASS` identifies each case; `SA_SUITE_PASS` means all scheduled cases completed without assertion failures. Engine errors in either native or process logs still fail the run.
 - A thrown script error may interrupt the effect rather than complete the suite. The host detects engine errors, missing completion and timeouts; it never treats absence of failures as success.
 - Test thresholds, negative cases, duplicate transactions, object deletion, ownership, unsupported inputs and cleanup as appropriate. Include native input/menus in a manual playtest if they are not exercised programmatically.
-- Headless suites may take longer; capture suites in the current engine must finish by frame 55. The `--world-smoke` capture happens at frame 60 and quits five frames later. This is a checkout-specific flag, not an upstream universal API.
+- Headless suites may take longer; capture suites default to capturing at frame 60 and quitting 5 frames later via `--debug-actions` (pass `--capture-frame N` to `run_tests.py` if a suite needs more frames).
 
 ## Run commands (from repository root)
 

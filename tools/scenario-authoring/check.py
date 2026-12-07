@@ -121,8 +121,10 @@ def check(target, repo=REPO, syntax=False, binary=None, texmap=None):
             # Map.c may intentionally modify a bitmap. No source-exclusivity rule.
             if not any((target/n).exists() for n in ['Map.bmp','MapFg.bmp','Map.c','Landscape.txt','Landscape.bmp']):
                 warning('No explicit map source; engine may generate the default landscape from Scenario.txt.')
-            candidates = [p/'Material.ocg'/'TexMap.txt' for p in [target,*target.parents] if p == target or p.suffix.lower()=='.ocf']
-            selected = Path(texmap).resolve() if texmap else next((p for p in candidates if p.is_file()), repo/'planet/Material.ocg/TexMap.txt')
+            texmap_names = ('TexMap.txt', 'TEXMAP.TXT')
+            candidates = [p/'Material.ocg'/name for p in [target,*target.parents] if p == target or p.suffix.lower()=='.ocf' for name in texmap_names]
+            stock_texmaps = [repo/'planet/Material.ocg'/name for name in texmap_names]
+            selected = Path(texmap).resolve() if texmap else next((p for p in (*candidates, *stock_texmaps) if p.is_file()), repo/'planet/Material.ocg/TexMap.txt')
             result['texmap'] = str(selected)
             if selected.is_file():
                 indices = {0}

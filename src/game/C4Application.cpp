@@ -36,7 +36,10 @@
 #include "graphics/StdPNG.h"
 #include "gui/C4GameLobby.h"
 #include "gui/C4GfxErrorDlg.h"
+#include "gui/C4Gui.h"
+#include "gui/C4KeyboardInput.h"
 #include "gui/C4MessageInput.h"
+#include "gui/C4MouseControl.h"
 #ifdef _WIN32
 #include "gui/C4UpdateDlg.h"
 #include <mmsystem.h>
@@ -46,11 +49,31 @@
 #include "network/C4Network2.h"
 #include "network/C4Network2IRC.h"
 #include "platform/C4GamePadCon.h"
+#include "script/C4AulExec.h"
 #include "C4Licenses.h"
 
+#include <fstream>
 #include <getopt.h>
+#include <sstream>
 
 static C4Network2IRCClient ApplicationIRCClient;
+
+namespace {
+std::vector<std::string> g_pending_screen_captures;
+std::vector<std::string> g_pending_world_captures;
+std::vector<C4Application::DebugAction> g_deferred_render_actions;
+
+void FlushUnfulfilledDebugCaptures()
+{
+	for (const auto &path : g_pending_screen_captures)
+		LogF("ERROR: OCDEBUG_CAPTURE: mode=screen ok=0 reason=not-rendered path=%s", path.c_str());
+	g_pending_screen_captures.clear();
+	for (const auto &path : g_pending_world_captures)
+		LogF("ERROR: OCDEBUG_CAPTURE: mode=world ok=0 reason=not-rendered path=%s", path.c_str());
+	g_pending_world_captures.clear();
+	g_deferred_render_actions.clear();
+}
+}
 
 const std::string C4Application::Revision{ C4REVISION };
 
@@ -245,6 +268,9 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"seed", required_argument, nullptr, 0},
 			{"capture-frames", required_argument, nullptr, 0},
 			{"capture-interval", required_argument, nullptr, 0},
+			{"capture-mode", required_argument, nullptr, 0},
+			{"capture-at-frames", required_argument, nullptr, 0},
+			{"debug-actions", required_argument, nullptr, 0},
 			{"quit-after-frames", required_argument, nullptr, 0},
 			{"save-at-frame", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
@@ -285,7 +311,6 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"debug-opengl", no_argument, &Config.Graphics.DebugOpenGL, 1},
 			{"config", required_argument, nullptr, 0},
 			{"show-licenses", no_argument, nullptr, 0},
-			{"world-smoke", required_argument, nullptr, 0},
 			{nullptr, 0, nullptr, 0}
 		};
 		int option_index = 0;
@@ -297,11 +322,6 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		switch (c)
 		{
 		case 0:
-			if (SEqualNoCase(long_options[option_index].name, "world-smoke"))
-			{
-				WorldSmokePath = optarg;
-				WorldSmokeCaptureFrame = -1;
-			}
 			// Signup
 			if (SEqualNoCase(long_options[option_index].name, "signup"))
 			{
@@ -330,6 +350,27 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 				CaptureFramesDir = optarg;
 			if (SEqualNoCase(long_options[option_index].name, "capture-interval"))
 				CaptureInterval = std::max<int32_t>(1, strtol(optarg, nullptr, 10));
+			if (SEqualNoCase(long_options[option_index].name, "capture-mode"))
+			{
+				if (SEqualNoCase(optarg, "screen"))
+					CaptureMode = FrameCaptureMode::Screen;
+				else if (SEqualNoCase(optarg, "world"))
+					CaptureMode = FrameCaptureMode::World;
+				else
+					LogF("ERROR: --capture-mode expects 'world' or 'screen', got '%s'", optarg);
+			}
+			if (SEqualNoCase(long_options[option_index].name, "capture-at-frames"))
+			{
+				std::stringstream ss(optarg);
+				std::string item;
+				while (std::getline(ss, item, ','))
+				{
+					if (!item.empty())
+						CaptureAtFrames.insert(static_cast<int32_t>(strtol(item.c_str(), nullptr, 10)));
+				}
+			}
+			if (SEqualNoCase(long_options[option_index].name, "debug-actions"))
+				ParseDebugActions(optarg);
 			if (SEqualNoCase(long_options[option_index].name, "quit-after-frames"))
 				QuitAfterFrames = std::max<int32_t>(0, strtol(optarg, nullptr, 10));
 			if (SEqualNoCase(long_options[option_index].name, "save-at-frame"))
@@ -707,6 +748,7 @@ void C4Application::Clear()
 
 void C4Application::Quit()
 {
+	FlushUnfulfilledDebugCaptures();
 	// Participants should not be cleared for usual startup dialog
 
 	// Save config if there was no loading error
@@ -829,6 +871,8 @@ bool C4Application::GameTick()
 		// Game
 		if (Game.IsRunning)
 			sim_advanced = Game.Execute();
+		if (Game.IsRunning)
+			ProcessGameFrameDebugActions();
 		if (SaveAtFrame && Game.IsRunning && Game.FrameCounter >= SaveAtFrame)
 		{
 			SaveAtFrame = 0;
@@ -895,33 +939,331 @@ void C4Application::Draw()
 	else
 		Console.Execute();
 
-	// Run after drawing, while the render context is current. Capture the entire
-	// landscape rather than an OS screenshot, so this also works without screen
-	// recording permissions. The caller supplies an absolute output filename.
-	if (!WorldSmokePath.empty() && !isEditor && AppState == C4AS_Game && Game.IsRunning)
+	// Run after drawing, while the render context is current (required on WebGL too).
+	if (!g_pending_world_captures.empty() && !isEditor && AppState == C4AS_Game && Game.IsRunning)
 	{
-		if (WorldSmokeCaptureFrame < 0 && Game.FrameCounter >= 60)
+		auto pending = std::move(g_pending_world_captures);
+		g_pending_world_captures.clear();
+		for (const auto &path : pending)
 		{
-			WorldSmokeCaptureFrame = Game.FrameCounter;
-			bool captured = ::GraphicsSystem.DoSaveScreenshot(true, WorldSmokePath.c_str(), 1.0f);
 			CPNGFile::WaitForSaves();
-			Log(captured && FileExists(WorldSmokePath.c_str()) ? "OCWORLD_CAPTURE_READY" : "OCWORLD_CAPTURE_FAILED");
+			bool captured = ::GraphicsSystem.DoSaveScreenshot(true, path.c_str(), 1.0f);
+			CPNGFile::WaitForSaves();
+			LogF("OCDEBUG_CAPTURE: mode=world ok=%d render=%d game=%d state=%s path=%s",
+			     (captured && FileExists(path.c_str())) ? 1 : 0,
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     GetAppStateName(), path.c_str());
 		}
-		else if (WorldSmokeCaptureFrame >= 0 && Game.FrameCounter >= WorldSmokeCaptureFrame + 5)
+	}
+
+	// Execute non-capture render-frame actions safely after PageFlip has completed.
+	if (!g_deferred_render_actions.empty())
+	{
+		auto queued = std::move(g_deferred_render_actions);
+		g_deferred_render_actions.clear();
+		for (const auto &act : queued)
+			ExecuteDebugAction(act, nullptr);
+	}
+}
+
+const char *C4Application::GetAppStateName() const
+{
+	switch (AppState)
+	{
+	case C4AS_None: return "None";
+	case C4AS_PreInit: return "PreInit";
+	case C4AS_Startup: return "Startup";
+	case C4AS_StartGame: return "StartGame";
+	case C4AS_Game: return "Game";
+	case C4AS_AfterGame: return "AfterGame";
+	case C4AS_Quit: return "Quit";
+	}
+	return "Unknown";
+}
+
+void C4Application::ParseDebugActions(const char *spec)
+{
+	if (!spec || !*spec) return;
+	std::string content;
+	const bool from_file = (spec[0] == '@');
+	if (from_file)
+	{
+		std::ifstream in(spec + 1);
+		if (!in)
 		{
-			Log("OCWORLD_SMOKE_COMPLETE");
-			WorldSmokePath.clear();
-			Quit();
+			LogF("ERROR: --debug-actions could not open file: %s", spec + 1);
+			return;
+		}
+		std::ostringstream buf;
+		buf << in.rdbuf();
+		content = buf.str();
+	}
+	else
+	{
+		content = spec;
+	}
+
+	auto trim = [](std::string s) {
+		size_t a = s.find_first_not_of(" \t\r\n");
+		if (a == std::string::npos) return std::string();
+		size_t b = s.find_last_not_of(" \t\r\n");
+		return s.substr(a, b - a + 1);
+	};
+
+	std::string token;
+	auto flush = [&]() {
+		std::string line = trim(token);
+		token.clear();
+		if (line.empty() || line[0] == '#') return;
+		// Format: [r|f]<frame>:<verb>[:<arg>]
+		size_t c1 = line.find(':');
+		if (c1 == std::string::npos || c1 < 2 || (line[0] != 'r' && line[0] != 'f' && line[0] != 'R' && line[0] != 'F'))
+		{
+			LogF("ERROR: invalid --debug-actions entry (expected r<N>:verb[:arg] or f<N>:verb[:arg]): %s", line.c_str());
+			return;
+		}
+		std::string num_str = line.substr(1, c1 - 1);
+		char *endptr = nullptr;
+		long frame_val = strtol(num_str.c_str(), &endptr, 10);
+		if (!endptr || *endptr != '\0' || frame_val < 0)
+		{
+			LogF("ERROR: invalid frame number in --debug-actions entry: %s", line.c_str());
+			return;
+		}
+		DebugAction act;
+		act.on_render = (line[0] == 'r' || line[0] == 'R');
+#ifdef USE_CONSOLE
+		if (act.on_render)
+		{
+			LogF("ERROR: render-frame (r<N>) --debug-actions are not supported in headless/console builds: %s", line.c_str());
+			return;
+		}
+#endif
+		act.frame = static_cast<int32_t>(frame_val);
+		size_t c2 = line.find(':', c1 + 1);
+		if (c2 == std::string::npos)
+		{
+			act.verb = trim(line.substr(c1 + 1));
+		}
+		else
+		{
+			act.verb = trim(line.substr(c1 + 1, c2 - c1 - 1));
+			act.arg = trim(line.substr(c2 + 1));
+		}
+		DebugActions.push_back(std::move(act));
+	};
+
+	for (size_t i = 0; i < content.size(); ++i)
+	{
+		char ch = content[i];
+		if (ch == '\n')
+		{
+			flush();
+		}
+		else if (!from_file && ch == '\\' && i + 1 < content.size() && content[i + 1] == ';')
+		{
+			token.push_back(';');
+			++i;
+		}
+		else if (!from_file && ch == ';')
+		{
+			flush();
+		}
+		else
+		{
+			token.push_back(ch);
+		}
+	}
+	flush();
+}
+
+void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *surface)
+{
+	const char *timeline = action.on_render ? "r" : "f";
+	const int32_t cur = action.on_render ? RenderFrameCounter : Game.FrameCounter;
+	if (SEqualNoCase(action.verb.c_str(), "screen"))
+	{
+		if (action.arg.empty())
+		{
+			Log("ERROR: debug-action 'screen' requires a destination path");
+			return;
+		}
+#ifdef USE_CONSOLE
+		LogF("ERROR: OCDEBUG_CAPTURE: mode=screen ok=0 reason=headless path=%s", action.arg.c_str());
+		return;
+#endif
+		if (surface)
+		{
+			CPNGFile::WaitForSaves();
+			bool ok = surface->SavePNG(action.arg.c_str(), false, false, true);
+			CPNGFile::WaitForSaves();
+			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
+			     (ok && FileExists(action.arg.c_str())) ? 1 : 0,
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     GetAppStateName(), surface->Wdt, surface->Hgt, action.arg.c_str());
+		}
+		else
+		{
+			g_pending_screen_captures.push_back(action.arg);
+		}
+	}
+	else if (SEqualNoCase(action.verb.c_str(), "world"))
+	{
+		if (action.arg.empty())
+		{
+			Log("ERROR: debug-action 'world' requires a destination path");
+			return;
+		}
+#ifdef USE_CONSOLE
+		LogF("ERROR: OCDEBUG_CAPTURE: mode=world ok=0 reason=headless path=%s", action.arg.c_str());
+		return;
+#endif
+		// Defer until Draw() so the GL render context is guaranteed current (including WebGL).
+		g_pending_world_captures.push_back(action.arg);
+	}
+	else if (SEqualNoCase(action.verb.c_str(), "key"))
+	{
+		C4KeyCode code = C4KeyCodeEx::String2KeyCode(action.arg);
+		if (code == KEY_Default || code == KEY_Undefined)
+		{
+			LogF("ERROR: debug-action 'key' unknown key name: %s", action.arg.c_str());
+			return;
+		}
+		LogF("OCDEBUG_ACTION: %s%d key=%s", timeline, static_cast<int>(cur), action.arg.c_str());
+		Game.DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
+		Game.DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
+	}
+	else if (SEqualNoCase(action.verb.c_str(), "click"))
+	{
+		int32_t x = 0, y = 0;
+		if (sscanf(action.arg.c_str(), "%d,%d", &x, &y) != 2)
+		{
+			LogF("ERROR: debug-action 'click' expects x,y (got '%s')", action.arg.c_str());
+			return;
+		}
+		LogF("OCDEBUG_ACTION: %s%d click=%d,%d", timeline, static_cast<int>(cur), static_cast<int>(x), static_cast<int>(y));
+		C4GUI::MouseMove(C4MC_Button_None, x, y, 0, nullptr);
+		C4GUI::MouseMove(C4MC_Button_LeftDown, x, y, 0, nullptr);
+		C4GUI::MouseMove(C4MC_Button_LeftUp, x, y, 0, nullptr);
+	}
+	else if (SEqualNoCase(action.verb.c_str(), "resize"))
+	{
+		int32_t w = 0, h = 0;
+		if (sscanf(action.arg.c_str(), "%dx%d", &w, &h) != 2 || w <= 0 || h <= 0)
+		{
+			LogF("ERROR: debug-action 'resize' expects WxH (got '%s')", action.arg.c_str());
+			return;
+		}
+		LogF("OCDEBUG_ACTION: %s%d resize=%dx%d", timeline, static_cast<int>(cur), static_cast<int>(w), static_cast<int>(h));
+		SetVideoMode(w, h, Config.Graphics.RefreshRate, Config.Graphics.Monitor, false);
+		SyncVideoMode();
+	}
+	else if (SEqualNoCase(action.verb.c_str(), "script"))
+	{
+		if (!Game.IsRunning)
+		{
+			Log("ERROR: debug-action 'script' requires a running game");
+			return;
+		}
+		LogF("OCDEBUG_ACTION: %s%d script=%s", timeline, static_cast<int>(cur), action.arg.c_str());
+		if (action.arg.find(';') != std::string::npos)
+		{
+			std::string wrapped = std::string("func _() { ") + action.arg + "; }";
+			::AulExec.DirectExec(::ScriptEngine.GetPropList(), wrapped.c_str(), "debug-action", false, nullptr, true);
+		}
+		else
+		{
+			::AulExec.DirectExec(::ScriptEngine.GetPropList(), action.arg.c_str(), "debug-action", false, nullptr, false);
+		}
+	}
+	else if (SEqualNoCase(action.verb.c_str(), "quit"))
+	{
+		LogF("OCDEBUG_ACTION: %s%d quit", timeline, static_cast<int>(cur));
+		Quit();
+	}
+	else
+	{
+		LogF("ERROR: unknown debug-action verb '%s'", action.verb.c_str());
+	}
+}
+
+void C4Application::ProcessGameFrameDebugActions()
+{
+	if (DebugActions.empty() || !Game.IsRunning) return;
+	for (auto &act : DebugActions)
+	{
+		if (!act.on_render && !act.done && Game.FrameCounter >= act.frame)
+		{
+			act.done = true;
+			ExecuteDebugAction(act, nullptr);
+		}
+	}
+}
+
+void C4Application::OnBeforePageFlip(C4Surface *surface)
+{
+	if (InScreenCapture || !surface) return;
+	struct Guard { bool &flag; explicit Guard(bool &f) : flag(f) { flag = true; } ~Guard() { flag = false; } } guard(InScreenCapture);
+
+	++RenderFrameCounter;
+
+	if (!g_pending_screen_captures.empty())
+	{
+		auto pending = std::move(g_pending_screen_captures);
+		g_pending_screen_captures.clear();
+		for (const auto &path : pending)
+		{
+			CPNGFile::WaitForSaves();
+			bool ok = surface->SavePNG(path.c_str(), false, false, true);
+			CPNGFile::WaitForSaves();
+			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
+			     (ok && FileExists(path.c_str())) ? 1 : 0,
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     GetAppStateName(), surface->Wdt, surface->Hgt, path.c_str());
+		}
+	}
+
+	if (!CaptureFramesDir.empty() && CaptureMode == FrameCaptureMode::Screen)
+	{
+		bool due = CaptureAtFrames.empty()
+			? (RenderFrameCounter % CaptureInterval == 0)
+			: (CaptureAtFrames.count(RenderFrameCounter) > 0);
+		if (due)
+		{
+			CPNGFile::WaitForSaves();
+			std::string filename = strprintf("%s/render%06d.png", CaptureFramesDir.c_str(), static_cast<int>(RenderFrameCounter));
+			bool ok = surface->SavePNG(filename.c_str(), false, false, true);
+			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
+			     ok ? 1 : 0,
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     GetAppStateName(), surface->Wdt, surface->Hgt, filename.c_str());
+		}
+	}
+
+	for (auto &act : DebugActions)
+	{
+		if (act.on_render && !act.done && RenderFrameCounter >= act.frame)
+		{
+			act.done = true;
+			// Only screen captures run pre-swap inside PageFlip; defer other verbs until Draw() completes.
+			if (SEqualNoCase(act.verb.c_str(), "screen"))
+				ExecuteDebugAction(act, surface);
+			else
+				g_deferred_render_actions.push_back(act);
 		}
 	}
 }
 
 void C4Application::CaptureFrameIfDue()
 {
-	if (CaptureFramesDir.empty() || !Game.IsRunning) return;
+	if (CaptureFramesDir.empty() || CaptureMode != FrameCaptureMode::World || !Game.IsRunning) return;
 	static int32_t last_frame = -1;
 	int32_t frame = Game.FrameCounter;
-	if (frame == last_frame || frame % CaptureInterval) return;
+	if (frame == last_frame) return;
+	bool due = CaptureAtFrames.empty()
+		? (frame % CaptureInterval == 0)
+		: (CaptureAtFrames.count(frame) > 0);
+	if (!due) return;
 	last_frame = frame;
 	// Keep at most one image in flight so a long capture cannot pile up memory.
 	CPNGFile::WaitForSaves();
