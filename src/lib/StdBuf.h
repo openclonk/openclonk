@@ -21,6 +21,7 @@
 #include "lib/StdString.h"
 
 #include <zlib.h>
+#include <new>
 #include <string>
 #include <string_view>
 
@@ -38,19 +39,8 @@ public:
 	// Standard constructor
 	StdBuf() = default;
 
-	// Constructor from other buffer (copy construction):
-	// Will take over buffer ownership. Copies data if specified.
-	// Note: Construct with Buf2.getRef() to construct a reference (This will work for a constant Buf2, too)
-	StdBuf(StdBuf & Buf2, bool fCopy = false)
-			: pData(nullptr)
-	{
-		if (fCopy)
-			Copy(Buf2);
-		else if (!Buf2.isRef())
-			Take(std::move(Buf2));
-		else
-			Ref(Buf2);
-	}
+	// Copy / move construction
+	// Note: Construct with Buf2.getRef() to construct a reference.
 	StdBuf(const StdBuf & Buf2, bool fCopy = true)
 			: pData(nullptr)
 	{
@@ -93,7 +83,7 @@ protected:
 		char *szString; // for debugger preview
 #endif
 	};
-	unsigned int iSize = 0;
+	size_t iSize = 0;
 
 public:
 
@@ -150,7 +140,10 @@ public:
 	void New(size_t inSize)
 	{
 		Clear();
-		pMData = malloc(iSize = inSize);
+		void *pNew = inSize ? malloc(inSize) : nullptr;
+		if (inSize && !pNew) throw std::bad_alloc();
+		pMData = pNew;
+		iSize = inSize;
 		fRef = false;
 	}
 	// Write data into the buffer
@@ -179,8 +172,12 @@ public:
 		// Grow dereferences
 		if (fRef) { Copy(iSize + iGrow); return; }
 		if (!iGrow) return;
-		// Realloc
-		pMData = realloc(pMData, iSize += iGrow);
+		// Realloc safely without leaking pMData on OOM
+		size_t newSize = iSize + iGrow;
+		void *pNew = realloc(pMData, newSize);
+		if (!pNew) throw std::bad_alloc();
+		pMData = pNew;
+		iSize = newSize;
 	}
 	// Shrink the buffer
 	void Shrink(size_t iShrink)
@@ -189,8 +186,19 @@ public:
 		// Shrink dereferences
 		if (fRef) { Copy(iSize - iShrink); return; }
 		if (!iShrink) return;
-		// Realloc
-		pMData = realloc(pMData, iSize -= iShrink);
+		size_t newSize = iSize - iShrink;
+		if (newSize == 0)
+		{
+			free(pMData);
+			pMData = nullptr;
+			iSize = 0;
+			return;
+		}
+		// Realloc safely without leaking pMData on OOM
+		void *pNew = realloc(pMData, newSize);
+		if (!pNew) throw std::bad_alloc();
+		pMData = pNew;
+		iSize = newSize;
 	}
 	// Clear buffer
 	void Clear()
@@ -233,8 +241,14 @@ public:
 		if (isNull() && !inSize) return;
 		const void *pOldData = getData();
 		size_t iOldSize = iSize;
-		New(inSize);
-		Write(pOldData, std::min(iOldSize, inSize));
+		void *pNew = inSize ? malloc(inSize) : nullptr;
+		if (inSize && !pNew) throw std::bad_alloc();
+		size_t copySize = std::min(iOldSize, inSize);
+		if (pOldData && copySize) std::memcpy(pNew, pOldData, copySize);
+		Clear();
+		pMData = pNew;
+		iSize = inSize;
+		fRef = false;
 	}
 	void Copy()
 	{
@@ -317,10 +331,18 @@ public:
 	}
 	bool operator != (const StdBuf &Buf2) const { return ! operator == (Buf2); }
 
-	// Set (as constructor: take if possible)
-	StdBuf &operator = (StdBuf &&Buf2)
+	// Copy and move assignment
+	StdBuf &operator = (const StdBuf &Buf2)
 	{
-		if (Buf2.isRef()) Ref(Buf2); else Take(std::move(Buf2));
+		if (this != &Buf2) Copy(Buf2);
+		return *this;
+	}
+	StdBuf &operator = (StdBuf &&Buf2) noexcept
+	{
+		if (this != &Buf2)
+		{
+			if (Buf2.isRef()) Ref(Buf2); else Take(std::move(Buf2));
+		}
 		return *this;
 	}
 
@@ -369,7 +391,7 @@ public:
 	StdCopyBuf(const StdCopyBuf &Buf2, bool fCopy = true)
 			: StdBuf(Buf2.getRef(), fCopy)
 	{ }
-	StdCopyBuf(StdBuf & Buf2) noexcept
+	StdCopyBuf(StdBuf && Buf2) noexcept
 			: StdBuf(std::move(Buf2))
 	{ }
 	StdCopyBuf(StdCopyBuf &&Buf2) noexcept
