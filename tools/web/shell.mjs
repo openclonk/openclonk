@@ -1,6 +1,6 @@
 import { ASSET_ROOT, loadManifest, stageAssets } from "./assets.mjs";
 import { createFlushQueue, prepareStorage } from "./storage.mjs";
-import { bundledScenarios, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
+import { SCENARIOS, createProfile, launchArguments, linkedScenarioPath, listArchives, readImport, storeArchive } from "./profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
 let canvas = byId("canvas");
@@ -13,8 +13,7 @@ const player = byId("player");
 const exportFile = byId("export-file");
 const importFile = byId("import-file");
 const baseURL = new URL(".", import.meta.url);
-let availableScenarios = null;
-let bundled = bundledScenarios().map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
+const bundled = SCENARIOS.map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
 const graphicsLossMessage = "Graphics context lost. Return to the launcher to resume your last save.";
 let module;
 let loading;
@@ -109,8 +108,6 @@ async function boot() {
   try {
     checkBrowser();
     const manifest = await loadManifest(baseURL, signal);
-    availableScenarios = manifest.scenarios;
-    bundled = bundledScenarios(availableScenarios).map(({ path, label }) => [`${ASSET_ROOT}/${path}`, label]);
     status.dataset.buildId = manifest.buildId;
     signal.throwIfAborted();
     setStatus("loading", "Loading the game engine…");
@@ -178,7 +175,7 @@ async function boot() {
     progress.hidden = true;
   }
   if (state === "ready" && linkedScenarioName !== null) {
-    const linkedPath = linkedScenarioPath(linkedScenarioName, availableScenarios);
+    const linkedPath = linkedScenarioPath(linkedScenarioName);
     linkedScenarioName = null;
     if (!linkedPath) {
       setStatus("ready", "Unknown scenario in this link. Choose a scenario to start.");
@@ -287,7 +284,7 @@ function downloadSelected() {
 function startGame() {
   if (state !== "ready" || editing || !player.value) return;
   try {
-    const argv = launchArguments(scenario.value, player.value, availableScenarios);
+    const argv = launchArguments(scenario.value, player.value);
     setStatus("starting", "Starting the game…");
     byId("launcher").hidden = true;
     byId("game").hidden = false;

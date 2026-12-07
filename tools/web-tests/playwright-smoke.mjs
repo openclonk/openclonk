@@ -124,7 +124,7 @@ try {
 
   const scenarioArchive = process.env.OC_SMOKE_SCENARIO_ARCHIVE;
   const requestedScenario = scenarioArchive ? basename(scenarioArchive) :
-    (process.env.OC_SMOKE_SCENARIO ?? "SlimeWorld.ocs");
+    (process.env.OC_SMOKE_SCENARIO ?? "Tutorial01.ocs");
   if (scenarioArchive) {
     await page.locator("#import-file").setInputFiles(scenarioArchive);
     await page.waitForFunction((name) => [...document.querySelector("#scenario").options]
@@ -267,7 +267,7 @@ try {
     await capturePage.locator("#player-name").fill("Capture Player");
     await capturePage.locator("#create").click();
     await capturePage.locator("#player").locator("option[value$='.ocp']").waitFor({ state: "attached" });
-    await capturePage.locator("#scenario").selectOption({ label: "Slime World" });
+    await capturePage.locator("#scenario").selectOption({ label: "Sandbox" });
     await capturePage.locator("#start").click({ timeout: 120_000 });
     await capturePage.waitForFunction(() => window.ocSmoke.exits.length === 1, undefined, { timeout: 120_000 });
     const capture = await capturePage.evaluate(() => ({
@@ -281,7 +281,7 @@ try {
     assert.equal(png.readUInt32BE(20), 320);
     await writeFile(join(evidence, `${browserName}-engine-capture.png`), png);
     await capturePage.close();
-    trace.push("GRAPHICS engine GL readback wrote a 480 × 320 SlimeWorld PNG");
+    trace.push("GRAPHICS engine GL readback wrote a 480 × 320 PNG");
   }
   if (process.env.OC_TEST_SCENARIO_LINKS === "1") {
     async function startLink(target, requested, joinedPlayer) {
@@ -297,8 +297,8 @@ try {
     await fresh.addInitScript(watchEngine);
     const freshTab = await fresh.newPage();
     await freshTab.addInitScript({ path: fileURLToPath(new URL("audio-probe.js", import.meta.url)) });
-    await startLink(freshTab, "SlimeWorld", "Player");
-    assert.match(await freshTab.locator("#scenario").inputValue(), /Experimental\.ocf\/SlimeWorld\.ocs$/);
+    await startLink(freshTab, "Sandbox", "Player");
+    assert.match(await freshTab.locator("#scenario").inputValue(), /Tutorials\.ocf\/Sandbox\.ocs$/);
     if (await freshTab.evaluate(() => window.ocAudioProbe.support.scriptProcessor === "function")) {
       await freshTab.locator("#audio").click();
       await freshTab.waitForFunction(() => window.ocAudioProbe.states().includes("running"),
@@ -316,11 +316,11 @@ try {
     assert.match(await page.locator("#scenario").inputValue(), /Tutorials\.ocf\/Tutorial01\.ocs$/);
     await page.locator("#end-game").click();
     await page.locator('#status[data-state="exited"]').waitFor({ timeout: 45_000 });
-    await page.goto(new URL("?scenario=../SlimeWorld", address).href);
+    await page.goto(new URL("?scenario=../Sandbox", address).href);
     await page.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
     assert.match(await page.locator("#status").textContent(), /Unknown scenario in this link/);
     assert.equal(await page.evaluate(() => window.ocSmoke.ready), 0);
-    trace.push("LINKS auto-started new SlimeWorld and Tutorial01 games, reused or created a player, and rejected a path");
+    trace.push("LINKS auto-started new Sandbox and Tutorial01 games, reused or created a player, and rejected a path");
   }
   process.stdout.write(`${browserName} ${browser.version()}: manifest retry, profile download/reload, ${requestedScenario} player join, input, resize, quick-save, restart, resume and shutdown passed\n`);
 } catch (error) {

@@ -20,15 +20,8 @@ GROUPS = {
     "Objects.ocd": ("Clonk.ocd/DefCore.txt", "Clonk.ocd/Graphics.mesh"),
     "Decoration.ocd": ("System.ocg/Scorches.c",),
     "Sound.ocg": ("Liquids.ocg/Splash1.wav",),
-    "Experimental.ocf": ("Title.txt",),
     "Tutorials.ocf": ("Tutorial01.ocs/Scenario.txt", "Tutorial.ocd/TutorialGoal.ocd/DefCore.txt"),
 }
-SLIME_WORLD_ENTRIES = (
-    "SlimeWorld.ocs/Scenario.txt",
-    "SlimeWorld.ocs/Map.c",
-    "SlimeWorld.ocs/Material.ocg/TexMap.txt",
-    "SlimeWorld.ocs/Sound.ocg/Slime.ocg/SlimeBounce24.wav",
-)
 MUSIC_GROUP = "Music.ocg"
 MUSIC_ENTRIES = ("Cavern.ogg",)
 GZIP_MAGIC = b"\x1f\x8b"
@@ -106,29 +99,23 @@ def pack_group(tool, source, destination, work_dir, required_entries):
         raise ValueError(f"c4group did not produce a valid {source.name}: {error}\n{details}") from error
 
 
-def build_manifest(entries, scenarios=None):
+def build_manifest(entries):
     index = "".join(
         f"{entry['path']}\t{entry['size']}\t{entry['sha256']}\t{int(entry['required'])}\n"
         for entry in sorted(entries, key=lambda entry: entry["path"])
     )
-    manifest = {
+    return {
         "version": 1,
         "buildId": hashlib.sha256(index.encode("ascii")).hexdigest(),
         "entries": entries,
     }
-    if scenarios is not None:
-        manifest["scenarios"] = list(scenarios)
-    return manifest
 
 
-def stage_release(planet, tool, output, include_music=False, scenarios=None):
+def stage_release(planet, tool, output, include_music=False):
     if output.is_relative_to(planet):
         raise ValueError("The staging directory must be outside planet")
     source_groups = {path.name: path for path in planet.iterdir()}
     groups = dict(GROUPS)
-    has_slime_world = scenarios is not None or (planet / "Experimental.ocf" / "SlimeWorld.ocs").is_dir()
-    if has_slime_world:
-        groups["Experimental.ocf"] = SLIME_WORLD_ENTRIES
     if include_music:
         groups[MUSIC_GROUP] = MUSIC_ENTRIES
     missing = groups.keys() - source_groups.keys()
@@ -138,11 +125,6 @@ def stage_release(planet, tool, output, include_music=False, scenarios=None):
     assets.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".web-stage-", dir=output) as work:
         work = Path(work)
-        if scenarios is not None:
-            extras = work / "Experimental.ocf"
-            shutil.copytree(source_groups["Experimental.ocf"], extras, ignore=shutil.ignore_patterns("SlimeWorld.ocs"))
-            shutil.copytree(scenarios / "SlimeWorld.ocs", extras / "SlimeWorld.ocs")
-            source_groups[extras.name] = extras
         packs = work / "packs"
         packs.mkdir()
         entries = []
@@ -151,10 +133,7 @@ def stage_release(planet, tool, output, include_music=False, scenarios=None):
             entries.append({"path": name, "size": size, "sha256": digest, "required": name != MUSIC_GROUP})
         if sum(entry["size"] for entry in entries) > MAX_ASSET_BYTES:
             raise ValueError("Packed release exceeds the browser asset size limit")
-        available_scenarios = ["Tutorials.ocf/Tutorial01.ocs"]
-        if has_slime_world:
-            available_scenarios.append("Experimental.ocf/SlimeWorld.ocs")
-        manifest = build_manifest(entries, available_scenarios)
+        manifest = build_manifest(entries)
         (work / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         for name in SHELL_FILES:
             shutil.copyfile(Path(__file__).with_name(name), work / name)
@@ -182,13 +161,11 @@ def main():
     parser.add_argument("--planet", type=Path, required=True, help="OpenClonk planet source directory")
     parser.add_argument("--c4group", type=Path, required=True, help="Host c4group executable")
     parser.add_argument("--output", type=Path, required=True, help="Web distribution root")
-    parser.add_argument("--scenarios", type=Path, help="Standalone OpenClonk scenarios checkout")
     parser.add_argument("--include-music", action="store_true", help="Pack Music.ocg as an optional asset")
     args = parser.parse_args()
     try:
         manifest = stage_release(
             args.planet.resolve(), args.c4group.resolve(strict=True), args.output.resolve(), args.include_music,
-            args.scenarios.resolve(strict=True) if args.scenarios else None,
         )
     except (OSError, ValueError) as error:
         parser.exit(1, f"pack_assets: {error}\n")

@@ -5,19 +5,20 @@ export const SAVE_ROOT = `${USER_ROOT}/Savegames.ocf`;
 export const TMP_ROOT = "/oc/tmp";
 export const SCENARIOS = Object.freeze([
   { path: "Tutorials.ocf/Tutorial01.ocs", label: "Tutorial 01 · Wandering Wipf" },
-  { path: "Experimental.ocf/SlimeWorld.ocs", label: "Slime World" },
+  { path: "Tutorials.ocf/Tutorial02.ocs", label: "Tutorial 02 · Bombing Barriers" },
+  { path: "Tutorials.ocf/Tutorial03.ocs", label: "Tutorial 03 · Carry & Construct" },
+  { path: "Tutorials.ocf/Tutorial04.ocs", label: "Tutorial 04 · Mining Tools" },
+  { path: "Tutorials.ocf/Tutorial05.ocs", label: "Tutorial 05 · Robber's Cave" },
+  { path: "Tutorials.ocf/Tutorial06.ocs", label: "Tutorial 06 · Power Problems" },
+  { path: "Tutorials.ocf/Tutorial07.ocs", label: "Tutorial 07 · Airborne Mining" },
+  { path: "Tutorials.ocf/Tutorial08.ocs", label: "Tutorial 08 · Waterworks" },
+  { path: "Tutorials.ocf/Sandbox.ocs", label: "Sandbox" },
 ]);
 
-export function bundledScenarios(availablePaths = null) {
-  if (!Array.isArray(availablePaths)) return SCENARIOS;
-  const available = new Set(availablePaths);
-  return SCENARIOS.filter(({ path }) => available.has(path));
-}
-
-export function linkedScenarioPath(name, availablePaths = null) {
+export function linkedScenarioPath(name) {
   if (!name || !/^[a-z0-9_-]+(?:\.ocs)?$/i.test(name)) return null;
   const canonical = name.toLowerCase().replace(/\.ocs$/, "");
-  const scenario = bundledScenarios(availablePaths).find(({ path }) =>
+  const scenario = SCENARIOS.find(({ path }) =>
     path.slice(path.lastIndexOf("/") + 1, -4).toLowerCase() === canonical);
   return scenario ? `${ASSET_ROOT}/${scenario.path}` : null;
 }
@@ -207,8 +208,8 @@ export function listArchives(fs, kind) {
   return paths.sort((a, b) => a.localeCompare(b));
 }
 
-export function launchArguments(scenario, player, availablePaths = null) {
-  const bundled = bundledScenarios(availablePaths).some(({ path }) => scenario === `${ASSET_ROOT}/${path}`);
+export function launchArguments(scenario, player) {
+  const bundled = SCENARIOS.some(({ path }) => scenario === `${ASSET_ROOT}/${path}`);
   const savePath = scenario.startsWith(SAVE_ROOT + "/") && scenario.toLowerCase().endsWith(".ocs") &&
     scenario.slice(SAVE_ROOT.length + 1).split("/").every(isSafeName);
   if (!bundled && !savePath) throw new Error("Select a scenario or saved game.");

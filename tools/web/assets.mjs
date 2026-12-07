@@ -2,7 +2,7 @@ export const ASSET_ROOT = "/oc/assets";
 export const MANIFEST_NAME = "asset-manifest.json";
 export const REQUIRED_GROUPS = Object.freeze([
   "System.ocg", "Graphics.ocg", "Material.ocg", "Objects.ocd", "Decoration.ocd",
-  "Sound.ocg", "Experimental.ocf", "Tutorials.ocf",
+  "Sound.ocg", "Tutorials.ocf",
 ]);
 const OPTIONAL_GROUP = "Music.ocg";
 const MIB = 1024 * 1024;
@@ -38,14 +38,7 @@ export function validateManifest(manifest) {
     if (!seen.has(group)) throw new Error(`The manifest is missing ${group}.`);
   }
   if (totalBytes > MAX_ASSET_BYTES) throw new Error("Asset download exceeds the size limit.");
-  let scenarios = null;
-  if (manifest.scenarios !== undefined) {
-    if (!Array.isArray(manifest.scenarios) || !manifest.scenarios.every((item) => typeof item === "string")) {
-      throw new Error("Invalid scenario list in asset manifest.");
-    }
-    scenarios = manifest.scenarios;
-  }
-  return { buildId: manifest.buildId, entries, totalBytes, scenarios };
+  return { buildId: manifest.buildId, entries, totalBytes };
 }
 
 async function checkBuildId({ buildId, entries }) {
