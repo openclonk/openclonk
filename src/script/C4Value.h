@@ -40,9 +40,9 @@ enum C4V_Type
 	C4V_Effect,
 };
 // last C4V_Type that doesn't vanish in Denumerate
-#define C4V_Last ((int) C4V_Array)
+constexpr int C4V_Last = static_cast<int>(C4V_Array);
 // a C4V_Type >= C4V_FirstPointer and <= C4V_Last is a pointer
-#define C4V_FirstPointer C4V_PropList
+constexpr C4V_Type C4V_FirstPointer = C4V_PropList;
 
 const char* GetC4VName(const C4V_Type Type);
 template<typename T> class Nillable;
@@ -129,7 +129,7 @@ public:
 	C4PropList *_getPropList() const { return Data.PropList; }
 
 	bool operator ! () const { return !GetData(); }
-	inline operator const void* () const { return GetData() ? this : nullptr; }  // To allow use of C4Value in conditions
+	explicit operator bool () const { return GetData() != nullptr; }  // To allow use of C4Value in conditions
 
 	void Set(const C4Value &nValue) { Set(nValue.Data, nValue.Type); }
 

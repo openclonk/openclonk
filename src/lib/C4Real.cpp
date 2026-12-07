@@ -24,7 +24,7 @@
 #ifdef C4REAL_USE_FIXNUM
 
 // static table with sinus values from 0.00 degree to 90.00 degree inclusively
-long SineTable[9001] =
+int32_t SineTable[9001] =
 {
 	0,
 	11,

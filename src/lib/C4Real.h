@@ -34,7 +34,6 @@
 
 // activate to switch to classic fixed-point math
 #define C4REAL_USE_FIXNUM 1
-#define inline ALWAYS_INLINE
 
 // gcc 4.6 generates better code for FIXED_EMULATE_64BIT disablen for both
 // 32 and 64 bit. It properly recognizes that the 32,32->64 multiplication
@@ -47,21 +46,21 @@
 //       to the new-format float ones.
 
 #ifdef C4REAL_USE_FIXNUM
-extern long SineTable[9001]; // external table of sine values
+extern int32_t SineTable[9001]; // external table of sine values
 #endif
 
 // fixpoint shift (check 64 bit emulation before changing!)
-#define FIXED_SHIFT 16
+constexpr int32_t FIXED_SHIFT = 16;
 // fixpoint factor
-#define FIXED_FPF int32_t(1 << FIXED_SHIFT)
+constexpr int32_t FIXED_FPF = int32_t(1 << FIXED_SHIFT);
 
 class C4Fixed
 {
 #ifdef C4REAL_USE_FIXNUM
 	friend int fixtoi(const C4Fixed &x);
 	friend int fixtoi(const C4Fixed &x, int32_t prec);
-	friend C4Fixed itofix(int32_t x);
-	friend C4Fixed itofix(int32_t x, int32_t prec);
+	friend constexpr C4Fixed itofix(int32_t x);
+	friend constexpr C4Fixed itofix(int32_t x, int32_t prec);
 	friend float fixtof(const C4Fixed &x);
 	friend C4Fixed ftofix(float x);
 #else
@@ -81,16 +80,16 @@ public:
 	// Conversion must be done by the conversion routines itofix, fixtoi, ftofix and fixtof
 	// in order to be backward compatible, so everything is private.
 private:
-	explicit inline C4Fixed(int32_t iVal)
+	explicit constexpr C4Fixed(int32_t iVal)
 			: val (iVal * FIXED_FPF)
 	{ }
-	explicit inline C4Fixed(int32_t iVal, int32_t iPrec)
+	explicit constexpr C4Fixed(int32_t iVal, int32_t iPrec)
 			: val( iPrec < FIXED_FPF
 			       ? iVal * (FIXED_FPF / iPrec) + (iVal * (FIXED_FPF % iPrec)) / iPrec
 			       : int32_t( int64_t(iVal) * FIXED_FPF / iPrec )
 			     )
 	{ }
-	explicit inline C4Fixed(float fVal)
+	explicit ALWAYS_INLINE C4Fixed(float fVal)
 			: val(static_cast<int32_t>(fVal * float(FIXED_FPF)))
 	{ }
 
@@ -255,19 +254,19 @@ public:
 typedef C4Fixed C4Real;
 
 // conversion
-inline float fixtof(const C4Fixed &x) { return x.to_float(); }
-inline C4Fixed ftofix(float x) { return C4Fixed(x); }
-inline int fixtoi(const C4Fixed &x) { return x.to_int(); }
-inline int fixtoi(const C4Fixed &x, int32_t prec) { return x.to_int(prec); }
-inline C4Fixed itofix(int32_t x) { return C4Fixed(x); }
-inline C4Fixed itofix(int32_t x, int32_t prec) { return C4Fixed(x, prec); }
+ALWAYS_INLINE float fixtof(const C4Fixed &x) { return x.to_float(); }
+ALWAYS_INLINE C4Fixed ftofix(float x) { return C4Fixed(x); }
+ALWAYS_INLINE int fixtoi(const C4Fixed &x) { return x.to_int(); }
+ALWAYS_INLINE int fixtoi(const C4Fixed &x, int32_t prec) { return x.to_int(prec); }
+constexpr C4Fixed itofix(int32_t x) { return C4Fixed(x); }
+constexpr C4Fixed itofix(int32_t x, int32_t prec) { return C4Fixed(x, prec); }
 
 // additional functions
-inline C4Real Sin(const C4Real &fAngle) { return fAngle.sin_deg(); }
-inline C4Real Cos(const C4Real &fAngle) { return fAngle.cos_deg(); }
-inline C4Real C4REAL100(int x) { return itofix(x, 100); }
-inline C4Real C4REAL256(int x) { C4Fixed r; r.val = x * FIXED_FPF / 256; return r; }
-inline C4Real C4REAL10(int x) { return itofix(x, 10); }
+ALWAYS_INLINE C4Real Sin(const C4Real &fAngle) { return fAngle.sin_deg(); }
+ALWAYS_INLINE C4Real Cos(const C4Real &fAngle) { return fAngle.cos_deg(); }
+constexpr C4Real C4REAL100(int x) { return itofix(x, 100); }
+constexpr C4Real C4REAL256(int x) { C4Fixed r{}; r.val = x * FIXED_FPF / 256; return r; }
+constexpr C4Real C4REAL10(int x) { return itofix(x, 10); }
 
 #else
 
@@ -275,26 +274,8 @@ inline C4Real C4REAL10(int x) { return itofix(x, 10); }
 
 typedef float C4Real;
 
-// fixtoi: use asm fistp, round up
-inline int fixtoi(C4Real x)
-{
-	int e;
-#ifdef _MSC_VER
-	float y = x;
-	_asm
-	{
-		or y,1;
-		fld y;
-		fistp e;
-	}
-#else
-asm ("or $1, %0" : "+rom" (x));
-asm ("fistp%z0 %0" : "=om" (e) : "t" (x) : "st");
-#endif
-	return e;
-}
-
 // conversion
+inline int fixtoi(C4Real x) { return static_cast<int>(x); }
 inline int fixtoi(const C4Real &x, int32_t prec) { return fixtoi(x*prec); }
 inline C4Real itofix(int x) { return static_cast<C4Real>(x); }
 inline C4Real itofix(int x, int prec) { return static_cast<C4Real>(x) / prec; }
@@ -310,24 +291,27 @@ inline C4Real C4REAL10(int x) { return float(x) / 10; }
 
 #endif
 // define 0
-const C4Real Fix0 = itofix(0);
-const C4Real Fix1 = itofix(1);
+constexpr C4Real Fix0 = itofix(0);
+constexpr C4Real Fix1 = itofix(1);
 
 // conversion...
-// note: keep out! really dirty casts!
 #ifdef C4REAL_USE_FIXNUM
 inline void FLOAT_TO_FIXED(C4Real *pVal)
 {
-	*pVal = ftofix (*reinterpret_cast<float *>(pVal));
+	float f;
+	static_assert(sizeof(f) == sizeof(*pVal), "C4Real and float must have the same size");
+	std::memcpy(&f, pVal, sizeof(f));
+	*pVal = ftofix(f);
 }
 #else
 inline void FIXED_TO_FLOAT(C4Real *pVal)
 {
-	*pVal = reinterpret_cast<C4Fixed *>(pVal)->to_float();
+	C4Fixed fx;
+	static_assert(sizeof(fx) == sizeof(*pVal), "C4Fixed and C4Real must have the same size");
+	std::memcpy(&fx, pVal, sizeof(fx));
+	*pVal = fx.to_float();
 }
 #endif
-
-#undef inline
 
 // CompileFunc for C4Real
 void CompileFunc(C4Real &rValue, StdCompiler *pComp);

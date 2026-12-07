@@ -46,34 +46,35 @@ template <typename T> struct C4ValueConv;
 template <typename T>
 class Nillable
 {
-	bool _nil;
-	T _val;
+	std::optional<T> _val;
+	template <typename> friend class Nillable;
 public:
-	inline Nillable(const T &value) : _nil(!value && !C4Value::IsNullableType(C4ValueConv<T>::Type)), _val(value) {}
-	inline Nillable(const Nillable<T> &other) { *this = other; }
-	inline Nillable() : _nil(true), _val(T()) {}
-	inline Nillable(std::nullptr_t) : _nil(true), _val(T()) {}
-	template <typename T2> inline Nillable(const Nillable<T2> & n2) : _nil(n2._nil), _val(n2._val) {}
-	inline Nillable(const C4Void &) : _nil(true), _val(T()) {}
-	inline bool IsNil() const { return _nil; }
-	inline operator T() const { return _val; }
+	inline Nillable(const T &value)
+	{
+		if (value || C4Value::IsNullableType(C4ValueConv<T>::Type))
+			_val = value;
+	}
+	inline Nillable(const Nillable<T> &other) = default;
+	inline Nillable() = default;
+	inline Nillable(std::nullptr_t) {}
+	template <typename T2> inline Nillable(const Nillable<T2> & n2) : _val(n2._val) {}
+	inline Nillable(const C4Void &) {}
+	inline bool IsNil() const { return !_val.has_value(); }
+	inline operator T() const { return _val.value_or(T()); }
 	inline Nillable<T> &operator =(const T &val)
 	{
-		_val = val;
-		_nil = !val && !C4Value::IsNullableType(C4ValueConv<T>::Type);
+		if (val || C4Value::IsNullableType(C4ValueConv<T>::Type))
+			_val = val;
+		else
+			_val.reset();
 		return *this;
 	}
-	inline Nillable<T> &operator =(const Nillable<T> &val)
-	{
-		_val = val._val;
-		_nil = val._nil;
-		return *this;
-	}
+	inline Nillable<T> &operator =(const Nillable<T> &val) = default;
 	// Some operators
-	inline Nillable<T> &operator ++() { ++_val; return *this; }
-	inline T operator ++(int) { T v(_val++); return v; }
-	inline Nillable<T> &operator --() { --_val; return *this; }
-	inline T operator --(int) { T v(_val--); return v; }
+	inline Nillable<T> &operator ++() { if (!_val) _val = T(); ++(*_val); return *this; }
+	inline T operator ++(int) { if (!_val) _val = T(); T v((*_val)++); return v; }
+	inline Nillable<T> &operator --() { if (!_val) _val = T(); --(*_val); return *this; }
+	inline T operator --(int) { if (!_val) _val = T(); T v((*_val)--); return v; }
 };
 
 // Other functions are callable in object context only.
