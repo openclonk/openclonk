@@ -70,6 +70,9 @@ jobs:
           # Qt plugins (platform, styles) for the editor
           & "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\Qt6\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --dir $dist build\openclonk.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Without Qt 6, CMake quietly builds the game without the editor
+          if (-not (Test-Path "$dist\Qt6Widgets.dll")) { Write-Error "Qt6Widgets.dll missing (editor not built?)"; exit 1 }
+          if (-not (Test-Path "$dist\platforms\qwindows.dll")) { Write-Error "Qt Windows platform plugin missing"; exit 1 }
           # Visual C++ runtime, so that players need not install it
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $crt = & $vswhere -latest -find "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\*.dll"
@@ -117,6 +120,9 @@ jobs:
           if otool -L "$dist/OpenClonk.app/Contents/MacOS/openclonk" "$dist"/OpenClonk.app/Contents/Frameworks/*.dylib | grep -E '^\s+/(opt|usr/local)/'; then
             echo "Found libraries outside the app bundle"; exit 1
           fi
+          # Without Qt 6, CMake quietly builds the game without the editor
+          otool -L "$dist/OpenClonk.app/Contents/MacOS/openclonk" | grep -q QtWidgets
+          test -f "$dist/OpenClonk.app/Contents/PlugIns/platforms/libqcocoa.dylib"
       - name: Sign and notarize
         # Only with the signing secrets of the repository; otherwise the app
         # stays unsigned.
@@ -193,7 +199,8 @@ jobs:
           sudo apt-get install -y ninja-build libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev \
             libfreetype-dev libepoxy-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
             libminiupnpc-dev libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
-            libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev
+            libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
+            qt6-base-dev libqt6opengl6-dev qmake6 qt6-wayland
       # Ubuntu 22.04 has no SDL 3
       - name: Cache SDL 3
         id: sdl3
@@ -218,7 +225,7 @@ jobs:
         run: python3 tools/ci_checksum.py AppDir/usr/bin 42:1:568891 7:1:625545 42:4:136088
       - name: Package
         run: |
-          for tool in linuxdeploy linuxdeploy-plugin-appimage; do
+          for tool in linuxdeploy linuxdeploy-plugin-qt linuxdeploy-plugin-appimage; do
             curl -fsSL -o "$tool" "https://github.com/linuxdeploy/$tool/releases/download/continuous/$tool-x86_64.AppImage"
             chmod +x "$tool"
           done
@@ -227,14 +234,43 @@ jobs:
             "${{ github.repository }}" "$(git rev-parse --short=9 HEAD)" "$(git show -s --format=%cs HEAD)" > AppDir/usr/share/games/openclonk/NIGHTLY.txt
           # GitHub's runners have no FUSE, so the tools run extracted
           export APPIMAGE_EXTRACT_AND_RUN=1 LD_LIBRARY_PATH="$PWD/sdl3/lib" OUTPUT=OpenClonk-nightly-linux-x86_64.AppImage
-          ./linuxdeploy --appdir AppDir --desktop-file AppDir/usr/share/applications/openclonk.desktop \
-            --icon-file src/res/oc256.png --icon-filename openclonk --output appimage
+          QMAKE=$(command -v qmake6)
+          export QMAKE
+          # linuxdeploy-plugin-qt bundles wayland-decoration-client and wayland-shell-integration
+          # for libqwayland-*, but not wayland-graphics-integration-client (needed by QOpenGLWidget)
+          mkdir -p AppDir/usr/plugins
+          cp -r /usr/lib/x86_64-linux-gnu/qt6/plugins/wayland-graphics-integration-client AppDir/usr/plugins/
+          export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
+          ./linuxdeploy --appdir AppDir \
+            --executable AppDir/usr/bin/openclonk-server --executable AppDir/usr/bin/c4group \
+            --deploy-deps-only AppDir/usr/plugins/wayland-graphics-integration-client \
+            --desktop-file AppDir/usr/share/applications/openclonk.desktop \
+            --icon-file src/res/oc256.png --icon-filename openclonk --plugin qt --output appimage
           ls -la OpenClonk-nightly-linux-x86_64.AppImage
       - name: Check the AppImage
         run: |
           # The packed server must find the game data inside the AppImage
           ./OpenClonk-nightly-linux-x86_64.AppImage --appimage-extract > /dev/null
-          ldd squashfs-root/usr/bin/openclonk | grep "not found" && exit 1 || true
+          for bin in openclonk openclonk-server c4group; do
+            if ldd "squashfs-root/usr/bin/$bin" | grep "not found"; then
+              echo "Missing shared libraries for $bin"; exit 1
+            fi
+          done
+          # Without Qt 6, CMake quietly builds the game without the editor;
+          # verify Qt 6 and SDL 3 resolve from inside the AppImage, not the runner's /usr/lib
+          for lib in libQt6Core libQt6Gui libQt6Widgets libQt6OpenGLWidgets libSDL3; do
+            ldd squashfs-root/usr/bin/openclonk | grep -E "${lib}\.so[^ ]* => .*/squashfs-root/"
+          done
+          test -f squashfs-root/usr/plugins/platforms/libqxcb.so
+          test -f squashfs-root/usr/plugins/platforms/libqwayland-egl.so
+          test -d squashfs-root/usr/plugins/wayland-graphics-integration-client
+          for plugin in squashfs-root/usr/plugins/platforms/*.so squashfs-root/usr/plugins/wayland-graphics-integration-client/*.so; do
+            if ldd "$plugin" | grep "not found"; then
+              echo "Missing shared libraries for $plugin"; exit 1
+            fi
+            ldd "$plugin" | grep -E 'libQt6Core\.so[^ ]* => .*/squashfs-root/'
+          done
+          ls squashfs-root/usr/plugins/platforms
           ls squashfs-root/usr/share/games/openclonk
       - uses: actions/upload-artifact@v7
         with:
