@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/C4LandscapeRender.h"
 #include "landscape/C4MapScript.h"

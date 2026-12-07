@@ -19,6 +19,8 @@
 #include "platform/StdScheduler.h"
 #include "platform/StdSync.h"
 
+#include <functional>
+
 // Event types
 enum C4InteractiveEventType
 {

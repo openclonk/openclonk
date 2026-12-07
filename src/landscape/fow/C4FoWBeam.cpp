@@ -14,6 +14,8 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
+#include "lib/StdCompiler.h"
 #include "C4ForbidLibraryCompilation.h"
 
 #ifndef USE_CONSOLE

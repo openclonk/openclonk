@@ -17,6 +17,7 @@
 #include "C4Include.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "lib/StdMesh.h"
+#include "lib/StdAdaptors.h"
 
 #include "graphics/C4DrawGL.h"
 

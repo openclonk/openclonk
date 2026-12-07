@@ -16,6 +16,7 @@
 // executes script functions
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "script/C4AulExec.h"
 

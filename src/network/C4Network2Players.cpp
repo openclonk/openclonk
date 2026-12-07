@@ -19,6 +19,7 @@
 //      Those will not receive a player info list right in time
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "network/C4Network2Players.h"
 
 #include "control/C4Control.h"

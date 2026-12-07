@@ -16,6 +16,7 @@
 // landscape sector base class
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "object/C4Sector.h"
 
 #include "control/C4Record.h"

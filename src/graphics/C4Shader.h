@@ -21,6 +21,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "lib/StdMeshMath.h"
 #include "graphics/C4Surface.h"
+#include "platform/C4TimeMilliseconds.h"
 
 #ifdef _WIN32
 #include "platform/C4windowswrapper.h"

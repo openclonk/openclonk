@@ -18,6 +18,8 @@
 /* Log file handling */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #ifdef OC_PLATFORM_WEB
 #include <emscripten.h>

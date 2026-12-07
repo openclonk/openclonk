@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "network/C4Network2Res.h"

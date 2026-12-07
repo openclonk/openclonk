@@ -16,6 +16,7 @@
 // Round result information to be displayed in game over dialog
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "control/C4RoundResults.h"
 
 #include "object/C4Def.h"

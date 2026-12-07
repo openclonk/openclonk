@@ -18,6 +18,7 @@
 /* Pixel Sprite system for tiny bits of moving material */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "landscape/C4PXS.h"
 
 #include "c4group/C4Components.h"

@@ -16,6 +16,7 @@
 // file selection dialogs
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "gui/C4FileSelDlg.h"
 

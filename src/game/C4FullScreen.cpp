@@ -18,6 +18,7 @@
 /* Main class to execute the game fullscreen mode */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "game/C4FullScreen.h"
 

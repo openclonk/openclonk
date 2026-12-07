@@ -18,6 +18,7 @@
 /* Object Character Flag logic */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 

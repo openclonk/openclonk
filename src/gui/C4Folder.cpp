@@ -17,6 +17,8 @@
 /* Core component of a folder */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
+#include "lib/StdCompiler.h"
 #include "gui/C4Folder.h"
 
 #include "c4group/C4Group.h"

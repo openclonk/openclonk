@@ -16,6 +16,7 @@
 // user-customizable multimedia package Extra.ocg
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "c4group/C4Extra.h"

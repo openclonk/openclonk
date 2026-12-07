@@ -20,6 +20,7 @@
 
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
+#include "config/C4Config.h"
 #include "network/C4InteractiveThread.h"
 #include "platform/C4App.h"
 #include "platform/C4MusicSystem.h"

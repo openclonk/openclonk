@@ -18,6 +18,8 @@
 /* That which fills the world with life */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"

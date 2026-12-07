@@ -18,6 +18,7 @@
 /* Textures used by the landscape */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "landscape/C4TextureShape.h"
 
 #include "c4group/C4Group.h"

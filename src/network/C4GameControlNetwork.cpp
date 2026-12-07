@@ -16,6 +16,8 @@
 /* control managament: network part */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "network/C4GameControlNetwork.h"
 
 #include "control/C4GameControl.h"

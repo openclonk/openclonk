@@ -18,6 +18,7 @@
 /* Move liquids in the landscape using individual transport spots */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "landscape/C4MassMover.h"
 
 #include "c4group/C4Components.h"

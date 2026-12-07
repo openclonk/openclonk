@@ -18,6 +18,7 @@
 /* Text messages drawn inside the viewport */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "gui/C4GameMessage.h"
 
 #include "game/C4Application.h"

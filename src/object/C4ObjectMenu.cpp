@@ -17,6 +17,7 @@
 // Menus attached to objects; script created or internal
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "object/C4ObjectMenu.h"
 

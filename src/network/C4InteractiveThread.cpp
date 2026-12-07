@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "network/C4InteractiveThread.h"
 
 #include "game/C4Application.h"

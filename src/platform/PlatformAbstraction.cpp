@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "game/C4Application.h"
 
 #ifdef _WIN32

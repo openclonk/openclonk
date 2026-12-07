@@ -16,6 +16,8 @@
  */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "landscape/C4Scenario.h"
 #include "c4group/C4Components.h"
 #include "script/C4ScriptHost.h"

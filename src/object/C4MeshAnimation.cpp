@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4MeshAnimation.h"
 
 #include "object/C4Object.h"

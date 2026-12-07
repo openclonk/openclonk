@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "c4group/C4Update.h"
 
 #include "C4Version.h"

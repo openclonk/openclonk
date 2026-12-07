@@ -18,6 +18,7 @@
 #ifndef INC_C4GroupEx
 #define INC_C4GroupEx
 
+#include "c4group/CStdFile.h"
 #include "lib/C4InputValidation.h"
 
 const int C4UP_MaxUpGrpCnt = 50;

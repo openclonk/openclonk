@@ -18,6 +18,7 @@
 #define INC_StdMesh
 
 #include "C4ForbidLibraryCompilation.h"
+#include "lib/StdCompiler.h"
 #include "lib/StdMeshMaterial.h"
 #include "lib/StdMeshMath.h"
 

@@ -28,6 +28,7 @@
 #include <thread>
 
 #ifdef USE_SDL_MAINLOOP
+#include "gui/C4KeyboardInput.h"
 #include <SDL3/SDL.h>
 
 const char* KeycodeToString(C4KeyCode code);

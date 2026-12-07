@@ -18,6 +18,7 @@
 // Crash handler, Win32 version
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 
 #ifdef HAVE_DBGHELP
 

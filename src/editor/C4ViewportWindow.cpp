@@ -18,6 +18,7 @@
 /* A viewport to each player */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "editor/C4ViewportWindow.h"
 

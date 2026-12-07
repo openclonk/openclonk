@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include <array>
 
 #include "graphics/CSurface8.h"

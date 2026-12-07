@@ -18,6 +18,7 @@
 /* Logic for C4Object: Graphics and drawing */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 

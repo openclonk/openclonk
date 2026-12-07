@@ -28,6 +28,8 @@
 #include "script/C4ScriptHost.h"
 #include <functional>
 
+class C4SLandscape;
+
 bool FnParTexCol(C4String *mattex, uint8_t& fg, uint8_t& bg);
 
 // mattex masks: Array of bools for each possible material-texture index

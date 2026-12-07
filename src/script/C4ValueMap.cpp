@@ -15,6 +15,8 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
+#include "lib/StdCompiler.h"
 #include "script/C4ValueMap.h"
 
 #include "script/C4Value.h"

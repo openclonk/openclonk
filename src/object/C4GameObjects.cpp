@@ -17,6 +17,7 @@
 // game object lists
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4GameObjects.h"
 
 #include "control/C4Record.h"

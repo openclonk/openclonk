@@ -17,6 +17,7 @@
 /* A wrapper class to OS dependent event and window interfaces, SDL version */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "platform/C4App.h"
 
 #include "C4Version.h"

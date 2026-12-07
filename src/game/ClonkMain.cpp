@@ -18,6 +18,7 @@
 /* Main program entry point */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "game/C4Application.h"
 
 #include "C4Version.h"

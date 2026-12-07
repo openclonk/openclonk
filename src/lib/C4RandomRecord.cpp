@@ -16,6 +16,7 @@
  */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "lib/C4Random.h"
 #include "control/C4Record.h"
 

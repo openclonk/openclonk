@@ -27,6 +27,7 @@
 */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "gui/C4ScriptGuiWindow.h"
 
 #include "control/C4Control.h"

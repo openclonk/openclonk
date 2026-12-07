@@ -18,6 +18,7 @@
 /* Dynamic list for crew member info */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4ObjectInfoList.h"
 
 #include "c4group/C4Components.h"

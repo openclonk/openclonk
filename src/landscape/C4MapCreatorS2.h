@@ -18,6 +18,8 @@
 #ifndef INC_C4MapCreatorS2
 #define INC_C4MapCreatorS2
 
+class C4SLandscape;
+
 #define C4MC_SizeRes        100         // positions in percent
 #define C4MC_ZoomRes        100         // zoom resolution (-100 to +99)
 

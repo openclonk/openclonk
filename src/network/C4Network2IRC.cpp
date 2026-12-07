@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "network/C4Network2IRC.h"
 

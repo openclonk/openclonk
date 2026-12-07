@@ -18,6 +18,7 @@
 /* Gamepad control */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "platform/C4GamePadCon.h"
 

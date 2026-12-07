@@ -17,6 +17,7 @@
 // container for a dynamic number of vertically stacked controls
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "gui/C4Gui.h"
 
 #include "graphics/C4Draw.h"

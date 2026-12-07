@@ -18,6 +18,7 @@
 /* Holds crew member information */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4ObjectInfo.h"
 
 #include "c4group/C4Components.h"

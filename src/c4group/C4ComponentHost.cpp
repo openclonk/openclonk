@@ -18,6 +18,9 @@
 /* Holds a single text file component from a group */
 
 #include "C4Include.h"
+#include "c4group/C4Group.h"
+#include "c4group/C4GroupSet.h"
+#include "config/C4Config.h"
 #include "c4group/C4ComponentHost.h"
 
 bool C4ComponentHost::Load(C4Group &hGroup,

@@ -18,6 +18,7 @@
 /* Dynamic object list */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4ObjectList.h"
 
 #include "game/C4Application.h"

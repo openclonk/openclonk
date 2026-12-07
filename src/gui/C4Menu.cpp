@@ -18,6 +18,8 @@
 /* In-game menu as used by objects, players, and fullscreen options */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "gui/C4Menu.h"
 
 #include "control/C4GameControl.h"

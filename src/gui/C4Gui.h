@@ -33,6 +33,8 @@
 #include "platform/C4Window.h"
 #include "platform/StdScheduler.h"
 
+class C4ScriptGuiWindow;
+
 // consts (load those from a def file some time)
 // font colors - alpha is font alpha, which is inversed opaque
 #define C4GUI_CaptionFontClr     0xffffffff

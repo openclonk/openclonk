@@ -16,6 +16,8 @@
 // scenario record functionality
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "control/C4Record.h"
 

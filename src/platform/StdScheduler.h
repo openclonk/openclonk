@@ -18,6 +18,7 @@
 #ifndef STDSCHEDULER_H
 #define STDSCHEDULER_H
 
+#include "platform/C4TimeMilliseconds.h"
 #include "platform/StdSync.h"
 
 // Events are Windows-specific

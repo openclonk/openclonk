@@ -24,8 +24,10 @@ const int C4MSGB_MaxMsgFading   = 6;
 
 #include "graphics/C4Facet.h"
 #include "lib/C4LogBuf.h"
+#include "platform/C4TimeMilliseconds.h"
 
 class C4CustomKey;
+class C4KeyBinding;
 class C4MessageBoard
 {
 public:

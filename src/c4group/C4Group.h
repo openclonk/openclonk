@@ -25,6 +25,8 @@
 #endif
 #include "c4group/CStdFile.h"
 
+#include <functional>
+
 // C4Group-Rewind-warning:
 // The current C4Group-implementation cannot handle random file access very well,
 // because all files are written within a single zlib-stream.

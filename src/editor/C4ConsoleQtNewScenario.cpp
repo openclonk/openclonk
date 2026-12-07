@@ -17,6 +17,7 @@
 /* "New scenario" editor dialogue */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "script/C4Value.h"

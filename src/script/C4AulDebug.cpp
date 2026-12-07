@@ -14,6 +14,8 @@
  */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "script/C4AulDebug.h"
 
 #include "C4Version.h"

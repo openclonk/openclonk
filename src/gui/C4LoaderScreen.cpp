@@ -16,6 +16,7 @@
 // startup screen
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "gui/C4LoaderScreen.h"

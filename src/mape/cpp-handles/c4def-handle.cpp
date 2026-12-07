@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 
 #include "object/C4Def.h"
 #include "object/C4DefList.h"

@@ -16,6 +16,8 @@
 // complex dynamic landscape creator
 
 #include "C4Include.h"
+#include "landscape/C4Scenario.h"
+#include "config/C4Config.h"
 #include "landscape/C4MapCreatorS2.h"
 
 #include "control/C4Record.h"

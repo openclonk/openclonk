@@ -18,6 +18,7 @@
 /* Create map from dynamic landscape data in scenario */
 
 #include "C4Include.h"
+#include "landscape/C4Scenario.h"
 #include "landscape/C4Map.h"
 
 #include "landscape/C4Texture.h"

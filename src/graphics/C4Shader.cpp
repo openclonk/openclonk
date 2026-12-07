@@ -14,6 +14,8 @@
  */
 
 #include "C4Include.h"
+#include "c4group/C4GroupSet.h"
+#include "config/C4Config.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4Shader.h"
 #include "game/C4Application.h"

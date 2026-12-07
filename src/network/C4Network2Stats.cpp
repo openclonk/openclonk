@@ -16,6 +16,7 @@
 // network statistics and information dialogs
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "network/C4Network2Stats.h"
 

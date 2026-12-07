@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "script/C4Value.h"
 
 #include "game/C4GameScript.h"

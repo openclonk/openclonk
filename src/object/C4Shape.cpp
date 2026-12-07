@@ -18,6 +18,7 @@
 /* Basic classes for rectangles and vertex outlines */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
 #include "object/C4Shape.h"
 
 #include "control/C4Record.h"

@@ -20,6 +20,8 @@
 #ifndef INC_C4Map
 #define INC_C4Map
 
+class C4SLandscape;
+
 class C4MapCreator
 {
 public:

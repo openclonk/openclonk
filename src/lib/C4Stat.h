@@ -17,6 +17,8 @@
 #ifndef INC_C4Stat
 #define INC_C4Stat
 
+#include "platform/C4TimeMilliseconds.h"
+
 class C4Stat;
 
 // *** main statistic class

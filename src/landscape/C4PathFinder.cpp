@@ -44,6 +44,7 @@
 */
 
 #include "C4Include.h"
+#include "landscape/C4TransferZone.h"
 #include "landscape/C4PathFinder.h"
 
 #include "game/C4GraphicsSystem.h"

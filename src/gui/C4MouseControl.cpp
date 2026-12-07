@@ -18,6 +18,8 @@
 /* Mouse input */
 
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "gui/C4MouseControl.h"
 
 #include "control/C4GameControl.h"

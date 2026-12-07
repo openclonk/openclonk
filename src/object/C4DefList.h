@@ -21,6 +21,7 @@
 #define INC_C4DefList
 
 #include "graphics/C4FontLoaderCustomImages.h"
+#include "object/C4Id.h"
 
 class C4DefList: public CStdFontCustomImages
 {

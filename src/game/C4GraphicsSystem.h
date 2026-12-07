@@ -22,6 +22,7 @@
 
 #include "gui/C4MessageBoard.h"
 #include "gui/C4UpperBoard.h"
+#include "platform/C4TimeMilliseconds.h"
 
 class C4GraphicsSystem
 {

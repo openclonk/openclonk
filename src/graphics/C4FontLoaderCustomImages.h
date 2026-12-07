@@ -17,6 +17,8 @@
 #ifndef C4FontLoaderCustomImages_H
 #define C4FontLoaderCustomImages_H
 
+class C4DrawTransform;
+
 // callback class for CStdFont to allow custom images
 class CStdFontCustomImages
 {

@@ -13,6 +13,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "config/C4Config.h"
 #ifndef OC_PLATFORM_WEB
 #include "network/C4HTTP.h"
 #include "network/C4InteractiveThread.h"

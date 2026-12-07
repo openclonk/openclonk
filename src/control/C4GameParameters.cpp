@@ -14,6 +14,8 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "config/C4Config.h"
+#include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "control/C4GameParameters.h"

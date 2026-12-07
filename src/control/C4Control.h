@@ -20,6 +20,7 @@
 #ifndef INC_C4Control
 #define INC_C4Control
 
+#include "control/C4PlayerControl.h"
 #include "control/C4PlayerInfo.h"
 #include "gui/C4KeyboardInput.h"
 #include "network/C4PacketBase.h"

@@ -17,6 +17,7 @@
 /* Solid areas of objects, put into the landscape */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "landscape/C4SolidMask.h"
 
 #include "graphics/C4DrawGL.h"
