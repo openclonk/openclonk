@@ -70,12 +70,7 @@ void C4Network2UPnPP::Init()
 {
 	int error, status;
 
-#if MINIUPNPC_API_VERSION == 10
-	// Distributed with Debian jessie.
-	if ((devlist = upnpDiscover(2000, nullptr, nullptr, 0, 0, &error)))
-#else
 	if ((devlist = upnpDiscover(2000, nullptr, nullptr, UPNP_LOCAL_PORT_ANY, 0, 2, &error)))
-#endif
 	{
 #if MINIUPNPC_API_VERSION >= 18
 		char wanaddr[64];
