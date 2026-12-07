@@ -364,8 +364,7 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 	const GLuint vbo = bo[0];
 	const GLuint ibo = bo[1];
 
-#ifdef OC_PLATFORM_WEB
-	// WebGL 2 draws wireframes as line primitives.
+	// Draw wireframes as line primitives (works in both Desktop GL 3.2 and GLES 3.0).
 	const GLuint *triangles = triangulator.GetIndices();
 	std::vector<GLuint> edges;
 	edges.reserve(2 * triangulator.GetNIndices());
@@ -376,11 +375,6 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 	}
 	const auto *indices = edges.data();
 	const size_t indexCount = edges.size();
-#else
-	glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-	const auto *indices = triangulator.GetIndices();
-	const size_t indexCount = triangulator.GetNIndices();
-#endif
 
 	// Upload vertices
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -426,17 +420,10 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 	const float y_offset[] = { 0.0f, 0.0f };
 	call.SetUniform2fv(C4FoWRSU_VertexOffset, 1, y_offset);
 
-#ifdef OC_PLATFORM_WEB
 	glDrawElements(GL_LINES, indexCount, GL_UNSIGNED_INT, nullptr);
-#else
-	glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
-#endif
 
 	// Reset GL state
 	glBindVertexArray(0);
-#ifndef OC_PLATFORM_WEB
-	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-#endif
 
 	// Assume the capacity stays the same:
 	vertices.resize(0);

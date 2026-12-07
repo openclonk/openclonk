@@ -415,8 +415,8 @@ bool C4Surface::ReadBMP(CStdStream &hGroup, int iFlags)
 #ifndef USE_CONSOLE
 void C4ReadFramebufferBGRRow(int x, int y, int width, void *pixels, bool alpha)
 {
-#ifdef OC_PLATFORM_WEB
 	std::vector<BYTE> rgba(static_cast<size_t>(width) * 4);
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glReadPixels(x, y, width, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
 	BYTE *dest = static_cast<BYTE *>(pixels);
 	for (int i = 0; i < width; ++i)
@@ -426,9 +426,6 @@ void C4ReadFramebufferBGRRow(int x, int y, int width, void *pixels, bool alpha)
 		*dest++ = rgba[4 * i];
 		if (alpha) *dest++ = rgba[4 * i + 3];
 	}
-#else
-	glReadPixels(x, y, width, 1, alpha ? GL_BGRA : GL_BGR, GL_UNSIGNED_BYTE, pixels);
-#endif
 }
 #endif
 
@@ -549,25 +546,15 @@ DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 	if (fPrimary)
 	{
 #ifndef USE_CONSOLE
-#ifdef OC_PLATFORM_WEB
 		if (!PrimarySurfaceLockBits)
 		{
 			PrimarySurfaceLockPitch = Wdt * 4;
-			PrimarySurfaceLockBits = new BYTE[static_cast<size_t>(PrimarySurfaceLockPitch) * Hgt];
-			glReadPixels(0, 0, Wdt, Hgt, GL_RGBA, GL_UNSIGNED_BYTE, PrimarySurfaceLockBits);
-		}
-		const BYTE *pixel = PrimarySurfaceLockBits + (Hgt - iY - 1) * PrimarySurfaceLockPitch + iX * 4;
-		return RGBA(pixel[0], pixel[1], pixel[2], pixel[3]);
-#else
-		if (!PrimarySurfaceLockBits)
-		{
-			PrimarySurfaceLockBits.reset(new unsigned char[Wdt*Hgt*3]);
+			PrimarySurfaceLockBits.reset(new unsigned char[static_cast<size_t>(PrimarySurfaceLockPitch) * Hgt]);
 			glPixelStorei(GL_PACK_ALIGNMENT, 1);
-			glReadPixels( 0, 0, Wdt, Hgt, GL_BGR, GL_UNSIGNED_BYTE, PrimarySurfaceLockBits.get());
-			PrimarySurfaceLockPitch = Wdt*3;
+			glReadPixels(0, 0, Wdt, Hgt, GL_RGBA, GL_UNSIGNED_BYTE, PrimarySurfaceLockBits.get());
 		}
-		return * (DWORD *) (PrimarySurfaceLockBits.get()+(Hgt-iY-1)*PrimarySurfaceLockPitch+iX*3);
-#endif
+		const BYTE *pixel = PrimarySurfaceLockBits.get() + (Hgt - iY - 1) * PrimarySurfaceLockPitch + iX * 4;
+		return RGBA(pixel[0], pixel[1], pixel[2], pixel[3]);
 #endif
 	}
 	else
@@ -763,22 +750,46 @@ void C4TexRef::CreateTexture(const void *initial_pixels)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, fTileable ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, fMipMap ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR);
+	const bool use_gles = pGL && pGL->IsGLES;
 	if (initial_pixels) glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-#ifdef OC_PLATFORM_WEB
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, iSizeX, iSizeY, 0, GL_RGBA, GL_UNSIGNED_BYTE, initial_pixels);
-#else
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, iSizeX, iSizeY, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, initial_pixels);
+	if (use_gles)
+	{
+		if (initial_pixels)
+		{
+			const size_t pixelCount = static_cast<size_t>(iSizeX) * iSizeY;
+			const auto *src = static_cast<const uint32_t *>(initial_pixels);
+			std::vector<BYTE> rgba(pixelCount * 4);
+			for (size_t i = 0; i < pixelCount; ++i)
+				C4GLWriteRGBA8(rgba.data() + i * 4, src[i]);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, iSizeX, iSizeY, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+			if (!(iFlags & C4SF_Streamed))
+			{
+				pixelShadow = std::make_unique<unsigned char[]>(pixelCount * C4Draw::COLOR_DEPTH_BYTES);
+				std::memcpy(pixelShadow.get(), initial_pixels, pixelCount * C4Draw::COLOR_DEPTH_BYTES);
+			}
+		}
+		else
+		{
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, iSizeX, iSizeY, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		}
+	}
+	else
+	{
+#ifndef OC_PLATFORM_WEB
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, iSizeX, iSizeY, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, initial_pixels);
 #endif
+	}
 	if (fMipMap && (initial_pixels || (iFlags & C4SF_Unlocked) != 0))
 		glGenerateMipmap(GL_TEXTURE_2D);
-#ifdef OC_PLATFORM_WEB
-	if (const GLenum error = glGetError())
+	if (use_gles)
 	{
-		LogF("  gl: Could not allocate %dx%d RGBA8 surface (GL error 0x%x)", iSizeX, iSizeY, error);
-		glDeleteTextures(1, &texName);
-		texName = 0;
+		if (const GLenum error = glGetError())
+		{
+			LogF("  gl: Could not allocate %dx%d RGBA8 surface (GL error 0x%x)", iSizeX, iSizeY, error);
+			glDeleteTextures(1, &texName);
+			texName = 0;
+		}
 	}
-#endif
 #endif
 }
 
@@ -815,38 +826,35 @@ bool C4TexRef::LockForUpdate(C4Rect & rtUpdate)
 
 bool C4TexRef::Lock()
 {
-#ifdef OC_PLATFORM_WEB
 	if (iFlags & C4SF_Streamed) return false;
-#endif
 	// already locked?
 	if (texLock.pBits) return true;
 	LockSize.Wdt = iSizeX; LockSize.Hgt = iSizeY;
 	LockSize.x = LockSize.y = 0;
 	// lock
 #ifndef USE_CONSOLE
-#ifdef OC_PLATFORM_WEB
-	if (!texName || (iFlags & C4SF_Unlocked)) return false;
-	texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
-	texLock.pBits = std::move(pixelShadow);
-	if (!texLock.pBits)
-		texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(texLock.Pitch) * iSizeY);
-	return true;
-#else
-			if (texName)
-			{
-				if (!pGL->pCurrCtx) return false;
-				// get texture
-				texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(iSizeX) * iSizeY * C4Draw::COLOR_DEPTH_BYTES);
-				texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
-				glBindTexture(GL_TEXTURE_2D, texName);
-				glGetTexImage(GL_TEXTURE_2D, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, texLock.pBits.get());
-				return true;
-			}
+	if (pGL && pGL->IsGLES)
+	{
+		if (!texName || (iFlags & C4SF_Unlocked)) return false;
+		texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
+		texLock.pBits = std::move(pixelShadow);
+		if (!texLock.pBits)
+			texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(texLock.Pitch) * iSizeY);
+		return true;
+	}
+#ifndef OC_PLATFORM_WEB
+	if (texName)
+	{
+		if (!pGL->pCurrCtx) return false;
+		// get texture
+		texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(iSizeX) * iSizeY * C4Draw::COLOR_DEPTH_BYTES);
+		texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
+		glBindTexture(GL_TEXTURE_2D, texName);
+		glGetTexImage(GL_TEXTURE_2D, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, texLock.pBits.get());
+		return true;
+	}
 #endif
 #endif
-		{
-			// nothing to do
-		}
 	// failure
 	return false;
 }
@@ -869,49 +877,53 @@ void C4TexRef::Unlock()
 
 			// reuse the existing texture
 			glBindTexture(GL_TEXTURE_2D, texName);
-#ifdef OC_PLATFORM_WEB
-			if (!texName) return;
-			const size_t rowBytes = static_cast<size_t>(LockSize.Wdt) * 4;
-			const size_t shadowPitch = static_cast<size_t>(iSizeX) * 4;
-			const bool shadowed = !(iFlags & C4SF_Streamed);
-			const bool full = LockSize.x == 0 && LockSize.y == 0 &&
-			                  LockSize.Wdt == iSizeX && LockSize.Hgt == iSizeY;
-			if (shadowed && !full && !pixelShadow)
-				pixelShadow = std::make_unique<unsigned char[]>(shadowPitch * iSizeY);
-
-			// Convert in short strips to bound upload staging for large surfaces.
-			const int stripRows = 32;
-			std::vector<BYTE> rgba(rowBytes * std::min(stripRows, LockSize.Hgt));
-			for (int y = 0; y < LockSize.Hgt; y += stripRows)
+			if (pGL->IsGLES)
 			{
-				const int rows = std::min(stripRows, LockSize.Hgt - y);
-				for (int row = 0; row < rows; ++row)
-				{
-					const BYTE *packed = texLock.pBits.get() + static_cast<size_t>(y + row) * texLock.Pitch;
-					if (shadowed && !full)
-						std::memcpy(pixelShadow.get() + (LockSize.y + y + row) * shadowPitch + LockSize.x * 4,
-						            packed, rowBytes);
-					for (int x = 0; x < LockSize.Wdt; ++x)
-					{
-						DWORD argb;
-						std::memcpy(&argb, packed + x * 4, sizeof(argb));
-						C4GLWriteRGBA8(rgba.data() + row * rowBytes + x * 4, argb);
-					}
-				}
-				glTexSubImage2D(GL_TEXTURE_2D, 0, LockSize.x, LockSize.y + y, LockSize.Wdt, rows,
-				                GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-			}
-			if (shadowed && full)
-				pixelShadow = std::move(texLock.pBits);
-			else
-				texLock.pBits.reset();
-#else
-			glTexSubImage2D(GL_TEXTURE_2D, 0,
-			                LockSize.x, LockSize.y, LockSize.Wdt, LockSize.Hgt,
-			                GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, texLock.pBits.get());
+				if (!texName) return;
+				const size_t rowBytes = static_cast<size_t>(LockSize.Wdt) * 4;
+				const size_t shadowPitch = static_cast<size_t>(iSizeX) * 4;
+				const bool shadowed = !(iFlags & C4SF_Streamed);
+				const bool full = LockSize.x == 0 && LockSize.y == 0 &&
+				                  LockSize.Wdt == iSizeX && LockSize.Hgt == iSizeY;
+				if (shadowed && !full && !pixelShadow)
+					pixelShadow = std::make_unique<unsigned char[]>(shadowPitch * iSizeY);
 
-			texLock.pBits.reset();
+				// Convert in short strips to bound upload staging for large surfaces.
+				const int stripRows = 32;
+				std::vector<BYTE> rgba(rowBytes * std::min(stripRows, LockSize.Hgt));
+				for (int y = 0; y < LockSize.Hgt; y += stripRows)
+				{
+					const int rows = std::min(stripRows, LockSize.Hgt - y);
+					for (int row = 0; row < rows; ++row)
+					{
+						const BYTE *packed = texLock.pBits.get() + static_cast<size_t>(y + row) * texLock.Pitch;
+						if (shadowed && !full)
+							std::memcpy(pixelShadow.get() + (LockSize.y + y + row) * shadowPitch + LockSize.x * 4,
+							            packed, rowBytes);
+						for (int x = 0; x < LockSize.Wdt; ++x)
+						{
+							DWORD argb;
+							std::memcpy(&argb, packed + x * 4, sizeof(argb));
+							C4GLWriteRGBA8(rgba.data() + row * rowBytes + x * 4, argb);
+						}
+					}
+					glTexSubImage2D(GL_TEXTURE_2D, 0, LockSize.x, LockSize.y + y, LockSize.Wdt, rows,
+					                GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+				}
+				if (shadowed && full)
+					pixelShadow = std::move(texLock.pBits);
+				else
+					texLock.pBits.reset();
+			}
+			else
+			{
+#ifndef OC_PLATFORM_WEB
+				glTexSubImage2D(GL_TEXTURE_2D, 0,
+				                LockSize.x, LockSize.y, LockSize.Wdt, LockSize.Hgt,
+				                GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, texLock.pBits.get());
 #endif
+				texLock.pBits.reset();
+			}
 			if (fMipMap) glGenerateMipmap(GL_TEXTURE_2D);
 #endif
 }

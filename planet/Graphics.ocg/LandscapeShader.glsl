@@ -29,12 +29,8 @@ vec2 landscapeMetadataCoord(vec2 worldUV)
 
 // Center position
 uniform vec2 center;
-// Texture map
-#ifdef OC_PLATFORM_WEB
+// Texture map (512x1 2D texture for Desktop GL 3.2 & GLES 3.0 compatibility)
 uniform sampler2D matMapTex;
-#else
-uniform sampler1D matMapTex;
-#endif
 uniform float materialDepth;
 uniform vec2 materialSize;
 
@@ -51,11 +47,7 @@ const vec2 scalerPixel = vec2(scalerStepX.x, scalerStepY.y) / 3.0;
 
 vec4 queryMatMap(int pix)
 {
-#ifdef OC_PLATFORM_WEB
 	return texelFetch(matMapTex, ivec2(pix, 0), 0);
-#else
-	return texture(matMapTex, float(pix) / 2.0 / 256.0 + 0.5 / 2.0 / 256.0);
-#endif
 }
 
 slice(init)

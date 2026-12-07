@@ -54,10 +54,8 @@ extern CStdGL *pGL;
 const int C4SF_Tileable = 1;
 const int C4SF_MipMap   = 2;
 const int C4SF_Unlocked = 4;
-#ifdef OC_PLATFORM_WEB
 // Written with LockForUpdate; terrain tiles are regenerated on cache misses.
 const int C4SF_Streamed = 8;
-#endif
 
 #ifndef USE_CONSOLE
 // Read a framebuffer row into the BGR(A) byte order used by CPNGFile.
@@ -192,7 +190,8 @@ public:
 		*((DWORD *)(((BYTE *)texLock.pBits.get()) + (iY - LockSize.y) * texLock.Pitch + (iX - LockSize.x) * 4)) = v;
 	}
 private:
-#if defined(OC_PLATFORM_WEB) && !defined(USE_CONSOLE)
+#ifndef USE_CONSOLE
+	// CPU shadow buffer used on GLES/WebGL where glGetTexImage is unavailable.
 	// C4TexRef pixels use the engine's packed ARGB representation.
 	std::unique_ptr<unsigned char[]> pixelShadow;
 #endif

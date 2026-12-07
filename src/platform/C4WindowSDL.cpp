@@ -71,6 +71,34 @@ static void EnumerateMultiSamplesSDL(std::vector<int>& samples)
 	SetMultisamplingAttributes(Config.Graphics.MultiSampling);
 }
 
+static bool ShouldPreferGLES()
+{
+#if defined(OC_PLATFORM_WEB) || defined(OC_PREFER_GLES)
+	return true;
+#else
+	const char *env = std::getenv("OPENCLONK_GLES");
+	return env && env[0] == '1' && env[1] == '\0';
+#endif
+}
+
+static void SetGLContextAttributes(bool gles)
+{
+	if (gles)
+	{
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+	}
+	else
+	{
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, /*REQUESTED_GL_CTX_MAJOR*/ 3);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, /*REQUESTED_GL_CTX_MINOR*/ 2);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, (Config.Graphics.DebugOpenGL ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+	}
+}
+
 C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const char * Title, const C4Rect * size)
 {
 	eKind = windowKind;
@@ -84,14 +112,12 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 #endif
 /*	    SDL_GL_MULTISAMPLEBUFFERS,
 	    SDL_GL_MULTISAMPLESAMPLES,*/
+	const bool prefer_gles = ShouldPreferGLES();
 	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, /*REQUESTED_GL_CTX_MAJOR*/ 3);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, /*REQUESTED_GL_CTX_MINOR*/ 2);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, (Config.Graphics.DebugOpenGL ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+	SetGLContextAttributes(prefer_gles);
 	EnumerateMultiSamplesSDL(available_samples);
 	int samples = 0; // Default to initializing without AA if nothing was available
 	for (auto e : available_samples)
@@ -117,6 +143,18 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	{
 		SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 8);
 		window = SDL_CreateWindow(Title, width, height, flags);
+	}
+	if (!window && !prefer_gles)
+	{
+		// Fall back to OpenGL ES 3.0 if Desktop OpenGL 3.2 window creation failed.
+		SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+		SetGLContextAttributes(true);
+		window = SDL_CreateWindow(Title, width, height, flags);
+		if (!window)
+		{
+			SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 8);
+			window = SDL_CreateWindow(Title, width, height, flags);
+		}
 	}
 	if (!window)
 	{

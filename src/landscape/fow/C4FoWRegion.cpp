@@ -49,7 +49,6 @@ C4FoWRegion::~C4FoWRegion()
 }
 
 #ifndef USE_CONSOLE
-#ifdef OC_PLATFORM_WEB
 namespace
 {
 bool CopyFogHistory(GLuint readFbo, GLuint drawFbo, const C4Surface &source, const C4Surface &target)
@@ -91,20 +90,17 @@ bool CopyFogHistory(GLuint readFbo, GLuint drawFbo, const C4Surface &source, con
 	return true;
 }
 }
-#endif
 
 bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 {
 	// Flip texture
 	pSurface.swap(pBackSurface);
 
-#ifdef OC_PLATFORM_WEB
 	if (!hFrameBufDraw)
 	{
 		glGenFramebuffers(1, &hFrameBufDraw);
 		glGenFramebuffers(1, &hFrameBufRead);
 	}
-#endif
 
 	// Can simply reuse old texture?
 	if (pSurface->Wdt < Region.Wdt || (pSurface->Hgt / 2) < Region.Hgt)
@@ -124,7 +120,6 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 		// Create the new surfaces
 		auto pNewSurface = std::make_unique<C4Surface>();
 		auto pNewBackSurface = std::make_unique<C4Surface>();
-#ifdef OC_PLATFORM_WEB
 		if (!pNewSurface->Create(iWdt, iHgt, C4SF_Unlocked) ||
 		    !pNewBackSurface->Create(iWdt, iHgt, C4SF_Unlocked))
 		{
@@ -144,57 +139,6 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 		}
 		pSurface = std::move(pNewSurface);
 		pBackSurface = std::move(pNewBackSurface);
-#else
-		if (!pNewSurface->Create(iWdt, iHgt))
-			return false;
-		if (!pNewBackSurface->Create(iWdt, iHgt))
-			return false;
-
-		// Copy over old content. This avoids flicker in already
-		// explored regions that might get temporarily dark and
-		// re-faded-in with the surface swap. New area in the surface
-		// is initialized with darkness (black).
-		pSurface->Lock();
-		pBackSurface->Lock();
-		pNewSurface->Lock();
-		pNewBackSurface->Lock();
-
-		// Take into account that the texture
-		// is split for normals/intensity and colors, and also that
-		// OpenGL textures are upside down.
-		for (int y = 0; y < iHgt / 2; ++y)
-		{
-			for (int x = 0; x < iWdt; ++x)
-			{
-				if (y < pSurface->Hgt / 2 && x < pSurface->Wdt)
-				{
-					// Normals and intensity
-					pNewSurface->SetPixDw(x, pNewSurface->Hgt/2 - y - 1, pSurface->GetPixDw(x, pSurface->Hgt/2 - y - 1, false));
-					pNewBackSurface->SetPixDw(x, pNewBackSurface->Hgt/2 - y - 1, pBackSurface->GetPixDw(x, pBackSurface->Hgt/2 - y - 1, false));
-
-					// Color
-					pNewSurface->SetPixDw(x, pNewSurface->Hgt/2 - y + iHgt / 2 - 1, pSurface->GetPixDw(x, pSurface->Hgt/2 - y + pSurface->Hgt / 2 - 1, false));
-					pNewBackSurface->SetPixDw(x, pNewBackSurface->Hgt/2 - y + iHgt / 2 - 1, pBackSurface->GetPixDw(x, pBackSurface->Hgt/2 - y + pBackSurface->Hgt / 2 - 1, false));
-				}
-				else
-				{
-					// Normals and intensity
-					pNewSurface->SetPixDw(x, pNewSurface->Hgt/2 - y - 1, 0x000000ff);
-					pNewBackSurface->SetPixDw(x, pNewBackSurface->Hgt/2 - y - 1, 0x000000ff);
-
-					// Color
-					pNewSurface->SetPixDw(x, pNewSurface->Hgt/2 - y + iHgt / 2 - 1, 0x000000ff);
-					pNewBackSurface->SetPixDw(x, pNewBackSurface->Hgt/2 - y + iHgt / 2 - 1, 0x000000ff);
-				}
-			}
-		}
-
-		pSurface = std::move(pNewSurface);
-		pBackSurface = std::move(pNewBackSurface);
-
-		pSurface->Unlock();
-		pBackSurface->Unlock();
-#endif
 	}
 
 	// Cannot bind empty surface
@@ -224,10 +168,8 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 	if (status1 != GL_FRAMEBUFFER_COMPLETE ||
 	   (pBackSurface && status2 != GL_FRAMEBUFFER_COMPLETE))
 	{
-#ifdef OC_PLATFORM_WEB
 		LogF("  gl: Fog framebuffer incomplete (read 0x%x, draw 0x%x)", status1, status2);
 		pSurface.swap(pBackSurface);
-#endif
 		glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
 		return false;
 	}

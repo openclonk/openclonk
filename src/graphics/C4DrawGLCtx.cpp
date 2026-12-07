@@ -107,18 +107,33 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	// store window
 	this->pWindow = pWindow;
 #ifdef OC_PLATFORM_WEB
-	if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES) != 0 ||
-	    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) != 0 ||
-	    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) != 0 ||
-	    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0) != 0)
-		return pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).getData());
+	if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES) ||
+	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) ||
+	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0))
+		return pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).c_str());
 	pGL->Workarounds.ForceSoftwareTransform = true;
 #endif
 	ctx = SDL_GL_CreateContext(pWindow->window);
 #ifndef OC_PLATFORM_WEB
 	if (!ctx)
 	{
-		LogSilentF("  gl: OpenGL %d.%d not available; falling back to 3.1 emergency context.", REQUESTED_GL_CTX_MAJOR, REQUESTED_GL_CTX_MINOR);
+		int profile_mask = 0;
+		SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile_mask);
+		if (profile_mask != SDL_GL_CONTEXT_PROFILE_ES)
+		{
+			LogSilentF("  gl: OpenGL %d.%d not available; trying OpenGL ES 3.0 context.", REQUESTED_GL_CTX_MAJOR, REQUESTED_GL_CTX_MINOR);
+			SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+			SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+			ctx = SDL_GL_CreateContext(pWindow->window);
+		}
+	}
+	if (!ctx)
+	{
+		LogSilentF("  gl: OpenGL ES 3.0 not available; falling back to OpenGL 3.1 emergency context.");
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
 		pGL->Workarounds.ForceSoftwareTransform = true;

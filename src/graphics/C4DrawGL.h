@@ -234,6 +234,8 @@ protected:
 	bool VSyncActive{false};
 
 public:
+	bool IsGLES{false};
+	bool HasBaseVertex{true};
 	// Create a new (unique) VAO ID. A VAO ID is a number that identifies
 	// a certain VAO across all OpenGL contexts. This indirection is needed
 	// because, unlike most other GL state, VAOs are not shared between

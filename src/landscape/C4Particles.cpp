@@ -1196,8 +1196,15 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 	pDraw->ResetBlitMode();
 	
 #ifndef OC_PLATFORM_WEB
-	glPrimitiveRestartIndex(0xffffffff);
-	glEnable(GL_PRIMITIVE_RESTART);
+	if (pGL->IsGLES)
+	{
+		glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+	}
+	else
+	{
+		glPrimitiveRestartIndex(0xffffffff);
+		glEnable(GL_PRIMITIVE_RESTART);
+	}
 #endif
 
 	// enable shader
@@ -1232,7 +1239,10 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 	accessMutex.Leave();
 
 #ifndef OC_PLATFORM_WEB
-	glDisable(GL_PRIMITIVE_RESTART);
+	if (pGL->IsGLES)
+		glDisable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+	else
+		glDisable(GL_PRIMITIVE_RESTART);
 #endif
 }
 

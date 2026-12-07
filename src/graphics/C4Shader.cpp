@@ -561,30 +561,42 @@ std::string C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 	// available uniforms
 	std::string Buf;
 #ifndef USE_CONSOLE
+	const bool is_gles = pGL && pGL->IsGLES;
 	GLint iMaxFrags = 0, iMaxVerts = 0;
-#ifdef OC_PLATFORM_WEB
-	glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &iMaxFrags);
-	glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &iMaxVerts);
-	iMaxFrags *= 4;
-	iMaxVerts *= 4;
-#else
-	glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &iMaxFrags);
-	glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &iMaxVerts);
+	if (is_gles)
+	{
+		glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &iMaxFrags);
+		glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &iMaxVerts);
+		iMaxFrags *= 4;
+		iMaxVerts *= 4;
+	}
+	else
+	{
+#ifndef OC_PLATFORM_WEB
+		glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_COMPONENTS, &iMaxFrags);
+		glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &iMaxVerts);
 #endif
+	}
 #else
+	const bool is_gles = false;
 	int iMaxFrags = INT_MAX, iMaxVerts = INT_MAX;
 #endif
+	if (is_gles)
+	{
+		Buf = "#version 300 es\n"
+		      "precision highp float;\n"
+		      "precision highp int;\n"
+		      "precision highp sampler2D;\n"
+		      "precision highp sampler2DArray;\n"
 #ifdef OC_PLATFORM_WEB
-	Buf = "#version 300 es\n"
-	      "precision highp float;\n"
-	      "precision highp int;\n"
-	      "precision highp sampler2D;\n"
-	      "precision highp sampler2DArray;\n"
-	      "#define OC_PLATFORM_WEB 1\n"
-	      "#define OC_WA_FORCE_SOFTWARE_TRANSFORM 1\n";
-#else
-	Buf = FormatString("#version %d\n", C4Shader_Version);
+		      "#define OC_PLATFORM_WEB 1\n"
 #endif
+		      ;
+	}
+	else
+	{
+		Buf = FormatString("#version %d\n", C4Shader_Version);
+	}
 	Buf += FormatString("#define MAX_FRAGMENT_UNIFORM_COMPONENTS %d\n"
 	           "#define MAX_VERTEX_UNIFORM_COMPONENTS %d\n",
 	           iMaxFrags, iMaxVerts);
@@ -610,12 +622,8 @@ std::string C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 			{
 				if (!Slice.Source.empty())
 				{
-					// GLSL below 3.30 consider the line after a #line N directive to be N + 1; 3.30 and higher consider it N
-#ifdef OC_PLATFORM_WEB
-					const int sourceLine = Slice.SourceLine;
-#else
-					const int sourceLine = Slice.SourceLine - (C4Shader_Version < 330);
-#endif
+					// GLSL below 3.30 consider the line after a #line N directive to be N + 1; 3.30+ and ES 3.00 consider it N
+					const int sourceLine = is_gles ? Slice.SourceLine : (Slice.SourceLine - (C4Shader_Version < 330));
 					Buf += FormatString("\t// Slice from %s:\n#line %d %d\n", Slice.Source.c_str(), sourceLine, GetSourceFileId(Slice.Source.c_str()) + 1);
 				}
 				else
@@ -661,11 +669,12 @@ GLuint C4Shader::Create(GLenum iShaderType, const char *szWhat, const char *szSh
 	if (status == GL_TRUE)
 		return hShader;
 
-#ifdef OC_PLATFORM_WEB
-	// Include the source-number mapping and generated code when a shader fails.
-	LogF("  gl: %s failed to compile as GLSL ES 3.00. See Shader.log for the assembled source.", szWhat);
-	ShaderLog(szShader);
-#endif
+	if (pGL && pGL->IsGLES)
+	{
+		// Include the source-number mapping and generated code when a shader fails.
+		LogF("  gl: %s failed to compile as GLSL ES 3.00. See Shader.log for the assembled source.", szWhat);
+		ShaderLog(szShader);
+	}
 	glDeleteShader(hShader);
 	return 0;
 }

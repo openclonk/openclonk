@@ -387,10 +387,21 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 			array_cache_key += fNormal ? "N;" : "E;";
 		}
 	}
+	auto initMatMapTexture = [&]()
+	{
+		glGenTextures(1, &matMapTexture);
+		glBindTexture(GL_TEXTURE_2D, matMapTexture);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2 * 256, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	};
+
 	if (can_cache_array && g_cached_mat_tex_array.Handle != 0 && g_cached_mat_tex_array.Key == array_cache_key)
 	{
 		while (glGetError()) {}
-		glGenTextures(1, &matMapTexture);
+		initMatMapTexture();
 		hMaterialTexture = g_cached_mat_tex_array.Handle;
 		bMaterialTextureCached = true;
 		pTexs->ClearCachedPixels();
@@ -406,12 +417,12 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 #endif
 
 	glGenTextures(1, &matMapTexture);
-#ifdef OC_PLATFORM_WEB
 	glBindTexture(GL_TEXTURE_2D, matMapTexture);
-	glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 2 * 256, 1);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 2 * 256, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-#endif
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 	glGenTextures(1, &hMaterialTexture);
 	glBindTexture(GL_TEXTURE_2D_ARRAY, hMaterialTexture);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -422,16 +433,15 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 
 	const size_t layerPixels = static_cast<size_t>(iTexWdt) * iTexHgt;
 	const size_t baseBytes = layerPixels * iMaterialTextureDepth * sizeof(DWORD);
-#ifdef OC_PLATFORM_WEB
-	int mipLevels = 1;
 	size_t textureBytes = baseBytes;
-	for (int width = iTexWdt, height = iTexHgt; width > 1 || height > 1; ++mipLevels)
+	for (int width = iTexWdt, height = iTexHgt; width > 1 || height > 1; )
 	{
 		width = std::max(1, width / 2);
 		height = std::max(1, height / 2);
 		textureBytes += static_cast<size_t>(width) * height * iMaterialTextureDepth * sizeof(DWORD);
 	}
-	glTexStorage3D(GL_TEXTURE_2D_ARRAY, mipLevels, GL_RGBA8, iTexWdt, iTexHgt, iMaterialTextureDepth);
+	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, iTexWdt, iTexHgt, iMaterialTextureDepth, 0,
+	             GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 	if (const GLenum error = glGetError())
 	{
 		LogF("  gl: Could not allocate %dx%dx%d RGBA8 material array (GL error 0x%x)",
@@ -439,9 +449,6 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 		return false;
 	}
 	std::vector<BYTE> layer(layerPixels * 4);
-#else
-	std::vector<DWORD> materialPixels(layerPixels * iMaterialTextureDepth);
-#endif
 	for (int i = 0; i < iMaterialTextureDepth; i++)
 	{
 		std::string Texture;
@@ -468,40 +475,27 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 		}
 		const bool separator = (Texture == SEPERATOR_TEXTURE);
 		const DWORD fallback = normal ? RGBA(127, 127, 255, 255) : 0;
-#ifndef OC_PLATFORM_WEB
-		if (cached_src && source->Wdt == iTexWdt && source->Hgt == iTexHgt && iMaterialWidth == iTexWdt && iMaterialHeight == iTexHgt)
-		{
-			memcpy(materialPixels.data() + i * layerPixels, cached_src, layerPixels * sizeof(DWORD));
-		}
-		else
-#endif
-		{
-			for (int y = 0; y < iTexHgt; ++y)
-				for (int x = 0; x < iTexWdt; ++x)
+		for (int y = 0; y < iTexHgt; ++y)
+			for (int x = 0; x < iTexWdt; ++x)
+			{
+				DWORD pixel = fallback;
+				if (source)
 				{
-					DWORD pixel = fallback;
-					if (source)
-					{
 #ifdef DEBUG_SOLID_COLOR_TEXTURES
-						pixel = RGBA(i & 48, (i & 3) * 16, (i & 12) * 4, 255);
+					pixel = RGBA(i & 48, (i & 3) * 16, (i & 12) * 4, 255);
 #else
-						const int sx = (x * iMaterialWidth / iTexWdt) % source->Wdt;
-						const int sy = (y * iMaterialHeight / iTexHgt) % source->Hgt;
-						pixel = cached_src ? cached_src[static_cast<size_t>(sy) * source->Wdt + sx]
-						                   : source->GetPixDw(sx, sy, false);
-#endif
-					}
-					else if (separator)
-						pixel = (x + y) % 32 < 16 ? RGBA(255, 0, 0, 255) : RGBA(0, 255, 255, 255);
-
-					const size_t offset = static_cast<size_t>(y) * iTexWdt + x;
-#ifdef OC_PLATFORM_WEB
-					C4GLWriteRGBA8(layer.data() + offset * 4, pixel);
-#else
-					materialPixels[i * layerPixels + offset] = pixel;
+					const int sx = (x * iMaterialWidth / iTexWdt) % source->Wdt;
+					const int sy = (y * iMaterialHeight / iTexHgt) % source->Hgt;
+					pixel = cached_src ? cached_src[static_cast<size_t>(sy) * source->Wdt + sx]
+					                   : source->GetPixDw(sx, sy, false);
 #endif
 				}
-		}
+				else if (separator)
+					pixel = (x + y) % 32 < 16 ? RGBA(255, 0, 0, 255) : RGBA(0, 255, 255, 255);
+
+				const size_t offset = static_cast<size_t>(y) * iTexWdt + x;
+				C4GLWriteRGBA8(layer.data() + offset * 4, pixel);
+			}
 		if (source)
 		{
 			if (cached_src)
@@ -509,7 +503,6 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 			else
 				source->Unlock();
 		}
-#ifdef OC_PLATFORM_WEB
 		glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, iTexWdt, iTexHgt, 1,
 		                GL_RGBA, GL_UNSIGNED_BYTE, layer.data());
 		if (const GLenum error = glGetError())
@@ -518,13 +511,8 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 			     i, !Texture.empty() ? Texture.c_str() : "<empty>", error);
 			return false;
 		}
-#endif
 	}
 
-#ifndef OC_PLATFORM_WEB
-	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, iTexWdt, iTexHgt, iMaterialTextureDepth, 0,
-	             GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, materialPixels.data());
-#endif
 	pTexs->ClearCachedPixels();
 	glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
 	if (const GLenum error = glGetError())
@@ -542,12 +530,9 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 		bMaterialTextureCached = true;
 	}
 
-	LogF("  gl: Texturing uses %d slots at %dx%d (%zu MiB base)",
-	     static_cast<int>(MaterialTextureMap.size()), iTexWdt, iTexHgt, baseBytes / (1024 * 1024));
-#ifdef OC_PLATFORM_WEB
-	LogF("  gl: Material array uses %zu MiB with mipmaps, %zu KiB layer staging",
-	     textureBytes / (1024 * 1024), layer.size() / 1024);
-#endif
+	LogF("  gl: Texturing uses %d slots at %dx%d (%zu MiB base, %zu MiB with mipmaps)",
+	     static_cast<int>(MaterialTextureMap.size()), iTexWdt, iTexHgt,
+	     baseBytes / (1024 * 1024), textureBytes / (1024 * 1024));
 	return true;
 }
 
@@ -1224,9 +1209,8 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	{
 		uint32_t MatMap[2*256];
 		BuildMatMap(MatMap);
-#ifdef OC_PLATFORM_WEB
-		// Desktop uploads the packed words as GL_RGBA bytes. Preserve the
-		// resulting B,G,R,A channel order in the lookup, unlike color textures.
+		// Upload as 512x1 RGBA8 2D texture (works in both Desktop GL 3.2 and GLES 3.0),
+		// preserving the original little-endian byte order expected by LandscapeShader.glsl.
 		BYTE lookup[sizeof(MatMap)];
 		for (size_t i = 0; i < 2 * 256; ++i)
 		{
@@ -1237,12 +1221,6 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 		}
 		glBindTexture(GL_TEXTURE_2D, matMapTexture);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2 * 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, lookup);
-#else
-		glBindTexture(GL_TEXTURE_1D, matMapTexture);
-		glTexImage1D(GL_TEXTURE_1D, 0, GL_RGBA8, 2*256, 0, GL_RGBA, GL_UNSIGNED_BYTE, MatMap);
-		glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-#endif
 	}
 
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
