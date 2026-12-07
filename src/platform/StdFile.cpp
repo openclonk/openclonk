@@ -27,9 +27,31 @@
 #ifdef _WIN32
 #include "platform/C4windowswrapper.h"
 #endif
+#include <filesystem>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <zlib.h>
+
+namespace fs = std::filesystem;
+
+static fs::path Utf8ToPath(const char *szPath)
+{
+	if (!szPath) return {};
+#ifdef _WIN32
+	return fs::path(GetWideChar(szPath).p);
+#else
+	return fs::path(szPath);
+#endif
+}
+
+static std::string PathToUtf8(const fs::path &p)
+{
+#ifdef _WIN32
+	return WStrToString(p.c_str());
+#else
+	return p.string();
+#endif
+}
 
 /* Path & Filename */
 #ifdef _WIN32
@@ -408,29 +430,17 @@ void MakeFilenameFromTitle(std::string *title)
 
 bool FileExists(const char *szFilename)
 {
-#ifdef _WIN32
-	return GetFileAttributes(GetWideChar(szFilename)) != INVALID_FILE_ATTRIBUTES;
-#else
-	return (!access(szFilename,F_OK));
-#endif
+	if (!szFilename || !*szFilename) return false;
+	std::error_code ec;
+	return fs::exists(Utf8ToPath(szFilename), ec);
 }
 
 size_t FileSize(const char *szFilename)
 {
-#if defined(_WIN32) || defined(_WIN64)
-	auto attributes = WIN32_FILE_ATTRIBUTE_DATA();
-	if (GetFileAttributesEx(GetWideChar(szFilename), GetFileExInfoStandard, &attributes) == 0)
-		return 0;
-#ifdef _WIN64
-	return (static_cast<size_t>(attributes.nFileSizeHigh) << (sizeof(attributes.nFileSizeLow) * 8)) | attributes.nFileSizeLow;
-#else
-	return attributes.nFileSizeLow;
-#endif
-#else
-	struct stat stStats;
-	if (stat(szFilename,&stStats)) return 0;
-	return stStats.st_size;
-#endif
+	if (!szFilename || !*szFilename) return 0;
+	std::error_code ec;
+	const auto sz = fs::file_size(Utf8ToPath(szFilename), ec);
+	return ec ? 0 : static_cast<size_t>(sz);
 }
 
 // operates on a filedescriptor from open or fileno
@@ -464,206 +474,86 @@ int FileTime(const char *szFilename)
 
 bool EraseFile(const char *szFilename)
 {
+	if (!szFilename || !*szFilename) return false;
+	const fs::path p = Utf8ToPath(szFilename);
+	std::error_code ec;
+	if (fs::is_directory(p, ec))
+		return false;
 #ifdef _WIN32
-	SetFileAttributesW(GetWideChar(szFilename), FILE_ATTRIBUTE_NORMAL);
-	if (DeleteFileW(GetWideChar(szFilename)) == 0)
-	{
-		switch (GetLastError())
-		{
-		case ERROR_PATH_NOT_FOUND:
-		case ERROR_FILE_NOT_FOUND:
-			// While deleting it didn't work, the file doesn't exist (anymore).
-			// Pretend everything is fine.
-			return true;
-		default:
-			// Some other error left us unable to delete the file.
-			return false;
-		}
-	}
-	return true;
-#else
-	// either unlink or remove could be used. Well, stick to ANSI C where possible.
-	if (remove(szFilename))
-	{
-		if (errno == ENOENT)
-		{
-			// Hah, here the wrapper actually makes sense:
-			// The engine only cares about the file not being there after this call.
-			return true;
-		}
-		return false;
-	}
-	return true;
+	SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL);
 #endif
+	ec.clear();
+	fs::remove(p, ec);
+	return !ec;
 }
 
-#ifndef _WIN32
-bool CopyFile(const char *szSource, const char *szTarget, bool FailIfExists)
-{
-	int fds = open (szSource, O_RDONLY | O_CLOEXEC);
-	if (!fds) return false;
-	struct stat info; fstat(fds, &info);
-	int fdt = open (szTarget, O_CLOEXEC | O_WRONLY | O_CREAT | (FailIfExists? O_EXCL : O_TRUNC), info.st_mode);
-	if (!fdt)
-	{
-		close (fds);
-		return false;
-	}
-	char buffer[1024]; ssize_t l;
-	while ((l = read(fds, buffer, sizeof(buffer))) > 0)
-		if (write(fdt, buffer, l) < l)
-		{
-			l = -1;
-			break;
-		}
-	close (fds);
-	close (fdt);
-	// On error, return false
-	return l != -1;
-}
-
-bool RenameFile(const char *szFilename, const char *szNewFilename)
-{
-	if (rename(szFilename,szNewFilename) < 0)
-	{
-		if (errno != EXDEV) return false;
-		if (CopyFile(szFilename, szNewFilename, false))
-		{
-			return EraseFile(szFilename);
-		}
-		return false;
-	}
-	return true;
-}
-#else
-
+#ifdef _WIN32
 #undef CopyFile
+#endif
 bool CopyFile(const char *szSource, const char *szTarget, bool FailIfExists)
 {
-	return !!CopyFileW(GetWideChar(szSource), GetWideChar(szTarget), FailIfExists);
+	if (!szSource || !szTarget) return false;
+	std::error_code ec;
+	return fs::copy_file(
+		Utf8ToPath(szSource),
+		Utf8ToPath(szTarget),
+		FailIfExists ? fs::copy_options::none : fs::copy_options::overwrite_existing,
+		ec);
 }
 
 bool RenameFile(const char *szFilename, const char *szNewFilename)
 {
-	// replace an existing file like rename() does elsewhere
-	return !!MoveFileExW(GetWideChar(szFilename), GetWideChar(szNewFilename), MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING);
+	if (!szFilename || !szNewFilename) return false;
+	const fs::path src = Utf8ToPath(szFilename);
+	const fs::path dst = Utf8ToPath(szNewFilename);
+	std::error_code ec;
+	fs::rename(src, dst, ec);
+	if (!ec) return true;
+	// Fallback for cross-device moves or existing target on Windows
+	if (CopyFile(szFilename, szNewFilename, false))
+		return EraseFile(szFilename);
+	return false;
 }
-
-#endif
 
 /* Directories */
 
 const char *GetWorkingDirectory()
 {
-#ifdef _WIN32
 	static std::string buffer;
-	wchar_t *widebuf = nullptr;
-	DWORD widebufsz = GetCurrentDirectoryW(0, nullptr);
-	widebuf = new wchar_t[widebufsz];
-	if (GetCurrentDirectoryW(widebufsz, widebuf) == 0) {
-		delete[] widebuf;
-		return nullptr;
-	}
-	buffer = WStrToString(widebuf);
-	delete[] widebuf;
+	std::error_code ec;
+	const fs::path cwd = fs::current_path(ec);
+	if (ec) return nullptr;
+	buffer = PathToUtf8(cwd);
 	return buffer.c_str();
-#else
-	static std::string buffer;
-	char *cwd = getcwd(nullptr, 0);
-	if (!cwd) return nullptr;
-	buffer = cwd;
-	free(cwd);
-	return buffer.c_str();
-#endif
 }
 
 bool SetWorkingDirectory(const char *path)
 {
-#ifdef _WIN32
-	return SetCurrentDirectoryW(GetWideChar(path)) != 0;
-#else
-	return (chdir(path)==0);
-#endif
+	if (!path) return false;
+	std::error_code ec;
+	fs::current_path(Utf8ToPath(path), ec);
+	return !ec;
 }
 
 bool CreatePath(const std::string &path)
 {
 	assert(!path.empty());
-#ifdef _WIN32
-	if (CreateDirectoryW(GetWideChar(path.c_str()), nullptr))
+	std::error_code ec;
+	const fs::path p = Utf8ToPath(path.c_str());
+	fs::create_directories(p, ec);
+	if (ec)
 	{
-		return true;
-	}
-	else
-	{
-		DWORD err = GetLastError();
-		switch (err)
-		{
-		case ERROR_PATH_NOT_FOUND:
-			break;
-		case ERROR_ALREADY_EXISTS:
-			return true;
-		default:
-			// Something major has happened: Log
-		{
-			wchar_t * str;
-			if (FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER|FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS,
-			                  nullptr, err, 0, (LPWSTR)&str, 0, nullptr))
-			{
-				LogF("CreateDirectory failed: %s", WStrToString(str).c_str());
-				LocalFree(str);
-			}
-			return false;
-		}
-		}
-	}
-#else
-	if (!mkdir(path.c_str(), S_IREAD | S_IWRITE | S_IEXEC))
-		return true;
-	switch (errno)
-	{
-	case ENOENT:
-		break;
-	case EEXIST:
-		// FIXME: Check whether the path is blocked by a non-directory
-		return true;
-	default:
+		LogF("CreatePath failed for \"%s\": %s", path.c_str(), ec.message().c_str());
 		return false;
 	}
-#endif
-	// Recursively create parent path
-	std::string::size_type slash = path.find_last_of(DirectorySeparators);
-	if (slash == 0 || slash == std::string::npos)
-		return false;
-	return CreatePath(path.substr(0, slash)) && CreatePath(path);
+	return true;
 }
 
 bool DirectoryExists(const char *szFilename)
 {
-	// Ignore trailing slash or backslash, except when we are probing the
-	// root directory '/'.
-	std::string bufFilename;
-	if (szFilename && szFilename[0])
-	{
-		unsigned int len = std::strlen(szFilename);
-		if (len > 1 && ((szFilename[len - 1] == '\\') || (szFilename[len - 1] == '/')))
-		{
-			bufFilename.assign(szFilename, len - 1);
-			szFilename = bufFilename.c_str();
-		}
-	}
-	// Check file attributes
-#ifdef _WIN32
-	struct _wfinddata_t fdt; intptr_t shnd;
-	if ((shnd=_wfindfirst(GetWideChar(szFilename),&fdt))<0) return false;
-	_findclose(shnd);
-	if (fdt.attrib & _A_SUBDIR) return true;
-#else
-	struct stat stStats;
-	if (stat(szFilename,&stStats)!=0) return 0;
-	return (S_ISDIR(stStats.st_mode));
-#endif
-	return false;
+	if (!szFilename || !*szFilename) return false;
+	std::error_code ec;
+	return fs::is_directory(Utf8ToPath(szFilename), ec);
 }
 
 bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttributes)
@@ -678,65 +568,43 @@ bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttrib
 	// Overwrite target
 	if (!EraseItem(szTarget)) return false;
 	// Create target directory
-	bool status=true;
-#ifdef _WIN32
-	if (_wmkdir(GetWideChar(szTarget))!=0) return false;
+	std::error_code ec;
+	if (!fs::create_directory(Utf8ToPath(szTarget), ec) || ec) return false;
 	// Copy contents to target directory
-	std::string contents = PathWithBackslash(szSource) + "*";
-	_wfinddata_t fdt; intptr_t hfdt;
-	if ( (hfdt=_wfindfirst(GetWideChar(contents.c_str()),&fdt)) > -1 )
+	bool status = true;
+	const std::string srcPrefix = PathWithBackslash(szSource);
+	const std::string dstPrefix = PathWithBackslash(szTarget);
+	for (const auto &entry : fs::directory_iterator(Utf8ToPath(szSource), ec))
 	{
-		do
-		{
-			std::string name = WStrToString(fdt.name);
-			std::string itemsource = PathWithBackslash(szSource) + name;
-			std::string itemtarget = PathWithBackslash(szTarget) + name;
-			if (!CopyItem(itemsource.c_str(),itemtarget.c_str(), fResetAttributes)) status=false;
-		}
-		while (_wfindnext(hfdt,&fdt)==0);
-		_findclose(hfdt);
+		const std::string name = PathToUtf8(entry.path().filename());
+		const std::string itemsource = srcPrefix + name;
+		const std::string itemtarget = dstPrefix + name;
+		if (!CopyItem(itemsource.c_str(), itemtarget.c_str(), fResetAttributes))
+			status = false;
 	}
-#else
-	if (mkdir(szTarget,0777)!=0) return false;
-	DIR * d = opendir(szSource);
-	dirent * ent;
-	while ((ent = readdir(d)))
-	{
-		std::string itemsource = PathWithBackslash(szSource) + ent->d_name;
-		std::string itemtarget = PathWithBackslash(szTarget) + ent->d_name;
-		if (!CopyItem(itemsource.c_str(),itemtarget.c_str(), fResetAttributes)) status=false;
-	}
-	closedir(d);
-#endif
-	return status;
+	return status && !ec;
 }
 
 bool EraseDirectory(const char *szDirName)
 {
+	if (!szDirName || !*szDirName) return false;
 	// Do not process system navigation directories
 	if (SEqual(GetFilename(szDirName),".")
 	    || SEqual(GetFilename(szDirName),".."))
 		return true;
-#ifdef _WIN32
-	// Get path to directory contents
-	std::string path = std::string(szDirName) + R"(\*.*)";
-	// Erase subdirectories and files
-	ForEachFile(path.c_str(),&EraseItem);
-#else
-	DIR * d = opendir(szDirName);
-	dirent * ent;
-	while ((ent = readdir(d)))
+	const fs::path dirPath = Utf8ToPath(szDirName);
+	std::error_code ec;
+	for (const auto &entry : fs::directory_iterator(dirPath, ec))
 	{
-		std::string path = PathWithBackslash(szDirName) + ent->d_name;
-		if (!EraseItem(path.c_str())) return false;
+		const std::string itemPath = PathToUtf8(entry.path());
+		if (!EraseItem(itemPath.c_str()))
+			return false;
 	}
-	closedir(d);
-#endif
 	// Check working directory
-	if (SEqual(szDirName,GetWorkingDirectory()))
+	if (const char *cwdStr = GetWorkingDirectory(); cwdStr && SEqual(szDirName, cwdStr))
 	{
 		// Will work only if szDirName is full path and correct case!
-		std::string cwd(GetWorkingDirectory());
+		std::string cwd(cwdStr);
 		size_t lbacks = cwd.rfind(DirectorySeparator);
 		if (lbacks != std::string::npos)
 		{
@@ -744,11 +612,9 @@ bool EraseDirectory(const char *szDirName)
 		}
 	}
 	// Remove directory
-#ifdef _WIN32
-	return !!RemoveDirectoryW(GetWideChar(szDirName));
-#else
-	return (rmdir(szDirName)==0 || errno == ENOENT);
-#endif
+	ec.clear();
+	fs::remove(dirPath, ec);
+	return !ec;
 }
 
 /* Items */
@@ -822,39 +688,19 @@ struct DirectoryIteratorP
 	DirectoryIteratorP() = default;
 	DirectoryIterator::FileList files;
 	std::string directory;
-	int ref{1};
 };
 
 DirectoryIterator::DirectoryIterator()
-		: p(new DirectoryIteratorP), iter(p->files.end())
+		: p(std::make_shared<DirectoryIteratorP>()), iter(p->files.end())
 {}
-DirectoryIterator::DirectoryIterator(const DirectoryIterator &other)
-		: p(other.p), iter(other.iter)
-{
-	++p->ref;
-}
-
-DirectoryIterator & DirectoryIterator::operator = (const DirectoryIterator & other)
-{
-	p = other.p; iter = other.iter;
-	++p->ref;
-	return *this;
-}
-
-DirectoryIterator::~DirectoryIterator()
-{
-	if (--p->ref == 0)
-		delete p;
-}
 
 void DirectoryIterator::Clear()
 {
 	// clear cache
-	if (p->ref > 1)
+	if (p.use_count() > 1)
 	{
 		// Detach from shared memory
-		--p->ref;
-		p = new DirectoryIteratorP;
+		p = std::make_shared<DirectoryIteratorP>();
 	}
 	p->directory.clear();
 	p->files.clear();
@@ -874,11 +720,10 @@ void DirectoryIterator::Reset (const char * dirname, bool force_reread)
 		iter = p->files.begin();
 		return;
 	}
-	if (p->ref > 1)
+	if (p.use_count() > 1)
 	{
 		// Detach from shared memory
-		--p->ref;
-		p = new DirectoryIteratorP;
+		p = std::make_shared<DirectoryIteratorP>();
 	}
 	p->files.clear();
 	iter = p->files.end();
@@ -892,7 +737,7 @@ void DirectoryIterator::Reset (const char * dirname, bool force_reread)
 }
 
 DirectoryIterator::DirectoryIterator (const char * dirname)
-		: p(new DirectoryIteratorP), iter(p->files.end())
+		: p(std::make_shared<DirectoryIteratorP>()), iter(p->files.end())
 {
 	if (dirname && *dirname && C4PackCache::TryGetDirListing(dirname, p->files))
 	{
@@ -910,63 +755,26 @@ void DirectoryIterator::Read(const char *dirname)
 	std::string search_path(dirname);
 	if (!search_path.empty() && search_path.back() != DirectorySeparator)
 		search_path.push_back(DirectorySeparator);
-#ifdef WIN32
-	auto file = WIN32_FIND_DATAW();
-	HANDLE fh = FindFirstFileW(GetWideChar((search_path + '*').c_str()), &file);
-	if (fh == INVALID_HANDLE_VALUE)
-	{
-		switch (GetLastError())
-		{
-		case ERROR_PATH_NOT_FOUND:
-		case ERROR_FILE_NOT_FOUND:
-			// This is okay, either the directory doesn't exist or there are no files
-			return;
-		default:
-			// Something else broke
-			Log("DirectoryIterator::Read(const char*): Unable to read file system");
-			return;
-		}
-	}
-	// Insert files into list
-	do
-	{
-		// ...unless they're . or ..
-		if (file.cFileName[0] == '.' && (file.cFileName[1] == '\0' || (file.cFileName[1] == '.' && file.cFileName[2] == '\0')))
-			continue;
 
-		size_t size = (file.nFileSizeHigh * (size_t(MAXDWORD) + 1)) + file.nFileSizeLow;
-
-		p->files.emplace_back(WStrToString(file.cFileName), size);
-	}
-	while (FindNextFileW(fh, &file));
-	FindClose(fh);
-#else
-	DIR *fh = opendir(dirname);
-	if (fh == nullptr)
+	std::error_code ec;
+	fs::directory_iterator dirIt(Utf8ToPath(dirname), ec);
+	if (ec)
 	{
-		switch (errno)
+		if (ec != std::errc::no_such_file_or_directory && ec != std::errc::not_a_directory)
+			LogF("DirectoryIterator::Read(\"%s\"): %s", dirname, ec.message().c_str());
+		return;
+	}
+	for (const auto &entry : dirIt)
+	{
+		std::error_code size_ec;
+		size_t size = 0;
+		if (entry.is_regular_file(size_ec) && !size_ec)
 		{
-		case ENOENT:
-		case ENOTDIR:
-			// Okay, so there's no files here.
-			return;
-		default:
-			// Something else broke
-			LogF("DirectoryIterator::Read(\"%s\"): %s", dirname, strerror(errno));
-			return;
+			auto fsz = entry.file_size(size_ec);
+			if (!size_ec) size = static_cast<size_t>(fsz);
 		}
+		p->files.emplace_back(PathToUtf8(entry.path().filename()), size);
 	}
-	dirent *file;
-	// Insert files into list
-	while ((file = readdir(fh)) != nullptr)
-	{
-		// ...unless they're . or ..
-		if (file->d_name[0] == '.' && (file->d_name[1] == '\0' || (file->d_name[1] == '.' && file->d_name[2] == '\0')))
-			continue;
-		p->files.emplace_back(file->d_name, 0);
-	}
-	closedir(fh);
-#endif
 	// Sort list
 	std::sort(p->files.begin(), p->files.end());
 	for (auto & file : p->files)
@@ -997,11 +805,7 @@ DirectoryIterator DirectoryIterator::operator++(int)
 
 size_t DirectoryIterator::GetFileSize() const
 {
-#ifdef _WIN32
 	return iter->second;
-#else
-	return FileSize(iter->first.c_str());
-#endif
 }
 
 int ForEachFile(const char *szDirName, bool (*fnCallback)(const char *))

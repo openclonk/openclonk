@@ -20,6 +20,8 @@
 #ifndef STDFILE_INCLUDED
 #define STDFILE_INCLUDED
 
+#include <memory>
+
 /** Create a directory and all of its parents.
  * \p[in] path Directory to create
  * \returns true on success, false otherwise.
@@ -81,9 +83,9 @@ class DirectoryIterator
 public:
 	DirectoryIterator(const char * dirname);
 	DirectoryIterator();
-	DirectoryIterator & operator = (const DirectoryIterator &);
-	DirectoryIterator(const DirectoryIterator &);
-	~DirectoryIterator();
+	DirectoryIterator & operator = (const DirectoryIterator &) = default;
+	DirectoryIterator(const DirectoryIterator &) = default;
+	~DirectoryIterator() = default;
 
 	const char * operator * () const;
 	const char *GetName() const { return **this; }
@@ -98,7 +100,7 @@ private:
 	void Read(const char *dirname);
 	friend struct DirectoryIteratorP;
 	typedef std::vector<std::pair<std::string, size_t>> FileList;
-	DirectoryIteratorP *p;
+	std::shared_ptr<DirectoryIteratorP> p;
 	FileList::iterator iter;
 };
 
