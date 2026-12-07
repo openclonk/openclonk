@@ -708,7 +708,10 @@ C4ScriptGuiWindow::~C4ScriptGuiWindow()
 	if (::Game.ScriptGuiRoot)
 	{
 		if (::Game.ScriptGuiRoot.get() == this)
+		{
 			focusedSubwindows.clear();
+			lastMousePos.clear();
+		}
 		else
 			::Game.ScriptGuiRoot->OnWindowRemoved(this);
 	}
@@ -2182,6 +2185,19 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 	// This is only called during a mouse move event, where the MouseControl's player is available.
 	const int32_t &player = ::MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
+
+	// C4MouseControl::Execute() calls Move(C4MC_Button_None, VpX, VpY) every 5 ticks even when
+	// the cursor has not moved. Ignore those stationary refreshes while keyboard/gamepad focus
+	// is active so a resting mouse cursor over the menu does not immediately wipe focus.
+	auto mouseIt = lastMousePos.find(player);
+	const bool mouseMoved = (mouseIt == lastMousePos.end() || mouseIt->second.first != mouseX || mouseIt->second.second != mouseY);
+	lastMousePos[player] = {mouseX, mouseY};
+	if (button == C4MC_Button_None && !mouseMoved)
+	{
+		auto focusIt = focusedSubwindows.find(player);
+		if (focusIt != focusedSubwindows.end() && (focusIt->second.window != nullptr || focusIt->second.hasLastPos))
+			return false;
+	}
 	// Only allow one window to catch the mouse input.
 	// Do not simply return, however, since other windows might need OnMouseOut().
 	bool oneActionAlreadyExecuted = false;
@@ -2602,6 +2618,12 @@ void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, int32_t mainWindowID
 
 	if (oldFocus && oldFocus->HasMouseFocus())
 		oldFocus->OnMouseOut(player);
+	else if (!oldFocus && targetWin)
+	{
+		if (C4ScriptGuiWindow *mainWin = GetChildByID(mainWindowID))
+			if (mainWin->HasMouseFocus())
+				mainWin->OnMouseOut(player);
+	}
 
 	if (targetWin)
 	{

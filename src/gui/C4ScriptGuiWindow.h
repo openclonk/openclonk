@@ -261,6 +261,7 @@ public:
 		bool mouseClearedFocus{false};
 	};
 	std::map<int32_t, PlayerFocusState> focusedSubwindows;
+	std::map<int32_t, std::pair<int32_t, int32_t>> lastMousePos;
 	struct FocusableCandidate
 	{
 		C4ScriptGuiWindow *window;

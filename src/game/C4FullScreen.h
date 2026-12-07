@@ -34,6 +34,7 @@ public:
 	void Execute();
 	bool ViewportCheck();
 	bool ShowAbortDlg(); // show game abort dialog (Escape pressed)
+	bool KeyEscape(); // close active in-game menu or show abort dialog
 	bool ActivateMenuMain();
 	void CloseMenu();
 	bool MenuKeyControl(BYTE command); // direct keyboard callback

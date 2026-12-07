@@ -21,6 +21,8 @@
 #include "game/C4FullScreen.h"
 
 #include "C4Version.h"
+#include "control/C4Control.h"
+#include "control/C4PlayerControl.h"
 #include "game/C4Application.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Viewport.h"
@@ -28,6 +30,9 @@
 #include "gui/C4GameOverDlg.h"
 #include "gui/C4Gui.h"
 #include "gui/C4MouseControl.h"
+#include "gui/C4ScriptGuiWindow.h"
+#include "object/C4Object.h"
+#include "object/C4ObjectMenu.h"
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 
@@ -141,6 +146,40 @@ bool C4FullScreen::ViewportCheck()
 	}
 	// Done
 	return true;
+}
+
+bool C4FullScreen::KeyEscape()
+{
+	// Close any open local player menu before falling back to the abort dialog.
+	bool closedMenu = false;
+	const int32_t cancelCtrl = ::Game.PlayerControlDefs.GetControlIndexByIdentifier("CancelMenu");
+	for (C4Player *pPlr = ::Players.First; pPlr; pPlr = pPlr->Next)
+	{
+		if (!pPlr->LocalControl) continue;
+		if (pPlr->Menu.IsActive())
+		{
+			pPlr->Menu.Control(COM_MenuClose, 0);
+			closedMenu = true;
+		}
+		else if (pPlr->Cursor && pPlr->Cursor->Menu && pPlr->Cursor->Menu->IsActive())
+		{
+			pPlr->Cursor->Menu->Control(COM_MenuClose, 0);
+			closedMenu = true;
+		}
+		else if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->GetActiveMainWindow(pPlr->Number))
+		{
+			if (cancelCtrl != CON_None)
+			{
+				auto pControlPacket = std::make_unique<C4ControlPlayerControl>(pPlr->Number, C4PlayerControl::CONS_Down, C4KeyEventData());
+				pControlPacket->AddControl(cancelCtrl, C4PlayerControlAssignment::CTM_Default);
+				::Game.Input.Add(CID_PlrControl, std::move(pControlPacket));
+				closedMenu = true;
+			}
+		}
+	}
+	if (closedMenu)
+		return true;
+	return ShowAbortDlg();
 }
 
 bool C4FullScreen::ShowAbortDlg()
