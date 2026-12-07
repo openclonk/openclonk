@@ -29,7 +29,6 @@
 #endif
 
 #ifdef _MSC_VER
-#define snprintf _snprintf
 #pragma warning (disable : 4355)
 #endif
 

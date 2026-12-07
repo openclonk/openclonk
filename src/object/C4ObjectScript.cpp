@@ -1074,10 +1074,6 @@ const int C4MN_Add_ImgRank         =   1,
           C4MN_Add_ForceCount      = 256,
           C4MN_Add_ForceNoDesc     = 512;
 
-#ifndef _MSC_VER
-#define _snprintf snprintf
-#endif
-
 static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szCommand, C4Def * pDef, int iCount, const C4Value & Parameter, C4String * szInfoCaption, int iExtra, const C4Value & XPar, const C4Value & XPar2)
 {
 	if (!Obj->Menu)

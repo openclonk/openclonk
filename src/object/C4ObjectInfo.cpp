@@ -30,10 +30,6 @@
 #include "player/C4PlayerList.h"
 #include "player/C4RankSystem.h"
 
-#ifdef _MSC_VER
-#define snprintf _snprintf
-#endif
-
 C4ObjectInfo::C4ObjectInfo()
 {
 	Default();

@@ -102,7 +102,7 @@ private:
 
 	void Match(C4AulTokenType TokenType, const char * Expected = nullptr);
 	void Check(C4AulTokenType TokenType, const char * Expected = nullptr);
-	NORETURN void UnexpectedToken(const char * Expected);
+	[[noreturn]] void UnexpectedToken(const char * Expected);
 
 	void Warn(C4AulWarningId warning, ...);
 	bool IsWarningEnabled(const char *pos, C4AulWarningId warning) const;

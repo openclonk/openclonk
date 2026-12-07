@@ -418,7 +418,7 @@ private:
 	explicit ConstexprEvaluator(C4ScriptHost *host) : host(host) {}
 
 	template<typename... T>
-	NORETURN void nonconst(const ::aul::ast::Node *n, const char *msg, T&&...args) const
+	[[noreturn]] void nonconst(const ::aul::ast::Node *n, const char *msg, T&&...args) const
 	{
 		throw ExpressionNotConstant(host, n, msg, std::forward<T>(args)...);
 	}

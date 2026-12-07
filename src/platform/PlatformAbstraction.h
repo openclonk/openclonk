@@ -52,14 +52,6 @@
 #endif
 
 #ifdef _MSC_VER
-#define DEPRECATED __declspec(deprecated)
-#elif defined(__GNUC__)
-#define DEPRECATED __attribute__((deprecated))
-#else
-#define DEPRECATED
-#endif
-
-#ifdef _MSC_VER
 #pragma warning(disable : 4786) // long symbol names
 #pragma warning(disable: 4706)
 #pragma warning(disable: 4239)
@@ -86,17 +78,14 @@ typedef ptrdiff_t ssize_t;
 #define GNUC_FORMAT_ATTRIBUTE __attribute__ ((format (printf, 1, 2)))
 #define GNUC_FORMAT_ATTRIBUTE_O __attribute__ ((format (printf, 2, 3)))
 #define ALWAYS_INLINE inline __attribute__ ((always_inline))
-#define NORETURN __attribute__ ((noreturn))
 #elif defined(_MSC_VER)
 #define GNUC_FORMAT_ATTRIBUTE
 #define GNUC_FORMAT_ATTRIBUTE_O
 #define ALWAYS_INLINE __forceinline
-#define NORETURN __declspec(noreturn)
 #else
 #define GNUC_FORMAT_ATTRIBUTE
 #define GNUC_FORMAT_ATTRIBUTE_O
 #define ALWAYS_INLINE inline
-#define NORETURN
 #endif
 
 

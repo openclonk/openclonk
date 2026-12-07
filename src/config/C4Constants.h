@@ -22,8 +22,8 @@
 
 //============================= Main =====================================================
 
-const size_t C4MaxTitle = 512;
-const int
+constexpr size_t C4MaxTitle = 512;
+constexpr int
 	C4MaxDefString = 100,
 	C4MaxMessage = 256,
 	C4RetireDelay =  60,
@@ -35,45 +35,46 @@ const int
 	C4MaxGammaRamps = C4MaxGammaUserRamps+1;
 
 // gamma ramp indices
-#define   C4GRI_SCENARIO  0
-#define   C4GRI_SEASON    1
-#define   C4GRI_RESERVED1 2
-#define   C4GRI_DAYTIME   3
-#define   C4GRI_RESERVED2 4
-#define   C4GRI_LIGHTNING 5
-#define   C4GRI_MAGIC     6
-#define   C4GRI_RESERVED3 7
-#define   C4GRI_USER      8
+constexpr int
+	C4GRI_SCENARIO  = 0,
+	C4GRI_SEASON    = 1,
+	C4GRI_RESERVED1 = 2,
+	C4GRI_DAYTIME   = 3,
+	C4GRI_RESERVED2 = 4,
+	C4GRI_LIGHTNING = 5,
+	C4GRI_MAGIC     = 6,
+	C4GRI_RESERVED3 = 7,
+	C4GRI_USER      = 8;
 
-const int 
+constexpr int 
 	C4M_MaxName = 15,
 	C4M_MaxDefName = 2*C4M_MaxName+1,
 	C4M_MaxTexIndex = 255; // last texture map index is reserved for diff
 
-const int C4S_MaxPlayer = 4;
+constexpr int C4S_MaxPlayer = 4;
 
-const int C4D_MaxVertex = 30;
+constexpr int C4D_MaxVertex = 30;
 
-const int 
+constexpr int 
 	C4SymbolSize = 35,
 	C4UpperBoardHeight = 50,
 	C4PictureSize = 64,
 	C4MaxBigIconSize = 64;
 
-const int C4P_MaxPosition = 4;
+constexpr int C4P_MaxPosition = 4;
 
-const int C4ViewportScrollBorder = 40; // scrolling past landscape allowed at range of this border
+constexpr int C4ViewportScrollBorder = 40; // scrolling past landscape allowed at range of this border
 
 //============================= Engine Return Values ======================================
 
-const int 
+constexpr int 
 	C4XRV_Completed = 0,
 	C4XRV_Failure = 1,
 	C4XRV_Aborted = 2;
 
 //============================= Object Character Flags ====================================
 
-const uint32_t	
+constexpr uint32_t	
 	OCF_None = 0,
 	OCF_All = ~OCF_None,
 	OCF_Normal = 1,
@@ -104,7 +105,7 @@ const uint32_t
 
 //================================== Contact / Attachment ==============================================
 
-const BYTE // Directional
+constexpr uint8_t // Directional
 	CNAT_None = 0,
 	CNAT_Left = 1,
 	CNAT_Right = 2,
@@ -116,11 +117,11 @@ const BYTE // Directional
 	CNAT_NoCollision = 64, // turn off collision for this vertex
 	CNAT_PhaseHalfVehicle = 128;
 
-const BYTE CNAT_Flags = CNAT_MultiAttach | CNAT_NoCollision | CNAT_PhaseHalfVehicle; // all attchment flags that can be combined with regular attachment
+constexpr uint8_t CNAT_Flags = CNAT_MultiAttach | CNAT_NoCollision | CNAT_PhaseHalfVehicle; // all attchment flags that can be combined with regular attachment
 
 //=================================== Control Commands ======================================================
 
-const BYTE 
+constexpr uint8_t 
 	COM_MenuEnter = 38,
 	COM_MenuEnterAll = 39,
 	COM_MenuClose = 40,
@@ -133,7 +134,7 @@ const BYTE
 
 //=================================== Owners ==============================================
 
-const int 
+constexpr int 
 	NO_OWNER = -1,
 	ANY_OWNER = -2;
 
@@ -167,17 +168,17 @@ enum C4AllowPictureStack
 
 // Material constants
 // Material Density Levels
-const int32_t
+constexpr int32_t
 	C4M_Vehicle = 100,
 	C4M_Solid = 50,
 	C4M_SemiSolid = 25,
 	C4M_Liquid = 25,
 	C4M_Background = 0;
 
-const int32_t MNone = -1;
+constexpr int32_t MNone = -1;
 
 
 // Object size
-const int32_t FullCon = 100000;
+constexpr int32_t FullCon = 100000;
 
 #endif // INC_C4Constants
