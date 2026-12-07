@@ -36,7 +36,7 @@ public:
 	C4Def *pDef;                    // underlying definition
 
 protected:
-	C4AdditionalDefGraphics *pNext; // next graphics
+	std::unique_ptr<C4AdditionalDefGraphics> pNext; // next graphics
 
 	C4DefGraphics *GetLast(); // get last graphics in list
 public:
@@ -47,18 +47,15 @@ public:
 		TYPE_Mesh
 	};
 
-	GraphicsType Type;
+	GraphicsType Type{TYPE_None};
 
-	union
+	struct
 	{
-		struct
-		{
-			C4Surface *Bitmap, *BitmapClr, *BitmapNormal;
-		} Bmp;
-		StdMesh *Mesh;
-	};
+		std::unique_ptr<C4Surface> Bitmap, BitmapClr, BitmapNormal;
+	} Bmp;
+	std::unique_ptr<StdMesh> Mesh;
 
-	bool fColorBitmapAutoCreated;  // if set, the color-by-owner-bitmap has been created automatically by all blue shades of the bitmap
+	bool fColorBitmapAutoCreated{false};  // if set, the color-by-owner-bitmap has been created automatically by all blue shades of the bitmap
 	bool fColorByOwnerRequested{false}; // preserved across lazy load so IsColorByOwner() stays deterministic
 
 	struct LazyBitmapDesc
@@ -96,7 +93,7 @@ public:
 	C4Surface *GetBitmap(uint32_t dwClr=0); 
 
 	C4DefGraphics(C4Def *pOwnDef=nullptr);  // ctor
-	virtual ~C4DefGraphics() { Clear(); }; // dtor
+	virtual ~C4DefGraphics(); // dtor
 
 	bool LoadBitmap(C4Group &hGroup, const char *szFilenamePNG, const char *szOverlayPNG, const char *szNormal, bool fColorByOwner); // load specified graphics from group
 	bool LoadBitmaps(C4Group &hGroup, bool fColorByOwner); // load graphics from group
@@ -113,7 +110,7 @@ public:
 
 	virtual const char *GetName() { return nullptr; } // return name to be stored in safe game files
 
-	C4AdditionalDefGraphics *GetNext() { return pNext; }
+	C4AdditionalDefGraphics *GetNext() { return pNext.get(); }
 
 	void DrawClr(C4Facet &cgo, bool fAspect=true, uint32_t dwClr=0); // set surface color and draw
 

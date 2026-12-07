@@ -50,7 +50,7 @@ namespace
 			}
 			else
 			{
-				StdMesh* mesh = def->Graphics.Mesh;
+				StdMesh* mesh = def->Graphics.Mesh.get();
 
 				return &(mesh->GetSkeleton());
 			}

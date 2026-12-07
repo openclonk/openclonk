@@ -40,20 +40,19 @@
 //-------------------------------- C4DefGraphics -----------------------------------------------
 
 C4DefGraphics::C4DefGraphics(C4Def *pOwnDef)
+	: pDef(pOwnDef)
 {
-	// store def
-	pDef = pOwnDef;
-	// zero fields
-	Type = TYPE_None;
-	Bmp.Bitmap = Bmp.BitmapClr = Bmp.BitmapNormal = nullptr;
-	pNext = nullptr;
-	fColorBitmapAutoCreated = false;
+}
+
+C4DefGraphics::~C4DefGraphics()
+{
+	Clear();
 }
 
 C4DefGraphics *C4DefGraphics::GetLast()
 {
 	C4DefGraphics *pLast = this;
-	while (pLast->pNext) pLast = pLast->pNext;
+	while (pLast->pNext) pLast = pLast->pNext.get();
 	return pLast;
 }
 
@@ -69,23 +68,24 @@ void C4DefGraphics::Clear()
 		ClearOwnBitmapSurfaces();
 		break;
 	case TYPE_Mesh:
-		if (Mesh) { delete Mesh; Mesh = nullptr; }
+		Mesh.reset();
 		break;
 	}
 	Type = TYPE_None;
 
-	// delete additonal graphics
-	C4AdditionalDefGraphics *pGrp2N = pNext, *pGrp2;
-	while ((pGrp2=pGrp2N)) { pGrp2N = pGrp2->pNext; pGrp2->pNext = nullptr; delete pGrp2; }
-	pNext = nullptr; fColorBitmapAutoCreated = false; fColorByOwnerRequested = false;
+	// delete additional graphics iteratively to avoid deep recursive destruction
+	while (pNext)
+		pNext = std::move(pNext->pNext);
+	fColorBitmapAutoCreated = false;
+	fColorByOwnerRequested = false;
 }
 
 void C4DefGraphics::ClearOwnBitmapSurfaces()
 {
 	if (Type != TYPE_Bitmap) return;
-	if (Bmp.BitmapNormal) { delete Bmp.BitmapNormal; Bmp.BitmapNormal = nullptr; }
-	if (Bmp.BitmapClr) { delete Bmp.BitmapClr; Bmp.BitmapClr = nullptr; }
-	if (Bmp.Bitmap) { delete Bmp.Bitmap; Bmp.Bitmap = nullptr; }
+	Bmp.BitmapNormal.reset();
+	Bmp.BitmapClr.reset();
+	Bmp.Bitmap.reset();
 }
 
 int C4DefGraphics::GetBitmapScale() const
@@ -169,7 +169,7 @@ void C4DefGraphics::EnsureBitmapLoaded()
 	if (Type != TYPE_Bitmap || !LazyBmp.pending) return;
 	LazyBmp.pending = false;
 
-	Bmp.Bitmap = new C4Surface();
+	Bmp.Bitmap = std::make_unique<C4Surface>();
 	if (!LoadLazySurface(LazyBmp.bmp_path, LazyBmp.bmp_raw, LazyBmp.bmp_ext, LazyBmp.bmp_scale, *Bmp.Bitmap))
 	{
 		LogF("%s: %s%c%s", LoadResStr("IDS_ERR_NOFILE"), LazyBmp.group_name.c_str(), (char)DirectorySeparator, LazyBmp.bmp_name.c_str());
@@ -180,11 +180,11 @@ void C4DefGraphics::EnsureBitmapLoaded()
 
 	if (LazyBmp.fColorByOwner)
 	{
-		Bmp.BitmapClr = new C4Surface();
+		Bmp.BitmapClr = std::make_unique<C4Surface>();
 		const bool has_overlay = !LazyBmp.ovl_path.empty() || !LazyBmp.ovl_raw.isNull();
 		if (has_overlay && LoadLazySurface(LazyBmp.ovl_path, LazyBmp.ovl_raw, LazyBmp.ovl_ext, LazyBmp.ovl_scale, *Bmp.BitmapClr))
 		{
-			if (!Bmp.BitmapClr->SetAsClrByOwnerOf(Bmp.Bitmap))
+			if (!Bmp.BitmapClr->SetAsClrByOwnerOf(Bmp.Bitmap.get()))
 			{
 				DebugLogF("    Gfx loading error in %s: %s (%d x %d) doesn't match overlay %s (%d x %d) - invalid file or size mismatch",
 				          LazyBmp.group_name.c_str(), LazyBmp.bmp_name.c_str(), Bmp.Bitmap->Wdt, Bmp.Bitmap->Hgt,
@@ -196,7 +196,7 @@ void C4DefGraphics::EnsureBitmapLoaded()
 		}
 		else
 		{
-			if (!Bmp.BitmapClr->CreateColorByOwner(Bmp.Bitmap))
+			if (!Bmp.BitmapClr->CreateColorByOwner(Bmp.Bitmap.get()))
 			{
 				ClearOwnBitmapSurfaces();
 				LazyBmp.Clear();
@@ -209,7 +209,7 @@ void C4DefGraphics::EnsureBitmapLoaded()
 	const bool has_normal = !LazyBmp.nrm_path.empty() || !LazyBmp.nrm_raw.isNull();
 	if (has_normal)
 	{
-		Bmp.BitmapNormal = new C4Surface();
+		Bmp.BitmapNormal = std::make_unique<C4Surface>();
 		if (LoadLazySurface(LazyBmp.nrm_path, LazyBmp.nrm_raw, LazyBmp.nrm_ext, LazyBmp.nrm_scale, *Bmp.BitmapNormal))
 		{
 			if (Bmp.BitmapNormal->Wdt != Bmp.Bitmap->Wdt || Bmp.BitmapNormal->Hgt != Bmp.Bitmap->Hgt)
@@ -221,13 +221,12 @@ void C4DefGraphics::EnsureBitmapLoaded()
 				LazyBmp.Clear();
 				return;
 			}
-			Bmp.Bitmap->pNormalSfc = Bmp.BitmapNormal;
-			if (Bmp.BitmapClr) Bmp.BitmapClr->pNormalSfc = Bmp.BitmapNormal;
+			Bmp.Bitmap->pNormalSfc = Bmp.BitmapNormal.get();
+			if (Bmp.BitmapClr) Bmp.BitmapClr->pNormalSfc = Bmp.BitmapNormal.get();
 		}
 		else
 		{
-			delete Bmp.BitmapNormal;
-			Bmp.BitmapNormal = nullptr;
+			Bmp.BitmapNormal.reset();
 		}
 	}
 
@@ -305,7 +304,9 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 			if (ok)
 			{
 				Type = TYPE_Bitmap;
-				Bmp.Bitmap = Bmp.BitmapClr = Bmp.BitmapNormal = nullptr;
+				Bmp.Bitmap.reset();
+				Bmp.BitmapClr.reset();
+				Bmp.BitmapNormal.reset();
 				fColorBitmapAutoCreated = fColorByOwner;
 				fColorByOwnerRequested = fColorByOwner;
 				LazyBmp.pending = true;
@@ -316,7 +317,7 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 	}
 
 	Type = TYPE_Bitmap; // will be reset to TYPE_None in Clear() if loading fails
-	Bmp.Bitmap = new C4Surface();
+	Bmp.Bitmap = std::make_unique<C4Surface>();
 	if (!Bmp.Bitmap->Load(hGroup, szFilename, false, true, C4SF_MipMap))
 	{
 		Clear();
@@ -327,12 +328,12 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 	if (fColorByOwner)
 	{
 		// Create additionmal bitmap
-		Bmp.BitmapClr=new C4Surface();
+		Bmp.BitmapClr = std::make_unique<C4Surface>();
 		// if overlay-surface is present, load from that
 		if (szOverlay && Bmp.BitmapClr->Load(hGroup, szOverlay, false, false, C4SF_MipMap))
 		{
 			// set as Clr-surface, also checking size
-			if (!Bmp.BitmapClr->SetAsClrByOwnerOf(Bmp.Bitmap))
+			if (!Bmp.BitmapClr->SetAsClrByOwnerOf(Bmp.Bitmap.get()))
 			{
 				DebugLogF("    Gfx loading error in %s: %s (%d x %d) doesn't match overlay %s (%d x %d) - invalid file or size mismatch",
 				          hGroup.GetFullName().c_str(), szFilename, Bmp.Bitmap ? Bmp.Bitmap->Wdt : -1, Bmp.Bitmap ? Bmp.Bitmap->Hgt : -1,
@@ -344,7 +345,7 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 		else
 		{
 			// otherwise, create by all blue shades
-			if (!Bmp.BitmapClr->CreateColorByOwner(Bmp.Bitmap))
+			if (!Bmp.BitmapClr->CreateColorByOwner(Bmp.Bitmap.get()))
 			{
 				Clear();
 				return false;
@@ -355,7 +356,7 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 
 	if (szNormal)
 	{
-		Bmp.BitmapNormal = new C4Surface();
+		Bmp.BitmapNormal = std::make_unique<C4Surface>();
 		if (Bmp.BitmapNormal->Load(hGroup, szNormal, false, true, C4SF_MipMap))
 		{
 			// Normal map loaded. Sanity check and link.
@@ -369,14 +370,13 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 				return false;
 			}
 
-			Bmp.Bitmap->pNormalSfc = Bmp.BitmapNormal;
-			if(Bmp.BitmapClr) Bmp.BitmapClr->pNormalSfc = Bmp.BitmapNormal;
+			Bmp.Bitmap->pNormalSfc = Bmp.BitmapNormal.get();
+			if(Bmp.BitmapClr) Bmp.BitmapClr->pNormalSfc = Bmp.BitmapNormal.get();
 		}
 		else
 		{
 			// No normal map
-			delete Bmp.BitmapNormal;
-			Bmp.BitmapNormal = nullptr;
+			Bmp.BitmapNormal.reset();
 		}
 	}
 
@@ -394,11 +394,11 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			Mesh = StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), ::MeshMaterialManager, loader, hGroup.GetName());
+			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), ::MeshMaterialManager, loader, hGroup.GetName()));
 		}
 		else
 		{
-			Mesh = StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), ::MeshMaterialManager, loader, hGroup.GetName());
+			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), ::MeshMaterialManager, loader, hGroup.GetName()));
 		}
 
 		Mesh->SetLabel(pDef->id.ToString());
@@ -490,8 +490,8 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 			// clip to max length
 			if (GrpName.size() > C4MaxName) GrpName.resize(C4MaxName);
 			// create new graphics
-			pLastGraphics->pNext = new C4AdditionalDefGraphics(pDef, GrpName.c_str());
-			pLastGraphics = pLastGraphics->pNext;
+			pLastGraphics->pNext = std::make_unique<C4AdditionalDefGraphics>(pDef, GrpName.c_str());
+			pLastGraphics = pLastGraphics->pNext.get();
 			if(*szWildcard == AdditionalGraphics[0])
 			{
 				// create overlay-filename
@@ -529,7 +529,7 @@ C4DefGraphics *C4DefGraphics::Get(const char *szGrpName)
 	// no group or empty string: base graphics
 	if (!szGrpName || !szGrpName[0]) return this;
 	// search additional graphics
-	for (C4AdditionalDefGraphics *pGrp = pNext; pGrp; pGrp=pGrp->pNext)
+	for (C4AdditionalDefGraphics *pGrp = pNext.get(); pGrp; pGrp = pGrp->pNext.get())
 		if (SEqualNoCase(pGrp->GetName(), szGrpName)) return pGrp;
 	// nothing found
 	return nullptr;
@@ -600,7 +600,7 @@ void C4DefGraphics::DrawClr(C4Facet &cgo, bool fAspect, uint32_t dwClr)
 	if (Type != TYPE_Bitmap) return; // TODO
 	EnsureBitmapLoaded();
 	// create facet and draw it
-	C4Surface *pSfc = Bmp.BitmapClr ? Bmp.BitmapClr : Bmp.Bitmap; if (!pSfc) return;
+	C4Surface *pSfc = Bmp.BitmapClr ? Bmp.BitmapClr.get() : Bmp.Bitmap.get(); if (!pSfc) return;
 	C4Facet fct(pSfc, 0,0,pSfc->Wdt, pSfc->Hgt);
 	fct.DrawClr(cgo, fAspect, dwClr);
 }
@@ -836,7 +836,7 @@ C4DefGraphicsPtrBackup::~C4DefGraphicsPtrBackup()
 
 void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 {
-	for(C4DefGraphics* pCur = pGfx; pCur != nullptr; pCur = pCur->pNext)
+	for(C4DefGraphics* pCur = pGfx; pCur != nullptr; pCur = pCur->pNext.get())
 		Entries.push_back(std::make_unique<C4DefGraphicsPtrBackupEntry>(pCur));
 
 	// Remove all mesh materials that were loaded from this definition
@@ -869,7 +869,7 @@ void C4DefGraphicsPtrBackup::AssignUpdate()
 	// Update mesh materials for all meshes
 	for(auto & iter : Definitions.table)
 		if(iter.second->Graphics.Type == C4DefGraphics::TYPE_Mesh)
-			MeshMaterialUpdate.Update(iter.second->Graphics.Mesh);
+			MeshMaterialUpdate.Update(iter.second->Graphics.Mesh.get());
 
 	// Then, update mesh references in instances, attach bones by name, and update sprite gfx
 	for(auto & Entry : Entries)
@@ -1413,8 +1413,8 @@ C4Surface *C4DefGraphics::GetBitmap(uint32_t dwClr)
 	if (Bmp.BitmapClr)
 	{
 		Bmp.BitmapClr->SetClr(dwClr);
-		return Bmp.BitmapClr;
+		return Bmp.BitmapClr.get();
 	}
 	else
-		return Bmp.Bitmap;
+		return Bmp.Bitmap.get();
 }

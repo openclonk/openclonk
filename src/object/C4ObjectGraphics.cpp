@@ -54,7 +54,7 @@ void C4Object::UpdateGraphics(bool fGraphicsChanged, bool fTemp)
 	{
 		// Keep mesh instance if it uses the same underlying mesh
 		if(!pMeshInstance || pGraphics->Type != C4DefGraphics::TYPE_Mesh ||
-		   &pMeshInstance->GetMesh() != pGraphics->Mesh)
+		   &pMeshInstance->GetMesh() != pGraphics->Mesh.get())
 		{
 			// If this mesh is attached somewhere, detach it before deletion
 			if(pMeshInstance && pMeshInstance->GetAttachParent() != nullptr)
