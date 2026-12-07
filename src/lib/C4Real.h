@@ -32,6 +32,8 @@
 #ifndef INC_C4Real
 #define INC_C4Real
 
+#include <bit>
+
 // activate to switch to classic fixed-point math
 #define C4REAL_USE_FIXNUM 1
 
@@ -298,18 +300,12 @@ constexpr C4Real Fix1 = itofix(1);
 #ifdef C4REAL_USE_FIXNUM
 inline void FLOAT_TO_FIXED(C4Real *pVal)
 {
-	float f;
-	static_assert(sizeof(f) == sizeof(*pVal), "C4Real and float must have the same size");
-	std::memcpy(&f, pVal, sizeof(f));
-	*pVal = ftofix(f);
+	*pVal = ftofix(std::bit_cast<float>(*pVal));
 }
 #else
 inline void FIXED_TO_FLOAT(C4Real *pVal)
 {
-	C4Fixed fx;
-	static_assert(sizeof(fx) == sizeof(*pVal), "C4Fixed and C4Real must have the same size");
-	std::memcpy(&fx, pVal, sizeof(fx));
-	*pVal = fx.to_float();
+	*pVal = std::bit_cast<C4Fixed>(*pVal).to_float();
 }
 #endif
 

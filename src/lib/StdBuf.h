@@ -21,7 +21,9 @@
 #include "lib/StdString.h"
 
 #include <zlib.h>
+#include <cstddef>
 #include <new>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -94,6 +96,8 @@ public:
 	void       *getMData()      { assert(!fRef); return pMData; }
 	size_t      getSize() const { return iSize; }
 	bool        isRef()   const { return fRef; }
+	std::span<const std::byte> asSpan() const { return {reinterpret_cast<const std::byte *>(getData()), iSize}; }
+	std::span<std::byte>       asWritableSpan() { return {reinterpret_cast<std::byte *>(getMData()), iSize}; }
 
 	const void *getPtr(size_t i) const { return reinterpret_cast<const char*>(getData()) + i; }
 	void       *getMPtr(size_t i)      { return reinterpret_cast<char*>(getMData()) + i; }

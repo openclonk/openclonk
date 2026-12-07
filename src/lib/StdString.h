@@ -30,8 +30,8 @@ std::string FormatStringV(const char *format, va_list args);
 void AppendFormat(std::string &text, const char *format, ...) GNUC_FORMAT_ATTRIBUTE_O;
 
 // Comparison
-bool StartsWith(std::string_view text, std::string_view prefix);
-bool EndsWith(std::string_view text, std::string_view suffix);
+constexpr bool StartsWith(std::string_view text, std::string_view prefix) { return text.starts_with(prefix); }
+constexpr bool EndsWith(std::string_view text, std::string_view suffix) { return text.ends_with(suffix); }
 // ASCII case-insensitive
 bool EqualsNoCase(std::string_view a, std::string_view b);
 bool StartsWithNoCase(std::string_view text, std::string_view prefix);

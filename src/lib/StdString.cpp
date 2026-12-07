@@ -53,16 +53,6 @@ void AppendFormat(std::string &text, const char *format, ...)
 static char LowerAscii(char c) { return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c; }
 static char UpperAscii(char c) { return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c; }
 
-bool StartsWith(std::string_view text, std::string_view prefix)
-{
-	return text.substr(0, prefix.size()) == prefix;
-}
-
-bool EndsWith(std::string_view text, std::string_view suffix)
-{
-	return text.size() >= suffix.size() && text.substr(text.size() - suffix.size()) == suffix;
-}
-
 bool EqualsNoCase(std::string_view a, std::string_view b)
 {
 	if (a.size() != b.size()) return false;
