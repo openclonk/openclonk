@@ -21,6 +21,7 @@
 #include <condition_variable>
 #include <chrono>
 #include <mutex>
+#include <thread>
 
 // Recursive critical section
 class CStdCSec
@@ -114,6 +115,20 @@ public:
 	{ sec->Enter(); }
 	~CStdLock()
 	{ Clear(); }
+	CStdLock(const CStdLock &) = delete;
+	CStdLock &operator=(const CStdLock &) = delete;
+	CStdLock(CStdLock &&other) noexcept : sec(other.sec)
+	{ other.sec = nullptr; }
+	CStdLock &operator=(CStdLock &&other) noexcept
+	{
+		if (this != &other)
+		{
+			Clear();
+			sec = other.sec;
+			other.sec = nullptr;
+		}
+		return *this;
+	}
 
 protected:
 	CStdCSec *sec;
@@ -134,19 +149,17 @@ public:
 class CStdCSecEx : public CStdCSec
 {
 public:
-	CStdCSecEx()
-			: ShareFreeEvent(false)
-	{ }
+	CStdCSecEx() = default;
 	CStdCSecEx(CStdCSecExCallback *pCallb)
-			: lShareCnt(0), ShareFreeEvent(false), pCallbClass(pCallb)
+			: pCallbClass(pCallb)
 	{ }
 	~CStdCSecEx() override = default;
 
 protected:
 	// share counter
-	long lShareCnt{0};
-	// event: exclusive access permitted
-	CStdEvent ShareFreeEvent;
+	size_t lShareCnt{0};
+	// condition variable: exclusive access permitted
+	std::condition_variable_any ShareFreeCond;
 	// callback
 	CStdCSecExCallback *pCallbClass{nullptr};
 
@@ -155,55 +168,36 @@ public:
 	// (cycles forever if shared locked by calling thread!)
 	void Enter() override
 	{
-		// lock
 		CStdCSec::Enter();
-		// wait for share-free
-		while (lShareCnt)
-		{
-			// reset event
-			ShareFreeEvent.Reset();
-			// leave section for waiting
-			CStdCSec::Leave();
-			// wait
-			ShareFreeEvent.WaitFor(INFINITE);
-			// reenter section
-			CStdCSec::Enter();
-		}
+		ShareFreeCond.wait(mutex, [this] { return lShareCnt == 0; });
 	}
 
 	void Leave() override
 	{
-		// set event
-		ShareFreeEvent.Set();
-		// unlock
 		CStdCSec::Leave();
+		ShareFreeCond.notify_all();
 	}
 
 	void EnterShared()
 	{
-		// lock
 		CStdCSec::Enter();
-		// add share
 		lShareCnt++;
-		// unlock
 		CStdCSec::Leave();
 	}
 
 	void LeaveShared()
 	{
-		// lock
 		CStdCSec::Enter();
-		// remove share
+		bool notify = false;
 		if (!--lShareCnt)
 		{
-			// do callback
 			if (pCallbClass)
 				pCallbClass->OnShareFree(this);
-			// set event
-			ShareFreeEvent.Set();
+			notify = true;
 		}
-		// unlock
 		CStdCSec::Leave();
+		if (notify)
+			ShareFreeCond.notify_all();
 	}
 };
 
@@ -214,6 +208,20 @@ public:
 	{ sec->EnterShared(); }
 	~CStdShareLock()
 	{ Clear(); }
+	CStdShareLock(const CStdShareLock &) = delete;
+	CStdShareLock &operator=(const CStdShareLock &) = delete;
+	CStdShareLock(CStdShareLock &&other) noexcept : sec(other.sec)
+	{ other.sec = nullptr; }
+	CStdShareLock &operator=(CStdShareLock &&other) noexcept
+	{
+		if (this != &other)
+		{
+			Clear();
+			sec = other.sec;
+			other.sec = nullptr;
+		}
+		return *this;
+	}
 
 protected:
 	CStdCSecEx *sec;
@@ -226,13 +234,13 @@ public:
 /* Debug helper class: Set current thread in Set(); assert that it's still the same thread in Check(); */
 class StdThreadCheck
 {
-#if defined(_DEBUG) && defined(_WIN32)
-	DWORD idThread;
+#ifdef _DEBUG
+	std::thread::id idThread;
 public:
-	StdThreadCheck() : idThread(0) {}
+	StdThreadCheck() = default;
 
-	inline void Set() { idThread = ::GetCurrentThreadId(); }
-	inline void Check() { assert(idThread == ::GetCurrentThreadId()); }
+	inline void Set() { idThread = std::this_thread::get_id(); }
+	inline void Check() { assert(idThread == std::this_thread::get_id()); }
 #else
 public:
 	inline void Set() {}

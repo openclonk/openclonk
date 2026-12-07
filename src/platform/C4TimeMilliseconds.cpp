@@ -16,43 +16,16 @@
 
 #include "C4Include.h"
 #include "platform/C4TimeMilliseconds.h"
+#include <chrono>
 #include <limits>
 
-#ifdef _WIN32
-
-#include "platform/C4windowswrapper.h"
-#include <mmsystem.h>
-
 C4TimeMilliseconds C4TimeMilliseconds::Now()
 {
-	return C4TimeMilliseconds(timeGetTime());
+	static const auto start = std::chrono::steady_clock::now();
+	const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now() - start);
+	return C4TimeMilliseconds(static_cast<uint32_t>(elapsed.count()));
 }
-
-#else
-
-#ifdef __APPLE__
-#include <sys/time.h>
-#else
-#include <time.h>
-#endif
-
-C4TimeMilliseconds C4TimeMilliseconds::Now()
-{
-#ifdef __APPLE__
-	static time_t sec_offset;
-	timeval tv;
-	gettimeofday(&tv, 0);
-	if (!sec_offset) sec_offset = tv.tv_sec;
-	return C4TimeMilliseconds((tv.tv_sec - sec_offset) * 1000 + tv.tv_usec / 1000);
-#else
-	timespec tv;
-	clock_gettime(CLOCK_MONOTONIC, &tv);
-	static time_t sec_offset = tv.tv_sec;
-	return C4TimeMilliseconds((tv.tv_sec - sec_offset) * 1000 + tv.tv_nsec / 1000000);
-#endif
-}
-
-#endif
 
 std::string C4TimeMilliseconds::AsString() const
 {

@@ -25,10 +25,7 @@
 #include "platform/C4StdInProc.h"
 
 #include <csignal>
-
-#ifdef HAVE_PTHREAD
-#include <pthread.h>
-#endif
+#include <thread>
 
 #ifdef USE_SDL_MAINLOOP
 #include <SDL3/SDL.h>
@@ -98,15 +95,21 @@ public:
 #ifdef _WIN32
 private:
 	HINSTANCE hInstance{nullptr};
-	DWORD idMainThread; // ID of main thread that initialized the app
 
 public:
 	void SetInstance(HINSTANCE hInst) { hInstance = hInst; }
 	HINSTANCE GetInstance() const { return hInstance; }
+#endif
+
+#if defined(OC_PLATFORM_WEB)
+	// The browser build runs engine callbacks on a single cooperative thread.
+	bool AssertMainThread() { return true; }
+#else
+public:
 	bool AssertMainThread()
 	{
 #  ifdef _DEBUG
-		if (idMainThread && idMainThread != ::GetCurrentThreadId())
+		if (MainThread != std::thread::id{} && MainThread != std::this_thread::get_id())
 		{
 			assert(false);
 			return false;
@@ -114,16 +117,7 @@ public:
 #  endif
 		return true;
 	}
-#elif defined(OC_PLATFORM_WEB)
-	// The browser build runs engine callbacks on a single cooperative thread.
-	bool AssertMainThread() { return true; }
-#else
-	bool AssertMainThread()
-	{
-		assert(MainThread == pthread_self());
-		return MainThread == pthread_self();
-	}
-	pthread_t MainThread;
+	std::thread::id MainThread{std::this_thread::get_id()};
 #endif
 
 #if defined(USE_SDL_MAINLOOP)

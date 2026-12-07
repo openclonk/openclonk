@@ -81,13 +81,6 @@ static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, DWORD& 
 
 C4AbstractApp::C4AbstractApp():
 	Active(false), pWindow(nullptr), fQuitMsgReceived(false),
-	// main thread
-#ifdef HAVE_PTHREAD
-	MainThread (pthread_self()),
-#endif
-#ifdef _WIN32
-	idMainThread(0),
-#endif
 	fDspModeSet(false)
 {
 }

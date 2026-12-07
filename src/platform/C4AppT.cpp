@@ -27,10 +27,6 @@
 /* C4AbstractApp */
 
 C4AbstractApp::C4AbstractApp()
-		// main thread
-#ifdef HAVE_PTHREAD
-		: MainThread (pthread_self())
-#endif
 {
 	// C4StdInProc is broken on Windows
 #ifndef STDSCHEDULER_USE_EVENTS

@@ -121,7 +121,7 @@ public:
 	}
 	CStdLock Lock()
 	{
-		return std::move(CStdLock(&modInformationModification));
+		return CStdLock(&modInformationModification);
 	}
 private:
 	C4StartupModsDlg *parent;
