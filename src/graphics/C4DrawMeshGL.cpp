@@ -519,7 +519,7 @@ namespace
 		}
 	};
 
-	void SetStandardUniforms(C4ShaderCall& call, DWORD dwModClr, DWORD dwPlayerColor, bool cullFace, const MeshRenderContext& ctx)
+	void SetStandardUniforms(C4ShaderCall& call, uint32_t dwModClr, uint32_t dwPlayerColor, bool cullFace, const MeshRenderContext& ctx)
 	{
 		// Draw transform
 		const float fMod[4] = {
@@ -560,7 +560,7 @@ namespace
 		call.SetUniform1i(C4SSU_FrameCounter, ::Game.FrameCounter);
 	}
 
-	bool ResolveAutoParameter(C4ShaderCall& call, StdMeshMaterialShaderParameter& parameter, StdMeshMaterialShaderParameter::Auto value, DWORD dwModClr, DWORD dwPlayerColor, DWORD dwBlitMode, const C4FoWRegion* pFoW, const C4Rect& clipRect)
+	bool ResolveAutoParameter(C4ShaderCall& call, StdMeshMaterialShaderParameter& parameter, StdMeshMaterialShaderParameter::Auto value, uint32_t dwModClr, uint32_t dwPlayerColor, uint32_t dwBlitMode, const C4FoWRegion* pFoW, const C4Rect& clipRect)
 	{
 		// There are no auto parameters implemented yet
 		assert(false);
@@ -707,7 +707,7 @@ namespace
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 	}
 
-	void RenderSubMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, const StdMeshMatrix& normalMatrixTranspose, const StdMeshInstance& mesh_instance, const StdSubMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity, int bone_ssc, const float* bones_data, size_t bone_count)
+	void RenderSubMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, const StdMeshMatrix& normalMatrixTranspose, const StdMeshInstance& mesh_instance, const StdSubMeshInstance& instance, uint32_t dwModClr, uint32_t dwBlitMode, uint32_t dwPlayerColor, const MeshRenderContext& ctx, bool parity, int bone_ssc, const float* bones_data, size_t bone_count)
 	{
 		const StdMeshMaterial& material = instance.GetMaterial();
 		assert(material.BestTechniqueIndex != -1);
@@ -952,9 +952,9 @@ namespace
 			glDeleteBuffers(1, &pretransform_vbo);
 	}
 
-	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity); // Needed by RenderAttachedMesh
+	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, uint32_t dwModClr, uint32_t dwBlitMode, uint32_t dwPlayerColor, const MeshRenderContext& ctx, bool parity); // Needed by RenderAttachedMesh
 
-	void RenderAttachedMesh(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance::AttachedMesh* attach, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity)
+	void RenderAttachedMesh(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance::AttachedMesh* attach, uint32_t dwModClr, uint32_t dwBlitMode, uint32_t dwPlayerColor, const MeshRenderContext& ctx, bool parity)
 	{
 		const StdMeshMatrix& FinalTrans = attach->GetFinalTransformation();
 
@@ -977,7 +977,7 @@ namespace
 		RenderMeshImpl(projectionMatrix, newModelviewMatrix, *attach->Child, dwModClr, dwBlitMode, dwPlayerColor, ctx, parity);
 	}
 
-	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, DWORD dwModClr, DWORD dwBlitMode, DWORD dwPlayerColor, const MeshRenderContext& ctx, bool parity)
+	void RenderMeshImpl(const StdProjectionMatrix& projectionMatrix, const StdMeshMatrix& modelviewMatrix, StdMeshInstance& instance, uint32_t dwModClr, uint32_t dwBlitMode, uint32_t dwPlayerColor, const MeshRenderContext& ctx, bool parity)
 	{
 		const StdMesh& mesh = instance.GetMesh();
 
@@ -1067,7 +1067,7 @@ namespace
 	}
 }
 
-void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float twdt, float thgt, DWORD dwPlayerColor, C4BltTransform* pTransform)
+void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float twdt, float thgt, uint32_t dwPlayerColor, C4BltTransform* pTransform)
 {
 	if (!pCurrCtx) return;
 
@@ -1304,7 +1304,7 @@ void CStdGL::PerformMesh(StdMeshInstance &instance, float tx, float ty, float tw
 		if (mesh_transform_parity) parity = !parity;
 	}
 
-	DWORD dwModClr = BlitModulated ? BlitModulateClr : 0xffffffff;
+	uint32_t dwModClr = BlitModulated ? BlitModulateClr : 0xffffffff;
 
 	const MeshRenderContext ctx(pFoW, GetClipRect(), GetOutRect());
 

@@ -376,7 +376,7 @@ bool C4ObjectList::Remove(C4Object *obj)
 	return true;
 }
 
-C4Object* C4ObjectList::Find(C4Def * def, int owner, DWORD dwOCF)
+C4Object* C4ObjectList::Find(C4Def * def, int owner, uint32_t dwOCF)
 {
 	C4ObjectLink *link;
 	// Find link and object

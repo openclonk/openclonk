@@ -57,7 +57,7 @@ public:
 protected:
 	int32_t X, Y, Wdt, Hgt;
 	int32_t Delay;
-	DWORD ColorDw;
+	uint32_t ColorDw;
 	int32_t Player;
 	int32_t Type;
 	C4Object *Target;

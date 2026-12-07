@@ -94,21 +94,21 @@ namespace C4GUI
 		return true;
 	}
 
-	DWORD MakeColorReadableOnBlack(DWORD &rdwClr)
+	uint32_t MakeColorReadableOnBlack(uint32_t &rdwClr)
 	{
 		// max alpha
-		DWORD dwAlpha = std::max<DWORD>(rdwClr>>24&255, 0xff)<<24;
+		uint32_t dwAlpha = std::max<uint32_t>(rdwClr>>24&255, 0xff)<<24;
 		rdwClr &= 0xffffff;
 		// determine brightness
 		// 50% red, 87% green, 27% blue (max 164 * 255)
-		DWORD r=(rdwClr>>16&255), g=(rdwClr>>8&255), b=(rdwClr&255);
+		uint32_t r=(rdwClr>>16&255), g=(rdwClr>>8&255), b=(rdwClr&255);
 		int32_t iLightness = r*50 + g*87 + b*27;
 		// above 65/164 (*255) is OK
 		if (iLightness < 16575)
 		{
 			int32_t iInc = (16575-iLightness) / 164;
 			// otherwise, lighten
-			rdwClr = (std::min<DWORD>(r+iInc, 255)<<16) | (std::min<DWORD>(g+iInc, 255)<<8) | std::min<DWORD>(b+iInc, 255);
+			rdwClr = (std::min<uint32_t>(r+iInc, 255)<<16) | (std::min<uint32_t>(g+iInc, 255)<<8) | std::min<uint32_t>(b+iInc, 255);
 		}
 		// return color and alpha
 		rdwClr |= dwAlpha;
@@ -240,7 +240,7 @@ namespace C4GUI
 		riX += rcBounds.x; riY += rcBounds.y;
 	}
 
-	void Element::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Element::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// store self as mouse-over-component
 		rMouse.pMouseOverElement = this;
@@ -255,7 +255,7 @@ namespace C4GUI
 		}
 	}
 
-	void Element::StartDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Element::StartDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// set flag
 		fDragging = true;
@@ -265,7 +265,7 @@ namespace C4GUI
 		rMouse.pDragElement = this;
 	}
 
-	void Element::DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Element::DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// check if anything moved
 		if (pDragTarget && (iX != iDragX || iY != iDragY))
@@ -278,7 +278,7 @@ namespace C4GUI
 		}
 	}
 
-	void Element::StopDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Element::StopDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// move element pos
 		DoDragging(rMouse, iX, iY, dwKeyParam);
@@ -287,9 +287,9 @@ namespace C4GUI
 	Dialog *Element::GetDlg   () { if (pParent) return pParent->GetDlg   (); return nullptr; }
 	Screen *Element::GetScreen() { if (pParent) return pParent->GetScreen(); return nullptr; }
 
-	void Element::Draw3DFrame(C4TargetFacet &cgo, bool fUp, int32_t iIndent, BYTE byAlpha, bool fDrawTop, int32_t iTopOff, bool fDrawLeft, int32_t iLeftOff)
+	void Element::Draw3DFrame(C4TargetFacet &cgo, bool fUp, int32_t iIndent, uint8_t byAlpha, bool fDrawTop, int32_t iTopOff, bool fDrawLeft, int32_t iLeftOff)
 	{
-		DWORD dwAlpha = byAlpha<<24;
+		uint32_t dwAlpha = byAlpha<<24;
 		int32_t x0 = cgo.TargetX + rcBounds.x + iLeftOff,
 		             y0 = cgo.TargetY + rcBounds.y + iTopOff,
 		                  x1 = cgo.TargetX + rcBounds.x + rcBounds.Wdt - 1,
@@ -493,7 +493,7 @@ namespace C4GUI
 
 	CMouse::~CMouse() = default;
 
-	void CMouse::Input(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void CMouse::Input(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// pos changed or click issued?
 		if (iButton || iX!=x || iY!=y)
@@ -556,7 +556,7 @@ namespace C4GUI
 		// release drag
 		if (pDragElement)
 		{
-			int32_t iX, iY; DWORD dwKeys;
+			int32_t iX, iY; uint32_t dwKeys;
 			GetLastXY(iX, iY, dwKeys);
 			pDragElement->ScreenPos2ClientPos(iX, iY);
 			pDragElement->StopDragging(*this, iX, iY, dwKeys);
@@ -841,7 +841,7 @@ namespace C4GUI
 		return pActiveDlg->WantsTextInput();
 	}
 
-	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, class C4Viewport *pVP)
+	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP)
 	{
 		// Special: Pass to MouseControl if dragging and button is not upped
 		if (IsActive() && !::MouseControl.IsDragging())
@@ -881,7 +881,7 @@ namespace C4GUI
 		::MouseControl.SetOwnedMouse(!fInGUI);
 	}
 
-	bool Screen::MouseInput(int32_t iButton, int32_t iPxX, int32_t iPxY, DWORD dwKeyParam, Dialog *pForDlg, class C4Viewport *pForVP)
+	bool Screen::MouseInput(int32_t iButton, int32_t iPxX, int32_t iPxY, uint32_t dwKeyParam, Dialog *pForDlg, class C4Viewport *pForVP)
 	{
 		// convert from screen pixel coordinates to GUI coordinates
 		float fZoom = pForDlg ? 1.0f : GetZoom(); // Developer mode dialogs are currently drawn unzoomed

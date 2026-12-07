@@ -411,7 +411,7 @@ namespace C4GUI
 		return InsertText(c, true);
 	}
 
-	void Edit::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Edit::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// inherited first - this may give focus to this element
 		Control::MouseInput(rMouse, iButton, iX, iY, dwKeyParam);
@@ -482,7 +482,7 @@ namespace C4GUI
 		if (iPrevCursorPos != iCursorPos) ScrollCursorInView();
 	}
 
-	void Edit::DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Edit::DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// update cursor pos
 		int32_t iPrevCursorPos = iCursorPos;

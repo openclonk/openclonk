@@ -23,12 +23,12 @@
 
 namespace OpenFileFlags
 {
-	const DWORD OFN_HIDEREADONLY = 1 << 0;
-	const DWORD OFN_OVERWRITEPROMPT = 1 << 1;
-	const DWORD OFN_FILEMUSTEXIST = 1 << 2;
-	const DWORD OFN_ALLOWMULTISELECT = 1 << 3;
+	const uint32_t OFN_HIDEREADONLY = 1 << 0;
+	const uint32_t OFN_OVERWRITEPROMPT = 1 << 1;
+	const uint32_t OFN_FILEMUSTEXIST = 1 << 2;
+	const uint32_t OFN_ALLOWMULTISELECT = 1 << 3;
 
-	const DWORD OFN_EXPLORER = 0; // ignored
+	const uint32_t OFN_EXPLORER = 0; // ignored
 }
 
 // Separate class containing GUI code for C4Console while C4Console itself only contains functionality
@@ -135,7 +135,7 @@ public:
 	void DisplayInfoText(InfoTextType type, const std::string &text);
 	void SetCaptionToFileName(const char* file_name);
 	// For multi-selection, the result is a list of file names, each followed by '\0'
-	bool FileSelect(std::string *sFilename, const char * szFilter, DWORD dwFlags, bool fSave);
+	bool FileSelect(std::string *sFilename, const char * szFilter, uint32_t dwFlags, bool fSave);
 	void AddMenuItemForPlayer(C4Player  *player, const std::string &player_text);
 	void AddKickPlayerMenuItem(C4Player *player, const std::string &player_text, bool enabled);
 	void ClearViewportMenu();

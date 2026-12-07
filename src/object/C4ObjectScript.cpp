@@ -2133,7 +2133,7 @@ static long FnSetObjectBlitMode(C4Object *Obj, long dwNewBlitMode, long iOverlay
 		return true;
 	}
 	// get prev blit mode
-	DWORD dwPrevMode = Obj->BlitMode;
+	uint32_t dwPrevMode = Obj->BlitMode;
 	// iNewBlitMode = 0: reset to definition default
 	if (!dwNewBlitMode)
 	{

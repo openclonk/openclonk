@@ -216,7 +216,7 @@ namespace C4GUI
 	bool ExpandHotkeyMarkup(std::string &sText, uint32_t &rcHotkey, bool for_tooltip = false);
 
 	// make color readable on black: max alpha to 0x1f, max color hues
-	DWORD MakeColorReadableOnBlack(DWORD &rdwClr);
+	uint32_t MakeColorReadableOnBlack(uint32_t &rdwClr);
 
 	// menu handler: generic context menu callback
 	class MenuHandler
@@ -392,7 +392,7 @@ namespace C4GUI
 		virtual void UpdateSize();                // called when own size changed
 		virtual void UpdatePos();                 // called when own position changed
 
-		void Draw3DFrame(C4TargetFacet &cgo, bool fUp=false, int32_t iIndent=1, BYTE byAlpha=C4GUI_BorderAlpha, bool fDrawTop=true, int32_t iTopOff=0, bool fDrawLeft=true, int32_t iLeftOff=0); // draw frame around element
+		void Draw3DFrame(C4TargetFacet &cgo, bool fUp=false, int32_t iIndent=1, uint8_t byAlpha=C4GUI_BorderAlpha, bool fDrawTop=true, int32_t iTopOff=0, bool fDrawLeft=true, int32_t iLeftOff=0); // draw frame around element
 		void DrawBar(C4TargetFacet &cgo, DynBarFacet &rFacets); // draw gfx bar within element bounds
 		void DrawVBar(C4TargetFacet &cgo, DynBarFacet &rFacets); // draw gfx bar within element bounds
 		void DrawHBarByVGfx(C4TargetFacet &cgo, DynBarFacet &rFacets);  // draw horizontal gfx bar within element bounds, using gfx of vertical one
@@ -409,13 +409,13 @@ namespace C4GUI
 	public:
 		virtual Container *GetContainer() { return pParent; } // returns parent for elements; this for containers
 
-		virtual void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam); // input: mouse movement or buttons
+		virtual void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam); // input: mouse movement or buttons
 		virtual void MouseEnter(CMouse &rMouse) {}; // called when mouse cursor enters element region
 		virtual void MouseLeave(CMouse &rMouse) {}; // called when mouse cursor leaves element region
 
-		virtual void StartDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam); // called by element in MouseInput: start dragging
-		virtual void DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam);   // called by mouse: dragging process
-		virtual void StopDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam); // called by mouse: mouse released after dragging process
+		virtual void StartDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam); // called by element in MouseInput: start dragging
+		virtual void DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam);   // called by mouse: dragging process
+		virtual void StopDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam); // called by mouse: mouse released after dragging process
 
 		virtual bool OnHotkey(uint32_t cHotkey) { return false; } // return true when hotkey has been processed
 
@@ -477,7 +477,7 @@ namespace C4GUI
 	{
 	protected:
 		std::string sText; // label text
-		DWORD dwFgClr; // text color
+		uint32_t dwFgClr; // text color
 		int32_t x0, iAlign; // x-textstart-pos; horizontal alignment
 		CStdFont *pFont;
 		uint32_t cHotkey;   // hotkey for this label
@@ -494,15 +494,15 @@ namespace C4GUI
 		virtual int32_t GetLeftIndent() { return 0; }
 
 	public:
-		Label(const char *szLblText, int32_t iX0, int32_t iTop, int32_t iAlign=ALeft, DWORD dwFClr=0xffffffff, CStdFont *pFont=nullptr, bool fMakeReadableOnBlack = true, bool fMarkup=true); // ctor
-		Label(const char *szLblText, const C4Rect &rcBounds, int32_t iAlign=ALeft, DWORD dwFClr=0xffffffff, CStdFont *pFont=nullptr, bool fMakeReadableOnBlack = true, bool fAutosize = true, bool fMarkup=true); // ctor
+		Label(const char *szLblText, int32_t iX0, int32_t iTop, int32_t iAlign=ALeft, uint32_t dwFClr=0xffffffff, CStdFont *pFont=nullptr, bool fMakeReadableOnBlack = true, bool fMarkup=true); // ctor
+		Label(const char *szLblText, const C4Rect &rcBounds, int32_t iAlign=ALeft, uint32_t dwFClr=0xffffffff, CStdFont *pFont=nullptr, bool fMakeReadableOnBlack = true, bool fAutosize = true, bool fMarkup=true); // ctor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse
 
 		void SetText(const char *szToText, bool fAllowHotkey=true); // update text
 		const char *GetText() { return sText.c_str(); } // retrieve current text
 		void SetClickFocusControl(Control *pToCtrl) { pClickFocusControl=pToCtrl; }
-		void SetColor(DWORD dwToClr, bool fMakeReadableOnBlack=true) { dwFgClr = fMakeReadableOnBlack ? MakeColorReadableOnBlack(dwToClr) : dwToClr; } // update label color
+		void SetColor(uint32_t dwToClr, bool fMakeReadableOnBlack=true) { dwFgClr = fMakeReadableOnBlack ? MakeColorReadableOnBlack(dwToClr) : dwToClr; } // update label color
 		void SetX0(int32_t iToX0);
 		void SetAutosize(bool fToVal) { fAutosize = fToVal; }
 	};
@@ -527,7 +527,7 @@ namespace C4GUI
 		int32_t GetRightIndent() const { return iRightIndent; }
 
 	public:
-		WoodenLabel(const char *szLblText, const C4Rect &rcBounds, DWORD dwFClr=0xffffffff, CStdFont *pFont=nullptr, int32_t iAlign=ACenter, bool fMarkup=true) // ctor
+		WoodenLabel(const char *szLblText, const C4Rect &rcBounds, uint32_t dwFClr=0xffffffff, CStdFont *pFont=nullptr, int32_t iAlign=ACenter, bool fMarkup=true) // ctor
 				: Label(szLblText, rcBounds, iAlign, dwFClr, pFont, true, true, fMarkup), iAutoScrollDelay(0), tLastChangeTime(C4TimeMilliseconds::Now()), iScrollPos(0), iScrollDir(0), iRightIndent(0)
 		{ SetAutosize(false); this->rcBounds=rcBounds; }// ctor - re-sets bounds after SetText
 
@@ -556,7 +556,7 @@ namespace C4GUI
 	public:
 		MultilineLabel(const C4Rect &rcBounds, int32_t iMaxLines, int32_t iMaxBuf, const char *szIndentChars, bool fAutoGrow, bool fMarkup); // ctor
 
-		void AddLine(const char *szLine, CStdFont *pFont, DWORD dwClr, bool fDoUpdate, bool fMakeReadableOnBlack, CStdFont *pCaptionFont); // add line of text
+		void AddLine(const char *szLine, CStdFont *pFont, uint32_t dwClr, bool fDoUpdate, bool fMakeReadableOnBlack, CStdFont *pCaptionFont); // add line of text
 		void Clear(bool fDoUpdate);                     // clear lines
 
 		friend class TextWindow;
@@ -855,7 +855,7 @@ namespace C4GUI
 	public:
 		Window(); // ctor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 
 		void SetPos(int32_t iXPos, int32_t iYPos)
 		{ rcBounds.x=iXPos; rcBounds.y=iYPos; UpdatePos(); }
@@ -921,8 +921,8 @@ namespace C4GUI
 		~ScrollBar() override; // dtor
 
 		// mouse handling
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
-		void DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam) override;   // dragging: allow dragging of thumb
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
+		void DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;   // dragging: allow dragging of thumb
 		void MouseLeave(CMouse &rMouse) override;                                     // mouse leaves with button down: reset down state of buttons
 
 		// change style
@@ -961,7 +961,7 @@ namespace C4GUI
 		ScrollWindow(Window *pParentWindow); // create scroll window in client area of window
 		~ScrollWindow() override { if (pScrollBar) pScrollBar->pScrollWindow = nullptr; }
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
 
 		bool IsComponentOutsideClientArea() override { return true; } // always clip drawing routine of subcomponents to Bounds
 		void Update();               // update client rect and scroll bar according to window
@@ -1039,7 +1039,7 @@ namespace C4GUI
 		PaintBox(C4Rect &rtBounds, int32_t iSfcWdt=-1, int32_t iSfcHgt=-1); // ctor
 		~PaintBox() override;                // dtor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse
 	};
 
 	// a control that may have focus
@@ -1061,7 +1061,7 @@ namespace C4GUI
 	public:
 		Control(const C4Rect &rtBounds);  // ctor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse. left-click sets focus
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse. left-click sets focus
 
 		bool HasFocus() { return pParent && pParent->IsFocused(this); }
 		bool HasDrawFocus();
@@ -1099,7 +1099,7 @@ namespace C4GUI
 	protected:
 		std::string sText;    // button label
 		CStdFont *pCustomFont;    // custom font (if assigned)
-		DWORD dwCustomFontClr;    // text font color (valid only if pCustomFont)
+		uint32_t dwCustomFontClr;    // text font color (valid only if pCustomFont)
 		bool fDown;         // if set, button is currently held down
 		bool fMouseOver;    // if set, the mouse hovers over the button
 		uint32_t cHotkey;   // hotkey for this button
@@ -1121,7 +1121,7 @@ namespace C4GUI
 	public:
 		Button(const char *szBtnText, const C4Rect &rtBounds); // ctor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 		void MouseEnter(CMouse &rMouse) override; // mouse re-enters with button down: set button down
 		void MouseLeave(CMouse &rMouse) override; // mouse leaves with button down: reset down state
 
@@ -1130,7 +1130,7 @@ namespace C4GUI
 		{ this->pCustomGfx = pCustomGfx; this->pCustomGfxDown = pCustomGfxDown; }
 		void SetLabelFont(CStdFont *pFont) { pLabelFont = pFont; }
 		void SetEnabled(bool fToVal) { fEnabled=fToVal; if (!fEnabled) fDown=false; }
-		void SetFont(CStdFont *pFont, DWORD dwCustomFontClr=C4GUI_CaptionFontClr) { this->pCustomFont = pFont; this->dwCustomFontClr=dwCustomFontClr; }
+		void SetFont(CStdFont *pFont, uint32_t dwCustomFontClr=C4GUI_CaptionFontClr) { this->pCustomFont = pFont; this->dwCustomFontClr=dwCustomFontClr; }
 	};
 
 	// button using icon image
@@ -1314,7 +1314,7 @@ namespace C4GUI
 		bool fLeftBtnDown;         // flag whether left mouse button is down or not
 
 		bool CharIn(const char * c) override;                                            // input: character key pressed - should return false for none-character-inputs
-		void DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam) override;   // dragging: allow text selection outside the component
+		void DoDragging(CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;   // dragging: allow text selection outside the component
 		bool IsFocusOnClick() override { return true; } // edit fields do get focus on click
 		void OnGetFocus(bool fByMouse) override;                     // edit control gets focus
 		void OnLooseFocus() override;                   // edit control looses focus
@@ -1333,7 +1333,7 @@ namespace C4GUI
 
 	public:
 		bool WantsTextInput() const override { return true; }
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 
 		const char *GetText() { return Text.c_str(); }
 		void SelectAll(); // select all the text
@@ -1468,7 +1468,7 @@ namespace C4GUI
 		bool OnHotkey(uint32_t cHotkey) override; // return true when hotkey has been processed
 
 	public:
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 		void MouseEnter(CMouse &rMouse) override;
 		void MouseLeave(CMouse &rMouse) override;
 
@@ -1534,7 +1534,7 @@ namespace C4GUI
 		~ListBox() override; // dtor
 
 		bool WantsTextInput() const override { return true; }
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 
 		void RemoveElement(Element *pChild) override; // remove child component
 		bool AddElement(Element *pChild, int32_t iIndent=0); // add element and adjust its pos
@@ -1692,7 +1692,7 @@ namespace C4GUI
 	public:
 		Tabular(C4Rect &rtBounds, TabPosition eTabPos); // ctor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
 
 		void RemoveElement(Element *pChild) override; // clear ptr
 		Sheet *AddSheet(const char *szTitle, int32_t icoTitle = Ico_None);
@@ -1736,7 +1736,7 @@ namespace C4GUI
 	public:
 		TextWindow(C4Rect &rtBounds, size_t iPicWdt=0, size_t iPicHgt=0, size_t iPicPadding=0, size_t iMaxLines=100, size_t iMaxTextLen=4096, const char *szIndentChars="    ", bool fAutoGrow=false, const C4Facet *pOverlayPic=nullptr, int iOverlayBorder=0, bool fMarkup=false); // ctor
 
-		void AddTextLine(const char *szText, CStdFont *pFont, DWORD dwClr, bool fDoUpdate, bool fMakeReadableOnBlack, CStdFont *pCaptionFont=nullptr) // add text in a new line
+		void AddTextLine(const char *szText, CStdFont *pFont, uint32_t dwClr, bool fDoUpdate, bool fMakeReadableOnBlack, CStdFont *pCaptionFont=nullptr) // add text in a new line
 		{ if (pLogBuffer) pLogBuffer->AddLine(szText, pFont, dwClr, fDoUpdate, fMakeReadableOnBlack, pCaptionFont); }
 		void ScrollToBottom() // set scrolling to bottom range
 		{ if (pClientWindow) pClientWindow->ScrollToBottom(); }
@@ -1833,7 +1833,7 @@ namespace C4GUI
 		// mouse movement or buttons forwarded from screen:
 		// Check bounds and forward as MouseInput to context menu or submenus
 		// return whether inside context menu bounds
-		bool CtxMouseInput(CMouse &rMouse, int32_t iButton, int32_t iScreenX, int32_t iScreenY, DWORD dwKeyParam);
+		bool CtxMouseInput(CMouse &rMouse, int32_t iButton, int32_t iScreenX, int32_t iScreenY, uint32_t dwKeyParam);
 		void RemoveElement(Element *pChild) override; // clear ptr - abort menu if target is destroyed
 
 		virtual bool CharIn(const char * c);                                            // input: character key pressed - should return false for none-character-inputs
@@ -1864,7 +1864,7 @@ namespace C4GUI
 		ContextMenu();  // ctor
 		~ContextMenu() override; // dtor
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 
 		void Open(Element *pTarget, int32_t iScreenX, int32_t iScreenY);
 		void Abort(bool fByUser);
@@ -1910,7 +1910,7 @@ namespace C4GUI
 		bool IsFocusOnClick() override { return false; } // don't select control on click
 
 	public:
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse. left-click opens menu
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse. left-click opens menu
 		void MouseEnter(CMouse &rMouse) override;
 		void MouseLeave(CMouse &rMouse) override;
 	};
@@ -2002,7 +2002,7 @@ namespace C4GUI
 		ComboBox(const C4Rect &rtBounds);
 		~ComboBox() override;
 
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse. left-click opens menu
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse. left-click opens menu
 		void MouseEnter(CMouse &rMouse) override; // called when mouse cursor enters element region
 		void MouseLeave(CMouse &rMouse) override; // called when mouse cursor leaves element region
 
@@ -2124,7 +2124,7 @@ namespace C4GUI
 		bool KeyFocusDefault();
 
 	public:
-		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse. forwards to child controls
+		void MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse. forwards to child controls
 
 		// default control to be set if unprocessed keyboard input has been detected
 		virtual class Control *GetDefaultControl() { return nullptr; }
@@ -2339,7 +2339,7 @@ namespace C4GUI
 		               btnOKAbort=btnOK|btnAbort, btnYesNo=btnYes|btnNo, btnRetryAbort=btnRetry|btnAbort
 		             };
 		enum DlgSize { dsRegular=C4GUI_MessageDlgWdt, dsMedium=C4GUI_MessageDlgWdtMedium, dsSmall=C4GUI_MessageDlgWdtSmall };
-		MessageDialog(const char *szMessage, const char *szCaption, DWORD dwButtons, Icons icoIcon, DlgSize eSize=dsRegular, int32_t *piConfigDontShowAgainSetting=nullptr, bool fDefaultNo=false);
+		MessageDialog(const char *szMessage, const char *szCaption, uint32_t dwButtons, Icons icoIcon, DlgSize eSize=dsRegular, int32_t *piConfigDontShowAgainSetting=nullptr, bool fDefaultNo=false);
 
 	protected:
 		bool OnEnter() override { if (!fHasOK) return false; Close(true); return true; }
@@ -2358,7 +2358,7 @@ namespace C4GUI
 		BaseCallbackHandler *pCB;
 
 	public:
-		ConfirmationDialog(const char *szMessage, const char *szCaption, BaseCallbackHandler *pCB, DWORD dwButtons=MessageDialog::btnOKAbort, bool fSmall=false, Icons icoIcon=Ico_Confirm);
+		ConfirmationDialog(const char *szMessage, const char *szCaption, BaseCallbackHandler *pCB, uint32_t dwButtons=MessageDialog::btnOKAbort, bool fSmall=false, Icons icoIcon=Ico_Confirm);
 		~ConfirmationDialog() override { if (pCB) pCB->DeRef(); }
 
 	protected:
@@ -2537,7 +2537,7 @@ namespace C4GUI
 		int32_t x,y; // cursor position
 		bool LDown, MDown, RDown; // mouse button states
 		int32_t LDownX, LDownY;       // position where left button was pressed last
-		DWORD dwKeys;             // shift, ctrl, etc.
+		uint32_t dwKeys;             // shift, ctrl, etc.
 		bool fActive;
 		C4TimeMilliseconds tLastMovementTime; // C4TimeMilliseconds::Now() when the mouse pos changed last
 
@@ -2563,10 +2563,10 @@ namespace C4GUI
 
 		void Draw(C4TargetFacet &cgo, TooltipShowState draw_tool_tips); // draw cursor
 
-		void Input(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam); // process mouse input
+		void Input(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam); // process mouse input
 		bool IsLDown() { return LDown; }
 
-		void GetLastXY(int32_t &rX, int32_t &rY, DWORD &rdwKeys) { rX=x; rY=y; rdwKeys=dwKeys; }
+		void GetLastXY(int32_t &rX, int32_t &rY, uint32_t &rdwKeys) { rX=x; rY=y; rdwKeys=dwKeys; }
 
 		void ResetElements() // reset MouseOver/etc.-controls
 		{ pMouseOverElement=pPrevMouseOverElement=pDragElement=nullptr; }
@@ -2641,14 +2641,14 @@ namespace C4GUI
 		virtual bool CharIn(const char * c);        // input: character key pressed - should return false for none-character-inputs
 		bool WantsTextInput();
 		using Window::MouseInput;
-		bool MouseInput(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, Dialog *pDlg, class C4Viewport *pVP); // input: mouse movement or buttons; sends MouseEnter/Leave; return whether inside dialog
-		void MouseMove(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, class C4Viewport *pVP); // pVP specified for console mode viewports only
+		bool MouseInput(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, Dialog *pDlg, class C4Viewport *pVP); // input: mouse movement or buttons; sends MouseEnter/Leave; return whether inside dialog
+		void MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP); // pVP specified for console mode viewports only
 		void SetMouseInGUI(bool fInGUI, bool fByMouse);
 		bool RecheckMouseInput();                                       // do mouse movement iusing last input flags
 
 		bool ShowMessage(const char *szMessage, const char *szCaption, Icons icoIcon, int32_t *piConfigDontShowAgainSetting=nullptr); // show message
 		bool ShowErrorMessage(const char *szMessage); // show message: Error caption and icon
-		bool ShowMessageModal(const char *szMessage, const char *szCaption, DWORD dwButtons, Icons icoIcon, int32_t *piConfigDontShowAgainSetting=nullptr); // show modal message dlg
+		bool ShowMessageModal(const char *szMessage, const char *szCaption, uint32_t dwButtons, Icons icoIcon, int32_t *piConfigDontShowAgainSetting=nullptr); // show modal message dlg
 		ProgressDialog *ShowProgressDlg(const char *szMessage, const char *szCaption, int32_t iMaxProgress=100, int32_t iInitialProgress=0, Icons icoIcon=Ico_Wait); // create and show a progress dialog
 		bool ShowModalDlg(Dialog *pDlg, bool fDestruct=true); // show any dialog modal and destruct it afterwards if fDestruct (otherwise, the caller always keeps ownership)
 		bool ShowRemoveDlg(Dialog *pDlg); // show dialog, and flag it to delete itself when closed; return immediately
@@ -2835,7 +2835,7 @@ namespace C4GUI
 
 	// Zoom
 	inline float GetZoom() { return Screen::GetScreenS()->GetZoom(); }
-	inline void MouseMove(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, class C4Viewport *pVP) // pVP specified for console mode viewports only
+	inline void MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP) // pVP specified for console mode viewports only
 	{ Screen::GetScreenS()->MouseMove(iButton, iX, iY, dwKeyParam, pVP); }
 
 	extern Screen TheScreen;

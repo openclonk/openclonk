@@ -59,7 +59,7 @@ struct _C4MapgenHandle {
 	unsigned int height;
 	unsigned int rowstride;
 	std::string error_message;
-	BYTE* data;
+	uint8_t* data;
 };
 
 void c4_mapgen_handle_init_script_engine()
@@ -248,7 +248,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 
 		c4_log_handle_clear();
 		int32_t out_width, out_height;
-		BYTE* array = mapgen.RenderBuf(nullptr, out_width, out_height);
+		uint8_t* array = mapgen.RenderBuf(nullptr, out_width, out_height);
 
 		// Don't show any map if there was a script runtime error
 		const char* runtime_error = c4_log_handle_get_first_log_message();

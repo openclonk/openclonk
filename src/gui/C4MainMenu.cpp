@@ -231,7 +231,7 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 				fctSymbol.Create(C4SymbolSize,C4SymbolSize);
 				::GraphicsResource.fctPlayerClr.DrawClr(fctSymbol, true, pPlr->ColorDw);
 				// Message
-				DWORD dwClr = pPlr->ColorDw;
+				uint32_t dwClr = pPlr->ColorDw;
 				std::string sMsg = FormatString("<c %x>%s</c>", (unsigned int)C4GUI::MakeColorReadableOnBlack(dwClr), pPlr->GetName());
 				// Command
 				std::string sCommand = FormatString("Observe:%d", (int)pPlr->Number);

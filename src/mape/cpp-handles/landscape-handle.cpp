@@ -43,20 +43,20 @@ bool C4Landscape::ClearPix(int32_t, int32_t) { return false; }
 void C4Landscape::CheckInstabilityRange(int32_t, int32_t) {}
 
 int32_t C4Landscape::GetDensity(int32_t x, int32_t y) const { return p->Pix2Dens[GetPix(x, y)]; }
-int32_t C4Landscape::GetPixDensity(BYTE byPix) const { return p->Pix2Dens[byPix]; }
+int32_t C4Landscape::GetPixDensity(uint8_t byPix) const { return p->Pix2Dens[byPix]; }
 C4Real C4Landscape::GetGravity() const { return C4REAL100(20); }
 int32_t C4Landscape::GetMat(int32_t x, int32_t y) const { return p->Pix2Mat[GetPix(x, y)]; }
 
-BYTE C4Landscape::GetPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
+uint8_t C4Landscape::GetPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
 {
-	extern BYTE MCVehic;
+	extern uint8_t MCVehic;
 	// Border checks
 	if (x < 0 || x >= p->Width) return MCVehic;
 	if (y < 0 || y >= p->Height) return MCVehic;
 	return p->Surface8->_GetPix(x, y);
 }
 
-int32_t PixCol2Mat(BYTE pixc)
+int32_t PixCol2Mat(uint8_t pixc)
 {
         // Get texture 
         int32_t iTex = PixCol2Tex(pixc);

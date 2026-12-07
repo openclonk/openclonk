@@ -658,7 +658,7 @@ bool C4Network2Res::CalculateSHA()
 	if (!GetStandalone(&StandaloneFile, false))
 		StandaloneFile = File;
 	// get the hash
-	BYTE hash[SHA_DIGEST_LENGTH];
+	uint8_t hash[SHA_DIGEST_LENGTH];
 	if (!GetFileSHA1(StandaloneFile.c_str(), hash))
 		return false;
 	// save it back

@@ -85,14 +85,14 @@ public:
 	bool OpenPropTools();
 	bool Delete();
 	void GrabContents();
-	bool LeftButtonUp(DWORD dwKeyState);
-	bool LeftButtonDown(DWORD dwKeyState);
-	bool RightButtonUp(DWORD dwKeyState);
-	bool RightButtonDown(DWORD dwKeyState);
-	bool KeyDown(C4KeyCode KeyCode, DWORD dwKeyState);
-	bool KeyUp(C4KeyCode KeyCode, DWORD dwKeyState);
-	bool Move(float iX, float iY, float zoom, DWORD dwKeyState);
-	bool Move(DWORD new_key_state);
+	bool LeftButtonUp(uint32_t dwKeyState);
+	bool LeftButtonDown(uint32_t dwKeyState);
+	bool RightButtonUp(uint32_t dwKeyState);
+	bool RightButtonDown(uint32_t dwKeyState);
+	bool KeyDown(C4KeyCode KeyCode, uint32_t dwKeyState);
+	bool KeyUp(C4KeyCode KeyCode, uint32_t dwKeyState);
+	bool Move(float iX, float iY, float zoom, uint32_t dwKeyState);
+	bool Move(uint32_t new_key_state);
 	bool Init();
 	bool EditingOK(bool for_landscape_drawing=false);
 	C4EditCursorSelection &GetSelection() { return selection; }
@@ -112,8 +112,8 @@ protected:
 	void ApplyToolPicker();
 	void ToolFailure();
 	void PutContents();
-	void UpdateDropTarget(DWORD dwKeyState);
-	bool DoContextMenu(DWORD dwKeyState);
+	void UpdateDropTarget(uint32_t dwKeyState);
+	bool DoContextMenu(uint32_t dwKeyState);
 	void AppendMenuItem(int num, const std::string & label);
 	void ApplyToolFill();
 	void ApplyToolRect();

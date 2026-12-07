@@ -1492,7 +1492,7 @@ C4Object* C4Game::FindConstuctionSiteBlock(int32_t x, int32_t y, int32_t wdt, in
 
 C4Object* C4Game::FindObject(C4Def * def,
                              int32_t x, int32_t y, int32_t wdt, int32_t hgt,
-                             DWORD ocf,
+                             uint32_t ocf,
                              C4Object *find_next)
 {
 
@@ -1571,7 +1571,7 @@ C4Object* C4Game::FindObject(C4Def * def,
 }
 
 C4Object *C4Game::FindVisObject(float x, float y, int32_t player_nr, const C4Facet &viewport_game, const C4Facet &viewport_gui,
-                                float game_x, float game_y, DWORD category, float gui_x, float gui_y)
+                                float game_x, float game_y, uint32_t category, float gui_x, float gui_y)
 {
 	// FIXME: Use C4FindObject here for optimization
 	// -- can't really do that, since sectors ignore parallaxity, etc.
@@ -1923,7 +1923,7 @@ void C4Game::Evaluate()
 
 	// Stop record
 	std::string RecordName;
-	BYTE RecordSHA[SHA_DIGEST_LENGTH];
+	uint8_t RecordSHA[SHA_DIGEST_LENGTH];
 	if (Control.isRecord())
 	{
 		Control.StopRecord(&RecordName, is_league ? RecordSHA : nullptr);
@@ -2370,7 +2370,7 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 {
 	key.FixShiftKeys();
 	// compose keyboard scope
-	DWORD InScope = 0;
+	uint32_t InScope = 0;
 	if (fPlrCtrlOnly)
 	{
 		InScope = KEYSCOPE_Control;
@@ -3829,22 +3829,22 @@ bool C4Game::InitKeyboard()
 	// fullscreen menu
 	Keys.clear(); Keys.emplace_back(K_LEFT);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Left(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, BYTE>   (FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_RIGHT);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Right(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, BYTE>   (FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_UP);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Up(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, BYTE>   (FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_DOWN);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Down(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, BYTE>   (FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_SPACE); Keys.emplace_back(K_RETURN);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Ok(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, BYTE>   (FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_ESCAPE);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Cancel(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, BYTE>   (FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_SPACE);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Any(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
@@ -4474,7 +4474,7 @@ bool C4Game::CreateSectionFromTempFile(const char *section_name, const char *tem
 	return !!new_section;
 }
 
-bool C4Game::LoadScenarioSection(const char *section_name, DWORD flags)
+bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 {
 	// note on scenario section saving:
 	// if a scenario section overwrites a value that had used the default values in the main scenario section,

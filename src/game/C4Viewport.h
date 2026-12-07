@@ -169,7 +169,7 @@ public:
 	bool ViewportZoomIn();
 	const C4Facet &GetViewportArea() const { return ViewportArea; } // area of all viewports in screen pixels
 protected:
-	void MouseMoveToViewport(int32_t button, int32_t x, int32_t y, DWORD key_param);
+	void MouseMoveToViewport(int32_t button, int32_t x, int32_t y, uint32_t key_param);
 	void DrawFullscreenBackground();
 	C4Viewport *FirstViewport{nullptr};
 	C4Facet ViewportArea;

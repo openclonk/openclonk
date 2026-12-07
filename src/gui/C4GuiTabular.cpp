@@ -410,7 +410,7 @@ namespace C4GUI
 					vtx[4] = d+iTabWidth-4; vtx[5] = y0-GetTopSize();
 					vtx[6] = d+iTabWidth; vtx[7] = y0;
 				}
-				DWORD dwClr = (pSheet == pActiveSheet) ? C4GUI_ActiveTabBGColor : C4GUI_StandardBGColor;
+				uint32_t dwClr = (pSheet == pActiveSheet) ? C4GUI_ActiveTabBGColor : C4GUI_StandardBGColor;
 				pDraw->DrawQuadDw(cgo.Surface, vtx, dwClr, dwClr, dwClr, dwClr, nullptr);
 				// draw caption frame
 				// TODO: Switch to PerformMultiLines
@@ -461,7 +461,7 @@ namespace C4GUI
 		if (fScrollingRight) ::GraphicsResource.fctBigArrows.DrawX(cgo.Surface, x1-iScrollSize,y0-iScrollSize, iScrollSize,iScrollSize, 1+fScrollingRightDown*2);
 	}
 
-	void Tabular::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Tabular::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// tabular contains controls?
 		if (eTabPos)

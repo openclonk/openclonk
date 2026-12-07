@@ -190,7 +190,7 @@ namespace C4GUI
 		Draw3DFrame(cgo);
 	}
 
-	void ContextMenu::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void ContextMenu::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// inherited
 		Window::MouseInput(rMouse, iButton, iX, iY, dwKeyParam);
@@ -298,7 +298,7 @@ namespace C4GUI
 		std::string sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);
 		// do hotkey procs for standard alphanumerics only
 		if (sKey.size() != 1) return false;
-		WORD wKey = WORD(sKey[0]);
+		uint16_t wKey = uint16_t(sKey[0]);
 
 		if (Inside<C4KeyCode, C4KeyCode, C4KeyCode>(wKey, 'A', 'Z') || Inside<C4KeyCode, C4KeyCode, C4KeyCode>(wKey, '0', '9'))
 		{
@@ -432,7 +432,7 @@ namespace C4GUI
 		return Screen::GetScreenS();
 	}
 
-	bool ContextMenu::CtxMouseInput(CMouse &rMouse, int32_t iButton, int32_t iScreenX, int32_t iScreenY, DWORD dwKeyParam)
+	bool ContextMenu::CtxMouseInput(CMouse &rMouse, int32_t iButton, int32_t iScreenX, int32_t iScreenY, uint32_t dwKeyParam)
 	{
 		// check submenu
 		if (pSubmenu)
@@ -622,7 +622,7 @@ namespace C4GUI
 		}
 	}
 
-	void ContextButton::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void ContextButton::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// left-click activates menu
 		if ((iButton == C4MC_Button_LeftDown) || (iButton == C4MC_Button_RightDown))

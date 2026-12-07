@@ -105,7 +105,7 @@ private:
 
 		bool fIconSet;            // whether custom icon has been set
 		bool fJoinedInfoSet;      // join info for savegame recreation
-		DWORD dwJoinClr, dwPlrClr;//colors currently reflected in icon
+		uint32_t dwJoinClr, dwPlrClr;//colors currently reflected in icon
 
 	protected:
 		int32_t idClient, idPlayer;                     // referenced IDs
@@ -159,7 +159,7 @@ private:
 
 	protected:
 		int32_t idClient;                     // associated network interface ID
-		DWORD dwClientClr;                    // client color used for chatting
+		uint32_t dwClientClr;                    // client color used for chatting
 
 		bool fIsShownActive;   // whether client was active in last update
 		time_t tLastSoundTime; // now() when the client last issued a sound (display as sound icon). 0 for no sound.
@@ -168,7 +168,7 @@ private:
 		ClientListItem(C4PlayerInfoListBox *pForListBox, const C4ClientCore &rClientInfo, ListItem *pInsertBefore); // ctor
 		~ClientListItem() override = default;                         // dtor
 
-		void SetColor(DWORD dwToClr)              // update color of client name label
+		void SetColor(uint32_t dwToClr)              // update color of client name label
 		{ pNameLabel->SetColor((dwClientClr=dwToClr) | C4GUI_MessageFontAlpha); }
 		void SetStatus(C4GUI::Icons icoNewStatus) // set new status
 		{ pStatusIcon->SetIcon(icoNewStatus); }
@@ -185,7 +185,7 @@ private:
 
 		void UpdateInfo();                                  // update for changed player info
 
-		DWORD GetColor() const { return dwClientClr; } // client chat color
+		uint32_t GetColor() const { return dwClientClr; } // client chat color
 		C4Client *GetClient() const; // get client associated with this list item
 		bool IsLocalClientPlayer() const; // whether this player is going to join locally
 		C4GUI::Icons GetCurrentStatusIcon();              // get status icon that shows the current client state
@@ -219,7 +219,7 @@ private:
 	public:
 		TeamListItem(C4PlayerInfoListBox *pForListBox, int32_t idTeam, ListItem *pInsertBefore); // ctor
 
-		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 
 		// spacing inserted between of those list items; usually this is top anyway...
 		bool GetListItemTopSpacingBar() override { return true; }

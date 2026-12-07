@@ -104,16 +104,16 @@ public:
 	int32_t LoadTextures(C4Group &hGroup, C4Group* OverloadFile=nullptr);
 	bool HasTextures(C4Group &hGroup);
 	const char *GetTexture(int32_t iIndex);
-	void MoveIndex(BYTE byOldIndex, BYTE byNewIndex); // change index of texture
+	void MoveIndex(uint8_t byOldIndex, uint8_t byNewIndex); // change index of texture
 	int32_t GetIndex(const char *szMaterial, const char *szTexture, bool fAddIfNotExist=true, const char *szErrorIfFailed=nullptr);
 	int32_t GetIndexMatTex(const char *szMaterialTexture, const char *szDefaultTexture = nullptr, bool fAddIfNotExist=true, const char *szErrorIfFailed=nullptr);
 	C4Texture * GetTexture(const char *szTexture);
 	bool CheckTexture(const char *szTexture); // return whether texture exists
-	bool AddEntry(BYTE byIndex, const char *szMaterial, const char *szTexture);
+	bool AddEntry(uint8_t byIndex, const char *szMaterial, const char *szTexture);
 	bool AddTexture(const char *szTexture, std::shared_ptr<C4Surface> sfcSurface, std::optional<uint32_t> precomputed_avg_color = std::nullopt, C4DecodedImage *cached_pixels = nullptr, std::shared_ptr<const C4SharedPixels> shared_pixels = nullptr, int shared_wdt = 0, int shared_hgt = 0, uint64_t pixel_fingerprint = 0);
 	void ClearCachedPixels();
 	int32_t GetTextureIndex(const char *pTexName);
-	BYTE DefaultBkgMatTex(BYTE fg) const;
+	uint8_t DefaultBkgMatTex(uint8_t fg) const;
 protected:
 	friend class C4Landscape;
 };

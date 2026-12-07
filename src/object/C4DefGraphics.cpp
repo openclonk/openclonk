@@ -150,7 +150,7 @@ namespace
 		bool ok = false;
 		if (!raw.isNull())
 		{
-			ok = C4Surface::DecodeImageFromMemory(static_cast<const BYTE *>(raw.getData()), raw.getSize(), ext.c_str(), decoded);
+			ok = C4Surface::DecodeImageFromMemory(static_cast<const uint8_t *>(raw.getData()), raw.getSize(), ext.c_str(), decoded);
 			raw.Clear();
 		}
 		else if (!path.empty())
@@ -535,7 +535,7 @@ C4DefGraphics *C4DefGraphics::Get(const char *szGrpName)
 	return nullptr;
 }
 
-void C4DefGraphics::Draw(C4Facet &cgo, DWORD iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans)
+void C4DefGraphics::Draw(C4Facet &cgo, uint32_t iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans)
 {
 	// default: def picture rect
 	C4Rect fctPicRect = pDef->PictureRect;
@@ -595,7 +595,7 @@ void C4DefGraphics::Draw(C4Facet &cgo, DWORD iColor, C4Object *pObj, int32_t iPh
 				pGfxOvrl->DrawPicture(cgo, pObj, trans);
 }
 
-void C4DefGraphics::DrawClr(C4Facet &cgo, bool fAspect, DWORD dwClr)
+void C4DefGraphics::DrawClr(C4Facet &cgo, bool fAspect, uint32_t dwClr)
 {
 	if (Type != TYPE_Bitmap) return; // TODO
 	EnsureBitmapLoaded();
@@ -1014,7 +1014,7 @@ void C4GraphicsOverlay::UpdateFacet()
 	}
 }
 
-void C4GraphicsOverlay::Set(Mode aMode, C4DefGraphics *pGfx, const char *szAction, DWORD dwBMode, C4Object *pOvrlObj)
+void C4GraphicsOverlay::Set(Mode aMode, C4DefGraphics *pGfx, const char *szAction, uint32_t dwBMode, C4Object *pOvrlObj)
 {
 	// set values
 	eMode = aMode;
@@ -1405,7 +1405,7 @@ void C4GraphicsOverlayListAdapt::CompileFunc(StdCompiler *pComp)
 	}
 }
 
-C4Surface *C4DefGraphics::GetBitmap(DWORD dwClr)
+C4Surface *C4DefGraphics::GetBitmap(uint32_t dwClr)
 {
 	if (Type != TYPE_Bitmap)
 		return nullptr;

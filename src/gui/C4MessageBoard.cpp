@@ -179,14 +179,14 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 		// player message color?
 		C4Player *pPlr = GetMessagePlayer(Message);
 
-		DWORD dwColor;
+		uint32_t dwColor;
 		if (pPlr)
 			dwColor = PlrClr2TxtClr(pPlr->ColorDw) & 0xffffff;
 		else
 			dwColor = 0xffffff;
 		// fade out (msg fade)
 		float fade = std::max(ScreenFader, 0.0f) + ((iMsg + 2.0f + float(Fader) / iLineHgt) / std::min(2-iMsgFader, -1));
-		DWORD dwFade = (0xff - Clamp(int(fade * 0xff), 0, 0xff)) << 24;
+		uint32_t dwFade = (0xff - Clamp(int(fade * 0xff), 0, 0xff)) << 24;
 		dwColor |= dwFade;
 		// Draw
 		pDraw->StringOut(Message,::GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);

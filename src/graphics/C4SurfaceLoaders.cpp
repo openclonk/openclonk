@@ -179,7 +179,7 @@ bool C4Surface::Read(CStdStream &hGroup, const char * extension, int iFlags)
 		return false;
 }
 
-static bool DecodePNGFromMemory(const BYTE *pData, size_t iSize, C4DecodedImage &rOut)
+static bool DecodePNGFromMemory(const uint8_t *pData, size_t iSize, C4DecodedImage &rOut)
 {
 	if (!pData || !iSize) return false;
 	CPNGFile png;
@@ -220,7 +220,7 @@ bool C4Surface::ReadPNG(CStdStream &hGroup, int iFlags)
 	// create mem block
 	size_t iSize = hGroup.AccessedEntrySize();
 	if (!iSize) return false;
-	std::unique_ptr<BYTE[]> pData(new BYTE[iSize]);
+	std::unique_ptr<uint8_t[]> pData(new uint8_t[iSize]);
 	// load file into mem
 	hGroup.Read((void *) pData.get(), iSize);
 	// decode PNG to RGBA buffer
@@ -303,7 +303,7 @@ static void skip_input_data (j_decompress_ptr cinfo, long num_bytes)
 
 static void my_output_message_silent (j_common_ptr) {}
 
-static bool DecodeJPEGFromMemory(const BYTE *pData, size_t size, C4DecodedImage &rOut, bool log_errors)
+static bool DecodeJPEGFromMemory(const uint8_t *pData, size_t size, C4DecodedImage &rOut, bool log_errors)
 {
 	if (!pData || !size) return false;
 	struct jpeg_decompress_struct cinfo;
@@ -372,7 +372,7 @@ bool C4Surface::ReadJPEG(CStdStream &hGroup, int iFlags)
 	// create mem block
 	size_t size = hGroup.AccessedEntrySize();
 	if (!size) return false;
-	std::unique_ptr<BYTE[]> pData(new BYTE[size]);
+	std::unique_ptr<uint8_t[]> pData(new uint8_t[size]);
 	// load file into mem
 	hGroup.Read(pData.get(), size);
 	C4DecodedImage decoded;
@@ -427,7 +427,7 @@ uint64_t C4DecodedImage::ComputePixelFingerprint() const
 	return h ? h : 1ull;
 }
 
-bool C4Surface::DecodeImageFromMemory(const BYTE *pData, size_t iSize, const char *szExt, C4DecodedImage &rOut)
+bool C4Surface::DecodeImageFromMemory(const uint8_t *pData, size_t iSize, const char *szExt, C4DecodedImage &rOut)
 {
 	if (!szExt) return false;
 	if (SEqualNoCase(szExt, "png"))
@@ -442,7 +442,7 @@ bool C4Surface::DecodeImageFromFile(const char *szPath, const char *szExt, C4Dec
 	if (!szPath || !*szPath) return false;
 	StdBuf buf;
 	if (!buf.LoadFromFile(szPath)) return false;
-	return DecodeImageFromMemory(static_cast<const BYTE *>(buf.getData()), buf.getSize(), szExt, rOut);
+	return DecodeImageFromMemory(static_cast<const uint8_t *>(buf.getData()), buf.getSize(), szExt, rOut);
 }
 
 namespace
@@ -553,7 +553,7 @@ struct C4ImagePreloader::Impl
 			bool success = false;
 			if (!raw_bytes.isNull())
 			{
-				success = C4Surface::DecodeImageFromMemory(static_cast<const BYTE *>(raw_bytes.getData()), raw_bytes.getSize(), ext.c_str(), result);
+				success = C4Surface::DecodeImageFromMemory(static_cast<const uint8_t *>(raw_bytes.getData()), raw_bytes.getSize(), ext.c_str(), result);
 				raw_bytes.Clear();
 			}
 			else if (!file_path.empty())

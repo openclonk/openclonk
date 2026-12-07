@@ -56,7 +56,7 @@ bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *na
 	StdBuf WaveBuffer;
 	if (!hGroup.LoadEntry(szFileName, &WaveBuffer)) return false;
 	// load it from mem
-	if (!Load((BYTE*)WaveBuffer.getMData(), WaveBuffer.getSize())) return false;
+	if (!Load((uint8_t*)WaveBuffer.getMData(), WaveBuffer.getSize())) return false;
 	// Set name
 	if (namespace_prefix)
 	{
@@ -73,7 +73,7 @@ bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *na
 	return true;
 }
 
-static bool HasValidSoundHeader(const BYTE *data, size_t len)
+static bool HasValidSoundHeader(const uint8_t *data, size_t len)
 {
 	if (!data || len < 4) return false;
 	// Ogg Vorbis ("OggS")
@@ -110,7 +110,7 @@ bool C4SoundEffect::LoadLazy(const char *szFileName, C4Group &hGroup, const char
 		AppendBackslash(full_path);
 		full_path += szFileName;
 		CStdFile hdr_file;
-		BYTE hdr[12] = {};
+		uint8_t hdr[12] = {};
 		size_t bytes_read = 0;
 		if (!hdr_file.Open(full_path.c_str()) || !hdr_file.Read(hdr, sizeof(hdr), &bytes_read) || !HasValidSoundHeader(hdr, bytes_read))
 		{
@@ -123,7 +123,7 @@ bool C4SoundEffect::LoadLazy(const char *szFileName, C4Group &hGroup, const char
 	// Packed group: read compressed entry bytes now in sequential archive order,
 	// validate header, and defer Vorbis/WAV decoding + OpenAL buffer upload until first play.
 	if (!hGroup.LoadEntry(szFileName, &LazyRawData) ||
-	    !HasValidSoundHeader(static_cast<const BYTE *>(LazyRawData.getData()), LazyRawData.getSize()))
+	    !HasValidSoundHeader(static_cast<const uint8_t *>(LazyRawData.getData()), LazyRawData.getSize()))
 	{
 		LazyRawData.Clear();
 		Name.clear();
@@ -142,14 +142,14 @@ bool C4SoundEffect::EnsureLoaded()
 	bool ok = false;
 	if (!LazyRawData.isNull())
 	{
-		ok = Load(static_cast<BYTE*>(LazyRawData.getMData()), LazyRawData.getSize());
+		ok = Load(static_cast<uint8_t*>(LazyRawData.getMData()), LazyRawData.getSize());
 		LazyRawData.Clear();
 	}
 	else if (!LazyFilePath.empty())
 	{
 		StdBuf file_buf;
 		if (file_buf.LoadFromFile(LazyFilePath.c_str()))
-			ok = Load(static_cast<BYTE*>(file_buf.getMData()), file_buf.getSize());
+			ok = Load(static_cast<uint8_t*>(file_buf.getMData()), file_buf.getSize());
 		LazyFilePath.clear();
 	}
 	Name = std::move(saved_name);
@@ -158,7 +158,7 @@ bool C4SoundEffect::EnsureLoaded()
 	return ok;
 }
 
-bool C4SoundEffect::Load(BYTE *pData, size_t iDataLen, bool fRaw)
+bool C4SoundEffect::Load(uint8_t *pData, size_t iDataLen, bool fRaw)
 {
 	// Sound check
 	if (!Config.Sound.RXSound) return false;

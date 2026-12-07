@@ -186,7 +186,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	}
 }
 
-void C4MenuItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4MenuItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 {
 	// clicky clicky!
 	if (iButton == C4MC_Button_LeftDown)
@@ -406,7 +406,7 @@ bool C4Menu::AddItem(C4MenuItem *pNew, const char *szCaption, const char *szComm
 	return true;
 }
 
-bool C4Menu::Control(BYTE byCom, int32_t iData)
+bool C4Menu::Control(uint8_t byCom, int32_t iData)
 {
 	if (!IsActive()) return false;
 
@@ -459,7 +459,7 @@ bool C4Menu::Control(BYTE byCom, int32_t iData)
 	return true;
 }
 
-bool C4Menu::KeyControl(BYTE byCom)
+bool C4Menu::KeyControl(uint8_t byCom)
 {
 	// direct keyboard callback
 	if (!IsActive()) return false;

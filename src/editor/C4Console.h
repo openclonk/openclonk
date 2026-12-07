@@ -71,7 +71,7 @@ public:
 	void PlayerJoin();
 	void ViewportNew();
 	void HelpAbout();
-	bool FileSelect(std::string *sFilename, const char *szFilter, DWORD dwFlags, bool fSave=false);
+	bool FileSelect(std::string *sFilename, const char *szFilter, uint32_t dwFlags, bool fSave=false);
 	bool SaveGame(const char * path);
 	bool SaveScenario(const char * path, bool export_packed=false);
 	bool FileSaveAs(bool fSaveGame, bool export_packed=false);

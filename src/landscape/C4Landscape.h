@@ -60,8 +60,8 @@ public:
 
 	void RaiseTerrain(int32_t tx, int32_t ty, int32_t wdt);
 	void FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_first) const;
-	BYTE GetMapIndex(int32_t iX, int32_t iY) const;
-	BYTE GetBackMapIndex(int32_t iX, int32_t iY) const;
+	uint8_t GetMapIndex(int32_t iX, int32_t iY) const;
+	uint8_t GetBackMapIndex(int32_t iX, int32_t iY) const;
 	bool Load(C4Group &hGroup, bool fLoadSky, bool fSavegame);
 	bool Save(C4Group &hGroup) const;
 	bool SaveDiff(C4Group &hGroup, bool fSyncSave) const;
@@ -76,9 +76,9 @@ public:
 	void SetMode(LandscapeMode iMode);
 	LandscapeMode GetMode() const;
 	
-	bool SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix); // set landscape pixel (bounds checked)
-	bool _SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix); // set landsape pixel (bounds not checked)
-	void _SetPix2Tmp(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix); // set landsape pixel (bounds not checked, no material count updates, no landscape relighting). Material must be reset to original value with this function before modifying landscape in any other way. Only used for temporary pixel changes by SolidMask (C4SolidMask::RemoveTemporary, C4SolidMask::PutTemporary).
+	bool SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix); // set landscape pixel (bounds checked)
+	bool _SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix); // set landsape pixel (bounds not checked)
+	void _SetPix2Tmp(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix); // set landsape pixel (bounds not checked, no material count updates, no landscape relighting). Material must be reset to original value with this function before modifying landscape in any other way. Only used for temporary pixel changes by SolidMask (C4SolidMask::RemoveTemporary, C4SolidMask::PutTemporary).
 	bool InsertMaterialOutsideLandscape(int32_t tx, int32_t ty, int32_t mdens); // return whether material insertion would be successful on an out-of-landscape position. Does not actually insert material.
 	bool InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t vx = 0, int32_t vy = 0, bool query_only=false); // modifies tx/ty to actual insertion position
 	bool InsertDeadMaterial(int32_t mat, int32_t tx, int32_t ty);
@@ -100,8 +100,8 @@ public:
 	C4Real GetGravity() const;
 	void SetGravity(C4Real g);
 
-	BYTE _GetPix(int32_t x, int32_t y) const; // get landscape pixel (bounds not checked)
-	BYTE GetPix(int32_t x, int32_t y) const;
+	uint8_t _GetPix(int32_t x, int32_t y) const; // get landscape pixel (bounds not checked)
+	uint8_t GetPix(int32_t x, int32_t y) const;
 	
 	int32_t _GetMat(int32_t x, int32_t y) const;
 	int32_t _GetDensity(int32_t x, int32_t y) const;
@@ -111,8 +111,8 @@ public:
 	bool IsInsideAndNotSolid(int32_t x, int32_t y) const; // for the path finder
 	int32_t GetPlacement(int32_t x, int32_t y) const;
 
-	BYTE _GetBackPix(int32_t x, int32_t y) const;
-	BYTE GetBackPix(int32_t x, int32_t y) const;
+	uint8_t _GetBackPix(int32_t x, int32_t y) const;
+	uint8_t GetBackPix(int32_t x, int32_t y) const;
 	int32_t _GetBackMat(int32_t x, int32_t y) const;
 	int32_t _GetBackDensity(int32_t x, int32_t y) const;
 	int32_t _GetBackPlacement(int32_t x, int32_t y) const;
@@ -125,8 +125,8 @@ public:
 
 	bool _FastSolidCheck(int32_t x, int32_t y) const;
 	static int32_t FastSolidCheckNextX(int32_t x);
-	int32_t GetPixMat(BYTE byPix) const;
-	int32_t GetPixDensity(BYTE byPix) const;
+	int32_t GetPixMat(uint8_t byPix) const;
+	int32_t GetPixDensity(uint8_t byPix) const;
 	bool _PathFree(int32_t x, int32_t y, int32_t x2, int32_t y2) const; // quickly checks wether there *might* be pixel in the path.
 	int32_t GetMatHeight(int32_t x, int32_t y, int32_t iYDir, int32_t iMat, int32_t iMax) const;
 
@@ -135,11 +135,11 @@ public:
 	bool DrawMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, const char *szMapDef, bool ignoreSky = false); // creates and draws a map section using MapCreatorS2
 	bool ClipRect(int32_t &rX, int32_t &rY, int32_t &rWdt, int32_t &rHgt) const; // clip given rect by landscape size; return whether anything is left unclipped
 	bool DrawDefMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, const char *szMapDef, bool ignoreSky = false); // creates and draws a map section using MapCreatorS2 and a map from the loaded Landscape.txt
-	bool SetModulation(DWORD dwWithClr);
-	DWORD GetModulation() const;
+	bool SetModulation(uint32_t dwWithClr);
+	uint32_t GetModulation() const;
 	bool PostInitMap();   // do script callbacks of MapCreatorS2 in finished landscape
-	bool ReplaceMapColor(BYTE iOldIndex, BYTE iNewIndex); // find every occurance of iOldIndex in map; replace it by new index
-	bool SetTextureIndex(const char *szMatTex, BYTE iNewIndex, bool fInsert); // change color index of map texture, or insert a new one
+	bool ReplaceMapColor(uint8_t iOldIndex, uint8_t iNewIndex); // find every occurance of iOldIndex in map; replace it by new index
+	bool SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool fInsert); // change color index of map texture, or insert a new one
 	void SetMapChanged();
 	void HandleTexMapUpdate();
 	void UpdatePixMaps();
@@ -192,7 +192,7 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 bool PathFreeIgnoreVehicle(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix=nullptr, int32_t *iy=nullptr);
 bool FindClosestFree(int32_t &rX, int32_t &rY, int32_t iAngle1, int32_t iAngle2, int32_t iExcludeAngle1, int32_t iExcludeAngle2);
 bool ConstructionCheck(C4PropList *, int32_t iX, int32_t iY, C4Object *pByObj=nullptr);
-int32_t PixCol2Mat(BYTE pixc);
+int32_t PixCol2Mat(uint8_t pixc);
 
 inline bool DensitySolid(int32_t dens)
 {
@@ -209,7 +209,7 @@ inline bool DensityLiquid(int32_t dens)
 	return ((dens>=C4M_Liquid) && (dens<C4M_Solid));
 }
 
-inline int32_t PixCol2Tex(BYTE pixc)
+inline int32_t PixCol2Tex(uint8_t pixc)
 {
 	// Validate
 	if (pixc >= C4M_MaxTexIndex) return 0;

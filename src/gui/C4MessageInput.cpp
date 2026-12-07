@@ -160,7 +160,7 @@ bool C4ChatInputDialog::KeyHistoryUpDown(bool fUp)
 bool C4ChatInputDialog::KeyPlrControl(const C4KeyCodeEx &key)
 {
 	// Control pressed while doing this key: Reroute this key as a player-control
-	Game.DoKeyboardInput(WORD(key.Key), KEYEV_Down, !!(key.dwShift & KEYS_Alt), false, !!(key.dwShift & KEYS_Shift), key.IsRepeated(), nullptr, true);
+	Game.DoKeyboardInput(uint16_t(key.Key), KEYEV_Down, !!(key.dwShift & KEYS_Alt), false, !!(key.dwShift & KEYS_Shift), key.IsRepeated(), nullptr, true);
 	// mark as processed, so it won't get any double processing
 	return true;
 }

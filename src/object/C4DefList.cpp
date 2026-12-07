@@ -68,7 +68,7 @@ C4DefList::~C4DefList()
 	Clear();
 }
 
-int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
+int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
                         const char *szLanguage,
                         C4SoundSystem *pSoundSystem,
                         bool fOverload,
@@ -147,7 +147,7 @@ int32_t C4DefList::Load(C4Group &hGroup, DWORD dwLoadWhat,
 }
 
 int32_t C4DefList::Load(const char *szFilename,
-                        DWORD dwLoadWhat, const char *szLanguage,
+                        uint32_t dwLoadWhat, const char *szLanguage,
                         C4SoundSystem *pSoundSystem,
                         bool fOverload, float fMinProgress, float fMaxProgress)
 {
@@ -413,7 +413,7 @@ void C4DefList::Default()
 	table.clear();
 }
 
-bool C4DefList::Reload(C4Def *pDef, DWORD dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem)
+bool C4DefList::Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem)
 {
 	// Safety
 	if (!pDef) return false;

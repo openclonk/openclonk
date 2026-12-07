@@ -196,9 +196,9 @@ void C4Object::UpdateOCF()
 #endif
 }
 
-void C4Object::GetOCFForPos(int32_t ctx, int32_t cty, DWORD &ocf) const
+void C4Object::GetOCFForPos(int32_t ctx, int32_t cty, uint32_t &ocf) const
 {
-	DWORD rocf=OCF;
+	uint32_t rocf=OCF;
 	// Verify entrance area OCF return
 	if (rocf & OCF_Entrance)
 		if (!Inside<int32_t>(cty - (GetY() + Def->Entrance.y), 0, Def->Entrance.Hgt - 1)

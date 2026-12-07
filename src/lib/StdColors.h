@@ -23,34 +23,34 @@ inline uint32_t RGBA(uint32_t r, uint32_t g, uint32_t b, uint32_t a)
 {
 	return ((a & 255) << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
 }
-#define C4RGB(r, g, b) (((DWORD)(0xff)<<24)|(((DWORD)(r)&0xff)<<16)|(((DWORD)(g)&0xff)<<8)|((b)&0xff))
+#define C4RGB(r, g, b) (((uint32_t)(0xff)<<24)|(((uint32_t)(r)&0xff)<<16)|(((uint32_t)(g)&0xff)<<8)|((b)&0xff))
 #define GetBlueValue(rgb) ((unsigned char)(rgb))
 #define GetGreenValue(rgb) ((unsigned char)(((unsigned short)(rgb)) >> 8))
 #define GetRedValue(rgb) ((unsigned char)((rgb)>>16))
 
-inline void BltAlpha(DWORD &dwDst, DWORD dwSrc)
+inline void BltAlpha(uint32_t &dwDst, uint32_t dwSrc)
 {
 	// blit one color value w/alpha on another
 	if (dwDst>>24 == 0x00) { dwDst=dwSrc; return; }
-	BYTE byAlphaSrc=BYTE(dwSrc>>24); BYTE byAlphaDst=255-byAlphaSrc;
+	uint8_t byAlphaSrc=uint8_t(dwSrc>>24); uint8_t byAlphaDst=255-byAlphaSrc;
 	dwDst = std::min<uint32_t>(((dwDst    & 0xff ) * byAlphaDst + (dwSrc & 0xff    ) * byAlphaSrc) >>8,            0xff)      | // blue
 	        std::min<uint32_t>(((dwDst   & 0xff00) * byAlphaDst + (dwSrc & 0xff00  ) * byAlphaSrc) >>8 & 0xff00,   0xff00)    | // green
 	        std::min<uint32_t>(((dwDst & 0xff0000) * byAlphaDst + (dwSrc & 0xff0000) * byAlphaSrc) >>8 & 0xff0000, 0xff0000)  | // red
 	        std::min<uint32_t>( (dwDst >> 24) + byAlphaSrc, 255) << 24; // alpha
 }
 
-inline void BltAlphaAdd(DWORD &dwDst, DWORD dwSrc)
+inline void BltAlphaAdd(uint32_t &dwDst, uint32_t dwSrc)
 {
 	// blit one color value w/alpha on another in additive mode
 	if (dwDst>>24 == 0x00) { dwDst=dwSrc; return; }
-	BYTE byAlphaSrc=BYTE(dwSrc>>24);
+	uint8_t byAlphaSrc=uint8_t(dwSrc>>24);
 	dwDst = std::min<uint32_t>((dwDst    & 0xff ) + ((int(dwSrc    & 0xff  ) * byAlphaSrc) >>8)       , 0xff)      | // blue
 	        std::min<uint32_t>(((dwDst   & 0xff00) + (int(dwSrc>>8 & 0xff  ) * byAlphaSrc)) & 0x00ffff00, 0xff00)    | // green
 	        std::min<uint32_t>(((dwDst & 0xff0000) + (int(dwSrc>>8 & 0xff00) * byAlphaSrc)) & 0xffff0000, 0xff0000)  | // red
 	        std::min<uint32_t>( (dwDst >> 24) + byAlphaSrc, 255) << 24; // alpha
 }
 
-inline void ModulateClr(DWORD &dwDst, DWORD dwMod) // modulate two color values
+inline void ModulateClr(uint32_t &dwDst, uint32_t dwMod) // modulate two color values
 {
 	// modulate two color values
 	// get alpha
@@ -62,7 +62,7 @@ inline void ModulateClr(DWORD &dwDst, DWORD dwMod) // modulate two color values
 	        std::min(iA1*iA2/0xff, 255)                           << 24; // alpha (TODO: We don't need std::min() here, do we?)
 }
 
-inline void ModulateClrA(DWORD &dwDst, DWORD dwMod) // modulate two color values and add alpha value
+inline void ModulateClrA(uint32_t &dwDst, uint32_t dwMod) // modulate two color values and add alpha value
 {
 	// modulate two color values and add alpha value
 	dwDst = ((dwDst     & 0xff) * (dwMod     & 0xff) / 0xff)      | // B
@@ -70,7 +70,7 @@ inline void ModulateClrA(DWORD &dwDst, DWORD dwMod) // modulate two color values
 	        ((dwDst>>16 & 0xff) * (dwMod>>16 & 0xff) / 0xff) << 16| // R
 	        (std::max<uint32_t>((dwDst>>24)+(dwMod>>24), 0xff) - 0xff)<<24;
 }
-inline void ModulateClrMOD2(DWORD &dwDst, DWORD dwMod) // clr1+clr2-0.5
+inline void ModulateClrMOD2(uint32_t &dwDst, uint32_t dwMod) // clr1+clr2-0.5
 {
 	// signed color addition
 	dwDst = (Clamp<int>(((int)(dwDst&0xff)+(dwMod&0xff)-0x7f)<<1,0,0xff)&0xff) |  // B
@@ -79,7 +79,7 @@ inline void ModulateClrMOD2(DWORD &dwDst, DWORD dwMod) // clr1+clr2-0.5
 	        (std::max<uint32_t>((dwDst>>24)+(dwMod>>24), 0xff) - 0xff)<<24;
 }
 
-inline DWORD LightenClrBy(DWORD &dwDst, int iBy) // enlight a color
+inline uint32_t LightenClrBy(uint32_t &dwDst, int iBy) // enlight a color
 {
 	// enlight a color
 	// quite a desaturating method...
@@ -90,7 +90,7 @@ inline DWORD LightenClrBy(DWORD &dwDst, int iBy) // enlight a color
 	return dwDst;
 }
 
-inline DWORD DarkenClrBy(DWORD &dwDst, int iBy) // darken a color
+inline uint32_t DarkenClrBy(uint32_t &dwDst, int iBy) // darken a color
 {
 	// darken a color
 	// quite a desaturating method...
@@ -101,7 +101,7 @@ inline DWORD DarkenClrBy(DWORD &dwDst, int iBy) // darken a color
 	return dwDst;
 }
 
-inline DWORD PlrClr2TxtClr(DWORD dwClr)
+inline uint32_t PlrClr2TxtClr(uint32_t dwClr)
 {
 	// convert player color to text color, lightening up when necessary
 	int lgt=std::max(std::max(GetRedValue(dwClr), GetGreenValue(dwClr)), GetBlueValue(dwClr));
@@ -109,18 +109,18 @@ inline DWORD PlrClr2TxtClr(DWORD dwClr)
 	return dwClr|0xff000000;
 }
 
-inline DWORD GetClrModulation(DWORD dwSrcClr, DWORD dwDstClr, DWORD &dwBack)
+inline uint32_t GetClrModulation(uint32_t dwSrcClr, uint32_t dwDstClr, uint32_t &dwBack)
 {
 	// get modulation that is necessary to transform dwSrcClr to dwDstClr
 	// does not support alpha values in dwSrcClr and dwDstClr
 	// get source color
-	BYTE sB=BYTE(dwSrcClr); dwSrcClr=dwSrcClr>>8;
-	BYTE sG=BYTE(dwSrcClr); dwSrcClr=dwSrcClr>>8;
-	BYTE sR=BYTE(dwSrcClr); dwSrcClr=dwSrcClr>>8;
+	uint8_t sB=uint8_t(dwSrcClr); dwSrcClr=dwSrcClr>>8;
+	uint8_t sG=uint8_t(dwSrcClr); dwSrcClr=dwSrcClr>>8;
+	uint8_t sR=uint8_t(dwSrcClr); dwSrcClr=dwSrcClr>>8;
 	// get dest color
-	BYTE dB=BYTE(dwDstClr); dwDstClr=dwDstClr>>8;
-	BYTE dG=BYTE(dwDstClr); dwDstClr=dwDstClr>>8;
-	BYTE dR=BYTE(dwDstClr); dwDstClr=dwDstClr>>8;
+	uint8_t dB=uint8_t(dwDstClr); dwDstClr=dwDstClr>>8;
+	uint8_t dG=uint8_t(dwDstClr); dwDstClr=dwDstClr>>8;
+	uint8_t dR=uint8_t(dwDstClr); dwDstClr=dwDstClr>>8;
 	// get difference
 	int cR=(int) dR-sR;
 	int cG=(int) dG-sG;
@@ -183,9 +183,9 @@ inline bool RGB2rgb(int R, int G, int B, double *pr, double *pg, double *pb, dou
 // a standard pal
 struct CStdPalette
 {
-	DWORD Colors[256];
+	uint32_t Colors[256];
 
-	DWORD GetClr(BYTE byCol)
+	uint32_t GetClr(uint8_t byCol)
 	{ return Colors[byCol]; }
 };
 

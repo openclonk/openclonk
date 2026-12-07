@@ -72,7 +72,7 @@ public:
 	bool Hostile(int iPlayer1, int iPlayer2) const;
 	bool HostilityDeclared(int iPlayer1, int iPlayer2) const; // check whether iPlayer1 treats iPlayer2 as hostile, but not vice versa!
 	bool PositionTaken(int iPosition) const;
-	int CheckColorDw(DWORD dwColor, C4Player *pExclude); // return minimum difference to the other player's colors
+	int CheckColorDw(uint32_t dwColor, C4Player *pExclude); // return minimum difference to the other player's colors
 	bool SynchronizeLocalFiles(); // syncrhonize all local player files; resetting InGame times
 	bool HasPlayerInTeamSelection(); // Return whether any player is in the pre-join team selection dialogue
 protected:

@@ -112,7 +112,7 @@ public:
 	bool Load(C4Group &hGroup);
 	bool Save(C4Group &hGroup);
 	bool CheckPromotion(C4RankSystem &rRanks);
-	static DWORD GetPrefColorValue(int32_t iPrefColor);
+	static uint32_t GetPrefColorValue(int32_t iPrefColor);
 	void CompileFunc(StdCompiler *pComp);
 };
 

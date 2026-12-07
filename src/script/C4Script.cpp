@@ -935,14 +935,14 @@ static bool FnLocateFunc(C4PropList * _this, C4String *funcname, C4PropList * p)
 
 static long FnModulateColor(C4PropList * _this, long iClr1, long iClr2)
 {
-	DWORD dwClr1 = iClr1;
-	DWORD dwClr2 = iClr2;
+	uint32_t dwClr1 = iClr1;
+	uint32_t dwClr2 = iClr2;
 	// default color
 	if (!dwClr1) dwClr1 = 0xffffff;
 	// get alpha
 	long iA1=dwClr1>>24, iA2=dwClr2>>24;
 	// modulate color values; mod alpha upwards
-	DWORD r = (((dwClr1     & 0xff) * (dwClr2    &   0xff))    >>  8)   | // blue
+	uint32_t r = (((dwClr1     & 0xff) * (dwClr2    &   0xff))    >>  8)   | // blue
 	          (((dwClr1>> 8 & 0xff) * (dwClr2>>8 &   0xff)) &   0xff00) | // green
 	          (((dwClr1>>16 & 0xff) * (dwClr2>>8 & 0xff00)) & 0xff0000) | // red
 	          (std::min<long>(iA1+iA2 - ((iA1*iA2)>>8), 255)           << 24); // alpha

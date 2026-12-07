@@ -1094,7 +1094,7 @@ void C4StartupModsDownloader::ModInfo::LocalDiscoveryCheck::Execute()
 		if (!file.sha1.empty())
 		{
 			const std::string &hashString = file.sha1;
-			BYTE hash[SHA_DIGEST_LENGTH];
+			uint8_t hash[SHA_DIGEST_LENGTH];
 			const std::string filePath = basePath + DirectorySeparator + file.name;
 			if (GetFileSHA1(filePath.c_str(), hash))
 			{
@@ -1107,7 +1107,7 @@ void C4StartupModsDownloader::ModInfo::LocalDiscoveryCheck::Execute()
 				{
 					// Oddly, the indices of the byte array do not correspond 1-to-1 to a standard sha1 string.
 					const size_t hashIndex = (index / 4 * 4) + (3 - (index % 4));
-					const BYTE &byte = hash[hashIndex];
+					const uint8_t &byte = hash[hashIndex];
 
 					const std::string byteStr = hashString.substr(offset, byteLen);
 					unsigned char byteStrValue = static_cast<unsigned char> (std::stoi(byteStr, nullptr, 16));

@@ -76,7 +76,7 @@ public:
 public:
 	int Wdt,Hgt; // size of surface
 	int Scale; // scale of image; divide coordinates by this value to get the "original" image size
-	int PrimarySurfaceLockPitch; std::unique_ptr<BYTE[]> PrimarySurfaceLockBits; // lock data if primary surface is locked
+	int PrimarySurfaceLockPitch; std::unique_ptr<uint8_t[]> PrimarySurfaceLockBits; // lock data if primary surface is locked
 	int iTexSize; // size of textures
 	int ClipX,ClipY,ClipX2,ClipY2;
 	bool fIsBackground{false}; // background surfaces fill unused pixels with black, rather than transparency - must be set prior to loading
@@ -90,7 +90,7 @@ public:
 	std::unique_ptr<C4TexRef> texture;
 	C4Surface *pMainSfc;          // main surface for simple ColorByOwner-surfaces
 	C4Surface *pNormalSfc;        // normal map; can be nullptr
-	DWORD ClrByOwnerClr;          // current color to be used for ColorByOwner-blits
+	uint32_t ClrByOwnerClr;          // current color to be used for ColorByOwner-blits
 
 	void MoveFrom(C4Surface *psfcFrom); // grab data from other surface - invalidates other surface
 	bool IsRenderTarget();        // surface can be used as a render target?
@@ -107,9 +107,9 @@ public:
 	void ClearBoxDw(int iX, int iY, int iWdt, int iHgt);
 	bool Unlock();
 	bool Lock();
-	DWORD GetPixDw(int iX, int iY, bool fApplyModulation);  // get 32bit-px
+	uint32_t GetPixDw(int iX, int iY, bool fApplyModulation);  // get 32bit-px
 	bool IsPixTransparent(int iX, int iY);  // is pixel's alpha value <= 0x7f?
-	bool SetPixDw(int iX, int iY, DWORD dwCol);       // set pix in surface only
+	bool SetPixDw(int iX, int iY, uint32_t dwCol);       // set pix in surface only
 	bool BltPix(int iX, int iY, C4Surface *sfcSource, int iSrcX, int iSrcY, bool fTransparency); // blit pixel from source to this surface (assumes clipped coordinates!)
 	bool Create(int iWdt, int iHgt, int iFlags = 0);
 	bool CreateFromPixels(int iWdt, int iHgt, int iFlags, const uint32_t *pPixels);
@@ -140,16 +140,16 @@ public:
 	bool ReadJPEG(CStdStream &hGroup, int iFlags);
 	bool ReadBMP(CStdStream &hGroup, int iFlags);
 
-	static bool DecodeImageFromMemory(const BYTE *pData, size_t iSize, const char *szExt, struct C4DecodedImage &rOut);
+	static bool DecodeImageFromMemory(const uint8_t *pData, size_t iSize, const char *szExt, struct C4DecodedImage &rOut);
 	static bool DecodeImageFromFile(const char *szPath, const char *szExt, struct C4DecodedImage &rOut);
 
 	bool AttachPalette();
 	bool GetSurfaceSize(int &irX, int &irY); // get surface size
-	void SetClr(DWORD toClr) { ClrByOwnerClr=toClr; }
-	DWORD GetClr() { return ClrByOwnerClr; }
+	void SetClr(uint32_t toClr) { ClrByOwnerClr=toClr; }
+	uint32_t GetClr() { return ClrByOwnerClr; }
 private:
-	void MapBytes(BYTE *bpMap);
-	bool ReadBytes(BYTE **lpbpData, void *bpTarget, int iSize);
+	void MapBytes(uint8_t *bpMap);
+	bool ReadBytes(uint8_t **lpbpData, void *bpTarget, int iSize);
 	
 	friend class C4Draw;
 	friend class C4Pattern;
@@ -185,9 +185,9 @@ public:
 	void Unlock();        // unlock texture
 	bool ClearRect(C4Rect &rtClear); // clear rect in texture to transparent
 	bool FillBlack(); // fill complete texture in black
-	void SetPix(int iX, int iY, DWORD v)
+	void SetPix(int iX, int iY, uint32_t v)
 	{
-		*((DWORD *)(((BYTE *)texLock.pBits.get()) + (iY - LockSize.y) * texLock.Pitch + (iX - LockSize.x) * 4)) = v;
+		*((uint32_t *)(((uint8_t *)texLock.pBits.get()) + (iY - LockSize.y) * texLock.Pitch + (iX - LockSize.x) * 4)) = v;
 	}
 private:
 #ifndef USE_CONSOLE

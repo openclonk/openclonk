@@ -182,7 +182,7 @@ void C4EditCursor::ClearPointers(C4Object *pObj)
 		OnSelectionChanged();
 }
 
-bool C4EditCursor::Move(float iX, float iY, float iZoom, DWORD dwKeyState)
+bool C4EditCursor::Move(float iX, float iY, float iZoom, uint32_t dwKeyState)
 {
 	// alt check
 	bool fAltIsDown = (dwKeyState & MK_ALT) != 0;
@@ -283,7 +283,7 @@ bool C4EditCursor::Move(float iX, float iY, float iZoom, DWORD dwKeyState)
 	return true;
 }
 
-bool C4EditCursor::Move(DWORD new_key_state)
+bool C4EditCursor::Move(uint32_t new_key_state)
 {
 	// Move at last position with new key state
 	return Move(X, Y, Zoom, new_key_state);
@@ -351,7 +351,7 @@ void C4EditCursor::ClearSelection(C4PropList *next_selection)
 	selection.clear();
 }
 
-bool C4EditCursor::LeftButtonDown(DWORD dwKeyState)
+bool C4EditCursor::LeftButtonDown(uint32_t dwKeyState)
 {
 
 	// Hold
@@ -438,7 +438,7 @@ bool C4EditCursor::LeftButtonDown(DWORD dwKeyState)
 	return true;
 }
 
-bool C4EditCursor::RightButtonDown(DWORD dwKeyState)
+bool C4EditCursor::RightButtonDown(uint32_t dwKeyState)
 {
 
 	switch (Mode)
@@ -476,7 +476,7 @@ bool C4EditCursor::RightButtonDown(DWORD dwKeyState)
 	return true;
 }
 
-bool C4EditCursor::LeftButtonUp(DWORD dwKeyState)
+bool C4EditCursor::LeftButtonUp(uint32_t dwKeyState)
 {
 	// Finish edit/tool
 	switch (Mode)
@@ -521,7 +521,7 @@ bool C4EditCursor::LeftButtonUp(DWORD dwKeyState)
 	return true;
 }
 
-bool C4EditCursor::KeyDown(C4KeyCode KeyCode, DWORD dwKeyState)
+bool C4EditCursor::KeyDown(C4KeyCode KeyCode, uint32_t dwKeyState)
 {
 	// alt check
 	bool fAltIsDown = (dwKeyState & MK_ALT) != 0;
@@ -543,7 +543,7 @@ bool C4EditCursor::KeyDown(C4KeyCode KeyCode, DWORD dwKeyState)
 	return true;
 }
 
-bool C4EditCursor::KeyUp(C4KeyCode KeyCode, DWORD dwKeyState)
+bool C4EditCursor::KeyUp(C4KeyCode KeyCode, uint32_t dwKeyState)
 {
 	// alt check
 	bool fAltIsDown = (dwKeyState & MK_ALT) != 0;
@@ -566,7 +566,7 @@ bool C4EditCursor::KeyUp(C4KeyCode KeyCode, DWORD dwKeyState)
 }
 
 
-bool C4EditCursor::RightButtonUp(DWORD dwKeyState)
+bool C4EditCursor::RightButtonUp(uint32_t dwKeyState)
 {
 	Target=nullptr;
 #ifndef WITH_QT_EDITOR
@@ -697,7 +697,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 		OnSelectionChanged();
 		// Ensure duplicated objects moved to the cursor without extra mouse movement
 		// Move with shift key pressed to allow initial shift of HorizontalFixed items
-		DWORD last_key_state = MK_SHIFT;
+		uint32_t last_key_state = MK_SHIFT;
 		if (fAltWasDown) last_key_state |= MK_ALT;
 		bool shift_was_down = fShiftWasDown;
 		Move(old_x, old_y, Zoom, last_key_state);
@@ -1081,7 +1081,7 @@ void C4EditCursor::AppendMenuItem(int num, const std::string & label)
 {
 }
 
-bool C4EditCursor::DoContextMenu(DWORD dwKeyState)
+bool C4EditCursor::DoContextMenu(uint32_t dwKeyState)
 {
 
 	// Add selection and custom command entries for any objects at the cursor
@@ -1160,7 +1160,7 @@ void C4EditCursor::GrabContents()
 	EMMoveObject(EMMO_Exit, Fix0, Fix0, nullptr, &selection);
 }
 
-void C4EditCursor::UpdateDropTarget(DWORD dwKeyState)
+void C4EditCursor::UpdateDropTarget(uint32_t dwKeyState)
 {
 	// A drop target is set if holding down control either while moving an object or in object creation mode
 	DropTarget=nullptr;
@@ -1216,7 +1216,7 @@ void C4EditCursor::ToolFailure()
 void C4EditCursor::ApplyToolPicker()
 {
 	int32_t iMaterial;
-	BYTE byIndex;
+	uint8_t byIndex;
 	switch (::Landscape.GetMode())
 	{
 	case LandscapeMode::Static:
@@ -1230,7 +1230,7 @@ void C4EditCursor::ApplyToolPicker()
 				const C4TexMapEntry *pTex = ::TextureMap.GetEntry(byIndex);
 				if (pTex && pTex->GetMaterialName() && *pTex->GetMaterialName())
 				{
-					const BYTE byIndexBkg = Landscape.GetBackMapIndex(x, y);
+					const uint8_t byIndexBkg = Landscape.GetBackMapIndex(x, y);
 					Console.ToolsDlg.SelectMaterial(pTex->GetMaterialName());
 					Console.ToolsDlg.SelectTexture(pTex->GetTextureName());
 

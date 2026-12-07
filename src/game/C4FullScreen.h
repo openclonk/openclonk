@@ -36,7 +36,7 @@ public:
 	bool ShowAbortDlg(); // show game abort dialog (Escape pressed)
 	bool ActivateMenuMain();
 	void CloseMenu();
-	bool MenuKeyControl(BYTE command); // direct keyboard callback
+	bool MenuKeyControl(uint8_t command); // direct keyboard callback
 	using C4Window::Init;
 	C4Window * Init(C4AbstractApp * application);
 	// User requests close

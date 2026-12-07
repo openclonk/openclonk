@@ -83,7 +83,7 @@ public:
 
 protected:
 #ifndef USE_CONSOLE
-	DWORD dwDefFontHeight; // configured font size (in UI pixels)
+	uint32_t dwDefFontHeight; // configured font size (in UI pixels)
 	int iRasterHgt;        // size the glyphs are rendered at (dwDefFontHeight * fFontZoom)
 	std::string FontName; // used font name (or surface file name)
 
@@ -99,7 +99,7 @@ protected:
 	int iGfxLineHgt; // height of characters; may be larger than line height (in texture pixels)
 	int iBaseline; // distance from top of line to font baseline (in texture pixels)
 	int iShadowOffset; // shadow offset (in texture pixels); 0 if not shadowed
-	DWORD dwWeight; // font weight (usually FW_NORMAL or FW_BOLD)
+	uint32_t dwWeight; // font weight (usually FW_NORMAL or FW_BOLD)
 	bool fDoShadow; // if the font is shadowed
 	bool fHasKerning; // whether the underlying vector font provides kerning pairs
 
@@ -149,7 +149,7 @@ protected:
 
 public:
 	// draw ine line of text
-	void DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, const char *szText, DWORD dwFlags, C4Markup &Markup, float fZoom);
+	void DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColor, const char *szText, uint32_t dwFlags, C4Markup &Markup, float fZoom);
 
 	// get text size
 	bool GetTextExtent(const char *szText, int32_t &rsx, int32_t &rsy, bool fCheckMarkup = true);
@@ -195,7 +195,7 @@ public:
 
 	// function throws std::runtime_error in case of failure
 	// font initialization from vector font
-	void Init(CStdVectorFont & VectorFont, const char *font_face_name, DWORD dwHeight, DWORD dwFontWeight=FW_NORMAL, bool fDoShadow=true, float fTextureZoom=1.0f);
+	void Init(CStdVectorFont & VectorFont, const char *font_face_name, uint32_t dwHeight, uint32_t dwFontWeight=FW_NORMAL, bool fDoShadow=true, float fTextureZoom=1.0f);
 
 	void Clear(); // clear font
 
@@ -217,7 +217,7 @@ public:
 		return szCFontName && FontName == szCFontName && iCID==id && iCIndent==-iHSpace;
 #endif
 	}
-	bool IsSameAs(const char *szCFontName, DWORD iCHeight, DWORD dwCWeight, float fCTextureZoom) const
+	bool IsSameAs(const char *szCFontName, uint32_t iCHeight, uint32_t dwCWeight, float fCTextureZoom) const
 	{
 #ifdef USE_CONSOLE
 		return true;

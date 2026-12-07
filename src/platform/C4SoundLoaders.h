@@ -26,7 +26,7 @@ namespace C4SoundLoaders
 	public:
 		double sample_length;
 		uint32_t sample_rate;
-		std::vector<BYTE> sound_data;
+		std::vector<uint8_t> sound_data;
 #if AUDIO_TK == AUDIO_TK_OPENAL
 		ALenum format;
 #endif
@@ -48,7 +48,7 @@ namespace C4SoundLoaders
 			first_loader = this;
 		}
 		virtual ~SoundLoader() = default;
-		virtual bool ReadInfo(SoundInfo* info, BYTE* data, size_t data_length, uint32_t options = 0) = 0;
+		virtual bool ReadInfo(SoundInfo* info, uint8_t* data, size_t data_length, uint32_t options = 0) = 0;
 	};
 
 #if AUDIO_TK == AUDIO_TK_OPENAL
@@ -58,14 +58,14 @@ namespace C4SoundLoaders
 		struct CompressedData
 		{
 		public:
-			BYTE* data{nullptr};
+			uint8_t* data{nullptr};
 			size_t data_length{0};
 			size_t data_pos{0};
 			StdBuf owned_data; // holds data if it is owned
-			CompressedData(BYTE* data, size_t data_length): data(data), data_length(data_length) {}
+			CompressedData(uint8_t* data, size_t data_length): data(data), data_length(data_length) {}
 			CompressedData() = default;
 			void SetOwnedData(StdBuf &&owned_data)
-			{ this->owned_data=std::move(owned_data); data=static_cast<BYTE*>(this->owned_data.getMData()); data_length=this->owned_data.getSize(); data_pos=0; }
+			{ this->owned_data=std::move(owned_data); data=static_cast<uint8_t*>(this->owned_data.getMData()); data_length=this->owned_data.getSize(); data_pos=0; }
 		};
 		// load from compressed data held in memory buffer
 		static size_t mem_read_func(void* ptr, size_t byte_size, size_t size_to_read, void* datasource);
@@ -78,7 +78,7 @@ namespace C4SoundLoaders
 		static int file_close_func(void* datasource);
 		static long file_tell_func(void* datasource);
 	public:
-		bool ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t) override;
+		bool ReadInfo(SoundInfo* result, uint8_t* data, size_t data_length, uint32_t) override;
 	protected:
 		static VorbisLoader singleton;
 	};
@@ -86,7 +86,7 @@ namespace C4SoundLoaders
 	class WavLoader: public SoundLoader
 	{
 	public:
-		bool ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t) override;
+		bool ReadInfo(SoundInfo* result, uint8_t* data, size_t data_length, uint32_t) override;
 	protected:
 		static WavLoader singleton;
 	};

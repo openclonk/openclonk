@@ -110,7 +110,7 @@ public:
 
 protected:
 	C4MapCreatorS2 *pMapCreator; // map creator class to query current map of
-	std::unique_ptr<BYTE[]> pMap; // bitmap whether or not to call the function for a map pixel
+	std::unique_ptr<uint8_t[]> pMap; // bitmap whether or not to call the function for a map pixel
 	int32_t iWdt, iHgt;       // size of the bitmap, when created
 	C4AulFunc *pSF; // script func to be called
 
@@ -210,8 +210,8 @@ public:
 	int32_t Material; // material index
 	bool Sub; // tunnel bg?
 	std::string Texture; // texture name
-	BYTE MatClr; // resolved mat-tex color
-	BYTE MatClrBkg; // resolved mat-tex color
+	uint8_t MatClr; // resolved mat-tex color
+	uint8_t MatClrBkg; // resolved mat-tex color
 	C4MCTokenType Op; // following operator
 	C4MCAlgorithm *Algorithm; // algorithm to calc whether filled or not
 	int32_t Turbulence, Lambda, Rotate; // turbulence factors; rotation angle
@@ -233,7 +233,7 @@ public:
 	C4MCOverlay *FirstOfChain(); // go backwards in op chain until first overlay of chain
 
 	bool CheckMask(int32_t iX, int32_t iY); // check whether algorithms succeeds at iX/iY
-	bool RenderPix(int32_t iX, int32_t iY, BYTE &rPix, BYTE &rPixBkg, C4MCTokenType eLastOp=MCT_NONE, bool fLastSet=false, bool fDraw=true, C4MCOverlay **ppPixelSetOverlay=nullptr); // render this pixel
+	bool RenderPix(int32_t iX, int32_t iY, uint8_t &rPix, uint8_t &rPixBkg, C4MCTokenType eLastOp=MCT_NONE, bool fLastSet=false, bool fDraw=true, C4MCOverlay **ppPixelSetOverlay=nullptr); // render this pixel
 	bool PeekPix(int32_t iX, int32_t iY); // check mask; regard operator chain
 	bool InBounds(int32_t iX, int32_t iY) { return iX>=X && iY>=Y && iX<X+Wdt && iY<Y+Hgt; } // return whether point iX/iY is inside bounds
 
@@ -283,7 +283,7 @@ protected:
 	void Default(); // set default values for default presets
 
 public:
-	bool RenderTo(BYTE *pToBuf, BYTE *pToBufBkg, int32_t iPitch); // render to buffer
+	bool RenderTo(uint8_t *pToBuf, uint8_t *pToBufBkg, int32_t iPitch); // render to buffer
 	void SetSize(int32_t iWdt, int32_t iHgt);
 
 public:
@@ -310,7 +310,7 @@ public:
 
 public:
 	bool Render(const char *szMapName, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map surface
-	BYTE *RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t &sfcHgt); // create buffer and render it
+	uint8_t *RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t &sfcHgt); // create buffer and render it
 
 	void SetC4SLandscape(C4SLandscape *pLandscape) // update source for map size
 	{ Landscape=pLandscape; }

@@ -112,8 +112,8 @@ public:
 	void SetJoinIssued() { dwFlags |= PIF_JoinIssued; }        // mark as joined
 	void SetRemoved();              // mark as removed in current game frame - always marks as previously joined, too
 	void SetID(int32_t iToID) { iID = iToID; }              // set player info ID
-	void SetColor(DWORD dwUseClr) { dwColor = dwUseClr; } // set color to be used
-	void SetOriginalColor(DWORD dwUseClr) { dwOriginalColor = dwUseClr; } // set color the player wishes to have
+	void SetColor(uint32_t dwUseClr) { dwColor = dwUseClr; } // set color to be used
+	void SetOriginalColor(uint32_t dwUseClr) { dwOriginalColor = dwUseClr; } // set color the player wishes to have
 	void SetFilename(const char *szToFilename);           // set new player filename
 	void SetToScenarioFilename(const char *szScenFilename); // set to file within scenario; discard resource
 	void SetTempFile() { assert(!szFilename.empty()); dwFlags |= PIF_TempFile; } // mark filename as temp, so it is deleted in dtor or after join
@@ -195,7 +195,7 @@ public:
 	int32_t GetTeam() const { return idTeam; }
 	bool IsTempFile() const { return !!(dwFlags & PIF_TempFile); } // return whether filename points to temp folder
 
-	DWORD GetFlags() { return dwFlags; } // for dbg print only
+	uint32_t GetFlags() { return dwFlags; } // for dbg print only
 
 	void SetDisconnected() { dwFlags |= PIF_Disconnected; }
 	void SetWinner() { dwFlags |= PIF_Won; }
@@ -245,7 +245,7 @@ public:
 
 	// query functions
 	int32_t GetPlayerCount() const { return ppPlayers.size(); } // get number of player infos available
-	int32_t GetFlaggedPlayerCount(DWORD dwFlag) const;      // get number of player infos with any of the given flags set
+	int32_t GetFlaggedPlayerCount(uint32_t dwFlag) const;      // get number of player infos with any of the given flags set
 	C4PlayerInfo *GetPlayerInfo(int32_t iIndex) const;      // get indexed player info
 	C4PlayerInfo *GetPlayerInfo(int32_t iIndex, C4PlayerType eType) const;      // get indexed player info of given type
 	C4PlayerInfo *GetPlayerInfoByID(int32_t id) const;      // get player info by unique player ID

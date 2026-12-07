@@ -177,7 +177,7 @@ bool CPNGFile::Load(unsigned char *pFile, int iSize)
 	return true;
 }
 
-DWORD CPNGFile::GetPix(int iX, int iY)
+uint32_t CPNGFile::GetPix(int iX, int iY)
 {
 	// image loaded?
 	if (!pImageData) return 0;
@@ -218,7 +218,7 @@ bool CPNGFile::Create(int iWdt, int iHgt, bool fAlpha)
 	return true;
 }
 
-bool CPNGFile::SetPix(int iX, int iY, DWORD dwValue)
+bool CPNGFile::SetPix(int iX, int iY, uint32_t dwValue)
 {
 	// image created?
 	if (!pImageData) return false;
@@ -232,7 +232,7 @@ bool CPNGFile::SetPix(int iX, int iY, DWORD dwValue)
 		pPix[2] = GetRedValue(dwValue);
 		return true;
 	case PNG_COLOR_TYPE_RGB_ALPHA: // RGBA: simply set in mem
-		*(DWORD *) pPix = dwValue;
+		*(uint32_t *) pPix = dwValue;
 		return true;
 	}
 	return false;

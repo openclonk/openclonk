@@ -35,7 +35,7 @@ void C4BMPInfo::Set(int iWdt, int iHgt, int iBitDepth)
 {
 	Default();
 	// Set header
-	Head.bfType=*((const WORD*)"BM");
+	Head.bfType=*((const uint16_t*)"BM");
 	Head.bfSize=sizeof(BITMAPFILEHEADER)+sizeof(BITMAPINFOHEADER)+DWordAligned(iWdt)*iHgt;
 	Head.bfOffBits=sizeof(BITMAPFILEHEADER)+sizeof(BITMAPINFOHEADER);
 	// Set bitmap info
@@ -52,7 +52,7 @@ void C4BMPInfo::Set(int iWdt, int iHgt, int iBitDepth)
 
 bool C4BMP256Info::Valid()
 {
-	if (Head.bfType != *((const WORD*)"BM") ) return false;
+	if (Head.bfType != *((const uint16_t*)"BM") ) return false;
 	if ((Info.biBitCount!=8) || (Info.biCompression!=0)) return false;
 	return true;
 }
@@ -66,7 +66,7 @@ void C4BMP256Info::Set(int iWdt, int iHgt, CStdPalette *Palette)
 {
 	Default();
 	// Set header
-	Head.bfType=*((const WORD*)"BM");
+	Head.bfType=*((const uint16_t*)"BM");
 	Head.bfSize=sizeof(BITMAPFILEHEADER)+sizeof(BITMAPINFOHEADER)+256*sizeof(RGBQUAD)+DWordAligned(iWdt)*iHgt;
 	Head.bfOffBits=sizeof(BITMAPFILEHEADER)+sizeof(BITMAPINFOHEADER)+256*sizeof(RGBQUAD);
 	// Set bitmap info

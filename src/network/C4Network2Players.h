@@ -79,7 +79,7 @@ public:
 	// some query fns
 	C4ClientPlayerInfos *GetLocalPlayerInfoPacket() const; // get player info packet for local client (created in Init())
 	C4ClientPlayerInfos *GetIndexedPlayerInfoPacket(int iIndex);  // get player info packet by index
-	DWORD GetClientChatColor(int idForClient, bool fLobby) const;
+	uint32_t GetClientChatColor(int idForClient, bool fLobby) const;
 };
 
 #endif // INC_C4Network2Players

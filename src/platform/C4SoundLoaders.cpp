@@ -104,7 +104,7 @@ long VorbisLoader::file_tell_func(void* datasource)
 	return ogg->source_file.Tell();
 }
 
-bool VorbisLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t)
+bool VorbisLoader::ReadInfo(SoundInfo* result, uint8_t* data, size_t data_length, uint32_t)
 {
 	CompressedData compressed(data, data_length);
 
@@ -148,7 +148,7 @@ bool VorbisLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, u
 		int bitStream;
 		if (buffer_size+chunk_size > result->sound_data.size())
 			result->sound_data.resize(buffer_size+chunk_size);
-		bytes_read = ov_read(&ogg_file, (char*)&result->sound_data[buffer_size], chunk_size*sizeof(BYTE), endian, 2, 1, &bitStream);
+		bytes_read = ov_read(&ogg_file, (char*)&result->sound_data[buffer_size], chunk_size*sizeof(uint8_t), endian, 2, 1, &bitStream);
 		buffer_size += bytes_read;
 	} while (bytes_read > 0);
 	result->sound_data.resize(buffer_size);
@@ -162,23 +162,23 @@ VorbisLoader VorbisLoader::singleton;
 
 namespace
 {
-	uint32_t ReadLE32(const BYTE *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24); }
-	uint16_t ReadLE16(const BYTE *p) { return p[0] | (p[1] << 8); }
+	uint32_t ReadLE32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24); }
+	uint16_t ReadLE16(const uint8_t *p) { return p[0] | (p[1] << 8); }
 }
 
 // Minimal RIFF/WAVE reader for uncompressed 8/16 bit PCM, mono or stereo
-bool WavLoader::ReadInfo(SoundInfo* result, BYTE* data, size_t data_length, uint32_t)
+bool WavLoader::ReadInfo(SoundInfo* result, uint8_t* data, size_t data_length, uint32_t)
 {
 	if (data_length < 12 || memcmp(data, "RIFF", 4) != 0 || memcmp(data + 8, "WAVE", 4) != 0)
 		return false;
 	uint16_t format_tag = 0, channels = 0, bits = 0;
 	uint32_t sample_rate = 0;
-	const BYTE *samples = nullptr;
+	const uint8_t *samples = nullptr;
 	size_t samples_size = 0;
 	// Walk the chunks; anything besides "fmt " and "data" (LIST, bext, JUNK, ...) is skipped
 	for (size_t pos = 12; pos + 8 <= data_length; )
 	{
-		const BYTE *chunk = data + pos;
+		const uint8_t *chunk = data + pos;
 		size_t chunk_size = ReadLE32(chunk + 4);
 		size_t available = data_length - pos - 8;
 		if (memcmp(chunk, "fmt ", 4) == 0)

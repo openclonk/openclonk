@@ -68,8 +68,8 @@ struct C4Landscape::P
 	LandscapeMode mode = LandscapeMode::Undefined;
 	int32_t Width = 0, Height = 0;
 	int32_t MapWidth = 0, MapHeight = 0, MapZoom = 0;
-	std::array<DWORD, C4MaxMaterial> MatCount{}; // NoSave //
-	std::array<DWORD, C4MaxMaterial> EffectiveMatCount{}; // NoSave //
+	std::array<uint32_t, C4MaxMaterial> MatCount{}; // NoSave //
+	std::array<uint32_t, C4MaxMaterial> EffectiveMatCount{}; // NoSave //
 
 	bool NoScan = false; // ExecuteScan() disabled
 	int32_t ScanX = 0, ScanSpeed = 2; // SyncClearance-NoSave //
@@ -79,8 +79,8 @@ struct C4Landscape::P
 	C4Sky Sky;
 	std::unique_ptr<C4MapCreatorS2> pMapCreator; // map creator for script-generated maps
 	bool fMapChanged = false;
-	std::unique_ptr<BYTE[]> pInitial; // Initial landscape after creation - used for diff
-	std::unique_ptr<BYTE[]> pInitialBkg; // Initial bkg landscape after creation - used for diff
+	std::unique_ptr<uint8_t[]> pInitial; // Initial landscape after creation - used for diff
+	std::unique_ptr<uint8_t[]> pInitialBkg; // Initial bkg landscape after creation - used for diff
 	std::unique_ptr<C4FoW> pFoW;
 
 	void ClearMatCount();
@@ -91,11 +91,11 @@ struct C4Landscape::P
 	void DrawChunk(C4Landscape *, int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, uint8_t mcol, uint8_t mcolBkg, C4MaterialCoreShape Shape, uint32_t cro);
 	void DrawSmoothOChunk(C4Landscape *, int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, uint8_t mcol, uint8_t mcolBkg, int flip, uint32_t cro);
 	void ChunkOZoom(C4Landscape *, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint8_t iTexture, int32_t iOffX = 0, int32_t iOffY = 0);
-	bool TexOZoom(C4Landscape *, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, DWORD *dwpTextureUsage, int32_t iToX = 0, int32_t iToY = 0);
+	bool TexOZoom(C4Landscape *, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage, int32_t iToX = 0, int32_t iToY = 0);
 	bool MapToSurface(C4Landscape *, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, int32_t iToX, int32_t iToY, int32_t iToWdt, int32_t iToHgt, int32_t iOffX, int32_t iOffY);
 	bool MapToLandscape(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, int32_t iOffsX = 0, int32_t iOffsY = 0, bool noClear = false); // zoom map segment to surface (or sector surfaces)
 	bool InitBorderPix(); // init out-of-landscape pixels for ALL sides
-	bool GetMapColorIndex(const char *szMaterial, const char *szTexture, BYTE &rbyCol) const;
+	bool GetMapColorIndex(const char *szMaterial, const char *szTexture, uint8_t &rbyCol) const;
 	//bool SkyToLandscape(int32_t iToX, int32_t iToY, int32_t iToWdt, int32_t iToHgt, int32_t iOffX, int32_t iOffY);
 	bool CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by landscape attributes
 	bool CreateMapS2(C4Group &ScenFile, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by def file
@@ -124,7 +124,7 @@ struct C4Landscape::P
 
 	C4ValueArray *PrepareFreeShape(C4Rect &BoundingBox, C4Object *by_object);
 	void PostFreeShape(C4ValueArray *dig_objects, C4Object *by_object);
-	BYTE DefaultBkgMat(BYTE fg) const;
+	uint8_t DefaultBkgMat(uint8_t fg) const;
 };
 
 namespace
@@ -778,7 +778,7 @@ bool C4Landscape::P::ShakeFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 bool C4Landscape::ClearPix(int32_t tx, int32_t ty)
 {
 	// Replace pixel with background pixel
-	BYTE bkgPix = p->Surface8Bkg->GetPix(tx, ty);
+	uint8_t bkgPix = p->Surface8Bkg->GetPix(tx, ty);
 	return SetPix2(tx, ty, bkgPix, bkgPix);
 }
 
@@ -787,7 +787,7 @@ void C4Landscape::ClearPointers(C4Object * pObj)
 	if (p->pFoW) p->pFoW->Remove(pObj);
 }
 
-bool C4Landscape::SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix)
+bool C4Landscape::SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 {
 	// check bounds
 	if (x < 0 || y < 0 || x >= GetWidth() || y >= GetHeight())
@@ -799,7 +799,7 @@ bool C4Landscape::SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix)
 	return _SetPix2(x, y, fgPix, bgPix);
 }
 
-bool C4Landscape::_SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix)
+bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 {
 	if (Config.General.DebugRec)
 	{
@@ -809,7 +809,7 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix)
 	}
 	assert(x >= 0 && y >= 0 && x < GetWidth() && y < GetHeight());
 	// get pixel and resolve transparency to already existing pixel
-	BYTE opix = _GetPix(x, y);
+	uint8_t opix = _GetPix(x, y);
 	if (fgPix == Transparent) fgPix = opix;
 	if (bgPix == Transparent) bgPix = p->Surface8Bkg->_GetPix(x, y);
 	// check pixel
@@ -887,7 +887,7 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix)
 	return true;
 }
 
-void C4Landscape::_SetPix2Tmp(int32_t x, int32_t y, BYTE fgPix, BYTE bgPix)
+void C4Landscape::_SetPix2Tmp(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 {
 	// set 8bpp-surface only!
 	assert(x >= 0 && y >= 0 && x < GetWidth() && y < GetHeight());
@@ -944,7 +944,7 @@ void C4Landscape::DrawMaterialRect(int32_t mat, int32_t tx, int32_t ty, int32_t 
 void C4Landscape::RaiseTerrain(int32_t tx, int32_t ty, int32_t wdt)
 {
 	int32_t cx, cy;
-	BYTE cpix;
+	uint8_t cpix;
 	for (cx = tx; cx < tx + wdt; cx++)
 	{
 		for (cy = ty; (cy + 1 < ::Landscape.GetHeight()) && !GBackSolid(cx, cy + 1); cy++) {}
@@ -1097,7 +1097,7 @@ bool C4Landscape::Incinerate(int32_t x, int32_t y, int32_t cause_player)
 	return false;
 }
 
-BYTE C4Landscape::P::DefaultBkgMat(BYTE fg) const
+uint8_t C4Landscape::P::DefaultBkgMat(uint8_t fg) const
 {
 	return ::TextureMap.DefaultBkgMatTex(fg);
 }
@@ -1114,8 +1114,8 @@ std::unique_ptr<CSurface8> C4Landscape::P::CreateDefaultBkgSurface(CSurface8& sf
 	{
 		for (int32_t x = 0; x < sfcFg.Wdt; ++x)
 		{
-			BYTE fgPix = sfcFg._GetPix(x, y);
-			BYTE bgPix;
+			uint8_t fgPix = sfcFg._GetPix(x, y);
+			uint8_t bgPix;
 
 			// If we treat the most significant bit as the IFT flag
 			// (compatibility option for pre-7.0 maps), then set
@@ -1812,8 +1812,8 @@ bool C4Landscape::SaveInitial()
 {
 
 	// Create array
-	p->pInitial = std::make_unique<BYTE[]>(GetWidth() * GetHeight());
-	p->pInitialBkg = std::make_unique<BYTE[]>(GetWidth() * GetHeight());
+	p->pInitial = std::make_unique<uint8_t[]>(GetWidth() * GetHeight());
+	p->pInitialBkg = std::make_unique<uint8_t[]>(GetWidth() * GetHeight());
 
 	// Save material data
 	for (int y = 0; y < GetHeight(); y++)
@@ -1871,7 +1871,7 @@ bool C4Landscape::Load(C4Group &hGroup, bool fLoadSky, bool fSavegame)
 	for (int32_t y = 0; y < GetHeight(); ++y)
 		for (int32_t x = 0; x < GetWidth(); ++x)
 		{
-			BYTE byPix = p->Surface8->_GetPix(x, y);
+			uint8_t byPix = p->Surface8->_GetPix(x, y);
 			int32_t iMat = PixCol2Mat(byPix);
 
 			if (byPix && !MatValid(iMat))
@@ -1880,7 +1880,7 @@ bool C4Landscape::Load(C4Group &hGroup, bool fLoadSky, bool fSavegame)
 				return false;
 			}
 
-			BYTE byPixBkg = p->Surface8Bkg->_GetPix(x, y);
+			uint8_t byPixBkg = p->Surface8Bkg->_GetPix(x, y);
 			int32_t iMatBkg = PixCol2Mat(byPixBkg);
 
 			if (byPixBkg && !MatValid(iMatBkg))
@@ -1908,7 +1908,7 @@ bool C4Landscape::ApplyDiff(C4Group &hGroup)
 	if (pDiff == nullptr && pDiffBkg == nullptr) return false;
 
 	// convert all pixels: keep if same material; re-set if different material
-	BYTE byPix;
+	uint8_t byPix;
 	for (int32_t y = 0; y < GetHeight(); ++y) for (int32_t x = 0; x < GetWidth(); ++x)
 	{
 		if (pDiff && pDiff->GetPix(x, y) != C4M_MaxTexIndex)
@@ -1943,7 +1943,7 @@ void C4Landscape::Synchronize()
 }
 
 
-int32_t PixCol2Mat(BYTE pixc)
+int32_t PixCol2Mat(uint8_t pixc)
 {
 	// Get texture
 	int32_t iTex = PixCol2Tex(pixc);
@@ -2279,7 +2279,7 @@ void C4Landscape::P::ChunkOZoom(C4Landscape *d, const CSurface8 &sfcMap, const C
 	if (shape && !::Game.C4S.Landscape.FlatChunkShapes) shape->Draw(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, iTexture, iOffX, iOffY, MapZoom, pMaterial->MinShapeOverlap);
 }
 
-static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, DWORD *dwpTextureUsage)
+static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage)
 {
 	int iX, iY;
 	// No good parameters
@@ -2325,7 +2325,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 	return true;
 }
 
-bool C4Landscape::P::TexOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, DWORD *dwpTextureUsage, int32_t iToX, int32_t iToY)
+bool C4Landscape::P::TexOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage, int32_t iToX, int32_t iToY)
 {
 	// ChunkOZoom all used textures
 	for (auto iIndex : ::TextureMap.Order)
@@ -2356,7 +2356,7 @@ bool C4Landscape::P::MapToSurface(C4Landscape *d, const CSurface8 &sfcMap, const
 	iMapHgt += 4 + MaterialMap.max_shape_height / MapZoom * 2;
 
 	// Determine texture usage in map segment
-	DWORD dwTexUsage[C4M_MaxTexIndex];
+	uint32_t dwTexUsage[C4M_MaxTexIndex];
 	if (!GetTexUsage(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage)) return false;
 	// Texture zoom map to landscape
 	if (!TexOZoom(d, sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage, iOffX, iOffY)) return false;
@@ -2986,7 +2986,7 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 
 bool PathFreeIgnoreVehiclePix(int32_t x, int32_t y)
 {
-	BYTE byPix = ::Landscape.GetPix(x, y);
+	uint8_t byPix = ::Landscape.GetPix(x, y);
 	return !byPix || !DensitySolid(::Landscape.GetPixMat(byPix)) || ::Landscape.GetPixMat(byPix) == MVehic;
 }
 
@@ -3162,11 +3162,11 @@ bool C4Landscape::FindMatSlide(int32_t &fx, int32_t &fy, int32_t ydir, int32_t m
 	const CSurface8 *surface = p->Surface8.get();
 	const int32_t *pix2dens = p->Pix2Dens;
 	const int32_t width = p->Width;
-	auto row_ptr = [&](int32_t y) -> const BYTE * {
+	auto row_ptr = [&](int32_t y) -> const uint8_t * {
 		return static_cast<uint32_t>(y) < static_cast<uint32_t>(p->Height) ? surface->Bits.get() + y * surface->Pitch : nullptr;
 	};
-	const BYTE *row = row_ptr(fy), *row_below = row_ptr(fy + ydir);
-	auto density = [&](const BYTE *r, int32_t x, int32_t y) {
+	const uint8_t *row = row_ptr(fy), *row_below = row_ptr(fy + ydir);
+	auto density = [&](const uint8_t *r, int32_t x, int32_t y) {
 		return (r && static_cast<uint32_t>(x) < static_cast<uint32_t>(width)) ? pix2dens[r[x]] : GetDensity(x, y);
 	};
 	for (cslide = 1; (cslide <= mslide) && (fLeft || fRight); cslide++)
@@ -3411,7 +3411,7 @@ LandscapeMode C4Landscape::GetMode() const
 	return p->mode;
 }
 
-bool C4Landscape::P::GetMapColorIndex(const char *szMaterial, const char *szTexture, BYTE & rbyCol) const
+bool C4Landscape::P::GetMapColorIndex(const char *szMaterial, const char *szTexture, uint8_t & rbyCol) const
 {
 	// Sky
 	if (SEqual(szMaterial, C4TLS_MatSky))
@@ -3428,7 +3428,7 @@ bool C4Landscape::P::GetMapColorIndex(const char *szMaterial, const char *szText
 
 bool C4Landscape::DrawBrush(int32_t iX, int32_t iY, int32_t iGrade, const char *szMaterial, const char *szTexture, const char *szBackMaterial, const char *szBackTexture)
 {
-	BYTE byCol, byColBkg;
+	uint8_t byCol, byColBkg;
 	// Get map color index by material-texture
 	if (!p->GetMapColorIndex(szMaterial, szTexture, byCol)) return false;
 	if (!p->GetMapColorIndex(szBackMaterial, szBackTexture, byColBkg)) return false;
@@ -3561,7 +3561,7 @@ bool C4Landscape::DrawBox(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2, in
 	// get upper-left/lower-right - corners
 	int32_t iX0 = std::min(iX1, iX2); int32_t iY0 = std::min(iY1, iY2);
 	iX2 = std::max(iX1, iX2); iY2 = std::max(iY1, iY2); iX1 = iX0; iY1 = iY0;
-	BYTE byCol, byColBkg;
+	uint8_t byCol, byColBkg;
 	// Get map color index by material-texture
 	if (!p->GetMapColorIndex(szMaterial, szTexture, byCol)) return false;
 	if (!p->GetMapColorIndex(szBackMaterial, szBackTexture, byColBkg)) return false;
@@ -3607,7 +3607,7 @@ bool C4Landscape::DrawBox(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2, in
 
 bool C4Landscape::DrawChunks(int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, int32_t icntx, int32_t icnty, const char *szMaterial, const char *szTexture, bool bIFT)
 {
-	BYTE byColor;
+	uint8_t byColor;
 	if (!p->GetMapColorIndex(szMaterial, szTexture, byColor)) return false;
 
 	int32_t iMaterial = ::MaterialMap.Get(szMaterial);
@@ -3702,7 +3702,7 @@ void C4Landscape::SetGravity(C4Real g)
 	p->Gravity = g;
 }
 
-BYTE C4Landscape::_GetPix(int32_t x, int32_t y) const
+uint8_t C4Landscape::_GetPix(int32_t x, int32_t y) const
 {
 #ifdef _DEBUG
 	if (x < 0 || y < 0 || x >= p->Width || y >= p->Height) { BREAKPOINT_HERE; }
@@ -3710,9 +3710,9 @@ BYTE C4Landscape::_GetPix(int32_t x, int32_t y) const
 	return p->Surface8->_GetPix(x, y);
 }
 
-BYTE C4Landscape::GetPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
+uint8_t C4Landscape::GetPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
 {
-	extern BYTE MCVehic;
+	extern uint8_t MCVehic;
 	// Border checks
 	if (x < 0)
 	{
@@ -3770,7 +3770,7 @@ int32_t C4Landscape::GetPlacement(int32_t x, int32_t y) const // get landscape m
 	return p->Pix2Place[GetPix(x, y)];
 }
 
-BYTE C4Landscape::_GetBackPix(int32_t x, int32_t y) const // get landscape pixel (bounds not checked)
+uint8_t C4Landscape::_GetBackPix(int32_t x, int32_t y) const // get landscape pixel (bounds not checked)
 {
 #ifdef _DEBUG
 	if (x < 0 || y < 0 || x >= p->Width || y >= p->Height) { BREAKPOINT_HERE; }
@@ -3778,7 +3778,7 @@ BYTE C4Landscape::_GetBackPix(int32_t x, int32_t y) const // get landscape pixel
 	return p->Surface8Bkg->_GetPix(x, y);
 }
 
-BYTE C4Landscape::GetBackPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
+uint8_t C4Landscape::GetBackPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
 {
 	// Border checks
 	if (x < 0)
@@ -3851,9 +3851,9 @@ int32_t C4Landscape::FastSolidCheckNextX(int32_t x)
 	return (x / 17) * 17 + 17;
 }
 
-int32_t C4Landscape::GetPixMat(BYTE byPix) const { return p->Pix2Mat[byPix]; }
+int32_t C4Landscape::GetPixMat(uint8_t byPix) const { return p->Pix2Mat[byPix]; }
 
-int32_t C4Landscape::GetPixDensity(BYTE byPix) const { return p->Pix2Dens[byPix]; }
+int32_t C4Landscape::GetPixDensity(uint8_t byPix) const { return p->Pix2Dens[byPix]; }
 
 bool C4Landscape::_PathFree(int32_t x, int32_t y, int32_t x2, int32_t y2) const
 {
@@ -3920,13 +3920,13 @@ bool C4Landscape::DrawQuad(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2, i
 	return DrawPolygon(vtcs, 8, szMaterial, szBackMaterial, fDrawBridge);
 }
 
-BYTE C4Landscape::GetMapIndex(int32_t iX, int32_t iY) const
+uint8_t C4Landscape::GetMapIndex(int32_t iX, int32_t iY) const
 {
 	if (!p->Map) return 0;
 	return p->Map->GetPix(iX, iY);
 }
 
-BYTE C4Landscape::GetBackMapIndex(int32_t iX, int32_t iY) const
+uint8_t C4Landscape::GetBackMapIndex(int32_t iX, int32_t iY) const
 {
 	if (!p->MapBkg) return 0;
 	return p->MapBkg->GetPix(iX, iY);
@@ -4029,13 +4029,13 @@ bool C4Landscape::DrawDefMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt,
 
 // creates and draws a map section using MapCreatorS2 and a map from the loaded Landscape.txt
 
-bool C4Landscape::SetModulation(DWORD dwWithClr) // adjust the way the landscape is blitted
+bool C4Landscape::SetModulation(uint32_t dwWithClr) // adjust the way the landscape is blitted
 {
 	p->Modulation = dwWithClr;
 	return true;
 }
 
-DWORD C4Landscape::GetModulation() const { return p->Modulation; }
+uint32_t C4Landscape::GetModulation() const { return p->Modulation; }
 
 bool C4Landscape::ClipRect(int32_t &rX, int32_t &rY, int32_t &rWdt, int32_t &rHgt) const
 {
@@ -4056,12 +4056,12 @@ bool C4Landscape::ClipRect(int32_t &rX, int32_t &rY, int32_t &rWdt, int32_t &rHg
 	return rWdt > 0 && rHgt > 0;
 }
 
-bool C4Landscape::ReplaceMapColor(BYTE iOldIndex, BYTE iNewIndex)
+bool C4Landscape::ReplaceMapColor(uint8_t iOldIndex, uint8_t iNewIndex)
 {
 	// find every occurance of iOldIndex in map; replace it by new index
 	if (!p->Map) return false;
 	int iPitch, iMapWdt, iMapHgt;
-	BYTE *pMap = p->Map->Bits.get();
+	uint8_t *pMap = p->Map->Bits.get();
 	iMapWdt = p->Map->Wdt;
 	iMapHgt = p->Map->Hgt;
 	iPitch = p->Map->Pitch;
@@ -4079,7 +4079,7 @@ bool C4Landscape::ReplaceMapColor(BYTE iOldIndex, BYTE iNewIndex)
 	return true;
 }
 
-bool C4Landscape::SetTextureIndex(const char *szMatTex, BYTE iNewIndex, bool fInsert)
+bool C4Landscape::SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool fInsert)
 {
 	if (((!szMatTex || !*szMatTex) && !fInsert) || !Inside<int>(iNewIndex, 1, C4M_MaxTexIndex - 1))
 	{
@@ -4089,12 +4089,12 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, BYTE iNewIndex, bool fIn
 	// get last mat index - returns zero for not found (valid for insertion mode)
 	std::string Material(szMatTex ? TextUntil(szMatTex, '-') : std::string_view());
 	const char *szTexture = szMatTex ? SSearch(szMatTex, "-") : nullptr;
-	BYTE iOldIndex = (szMatTex && *szMatTex) ? ::TextureMap.GetIndex(Material.c_str(), szTexture, false) : 0;
+	uint8_t iOldIndex = (szMatTex && *szMatTex) ? ::TextureMap.GetIndex(Material.c_str(), szTexture, false) : 0;
 	// insertion mode?
 	if (fInsert)
 	{
 		// there must be room to move up to
-		BYTE byLastMoveIndex = C4M_MaxTexIndex - 1;
+		uint8_t byLastMoveIndex = C4M_MaxTexIndex - 1;
 		while (::TextureMap.GetEntry(byLastMoveIndex))
 			if (--byLastMoveIndex == iNewIndex)
 			{
@@ -4169,8 +4169,8 @@ void C4Landscape::RemoveUnusedTexMapEntries()
 	for (int32_t y = 0; y < GetHeight(); ++y)
 		for (int32_t x = 0; x < GetWidth(); ++x)
 		{
-			const BYTE pix = p->Surface8->GetPix(x, y);
-			const BYTE backPix = p->Surface8Bkg->GetPix(x, y);
+			const uint8_t pix = p->Surface8->GetPix(x, y);
+			const uint8_t backPix = p->Surface8Bkg->GetPix(x, y);
 			assert(pix < C4M_MaxTexIndex);
 			assert(backPix < C4M_MaxTexIndex);
 
@@ -4257,7 +4257,7 @@ bool C4Landscape::P::Mat2Pal()
 		if (!pTex || pTex->isNull())
 			continue;
 		// colors
-		DWORD dwPix = pTex->GetPattern().PatternClr(0, 0);
+		uint32_t dwPix = pTex->GetPattern().PatternClr(0, 0);
 		Surface8->pPal->Colors[MatTex2PixCol(tex)] = dwPix;
 		Surface8Bkg->pPal->Colors[MatTex2PixCol(tex)] = dwPix;
 	}

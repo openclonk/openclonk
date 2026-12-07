@@ -1023,8 +1023,8 @@ private:
 	protected:
 		// Event handlers, overridden from C4GUI::Control
 		void DrawElement(C4TargetFacet &cgo) override;
-		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
-		void DoDragging(C4GUI::CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
+		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
+		void DoDragging(C4GUI::CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
 	
 	private:
 		static const unsigned int HSPickerCursorSize = 5;
@@ -1255,7 +1255,7 @@ bool C4StartupPlrColorPickerDlg::Picker::HandleMouseDown(int32_t x, int32_t y)
 	}
 }
 
-void C4StartupPlrColorPickerDlg::Picker::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4StartupPlrColorPickerDlg::Picker::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 {
 	Control::MouseInput(rMouse, iButton, iX, iY, dwKeyParam);
 
@@ -1275,7 +1275,7 @@ void C4StartupPlrColorPickerDlg::Picker::MouseInput(C4GUI::CMouse &rMouse, int32
 	}
 }
 
-void C4StartupPlrColorPickerDlg::Picker::DoDragging(C4GUI::CMouse &rMouse, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4StartupPlrColorPickerDlg::Picker::DoDragging(C4GUI::CMouse &rMouse, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 {
 	HandleMouseDown(iX, iY);
 }
@@ -1422,7 +1422,7 @@ void C4StartupPlrPropertiesDlg::DrawElement(C4TargetFacet &cgo)
 	C4Startup::Get()->Graphics.fctPlrPropBG.Draw(cgo.Surface, rcBounds.x+cgo.TargetX, rcBounds.y+cgo.TargetY);
 }
 
-bool IsColorConflict(DWORD dwClr1, DWORD dwClr2);
+bool IsColorConflict(uint32_t dwClr1, uint32_t dwClr2);
 
 void C4StartupPlrPropertiesDlg::UpdatePlayerColor(bool fUpdateSliders)
 {

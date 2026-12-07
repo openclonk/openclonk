@@ -115,7 +115,7 @@ public:
 	void ClearPointers(C4Object* pObj) { if(pObj == Object) Object = nullptr; if(pObj == pSymbolObj) pSymbolObj = nullptr; }
 
 	// GUI calls
-	void MouseInput(class C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons
+	void MouseInput(class C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
 	void MouseEnter(class C4GUI::CMouse &rMouse) override; // called when mouse cursor enters element region: Select this item (deselects any other)
 };
 
@@ -174,8 +174,8 @@ public:
 	void SetSize(int32_t iToWdt, int32_t iToHgt);
 	bool Enter(bool fRight=false);
 	bool IsActive();
-	bool Control(BYTE byCom, int32_t iData);
-	bool KeyControl(BYTE byCom); // direct keyboard callback
+	bool Control(uint8_t byCom, int32_t iData);
+	bool KeyControl(uint8_t byCom); // direct keyboard callback
 	bool AddRefSym(const char *szCaption, const C4Facet &fctSymbol, const char *szCommand,
 	               int32_t iCount=C4MN_Item_NoCount, C4Object *pObject=nullptr,
 	               const char *szInfoCaption=nullptr,

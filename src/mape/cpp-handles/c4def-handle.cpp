@@ -103,7 +103,7 @@ bool C4DefList::Add(C4Def* def, bool fOverload)
 	return true;
 }
 
-bool C4Def::Load(C4Group& hGroup, StdMeshSkeletonLoader& loader, DWORD dwLoadWhat, const char* szLanguage, C4SoundSystem* pSoundSystem, C4DefGraphicsPtrBackup *)
+bool C4Def::Load(C4Group& hGroup, StdMeshSkeletonLoader& loader, uint32_t dwLoadWhat, const char* szLanguage, C4SoundSystem* pSoundSystem, C4DefGraphicsPtrBackup *)
 {
 	// Assume ID has been set already!
 

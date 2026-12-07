@@ -41,7 +41,7 @@ public:
 	void Clear();
 	bool Load(const char *szFileName, C4Group &hGroup, const char *namespace_prefix);
 	bool LoadLazy(const char *szFileName, C4Group &hGroup, const char *namespace_prefix);
-	bool Load(BYTE *pData, size_t iDataLen, bool fRaw=false); // load directly from memory
+	bool Load(uint8_t *pData, size_t iDataLen, bool fRaw=false); // load directly from memory
 	bool EnsureLoaded();
 	bool IsLazyFailed() const { return fLazyAttempted && !pSample; }
 	void Execute();

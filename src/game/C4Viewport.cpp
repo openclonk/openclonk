@@ -1489,7 +1489,7 @@ bool C4ViewportList::ViewportZoomIn()
 	return true;
 }
 
-void C4ViewportList::MouseMoveToViewport(int32_t button, int32_t x, int32_t y, DWORD key_param)
+void C4ViewportList::MouseMoveToViewport(int32_t button, int32_t x, int32_t y, uint32_t key_param)
 {
 	// Pass on to mouse controlled viewport
 	for (C4Viewport *viewport = FirstViewport; viewport; viewport = viewport->Next)

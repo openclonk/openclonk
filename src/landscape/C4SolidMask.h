@@ -39,9 +39,9 @@ protected:
 
 	C4TargetRect MaskPutRect; // absolute bounding screen rect at which the mask is put - tx and ty are offsets within pSolidMask (for rects outside the landscape)
 
-	std::unique_ptr<BYTE[]> pSolidMaskMatBuff; // material replaced by this solidmask. MCVehic if no solid mask data at this position OR another solidmask was already present during put (independent of MaskMaterial)
+	std::unique_ptr<uint8_t[]> pSolidMaskMatBuff; // material replaced by this solidmask. MCVehic if no solid mask data at this position OR another solidmask was already present during put (independent of MaskMaterial)
 
-	BYTE MaskMaterial; // Either MCVehicle or MCHalfVehicle
+	uint8_t MaskMaterial; // Either MCVehicle or MCHalfVehicle
 
 	C4Object *pForObject;
 

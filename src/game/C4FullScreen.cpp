@@ -190,7 +190,7 @@ void C4FullScreen::PerformUpdate()
 	GraphicsSystem.Execute();
 }
 
-bool C4FullScreen::MenuKeyControl(BYTE command)
+bool C4FullScreen::MenuKeyControl(uint8_t command)
 {
 	if (MainMenu)
 	{

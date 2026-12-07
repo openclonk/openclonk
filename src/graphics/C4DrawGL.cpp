@@ -139,7 +139,7 @@ void CStdGL::Clear()
 	C4Draw::Clear();
 }
 
-void CStdGL::FillBG(DWORD dwClr)
+void CStdGL::FillBG(uint32_t dwClr)
 {
 	if (!pCurrCtx) return;
 	glClearColor((float)GetRedValue(dwClr)/255.0f, (float)GetGreenValue(dwClr)/255.0f, (float)GetBlueValue(dwClr)/255.0f, 0.0f);
@@ -402,7 +402,7 @@ std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractA
 	return pCtx;
 }
 
-void CStdGL::SetupMultiBlt(C4ShaderCall& call, const C4BltTransform* pTransform, GLuint baseTex, GLuint overlayTex, GLuint normalTex, DWORD dwOverlayModClr, StdProjectionMatrix* out_modelview)
+void CStdGL::SetupMultiBlt(C4ShaderCall& call, const C4BltTransform* pTransform, GLuint baseTex, GLuint overlayTex, GLuint normalTex, uint32_t dwOverlayModClr, StdProjectionMatrix* out_modelview)
 {
 	// Initialize multi blit shader.
 	int iAdditive = dwBlitMode & C4GFXBLIT_ADDITIVE;
@@ -411,7 +411,7 @@ void CStdGL::SetupMultiBlt(C4ShaderCall& call, const C4BltTransform* pTransform,
 	call.Start();
 
 	// Upload uniforms
-	const DWORD dwModClr = BlitModulated ? BlitModulateClr : 0xffffffff;
+	const uint32_t dwModClr = BlitModulated ? BlitModulateClr : 0xffffffff;
 	const float fMod[4] = {
 		((dwModClr >> 16) & 0xff) / 255.0f,
 		((dwModClr >>  8) & 0xff) / 255.0f,
@@ -621,7 +621,7 @@ void CStdGL::PerformMultiLines(C4Surface* sfcTarget, const C4BltVertex* vertices
 	}
 }
 
-void CStdGL::PerformMultiTris(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, const C4BltTransform* pTransform, C4TexRef* pTex, C4TexRef* pOverlay, C4TexRef* pNormal, DWORD dwOverlayModClr, C4ShaderCall* shader_call)
+void CStdGL::PerformMultiTris(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, const C4BltTransform* pTransform, C4TexRef* pTex, C4TexRef* pOverlay, C4TexRef* pNormal, uint32_t dwOverlayModClr, C4ShaderCall* shader_call)
 {
 	// Feed the vertices to the GL
 	if (!shader_call)

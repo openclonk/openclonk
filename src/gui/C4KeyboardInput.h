@@ -201,7 +201,7 @@ enum C4KeyShiftState
 struct C4KeyCodeEx
 {
 	C4KeyCode Key; // the key
-	DWORD dwShift; // the status of Alt, Shift, Control
+	uint32_t dwShift; // the status of Alt, Shift, Control
 
 	int32_t deviceId;
 
@@ -229,8 +229,8 @@ struct C4KeyCodeEx
 
 	void CompileFunc(StdCompiler *pComp, std::string *pOutBuf=nullptr);
 
-	C4KeyCodeEx(C4KeyCode Key = KEY_Default, DWORD Shift = KEYS_None, bool fIsRepeated = false, int32_t deviceId = -1);
-	static C4KeyCodeEx FromC4MC(int8_t mouse_id, int32_t button, DWORD param, bool * is_down = nullptr);
+	C4KeyCodeEx(C4KeyCode Key = KEY_Default, uint32_t Shift = KEYS_None, bool fIsRepeated = false, int32_t deviceId = -1);
+	static C4KeyCodeEx FromC4MC(int8_t mouse_id, int32_t button, uint32_t param, bool * is_down = nullptr);
 
 	bool IsRepeated() const { return fRepeated; }
 
@@ -518,7 +518,7 @@ public:
 	void UnregisterKey(const std::string &rsName); // remove key from all maps
 	void UnregisterKeyBinding(C4CustomKey *pKey); // just remove callbacks from a key
 
-	bool DoInput(const C4KeyCodeEx &InKey, C4KeyEventType InEvent, DWORD InScope, int32_t iStrength);
+	bool DoInput(const C4KeyCodeEx &InKey, C4KeyEventType InEvent, uint32_t InScope, int32_t iStrength);
 
 	void CompileFunc(StdCompiler *pComp);
 	bool LoadCustomConfig(); // load keyboard customization file

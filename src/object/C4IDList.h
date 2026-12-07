@@ -83,7 +83,7 @@ public:
 	bool DeleteItem(size_t iIndex);
 	// Graphics
 	void Draw(C4Facet &cgo, int32_t iSelection,
-	          C4DefList &rDefs, DWORD dwCategory,
+	          C4DefList &rDefs, uint32_t dwCategory,
 	          bool fCounts=true, int32_t iAlign=0) const;
 	// Compiling
 	void CompileFunc(StdCompiler *pComp, bool fValues = true);

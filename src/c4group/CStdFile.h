@@ -46,7 +46,7 @@ protected:
 	class C4GzFile *hgzFile;
 	StdBuf *pMemory;
 	int MemoryPtr;
-	BYTE Buffer[CStdFileBufSize];
+	uint8_t Buffer[CStdFileBufSize];
 	int BufferLoad,BufferPtr;
 	bool ModeWrite;
 	StdThreadCheck thread_check; // thread check helper to make sure only the thread that opened the file is using it
@@ -76,6 +76,6 @@ protected:
 
 int UncompressedFileSize(const char *szFileName);
 bool GetFileCRC(const char *szFilename, uint32_t *pCRC32);
-bool GetFileSHA1(const char *szFilename, BYTE *pSHA1);
+bool GetFileSHA1(const char *szFilename, uint8_t *pSHA1);
 
 #endif // INC_CSTDFILE

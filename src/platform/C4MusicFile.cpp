@@ -348,7 +348,7 @@ bool C4MusicFileOgg::FillBuffer(size_t idx)
 	long bytes_read_total = 0, bytes_read;
 	char uncompressed_data[buffer_size];
 	do {
-		bytes_read = ov_read(&ogg_file, uncompressed_data+bytes_read_total, (buffer_size-bytes_read_total)*sizeof(BYTE), endian, 2, 1, &current_section);
+		bytes_read = ov_read(&ogg_file, uncompressed_data+bytes_read_total, (buffer_size-bytes_read_total)*sizeof(uint8_t), endian, 2, 1, &current_section);
 		bytes_read_total += bytes_read;
 	} while (bytes_read > 0 && bytes_read_total < buffer_size);
 	// buffer data

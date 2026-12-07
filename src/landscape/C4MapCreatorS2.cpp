@@ -104,7 +104,7 @@ void C4MCCallbackArray::EnablePixel(int32_t iX, int32_t iY)
 		iWdt = pCurrMap->Wdt; iHgt = pCurrMap->Hgt;
 		// create bitmap
 		int32_t iSize=(iWdt*iHgt+7)/8;
-		pMap.reset(new BYTE[iSize]);
+		pMap.reset(new uint8_t[iSize]);
 		memset(pMap.get(), 0, iSize);
 		// done
 	}
@@ -569,7 +569,7 @@ bool C4MCOverlay::CheckMask(int32_t iX, int32_t iY)
 	return (Algorithm->Function) (this, iX, iY)^Invert;
 }
 
-bool C4MCOverlay::RenderPix(int32_t iX, int32_t iY, BYTE &rPix, BYTE &rPixBkg, C4MCTokenType eLastOp, bool fLastSet, bool fDraw, C4MCOverlay **ppPixelSetOverlay)
+bool C4MCOverlay::RenderPix(int32_t iX, int32_t iY, uint8_t &rPix, uint8_t &rPixBkg, C4MCTokenType eLastOp, bool fLastSet, bool fDraw, C4MCOverlay **ppPixelSetOverlay)
 {
 	// algo match?
 	bool SetThis=CheckMask(iX, iY);
@@ -622,7 +622,7 @@ bool C4MCOverlay::RenderPix(int32_t iX, int32_t iY, BYTE &rPix, BYTE &rPixBkg, C
 bool C4MCOverlay::PeekPix(int32_t iX, int32_t iY)
 {
 	// start with this one
-	C4MCOverlay *pOvrl=this; bool fLastSetC=false; C4MCTokenType eLastOp=MCT_NONE; BYTE Crap;
+	C4MCOverlay *pOvrl=this; bool fLastSetC=false; C4MCTokenType eLastOp=MCT_NONE; uint8_t Crap;
 	// loop through op chain
 	while (true)
 	{
@@ -711,7 +711,7 @@ void C4MCMap::Default()
 	MapCreator->Landscape->GetMapSize(Wdt, Hgt, MapCreator->PlayerCount);
 }
 
-bool C4MCMap::RenderTo(BYTE *pToBuf, BYTE *pToBufBkg, int32_t iPitch)
+bool C4MCMap::RenderTo(uint8_t *pToBuf, uint8_t *pToBufBkg, int32_t iPitch)
 {
 	// set current render target
 	if (MapCreator) MapCreator->pCurrentMap=this;
@@ -721,7 +721,7 @@ bool C4MCMap::RenderTo(BYTE *pToBuf, BYTE *pToBufBkg, int32_t iPitch)
 		for (int32_t iX=0; iX<Wdt; iX++)
 		{
 			// default to sky
-			BYTE dummyPix;
+			uint8_t dummyPix;
 			*pToBuf=0;
 			if (pToBufBkg) *pToBufBkg=0;
 			// render pixel value
@@ -883,7 +883,7 @@ static inline void DWordAlign(int &val)
 	if (val%4) { val>>=2; val<<=2; val+=4; }
 }
 
-BYTE *C4MapCreatorS2::RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t &sfcHgt)
+uint8_t *C4MapCreatorS2::RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t &sfcHgt)
 {
 	// get map
 	C4MCMap *pMap=GetMap(szMapName);
@@ -897,7 +897,7 @@ BYTE *C4MapCreatorS2::RenderBuf(const char *szMapName, int32_t &sfcWdt, int32_t 
 	sfcWdt = dwSfcWdt;
 
 	// create buffer
-	BYTE *buf=new BYTE[sfcWdt*sfcHgt];
+	uint8_t *buf=new uint8_t[sfcWdt*sfcHgt];
 
 	// render and return it
 	pMap->RenderTo(buf, nullptr, sfcWdt);
@@ -970,10 +970,10 @@ bool C4MCParser::AdvanceSpaces()
 				default: CPos--; return true;
 				}
 			}
-			else if ((BYTE) C > 32) return true;
+			else if ((uint8_t) C > 32) return true;
 			break;
 		case 1:
-			if (((BYTE) C == 13) || ((BYTE) C == 10)) InComment = 0;
+			if (((uint8_t) C == 13) || ((uint8_t) C == 10)) InComment = 0;
 			break;
 		case 2:
 			if ((C == '/') && (C2 == '*')) InComment = 0;

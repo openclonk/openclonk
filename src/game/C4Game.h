@@ -206,12 +206,12 @@ public:
 	C4Object *FindConstuctionSiteBlock(int32_t x, int32_t y, int32_t wdt, int32_t hgt);
 	C4Object *FindObject(C4Def * def,
 	                     int32_t x = 0, int32_t y = 0, int32_t wdt = 0, int32_t hgt = 0,
-	                     DWORD ocf = OCF_All,
+	                     uint32_t ocf = OCF_All,
 	                     C4Object *find_next = nullptr);
 	C4Object *FindVisObject( // find object in view at pos, regarding parallaxity and visibility (but not distance)
 	  float x, float y, int32_t player_nr, const C4Facet &viewport_game, const C4Facet &viewport_gui,
 	  float game_x, float game_y,
-	  DWORD category,
+	  uint32_t category,
 	  float gui_x, float gui_y);
 	int32_t ObjectCount(C4ID id);
 	void CastObjects(C4ID id, C4Object *creator, int32_t num, int32_t level, int32_t x, int32_t y, int32_t owner = NO_OWNER, int32_t controller = NO_OWNER, C4ValueArray *out_objects = nullptr);
@@ -219,7 +219,7 @@ public:
 	C4Object *PlaceAnimal(C4PropList *def);
 	C4Value GRBroadcast(const char *function, C4AulParSet *pars = nullptr, bool pass_error = false, bool reject_test = false);  // call function in scenario script and all goals/rules/environment objects
 
-	bool LoadScenarioSection(const char *section_name, DWORD flags);
+	bool LoadScenarioSection(const char *section_name, uint32_t flags);
 	bool CreateSectionFromTempFile(const char *section_name, const char *temp_filename);
 
 	bool DrawTextSpecImage(C4Facet& target, const char *spec, class C4DrawTransform* transform, uint32_t color = 0xff);

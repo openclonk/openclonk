@@ -25,7 +25,7 @@ public:
 	C4MarkupTag() = default; // ctor
 	virtual ~C4MarkupTag() = default;    // dtor
 
-	virtual void Apply(C4BltTransform &rBltTrf, bool fDoClr, DWORD &dwClr)=0; // assign markup
+	virtual void Apply(C4BltTransform &rBltTrf, bool fDoClr, uint32_t &dwClr)=0; // assign markup
 	virtual const char *TagName() const = 0;  // get character string for this tag
 	virtual std::string OpeningTag() const;   // get opening tag, i.e. "<{TagName()}>"
 	virtual std::string ClosingTag() const;   // get closing tag, i.e. "</{TagName()}>"
@@ -37,7 +37,7 @@ class C4MarkupTagItalic : public C4MarkupTag
 public:
 	C4MarkupTagItalic() : C4MarkupTag() { } // ctor
 
-	void Apply(C4BltTransform &rBltTrf, bool fDoClr, DWORD &dwClr) override; // assign markup
+	void Apply(C4BltTransform &rBltTrf, bool fDoClr, uint32_t &dwClr) override; // assign markup
 	const char *TagName() const override { return "i"; }
 };
 
@@ -45,11 +45,11 @@ public:
 class C4MarkupTagColor : public C4MarkupTag
 {
 private:
-	DWORD dwClr;    // color
+	uint32_t dwClr;    // color
 public:
-	C4MarkupTagColor(DWORD dwClr) : C4MarkupTag(), dwClr(dwClr) { } // ctor
+	C4MarkupTagColor(uint32_t dwClr) : C4MarkupTag(), dwClr(dwClr) { } // ctor
 
-	void Apply(C4BltTransform &rBltTrf, bool fDoClr, DWORD &dwClr) override; // assign markup
+	void Apply(C4BltTransform &rBltTrf, bool fDoClr, uint32_t &dwClr) override; // assign markup
 	const char *TagName() const override { return "c"; }
 	std::string OpeningTag() const override;
 };
@@ -66,7 +66,7 @@ public:
 
 	bool Read(const char **ppText, bool fSkip=false);   // get markup from text
 	bool SkipTags(const char **ppText); // extract markup from text; return whether end is reached
-	void Apply(C4BltTransform &rBltTrf, DWORD &dwClr)  // assign markup to vertices
+	void Apply(C4BltTransform &rBltTrf, uint32_t &dwClr)  // assign markup to vertices
 	{ for (auto &pTag : Tags) pTag->Apply(rBltTrf, fDoClr, dwClr); }
 	bool Clean() { return Tags.empty(); } // empty?
 

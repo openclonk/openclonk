@@ -471,7 +471,7 @@ bool C4IDList::ConsolidateValids(C4DefList &rDefs, int32_t dwCategory)
 }
 
 void C4IDList::Draw(C4Facet &cgo, int32_t iSelection,
-                    C4DefList &rDefs, DWORD dwCategory,
+                    C4DefList &rDefs, uint32_t dwCategory,
                     bool fCounts, int32_t iAlign) const
 {
 

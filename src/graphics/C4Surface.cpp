@@ -237,12 +237,12 @@ bool C4Surface::Copy(C4Surface &fromSfc)
 #define  HLSMAX   RANGE
 #define  RGBMAX   255
 
-bool ClrByOwner(DWORD &dwClr) // new style, based on Microsoft Knowledge Base Article - 29240
+bool ClrByOwner(uint32_t &dwClr) // new style, based on Microsoft Knowledge Base Article - 29240
 {
 	int H,L,S;
-	WORD R,G,B;
-	BYTE cMax,cMin;
-	WORD  Rdelta,Gdelta,Bdelta;
+	uint16_t R,G,B;
+	uint8_t cMax,cMin;
+	uint16_t  Rdelta,Gdelta,Bdelta;
 	// get RGB
 	R = GetRedValue(dwClr);
 	G = GetGreenValue(dwClr);
@@ -284,7 +284,7 @@ bool ClrByOwner(DWORD &dwClr) // new style, based on Microsoft Knowledge Base Ar
 	// Not blue
 	if (!(Inside(H, 145, 175) && (S > 100))) return false;
 	// It's blue: make it gray
-	BYTE b = GetBlueValue(dwClr);
+	uint8_t b = GetBlueValue(dwClr);
 	dwClr = RGBA(b, b, b, 0) | (dwClr & 0xff000000);
 	return true;
 }
@@ -308,7 +308,7 @@ bool C4Surface::CreateColorByOwner(C4Surface *pBySurface)
 		for (int iX=0; iX<Wdt; ++iX)
 		{
 			// get pixel
-			DWORD dwPix=pMainSfc->GetPixDw(iX, iY, false);
+			uint32_t dwPix=pMainSfc->GetPixDw(iX, iY, false);
 			// is it a ClrByOwner-px?
 			if (!ClrByOwner(dwPix)) continue;
 			// set in this surface
@@ -366,7 +366,7 @@ bool C4Surface::ReadBMP(CStdStream &hGroup, int iFlags)
 	// is it 8bpp?
 	if (BitmapInfo.Info.biBitCount == 8)
 	{
-		if (!hGroup.Read(((BYTE *) &BitmapInfo)+sizeof(C4BMPInfo),
+		if (!hGroup.Read(((uint8_t *) &BitmapInfo)+sizeof(C4BMPInfo),
 		                 std::min(sizeof(BitmapInfo)-sizeof(C4BMPInfo),sizeof(BitmapInfo)-sizeof(C4BMPInfo)+BitmapInfo.FileBitsOffset())))
 			return false;
 		if (!hGroup.Advance(BitmapInfo.FileBitsOffset())) return false;
@@ -384,13 +384,13 @@ bool C4Surface::ReadBMP(CStdStream &hGroup, int iFlags)
 
 	// create line buffer
 	int iBufSize=DWordAligned(BitmapInfo.Info.biWidth*BitmapInfo.Info.biBitCount/8);
-	auto pBuf = std::make_unique<BYTE[]>(iBufSize);
+	auto pBuf = std::make_unique<uint8_t[]>(iBufSize);
 	// Read lines
 	for (lcnt=Hgt-1; lcnt>=0; lcnt--)
 	{
 		if (!hGroup.Read(pBuf.get(), iBufSize))
 			{ Clear(); return false; }
-		BYTE *pPix=pBuf.get();
+		uint8_t *pPix=pBuf.get();
 		for (int x=0; x<BitmapInfo.Info.biWidth; ++x)
 			switch (BitmapInfo.Info.biBitCount)
 			{
@@ -415,10 +415,10 @@ bool C4Surface::ReadBMP(CStdStream &hGroup, int iFlags)
 #ifndef USE_CONSOLE
 void C4ReadFramebufferBGRRow(int x, int y, int width, void *pixels, bool alpha)
 {
-	std::vector<BYTE> rgba(static_cast<size_t>(width) * 4);
+	std::vector<uint8_t> rgba(static_cast<size_t>(width) * 4);
 	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glReadPixels(x, y, width, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-	BYTE *dest = static_cast<BYTE *>(pixels);
+	uint8_t *dest = static_cast<uint8_t *>(pixels);
 	for (int i = 0; i < width; ++i)
 	{
 		*dest++ = rgba[4 * i + 2];
@@ -455,7 +455,7 @@ bool C4Surface::SavePNG(const char *szFilename, bool fSaveAlpha, bool fSaveOverl
 		for (int y=0; y<Hgt; ++y)
 			for (int x=0; x<Wdt; ++x)
 			{
-				DWORD dwClr = GetPixDw(x, y, false);
+				uint32_t dwClr = GetPixDw(x, y, false);
 				png->SetPix(x, y, dwClr);
 			}
 	}
@@ -486,7 +486,7 @@ bool C4Surface::AttachPalette()
 	return true;
 }
 
-double ColorDistance(BYTE *bpRGB1, BYTE *bpRGB2)
+double ColorDistance(uint8_t *bpRGB1, uint8_t *bpRGB2)
 {
 	return (double) (Abs(bpRGB1[0]-bpRGB2[0]) + Abs(bpRGB1[1]-bpRGB2[1]) + Abs(bpRGB1[2]-bpRGB2[2])) / 6.0;
 }
@@ -537,9 +537,9 @@ bool C4Surface::Unlock()
 	return true;
 }
 
-DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
+uint32_t C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 {
-	BYTE *pBuf = nullptr; int iPitch = 0; // TODO: are those initialised to something sensible?
+	uint8_t *pBuf = nullptr; int iPitch = 0; // TODO: are those initialised to something sensible?
 	// backup pos
 	int iX2=iX; int iY2=iY;
 	// primary?
@@ -553,7 +553,7 @@ DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 			glPixelStorei(GL_PACK_ALIGNMENT, 1);
 			glReadPixels(0, 0, Wdt, Hgt, GL_RGBA, GL_UNSIGNED_BYTE, PrimarySurfaceLockBits.get());
 		}
-		const BYTE *pixel = PrimarySurfaceLockBits.get() + (Hgt - iY - 1) * PrimarySurfaceLockPitch + iX * 4;
+		const uint8_t *pixel = PrimarySurfaceLockBits.get() + (Hgt - iY - 1) * PrimarySurfaceLockPitch + iX * 4;
 		return RGBA(pixel[0], pixel[1], pixel[2], pixel[3]);
 #endif
 	}
@@ -562,17 +562,17 @@ DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 		// get+lock affected texture
 		if (!texture) return 0;
 		if (!texture->Lock()) return 0;
-		pBuf=(BYTE *) texture->texLock.pBits.get();
+		pBuf=(uint8_t *) texture->texLock.pBits.get();
 		iPitch=texture->texLock.Pitch;
 	}
 	// get pix of surface
-	DWORD dwPix;
-	DWORD *pPix=(DWORD *) (pBuf+iY*iPitch+iX*4);
+	uint32_t dwPix;
+	uint32_t *pPix=(uint32_t *) (pBuf+iY*iPitch+iX*4);
 	dwPix = *pPix;
 	// this is a ColorByOwner-surface?
 	if (pMainSfc)
 	{
-		BYTE byAlpha=BYTE(dwPix>>24);
+		uint8_t byAlpha=uint8_t(dwPix>>24);
 		// pix is fully transparent?
 		if (byAlpha==0x00)
 			// then get the main surfaces's pixel
@@ -594,7 +594,7 @@ DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 			// does it contain transparency? then blit on main sfc
 			if (byAlpha)
 			{
-				DWORD dwMainPix = pMainSfc->GetPixDw(iX2, iY2, fApplyModulation);
+				uint32_t dwMainPix = pMainSfc->GetPixDw(iX2, iY2, fApplyModulation);
 				BltAlpha(dwMainPix, dwPix); dwPix=dwMainPix;
 			}
 		}
@@ -618,12 +618,12 @@ DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 bool C4Surface::IsPixTransparent(int iX, int iY)
 {
 	// get pixel value
-	DWORD dwPix=GetPixDw(iX, iY, false);
+	uint32_t dwPix=GetPixDw(iX, iY, false);
 	// get alpha value
 	return (dwPix>>24) < 128;
 }
 
-bool C4Surface::SetPixDw(int iX, int iY, DWORD dwClr)
+bool C4Surface::SetPixDw(int iX, int iY, uint32_t dwClr)
 {
 	// clip
 	if ((iX<ClipX) || (iX>ClipX2) || (iY<ClipY) || (iY>ClipY2)) return true;
@@ -643,9 +643,9 @@ bool C4Surface::BltPix(int iX, int iY, C4Surface *sfcSource, int iSrcX, int iSrc
 	// 32bit-blit. lock target
 	if (!texture) return false;
 	texture->Lock();
-	DWORD *pPix32 = (DWORD *)(((BYTE *)texture->texLock.pBits.get()) + iY*texture->texLock.Pitch + iX * 4);
+	uint32_t *pPix32 = (uint32_t *)(((uint8_t *)texture->texLock.pBits.get()) + iY*texture->texLock.Pitch + iX * 4);
 	// get source pix as dword
-	DWORD srcPix=sfcSource->GetPixDw(iSrcX, iSrcY, true);
+	uint32_t srcPix=sfcSource->GetPixDw(iSrcX, iSrcY, true);
 	// merge
 	if (!fTransparency)
 	{
@@ -758,7 +758,7 @@ void C4TexRef::CreateTexture(const void *initial_pixels)
 		{
 			const size_t pixelCount = static_cast<size_t>(iSizeX) * iSizeY;
 			const auto *src = static_cast<const uint32_t *>(initial_pixels);
-			std::vector<BYTE> rgba(pixelCount * 4);
+			std::vector<uint8_t> rgba(pixelCount * 4);
 			for (size_t i = 0; i < pixelCount; ++i)
 				C4GLWriteRGBA8(rgba.data() + i * 4, src[i]);
 			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, iSizeX, iSizeY, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
@@ -890,19 +890,19 @@ void C4TexRef::Unlock()
 
 				// Convert in short strips to bound upload staging for large surfaces.
 				const int stripRows = 32;
-				std::vector<BYTE> rgba(rowBytes * std::min(stripRows, LockSize.Hgt));
+				std::vector<uint8_t> rgba(rowBytes * std::min(stripRows, LockSize.Hgt));
 				for (int y = 0; y < LockSize.Hgt; y += stripRows)
 				{
 					const int rows = std::min(stripRows, LockSize.Hgt - y);
 					for (int row = 0; row < rows; ++row)
 					{
-						const BYTE *packed = texLock.pBits.get() + static_cast<size_t>(y + row) * texLock.Pitch;
+						const uint8_t *packed = texLock.pBits.get() + static_cast<size_t>(y + row) * texLock.Pitch;
 						if (shadowed && !full)
 							std::memcpy(pixelShadow.get() + (LockSize.y + y + row) * shadowPitch + LockSize.x * 4,
 							            packed, rowBytes);
 						for (int x = 0; x < LockSize.Wdt; ++x)
 						{
-							DWORD argb;
+							uint32_t argb;
 							std::memcpy(&argb, packed + x * 4, sizeof(argb));
 							C4GLWriteRGBA8(rgba.data() + row * rowBytes + x * 4, argb);
 						}

@@ -27,31 +27,31 @@ public:
 public:
 	int Wdt,Hgt,Pitch; // size of surface
 	int ClipX,ClipY,ClipX2,ClipY2;
-	std::unique_ptr<BYTE[]> Bits;
+	std::unique_ptr<uint8_t[]> Bits;
 	std::unique_ptr<CStdPalette> pPal; // pal for this surface (usually points to the main pal)
 	bool HasOwnPal();             // return whether the surface palette is owned
 	void HLine(int iX, int iX2, int iY, int iCol);
 	void Box(int iX, int iY, int iX2, int iY2, int iCol);
-	void Circle(int x, int y, int r, BYTE col);
+	void Circle(int x, int y, int r, uint8_t col);
 	void ClearBox8Only(int iX, int iY, int iWdt, int iHgt); // clear box in 8bpp-surface only
-	void SetPix(int iX, int iY, BYTE byCol)
+	void SetPix(int iX, int iY, uint8_t byCol)
 	{
 		// clip
 		if ((iX<ClipX) || (iX>ClipX2) || (iY<ClipY) || (iY>ClipY2)) return;
 		// set pix in local copy...
 		if (Bits) Bits[iY*Pitch+iX]=byCol;
 	}
-	void _SetPix(int iX, int iY, BYTE byCol)
+	void _SetPix(int iX, int iY, uint8_t byCol)
 	{
 		// set pix in local copy without bounds or surface checks
 		Bits[iY*Pitch+iX]=byCol;
 	}
-	BYTE GetPix(int iX, int iY) const // get pixel
+	uint8_t GetPix(int iX, int iY) const // get pixel
 	{
 		if (iX<0 || iY<0 || iX>=Wdt || iY>=Hgt) return 0;
 		return Bits ? Bits[iY*Pitch+iX] : 0;
 	}
-	inline BYTE _GetPix(int x, int y) const // get pixel (bounds not checked)
+	inline uint8_t _GetPix(int x, int y) const // get pixel (bounds not checked)
 	{
 		return Bits[y*Pitch+x];
 	}
@@ -63,12 +63,12 @@ public:
 	bool Read(class CStdStream &hGroup);
 	bool Save(const char *szFilename, CStdPalette * = nullptr);
 	void GetSurfaceSize(int &irX, int &irY) const; // get surface size
-	void AllowColor(BYTE iRngLo, BYTE iRngHi, bool fAllowZero=false);
-	void SetBuffer(BYTE *pbyToBuf, int Wdt, int Hgt, int Pitch);
+	void AllowColor(uint8_t iRngLo, uint8_t iRngHi, bool fAllowZero=false);
+	void SetBuffer(uint8_t *pbyToBuf, int Wdt, int Hgt, int Pitch);
 	void ReleaseBuffer();
 protected:
-	void MapBytes(BYTE *bpMap);
-	bool ReadBytes(BYTE **lpbpData, void *bpTarget, int iSize);
+	void MapBytes(uint8_t *bpMap);
+	bool ReadBytes(uint8_t **lpbpData, void *bpTarget, int iSize);
 };
 
 #endif

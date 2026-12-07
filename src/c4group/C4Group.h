@@ -104,7 +104,7 @@ struct C4GroupEntryCore
 	char Reserved3 = '\0';
 	unsigned int Reserved4 = 0;
 	char Executable = '\0';
-	BYTE Buffer[26] = { 0 };
+	uint8_t Buffer[26] = { 0 };
 };
 
 #pragma pack (pop)
@@ -129,7 +129,7 @@ public:
 	bool HoldBuffer = false;
 	bool BufferIsStdbuf = false;
 	bool NoSort = false;
-	BYTE *MemoryBuffer = nullptr;
+	uint8_t *MemoryBuffer = nullptr;
 	C4GroupEntry *Next = nullptr;
 public:
 	void Set(const DirectoryIterator & directories, const char * path);
@@ -229,7 +229,7 @@ private:
 	              const char *fname,
 	              long size,
 	              const char *entry_name = nullptr,
-	              BYTE *buffer = nullptr,
+	              uint8_t *buffer = nullptr,
 	              bool delete_on_disk = false,
 	              bool hold_buffer = false,
 	              bool is_executable = false,

@@ -53,7 +53,7 @@ bool C4Group_ApplyUpdate(C4Group &hGroup, unsigned long ParentProcessID)
 			// b) OpenProcess() failed, which is not so great. But let's still try to do
 			//    the update.
 			printf("Waiting for parent process to terminate...");
-			DWORD res = WaitForSingleObject(ParentProcess, 10000);
+			uint32_t res = WaitForSingleObject(ParentProcess, 10000);
 			if(res == WAIT_TIMEOUT)
 				fprintf(stderr, "Parent process did not terminate after 10 seconds. Continuing...");
 		}
@@ -387,7 +387,7 @@ bool C4UpdatePackage::Execute(C4Group *pGroup)
 		{
 #ifdef UPDATE_DEBUG
 			char *pData; int iSize;
-			CStdFile MyFile; MyFile.Load(strTarget, (BYTE **)&pData, &iSize, 0, true);
+			CStdFile MyFile; MyFile.Load(strTarget, (uint8_t **)&pData, &iSize, 0, true);
 			MyFile.Create("DiesesDingIstMist.txt", false);
 			MyFile.Write(pData, iSize);
 			MyFile.Close();
@@ -589,17 +589,17 @@ bool C4UpdatePackage::Optimize(C4Group *pGrpFrom, C4GroupEx *pGrpTo, const char 
 	return true;
 }
 
-void MemScramble(BYTE *, int);
+void MemScramble(uint8_t *, int);
 
 bool C4UpdatePackage::MakeUpdate(const char *strFile1, const char *strFile2, const char *strUpdateFile, const char *strName)
 {
 #ifdef UPDATE_DEBUG
 	char *pData; int iSize;
-	CStdFile MyFile; MyFile.Load(strFile2, (BYTE **)&pData, &iSize, 0, true);
+	CStdFile MyFile; MyFile.Load(strFile2, (uint8_t **)&pData, &iSize, 0, true);
 	MyFile.Create("SoIstRichtig.txt", false);
 	MyFile.Write(pData, iSize);
 	MyFile.Close();
-	MemScramble((BYTE *)pData, iSize);
+	MemScramble((uint8_t *)pData, iSize);
 	MyFile.Create("UndSoAuch.txt", false);
 	MyFile.Write(pData, iSize);
 	MyFile.Close();

@@ -128,7 +128,7 @@ public:
 	void HideCursor();
 	void ShowCursor();
 	void Draw(C4TargetFacet &cgo, const ZoomData &GameZoom);
-	void Move(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyFlags, bool fCenter = false);
+	void Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyFlags, bool fCenter = false);
 	void DoMoveInput();
 	bool IsViewport(C4Viewport *pViewport);
 	void ClearPointers(C4Object *pObj);
@@ -148,7 +148,7 @@ protected:
 	void ButtonUpDragScript();
 	void LeftUpDragNone();
 	void DragScript();
-	void Wheel(DWORD dwFlags);
+	void Wheel(uint32_t dwFlags);
 	void RightUp();
 	void RightDown();
 	void LeftDouble();

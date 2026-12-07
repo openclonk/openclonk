@@ -333,9 +333,9 @@ public:
 	// virtual bool MouseInput(int32_t player, int32_t button, int32_t mouseX, int32_t mouseY, DWORD dwKeyParam);
 	// this is called only on the root menu
 	using C4GUI::ScrollWindow::MouseInput;
-	virtual bool MouseInput(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam);
+	virtual bool MouseInput(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam);
 	// this is then called on the child windows, note the return value
-	virtual bool ProcessMouseInput(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY);
+	virtual bool ProcessMouseInput(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY);
 	// called when mouse cursor enters element region
 	void MouseEnter(C4GUI::CMouse &rMouse) override;
 	// called when mouse cursor leaves element region

@@ -193,7 +193,7 @@ C4GUI::Icons C4StartupOptionsDlg::KeySelDialog::GetDlgIcon(const C4PlayerControl
 	return C4GUI::Ico_Keyboard;
 }
 
-void C4StartupOptionsDlg::KeySelDialog::MouseInput(C4GUI::CMouse& rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4StartupOptionsDlg::KeySelDialog::MouseInput(C4GUI::CMouse& rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 {
 	// Original action
 	C4GUI::MessageDialog::MouseInput(rMouse, iButton, iX, iY, dwKeyParam);
@@ -257,7 +257,7 @@ C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::ControlAssign
 	UpdateAssignmentString();
 }
 
-void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 	// left-click to change key
 	if (iButton == C4MC_Button_LeftDown && assignment)
@@ -294,7 +294,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::ControlAssignmentLabel::UpdateAs
 	{
 		SetText("");
 	}
-	DWORD color = C4GUI_CaptionFontClr;
+	uint32_t color = C4GUI_CaptionFontClr;
 	if (assignment)
 	{
 		if(assignment->IsGUIDisabled())

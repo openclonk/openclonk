@@ -527,9 +527,9 @@ namespace C4GUI
 		std::string sKey = C4KeyCodeEx::KeyCode2String(key.Key, true, true);
 		// do hotkey procs for standard alphanumerics only
 		if (sKey.size() != 1) return false;
-		WORD wKey = WORD(sKey[0]);
-		if (Inside<WORD>(TOUPPERIFX11(wKey), 'A', 'Z')) if (OnHotkey(char(TOUPPERIFX11(wKey)))) return true;
-		if (Inside<WORD>(TOUPPERIFX11(wKey), '0', '9')) if (OnHotkey(char(TOUPPERIFX11(wKey)))) return true;
+		uint16_t wKey = uint16_t(sKey[0]);
+		if (Inside<uint16_t>(TOUPPERIFX11(wKey), 'A', 'Z')) if (OnHotkey(char(TOUPPERIFX11(wKey)))) return true;
+		if (Inside<uint16_t>(TOUPPERIFX11(wKey), '0', '9')) if (OnHotkey(char(TOUPPERIFX11(wKey)))) return true;
 		return false;
 	}
 
@@ -543,7 +543,7 @@ namespace C4GUI
 		return false;
 	}
 
-	void Dialog::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Dialog::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// inherited will do...
 		Window::MouseInput(rMouse, iButton, iX, iY, dwKeyParam);
@@ -840,7 +840,7 @@ namespace C4GUI
 // --------------------------------------------------
 // MessageDialog
 
-	MessageDialog::MessageDialog(const char *szMessage, const char *szCaption, DWORD dwButtons, Icons icoIcon, DlgSize eSize, int32_t *piConfigDontShowAgainSetting, bool fDefaultNo)
+	MessageDialog::MessageDialog(const char *szMessage, const char *szCaption, uint32_t dwButtons, Icons icoIcon, DlgSize eSize, int32_t *piConfigDontShowAgainSetting, bool fDefaultNo)
 			: Dialog(eSize, 100 /* will be resized */, szCaption, false), piConfigDontShowAgainSetting(piConfigDontShowAgainSetting), pKeyCopy(nullptr), sCopyText()
 	{
 		// Layout: icon and message (plus "don't show again" checkbox) form a group, which is centered
@@ -977,7 +977,7 @@ bool MessageDialog::KeyCopy()
 // --------------------------------------------------
 // ConfirmationDialog
 
-	ConfirmationDialog::ConfirmationDialog(const char *szMessage, const char *szCaption, BaseCallbackHandler *pCB, DWORD dwButtons, bool fSmall, Icons icoIcon)
+	ConfirmationDialog::ConfirmationDialog(const char *szMessage, const char *szCaption, BaseCallbackHandler *pCB, uint32_t dwButtons, bool fSmall, Icons icoIcon)
 			: MessageDialog(szMessage, szCaption, dwButtons, icoIcon, fSmall ? MessageDialog::dsSmall : MessageDialog::dsRegular)
 	{
 		if ((this->pCB=pCB)) pCB->Ref();
@@ -1057,7 +1057,7 @@ bool MessageDialog::KeyCopy()
 		return ShowMessage(szMessage, LoadResStr("IDS_DLG_ERROR"), Ico_Error);
 	}
 
-	bool Screen::ShowMessageModal(const char *szMessage, const char *szCaption, DWORD dwButtons, Icons icoIcon, int32_t *piConfigDontShowAgainSetting)
+	bool Screen::ShowMessageModal(const char *szMessage, const char *szCaption, uint32_t dwButtons, Icons icoIcon, int32_t *piConfigDontShowAgainSetting)
 	{
 		// always log messages
 		LogSilentF("[Modal] %s: %s", szCaption, szMessage);

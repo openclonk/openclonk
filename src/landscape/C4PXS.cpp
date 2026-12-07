@@ -232,7 +232,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 		if (VisibleRect.Contains(static_cast<int32_t>(px), static_cast<int32_t>(py)))
 		{
 			C4Material *pMat = &::MaterialMap.Map[pxp->Mat];
-			const DWORD dwMatClr = ::Landscape.GetPal()->GetClr((BYTE) (Mat2PixColDefault(pxp->Mat)));
+			const uint32_t dwMatClr = ::Landscape.GetPal()->GetClr((uint8_t) (Mat2PixColDefault(pxp->Mat)));
 			if(pMat->PXSFace.Surface)
 			{
 				int32_t pnx, pny;
@@ -285,7 +285,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 				{
 					// lines for stuff that goes whooosh!
 					int len = fixtoi(Abs(pxp->xdir) + Abs(pxp->ydir));
-					const DWORD dwMatClrLen = uint32_t(std::max<int>(dwMatClr >> 24, 195 - (195 - (dwMatClr >> 24)) / len)) << 24 | (dwMatClr & 0xffffff);
+					const uint32_t dwMatClrLen = uint32_t(std::max<int>(dwMatClr >> 24, 195 - (195 - (dwMatClr >> 24)) / len)) << 24 | (dwMatClr & 0xffffff);
 					C4BltVertex begin, end;
 					begin.ftx = px - fixtof(pxp->xdir) + cgox; begin.fty = py - fixtof(pxp->ydir) + cgoy;
 					end.ftx = px + cgox; end.fty = py + cgoy;

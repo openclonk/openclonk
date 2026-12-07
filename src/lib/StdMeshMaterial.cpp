@@ -1109,7 +1109,7 @@ const C4TexRef &StdMeshMaterialTextureUnit::Tex::EnsureLoaded()
 		bool ok = false;
 		if (!LazyRawBytes.isNull())
 		{
-			ok = C4Surface::DecodeImageFromMemory(static_cast<const BYTE *>(LazyRawBytes.getData()), LazyRawBytes.getSize(), LazyExt.c_str(), decoded);
+			ok = C4Surface::DecodeImageFromMemory(static_cast<const uint8_t *>(LazyRawBytes.getData()), LazyRawBytes.getSize(), LazyExt.c_str(), decoded);
 			LazyRawBytes.Clear();
 		}
 		else if (!LazyFilePath.empty())

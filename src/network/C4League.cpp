@@ -368,7 +368,7 @@ bool C4LeagueClient::GetUpdateReply(std::string *pMessage, C4ClientPlayerInfos *
 	return true;
 }
 
-bool C4LeagueClient::End(const C4Network2Reference &Ref, const char *szRecordName, const BYTE *pRecordSHA)
+bool C4LeagueClient::End(const C4Network2Reference &Ref, const char *szRecordName, const uint8_t *pRecordSHA)
 {
 	assert(!CSID.empty());
 	// Create query

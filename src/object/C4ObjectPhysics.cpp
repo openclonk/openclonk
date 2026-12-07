@@ -89,7 +89,7 @@ bool C4Object::At(int32_t ctx, int32_t cty) const
 		&& Inside<int32_t>(ctx - (GetX() + Shape.GetX()), 0, Shape.Wdt - 1);
 }
 
-bool C4Object::At(int32_t ctx, int32_t cty, DWORD &ocf) const
+bool C4Object::At(int32_t ctx, int32_t cty, uint32_t &ocf) const
 {
 	if (Status
 	&& !Contained
@@ -235,7 +235,7 @@ bool C4Object::Lift(C4Real tydir, C4Real dforce)
 	return true;
 }
 
-BYTE C4Object::GetMomentum(C4Real &rxdir, C4Real &rydir) const
+uint8_t C4Object::GetMomentum(C4Real &rxdir, C4Real &rydir) const
 {
 	rxdir = rydir = 0;
 	if (!Status || !Def)

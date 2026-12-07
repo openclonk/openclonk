@@ -212,7 +212,7 @@ inline bool C4Shape::CheckTouchableMaterial(int32_t x, int32_t y, int32_t vtx_i,
 
 // Adjust given position to one pixel before contact
 // at vertices matching CNAT request.
-bool C4Shape::Attach(int32_t &cx, int32_t &cy, BYTE cnat_pos)
+bool C4Shape::Attach(int32_t &cx, int32_t &cy, uint8_t cnat_pos)
 {
 	// Reset attached material
 	AttachMat = MNone;
@@ -600,7 +600,7 @@ int32_t C4DensityProvider::GetDensity(int32_t x, int32_t y) const
 	return GBackDensity(x, y);
 }
 
-int32_t C4Shape::GetVertexContact(int32_t iVertex, DWORD dwCheckMask, int32_t tx, int32_t ty, const C4DensityProvider &rDensityProvider)
+int32_t C4Shape::GetVertexContact(int32_t iVertex, uint32_t dwCheckMask, int32_t tx, int32_t ty, const C4DensityProvider &rDensityProvider)
 {
 	int32_t contact_bits = 0;
 

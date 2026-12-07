@@ -34,8 +34,8 @@
 
 
 int32_t MVehic=MNone,MHalfVehic=MNone,MTunnel=MNone,MWater=MNone,MEarth=MNone;
-BYTE MCVehic=0;
-BYTE MCHalfVehic=0;
+uint8_t MCVehic=0;
+uint8_t MCHalfVehic=0;
 // -------------------------------------- C4MaterialReaction
 
 

@@ -95,10 +95,10 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 
 	// Only those objects that have one of the required OCFs will be checked for collision/collection.
 	// This lets us filter the objects early, so that the loop does not get too large.
-	DWORD goal_required_ocf = OCF_None | OCF_Collection | OCF_Alive;
+	uint32_t goal_required_ocf = OCF_None | OCF_Collection | OCF_Alive;
 
 	// Only those objects that have one of the required OCFs can cause a collision/collection
-	DWORD ball_required_ocf = OCF_None | OCF_HitSpeed2;
+	uint32_t ball_required_ocf = OCF_None | OCF_HitSpeed2;
 	// Fewer checks for collection
 	if (!::Game.iTick3)
 	{

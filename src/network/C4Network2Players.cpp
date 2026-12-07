@@ -478,7 +478,7 @@ C4ClientPlayerInfos *C4Network2Players::GetIndexedPlayerInfoPacket(int iIndex)
 	return  rInfoList.GetIndexedInfo(iIndex);
 }
 
-DWORD C4Network2Players::GetClientChatColor(int idForClient, bool fLobby) const
+uint32_t C4Network2Players::GetClientChatColor(int idForClient, bool fLobby) const
 {
 	// return color of first joined player; force to white for unknown
 	// deactivated always white

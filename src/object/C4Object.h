@@ -246,8 +246,8 @@ public:
 	void UpdateGraphics(bool fGraphicsChanged, bool fTemp=false); // recreates solidmasks (if fGraphicsChanged), validates Color
 	void UpdateFlipDir(); // applies new flipdir to draw transform matrix; creates/deletes it if necessary
 	bool At(int32_t ctx, int32_t cty) const;
-	bool At(int32_t ctx, int32_t cty, DWORD &ocf) const;
-	void GetOCFForPos(int32_t ctx, int32_t cty, DWORD &ocf) const;
+	bool At(int32_t ctx, int32_t cty, uint32_t &ocf) const;
+	void GetOCFForPos(int32_t ctx, int32_t cty, uint32_t &ocf) const;
 	bool CloseMenu(bool fForce);
 	bool ActivateMenu(int32_t iMenu, int32_t iMenuSelect=0, int32_t iMenuData=0, int32_t iMenuPosition=0, C4Object *pTarget=nullptr);
 	struct MaterialContact
@@ -287,7 +287,7 @@ public:
 	void Fling(C4Real txdir, C4Real tydir, bool fAddSpeed); // set/add given speed to current, setting jump/tumble-actions
 	C4Object* CreateContents(C4PropList *);
 	bool CreateContentsByList(C4IDList &idlist);
-	BYTE GetArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
+	uint8_t GetArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
 	inline int32_t addtop() const { return std::max<int32_t>(18-Shape.Hgt,0); } // Minimum top action size for build check
 	inline int32_t Left() const { return GetX()+Shape.x; } // left border of shape
 	inline int32_t Top() const { return GetY()+Shape.y-addtop(); } // top border of shape (+build-top)
@@ -316,8 +316,8 @@ public:
 	float GetRenderX() const;
 	float GetRenderY() const;
 	float GetRenderR() const;
-	BYTE GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
-	BYTE GetMomentum(C4Real &rxdir, C4Real &rydir) const;
+	uint8_t GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const;
+	uint8_t GetMomentum(C4Real &rxdir, C4Real &rydir) const;
 	C4Real GetSpeed() const;
 	std::string GetDataString();
 	void SetName (const char *NewName = nullptr) override;

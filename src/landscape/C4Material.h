@@ -207,8 +207,8 @@ protected:
 extern C4MaterialMap MaterialMap;
 
 extern int32_t MVehic,MTunnel,MWater,MEarth; // presearched materials
-extern BYTE MCVehic; // precalculated material color
-extern BYTE MCHalfVehic; // precalculated material color
+extern uint8_t MCVehic; // precalculated material color
+extern uint8_t MCHalfVehic; // precalculated material color
 
 inline bool MatValid(int32_t mat)
 {
@@ -220,22 +220,22 @@ inline bool MatVehicle(int32_t iMat)
 	return iMat == MVehic;
 }
 
-inline bool IsMCVehicle(BYTE mat) {
+inline bool IsMCVehicle(uint8_t mat) {
 	return mat == MCVehic;
 }
-inline bool IsMCHalfVehicle(BYTE mat) {
+inline bool IsMCHalfVehicle(uint8_t mat) {
 	return mat == MCHalfVehic;
 }
-inline bool IsSomeVehicle(BYTE mat) {
+inline bool IsSomeVehicle(uint8_t mat) {
 	return IsMCVehicle(mat) || IsMCHalfVehicle(mat);
 }
 
-inline BYTE MatTex2PixCol(int32_t tex)
+inline uint8_t MatTex2PixCol(int32_t tex)
 {
-	return BYTE(tex);
+	return uint8_t(tex);
 }
 
-inline BYTE Mat2PixColDefault(int32_t mat)
+inline uint8_t Mat2PixColDefault(int32_t mat)
 {
 	return ::MaterialMap.Map[mat].DefaultMatTex;
 }

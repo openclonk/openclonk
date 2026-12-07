@@ -64,7 +64,7 @@ bool C4FontLoader::InitFont(CStdFont * rFont, const char *szFontName, FontType e
 	// get font name
 	std::string FontFaceName(TextUntil(szFontString, ','));
 	// is it an image file?
-	int32_t iDefFontSize; DWORD dwDefWeight=FW_NORMAL;
+	int32_t iDefFontSize; uint32_t dwDefWeight=FW_NORMAL;
 	switch (eType)
 	{
 	case C4FT_Log:     iDefFontSize = iSize*12/14; break;
@@ -492,7 +492,7 @@ float CStdFont::GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex)
 }
 #endif
 
-void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, DWORD dwHeight, DWORD dwFontWeight, bool fDoShadow, float fTextureZoom)
+void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uint32_t dwHeight, uint32_t dwFontWeight, bool fDoShadow, float fTextureZoom)
 {
 #ifndef USE_CONSOLE
 	// clear previous
@@ -956,16 +956,16 @@ int CStdFont::GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBre
 /* Text drawing */
 
 
-void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, const char *szText, DWORD dwFlags, C4Markup &Markup, float fZoom)
+void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColor, const char *szText, uint32_t dwFlags, C4Markup &Markup, float fZoom)
 {
 #ifndef USE_CONSOLE
 	assert(IsValidUtf8(szText));
 	// set blit color
-	DWORD dwOldModClr;
+	uint32_t dwOldModClr;
 	bool fWasModulated = pDraw->GetBlitModulation(dwOldModClr);
 	if (fWasModulated) ModulateClr(dwColor, dwOldModClr);
 	// get alpha fade percentage
-	DWORD dwAlphaMod = std::min<uint32_t>(((dwColor >> 0x18) * 0xff) / 0xaf, 255) << 0x18 | 0xffffff;
+	uint32_t dwAlphaMod = std::min<uint32_t>(((dwColor >> 0x18) * 0xff) / 0xaf, 255) << 0x18 | 0xffffff;
 
 	// adjust text starting position (horizontal only)
 	if (dwFlags & STDFONT_CENTERED)
@@ -989,7 +989,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 		C4Facet facet;
 		std::string imgTag;
 		float x{0.0f}, y{0.0f}, w{0.0f}, h{0.0f};
-		DWORD color{0};
+		uint32_t color{0};
 		bool modulateImage{false};
 		bool hasTransform{false};
 		C4DrawTransform transform;
@@ -1057,7 +1057,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 			}
 			if (fUseMarkupTransform)
 			{
-				DWORD dwBlitClr = dwColor;
+				uint32_t dwBlitClr = dwColor;
 				item.transform.Set(1, 0, 0, 0, 1, 0, 0, 0, 1);
 				Markup.Apply(item.transform, dwBlitClr);
 				if (dwBlitClr != dwColor) ModulateClrA(dwBlitClr, dwAlphaMod);
@@ -1091,7 +1091,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, DWORD dwColor, 
 			item.color = dwColor;
 			if (fUseMarkupTransform)
 			{
-				DWORD dwBlitClr = dwColor;
+				uint32_t dwBlitClr = dwColor;
 				item.transform.Set(1, 0, 0, 0, 1, 0, 0, 0, 1);
 				Markup.Apply(item.transform, dwBlitClr);
 				if (dwBlitClr != dwColor) ModulateClrA(dwBlitClr, dwAlphaMod);

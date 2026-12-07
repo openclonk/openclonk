@@ -93,7 +93,7 @@ public:
 		return Type == TYPE_Bitmap && (LazyBmp.pending || Bmp.Bitmap != nullptr);
 	}
 
-	C4Surface *GetBitmap(DWORD dwClr=0); 
+	C4Surface *GetBitmap(uint32_t dwClr=0); 
 
 	C4DefGraphics(C4Def *pOwnDef=nullptr);  // ctor
 	virtual ~C4DefGraphics() { Clear(); }; // dtor
@@ -109,13 +109,13 @@ public:
 	bool IsColorByOwner() // returns whether ColorByOwner-surfaces have been created
 	{ return Type == TYPE_Mesh || (Type == TYPE_Bitmap && (!!Bmp.BitmapClr || fColorByOwnerRequested)); } // Mesh can always apply PlayerColor (if used in its material)
 
-	void Draw(C4Facet &cgo, DWORD iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans);
+	void Draw(C4Facet &cgo, uint32_t iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans);
 
 	virtual const char *GetName() { return nullptr; } // return name to be stored in safe game files
 
 	C4AdditionalDefGraphics *GetNext() { return pNext; }
 
-	void DrawClr(C4Facet &cgo, bool fAspect=true, DWORD dwClr=0); // set surface color and draw
+	void DrawClr(C4Facet &cgo, bool fAspect=true, uint32_t dwClr=0); // set surface color and draw
 
 	void CompileFunc(StdCompiler *pComp);
 
@@ -232,7 +232,7 @@ protected:
 	C4GraphicsOverlay *pNext{nullptr}; // singly linked list
 
 	void UpdateFacet();       // update fctBlit to reflect current data
-	void Set(Mode aMode, C4DefGraphics *pGfx, const char *szAction, DWORD dwBMode, C4Object *pOvrlObj);
+	void Set(Mode aMode, C4DefGraphics *pGfx, const char *szAction, uint32_t dwBMode, C4Object *pOvrlObj);
 
 public:
 	C4GraphicsOverlay(); // std ctor
@@ -243,21 +243,21 @@ public:
 	// object pointer management
 	void DenumeratePointers();
 
-	void SetAsBase(C4DefGraphics *pBaseGfx, DWORD dwBMode) // set in MODE_Base
+	void SetAsBase(C4DefGraphics *pBaseGfx, uint32_t dwBMode) // set in MODE_Base
 	{ Set(MODE_Base, pBaseGfx, nullptr, dwBMode, nullptr); }
-	void SetAsAction(C4DefGraphics *pBaseGfx, const char *szAction, DWORD dwBMode)
+	void SetAsAction(C4DefGraphics *pBaseGfx, const char *szAction, uint32_t dwBMode)
 	{ Set(MODE_Action, pBaseGfx, szAction, dwBMode, nullptr); }
-	void SetAsPicture(C4DefGraphics *pBaseGfx, DWORD dwBMode)
+	void SetAsPicture(C4DefGraphics *pBaseGfx, uint32_t dwBMode)
 	{ Set(MODE_Picture, pBaseGfx, nullptr, dwBMode, nullptr); }
-	void SetAsIngamePicture(C4DefGraphics *pBaseGfx, DWORD dwBMode)
+	void SetAsIngamePicture(C4DefGraphics *pBaseGfx, uint32_t dwBMode)
 	{ Set(MODE_IngamePicture, pBaseGfx, nullptr, dwBMode, nullptr); }
-	void SetAsObject(C4Object *pOverlayObj, DWORD dwBMode)
+	void SetAsObject(C4Object *pOverlayObj, uint32_t dwBMode)
 	{ Set(MODE_Object, nullptr, nullptr, dwBMode, pOverlayObj); }
-	void SetAsObjectPicture(C4Object *pOverlayObj, DWORD dwBMode)
+	void SetAsObjectPicture(C4Object *pOverlayObj, uint32_t dwBMode)
 	{ Set(MODE_ObjectPicture, nullptr, nullptr, dwBMode, pOverlayObj); }
-	void SetAsExtraGraphics(C4DefGraphics *pGfx, DWORD dwBMode)
+	void SetAsExtraGraphics(C4DefGraphics *pGfx, uint32_t dwBMode)
 	{ Set(MODE_ExtraGraphics, pGfx, nullptr, dwBMode, nullptr); }
-	void SetAsRank(DWORD dwBMode, C4Object *rank_obj)
+	void SetAsRank(uint32_t dwBMode, C4Object *rank_obj)
 	{ Set(MODE_Rank, nullptr, nullptr, dwBMode, rank_obj); }
 
 	bool IsValid(const C4Object *pForObj) const;

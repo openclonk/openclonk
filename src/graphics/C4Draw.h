@@ -26,7 +26,7 @@
 // Global Draw access pointer
 extern C4Draw *pDraw;
 
-inline void DwTo4UB(DWORD dwClr, unsigned char (&r)[4])
+inline void DwTo4UB(uint32_t dwClr, unsigned char (&r)[4])
 {
 	r[0] = (unsigned char)( (dwClr >> 16) & 0xff);
 	r[1] = (unsigned char)( (dwClr >>  8) & 0xff);
@@ -50,7 +50,7 @@ private:
 public:
 	C4Pattern& operator=(const C4Pattern&);
 	const C4Surface *getSurface() const { return sfcPattern32; }
-	DWORD PatternClr(unsigned int iX, unsigned int iY) const; // apply pattern to color
+	uint32_t PatternClr(unsigned int iX, unsigned int iY) const; // apply pattern to color
 	bool Set(class C4Surface *sfcSource, int iZoom=0); // set and enable pattern
 	bool SetFromPixels(class C4Surface *sfcSource, int iZoom, std::shared_ptr<const C4SharedPixels> shared_pixels, const uint32_t *raw_pixels = nullptr);
 	void SetZoom(int iZoom) { Zoom = iZoom; }
@@ -112,8 +112,8 @@ protected:
 	bool PrimaryLocked;             // set if primary surface is locked (-> can't blit)
 	C4Surface *RenderTarget;         // current render target
 	bool BlitModulated;             // set if blits should be modulated with BlitModulateClr
-	DWORD BlitModulateClr;          // modulation color for blitting
-	DWORD dwBlitMode;               // extra flags for blit
+	uint32_t BlitModulateClr;          // modulation color for blitting
+	uint32_t dwBlitMode;               // extra flags for blit
 	const C4FoWRegion* pFoW;     // new-style FoW
 	float ZoomX; float ZoomY;
 	const StdMeshMatrix* MeshTransform; // Transformation to apply to mesh before rendering
@@ -166,8 +166,8 @@ public:
 	bool BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt, float fhgt,
 	                  C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt,
 	                  bool fSrcColKey=false, const C4BltTransform *pTransform=nullptr);
-	bool RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt, DWORD dwPlayerColor, C4BltTransform* pTransform); // Call PrepareMaterial with Mesh's material before
-	virtual void PerformMesh(StdMeshInstance &instance, float tx, float ty, float twdt, float thgt, DWORD dwPlayerColor, C4BltTransform* pTransform) = 0;
+	bool RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt, uint32_t dwPlayerColor, C4BltTransform* pTransform); // Call PrepareMaterial with Mesh's material before
+	virtual void PerformMesh(StdMeshInstance &instance, float tx, float ty, float twdt, float thgt, uint32_t dwPlayerColor, C4BltTransform* pTransform) = 0;
 	bool Blit8(C4Surface * sfcSource, int fx, int fy, int fwdt, int fhgt, // force 8bit-blit (inline)
 	           C4Surface * sfcTarget, int tx, int ty, int twdt, int thgt,
 	           bool fSrcColKey=false, const C4BltTransform *pTransform=nullptr);
@@ -176,33 +176,33 @@ public:
 	                bool fTransparency=true);
 	bool BlitSurface(C4Surface * sfcSurface, C4Surface * sfcTarget, int tx, int ty, bool fBlitBase);
 	bool BlitSurfaceTile(C4Surface * sfcSurface, C4Surface * sfcTarget, float iToX, float iToY, float iToWdt, float iToHgt, float iOffsetX, float iOffsetY, C4ShaderCall* shader_call);
-	virtual void FillBG(DWORD dwClr=0) = 0;
+	virtual void FillBG(uint32_t dwClr=0) = 0;
 	// Text
 	enum { DEFAULT_MESSAGE_COLOR = 0xffffffff };
-	bool TextOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol=0xffffffff, BYTE byForm=ALeft, bool fDoMarkup=true);
-	bool StringOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol=0xffffffff, BYTE byForm=ALeft, bool fDoMarkup=true);
+	bool TextOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol=0xffffffff, uint8_t byForm=ALeft, bool fDoMarkup=true);
+	bool StringOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol=0xffffffff, uint8_t byForm=ALeft, bool fDoMarkup=true);
 	// Drawing
 	virtual void PerformMultiPix(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, C4ShaderCall* shader_call) = 0;
 	virtual void PerformMultiLines(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, float width, C4ShaderCall* shader_call) = 0;
-	virtual void PerformMultiTris(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, const C4BltTransform* pTransform, C4TexRef* pTex, C4TexRef* pOverlay, C4TexRef* pNormal, DWORD dwOverlayClrMod, C4ShaderCall* shader_call) = 0; // blit the same texture many times
+	virtual void PerformMultiTris(C4Surface* sfcTarget, const C4BltVertex* vertices, unsigned int n_vertices, const C4BltTransform* pTransform, C4TexRef* pTex, C4TexRef* pOverlay, C4TexRef* pNormal, uint32_t dwOverlayClrMod, C4ShaderCall* shader_call) = 0; // blit the same texture many times
 	// Convenience drawing functions
-	void DrawBoxDw(C4Surface * sfcDest, int iX1, int iY1, int iX2, int iY2, DWORD dwClr); // calls DrawBoxFade
-	void DrawBoxFade(C4Surface * sfcDest, float iX, float iY, float iWdt, float iHgt, DWORD dwClr1, DWORD dwClr2, DWORD dwClr3, DWORD dwClr4, C4ShaderCall* shader_call); // calls DrawQuadDw
-	void DrawPatternedCircle(C4Surface * sfcDest, int x, int y, int r, BYTE col, C4Pattern & Pattern, CStdPalette &rPal);
-	void DrawFrameDw(C4Surface * sfcDest, int x1, int y1, int x2, int y2, DWORD dwClr, float width=1.0f);
-	void DrawQuadDw(C4Surface * sfcTarget, float *ipVtx, DWORD dwClr1, DWORD dwClr2, DWORD dwClr3, DWORD dwClr4, C4ShaderCall* shader_call);
-	void DrawPix(C4Surface * sfcDest, float tx, float ty, DWORD dwCol); // Consider using PerformMultiPix if you draw more than one pixel
-	void DrawLineDw(C4Surface * sfcTarget, float x1, float y1, float x2, float y2, DWORD dwClr, float width = 1.0f); // Consider using PerformMultiLines if you draw more than one line
-	void DrawCircleDw(C4Surface * sfcTarget, float cx, float cy, float r, DWORD dwClr, float width = 1.0f);
+	void DrawBoxDw(C4Surface * sfcDest, int iX1, int iY1, int iX2, int iY2, uint32_t dwClr); // calls DrawBoxFade
+	void DrawBoxFade(C4Surface * sfcDest, float iX, float iY, float iWdt, float iHgt, uint32_t dwClr1, uint32_t dwClr2, uint32_t dwClr3, uint32_t dwClr4, C4ShaderCall* shader_call); // calls DrawQuadDw
+	void DrawPatternedCircle(C4Surface * sfcDest, int x, int y, int r, uint8_t col, C4Pattern & Pattern, CStdPalette &rPal);
+	void DrawFrameDw(C4Surface * sfcDest, int x1, int y1, int x2, int y2, uint32_t dwClr, float width=1.0f);
+	void DrawQuadDw(C4Surface * sfcTarget, float *ipVtx, uint32_t dwClr1, uint32_t dwClr2, uint32_t dwClr3, uint32_t dwClr4, C4ShaderCall* shader_call);
+	void DrawPix(C4Surface * sfcDest, float tx, float ty, uint32_t dwCol); // Consider using PerformMultiPix if you draw more than one pixel
+	void DrawLineDw(C4Surface * sfcTarget, float x1, float y1, float x2, float y2, uint32_t dwClr, float width = 1.0f); // Consider using PerformMultiLines if you draw more than one line
+	void DrawCircleDw(C4Surface * sfcTarget, float cx, float cy, float r, uint32_t dwClr, float width = 1.0f);
 	// gamma
 	void SetGamma(float r, float g, float b, int32_t iRampIndex);  // set gamma
 	void ResetGamma(); // reset gamma to default
-	DWORD ApplyGammaTo(DWORD dwClr); // apply gamma to given color
+	uint32_t ApplyGammaTo(uint32_t dwClr); // apply gamma to given color
 	// blit states
-	void ActivateBlitModulation(DWORD dwWithClr) { BlitModulated=true; BlitModulateClr=dwWithClr; } // modulate following blits with a given color
+	void ActivateBlitModulation(uint32_t dwWithClr) { BlitModulated=true; BlitModulateClr=dwWithClr; } // modulate following blits with a given color
 	void DeactivateBlitModulation() { BlitModulated=false; }  // stop color modulation of blits
-	bool GetBlitModulation(DWORD &rdwColor) { rdwColor=BlitModulateClr; return BlitModulated; }
-	void SetBlitMode(DWORD dwBlitMode) { this->dwBlitMode=dwBlitMode & C4GFXBLIT_ALL; } // set blit mode extra flags (additive blits, mod2-modulation, etc.)
+	bool GetBlitModulation(uint32_t &rdwColor) { rdwColor=BlitModulateClr; return BlitModulated; }
+	void SetBlitMode(uint32_t dwBlitMode) { this->dwBlitMode=dwBlitMode & C4GFXBLIT_ALL; } // set blit mode extra flags (additive blits, mod2-modulation, etc.)
 	void ResetBlitMode() { dwBlitMode=0; }
 	void SetFoW(const C4FoWRegion* fow) { pFoW = fow; }
 	const C4FoWRegion* GetFoW() const { return pFoW; }
@@ -220,7 +220,7 @@ public:
 	virtual bool DeviceReady() = 0;             // return whether device exists
 
 protected:
-	bool StringOut(const char *szText, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol, BYTE byForm, bool fDoMarkup, C4Markup &Markup, CStdFont *pFont, float fZoom);
+	bool StringOut(const char *szText, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol, uint8_t byForm, bool fDoMarkup, C4Markup &Markup, CStdFont *pFont, float fZoom);
 	bool CreatePrimaryClipper(unsigned int iXRes, unsigned int iYRes);
 	virtual bool Error(const char *szMsg);
 

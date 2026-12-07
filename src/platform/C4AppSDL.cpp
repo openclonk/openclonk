@@ -37,7 +37,7 @@ static float WindowPixelDensity(SDL_WindowID id)
 	return density > 0.0f ? density : 1.0f;
 }
 
-static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, DWORD& flags)
+static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, uint32_t& flags)
 {
 	button = C4MC_Button_None;
 	flags = SDL_GetModState();
@@ -368,7 +368,7 @@ C4KeyCode ConvertCocoaKeyCode(C4KeyCode code)
 
 void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 {
-	DWORD flags;
+	uint32_t flags;
 	// Window events have one event type each; forward them to the C4Window instance.
 	if (e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST)
 	{
@@ -424,7 +424,7 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 	case SDL_EVENT_MOUSE_WHEEL:
 	{
 		if (e.wheel.y == 0) break;
-		flags = e.wheel.y > 0 ? (+32) << 16 : (DWORD) (-32) << 16;
+		flags = e.wheel.y > 0 ? (+32) << 16 : (uint32_t) (-32) << 16;
 		flags += SDL_GetModState();
 		const float density = WindowPixelDensity(e.wheel.windowID);
 		C4GUI::MouseMove(C4MC_Button_Wheel, static_cast<int32_t>(e.wheel.mouse_x * density), static_cast<int32_t>(e.wheel.mouse_y * density), flags, nullptr);

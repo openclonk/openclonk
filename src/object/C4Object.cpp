@@ -697,7 +697,7 @@ bool C4Object::ActivateEntrance(int32_t by_plr, C4Object *by_obj)
 	return false;
 }
 
-BYTE C4Object::GetArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const
+uint8_t C4Object::GetArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const
 {
 	if (!Status || !Def) return 0;
 	aX = GetX() + Shape.GetX(); aY = GetY() + Shape.GetY();
@@ -705,7 +705,7 @@ BYTE C4Object::GetArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) c
 	return 1;
 }
 
-BYTE C4Object::GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const
+uint8_t C4Object::GetEntranceArea(int32_t &aX, int32_t &aY, int32_t &aWdt, int32_t &aHgt) const
 {
 	if (!Status || !Def) return 0;
 	// Return actual entrance

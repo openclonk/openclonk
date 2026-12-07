@@ -45,7 +45,7 @@ bool C4TextureShape::Load(C4Group &group, const char *filename, int32_t base_tex
 	StdBuf png_data;
 	if (!group.LoadEntry(filename, &png_data)) return false;
 	CPNGFile png;
-	if (!png.Load(static_cast<BYTE *>(png_data.getMData()), png_data.getSize())) return false;
+	if (!png.Load(static_cast<uint8_t *>(png_data.getMData()), png_data.getSize())) return false;
 	assert(base_tex_wdt > 0);
 	int32_t zoom = png.iWdt / base_tex_wdt;
 	if (base_tex_wdt * zoom != static_cast<int32_t>(png.iWdt) || base_tex_hgt * zoom != static_cast<int32_t>(png.iHgt))
@@ -209,7 +209,7 @@ void C4TextureShape::Draw(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, i
 			{
 				// Here we have a pixel of the texture drawn in this shape
 				// Find all shapes covered by this map pixel and remember background pixel for them
-				const BYTE pixBkg = sfcMapBkg.GetPix(map_x, map_y);
+				const uint8_t pixBkg = sfcMapBkg.GetPix(map_x, map_y);
 				// Find all shape blocks to be checked
 				int32_t px_check_rate = 1; // sample rate to check coverage, in pixels. Could also increase this if it turns out to be a bottleneck
 				for (int32_t pxo_y = 0; pxo_y < MapZoom; pxo_y += px_check_rate)
@@ -222,7 +222,7 @@ void C4TextureShape::Draw(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, i
 						int32_t px_x = map_x * MapZoom + pxo_x + iOffX;
 						int32_t spx_x = px_x % data.Wdt;
 						int32_t block_x = px_x / data.Wdt;
-						BYTE shape_idx = data._GetPix(spx_x, spx_y);
+						uint8_t shape_idx = data._GetPix(spx_x, spx_y);
 						// No shape here or already handled?
 						if (shape_idx == Shape_None) continue;
 						// We touched a new shape! Activate it in the proper activation vectors

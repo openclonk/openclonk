@@ -1668,7 +1668,7 @@ void C4Player::CreateGraphs()
 	// create graphs
 	if (Game.pNetworkStatistics)
 	{
-		DWORD dwGraphClr = ColorDw;
+		uint32_t dwGraphClr = ColorDw;
 		C4PlayerInfo *pInfo;
 		if (ID && (pInfo = Game.PlayerInfos.GetPlayerInfoByID(ID)))
 		{

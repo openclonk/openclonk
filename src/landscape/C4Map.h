@@ -36,11 +36,11 @@ public:
 
 protected:
 	void Reset();
-	void SetPix(int32_t x, int32_t y, BYTE col);
-	void SetSpot(int32_t x, int32_t y, int32_t rad, BYTE col);
-	void DrawLayer(int32_t x, int32_t y, int32_t size, BYTE col);
+	void SetPix(int32_t x, int32_t y, uint8_t col);
+	void SetSpot(int32_t x, int32_t y, int32_t rad, uint8_t col);
+	void DrawLayer(int32_t x, int32_t y, int32_t size, uint8_t col);
 	void ValidateTextureIndices(C4TextureMap &rTexMap);
-	BYTE GetPix(int32_t x, int32_t y);
+	uint8_t GetPix(int32_t x, int32_t y);
 };
 
 #endif

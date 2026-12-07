@@ -142,7 +142,7 @@ public:
 	C4Object* GetObject(int index = 0) const;
 	C4Object* GetFirstObject() const { return First ? First->Obj : nullptr; }
 	C4Object* GetLastObject() const { return Last ? Last->Obj : nullptr; }
-	C4Object* Find(C4Def * def, int owner = ANY_OWNER, DWORD dwOCF = OCF_All);
+	C4Object* Find(C4Def * def, int owner = ANY_OWNER, uint32_t dwOCF = OCF_All);
 	C4Object* FindOther(C4ID id, int owner = ANY_OWNER);
 
 	const C4ObjectLink* GetLink(const C4Object *obj) const;

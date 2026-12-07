@@ -69,7 +69,7 @@ C4MapFolderData::MapPic::MapPic(const FLOAT_RECT &rcfBounds, const C4Facet &rfct
 	SetToolTip(LoadResStr("IDS_MSG_MAP_DESC"));
 }
 
-void C4MapFolderData::MapPic::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4MapFolderData::MapPic::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 {
 	typedef C4GUI::Picture Parent;
 	Parent::MouseInput(rMouse, iButton, iX, iY, dwKeyParam);
@@ -1363,7 +1363,7 @@ void C4StartupScenSelDlg::ScenListItem::UpdateOwnPos()
 	}
 }
 
-void C4StartupScenSelDlg::ScenListItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+void C4StartupScenSelDlg::ScenListItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 {
 	// double-click opens/starts item - currently processed by ListBox already!
 	// inherited processing

@@ -78,9 +78,9 @@ void C4PlayerInfoCore::Default(C4RankSystem *pRanks)
 	ExtraData.Reset();
 }
 
-DWORD C4PlayerInfoCore::GetPrefColorValue(int32_t iPrefColor)
+uint32_t C4PlayerInfoCore::GetPrefColorValue(int32_t iPrefColor)
 {
-	DWORD valRGB[12] = { 0xFF0000E8, 0xFFF40000, 0xFF00C800, 0xFFFCF41C,
+	uint32_t valRGB[12] = { 0xFF0000E8, 0xFFF40000, 0xFF00C800, 0xFFFCF41C,
 	                     0xFFC48444, 0xFF784830, 0xFFA04400, 0xFFF08050,
 	                     0xFF848484, 0xFFFFFFFF, 0xFF0094F8, 0xFFBC00C0
 	                   };

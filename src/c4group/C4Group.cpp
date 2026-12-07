@@ -545,7 +545,7 @@ bool C4Group_ReadFile(const char *filename, StdBuf *data)
 	return true;
 }
 
-void MemScramble(BYTE *buffer, int size)
+void MemScramble(uint8_t *buffer, int size)
 {
 	// XOR deface
 	for (int cnt = 0; cnt < size; cnt++)
@@ -555,7 +555,7 @@ void MemScramble(BYTE *buffer, int size)
 	// BYTE swap
 	for (int cnt = 0; cnt + 2 < size; cnt += 3)
 	{
-		BYTE temp = buffer[cnt];
+		uint8_t temp = buffer[cnt];
 		buffer[cnt] = buffer[cnt + 2];
 		buffer[cnt + 2] = temp;
 	}
@@ -590,7 +590,7 @@ struct C4Group::P
 	int EntryOffset = 0;
 	bool Modified = false;
 	C4GroupEntry *FirstEntry = nullptr;
-	BYTE *pInMemEntry = nullptr;
+	uint8_t *pInMemEntry = nullptr;
 	size_t iInMemEntrySize = 0; // for reading from entries prefetched into memory
 	std::shared_ptr<const std::vector<uint8_t>> CachedEntryBuf;
 #ifdef _DEBUG
@@ -789,11 +789,11 @@ bool C4Group::OpenRealGrpFile()
 	}
 
 	// Read header
-	if (!p->StdFile.Read((BYTE*)&Head, sizeof(C4GroupHeader)))
+	if (!p->StdFile.Read((uint8_t*)&Head, sizeof(C4GroupHeader)))
 	{
 		return Error("OpenRealGrpFile: Error reading header");
 	}
-	MemScramble((BYTE*)&Head, sizeof(C4GroupHeader));
+	MemScramble((uint8_t*)&Head, sizeof(C4GroupHeader));
 	p->EntryOffset += sizeof(C4GroupHeader);
 
 	// Check Header
@@ -810,7 +810,7 @@ bool C4Group::OpenRealGrpFile()
 	C4GroupEntryCore corebuf;
 	for (int cnt = 0; cnt<file_entries; cnt++)
 	{
-		if (!p->StdFile.Read((BYTE*)&corebuf, sizeof(C4GroupEntryCore)))
+		if (!p->StdFile.Read((uint8_t*)&corebuf, sizeof(C4GroupEntryCore)))
 		{
 			return Error("OpenRealGrpFile: Error reading entries");
 		}
@@ -843,7 +843,7 @@ bool C4Group::AddEntry(C4GroupEntry::EntryStatus status,
                        const char *filename,
                        long size,
                        const char *entry_name,
-                       BYTE *buffer,
+                       uint8_t *buffer,
                        bool delete_on_disk,
                        bool hold_buffer,
                        bool is_executable,
@@ -1095,9 +1095,9 @@ bool C4Group::Save(bool reopen)
 
 	// Save header and core list
 	C4GroupHeader header_buffer = Head;
-	MemScramble((BYTE*)&header_buffer, sizeof(C4GroupHeader));
-	if (!temp_file.Write((BYTE*)&header_buffer, sizeof(C4GroupHeader))
-	 || !temp_file.Write((BYTE*)save_core.data(), Head.Entries*sizeof(C4GroupEntryCore)))
+	MemScramble((uint8_t*)&header_buffer, sizeof(C4GroupHeader));
+	if (!temp_file.Write((uint8_t*)&header_buffer, sizeof(C4GroupHeader))
+	 || !temp_file.Write((uint8_t*)save_core.data(), Head.Entries*sizeof(C4GroupEntryCore)))
 	{
 		temp_file.Close();
 		return Error("Close: ...");
@@ -1208,7 +1208,7 @@ void C4Group::Clear()
 bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 {
 	CStdFile source;
-	BYTE buffer;
+	uint8_t buffer;
 
 	switch (entry->Status)
 	{
@@ -1430,7 +1430,7 @@ bool C4Group::Advance(int offset)
 	// uncached advance
 	if (p->SourceType == P::ST_Unpacked) return !!p->StdFile.Advance(offset);
 	// packed: read and discard, a block at a time
-	BYTE buf[4096];
+	uint8_t buf[4096];
 	while (offset > 0)
 	{
 		size_t chunk = std::min<size_t>(offset, sizeof(buf));
@@ -2062,7 +2062,7 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 		Clear();
 		return Error("OpenAsChild: Entry reading error");
 	}
-	MemScramble((BYTE*)&Head, sizeof(C4GroupHeader));
+	MemScramble((uint8_t*)&Head, sizeof(C4GroupHeader));
 	p->EntryOffset += sizeof(C4GroupHeader);
 
 	// Check Header
@@ -2230,9 +2230,9 @@ bool C4Group::SetFilePtr2Entry(const char *entry_name, bool needs_to_be_a_group)
 			{
 				if (cached->size() == p->iCurrFileSize)
 				{
-					static BYTE kEmptyCachedByte = 0;
+					static uint8_t kEmptyCachedByte = 0;
 					p->CachedEntryBuf = std::move(cached);
-					p->pInMemEntry = p->CachedEntryBuf->empty() ? &kEmptyCachedByte : const_cast<BYTE *>(p->CachedEntryBuf->data());
+					p->pInMemEntry = p->CachedEntryBuf->empty() ? &kEmptyCachedByte : const_cast<uint8_t *>(p->CachedEntryBuf->data());
 					p->iInMemEntrySize = p->CachedEntryBuf->size();
 					return true;
 				}
@@ -2298,7 +2298,7 @@ bool C4Group::Add(const char *entry_name, void *buffer, int size, bool add_as_ch
 	                entry_name,
 	                size,
 	                entry_name,
-	                (BYTE*) buffer,
+	                (uint8_t*) buffer,
 	                false,
 	                hold_buffer,
 	                is_executable);
@@ -2311,7 +2311,7 @@ bool C4Group::Add(const char *entry_name, StdBuf &buffer, bool add_as_child, boo
 	                        entry_name,
 	                        buffer.getSize(),
 	                        entry_name,
-	                        (BYTE*) buffer.getMData(),
+	                        (uint8_t*) buffer.getMData(),
 	                        false,
 	                        hold_buffer,
 	                        is_executable,
@@ -2681,15 +2681,15 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 	}
 	else
 	{
-		BYTE *data = nullptr;
-		std::unique_ptr<BYTE[]> owned_data;
+		uint8_t *data = nullptr;
+		std::unique_ptr<uint8_t[]> owned_data;
 		CStdFile file;
 		// get data
 		switch (entry->Status)
 		{
 		case C4GroupEntry::C4GRES_InGroup:
 			// create buffer
-			owned_data = std::make_unique<BYTE[]>(entry->Size);
+			owned_data = std::make_unique<uint8_t[]>(entry->Size);
 			data = owned_data.get();
 			// go to entry
 			if (!SetFilePtr2Entry(entry->FileName))
@@ -2704,7 +2704,7 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 			break;
 		case C4GroupEntry::C4GRES_OnDisk:
 			// create buffer
-			owned_data = std::make_unique<BYTE[]>(entry->Size);
+			owned_data = std::make_unique<uint8_t[]>(entry->Size);
 			data = owned_data.get();
 			// open
 			if (!file.Open(entry->DiskPath.c_str()))
@@ -2731,7 +2731,7 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 		// calc crc
 		CRC = crc32(0, data, entry->Size);
 		// add file name
-		CRC = crc32(CRC, reinterpret_cast<BYTE *>(entry->FileName), SLen(entry->FileName));
+		CRC = crc32(CRC, reinterpret_cast<uint8_t *>(entry->FileName), SLen(entry->FileName));
 	}
 	// ok
 	return CRC;
@@ -2859,5 +2859,5 @@ void C4Group::PreCacheEntry(C4GroupEntry * entry)
 	entry->HoldBuffer = true;
 	entry->BufferIsStdbuf = true;
 	entry->Size = buffer.getSize(); // update size in case group changed on disk between calls
-	entry->MemoryBuffer = static_cast<BYTE *>(buffer.GrabPointer());
+	entry->MemoryBuffer = static_cast<uint8_t *>(buffer.GrabPointer());
 }

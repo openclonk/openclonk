@@ -142,7 +142,7 @@ void C4ConsoleGUI::DisplayInfoText(InfoTextType type, const std::string &text)
 
 void C4ConsoleGUI::SetCaptionToFileName(const char* file_name) { /* This is never even called? */ }
 
-bool C4ConsoleGUI::FileSelect(std::string *sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
+bool C4ConsoleGUI::FileSelect(std::string *sFilename, const char * szFilter, uint32_t dwFlags, bool fSave)
 {
 	// Prepare filters from double-zero-terminated list to ";;"-separated list in Qt format
 	QString filter="", selected_filter, filename;

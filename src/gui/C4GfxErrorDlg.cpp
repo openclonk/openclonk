@@ -147,7 +147,7 @@ void ShowGfxErrorDialog()
 	if (ret == 0 || ret == -1)
 	{
 		LPVOID lpMsgBuf;
-		DWORD err = GetLastError();
+		uint32_t err = GetLastError();
 		FormatMessage(
 			FORMAT_MESSAGE_ALLOCATE_BUFFER |
 			FORMAT_MESSAGE_FROM_SYSTEM |

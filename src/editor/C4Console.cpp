@@ -383,7 +383,7 @@ bool C4Console::FileClose()
 	return true;
 }
 
-bool C4Console::FileSelect(std::string * sFilename, const char * szFilter, DWORD dwFlags, bool fSave)
+bool C4Console::FileSelect(std::string * sFilename, const char * szFilter, uint32_t dwFlags, bool fSave)
 {
 	return C4ConsoleGUI::FileSelect(sFilename, szFilter, dwFlags, fSave);
 }
@@ -671,7 +671,7 @@ void C4ConsoleGUI::DeleteConsoleWindow() {}
 void C4ConsoleGUI::DisplayInfoText(C4ConsoleGUI::InfoTextType, const std::string &) {}
 void C4ConsoleGUI::DoEnableControls(bool) {}
 bool C4ConsoleGUI::DoUpdateHaltCtrls(bool) {return false;}
-bool C4ConsoleGUI::FileSelect(std::string *, char const*, DWORD, bool) {return false;}
+bool C4ConsoleGUI::FileSelect(std::string *, char const*, uint32_t, bool) {return false;}
 bool C4ConsoleGUI::Message(char const*, bool) {return false;}
 void C4ConsoleGUI::Out(char const*) {}
 bool C4ConsoleGUI::PropertyDlgOpen() {return false;}

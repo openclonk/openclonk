@@ -162,7 +162,7 @@ bool C4Record::Start(bool fInitial)
 	return true;
 }
 
-bool C4Record::Stop(std::string *pRecordName, BYTE *pRecordSHA1)
+bool C4Record::Stop(std::string *pRecordName, uint8_t *pRecordSHA1)
 {
 	// safety
 	if (!fRecording) return false;
@@ -1114,9 +1114,9 @@ std::optional<std::string> C4Playback::StreamToRecord(const char *szStream)
 		// Initialize stream
 		z_stream strm;
 		ZeroMem(&strm, sizeof strm);
-		strm.next_in = getMBufPtr<BYTE>(CompressedData);
+		strm.next_in = getMBufPtr<uint8_t>(CompressedData);
 		strm.avail_in = CompressedData.getSize();
-		strm.next_out = getMBufPtr<BYTE>(StreamData);
+		strm.next_out = getMBufPtr<uint8_t>(StreamData);
 		strm.avail_out = StreamData.getSize();
 
 		// Decompress

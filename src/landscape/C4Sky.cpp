@@ -238,15 +238,15 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 	else
 	{
 		// no sky surface: blit sky fade
-		DWORD dwClr1=GetSkyFadeClr(cgo.TargetY);
-		DWORD dwClr2=GetSkyFadeClr(cgo.TargetY+cgo.Hgt);
+		uint32_t dwClr1=GetSkyFadeClr(cgo.TargetY);
+		uint32_t dwClr2=GetSkyFadeClr(cgo.TargetY+cgo.Hgt);
 		pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
 	}
 	if (Modulation != 0xffffffff) pDraw->DeactivateBlitModulation();
 	// done
 }
 
-DWORD C4Sky::GetSkyFadeClr(int32_t iY)
+uint32_t C4Sky::GetSkyFadeClr(int32_t iY)
 {
 	int32_t iPos2=(iY*256)/::Landscape.GetHeight(); int32_t iPos1=256-iPos2;
 	return (((((FadeClr1&0xff00ff)*iPos1 + (FadeClr2&0xff00ff)*iPos2) & 0xff00ff00)
@@ -254,7 +254,7 @@ DWORD C4Sky::GetSkyFadeClr(int32_t iY)
 	       | (FadeClr1 & 0xff000000);
 }
 
-bool C4Sky::SetModulation(DWORD dwWithClr, DWORD dwBackClr)
+bool C4Sky::SetModulation(uint32_t dwWithClr, uint32_t dwBackClr)
 {
 	Modulation=dwWithClr;
 	BackClr=dwBackClr;

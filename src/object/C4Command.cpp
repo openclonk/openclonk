@@ -563,7 +563,7 @@ void C4Command::Follow()
 
 void C4Command::Enter()
 {
-	DWORD ocf;
+	uint32_t ocf;
 
 	// No object to enter or can't enter by def
 	if (!Target || cObj->Def->NoPushEnter) { Finish(); return; }
@@ -668,7 +668,7 @@ void C4Command::Exit()
 
 void C4Command::Grab()
 {
-	DWORD ocf;
+	uint32_t ocf;
 	// Command fulfilled
 	if (cObj->GetProcedure()==DFA_PUSH)
 		if (cObj->Action.Target==Target)
@@ -1067,7 +1067,7 @@ void C4Command::Get()
 	{
 
 		// Target in collection range
-		DWORD ocf = OCF_Normal | OCF_Collection;
+		uint32_t ocf = OCF_Normal | OCF_Collection;
 		if (cObj->At(Target->GetX(),Target->GetY(),ocf))
 		{
 			// stop here

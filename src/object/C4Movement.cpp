@@ -70,7 +70,7 @@ void ApplyFriction(C4Real &tval, int32_t percent)
 // Compares all Shape.VtxContactCNAT[] CNAT flags to search flag.
 // Returns true if CNAT match has been found.
 
-bool ContactVtxCNAT(C4Object *object, BYTE cnat_dir)
+bool ContactVtxCNAT(C4Object *object, uint8_t cnat_dir)
 {
 	for (int32_t index = 0; index < object->Shape.VtxNum; index++)
 	{

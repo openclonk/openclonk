@@ -36,7 +36,7 @@ namespace C4GUI
 , *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX, rcBounds.y + cgo.TargetY, dwFgClr, iAlign, fMarkup);
 	}
 
-	Label::Label(const char *szLblText, int32_t iX0, int32_t iTop, int32_t iAlign, DWORD dwFClr, CStdFont *pFont, bool fMakeReadableOnBlack, bool fMarkup)
+	Label::Label(const char *szLblText, int32_t iX0, int32_t iTop, int32_t iAlign, uint32_t dwFClr, CStdFont *pFont, bool fMakeReadableOnBlack, bool fMarkup)
 			: Element(), dwFgClr(dwFClr), x0(iX0), iAlign(iAlign), pFont(pFont), cHotkey(0), fAutosize(true), fMarkup(fMarkup), pClickFocusControl(nullptr)
 	{
 		// make color readable
@@ -49,7 +49,7 @@ namespace C4GUI
 		SetText(szLblText);
 	}
 
-	Label::Label(const char *szLblText, const C4Rect &rcBounds, int32_t iAlign, DWORD dwFClr, CStdFont *pFont, bool fMakeReadableOnBlack, bool fAutosize, bool fMarkup)
+	Label::Label(const char *szLblText, const C4Rect &rcBounds, int32_t iAlign, uint32_t dwFClr, CStdFont *pFont, bool fMakeReadableOnBlack, bool fAutosize, bool fMarkup)
 			: Element(), dwFgClr(dwFClr), iAlign(iAlign), pFont(pFont), cHotkey(0), fAutosize(fAutosize), fMarkup(fMarkup), pClickFocusControl(nullptr)
 	{
 		// make color readable
@@ -63,7 +63,7 @@ namespace C4GUI
 		SetText(szLblText);
 	}
 
-	void Label::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void Label::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 		// left-click changes focus
 		if (pClickFocusControl && iButton == C4MC_Button_LeftDown)
@@ -220,7 +220,7 @@ namespace C4GUI
 		// draw all lines
 		int32_t iIndex = 0; const char *szLine;
 		int32_t iY = rcBounds.y + cgo.TargetY;
-		CStdFont *pLineFont; DWORD dwLineClr; bool fNewParagraph;
+		CStdFont *pLineFont; uint32_t dwLineClr; bool fNewParagraph;
 		while ((szLine = Lines.GetLine(iIndex, &pLineFont, &dwLineClr, &fNewParagraph)))
 		{
 			int32_t iFontLineHeight = pLineFont->GetLineHeight();
@@ -265,7 +265,7 @@ namespace C4GUI
 		Element::UpdateSize();
 	}
 
-	void MultilineLabel::AddLine(const char *szLine, CStdFont *pFont, DWORD dwClr, bool fDoUpdate, bool fMakeReadableOnBlack, CStdFont *pCaptionFont)
+	void MultilineLabel::AddLine(const char *szLine, CStdFont *pFont, uint32_t dwClr, bool fDoUpdate, bool fMakeReadableOnBlack, CStdFont *pCaptionFont)
 	{
 		// make color readable
 		if (fMakeReadableOnBlack) MakeColorReadableOnBlack(dwClr);
@@ -451,7 +451,7 @@ namespace C4GUI
 // --------------------------------------------------
 // PaintBox
 
-	void PaintBox::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam)
+	void PaintBox::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)
 	{
 	}
 

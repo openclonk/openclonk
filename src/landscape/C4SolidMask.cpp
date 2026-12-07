@@ -61,7 +61,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 	CSurface8 *pSolidMask = pForObject->Def->pSolidMask.get();
 	// Put mask pixels
 	int xcnt,ycnt,iTx,iTy;
-	BYTE byPixel;
+	uint8_t byPixel;
 	// not rotated?
 	if (!MaskPutRotation)
 	{
@@ -83,7 +83,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 		// fill rect with mask
 		for (ycnt=0; ycnt<pClipRect->Hgt; ++ycnt)
 		{
-			BYTE *pPix=pSolidMask->Bits.get() + (ycnt+pClipRect->ty+pForObject->SolidMask.y)*pSolidMask->Pitch + pClipRect->tx + pForObject->SolidMask.x;
+			uint8_t *pPix=pSolidMask->Bits.get() + (ycnt+pClipRect->ty+pForObject->SolidMask.y)*pSolidMask->Pitch + pClipRect->tx + pForObject->SolidMask.x;
 			for (xcnt=0; xcnt<pClipRect->Wdt; ++xcnt,++pPix)
 			{
 				if (*pPix)
@@ -214,7 +214,7 @@ int32_t C4SolidMask::DensityProvider::GetDensity(int32_t x, int32_t y) const
 	    || !Inside<int32_t>(y, 0, rSolidMaskData.MaskPutRect.Hgt-1))
 		return 0;
 	// check put mask. Easy for unrotated
-	BYTE pix;
+	uint8_t pix;
 	if (!rSolidMaskData.MaskPutRotation)
 	{
 		CSurface8 *pSolidMask = rSolidMaskData.pForObject->Def->pSolidMask.get();
@@ -250,7 +250,7 @@ void C4SolidMask::Remove(bool fBackupAttachment)
 	// reput background pixels
 	for (int ycnt=0; ycnt<MaskPutRect.Hgt; ++ycnt)
 	{
-		BYTE *pPix=pSolidMaskMatBuff.get()+(ycnt+MaskPutRect.ty)*MatBuffPitch+MaskPutRect.tx;
+		uint8_t *pPix=pSolidMaskMatBuff.get()+(ycnt+MaskPutRect.ty)*MatBuffPitch+MaskPutRect.tx;
 		for (int xcnt=0; xcnt<MaskPutRect.Wdt; ++xcnt,++pPix)
 			// only if mask was used here
 			if (*pPix != MCVehic)
@@ -349,7 +349,7 @@ void C4SolidMask::RemoveTemporary(C4Rect where)
 	{
 		for (int x = where.x; x < where.x + where.Wdt; ++x)
 		{
-			BYTE *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+			uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
 			// only if mask was used here
 			if (!IsSomeVehicle(*pPix)) //
 			{
@@ -370,7 +370,7 @@ void C4SolidMask::PutTemporary(C4Rect where)
 	{
 		for (int x = where.x; x < where.x + where.Wdt; ++x)
 		{
-			BYTE *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+			uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
 			// only if mask was used here
 			if (!IsSomeVehicle(*pPix))
 			{
@@ -391,7 +391,7 @@ void C4SolidMask::Repair(C4Rect where)
 	{
 		for (int x = where.x; x < where.x + where.Wdt; ++x)
 		{
-			BYTE *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+			uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
 			// only if mask was used here
 			if (!IsSomeVehicle(*pPix))
 			{
@@ -423,7 +423,7 @@ C4SolidMask::C4SolidMask(C4Object *pForObject) : pForObject(pForObject)
 	// create mat buff to store the material replaced by the solid mask
 	// the upper left corner is here the [objpos]+rot([shapexy]+[targetxy]+[realWH]/2)-maxWH/2
 	MatBuffPitch = (int) sqrt(double(pForObject->SolidMask.Wdt * pForObject->SolidMask.Wdt + pForObject->SolidMask.Hgt * pForObject->SolidMask.Hgt))+1;
-	pSolidMaskMatBuff.reset(new BYTE [MatBuffPitch * MatBuffPitch]);
+	pSolidMaskMatBuff.reset(new uint8_t [MatBuffPitch * MatBuffPitch]);
 	memset(pSolidMaskMatBuff.get(), 0, MatBuffPitch * MatBuffPitch);
 }
 
@@ -507,7 +507,7 @@ std::unique_ptr<CSurface8> C4SolidMask::LoadMaskFromFile(class C4Group &hGroup, 
 	CPNGFile png;
 	StdBuf png_buf;
 	if (!hGroup.LoadEntry(szFilename, &png_buf)) return nullptr; // error messages done by caller
-	if (!png.Load((BYTE*)png_buf.getMData(), png_buf.getSize())) return nullptr;
+	if (!png.Load((uint8_t*)png_buf.getMData(), png_buf.getSize())) return nullptr;
 	auto result = std::make_unique<CSurface8>(png.iWdt, png.iHgt);
 	for (size_t y=0u; y<png.iHgt; ++y)
 		for (size_t x=0u; x<png.iWdt; ++x)

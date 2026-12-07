@@ -168,7 +168,7 @@ private:
 		bool KeyDown(const C4KeyCodeEx &key) { return KeyPress(key, true); };
 		bool KeyUp(const C4KeyCodeEx &key) { return KeyPress(key, false); };
 		bool KeyPress(const C4KeyCodeEx &key, bool fDown);
-		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
+		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
 	public:
 		KeySelDialog(const class C4PlayerControlAssignment *assignment, const class C4PlayerControlAssignmentSet *assignment_set);
 		~KeySelDialog() override = default;
@@ -190,7 +190,7 @@ private:
 
 			void UpdateAssignmentString();
 		public:
-			void MouseInput(class C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
+			void MouseInput(class C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
 
 			ControlAssignmentLabel(class C4PlayerControlAssignment *assignment, class C4PlayerControlAssignmentSet *assignment_set, const C4Rect &bounds);
 		};

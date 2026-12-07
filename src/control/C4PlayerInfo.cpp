@@ -494,7 +494,7 @@ void C4ClientPlayerInfos::RemoveInfo(int32_t idPlr)
 	return;
 }
 
-int32_t C4ClientPlayerInfos::GetFlaggedPlayerCount(DWORD dwFlag) const
+int32_t C4ClientPlayerInfos::GetFlaggedPlayerCount(uint32_t dwFlag) const
 {
 	// check all players
 	int32_t iCount = 0;
@@ -683,7 +683,7 @@ void C4PlayerInfoList::UpdatePlayerAttributes(C4ClientPlayerInfos *pForInfo, boo
 		if (!pInfo->HasJoined())
 		{
 			// assign savegame colors
-			int32_t idSavegameID; bool fHasForcedColor = false; DWORD dwForceClr;
+			int32_t idSavegameID; bool fHasForcedColor = false; uint32_t dwForceClr;
 			if ((idSavegameID = pInfo->GetAssociatedSavegamePlayerID()))
 				if ((pInfo2 = Game.RestorePlayerInfos.GetPlayerInfoByID(idSavegameID)))
 				{

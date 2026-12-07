@@ -36,7 +36,7 @@ static void DrawMenuSymbol(int32_t iMenu, C4Facet &cgo, int32_t iOwner)
 {
 	C4Facet ccgo;
 
-	DWORD dwColor=0;
+	uint32_t dwColor=0;
 	if (ValidPlr(iOwner)) dwColor=::Players.Get(iOwner)->ColorDw;
 
 	switch (iMenu)

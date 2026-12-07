@@ -408,7 +408,7 @@ void C4Def::Clear()
 
 bool C4Def::Load(C4Group &hGroup,
 	StdMeshSkeletonLoader &loader,
-	DWORD dwLoadWhat,
+	uint32_t dwLoadWhat,
 	const char *szLanguage,
 	C4SoundSystem *pSoundSystem,
 	C4DefGraphicsPtrBackup *gfx_backup
@@ -673,7 +673,7 @@ void C4Def::LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem)
 		pSoundSystem->LoadEffects(hGroup, (id == C4ID::None) ? nullptr : id.ToString(), true);
 }
 
-void C4Def::Draw(C4Facet &cgo, bool fSelected, DWORD iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans, const char *graphicsName)
+void C4Def::Draw(C4Facet &cgo, bool fSelected, uint32_t iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans, const char *graphicsName)
 {
 	if(fSelected)
 		pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4RGB(0xca, 0, 0));

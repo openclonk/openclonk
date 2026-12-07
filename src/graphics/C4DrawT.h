@@ -30,15 +30,15 @@ public:
 	bool PrepareRendering(C4Surface *) override { return true; }
 	bool EnsureMainContextSelected() override { return true; }
 	bool PrepareSpriteShader(C4Shader& shader, const char* name, int ssc, C4GroupSet* pGroups, const char* const* additionalDefines, const char* const* additionalSlices) override { return true; }
-	void FillBG(DWORD dwClr=0) override { }
-	void PerformMesh(StdMeshInstance &, float, float, float, float, DWORD, C4BltTransform* pTransform) override { }
+	void FillBG(uint32_t dwClr=0) override { }
+	void PerformMesh(StdMeshInstance &, float, float, float, float, uint32_t, C4BltTransform* pTransform) override { }
 	bool RestoreDeviceObjects() override;
 	bool InvalidateDeviceObjects() override { return true; }
 	bool DeviceReady() override { return true; }
 
 	void PerformMultiPix(C4Surface *, const C4BltVertex *, unsigned int, C4ShaderCall*) override {}
 	void PerformMultiLines(C4Surface *, const C4BltVertex *, unsigned int, float, C4ShaderCall*) override {}
-	void PerformMultiTris(C4Surface *, const C4BltVertex *, unsigned int, const C4BltTransform *, C4TexRef *, C4TexRef *, C4TexRef *, DWORD, C4ShaderCall*) override {}
+	void PerformMultiTris(C4Surface *, const C4BltVertex *, unsigned int, const C4BltTransform *, C4TexRef *, C4TexRef *, C4TexRef *, uint32_t, C4ShaderCall*) override {}
 };
 
 #endif

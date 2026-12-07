@@ -127,8 +127,8 @@ public:
 struct C4RCSetPix
 {
 	int x,y; // pos
-	BYTE clr; // new fg color
-	BYTE bgClr; // new bg color
+	uint8_t clr; // new fg color
+	uint8_t bgClr; // new bg color
 };
 
 struct C4RCExecObj
@@ -192,7 +192,7 @@ struct C4RCPos
 
 struct C4RCObjectCom
 {
-	BYTE com;
+	uint8_t com;
 	int32_t data;
 	int32_t o;
 };
@@ -269,7 +269,7 @@ public:
 	const StdBuf &GetStreamingBuf() const { return StreamingData; }
 
 	bool Start(bool fInitial);
-	bool Stop(std::string *pRecordName = nullptr, BYTE *pRecordSHA1 = nullptr);
+	bool Stop(std::string *pRecordName = nullptr, uint8_t *pRecordSHA1 = nullptr);
 
 	bool Rec(const C4Control &Ctrl, int iFrame); // record control
 	bool Rec(C4PacketType eCtrlType, C4ControlPacket *pCtrl, int iFrame); // record control packet

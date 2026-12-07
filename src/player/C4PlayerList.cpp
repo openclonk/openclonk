@@ -113,7 +113,7 @@ bool C4PlayerList::PositionTaken(int iPosition) const
 	return false;
 }
 
-int C4PlayerList::CheckColorDw(DWORD dwColor, C4Player *pExclude)
+int C4PlayerList::CheckColorDw(uint32_t dwColor, C4Player *pExclude)
 {
 	// maximum difference
 	int iDiff=255+255+255;
@@ -121,7 +121,7 @@ int C4PlayerList::CheckColorDw(DWORD dwColor, C4Player *pExclude)
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next) if (pPlr != pExclude)
 		{
 			// get color
-			DWORD dwClr2=pPlr->ColorDw;
+			uint32_t dwClr2=pPlr->ColorDw;
 			// assign difference, if less than smallest difference found
 			iDiff=std::min(iDiff,
 			          Abs(GetBlueValue(dwColor) - GetBlueValue(dwClr2))

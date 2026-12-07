@@ -210,7 +210,7 @@ void C4Facet::DrawFullScreen(C4Facet &cgo)
 	pDraw->Blit(Surface, X, Y, Wdt, Hgt, ccgo.Surface, ccgo.X, ccgo.Y, ccgo.Wdt, ccgo.Hgt);
 }
 
-void C4Facet::DrawClr(C4Facet &cgo, bool fAspect, DWORD dwClr)
+void C4Facet::DrawClr(C4Facet &cgo, bool fAspect, uint32_t dwClr)
 {
 	if (!Surface) return;
 	// set ColorByOwner-color
@@ -219,7 +219,7 @@ void C4Facet::DrawClr(C4Facet &cgo, bool fAspect, DWORD dwClr)
 	Draw(cgo, fAspect);
 }
 
-void C4Facet::DrawXClr(C4Surface * sfcTarget, int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, DWORD dwClr)
+void C4Facet::DrawXClr(C4Surface * sfcTarget, int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, uint32_t dwClr)
 {
 	// set ColorByOwner-color
 	Surface->SetClr(dwClr);
@@ -227,7 +227,7 @@ void C4Facet::DrawXClr(C4Surface * sfcTarget, int32_t iX, int32_t iY, int32_t iW
 	DrawX(sfcTarget, iX, iY, iWdt, iHgt);
 }
 
-void C4Facet::DrawValue2Clr(C4Facet &cgo, int32_t iValue1, int32_t iValue2, DWORD dwClr)
+void C4Facet::DrawValue2Clr(C4Facet &cgo, int32_t iValue1, int32_t iValue2, uint32_t dwClr)
 {
 	// set ColorByOwner-color
 	Surface->SetClr(dwClr);

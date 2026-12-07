@@ -81,7 +81,7 @@ bool CSurface8::Create(int iWdt, int iHgt)
 	pPal = std::make_unique<CStdPalette>();
 	memset(pPal->Colors, 0, sizeof(pPal->Colors));
 
-	Bits.reset(new BYTE[Wdt*Hgt]);
+	Bits.reset(new uint8_t[Wdt*Hgt]);
 	memset(Bits.get(), 0, Wdt*Hgt);
 	Pitch=Wdt;
 	// update clipping
@@ -98,7 +98,7 @@ bool CSurface8::Read(CStdStream &hGroup)
 	// is it 8bpp?
 	if (BitmapInfo.Info.biBitCount == 8)
 	{
-		if (!hGroup.Read(((BYTE *) &BitmapInfo)+sizeof(C4BMPInfo),sizeof(BitmapInfo)-sizeof(C4BMPInfo))) return false;
+		if (!hGroup.Read(((uint8_t *) &BitmapInfo)+sizeof(C4BMPInfo),sizeof(BitmapInfo)-sizeof(C4BMPInfo))) return false;
 		if (!hGroup.Advance(BitmapInfo.FileBitsOffset())) return false;
 	}
 	else
@@ -124,13 +124,13 @@ bool CSurface8::Read(CStdStream &hGroup)
 
 	// create line buffer
 	int iBufSize=DWordAligned(BitmapInfo.Info.biWidth*BitmapInfo.Info.biBitCount/8);
-	auto pBuf = std::make_unique<BYTE[]>(iBufSize);
+	auto pBuf = std::make_unique<uint8_t[]>(iBufSize);
 	// Read lines
 	for (lcnt=Hgt-1; lcnt>=0; lcnt--)
 	{
 		if (!hGroup.Read(pBuf.get(), iBufSize))
 			{ Clear(); return false; }
-		BYTE *pPix=pBuf.get();
+		uint8_t *pPix=pBuf.get();
 		for (int x=0; x<BitmapInfo.Info.biWidth; ++x)
 			switch (BitmapInfo.Info.biBitCount)
 			{
@@ -177,7 +177,7 @@ bool CSurface8::Save(const char *szFilename, CStdPalette *bpPalette)
 	return true;
 }
 
-void CSurface8::MapBytes(BYTE *bpMap)
+void CSurface8::MapBytes(uint8_t *bpMap)
 {
 	if (!bpMap) return;
 	for (int cnt=0; cnt<Wdt*Hgt; cnt++) SetPix(cnt%Wdt, cnt/Wdt, bpMap[GetPix(cnt%Wdt, cnt/Wdt)]);
@@ -200,7 +200,7 @@ void CSurface8::ClearBox8Only(int iX, int iY, int iWdt, int iHgt)
 }
 
 
-void CSurface8::Circle(int x, int y, int r, BYTE col)
+void CSurface8::Circle(int x, int y, int r, uint8_t col)
 {
 	for (int ycnt=-r; ycnt<r; ycnt++)
 	{
@@ -210,7 +210,7 @@ void CSurface8::Circle(int x, int y, int r, BYTE col)
 	}
 }
 
-void CSurface8::AllowColor(BYTE iRngLo, BYTE iRngHi, bool fAllowZero)
+void CSurface8::AllowColor(uint8_t iRngLo, uint8_t iRngHi, bool fAllowZero)
 {
 	// change colors
 	int xcnt,ycnt;
@@ -219,7 +219,7 @@ void CSurface8::AllowColor(BYTE iRngLo, BYTE iRngHi, bool fAllowZero)
 	{
 		for (xcnt=0; xcnt<Wdt; xcnt++)
 		{
-			BYTE px=GetPix(xcnt,ycnt);
+			uint8_t px=GetPix(xcnt,ycnt);
 			if (px || !fAllowZero)
 				if ((px<iRngLo) || (px>iRngHi))
 					SetPix(xcnt, ycnt, iRngLo + px % (iRngHi-iRngLo+1));
@@ -227,7 +227,7 @@ void CSurface8::AllowColor(BYTE iRngLo, BYTE iRngHi, bool fAllowZero)
 	}
 }
 
-void CSurface8::SetBuffer(BYTE *pbyToBuf, int Wdt, int Hgt, int Pitch)
+void CSurface8::SetBuffer(uint8_t *pbyToBuf, int Wdt, int Hgt, int Pitch)
 {
 	// release old
 	Clear();

@@ -326,7 +326,7 @@ private:
 	public:
 		MapPic(const FLOAT_RECT &rcfBounds, const C4Facet &rfct); // ctor
 
-		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override; // input: mouse movement or buttons - deselect everything if clicked
+		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons - deselect everything if clicked
 
 	protected:
 		void DrawElement(C4TargetFacet &cgo) override; // draw the image
@@ -406,7 +406,7 @@ public:
 		void Update() {}
 
 	public:
-		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyParam) override;
+		void MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override;
 		C4ScenarioListLoader::Entry *GetEntry() const { return pScenListEntry; }
 		ScenListItem *GetNext() { return static_cast<ScenListItem *>(BaseClass::GetNext()); }
 

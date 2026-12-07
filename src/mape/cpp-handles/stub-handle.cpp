@@ -49,7 +49,7 @@ bool C4Surface::Read(CStdStream &, const char *, int) { return false; }
 bool C4Surface::CreateFromPixels(int, int, int, const uint32_t *) { return false; }
 bool C4Surface::Lock() { return false; }
 bool C4Surface::Unlock() { return false; }
-DWORD C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation) { return 0; }
+uint32_t C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation) { return 0; }
 
 uint32_t C4DecodedImage::ComputeAverageColor() const { return 0; }
 uint64_t C4DecodedImage::ComputePixelFingerprint() const { return 0; }
@@ -86,7 +86,7 @@ C4Pattern::C4Pattern() {}
 void C4Pattern::Clear() {}
 bool C4Pattern::Set(C4Surface *, int) { return false; }
 bool C4Pattern::SetFromPixels(C4Surface *, int, std::shared_ptr<const C4SharedPixels>, const uint32_t *) { return false; }
-DWORD C4Pattern::PatternClr(unsigned int, unsigned int) const { return 0; }
+uint32_t C4Pattern::PatternClr(unsigned int, unsigned int) const { return 0; }
 C4Pattern& C4Pattern::operator=(C4Pattern const&) { return *this; }
 
 C4IDList::C4IDList() {}

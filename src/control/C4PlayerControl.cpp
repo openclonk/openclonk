@@ -305,7 +305,7 @@ bool C4PlayerControlAssignment::ResolveRefs(C4PlayerControlAssignmentSet *pParen
 				if (!pRefAssignment->IsRefsResolved()) if (!pRefAssignment->ResolveRefs(pParentSet, pControlDefs)) { --recursion_check; return false; }
 				// insert all keys of that combo into own combo
 				// add any extra shift states from reference
-				DWORD ref_shift = rKeyComboItem.Key.dwShift;
+				uint32_t ref_shift = rKeyComboItem.Key.dwShift;
 				if (ref_shift)
 				{
 					for (auto assignment_combo_item : pRefAssignment->KeyCombo)
@@ -1393,7 +1393,7 @@ void C4PlayerControl::AddKeyBinding(const C4KeyCodeEx &key, bool fHoldKey, int32
 	                        C4CustomKey::PRIO_PlrControl));
 }
 
-bool C4PlayerControl::DoMouseInput(uint8_t mouse_id, int32_t mouseevent, float game_x, float game_y, float gui_x, float gui_y, DWORD modifier_flags)
+bool C4PlayerControl::DoMouseInput(uint8_t mouse_id, int32_t mouseevent, float game_x, float game_y, float gui_x, float gui_y, uint32_t modifier_flags)
 {
 	// convert moueevent to key code
 	bool is_down;

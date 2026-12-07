@@ -191,7 +191,7 @@ bool CStdFile::Read(void *pBuffer, size_t iSize, size_t *ipFSize)
 	int transfer;
 	if (!pBuffer) return false;
 	if (ModeWrite) return false;
-	BYTE *bypBuffer= (BYTE*) pBuffer;
+	uint8_t *bypBuffer= (uint8_t*) pBuffer;
 	if (ipFSize) *ipFSize = 0;
 	while (iSize>0)
 	{
@@ -244,7 +244,7 @@ bool CStdFile::Write(const void *pBuffer, int iSize)
 	int transfer;
 	if (!pBuffer) return false;
 	if (!ModeWrite) return false;
-	const BYTE *bypBuffer= (const BYTE*) pBuffer;
+	const uint8_t *bypBuffer= (const uint8_t*) pBuffer;
 	while (iSize>0)
 	{
 		// Space in buffer: Transfer as much as possible
@@ -265,7 +265,7 @@ bool CStdFile::Write(const void *pBuffer, int iSize)
 bool CStdFile::WriteString(const char *szStr)
 {
 	thread_check.Check();
-	BYTE nl[2]={0x0D,0x0A};
+	uint8_t nl[2]={0x0D,0x0A};
 	if (!szStr) return false;
 	int size=SLen(szStr);
 	if (!Write((const void*)szStr,size)) return false;
@@ -323,7 +323,7 @@ long int CStdFile::Tell()
 int UncompressedFileSize(const char *szFilename)
 {
 	int rd,rval=0;
-	BYTE buf[1024];
+	uint8_t buf[1024];
 	int flags = _O_BINARY|O_CLOEXEC|O_RDONLY;
 #ifdef _WIN32
 	int mode = _S_IREAD|_S_IWRITE;
@@ -365,7 +365,7 @@ bool GetFileCRC(const char *szFilename, uint32_t *pCRC32)
 	for (;;)
 	{
 		// read a chunk of data
-		BYTE szData[CStdFileBufSize]; size_t iSize = 0;
+		uint8_t szData[CStdFileBufSize]; size_t iSize = 0;
 		if (!File.Read(szData, CStdFileBufSize, &iSize))
 			if (!iSize)
 				break;
@@ -379,7 +379,7 @@ bool GetFileCRC(const char *szFilename, uint32_t *pCRC32)
 	return true;
 }
 
-bool GetFileSHA1(const char *szFilename, BYTE *pSHA1)
+bool GetFileSHA1(const char *szFilename, uint8_t *pSHA1)
 {
 	if (!pSHA1) return false;
 	// open file
@@ -391,7 +391,7 @@ bool GetFileSHA1(const char *szFilename, BYTE *pSHA1)
 	for (;;)
 	{
 		// read a chunk of data
-		BYTE szData[CStdFileBufSize]; size_t iSize = 0;
+		uint8_t szData[CStdFileBufSize]; size_t iSize = 0;
 		if (!File.Read(szData, CStdFileBufSize, &iSize))
 			if (!iSize)
 				break;

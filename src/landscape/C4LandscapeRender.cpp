@@ -432,13 +432,13 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
 
 	const size_t layerPixels = static_cast<size_t>(iTexWdt) * iTexHgt;
-	const size_t baseBytes = layerPixels * iMaterialTextureDepth * sizeof(DWORD);
+	const size_t baseBytes = layerPixels * iMaterialTextureDepth * sizeof(uint32_t);
 	size_t textureBytes = baseBytes;
 	for (int width = iTexWdt, height = iTexHgt; width > 1 || height > 1; )
 	{
 		width = std::max(1, width / 2);
 		height = std::max(1, height / 2);
-		textureBytes += static_cast<size_t>(width) * height * iMaterialTextureDepth * sizeof(DWORD);
+		textureBytes += static_cast<size_t>(width) * height * iMaterialTextureDepth * sizeof(uint32_t);
 	}
 	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, iTexWdt, iTexHgt, iMaterialTextureDepth, 0,
 	             GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -448,7 +448,7 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 		     iTexWdt, iTexHgt, iMaterialTextureDepth, error);
 		return false;
 	}
-	std::vector<BYTE> layer(layerPixels * 4);
+	std::vector<uint8_t> layer(layerPixels * 4);
 	for (int i = 0; i < iMaterialTextureDepth; i++)
 	{
 		std::string Texture;
@@ -474,11 +474,11 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 			if (!cached_src && !source->Lock()) return false;
 		}
 		const bool separator = (Texture == SEPERATOR_TEXTURE);
-		const DWORD fallback = normal ? RGBA(127, 127, 255, 255) : 0;
+		const uint32_t fallback = normal ? RGBA(127, 127, 255, 255) : 0;
 		for (int y = 0; y < iTexHgt; ++y)
 			for (int x = 0; x < iTexWdt; ++x)
 			{
-				DWORD pixel = fallback;
+				uint32_t pixel = fallback;
 				if (source)
 				{
 #ifdef DEBUG_SOLID_COLOR_TEXTURES
@@ -950,12 +950,12 @@ bool C4LandscapeRenderGL::LoadScaler(C4GroupSet *pGroups)
 				if(2 * y >= iPxs) oct+=2;
 				if((x >= y) != (x >= iPxs - y)) oct+=4;
 				// Get pixel, do processing
-				DWORD pix = fctScaler.Surface->GetPixDw(x0+x, y0+y, false);
-				BYTE val = GetGreenValue(pix);
+				uint32_t pix = fctScaler.Surface->GetPixDw(x0+x, y0+y, false);
+				uint8_t val = GetGreenValue(pix);
 				if(val >= 250) val = 255;
-				BYTE bx = 64 * (p_x[opx[oct]] + 1);
-				BYTE by = 64 * (p_y[opx[oct]] + 1);
-				BYTE bn = (noNormals[oct] ? 255 : 1);
+				uint8_t bx = 64 * (p_x[opx[oct]] + 1);
+				uint8_t by = 64 * (p_y[opx[oct]] + 1);
+				uint8_t bn = (noNormals[oct] ? 255 : 1);
 				fctScaler.Surface->SetPixDw(x0+x, y0+y, RGBA(val, bx, by, bn));
 			}
 		}
@@ -1061,7 +1061,7 @@ void C4LandscapeRenderGL::BuildMatMap(uint32_t *pTex)
 	for(int pix = 0; pix < 256; pix++)
 	{
 		// Look up indexed entry
-		const C4TexMapEntry *pEntry = pTexs->GetEntry(PixCol2Tex(BYTE(pix)));
+		const C4TexMapEntry *pEntry = pTexs->GetEntry(PixCol2Tex(uint8_t(pix)));
 		if(!pEntry->GetTextureName())
 		{
 			// Undefined textures transparent
@@ -1211,13 +1211,13 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 		BuildMatMap(MatMap);
 		// Upload as 512x1 RGBA8 2D texture (works in both Desktop GL 3.2 and GLES 3.0),
 		// preserving the original little-endian byte order expected by LandscapeShader.glsl.
-		BYTE lookup[sizeof(MatMap)];
+		uint8_t lookup[sizeof(MatMap)];
 		for (size_t i = 0; i < 2 * 256; ++i)
 		{
-			lookup[4 * i] = static_cast<BYTE>(MatMap[i]);
-			lookup[4 * i + 1] = static_cast<BYTE>(MatMap[i] >> 8);
-			lookup[4 * i + 2] = static_cast<BYTE>(MatMap[i] >> 16);
-			lookup[4 * i + 3] = static_cast<BYTE>(MatMap[i] >> 24);
+			lookup[4 * i] = static_cast<uint8_t>(MatMap[i]);
+			lookup[4 * i + 1] = static_cast<uint8_t>(MatMap[i] >> 8);
+			lookup[4 * i + 2] = static_cast<uint8_t>(MatMap[i] >> 16);
+			lookup[4 * i + 3] = static_cast<uint8_t>(MatMap[i] >> 24);
 		}
 		glBindTexture(GL_TEXTURE_2D, matMapTexture);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2 * 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, lookup);

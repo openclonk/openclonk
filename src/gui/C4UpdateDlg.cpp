@@ -216,7 +216,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		UpdateGroup.Close();
 #ifdef _WIN32
 		// Notice: even if the update program and update group are in the temp path, they must be executed in our working directory
-		DWORD ProcessID = GetCurrentProcessId();
+		uint32_t ProcessID = GetCurrentProcessId();
 		//strUpdateArgs.Format("\"%s\" \"%s\" %s %lu", strUpdateProgEx.getData(), strUpdateFile, fDeleteUpdate ? "-yd" : "-y", (unsigned long)ProcessID);
 		strUpdateArgs = FormatString("\"%s\" %s %lu", strUpdateFile, fDeleteUpdate ? "-yd" : "-y", (unsigned long)ProcessID);
 

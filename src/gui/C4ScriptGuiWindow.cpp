@@ -2046,7 +2046,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 
 	if (GraphicsSystem.ShowMenuInfo) // print helpful debug info
 	{
-		DWORD frameColor = C4RGB(100, 150, 100);
+		uint32_t frameColor = C4RGB(100, 150, 100);
 		if (currentMouseState & MouseState::Focus) frameColor = C4RGB(0, 255, 0);
 
 		pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
@@ -2155,7 +2155,7 @@ void C4ScriptGuiWindow::OnMouseOut(int32_t player)
 	action->Execute(this, player, actionType);
 }
 
-bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouseY, DWORD dwKeyParam)
+bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam)
 {
 	// only called on root
 	assert(IsRoot());
@@ -2222,7 +2222,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 	return oneActionAlreadyExecuted;
 }
 
-bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_t mouseY, DWORD dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY)
+bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY)
 {
 	const int32_t &player = ::MouseControl.GetPlayer();
 	assert(player != NO_OWNER);

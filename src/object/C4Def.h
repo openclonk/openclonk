@@ -78,7 +78,7 @@ const int32_t C4D_VehicleControl_None     = 0,
 C4D_VehicleControl_Outside  = 1,
 C4D_VehicleControl_Inside   = 2;
 
-const DWORD C4D_Load_None      =  0,
+const uint32_t C4D_Load_None      =  0,
 C4D_Load_Picture   =  1,
 C4D_Load_Bitmap    =  2,
 C4D_Load_Script    =  4,
@@ -203,12 +203,12 @@ public:
 	void Default();
 	bool Load(C4Group &hGroup,
 		StdMeshSkeletonLoader &loader,
-		DWORD dwLoadWhat, const char *szLanguage,
+		uint32_t dwLoadWhat, const char *szLanguage,
 		class C4SoundSystem *pSoundSystem = nullptr,
 		C4DefGraphicsPtrBackup *gfx_backup = nullptr);
-	void Draw(C4Facet &cgo, bool fSelected=false, DWORD iColor=0, C4Object *pObj=nullptr, int32_t iPhaseX=0, int32_t iPhaseY=0, C4DrawTransform* trans=nullptr, const char * graphicsName=nullptr);
+	void Draw(C4Facet &cgo, bool fSelected=false, uint32_t iColor=0, C4Object *pObj=nullptr, int32_t iPhaseX=0, int32_t iPhaseY=0, C4DrawTransform* trans=nullptr, const char * graphicsName=nullptr);
 
-	inline C4Facet &GetMainFace(C4DefGraphics *pGraphics, DWORD dwClr=0) { MainFace.Surface=pGraphics->GetBitmap(dwClr); return MainFace; }
+	inline C4Facet &GetMainFace(C4DefGraphics *pGraphics, uint32_t dwClr=0) { MainFace.Surface=pGraphics->GetBitmap(dwClr); return MainFace; }
 	int32_t GetPlane() { return GetPropertyInt(P_Plane); }
 	int32_t GetValue(C4Object *pInBase, int32_t iBuyPlayer);         // get value of def; calling script functions if defined
 	void Synchronize();

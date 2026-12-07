@@ -144,7 +144,7 @@ bool C4ToolsDlg::SetIFT(bool fIFT)
 		int32_t index = ::TextureMap.GetIndexMatTex(Material.c_str());
 		if (index != -1)
 		{
-			BYTE bg_index = ::TextureMap.DefaultBkgMatTex(index);
+			uint8_t bg_index = ::TextureMap.DefaultBkgMatTex(index);
 			const C4TexMapEntry* entry = ::TextureMap.GetEntry(bg_index);
 			if (entry != nullptr)
 			{

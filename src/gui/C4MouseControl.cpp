@@ -103,7 +103,7 @@ void C4MouseControl::Execute()
 	// Scrolling/continuous update
 	if (Scrolling || !::Game.iTick5)
 	{
-		WORD wKeyState=0;
+		uint16_t wKeyState=0;
 		if (ControlDown) wKeyState|=MK_CONTROL;
 		if (ShiftDown) wKeyState|=MK_SHIFT;
 		if (AltDown) wKeyState|=MK_ALT;
@@ -150,7 +150,7 @@ void C4MouseControl::UpdateClip()
 	//StdWindow manages this.
 }
 
-void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, DWORD dwKeyFlags, bool fCenter)
+void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyFlags, bool fCenter)
 {
 	// Control state
 	ControlDown=false; if (dwKeyFlags & MK_CONTROL) ControlDown=true;
@@ -675,7 +675,7 @@ void C4MouseControl::RightUp()
 	if(!LeftButtonDown) DownTarget = nullptr;
 }
 
-void C4MouseControl::Wheel(DWORD dwFlags)
+void C4MouseControl::Wheel(uint32_t dwFlags)
 {
 }
 

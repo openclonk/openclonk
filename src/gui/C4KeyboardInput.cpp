@@ -183,12 +183,12 @@ const C4KeyCodeMapEntry KeyCodeMap[] = {
 	{0x00,            nullptr,           nullptr}
 };
 
-C4KeyCodeEx::C4KeyCodeEx(C4KeyCode key, DWORD Shift, bool fIsRepeated, int32_t deviceId)
+C4KeyCodeEx::C4KeyCodeEx(C4KeyCode key, uint32_t Shift, bool fIsRepeated, int32_t deviceId)
 : Key(key), dwShift(Shift), fRepeated(fIsRepeated), deviceId(deviceId)
 {
 }
 
-C4KeyCodeEx C4KeyCodeEx::FromC4MC(int8_t mouse_id, int32_t iButton, DWORD dwKeyParam, bool *is_down)
+C4KeyCodeEx C4KeyCodeEx::FromC4MC(int8_t mouse_id, int32_t iButton, uint32_t dwKeyParam, bool *is_down)
 {
 	bool dummy;
 	if (!is_down)
@@ -472,7 +472,7 @@ std::string C4KeyCodeEx::ToString(bool fHumanReadable, bool fShort) const
 {
 	std::string sResult;
 	// Add shift
-	for (DWORD dwShiftCheck = KEYS_First; dwShiftCheck <= KEYS_Max; dwShiftCheck <<= 1)
+	for (uint32_t dwShiftCheck = KEYS_First; dwShiftCheck <= KEYS_Max; dwShiftCheck <<= 1)
 		if (dwShiftCheck & dwShift)
 		{
 			sResult += KeyShift2String((C4KeyShiftState) dwShiftCheck);
@@ -502,7 +502,7 @@ void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, std::string *pOutBuf)
 		std::string sCode;
 		bool is_scan_code;
 		// read shifts
-		DWORD dwSetShift = 0;
+		uint32_t dwSetShift = 0;
 		for (;;)
 		{
 			is_scan_code = pComp->Separator(StdCompiler::SEP_DOLLAR);
@@ -554,7 +554,7 @@ void C4KeyCodeEx::CompileFunc(StdCompiler *pComp, std::string *pOutBuf)
 	else
 	{
 		// write shift states
-		for (DWORD dwShiftCheck = KEYS_First; dwShiftCheck <= KEYS_Max; dwShiftCheck <<= 1)
+		for (uint32_t dwShiftCheck = KEYS_First; dwShiftCheck <= KEYS_Max; dwShiftCheck <<= 1)
 			if (dwShiftCheck & dwShift)
 			{
 				pComp->Value(mkDecompileAdapt(KeyShift2String((C4KeyShiftState) dwShiftCheck)));
@@ -845,7 +845,7 @@ void C4KeyboardInput::UnregisterKeyBinding(C4CustomKey *pUnregKey)
 	RegisterKey(pNewKey);
 }
 
-bool C4KeyboardInput::DoInput(const C4KeyCodeEx &InKey, C4KeyEventType InEvent, DWORD InScope, int32_t iStrength)
+bool C4KeyboardInput::DoInput(const C4KeyCodeEx &InKey, C4KeyEventType InEvent, uint32_t InScope, int32_t iStrength)
 {
 	// store last-key-info
 	LastKeyExtraData.iStrength = (iStrength >= 0) ? iStrength : ((InEvent != KEYEV_Up) * 100);

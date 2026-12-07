@@ -109,7 +109,7 @@ C4TextureMap::~C4TextureMap()
 	Clear();
 }
 
-bool C4TextureMap::AddEntry(BYTE byIndex, const char *szMaterial, const char *szTexture)
+bool C4TextureMap::AddEntry(uint8_t byIndex, const char *szMaterial, const char *szTexture)
 {
 	// Security
 	if (byIndex <= 0 || byIndex >= C4M_MaxTexIndex)
@@ -163,7 +163,7 @@ bool C4TextureMap::AddTexture(const char *szTexture, std::shared_ptr<C4Surface> 
 		{
 			for(int32_t x = 0; x < sfcSurface->Wdt; ++x)
 			{
-				DWORD c = sfcSurface->GetPixDw(x, y, false);
+				uint32_t c = sfcSurface->GetPixDw(x, y, false);
 				avg_c[0] += c & 0xff;
 				avg_c[1] += (c >> 8) & 0xff;
 				avg_c[2] += (c >> 16) & 0xff;
@@ -354,7 +354,7 @@ bool C4TextureMap::SaveMap(C4Group &hGroup, const char *szEntryName)
 	}
 	// create new buffer allocated with new [], because C4Group takes ownership of it
 	size_t iBufSize = sTexMapFile.size();
-	std::unique_ptr<BYTE[]> pBuf(new BYTE[iBufSize]);
+	std::unique_ptr<uint8_t[]> pBuf(new uint8_t[iBufSize]);
 	memcpy(pBuf.get(), sTexMapFile.data(), iBufSize);
 	// add to group
 	bool fSuccess = !!hGroup.Add(szEntryName, pBuf.get(), iBufSize, false, true);
@@ -598,7 +598,7 @@ bool C4TextureMap::HasTextures(C4Group &hGroup)
 	return hGroup.EntryCount(C4CFN_PNGFiles) || hGroup.EntryCount(C4CFN_BitmapFiles);
 }
 
-void C4TextureMap::MoveIndex(BYTE byOldIndex, BYTE byNewIndex)
+void C4TextureMap::MoveIndex(uint8_t byOldIndex, uint8_t byNewIndex)
 {
 	if (byNewIndex == byOldIndex) return;
 	Entry[byNewIndex] = Entry[byOldIndex];
@@ -611,7 +611,7 @@ void C4TextureMap::MoveIndex(BYTE byOldIndex, BYTE byNewIndex)
 
 int32_t C4TextureMap::GetIndex(const char *szMaterial, const char *szTexture, bool fAddIfNotExist, const char *szErrorIfFailed)
 {
-	BYTE byIndex;
+	uint8_t byIndex;
 	// Find existing
 	for (byIndex = 1; byIndex < C4M_MaxTexIndex; byIndex++)
 		if (!Entry[byIndex].isNull())
@@ -699,7 +699,7 @@ const char* C4TextureMap::GetTexture(int32_t iIndex)
 	return nullptr;
 }
 
-BYTE C4TextureMap::DefaultBkgMatTex(BYTE fg) const
+uint8_t C4TextureMap::DefaultBkgMatTex(uint8_t fg) const
 {
 	// For the given foreground index, find the default background index
 	// If fg is semisolid, this is tunnel.
@@ -743,7 +743,7 @@ void C4TextureMap::StoreMapPalette(CStdPalette *Palette, C4MaterialMap &rMateria
 	for (i = 1; i < C4M_MaxTexIndex; i++)
 	{
 		// Find material
-		DWORD dwPix;
+		uint32_t dwPix;
 		auto texture = GetTexture(Entry[i].GetTextureName());
 		if (texture)
 			dwPix = texture->GetAverageColor();

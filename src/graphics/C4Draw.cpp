@@ -35,7 +35,7 @@
 // Instruct Optimus laptops to use nVidia GPU instead of integrated GPU
 #if defined(_WIN32) && !defined(USE_CONSOLE)
 extern "C" {
-	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
+	__declspec(dllexport) uint32_t NvOptimusEnablement = 0x00000001;
 }
 #endif
 
@@ -187,7 +187,7 @@ void C4Pattern::Clear()
 	SharedCachedPattern.reset();
 }
 
-DWORD C4Pattern::PatternClr(unsigned int iX, unsigned int iY) const
+uint32_t C4Pattern::PatternClr(unsigned int iX, unsigned int iY) const
 {
 	const uint32_t *pixels = (SharedCachedPattern && SharedCachedPattern->Data) ? SharedCachedPattern->Data.get() : CachedPattern.get();
 	if (!pixels || Wdt <= 0 || Hgt <= 0) return 0;
@@ -340,8 +340,8 @@ void C4Draw::Blit8Fast(CSurface8 * sfcSource, int fx, int fy,
 	{
 		for (int xcnt=0; xcnt<twdt; ++xcnt)
 		{
-			BYTE byPix = sfcSource->GetPix(fx+wdt*xcnt/twdt, fy+hgt*ycnt/thgt);
-			DWORD dwClr = byPix ? sfcSource->pPal->GetClr(byPix) : 0x00000000;
+			uint8_t byPix = sfcSource->GetPix(fx+wdt*xcnt/twdt, fy+hgt*ycnt/thgt);
+			uint32_t dwClr = byPix ? sfcSource->pPal->GetClr(byPix) : 0x00000000;
 
 			vertices[bufcnt].ftx = (float)(tx + xcnt / Zoom);
 			vertices[bufcnt].fty = (float)(ty + ycnt / Zoom);
@@ -456,13 +456,13 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 		pNormalTex = sfcSource->pNormalSfc->texture.get();
 
 	// ClrByOwner is always fully opaque
-	const DWORD dwOverlayClrMod = 0xff000000 | sfcSource->ClrByOwnerClr;
+	const uint32_t dwOverlayClrMod = 0xff000000 | sfcSource->ClrByOwnerClr;
 	PerformMultiTris(sfcTarget, vertices, 6, pTransform, pBaseTex, fBaseSfc ? pTex : nullptr, pNormalTex, dwOverlayClrMod, nullptr);
 	// success
 	return true;
 }
 
-bool C4Draw::RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt, DWORD dwPlayerColor, C4BltTransform* pTransform)
+bool C4Draw::RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float tx, float ty, float twdt, float thgt, uint32_t dwPlayerColor, C4BltTransform* pTransform)
 {
 	// TODO: Emulate rendering
 	if (!sfcTarget->IsRenderTarget()) return false;
@@ -624,7 +624,7 @@ bool C4Draw::BlitSurfaceTile(C4Surface * sfcSurface, C4Surface * sfcTarget, floa
 	return true;
 }
 
-bool C4Draw::TextOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol, BYTE byForm, bool fDoMarkup)
+bool C4Draw::TextOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol, uint8_t byForm, bool fDoMarkup)
 {
 	C4Markup Markup(true);
 	// output line by line; lines are separated by '\n' (and '|' if markup is enabled)
@@ -644,7 +644,7 @@ bool C4Draw::TextOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface
 	return true;
 }
 
-bool C4Draw::StringOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol, BYTE byForm, bool fDoMarkup)
+bool C4Draw::StringOut(const char *szText, CStdFont &rFont, float fZoom, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol, uint8_t byForm, bool fDoMarkup)
 {
 	// init markup
 	C4Markup Markup(true);
@@ -652,7 +652,7 @@ bool C4Draw::StringOut(const char *szText, CStdFont &rFont, float fZoom, C4Surfa
 	return StringOut(szText, sfcDest, iTx, iTy, dwFCol, byForm, fDoMarkup, Markup, &rFont, fZoom);
 }
 
-bool C4Draw::StringOut(const char *szText, C4Surface * sfcDest, float iTx, float iTy, DWORD dwFCol, BYTE byForm, bool fDoMarkup, C4Markup &Markup, CStdFont *pFont, float fZoom)
+bool C4Draw::StringOut(const char *szText, C4Surface * sfcDest, float iTx, float iTy, uint32_t dwFCol, uint8_t byForm, bool fDoMarkup, C4Markup &Markup, CStdFont *pFont, float fZoom)
 {
 	// clip (ClipAll may be stale if the target was resized; PrepareRendering refreshes it)
 	if (ClipAll)
@@ -676,7 +676,7 @@ bool C4Draw::StringOut(const char *szText, C4Surface * sfcDest, float iTx, float
 	return true;
 }
 
-void C4Draw::DrawPix(C4Surface * sfcDest, float tx, float ty, DWORD dwClr)
+void C4Draw::DrawPix(C4Surface * sfcDest, float tx, float ty, uint32_t dwClr)
 {
 	// Draw
 	C4BltVertex vtx;
@@ -686,7 +686,7 @@ void C4Draw::DrawPix(C4Surface * sfcDest, float tx, float ty, DWORD dwClr)
 	PerformMultiPix(sfcDest, &vtx, 1, nullptr);
 }
 
-void C4Draw::DrawLineDw(C4Surface * sfcTarget, float x1, float y1, float x2, float y2, DWORD dwClr, float width)
+void C4Draw::DrawLineDw(C4Surface * sfcTarget, float x1, float y1, float x2, float y2, uint32_t dwClr, float width)
 {
 	C4BltVertex vertices[2];
 	vertices[0].ftx = x1; vertices[0].fty = y1;
@@ -696,7 +696,7 @@ void C4Draw::DrawLineDw(C4Surface * sfcTarget, float x1, float y1, float x2, flo
 	PerformMultiLines(sfcTarget, vertices, 2, width, nullptr);
 }
 
-void C4Draw::DrawCircleDw(C4Surface * sfcTarget, float cx, float cy, float r, DWORD dwClr, float width)
+void C4Draw::DrawCircleDw(C4Surface * sfcTarget, float cx, float cy, float r, uint32_t dwClr, float width)
 {
 	// Draw as line segments
 	int32_t num_lines = 12 + int32_t(r / 10);
@@ -713,7 +713,7 @@ void C4Draw::DrawCircleDw(C4Surface * sfcTarget, float cx, float cy, float r, DW
 	PerformMultiLines(sfcTarget, vertices.get(), num_lines * 2, width, nullptr);
 }
 
-void C4Draw::DrawFrameDw(C4Surface * sfcDest, int x1, int y1, int x2, int y2, DWORD dwClr, float width) // make these parameters float...?
+void C4Draw::DrawFrameDw(C4Surface * sfcDest, int x1, int y1, int x2, int y2, uint32_t dwClr, float width) // make these parameters float...?
 {
 	C4BltVertex vertices[8];
 	vertices[0].ftx = x1; vertices[0].fty = y1;
@@ -731,7 +731,7 @@ void C4Draw::DrawFrameDw(C4Surface * sfcDest, int x1, int y1, int x2, int y2, DW
 	PerformMultiLines(sfcDest, vertices, 8, width, nullptr);
 }
 
-void C4Draw::DrawQuadDw(C4Surface * sfcTarget, float *ipVtx, DWORD dwClr1, DWORD dwClr2, DWORD dwClr3, DWORD dwClr4, C4ShaderCall* shader_call)
+void C4Draw::DrawQuadDw(C4Surface * sfcTarget, float *ipVtx, uint32_t dwClr1, uint32_t dwClr2, uint32_t dwClr3, uint32_t dwClr4, C4ShaderCall* shader_call)
 {
 	C4BltVertex vertices[6];
 	vertices[0].ftx = ipVtx[0]; vertices[0].fty = ipVtx[1];
@@ -747,7 +747,7 @@ void C4Draw::DrawQuadDw(C4Surface * sfcTarget, float *ipVtx, DWORD dwClr1, DWORD
 	PerformMultiTris(sfcTarget, vertices, 6, nullptr, nullptr, nullptr, nullptr, 0, shader_call);
 }
 
-void C4Draw::DrawPatternedCircle(C4Surface * sfcDest, int x, int y, int r, BYTE col, C4Pattern & Pattern, CStdPalette &rPal)
+void C4Draw::DrawPatternedCircle(C4Surface * sfcDest, int x, int y, int r, uint8_t col, C4Pattern & Pattern, CStdPalette &rPal)
 {
 	bool fRenderTarget = sfcDest->IsRenderTarget();
 	if (!fRenderTarget) if (!sfcDest->Lock()) return;
@@ -785,7 +785,7 @@ void C4Draw::Grayscale(C4Surface * sfcSfc, int32_t iOffset)
 	{
 		for (xcnt=0; xcnt<wdt; xcnt++)
 		{
-			DWORD dwColor = sfcSfc->GetPixDw(xcnt,ycnt,false);
+			uint32_t dwColor = sfcSfc->GetPixDw(xcnt,ycnt,false);
 			uint32_t r = GetRedValue(dwColor), g = GetGreenValue(dwColor), b = GetBlueValue(dwColor), a = dwColor >> 24;
 			int32_t gray = Clamp<int32_t>((r + g + b) / 3 + iOffset, 0, 255);
 			sfcSfc->SetPixDw(xcnt, ycnt, RGBA(gray, gray, gray, a));
@@ -844,7 +844,7 @@ void C4Draw::ResetGamma()
 	gammaOut[2] = 1.0f;
 }
 
-DWORD C4Draw::ApplyGammaTo(DWORD dwClr)
+uint32_t C4Draw::ApplyGammaTo(uint32_t dwClr)
 {
 	return C4RGB(int(pow(float(GetRedValue(dwClr)) / 255.0f, gammaOut[0]) * 255.0),
 				 int(pow(float(GetGreenValue(dwClr)) / 255.0f, gammaOut[1]) * 255.0),
@@ -909,7 +909,7 @@ bool C4Draw::Init(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, 
 	return true;
 }
 
-void C4Draw::DrawBoxFade(C4Surface * sfcDest, float iX, float iY, float iWdt, float iHgt, DWORD dwClr1, DWORD dwClr2, DWORD dwClr3, DWORD dwClr4, C4ShaderCall* shader_call)
+void C4Draw::DrawBoxFade(C4Surface * sfcDest, float iX, float iY, float iWdt, float iHgt, uint32_t dwClr1, uint32_t dwClr2, uint32_t dwClr3, uint32_t dwClr4, C4ShaderCall* shader_call)
 {
 	// set vertex buffer data
 	// vertex order:
@@ -925,7 +925,7 @@ void C4Draw::DrawBoxFade(C4Surface * sfcDest, float iX, float iY, float iWdt, fl
 	DrawQuadDw(sfcDest, vtx, dwClr1, dwClr3, dwClr4, dwClr2, shader_call);
 }
 
-void C4Draw::DrawBoxDw(C4Surface * sfcDest, int iX1, int iY1, int iX2, int iY2, DWORD dwClr)
+void C4Draw::DrawBoxDw(C4Surface * sfcDest, int iX1, int iY1, int iX2, int iY2, uint32_t dwClr)
 {
 	if (!sfcDest->IsRenderTarget())
 	{

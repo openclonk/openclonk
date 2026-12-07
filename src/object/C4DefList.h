@@ -40,12 +40,12 @@ public:
 	void Default();
 	void Clear();
 	int32_t Load(C4Group &hGroup,
-	             DWORD dwLoadWhat, const char *szLanguage,
+	             uint32_t dwLoadWhat, const char *szLanguage,
 	             C4SoundSystem *pSoundSystem = nullptr,
 	             bool fOverload = false,
 	             bool fSearchMessage = false, float fMinProgress=0.0f, float fMaxProgress=0.0f, bool fLoadSysGroups = true);
 	int32_t Load(const char *szFilename,
-	             DWORD dwLoadWhat, const char *szLanguage,
+	             uint32_t dwLoadWhat, const char *szLanguage,
 	             C4SoundSystem *pSoundSystem = nullptr,
 	             bool fOverload = false, float fMinProgress=0.0f, float fMaxProgress=0.0f);
 	C4Def *ID2Def(C4ID id);
@@ -61,7 +61,7 @@ public:
 	void Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor);
 	void Remove(C4Def *def);
 	bool Remove(C4ID id);
-	bool Reload(C4Def *pDef, DWORD dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem = nullptr);
+	bool Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem = nullptr);
 	bool Add(C4Def *ndef, bool fOverload);
 	void BuildTable();
 	void ResetIncludeDependencies(); // resets all pointers into foreign definitions caused by include chains

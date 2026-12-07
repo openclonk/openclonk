@@ -31,13 +31,13 @@ std::string C4MarkupTag::ClosingTag() const
 	return "</"s + TagName() + ">";
 }
 
-void C4MarkupTagItalic::Apply(C4BltTransform &rBltTrf, bool fDoClr, DWORD &dwClr)
+void C4MarkupTagItalic::Apply(C4BltTransform &rBltTrf, bool fDoClr, uint32_t &dwClr)
 {
 	// do sheering
 	rBltTrf.mat[1]-=0.3f;
 }
 
-void C4MarkupTagColor::Apply(C4BltTransform &rBltTrf, bool fDoClr, DWORD &dwClr)
+void C4MarkupTagColor::Apply(C4BltTransform &rBltTrf, bool fDoClr, uint32_t &dwClr)
 {
 	// set color
 	if (fDoClr) dwClr = this->dwClr;
@@ -100,10 +100,10 @@ bool C4Markup::Read(const char **ppText, bool fSkip)
 		if (!fSkip)
 		{
 			// get color value by parameter
-			DWORD dwClr=0;
+			uint32_t dwClr=0;
 			for (int i=0; i<iParLen; ++i)
 			{
-				BYTE b;
+				uint8_t b;
 				if (Pars[i]>='0' && Pars[i]<='9') b=Pars[i]-'0';
 				else if (Pars[i]>='a' && Pars[i]<='f') b=Pars[i]-'a'+10;
 				else return false;
