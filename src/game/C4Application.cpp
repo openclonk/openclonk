@@ -59,6 +59,7 @@
 static C4Network2IRCClient ApplicationIRCClient;
 
 namespace {
+int g_quit_on_gameover = 0;
 std::vector<std::string> g_pending_screen_captures;
 std::vector<std::string> g_pending_world_captures;
 std::vector<C4Application::DebugAction> g_deferred_render_actions;
@@ -272,6 +273,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"capture-at-frames", required_argument, nullptr, 0},
 			{"debug-actions", required_argument, nullptr, 0},
 			{"quit-after-frames", required_argument, nullptr, 0},
+			{"quit-on-gameover", no_argument, &g_quit_on_gameover, 1},
 			{"save-at-frame", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
 			{"noruntimejoin", no_argument, &Config.Network.NoRuntimeJoin, 1},
@@ -877,6 +879,14 @@ bool C4Application::GameTick()
 		{
 			SaveAtFrame = 0;
 			SaveGameAtSyncPoint();
+		}
+		if (g_quit_on_gameover && Game.GameOver)
+		{
+			C4ControlSyncCheck sync_check;
+			sync_check.Set();
+			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			Quit();
+			break;
 		}
 		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
 		{

@@ -34,6 +34,10 @@
       <dd>
         <text>Quits cleanly once the game reaches simulation frame N and logs the network sync-check hash.</text>
       </dd>
+      <dt id="quit-on-gameover">--quit-on-gameover</dt>
+      <dd>
+        <text>Quits cleanly as soon as the round reaches GameOver (instead of waiting on the evaluation dialog or stdin EOF) and logs the network sync-check hash.</text>
+      </dd>
       <dt id="save-at-frame">--save-at-frame=N:Filename</dt>
       <dd>
         <text>Synchronizes and saves a savegame once the game reaches simulation frame N.</text>

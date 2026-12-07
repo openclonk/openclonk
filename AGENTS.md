@@ -19,7 +19,7 @@
     python3 tools/oc_run.py --mode headless --unthrottled --seed 42 --frames 400 \
       planet/Tests.ocf/ProfileSlice.ocs
     ```
-- **Action syntax (`--debug-actions`)**: `r<N>` = render frame, `f<N>` = game frame; verbs: `screen:<path>`, `world:<path>`, `key:<Name>`, `click:<x>,<y>` (drawable pixels), `resize:<W>x<H>`, `script:<C4Script>`, `quit`.
+- **Action syntax (`--debug-actions`)**: `r<N>` = render frame, `f<N>` = game frame; verbs: `screen:<path>`, `world:<path>`, `key:<Name>`, `click:<x>,<y>` (drawable pixels), `resize:<W>x<H>`, `script:<C4Script>`, `quit`. Add `--quit-on-gameover` to exit cleanly as soon as a scenario reaches `GameOver()`.
 - **CI regression suites**: `python3 tools/ci_scenarios.py build`, `python3 tools/ci_savegame.py build`, `python3 tools/ci_replay.py build`, `python3 tools/ci_network.py build`, and `ctest --test-dir build --output-on-failure`.
 
 ## Native scenario authoring

@@ -23,7 +23,7 @@ ERROR_RE = re.compile(
     r"^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$",
     re.M,
 )
-SYNC_RE = re.compile(r"Quitting after (\d+) frames, sync value ([0-9a-f]+) \((.*)\)")
+SYNC_RE = re.compile(r"Quitting (?:after|on game over at frame) (\d+)(?: frames)?, sync value ([0-9a-f]+) \((.*)\)")
 CAPTURE_RE = re.compile(r"OCDEBUG_CAPTURE: ([^\r\n]+)")
 
 
@@ -165,6 +165,8 @@ def run(args: argparse.Namespace) -> dict:
         cmd.append(f"--seed={args.seed}")
     if args.frames is not None:
         cmd.append(f"--quit-after-frames={args.frames}")
+    if args.quit_on_gameover:
+        cmd.append("--quit-on-gameover")
     if args.save_at_frame:
         cmd.append(f"--save-at-frame={args.save_at_frame}")
     if args.startup:
@@ -285,6 +287,7 @@ def main() -> int:
     p.add_argument("--unthrottled", action="store_true", help="Run simulation ticks unthrottled")
     p.add_argument("--seed", type=int, help="Fixed random seed")
     p.add_argument("--frames", type=int, help="Quit after N simulation frames (--quit-after-frames)")
+    p.add_argument("--quit-on-gameover", action="store_true", help="Quit cleanly as soon as GameOver() is reached")
     p.add_argument("--save-at-frame", help="Save game at frame N (N:path)")
     p.add_argument("--scenpar", action="append", default=[], help="Scenario parameter Name=Value (repeatable)")
     p.add_argument("--capture-mode", choices=["world", "screen"], help="Enable frame capture mode")
