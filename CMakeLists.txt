@@ -25,6 +25,24 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 project (openclonk CXX C)
+
+option(USE_CCACHE "Use ccache or sccache if available to speed up rebuilds (Ninja/Makefiles, non-MSVC, non-Emscripten)" ON)
+if(USE_CCACHE AND NOT CMAKE_C_COMPILER_LAUNCHER AND NOT CMAKE_CXX_COMPILER_LAUNCHER
+		AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles"
+		AND NOT MSVC
+		AND NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+	find_program(OC_CCACHE_PROGRAM NAMES ccache sccache)
+	if(OC_CCACHE_PROGRAM)
+		message(STATUS "Using compiler cache: ${OC_CCACHE_PROGRAM}")
+		set(CMAKE_C_COMPILER_LAUNCHER "${OC_CCACHE_PROGRAM}")
+		set(CMAKE_CXX_COMPILER_LAUNCHER "${OC_CCACHE_PROGRAM}")
+	endif()
+endif()
+if((CMAKE_C_COMPILER_LAUNCHER OR CMAKE_CXX_COMPILER_LAUNCHER)
+		AND (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang"))
+	# Keep debug paths worktree-independent when sharing a compiler cache across checkouts.
+	add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.")
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 	set(OC_PLATFORM_WEB ON)
 	if(CMAKE_VERSION VERSION_LESS 3.16 OR HEADLESS_ONLY OR C4GROUP_TOOL_ONLY)
