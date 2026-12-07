@@ -24,7 +24,7 @@
 #include "platform/C4windowswrapper.h"
 #endif
 
-#include <epoxy/gl.h>
+#include "graphics/C4GL.h"
 
 #include "graphics/C4Draw.h"
 #include "graphics/C4Shader.h"

@@ -84,6 +84,10 @@ public:
 	static bool CheckConsistency();
 	static void RemoveSolidMasks();
 	static void PutSolidMasks();
+#ifdef OC_PLATFORM_WEB
+	static void RemoveSolidMasks(const C4Rect &where);
+	static void PutSolidMasks(const C4Rect &where);
+#endif
 
 	static std::unique_ptr<CSurface8> LoadMaskFromFile(class C4Group &hGroup, const char *szFilename);
 

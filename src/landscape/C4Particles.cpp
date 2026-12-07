@@ -1195,8 +1195,10 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 	pDraw->DeactivateBlitModulation();
 	pDraw->ResetBlitMode();
 	
+#ifndef OC_PLATFORM_WEB
 	glPrimitiveRestartIndex(0xffffffff);
 	glEnable(GL_PRIMITIVE_RESTART);
+#endif
 
 	// enable shader
 	C4ShaderCall call(pGL->GetSpriteShader(true, false, false));
@@ -1229,7 +1231,9 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 
 	accessMutex.Leave();
 
+#ifndef OC_PLATFORM_WEB
 	glDisable(GL_PRIMITIVE_RESTART);
+#endif
 }
 
 void C4ParticleList::Clear()
@@ -1290,12 +1294,18 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 	return chunk;
 }
 
+#ifndef OC_PLATFORM_WEB
 void C4ParticleSystem::CalculationThread::Execute()
 {
 	Particles.ExecuteCalculation();
 }
 
-C4ParticleSystem::C4ParticleSystem() : frameCounterAdvancedEvent(false)
+#endif
+
+C4ParticleSystem::C4ParticleSystem()
+#ifndef OC_PLATFORM_WEB
+	: frameCounterAdvancedEvent(false)
+#endif
 {
 	currentSimulationTime = 0;
 	globalParticles = 0;
@@ -1307,14 +1317,18 @@ C4ParticleSystem::~C4ParticleSystem()
 {
 	Clear();
 
+#ifndef OC_PLATFORM_WEB
 	calculationThread.SignalStop();
 	CalculateNextStep();
+#endif
 }
 
 void C4ParticleSystem::ExecuteCalculation()
 {
+#ifndef OC_PLATFORM_WEB
 	frameCounterAdvancedEvent.WaitFor(INFINITE);
 	frameCounterAdvancedEvent.Reset();
+#endif
 
 	int gameTime = Game.FrameCounter;
 	if (currentSimulationTime < gameTime)

@@ -171,11 +171,11 @@ namespace
 		{
 			// Fall back just in case
 			buf = (
-				"attribute vec3 oc_Position;\n"
-				"attribute vec3 oc_Normal;\n"
-				"attribute vec2 oc_TexCoord;\n"
-				"varying vec3 vtxNormal;\n"
-				"varying vec2 texcoord;\n"
+				"in vec3 oc_Position;\n"
+				"in vec3 oc_Normal;\n"
+				"in vec2 oc_TexCoord;\n"
+				"out vec3 vtxNormal;\n"
+				"out vec2 texcoord;\n"
 				"uniform mat4 projectionMatrix;\n"
 				"uniform mat4 modelviewMatrix;\n"
 				"uniform mat3 normalMatrix;\n"
@@ -197,8 +197,10 @@ namespace
 			);
 		}
 
+#ifndef OC_PLATFORM_WEB
 		if (pGL->Workarounds.ForceSoftwareTransform)
 			buf = "#define OC_WA_FORCE_SOFTWARE_TRANSFORM\n" + buf;
+#endif
 
 		if (LowMaxVertexUniformCount)
 			return "#define OC_WA_LOW_MAX_VERTEX_UNIFORM_COMPONENTS\n" + buf;
@@ -347,6 +349,10 @@ bool CStdGL::PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoad
 			// less it's probably a driver bug. So just keep going.
 			assert(max_texture_units >= 16);
 			max_texture_units = std::min<GLint>(max_texture_units, 16);
+#ifdef OC_PLATFORM_WEB
+			// All materials have a lit variant using light and ambient samplers.
+			max_texture_units -= 2;
+#endif
 
 			unsigned int active_texture_units = 0;
 			for(auto & TextureUnit : pass.TextureUnits)
@@ -693,9 +699,16 @@ namespace
 		assert(pGL->Workarounds.ForceSoftwareTransform);
 		glBindBuffer(GL_ARRAY_BUFFER, vbo);
 
-		const auto &original_vertices = mesh_instance.GetSharedVertices().empty() ? instance.GetSubMesh().GetVertices() : mesh_instance.GetSharedVertices();
+		const auto &local_vertices = instance.GetSubMesh().GetVertices();
+		const auto &original_vertices = local_vertices.empty() ? mesh_instance.GetSharedVertices() : local_vertices;
 		const size_t vertex_count = original_vertices.size();
 
+#ifdef OC_PLATFORM_WEB
+		std::vector<PretransformedMeshVertex> vertices(vertex_count);
+		for (size_t i = 0; i < vertex_count; ++i)
+			PretransformMeshVertex(&vertices[i], original_vertices[i], mesh_instance);
+		glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(vertices[0]), vertices.data(), GL_STREAM_DRAW);
+#else
 		// Unmapping the buffer may fail for certain reasons, in which case we need to try again.
 		do
 		{
@@ -708,6 +721,7 @@ namespace
 				PretransformMeshVertex(&buffer[i], original_vertices[i], mesh_instance);
 			}
 		} while (glUnmapBuffer(GL_ARRAY_BUFFER) == GL_FALSE);
+#endif
 		// Unbind the buffer so following rendering calls do not use it
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 	}
@@ -819,6 +833,7 @@ namespace
 			call.SetUniform4fv(C4SSU_MaterialEmission, 1, pass.Emissive);
 			call.SetUniform1f(C4SSU_MaterialShininess, pass.Shininess);
 
+#ifndef OC_PLATFORM_WEB
 			// Upload the current bone transformation matrices only if the shader uses them
 			if (!ForceSoftwareTransform && shader->HaveUniform(C4SSU_Bones))
 			{
@@ -833,6 +848,22 @@ namespace
 				else
 					glUniformMatrix4x3fv(shader->GetUniform(C4SSU_Bones), static_cast<GLsizei>(upload_count), GL_TRUE, upload_bones);
 			}
+#else
+			// Indices are relative to the shared or local vertex range. GLES3
+			// draws those indices directly and offsets the static UV attribute.
+			glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+			glBindBuffer(GL_ARRAY_BUFFER, vbo);
+			const GLint uv = shader->GetAttribute(C4SSA_TexCoord);
+			if (uv >= 0)
+			{
+				const auto offset = vertex_buffer_offset + offsetof(StdMeshVertex, u);
+				glVertexAttribPointer(uv, 2, GL_FLOAT, GL_FALSE, sizeof(StdMeshVertex),
+				                      reinterpret_cast<const void *>(offset));
+				glEnableVertexAttribArray(uv);
+			}
+			else
+				glDisableVertexAttribArray(C4SSA_TexCoord);
+#endif
 
 			if (ForceSoftwareTransform)
 			{
@@ -916,9 +947,13 @@ namespace
 			pDraw->scriptUniform.Apply(call);
 
 			size_t vertex_count = 3 * instance.GetNumFaces();
+#ifdef OC_PLATFORM_WEB
+			glDrawElements(GL_TRIANGLES, vertex_count, GL_UNSIGNED_INT, reinterpret_cast<const void *>(index_buffer_offset));
+#else
 			assert (vertex_buffer_offset % sizeof(StdMeshVertex) == 0);
 			size_t base_vertex = vertex_buffer_offset / sizeof(StdMeshVertex);
 			glDrawElementsBaseVertex(GL_TRIANGLES, vertex_count, GL_UNSIGNED_INT, reinterpret_cast<void*>(index_buffer_offset), base_vertex);
+#endif
 			call.Finish();
 
 			if(!pass.DepthCheck)
@@ -1020,16 +1055,20 @@ namespace
 			}
 
 			// Check if we should draw in wireframe or normal mode
+#ifndef OC_PLATFORM_WEB
 			if(dwBlitMode & C4GFXBLIT_WIREFRAME)
 				glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+#endif
 
 			// Render each submesh
 			for (unsigned int i = 0; i < mesh.GetNumSubMeshes(); ++i)
 				RenderSubMeshImpl(projectionMatrix, modelviewMatrix, normalMatrixTranspose, instance, instance.GetSubMeshOrdered(i), dwModClr, dwBlitMode, dwPlayerColor, ctx, parity, bone_ssc, bones_data, bone_count);
 
 			// reset old mode to prevent rendering errors
+#ifndef OC_PLATFORM_WEB
 			if(dwBlitMode & C4GFXBLIT_WIREFRAME)
 				glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+#endif
 
 			glBindVertexArray(0);
 		}

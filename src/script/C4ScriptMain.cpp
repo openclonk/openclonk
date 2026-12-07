@@ -23,7 +23,7 @@
 
 int usage(const char *argv0)
 {
-	fprintf(stderr, "Usage:\n%s -e <script>\n%s <file>\n", argv0, argv0);
+	fprintf(stderr, "Usage:\n%s [--check] -e <script>\n%s [--check] <file>\n", argv0, argv0);
 	return 1;
 }
 

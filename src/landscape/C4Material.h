@@ -91,6 +91,7 @@ public:
 	C4MaterialCoreShape MapChunkType;
 	int32_t  Density;
 	int32_t  Friction;
+	std::string HitCallback; // global script function for object impacts
 	int32_t  DigFree;
 	int32_t  BlastFree;
 	C4ID Dig2Object;
@@ -155,6 +156,7 @@ public:
 	int32_t DefaultMatTex;      // texture used for single pixel values
 
 	C4Facet PXSFace;        // loose pixel facet
+	C4AulFunc *ObjectHitFunc{nullptr}; // resolved HitCallback
 
 	void UpdateScriptPointers(); // set all material script pointers
 };
@@ -167,6 +169,7 @@ public:
 public:
 	int32_t Num;
 	std::unique_ptr<C4Material[]> Map;
+	bool HasObjectHitCallbacks{false};
 	std::unique_ptr<C4MaterialReaction *[]> ppReactionMap;
 	int32_t max_shape_width,max_shape_height; // maximum size of the largest polygon in any of the used shapes
 

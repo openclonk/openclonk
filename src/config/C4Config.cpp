@@ -518,10 +518,21 @@ void C4ConfigGeneral::DeterminePaths()
 	{
 		TempPath = "/tmp/";
 	}
+#else
+	// Platforms without a native executable path use the working directory.
+	ExePath = GetWorkingDirectory();
+	AppendBackslash(ExePath);
+#ifdef OC_PLATFORM_WEB
+	TempPath = "/oc/tmp/";
+#else
+	TempPath = "/tmp/";
+#endif
 #endif
 
 	// Find system-wide data path
-#if defined(_WIN32)
+#if defined(OC_PLATFORM_WEB)
+	SystemDataPath = "/oc/assets";
+#elif defined(_WIN32)
 	// Use ExePath: on windows, everything is installed to one directory
 	SystemDataPath = ExePath;
 #elif defined(__APPLE__)
@@ -554,7 +565,11 @@ void C4ConfigGeneral::DeterminePaths()
 #elif defined(__APPLE__)
 		UserDataPath = "$HOME/Library/Application Support/" C4ENGINENAME;
 #else
+#ifdef OC_PLATFORM_WEB
+		UserDataPath = "/oc/user";
+#else
 		UserDataPath = "$HOME/.clonk/" C4ENGINENICK;
+#endif
 #endif
 	}
 	C4Config::ExpandEnvironmentVariables(&UserDataPath);

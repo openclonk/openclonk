@@ -364,7 +364,23 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 	const GLuint vbo = bo[0];
 	const GLuint ibo = bo[1];
 
+#ifdef OC_PLATFORM_WEB
+	// WebGL 2 draws wireframes as line primitives.
+	const GLuint *triangles = triangulator.GetIndices();
+	std::vector<GLuint> edges;
+	edges.reserve(2 * triangulator.GetNIndices());
+	for (size_t i = 0; i + 2 < triangulator.GetNIndices(); i += 3)
+	{
+		const GLuint a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+		edges.insert(edges.end(), {a, b, b, c, c, a});
+	}
+	const auto *indices = edges.data();
+	const size_t indexCount = edges.size();
+#else
 	glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+	const auto *indices = triangulator.GetIndices();
+	const size_t indexCount = triangulator.GetNIndices();
+#endif
 
 	// Upload vertices
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -381,14 +397,14 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 
 	// Upload indices
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-	if (ibo_size < triangulator.GetNIndices())
+	if (ibo_size < indexCount)
 	{
-		glBufferData(GL_ELEMENT_ARRAY_BUFFER, triangulator.GetNIndices() * sizeof(GLuint), triangulator.GetIndices(), GL_STREAM_DRAW);
-		ibo_size = triangulator.GetNIndices();
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, indexCount * sizeof(GLuint), indices, GL_STREAM_DRAW);
+		ibo_size = indexCount;
 	}
 	else
 	{
-		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, triangulator.GetNIndices() * sizeof(GLuint), triangulator.GetIndices());
+		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, indexCount * sizeof(GLuint), indices);
 	}
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
@@ -410,11 +426,17 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 	const float y_offset[] = { 0.0f, 0.0f };
 	call.SetUniform2fv(C4FoWRSU_VertexOffset, 1, y_offset);
 
-	glDrawElements(GL_TRIANGLES, triangulator.GetNIndices(), GL_UNSIGNED_INT, nullptr);
+#ifdef OC_PLATFORM_WEB
+	glDrawElements(GL_LINES, indexCount, GL_UNSIGNED_INT, nullptr);
+#else
+	glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+#endif
 
 	// Reset GL state
 	glBindVertexArray(0);
+#ifndef OC_PLATFORM_WEB
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+#endif
 
 	// Assume the capacity stays the same:
 	vertices.resize(0);

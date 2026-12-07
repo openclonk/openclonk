@@ -18,6 +18,9 @@
 /* Main class to run the game */
 
 #include "C4Include.h"
+#ifdef OC_PLATFORM_WEB
+#include <emscripten.h>
+#endif
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Game.h"
 
@@ -2517,6 +2520,9 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 
 	// Success
 	Log(LoadResStr("IDS_CNS_GAMESAVED"));
+#ifdef OC_PLATFORM_WEB
+	EM_ASM({ if (Module.onOpenClonkFilesChanged) Module.onOpenClonkFilesChanged(); });
+#endif
 	return true;
 }
 

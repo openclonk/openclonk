@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenClonk</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./shell.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>OpenClonk</h1>
+      <p id="status" role="status">Preparing OpenClonk…</p>
+      <progress id="progress" aria-label="Game download progress" hidden></progress>
+      <div class="actions">
+        <button id="cancel" type="button" hidden>Cancel loading</button>
+        <button id="retry" type="button" hidden>Retry</button>
+        <button id="reload" type="button" hidden>Back to launcher</button>
+      </div>
+    </header>
+
+    <noscript>JavaScript is required to play OpenClonk in the browser.</noscript>
+
+    <section id="launcher" class="panel" aria-label="Game setup" hidden>
+      <form id="launch-form">
+        <div class="field">
+          <label for="scenario">Scenario or save</label>
+          <select id="scenario" required></select>
+        </div>
+        <div class="field">
+          <label for="player">Player</label>
+          <select id="player" required></select>
+        </div>
+        <button id="start" class="primary" type="submit" disabled>Start game</button>
+      </form>
+      <form id="create-form">
+        <div class="field">
+          <label for="player-name">New player name</label>
+          <input id="player-name" type="text" maxlength="30" autocomplete="off" required>
+        </div>
+        <button id="create" type="submit">Create player</button>
+      </form>
+    </section>
+
+    <section id="game" aria-label="Game" hidden>
+      <div class="actions game-actions">
+        <button id="audio" type="button">Enable sound</button>
+        <button id="fullscreen" type="button">Fullscreen</button>
+        <button id="save-game" type="button" disabled>Quick save</button>
+        <button id="end-game" type="button" disabled>End game</button>
+      </div>
+      <canvas id="canvas" tabindex="0" width="1280" height="720" aria-label="OpenClonk game">
+        Your browser does not support canvas.
+      </canvas>
+    </section>
+
+    <section id="files" class="panel" aria-labelledby="files-heading" hidden>
+      <h2 id="files-heading">Player files and saves</h2>
+      <p id="storage-status" role="status"></p>
+      <div class="file-actions">
+        <div class="field">
+          <label for="import-file">Import a packed .ocp or .ocs file</label>
+          <input id="import-file" type="file" accept=".ocp,.ocs">
+        </div>
+        <div class="field">
+          <label for="export-file">File to export</label>
+          <select id="export-file"></select>
+        </div>
+        <button id="export" type="button" disabled>Download file</button>
+        <button id="sync" type="button">Save to browser</button>
+      </div>
+      <p id="file-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

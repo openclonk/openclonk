@@ -26,7 +26,7 @@
 
 #ifndef USE_CONSOLE
 
-#ifdef USE_SDL_MAINLOOP
+#if defined(USE_SDL_MAINLOOP) && !defined(OC_PLATFORM_WEB)
 static const int REQUESTED_GL_CTX_MAJOR = 3;
 static const int REQUESTED_GL_CTX_MINOR = 2;
 #endif
@@ -106,7 +106,16 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	if (!pGL) return false;
 	// store window
 	this->pWindow = pWindow;
+#ifdef OC_PLATFORM_WEB
+	if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES) != 0 ||
+	    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) != 0 ||
+	    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) != 0 ||
+	    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0) != 0)
+		return pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).getData());
+	pGL->Workarounds.ForceSoftwareTransform = true;
+#endif
 	ctx = SDL_GL_CreateContext(pWindow->window);
+#ifndef OC_PLATFORM_WEB
 	if (!ctx)
 	{
 		LogSilentF("  gl: OpenGL %d.%d not available; falling back to 3.1 emergency context.", REQUESTED_GL_CTX_MAJOR, REQUESTED_GL_CTX_MINOR);
@@ -115,6 +124,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 		pGL->Workarounds.ForceSoftwareTransform = true;
 		ctx = SDL_GL_CreateContext(pWindow->window);
 	}
+#endif
 	if (!ctx)
 	{
 		return pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());

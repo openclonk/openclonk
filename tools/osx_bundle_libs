@@ -51,6 +51,7 @@ _plugins_folder_path="${_contents_folder}/PlugIns"
 # Get tool names/paths from the environment in case we're cross compiling
 _otool="${OTOOL:-otool}"
 _install_name_tool="${INSTALL_NAME_TOOL:-install_name_tool}"
+_codesign="${CODESIGN:-codesign}"
 
 if [ -n "${TARGET_BUILD_DIR}" ]; then
 	cd "${TARGET_BUILD_DIR}"
@@ -149,10 +150,10 @@ bundle_dependencies "${_executable_path}"
 
 # sdl2-compat (which Homebrew's "sdl2" now is) loads SDL3 at runtime via
 # dlopen() from @loader_path, so otool doesn't list it as a dependency.
-if [ -e "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" ] && [ ! -e "${_frameworks_folder_path}/libSDL3.dylib" ] \
-	&& strings "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" | grep -q 'libSDL3.dylib'; then
-	_sdl3=""
-	if command -v brew >/dev/null; then
+if [ -n "${SDL2_RUNTIME_LIBRARY}" ] || { [ -e "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" ] \
+	&& strings "${_frameworks_folder_path}/libSDL2-2.0.0.dylib" | grep -q 'libSDL3.dylib'; }; then
+	_sdl3="${SDL2_RUNTIME_LIBRARY}"
+	if [ -z "${_sdl3}" ] && command -v brew >/dev/null; then
 		_sdl3="$(brew --prefix sdl3 2>/dev/null)/lib/libSDL3.0.dylib"
 	fi
 	if [ ! -e "${_sdl3}" ]; then
@@ -189,9 +190,9 @@ fi
 
 # install_name_tool invalidates code signatures, and arm64 binaries must be
 # signed to run at all, so re-sign everything ad hoc.
-if command -v codesign >/dev/null; then
+if command -v "${_codesign}" >/dev/null; then
 	# Qt framework binaries are bundled without a .dylib suffix (QtCore, ...)
 	for _f in "${_frameworks_folder_path}"/* "${_plugins_folder_path}"/*/* "${_executable_path}"; do
-		[ -f "${_f}" ] && codesign --force -s - "${_f}"
+		[ -f "${_f}" ] && "${_codesign}" --force -s - "${_f}"
 	done
 fi

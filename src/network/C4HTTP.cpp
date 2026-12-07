@@ -13,6 +13,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#ifndef OC_PLATFORM_WEB
 #include "network/C4HTTP.h"
 #include "network/C4InteractiveThread.h"
 #include "C4Version.h"
@@ -179,6 +180,17 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 	curl_easy_setopt(curl, CURLOPT_VERBOSE, 1);
 #endif
 	curl_easy_setopt(curl, CURLOPT_URL, URL.c_str());
+#if defined(_WIN32) && defined(CURLSSLOPT_NATIVE_CA)
+	// OpenSSL-based Windows packages may carry a CA path from the build machine.
+	// Use Windows roots and avoid loading that build-time file or directory.
+	const auto *curl_version = curl_version_info(CURLVERSION_NOW);
+	if (curl_version && curl_version->ssl_version && SEqual2(curl_version->ssl_version, "OpenSSL/") &&
+	    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA)) == CURLE_OK)
+	{
+		curl_easy_setopt(curl, CURLOPT_CAINFO, nullptr);
+		curl_easy_setopt(curl, CURLOPT_CAPATH, nullptr);
+	}
+#endif
 	curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, C4ENGINENAME "/" C4VERSION );
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, C4HTTPQueryTimeout);
@@ -339,4 +351,4 @@ void C4HTTPClient::SetExpectedResponseType(C4HTTPClient::ResponseType type)
 		break;
 	};
 }
-
+#endif // OC_PLATFORM_WEB

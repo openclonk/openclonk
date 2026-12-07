@@ -396,6 +396,9 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		int32_t viewport_player = viewport->Player;
 		viewport->Player = NO_OWNER;
 
+#ifdef OC_PLATFORM_WEB
+		std::vector<BYTE> rgba_row(static_cast<size_t>(bkWdt) * 4);
+#endif
 		// blit all tiles needed
 		for (int32_t iY = 0; iY < lHgt; iY += bkHgt)
 		{
@@ -416,9 +419,11 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 				bkFct.Set(FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
 				// draw there
 				viewport->Draw(bkFct, true, false);
-				// render
+#ifndef OC_PLATFORM_WEB
+				// The browser reads the framebuffer before yielding the frame.
 				FullScreen.pSurface->PageFlip();
 				FullScreen.pSurface->PageFlip();
+#endif
 
 				// get output (locking primary!)
 				if (FullScreen.pSurface->Lock())
@@ -426,7 +431,17 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 					// transfer each pixel - slooow...
 					for (int32_t iY2 = 0; iY2 < bkHgt2; ++iY2)
 					{
-#ifndef USE_CONSOLE
+#if defined(OC_PLATFORM_WEB)
+						glReadPixels(0, FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1,
+						             GL_RGBA, GL_UNSIGNED_BYTE, rgba_row.data());
+						auto *bgr = reinterpret_cast<BYTE *>(png->GetRow(iY + iY2)) + iX * 3;
+						for (int32_t x = 0; x < bkWdt2; ++x)
+						{
+							bgr[x * 3] = rgba_row[x * 4 + 2];
+							bgr[x * 3 + 1] = rgba_row[x * 4 + 1];
+							bgr[x * 3 + 2] = rgba_row[x * 4];
+						}
+#elif !defined(USE_CONSOLE)
 						glReadPixels(0, FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1, GL_BGR, GL_UNSIGNED_BYTE, reinterpret_cast<BYTE *>(png->GetRow(iY + iY2)) + iX * 3);
 #else
 						for (int32_t iX2 = 0; iX2 < bkWdt2; ++iX2)

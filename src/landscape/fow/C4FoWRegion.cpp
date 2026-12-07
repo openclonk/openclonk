@@ -49,10 +49,62 @@ C4FoWRegion::~C4FoWRegion()
 }
 
 #ifndef USE_CONSOLE
+#ifdef OC_PLATFORM_WEB
+namespace
+{
+bool CopyFogHistory(GLuint readFbo, GLuint drawFbo, const C4Surface &source, const C4Surface &target)
+{
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFbo);
+	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.texture->texName, 0);
+	const GLenum drawStatus = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
+	if (drawStatus != GL_FRAMEBUFFER_COMPLETE)
+	{
+		LogF("  gl: Fog history draw framebuffer incomplete (0x%x)", drawStatus);
+		return false;
+	}
+
+	// Initialize the newly exposed area to the same value as the desktop path.
+	const GLfloat darkness[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+	glClearBufferfv(GL_COLOR, 0, darkness);
+	if (!source.texture) return true;
+
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
+	glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, source.texture->texName, 0);
+	const GLenum readStatus = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER);
+	if (readStatus != GL_FRAMEBUFFER_COMPLETE)
+	{
+		LogF("  gl: Fog history read framebuffer incomplete (0x%x)", readStatus);
+		return false;
+	}
+
+	// The two halves store separate passes and are aligned to their top edges.
+	const int sourceHalf = source.Hgt / 2;
+	const int targetHalf = target.Hgt / 2;
+	for (int pass = 1; pass <= 2; ++pass)
+	{
+		const int sourceTop = pass * sourceHalf;
+		const int targetTop = pass * targetHalf;
+		glBlitFramebuffer(0, sourceTop - sourceHalf, source.Wdt, sourceTop,
+		                  0, targetTop - sourceHalf, source.Wdt, targetTop,
+		                  GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	}
+	return true;
+}
+}
+#endif
+
 bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 {
 	// Flip texture
 	pSurface.swap(pBackSurface);
+
+#ifdef OC_PLATFORM_WEB
+	if (!hFrameBufDraw)
+	{
+		glGenFramebuffers(1, &hFrameBufDraw);
+		glGenFramebuffers(1, &hFrameBufRead);
+	}
+#endif
 
 	// Can simply reuse old texture?
 	if (pSurface->Wdt < Region.Wdt || (pSurface->Hgt / 2) < Region.Hgt)
@@ -72,6 +124,27 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 		// Create the new surfaces
 		auto pNewSurface = std::make_unique<C4Surface>();
 		auto pNewBackSurface = std::make_unique<C4Surface>();
+#ifdef OC_PLATFORM_WEB
+		if (!pNewSurface->Create(iWdt, iHgt, C4SF_Unlocked) ||
+		    !pNewBackSurface->Create(iWdt, iHgt, C4SF_Unlocked))
+		{
+			pSurface.swap(pBackSurface);
+			return false;
+		}
+		const bool scissor = glIsEnabled(GL_SCISSOR_TEST);
+		if (scissor) glDisable(GL_SCISSOR_TEST);
+		const bool copied = CopyFogHistory(hFrameBufRead, hFrameBufDraw, *pSurface, *pNewSurface) &&
+		                    CopyFogHistory(hFrameBufRead, hFrameBufDraw, *pBackSurface, *pNewBackSurface);
+		if (scissor) glEnable(GL_SCISSOR_TEST);
+		if (!copied)
+		{
+			pSurface.swap(pBackSurface);
+			glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
+			return false;
+		}
+		pSurface = std::move(pNewSurface);
+		pBackSurface = std::move(pNewBackSurface);
+#else
 		if (!pNewSurface->Create(iWdt, iHgt))
 			return false;
 		if (!pNewBackSurface->Create(iWdt, iHgt))
@@ -121,6 +194,7 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 
 		pSurface->Unlock();
 		pBackSurface->Unlock();
+#endif
 	}
 
 	// Cannot bind empty surface
@@ -150,6 +224,10 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 	if (status1 != GL_FRAMEBUFFER_COMPLETE ||
 	   (pBackSurface && status2 != GL_FRAMEBUFFER_COMPLETE))
 	{
+#ifdef OC_PLATFORM_WEB
+		LogF("  gl: Fog framebuffer incomplete (read 0x%x, draw 0x%x)", status1, status2);
+		pSurface.swap(pBackSurface);
+#endif
 		glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
 		return false;
 	}

@@ -22,6 +22,11 @@
       <dd>
         <text>Loads and saves the configuration from the specified file instead of the default configuration file or the Windows registry.</text>
       </dd>
+      <dt id="world-smoke">--world-smoke=AbsoluteFilename.png</dt>
+      <dd>
+        <text>Opt-in scenario smoke test for graphical player mode. After 60 simulation frames, saves a full-landscape screenshot at one image pixel per landscape pixel, waits for image saving, and quits normally five frames later. Supply --fullscreen, a scenario, and a player profile. The output directory must exist; use a fresh absolute filename.</text>
+        <text>Logs OCWORLD_CAPTURE_READY or OCWORLD_CAPTURE_FAILED, then OCWORLD_SMOKE_COMPLETE. Capture failure does not set a special process exit code: automation must check the log markers and validate the PNG. Startup failures or a paused game can prevent capture, so callers must enforce a timeout. This option does not provide headless rendering.</text>
+      </dd>
       <dt id="record">--record</dt>
       <dd>
         <text>The round is recorded.</text>

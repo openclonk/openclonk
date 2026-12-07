@@ -109,3 +109,8 @@ if (GTEST_FOUND AND GMOCK_FOUND)
 else()
 	message(STATUS "Could NOT find GoogleTest; unit tests are disabled")
 endif()
+
+# Does not require GTest/GMock; exercises the public standalone CLI.
+add_test(NAME c4script_check_exit
+    COMMAND ${CMAKE_COMMAND} -DC4SCRIPT=$<TARGET_FILE:c4script>
+        -P ${CMAKE_CURRENT_LIST_DIR}/C4ScriptCheck.cmake)

@@ -18,6 +18,9 @@
 /* Player data at runtime */
 
 #include "C4Include.h"
+#ifdef OC_PLATFORM_WEB
+#include <emscripten.h>
+#endif
 #include "player/C4Player.h"
 
 #include "control/C4GameControl.h"
@@ -465,6 +468,10 @@ bool C4Player::Save()
 	}
 	// finish update
 	if (pDRes && fOfficial) pDRes->FinishDerive();
+#ifdef OC_PLATFORM_WEB
+	if (LocalControl)
+		EM_ASM({ if (Module.onOpenClonkFilesChanged) Module.onOpenClonkFilesChanged(); });
+#endif
 	// Success
 	return true;
 }

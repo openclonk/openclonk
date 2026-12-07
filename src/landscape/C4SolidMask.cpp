@@ -441,7 +441,15 @@ C4SolidMask::~C4SolidMask()
 
 void C4SolidMask::RemoveSolidMasks()
 {
+#ifdef OC_PLATFORM_WEB
+	RemoveSolidMasks(C4Rect(0, 0, ::Landscape.GetWidth(), ::Landscape.GetHeight()));
+}
+
+void C4SolidMask::RemoveSolidMasks(const C4Rect &SolidMaskRect)
+{
+#else
 	C4Rect SolidMaskRect(0,0,::Landscape.GetWidth(),::Landscape.GetHeight());
+#endif
 	C4SolidMask *pSolid;
 	for (pSolid = C4SolidMask::Last; pSolid; pSolid = pSolid->Prev)
 	{
@@ -451,7 +459,15 @@ void C4SolidMask::RemoveSolidMasks()
 
 void C4SolidMask::PutSolidMasks()
 {
+#ifdef OC_PLATFORM_WEB
+	PutSolidMasks(C4Rect(0, 0, ::Landscape.GetWidth(), ::Landscape.GetHeight()));
+}
+
+void C4SolidMask::PutSolidMasks(const C4Rect &SolidMaskRect)
+{
+#else
 	C4Rect SolidMaskRect(0,0,::Landscape.GetWidth(),::Landscape.GetHeight());
+#endif
 	C4SolidMask *pSolid;
 	// Restore Solidmasks
 	for (pSolid = C4SolidMask::First; pSolid; pSolid = pSolid->Next)

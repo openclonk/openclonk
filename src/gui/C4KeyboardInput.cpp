@@ -27,10 +27,10 @@
 #ifdef HAVE_SDL
 #include <SDL3/SDL.h>
 #endif
-
 #ifdef USE_SDL_MAINLOOP
 // Required for KeycodeToString translation table.
 #include "platform/C4App.h"
+C4KeyCode SDLKeycodeFromString(const char *name);
 #endif
 
 /* ----------------- Key maps ------------------ */

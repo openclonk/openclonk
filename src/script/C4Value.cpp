@@ -283,17 +283,14 @@ void C4ValueNumbers::Denumerate()
 		LoadedValue.Denumerate(this);
 }
 
-uint32_t C4ValueNumbers::GetNumberForValue(C4Value * v)
+uint32_t C4ValueNumbers::GetNumberForValue(const C4Value &value)
 {
-	// This is only used for C4Values containing pointers
-	// Assume that all pointers have the same size
-	if (ValueNumbers.find(v->GetData()) == ValueNumbers.end())
-	{
-		ValuesToSave.push_back(v);
-		ValueNumbers[v->GetData()] = ValuesToSave.size();
-		return ValuesToSave.size();
-	}
-	return ValueNumbers[v->GetData()];
+	const auto existing = ValueNumbers.find(value.GetData());
+	if (existing != ValueNumbers.end()) return existing->second;
+	ValuesToSave.push_back(value);
+	const auto number = static_cast<uint32_t>(ValuesToSave.size());
+	ValueNumbers.emplace(value.GetData(), number);
+	return number;
 }
 
 void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
@@ -349,7 +346,7 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 
 	case 'E':
 		if (!deserializing)
-			iTmp = numbers->GetNumberForValue(this);
+			iTmp = numbers->GetNumberForValue(*this);
 		pComp->Value(iTmp);
 		if (deserializing)
 		{
@@ -527,9 +524,9 @@ void C4ValueNumbers::CompileFunc(StdCompiler * pComp)
 			int32_t iSize = ValuesToSave.size();
 			pComp->Value(iSize);
 		}
-		for(std::list<C4Value *>::iterator i = ValuesToSave.begin(); i != ValuesToSave.end(); ++i)
+		for (auto i = ValuesToSave.begin(); i != ValuesToSave.end(); ++i)
 		{
-			CompileValue(pComp, *i);
+			CompileValue(pComp, &*i);
 			if (i != ValuesToSave.end()) pComp->Separator(StdCompiler::SEP_SEP);
 		}
 	}

@@ -304,6 +304,16 @@ int CPNGFile::GetBitsPerPixel()
 	return 0;
 }
 
+#ifdef OC_PLATFORM_WEB
+void CPNGFile::ScheduleSaving(CPNGFile *png, const char *filename)
+{
+	std::unique_ptr<CPNGFile> image(png);
+	if (!image->Save(filename))
+		LogF("Could not save screenshot: %s", filename);
+}
+
+void CPNGFile::WaitForSaves() {}
+#else
 /* Background-threaded screenshot saving */
 
 class CPNGSaveThread : public StdThread
@@ -380,3 +390,4 @@ void CPNGFile::WaitForSaves()
 #endif
 	}
 }
+#endif // OC_PLATFORM_WEB

@@ -22,6 +22,9 @@
 #include "c4group/C4GroupSet.h"
 #include "graphics/C4DrawGL.h"
 #include "landscape/C4Landscape.h"
+#ifdef OC_PLATFORM_WEB
+#include "landscape/C4SolidMask.h"
+#endif
 #include "landscape/C4Texture.h"
 #include "landscape/fow/C4FoWRegion.h"
 #include "lib/StdColors.h"
@@ -137,11 +140,7 @@ bool C4LandscapeRenderGL::ReInit(int32_t iWidth, int32_t iHeight)
 	this->iWidth = iWidth;
 	this->iHeight = iHeight;
 
-	// Clear old landscape textures
-	for (auto & Surface : Surfaces)
-	{
-		Surface.reset();
-	}
+	ClearLandscapeTexture();
 
 	// Allocate new landscape textures
 	if (!InitLandscapeTexture())
@@ -156,12 +155,7 @@ void C4LandscapeRenderGL::Clear()
 {
 	ClearShaders();
 
-	// free textures
-	int i;
-	for (i = 0; i < C4LR_SurfaceCount; i++)
-	{
-		Surfaces[i].reset();
-	}
+	ClearLandscapeTexture();
 	if (hMaterialTexture && !bMaterialTextureCached) glDeleteTextures(1, &hMaterialTexture);
 	hMaterialTexture = 0;
 	bMaterialTextureCached = false;
@@ -187,28 +181,123 @@ void C4LandscapeRenderGL::Clear()
 	}
 }
 
+#ifdef OC_PLATFORM_WEB
+namespace
+{
+// The scaler can sample up to three pixels away, plus a linear-filter tap.
+constexpr int MetadataHalo = 4;
+constexpr int MetadataTileSize = 512;
+constexpr size_t MetadataCacheLimit = 64 * 1024 * 1024;
+
+size_t MetadataBytes(const C4Rect &rect)
+{
+	return static_cast<size_t>(rect.Wdt) * rect.Hgt * C4LR_SurfaceCount * C4LR_BytesPerSurface;
+}
+
+class ScopedTerrainMaskRemoval
+{
+	const C4Rect rect;
+
+public:
+	explicit ScopedTerrainMaskRemoval(const C4Rect &rect) : rect(rect)
+	{
+		C4SolidMask::RemoveSolidMasks(rect);
+	}
+	~ScopedTerrainMaskRemoval()
+	{
+		C4SolidMask::PutSolidMasks(rect);
+	}
+};
+}
+#endif
+
+void C4LandscapeRenderGL::ClearLandscapeTexture()
+{
+#ifdef OC_PLATFORM_WEB
+	metadataTiles.clear();
+	metadataCacheBytes = 0;
+	metadataSource = nullptr;
+#else
+	surfaces = {};
+#endif
+}
+
 bool C4LandscapeRenderGL::InitLandscapeTexture()
 {
-	// Don't round up to the nearest power-of-two here. Modern
-	// hardware should handle NPOT-textures just fine, and they
-	// are already used in other places in Clonk. This avoids
-	// accessing one row or column of pixels below the actually
-	// used surface in the shader, which can lead to strange
-	// one-pixel edges at the bottom or right of the landscape
-	// (see e.g. http://bugs.openclonk.org/view.php?id=771).
-	int iSfcWdt = iWidth;
-	int iSfcHgt = iHeight;
-
-	// Create our surfaces
-	for(auto & Surface : Surfaces)
+#ifdef OC_PLATFORM_WEB
+	int limit = pDraw->MaxTexSize;
+#ifdef OC_WEB_LANDSCAPE_TEXTURE_CAP
+	// Allow integration tests to exercise the large-landscape path on a high-capability GPU.
+	limit = std::min(limit, static_cast<int>(OC_WEB_LANDSCAPE_TEXTURE_CAP));
+#endif
+	metadataTileSize = std::min(MetadataTileSize, limit - 2 * MetadataHalo);
+	if (metadataTileSize <= 0)
 	{
-		Surface = std::make_unique<C4Surface>();
-		if(!Surface->Create(iSfcWdt, iSfcHgt))
+		LogF("  gl: Landscape texture limit %d is too small for tile borders", limit);
+		return false;
+	}
+	LogF("  gl: Terrain metadata for %dx%d uses %d-pixel tiles, %d-pixel borders, %zu MiB cache limit",
+	     iWidth, iHeight, metadataTileSize, MetadataHalo, MetadataCacheLimit / (1024 * 1024));
+	return true;
+#else
+	// Keep exact pixel dimensions so the world edge matches the texture edge.
+	return CreateMetadataSurfaces(surfaces, iWidth, iHeight);
+#endif
+}
+
+bool C4LandscapeRenderGL::CreateMetadataSurfaces(MetadataSurfaces &target, int width, int height, int flags)
+{
+	for (auto &surface : target)
+	{
+		surface = std::make_unique<C4Surface>();
+		if (!surface->Create(width, height, flags))
 			return false;
 	}
-
 	return true;
 }
+
+#ifdef OC_PLATFORM_WEB
+C4LandscapeRenderGL::MetadataTile *C4LandscapeRenderGL::GetMetadataTile(int x, int y)
+{
+	C4Rect textureRect(x, y, std::min(metadataTileSize, iWidth - x), std::min(metadataTileSize, iHeight - y));
+	textureRect.Enlarge(MetadataHalo);
+	textureRect.Intersect(C4Rect(0, 0, iWidth, iHeight));
+
+	auto it = std::find_if(metadataTiles.begin(), metadataTiles.end(), [&](const MetadataTile &tile)
+	{
+		return tile.textureRect == textureRect;
+	});
+	if (it != metadataTiles.end())
+		metadataTiles.splice(metadataTiles.begin(), metadataTiles, it);
+	else
+	{
+		const size_t bytes = MetadataBytes(textureRect);
+		while (!metadataTiles.empty() && metadataCacheBytes + bytes > MetadataCacheLimit)
+		{
+			metadataCacheBytes -= MetadataBytes(metadataTiles.back().textureRect);
+			metadataTiles.pop_back();
+		}
+		MetadataTile tile;
+		tile.textureRect = tile.dirty = textureRect;
+		if (!CreateMetadataSurfaces(tile.surfaces, textureRect.Wdt, textureRect.Hgt, C4SF_Streamed))
+			return nullptr;
+		metadataTiles.push_front(std::move(tile));
+		metadataCacheBytes += bytes;
+	}
+
+	MetadataTile &tile = metadataTiles.front();
+	if (tile.dirty.Wdt && tile.dirty.Hgt)
+	{
+		// The live landscape contains vehicle collision masks. Read the real
+		// terrain throughout the metadata region and its bias neighborhood.
+		ScopedTerrainMaskRemoval masks(GetAffectedRect(tile.dirty));
+		if (!UpdateMetadata(tile.dirty, metadataSource, tile.surfaces, tile.textureRect))
+			return nullptr;
+		tile.dirty.Default();
+	}
+	return &tile;
+}
+#endif
 
 bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 {
@@ -235,24 +324,38 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	GLint iMaxTexSize, iMaxTexLayers;
 	glGetIntegerv(GL_MAX_TEXTURE_SIZE, &iMaxTexSize);
 	glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &iMaxTexLayers);
+#ifdef OC_PLATFORM_WEB
+	// Downsample large material packs without changing their world-space repeat.
+	const int MaxMaterialDimension = 512;
+	iMaterialWidth = iTexWdt;
+	iMaterialHeight = iTexHgt;
+	iTexWdt = std::min(iTexWdt, MaxMaterialDimension);
+	iTexHgt = std::min(iTexHgt, MaxMaterialDimension);
+	if (iTexWdt > iMaxTexSize || iTexHgt > iMaxTexSize)
+	{
+		LogF("  gl: Material texture array needs %dx%d per layer (texture limit %d)", iTexWdt, iTexHgt, iMaxTexSize);
+		return false;
+	}
+#else
 	if (iTexWdt > iMaxTexSize || iTexHgt > iMaxTexSize)
 	{
 		iTexWdt = std::min(iTexWdt, iMaxTexSize);
 		iTexHgt = std::min(iTexHgt, iMaxTexSize);
 		LogF("   gl: Material textures too large, GPU only supports %dx%d! Cropping might occur!", iMaxTexSize, iMaxTexSize);
 	}
-	if(iMaterialTextureDepth >= iMaxTexLayers)
-	{
-		LogF("   gl: Too many material textures! GPU only supports 3D texture depth of %d!", iMaxTexSize);
-		return false;
-	}
 	iMaterialWidth = iTexWdt;
 	iMaterialHeight = iTexHgt;
+#endif
+	if (iMaterialTextureDepth > iMaxTexLayers)
+	{
+		LogF("  gl: Material texture array needs %d layers (array-layer limit %d)", iMaterialTextureDepth, iMaxTexLayers);
+		return false;
+	}
 
 	// Check persistent GL_TEXTURE_2D_ARRAY cache across rounds (keyed by exact ordered slot fingerprints).
 	bool can_cache_array = true;
 	std::string array_cache_key;
-#if !defined(DEBUG_SOLID_COLOR_TEXTURES)
+#if !defined(DEBUG_SOLID_COLOR_TEXTURES) && !defined(OC_PLATFORM_WEB)
 	array_cache_key.reserve(2048);
 	array_cache_key += FormatString("%d|%d|%d|", iTexWdt, iTexHgt, iMaterialTextureDepth);
 	for (int i = 0; i < iMaterialTextureDepth; i++)
@@ -302,147 +405,131 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 	can_cache_array = false;
 #endif
 
-	// Compose together data of all textures
-	const int iTexSize = iTexWdt * iTexHgt * C4Draw::COLOR_DEPTH_BYTES;
-	const int iSize = iTexSize * iMaterialTextureDepth;
-	std::unique_ptr<BYTE[]> pData(new BYTE [iSize]);
-	for(int i = 0; i < iMaterialTextureDepth; i++)
-	{
-		BYTE *p = pData.get() + i * iTexSize;
-		// Get texture at position
-		std::string Texture;
-		bool fNormal = i >= iNormalDepth;
-		if(i < int32_t(MaterialTextureMap.size()))
-			Texture = MaterialTextureMap[i];
-		else if(fNormal && i < iNormalDepth + int32_t(MaterialTextureMap.size()))
-			Texture = FormatString("%s_NRM", MaterialTextureMap[i-iNormalDepth].c_str());
-		// Try to find the texture
-		C4Texture *pTex; C4Surface *pSurface;
-		if((pTex = pTexs->GetTexture(Texture.c_str())) && (pSurface = pTex->Surface32.get()))
-		{
-#ifdef DEBUG_SOLID_COLOR_TEXTURES
-			// Just write a solid color that depends on the texture index
-			DWORD *texdata = reinterpret_cast<DWORD *>(p);
-			for (int y = 0; y < iTexHgt; ++y)
-				for (int x = 0; x < iTexWdt; ++x)
-					*texdata++ = RGBA((iTex & 48), (iTex & 3) * 16, (i & 12) * 4, 255);
-			continue;
-#else
-			// Size recheck. It's fine if this texture's size is a divisor
-			// of the maximum texture size, because then we can just tile
-			// the smaller texture.
-			if(pSurface->Wdt != iTexWdt || pSurface->Hgt != iTexHgt)
-				if (iTexWdt % pSurface->Wdt != 0 || iTexHgt % pSurface->Hgt != 0)
-					LogF("   gl: texture %s size mismatch (%dx%d vs %dx%d)!", Texture.c_str(), pSurface->Wdt, pSurface->Hgt, iTexWdt, iTexHgt);
-
-			// Copy bytes (prefer CPU-cached decoded pixels to avoid glGetTexImage readback + Unlock re-upload stalls)
-			const uint32_t *cached_src = nullptr;
-			if (pTex->CachedPixels.Pixels && pTex->CachedPixels.Wdt == pSurface->Wdt && pTex->CachedPixels.Hgt == pSurface->Hgt)
-				cached_src = pTex->CachedPixels.Pixels.get();
-			else if (pTex->SharedCachedPixels && pTex->SharedCachedPixels->Data && pTex->SharedCachedWdt == pSurface->Wdt && pTex->SharedCachedHgt == pSurface->Hgt)
-				cached_src = pTex->SharedCachedPixels->Data.get();
-
-			if (cached_src)
-			{
-				const uint32_t *src = cached_src;
-				const int srcW = pSurface->Wdt;
-				const int srcH = pSurface->Hgt;
-				if (srcW == iTexWdt && srcH == iTexHgt)
-				{
-					memcpy(p, src, iTexSize);
-				}
-				else
-				{
-					DWORD *texdata = reinterpret_cast<DWORD *>(p);
-					for (int y = 0; y < iTexHgt; ++y)
-					{
-						const uint32_t *src_row = src + static_cast<size_t>(y % srcH) * srcW;
-						for (int x = 0; x < iTexWdt; )
-						{
-							int chunk = std::min(srcW, iTexWdt - x);
-							memcpy(texdata + x, src_row, static_cast<size_t>(chunk) * sizeof(uint32_t));
-							x += chunk;
-						}
-						texdata += iTexWdt;
-					}
-				}
-				pTex->ClearCachedPixels();
-			}
-			else
-			{
-				DWORD *texdata = reinterpret_cast<DWORD *>(p);
-				pSurface->Lock();
-				for (int y = 0; y < iTexHgt; ++y)
-					for (int x = 0; x < iTexWdt; ++x)
-						*texdata++ = pSurface->GetPixDw(x % pSurface->Wdt, y % pSurface->Hgt, false);
-				pSurface->Unlock();
-			}
-			continue;
-#endif
-		}
-		// Seperator texture?
-		if(Texture == SEPERATOR_TEXTURE)
-		{
-			// Make some ugly stripes
-			DWORD *texdata = reinterpret_cast<DWORD *>(p);
-			for (int y = 0; y < iTexHgt; ++y)
-				for (int x = 0; x < iTexWdt; ++x)
-					*texdata++ = ((x + y) % 32 < 16 ? RGBA(255, 0, 0, 255) : RGBA(0, 255, 255, 255));
-			continue;
-		}
-		// If we didn't "continue" yet, we haven't written the texture yet.
-		// Make color texture transparent, and normal texture flat.
-		if (fNormal)
-		{
-			DWORD *texdata = reinterpret_cast<DWORD *>(p);
-			for (int y = 0; y < iTexHgt; ++y)
-				for (int x = 0; x < iTexWdt; ++x)
-					*texdata++ = RGBA(127, 127, 255, 255);
-		}
-		else
-			memset(p, 0, iTexSize);
-	}
-
-	// Clear error error(s?)
-	while(glGetError()) {}
-	
-	// Alloc 1D matmap texture
 	glGenTextures(1, &matMapTexture);
-
-	// Alloc 2D texture array
+#ifdef OC_PLATFORM_WEB
+	glBindTexture(GL_TEXTURE_2D, matMapTexture);
+	glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 2 * 256, 1);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+#endif
 	glGenTextures(1, &hMaterialTexture);
-
-	// Generate textures
-	int iSizeSum = 0;
-
-	// Select texture
 	glBindTexture(GL_TEXTURE_2D_ARRAY, hMaterialTexture);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
-	// We fully expect to tile these
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
 
-	// Make it happen!
-	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, iTexWdt, iTexHgt, iMaterialTextureDepth, 0, GL_BGRA,
-				GL_UNSIGNED_INT_8_8_8_8_REV,
-				pData.get());
-
-	glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
-	   
-	// Statistics
-	iSizeSum += iTexWdt * iTexHgt * iMaterialTextureDepth * C4Draw::COLOR_DEPTH_BYTES;
-	
-	// Dispose of data
-	pData.reset();
-	pTexs->ClearCachedPixels();
-	
-	// Check whether we were successful
-	if(int err = glGetError())
+	const size_t layerPixels = static_cast<size_t>(iTexWdt) * iTexHgt;
+	const size_t baseBytes = layerPixels * iMaterialTextureDepth * sizeof(DWORD);
+#ifdef OC_PLATFORM_WEB
+	int mipLevels = 1;
+	size_t textureBytes = baseBytes;
+	for (int width = iTexWdt, height = iTexHgt; width > 1 || height > 1; ++mipLevels)
 	{
-		LogF("   gl: Could not load textures (error %d)", err);
+		width = std::max(1, width / 2);
+		height = std::max(1, height / 2);
+		textureBytes += static_cast<size_t>(width) * height * iMaterialTextureDepth * sizeof(DWORD);
+	}
+	glTexStorage3D(GL_TEXTURE_2D_ARRAY, mipLevels, GL_RGBA8, iTexWdt, iTexHgt, iMaterialTextureDepth);
+	if (const GLenum error = glGetError())
+	{
+		LogF("  gl: Could not allocate %dx%dx%d RGBA8 material array (GL error 0x%x)",
+		     iTexWdt, iTexHgt, iMaterialTextureDepth, error);
+		return false;
+	}
+	std::vector<BYTE> layer(layerPixels * 4);
+#else
+	std::vector<DWORD> materialPixels(layerPixels * iMaterialTextureDepth);
+#endif
+	for (int i = 0; i < iMaterialTextureDepth; i++)
+	{
+		std::string Texture;
+		const bool normal = i >= iNormalDepth;
+		if (i < int32_t(MaterialTextureMap.size()))
+			Texture = MaterialTextureMap[i];
+		else if (normal && i < iNormalDepth + int32_t(MaterialTextureMap.size()))
+			Texture = FormatString("%s_NRM", MaterialTextureMap[i - iNormalDepth].c_str());
+
+		C4Texture *sourceTexture = pTexs->GetTexture(Texture.c_str());
+		C4Surface *source = sourceTexture ? sourceTexture->Surface32.get() : nullptr;
+
+		const uint32_t *cached_src = nullptr;
+		if (source)
+		{
+			if (iMaterialWidth % source->Wdt != 0 || iMaterialHeight % source->Hgt != 0)
+				LogF("  gl: texture %s size mismatch (%dx%d vs %dx%d)!", Texture.c_str(),
+				     source->Wdt, source->Hgt, iMaterialWidth, iMaterialHeight);
+			if (sourceTexture->CachedPixels.Pixels && sourceTexture->CachedPixels.Wdt == source->Wdt && sourceTexture->CachedPixels.Hgt == source->Hgt)
+				cached_src = sourceTexture->CachedPixels.Pixels.get();
+			else if (sourceTexture->SharedCachedPixels && sourceTexture->SharedCachedPixels->Data && sourceTexture->SharedCachedWdt == source->Wdt && sourceTexture->SharedCachedHgt == source->Hgt)
+				cached_src = sourceTexture->SharedCachedPixels->Data.get();
+			if (!cached_src && !source->Lock()) return false;
+		}
+		const bool separator = (Texture == SEPERATOR_TEXTURE);
+		const DWORD fallback = normal ? RGBA(127, 127, 255, 255) : 0;
+#ifndef OC_PLATFORM_WEB
+		if (cached_src && source->Wdt == iTexWdt && source->Hgt == iTexHgt && iMaterialWidth == iTexWdt && iMaterialHeight == iTexHgt)
+		{
+			memcpy(materialPixels.data() + i * layerPixels, cached_src, layerPixels * sizeof(DWORD));
+		}
+		else
+#endif
+		{
+			for (int y = 0; y < iTexHgt; ++y)
+				for (int x = 0; x < iTexWdt; ++x)
+				{
+					DWORD pixel = fallback;
+					if (source)
+					{
+#ifdef DEBUG_SOLID_COLOR_TEXTURES
+						pixel = RGBA(i & 48, (i & 3) * 16, (i & 12) * 4, 255);
+#else
+						const int sx = (x * iMaterialWidth / iTexWdt) % source->Wdt;
+						const int sy = (y * iMaterialHeight / iTexHgt) % source->Hgt;
+						pixel = cached_src ? cached_src[static_cast<size_t>(sy) * source->Wdt + sx]
+						                   : source->GetPixDw(sx, sy, false);
+#endif
+					}
+					else if (separator)
+						pixel = (x + y) % 32 < 16 ? RGBA(255, 0, 0, 255) : RGBA(0, 255, 255, 255);
+
+					const size_t offset = static_cast<size_t>(y) * iTexWdt + x;
+#ifdef OC_PLATFORM_WEB
+					C4GLWriteRGBA8(layer.data() + offset * 4, pixel);
+#else
+					materialPixels[i * layerPixels + offset] = pixel;
+#endif
+				}
+		}
+		if (source)
+		{
+			if (cached_src)
+				sourceTexture->ClearCachedPixels();
+			else
+				source->Unlock();
+		}
+#ifdef OC_PLATFORM_WEB
+		glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, iTexWdt, iTexHgt, 1,
+		                GL_RGBA, GL_UNSIGNED_BYTE, layer.data());
+		if (const GLenum error = glGetError())
+		{
+			LogF("  gl: Could not upload material array layer %d (%s, GL error 0x%x)",
+			     i, !Texture.empty() ? Texture.c_str() : "<empty>", error);
+			return false;
+		}
+#endif
+	}
+
+#ifndef OC_PLATFORM_WEB
+	glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, iTexWdt, iTexHgt, iMaterialTextureDepth, 0,
+	             GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, materialPixels.data());
+#endif
+	pTexs->ClearCachedPixels();
+	glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+	if (const GLenum error = glGetError())
+	{
+		LogF("  gl: Could not create material array mipmaps (GL error 0x%x)", error);
 		return false;
 	}
 
@@ -455,12 +542,12 @@ bool C4LandscapeRenderGL::InitMaterialTexture(C4TextureMap *pTexs)
 		bMaterialTextureCached = true;
 	}
 
-	// Announce the good news
-	LogF("  gl: Texturing uses %d slots at %dx%d (%d MB total)",
-		static_cast<int>(MaterialTextureMap.size()),
-		iMaterialWidth, iMaterialHeight,
-		iSizeSum / 1000000);
-
+	LogF("  gl: Texturing uses %d slots at %dx%d (%zu MiB base)",
+	     static_cast<int>(MaterialTextureMap.size()), iTexWdt, iTexHgt, baseBytes / (1024 * 1024));
+#ifdef OC_PLATFORM_WEB
+	LogF("  gl: Material array uses %zu MiB with mipmaps, %zu KiB layer staging",
+	     textureBytes / (1024 * 1024), layer.size() / 1024);
+#endif
 	return true;
 }
 
@@ -472,27 +559,40 @@ C4Rect C4LandscapeRenderGL::GetAffectedRect(C4Rect Rect)
 
 void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 {
-	// clip to landscape size
-	To.Intersect(C4Rect(0,0,iWidth,iHeight));
-	// everything clipped?
-	if (To.Wdt<=0 || To.Hgt<=0) return;
+	To.Intersect(C4Rect(0, 0, iWidth, iHeight));
+	if (To.Wdt <= 0 || To.Hgt <= 0) return;
 
-	// Lock surfaces for direct rect update without redundant GPU readback or zero-fill
-	for (auto & Surface : Surfaces)
+#ifdef OC_PLATFORM_WEB
+	metadataSource = pSource;
+	// A changed source pixel can alter the bias up to seven pixels away.
+	// Intersect each texture's border as well as its visible core.
+	To = GetAffectedRect(To);
+	for (auto &tile : metadataTiles)
 	{
-		if (!Surface->Lock()) return;
-		if (!Surface->texture || !Surface->texture->LockForUpdate(To))
+		C4Rect dirty = To;
+		dirty.Intersect(tile.textureRect);
+		if (dirty.Wdt && dirty.Hgt)
+			tile.dirty.Add(dirty);
+	}
+#else
+	UpdateMetadata(To, pSource, surfaces, C4Rect(0, 0, iWidth, iHeight));
+#endif
+}
+
+bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
+                                       const MetadataSurfaces &target, const C4Rect &textureRect)
+{
+	C4Rect local(To.x - textureRect.x, To.y - textureRect.y, To.Wdt, To.Hgt);
+	C4TexRef *texture[C4LR_SurfaceCount];
+	for (int i = 0; i < C4LR_SurfaceCount; ++i)
+	{
+		texture[i] = target[i]->texture.get();
+		if (!texture[i] || !texture[i]->LockForUpdate(local))
 		{
-			for (auto & S : Surfaces)
-				if (S->IsLocked()) S->Unlock();
-			return;
+			for (int j = 0; j < i; ++j) texture[j]->Unlock();
+			return false;
 		}
 	}
-
-	// Get tex refs (shortcut, we will use them quite heavily)
-	C4TexRef *texture[C4LR_SurfaceCount];
-	for(int i = 0; i < C4LR_SurfaceCount; i++)
-		texture[i] = Surfaces[i]->texture.get();
 
 	const int placementSumsWidth = C4LR_BiasDistanceX * 2 + To.Wdt;
 	C4MapParallelForRows(0, To.Hgt, To.Wdt, [&](int32_t y_start, int32_t y_end) {
@@ -560,7 +660,7 @@ void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 				data[C4LR_Place] = placement;
 
 				for (int i = 0; i < C4LR_SurfaceCount; i++)
-					texture[i]->SetPix(To.x + x, To.y + y,
+					texture[i]->SetPix(local.x + x, local.y + y,
 						RGBA(data[i * 4 + 0], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]));
 
 				if (x < To.Wdt - 1)
@@ -611,9 +711,9 @@ void C4LandscapeRenderGL::Update(C4Rect To, C4Landscape *pSource)
 		}
 	});
 
-	// done
-	for (auto & Surface : Surfaces)
-		Surface->Unlock();
+	for (auto *surface : texture)
+		surface->Unlock();
+	return true;
 }
 
 /** Returns the data used for the scaler shader for the given pixel. It is a 8-bit bitmask. The bits stand for the 8
@@ -731,6 +831,9 @@ bool C4LandscapeRenderGL::LoadShaders(C4GroupSet *pGroups)
 	UniformNames[C4LRU_AmbientTex]        = "ambientTex";
 	UniformNames[C4LRU_Gamma]             = "gamma";
 	UniformNames[C4LRU_Resolution]        = "resolution";
+#ifdef OC_PLATFORM_WEB
+	UniformNames[C4LRU_MetadataTile]      = "metadataTile";
+#endif
 	UniformNames[C4LRU_Center]            = "center";
 	UniformNames[C4LRU_MatMapTex]         = "matMapTex";
 	UniformNames[C4LRU_MaterialDepth]     = "materialDepth";
@@ -1055,12 +1158,12 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	// Bind data
 	ShaderCall.SetUniformMatrix4x4(C4LRU_ProjectionMatrix, pGL->GetProjectionMatrix());
 	ShaderCall.SetUniform3fv(C4LRU_Gamma, 1, pGL->gammaOut);
-	ShaderCall.SetUniform2f(C4LRU_Resolution, Surfaces[0]->Wdt, Surfaces[0]->Hgt);
+	ShaderCall.SetUniform2f(C4LRU_Resolution, iWidth, iHeight);
 	float centerX = float(cgo.TargetX)+float(cgo.Wdt)/2,
 		  centerY = float(cgo.TargetY)+float(cgo.Hgt)/2;
 	ShaderCall.SetUniform2f(C4LRU_Center,
-	                        centerX / float(Surfaces[0]->Wdt),
-	                        centerY / float(Surfaces[0]->Hgt));
+	                        centerX / float(iWidth),
+	                        centerY / float(iHeight));
 	ShaderCall.SetUniform1f(C4LRU_MaterialDepth, float(iMaterialTextureDepth));
 	ShaderCall.SetUniform2f(C4LRU_MaterialSize,
 	                        float(iMaterialWidth) / ::Game.C4S.Landscape.MaterialZoom,
@@ -1092,27 +1195,11 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 
 	pDraw->scriptUniform.Apply(ShaderCall);
 
-	// Start binding textures
-	if(shader->HaveUniform(C4LRU_LandscapeTex))
-	{
-		GLint iLandscapeUnits[C4LR_SurfaceCount];
-		for(int i = 0; i < C4LR_SurfaceCount; i++)
-		{
-			iLandscapeUnits[i] = ShaderCall.AllocTexUnit(-1) - GL_TEXTURE0;
-			glBindTexture(GL_TEXTURE_2D, Surfaces[i]->texture->texName);
-			if (pGL->Zoom != 1.0)
-			{
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-			}
-			else
-			{
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-			}
-		}
-		ShaderCall.SetUniform1iv(C4LRU_LandscapeTex, C4LR_SurfaceCount, iLandscapeUnits);
-	}
+	// Reserve units before binding the viewport and material textures.
+	GLint metadataUnits[C4LR_SurfaceCount];
+	for (int i = 0; i < C4LR_SurfaceCount; ++i)
+		metadataUnits[i] = ShaderCall.AllocTexUnit(-1) - GL_TEXTURE0;
+	ShaderCall.SetUniform1iv(C4LRU_LandscapeTex, C4LR_SurfaceCount, metadataUnits);
 	if(Light && ShaderCall.AllocTexUnit(C4LRU_LightTex))
 	{
 		glBindTexture(GL_TEXTURE_2D, Light->getSurfaceName());
@@ -1137,31 +1224,99 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	{
 		uint32_t MatMap[2*256];
 		BuildMatMap(MatMap);
+#ifdef OC_PLATFORM_WEB
+		// Desktop uploads the packed words as GL_RGBA bytes. Preserve the
+		// resulting B,G,R,A channel order in the lookup, unlike color textures.
+		BYTE lookup[sizeof(MatMap)];
+		for (size_t i = 0; i < 2 * 256; ++i)
+		{
+			lookup[4 * i] = static_cast<BYTE>(MatMap[i]);
+			lookup[4 * i + 1] = static_cast<BYTE>(MatMap[i] >> 8);
+			lookup[4 * i + 2] = static_cast<BYTE>(MatMap[i] >> 16);
+			lookup[4 * i + 3] = static_cast<BYTE>(MatMap[i] >> 24);
+		}
+		glBindTexture(GL_TEXTURE_2D, matMapTexture);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2 * 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, lookup);
+#else
 		glBindTexture(GL_TEXTURE_1D, matMapTexture);
 		glTexImage1D(GL_TEXTURE_1D, 0, GL_RGBA8, 2*256, 0, GL_RGBA, GL_UNSIGNED_BYTE, MatMap);
 		glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+#endif
 	}
 
-	// Calculate coordinates into landscape texture
-	FLOAT_RECT fTexBlt;
-	float fx = float(cgo.TargetX), fy = float(cgo.TargetY);
-	fTexBlt.left  = fx / Surfaces[0]->Wdt;
-	fTexBlt.top   = fy / Surfaces[0]->Hgt;
-	fTexBlt.right = (fx + float(cgo.Wdt)) / Surfaces[0]->Wdt;
-	fTexBlt.bottom= (fy + float(cgo.Hgt)) / Surfaces[0]->Hgt;
-
-	// Calculate coordinates on screen (zoomed!)
-	FLOAT_RECT tTexBlt;
-	float tx = float(cgo.X), ty = float(cgo.Y);
-	pGL->ApplyZoom(tx, ty);
-	tTexBlt.left  = tx;
-	tTexBlt.top   = ty;
-	tTexBlt.right = tx + float(cgo.Wdt) * pGL->Zoom;
-	tTexBlt.bottom= ty + float(cgo.Hgt) * pGL->Zoom;
-
-	// Blend it
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+#ifdef OC_PLATFORM_WEB
+	DrawMetadataTiles(cgo, Light, metadataUnits, ShaderCall);
+#else
+	const FLOAT_RECT worldRect{cgo.TargetX, cgo.TargetX + cgo.Wdt, cgo.TargetY, cgo.TargetY + cgo.Hgt};
+	DrawMetadata(cgo, Light, worldRect, surfaces, metadataUnits, ShaderCall);
+#endif
+	ShaderCall.Finish();
+}
+
+#ifdef OC_PLATFORM_WEB
+void C4LandscapeRenderGL::DrawMetadataTiles(const C4TargetFacet &cgo, const C4FoWRegion *Light,
+                                           const GLint *units, C4ShaderCall &call)
+{
+	if (!metadataSource || cgo.Wdt <= 0 || cgo.Hgt <= 0) return;
+
+	const FLOAT_RECT view{cgo.TargetX, cgo.TargetX + cgo.Wdt, cgo.TargetY, cgo.TargetY + cgo.Hgt};
+	const auto tileOrigin = [&](float position, int worldSize)
+	{
+		return Clamp(static_cast<int>(position), 0, worldSize - 1) / metadataTileSize * metadataTileSize;
+	};
+	const int firstX = tileOrigin(std::floor(view.left), iWidth);
+	const int lastX = tileOrigin(std::ceil(view.right) - 1, iWidth);
+	const int firstY = tileOrigin(std::floor(view.top), iHeight);
+	const int lastY = tileOrigin(std::ceil(view.bottom) - 1, iHeight);
+	for (int y = firstY; y <= lastY; y += metadataTileSize)
+		for (int x = firstX; x <= lastX; x += metadataTileSize)
+		{
+			// Units for light, ambient and lookup must survive uploads on cache misses.
+			glActiveTexture(GL_TEXTURE0 + units[0]);
+			const MetadataTile *tile = GetMetadataTile(x, y);
+			if (!tile) continue;
+			const C4Rect &textureRect = tile->textureRect;
+			call.SetUniform4f(C4LRU_MetadataTile, textureRect.x, textureRect.y, textureRect.Wdt, textureRect.Hgt);
+			// The edge tiles keep world-edge clamping for views extending outside the map.
+			const FLOAT_RECT worldRect{
+				x == 0 ? view.left : std::max(view.left, float(x)),
+				x + metadataTileSize >= iWidth ? view.right : std::min(view.right, float(x + metadataTileSize)),
+				y == 0 ? view.top : std::max(view.top, float(y)),
+				y + metadataTileSize >= iHeight ? view.bottom : std::min(view.bottom, float(y + metadataTileSize))
+			};
+			DrawMetadata(cgo, Light, worldRect, tile->surfaces, units, call);
+		}
+}
+#endif
+
+void C4LandscapeRenderGL::DrawMetadata(const C4TargetFacet &cgo, const C4FoWRegion *Light,
+                                      const FLOAT_RECT &worldRect, const MetadataSurfaces &target,
+                                      const GLint *units, C4ShaderCall &call)
+{
+	const GLenum filter = pGL->Zoom == 1.0 ? GL_NEAREST : GL_LINEAR;
+	for (int i = 0; i < C4LR_SurfaceCount; ++i)
+	{
+		glActiveTexture(GL_TEXTURE0 + units[i]);
+		glBindTexture(GL_TEXTURE_2D, target[i]->texture->texName);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+	}
+
+	// Both adjacent tiles transform their common edge from the same world coordinate.
+	float tx = cgo.X, ty = cgo.Y;
+	pGL->ApplyZoom(tx, ty);
+	const FLOAT_RECT tTexBlt{
+		tx + (worldRect.left - cgo.TargetX) * pGL->Zoom,
+		tx + (worldRect.right - cgo.TargetX) * pGL->Zoom,
+		ty + (worldRect.top - cgo.TargetY) * pGL->Zoom,
+		ty + (worldRect.bottom - cgo.TargetY) * pGL->Zoom
+	};
+	const FLOAT_RECT fTexBlt{
+		worldRect.left / iWidth, worldRect.right / iWidth,
+		worldRect.top / iHeight, worldRect.bottom / iHeight
+	};
 
 	// Prepare vertex data
 	float vtxData[24];
@@ -1194,10 +1349,10 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 		const C4Rect LightRect = Light->getRegion();
 		int32_t iLightWdt = Light->getSurfaceWidth(),
 			iLightHgt = Light->getSurfaceHeight();
-		lTexBlt.left = (fx - LightRect.x) / iLightWdt;
-		lTexBlt.top = 1.0 - (fy - LightRect.y) / iLightHgt;
-		lTexBlt.right = (fx + cgo.Wdt - LightRect.x) / iLightWdt;
-		lTexBlt.bottom = 1.0 - (fy + cgo.Hgt - LightRect.y) / iLightHgt;
+		lTexBlt.left = (worldRect.left - LightRect.x) / iLightWdt;
+		lTexBlt.top = 1.0f - (worldRect.top - LightRect.y) / iLightHgt;
+		lTexBlt.right = (worldRect.right - LightRect.x) / iLightWdt;
+		lTexBlt.bottom = 1.0f - (worldRect.bottom - LightRect.y) / iLightHgt;
 
 		lightTex[0] = lTexBlt.left;
 		lightTex[1] = lTexBlt.top;
@@ -1222,15 +1377,15 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	if (!has_vao)
 	{
 		// Setup state
-		glEnableVertexAttribArray(shader->GetAttribute(C4LRA_Position));
-		glEnableVertexAttribArray(shader->GetAttribute(C4LRA_LandscapeTexCoord));
+		glEnableVertexAttribArray(call.GetAttribute(C4LRA_Position));
+		glEnableVertexAttribArray(call.GetAttribute(C4LRA_LandscapeTexCoord));
 		if (Light)
-			glEnableVertexAttribArray(shader->GetAttribute(C4LRA_LightTexCoord));
+			glEnableVertexAttribArray(call.GetAttribute(C4LRA_LightTexCoord));
 
-		glVertexAttribPointer(shader->GetAttribute(C4LRA_Position), 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-		glVertexAttribPointer(shader->GetAttribute(C4LRA_LandscapeTexCoord), 2, GL_FLOAT, GL_FALSE, 0, reinterpret_cast<const uint8_t*>(8 * sizeof(float)));
+		glVertexAttribPointer(call.GetAttribute(C4LRA_Position), 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+		glVertexAttribPointer(call.GetAttribute(C4LRA_LandscapeTexCoord), 2, GL_FLOAT, GL_FALSE, 0, reinterpret_cast<const uint8_t*>(8 * sizeof(float)));
 		if (Light)
-			glVertexAttribPointer(shader->GetAttribute(C4LRA_LightTexCoord), 2, GL_FLOAT, GL_FALSE, 0, reinterpret_cast<const uint8_t*>(16 * sizeof(float)));
+			glVertexAttribPointer(call.GetAttribute(C4LRA_LightTexCoord), 2, GL_FLOAT, GL_FALSE, 0, reinterpret_cast<const uint8_t*>(16 * sizeof(float)));
 	}
 
 	// Do the blit
@@ -1240,7 +1395,6 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	glBindVertexArray(0);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-	ShaderCall.Finish();
 }
 
 #endif // #ifndef USE_CONSOLE
