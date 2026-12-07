@@ -49,7 +49,7 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk-server c4group c4script tests aul_test StdMeshMath
+          cmake --build build --target openclonk-server c4group c4script netpuncher tests aul_test StdMeshMath
           ccache -s
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
@@ -141,7 +141,7 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEADLESS_ONLY=ON $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk-server c4group c4script tests aul_test StdMeshMath
+          cmake --build build --target openclonk-server c4group c4script netpuncher tests aul_test StdMeshMath
           ccache -s
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
@@ -196,7 +196,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
           cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-          cmake --build build --config RelWithDebInfo --target openclonk-server c4group c4script tests aul_test StdMeshMath
+          cmake --build build --config RelWithDebInfo --target openclonk-server c4group c4script netpuncher tests aul_test StdMeshMath
       - name: Unit tests
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check

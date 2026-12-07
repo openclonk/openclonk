@@ -40,7 +40,7 @@ private:
 		CID nid;
 		do {
 			nid = rng();
-		} while(peer_addrs.count(nid) && !nid);
+		} while(peer_addrs.count(nid) || !nid);
 		peer_ids.emplace(AddrPeer, nid);
 		peer_addrs.emplace(nid, AddrPeer);
 		printf("Punched %s... #%u\n", AddrPeer.ToString().c_str(), nid);
