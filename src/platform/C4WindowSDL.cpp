@@ -51,26 +51,13 @@ static void SetMultisamplingAttributes(int samples)
 	SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
 }
 
-// TODO: This is pretty slow and looks weird on Wayland
-static void EnumerateMultiSamplesSDL(std::vector<int>& samples)
+static int ClampMultiSamples(int requested)
 {
-	// No GL context exists yet, so GL_MAX_SAMPLES cannot be queried; try up to 16
-	const int max_samples = 16;
-	samples.clear();
-	for (int s = 2; s <= max_samples; s *= 2)
-	{
-		// Not all multisampling options seem to work. Verify by creating a hidden window.
-		SetMultisamplingAttributes(s);
-		SDL_Window *wnd = SDL_CreateWindow("OpenClonk Test Window", 100, 100, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-		if (wnd)
-		{
-			SDL_DestroyWindow(wnd);
-			samples.push_back(s);
-		}
-		else
-			break;
-	}
-	SetMultisamplingAttributes(Config.Graphics.MultiSampling);
+	int samples = 0;
+	for (int s = 2; s <= 16; s *= 2)
+		if (s <= requested)
+			samples = s;
+	return samples;
 }
 
 static bool ShouldPreferGLES()
@@ -120,12 +107,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 	SetGLContextAttributes(prefer_gles);
-	EnumerateMultiSamplesSDL(available_samples);
-	int samples = 0; // Default to initializing without AA if nothing was available
-	for (auto e : available_samples)
-		if (samples < e && e <= Config.Graphics.MultiSampling)
-			samples = e;
-	SetMultisamplingAttributes(samples);
+	int samples = ClampMultiSamples(Config.Graphics.MultiSampling);
 	// Draw at the full resolution of high-DPI screens. The UI is scaled to the
 	// screen size in pixels (see C4Application::GetUIScale).
 	// In --hidden-window mode, create a 1x hidden window so captures run in the
@@ -143,23 +125,27 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		width = desktop_mode ? desktop_mode->w : 1024;
 		height = desktop_mode ? desktop_mode->h : 768;
 	}
-	window = SDL_CreateWindow(Title, width, height, flags);
-	if (!window)
+	auto try_create_window = [&](bool use_gles, int req_samples) -> SDL_Window *
 	{
-		SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 8);
-		window = SDL_CreateWindow(Title, width, height, flags);
-	}
-	if (!window && !prefer_gles)
-	{
-		// Fall back to OpenGL ES 3.0 if Desktop OpenGL 3.2 window creation failed.
+		SetGLContextAttributes(use_gles);
+		SetMultisamplingAttributes(req_samples);
 		SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-		SetGLContextAttributes(true);
-		window = SDL_CreateWindow(Title, width, height, flags);
-		if (!window)
+		SDL_Window *w = SDL_CreateWindow(Title, width, height, flags);
+		if (!w)
 		{
 			SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 8);
-			window = SDL_CreateWindow(Title, width, height, flags);
+			w = SDL_CreateWindow(Title, width, height, flags);
 		}
+		return w;
+	};
+	for (;;)
+	{
+		window = try_create_window(prefer_gles, samples);
+		if (!window && !prefer_gles)
+			window = try_create_window(true, samples);
+		if (window || samples == 0)
+			break;
+		samples = (samples > 2) ? (samples / 2) : 0;
 	}
 	if (!window)
 	{
@@ -198,7 +184,19 @@ void C4Window::Clear()
 
 void C4Window::EnumerateMultiSamples(std::vector<int>& samples, int min_expected) const
 {
-	samples = available_samples;
+	samples.clear();
+	GLint max_samples = 0;
+	if (SDL_GL_GetCurrentContext())
+	{
+		glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+	}
+	if (max_samples <= 0)
+	{
+		max_samples = std::max(min_expected, Config.Graphics.MultiSampling);
+	}
+	max_samples = std::min<GLint>(max_samples, 16);
+	for (int s = 2; s <= max_samples; s *= 2)
+		samples.push_back(s);
 }
 
 bool C4Window::StorePosition(const char *, const char *, bool) { return true; }

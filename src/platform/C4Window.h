@@ -248,7 +248,6 @@ public:
 	// On macOS the fullscreen (Spaces) transition runs asynchronously after creation.
 	bool created_borderless_fullscreen{false};
 	void HandleSDLEvent(SDL_WindowEvent &e);
-	std::vector<int> available_samples;
 #endif
 #ifdef WITH_QT_EDITOR
 	class QOpenGLWidget *glwidget{nullptr};
