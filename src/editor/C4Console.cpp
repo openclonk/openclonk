@@ -699,6 +699,6 @@ void C4ToolsDlg::UpdateLandscapeModeCtrls() {}
 void C4ToolsDlg::UpdateTextures() {}
 void C4ToolsDlg::UpdateToolCtrls() {}
 bool C4Viewport::ScrollBarsByViewPosition() {return false;}
-bool C4Viewport::TogglePlayerLock() {return false;}
+bool C4Viewport::TogglePlayerLock() { PlayerLock = !PlayerLock; return true; }
 #include "editor/C4ConsoleGUICommon.h"
 #endif

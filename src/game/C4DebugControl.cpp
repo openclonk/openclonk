@@ -13,6 +13,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4DebugControl.h"
 
+#include "config/C4Reloc.h"
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
@@ -123,6 +124,7 @@ std::string ToLowerAscii(std::string s)
 	return s;
 }
 
+#ifndef USE_CONSOLE
 std::string StripMarkup(const std::string &in)
 {
 	std::string out;
@@ -136,6 +138,7 @@ std::string StripMarkup(const std::string &in)
 	}
 	return out;
 }
+#endif
 
 struct LogDelta
 {
@@ -787,9 +790,8 @@ struct ServerState
 		}
 		if (pending_reload.active && pending_reload.fd == fd)
 		{
-			pending_reload.active = false;
+			// Keep pending_reload active so saved_players/saved_defs still restore cleanly; just drop reply fd.
 			pending_reload.fd = kInvalidSocket;
-			pending_reload.log_cap.reset();
 		}
 	}
 
@@ -998,19 +1000,29 @@ struct ServerState
 					SendError(fd, id_prefix, "no active scenario to reload; specify 'target' scenario path");
 					return;
 				}
+				{
+					C4Group test_grp;
+					if (!ItemExists(scenario_path.c_str()) && !Reloc.Open(test_grp, scenario_path.c_str()))
+					{
+						SendError(fd, id_prefix, "scenario not found: " + scenario_path);
+						return;
+					}
+				}
+				const bool cancelled_step = pending_step.active;
 				if (pending_step.active)
 				{
 					SendError(pending_step.fd, pending_step.id_prefix, "cancelled by scenario reload");
 					pending_step.active = false;
 					pending_step.fd = kInvalidSocket;
 				}
+				const bool same_scenario = (scenario_path == Game.ScenarioFilename);
 				pending_reload.active = true;
 				pending_reload.fd = fd;
 				pending_reload.id_prefix = id_prefix;
 				pending_reload.target = scenario_path;
 				pending_reload.saved_players = Game.PlayerFilenames;
-				pending_reload.saved_defs = Game.DefinitionFilenames;
-				pending_reload.pause_after = req.Has("paused") ? req.GetBool("paused", false) : Game.IsPaused();
+				pending_reload.saved_defs = same_scenario ? Game.DefinitionFilenames : std::string{};
+				pending_reload.pause_after = req.Has("paused") ? req.GetBool("paused", false) : (Game.IsPaused() || cancelled_step);
 				pending_reload.saw_transition = (std::strcmp(app_state_name ? app_state_name : "", "Game") != 0);
 				pending_reload.log_cap = std::make_unique<LogDeltaCapture>();
 				Application.OpenGame(scenario_path.c_str());
@@ -1176,14 +1188,17 @@ struct ServerState
 				// Fall back to in-game C4ScriptGuiWindow elements (crafting, interaction, inventory, dialogue menus)
 				if (Game.IsRunning && Game.ScriptGuiRoot)
 				{
-					int32_t gui_plr = 0;
+					int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
 					int32_t vp_off_x = 0, vp_off_y = 0;
-					if (C4Viewport *vp = ::Viewports.GetFirstViewport())
+					C4Viewport *vp = (gui_plr >= 0) ? ::Viewports.GetViewport(gui_plr) : ::Viewports.GetFirstViewport();
+					if (!vp) vp = ::Viewports.GetFirstViewport();
+					if (vp)
 					{
-						if (vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
+						if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
 						vp_off_x = vp->last_gui_draw_cgo.X;
 						vp_off_y = vp->last_gui_draw_cgo.Y;
 					}
+					if (gui_plr < 0) gui_plr = 0;
 					std::vector<C4ScriptGuiWindow::DebugElementInfo> script_elems;
 					Game.ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
 					const int64_t want_idx = std::max<int64_t>(0, req.GetInt("index").value_or(0));
@@ -1292,7 +1307,9 @@ struct ServerState
 			if (Game.IsRunning && Game.ScriptGuiRoot)
 			{
 				int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
-				if (C4Viewport *vp = ::Viewports.GetFirstViewport())
+				C4Viewport *vp = (gui_plr >= 0) ? ::Viewports.GetViewport(gui_plr) : ::Viewports.GetFirstViewport();
+				if (!vp) vp = ::Viewports.GetFirstViewport();
+				if (vp)
 				{
 					if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
 					vp_off_x = vp->last_gui_draw_cgo.X;
@@ -1600,6 +1617,42 @@ struct ServerState
 				Game.DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
 			SendLine(fd, "{" + id_prefix + "\"ok\":true,\"name\":" + JsonEscape(name) + ",\"state\":" + JsonEscape(state) + "}");
 		}
+		else if (cmd == "type")
+		{
+#ifdef USE_CONSOLE
+			SendError(fd, id_prefix, "text typing is not supported in headless builds");
+#else
+			const std::string text = req.GetString("text");
+			if (text.empty())
+			{
+				SendError(fd, id_prefix, "missing 'text' field");
+				return;
+			}
+			C4GUI::Screen *scr = C4GUI::Screen::GetScreenS();
+			if (!scr)
+			{
+				SendError(fd, id_prefix, "no active GUI screen");
+				return;
+			}
+			size_t accepted = 0;
+			for (size_t i = 0; i < text.size(); )
+			{
+				unsigned char b = static_cast<unsigned char>(text[i]);
+				size_t len = 1;
+				if ((b & 0xE0) == 0xC0) len = 2;
+				else if ((b & 0xF0) == 0xE0) len = 3;
+				else if ((b & 0xF8) == 0xF0) len = 4;
+				if (i + len > text.size()) len = 1;
+				char ch[5] = {};
+				std::memcpy(ch, text.data() + i, len);
+				if (scr->CharIn(ch)) ++accepted;
+				i += len;
+			}
+			std::ostringstream os;
+			os << "{" << id_prefix << "\"ok\":true,\"length\":" << text.size() << ",\"accepted\":" << accepted << "}";
+			SendLine(fd, os.str());
+#endif
+		}
 		else if (cmd == "camera")
 		{
 #ifdef USE_CONSOLE
@@ -1629,28 +1682,37 @@ struct ServerState
 				}
 				vp->SetZoom(static_cast<float>(*z), true);
 			}
-			std::optional<double> cx = req.GetDouble("x");
-			std::optional<double> cy = req.GetDouble("y");
-			if (auto obj_num = req.GetInt("obj"))
+			if (req.GetBool("follow", false))
 			{
-				C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
-				if (!obj || obj->Status != C4OS_NORMAL)
-				{
-					SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
-					return;
-				}
-				cx = static_cast<double>(obj->GetX());
-				cy = static_cast<double>(obj->GetY());
-			}
-			if (cx || cy)
-			{
-				if (vp->GetPlayerLock())
+				if (!vp->GetPlayerLock())
 					vp->TogglePlayerLock();
-				const float z = vp->GetZoom() > 0.0f ? vp->GetZoom() : 1.0f;
-				if (cx)
-					vp->SetViewX(static_cast<float>(*cx) - static_cast<float>(vp->ViewWdt) / z / 2.0f);
-				if (cy)
-					vp->SetViewY(static_cast<float>(*cy) - static_cast<float>(vp->ViewHgt) / z / 2.0f);
+				vp->AdjustPosition(true);
+			}
+			else
+			{
+				std::optional<double> cx = req.GetDouble("x");
+				std::optional<double> cy = req.GetDouble("y");
+				if (auto obj_num = req.GetInt("obj"))
+				{
+					C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
+					if (!obj || obj->Status != C4OS_NORMAL)
+					{
+						SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
+						return;
+					}
+					cx = static_cast<double>(obj->GetX());
+					cy = static_cast<double>(obj->GetY());
+				}
+				if (cx || cy)
+				{
+					if (vp->GetPlayerLock())
+						vp->TogglePlayerLock();
+					const float z = vp->GetZoom() > 0.0f ? vp->GetZoom() : 1.0f;
+					if (cx)
+						vp->SetViewX(static_cast<float>(*cx) - static_cast<float>(vp->ViewWdt) / z / 2.0f);
+					if (cy)
+						vp->SetViewY(static_cast<float>(*cy) - static_cast<float>(vp->ViewHgt) / z / 2.0f);
+				}
 			}
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true"
@@ -1928,7 +1990,8 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 			st.pending_reload.active = false;
 			st.pending_reload.fd = kInvalidSocket;
 			st.pending_reload.log_cap.reset();
-			st.SendLine(rfd, os.str());
+			if (rfd != kInvalidSocket)
+				st.SendLine(rfd, os.str());
 		}
 		else if (st.pending_reload.saw_transition && (state_str == "Startup" || state_str == "Quit"))
 		{
@@ -1947,7 +2010,8 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 			st.pending_reload.active = false;
 			st.pending_reload.fd = kInvalidSocket;
 			st.pending_reload.log_cap.reset();
-			st.SendLine(rfd, os.str());
+			if (rfd != kInvalidSocket)
+				st.SendLine(rfd, os.str());
 		}
 	}
 

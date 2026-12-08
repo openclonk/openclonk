@@ -2567,17 +2567,24 @@ void C4ScriptGuiWindow::CollectDebugElements(int32_t player, std::vector<DebugEl
 
 			const int32_t cx = child->rcBounds.x + (withMultiple == 0 ? rcBounds.x : 0);
 			const int32_t cy = child->rcBounds.y + (withMultiple == 0 ? rcBounds.y : 0);
-			child->CollectDebugElementsRec(player, child->GetID(), cx, cy, focusedWin, out);
+			child->CollectDebugElementsRec(player, child->GetID(), cx, cy, nullptr, focusedWin, out);
 		}
 	}
 }
 
-void C4ScriptGuiWindow::CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out)
+void C4ScriptGuiWindow::CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY,
+	const C4Rect *clipRect, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out)
 {
+	C4Rect myRect(offsetX, offsetY, rcBounds.Wdt, rcBounds.Hgt);
+	C4Rect visRect = myRect;
+	if (clipRect)
+		visRect.Intersect(*clipRect);
+	const bool visibleInClip = (visRect.Wdt > 0 && visRect.Hgt > 0);
+
 	const int32_t style = props[C4ScriptGuiWindowPropertyName::style].GetInt();
 	const bool clickable = !(style & C4ScriptGuiWindowStyleFlag::IgnoreMouse)
 		&& props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction() != nullptr
-		&& rcBounds.Wdt > 0 && rcBounds.Hgt > 0;
+		&& visibleInClip;
 	std::string text;
 	if (std::string *s = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf())
 		text = *s;
@@ -2590,8 +2597,7 @@ void C4ScriptGuiWindow::CollectDebugElementsRec(int32_t player, int32_t mainWinI
 	else if (C4Def *def = props[C4ScriptGuiWindowPropertyName::symbolDef].GetDef())
 		symbol = def->id.ToString();
 
-	if ((clickable || !text.empty() || !symbol.empty() || !tooltip.empty())
-		&& rcBounds.Wdt > 0 && rcBounds.Hgt > 0)
+	if (visibleInClip && (clickable || !text.empty() || !symbol.empty() || !tooltip.empty()))
 	{
 		DebugElementInfo info;
 		info.win_id = mainWinId;
@@ -2601,12 +2607,17 @@ void C4ScriptGuiWindow::CollectDebugElementsRec(int32_t player, int32_t mainWinI
 		info.tooltip = std::move(tooltip);
 		info.clickable = clickable;
 		info.focused = (this == focusedWin);
-		info.x = offsetX;
-		info.y = offsetY;
-		info.w = rcBounds.Wdt;
-		info.h = rcBounds.Hgt;
+		info.x = visRect.x;
+		info.y = visRect.y;
+		info.w = visRect.Wdt;
+		info.h = visRect.Hgt;
 		out.push_back(std::move(info));
 	}
+
+	// Clip children to our visible rect unless NoCrop is set
+	const C4Rect *childClip = (style & C4ScriptGuiWindowStyleFlag::NoCrop) ? clipRect : &visRect;
+	if (childClip && (childClip->Wdt <= 0 || childClip->Hgt <= 0))
+		return;
 
 	const int32_t scrollY = GetScrollY();
 	for (C4GUI::Element *element : *this)
@@ -2615,7 +2626,7 @@ void C4ScriptGuiWindow::CollectDebugElementsRec(int32_t player, int32_t mainWinI
 		if (!child->IsVisibleTo(player)) continue;
 		const int32_t childX = offsetX + child->rcBounds.x;
 		const int32_t childY = offsetY + child->rcBounds.y - scrollY;
-		child->CollectDebugElementsRec(player, mainWinId, childX, childY, focusedWin, out);
+		child->CollectDebugElementsRec(player, mainWinId, childX, childY, childClip, focusedWin, out);
 	}
 }
 

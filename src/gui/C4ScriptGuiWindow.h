@@ -415,7 +415,8 @@ public:
 	// Collects visible in-game script GUI elements (text, symbols, tooltips, clickable buttons) in screen coordinates.
 	void CollectDebugElements(int32_t player, std::vector<DebugElementInfo> &out);
 private:
-	void CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out);
+	void CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY,
+		const C4Rect *clipRect, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out);
 	// Use the currently loaded font to determine on-screen size of 1 EM.
 	static float Em2Pix(float em);
 	static float Pix2Em(float pix);

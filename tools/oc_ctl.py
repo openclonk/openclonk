@@ -54,6 +54,21 @@ def load_session(name: str, require_alive: bool = True) -> tuple[Path, dict]:
 def pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
+    if os.name == "nt":
+        import ctypes
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not handle:
+            return False
+        try:
+            exit_code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
@@ -476,10 +491,11 @@ def main() -> int:
     st_clk.add_argument("y", nargs="?", type=int)
     st_clk.add_argument("--label", help="Click visible C4GUI or in-game script GUI element matching label/symbol/tooltip")
     st_clk.add_argument("--index", type=int, default=0, help="0-based match index when multiple elements match --label")
+    st_clk.add_argument("--player", type=int, help="Optional player number for script GUI matching")
     st_clk.add_argument("--button", choices=["left", "right"], default="left")
 
     st_gui = sub.add_parser("gui", parents=[common], help="Inspect visible C4GUI dialogs and in-game C4ScriptGuiWindow elements")
-    st_gui.add_argument("--player", type=int, help="Optional player index for script GUI inspection")
+    st_gui.add_argument("--player", type=int, help="Optional player number for script GUI inspection")
 
     st_obj = sub.add_parser("objects", parents=[common], help="Query live game objects as structured JSON")
     st_obj.add_argument("--num", type=int, help="Inspect a single object by object number")
@@ -520,11 +536,15 @@ def main() -> int:
     st_key.add_argument("name")
     st_key.add_argument("--state", choices=["tap", "down", "up"], default="tap", help="Key event state (default: tap; use down/up to hold across steps)")
 
+    st_type = sub.add_parser("type", parents=[common], help="Type text into the focused C4GUI::Edit text box (CharIn)")
+    st_type.add_argument("text")
+
     st_cam = sub.add_parser("camera", parents=[common], help="Position and/or zoom the active viewport immediately (works while paused)")
     st_cam.add_argument("--x", type=float, help="World center X coordinate")
     st_cam.add_argument("--y", type=float, help="World center Y coordinate")
     st_cam.add_argument("--obj", type=int, help="Center viewport on object number")
     st_cam.add_argument("--zoom", type=float, help="Viewport zoom factor")
+    st_cam.add_argument("--follow", action="store_true", help="Re-enable player camera lock")
     st_cam.add_argument("--player", type=int, help="Target player viewport (default: first viewport)")
 
     st_rsz = sub.add_parser("resize", parents=[common], help="Resize window to WxH")
@@ -568,12 +588,15 @@ def main() -> int:
         if args.subcmd == "reload":
             target = args.target
             if args.kind == "scenario":
-                if target:
+                if target and Path(target).exists():
                     target = str(Path(target).resolve())
-            elif not target:
-                raise ValueError(f"reload --kind {args.kind} requires a target")
-            elif args.kind == "file" and Path(target).exists():
-                target = str(Path(target).resolve())
+            else:
+                if args.paused or args.running:
+                    raise ValueError("--paused/--running are only valid with --kind scenario")
+                if not target:
+                    raise ValueError(f"reload --kind {args.kind} requires a target")
+                if args.kind == "file" and Path(target).exists():
+                    target = str(Path(target).resolve())
             payload = {"cmd": "reload", "kind": args.kind, "target": target}
             if args.kind == "scenario":
                 if args.paused and args.running:
@@ -593,9 +616,13 @@ def main() -> int:
             return cmd_rpc(args, {"cmd": "world", "path": str(dst), "zoom": args.zoom})
         if args.subcmd == "click":
             if args.label:
+                if args.index < 0:
+                    raise ValueError("--index must be >= 0")
                 payload = {"cmd": "click", "label": args.label}
                 if args.index:
                     payload["index"] = args.index
+                if args.player is not None:
+                    payload["player"] = args.player
                 return cmd_rpc(args, payload)
             if args.x is None or args.y is None:
                 raise ValueError("click requires either x y coordinates or --label <text>")
@@ -656,7 +683,7 @@ def main() -> int:
                     item["path"] = str(Path(item["path"]).resolve())
                 elif cmd_name == "reload" and item.get("kind") in ("file", "scenario") and isinstance(item.get("target"), str) and item["target"]:
                     p_target = Path(item["target"])
-                    if item.get("kind") == "scenario" or p_target.exists():
+                    if p_target.exists():
                         item["target"] = str(p_target.resolve())
             _, meta = load_session(args.session)
             results = send_batch(
@@ -679,6 +706,8 @@ def main() -> int:
             return cmd_rpc(args, payload)
         if args.subcmd == "key":
             return cmd_rpc(args, {"cmd": "key", "name": args.name, "state": args.state})
+        if args.subcmd == "type":
+            return cmd_rpc(args, {"cmd": "type", "text": args.text})
         if args.subcmd == "camera":
             payload = {"cmd": "camera"}
             if args.x is not None:
@@ -689,6 +718,8 @@ def main() -> int:
                 payload["obj"] = args.obj
             if args.zoom is not None:
                 payload["zoom"] = args.zoom
+            if args.follow:
+                payload["follow"] = True
             if args.player is not None:
                 payload["player"] = args.player
             return cmd_rpc(args, payload)

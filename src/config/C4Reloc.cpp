@@ -32,9 +32,12 @@ void C4Reloc::Init()
 	// We currently don't have any valid case where overloading system files would make sense so just give higher priority to the system path for now.
 	// Allow dev/test runners (e.g. oc_ctl.py / oc_run.py on macOS) to override the
 	// system data path with an unpacked planet/ checkout so hot-reload reads live edits.
-	if (const char *env_data = std::getenv("OC_SYSTEM_DATA_PATH"); env_data && *env_data && DirectoryExists(env_data))
+	if (const char *env_data = std::getenv("OC_SYSTEM_DATA_PATH"); env_data && *env_data)
 	{
-		AddPath(env_data);
+		if (IsGlobalPath(env_data) && DirectoryExists(env_data))
+			AddPath(env_data);
+		else
+			LogF("WARNING: Ignoring invalid OC_SYSTEM_DATA_PATH '%s' (must be an existing absolute directory)", env_data);
 	}
 #ifndef __APPLE__
 	// Add planet subfolder with highest priority because it's used when starting directly from the repository with binaries in the root folder
