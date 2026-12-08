@@ -17,6 +17,11 @@
   python3 tools/oc_run.py --mode headless --unthrottled --seed 42 --frames 400 planet/Tests.ocf/ProfileSlice.ocs
   python3 tools/oc_run.py --mode gui --unthrottled --seed 1 --actions "f120:world:map.png;f120:screen:hud.png;f125:quit" path/to/Scenario.ocs
   ```
+- **3D mesh roundtrip (`tools/mesh/`)**: unpack `.ocd` Ogre `.mesh`/`.skeleton` to `.blend` and export back via glTF 2.0 (preserving `Scene.material`, normals, and linear action keyframes) using Blender 4.5+:
+  ```sh
+  /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/mesh/ogre_to_blend.py -- --ocd planet/Objects.ocd/Structures.ocd/Windmill.ocd --out /tmp/windmill.blend
+  python3 tools/mesh/export_asset.py /tmp/windmill.blend --out-dir planet/Objects.ocd/Structures.ocd/Windmill.ocd --skeleton-name Windmill.skeleton
+  ```
 - **CI regression suites**: `python3 tools/ci_scenarios.py build`, `python3 tools/ci_savegame.py build`, `python3 tools/ci_replay.py build`, `python3 tools/ci_network.py build`, and `ctest --test-dir build --output-on-failure`.
 
 ## Native scenario authoring
