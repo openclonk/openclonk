@@ -427,10 +427,28 @@ bool C4Draw::BlitUnscaled(C4Surface * sfcSource, float fx, float fy, float fwdt,
 	vertices[1].ftx = tx + twdt; vertices[1].fty = ty;
 	vertices[2].ftx = tx + twdt; vertices[2].fty = ty + thgt;
 	vertices[3].ftx = tx; vertices[3].fty = ty + thgt;
-	vertices[0].tx = fx / pTex->iSizeX; vertices[0].ty = fy / pTex->iSizeY;
-	vertices[1].tx = (fx + fwdt) / pTex->iSizeX; vertices[1].ty = fy / pTex->iSizeY;
-	vertices[2].tx = (fx + fwdt) / pTex->iSizeX; vertices[2].ty = (fy + fhgt) / pTex->iSizeY;
-	vertices[3].tx = fx / pTex->iSizeX; vertices[3].ty = (fy + fhgt) / pTex->iSizeY;
+	// When the blit is scaled, linear filtering at the quad edges samples half a texel
+	// beyond the source rect. For a cell of a sprite sheet that pulls in the neighbouring
+	// cell, so keep the samples inside the cell on every edge that is not the texture edge.
+	float tx0 = fx, ty0 = fy, tx1 = fx + fwdt, ty1 = fy + fhgt;
+	if (pTransform || std::abs(twdt * Zoom - fwdt) > 0.5f || std::abs(thgt * Zoom - fhgt) > 0.5f)
+	{
+		const float inset = 0.5f;
+		if (fwdt > 2 * inset)
+		{
+			if (tx0 > 0) tx0 += inset;
+			if (tx1 < pTex->iSizeX) tx1 -= inset;
+		}
+		if (fhgt > 2 * inset)
+		{
+			if (ty0 > 0) ty0 += inset;
+			if (ty1 < pTex->iSizeY) ty1 -= inset;
+		}
+	}
+	vertices[0].tx = tx0 / pTex->iSizeX; vertices[0].ty = ty0 / pTex->iSizeY;
+	vertices[1].tx = tx1 / pTex->iSizeX; vertices[1].ty = ty0 / pTex->iSizeY;
+	vertices[2].tx = tx1 / pTex->iSizeX; vertices[2].ty = ty1 / pTex->iSizeY;
+	vertices[3].tx = tx0 / pTex->iSizeX; vertices[3].ty = ty1 / pTex->iSizeY;
 	DwTo4UB(0xffffffff, vertices[0].color);
 	DwTo4UB(0xffffffff, vertices[1].color);
 	DwTo4UB(0xffffffff, vertices[2].color);
