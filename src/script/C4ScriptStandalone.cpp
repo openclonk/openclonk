@@ -41,7 +41,7 @@ static void InitializeC4Script()
 
 static void ClearC4Script()
 {
-	GameScript.Clear();
+	ScriptEngine.GameScript.Clear();
 	ScriptEngine.Clear();
 }
 
@@ -50,7 +50,7 @@ static C4Value RunLoadedC4Script()
 	// Link script engine (resolve includes/appends, generate code)
 	ScriptEngine.Link(nullptr);
 
-	C4Value result = GameScript.Call("Main");
+	C4Value result = ScriptEngine.GameScript.Call("Main");
 	return result;
 }
 
@@ -73,7 +73,7 @@ static int RunFile(const char * filename, bool checkOnly)
 	}
 
 	InitializeC4Script();
-	GameScript.Load(File, fn.c_str(), nullptr, nullptr);
+	ScriptEngine.GameScript.Load(File, fn.c_str(), nullptr, nullptr);
 	if (!checkOnly)
 		RunLoadedC4Script();
 	// Clear resets the diagnostic counters; preserve the result first.
@@ -85,7 +85,7 @@ static int RunFile(const char * filename, bool checkOnly)
 static int RunString(const char *script, bool checkOnly)
 {
 	InitializeC4Script();
-	GameScript.LoadData("<memory>", script, nullptr);
+	ScriptEngine.GameScript.LoadData("<memory>", script, nullptr);
 	if (!checkOnly)
 		RunLoadedC4Script();
 	// Clear resets the diagnostic counters; preserve the result first.

@@ -250,13 +250,13 @@ void C4ControlScript::Execute() const
 	// execute
 	C4PropList *pPropList = nullptr;
 	if (iTargetObj == SCOPE_Console)
-		pPropList = ::GameScript.ScenPropList.getPropList();
+		pPropList = ScriptEngine.GameScript.ScenPropList.getPropList();
 	else if (iTargetObj == SCOPE_Global)
 		pPropList = ::ScriptEngine.GetPropList();
 	else if (!(pPropList = ::Objects.SafeObjectPointer(iTargetObj)))
 		// default: Fallback to global context
 		pPropList = ::ScriptEngine.GetPropList();
-	C4Value rVal(AulExec.DirectExec(pPropList, szScript, "console script", false, fUseVarsFromCallerContext ? AulExec.GetContext(AulExec.GetContextDepth()-1) : nullptr));
+	C4Value rVal(ScriptEngine.AulExec.DirectExec(pPropList, szScript, "console script", false, fUseVarsFromCallerContext ? ScriptEngine.AulExec.GetContext(ScriptEngine.AulExec.GetContextDepth()-1) : nullptr));
 #ifndef NOAULDEBUG
 	C4AulDebug* pDebug;
 	if ( (pDebug = C4AulDebug::GetDebugger()) )
@@ -327,7 +327,7 @@ void C4ControlMsgBoardReply::Execute() const
 	if (target_object)
 		target_object->Call(PSF_InputCallback, &pars);
 	else
-		::GameScript.Call(PSF_InputCallback, &pars);
+		ScriptEngine.GameScript.Call(PSF_InputCallback, &pars);
 }
 
 void C4ControlMsgBoardReply::CompileFunc(StdCompiler *pComp)
@@ -355,7 +355,7 @@ void C4ControlMsgBoardCmd::Execute() const
 	ReplaceAll(script, "%s", EscapeString(parameter));
 
 	// Run script
-	C4Value rv(::AulExec.DirectExec(::ScriptEngine.GetPropList(), script.c_str(), "message board command"));
+	C4Value rv(ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), script.c_str(), "message board command"));
 #ifndef NOAULDEBUG
 	C4AulDebug* pDebug = C4AulDebug::GetDebugger();
 	if (pDebug)

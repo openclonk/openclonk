@@ -235,8 +235,6 @@ private:
 	C4AulBCC *Call(C4AulFunc *pFunc, C4Value *pReturn, C4Value *pPars, C4PropList * pContext = nullptr);
 };
 
-extern C4AulExec AulExec;
-
 // script profiler entry
 class C4AulProfiler
 {
@@ -260,7 +258,7 @@ private:
 	static void ResetTimes();
 	void Show();
 public:
-	static void Abort() { AulExec.StopProfiling(); }
+	static void Abort() { ScriptEngine.AulExec.StopProfiling(); }
 	static void StartProfiling(C4ScriptHost *pScript); // reset times and start collecting new ones
 	static void StopProfiling(); // stop the profiler and displays results
 };

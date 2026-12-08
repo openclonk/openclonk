@@ -478,7 +478,7 @@ void C4Console::ClearViewportMenu()
 void C4Console::UpdateInputCtrl()
 {
 	// add global and standard functions
-	std::list <const char*> functions = ::Console.GetScriptSuggestions(::GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
+	std::list <const char*> functions = ::Console.GetScriptSuggestions(ScriptEngine.GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
 	SetInputFunctions(functions);
 }
 

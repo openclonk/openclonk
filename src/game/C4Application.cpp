@@ -1229,11 +1229,11 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 		if (action.arg.find(';') != std::string::npos)
 		{
 			std::string wrapped = std::string("func _() { ") + action.arg + "; }";
-			::AulExec.DirectExec(::ScriptEngine.GetPropList(), wrapped.c_str(), "debug-action", false, nullptr, true);
+			ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), wrapped.c_str(), "debug-action", false, nullptr, true);
 		}
 		else
 		{
-			::AulExec.DirectExec(::ScriptEngine.GetPropList(), action.arg.c_str(), "debug-action", false, nullptr, false);
+			ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), action.arg.c_str(), "debug-action", false, nullptr, false);
 		}
 	}
 	else if (SEqualNoCase(action.verb.c_str(), "quit"))

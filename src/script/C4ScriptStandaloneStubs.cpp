@@ -42,8 +42,8 @@ C4Effect ** FnGetEffectsFor(C4PropList * pTarget)
 {
 	if (pTarget == ScriptEngine.GetPropList())
 		return &ScriptEngine.pGlobalEffects;
-	if (pTarget == GameScript.ScenPropList.getPropList())
-		return &GameScript.pScenarioEffects;
+	if (pTarget == ScriptEngine.GameScript.ScenPropList.getPropList())
+		return &ScriptEngine.GameScript.pScenarioEffects;
 	if (pTarget) throw C4AulExecError("Only global and scenario effects are supported");
 	return &ScriptEngine.pGlobalEffects;
 }

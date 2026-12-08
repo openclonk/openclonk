@@ -730,7 +730,7 @@ bool C4PropertyDelegateEffect::GetPropertyValue(const C4Value &container, C4Stri
 {
 	// Resolve effect by calling script function
 	if (!key) return false;
-	*out_val = AulExec.DirectExec(::ScriptEngine.GetPropList(), key->GetCStr(), "resolve effect", false, nullptr);
+	*out_val = ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), key->GetCStr(), "resolve effect", false, nullptr);
 	return true;
 }
 
@@ -2619,7 +2619,7 @@ bool C4PropertyDelegateFactory::PasteFromClipboard(const QModelIndex &index, boo
 		QByteArray prop_data = data->data(property_mime_type);
 		str_data = prop_data.constData();
 		// Check data type
-		C4Value val = ::AulExec.DirectExec(&::ScriptEngine, str_data.c_str(), "paste check", false, nullptr, false);
+		C4Value val = ScriptEngine.AulExec.DirectExec(&::ScriptEngine, str_data.c_str(), "paste check", false, nullptr, false);
 		if (!d->IsPasteValid(val)) return false;
 	}
 	else if (data->hasText())

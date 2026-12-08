@@ -401,5 +401,3 @@ C4Value C4GameScriptHost::Call(const char *szFunction, C4AulParSet *Pars, bool f
 {
 	return ScenPropList._getPropList()->Call(szFunction, Pars, fPassError);
 }
-
-C4GameScriptHost GameScript;

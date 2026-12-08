@@ -47,7 +47,7 @@ bool C4AulDebug::InitDebug(const char *szPassword, const char *szHost)
 	// Initialize
 	pDebug->SetPassword(szPassword);
 	pDebug->SetAllowed(szHost);
-	pDebug->SetEngine(&AulExec);
+	pDebug->SetEngine(&ScriptEngine.AulExec);
 	return true;
 }
 

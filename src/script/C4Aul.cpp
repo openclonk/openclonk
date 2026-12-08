@@ -66,7 +66,11 @@ const char *C4AulError::what() const noexcept
 
 C4AulScriptEngine::C4AulScriptEngine():
 	C4PropListStaticMember(nullptr, nullptr, ::Strings.RegString("Global")),
-	ErrorHandler(&DefaultErrorHandler)
+	ErrorHandler(&DefaultErrorHandler),
+	pAulExec(std::make_unique<C4AulExec>()),
+	pGameScript(std::make_unique<C4GameScriptHost>()),
+	AulExec(*pAulExec),
+	GameScript(*pGameScript)
 {
 	GlobalNamedNames.Reset();
 	GlobalNamed.Reset();

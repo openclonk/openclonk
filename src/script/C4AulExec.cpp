@@ -28,8 +28,6 @@
 #include "script/C4AulDebug.h"
 #include "script/C4ScriptHost.h"
 
-C4AulExec AulExec;
-
 C4AulExecError::C4AulExecError(const char *szError)
 {
 	assert(szError);
@@ -119,19 +117,19 @@ C4String *C4AulExec::FnTranslate(C4PropList * _this, C4String *text)
 	// Find correct script: translations of the context if possible, containing script as fallback
 	if (_this && _this->GetDef())
 		ReturnIfTranslationAvailable(&(_this->GetDef()->Script), text->GetCStr());
-	ReturnIfTranslationAvailable(AulExec.pCurCtx[0].Func->pOrgScript, text->GetCStr());
+	ReturnIfTranslationAvailable(ScriptEngine.AulExec.pCurCtx[0].Func->pOrgScript, text->GetCStr());
 
 	// No translation available, log
 	DebugLogF(R"(WARNING: Translate: no translation for string "%s")", text->GetCStr());
 	// Trace
-	AulExec.LogCallStack();
+	ScriptEngine.AulExec.LogCallStack();
 	return text;
 #undef ReturnIfTranslationAvailable
 }
 
 bool C4AulExec::FnLogCallStack(C4PropList * _this)
 {
-	AulExec.LogCallStack();
+	ScriptEngine.AulExec.LogCallStack();
 	return true;
 }
 
@@ -252,7 +250,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 					throw C4AulExecError("syntax error: see above for details");
 
 			case AB_DUP_CONTEXT:
-				PushValue(AulExec.GetContext(AulExec.GetContextDepth()-2)->Pars[pCPos->Par.i]);
+				PushValue(ScriptEngine.AulExec.GetContext(ScriptEngine.AulExec.GetContextDepth()-2)->Pars[pCPos->Par.i]);
 				break;
 
 			case AB_LOCALN:
@@ -964,7 +962,7 @@ void C4AulExec::PopContext()
 
 void C4AulProfiler::StartProfiling(C4ScriptHost *pScript)
 {
-	AulExec.StartProfiling(pScript);
+	ScriptEngine.AulExec.StartProfiling(pScript);
 	if(pScript)
 		ResetTimes(pScript->GetPropList());
 	else
@@ -973,13 +971,13 @@ void C4AulProfiler::StartProfiling(C4ScriptHost *pScript)
 
 void C4AulProfiler::StopProfiling()
 {
-	if (!AulExec.IsProfiling()) return;
-	AulExec.StopProfiling();
+	if (!ScriptEngine.AulExec.IsProfiling()) return;
+	ScriptEngine.AulExec.StopProfiling();
 	// collect profiler times
 	C4AulProfiler Profiler;
-	Profiler.CollectEntry(nullptr, AulExec.tDirectExecTotal);
-	if(AulExec.pProfiledScript)
-		Profiler.CollectTimes(AulExec.pProfiledScript->GetPropList());
+	Profiler.CollectEntry(nullptr, ScriptEngine.AulExec.tDirectExecTotal);
+	if(ScriptEngine.AulExec.pProfiledScript)
+		Profiler.CollectTimes(ScriptEngine.AulExec.pProfiledScript->GetPropList());
 	else
 		Profiler.CollectTimes();
 	Profiler.Show();
@@ -1021,7 +1019,7 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 	}
 	// profiler
 	StartDirectExec();
-	C4PropListStatic * script = ::GameScript.GetPropList();
+	C4PropListStatic * script = ScriptEngine.GameScript.GetPropList();
 	if (p && p->IsStatic())
 		script = p->IsStatic();
 	else if (p && p->GetDef())

@@ -423,12 +423,12 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	// FIXME: remove these three once Game.txt were re-saved with current version
 	case 'c':
 		if (deserializing)
-			Set(GameScript.ScenPropList);
+			Set(ScriptEngine.GameScript.ScenPropList);
 		break;
 
 	case 't':
 		if (deserializing)
-			Set(GameScript.ScenPrototype);
+			Set(ScriptEngine.GameScript.ScenPrototype);
 		break;
 
 	case 'g':
@@ -634,5 +634,5 @@ void C4Value::LogDeletedObjectWarning(C4PropList * p)
 		LogF("Warning: using deleted object (#%d) (%s)!", p->GetPropListNumbered()->Number, p->GetName());
 	else
 		LogF("Warning: using deleted proplist %p (%s)!", static_cast<void*>(p), p->GetName());
-	AulExec.LogCallStack();
+	ScriptEngine.AulExec.LogCallStack();
 }

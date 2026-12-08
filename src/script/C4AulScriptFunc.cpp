@@ -92,5 +92,5 @@ C4AulBCC * C4AulScriptFunc::GetCode()
 
 C4Value C4AulScriptFunc::Exec(C4PropList * p, C4Value pPars[], bool fPassErrors)
 {
-	return AulExec.Exec(this, p, pPars, fPassErrors);
+	return ScriptEngine.AulExec.Exec(this, p, pPars, fPassErrors);
 }

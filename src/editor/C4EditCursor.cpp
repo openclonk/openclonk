@@ -652,7 +652,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 		{
 			// Create copy of objects by executing duplication script
 			std::string data = file->GrabFileContents();
-			AulExec.DirectExec(&::ScriptEngine, data.c_str(), "object duplication", false, nullptr, true);
+			ScriptEngine.AulExec.DirectExec(&::ScriptEngine, data.c_str(), "object duplication", false, nullptr, true);
 		}
 	}
 	::ScriptEngine.CloseUserFile(objects_file_handle);

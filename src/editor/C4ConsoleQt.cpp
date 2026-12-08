@@ -399,7 +399,7 @@ void C4ConsoleGUI::EditGraphControl(const class C4ControlEditGraph *control)
 		if (path && *path)
 		{
 			// Apply control to value: Resolve value
-			C4Value graph_value = AulExec.DirectExec(::ScriptEngine.GetPropList(), path, "resolve graph edit", false, nullptr);
+			C4Value graph_value = ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), path, "resolve graph edit", false, nullptr);
 			// ...and apply changes (will check for value validity)
 			C4ConsoleQtGraph::EditGraphValue(graph_value, control->GetAction(), control->GetIndex(), control->GetX(), control->GetY());
 			// For remote clients, also update any edited shapes

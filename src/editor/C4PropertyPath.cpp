@@ -131,13 +131,13 @@ void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *
 C4Value C4PropertyPath::ResolveValue() const
 {
 	if (get_path.empty()) return C4VNull;
-	return AulExec.DirectExec(::ScriptEngine.GetPropList(), get_path.c_str(), "resolve property", false, nullptr);
+	return ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), get_path.c_str(), "resolve property", false, nullptr);
 }
 
 C4Value C4PropertyPath::ResolveRoot() const
 {
 	if (root.empty()) return C4VNull;
-	return AulExec.DirectExec(::ScriptEngine.GetPropList(), root.c_str(), "resolve property root", false, nullptr);
+	return ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), root.c_str(), "resolve property root", false, nullptr);
 }
 
 void C4PropertyPath::DoCall(const char *call_string) const

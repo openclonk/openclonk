@@ -80,9 +80,9 @@ C4Effect ** FnGetEffectsFor(C4PropList * target)
 		{
 			return &ScriptEngine.pGlobalEffects;
 		}
-		if (target == GameScript.ScenPropList.getPropList())
+		if (target == ScriptEngine.GameScript.ScenPropList.getPropList())
 		{
-			return &GameScript.pScenarioEffects;
+			return &ScriptEngine.GameScript.pScenarioEffects;
 		}
 		C4Object * obj = target->GetObject();
 		if (!obj)

@@ -37,7 +37,7 @@ C4Value AulTest::RunScript(const std::string &code)
 	public:
 		~OnScopeExit()
 		{
-			GameScript.Clear();
+			ScriptEngine.GameScript.Clear();
 			ScriptEngine.Clear();
 		}
 	} _cleanup;
@@ -54,10 +54,10 @@ C4Value AulTest::RunScript(const std::string &code)
 	src += std::to_string(part_count++);
 	src += ">";
 
-	GameScript.LoadData(src.c_str(), code.c_str(), NULL);
+	ScriptEngine.GameScript.LoadData(src.c_str(), code.c_str(), NULL);
 	ScriptEngine.Link(NULL);
 		
-	return GameScript.Call("Main", nullptr, true);
+	return ScriptEngine.GameScript.Call("Main", nullptr, true);
 }
 
 C4Value AulTest::RunCode(const std::string &code)

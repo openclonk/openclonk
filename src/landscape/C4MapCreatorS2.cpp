@@ -425,7 +425,7 @@ bool C4MCOverlay::SetField(C4MCParser *pParser, const char *szField, const char 
 			case C4MCV_ScriptFunc:
 			{
 				// get script func of main script
-				C4AulFunc *pSFunc = ::GameScript.ScenPropList._getPropList()->GetFunc(StrPar);
+				C4AulFunc *pSFunc = ScriptEngine.GameScript.ScenPropList._getPropList()->GetFunc(StrPar);
 				if (!pSFunc) throw C4MCParserErr(pParser, C4MCErr_SFuncNotFound, StrPar);
 				// add to main
 				Target.As<C4MCCallbackArray*>() = new C4MCCallbackArray(pSFunc, MapCreator);
@@ -1640,7 +1640,7 @@ bool AlgoGradient(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 bool AlgoScript(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)
 {
 	C4AulParSet Pars(iX, iY, pOvrl->Alpha.Evaluate(C4MC_SizeRes), pOvrl->Beta.Evaluate(C4MC_SizeRes));
-	return ::GameScript.Call(FormatString("ScriptAlgo%s", pOvrl->Name.c_str()).c_str(), &Pars).getBool();
+	return ScriptEngine.GameScript.Call(FormatString("ScriptAlgo%s", pOvrl->Name.c_str()).c_str(), &Pars).getBool();
 }
 
 bool AlgoRndAll(C4MCOverlay *pOvrl, int32_t iX, int32_t iY)

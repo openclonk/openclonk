@@ -164,5 +164,5 @@ bool C4Object::MenuCommand(const char *szCommand)
 {
 	// Native script execution
 	if (!Def || !Status) return false;
-	return !! ::AulExec.DirectExec(this, szCommand, "MenuCommand");
+	return !! ScriptEngine.AulExec.DirectExec(this, szCommand, "MenuCommand");
 }

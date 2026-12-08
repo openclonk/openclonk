@@ -805,7 +805,7 @@ void C4Game::Clear()
 	// Clear script engine
 	MapScript.Clear();
 	Definitions.Clear();
-	::GameScript.Clear();
+	ScriptEngine.GameScript.Clear();
 	C4PropListNumbered::ClearShelve(); // may be nonempty if there was a fatal error during section load
 	ScriptEngine.Clear();
 	pScenarioObjectsScript = nullptr;
@@ -967,7 +967,7 @@ bool C4Game::Execute() // Returns true if the game is over
 
 	EXEC_S(     ExecObjects();                    , ExecObjectsStat )
 	EXEC_S_DR(  C4Effect::Execute(&ScriptEngine.pGlobalEffects);
-	            C4Effect::Execute(&GameScript.pScenarioEffects);
+	            C4Effect::Execute(&ScriptEngine.GameScript.pScenarioEffects);
 	                                              , GEStats             , "GEEx\0");
 	EXEC_S_DR(  PXS.Execute();                    , PXSStat             , "PXSEx")
 	EXEC_S_DR(  MassMover.Execute();              , MassMoverStat       , "MMvEx")
@@ -1176,7 +1176,7 @@ void C4Game::ClearObjectPtrs(C4Object *to_obj)
 
 void C4Game::ClearPointers(C4Object * obj)
 {
-	::AulExec.ClearPointers(obj);
+	ScriptEngine.AulExec.ClearPointers(obj);
 	::Objects.ForeObjects.ClearPointers(obj);
 	Messages.ClearPointers(obj);
 	ClearObjectPtrs(obj);
@@ -1195,9 +1195,9 @@ void C4Game::ClearPointers(C4Object * obj)
 	{
 		::ScriptEngine.pGlobalEffects->ClearPointers(obj);
 	}
-	if (::GameScript.pScenarioEffects)
+	if (ScriptEngine.GameScript.pScenarioEffects)
 	{
-		::GameScript.pScenarioEffects->ClearPointers(obj);
+		ScriptEngine.GameScript.pScenarioEffects->ClearPointers(obj);
 	}
 	::Landscape.ClearPointers(obj);
 }
@@ -2856,7 +2856,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(58);
 
 		// Scenario scripts (and local system.ocg)
-		::GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		ScriptEngine.GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Map scripts
 		MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Scenario objects
@@ -3111,14 +3111,14 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 	// Ambience init (before scenario construction, so the scenario can easily modify ambience in Initialize)
 	if (!C4S.Head.SaveGame)
 	{
-		::GameScript.Call(PSF_InitializeAmbience);
+		ScriptEngine.GameScript.Call(PSF_InitializeAmbience);
 	}
 
 	// Script constructor call
 	int32_t object_count = Objects.ObjectCount();
 	if (!C4S.Head.SaveGame)
 	{
-		::GameScript.Call(PSF_Initialize);
+		ScriptEngine.GameScript.Call(PSF_Initialize);
 	}
 	if (Objects.ObjectCount() != object_count)
 	{
@@ -4605,9 +4605,9 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		// scenario section call might have been done from a global effect
 		// rely on dead effect removal for actually removing the effects; do not clear the array here!
 	}
-	if (::GameScript.pScenarioEffects && !(flags & C4S_KEEP_EFFECTS))
+	if (ScriptEngine.GameScript.pScenarioEffects && !(flags & C4S_KEEP_EFFECTS))
 	{
-		::GameScript.pScenarioEffects->ClearAll(C4FxCall_RemoveClear);
+		ScriptEngine.GameScript.pScenarioEffects->ClearAll(C4FxCall_RemoveClear);
 	}
 	// del particles as well
 	Particles.ClearAllParticles();
@@ -4934,7 +4934,7 @@ C4Value C4Game::GRBroadcast(const char *function, C4AulParSet *pars, bool pass_e
 		return result;
 	}
 	// scenario script call
-	return ::GameScript.Call(func.c_str(), pars, pass_error);
+	return ScriptEngine.GameScript.Call(func.c_str(), pars, pass_error);
 }
 
 void C4Game::SetDefaultGamma()

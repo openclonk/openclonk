@@ -779,7 +779,7 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 	// Don't bother creating surfaces if the functions aren't defined
 	if (!LayerPrototype->GetFunc(PSF_InitializeMap))
 	{
-		C4PropList *scen_proplist = ::GameScript.ScenPropList._getPropList();
+		C4PropList *scen_proplist = ScriptEngine.GameScript.ScenPropList._getPropList();
 		if (!scen_proplist || !scen_proplist->GetFunc(PSF_InitializeMap)) return false;
 	}
 	// Create proplist as script context
@@ -801,7 +801,7 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 	}
 	C4AulParSet Pars(C4VPropList(map.get()));
 	C4Value result = map->Call(PSF_InitializeMap, &Pars);
-	if (!result) result = ::GameScript.Call(PSF_InitializeMap, &Pars);
+	if (!result) result = ScriptEngine.GameScript.Call(PSF_InitializeMap, &Pars);
 	// Map creation done.
 	if (result)
 	{

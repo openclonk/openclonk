@@ -109,6 +109,9 @@ public:
 	virtual void OnWarning(const char *msg) = 0;
 };
 
+class C4AulExec;
+class C4GameScriptHost;
+
 // holds all C4AulScripts
 class C4AulScriptEngine: public C4PropListStaticMember
 {
@@ -152,6 +155,13 @@ public:
 	C4ValueMapData GlobalConsts;
 
 	C4Effect * pGlobalEffects = nullptr;
+
+private:
+	std::unique_ptr<C4AulExec> pAulExec;
+	std::unique_ptr<C4GameScriptHost> pGameScript;
+public:
+	C4AulExec &AulExec;
+	C4GameScriptHost &GameScript;
 
 	C4AulScriptEngine(); // constructor
 	~C4AulScriptEngine() override; // destructor

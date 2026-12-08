@@ -172,6 +172,4 @@ public:
 	C4Effect * pScenarioEffects = nullptr;
 };
 
-extern C4GameScriptHost GameScript;
-
 #endif

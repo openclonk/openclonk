@@ -22,7 +22,7 @@
 
 TEST(DirectExecTest, SanityTests)
 {
-	C4Value rVal(AulExec.DirectExec(nullptr, "5*8", "unit test script", false, nullptr));
+	C4Value rVal(ScriptEngine.AulExec.DirectExec(nullptr, "5*8", "unit test script", false, nullptr));
 	EXPECT_EQ(rVal, C4Value(5*8));
 }
 

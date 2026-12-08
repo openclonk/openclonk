@@ -76,7 +76,7 @@ void c4_mapgen_handle_init_script_engine()
 void c4_mapgen_handle_deinit_script_engine()
 {
 	MapeMapScript.Clear();
-	GameScript.Clear();
+	ScriptEngine.GameScript.Clear();
 	ScriptEngine.Clear();
 }
 
@@ -125,7 +125,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 		// call a fallback in the scenario script. This crashes if no
 		// scenario script is loaded, so simply load an empty script
 		// here:
-		::GameScript.LoadData("Script.c", "", nullptr);
+		ScriptEngine.GameScript.LoadData("Script.c", "", nullptr);
 
 		const char* parse_error = c4_log_handle_get_first_log_message();
 		if(parse_error)
@@ -236,7 +236,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 			}
 
 			c4_log_handle_clear();
-			GameScript.Load(File, basename, nullptr, nullptr);
+			ScriptEngine.GameScript.Load(File, basename, nullptr, nullptr);
 			g_free(dirname);
 			g_free(basename);
 
