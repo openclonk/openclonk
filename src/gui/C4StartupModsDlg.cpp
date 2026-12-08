@@ -187,6 +187,21 @@ namespace
 		return isoTime.substr(0, dateEnd);
 	}
 
+	// Text from the server shown in labels with markup: make the characters that markup reacts to
+	// (line breaks with '|', tags with '<', images with '{{') appear as themselves instead.
+	std::string NoMarkup(std::string text)
+	{
+		for (auto &c : text)
+		{
+			if (c == '|') c = '/';
+			else if (c == '<') c = '(';
+			else if (c == '>') c = ')';
+		}
+		std::string::size_type pos;
+		while ((pos = text.find("{{")) != std::string::npos) text.replace(pos, 2, "{ {");
+		return text;
+	}
+
 	std::string ColorText(const std::string &text, uint32_t clr)
 	{
 		return FormatString("<c %x>", clr) + text + "</c>";
@@ -200,8 +215,8 @@ namespace
 		if (w <= width) return text;
 		while (!text.empty())
 		{
-			// remove one (possibly multi-byte) character
-			do text.pop_back(); while (!text.empty() && (static_cast<uint8_t>(text.back()) & 0xc0) == 0x80);
+			// remove one (possibly multi-byte) character: its continuation bytes, then its first byte
+			while (!text.empty() && (static_cast<uint8_t>(text.back()) & 0xc0) == 0x80) text.pop_back();
 			if (!text.empty()) text.pop_back();
 			font.GetTextExtent((text + "...").c_str(), w, h, false);
 			if (w <= width) return text + "...";
@@ -265,8 +280,10 @@ void C4StartupModsListEntry::MakeInfoEntry()
 	const_cast<C4Facet &>(reinterpret_cast<const C4Facet &>(pIcon->GetFacet()))
 		= (const C4Facet &)C4Startup::Get()->Graphics.fctNetGetRef;
 	pIcon->SetAnimated(true, 1);
+	isPageEntry = false;
 
 	sTitleText = LoadResStr("IDS_MODS_SEARCHING");
+	sInfoText.clear();
 	UpdateText();
 }
 
@@ -274,6 +291,7 @@ void C4StartupModsListEntry::OnNoResultsFound()
 {
 	pIcon->SetAnimated(false, 1);
 	sTitleText = LoadResStr("IDS_MODS_SEARCH_NORESULTS");
+	sInfoText.clear();
 	UpdateText();
 }
 
@@ -281,6 +299,7 @@ void C4StartupModsListEntry::ShowPageInfo(int page, int totalPages, int totalRes
 {
 	pIcon->SetAnimated(false, 1);
 	sTitleText = LoadResStr("IDS_MODS_SEARCH_NEXTPAGE");
+	isPageEntry = true;
 	sInfoText = FormatString(LoadResStr("IDS_MODS_SEARCH_NEXTPAGE_DESC"), page, totalPages, totalResults);
 	UpdateText();
 }
@@ -384,8 +403,8 @@ void C4StartupModsListEntry::LayoutLabels()
 		title_right = state_text.empty() ? state_right : state_right - state_wdt - 16;
 		// title and author, cut to the space that is left
 		const int32_t avail = std::max<int32_t>(10, title_right - x);
-		const std::string name = modXMLData->title.empty() ? "???" : modXMLData->title;
-		const std::string by = modXMLData->author.empty() ? "" : FormatString(LoadResStr("IDS_MODS_BYAUTHOR"), modXMLData->author.c_str());
+		const std::string name = modXMLData->title.empty() ? "???" : NoMarkup(modXMLData->title);
+		const std::string by = modXMLData->author.empty() ? "" : FormatString(LoadResStr("IDS_MODS_BYAUTHOR"), NoMarkup(modXMLData->author).c_str());
 		int32_t name_wdt = 0;
 		font.GetTextExtent(name.c_str(), name_wdt, h, false);
 		if (name_wdt >= avail)
@@ -435,7 +454,7 @@ std::string C4StartupModsListEntry::GetOtherTagsText() const
 	for (auto &tag : GetModXMLData().tags)
 	{
 		if (tag.empty() || tag.front() == '.' || tag == "multiplayer" || tag == versionTag) continue;
-		other += (other.empty() ? "" : ", ") + tag;
+		other += (other.empty() ? "" : ", ") + NoMarkup(tag);
 	}
 	return other;
 }
@@ -1162,7 +1181,7 @@ protected:
 class C4StartupModsDlg::DetailText : public C4GUI::TextWindow
 {
 public:
-	DetailText(C4Rect &rc) : C4GUI::TextWindow(rc, 0, 0, 0, 100, 8192, "", false, nullptr, 0, true)
+	DetailText(C4Rect &rc) : C4GUI::TextWindow(rc, 0, 0, 0, 100, 8192, "", false, nullptr, 0, false)
 	{
 		// hides the bar when the text fits; its space stays reserved, because the text is not wrapped again
 		SetDecoration(false, false, nullptr, true);
@@ -1661,8 +1680,9 @@ void C4StartupModsDlg::QueryUpdateCheck(int skip)
 	}
 	updateCheckClient->SetExpectedResponseType(C4HTTPClient::ResponseType::XML);
 	updateCheckClient->SetNotify(&C4Application::Instance().InteractiveThread);
-	C4Application::Instance().InteractiveThread.AddProc(updateCheckClient.get());
+	// start the request before the interactive thread polls the client
 	updateCheckClient->Query(nullptr, false);
+	C4Application::Instance().InteractiveThread.AddProc(updateCheckClient.get());
 }
 
 void C4StartupModsDlg::CheckUpdateCheckResult()
@@ -1747,6 +1767,11 @@ void C4StartupModsDlg::OnClosed(bool fOK)
 {
 	// dlg abort: return to main screen
 	CancelRequest();
+	if (updateCheckClient)
+	{
+		C4Application::Instance().InteractiveThread.RemoveProc(updateCheckClient.get());
+		updateCheckClient.reset();
+	}
 	if (!fOK) DoBack();
 }
 
@@ -1855,6 +1880,7 @@ void C4StartupModsDlg::CancelRequest()
 
 void C4StartupModsDlg::ClearList()
 {
+	autoSelectFirst = true;
 	C4GUI::Element *pElem, *pNextElem = pGameSelList->GetFirst();
 	while ((pElem = pNextElem))
 	{
@@ -1947,6 +1973,7 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 		}
 		AddToList(elements, ModXMLData::Source::Local);
 		SortLocalList();
+		UpdateInstalledTabText();
 		
 		if (elements.empty())
 		{
@@ -2054,12 +2081,16 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 			RefreshInstalledStates();
 	}
 
-	// show the details of the first mod until another one is selected
-	if (!pGameSelList->GetSelectedItem())
+	// show the details of the first mod of a new list until another one is selected
+	// (not after loading another page, which would scroll back to the top)
+	if (autoSelectFirst && !pGameSelList->GetSelectedItem())
 	{
 		auto *first = static_cast<C4StartupModsListEntry *>(pGameSelList->GetFirst());
 		if (first && !first->IsInfoEntry())
+		{
 			pGameSelList->SelectEntry(first, false);
+			autoSelectFirst = false;
+		}
 	}
 
 	// done; selection might have changed
@@ -2096,6 +2127,8 @@ void C4StartupModsDlg::UpdateSelection()
 
 void C4StartupModsDlg::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData)
 {
+	// the dialog stays alive for a while after it was left
+	if (!IsShown()) return;
 	CheckUpdateCheckResult();
 	UpdateList(true);
 }
@@ -2144,7 +2177,7 @@ void C4StartupModsDlg::CheckRemoveMod()
 void C4StartupModsDlg::OnConfirmRemoveMod(C4GUI::Element *element)
 {
 	C4StartupModsListEntry *selected = static_cast<C4StartupModsListEntry*>(pGameSelList->GetSelectedItem());
-	if (selected == nullptr) return;
+	if (selected == nullptr || selected->IsInfoEntry()) return;
 	if (!selected->IsInstalled()) return;
 
 	// Needs to have all infos for removing the mod.
@@ -2206,7 +2239,8 @@ bool C4StartupModsDlg::DoOK()
 		if (elem->IsInfoEntry())
 		{
 			if (postClient.get() != nullptr) return false;
-			// Next page?
+			// Next page? Only the "show more" entry of the online list loads one.
+			if (!elem->IsPageEntry() || showingInstalled) return false;
 			if (pageInfo.getCurrentPage() >= pageInfo.getTotalPages()) return false;
 			QueryModList(true);
 			return true;

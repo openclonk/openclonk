@@ -278,6 +278,7 @@ private:
 	C4GUI::Label *pDateLbl{ nullptr };   // date column on the right
 	C4GUI::Icon *pMultiplayerIcon{ nullptr }, *pCompatIcon{ nullptr }; // fixed icon slots left of the date
 	bool isInfoEntry{ false };
+	bool isPageEntry{ false }; // info entry that loads the next page
 	State state{ State::NotInstalled };
 
 	std::string sTitleText, sInfoText;
@@ -303,6 +304,7 @@ public:
 	// There is a special entry that conveys status information.
 	void MakeInfoEntry();
 	bool IsInfoEntry() const { return isInfoEntry; }
+	bool IsPageEntry() const { return isInfoEntry && isPageEntry; }
 	void OnNoResultsFound();
 	void OnError(std::string message);
 	void ShowPageInfo(int page, int totalPages, int totalResults);
@@ -385,8 +387,11 @@ private:
 	time_t lastQueryEndTime = 0;
 	static const time_t QueryRetryTimeout = 5;
 	// Constructing this automatically checks for existing mods in a different thread.
-	C4StartupModsLocalModDiscovery modsDiscovery;
+	// Initialized before modsDiscovery, whose thread may already set it while the dialog is constructed.
 	bool requiredSyncWithDiscovery{ false };
+	C4StartupModsLocalModDiscovery modsDiscovery;
+	// Select the first entry once a new list arrives.
+	bool autoSelectFirst{ true };
 
 protected:
 	bool HasBackground() override { return false; }
