@@ -23,6 +23,7 @@
 #include <QString>
 #include <QVector>
 
+#include <memory>
 #include <mutex>
 
 class C4Group;
@@ -93,6 +94,8 @@ private:
 	bool loadTexturesFromGroupLocked(C4Group &group, QString *errorOut);
 	QRgb resolvePaletteColorLocked(unsigned int matnum) const;
 
+	struct Impl;
+	std::unique_ptr<Impl> impl_;
 	mutable std::mutex mutex_;
 	bool materialsLoaded_ = false;
 	QVector<MapeMaterialEntry> materials_;

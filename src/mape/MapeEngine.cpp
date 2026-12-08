@@ -18,6 +18,7 @@
 #include "C4Version.h"
 #include "c4group/C4Group.h"
 #include "graphics/CSurface8.h"
+#include "landscape/C4Landscape.h"
 #include "landscape/C4MapCreatorS2.h"
 #include "landscape/C4MapScript.h"
 #include "landscape/C4Material.h"
@@ -108,7 +109,20 @@ namespace
 	}
 } // namespace
 
+struct MapeEngine::Impl
+{
+	// Destruction happens in reverse order: landscape/maps -> definitions -> mapScript -> scriptEngine -> strings.
+	C4StringTable strings;
+	C4AulScriptEngine scriptEngine;
+	C4MapScriptHost mapScript;
+	C4DefList definitions;
+	C4MaterialMap materialMap;
+	C4TextureMap textureMap;
+	C4Landscape landscape;
+};
+
 MapeEngine::MapeEngine()
+	: impl_(std::make_unique<Impl>())
 {
 	FixedRandom(static_cast<uint64_t>(std::time(nullptr)));
 	std::lock_guard<std::mutex> lock(mutex_);
@@ -118,28 +132,29 @@ MapeEngine::MapeEngine()
 MapeEngine::~MapeEngine()
 {
 	std::lock_guard<std::mutex> lock(mutex_);
+	impl_->definitions.Clear();
 	deinitScriptEngineLocked();
-	::Definitions.Clear();
-	::TextureMap.Clear();
-	::MaterialMap.Clear();
+	impl_->textureMap.Clear();
+	impl_->materialMap.Clear();
+	impl_.reset();
 }
 
 void MapeEngine::initScriptEngineLocked()
 {
-	InitCoreFunctionMap(&ScriptEngine);
-	::MapScript.InitFunctionMap(&ScriptEngine);
+	InitCoreFunctionMap(&impl_->scriptEngine);
+	impl_->mapScript.InitFunctionMap(&impl_->scriptEngine);
 }
 
 void MapeEngine::deinitScriptEngineLocked()
 {
-	::MapScript.Clear();
-	::GameScript.Clear();
-	::ScriptEngine.Clear();
+	impl_->mapScript.Clear();
+	impl_->scriptEngine.GameScript.Clear();
+	impl_->scriptEngine.Clear();
 }
 
 void MapeEngine::loadMapLibraryLocked(C4Group &rootGroup)
 {
-	::Definitions.Clear();
+	impl_->definitions.Clear();
 
 	C4Group objects;
 	if (!objects.OpenAsChild(&rootGroup, "Objects.ocd"))
@@ -162,7 +177,7 @@ void MapeEngine::loadMapLibraryLocked(C4Group &rootGroup)
 	}
 	else
 	{
-		::Definitions.Add(libmap, false);
+		impl_->definitions.Add(libmap, false);
 	}
 }
 
@@ -218,9 +233,9 @@ bool MapeEngine::loadTexturesFromGroupLocked(C4Group &group, QString *errorOut)
 		const QRgb avgColor = ComputeAverageColor(thumb);
 
 		const QByteArray texNameBytes = texName.toUtf8();
-		if (::TextureMap.AddTexture(texNameBytes.constData(), nullptr))
+		if (impl_->textureMap.AddTexture(texNameBytes.constData(), nullptr))
 		{
-			if (C4Texture *tex = ::TextureMap.GetTexture(texNameBytes.constData()))
+			if (C4Texture *tex = impl_->textureMap.GetTexture(texNameBytes.constData()))
 				tex->SetAverageColor(QRgbToC4AvgColor(avgColor));
 		}
 
@@ -239,9 +254,9 @@ bool MapeEngine::loadMaterials(C4Group &materialGroup, C4Group *overloadGroup, C
 {
 	std::lock_guard<std::mutex> lock(mutex_);
 
-	::MaterialMap.Clear();
-	::TextureMap.Clear();
-	::TextureMap.Init();
+	impl_->materialMap.Clear();
+	impl_->textureMap.Clear();
+	impl_->textureMap.Init();
 
 	materials_.clear();
 	textures_.clear();
@@ -250,12 +265,12 @@ bool MapeEngine::loadMaterials(C4Group &materialGroup, C4Group *overloadGroup, C
 
 	bool overloadMaterials = false;
 	bool overloadTextures = false;
-	::TextureMap.LoadMap(materialGroup, "TexMap.txt", &overloadMaterials, &overloadTextures);
+	impl_->textureMap.LoadMap(materialGroup, "TexMap.txt", &overloadMaterials, &overloadTextures);
 
-	::MaterialMap.Load(materialGroup);
+	impl_->materialMap.Load(materialGroup);
 	if (overloadMaterials && overloadGroup)
 	{
-		::MaterialMap.Load(*overloadGroup);
+		impl_->materialMap.Load(*overloadGroup);
 	}
 
 	if (!loadTexturesFromGroupLocked(materialGroup, errorOut))
@@ -268,21 +283,21 @@ bool MapeEngine::loadMaterials(C4Group &materialGroup, C4Group *overloadGroup, C
 	}
 
 	// Reload TexMap.txt now that materials and textures are present so indices are assigned.
-	::TextureMap.LoadMap(materialGroup, "TexMap.txt", &overloadMaterials, &overloadTextures);
+	impl_->textureMap.LoadMap(materialGroup, "TexMap.txt", &overloadMaterials, &overloadTextures);
 
 	// Crossmap default textures without loading GPU surfaces.
-	for (int i = 0; i < ::MaterialMap.Num; ++i)
+	for (int i = 0; i < impl_->materialMap.Num; ++i)
 	{
-		C4Material *mat = &::MaterialMap.Map[i];
+		C4Material *mat = &impl_->materialMap.Map[i];
 		const char *overlay = mat->sTextureOverlay.c_str();
 		if (!overlay || *overlay == '\0')
 		{
-			const int firstEntryIdx = ::TextureMap.GetIndex(mat->Name.c_str(), nullptr, false);
-			if (const C4TexMapEntry *entry = ::TextureMap.GetEntry(firstEntryIdx))
+			const int firstEntryIdx = impl_->textureMap.GetIndex(mat->Name.c_str(), nullptr, false);
+			if (const C4TexMapEntry *entry = impl_->textureMap.GetEntry(firstEntryIdx))
 				overlay = entry->GetTextureName();
 		}
 		if (overlay)
-			mat->DefaultMatTex = ::TextureMap.GetIndex(mat->Name.c_str(), overlay, true);
+			mat->DefaultMatTex = impl_->textureMap.GetIndex(mat->Name.c_str(), overlay, true);
 
 		MapeMaterialEntry matEntry;
 		matEntry.name = QString::fromUtf8(mat->Name.c_str());
@@ -310,7 +325,7 @@ QRgb MapeEngine::resolvePaletteColorLocked(unsigned int matnum) const
 	if (matnum == 0)
 		return qRgb(100, 100, 255); // Sky
 
-	const C4TexMapEntry *entry = ::TextureMap.GetEntry(matnum);
+	const C4TexMapEntry *entry = impl_->textureMap.GetEntry(matnum);
 	if (!entry)
 		return qRgb(100, 100, 255);
 
@@ -325,10 +340,10 @@ QRgb MapeEngine::resolvePaletteColorLocked(unsigned int matnum) const
 		if (!textureLookup_.contains(texName.toLower()))
 		{
 			const char *matName = entry->GetMaterialName();
-			const int matIdx = matName ? ::MaterialMap.Get(matName) : MNone;
+			const int matIdx = matName ? impl_->materialMap.Get(matName) : MNone;
 			if (matIdx == MNone)
 				return qRgb(100, 100, 255);
-			texName = QString::fromUtf8(::MaterialMap.Map[matIdx].sTextureOverlay.c_str());
+			texName = QString::fromUtf8(impl_->materialMap.Map[matIdx].sTextureOverlay.c_str());
 		}
 	}
 
@@ -339,7 +354,7 @@ QRgb MapeEngine::resolvePaletteColorLocked(unsigned int matnum) const
 	if (!texName.isEmpty())
 	{
 		const QByteArray bytes = texName.toUtf8();
-		if (C4Texture *tex = ::TextureMap.GetTexture(bytes.constData()))
+		if (C4Texture *tex = impl_->textureMap.GetTexture(bytes.constData()))
 		{
 			const uint32_t c = tex->GetAverageColor();
 			return qRgb(c & 0xff, (c >> 8) & 0xff, (c >> 16) & 0xff);
@@ -387,23 +402,23 @@ MapeRenderResult MapeEngine::renderMap(const MapeRenderRequest &request)
 			initScriptEngineLocked();
 
 			MapeLog::Clear();
-			::MapScript.LoadData(filenameBytes.constData(), sourceBytes.constData(), nullptr);
-			::GameScript.LoadData("Script.c", "", nullptr);
+			impl_->mapScript.LoadData(filenameBytes.constData(), sourceBytes.constData(), nullptr);
+			impl_->scriptEngine.GameScript.LoadData("Script.c", "", nullptr);
 
 			if (const char *parseErr = MapeLog::GetFirstMessage())
 				throw std::runtime_error(parseErr);
 
 			MapeLog::Clear();
-			::ScriptEngine.Link(&::Definitions);
+			impl_->scriptEngine.Link(&impl_->definitions);
 			if (MapeLog::GetMessageCount() > 1)
 				throw std::runtime_error(MapeLog::GetFirstMessage());
 
 			MapeLog::Clear();
 			std::unique_ptr<CSurface8> outFg, outBg;
-			const bool ok = ::MapScript.InitializeMap(
+			const bool ok = impl_->mapScript.InitializeMap(
 				&landscape,
-				&::TextureMap,
-				&::MaterialMap,
+				&impl_->textureMap,
+				&impl_->materialMap,
 				1,
 				&outFg,
 				&outBg);
@@ -422,7 +437,7 @@ MapeRenderResult MapeEngine::renderMap(const MapeRenderRequest &request)
 		}
 		else if (request.type == MapeMapType::LandscapeTxt)
 		{
-			C4MapCreatorS2 mapgen(&landscape, &::TextureMap, &::MaterialMap, 1);
+			C4MapCreatorS2 mapgen(&landscape, &impl_->textureMap, &impl_->materialMap, 1);
 			C4MCParser parser(&mapgen);
 			parser.ParseMemFile(sourceBytes.constData(), filenameBytes.constData());
 
@@ -451,12 +466,12 @@ MapeRenderResult MapeEngine::renderMap(const MapeRenderRequest &request)
 					throw std::runtime_error(FormatString("Failed to load '%s': No such file", request.scriptPath.toUtf8().constData()));
 
 				MapeLog::Clear();
-				::GameScript.Load(fileGroup, baseBytes.constData(), nullptr, nullptr);
+				impl_->scriptEngine.GameScript.Load(fileGroup, baseBytes.constData(), nullptr, nullptr);
 				if (const char *parseErr = MapeLog::GetFirstMessage())
 					throw std::runtime_error(parseErr);
 
 				MapeLog::Clear();
-				::ScriptEngine.Link(&::Definitions);
+				impl_->scriptEngine.Link(&impl_->definitions);
 				if (MapeLog::GetMessageCount() > 1)
 					throw std::runtime_error(MapeLog::GetFirstMessage());
 			}

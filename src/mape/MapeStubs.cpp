@@ -101,10 +101,10 @@ IMPLEMENT_LOGF(LogSilentF)
 
 /* Minimal C4Def / C4DefList implementation for Library_Map */
 
-C4Def::C4Def() : Script(), C4PropListStatic(ScriptEngine.GetPropList(), nullptr, nullptr)
+C4Def::C4Def() : Script(), C4PropListStatic(C4AulScriptEngine::Active().GetPropList(), nullptr, nullptr)
 {
 	Script.SetDef(this);
-	assert(ScriptEngine.GetPropList());
+	assert(C4AulScriptEngine::Active().GetPropList());
 	Graphics.pDef = this;
 	Next = nullptr;
 	Script.Clear();
@@ -178,9 +178,9 @@ bool C4DefList::Add(C4Def *def, bool /*fOverload*/)
 
 bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader & /*loader*/, uint32_t /*dwLoadWhat*/, const char * /*szLanguage*/, C4SoundSystem * /*pSoundSystem*/, C4DefGraphicsPtrBackup *)
 {
-	::ScriptEngine.RegisterGlobalConstant(id.ToString(), C4VPropList(this));
-	ParentKeyName = ::Strings.RegString(id.ToString());
-	Script.Reg2List(&::ScriptEngine);
+	C4AulScriptEngine::Active().RegisterGlobalConstant(id.ToString(), C4VPropList(this));
+	ParentKeyName = C4StringTable::Active().RegString(id.ToString());
+	Script.Reg2List(&C4AulScriptEngine::Active());
 	return Script.Load(hGroup, "Script.c", nullptr, nullptr);
 }
 
@@ -221,7 +221,7 @@ int32_t PixCol2Mat(uint8_t pixc)
 {
 	int32_t iTex = PixCol2Tex(pixc);
 	if (!iTex) return MNone;
-	const C4TexMapEntry *pTex = ::TextureMap.GetEntry(iTex);
+	const C4TexMapEntry *pTex = C4TextureMap::Active().GetEntry(iTex);
 	return pTex ? pTex->GetMaterialIndex() : MNone;
 }
 
@@ -234,18 +234,13 @@ void C4Landscape::UpdatePixMaps()
 {
 	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Mat[i] = PixCol2Mat(i);
 	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Dens[i] = MatDensity(p->Pix2Mat[i]);
-	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? ::MaterialMap.Map[p->Pix2Mat[i]].Placement : 0;
-	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (::MaterialMap.Map[p->Pix2Mat[i]].Light > 0);
+	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? C4MaterialMap::Active().Map[p->Pix2Mat[i]].Placement : 0;
+	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (C4MaterialMap::Active().Map[p->Pix2Mat[i]].Light > 0);
 	p->Pix2Place[0] = 0;
 	std::fill(p->BridgeMatConversion.begin(), p->BridgeMatConversion.end(), nullptr);
 }
 
 /* Unused engine stubs */
-
-C4Landscape Landscape;
-C4MaterialMap MaterialMap;
-C4DefList Definitions;
-C4PXSSystem PXS;
 
 StdMesh::~StdMesh() {}
 
