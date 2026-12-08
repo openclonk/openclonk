@@ -230,7 +230,6 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/landscape/C4PathFinder.h
 	src/landscape/C4PXS.cpp
 	src/landscape/C4PXS.h
-	src/landscape/C4Sky.cpp
 	src/landscape/C4Sky.h
 	src/landscape/C4SolidMask.cpp
 	src/landscape/C4SolidMask.h
@@ -392,6 +391,7 @@ set(OC_CLONK_SOURCES
 	src/landscape/C4Landscape.cpp
 	src/landscape/C4LandscapeRender.cpp
 	src/landscape/C4Particles.cpp
+	src/landscape/C4Sky.cpp
 	src/lib/StdMesh.cpp
 	src/lib/StdMeshMaterial.cpp
 	src/lib/StdMeshUpdate.cpp

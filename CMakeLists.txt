@@ -222,6 +222,9 @@ if(NOT C4GROUP_TOOL_ONLY)
 		target_link_libraries(libopenclonk PUBLIC ${PNG_LIBRARIES})
 	endif()
 	target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
+	# libc4script/libmisc reference symbols defined in libopenclonk (e.g. C4Log,
+	# C4AulDebug, C4Reloc); repeat the static archive group for single-pass linkers.
+	set_target_properties(libopenclonk PROPERTIES LINK_INTERFACE_MULTIPLICITY 3)
 endif()
 
 if(OC_PLATFORM_WEB)

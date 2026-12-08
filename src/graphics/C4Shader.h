@@ -386,11 +386,15 @@ public:
 	void Start();
 	void Finish();
 };
-#else // USE_CONSOLE
+#elif defined(USE_CONSOLE)
 class C4ShaderCall {
 	public:
 	C4ShaderCall(const C4Shader *) {};
 };
+#else
+// Library TUs (COMPILED_AS_C4LIBRARY) must not construct C4ShaderCall, because
+// its layout differs between console and GUI builds.
+class C4ShaderCall;
 #endif
 
 class C4ScriptShader
