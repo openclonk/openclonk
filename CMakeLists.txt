@@ -327,8 +327,6 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	find_package(Readline)
 	SET(HAVE_LIBREADLINE ${READLINE_FOUND} CACHE INTERNAL "libreadline available")
 
-	find_package(GTK3 COMPONENTS gthread gio gobject glib OPTIONAL_COMPONENTS gtksourceview)
-
 	find_package(CURL REQUIRED)
 
 	# Select an audio library
@@ -392,27 +390,6 @@ ENDIF()
 ############################################################################
 # generated source files
 ############################################################################
-if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
-	find_program(GLIB_COMPILE_RESOURCES glib-compile-resources)
-
-	add_custom_command(
-		OUTPUT mape-resource.c
-		COMMAND
-			${GLIB_COMPILE_RESOURCES} "--internal" "--generate"
-			"--target" "mape-resource.c"
-			"--sourcedir" ${CMAKE_CURRENT_SOURCE_DIR}/src/res
-			"${CMAKE_CURRENT_SOURCE_DIR}/src/res/mape.xml"
-		MAIN_DEPENDENCY src/res/mape.xml
-		DEPENDS
-			${CMAKE_CURRENT_SOURCE_DIR}/src/res/ocd.ico
-			${CMAKE_CURRENT_SOURCE_DIR}/src/res/ocf.ico
-			${CMAKE_CURRENT_SOURCE_DIR}/src/res/ocg.ico
-			${CMAKE_CURRENT_SOURCE_DIR}/src/res/ocm.ico
-			${CMAKE_CURRENT_SOURCE_DIR}/src/res/ocs.ico
-		VERBATIM
-	)
-endif()
-
 IF(NOT CMAKE_CROSSCOMPILING)
 	add_executable(oc-licenses-into-code tools/generate_license_headers.cpp)
 	if (NOT C4GROUP_TOOL_ONLY)
@@ -859,62 +836,25 @@ set(MAPE_BASE_SOURCES
 )
 
 set(MAPE_SOURCES
-	src/mape/cpp-handles/c4def-handle.cpp
-	src/mape/cpp-handles/group-handle.h
-	src/mape/cpp-handles/group-handle.cpp
-	src/mape/cpp-handles/landscape-handle.cpp
-	src/mape/cpp-handles/log-handle.h
-	src/mape/cpp-handles/log-handle.cpp
-	src/mape/cpp-handles/mapgen-handle.h
-	src/mape/cpp-handles/mapgen-handle.cpp
-	src/mape/cpp-handles/material-handle.h
-	src/mape/cpp-handles/material-handle.cpp
-	src/mape/cpp-handles/random-handle.h
-	src/mape/cpp-handles/random-handle.cpp
-	src/mape/cpp-handles/texture-handle.h
-	src/mape/cpp-handles/texture-handle.cpp
-	src/mape/cpp-handles/version-handle.h
-	src/mape/cpp-handles/version-handle.cpp
-	src/mape/cpp-handles/stub-handle.cpp
-	src/mape/configfile.c
-	src/mape/configfile.h
-	src/mape/diskview.c
-	src/mape/diskview.h
-	src/mape/editview.c
-	src/mape/editview.h
-	src/mape/fileicon.c
-	src/mape/fileicon.h
-	src/mape/forward.h
-	src/mape/group.c
-	src/mape/group.h
-	src/mape/header.c
-	src/mape/header.h
-	src/mape/iconview.c
-	src/mape/iconview.h
-	src/mape/mape.c
-	src/mape/mapgen.c
-	src/mape/mapgen.h
-	src/mape/material.c
-	src/mape/material.h
-	src/mape/mattexview.c
-	src/mape/mattexview.h
-	src/mape/preferences.c
-	src/mape/preferences.h
-	src/mape/preferencesdialog.c
-	src/mape/preferencesdialog.h
-	src/mape/preview.c
-	src/mape/preview.h
-	src/mape/random.c
-	src/mape/random.h
-	src/mape/statusbar.c
-	src/mape/statusbar.h
-	src/mape/texture.c
-	src/mape/texture.h
-	src/mape/window.c
-	src/mape/window.h
-	mape-resource.c
+	src/mape/MapeCodeEditor.cpp
+	src/mape/MapeCodeEditor.h
+	src/mape/MapeDiskView.cpp
+	src/mape/MapeDiskView.h
+	src/mape/MapeEngine.cpp
+	src/mape/MapeEngine.h
+	src/mape/MapeHighlighter.cpp
+	src/mape/MapeHighlighter.h
+	src/mape/MapeMatTexView.cpp
+	src/mape/MapeMatTexView.h
+	src/mape/MapePreferences.cpp
+	src/mape/MapePreferences.h
+	src/mape/MapePreviewWidget.cpp
+	src/mape/MapePreviewWidget.h
+	src/mape/MapeStubs.cpp
+	src/mape/MapeWindow.cpp
+	src/mape/MapeWindow.h
+	src/mape/main.cpp
 )
-set_property(SOURCE mape-resource.c PROPERTY SKIP_AUTOGEN ON)
 
 # source files specific to an operating system
 if(APPLE)
@@ -1324,24 +1264,22 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	install(TARGETS openclonk-server DESTINATION bin)
 endif()
 
-if(GTK3_FOUND AND GTK3_gtksourceview_FOUND AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
-	add_executable(mape ${MAPE_BASE_SOURCES} ${MAPE_SOURCES})
-	target_compile_options(mape PRIVATE ${GTK3_COMPILE_DEFINITIONS} ${GTK3_gtksourceview_COMPILE_DEFINITIONS})
+if(TARGET Qt6::Widgets AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
+	qt6_add_resources(mape_resources "src/mape/resource.qrc")
+	add_executable(mape ${MAPE_BASE_SOURCES} ${MAPE_SOURCES} ${mape_resources})
 	set_property(TARGET mape PROPERTY FOLDER "Utilities")
-	target_include_directories(mape PRIVATE ${GTK3_INCLUDE_DIRS} ${GTK3_gtksourceview_INCLUDE_DIRS})
-	target_link_directories(mape PRIVATE
-		${GTK3_LIBRARY_DIRS}
-		${GTK3_gtksourceview_LIBRARY_DIRS}
-	)
 	target_link_libraries(mape PRIVATE
-		${GTK3_LIBRARIES}
-		${GTK3_gtksourceview_LIBRARIES}
+		Qt6::Widgets
 		libmisc
 		libc4script
 	)
-	# Suppress the console window for mape even though only a main() and not
-	# a WinMain() entry point is provided.
-	if(MINGW)
+	if(Audio_FOUND AND Audio_INCLUDE_DIRS)
+		target_include_directories(mape SYSTEM PRIVATE ${Audio_INCLUDE_DIRS})
+	endif()
+	if(MSVC)
+		set_target_properties(mape PROPERTIES WIN32_EXECUTABLE ON)
+		target_link_options(mape PRIVATE /ENTRY:mainCRTStartup)
+	elseif(MINGW)
 		set_target_properties(mape PROPERTIES LINK_FLAGS -mwindows)
 	endif()
 endif()
@@ -1433,8 +1371,8 @@ if(HAVE_PRECOMPILED_HEADERS)
 	# Sources that do not start with C4Include.h
 	set_source_files_properties(
 		src/script/C4ScriptMain.cpp
-		src/mape/cpp-handles/version-handle.cpp
 		${qt_editor_resources}
+		${mape_resources}
 		PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 

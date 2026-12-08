@@ -143,7 +143,6 @@ protected:
 	friend class CStdGL;
 	friend class CStdGLCtx;
 	friend class C4Window;
-	friend class C4GtkWindow;
 };
 
 #endif // INC_STDAPP

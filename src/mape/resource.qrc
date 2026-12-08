@@ -1,0 +1,9 @@
+<RCC>
+  <qresource prefix="/mape">
+    <file alias="ocd.ico">../res/ocd.ico</file>
+    <file alias="ocf.ico">../res/ocf.ico</file>
+    <file alias="ocg.ico">../res/ocg.ico</file>
+    <file alias="ocm.ico">../res/ocm.ico</file>
+    <file alias="ocs.ico">../res/ocs.ico</file>
+  </qresource>
+</RCC>
