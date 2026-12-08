@@ -18,6 +18,7 @@
 /* Lots of file helpers */
 
 #include "C4Include.h"
+#include <format>
 #include "platform/StdFile.h"
 #include "c4group/C4PackCache.h"
 

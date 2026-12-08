@@ -16,6 +16,7 @@
 /* Handles Music Files */
 
 #include "C4Include.h"
+#include <format>
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "platform/C4MusicFile.h"

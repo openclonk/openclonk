@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include <format>
 #include "C4ForbidLibraryCompilation.h"
 #include "lib/StdMeshMaterial.h"
 

@@ -50,7 +50,6 @@ constexpr bool SOLIDMASK_DEBUG = false;
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <format>
 #include <iostream>
 #include <list>
 #include <map>

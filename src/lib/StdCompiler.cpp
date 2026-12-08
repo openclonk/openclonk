@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include <format>
 #include "lib/StdCompiler.h"
 
 // *** StdCompiler

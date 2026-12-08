@@ -18,6 +18,7 @@
 /* Some wrappers for easier access to the Windows registry */
 
 #include "C4Include.h"
+#include <format>
 #include "platform/StdRegistry.h"
 
 #ifdef _WIN32

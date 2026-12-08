@@ -16,6 +16,7 @@
 // markup tags for fonts
 
 #include "C4Include.h"
+#include <format>
 #include "lib/C4Markup.h"
 #include "graphics/C4BltTransform.h"
 

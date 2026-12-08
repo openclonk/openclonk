@@ -17,6 +17,7 @@
 // A loader for the OGRE .mesh XML file format
 
 #include "C4Include.h"
+#include <format>
 #include "lib/StdMesh.h"
 #include "lib/StdMeshLoader.h"
 #include <tinyxml2.h>

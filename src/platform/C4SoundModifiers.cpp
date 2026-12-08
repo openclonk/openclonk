@@ -18,6 +18,7 @@
 /* Handles the sound bank and plays effects using DSoundX */
 
 #include "C4Include.h"
+#include <format>
 #include "platform/C4SoundModifiers.h"
 
 #include "game/C4Application.h"

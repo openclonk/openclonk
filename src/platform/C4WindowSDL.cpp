@@ -138,14 +138,26 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		}
 		return w;
 	};
-	for (;;)
+	auto try_create_with_msaa = [&](bool use_gles, int &out_samples) -> SDL_Window *
 	{
-		window = try_create_window(prefer_gles, samples);
-		if (!window && !prefer_gles)
-			window = try_create_window(true, samples);
-		if (window || samples == 0)
-			break;
-		samples = (samples > 2) ? (samples / 2) : 0;
+		int s = out_samples;
+		for (;;)
+		{
+			if (SDL_Window *w = try_create_window(use_gles, s))
+			{
+				out_samples = s;
+				return w;
+			}
+			if (s == 0)
+				return nullptr;
+			s = (s > 2) ? (s / 2) : 0;
+		}
+	};
+	window = try_create_with_msaa(prefer_gles, samples);
+	if (!window && !prefer_gles)
+	{
+		samples = ClampMultiSamples(Config.Graphics.MultiSampling);
+		window = try_create_with_msaa(true, samples);
 	}
 	if (!window)
 	{

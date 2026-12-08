@@ -184,7 +184,13 @@ private:
 
 		if (!mappings)
 		{
-			::Application.InteractiveThread.ThreadLog("UPnP fail (no mapping).");
+			bool was_stopped = false;
+			{
+				std::lock_guard<std::mutex> lock(mtx);
+				was_stopped = stop;
+			}
+			if (!was_stopped)
+				::Application.InteractiveThread.ThreadLog("UPnP fail (no mapping).");
 			CoUninitialize();
 			return;
 		}

@@ -4418,12 +4418,13 @@ void C4Game::OnKeyboardLayoutChanged()
 
 bool C4Game::CreateSectionFromTempFile(const char *section_name, const char *temp_filename)
 {
-	// Remove existing (temp) section of same name
-	auto existing_it = std::find_if(ScenarioSections.begin(), ScenarioSections.end(),
+	// Remove existing (temp) section of same name (newest first)
+	auto existing_rit = std::find_if(ScenarioSections.rbegin(), ScenarioSections.rend(),
 		[section_name](const auto &sect) { return SEqualNoCase(sect->name.c_str(), section_name); });
 	bool deleted_current_section = false;
-	if (existing_it != ScenarioSections.end())
+	if (existing_rit != ScenarioSections.rend())
 	{
+		auto existing_it = std::next(existing_rit).base();
 		C4ScenarioSection *existing_section = existing_it->get();
 		deleted_current_section = (existing_section == pCurrentScenarioSection);
 		if (deleted_current_section)
@@ -4473,13 +4474,13 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		pCurrentScenarioSection = ScenarioSections.back().get();
 		pCurrentScenarioSection->pObjectScripts = Game.pScenarioObjectsScript;
 	}
-	// find section to load
+	// find section to load (newest first)
 	C4ScenarioSection *section_to_load = nullptr;
-	for (const auto &sect : ScenarioSections)
+	for (auto it = ScenarioSections.rbegin(); it != ScenarioSections.rend(); ++it)
 	{
-		if (SEqualNoCase(sect->name.c_str(), section_name))
+		if (SEqualNoCase((*it)->name.c_str(), section_name))
 		{
-			section_to_load = sect.get();
+			section_to_load = it->get();
 			break;
 		}
 	}

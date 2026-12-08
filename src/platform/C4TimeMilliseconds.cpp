@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include <format>
 #include "platform/C4TimeMilliseconds.h"
 #include <chrono>
 #include <limits>
