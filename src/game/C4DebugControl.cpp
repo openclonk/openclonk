@@ -2126,7 +2126,7 @@ void C4DebugControl::OnAfterGameTick()
 		return;
 	}
 
-	if (Game.FrameCounter >= st.pending_step.target_frame)
+	if (Game.FrameCounter >= st.pending_step.target_frame || Game.GameOver)
 	{
 		Game.Pause();
 		std::ostringstream os;
