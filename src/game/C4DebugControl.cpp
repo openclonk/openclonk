@@ -24,7 +24,10 @@
 #include "gui/C4KeyboardInput.h"
 #include "gui/C4MessageInput.h"
 #include "gui/C4MouseControl.h"
+#include "landscape/C4Landscape.h"
+#include "landscape/C4Material.h"
 #include "object/C4Def.h"
+#include "object/C4DefList.h"
 #include "object/C4GameObjects.h"
 #include "object/C4Object.h"
 #include "player/C4PlayerList.h"
@@ -329,6 +332,58 @@ void CollectGuiElements(C4GUI::Element *el, std::vector<GuiWidgetInfo> &out, int
 		for (C4GUI::Element *child = cont->GetFirst(); child; child = child->GetNext())
 			CollectGuiElements(child, out, depth + 1);
 	}
+}
+
+const char *EditModeName(int mode)
+{
+	switch (mode)
+	{
+	case C4CNS_ModePlay: return "play";
+	case C4CNS_ModeEdit: return "edit";
+	case C4CNS_ModeCreateObject: return "create_object";
+	case C4CNS_ModeDraw: return "draw";
+	default: return "unknown";
+	}
+}
+
+void SerializeEditorSelectionFields(std::ostringstream &os)
+{
+	const int mode = Console.EditCursor.GetMode();
+	os << ",\"mode\":" << mode
+	   << ",\"mode_name\":" << JsonEscape(EditModeName(mode))
+	   << ",\"cursor\":{\"x\":" << EditCursorAccessor::CursorX(Console.EditCursor)
+	   << ",\"y\":" << EditCursorAccessor::CursorY(Console.EditCursor)
+	   << ",\"zoom\":" << EditCursorAccessor::CursorZoom(Console.EditCursor) << "}"
+	   << ",\"selected\":[";
+	auto &sel = Console.EditCursor.GetSelection();
+	bool first = true;
+	for (const C4Value &v : sel)
+	{
+		C4Object *obj = v.getObj();
+		if (!obj || obj->Status != C4OS_NORMAL) continue;
+		if (!first) os << ",";
+		first = false;
+		SerializeObjectJson(os, obj);
+	}
+	os << "]";
+}
+
+void SerializeViewportsField(std::ostringstream &os)
+{
+	os << ",\"viewports\":[";
+	bool first_vp = true;
+	for (C4Viewport *vp = ::Viewports.GetFirstViewport(); vp; vp = vp->GetNext())
+	{
+		if (!first_vp) os << ",";
+		first_vp = false;
+		os << "{\"x\":" << vp->GetViewX()
+		   << ",\"y\":" << vp->GetViewY()
+		   << ",\"w\":" << vp->ViewWdt
+		   << ",\"h\":" << vp->ViewHgt
+		   << ",\"zoom\":" << vp->GetZoom()
+		   << ",\"player\":" << vp->GetPlayer() << "}";
+	}
+	os << "]";
 }
 
 struct JsonVal
@@ -1204,34 +1259,140 @@ struct ServerState
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true"
 			   << ",\"is_editor\":" << (Application.isEditor ? "true" : "false")
+			   << ",\"frame\":" << Game.FrameCounter;
+			SerializeEditorSelectionFields(os);
+			SerializeViewportsField(os);
+			os << "}";
+			SendLine(fd, os.str());
+		}
+		else if (cmd == "context")
+		{
+			const int64_t limit = std::clamp<int64_t>(req.GetInt("limit").value_or(20), 1, 100);
+			std::ostringstream os;
+			os << "{" << id_prefix << "\"ok\":true"
+			   << ",\"state\":" << JsonEscape(app_state_name ? app_state_name : "Unknown")
+			   << ",\"is_editor\":" << (Application.isEditor ? "true" : "false")
+			   << ",\"is_running\":" << (Game.IsRunning ? "true" : "false")
+			   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
+			   << ",\"game_over\":" << (Game.GameOver ? "true" : "false")
 			   << ",\"frame\":" << Game.FrameCounter
-			   << ",\"mode\":" << Console.EditCursor.GetMode()
-			   << ",\"cursor\":{\"x\":" << EditCursorAccessor::CursorX(Console.EditCursor)
-			   << ",\"y\":" << EditCursorAccessor::CursorY(Console.EditCursor)
-			   << ",\"zoom\":" << EditCursorAccessor::CursorZoom(Console.EditCursor) << "}"
-			   << ",\"selected\":[";
-			auto &sel = Console.EditCursor.GetSelection();
-			bool first = true;
-			for (const C4Value &v : sel)
+			   << ",\"render_frame\":" << render_frame
+			   << ",\"scenario\":" << JsonEscape(Game.ScenarioFilename)
+			   << ",\"players\":" << ::Players.GetCount()
+			   << ",\"objects\":" << ::Objects.ObjectCount();
+			if (Game.IsRunning)
 			{
-				C4Object *obj = v.getObj();
-				if (!obj || obj->Status != C4OS_NORMAL) continue;
-				if (!first) os << ",";
-				first = false;
-				SerializeObjectJson(os, obj);
+				os << ",\"landscape\":{\"w\":" << ::Landscape.GetWidth()
+				   << ",\"h\":" << ::Landscape.GetHeight() << "}";
+#ifndef USE_CONSOLE
+				if (Application.isEditor)
+					SerializeEditorSelectionFields(os);
+				if (::Viewports.GetFirstViewport())
+					SerializeViewportsField(os);
+#endif
+				// Prioritize player-owned living objects (Clonks/crew) ahead of unowned fauna
+				std::vector<C4Object *> owned_living;
+				std::vector<C4Object *> wild_living;
+				for (C4Object *obj : ::Objects)
+				{
+					if (!obj || obj->Status != C4OS_NORMAL) continue;
+					if (!obj->GetAlive() || !(obj->Category & C4D_Living)) continue;
+					if (obj->Owner != NO_OWNER)
+						owned_living.push_back(obj);
+					else
+						wild_living.push_back(obj);
+				}
+				const int64_t living_total = static_cast<int64_t>(owned_living.size() + wild_living.size());
+				os << ",\"living_total\":" << living_total << ",\"living\":[";
+				int64_t emitted = 0;
+				for (C4Object *obj : owned_living)
+				{
+					if (emitted >= limit) break;
+					if (emitted > 0) os << ",";
+					SerializeObjectJson(os, obj);
+					++emitted;
+				}
+				for (C4Object *obj : wild_living)
+				{
+					if (emitted >= limit) break;
+					if (emitted > 0) os << ",";
+					SerializeObjectJson(os, obj);
+					++emitted;
+				}
+				os << "]";
 			}
-			os << "],\"viewports\":[";
-			bool first_vp = true;
-			for (C4Viewport *vp = ::Viewports.GetFirstViewport(); vp; vp = vp->GetNext())
+			os << "}";
+			SendLine(fd, os.str());
+		}
+		else if (cmd == "defs")
+		{
+			const std::string filter = ToLowerAscii(req.GetString("filter"));
+			const auto filter_cat = req.GetInt("category");
+			const bool include_all = req.GetBool("all", false);
+			const int64_t limit = std::clamp<int64_t>(req.GetInt("limit").value_or(50), 1, 500);
+			std::vector<C4Def *> matched;
+			int64_t total = 0;
+			for (const auto &kv : ::Definitions.table)
 			{
-				if (!first_vp) os << ",";
-				first_vp = false;
-				os << "{\"x\":" << vp->GetViewX()
-				   << ",\"y\":" << vp->GetViewY()
-				   << ",\"w\":" << vp->ViewWdt
-				   << ",\"h\":" << vp->ViewHgt
-				   << ",\"zoom\":" << vp->GetZoom()
-				   << ",\"player\":" << vp->GetPlayer() << "}";
+				C4Def *def = kv.second;
+				if (!def) continue;
+				if (!include_all && !filter_cat && (def->Shape.Wdt <= 0 || def->Shape.Hgt <= 0)) continue;
+				if (filter_cat && !(def->Category & static_cast<int32_t>(*filter_cat))) continue;
+				if (!filter.empty())
+				{
+					std::string id_lc = ToLowerAscii(def->id.ToString());
+					std::string name_lc = ToLowerAscii(def->GetName() ? def->GetName() : "");
+					if (id_lc.find(filter) == std::string::npos && name_lc.find(filter) == std::string::npos)
+						continue;
+				}
+				++total;
+				if (static_cast<int64_t>(matched.size()) < limit)
+					matched.push_back(def);
+			}
+			std::ostringstream os;
+			os << "{" << id_prefix << "\"ok\":true,\"total\":" << total << ",\"defs\":[";
+			for (size_t i = 0; i < matched.size(); ++i)
+			{
+				C4Def *def = matched[i];
+				if (i > 0) os << ",";
+				os << "{\"id\":" << JsonEscape(def->id.ToString())
+				   << ",\"name\":" << JsonEscape(def->GetName() ? def->GetName() : "")
+				   << ",\"category\":" << def->Category
+				   << ",\"w\":" << def->Shape.Wdt
+				   << ",\"h\":" << def->Shape.Hgt << "}";
+			}
+			os << "]}";
+			SendLine(fd, os.str());
+		}
+		else if (cmd == "materials")
+		{
+			const std::string filter = ToLowerAscii(req.GetString("filter"));
+			const bool solid_only = req.GetBool("solid_only", false);
+			std::vector<int32_t> matched;
+			for (int32_t i = 0; i < ::MaterialMap.Num; ++i)
+			{
+				const C4Material &mat = ::MaterialMap.Map[i];
+				if (solid_only && mat.Density < C4M_Solid) continue;
+				if (!filter.empty() && ToLowerAscii(mat.Name).find(filter) == std::string::npos) continue;
+				matched.push_back(i);
+			}
+			std::ostringstream os;
+			os << "{" << id_prefix << "\"ok\":true,\"total\":" << matched.size() << ",\"materials\":[";
+			for (size_t idx = 0; idx < matched.size(); ++idx)
+			{
+				const int32_t i = matched[idx];
+				const C4Material &mat = ::MaterialMap.Map[i];
+				if (idx > 0) os << ",";
+				os << "{\"index\":" << i
+				   << ",\"name\":" << JsonEscape(mat.Name)
+				   << ",\"texture\":" << JsonEscape(mat.sTextureOverlay)
+				   << ",\"density\":" << mat.Density
+				   << ",\"solid\":" << (mat.Density >= C4M_Solid ? "true" : "false")
+				   << ",\"liquid\":" << ((mat.Density >= C4M_Liquid && mat.Density < C4M_Solid) ? "true" : "false")
+				   << ",\"dig_free\":" << (mat.DigFree ? "true" : "false")
+				   << ",\"blast_free\":" << (mat.BlastFree ? "true" : "false")
+				   << ",\"instable\":" << (mat.Instable ? "true" : "false")
+				   << ",\"incendiary\":" << (mat.Incendiary ? "true" : "false") << "}";
 			}
 			os << "]}";
 			SendLine(fd, os.str());

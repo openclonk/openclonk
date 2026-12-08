@@ -61,34 +61,84 @@ def pick_free_tcp_port() -> int:
         return int(s.getsockname()[1])
 
 
-def send_command(endpoint: str, payload: dict, timeout: float = 30.0) -> dict:
-    is_tcp = endpoint.startswith("tcp:")
-    if is_tcp:
+def _connect_socket(endpoint: str, timeout: float) -> socket.socket:
+    if endpoint.startswith("tcp:"):
         addr_port = endpoint[4:]
         host, port_str = addr_port.rsplit(":", 1)
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.settimeout(timeout)
         sock.connect((host, int(port_str)))
-    else:
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        sock.settimeout(timeout)
-        sock.connect(endpoint)
+        return sock
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    sock.connect(endpoint)
+    return sock
 
+
+CATEGORY_NAMES: dict[str, int] = {
+    "staticback": 1 << 0,
+    "structure": 1 << 1,
+    "vehicle": 1 << 2,
+    "living": 1 << 3,
+    "object": 1 << 4,
+    "goal": 1 << 5,
+    "environment": 1 << 6,
+    "rule": 1 << 12,
+}
+
+
+def parse_category(val: str) -> int:
+    low = val.strip().lower()
+    if low in CATEGORY_NAMES:
+        return CATEGORY_NAMES[low]
+    return int(val, 0)
+
+
+def send_command(endpoint: str, payload: dict, timeout: float = 30.0) -> dict:
+    # Single-command wrapper around send_batch; raises if socket fails before any response.
+    results = send_batch(endpoint, [payload], timeout=timeout, continue_on_error=True)
+    return results[0]
+
+
+def send_batch(
+    endpoint: str,
+    payloads: list[dict],
+    timeout: float = 30.0,
+    continue_on_error: bool = False,
+) -> list[dict]:
+    if not payloads:
+        return []
+    sock = _connect_socket(endpoint, timeout)
+    results: list[dict] = []
+    buf = bytearray()
     try:
-        line = json.dumps(payload, separators=(",", ":")) + "\n"
-        sock.sendall(line.encode("utf-8"))
-        buf = bytearray()
-        while True:
-            chunk = sock.recv(4096)
-            if not chunk:
+        for i, payload in enumerate(payloads):
+            try:
+                line = json.dumps(payload, separators=(",", ":")) + "\n"
+                sock.sendall(line.encode("utf-8"))
+                while b"\n" not in buf:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    buf.extend(chunk)
+                if b"\n" in buf:
+                    raw_line, rest = buf.split(b"\n", 1)
+                    buf = bytearray(rest)
+                    resp = json.loads(raw_line.decode("utf-8"))
+                elif buf:
+                    resp = json.loads(buf.decode("utf-8"))
+                    buf.clear()
+                else:
+                    raise RuntimeError("Engine closed control socket without sending a response")
+            except (OSError, RuntimeError, json.JSONDecodeError) as e:
+                results.append({"ok": False, "error": str(e), "index": i})
                 break
-            buf.extend(chunk)
-            if b"\n" in buf:
-                raw_line, _ = buf.split(b"\n", 1)
-                return json.loads(raw_line.decode("utf-8"))
-        if buf:
-            return json.loads(buf.decode("utf-8"))
-        raise RuntimeError("Engine closed control socket without sending a response")
+            results.append(resp)
+            if payload.get("cmd") == "quit" and resp.get("ok", False):
+                break
+            if not resp.get("ok", False) and not continue_on_error:
+                break
+        return results
     finally:
         sock.close()
 
@@ -381,6 +431,26 @@ def main() -> int:
 
     sub.add_parser("selection", help="Inspect current editor selection, cursor position, and viewports")
 
+    st_ctx = sub.add_parser("context", help="One-call snapshot: status, landscape, selection, viewports, living objects")
+    st_ctx.add_argument("--limit", type=int, default=20, help="Max living objects to return (default: 20)")
+
+    st_defs = sub.add_parser("defs", help="List loaded placeable object definitions (IDs, names, sizes)")
+    st_defs.add_argument("filter", nargs="?", default="", help="Optional case-insensitive substring filter")
+    st_defs.add_argument("--category", type=parse_category, help="Filter by category name (living, structure, vehicle, object, rule, ...) or bitmask")
+    st_defs.add_argument("--all", action="store_true", help="Include 0x0 library/rule/AI definitions")
+    st_defs.add_argument("--limit", type=int, default=50, help="Max definitions to return (default: 50)")
+
+    st_mats = sub.add_parser("materials", help="List loaded landscape materials")
+    st_mats.add_argument("filter", nargs="?", default="", help="Optional case-insensitive substring filter")
+    st_mats.add_argument("--solid", action="store_true", help="Only return solid materials")
+
+    st_batch = sub.add_parser(
+        "batch",
+        help="Send a JSON array of commands strictly sequentially over one socket (--timeout applies per command; 'step' completes before the next item; run 'stop' after a 'quit' to clean up the session dir)",
+    )
+    st_batch.add_argument("json_str", help="JSON array of command objects, or '-' to read from stdin")
+    st_batch.add_argument("--continue-on-error", action="store_true", help="Keep running remaining commands after an error")
+
     st_save = sub.add_parser("save", help="Save current scenario (editor/collaborative mode)")
     st_save.add_argument("path", nargs="?", type=Path, help="Optional destination path (default: current scenario)")
     st_save.add_argument("--export-packed", action="store_true", help="Export as packed .ocs archive")
@@ -457,6 +527,58 @@ def main() -> int:
             return cmd_rpc(args, payload)
         if args.subcmd == "selection":
             return cmd_rpc(args, {"cmd": "selection"})
+        if args.subcmd == "context":
+            return cmd_rpc(args, {"cmd": "context", "limit": args.limit})
+        if args.subcmd == "defs":
+            payload = {"cmd": "defs", "limit": args.limit}
+            if args.filter:
+                payload["filter"] = args.filter
+            if args.category is not None:
+                payload["category"] = args.category
+            if args.all:
+                payload["all"] = True
+            return cmd_rpc(args, payload)
+        if args.subcmd == "materials":
+            payload = {"cmd": "materials"}
+            if args.filter:
+                payload["filter"] = args.filter
+            if args.solid:
+                payload["solid_only"] = True
+            return cmd_rpc(args, payload)
+        if args.subcmd == "batch":
+            raw_text = sys.stdin.read() if args.json_str == "-" else args.json_str
+            payloads = json.loads(raw_text)
+            if not isinstance(payloads, list) or not all(
+                isinstance(x, dict) and isinstance(x.get("cmd"), str) and x["cmd"]
+                for x in payloads
+            ):
+                raise ValueError("batch expects a JSON array of objects, each with a non-empty 'cmd' string")
+            for item in payloads:
+                cmd_name = item["cmd"]
+                if cmd_name in ("screen", "world") and isinstance(item.get("path"), str):
+                    dst = Path(item["path"]).resolve()
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    item["path"] = str(dst)
+                elif cmd_name == "save" and isinstance(item.get("path"), str) and item["path"]:
+                    item["path"] = str(Path(item["path"]).resolve())
+                elif cmd_name == "reload" and item.get("kind") == "file" and isinstance(item.get("target"), str):
+                    p_target = Path(item["target"])
+                    if p_target.exists():
+                        item["target"] = str(p_target.resolve())
+            _, meta = load_session(args.session)
+            results = send_batch(
+                meta["socket"],
+                payloads,
+                timeout=args.timeout,
+                continue_on_error=args.continue_on_error,
+            )
+            skipped = len(payloads) - len(results)
+            all_ok = skipped == 0 and all(r.get("ok", False) for r in results)
+            out: dict = {"ok": all_ok, "results": results}
+            if skipped > 0:
+                out["skipped"] = skipped
+            print(json.dumps(out, indent=2))
+            return 0 if all_ok else 1
         if args.subcmd == "save":
             payload = {"cmd": "save", "export_packed": bool(args.export_packed)}
             if args.path:

@@ -20,11 +20,11 @@
       planet/Tests.ocf/ProfileSlice.ocs
     ```
 - **Action syntax (`--debug-actions`)**: `r<N>` = render frame, `f<N>` = game frame; verbs: `screen:<path>`, `world:<path>`, `key:<Name>`, `click:<x>,<y>` (drawable pixels), `resize:<W>x<H>`, `script:<C4Script>`, `quit`. Add `--quit-on-gameover` to exit cleanly as soon as a scenario reaches `GameOver()`.
-- **Persistent live session (`tools/oc_ctl.py` / `--control-socket`)**: run an interactive engine session for iterative debugging, hot-reloading, and human+agent collaboration (`--mode hidden` for autonomous background work, `--mode editor` or `--mode visible` for shared live editing):
+- **Persistent live session (`tools/oc_ctl.py` / `--control-socket`)**: run an interactive engine session for iterative debugging, hot-reloading, and human+agent collaboration (`--mode hidden` for autonomous background work, `--mode editor` or `--mode visible` for shared live editing). Chain related calls (`&&` or `batch`) in one shell command to avoid extra round-trips:
   ```sh
   python3 tools/oc_ctl.py start --mode hidden --paused path/to/Scenario.ocs  # or --mode editor
-  python3 tools/oc_ctl.py objects --id Clonk --alive && python3 tools/oc_ctl.py step 20
-  python3 tools/oc_ctl.py eval "FrameCounter()" && python3 tools/oc_ctl.py reload Clonk --kind def
+  python3 tools/oc_ctl.py batch '[{"cmd":"context"},{"cmd":"defs","filter":"wind"},{"cmd":"materials","solid_only":true}]'
+  python3 tools/oc_ctl.py eval "FrameCounter()" && python3 tools/oc_ctl.py step 20 && python3 tools/oc_ctl.py reload Clonk --kind def
   python3 tools/oc_ctl.py gui && python3 tools/oc_ctl.py click --label "Graphics"
   python3 tools/oc_ctl.py screen shot.png && python3 tools/oc_ctl.py stop
   ```
