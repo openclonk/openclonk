@@ -182,8 +182,8 @@ jobs:
   linux:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # The oldest available Ubuntu, so that the AppImage runs on older systems too
-    runs-on: ubuntu-22.04
+    # Ubuntu 24.04 provides GCC 13+ (needed for C++20 <format>) while keeping broad glibc compatibility
+    runs-on: ubuntu-24.04
     env:
       SDL3_VERSION: release-3.4.22
     steps:
@@ -196,13 +196,13 @@ jobs:
             libminiupnpc-dev libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
             libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
             qt6-base-dev libqt6opengl6-dev qmake6 qt6-wayland
-      # Ubuntu 22.04 has no SDL 3
+      # Ubuntu 24.04 has no SDL 3
       - name: Cache SDL 3
         id: sdl3
         uses: actions/cache@v6
         with:
           path: sdl3
-          key: sdl3-ubuntu-22.04-${{ env.SDL3_VERSION }}
+          key: sdl3-ubuntu-24.04-${{ env.SDL3_VERSION }}
       - name: Build SDL 3
         if: steps.sdl3.outputs.cache-hit != 'true'
         run: |
