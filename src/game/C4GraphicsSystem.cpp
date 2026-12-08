@@ -146,7 +146,7 @@ void C4GraphicsSystem::Execute()
 	// If lobby running, message board only (page flip done by startup message board)
 	if (!Application.pGUI->HasFullscreenDialog(true)) // allow for message board behind GUI
 	{
-		if (::Network.isLobbyActive() || !Game.IsRunning)
+		if (Application.Network.isLobbyActive() || !Game.IsRunning)
 		{
 			if (!Application.isEditor)
 			{
@@ -184,7 +184,7 @@ void C4GraphicsSystem::Execute()
 	if (!Application.isEditor && Game.IsRunning && Game.FrameCounter <= 1
 	    && Application.Viewports.GetViewportCount() == 1 && Application.Viewports.GetViewport(NO_OWNER))
 	{
-		if (C4ClientPlayerInfos *local_infos = Game.PlayerInfos.GetInfoByClientID(::Control.ClientID()))
+		if (C4ClientPlayerInfos *local_infos = Game.PlayerInfos.GetInfoByClientID(Application.Control.ClientID()))
 		{
 			for (int32_t i = 0; i < local_infos->GetPlayerCount(); ++i)
 			{

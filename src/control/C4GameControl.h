@@ -166,6 +166,5 @@ protected:
 	void PrepareInput();
 
 };
-extern C4GameControl Control;
 
 #endif // INC_C4GameControl

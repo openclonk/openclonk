@@ -529,7 +529,7 @@ bool C4Network2IO::OnConn(const C4NetIO::addr_t &PeerAddr, const C4NetIO::addr_t
 	{
 		// got an address?
 		if (pOwnAddr)
-			::Network.OnPuncherConnect(*pOwnAddr);
+			Application.Network.OnPuncherConnect(*pOwnAddr);
 		return true;
 	}
 
@@ -688,7 +688,7 @@ bool C4Network2IO::Execute(int iTimeout, pollfd *)
 	}
 
 	// resources
-	::Network.ResList.OnTimer();
+	Application.Network.ResList.OnTimer();
 
 	// ok
 	return true;
@@ -708,7 +708,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 		C4Network2IOConnection *pConn = reinterpret_cast<C4Network2IOConnection *>(pEventData);
 		// do callback
 		if (!fDiscardEvents)
-			::Network.OnConn(pConn);
+			Application.Network.OnConn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -720,7 +720,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 		assert(pConn->isClosed());
 		// do callback
 		if (!fDiscardEvents)
-			::Network.OnDisconn(pConn);
+			Application.Network.OnDisconn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -993,36 +993,36 @@ void C4Network2IO::CallHandlers(int iHandlerID, const C4IDPacket *pPkt, C4Networ
 	if (iHandlerID & PH_C4Network2)
 	{
 		assert(!fThread);
-		::Network.HandlePacket(cStatus, pPacket, pConn);
+		Application.Network.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// fullscreen lobby
 	if (iHandlerID & PH_C4GUIMainDlg)
 	{
 		assert(!fThread);
-		::Network.HandleLobbyPacket(cStatus, pPacket, pConn);
+		Application.Network.HandleLobbyPacket(cStatus, pPacket, pConn);
 	}
 	// client list class (main thread)
 	if (iHandlerID & PH_C4Network2ClientList)
 	{
 		assert(!fThread);
-		::Network.Clients.HandlePacket(cStatus, pPacket, pConn);
+		Application.Network.Clients.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// player list class (main thread)
 	if (iHandlerID & PH_C4Network2Players)
 	{
 		assert(!fThread);
-		::Network.Players.HandlePacket(cStatus, pPacket, pConn);
+		Application.Network.Players.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// resource list class (network thread)
 	if (iHandlerID & PH_C4Network2ResList)
 	{
 		assert(fThread);
-		::Network.ResList.HandlePacket(cStatus, pPacket, pConn);
+		Application.Network.ResList.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// network control (mixed)
 	if (iHandlerID & PH_C4GameControlNetwork)
 	{
-		::Control.Network.HandlePacket(cStatus, pPacket, pConn);
+		Application.Control.Network.HandlePacket(cStatus, pPacket, pConn);
 	}
 }
 
@@ -1212,7 +1212,7 @@ void C4Network2IO::HandleFwdReq(const C4PacketFwd &rFwd, C4Network2IOConnection 
 void C4Network2IO::HandlePuncherPacket(const C4NetIOPacket& rPacket)
 {
 	auto pkt = C4NetpuncherPacket::Construct(rPacket);
-	if (pkt && ::Network.HandlePuncherPacket(std::move(pkt), rPacket.getAddr().GetFamily()));
+	if (pkt && Application.Network.HandlePuncherPacket(std::move(pkt), rPacket.getAddr().GetFamily()));
 	else
 	{
 		assert(pNetIO_UDP);

@@ -40,7 +40,7 @@ uint32_t GenerateRandomPlayerColor(int32_t iTry); // in C4PlayerInfoConflicts.cp
 // helper
 C4GameLobby::MainDlg *C4PlayerInfoListBox::ListItem::GetLobby() const
 {
-	return ::Network.GetLobby();
+	return Application.Network.GetLobby();
 }
 
 bool C4PlayerInfoListBox::ListItem::CanLocalChooseTeams(int32_t idPlayer) const
@@ -256,7 +256,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 			fResPresent = pRes->isComplete();
 	C4RoundResultsPlayer *pEvaluationPlayer = nullptr;
 	if (pList->IsEvaluation()) pEvaluationPlayer = Game.RoundResults.GetPlayers().GetByID(idPlayer);
-	bool fHasIcon = fResPresent || pEvaluationPlayer || (!::Network.isEnabled() && pInfo);
+	bool fHasIcon = fResPresent || pEvaluationPlayer || (!Application.Network.isEnabled() && pInfo);
 	// check whether joined info is present
 	bool fHasJoinedInfo = !!pJoinedInfo;
 	uint32_t dwJoinedInfoClr = pJoinedInfo ? pJoinedInfo->GetLobbyColor() : 0;
@@ -497,7 +497,7 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContext(C4GUI::Elemen
 	else
 	{
 		// owned players or host can manipulate players
-		if (::Network.isHost() || IsLocalClientPlayer())
+		if (Application.Network.isHost() || IsLocalClientPlayer())
 		{
 			// player removal (except for joined script players)
 			if (pInfo->GetType() != C4PT_Script || !pInfo->GetAssociatedSavegamePlayerID())
@@ -526,7 +526,7 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContextTakeOver(C4GUI
 	// create context menu
 	C4GUI::ContextMenu *pMenu = new C4GUI::ContextMenu();
 	// add options for all own, unassigned players
-	C4ClientPlayerInfos *pkInfo = ::Network.Players.GetLocalPlayerInfoPacket();
+	C4ClientPlayerInfos *pkInfo = Application.Network.Players.GetLocalPlayerInfoPacket();
 	if (pkInfo)
 	{
 		int32_t i=0; C4PlayerInfo *pInfo;
@@ -550,7 +550,7 @@ void C4PlayerInfoListBox::PlayerListItem::OnCtxTakeOver(C4GUI::Element *pListIte
 	// use player idPlayer to take over this one
 	// this must be processed as a request by the host
 	// some safety first...
-	C4ClientPlayerInfos *pLocalInfo = ::Network.Players.GetLocalPlayerInfoPacket();
+	C4ClientPlayerInfos *pLocalInfo = Application.Network.Players.GetLocalPlayerInfoPacket();
 	if (!fFreeSavegamePlayer || !idPlayer || !pLocalInfo) return;
 	C4ClientPlayerInfos LocalInfoRequest(*pLocalInfo);
 	C4PlayerInfo *pGrabbingInfo = LocalInfoRequest.GetPlayerInfoByID(idPlayer);
@@ -558,13 +558,13 @@ void C4PlayerInfoListBox::PlayerListItem::OnCtxTakeOver(C4GUI::Element *pListIte
 	// now adjust info packet
 	pGrabbingInfo->SetAssociatedSavegamePlayer(this->idPlayer);
 	// and request this update (host processes it directly)
-	::Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 }
 
 void C4PlayerInfoListBox::PlayerListItem::OnCtxRemove(C4GUI::Element *pListItem)
 {
 	// only host or own player
-	if (!::Network.isEnabled() || (!::Network.isHost() && !IsLocalClientPlayer())) return;
+	if (!Application.Network.isEnabled() || (!Application.Network.isHost() && !IsLocalClientPlayer())) return;
 	// remove the player
 	// this must be processed as a request by the host
 	// now change it in its own request packet
@@ -574,13 +574,13 @@ void C4PlayerInfoListBox::PlayerListItem::OnCtxRemove(C4GUI::Element *pListItem)
 	if (!LocalInfoRequest.GetPlayerInfoByID(idPlayer)) return;
 	LocalInfoRequest.RemoveInfo(idPlayer);
 	// and request this update (host processes it directly)
-	::Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 }
 
 void C4PlayerInfoListBox::PlayerListItem::OnCtxNewColor(C4GUI::Element *pListItem)
 {
 	// only host or own player
-	if (!::Network.isEnabled() || (!::Network.isHost() && !IsLocalClientPlayer())) return;
+	if (!Application.Network.isEnabled() || (!Application.Network.isHost() && !IsLocalClientPlayer())) return;
 	// just send a request to reclaim the original color to the host
 	// the host will deny this and decide on a new color
 	C4ClientPlayerInfos *pChangeInfo = Game.PlayerInfos.GetInfoByClientID(idClient);
@@ -590,7 +590,7 @@ void C4PlayerInfoListBox::PlayerListItem::OnCtxNewColor(C4GUI::Element *pListIte
 	if (!pPlrInfo) return;
 	pPlrInfo->SetColor(pPlrInfo->GetOriginalColor());
 	// and request this update (host processes it directly)
-	::Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 }
 
 void C4PlayerInfoListBox::PlayerListItem::OnTeamComboFill(C4GUI::ComboBox_FillCB *pFiller)
@@ -618,7 +618,7 @@ bool C4PlayerInfoListBox::PlayerListItem::OnTeamComboSelChange(C4GUI::ComboBox *
 	if (!pChangedInfo) return true;
 	pChangedInfo->SetTeam(pNewTeam->GetID());
 	// and request this update (host processes it directly)
-	::Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 	// next update will change the combo box text
 	return true;
 }
@@ -692,7 +692,7 @@ bool C4PlayerInfoListBox::PlayerListItem::CanLocalChooseTeam() const
 	// never on savegame players
 	if (fFreeSavegamePlayer || GetJoinedInfo()) return false;
 	// only host or own player
-	if (!::Network.isHost() && !IsLocalClientPlayer()) return false;
+	if (!Application.Network.isHost() && !IsLocalClientPlayer()) return false;
 	// finally, only if team settings permit
 	return CanLocalChooseTeams(idPlayer);
 }
@@ -707,7 +707,7 @@ bool C4PlayerInfoListBox::PlayerListItem::IsLocalClientPlayer() const
 
 C4Network2Client *C4PlayerInfoListBox::PlayerListItem::GetNetClient() const
 {
-	return ::Network.Clients.GetClientByID(idClient);
+	return Application.Network.Clients.GetClientByID(idClient);
 }
 
 
@@ -784,7 +784,7 @@ void C4PlayerInfoListBox::ClientListItem::SetPing(int32_t iToPing)
 void C4PlayerInfoListBox::ClientListItem::UpdateInfo()
 {
 	// update color (always, because it can change silently)
-	SetColor(::Network.Players.GetClientChatColor(idClient, true));
+	SetColor(Application.Network.Players.GetClientChatColor(idClient, true));
 	// update activation status
 	fIsShownActive = GetClient() && GetClient()->isActivated();
 	// update status icon
@@ -808,7 +808,7 @@ bool C4PlayerInfoListBox::ClientListItem::IsLocalClientPlayer() const
 
 C4Network2Client *C4PlayerInfoListBox::ClientListItem::GetNetClient() const
 {
-	return ::Network.Clients.GetClientByID(idClient);
+	return Application.Network.Clients.GetClientByID(idClient);
 }
 
 bool C4PlayerInfoListBox::ClientListItem::IsLocal() const
@@ -895,13 +895,13 @@ void C4PlayerInfoListBox::ClientListItem::SetSoundIcon()
 C4GUI::ContextMenu *C4PlayerInfoListBox::ClientListItem::OnContext(C4GUI::Element *pListItem, int32_t iX, int32_t iY)
 {
 	// safety
-	if (!::Network.isEnabled()) return nullptr;
+	if (!Application.Network.isEnabled()) return nullptr;
 	// get associated client
 	C4Client *pClient = GetClient();
 	// create context menu
 	C4GUI::ContextMenu *pMenu = new C4GUI::ContextMenu();
 	// host options
-	if (::Network.isHost() && GetNetClient())
+	if (Application.Network.isHost() && GetNetClient())
 	{
 		std::string strKickDesc(LoadResStr("IDS_NET_KICKCLIENT_DESC"));
 		pMenu->AddItem(LoadResStr("IDS_NET_KICKCLIENT"), strKickDesc.c_str(), C4GUI::Ico_None,
@@ -936,7 +936,7 @@ void C4PlayerInfoListBox::ClientListItem::OnCtxIgnore(C4GUI::Element *pListItem)
 void C4PlayerInfoListBox::ClientListItem::OnCtxKick(C4GUI::Element *pListItem)
 {
 	// host only
-	if (!::Network.isEnabled() || !::Network.isHost()) return;
+	if (!Application.Network.isEnabled() || !Application.Network.isHost()) return;
 	// add control
 	Game.Clients.CtrlRemove(GetClient(), LoadResStr("IDS_MSG_KICKFROMLOBBY"));
 }
@@ -945,9 +945,9 @@ void C4PlayerInfoListBox::ClientListItem::OnCtxActivate(C4GUI::Element *pListIte
 {
 	// host only
 	C4Client *pClient = GetClient();
-	if (!::Network.isEnabled() || !::Network.isHost() || !pClient) return;
+	if (!Application.Network.isEnabled() || !Application.Network.isHost() || !pClient) return;
 	// add control
-	::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(idClient, CUT_Activate, !pClient->isActivated()), CDT_Sync);
+	Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(idClient, CUT_Activate, !pClient->isActivated()), CDT_Sync);
 }
 
 void C4PlayerInfoListBox::ClientListItem::OnCtxInfo(C4GUI::Element *pListItem)
@@ -1068,7 +1068,7 @@ void C4PlayerInfoListBox::TeamListItem::MoveLocalPlayersIntoTeam()
 			}
 	if (!fAnyChange) return;
 	// and request this update (host processes it directly)
-	::Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 	// next update will move the player labels
 }
 
@@ -1140,7 +1140,7 @@ C4PlayerInfoListBox::ScriptPlayersListItem::ScriptPlayersListItem(C4PlayerInfoLi
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_Record);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_CTL_SCRIPTPLAYERS"), iIconSize + IconLabelSpacing,0, ALeft);
 	btnAddPlayer = nullptr;
-	if (::Control.isCtrlHost())
+	if (Application.Control.isCtrlHost())
 	{
 		btnAddPlayer = new C4GUI::CallbackButton<ScriptPlayersListItem, C4GUI::IconButton>(C4GUI::Ico_AddPlr, C4Rect(0, 0, iIconSize, iIconSize), 'A' /* 2do TODO */, &ScriptPlayersListItem::OnBtnAddPlr, this);
 	}
@@ -1183,7 +1183,7 @@ void C4PlayerInfoListBox::ScriptPlayersListItem::OnBtnAddPlr(C4GUI::Control *btn
 	int32_t iCurrScriptPlrCount = Game.PlayerInfos.GetActiveScriptPlayerCount(true, true);
 	bool fCanJoinScriptPlayers = (Game.Teams.GetMaxScriptPlayers() - iCurrScriptPlrCount > 0);
 	if (!fCanJoinScriptPlayers) return;
-	if (!::Control.isCtrlHost()) return;
+	if (!Application.Control.isCtrlHost()) return;
 	// request a script player join
 	auto pScriptPlrInfo = std::make_unique<C4PlayerInfo>();
 	pScriptPlrInfo->SetAsScriptPlayer(Game.Teams.GetScriptPlayerName().c_str(), GenerateRandomPlayerColor(iCurrScriptPlrCount), 0, C4ID::None);

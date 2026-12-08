@@ -781,7 +781,7 @@ void C4Menu::Draw(C4TargetFacet &cgo)
 	if (!fTextProgressing) ++TimeOnSelection;
 	if (TimeOnSelection >= C4MN_InfoCaption_Delay)
 		if (Style != C4MN_Style_Info) // No tooltips in info menus - doesn't make any sense...
-			if (!::Control.isReplay())
+			if (!Application.Control.isReplay())
 				if (!Application.pGUI->Mouse.IsActiveInput())
 				{
 					C4MenuItem *pSel = GetSelectedItem();

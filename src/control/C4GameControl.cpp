@@ -106,8 +106,8 @@ void C4GameControl::ChangeToLocal()
 	if (eMode == CM_Network)
 	{
 		Network.Clear();
-		if (::Network.isEnabled())
-			::Network.Clear();
+		if (Application.Network.isEnabled())
+			Application.Network.Clear();
 	}
 	// replay: close playback
 	else if (eMode == CM_Replay)
@@ -151,7 +151,7 @@ bool C4GameControl::StartRecord(bool fInitial, bool fStreaming)
 	if (fStreaming)
 	{
 		if (!pRecord->StartStreaming(fInitial) ||
-		    !::Network.StartStreaming(pRecord.get()))
+		    !Application.Network.StartStreaming(pRecord.get()))
 		{
 			pRecord.reset();
 			return false;
@@ -168,7 +168,7 @@ void C4GameControl::StopRecord(std::string *pRecordName, uint8_t *pRecordSHA1)
 {
 	if (pRecord)
 	{
-		::Network.FinishStreaming();
+		Application.Network.FinishStreaming();
 		pRecord->Stop(pRecordName, pRecordSHA1);
 		// just delete
 		pRecord.reset();
@@ -182,7 +182,7 @@ void C4GameControl::RequestRuntimeRecord()
 	// request through a synchronize-call
 	// currnetly do not request, but start record with next gamesync, so network runtime join can be debugged
 	if (Config.General.DebugRec)
-		::Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Queue);
+		Application.Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Queue);
 }
 
 bool C4GameControl::IsRuntimeRecordPossible() const
@@ -247,7 +247,7 @@ bool C4GameControl::Prepare()
 
 		// deactivated and got control: request activate
 		if (Input.firstPkt() && !Game.Clients.getLocal()->isActivated())
-			::Network.RequestActivate();
+			Application.Network.RequestActivate();
 
 		// needs input?
 		while (Network.CtrlNeeded(Game.FrameCounter))
@@ -322,12 +322,12 @@ void C4GameControl::Execute()
 		pRecord->Rec(Control, Game.FrameCounter);
 
 	// debug: recheck PreExecute
-	assert(Control.PreExecute());
+	assert(Application.Control.PreExecute());
 
 	// execute
 	pExecutingControl = &Control;
-	Control.Execute();
-	Control.Clear();
+	Application.Control.Execute();
+	Application.Control.Clear();
 	pExecutingControl = nullptr;
 
 	// statistics record
@@ -382,7 +382,7 @@ void C4GameControl::AdjustControlRate(int32_t iBy)
 {
 	// control host only
 	if (isCtrlHost())
-		::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_ControlRate, iBy), CDT_Decide);
+		Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_ControlRate, iBy), CDT_Decide);
 }
 
 void C4GameControl::SetActivated(bool fnActivated)
@@ -542,5 +542,3 @@ void C4GameControl::PrepareInput()
 	while ((plr = Game.Players.GetLocalByIndex(i++)))
 		plr->Control.PrepareInput();
 }
-
-C4GameControl Control;

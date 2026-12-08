@@ -72,7 +72,7 @@ void C4Network2ClientDlg::UpdateText()
 			LoadResStr(pClient->isHost() ? "IDS_MSG_HOST" : "IDS_MSG_CLIENT"),
 			pClient->getName(),
 			iClientID,
-			::Network.isHost() && pNetClient && !pNetClient->isReady() ? " (!ack)" : "");
+			Application.Network.isHost() && pNetClient && !pNetClient->isReady() ? " (!ack)" : "");
 		AddLine(strInfo.c_str());
 		// show addresses
 		int iCnt;
@@ -97,12 +97,12 @@ void C4Network2ClientDlg::UpdateText()
 			{
 				AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNECTIONS"),
 				           pNetClient->getMsgConn() == pNetClient->getDataConn() ? "Msg/Data" : "Msg",
-				           ::Network.NetIO.getNetIOName(pNetClient->getMsgConn()->getNetClass()),
+				           Application.Network.NetIO.getNetIOName(pNetClient->getMsgConn()->getNetClass()),
 						   pNetClient->getMsgConn()->getPeerAddr().ToString().c_str(),
 				           pNetClient->getMsgConn()->getPingTime());
 				if (pNetClient->getMsgConn() != pNetClient->getDataConn())
 					AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNDATA"),
-					           ::Network.NetIO.getNetIOName(pNetClient->getDataConn()->getNetClass()),
+					           Application.Network.NetIO.getNetIOName(pNetClient->getDataConn()->getNetClass()),
 					           pNetClient->getDataConn()->getPeerAddr().ToString().c_str(),
 					           pNetClient->getDataConn()->getPingTime());
 			}
@@ -147,8 +147,8 @@ C4Network2ClientListBox::ClientListItem::ClientListItem(class C4Network2ClientLi
 	}
 	pName = new C4GUI::Label(sNameLabel.c_str(), iIconSize + IconLabelSpacing,iVerticalIndent, ALeft);
 	int iPingRightPos = GetBounds().Wdt - IconLabelSpacing;
-	if (::Network.isHost()) iPingRightPos -= 48;
-	if (::Network.isHost() && pClient && !pClient->isHost())
+	if (Application.Network.isHost()) iPingRightPos -= 48;
+	if (Application.Network.isHost() && pClient && !pClient->isHost())
 	{
 		// activate/deactivate and kick btns for clients at host
 		if (!pForDlg->IsStartup())
@@ -181,7 +181,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 	// update wait label
 	if (pPing)
 	{
-		int iWait = ::Control.Network.ClientPerfStat(iClientID);
+		int iWait = Application.Control.Network.ClientPerfStat(iClientID);
 		pPing->SetText(FormatString("%d ms", iWait).c_str());
 		pPing->SetColor(C4RGB(
 		                  Clamp(255-Abs(iWait)*5, 0, 255),
@@ -249,7 +249,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 	// network OK - control ready?
 	if (!pForDlg->IsStartup() && (icoStatus == C4GUI::Ico_Ready))
 	{
-		if (!::Control.Network.ClientReady(iClientID, ::Control.ControlTick))
+		if (!Application.Control.Network.ClientReady(iClientID, Application.Control.ControlTick))
 		{
 			// control not ready
 			icoStatus = C4GUI::Ico_NetWait;
@@ -289,7 +289,7 @@ void C4Network2ClientListBox::ClientListItem::OnButtonActivate(C4GUI::Control *p
 		return;
 	}
 	// change to status that is not currently shown
-	::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(iClientID, CUT_Activate, !fShownActive), CDT_Sync);
+	Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(iClientID, CUT_Activate, !fShownActive), CDT_Sync);
 }
 
 void C4Network2ClientListBox::ClientListItem::OnButtonKick(C4GUI::Control *pButton)
@@ -297,7 +297,7 @@ void C4Network2ClientListBox::ClientListItem::OnButtonKick(C4GUI::Control *pButt
 	// try kick
 	// league: Kick needs voting
 	if (Game.Parameters.isLeague() && Game.Players.GetAtClient(iClientID))
-		::Network.Vote(VT_Kick, true, iClientID);
+		Application.Network.Vote(VT_Kick, true, iClientID);
 	else
 		Game.Clients.CtrlRemove(GetClient(), LoadResStr(pForDlg->IsStartup() ? "IDS_MSG_KICKFROMSTARTUPDLG" : "IDS_MSG_KICKFROMCLIENTLIST"));
 }
@@ -353,7 +353,7 @@ C4Network2ClientListBox::ConnectionListItem::ConnectionListItem(class C4Network2
 C4Network2IOConnection *C4Network2ClientListBox::ConnectionListItem::GetConnection() const
 {
 	// get connection by connection ID
-	C4Network2Client *pNetClient = ::Network.Clients.GetClientByID(iClientID);
+	C4Network2Client *pNetClient = Application.Network.Clients.GetClientByID(iClientID);
 	if (!pNetClient) return nullptr;
 	if (iConnID == 0) return pNetClient->getDataConn();
 	if (iConnID == 1) return pNetClient->getMsgConn();
@@ -376,7 +376,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	// update description
 	// get connection usage
 	const char *szConnType;
-	C4Network2Client *pNetClient = ::Network.Clients.GetClientByID(iClientID);
+	C4Network2Client *pNetClient = Application.Network.Clients.GetClientByID(iClientID);
 	if (pNetClient->getDataConn() == pNetClient->getMsgConn())
 		szConnType = "Data/Msg";
 	else if (iConnID)
@@ -386,7 +386,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	// display info
 	pDesc->SetText(FormatString("%s: %s (%s l%d)",
 	                            szConnType,
-	                            ::Network.NetIO.getNetIOName(pConn->getNetClass()),
+	                            Application.Network.NetIO.getNetIOName(pConn->getNetClass()),
 	                            pConn->getPeerAddr().ToString().c_str(),
 	                            pConn->getPacketLoss()).c_str());
 }
@@ -537,9 +537,9 @@ void C4Network2ClientListDlg::Update()
 {
 	// Compose status text
 	std::string sStatusText = FormatString("Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
-	                   (int)::Control.ControlTick, (int)::Control.Network.GetBehind(::Control.ControlTick),
-	                   (int)::Control.ControlRate, (int)::Control.Network.getControlPreSend(),
-	                   (int)::Control.Network.getAvgControlSendTime());
+	                   (int)Application.Control.ControlTick, (int)Application.Control.Network.GetBehind(Application.Control.ControlTick),
+	                   (int)Application.Control.ControlRate, (int)Application.Control.Network.getControlPreSend(),
+	                   (int)Application.Control.Network.getAvgControlSendTime());
 	// Update status label
 	pStatusLabel->SetText(sStatusText.c_str());
 }
@@ -631,7 +631,7 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 	else btnLeague=nullptr;
 	if (fNetwork && fHost)
 	{
-		btnPassword = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(::Network.isPassworded() ? C4GUI::Ico_Ex_Locked : C4GUI::Ico_Ex_Unlocked, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_NET_PASSWORD_DESC"), &C4GameOptionButtons::OnBtnPassword, this);
+		btnPassword = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(Application.Network.isPassworded() ? C4GUI::Ico_Ex_Locked : C4GUI::Ico_Ex_Unlocked, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_NET_PASSWORD_DESC"), &C4GameOptionButtons::OnBtnPassword, this);
 		AddElement(btnPassword);
 		btnComment = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(C4GUI::Ico_Ex_Comment, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_DESC_COMMENTDESCRIPTIONFORTHIS"), &C4GameOptionButtons::OnBtnComment, this);
 		AddElement(btnComment);
@@ -651,11 +651,11 @@ void C4GameOptionButtons::OnBtnInternet(C4GUI::Control *btn)
 	{
 		if (fCheck)
 		{
-			fCheck = ::Network.LeagueSignupEnable();
+			fCheck = Application.Network.LeagueSignupEnable();
 		}
 		else
 		{
-			::Network.LeagueSignupDisable();
+			Application.Network.LeagueSignupDisable();
 		}
 	}
 	btnInternet->SetIcon(fCheck ? C4GUI::Ico_Ex_InternetOn : C4GUI::Ico_Ex_InternetOff);
@@ -694,7 +694,7 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 {
 	if (!fNetwork || !fHost) return;
 	// password is currently set - a single click only clears the password
-	if (::Network.GetPassword() && *::Network.GetPassword())
+	if (Application.Network.GetPassword() && *Application.Network.GetPassword())
 	{
 		OnPasswordSet(std::string());
 		return;
@@ -703,7 +703,7 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 	C4GUI::InputDialog *pDlg;
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), LoadResStr("IDS_DLG_PASSWORD"), C4GUI::Ico_Ex_LockedFrontal, new C4GUI::InputCallback<C4GameOptionButtons>(this, &C4GameOptionButtons::OnPasswordSet), false));
 	pDlg->SetMaxText(CFG_MaxString);
-	const char *szPassPreset = ::Network.GetPassword();
+	const char *szPassPreset = Application.Network.GetPassword();
 	if (!szPassPreset || !*szPassPreset) szPassPreset = Config.Network.LastPassword.c_str();
 	if (*szPassPreset) pDlg->SetInputText(szPassPreset);
 }
@@ -712,7 +712,7 @@ void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 {
 	// password input dialog answered with OK: Set/clear network password
 	const char *szPass;
-	::Network.SetPassword(szPass=rsNewPassword.c_str());
+	Application.Network.SetPassword(szPass=rsNewPassword.c_str());
 	// update icon to reflect if a password is set
 	UpdatePasswordBtn();
 	// remember password for next round
@@ -728,7 +728,7 @@ void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 void C4GameOptionButtons::UpdatePasswordBtn()
 {
 	// update icon to reflect if a password is set
-	const char *szPass = ::Network.GetPassword();
+	const char *szPass = Application.Network.GetPassword();
 	bool fHasPassword = szPass && *szPass;
 	btnPassword->SetIcon(fHasPassword ? C4GUI::Ico_Ex_Locked : C4GUI::Ico_Ex_Unlocked);
 }
@@ -749,7 +749,7 @@ void C4GameOptionButtons::OnCommentSet(const std::string &rsNewComment)
 	// Set in configuration, update reference
 	Config.Network.Comment.CopyValidated(rsNewComment.c_str());
 
-	::Network.InvalidateReference();
+	Application.Network.InvalidateReference();
 	// message feedback
 	Log(LoadResStr("IDS_NET_COMMENTCHANGED"));
 	// acoustic feedback
@@ -927,7 +927,7 @@ C4ChartDialog::C4ChartDialog() : Dialog(DialogWidth, DialogHeight, LoadResStr("I
 	AddChart("oc");
 	AddChart("FPS");
 	AddChart("NetIO");
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 		AddChart("Pings");
 	AddChart("Control");
 	AddChart("APM");

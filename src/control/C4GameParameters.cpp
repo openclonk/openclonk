@@ -356,7 +356,7 @@ bool C4GameResList::RetrieveFiles()
 			continue; // The player elected to use a mismatched local pack.
 		const C4Network2ResCore &Core = *pRes->getResCore();
 		std::string ResNameBuf = FormatString("%s: %s", LoadResStr("IDS_DLG_DEFINITION"), GetFilename(Core.getFileName()));
-		if (!::Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.c_str()))
+		if (!Application.Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.c_str()))
 			return false;
 	}
 	return true;

@@ -299,7 +299,7 @@ namespace C4GameLobby
 	void MainDlg::OnReadyCheck(C4GUI::Element *pCheckBox)
 	{
 		bool rIsOn = static_cast<C4GUI::CheckBox *>(pCheckBox)->GetChecked();
-		::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(::Game.Clients.getLocalID(), CUT_SetReady, rIsOn), CDT_Direct);
+		Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(::Game.Clients.getLocalID(), CUT_SetReady, rIsOn), CDT_Direct);
 	}
 
 	void MainDlg::SetCountdownState(CountdownState eToState, int32_t iTimer)
@@ -395,9 +395,9 @@ namespace C4GameLobby
 	void MainDlg::OnRunBtn(C4GUI::Control *btn)
 	{
 		// only for host
-		if (!::Network.isHost()) return;
+		if (!Application.Network.isHost()) return;
 		// already started? then abort
-		if (eCountdownState) { ::Network.AbortLobbyCountdown(); return; }
+		if (eCountdownState) { Application.Network.AbortLobbyCountdown(); return; }
 		// otherwise start, utilizing correct countdown time
 		Start(Config.Lobby.CountdownTime);
 	}
@@ -438,10 +438,10 @@ namespace C4GameLobby
 		iCountdownTime = ValidatedCountdownTime(iCountdownTime);
 		// either direct start...
 		if (!iCountdownTime)
-			::Network.Start();
+			Application.Network.Start();
 		else
 			// ...or countdown
-			::Network.StartLobbyCountdown(iCountdownTime);
+			Application.Network.StartLobbyCountdown(iCountdownTime);
 	}
 
 	C4GUI::Edit::InputResult MainDlg::OnChatInput(C4GUI::Edit *edt, bool fPasting, bool fPastingMore)
@@ -523,7 +523,7 @@ namespace C4GameLobby
 		// 2do: log with player colors?
 		if (pChatBox && !pOfClient->IsIgnored())
 		{
-			pChatBox->AddTextLine(szMsgBuf, &Application.GraphicsResource.TextFont, ::Network.Players.GetClientChatColor(pOfClient ? pOfClient->getID() : Game.Clients.getLocalID(), true) | C4GUI_MessageFontAlpha, true, true);
+			pChatBox->AddTextLine(szMsgBuf, &Application.GraphicsResource.TextFont, Application.Network.Players.GetClientChatColor(pOfClient ? pOfClient->getID() : Game.Clients.getLocalID(), true) | C4GUI_MessageFontAlpha, true, true);
 			pChatBox->ScrollToBottom();
 		}
 		// log it
@@ -611,7 +611,7 @@ namespace C4GameLobby
 			return;
 		}
 		// join!
-		::Network.Players.JoinLocalPlayer(Config.AtRelativePath(szFilename));
+		Application.Network.Players.JoinLocalPlayer(Config.AtRelativePath(szFilename));
 	}
 
 	void MainDlg::OnTabPlayers(C4GUI::Control *btn)
@@ -725,7 +725,7 @@ namespace C4GameLobby
 	void LobbyError(const char *szErrorMsg)
 	{
 		// get lobby
-		MainDlg *pLobby = ::Network.GetLobby();
+		MainDlg *pLobby = Application.Network.GetLobby();
 		if (pLobby) pLobby->OnError(szErrorMsg);
 		else Log(szErrorMsg);
 	}
@@ -736,12 +736,12 @@ namespace C4GameLobby
 	Countdown::Countdown(int32_t iStartTimer) : iStartTimer(iStartTimer)
 	{
 		// only on network hosts
-		assert(::Network.isHost());
+		assert(Application.Network.isHost());
 		// ctor: Init; sends initial countdown packet
 		C4PacketCountdown pck(iStartTimer);
-		::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
+		Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
 		// also process on host
-		MainDlg *pLobby = ::Network.GetLobby();
+		MainDlg *pLobby = Application.Network.GetLobby();
 		if (pLobby)
 		{
 			pLobby->OnCountdownPacket(pck);
@@ -772,9 +772,9 @@ namespace C4GameLobby
 		    !(iStartTimer % 60)) // otherwise, minute interval
 		{
 			C4PacketCountdown pck(iStartTimer);
-			::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
+			Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
 			// also process on host
-			MainDlg *pLobby = ::Network.GetLobby();
+			MainDlg *pLobby = Application.Network.GetLobby();
 			if (pLobby)
 				pLobby->OnCountdownPacket(pck);
 			else if (iStartTimer)
@@ -789,7 +789,7 @@ namespace C4GameLobby
 #ifdef USE_CONSOLE
 			// Dedicated server: if there are not enough players for this game, abort and quit the application
 			if (Game.PlayerInfos.GetPlayerCount() < Game.C4S.GetMinPlayer()
-				|| ::Network.Clients.Count() <= 2)
+				|| Application.Network.Clients.Count() <= 2)
 			{
 				Log(LoadResStr("IDS_MSG_NOTENOUGHPLAYERSFORTHISRO")); // it would also be nice to send this message to all clients...
 				Application.Quit();
@@ -797,18 +797,18 @@ namespace C4GameLobby
 			// Start the game
 			else
 #endif // USE_CONSOLE
-				::Network.Start();
+				Application.Network.Start();
 		}
 	}
 
 	void Countdown::Abort()
 	{
 		// host sends packets
-		if (!::Network.isHost()) return;
+		if (!Application.Network.isHost()) return;
 		C4PacketCountdown pck(C4PacketCountdown::Abort);
-		::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
+		Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
 		// also process on host
-		MainDlg *pLobby = ::Network.GetLobby();
+		MainDlg *pLobby = Application.Network.GetLobby();
 		if (pLobby)
 		{
 			pLobby->OnCountdownPacket(pck);

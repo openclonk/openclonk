@@ -100,7 +100,7 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 // ----------- C4GameOptionsList::OptionScenarioParameter----------------------------------------------------------------
 
 C4GameOptionsList::OptionScenarioParameter::OptionScenarioParameter(class C4GameOptionsList *pForDlg, const class C4ScenarioParameterDef *parameter_def)
-	: C4GameOptionsList::OptionDropdown(pForDlg, parameter_def->GetName(), !pForDlg->IsPreGame() && (!::Control.isCtrlHost() || ::Game.C4S.Head.SaveGame)), ParameterDef(parameter_def), LastValue(0), LastValueValid(false)
+	: C4GameOptionsList::OptionDropdown(pForDlg, parameter_def->GetName(), !pForDlg->IsPreGame() && (!Application.Control.isCtrlHost() || ::Game.C4S.Head.SaveGame)), ParameterDef(parameter_def), LastValue(0), LastValueValid(false)
 {
 	SetToolTip(parameter_def->GetDescription());
 }
@@ -121,10 +121,10 @@ void C4GameOptionsList::OptionScenarioParameter::DoDropdownSelChange(int32_t idN
 	if (!pForDlg->IsPreGame())
 	{
 		// change possible?
-		if (!::Control.isCtrlHost()) return;
+		if (!Application.Control.isCtrlHost()) return;
 		// Then initiate an update of the parameters on all clients
 		C4GameLobby::C4PacketSetScenarioParameter pck(ParameterDef->GetID(), idNewSelection);
-		::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_SetScenarioParameter, pck));
+		Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_SetScenarioParameter, pck));
 	}
 	// also process on host (and standalone pre-game)
 	pForDlg->GetParameters()->SetValue(ParameterDef->GetID(), idNewSelection, false);
@@ -159,7 +159,7 @@ void C4GameOptionsList::OptionScenarioParameter::Update()
 
 // Unfortunately, the control mode cannot be changed in the lobby
 C4GameOptionsList::OptionControlMode::OptionControlMode(class C4GameOptionsList *pForDlg)
-		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_TEXT_CONTROLMODE"), !::Control.isCtrlHost() || !::Control.isNetwork() || !::Control.Network.IsEnabled())
+		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_TEXT_CONTROLMODE"), !Application.Control.isCtrlHost() || !Application.Control.isNetwork() || !Application.Control.Network.IsEnabled())
 {
 	SetToolTip(LoadResStr("IDS_DESC_CHANGESTHEWAYCONTROLDATAI"));
 }
@@ -167,7 +167,7 @@ C4GameOptionsList::OptionControlMode::OptionControlMode(class C4GameOptionsList 
 void C4GameOptionsList::OptionControlMode::DoDropdownFill(C4GUI::ComboBox_FillCB *pFiller)
 {
 	// change possible?
-	if (!::Control.isNetwork() || !::Control.Network.IsEnabled() || !::Control.isCtrlHost()) return;
+	if (!Application.Control.isNetwork() || !Application.Control.Network.IsEnabled() || !Application.Control.isCtrlHost()) return;
 	// add possible modes
 	pFiller->AddEntry(LoadResStr("IDS_NET_CTRLMODE_CENTRAL"), CNM_Central);
 	pFiller->AddEntry(LoadResStr("IDS_NET_CTRLMODE_DECENTRAL"), CNM_Decentral);
@@ -176,9 +176,9 @@ void C4GameOptionsList::OptionControlMode::DoDropdownFill(C4GUI::ComboBox_FillCB
 void C4GameOptionsList::OptionControlMode::DoDropdownSelChange(int32_t idNewSelection)
 {
 	// change possible?
-	if (!::Control.isNetwork() || !::Control.Network.IsEnabled() || !::Control.isCtrlHost()) return;
+	if (!Application.Control.isNetwork() || !Application.Control.Network.IsEnabled() || !Application.Control.isCtrlHost()) return;
 	// perform it
-	::Network.SetCtrlMode(idNewSelection);
+	Application.Network.SetCtrlMode(idNewSelection);
 	// update for clients done by packet; host needs to set it manually
 	Update();
 }
@@ -186,11 +186,11 @@ void C4GameOptionsList::OptionControlMode::DoDropdownSelChange(int32_t idNewSele
 void C4GameOptionsList::OptionControlMode::Update()
 {
 	const char *szControlMode;
-	if (!::Control.isNetwork() || !::Control.Network.IsEnabled())
+	if (!Application.Control.isNetwork() || !Application.Control.Network.IsEnabled())
 		szControlMode = LoadResStr("IDS_NET_NONET");
 	else
 	{
-		switch (::Network.Status.getCtrlMode())
+		switch (Application.Network.Status.getCtrlMode())
 		{
 		case CNM_Central: szControlMode = LoadResStr("IDS_NET_CTRLMODE_CENTRAL"); break;
 		case CNM_Decentral: szControlMode = LoadResStr("IDS_NET_CTRLMODE_DECENTRAL"); break;
@@ -204,7 +204,7 @@ void C4GameOptionsList::OptionControlMode::Update()
 // ----------- C4GameOptionsList::OptionControlRate ----------------------------------------------------------------
 
 C4GameOptionsList::OptionControlRate::OptionControlRate(class C4GameOptionsList *pForDlg)
-		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_CTL_CONTROLRATE"), !::Control.isCtrlHost())
+		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_CTL_CONTROLRATE"), !Application.Control.isCtrlHost())
 {
 	SetToolTip(LoadResStr("IDS_CTL_CONTROLRATE_DESC"));
 }
@@ -219,22 +219,22 @@ void C4GameOptionsList::OptionControlRate::DoDropdownSelChange(int32_t idNewSele
 {
 	// adjust rate
 	int32_t iNewRate = idNewSelection;
-	if (!iNewRate || iNewRate == ::Control.ControlRate) return;
-	::Control.AdjustControlRate(iNewRate - ::Control.ControlRate);
+	if (!iNewRate || iNewRate == Application.Control.ControlRate) return;
+	Application.Control.AdjustControlRate(iNewRate - Application.Control.ControlRate);
 }
 
 void C4GameOptionsList::OptionControlRate::Update()
 {
 	if (atoi(pDropdownList->GetText())
- == ::Control.ControlRate) return;
-	pDropdownList->SetText(FormatString("%d", ::Control.ControlRate).c_str());
+ == Application.Control.ControlRate) return;
+	pDropdownList->SetText(FormatString("%d", Application.Control.ControlRate).c_str());
 }
 
 
 // ----------- C4GameOptionsList::OptionRuntimeJoin ----------------------------------------------------------------
 
 C4GameOptionsList::OptionRuntimeJoin::OptionRuntimeJoin(class C4GameOptionsList *pForDlg)
-		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_NET_RUNTIMEJOIN"), !::Network.isHost())
+		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_NET_RUNTIMEJOIN"), !Application.Network.isHost())
 {
 	SetToolTip(LoadResStr("IDS_NET_RUNTIMEJOIN_DESC"));
 }
@@ -250,7 +250,7 @@ void C4GameOptionsList::OptionRuntimeJoin::DoDropdownSelChange(int32_t idNewSele
 	// adjust mode
 	bool fAllowed = !!idNewSelection;
 	Config.Network.NoRuntimeJoin = !fAllowed;
-	if (Game.IsRunning) ::Network.AllowJoin(fAllowed);
+	if (Game.IsRunning) Application.Network.AllowJoin(fAllowed);
 }
 
 void C4GameOptionsList::OptionRuntimeJoin::Update()
@@ -267,7 +267,7 @@ void C4GameOptionsList::OptionRuntimeJoin::Update()
 // ----------- C4GameOptionsList::OptionTeamDist ----------------------------------------------------------------
 
 C4GameOptionsList::OptionTeamDist::OptionTeamDist(class C4GameOptionsList *pForDlg)
-		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_MSG_TEAMDIST"), !::Control.isCtrlHost())
+		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_MSG_TEAMDIST"), !Application.Control.isCtrlHost())
 {
 	SetToolTip(LoadResStr("IDS_MSG_TEAMDIST_DESC"));
 }
@@ -294,7 +294,7 @@ void C4GameOptionsList::OptionTeamDist::Update()
 // ----------- C4GameOptionsList::OptionTeamColors ----------------------------------------------------------------
 
 C4GameOptionsList::OptionTeamColors::OptionTeamColors(class C4GameOptionsList *pForDlg)
-		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_MSG_TEAMCOLORS"), !::Control.isCtrlHost())
+		: C4GameOptionsList::OptionDropdown(pForDlg, LoadResStr("IDS_MSG_TEAMCOLORS"), !Application.Control.isCtrlHost())
 {
 	SetToolTip(LoadResStr("IDS_MSG_TEAMCOLORS_DESC"));
 }
@@ -347,7 +347,7 @@ void C4GameOptionsList::InitOptions()
 	{
 		new OptionControlMode(this);
 		new OptionControlRate(this);
-		if (::Network.isHost()) new OptionRuntimeJoin(this);
+		if (Application.Network.isHost()) new OptionRuntimeJoin(this);
 		if (!IsRuntime())
 		{
 			if (Game.Teams.HasTeamDistOptions()) new OptionTeamDist(this);

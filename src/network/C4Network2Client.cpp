@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "network/C4Network2Client.h"
@@ -177,7 +178,7 @@ bool C4Network2Client::DoConnectAttempt(C4Network2IO *pIO)
 
 		std::set<int> interfaceIDs;
 		if (addr.IsLocal())
-		    interfaceIDs = Network.Clients.GetLocal()->getInterfaceIDs();
+		    interfaceIDs = Application.Network.Clients.GetLocal()->getInterfaceIDs();
 		else
 		    interfaceIDs = {0};
 		bool fConnected = false;

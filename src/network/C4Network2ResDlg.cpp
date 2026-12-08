@@ -135,7 +135,7 @@ void C4Network2ResDlg::ListItem::LocalSaveResource(bool fDoOverwrite)
 C4Network2Res::Ref C4Network2ResDlg::ListItem::GetRefRes()
 {
 	// forward to network reslist
-	return ::Network.ResList.getRefRes(iResID);
+	return Application.Network.ResList.getRefRes(iResID);
 }
 
 bool C4Network2ResDlg::ListItem::IsSavePossible()
@@ -187,7 +187,7 @@ void C4Network2ResDlg::Update()
 	// check through own resources and current res list
 	ListItem *pItem = static_cast<ListItem *>(pClientWindow->GetFirst()), *pNext;
 	C4Network2Res *pRes; int iResID=-1;
-	while ((pRes = ::Network.ResList.getRefNextRes(++iResID)))
+	while ((pRes = Application.Network.ResList.getRefNextRes(++iResID)))
 	{
 		iResID = pRes->getResID();
 		// resource checking: deleted resource(s) present?

@@ -49,8 +49,8 @@ bool C4GameControlNetwork::Init(int32_t inClientID, bool fnHost, int32_t iStartT
 	if (IsEnabled()) Clear();
 	// init
 	iClientID = inClientID; fHost = fnHost;
-	::Control.ControlTick = iStartTick;
-	iControlSent = iControlReady = ::Control.getNextControlTick() - 1;
+	Application.Control.ControlTick = iStartTick;
+	iControlSent = iControlReady = Application.Control.getNextControlTick() - 1;
 	fActivated = fnActivated;
 	pNetwork = pnNetwork;
 	// check
@@ -89,7 +89,7 @@ void C4GameControlNetwork::Clear() // by main thread
 void C4GameControlNetwork::Execute() // by main thread
 {
 	// Control ticks only
-	if (Game.FrameCounter % ::Control.ControlRate)
+	if (Game.FrameCounter % Application.Control.ControlRate)
 		return;
 
 	// Save time the control tick was reached
@@ -218,27 +218,27 @@ void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, std::unique_ptr<C4Con
 		if (!fHost)
 		{
 			// Client: send to host
-			if (!::Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt)))
+			if (!Application.Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt)))
 				{ LogFatal("Network: could not send direct control packet!"); break; }
 		}
 		else
 		{
 			// Host: send to all clients
-			::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt));
+			Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt));
 			// Execute at once, if possible
-			if (::Network.isFrozen())
+			if (Application.Network.isFrozen())
 			{
 				pParent->ExecControlPacket(eCtrlType, pCtrl.get());
 				pCtrl.reset();
 				C4PacketExecSyncCtrl Pkt(pParent->ControlTick);
-				::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ExecSyncCtrl, Pkt));
+				Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ExecSyncCtrl, Pkt));
 			}
 			else
 			{
 				// Safe back otherwise
 				SyncControl.Add(eCtrlType, std::move(pCtrl));
 				// And sync
-				::Network.Sync();
+				Application.Network.Sync();
 			}
 		}
 	}
@@ -249,7 +249,7 @@ void C4GameControlNetwork::DoInput(C4PacketType eCtrlType, std::unique_ptr<C4Con
 	case CDT_Private:
 	{
 		// Send to all clients
-		if (!::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt)))
+		if (!Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ControlPkt, CtrlPkt)))
 			{ LogFatal("Network: could not send direct control packet!"); break; }
 		// Exec at once
 		pParent->ExecControlPacket(eCtrlType, pCtrl.get());
@@ -271,7 +271,7 @@ C4ControlDeliveryType C4GameControlNetwork::DecideControlDelivery() const
 		return CDT_Queue;
 	// Decide the fastest control delivery type atm. Note this is a guess.
 	// Control sent with the returned delivery type may in theory be delayed infinitely.
-	if (::Network.isFrozen())
+	if (Application.Network.isFrozen())
 		return CDT_Sync;
 	if (!Game.Clients.getLocal()->isActivated())
 		return CDT_Sync;
@@ -291,7 +291,7 @@ void C4GameControlNetwork::ExecSyncControl() // by main thread
 
 	// So let's spread the word, so clients will call ExecSyncControl, too.
 	C4PacketExecSyncCtrl Pkt(pParent->ControlTick);
-	::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ExecSyncCtrl, Pkt));
+	Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_ExecSyncCtrl, Pkt));
 
 	// Execute it
 	ExecSyncControl(Pkt.getControlTick());
@@ -329,7 +329,7 @@ void C4GameControlNetwork::AddClient(int32_t iClientID, const char *szName) // b
 	// create new
 	auto pClient = std::make_unique<C4GameControlClient>();
 	pClient->Set(iClientID, szName);
-	pClient->SetNextControl(::Control.ControlTick);
+	pClient->SetNextControl(Application.Control.ControlTick);
 	// add client
 	AddClient(std::move(pClient));
 }
@@ -381,7 +381,7 @@ void C4GameControlNetwork::SetActivated(bool fnActivated) // by main thread
 	fActivated = fnActivated;
 	// Activated? Start to send control at next tick
 	if (fActivated)
-		iControlSent = ::Control.getNextControlTick() - 1;
+		iControlSent = Application.Control.getNextControlTick() - 1;
 }
 
 void C4GameControlNetwork::SetCtrlMode(C4GameControlNetworkMode enMode) // by main thread
@@ -397,14 +397,14 @@ void C4GameControlNetwork::SetCtrlMode(C4GameControlNetworkMode enMode) // by ma
 	if (enMode == CNM_Decentral)
 	{
 		CStdLock CtrlLock(&CtrlCSec); C4GameControlPacket *pPkt;
-		for (int32_t iCtrlTick = ::Control.ControlTick; (pPkt = getCtrl(iClientID, iCtrlTick)); iCtrlTick++)
-			::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_Control, *pPkt));
+		for (int32_t iCtrlTick = Application.Control.ControlTick; (pPkt = getCtrl(iClientID, iCtrlTick)); iCtrlTick++)
+			Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_Control, *pPkt));
 	}
 	else if (enMode == CNM_Central && fHost)
 	{
 		CStdLock CtrlLock(&CtrlCSec); C4GameControlPacket *pPkt;
-		for (int32_t iCtrlTick = ::Control.ControlTick; (pPkt = getCtrl(C4ClientIDAll, iCtrlTick)); iCtrlTick++)
-			::Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_Control, *pPkt));
+		for (int32_t iCtrlTick = Application.Control.ControlTick; (pPkt = getCtrl(C4ClientIDAll, iCtrlTick)); iCtrlTick++)
+			Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_Control, *pPkt));
 	}
 }
 
@@ -425,7 +425,7 @@ void C4GameControlNetwork::CalcPerformance(int32_t iCtrlTick)
 	for (C4GameControlClient *pClient = pClients; pClient; pClient = pClient->pNext)
 	{
 		// get associated connection - nullptr for self
-		C4Network2Client *pNetClt = ::Network.Clients.GetClientByID(pClient->getClientID());
+		C4Network2Client *pNetClt = Application.Network.Clients.GetClientByID(pClient->getClientID());
 		if (pNetClt && !pNetClt->isLocal())
 		{
 			C4Network2IOConnection *pConn = pNetClt->getMsgConn();
@@ -603,7 +603,7 @@ void C4GameControlNetwork::HandleControlPkt(C4PacketType eCtrlType, std::unique_
 	ExecQueuedSyncCtrl();
 
 	// Execute at once, if possible
-	if (::Network.isFrozen())
+	if (Application.Network.isFrozen())
 	{
 		pParent->ExecControlPacket(eCtrlType, pCtrl.get());
 	}
@@ -727,7 +727,7 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 			// own control not ready?
 			if (fActivated && iControlSent <= iControlReady) break;
 			// no clients? no need to pack more than one tick into the future
-			if (!pClients && ::Control.ControlTick <= iControlReady) break;
+			if (!pClients && Application.Control.ControlTick <= iControlReady) break;
 			// stop packing?
 			if (iStopTick >= 0 && iControlReady + 1 >= iStopTick) break;
 			// central mode and not host?
@@ -752,18 +752,18 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 		// request missing control only once it has been missing for a while
 		tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + GetControlRequestInterval());
 		// tell the main thread to move on
-		if (fSetEvent && Game.GameGo && iControlReady >= ::Control.ControlTick)
+		if (fSetEvent && Game.GameGo && iControlReady >= Application.Control.ControlTick)
 			Application.NextTick();
 	}
 	// clear old ctrl
-	if (::Control.ControlTick >= C4ControlBacklog)
-		ClearCtrl(::Control.ControlTick - C4ControlBacklog);
+	if (Application.Control.ControlTick >= C4ControlBacklog)
+		ClearCtrl(Application.Control.ControlTick - C4ControlBacklog);
 	// Control missing for the target tick or for the tick the main thread waits
 	// for, and no progress for a while? Then it got lost (a connection failed
 	// to send it, a packet was dropped): request it again. Nobody would send
 	// it again otherwise, and in central mode the host would wait for a
 	// client's control while the clients wait for the host.
-	int32_t iNeededTick = std::max<int32_t>(iTargetTick, ::Control.ControlTick);
+	int32_t iNeededTick = std::max<int32_t>(iTargetTick, Application.Control.ControlTick);
 	if (iControlReady < iNeededTick &&
 	    (!fActivated || iControlSent > iControlReady) &&
 	    C4TimeMilliseconds::Now() >= tNextControlRequest)
@@ -775,9 +775,9 @@ void C4GameControlNetwork::CheckCompleteCtrl(bool fSetEvent) // by both
 		// ask the host, everybody else asks all clients (the host in central
 		// mode needs the clients' own control)
 		if (eMode != CNM_Decentral && !fHost)
-			::Network.Clients.SendMsgToHost(Pkt);
+			Application.Network.Clients.SendMsgToHost(Pkt);
 		else
-			::Network.Clients.BroadcastMsgToConnClients(Pkt);
+			Application.Network.Clients.BroadcastMsgToConnClients(Pkt);
 		// set time for next request
 		tNextControlRequest = C4TimeMilliseconds::Now() + GetControlRequestInterval();
 	}
@@ -826,7 +826,7 @@ C4GameControlPacket *C4GameControlNetwork::PackCompleteCtrl(int32_t iTick)
 
 	// host: send to clients (central and async mode)
 	if (eMode != CNM_Decentral)
-		::Network.Clients.BroadcastMsgToConnClients(MkC4NetIOPacket(PID_Control, *pComplete));
+		Application.Network.Clients.BroadcastMsgToConnClients(MkC4NetIOPacket(PID_Control, *pComplete));
 
 	// advance control request time
 	tNextControlRequest = std::max(tNextControlRequest, C4TimeMilliseconds::Now() + GetControlRequestInterval());

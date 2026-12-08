@@ -113,7 +113,7 @@ C4Game::C4Game():
 		PlayerInfos(Parameters.PlayerInfos),
 		RestorePlayerInfos(Parameters.RestorePlayerInfos),
 		RoundResults(GameRoundResults),
-		Input(Control.Input),
+		Input(Application.Control.Input),
 		pMessageInput(std::make_unique<C4MessageInput>()),
 		pWeather(std::make_unique<C4Weather>()),
 		pMassMover(std::make_unique<C4MassMoverSet>()),
@@ -349,7 +349,7 @@ bool C4Game::OpenScenario()
 	ScenarioParameterDefs.Load(ScenarioFile, &ScenarioLangStringTable);
 
 	// Load parameters (not as network client, because then team info has already been sent by host)
-	if (!Network.isEnabled() || Network.isHost())
+	if (!Application.Network.isEnabled() || Application.Network.isHost())
 	{
 		if (!Parameters.Load(ScenarioFile, &C4S, GameText.GetData(), &ScenarioLangStringTable, DefinitionFilenames.c_str(), &StartupScenarioParameters))
 		{
@@ -543,9 +543,9 @@ bool C4Game::Init()
 		}
 
 		// do lobby (if desired)
-		if (Network.isLobbyActive())
+		if (Application.Network.isLobbyActive())
 		{
-			if (!Network.DoLobby())
+			if (!Application.Network.DoLobby())
 			{
 				return false;
 			}
@@ -554,7 +554,7 @@ bool C4Game::Init()
 		// get scenario
 		std::string scenario_filename;
 		SetInitProgress(6);
-		if (!Network.RetrieveScenario(&scenario_filename))
+		if (!Application.Network.RetrieveScenario(&scenario_filename))
 		{
 			return false;
 		}
@@ -637,9 +637,9 @@ bool C4Game::Init()
 	}
 
 	// Network final init
-	if (Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
-		if (!Network.FinalInit())
+		if (!Application.Network.FinalInit())
 		{
 			return false;
 		}
@@ -757,8 +757,8 @@ void C4Game::Clear()
 	NextMissionDesc.clear();
 
 	// Clear control
-	Network.Clear();
-	Control.Clear();
+	Application.Network.Clear();
+	Application.Control.Clear();
 	MouseControl.Clear();
 	KeyboardInput.Clear();
 	PlayerControlUserAssignmentSets.Clear();
@@ -886,7 +886,7 @@ bool C4Game::GameOverCheck()
 	}
 
 	// do not GameOver in replay
-	if (Control.isReplay())
+	if (Application.Control.isReplay())
 	{
 		return false;
 	}
@@ -932,11 +932,11 @@ bool C4Game::Execute() // Returns true if the game is over
 	GameGo = true;
 
 	// Network
-	Network.Execute();
+	Application.Network.Execute();
 
 	// Prepare control
 	bool control_prepared;
-	EXEC_S(     control_prepared = Control.Prepare();     , ControlStat )
+	EXEC_S(     control_prepared = Application.Control.Prepare();     , ControlStat )
 	if (!control_prepared)
 	{
 		return false; // not ready yet: wait
@@ -957,7 +957,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	}
 
 	// Execute the control
-	Control.Execute();
+	Application.Control.Execute();
 	if (!IsRunning)
 	{
 		return false;
@@ -992,7 +992,7 @@ bool C4Game::Execute() // Returns true if the game is over
 
 	EXEC_DR(    GameOverCheck();                                        , "Misc\0")
 
-	Control.DoSyncCheck();
+	Application.Control.DoSyncCheck();
 
 	// Evaluation; Game over dlg
 	if (GameOver)
@@ -1240,20 +1240,20 @@ bool C4Game::Pause()
 		return false;
 	}
 	// pause by net?
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		// league? Vote...
 		if (Parameters.isLeague() && !Game.Evaluated)
 		{
-			::Network.Vote(VT_Pause, true, true);
+			Application.Network.Vote(VT_Pause, true, true);
 			return false;
 		}
 		// host only
-		if (!::Network.isHost())
+		if (!Application.Network.isHost())
 		{
 			return true;
 		}
-		::Network.Pause();
+		Application.Network.Pause();
 	}
 	else
 	{
@@ -1272,20 +1272,20 @@ bool C4Game::Unpause()
 		return false;
 	}
 	// pause by net?
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		// league? Vote...
 		if (Parameters.isLeague() && !Game.Evaluated)
 		{
-			::Network.Vote(VT_Pause, true, false);
+			Application.Network.Vote(VT_Pause, true, false);
 			return false;
 		}
 		// host only
-		if (!::Network.isHost())
+		if (!Application.Network.isHost())
 		{
 			return true;
 		}
-		::Network.Start();
+		Application.Network.Start();
 	}
 	else
 	{
@@ -1299,9 +1299,9 @@ bool C4Game::Unpause()
 bool C4Game::IsPaused()
 {
 	// pause state defined either by network or by game halt count
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
-		return !::Network.isRunning();
+		return !Application.Network.isRunning();
 	}
 	return !!HaltCount;
 }
@@ -1829,7 +1829,7 @@ bool C4Game::DropDef(C4ID id, float x, float y)
 	C4Def *def;
 	if ((def = C4Id2Def(id)))
 	{
-		::Control.DoInput(CID_EMMoveObj, C4ControlEMMoveObject::CreateObject(id, ftofix(x), ftofix(y), nullptr), CDT_Decide);
+		Application.Control.DoInput(CID_EMMoveObj, C4ControlEMMoveObject::CreateObject(id, ftofix(x), ftofix(y), nullptr), CDT_Decide);
 		return true;
 	}
 	else
@@ -1947,20 +1947,20 @@ void C4Game::Evaluate()
 {
 
 	// League game?
-	bool is_league = Network.isEnabled() && Network.isHost() && Parameters.isLeague();
+	bool is_league = Application.Network.isEnabled() && Application.Network.isHost() && Parameters.isLeague();
 
 	// Stop record
 	std::string RecordName;
 	uint8_t RecordSHA[SHA_DIGEST_LENGTH];
-	if (Control.isRecord())
+	if (Application.Control.isRecord())
 	{
-		Control.StopRecord(&RecordName, is_league ? RecordSHA : nullptr);
+		Application.Control.StopRecord(&RecordName, is_league ? RecordSHA : nullptr);
 	}
 
 	// Send league result
 	if (is_league)
 	{
-		Network.LeagueGameEvaluate(RecordName.c_str(), RecordSHA);
+		Application.Network.LeagueGameEvaluate(RecordName.c_str(), RecordSHA);
 	}
 
 	// Players
@@ -2143,7 +2143,7 @@ void C4Game::Ticks()
 	}
 
 	// Control
-	Control.Ticks();
+	Application.Control.Ticks();
 
 	// Full speed
 	if (GameGo)
@@ -2166,8 +2166,8 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		compiler->Value(mkNamingAdapt(FrameCounter,          "Frame",                 0));
 		if (settings.fSync)
 		{
-			compiler->Value(mkNamingAdapt(Control.ControlTick,   "ControlTick",           0));
-			compiler->Value(mkNamingAdapt(Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
+			compiler->Value(mkNamingAdapt(Application.Control.ControlTick,   "ControlTick",           0));
+			compiler->Value(mkNamingAdapt(Application.Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
 		}
 		compiler->Value(mkNamingAdapt(iTick2,                "Tick2",                 0));
 		compiler->Value(mkNamingAdapt(iTick3,                "Tick3",                 0));
@@ -2475,7 +2475,7 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 bool C4Game::CanQuickSave()
 {
 	// Network hosts only
-	if (Network.isEnabled() && !Network.isHost())
+	if (Application.Network.isEnabled() && !Application.Network.isHost())
 	{
 		Log(LoadResStr("IDS_GAME_NOCLIENTSAVE"));
 		return false;
@@ -2567,7 +2567,7 @@ static void FileMonitorCallback(const char * file, const char * extrafile)
 bool C4Game::ReloadFile(const char *filepath)
 {
 	// not in network
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		return false;
 	}
@@ -2592,7 +2592,7 @@ bool C4Game::ReloadFile(const char *filepath)
 bool C4Game::ReloadDef(C4ID id)
 {
 	// not in network
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		return false;
 	}
@@ -2677,7 +2677,7 @@ bool C4Game::ReloadDef(C4ID id)
 bool C4Game::ReloadParticle(const char *name)
 {
 	// not in network
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		return false;
 	}
@@ -2827,7 +2827,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// join local players for regular games
 		// should be done before record/replay is initialized, so the players are stored in PlayerInfos.txt
 		// for local savegame resumes, players are joined into PlayerInfos and later associated in InitPlayers
-		if (!::Network.isEnabled())
+		if (!Application.Network.isEnabled())
 		{
 			if (!PlayerInfos.InitLocal())
 			{
@@ -3164,7 +3164,7 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 		Application.Console.UpdateHaltCtrls(!!HaltCount);
 
 		// Host: players without connected clients: remove via control queue
-		if (Network.isEnabled() && Network.isHost())
+		if (Application.Network.isEnabled() && Application.Network.isHost())
 		{
 			for (int32_t cnt = 0; cnt < Players.GetCount(); cnt++)
 			{
@@ -3324,7 +3324,7 @@ bool C4Game::InitPlayers(C4ValueNumbers * numbers)
 
 	// any regular non-net non-replay game: Do the normal control queue join
 	// this includes additional player joins in savegames
-	if (!Network.isEnabled() && !Control.NoInput())
+	if (!Application.Network.isEnabled() && !Application.Control.NoInput())
 	{
 		if (!PlayerInfos.LocalJoinUnjoinedPlayersInQueue())
 		{
@@ -3339,13 +3339,13 @@ bool C4Game::InitPlayers(C4ValueNumbers * numbers)
 	player_count = PlayerInfos.GetJoinIssuedPlayerCount();
 
 	// Check valid participating player numbers (host/single only)
-	if (!Network.isEnabled() || (Network.isHost() && !fLobby))
+	if (!Application.Network.isEnabled() || (Application.Network.isHost() && !fLobby))
 	{
 #ifndef USE_CONSOLE
 		// No players in fullscreen
 		if (player_count == 0)
 		{
-			if (!Application.isEditor && !Control.NoInput())
+			if (!Application.isEditor && !Application.Control.NoInput())
 			{
 				LogFatal(LoadResStr("IDS_CNS_NOFULLSCREENPLRS")); return false;
 			}
@@ -3400,17 +3400,17 @@ bool C4Game::InitControl()
 		// no joins
 		PlayerFilenames.clear();
 		// start playback
-		if (!Control.InitReplay(ScenarioFile))
+		if (!Application.Control.InitReplay(ScenarioFile))
 		{
 			return false;
 		}
 		// no record!
 		Record = false;
 	}
-	else if (Network.isEnabled())
+	else if (Application.Network.isEnabled())
 	{
 		// initialize
-		if (!Control.InitNetwork(Clients.getLocal()))
+		if (!Application.Control.InitNetwork(Clients.getLocal()))
 		{
 			return false;
 		}
@@ -3424,7 +3424,7 @@ bool C4Game::InitControl()
 	else
 	{
 		// init
-		if (!Control.InitLocal(Clients.getLocal()))
+		if (!Application.Control.InitLocal(Clients.getLocal()))
 		{
 			return false;
 		}
@@ -3433,10 +3433,10 @@ bool C4Game::InitControl()
 	// record?
 	if (Record)
 	{
-		if (!Control.StartRecord(true, Parameters.doStreaming()))
+		if (!Application.Control.StartRecord(true, Parameters.doStreaming()))
 		{
 			// Special: If this happens for a league host, the game must not start.
-			if (Network.isEnabled() && Network.isHost() && Parameters.isLeague())
+			if (Application.Network.isEnabled() && Application.Network.isHost() && Parameters.isLeague())
 			{
 				LogFatal(LoadResStr("IDS_ERR_NORECORD"));
 				return false;
@@ -3841,7 +3841,7 @@ bool C4Game::InitKeyboard()
 
 	// main ingame
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F1                ), "ToggleShowHelp",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowHelp)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F4                ), "NetClientListDlgToggle", KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Network, &C4Network2::ToggleClientListDlg)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F4                ), "NetClientListDlgToggle", KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Application.Network, &C4Network2::ToggleClientListDlg)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5                ), "ZoomIn",                 KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (Application.Viewports, &C4ViewportList::ViewportZoomIn)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6                ), "ZoomOut",                KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (Application.Viewports, &C4ViewportList::ViewportZoomOut)));
 
@@ -3908,9 +3908,9 @@ bool C4Game::InitKeyboard()
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "EditCursorModeToggle",   KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Application.Console.EditCursor, &C4EditCursor::ToggleMode)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "ChartToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleChart)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetObsNextPlayer",       KEYSCOPE_FreeView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, -1, &C4GameControl::KeyAdjustControlRate)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateUp",             KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, +1, &C4GameControl::KeyAdjustControlRate)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetAllowJoinToggle",     KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Network, &C4Network2::ToggleAllowJoin)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Application.Control, -1, &C4GameControl::KeyAdjustControlRate)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateUp",             KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Application.Control, +1, &C4GameControl::KeyAdjustControlRate)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetAllowJoinToggle",     KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Application.Network, &C4Network2::ToggleAllowJoin)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetStatsToggle",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowNetStatus)));
 
 	// load any custom keysboard overloads
@@ -4065,7 +4065,7 @@ void C4Game::Synchronize(bool save_player_files, const std::function<void()> &sa
 	// Log
 	LogSilentF("Network: Synchronization (Frame %i) [PlrSave: %d]",FrameCounter, save_player_files);
 	// callback to control (to start record)
-	Control.OnGameSynchronizing();
+	Application.Control.OnGameSynchronizing();
 	// Fix random
 	FixRandom(RandomSeed);
 	// Synchronize members
@@ -4076,14 +4076,14 @@ void C4Game::Synchronize(bool save_player_files, const std::function<void()> &sa
 	// synchronize local player files if desired
 	// this will reset any InActionTimes!
 	// (not in replay mode)
-	if (save_player_files && !Control.isReplay())
+	if (save_player_files && !Application.Control.isReplay())
 	{
 		Players.SynchronizeLocalFiles();
 	}
 	// callback to network
-	if (Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
-		Network.OnGameSynchronized();
+		Application.Network.OnGameSynchronized();
 	}
 	if (save_game)
 	{
@@ -4196,18 +4196,18 @@ bool C4Game::InitNetworkFromReference(const C4Network2Reference &reference)
 		return false;
 	}
 	// Connect
-	if (Network.InitClient(reference, false) != C4Network2::IR_Success)
+	if (Application.Network.InitClient(reference, false) != C4Network2::IR_Success)
 	{
 		LogFatal(FormatString(LoadResStr("IDS_NET_NOHOSTCON"), host_data->getName()).c_str());
 		return false;
 	}
 	// init control
-	if (!Control.InitNetwork(Clients.getLocal()))
+	if (!Application.Control.InitNetwork(Clients.getLocal()))
 	{
 		return false;
 	}
 	// init local player info list
-	Network.Players.Init();
+	Application.Network.Players.Init();
 	return true;
 }
 
@@ -4241,23 +4241,23 @@ bool C4Game::InitNetworkHost()
 		return false;
 	}
 	// init network as host
-	if (!Network.InitHost(fLobby))
+	if (!Application.Network.InitHost(fLobby))
 	{
 		return false;
 	}
 	// init control
-	if (!Control.InitNetwork(Clients.getLocal()))
+	if (!Application.Control.InitNetwork(Clients.getLocal()))
 	{
 		return false;
 	}
 	// init local player info list
-	Network.Players.Init();
+	Application.Network.Players.Init();
 	// allow connect
-	Network.AllowJoin(true);
+	Application.Network.AllowJoin(true);
 	// do lobby (if desired)
 	if (fLobby)
 	{
-		if (!Network.DoLobby())
+		if (!Application.Network.DoLobby())
 		{
 			return false;
 		}
@@ -4265,7 +4265,7 @@ bool C4Game::InitNetworkHost()
 	else
 	{
 		// otherwise: start manually
-		if (!Network.Start())
+		if (!Application.Network.Start())
 		{
 			return false;
 		}
@@ -4718,16 +4718,16 @@ bool C4Game::ToggleChart()
 void C4Game::Abort(bool approval_given)
 {
 	// league needs approval
-	if (Network.isEnabled() && Parameters.isLeague() && !approval_given)
+	if (Application.Network.isEnabled() && Parameters.isLeague() && !approval_given)
 	{
-		if (Control.isCtrlHost() && !Game.GameOver)
+		if (Application.Control.isCtrlHost() && !Game.GameOver)
 		{
-			Network.Vote(VT_Cancel);
+			Application.Network.Vote(VT_Cancel);
 			return;
 		}
-		if (!Control.isCtrlHost() && !Game.GameOver && Players.GetLocalByIndex(0))
+		if (!Application.Control.isCtrlHost() && !Game.GameOver && Players.GetLocalByIndex(0))
 		{
-			Network.Vote(VT_Kick, true, Control.ClientID());
+			Application.Network.Vote(VT_Kick, true, Application.Control.ClientID());
 			return;
 		}
 	}

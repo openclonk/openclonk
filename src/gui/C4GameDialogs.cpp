@@ -16,6 +16,7 @@
 // main game dialogs (abort game dlg, observer dlg)
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "gui/C4GameDialogs.h"
@@ -45,7 +46,7 @@ C4AbortGameDialog::~C4AbortGameDialog()
 
 void C4AbortGameDialog::OnShown()
 {
-	if (!::Network.isEnabled())
+	if (!Application.Network.isEnabled())
 	{
 		fGameHalted = true;
 		Game.HaltCount++;

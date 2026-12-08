@@ -584,7 +584,7 @@ bool C4EditCursor::Delete()
 {
 	if (!EditingOK()) return false;
 	EMMoveObject(EMMO_Remove, Fix0, Fix0, nullptr, &selection);
-	if (::Control.isCtrlHost())
+	if (Application.Control.isCtrlHost())
 	{
 		OnSelectionChanged();
 	}
@@ -1306,7 +1306,7 @@ void C4EditCursor::EMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Re
 
 void C4EditCursor::EMControl(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pCtrl)
 {
-	::Control.DoInput(eCtrlType, std::move(pCtrl), CDT_Decide);
+	Application.Control.DoInput(eCtrlType, std::move(pCtrl), CDT_Decide);
 }
 
 

@@ -339,7 +339,7 @@ void C4ClientList::CtrlRemove(const C4Client *pClient, const char *szReason)
 	if (pClient->getNetClient())
 		pClient->getNetClient()->SetStatus(NCS_Remove);
 	// add control
-	::Control.DoInput(CID_ClientRemove,
+	Application.Control.DoInput(CID_ClientRemove,
 	                  std::make_unique<C4ControlClientRemove>(pClient->getID(), szReason),
 	                  CDT_Sync);
 }

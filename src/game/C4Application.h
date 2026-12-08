@@ -40,8 +40,10 @@ class C4AulScriptEngine;
 class C4Console;
 class C4Draw;
 class C4FullScreen;
+class C4GameControl;
 class C4GraphicsResource;
 class C4GraphicsSystem;
+class C4Network2;
 class C4StringTable;
 class C4TexMgr;
 class C4ViewportList;
@@ -69,6 +71,8 @@ private:
 	std::unique_ptr<C4ViewportList> pViewports;
 	std::unique_ptr<C4Console> pConsole;
 	std::unique_ptr<C4FullScreen> pFullScreen;
+	std::unique_ptr<C4GameControl> pControl;
+	std::unique_ptr<C4Network2> pNetwork;
 	std::unique_ptr<C4GUI::Screen> OwnedGUI;
 	std::unique_ptr<C4Draw> OwnedDraw;
 public:
@@ -80,6 +84,8 @@ public:
 	C4ViewportList &Viewports;
 	C4Console &Console;
 	C4FullScreen &FullScreen;
+	C4GameControl &Control;
+	C4Network2 &Network;
 	C4GUI::Screen *pGUI;
 	C4Draw *pDraw{nullptr};
 	CStdGL *pGL{nullptr};

@@ -75,7 +75,7 @@ bool C4Console::In(const char *szText)
 	// begins with '#'? then it's a message. Route via ProcessInput to allow #/sound
 	// Also, in the lobby, everything written here is still a message
 	bool is_chat_command = (*szText == '#');
-	if (is_chat_command || (::Network.isEnabled() && !::Network.Status.isPastLobby()))
+	if (is_chat_command || (Application.Network.isEnabled() && !Application.Network.Status.isPastLobby()))
 	{
 		Game.MessageInput.ProcessInput(szText + is_chat_command);
 		return true;
@@ -83,7 +83,7 @@ bool C4Console::In(const char *szText)
 	// editing enabled?
 	if (!EditCursor.EditingOK()) return false;
 	// pass through network queue
-	::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szText, C4ControlScript::SCOPE_Console), CDT_Decide);
+	Application.Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szText, C4ControlScript::SCOPE_Console), CDT_Decide);
 	return true;
 }
 
@@ -126,7 +126,7 @@ void C4Console::UpdateStatusBars()
 bool C4Console::SaveGame(const char * path)
 {
 	// Network hosts only
-	if (::Network.isEnabled() && !::Network.isHost())
+	if (Application.Network.isEnabled() && !Application.Network.isHost())
 		{ Message(LoadResStr("IDS_GAME_NOCLIENTSAVE")); return false; }
 
 	// Save game to open scenario file
@@ -394,9 +394,9 @@ bool C4Console::FileSelect(std::string * sFilename, const char * szFilter, uint3
 bool C4Console::FileRecord()
 {
 	// only in running mode
-	if (!Game.IsRunning || !::Control.IsRuntimeRecordPossible()) return false;
+	if (!Game.IsRunning || !Application.Control.IsRuntimeRecordPossible()) return false;
 	// start record!
-	::Control.RequestRuntimeRecord();
+	Application.Control.RequestRuntimeRecord();
 	// disable menuitem
 	RecordingEnabled();
 	return true;
@@ -489,11 +489,11 @@ bool C4Console::UpdatePlayerMenu()
 	for (C4Player *pPlr=Game.Players.First; pPlr; pPlr=pPlr->Next)
 	{
 		std::string sText;
-		if (::Network.isEnabled())
+		if (Application.Network.isEnabled())
 			sText = FormatString(LoadResStr("IDS_CNS_PLRQUITNET"),pPlr->GetName(),pPlr->AtClientName.c_str());
 		else
 			sText = FormatString(LoadResStr("IDS_CNS_PLRQUIT"),pPlr->GetName());
-		AddKickPlayerMenuItem(pPlr, sText, (!::Network.isEnabled() || ::Network.isHost()) && Editing);
+		AddKickPlayerMenuItem(pPlr, sText, (!Application.Network.isEnabled() || Application.Network.isHost()) && Editing);
 	}
 	return true;
 }
@@ -539,7 +539,7 @@ void C4Console::UpdateNetMenu()
 {
 	// Active & network hosting check
 	if (!Active) return;
-	if (!::Network.isHost() || !::Network.isEnabled()) return;
+	if (!Application.Network.isHost() || !Application.Network.isEnabled()) return;
 	// Clear old
 	ClearNetMenu();
 	// Insert menu
@@ -549,7 +549,7 @@ void C4Console::UpdateNetMenu()
 	std::string str = FormatString(LoadResStr("IDS_MNU_NETHOST"),Game.Clients.getLocalName(),Game.Clients.getLocalID());
 	AddNetMenuItemForPlayer(Game.Clients.getLocalID(), str.c_str(), C4ConsoleGUI::CO_None);
 	// Clients
-	for (C4Network2Client *pClient=::Network.Clients.GetNextClient(nullptr); pClient; pClient=::Network.Clients.GetNextClient(pClient))
+	for (C4Network2Client *pClient=Application.Network.Clients.GetNextClient(nullptr); pClient; pClient=Application.Network.Clients.GetNextClient(pClient))
 	{
 		if (pClient->isHost()) continue;
 		str = FormatString(LoadResStr(pClient->isActivated() ? "IDS_MNU_NETCLIENT_DEACTIVATE" : "IDS_MNU_NETCLIENT_ACTIVATE"),

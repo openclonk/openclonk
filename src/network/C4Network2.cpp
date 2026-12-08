@@ -143,7 +143,7 @@ bool C4Network2::InitHost(bool fLobby)
 {
 	if (isEnabled()) Clear();
 	// initialize everything
-	Status.Set(fLobby ? GS_Lobby : GS_Go, ::Control.ControlTick);
+	Status.Set(fLobby ? GS_Lobby : GS_Go, Application.Control.ControlTick);
 	Status.SetCtrlMode(Config.Network.ControlMode);
 	fHost = true;
 	fStatusAck = fStatusReached = true;
@@ -166,8 +166,8 @@ bool C4Network2::InitHost(bool fLobby)
 	if (!InitNetIO(false, true))
 		{ Clear(); return false; }
 	// init network control
-	pControl = &::Control.Network;
-	pControl->Init(C4ClientIDHost, true, ::Control.getNextControlTick(), true, this);
+	pControl = &Application.Control.Network;
+	pControl->Init(C4ClientIDHost, true, Application.Control.getNextControlTick(), true, this);
 	// init league
 	bool fCancel = true;
 	if (!InitLeague(&fCancel) || !LeagueStart(&fCancel))
@@ -344,7 +344,7 @@ void C4Network2::InitialConnect::TryNext()
 			if (addr.IsLocal())
 			{
 				// Local IPv6 addresses need a scope id.
-				for (auto& id : Network.Clients.GetLocal()->getInterfaceIDs())
+				for (auto& id : Application.Network.Clients.GetLocal()->getInterfaceIDs())
 				{
 					addr.SetScopeId(id);
 					addrs.push_back(addr);
@@ -355,7 +355,7 @@ void C4Network2::InitialConnect::TryNext()
 			// connection
 			int cnt = 0;
 			for (auto& a : addrs)
-				if (Network.NetIO.Connect(a, CurrentAddr->getProtocol(), HostCore, Password))
+				if (Application.Network.NetIO.Connect(a, CurrentAddr->getProtocol(), HostCore, Password))
 					cnt++;
 			if (cnt == 0) continue;
 			// format for message
@@ -398,7 +398,7 @@ C4Network2::InitResult C4Network2::InitClient(const std::vector<class C4Network2
 	if (!InitNetIO(true, false))
 		{ Clear(); return IR_Fatal; }
 	// set network control
-	pControl = &::Control.Network;
+	pControl = &Application.Control.Network;
 	// set exclusive connection mode
 	NetIO.SetExclusiveConnMode(true);
 	// warm up netpuncher
@@ -509,7 +509,7 @@ bool C4Network2::Start()
 {
 	if (!isEnabled() || !isHost()) return false;
 	// change mode: go
-	ChangeGameStatus(GS_Go, ::Control.ControlTick);
+	ChangeGameStatus(GS_Go, Application.Control.ControlTick);
 	return true;
 }
 
@@ -517,7 +517,7 @@ bool C4Network2::Pause()
 {
 	if (!isEnabled() || !isHost()) return false;
 	// change mode: pause
-	return ChangeGameStatus(GS_Pause, ::Control.getNextControlTick());
+	return ChangeGameStatus(GS_Pause, Application.Control.getNextControlTick());
 }
 
 bool C4Network2::Sync()
@@ -534,7 +534,7 @@ bool C4Network2::Sync()
 	// already sync?
 	if (isFrozen()) return true;
 	// ok, so let's do a sync: change in the same state we are already in
-	return ChangeGameStatus(Status.getState(), ::Control.getNextControlTick());
+	return ChangeGameStatus(Status.getState(), Application.Control.getNextControlTick());
 }
 
 bool C4Network2::FinalInit()
@@ -659,7 +659,7 @@ void C4Network2::Execute()
 	if (isHost())
 	{
 		// remove dynamic
-		if (!ResDynamic.isNull() && ::Control.ControlTick > iDynamicTick)
+		if (!ResDynamic.isNull() && Application.Control.ControlTick > iDynamicTick)
 			RemoveDynamic();
 		// Set chase target
 		UpdateChaseTarget();
@@ -690,7 +690,7 @@ void C4Network2::Execute()
 		if (Votes.firstPkt() && time(nullptr) > (time_t) (iVoteStartTime + C4NetVotingTimeout))
 		{
 			C4ControlVote *pVote = static_cast<C4ControlVote *>(Votes.firstPkt()->getPkt());
-			::Control.DoInput(
+			Application.Control.DoInput(
 			  CID_VoteEnd,
 			  std::make_unique<C4ControlVoteEnd>(pVote->getType(), false, pVote->getData()),
 			  CDT_Sync);
@@ -731,8 +731,8 @@ void C4Network2::Clear()
 	Status.Clear();
 	fStatusAck = fStatusReached = true;
 	// if control mode is network: change to local
-	if (::Control.isNetwork())
-		::Control.ChangeToLocal();
+	if (Application.Control.isNetwork())
+		Application.Control.ChangeToLocal();
 	// clear all player infos
 	Players.Clear();
 	// remove all clients
@@ -820,7 +820,7 @@ void C4Network2::SetCtrlMode(int32_t iCtrlMode)
 	// no change?
 	if (iCtrlMode == Status.getCtrlMode()) return;
 	// change game status
-	ChangeGameStatus(Status.getState(), ::Control.ControlTick, iCtrlMode);
+	ChangeGameStatus(Status.getState(), Application.Control.ControlTick, iCtrlMode);
 }
 
 void C4Network2::OnConn(C4Network2IOConnection *pConn)
@@ -1024,7 +1024,7 @@ void C4Network2::OnPuncherConnect(C4NetIO::addr_t addr)
 	if (pLocal)
 	{
 		pLocal->AddAddrFromPuncher(maybe_v4);
-		// Do not ::Network.InvalidateReference(); yet, we're expecting an ID from the netpuncher
+		// Do not Application.Network.InvalidateReference(); yet, we're expecting an ID from the netpuncher
 	}
 	auto family = maybe_v4.GetFamily();
 	if (isHost())
@@ -1133,8 +1133,8 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 	// some control statistics
 	Stat += FormatString( "|Control: %s, Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
 	                   Status.getCtrlMode() == CNM_Decentral ? "Decentral" : Status.getCtrlMode() == CNM_Central ? "Central" : "Async",
-	                   ::Control.ControlTick, pControl->GetBehind(::Control.ControlTick),
-	                   ::Control.ControlRate, pControl->getControlPreSend(), pControl->getAvgControlSendTime());
+	                   Application.Control.ControlTick, pControl->GetBehind(Application.Control.ControlTick),
+	                   Application.Control.ControlRate, pControl->getControlPreSend(), pControl->getAvgControlSendTime());
 
 	// Streaming statistics
 	if (fStreaming)
@@ -1165,9 +1165,9 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 		                   Core.isObserver() ? "Observing" : Core.isActivated() ? "Active" : "Inactive", Core.isHost() ? "host" : "client",
 		                   Core.getName(), Core.getID(),
 		                   pControl->ClientPerfStat(pClient->getID()),
-		                   ::Control.ControlTick - pControl->ClientNextControl(pClient->getID()),
+		                   Application.Control.ControlTick - pControl->ClientNextControl(pClient->getID()),
 		                   szClientStatus,
-		                   pClient->isActivated() && !pControl->ClientReady(pClient->getID(), ::Control.ControlTick) ? " (!ctrl)" : "");
+		                   pClient->isActivated() && !pControl->ClientReady(pClient->getID(), Application.Control.ControlTick) ? " (!ctrl)" : "");
 		// connections
 		if (pClient->isConnected())
 		{
@@ -1379,7 +1379,7 @@ bool C4Network2::Join(C4ClientCore &CCore, C4Network2IOConnection *pConn, std::s
 		CCore.SetName(szNewName.c_str());
 	}
 	// join client
-	::Control.DoInput(CID_ClientJoin, std::make_unique<C4ControlClientJoin>(CCore), CDT_Direct);
+	Application.Control.DoInput(CID_ClientJoin, std::make_unique<C4ControlClientJoin>(CCore), CDT_Direct);
 	// get client, set status
 	C4Network2Client *pClient = Clients.GetClient(CCore);
 	if (pClient) pClient->SetStatus(NCS_Joining);
@@ -1531,7 +1531,7 @@ void C4Network2::HandleActivateReq(int32_t iTick, C4Network2Client *pByClient)
 			return;
 	}
 	// activate him
-	::Control.DoInput(CID_ClientUpdate,
+	Application.Control.DoInput(CID_ClientUpdate,
 	                  std::make_unique<C4ControlClientUpdate>(pByClient->getID(), CUT_Activate, true),
 	                  CDT_Sync);
 }
@@ -1563,7 +1563,7 @@ void C4Network2::HandleJoinData(const C4PacketJoinData &rPkt)
 	ResDynamic = rPkt.getDynamicCore();
 	iDynamicTick = rPkt.getStartCtrlTick();
 	// initialize control
-	::Control.ControlRate = rPkt.Parameters.ControlRate;
+	Application.Control.ControlRate = rPkt.Parameters.ControlRate;
 	pControl->Init(rPkt.getClientID(), false, rPkt.getStartCtrlTick(), pLocalClient->isActivated(), this);
 	pControl->CopyClientList(Game.Parameters.Clients);
 	// set local core
@@ -1652,7 +1652,7 @@ void C4Network2::OnClientDisconnect(C4Network2Client *pClient)
 		// (client might be the only one claiming to have the given control)
 		if (!fStatusReached)
 			if (Status.getState() == GS_Go || Status.getState() == GS_Pause)
-				ChangeGameStatus(Status.getState(), ::Control.ControlTick);
+				ChangeGameStatus(Status.getState(), Application.Control.ControlTick);
 #ifdef USE_CONSOLE
 		// Dedicated server: stop hosting if there is only one client left we're hosting for.
 		// TODO: Find a better place to do this.
@@ -1676,11 +1676,11 @@ void C4Network2::SendJoinData(C4Network2Client *pClient)
 	// host only, scenario must be available
 	assert(isHost());
 	// dynamic available?
-	if (ResDynamic.isNull() || iDynamicTick < ::Control.ControlTick)
+	if (ResDynamic.isNull() || iDynamicTick < Application.Control.ControlTick)
 	{
 		fDynamicNeeded = true;
 		// add synchronization control (will callback, see C4Game::Synchronize)
-		::Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Sync);
+		Application.Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Sync);
 		return;
 	}
 	// save his client ID
@@ -1815,7 +1815,7 @@ bool C4Network2::CreateDynamic(bool fInit)
 	if (!pRes) { Log(LoadResStr("IDS_NET_SAVE_ERR_ADDDYNDATARES")); return false; }
 	// save
 	ResDynamic = pRes->getCore();
-	iDynamicTick = ::Control.getNextControlTick();
+	iDynamicTick = Application.Control.getNextControlTick();
 	fDynamicNeeded = false;
 	// ok
 	return true;
@@ -1876,8 +1876,8 @@ void C4Network2::CheckStatusReached(bool fFromFinalInit)
 		if (Game.IsRunning || fFromFinalInit)
 		{
 			// Make sure we have reached the tick and the control queue is empty (except for chasing)
-			if (::Control.CtrlTickReached(Status.getTargetCtrlTick()) &&
-			    (fChasing || !pControl->CtrlReady(::Control.ControlTick)))
+			if (Application.Control.CtrlTickReached(Status.getTargetCtrlTick()) &&
+			    (fChasing || !pControl->CtrlReady(Application.Control.ControlTick)))
 				fStatusReached = true;
 			else
 			{
@@ -1897,7 +1897,7 @@ void C4Network2::CheckStatusReached(bool fFromFinalInit)
 		CheckStatusAck();
 	else
 	{
-		Status.SetTargetTick(::Control.ControlTick);
+		Status.SetTargetTick(Application.Control.ControlTick);
 		// send response to host
 		Clients.SendMsgToHost(MkC4NetIOPacket(PID_StatusAck, Status));
 		// do delayed activation request
@@ -1975,7 +1975,7 @@ void C4Network2::RequestActivate()
 	if (fHost)
 	{
 		// activate him
-		::Control.DoInput(CID_ClientUpdate,
+		Application.Control.DoInput(CID_ClientUpdate,
 		                  std::make_unique<C4ControlClientUpdate>(C4ClientIDHost, CUT_Activate, true),
 		                  CDT_Sync);
 		return;
@@ -2005,7 +2005,7 @@ void C4Network2::DeactivateInactiveClients()
 	for (C4Network2Client *pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 		if (!pClient->isLocal() && pClient->isActivated())
 			if (pClient->getLastActivity() + C4NetDeactivationDelay < Game.FrameCounter)
-				::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false), CDT_Sync);
+				Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false), CDT_Sync);
 }
 
 void C4Network2::UpdateChaseTarget()
@@ -2025,7 +2025,7 @@ void C4Network2::UpdateChaseTarget()
 		return;
 	// copy status, set current tick
 	C4Network2Status ChaseTarget = Status;
-	ChaseTarget.SetTargetTick(::Control.ControlTick);
+	ChaseTarget.SetTargetTick(Application.Control.ControlTick);
 	// send to everyone involved
 	for (pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 		if (pClient->isChasing())
@@ -2695,7 +2695,7 @@ void C4Network2::Vote(C4ControlVoteType eType, bool fApprove, int32_t iData)
 		iLastOwnVoting = time(nullptr);
 	}
 	// Already voted? Ignore
-	if (GetVote(::Control.ClientID(), eType, iData))
+	if (GetVote(Application.Control.ClientID(), eType, iData))
 		return;
 	// Set pause mode if this is the host
 	if (isHost() && isRunning())
@@ -2704,7 +2704,7 @@ void C4Network2::Vote(C4ControlVoteType eType, bool fApprove, int32_t iData)
 		fPausedForVote = true;
 	}
 	// send vote control
-	::Control.DoInput(CID_Vote, std::make_unique<C4ControlVote>(eType, fApprove, iData), CDT_Direct);
+	Application.Control.DoInput(CID_Vote, std::make_unique<C4ControlVote>(eType, fApprove, iData), CDT_Direct);
 }
 
 void C4Network2::AddVote(const C4ControlVote &Vote)
@@ -2792,7 +2792,7 @@ void C4Network2::OpenVoteDialog()
 	{
 		// Already voted on this matter?
 		C4ControlVote *pVote = static_cast<C4ControlVote *>(pPkt->getPkt());
-		if (!GetVote(::Control.ClientID(), pVote->getType(), pVote->getData()))
+		if (!GetVote(Application.Control.ClientID(), pVote->getType(), pVote->getData()))
 		{
 			// Compose message
 			C4Client *pSrcClient = Game.Clients.getClientByID(pVote->getByClient());
@@ -2841,7 +2841,7 @@ void C4VoteDialog::OnClosed(bool fOK)
 {
 	bool fAbortGame = false;
 	// notify that this object will be deleted shortly
-	::Network.OnVoteDialogClosed();
+	Application.Network.OnVoteDialogClosed();
 	// Was league surrender dialog
 	if (fSurrender)
 	{
@@ -2851,8 +2851,8 @@ void C4VoteDialog::OnClosed(bool fOK)
 			// set game leave reason, although round results dialog isn't showing it ATM
 			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, LoadResStr("IDS_ERR_YOUSURRENDEREDTHELEAGUEGA"));
 			// leave game
-			::Network.LeagueSurrender();
-			::Network.Clear();
+			Application.Network.LeagueSurrender();
+			Application.Network.Clear();
 			// We have just league-surrendered. Abort the game - that is what we originally wanted.
 			// Note: as we are losing league points and this is a relevant game, it would actually be
 			// nice to show an evaluation dialog which tells us that we have lost and how many league
@@ -2867,8 +2867,8 @@ void C4VoteDialog::OnClosed(bool fOK)
 	else
 	{
 		// Vote still active? Then vote.
-		if (::Network.GetVote(C4ClientIDUnknown, eVoteType, iVoteData))
-			::Network.Vote(eVoteType, fOK, iVoteData);
+		if (Application.Network.GetVote(C4ClientIDUnknown, eVoteType, iVoteData))
+			Application.Network.Vote(eVoteType, fOK, iVoteData);
 	}
 	// notify base class
 	MessageDialog::OnClosed(fOK);

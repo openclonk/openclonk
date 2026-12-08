@@ -88,7 +88,7 @@ void C4ChatInputDialog::OnChatCancel()
 		if (pPlr->MarkMessageBoardQueryAnswered(pTarget))
 		{
 			// there was an associated query - it must be removed on all clients synchronized via queue
-			::Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(nullptr, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+			Application.Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(nullptr, pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		}
 	}
 }
@@ -128,7 +128,7 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 		}
 		// then do a script callback, incorporating the input into the answer
 		if (fUppercase) ToUpperCase(sInputText);
-		::Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(sInputText.c_str(), pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
+		Application.Control.DoInput(CID_MsgBoardReply, std::make_unique<C4ControlMsgBoardReply>(sInputText.c_str(), pTarget ? pTarget->Number : 0, iPlr), CDT_Decide);
 		return C4GUI::Edit::IR_CloseDlg;
 	}
 	else
@@ -409,7 +409,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		// get sending player (if any)
 		C4Player *pPlr = Game.IsRunning ? Game.Players.GetLocalByIndex(0) : nullptr;
 		// send
-		::Control.DoInput(CID_Message,
+		Application.Control.DoInput(CID_Message,
 		                  std::make_unique<C4ControlMessage>(eMsgType, sMessage.c_str(), pPlr ? pPlr->Number : -1, iToPlayer),
 		                  CDT_Private);
 	}
@@ -419,7 +419,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 
 bool C4MessageInput::ProcessCommand(const char *szCommand)
 {
-	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
 	// command
 	std::string sCmdName(TextUntil(szCommand + 1, ' '));
 	// parameter
@@ -441,7 +441,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			C4GameLobby::LobbyError(FormatString(LoadResStr("IDS_MSG_CMD_JOINPLR_NOFILE"), plrPath.c_str()).c_str());
 		}
 		else
-			::Network.Players.JoinLocalPlayer(plrPath.c_str());
+			Application.Network.Players.JoinLocalPlayer(plrPath.c_str());
 		return true;
 	}
 	if (!Game.IsRunning && EqualsNoCase(sCmdName, "plrclr"))
@@ -450,7 +450,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		int iSepPos = SCharPos(' ', pCmdPar, 0);
 		C4PlayerInfo *pNfo=nullptr;
 		int32_t idLocalClient = -1;
-		if (::Network.Clients.GetLocal()) idLocalClient = ::Network.Clients.GetLocal()->getID();
+		if (Application.Network.Clients.GetLocal()) idLocalClient = Application.Network.Clients.GetLocal()->getID();
 		if (iSepPos>0)
 		{
 			// a player name is given: Parse it
@@ -474,7 +474,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		else
 		{
 			// may color of this client be set?
-			if (pCltNfo->GetClientID() != idLocalClient && !::Network.isHost())
+			if (pCltNfo->GetClientID() != idLocalClient && !Application.Network.isHost())
 			{
 				C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_PLRCLR_NOACCESS"));
 			}
@@ -498,7 +498,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 					if (pPlrInfo)
 					{
 						pPlrInfo->SetOriginalColor(dwNewClr); // set this as a new color wish
-						::Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+						Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 					}
 				}
 			}
@@ -509,32 +509,32 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	{
 		// timeout given?
 		int32_t iTimeout = Config.Lobby.CountdownTime;
-		if (!::Network.isHost())
+		if (!Application.Network.isHost())
 			C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_HOSTONLY"));
 		else if (pCmdPar && *pCmdPar && (!sscanf(pCmdPar, "%d", &iTimeout) || iTimeout<0))
 			C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_START_USAGE"));
 		else if (pLobby)
 		{
 			// abort previous countdown
-			if (::Network.isLobbyCountDown()) ::Network.AbortLobbyCountdown();
+			if (Application.Network.isLobbyCountDown()) Application.Network.AbortLobbyCountdown();
 			// start new countdown (aborts previous if necessary)
 			pLobby->Start(iTimeout);
 		}
 		else
 		{
 			if (iTimeout)
-				::Network.StartLobbyCountdown(iTimeout);
+				Application.Network.StartLobbyCountdown(iTimeout);
 			else
-				::Network.Start();
+				Application.Network.Start();
 		}
 		return true;
 	}
 	if (!Game.IsRunning && EqualsNoCase(sCmdName, "abort"))
 	{
-		if (!::Network.isHost())
+		if (!Application.Network.isHost())
 			C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_HOSTONLY"));
-		else if (::Network.isLobbyCountDown())
-			::Network.AbortLobbyCountdown();
+		else if (Application.Network.isLobbyCountDown())
+			Application.Network.AbortLobbyCountdown();
 		else
 			C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_ABORT_NOCOUNTDOWN"));
 		return true;
@@ -580,7 +580,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		if (!Game.IsRunning) return false;
 		if (!Game.DebugMode) return false;
 
-		::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(pCmdPar, C4ControlScript::SCOPE_Console), CDT_Decide);
+		Application.Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(pCmdPar, C4ControlScript::SCOPE_Console), CDT_Decide);
 		return true;
 	}
 	// set runtime properties
@@ -588,14 +588,14 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	{
 		if (SEqual2(pCmdPar, "maxplayer "))
 		{
-			if (::Control.isCtrlHost())
+			if (Application.Control.isCtrlHost())
 			{
 				if (atoi(pCmdPar+10) == 0 && !SEqual(pCmdPar+10, "0"))
 				{
 					Log("Syntax: /set maxplayer count");
 					return false;
 				}
-				::Control.DoInput(CID_Set,
+				Application.Control.DoInput(CID_Set,
 				                  std::make_unique<C4ControlSet>(C4CVT_MaxPlayer, atoi(pCmdPar+10)),
 				                  CDT_Decide);
 				return true;
@@ -603,17 +603,17 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		}
 		if (SEqual2(pCmdPar, "comment ") || SEqual(pCmdPar, "comment"))
 		{
-			if (!::Network.isEnabled() || !::Network.isHost()) return false;
+			if (!Application.Network.isEnabled() || !Application.Network.isHost()) return false;
 			// Set in configuration, update reference
 			Config.Network.Comment.CopyValidated(pCmdPar[7] ? (pCmdPar+8) : "");
-			::Network.InvalidateReference();
+			Application.Network.InvalidateReference();
 			Log(LoadResStr("IDS_NET_COMMENTCHANGED"));
 			return true;
 		}
 		if (SEqual2(pCmdPar, "password ") || SEqual(pCmdPar, "password"))
 		{
-			if (!::Network.isEnabled() || !::Network.isHost()) return false;
-			::Network.SetPassword(pCmdPar[8] ? (pCmdPar+9) : nullptr);
+			if (!Application.Network.isEnabled() || !Application.Network.isHost()) return false;
+			Application.Network.SetPassword(pCmdPar[8] ? (pCmdPar+9) : nullptr);
 			if (pLobby) pLobby->UpdatePassword();
 			return true;
 		}
@@ -623,12 +623,12 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	// get szen from network folder - not in lobby; use res tab there
 	if (sCmdName == "netgetscen")
 	{
-		if (::Network.isEnabled() && !::Network.isHost() && !pLobby)
+		if (Application.Network.isEnabled() && !Application.Network.isHost() && !pLobby)
 		{
 			const C4Network2ResCore *pResCoreScen = Game.Parameters.Scenario.getResCore();
 			if (pResCoreScen)
 			{
-				C4Network2Res::Ref pScenario = ::Network.ResList.getRefRes(pResCoreScen->getID());
+				C4Network2Res::Ref pScenario = Application.Network.ResList.getRefRes(pResCoreScen->getID());
 				if (pScenario)
 					if (C4Group_CopyItem(pScenario->getFile(), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str()))))
 					{
@@ -660,7 +660,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	// kick client
 	if (sCmdName == "kick")
 	{
-		if (::Network.isEnabled() && ::Network.isHost())
+		if (Application.Network.isEnabled() && Application.Network.isHost())
 		{
 			// find client
 			C4Client *pClient = Game.Clients.getClientByName(pCmdPar);
@@ -671,7 +671,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			}
 			// league: Kick needs voting
 			if (Game.Parameters.isLeague() && Game.Players.GetAtClient(pClient->getID()))
-				::Network.Vote(VT_Kick, true, pClient->getID());
+				Application.Network.Vote(VT_Kick, true, pClient->getID());
 			else
 				// add control
 				Game.Clients.CtrlRemove(pClient, LoadResStr("IDS_MSG_KICKFROMMSGBOARD"));
@@ -703,14 +703,14 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (sCmdName == "nodebug")
 	{
 		if (!Game.IsRunning) return false;
-		::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_DisableDebug, 0), CDT_Decide);
+		Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_DisableDebug, 0), CDT_Decide);
 		return true;
 	}
 
 	// kick/activate/deactivate/observer
 	if (sCmdName == "activate" || sCmdName == "deactivate" || sCmdName == "observer")
 	{
-		if (!::Network.isEnabled() || !::Network.isHost())
+		if (!Application.Network.isEnabled() || !Application.Network.isHost())
 			{ Log(LoadResStr("IDS_MSG_CMD_HOSTONLY")); return false; }
 		// search for client
 		C4Client *pClient = Game.Clients.getClientByName(pCmdPar);
@@ -729,7 +729,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			pCtrl = std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_SetObserver);
 		// perform it
 		if (pCtrl)
-			::Control.DoInput(CID_ClientUpdate, std::move(pCtrl), CDT_Sync);
+			Application.Control.DoInput(CID_ClientUpdate, std::move(pCtrl), CDT_Sync);
 		else
 			Log(LoadResStr("IDS_LOG_COMMANDNOTALLOWEDINLEAGUE"));
 		return true;
@@ -738,9 +738,9 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	// control mode
 	if (sCmdName == "centralctrl" || sCmdName == "decentralctrl"  || sCmdName == "asyncctrl")
 	{
-		if (!::Network.isEnabled() || !::Network.isHost())
+		if (!Application.Network.isEnabled() || !Application.Network.isHost())
 			{ Log(LoadResStr("IDS_MSG_CMD_HOSTONLY")); return false; }
-		::Network.SetCtrlMode(sCmdName[0] == 'c' ? CNM_Central : sCmdName[0] == 'd' ? CNM_Decentral : CNM_Async);
+		Application.Network.SetCtrlMode(sCmdName[0] == 'c' ? CNM_Central : sCmdName[0] == 'd' ? CNM_Decentral : CNM_Async);
 		return true;
 	}
 
@@ -779,7 +779,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 				// not into packed
 				if (::Game.ScenarioFile.IsPacked()) continue;
 				// not into temp network file
-				if (::Control.isNetwork() && !::Control.isCtrlHost()) continue;
+				if (Application.Control.isNetwork() && !Application.Control.isCtrlHost()) continue;
 			}
 			// try to append. May fail e.g. on packed scenario file, name getting too long, etc. Then fallback to alternate location.
 			CStdFile todo_file;
@@ -807,7 +807,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			if (player) player_num = player->Number;
 
 			// send command to network
-			::Control.DoInput(CID_MsgBoardCmd, std::make_unique<C4ControlMsgBoardCmd>(sCmdName.c_str(), pCmdPar, player_num), CDT_Decide);
+			Application.Control.DoInput(CID_MsgBoardCmd, std::make_unique<C4ControlMsgBoardCmd>(sCmdName.c_str(), pCmdPar, player_num), CDT_Decide);
 
 			// ok
 			return true;

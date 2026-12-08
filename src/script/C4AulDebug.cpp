@@ -213,7 +213,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 	else if (EqualsNoCase(Cmd, "BYE") || EqualsNoCase(Cmd, "QUIT"))
 		C4NetIOTCP::Close(PeerAddr);
 	else if (EqualsNoCase(Cmd, "SAY"))
-		::Control.DoInput(CID_Message, std::make_unique<C4ControlMessage>(C4CMT_Normal, szData), CDT_Direct);
+		Application.Control.DoInput(CID_Message, std::make_unique<C4ControlMessage>(C4CMT_Normal, szData), CDT_Direct);
 	else if (EqualsNoCase(Cmd, "CMD"))
 		Game.MessageInput.ProcessCommand(szData);
 	else if (EqualsNoCase(Cmd, "STP") || EqualsNoCase(Cmd, "S"))
@@ -230,7 +230,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		int32_t objectNum = C4ControlScript::SCOPE_Global;
 		if (context && context->Obj && context->Obj->GetObject())
 			objectNum = context->Obj->GetObject()->Number;
-		::Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szData, objectNum, true), CDT_Decide);
+		Application.Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szData, objectNum, true), CDT_Decide);
 	}
 	else if (EqualsNoCase(Cmd, "PSE"))
 		if (Game.IsPaused())

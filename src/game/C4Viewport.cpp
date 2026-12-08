@@ -438,7 +438,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// Netstats
 		if (Application.GraphicsSystem.ShowNetstatus)
 		{
-			::Network.DrawStatus(gui_cgo);
+			Application.Network.DrawStatus(gui_cgo);
 		}
 
 		C4ST_STOP(OvrStat)
@@ -479,7 +479,7 @@ void C4Viewport::Execute()
 	{
 		if (!::Application.isEditor && !::Game.DebugMode)
 		{
-			if (!::Network.isEnabled() || !::Network.Clients.GetLocal() || !::Network.Clients.GetLocal()->isObserver())
+			if (!Application.Network.isEnabled() || !Application.Network.Clients.GetLocal() || !Application.Network.Clients.GetLocal()->isObserver())
 			{
 				if (::Game.PlayerInfos.GetJoinIssuedPlayerCount() > 0) // free scrolling allowed if the scenario was started explicitely without players to inspect the landscape
 				{

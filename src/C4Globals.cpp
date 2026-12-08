@@ -21,7 +21,6 @@
 #include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4LangStringTable.h"
-#include "network/C4Network2.h"
 #include "script/C4PropList.h"
 
 #ifdef _DEBUG
@@ -34,5 +33,4 @@ int32_t C4PropListNumbered::EnumerationIndex = 0;
 C4LangStringTable C4LangStringTable::system_string_table;
 C4Application  Application;
 C4Game         Game;
-C4Network2     Network;
 

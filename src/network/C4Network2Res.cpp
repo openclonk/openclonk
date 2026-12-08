@@ -1648,7 +1648,7 @@ void C4Network2ResList::OnResComplete(C4Network2Res *pRes)
 	// log (network thread -> ThreadLog)
 	Application.InteractiveThread.ThreadLogS("Network: %s received.", pRes->getCore().getFileName());
 	// call handler (ctrl might wait for this resource)
-	::Control.Network.OnResComplete(pRes);
+	Application.Control.Network.OnResComplete(pRes);
 }
 
 bool C4Network2ResList::CreateNetworkFolder()

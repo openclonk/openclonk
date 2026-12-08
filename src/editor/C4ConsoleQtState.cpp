@@ -64,14 +64,14 @@ C4ConsoleClientAction::C4ConsoleClientAction(int32_t client_id, const char *text
 
 void C4ConsoleClientAction::Execute()
 {
-	if (!::Control.isCtrlHost()) return;
+	if (!Application.Control.isCtrlHost()) return;
 	switch (op)
 	{
 	case C4ConsoleGUI::CO_Deactivate:
-		::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, false), CDT_Sync);
+		Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, false), CDT_Sync);
 		break;
 	case C4ConsoleGUI::CO_Activate:
-		::Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, true), CDT_Sync);
+		Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, true), CDT_Sync);
 		break;
 	case C4ConsoleGUI::CO_Kick:
 		::Game.Clients.CtrlRemove(Game.Clients.getClientByID(client_id), LoadResStr("IDS_MSG_KICKBYMENU"));
@@ -94,7 +94,7 @@ void C4ConsoleRemovePlayerAction::Execute()
 {
 	C4Player *plr = Game.Players.Get(player_num);
 	if (!plr) return;
-	::Control.Input.Add(CID_PlrAction, C4ControlPlayerAction::Eliminate(plr));
+	Application.Control.Input.Add(CID_PlrAction, C4ControlPlayerAction::Eliminate(plr));
 }
 
 
@@ -379,7 +379,7 @@ void C4ConsoleQtMainWindow::FileQuit() { Application.Console.FileQuit(); }
 
 void C4ConsoleQtMainWindow::FileReInitScenario()
 {
-	::Control.DoInput(CID_ReInitScenario, std::make_unique<C4ControlReInitScenario>(), CDT_Decide);
+	Application.Control.DoInput(CID_ReInitScenario, std::make_unique<C4ControlReInitScenario>(), CDT_Decide);
 }
 
 // Player menu
@@ -829,7 +829,7 @@ void C4ConsoleGUIState::UpdateActionStates()
 	bool has_draw_tools = enabled && landscape_mode != LandscapeMode::Dynamic;
 	bool has_exact_draw_tools = enabled && landscape_mode == LandscapeMode::Exact;
 	bool is_drawing = has_draw_tools && editcursor_mode == C4CNS_ModeDraw;
-	bool is_lobby = ::Network.isLobbyActive();
+	bool is_lobby = Application.Network.isLobbyActive();
 	ui.actionFileNew->setEnabled(!enabled);
 	ui.actionFileReInitScenario->setEnabled(enabled);
 	ui.actionPlay->setEnabled(enabled || is_lobby);

@@ -181,7 +181,7 @@ void C4Player::Execute()
 		{
 			// There's only one team left to join? Join there immediately.
 			if (Menu.IsActive() && Menu.GetIdentification() == C4MN_TeamSelection) Menu.TryClose(false, false);
-			if (LocalControl && !::Control.isReplay())
+			if (LocalControl && !Application.Control.isReplay())
 			{
 				// team selection done through queue because TeamSelection-status may not be in sync (may be TeamSelectionPending!)
 				DoTeamSelection(idSelectedTeam);
@@ -459,9 +459,9 @@ bool C4Player::Save()
 	// Close group
 	if (!hGroup.Close()) { EraseItem(szPath.c_str()); return false; }
 	// resource
-	C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(Filename.c_str()),
+	C4Network2Res::Ref pRes = Application.Network.ResList.getRefRes(Filename.c_str()),
 	                          pDRes = nullptr;
-	bool fOfficial = pRes && ::Control.isCtrlHost();
+	bool fOfficial = pRes && Application.Control.isCtrlHost();
 	if (pRes) pDRes = pRes->Derive();
 	// Replace the original. Renaming does that in one step; an unpacked
 	// player folder cannot be replaced like that and is swapped the old way.
@@ -1332,7 +1332,7 @@ void C4Player::DoTeamSelection(int32_t idTeam)
 	// stop team selection. This might close the menu forever if the control gets lost
 	// let's hope it doesn't!
 	Status = PS_TeamSelectionPending;
-	::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::InitScenarioPlayer(this, idTeam), CDT_Queue);
+	Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::InitScenarioPlayer(this, idTeam), CDT_Queue);
 }
 
 void C4Player::DenumeratePointers()
@@ -1473,9 +1473,9 @@ void C4Player::ClearControl()
 void C4Player::InitControl()
 {
 	// Check local control
-	if (AtClient == ::Control.ClientID())
+	if (AtClient == Application.Control.ClientID())
 		if (!GetInfo() || GetInfo()->GetType() == C4PT_User)
-			if (!::Control.isReplay())
+			if (!Application.Control.isReplay())
 				LocalControl=true;
 	// needs to init control for local players only
 	if (LocalControl)
@@ -1507,7 +1507,7 @@ void C4Player::InitControl()
 				MouseControl=true;
 		// Some controls such as gamepad control need special synced GUI elements
 		// Do a script callback for selected control
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::InitPlayerControl(this, ControlSet), CDT_Queue);
+		Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::InitPlayerControl(this, ControlSet), CDT_Queue);
 	}
 	// clear old control method and register new
 	Control.RegisterKeyset(Number, ControlSet);
@@ -1559,7 +1559,7 @@ void C4Player::Eliminate()
 	Log(FormatString(LoadResStr("IDS_PRC_PLRELIMINATED"),GetName()).c_str());
 
 	// Early client deactivation check
-	if (::Control.isCtrlHost() && AtClient > C4ClientIDHost && !::Application.isEditor)
+	if (Application.Control.isCtrlHost() && AtClient > C4ClientIDHost && !::Application.isEditor)
 	{
 		// Check: Any player left at this client?
 		C4Player *pPlr = nullptr;
@@ -1568,7 +1568,7 @@ void C4Player::Eliminate()
 				break;
 		// If not, deactivate the client
 		if (!pPlr)
-			::Control.DoInput(CID_ClientUpdate,
+			Application.Control.DoInput(CID_ClientUpdate,
 			                  std::make_unique<C4ControlClientUpdate>(AtClient, CUT_Activate, false),
 			                  CDT_Sync);
 	}

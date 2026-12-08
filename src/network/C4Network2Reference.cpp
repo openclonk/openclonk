@@ -61,18 +61,18 @@ void C4Network2Reference::InitLocal()
 	Icon = ::Game.C4S.Head.Icon;
 	Title.CopyValidated(::Game.ScenarioTitle);
 	GameMode = ::Game.C4S.Game.Mode;
-	GameStatus = ::Network.Status;
+	GameStatus = Application.Network.Status;
 	Time = ::Game.Time;
 	Frame = ::Game.FrameCounter;
 	StartTime = ::Game.StartTime;
 	LeaguePerformance = ::Game.RoundResults.GetLeaguePerformance();
 	Comment = Config.Network.Comment;
-	JoinAllowed = ::Network.isJoinAllowed();
-	ObservingAllowed = ::Network.isObservingAllowed();
-	PasswordNeeded = ::Network.isPassworded();
+	JoinAllowed = Application.Network.isJoinAllowed();
+	ObservingAllowed = Application.Network.isObservingAllowed();
+	PasswordNeeded = Application.Network.isPassworded();
 	IsEditor = !!::Application.isEditor;
-	NetpuncherGameID = ::Network.getNetpuncherGameID();
-	NetpuncherAddr = ::Network.getNetpuncherAddr();
+	NetpuncherGameID = Application.Network.getNetpuncherGameID();
+	NetpuncherAddr = Application.Network.getNetpuncherAddr();
 	Statistics = ::Game.RoundResults.GetStatistics();
 	Game.Set();
 

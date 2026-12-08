@@ -16,6 +16,7 @@
 // game saving functionality
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -270,7 +271,7 @@ void C4GameSave::WriteDescDate(std::string &sBuf, bool fRecord)
 	time_t tTime; time(&tTime);
 	struct tm *pLocalTime;
 	pLocalTime=localtime(&tTime);
-	sBuf += FormatString(LoadResStr(fRecord ? "IDS_DESC_DATEREC" : (::Network.isEnabled() ? "IDS_DESC_DATENET" : "IDS_DESC_DATE")),
+	sBuf += FormatString(LoadResStr(fRecord ? "IDS_DESC_DATEREC" : (Application.Network.isEnabled() ? "IDS_DESC_DATENET" : "IDS_DESC_DATE")),
 	                  pLocalTime->tm_mday,
 	                  pLocalTime->tm_mon+1,
 	                  pLocalTime->tm_year+1900,
@@ -333,7 +334,7 @@ void C4GameSave::WriteDescNetworkClients(std::string &sBuf)
 	// Desc
 	sBuf.append(LoadResStr("IDS_DESC_CLIENTS"));
 	// Client names
-	for (C4Network2Client *pClient=::Network.Clients.GetNextClient(nullptr); pClient; pClient=::Network.Clients.GetNextClient(pClient))
+	for (C4Network2Client *pClient=Application.Network.Clients.GetNextClient(nullptr); pClient; pClient=Application.Network.Clients.GetNextClient(pClient))
 		{ sBuf.append(", ");  sBuf.append(pClient->getName()); }
 	// End of line
 	WriteDescLineFeed(sBuf);
@@ -478,7 +479,7 @@ bool C4GameSaveSavegame::OnSaving()
 	// this resets playing times and stores them in the players?
 	// but doing so would be too late when the queue is executed!
 	// TODO: remove it? (-> PeterW ;))
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 		Game.Input.Add(CID_Synchronize, std::make_unique<C4ControlSynchronize>(true));
 	else
 		Game.Players.SynchronizeLocalFiles();
@@ -513,7 +514,7 @@ bool C4GameSaveSavegame::WriteDesc(std::string &sBuf)
 	WriteDescDate(sBuf);
 	WriteDescGameTime(sBuf);
 	WriteDescDefinitions(sBuf);
-	if (::Network.isEnabled()) WriteDescNetworkClients(sBuf);
+	if (Application.Network.isEnabled()) WriteDescNetworkClients(sBuf);
 	WriteDescPlayers(sBuf);
 	// done, success
 	return true;
@@ -549,7 +550,7 @@ bool C4GameSaveRecord::WriteDesc(std::string &sBuf)
 	WriteDescEngine(sBuf);
 	WriteDescDefinitions(sBuf);
 	WriteDescLeague(sBuf, fLeague, Game.Parameters.League.c_str());
-	if (::Network.isEnabled()) WriteDescNetworkClients(sBuf);
+	if (Application.Network.isEnabled()) WriteDescNetworkClients(sBuf);
 	WriteDescPlayers(sBuf);
 	// done, success
 	return true;

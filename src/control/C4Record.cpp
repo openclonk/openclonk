@@ -35,7 +35,7 @@ int DoNoDebugRec=0; // debugrec disable counter
 
 void AddDbgRec(C4RecordChunkType eType, const void *pData, int iSize)
 {
-	::Control.DbgRec(eType, (const uint8_t *) pData, iSize);
+	Application.Control.DbgRec(eType, (const uint8_t *) pData, iSize);
 }
 
 C4DebugRecOff::C4DebugRecOff()
@@ -900,7 +900,7 @@ void C4Playback::Finish()
 		Game.DoGameOver();
 	}
 	// finish playback: enable controls
-	::Control.ChangeToLocal();
+	Application.Control.ChangeToLocal();
 }
 
 void C4Playback::Clear()
@@ -1038,7 +1038,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 				C4IDPacket Packet(*currChunk->pPkt);
 				C4ControlPacket *pCtrlPck = static_cast<C4ControlPacket *>(Packet.getPkt());
 				assert(!pCtrlPck->Sync());
-				::Control.ExecControlPacket(Packet.getPktType(), pCtrlPck);
+				Application.Control.ExecControlPacket(Packet.getPktType(), pCtrlPck);
 				NextChunk();
 			}
 			// record end?

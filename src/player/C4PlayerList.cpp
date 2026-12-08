@@ -318,9 +318,9 @@ C4Player* C4PlayerList::Join(const char *szFilename, bool fScenarioInit, int iAt
 // Join players (via network/ctrl queue)
 void C4PlayerList::JoinNew(const char *szFilename)
 {
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
-		::Network.Players.JoinLocalPlayer(szFilename);
+		Application.Network.Players.JoinLocalPlayer(szFilename);
 		return;
 	}
 	// security
@@ -399,7 +399,7 @@ bool C4PlayerList::Retire(C4Player *pPlr)
 	if (!pPlr->Evaluated)
 	{
 		pPlr->Evaluate();
-		if (!::Control.isReplay() && pPlr->GetType() != C4PT_Script) pPlr->Save();
+		if (!Application.Control.isReplay() && pPlr->GetType() != C4PT_Script) pPlr->Save();
 	}
 	Remove(pPlr, false, false);
 
@@ -435,7 +435,7 @@ bool C4PlayerList::FileInUse(const char *szFilename) const
 		if (ItemIdentical(cPlr->Filename.c_str(),szFilename))
 			return true;
 	// Compare to any network path player files with prefix (hack)
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		std::string szWithPrefix(GetFilename(szFilename));
 		SetClientPrefix(szWithPrefix, Game.Clients.getLocalName());
@@ -556,7 +556,7 @@ C4Player* C4PlayerList::GetAtRemoteClient(int iIndex) const
 {
 	int cindex=0;
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->AtClient != ::Control.ClientID())
+		if (pPlr->AtClient != Application.Control.ClientID())
 		{
 			if (cindex==iIndex) return pPlr;
 			cindex++;

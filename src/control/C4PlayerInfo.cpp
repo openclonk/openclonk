@@ -88,14 +88,14 @@ bool C4PlayerInfo::LoadFromLocalFile(const char *szFilename)
 	dwColor = dwOriginalColor = 0xff000000 | (C4P.PrefColorDw & 0xffffff); // ignore alpha
 	dwAlternateColor = 0xff000000 | (C4P.PrefColor2Dw & 0xffffff); // ignore alpha
 	// network: resource (not for replays, because everyone has the player files there...)
-	if (::Network.isEnabled() && !Game.C4S.Head.Replay)
+	if (Application.Network.isEnabled() && !Game.C4S.Head.Replay)
 	{
 		// add resource
 		// 2do: rejoining players need to update their resource version when saving the player
 		// otherwise, player file versions may differ
-		pRes = ::Network.ResList.getRefRes(szFilename, true);
+		pRes = Application.Network.ResList.getRefRes(szFilename, true);
 		// not found? add
-		if (!pRes) pRes = ::Network.ResList.AddByGroup(&Grp, false, NRT_Player, -1, szFilename);
+		if (!pRes) pRes = Application.Network.ResList.AddByGroup(&Grp, false, NRT_Player, -1, szFilename);
 		if (!pRes) return false;
 		// set core and flag
 		ResCore = pRes->getCore();
@@ -301,7 +301,7 @@ void C4PlayerInfo::LoadResource()
 		dwFlags &= ~PIF_HasRes;
 	else
 		// create resource (will check if resource already exists)
-		if (!(pRes = ::Network.ResList.AddByCore(ResCore)))
+		if (!(pRes = Application.Network.ResList.AddByCore(ResCore)))
 		{
 			dwFlags &= ~PIF_HasRes;
 			// add failed? invalid resource??! -- TODO: may be too large to load
@@ -381,9 +381,9 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 		if (SSearch(Config.GetRegistrationData("Type"), "Developer"))
 			dwFlags |= CIF_Developer;
 		// set local ID
-		iClientID = ::Control.ClientID();
+		iClientID = Application.Control.ClientID();
 		// maybe control is not preinitialized
-		if (!::Control.isNetwork() && iClientID < 0) iClientID = 0;
+		if (!Application.Control.isNetwork() && iClientID < 0) iClientID = 0;
 		// join packet or initial packet?
 		if (fAdd)
 			// packet is to be added to other players
@@ -651,11 +651,11 @@ bool C4PlayerInfoList::DoLocalNonNetworkPlayerJoin(const char *szPlayerFile)
 bool C4PlayerInfoList::DoPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate)
 {
 	// never done by clients or in replay - update will be handled via queue
-	if (!::Control.isCtrlHost()) return false;
+	if (!Application.Control.isCtrlHost()) return false;
 	// in network game, process by host. In offline game, just create control
 	bool fSucc = true;
-	if (::Control.isNetwork())
-		::Network.Players.RequestPlayerInfoUpdate(*pUpdate);
+	if (Application.Control.isNetwork())
+		Application.Network.Players.RequestPlayerInfoUpdate(*pUpdate);
 	else
 		fSucc = DoLocalNonNetworkPlayerInfoUpdate(pUpdate);
 	return fSucc;
@@ -674,7 +674,7 @@ bool C4PlayerInfoList::DoLocalNonNetworkPlayerInfoUpdate(C4ClientPlayerInfos *pU
 	UpdatePlayerAttributes(pUpdate, true);
 	// add through queue: This will add directly, do the record and put player joins into the queue
 	// in running mode, this call will also put the actual player joins into the queue
-	::Control.DoInput(CID_PlrInfo, std::make_unique<C4ControlPlayerInfo>(*pUpdate), Game.IsRunning ? CDT_Queue : CDT_Direct);
+	Application.Control.DoInput(CID_PlrInfo, std::make_unique<C4ControlPlayerInfo>(*pUpdate), Game.IsRunning ? CDT_Queue : CDT_Direct);
 	// done, success
 	return true;
 }
@@ -789,7 +789,7 @@ C4ClientPlayerInfos *C4PlayerInfoList::AddInfo(std::unique_ptr<C4ClientPlayerInf
 	// caution: also called for RestorePlayerInfos-list
 	// host: reserve new IDs for all players
 	// client: all IDs should be assigned already by host
-	if (::Network.isHost() || !::Network.isEnabled())
+	if (Application.Network.isHost() || !Application.Network.isEnabled())
 	{
 		if (!AssignPlayerIDs(pNewClientInfo.get()) && pNewClientInfo->IsAddPacket())
 		{
@@ -1188,7 +1188,7 @@ bool C4PlayerInfoList::InitLocal()
 	// no double init
 	assert(!GetInfoCount());
 	// no network
-	assert(!::Network.isEnabled());
+	assert(!Application.Network.isEnabled());
 	// create player info for local player joins and register it immediately
 	C4ClientPlayerInfos *pLocalInfo = AddInfo(std::make_unique<C4ClientPlayerInfos>(Game.PlayerFilenames.c_str()));
 	// Script players in restore infos need to be associated with matching script players in main info list
@@ -1203,9 +1203,9 @@ bool C4PlayerInfoList::InitLocal()
 bool C4PlayerInfoList::LocalJoinUnjoinedPlayersInQueue()
 {
 	// local call only - in network, C4Network2Players joins players!
-	assert(!::Network.isEnabled());
+	assert(!Application.Network.isEnabled());
 	// get local players
-	C4ClientPlayerInfos *pkLocal = GetInfoByClientID(::Control.ClientID());
+	C4ClientPlayerInfos *pkLocal = GetInfoByClientID(Application.Control.ClientID());
 	if (!pkLocal) return false;
 	// check all players
 	int32_t i=0; C4PlayerInfo *pInfo;
@@ -1226,7 +1226,7 @@ bool C4PlayerInfoList::LocalJoinUnjoinedPlayersInQueue()
 				continue;
 			}
 			Game.Input.Add(CID_JoinPlr,
-			               std::make_unique<C4ControlJoinPlayer>(szFilename, ::Control.ClientID(), pInfo->GetID()));
+			               std::make_unique<C4ControlJoinPlayer>(szFilename, Application.Control.ClientID(), pInfo->GetID()));
 		}
 	// done, success
 	return true;
@@ -1278,7 +1278,7 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 		// do savegame player association of real players
 		// for non-lobby games do automatic association first
 		int32_t iNumGrabbed = 0, i;
-		if (!::Network.isEnabled() && Game.C4S.Head.SaveGame)
+		if (!Application.Network.isEnabled() && Game.C4S.Head.SaveGame)
 		{
 			// do several passes: First passes using regular player matching; following passes matching anything but with a warning message
 			for (int eMatchingLevel = 0; eMatchingLevel <= PML_Any; ++eMatchingLevel)
@@ -1336,7 +1336,7 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 			// in replay mode, if there are no regular player joins, it must have been a runtime record
 			// i.e., a record that was started during the game
 			// in this case, the savegame player infos equal the real player infos to be used
-			if (::Control.isReplay() && !GetInfoCount())
+			if (Application.Control.isReplay() && !GetInfoCount())
 			{
 				*this = rSavegamePlayers;
 			}
@@ -1449,9 +1449,9 @@ bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 			szAtClientName = "Replay";
 		else
 			// local non-network non-replay games set local name
-			if (!::Network.isEnabled())
+			if (!Application.Network.isEnabled())
 			{
-				assert(idAtClient == ::Control.ClientID());
+				assert(idAtClient == Application.Control.ClientID());
 				szAtClientName = "Local";
 			}
 			else
@@ -1480,7 +1480,7 @@ bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 				if (szFilename && pJoinRes && pJoinRes->isLoading())
 				{
 					const char *szName = pInfo->GetName();
-					if (!::Network.RetrieveRes(pJoinRes->getCore(), C4NetResRetrieveTimeout,
+					if (!Application.Network.RetrieveRes(pJoinRes->getCore(), C4NetResRetrieveTimeout,
 					                           FormatString(LoadResStr("IDS_NET_RES_PLRFILE"), szName).c_str()))
 						szFilename=nullptr;
 				}
@@ -1501,10 +1501,10 @@ bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 					}
 				}
 				// record file handling: Save to the record file in the manner it's expected by C4PlayerInfoList::RecreatePlayers
-				if (::Control.isRecord() && szFilename)
+				if (Application.Control.isRecord() && szFilename)
 				{
 					std::string sFilenameInRecord = FormatString("Recreate-%d.ocp", pInfo->GetID());
-					::Control.RecAddFile(szFilename, sFilenameInRecord.c_str());
+					Application.Control.RecAddFile(szFilename, sFilenameInRecord.c_str());
 				}
 				// recreate join directly
 				Game.Players.Join(szFilename, false, idAtClient, szAtClientName, pInfo, numbers);
@@ -1563,7 +1563,7 @@ bool C4PlayerInfoList::SetAsRestoreInfos(C4PlayerInfoList &rFromPlayers, bool fS
 					{
 						// in the game: Set filename for inside savegame file
 						std::string sNewName;
-						if (::Network.isEnabled())
+						if (Application.Network.isEnabled())
 						{
 							C4Client *pGameClient = Game.Clients.getClientByID(pClient->GetClientID());
 							const char *szName = pGameClient ? pGameClient->getName() : "Unknown";

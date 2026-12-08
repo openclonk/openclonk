@@ -1587,7 +1587,7 @@ void C4StartupScenSelDlg::OnClosed(bool fOK)
 	if (!fOK)
 	{
 		// clear settings: Password
-		::Network.SetPassword(nullptr);
+		Application.Network.SetPassword(nullptr);
 		C4Startup::Get()->SwitchDialog(C4Startup::SDID_Back);
 	}
 }

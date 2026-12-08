@@ -194,7 +194,7 @@ bool C4ToolsDlg::SetLandscapeMode(LandscapeMode mode, bool flat_chunk_shapes, bo
 	// send as control
 	if (!fThroughControl)
 	{
-		::Control.DoInput(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_SetMode, mode, flat_chunk_shapes ? 1 : 0), CDT_Decide);
+		Application.Control.DoInput(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_SetMode, mode, flat_chunk_shapes ? 1 : 0), CDT_Decide);
 		return true;
 	}
 	// Set landscape mode

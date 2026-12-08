@@ -32,6 +32,7 @@
 #include "C4Version.h"
 #include "c4group/C4PackCache.h"
 #include "control/C4Control.h"
+#include "control/C4GameControl.h"
 #include "control/C4GameSave.h"
 #include "editor/C4Console.h"
 #include "game/C4FullScreen.h"
@@ -95,6 +96,8 @@ C4Application::C4Application():
 		pViewports(std::make_unique<C4ViewportList>()),
 		pConsole(std::make_unique<C4Console>()),
 		pFullScreen(std::make_unique<C4FullScreen>()),
+		pControl(std::make_unique<C4GameControl>()),
+		pNetwork(std::make_unique<C4Network2>()),
 		OwnedGUI(std::make_unique<C4GUI::Screen>()),
 		Strings(*pStrings),
 		ScriptEngine(*pScriptEngine),
@@ -104,6 +107,8 @@ C4Application::C4Application():
 		Viewports(*pViewports),
 		Console(*pConsole),
 		FullScreen(*pFullScreen),
+		Control(*pControl),
+		Network(*pNetwork),
 		pGUI(OwnedGUI.get()),
 		IRCClient(ApplicationIRCClient)
 {
@@ -977,7 +982,7 @@ void C4Application::SaveGameAtSyncPoint()
 	// same state a game resumed from the savegame starts with.
 	// That is only possible in a local game, network clients synchronize
 	// through control packets.
-	if (::Network.isEnabled())
+	if (Network.isEnabled())
 	{
 		Log("ERROR: --save-at-frame is not supported in network games");
 		return;

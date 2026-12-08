@@ -16,6 +16,7 @@
 // player team management for teamwork melees
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "control/C4Teams.h"
@@ -294,7 +295,7 @@ bool C4TeamList::CanLocalChooseTeam() const
 	switch (eTeamDist)
 	{
 	case TEAMDIST_Free: return true;
-	case TEAMDIST_Host: return ::Control.isCtrlHost();
+	case TEAMDIST_Host: return Application.Control.isCtrlHost();
 	case TEAMDIST_None:
 	case TEAMDIST_Random:
 	case TEAMDIST_RandomInv:
@@ -437,7 +438,7 @@ bool C4TeamList::IsTeamVisible() const
 {
 	// teams invisible during lobby time if random surprise teams
 	if (eTeamDist == TEAMDIST_RandomInv)
-		if (::Network.isLobbyActive())
+		if (Application.Network.isLobbyActive())
 			return false;
 	return true;
 }
@@ -471,8 +472,8 @@ bool C4TeamList::RecheckPlayerInfoTeams(C4PlayerInfo &rNewJoin, bool fByHost)
 	// teams are always needed in the lobby, so there's a team preset to change
 	// for runtime joins, teams are needed if specified by teams.txt or if any teams have been created before (to avoid mixed team-noteam-scenarios)
 	// but only assign teams in runtime join if the player won't pick it himself
-	bool fWillHaveLobby = ::Network.isEnabled() && !::Network.Status.isPastLobby() && Game.fLobby;
-	bool fHasOrWillHaveLobby = ::Network.isLobbyActive() || fWillHaveLobby;
+	bool fWillHaveLobby = Application.Network.isEnabled() && !Application.Network.Status.isPastLobby() && Game.fLobby;
+	bool fHasOrWillHaveLobby = Application.Network.isLobbyActive() || fWillHaveLobby;
 	bool fCanPickTeamAtRuntime = !IsRandomTeam() && (rNewJoin.GetType() == C4PT_User) && IsRuntimeJoinTeamChoice();
 	bool fIsTeamNeeded = IsRuntimeJoinTeamChoice() || GetTeamCount();
 	if (!fHasOrWillHaveLobby && (!fIsTeamNeeded || fCanPickTeamAtRuntime)) return false;
@@ -643,7 +644,7 @@ void C4TeamList::RecheckTeams()
 	// automatic team distributions only
 	if (!IsRandomTeam()) return;
 	// host decides random teams
-	if (!::Control.isCtrlHost())
+	if (!Application.Control.isCtrlHost())
 	{
 		// Still make sure that we have the right number of teams on the clients as well so that
 		// GetTeamCount() does not report inconsistent values.
@@ -702,8 +703,8 @@ void C4TeamList::EnsureTeamCount()
 
 void C4TeamList::ReassignAllTeams()
 {
-	assert(::Control.isCtrlHost());
-	if (!::Control.isCtrlHost()) return;
+	assert(Application.Control.isCtrlHost());
+	if (!Application.Control.isCtrlHost()) return;
 	// go through all player infos; reset team in them
 	int32_t idStart = -1; C4PlayerInfo *pNfo;
 	while ((pNfo = Game.PlayerInfos.GetNextPlayerInfoByID(idStart)))
@@ -760,9 +761,9 @@ void C4TeamList::FillTeamDistOptions(C4GUI::ComboBox_FillCB *pFiller) const
 
 void C4TeamList::SendSetTeamDist(TeamDist eNewTeamDist)
 {
-	assert(::Control.isCtrlHost());
+	assert(Application.Control.isCtrlHost());
 	// set it for all clients
-	::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
+	Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
 }
 
 std::string C4TeamList::GetTeamDistString() const
@@ -782,7 +783,7 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 	if (!Inside(eToVal, TEAMDIST_First, TEAMDIST_Last)) { assert(false); return; }
 	eTeamDist = eToVal;
 	// team distribution mode changed: Host may beed to redistribute
-	if (::Control.isCtrlHost())
+	if (Application.Control.isCtrlHost())
 	{
 		// if a random team mode was set, reassign all teams so it's really random.
 		// Also reassign in no-team-mode so enough teams for all players exist
@@ -794,9 +795,9 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 			RecheckTeams();
 		}
 		// send updates to other clients and reset flags
-		if (::Network.isEnabled())
+		if (Application.Network.isEnabled())
 		{
-			::Network.Players.SendUpdatedPlayers();
+			Application.Network.Players.SendUpdatedPlayers();
 		}
 	}
 }
@@ -804,7 +805,7 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 void C4TeamList::SendSetTeamColors(bool fEnabled)
 {
 	// set it for all clients
-	::Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamColors, fEnabled), CDT_Sync);
+	Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamColors, fEnabled), CDT_Sync);
 }
 
 void C4TeamList::SetTeamColors(bool fEnabled)
@@ -814,13 +815,13 @@ void C4TeamList::SetTeamColors(bool fEnabled)
 	// reflect change
 	fTeamColors = fEnabled;
 	// update colors of all players
-	if (!::Control.isCtrlHost()) return;
+	if (!Application.Control.isCtrlHost()) return;
 	// go through all player infos; reset color in them
 	Game.PlayerInfos.UpdatePlayerAttributes(); // sets team and savegame colors
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		// sends color updates to all clients
-		::Network.Players.SendUpdatedPlayers();
+		Application.Network.Players.SendUpdatedPlayers();
 	}
 }
 

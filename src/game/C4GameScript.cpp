@@ -767,7 +767,7 @@ static bool FnMusic(C4PropList * _this, C4String *song_name, bool loop, long fad
 	{
 		success = Application.MusicSystem.Play(FnStringPar(song_name), !!loop, fade_time_ms, double(max_resume_time_ms)/1000.0);
 	}
-	if (::Control.SyncMode())
+	if (Application.Control.SyncMode())
 	{
 		return true;
 	}
@@ -819,7 +819,7 @@ static long FnSetPlayList(C4PropList * _this, const C4Value & playlist_data, Nil
 	// Set playlist; count entries
 	long files_in_playlist = ::Application.MusicSystem.SetPlayList(FnStringPar(playlist), force_switch, fade_time_ms, double(max_resume_time_ms)/1000.0f);
 	// network/record/replay: return 0 for sync reasons
-	if (::Control.SyncMode())
+	if (Application.Control.SyncMode())
 	{
 		return 0;
 	}
@@ -1002,7 +1002,7 @@ static long FnGetPlrViewMode(C4PropList * _this, long player_nr)
 	{
 		return -1;
 	}
-	if (::Control.SyncMode())
+	if (Application.Control.SyncMode())
 	{
 		return -1;
 	}
@@ -1381,7 +1381,7 @@ static long FnEliminatePlayer(C4PropList * _this, long player_nr, bool remove_di
 	if (remove_direct)
 	{
 		// do direct removal (no fate)
-		if (::Control.isCtrlHost())
+		if (Application.Control.isCtrlHost())
 		{
 			Game.Players.CtrlRemove(player_nr, false);
 		}
@@ -1448,7 +1448,7 @@ static bool FnCreateScriptPlayer(C4PropList * _this, C4String *name, long dwColo
 	// this script command puts a new script player info into the list
 	// the actual join will be delayed and synchronized via queue
 	// processed by control host only - clients/replay/etc. will perform the join via queue
-	if (!::Control.isCtrlHost())
+	if (!Application.Control.isCtrlHost())
 	{
 		return true;
 	}
@@ -1645,7 +1645,7 @@ static C4Value FnGameCallEx(C4PropList * _this, C4Value * parameters)
 
 static C4Object * FnEditCursor(C4PropList * _this)
 {
-	if (::Control.SyncMode())
+	if (Application.Control.SyncMode())
 	{
 		return nullptr;
 	}
@@ -1795,7 +1795,7 @@ static bool FnGetScenarioAccess(C4PropList * _this, C4String *password)
 	if (!password) return false;
 
 	// non-sync mode: warn
-	if (::Control.SyncMode())
+	if (Application.Control.SyncMode())
 	{
 		Log("Warning: using GetScenarioAccess may cause desyncs when playing records!");
 	}
@@ -2107,7 +2107,7 @@ static long FnGetMatAdjust(C4PropList * _this)
 static long FnGetTime(C4PropList * _this)
 {
 	// check network, record, etc
-	if (::Control.SyncMode()) return 0;
+	if (Application.Control.SyncMode()) return 0;
 	return C4TimeMilliseconds::Now().AsInt();
 }
 
@@ -2501,7 +2501,7 @@ static bool FnSetFilmView(C4PropList * _this, long iToPlr)
 	// check player
 	if (!ValidPlr(iToPlr) && iToPlr != NO_OWNER) return false;
 	// real switch in replays only
-	if (!::Control.isReplay()) return true;
+	if (!Application.Control.isReplay()) return true;
 	// set new target plr
 	if (C4Viewport *vp = Application.Viewports.GetFirstViewport()) vp->Init(iToPlr, true);
 	// done, always success (sync)
@@ -2586,12 +2586,12 @@ static bool FnSetViewOffset(C4PropList * _this, long player_nr, long iX, long iY
 // undocumented!
 static bool FnSetPreSend(C4PropList * _this, long iToVal, C4String *pNewName)
 {
-	if (!::Control.isNetwork()) return true;
+	if (!Application.Control.isNetwork()) return true;
 	// dbg: manual presend
 	const char *szClient = FnStringPar(pNewName);
 	if (!szClient || !*szClient || WildcardMatch(szClient, Game.Clients.getLocalName()))
 	{
-		::Control.Network.setTargetFPS(iToVal);
+		Application.Control.Network.setTargetFPS(iToVal);
 		Application.GraphicsSystem.FlashMessage(FormatString("TargetFPS: %ld", iToVal).c_str());
 	}
 	return true;
@@ -2894,7 +2894,7 @@ static bool FnGuiUpdate(C4PropList *_this, C4PropList *update, int32_t guiID, in
 static bool FnPauseGame(C4PropList * _this, bool fToggle)
 {
 	// not in replay (film)
-	if (::Control.isReplay()) return true;
+	if (Application.Control.isReplay()) return true;
 	// script method for halting game (for films)
 	if (fToggle)
 		Application.Console.TogglePause();

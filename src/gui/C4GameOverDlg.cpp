@@ -226,14 +226,14 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	{
 		// not available for regular replay and network clients, obviously
 		// it is available for films though, so you can create cinematics for adventures
-		if (::Control.isCtrlHost() || (Game.C4S.Head.Film == 2))
+		if (Application.Control.isCtrlHost() || (Game.C4S.Head.Film == 2))
 		{
 			fHasNextMissionButton = true;
 			btnContinue->SetText(Game.NextMissionText.c_str());
 			btnContinue->SetToolTip(Game.NextMissionDesc.c_str());
 		}
 	}
-	fIsQuitBtnVisible = fIsNetDone || !::Network.isHost();
+	fIsQuitBtnVisible = fIsNetDone || !Application.Network.isHost();
 	// updates
 	Application.Add(this);
 	Update();
@@ -252,10 +252,10 @@ void C4GameOverDlg::Update()
 	for (int32_t i=0; i<iPlrListCount; ++i) ppPlayerLists[i]->Update();
 	if (pNetResultLabel)
 	{
-		SetNetResult(Game.RoundResults.GetNetResultString(), Game.RoundResults.GetNetResult(), ::Network.getPendingStreamData(), ::Network.isStreaming());
+		SetNetResult(Game.RoundResults.GetNetResultString(), Game.RoundResults.GetNetResult(), Application.Network.getPendingStreamData(), Application.Network.isStreaming());
 	}
 	// exit/continue button only visible for host if league streaming finished
-	bool fBtnsVisible = fIsNetDone || !::Network.isHost();
+	bool fBtnsVisible = fIsNetDone || !Application.Network.isHost();
 	if (fBtnsVisible != fIsQuitBtnVisible)
 	{
 		fIsQuitBtnVisible = fBtnsVisible;

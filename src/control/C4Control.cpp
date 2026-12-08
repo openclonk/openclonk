@@ -72,7 +72,7 @@ static void CompileOptionalString(StdCompiler *comp, std::optional<std::string> 
 
 // *** C4ControlPacket
 C4ControlPacket::C4ControlPacket()
-		: iByClient(::Control.ClientID())
+		: iByClient(Application.Control.ClientID())
 {
 
 }
@@ -81,7 +81,7 @@ C4ControlPacket::~C4ControlPacket() = default;
 
 bool C4ControlPacket::LocalControl() const
 {
-	return iByClient == ::Control.ClientID();
+	return iByClient == Application.Control.ClientID();
 }
 
 void C4ControlPacket::SetByClient(int32_t inByClient)
@@ -174,14 +174,14 @@ void C4ControlSet::Execute() const
 		// host only
 		if (iByClient != C4ClientIDHost) break;
 		// adjust control rate
-		::Control.ControlRate += iData;
-		::Control.ControlRate = Clamp<int32_t>(::Control.ControlRate, 1, C4MaxControlRate);
-		Game.Parameters.ControlRate = ::Control.ControlRate;
+		Application.Control.ControlRate += iData;
+		Application.Control.ControlRate = Clamp<int32_t>(Application.Control.ControlRate, 1, C4MaxControlRate);
+		Game.Parameters.ControlRate = Application.Control.ControlRate;
 		// write back adjusted control rate to network settings
-		if (::Control.isCtrlHost() && !::Control.isReplay() && ::Control.isNetwork())
-			Config.Network.ControlRate = ::Control.ControlRate;
+		if (Application.Control.isCtrlHost() && !Application.Control.isReplay() && Application.Control.isNetwork())
+			Config.Network.ControlRate = Application.Control.ControlRate;
 		// always show msg
-		Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),::Control.ControlRate,Game.FrameCounter).c_str());
+		Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),Application.Control.ControlRate,Game.FrameCounter).c_str());
 		break;
 
 	case C4CVT_DisableDebug: // force debug mode disabled
@@ -272,10 +272,10 @@ void C4ControlScript::Execute() const
 	if (!LocalControl())
 	{
 		C4Network2Client *pClient = nullptr;
-		if (::Network.isEnabled())
+		if (Application.Network.isEnabled())
 		{
-			pClient = ::Network.Clients.GetClientByID(iByClient);
-			if (pClient != ::Network.Clients.GetLocal())
+			pClient = Application.Network.Clients.GetClientByID(iByClient);
+			if (pClient != Application.Network.Clients.GetLocal())
 			{
 				is_local_script = false;
 			}
@@ -674,7 +674,7 @@ void C4ControlPlayerAction::Execute() const
 
 	case CPA_ActivateGoalMenu:
 		// open menu
-		source_player->Menu.ActivateGoals(source_player->Number, source_player->LocalControl && !::Control.isReplay());
+		source_player->Menu.ActivateGoals(source_player->Number, source_player->LocalControl && !Application.Control.isReplay());
 		break;
 
 	case CPA_SetHostility:
@@ -763,7 +763,7 @@ C4ControlSyncCheck::C4ControlSyncCheck() = default;
 void C4ControlSyncCheck::Set()
 {
 	Frame = Game.FrameCounter;
-	ControlTick = ::Control.ControlTick;
+	ControlTick = Application.Control.ControlTick;
 	RandomCount = ::RandomCount;
 	AllCrewPosX = GetAllCrewPosX();
 	PXSCount = Game.PXS.Count;
@@ -803,20 +803,20 @@ uint32_t C4ControlSyncCheck::GetHash() const
 void C4ControlSyncCheck::Execute() const
 {
 	// control host?
-	if (::Control.isCtrlHost()) return;
+	if (Application.Control.isCtrlHost()) return;
 
 	// get the saved sync check data
-	C4ControlSyncCheck* pSyncCheck = ::Control.GetSyncCheck(Frame);
+	C4ControlSyncCheck* pSyncCheck = Application.Control.GetSyncCheck(Frame);
 	if (!pSyncCheck)
 	{
-		::Control.SyncChecks.Add(CID_SyncCheck, std::make_unique<C4ControlSyncCheck>(*this));
+		Application.Control.SyncChecks.Add(CID_SyncCheck, std::make_unique<C4ControlSyncCheck>(*this));
 		return;
 	}
 	C4ControlSyncCheck &SyncCheck = *pSyncCheck;
 
 	// Not equal
 	if ( Frame                  != pSyncCheck->Frame
-	     ||(ControlTick            != pSyncCheck->ControlTick   && !::Control.isReplay())
+	     ||(ControlTick            != pSyncCheck->ControlTick   && !Application.Control.isReplay())
 	     || RandomCount            != pSyncCheck->RandomCount
 	     || AllCrewPosX            != pSyncCheck->AllCrewPosX
 	     || PXSCount               != pSyncCheck->PXSCount
@@ -825,8 +825,8 @@ void C4ControlSyncCheck::Execute() const
 	     || ObjectEnumerationIndex != pSyncCheck->ObjectEnumerationIndex
 	     || SectShapeSum           != pSyncCheck->SectShapeSum)
 	{
-		const char *szThis = "Client", *szOther = ::Control.isReplay() ? "Rec ":"Host";
-		if (iByClient != ::Control.ClientID())
+		const char *szThis = "Client", *szOther = Application.Control.isReplay() ? "Rec ":"Host";
+		if (iByClient != Application.Control.ClientID())
 			{ const char *szTemp = szThis; szThis = szOther; szOther = szTemp; }
 		// Message
 		LogFatal("Network: Synchronization loss!");
@@ -839,14 +839,14 @@ void C4ControlSyncCheck::Execute() const
 		SaveGame.Save(Config.AtExePath("Desync.ocs"));
 #endif
 		// league: Notify regular client disconnect within the game
-		::Network.LeagueNotifyDisconnect(C4ClientIDHost, C4LDR_Desync);
+		Application.Network.LeagueNotifyDisconnect(C4ClientIDHost, C4LDR_Desync);
 		// Deactivate / end
-		if (::Control.isReplay())
+		if (Application.Control.isReplay())
 			Game.DoGameOver();
-		else if (::Control.isNetwork())
+		else if (Application.Control.isNetwork())
 		{
 			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, "Network: Synchronization loss!");
-			::Network.Clear();
+			Application.Network.Clear();
 		}
 	}
 
@@ -893,7 +893,7 @@ void C4ControlClientJoin::Execute() const
 	// log
 	LogF(LoadResStr("IDS_NET_CLIENT_JOIN"), Core.getName());
 	// lobby callback
-	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
 	if (pLobby) pLobby->OnClientJoin(pClient);
 	// console callback
 	if (Application.Console.Active) Application.Console.UpdateMenus();
@@ -928,7 +928,7 @@ void C4ControlClientUpdate::Execute() const
 		pClient->SetActivated(!!iData);
 		// local?
 		if (pClient->isLocal())
-			::Control.SetActivated(!!iData);
+			Application.Control.SetActivated(!!iData);
 		break;
 	case CUT_SetObserver:
 		// nothing to do?
@@ -939,7 +939,7 @@ void C4ControlClientUpdate::Execute() const
 		pClient->SetObserver();
 		// local?
 		if (pClient->isLocal())
-			::Control.SetActivated(false);
+			Application.Control.SetActivated(false);
 		// remove all players ("soft kick")
 		Game.Players.RemoveAtClient(iID, true);
 		break;
@@ -958,7 +958,7 @@ void C4ControlClientUpdate::Execute() const
 				LogF(LoadResStr(iData ? "IDS_NET_CLIENT_READY" : "IDS_NET_CLIENT_UNREADY"), strClient, pClient->getName());
 			}
 			// Also update icons
-			C4GameLobby::MainDlg *lobby = ::Network.GetLobby();
+			C4GameLobby::MainDlg *lobby = Application.Network.GetLobby();
 			if (lobby) lobby->OnClientReadyStateChange();
 		}
 		break;
@@ -992,7 +992,7 @@ void C4ControlClientRemove::Execute() const
 	{
 		// TODO: in replays, client list is not yet synchronized
 		// remove players anyway
-		if (::Control.isReplay()) Game.Players.RemoveAtClient(iID, true);
+		if (Application.Control.isReplay()) Game.Players.RemoveAtClient(iID, true);
 		return;
 	}
 	const char *strClient = LoadResStr(pClient->isLocal() ? "IDS_NET_LOCAL_CLIENT" : "IDS_NET_CLIENT");
@@ -1002,7 +1002,7 @@ void C4ControlClientRemove::Execute() const
 		std::string sMsg = FormatString(LoadResStr("IDS_NET_CLIENT_REMOVED"), strClient, pClient->getName(), strReason.c_str());
 		Log(sMsg.c_str());
 		Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, sMsg.c_str());
-		::Control.ChangeToLocal();
+		Application.Control.ChangeToLocal();
 		return;
 	}
 	// remove client
@@ -1012,13 +1012,13 @@ void C4ControlClientRemove::Execute() const
 	// remove all players
 	Game.Players.RemoveAtClient(iID, true);
 	// remove all resources
-	if (::Network.isEnabled())
-		::Network.ResList.RemoveAtClient(iID);
+	if (Application.Network.isEnabled())
+		Application.Network.ResList.RemoveAtClient(iID);
 	// lobby callback
-	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
 	if (pLobby && Application.pGUI) pLobby->OnClientPart(pClient);
 	// player list callback
-	::Network.Players.OnClientPart(pClient);
+	Application.Network.Players.OnClientPart(pClient);
 	// console callback
 	if (Application.Console.Active) Application.Console.UpdateMenus();
 
@@ -1128,14 +1128,14 @@ void C4ControlJoinPlayer::Execute() const
 				assert(false);
 			}
 		}
-		else if (::Control.isNetwork())
+		else if (Application.Control.isNetwork())
 		{
 			// Find resource
-			C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(ResCore.getID());
+			C4Network2Res::Ref pRes = Application.Network.ResList.getRefRes(ResCore.getID());
 			if (pRes && pRes->isComplete())
 				Game.JoinPlayer(pRes->getFile(), iAtClient, pClient->getName(), pInfo);
 		}
-		else if (::Control.isReplay())
+		else if (Application.Control.isReplay())
 		{
 			// Expect player in scenario file
 			std::string PlayerFilename = FormatString("%s" DirSep "%d-%s", Game.ScenarioFilename.c_str(), ResCore.getID(), GetFilename(ResCore.getFileName()));
@@ -1187,11 +1187,11 @@ bool C4ControlJoinPlayer::PreExecute() const
 	// client lost?
 	if (!Game.Clients.getClientByID(iAtClient)) return true;
 	// network only
-	if (!::Control.isNetwork()) return true;
+	if (!Application.Control.isNetwork()) return true;
 	// search resource
-	C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(ResCore.getID());
+	C4Network2Res::Ref pRes = Application.Network.ResList.getRefRes(ResCore.getID());
 	// doesn't exist? start loading
-	if (!pRes) { pRes = ::Network.ResList.AddByCore(ResCore, true); }
+	if (!pRes) { pRes = Application.Network.ResList.AddByCore(ResCore, true); }
 	if (!pRes) return true;
 	// is loading or removed?
 	return !pRes->isLoading();
@@ -1203,7 +1203,7 @@ void C4ControlJoinPlayer::PreRec(C4Record *pRecord)
 	if (fByRes)
 	{
 		// get local file by id
-		C4Network2Res::Ref pRes = ::Network.ResList.getRefRes(ResCore.getID());
+		C4Network2Res::Ref pRes = Application.Network.ResList.getRefRes(ResCore.getID());
 		if (!pRes || pRes->isRemoved()) return;
 		// create a copy of the resource
 		std::string szTemp = pRes->getFile();
@@ -1515,7 +1515,7 @@ void C4ControlMessage::Execute() const
 	if (pPlr && pPlr->AtClient != iByClient) return;
 	// do not record message as control, because it is not synced!
 	// get lobby to forward to
-	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
 	std::string str;
 	switch (eType)
 	{
@@ -1644,7 +1644,7 @@ void C4ControlPlayerInfo::Execute() const
 {
 	// join to player info list
 	// replay and local control: direct join
-	if (::Control.isReplay() || !::Control.isNetwork())
+	if (Application.Control.isReplay() || !Application.Control.isNetwork())
 	{
 		// add info directly
 		Game.PlayerInfos.AddInfo(std::make_unique<C4ClientPlayerInfos>(PlrInfo));
@@ -1652,12 +1652,12 @@ void C4ControlPlayerInfo::Execute() const
 		Game.Teams.RecheckPlayers();
 		// replay: actual player join packet will follow
 		// offline game: Issue the join
-		if (::Control.isLocal())
+		if (Application.Control.isLocal())
 			Game.PlayerInfos.LocalJoinUnjoinedPlayersInQueue();
 	}
 	else
 		// network:
-		::Network.Players.HandlePlayerInfo(PlrInfo);
+		Application.Network.Players.HandlePlayerInfo(PlrInfo);
 }
 
 void C4ControlPlayerInfo::CompileFunc(StdCompiler *pComp)
@@ -1750,10 +1750,10 @@ void C4ControlVote::Execute() const
 	else
 		LogF(LoadResStr("IDS_VOTE_DOESNOTWANTTO"), pClient->getName(), getDesc().c_str());
 	// Save vote back
-	if (::Network.isEnabled())
-		::Network.AddVote(*this);
+	if (Application.Network.isEnabled())
+		Application.Network.AddVote(*this);
 	// Vote done?
-	if (::Control.isCtrlHost())
+	if (Application.Control.isCtrlHost())
 	{
 		// Count votes
 		int32_t iPositive = 0, iNegative = 0, iVotes = 0;
@@ -1789,7 +1789,7 @@ void C4ControlVote::Execute() const
 				iVotesTeam++;
 				// Search vote of this client on the subject
 				C4IDPacket *pPkt; C4ControlVote *pVote;
-				if ((pPkt = ::Network.GetVote(iClientID, eType, iData)))
+				if ((pPkt = Application.Network.GetVote(iClientID, eType, iData)))
 					if ((pVote = static_cast<C4ControlVote *>(pPkt->getPkt())))
 					{
 						if (pVote->isApprove())
@@ -1812,12 +1812,12 @@ void C4ControlVote::Execute() const
 		}
 		// Approval? More then 50% needed
 		if (iPositive * 2 > iVotes)
-			::Control.DoInput(CID_VoteEnd,
+			Application.Control.DoInput(CID_VoteEnd,
 			                  std::make_unique<C4ControlVoteEnd>(eType, true, iData),
 			                  CDT_Sync);
 		// Disapproval?
 		else if (iNegative * 2 >= iVotes)
-			::Control.DoInput(CID_VoteEnd,
+			Application.Control.DoInput(CID_VoteEnd,
 			                  std::make_unique<C4ControlVoteEnd>(eType, false, iData),
 			                  CDT_Sync);
 	}
@@ -1837,8 +1837,8 @@ void C4ControlVoteEnd::Execute() const
 {
 	// End the voting process
 	if (!HostControl()) return;
-	if (::Network.isEnabled())
-		::Network.EndVote(getType(), isApprove(), getData());
+	if (Application.Network.isEnabled())
+		Application.Network.EndVote(getType(), isApprove(), getData());
 	// Log
 	std::string sMsg;
 	if (isApprove())
@@ -1872,7 +1872,7 @@ void C4ControlVoteEnd::Execute() const
 					if (!pInfo->IsRemoved())
 						pInfo->SetVotedOut();
 		// Remove the client
-		if (::Control.isCtrlHost())
+		if (Application.Control.isCtrlHost())
 		{
 			C4Client *pClient = Game.Clients.getClientByID(getData());
 			if (pClient)
@@ -1884,7 +1884,7 @@ void C4ControlVoteEnd::Execute() const
 			// otherwise, we have been kicked by the host.
 			// Do a regular disconnect and display reason in game over dialog, so the client knows what has happened!
 			Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, FormatString(LoadResStr("IDS_ERR_YOUHAVEBEENREMOVEDBYVOTIN"), sMsg.c_str()).c_str());
-			::Network.Clear();
+			Application.Network.Clear();
 			// Game over immediately, so poor player won't continue game alone
 			Game.DoGameOver();
 		}

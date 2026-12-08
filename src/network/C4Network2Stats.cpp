@@ -16,6 +16,7 @@
 // network statistics and information dialogs
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "network/C4Network2Stats.h"
@@ -319,14 +320,14 @@ C4Network2Stats::C4Network2Stats()
 	statActions.SetAverageTime(100);
 	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next) pPlr->CreateGraphs();
 	C4Network2Client *pClient = nullptr;
-	while ((pClient = ::Network.Clients.GetNextClient(pClient))) pClient->CreateGraphs();
+	while ((pClient = Application.Network.Clients.GetNextClient(pClient))) pClient->CreateGraphs();
 }
 
 C4Network2Stats::~C4Network2Stats()
 {
 	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next) pPlr->ClearGraphs();
 	C4Network2Client *pClient = nullptr;
-	while ((pClient = ::Network.Clients.GetNextClient(pClient))) pClient->ClearGraphs();
+	while ((pClient = Application.Network.Clients.GetNextClient(pClient))) pClient->ClearGraphs();
 	Application.Remove(this);
 }
 
@@ -338,11 +339,11 @@ void C4Network2Stats::ExecuteFrame()
 void C4Network2Stats::ExecuteSecond()
 {
 	statFPS.RecordValue(C4Graph::ValueType(Game.FPS));
-	statNetI.RecordValue(C4Graph::ValueType(::Network.NetIO.getProtIRate(P_TCP) + ::Network.NetIO.getProtIRate(P_UDP)));
-	statNetO.RecordValue(C4Graph::ValueType(::Network.NetIO.getProtORate(P_TCP) + ::Network.NetIO.getProtORate(P_UDP)));
+	statNetI.RecordValue(C4Graph::ValueType(Application.Network.NetIO.getProtIRate(P_TCP) + Application.Network.NetIO.getProtIRate(P_UDP)));
+	statNetO.RecordValue(C4Graph::ValueType(Application.Network.NetIO.getProtORate(P_TCP) + Application.Network.NetIO.getProtORate(P_UDP)));
 	// pings for all clients
 	C4Network2Client *pClient = nullptr;
-	while ((pClient = ::Network.Clients.GetNextClient(pClient))) if (pClient->getStatPing())
+	while ((pClient = Application.Network.Clients.GetNextClient(pClient))) if (pClient->getStatPing())
 		{
 			int iPing=0;
 			C4Network2IOConnection *pConn = pClient->getMsgConn();
@@ -355,8 +356,8 @@ void C4Network2Stats::ExecuteSecond()
 void C4Network2Stats::ExecuteControlFrame()
 {
 	// control rate may have updated: always convert values to actions per minute
-	statControls.SetMultiplier((C4Graph::ValueType) 1000 / 38 / ::Control.ControlRate);
-	statActions.SetMultiplier((C4Graph::ValueType) 1000 / 38 * 60 / ::Control.ControlRate);
+	statControls.SetMultiplier((C4Graph::ValueType) 1000 / 38 / Application.Control.ControlRate);
+	statActions.SetMultiplier((C4Graph::ValueType) 1000 / 38 * 60 / Application.Control.ControlRate);
 	// register and reset control counts for all players
 	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next)
 	{

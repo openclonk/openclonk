@@ -808,7 +808,7 @@ C4Object *C4MouseControl::GetTargetObject()
 
 bool C4MouseControl::IsPassive()
 {
-	return ::Control.isReplay() || Player<=NO_OWNER;
+	return Application.Control.isReplay() || Player<=NO_OWNER;
 }
 
 void C4MouseControl::ScrollView(float iX, float iY, float ViewWdt, float ViewHgt)

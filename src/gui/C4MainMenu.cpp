@@ -468,7 +468,7 @@ bool C4MainMenu::ActivateHost(int32_t iPlayer)
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);
 	// Clients
-	for (C4Network2Client *pClient=::Network.Clients.GetNextClient(nullptr); pClient; pClient=::Network.Clients.GetNextClient(pClient))
+	for (C4Network2Client *pClient=Application.Network.Clients.GetNextClient(nullptr); pClient; pClient=Application.Network.Clients.GetNextClient(pClient))
 	{
 		bool fHost = (pClient->getID() == 0);
 		std::string strText = FormatString("%s (%s)", pClient->getName(), pClient->getCore().getNick());
@@ -601,20 +601,20 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 		AddRefSym(LoadResStr("IDS_MENU_CPNEWPLAYER"),Application.GraphicsResource.fctPlayerClr.GetPhase(),"ActivateMenu:NewPlayer",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPNEWPLAYERINFO"));
 	}
 	// Save game (player menu only - should we allow saving games with no players in it?)
-	if (pPlr && (!::Network.isEnabled() || ::Network.isHost()))
+	if (pPlr && (!Application.Network.isEnabled() || Application.Network.isHost()))
 	{
 		AddRefSym(LoadResStr("IDS_MENU_CPSAVEGAME"),Application.GraphicsResource.fctMenu.GetPhase(0),"ActivateMenu:Save:Game",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPSAVEGAMEINFO"));
 	}
 	// Options
 	AddRefSym(LoadResStr("IDS_MNU_OPTIONS"), Application.GraphicsResource.fctOptions.GetPhase(0), "ActivateMenu:Options",C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MNU_OPTIONSINFO"));
 	// Disconnect
-	if (::Network.isEnabled())
+	if (Application.Network.isEnabled())
 	{
 		// Host
-		if (::Network.isHost() && Game.Clients.getClient(nullptr))
+		if (Application.Network.isHost() && Game.Clients.getClient(nullptr))
 			AddRefSym(LoadResStr("IDS_MENU_DISCONNECT"), C4GUI::Icon::GetIconFacet(C4GUI::Ico_Disconnect), "ActivateMenu:Host", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_TEXT_KICKCERTAINCLIENTSFROMTHE"));
 		// Client
-		if (!::Network.isHost())
+		if (!Application.Network.isHost())
 			AddRefSym(LoadResStr("IDS_MENU_DISCONNECT"), C4GUI::Icon::GetIconFacet(C4GUI::Ico_Disconnect), "ActivateMenu:Client", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_TEXT_DISCONNECTTHEGAMEFROMTHES"));
 	}
 	// Surrender (player menu only)
@@ -657,7 +657,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		if (SEqual(szCommand+13,"NewPlayer")) return ActivateNewPlayer(Player);
 		if (SEqual(szCommand+13,"Goals"))
 		{
-			::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoalMenu(Game.Players.Get(Player)), CDT_Queue);
+			Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoalMenu(Game.Players.Get(Player)), CDT_Queue);
 			return true;
 		}
 		if (SEqual(szCommand+13,"Rules")) return ActivateRules(Player);
@@ -688,7 +688,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		int32_t iOpponent; sscanf(szCommand+13,"%i",&iOpponent);
 		C4Player *pOpponent = Game.Players.Get(iOpponent);
 		if (!pOpponent || pOpponent->GetType() != C4PT_User) return false;
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetHostility(Game.Players.Get(Player), pOpponent, !Game.Players.HostilityDeclared(Player, pOpponent->Number)), CDT_Queue);
+		Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetHostility(Game.Players.Get(Player), pOpponent, !Game.Players.HostilityDeclared(Player, pOpponent->Number)), CDT_Queue);
 		return true;
 	}
 	// Abort
@@ -700,7 +700,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	// Surrender
 	if (SEqual2(szCommand,"Surrender"))
 	{
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::Surrender(Game.Players.Get(Player)), CDT_Queue);
+		Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::Surrender(Game.Players.Get(Player)), CDT_Queue);
 		return true;
 	}
 	// Save game
@@ -721,10 +721,10 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	if (SEqual2(szCommand,"Host:Kick:"))
 	{
 		int iClientID = atoi(szCommand+10);
-		if (iClientID && ::Network.isEnabled())
+		if (iClientID && Application.Network.isEnabled())
 		{
 			if (Game.Parameters.isLeague() && Game.Players.GetAtClient(iClientID))
-				::Network.Vote(VT_Kick, true, iClientID);
+				Application.Network.Vote(VT_Kick, true, iClientID);
 			else
 			{
 				C4Client *pClient = Game.Clients.getClientByID(iClientID);
@@ -737,14 +737,14 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	// Part
 	if (SEqual2(szCommand,"Part"))
 	{
-		if (::Network.isEnabled())
+		if (Application.Network.isEnabled())
 		{
 			if (Game.Parameters.isLeague() && Game.Players.GetLocalByIndex(0))
-				::Network.Vote(VT_Kick, true, ::Control.ClientID());
+				Application.Network.Vote(VT_Kick, true, Application.Control.ClientID());
 			else
 			{
 				Game.RoundResults.EvaluateNetwork(C4RoundResults::NR_NetError, LoadResStr("IDS_ERR_GAMELEFTVIAPLAYERMENU"));
-				::Network.Clear();
+				Application.Network.Clear();
 			}
 		}
 		return true;
@@ -804,7 +804,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		Close(true);
 		C4Object *pObj; C4ID idItem(szCommand+12); C4Def * pDef = C4Id2Def(idItem);
 		if (pDef && (pObj = Game.Objects.Find(pDef)))
-			::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoal(Game.Players.Get(Player), pObj), CDT_Queue);
+			Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoal(Game.Players.Get(Player), pObj), CDT_Queue);
 		else
 			return false;
 		return true;
@@ -828,7 +828,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		// check if it's still allowed
 		if (!Game.Teams.IsTeamSwitchAllowed()) return false;
 		// OK, join this team
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetTeam(Game.Players.Get(Player), idTeam), CDT_Queue);
+		Application.Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetTeam(Game.Players.Get(Player), idTeam), CDT_Queue);
 		return true;
 	}
 	// Observe

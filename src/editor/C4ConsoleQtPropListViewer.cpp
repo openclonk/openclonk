@@ -2333,7 +2333,7 @@ void C4PropertyDelegateGraph::ConnectSignals(C4ConsoleQtShape *shape, const C4Pr
 	C4ConsoleQtGraph *shape_graph = static_cast<C4ConsoleQtGraph *>(shape);
 	connect(shape_graph, &C4ConsoleQtGraph::GraphEdit, this, [this, property_path](C4ControlEditGraph::Action action, int32_t index, int32_t x, int32_t y) {
 		// Send graph editing via queue
-		::Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
+		Application.Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
 		// Also send update callback to root object
 		factory->GetPropertyModel()->DoOnUpdateCall(property_path, this);
 	});

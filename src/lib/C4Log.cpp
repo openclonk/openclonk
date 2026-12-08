@@ -168,11 +168,11 @@ bool LogSilent(const char *szMessage, bool fConsole)
 		}
 
 		// Save into record log file, if available
-		if(Control.GetRecord())
+		if(Application.Control.GetRecord())
 		{
-			Control.GetRecord()->GetLogFile()->Write(TimeMessage.c_str(), TimeMessage.size());
+			Application.Control.GetRecord()->GetLogFile()->Write(TimeMessage.c_str(), TimeMessage.size());
 			#ifdef IMMEDIATEREC
-				Control.GetRecord()->GetLogFile()->Flush();
+				Application.Control.GetRecord()->GetLogFile()->Flush();
 			#endif
 		}
 
@@ -225,7 +225,7 @@ bool Log(const char *szMessage)
 	// Pass on to console
 	Application.Console.Out(szMessage);
 	// pass on to lobby
-	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
 	if (pLobby) pLobby->OnLog(szMessage);
 
 	// Add message to log buffer
