@@ -17,6 +17,7 @@
 
 #include "C4Include.h"
 #include "script/C4PropList.h"
+#include <unordered_map>
 
 #include "control/C4Record.h"
 #include "object/C4GameObjects.h"
@@ -219,6 +220,145 @@ void C4PropListScript::ClearScriptPropLists()
 			break;
 		}
 	}
+}
+
+size_t C4PropListScript::CollectCycles()
+{
+	const size_t pl_count = PropLists.GetSize();
+	const size_t arr_count = C4ValueArray::GetInstanceCount();
+	if (pl_count == 0 && arr_count == 0)
+		return 0;
+
+	// Step 1: Snapshot current reference counts of all tracked runtime containers.
+	std::unordered_map<C4PropList *, intptr_t> pl_gc_refs;
+	pl_gc_refs.reserve(pl_count);
+	for (C4PropListScript *const *it = PropLists.First(); it; it = PropLists.Next(it))
+	{
+		if (*it)
+			pl_gc_refs.emplace(*it, static_cast<intptr_t>((*it)->GetRefCount()));
+	}
+
+	std::unordered_map<C4ValueArray *, intptr_t> arr_gc_refs;
+	arr_gc_refs.reserve(arr_count);
+	for (C4ValueArray *a = C4ValueArray::GetFirstGC(); a; a = a->GetNextGC())
+	{
+		arr_gc_refs.emplace(a, static_cast<intptr_t>(a->GetRefCount()));
+	}
+
+	// Step 2: Subtract internal references held between tracked containers.
+	auto decrement_child = [&](const C4Value &val)
+	{
+		if (val.GetType() == C4V_PropList)
+		{
+			if (auto it = pl_gc_refs.find(val._getPropList()); it != pl_gc_refs.end())
+				--it->second;
+		}
+		else if (val.GetType() == C4V_Array)
+		{
+			if (auto it = arr_gc_refs.find(val._getArray()); it != arr_gc_refs.end())
+				--it->second;
+		}
+	};
+
+	for (const auto &[pl, _] : pl_gc_refs)
+	{
+		decrement_child(pl->prototype);
+		for (const C4Property *prop = pl->Properties.First(); prop; prop = pl->Properties.Next(prop))
+			decrement_child(prop->Value);
+	}
+	for (const auto &[arr, _] : arr_gc_refs)
+	{
+		for (int32_t i = 0; i < arr->GetSize(); ++i)
+			decrement_child(arr->_GetItem(i));
+	}
+
+	// Step 3: Any container with remaining external refs (gc_refs > 0), zero raw refs
+	// (unattached/raw-pointer-held), or frozen status is a live root. Flood-fill from roots.
+	std::unordered_set<C4PropList *> reachable_pl;
+	std::unordered_set<C4ValueArray *> reachable_arr;
+	std::vector<C4PropList *> pl_worklist;
+	std::vector<C4ValueArray *> arr_worklist;
+
+	auto mark_pl = [&](C4PropList *p)
+	{
+		if (pl_gc_refs.find(p) != pl_gc_refs.end() && reachable_pl.insert(p).second)
+			pl_worklist.push_back(p);
+	};
+	auto mark_arr = [&](C4ValueArray *a)
+	{
+		if (arr_gc_refs.find(a) != arr_gc_refs.end() && reachable_arr.insert(a).second)
+			arr_worklist.push_back(a);
+	};
+	auto mark_child = [&](const C4Value &val)
+	{
+		if (val.GetType() == C4V_PropList)
+			mark_pl(val._getPropList());
+		else if (val.GetType() == C4V_Array)
+			mark_arr(val._getArray());
+	};
+
+	for (const auto &[pl, gc_ref] : pl_gc_refs)
+	{
+		if (gc_ref > 0 || pl->GetRefCount() == 0 || pl->IsFrozen())
+			mark_pl(pl);
+	}
+	for (const auto &[arr, gc_ref] : arr_gc_refs)
+	{
+		if (gc_ref > 0 || arr->GetRefCount() == 0 || arr->IsFrozen())
+			mark_arr(arr);
+	}
+
+	while (!pl_worklist.empty() || !arr_worklist.empty())
+	{
+		while (!pl_worklist.empty())
+		{
+			C4PropList *pl = pl_worklist.back();
+			pl_worklist.pop_back();
+			mark_child(pl->prototype);
+			for (const C4Property *prop = pl->Properties.First(); prop; prop = pl->Properties.Next(prop))
+				mark_child(prop->Value);
+		}
+		while (!arr_worklist.empty())
+		{
+			C4ValueArray *arr = arr_worklist.back();
+			arr_worklist.pop_back();
+			for (int32_t i = 0; i < arr->GetSize(); ++i)
+				mark_child(arr->_GetItem(i));
+		}
+	}
+
+	// Step 4: Pin all unreachable containers so breaking cycles cannot cause cascading UAF,
+	// clear their contents, then release pins to invoke normal destructors.
+	std::vector<C4PropList *> dead_pl;
+	std::vector<C4ValueArray *> dead_arr;
+	for (const auto &[pl, _] : pl_gc_refs)
+	{
+		if (reachable_pl.find(pl) == reachable_pl.end())
+			dead_pl.push_back(pl);
+	}
+	for (const auto &[arr, _] : arr_gc_refs)
+	{
+		if (reachable_arr.find(arr) == reachable_arr.end())
+			dead_arr.push_back(arr);
+	}
+	if (dead_pl.empty() && dead_arr.empty())
+		return 0;
+
+	std::vector<C4Value> pinned;
+	pinned.reserve(dead_pl.size() + dead_arr.size());
+	for (C4PropList *pl : dead_pl)
+		pinned.emplace_back(C4VPropList(pl));
+	for (C4ValueArray *arr : dead_arr)
+		pinned.emplace_back(C4VArray(arr));
+
+	for (C4PropList *pl : dead_pl)
+		pl->Clear();
+	for (C4ValueArray *arr : dead_arr)
+		arr->Reset();
+
+	const size_t collected = dead_pl.size() + dead_arr.size();
+	pinned.clear();
+	return collected;
 }
 
 void C4PropListStatic::RefCompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers) const

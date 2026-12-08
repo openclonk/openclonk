@@ -50,6 +50,7 @@ public:
 	~C4ValueRefSet() = default;
 
 	bool empty() const { return size == 0; }
+	size_t GetSize() const { return size; }
 	size_t count(C4Value *ref) const
 	{
 		if (!capacity) return 0;
@@ -272,8 +273,10 @@ private:
 	C4Set<C4Property> Properties;
 	C4Value prototype;
 	bool constant{false}; // if true, this proplist is not changeable
+	size_t GetRefCount() const { return Refs.GetSize(); }
 	friend class C4Value;
 	friend class C4ScriptHost;
+	friend class C4PropListScript;
 public:
 	int32_t Status{1};
 
@@ -359,6 +362,8 @@ public:
 	bool Delete() override { return true; }
 
 	static void ClearScriptPropLists(); // empty all properties in script-created prop lists. Used on game clear to ensure prop lists with circular references get cleared.
+	static size_t CollectCycles(); // reclaim unreachable circular reference graphs among script proplists and arrays; returns count of collected containers
+	static size_t GetInstanceCount() { return PropLists.GetSize(); }
 
 protected:
 	static C4Set<C4PropListScript *> PropLists;

@@ -20,6 +20,8 @@
 
 #include "network/C4NetIO.h"
 
+constexpr uint16_t C4NetStdPortPuncher = 11115;
+
 enum C4NetpuncherPacketType {
 	PID_Puncher_AssID = 0x51, // Puncher announcing ID to host
 	PID_Puncher_SReq  = 0x52, // Client requesting to be served with punching (for an ID)

@@ -53,13 +53,13 @@ void C4ID::CompileFunc(StdCompiler *comp)
 	if (comp->isSerializer())
 	{
 		assert(v < names.size());
-		comp->String(&names[v][0], names[v].size(), StdCompiler::RCT_ID);
+		std::string name = names[v];
+		comp->String(name, StdCompiler::RCT_ID);
 	}
 	else
 	{
-		char *data;
-		comp->String(&data, StdCompiler::RCT_ID);
+		std::string data;
+		comp->String(data, StdCompiler::RCT_ID);
 		v = C4ID(data).v;
-		StdBuf::DeletePointer(data);
 	}
 }

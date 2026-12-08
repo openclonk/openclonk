@@ -99,7 +99,7 @@ const C4Value C4ScriptGuiWindowAction::ToC4Value(bool first)
 	case C4ScriptGuiWindowActionID::Call:
 		array->SetSize(4);
 		array->SetItem(0, C4Value(action));
-		array->SetItem(1, C4Value(target));
+		array->SetItem(1, target);
 		array->SetItem(2, C4Value(text));
 		array->SetItem(3, value);
 		break;
@@ -109,7 +109,7 @@ const C4Value C4ScriptGuiWindowAction::ToC4Value(bool first)
 		array->SetItem(0, C4Value(action));
 		array->SetItem(1, C4Value(text));
 		array->SetItem(2, C4Value(subwindowID));
-		array->SetItem(3, C4Value(target));
+		array->SetItem(3, target);
 		break;
 
 	case 0: // can actually happen if the action is invalidated
@@ -147,13 +147,14 @@ const C4Value C4ScriptGuiWindowAction::ToC4Value(bool first)
 
 void C4ScriptGuiWindowAction::ClearPointers(C4Object *pObj)
 {
-	C4Object *targetObj = target ? target->GetObject() : nullptr;
+	C4PropList *targetProp = target.getPropList();
+	C4Object *targetObj = targetProp ? targetProp->GetObject() : nullptr;
 
 	if (targetObj == pObj)
 	{
 		// not only forget object, but completely invalidate action
 		action = 0;
-		target = nullptr;
+		target.Set0();
 	}
 	if (nextAction)
 		nextAction->ClearPointers(pObj);
@@ -188,9 +189,9 @@ bool C4ScriptGuiWindowAction::Init(C4ValueArray *array, int32_t index)
 	{
 	case C4ScriptGuiWindowActionID::Call:
 		if (array->GetSize() < 3) return false;
-		target = array->GetItem(1).getPropList();
+		target = C4VPropList(array->GetItem(1).getPropList());
 		text = array->GetItem(2).getStr();
-		if (!target || !text) return false;
+		if (!target.getPropList() || !text) return false;
 		if (array->GetSize() >= 4)
 			value = C4Value(array->GetItem(3));
 		text->IncRef();
@@ -210,7 +211,7 @@ bool C4ScriptGuiWindowAction::Init(C4ValueArray *array, int32_t index)
 		if (!text) return false;
 		text->IncRef();
 		subwindowID = array->GetItem(2).getInt();
-		target = array->GetItem(3).getObj(); // getObj on purpose. Need to validate that.
+		target = C4VObj(array->GetItem(3).getObj()); // getObj on purpose. Need to validate that.
 		break;
 
 	default:
@@ -224,7 +225,7 @@ bool C4ScriptGuiWindowAction::Init(C4ValueArray *array, int32_t index)
 void C4ScriptGuiWindowAction::Execute(C4ScriptGuiWindow *parent, int32_t player, int32_t actionType)
 {
 	assert(parent && "C4ScriptGuiWindow::Execute must always be called with parent");
-	MenuDebugLogF("Excuting action (nextAction: %x, subwID: %d, target: %x, text: %s, type: %d)", nextAction, subwindowID, target, text->GetCStr(), actionType);
+	MenuDebugLogF("Excuting action (nextAction: %x, subwID: %d, target: %x, text: %s, type: %d)", nextAction, subwindowID, target.getPropList(), text->GetCStr(), actionType);
 
 	// invalid ID? can be set by removal of target object
 	if (action)
@@ -242,7 +243,7 @@ void C4ScriptGuiWindowAction::Execute(C4ScriptGuiWindow *parent, int32_t player,
 		{
 		case C4ScriptGuiWindowActionID::Call:
 		{
-			if (!target) // ohject removed in the meantime?
+			if (!target.getPropList()) // ohject removed in the meantime?
 				break;
 			MenuDebugLogF("[ACTION REQUEST] action /call/");
 			// the action needs to be synchronized! Assemble command and put it into control queue!
@@ -257,7 +258,7 @@ void C4ScriptGuiWindowAction::Execute(C4ScriptGuiWindow *parent, int32_t player,
 				window = parent;
 			else if (subwindowID > 0)
 			{
-				C4Object *targetObj = dynamic_cast<C4Object*> (target);
+				C4Object *targetObj = target.getObj();
 				window = main->GetSubWindow(subwindowID, targetObj);
 			}
 			if (window)
@@ -293,9 +294,11 @@ bool C4ScriptGuiWindowAction::ExecuteCommand(int32_t actionID, C4ScriptGuiWindow
 			main = from;
 			from = static_cast<C4ScriptGuiWindow*>(from->GetParent());
 		}
-		MenuDebugLogF("command synced.. target: %x, targetObj: %x, func: %s", target, target->GetObject(), text->GetCStr());
+		C4PropList *targetProp = target.getPropList();
+		if (!targetProp) return false;
+		MenuDebugLogF("command synced.. target: %x, targetObj: %x, func: %s", targetProp, targetProp->GetObject(), text->GetCStr());
 		C4AulParSet Pars(value, C4VInt(player), C4VInt(main->GetID()), C4VInt(parent->GetID()), (parent->target && parent->target->Status) ? C4VObj(parent->target) : C4VNull);
-		target->Call(text->GetCStr(), &Pars);
+		targetProp->Call(text->GetCStr(), &Pars);
 		return true;
 	}
 	if (nextAction)

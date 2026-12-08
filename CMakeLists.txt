@@ -1361,6 +1361,7 @@ if(NOT C4GROUP_TOOL_ONLY)
 		src/netpuncher/C4PuncherHash.h
 		src/netpuncher/main.cpp
 	)
+	target_compile_definitions(netpuncher PRIVATE "USE_CONSOLE")
 
 	target_link_libraries(netpuncher PRIVATE
 		libmisc

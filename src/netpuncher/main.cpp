@@ -17,7 +17,7 @@
 #include "C4Include.h"
 #include "netpuncher/C4PuncherHash.h"
 #include "netpuncher/C4PuncherPacket.h"
-#include "network/C4Network2.h"
+#include "network/C4NetIO.h"
 
 #include <random>
 #include <unordered_map>

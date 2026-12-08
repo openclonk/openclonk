@@ -1860,8 +1860,6 @@ protected:
 	virtual void ProcessInt(int32_t &rInt) = 0;
 	virtual void ProcessBool(bool &rBool) = 0;
 	virtual void ProcessChar(char &rChar) = 0;
-	virtual void ProcessString(char *szString, size_t iMaxLength, bool fIsID) = 0;
-	virtual void ProcessString(char **pszString, bool fIsID) = 0;
 	virtual void ProcessString(std::string &str, bool isID) = 0;
 
 	// value functions
@@ -1887,10 +1885,6 @@ public:
 	void Character(char &rChar) override { if (haveCompleteMatch()) if (!iEntryNr--) ProcessChar(rChar); }
 
 	// The C4ID-Adaptor will set RCT_ID for it's strings (see C4Id.h), so we don't have to guess the type.
-	void String(char *szString, size_t iMaxLength, RawCompileType eType) override
-	{ if (haveCompleteMatch()) if (!iEntryNr--) ProcessString(szString, iMaxLength, eType == StdCompiler::RCT_ID); }
-	void String(char **pszString, RawCompileType eType) override
-	{ if (haveCompleteMatch()) if (!iEntryNr--) ProcessString(pszString, eType == StdCompiler::RCT_ID); }
 	void String(std::string &str, RawCompileType type) override
 	{ if (haveCompleteMatch()) if (!iEntryNr--) ProcessString(str, type == StdCompiler::RCT_ID); }
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override
@@ -1936,10 +1930,6 @@ protected:
 	void ProcessBool(bool &rBool) override { Res = C4VBool(rBool); }
 	void ProcessChar(char &rChar) override { Res = C4VString(FormatString("%c", rChar)); }
 
-	void ProcessString(char *szString, size_t iMaxLength, bool fIsID) override
-	{ Res = (fIsID ? C4VPropList(C4Id2Def(C4ID(szString))) : C4VString(szString)); }
-	void ProcessString(char **pszString, bool fIsID) override
-	{ Res = (fIsID ? C4VPropList(C4Id2Def(C4ID(*pszString))) : C4VString(*pszString)); }
 	void ProcessString(std::string &str, bool fIsID) override
 	{ Res = (fIsID ? C4VPropList(C4Id2Def(C4ID(str.c_str()))) : C4VString(str.c_str())); }
 };

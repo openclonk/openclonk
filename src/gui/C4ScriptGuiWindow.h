@@ -102,7 +102,7 @@ class C4ScriptGuiWindowAction
 	int32_t action{0};
 	C4ScriptGuiWindowAction *nextAction{nullptr}; // a linked list of actions
 	// note: depending on the action not all of the following attributes always have values
-	C4PropList *target{nullptr}; // contains a valid C4Object in case of SetTag, a generic proplist in case of Call
+	C4Value target; // contains a valid C4Object in case of SetTag, a generic proplist in case of Call
 	C4String *text{nullptr}; // can be either a function name to call or a tag to set
 	C4Value value; // arbitrary value used for Call
 	int32_t subwindowID{0};

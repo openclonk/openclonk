@@ -135,3 +135,77 @@ TEST(C4ValueTest, GetSortedLocalPropertiesIgnoreOverridden)
 	EXPECT_EQ(to_names(base->GetSortedLocalProperties("a", grandchild)),
 		(std::vector<std::string>{}));
 }
+
+TEST(C4ValueTest, CycleCollectionPropListAndArray)
+{
+	C4StringTable Strings;
+	// Start from a clean baseline
+	C4PropListScript::CollectCycles();
+	const size_t base_pl = C4PropListScript::GetInstanceCount();
+	const size_t base_arr = C4ValueArray::GetInstanceCount();
+
+	C4RefCntPointer<C4String> k_self = Strings.RegString("self");
+	C4RefCntPointer<C4String> k_other = Strings.RegString("other");
+	C4RefCntPointer<C4String> k_arr = Strings.RegString("arr");
+
+	// 1. Self-referencing proplist cycle
+	{
+		C4Value a(C4PropList::New());
+		a.getPropList()->SetPropertyByS(k_self, a);
+		EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl + 1);
+		// Still reachable from local variable 'a': must NOT be collected
+		EXPECT_EQ(C4PropListScript::CollectCycles(), 0u);
+		EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl + 1);
+	}
+	// 'a' is now out of scope; cycle keeps it alive until CollectCycles()
+	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl + 1);
+	EXPECT_EQ(C4PropListScript::CollectCycles(), 1u);
+	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl);
+
+	// 2. Mutual proplist cycle (A <-> B)
+	{
+		C4Value a(C4PropList::New());
+		C4Value b(C4PropList::New());
+		a.getPropList()->SetPropertyByS(k_other, b);
+		b.getPropList()->SetPropertyByS(k_other, a);
+	}
+	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl + 2);
+	EXPECT_EQ(C4PropListScript::CollectCycles(), 2u);
+	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl);
+
+	// 3. Self-referencing array cycle
+	{
+		C4Value arr(new C4ValueArray(1));
+		arr.getArray()->SetItem(0, arr);
+		EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr + 1);
+		EXPECT_EQ(C4PropListScript::CollectCycles(), 0u);
+	}
+	EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr + 1);
+	EXPECT_EQ(C4PropListScript::CollectCycles(), 1u);
+	EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr);
+
+	// 4. Mixed proplist + array + prototype cycle reachable from a live root
+	{
+		C4Value root(C4PropList::New());
+		{
+			C4Value p1(C4PropList::New());
+			C4Value p2(C4PropList::New(p1.getPropList()));
+			C4Value arr(new C4ValueArray(1));
+			p1.getPropList()->SetPropertyByS(k_arr, arr);
+			arr.getArray()->SetItem(0, p2);
+			root.getPropList()->SetPropertyByS(k_other, p1);
+		}
+		// Entire cycle is reachable from 'root': nothing collected
+		EXPECT_EQ(C4PropListScript::CollectCycles(), 0u);
+		EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl + 3);
+		EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr + 1);
+
+		// Detach cycle from root: p1, p2, and arr become unreachable garbage
+		root.getPropList()->ResetProperty(k_other);
+		EXPECT_EQ(C4PropListScript::CollectCycles(), 3u);
+		EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl + 1);
+		EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr);
+	}
+	EXPECT_EQ(C4PropListScript::GetInstanceCount(), base_pl);
+	EXPECT_EQ(C4ValueArray::GetInstanceCount(), base_arr);
+}

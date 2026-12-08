@@ -81,10 +81,22 @@ public:
 	bool SortByProperty(C4String *prop_name, bool descending=false); // checks that this is an array of all proplists and sorts by values of given property. return false if an element is not a proplist.
 	bool SortByArrayElement(int32_t array_idx, bool descending=false); // checks that this is an array of all arrays and sorts by array elements at index. returns false if an element is not an array or smaller than array_idx+1
 
+	// Intrusive GC tracking list for cycle collection
+	static C4ValueArray *GetFirstGC() { return gc_head; }
+	C4ValueArray *GetNextGC() const { return gc_next; }
+	static size_t GetInstanceCount() { return gc_count; }
+
 private:
+	void RegisterGC();
+	void UnregisterGC();
+
 	std::unique_ptr<C4Value[]> pData;
 	int32_t iSize{0}, iCapacity{0};
 	bool constant{false}; // if true, this array is not changeable
+	C4ValueArray *gc_prev{nullptr};
+	C4ValueArray *gc_next{nullptr};
+	static C4ValueArray *gc_head;
+	static size_t gc_count;
 };
 
 #endif

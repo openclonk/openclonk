@@ -141,9 +141,27 @@ public:
 		RCT_ID        // Like RCT_Idtf (only used for special compilers that treat IDs differently)
 	};
 	// Note that string won't allow '\0' inside the buffer, even with escaped compiling!
-	virtual void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped) = 0;
-	virtual void String(char **pszString, RawCompileType eType = RCT_Escaped) = 0;
 	virtual void String(std::string &str, RawCompileType type = RCT_Escaped) = 0;
+	void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped)
+	{
+		std::string str = isSerializer() ? std::string(szString, strnlen(szString, iMaxLength)) : std::string();
+		String(str, eType);
+		if (isDeserializer())
+		{
+			if (str.size() > iMaxLength)
+			{
+				if (!hasNaming())
+				{
+					excCorrupt("string too long");
+					return;
+				}
+				Warn("string too long, truncated");
+			}
+			const size_t len = std::min(str.size(), iMaxLength);
+			std::memcpy(szString, str.data(), len);
+			szString[len] = '\0';
+		}
+	}
 	virtual void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) = 0;
 
 	// * Position
@@ -426,8 +444,6 @@ public:
 	void Byte(uint8_t &rByte) override { }
 	void Boolean(bool &rBool) override { }
 	void Character(char &rChar) override { }
-	void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped) override { }
-	void String(char **pszString, RawCompileType eType = RCT_Escaped) override { }
 	void String(std::string &str, RawCompileType eType = RCT_Escaped) override {}
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override { }
 };
@@ -458,8 +474,6 @@ public:
 	void Byte(uint8_t &rByte) override;
 	void Boolean(bool &rBool) override;
 	void Character(char &rChar) override;
-	void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped) override;
-	void String(char **pszString, RawCompileType eType = RCT_Escaped) override;
 	void String(std::string &str, RawCompileType eType = RCT_Escaped) override;
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override;
 
@@ -500,8 +514,6 @@ public:
 	void Byte(uint8_t &rByte) override;
 	void Boolean(bool &rBool) override;
 	void Character(char &rChar) override;
-	void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped) override;
-	void String(char **pszString, RawCompileType eType = RCT_Escaped) override;
 	void String(std::string &str, RawCompileType eType = RCT_Escaped) override;
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override;
 
@@ -580,8 +592,6 @@ public:
 	void Boolean(bool &rBool) override;
 	void Character(char &rChar) override;
 	void StringN(const char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped);
-	void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped) override;
-	void String(char **pszString, RawCompileType eType = RCT_Escaped) override;
 	void String(std::string &str, RawCompileType eType = RCT_Escaped) override;
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override;
 
@@ -653,8 +663,6 @@ public:
 	void Byte(uint8_t &rByte) override;
 	void Boolean(bool &rBool) override;
 	void Character(char &rChar) override;
-	void String(char *szString, size_t iMaxLength, RawCompileType eType = RCT_Escaped) override;
-	void String(char **pszString, RawCompileType eType = RCT_Escaped) override;
 	void String(std::string &str, RawCompileType eType = RCT_Escaped) override;
 	void Raw(void *pData, size_t iSize, RawCompileType eType = RCT_Escaped) override;
 

@@ -26,6 +26,7 @@ public:
 	// Add/Remove Reference
 	void IncRef() { RefCnt++; }
 	void DecRef() { if (!--RefCnt) delete this; }
+	unsigned int GetRefCount() const { return RefCnt; }
 protected:
 	// Reference counter
 	unsigned int RefCnt{0};

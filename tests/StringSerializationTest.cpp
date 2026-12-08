@@ -134,3 +134,28 @@ TEST(StringSerializationTest, CharArrayStaysInBounds)
 	EXPECT_TRUE(rejected);
 	EXPECT_EQ(0, std::memcmp("xxxx", holder.Guard, sizeof(holder.Guard)));
 }
+
+TEST(StringSerializationTest, HexAdaptRoundTrip)
+{
+	struct ShaHolder
+	{
+		uint8_t Sha[20]{};
+		void CompileFunc(StdCompiler *comp) { comp->Value(mkNamingAdapt(mkHexAdapt(Sha), "FileSHA")); }
+	};
+	ShaHolder written;
+	for (size_t i = 0; i < sizeof(written.Sha); ++i)
+		written.Sha[i] = static_cast<uint8_t>((i * 13 + 7) & 0xff);
+
+	// INI text round-trip
+	std::string ini = WriteIni(written);
+	EXPECT_NE(ini.find("FileSHA=0714212e3b4855626f7c8996a3b0bdcad7e4f1fe"), std::string::npos);
+	ShaHolder read_ini;
+	ReadIni(read_ini, ini);
+	EXPECT_EQ(0, std::memcmp(written.Sha, read_ini.Sha, sizeof(written.Sha)));
+
+	// Binary round-trip
+	StdCopyBuf bin = DecompileToBuf<StdCompilerBinWrite>(written);
+	ShaHolder read_bin;
+	CompileFromBuf<StdCompilerBinRead>(read_bin, bin);
+	EXPECT_EQ(0, std::memcmp(written.Sha, read_bin.Sha, sizeof(written.Sha)));
+}

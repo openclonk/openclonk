@@ -879,7 +879,8 @@ struct StdEnumAdapt
 				if (pName->Val == rVal)
 				{
 					// Put name
-					pComp->String(const_cast<char **>(&pName->Name), StdCompiler::RCT_Idtf);
+					std::string name(pName->Name);
+					pComp->String(name, StdCompiler::RCT_Idtf);
 					break;
 				}
 			// No name found?
@@ -970,7 +971,8 @@ struct StdBitfieldAdapt
 					// Put "|"
 					if (!fFirst) pComp->Separator(StdCompiler::SEP_VLINE);
 					// Put name
-					pComp->String(const_cast<char **>(&pName->Name), StdCompiler::RCT_Idtf);
+					std::string name(pName->Name);
+					pComp->String(name, StdCompiler::RCT_Idtf);
 					fFirst = false;
 					// Remove bits
 					val &= ~pName->Val;
@@ -1070,19 +1072,42 @@ public:
 	inline void CompileFunc(StdCompiler *pComp) const
 	{
 		if (!pComp->isVerbose())
-			pComp->Raw(pData, iSize);
-		char szData[2+1]; bool deserializing = pComp->isDeserializer();
-		for (size_t i = 0; i < iSize; i++)
 		{
-			uint8_t *pByte = reinterpret_cast<uint8_t *>(pData) + i;
-			if (!deserializing) std::snprintf(szData, sizeof(szData), "%02x", *pByte);
-			pComp->String(szData, 2, StdCompiler::RCT_Idtf);
-			if (deserializing)
+			pComp->Raw(pData, iSize);
+			return;
+		}
+		bool deserializing = pComp->isDeserializer();
+		std::string hex;
+		if (!deserializing)
+		{
+			hex.resize(iSize * 2);
+			static constexpr char digits[] = "0123456789abcdef";
+			const auto *bytes = reinterpret_cast<const uint8_t *>(pData);
+			for (size_t i = 0; i < iSize; i++)
 			{
-				unsigned int b;
-				if (sscanf(szData, "%02x", &b) != 1)
-					pComp->excNotFound(i ? "hexadecimal data: bytes missing!" : "hexadecimal data missing!");
-				*pByte = b;
+				hex[i * 2] = digits[bytes[i] >> 4];
+				hex[i * 2 + 1] = digits[bytes[i] & 0x0f];
+			}
+		}
+		pComp->String(hex, StdCompiler::RCT_Idtf);
+		if (deserializing)
+		{
+			if (hex.size() < iSize * 2)
+				pComp->excNotFound(hex.empty() ? "hexadecimal data missing!" : "hexadecimal data: bytes missing!");
+			if (hex.size() > iSize * 2)
+				pComp->excCorrupt("hexadecimal data: too many bytes!");
+			auto *bytes = reinterpret_cast<uint8_t *>(pData);
+			for (size_t i = 0; i < iSize; i++)
+			{
+				auto parse_nibble = [&](char c) -> int
+				{
+					if (c >= '0' && c <= '9') return c - '0';
+					if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+					if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+					pComp->excCorrupt("hexadecimal data: invalid character!");
+					return 0;
+				};
+				bytes[i] = static_cast<uint8_t>((parse_nibble(hex[i * 2]) << 4) | parse_nibble(hex[i * 2 + 1]));
 			}
 		}
 	}
