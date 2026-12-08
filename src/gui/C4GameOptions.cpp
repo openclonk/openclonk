@@ -123,14 +123,14 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 	CStdFont &rUseFont = fIsPreGame ? C4Startup::Get()->Graphics.BookFont : C4Application::Instance().GraphicsResource.TextFont;
 	uint32_t dwFontClr = fIsPreGame ? C4StartupFontClr : fIsLobby ? C4GUI_FormPanelLabelClr : 0xffffffff;
 	// get size of caption label
-	bool fTabular = pForDlg->IsTabular();
-	int32_t iCaptWidth, iCaptHeight;
+	fTabular = pForDlg->IsTabular();
 	if (fTabular)
 	{
 		// tabular layout: Caption label width by largest caption on runtime; fixed 1/3rd on startup
 		rUseFont.GetTextExtent(LoadResStr("IDS_NET_RUNTIMEJOIN"), iCaptWidth, iCaptHeight, true);
 		if (pForDlg->IsPreGame())
 		{
+			fCaptionThird = true;
 			iCaptWidth = pForDlg->GetItemWidth() * 1 / 3;
 		}
 		else
@@ -165,6 +165,31 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 
 	// final init
 	InitOption(pForDlg);
+}
+
+void C4GameOptionsList::OptionDropdown::UpdateOwnPos()
+{
+	Option::UpdateOwnPos();
+	LayoutSubcomponents();
+}
+
+void C4GameOptionsList::OptionDropdown::LayoutSubcomponents()
+{
+	// the list widens its rows when it hides its scroll bar: keep caption and drop-down filling the row
+	if (!pDropdownList) return;
+	if (!pCaption)
+	{
+		pDropdownList->SetBounds(GetContainedClientRect());
+		return;
+	}
+	const int iHorizontalMargin = 1, iVerticalMargin = 1, iComboMargin = 5;
+	C4GUI::ComponentAligner ca(GetContainedClientRect(), iHorizontalMargin, iVerticalMargin);
+	const int32_t iUseCaptWidth = fCaptionThird ? GetBounds().Wdt / 3 : iCaptWidth;
+	C4Rect rcCaption = fTabular ? ca.GetFromLeft(iUseCaptWidth, iCaptHeight) : ca.GetFromTop(iCaptHeight);
+	if (fTabular) rcCaption.y = (GetBounds().Hgt - iCaptHeight) / 2; // centered next to the drop-down
+	pCaption->SetBounds(rcCaption);
+	ca.ExpandLeft(-iComboMargin);
+	pDropdownList->SetBounds(ca.GetAll());
 }
 
 

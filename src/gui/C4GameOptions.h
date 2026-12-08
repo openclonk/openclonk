@@ -79,9 +79,15 @@ private:
 		OptionDropdown(class C4GameOptionsList *pForDlg, const char *szCaption, bool fReadOnly);
 
 	protected:
-		C4GUI::Label *pCaption;
-		C4GUI::ComboBox *pDropdownList;
+		C4GUI::Label *pCaption{nullptr};
+		C4GUI::ComboBox *pDropdownList{nullptr};
 		bool fReadOnly;
+		// caption layout, kept to lay out the caption and drop-down again when the row is resized
+		bool fTabular{false}, fCaptionThird{false};
+		int32_t iCaptWidth{0}, iCaptHeight{0};
+
+		void UpdateOwnPos() override;
+		void LayoutSubcomponents();
 
 		virtual void DoDropdownFill(C4GUI::ComboBox_FillCB *pFiller) = 0;
 		void OnDropdownFill(C4GUI::ComboBox_FillCB *pFiller)
