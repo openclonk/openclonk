@@ -55,11 +55,6 @@ static std::string PathToUtf8(const fs::path &p)
 }
 
 /* Path & Filename */
-#ifdef _WIN32
-static const char *DirectorySeparators = R"(/\)";
-#else
-static const char *DirectorySeparators = "/";
-#endif
 
 // Return path with terminating backslash appended if not present (like AppendBackslash).
 static std::string PathWithBackslash(const char *szPath)
