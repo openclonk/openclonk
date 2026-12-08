@@ -5,7 +5,7 @@ Leaves existing Scene.material untouched (preserving player-color overlays,
 scrolling textures, and custom shader passes).
 
 Usage:
-  python3 tools/asset-modernize/export_asset.py path/to/model.blend \
+  python3 tools/mesh/export_asset.py path/to/model.blend \
     --out-dir path/to/Object.ocd \
     --skeleton-name WoodenCabin.skeleton
 """

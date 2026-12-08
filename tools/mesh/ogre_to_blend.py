@@ -146,9 +146,13 @@ def parse_ogre_mesh(mesh_path: pathlib.Path) -> dict:
                     geom = None
                     op = 4  # SO_TriList
                     bone_assigns = []
-                    while r.pos + 6 <= sub_end:
+                    # Parse submesh child chunks sequentially via peek rather than
+                    # trusting sclen: legacy Ogre exporters can over-report 0x4000
+                    # chunk length (e.g. +32 bytes), causing r.pos = sub_end to land
+                    # in the middle of the following submesh.
+                    while r.pos + 6 <= chunk_end and r.peek_u16() in (0x5000, 0x4010, 0x4100, 0x4200):
                         sscid, ssclen = r.read_chunk_header()
-                        ss_end = min(sub_end, r.pos - 6 + max(ssclen, 6))
+                        ss_end = min(chunk_end, r.pos - 6 + max(ssclen, 6))
                         if sscid == 0x5000:
                             geom = parse_geometry(r, ss_end)
                         elif sscid == 0x4010:
@@ -166,6 +170,7 @@ def parse_ogre_mesh(mesh_path: pathlib.Path) -> dict:
                         "geometry": geom,
                         "bone_assignments": bone_assigns,
                     })
+                    continue
                 r.pos = sub_end
         r.pos = chunk_end
     return result
