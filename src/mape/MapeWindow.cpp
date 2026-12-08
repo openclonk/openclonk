@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "c4group/C4Group.h"
 #include "mape/MapeWindow.h"
 #include "mape/MapeCodeEditor.h"
 #include "mape/MapeDiskView.h"
