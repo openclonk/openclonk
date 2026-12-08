@@ -20,7 +20,6 @@
 #include "C4Include.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
-#include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 
 #include "game/C4Physics.h"

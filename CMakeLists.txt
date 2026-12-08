@@ -204,73 +204,36 @@ target_link_libraries(libc4script PUBLIC blake2 libmisc)
 # Make sure the bundled blake2.h wins over a system-wide one (e.g. Homebrew libb2 in /opt/homebrew/include)
 target_include_directories(libc4script BEFORE PRIVATE $<TARGET_PROPERTY:blake2,INTERFACE_INCLUDE_DIRECTORIES>)
 
-add_library(libopenclonk STATIC
-	src/c4group/C4Extra.cpp
-	src/c4group/C4Extra.h
-	src/control/C4PlayerInfoConflicts.cpp
-	src/graphics/Bitmap256.cpp
-	src/graphics/Bitmap256.h
-	src/graphics/CSurface8.cpp
-	src/graphics/CSurface8.h
-	src/graphics/StdPNG.cpp
-	src/graphics/StdPNG.h
-	src/gui/C4Folder.cpp
-	src/gui/C4Folder.h
-	src/landscape/C4MapScriptAlgo.cpp
-	src/landscape/C4MassMover.cpp
-	src/landscape/C4MassMover.h
-	src/landscape/C4MaterialList.cpp
-	src/landscape/C4MaterialList.h
-	src/landscape/C4Scenario.cpp
-	src/landscape/C4Scenario.h
-	src/landscape/C4ScenarioSection.cpp
-	src/landscape/C4TextureShape.cpp
-	src/landscape/C4TextureShape.h
-	src/lib/C4NameList.cpp
-	src/lib/C4NameList.h
-	src/lib/C4Stat.cpp
-	src/lib/C4Stat.h
-	src/lib/StdMeshMath.cpp
-	src/lib/StdMeshMath.h
-	src/network/C4Network2Discover.cpp
-	src/network/C4Network2Discover.h
-	src/object/C4Action.cpp
-	src/object/C4FindObject.cpp
-	src/object/C4FindObject.h
-	src/object/C4Id.cpp
-	src/object/C4Id.h
-	src/object/C4InfoCore.cpp
-	src/object/C4InfoCore.h
-	src/object/C4Movement.cpp
-	src/object/C4ObjectPtr.cpp
-	src/object/C4ObjectPtr.h
-	src/object/C4Sector.cpp
-	src/object/C4Sector.h
-	src/object/C4Shape.cpp
-	src/object/C4Shape.h
-	src/platform/C4TimeMilliseconds.cpp
-	src/platform/C4TimeMilliseconds.h
-)
-
-target_link_libraries(libopenclonk PUBLIC openclonk-common)
 if(NOT C4GROUP_TOOL_ONLY)
-	target_link_libraries(libopenclonk PUBLIC tinyxml2::tinyxml2)
-endif()
-if(TARGET PNG::PNG)
-	target_link_libraries(libopenclonk PUBLIC PNG::PNG)
-elseif(PNG_LIBRARIES)
-	target_link_libraries(libopenclonk PUBLIC ${PNG_LIBRARIES})
+	add_library(libopenclonk STATIC
+		${OC_LIBOPENCLONK_SOURCES}
+	)
+
+	target_link_libraries(libopenclonk PUBLIC
+		openclonk-common
+		libc4script
+		libmisc
+		tinyxml2::tinyxml2
+		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
+	)
+	if(TARGET PNG::PNG)
+		target_link_libraries(libopenclonk PUBLIC PNG::PNG)
+	elseif(PNG_LIBRARIES)
+		target_link_libraries(libopenclonk PUBLIC ${PNG_LIBRARIES})
+	endif()
+	target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
 endif()
 
 if(OC_PLATFORM_WEB)
 	foreach(engine_lib libmisc libc4script libopenclonk)
-		target_link_libraries(${engine_lib} PUBLIC openclonk-web-dependencies)
+		if(TARGET ${engine_lib})
+			target_link_libraries(${engine_lib} PUBLIC openclonk-web-dependencies)
+		endif()
 	endforeach()
 endif()
 
 target_compile_definitions(libmisc PRIVATE "COMPILED_AS_C4LIBRARY")
 target_compile_definitions(libc4script PRIVATE "COMPILED_AS_C4LIBRARY")
-target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
 
 ############################################################################
 # Executables
@@ -309,9 +272,9 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
 		${OPENGL_LIBRARIES}
-		libmisc
-		libc4script
 		libopenclonk
+		libc4script
+		libmisc
 	)
 	if(NOT OC_PLATFORM_WEB)
 		target_link_libraries(openclonk PRIVATE
@@ -369,9 +332,9 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		$<$<TARGET_EXISTS:Upnp::Upnp>:Upnp::Upnp>
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
-		libmisc
-		libc4script
 		libopenclonk
+		libc4script
+		libmisc
 	)
 	if(APPLE)
 		target_link_libraries(openclonk-server PRIVATE "-framework Cocoa -framework CoreServices")

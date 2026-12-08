@@ -20,7 +20,6 @@
 #include "game/C4Game.h"
 #include "landscape/C4SolidMask.h"
 
-#include "graphics/C4DrawGL.h"
 #include "graphics/CSurface8.h"
 #include "graphics/StdPNG.h"
 #include "landscape/C4Landscape.h"

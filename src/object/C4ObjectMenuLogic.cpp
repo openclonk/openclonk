@@ -21,7 +21,6 @@
 #include "game/C4Game.h"
 #include "game/C4Application.h"
 #include "c4group/C4Language.h"
-#include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 
 #include "game/C4Viewport.h"

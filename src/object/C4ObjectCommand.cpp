@@ -18,7 +18,6 @@
 /* Logic for C4Object: Commands */
 
 #include "C4Include.h"
-#include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 
 #include "object/C4Command.h"
