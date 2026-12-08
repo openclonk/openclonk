@@ -1187,8 +1187,7 @@ namespace C4GUI
 			if (y < cgo.Y+cgo.TargetY+tHgt+5) tY = std::min<int32_t>(y+5, cgo.TargetY+cgo.Hgt-tHgt); else tY = y-tHgt-5;
 			tX = Clamp<int32_t>(x-tWdt/2, cgo.TargetX+cgo.X, cgo.TargetX+cgo.Wdt-tWdt);
 			// draw tooltip box
-			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-2, C4GUI_ToolTipBGColor);
-			C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-1, C4GUI_ToolTipFrameColor);
+			DrawFormBox(cgo.Surface, tX, tY, tWdt, tHgt, C4GUI_ToolTipBGColor, C4GUI_ToolTipFrameColor);
 			// draw tooltip
 			C4Application::Instance().pDraw->TextOut(sText.c_str()
 , *pUseFont, 1.0f, cgo.Surface, tX+3,tY+1, C4GUI_ToolTipColor, ALeft);
