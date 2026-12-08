@@ -25,8 +25,7 @@ env:
   # only recompiles what changed.
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
-  # Link-time optimization makes linking slow and cannot be cached; Windows
-  # keeps it so that one platform checks an optimized build.
+  # Link-time optimization makes linking slow and cannot be cached (nightly builds still enable LTO).
   CMAKE_LAUNCHERS: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DENABLE_LTO=OFF
 
 jobs:
@@ -272,8 +271,8 @@ jobs:
       - name: Build
         run: |
           New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
-          cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-          cmake --build build --config RelWithDebInfo --target openclonk-server c4group c4script netpuncher tests aul_test StdMeshMath
+          cmake -S . -B build -A x64 -DHEADLESS_ONLY=ON -DENABLE_LTO=OFF -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build --config RelWithDebInfo --parallel --target openclonk-server c4group c4script netpuncher tests aul_test StdMeshMath
       - name: Unit tests
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check
