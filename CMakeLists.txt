@@ -222,9 +222,16 @@ if(NOT C4GROUP_TOOL_ONLY)
 		target_link_libraries(libopenclonk PUBLIC ${PNG_LIBRARIES})
 	endif()
 	target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
-	# libc4script/libmisc reference symbols defined in libopenclonk (e.g. C4Log,
-	# C4AulDebug, C4Reloc); repeat the static archive group for single-pass linkers.
-	set_target_properties(libopenclonk PROPERTIES LINK_INTERFACE_MULTIPLICITY 3)
+	# libopenclonk, libc4script, and libmisc have mutual symbol references
+	# (e.g. libmisc/C4Random -> libc4script/C4RandomRecord, libc4script -> libopenclonk/C4AulDebug).
+	# Keep libopenclonk first so C4Log beats libmisc's C4SimpleLog, and rescan the group on single-pass linkers.
+	if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
+		set(OC_ENGINE_LIBS "$<LINK_GROUP:RESCAN,libopenclonk,libc4script,libmisc>")
+	elseif(UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB)
+		set(OC_ENGINE_LIBS libopenclonk libmisc libc4script libopenclonk libmisc)
+	else()
+		set(OC_ENGINE_LIBS libopenclonk libc4script libmisc)
+	endif()
 endif()
 
 if(OC_PLATFORM_WEB)
@@ -275,9 +282,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
 		${OPENGL_LIBRARIES}
-		libopenclonk
-		libc4script
-		libmisc
+		${OC_ENGINE_LIBS}
 	)
 	if(NOT OC_PLATFORM_WEB)
 		target_link_libraries(openclonk PRIVATE
@@ -335,9 +340,7 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		$<$<TARGET_EXISTS:Upnp::Upnp>:Upnp::Upnp>
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
-		libopenclonk
-		libc4script
-		libmisc
+		${OC_ENGINE_LIBS}
 	)
 	if(APPLE)
 		target_link_libraries(openclonk-server PRIVATE "-framework Cocoa -framework CoreServices")
