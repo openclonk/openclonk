@@ -28,6 +28,35 @@
 #include "landscape/C4Texture.h"
 #include "landscape/C4Landscape.h"
 
+C4ToolsDlg::C4ToolsDlg()
+{
+	Default();
+}
+
+C4ToolsDlg::~C4ToolsDlg()
+{
+	Clear();
+}
+
+void C4ToolsDlg::Clear()
+{
+	C4Application::Instance().Console.ToolsDlgClose();
+	Active = false;
+}
+
+void C4ToolsDlg::Default()
+{
+	Active = false;
+	Tool = SelectedTool = C4TLS_Brush;
+	Grade = C4TLS_GradeDefault;
+	ModeIFT = true;
+	Material = "Earth";
+	Texture = "earth";
+	ModeBack = false;
+	BackMaterial = "Tunnel";
+	BackTexture = "tunnel";
+}
+
 bool C4ToolsDlg::Open()
 {
 	// Create dialog window

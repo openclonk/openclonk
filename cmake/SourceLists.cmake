@@ -136,7 +136,6 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/control/C4RoundResults.h
 	src/control/C4Teams.cpp
 	src/control/C4Teams.h
-	src/editor/C4ConsoleGUICommon.h
 	src/editor/C4ConsoleGUI.h
 	src/editor/C4Console.h
 	src/editor/C4EditCursor.h

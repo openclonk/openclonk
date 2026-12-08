@@ -464,4 +464,9 @@ void C4ToolsDlg::UpdateLandscapeModeCtrls()
 
 void C4ToolsDlg::EnableControls() { /* Handled internally by tool selection */ }
 
-#include "editor/C4ConsoleGUICommon.h"
+C4ConsoleGUI::C4ConsoleGUI()
+{
+	state = std::make_unique<C4ConsoleGUI::State>(this);
+}
+
+C4ConsoleGUI::~C4ConsoleGUI() = default;

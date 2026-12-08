@@ -35,18 +35,6 @@ namespace OpenFileFlags
 class C4ConsoleGUI: public C4Window
 {
 public:
-
-	template<class T> class InternalState
-	{
-	protected:
-		typedef class InternalState<T> Super;
-	private:
-		T *owner;
-	public:
-		InternalState(T *owner): owner(owner) {}
-		T *GetOwner() {return owner;}
-	};
-	
 	enum InfoTextType
 	{
 		CONSOLE_Cursor,

@@ -644,16 +644,9 @@ void C4Console::RegisterRecentInput(const char *input, RecentScriptInputLists se
 }
 
 #ifndef WITH_QT_EDITOR
-class C4ConsoleGUI::State: public C4ConsoleGUI::InternalState<class C4ConsoleGUI>
-{
-	public: State(C4ConsoleGUI *console): Super(console) {}
-};
-class C4ToolsDlg::State: public C4ConsoleGUI::InternalState<class C4ToolsDlg>
-{
-	public: State(C4ToolsDlg* dlg): Super(dlg) {}
-	void Clear() {}
-	void Default() {}
-};
+class C4ConsoleGUI::State {};
+C4ConsoleGUI::C4ConsoleGUI() = default;
+C4ConsoleGUI::~C4ConsoleGUI() = default;
 void C4ConsoleGUI::Execute() {}
 void C4ConsoleGUI::AddViewport(C4ViewportWindow *) {}
 void C4ConsoleGUI::RemoveViewport(C4ViewportWindow *) {}
@@ -714,5 +707,4 @@ void C4ToolsDlg::UpdateTextures() {}
 void C4ToolsDlg::UpdateToolCtrls() {}
 bool C4Viewport::ScrollBarsByViewPosition() {return false;}
 bool C4Viewport::TogglePlayerLock() { PlayerLock = !PlayerLock; return true; }
-#include "editor/C4ConsoleGUICommon.h"
 #endif

@@ -277,15 +277,5 @@ public:
 	State(C4ConsoleGUI *console) : C4ConsoleGUIState(console) {}
 };
 
-class C4ToolsDlg::State : C4ConsoleGUI::InternalState<class C4ToolsDlg>
-{
-public:
-	State(C4ToolsDlg *toolsDlg) : C4ConsoleGUI::InternalState<class C4ToolsDlg>(toolsDlg) {}
-	~State() = default;
-
-	void Clear() {}
-	void Default() {}
-};
-
 #endif // WITH_QT_EDITOR
 #endif // INC_C4ConsoleQtState
