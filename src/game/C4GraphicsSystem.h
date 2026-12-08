@@ -20,8 +20,10 @@
 #ifndef INC_C4GraphicsSystem
 #define INC_C4GraphicsSystem
 
+#include "graphics/C4Shader.h"
 #include "gui/C4MessageBoard.h"
 #include "gui/C4UpperBoard.h"
+#include "lib/StdMeshMaterial.h"
 #include "platform/C4TimeMilliseconds.h"
 
 class C4GraphicsSystem
@@ -31,6 +33,8 @@ public:
 	~C4GraphicsSystem();
 	std::unique_ptr<C4MessageBoard> MessageBoard;
 	C4UpperBoard UpperBoard;
+	C4ScriptShader ScriptShader;
+	StdMeshMatManager MeshMaterialManager;
 	int32_t iRedrawBackground;
 	bool ShowHelp;
 	bool ShowVertices;
@@ -91,5 +95,4 @@ public:
 	friend class C4FullScreen;
 };
 
-extern C4GraphicsSystem GraphicsSystem;
 #endif

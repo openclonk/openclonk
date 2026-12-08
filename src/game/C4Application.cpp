@@ -38,6 +38,7 @@
 #include "game/C4GraphicsSystem.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
+#include "graphics/C4Surface.h"
 #include "graphics/StdPNG.h"
 #include "gui/C4GameLobby.h"
 #include "gui/C4GfxErrorDlg.h"
@@ -85,6 +86,10 @@ void FlushUnfulfilledDebugCaptures()
 const std::string C4Application::Revision{ C4REVISION };
 
 C4Application::C4Application():
+		pTexMgr(std::make_unique<C4TexMgr>()),
+		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
+		TexMgr(*pTexMgr),
+		GraphicsSystem(*pGraphicsSystem),
 		IRCClient(ApplicationIRCClient)
 {
 }
@@ -672,7 +677,7 @@ bool C4Application::PreInit()
 	// init loader: Black screen for first start if a video is to be shown; otherwise default spec
 	if (fUseStartupDialog && !isEditor)
 	{
-		if (!::GraphicsSystem.InitLoaderScreen(C4CFN_StartupBackgroundMain))
+		if (!GraphicsSystem.InitLoaderScreen(C4CFN_StartupBackgroundMain))
 			{ LogFatal(LoadResStr("IDS_PRC_ERRLOADER")); return false; }
 	}
 	Game.SetInitProgress(fUseStartupDialog ? 20.0f : 2.0f);
@@ -983,7 +988,7 @@ void C4Application::Draw()
 		for (const auto &path : pending)
 		{
 			CPNGFile::WaitForSaves();
-			bool captured = ::GraphicsSystem.DoSaveScreenshot(true, path.c_str(), 1.0f);
+			bool captured = GraphicsSystem.DoSaveScreenshot(true, path.c_str(), 1.0f);
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=world ok=%d render=%d game=%d state=%s path=%s",
 			     (captured && FileExists(path.c_str())) ? 1 : 0,
@@ -1685,7 +1690,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		Application.GameTick();
 		simAccumulator = Duration::zero();
 		lastSimAdvanced = false;
-		GraphicsSystem.SetRenderAlpha(1.0f);
+		Application.GraphicsSystem.SetRenderAlpha(1.0f);
 		nextRenderTime = Clock::now();
 		lastTime = nextRenderTime;
 #ifdef _WIN32
@@ -1701,7 +1706,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		lastSimAdvanced = Application.GameTick();
 		Application.CaptureFrameIfDue();
 		simAccumulator = Duration::zero();
-		GraphicsSystem.SetRenderAlpha(1.0f);
+		Application.GraphicsSystem.SetRenderAlpha(1.0f);
 
 		if (!Game.DoSkipFrame)
 		{
@@ -1779,13 +1784,13 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		}
 		else
 		{
-			GraphicsSystem.SetRenderAlpha(alpha);
+			Application.GraphicsSystem.SetRenderAlpha(alpha);
 			const TimePoint tPreDraw = Clock::now();
 			Application.Draw();
 			const TimePoint tPostDraw = Clock::now();
 
 			// Detect non-blocking VSync (e.g. software renderer or driver override) so we don't busy-spin
-			if (GraphicsSystem.DidDrawLastFrame() && Config.Graphics.VSync && Config.Graphics.MaxFPS == 0
+			if (Application.GraphicsSystem.DidDrawLastFrame() && Config.Graphics.VSync && Config.Graphics.MaxFPS == 0
 				&& !Application.isEditor && pDraw && pDraw->IsVSyncActive())
 			{
 				const Duration drawTime = std::chrono::duration_cast<Duration>(tPostDraw - tPreDraw);

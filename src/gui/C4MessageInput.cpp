@@ -648,8 +648,8 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			pLobby->ClearLog();
 		}
 		// fullscreen
-		else if (::GraphicsSystem.MessageBoard)
-			::GraphicsSystem.MessageBoard->ClearLog();
+		else if (Application.GraphicsSystem.MessageBoard)
+			Application.GraphicsSystem.MessageBoard->ClearLog();
 		else
 		{
 			// EM mode
@@ -754,7 +754,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	{
 		double zoom = atof(pCmdPar);
 		if (zoom<=0) zoom = 2;
-		::GraphicsSystem.SaveScreenshot(true, zoom);
+		Application.GraphicsSystem.SaveScreenshot(true, zoom);
 		return true;
 	}
 

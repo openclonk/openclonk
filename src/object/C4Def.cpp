@@ -18,6 +18,7 @@
 /* Object definition */
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
 #include "config/C4Config.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
@@ -490,7 +491,7 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 	
 	for (const auto &mat : mesh_materials)
 	{
-		::MeshMaterialManager.Remove(mat, &gfx_backup->GetUpdater());
+		Application.GraphicsSystem.MeshMaterialManager.Remove(mat, &gfx_backup->GetUpdater());
 	}
 	mesh_materials.clear();
 	while (hGroup.FindNextEntry(C4CFN_DefMaterials, &MaterialFilename, nullptr, !MaterialFilename.empty()))
@@ -501,7 +502,7 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 			{
 				std::string buf = hGroup.GetName();
 				buf += "/"; buf += MaterialFilename;
-				auto new_materials = ::MeshMaterialManager.Parse(material->c_str(), buf.c_str(), loader);
+				auto new_materials = Application.GraphicsSystem.MeshMaterialManager.Parse(material->c_str(), buf.c_str(), loader);
 				mesh_materials.insert(new_materials.begin(), new_materials.end());
 			}
 			catch (const StdMeshMaterialError& ex)

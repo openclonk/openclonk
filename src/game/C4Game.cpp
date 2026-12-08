@@ -412,7 +412,7 @@ bool C4Game::PreInit()
 	Game.SetInitProgress(33.0f);
 
 	// Graphics system (required for GUI)
-	if (!GraphicsSystem.Init())
+	if (!Application.GraphicsSystem.Init())
 	{
 		LogFatal(LoadResStr("IDS_ERR_NOGFXSYS"));
 		return false;
@@ -471,7 +471,7 @@ bool C4Game::Init()
 	if (pJoinReference || !DirectJoinAddress.empty())
 	{
 
-		if (!GraphicsSystem.pLoaderScreen)
+		if (!Application.GraphicsSystem.pLoaderScreen)
 		{
 			// init extra; needed for loader screen
 			Log(LoadResStr("IDS_PRC_INITEXTRA"));
@@ -482,7 +482,7 @@ bool C4Game::Init()
 			}
 
 			// init loader
-			if (!Application.isEditor && !GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
+			if (!Application.isEditor && !Application.GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
 			{
 				LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
 				return false;
@@ -586,7 +586,7 @@ bool C4Game::Init()
 		}
 
 		// init loader
-		if (!Application.isEditor && !GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
+		if (!Application.isEditor && !Application.GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
 		{
 			LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
 			return false;
@@ -671,7 +671,7 @@ bool C4Game::Init()
 	pNetworkStatistics = std::make_unique<C4Network2Stats>();
 
 	// clear loader screen
-	GraphicsSystem.pLoaderScreen.reset();
+	Application.GraphicsSystem.pLoaderScreen.reset();
 
 	// game running now!
 	IsRunning = true;
@@ -687,7 +687,7 @@ bool C4Game::Init()
 	SetInitProgress(100);
 
 	// and redraw background
-	GraphicsSystem.InvalidateBg();
+	Application.GraphicsSystem.InvalidateBg();
 
 	// Notify editor
 	Console.InitGame();
@@ -823,11 +823,11 @@ void C4Game::Clear()
 	// Clear remaining graphics
 #ifndef USE_CONSOLE
 	::GraphicsResource.FontLoader.Clear();
-	if (!ScriptShader.IsEmpty())
-		::MeshMaterialManager.ClearShaderCache();
+	if (!Application.GraphicsSystem.ScriptShader.IsEmpty())
+		Application.GraphicsSystem.MeshMaterialManager.ClearShaderCache();
 #endif
-	::MeshMaterialManager.Clear();
-	GraphicsSystem.Clear();
+	Application.GraphicsSystem.MeshMaterialManager.Clear();
+	Application.GraphicsSystem.Clear();
 
 	// global fullscreen class is not cleared, because it holds the carrier window
 	// but the menu must be cleared (maybe move Fullscreen.Menu somewhere else?)
@@ -1021,13 +1021,13 @@ void C4Game::InitFullscreenComponents(bool is_running)
 	// fullscreen message board
 	C4Facet cgo;
 	cgo.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
-	GraphicsSystem.MessageBoard->Init(cgo, !is_running);
+	Application.GraphicsSystem.MessageBoard->Init(cgo, !is_running);
 	if (is_running)
 	{
 		// running game: Message board upper board and viewports
 		C4Facet cgo2;
 		cgo2.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
-		GraphicsSystem.UpperBoard.Init(cgo2);
+		Application.GraphicsSystem.UpperBoard.Init(cgo2);
 		::Viewports.RecalculateViewports();
 	}
 }
@@ -1863,7 +1863,7 @@ void C4GameSec1Timer::OnSec1Timer()
 	}
 	Game.FPS = Game.cFPS;
 	Game.cFPS = 0;
-	GraphicsSystem.OnSec1Timer();
+	Application.GraphicsSystem.OnSec1Timer();
 }
 
 void C4Game::Default()
@@ -1904,7 +1904,7 @@ void C4Game::Default()
 	DefaultRanks.Default();
 	MassMover.Default();
 	PXS.Default();
-	GraphicsSystem.Default();
+	Application.GraphicsSystem.Default();
 	C4S.Default();
 	Messages.Default();
 	MessageInput.Default();
@@ -2513,14 +2513,14 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	if (ItemIdentical(ScenarioFilename.c_str(), save_path.c_str()))
 	{
 		StartSoundEffect("UI::Error");
-		::GraphicsSystem.FlashMessage(LoadResStr("IDS_GAME_NOSAVEONCURR"));
+		Application.GraphicsSystem.FlashMessage(LoadResStr("IDS_GAME_NOSAVEONCURR"));
 		Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 		return false;
 	}
 
 	// Wait message
 	Log(LoadResStr("IDS_HOLD_SAVINGGAME"));
-	GraphicsSystem.MessageBoard->EnsureLastMessage();
+	Application.GraphicsSystem.MessageBoard->EnsureLastMessage();
 
 	// Save to target scenario file
 	C4GameSaveSavegame game_save;
@@ -2844,7 +2844,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(12);
 
 		// Definitions
-		GraphicsSystem.MessageBoard->FlushStartup();
+		Application.GraphicsSystem.MessageBoard->FlushStartup();
 		if (!InitDefs())
 		{
 			return false;
@@ -2885,7 +2885,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// (Theoretically, PlayerControlDefaultAssignmentSets could be cleared now. However, the amount of memory used is negligible)
 
 		// Link scripts
-		GraphicsSystem.MessageBoard->FlushStartup();
+		Application.GraphicsSystem.MessageBoard->FlushStartup();
 		if (!LinkScriptEngine())
 		{
 			return false;
@@ -2932,7 +2932,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	}
 	// Landscape
 	Log(LoadResStr("IDS_PRC_LANDSCAPE"));
-	GraphicsSystem.MessageBoard->FlushStartup();
+	Application.GraphicsSystem.MessageBoard->FlushStartup();
 	bool landscape_loaded = false;
 	if (!Landscape.Init(group, init_mode != IM_Normal, load_sky, landscape_loaded, !!C4S.Head.SaveGame))
 	{
@@ -3819,21 +3819,21 @@ bool C4Game::InitKeyboard()
 
 	// globals
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F3                ), "MusicToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4MusicSystem>   (Application.MusicSystem, &C4MusicSystem::ToggleOnOff)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9                ), "Screenshot",             C4KeyScope(KEYSCOPE_Fullscreen | KEYSCOPE_Gui), new C4KeyCBEx<C4GraphicsSystem, bool>(GraphicsSystem, false, &C4GraphicsSystem::SaveScreenshotKey)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9,   KEYS_Control), "ScreenshotEx",           KEYSCOPE_Fullscreen, new C4KeyCBEx<C4GraphicsSystem, bool>(GraphicsSystem, true, &C4GraphicsSystem::SaveScreenshotKey)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9                ), "Screenshot",             C4KeyScope(KEYSCOPE_Fullscreen | KEYSCOPE_Gui), new C4KeyCBEx<C4GraphicsSystem, bool>(Application.GraphicsSystem, false, &C4GraphicsSystem::SaveScreenshotKey)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9,   KEYS_Control), "ScreenshotEx",           KEYSCOPE_Fullscreen, new C4KeyCBEx<C4GraphicsSystem, bool>(Application.GraphicsSystem, true, &C4GraphicsSystem::SaveScreenshotKey)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_C,      KEYS_Alt), "ToggleChat",             C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4Game>   (*this, &C4Game::ToggleChat)));
 
 	// main ingame
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F1                ), "ToggleShowHelp",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(GraphicsSystem, &C4GraphicsSystem::ToggleShowHelp)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F1                ), "ToggleShowHelp",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowHelp)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F4                ), "NetClientListDlgToggle", KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Network, &C4Network2::ToggleClientListDlg)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5                ), "ZoomIn",                 KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (::Viewports, &C4ViewportList::ViewportZoomIn)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6                ), "ZoomOut",                KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (::Viewports, &C4ViewportList::ViewportZoomOut)));
 
 	// debug mode & debug displays
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5,   KEYS_Control), "DbgModeToggle",          KEYSCOPE_Generic,    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleDebugMode)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6,   KEYS_Control), "DbgShowVtxToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(GraphicsSystem, &C4GraphicsSystem::ToggleShowVertices)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F7,   KEYS_Control), "DbgShowActionToggle",    KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(GraphicsSystem, &C4GraphicsSystem::ToggleShowAction)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F8,   KEYS_Control), "DbgShow8BitSurface", KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(GraphicsSystem, &C4GraphicsSystem::ToggleShow8BitSurface)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6,   KEYS_Control), "DbgShowVtxToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowVertices)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F7,   KEYS_Control), "DbgShowActionToggle",    KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowAction)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F8,   KEYS_Control), "DbgShow8BitSurface", KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShow8BitSurface)));
 
 	// playback speed - improve...
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ADD,      KEYS_Shift), "GameSpeedUp",          KEYSCOPE_Generic,    new C4KeyCB  <C4Game>          (*this, &C4Game::SpeedUp)));
@@ -3895,7 +3895,7 @@ bool C4Game::InitKeyboard()
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, -1, &C4GameControl::KeyAdjustControlRate)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateUp",             KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, +1, &C4GameControl::KeyAdjustControlRate)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetAllowJoinToggle",     KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Network, &C4Network2::ToggleAllowJoin)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetStatsToggle",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(GraphicsSystem, &C4GraphicsSystem::ToggleShowNetStatus)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetStatsToggle",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowNetStatus)));
 
 	// load any custom keysboard overloads
 	KeyboardInput.LoadCustomConfig();
@@ -4393,7 +4393,7 @@ void C4Game::SetInitProgress(float to_progress)
 	if (InitProgress > LastInitProgress)
 	{
 		LastInitProgress = InitProgress;
-		GraphicsSystem.MessageBoard->LogNotify();
+		Application.GraphicsSystem.MessageBoard->LogNotify();
 	}
 	// Cheap hack to get the Console window updated while loading
 	// (unless game is running, i.e. section change - section change would be quick and timer execution can mess with things unpredictably)
@@ -4664,15 +4664,15 @@ bool C4Game::ToggleDebugMode()
 	// debug mode not allowed
 	if (!Parameters.AllowDebug && !DebugMode)
 	{
-		GraphicsSystem.FlashMessage(LoadResStr("IDS_MSG_DEBUGMODENOTALLOWED"));
+		Application.GraphicsSystem.FlashMessage(LoadResStr("IDS_MSG_DEBUGMODENOTALLOWED"));
 		return false;
 	}
 	DebugMode = !DebugMode;
 	if (!DebugMode)
 	{
-		GraphicsSystem.DeactivateDebugOutput();
+		Application.GraphicsSystem.DeactivateDebugOutput();
 	}
-	GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_DEBUGMODE"), DebugMode);
+	Application.GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_DEBUGMODE"), DebugMode);
 	return true;
 }
 
@@ -4894,7 +4894,7 @@ bool C4Game::SpeedUp()
 	// Use /fast to set to even higher speeds.
 	FrameSkip = Clamp<int32_t>(FrameSkip + 1, 1, 50);
 	FullSpeed = true;
-	GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
+	Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
 	return true;
 }
 
@@ -4905,7 +4905,7 @@ bool C4Game::SlowDown()
 	{
 		FullSpeed = false;
 	}
-	GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
+	Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
 	return true;
 }
 

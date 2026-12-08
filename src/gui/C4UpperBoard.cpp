@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "gui/C4UpperBoard.h"
@@ -88,7 +89,7 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// FPS (render FPS and simulation TPS)
 	if (Config.General.FPS)
 	{
-		cTimeString = FormatString("%d FPS (%d TPS)", GraphicsSystem.GetRenderFPS(), Game.FPS);
+		cTimeString = FormatString("%d FPS (%d TPS)", Application.GraphicsSystem.GetRenderFPS(), Game.FPS);
 		const int32_t fps_right = C4GUI::GetScreenWdt() - (iRightOff - 1) * TextWidth - (Config.Graphics.ShowClock ? 45 : 25);
 		pDraw->TextOut(cTimeString.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}

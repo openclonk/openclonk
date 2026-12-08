@@ -23,7 +23,6 @@
 #include "editor/C4Console.h"
 #include "object/C4DefList.h"
 #include "game/C4FullScreen.h"
-#include "game/C4GraphicsSystem.h"
 #include "game/C4Game.h"
 #include "object/C4GameObjects.h"
 #include "c4group/C4LangStringTable.h"
@@ -58,7 +57,6 @@ C4MaterialMap MaterialMap;
 C4PlayerList Players;
 C4Landscape Landscape;
 // make sure C4Game reference members are initialized before Game because otherwise they're acccessed in C4Game::Default before initialization
-C4GraphicsSystem GraphicsSystem;
 C4Game         Game;
 C4Network2     Network;
 

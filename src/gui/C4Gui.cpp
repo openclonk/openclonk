@@ -647,7 +647,7 @@ namespace C4GUI
 	{
 		// redraw fullscreen BG if dlgs are dragged around in shared mode
 		if (!IsExclusive())
-			::GraphicsSystem.InvalidateBg();
+			Application.GraphicsSystem.InvalidateBg();
 	}
 
 	void Screen::ShowDialog(Dialog *pDlg, bool fFade)
@@ -728,7 +728,7 @@ namespace C4GUI
 			if (pActiveDlg && pActiveDlg->IsInputBlockedByFade()) pActiveDlg = nullptr;
 		}
 		// redraw background; clip update
-		::GraphicsSystem.InvalidateBg(); UpdateMouseFocus();
+		Application.GraphicsSystem.InvalidateBg(); UpdateMouseFocus();
 	}
 
 	void Screen::RecheckActiveDialog()
@@ -792,8 +792,8 @@ namespace C4GUI
 			Dialog *pFSDlg = GetFullscreenDialog(false);
 			if (!pFSDlg || !pFSDlg->HasBackground())
 			{
-				if (::GraphicsSystem.pLoaderScreen)
-					::GraphicsSystem.pLoaderScreen->Draw(cgo, C4LoaderScreen::Flag::BACKGROUND);
+				if (Application.GraphicsSystem.pLoaderScreen)
+					Application.GraphicsSystem.pLoaderScreen->Draw(cgo, C4LoaderScreen::Flag::BACKGROUND);
 				else
 					// loader not yet loaded: black BG
 					pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt+1, cgo.Hgt+1, 0x00000000);
@@ -1077,7 +1077,7 @@ namespace C4GUI
 			pDraw->TextOut(sText.c_str()
 , *pUseFont, 1.0f, cgo.Surface, tX+3,tY+1, C4GUI_ToolTipColor, ALeft);
 			// while there's a tooltip, redraw the bg, because it might overlap
-			::GraphicsSystem.InvalidateBg();
+			Application.GraphicsSystem.InvalidateBg();
 		}
 	}
 

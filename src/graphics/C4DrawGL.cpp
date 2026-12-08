@@ -17,6 +17,7 @@
 /* OpenGL implementation of NewGfx */
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
 #include "config/C4Config.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4DrawGL.h"
@@ -879,7 +880,7 @@ bool CStdGL::InvalidateDeviceObjects()
 	}
 
 	// invalidate cross-round GL caches before context destruction / MSAA recreation
-	::MeshMaterialManager.ClearShaderCache();
+	Application.GraphicsSystem.MeshMaterialManager.ClearShaderCache();
 	C4LandscapeRenderGL::ClearMaterialTextureCache();
 	C4MaterialTextureCache::ClearSurfaces();
 

@@ -2407,12 +2407,12 @@ static bool FnResetGamma(C4PropList * _this, long iRampIndex)
 static Nillable<long> FnAddFragmentShader(C4PropList * _this, C4String * name, C4String * shader)
 {
 	if (!name || !shader) return C4Void();
-	return ScriptShader.Add(name->GetCStr(), C4ScriptShader::FragmentShader, shader->GetCStr());
+	return Application.GraphicsSystem.ScriptShader.Add(name->GetCStr(), C4ScriptShader::FragmentShader, shader->GetCStr());
 }
 
 static bool FnRemoveShader(C4PropList * _this, long id)
 {
-	return ScriptShader.Remove(id);
+	return Application.GraphicsSystem.ScriptShader.Remove(id);
 }
 
 // undocumented!
@@ -2592,7 +2592,7 @@ static bool FnSetPreSend(C4PropList * _this, long iToVal, C4String *pNewName)
 	if (!szClient || !*szClient || WildcardMatch(szClient, Game.Clients.getLocalName()))
 	{
 		::Control.Network.setTargetFPS(iToVal);
-		::GraphicsSystem.FlashMessage(FormatString("TargetFPS: %ld", iToVal).c_str());
+		Application.GraphicsSystem.FlashMessage(FormatString("TargetFPS: %ld", iToVal).c_str());
 	}
 	return true;
 }

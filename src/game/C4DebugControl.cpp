@@ -2199,7 +2199,7 @@ void C4DebugControl::OnAfterDraw()
 	for (const auto &req : pending)
 	{
 		CPNGFile::WaitForSaves();
-		bool ok = ::GraphicsSystem.DoSaveScreenshot(true, req.path.c_str(), req.zoom);
+		bool ok = Application.GraphicsSystem.DoSaveScreenshot(true, req.path.c_str(), req.zoom);
 		CPNGFile::WaitForSaves();
 		bool exists = ok && FileExists(req.path.c_str());
 		if (exists)

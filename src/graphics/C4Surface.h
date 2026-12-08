@@ -289,6 +289,4 @@ public:
 	void IntUnlock(); // undo internal lock
 };
 
-extern C4TexMgr *pTexMgr;
-
 #endif

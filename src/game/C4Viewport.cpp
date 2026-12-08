@@ -372,7 +372,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	}
 
 	// Draw PathFinder
-	if (::GraphicsSystem.ShowPathfinder)
+	if (Application.GraphicsSystem.ShowPathfinder)
 	{
 		Game.PathFinder.Draw(cgo);
 	}
@@ -384,7 +384,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	}
 
 	// Lights overlay
-	if (::GraphicsSystem.ShowLights && pFoW)
+	if (Application.GraphicsSystem.ShowLights && pFoW)
 	{
 		pFoW->Render(&cgo);
 	}
@@ -435,7 +435,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		DrawOverlay(gui_cgo, GameZoom);
 
 		// Netstats
-		if (::GraphicsSystem.ShowNetstatus)
+		if (Application.GraphicsSystem.ShowNetstatus)
 		{
 			::Network.DrawStatus(gui_cgo);
 		}
@@ -854,7 +854,7 @@ bool C4Viewport::Init(int32_t for_player, bool set_temporary_only)
 		// Owned viewport: clear any flash message explaining observer menu
 		if (ValidPlr(for_player))
 		{
-			::GraphicsSystem.FlashMessage("");
+			Application.GraphicsSystem.FlashMessage("");
 		}
 	}
 
@@ -1273,7 +1273,7 @@ void C4ViewportList::RecalculateViewports()
 	ViewportArea.Set(FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenPixelWdt(), C4GUI::GetScreenPixelHgt() - border_top);
 
 	// Redraw flag
-	::GraphicsSystem.InvalidateBg();
+	Application.GraphicsSystem.InvalidateBg();
 #ifdef _WIN32
 	// reset mouse clipping
 	ClipCursor(nullptr);

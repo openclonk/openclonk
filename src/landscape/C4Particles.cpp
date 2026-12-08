@@ -1057,7 +1057,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 
 	// Push the new vertex data (interpolated between previous and current tick when alpha < 1)
 	const size_t totalVertices = static_cast<size_t>(C4Particle::DrawingData::vertexCountPerParticle) * particleCount;
-	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 	const C4Particle::DrawingData::Vertex *uploadVertices = &vertexCoordinates[0];
 	if (alpha < 1.0f && prevVertexCoordinates.size() >= totalVertices)
 	{

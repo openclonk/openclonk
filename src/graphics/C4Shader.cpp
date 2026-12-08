@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
 #include "c4group/C4GroupSet.h"
 #include "config/C4Config.h"
 #include "C4ForbidLibraryCompilation.h"
@@ -109,7 +110,7 @@ void C4Shader::SetScriptCategories(const std::vector<std::string>& categories)
 
 void C4Shader::LoadScriptSlices()
 {
-	ScriptShaders = ScriptShader.GetShaderIDs(Categories);
+	ScriptShaders = Application.GraphicsSystem.ScriptShader.GetShaderIDs(Categories);
 	for (auto& id : ScriptShaders)
 	{
 		LoadScriptSlice(id);
@@ -119,7 +120,7 @@ void C4Shader::LoadScriptSlices()
 
 void C4Shader::LoadScriptSlice(int id)
 {
-	auto& s = ScriptShader.shaders.at(id);
+	auto& s = Application.GraphicsSystem.ScriptShader.shaders.at(id);
 	switch (s.type)
 	{
 	case C4ScriptShader::VertexShader:
@@ -457,7 +458,7 @@ bool C4Shader::Refresh()
 	// Update last refresh. Keep a local copy around though to identify added script shaders.
 	LastRefresh = C4TimeMilliseconds::Now();
 
-	auto next = ScriptShader.GetShaderIDs(Categories);
+	auto next = Application.GraphicsSystem.ScriptShader.GetShaderIDs(Categories);
 	std::set<int> toAdd, toRemove;
 	std::set_difference(ScriptShaders.begin(), ScriptShaders.end(), next.begin(), next.end(), std::inserter(toRemove, toRemove.end()));
 	std::set_difference(next.begin(), next.end(), ScriptShaders.begin(), ScriptShaders.end(), std::inserter(toAdd, toAdd.end()));
@@ -747,7 +748,7 @@ void C4ShaderCall::Start()
 
 	// Possibly refresh shader (use cached per-frame timestamp when available to avoid a clock query per draw call)
 	const C4TimeMilliseconds now = C4Shader::FrameTime.IsInfinite() ? C4TimeMilliseconds::Now() : C4Shader::FrameTime;
-	if (ScriptShader.LastUpdate > pShader->LastRefresh || now > pShader->LastRefresh + C4Shader_RefreshInterval)
+	if (Application.GraphicsSystem.ScriptShader.LastUpdate > pShader->LastRefresh || now > pShader->LastRefresh + C4Shader_RefreshInterval)
 		const_cast<C4Shader *>(pShader)->Refresh();
 
 	// Activate shader (cached on current context to avoid redundant glUseProgram calls)
@@ -766,9 +767,6 @@ void C4ShaderCall::Finish()
 }
 
 #endif
-
-// global instance
-C4ScriptShader ScriptShader;
 
 std::set<int> C4ScriptShader::GetShaderIDs(const std::vector<std::string>& cats)
 {

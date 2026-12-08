@@ -16,6 +16,7 @@
 // graphics used by object definitions (object and portraits)
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
 #include "c4group/C4Language.h"
 #include "object/C4DefGraphics.h"
 
@@ -396,11 +397,11 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), ::MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), Application.GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
 		}
 		else
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), ::MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), Application.GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
 		}
 
 		Mesh->SetLabel(pDef->id.ToString());
@@ -826,7 +827,7 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 }
 
 C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup():
-	MeshMaterialUpdate(::MeshMaterialManager),
+	MeshMaterialUpdate(Application.GraphicsSystem.MeshMaterialManager),
 	MeshAnimationUpdate(::Definitions.GetSkeletonLoader())
 {
 }
@@ -843,13 +844,13 @@ void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 
 	// Remove all mesh materials that were loaded from this definition
 	C4Def* pDef = pGfx->pDef;
-	for(StdMeshMatManager::Iterator iter = ::MeshMaterialManager.Begin(); iter != MeshMaterialManager.End(); )
+	for(StdMeshMatManager::Iterator iter = Application.GraphicsSystem.MeshMaterialManager.Begin(); iter != Application.GraphicsSystem.MeshMaterialManager.End(); )
 	{
 		std::string Filename = pDef->Filename;
 		Filename += "/"; Filename += GetFilename(iter->FileName.c_str());
 
 		if(Filename == std::string_view(iter->FileName))
-			iter = ::MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
+			iter = Application.GraphicsSystem.MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
 		else
 			++iter;
 	}

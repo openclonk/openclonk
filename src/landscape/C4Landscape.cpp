@@ -18,6 +18,7 @@
  /* Handles landscape and sky */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -378,9 +379,9 @@ void C4Landscape::Draw(C4TargetFacet &cgo, C4FoWRegion *pLight)
 		clrMod = p->Modulation;
 	}
 	// blit landscape
-	if (::GraphicsSystem.Show8BitSurface == 1)
+	if (Application.GraphicsSystem.Show8BitSurface == 1)
 		pDraw->Blit8Fast(p->Surface8.get(), cgo.TargetX, cgo.TargetY, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt);
-	else if (::GraphicsSystem.Show8BitSurface == 2)
+	else if (Application.GraphicsSystem.Show8BitSurface == 2)
 		pDraw->Blit8Fast(p->Surface8Bkg.get(), cgo.TargetX, cgo.TargetY, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt);
 	else if (p->pLandscapeRender)
 	{

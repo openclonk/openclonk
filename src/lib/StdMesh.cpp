@@ -15,6 +15,8 @@
  */
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
+#include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "lib/StdMesh.h"
 #include "lib/StdAdaptors.h"
@@ -819,7 +821,7 @@ void StdSubMeshInstance::CompileFunc(StdCompiler* pComp)
 		pComp->Value(mkNamingAdapt(material_name, "Material"));
 		if(material_name != Material->Name)
 		{
-			const StdMeshMaterial* material = ::MeshMaterialManager.GetMaterial(material_name.c_str());
+			const StdMeshMaterial* material = Application.GraphicsSystem.MeshMaterialManager.GetMaterial(material_name.c_str());
 			if(!material)
 			{
 				pComp->excCorrupt(R"(There is no such material with name "%s")", material_name.c_str());

@@ -612,6 +612,4 @@ private:
 	std::map<std::string, std::shared_ptr<C4Shader>> CompiledShaderCache;
 };
 
-extern StdMeshMatManager MeshMaterialManager;
-
 #endif

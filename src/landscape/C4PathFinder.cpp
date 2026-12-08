@@ -44,6 +44,7 @@
 */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "landscape/C4TransferZone.h"
 #include "landscape/C4PathFinder.h"
 
@@ -608,13 +609,13 @@ bool C4PathFinder::Execute()
 	if (iRays>=C4PF_MaxRay) return false;
 
 	// Draw
-	if (::GraphicsSystem.ShowPathfinder)
+	if (Application.GraphicsSystem.ShowPathfinder)
 	{
 		static int32_t iDelay=0;
 		iDelay++; if (iDelay>C4PF_Draw_Rate)
 		{
 			iDelay=0;
-			::GraphicsSystem.Execute();
+			Application.GraphicsSystem.Execute();
 		}
 	}
 

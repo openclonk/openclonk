@@ -129,8 +129,8 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 	}
 
 	// messageboard
-	ScrollUpBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_UP, KEYS_Shift), "MsgBoardScrollUp", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollUp));
-	ScrollDownBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DOWN, KEYS_Shift), "MsgBoardScrollDown", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollDown));
+	ScrollUpBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_UP, KEYS_Shift), "MsgBoardScrollUp", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*Application.GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollUp));
+	ScrollDownBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DOWN, KEYS_Shift), "MsgBoardScrollDown", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*Application.GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollDown));
 }
 
 void C4MessageBoard::Draw(C4Facet &cgo)
@@ -142,13 +142,13 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 	// Startup: draw Loader
 	if (Startup)
 	{
-		if (::GraphicsSystem.pLoaderScreen)
+		if (Application.GraphicsSystem.pLoaderScreen)
 		{
 			// Application startup into the main menu takes only a fraction of a second: show just the
 			// menu background instead of a loading screen, so the menu appears seamlessly on top of it.
 			// (Scenario loading happens in a later application state and keeps the full loading screen.)
 			const bool app_startup = Application.IsInStartupState();
-			::GraphicsSystem.pLoaderScreen->Draw(cgo, app_startup ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, Game.InitProgress, &LogBuffer);
+			Application.GraphicsSystem.pLoaderScreen->Draw(cgo, app_startup ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, Game.InitProgress, &LogBuffer);
 		}
 		else
 			// loader not yet loaded: black BG
@@ -166,7 +166,7 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 	{
 		return;
 	}
-	::GraphicsSystem.OverwriteBg();
+	Application.GraphicsSystem.OverwriteBg();
 	// show msgs
 	for (int iMsg = -iMsgFader; iMsg < 0; iMsg++)
 	{
@@ -201,7 +201,7 @@ void C4MessageBoard::EnsureLastMessage()
 	// scroll until end of log
 	for (int i = 0; i < 100; i++)
 	{
-		::GraphicsSystem.Execute();
+		Application.GraphicsSystem.Execute();
 		Execute();
 		if (iBackScroll < 0) break;
 		Delay=0;
@@ -237,7 +237,7 @@ void C4MessageBoard::LogNotify()
 			// Throttle startup progress redraws and VSync PageFlips (~30 FPS) so loading feels
 			// smooth without blocking on VSync swaps on every log line / 1% progress tick.
 			constexpr uint32_t kStartupFlipIntervalMs = 33;
-			const bool has_loader = ::GraphicsSystem.pLoaderScreen != nullptr;
+			const bool has_loader = Application.GraphicsSystem.pLoaderScreen != nullptr;
 			const auto tNow = C4TimeMilliseconds::Now();
 			const bool loader_just_appeared = has_loader && !bHadLoaderScreen;
 			if (!loader_just_appeared && !tLastStartupFlip.IsInfinite() && tNow < tLastStartupFlip + kStartupFlipIntervalMs)
@@ -259,7 +259,7 @@ void C4MessageBoard::FlushStartup()
 {
 	if (!Startup || !bStartupDirty || ::pGUI->IsActive() || !pDraw || Application.fQuitMsgReceived) return;
 	tLastStartupFlip = C4TimeMilliseconds::Now();
-	bHadLoaderScreen = ::GraphicsSystem.pLoaderScreen != nullptr;
+	bHadLoaderScreen = Application.GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;
 	Draw(Output);
 	FullScreen.pSurface->PageFlip();

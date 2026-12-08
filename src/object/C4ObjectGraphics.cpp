@@ -18,6 +18,7 @@
 /* Logic for C4Object: Graphics and drawing */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
@@ -309,7 +310,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		GetGraphics()->GetBitmap(Color);
 
 	// Debug Display //////////////////////////////////////////////////////////////////////
-	if (::GraphicsSystem.ShowCommand && !eDrawMode)
+	if (Application.GraphicsSystem.ShowCommand && !eDrawMode)
 	{
 		C4Command *pCom;
 		int32_t ccx=GetX(),ccy=GetY();
@@ -391,7 +392,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 	// Debug Display ///////////////////////////////////////////////////////////////////////////////
 
 	// Don't draw (show solidmask)
-	if (::GraphicsSystem.Show8BitSurface != 0)
+	if (Application.GraphicsSystem.Show8BitSurface != 0)
 		if (SolidMask.Wdt)
 		{
 			// DrawSolidMask(cgo); - no need to draw it, because the 8bit-surface will be shown
@@ -454,7 +455,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 	}
 
 	// Debug Display ////////////////////////////////////////////////////////////////////////
-	if (::GraphicsSystem.ShowVertices) if (eDrawMode!=ODM_BaseOnly)
+	if (Application.GraphicsSystem.ShowVertices) if (eDrawMode!=ODM_BaseOnly)
 		{
 			int32_t cnt;
 			if (Shape.VtxNum>1)
@@ -468,7 +469,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				}
 		}
 
-	if (::GraphicsSystem.ShowEntrance) if (eDrawMode!=ODM_BaseOnly)
+	if (Application.GraphicsSystem.ShowEntrance) if (eDrawMode!=ODM_BaseOnly)
 		{
 			if (OCF & OCF_Entrance)
 				pDraw->DrawFrameDw(cgo.Surface,offX+Def->Entrance.x,
@@ -484,7 +485,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				                             C4RGB(0xca, 0, 0));
 		}
 
-	if (::GraphicsSystem.ShowAction) if (eDrawMode!=ODM_BaseOnly)
+	if (Application.GraphicsSystem.ShowAction) if (eDrawMode!=ODM_BaseOnly)
 		{
 			if (pActionDef)
 			{
@@ -520,7 +521,7 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 	    || !Inside<float>(offY, cgo.Y - Shape.Hgt, cgo.Y + cgo.Hgt))
 		return;
 	// Don't draw (show solidmask)
-	if (::GraphicsSystem.Show8BitSurface != 0 && SolidMask.Wdt) return;
+	if (Application.GraphicsSystem.Show8BitSurface != 0 && SolidMask.Wdt) return;
 	// Contained
 	if (Contained) if (eDrawMode!=ODM_Overlay) return;
 	// Construction sign
@@ -734,7 +735,7 @@ float C4Object::GetRenderX() const
 {
 	const float curr = fixtof(fix_x);
 	if (!interp_valid) return curr;
-	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
 	return prev_x + (curr - prev_x) * alpha;
 }
@@ -743,7 +744,7 @@ float C4Object::GetRenderY() const
 {
 	const float curr = fixtof(fix_y);
 	if (!interp_valid) return curr;
-	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
 	return prev_y + (curr - prev_y) * alpha;
 }
@@ -752,7 +753,7 @@ float C4Object::GetRenderR() const
 {
 	const float curr = fixtof(fix_r);
 	if (!interp_valid) return curr;
-	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
 	float delta = std::fmod(curr - prev_r + 180.0f, 360.0f);
 	if (delta < 0.0f) delta += 360.0f;

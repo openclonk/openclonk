@@ -16,6 +16,8 @@
  */
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
@@ -2946,7 +2948,7 @@ static bool FnSetMeshMaterial(C4Object *Obj, C4String* Material, int iSubMesh)
 		return false;
 	}
 
-	const StdMeshMaterial* material = ::MeshMaterialManager.GetMaterial(Material->GetCStr());
+	const StdMeshMaterial* material = Application.GraphicsSystem.MeshMaterialManager.GetMaterial(Material->GetCStr());
 	if (!material)
 	{
 		return false;

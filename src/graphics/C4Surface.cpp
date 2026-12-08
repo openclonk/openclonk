@@ -17,6 +17,7 @@
 // a wrapper class to DirectDraw surfaces
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4Surface.h"
 
@@ -696,8 +697,7 @@ C4TexRef::C4TexRef(int iSizeX, int iSizeY, int iFlags, const void *initial_pixel
 	this->iSizeY=iSizeY;
 	this->iFlags=iFlags;
 	// add to texture manager
-	if (!pTexMgr) pTexMgr = new C4TexMgr();
-	pTexMgr->RegTex(this);
+	Application.TexMgr.RegTex(this);
 	// create texture: check ddraw
 	if (!pDraw) return;
 	if (!pDraw->DeviceReady()) return;
@@ -733,7 +733,7 @@ C4TexRef::~C4TexRef()
 #endif
 	if (pDraw) texLock.pBits = nullptr;
 	// remove from texture manager
-	pTexMgr->UnregTex(this);
+	Application.TexMgr.UnregTex(this);
 }
 
 void C4TexRef::CreateTexture(const void *initial_pixels)
@@ -983,8 +983,6 @@ void C4TexMgr::UnregTex(C4TexRef *pTex)
 {
 	// remove texture from list
 	Textures.remove(pTex);
-	// if list is empty, remove self
-	if (Textures.empty()) { delete this; pTexMgr=nullptr; }
 }
 
 void C4TexMgr::IntLock()
@@ -1032,5 +1030,3 @@ void C4TexMgr::IntUnlock()
 		}
 	}
 }
-
-C4TexMgr *pTexMgr;

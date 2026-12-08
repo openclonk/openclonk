@@ -35,6 +35,8 @@
 #include <mutex>
 
 class C4ApplicationGameTimer;
+class C4GraphicsSystem;
+class C4TexMgr;
 
 /* Main class to initialize configuration and execute the game */
 
@@ -49,6 +51,12 @@ public:
 	C4Group SystemGroup;
 	C4Reloc Reloc;
 	C4Language Languages;
+private:
+	std::unique_ptr<C4TexMgr> pTexMgr;
+	std::unique_ptr<C4GraphicsSystem> pGraphicsSystem;
+public:
+	C4TexMgr &TexMgr;
+	C4GraphicsSystem &GraphicsSystem;
 	C4MusicSystem MusicSystem;
 	C4SoundSystem SoundSystem;
 	std::unique_ptr<C4GamePadControl> pGamePadControl;

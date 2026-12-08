@@ -429,7 +429,7 @@ bool C4Player::Save()
 	if (GetType() == C4PT_Script) return false;
 	// Log
 	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename.c_str()));
-	::GraphicsSystem.MessageBoard->EnsureLastMessage();
+	Application.GraphicsSystem.MessageBoard->EnsureLastMessage();
 	// Save into a copy next to the player file, so the copy can replace the
 	// original in one step and the player file never gets lost halfway
 	std::string szPath = Filename;
@@ -1246,7 +1246,7 @@ float C4Player::GetRenderViewX() const
 	case C4PVM_Scrolling:
 		if (prevViewValid)
 		{
-			const float alpha = ::GraphicsSystem.GetRenderAlpha();
+			const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 			if (alpha < 1.0f)
 				return prevViewX + (fixtof(ViewX) - prevViewX) * alpha;
 		}
@@ -1273,7 +1273,7 @@ float C4Player::GetRenderViewY() const
 	case C4PVM_Scrolling:
 		if (prevViewValid)
 		{
-			const float alpha = ::GraphicsSystem.GetRenderAlpha();
+			const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 			if (alpha < 1.0f)
 				return prevViewY + (fixtof(ViewY) - prevViewY) * alpha;
 		}

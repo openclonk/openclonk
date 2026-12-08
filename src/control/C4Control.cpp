@@ -180,7 +180,7 @@ void C4ControlSet::Execute() const
 		if (::Control.isCtrlHost() && !::Control.isReplay() && ::Control.isNetwork())
 			Config.Network.ControlRate = ::Control.ControlRate;
 		// always show msg
-		::GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),::Control.ControlRate,Game.FrameCounter).c_str());
+		Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),::Control.ControlRate,Game.FrameCounter).c_str());
 		break;
 
 	case C4CVT_DisableDebug: // force debug mode disabled
@@ -188,7 +188,7 @@ void C4ControlSet::Execute() const
 		if (Game.DebugMode)
 		{
 			Game.DebugMode=false;
-			::GraphicsSystem.DeactivateDebugOutput();
+			Application.GraphicsSystem.DeactivateDebugOutput();
 		}
 		// save flag, log
 		Game.Parameters.AllowDebug = false;

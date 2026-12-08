@@ -742,7 +742,7 @@ bool C4MusicSystem::ToggleOnOff()
 		// game music
 		Config.Sound.RXMusic = !Config.Sound.RXMusic;
 		if (!Config.Sound.RXMusic) Stop(); else Play();
-		::GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_MUSIC"), !!Config.Sound.RXMusic);
+		Application.GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_MUSIC"), !!Config.Sound.RXMusic);
 	}
 	else
 	{

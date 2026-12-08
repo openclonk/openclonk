@@ -18,6 +18,7 @@
 /* Pixel Sprite system for tiny bits of moving material */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "landscape/C4PXS.h"
 
@@ -219,7 +220,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 	// TODO: keep vertex mem allocated between draw invocations
 
 	float cgox = cgo.X - cgo.TargetX, cgoy = cgo.Y - cgo.TargetY;
-	const float alpha = ::GraphicsSystem.GetRenderAlpha();
+	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 	// First pass: draw simple PXS (lines/pixels)
 	for (size_t i = 0; i < Count; i++)
 	{

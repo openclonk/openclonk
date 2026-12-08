@@ -1074,7 +1074,7 @@ void C4StartupOptionsDlg::OnGfxMSComboFill(C4GUI::ComboBox_FillCB *pFiller)
 
 bool C4StartupOptionsDlg::OnGfxMSComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
 {
-	if(pTexMgr) pTexMgr->IntLock();
+	Application.TexMgr.IntLock();
 #ifndef USE_CONSOLE
 	pDraw->InvalidateDeviceObjects();
 	// Note: This assumes there is only one GL context (the main context). This
@@ -1091,7 +1091,7 @@ bool C4StartupOptionsDlg::OnGfxMSComboSelChange(C4GUI::ComboBox *pForCombo, int3
 	pDraw->RestoreDeviceObjects();
 	if(pGL) pGL->InitShaders(&::GraphicsResource.Files);
 #endif
-	if(pTexMgr) pTexMgr->IntUnlock();
+	Application.TexMgr.IntUnlock();
 	if(!success) Config.Graphics.MultiSampling = PrevMultiSampling;
 	return !success;
 }

@@ -17,6 +17,7 @@
 
 /* NewGfx interfaces */
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4Draw.h"
 
@@ -472,7 +473,7 @@ bool C4Draw::RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float 
 	// prepare rendering to surface
 	if (!PrepareRendering(sfcTarget)) return false;
 	// Update bone matrices and vertex data (note this also updates attach transforms and child transforms)
-	instance.UpdateBoneTransforms(::GraphicsSystem.GetRenderAlpha());
+	instance.UpdateBoneTransforms(Application.GraphicsSystem.GetRenderAlpha());
 	// Order faces according to MeshTransformation (note pTransform does not affect Z coordinate, so does not need to be taken into account for correct ordering)
 	instance.ReorderFaces(MeshTransform);
 	// Render mesh

@@ -2060,7 +2060,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 	}
 
 
-	if (GraphicsSystem.ShowMenuInfo) // print helpful debug info
+	if (Application.GraphicsSystem.ShowMenuInfo) // print helpful debug info
 	{
 		uint32_t frameColor = C4RGB(100, 150, 100);
 		if (currentMouseState & MouseState::Focus) frameColor = C4RGB(0, 255, 0);

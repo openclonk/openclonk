@@ -15,6 +15,8 @@
  */
 
 #include "C4Include.h"
+#include "game/C4GraphicsSystem.h"
+#include "game/C4Application.h"
 #include <format>
 #include "C4ForbidLibraryCompilation.h"
 #include "lib/StdMeshMaterial.h"
@@ -915,7 +917,7 @@ bool StdMeshMaterialProgram::CompileShaderWithLoader(StdMeshMaterialLoader& load
 std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(int ssc) const
 {
 #ifndef USE_CONSOLE
-	const bool script_shaders_empty = ScriptShader.IsEmpty();
+	const bool script_shaders_empty = Application.GraphicsSystem.ScriptShader.IsEmpty();
 	std::string cache_key;
 	if (script_shaders_empty)
 	{
@@ -936,7 +938,7 @@ std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(i
 			cache_key += p;
 			cache_key.push_back('\0');
 		}
-		if (auto cached = ::MeshMaterialManager.FindCachedShader(cache_key))
+		if (auto cached = Application.GraphicsSystem.MeshMaterialManager.FindCachedShader(cache_key))
 			return cached;
 	}
 
@@ -969,7 +971,7 @@ std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(i
 		return nullptr;
 
 	if (script_shaders_empty)
-		::MeshMaterialManager.CacheShader(cache_key, shader);
+		Application.GraphicsSystem.MeshMaterialManager.CacheShader(cache_key, shader);
 	return shader;
 #else
 	(void)ssc;
@@ -1896,5 +1898,3 @@ const StdMeshMaterialProgram* StdMeshMatManager::AddProgram(const char* name, St
 
 	return &inserted_program;
 }
-
-StdMeshMatManager MeshMaterialManager;

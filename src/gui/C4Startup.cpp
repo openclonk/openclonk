@@ -246,7 +246,7 @@ void C4Startup::DoStartup()
 	fInStartup = true;
 	fLastDlgWasBack = false;
 
-	::GraphicsSystem.EnableLoaderDrawing();
+	Application.GraphicsSystem.EnableLoaderDrawing();
 
 	// clear any previous
 	pLastDlg.reset();

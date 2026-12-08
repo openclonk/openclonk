@@ -508,7 +508,7 @@ void C4GraphicsSystem::DrawHoldMessages()
 		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
 		                           C4GUI::GetScreenHgt()/2 - ::GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
-		::GraphicsSystem.OverwriteBg();
+		OverwriteBg();
 	}
 }
 

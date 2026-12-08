@@ -458,8 +458,6 @@ public: // Interface for script
 	bool IsEmpty() const { return shaders.empty(); }
 };
 
-extern C4ScriptShader ScriptShader;
-
 class C4ScriptUniform
 {
 	friend class C4Shader;

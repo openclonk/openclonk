@@ -18,6 +18,7 @@
 /* Small member of the landscape class to handle the sky background */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "landscape/C4Sky.h"
 
@@ -206,7 +207,7 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 
 		float sky_x = fixtof(x);
 		float sky_y = fixtof(y);
-		const float alpha = ::GraphicsSystem.GetRenderAlpha();
+		const float alpha = Application.GraphicsSystem.GetRenderAlpha();
 		if (interp_valid && alpha < 1.0f)
 		{
 			float dx = sky_x - prev_x;
