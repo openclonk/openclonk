@@ -78,7 +78,11 @@ ModXMLData::ModXMLData(const XMLElement *xml, Source source)
 	originalXML = printer.CStr();
 	id = getSafeStringValue(xml, "id", "");
 	title = getSafeStringValue(xml, "title", "");
+	// Some titles on the server start with a space.
+	title.erase(0, title.find_first_not_of(' '));
 	assert(IsValidUtf8(title.c_str()));
+	author = getSafeStringValue(xml, "author", "");
+	updatedAt = getSafeStringValue(xml, "updatedAt", "");
 	slug = getSafeStringValue(xml, "slug", title);
 	assert(IsValidUtf8(slug.c_str()));
 	description = getSafeStringValue(xml, "description");
@@ -164,140 +168,117 @@ ModXMLData::ModXMLData(const XMLElement *xml, Source source)
 
 ModXMLData::~ModXMLData() = default;
 
-// ----------- C4StartupNetListEntry -----------------------------------------------------------------------
+// ----------- C4StartupModsListEntry -----------------------------------------------------------------------
+
+namespace
+{
+	// colors of the mods screen; it uses the dark panels of the form style
+	const uint32_t ModsMutedClr = 0x8cffebc8;      // author, dates
+	const uint32_t ModsInstalledClr = 0xff8fd47f;  // "installed"
+	const uint32_t ModsUpdateClr = 0xffffc85a;     // "update available"
+	const uint32_t ModsPanelBGClr = 0x9f000000;    // background of the panels
+	const uint32_t ModsTabBGClr = 0x50000000;      // background of an inactive tab
+
+	// Date part of an ISO 8601 time.
+	std::string GetDate(const std::string &isoTime)
+	{
+		const std::string::size_type dateEnd = isoTime.find('T');
+		if (dateEnd == std::string::npos) return isoTime;
+		return isoTime.substr(0, dateEnd);
+	}
+
+	std::string ColorText(const std::string &text, uint32_t clr)
+	{
+		return FormatString("<c %x>", clr) + text + "</c>";
+	}
+
+	// Cut a text without markup so it fits the width, ending it with "...".
+	std::string FitText(CStdFont &font, std::string text, int32_t width)
+	{
+		int32_t w = 0, h = 0;
+		font.GetTextExtent(text.c_str(), w, h, false);
+		if (w <= width) return text;
+		while (!text.empty())
+		{
+			// remove one (possibly multi-byte) character
+			do text.pop_back(); while (!text.empty() && (static_cast<uint8_t>(text.back()) & 0xc0) == 0x80);
+			if (!text.empty()) text.pop_back();
+			font.GetTextExtent((text + "...").c_str(), w, h, false);
+			if (w <= width) return text + "...";
+		}
+		return text;
+	}
+}
 
 C4StartupModsListEntry::C4StartupModsListEntry(C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBefore, C4StartupModsDlg *pModsDlg)
-		: iInfoIconCount(0)
 {
-	// calc height
-	int32_t iLineHgt = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
-	// add icons - normal icons use small size, only animated netgetref uses full size
-	rctIconLarge.Set(0, 0, iHeight, iHeight);
-	int32_t iSmallIcon = iHeight * 2 / 3; rctIconSmall.Set((iHeight - iSmallIcon)/2, (iHeight - iSmallIcon)/2, iSmallIcon, iSmallIcon);
-	pIcon = new C4GUI::Icon(rctIconSmall, C4GUI::Ico_None);
+	CStdFont &font = C4Application::Instance().GraphicsResource.TextFont;
+	const int32_t iLineHgt = font.GetLineHeight();
+	const int32_t iHeight = iLineHgt + 12;
+	const int32_t iIconSize = iLineHgt + 2;
+	pIcon = new C4GUI::Icon(C4Rect(6, (iHeight - iIconSize) / 2, iIconSize, iIconSize), C4GUI::Ico_None);
 	AddElement(pIcon);
-	SetBounds(pIcon->GetBounds());
+	pTitleLbl = new C4GUI::Label("", C4Rect(0, 0, 10, iLineHgt), ALeft, 0xffffffff, &font, false, false, true);
+	AddElement(pTitleLbl);
+	pRightLbl = new C4GUI::Label("", C4Rect(0, 0, 10, iLineHgt), ARight, 0xffffffff, &font, false, false, true);
+	AddElement(pRightLbl);
+	pInfoLbl = new C4GUI::Label("", C4Rect(0, 0, 10, iLineHgt), ALeft, ModsMutedClr, &font, false, false, true);
+	AddElement(pInfoLbl);
+	SetBounds(C4Rect(0, 0, 10, iHeight));
 	// add to listbox (will get resized horizontally and moved)
 	pForListBox->InsertElement(this, pInsertBefore);
-	// add status icons and text labels now that width is known
-	CStdFont *pUseFont = &(C4Application::Instance().GraphicsResource.TextFont);
-	int32_t iIconSize = pUseFont->GetLineHeight();
-	C4Rect rcIconRect = GetContainedClientRect();
-	int32_t iThisWdt = rcIconRect.Wdt;
-	rcIconRect.x = iThisWdt - iIconSize * (iInfoIconCount + 1);
-	rcIconRect.Wdt = rcIconRect.Hgt = iIconSize;
-	for (int32_t iIcon = 0; iIcon<MaxInfoIconCount; ++iIcon)
-	{
-		AddElement(pInfoIcons[iIcon] = new C4GUI::Icon(rcIconRect, C4GUI::Ico_None));
-		rcIconRect.x -= rcIconRect.Wdt;
-	}
-	C4Rect rcLabelBounds;
-	rcLabelBounds.x = iHeight+3;
-	rcLabelBounds.Hgt = iLineHgt;
-	for (int i=0; i<InfoLabelCount; ++i)
-	{
-		const int alignments[] = { ALeft, ARight };
-		for (int c = 0; c < 2; ++c)
-		{
-			const int alignment = alignments[c];
-			rcLabelBounds.y = 1 + i*(iLineHgt + 2);
-			rcLabelBounds.Wdt = iThisWdt - rcLabelBounds.x - 1;
-			// The first line leaves some extra space for the icons.
-			if (i == 0)
-				rcLabelBounds.Wdt -= rcIconRect.x;
-			C4GUI::Label * const pLbl = new C4GUI::Label("", rcLabelBounds, alignment, C4GUI_CaptionFontClr);
-			if (alignment == ALeft) pInfoLbl[i] = pLbl;
-			else if (alignment == ARight) pInfoLabelsRight[i] = pLbl;
-			else assert(false);
-			AddElement(pLbl);
-			// label will have collapsed due to no text: Repair it
-			pLbl->SetAutosize(false);
-			pLbl->SetBounds(rcLabelBounds);
-		}
-	}
-	UpdateEntrySize();
+	UpdateText();
 }
 
-C4StartupModsListEntry::~C4StartupModsListEntry()
-{
-	Clear();
-}
+C4StartupModsListEntry::~C4StartupModsListEntry() = default;
 
 void C4StartupModsListEntry::FromXML(const XMLElement *xml, ModXMLData::Source source, std::string fallbackID, std::string fallbackName)
 {
 	modXMLData = std::make_unique<ModXMLData>(xml, source);
 	if (modXMLData->id.empty()) modXMLData->id = fallbackID;
 	if (modXMLData->title.empty()) modXMLData->title = fallbackName;
-	
-	// Fallback for when only the folder is available.
-	if (xml == nullptr)
-	{
-		sInfoText[0] = FormatString(LoadResStr("IDS_MODS_TITLE"), fallbackName.c_str(), "???");
-		return;
-	}
-
-	if (source != ModXMLData::Source::Local)
-	{
-		std::string updated = getSafeStringValue(xml, "updatedAt", "");
-		std::string::size_type dateEnd;
-		if (!updated.empty() && (dateEnd = updated.find('T')) != std::string::npos)
-		{
-			updated = updated.substr(0, dateEnd);
-		}
-		else
-			updated = "/";
-		sInfoTextRight[0] = FormatString(LoadResStr("IDS_MODS_METAINFO"), updated.c_str());
-	}
-	const std::string author = getSafeStringValue(xml, "author", "???");
-	const std::string title = modXMLData->title.empty() ? "???" : modXMLData->title;
-	sInfoText[0] = FormatString(LoadResStr("IDS_MODS_TITLE"), title.c_str(), author.c_str());
-
-	bool hasScenario = false;
-	bool hasObjectPackage = false;
-	static std::string openclonkVersionStringTag;
-	if (openclonkVersionStringTag.empty())
-		openclonkVersionStringTag = C4StartupModsDlg::GetOpenClonkVersionStringTag();
-
-	std::ostringstream otherTagsStream;
-	bool isFirstOtherTag = true;
 
 	for (auto &tag : modXMLData->tags)
 	{
-		if ((tag == ".scenario") && !hasScenario)
+		if (tag == ".scenario")
 		{
-			AddStatusIcon(C4GUI::Icons::Ico_Gfx, LoadResStr("IDS_MODS_TAGS_SCENARIO"));
-			hasScenario = true;
+			defaultIcon = C4GUI::Icons::Ico_Gfx;
+			break;
 		}
-		else if (tag == ".objects")
-		{
-			AddStatusIcon(C4GUI::Icons::Ico_Definition, LoadResStr("IDS_MODS_TAGS_OBJECT"));
-			hasObjectPackage = true;
-		}
-		else if (tag == "multiplayer")
-			AddStatusIcon(C4GUI::Icons::Ico_Team, LoadResStr("IDS_MODS_TAGS_MULTIPLAYER"));
-		else if (tag == openclonkVersionStringTag)
-			AddStatusIcon(C4GUI::Icons::Ico_Clonk, LoadResStr("IDS_MODS_TAGS_COMPATIBLE"));
-		else if (!tag.empty() && tag.front() != '.')
-		{
-			otherTagsStream << (isFirstOtherTag ? "" : ", ") << tag;
-			isFirstOtherTag = false;
-		}
+		if (tag == ".objects")
+			defaultIcon = C4GUI::Icons::Ico_Definition;
 	}
+	pIcon->SetIcon(defaultIcon);
+	UpdateText();
+}
 
-	const std::string &otherTags = otherTagsStream.str();
-	if (!otherTags.empty())
+std::string C4StartupModsListEntry::GetTagsText() const
+{
+	static const std::string openclonkVersionStringTag = C4StartupModsDlg::GetOpenClonkVersionStringTag();
+	std::vector<std::string> parts;
+	for (auto &tag : GetModXMLData().tags)
 	{
-		AddStatusIcon(C4GUI::Icons::Ico_Star, (std::string(LoadResStr("IDS_MODS_TAGS_OTHERTAGS")) + otherTags).c_str(), false);
+		if (tag == ".scenario")
+			parts.emplace_back(LoadResStr("IDS_MODS_TAGS_SCENARIO"));
+		else if (tag == ".objects")
+			parts.emplace_back(LoadResStr("IDS_MODS_TAGS_OBJECT"));
+		else if (tag == "multiplayer")
+			parts.emplace_back(LoadResStr("IDS_MODS_TAGS_MULTIPLAYER"));
+		else if (tag == openclonkVersionStringTag)
+			parts.emplace_back(LoadResStr("IDS_MODS_TAGS_COMPATIBLE"));
 	}
-
-
-	if (!modXMLData->metadataMissing && !modXMLData->longDescription.empty())
-		AddStatusIcon(C4GUI::Icons::Ico_Chart, modXMLData->longDescription.c_str(), false);
-
-	if (hasScenario)
-		defaultIcon = C4GUI::Icons::Ico_Gfx;
-	else if (hasObjectPackage)
-		defaultIcon = C4GUI::Icons::Ico_Definition;
+	std::string other;
+	for (auto &tag : GetModXMLData().tags)
+	{
+		if (tag.empty() || tag.front() == '.' || tag == "multiplayer" || tag == openclonkVersionStringTag) continue;
+		other += (other.empty() ? "" : ", ") + tag;
+	}
+	if (!other.empty())
+		parts.push_back(std::string(LoadResStr("IDS_MODS_TAGS_OTHERTAGS")) + other);
+	std::string result;
+	for (auto &part : parts)
+		result += (result.empty() ? "" : "|") + part;
+	return result;
 }
 
 void C4StartupModsListEntry::MakeInfoEntry()
@@ -307,178 +288,144 @@ void C4StartupModsListEntry::MakeInfoEntry()
 	const_cast<C4Facet &>(reinterpret_cast<const C4Facet &>(pIcon->GetFacet()))
 		= (const C4Facet &)C4Startup::Get()->Graphics.fctNetGetRef;
 	pIcon->SetAnimated(true, 1);
-	pIcon->SetBounds(rctIconLarge);
 
-	// set info
-	sInfoText[0] = LoadResStr("IDS_MODS_SEARCHING");
+	sTitleText = LoadResStr("IDS_MODS_SEARCHING");
 	UpdateText();
 }
 
 void C4StartupModsListEntry::OnNoResultsFound()
 {
 	pIcon->SetAnimated(false, 1);
-	sInfoText[0] = LoadResStr("IDS_MODS_SEARCH_NORESULTS");
+	sTitleText = LoadResStr("IDS_MODS_SEARCH_NORESULTS");
 	UpdateText();
 }
 
 void C4StartupModsListEntry::ShowPageInfo(int page, int totalPages, int totalResults)
 {
 	pIcon->SetAnimated(false, 1);
-	sInfoText[0] = LoadResStr("IDS_MODS_SEARCH_NEXTPAGE");
-	sInfoText[1] = FormatString(LoadResStr("IDS_MODS_SEARCH_NEXTPAGE_DESC"), page, totalPages, totalResults);
+	sTitleText = LoadResStr("IDS_MODS_SEARCH_NEXTPAGE");
+	sInfoText = FormatString(LoadResStr("IDS_MODS_SEARCH_NEXTPAGE_DESC"), page, totalPages, totalResults);
 	UpdateText();
 }
 
 void C4StartupModsListEntry::OnError(std::string message)
 {
 	pIcon->SetAnimated(false, 1);
-	sInfoText[0] = LoadResStr("IDS_MODS_SEARCH_ERROR");
-	sInfoText[1] = message.c_str();
+	sTitleText = LoadResStr("IDS_MODS_SEARCH_ERROR");
+	sInfoText = message;
 	UpdateText();
 }
 
 void C4StartupModsListEntry::DrawElement(C4TargetFacet &cgo)
 {
-	typedef C4GUI::Window ParentClass;
-	// inherited
-	ParentClass::DrawElement(cgo);
+	C4GUI::Window::DrawElement(cgo);
+	// line between the rows
+	const float x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y + rcBounds.Hgt - 1;
+	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0, rcBounds.Wdt, 1, C4GUI_FormRowLineClr, C4GUI_FormRowLineClr, C4GUI_FormRowLineClr, C4GUI_FormRowLineClr, nullptr);
 }
 
-void C4StartupModsListEntry::Clear()
-{
-	int32_t i;
-	for (i = 0; i < InfoLabelCount; ++i)
-	{
-		sInfoText[i].clear();
-		sInfoTextRight[i].clear();
-	}
-}
-
-bool C4StartupModsListEntry::Execute()
-{
-	return true;
-}
-
-void C4StartupModsListEntry::UpdateEntrySize()
-{
-	if(fVisible) {
-		// restack all labels by their size
-		const int32_t iLblCnt = InfoLabelCount;
-		for (int c = 0; c < 2; ++c)
-		{
-			int iY = 1;
-			C4GUI::Label **labelList = (c == 0) ? pInfoLbl : pInfoLabelsRight;
-			for (int i = 0; i < iLblCnt; ++i)
-			{
-				C4Rect rcBounds = labelList[i]->GetBounds();
-				rcBounds.y = iY;
-				iY += rcBounds.Hgt + 2;
-				pInfoLbl[i]->SetBounds(rcBounds);
-			}
-			// Resize this control according to the labels on the left.
-			if (c == 0)
-				GetBounds().Hgt = iY - 1;
-		}
-	} else GetBounds().Hgt = 0;
-	UpdateSize();
-}
-
-void C4StartupModsListEntry::UpdateInstalledState(C4StartupModsLocalModDiscovery::ModsInfo *modInfo)
+void C4StartupModsListEntry::UpdateInstalledState(const C4StartupModsLocalModDiscovery::ModsInfo *modInfo, const std::string &onlineUpdatedAt)
 {
 	if (isInfoEntry) return;
 
-	isInstalled = modInfo != nullptr;
-
-	std::string fullDescription = "";
-	if (!modXMLData->metadataMissing)
-		fullDescription = modXMLData->description;
-	else
-		fullDescription = LoadResStr("IDS_MODS_METADATA_MISSING");
-
-	if (modInfo != nullptr)
-	{
-		pIcon->SetIcon(C4GUI::Icons::Ico_Save);
-
-		fullDescription = std::string("<c 559955>") + LoadResStr("IDS_MODS_INSTALLED") + ".</c> " + fullDescription;
-	}
+	if (modInfo == nullptr && !IsLoadedFromLocal())
+		state = State::NotInstalled;
 	else
 	{
-		pIcon->SetIcon(defaultIcon);
+		// The installed version is older if the server got a later upload.
+		const std::string installedUpdatedAt = modInfo ? modInfo->updatedAt : modXMLData->updatedAt;
+		if (!installedUpdatedAt.empty() && !onlineUpdatedAt.empty() && onlineUpdatedAt > installedUpdatedAt)
+			state = State::UpdateAvailable;
+		else
+			state = State::Installed;
 	}
-
-	sInfoText[1] = FormatString("%s", fullDescription.c_str());
 	UpdateText();
+}
+
+int32_t C4StartupModsListEntry::GetDesiredHeight() const
+{
+	const int32_t iLineHgt = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
+	return (isInfoEntry && !sInfoText.empty()) ? 2 * iLineHgt + 12 : iLineHgt + 12;
+}
+
+void C4StartupModsListEntry::UpdateOwnPos()
+{
+	C4GUI::Window::UpdateOwnPos();
+	LayoutLabels();
 }
 
 void C4StartupModsListEntry::UpdateText()
 {
-	bool fRestackElements=false;
-	CStdFont *pUseFont = &(C4Application::Instance().GraphicsResource.TextFont);
-	// adjust icons
-	int32_t sx=iInfoIconCount*pUseFont->GetLineHeight();
-	int32_t i;
-	for (i=iInfoIconCount; i<MaxInfoIconCount; ++i)
+	const int32_t iHeight = GetDesiredHeight();
+	if (rcBounds.Hgt != iHeight)
 	{
-		pInfoIcons[i]->SetIcon(C4GUI::Ico_None);
-		pInfoIcons[i]->SetToolTip(nullptr);
+		rcBounds.Hgt = iHeight;
+		UpdateSize(); // lays out the labels
 	}
-	// text to labels
-	for (int c = 0; c < 2; ++c)
-	{
-		C4GUI::Label **infoLabels = (c == 0) ? pInfoLbl : pInfoLabelsRight;
-		std::string *infoTexts = (c == 0) ? sInfoText : sInfoTextRight;
-		for (i = 0; i < InfoLabelCount; ++i)
-		{
-			C4GUI::Label *infoLabel = infoLabels[i];
-			int iAvailableWdt = GetClientRect().Wdt - infoLabel->GetBounds().x - 1;
-			if (!i) iAvailableWdt -= sx;
-			std::string BrokenText = std::get<0>(pUseFont->BreakMessage(infoTexts[i].c_str(), iAvailableWdt, true));
-			int32_t iHgt, iWdt;
-			if (pUseFont->GetTextExtent(BrokenText.c_str(), iWdt, iHgt, true))
-			{
-				if ((infoLabel->GetBounds().Hgt != iHgt) || (infoLabel->GetBounds().Wdt != iAvailableWdt))
-				{
-					C4Rect rcBounds = infoLabel->GetBounds();
-					rcBounds.Wdt = iAvailableWdt;
-					rcBounds.Hgt = iHgt;
-					infoLabel->SetBounds(rcBounds);
-					fRestackElements = true;
-				}
-			}
-			infoLabel->SetText(BrokenText.c_str());
-			infoLabel->SetColor(C4GUI_MessageFontClr);
-		}
-	}
-	if (fRestackElements) UpdateEntrySize();
+	else
+		LayoutLabels();
 }
 
-void C4StartupModsListEntry::SetVisibility(bool fToValue) {
-	bool fChange = fToValue != fVisible;
-	C4GUI::Window::SetVisibility(fToValue);
-	if(fChange) UpdateEntrySize();
-}
-
-void C4StartupModsListEntry::AddStatusIcon(C4GUI::Icons eIcon, const char *szToolTip, bool insertLeft)
+void C4StartupModsListEntry::LayoutLabels()
 {
-	// safety
-	if (iInfoIconCount==MaxInfoIconCount) return;
-	// default: set icon to the left of the existing icons to the desired data
-	auto insertPosition = iInfoIconCount;
-	
-	if (!insertLeft)
+	// called during construction
+	if (!pInfoLbl) return;
+	CStdFont &font = C4Application::Instance().GraphicsResource.TextFont;
+	const int32_t iLineHgt = font.GetLineHeight();
+	const C4Rect rcIcon = pIcon->GetBounds();
+	const int32_t x = rcIcon.x + rcIcon.Wdt + 8, right = rcBounds.Wdt - 8;
+
+	std::string title = sTitleText, right_text;
+	if (!isInfoEntry && modXMLData)
 	{
-		// Move all icons one slot and insert on the right side.
-		for (auto i = iInfoIconCount - 1; i >= 0; --i)
-		{
-			pInfoIcons[i + 1]->SetFacet(pInfoIcons[i]->GetFacet());
-			pInfoIcons[i + 1]->SetToolTip(pInfoIcons[i]->GetToolTip());
-		}
-		insertPosition = 0;
+		// state and date on the right
+		right_text.clear();
+		if (state == State::UpdateAvailable)
+			right_text = ColorText(LoadResStr("IDS_MODS_UPDATEAVAILABLE"), ModsUpdateClr) + "   ";
+		else if (state == State::Installed && !IsLoadedFromLocal()) // all entries on the installed tab are installed
+			right_text = ColorText(LoadResStr("IDS_MODS_INSTALLED"), ModsInstalledClr) + "   ";
+		const std::string date = GetDate(modXMLData->updatedAt);
+		if (!date.empty()) right_text += ColorText(date, ModsMutedClr);
+		// title and author, cut to the space left of the date
+		int32_t right_wdt = 0, h = 0;
+		font.GetTextExtent(right_text.c_str(), right_wdt, h, true);
+		const int32_t avail = std::max<int32_t>(10, right - x - right_wdt - 16);
+		const std::string name = modXMLData->title.empty() ? "???" : modXMLData->title;
+		const std::string by = modXMLData->author.empty() ? "" : FormatString(LoadResStr("IDS_MODS_BYAUTHOR"), modXMLData->author.c_str());
+		int32_t name_wdt = 0, by_wdt = 0;
+		font.GetTextExtent(name.c_str(), name_wdt, h, false);
+		font.GetTextExtent(("  " + by).c_str(), by_wdt, h, false);
+		if (name_wdt >= avail)
+			title = FitText(font, name, avail);
+		else if (by.empty())
+			title = name;
+		else
+			title = name + "  " + ColorText(FitText(font, by, avail - name_wdt - 12), ModsMutedClr);
 	}
 
-	pInfoIcons[insertPosition]->SetIcon(eIcon);
-	pInfoIcons[insertPosition]->SetToolTip(szToolTip);
-	++iInfoIconCount;
+	const bool two_lines = isInfoEntry && !sInfoText.empty();
+	const int32_t iHeight = rcBounds.Hgt;
+	const int32_t y = two_lines ? 6 : (iHeight - iLineHgt) / 2;
+	pTitleLbl->SetBounds(C4Rect(x, y, std::max<int32_t>(1, right - x), iLineHgt));
+	pTitleLbl->SetText(title.c_str(), false);
+	pRightLbl->SetBounds(C4Rect(x, y, std::max<int32_t>(1, right - x), iLineHgt));
+	pRightLbl->SetText(right_text.c_str(), false);
+	pInfoLbl->SetBounds(C4Rect(x, y + iLineHgt, std::max<int32_t>(1, right - x), iLineHgt));
+	pInfoLbl->SetText(two_lines ? sInfoText.c_str() : "", false);
+	pIcon->SetBounds(C4Rect(rcIcon.x, (iHeight - rcIcon.Hgt) / 2, rcIcon.Wdt, rcIcon.Hgt));
+}
+
+std::string C4StartupModsLocalModDiscovery::ReadInstalledUpdatedAt(const std::string &path)
+{
+	std::ifstream metadata(path + DirectorySeparator + "resource.xml", std::ifstream::in);
+	if (!metadata.good()) return "";
+	std::stringstream stream;
+	stream << metadata.rdbuf();
+	const std::string text = stream.str();
+	tinyxml2::XMLDocument xmlDocument(true, WhitespaceMode);
+	xmlDocument.Parse(text.c_str(), text.size());
+	if (xmlDocument.Error() || !xmlDocument.RootElement()) return "";
+	return getSafeStringValue(xmlDocument.RootElement(), "updatedAt", "");
 }
 
 void C4StartupModsLocalModDiscovery::Execute()
@@ -651,6 +598,15 @@ void C4StartupModsDownloader::ModInfo::CancelRequest()
 	postClient.reset();
 }
 
+bool C4StartupModsDownloader::ModInfo::StoreMetadata(const std::string &path)
+{
+	if (originalXML.empty()) return false;
+	std::ofstream metadata(path + DirectorySeparator + "resource.xml", std::ios::binary);
+	metadata << originalXML;
+	metadata.close();
+	return metadata.good();
+}
+
 std::string C4StartupModsDownloader::ModInfo::GetPath()
 {
 	return std::string(C4Config::Active().General.UserDataPath) + "mods" + DirectorySeparator + \
@@ -726,10 +682,7 @@ void C4StartupModsDownloader::ModInfo::CheckProgress()
 			if (files.empty())
 			{
 				// Write mod metadata to info file
-				std::ofstream metadata(path + DirectorySeparator + "resource.xml", std::ios::binary);
-				metadata << originalXML;
-				metadata.close();
-				if (metadata.good())
+				if (StoreMetadata(path))
 				{
 					successful = true;
 
@@ -1031,6 +984,16 @@ void C4StartupModsDownloader::ExecuteRequestConfirmation()
 	{
 		if (mod->localDiscoveryCheck.atLeastOneFileExisted)
 			atLeastOneFileExisted = true;
+		// All files of an installed mod are up to date: store the new metadata anyway, so that
+		// the mod is no longer shown as outdated when only the description changed on the server.
+		if (mod->files.empty() && !mod->HasError() && mod->localDiscoveryCheck.installed && mod->localDiscoveryCheck.atLeastOneFileExisted)
+		{
+			if (mod->StoreMetadata(mod->localDiscoveryCheck.basePath))
+			{
+				parent->modsDiscovery.RefreshUpdatedAt(mod->modID);
+				parent->QueueSyncWithDiscovery();
+			}
+		}
 		if (!mod->files.empty())
 		{
 			allMissingModNames += (allMissingModNames.empty() ? "\"" : ", \"") + mod->name + "\"";
@@ -1140,7 +1103,104 @@ void C4StartupModsDownloader::ModInfo::LocalDiscoveryCheck::Execute()
 }
 
 
-// ----------- C4StartupNetDlg ---------------------------------------------------------------------------------
+// ----------- C4StartupModsDlg ---------------------------------------------------------------------------------
+
+// dark translucent panel with a light outline; the top line can leave a gap for the active tab
+class C4StartupModsDlg::Panel : public C4GUI::Window
+{
+	int32_t iGapX{0}, iGapWdt{0};
+public:
+	Panel(const C4Rect &rc) { SetBounds(rc); }
+	void SetTopGap(int32_t x, int32_t wdt) { iGapX = x; iGapWdt = wdt; }
+protected:
+	void DrawElement(C4TargetFacet &cgo) override
+	{
+		const float x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
+		const float w = rcBounds.Wdt, h = rcBounds.Hgt;
+		const uint32_t line = C4GUI_FormPanelRuleClr;
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0, w, h, ModsPanelBGClr, ModsPanelBGClr, ModsPanelBGClr, ModsPanelBGClr, nullptr);
+		if (iGapWdt > 0)
+		{
+			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0, iGapX + 1, 1, line, line, line, line, nullptr);
+			const float gap_end = iGapX + iGapWdt - 1;
+			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0 + gap_end, y0, w - gap_end, 1, line, line, line, line, nullptr);
+		}
+		else
+			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0, w, 1, line, line, line, line, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0 + h - 1, w, 1, line, line, line, line, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0 + 1, 1, h - 2, line, line, line, line, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0 + w - 1, y0 + 1, 1, h - 2, line, line, line, line, nullptr);
+	}
+};
+
+// text of the details; the scroll bar is only shown for long texts
+class C4StartupModsDlg::DetailText : public C4GUI::TextWindow
+{
+public:
+	DetailText(C4Rect &rc) : C4GUI::TextWindow(rc, 0, 0, 0, 100, 8192, "", false, nullptr, 0, true)
+	{
+		// hides the bar when the text fits; its space stays reserved, because the text is not wrapped again
+		SetDecoration(false, false, nullptr, true);
+		UpdateSize();
+	}
+protected:
+	void UpdateSize() override
+	{
+		C4GUI::TextWindow::UpdateSize();
+		// keep the text away from the scroll bar
+		C4Rect rc = pLogBuffer->GetBounds();
+		rc.Wdt = std::max<int32_t>(10, pClientWindow->GetClientRect().Wdt - 12);
+		pLogBuffer->SetBounds(rc);
+	}
+};
+
+// tab above a panel; the active tab has the panel's background and joins it
+class C4StartupModsDlg::TabButton : public C4GUI::Button
+{
+	bool fActive{false};
+public:
+	TabButton(const char *szText, const C4Rect &rc) : C4GUI::Button(szText, rc) {}
+	void SetActive(bool fToVal) { fActive = fToVal; }
+protected:
+	void DrawElement(C4TargetFacet &cgo) override
+	{
+		CStdFont &font = C4Application::Instance().GraphicsResource.TextFont;
+		const float x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
+		const float w = rcBounds.Wdt, h = rcBounds.Hgt;
+		const uint32_t bg = fActive ? ModsPanelBGClr : ModsTabBGClr, line = C4GUI_FormPanelRuleClr;
+		const bool fHighlight = !fActive && fMouseOver && IsInActiveDlg(false);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0, w, h, bg, bg, bg, bg, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0, w, 1, line, line, line, line, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0 + 1, 1, h - 1, line, line, line, line, nullptr);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0 + w - 1, y0 + 1, 1, h - 1, line, line, line, line, nullptr);
+		const uint32_t clr = fActive ? C4GUI_ButtonFontClr : (fHighlight ? 0xffffffff : C4GUI_FormPanelLabelClr);
+		C4Application::Instance().pDraw->TextOut(sText.c_str(), font, 1.0f, cgo.Surface, x0 + w / 2, y0 + (h - font.GetFontHeight()) / 2, clr, ACenter, false);
+	}
+};
+
+// small button drawn as a form field, for the dark panels
+class C4StartupModsDlg::FormButton : public C4GUI::Button
+{
+public:
+	FormButton(const char *szText, const C4Rect &rc) : C4GUI::Button(szText, rc) {}
+	static int32_t GetWidth(const char *szText)
+	{
+		int32_t w = 0, h = 0;
+		C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(szText, w, h, false);
+		return w + 2 * 16;
+	}
+protected:
+	void DrawElement(C4TargetFacet &cgo) override
+	{
+		CStdFont &font = C4Application::Instance().GraphicsResource.TextFont;
+		const float x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
+		const bool fHighlight = fEnabled && (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)));
+		const C4GUI::FormColors &colors = C4GUI::GetFormColors(C4GUI::FormVariant::Panel);
+		C4GUI::DrawFormField(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt, colors, fHighlight, fDown);
+		const int32_t iTxtOff = fDown ? 1 : 0;
+		C4Application::Instance().pDraw->TextOut(sText.c_str(), font, 1.0f, cgo.Surface, x0 + rcBounds.Wdt / 2.0f + iTxtOff, y0 + (rcBounds.Hgt - font.GetFontHeight()) / 2 + iTxtOff, fEnabled ? colors.button_text : 0x80ffd23f, ACenter, false);
+	}
+};
 
 C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")), modsDiscovery(this)
 {
@@ -1153,133 +1213,174 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	pKeyRefresh = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_F5), "StartupNetReload", KEYSCOPE_Gui,
 	                               new C4GUI::DlgKeyCB<C4StartupModsDlg>(*this, &C4StartupModsDlg::KeyRefresh), C4CustomKey::PRIO_CtrlOverride);
 
+	CStdFont &font = C4Application::Instance().GraphicsResource.TextFont;
+	const int32_t iLineHgt = font.GetLineHeight();
+
 	// screen calculations
 	UpdateSize();
-	int32_t iIconSize = C4GUI_IconExWdt;
-	int32_t iButtonWidth,iCaptionFontHgt, iSideSize = std::max<int32_t>(GetBounds().Wdt/6, iIconSize);
-	int32_t iButtonHeight = C4GUI_ButtonHgt, iButtonIndent = GetBounds().Wdt/40;
-	C4Application::Instance().GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
-	iButtonWidth *= 3;
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
-	C4GUI::ComponentAligner caButtonArea(caMain.GetFromBottom(caMain.GetHeight()/7),0,0);
-	int32_t iButtonAreaWdt = caButtonArea.GetWidth()*7/8;
-	iButtonWidth = std::min<int32_t>(iButtonWidth, (iButtonAreaWdt - 8 * iButtonIndent)/4);
-	iButtonIndent = (iButtonAreaWdt - 4 * iButtonWidth) / 8;
-	C4GUI::ComponentAligner caButtons(caButtonArea.GetCentered(iButtonAreaWdt, iButtonHeight),iButtonIndent,0);
-	C4GUI::ComponentAligner caLeftBtnArea(caMain.GetFromLeft(iSideSize), std::min<int32_t>(caMain.GetWidth()/20, (iSideSize-C4GUI_IconExWdt)/2), caMain.GetHeight()/40);
-	C4GUI::ComponentAligner caConfigArea(caMain.GetFromRight(iSideSize), std::min<int32_t>(caMain.GetWidth()/20, (iSideSize-C4GUI_IconExWdt)/2), caMain.GetHeight()/40);
+	const C4Rect rcButtonArea = caMain.GetFromBottom(caMain.GetHeight()/7);
+	const int32_t iMarginX = std::max<int32_t>(C4GUI_DefDlgIndent, caMain.GetWidth()/20);
+	C4Rect rcContent = caMain.GetAll();
+	rcContent.x += iMarginX; rcContent.Wdt -= 2 * iMarginX;
+	const int32_t iPanelGap = 16, iPad = 12;
 
-	// main area: Tabular to switch between game list and chat
-	pMainTabular = new C4GUI::Tabular(caMain.GetAll(), C4GUI::Tabular::tbNone);
-	pMainTabular->SetDrawDecoration(false);
-	pMainTabular->SetSheetMargin(0);
-	AddElement(pMainTabular);
+	// tabs
+	const int32_t iTabHgt = iLineHgt + 12;
+	int32_t iTabWdt = 0, iTabInstalledWdt = 0, h = 0;
+	const char *szTabOnline = LoadResStr("IDS_MODS_TAB_ONLINE");
+	font.GetTextExtent(szTabOnline, iTabWdt, h, false);
+	font.GetTextExtent(FormatString(LoadResStr("IDS_MODS_TAB_INSTALLED"), 999).c_str(), iTabInstalledWdt, h, false);
+	iTabWdt += 2 * 18; iTabInstalledWdt += 2 * 18;
+	C4Rect rcTab(rcContent.x, rcContent.y, iTabWdt, iTabHgt);
+	pTabOnline = new C4GUI::CallbackButton<C4StartupModsDlg, TabButton>(szTabOnline, rcTab, &C4StartupModsDlg::OnTabOnline);
+	pTabOnline->SetToolTip(LoadResStr("IDS_MODS_TAB_ONLINE_DESC"));
+	rcTab.x += iTabWdt + 4; rcTab.Wdt = iTabInstalledWdt;
+	pTabInstalled = new C4GUI::CallbackButton<C4StartupModsDlg, TabButton>(FormatString(LoadResStr("IDS_MODS_TAB_INSTALLED"), 0).c_str(), rcTab, &C4StartupModsDlg::OnTabInstalled);
+	pTabInstalled->SetToolTip(LoadResStr("IDS_MODS_SHOWINSTALLED_DESC"));
 
-	// main area: game selection sheet
-	C4GUI::Tabular::Sheet *pSheetGameList = pMainTabular->AddSheet(nullptr);
-	C4GUI::ComponentAligner caGameList(pSheetGameList->GetContainedClientRect(), 0,0, false);
-	C4GUI::WoodenLabel *pGameListLbl; int32_t iCaptHgt = C4GUI::WoodenLabel::GetDefaultHeight(&C4Application::Instance().GraphicsResource.TextFont);
-	pGameListLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_MODS_MODSLIST"), caGameList.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont, ALeft);
-	pSheetGameList->AddElement(pGameListLbl);
+	// panels: list on the left, details of the selected mod on the right
+	const int32_t iPanelTop = rcContent.y + iTabHgt, iPanelHgt = rcContent.y + rcContent.Hgt - iPanelTop;
+	const int32_t iListPanelWdt = rcContent.Wdt * 55 / 100;
+	C4Rect rcListPanel(rcContent.x, iPanelTop, iListPanelWdt, iPanelHgt);
+	C4Rect rcDetailPanel(rcContent.x + iListPanelWdt + iPanelGap, iPanelTop, rcContent.Wdt - iListPanelWdt - iPanelGap, iPanelHgt);
+	pListPanel = new Panel(rcListPanel);
+	AddElement(pListPanel);
+	AddElement(new Panel(rcDetailPanel));
+	AddElement(pTabOnline);
+	AddElement(pTabInstalled);
 
-	// precalculate space needed for sorting labels
-	int32_t maxSortLabelWidth = 0;
-	
+	// list panel, first row: search and sorting
 	sortingOptions =
 	{
 		{ "title", "IDS_MODS_SORT_NAME_UP", "IDS_MODS_SORT_NAME_DOWN" },
 		{ "updatedAt", "IDS_MODS_SORT_DATE_DOWN", "IDS_MODS_SORT_DATE_UP" },
 	};
-	// Translate all labels.
+	int32_t maxSortLabelWidth = 0;
 	for (auto &option : sortingOptions)
 	{
-		int32_t iSortWdt = 100, iSortHgt;
 		for (auto label : { &SortingOption::titleAsc, &SortingOption::titleDesc })
 		{
 			option.*label = LoadResStr(option.*label);
-			// Get width of label and remember if it's the longest yet.
-			C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(option.*label, iSortWdt, iSortHgt, true);
-			if (iSortWdt > maxSortLabelWidth)
-				maxSortLabelWidth = iSortWdt;
+			int32_t iSortWdt = 0, iSortHgt = 0;
+			font.GetTextExtent(option.*label, iSortWdt, iSortHgt, true);
+			maxSortLabelWidth = std::max(maxSortLabelWidth, iSortWdt);
 		}
 	}
-
-	// search field
-	C4GUI::WoodenLabel *pSearchLbl;
-	const char *szSearchLblText = LoadResStr("IDS_NET_MSSEARCH"); // Text is the same as in the network view.
-	int32_t iSearchWdt=100, iSearchHgt;
-	C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(szSearchLblText, iSearchWdt, iSearchHgt, true);
-	C4GUI::ComponentAligner caSearch(caGameList.GetFromTop(iSearchHgt), 0,0);
-	pSearchLbl = new C4GUI::WoodenLabel(szSearchLblText, caSearch.GetFromLeft(iSearchWdt+10), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont);
+	const int32_t iSortWdt = maxSortLabelWidth + 2 * C4GUI_FormFieldPadding + 20;
+	const int32_t iInnerX = rcListPanel.x + iPad, iInnerWdt = rcListPanel.Wdt - 2 * iPad;
+	int32_t y = rcListPanel.y + iPad;
 	const char *szSearchTip = LoadResStr("IDS_MODS_SEARCH_DESC");
-	pSearchLbl->SetToolTip(szSearchTip);
-	pSheetGameList->AddElement(pSearchLbl);
-	pSearchFieldEdt = new C4GUI::CallbackEdit<C4StartupModsDlg>(caSearch.GetFromLeft(caSearch.GetWidth() - maxSortLabelWidth - 40), this, &C4StartupModsDlg::OnSearchFieldEnter);
-	pSearchFieldEdt->SetToolTip(szSearchTip);
-	pSheetGameList->AddElement(pSearchFieldEdt);
-
-	// Sorting options
-	C4GUI::ComponentAligner caSorting(caSearch.GetAll(), 0, 0);
-	auto pSortComboBox = new C4GUI::ComboBox(caSearch.GetAll());
+	pSearchFieldEdt = new C4GUI::CallbackEdit<C4StartupModsDlg>(C4Rect(0,0,10,10), this, &C4StartupModsDlg::OnSearchFieldEnter);
+	C4GUI::AddFormFieldRow(this, C4Rect(iInnerX, y, iInnerWdt - iSortWdt - C4GUI_FormLabelSpacing, C4GUI_FormFieldHgt), LoadResStr("IDS_NET_MSSEARCH"), szSearchTip, pSearchFieldEdt, C4GUI::FormVariant::Panel);
+	pSortComboBox = new C4GUI::ComboBox(C4Rect(iInnerX + iInnerWdt - iSortWdt, y, iSortWdt, C4GUI_FormFieldHgt));
+	pSortComboBox->SetFont(&font);
+	pSortComboBox->SetFormStyle(C4GUI::FormVariant::Panel);
 	pSortComboBox->SetComboCB(new C4GUI::ComboBox_FillCallback<C4StartupModsDlg>(this, &C4StartupModsDlg::OnSortComboFill, &C4StartupModsDlg::OnSortComboSelChange));
 	pSortComboBox->SetText(LoadResStr("IDS_MODS_SORT"));
-	pSheetGameList->AddElement(pSortComboBox);
+	AddElement(pSortComboBox);
+	y += C4GUI_FormFieldHgt + C4GUI_FormRowSpacing;
+	const int32_t iFilterRowY = y;
 
-	pGameSelList = new C4GUI::ListBox(caGameList.GetFromTop(caGameList.GetHeight() - iCaptHgt));
-	pGameSelList->SetDecoration(true, nullptr, true, true);
+	// second row: filters and the search button (online tab only)
+	{
+		int32_t x = iInnerX;
+		auto addCheckbox = [&](C4GUI::CheckBox **checkbox, const char *szText, const char *szTooltip)
+		{
+			int32_t w = 0, h = 0;
+			font.GetTextExtent(szText, w, h, true);
+			w += C4GUI_FormCheckSize + C4GUI_FormFieldPadding + 4;
+			*checkbox = new C4GUI::CheckBox(C4Rect(x, y, w, C4GUI_FormFieldHgt), szText, true);
+			(*checkbox)->SetFont(&font, C4GUI_FormPanelLabelClr, 0x80ffebc8);
+			(*checkbox)->SetFormStyle(C4GUI::FormVariant::Panel);
+			(*checkbox)->SetToolTip(szTooltip);
+			AddElement(*checkbox);
+			x += w + 18;
+		};
+		addCheckbox(&filters.showCompatible, LoadResStr("IDS_MODS_FILTER_COMPATIBLE"), LoadResStr("IDS_MODS_FILTER_COMPATIBLE_DESC"));
+		addCheckbox(&filters.showPlayable, LoadResStr("IDS_MODS_FILTER_PLAYABLE"), LoadResStr("IDS_MODS_FILTER_PLAYABLE_DESC"));
+		const char *szSearchOnline = LoadResStr("IDS_MODS_SEARCH_ONLINE");
+		const int32_t iBtnWdt = FormButton::GetWidth(szSearchOnline);
+		C4Rect rcBtn(iInnerX + iInnerWdt - iBtnWdt, y, iBtnWdt, C4GUI_FormFieldHgt);
+		btnSearchOnline = new C4GUI::CallbackButton<C4StartupModsDlg, FormButton>(szSearchOnline, rcBtn, &C4StartupModsDlg::OnSearchOnlineBtn);
+		btnSearchOnline->SetToolTip(LoadResStr("IDS_MODS_SEARCH_ONLINE_DESC"));
+		AddElement(btnSearchOnline);
+	}
+	y += C4GUI_FormFieldHgt + C4GUI_FormRowSpacing;
+
+	// the list, below a line; on the installed tab it moves up into the place of the filter row
+	const int32_t iListBottom = rcListPanel.y + rcListPanel.Hgt - 4;
+	rcListOnline.Set(rcListPanel.x + 4, y, rcListPanel.Wdt - 8, iListBottom - y);
+	rcListInstalled.Set(rcListPanel.x + 4, iFilterRowY, rcListPanel.Wdt - 8, iListBottom - iFilterRowY);
+	pListRule = new C4GUI::HorizontalLine(rcListOnline, C4GUI_FormPanelRuleClr, 0);
+	pListRule->SetBounds(C4Rect(iInnerX, y - 1, iInnerWdt, 1));
+	AddElement(pListRule);
+	pGameSelList = new C4GUI::ListBox(rcListOnline);
+	pGameSelList->SetDecoration(false, nullptr, true, false);
 	pGameSelList->UpdateElementPositions();
 	pGameSelList->SetSelectionDblClickFn(new C4GUI::CallbackHandler<C4StartupModsDlg>(this, &C4StartupModsDlg::OnSelDblClick));
 	pGameSelList->SetSelectionChangeCallbackFn(new C4GUI::CallbackHandler<C4StartupModsDlg>(this, &C4StartupModsDlg::OnSelChange));
-	pSheetGameList->AddElement(pGameSelList);
+	AddElement(pGameSelList);
 
-	// button area
-	C4GUI::CallbackButton<C4StartupModsDlg> *btn;
-	AddElement(btn = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_BTN_BACK"), caButtons.GetFromLeft(iButtonWidth), &C4StartupModsDlg::OnBackBtn));
-	btn->SetToolTip(LoadResStr("IDS_DLGTIP_BACKMAIN"));
-	AddElement(btnInstall = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_MODS_INSTALL"), caButtons.GetFromLeft(iButtonWidth), &C4StartupModsDlg::OnInstallModBtn));
+	// details panel: icon, title and author at the top, the description below, buttons at the bottom
+	{
+		const int32_t iDetailPad = 16;
+		C4GUI::ComponentAligner caDetail(rcDetailPanel, iDetailPad, iDetailPad);
+		CStdFont &titleFont = C4Application::Instance().GraphicsResource.CaptionFont;
+		const int32_t iTitleHgt = titleFont.GetLineHeight();
+		const int32_t iHeaderHgt = std::max<int32_t>(iTitleHgt + iLineHgt, C4GUI_IconExWdt * 3 / 4);
+		C4Rect rcHeader = caDetail.GetFromTop(iHeaderHgt);
+		const int32_t iIconSize = iHeaderHgt;
+		details.icon = new C4GUI::Icon(C4Rect(rcHeader.x, rcHeader.y, iIconSize, iIconSize), C4GUI::Ico_None);
+		AddElement(details.icon);
+		const int32_t iTextX = rcHeader.x + iIconSize + 12;
+		const int32_t iTextY = rcHeader.y + (iHeaderHgt - iTitleHgt - iLineHgt) / 2;
+		details.title = new C4GUI::Label("", C4Rect(iTextX, iTextY, rcHeader.x + rcHeader.Wdt - iTextX, iTitleHgt), ALeft, 0xffffffff, &titleFont, false, false, false);
+		AddElement(details.title);
+		details.author = new C4GUI::Label("", C4Rect(iTextX, iTextY + iTitleHgt, rcHeader.x + rcHeader.Wdt - iTextX, iLineHgt), ALeft, ModsMutedClr, &font, false, false, false);
+		AddElement(details.author);
+		details.rcButtons = caDetail.GetFromBottom(C4GUI_FormFieldHgt + 4);
+		// hint on the installed tab, above the buttons
+		const char *szHint = LoadResStr("IDS_MODS_SHOWINSTALLED_HINT");
+		const auto [sHintBroken, iHintHgt] = font.BreakMessage(szHint, caDetail.GetWidth(), true);
+		C4Rect rcHint = caDetail.GetFromBottom(iHintHgt + C4GUI_FormRowSpacing);
+		rcHint.Hgt -= C4GUI_FormRowSpacing;
+		details.hint = new C4GUI::Label(sHintBroken.c_str(), rcHint, ALeft, ModsMutedClr, &font, false, false, true);
+		AddElement(details.hint);
+		C4Rect rcText = caDetail.GetAll();
+		// the text window has its own margins
+		rcText.x -= 10; rcText.Wdt += 10;
+		rcText.y -= 4; rcText.Hgt += 4;
+		// without the hint (online tab), the text goes down to the buttons
+		details.rcTextInstalled = rcText;
+		details.rcTextOnline = rcText;
+		details.rcTextOnline.Hgt = rcHint.y + rcHint.Hgt - rcText.y;
+		details.text = new DetailText(rcText);
+		AddElement(details.text);
+	}
+	AddElement(btnInstall = new C4GUI::CallbackButton<C4StartupModsDlg, FormButton>(LoadResStr("IDS_MODS_INSTALL"), details.rcButtons, &C4StartupModsDlg::OnInstallModBtn));
 	btnInstall->SetToolTip(LoadResStr("IDS_MODS_INSTALL_DESC"));
-	AddElement(btnRemove = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_MODS_UNINSTALL"), caButtons.GetFromLeft(iButtonWidth), &C4StartupModsDlg::OnUninstallModBtn));
+	AddElement(btnRemove = new C4GUI::CallbackButton<C4StartupModsDlg, FormButton>(LoadResStr("IDS_MODS_UNINSTALL"), details.rcButtons, &C4StartupModsDlg::OnUninstallModBtn));
 	btnRemove->SetToolTip(LoadResStr("IDS_MODS_UNINSTALL_DESC"));
-	AddElement(btn = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_MODS_UPDATEALL"), caButtons.GetFromLeft(iButtonWidth), &C4StartupModsDlg::OnUpdateAllBtn));
-	btn->SetToolTip(LoadResStr("IDS_MODS_UPDATEALL_DESC"));
 
-	// Left button area.
-	buttonShowInstalled = new C4GUI::CallbackButton<C4StartupModsDlg, C4GUI::IconButton>(C4GUI::Ico_Save, caLeftBtnArea.GetFromTop(iIconSize, iIconSize), '\0', &C4StartupModsDlg::OnShowInstalledBtn);
-	buttonShowInstalled->SetToolTip(LoadResStr("IDS_MODS_SHOWINSTALLED_DESC"));
-	buttonShowInstalled->SetText(LoadResStr("IDS_MODS_SHOWINSTALLED"));
-	AddElement(buttonShowInstalled);
-
-	const auto showInstalledHint = LoadResStr("IDS_MODS_SHOWINSTALLED_HINT");
-	const auto [showInstalledHintBroken, rawTextHeight] = C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(showInstalledHint, caLeftBtnArea.GetWidth(), true);
-	auto installedInfo = new C4GUI::Label(showInstalledHintBroken.c_str(), caLeftBtnArea.GetFromTop(rawTextHeight), ACenter);
-	AddElement(installedInfo);
-
-	// Right button area.
+	// buttons below the panels, aligned to their outer edges
 	{
-		auto filterLabel = new C4GUI::Label(LoadResStr("IDS_MODS_FILTER"), caConfigArea.GetFromTop(iSearchHgt), ALeft, C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.CaptionFont);
-		AddElement(filterLabel);
+		int32_t iButtonWidth, iCaptionFontHgt;
+		C4Application::Instance().GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
+		iButtonWidth = std::min<int32_t>(iButtonWidth * 3, rcContent.Wdt / 4);
+		const int32_t iButtonY = rcButtonArea.y + (rcButtonArea.Hgt - C4GUI_ButtonHgt) / 2;
+		C4Rect rcBack(rcContent.x, iButtonY, iButtonWidth, C4GUI_ButtonHgt);
+		C4Rect rcUpdateAll(rcContent.x + rcContent.Wdt - iButtonWidth, iButtonY, iButtonWidth, C4GUI_ButtonHgt);
+		C4GUI::CallbackButton<C4StartupModsDlg> *btn;
+		AddElement(btn = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_BTN_BACK"), rcBack, &C4StartupModsDlg::OnBackBtn));
+		btn->SetToolTip(LoadResStr("IDS_DLGTIP_BACKMAIN"));
+		AddElement(btn = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_MODS_UPDATEALL"), rcUpdateAll, &C4StartupModsDlg::OnUpdateAllBtn));
+		btn->SetToolTip(LoadResStr("IDS_MODS_UPDATEALL_DESC"));
 	}
-	{
-		CStdFont *pUseFont = &(C4Startup::Get()->Graphics.BookFont);
-		auto addCheckbox = [&pUseFont, &caConfigArea, this] (C4GUI::CheckBox**checkbox, const char *szText, const char *szTooltip, const C4GUI::Icons icon)
-		{
-			int iWdt = 150, iHgt = 12;
-			C4GUI::CheckBox::GetStandardCheckBoxSize(&iWdt, &iHgt, szText, pUseFont);
-			*checkbox = new C4GUI::CheckBox(caConfigArea.GetFromTop(iHgt, -1), szText, true);
-			(*checkbox)->SetToolTip(szTooltip);
-			AddElement(*checkbox);
-			const auto& checkbox_bounds = (*checkbox)->GetBounds();
-			const int32_t line_height = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
-			C4Rect icon_rect(checkbox_bounds.GetRight(), checkbox_bounds.GetTop(), line_height, line_height);
-			auto icon_element = new C4GUI::Icon(icon_rect, icon);
-			AddElement(icon_element);
-		};
-		addCheckbox(&filters.showCompatible, LoadResStr("IDS_MODS_FILTER_COMPATIBLE"), LoadResStr("IDS_MODS_FILTER_COMPATIBLE_DESC"), C4GUI::Ico_Clonk);
-		addCheckbox(&filters.showPlayable, LoadResStr("IDS_MODS_FILTER_PLAYABLE"), LoadResStr("IDS_MODS_FILTER_PLAYABLE_DESC"), C4GUI::Ico_Gfx);
-	}
-	// Add button to manually search the database (as opposed to hitting F5).
-	AddElement(btn = new C4GUI::CallbackButton<C4StartupModsDlg>(LoadResStr("IDS_MODS_SEARCH_ONLINE"), caConfigArea.GetFromTop(iButtonHeight), &C4StartupModsDlg::OnSearchOnlineBtn));
-	btn->SetToolTip(LoadResStr("IDS_MODS_SEARCH_ONLINE_DESC"));
+
+	SetTabState(false);
+	UpdateDetails();
+
 	// initial focus
 	SetFocus(GetDlgModeFocusControl(), false);
 	
@@ -1288,7 +1389,215 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 
 	// register as receiver of reference notifies
 	C4Application::Instance().InteractiveThread.SetCallback(Ev_HTTP_Response, this);
+}
 
+void C4StartupModsDlg::SetTabState(bool installed)
+{
+	showingInstalled = installed;
+	pTabOnline->SetActive(!installed);
+	pTabInstalled->SetActive(installed);
+	const C4Rect &rcActive = (installed ? pTabInstalled : pTabOnline)->GetBounds();
+	pListPanel->SetTopGap(rcActive.x - pListPanel->GetBounds().x, rcActive.Wdt);
+	filters.showCompatible->SetVisibility(!installed);
+	filters.showPlayable->SetVisibility(!installed);
+	btnSearchOnline->SetVisibility(!installed);
+	const C4Rect &rcList = installed ? rcListInstalled : rcListOnline;
+	C4Rect rcRule = pListRule->GetBounds();
+	rcRule.y = rcList.y - 1;
+	pListRule->SetBounds(rcRule);
+	pGameSelList->SetBounds(rcList);
+	details.hint->SetVisibility(installed);
+	details.text->SetBounds(installed ? details.rcTextInstalled : details.rcTextOnline);
+}
+
+void C4StartupModsDlg::SetTab(bool installed)
+{
+	if (installed)
+		UpdateList(false, true);
+	else
+		QueryModList();
+}
+
+void C4StartupModsDlg::ReloadCurrentTab()
+{
+	SetTab(showingInstalled);
+}
+
+void C4StartupModsDlg::UpdateInstalledTabText()
+{
+	size_t count = 0;
+	if (modsDiscovery.IsDiscoveryFinished())
+	{
+		auto lock = modsDiscovery.Lock();
+		count = modsDiscovery.GetAllModInformation().size();
+	}
+	pTabInstalled->SetText(FormatString(LoadResStr("IDS_MODS_TAB_INSTALLED"), static_cast<int>(count)).c_str());
+}
+
+void C4StartupModsDlg::UpdateDetails()
+{
+	C4StartupModsListEntry *selected = static_cast<C4StartupModsListEntry*>(pGameSelList->GetSelectedItem());
+	if (selected && selected->IsInfoEntry()) selected = nullptr;
+
+	CStdFont &font = C4Application::Instance().GraphicsResource.TextFont;
+	details.text->ClearText(false);
+	btnInstall->SetVisibility(selected != nullptr);
+	btnRemove->SetVisibility(selected != nullptr && selected->IsInstalled());
+	details.icon->SetVisibility(selected != nullptr);
+	if (!selected)
+	{
+		details.title->SetText("");
+		details.author->SetText("");
+		details.text->AddTextLine(LoadResStr("IDS_MODS_DETAIL_NOSELECTION"), &font, ModsMutedClr, false, false);
+		details.text->UpdateHeight();
+		return;
+	}
+
+	const ModXMLData &data = selected->GetModXMLData();
+	details.icon->SetIcon(selected->GetDefaultIcon());
+	details.title->SetText(FitText(C4Application::Instance().GraphicsResource.CaptionFont, data.title.empty() ? "???" : data.title, details.title->GetBounds().Wdt).c_str(), false);
+	details.author->SetText(data.author.empty() ? "" : FitText(font, FormatString(LoadResStr("IDS_MODS_BYAUTHOR"), data.author.c_str()).c_str(), details.author->GetBounds().Wdt).c_str(), false);
+
+	// description
+	if (data.metadataMissing)
+		details.text->AddTextLine(LoadResStr("IDS_MODS_METADATA_MISSING"), &font, C4GUI_FormPanelLabelClr, false, false);
+	else
+	{
+		std::string description = data.longDescription.empty() ? data.description : data.longDescription;
+		// descriptions are written in Markdown: show links by their text and drop horizontal rules
+		description = std::regex_replace(description, std::regex("\\[([^\\]]*)\\]\\([^)]*\\)"), "$1");
+		description = std::regex_replace(description, std::regex("-{4,}\\s*"), "");
+		if (!description.empty())
+			details.text->AddTextLine(description.c_str(), &font, C4GUI_FormPanelLabelClr, false, false);
+	}
+	details.text->AddTextLine(" ", &font, C4GUI_FormPanelLabelClr, false, false);
+
+	// facts
+	auto addFact = [&](const char *szKey, const std::string &value)
+	{
+		if (value.empty()) return;
+		const std::string line = ColorText(std::string(LoadResStr(szKey)) + ":", ModsMutedClr) + " " + value;
+		details.text->AddTextLine(line.c_str(), &font, 0xffffffff, false, false);
+	};
+	std::string status;
+	switch (selected->GetState())
+	{
+	case C4StartupModsListEntry::State::NotInstalled: status = LoadResStr("IDS_MODS_NOTINSTALLED"); break;
+	case C4StartupModsListEntry::State::Installed: status = ColorText(LoadResStr("IDS_MODS_INSTALLED"), ModsInstalledClr); break;
+	case C4StartupModsListEntry::State::UpdateAvailable: status = ColorText(LoadResStr("IDS_MODS_UPDATEAVAILABLE"), ModsUpdateClr); break;
+	}
+	addFact("IDS_MODS_DETAIL_STATUS", status);
+	// newest upload; and the installed one if it is older
+	const std::string online = GetOnlineUpdatedAt(data.id);
+	addFact("IDS_MODS_DETAIL_UPDATED", GetDate(online.empty() ? data.updatedAt : online));
+	if (selected->GetState() == C4StartupModsListEntry::State::UpdateAvailable && modsDiscovery.IsDiscoveryFinished() && modsDiscovery.IsModInstalled(data.id))
+		addFact("IDS_MODS_DETAIL_INSTALLEDVERSION", GetDate(modsDiscovery.GetModInformation(data.id).updatedAt));
+	size_t size = 0;
+	for (auto &file : data.files) size += file.size;
+	if (size > 0)
+		addFact("IDS_MODS_DETAIL_SIZE", size >= 1000000 ? FormatString("%.1f MB", size / 1000000.0).c_str() : FormatString("%d KB", static_cast<int>((size + 999) / 1000)).c_str());
+	const std::string tags = selected->GetTagsText();
+	if (!tags.empty())
+	{
+		details.text->AddTextLine(ColorText(std::string(LoadResStr("IDS_MODS_DETAIL_TAGS")) + ":", ModsMutedClr).c_str(), &font, 0xffffffff, false, false);
+		std::stringstream ss(tags);
+		std::string tag;
+		while (std::getline(ss, tag, '|'))
+			details.text->AddTextLine(("    " + tag).c_str(), &font, C4GUI_FormPanelLabelClr, false, false);
+	}
+	details.text->UpdateHeight();
+	details.text->SetScrollPos(0);
+
+	// buttons: install or update; remove when installed
+	if (selected->IsInstalled())
+	{
+		btnInstall->SetText(LoadResStr("IDS_MODS_UPDATE"));
+		btnInstall->SetToolTip(LoadResStr("IDS_MODS_UPDATE_DESC"));
+	}
+	else
+	{
+		btnInstall->SetText(LoadResStr("IDS_MODS_INSTALL"));
+		btnInstall->SetToolTip(LoadResStr("IDS_MODS_INSTALL_DESC"));
+	}
+	C4Rect rcInstall = details.rcButtons, rcRemove = details.rcButtons;
+	if (selected->IsInstalled())
+	{
+		rcInstall.Wdt = (details.rcButtons.Wdt - 10) / 2;
+		rcRemove.x = rcInstall.x + rcInstall.Wdt + 10;
+		rcRemove.Wdt = details.rcButtons.Wdt - rcInstall.Wdt - 10;
+	}
+	btnInstall->SetBounds(rcInstall);
+	btnRemove->SetBounds(rcRemove);
+}
+
+std::string C4StartupModsDlg::GetOnlineUpdatedAt(const std::string &id) const
+{
+	auto it = onlineUpdatedAt.find(id);
+	return it == onlineUpdatedAt.end() ? "" : it->second;
+}
+
+void C4StartupModsDlg::RefreshInstalledStates()
+{
+	if (!modsDiscovery.IsDiscoveryFinished()) return;
+	for (C4GUI::Element *pElem = pGameSelList->GetFirst(); pElem; pElem = pElem->GetNext())
+	{
+		C4StartupModsListEntry *pEntry = static_cast<C4StartupModsListEntry *>(pElem);
+		if (pEntry->IsInfoEntry()) continue;
+		if (modsDiscovery.IsModInstalled(pEntry->GetID()))
+		{
+			C4StartupModsLocalModDiscovery::ModsInfo info = modsDiscovery.GetModInformation(pEntry->GetID());
+			pEntry->UpdateInstalledState(&info, GetOnlineUpdatedAt(pEntry->GetID()));
+		}
+		else
+			pEntry->UpdateInstalledState(nullptr, GetOnlineUpdatedAt(pEntry->GetID()));
+	}
+	UpdateDetails();
+}
+
+void C4StartupModsDlg::QueryUpdateCheck(int skip)
+{
+	updateCheckSkip = skip;
+	updateCheckClient = std::make_unique<C4HTTPClient>();
+	const std::string url = GetBaseServerURL() + "uploads?limit=100&skip=" + std::to_string(skip);
+	if (!updateCheckClient->Init() || !updateCheckClient->SetServer(url.c_str()))
+	{
+		updateCheckClient.reset();
+		return;
+	}
+	updateCheckClient->SetExpectedResponseType(C4HTTPClient::ResponseType::XML);
+	updateCheckClient->SetNotify(&C4Application::Instance().InteractiveThread);
+	C4Application::Instance().InteractiveThread.AddProc(updateCheckClient.get());
+	updateCheckClient->Query(nullptr, false);
+}
+
+void C4StartupModsDlg::CheckUpdateCheckResult()
+{
+	if (!updateCheckClient || updateCheckClient->isBusy()) return;
+	C4Application::Instance().InteractiveThread.RemoveProc(updateCheckClient.get());
+	std::unique_ptr<C4HTTPClient> client = std::move(updateCheckClient);
+	if (!client->isSuccess()) return; // just no update information then
+	tinyxml2::XMLDocument xmlDocument(true, WhitespaceMode);
+	xmlDocument.Parse(client->getResultString());
+	if (xmlDocument.Error() || !xmlDocument.RootElement()) return;
+	const XMLElement *root = xmlDocument.RootElement();
+	int total = 0, count = 0;
+	if (const XMLElement *meta = root->FirstChildElement("meta"))
+	{
+		try { total = std::stoi(getSafeStringValue(meta, "total", "0")); }
+		catch (...) {}
+	}
+	if (const XMLElement *resources = root->FirstChildElement("resources"))
+		for (const XMLElement *e = resources->FirstChildElement("item"); e; e = e->NextSiblingElement("item"))
+		{
+			++count;
+			const std::string id = getSafeStringValue(e, "id", ""), updated = getSafeStringValue(e, "updatedAt", "");
+			if (!id.empty() && !updated.empty())
+				onlineUpdatedAt[id] = updated;
+		}
+	// more pages?
+	if (count > 0 && updateCheckSkip + count < total)
+		QueryUpdateCheck(updateCheckSkip + count);
+	RefreshInstalledStates();
 }
 
 std::string C4StartupModsDlg::GetBaseServerURL()
@@ -1309,6 +1618,11 @@ std::string C4StartupModsDlg::GetOpenClonkVersionStringTag()
 C4StartupModsDlg::~C4StartupModsDlg()
 {
 	CancelRequest();
+	if (updateCheckClient)
+	{
+		C4Application::Instance().InteractiveThread.RemoveProc(updateCheckClient.get());
+		updateCheckClient.reset();
+	}
 	// disable notifies
 	C4Application::Instance().InteractiveThread.ClearCallback(Ev_HTTP_Response, this);
 
@@ -1328,6 +1642,9 @@ void C4StartupModsDlg::OnShown()
 	// callback when shown: Start searching for games
 	C4StartupDlg::OnShown();
 	QueryModList();
+	// Look up the newest upload time of all mods to find installed mods with an update.
+	if (!updateCheckClient && onlineUpdatedAt.empty())
+		QueryUpdateCheck();
 	OnSec1Timer();
 }
 
@@ -1350,7 +1667,7 @@ C4GUI::Control *C4StartupModsDlg::GetDlgModeFocusControl()
 
 void C4StartupModsDlg::QueryModList(bool loadNextPage)
 {
-	buttonShowInstalled->SetHighlight(false);
+	SetTabState(false);
 
 	C4StartupModsListEntry *infoEntry{ nullptr };
 	// New page requested? Leave the list as-is.
@@ -1459,32 +1776,36 @@ void C4StartupModsDlg::AddToList(std::vector<XMLElementLoaderInfo> elements, Mod
 	{
 		C4StartupModsListEntry *pEntry = new C4StartupModsListEntry(pGameSelList, nullptr, this);
 		pEntry->FromXML(e.element, source, e.id, e.name);
+		// the online list knows the newest upload time
+		if (source != ModXMLData::Source::Local && !pEntry->GetModXMLData().updatedAt.empty())
+			onlineUpdatedAt[pEntry->GetID()] = pEntry->GetModXMLData().updatedAt;
 
 		if (modsDiscoveryFinished && modsDiscovery.IsModInstalled(pEntry->GetID()))
 		{
 			C4StartupModsLocalModDiscovery::ModsInfo mod = modsDiscovery.GetModInformation(pEntry->GetID());
-			pEntry->UpdateInstalledState(&mod);
+			pEntry->UpdateInstalledState(&mod, GetOnlineUpdatedAt(pEntry->GetID()));
 		}
 		else
 		{
-			pEntry->UpdateInstalledState(nullptr);
+			pEntry->UpdateInstalledState(nullptr, GetOnlineUpdatedAt(pEntry->GetID()));
 		}
 	}
 }
 
-void C4StartupModsDlg::OnShowInstalledBtn(C4GUI::Control* btn)
+namespace
 {
-	if (!buttonShowInstalled->GetHighlight())
-		UpdateList(false, true);
-	else
-		QueryModList();
+	std::string ToLower(std::string text)
+	{
+		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
+		return text;
+	}
 }
 
 void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 {
 	if (onlyWithLocalFiles)
 	{
-		buttonShowInstalled->SetHighlight(true);
+		SetTabState(true);
 
 		if (postClient.get() != nullptr)
 			CancelRequest();
@@ -1499,6 +1820,8 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 		std::vector<XMLElementLoaderInfo> elements;
 		// The elements point into these documents
 		std::vector<std::unique_ptr<tinyxml2::XMLDocument>> documents;
+		// The search field filters the installed mods by title and author.
+		const std::string searchText = ToLower(pSearchFieldEdt->GetText() ? pSearchFieldEdt->GetText() : "");
 		for (const auto & modData: installedMods)
 		{
 			const auto &mod = modData.second;
@@ -1520,9 +1843,15 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 					documents.push_back(std::move(xmlDocument));
 				}
 			}
+			if (!searchText.empty())
+			{
+				const std::string haystack = ToLower(mod.name + " " + getSafeStringValue(metadataXMLElement, "title") + " " + getSafeStringValue(metadataXMLElement, "author"));
+				if (haystack.find(searchText) == std::string::npos) continue;
+			}
 			elements.emplace_back(metadataXMLElement, mod.id, mod.name);
 		}
 		AddToList(elements, ModXMLData::Source::Local);
+		SortLocalList();
 		
 		if (elements.empty())
 		{
@@ -1619,58 +1948,60 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 	pGameSelList->FreezeScrolling();
 	
 	// Refresh the "installed" state of all entries after new discovery.
+	bool reloadInstalled = false;
 	if (requiredSyncWithDiscovery)
 	{
 		requiredSyncWithDiscovery = false;
+		UpdateInstalledTabText();
+		// mods were installed or removed: the installed tab needs a new list
+		reloadInstalled = showingInstalled && !onlyWithLocalFiles;
+		if (!reloadInstalled)
+			RefreshInstalledStates();
+	}
 
-		C4GUI::Element *pElem, *pNextElem = pGameSelList->GetFirst();
-		while ((pElem = pNextElem))
-		{
-			pNextElem = pElem->GetNext(); // determine next exec element now - execution
-			C4StartupModsListEntry *pEntry = static_cast<C4StartupModsListEntry *>(pElem);
-			if (pEntry->IsInfoEntry()) continue;
-
-			if (!modsDiscovery.IsModInstalled(pEntry->GetID()))
-				pEntry->UpdateInstalledState(nullptr);
-			else
-			{
-				C4StartupModsLocalModDiscovery::ModsInfo info = modsDiscovery.GetModInformation(pEntry->GetID());
-				pEntry->UpdateInstalledState(&info);
-			}
-		}
+	// show the details of the first mod until another one is selected
+	if (!pGameSelList->GetSelectedItem())
+	{
+		auto *first = static_cast<C4StartupModsListEntry *>(pGameSelList->GetFirst());
+		if (first && !first->IsInfoEntry())
+			pGameSelList->SelectEntry(first, false);
 	}
 
 	// done; selection might have changed
 	pGameSelList->UnFreezeScrolling();
-	UpdateSelection();
+	if (reloadInstalled)
+		UpdateList(false, true);
+	else
+		UpdateSelection();
+}
+
+void C4StartupModsDlg::SortLocalList()
+{
+	if (sortKeySuffix.empty()) return;
+	const bool descending = sortKeySuffix.front() == '-';
+	const bool byDate = sortKeySuffix.find("updatedAt") != std::string::npos;
+	struct SortInfo { bool descending, byDate; } info{ descending, byDate };
+	pGameSelList->SortElements([](const C4GUI::Element *pEl1, const C4GUI::Element *pEl2, void *par) -> int32_t
+	{
+		const SortInfo &info = *static_cast<SortInfo *>(par);
+		const auto *e1 = static_cast<const C4StartupModsListEntry *>(pEl1), *e2 = static_cast<const C4StartupModsListEntry *>(pEl2);
+		if (e1->IsInfoEntry() || e2->IsInfoEntry()) return e1->IsInfoEntry() ? -1 : 1;
+		const std::string a = info.byDate ? e1->GetModXMLData().updatedAt : ToLower(e1->GetTitle());
+		const std::string b = info.byDate ? e2->GetModXMLData().updatedAt : ToLower(e2->GetTitle());
+		const int cmp = a.compare(b);
+		// the list puts elements with a positive result first
+		return info.descending ? cmp : -cmp;
+	}, &info);
 }
 
 void C4StartupModsDlg::UpdateSelection()
 {
-	C4StartupModsListEntry *selected = static_cast<C4StartupModsListEntry*>(pGameSelList->GetSelectedItem());
-	btnInstall->SetEnabled(false);
-	btnRemove->SetEnabled(false);
-
-	if (selected != nullptr && !selected->IsInfoEntry())
-	{
-		btnInstall->SetEnabled(true);
-
-		if (selected->IsInstalled())
-		{
-			btnRemove->SetEnabled(true);
-			btnInstall->SetText(LoadResStr("IDS_MODS_UPDATE"));
-			btnInstall->SetToolTip(LoadResStr("IDS_MODS_UPDATE_DESC"));
-		}
-		else
-		{
-			btnInstall->SetText(LoadResStr("IDS_MODS_INSTALL"));
-			btnInstall->SetToolTip(LoadResStr("IDS_MODS_INSTALL_DESC"));
-		}
-	}
+	UpdateDetails();
 }
 
 void C4StartupModsDlg::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData)
 {
+	CheckUpdateCheckResult();
 	UpdateList(true);
 }
 
@@ -1757,7 +2088,7 @@ bool C4StartupModsDlg::DoOK()
 {
 	if (GetFocus() == pSearchFieldEdt)
 	{
-		QueryModList();
+		ReloadCurrentTab();
 		return true;
 	}
 	// get currently selected item
@@ -1811,10 +2142,8 @@ bool C4StartupModsDlg::KeyRefresh()
 
 void C4StartupModsDlg::DoRefresh()
 {
-	// restart server query
-	QueryModList();
-	// done; update stuff
-	UpdateList();
+	// restart server query, or reload the installed mods
+	ReloadCurrentTab();
 }
 
 void C4StartupModsDlg::OnSec1Timer()
@@ -1823,6 +2152,7 @@ void C4StartupModsDlg::OnSec1Timer()
 	if (!IsActive(true))
 		return;
 
+	CheckUpdateCheckResult();
 	UpdateList(false);
 }
 
@@ -1849,7 +2179,7 @@ bool C4StartupModsDlg::OnSortComboSelChange(C4GUI::ComboBox *pForCombo, int32_t 
 	const char *sortLabel = descending ? sortingOptions[selected].titleDesc : sortingOptions[selected].titleAsc;
 	pForCombo->SetText(sortLabel);
 	// Refresh view.
-	QueryModList();
+	ReloadCurrentTab();
 	return true;
 }
 

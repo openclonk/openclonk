@@ -44,7 +44,10 @@ struct ModXMLData
 	std::vector<std::string> dependencies;
 	std::vector<std::string> tags;
 	std::string title;
+	std::string author;
 	std::string id;
+	// Time of the last upload as given by the server (ISO 8601, so it can be compared as a string).
+	std::string updatedAt;
 	std::string description, longDescription;
 	std::string slug;
 	bool metadataMissing{ false };
@@ -85,7 +88,11 @@ public:
 		std::string path;
 		// Name parsed from the directory name.
 		std::string name;
+		// Upload time of the installed version, from the metadata stored with the mod.
+		std::string updatedAt;
 	};
+	// Read the upload time from the metadata file of an installed mod.
+	static std::string ReadInstalledUpdatedAt(const std::string &path);
 
 	bool IsDiscoveryFinished() const { return discoveryFinished; }
 	void WaitForDiscoveryFinished() { discoveryFinishedEvent.WaitFor(-1); }
@@ -110,10 +117,18 @@ public:
 	ModsInfo & AddMod(const std::string &id, const std::string &path, const std::string &name)
 	{
 		CStdLock lock(&modInformationModification);
-		modsInformation[id] = ModsInfo{ id, path, name };
+		modsInformation[id] = ModsInfo{ id, path, name, ReadInstalledUpdatedAt(path) };
 		return modsInformation[id];
 	}
 
+	// Re-read the upload time after the metadata file of an installed mod was rewritten.
+	void RefreshUpdatedAt(const std::string &id)
+	{
+		CStdLock lock(&modInformationModification);
+		auto it = modsInformation.find(id);
+		if (it != modsInformation.end())
+			it->second.updatedAt = ReadInstalledUpdatedAt(it->second.path);
+	}
 	// Careful, lock for yourself when iterating through this.
 	const std::map<std::string, ModsInfo> & GetAllModInformation()
 	{
@@ -181,6 +196,8 @@ private:
 		bool RequiresMetadataUpdate() const { return hasOnlyIncompleteInformation; }
 		std::string GetErrorMessage() const { if (errorMessage.empty()) return ""; return name + ": " + errorMessage; }
 		std::string GetPath();
+		// Write the metadata file into the mod's directory.
+		bool StoreMetadata(const std::string &path);
 
 		struct LocalDiscoveryCheck : protected StdThread
 		{
@@ -250,44 +267,35 @@ public:
 	C4StartupModsListEntry(C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBefore, class C4StartupModsDlg *pModsDlg);
 	~C4StartupModsListEntry();
 
-
-	enum { InfoLabelCount = 2, MaxInfoIconCount = 10 };
+	enum class State { NotInstalled, Installed, UpdateAvailable };
 
 private:
-	C4GUI::Icon *pIcon;       // scenario icon
-	C4GUI::Label *pInfoLbl[InfoLabelCount]; // info labels for reference or query; left side
-	C4GUI::Label *pInfoLabelsRight[InfoLabelCount]; // info labels on the right side
-	C4GUI::Icon *pInfoIcons[MaxInfoIconCount]; // right-aligned status icons at topright position
-	int32_t iInfoIconCount;
+	C4GUI::Icon *pIcon{ nullptr };       // mod type icon
+	C4GUI::Label *pTitleLbl{ nullptr };  // title and author; first line
+	C4GUI::Label *pRightLbl{ nullptr };  // state and date; right side of the first line
+	C4GUI::Label *pInfoLbl{ nullptr };   // second line, only used by the info entry
 	bool isInfoEntry{ false };
-	C4Rect rctIconSmall;    // bounds for small icon
-	C4Rect rctIconLarge;    // bounds for large icon
+	State state{ State::NotInstalled };
 
-	std::string sInfoText[InfoLabelCount];
-	std::string sInfoTextRight[InfoLabelCount];
+	std::string sTitleText, sInfoText;
 
+	void UpdateText();
+	void LayoutLabels();
+	int32_t GetDesiredHeight() const;
 
-	void AddStatusIcon(C4GUI::Icons eIcon, const char *szToolTip, bool insertLeft=true); // add a status icon with the specified tooltip
-
-	void UpdateEntrySize();
-	void UpdateText(); 
-	
 	C4GUI::Icons defaultIcon{ C4GUI::Icons::Ico_Resource };
 
-	bool isInstalled;
 	std::unique_ptr<ModXMLData> modXMLData;
 
 protected:
-	virtual int32_t GetListItemTopSpacing() { return 10; }
-	virtual void DrawElement(C4TargetFacet &cgo);
+	void DrawElement(C4TargetFacet &cgo) override;
+	void UpdateOwnPos() override;
 public:
 	void FromXML(const tinyxml2::XMLElement *xml, ModXMLData::Source source, std::string fallbackID="", std::string fallbackName="");
 	const ModXMLData &GetModXMLData() const { assert(modXMLData); return *modXMLData.get(); }
-	void Clear();    // del any ref/refclient/error data
 
-	bool Execute(); // update stuff - if false is returned, the item is to be removed
-	void UpdateInstalledState(C4StartupModsLocalModDiscovery::ModsInfo *modInfo);
-	void SetVisibility(bool fToValue);
+	// modInfo is null if the mod is not installed. onlineUpdatedAt is the upload time of the newest version, if known.
+	void UpdateInstalledState(const C4StartupModsLocalModDiscovery::ModsInfo *modInfo, const std::string &onlineUpdatedAt);
 
 	// There is a special entry that conveys status information.
 	void MakeInfoEntry();
@@ -295,12 +303,16 @@ public:
 	void OnNoResultsFound();
 	void OnError(std::string message);
 	void ShowPageInfo(int page, int totalPages, int totalResults);
-	
+
 	std::string GetTitle() const { return GetModXMLData().title; }
 	const std::vector<ModXMLData::FileInfo> & GetFileInfos() const { return GetModXMLData().files; }
 	std::string GetID() const { return GetModXMLData().id; }
-	bool IsInstalled() const { return isInstalled || IsLoadedFromLocal(); }
+	State GetState() const { return state; }
+	C4GUI::Icons GetDefaultIcon() const { return defaultIcon; }
+	bool IsInstalled() const { return state != State::NotInstalled || IsLoadedFromLocal(); }
 	bool IsLoadedFromLocal() const { return GetModXMLData().source == ModXMLData::Source::Local; }
+	// Readable list of the mod's tags for the details.
+	std::string GetTagsText() const;
 };
 
 // startup dialog: Network game selection
@@ -311,18 +323,54 @@ public:
 	~C4StartupModsDlg(); // dtor
 
 private:
-	C4GUI::Tabular *pMainTabular;   // main tabular control: Contains game selection list and chat control
-	C4GUI::ListBox *pGameSelList;        // game selection listbox
+	C4GUI::ListBox *pGameSelList;        // mod listbox
 	std::unique_ptr<C4KeyBinding> pKeyRefresh, pKeyBack, pKeyForward;
-	
-	C4GUI::Button *btnInstall, *btnRemove;
-	C4GUI::IconButton* buttonShowInstalled{ nullptr };
+
+	// Tabs above the list: mods in the online database, or the installed mods.
+	class TabButton;
+	class FormButton;
+	class DetailText;
+	class Panel;
+	TabButton *pTabOnline{ nullptr }, *pTabInstalled{ nullptr };
+	bool showingInstalled{ false };
+	void SetTab(bool installed); // switch the tab and load its list
+	void SetTabState(bool installed); // update the controls for the tab
+	void ReloadCurrentTab();
+	Panel *pListPanel{ nullptr };
+	C4GUI::HorizontalLine *pListRule{ nullptr };
+	void UpdateInstalledTabText();
+
 	C4GUI::Edit *pSearchFieldEdt;
+	C4GUI::ComboBox *pSortComboBox{ nullptr };
 	struct _filters
 	{
 		C4GUI::CheckBox *showCompatible{ nullptr };
 		C4GUI::CheckBox *showPlayable{ nullptr };
 	} filters;
+	// The filter row is only shown on the online tab; the list takes its place on the installed tab.
+	C4GUI::Button *btnSearchOnline{ nullptr };
+	C4Rect rcListOnline, rcListInstalled;
+
+	// Details of the selected mod.
+	struct _details
+	{
+		C4GUI::Icon *icon{ nullptr };
+		C4GUI::Label *title{ nullptr }, *author{ nullptr };
+		C4GUI::TextWindow *text{ nullptr };
+		C4GUI::Label *hint{ nullptr };
+		C4Rect rcButtons, rcTextOnline, rcTextInstalled;
+	} details;
+	C4GUI::Button *btnInstall, *btnRemove;
+	void UpdateDetails();
+
+	// Upload times of all mods in the database, to find installed mods that have a newer version.
+	std::map<std::string, std::string> onlineUpdatedAt;
+	std::unique_ptr<C4HTTPClient> updateCheckClient;
+	int updateCheckSkip{ 0 };
+	void QueryUpdateCheck(int skip = 0);
+	void CheckUpdateCheckResult();
+	std::string GetOnlineUpdatedAt(const std::string &id) const;
+	void RefreshInstalledStates();
 	// Whether the last query was successful. No re-fetching will be done.
 	bool queryWasSuccessful = false;
 	// The query will be retried on unsuccessful queries after QueryRetryTimeout seconds.
@@ -350,7 +398,8 @@ protected:
 	void OnBackBtn(C4GUI::Control *btn) { DoBack(); }
 	void OnSearchOnlineBtn(C4GUI::Control *btn) { KeyRefresh(); }
 	void OnInstallModBtn(C4GUI::Control *btn) { DoOK(); }
-	void OnShowInstalledBtn(C4GUI::Control *btn);
+	void OnTabOnline(C4GUI::Control *btn) { SetTab(false); }
+	void OnTabInstalled(C4GUI::Control *btn) { SetTab(true); }
 	void OnUninstallModBtn(C4GUI::Control *btn) { CheckRemoveMod(); }
 	void OnUpdateAllBtn(C4GUI::Control *btn) { CheckUpdateAll(); }
 	void OnSelChange(class C4GUI::Element *pEl) { UpdateSelection(); }
@@ -382,6 +431,7 @@ private:
 	};
 	void AddToList(std::vector<XMLElementLoaderInfo> elements, ModXMLData::Source source);
 	void UpdateSelection();
+	void SortLocalList();
 	void CheckRemoveMod();
 	void OnConfirmRemoveMod(C4GUI::Element *element);
 	void CheckUpdateAll();
