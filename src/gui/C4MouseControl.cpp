@@ -292,7 +292,7 @@ void C4MouseControl::DoMoveInput()
 void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 {
 	int32_t iOffsetX,iOffsetY;
-	float wdt = GfxR->fctMouseCursor.Wdt, hgt = GfxR->fctMouseCursor.Hgt;
+	float wdt = Application.GraphicsResource.fctMouseCursor.Wdt, hgt = Application.GraphicsResource.fctMouseCursor.Hgt;
 	// Cursor size relative to height - does not matter with current square graphics.
 	float zoom = Config.Graphics.MouseCursorSize / hgt;
 	hgt *= zoom;
@@ -417,14 +417,14 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 		// Cursor
 		if ( (!DragImageDef && !DragImageObject) || (Drag == C4MC_Drag_Script))
 		{
-			GfxR->fctMouseCursor.DrawX(cgo.Surface, cgo.X+GuiX-iOffsetX, cgo.Y+GuiY-iOffsetY, wdt, hgt,  Cursor);
+			Application.GraphicsResource.fctMouseCursor.DrawX(cgo.Surface, cgo.X+GuiX-iOffsetX, cgo.Y+GuiY-iOffsetY, wdt, hgt,  Cursor);
 		}
 		break;
 		//------------------------------------------------------------------------------------------
 	}
 
 	// Draw caption
-	if (!Caption.empty() && ::pGUI)
+	if (!Caption.empty() && Application.pGUI)
 	{
 		C4TargetFacet cgoTip;
 		cgoTip = static_cast<const C4Facet &>(cgo);

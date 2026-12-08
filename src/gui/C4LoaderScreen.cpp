@@ -130,8 +130,8 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 	int iLogBoxMargin=2;
 	int iVMargin=5;
 	int iProgressBarHgt=15;
-	CStdFont &LogFont=::GraphicsResource.FontTiny, &rProgressBarFont=::GraphicsResource.FontRegular;
-	CStdFont &TitleFont = ::GraphicsResource.FontTitle;
+	CStdFont &LogFont=Application.GraphicsResource.FontTiny, &rProgressBarFont=Application.GraphicsResource.FontRegular;
+	CStdFont &TitleFont = Application.GraphicsResource.FontTitle;
 	float fLogBoxFontZoom=1.0f;
 
 	if (options & Flag::BACKGROUND) {
@@ -148,9 +148,9 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 		// draw progress bar
 		pDraw->DrawBoxDw(cgo.Surface, iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin, 0xb0000000);
 		int iProgressBarWdt = cgo.Wdt - iHIndent * 2 - 2;
-		if (::GraphicsResource.fctProgressBar.Surface)
+		if (Application.GraphicsResource.fctProgressBar.Surface)
 		{
-			::GraphicsResource.fctProgressBar.DrawX(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iProgressBarWdt*iProgress / 100, iProgressBarHgt - 2);
+			Application.GraphicsResource.fctProgressBar.DrawX(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iProgressBarWdt*iProgress / 100, iProgressBarHgt - 2);
 		}
 		else
 		{

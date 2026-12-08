@@ -165,14 +165,14 @@ bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 				? SEqualNoCase(GetExtension(local_name), "ocd")
 				: eType == NRT_System && SEqualNoCase(local_name, C4CFN_System);
 			if (!pResCore->isLoadable() && !Game.Parameters.isLeague() &&
-			    !Application.isEditor && ::pGUI && is_game_pack && !std::strpbrk(local_name, "\\:"))
+			    !Application.isEditor && Application.pGUI && is_game_pack && !std::strpbrk(local_name, "\\:"))
 			{
 				C4Group local_group;
 				// Resolve a local pack by name, never open a host-supplied path.
 				if (Application.Reloc.Open(local_group, local_name))
 				{
 					const auto message = FormatString(LoadResStr("IDS_NET_JOINRESMISMATCH"), local_name);
-					if (!::pGUI->ShowMessageModal(message.c_str(), LoadResStr("IDS_NET_JOINGAME"),
+					if (!Application.pGUI->ShowMessageModal(message.c_str(), LoadResStr("IDS_NET_JOINGAME"),
 						C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo, C4GUI::Ico_Notify))
 						return false;
 					// Keep the host core for serialization, but don't advertise our local bytes as that resource.

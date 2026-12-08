@@ -17,6 +17,7 @@
 // checkbox
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "gui/C4Gui.h"
 
@@ -113,9 +114,9 @@ namespace C4GUI
 		// left side: check facet (squared)
 		int x0 = rcBounds.x + cgo.TargetX;
 		int y0 = rcBounds.y + cgo.TargetY;
-		::GraphicsResource.fctCheckbox.GetPhase(fChecked + 2*!fEnabled).DrawX(cgo.Surface, x0, y0, rcBounds.Hgt, rcBounds.Hgt);
+		Application.GraphicsResource.fctCheckbox.GetPhase(fChecked + 2*!fEnabled).DrawX(cgo.Surface, x0, y0, rcBounds.Hgt, rcBounds.Hgt);
 		// right of it: checkbox text
-		CStdFont *pUseFont = pFont ? pFont : &(::GraphicsResource.TextFont);
+		CStdFont *pUseFont = pFont ? pFont : &(Application.GraphicsResource.TextFont);
 		int32_t yOff; float fZoom;
 		if (pUseFont->GetFontHeight() <= rcBounds.Hgt)
 		{
@@ -133,7 +134,7 @@ namespace C4GUI
 		if ((fMouseOn && IsInActiveDlg(false)) || HasDrawFocus())
 		{
 			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			::GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0+rcBounds.Hgt*1/4, y0+rcBounds.Hgt*1/4, rcBounds.Hgt*1/2, rcBounds.Hgt*1/2);
+			Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0+rcBounds.Hgt*1/4, y0+rcBounds.Hgt*1/4, rcBounds.Hgt*1/2, rcBounds.Hgt*1/2);
 			pDraw->ResetBlitMode();
 		}
 	}
@@ -147,7 +148,7 @@ namespace C4GUI
 	bool CheckBox::GetStandardCheckBoxSize(int *piWdt, int *piHgt, const char *szForCaptionText, CStdFont *pUseFont)
 	{
 		// get needed text size
-		if (!pUseFont) pUseFont = &(::GraphicsResource.TextFont);
+		if (!pUseFont) pUseFont = &(Application.GraphicsResource.TextFont);
 		int32_t iWdt=100, iHgt=32;
 		pUseFont->GetTextExtent(szForCaptionText, iWdt, iHgt, true);
 		// check box height equals text height

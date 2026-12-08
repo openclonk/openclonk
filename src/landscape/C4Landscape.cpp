@@ -1656,7 +1656,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		}
 		else
 		{
-			if (!p->pLandscapeRender->Init(GetWidth(), GetHeight(), &::TextureMap, &::GraphicsResource.Files))
+			if (!p->pLandscapeRender->Init(GetWidth(), GetHeight(), &::TextureMap, &Application.GraphicsResource.Files))
 				return false;
 		}
 	}

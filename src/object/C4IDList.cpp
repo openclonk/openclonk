@@ -18,6 +18,7 @@
 /* A dynamic list of C4IDs */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "object/C4IDList.h"
 
 #include "graphics/C4Draw.h"
@@ -210,7 +211,7 @@ void C4IDList::Draw(C4Facet &cgo, int32_t iSelection,
 		buf = FormatString("%dx", idcount);
 		if (fCounts)
 		{
-			pDraw->TextOut(buf.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo2.Surface, cgo2.X + cgo2.Wdt - 1, cgo2.Y + cgo2.Hgt - 1 - ::GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+			pDraw->TextOut(buf.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo2.Surface, cgo2.X + cgo2.Wdt - 1, cgo2.Y + cgo2.Hgt - 1 - Application.GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		}
 	}
 }

@@ -530,9 +530,9 @@ namespace C4GUI
 		GuiZoom.Zoom = Screen::GetScreenS() ? Screen::GetScreenS()->GetZoom() : 1.0f;
 		pDraw->SetZoom(GuiZoom);
 
-		int32_t iOffsetX = -GfxR->fctMouseCursor.Wdt/2;
-		int32_t iOffsetY = -GfxR->fctMouseCursor.Hgt/2;
-		GfxR->fctMouseCursor.Draw(cgo.Surface,x+iOffsetX,y+iOffsetY,0);
+		int32_t iOffsetX = -Application.GraphicsResource.fctMouseCursor.Wdt/2;
+		int32_t iOffsetY = -Application.GraphicsResource.fctMouseCursor.Hgt/2;
+		Application.GraphicsResource.fctMouseCursor.Draw(cgo.Surface,x+iOffsetX,y+iOffsetY,0);
 		// ToolTip
 		if (pMouseOverElement && draw_tool_tips != TTST_None)
 		{
@@ -800,7 +800,7 @@ namespace C4GUI
 			}
 		}
 		// draw contents (if GUI-gfx are loaded, which is assumed in GUI-drawing-functions)
-		if (IsVisible() && ::GraphicsResource.IsInitialized())
+		if (IsVisible() && Application.GraphicsResource.IsInitialized())
 		{
 			Window::Draw(cgo);
 			if (pContext) pContext->Draw(cgo);
@@ -878,7 +878,7 @@ namespace C4GUI
 		if (!::MouseControl.IsMouseOwned() && !fInGUI && !fByMouse)
 		{
 			::MouseControl.SetOwnedMouse(true);
-			::Viewports.MouseMoveToViewport(C4MC_Button_None, int32_t(::pGUI->Mouse.x*C4GUI::GetZoom()), int32_t(::pGUI->Mouse.y*C4GUI::GetZoom()), ::pGUI->Mouse.dwKeys);
+			::Viewports.MouseMoveToViewport(C4MC_Button_None, int32_t(Application.pGUI->Mouse.x*C4GUI::GetZoom()), int32_t(Application.pGUI->Mouse.y*C4GUI::GetZoom()), Application.pGUI->Mouse.dwKeys);
 		}
 		::MouseControl.SetOwnedMouse(!fInGUI);
 	}
@@ -1059,7 +1059,7 @@ namespace C4GUI
 
 	void Screen::DrawToolTip(const char *szTip, C4TargetFacet &cgo, float x, float y)
 	{
-		CStdFont *pUseFont = &(::GraphicsResource.TooltipFont);
+		CStdFont *pUseFont = &(Application.GraphicsResource.TooltipFont);
 		std::string sText = std::get<0>(pUseFont->BreakMessage(szTip, std::min<int32_t>(C4GUI_MaxToolTipWdt, std::max<int32_t>(cgo.Wdt, 50)), true));
 		// get tooltip rect
 		int32_t tWdt,tHgt;
@@ -1102,8 +1102,6 @@ namespace C4GUI
 	{
 		// Gamepad is always kept open now.
 	}
-
-	Screen TheScreen;
 
 // --------------------------------------------------
 // ComponentAligner
@@ -1239,5 +1237,3 @@ namespace C4GUI
 
 
 } // end of namespace
-
-C4GUIScreen *pGUI = &C4GUI::TheScreen;

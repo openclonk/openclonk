@@ -74,12 +74,12 @@ public:
 // Windows are laid out in screen pixels; the font height is in UI pixels.
 float C4ScriptGuiWindow::Em2Pix(float em)
 {
-	return static_cast<float>(::GraphicsResource.FontRegular.GetFontHeight()) * uiZoom * em;
+	return static_cast<float>(Application.GraphicsResource.FontRegular.GetFontHeight()) * uiZoom * em;
 }
 
 float C4ScriptGuiWindow::Pix2Em(float pix)
 {
-	return pix / (static_cast<float>(std::max<int32_t>(1, ::GraphicsResource.FontRegular.GetFontHeight())) * uiZoom);
+	return pix / (static_cast<float>(std::max<int32_t>(1, Application.GraphicsResource.FontRegular.GetFontHeight())) * uiZoom);
 }
 
 C4ScriptGuiWindowAction::~C4ScriptGuiWindowAction()
@@ -1852,7 +1852,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 	const bool allowTextScroll = !(style & C4ScriptGuiWindowStyleFlag::NoCrop) && rcBounds.Wdt > C4GUI_ScrollBarWdt * 3 * uiZoom;
 	if (strBuf && !(style & C4ScriptGuiWindowStyleFlag::NoCrop))
 	{
-		const int32_t rawTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true, uiZoom));
+		const int32_t rawTextHeight = std::get<1>(Application.GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true, uiZoom));
 		// enable auto scroll (skip scrollbar on tiny icon/button controls too narrow to fit one)
 		if (allowTextScroll && rawTextHeight - 1 > rcBounds.Hgt)
 		{
@@ -1861,7 +1861,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 			// This is not done in the calculation earlier, because then e.g. a 2x1em field could not contain two letters
 			// but would immediately add a linebreak.
 			// In the case that this window auto-resizes (FitChildren), the small additional margin to the bottom should not matter much.
-			const int32_t actualTextHeight = std::get<1>(::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true, uiZoom));
+			const int32_t actualTextHeight = std::get<1>(Application.GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true, uiZoom));
 			minRequiredTextHeight = actualTextHeight;
 		}
 		else if (allowTextScroll || (style & C4ScriptGuiWindowStyleFlag::FitChildren))
@@ -2036,7 +2036,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		
 		if (style & C4ScriptGuiWindowStyleFlag::NoCrop)
 			allowedTextWidth = std::numeric_limits<int>::max();
-		std::tie(sText, textHgt) = ::GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true, uiZoom);
+		std::tie(sText, textHgt) = Application.GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true, uiZoom);
 		float textYOffset = static_cast<float>(-scrollbarScroll), textXOffset = 0.0f;
 		if (style & C4ScriptGuiWindowStyleFlag::TextVCenter)
 			textYOffset = float(outDrawHgt) / 2.0f - float(textHgt) / 2.0f;
@@ -2045,7 +2045,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		if (style & C4ScriptGuiWindowStyleFlag::TextHCenter)
 		{
 			int wdt, hgt;
-			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
+			Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth) / 2.0f;
 			alignment = ACenter;
 		}
@@ -2053,10 +2053,10 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		{
 			alignment = ARight;
 			int wdt, hgt;
-			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
+			Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth);
 		}
-		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
+		pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
 	}
 
 
@@ -2069,10 +2069,10 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		if (target || id)
 		{
 			std::string buf = FormatString("%s(%d)", target ? target->GetName() : "", id);
-			pDraw->TextOut(buf.c_str(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - ::GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
+			pDraw->TextOut(buf.c_str(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - Application.GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
 		}
 		//StdStrBuf buf2 = FormatString("(%d, %d, %d, %d)", rcBounds.x, rcBounds.y, rcBounds.Wdt, rcBounds.Hgt);
-		//pDraw->TextOut(buf2.getData(), ::GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
+		//pDraw->TextOut(buf2.getData(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
 	}
 
 	if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->GetFocusedSubwindow(player) == this)

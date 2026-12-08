@@ -132,6 +132,4 @@ protected:
 	friend class C4StartupGraphics;
 };
 
-extern C4GraphicsResource GraphicsResource;
-#define GfxR (&(::GraphicsResource))
 #endif

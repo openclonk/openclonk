@@ -78,8 +78,8 @@ namespace C4GameLobby
 		// scenario present?
 		C4Network2Res *pRes = Game.Parameters.Scenario.getNetRes();
 		if (!pRes) return; // something's wrong
-		CStdFont &rTitleFont = ::GraphicsResource.CaptionFont;
-		CStdFont &rTextFont = ::GraphicsResource.TextFont;
+		CStdFont &rTitleFont = Application.GraphicsResource.CaptionFont;
+		CStdFont &rTextFont = Application.GraphicsResource.TextFont;
 		pDescBox->ClearText(false);
 		if (pRes->isComplete())
 		{
@@ -204,7 +204,7 @@ namespace C4GameLobby
 
 		// players / resources sidebar
 		C4GUI::ComponentAligner caRight(caMain.GetFromRight(iClientListWdt), iIndentX3,iIndentY4);
-		pRightTabLbl = new C4GUI::WoodenLabel("", caRight.GetFromTop(C4GUI::WoodenLabel::GetDefaultHeight(&(::GraphicsResource.TextFont))), C4GUI_CaptionFontClr, &::GraphicsResource.TextFont, ALeft);
+		pRightTabLbl = new C4GUI::WoodenLabel("", caRight.GetFromTop(C4GUI::WoodenLabel::GetDefaultHeight(&(Application.GraphicsResource.TextFont))), C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont, ALeft);
 		caRight.ExpandTop(iIndentY4*2 + 1); // undo margin, so client list is located directly under label
 		pRightTab = new C4GUI::Tabular(caRight.GetAll(), C4GUI::Tabular::tbNone);
 		C4GUI::Tabular::Sheet *pPlayerSheet = pRightTab->AddSheet(LoadResStr("IDS_DLG_PLAYERS"));
@@ -243,7 +243,7 @@ namespace C4GameLobby
 		C4GUI::ComponentAligner caCenter(caMain.GetAll(), iIndentX2, iIndentY3);
 		// chat input box
 		C4GUI::ComponentAligner caChat(caCenter.GetFromBottom(C4GUI::Edit::GetDefaultEditHeight()), 0,0);
-		pLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_CTL_CHAT"), caChat.GetFromLeft(40), C4GUI_CaptionFontClr, &::GraphicsResource.TextFont);
+		pLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_CTL_CHAT"), caChat.GetFromLeft(40), C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont);
 		pEdt = new C4GUI::CallbackEdit<MainDlg>(caChat.GetAll(), this, &MainDlg::OnChatInput);
 		pEdt->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT")); pLbl->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT"));
 		pLbl->SetClickFocusControl(pEdt);
@@ -523,7 +523,7 @@ namespace C4GameLobby
 		// 2do: log with player colors?
 		if (pChatBox && !pOfClient->IsIgnored())
 		{
-			pChatBox->AddTextLine(szMsgBuf, &::GraphicsResource.TextFont, ::Network.Players.GetClientChatColor(pOfClient ? pOfClient->getID() : Game.Clients.getLocalID(), true) | C4GUI_MessageFontAlpha, true, true);
+			pChatBox->AddTextLine(szMsgBuf, &Application.GraphicsResource.TextFont, ::Network.Players.GetClientChatColor(pOfClient ? pOfClient->getID() : Game.Clients.getLocalID(), true) | C4GUI_MessageFontAlpha, true, true);
 			pChatBox->ScrollToBottom();
 		}
 		// log it
@@ -545,7 +545,7 @@ namespace C4GameLobby
 	{
 		if (pChatBox)
 		{
-			pChatBox->AddTextLine(szLogMsg, &::GraphicsResource.TextFont, dwClr, true, true);
+			pChatBox->AddTextLine(szLogMsg, &Application.GraphicsResource.TextFont, dwClr, true, true);
 			pChatBox->ScrollToBottom();
 		}
 	}
@@ -555,7 +555,7 @@ namespace C4GameLobby
 		if (pChatBox)
 		{
 			StartSoundEffect("UI::Error");
-			pChatBox->AddTextLine(szErrMsg, &::GraphicsResource.TextFont, C4GUI_ErrorFontClr, true, true);
+			pChatBox->AddTextLine(szErrMsg, &Application.GraphicsResource.TextFont, C4GUI_ErrorFontClr, true, true);
 			pChatBox->ScrollToBottom();
 		}
 	}

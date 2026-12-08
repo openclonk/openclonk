@@ -17,6 +17,7 @@
 /* engine handler of league system */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "c4group/C4Language.h"
 #include "network/C4League.h"
 
@@ -525,8 +526,8 @@ C4LeagueSignupDialog::C4LeagueSignupDialog(const char *szPlayerName, const char 
 		sMsg = FormatString(LoadResStr("IDS_MSG_LEAGUE_REGISTRATION"), szPlayerName);
 	else
 		sMsg = FormatString(LoadResStr("IDS_MSG_PASSWORDFORPLAYER"), szPlayerName);
-	auto [sMsgBroken, iLabelHgt] = ::GraphicsResource.TextFont.BreakMessage(sMsg.c_str(), caMain.GetInnerWidth(), true);
-	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iLabelHgt), ALeft, C4GUI_MessageFontClr, &::GraphicsResource.TextFont);
+	auto [sMsgBroken, iLabelHgt] = Application.GraphicsResource.TextFont.BreakMessage(sMsg.c_str(), caMain.GetInnerWidth(), true);
+	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iLabelHgt), ALeft, C4GUI_MessageFontClr, &Application.GraphicsResource.TextFont);
 	AddElement(pLblMessage);
 	// registering and no account pref available
 	if (fRegister && (!szAccountPref || !szAccountPref[0]))
@@ -602,7 +603,7 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 	if (!fOK)
 	{
 		Dialog::UserClose(fOK);
-		::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), strPlayerName.c_str()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
+		Application.pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), strPlayerName.c_str()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
 		return;
 	}
 	// Check for empty account name
@@ -610,7 +611,7 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 	if (!szAccount || !*szAccount)
 	{
 		SetFocus(pEdtAccount->GetEdit(), false);
-		::pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEMISSINGUSERNAME"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		Application.pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEMISSINGUSERNAME"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return;
 	}
 	// Check for valid username if this is registration
@@ -620,14 +621,14 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 		if (!ValidateChars(szAccount, C4League_Name_Valid_Characters, C4League_Name_Valid_Characters))
 		{
 			SetFocus(pEdtAccount->GetEdit(), false);
-			::pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEINVALIDUSERNAME"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEINVALIDUSERNAME"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return;
 		}
 		// Username is too short
 		if (SLen(szAccount) < 3)
 		{
 			SetFocus(pEdtAccount->GetEdit(), false);
-			::pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEUSERNAMETOOSHORT"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEUSERNAMETOOSHORT"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return;
 		}
 	}
@@ -639,7 +640,7 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 		if (!szPassword || !*szPassword)
 		{
 			SetFocus(pEdtPass->GetEdit(), false);
-			::pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEMISSINGPASSWORD"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEMISSINGPASSWORD"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return;
 		}
 		// Check second password
@@ -647,7 +648,7 @@ void C4LeagueSignupDialog::UserClose(bool fOK)
 		{
 			SetFocus(pEdtPass2->GetEdit(), false);
 			pEdtPass2->GetEdit()->SetText("", false);
-			::pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEMISMATCHPASSWORD"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(LoadResStr("IDS_MSG_LEAGUEMISMATCHPASSWORD"), LoadResStr("IDS_DLG_INVALIDENTRY"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return;
 		}
 	}
@@ -661,7 +662,7 @@ bool C4LeagueSignupDialog::ShowModal(const char *szPlayerName, const char *szLea
 	assert(psCUID); assert(psPass);
 	if (!psCUID || !psPass) return false;
 	auto pDlg = std::make_unique<C4LeagueSignupDialog>(szPlayerName, szLeagueName, szLeagueServerName, psCUID->c_str(), psPass->c_str(), fWarnThirdParty, fRegister, *pfRememberLogin);
-	bool fResult = ::pGUI->ShowModalDlg(pDlg.get(), false);
+	bool fResult = Application.pGUI->ShowModalDlg(pDlg.get(), false);
 	if (fResult)
 	{
 		*psCUID = pDlg->GetAccount();

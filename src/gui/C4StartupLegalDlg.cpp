@@ -50,9 +50,9 @@ C4StartupLegalDlg::C4StartupLegalDlg() : C4StartupDlg(LoadResStr("IDS_DLG_DISPLA
 	textbox->SetDecoration(false, false, nullptr, true);
 
 	for(const auto& license : OCLicenses) {
-		textbox->AddTextLine(license.name.c_str(), &::GraphicsResource.TitleFont, C4GUI_NotifyFontClr, false, true);
-		textbox->AddTextLine(license.content.c_str(), &::GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
-		textbox->AddTextLine(" ", &::GraphicsResource.TitleFont, C4GUI_MessageFontClr, false, true);
+		textbox->AddTextLine(license.name.c_str(), &Application.GraphicsResource.TitleFont, C4GUI_NotifyFontClr, false, true);
+		textbox->AddTextLine(license.content.c_str(), &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
+		textbox->AddTextLine(" ", &Application.GraphicsResource.TitleFont, C4GUI_MessageFontClr, false, true);
 	}
 
 	textbox->UpdateHeight();

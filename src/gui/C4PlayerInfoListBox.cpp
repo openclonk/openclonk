@@ -16,6 +16,7 @@
 // player listbox used in lobby and game over dlg
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "gui/C4PlayerInfoListBox.h"
@@ -88,7 +89,7 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 	// league account name? Overwrite the shown name
 	std::string sPlayerName = pInfo->GetLobbyName();
 	// calc height
-	int32_t iHeight = ::GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
+	int32_t iHeight = Application.GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iHeight, iHeight), C4GUI::Ico_UnknownPlayer);
 	if (Game.Parameters.isLeague())
@@ -136,7 +137,7 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 			if (szCustomEval && *szCustomEval)
 			{
 				pExtraLabel = new C4GUI::Label(szCustomEval, 0,0, ARight); // positioned later
-				iHeight += ::GraphicsResource.TextFont.GetLineHeight();
+				iHeight += Application.GraphicsResource.TextFont.GetLineHeight();
 			}
 		}
 	}
@@ -179,7 +180,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateOwnPos()
 	if (pTeamPic) caBounds.GetFromLeft(pTeamPic->GetBounds().Wdt - IconLabelSpacing);
 	C4Rect rcExtraDataRect;
 	// extra data label area
-	if (pExtraLabel) rcExtraDataRect = caBounds.GetFromBottom(::GraphicsResource.TextFont.GetLineHeight());
+	if (pExtraLabel) rcExtraDataRect = caBounds.GetFromBottom(Application.GraphicsResource.TextFont.GetLineHeight());
 	// second line (team+rank)
 	C4GUI::ComponentAligner caTeamArea(caBounds.GetFromBottom(C4GUI::ComboBox::GetDefaultHeight()), 0,0);
 	C4Rect rcRankIcon;
@@ -278,7 +279,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 		{
 			// no custom icon: create default by player color
 			pIcon->GetMFacet().Create(64,64); // the bigicon is bigger than the normal 40x40 icon
-			::GraphicsResource.fctPlayerClr.DrawClr(pIcon->GetMFacet(), true, dwPlayerClr);
+			Application.GraphicsResource.fctPlayerClr.DrawClr(pIcon->GetMFacet(), true, dwPlayerClr);
 		}
 		fIconSet = true;
 	}
@@ -300,11 +301,11 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 		// shadow
 		uint32_t dwPrevMod; bool fPrevMod = pDraw->GetBlitModulation(dwPrevMod);
 		pDraw->ActivateBlitModulation(1);
-		::GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
+		Application.GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
 		if (fPrevMod) pDraw->ActivateBlitModulation(dwPrevMod); else pDraw->DeactivateBlitModulation();
 		fctDraw.X = 0;
 		// gfx
-		::GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
+		Application.GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
 	}
 	fJoinedInfoSet = fHasJoinedInfo;
 	dwJoinClr = dwJoinedInfoClr;
@@ -452,14 +453,14 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateCollapsed()
 	if ((fShownCollapsed = fShouldBeCollapsed))
 	{
 		// calc height
-		iHeight = ::GraphicsResource.TextFont.GetLineHeight() + 2 * IconLabelSpacing;
+		iHeight = Application.GraphicsResource.TextFont.GetLineHeight() + 2 * IconLabelSpacing;
 		// teamcombo not visible if collapsed
 		if (pTeamCombo) pTeamCombo->SetVisibility(false);
 	}
 	else
 	{
 		// calc height
-		iHeight = ::GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
+		iHeight = Application.GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
 		// teamcombo visible if not collapsed
 		if (pTeamCombo) pTeamCombo->SetVisibility(true);
 	}
@@ -721,7 +722,7 @@ C4PlayerInfoListBox::ClientListItem::ClientListItem(C4PlayerInfoListBox *pForLis
 	idListItemID.idType = ListItem::ID::PLI_CLIENT;
 	idListItemID.id = idClient;
 	// get height
-	int32_t iIconSize = ::GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pStatusIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), GetCurrentStatusIcon());
 	pNameLabel = new C4GUI::Label(rClientInfo.getName(), iIconSize + IconLabelSpacing,0, ALeft, dwClientClr | C4GUI_MessageFontAlpha, nullptr, true, false);
@@ -952,7 +953,7 @@ void C4PlayerInfoListBox::ClientListItem::OnCtxActivate(C4GUI::Element *pListIte
 void C4PlayerInfoListBox::ClientListItem::OnCtxInfo(C4GUI::Element *pListItem)
 {
 	// show client info dialog
-	::pGUI->ShowRemoveDlg(new C4Network2ClientDlg(idClient));
+	Application.pGUI->ShowRemoveDlg(new C4Network2ClientDlg(idClient));
 }
 
 void C4PlayerInfoListBox::ClientListItem::OnBtnAddPlr(C4GUI::Control *btn)
@@ -985,12 +986,12 @@ C4PlayerInfoListBox::TeamListItem::TeamListItem(C4PlayerInfoListBox *pForListBox
 	int32_t iIconSize; CStdFont *pFont;
 	if (!fEvaluation)
 	{
-		pFont = &::GraphicsResource.TextFont;
+		pFont = &Application.GraphicsResource.TextFont;
 		iIconSize = pFont->GetLineHeight();
 	}
 	else
 	{
-		pFont = &::GraphicsResource.TitleFont;
+		pFont = &Application.GraphicsResource.TitleFont;
 		iIconSize = C4SymbolSize; // C4PictureSize doesn't fit...
 	}
 	// create subcomponents
@@ -1036,11 +1037,11 @@ void C4PlayerInfoListBox::TeamListItem::UpdateOwnPos()
 	// evaluation: Center team label
 	if (pList->IsEvaluation())
 	{
-		int32_t iTotalWdt = pIcon->GetBounds().Wdt + IconLabelSpacing + ::GraphicsResource.TitleFont.GetTextWidth(pNameLabel->GetText());
+		int32_t iTotalWdt = pIcon->GetBounds().Wdt + IconLabelSpacing + Application.GraphicsResource.TitleFont.GetTextWidth(pNameLabel->GetText());
 		C4GUI::ComponentAligner caAll(GetContainedClientRect(), 0,0);
 		C4GUI::ComponentAligner caBounds(caAll.GetCentered(iTotalWdt, caAll.GetInnerHeight()), 0,0);
 		pIcon->SetBounds(caBounds.GetFromLeft(pIcon->GetBounds().Wdt, pIcon->GetBounds().Hgt));
-		pNameLabel->SetBounds(caBounds.GetCentered(caBounds.GetInnerWidth(), ::GraphicsResource.TitleFont.GetLineHeight()));
+		pNameLabel->SetBounds(caBounds.GetCentered(caBounds.GetInnerWidth(), Application.GraphicsResource.TitleFont.GetLineHeight()));
 	}
 }
 
@@ -1099,7 +1100,7 @@ C4PlayerInfoListBox::FreeSavegamePlayersListItem::FreeSavegamePlayersListItem(C4
 	idListItemID.idType = ListItem::ID::PLI_SAVEGAMEPLR;
 	idListItemID.id = 0;
 	// get height
-	int32_t iIconSize = ::GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_SavegamePlayer);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), iIconSize + IconLabelSpacing,0, ALeft);
@@ -1134,7 +1135,7 @@ C4PlayerInfoListBox::ScriptPlayersListItem::ScriptPlayersListItem(C4PlayerInfoLi
 	idListItemID.idType = ListItem::ID::PLI_SCRIPTPLR;
 	idListItemID.id = 0;
 	// get height
-	int32_t iIconSize = ::GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_Record);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_CTL_SCRIPTPLAYERS"), iIconSize + IconLabelSpacing,0, ALeft);
@@ -1201,7 +1202,7 @@ C4PlayerInfoListBox::ReplayPlayersListItem::ReplayPlayersListItem(C4PlayerInfoLi
 	idListItemID.idType = ListItem::ID::PLI_REPLAY;
 	idListItemID.id = 0;
 	// get height
-	int32_t iIconSize = ::GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_Record);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_MSG_REPLAYPLRS"), iIconSize + IconLabelSpacing,0, ALeft);

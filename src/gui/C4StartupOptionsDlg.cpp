@@ -61,7 +61,7 @@ void C4StartupOptionsDlg::SmallButton::DrawElement(C4TargetFacet &cgo)
 	if (fEnabled) if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 		{
 			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			::GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0+5+iTxtOff, y0+3+iTxtOff, rcBounds.Wdt-10, rcBounds.Hgt-6);
+			Application.GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0+5+iTxtOff, y0+3+iTxtOff, rcBounds.Wdt-10, rcBounds.Hgt-6);
 			pDraw->ResetBlitMode();
 		}
 	// draw button text
@@ -97,13 +97,13 @@ C4StartupOptionsDlg::ResChangeConfirmDlg::ResChangeConfirmDlg()
 	C4GUI::Icon *pIcon = new C4GUI::Icon(rcIcon, C4GUI::Ico_Confirm); AddElement(pIcon);
 	// place message labels
 	// use text with line breaks
-	auto [sMsgBroken, iMsgHeight] = ::GraphicsResource.TextFont.BreakMessage(LoadResStr("IDS_MNU_SWITCHRESOLUTION_LIKEIT"), caMain.GetInnerWidth(), true);
-	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont, false);
+	auto [sMsgBroken, iMsgHeight] = Application.GraphicsResource.TextFont.BreakMessage(LoadResStr("IDS_MNU_SWITCHRESOLUTION_LIKEIT"), caMain.GetInnerWidth(), true);
+	C4GUI::Label *pLblMessage = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &Application.GraphicsResource.TextFont, false);
 	AddElement(pLblMessage);
-	std::tie(sMsgBroken, iMsgHeight) = ::GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
+	std::tie(sMsgBroken, iMsgHeight) = Application.GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
 	             (int)iResChangeSwitchTime).c_str(),
 	             caMain.GetInnerWidth(), true);
-	pOperationCancelLabel = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &::GraphicsResource.TextFont, false, false);
+	pOperationCancelLabel = new C4GUI::Label(sMsgBroken.c_str(), caMain.GetFromTop(iMsgHeight), ACenter, C4GUI_MessageFontClr, &Application.GraphicsResource.TextFont, false, false);
 	AddElement(pOperationCancelLabel);
 	// place buttons
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromTop(C4GUI_ButtonAreaHgt), 0,0);
@@ -136,7 +136,7 @@ void C4StartupOptionsDlg::ResChangeConfirmDlg::OnSec1Timer()
 		Close(false); return;
 	}
 	// update timer label
-	std::string sTimerText = std::get<0>(::GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
+	std::string sTimerText = std::get<0>(Application.GraphicsResource.TextFont.BreakMessage(FormatString(LoadResStr("IDS_MNU_SWITCHRESOLUTION_UNDO"),
 	                                       (int)iResChangeSwitchTime).c_str(),
 	                                       pOperationCancelLabel->GetBounds().Wdt, true));
 	pOperationCancelLabel->SetText(sTimerText.c_str());
@@ -316,7 +316,7 @@ C4StartupOptionsDlg::ControlConfigListBox::ListItem::ListItem(ControlConfigListB
 {
 	int32_t margin = 2;
 	// adding to listbox will size the element horizontally and move to proper position
-	int32_t height = ::GraphicsResource.TextFont.GetLineHeight() + 2 * margin;
+	int32_t height = Application.GraphicsResource.TextFont.GetLineHeight() + 2 * margin;
 	SetBounds(C4Rect(0,0,42,height));
 	parent_list->InsertElement(this, nullptr);
 	int32_t name_col_width = GetBounds().Wdt * 2/3;
@@ -422,7 +422,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::SetUserKey(class C4PlayerControl
 					// only warn for assignable keys, because other keys are typically derived from the settable keys
 					if (gui_name && *gui_name)
 					{
-						pGUI->ShowMessage(FormatString(LoadResStr("IDS_MSG_DEFINEKEYDUPLICATE"), key.ToString(true, false).c_str(), gui_name).c_str(), LoadResStr("IDS_MSG_DEFINEKEY"), C4GUI::Ico_Error);
+						Application.pGUI->ShowMessage(FormatString(LoadResStr("IDS_MSG_DEFINEKEYDUPLICATE"), key.ToString(true, false).c_str(), gui_name).c_str(), LoadResStr("IDS_MSG_DEFINEKEY"), C4GUI::Ico_Error);
 					}
 				}
 
@@ -443,7 +443,7 @@ C4StartupOptionsDlg::ControlConfigArea::ControlConfigArea(const C4Rect &rcArea, 
 	iMaxControlSets = std::max<size_t>(assignment_sets.GetSetCount(),1u); // do not devide by zero
 	ppKeyControlSetBtns.resize(iMaxControlSets);
 	// top line buttons to select control configuration
-	C4Facet fctCtrlDefPic = ::GraphicsResource.fctKeyboard; // 
+	C4Facet fctCtrlDefPic = Application.GraphicsResource.fctKeyboard; // 
 	int32_t iCtrlSetWdt = caArea.GetWidth() - caArea.GetHMargin()*2;
 	int32_t iCtrlSetHMargin = 5, iCtrlSetVMargin = 5;
 	int32_t iCtrlSetBtnWdt = Clamp<int32_t>((iCtrlSetWdt - iMaxControlSets*iCtrlSetHMargin*2) / iMaxControlSets, 5, fctCtrlDefPic.Wdt);
@@ -513,7 +513,7 @@ void C4StartupOptionsDlg::ControlConfigArea::OnGUIGamepadCheckChange(C4GUI::Elem
 	if (fChecked == !!Config.Controls.GamepadGuiControl) return;
 	// reflect change
 	Config.Controls.GamepadGuiControl = fChecked;
-	::pGUI->UpdateGamepadGUIControlEnabled();
+	Application.pGUI->UpdateGamepadGUIControlEnabled();
 	pOptionsDlg->RecreateDialog(false);
 }
 
@@ -718,7 +718,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	// screen calculations
 	int32_t iButtonWidth,iCaptionFontHgt;
 	int32_t iButtonHeight = C4GUI_ButtonHgt;
-	::GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
+	Application.GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
 	iButtonWidth *= 3;
 	int iIndentX1, iIndentY1, iIndentY2;
 	if (fSmall)
@@ -783,7 +783,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pLangCombo->SetFont(pUseFont);
 	pLangCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
 	pSheetGeneral->AddElement(pLangCombo);
-	pLangInfoLabel = new C4GUI::Label(nullptr, caLanguage.GetFromTop(::GraphicsResource.TextFont.GetLineHeight()*3), ALeft, C4StartupFontClr, pUseFont, false);
+	pLangInfoLabel = new C4GUI::Label(nullptr, caLanguage.GetFromTop(Application.GraphicsResource.TextFont.GetLineHeight()*3), ALeft, C4StartupFontClr, pUseFont, false);
 	pLangInfoLabel->SetToolTip(szLangTip);
 	pSheetGeneral->AddElement(pLangInfoLabel);
 	UpdateLanguage();
@@ -820,7 +820,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	// reset configuration
 	const char *szBtnText = LoadResStr("IDS_BTN_RESETCONFIG");
 	C4GUI::CallbackButton<C4StartupOptionsDlg, SmallButton> *pSmallBtn;
-	::GraphicsResource.CaptionFont.GetTextExtent(szBtnText, iButtonWidth, iButtonHeight, true);
+	Application.GraphicsResource.CaptionFont.GetTextExtent(szBtnText, iButtonWidth, iButtonHeight, true);
 	C4Rect rcResetBtn = caSheetProgram.GetGridCell(1,2,6,7, std::min<int32_t>(iButtonWidth+iButtonHeight*4, caSheetProgram.GetInnerWidth()*2/5), SmallButton::GetDefaultButtonHeight(), true);
 	pSmallBtn = new C4GUI::CallbackButton<C4StartupOptionsDlg, SmallButton>(szBtnText, rcResetBtn, &C4StartupOptionsDlg::OnResetConfigBtn, this);
 	pSheetGeneral->AddElement(pSmallBtn);
@@ -1089,7 +1089,7 @@ bool C4StartupOptionsDlg::OnGfxMSComboSelChange(C4GUI::ComboBox *pForCombo, int3
 #ifndef USE_CONSOLE
 	if(pGL) pGL->pMainCtx->Init(Application.pWindow, &Application);
 	pDraw->RestoreDeviceObjects();
-	if(pGL) pGL->InitShaders(&::GraphicsResource.Files);
+	if(pGL) pGL->InitShaders(&Application.GraphicsResource.Files);
 #endif
 	Application.TexMgr.IntUnlock();
 	if(!success) Config.Graphics.MultiSampling = PrevMultiSampling;

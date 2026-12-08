@@ -1227,8 +1227,8 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 	case C4MN_Add_ImgRank:
 	{
 		// symbol by rank
-		C4Facet *pfctRankSym = &::GraphicsResource.fctRank;
-		int32_t iRankSymNum = ::GraphicsResource.iNumRanks;
+		C4Facet *pfctRankSym = &Application.GraphicsResource.fctRank;
+		int32_t iRankSymNum = Application.GraphicsResource.iNumRanks;
 		if (pDef && pDef->pRankSymbols)
 		{
 			pfctRankSym = pDef->pRankSymbols;
@@ -1258,8 +1258,8 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		{
 			// create graphics
 			// get rank gfx
-			C4Facet *pRankRes=&::GraphicsResource.fctRank;
-			long iRankCnt=::GraphicsResource.iNumRanks;
+			C4Facet *pRankRes=&Application.GraphicsResource.fctRank;
+			long iRankCnt=Application.GraphicsResource.iNumRanks;
 			C4Def *pDef=pGfxObj->Def;
 			if (pDef->pRankSymbols)
 			{

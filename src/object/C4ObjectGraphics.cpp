@@ -386,8 +386,8 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		// Open MoveTo stack
 		if (iMoveTos) { Cmds += '|'; Cmds += FormatString("%dx MoveTo",iMoveTos); iMoveTos=0; }
 		// Draw message
-		int32_t cmwdt,cmhgt;  ::GraphicsResource.FontRegular.GetTextExtent(Cmds.c_str(),cmwdt,cmhgt,true);
-		pDraw->TextOut(Cmds.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,offX,offY+Shape.GetY()-10-cmhgt,C4Draw::DEFAULT_MESSAGE_COLOR,ACenter);
+		int32_t cmwdt,cmhgt;  Application.GraphicsResource.FontRegular.GetTextExtent(Cmds.c_str(),cmwdt,cmhgt,true);
+		pDraw->TextOut(Cmds.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,offX,offY+Shape.GetY()-10-cmhgt,C4Draw::DEFAULT_MESSAGE_COLOR,ACenter);
 	}
 	// Debug Display ///////////////////////////////////////////////////////////////////////////////
 
@@ -490,8 +490,8 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 			if (pActionDef)
 			{
 				std::string str = FormatString("%s (%d)",pActionDef->GetName(),Action.Phase);
-				int32_t cmwdt,cmhgt; ::GraphicsResource.FontRegular.GetTextExtent(str.c_str(),cmwdt,cmhgt,true);
-				pDraw->TextOut(str.c_str(), ::GraphicsResource.FontRegular,
+				int32_t cmwdt,cmhgt; Application.GraphicsResource.FontRegular.GetTextExtent(str.c_str(),cmwdt,cmhgt,true);
+				pDraw->TextOut(str.c_str(), Application.GraphicsResource.FontRegular,
 				                           1.0, cgo.Surface, offX, offY + Shape.GetY() - cmhgt,
 				                           InLiquid ? 0xfa0000FF : C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 			}
@@ -528,7 +528,7 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 	if (OCF & OCF_Construct && fix_r == Fix0)
 		if (eDrawMode!=ODM_BaseOnly)
 		{
-			C4Facet &fctConSign = ::GraphicsResource.fctConstruction;
+			C4Facet &fctConSign = Application.GraphicsResource.fctConstruction;
 			pDraw->Blit(fctConSign.Surface,
 			              fctConSign.X, fctConSign.Y,
 			              fctConSign.Wdt, fctConSign.Hgt,
@@ -672,10 +672,10 @@ void C4Object::DrawSelectMark(C4TargetFacet &cgo) const
 	// Draw select marks
 	float cox = offX + Shape.GetX() - cgo.X + cgo.X - 2;
 	float coy = offY + Shape.GetY() - cgo.Y + cgo.Y - 2;
-	GfxR->fctSelectMark.Draw(cgo.Surface,cox,coy,0);
-	GfxR->fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy,1);
-	GfxR->fctSelectMark.Draw(cgo.Surface,cox,coy+Shape.Hgt,2);
-	GfxR->fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy+Shape.Hgt,3);
+	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox,coy,0);
+	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy,1);
+	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox,coy+Shape.Hgt,2);
+	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy+Shape.Hgt,3);
 }
 
 void C4Object::PrepareDrawing() const

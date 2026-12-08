@@ -35,7 +35,7 @@ C4StartupNetListEntry::C4StartupNetListEntry(C4GUI::ListBox *pForListBox, C4GUI:
 		: pNetDlg(pNetDlg), pList(pForListBox), fError(false), eQueryType(NRQT_Unknown), iTimeout(0), iInfoIconCount(0), iSortOrder(0), fIsSmall(false), fIsCollapsed(false), fIsEnabled(true), fIsImportant(false)
 {
 	// calc height
-	int32_t iLineHgt = ::GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
+	int32_t iLineHgt = Application.GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
 	// add icons - normal icons use small size, only animated netgetref uses full size
 	rctIconLarge.Set(0, 0, iHeight, iHeight);
 	int32_t iSmallIcon = iHeight * 2 / 3; rctIconSmall.Set((iHeight - iSmallIcon)/2, (iHeight - iSmallIcon)/2, iSmallIcon, iSmallIcon);
@@ -45,7 +45,7 @@ C4StartupNetListEntry::C4StartupNetListEntry(C4GUI::ListBox *pForListBox, C4GUI:
 	// add to listbox (will get resized horizontally and moved)
 	pForListBox->InsertElement(this, pInsertBefore);
 	// add status icons and text labels now that width is known
-	CStdFont *pUseFont = &(::GraphicsResource.TextFont);
+	CStdFont *pUseFont = &(Application.GraphicsResource.TextFont);
 	int32_t iIconSize = pUseFont->GetLineHeight();
 	C4Rect rcIconRect = GetContainedClientRect();
 	int32_t iThisWdt = rcIconRect.Wdt;
@@ -334,7 +334,7 @@ void C4StartupNetListEntry::UpdateEntrySize()
 void C4StartupNetListEntry::UpdateText()
 {
 	bool fRestackElements=false;
-	CStdFont *pUseFont = &(::GraphicsResource.TextFont);
+	CStdFont *pUseFont = &(Application.GraphicsResource.TextFont);
 	// adjust icons
 	int32_t sx=iInfoIconCount*pUseFont->GetLineHeight();
 	int32_t i;
@@ -608,7 +608,7 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	int32_t iIconSize = C4GUI_IconExWdt;
 	int32_t iButtonWidth,iCaptionFontHgt, iSideSize = std::max<int32_t>(GetBounds().Wdt/6, iIconSize);
 	int32_t iButtonHeight = C4GUI_ButtonHgt, iButtonIndent = GetBounds().Wdt/40;
-	::GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
+	Application.GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
 	iButtonWidth *= 3;
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromBottom(caMain.GetHeight()/7),0,0);
@@ -642,15 +642,15 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	// main area: game selection sheet
 	C4GUI::Tabular::Sheet *pSheetGameList = pMainTabular->AddSheet(nullptr);
 	C4GUI::ComponentAligner caGameList(pSheetGameList->GetContainedClientRect(), 0,0, false);
-	C4GUI::WoodenLabel *pGameListLbl; int32_t iCaptHgt = C4GUI::WoodenLabel::GetDefaultHeight(&::GraphicsResource.TextFont);
-	pGameListLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_NET_GAMELIST"), caGameList.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont, ALeft);
+	C4GUI::WoodenLabel *pGameListLbl; int32_t iCaptHgt = C4GUI::WoodenLabel::GetDefaultHeight(&Application.GraphicsResource.TextFont);
+	pGameListLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_NET_GAMELIST"), caGameList.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont, ALeft);
 	// search field
 	C4GUI::WoodenLabel *pSearchLbl;
 	const char *szSearchLblText = LoadResStr("IDS_NET_MSSEARCH");
 	int32_t iSearchWdt=100, iSearchHgt;
-	::GraphicsResource.TextFont.GetTextExtent(szSearchLblText, iSearchWdt, iSearchHgt, true);
+	Application.GraphicsResource.TextFont.GetTextExtent(szSearchLblText, iSearchWdt, iSearchHgt, true);
 	C4GUI::ComponentAligner caSearch(caGameList.GetFromTop(iSearchHgt), 0,0);
-	pSearchLbl = new C4GUI::WoodenLabel(szSearchLblText, caSearch.GetFromLeft(iSearchWdt+10), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont);
+	pSearchLbl = new C4GUI::WoodenLabel(szSearchLblText, caSearch.GetFromLeft(iSearchWdt+10), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont);
 	const char *szSearchTip = LoadResStr("IDS_NET_MSSEARCH_DESC");
 	pSearchLbl->SetToolTip(szSearchTip);
 	pSheetGameList->AddElement(pSearchLbl);
@@ -668,8 +668,8 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	C4GUI::WoodenLabel *pIPLbl;
 	const char *szIPLblText = LoadResStr("IDS_NET_IP");
 	int32_t iIPWdt=100, Q;
-	::GraphicsResource.TextFont.GetTextExtent(szIPLblText, iIPWdt, Q, true);
-	pIPLbl = new C4GUI::WoodenLabel(szIPLblText, caIP.GetFromLeft(iIPWdt+10), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont);
+	Application.GraphicsResource.TextFont.GetTextExtent(szIPLblText, iIPWdt, Q, true);
+	pIPLbl = new C4GUI::WoodenLabel(szIPLblText, caIP.GetFromLeft(iIPWdt+10), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont);
 	const char *szIPTip = LoadResStr("IDS_NET_IP_DESC");
 	pIPLbl->SetToolTip(szIPTip);
 	pSheetGameList->AddElement(pIPLbl);
@@ -682,7 +682,7 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	{
 		C4GUI::Tabular::Sheet *pSheetChat = pMainTabular->AddSheet(nullptr);
 		C4GUI::ComponentAligner caChat(pSheetChat->GetContainedClientRect(), 0,0, false);
-		pSheetChat->AddElement(pChatTitleLabel = new C4GUI::WoodenLabel("", caChat.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont, ALeft, false));
+		pSheetChat->AddElement(pChatTitleLabel = new C4GUI::WoodenLabel("", caChat.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont, ALeft, false));
 		C4GUI::GroupBox *pChatGroup = new C4GUI::GroupBox(caChat.GetAll());
 		pChatGroup->SetColors(0u, C4GUI_CaptionFontClr, C4GUI_StandardBGColor);
 		pChatGroup->SetMargin(2);
@@ -1048,7 +1048,7 @@ bool C4StartupNetDlg::DoOK()
 	if (!pSelection)
 	{
 		// no ref selected: Oh noes!
-		::pGUI->ShowMessageModal(
+		Application.pGUI->ShowMessageModal(
 		  LoadResStr("IDS_NET_NOJOIN_NOREF"),
 		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
@@ -1060,7 +1060,7 @@ bool C4StartupNetDlg::DoOK()
 	if ((szError = pRefEntry->GetError()))
 	{
 		// erroneous ref selected: Oh noes!
-		::pGUI->ShowMessageModal(
+		Application.pGUI->ShowMessageModal(
 		  FormatString(LoadResStr("IDS_NET_NOJOIN_BADREF"), szError).c_str(),
 		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
@@ -1072,7 +1072,7 @@ bool C4StartupNetDlg::DoOK()
 	if (!pRef && !(szDirectJoinAddress && *szDirectJoinAddress))
 	{
 		// something strange has been selected (e.g., a masterserver entry). Error.
-		::pGUI->ShowMessageModal(
+		Application.pGUI->ShowMessageModal(
 		  LoadResStr("IDS_NET_NOJOIN_NOREF"),
 		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,
@@ -1086,7 +1086,7 @@ bool C4StartupNetDlg::DoOK()
 		C4GameVersion verThis;
 		if (!(pRef->getGameVersion() == verThis))
 		{
-			::pGUI->ShowMessageModal(
+			Application.pGUI->ShowMessageModal(
 			  FormatString(LoadResStr("IDS_NET_NOJOIN_BADVER"),
 			               pRef->getGameVersion().GetString().c_str(),
 			               verThis.GetString().c_str()).c_str(),
@@ -1100,7 +1100,7 @@ bool C4StartupNetDlg::DoOK()
 			// no runtime join
 			if (!pRef->isJoinAllowed())
 			{
-				if (!::pGUI->ShowMessageModal(
+				if (!Application.pGUI->ShowMessageModal(
 					  LoadResStr("IDS_NET_NOJOIN_NORUNTIME"),
 					  strNoJoin.c_str(),
 					  C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo,
@@ -1111,7 +1111,7 @@ bool C4StartupNetDlg::DoOK()
 			}
 			else
 			{
-				if (!::pGUI->ShowMessageModal(
+				if (!Application.pGUI->ShowMessageModal(
 					  LoadResStr("IDS_NET_NOJOIN_RUNTIMEBROKEN"),
 					  strNoJoin.c_str(),
 					  C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo,
@@ -1150,7 +1150,7 @@ bool C4StartupNetDlg::DoOK()
 		}
 		if (!success)
 		{
-			pGUI->ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
+			Application.pGUI->ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
 		}
 		return true;
 	}
@@ -1198,7 +1198,7 @@ void C4StartupNetDlg::DoRefresh()
 	if (!DiscoverClient.StartDiscovery())
 	{
 		std::string strNoDiscovery(LoadResStr("IDS_NET_NODISCOVERY"));
-		::pGUI->ShowMessageModal(
+		Application.pGUI->ShowMessageModal(
 		  FormatString(LoadResStr("IDS_NET_NODISCOVERY_DESC"), DiscoverClient.GetError()).c_str(),
 		  strNoDiscovery.c_str(),
 		  C4GUI::MessageDialog::btnAbort,

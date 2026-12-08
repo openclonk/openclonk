@@ -87,9 +87,13 @@ const std::string C4Application::Revision{ C4REVISION };
 
 C4Application::C4Application():
 		pTexMgr(std::make_unique<C4TexMgr>()),
+		pGraphicsResource(std::make_unique<C4GraphicsResource>()),
 		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
+		OwnedGUI(std::make_unique<C4GUI::Screen>()),
 		TexMgr(*pTexMgr),
+		GraphicsResource(*pGraphicsResource),
 		GraphicsSystem(*pGraphicsSystem),
+		pGUI(OwnedGUI.get()),
 		IRCClient(ApplicationIRCClient)
 {
 }
@@ -729,7 +733,7 @@ void C4Application::Clear()
 	C4DebugControl::Get().Shutdown();
 	// Startup dialogs and fonts are freed here rather than in Quit()
 	C4Startup::Unload();
-	::GraphicsResource.ClearFonts();
+	GraphicsResource.ClearFonts();
 	Game.Clear();
 	NextMission.clear();
 	// stop timer
@@ -1406,14 +1410,14 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	// first, check if the selected font can be created at all
 	// check regular font only - there's no reason why the other fonts couldn't be created
 	CStdFont TestFont;
-	if (!::GraphicsResource.FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &::GraphicsResource.Files, true, GetFontScale()))
+	if (!GraphicsResource.FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &GraphicsResource.Files, true, GetFontScale()))
 		return false;
 	// OK; reinit all fonts
 	std::string sOldFont = Config.General.RXFontName;
 	int32_t iOldFontSize = Config.General.RXFontSize;
 	Config.General.RXFontName = szFontFace;
 	Config.General.RXFontSize = iFontSize;
-	if (!::GraphicsResource.InitFonts() || !C4Startup::Get()->Graphics.InitFonts())
+	if (!GraphicsResource.InitFonts() || !C4Startup::Get()->Graphics.InitFonts())
 	{
 		// failed :o
 		// shouldn't happen. Better restore config.

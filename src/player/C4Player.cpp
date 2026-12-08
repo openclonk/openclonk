@@ -1020,11 +1020,11 @@ void C4Player::DrawHostility(C4Facet &cgo, int32_t iIndex)
 	C4Player *pPlr;
 	if ((pPlr=::Players.GetByIndex(iIndex)))
 	{
-		::GraphicsResource.fctCrewClr.DrawClr(cgo, true, pPlr->ColorDw);
+		Application.GraphicsResource.fctCrewClr.DrawClr(cgo, true, pPlr->ColorDw);
 		// Other player and hostile
 		if (pPlr != this)
 			if (Hostility.find(pPlr) != Hostility.end())
-				::GraphicsResource.fctMenu.GetPhase(7).Draw(cgo);
+				Application.GraphicsResource.fctMenu.GetPhase(7).Draw(cgo);
 	}
 }
 

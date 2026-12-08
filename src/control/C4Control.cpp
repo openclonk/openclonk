@@ -18,6 +18,7 @@
 /* Control packets contain all player input in the message queue */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "config/C4Reloc.h"
@@ -1015,7 +1016,7 @@ void C4ControlClientRemove::Execute() const
 		::Network.ResList.RemoveAtClient(iID);
 	// lobby callback
 	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
-	if (pLobby && ::pGUI) pLobby->OnClientPart(pClient);
+	if (pLobby && Application.pGUI) pLobby->OnClientPart(pClient);
 	// player list callback
 	::Network.Players.OnClientPart(pClient);
 	// console callback

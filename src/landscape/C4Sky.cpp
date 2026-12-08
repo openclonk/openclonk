@@ -83,7 +83,7 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 			loaded = !!Surface->LoadAny(Game.ScenarioFile, name.c_str(), true, true, C4SF_Tileable | C4SF_MipMap);
 			if (!loaded)
 			{
-				loaded = !!Surface->LoadAny(::GraphicsResource.Files, name.c_str(), true, false, C4SF_Tileable | C4SF_MipMap);
+				loaded = !!Surface->LoadAny(Application.GraphicsResource.Files, name.c_str(), true, false, C4SF_Tileable | C4SF_MipMap);
 			}
 		}
 	}
@@ -119,9 +119,9 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 
 	// Load sky shaders: regular sprite shaders with OC_SKY define
 	const char* const SkyDefines[] = { "OC_SKY", nullptr };
-	if (!pDraw->PrepareSpriteShader(Shader, "Sky", Surface ? C4SSC_BASE : 0, &::GraphicsResource.Files, SkyDefines, nullptr))
+	if (!pDraw->PrepareSpriteShader(Shader, "Sky", Surface ? C4SSC_BASE : 0, &Application.GraphicsResource.Files, SkyDefines, nullptr))
 		return false;
-	if (!pDraw->PrepareSpriteShader(ShaderLight, "SkyLight", (Surface ? C4SSC_BASE : 0) | C4SSC_LIGHT, &::GraphicsResource.Files, SkyDefines, nullptr))
+	if (!pDraw->PrepareSpriteShader(ShaderLight, "SkyLight", (Surface ? C4SSC_BASE : 0) | C4SSC_LIGHT, &Application.GraphicsResource.Files, SkyDefines, nullptr))
 		return false;
 
 	// no sky - using fade in newgfx

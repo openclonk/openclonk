@@ -18,6 +18,7 @@
 // implemented via context menu
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "gui/C4Gui.h"
@@ -141,13 +142,13 @@ namespace C4GUI
 
 	void ComboBox::DrawElement(C4TargetFacet &cgo)
 	{
-		CStdFont *pUseFont = this->pUseFont ? this->pUseFont : &(::GraphicsResource.TextFont);
+		CStdFont *pUseFont = this->pUseFont ? this->pUseFont : &(Application.GraphicsResource.TextFont);
 		// recheck open menu
 		Screen *pScr = GetScreen();
 		if (!pScr || (iOpenMenu != pScr->GetContextMenuIndex())) iOpenMenu = 0;
 		// calc drawing bounds
 		int32_t x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
-		int32_t iRightTextEnd = x0 + rcBounds.Wdt - ::GraphicsResource.fctContext.Wdt - 1;
+		int32_t iRightTextEnd = x0 + rcBounds.Wdt - Application.GraphicsResource.fctContext.Wdt - 1;
 		if (!fReadOnly && !fSimple)
 		{
 			// draw background
@@ -163,26 +164,26 @@ namespace C4GUI
 				// default frame color
 				Draw3DFrame(cgo);
 			// draw button; down (phase 1) if combo is down
-			(pFctSideArrow ? pFctSideArrow : &(::GraphicsResource.fctContext))->Draw(cgo.Surface, iRightTextEnd, y0 + (rcBounds.Hgt-::GraphicsResource.fctContext.Hgt)/2, iOpenMenu ? 1 : 0);
+			(pFctSideArrow ? pFctSideArrow : &(Application.GraphicsResource.fctContext))->Draw(cgo.Surface, iRightTextEnd, y0 + (rcBounds.Hgt-Application.GraphicsResource.fctContext.Hgt)/2, iOpenMenu ? 1 : 0);
 		}
 		else if (!fReadOnly)
 		{
 			// draw button in simple mode: Left of text
-			(pFctSideArrow ? pFctSideArrow : &(::GraphicsResource.fctContext))->Draw(cgo.Surface, x0, y0 + (rcBounds.Hgt-::GraphicsResource.fctContext.Hgt)/2, iOpenMenu ? 1 : 0);
+			(pFctSideArrow ? pFctSideArrow : &(Application.GraphicsResource.fctContext))->Draw(cgo.Surface, x0, y0 + (rcBounds.Hgt-Application.GraphicsResource.fctContext.Hgt)/2, iOpenMenu ? 1 : 0);
 		}
 		// draw text
 		if (!Text.empty())
 		{
 			pDraw->StorePrimaryClipper();
 			pDraw->SubPrimaryClipperZoomed(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
-			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + ::GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, dwFontClr, ALeft);
+			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + Application.GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, dwFontClr, ALeft);
 			pDraw->RestorePrimaryClipper();
 		}
 		// draw selection highlight
 		if ((HasDrawFocus() || iOpenMenu || fMouseOver) && !fReadOnly)
 		{
 			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			::GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+			Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
 			pDraw->ResetBlitMode();
 		}
 	}
@@ -220,7 +221,7 @@ namespace C4GUI
 
 	int32_t ComboBox::GetDefaultHeight()
 	{
-		return ::GraphicsResource.TextFont.GetFontHeight() + 4;
+		return Application.GraphicsResource.TextFont.GetFontHeight() + 4;
 	}
 
 	void ComboBox::SetText(const char *szToText)

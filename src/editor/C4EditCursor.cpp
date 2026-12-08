@@ -780,16 +780,16 @@ void C4EditCursor::DrawObject(C4TargetFacet &cgo, C4Object *cobj, uint32_t selec
 		if (HasTransformMarker(&transform_marker_x, &transform_marker_y, cgo.Zoom))
 		{
 			transform_marker_x += offX; transform_marker_y += offY;
-			float sz = float(::GraphicsResource.fctTransformKnob.Hgt) / cgo.Zoom;
+			float sz = float(Application.GraphicsResource.fctTransformKnob.Hgt) / cgo.Zoom;
 			C4Facet transform_target_sfc(cgo.Surface, transform_marker_x-sz/2, transform_marker_y-sz/2, sz, sz);
-			::GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
+			Application.GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
 			// Transform knob while dragging
 			if (DragTransform)
 			{
 				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				transform_target_sfc.X += X - X2;
 				transform_target_sfc.Y += Y - Y2;
-				::GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
+				Application.GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
 				pDraw->ResetBlitMode();
 			}
 		}
@@ -807,10 +807,10 @@ bool C4EditCursor::HasTransformMarker(float *x, float *y, float zoom) const
 	// Show knob only if the shape has a certain minimum size in either extent (so small objects can still be moved)
 	float vis_wdt = float(obj->Shape.Wdt) * zoom;
 	float vis_hgt = float(obj->Shape.Wdt) * zoom;
-	if (vis_wdt < ::GraphicsResource.fctTransformKnob.Hgt && vis_hgt < ::GraphicsResource.fctTransformKnob.Hgt) return false;
+	if (vis_wdt < Application.GraphicsResource.fctTransformKnob.Hgt && vis_hgt < Application.GraphicsResource.fctTransformKnob.Hgt) return false;
 	// It's visible: Put it to the bottom of the shape without the shape expansion through rotation
 	*x = 0;
-	*y = float(obj->Def->Shape.y + obj->Def->Shape.Hgt) * obj->GetCon() / FullCon - float(::GraphicsResource.fctTransformKnob.Hgt) / (zoom*2);
+	*y = float(obj->Def->Shape.y + obj->Def->Shape.Hgt) * obj->GetCon() / FullCon - float(Application.GraphicsResource.fctTransformKnob.Hgt) / (zoom*2);
 	return true;
 }
 
@@ -841,11 +841,11 @@ void C4EditCursor::Draw(C4TargetFacet &cgo)
 		                              X2 + cgo.X - cgo.TargetX, Y2 + cgo.Y - cgo.TargetY, 0xffffffff, line_width);
 	// Draw drop target
 	if (DropTarget)
-		::GraphicsResource.fctMouseCursor.DrawX(cgo.Surface,
-				DropTarget->GetX() + cgo.X - cgo.TargetX - ::GraphicsResource.fctMouseCursor.Wdt / 2 / cgo.Zoom,
-				DropTarget->GetY() + DropTarget->Shape.y + cgo.Y - cgo.TargetY - ::GraphicsResource.fctMouseCursor.Hgt / cgo.Zoom,
-				float(::GraphicsResource.fctMouseCursor.Wdt) / cgo.Zoom,
-				float(::GraphicsResource.fctMouseCursor.Hgt) / cgo.Zoom, C4MC_Cursor_DropInto);
+		Application.GraphicsResource.fctMouseCursor.DrawX(cgo.Surface,
+				DropTarget->GetX() + cgo.X - cgo.TargetX - Application.GraphicsResource.fctMouseCursor.Wdt / 2 / cgo.Zoom,
+				DropTarget->GetY() + DropTarget->Shape.y + cgo.Y - cgo.TargetY - Application.GraphicsResource.fctMouseCursor.Hgt / cgo.Zoom,
+				float(Application.GraphicsResource.fctMouseCursor.Wdt) / cgo.Zoom,
+				float(Application.GraphicsResource.fctMouseCursor.Hgt) / cgo.Zoom, C4MC_Cursor_DropInto);
 	// Draw paint circle
 	if (Mode == C4CNS_ModeDraw && has_mouse_hover && ::Console.ToolsDlg.Grade>0 && ::Console.ToolsDlg.IsGradedTool())
 	{
@@ -1376,7 +1376,7 @@ bool C4EditCursor::IsHoveringTransformMarker() const
 		C4Object *obj = selection.GetObject();
 		float dx = (float(X - obj->GetX()) - trf_marker_x) * Zoom;
 		float dy = (float(Y - obj->GetY()) - trf_marker_y) * Zoom;
-		if (dx*dx + dy*dy <= ::GraphicsResource.fctTransformKnob.Hgt * ::GraphicsResource.fctTransformKnob.Hgt / 4)
+		if (dx*dx + dy*dy <= Application.GraphicsResource.fctTransformKnob.Hgt * Application.GraphicsResource.fctTransformKnob.Hgt / 4)
 			return true;
 	}
 	return false;

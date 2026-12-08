@@ -17,6 +17,7 @@
 // grouping elements and control base classes
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "gui/C4Gui.h"
 
 #include "graphics/C4Draw.h"
@@ -477,7 +478,7 @@ namespace C4GUI
 			if (iScrollPos < GetMaxScroll()) { ++iScrollPos; OnPosChanged(); }
 		}
 		// draw bar
-		ScrollBarFacets &rUseGfx = pCustomGfx ? *pCustomGfx : ::GraphicsResource.sfctScroll;
+		ScrollBarFacets &rUseGfx = pCustomGfx ? *pCustomGfx : Application.GraphicsResource.sfctScroll;
 		DynBarFacet bar = rUseGfx.barScroll;
 		if (fTopDown) bar.fctBegin = rUseGfx.fctScrollDTop;
 		if (fBottomDown) bar.fctEnd = rUseGfx.fctScrollDBottom;
@@ -659,7 +660,7 @@ namespace C4GUI
 	CStdFont *GroupBox::GetTitleFont() const
 	{
 		// get font; fallback to GUI caption font
-		return pFont ? pFont : &(::GraphicsResource.CaptionFont);
+		return pFont ? pFont : &(Application.GraphicsResource.CaptionFont);
 	}
 
 	void GroupBox::DrawElement(C4TargetFacet &cgo)

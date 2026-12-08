@@ -17,6 +17,7 @@
 // eye candy
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "gui/C4Gui.h"
 
 #include "graphics/C4Draw.h"
@@ -42,7 +43,7 @@ namespace C4GUI
 		// make color readable
 		if (fMakeReadableOnBlack) MakeColorReadableOnBlack(dwFgClr);
 		// default font
-		if (!this->pFont) this->pFont = &::GraphicsResource.TextFont;
+		if (!this->pFont) this->pFont = &Application.GraphicsResource.TextFont;
 		// set top
 		rcBounds.y = iTop;
 		// update text
@@ -56,7 +57,7 @@ namespace C4GUI
 		if (fMakeReadableOnBlack) MakeColorReadableOnBlack(dwFgClr);
 		this->rcBounds = rcBounds;
 		// default font
-		if (!this->pFont) this->pFont = &::GraphicsResource.TextFont;
+		if (!this->pFont) this->pFont = &Application.GraphicsResource.TextFont;
 		// set x0
 		UpdateOwnPos();
 		// update text
@@ -138,7 +139,7 @@ namespace C4GUI
 	void WoodenLabel::DrawElement(C4TargetFacet &cgo)
 	{
 		// draw wood
-		DrawBar(cgo, ::GraphicsResource.barCaption);
+		DrawBar(cgo, Application.GraphicsResource.barCaption);
 		// draw symbol
 		if (fctIcon.Surface)
 		{
@@ -179,7 +180,7 @@ namespace C4GUI
 
 	int32_t WoodenLabel::GetDefaultHeight(CStdFont *pUseFont)
 	{
-		if (!pUseFont) pUseFont = &(::GraphicsResource.TextFont);
+		if (!pUseFont) pUseFont = &(Application.GraphicsResource.TextFont);
 		return std::max<int32_t>(pUseFont->GetFontHeight(), C4GUI_MinWoodBarHgt);
 	}
 
@@ -305,13 +306,13 @@ namespace C4GUI
 	{
 		// do not draw in negative progress
 		if (iProgress<0) return;
-		CStdFont &rFont = ::GraphicsResource.TextFont;
+		CStdFont &rFont = Application.GraphicsResource.TextFont;
 		// draw border
 		Draw3DFrame(cgo);
 		// calc progress width
 		int32_t iProgressWdt = (rcBounds.Wdt-4) * iProgress / iMax;
 		// draw progress
-		::GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
+		Application.GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
 		// print out progress text
 		std::string szPrg = FormatString("%i%%", 100 * iProgress / iMax);
 		pDraw->TextOut(szPrg.c_str(),
@@ -436,9 +437,9 @@ namespace C4GUI
 		C4Facet *rFacet;
 		switch (icoIconIndex & ~0xff)
 		{
-		case Ico_Extended:    rFacet = &::GraphicsResource.fctIconsEx; break;
-		case Ico_Controller:  rFacet = &::GraphicsResource.fctControllerIcons; break;
-		default:              rFacet = &::GraphicsResource.fctIcons;
+		case Ico_Extended:    rFacet = &Application.GraphicsResource.fctIconsEx; break;
+		case Ico_Controller:  rFacet = &Application.GraphicsResource.fctControllerIcons; break;
+		default:              rFacet = &Application.GraphicsResource.fctIcons;
 		}
 		icoIconIndex = Icons(icoIconIndex & 0xff);
 		int32_t iXMax, iYMax;

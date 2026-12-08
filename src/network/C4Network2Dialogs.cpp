@@ -16,6 +16,7 @@
 // dialogs for network information
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -123,7 +124,7 @@ C4Network2ClientListBox::ClientListItem::ClientListItem(class C4Network2ClientLi
 	// get associated client
 	const C4Client *pClient = GetClient();
 	// get size
-	int iIconSize = ::GraphicsResource.TextFont.GetLineHeight();
+	int iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
 	if (pForDlg->IsStartup()) iIconSize *= 2;
 	int iWidth = pForDlg->GetItemWidth();
 	int iVerticalIndent = 2;
@@ -317,7 +318,7 @@ C4Network2ClientListBox::ConnectionListItem::ConnectionListItem(class C4Network2
 		: ListItem(pForDlg, iClientID), iConnID(iConnectionID), pDesc(nullptr), pPing(nullptr), pDisconnectBtn(nullptr)
 {
 	// get size
-	CStdFont &rUseFont = ::GraphicsResource.TextFont;
+	CStdFont &rUseFont = Application.GraphicsResource.TextFont;
 	int iIconSize = rUseFont.GetLineHeight();
 	int iWidth = pForDlg->GetItemWidth();
 	int iVerticalIndent = 2;
@@ -502,10 +503,10 @@ void C4Network2ClientListBox::SetClientSoundIcon(int32_t client_id)
 C4Network2ClientListDlg *C4Network2ClientListDlg::pInstance = nullptr;
 
 C4Network2ClientListDlg::C4Network2ClientListDlg()
-		: Dialog(::pGUI->GetPreferredDlgRect().Wdt*3/4, ::pGUI->GetPreferredDlgRect().Hgt*3/4, LoadResStr("IDS_NET_CAPTION"), false)
+		: Dialog(Application.pGUI->GetPreferredDlgRect().Wdt*3/4, Application.pGUI->GetPreferredDlgRect().Hgt*3/4, LoadResStr("IDS_NET_CAPTION"), false)
 {
 	// component layout
-	CStdFont *pUseFont = &::GraphicsResource.TextFont;
+	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
 	C4GUI::ComponentAligner caAll(GetContainedClientRect(), 0,0);
 	C4Rect rcStatus = caAll.GetFromBottom(pUseFont->GetLineHeight());
 	// create game options; max 1/2 of dialog height
@@ -548,7 +549,7 @@ bool C4Network2ClientListDlg::Toggle()
 	// toggle off?
 	if (pInstance) { pInstance->Close(true); return true; }
 	// toggle on!
-	return ::pGUI->ShowRemoveDlg(pInstance = new C4Network2ClientListDlg());
+	return Application.pGUI->ShowRemoveDlg(pInstance = new C4Network2ClientListDlg());
 }
 
 void C4Network2ClientListDlg::OnSound(class C4Client *singer)
@@ -797,7 +798,7 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 	std::string sbuf;
 	pDisplayGraph->Update(); // update averages, etc.
 	// calc metrics
-	CStdFont &rFont = ::GraphicsResource.MiniFont;
+	CStdFont &rFont = Application.GraphicsResource.MiniFont;
 	int       YAxisWdt       = 5,
 	          XAxisHgt       = 15;
 			  
@@ -954,5 +955,5 @@ void C4ChartDialog::Toggle()
 	if (pChartDlg) { pChartDlg->Close(false); return; }
 	// otherwise, open
 	C4ChartDialog *pDlg = new C4ChartDialog();
-	if (!::pGUI->ShowRemoveDlg(pDlg)) if (pChartDlg) delete pChartDlg;
+	if (!Application.pGUI->ShowRemoveDlg(pDlg)) if (pChartDlg) delete pChartDlg;
 }

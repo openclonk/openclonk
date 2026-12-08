@@ -36,7 +36,7 @@ C4ChatControl::ChatSheet::NickItem::NickItem(class C4Network2IRCUser *pByUser) :
 	AddElement(pStatusIcon = new C4GUI::Icon(rcDefault, C4GUI::Ico_None));
 	AddElement(pNameLabel = new C4GUI::Label("", rcDefault, ALeft, C4GUI_CaptionFontClr, nullptr, false, false, false));
 	// set height (pos and width set when added to the list)
-	CStdFont *pUseFont = &::GraphicsResource.TextFont;
+	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
 	rcBounds.Set(0,0, 100,pUseFont->GetLineHeight());
 	// initial update
 	Update(pByUser);
@@ -106,7 +106,7 @@ C4ChatControl::ChatSheet::ChatSheet(C4ChatControl *pChatControl, const char *szT
 		AddElement(pNickList);
 	}
 	if (eType != CS_Server)
-		pInputLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_DLG_CHAT"), rcDefault, C4GUI_CaptionFontClr, &::GraphicsResource.TextFont);
+		pInputLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_DLG_CHAT"), rcDefault, C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont);
 	pInputEdit = new C4GUI::CallbackEdit<C4ChatControl::ChatSheet>(rcDefault, this, &C4ChatControl::ChatSheet::OnChatInput);
 	pInputEdit->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT"));
 	if (pInputLbl)
@@ -203,7 +203,7 @@ void C4ChatControl::ChatSheet::AddTextLine(const char *szText, uint32_t dwClr)
 	// convert incoming Windows-1252
 	EnsureUnicode(sText);
 	// add text line to chat box
-	CStdFont *pUseFont = &::GraphicsResource.TextFont;
+	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
 	pChatBox->AddTextLine(sText.c_str(), pUseFont, dwClr, true, false);
 	pChatBox->ScrollToBottom();
 	// sheet now has unread messages if not selected
@@ -343,7 +343,7 @@ C4ChatControl::C4ChatControl(C4Network2IRCClient *pnIRCClient) : C4GUI::Window()
 	C4GUI::Tabular::Sheet *pSheetLogin = pTabMain->AddSheet(nullptr);
 	C4GUI::Tabular::Sheet *pSheetChats = pTabMain->AddSheet(nullptr);
 	// login sheet
-	CStdFont *pUseFont = &::GraphicsResource.TextFont;
+	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
 	pSheetLogin->AddElement(pLblLoginNick = new C4GUI::Label(LoadResStr("IDS_CTL_NICK"), rcDefault, ALeft, C4GUI_CaptionFontClr, pUseFont, false, true));
 	pSheetLogin->AddElement(pEdtLoginNick = new C4GUI::CallbackEdit<C4ChatControl>(rcDefault, this, &C4ChatControl::OnLoginDataEnter));
 	pSheetLogin->AddElement(pLblLoginPass = new C4GUI::Label(LoadResStr("IDS_CTL_PASSWORDOPTIONAL"), rcDefault, ALeft, C4GUI_CaptionFontClr, pUseFont, false, true));
@@ -394,7 +394,7 @@ void C4ChatControl::UpdateSize()
 	pTabChats->SetBounds(pTabChats->GetParent()->GetContainedClientRect());
 	C4GUI::Tabular::Sheet *pSheetLogin = pTabMain->GetSheet(0);
 	C4GUI::ComponentAligner caLoginSheet(pSheetLogin->GetContainedClientRect(), 0,0, false);
-	CStdFont *pUseFont = &::GraphicsResource.TextFont;
+	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
 	int32_t iIndent1 = C4GUI_DefDlgSmallIndent/2, iIndent2 = C4GUI_DefDlgIndent/2;
 	int32_t iLoginHgt = pUseFont->GetLineHeight() * 8 + iIndent1*10 + iIndent2*10 + C4GUI_ButtonHgt + 20;
 	int32_t iLoginWdt = iLoginHgt*2/3;
@@ -965,11 +965,11 @@ C4ChatDlg *C4ChatDlg::ShowChat()
 	if (!pInstance)
 	{
 		pInstance = new C4ChatDlg();
-		pInstance->Show(::pGUI, true);
+		pInstance->Show(Application.pGUI, true);
 	}
 	else
 	{
-		::pGUI->ActivateDialog(pInstance);
+		Application.pGUI->ActivateDialog(pInstance);
 	}
 	return pInstance;
 }

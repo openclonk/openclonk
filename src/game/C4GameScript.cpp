@@ -2064,14 +2064,14 @@ static bool FnSetSky(C4PropList * _this, C4String * name)
 
 	// Open Graphics.ocg -- we might need to fetch some shader (slices)
 	// from there when reloading the sky.
-	if (!::GraphicsResource.RegisterGlobalGraphics()) return false;
-	if (!::GraphicsResource.RegisterMainGroups()) return false;
+	if (!Application.GraphicsResource.RegisterGlobalGraphics()) return false;
+	if (!Application.GraphicsResource.RegisterMainGroups()) return false;
 
 	sky.Clear();
 	const bool result = sky.Init(false, name->GetCStr());
 
 	// close Graphics.ocg again
-	::GraphicsResource.CloseFiles();
+	Application.GraphicsResource.CloseFiles();
 
 	return result;
 }

@@ -16,6 +16,7 @@
 // Input to player control mapping
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -698,9 +699,9 @@ C4Facet C4PlayerControlAssignmentSet::GetPicture() const
 {
 	// get image to be drawn to represent this control set
 	// picture per set not implemented yet. So just default to out standard images
-	if (HasGamepad()) return ::GraphicsResource.fctGamepad.GetPhase(0);
-//	if (HasMouse()) return ::GraphicsResource.fctMouse; // might be useful again with changing control sets
-	if (HasKeyboard()) return ::GraphicsResource.fctKeyboard.GetPhase(Game.PlayerControlUserAssignmentSets.GetSetIndex(this));
+	if (HasGamepad()) return Application.GraphicsResource.fctGamepad.GetPhase(0);
+//	if (HasMouse()) return Application.GraphicsResource.fctMouse; // might be useful again with changing control sets
+	if (HasKeyboard()) return Application.GraphicsResource.fctKeyboard.GetPhase(Game.PlayerControlUserAssignmentSets.GetSetIndex(this));
 	return C4Facet();
 }
 

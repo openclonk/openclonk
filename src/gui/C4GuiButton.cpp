@@ -17,6 +17,7 @@
 // that which can be pressed
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "gui/C4Gui.h"
 
@@ -80,10 +81,10 @@ namespace C4GUI
 		// draw base
 		if (fDown)
 			// pressed
-			DrawBar(cgo, pCustomGfxDown ? *pCustomGfxDown : ::GraphicsResource.barButtonD);
+			DrawBar(cgo, pCustomGfxDown ? *pCustomGfxDown : Application.GraphicsResource.barButtonD);
 		else
 			// released
-			DrawBar(cgo, pCustomGfx ? *pCustomGfx : ::GraphicsResource.barButton);
+			DrawBar(cgo, pCustomGfx ? *pCustomGfx : Application.GraphicsResource.barButton);
 		// get text pos
 		int32_t x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y, x1 = cgo.TargetX + rcBounds.x + rcBounds.Wdt - 1, y1 = cgo.TargetY + rcBounds.y + rcBounds.Hgt - 1;
 		int32_t iTxtOff = fDown ? 1 : 0;
@@ -91,17 +92,17 @@ namespace C4GUI
 		if (fEnabled) if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 			{
 				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-				::GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0+5, y0+3, rcBounds.Wdt-10, rcBounds.Hgt-6);
+				Application.GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0+5, y0+3, rcBounds.Wdt-10, rcBounds.Hgt-6);
 				pDraw->ResetBlitMode();
 			}
 		// draw text
 		int32_t iTextHgt = rcBounds.Hgt-2;
 		CStdFont &rUseFont = pLabelFont ? *pLabelFont :
-		  (::GraphicsResource.TitleFont.GetFontHeight() > iTextHgt ?
-		   (::GraphicsResource.CaptionFont.GetFontHeight() > iTextHgt ?
-		    ::GraphicsResource.TextFont :
-		    ::GraphicsResource.CaptionFont) :
-				   ::GraphicsResource.TitleFont);
+		  (Application.GraphicsResource.TitleFont.GetFontHeight() > iTextHgt ?
+		   (Application.GraphicsResource.CaptionFont.GetFontHeight() > iTextHgt ?
+		    Application.GraphicsResource.TextFont :
+		    Application.GraphicsResource.CaptionFont) :
+				   Application.GraphicsResource.TitleFont);
 		iTextHgt = rUseFont.GetFontHeight();
 		pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4GUI_ButtonFontClr, ACenter, true);
 	}
@@ -210,7 +211,7 @@ namespace C4GUI
 		if (fEnabled) if (fHighlight || HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 			{
 				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-				::GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+				Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
 				pDraw->ResetBlitMode();
 			}
 		// draw the icon
@@ -220,13 +221,13 @@ namespace C4GUI
 		if (fEnabled) if (fDown || fHighlight)
 			{
 				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-				::GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+				Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
 				pDraw->ResetBlitMode();
 			}
 		// some icon buttons have captions. draw caption below button
 		if (!sText.empty())
 		{
-			CStdFont &rUseFont = pCustomFont ? *pCustomFont : ::GraphicsResource.TextFont;
+			CStdFont &rUseFont = pCustomFont ? *pCustomFont : Application.GraphicsResource.TextFont;
 			pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, x0+rcBounds.Wdt/2, y0+rcBounds.Hgt, pCustomFont ? dwCustomFontClr : C4GUI_CaptionFontClr, ACenter);
 		}
 	}
@@ -272,26 +273,26 @@ namespace C4GUI
 		if (fEnabled) if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 			{
 				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-				::GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+				Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
 				pDraw->ResetBlitMode();
 			}
 		// draw the arrow - down if pressed
 		int32_t iFctIdx = eDir;
 		if (fDown) iFctIdx += Down;
-		::GraphicsResource.fctBigArrows.GetPhase(iFctIdx).DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+		Application.GraphicsResource.fctBigArrows.GetPhase(iFctIdx).DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
 	}
 
 
 	int32_t ArrowButton::GetDefaultWidth()
 	{
 		// default by gfx size
-		return ::GraphicsResource.fctBigArrows.Wdt;
+		return Application.GraphicsResource.fctBigArrows.Wdt;
 	}
 
 	int32_t ArrowButton::GetDefaultHeight()
 	{
 		// default by gfx size
-		return ::GraphicsResource.fctBigArrows.Hgt;
+		return Application.GraphicsResource.fctBigArrows.Hgt;
 	}
 
 
@@ -327,7 +328,7 @@ namespace C4GUI
 		if (!sText.empty())
 
 		{
-			CStdFont *pUseFont = pFont ? pFont : &(::GraphicsResource.GetFontByHeight(rcBounds.Hgt, &fFontZoom));
+			CStdFont *pUseFont = pFont ? pFont : &(Application.GraphicsResource.GetFontByHeight(rcBounds.Hgt, &fFontZoom));
 			pDraw->TextOut(sText.c_str(), *pUseFont, fFontZoom, cgo.Surface, (int)(x0+iTxtOffX), (int)(y0+iTxtOffY), dwTextClr, byTxtAlign, true);
 		}
 		/*

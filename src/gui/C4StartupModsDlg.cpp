@@ -170,7 +170,7 @@ C4StartupModsListEntry::C4StartupModsListEntry(C4GUI::ListBox *pForListBox, C4GU
 		: iInfoIconCount(0)
 {
 	// calc height
-	int32_t iLineHgt = ::GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
+	int32_t iLineHgt = Application.GraphicsResource.TextFont.GetLineHeight(), iHeight = iLineHgt * 2 + 4;
 	// add icons - normal icons use small size, only animated netgetref uses full size
 	rctIconLarge.Set(0, 0, iHeight, iHeight);
 	int32_t iSmallIcon = iHeight * 2 / 3; rctIconSmall.Set((iHeight - iSmallIcon)/2, (iHeight - iSmallIcon)/2, iSmallIcon, iSmallIcon);
@@ -180,7 +180,7 @@ C4StartupModsListEntry::C4StartupModsListEntry(C4GUI::ListBox *pForListBox, C4GU
 	// add to listbox (will get resized horizontally and moved)
 	pForListBox->InsertElement(this, pInsertBefore);
 	// add status icons and text labels now that width is known
-	CStdFont *pUseFont = &(::GraphicsResource.TextFont);
+	CStdFont *pUseFont = &(Application.GraphicsResource.TextFont);
 	int32_t iIconSize = pUseFont->GetLineHeight();
 	C4Rect rcIconRect = GetContainedClientRect();
 	int32_t iThisWdt = rcIconRect.Wdt;
@@ -413,7 +413,7 @@ void C4StartupModsListEntry::UpdateInstalledState(C4StartupModsLocalModDiscovery
 void C4StartupModsListEntry::UpdateText()
 {
 	bool fRestackElements=false;
-	CStdFont *pUseFont = &(::GraphicsResource.TextFont);
+	CStdFont *pUseFont = &(Application.GraphicsResource.TextFont);
 	// adjust icons
 	int32_t sx=iInfoIconCount*pUseFont->GetLineHeight();
 	int32_t i;
@@ -815,7 +815,7 @@ void C4StartupModsDownloader::ExecuteCheckDownloadProgress()
 
 		if (!errorMessage.empty())
 		{
-			::pGUI->ShowMessageModal(errorMessage.c_str(), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(errorMessage.c_str(), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		}
 		return;
 	}
@@ -891,7 +891,7 @@ void C4StartupModsDownloader::ExecuteMetadataUpdate()
 		{
 			Log(xmlDocument.ErrorStr());
 			CancelRequest();
-			::pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOINSTALL_UPDATEMETADATAFAILED"), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Resource);
+			Application.pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOINSTALL_UPDATEMETADATAFAILED"), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Resource);
 			return;
 		}
 		const XMLElement *root = xmlDocument.RootElement();
@@ -927,7 +927,7 @@ void C4StartupModsDownloader::ExecuteMetadataUpdate()
 		{
 			Log((std::string("Answer for ") + modXMLData.id + " was not requested.").c_str());
 			CancelRequest();
-			::pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOINSTALL_UPDATEMETADATAFAILED"), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Resource);
+			Application.pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOINSTALL_UPDATEMETADATAFAILED"), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Resource);
 			assert(false);
 			return;
 		}
@@ -1062,7 +1062,7 @@ void C4StartupModsDownloader::ExecuteRequestConfirmation()
 			errorMessages += LoadResStr("IDS_MODS_NOINSTALL_NODATA");
 			icon = C4GUI::Ico_Error;
 		}
-		::pGUI->ShowMessageModal(errorMessages.c_str(), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, icon);
+		Application.pGUI->ShowMessageModal(errorMessages.c_str(), LoadResStr("IDS_MODS_NOINSTALL"), C4GUI::MessageDialog::btnOK, icon);
 		return;
 	}
 
@@ -1158,7 +1158,7 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	int32_t iIconSize = C4GUI_IconExWdt;
 	int32_t iButtonWidth,iCaptionFontHgt, iSideSize = std::max<int32_t>(GetBounds().Wdt/6, iIconSize);
 	int32_t iButtonHeight = C4GUI_ButtonHgt, iButtonIndent = GetBounds().Wdt/40;
-	::GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
+	Application.GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
 	iButtonWidth *= 3;
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromBottom(caMain.GetHeight()/7),0,0);
@@ -1178,8 +1178,8 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	// main area: game selection sheet
 	C4GUI::Tabular::Sheet *pSheetGameList = pMainTabular->AddSheet(nullptr);
 	C4GUI::ComponentAligner caGameList(pSheetGameList->GetContainedClientRect(), 0,0, false);
-	C4GUI::WoodenLabel *pGameListLbl; int32_t iCaptHgt = C4GUI::WoodenLabel::GetDefaultHeight(&::GraphicsResource.TextFont);
-	pGameListLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_MODS_MODSLIST"), caGameList.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont, ALeft);
+	C4GUI::WoodenLabel *pGameListLbl; int32_t iCaptHgt = C4GUI::WoodenLabel::GetDefaultHeight(&Application.GraphicsResource.TextFont);
+	pGameListLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_MODS_MODSLIST"), caGameList.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont, ALeft);
 	pSheetGameList->AddElement(pGameListLbl);
 
 	// precalculate space needed for sorting labels
@@ -1198,7 +1198,7 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 		{
 			option.*label = LoadResStr(option.*label);
 			// Get width of label and remember if it's the longest yet.
-			::GraphicsResource.TextFont.GetTextExtent(option.*label, iSortWdt, iSortHgt, true);
+			Application.GraphicsResource.TextFont.GetTextExtent(option.*label, iSortWdt, iSortHgt, true);
 			if (iSortWdt > maxSortLabelWidth)
 				maxSortLabelWidth = iSortWdt;
 		}
@@ -1208,9 +1208,9 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	C4GUI::WoodenLabel *pSearchLbl;
 	const char *szSearchLblText = LoadResStr("IDS_NET_MSSEARCH"); // Text is the same as in the network view.
 	int32_t iSearchWdt=100, iSearchHgt;
-	::GraphicsResource.TextFont.GetTextExtent(szSearchLblText, iSearchWdt, iSearchHgt, true);
+	Application.GraphicsResource.TextFont.GetTextExtent(szSearchLblText, iSearchWdt, iSearchHgt, true);
 	C4GUI::ComponentAligner caSearch(caGameList.GetFromTop(iSearchHgt), 0,0);
-	pSearchLbl = new C4GUI::WoodenLabel(szSearchLblText, caSearch.GetFromLeft(iSearchWdt+10), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont);
+	pSearchLbl = new C4GUI::WoodenLabel(szSearchLblText, caSearch.GetFromLeft(iSearchWdt+10), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont);
 	const char *szSearchTip = LoadResStr("IDS_MODS_SEARCH_DESC");
 	pSearchLbl->SetToolTip(szSearchTip);
 	pSheetGameList->AddElement(pSearchLbl);
@@ -1250,13 +1250,13 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 	AddElement(buttonShowInstalled);
 
 	const auto showInstalledHint = LoadResStr("IDS_MODS_SHOWINSTALLED_HINT");
-	const auto [showInstalledHintBroken, rawTextHeight] = ::GraphicsResource.FontRegular.BreakMessage(showInstalledHint, caLeftBtnArea.GetWidth(), true);
+	const auto [showInstalledHintBroken, rawTextHeight] = Application.GraphicsResource.FontRegular.BreakMessage(showInstalledHint, caLeftBtnArea.GetWidth(), true);
 	auto installedInfo = new C4GUI::Label(showInstalledHintBroken.c_str(), caLeftBtnArea.GetFromTop(rawTextHeight), ACenter);
 	AddElement(installedInfo);
 
 	// Right button area.
 	{
-		auto filterLabel = new C4GUI::Label(LoadResStr("IDS_MODS_FILTER"), caConfigArea.GetFromTop(iSearchHgt), ALeft, C4GUI_Caption2FontClr, &::GraphicsResource.CaptionFont);
+		auto filterLabel = new C4GUI::Label(LoadResStr("IDS_MODS_FILTER"), caConfigArea.GetFromTop(iSearchHgt), ALeft, C4GUI_Caption2FontClr, &Application.GraphicsResource.CaptionFont);
 		AddElement(filterLabel);
 	}
 	{
@@ -1269,7 +1269,7 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 			(*checkbox)->SetToolTip(szTooltip);
 			AddElement(*checkbox);
 			const auto& checkbox_bounds = (*checkbox)->GetBounds();
-			const int32_t line_height = ::GraphicsResource.TextFont.GetLineHeight();
+			const int32_t line_height = Application.GraphicsResource.TextFont.GetLineHeight();
 			C4Rect icon_rect(checkbox_bounds.GetRight(), checkbox_bounds.GetTop(), line_height, line_height);
 			auto icon_element = new C4GUI::Icon(icon_rect, icon);
 			AddElement(icon_element);
@@ -1684,7 +1684,7 @@ void C4StartupModsDlg::CheckUpdateAll()
 
 	if (allInstalledMods.empty())
 	{
-		::pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOUPDATEALL_NOMODS"), LoadResStr("IDS_MODS_NOUPDATEALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		Application.pGUI->ShowMessageModal(LoadResStr("IDS_MODS_NOUPDATEALL_NOMODS"), LoadResStr("IDS_MODS_NOUPDATEALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return;
 	}
 
@@ -1744,7 +1744,7 @@ void C4StartupModsDlg::OnConfirmRemoveMod(C4GUI::Element *element)
 
 		errorMessage = std::string("||") + std::string(messageBuffer, size);
 #endif
-		::pGUI->ShowMessageModal((std::string(LoadResStr("IDS_MODS_NOUNINSTALL_REMOVEFAILED")) + errorMessage).c_str(), LoadResStr("IDS_MODS_NOUNINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		Application.pGUI->ShowMessageModal((std::string(LoadResStr("IDS_MODS_NOUNINSTALL_REMOVEFAILED")) + errorMessage).c_str(), LoadResStr("IDS_MODS_NOUNINSTALL"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 	}
 	else
 	{
@@ -1767,7 +1767,7 @@ bool C4StartupModsDlg::DoOK()
 	if (!pSelection)
 	{
 		// no ref selected: Oh noes!
-		::pGUI->ShowMessageModal(
+		Application.pGUI->ShowMessageModal(
 		  LoadResStr("IDS_MODS_NOINSTALL_NOMOD"),
 		  strNoJoin.c_str(),
 		  C4GUI::MessageDialog::btnOK,

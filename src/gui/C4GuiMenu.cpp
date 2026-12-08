@@ -17,6 +17,7 @@
 // context menu
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "gui/C4Gui.h"
 
@@ -41,20 +42,20 @@ namespace C4GUI
 		{
 			// get icon counts
 			int32_t iXMax, iYMax;
-			::GraphicsResource.fctIcons.GetPhaseNum(iXMax, iYMax);
+			Application.GraphicsResource.fctIcons.GetPhaseNum(iXMax, iYMax);
 			if (!iXMax)
 				iXMax = 6;
 			// load icon
-			const C4Facet &rfctIcon = ::GraphicsResource.fctIcons.GetPhase(icoIcon % iXMax, icoIcon / iXMax);
+			const C4Facet &rfctIcon = Application.GraphicsResource.fctIcons.GetPhase(icoIcon % iXMax, icoIcon / iXMax);
 			rfctIcon.DrawX(cgo.Surface, rcBounds.x + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.Hgt, rcBounds.Hgt);
 		}
 		// print out label
 		if (!sText.empty())
-			pDraw->TextOut(sText.c_str(), ::GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+GetIconIndent(), rcBounds.y + cgo.TargetY, C4GUI_ContextFontClr, ALeft);
+			pDraw->TextOut(sText.c_str(), Application.GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+GetIconIndent(), rcBounds.y + cgo.TargetY, C4GUI_ContextFontClr, ALeft);
 		// submenu arrow
 		if (pSubmenuHandler)
 		{
-			C4Facet &rSubFct = ::GraphicsResource.fctSubmenu;
+			C4Facet &rSubFct = Application.GraphicsResource.fctSubmenu;
 			rSubFct.Draw(cgo.Surface, cgo.TargetX+rcBounds.x+rcBounds.Wdt - rSubFct.Wdt, cgo.TargetY+rcBounds.y+(rcBounds.Hgt - rSubFct.Hgt)/2);
 		}
 	}
@@ -68,18 +69,18 @@ namespace C4GUI
 			sText = szText;
 			ExpandHotkeyMarkup(sText, cHotkey);
 			// adjust size
-			::GraphicsResource.TextFont.GetTextExtent(sText.c_str()
+			Application.GraphicsResource.TextFont.GetTextExtent(sText.c_str()
 , rcBounds.Wdt, rcBounds.Hgt, true);
 		}
 		else
 		{
 			rcBounds.Wdt = 40;
-			rcBounds.Hgt = ::GraphicsResource.TextFont.GetLineHeight();
+			rcBounds.Hgt = Application.GraphicsResource.TextFont.GetLineHeight();
 		}
 		// regard icon
 		rcBounds.Wdt += GetIconIndent();
 		// submenu arrow
-		if (pSubmenuHandler) rcBounds.Wdt += ::GraphicsResource.fctSubmenu.Wdt+2;
+		if (pSubmenuHandler) rcBounds.Wdt += Application.GraphicsResource.fctSubmenu.Wdt+2;
 	}
 
 // ----------------------------------------------------
@@ -613,12 +614,12 @@ namespace C4GUI
 		// calc drawing bounds
 		int32_t x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
 		// draw button; down (phase 1) if a menu is open
-		::GraphicsResource.fctContext.Draw(cgo.Surface, x0, y0, iOpenMenu ? 1 : 0);
+		Application.GraphicsResource.fctContext.Draw(cgo.Surface, x0, y0, iOpenMenu ? 1 : 0);
 		// draw selection highlight
 		if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)) || iOpenMenu)
 		{
 			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			::GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+			Application.GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
 			pDraw->ResetBlitMode();
 		}
 	}

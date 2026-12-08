@@ -339,7 +339,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 				if (pScen->fTitleBookFont)
 					pUseFont = &(C4Startup::Get()->Graphics.GetBlackFontByHeight(pScen->iTitleFontSize, &fFontZoom));
 				else
-					pUseFont = &(::GraphicsResource.GetFontByHeight(pScen->iTitleFontSize, &fFontZoom));
+					pUseFont = &(Application.GraphicsResource.GetFontByHeight(pScen->iTitleFontSize, &fFontZoom));
 				if (Inside<float>(fFontZoom, 0.8f, 1.25f)) fFontZoom = 1.0f; // some tolerance for font zoom
 				pBtn->SetTextFont(pUseFont, fFontZoom);
 			}
@@ -588,14 +588,14 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 		if (ItemExists(fullfn.c_str()))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_FILEEXISTS"), fullfn.c_str());
-			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
 		if (!C4Group_MoveItem(sFilename.c_str(), fullfn.c_str(), true))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_RENAMEFILE"), sFilename.c_str(), fullfn.c_str());
-			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		sFilename = fullfn;
@@ -607,20 +607,20 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 		if (!Grp.Open(fullfn.c_str()))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_OPENFILE"), sFilename.c_str(), Grp.GetError());
-			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		if (!Grp.Delete(C4CFN_Title))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_DELOLDTITLE"), sFilename.c_str(), Grp.GetError());
-			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		if (!SetTitleInGroup(Grp, szNewName)) return false;
 		if (!Grp.Close())
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_WRITENEWTITLE"), sFilename.c_str(), Grp.GetError());
-			::pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 	}
@@ -646,7 +646,7 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 	if (!rGrp.Add(C4CFN_WriteTitle, sTitle, false, true))
 	{
 		std::string sMsg = FormatString(LoadResStr("IDS_ERR_ERRORADDINGNEWTITLEFORFIL"), sFilename.c_str(), rGrp.GetError());
-		::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return false;
 	}
 	return true;
@@ -701,7 +701,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 							const C4AchievementGraphics *parent_achv_gfx;
 							if (pParent && (parent_achv_gfx = pParent->GetAchievementGfx())) fct = parent_achv_gfx->FindByName(achievement_gfx);
 							// look in main gfx group file
-							if (!fct) fct = ::GraphicsResource.Achievements.FindByName(achievement_gfx);
+							if (!fct) fct = Application.GraphicsResource.Achievements.FindByName(achievement_gfx);
 							if (!fct) continue; // achievement graphics not found :(
 							fctAchievements[nAchievements].Set((const C4Facet &)*fct);
 						}
@@ -1428,7 +1428,7 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	int iButtonHeight = C4GUI_ButtonHgt;
 	int iBookPageWidth;
 	int iExtraHPadding = rcBounds.Wdt >= 700 ? rcBounds.Wdt/50 : 0;
-	::GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
+	Application.GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
 	iButtonWidth *= 3;
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromBottom(caMain.GetHeight()/8),rcBounds.Wdt/(rcBounds.Wdt >= 700 ? 128 : 256),0);
@@ -1455,9 +1455,9 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	const char *labelText = LoadResStr("IDS_DLG_SEARCH");
 	int32_t width = 100;
 	int32_t height; // there's no point in specifying a default height - it's set by GetTextExtent, and we can't know how high the text is
-	::GraphicsResource.TextFont.GetTextExtent(labelText, width, height, true);
+	Application.GraphicsResource.TextFont.GetTextExtent(labelText, width, height, true);
 	C4GUI::ComponentAligner caSearchBar(caBookLeft.GetFromBottom(height), 0, 0);
-	auto *searchLabel = new C4GUI::WoodenLabel(labelText, caSearchBar.GetFromLeft(width + 10), C4GUI_Caption2FontClr, &::GraphicsResource.TextFont);
+	auto *searchLabel = new C4GUI::WoodenLabel(labelText, caSearchBar.GetFromLeft(width + 10), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont);
 	searchLabel->SetToolTip(LoadResStr("IDS_DLGTIP_SEARCHLIST"));
 	pSheetBook->AddElement(searchLabel);
 
@@ -1955,7 +1955,7 @@ void C4StartupScenSelDlg::DeleteConfirm(ScenListItem *pSel)
 	if (!C4Group_DeleteItem(pEnt->GetEntryFilename().c_str(), true))
 	{
 		std::string sMsg = FormatString("%s", LoadResStr("IDS_FAIL_DELETE"));
-		::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MNU_DELETE"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MNU_DELETE"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return;
 	}
 	// remove from scenario list
@@ -1966,7 +1966,7 @@ void C4StartupScenSelDlg::DeleteConfirm(ScenListItem *pSel)
 
 bool C4StartupScenSelDlg::KeyCheat()
 {
-	return ::pGUI->ShowRemoveDlg(new C4GUI::InputDialog(LoadResStr("IDS_TEXT_ENTERMISSIONPASSWORD"), LoadResStr("IDS_DLG_MISSIONACCESS"), C4GUI::Ico_Options,
+	return Application.pGUI->ShowRemoveDlg(new C4GUI::InputDialog(LoadResStr("IDS_TEXT_ENTERMISSIONPASSWORD"), LoadResStr("IDS_DLG_MISSIONACCESS"), C4GUI::Ico_Options,
 	                             new C4GUI::InputCallback<C4StartupScenSelDlg>(this, &C4StartupScenSelDlg::KeyCheat2),
 	                             false));
 }

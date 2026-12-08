@@ -17,6 +17,7 @@
 // tab control
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "gui/C4Gui.h"
 
@@ -51,7 +52,7 @@ namespace C4GUI
 		int32_t iTxtHgt, iTxtWdt;
 		GetCaptionSize(&iTxtWdt, &iTxtHgt, fLarge, fActive, pfctClip, pfctIcon, pUseFont);
 		if (pfctClip) iMaxWdt = iTxtWdt;
-		CStdFont &rUseFont = pUseFont ? *pUseFont : (fLarge ? ::GraphicsResource.CaptionFont : ::GraphicsResource.TextFont);
+		CStdFont &rUseFont = pUseFont ? *pUseFont : (fLarge ? Application.GraphicsResource.CaptionFont : Application.GraphicsResource.TextFont);
 		if (pfctClip && pfctIcon)
 		{
 			// tab with clip gfx: Icon on top of text
@@ -67,7 +68,7 @@ namespace C4GUI
 		if (fFocus)
 		{
 			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			::GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, (fLarge ? x : x - iTxtWdt/2)+5, y+3, (fLarge ? iMaxWdt : iTxtWdt)-10, iTxtHgt-6);
+			Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, (fLarge ? x : x - iTxtWdt/2)+5, y+3, (fLarge ? iMaxWdt : iTxtWdt)-10, iTxtHgt-6);
 			pDraw->ResetBlitMode();
 		}
 		if (!(pfctClip && pfctIcon))
@@ -120,7 +121,7 @@ namespace C4GUI
 		}
 		// caption by text
 		int32_t iWdt, iHgt;
-		CStdFont &rUseFont = pUseFont ? *pUseFont : (fLarge ? ::GraphicsResource.CaptionFont : ::GraphicsResource.TextFont);
+		CStdFont &rUseFont = pUseFont ? *pUseFont : (fLarge ? Application.GraphicsResource.CaptionFont : Application.GraphicsResource.TextFont);
 		if (!rUseFont.GetTextExtent(sTitle.c_str(), iWdt, iHgt, fTitleMarkup))
 		{
 			iWdt=70; iHgt=rUseFont.GetLineHeight();
@@ -458,8 +459,8 @@ namespace C4GUI
 				pActiveSheet->DrawCaption(cgo, aCptTxX, aCptTxY, iMaxTabWidth, fLeft, true, HasDrawFocus(), pfctClip, pfctIcons, pSheetCaptionFont);
 		}
 		// scrolling
-		if (fScrollingLeft) ::GraphicsResource.fctBigArrows.DrawX(cgo.Surface, x0+iSheetOff,y0-iScrollSize, iScrollSize,iScrollSize, fScrollingLeftDown*2);
-		if (fScrollingRight) ::GraphicsResource.fctBigArrows.DrawX(cgo.Surface, x1-iScrollSize,y0-iScrollSize, iScrollSize,iScrollSize, 1+fScrollingRightDown*2);
+		if (fScrollingLeft) Application.GraphicsResource.fctBigArrows.DrawX(cgo.Surface, x0+iSheetOff,y0-iScrollSize, iScrollSize,iScrollSize, fScrollingLeftDown*2);
+		if (fScrollingRight) Application.GraphicsResource.fctBigArrows.DrawX(cgo.Surface, x1-iScrollSize,y0-iScrollSize, iScrollSize,iScrollSize, 1+fScrollingRightDown*2);
 	}
 
 	void Tabular::MouseInput(CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)

@@ -115,8 +115,8 @@ public:
 		if (ssc & C4SSC_BASE) shader.AddDefine("OC_HAVE_BASE");
 		if (ssc & C4SSC_OVERLAY) shader.AddDefine("OC_HAVE_OVERLAY");
 
-		shader.LoadFragmentSlices(&::GraphicsResource.Files, "CommonShader.glsl");
-		shader.LoadFragmentSlices(&::GraphicsResource.Files, "ObjectShader.glsl");
+		shader.LoadFragmentSlices(&Application.GraphicsResource.Files, "CommonShader.glsl");
+		shader.LoadFragmentSlices(&Application.GraphicsResource.Files, "ObjectShader.glsl");
 
 		// Categories for script shaders.
 		shader.SetScriptCategories({"Common", "Object"});
@@ -128,7 +128,7 @@ public:
 #ifndef USE_CONSOLE
 		auto load_slice = [&](const char *filename) -> bool
 		{
-			C4Group *pGroup = ::GraphicsResource.Files.FindEntry(filename);
+			C4Group *pGroup = Application.GraphicsResource.Files.FindEntry(filename);
 			if (!pGroup) return false;
 			std::optional<std::string> text = pGroup->LoadEntryString(filename);
 			if (!text) return false;

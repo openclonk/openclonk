@@ -488,5 +488,3 @@ bool C4GraphicsResource::ReloadResolutionDependantFiles()
 
 	return result;
 }
-
-C4GraphicsResource GraphicsResource;

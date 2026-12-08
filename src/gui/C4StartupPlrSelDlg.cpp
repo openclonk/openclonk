@@ -17,6 +17,7 @@
 // Also contains player creation, editing and crew management
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -67,7 +68,7 @@ std::string DateString(int iTime)
 C4StartupPlrSelDlg::ListItem::ListItem(C4StartupPlrSelDlg *pForDlg, C4GUI::ListBox *pForListBox, C4GUI::Element *pInsertBeforeElement, bool fActivated)
 		: Control(C4Rect(0,0,0,0)), pCheck(nullptr), pNameLabel(nullptr), pPlrSelDlg(pForDlg), pIcon(nullptr)
 {
-	CStdFont &rUseFont = GraphicsResource.FontRegular;
+	CStdFont &rUseFont = Application.GraphicsResource.FontRegular;
 	// calc height
 	int32_t iHeight = rUseFont.GetLineHeight() + 2 * IconLabelSpacing;
 	// create subcomponents
@@ -180,7 +181,7 @@ void C4StartupPlrSelDlg::PlayerListItem::Load(const std::string &rsFilename)
 	{
 		// no custom icon: create default by player color
 		fctIcon.Create(iHeight,iHeight);
-		::GraphicsResource.fctPlayerClr.DrawClr(fctIcon, true, Core.PrefColorDw);
+		Application.GraphicsResource.fctPlayerClr.DrawClr(fctIcon, true, Core.PrefColorDw);
 	}
 	GrabIcon(fctIcon);
 	// done loading
@@ -228,7 +229,7 @@ void C4StartupPlrSelDlg::PlayerListItem::UpdateCore(C4PlayerInfoCore & NewCore)
 		fHasCustomIcon = false;
 		int32_t iHeight = GetBounds().Hgt;
 		C4FacetSurface fctIcon; fctIcon.Create(iHeight,iHeight);
-		::GraphicsResource.fctPlayerClr.DrawClr(fctIcon, true, Core.PrefColorDw);
+		Application.GraphicsResource.fctPlayerClr.DrawClr(fctIcon, true, Core.PrefColorDw);
 		GrabIcon(fctIcon);
 	}
 	// update in selection
@@ -313,7 +314,7 @@ void C4StartupPlrSelDlg::CrewListItem::Load(C4Group &rGrp, const std::string &rs
 	else
 	{
 		// no custom icon: create default by rank system
-		if (C4RankSystem::DrawRankSymbol(&fctIcon, Core.Rank, &::GraphicsResource.fctRank, ::GraphicsResource.iNumRanks, true))
+		if (C4RankSystem::DrawRankSymbol(&fctIcon, Core.Rank, &Application.GraphicsResource.fctRank, Application.GraphicsResource.iNumRanks, true))
 			GrabIcon(fctIcon);
 	}
 	// backup group loaded from - assumes it stays valid!
@@ -385,14 +386,14 @@ bool C4StartupPlrSelDlg::CrewListItem::SetName(const char *szNewName)
 		if (pParentGrp->FindEntry(fn.c_str()))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_CLONKCOLLISION"), fn.c_str());
-			::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
 		if (!pParentGrp->Rename(GetFilename().c_str(), fn.c_str()) || !pParentGrp->Save(true))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_RENAMEFILE"), GetFilename().c_str(), fn.c_str());
-			::pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		SetFilename(fn);
@@ -1146,13 +1147,13 @@ C4StartupPlrColorPickerDlg::Picker::Picker(const C4Rect &bounds)
 	vPickerRect = caMain.GetFromLeft(16 + VPickerCursorSize);
 	vPickerRect.Hgt = 256 - PlayerColorValueLowBound;
 
-	C4Facet &flagPreviewPic = ::GraphicsResource.fctFlagClr;
+	C4Facet &flagPreviewPic = Application.GraphicsResource.fctFlagClr;
 	int preview_width = std::min<int>(flagPreviewPic.Wdt, caMain.GetInnerWidth());
 	flagPreview = new C4GUI::Picture(caMain.GetFromTop(flagPreviewPic.GetHeightByWidth(preview_width), preview_width), true);
 	flagPreview->SetFacet(flagPreviewPic);
 	AddElement(flagPreview);
 
-	C4Facet &crewPreviewPic = ::GraphicsResource.fctCrewClr;
+	C4Facet &crewPreviewPic = Application.GraphicsResource.fctCrewClr;
 	preview_width = std::min<int>(crewPreviewPic.Wdt, caMain.GetInnerWidth());
 	crewPreview = new C4GUI::Picture(caMain.GetFromTop(crewPreviewPic.GetHeightByWidth(preview_width), preview_width), true);
 	crewPreview->SetFacet(crewPreviewPic);
@@ -1356,7 +1357,7 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	szTip = LoadResStr("IDS_DLGTIP_PLAYERCOLORS");
 	AddElement(pBtn = new C4GUI::CallbackButton<C4StartupPlrPropertiesDlg, C4GUI::ArrowButton>(C4GUI::ArrowButton::Left, caColorArea.GetFromLeft(C4GUI::ArrowButton::GetDefaultWidth()), &C4StartupPlrPropertiesDlg::OnClrChangeLeft));
 	pBtn->SetToolTip(szTip);
-	C4Facet &rfctClrPreviewPic = ::GraphicsResource.fctFlagClr;
+	C4Facet &rfctClrPreviewPic = Application.GraphicsResource.fctFlagClr;
 	pClrPreview = new C4GUI::CallbackButton<C4StartupPlrPropertiesDlg, C4GUI::IconButton>(C4GUI::Ico_None, caColorArea.GetFromLeft(rfctClrPreviewPic.GetWidthByHeight(caColorArea.GetHeight())), 'C', &C4StartupPlrPropertiesDlg::OnClrChangeCustom);
 	pClrPreview->SetFacet(rfctClrPreviewPic);
 	AddElement(pClrPreview);
@@ -1383,7 +1384,7 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	AddElement(pBtn = new C4GUI::CallbackButton<C4StartupPlrPropertiesDlg, C4GUI::ArrowButton>(C4GUI::ArrowButton::Left, caControl.GetFromLeft(C4GUI::ArrowButton::GetDefaultWidth()), &C4StartupPlrPropertiesDlg::OnCtrlChangeLeft));
 	pBtn->SetToolTip(szTip);
 	caControl.ExpandBottom(label_hgt); C4Rect ctrl_name_rect = caControl.GetFromBottom(label_hgt);
-	C4Facet &rfctCtrlPic = ::GraphicsResource.fctKeyboard; // UpdatePlayerControl() will alternatively set fctGamepad
+	C4Facet &rfctCtrlPic = Application.GraphicsResource.fctKeyboard; // UpdatePlayerControl() will alternatively set fctGamepad
 	AddElement(pCtrlImg = new C4GUI::Picture(caControl.GetFromLeft(rfctCtrlPic.GetWidthByHeight(caControl.GetHeight())), true));
 	pCtrlImg->SetToolTip(szTip);
 	AddElement(pBtn = new C4GUI::CallbackButton<C4StartupPlrPropertiesDlg, C4GUI::ArrowButton>(C4GUI::ArrowButton::Right, caControl.GetFromLeft(C4GUI::ArrowButton::GetDefaultWidth()), &C4StartupPlrPropertiesDlg::OnCtrlChangeRight));
@@ -1398,10 +1399,10 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	szTip = LoadResStr("IDS_DLGTIP_PLAYERCREWSKIN");
 	AddElement(pBtn = new C4GUI::CallbackButton<C4StartupPlrPropertiesDlg, C4GUI::ArrowButton>(C4GUI::ArrowButton::Left, caSkin.GetFromLeft(C4GUI::ArrowButton::GetDefaultWidth()), &C4StartupPlrPropertiesDlg::OnSkinChangeLeft));
 	pBtn->SetToolTip(szTip);
-	C4Facet rfctSkinPic = ::GraphicsResource.fctClonkSkin.GetPhase(0);
+	C4Facet rfctSkinPic = Application.GraphicsResource.fctClonkSkin.GetPhase(0);
 	AddElement(pSkinImg = new C4GUI::Picture(caSkin.GetFromLeft(rfctSkinPic.GetWidthByHeight(caSkin.GetHeight())), true));
 	pSkinImg->SetToolTip(szTip);
-	pSkinImg->SetFacet(::GraphicsResource.fctClonkSkin.GetPhase(0));
+	pSkinImg->SetFacet(Application.GraphicsResource.fctClonkSkin.GetPhase(0));
 	AddElement(pBtn = new C4GUI::CallbackButton<C4StartupPlrPropertiesDlg, C4GUI::ArrowButton>(C4GUI::ArrowButton::Right, caSkin.GetFromLeft(C4GUI::ArrowButton::GetDefaultWidth()), &C4StartupPlrPropertiesDlg::OnSkinChangeRight));
 	pBtn->SetToolTip(szTip);
 	caSkin.ExpandLeft(-10);
@@ -1495,7 +1496,7 @@ void C4StartupPlrPropertiesDlg::OnCtrlChangeRight(C4GUI::Control *pBtn)
 
 void C4StartupPlrPropertiesDlg::UpdatePlayerSkin()
 {
-	pSkinImg->SetFacet(::GraphicsResource.fctClonkSkin.GetPhase(C4P.PrefClonkSkin));
+	pSkinImg->SetFacet(Application.GraphicsResource.fctClonkSkin.GetPhase(C4P.PrefClonkSkin));
 }
 
 void C4StartupPlrPropertiesDlg::OnSkinChangeLeft(C4GUI::Control *pBtn)
@@ -1692,6 +1693,6 @@ void C4StartupPlrPropertiesDlg::UpdateBigIcon()
 	// no icon: Set default
 	if (!fHasIcon)
 	{
-		pPictureBtn->SetFacet(::GraphicsResource.fctPlayerClr);
+		pPictureBtn->SetFacet(Application.GraphicsResource.fctPlayerClr);
 	}
 }

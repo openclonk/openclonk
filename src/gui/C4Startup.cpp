@@ -41,13 +41,13 @@
 
 bool C4StartupGraphics::LoadFile(C4FacetID &rToFct, const char *szFilename)
 {
-	return ::GraphicsResource.LoadFile(rToFct, szFilename, ::GraphicsResource.Files, C4FCT_Full, C4FCT_Full, false, 0);
+	return Application.GraphicsResource.LoadFile(rToFct, szFilename, Application.GraphicsResource.Files, C4FCT_Full, C4FCT_Full, false, 0);
 }
 
 bool C4StartupGraphics::Init()
 {
-	::GraphicsResource.ProgressStart = 50;
-	::GraphicsResource.ProgressIncrement = 8;
+	Application.GraphicsResource.ProgressStart = 50;
+	Application.GraphicsResource.ProgressIncrement = 8;
 	// load startup specific graphics from gfxsys groupset
 	Game.SetInitProgress(38.0f);
 	if (!LoadFile(fctDlgPaper, "StartupDlgPaper")) return false;
@@ -55,8 +55,8 @@ bool C4StartupGraphics::Init()
 	if (!LoadFile(fctAboutTitles, "StartupAboutTitles")) return false;
 	fctAboutTitles.Set(fctAboutTitles.Surface,0,0,fctAboutTitles.Surface->Wdt,fctAboutTitles.Surface->Hgt/C4StartupAboutTitleCount);
 	if (!LoadFile(fctStartupLogo, "StartupLogo")) return false;
-	::GraphicsResource.ProgressStart = 92;
-	::GraphicsResource.ProgressIncrement = 0.5;
+	Application.GraphicsResource.ProgressStart = 92;
+	Application.GraphicsResource.ProgressIncrement = 0.5;
 	if (!LoadFile(fctMainButtons, "StartupBigButton")) return false;
 	barMainButtons.SetHorizontal(fctMainButtons);
 	if (!LoadFile(fctMainButtonsDown, "StartupBigButtonDown")) return false;
@@ -87,16 +87,16 @@ bool C4StartupGraphics::Init()
 bool C4StartupGraphics::InitFonts(bool fReportProgress)
 {
 	const char *szFont = Config.General.RXFontName.c_str();
-	if (!::GraphicsResource.FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!Application.GraphicsResource.FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (1)"); return false; }
 	if (fReportProgress) Game.SetInitProgress(97);
-	if (!::GraphicsResource.FontLoader.InitFont(&BookFont, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!Application.GraphicsResource.FontLoader.InitFont(&BookFont, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (2)"); return false; }
 	if (fReportProgress) Game.SetInitProgress(98);
-	if (!::GraphicsResource.FontLoader.InitFont(&BookFontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!Application.GraphicsResource.FontLoader.InitFont(&BookFontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (3)"); return false; }
 	if (fReportProgress) Game.SetInitProgress(99);
-	if (!::GraphicsResource.FontLoader.InitFont(&BookSmallFont, szFont, C4FontLoader::C4FT_MainSmall, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!Application.GraphicsResource.FontLoader.InitFont(&BookSmallFont, szFont, C4FontLoader::C4FT_MainSmall, Config.General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (4)"); return false; }
 	return true;
 }
@@ -204,7 +204,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	{
 		if (fFade)
 		{
-			if (!pLastDlg->IsShown()) pLastDlg->Show(::pGUI, false);
+			if (!pLastDlg->IsShown()) pLastDlg->Show(Application.pGUI, false);
 			pLastDlg->FadeOut(true);
 		}
 		else
@@ -220,7 +220,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	// fade in new dlg
 	if (fFade)
 	{
-		if (!pNewDlg->FadeIn(::pGUI))
+		if (!pNewDlg->FadeIn(Application.pGUI))
 		{
 			pCurrDlg.reset();
 			return nullptr;
@@ -228,7 +228,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	}
 	else
 	{
-		if (!pNewDlg->Show(::pGUI, true))
+		if (!pNewDlg->Show(Application.pGUI, true))
 		{
 			pCurrDlg.reset();
 			return nullptr;
@@ -241,7 +241,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 void C4Startup::DoStartup()
 {
 	assert(!fInStartup);
-	assert(::pGUI);
+	assert(Application.pGUI);
 	// now in startup!
 	fInStartup = true;
 	fLastDlgWasBack = false;
@@ -283,14 +283,14 @@ void C4Startup::DoStartup()
 		const char *szErr = GetFatalError();
 		if (szErr)
 		{
-			::pGUI->ShowMessage(szErr, LoadResStr("IDS_DLG_LOG"), C4GUI::Ico_Error);
+			Application.pGUI->ShowMessage(szErr, LoadResStr("IDS_DLG_LOG"), C4GUI::Ico_Error);
 		}
 		else
 		{
 			// fallback to showing complete log
 			std::optional<std::string> sLastLog = GetLogSection(Game.StartupLogPos, Game.QuitLogPos - Game.StartupLogPos);
 			if (sLastLog && !sLastLog->empty())
-				::pGUI->ShowRemoveDlg(new C4GUI::InfoDialog(LoadResStr("IDS_DLG_LOG"), 10, *sLastLog));
+				Application.pGUI->ShowRemoveDlg(new C4GUI::InfoDialog(LoadResStr("IDS_DLG_LOG"), 10, *sLastLog));
 		}
 		ResetFatalError();
 	}
@@ -314,7 +314,7 @@ void C4Startup::DontStartup()
 	fInStartup = false;
 
 	// after startup: cleanup
-	::pGUI->CloseAllDialogs(true);
+	Application.pGUI->CloseAllDialogs(true);
 }
 
 void C4Startup::CloseStartup()
@@ -325,7 +325,7 @@ void C4Startup::CloseStartup()
 C4Startup *C4Startup::EnsureLoaded()
 {
 	// create and load startup data if not done yet
-	assert(::pGUI);
+	assert(Application.pGUI);
 	if (!pInstance)
 	{
 		Game.SetInitProgress(36.0f);

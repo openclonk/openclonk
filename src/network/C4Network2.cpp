@@ -249,7 +249,7 @@ C4Network2::InitResult C4Network2::InitClient(const C4Network2Reference &Ref, bo
 		std::string msg = FormatString(LoadResStr("IDS_NET_ERR_VERSIONMISMATCH"), HostCore.getRevision(), Application.GetRevision());
 		if (!Application.isEditor)
 		{
-			if (!pGUI->ShowMessageModal(msg.c_str(), "[!]Network warning", C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, nullptr /* do not allow to skip this message! */))
+			if (!Application.pGUI->ShowMessageModal(msg.c_str(), "[!]Network warning", C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, nullptr /* do not allow to skip this message! */))
 				return IR_Fatal;
 		}
 		else
@@ -414,7 +414,7 @@ C4Network2::InitResult C4Network2::InitClient(const std::vector<class C4Network2
 		pDlg = std::make_unique<C4GUI::MessageDialog>(
 				strMessage.c_str(), LoadResStr("IDS_NET_JOINGAME"),
 				C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
-		if (!pDlg->Show(::pGUI, true)) { Clear(); return IR_Fatal; }
+		if (!pDlg->Show(Application.pGUI, true)) { Clear(); return IR_Fatal; }
 	}
 	// wait for connect / timeout / abort by user (host will change status on succesful connect)
 	while (Status.getState() == GS_Init)
@@ -468,7 +468,7 @@ bool C4Network2::DoLobby()
 
 		// init lobby dialog
 		pLobby = std::make_unique<C4GameLobby::MainDlg>(isHost());
-		if (!pLobby->FadeIn(::pGUI)) { pLobby.reset(); Clear(); return false; }
+		if (!pLobby->FadeIn(Application.pGUI)) { pLobby.reset(); Clear(); return false; }
 
 		// init lobby countdown if specified
 		if (Game.iLobbyTimeout) StartLobbyCountdown(Game.iLobbyTimeout);
@@ -486,7 +486,7 @@ bool C4Network2::DoLobby()
 		pLobby.reset();
 
 		// close any other dialogs
-		::pGUI->CloseAllDialogs(false);
+		Application.pGUI->CloseAllDialogs(false);
 	}
 
 	// lobby end
@@ -561,7 +561,7 @@ bool C4Network2::FinalInit()
 				pDlg = std::make_unique<C4GUI::MessageDialog>(LoadResStr("IDS_NET_WAITFORSTART"), LoadResStr("IDS_NET_CAPTION"),
 				                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsSmall);
 			// show it
-			if (!pDlg->Show(::pGUI, true)) return false;
+			if (!pDlg->Show(Application.pGUI, true)) return false;
 		}
 
 		// wait for acknowledgement
@@ -789,7 +789,7 @@ std::string C4Network2::QueryClientPassword()
 	std::string sCaption = LoadResStr("IDS_MSG_ENTERPASSWORD");
 	auto pInputDlg = std::make_unique<C4GUI::InputDialog>(LoadResStr("IDS_MSG_ENTERPASSWORD"), sCaption.c_str(), C4GUI::Ico_Ex_Locked, nullptr, false);
 	pInputDlg->SetDelOnClose(false);
-	if (!::pGUI->ShowModalDlg(pInputDlg.get(), false))
+	if (!Application.pGUI->ShowModalDlg(pInputDlg.get(), false))
 		return std::string();
 	// copy to buffer
 	const char *szInput = pInputDlg->GetInputText();
@@ -1191,7 +1191,7 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 		Stat.append("| - none -");
 
 	// draw
-	pDraw->TextOut(Stat.c_str(), ::GraphicsResource.FontRegular, 1.0, cgo.Surface,cgo.X + 20,cgo.Y + 50);
+	pDraw->TextOut(Stat.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,cgo.X + 20,cgo.Y + 50);
 }
 
 bool C4Network2::InitNetIO(bool fNoClientID, bool fHost)
@@ -1762,13 +1762,13 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 			fLog = true;
 		}
 		// show progress dialog
-		if (!pDlg && !Console.Active && ::pGUI)
+		if (!pDlg && !Console.Active && Application.pGUI)
 		{
 			// create
 			pDlg = std::make_unique<C4GUI::ProgressDialog>(FormatString(LoadResStr("IDS_NET_WAITFORRES"), szResName).c_str(),
 			                                 LoadResStr("IDS_NET_CAPTION"), 100, 0, C4GUI::Ico_NetWait);
 			// show dialog
-			if (!pDlg->Show(::pGUI, true)) return nullptr;
+			if (!pDlg->Show(Application.pGUI, true)) return nullptr;
 		}
 
 		// wait
@@ -2124,7 +2124,7 @@ bool C4Network2::InitLeague(bool *pCancel)
 		// Show message, allow abort
 		bool fResult = true;
 		if (!Application.isEditor)
-			fResult = ::pGUI->ShowMessageModal(Message.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
+			fResult = Application.pGUI->ShowMessageModal(Message.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                                   (pCancel ? C4GUI::MessageDialog::btnOK : 0) | C4GUI::MessageDialog::btnAbort,
 			                                   C4GUI::Ico_Error);
 		if (pCancel) *pCancel = fResult;
@@ -2172,7 +2172,7 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		if (!Application.isEditor)
 		{
 			// Show option to cancel, if possible
-			bool fResult = ::pGUI->ShowMessageModal(
+			bool fResult = Application.pGUI->ShowMessageModal(
 			                 Message.c_str(),
 			                 LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                 pCancel ? (C4GUI::MessageDialog::btnOK | C4GUI::MessageDialog::btnAbort) : C4GUI::MessageDialog::btnOK,
@@ -2196,7 +2196,7 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		// create & show
 		pDlg = std::make_unique<C4GUI::MessageDialog>(Message.c_str(), LoadResStr("IDS_NET_LEAGUE_STARTGAME"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
-		if (!pDlg->Show(::pGUI, true))  return false;
+		if (!pDlg->Show(Application.pGUI, true))  return false;
 	}
 	// Wait for response
 	while (pLeagueClient->isBusy())
@@ -2231,7 +2231,7 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		if (!Application.isEditor)
 		{
 			// Show option to cancel, if possible
-			bool fResult = ::pGUI->ShowMessageModal(
+			bool fResult = Application.pGUI->ShowMessageModal(
 			                 Message.c_str(),
 			                 LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                 pCancel ? (C4GUI::MessageDialog::btnOK | C4GUI::MessageDialog::btnAbort) : C4GUI::MessageDialog::btnOK,
@@ -2253,7 +2253,7 @@ bool C4Network2::LeagueStart(bool *pCancel)
 		if (!Application.isEditor)
 		{
 			// Show option to cancel, if possible
-			bool fResult = ::pGUI->ShowMessageModal(
+			bool fResult = Application.pGUI->ShowMessageModal(
 			                 Message.c_str(),
 			                 LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                 pCancel ? (C4GUI::MessageDialog::btnOK | C4GUI::MessageDialog::btnAbort) : C4GUI::MessageDialog::btnOK,
@@ -2390,7 +2390,7 @@ bool C4Network2::LeagueEnd(const char *szRecordName, const uint8_t *pRecordSHA)
 			Log(sResultMessage.c_str());
 			// Show message, allow retry
 			if (Application.isEditor) break;
-			bool fRetry = ::pGUI->ShowMessageModal(sResultMessage.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
+			bool fRetry = Application.pGUI->ShowMessageModal(sResultMessage.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                                       C4GUI::MessageDialog::btnRetryAbort, C4GUI::Ico_Error);
 			if (fRetry) continue;
 			break;
@@ -2416,7 +2416,7 @@ bool C4Network2::LeagueEnd(const char *szRecordName, const uint8_t *pRecordSHA)
 			if (Application.isEditor) continue;
 			// Only retry if we didn't get an answer from the league server
 			bool fRetry = !pLeagueClient->isSuccess();
-			fRetry = ::pGUI->ShowMessageModal(sResultMessage.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
+			fRetry = Application.pGUI->ShowMessageModal(sResultMessage.c_str(), LoadResStr("IDS_NET_ERR_LEAGUE"),
 			                                  fRetry ? C4GUI::MessageDialog::btnRetryAbort : C4GUI::MessageDialog::btnAbort,
 			                                  C4GUI::Ico_Error);
 			if (fRetry) continue;
@@ -2500,7 +2500,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 		{
 			// create & show
 			pDlg = std::make_unique<C4GUI::MessageDialog>(Message.c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsRegular);
-			if (!pDlg->Show(::pGUI, true))  return false;
+			if (!pDlg->Show(Application.pGUI, true))  return false;
 		}
 		// Wait for response
 		while (pLeagueClient->isBusy())
@@ -2534,15 +2534,15 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 			// Show welcome message, if any
 			bool fSuccess;
 			if (!Message.empty())
-				fSuccess = ::pGUI->ShowMessageModal(
+				fSuccess = Application.pGUI->ShowMessageModal(
 				             Message.c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 			else if (!AccountMaster.empty())
-				fSuccess = ::pGUI->ShowMessageModal(
+				fSuccess = Application.pGUI->ShowMessageModal(
 				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUPAS"), pInfo->GetName(), AccountMaster.c_str(), pLeagueClient->getServerName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 			else
-				fSuccess = ::pGUI->ShowMessageModal(
+				fSuccess = Application.pGUI->ShowMessageModal(
 				             FormatString(LoadResStr("IDS_MSG_LEAGUEPLAYERSIGNUP"), pInfo->GetName(), pLeagueClient->getServerName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPCONFIRM"),
 				             C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Ex_League);
 
@@ -2552,7 +2552,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 				return true;
 			else
 				// Sign-up was cancelled by user
-				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), pInfo->GetName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
+				Application.pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESIGNUPCANCELLED"), pInfo->GetName()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUP"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify);
 
 		}
 		else
@@ -2560,7 +2560,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 
 			// Authentification error
 			LogF(LoadResStr("IDS_MSG_LEAGUESIGNUPERROR"), Message.c_str());
-				::pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESERVERMSG"), Message.c_str()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPFAILED"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+				Application.pGUI->ShowMessageModal(FormatString(LoadResStr("IDS_MSG_LEAGUESERVERMSG"), Message.c_str()).c_str(), LoadResStr("IDS_DLG_LEAGUESIGNUPFAILED"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			// after a league server error message, always fall-through to try again
 		}
 
@@ -2670,7 +2670,7 @@ void C4Network2::LeagueShowError(const char *szMsg)
 {
 	if (!Application.isEditor)
 	{
-		::pGUI->ShowErrorMessage(szMsg);
+		Application.pGUI->ShowErrorMessage(szMsg);
 	}
 	else
 	{
@@ -2803,7 +2803,7 @@ void C4Network2::OpenVoteDialog()
 			// Open dialog
 			pVoteDialog = new C4VoteDialog(Msg.c_str(), pVote->getType(), pVote->getData(), false);
 			pVoteDialog->SetDelOnClose();
-			pVoteDialog->Show(::pGUI, true);
+			pVoteDialog->Show(Application.pGUI, true);
 
 			break;
 		}
@@ -2817,7 +2817,7 @@ void C4Network2::OpenSurrenderDialog(C4ControlVoteType eType, int32_t iData)
 		pVoteDialog = new C4VoteDialog(
 		  LoadResStr("IDS_VOTE_SURRENDERWARNING"), eType, iData, true);
 		pVoteDialog->SetDelOnClose();
-		pVoteDialog->Show(::pGUI, true);
+		pVoteDialog->Show(Application.pGUI, true);
 	}
 }
 

@@ -114,7 +114,7 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 	tLastStartupFlip = C4TimeMilliseconds::NegativeInfinity;
 	bHadLoaderScreen = false;
 	bStartupDirty = false;
-	iLineHgt=::GraphicsResource.FontRegular.GetLineHeight();
+	iLineHgt=Application.GraphicsResource.FontRegular.GetLineHeight();
 	LogBuffer.SetLBWidth(Output.Wdt);
 
 	if (!Startup)
@@ -190,7 +190,7 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 		uint32_t dwFade = (0xff - Clamp(int(fade * 0xff), 0, 0xff)) << 24;
 		dwColor |= dwFade;
 		// Draw
-		pDraw->StringOut(Message,::GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);
+		pDraw->StringOut(Message,Application.GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);
 	}
 }
 
@@ -215,7 +215,7 @@ void C4MessageBoard::AddLog(const char *szMessage)
 	// make sure new message will be drawn
 	++iBackScroll;
 	// register message in standard messageboard font
-	LogBuffer.AppendLines(szMessage, &::GraphicsResource.FontRegular, 0, nullptr);
+	LogBuffer.AppendLines(szMessage, &Application.GraphicsResource.FontRegular, 0, nullptr);
 }
 
 void C4MessageBoard::ClearLog()
@@ -226,7 +226,7 @@ void C4MessageBoard::ClearLog()
 void C4MessageBoard::LogNotify()
 {
 	// do not show startup board if GUI is active, or while shutting down (keep the last frame)
-	if (::pGUI->IsActive() || Application.fQuitMsgReceived) return;
+	if (Application.pGUI->IsActive() || Application.fQuitMsgReceived) return;
 	// Reset
 	iBackScroll=0;
 	// Draw
@@ -257,7 +257,7 @@ void C4MessageBoard::LogNotify()
 
 void C4MessageBoard::FlushStartup()
 {
-	if (!Startup || !bStartupDirty || ::pGUI->IsActive() || !pDraw || Application.fQuitMsgReceived) return;
+	if (!Startup || !bStartupDirty || Application.pGUI->IsActive() || !pDraw || Application.fQuitMsgReceived) return;
 	tLastStartupFlip = C4TimeMilliseconds::Now();
 	bHadLoaderScreen = Application.GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;

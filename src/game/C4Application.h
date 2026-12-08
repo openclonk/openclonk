@@ -34,7 +34,9 @@
 #include <vector>
 #include <mutex>
 
+namespace C4GUI { class Screen; }
 class C4ApplicationGameTimer;
+class C4GraphicsResource;
 class C4GraphicsSystem;
 class C4TexMgr;
 
@@ -53,10 +55,14 @@ public:
 	C4Language Languages;
 private:
 	std::unique_ptr<C4TexMgr> pTexMgr;
+	std::unique_ptr<C4GraphicsResource> pGraphicsResource;
 	std::unique_ptr<C4GraphicsSystem> pGraphicsSystem;
+	std::unique_ptr<C4GUI::Screen> OwnedGUI;
 public:
 	C4TexMgr &TexMgr;
+	C4GraphicsResource &GraphicsResource;
 	C4GraphicsSystem &GraphicsSystem;
+	C4GUI::Screen *pGUI;
 	C4MusicSystem MusicSystem;
 	C4SoundSystem SoundSystem;
 	std::unique_ptr<C4GamePadControl> pGamePadControl;

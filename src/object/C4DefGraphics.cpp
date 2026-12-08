@@ -1272,8 +1272,8 @@ void C4GraphicsOverlay::DrawRankSymbol(C4Facet &cgo, C4Object *rank_obj)
 	// Determine source gfx for rank
 	if (!rank_obj || !rank_obj->Info) return;
 	C4RankSystem *pRankSys = &Game.DefaultRanks;
-	C4Facet *pRankRes=&::GraphicsResource.fctRank;
-	int iRankCnt=::GraphicsResource.iNumRanks;
+	C4Facet *pRankRes=&Application.GraphicsResource.fctRank;
+	int iRankCnt=Application.GraphicsResource.iNumRanks;
 	C4Def *rank_def=rank_obj->Def;
 	if (rank_def->pRankSymbols)
 	{

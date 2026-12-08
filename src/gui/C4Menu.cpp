@@ -18,6 +18,7 @@
 /* In-game menu as used by objects, players, and fullscreen options */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "gui/C4Menu.h"
@@ -159,12 +160,12 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	switch (iStyle)
 	{
 	case C4MN_Style_Context:
-		pDraw->TextOut(Caption.c_str(),::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y,C4Draw::DEFAULT_MESSAGE_COLOR,ALeft);
+		pDraw->TextOut(Caption.c_str(),Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y,C4Draw::DEFAULT_MESSAGE_COLOR,ALeft);
 		break;
 	case C4MN_Style_Info:
 	{
-		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(InfoCaption.c_str(), cgoItemText.Wdt, true));
-		pDraw->TextOut(sText.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
+		std::string sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(InfoCaption.c_str(), cgoItemText.Wdt, true));
+		pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
 	case C4MN_Style_Dialog:
@@ -174,8 +175,8 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 		if (TextDisplayProgress>-1)
 			sShown.resize(std::min<size_t>(TextDisplayProgress, sShown.size()));
 		// display broken text
-		std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(sShown.c_str(), cgoItemText.Wdt, true));
-		pDraw->TextOut(sText.c_str(),::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
+		std::string sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(sShown.c_str(), cgoItemText.Wdt, true));
+		pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
 	}
@@ -184,7 +185,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	if (Count!=C4MN_Item_NoCount)
 	{
 		std::string szCount = FormatString("%ix",Count);
-		pDraw->TextOut(szCount.c_str(), ::GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-::GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+		pDraw->TextOut(szCount.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-Application.GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 	}
 }
 
@@ -276,7 +277,7 @@ bool C4Menu::TryClose(bool fOK, bool fControl)
 	// close the menu
 	Close(fOK);
 	Clear();
-	::pGUI->RemoveElement(this);
+	Application.pGUI->RemoveElement(this);
 
 	// invoke close command
 	if (fControl && !CloseCommand.empty())
@@ -319,7 +320,7 @@ bool C4Menu::InitMenu(const char *szEmpty, int32_t iExtra, int32_t iExtraData, i
 		Columns=1;
 	if (iStyle & C4MN_Style_EqualItemHeight) SetEqualItemHeight(true);
 	if (Style == C4MN_Style_Dialog) Alignment = C4MN_Align_Top;
-	::pGUI->ShowDialog(this, false);
+	Application.pGUI->ShowDialog(this, false);
 	fTextProgressing = false;
 	fActive = true;
 	return true;
@@ -622,15 +623,15 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 		break;
 	case C4MN_Style_Context:
 	{
-		ItemHeight = std::max<int32_t>(C4MN_SymbolSize, ::GraphicsResource.FontRegular.GetLineHeight());
+		ItemHeight = std::max<int32_t>(C4MN_SymbolSize, Application.GraphicsResource.FontRegular.GetLineHeight());
 		int32_t iWdt, iHgt;
-		::GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(), ItemWidth, iHgt, true);
+		Application.GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(), ItemWidth, iHgt, true);
 		// FIXME: Blah. This stuff should be calculated correctly by pTitle.
 		ItemWidth += ItemHeight + 16;
 		C4MenuItem *pItem;
 		for (int i = 0; (pItem = GetItem(i)); ++i)
 		{
-			::GraphicsResource.FontRegular.GetTextExtent(pItem->Caption.c_str(), iWdt, iHgt, true);
+			Application.GraphicsResource.FontRegular.GetTextExtent(pItem->Caption.c_str(), iWdt, iHgt, true);
 			ItemWidth = std::max(ItemWidth, iWdt + pItem->GetSymbolWidth(ItemHeight));
 		}
 		ItemWidth += 3; // Add some extra space so text doesn't touch right border frame...
@@ -640,15 +641,15 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 	{
 		// calculate size from a default size determined by a window width of C4MN_DefInfoWdt
 		int32_t iWdt,iHgt,iLargestTextWdt;
-		::GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(),iWdt,iHgt, true);
+		Application.GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(),iWdt,iHgt, true);
 		iLargestTextWdt = iWdt + 2 * C4MN_SymbolSize + C4MN_FrameWidth;
 		ItemWidth=std::min<int>(cgoArea.Wdt - 2*C4MN_FrameWidth, std::max(iLargestTextWdt, C4MN_DefInfoWdt));
 		ItemHeight=0;
 		C4MenuItem *pItem;
 		for (int32_t i=0; (pItem=GetItem(i)); ++i)
 		{
-			std::string sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption.c_str(), ItemWidth, true));
-			::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,iHgt, true);
+			std::string sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(pItem->InfoCaption.c_str(), ItemWidth, true));
+			Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,iHgt, true);
 			assert(iWdt <= ItemWidth);
 			ItemWidth=std::max(ItemWidth,iWdt); ItemHeight=std::max(ItemHeight,iHgt);
 			iLargestTextWdt = std::max(iLargestTextWdt, iWdt);
@@ -670,7 +671,7 @@ void C4Menu::InitLocation(C4Facet &cgoArea)
 		// dialog window: Item width is whole dialog, portrait subtracted if any
 		// Item height varies
 		int32_t iWdt,iHgt;
-		::GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(),iWdt,iHgt, true);
+		Application.GraphicsResource.FontRegular.GetTextExtent(Caption.c_str(),iWdt,iHgt, true);
 		ItemWidth=std::min<int>(cgoArea.Wdt - 2*C4MN_FrameWidth, std::max<int>(iWdt + 2 * C4MN_SymbolSize + C4MN_FrameWidth, C4MN_DlgWdt));
 		ItemHeight=iHgt; // Items may be multiline and higher
 		if (HasPortrait())
@@ -781,7 +782,7 @@ void C4Menu::Draw(C4TargetFacet &cgo)
 	if (TimeOnSelection >= C4MN_InfoCaption_Delay)
 		if (Style != C4MN_Style_Info) // No tooltips in info menus - doesn't make any sense...
 			if (!::Control.isReplay())
-				if (!::pGUI->Mouse.IsActiveInput())
+				if (!Application.pGUI->Mouse.IsActiveInput())
 				{
 					C4MenuItem *pSel = GetSelectedItem();
 					if (pSel && !pSel->InfoCaption.empty())
@@ -832,7 +833,7 @@ void C4Menu::DrawElement(C4TargetFacet &cgo)
 	{
 	case C4MN_Extra_Value:
 	{
-		if (pDef) ::GraphicsResource.fctWealth.DrawValue(cgoExtra,iValue,0,0,C4FCT_Right);
+		if (pDef) Application.GraphicsResource.fctWealth.DrawValue(cgoExtra,iValue,0,0,C4FCT_Right);
 	}
 	break;
 	}
@@ -1026,14 +1027,14 @@ void C4Menu::UpdateElementPositions()
 			if (!pPrev || (!pPrev->IsSelectable || !pCurr->IsSelectable)) yOff += C4MN_DlgLineMargin; else yOff += C4MN_DlgOptionLineMargin;
 			// determine item height.
 			std::string sText;
-			int32_t iAssumedItemHeight = ::GraphicsResource.FontRegular.GetFontHeight();
+			int32_t iAssumedItemHeight = Application.GraphicsResource.FontRegular.GetFontHeight();
 			int32_t iWdt, iAvailWdt = ItemWidth, iSymWdt;
 			for (;;)
 			{
 				iSymWdt = std::min<int32_t>(pCurr->GetSymbolWidth(iAssumedItemHeight), iAvailWdt/2);
 				iAvailWdt = ItemWidth - iSymWdt;
-				sText = std::get<0>(::GraphicsResource.FontRegular.BreakMessage(pCurr->Caption.c_str(), iAvailWdt, true));
-				::GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,rcNewBounds.Hgt, true);
+				sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(pCurr->Caption.c_str(), iAvailWdt, true));
+				Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iWdt,rcNewBounds.Hgt, true);
 				if (!iSymWdt || rcNewBounds.Hgt <= iAssumedItemHeight) break;
 				// If there is a symbol, the symbol grows as more lines become available
 				// Thus, less space is available for the text, and it might become larger

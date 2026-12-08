@@ -50,7 +50,7 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 		: Option(pForDlg), fReadOnly(fReadOnly)
 {
 	bool fIsPreGame = pForDlg->IsPreGame();
-	CStdFont &rUseFont = fIsPreGame ? C4Startup::Get()->Graphics.BookFont : ::GraphicsResource.TextFont;
+	CStdFont &rUseFont = fIsPreGame ? C4Startup::Get()->Graphics.BookFont : Application.GraphicsResource.TextFont;
 	uint32_t dwFontClr = fIsPreGame ? C4StartupFontClr : 0xffffffff;
 	// get size of caption label
 	bool fTabular = pForDlg->IsTabular();

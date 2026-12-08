@@ -44,7 +44,7 @@ bool IsSmallInputQuery(const char *szInputQuery)
 	if (!szInputQuery) return true;
 	int32_t w,h;
 	if (SCharCount('|', szInputQuery)) return false;
-	if (!::GraphicsResource.TextFont.GetTextExtent(szInputQuery, w,h, true))
+	if (!Application.GraphicsResource.TextFont.GetTextExtent(szInputQuery, w,h, true))
 		return false; // ???
 	return w<C4GUI::GetScreenWdt()/5;
 }
@@ -273,7 +273,7 @@ bool C4MessageInput::StartTypeIn(bool fObjInput, C4Object *pObj, bool fUpperCase
 	// close any previous
 	if (IsTypeIn()) CloseTypeIn();
 	// start new
-	return ::pGUI->ShowRemoveDlg(new C4ChatInputDialog(fObjInput, pObj, fUpperCase, fTeam, iPlr, rsInputQuery));
+	return Application.pGUI->ShowRemoveDlg(new C4ChatInputDialog(fObjInput, pObj, fUpperCase, fTeam, iPlr, rsInputQuery));
 }
 
 bool C4MessageInput::KeyStartTypeIn(bool fTeam)

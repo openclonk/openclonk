@@ -429,7 +429,7 @@ bool C4Game::PreInit()
 	{
 		FullScreen.GetSize(&r);
 	}
-	pGUI->Init(0, 0, r.Wdt, r.Hgt, Application.GetUIScale());
+	Application.pGUI->Init(0, 0, r.Wdt, r.Hgt, Application.GetUIScale());
 #endif
 
 	fPreinited = true;
@@ -680,7 +680,7 @@ bool C4Game::Init()
 	Log(LoadResStr(C4S.Head.NetworkGame ? "IDS_PRC_JOIN" : C4S.Head.SaveGame ? "IDS_PRC_RESUME" : "IDS_PRC_START"));
 
 	// set non-exclusive GUI
-	pGUI->SetExclusive(false);
+	Application.pGUI->SetExclusive(false);
 
 	// after GUI is made non-exclusive, recheck the scoreboard
 	Scoreboard.DoDlgShow(0, false);
@@ -782,7 +782,7 @@ void C4Game::Clear()
 	DeleteObjects(true);
 
 	// exit gui
-	pGUI->Clear();
+	Application.pGUI->Clear();
 
 	// Clear landscape
 	Weather.Clear();
@@ -822,7 +822,7 @@ void C4Game::Clear()
 
 	// Clear remaining graphics
 #ifndef USE_CONSOLE
-	::GraphicsResource.FontLoader.Clear();
+	Application.GraphicsResource.FontLoader.Clear();
 	if (!Application.GraphicsSystem.ScriptShader.IsEmpty())
 		Application.GraphicsSystem.MeshMaterialManager.ClearShaderCache();
 #endif
@@ -1013,7 +1013,7 @@ void C4Game::InitFullscreenComponents(bool is_running)
 	// an early OnResolutionChanged() call. Ignore it, the message board,
 	// upper board and viewports will be initialized within the regular
 	// startup sequence then.
-	if (!GraphicsResource.IsInitialized())
+	if (!Application.GraphicsResource.IsInitialized())
 	{
 		return;
 	}
@@ -1996,7 +1996,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 	const float fixedOffsetY = (-cgo.Y - 10.0f) * cgo.Zoom + cgo.Y;
 
 	// Draw cursor mark arrow & cursor object name
-	C4Facet &fctCursor = GraphicsResource.fctMouseCursor;
+	C4Facet &fctCursor = Application.GraphicsResource.fctMouseCursor;
 	for (C4Player *player = Players.First; player; player = player->Next)
 	{
 		// Draw a small selector & name above the cursor? F.e. after switching crew.
@@ -2054,16 +2054,16 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 
 				// Word wrap to cgo width
 				int32_t char_width, dummy;
-				::GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
+				Application.GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
 				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, static_cast<int32_t>(char_width * ui_zoom)), 20);
 				WordWrap(text, ' ', '|', iMaxLine);
 
 				// Center text vertically, too
 				int textWidth, textHeight;
-				::GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
+				Application.GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
 
 				// Draw
-				pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
+				pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
 			}
 		}
 		else if (drawCursorInfo)
@@ -2078,7 +2078,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 			// And possibly draw some info text, too
 			if (cursor->Info)
 			{
-				int32_t texthgt = ::GraphicsResource.FontRegular.GetLineHeight() * ui_zoom;
+				int32_t texthgt = Application.GraphicsResource.FontRegular.GetLineHeight() * ui_zoom;
 				std::string str;
 				if (cursor->Info->Rank > 0)
 				{
@@ -2090,7 +2090,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 					str = cursor->GetName() ? cursor->GetName() : "";
 				}
 
-				pDraw->TextOut(str.c_str(), ::GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
+				pDraw->TextOut(str.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
 					drawX,
 					drawY - static_cast<float>(texthgt) / 2.0,
 					0xffff0000, ACenter);
@@ -2350,7 +2350,7 @@ bool C4Game::SaveGameTitle(C4Group &group)
 
 		// Fullscreen
 		pDraw->Blit(FullScreen.pSurface.get(),
-		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-::GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
+		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-Application.GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
 		bool fOkay = true;
@@ -2394,17 +2394,17 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 			InScope = KEYSCOPE_Generic;
 		}
 		// if GUI has keyfocus, this overrides regular controls
-		if (pGUI->HasKeyboardFocus() || for_dialog)
+		if (Application.pGUI->HasKeyboardFocus() || for_dialog)
 		{
 			InScope |= KEYSCOPE_Gui;
 			// control to console mode dialog: Make current keyboard target the active dlg,
 			//  so it can process input
 			if (for_dialog)
 			{
-				pGUI->ActivateDialog(for_dialog);
+				Application.pGUI->ActivateDialog(for_dialog);
 			}
 			// any keystroke in GUI resets tooltip times
-			pGUI->KeyAny();
+			Application.pGUI->KeyAny();
 		}
 		else
 		{
@@ -2597,8 +2597,8 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Open Graphics.ocg -- we might need to fetch some shader (slices)
 	// from there when reloading mesh materials.
-	if (!::GraphicsResource.RegisterGlobalGraphics()) return false;
-	if (!::GraphicsResource.RegisterMainGroups()) return false;
+	if (!Application.GraphicsResource.RegisterGlobalGraphics()) return false;
+	if (!Application.GraphicsResource.RegisterMainGroups()) return false;
 
 	// Message
 	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.c_str()));
@@ -2649,7 +2649,7 @@ bool C4Game::ReloadDef(C4ID id)
 	}
 
 	// close Graphics.ocg again
-	::GraphicsResource.CloseFiles();
+	Application.GraphicsResource.CloseFiles();
 	// update game messages
 	Messages.UpdateDef(id);
 	// re-put removed SolidMasks
@@ -2836,7 +2836,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// Graphics and fonts (may reinit main font, too)
 		// redundant call in NETWORK2; but it may do scenario local overloads
 		Log(LoadResStr("IDS_PRC_GFXRES"));
-		if (!GraphicsResource.Init())
+		if (!Application.GraphicsResource.Init())
 		{
 			LogFatal(LoadResStr("IDS_PRC_FAIL"));
 			return false;
@@ -2908,7 +2908,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	else if (load_sky)
 	{
 		// Sky needs graphics loaded, for shaders
-		if (!GraphicsResource.Init())
+		if (!Application.GraphicsResource.Init())
 		{
 			LogFatal(LoadResStr("IDS_PRC_FAIL"));
 			return false;
@@ -3073,7 +3073,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	SetInitProgress(96);
 
 	// close any gfx groups, because they are no longer needed (after sky is initialized)
-	GraphicsResource.CloseFiles();
+	Application.GraphicsResource.CloseFiles();
 
 	if (init_mode == IM_Normal) // reload doesn't affect the music (takes too long)
 	{
@@ -4030,7 +4030,7 @@ void C4Game::ShowGameOverDlg()
 	{
 		C4GameOverDlg *dialog = new C4GameOverDlg();
 		dialog->SetDelOnClose();
-		if (!dialog->Show(pGUI, true))
+		if (!dialog->Show(Application.pGUI, true))
 		{
 			delete dialog;
 			Application.QuitGame();
@@ -4102,7 +4102,7 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 		// create & show
 		dialog = std::make_unique<C4GUI::MessageDialog>(message.c_str(), LoadResStr("IDS_NET_REFQUERY_QUERYTITLE"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsMedium);
-		if (!dialog->Show(::pGUI, true))
+		if (!dialog->Show(Application.pGUI, true))
 		{
 			return false;
 		}
@@ -4409,14 +4409,14 @@ void C4Game::SetInitProgress(float to_progress)
 void C4Game::OnResolutionChanged(unsigned int res_x, unsigned int res_y)
 {
 	// update anything that's dependant on screen resolution
-	pGUI->SetPixelBounds(C4Rect(0, 0, res_x, res_y), Application.GetUIScale());
+	Application.pGUI->SetPixelBounds(C4Rect(0, 0, res_x, res_y), Application.GetUIScale());
 	if (FullScreen.Active)
 	{
 		InitFullscreenComponents(!!IsRunning);
 	}
 	// note that this may fail if the gfx groups are closed already (runtime resolution change)
 	// doesn't matter; old gfx are kept in this case
-	GraphicsResource.ReloadResolutionDependantFiles();
+	Application.GraphicsResource.ReloadResolutionDependantFiles();
 	::Viewports.RecalculateViewports();
 }
 

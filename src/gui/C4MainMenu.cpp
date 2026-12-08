@@ -71,9 +71,9 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 	if (::Players.GetCount() >= Game.Parameters.MaxPlayers) return false;
 
 	// Menu symbol/init
-	if (GfxR->fctPlayerClr.Surface)
-		GfxR->fctPlayerClr.Surface->SetClr(0xff);
-	InitRefSym(GfxR->fctPlayerClr, LoadResStr("IDS_MENU_NOPLRFILES"), iPlayer);
+	if (Application.GraphicsResource.fctPlayerClr.Surface)
+		Application.GraphicsResource.fctPlayerClr.Surface->SetClr(0xff);
+	InitRefSym(Application.GraphicsResource.fctPlayerClr, LoadResStr("IDS_MENU_NOPLRFILES"), iPlayer);
 	for (DirectoryIterator iter(Config.General.UserDataPath.c_str()); *iter; ++iter)
 		if (WildcardMatch("*.ocp", *iter))
 		{
@@ -194,7 +194,7 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 			if (!fHasIcon)
 			{
 				if (pTeam && pTeam->GetPlayerCount())
-					::GraphicsResource.fctCrewClr.DrawClr(fctSymbol, true, pTeam->GetColor());
+					Application.GraphicsResource.fctCrewClr.DrawClr(fctSymbol, true, pTeam->GetColor());
 				else
 					C4GUI::Icon::GetIconFacet(C4GUI::Ico_Team).Draw(fctSymbol, true);
 			}
@@ -232,7 +232,7 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 			{
 				// Symbol
 				fctSymbol.Create(C4SymbolSize,C4SymbolSize);
-				::GraphicsResource.fctPlayerClr.DrawClr(fctSymbol, true, pPlr->ColorDw);
+				Application.GraphicsResource.fctPlayerClr.DrawClr(fctSymbol, true, pPlr->ColorDw);
 				// Message
 				uint32_t dwClr = pPlr->ColorDw;
 				std::string sMsg = FormatString("<c %x>%s</c>", (unsigned int)C4GUI::MakeColorReadableOnBlack(dwClr), pPlr->GetName());
@@ -305,10 +305,10 @@ bool C4MainMenu::ActivateGoals(int32_t iPlayer, bool fDoActivate)
 	if (fDoActivate)
 	{
 		// Menu symbol/init
-		InitRefSym(GfxR->fctMenu.GetPhase(4),LoadResStr("IDS_MENU_CPGOALS"),iPlayer);
+		InitRefSym(Application.GraphicsResource.fctMenu.GetPhase(4),LoadResStr("IDS_MENU_CPGOALS"),iPlayer);
 		SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 		SetPermanent(false);
-		fctGF.Set(nullptr, C4SymbolSize-::GraphicsResource.fctCaptain.Wdt-2, 2, ::GraphicsResource.fctCaptain.Wdt, ::GraphicsResource.fctCaptain.Hgt);
+		fctGF.Set(nullptr, C4SymbolSize-Application.GraphicsResource.fctCaptain.Wdt-2, 2, Application.GraphicsResource.fctCaptain.Wdt, Application.GraphicsResource.fctCaptain.Hgt);
 	}
 	// determine if the goals are fulfilled - do the calls even if the menu is not to be opened to ensure synchronization
 	C4IDList GoalList, FulfilledGoalList;
@@ -331,7 +331,7 @@ bool C4MainMenu::ActivateGoals(int32_t iPlayer, bool fDoActivate)
 					if (FulfilledGoalList.GetIDCount(idGoal))
 					{
 						fctGF.Surface=fctSymbol.Surface;
-						::GraphicsResource.fctCaptain.Draw(fctGF);
+						Application.GraphicsResource.fctCaptain.Draw(fctGF);
 					}
 					std::string Command = FormatString("Player:Goal:%s", idGoal.ToString());
 					Add(pDef->GetName(),fctSymbol,Command.c_str(),C4MN_Item_NoCount,nullptr,"");
@@ -348,7 +348,7 @@ bool C4MainMenu::ActivateRules(int32_t iPlayer)
 	// Menu symbol/init
 	std::string Command;
 	C4FacetSurface fctSymbol;
-	InitRefSym(GfxR->fctMenu.GetPhase(5),LoadResStr("IDS_MENU_CPRULES"),iPlayer);
+	InitRefSym(Application.GraphicsResource.fctMenu.GetPhase(5),LoadResStr("IDS_MENU_CPRULES"),iPlayer);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(false);
 	// Items
@@ -390,7 +390,7 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 	std::string DirPath;
 	std::string ScenName;
 
-	InitRefSym(GfxR->fctMenu.GetPhase(0), LoadResStr("IDS_MENU_CPSAVEGAME"), iPlayer);
+	InitRefSym(Application.GraphicsResource.fctMenu.GetPhase(0), LoadResStr("IDS_MENU_CPSAVEGAME"), iPlayer);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);
 
@@ -452,7 +452,7 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 		// Item caption
 		strCaption = LoadResStr("IDS_MENU_CPSAVEGAME");
 		// add menu item
-		AddRefSym(strCaption.c_str(), GfxR->fctMenu.GetPhase(i - 1, fFree ? 2 : 1), strCommand.c_str(), C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_CPSAVEGAMEINFO"));
+		AddRefSym(strCaption.c_str(), Application.GraphicsResource.fctMenu.GetPhase(i - 1, fFree ? 2 : 1), strCommand.c_str(), C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_CPSAVEGAMEINFO"));
 	}
 
 	// Go back to options menu on close
@@ -487,9 +487,9 @@ bool C4MainMenu::ActivateClient(int32_t iPlayer)
 	C4FacetSurface fctSymbol;
 	InitRefSym(C4GUI::Icon::GetIconFacet(C4GUI::Ico_Disconnect), LoadResStr("IDS_MENU_DISCONNECTFROMSERVER"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
-	fctSymbol.Create(C4SymbolSize, C4SymbolSize); GfxR->fctOKCancel.Draw(fctSymbol,true,3,0);
+	fctSymbol.Create(C4SymbolSize, C4SymbolSize); Application.GraphicsResource.fctOKCancel.Draw(fctSymbol,true,3,0);
 	Add(LoadResStr("IDS_BTN_YES"), fctSymbol, "Part");
-	fctSymbol.Create(C4SymbolSize, C4SymbolSize); GfxR->fctOKCancel.Draw(fctSymbol,true,1,0);
+	fctSymbol.Create(C4SymbolSize, C4SymbolSize); Application.GraphicsResource.fctOKCancel.Draw(fctSymbol,true,1,0);
 	Add(LoadResStr("IDS_BTN_NO"), fctSymbol, "");
 	SetCloseCommand("ActivateMenu:Main");
 	return true;
@@ -500,9 +500,9 @@ bool C4MainMenu::ActivateSurrender(int32_t iPlayer)
 	C4FacetSurface fctSymbol;
 	InitRefSym(C4GUI::Icon::GetIconFacet(C4GUI::Ico_Surrender), LoadResStr("IDS_MENU_SURRENDER"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
-	fctSymbol.Create(C4SymbolSize, C4SymbolSize); GfxR->fctOKCancel.Draw(fctSymbol,true,3,0);
+	fctSymbol.Create(C4SymbolSize, C4SymbolSize); Application.GraphicsResource.fctOKCancel.Draw(fctSymbol,true,3,0);
 	Add(LoadResStr("IDS_BTN_YES"), fctSymbol, "Surrender");
-	fctSymbol.Create(C4SymbolSize, C4SymbolSize); GfxR->fctOKCancel.Draw(fctSymbol,true,1,0);
+	fctSymbol.Create(C4SymbolSize, C4SymbolSize); Application.GraphicsResource.fctOKCancel.Draw(fctSymbol,true,1,0);
 	Add(LoadResStr("IDS_BTN_NO"), fctSymbol, "");
 	SetCloseCommand("ActivateMenu:Main");
 	return true;
@@ -511,15 +511,15 @@ bool C4MainMenu::ActivateSurrender(int32_t iPlayer)
 bool C4MainMenu::ActivateOptions(int32_t iPlayer, int32_t selection)
 {
 	// Menu symbol/init
-	InitRefSym(GfxR->fctOptions.GetPhase(0), LoadResStr("IDS_MNU_OPTIONS"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
+	InitRefSym(Application.GraphicsResource.fctOptions.GetPhase(0), LoadResStr("IDS_MNU_OPTIONS"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);
 	// Sound
-	AddRefSym(LoadResStr("IDS_DLG_SOUND"), GfxR->fctOptions.GetPhase(17 + Config.Sound.RXSound),"Options:Sound",C4MN_Item_NoCount);
+	AddRefSym(LoadResStr("IDS_DLG_SOUND"), Application.GraphicsResource.fctOptions.GetPhase(17 + Config.Sound.RXSound),"Options:Sound",C4MN_Item_NoCount);
 	// Music
-	AddRefSym(LoadResStr("IDS_MNU_MUSIC"), GfxR->fctOptions.GetPhase(1 + Config.Sound.RXMusic),"Options:Music",C4MN_Item_NoCount);
+	AddRefSym(LoadResStr("IDS_MNU_MUSIC"), Application.GraphicsResource.fctOptions.GetPhase(1 + Config.Sound.RXMusic),"Options:Music",C4MN_Item_NoCount);
 	// Music
-	AddRefSym(LoadResStr("IDS_MENU_DISPLAY"), GfxR->fctMenu.GetPhase(8), "ActivateMenu:Display");
+	AddRefSym(LoadResStr("IDS_MENU_DISPLAY"), Application.GraphicsResource.fctMenu.GetPhase(8), "ActivateMenu:Display");
 	// Restore selection
 	SetSelection(selection, false, true);
 	// Go back to main menu on close
@@ -531,24 +531,24 @@ bool C4MainMenu::ActivateOptions(int32_t iPlayer, int32_t selection)
 bool C4MainMenu::ActivateDisplay(int32_t iPlayer, int32_t selection)
 {
 	// Menu symbol/init
-	InitRefSym(GfxR->fctMenu.GetPhase(8), LoadResStr("IDS_MENU_DISPLAY"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
+	InitRefSym(Application.GraphicsResource.fctMenu.GetPhase(8), LoadResStr("IDS_MENU_DISPLAY"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);
 	// Crew player names
-	AddRefSym(LoadResStr("IDS_MNU_PLAYERNAMES"), GfxR->fctOptions.GetPhase(7 + Config.Graphics.ShowCrewNames), "Display:PlayerNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_PLAYERNAMES_DESC"));
+	AddRefSym(LoadResStr("IDS_MNU_PLAYERNAMES"), Application.GraphicsResource.fctOptions.GetPhase(7 + Config.Graphics.ShowCrewNames), "Display:PlayerNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_PLAYERNAMES_DESC"));
 	// Crew clonk names
-	AddRefSym(LoadResStr("IDS_MNU_CLONKNAMES"), GfxR->fctOptions.GetPhase(9 + Config.Graphics.ShowCrewCNames), "Display:ClonkNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_CLONKNAMES_DESC"));
+	AddRefSym(LoadResStr("IDS_MNU_CLONKNAMES"), Application.GraphicsResource.fctOptions.GetPhase(9 + Config.Graphics.ShowCrewCNames), "Display:ClonkNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_CLONKNAMES_DESC"));
 	// Upper Board
 	if (!Application.isEditor)
 	{
-		AddRefSym(LoadResStr("IDS_MNU_UPPERBOARD"),GfxR->fctOptions.GetPhase(3 + Config.Graphics.UpperBoard),"Display:UpperBoard",C4MN_Item_NoCount);
+		AddRefSym(LoadResStr("IDS_MNU_UPPERBOARD"),Application.GraphicsResource.fctOptions.GetPhase(3 + Config.Graphics.UpperBoard),"Display:UpperBoard",C4MN_Item_NoCount);
 	}
 	// FPS
 	if (!Application.isEditor)
-		AddRefSym(LoadResStr("IDS_MNU_FPS"), GfxR->fctOptions.GetPhase(5 + Config.General.FPS), "Display:FPS", C4MN_Item_NoCount);
+		AddRefSym(LoadResStr("IDS_MNU_FPS"), Application.GraphicsResource.fctOptions.GetPhase(5 + Config.General.FPS), "Display:FPS", C4MN_Item_NoCount);
 	// Clock
 	if (!Application.isEditor)
-		AddRefSym(LoadResStr("IDS_MNU_CLOCK"), GfxR->fctOptions.GetPhase(15 + Config.Graphics.ShowClock), "Display:Clock", C4MN_Item_NoCount);
+		AddRefSym(LoadResStr("IDS_MNU_CLOCK"), Application.GraphicsResource.fctOptions.GetPhase(15 + Config.Graphics.ShowClock), "Display:Clock", C4MN_Item_NoCount);
 	// Restore selection
 	SetSelection(selection, false, true);
 	// Go back to options menu on close
@@ -564,7 +564,7 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 	// Menu symbol/init
 	C4FacetSurface fctSymbol;
 	fctSymbol.Create(C4SymbolSize, C4SymbolSize);
-	GfxR->fctOKCancel.Draw(fctSymbol, true, 1, 1);
+	Application.GraphicsResource.fctOKCancel.Draw(fctSymbol, true, 1, 1);
 	Init(fctSymbol, LoadResStr(pPlr ? "IDS_MENU_CPMAIN" : "IDS_MENU_OBSERVER"), iPlayer, C4MN_Extra_None, 0, 0, C4MN_Style_Context);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	// Goals+Rules (player menu only)
@@ -574,9 +574,9 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 	if (pPlr)
 	{
 		// Goals
-		AddRefSym(LoadResStr("IDS_MENU_CPGOALS"),GfxR->fctMenu.GetPhase(4),"ActivateMenu:Goals",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPGOALSINFO"));
+		AddRefSym(LoadResStr("IDS_MENU_CPGOALS"),Application.GraphicsResource.fctMenu.GetPhase(4),"ActivateMenu:Goals",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPGOALSINFO"));
 		// Rules
-		AddRefSym(LoadResStr("IDS_MENU_CPRULES"),GfxR->fctMenu.GetPhase(5),"ActivateMenu:Rules",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPRULESINFO"));
+		AddRefSym(LoadResStr("IDS_MENU_CPRULES"),Application.GraphicsResource.fctMenu.GetPhase(5),"ActivateMenu:Rules",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPRULESINFO"));
 	}
 	// Observer menu in free viewport
 	if (!pPlr)
@@ -586,8 +586,8 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 	// Hostility (player menu only)
 	if (pPlr && (::Players.GetCount() > 1))
 	{
-		GfxR->fctFlagClr.Surface->SetClr(0xff0000);
-		AddRefSym(LoadResStr("IDS_MENU_CPATTACK"),GfxR->fctMenu.GetPhase(7),"ActivateMenu:Hostility",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPATTACKINFO"));
+		Application.GraphicsResource.fctFlagClr.Surface->SetClr(0xff0000);
+		AddRefSym(LoadResStr("IDS_MENU_CPATTACK"),Application.GraphicsResource.fctMenu.GetPhase(7),"ActivateMenu:Hostility",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPATTACKINFO"));
 	}
 	// Team change
 	if (pPlr && Game.Teams.IsTeamSwitchAllowed())
@@ -598,15 +598,15 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 	// Player join
 	if ((::Players.GetCount() < Game.Parameters.MaxPlayers) && !Game.Parameters.isLeague())
 	{
-		AddRefSym(LoadResStr("IDS_MENU_CPNEWPLAYER"),GfxR->fctPlayerClr.GetPhase(),"ActivateMenu:NewPlayer",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPNEWPLAYERINFO"));
+		AddRefSym(LoadResStr("IDS_MENU_CPNEWPLAYER"),Application.GraphicsResource.fctPlayerClr.GetPhase(),"ActivateMenu:NewPlayer",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPNEWPLAYERINFO"));
 	}
 	// Save game (player menu only - should we allow saving games with no players in it?)
 	if (pPlr && (!::Network.isEnabled() || ::Network.isHost()))
 	{
-		AddRefSym(LoadResStr("IDS_MENU_CPSAVEGAME"),GfxR->fctMenu.GetPhase(0),"ActivateMenu:Save:Game",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPSAVEGAMEINFO"));
+		AddRefSym(LoadResStr("IDS_MENU_CPSAVEGAME"),Application.GraphicsResource.fctMenu.GetPhase(0),"ActivateMenu:Save:Game",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPSAVEGAMEINFO"));
 	}
 	// Options
-	AddRefSym(LoadResStr("IDS_MNU_OPTIONS"), GfxR->fctOptions.GetPhase(0), "ActivateMenu:Options",C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MNU_OPTIONSINFO"));
+	AddRefSym(LoadResStr("IDS_MNU_OPTIONS"), Application.GraphicsResource.fctOptions.GetPhase(0), "ActivateMenu:Options",C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MNU_OPTIONSINFO"));
 	// Disconnect
 	if (::Network.isEnabled())
 	{
@@ -634,7 +634,7 @@ bool C4MainMenu::ActivateHostility(int32_t iPlayer)
 	// Init menu
 	C4FacetSurface fctSymbol;
 	fctSymbol.Create(C4SymbolSize, C4SymbolSize);
-	GfxR->fctMenu.GetPhase(7).Draw(fctSymbol);
+	Application.GraphicsResource.fctMenu.GetPhase(7).Draw(fctSymbol);
 	Init(fctSymbol, LoadResStr("IDS_MENU_CPATTACK"), iPlayer, C4MN_Extra_None, 0, C4MN_Hostility);
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);

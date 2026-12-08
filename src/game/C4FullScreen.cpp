@@ -38,7 +38,7 @@
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 
-void C4FullScreen::CharIn(const char * c) { ::pGUI->CharIn(c); }
+void C4FullScreen::CharIn(const char * c) { Application.pGUI->CharIn(c); }
 
 C4FullScreen::C4FullScreen() = default;
 
@@ -197,7 +197,7 @@ bool C4FullScreen::ShowAbortDlg()
 		return false;
 	}
 	// show abort dialog
-	return ::pGUI->ShowRemoveDlg(new C4AbortGameDialog());
+	return Application.pGUI->ShowRemoveDlg(new C4AbortGameDialog());
 }
 
 bool C4FullScreen::ActivateMenuMain()

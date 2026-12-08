@@ -156,7 +156,7 @@ void C4AbstractApp::UpdateTextInput()
 	// Only enable SDL text input when a GUI control actually accepts text.
 	// Keeping it active during gameplay triggers OS IMEs and macOS's
 	// press-and-hold character accent popup when holding movement keys.
-	bool want = ::pGUI && ::pGUI->WantsTextInput();
+	bool want = Application.pGUI && Application.pGUI->WantsTextInput();
 	auto sync = [want](SDL_Window *window)
 	{
 		if (!window) return;
@@ -401,7 +401,7 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 		Quit();
 		break;
 	case SDL_EVENT_TEXT_INPUT:
-		::pGUI->CharIn(e.text.text);
+		Application.pGUI->CharIn(e.text.text);
 		break;
 	case SDL_EVENT_KEY_DOWN:
 	{

@@ -144,7 +144,7 @@ void C4GraphicsSystem::Execute()
 	bool did_draw_background = false;
 
 	// If lobby running, message board only (page flip done by startup message board)
-	if (!::pGUI->HasFullscreenDialog(true)) // allow for message board behind GUI
+	if (!Application.pGUI->HasFullscreenDialog(true)) // allow for message board behind GUI
 	{
 		if (::Network.isLobbyActive() || !Game.IsRunning)
 		{
@@ -167,13 +167,13 @@ void C4GraphicsSystem::Execute()
 	}
 
 	// fullscreen GUI?
-	if (!Application.isEditor && C4GUI::IsActive() && (::pGUI->HasFullscreenDialog(false) || !Game.IsRunning))
+	if (!Application.isEditor && C4GUI::IsActive() && (Application.pGUI->HasFullscreenDialog(false) || !Game.IsRunning))
 	{
 		if (!did_draw_background && iRedrawBackground)
 		{
 			ClearFullscreenBackground();
 		}
-		::pGUI->Render(!did_draw_background);
+		Application.pGUI->Render(!did_draw_background);
 		FinishDrawing();
 		return;
 	}
@@ -206,7 +206,7 @@ void C4GraphicsSystem::Execute()
 	// movement messages
 	if (!C4GUI::IsActive())
 	{
-		::pGUI->SetMouseInGUI(false, false);
+		Application.pGUI->SetMouseInGUI(false, false);
 	}
 
 	// Viewports
@@ -236,7 +236,7 @@ void C4GraphicsSystem::Execute()
 	// InGame-GUI
 	if (C4GUI::IsActive())
 	{
-		::pGUI->Render(false);
+		Application.pGUI->Render(false);
 	}
 
 	// done
@@ -504,9 +504,9 @@ void C4GraphicsSystem::DrawHoldMessages()
 	// Not while a dialog is shown: it usually explains the pause, and the text would shine through it
 	if (!Application.isEditor && Game.HaltCount && !C4GUI::IsActive())
 	{
-		pDraw->TextOut("Pause", ::GraphicsResource.FontRegular, 1.0,
+		pDraw->TextOut("Pause", Application.GraphicsResource.FontRegular, 1.0,
 		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
-		                           C4GUI::GetScreenHgt()/2 - ::GraphicsResource.FontRegular.GetLineHeight()*2,
+		                           C4GUI::GetScreenHgt()/2 - Application.GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 		OverwriteBg();
 	}
@@ -547,7 +547,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	{
 		return;
 	}
-	pDraw->TextOut(FlashMessageText.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
+	pDraw->TextOut(FlashMessageText.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
@@ -585,7 +585,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").c_str(), LoadResStr("IDS_CTL_SCREENSHOT"));
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").c_str(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
 	text.clear();
@@ -598,7 +598,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").c_str(), "Entrance+Vertices");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").c_str(), "Actions/Commands/Pathfinder/Lights/Menus");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").c_str(), "8-bit surfaces");
-	pDraw->TextOut(text.c_str(), ::GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()

@@ -17,6 +17,7 @@
 /* OpenGL implementation of Mesh Rendering */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 
@@ -164,7 +165,7 @@ namespace
 	{
 		std::string buf;
 
-		if (std::optional<std::string> loaded_code = ::GraphicsResource.Files.LoadEntryString("MeshVertexShader.glsl"))
+		if (std::optional<std::string> loaded_code = Application.GraphicsResource.Files.LoadEntryString("MeshVertexShader.glsl"))
 		{
 			buf = std::move(*loaded_code);
 		}

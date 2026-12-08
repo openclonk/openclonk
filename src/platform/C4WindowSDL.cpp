@@ -176,7 +176,7 @@ bool C4Window::ReInit(C4AbstractApp* pApp)
 {
 	// TODO: Is there some way to do this without requiring a restart?
 	// Maybe re-call SDL_SetVideoMode?
-	pGUI->ShowMessage(LoadResStr("IDS_CTL_ANTIALIASING_RESTART_MSG"), LoadResStr("IDS_CTL_ANTIALIASING_RESTART_TITLE"), C4GUI::Ico_Notify);
+	Application.pGUI->ShowMessage(LoadResStr("IDS_CTL_ANTIALIASING_RESTART_MSG"), LoadResStr("IDS_CTL_ANTIALIASING_RESTART_TITLE"), C4GUI::Ico_Notify);
 	return true;
 }
 

@@ -138,7 +138,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	// lower button-area
 	C4GUI::ComponentAligner caBottom(caMain.GetFromBottom(iDefBtnHeight+iIndentY1*2), iIndentX1,0);
 	int32_t iBottomButtonSize = caBottom.GetInnerWidth();
-	iBottomButtonSize = std::min<int32_t>(iBottomButtonSize/2-2*iIndentX1, ::GraphicsResource.CaptionFont.GetTextWidth("Quit it, baby! And some.")*2);
+	iBottomButtonSize = std::min<int32_t>(iBottomButtonSize/2-2*iIndentX1, Application.GraphicsResource.CaptionFont.GetTextWidth("Quit it, baby! And some.")*2);
 	// goal display
 	const C4IDList &rGoals = Game.RoundResults.GetGoals();
 	const C4IDList &rFulfilledGoals = Game.RoundResults.GetFulfilledGoals();
@@ -160,7 +160,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 			szNetResult = Game.RoundResults.GetNetResultString();
 		else
 			szNetResult = LoadResStr("IDS_TEXT_LEAGUEWAITINGFOREVALUATIO");
-		pNetResultLabel = new C4GUI::Label(szNetResult, caMain.GetFromTop(::GraphicsResource.TextFont.GetLineHeight()*2, iMainTextWidth), ACenter, C4GUI_Caption2FontClr, nullptr, false, false, true);
+		pNetResultLabel = new C4GUI::Label(szNetResult, caMain.GetFromTop(Application.GraphicsResource.TextFont.GetLineHeight()*2, iMainTextWidth), ACenter, C4GUI_Caption2FontClr, nullptr, false, false, true);
 		AddElement(pNetResultLabel);
 		// only add label - contents and fIsNetDone will be set in next update
 	}
@@ -175,7 +175,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	{
 		int32_t iMaxHgt = caMain.GetInnerHeight() / 3; // max 1/3rd of height for extra data
 		C4GUI::MultilineLabel *pCustomStrings = new C4GUI::MultilineLabel(caMain.GetFromTop(0 /* resized later*/, iMainTextWidth), 0,0, "    ", true, true);
-		pCustomStrings->AddLine(szCustomEvaluationStrings, &::GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
+		pCustomStrings->AddLine(szCustomEvaluationStrings, &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
 		C4Rect rcCustomStringBounds = pCustomStrings->GetBounds();
 		if (rcCustomStringBounds.Hgt > iMaxHgt)
 		{
@@ -184,7 +184,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 			rcCustomStringBounds.Hgt = iMaxHgt;
 			C4GUI::TextWindow *pCustomStringsWin = new C4GUI::TextWindow(rcCustomStringBounds, 0,0,0, 0,0,"    ",true, nullptr,0, true);
 			pCustomStringsWin->SetDecoration(false, false, nullptr, false);
-			pCustomStringsWin->AddTextLine(szCustomEvaluationStrings, &::GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
+			pCustomStringsWin->AddTextLine(szCustomEvaluationStrings, &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
 			caMain.ExpandTop(-iMaxHgt);
 			AddElement(pCustomStringsWin);
 		}
@@ -275,7 +275,7 @@ void C4GameOverDlg::SetNetResult(const char *szResultString, C4RoundResults::Net
 		sResult += FormatString("[!]Transmitting record to league server... (%d kb remaining)", int(iPendingStreamingData/1024));
 	}
 	// message linebreak into box
-	std::string sBrokenResult = std::get<0>(::GraphicsResource.TextFont.BreakMessage(sResult.c_str(), pNetResultLabel->GetBounds().Wdt, true));
+	std::string sBrokenResult = std::get<0>(Application.GraphicsResource.TextFont.BreakMessage(sResult.c_str(), pNetResultLabel->GetBounds().Wdt, true));
 	pNetResultLabel->SetText(sBrokenResult.c_str(), false);
 
 	// all done?

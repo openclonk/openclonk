@@ -16,6 +16,7 @@
 // About/credits screen
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "c4group/C4Language.h"
 #include "gui/C4StartupAboutDlg.h"
 
@@ -238,7 +239,7 @@ C4StartupAboutDlg::C4StartupAboutDlg() : C4StartupDlg(LoadResStr("IDS_DLG_ABOUT"
 	// ctor
 	UpdateSize();
 
-	CStdFont &rUseFont = ::GraphicsResource.TextFont;
+	CStdFont &rUseFont = Application.GraphicsResource.TextFont;
 	C4Rect rcClient = GetContainedClientRect();
 
 	// bottom line buttons and copyright messages
@@ -279,7 +280,7 @@ C4StartupAboutDlg::~C4StartupAboutDlg() = default;
 
 void C4StartupAboutDlg::DrawPersonList(int title, PersonList& persons, C4Rect& rect)
 {
-	CStdFont &rUseFont = ::GraphicsResource.TextFont;
+	CStdFont &rUseFont = Application.GraphicsResource.TextFont;
 	auto image = C4Startup::Get()->Graphics.fctAboutTitles.GetPhase(0, title);
 	int height = 2*rUseFont.GetFontHeight(), width = std::min(image.GetWidthByHeight(height), rect.Wdt);
 	auto picture = new C4GUI::Picture(C4Rect(rect.x, rect.y, width, height), true);
