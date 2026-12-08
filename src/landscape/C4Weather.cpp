@@ -43,15 +43,15 @@ void C4Weather::Init(bool fScenario)
 	if (fScenario)
 	{
 		// Season
-		Season=Game.C4S.Weather.StartSeason.Evaluate();
-		YearSpeed=Game.C4S.Weather.YearSpeed.Evaluate();
+		Season=C4Game::Active().C4S.Weather.StartSeason.Evaluate();
+		YearSpeed=C4Game::Active().C4S.Weather.YearSpeed.Evaluate();
 		// Temperature
-		Climate=100-Game.C4S.Weather.Climate.Evaluate()-50;
+		Climate=100-C4Game::Active().C4S.Weather.Climate.Evaluate()-50;
 		Temperature=Climate;
 		// Wind
-		Wind=TargetWind=Game.C4S.Weather.Wind.Evaluate();
+		Wind=TargetWind=C4Game::Active().C4S.Weather.Wind.Evaluate();
 		// gamma?
-		NoGamma=Game.C4S.Weather.NoGamma;
+		NoGamma=C4Game::Active().C4S.Weather.NoGamma;
 	}
 	// set gamma
 	SetSeasonGamma();
@@ -60,32 +60,32 @@ void C4Weather::Init(bool fScenario)
 void C4Weather::Execute()
 {
 	// Season
-	if (!::Game.iTick35)
+	if (!C4Game::Active().iTick35)
 	{
 		SeasonDelay+=YearSpeed;
 		if (SeasonDelay>=200)
 		{
 			SeasonDelay=0;
 			Season++;
-			if (Season>Game.C4S.Weather.StartSeason.Max)
-				Season=Game.C4S.Weather.StartSeason.Min;
+			if (Season>C4Game::Active().C4S.Weather.StartSeason.Max)
+				Season=C4Game::Active().C4S.Weather.StartSeason.Min;
 			SetSeasonGamma();
 		}
 	}
 	// Temperature
-	if (!::Game.iTick35)
+	if (!C4Game::Active().iTick35)
 	{
 		int32_t iTemperature = Climate - fixtoi(Cos(itofix(36 * Season, 10)), TemperatureRange);
 		if (Temperature<iTemperature) Temperature++;
 		else if (Temperature>iTemperature) Temperature--;
 	}
 	// Wind
-	if (!::Game.iTick1000)
-		TargetWind=Game.C4S.Weather.Wind.Evaluate();
-	if (!::Game.iTick10)
+	if (!C4Game::Active().iTick1000)
+		TargetWind=C4Game::Active().C4S.Weather.Wind.Evaluate();
+	if (!C4Game::Active().iTick10)
 		Wind=Clamp<int32_t>(Wind+Sign(TargetWind-Wind),
-		                      Game.C4S.Weather.Wind.Min,
-		                      Game.C4S.Weather.Wind.Max);
+		                      C4Game::Active().C4S.Weather.Wind.Min,
+		                      C4Game::Active().C4S.Weather.Wind.Max);
 }
 
 void C4Weather::Clear()
@@ -95,7 +95,7 @@ void C4Weather::Clear()
 
 int32_t C4Weather::GetWind(int32_t x, int32_t y)
 {
-	if (Game.Landscape.GetBackPix(x,y) != 0) return 0;
+	if (C4Game::Active().Landscape.GetBackPix(x,y) != 0) return 0;
 	return Wind;
 }
 
@@ -170,7 +170,7 @@ void C4Weather::SetSeasonGamma()
 		gamma[iChan] = (c1*iSeasonOff2 + c2*iSeasonOff1) / 15;
 	}
 	// apply gamma ramp
-	Application.pDraw->SetGamma(gamma[0], gamma[1], gamma[2], C4GRI_SEASON);
+	C4Application::Instance().pDraw->SetGamma(gamma[0], gamma[1], gamma[2], C4GRI_SEASON);
 }
 
 void C4Weather::CompileFunc(StdCompiler *pComp)
@@ -192,16 +192,16 @@ void C4Weather::CompileFunc(StdCompiler *pComp)
 		gammaDefaults[i*3+0] = 100;
 		gammaDefaults[i*3+1] = 100;
 		gammaDefaults[i*3+2] = 100;
-		gamma[i*3+0] = int(Application.pDraw->gamma[i][0] * 100.0f);
-		gamma[i*3+1] = int(Application.pDraw->gamma[i][1] * 100.0f);
-		gamma[i*3+2] = int(Application.pDraw->gamma[i][2] * 100.0f);
+		gamma[i*3+0] = int(C4Application::Instance().pDraw->gamma[i][0] * 100.0f);
+		gamma[i*3+1] = int(C4Application::Instance().pDraw->gamma[i][1] * 100.0f);
+		gamma[i*3+2] = int(C4Application::Instance().pDraw->gamma[i][2] * 100.0f);
 	}
 	pComp->Value(mkNamingAdapt(mkArrayAdaptM(gamma), "Gamma", gammaDefaults));
 	for (int32_t i=0; i<C4MaxGammaRamps; ++i)
 	{
-		Application.pDraw->gamma[i][0] = float(gamma[i*3+0]) / 100.0f;
-		Application.pDraw->gamma[i][1] = float(gamma[i*3+1]) / 100.0f;
-		Application.pDraw->gamma[i][2] = float(gamma[i*3+2]) / 100.0f;
+		C4Application::Instance().pDraw->gamma[i][0] = float(gamma[i*3+0]) / 100.0f;
+		C4Application::Instance().pDraw->gamma[i][1] = float(gamma[i*3+1]) / 100.0f;
+		C4Application::Instance().pDraw->gamma[i][2] = float(gamma[i*3+2]) / 100.0f;
 	}
 }
 

@@ -103,7 +103,7 @@ void C4MouseControl::Execute()
 	if (!Active || !fMouseOwned) return;
 
 	// Scrolling/continuous update
-	if (Scrolling || !::Game.iTick5)
+	if (Scrolling || !C4Game::Active().iTick5)
 	{
 		uint16_t wKeyState=0;
 		if (ControlDown) wKeyState|=MK_CONTROL;
@@ -165,13 +165,13 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	// Check player
 	if (Player>NO_OWNER)
 	{
-		pPlayer=Game.Players.Get(Player);
+		pPlayer=C4Game::Active().Players.Get(Player);
 		if (!pPlayer) { Active=false; return; }
 	}
 	else
 		pPlayer = nullptr;
 	// Check viewport
-	if (!(Viewport=Application.Viewports.GetViewport(Player))) return;
+	if (!(Viewport=C4Application::Instance().Viewports.GetViewport(Player))) return;
 	// get view position
 	C4Rect rcViewport = Viewport->GetOutputRect();
 	fctViewport.Set(nullptr, rcViewport.x, rcViewport.y, rcViewport.Wdt, rcViewport.Hgt);
@@ -261,7 +261,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	bool menuProcessed = false;
 	if (pPlayer)
 		// adjust by viewport X/Y because the GUI windows calculate their positions (and thus check input) based on that
-		menuProcessed = ::Game.ScriptGuiRoot->MouseInput(iButton, iX, iY, dwKeyFlags);
+		menuProcessed = C4Game::Active().ScriptGuiRoot->MouseInput(iButton, iX, iY, dwKeyFlags);
 
 	if (menuProcessed)
 		Cursor = C4MC_Cursor_Select;
@@ -283,7 +283,7 @@ void C4MouseControl::DoMoveInput()
 	// current mouse move to input queue
 	// do sanity checks
 	if (!Active || !fMouseOwned) return;
-	if (!(pPlayer=Game.Players.Get(Player))) return;
+	if (!(pPlayer=C4Game::Active().Players.Get(Player))) return;
 	if (!pPlayer->ControlSet) return;
 	if (!pPlayer->ControlSet->IsMouseControlAssigned(C4MC_Button_None)) return;
 	pPlayer->Control.DoMouseInput(0 /* only 1 mouse supported so far */, C4MC_Button_None, GameX, GameY, GuiX, GuiY, (ControlDown && MK_CONTROL) | (ShiftDown && MK_SHIFT) | (AltDown && MK_ALT));
@@ -292,14 +292,14 @@ void C4MouseControl::DoMoveInput()
 void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 {
 	int32_t iOffsetX,iOffsetY;
-	float wdt = Application.GraphicsResource.fctMouseCursor.Wdt, hgt = Application.GraphicsResource.fctMouseCursor.Hgt;
+	float wdt = C4Application::Instance().GraphicsResource.fctMouseCursor.Wdt, hgt = C4Application::Instance().GraphicsResource.fctMouseCursor.Hgt;
 	// Cursor size relative to height - does not matter with current square graphics.
 	float zoom = C4Config::Active().Graphics.MouseCursorSize / hgt;
 	hgt *= zoom;
 	wdt *= zoom;
 
 	ZoomData GuiZoom;
-	Application.pDraw->GetZoom(&GuiZoom);
+	C4Application::Instance().pDraw->GetZoom(&GuiZoom);
 
 	// Hidden
 	if (!Visible || !fMouseOwned) return;
@@ -367,7 +367,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			float XDraw, YDraw, ZoomDraw;
 			if (fIsGameZoom)
 			{
-				Application.pDraw->SetZoom(GameZoom);
+				C4Application::Instance().pDraw->SetZoom(GameZoom);
 				XDraw = GameX; YDraw = GameY;
 				ZoomDraw = 1.0f;
 			}
@@ -398,18 +398,18 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			else
 			{
 				// draw in special modulation mode
-				Application.pDraw->SetBlitMode(C4GFXBLIT_MOD2);
+				C4Application::Instance().pDraw->SetBlitMode(C4GFXBLIT_MOD2);
 				// draw DragImage in red or green, according to the phase to be used
-				Application.pDraw->ActivateBlitModulation((Drag == C4MC_Drag_Script) ? 0x7fffffff : (/*DragImagePhase*/false ? 0x8f7f0000 : 0x1f007f00));
+				C4Application::Instance().pDraw->ActivateBlitModulation((Drag == C4MC_Drag_Script) ? 0x7fffffff : (/*DragImagePhase*/false ? 0x8f7f0000 : 0x1f007f00));
 
 				DragImageDef->Draw(ccgo, false, pPlayer ? pPlayer->ColorDw : 0xff0000ff, nullptr, 0, 0, nullptr);
 
 				// reset color
-				Application.pDraw->DeactivateBlitModulation();
-				Application.pDraw->SetBlitMode(0);
+				C4Application::Instance().pDraw->DeactivateBlitModulation();
+				C4Application::Instance().pDraw->SetBlitMode(0);
 			}
 
-			if (fIsGameZoom) Application.pDraw->SetZoom(GuiZoom);
+			if (fIsGameZoom) C4Application::Instance().pDraw->SetZoom(GuiZoom);
 			// reset cursor hotspot offset for script drawing
 			iOffsetX = wdt/2;
 			iOffsetY = hgt/2;
@@ -417,14 +417,14 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 		// Cursor
 		if ( (!DragImageDef && !DragImageObject) || (Drag == C4MC_Drag_Script))
 		{
-			Application.GraphicsResource.fctMouseCursor.DrawX(cgo.Surface, cgo.X+GuiX-iOffsetX, cgo.Y+GuiY-iOffsetY, wdt, hgt,  Cursor);
+			C4Application::Instance().GraphicsResource.fctMouseCursor.DrawX(cgo.Surface, cgo.X+GuiX-iOffsetX, cgo.Y+GuiY-iOffsetY, wdt, hgt,  Cursor);
 		}
 		break;
 		//------------------------------------------------------------------------------------------
 	}
 
 	// Draw caption
-	if (!Caption.empty() && Application.pGUI)
+	if (!Caption.empty() && C4Application::Instance().pGUI)
 	{
 		C4TargetFacet cgoTip;
 		cgoTip = static_cast<const C4Facet &>(cgo);
@@ -521,7 +521,7 @@ void C4MouseControl::UpdateCursorTarget()
 		// selectable objects around. If it turns out to be a problem we might want to
 		// deduce these hover callbacks client-side instead.
 		// Or, make sure to send this at most once per control frame.
-		Game.Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::Hover(Game.Players.Get(Player), TargetObject, OldTargetObject, DragObject));
+		C4Game::Active().Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::Hover(C4Game::Active().Players.Get(Player), TargetObject, OldTargetObject, DragObject));
 	}
 }
 
@@ -533,7 +533,7 @@ int32_t C4MouseControl::UpdateSingleSelection()
 
 	// Cursor has moved off single object (or target object) selection: clear selection
 	else if (Selection.GetObject())
-		if (Game.Players.Get(Player)->ObjectInCrew(Selection.GetObject())
+		if (C4Game::Active().Players.Get(Player)->ObjectInCrew(Selection.GetObject())
 		    || (Selection.GetObject()->Category & C4D_MouseSelect))
 			Selection.Clear();
 
@@ -701,7 +701,7 @@ void C4MouseControl::LeftUpDragNone()
 	case C4MC_Cursor_Select:
 		// Object selection to control queue
 		if (!IsPassive() && Selection.GetObject() == DownTarget)
-			Game.Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,false));
+			C4Game::Active().Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,false));
 		break;
 	default:
 		// done in script
@@ -728,11 +728,11 @@ void C4MouseControl::ButtonUpDragScript()
 	if (DropObject && (~DropObject->GetPropertyInt(P_MouseDrag) & C4MC_MD_DropTarget))
 		DropObject = nullptr;
 	// no commands if player is eliminated or doesn't exist any more
-	C4Player *pPlr = Game.Players.Get(Player);
+	C4Player *pPlr = C4Game::Active().Players.Get(Player);
 	if (!pPlr || pPlr->Eliminated) return;
 	// todo: Perform drag/drop validity check
 	// now drag/drop is handled by script
-	Game.Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::DragDrop(Game.Players.Get(Player), DropObject, DragObject));
+	C4Game::Active().Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::DragDrop(C4Game::Active().Players.Get(Player), DropObject, DragObject));
 }
 
 void C4MouseControl::RightUpDragNone()
@@ -743,7 +743,7 @@ void C4MouseControl::RightUpDragNone()
 
 	// Alternative object selection
 	if (Cursor==C4MC_Cursor_Select && !IsPassive() && Selection.GetObject() == DownTarget)
-		{ Game.Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,true)); }
+		{ C4Game::Active().Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,true)); }
 
 	// TODO: Evaluate right click
 
@@ -756,7 +756,7 @@ void C4MouseControl::UpdateFogOfWar()
 	// Check for fog of war
 	// TODO: Check C4FoWRegion... should maybe be passed as a parameter?
 	// Application.pDraw->GetFoW() might not be current at this time.
-	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */GameX<0 || GameY<0 || int32_t(GameX)>=Game.Landscape.GetWidth() || int32_t(GameY)>=Game.Landscape.GetHeight())
+	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */GameX<0 || GameY<0 || int32_t(GameX)>=C4Game::Active().Landscape.GetWidth() || int32_t(GameY)>=C4Game::Active().Landscape.GetHeight())
 	{
 		FogOfWar=true;
 		// allow dragging, scrolling, region selection and manipulations of objects not affected by FoW
@@ -801,14 +801,14 @@ C4Object *C4MouseControl::GetTargetObject()
 {
 	// find object
 	// gui object position currently wrong...will fall apart once GUIZoom is activated
-	C4Object *pObj = Game.FindVisObject(ViewX, ViewY, Player, fctViewportGame, fctViewportGUI, GameX,GameY, C4D_MouseSelect, GuiX-fctViewportGUI.X, GuiY-fctViewportGUI.Y);
+	C4Object *pObj = C4Game::Active().FindVisObject(ViewX, ViewY, Player, fctViewportGame, fctViewportGUI, GameX,GameY, C4D_MouseSelect, GuiX-fctViewportGUI.X, GuiY-fctViewportGUI.Y);
 	if (!pObj) return nullptr;
 	return pObj;
 }
 
 bool C4MouseControl::IsPassive()
 {
-	return Application.Control.isReplay() || Player<=NO_OWNER;
+	return C4Application::Instance().Control.isReplay() || Player<=NO_OWNER;
 }
 
 void C4MouseControl::ScrollView(float iX, float iY, float ViewWdt, float ViewHgt)

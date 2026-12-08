@@ -172,13 +172,13 @@ void C4LandscapeRenderGL::Clear()
 
 	if (hVAOIDLight != 0)
 	{
-		Application.pGL->FreeVAOID(hVAOIDLight);
+		C4Application::Instance().pGL->FreeVAOID(hVAOIDLight);
 		hVAOIDLight = 0;
 	}
 
 	if (hVAOIDNoLight != 0)
 	{
-		Application.pGL->FreeVAOID(hVAOIDNoLight);
+		C4Application::Instance().pGL->FreeVAOID(hVAOIDNoLight);
 		hVAOIDNoLight = 0;
 	}
 }
@@ -227,7 +227,7 @@ void C4LandscapeRenderGL::ClearLandscapeTexture()
 bool C4LandscapeRenderGL::InitLandscapeTexture()
 {
 #ifdef OC_PLATFORM_WEB
-	int limit = Application.pDraw->MaxTexSize;
+	int limit = C4Application::Instance().pDraw->MaxTexSize;
 #ifdef OC_WEB_LANDSCAPE_TEXTURE_CAP
 	// Allow integration tests to exercise the large-landscape path on a high-capability GPU.
 	limit = std::min(limit, static_cast<int>(OC_WEB_LANDSCAPE_TEXTURE_CAP));
@@ -850,8 +850,8 @@ bool C4LandscapeRenderGL::InitVBO()
 	// Also allocate the VAO IDs
 	assert(hVAOIDLight == 0);
 	assert(hVAOIDNoLight == 0);
-	hVAOIDLight = Application.pGL->GenVAOID();
-	hVAOIDNoLight = Application.pGL->GenVAOID();
+	hVAOIDLight = C4Application::Instance().pGL->GenVAOID();
+	hVAOIDNoLight = C4Application::Instance().pGL->GenVAOID();
 	return true;
 }
 
@@ -1127,11 +1127,11 @@ void C4LandscapeRenderGL::BuildMatMap(uint32_t *pTex)
 void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Light, uint32_t clrMod)
 {
 	// Must have GL and be initialized
-	if(!Application.pGL && !Shader.Initialised() && !ShaderLight.Initialised()) return;
+	if(!C4Application::Instance().pGL && !Shader.Initialised() && !ShaderLight.Initialised()) return;
 	
 	// prepare rendering to surface
 	C4Surface *sfcTarget = cgo.Surface;
-	if (!Application.pGL->PrepareRendering(sfcTarget)) return;
+	if (!C4Application::Instance().pGL->PrepareRendering(sfcTarget)) return;
 
 	// Choose the right shader depending on whether we have dynamic lighting or not
 	const C4Shader* shader = &Shader;
@@ -1143,8 +1143,8 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	ShaderCall.Start();
 
 	// Bind data
-	ShaderCall.SetUniformMatrix4x4(C4LRU_ProjectionMatrix, Application.pGL->GetProjectionMatrix());
-	ShaderCall.SetUniform3fv(C4LRU_Gamma, 1, Application.pGL->gammaOut);
+	ShaderCall.SetUniformMatrix4x4(C4LRU_ProjectionMatrix, C4Application::Instance().pGL->GetProjectionMatrix());
+	ShaderCall.SetUniform3fv(C4LRU_Gamma, 1, C4Application::Instance().pGL->gammaOut);
 	ShaderCall.SetUniform2f(C4LRU_Resolution, iWidth, iHeight);
 	float centerX = float(cgo.TargetX)+float(cgo.Wdt)/2,
 		  centerY = float(cgo.TargetY)+float(cgo.Hgt)/2;
@@ -1153,8 +1153,8 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	                        centerY / float(iHeight));
 	ShaderCall.SetUniform1f(C4LRU_MaterialDepth, float(iMaterialTextureDepth));
 	ShaderCall.SetUniform2f(C4LRU_MaterialSize,
-	                        float(iMaterialWidth) / ::Game.C4S.Landscape.MaterialZoom,
-	                        float(iMaterialHeight) / ::Game.C4S.Landscape.MaterialZoom);
+	                        float(iMaterialWidth) / C4Game::Active().C4S.Landscape.MaterialZoom,
+	                        float(iMaterialHeight) / C4Game::Active().C4S.Landscape.MaterialZoom);
 	const float fMod[4] = {
 		((clrMod >> 16) & 0xff) / 255.0f,
 		((clrMod >>  8) & 0xff) / 255.0f,
@@ -1166,8 +1166,8 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	if (Light)
 	{
 		const FLOAT_RECT ViewportRect = Light->getViewportRegion();
-		const C4Rect ClipRect = Application.pDraw->GetClipRect();
-		const C4Rect OutRect = Application.pDraw->GetOutRect();
+		const C4Rect ClipRect = C4Application::Instance().pDraw->GetClipRect();
+		const C4Rect OutRect = C4Application::Instance().pDraw->GetOutRect();
 		float ambientTransform[6];
 		Light->getFoW()->Ambient.GetFragTransform(ViewportRect, ClipRect, OutRect, ambientTransform);
 		ShaderCall.SetUniformMatrix2x3fv(C4LRU_AmbientTransform, 1, ambientTransform);
@@ -1175,12 +1175,12 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	}
 
 	// time information
-	ShaderCall.SetUniform1i(C4LRU_FrameCounter, ::Game.FrameCounter);
+	ShaderCall.SetUniform1i(C4LRU_FrameCounter, C4Game::Active().FrameCounter);
 	const auto now = std::chrono::steady_clock::now();
 	const int epoch = std::chrono::duration_cast<std::chrono::milliseconds>(now - TimerStart).count();
 	ShaderCall.SetUniform1i(C4LRU_Time, epoch);
 
-	Application.pDraw->scriptUniform.Apply(ShaderCall);
+	C4Application::Instance().pDraw->scriptUniform.Apply(ShaderCall);
 
 	// Reserve units before binding the viewport and material textures.
 	GLint metadataUnits[C4LR_SurfaceCount];
@@ -1275,7 +1275,7 @@ void C4LandscapeRenderGL::DrawMetadata(const C4TargetFacet &cgo, const C4FoWRegi
                                       const FLOAT_RECT &worldRect, const MetadataSurfaces &target,
                                       const GLint *units, C4ShaderCall &call)
 {
-	const GLenum filter = Application.pGL->Zoom == 1.0 ? GL_NEAREST : GL_LINEAR;
+	const GLenum filter = C4Application::Instance().pGL->Zoom == 1.0 ? GL_NEAREST : GL_LINEAR;
 	for (int i = 0; i < C4LR_SurfaceCount; ++i)
 	{
 		glActiveTexture(GL_TEXTURE0 + units[i]);
@@ -1286,12 +1286,12 @@ void C4LandscapeRenderGL::DrawMetadata(const C4TargetFacet &cgo, const C4FoWRegi
 
 	// Both adjacent tiles transform their common edge from the same world coordinate.
 	float tx = cgo.X, ty = cgo.Y;
-	Application.pGL->ApplyZoom(tx, ty);
+	C4Application::Instance().pGL->ApplyZoom(tx, ty);
 	const FLOAT_RECT tTexBlt{
-		tx + (worldRect.left - cgo.TargetX) * Application.pGL->Zoom,
-		tx + (worldRect.right - cgo.TargetX) * Application.pGL->Zoom,
-		ty + (worldRect.top - cgo.TargetY) * Application.pGL->Zoom,
-		ty + (worldRect.bottom - cgo.TargetY) * Application.pGL->Zoom
+		tx + (worldRect.left - cgo.TargetX) * C4Application::Instance().pGL->Zoom,
+		tx + (worldRect.right - cgo.TargetX) * C4Application::Instance().pGL->Zoom,
+		ty + (worldRect.top - cgo.TargetY) * C4Application::Instance().pGL->Zoom,
+		ty + (worldRect.bottom - cgo.TargetY) * C4Application::Instance().pGL->Zoom
 	};
 	const FLOAT_RECT fTexBlt{
 		worldRect.left / iWidth, worldRect.right / iWidth,
@@ -1352,7 +1352,7 @@ void C4LandscapeRenderGL::DrawMetadata(const C4TargetFacet &cgo, const C4FoWRegi
 	// Bind VAO
 	unsigned int vaoid = Light ? hVAOIDLight : hVAOIDNoLight;
 	GLuint vao;
-	const bool has_vao = Application.pGL->GetVAO(vaoid, vao);
+	const bool has_vao = C4Application::Instance().pGL->GetVAO(vaoid, vao);
 	glBindVertexArray(vao);
 	if (!has_vao)
 	{

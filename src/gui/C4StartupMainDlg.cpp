@@ -80,7 +80,7 @@ C4StartupMainDlg::C4StartupMainDlg() : C4StartupDlg(nullptr) // create w/o title
 	btn->SetToolTip(LoadResStr("IDS_DLGTIP_EXIT"));
 	btn->SetCustomGraphics(&C4Startup::Get()->Graphics.barMainButtons, &C4Startup::Get()->Graphics.barMainButtonsDown);
 	// list of selected players
-	AddElement(pParticipantsLbl = new C4GUI::Label("test", GetClientRect().Wdt*39/40, GetClientRect().Hgt*9/10, ARight, 0xffffffff, &Application.GraphicsResource.TitleFont, false));
+	AddElement(pParticipantsLbl = new C4GUI::Label("test", GetClientRect().Wdt*39/40, GetClientRect().Hgt*9/10, ARight, 0xffffffff, &C4Application::Instance().GraphicsResource.TitleFont, false));
 	pParticipantsLbl->SetToolTip(LoadResStr("IDS_DLGTIP_SELECTEDPLAYERS"));
 	// player selection shortcut - to be made optional
 	UpdateParticipants();
@@ -117,7 +117,7 @@ void C4StartupMainDlg::DrawElement(C4TargetFacet &cgo)
 	fctStartupLogo->DrawX(cgo.Surface, rcBounds.Wdt *1/21, rcBounds.Hgt/28, int32_t(fLogoZoom*fctStartupLogo->Wdt), int32_t(fLogoZoom*fctStartupLogo->Hgt));
 	// draw version info
 	std::string sVer = FormatString(LoadResStr("IDS_DLG_VERSION"), C4VERSION);
-	Application.pDraw->TextOut(sVer.c_str(), Application.GraphicsResource.TextFont, 1.0f, cgo.Surface, rcBounds.Wdt*1/40, rcBounds.Hgt*38/40, 0xffffffff, ALeft, true);
+	C4Application::Instance().pDraw->TextOut(sVer.c_str(), C4Application::Instance().GraphicsResource.TextFont, 1.0f, cgo.Surface, rcBounds.Wdt*1/40, rcBounds.Hgt*38/40, 0xffffffff, ALeft, true);
 }
 
 C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContext(C4GUI::Element *pBtn, int32_t iX, int32_t iY)
@@ -201,7 +201,7 @@ void C4StartupMainDlg::OnClosed(bool fOK)
 {
 	// if dlg got aborted (by user), quit startup
 	// if it got closed with OK, the user pressed one of the buttons and dialog switching has been done already
-	if (!fOK) Application.Quit();
+	if (!fOK) C4Application::Instance().Quit();
 }
 
 void C4StartupMainDlg::OnStartBtn(C4GUI::Control *btn)
@@ -227,14 +227,14 @@ void C4StartupMainDlg::OnNetJoin(const std::string &rsHostAddress)
 	// no IP given: No join
 	if (rsHostAddress.empty()) return;
 	// set default startup parameters
-	Game.ScenarioFilename.clear();
-	Game.DefinitionFilenames = "Objects.ocd";
-	Game.NetworkActive = true;
-	Game.fLobby = true;
-	Game.fObserve = false;
-	Game.DirectJoinAddress = rsHostAddress;
+	C4Game::Active().ScenarioFilename.clear();
+	C4Game::Active().DefinitionFilenames = "Objects.ocd";
+	C4Game::Active().NetworkActive = true;
+	C4Game::Active().fLobby = true;
+	C4Game::Active().fObserve = false;
+	C4Game::Active().DirectJoinAddress = rsHostAddress;
 	// start with this set!
-	Application.OpenGame();
+	C4Application::Instance().OpenGame();
 }
 
 void C4StartupMainDlg::OnModsBtn(C4GUI::Control *btn)
@@ -253,7 +253,7 @@ void C4StartupMainDlg::OnEditorBtn(C4GUI::Control *btn)
 {
 	if (!RestartApplication({"--editor"}))
 	{
-		Application.pGUI->ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
+		C4Application::Instance().pGUI->ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
 	}
 }
 
@@ -266,7 +266,7 @@ void C4StartupMainDlg::OnAboutBtn(C4GUI::Control *btn)
 void C4StartupMainDlg::OnExitBtn(C4GUI::Control *btn)
 {
 	// callback: exit button pressed
-	Application.Quit();
+	C4Application::Instance().Quit();
 }
 
 void C4StartupMainDlg::OnTODO(C4GUI::Control *btn)
@@ -277,29 +277,29 @@ void C4StartupMainDlg::OnTODO(C4GUI::Control *btn)
 bool C4StartupMainDlg::KeyEnterDown()
 {
 	// just execute selected button: Re-Send as space
-	return Game.DoKeyboardInput(K_SPACE, KEYEV_Down, false, false, false, false, this);
+	return C4Game::Active().DoKeyboardInput(K_SPACE, KEYEV_Down, false, false, false, false, this);
 }
 
 bool C4StartupMainDlg::KeyEnterUp()
 {
 	// just execute selected button: Re-Send as space
-	return Game.DoKeyboardInput(K_SPACE, KEYEV_Up, false, false, false, false, this);
+	return C4Game::Active().DoKeyboardInput(K_SPACE, KEYEV_Up, false, false, false, false, this);
 }
 
 void C4StartupMainDlg::OnShown()
 {
 #ifdef WITH_AUTOMATIC_UPDATE
 	// Incoming update
-	if (!Application.IncomingUpdate.empty())
+	if (!C4Application::Instance().IncomingUpdate.empty())
 	{
-		C4UpdateDlg::ApplyUpdate(Application.IncomingUpdate.c_str(), false, GetScreen());
-		Application.IncomingUpdate.clear();
+		C4UpdateDlg::ApplyUpdate(C4Application::Instance().IncomingUpdate.c_str(), false, GetScreen());
+		C4Application::Instance().IncomingUpdate.clear();
 	}
 	// Manual update by command line or url
-	if (Application.CheckForUpdates)
+	if (C4Application::Instance().CheckForUpdates)
 	{
 		C4UpdateDlg::CheckForUpdates(GetScreen(), false);
-		Application.CheckForUpdates = false;
+		C4Application::Instance().CheckForUpdates = false;
 	}
 	// Automatic update
 	else
@@ -341,7 +341,7 @@ void C4StartupMainDlg::OnShown()
 	if (fFirstShown)
 	{
 		// Activate the application (trying to prevent flickering half-focus in win32...)
-		Application.Activate();
+		C4Application::Instance().Activate();
 		// Set the focus to the start button (we might still not have the focus after the update-check sometimes... :/)
 		SetFocus(pStartButton, false);
 	}

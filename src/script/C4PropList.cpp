@@ -22,6 +22,14 @@
 #include "object/C4GameObjects.h"
 #include "script/C4Aul.h"
 
+#ifdef _DEBUG
+C4Set<C4PropList *> C4PropList::PropLists;
+#endif
+C4Set<C4PropListNumbered *> C4PropListNumbered::PropLists;
+C4Set<C4PropListScript *> C4PropListScript::PropLists;
+std::vector<C4PropListNumbered *> C4PropListNumbered::ShelvedPropLists;
+int32_t C4PropListNumbered::EnumerationIndex = 0;
+
 void C4PropList::AddRef(C4Value *pRef)
 {
 	assert(Refs.count(pRef) == 0);

@@ -36,7 +36,7 @@ std::list<CStdGLCtx*> CStdGLCtx::contexts;
 
 void CStdGLCtx::SelectCommon()
 {
-	Application.pGL->pCurrCtx = this;
+	C4Application::Instance().pGL->pCurrCtx = this;
 	// set some default states
 	glDisable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LESS);
@@ -104,7 +104,7 @@ void CStdGLCtx::Clear(bool multisample_change)
 bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 {
 	// safety
-	if (!Application.pGL) return false;
+	if (!C4Application::Instance().pGL) return false;
 	// store window
 	this->pWindow = pWindow;
 #ifdef OC_PLATFORM_WEB
@@ -112,8 +112,8 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
 	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) ||
 	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0))
-		return Application.pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).c_str());
-	Application.pGL->Workarounds.ForceSoftwareTransform = true;
+		return C4Application::Instance().pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).c_str());
+	C4Application::Instance().pGL->Workarounds.ForceSoftwareTransform = true;
 #endif
 	ctx = SDL_GL_CreateContext(pWindow->window);
 #ifndef OC_PLATFORM_WEB
@@ -137,29 +137,29 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-		Application.pGL->Workarounds.ForceSoftwareTransform = true;
+		C4Application::Instance().pGL->Workarounds.ForceSoftwareTransform = true;
 		ctx = SDL_GL_CreateContext(pWindow->window);
 	}
 #endif
 	if (!ctx)
 	{
-		return Application.pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());
+		return C4Application::Instance().pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());
 	}
 	// No luck at all?
 	if (!Select(true)) return false;
 
 	// Configure vertical sync (disabled in --unthrottled mode so benchmarks are not throttled)
-	const int swap_interval = (!Application.Unthrottled && C4Config::Active().Graphics.VSync) ? 1 : 0;
+	const int swap_interval = (!C4Application::Instance().Unthrottled && C4Config::Active().Graphics.VSync) ? 1 : 0;
 	if (swap_interval != 0)
 	{
-		Application.pGL->VSyncActive = SDL_GL_SetSwapInterval(swap_interval);
-		if (!Application.pGL->VSyncActive)
+		C4Application::Instance().pGL->VSyncActive = SDL_GL_SetSwapInterval(swap_interval);
+		if (!C4Application::Instance().pGL->VSyncActive)
 			SDL_GL_SetSwapInterval(0);
 	}
 	else
 	{
 		SDL_GL_SetSwapInterval(0);
-		Application.pGL->VSyncActive = false;
+		C4Application::Instance().pGL->VSyncActive = false;
 	}
 
 	this_context = contexts.insert(contexts.end(), this);
@@ -169,13 +169,13 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 bool CStdGLCtx::Select(bool verbose)
 {
 	if (!SDL_GL_MakeCurrent(pWindow->window, static_cast<SDL_GLContext>(ctx)))
-		return Application.pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).c_str());
+		return C4Application::Instance().pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).c_str());
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
 	// however, the wrong size might have been assumed
-	if (!Application.pGL->UpdateClipper())
+	if (!C4Application::Instance().pGL->UpdateClipper())
 	{
-		if (verbose) Application.pGL->Error("  gl: UpdateClipper failed");
+		if (verbose) C4Application::Instance().pGL->Error("  gl: UpdateClipper failed");
 		return false;
 	}
 	// success
@@ -184,15 +184,15 @@ bool CStdGLCtx::Select(bool verbose)
 
 void CStdGLCtx::Deselect()
 {
-	if (Application.pGL && Application.pGL->pCurrCtx == this)
+	if (C4Application::Instance().pGL && C4Application::Instance().pGL->pCurrCtx == this)
 	{
 		if (CurrentProgram != 0)
 		{
 			glUseProgram(0);
 			CurrentProgram = 0;
 		}
-		Application.pGL->pCurrCtx = 0;
-		Application.pGL->RenderTarget = 0;
+		C4Application::Instance().pGL->pCurrCtx = 0;
+		C4Application::Instance().pGL->RenderTarget = 0;
 	}
 }
 
@@ -238,7 +238,7 @@ void CStdGLCtxQt::Clear(bool multisample_change)
 
 bool CStdGLCtxQt::Init(C4Window *window, C4AbstractApp *app)
 {
-	if (!Application.pGL) return false;
+	if (!C4Application::Instance().pGL) return false;
 	pWindow = window;
 
 	if (!pWindow->glwidget)
@@ -280,9 +280,9 @@ bool CStdGLCtxQt::Select(bool verbose)
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
 	// however, the wrong size might have been assumed
-	if (!Application.pGL->UpdateClipper())
+	if (!C4Application::Instance().pGL->UpdateClipper())
 	{
-		if (verbose) Application.pGL->Error("  gl: UpdateClipper failed");
+		if (verbose) C4Application::Instance().pGL->Error("  gl: UpdateClipper failed");
 		return false;
 	}
 	// success
@@ -291,7 +291,7 @@ bool CStdGLCtxQt::Select(bool verbose)
 
 void CStdGLCtxQt::Deselect()
 {
-	if (Application.pGL && Application.pGL->pCurrCtx == this && CurrentProgram != 0)
+	if (C4Application::Instance().pGL && C4Application::Instance().pGL->pCurrCtx == this && CurrentProgram != 0)
 	{
 		glUseProgram(0);
 		CurrentProgram = 0;
@@ -303,10 +303,10 @@ void CStdGLCtxQt::Deselect()
 		// done automatically
 		/* pWindow->glwidget->doneCurrent(); */
 	}
-	if (Application.pGL && Application.pGL->pCurrCtx == this)
+	if (C4Application::Instance().pGL && C4Application::Instance().pGL->pCurrCtx == this)
 	{
-		Application.pGL->pCurrCtx = nullptr;
-		Application.pGL->RenderTarget = nullptr;
+		C4Application::Instance().pGL->pCurrCtx = nullptr;
+		C4Application::Instance().pGL->RenderTarget = nullptr;
 	}
 }
 

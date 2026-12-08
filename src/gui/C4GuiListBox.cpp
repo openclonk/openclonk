@@ -92,7 +92,7 @@ namespace C4GUI
 	void ListBox::DrawElement(C4TargetFacet &cgo)
 	{
 		if (fDrawBackground)
-			Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, 0x7f000000);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, 0x7f000000);
 		if (fDrawBorder) Draw3DFrame(cgo);
 		// listbox bg: mark selected item
 		if (!pClientWindow) return;
@@ -110,7 +110,7 @@ namespace C4GUI
 			rcSelArea.Hgt = std::min(rcSelArea.Hgt, GetClientRect().y + GetClientRect().Hgt - rcSelArea.y);
 			// draw
 			if (rcSelArea.Hgt>=0)
-				Application.pDraw->DrawBoxDw(cgo.Surface, rcSelArea.x+cgo.TargetX, rcSelArea.y+cgo.TargetY,
+				C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, rcSelArea.x+cgo.TargetX, rcSelArea.y+cgo.TargetY,
 				                   rcSelArea.x+rcSelArea.Wdt+cgo.TargetX-1, rcSelArea.y+rcSelArea.Hgt+cgo.TargetY-1,
 				                   HasDrawFocus() ? C4GUI_ListBoxSelColor : C4GUI_ListBoxInactSelColor);
 		}
@@ -127,7 +127,7 @@ namespace C4GUI
 				// clip
 				if (iY < GetClientRect().y || iY >= GetClientRect().y+GetClientRect().Hgt) continue;
 				// draw
-				Application.pDraw->DrawLineDw(cgo.Surface, (float)(iX0+cgo.TargetX), (float)(iY+cgo.TargetY), (float)(iX1+cgo.TargetX), (float)(iY+cgo.TargetY), C4GUI_ListBoxBarColor);
+				C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(iX0+cgo.TargetX), (float)(iY+cgo.TargetY), (float)(iX1+cgo.TargetX), (float)(iY+cgo.TargetY), C4GUI_ListBoxBarColor);
 			}
 	}
 

@@ -70,13 +70,13 @@ void C4ViewportWindow::PerformUpdate()
 C4Window * C4ViewportWindow::Init(int32_t Player)
 {
 	C4Window* result;
-	const char * Title = Player == NO_OWNER ? LoadResStr("IDS_CNS_VIEWPORT") : Game.Players.Get(Player)->GetName();
+	const char * Title = Player == NO_OWNER ? LoadResStr("IDS_CNS_VIEWPORT") : C4Game::Active().Players.Get(Player)->GetName();
 	C4Rect r(0,0,800,500);
-	result = C4Window::Init(C4Window::W_Viewport, &Application, Title, &r);
+	result = C4Window::Init(C4Window::W_Viewport, &C4Application::Instance(), Title, &r);
 
 	if (!result) return result;
 
-	pSurface = std::make_unique<C4Surface>(&Application, this);
+	pSurface = std::make_unique<C4Surface>(&C4Application::Instance(), this);
 #ifndef WITH_QT_EDITOR
 	// Position and size
 	RestorePosition(FormatString("Viewport%i", Player+1).c_str(), C4Config::Active().GetSubkeyPath("Console"));
@@ -86,9 +86,9 @@ C4Window * C4ViewportWindow::Init(int32_t Player)
 
 void C4ViewportWindow::Close()
 {
-	Application.Viewports.CloseViewport(cvp);
+	C4Application::Instance().Viewports.CloseViewport(cvp);
 }
 void C4ViewportWindow::EditCursorMove(int X, int Y, uint32_t state)
 {
-	Application.Console.EditCursor.Move(cvp->WindowToGameX(X), cvp->WindowToGameY(Y), cvp->GetZoom(), state);
+	C4Application::Instance().Console.EditCursor.Move(cvp->WindowToGameX(X), cvp->WindowToGameY(Y), cvp->GetZoom(), state);
 }

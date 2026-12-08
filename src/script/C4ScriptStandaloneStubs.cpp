@@ -25,16 +25,6 @@
 #include "script/C4AulDebug.h"
 #include "script/C4PropList.h"
 
-/* Parts of the ScriptEngine that are normally in C4Globals for initialization order reasons. */
-#ifdef _DEBUG
-C4Set<C4PropList *> C4PropList::PropLists;
-#endif
-C4Set<C4PropListNumbered *> C4PropListNumbered::PropLists;
-C4Set<C4PropListScript *> C4PropListScript::PropLists;
-std::vector<C4PropListNumbered *> C4PropListNumbered::ShelvedPropLists;
-int32_t C4PropListNumbered::EnumerationIndex = 0;
-C4LangStringTable C4LangStringTable::system_string_table;
-
 /* Avoid a C4Object dependency */
 C4Effect ** FnGetEffectsFor(C4PropList * pTarget)
 {

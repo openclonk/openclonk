@@ -297,14 +297,14 @@ namespace C4GUI
 		             y0 = cgo.TargetY + rcBounds.y + iTopOff,
 		                  x1 = cgo.TargetX + rcBounds.x + rcBounds.Wdt - 1,
 		                       y1 = cgo.TargetY + rcBounds.y + rcBounds.Hgt - 1;
-		if (fDrawTop) Application.pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x1,(float)y0, C4GUI_BorderColor1 | dwAlpha);
-		if (fDrawLeft) Application.pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x0,(float)y1, C4GUI_BorderColor1 | dwAlpha);
-		if (fDrawTop) Application.pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x1-1),(float)(y0+1), C4GUI_BorderColor2 | dwAlpha);
-		if (fDrawLeft) Application.pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x0+1),(float)(y1-1), C4GUI_BorderColor2 | dwAlpha);
-		Application.pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y1,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
-		Application.pDraw->DrawLineDw(cgo.Surface, (float)x1,(float)y0,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
-		Application.pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y1-1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
-		Application.pDraw->DrawLineDw(cgo.Surface, (float)(x1-1),(float)(y0+1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
+		if (fDrawTop) C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x1,(float)y0, C4GUI_BorderColor1 | dwAlpha);
+		if (fDrawLeft) C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x0,(float)y1, C4GUI_BorderColor1 | dwAlpha);
+		if (fDrawTop) C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x1-1),(float)(y0+1), C4GUI_BorderColor2 | dwAlpha);
+		if (fDrawLeft) C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x0+1),(float)(y1-1), C4GUI_BorderColor2 | dwAlpha);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y1,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)x1,(float)y0,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y1-1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(x1-1),(float)(y0+1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
 	}
 
 	// Draw a piece of a bar. The pieces of a bar are cut from one image. When drawn zoomed (e.g. by
@@ -314,11 +314,11 @@ namespace C4GUI
 	{
 		if (!fct.Surface || fct.Wdt <= 0 || fct.Hgt <= 0 || wdt <= 0) return;
 		ZoomData zoom;
-		Application.pDraw->GetZoom(&zoom);
+		C4Application::Instance().pDraw->GetZoom(&zoom);
 		const float scale = zoom.Zoom * wdt / fct.Wdt;
 		const float inset = (std::fabs(scale - 1.0f) > 0.001f && fct.Wdt > 1) ? 0.5f : 0.0f;
 		const float left = inset_left ? inset : 0.0f, right = inset_right ? inset : 0.0f;
-		Application.pDraw->Blit(fct.Surface, float(fct.X) + left, float(fct.Y), float(fct.Wdt) - left - right, float(fct.Hgt), target, x, y, wdt, hgt, true);
+		C4Application::Instance().pDraw->Blit(fct.Surface, float(fct.X) + left, float(fct.Y), float(fct.Wdt) - left - right, float(fct.Hgt), target, x, y, wdt, hgt, true);
 	}
 
 	// Draw the end piece of a bar ending at x_right. Only its last show_length columns are outside
@@ -525,15 +525,15 @@ namespace C4GUI
 
 		// Draw the cursor with the GUI zoom only, because the cursor position is in GUI coordinates.
 		ZoomData GuiZoom;
-		Application.pDraw->GetZoom(&GuiZoom);
+		C4Application::Instance().pDraw->GetZoom(&GuiZoom);
 		const ZoomData oldZoom = GuiZoom;
 		GuiZoom.X = GuiZoom.Y = 0.0f;
 		GuiZoom.Zoom = Screen::GetScreenS() ? Screen::GetScreenS()->GetZoom() : 1.0f;
-		Application.pDraw->SetZoom(GuiZoom);
+		C4Application::Instance().pDraw->SetZoom(GuiZoom);
 
-		int32_t iOffsetX = -Application.GraphicsResource.fctMouseCursor.Wdt/2;
-		int32_t iOffsetY = -Application.GraphicsResource.fctMouseCursor.Hgt/2;
-		Application.GraphicsResource.fctMouseCursor.Draw(cgo.Surface,x+iOffsetX,y+iOffsetY,0);
+		int32_t iOffsetX = -C4Application::Instance().GraphicsResource.fctMouseCursor.Wdt/2;
+		int32_t iOffsetY = -C4Application::Instance().GraphicsResource.fctMouseCursor.Hgt/2;
+		C4Application::Instance().GraphicsResource.fctMouseCursor.Draw(cgo.Surface,x+iOffsetX,y+iOffsetY,0);
 		// ToolTip
 		if (pMouseOverElement && draw_tool_tips != TTST_None)
 		{
@@ -549,7 +549,7 @@ namespace C4GUI
 		}
 
 		// And restore old zoom settings.
-		Application.pDraw->SetZoom(oldZoom);
+		C4Application::Instance().pDraw->SetZoom(oldZoom);
 	}
 
 	void CMouse::ReleaseElements()
@@ -648,14 +648,14 @@ namespace C4GUI
 	{
 		// redraw fullscreen BG if dlgs are dragged around in shared mode
 		if (!IsExclusive())
-			Application.GraphicsSystem.InvalidateBg();
+			C4Application::Instance().GraphicsSystem.InvalidateBg();
 	}
 
 	void Screen::ShowDialog(Dialog *pDlg, bool fFade)
 	{
 		assert(pDlg);
 		// do place console mode dialogs
-		if (!Application.isEditor || pDlg->IsViewportDialog())
+		if (!C4Application::Instance().isEditor || pDlg->IsViewportDialog())
 			// exclusive or free dlg: center pos
 			// evaluate own placement proc first
 			if (!pDlg->DoPlacement(this, PreferredDlgRect))
@@ -729,7 +729,7 @@ namespace C4GUI
 			if (pActiveDlg && pActiveDlg->IsInputBlockedByFade()) pActiveDlg = nullptr;
 		}
 		// redraw background; clip update
-		Application.GraphicsSystem.InvalidateBg(); UpdateMouseFocus();
+		C4Application::Instance().GraphicsSystem.InvalidateBg(); UpdateMouseFocus();
 	}
 
 	void Screen::RecheckActiveDialog()
@@ -771,7 +771,7 @@ namespace C4GUI
 	{
 		// get output cgo
 		C4TargetFacet cgo;
-		cgo.Set(Application.FullScreen.pSurface.get(), rcBounds);
+		cgo.Set(C4Application::Instance().FullScreen.pSurface.get(), rcBounds);
 		// draw to it
 		Draw(cgo, fDoBG);
 	}
@@ -793,21 +793,21 @@ namespace C4GUI
 			Dialog *pFSDlg = GetFullscreenDialog(false);
 			if (!pFSDlg || !pFSDlg->HasBackground())
 			{
-				if (Application.GraphicsSystem.pLoaderScreen)
-					Application.GraphicsSystem.pLoaderScreen->Draw(cgo, C4LoaderScreen::Flag::BACKGROUND);
+				if (C4Application::Instance().GraphicsSystem.pLoaderScreen)
+					C4Application::Instance().GraphicsSystem.pLoaderScreen->Draw(cgo, C4LoaderScreen::Flag::BACKGROUND);
 				else
 					// loader not yet loaded: black BG
-					Application.pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt+1, cgo.Hgt+1, 0x00000000);
+					C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt+1, cgo.Hgt+1, 0x00000000);
 			}
 		}
 		// draw contents (if GUI-gfx are loaded, which is assumed in GUI-drawing-functions)
-		if (IsVisible() && Application.GraphicsResource.IsInitialized())
+		if (IsVisible() && C4Application::Instance().GraphicsResource.IsInitialized())
 		{
 			Window::Draw(cgo);
 			if (pContext) pContext->Draw(cgo);
 		}
 		// draw mouse cursor
-		if (!Application.isEditor) RenderMouse(cgo);
+		if (!C4Application::Instance().isEditor) RenderMouse(cgo);
 	}
 
 	bool Screen::KeyAny()
@@ -847,7 +847,7 @@ namespace C4GUI
 	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP)
 	{
 		// Special: Pass to MouseControl if dragging and button is not upped
-		if (IsActive() && !Game.MouseControl.IsDragging())
+		if (IsActive() && !C4Game::Active().MouseControl.IsDragging())
 		{
 			bool fResult = MouseInput(iButton, iX, iY, dwKeyParam, nullptr, pVP);
 			if (HasMouseFocus()) { SetMouseInGUI(true, true); return; }
@@ -860,7 +860,7 @@ namespace C4GUI
 			// no GUI: mouse is not in GUI
 			SetMouseInGUI(false, true);
 		// mouse control enabled?
-		if (!Game.MouseControl.IsActive())
+		if (!C4Game::Active().MouseControl.IsActive())
 		{
 			// enable mouse in GUI, if a mouse-only-dlg is displayed
 			if (GetMouseControlledDialogCount())
@@ -868,7 +868,7 @@ namespace C4GUI
 			return;
 		}
 		// Pass on to mouse controlled viewport
-		Application.Viewports.MouseMoveToViewport(iButton, iX, iY, dwKeyParam);
+		C4Application::Instance().Viewports.MouseMoveToViewport(iButton, iX, iY, dwKeyParam);
 	}
 
 	void Screen::SetMouseInGUI(bool fInGUI, bool fByMouse)
@@ -876,12 +876,12 @@ namespace C4GUI
 		// inform mouse control and GUI
 		Mouse.SetOwnedMouse(fInGUI);
 		// initial movement to ensure mouse control pos is correct
-		if (!Game.MouseControl.IsMouseOwned() && !fInGUI && !fByMouse)
+		if (!C4Game::Active().MouseControl.IsMouseOwned() && !fInGUI && !fByMouse)
 		{
-			Game.MouseControl.SetOwnedMouse(true);
-			Application.Viewports.MouseMoveToViewport(C4MC_Button_None, int32_t(Application.pGUI->Mouse.x*C4GUI::GetZoom()), int32_t(Application.pGUI->Mouse.y*C4GUI::GetZoom()), Application.pGUI->Mouse.dwKeys);
+			C4Game::Active().MouseControl.SetOwnedMouse(true);
+			C4Application::Instance().Viewports.MouseMoveToViewport(C4MC_Button_None, int32_t(C4Application::Instance().pGUI->Mouse.x*C4GUI::GetZoom()), int32_t(C4Application::Instance().pGUI->Mouse.y*C4GUI::GetZoom()), C4Application::Instance().pGUI->Mouse.dwKeys);
 		}
-		Game.MouseControl.SetOwnedMouse(!fInGUI);
+		C4Game::Active().MouseControl.SetOwnedMouse(!fInGUI);
 	}
 
 	bool Screen::MouseInput(int32_t iButton, int32_t iPxX, int32_t iPxY, uint32_t dwKeyParam, Dialog *pForDlg, class C4Viewport *pForVP)
@@ -1017,7 +1017,7 @@ namespace C4GUI
 	void Screen::UpdateMouseFocus()
 	{
 		// when exclusive mode has changed: Make sure mouse clip is correct
-		Game.MouseControl.UpdateClip();
+		C4Game::Active().MouseControl.UpdateClip();
 	}
 
 	void Screen::DoContext(ContextMenu *pNewCtx, Element *pAtElement, int32_t iX, int32_t iY)
@@ -1060,7 +1060,7 @@ namespace C4GUI
 
 	void Screen::DrawToolTip(const char *szTip, C4TargetFacet &cgo, float x, float y)
 	{
-		CStdFont *pUseFont = &(Application.GraphicsResource.TooltipFont);
+		CStdFont *pUseFont = &(C4Application::Instance().GraphicsResource.TooltipFont);
 		std::string sText = std::get<0>(pUseFont->BreakMessage(szTip, std::min<int32_t>(C4GUI_MaxToolTipWdt, std::max<int32_t>(cgo.Wdt, 50)), true));
 		// get tooltip rect
 		int32_t tWdt,tHgt;
@@ -1072,13 +1072,13 @@ namespace C4GUI
 			if (y < cgo.Y+cgo.TargetY+tHgt+5) tY = std::min<int32_t>(y+5, cgo.TargetY+cgo.Hgt-tHgt); else tY = y-tHgt-5;
 			tX = Clamp<int32_t>(x-tWdt/2, cgo.TargetX+cgo.X, cgo.TargetX+cgo.Wdt-tWdt);
 			// draw tooltip box
-			Application.pDraw->DrawBoxDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-2, C4GUI_ToolTipBGColor);
-			Application.pDraw->DrawFrameDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-1, C4GUI_ToolTipFrameColor);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-2, C4GUI_ToolTipBGColor);
+			C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-1, C4GUI_ToolTipFrameColor);
 			// draw tooltip
-			Application.pDraw->TextOut(sText.c_str()
+			C4Application::Instance().pDraw->TextOut(sText.c_str()
 , *pUseFont, 1.0f, cgo.Surface, tX+3,tY+1, C4GUI_ToolTipColor, ALeft);
 			// while there's a tooltip, redraw the bg, because it might overlap
-			Application.GraphicsSystem.InvalidateBg();
+			C4Application::Instance().GraphicsSystem.InvalidateBg();
 		}
 	}
 

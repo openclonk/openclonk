@@ -122,7 +122,7 @@ void C4PropertyPath::SetProperty(const char *set_string) const
 	else
 		script = FormatString("%s=%s", set_path_c, set_string);
 	// Execute synced scripted
-	Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
+	C4Application::Instance().Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
 }
 
 void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *ignore_reference_parent) const
@@ -147,7 +147,7 @@ void C4PropertyPath::DoCall(const char *call_string) const
 	// Compose script call
 	std::string script = FormatString(call_string, get_path.c_str());
 	// Execute synced scripted
-	Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
+	C4Application::Instance().Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
 }
 
 
@@ -238,7 +238,7 @@ void C4PropertyCollection::CollectPropLists(C4PropertyName prop, const C4Value &
 	Clear();
 	// Walk over game content and search for matching prop lists
 	// Walk in reverse because prop lists of more permanent objects are often assigned to temporary objects
-	for (C4Object *obj : Game.Objects.reverse())
+	for (C4Object *obj : C4Game::Active().Objects.reverse())
 	{
 		CollectPropLists(obj, C4PropertyPath(obj), prop, val, obj->GetName());
 		for (C4Effect *fx = obj->pEffects; fx; fx = fx->pNext)

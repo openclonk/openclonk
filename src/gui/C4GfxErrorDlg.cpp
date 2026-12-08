@@ -48,8 +48,8 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
     {
 	case WM_INITDIALOG:
 		// Set Icon, Caption and static Texts
-		SendMessage(hWnd,WM_SETICON,ICON_BIG,(LPARAM)LoadIcon(Application.GetInstance(),MAKEINTRESOURCE(IDI_00_C4X)));
-		SendMessage(hWnd,WM_SETICON,ICON_SMALL,(LPARAM)LoadIcon(Application.GetInstance(),MAKEINTRESOURCE(IDI_00_C4X)));
+		SendMessage(hWnd,WM_SETICON,ICON_BIG,(LPARAM)LoadIcon(C4Application::Instance().GetInstance(),MAKEINTRESOURCE(IDI_00_C4X)));
+		SendMessage(hWnd,WM_SETICON,ICON_SMALL,(LPARAM)LoadIcon(C4Application::Instance().GetInstance(),MAKEINTRESOURCE(IDI_00_C4X)));
 		SetWindowTextW(hWnd, GetWideChar(C4ENGINECAPTION));
 		SetDlgItemTextW(hWnd,IDC_GFXERR_MSG  ,GetWideChar(LoadResStr("IDS_MSG_GFXERR_TXT")));
 		SetDlgItemTextW(hWnd,IDC_GFXERR_RES  ,GetWideChar(LoadResStr("IDS_CTL_RESOLUTION")));
@@ -88,7 +88,7 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 					// Check if res is in list of supportet
 					bool found = false;
 					int32_t idx = 0, iXRes, iYRes, iBitDepth;
-					while (Application.GetIndexedDisplayMode(idx++, &iXRes, &iYRes, &iBitDepth, nullptr, C4Config::Active().Graphics.Monitor))
+					while (C4Application::Instance().GetIndexedDisplayMode(idx++, &iXRes, &iYRes, &iBitDepth, nullptr, C4Config::Active().Graphics.Monitor))
 						if (iBitDepth == C4Draw::COLOR_DEPTH)
 							if(iXRes == resx && iYRes == resy)
 							{
@@ -145,7 +145,7 @@ void ShowGfxErrorDialog()
 		DispatchMessage(&msg);
 	}
 
-	int ret = DialogBox(Application.GetInstance(), MAKEINTRESOURCE(IDD_GFXERROR), nullptr, GfxErrProcedure);
+	int ret = DialogBox(C4Application::Instance().GetInstance(), MAKEINTRESOURCE(IDD_GFXERROR), nullptr, GfxErrProcedure);
 	if (ret == 0 || ret == -1)
 	{
 		LPVOID lpMsgBuf;

@@ -146,13 +146,13 @@ C4GroupSet C4Language::GetPackGroups(C4Group & hGroup)
 	strTargetLocation = strRelativePath;
 
 	// Adjust location by scenario origin
-	if (!Game.C4S.Head.Origin.empty() && SEqualNoCase(GetExtension(Game.C4S.Head.Origin.c_str()), "ocs"))
+	if (!C4Game::Active().C4S.Head.Origin.empty() && SEqualNoCase(GetExtension(C4Game::Active().C4S.Head.Origin.c_str()), "ocs"))
 	{
-		const char *szScenarioRelativePath = GetRelativePathS(strRelativePath.c_str(), C4Config::Active().AtRelativePath(Game.ScenarioFilename.c_str()));
+		const char *szScenarioRelativePath = GetRelativePathS(strRelativePath.c_str(), C4Config::Active().AtRelativePath(C4Game::Active().ScenarioFilename.c_str()));
 		if (szScenarioRelativePath != strRelativePath.c_str())
 		{
 			// this is a path within the scenario! Change to origin.
-			strTargetLocation = Game.C4S.Head.Origin;
+			strTargetLocation = C4Game::Active().C4S.Head.Origin;
 			if (*szScenarioRelativePath)
 			{
 				strTargetLocation += DirectorySeparator;
@@ -361,7 +361,7 @@ bool C4Language::InitStringTable(const char *strCode)
 {
 	C4Group hGroup;
 	// First, look in System.ocg
-	if (LoadStringTable(Application.SystemGroup, strCode))
+	if (LoadStringTable(C4Application::Instance().SystemGroup, strCode))
 		return true;
 	// Now look through the registered packs
 	C4Group *pPack;

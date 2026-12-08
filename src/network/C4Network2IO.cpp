@@ -62,7 +62,7 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 	iUDPIRate = iUDPORate = iUDPBCRate = 0;
 
 	// init event callback
-	C4InteractiveThread &Thread = Application.InteractiveThread;
+	C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 	Thread.SetCallback(Ev_Net_Conn, this);
 	Thread.SetCallback(Ev_Net_Disconn, this);
 	Thread.SetCallback(Ev_Net_Packet, this);
@@ -178,7 +178,7 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 void C4Network2IO::Clear() // by main thread
 {
 	// process remaining events
-	C4InteractiveThread &Thread = Application.InteractiveThread;
+	C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 	Thread.ProcessEvents();
 	// Stop the network thread from using the net i/o classes first: until it
 	// stopped, it could accept new connections that nobody would close.
@@ -529,12 +529,12 @@ bool C4Network2IO::OnConn(const C4NetIO::addr_t &PeerAddr, const C4NetIO::addr_t
 	{
 		// got an address?
 		if (pOwnAddr)
-			Application.Network.OnPuncherConnect(*pOwnAddr);
+			C4Application::Instance().Network.OnPuncherConnect(*pOwnAddr);
 		return true;
 	}
 
 #if(C4NET2IO_DUMP_LEVEL > 1)
-	Application.InteractiveThread.ThreadLogS("OnConn: %s %s",
+	C4Application::Instance().InteractiveThread.ThreadLogS("OnConn: %s %s",
 	           C4TimeMilliseconds::Now().AsString().c_str(),
 	           getNetIOName(pNetIO));
 #endif
@@ -574,7 +574,7 @@ bool C4Network2IO::OnConn(const C4NetIO::addr_t &PeerAddr, const C4NetIO::addr_t
 	SendConnPackets();
 #if(C4NET2IO_DUMP_LEVEL > 0)
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: got %s connection from %s", getNetIOName(pNetIO), PeerAddr.ToString().c_str());
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: got %s connection from %s", getNetIOName(pNetIO), PeerAddr.ToString().c_str());
 #endif
 	// do event (disabled - unused)
 	// pConn->AddRef(); PushNetEv(NE_Conn, pConn);
@@ -594,7 +594,7 @@ void C4Network2IO::OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const
 		return;
 	}
 #if(C4NET2IO_DUMP_LEVEL > 1)
-	Application.InteractiveThread.ThreadLogS("OnDisconn: %s %s",
+	C4Application::Instance().InteractiveThread.ThreadLogS("OnDisconn: %s %s",
 	           C4TimeMilliseconds::Now().AsString().c_str(),
 	           getNetIOName(pNetIO));
 #endif
@@ -604,7 +604,7 @@ void C4Network2IO::OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const
 	if (!pConn) return;
 #if(C4NET2IO_DUMP_LEVEL > 0)
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: %s connection to %s %s (%s)",
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: %s connection to %s %s (%s)",
 	    getNetIOName(pNetIO), addr.ToString().c_str(), pConn->isConnecting() ? "failed" : "closed" , szReason);
 #endif
 	// already closed? ignore
@@ -616,7 +616,7 @@ void C4Network2IO::OnDisconn(const C4NetIO::addr_t &addr, C4NetIO *pNetIO, const
 	// check for pending welcome packets
 	SendConnPackets();
 	// signal to main thread
-	Application.InteractiveThread.PushEvent(Ev_Net_Disconn, pConn);
+	C4Application::Instance().InteractiveThread.PushEvent(Ev_Net_Disconn, pConn);
 	// don't remove connection from list - wait for postmortem or timeout
 }
 
@@ -626,7 +626,7 @@ void C4Network2IO::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
 	auto tTime = C4TimeMilliseconds::Now();
 #endif
 #if(C4NET2IO_DUMP_LEVEL > 1)
-	Application.InteractiveThread.ThreadLogS("OnPacket: %s status %02x %s",
+	C4Application::Instance().InteractiveThread.ThreadLogS("OnPacket: %s status %02x %s",
 	           C4TimeMilliseconds::Now().AsString().c_str(),
 	           rPacket.getStatus(), getNetIOName(pNetIO));
 #endif
@@ -640,13 +640,13 @@ void C4Network2IO::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
 	C4Network2IOConnection *pConn = GetConnection(rPacket.getAddr(), pNetIO);
 	if (!pConn)
 	{
-	    Application.InteractiveThread.ThreadLog("Network: could not find connection for %s packet (status %02x) from %s!", getNetIOName(pNetIO), rPacket.getStatus(), rPacket.getAddr().ToString().c_str());
+	    C4Application::Instance().InteractiveThread.ThreadLog("Network: could not find connection for %s packet (status %02x) from %s!", getNetIOName(pNetIO), rPacket.getStatus(), rPacket.getAddr().ToString().c_str());
 	    return;
 	}
 #if(C4NET2IO_DUMP_LEVEL > 2)
 	uint32_t iFindConnectionBlocked = C4TimeMilliseconds::Now() - tTime;
 	if (iFindConnectionBlocked > 100)
-		Application.InteractiveThread.ThreadLogS("OnPacket: ... blocked %d ms for finding the connection!", iFindConnectionBlocked);
+		C4Application::Instance().InteractiveThread.ThreadLogS("OnPacket: ... blocked %d ms for finding the connection!", iFindConnectionBlocked);
 #endif
 	// notify
 	pConn->OnPacketReceived(rPacket.getStatus());
@@ -656,14 +656,14 @@ void C4Network2IO::OnPacket(const class C4NetIOPacket &rPacket, C4NetIO *pNetIO)
 #if(C4NET2IO_DUMP_LEVEL > 1)
 	uint32_t iHandlingBlocked = C4TimeMilliseconds::Now() - tTime;
 	if (iHandlingBlocked > 100)
-		Application.InteractiveThread.ThreadLogS("OnPacket: ... blocked %d ms for handling!", iHandlingBlocked);
+		C4Application::Instance().InteractiveThread.ThreadLogS("OnPacket: ... blocked %d ms for handling!", iHandlingBlocked);
 #endif
 }
 
 void C4Network2IO::OnError(const char *strError, C4NetIO *pNetIO)
 {
 	// let's log it
-	Application.InteractiveThread.ThreadLog("Network: %s error: %s", getNetIOName(pNetIO), strError);
+	C4Application::Instance().InteractiveThread.ThreadLog("Network: %s error: %s", getNetIOName(pNetIO), strError);
 }
 
 bool C4Network2IO::Execute(int iTimeout, pollfd *)
@@ -688,7 +688,7 @@ bool C4Network2IO::Execute(int iTimeout, pollfd *)
 	}
 
 	// resources
-	Application.Network.ResList.OnTimer();
+	C4Application::Instance().Network.ResList.OnTimer();
 
 	// ok
 	return true;
@@ -708,7 +708,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 		C4Network2IOConnection *pConn = reinterpret_cast<C4Network2IOConnection *>(pEventData);
 		// do callback
 		if (!fDiscardEvents)
-			Application.Network.OnConn(pConn);
+			C4Application::Instance().Network.OnConn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -720,7 +720,7 @@ void C4Network2IO::OnThreadEvent(C4InteractiveEventType eEvent, void *pEventData
 		assert(pConn->isClosed());
 		// do callback
 		if (!fDiscardEvents)
-			Application.Network.OnDisconn(pConn);
+			C4Application::Instance().Network.OnDisconn(pConn);
 		// remove reference
 		pConn->DelRef();
 	}
@@ -892,7 +892,7 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 	}
 	catch (const StdCompiler::Exception &pExc)
 	{
-		Application.InteractiveThread.ThreadLog("Network: error: Failed to unpack packet id %02x: %s", rPacket.getStatus(), pExc.Msg.c_str());
+		C4Application::Instance().InteractiveThread.ThreadLog("Network: error: Failed to unpack packet id %02x: %s", rPacket.getStatus(), pExc.Msg.c_str());
 #ifndef _DEBUG
 		pConn->Close();
 #endif
@@ -911,7 +911,7 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 		                                      static_cast<unsigned long>(rPacket.getSize()), pConn->getInPacketCounter());
 		auto Dump = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(Pkt, PacketHeader.c_str()));
 		// Put it directly. The standard functions behind StdBuf.Format seem to choke when you pass them too much data.
-		Application.InteractiveThread.PushEvent(Ev_LogSilent, new std::string(Dump));
+		C4Application::Instance().InteractiveThread.PushEvent(Ev_LogSilent, new std::string(Dump));
 	}
 #endif
 
@@ -943,7 +943,7 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 					uint32_t iBlockedTime = C4TimeMilliseconds::Now() - tStart;
 					if (fThread && iBlockedTime > 100)
 					{
-						Application.InteractiveThread.ThreadLogS("HandlePacket: ... blocked for %u ms!", iBlockedTime);
+						C4Application::Instance().InteractiveThread.ThreadLogS("HandlePacket: ... blocked for %u ms!", iBlockedTime);
 					}
 #endif
 
@@ -965,13 +965,13 @@ bool C4Network2IO::HandlePacket(const C4NetIOPacket &rPacket, C4Network2IOConnec
 		pEvData->Packet.Take(rPacket.Duplicate());
 		pEvData->Conn = pConn; pConn->AddRef();
 		// trigger event
-		if (!Application.InteractiveThread.PushEvent(Ev_Net_Packet, pEvData))
-			Application.InteractiveThread.ThreadLogS("...push event ");
+		if (!C4Application::Instance().InteractiveThread.PushEvent(Ev_Net_Packet, pEvData))
+			C4Application::Instance().InteractiveThread.ThreadLogS("...push event ");
 	}
 
 	// unhandled?
 	if (!fHandled && !pConn->isClosed())
-		Application.InteractiveThread.ThreadLog("Network: Unhandled packet (status %02x)", rPacket.getStatus());
+		C4Application::Instance().InteractiveThread.ThreadLog("Network: Unhandled packet (status %02x)", rPacket.getStatus());
 
 	// remove connection reference
 	pConn->DelRef();
@@ -993,36 +993,36 @@ void C4Network2IO::CallHandlers(int iHandlerID, const C4IDPacket *pPkt, C4Networ
 	if (iHandlerID & PH_C4Network2)
 	{
 		assert(!fThread);
-		Application.Network.HandlePacket(cStatus, pPacket, pConn);
+		C4Application::Instance().Network.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// fullscreen lobby
 	if (iHandlerID & PH_C4GUIMainDlg)
 	{
 		assert(!fThread);
-		Application.Network.HandleLobbyPacket(cStatus, pPacket, pConn);
+		C4Application::Instance().Network.HandleLobbyPacket(cStatus, pPacket, pConn);
 	}
 	// client list class (main thread)
 	if (iHandlerID & PH_C4Network2ClientList)
 	{
 		assert(!fThread);
-		Application.Network.Clients.HandlePacket(cStatus, pPacket, pConn);
+		C4Application::Instance().Network.Clients.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// player list class (main thread)
 	if (iHandlerID & PH_C4Network2Players)
 	{
 		assert(!fThread);
-		Application.Network.Players.HandlePacket(cStatus, pPacket, pConn);
+		C4Application::Instance().Network.Players.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// resource list class (network thread)
 	if (iHandlerID & PH_C4Network2ResList)
 	{
 		assert(fThread);
-		Application.Network.ResList.HandlePacket(cStatus, pPacket, pConn);
+		C4Application::Instance().Network.ResList.HandlePacket(cStatus, pPacket, pConn);
 	}
 	// network control (mixed)
 	if (iHandlerID & PH_C4GameControlNetwork)
 	{
-		Application.Control.Network.HandlePacket(cStatus, pPacket, pConn);
+		C4Application::Instance().Control.Network.HandlePacket(cStatus, pPacket, pConn);
 	}
 }
 
@@ -1140,7 +1140,7 @@ void C4Network2IO::HandlePacket(char cStatus, const C4PacketBase *pPacket, C4Net
 		}
 		// Log
 		if (iCounter > pDeadConn->getInPacketCounter())
-			Application.InteractiveThread.ThreadLogS("Network: Recovered %d packets", iCounter - pDeadConn->getInPacketCounter());
+			C4Application::Instance().InteractiveThread.ThreadLogS("Network: Recovered %d packets", iCounter - pDeadConn->getInPacketCounter());
 		// Remove the connection from our list
 		if (!pDeadConn->isClosed())
 			pDeadConn->Close();
@@ -1212,7 +1212,7 @@ void C4Network2IO::HandleFwdReq(const C4PacketFwd &rFwd, C4Network2IOConnection 
 void C4Network2IO::HandlePuncherPacket(const C4NetIOPacket& rPacket)
 {
 	auto pkt = C4NetpuncherPacket::Construct(rPacket);
-	if (pkt && Application.Network.HandlePuncherPacket(std::move(pkt), rPacket.getAddr().GetFamily()));
+	if (pkt && C4Application::Instance().Network.HandlePuncherPacket(std::move(pkt), rPacket.getAddr().GetFamily()));
 	else
 	{
 		assert(pNetIO_UDP);
@@ -1246,7 +1246,7 @@ void C4Network2IO::CheckTimeout()
 		if (!pConn->isClosed() && !pConn->isAccepted())
 			if (difftime(time(nullptr), pConn->getTimestamp()) > C4NetAcceptTimeout)
 			{
-				Application.InteractiveThread.ThreadLogS("Network: connection accept timeout to %s", pConn->getPeerAddr().ToString().c_str());
+				C4Application::Instance().InteractiveThread.ThreadLogS("Network: connection accept timeout to %s", pConn->getPeerAddr().ToString().c_str());
 				pConn->Close();
 			}
 		// ping timeout
@@ -1254,8 +1254,8 @@ void C4Network2IO::CheckTimeout()
 			if ((pConn->getLag() != -1 ? pConn->getLag() : 1000 * difftime(time(nullptr), pConn->getTimestamp()))
 			    > C4NetPingTimeout)
 			{
-				Application.InteractiveThread.ThreadLogS("%d %d %d", (int)pConn->getLag(), (int)time(nullptr), (int)pConn->getTimestamp());
-				Application.InteractiveThread.ThreadLogS("Network: ping timeout to %s", pConn->getPeerAddr().ToString().c_str());
+				C4Application::Instance().InteractiveThread.ThreadLogS("%d %d %d", (int)pConn->getLag(), (int)time(nullptr), (int)pConn->getTimestamp());
+				C4Application::Instance().InteractiveThread.ThreadLogS("Network: ping timeout to %s", pConn->getPeerAddr().ToString().c_str());
 				pConn->Close();
 			}
 		// delayed connection removal

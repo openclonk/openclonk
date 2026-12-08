@@ -86,7 +86,7 @@ bool C4RankSystem::Load(C4Group &hGroup, const char *szFilenames, int DefRankBas
 	assert(szFilenames); assert(szLanguage);
 	// load new
 	C4ComponentHost Ranks;
-	if (!Application.Languages.LoadComponentHost(&Ranks, hGroup, szFilenames, szLanguage)) return false;
+	if (!C4Application::Instance().Languages.LoadComponentHost(&Ranks, hGroup, szFilenames, szLanguage)) return false;
 	size_t iSize = Ranks.GetDataSize();
 	if (!iSize) return false;
 	std::string_view data(Ranks.GetData(), iSize);
@@ -247,7 +247,7 @@ bool C4RankSystem::DrawRankSymbol(C4FacetSurface *fctSymbol, int32_t iRank, C4Fa
 		{
 			// extended rank: draw
 			// extension star defaults to captain star; but use extended symbols if they are in the gfx
-			C4Facet fctExtended = Application.GraphicsResource.fctCaptain;
+			C4Facet fctExtended = C4Application::Instance().GraphicsResource.fctCaptain;
 			if (iMaxRankSym > iRankSymbolCount)
 			{
 				int32_t iExtended = iRank / iRankSymbolCount - 1 + iRankSymbolCount;

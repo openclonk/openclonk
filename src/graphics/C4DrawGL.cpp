@@ -877,7 +877,7 @@ bool CStdGL::InvalidateDeviceObjects()
 	}
 
 	// invalidate cross-round GL caches before context destruction / MSAA recreation
-	Application.GraphicsSystem.MeshMaterialManager.ClearShaderCache();
+	C4Application::Instance().GraphicsSystem.MeshMaterialManager.ClearShaderCache();
 	C4LandscapeRenderGL::ClearMaterialTextureCache();
 	C4MaterialTextureCache::ClearSurfaces();
 

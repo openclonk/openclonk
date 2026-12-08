@@ -40,9 +40,9 @@ static void DrawVertex(C4Facet &cgo, float tx, float ty, int32_t col, int32_t co
 {
 	if (Inside<int32_t>(tx,cgo.X,cgo.X+cgo.Wdt) && Inside<int32_t>(ty,cgo.Y,cgo.Y+cgo.Hgt))
 	{
-		Application.pDraw->DrawLineDw(cgo.Surface, tx - 1, ty, tx + 1, ty, col, 0.5f);
-		Application.pDraw->DrawLineDw(cgo.Surface, tx, ty - 1, tx, ty + 1, col, 0.5f);
-		if (contact) Application.pDraw->DrawFrameDw(cgo.Surface,tx-1.5,ty-1.5,tx+1.5,ty+1.5,C4RGB(0xff, 0xff, 0xff));
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx - 1, ty, tx + 1, ty, col, 0.5f);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx, ty - 1, tx, ty + 1, col, 0.5f);
+		if (contact) C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,tx-1.5,ty-1.5,tx+1.5,ty+1.5,C4RGB(0xff, 0xff, 0xff));
 	}
 }
 #endif
@@ -91,7 +91,7 @@ void C4Object::DrawFaceImpl(C4TargetFacet &cgo, bool action, float fx, float fy,
 	case C4DefGraphics::TYPE_Bitmap:
 		sfc = action ? Action.Facet.Surface : GetGraphics()->GetBitmap(Color);
 
-		Application.pDraw->Blit(sfc,
+		C4Application::Instance().pDraw->Blit(sfc,
 		              fx, fy, fwdt, fhgt,
 		              cgo.Surface, tx, ty, twdt, thgt,
 		              true, transform);
@@ -123,10 +123,10 @@ void C4Object::DrawFaceImpl(C4TargetFacet &cgo, bool action, float fx, float fy,
 			matrix = StdMeshMatrix::Scale(twdt/fwdt,thgt/fhgt,std::sqrt(twdt*thgt/(fwdt*fhgt))) * matrix;
 		}
 
-		Application.pDraw->SetMeshTransform(&matrix);
+		C4Application::Instance().pDraw->SetMeshTransform(&matrix);
 
-		Application.pDraw->RenderMesh(*pMeshInstance, cgo.Surface, tx, ty, twdt, thgt, Color, transform);
-		Application.pDraw->SetMeshTransform(nullptr);
+		C4Application::Instance().pDraw->RenderMesh(*pMeshInstance, cgo.Surface, tx, ty, twdt, thgt, Color, transform);
+		C4Application::Instance().pDraw->SetMeshTransform(nullptr);
 		break;
 	}
 }
@@ -256,7 +256,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 	if (!IsVisible(iByPlayer, !!eDrawMode)) return;
 
 	// Set up custom uniforms.
-	auto uniform_popper = Application.pDraw->scriptUniform.Push(this);
+	auto uniform_popper = C4Application::Instance().pDraw->scriptUniform.Push(this);
 
 	// Line
 	if (Def->Line) { DrawLine(cgo, iByPlayer); return; }
@@ -310,7 +310,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		GetGraphics()->GetBitmap(Color);
 
 	// Debug Display //////////////////////////////////////////////////////////////////////
-	if (Application.GraphicsSystem.ShowCommand && !eDrawMode)
+	if (C4Application::Instance().GraphicsSystem.ShowCommand && !eDrawMode)
 	{
 		C4Command *pCom;
 		int32_t ccx=GetX(),ccy=GetY();
@@ -330,8 +330,8 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				   GetDrawPosition(cgo, pCom->Tx._getInt(), pCom->Ty, cgo.Zoom, offX2, offY2, newzoom))
 				{
 					ZoomDataStackItem zdsi(newzoom);
-					Application.pDraw->DrawLineDw(cgo.Surface,offX1,offY1,offX2,offY2,C4RGB(0xca,0,0));
-					Application.pDraw->DrawFrameDw(cgo.Surface,offX2-1,offY2-1,offX2+1,offY2+1,C4RGB(0xca,0,0));
+					C4Application::Instance().pDraw->DrawLineDw(cgo.Surface,offX1,offY1,offX2,offY2,C4RGB(0xca,0,0));
+					C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,offX2-1,offY2-1,offX2+1,offY2+1,C4RGB(0xca,0,0));
 				}
 
 				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
@@ -359,8 +359,8 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				   GetDrawPosition(cgo, pCom->Tx._getInt(), pCom->Ty, cgo.Zoom, offX2, offY2, newzoom))
 				{
 					ZoomDataStackItem zdsi(newzoom);
-					Application.pDraw->DrawLineDw(cgo.Surface,offX1,offY1,offX2,offY2,C4RGB(0,0xca,0));
-					Application.pDraw->DrawFrameDw(cgo.Surface,offX2-1,offY2-1,offX2+1,offY2+1,C4RGB(0,0xca,0));
+					C4Application::Instance().pDraw->DrawLineDw(cgo.Surface,offX1,offY1,offX2,offY2,C4RGB(0,0xca,0));
+					C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,offX2-1,offY2-1,offX2+1,offY2+1,C4RGB(0,0xca,0));
 				}
 
 				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
@@ -386,13 +386,13 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		// Open MoveTo stack
 		if (iMoveTos) { Cmds += '|'; Cmds += FormatString("%dx MoveTo",iMoveTos); iMoveTos=0; }
 		// Draw message
-		int32_t cmwdt,cmhgt;  Application.GraphicsResource.FontRegular.GetTextExtent(Cmds.c_str(),cmwdt,cmhgt,true);
-		Application.pDraw->TextOut(Cmds.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,offX,offY+Shape.GetY()-10-cmhgt,C4Draw::DEFAULT_MESSAGE_COLOR,ACenter);
+		int32_t cmwdt,cmhgt;  C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(Cmds.c_str(),cmwdt,cmhgt,true);
+		C4Application::Instance().pDraw->TextOut(Cmds.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface,offX,offY+Shape.GetY()-10-cmhgt,C4Draw::DEFAULT_MESSAGE_COLOR,ACenter);
 	}
 	// Debug Display ///////////////////////////////////////////////////////////////////////////////
 
 	// Don't draw (show solidmask)
-	if (Application.GraphicsSystem.Show8BitSurface != 0)
+	if (C4Application::Instance().GraphicsSystem.Show8BitSurface != 0)
 		if (SolidMask.Wdt)
 		{
 			// DrawSolidMask(cgo); - no need to draw it, because the 8bit-surface will be shown
@@ -403,9 +403,9 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 	if (Contained && !eDrawMode) return;
 
 	// Visibility inside FoW
-	const C4FoWRegion* pOldFoW = Application.pDraw->GetFoW();
+	const C4FoWRegion* pOldFoW = C4Application::Instance().pDraw->GetFoW();
 	if(pOldFoW && (Category & C4D_IgnoreFoW))
-		Application.pDraw->SetFoW(nullptr);
+		C4Application::Instance().pDraw->SetFoW(nullptr);
 
 	// color modulation (including construction sign...)
 	if (ColorMod != 0xffffffff || BlitMode) if (!eDrawMode) PrepareDrawing();
@@ -427,7 +427,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		if (Action.Facet.Surface && pActionDef->GetPropertyInt(P_FacetTargetStretch))
 		{
 			if (Action.Target)
-				Application.pDraw->Blit(Action.Facet.Surface,
+				C4Application::Instance().pDraw->Blit(Action.Facet.Surface,
 				              float(Action.Facet.X),float(Action.Facet.Y),float(Action.Facet.Wdt),float(Action.Facet.Hgt),
 				              cgo.Surface,
 				              offX + Shape.GetX() + Action.FacetX, offY + Shape.GetY() + Action.FacetY,Action.Facet.Wdt,
@@ -455,7 +455,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 	}
 
 	// Debug Display ////////////////////////////////////////////////////////////////////////
-	if (Application.GraphicsSystem.ShowVertices) if (eDrawMode!=ODM_BaseOnly)
+	if (C4Application::Instance().GraphicsSystem.ShowVertices) if (eDrawMode!=ODM_BaseOnly)
 		{
 			int32_t cnt;
 			if (Shape.VtxNum>1)
@@ -469,29 +469,29 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				}
 		}
 
-	if (Application.GraphicsSystem.ShowEntrance) if (eDrawMode!=ODM_BaseOnly)
+	if (C4Application::Instance().GraphicsSystem.ShowEntrance) if (eDrawMode!=ODM_BaseOnly)
 		{
 			if (OCF & OCF_Entrance)
-				Application.pDraw->DrawFrameDw(cgo.Surface,offX+Def->Entrance.x,
+				C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,offX+Def->Entrance.x,
 				                             offY+Def->Entrance.y,
 				                             offX+Def->Entrance.x+Def->Entrance.Wdt-1,
 				                             offY+Def->Entrance.y+Def->Entrance.Hgt-1,
 				                             C4RGB(0, 0, 0xff));
 			if (OCF & OCF_Collection)
-				Application.pDraw->DrawFrameDw(cgo.Surface,offX+Def->Collection.x,
+				C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,offX+Def->Collection.x,
 				                             offY+Def->Collection.y,
 				                             offX+Def->Collection.x+Def->Collection.Wdt-1,
 				                             offY+Def->Collection.y+Def->Collection.Hgt-1,
 				                             C4RGB(0xca, 0, 0));
 		}
 
-	if (Application.GraphicsSystem.ShowAction) if (eDrawMode!=ODM_BaseOnly)
+	if (C4Application::Instance().GraphicsSystem.ShowAction) if (eDrawMode!=ODM_BaseOnly)
 		{
 			if (pActionDef)
 			{
 				std::string str = FormatString("%s (%d)",pActionDef->GetName(),Action.Phase);
-				int32_t cmwdt,cmhgt; Application.GraphicsResource.FontRegular.GetTextExtent(str.c_str(),cmwdt,cmhgt,true);
-				Application.pDraw->TextOut(str.c_str(), Application.GraphicsResource.FontRegular,
+				int32_t cmwdt,cmhgt; C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(str.c_str(),cmwdt,cmhgt,true);
+				C4Application::Instance().pDraw->TextOut(str.c_str(), C4Application::Instance().GraphicsResource.FontRegular,
 				                           1.0, cgo.Surface, offX, offY + Shape.GetY() - cmhgt,
 				                           InLiquid ? 0xfa0000FF : C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 			}
@@ -499,7 +499,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 	// Debug Display ///////////////////////////////////////////////////////////////////////
 
 	// Restore visibility inside FoW
-	if (pOldFoW) Application.pDraw->SetFoW(pOldFoW);
+	if (pOldFoW) C4Application::Instance().pDraw->SetFoW(pOldFoW);
 #endif
 }
 
@@ -521,15 +521,15 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 	    || !Inside<float>(offY, cgo.Y - Shape.Hgt, cgo.Y + cgo.Hgt))
 		return;
 	// Don't draw (show solidmask)
-	if (Application.GraphicsSystem.Show8BitSurface != 0 && SolidMask.Wdt) return;
+	if (C4Application::Instance().GraphicsSystem.Show8BitSurface != 0 && SolidMask.Wdt) return;
 	// Contained
 	if (Contained) if (eDrawMode!=ODM_Overlay) return;
 	// Construction sign
 	if (OCF & OCF_Construct && fix_r == Fix0)
 		if (eDrawMode!=ODM_BaseOnly)
 		{
-			C4Facet &fctConSign = Application.GraphicsResource.fctConstruction;
-			Application.pDraw->Blit(fctConSign.Surface,
+			C4Facet &fctConSign = C4Application::Instance().GraphicsResource.fctConstruction;
+			C4Application::Instance().pDraw->Blit(fctConSign.Surface,
 			              fctConSign.X, fctConSign.Y,
 			              fctConSign.Wdt, fctConSign.Hgt,
 			              cgo.Surface,
@@ -555,7 +555,7 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 		// Draw top face bitmap
 		if (Con!=FullCon && Def->GrowthType)
 			// stretched
-			Application.pDraw->Blit(TopFace.Surface,
+			C4Application::Instance().pDraw->Blit(TopFace.Surface,
 				            TopFace.X, TopFace.Y, TopFace.Wdt, TopFace.Hgt,
 				            cgo.Surface,
 				            offX + Shape.GetX() + float(Def->TopFace.tx * Con) / FullCon, offY + Shape.GetY() + float(Def->TopFace.ty * Con) / FullCon,
@@ -563,7 +563,7 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 				            true, pDrawTransform ? &C4DrawTransform(*pDrawTransform, offX, offY) : nullptr);
 		else
 			// normal
-			Application.pDraw->Blit(TopFace.Surface,
+			C4Application::Instance().pDraw->Blit(TopFace.Surface,
 				            TopFace.X,TopFace.Y,
 				            TopFace.Wdt,TopFace.Hgt,
 				            cgo.Surface,
@@ -610,7 +610,7 @@ void C4Object::DrawLine(C4TargetFacet &cgo, int32_t at_player)
 		vertices[2*vtx+1].fty = Shape.VtxY[vtx+1] + cgo.Y - cgo.TargetY;
 	}
 
-	Application.pDraw->PerformMultiLines(cgo.Surface, &vertices[0], vertices.size(), 1.0f, nullptr);
+	C4Application::Instance().pDraw->PerformMultiLines(cgo.Surface, &vertices[0], vertices.size(), 1.0f, nullptr);
 
 	// reset blit mode
 	FinishedDrawing();
@@ -662,7 +662,7 @@ void C4Object::DrawSelectMark(C4TargetFacet &cgo) const
 	// Status
 	if (!Status) return;
 	// No select marks in film playback
-	if (Game.C4S.Head.Film && Game.C4S.Head.Replay) return;
+	if (C4Game::Active().C4S.Head.Film && C4Game::Active().C4S.Head.Replay) return;
 	// target pos (parallax)
 	float offX, offY, newzoom;
 	GetDrawPosition(cgo, offX, offY, newzoom);
@@ -672,26 +672,26 @@ void C4Object::DrawSelectMark(C4TargetFacet &cgo) const
 	// Draw select marks
 	float cox = offX + Shape.GetX() - cgo.X + cgo.X - 2;
 	float coy = offY + Shape.GetY() - cgo.Y + cgo.Y - 2;
-	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox,coy,0);
-	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy,1);
-	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox,coy+Shape.Hgt,2);
-	Application.GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy+Shape.Hgt,3);
+	C4Application::Instance().GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox,coy,0);
+	C4Application::Instance().GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy,1);
+	C4Application::Instance().GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox,coy+Shape.Hgt,2);
+	C4Application::Instance().GraphicsResource.fctSelectMark.Draw(cgo.Surface,cox+Shape.Wdt,coy+Shape.Hgt,3);
 }
 
 void C4Object::PrepareDrawing() const
 {
 	// color modulation
-	if (ColorMod != 0xffffffff || (BlitMode & (C4GFXBLIT_MOD2 | C4GFXBLIT_CLRSFC_MOD2))) Application.pDraw->ActivateBlitModulation(ColorMod);
+	if (ColorMod != 0xffffffff || (BlitMode & (C4GFXBLIT_MOD2 | C4GFXBLIT_CLRSFC_MOD2))) C4Application::Instance().pDraw->ActivateBlitModulation(ColorMod);
 	// other blit modes
-	Application.pDraw->SetBlitMode(BlitMode);
+	C4Application::Instance().pDraw->SetBlitMode(BlitMode);
 }
 
 void C4Object::FinishedDrawing() const
 {
 	// color modulation
-	Application.pDraw->DeactivateBlitModulation();
+	C4Application::Instance().pDraw->DeactivateBlitModulation();
 	// extra blitting flags
-	Application.pDraw->ResetBlitMode();
+	C4Application::Instance().pDraw->ResetBlitMode();
 }
 
 void C4Object::GetParallaxity(int32_t *parX, int32_t *parY) const
@@ -735,7 +735,7 @@ float C4Object::GetRenderX() const
 {
 	const float curr = fixtof(fix_x);
 	if (!interp_valid) return curr;
-	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
+	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
 	return prev_x + (curr - prev_x) * alpha;
 }
@@ -744,7 +744,7 @@ float C4Object::GetRenderY() const
 {
 	const float curr = fixtof(fix_y);
 	if (!interp_valid) return curr;
-	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
+	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
 	return prev_y + (curr - prev_y) * alpha;
 }
@@ -753,7 +753,7 @@ float C4Object::GetRenderR() const
 {
 	const float curr = fixtof(fix_r);
 	if (!interp_valid) return curr;
-	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
+	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
 	float delta = std::fmod(curr - prev_r + 180.0f, 360.0f);
 	if (delta < 0.0f) delta += 360.0f;

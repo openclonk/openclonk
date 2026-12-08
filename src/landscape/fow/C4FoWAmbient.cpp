@@ -121,8 +121,8 @@ void C4FoWAmbient::CreateFromLandscape(const C4Landscape& landscape, double reso
 	// Number of zoomed pixels
 	LandscapeX = landscape.GetWidth();
 	LandscapeY = landscape.GetHeight();
-	SizeX = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeX / resolution)), Application.pDraw->MaxTexSize);
-	SizeY = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeY / resolution)), Application.pDraw->MaxTexSize);
+	SizeX = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeX / resolution)), C4Application::Instance().pDraw->MaxTexSize);
+	SizeY = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeY / resolution)), C4Application::Instance().pDraw->MaxTexSize);
 
 #ifndef USE_CONSOLE
 	glGenTextures(1, &Tex);

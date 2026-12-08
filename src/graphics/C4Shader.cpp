@@ -110,7 +110,7 @@ void C4Shader::SetScriptCategories(const std::vector<std::string>& categories)
 
 void C4Shader::LoadScriptSlices()
 {
-	ScriptShaders = Application.GraphicsSystem.ScriptShader.GetShaderIDs(Categories);
+	ScriptShaders = C4Application::Instance().GraphicsSystem.ScriptShader.GetShaderIDs(Categories);
 	for (auto& id : ScriptShaders)
 	{
 		LoadScriptSlice(id);
@@ -120,7 +120,7 @@ void C4Shader::LoadScriptSlices()
 
 void C4Shader::LoadScriptSlice(int id)
 {
-	auto& s = Application.GraphicsSystem.ScriptShader.shaders.at(id);
+	auto& s = C4Application::Instance().GraphicsSystem.ScriptShader.shaders.at(id);
 	switch (s.type)
 	{
 	case C4ScriptShader::VertexShader:
@@ -338,7 +338,7 @@ void C4Shader::Clear()
 #ifndef USE_CONSOLE
 	if (!hProg) return;
 	// Need to be detached, then deleted
-	if (Application.pGL) Application.pGL->InvalidateProgram(hProg);
+	if (C4Application::Instance().pGL) C4Application::Instance().pGL->InvalidateProgram(hProg);
 	glDeleteProgram(hProg);
 	hProg = 0;
 	// Clear uniform data
@@ -388,7 +388,7 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 
 	// Link program
 	const GLuint hNewProg = glCreateProgram();
-	Application.pGL->ObjectLabel(GL_PROGRAM, hNewProg, -1, szWhat);
+	C4Application::Instance().pGL->ObjectLabel(GL_PROGRAM, hNewProg, -1, szWhat);
 	glAttachShader(hNewProg, hVert);
 	glAttachShader(hNewProg, hFrag);
 	if (szAttributes != nullptr)
@@ -415,7 +415,7 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 	// Everything successful, delete old shader
 	if (hProg != 0)
 	{
-		if (Application.pGL) Application.pGL->InvalidateProgram(hProg);
+		if (C4Application::Instance().pGL) C4Application::Instance().pGL->InvalidateProgram(hProg);
 		glDeleteProgram(hProg);
 	}
 	hProg = hNewProg;
@@ -458,7 +458,7 @@ bool C4Shader::Refresh()
 	// Update last refresh. Keep a local copy around though to identify added script shaders.
 	LastRefresh = C4TimeMilliseconds::Now();
 
-	auto next = Application.GraphicsSystem.ScriptShader.GetShaderIDs(Categories);
+	auto next = C4Application::Instance().GraphicsSystem.ScriptShader.GetShaderIDs(Categories);
 	std::set<int> toAdd, toRemove;
 	std::set_difference(ScriptShaders.begin(), ScriptShaders.end(), next.begin(), next.end(), std::inserter(toRemove, toRemove.end()));
 	std::set_difference(next.begin(), next.end(), ScriptShaders.begin(), ScriptShaders.end(), std::inserter(toAdd, toAdd.end()));
@@ -564,7 +564,7 @@ std::string C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 	// available uniforms
 	std::string Buf;
 #ifndef USE_CONSOLE
-	const bool is_gles = Application.pGL && Application.pGL->IsGLES;
+	const bool is_gles = C4Application::Instance().pGL && C4Application::Instance().pGL->IsGLES;
 	GLint iMaxFrags = 0, iMaxVerts = 0;
 	if (is_gles)
 	{
@@ -657,7 +657,7 @@ GLuint C4Shader::Create(GLenum iShaderType, const char *szWhat, const char *szSh
 {
 	// Create shader
 	GLuint hShader = glCreateShader(iShaderType);
-	Application.pGL->ObjectLabel(GL_SHADER, hShader, -1, szWhat);
+	C4Application::Instance().pGL->ObjectLabel(GL_SHADER, hShader, -1, szWhat);
 
 	// Compile
 	glShaderSource(hShader, 1, &szShader, nullptr);
@@ -672,7 +672,7 @@ GLuint C4Shader::Create(GLenum iShaderType, const char *szWhat, const char *szSh
 	if (status == GL_TRUE)
 		return hShader;
 
-	if (Application.pGL && Application.pGL->IsGLES)
+	if (C4Application::Instance().pGL && C4Application::Instance().pGL->IsGLES)
 	{
 		// Include the source-number mapping and generated code when a shader fails.
 		LogF("  gl: %s failed to compile as GLSL ES 3.00. See Shader.log for the assembled source.", szWhat);
@@ -710,7 +710,7 @@ void C4Shader::DumpInfoLog(const char *szWhat, GLuint hShader, bool forProgram)
 
 C4TimeMilliseconds C4Shader::FrameTime = C4TimeMilliseconds::NegativeInfinity;
 
-bool C4Shader::IsLogging() { return C4Config::Active().Graphics.DebugOpenGL != 0 || !!Application.isEditor; }
+bool C4Shader::IsLogging() { return C4Config::Active().Graphics.DebugOpenGL != 0 || !!C4Application::Instance().isEditor; }
 
 void C4Shader::UpdateFrameTime()
 {
@@ -748,12 +748,12 @@ void C4ShaderCall::Start()
 
 	// Possibly refresh shader (use cached per-frame timestamp when available to avoid a clock query per draw call)
 	const C4TimeMilliseconds now = C4Shader::FrameTime.IsInfinite() ? C4TimeMilliseconds::Now() : C4Shader::FrameTime;
-	if (Application.GraphicsSystem.ScriptShader.LastUpdate > pShader->LastRefresh || now > pShader->LastRefresh + C4Shader_RefreshInterval)
+	if (C4Application::Instance().GraphicsSystem.ScriptShader.LastUpdate > pShader->LastRefresh || now > pShader->LastRefresh + C4Shader_RefreshInterval)
 		const_cast<C4Shader *>(pShader)->Refresh();
 
 	// Activate shader (cached on current context to avoid redundant glUseProgram calls)
-	if (Application.pGL)
-		Application.pGL->UseProgram(pShader->hProg);
+	if (C4Application::Instance().pGL)
+		C4Application::Instance().pGL->UseProgram(pShader->hProg);
 	else
 		glUseProgram(pShader->hProg);
 	fStarted = true;

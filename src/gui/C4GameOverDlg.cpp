@@ -42,7 +42,7 @@ C4GoalDisplay::GoalPicture::GoalPicture(const C4Rect &rcBounds, C4ID idGoal, boo
 	// can't get specialized desc from object at the moment because of potential script callbacks!
 	std::string strGoalName;
 	// just get desc from def
-	C4Def *pGoalDef = Game.Definitions.ID2Def(idGoal);
+	C4Def *pGoalDef = C4Game::Active().Definitions.ID2Def(idGoal);
 	if (pGoalDef)
 	{
 		strGoalName = pGoalDef->GetName();
@@ -56,12 +56,12 @@ C4GoalDisplay::GoalPicture::GoalPicture(const C4Rect &rcBounds, C4ID idGoal, boo
 		sToolTip = FormatString(LoadResStr("IDS_DESC_GOALNOTFULFILLED"), strGoalName.c_str());
 	SetToolTip(sToolTip.c_str());
 	// create buffered picture of goal definition
-	C4Def *pDrawDef = Game.Definitions.ID2Def(idGoal);
+	C4Def *pDrawDef = C4Game::Active().Definitions.ID2Def(idGoal);
 	if (pDrawDef)
 	{
 		Picture.Create(C4PictureSize, C4PictureSize);
 		// get an object instance to draw (optional; may be zero)
-		C4Object *pGoalObj = Game.Objects.Find(pDrawDef);
+		C4Object *pGoalObj = C4Game::Active().Objects.Find(pDrawDef);
 		// draw goal def!
 		pDrawDef->Draw(Picture, false, 0, pGoalObj);
 	}
@@ -138,10 +138,10 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	// lower button-area
 	C4GUI::ComponentAligner caBottom(caMain.GetFromBottom(iDefBtnHeight+iIndentY1*2), iIndentX1,0);
 	int32_t iBottomButtonSize = caBottom.GetInnerWidth();
-	iBottomButtonSize = std::min<int32_t>(iBottomButtonSize/2-2*iIndentX1, Application.GraphicsResource.CaptionFont.GetTextWidth("Quit it, baby! And some.")*2);
+	iBottomButtonSize = std::min<int32_t>(iBottomButtonSize/2-2*iIndentX1, C4Application::Instance().GraphicsResource.CaptionFont.GetTextWidth("Quit it, baby! And some.")*2);
 	// goal display
-	const C4IDList &rGoals = Game.RoundResults.GetGoals();
-	const C4IDList &rFulfilledGoals = Game.RoundResults.GetFulfilledGoals();
+	const C4IDList &rGoals = C4Game::Active().RoundResults.GetGoals();
+	const C4IDList &rFulfilledGoals = C4Game::Active().RoundResults.GetFulfilledGoals();
 	if (rGoals.GetNumberOfIDs())
 	{
 		C4GoalDisplay *pGoalDisplay = new C4GoalDisplay(caMain.GetFromTop(C4GUI_IconExHgt));
@@ -152,15 +152,15 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	}
 	// league/network result, present or pending
 	fIsNetDone = false;
-	bool fHasNetResult = Game.RoundResults.HasNetResult();
+	bool fHasNetResult = C4Game::Active().RoundResults.HasNetResult();
 	const char *szNetResult = nullptr;
-	if (Game.Parameters.isLeague() || fHasNetResult)
+	if (C4Game::Active().Parameters.isLeague() || fHasNetResult)
 	{
 		if (fHasNetResult)
-			szNetResult = Game.RoundResults.GetNetResultString();
+			szNetResult = C4Game::Active().RoundResults.GetNetResultString();
 		else
 			szNetResult = LoadResStr("IDS_TEXT_LEAGUEWAITINGFOREVALUATIO");
-		pNetResultLabel = new C4GUI::Label(szNetResult, caMain.GetFromTop(Application.GraphicsResource.TextFont.GetLineHeight()*2, iMainTextWidth), ACenter, C4GUI_Caption2FontClr, nullptr, false, false, true);
+		pNetResultLabel = new C4GUI::Label(szNetResult, caMain.GetFromTop(C4Application::Instance().GraphicsResource.TextFont.GetLineHeight()*2, iMainTextWidth), ACenter, C4GUI_Caption2FontClr, nullptr, false, false, true);
 		AddElement(pNetResultLabel);
 		// only add label - contents and fIsNetDone will be set in next update
 	}
@@ -170,12 +170,12 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 		fIsNetDone = true;
 	}
 	// extra evaluation string area
-	const char *szCustomEvaluationStrings = Game.RoundResults.GetCustomEvaluationStrings();
+	const char *szCustomEvaluationStrings = C4Game::Active().RoundResults.GetCustomEvaluationStrings();
 	if (szCustomEvaluationStrings && *szCustomEvaluationStrings)
 	{
 		int32_t iMaxHgt = caMain.GetInnerHeight() / 3; // max 1/3rd of height for extra data
 		C4GUI::MultilineLabel *pCustomStrings = new C4GUI::MultilineLabel(caMain.GetFromTop(0 /* resized later*/, iMainTextWidth), 0,0, "    ", true, true);
-		pCustomStrings->AddLine(szCustomEvaluationStrings, &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
+		pCustomStrings->AddLine(szCustomEvaluationStrings, &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
 		C4Rect rcCustomStringBounds = pCustomStrings->GetBounds();
 		if (rcCustomStringBounds.Hgt > iMaxHgt)
 		{
@@ -184,7 +184,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 			rcCustomStringBounds.Hgt = iMaxHgt;
 			C4GUI::TextWindow *pCustomStringsWin = new C4GUI::TextWindow(rcCustomStringBounds, 0,0,0, 0,0,"    ",true, nullptr,0, true);
 			pCustomStringsWin->SetDecoration(false, false, nullptr, false);
-			pCustomStringsWin->AddTextLine(szCustomEvaluationStrings, &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
+			pCustomStringsWin->AddTextLine(szCustomEvaluationStrings, &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false, nullptr);
 			caMain.ExpandTop(-iMaxHgt);
 			AddElement(pCustomStringsWin);
 		}
@@ -198,7 +198,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	// player list area
 	C4GUI::ComponentAligner caPlayerArea(caMain.GetAll(), iIndentX1,0);
 	iPlrListCount = 1; bool fSepTeamLists = false;
-	if (Game.Teams.GetTeamCount() == 2 && !Game.Teams.IsAutoGenerateTeams())
+	if (C4Game::Active().Teams.GetTeamCount() == 2 && !C4Game::Active().Teams.IsAutoGenerateTeams())
 	{
 		// exactly two predefined teams: Use two player list boxes; one for each team
 		iPlrListCount = 2;
@@ -207,7 +207,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	ppPlayerLists.resize(iPlrListCount);
 	for (int32_t i=0; i<iPlrListCount; ++i)
 	{
-		ppPlayerLists[i] = new C4PlayerInfoListBox(caPlayerArea.GetGridCell(i,iPlrListCount,0,1), C4PlayerInfoListBox::PILBM_Evaluation, fSepTeamLists ? Game.Teams.GetTeamByIndex(i)->GetID() : 0);
+		ppPlayerLists[i] = new C4PlayerInfoListBox(caPlayerArea.GetGridCell(i,iPlrListCount,0,1), C4PlayerInfoListBox::PILBM_Evaluation, fSepTeamLists ? C4Game::Active().Teams.GetTeamByIndex(i)->GetID() : 0);
 		ppPlayerLists[i]->SetSelectionDiabled(true);
 		ppPlayerLists[i]->SetDecoration(false, nullptr, true, false);
 		AddElement(ppPlayerLists[i]);
@@ -222,20 +222,20 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 	btnContinue->SetToolTip(LoadResStr("IDS_DESC_CONTINUETHEROUNDWITHNOFUR"));
 	AddElement(btnContinue);
 	// convert continue button to "next mission" button if available
-	if (!Game.NextMission.empty())
+	if (!C4Game::Active().NextMission.empty())
 	{
 		// not available for regular replay and network clients, obviously
 		// it is available for films though, so you can create cinematics for adventures
-		if (Application.Control.isCtrlHost() || (Game.C4S.Head.Film == 2))
+		if (C4Application::Instance().Control.isCtrlHost() || (C4Game::Active().C4S.Head.Film == 2))
 		{
 			fHasNextMissionButton = true;
-			btnContinue->SetText(Game.NextMissionText.c_str());
-			btnContinue->SetToolTip(Game.NextMissionDesc.c_str());
+			btnContinue->SetText(C4Game::Active().NextMissionText.c_str());
+			btnContinue->SetToolTip(C4Game::Active().NextMissionDesc.c_str());
 		}
 	}
-	fIsQuitBtnVisible = fIsNetDone || !Application.Network.isHost();
+	fIsQuitBtnVisible = fIsNetDone || !C4Application::Instance().Network.isHost();
 	// updates
-	Application.Add(this);
+	C4Application::Instance().Add(this);
 	Update();
 	// initial focus on quit button if visible, so space/enter/low gamepad buttons quit
 	if (fIsQuitBtnVisible) SetFocus(btnExit, false);
@@ -243,7 +243,7 @@ C4GameOverDlg::C4GameOverDlg() : C4GUI::Dialog( (C4GUI::GetScreenWdt() < 800) ? 
 
 C4GameOverDlg::~C4GameOverDlg()
 {
-	Application.Remove(this);
+	C4Application::Instance().Remove(this);
 	is_shown = false;
 }
 
@@ -252,10 +252,10 @@ void C4GameOverDlg::Update()
 	for (int32_t i=0; i<iPlrListCount; ++i) ppPlayerLists[i]->Update();
 	if (pNetResultLabel)
 	{
-		SetNetResult(Game.RoundResults.GetNetResultString(), Game.RoundResults.GetNetResult(), Application.Network.getPendingStreamData(), Application.Network.isStreaming());
+		SetNetResult(C4Game::Active().RoundResults.GetNetResultString(), C4Game::Active().RoundResults.GetNetResult(), C4Application::Instance().Network.getPendingStreamData(), C4Application::Instance().Network.isStreaming());
 	}
 	// exit/continue button only visible for host if league streaming finished
-	bool fBtnsVisible = fIsNetDone || !Application.Network.isHost();
+	bool fBtnsVisible = fIsNetDone || !C4Application::Instance().Network.isHost();
 	if (fBtnsVisible != fIsQuitBtnVisible)
 	{
 		fIsQuitBtnVisible = fBtnsVisible;
@@ -275,7 +275,7 @@ void C4GameOverDlg::SetNetResult(const char *szResultString, C4RoundResults::Net
 		sResult += FormatString("[!]Transmitting record to league server... (%d kb remaining)", int(iPendingStreamingData/1024));
 	}
 	// message linebreak into box
-	std::string sBrokenResult = std::get<0>(Application.GraphicsResource.TextFont.BreakMessage(sResult.c_str(), pNetResultLabel->GetBounds().Wdt, true));
+	std::string sBrokenResult = std::get<0>(C4Application::Instance().GraphicsResource.TextFont.BreakMessage(sResult.c_str(), pNetResultLabel->GetBounds().Wdt, true));
 	pNetResultLabel->SetText(sBrokenResult.c_str(), false);
 
 	// all done?
@@ -295,7 +295,7 @@ void C4GameOverDlg::SetNetResult(const char *szResultString, C4RoundResults::Net
 void C4GameOverDlg::OnExitBtn(C4GUI::Control *btn)
 {
 	// callback: exit button pressed.
-	Application.QuitGame();
+	C4Application::Instance().QuitGame();
 	Close(false);
 }
 
@@ -305,8 +305,8 @@ void C4GameOverDlg::OnContinueBtn(C4GUI::Control *btn)
 	if (fHasNextMissionButton)
 	{
 		// switch to next mission if next mission button is pressed
-		Application.SetNextMission(Game.NextMission.c_str());
-		Application.QuitGame();
+		C4Application::Instance().SetNextMission(C4Game::Active().NextMission.c_str());
+		C4Application::Instance().QuitGame();
 	}
 	Close(true); // unpauses and deletes this object
 }
@@ -314,17 +314,17 @@ void C4GameOverDlg::OnContinueBtn(C4GUI::Control *btn)
 void C4GameOverDlg::OnShown()
 {
 	// close some other dialogs
-	Game.Scoreboard.HideDlg();
-	Application.FullScreen.CloseMenu();
-	for (C4Player *plr = Game.Players.First; plr; plr = plr->Next)
+	C4Game::Active().Scoreboard.HideDlg();
+	C4Application::Instance().FullScreen.CloseMenu();
+	for (C4Player *plr = C4Game::Active().Players.First; plr; plr = plr->Next)
 		plr->CloseMenu();
 	// pause game when round results dlg is shown
-	Game.Pause();
+	C4Game::Active().Pause();
 }
 
 void C4GameOverDlg::OnClosed(bool fOK)
 {
-	Game.Unpause();
+	C4Game::Active().Unpause();
 	typedef C4GUI::Dialog BaseClass;
 	BaseClass::OnClosed(fOK); // deletes this object!
 }

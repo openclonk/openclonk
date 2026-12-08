@@ -148,17 +148,17 @@ private:
 
 	void WorkerMain()
 	{
-		::Application.InteractiveThread.ThreadLog("UPnP init...");
+		C4Application::Instance().InteractiveThread.ThreadLog("UPnP init...");
 		if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)))
 		{
-			::Application.InteractiveThread.ThreadLog("UPnP fail (no COM).");
+			C4Application::Instance().InteractiveThread.ThreadLog("UPnP fail (no COM).");
 			return;
 		}
 
 		IUPnPNAT *nat = nullptr;
 		if (FAILED(CoCreateInstance(CLSID_UPnPNAT, nullptr, CLSCTX_INPROC_SERVER, IID_IUPnPNAT, reinterpret_cast<void **>(&nat))))
 		{
-			::Application.InteractiveThread.ThreadLog("UPnP fail (no service).");
+			C4Application::Instance().InteractiveThread.ThreadLog("UPnP fail (no service).");
 			CoUninitialize();
 			return;
 		}
@@ -169,11 +169,11 @@ private:
 		{
 			if (SUCCEEDED(nat->get_StaticPortMappingCollection(&mappings)) && mappings)
 			{
-				::Application.InteractiveThread.ThreadLog("UPnP: Got NAT port mapping table after %d tries", ctr + 1);
+				C4Application::Instance().InteractiveThread.ThreadLog("UPnP: Got NAT port mapping table after %d tries", ctr + 1);
 				break;
 			}
 			if (ctr == 2 && !upnp_hint.empty())
-				::Application.InteractiveThread.ThreadLog("%s", upnp_hint.c_str());
+				C4Application::Instance().InteractiveThread.ThreadLog("%s", upnp_hint.c_str());
 
 			std::unique_lock<std::mutex> lock(mtx);
 			if (cv.wait_for(lock, std::chrono::seconds(1), [this] { return stop; }))
@@ -190,7 +190,7 @@ private:
 				was_stopped = stop;
 			}
 			if (!was_stopped)
-				::Application.InteractiveThread.ThreadLog("UPnP fail (no mapping).");
+				C4Application::Instance().InteractiveThread.ThreadLog("UPnP fail (no mapping).");
 			CoUninitialize();
 			return;
 		}
@@ -231,7 +231,7 @@ private:
 		IStaticPortMapping *mapping = nullptr;
 		if (SUCCEEDED(mappings->Add(extport, proto, intport, client, VARIANT_TRUE, description, &mapping)) && mapping)
 		{
-			::Application.InteractiveThread.ThreadLog("UPnP: Successfully opened port %d->%s:%d (%s)", extport, local_ip.c_str(), intport, protocol == P_TCP ? "TCP" : "UDP");
+			C4Application::Instance().InteractiveThread.ThreadLog("UPnP: Successfully opened port %d->%s:%d (%s)", extport, local_ip.c_str(), intport, protocol == P_TCP ? "TCP" : "UDP");
 			added_mappings.insert(mapping);
 		}
 	}
@@ -250,7 +250,7 @@ private:
 			mapping->get_InternalClient(&client);
 			mapping->get_Protocol(&proto);
 			if (SUCCEEDED(mappings->Remove(extport, proto)))
-				::Application.InteractiveThread.ThreadLog("UPnP: Closed port %d->%s:%d (%s)", static_cast<int>(extport), WStrToString(client).c_str(), static_cast<int>(intport), WStrToString(proto).c_str());
+				C4Application::Instance().InteractiveThread.ThreadLog("UPnP: Closed port %d->%s:%d (%s)", static_cast<int>(extport), WStrToString(client).c_str(), static_cast<int>(intport), WStrToString(proto).c_str());
 			SafeRelease(mapping);
 		}
 		added_mappings.clear();

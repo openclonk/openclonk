@@ -64,17 +64,17 @@ C4ConsoleClientAction::C4ConsoleClientAction(int32_t client_id, const char *text
 
 void C4ConsoleClientAction::Execute()
 {
-	if (!Application.Control.isCtrlHost()) return;
+	if (!C4Application::Instance().Control.isCtrlHost()) return;
 	switch (op)
 	{
 	case C4ConsoleGUI::CO_Deactivate:
-		Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, false), CDT_Sync);
+		C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, false), CDT_Sync);
 		break;
 	case C4ConsoleGUI::CO_Activate:
-		Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, true), CDT_Sync);
+		C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(client_id, CUT_Activate, true), CDT_Sync);
 		break;
 	case C4ConsoleGUI::CO_Kick:
-		::Game.Clients.CtrlRemove(Game.Clients.getClientByID(client_id), LoadResStr("IDS_MSG_KICKBYMENU"));
+		C4Game::Active().Clients.CtrlRemove(C4Game::Active().Clients.getClientByID(client_id), LoadResStr("IDS_MSG_KICKBYMENU"));
 		break;
 	case C4ConsoleGUI::CO_None:
 		break;
@@ -92,9 +92,9 @@ C4ConsoleRemovePlayerAction::C4ConsoleRemovePlayerAction(int32_t player_num, con
 
 void C4ConsoleRemovePlayerAction::Execute()
 {
-	C4Player *plr = Game.Players.Get(player_num);
+	C4Player *plr = C4Game::Active().Players.Get(player_num);
 	if (!plr) return;
-	Application.Control.Input.Add(CID_PlrAction, C4ControlPlayerAction::Eliminate(plr));
+	C4Application::Instance().Control.Input.Add(CID_PlrAction, C4ControlPlayerAction::Eliminate(plr));
 }
 
 
@@ -108,7 +108,7 @@ C4ConsoleOpenViewportAction::C4ConsoleOpenViewportAction(int32_t player_num, con
 
 void C4ConsoleOpenViewportAction::Execute()
 {
-	Application.Viewports.CreateViewport(player_num);
+	C4Application::Instance().Viewports.CreateViewport(player_num);
 }
 
 
@@ -169,7 +169,7 @@ void C4ConsoleQtMainWindow::closeEvent(QCloseEvent *event)
 	ws_contents.SaveToFile(C4Config::Active().AtUserDataPath(C4CFN_EditorGeometry));
 	// Perform close
 	QMainWindow::closeEvent(event);
-	Application.Console.Close();
+	C4Application::Instance().Console.Close();
 }
 
 void C4ConsoleQtMainWindow::LoadGeometry()
@@ -197,7 +197,7 @@ void C4ConsoleQtMainWindow::LoadGeometry()
 void C4ConsoleQtMainWindow::PlayPressed(bool down)
 {
 	if (down)
-		Application.Console.DoPlay();
+		C4Application::Instance().Console.DoPlay();
 	else // cannot un-check by pressing again
 		state->ui.actionPlay->setChecked(true);
 }
@@ -205,16 +205,16 @@ void C4ConsoleQtMainWindow::PlayPressed(bool down)
 void C4ConsoleQtMainWindow::PausePressed(bool down)
 {
 	if (down)
-		Application.Console.DoHalt();
+		C4Application::Instance().Console.DoHalt();
 	else // can un-check by pressing again!
-		Application.Console.DoPlay();
+		C4Application::Instance().Console.DoPlay();
 }
 
 void C4ConsoleQtMainWindow::CursorGamePressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModePlay);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModePlay);
 	}
 	else
 	{
@@ -227,7 +227,7 @@ void C4ConsoleQtMainWindow::CursorSelectPressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeEdit);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeEdit);
 		// When the select cursor is activated, always show either the property dock
 		state->ui.propertyDockWidget->raise();
 	}
@@ -242,7 +242,7 @@ void C4ConsoleQtMainWindow::CursorCreateObjPressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeCreateObject);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeCreateObject);
 		// When the creator cursor is activated, always show the defintiion list
 		state->ui.creatorDockWidget->raise();
 	}
@@ -257,8 +257,8 @@ void C4ConsoleQtMainWindow::CursorDrawPenPressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeDraw);
-		Application.Console.ToolsDlg.SetTool(C4TLS_Brush, false);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeDraw);
+		C4Application::Instance().Console.ToolsDlg.SetTool(C4TLS_Brush, false);
 	}
 	else // cannot un-check by pressing again
 		state->ui.actionCursorDrawPen->setChecked(true);
@@ -268,8 +268,8 @@ void C4ConsoleQtMainWindow::CursorDrawLinePressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeDraw);
-		Application.Console.ToolsDlg.SetTool(C4TLS_Line, false);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeDraw);
+		C4Application::Instance().Console.ToolsDlg.SetTool(C4TLS_Line, false);
 	}
 	else // cannot un-check by pressing again
 		state->ui.actionCursorDrawLine->setChecked(true);
@@ -279,8 +279,8 @@ void C4ConsoleQtMainWindow::CursorDrawRectPressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeDraw);
-		Application.Console.ToolsDlg.SetTool(C4TLS_Rect, false);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeDraw);
+		C4Application::Instance().Console.ToolsDlg.SetTool(C4TLS_Rect, false);
 	}
 	else // cannot un-check by pressing again
 		state->ui.actionCursorDrawRect->setChecked(true);
@@ -290,8 +290,8 @@ void C4ConsoleQtMainWindow::CursorFillPressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeDraw);
-		Application.Console.ToolsDlg.SetTool(C4TLS_Fill, false);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeDraw);
+		C4Application::Instance().Console.ToolsDlg.SetTool(C4TLS_Fill, false);
 	}
 	else // cannot un-check by pressing again
 		state->ui.actionCursorFill->setChecked(true);
@@ -302,8 +302,8 @@ void C4ConsoleQtMainWindow::CursorPickerPressed(bool down)
 {
 	if (down)
 	{
-		Application.Console.EditCursor.SetMode(C4CNS_ModeDraw);
-		Application.Console.ToolsDlg.SetTool(C4TLS_Picker, false);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeDraw);
+		C4Application::Instance().Console.ToolsDlg.SetTool(C4TLS_Picker, false);
 	}
 	else // cannot un-check by pressing again
 		state->ui.actionCursorPicker->setChecked(true);
@@ -312,7 +312,7 @@ void C4ConsoleQtMainWindow::CursorPickerPressed(bool down)
 void C4ConsoleQtMainWindow::DynamicLandscapePressed(bool down)
 {
 	if (down)
-		Application.Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Dynamic, false);
+		C4Application::Instance().Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Dynamic, false);
 	else // cannot un-check by pressing again
 		state->ui.actionDynamicLandscape->setChecked(true);
 }
@@ -320,7 +320,7 @@ void C4ConsoleQtMainWindow::DynamicLandscapePressed(bool down)
 void C4ConsoleQtMainWindow::StaticLandscapePressed(bool down)
 {
 	if (down)
-		Application.Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Static, false);
+		C4Application::Instance().Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Static, false);
 	else // cannot un-check by pressing again
 		state->ui.actionStaticLandscape->setChecked(true);
 }
@@ -328,7 +328,7 @@ void C4ConsoleQtMainWindow::StaticLandscapePressed(bool down)
 void C4ConsoleQtMainWindow::StaticFlatLandscapePressed(bool down)
 {
 	if (down)
-		Application.Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Static, true);
+		C4Application::Instance().Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Static, true);
 	else // cannot un-check by pressing again
 		state->ui.actionStaticFlatLandscape->setChecked(true);
 }
@@ -336,14 +336,14 @@ void C4ConsoleQtMainWindow::StaticFlatLandscapePressed(bool down)
 void C4ConsoleQtMainWindow::ExactLandscapePressed(bool down)
 {
 	if (down)
-		Application.Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Exact, false);
+		C4Application::Instance().Console.ToolsDlg.SetLandscapeMode(LandscapeMode::Exact, false);
 	else // cannot un-check by pressing again
 		state->ui.actionExactLandscape->setChecked(true);
 }
 
 void C4ConsoleQtMainWindow::DrawSizeChanged(int newval)
 {
-	Application.Console.ToolsDlg.SetGrade(newval);
+	C4Application::Instance().Console.ToolsDlg.SetGrade(newval);
 }
 
 void C4ConsoleQtMainWindow::OpenTranslationsOverview()
@@ -365,34 +365,34 @@ void C4ConsoleQtMainWindow::OpenTranslationsOverview()
 }
 
 // File menu
-void C4ConsoleQtMainWindow::FileNew() { Application.Console.FileNew(); }
-void C4ConsoleQtMainWindow::FileOpen() { Application.Console.FileOpen(nullptr, false); }
-void C4ConsoleQtMainWindow::FileOpenInNetwork() { Application.Console.FileOpen(nullptr, true); }
-void C4ConsoleQtMainWindow::FileOpenWithPlayers() { Application.Console.FileOpenWPlrs(); }
-void C4ConsoleQtMainWindow::FileRecord() { Application.Console.FileRecord(); }
-void C4ConsoleQtMainWindow::FileSave() { Application.Console.FileSave(); }
-void C4ConsoleQtMainWindow::FileSaveAs() { Application.Console.FileSaveAs(false); }
-void C4ConsoleQtMainWindow::FileSaveGameAs() { Application.Console.FileSaveAs(true); }
-void C4ConsoleQtMainWindow::FileExportPacked() { Application.Console.FileSaveAs(false, true); }
-void C4ConsoleQtMainWindow::FileClose() { Application.Console.FileClose(); }
-void C4ConsoleQtMainWindow::FileQuit() { Application.Console.FileQuit(); }
+void C4ConsoleQtMainWindow::FileNew() { C4Application::Instance().Console.FileNew(); }
+void C4ConsoleQtMainWindow::FileOpen() { C4Application::Instance().Console.FileOpen(nullptr, false); }
+void C4ConsoleQtMainWindow::FileOpenInNetwork() { C4Application::Instance().Console.FileOpen(nullptr, true); }
+void C4ConsoleQtMainWindow::FileOpenWithPlayers() { C4Application::Instance().Console.FileOpenWPlrs(); }
+void C4ConsoleQtMainWindow::FileRecord() { C4Application::Instance().Console.FileRecord(); }
+void C4ConsoleQtMainWindow::FileSave() { C4Application::Instance().Console.FileSave(); }
+void C4ConsoleQtMainWindow::FileSaveAs() { C4Application::Instance().Console.FileSaveAs(false); }
+void C4ConsoleQtMainWindow::FileSaveGameAs() { C4Application::Instance().Console.FileSaveAs(true); }
+void C4ConsoleQtMainWindow::FileExportPacked() { C4Application::Instance().Console.FileSaveAs(false, true); }
+void C4ConsoleQtMainWindow::FileClose() { C4Application::Instance().Console.FileClose(); }
+void C4ConsoleQtMainWindow::FileQuit() { C4Application::Instance().Console.FileQuit(); }
 
 void C4ConsoleQtMainWindow::FileReInitScenario()
 {
-	Application.Control.DoInput(CID_ReInitScenario, std::make_unique<C4ControlReInitScenario>(), CDT_Decide);
+	C4Application::Instance().Control.DoInput(CID_ReInitScenario, std::make_unique<C4ControlReInitScenario>(), CDT_Decide);
 }
 
 // Player menu
-void C4ConsoleQtMainWindow::PlayerJoin() { Application.Console.PlayerJoin(); }
+void C4ConsoleQtMainWindow::PlayerJoin() { C4Application::Instance().Console.PlayerJoin(); }
 // Window menu
-void C4ConsoleQtMainWindow::ViewportNew() { Application.Console.ViewportNew(); }
+void C4ConsoleQtMainWindow::ViewportNew() { C4Application::Instance().Console.ViewportNew(); }
 // Help menu
-void C4ConsoleQtMainWindow::HelpAbout() { Application.Console.HelpAbout(); }
+void C4ConsoleQtMainWindow::HelpAbout() { C4Application::Instance().Console.HelpAbout(); }
 
 void C4ConsoleQtMainWindow::HelpToggle(bool enabled)
 {
 	C4Config::Active().Developer.ShowHelp = enabled;
-	Application.Console.EditCursor.InvalidateSelection();
+	C4Application::Instance().Console.EditCursor.InvalidateSelection();
 	repaint();
 }
 
@@ -400,14 +400,14 @@ void C4ConsoleQtMainWindow::HelpToggle(bool enabled)
 void C4ConsoleQtMainWindow::MainConsoleEditEnter()
 {
 	QLineEdit *main_console_edit = state->ui.consoleInputBox->lineEdit();
-	Application.Console.RegisterRecentInput(main_console_edit->text().toUtf8(), C4Console::MRU_Scenario);
-	Application.Console.In(main_console_edit->text().toUtf8());
+	C4Application::Instance().Console.RegisterRecentInput(main_console_edit->text().toUtf8(), C4Console::MRU_Scenario);
+	C4Application::Instance().Console.In(main_console_edit->text().toUtf8());
 }
 
 void C4ConsoleQtMainWindow::PropertyConsoleEditEnter()
 {
 	QLineEdit *property_console_edit = state->ui.propertyInputBox->lineEdit();
-	Application.Console.EditCursor.In(property_console_edit->text().toUtf8());
+	C4Application::Instance().Console.EditCursor.In(property_console_edit->text().toUtf8());
 }
 
 // View selection changes
@@ -429,7 +429,7 @@ void C4ConsoleQtMainWindow::OnObjectListSelectionChanged(const QItemSelection & 
 void C4ConsoleQtMainWindow::AscendPropertyPath()
 {
 	state->property_model->AscendPath();
-	Application.Console.EditCursor.InvalidateSelection();
+	C4Application::Instance().Console.EditCursor.InvalidateSelection();
 }
 
 void C4ConsoleQtMainWindow::AddArrayElement()
@@ -448,17 +448,17 @@ bool C4ConsoleQtMainWindow::HandleEditorKeyDown(QKeyEvent *event)
 	switch (event->key())
 	{
 	case Qt::Key_Delete:
-		Application.Console.EditCursor.Delete();
+		C4Application::Instance().Console.EditCursor.Delete();
 		return true;
 	case Qt::Key_F2:
-		Application.Console.EditCursor.Duplicate();
+		C4Application::Instance().Console.EditCursor.Duplicate();
 		return true;
 	}
 	uint32_t shift = 0;
 	if (event->modifiers() & Qt::AltModifier) shift |= MK_ALT;
 	if (event->modifiers() & Qt::ControlModifier) shift |= MK_CONTROL;
 	if (event->modifiers() & Qt::ShiftModifier) shift |= MK_SHIFT;
-	Application.Console.EditCursor.KeyDown(event->nativeScanCode(), shift);
+	C4Application::Instance().Console.EditCursor.KeyDown(event->nativeScanCode(), shift);
 	// key not handled (ignore shift handling done in EditCursor)
 	return false;
 }
@@ -469,7 +469,7 @@ bool C4ConsoleQtMainWindow::HandleEditorKeyUp(QKeyEvent *event)
 	if (event->modifiers() & Qt::AltModifier) shift |= MK_ALT;
 	if (event->modifiers() & Qt::ControlModifier) shift |= MK_CONTROL;
 	if (event->modifiers() & Qt::ShiftModifier) shift |= MK_SHIFT;
-	Application.Console.EditCursor.KeyUp(event->nativeScanCode(), shift);
+	C4Application::Instance().Console.EditCursor.KeyUp(event->nativeScanCode(), shift);
 	// key not handled (ignore shift handling done in EditCursor)
 	return false;
 }
@@ -493,16 +493,16 @@ void C4ConsoleQtMainWindow::ForegroundMaterialChanged(const QString &new_selecti
 {
 	QString mat, tex;
 	SplitMaterialTexture(new_selection, &mat, &tex);
-	if (mat.size() > 0) Application.Console.ToolsDlg.SelectMaterial(mat.toUtf8(), true);
-	if (tex.size() > 0) Application.Console.ToolsDlg.SelectTexture(tex.toUtf8(), true);
+	if (mat.size() > 0) C4Application::Instance().Console.ToolsDlg.SelectMaterial(mat.toUtf8(), true);
+	if (tex.size() > 0) C4Application::Instance().Console.ToolsDlg.SelectTexture(tex.toUtf8(), true);
 }
 
 void C4ConsoleQtMainWindow::BackgroundMaterialChanged(const QString &new_selection)
 {
 	QString mat, tex;
 	SplitMaterialTexture(new_selection, &mat, &tex);
-	if (mat.size() > 0) Application.Console.ToolsDlg.SelectBackMaterial(mat.toUtf8(), true);
-	if (tex.size() > 0) Application.Console.ToolsDlg.SelectBackTexture(tex.toUtf8(), true);
+	if (mat.size() > 0) C4Application::Instance().Console.ToolsDlg.SelectBackMaterial(mat.toUtf8(), true);
+	if (tex.size() > 0) C4Application::Instance().Console.ToolsDlg.SelectBackTexture(tex.toUtf8(), true);
 }
 
 void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
@@ -527,23 +527,23 @@ void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
 	else if (link.startsWith("open:"))
 	{
 		QString open_file = link.mid(5);
-		Application.Console.FileOpen(open_file.toUtf8());
+		C4Application::Instance().Console.FileOpen(open_file.toUtf8());
 	}
 }
 
 void C4ConsoleQtMainWindow::SelectionDelete()
 {
-	Application.Console.EditCursor.Delete();
+	C4Application::Instance().Console.EditCursor.Delete();
 }
 
 void C4ConsoleQtMainWindow::SelectionDuplicate()
 {
-	Application.Console.EditCursor.Duplicate();
+	C4Application::Instance().Console.EditCursor.Duplicate();
 }
 
 void C4ConsoleQtMainWindow::SelectionEjectContents()
 {
-	Application.Console.EditCursor.GrabContents();
+	C4Application::Instance().Console.EditCursor.GrabContents();
 }
 
 void C4ConsoleQtMainWindow::FocusGlobalScriptBox()
@@ -829,7 +829,7 @@ void C4ConsoleGUIState::UpdateActionStates()
 	bool has_draw_tools = enabled && landscape_mode != LandscapeMode::Dynamic;
 	bool has_exact_draw_tools = enabled && landscape_mode == LandscapeMode::Exact;
 	bool is_drawing = has_draw_tools && editcursor_mode == C4CNS_ModeDraw;
-	bool is_lobby = Application.Network.isLobbyActive();
+	bool is_lobby = C4Application::Instance().Network.isLobbyActive();
 	ui.actionFileNew->setEnabled(!enabled);
 	ui.actionFileReInitScenario->setEnabled(enabled);
 	ui.actionPlay->setEnabled(enabled || is_lobby);
@@ -1015,7 +1015,7 @@ void C4ConsoleGUIState::PropertyDlgUpdate(C4EditCursorSelection &rSelection, boo
 			ui.propertyTable->expand(property_model->index(0, 0, QModelIndex()));
 			UpdateActionObject(new_list->GetObject());
 		}
-		else if (Application.Console.EditCursor.IsSelectionInvalidated())
+		else if (C4Application::Instance().Console.EditCursor.IsSelectionInvalidated())
 		{
 			property_model->UpdateValue(false);
 		}
@@ -1041,14 +1041,14 @@ void C4ConsoleGUIState::PropertyDlgUpdate(C4EditCursorSelection &rSelection, boo
 			ui.arrayRemoveButton->setDisabled(is_readonly || ui.propertyTable->selectionModel()->selectedRows().empty());
 		}
 		ui.propertyTable->setEnabled(true);
-		Application.Console.EditCursor.ValidateSelection();
+		C4Application::Instance().Console.EditCursor.ValidateSelection();
 	}
 	ui.arrayAddButton->setVisible(is_array);
 	ui.arrayRemoveButton->setVisible(is_array);
 	// Function update in script combo box
 	if (force_function_update)
 	{
-		auto suggestions = Application.Console.GetScriptSuggestions(rSelection.GetObject(), C4Console::MRU_Object);
+		auto suggestions = C4Application::Instance().Console.GetScriptSuggestions(rSelection.GetObject(), C4Console::MRU_Object);
 		SetComboItems(ui.propertyInputBox, suggestions);
 	}
 }
@@ -1068,18 +1068,18 @@ void C4ConsoleGUIState::OnCreatorSelectionChanged(const QItemSelection & selecte
 	auto deselected_indexes = deselected.indexes();
 	for (const QModelIndex &item : deselected_indexes)
 		if ((def = definition_list_model->GetDefByModelIndex(item)))
-			Application.Console.EditCursor.RemoveFromSelection(def);
+			C4Application::Instance().Console.EditCursor.RemoveFromSelection(def);
 	auto selected_indexes = selected.indexes();
 	for (const QModelIndex &item : selected_indexes)
 		if ((def = definition_list_model->GetDefByModelIndex(item)))
-			Application.Console.EditCursor.AddToSelection(def);
-	Application.Console.EditCursor.OnSelectionChanged(true);
+			C4Application::Instance().Console.EditCursor.AddToSelection(def);
+	C4Application::Instance().Console.EditCursor.OnSelectionChanged(true);
 	// Switching to def selection mode: Remove any non-defs from selection
 	if (!selected.empty())
 	{
 		ui.objectListView->selectionModel()->clearSelection();
 		// ...and switch to creator mode
-		Application.Console.EditCursor.SetMode(C4CNS_ModeCreateObject);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeCreateObject);
 	}
 }
 
@@ -1090,17 +1090,17 @@ void C4ConsoleGUIState::OnObjectListSelectionChanged(const QItemSelection & sele
 	C4PropList *p;
 	for (const QModelIndex &item : deselected.indexes())
 		if ((p = object_list_model->GetItemByModelIndex(item)))
-			Application.Console.EditCursor.RemoveFromSelection(p);
+			C4Application::Instance().Console.EditCursor.RemoveFromSelection(p);
 	for (const QModelIndex &item : selected.indexes())
 		if ((p = object_list_model->GetItemByModelIndex(item)))
-			Application.Console.EditCursor.AddToSelection(p);
-	Application.Console.EditCursor.OnSelectionChanged(true);
+			C4Application::Instance().Console.EditCursor.AddToSelection(p);
+	C4Application::Instance().Console.EditCursor.OnSelectionChanged(true);
 	// Switching to object/effect selection mode: Remove any non-objects/effects from selection
 	if (!selected.empty()) 
 	{
 		ui.creatorTreeView->selectionModel()->clearSelection();
 		// ...and switch to editing mode
-		Application.Console.EditCursor.SetMode(C4CNS_ModeEdit);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeEdit);
 	}
 }
 
@@ -1109,7 +1109,7 @@ void C4ConsoleGUIState::SetObjectSelection(class C4EditCursorSelection &rSelecti
 	if (!window.get()) return;
 	// Callback from EditCursor when selection was changed e.g. from viewport
 	// Reflect selection change in object and definition view
-	C4Def *creator_def = Application.Console.EditCursor.GetCreatorDef();
+	C4Def *creator_def = C4Application::Instance().Console.EditCursor.GetCreatorDef();
 	++is_object_selection_updating;
 	ui.objectListView->selectionModel()->clearSelection();
 	ui.creatorTreeView->selectionModel()->clearSelection();
@@ -1142,10 +1142,10 @@ void C4ConsoleGUIState::SetObjectSelection(class C4EditCursorSelection &rSelecti
 	}
 	if (last_idx_obj.isValid()) ui.objectListView->scrollTo(last_idx_obj);
 	if (last_idx_def.isValid()) ui.creatorTreeView->scrollTo(last_idx_def);
-	else if (Application.Console.EditCursor.GetMode() == C4CNS_ModeCreateObject)
+	else if (C4Application::Instance().Console.EditCursor.GetMode() == C4CNS_ModeCreateObject)
 	{
 		// Switch away from creator tool if user selected a non-definition
-		Application.Console.EditCursor.SetMode(C4CNS_ModeEdit);
+		C4Application::Instance().Console.EditCursor.SetMode(C4CNS_ModeEdit);
 	}
 	// Sync creator selection
 	if (creator_idx.isValid()) ui.creatorTreeView->selectionModel()->select(creator_idx, QItemSelectionModel::Current);
@@ -1159,7 +1159,7 @@ void C4ConsoleGUIState::OnCreatorCurrentChanged(const QModelIndex & current, con
 	if (!definition_list_model) return;
 	C4Def *new_def = definition_list_model->GetDefByModelIndex(current);
 	//if (new_def) Application.Console.EditCursor.SetMode(C4CNS_ModeCreateObject); - done by selection change
-	Application.Console.EditCursor.SetCreatorDef(new_def); // set or clear def in EditCursor
+	C4Application::Instance().Console.EditCursor.SetCreatorDef(new_def); // set or clear def in EditCursor
 }
 
 bool C4ConsoleGUIState::CreateNewScenario(std::string *out_filename, bool *out_host_as_network)
@@ -1287,10 +1287,10 @@ void C4ConsoleGUIState::UpdateActionObject(C4Object *new_action_object)
 			{
 				// Action execution. Replace %player% by first local player.
 				std::string script_command_cpy = script_command->GetData();
-				C4Player *local_player = Game.Players.GetLocalByIndex(0);
+				C4Player *local_player = C4Game::Active().Players.GetLocalByIndex(0);
 				int32_t local_player_number = local_player ? local_player->Number : NO_OWNER;
 				ReplaceAll(script_command_cpy, "%player%", FormatString("%d", (int)local_player_number));
-				Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script_command_cpy.c_str(), object_number, false, select_returned_object));
+				C4Application::Instance().Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script_command_cpy.c_str(), object_number, false, select_returned_object));
 			});
 		}
 		ui.objectActionPanel->addWidget(btn, row, column);

@@ -33,7 +33,7 @@ namespace C4GUI
 	void Label::DrawElement(C4TargetFacet &cgo)
 	{
 		// print out
-		Application.pDraw->TextOut(sText.c_str()
+		C4Application::Instance().pDraw->TextOut(sText.c_str()
 , *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX, rcBounds.y + cgo.TargetY, dwFgClr, iAlign, fMarkup);
 	}
 
@@ -43,7 +43,7 @@ namespace C4GUI
 		// make color readable
 		if (fMakeReadableOnBlack) MakeColorReadableOnBlack(dwFgClr);
 		// default font
-		if (!this->pFont) this->pFont = &Application.GraphicsResource.TextFont;
+		if (!this->pFont) this->pFont = &C4Application::Instance().GraphicsResource.TextFont;
 		// set top
 		rcBounds.y = iTop;
 		// update text
@@ -57,7 +57,7 @@ namespace C4GUI
 		if (fMakeReadableOnBlack) MakeColorReadableOnBlack(dwFgClr);
 		this->rcBounds = rcBounds;
 		// default font
-		if (!this->pFont) this->pFont = &Application.GraphicsResource.TextFont;
+		if (!this->pFont) this->pFont = &C4Application::Instance().GraphicsResource.TextFont;
 		// set x0
 		UpdateOwnPos();
 		// update text
@@ -139,7 +139,7 @@ namespace C4GUI
 	void WoodenLabel::DrawElement(C4TargetFacet &cgo)
 	{
 		// draw wood
-		DrawBar(cgo, Application.GraphicsResource.barCaption);
+		DrawBar(cgo, C4Application::Instance().GraphicsResource.barCaption);
 		// draw symbol
 		if (fctIcon.Surface)
 		{
@@ -171,16 +171,16 @@ namespace C4GUI
 			iXOff -= iScrollPos;
 		}
 		// print out text; clipped
-		Application.pDraw->StorePrimaryClipper();
-		Application.pDraw->SetPrimaryClipperZoomed(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
-		Application.pDraw->TextOut(sText.c_str()
+		C4Application::Instance().pDraw->StorePrimaryClipper();
+		C4Application::Instance().pDraw->SetPrimaryClipperZoomed(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
+		C4Application::Instance().pDraw->TextOut(sText.c_str()
 , *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetFontHeight())/2-1, dwFgClr, iAlign);
-		Application.pDraw->RestorePrimaryClipper();
+		C4Application::Instance().pDraw->RestorePrimaryClipper();
 	}
 
 	int32_t WoodenLabel::GetDefaultHeight(CStdFont *pUseFont)
 	{
-		if (!pUseFont) pUseFont = &(Application.GraphicsResource.TextFont);
+		if (!pUseFont) pUseFont = &(C4Application::Instance().GraphicsResource.TextFont);
 		return std::max<int32_t>(pUseFont->GetFontHeight(), C4GUI_MinWoodBarHgt);
 	}
 
@@ -217,7 +217,7 @@ namespace C4GUI
 	{
 		// get clipping
 		float iClipX, iClipY, iClipX2, iClipY2;
-		Application.pDraw->GetPrimaryClipperZoomed(iClipX, iClipY, iClipX2, iClipY2);
+		C4Application::Instance().pDraw->GetPrimaryClipperZoomed(iClipX, iClipY, iClipX2, iClipY2);
 		// draw all lines
 		int32_t iIndex = 0; const char *szLine;
 		int32_t iY = rcBounds.y + cgo.TargetY;
@@ -232,7 +232,7 @@ namespace C4GUI
 			if (iY >= iClipY-iFontLineHeight)
 			{
 				// draw line
-				Application.pDraw->TextOut(szLine, *pLineFont, 1.0f, cgo.Surface, rcBounds.x + cgo.TargetX, iY, dwLineClr, ALeft, fMarkup);
+				C4Application::Instance().pDraw->TextOut(szLine, *pLineFont, 1.0f, cgo.Surface, rcBounds.x + cgo.TargetX, iY, dwLineClr, ALeft, fMarkup);
 			}
 			// advance line
 			iY += iFontLineHeight;
@@ -294,8 +294,8 @@ namespace C4GUI
 		// draw horizontal line
 		int32_t iX1 = rcBounds.x + cgo.TargetX, iX2 = iX1 + rcBounds.Wdt,
 		              iY = rcBounds.y + cgo.TargetY;
-		Application.pDraw->DrawLineDw(cgo.Surface, (float)(iX1+1), (float)(iY+1), (float)(iX2-1), (float)(iY+1), dwShadowClr);
-		Application.pDraw->DrawLineDw(cgo.Surface, (float)iX1, (float)iY, (float)(iX2-2), (float)iY, dwClr);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)(iX1+1), (float)(iY+1), (float)(iX2-1), (float)(iY+1), dwShadowClr);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float)iX1, (float)iY, (float)(iX2-2), (float)iY, dwClr);
 	}
 
 
@@ -306,16 +306,16 @@ namespace C4GUI
 	{
 		// do not draw in negative progress
 		if (iProgress<0) return;
-		CStdFont &rFont = Application.GraphicsResource.TextFont;
+		CStdFont &rFont = C4Application::Instance().GraphicsResource.TextFont;
 		// draw border
 		Draw3DFrame(cgo);
 		// calc progress width
 		int32_t iProgressWdt = (rcBounds.Wdt-4) * iProgress / iMax;
 		// draw progress
-		Application.GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
+		C4Application::Instance().GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
 		// print out progress text
 		std::string szPrg = FormatString("%i%%", 100 * iProgress / iMax);
-		Application.pDraw->TextOut(szPrg.c_str(),
+		C4Application::Instance().pDraw->TextOut(szPrg.c_str(),
  rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetFontHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
 	}
 
@@ -437,9 +437,9 @@ namespace C4GUI
 		C4Facet *rFacet;
 		switch (icoIconIndex & ~0xff)
 		{
-		case Ico_Extended:    rFacet = &Application.GraphicsResource.fctIconsEx; break;
-		case Ico_Controller:  rFacet = &Application.GraphicsResource.fctControllerIcons; break;
-		default:              rFacet = &Application.GraphicsResource.fctIcons;
+		case Ico_Extended:    rFacet = &C4Application::Instance().GraphicsResource.fctIconsEx; break;
+		case Ico_Controller:  rFacet = &C4Application::Instance().GraphicsResource.fctControllerIcons; break;
+		default:              rFacet = &C4Application::Instance().GraphicsResource.fctIcons;
 		}
 		icoIconIndex = Icons(icoIconIndex & 0xff);
 		int32_t iXMax, iYMax;
@@ -529,7 +529,7 @@ namespace C4GUI
 	void TextWindow::DrawElement(C4TargetFacet &cgo)
 	{
 		// draw background
-		if (fDrawBackground) Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt-1+cgo.TargetX,rcBounds.y+rcBounds.Hgt-1+cgo.TargetY,0x7f000000);
+		if (fDrawBackground) C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt-1+cgo.TargetX,rcBounds.y+rcBounds.Hgt-1+cgo.TargetY,0x7f000000);
 		// draw frame
 		if (fDrawFrame) Draw3DFrame(cgo);
 	}

@@ -231,7 +231,7 @@ void C4PropertyDelegateStringEditor::OpenLocalizationDialogue()
 		// Make sure we're using a localized string
 		if (value.GetType() != C4V_PropList)
 		{
-			C4PropList *value_proplist = ::Game.AllocateTranslatedString();
+			C4PropList *value_proplist = C4Game::Active().AllocateTranslatedString();
 			if (value.GetType() == C4V_String)
 			{
 				C4String *lang = C4StringTable::Active().RegString(lang_code);
@@ -240,7 +240,7 @@ void C4PropertyDelegateStringEditor::OpenLocalizationDialogue()
 			value = C4VPropList(value_proplist);
 		}
 		// Open dialogue on value
-		localization_dialogue = std::make_unique<C4ConsoleQtLocalizeStringDlg>(Application.Console.GetState()->window.get(), value);
+		localization_dialogue = std::make_unique<C4ConsoleQtLocalizeStringDlg>(C4Application::Instance().Console.GetState()->window.get(), value);
 		connect(localization_dialogue.get(), &C4ConsoleQtLocalizeStringDlg::accepted, this, [this]() {
 			// Usually, the proplist owned by localization_dialogue is the same as this->value
 			// However, it may have changed if there was an update call that modified the value while the dialogue was open
@@ -282,7 +282,7 @@ void C4PropertyDelegateStringEditor::StoreEditedText()
 			C4PropList *value_proplist = this->value.getPropList();
 			if (!value_proplist)
 			{
-				value_proplist = ::Game.AllocateTranslatedString();
+				value_proplist = C4Game::Active().AllocateTranslatedString();
 			}
 			C4String *lang = C4StringTable::Active().RegString(lang_code);
 			value_proplist->SetPropertyByS(lang, text_value);
@@ -303,7 +303,7 @@ void C4PropertyDelegateStringEditor::SetValue(const C4Value &val)
 	C4Value language;
 	if (localization_button)
 	{
-		s = ::Game.GetTranslatedString(val, &language, true);
+		s = C4Game::Active().GetTranslatedString(val, &language, true);
 		C4String *language_string = language.getStr();
 		lang_code = (language_string ? language_string->GetData() : C4Config::Active().General.LanguageEx).substr(0, 2);
 		QFontMetrics fm(localization_button->font());
@@ -388,7 +388,7 @@ QWidget *C4PropertyDelegateString::CreateEditor(const C4PropertyDelegateFactory 
 QString C4PropertyDelegateString::GetDisplayString(const C4Value &v, C4Object *obj, bool short_names) const
 {
 	// Raw string without ""
-	C4String *s = translatable ? ::Game.GetTranslatedString(v, nullptr, true) : v.getStr();
+	C4String *s = translatable ? C4Game::Active().GetTranslatedString(v, nullptr, true) : v.getStr();
 	return QString(s ? s->GetCStr() : "");
 }
 
@@ -490,7 +490,7 @@ QWidget *C4PropertyDelegateDescendPath::CreateEditor(const class C4PropertyDeleg
 			// No info proplist: Fall back to regular proplist viewing mode
 			if (!info_proplist) info_proplist = val.getPropList();
 			this->factory->GetPropertyModel()->DescendPath(val, info_proplist, descend_property_path);
-			Application.Console.EditCursor.InvalidateSelection();
+			C4Application::Instance().Console.EditCursor.InvalidateSelection();
 		}
 	});
 	if (by_selection && edit_on_selection) editor->button_pending = true;
@@ -699,7 +699,7 @@ QWidget *C4PropertyDelegateEffect::CreateEditor(const class C4PropertyDelegateFa
 		{
 			// Effect OK. Edit it.
 			this->factory->GetPropertyModel()->DescendPath(effect_val, effect_proplist, editor->property_path);
-			Application.Console.EditCursor.InvalidateSelection();
+			C4Application::Instance().Console.EditCursor.InvalidateSelection();
 		}
 	});
 	return peditor.release();
@@ -911,8 +911,8 @@ C4DeepQComboBox::C4DeepQComboBox(QWidget *parent, C4StyledItemDelegateWithButton
 	{
 		C4Object *obj = nullptr;
 		int32_t obj_number = this->model()->data(index, ObjectHighlightRole).toInt();
-		if (obj_number) obj = Game.Objects.SafeObjectPointer(obj_number);
-		Application.Console.EditCursor.SetHighlightedObject(obj);
+		if (obj_number) obj = C4Game::Active().Objects.SafeObjectPointer(obj_number);
+		C4Application::Instance().Console.EditCursor.SetHighlightedObject(obj);
 	});
 	// New item selection through combo box: Update model position
 	connect(this, static_cast<void(QComboBox::*)(int)>(&QComboBox::activated),
@@ -977,7 +977,7 @@ void C4DeepQComboBox::showPopup()
 void C4DeepQComboBox::hidePopup()
 {
 	// Cleanup tree combobox
-	Application.Console.EditCursor.SetHighlightedObject(nullptr);
+	C4Application::Instance().Console.EditCursor.SetHighlightedObject(nullptr);
 	setIconSize(QSize(0, 0));
 	QComboBox::hidePopup();
 }
@@ -1692,7 +1692,7 @@ C4PropertyDelegateDef::C4PropertyDelegateDef(const C4PropertyDelegateFactory *fa
 	if (filter_property)
 	{
 		// With filter just create a flat list
-		std::vector<C4Def *> defs = Game.Definitions.GetAllDefs(filter_property);
+		std::vector<C4Def *> defs = C4Game::Active().Definitions.GetAllDefs(filter_property);
 		std::sort(defs.begin(), defs.end(), [](C4Def *a, C4Def *b) -> bool {
 			return strcmp(a->GetName(), b->GetName()) < 0;
 		});
@@ -1770,7 +1770,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 	ClearOptions();
 	// Get matching objects first
 	std::vector<C4Object *> objects;
-	for (C4Object *obj : Game.Objects) if (obj->Status)
+	for (C4Object *obj : C4Game::Active().Objects) if (obj->Status)
 	{
 		C4Value filter_val;
 		if (filter)
@@ -1783,7 +1783,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 	// Get list sorted by distance from selected object
 	std::vector<C4Object *> objects_by_distance;
 	int32_t cx=0, cy=0;
-	if (Application.Console.EditCursor.GetCurrentSelectionPosition(&cx, &cy))
+	if (C4Application::Instance().Console.EditCursor.GetCurrentSelectionPosition(&cx, &cy))
 	{
 		objects_by_distance = objects;
 		auto ObjDist = [cx, cy](C4Object *o) { return (o->GetX() - cx)*(o->GetX() - cx) + (o->GetY() - cy)*(o->GetY() - cy); };
@@ -1864,7 +1864,7 @@ C4PropertyDelegateSound::C4PropertyDelegateSound(const C4PropertyDelegateFactory
 	// Add none-option
 	AddConstOption(C4StringTable::Active().RegString("nil"), C4VNull);
 	// Add all sounds as options
-	for (C4SoundEffect *fx = ::Application.SoundSystem.GetFirstSound(); fx; fx = fx->Next)
+	for (C4SoundEffect *fx = C4Application::Instance().SoundSystem.GetFirstSound(); fx; fx = fx->Next)
 	{
 		// Extract group name as path to sound, replacing "::" by "/" for enum groups
 		std::string full_name_s(fx->GetFullName());
@@ -2039,7 +2039,7 @@ QWidget *C4PropertyDelegateC4ValueInput::CreateEditor(const class C4PropertyDele
 		if (val.getPropList() || val.getArray())
 		{
 			this->factory->GetPropertyModel()->DescendPath(val, val.getPropList(), editor->property_path);
-			Application.Console.EditCursor.InvalidateSelection();
+			C4Application::Instance().Console.EditCursor.InvalidateSelection();
 		}
 	});
 	// Selection in child enum: Direct focus
@@ -2333,13 +2333,13 @@ void C4PropertyDelegateGraph::ConnectSignals(C4ConsoleQtShape *shape, const C4Pr
 	C4ConsoleQtGraph *shape_graph = static_cast<C4ConsoleQtGraph *>(shape);
 	connect(shape_graph, &C4ConsoleQtGraph::GraphEdit, this, [this, property_path](C4ControlEditGraph::Action action, int32_t index, int32_t x, int32_t y) {
 		// Send graph editing via queue
-		Application.Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
+		C4Application::Instance().Control.DoInput(CID_EditGraph, std::make_unique<C4ControlEditGraph>(property_path.GetGetPath(), action, index, x, y), CDT_Decide);
 		// Also send update callback to root object
 		factory->GetPropertyModel()->DoOnUpdateCall(property_path, this);
 	});
 	connect(shape, &C4ConsoleQtShape::BorderSelectionChanged, this, []() {
 		// Different part of the shape selected: Refresh info on next update
-		Application.Console.EditCursor.InvalidateSelection();
+		C4Application::Instance().Console.EditCursor.InvalidateSelection();
 	});
 }
 
@@ -2531,7 +2531,7 @@ void C4PropertyDelegateFactory::destroyEditor(QWidget *editor, const QModelIndex
 	{
 		current_editor = nullptr;
 		current_editor_delegate = nullptr;
-		Application.Console.EditCursor.SetHighlightedObject(nullptr);
+		C4Application::Instance().Console.EditCursor.SetHighlightedObject(nullptr);
 	}
 	QStyledItemDelegate::destroyEditor(editor, index);
 }
@@ -2798,7 +2798,7 @@ bool C4ConsoleQtPropListModel::AddPropertyGroup(C4PropList *add_proplist, int32_
 				if (!shape)
 				{
 					// New shape or shape type mismatch: Generate new shape at this path and put into the shape holder list
-					std::unique_ptr<C4ConsoleQtShape> new_shape = Application.Console.EditCursor.GetShapes()->CreateShape(base_object ? base_object : target_proplist->GetObject(), new_shape_delegate->GetCreationProps().getPropList(), v, new_shape_delegate);
+					std::unique_ptr<C4ConsoleQtShape> new_shape = C4Application::Instance().Console.EditCursor.GetShapes()->CreateShape(base_object ? base_object : target_proplist->GetObject(), new_shape_delegate->GetCreationProps().getPropList(), v, new_shape_delegate);
 					shape = new_shape.get();
 					new_shape_delegate->ConnectSignals(shape, prop->shape_property_path);
 					prop->shape->Set(std::move(new_shape));
@@ -3008,7 +3008,7 @@ int32_t C4ConsoleQtPropListModel::UpdateValuePropList(C4PropList *target_proplis
 	C4PropList *info_proplist = this->info_proplist.getPropList();
 	int32_t num_groups = 0;
 	// Selected shape properties
-	C4ConsoleQtShape *selected_shape = Application.Console.EditCursor.GetShapes()->GetSelectedShape();
+	C4ConsoleQtShape *selected_shape = C4Application::Instance().Console.EditCursor.GetShapes()->GetSelectedShape();
 	if (selected_shape)
 	{
 		// Find property information for this shape
@@ -3038,7 +3038,7 @@ int32_t C4ConsoleQtPropListModel::UpdateValuePropList(C4PropList *target_proplis
 			prop->delegate->GetPropertyValue(v_target_proplist, prop->key, 0, &v);
 			C4PropertyPath shape_property_path = prop->delegate->GetPathForProperty(prop);
 			prop->delegate->GetShapeDelegate(v, &shape_property_path); // to resolve v
-			if (Application.Console.EditCursor.GetShapes()->GetSelectedShapeData(v, prop->shape_property_path, &shape_item_editorprops, &shape_item_value, &shape_item_name, &shape_item_target_path))
+			if (C4Application::Instance().Console.EditCursor.GetShapes()->GetSelectedShapeData(v, prop->shape_property_path, &shape_item_editorprops, &shape_item_value, &shape_item_name, &shape_item_target_path))
 			{
 				if (AddPropertyGroup(shape_item_editorprops, num_groups, QString(shape_item_name ? shape_item_name->GetCStr() :"???"), shape_item_value, shape_item_target_path, obj, nullptr, nullptr))
 				{
@@ -3182,14 +3182,14 @@ void C4ConsoleQtPropListModel::DoOnUpdateCall(const C4PropertyPath &updated_path
 	const char *update_callback = delegate->GetUpdateCallback();
 	if (update_callback)
 	{
-		Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).c_str(), 0, false));
+		C4Application::Instance().Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString("%s->%s(%s)", updated_path.GetRoot(), update_callback, updated_path.GetGetPath()).c_str(), 0, false));
 	}
 	// Do general object property update control
 	C4PropList *base_proplist = this->base_proplist.getPropList();
 	C4Value q;
 	if (base_proplist && base_proplist->GetProperty(P_EditorPropertyChanged, &q))
 	{
-		Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), C4StringTable::Active().P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
+		C4Application::Instance().Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), C4StringTable::Active().P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
 	}
 }
 

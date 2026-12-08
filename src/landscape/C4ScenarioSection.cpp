@@ -54,7 +54,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 	else
 	{
 		// non-temp: extract if it's not an open folder
-		if (Game.ScenarioFile.IsPacked()) if (!EnsureTempStore(true, true)) return false;
+		if (C4Game::Active().ScenarioFile.IsPacked()) if (!EnsureTempStore(true, true)) return false;
 	}
 	// load section object script
 	if (!EqualsNoCase(name, C4ScenSect_Main))
@@ -64,7 +64,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 		{
 			pObjectScripts = new C4ScenarioObjectsScriptHost();
 			pObjectScripts->Reg2List(&C4AulScriptEngine::Active());
-			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, C4Config::Active().General.LanguageEx.c_str(), &::Game.ScenarioLangStringTable);
+			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, C4Config::Active().General.LanguageEx.c_str(), &C4Game::Active().ScenarioLangStringTable);
 		}
 		else
 		{
@@ -74,7 +74,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 	else
 	{
 		// Object script for main section
-		pObjectScripts = ::Game.pScenarioObjectsScript;
+		pObjectScripts = C4Game::Active().pScenarioObjectsScript;
 	}
 	// donce, success
 	return true;
@@ -91,11 +91,11 @@ C4Group *C4ScenarioSection::GetGroupfile(C4Group &rGrp)
 	// check filename within scenario
 	if (!filename.empty())
 	{
-		if (rGrp.OpenAsChild(&Game.ScenarioFile, filename.c_str())) return &rGrp;
+		if (rGrp.OpenAsChild(&C4Game::Active().ScenarioFile, filename.c_str())) return &rGrp;
 		else return nullptr;
 	}
 	// unmodified main section: return main group
-	if (EqualsNoCase(name, C4ScenSect_Main)) return &Game.ScenarioFile;
+	if (EqualsNoCase(name, C4ScenSect_Main)) return &C4Game::Active().ScenarioFile;
 	// failure
 	return nullptr;
 }
@@ -114,18 +114,18 @@ bool C4ScenarioSection::EnsureTempStore(bool fExtractLandscape, bool fExtractObj
 		C4Group hGroup;
 		if (!hGroup.Open(szTmp.c_str(), true)) { EraseItem(szTmp.c_str()); return false; }
 		// extract all desired section files
-		Game.ScenarioFile.ResetSearch();
+		C4Game::Active().ScenarioFile.ResetSearch();
 		std::string fn;
-		while (Game.ScenarioFile.FindNextEntry(C4FLS_Section, &fn))
+		while (C4Game::Active().ScenarioFile.FindNextEntry(C4FLS_Section, &fn))
 			if (fExtractLandscape || !WildcardMatch(C4FLS_SectionLandscape, fn.c_str()))
 				if (fExtractObjects || !WildcardMatch(C4FLS_SectionObjects, fn.c_str()))
-					Game.ScenarioFile.ExtractEntry(fn.c_str(), szTmp.c_str());
+					C4Game::Active().ScenarioFile.ExtractEntry(fn.c_str(), szTmp.c_str());
 		hGroup.Close();
 	}
 	else
 	{
 		// subsection: simply extract section from main group
-		if (!Game.ScenarioFile.ExtractEntry(filename.c_str(), szTmp.c_str())) return false;
+		if (!C4Game::Active().ScenarioFile.ExtractEntry(filename.c_str(), szTmp.c_str())) return false;
 		// delete undesired landscape/object files
 		if (!fExtractLandscape || !fExtractObjects)
 		{

@@ -303,7 +303,7 @@ void C4GraphCollection::SetMultiplier(ValueType fToVal)
 C4Network2Stats::C4Network2Stats()
 {
 	// init callback timer
-	Application.Add(this);
+	C4Application::Instance().Add(this);
 	SecondCounter = 0;
 	ControlCounter = 0;
 	// init graphs
@@ -318,32 +318,32 @@ C4Network2Stats::C4Network2Stats()
 	statControls.SetAverageTime(100);
 	statActions.SetTitle(LoadResStr("IDS_NET_APM"));
 	statActions.SetAverageTime(100);
-	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next) pPlr->CreateGraphs();
+	for (C4Player *pPlr = C4Game::Active().Players.First; pPlr; pPlr = pPlr->Next) pPlr->CreateGraphs();
 	C4Network2Client *pClient = nullptr;
-	while ((pClient = Application.Network.Clients.GetNextClient(pClient))) pClient->CreateGraphs();
+	while ((pClient = C4Application::Instance().Network.Clients.GetNextClient(pClient))) pClient->CreateGraphs();
 }
 
 C4Network2Stats::~C4Network2Stats()
 {
-	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next) pPlr->ClearGraphs();
+	for (C4Player *pPlr = C4Game::Active().Players.First; pPlr; pPlr = pPlr->Next) pPlr->ClearGraphs();
 	C4Network2Client *pClient = nullptr;
-	while ((pClient = Application.Network.Clients.GetNextClient(pClient))) pClient->ClearGraphs();
-	Application.Remove(this);
+	while ((pClient = C4Application::Instance().Network.Clients.GetNextClient(pClient))) pClient->ClearGraphs();
+	C4Application::Instance().Remove(this);
 }
 
 void C4Network2Stats::ExecuteFrame()
 {
-	statObjCount.RecordValue(C4Graph::ValueType(Game.Objects.ObjectCount()));
+	statObjCount.RecordValue(C4Graph::ValueType(C4Game::Active().Objects.ObjectCount()));
 }
 
 void C4Network2Stats::ExecuteSecond()
 {
-	statFPS.RecordValue(C4Graph::ValueType(Game.FPS));
-	statNetI.RecordValue(C4Graph::ValueType(Application.Network.NetIO.getProtIRate(P_TCP) + Application.Network.NetIO.getProtIRate(P_UDP)));
-	statNetO.RecordValue(C4Graph::ValueType(Application.Network.NetIO.getProtORate(P_TCP) + Application.Network.NetIO.getProtORate(P_UDP)));
+	statFPS.RecordValue(C4Graph::ValueType(C4Game::Active().FPS));
+	statNetI.RecordValue(C4Graph::ValueType(C4Application::Instance().Network.NetIO.getProtIRate(P_TCP) + C4Application::Instance().Network.NetIO.getProtIRate(P_UDP)));
+	statNetO.RecordValue(C4Graph::ValueType(C4Application::Instance().Network.NetIO.getProtORate(P_TCP) + C4Application::Instance().Network.NetIO.getProtORate(P_UDP)));
 	// pings for all clients
 	C4Network2Client *pClient = nullptr;
-	while ((pClient = Application.Network.Clients.GetNextClient(pClient))) if (pClient->getStatPing())
+	while ((pClient = C4Application::Instance().Network.Clients.GetNextClient(pClient))) if (pClient->getStatPing())
 		{
 			int iPing=0;
 			C4Network2IOConnection *pConn = pClient->getMsgConn();
@@ -356,10 +356,10 @@ void C4Network2Stats::ExecuteSecond()
 void C4Network2Stats::ExecuteControlFrame()
 {
 	// control rate may have updated: always convert values to actions per minute
-	statControls.SetMultiplier((C4Graph::ValueType) 1000 / 38 / Application.Control.ControlRate);
-	statActions.SetMultiplier((C4Graph::ValueType) 1000 / 38 * 60 / Application.Control.ControlRate);
+	statControls.SetMultiplier((C4Graph::ValueType) 1000 / 38 / C4Application::Instance().Control.ControlRate);
+	statActions.SetMultiplier((C4Graph::ValueType) 1000 / 38 * 60 / C4Application::Instance().Control.ControlRate);
 	// register and reset control counts for all players
-	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next)
+	for (C4Player *pPlr = C4Game::Active().Players.First; pPlr; pPlr = pPlr->Next)
 	{
 		if (pPlr->pstatControls)
 		{

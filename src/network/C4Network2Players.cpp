@@ -32,9 +32,9 @@
 
 // *** C4Network2Players
 
-C4Network2Players::C4Network2Players() : rInfoList(Game.Parameters.PlayerInfos)
+C4PlayerInfoList &C4Network2Players::rInfoList() const
 {
-	// ctor - init rInfoList-ref to only
+	return C4Game::Active().Parameters.PlayerInfos;
 }
 
 void C4Network2Players::Init()
@@ -42,23 +42,23 @@ void C4Network2Players::Init()
 	// caution: In this call, only local players are joined
 	// remote players may have been added already for runtime joins
 	// not in replay
-	if (Game.C4S.Head.Replay) return;
+	if (C4Game::Active().C4S.Head.Replay) return;
 	// network only
-	assert(Application.Network.isEnabled());
+	assert(C4Application::Instance().Network.isEnabled());
 	// must init before game is running
-	assert(!Game.IsRunning);
-	if (Application.Network.isHost())
+	assert(!C4Game::Active().IsRunning);
+	if (C4Application::Instance().Network.isHost())
 	{
 		// host: Rejoin script players from savegame before joining local players so team distribution is done correctly
 		// But prepare empty host list before recreation
 		JoinLocalPlayer("", true);
-		Game.PlayerInfos.CreateRestoreInfosForJoinedScriptPlayers(Game.RestorePlayerInfos);
-		JoinLocalPlayer(Game.PlayerFilenames.c_str(), false);
+		C4Game::Active().PlayerInfos.CreateRestoreInfosForJoinedScriptPlayers(C4Game::Active().RestorePlayerInfos);
+		JoinLocalPlayer(C4Game::Active().PlayerFilenames.c_str(), false);
 	}
 	else
 	{
 		// Client: join the local player(s)
-		JoinLocalPlayer(Game.PlayerFilenames.c_str(), true);
+		JoinLocalPlayer(C4Game::Active().PlayerFilenames.c_str(), true);
 	}
 }
 
@@ -71,27 +71,27 @@ bool C4Network2Players::JoinLocalPlayer(const char *szLocalPlayerFilename, bool 
 {
 	// ignore in replay
 	// shouldn't even come here though
-	assert(!Game.C4S.Head.Replay);
-	if (Game.C4S.Head.Replay) return false;
+	assert(!C4Game::Active().C4S.Head.Replay);
+	if (C4Game::Active().C4S.Head.Replay) return false;
 	// if observing: don't try
-	if (Game.Clients.getLocal()->isObserver()) return false;
+	if (C4Game::Active().Clients.getLocal()->isObserver()) return false;
 	// network only
-	assert(Application.Network.isEnabled());
+	assert(C4Application::Instance().Network.isEnabled());
 	// create join info packet
 	C4ClientPlayerInfos JoinInfo(szLocalPlayerFilename, !initial);
 	// league game: get authentication for players
-	if (Game.Parameters.isLeague())
+	if (C4Game::Active().Parameters.isLeague())
 		for (int i = 0; i < JoinInfo.GetPlayerCount(); i++)
 		{
 			C4PlayerInfo *pInfo = JoinInfo.GetPlayerInfo(i);
-			if (!Application.Network.LeaguePlrAuth(pInfo))
+			if (!C4Application::Instance().Network.LeaguePlrAuth(pInfo))
 			{
 				JoinInfo.RemoveIndexedInfo(i);
 				i--;
 			}
 		}
 	// host or client?
-	if (Application.Network.isHost())
+	if (C4Application::Instance().Network.isHost())
 	{
 		// error joining players? Zero players is OK for initial packet; marks host as observer
 		if (!initial && !JoinInfo.GetPlayerCount()) return false;
@@ -107,10 +107,10 @@ bool C4Network2Players::JoinLocalPlayer(const char *szLocalPlayerFilename, bool 
 		// it's also necessary to send the empty player info packet, so the host will answer
 		// with infos of all other clients
 		if (!initial && !JoinRequest.Info.GetPlayerCount()) return false;
-		Application.Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_PlayerInfoUpdReq, JoinRequest));
+		C4Application::Instance().Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_PlayerInfoUpdReq, JoinRequest));
 		// request activation
-		if (JoinRequest.Info.GetPlayerCount() && !Game.Clients.getLocal()->isActivated())
-			Application.Network.RequestActivate();
+		if (JoinRequest.Info.GetPlayerCount() && !C4Game::Active().Clients.getLocal()->isActivated())
+			C4Application::Instance().Network.RequestActivate();
 	}
 	// done, success
 	return true;
@@ -119,9 +119,9 @@ bool C4Network2Players::JoinLocalPlayer(const char *szLocalPlayerFilename, bool 
 void C4Network2Players::RequestPlayerInfoUpdate(const class C4ClientPlayerInfos &rRequest)
 {
 	// network only
-	assert(Application.Network.isEnabled());
+	assert(C4Application::Instance().Network.isEnabled());
 	// host or client?
-	if (Application.Network.isHost())
+	if (C4Application::Instance().Network.isHost())
 	{
 		// host processes directly
 		HandlePlayerInfoUpdRequest(&rRequest, true);
@@ -130,22 +130,22 @@ void C4Network2Players::RequestPlayerInfoUpdate(const class C4ClientPlayerInfos 
 	{
 		// client sends request to host
 		C4PacketPlayerInfoUpdRequest UpdateRequest(rRequest);
-		Application.Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_PlayerInfoUpdReq, UpdateRequest));
+		C4Application::Instance().Network.Clients.SendMsgToHost(MkC4NetIOPacket(PID_PlayerInfoUpdReq, UpdateRequest));
 	}
 }
 
 void C4Network2Players::HandlePlayerInfoUpdRequest(const class C4ClientPlayerInfos *pInfoPacket, bool fByHost)
 {
 	// network host only
-	assert(Application.Network.isEnabled());
-	assert(Application.Network.isHost());
+	assert(C4Application::Instance().Network.isEnabled());
+	assert(C4Application::Instance().Network.isHost());
 	// copy client infos (need to be adjusted)
 	C4ClientPlayerInfos OwnInfoPacket(*pInfoPacket);
 	// safety: check any duplicate, unjoined players first
 	// check those with unassigned IDs only, so update packets won't be rejected by this
 	if (!OwnInfoPacket.IsInitialPacket())
 	{
-		C4ClientPlayerInfos *pExistingClientInfo = rInfoList.GetInfoByClientID(OwnInfoPacket.GetClientID());
+		C4ClientPlayerInfos *pExistingClientInfo = rInfoList().GetInfoByClientID(OwnInfoPacket.GetClientID());
 		if (pExistingClientInfo)
 		{
 			int iCnt=OwnInfoPacket.GetPlayerCount(); C4PlayerInfo *pPlrInfo;
@@ -171,7 +171,7 @@ void C4Network2Players::HandlePlayerInfoUpdRequest(const class C4ClientPlayerInf
 		}
 	}
 	// assign player IDs
-	if (!rInfoList.AssignPlayerIDs(&OwnInfoPacket) && OwnInfoPacket.IsAddPacket())
+	if (!rInfoList().AssignPlayerIDs(&OwnInfoPacket) && OwnInfoPacket.IsAddPacket())
 	{
 		// no players could be joined in an add request: probably because the maximum player limit has been reached
 		return;
@@ -179,26 +179,26 @@ void C4Network2Players::HandlePlayerInfoUpdRequest(const class C4ClientPlayerInf
 	// check doubled savegame player usage
 	UpdateSavegameAssignments(&OwnInfoPacket);
 	// update teams
-	rInfoList.AssignTeams(&OwnInfoPacket, fByHost);
+	rInfoList().AssignTeams(&OwnInfoPacket, fByHost);
 	// update any other player colors and names
 	// this may only change colors and names of all unjoined players (which is all players in lobby mode)
 	// any affected players will get an updated-flag
-	rInfoList.UpdatePlayerAttributes(&OwnInfoPacket, true);
+	rInfoList().UpdatePlayerAttributes(&OwnInfoPacket, true);
 	// league score gains may now be different
-	rInfoList.ResetLeagueProjectedGain(true);
+	rInfoList().ResetLeagueProjectedGain(true);
 	int32_t iPlrInfo = 0;
 	C4PlayerInfo *pPlrInfo;
 	while ((pPlrInfo = OwnInfoPacket.GetPlayerInfo(iPlrInfo++))) pPlrInfo->ResetLeagueProjectedGain();
-	if (Game.Parameters.isLeague())
+	if (C4Game::Active().Parameters.isLeague())
 	{
 		// check league authentication for new players
 		for (int i = 0; i < OwnInfoPacket.GetPlayerCount(); i++)
 		{
-			if (!rInfoList.GetPlayerInfoByID(OwnInfoPacket.GetPlayerInfo(i)->GetID()))
+			if (!rInfoList().GetPlayerInfoByID(OwnInfoPacket.GetPlayerInfo(i)->GetID()))
 			{
 				C4PlayerInfo *pInfo = OwnInfoPacket.GetPlayerInfo(i);
 				// remove normal (non-script) player infos without authentication or when not in the lobby
-				if (pInfo->GetType() != C4PT_Script && (!Application.Network.isLobbyActive() || !Application.Network.LeaguePlrAuthCheck(pInfo)))
+				if (pInfo->GetType() != C4PT_Script && (!C4Application::Instance().Network.isLobbyActive() || !C4Application::Instance().Network.LeaguePlrAuthCheck(pInfo)))
 				{
 					OwnInfoPacket.RemoveIndexedInfo(i);
 					i--;
@@ -216,32 +216,32 @@ void C4Network2Players::HandlePlayerInfoUpdRequest(const class C4ClientPlayerInf
 	// so future player join request will take the other joined  clients into consideration
 	// when assigning player colors, etc.; it will also start resource loading
 	// in running mode, this call will also put the actual player joins into the queue
-	Application.Control.DoInput(CID_PlrInfo, std::make_unique<C4ControlPlayerInfo>(OwnInfoPacket), CDT_Direct);
+	C4Application::Instance().Control.DoInput(CID_PlrInfo, std::make_unique<C4ControlPlayerInfo>(OwnInfoPacket), CDT_Direct);
 	// notify lobby of updates
-	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 	if (pLobby) pLobby->OnPlayersChange();
 }
 
 void C4Network2Players::HandlePlayerInfo(const class C4ClientPlayerInfos &rInfoPacket)
 {
 	// network only
-	assert(Application.Network.isEnabled());
+	assert(C4Application::Instance().Network.isEnabled());
 	// copy client player infos out of packet to be used in local list
 	// add client info  to local player info list - eventually deleting the copy and
 	// returning a pointer to the new info structure when multiple player infos are merged
 	// may also replace existing info, if this is an update-call
-	C4ClientPlayerInfos *pClientInfo = rInfoList.AddInfo(std::make_unique<C4ClientPlayerInfos>(rInfoPacket));
+	C4ClientPlayerInfos *pClientInfo = rInfoList().AddInfo(std::make_unique<C4ClientPlayerInfos>(rInfoPacket));
 	// make sure team list reflects teams set in player infos
-	Game.Teams.RecheckPlayers();
-	Game.Teams.RecheckTeams(); // recheck random teams - if a player left, teams may need to be rebalanced
+	C4Game::Active().Teams.RecheckPlayers();
+	C4Game::Active().Teams.RecheckTeams(); // recheck random teams - if a player left, teams may need to be rebalanced
 	// make sure resources are loaded for those players
-	rInfoList.LoadResources();
+	rInfoList().LoadResources();
 	// get associated client - note that pClientInfo might be nullptr for empty packets that got discarded
 	if (pClientInfo)
 	{
-		const C4Client *pClient = Game.Clients.getClientByID(pClientInfo->GetClientID());
+		const C4Client *pClient = C4Game::Active().Clients.getClientByID(pClientInfo->GetClientID());
 		// host, game running and client active already?
-		if (Application.Network.isHost() && Application.Network.isRunning() && pClient && pClient->isActivated())
+		if (C4Application::Instance().Network.isHost() && C4Application::Instance().Network.isRunning() && pClient && pClient->isActivated())
 		{
 			// then join the players immediately
 			JoinUnjoinedPlayersInControlQueue(pClientInfo);
@@ -250,23 +250,23 @@ void C4Network2Players::HandlePlayerInfo(const class C4ClientPlayerInfos &rInfoP
 	// adding the player may have invalidated other players (through team settings). Send them.
 	SendUpdatedPlayers();
 	// lobby: update players
-	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 	if (pLobby) pLobby->OnPlayersChange();
 	// invalidate reference
-	Application.Network.InvalidateReference();
+	C4Application::Instance().Network.InvalidateReference();
 }
 
 void C4Network2Players::SendUpdatedPlayers()
 {
 	// check all clients for update
 	C4ClientPlayerInfos *pUpdInfo; int i=0;
-	while ((pUpdInfo = rInfoList.GetIndexedInfo(i++)))
+	while ((pUpdInfo = rInfoList().GetIndexedInfo(i++)))
 		if (pUpdInfo->IsUpdated())
 		{
 			pUpdInfo->ResetUpdated();
 			auto pkSend = std::make_unique<C4ControlPlayerInfo>(*pUpdInfo);
 			// send info to all
-			Application.Control.DoInput(CID_PlrInfo, std::move(pkSend), CDT_Direct);
+			C4Application::Instance().Control.DoInput(CID_PlrInfo, std::move(pkSend), CDT_Direct);
 		}
 }
 
@@ -280,7 +280,7 @@ void C4Network2Players::UpdateSavegameAssignments(C4ClientPlayerInfos *pNewInfo)
 			if ((id=pInfo->GetAssociatedSavegamePlayerID()))
 			{
 				// check for non-existant savegame players
-				if (!(pSaveInfo=Game.RestorePlayerInfos.GetPlayerInfoByID(id)))
+				if (!(pSaveInfo=C4Game::Active().RestorePlayerInfos.GetPlayerInfoByID(id)))
 				{
 					pInfo->SetAssociatedSavegamePlayer(id=0);
 					pNewInfo->SetUpdated();
@@ -299,7 +299,7 @@ void C4Network2Players::UpdateSavegameAssignments(C4ClientPlayerInfos *pNewInfo)
 				}
 				// check against all infos of other clients
 				C4ClientPlayerInfos *pkClientInfo; int k=0;
-				while ((pkClientInfo = rInfoList.GetIndexedInfo(k++)) && id)
+				while ((pkClientInfo = rInfoList().GetIndexedInfo(k++)) && id)
 				{
 					// if it's not an add packet, don't check own client twice
 					if (pkClientInfo->GetClientID() == pNewInfo->GetClientID() && !(pNewInfo->IsAddPacket()))
@@ -325,13 +325,13 @@ void C4Network2Players::ResetUpdatedPlayers()
 {
 	// mark all client packets as up-to-date
 	C4ClientPlayerInfos *pUpdInfo; int i=0;
-	while ((pUpdInfo = rInfoList.GetIndexedInfo(i++))) pUpdInfo->ResetUpdated();
+	while ((pUpdInfo = rInfoList().GetIndexedInfo(i++))) pUpdInfo->ResetUpdated();
 }
 
 void C4Network2Players::JoinUnjoinedPlayersInControlQueue(C4ClientPlayerInfos *pNewPacket)
 {
 	// only host may join any players to the queue
-	assert(Application.Network.isHost());
+	assert(C4Application::Instance().Network.isHost());
 	// check all players
 	int i=0; C4PlayerInfo *pInfo;
 	while ((pInfo = pNewPacket->GetPlayerInfo(i++)))
@@ -343,8 +343,8 @@ void C4Network2Players::JoinUnjoinedPlayersInControlQueue(C4ClientPlayerInfos *p
 				pInfo->SetJoinIssued();
 				// do so!
 				C4Network2Res *pPlrRes = pInfo->GetRes();
-				C4Network2Client *pClient = Application.Network.Clients.GetClientByID(pNewPacket->GetClientID());
-				if (!pPlrRes || (!pClient && pNewPacket->GetClientID() != Application.Control.ClientID()))
+				C4Network2Client *pClient = C4Application::Instance().Network.Clients.GetClientByID(pNewPacket->GetClientID());
+				if (!pPlrRes || (!pClient && pNewPacket->GetClientID() != C4Application::Instance().Control.ClientID()))
 					if (pInfo->GetType() != C4PT_Script)
 					{
 						// failure: Non-script players must have a res to join from!
@@ -355,13 +355,13 @@ void C4Network2Players::JoinUnjoinedPlayersInControlQueue(C4ClientPlayerInfos *p
 				if (pPlrRes)
 				{
 					// join with resource
-					Game.Input.Add(CID_JoinPlr,
+					C4Game::Active().Input.Add(CID_JoinPlr,
 					               std::make_unique<C4ControlJoinPlayer>(pPlrRes->getFile(), pNewPacket->GetClientID(), pInfo->GetID(), pPlrRes->getCore()));
 				}
 				else
 				{
 					// join without resource (script player)
-					Game.Input.Add(CID_JoinPlr,
+					C4Game::Active().Input.Add(CID_JoinPlr,
 					               std::make_unique<C4ControlJoinPlayer>(nullptr, pNewPacket->GetClientID(), pInfo->GetID()));
 				}
 			}
@@ -372,8 +372,8 @@ void C4Network2Players::HandlePacket(char cStatus, const C4PacketBase *pPacket, 
 	if (!pConn) return;
 
 	// find associated client
-	C4Network2Client *pClient = Application.Network.Clients.GetClient(pConn);
-	if (!pClient) pClient = Application.Network.Clients.GetClientByID(pConn->getClientID());
+	C4Network2Client *pClient = C4Application::Instance().Network.Clients.GetClient(pConn);
+	if (!pClient) pClient = C4Application::Instance().Network.Clients.GetClientByID(pConn->getClientID());
 
 #define GETPKT(type, name) \
     assert(pPacket); const type &name = \
@@ -384,7 +384,7 @@ void C4Network2Players::HandlePacket(char cStatus, const C4PacketBase *pPacket, 
 	{
 		GETPKT(C4PacketPlayerInfoUpdRequest, pkPlrInfo);
 		// this packet is sent to the host only, and thus cannot have been sent from the host
-		if (!Application.Network.isHost()) return;
+		if (!C4Application::Instance().Network.isHost()) return;
 		// handle this packet
 		HandlePlayerInfoUpdRequest(&pkPlrInfo.Info, false);
 	}
@@ -394,7 +394,7 @@ void C4Network2Players::HandlePacket(char cStatus, const C4PacketBase *pPacket, 
 		// accepted from the host only
 		if (!pClient || !pClient->isHost()) return;
 		// process
-		Game.RoundResults.EvaluateLeague(pkLeagueInfo.sResultsString.c_str(), pkLeagueInfo.fSuccess, pkLeagueInfo.Players);
+		C4Game::Active().RoundResults.EvaluateLeague(pkLeagueInfo.sResultsString.c_str(), pkLeagueInfo.fSuccess, pkLeagueInfo.Players);
 	}
 
 #undef GETPKT
@@ -404,7 +404,7 @@ void C4Network2Players::OnClientPart(C4Client *pPartClient)
 {
 	// lobby could be notified about the removal - but this would be redundant, because
 	// client leave notification is already done directly; this will delete any associated players
-	C4ClientPlayerInfos *pCltInfo = rInfoList.GetInfoByClientID(pPartClient->getID());
+	C4ClientPlayerInfos *pCltInfo = rInfoList().GetInfoByClientID(pPartClient->getID());
 	// abort here if no info is registered - client seems to have had a short life only, anyway...
 	if (!pCltInfo) return;
 	// remove all unjoined player infos
@@ -420,38 +420,38 @@ void C4Network2Players::OnClientPart(C4Client *pPartClient)
 	}
 	// empty? remove
 	if (!pCltInfo->GetPlayerCount())
-		rInfoList.RemoveInfo(pCltInfo);
+		rInfoList().RemoveInfo(pCltInfo);
 	// update team association to left player
-	Game.Teams.RecheckPlayers();
+	C4Game::Active().Teams.RecheckPlayers();
 	// host: update player data according to leaver
-	if (Application.Network.isHost() && Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isHost() && C4Application::Instance().Network.isEnabled())
 	{
 		// host: update any player colors and names
-		rInfoList.UpdatePlayerAttributes();
+		rInfoList().UpdatePlayerAttributes();
 		// team distribution of remaining unjoined players may change
-		Game.Teams.RecheckTeams();
+		C4Game::Active().Teams.RecheckTeams();
 		// league score gains may now be different
-		Game.PlayerInfos.ResetLeagueProjectedGain(true);
+		C4Game::Active().PlayerInfos.ResetLeagueProjectedGain(true);
 		// send changes to all clients and reset update flags
 		SendUpdatedPlayers();
 	}
 	// invalidate reference
-	if (Application.Network.isHost())
-		Application.Network.InvalidateReference();
+	if (C4Application::Instance().Network.isHost())
+		C4Application::Instance().Network.InvalidateReference();
 }
 
 void C4Network2Players::OnStatusGoReached()
 {
 	// host only
-	if (!Application.Network.isHost()) return;
+	if (!C4Application::Instance().Network.isHost()) return;
 	// check all player lists
 	int i=0; C4ClientPlayerInfos *pkInfo;
-	while ((pkInfo = rInfoList.GetIndexedInfo(i++)))
+	while ((pkInfo = rInfoList().GetIndexedInfo(i++)))
 		// any unsent player joins?
 		if (pkInfo->HasUnjoinedPlayers())
 		{
 			// get client core
-			const C4Client *pClient = Game.Clients.getClientByID(pkInfo->GetClientID());
+			const C4Client *pClient = C4Game::Active().Clients.getClientByID(pkInfo->GetClientID());
 			// don't send if client is unknown or not activated yet
 			if (!pClient || !pClient->isActivated()) continue;
 			// send them w/o info packet
@@ -463,10 +463,10 @@ void C4Network2Players::OnStatusGoReached()
 C4ClientPlayerInfos *C4Network2Players::GetLocalPlayerInfoPacket() const
 {
 	// get local client ID
-	int iLocalClientID = Game.Clients.getLocalID();
+	int iLocalClientID = C4Game::Active().Clients.getLocalID();
 	// check all packets for same client ID as local
 	int i=0; C4ClientPlayerInfos *pkInfo;
-	while ((pkInfo = rInfoList.GetIndexedInfo(i++)))
+	while ((pkInfo = rInfoList().GetIndexedInfo(i++)))
 		if (pkInfo->GetClientID() == iLocalClientID)
 			// found
 			return pkInfo;
@@ -477,18 +477,18 @@ C4ClientPlayerInfos *C4Network2Players::GetLocalPlayerInfoPacket() const
 C4ClientPlayerInfos *C4Network2Players::GetIndexedPlayerInfoPacket(int iIndex)
 {
 	// just get from info list
-	return  rInfoList.GetIndexedInfo(iIndex);
+	return  rInfoList().GetIndexedInfo(iIndex);
 }
 
 uint32_t C4Network2Players::GetClientChatColor(int idForClient, bool fLobby) const
 {
 	// return color of first joined player; force to white for unknown
 	// deactivated always white
-	const C4Client *pClient = Game.Clients.getClientByID(idForClient);
+	const C4Client *pClient = C4Game::Active().Clients.getClientByID(idForClient);
 	if (pClient && pClient->isActivated())
 	{
 		// get players for activated
-		C4ClientPlayerInfos *pInfoPacket = rInfoList.GetInfoByClientID(idForClient);
+		C4ClientPlayerInfos *pInfoPacket = rInfoList().GetInfoByClientID(idForClient);
 		C4PlayerInfo *pPlrInfo;
 		if (pInfoPacket && (pPlrInfo = pInfoPacket->GetPlayerInfo(0, C4PT_User)))
 		{

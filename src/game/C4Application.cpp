@@ -64,8 +64,6 @@
 #include <getopt.h>
 #include <sstream>
 
-static C4Network2IRCClient ApplicationIRCClient;
-
 namespace {
 int g_quit_on_gameover = 0;
 int g_start_paused = 0;
@@ -98,6 +96,7 @@ C4Application::C4Application():
 		pFullScreen(std::make_unique<C4FullScreen>()),
 		pControl(std::make_unique<C4GameControl>()),
 		pNetwork(std::make_unique<C4Network2>()),
+		pIRCClient(std::make_unique<C4Network2IRCClient>()),
 		OwnedGUI(std::make_unique<C4GUI::Screen>()),
 		Strings(*pStrings),
 		ScriptEngine(*pScriptEngine),
@@ -110,12 +109,15 @@ C4Application::C4Application():
 		Control(*pControl),
 		Network(*pNetwork),
 		pGUI(OwnedGUI.get()),
-		IRCClient(ApplicationIRCClient)
+		IRCClient(*pIRCClient),
+		pGame(std::make_unique<C4Game>()),
+		Game(*pGame)
 {
 }
 
 C4Application::~C4Application()
 {
+	pGame.reset();
 	ClearDraw();
 	// clear gamepad
 	pGamePadControl.reset();
@@ -205,8 +207,8 @@ bool C4Application::DoInit(int argc, char * argv[])
 	ParseCommandLine(argc, argv);
 #ifdef OC_PLATFORM_WEB
 	isEditor = false;
-	Game.NetworkActive = false;
-	Game.DirectJoinAddress[0] = 0;
+	C4Game::Active().NetworkActive = false;
+	C4Game::Active().DirectJoinAddress[0] = 0;
 	C4Config::Active().Graphics.Windowed = 1;
 #endif
 
@@ -230,8 +232,8 @@ bool C4Application::DoInit(int argc, char * argv[])
 #if defined(WIN32) && defined(WITH_AUTOMATIC_UPDATE)
 	// Windows: handle incoming updates directly, even before starting up the gui
 	//          because updates will be applied in the console anyway.
-	if (!Application.IncomingUpdate.empty())
-		if (C4UpdateDlg::ApplyUpdate(Application.IncomingUpdate.c_str(), false, nullptr))
+	if (!C4Application::Instance().IncomingUpdate.empty())
+		if (C4UpdateDlg::ApplyUpdate(C4Application::Instance().IncomingUpdate.c_str(), false, nullptr))
 			return true;
 #endif
 
@@ -265,7 +267,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 
 	if (!isEditor)
 	{
-		if (!SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, !C4Config::Active().Graphics.Windowed))
+		if (!SetVideoMode(C4Application::Instance().GetConfigWidth(), C4Application::Instance().GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, !C4Config::Active().Graphics.Windowed))
 			pWindow->SetSize(C4Config::Active().Graphics.WindowX, C4Config::Active().Graphics.WindowY);
 		// Wait for the window to reach its final size (on macOS, the fullscreen transition runs
 		// asynchronously) and apply it before anything is drawn. Frames drawn for an intermediate
@@ -291,7 +293,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 
 void C4Application::ClearCommandLine()
 {
-	Game.PlayerFilenames.clear();
+	C4Game::Active().PlayerFilenames.clear();
 }
 
 void C4Application::ParseCommandLine(int argc, char * argv[])
@@ -305,7 +307,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 	Log(CmdLine.c_str());
 
 	ClearCommandLine();
-	Game.NetworkActive = false;
+	C4Game::Active().NetworkActive = false;
 	isEditor = 2;
 	int c;
 	while (true)
@@ -316,7 +318,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			// option, w/ argument?, set directly, set to...
 			{"editor", no_argument, &isEditor, 1},
 			{"fullscreen", no_argument, &isEditor, 0},
-			{"debugwait", no_argument, &Game.DebugWait, 1},
+			{"debugwait", no_argument, &C4Game::Active().DebugWait, 1},
 			{"unthrottled", no_argument, &Unthrottled, 1},
 			{"seed", required_argument, nullptr, 0},
 			{"capture-frames", required_argument, nullptr, 0},
@@ -382,12 +384,12 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			// Signup
 			if (SEqualNoCase(long_options[option_index].name, "signup"))
 			{
-				Game.NetworkActive = true;
+				C4Game::Active().NetworkActive = true;
 			}
 			// League
 			if (SEqualNoCase(long_options[option_index].name, "league"))
 			{
-				Game.NetworkActive = true;
+				C4Game::Active().NetworkActive = true;
 				C4Config::Active().Network.MasterServerSignUp = true;
 			}
 			// Legal stuff
@@ -448,19 +450,19 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			break;
 		// Lobby
 		case 'l':
-			Game.fLobby = true;
+			C4Game::Active().fLobby = true;
 			// lobby timeout specified? (e.g. --lobby=120)
 			if (optarg)
 			{
-				Game.iLobbyTimeout = atoi(optarg);
-				if (Game.iLobbyTimeout < 0) Game.iLobbyTimeout = 0;
+				C4Game::Active().iLobbyTimeout = atoi(optarg);
+				if (C4Game::Active().iLobbyTimeout < 0) C4Game::Active().iLobbyTimeout = 0;
 			}
 			break;
-		case 'o': Game.fObserve = true; break;
+		case 'o': C4Game::Active().fObserve = true; break;
 		// Direct join
 		case 'j':
-			Game.NetworkActive = true;
-			Game.DirectJoinAddress = optarg;
+			C4Game::Active().NetworkActive = true;
+			C4Game::Active().DirectJoinAddress = optarg;
 			break;
 		case 'K':
 			if (optarg && optarg[0])
@@ -484,9 +486,9 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			C4Config::Active().General.DebugRec = 1;
 			C4Config::Active().General.DebugRecWrite = 1;
 			break;
-		case 'r': Game.Record = true; break;
-		case 'n': Game.NetworkActive = true; break;
-		case 'N': Game.NetworkActive = false; break;
+		case 'r': C4Game::Active().Record = true; break;
+		case 'n': C4Game::Active().NetworkActive = true; break;
+		case 'N': C4Game::Active().NetworkActive = false; break;
 		// Language override by parameter
 		case 'L': C4Config::Active().General.LanguageEx = optarg; break;
 		// port overrides
@@ -497,38 +499,38 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		// network game comment
 		case 'm': C4Config::Active().Network.Comment.CopyValidated(optarg); break;
 		// record dump
-		case 'R': Game.RecordDumpFile = optarg; break;
+		case 'R': C4Game::Active().RecordDumpFile = optarg; break;
 		// record stream
-		case 'e': Game.RecordStream = optarg; break;
+		case 'e': C4Game::Active().RecordStream = optarg; break;
 		// startup start screen
 		case 's': C4Startup::SetStartScreen(optarg); break;
 		// additional read-only data path
 		case 'd': Reloc.AddPath(optarg); break;
 		// debug options
-		case 'D': Game.DebugPort = atoi(optarg); break;
-		case 'P': Game.DebugPassword = optarg; break;
-		case 'H': Game.DebugHost = optarg; break;
+		case 'D': C4Game::Active().DebugPort = atoi(optarg); break;
+		case 'P': C4Game::Active().DebugPassword = optarg; break;
+		case 'H': C4Game::Active().DebugHost = optarg; break;
 		// set custom scenario parameter by command line
 		case 'S':
 			{
 			std::string sopt = optarg;
 			int32_t val=1;
 			if (std::optional<std::string> soptval = SplitAtChar(sopt, '=')) val=atoi(soptval->c_str());
-			Game.StartupScenarioParameters.SetValue(sopt.c_str(), val, false);
+			C4Game::Active().StartupScenarioParameters.SetValue(sopt.c_str(), val, false);
 			}
 			break;
 		// debug configs
 		case 'h':
-			Game.NetworkActive = true;
-			Game.fLobby = true;
+			C4Game::Active().NetworkActive = true;
+			C4Game::Active().fLobby = true;
 			C4Config::Active().Network.PortTCP = 11112;
 			C4Config::Active().Network.PortUDP = 11113;
 			C4Config::Active().Network.MasterServerSignUp = C4Config::Active().Network.LeagueServerSignUp = false;
 			break;
 		case 'c':
-			Game.NetworkActive = true;
-			Game.DirectJoinAddress = "localhost";
-			Game.fLobby = true;
+			C4Game::Active().NetworkActive = true;
+			C4Game::Active().DirectJoinAddress = "localhost";
+			C4Game::Active().fLobby = true;
 			C4Config::Active().Network.PortTCP = 11112 + 2*(atoi(optarg)+1);
 			C4Config::Active().Network.PortUDP = 11113 + 2*(atoi(optarg)+1);
 			break;
@@ -538,8 +540,8 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 	}
 	if (!C4Config::Active().Network.MasterServerSignUp)
 		C4Config::Active().Network.LeagueServerSignUp = false;
-	if (Game.fObserve || Game.fLobby)
-		Game.NetworkActive = true;
+	if (C4Game::Active().fObserve || C4Game::Active().fLobby)
+		C4Game::Active().NetworkActive = true;
 
 	while (optind < argc)
 	{
@@ -555,55 +557,55 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		if (SEqualNoCase(GetExtension(szParameter),"ocs"))
 		{
 			if(IsGlobalPath(szParameter))
-				Game.SetScenarioFilename(szParameter);
+				C4Game::Active().SetScenarioFilename(szParameter);
 			else
-				Game.SetScenarioFilename((std::string(GetWorkingDirectory()) + DirSep + szParameter).c_str());
+				C4Game::Active().SetScenarioFilename((std::string(GetWorkingDirectory()) + DirSep + szParameter).c_str());
 
 			continue;
 		}
 		if (SEqualNoCase(GetFilename(szParameter),"scenario.txt"))
 		{
-			Game.SetScenarioFilename(szParameter);
+			C4Game::Active().SetScenarioFilename(szParameter);
 			continue;
 		}
 		// Player file
 		if (SEqualNoCase(GetExtension(szParameter),"ocp"))
 		{
 			if(IsGlobalPath(szParameter))
-				AddModule(Game.PlayerFilenames, szParameter);
+				AddModule(C4Game::Active().PlayerFilenames, szParameter);
 			else
-				AddModule(Game.PlayerFilenames, std::string(GetWorkingDirectory()) + DirSep + szParameter);
+				AddModule(C4Game::Active().PlayerFilenames, std::string(GetWorkingDirectory()) + DirSep + szParameter);
 
 			continue;
 		}
 		// Definition file
 		if (SEqualNoCase(GetExtension(szParameter),"ocd"))
 		{
-			AddModule(Game.DefinitionFilenames,szParameter);
+			AddModule(C4Game::Active().DefinitionFilenames,szParameter);
 			continue;
 		}
 		// Key file
 		if (SEqualNoCase(GetExtension(szParameter),"c4k"))
 		{
-			Application.IncomingKeyfile = szParameter;
+			C4Application::Instance().IncomingKeyfile = szParameter;
 			continue;
 		}
 		// Update file
 		if (SEqualNoCase(GetExtension(szParameter),"ocu"))
 		{
-			Application.IncomingUpdate = szParameter;
+			C4Application::Instance().IncomingUpdate = szParameter;
 			continue;
 		}
 		// record stream
 		if (SEqualNoCase(GetExtension(szParameter),"c4r"))
 		{
-			Game.RecordStream = szParameter;
+			C4Game::Active().RecordStream = szParameter;
 		}
 		// Direct join by URL
 		if (SEqual2NoCase(szParameter, "clonk:") || SEqual2NoCase(szParameter, "openclonk:"))
 		{
 			// Store address
-			std::string &address = Game.DirectJoinAddress;
+			std::string &address = C4Game::Active().DirectJoinAddress;
 			address = std::strchr(szParameter, ':') + 1;
 			// Remove slashes at both ends
 			address.erase(0, address.find_first_not_of('/'));
@@ -611,7 +613,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			// Special case: if the target address is "update" then this is used for update initiation by url
 			if (EqualsNoCase(address, "update"))
 			{
-				Application.CheckForUpdates = true;
+				C4Application::Instance().CheckForUpdates = true;
 				address.clear();
 				continue;
 			}
@@ -628,30 +630,30 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 				continue;
 			}
 			// Self-enable network
-			Game.NetworkActive = true;
+			C4Game::Active().NetworkActive = true;
 			continue;
 		}
 	}
 
 #ifdef _WIN32
 	// Clean up some forward/backward slach confusion since many internal OC file functions cannot handle both
-	ReplaceChar(Game.ScenarioFilename, AltDirectorySeparator, DirectorySeparator);
-	ReplaceChar(Game.PlayerFilenames, AltDirectorySeparator, DirectorySeparator);
-	ReplaceChar(Game.DefinitionFilenames, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(C4Game::Active().ScenarioFilename, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(C4Game::Active().PlayerFilenames, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(C4Game::Active().DefinitionFilenames, AltDirectorySeparator, DirectorySeparator);
 	std::replace(begin(IncomingKeyfile), end(IncomingKeyfile), AltDirectorySeparator, DirectorySeparator);
 	std::replace(begin(IncomingUpdate), end(IncomingUpdate), AltDirectorySeparator, DirectorySeparator);
-	ReplaceChar(Game.RecordStream, AltDirectorySeparator, DirectorySeparator);
+	ReplaceChar(C4Game::Active().RecordStream, AltDirectorySeparator, DirectorySeparator);
 #endif
 
 	// Default to editor if scenario given, player mode otherwise
 	if (isEditor == 2)
-		isEditor = !Game.ScenarioFilename.empty() && !C4Config::Active().General.OpenScenarioInGameMode;
+		isEditor = !C4Game::Active().ScenarioFilename.empty() && !C4Config::Active().General.OpenScenarioInGameMode;
 
 	// record?
-	Game.Record = Game.Record || (C4Config::Active().Network.LeagueServerSignUp && Game.NetworkActive);
+	C4Game::Active().Record = C4Game::Active().Record || (C4Config::Active().Network.LeagueServerSignUp && C4Game::Active().NetworkActive);
 
 	// startup dialog required?
-	QuitAfterGame = !isEditor && Game.HasScenario();
+	QuitAfterGame = !isEditor && C4Game::Active().HasScenario();
 }
 
 void C4Application::ApplyResolutionConstraints()
@@ -692,18 +694,18 @@ void C4Application::ApplyResolutionConstraints()
 bool C4Application::PreInit()
 {
 	// startup dialog: Only use if no next mission has been provided
-	bool fUseStartupDialog = !Game.HasScenario();
+	bool fUseStartupDialog = !C4Game::Active().HasScenario();
 
 	// Load graphics early, before we draw anything, since we need shaders
 	// loaded to draw.
-	Game.SetInitProgress(0.0f);
+	C4Game::Active().SetInitProgress(0.0f);
 	Log(LoadResStr("IDS_PRC_GFXRES"));
 	if (!GraphicsResource.Init()) return false;
-	Game.SetInitProgress(fUseStartupDialog ? 10.0f : 1.0f);
+	C4Game::Active().SetInitProgress(fUseStartupDialog ? 10.0f : 1.0f);
 
 	// Startup message board
 	if (!isEditor)
-		if (C4Config::Active().Graphics.ShowStartupMessages || Game.NetworkActive)
+		if (C4Config::Active().Graphics.ShowStartupMessages || C4Game::Active().NetworkActive)
 		{
 			C4Facet cgo; cgo.Set(FullScreen.pSurface.get(),0,0,C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
 			GraphicsSystem.MessageBoard->Init(cgo,true);
@@ -715,15 +717,15 @@ bool C4Application::PreInit()
 		if (!GraphicsSystem.InitLoaderScreen(C4CFN_StartupBackgroundMain))
 			{ LogFatal(LoadResStr("IDS_PRC_ERRLOADER")); return false; }
 	}
-	Game.SetInitProgress(fUseStartupDialog ? 20.0f : 2.0f);
+	C4Game::Active().SetInitProgress(fUseStartupDialog ? 20.0f : 2.0f);
 
-	if (!Game.PreInit()) return false;
+	if (!C4Game::Active().PreInit()) return false;
 
 	// Music
 	if (!MusicSystem.Init("frontend"))
 		Log(LoadResStr("IDS_PRC_NOMUSIC"));
 
-	Game.SetInitProgress(fUseStartupDialog ? 34.0f : 2.0f);
+	C4Game::Active().SetInitProgress(fUseStartupDialog ? 34.0f : 2.0f);
 
 	// Sound
 	if (!SoundSystem.Init())
@@ -733,13 +735,13 @@ bool C4Application::PreInit()
 	if (fUseStartupDialog && !isEditor && C4Config::Active().Sound.FEMusic)
 		MusicSystem.Play();
 
-	Game.SetInitProgress(fUseStartupDialog ? 35.0f : 3.0f);
+	C4Game::Active().SetInitProgress(fUseStartupDialog ? 35.0f : 3.0f);
 
 	if (fUseStartupDialog)
 	{
 		AppState = C4AS_Startup;
 		// default record?
-		Game.Record = Game.Record || C4Config::Active().General.DefRec;
+		C4Game::Active().Record = C4Game::Active().Record || C4Config::Active().General.DefRec;
 		// if no scenario or direct join has been specified, get game startup parameters by startup dialog
 		if (!isEditor)
 			C4Startup::InitStartup();
@@ -755,7 +757,7 @@ bool C4Application::PreInit()
 
 bool C4Application::ProcessCallback(const char *szMessage, int iProcess)
 {
-	Application.Console.Out(szMessage);
+	C4Application::Instance().Console.Out(szMessage);
 	return true;
 }
 
@@ -765,7 +767,7 @@ void C4Application::Clear()
 	// Startup dialogs and fonts are freed here rather than in Quit()
 	C4Startup::Unload();
 	GraphicsResource.ClearFonts();
-	Game.Clear();
+	C4Game::Active().Clear();
 	NextMission.clear();
 	// stop timer
 	if (pGameTimer)
@@ -828,7 +830,7 @@ void C4Application::OpenGame(const char * scenario)
 {
 	if (AppState == C4AS_Startup)
 	{
-		if (scenario) Game.SetScenarioFilename(scenario);
+		if (scenario) C4Game::Active().SetScenarioFilename(scenario);
 		AppState = C4AS_StartGame;
 	}
 	else
@@ -884,20 +886,20 @@ bool C4Application::GameTick()
 		if (isEditor) Console.OnStartGame();
 #endif
 		// first-time game initialization
-		if (!Game.Init())
+		if (!C4Game::Active().Init())
 		{
 			// set error flag (unless this was a lobby user abort)
-			if (!Game.LobbyUserAbort)
-				Game.fQuitWithError = true;
+			if (!C4Game::Active().LobbyUserAbort)
+				C4Game::Active().fQuitWithError = true;
 			// no start: Regular QuitGame; this may reset the engine to startup mode if desired
 			QuitGame();
 			break;
 		}
 		if (g_start_paused)
-			Game.Pause();
+			C4Game::Active().Pause();
 		if(C4Config::Active().Graphics.Windowed == 2 && FullScreenMode())
 		{
-			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, true);
+			C4Application::Instance().SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, true);
 			SyncVideoMode();
 		}
 		if (!isEditor)
@@ -909,13 +911,13 @@ bool C4Application::GameTick()
 		break;
 	case C4AS_AfterGame:
 		// remember played scenario so scenario selection can re-select it on return
-		if (NextMission.empty() && !Game.ScenarioFilename.empty())
-			C4Startup::SetLastPlayedScenario(Game.ScenarioFilename);
+		if (NextMission.empty() && !C4Game::Active().ScenarioFilename.empty())
+			C4Startup::SetLastPlayedScenario(C4Game::Active().ScenarioFilename);
 		// stop game
-		Game.Clear();
+		C4Game::Active().Clear();
 		if(C4Config::Active().Graphics.Windowed == 2 && NextMission.empty() && !isEditor)
 		{
-			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
+			C4Application::Instance().SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
 			// apply the final window size before PreInit draws the startup screen
 			SyncVideoMode();
 		}
@@ -925,39 +927,39 @@ bool C4Application::GameTick()
 		// if a next mission is desired, set to start it
 		if (!NextMission.empty())
 		{
-			Game.SetScenarioFilename(NextMission.c_str());
-			Game.fLobby = Game.NetworkActive;
-			Game.fObserve = false;
+			C4Game::Active().SetScenarioFilename(NextMission.c_str());
+			C4Game::Active().fLobby = C4Game::Active().NetworkActive;
+			C4Game::Active().fObserve = false;
 			NextMission.clear();
 		}
 		break;
 	case C4AS_Game:
 		// Game
-		if (Game.IsRunning)
-			sim_advanced = Game.Execute();
+		if (C4Game::Active().IsRunning)
+			sim_advanced = C4Game::Active().Execute();
 		C4DebugControl::Get().OnAfterGameTick();
-		if (Game.IsRunning)
+		if (C4Game::Active().IsRunning)
 			ProcessGameFrameDebugActions();
-		if (SaveAtFrame && Game.IsRunning && Game.FrameCounter >= SaveAtFrame)
+		if (SaveAtFrame && C4Game::Active().IsRunning && C4Game::Active().FrameCounter >= SaveAtFrame)
 		{
 			SaveAtFrame = 0;
 			SaveGameAtSyncPoint();
 		}
-		if (g_quit_on_gameover && Game.GameOver)
+		if (g_quit_on_gameover && C4Game::Active().GameOver)
 		{
 			C4ControlSyncCheck sync_check;
 			sync_check.Set();
-			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(C4Game::Active().FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}
-		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
+		if (QuitAfterFrames && C4Game::Active().IsRunning && C4Game::Active().FrameCounter >= QuitAfterFrames)
 		{
 			// Log the values the network compares to detect desyncs, so that
 			// tests can compare runs. Reading them does not change the game.
 			C4ControlSyncCheck sync_check;
 			sync_check.Set();
-			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(C4Game::Active().FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}
@@ -990,14 +992,14 @@ void C4Application::SaveGameAtSyncPoint()
 	// Save at the same point as a network host saves the runtime join
 	// savegame: before the OnSynchronized callbacks, which run again when the
 	// savegame is loaded.
-	Game.SyncClearance();
-	Game.Synchronize(false, [this]
+	C4Game::Active().SyncClearance();
+	C4Game::Active().Synchronize(false, [this]
 	{
 		C4GameSaveSavegame save;
 		if (save.Save(SaveAtFramePath.c_str()))
-			LogF("Saved game at frame %d to %s", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
+			LogF("Saved game at frame %d to %s", static_cast<int>(C4Game::Active().FrameCounter), SaveAtFramePath.c_str());
 		else
-			LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(Game.FrameCounter), SaveAtFramePath.c_str());
+			LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(C4Game::Active().FrameCounter), SaveAtFramePath.c_str());
 	});
 }
 
@@ -1016,7 +1018,7 @@ void C4Application::Draw()
 	C4DebugControl::Get().OnAfterDraw();
 
 	// Run after drawing, while the render context is current (required on WebGL too).
-	if (!g_pending_world_captures.empty() && !isEditor && AppState == C4AS_Game && Game.IsRunning)
+	if (!g_pending_world_captures.empty() && !isEditor && AppState == C4AS_Game && C4Game::Active().IsRunning)
 	{
 		auto pending = std::move(g_pending_world_captures);
 		g_pending_world_captures.clear();
@@ -1027,7 +1029,7 @@ void C4Application::Draw()
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=world ok=%d render=%d game=%d state=%s path=%s",
 			     (captured && FileExists(path.c_str())) ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
 			     GetAppStateName(), path.c_str());
 		}
 	}
@@ -1156,7 +1158,7 @@ void C4Application::ParseDebugActions(const char *spec)
 void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *surface)
 {
 	const char *timeline = action.on_render ? "r" : "f";
-	const int32_t cur = action.on_render ? RenderFrameCounter : Game.FrameCounter;
+	const int32_t cur = action.on_render ? RenderFrameCounter : C4Game::Active().FrameCounter;
 	if (SEqualNoCase(action.verb.c_str(), "screen"))
 	{
 		if (action.arg.empty())
@@ -1175,7 +1177,7 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
 			     (ok && FileExists(action.arg.c_str())) ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
 			     GetAppStateName(), surface->Wdt, surface->Hgt, action.arg.c_str());
 		}
 		else
@@ -1206,8 +1208,8 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 			return;
 		}
 		LogF("OCDEBUG_ACTION: %s%d key=%s", timeline, static_cast<int>(cur), action.arg.c_str());
-		Game.DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
-		Game.DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
+		C4Game::Active().DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
+		C4Game::Active().DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
 	}
 	else if (SEqualNoCase(action.verb.c_str(), "click"))
 	{
@@ -1236,7 +1238,7 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 	}
 	else if (SEqualNoCase(action.verb.c_str(), "script"))
 	{
-		if (!Game.IsRunning)
+		if (!C4Game::Active().IsRunning)
 		{
 			Log("ERROR: debug-action 'script' requires a running game");
 			return;
@@ -1265,10 +1267,10 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 
 void C4Application::ProcessGameFrameDebugActions()
 {
-	if (DebugActions.empty() || !Game.IsRunning) return;
+	if (DebugActions.empty() || !C4Game::Active().IsRunning) return;
 	for (auto &act : DebugActions)
 	{
-		if (!act.on_render && !act.done && Game.FrameCounter >= act.frame)
+		if (!act.on_render && !act.done && C4Game::Active().FrameCounter >= act.frame)
 		{
 			act.done = true;
 			ExecuteDebugAction(act, nullptr);
@@ -1296,7 +1298,7 @@ void C4Application::OnBeforePageFlip(C4Surface *surface)
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
 			     (ok && FileExists(path.c_str())) ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
 			     GetAppStateName(), surface->Wdt, surface->Hgt, path.c_str());
 		}
 	}
@@ -1313,7 +1315,7 @@ void C4Application::OnBeforePageFlip(C4Surface *surface)
 			bool ok = surface->SavePNG(filename.c_str(), false, false, true);
 			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
 			     ok ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(Game.FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
 			     GetAppStateName(), surface->Wdt, surface->Hgt, filename.c_str());
 		}
 	}
@@ -1334,9 +1336,9 @@ void C4Application::OnBeforePageFlip(C4Surface *surface)
 
 void C4Application::CaptureFrameIfDue()
 {
-	if (CaptureFramesDir.empty() || CaptureMode != FrameCaptureMode::World || !Game.IsRunning) return;
+	if (CaptureFramesDir.empty() || CaptureMode != FrameCaptureMode::World || !C4Game::Active().IsRunning) return;
 	static int32_t last_frame = -1;
-	int32_t frame = Game.FrameCounter;
+	int32_t frame = C4Game::Active().FrameCounter;
 	if (frame == last_frame) return;
 	bool due = CaptureAtFrames.empty()
 		? (frame % CaptureInterval == 0)
@@ -1409,7 +1411,7 @@ void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 	// notify game
 	if (pDraw)
 	{
-		Game.OnResolutionChanged(iXRes, iYRes);
+		C4Game::Active().OnResolutionChanged(iXRes, iYRes);
 		pDraw->OnResolutionChanged(iXRes, iYRes);
 	}
 	if (pWindow)
@@ -1429,7 +1431,7 @@ void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 void C4Application::OnKeyboardLayoutChanged()
 {
 	// re-resolve all keys
-	Game.OnKeyboardLayoutChanged();
+	C4Game::Active().OnKeyboardLayoutChanged();
 	if (AppState == C4AS_Startup) C4Startup::Get()->OnKeyboardLayoutChanged();
 }
 
@@ -1464,11 +1466,11 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 void C4Application::OnCommand(const char *szCmd)
 {
 	if (AppState == C4AS_Game)
-		Game.MessageInput.ProcessInput(szCmd);
+		C4Game::Active().MessageInput.ProcessInput(szCmd);
 	else if (AppState == C4AS_Startup)
 	{
 		AppState = C4AS_PreInit;
-		Game.SetScenarioFilename(szCmd);
+		C4Game::Active().SetScenarioFilename(szCmd);
 	}
 }
 
@@ -1501,7 +1503,7 @@ bool C4Application::FullScreenMode()
 		return false;
 	if(!C4Config::Active().Graphics.Windowed)
 		return true;
-	if(C4Config::Active().Graphics.Windowed == 2 && Game.IsRunning)
+	if(C4Config::Active().Graphics.Windowed == 2 && C4Game::Active().IsRunning)
 		return true;
 	return false;
 }
@@ -1610,7 +1612,7 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 	// Headless mode: no rendering cadence needed
 	return Duration::max();
 #else
-	if (!Application.Active)
+	if (!C4Application::Instance().Active)
 	{
 		// Match C4GraphicsSystem::MAX_BACKGROUND_FPS (5 FPS) when unfocused
 		return Duration(200000);
@@ -1619,12 +1621,12 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 	{
 		return Duration(1000000 / C4Config::Active().Graphics.MaxFPS);
 	}
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
 		if (C4Config::Active().Graphics.VSync)
 		{
 			// When VSync is active and actually blocking on swap, let SwapWindow pace rendering.
-			if (Application.pDraw && Application.pDraw->IsVSyncActive() && !vsyncFallbackActive)
+			if (C4Application::Instance().pDraw && C4Application::Instance().pDraw->IsVSyncActive() && !vsyncFallbackActive)
 			{
 				return Duration::zero();
 			}
@@ -1636,7 +1638,7 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 		}
 	}
 	// Editor (Qt disables VSync) or non-blocking VSync fallback: cap to display refresh rate
-	int32_t refresh_hz = Application.GetDisplayRefreshRate(C4Config::Active().Graphics.Monitor);
+	int32_t refresh_hz = C4Application::Instance().GetDisplayRefreshRate(C4Config::Active().Graphics.Monitor);
 	if (refresh_hz <= 0) refresh_hz = C4Config::Active().Graphics.RefreshRate;
 	if (refresh_hz <= 0) refresh_hz = 60;
 	return Duration(1000000 / refresh_hz);
@@ -1645,8 +1647,8 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 
 C4ApplicationGameTimer::Duration C4ApplicationGameTimer::ComputeWaitDuration() const
 {
-	const bool paused_unthrottled = (iGameTickDelay == 0) && Application.IsInGameState() && Game.IsRunning && Game.IsPaused();
-	if (!initialized || (iGameTickDelay == 0 && !paused_unthrottled) || bForceNextTick.load(std::memory_order_acquire) || Application.IsInImmediateState())
+	const bool paused_unthrottled = (iGameTickDelay == 0) && C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && C4Game::Active().IsPaused();
+	if (!initialized || (iGameTickDelay == 0 && !paused_unthrottled) || bForceNextTick.load(std::memory_order_acquire) || C4Application::Instance().IsInImmediateState())
 	{
 		return Duration::zero();
 	}
@@ -1720,12 +1722,12 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	if (dt > kMaxFrameDt) dt = kMaxFrameDt;
 
 	// Immediate state transitions (PreInit / StartGame / AfterGame) should not wait on tick pacing
-	if (Application.IsInImmediateState())
+	if (C4Application::Instance().IsInImmediateState())
 	{
-		Application.GameTick();
+		C4Application::Instance().GameTick();
 		simAccumulator = Duration::zero();
 		lastSimAdvanced = false;
-		Application.GraphicsSystem.SetRenderAlpha(1.0f);
+		C4Application::Instance().GraphicsSystem.SetRenderAlpha(1.0f);
 		nextRenderTime = Clock::now();
 		lastTime = nextRenderTime;
 #ifdef _WIN32
@@ -1735,21 +1737,21 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	}
 
 	// Unthrottled (--unthrottled) or explicit catch-up / fast-forward (FullSpeed / network catch-up)
-	const bool paused_unthrottled = (iGameTickDelay == 0) && Application.IsInGameState() && Game.IsRunning && Game.IsPaused();
+	const bool paused_unthrottled = (iGameTickDelay == 0) && C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && C4Game::Active().IsPaused();
 	if ((iGameTickDelay == 0 && !paused_unthrottled) || forceTick)
 	{
-		lastSimAdvanced = Application.GameTick();
-		Application.CaptureFrameIfDue();
+		lastSimAdvanced = C4Application::Instance().GameTick();
+		C4Application::Instance().CaptureFrameIfDue();
 		simAccumulator = Duration::zero();
-		Application.GraphicsSystem.SetRenderAlpha(1.0f);
+		C4Application::Instance().GraphicsSystem.SetRenderAlpha(1.0f);
 
-		if (!Game.DoSkipFrame)
+		if (!C4Game::Active().DoSkipFrame)
 		{
-			Application.Draw();
+			C4Application::Instance().Draw();
 		}
 		else
 		{
-			Game.DoSkipFrame = false;
+			C4Game::Active().DoSkipFrame = false;
 		}
 		nextRenderTime = Clock::now();
 #ifdef _WIN32
@@ -1769,13 +1771,13 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	{
 		simAccumulator -= simInterval;
 		++ticksRun;
-		if (Application.GameTick())
+		if (C4Application::Instance().GameTick())
 		{
 			simAdvanced = true;
 		}
-		Application.CaptureFrameIfDue();
+		C4Application::Instance().CaptureFrameIfDue();
 
-		if (Application.IsQuittingGame() || !Application.IsInGameState() || iGameTickDelay == 0 || bForceNextTick.load(std::memory_order_acquire))
+		if (C4Application::Instance().IsQuittingGame() || !C4Application::Instance().IsInGameState() || iGameTickDelay == 0 || bForceNextTick.load(std::memory_order_acquire))
 		{
 			break;
 		}
@@ -1795,9 +1797,9 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	}
 
 	// When paused or waiting for network, hold exact simulation state with no forward interpolation
-	const bool canInterpolate = Application.IsInGameState() && Game.IsRunning && !Game.IsPaused()
+	const bool canInterpolate = C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && !C4Game::Active().IsPaused()
 		&& lastSimAdvanced && iGameTickDelay > 0 && !bForceNextTick.load(std::memory_order_acquire);
-	if (Application.IsInGameState() && Game.IsRunning && Game.IsPaused())
+	if (C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && C4Game::Active().IsPaused())
 	{
 		simAccumulator = Duration::zero();
 	}
@@ -1812,21 +1814,21 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 
 	if (renderDue)
 	{
-		const bool skipForOverload = overloaded && Game.Parameters.AutoFrameSkip;
-		if (Game.DoSkipFrame || skipForOverload)
+		const bool skipForOverload = overloaded && C4Game::Active().Parameters.AutoFrameSkip;
+		if (C4Game::Active().DoSkipFrame || skipForOverload)
 		{
-			Game.DoSkipFrame = false;
+			C4Game::Active().DoSkipFrame = false;
 		}
 		else
 		{
-			Application.GraphicsSystem.SetRenderAlpha(alpha);
+			C4Application::Instance().GraphicsSystem.SetRenderAlpha(alpha);
 			const TimePoint tPreDraw = Clock::now();
-			Application.Draw();
+			C4Application::Instance().Draw();
 			const TimePoint tPostDraw = Clock::now();
 
 			// Detect non-blocking VSync (e.g. software renderer or driver override) so we don't busy-spin
-			if (Application.GraphicsSystem.DidDrawLastFrame() && C4Config::Active().Graphics.VSync && C4Config::Active().Graphics.MaxFPS == 0
-				&& !Application.isEditor && Application.pDraw && Application.pDraw->IsVSyncActive())
+			if (C4Application::Instance().GraphicsSystem.DidDrawLastFrame() && C4Config::Active().Graphics.VSync && C4Config::Active().Graphics.MaxFPS == 0
+				&& !C4Application::Instance().isEditor && C4Application::Instance().pDraw && C4Application::Instance().pDraw->IsVSyncActive())
 			{
 				const Duration drawTime = std::chrono::duration_cast<Duration>(tPostDraw - tPreDraw);
 				if (drawTime < std::chrono::milliseconds(1))

@@ -58,7 +58,7 @@ bool C4Object::SetLightColor(uint32_t iValue)
 
 void C4Object::UpdateLight()
 {
-	if (Game.Landscape.HasFoW()) Game.Landscape.GetFoW()->Add(this);
+	if (C4Game::Active().Landscape.HasFoW()) C4Game::Active().Landscape.GetFoW()->Add(this);
 }
 
 void C4Object::SetAudibilityAt(C4TargetFacet &cgo, int32_t iX, int32_t iY, int32_t player)
@@ -108,7 +108,7 @@ bool C4Object::IsVisible(int32_t iForPlr, bool fAsOverlay) const
 		if (Visibility == VIS_OverlayOnly) return true;
 	}
 	// editor visibility
-	if (::Application.isEditor)
+	if (C4Application::Instance().isEditor)
 	{
 		if (Visibility & VIS_Editor) return true;
 	}

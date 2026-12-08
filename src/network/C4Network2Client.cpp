@@ -178,7 +178,7 @@ bool C4Network2Client::DoConnectAttempt(C4Network2IO *pIO)
 
 		std::set<int> interfaceIDs;
 		if (addr.IsLocal())
-		    interfaceIDs = Application.Network.Clients.GetLocal()->getInterfaceIDs();
+		    interfaceIDs = C4Application::Instance().Network.Clients.GetLocal()->getInterfaceIDs();
 		else
 		    interfaceIDs = {0};
 		bool fConnected = false;
@@ -343,11 +343,11 @@ void C4Network2Client::CreateGraphs()
 	int32_t iClientColorNum = sizeof(ClientDefColors)/sizeof(uint32_t);
 	uint32_t dwClientClr = ClientDefColors[std::max<int32_t>(getID(), 0) % iClientColorNum];
 	// create graphs
-	pstatPing = std::make_unique<C4TableGraph>(C4TableGraph::DefaultBlockLength, Game.pNetworkStatistics ? Game.pNetworkStatistics->SecondCounter : 0);
+	pstatPing = std::make_unique<C4TableGraph>(C4TableGraph::DefaultBlockLength, C4Game::Active().pNetworkStatistics ? C4Game::Active().pNetworkStatistics->SecondCounter : 0);
 	pstatPing->SetColorDw(dwClientClr);
 	pstatPing->SetTitle(getName());
 	// register into stat module
-	if (Game.pNetworkStatistics) Game.pNetworkStatistics->statPings.AddGraph(pstatPing.get());
+	if (C4Game::Active().pNetworkStatistics) C4Game::Active().pNetworkStatistics->statPings.AddGraph(pstatPing.get());
 }
 
 void C4Network2Client::ClearGraphs()
@@ -355,7 +355,7 @@ void C4Network2Client::ClearGraphs()
 	// del all assigned graphs
 	if (pstatPing)
 	{
-		if (Game.pNetworkStatistics) Game.pNetworkStatistics->statPings.RemoveGraph(pstatPing.get());
+		if (C4Game::Active().pNetworkStatistics) C4Game::Active().pNetworkStatistics->statPings.RemoveGraph(pstatPing.get());
 		pstatPing.reset();
 	}
 }
@@ -669,8 +669,8 @@ void C4Network2ClientList::UpdateClientActivity()
 {
 	for (C4Network2Client *pClient = pFirst; pClient; pClient = pClient->getNext())
 		if (pClient->isActivated())
-			if (Game.Players.GetAtClient(pClient->getID()))
-				pClient->SetLastActivity(Game.FrameCounter);
+			if (C4Game::Active().Players.GetAtClient(pClient->getID()))
+				pClient->SetLastActivity(C4Game::Active().FrameCounter);
 }
 
 // *** C4PacketAddr

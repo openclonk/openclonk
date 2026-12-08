@@ -325,7 +325,7 @@ void C4MusicFileOgg::Stop(int fadeout_ms)
 void C4MusicFileOgg::CheckIfPlaying()
 {
 	Execute();
-	if (!playing) Application.MusicSystem.NotifySuccess();
+	if (!playing) C4Application::Instance().MusicSystem.NotifySuccess();
 }
 
 void C4MusicFileOgg::SetVolume(int iLevel)

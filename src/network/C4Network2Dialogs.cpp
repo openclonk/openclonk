@@ -54,7 +54,7 @@ void C4Network2ClientDlg::UpdateText()
 	// begin updating (clears previous text)
 	BeginUpdateText();
 	// get core
-	const C4Client *pClient = Game.Clients.getClientByID(iClientID);
+	const C4Client *pClient = C4Game::Active().Clients.getClientByID(iClientID);
 	if (!pClient)
 	{
 		// client ID unknown
@@ -72,7 +72,7 @@ void C4Network2ClientDlg::UpdateText()
 			LoadResStr(pClient->isHost() ? "IDS_MSG_HOST" : "IDS_MSG_CLIENT"),
 			pClient->getName(),
 			iClientID,
-			Application.Network.isHost() && pNetClient && !pNetClient->isReady() ? " (!ack)" : "");
+			C4Application::Instance().Network.isHost() && pNetClient && !pNetClient->isReady() ? " (!ack)" : "");
 		AddLine(strInfo.c_str());
 		// show addresses
 		int iCnt;
@@ -97,12 +97,12 @@ void C4Network2ClientDlg::UpdateText()
 			{
 				AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNECTIONS"),
 				           pNetClient->getMsgConn() == pNetClient->getDataConn() ? "Msg/Data" : "Msg",
-				           Application.Network.NetIO.getNetIOName(pNetClient->getMsgConn()->getNetClass()),
+				           C4Application::Instance().Network.NetIO.getNetIOName(pNetClient->getMsgConn()->getNetClass()),
 						   pNetClient->getMsgConn()->getPeerAddr().ToString().c_str(),
 				           pNetClient->getMsgConn()->getPingTime());
 				if (pNetClient->getMsgConn() != pNetClient->getDataConn())
 					AddLineFmt(LoadResStr("IDS_NET_CLIENT_INFO_CONNDATA"),
-					           Application.Network.NetIO.getNetIOName(pNetClient->getDataConn()->getNetClass()),
+					           C4Application::Instance().Network.NetIO.getNetIOName(pNetClient->getDataConn()->getNetClass()),
 					           pNetClient->getDataConn()->getPeerAddr().ToString().c_str(),
 					           pNetClient->getDataConn()->getPingTime());
 			}
@@ -124,7 +124,7 @@ C4Network2ClientListBox::ClientListItem::ClientListItem(class C4Network2ClientLi
 	// get associated client
 	const C4Client *pClient = GetClient();
 	// get size
-	int iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
+	int iIconSize = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	if (pForDlg->IsStartup()) iIconSize *= 2;
 	int iWidth = pForDlg->GetItemWidth();
 	int iVerticalIndent = 2;
@@ -147,8 +147,8 @@ C4Network2ClientListBox::ClientListItem::ClientListItem(class C4Network2ClientLi
 	}
 	pName = new C4GUI::Label(sNameLabel.c_str(), iIconSize + IconLabelSpacing,iVerticalIndent, ALeft);
 	int iPingRightPos = GetBounds().Wdt - IconLabelSpacing;
-	if (Application.Network.isHost()) iPingRightPos -= 48;
-	if (Application.Network.isHost() && pClient && !pClient->isHost())
+	if (C4Application::Instance().Network.isHost()) iPingRightPos -= 48;
+	if (C4Application::Instance().Network.isHost() && pClient && !pClient->isHost())
 	{
 		// activate/deactivate and kick btns for clients at host
 		if (!pForDlg->IsStartup())
@@ -181,7 +181,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 	// update wait label
 	if (pPing)
 	{
-		int iWait = Application.Control.Network.ClientPerfStat(iClientID);
+		int iWait = C4Application::Instance().Control.Network.ClientPerfStat(iClientID);
 		pPing->SetText(FormatString("%d ms", iWait).c_str());
 		pPing->SetColor(C4RGB(
 		                  Clamp(255-Abs(iWait)*5, 0, 255),
@@ -202,7 +202,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 		}
 	}
 	// update players in tooltip
-	std::string sCltPlrs(Game.PlayerInfos.GetActivePlayerNames(false, iClientID));
+	std::string sCltPlrs(C4Game::Active().PlayerInfos.GetActivePlayerNames(false, iClientID));
 	pName->SetToolTip(sCltPlrs.c_str());
 	// update icon: Network status
 	C4GUI::Icons icoStatus = C4GUI::Ico_UnknownClient;
@@ -249,7 +249,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 	// network OK - control ready?
 	if (!pForDlg->IsStartup() && (icoStatus == C4GUI::Ico_Ready))
 	{
-		if (!Application.Control.Network.ClientReady(iClientID, Application.Control.ControlTick))
+		if (!C4Application::Instance().Control.Network.ClientReady(iClientID, C4Application::Instance().Control.ControlTick))
 		{
 			// control not ready
 			icoStatus = C4GUI::Ico_NetWait;
@@ -261,7 +261,7 @@ void C4Network2ClientListBox::ClientListItem::Update()
 
 const C4Client *C4Network2ClientListBox::ClientListItem::GetClient() const
 {
-	return Game.Clients.getClientByID(iClientID);
+	return C4Game::Active().Clients.getClientByID(iClientID);
 }
 
 C4Network2ClientListBox::ClientListItem *C4Network2ClientListBox::GetClientListItem(int32_t client_id)
@@ -283,23 +283,23 @@ C4Network2ClientListBox::ClientListItem *C4Network2ClientListBox::GetClientListI
 void C4Network2ClientListBox::ClientListItem::OnButtonActivate(C4GUI::Control *pButton)
 {
 	// league: Do not deactivate clients with players
-	if (Game.Parameters.isLeague() && Game.Players.GetAtClient(iClientID))
+	if (C4Game::Active().Parameters.isLeague() && C4Game::Active().Players.GetAtClient(iClientID))
 	{
 		Log(LoadResStr("IDS_LOG_COMMANDNOTALLOWEDINLEAGUE"));
 		return;
 	}
 	// change to status that is not currently shown
-	Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(iClientID, CUT_Activate, !fShownActive), CDT_Sync);
+	C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(iClientID, CUT_Activate, !fShownActive), CDT_Sync);
 }
 
 void C4Network2ClientListBox::ClientListItem::OnButtonKick(C4GUI::Control *pButton)
 {
 	// try kick
 	// league: Kick needs voting
-	if (Game.Parameters.isLeague() && Game.Players.GetAtClient(iClientID))
-		Application.Network.Vote(VT_Kick, true, iClientID);
+	if (C4Game::Active().Parameters.isLeague() && C4Game::Active().Players.GetAtClient(iClientID))
+		C4Application::Instance().Network.Vote(VT_Kick, true, iClientID);
 	else
-		Game.Clients.CtrlRemove(GetClient(), LoadResStr(pForDlg->IsStartup() ? "IDS_MSG_KICKFROMSTARTUPDLG" : "IDS_MSG_KICKFROMCLIENTLIST"));
+		C4Game::Active().Clients.CtrlRemove(GetClient(), LoadResStr(pForDlg->IsStartup() ? "IDS_MSG_KICKFROMSTARTUPDLG" : "IDS_MSG_KICKFROMCLIENTLIST"));
 }
 
 void C4Network2ClientListBox::ClientListItem::SetSoundIcon()
@@ -318,7 +318,7 @@ C4Network2ClientListBox::ConnectionListItem::ConnectionListItem(class C4Network2
 		: ListItem(pForDlg, iClientID), iConnID(iConnectionID), pDesc(nullptr), pPing(nullptr), pDisconnectBtn(nullptr)
 {
 	// get size
-	CStdFont &rUseFont = Application.GraphicsResource.TextFont;
+	CStdFont &rUseFont = C4Application::Instance().GraphicsResource.TextFont;
 	int iIconSize = rUseFont.GetLineHeight();
 	int iWidth = pForDlg->GetItemWidth();
 	int iVerticalIndent = 2;
@@ -328,7 +328,7 @@ C4Network2ClientListBox::ConnectionListItem::ConnectionListItem(class C4Network2
 	ca.ExpandLeft(-iIconSize*2);
 	// create subcomponents
 	// disconnect button
-	if (!Game.Parameters.isLeague())
+	if (!C4Game::Active().Parameters.isLeague())
 	{
 		pDisconnectBtn = new  C4GUI::CallbackButtonEx<C4Network2ClientListBox::ConnectionListItem, C4GUI::IconButton>(C4GUI::Ico_Disconnect, ca.GetFromRight(iIconSize, iIconSize), 0, this, &ConnectionListItem::OnButtonDisconnect);
 		pDisconnectBtn->SetToolTip(LoadResStr("IDS_MENU_DISCONNECT"));
@@ -353,7 +353,7 @@ C4Network2ClientListBox::ConnectionListItem::ConnectionListItem(class C4Network2
 C4Network2IOConnection *C4Network2ClientListBox::ConnectionListItem::GetConnection() const
 {
 	// get connection by connection ID
-	C4Network2Client *pNetClient = Application.Network.Clients.GetClientByID(iClientID);
+	C4Network2Client *pNetClient = C4Application::Instance().Network.Clients.GetClientByID(iClientID);
 	if (!pNetClient) return nullptr;
 	if (iConnID == 0) return pNetClient->getDataConn();
 	if (iConnID == 1) return pNetClient->getMsgConn();
@@ -376,7 +376,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	// update description
 	// get connection usage
 	const char *szConnType;
-	C4Network2Client *pNetClient = Application.Network.Clients.GetClientByID(iClientID);
+	C4Network2Client *pNetClient = C4Application::Instance().Network.Clients.GetClientByID(iClientID);
 	if (pNetClient->getDataConn() == pNetClient->getMsgConn())
 		szConnType = "Data/Msg";
 	else if (iConnID)
@@ -386,7 +386,7 @@ void C4Network2ClientListBox::ConnectionListItem::Update()
 	// display info
 	pDesc->SetText(FormatString("%s: %s (%s l%d)",
 	                            szConnType,
-	                            Application.Network.NetIO.getNetIOName(pConn->getNetClass()),
+	                            C4Application::Instance().Network.NetIO.getNetIOName(pConn->getNetClass()),
 	                            pConn->getPeerAddr().ToString().c_str(),
 	                            pConn->getPacketLoss()).c_str());
 }
@@ -413,14 +413,14 @@ void C4Network2ClientListBox::ConnectionListItem::OnButtonReconnect(C4GUI::Contr
 C4Network2ClientListBox::C4Network2ClientListBox(C4Rect &rcBounds, bool fStartup) : ListBox(rcBounds), fStartup(fStartup)
 {
 	// hook into timer callback
-	Application.Add(this);
+	C4Application::Instance().Add(this);
 	// initial update
 	Update();
 }
 
 C4Network2ClientListBox::~C4Network2ClientListBox()
 {
-	Application.Remove(this);
+	C4Application::Instance().Remove(this);
 }
 
 void C4Network2ClientListBox::Update()
@@ -428,7 +428,7 @@ void C4Network2ClientListBox::Update()
 	// sync with client list
 	ListItem *pItem = static_cast<ListItem *>(pClientWindow->GetFirst()), *pNext;
 	const C4Client *pClient = nullptr;
-	while ((pClient = Game.Clients.getClient(pClient)))
+	while ((pClient = C4Game::Active().Clients.getClient(pClient)))
 	{
 		// skip host in startup board
 		if (IsStartup() && pClient->isHost()) continue;
@@ -503,10 +503,10 @@ void C4Network2ClientListBox::SetClientSoundIcon(int32_t client_id)
 C4Network2ClientListDlg *C4Network2ClientListDlg::pInstance = nullptr;
 
 C4Network2ClientListDlg::C4Network2ClientListDlg()
-		: Dialog(Application.pGUI->GetPreferredDlgRect().Wdt*3/4, Application.pGUI->GetPreferredDlgRect().Hgt*3/4, LoadResStr("IDS_NET_CAPTION"), false)
+		: Dialog(C4Application::Instance().pGUI->GetPreferredDlgRect().Wdt*3/4, C4Application::Instance().pGUI->GetPreferredDlgRect().Hgt*3/4, LoadResStr("IDS_NET_CAPTION"), false)
 {
 	// component layout
-	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
+	CStdFont *pUseFont = &C4Application::Instance().GraphicsResource.TextFont;
 	C4GUI::ComponentAligner caAll(GetContainedClientRect(), 0,0);
 	C4Rect rcStatus = caAll.GetFromBottom(pUseFont->GetLineHeight());
 	// create game options; max 1/2 of dialog height
@@ -522,7 +522,7 @@ C4Network2ClientListDlg::C4Network2ClientListDlg()
 	// create status label
 	AddElement(pStatusLabel = new C4GUI::Label("", rcStatus));
 	// add timer
-	Application.Add(this);
+	C4Application::Instance().Add(this);
 	// initial update
 	Update();
 }
@@ -530,16 +530,16 @@ C4Network2ClientListDlg::C4Network2ClientListDlg()
 C4Network2ClientListDlg::~C4Network2ClientListDlg()
 {
 	if (this==pInstance) pInstance=nullptr;
-	Application.Remove(this);
+	C4Application::Instance().Remove(this);
 }
 
 void C4Network2ClientListDlg::Update()
 {
 	// Compose status text
 	std::string sStatusText = FormatString("Tick %d, Behind %d, Rate %d, PreSend %d, ACT: %d",
-	                   (int)Application.Control.ControlTick, (int)Application.Control.Network.GetBehind(Application.Control.ControlTick),
-	                   (int)Application.Control.ControlRate, (int)Application.Control.Network.getControlPreSend(),
-	                   (int)Application.Control.Network.getAvgControlSendTime());
+	                   (int)C4Application::Instance().Control.ControlTick, (int)C4Application::Instance().Control.Network.GetBehind(C4Application::Instance().Control.ControlTick),
+	                   (int)C4Application::Instance().Control.ControlRate, (int)C4Application::Instance().Control.Network.getControlPreSend(),
+	                   (int)C4Application::Instance().Control.Network.getAvgControlSendTime());
 	// Update status label
 	pStatusLabel->SetText(sStatusText.c_str());
 }
@@ -549,7 +549,7 @@ bool C4Network2ClientListDlg::Toggle()
 	// toggle off?
 	if (pInstance) { pInstance->Close(true); return true; }
 	// toggle on!
-	return Application.pGUI->ShowRemoveDlg(pInstance = new C4Network2ClientListDlg());
+	return C4Application::Instance().pGUI->ShowRemoveDlg(pInstance = new C4Network2ClientListDlg());
 }
 
 void C4Network2ClientListDlg::OnSound(class C4Client *singer)
@@ -607,7 +607,7 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 	{
 		bool fIsInternet = !!C4Config::Active().Network.MasterServerSignUp, fIsDisabled = false;
 		// league currently implies master server signup, and can thus not be turned off
-		if (fLobby && Game.Parameters.isLeague())
+		if (fLobby && C4Game::Active().Parameters.isLeague())
 		{
 			fIsInternet = true;
 			fIsDisabled = true;
@@ -622,7 +622,7 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 	if (fNetwork)
 	{
 		C4GUI::Icons eLeagueIcon;
-		fIsLeague = fLobby ? Game.Parameters.isLeague() : !!C4Config::Active().Network.LeagueServerSignUp;
+		fIsLeague = fLobby ? C4Game::Active().Parameters.isLeague() : !!C4Config::Active().Network.LeagueServerSignUp;
 		eLeagueIcon = fIsLeague ? C4GUI::Ico_Ex_LeagueOn : C4GUI::Ico_Ex_LeagueOff;
 		btnLeague = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(eLeagueIcon, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_DLGTIP_STARTLEAGUEGAME"), &C4GameOptionButtons::OnBtnLeague, this);
 		btnLeague->SetEnabled(fHost && !fLobby);
@@ -631,13 +631,13 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 	else btnLeague=nullptr;
 	if (fNetwork && fHost)
 	{
-		btnPassword = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(Application.Network.isPassworded() ? C4GUI::Ico_Ex_Locked : C4GUI::Ico_Ex_Unlocked, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_NET_PASSWORD_DESC"), &C4GameOptionButtons::OnBtnPassword, this);
+		btnPassword = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(C4Application::Instance().Network.isPassworded() ? C4GUI::Ico_Ex_Locked : C4GUI::Ico_Ex_Unlocked, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_NET_PASSWORD_DESC"), &C4GameOptionButtons::OnBtnPassword, this);
 		AddElement(btnPassword);
 		btnComment = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(C4GUI::Ico_Ex_Comment, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_DESC_COMMENTDESCRIPTIONFORTHIS"), &C4GameOptionButtons::OnBtnComment, this);
 		AddElement(btnComment);
 	}
 	else btnPassword=btnComment=nullptr;
-	btnRecord = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(Game.Record || fIsLeague ? C4GUI::Ico_Ex_RecordOn : C4GUI::Ico_Ex_RecordOff, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_DLGTIP_RECORD"), &C4GameOptionButtons::OnBtnRecord, this);
+	btnRecord = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(C4Game::Active().Record || fIsLeague ? C4GUI::Ico_Ex_RecordOn : C4GUI::Ico_Ex_RecordOff, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_DLGTIP_RECORD"), &C4GameOptionButtons::OnBtnRecord, this);
 	btnRecord->SetEnabled(!fIsLeague);
 	AddElement(btnRecord);
 }
@@ -651,11 +651,11 @@ void C4GameOptionButtons::OnBtnInternet(C4GUI::Control *btn)
 	{
 		if (fCheck)
 		{
-			fCheck = Application.Network.LeagueSignupEnable();
+			fCheck = C4Application::Instance().Network.LeagueSignupEnable();
 		}
 		else
 		{
-			Application.Network.LeagueSignupDisable();
+			C4Application::Instance().Network.LeagueSignupDisable();
 		}
 	}
 	btnInternet->SetIcon(fCheck ? C4GUI::Ico_Ex_InternetOn : C4GUI::Ico_Ex_InternetOff);
@@ -675,7 +675,7 @@ void C4GameOptionButtons::OnBtnLeague(C4GUI::Control *btn)
 	if (!fNetwork || !fHost) return;
 	bool fCheck = (C4Config::Active().Network.LeagueServerSignUp = !C4Config::Active().Network.LeagueServerSignUp);
 	btnLeague->SetIcon(fCheck ? C4GUI::Ico_Ex_LeagueOn : C4GUI::Ico_Ex_LeagueOff);
-	if (!Game.Record) OnBtnRecord(btnRecord);
+	if (!C4Game::Active().Record) OnBtnRecord(btnRecord);
 	btnRecord->SetEnabled(!fCheck);
 	// if the league is turned on, the game must be signed up at the masterserver
 	if (fCheck && !C4Config::Active().Network.MasterServerSignUp) OnBtnInternet(btnInternet);
@@ -685,16 +685,16 @@ void C4GameOptionButtons::OnBtnLeague(C4GUI::Control *btn)
 
 void C4GameOptionButtons::OnBtnRecord(C4GUI::Control *btn)
 {
-	Game.Record = !Game.Record;
-	C4Config::Active().General.DefRec = Game.Record;
-	btnRecord->SetIcon(Game.Record ? C4GUI::Ico_Ex_RecordOn : C4GUI::Ico_Ex_RecordOff);
+	C4Game::Active().Record = !C4Game::Active().Record;
+	C4Config::Active().General.DefRec = C4Game::Active().Record;
+	btnRecord->SetIcon(C4Game::Active().Record ? C4GUI::Ico_Ex_RecordOn : C4GUI::Ico_Ex_RecordOff);
 }
 
 void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 {
 	if (!fNetwork || !fHost) return;
 	// password is currently set - a single click only clears the password
-	if (Application.Network.GetPassword() && *Application.Network.GetPassword())
+	if (C4Application::Instance().Network.GetPassword() && *C4Application::Instance().Network.GetPassword())
 	{
 		OnPasswordSet(std::string());
 		return;
@@ -703,7 +703,7 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 	C4GUI::InputDialog *pDlg;
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), LoadResStr("IDS_DLG_PASSWORD"), C4GUI::Ico_Ex_LockedFrontal, new C4GUI::InputCallback<C4GameOptionButtons>(this, &C4GameOptionButtons::OnPasswordSet), false));
 	pDlg->SetMaxText(CFG_MaxString);
-	const char *szPassPreset = Application.Network.GetPassword();
+	const char *szPassPreset = C4Application::Instance().Network.GetPassword();
 	if (!szPassPreset || !*szPassPreset) szPassPreset = C4Config::Active().Network.LastPassword.c_str();
 	if (*szPassPreset) pDlg->SetInputText(szPassPreset);
 }
@@ -712,7 +712,7 @@ void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 {
 	// password input dialog answered with OK: Set/clear network password
 	const char *szPass;
-	Application.Network.SetPassword(szPass=rsNewPassword.c_str());
+	C4Application::Instance().Network.SetPassword(szPass=rsNewPassword.c_str());
 	// update icon to reflect if a password is set
 	UpdatePasswordBtn();
 	// remember password for next round
@@ -728,7 +728,7 @@ void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 void C4GameOptionButtons::UpdatePasswordBtn()
 {
 	// update icon to reflect if a password is set
-	const char *szPass = Application.Network.GetPassword();
+	const char *szPass = C4Application::Instance().Network.GetPassword();
 	bool fHasPassword = szPass && *szPass;
 	btnPassword->SetIcon(fHasPassword ? C4GUI::Ico_Ex_Locked : C4GUI::Ico_Ex_Unlocked);
 }
@@ -749,7 +749,7 @@ void C4GameOptionButtons::OnCommentSet(const std::string &rsNewComment)
 	// Set in configuration, update reference
 	C4Config::Active().Network.Comment.CopyValidated(rsNewComment.c_str());
 
-	Application.Network.InvalidateReference();
+	C4Application::Instance().Network.InvalidateReference();
 	// message feedback
 	Log(LoadResStr("IDS_NET_COMMENTCHANGED"));
 	// acoustic feedback
@@ -798,7 +798,7 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 	std::string sbuf;
 	pDisplayGraph->Update(); // update averages, etc.
 	// calc metrics
-	CStdFont &rFont = Application.GraphicsResource.MiniFont;
+	CStdFont &rFont = C4Application::Instance().GraphicsResource.MiniFont;
 	int       YAxisWdt       = 5,
 	          XAxisHgt       = 15;
 			  
@@ -846,19 +846,19 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 		int iYLegendDraw = (th - iSeriesCount*Q)/2 + ty;
 		while ((pSeries = pDisplayGraph->GetSeries(iSeries++)))
 		{
-			Application.pDraw->TextOut(pSeries->GetTitle(), rFont, 1.0f, cgo.Surface, tx+tw, iYLegendDraw, pSeries->GetColorDw() | 0xff000000, ALeft, true);
+			C4Application::Instance().pDraw->TextOut(pSeries->GetTitle(), rFont, 1.0f, cgo.Surface, tx+tw, iYLegendDraw, pSeries->GetColorDw() | 0xff000000, ALeft, true);
 			iYLegendDraw += Q;
 		}
 	}
 	// safety: too small?
 	if (tw < 10 || th < 10) return;
 	// draw axis
-	Application.pDraw->DrawLineDw(cgo.Surface, tx, ty+th, tx+tw-1, ty+th, C4RGB(0x91, 0x91, 0x91));
-	Application.pDraw->DrawLineDw(cgo.Surface, tx+tw-1, ty+th, tx+tw-1-AxisArrowLen, ty+th-AxisArrowThickness, C4RGB(0x91, 0x91, 0x91));
-	Application.pDraw->DrawLineDw(cgo.Surface, tx+tw-1, ty+th, tx+tw-1-AxisArrowLen, ty+th+AxisArrowThickness, C4RGB(0x91, 0x91, 0x91));
-	Application.pDraw->DrawLineDw(cgo.Surface, tx, ty, tx, ty+th, C4RGB(0x91, 0x91, 0x91));
-	Application.pDraw->DrawLineDw(cgo.Surface, tx, ty, tx-AxisArrowThickness, ty+AxisArrowLen, C4RGB(0x91, 0x91, 0x91));
-	Application.pDraw->DrawLineDw(cgo.Surface, tx, ty, tx+AxisArrowThickness, ty+AxisArrowLen, C4RGB(0x91, 0x91, 0x91));
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx, ty+th, tx+tw-1, ty+th, C4RGB(0x91, 0x91, 0x91));
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx+tw-1, ty+th, tx+tw-1-AxisArrowLen, ty+th-AxisArrowThickness, C4RGB(0x91, 0x91, 0x91));
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx+tw-1, ty+th, tx+tw-1-AxisArrowLen, ty+th+AxisArrowThickness, C4RGB(0x91, 0x91, 0x91));
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx, ty, tx, ty+th, C4RGB(0x91, 0x91, 0x91));
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx, ty, tx-AxisArrowThickness, ty+AxisArrowLen, C4RGB(0x91, 0x91, 0x91));
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx, ty, tx+AxisArrowThickness, ty+AxisArrowLen, C4RGB(0x91, 0x91, 0x91));
 	tw -= AxisArrowLen + AxisArrowIndent;
 	th -= AxisArrowLen + AxisArrowIndent; ty += AxisArrowLen + AxisArrowIndent;
 	// do axis numbering
@@ -870,17 +870,17 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 	for (; iTime <= iMaxTime; iTime += iXAxisSteps)
 	{
 		iX = tx + tw * (iTime-iMinTime) / dt;
-		Application.pDraw->DrawLineDw(cgo.Surface, iX, ty+th+1, iX, ty+th+AxisMarkerLen, C4RGB(0x91, 0x91, 0x91));
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, iX, ty+th+1, iX, ty+th+AxisMarkerLen, C4RGB(0x91, 0x91, 0x91));
 		sbuf = FormatString("%d", (int) iTime);
-		Application.pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, iX, ty+th+AxisMarkerLen, 0xff7f7f7f, ACenter, false);
+		C4Application::Instance().pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, iX, ty+th+AxisMarkerLen, 0xff7f7f7f, ACenter, false);
 	}
 	iVal = int( ((iMinVal-(iMinVal>0))/iYAxisSteps+(iMinVal>0))*iYAxisSteps );
 	for (; iVal <= iMaxVal; iVal += iYAxisSteps)
 	{
 		iY = ty+th - int((iVal-iMinVal) / dv * th);
-		Application.pDraw->DrawLineDw(cgo.Surface, tx-AxisMarkerLen, iY, tx-1, iY, C4RGB(0x91, 0x91, 0x91));
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, tx-AxisMarkerLen, iY, tx-1, iY, C4RGB(0x91, 0x91, 0x91));
 		sbuf = FormatString("%d", (int) iVal);
-		Application.pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, tx-AxisMarkerLen, iY-rFont.GetFontHeight()/2, 0xff7f7f7f, ARight, false);
+		C4Application::Instance().pDraw->TextOut(sbuf.c_str(), rFont, 1.0f, cgo.Surface, tx-AxisMarkerLen, iY-rFont.GetFontHeight()/2, 0xff7f7f7f, ARight, false);
 	}
 	// draw graph series(es)
 	int iSeries = 0;
@@ -894,7 +894,7 @@ void C4Chart::DrawElement(C4TargetFacet &cgo)
 			iTime = iMinTime + dt*iX/tw;
 			if (!Inside(iTime, iThisMinTime, iThisMaxTime)) continue;
 			int iY2 = int((-pSeries->GetValue(iTime) + iMinVal) * th / dv) + ty+th;
-			if (fAnyVal) Application.pDraw->DrawLineDw(cgo.Surface, (float) (tx+iX-1), (float) iY, (float) (tx+iX), (float) iY2, pSeries->GetColorDw() | 0xff000000);
+			if (fAnyVal) C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, (float) (tx+iX-1), (float) iY, (float) (tx+iX), (float) iY2, pSeries->GetColorDw() | 0xff000000);
 			iY = iY2;
 			fAnyVal = true;
 		}
@@ -927,7 +927,7 @@ C4ChartDialog::C4ChartDialog() : Dialog(DialogWidth, DialogHeight, LoadResStr("I
 	AddChart("oc");
 	AddChart("FPS");
 	AddChart("NetIO");
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 		AddChart("Pings");
 	AddChart("Control");
 	AddChart("APM");
@@ -936,9 +936,9 @@ C4ChartDialog::C4ChartDialog() : Dialog(DialogWidth, DialogHeight, LoadResStr("I
 void C4ChartDialog::AddChart(const char *szName)
 {
 	// get graph by name
-	if (!Game.pNetworkStatistics || !pChartTabular) return;
+	if (!C4Game::Active().pNetworkStatistics || !pChartTabular) return;
 	bool fOwnGraph = false;
-	C4Graph *pGraph = Game.pNetworkStatistics->GetGraphByName(szName, fOwnGraph);
+	C4Graph *pGraph = C4Game::Active().pNetworkStatistics->GetGraphByName(szName, fOwnGraph);
 	if (!pGraph) return;
 	// add sheet for name
 	C4GUI::Tabular::Sheet *pSheet = pChartTabular->AddSheet(szName);
@@ -955,5 +955,5 @@ void C4ChartDialog::Toggle()
 	if (pChartDlg) { pChartDlg->Close(false); return; }
 	// otherwise, open
 	C4ChartDialog *pDlg = new C4ChartDialog();
-	if (!Application.pGUI->ShowRemoveDlg(pDlg)) if (pChartDlg) delete pChartDlg;
+	if (!C4Application::Instance().pGUI->ShowRemoveDlg(pDlg)) if (pChartDlg) delete pChartDlg;
 }

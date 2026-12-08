@@ -150,11 +150,11 @@ public:
 	~C4Network2ClientList();
 
 protected:
-	C4Network2IO *pIO;
-	C4Network2Client *pFirst;
-	C4Network2Client *pLocal;
-	C4ClientList *pClientList;
-	bool fHost;
+	C4Network2IO *pIO{nullptr};
+	C4Network2Client *pFirst{nullptr};
+	C4Network2Client *pLocal{nullptr};
+	C4ClientList *pClientList{nullptr};
+	bool fHost{false};
 
 public:
 	C4Network2Client *GetClientByID(int32_t iID) const;

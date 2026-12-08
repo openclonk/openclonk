@@ -28,11 +28,11 @@ static void readline_callback (char * line)
 {
 	if (!line)
 	{
-		Application.Quit();
+		C4Application::Instance().Quit();
 	}
 	else
 	{
-		Application.OnCommand(line);
+		C4Application::Instance().OnCommand(line);
 	}
 	if (line && *line)
 	{
@@ -69,14 +69,14 @@ bool C4StdInProc::Execute(int iTimeout, pollfd *)
 	char c;
 	if (read(0, &c, 1) != 1)
 	{
-		Application.Quit();
+		C4Application::Instance().Quit();
 		return false;
 	}
 	if (c == '\n')
 	{
 		if (!CmdBuf.empty())
 		{
-			Application.OnCommand(CmdBuf.c_str());
+			C4Application::Instance().OnCommand(CmdBuf.c_str());
 			CmdBuf.clear();
 		}
 	}

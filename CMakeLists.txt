@@ -470,7 +470,6 @@ endif()
 # 	platforms.
 # OC_GUI_SOURCES: Sources that are only needed by GUI applications.
 set(OC_CLONK_SOURCES
-	src/C4Globals.cpp
 	src/c4group/C4Components.h
 	src/c4group/C4Language.cpp
 	src/c4group/C4Language.h

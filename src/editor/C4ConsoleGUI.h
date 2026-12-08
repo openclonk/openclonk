@@ -145,7 +145,7 @@ public:
 	{
 		if (!Active) return;
 		// disable Editing if no input allowed
-		Editing &= !Application.Control.NoInput();
+		Editing &= !C4Application::Instance().Control.NoInput();
 		DoEnableControls(fEnable);
 	}
 	void DoEnableControls(bool fEnable);

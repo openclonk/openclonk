@@ -35,7 +35,7 @@ C4FileMonitor::~C4FileMonitor()
 {
 	if (fStarted)
 	{
-		C4InteractiveThread &Thread = Application.InteractiveThread;
+		C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 		Thread.RemoveProc(this);
 		Thread.ClearCallback(Ev_FileChange, this);
 	}
@@ -45,7 +45,7 @@ C4FileMonitor::~C4FileMonitor()
 void C4FileMonitor::StartMonitoring()
 {
 	if (fStarted) return;
-	C4InteractiveThread &Thread = Application.InteractiveThread;
+	C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 	Thread.AddProc(this);
 	Thread.SetCallback(Ev_FileChange, this);
 	fStarted = true;
@@ -70,7 +70,7 @@ bool C4FileMonitor::Execute(int iTimeout, pollfd * pfd) // some other thread
 	{
 		const char * file = watch_descriptors[event->wd];
 		uint32_t mask = event->mask;
-		C4InteractiveThread &Thread = Application.InteractiveThread;
+		C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 		if (mask & IN_CREATE)
 			Thread.PushEvent(Ev_FileChange, const_cast<char*>(file));
 		if (mask & IN_MODIFY)
@@ -113,7 +113,7 @@ C4FileMonitor::~C4FileMonitor()
 {
 	if (fStarted)
 	{
-		C4InteractiveThread &Thread = Application.InteractiveThread;
+		C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 		Thread.RemoveProc(this);
 		Thread.ClearCallback(Ev_FileChange, this);
 	}
@@ -129,7 +129,7 @@ C4FileMonitor::~C4FileMonitor()
 
 void C4FileMonitor::StartMonitoring()
 {
-	C4InteractiveThread &Thread = Application.InteractiveThread;
+	C4InteractiveThread &Thread = C4Application::Instance().InteractiveThread;
 	Thread.AddProc(this);
 	Thread.SetCallback(Ev_FileChange, this);
 	fStarted = true;
@@ -234,7 +234,7 @@ void C4FileMonitor::HandleNotify(const char *szDir, const _FILE_NOTIFY_INFORMATI
 	// Send notification (the event data is never freed, as before)
 	char *pEventData = new char[Path.size() + 1];
 	std::memcpy(pEventData, Path.c_str(), Path.size() + 1);
-	Application.InteractiveThread.PushEvent(Ev_FileChange, pEventData);
+	C4Application::Instance().InteractiveThread.PushEvent(Ev_FileChange, pEventData);
 }
 
 #elif not defined(__APPLE__)

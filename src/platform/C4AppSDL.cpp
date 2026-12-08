@@ -156,7 +156,7 @@ void C4AbstractApp::UpdateTextInput()
 	// Only enable SDL text input when a GUI control actually accepts text.
 	// Keeping it active during gameplay triggers OS IMEs and macOS's
 	// press-and-hold character accent popup when holding movement keys.
-	bool want = Application.pGUI && Application.pGUI->WantsTextInput();
+	bool want = C4Application::Instance().pGUI && C4Application::Instance().pGUI->WantsTextInput();
 	auto sync = [want](SDL_Window *window)
 	{
 		if (!window) return;
@@ -401,11 +401,11 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 		Quit();
 		break;
 	case SDL_EVENT_TEXT_INPUT:
-		Application.pGUI->CharIn(e.text.text);
+		C4Application::Instance().pGUI->CharIn(e.text.text);
 		break;
 	case SDL_EVENT_KEY_DOWN:
 	{
-		Game.DoKeyboardInput(sdl_scancode_to_keycode(e.key.scancode), KEYEV_Down,
+		C4Game::Active().DoKeyboardInput(sdl_scancode_to_keycode(e.key.scancode), KEYEV_Down,
 		                     e.key.mod & SDL_KMOD_ALT,
 		                     e.key.mod & SDL_KMOD_CTRL,
 		                     e.key.mod & SDL_KMOD_SHIFT,
@@ -413,7 +413,7 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 		break;
 	}
 	case SDL_EVENT_KEY_UP:
-		Game.DoKeyboardInput(sdl_scancode_to_keycode(e.key.scancode), KEYEV_Up,
+		C4Game::Active().DoKeyboardInput(sdl_scancode_to_keycode(e.key.scancode), KEYEV_Up,
 		                     e.key.mod & SDL_KMOD_ALT,
 		                     e.key.mod & SDL_KMOD_CTRL,
 		                     e.key.mod & SDL_KMOD_SHIFT, false, nullptr);
@@ -447,14 +447,14 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 	case SDL_EVENT_GAMEPAD_BUTTON_UP:
-		if (Application.pGamePadControl)
-			Application.pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
+		if (C4Application::Instance().pGamePadControl)
+			C4Application::Instance().pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
 		break;
 	case SDL_EVENT_JOYSTICK_ADDED:
 	case SDL_EVENT_GAMEPAD_ADDED:
 	case SDL_EVENT_GAMEPAD_REMOVED:
-		if (Application.pGamePadControl)
-			Application.pGamePadControl->CheckGamePad(e);
+		if (C4Application::Instance().pGamePadControl)
+			C4Application::Instance().pGamePadControl->CheckGamePad(e);
 		break;
 	}
 }

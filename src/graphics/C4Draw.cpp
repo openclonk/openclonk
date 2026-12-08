@@ -470,7 +470,7 @@ bool C4Draw::RenderMesh(StdMeshInstance &instance, C4Surface * sfcTarget, float 
 	// prepare rendering to surface
 	if (!PrepareRendering(sfcTarget)) return false;
 	// Update bone matrices and vertex data (note this also updates attach transforms and child transforms)
-	instance.UpdateBoneTransforms(Application.GraphicsSystem.GetRenderAlpha());
+	instance.UpdateBoneTransforms(C4Application::Instance().GraphicsSystem.GetRenderAlpha());
 	// Order faces according to MeshTransformation (note pTransform does not affect Z coordinate, so does not need to be taken into account for correct ordering)
 	instance.ReorderFaces(MeshTransform);
 	// Render mesh
@@ -868,19 +868,19 @@ void C4Draw::RemoveZoom(float & X, float & Y)
 
 ZoomDataStackItem::ZoomDataStackItem(float newzoom)
 {
-	Application.pDraw->GetZoom(this);
-	Application.pDraw->SetZoom(X, Y, newzoom);
+	C4Application::Instance().pDraw->GetZoom(this);
+	C4Application::Instance().pDraw->SetZoom(X, Y, newzoom);
 }
 
 ZoomDataStackItem::ZoomDataStackItem(float X, float Y, float newzoom)
 {
-	Application.pDraw->GetZoom(this);
-	Application.pDraw->SetZoom(X, Y, newzoom);
+	C4Application::Instance().pDraw->GetZoom(this);
+	C4Application::Instance().pDraw->SetZoom(X, Y, newzoom);
 }
 
 ZoomDataStackItem::~ZoomDataStackItem()
 {
-	Application.pDraw->SetZoom(*this);
+	C4Application::Instance().pDraw->SetZoom(*this);
 }
 
 bool DDrawInit(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, unsigned int iMonitor)
@@ -889,15 +889,15 @@ bool DDrawInit(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, uns
     #ifndef USE_CONSOLE
 	  auto gl = std::make_unique<CStdGL>();
 	  CStdGL *gl_ptr = gl.get();
-	  Application.SetDraw(std::move(gl), gl_ptr);
+	  C4Application::Instance().SetDraw(std::move(gl), gl_ptr);
     #else
-	  Application.SetDraw(std::make_unique<CStdNoGfx>());
+	  C4Application::Instance().SetDraw(std::make_unique<CStdNoGfx>());
     #endif
-	if (!Application.pDraw) return false;
+	if (!C4Application::Instance().pDraw) return false;
 	// init it
-	if (!Application.pDraw->Init(pApp, iXRes, iYRes, iMonitor))
+	if (!C4Application::Instance().pDraw->Init(pApp, iXRes, iYRes, iMonitor))
 	{
-		Application.ClearDraw();
+		C4Application::Instance().ClearDraw();
 		return false;
 	}
 	// done, success

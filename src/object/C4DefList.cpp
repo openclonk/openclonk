@@ -118,7 +118,7 @@ int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
 	if (!nDef)
 	{
 		C4ComponentHost title_file;
-		Application.Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
+		C4Application::Instance().Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
 		if (std::optional<std::string> title = title_file.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
 		{
 			std::string group_path = hGroup.GetFullName();
@@ -145,12 +145,12 @@ int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
 	}
 
 	// Load additional system scripts: Def groups (primary def), as well as real definitions
-	if (fLoadSysGroups) Game.LoadAdditionalSystemGroup(hGroup);
+	if (fLoadSysGroups) C4Game::Active().LoadAdditionalSystemGroup(hGroup);
 
 	if (fThisSearchMessage) { LogF(LoadResStr("IDS_PRC_DEFSLOADED"),iResult); }
 
 	// progress
-	if (fMaxProgress > fMinProgress) Game.SetInitProgress(fMaxProgress);
+	if (fMaxProgress > fMinProgress) C4Game::Active().SetInitProgress(fMaxProgress);
 
 	return iResult;
 }
@@ -162,7 +162,7 @@ int32_t C4DefList::Load(const char *szFilename,
 {
 	// Load from specified file
 	C4Group hGroup;
-	if (!Application.Reloc.Open(hGroup, szFilename))
+	if (!C4Application::Instance().Reloc.Open(hGroup, szFilename))
 	{
 		// Specified file not found (failure)
 		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), szFilename).c_str());
@@ -173,7 +173,7 @@ int32_t C4DefList::Load(const char *szFilename,
 	hGroup.Close();
 
 	// progress
-	if (fMaxProgress > fMinProgress) Game.SetInitProgress(fMaxProgress);
+	if (fMaxProgress > fMinProgress) C4Game::Active().SetInitProgress(fMaxProgress);
 
 	return nDefs;
 }
@@ -452,12 +452,12 @@ bool C4DefList::Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage,
 
 bool C4DefList::DrawFontImage(const char* szImageTag, C4Facet& cgo, C4DrawTransform* pTransform)
 {
-	return Game.DrawTextSpecImage(cgo, szImageTag, pTransform);
+	return C4Game::Active().DrawTextSpecImage(cgo, szImageTag, pTransform);
 }
 
 float C4DefList::GetFontImageAspect(const char* szImageTag)
 {
-	return Game.GetTextSpecImageAspect(szImageTag);
+	return C4Game::Active().GetTextSpecImageAspect(szImageTag);
 }
 
 void C4DefList::Synchronize()
@@ -544,5 +544,5 @@ const char *C4DefList::GetLocalizedGroupFolderName(const char *folder_path) cons
 
 C4Def *C4Id2Def(C4ID id)
 {
-	return Game.Definitions.ID2Def(id);
+	return C4Game::Active().Definitions.ID2Def(id);
 }

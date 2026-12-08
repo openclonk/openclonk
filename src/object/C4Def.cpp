@@ -115,8 +115,8 @@ public:
 		if (ssc & C4SSC_BASE) shader.AddDefine("OC_HAVE_BASE");
 		if (ssc & C4SSC_OVERLAY) shader.AddDefine("OC_HAVE_OVERLAY");
 
-		shader.LoadFragmentSlices(&Application.GraphicsResource.Files, "CommonShader.glsl");
-		shader.LoadFragmentSlices(&Application.GraphicsResource.Files, "ObjectShader.glsl");
+		shader.LoadFragmentSlices(&C4Application::Instance().GraphicsResource.Files, "CommonShader.glsl");
+		shader.LoadFragmentSlices(&C4Application::Instance().GraphicsResource.Files, "ObjectShader.glsl");
 
 		// Categories for script shaders.
 		shader.SetScriptCategories({"Common", "Object"});
@@ -128,7 +128,7 @@ public:
 #ifndef USE_CONSOLE
 		auto load_slice = [&](const char *filename) -> bool
 		{
-			C4Group *pGroup = Application.GraphicsResource.Files.FindEntry(filename);
+			C4Group *pGroup = C4Application::Instance().GraphicsResource.Files.FindEntry(filename);
 			if (!pGroup) return false;
 			std::optional<std::string> text = pGroup->LoadEntryString(filename);
 			if (!text) return false;
@@ -420,7 +420,7 @@ bool C4Def::Load(C4Group &hGroup,
 	)
 {
 	bool AddFileMonitoring = false;
-	if (Game.pFileMonitor && hGroup.GetFullName() != Filename && !hGroup.IsPacked())
+	if (C4Game::Active().pFileMonitor && hGroup.GetFullName() != Filename && !hGroup.IsPacked())
 		AddFileMonitoring = true;
 
 	// Store filename
@@ -430,7 +430,7 @@ bool C4Def::Load(C4Group &hGroup,
 	if (C4Config::Active().Graphics.VerboseObjectLoading>=3)
 		Log(hGroup.GetFullName().c_str());
 
-	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename.c_str());
+	if (AddFileMonitoring) C4Game::Active().pFileMonitor->AddDirectory(Filename.c_str());
 
 	// Pre-read all images and shader stuff because they ar eaccessed in unpredictable order during loading
 	hGroup.PreCacheEntries(C4CFN_ShaderFiles);
@@ -443,7 +443,7 @@ bool C4Def::Load(C4Group &hGroup,
 	if (fSuccess) fSuccess = LoadDefCore(hGroup);
 
 	// Skip def: don't even read sounds!
-	if (fSuccess && Game.C4S.Definitions.SkipDefs.GetIDCount(id, 1)) return false;
+	if (fSuccess && C4Game::Active().C4S.Definitions.SkipDefs.GetIDCount(id, 1)) return false;
 
 	// Read sounds, even if not a valid def (for pure ocd sound folders)
 	if (dwLoadWhat & C4D_Load_Sounds) LoadSounds(hGroup, pSoundSystem);
@@ -458,7 +458,7 @@ bool C4Def::Load(C4Group &hGroup,
 	if ((dwLoadWhat & C4D_Load_Bitmap) && !LoadGraphics(hGroup, loader)) return false;
 
 	// Read string table
-	Application.Languages.LoadComponentHost(&StringTable, hGroup, C4CFN_ScriptStringTbl, szLanguage);
+	C4Application::Instance().Languages.LoadComponentHost(&StringTable, hGroup, C4CFN_ScriptStringTbl, szLanguage);
 
 	// Register ID with script engine
 	C4AulScriptEngine::Active().RegisterGlobalConstant(id.ToString(), C4VPropList(this));
@@ -491,7 +491,7 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 	
 	for (const auto &mat : mesh_materials)
 	{
-		Application.GraphicsSystem.MeshMaterialManager.Remove(mat, &gfx_backup->GetUpdater());
+		C4Application::Instance().GraphicsSystem.MeshMaterialManager.Remove(mat, &gfx_backup->GetUpdater());
 	}
 	mesh_materials.clear();
 	while (hGroup.FindNextEntry(C4CFN_DefMaterials, &MaterialFilename, nullptr, !MaterialFilename.empty()))
@@ -502,7 +502,7 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backu
 			{
 				std::string buf = hGroup.GetName();
 				buf += "/"; buf += MaterialFilename;
-				auto new_materials = Application.GraphicsSystem.MeshMaterialManager.Parse(material->c_str(), buf.c_str(), loader);
+				auto new_materials = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Parse(material->c_str(), buf.c_str(), loader);
 				mesh_materials.insert(new_materials.begin(), new_materials.end());
 			}
 			catch (const StdMeshMaterialError& ex)
@@ -615,7 +615,7 @@ void C4Def::LoadClonkNames(C4Group &hGroup, const char* szLanguage)
 	{
 		// create new
 		pClonkNames = new C4ComponentHost();
-		if (!Application.Languages.LoadComponentHost(pClonkNames, hGroup, C4CFN_ClonkNames, szLanguage))
+		if (!C4Application::Instance().Languages.LoadComponentHost(pClonkNames, hGroup, C4CFN_ClonkNames, szLanguage))
 		{
 			delete pClonkNames; pClonkNames = nullptr;
 		}
@@ -681,7 +681,7 @@ void C4Def::LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem)
 void C4Def::Draw(C4Facet &cgo, bool fSelected, uint32_t iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans, const char *graphicsName)
 {
 	if(fSelected)
-		Application.pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4RGB(0xca, 0, 0));
+		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4RGB(0xca, 0, 0));
 
 	C4DefGraphics* graphics = pObj ? pObj->GetGraphics() : &Graphics;
 	if (graphicsName)

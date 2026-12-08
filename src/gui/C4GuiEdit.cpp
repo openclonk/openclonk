@@ -52,7 +52,7 @@ namespace C4GUI
 		iMaxTextLength = 255;
 		iCursorPos = iSelectionStart = iSelectionEnd = 0;
 		iXScroll = 0;
-		pFont = &Application.GraphicsResource.TextFont;
+		pFont = &C4Application::Instance().GraphicsResource.TextFont;
 		dwBGClr = C4GUI_EditBGColor;
 		dwFontClr = C4GUI_EditFontColor;
 		dwBorderColor = 0; // default border
@@ -95,7 +95,7 @@ namespace C4GUI
 	int32_t Edit::GetDefaultEditHeight()
 	{
 		// edit height for default font
-		return GetCustomEditHeight(&Application.GraphicsResource.TextFont);
+		return GetCustomEditHeight(&C4Application::Instance().GraphicsResource.TextFont);
 	}
 
 	int32_t Edit::GetCustomEditHeight(CStdFont *pUseFont)
@@ -250,7 +250,7 @@ namespace C4GUI
 		if (cPasswordMask)
 			buf.assign(buf.size(), cPasswordMask);
 
-		return Application.Copy(buf);
+		return C4Application::Instance().Copy(buf);
 	}
 
 	bool Edit::Cut()
@@ -267,8 +267,8 @@ namespace C4GUI
 	{
 		bool fSuccess = false;
 		// check clipboard contents
-		if(!Application.IsClipboardFull()) return false;
-		std::string text = Application.Paste();
+		if(!C4Application::Instance().IsClipboardFull()) return false;
+		std::string text = C4Application::Instance().Paste();
 		char * szText = text.data();
 		if (!text.empty())
 		{
@@ -476,7 +476,7 @@ namespace C4GUI
 			iCursorPos = iSelectionStart;
 #ifndef _WIN32
 			// Insert primary selection
-			InsertText(Application.Paste(false).c_str(), true);
+			InsertText(C4Application::Instance().Paste(false).c_str(), true);
 #endif
 			break;
 		};
@@ -514,22 +514,22 @@ namespace C4GUI
 	void Edit::DrawElement(C4TargetFacet &cgo)
 	{
 		// draw background
-		Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt+cgo.TargetX-1,rcClientRect.y+rcClientRect.Hgt+cgo.TargetY, dwBGClr);
+		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt+cgo.TargetX-1,rcClientRect.y+rcClientRect.Hgt+cgo.TargetY, dwBGClr);
 		// draw frame
 		if (dwBorderColor)
 		{
 			int32_t x1=cgo.TargetX+rcBounds.x,y1=cgo.TargetY+rcBounds.y,x2=x1+rcBounds.Wdt,y2=y1+rcBounds.Hgt;
-			Application.pDraw->DrawFrameDw(cgo.Surface, x1, y1, x2, y2-1, dwBorderColor);
-			Application.pDraw->DrawFrameDw(cgo.Surface, x1+1, y1+1, x2-1, y2-2, dwBorderColor);
+			C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, x1, y1, x2, y2-1, dwBorderColor);
+			C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, x1+1, y1+1, x2-1, y2-2, dwBorderColor);
 		}
 		else
 			// default frame color
 			Draw3DFrame(cgo);
 		// clipping
 		int cx0,cy0,cx1,cy1; bool fClip, fOwnClip;
-		fClip = Application.pDraw->GetPrimaryClipper(cx0,cy0,cx1,cy1);
+		fClip = C4Application::Instance().pDraw->GetPrimaryClipper(cx0,cy0,cx1,cy1);
 		float nclx1 = rcClientRect.x+cgo.TargetX-2, ncly1 = rcClientRect.y+cgo.TargetY, nclx2 = rcClientRect.x+rcClientRect.Wdt+cgo.TargetX+1, ncly2 = rcClientRect.y+rcClientRect.Hgt+cgo.TargetY;
-		fOwnClip = Application.pDraw->SetPrimaryClipperZoomed(nclx1, ncly1, nclx2, ncly2);
+		fOwnClip = C4Application::Instance().pDraw->SetPrimaryClipperZoomed(nclx1, ncly1, nclx2, ncly2);
 		// get usable height of edit field
 		int32_t iHgt = pFont->GetFontHeight(), iY0;
 		if (rcClientRect.Hgt <= iHgt)
@@ -563,10 +563,10 @@ namespace C4GUI
 			pFont->GetTextExtent(DrawText.substr(0, iSelEnd).c_str(), iSelX2, h, false);
 			iSelX1 -= iXScroll; iSelX2 -= iXScroll;
 			// draw selection box around it
-			Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcClientRect.x+iSelX1,cgo.TargetY+iY0,rcClientRect.x+iSelX2-1+cgo.TargetX,iY0+iHgt-1+cgo.TargetY,0x7f7f7f00);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcClientRect.x+iSelX1,cgo.TargetY+iY0,rcClientRect.x+iSelX2-1+cgo.TargetX,iY0+iHgt-1+cgo.TargetY,0x7f7f7f00);
 		}
 		// draw edit text
-		Application.pDraw->TextOut(DrawText.c_str(), *pFont, 1.0f, cgo.Surface, rcClientRect.x + cgo.TargetX - iXScroll, iY0 + cgo.TargetY - 1, dwFontClr, ALeft, false);
+		C4Application::Instance().pDraw->TextOut(DrawText.c_str(), *pFont, 1.0f, cgo.Surface, rcClientRect.x + cgo.TargetX - iXScroll, iY0 + cgo.TargetY - 1, dwFontClr, ALeft, false);
 		// draw cursor
 		bool fBlink = ((tLastInputTime - C4TimeMilliseconds::Now())/500)%2 == 0;
 		if (HasDrawFocus() && fBlink)
@@ -574,13 +574,13 @@ namespace C4GUI
 			int32_t w,h,wc;
 			pFont->GetTextExtent(DrawText.substr(0, iCursorPos).c_str(), w, h, false);
 			pFont->GetTextExtent(CursorRepresentation, wc, h, false); wc/=2;
-			Application.pDraw->TextOut(CursorRepresentation, *pFont, 1.5f, cgo.Surface, rcClientRect.x + cgo.TargetX + w - wc - iXScroll, iY0 + cgo.TargetY - h/3, dwFontClr, ALeft, false);
+			C4Application::Instance().pDraw->TextOut(CursorRepresentation, *pFont, 1.5f, cgo.Surface, rcClientRect.x + cgo.TargetX + w - wc - iXScroll, iY0 + cgo.TargetY - h/3, dwFontClr, ALeft, false);
 		}
 		// unclip
 		if (fOwnClip)
 		{
-			if (fClip) Application.pDraw->SetPrimaryClipper(cx0,cy0,cx1,cy1);
-			else Application.pDraw->NoPrimaryClipper();
+			if (fClip) C4Application::Instance().pDraw->SetPrimaryClipper(cx0,cy0,cx1,cy1);
+			else C4Application::Instance().pDraw->NoPrimaryClipper();
 		}
 	}
 
@@ -604,7 +604,7 @@ namespace C4GUI
 			pCtx->AddItem(LoadResStr("IDS_DLG_CUT"), LoadResStr("IDS_DLGTIP_CUT"), Ico_None, new CBMenuHandler<Edit>(this, &Edit::OnCtxCut));
 			pCtx->AddItem(LoadResStr("IDS_DLG_COPY"), LoadResStr("IDS_DLGTIP_COPY"), Ico_None, new CBMenuHandler<Edit>(this, &Edit::OnCtxCopy));
 		}
-		if (Application.IsClipboardFull())
+		if (C4Application::Instance().IsClipboardFull())
 			pCtx->AddItem(LoadResStr("IDS_DLG_PASTE"), LoadResStr("IDS_DLGTIP_PASTE"), Ico_None, new CBMenuHandler<Edit>(this, &Edit::OnCtxPaste));
 
 		if (fAnythingSelected)
@@ -721,7 +721,7 @@ namespace C4GUI
 	LabeledEdit::LabeledEdit(const C4Rect &rcBounds, const char *szName, bool fMultiline, const char *szPrefText, CStdFont *pUseFont, uint32_t dwTextClr)
 			: C4GUI::Window()
 	{
-		if (!pUseFont) pUseFont = &(Application.GraphicsResource.TextFont);
+		if (!pUseFont) pUseFont = &(C4Application::Instance().GraphicsResource.TextFont);
 		SetBounds(rcBounds);
 		ComponentAligner caMain(GetClientRect(), 0,0, true);
 		int32_t iLabelWdt=100, iLabelHgt=24;
@@ -748,7 +748,7 @@ namespace C4GUI
 
 	bool LabeledEdit::GetControlSize(int *piWdt, int *piHgt, const char *szForText, CStdFont *pForFont, bool fMultiline)
 	{
-		CStdFont *pUseFont = pForFont ? pForFont : &(Application.GraphicsResource.TextFont);
+		CStdFont *pUseFont = pForFont ? pForFont : &(C4Application::Instance().GraphicsResource.TextFont);
 		int32_t iLabelWdt=100, iLabelHgt=24;
 		pUseFont->GetTextExtent(szForText, iLabelWdt, iLabelHgt, true);
 		int32_t iEditWdt = 100, iEditHgt = Edit::GetCustomEditHeight(pUseFont);

@@ -58,13 +58,13 @@ bool C4AulDebug::Listen(uint16_t iPort, bool fWait)
 	// Log
 	LogF("C4Aul debugger initialized on port %d", iPort);
 	// Add to application
-	Application.Add(this);
+	C4Application::Instance().Add(this);
 	// Wait for connection
 	if (fWait)
 	{
 		Log("C4Aul debugger waiting for connection...");
 		while (!isConnected())
-			if (!Application.ScheduleProcs())
+			if (!C4Application::Instance().ScheduleProcs())
 				return false;
 	}
 	// Done
@@ -213,9 +213,9 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 	else if (EqualsNoCase(Cmd, "BYE") || EqualsNoCase(Cmd, "QUIT"))
 		C4NetIOTCP::Close(PeerAddr);
 	else if (EqualsNoCase(Cmd, "SAY"))
-		Application.Control.DoInput(CID_Message, std::make_unique<C4ControlMessage>(C4CMT_Normal, szData), CDT_Direct);
+		C4Application::Instance().Control.DoInput(CID_Message, std::make_unique<C4ControlMessage>(C4CMT_Normal, szData), CDT_Direct);
 	else if (EqualsNoCase(Cmd, "CMD"))
-		Game.MessageInput.ProcessCommand(szData);
+		C4Game::Active().MessageInput.ProcessCommand(szData);
 	else if (EqualsNoCase(Cmd, "STP") || EqualsNoCase(Cmd, "S"))
 		eState = DS_Step;
 	else if (EqualsNoCase(Cmd, "GO") || EqualsNoCase(Cmd, "G"))
@@ -230,17 +230,17 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		int32_t objectNum = C4ControlScript::SCOPE_Global;
 		if (context && context->Obj && context->Obj->GetObject())
 			objectNum = context->Obj->GetObject()->Number;
-		Application.Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szData, objectNum, true), CDT_Decide);
+		C4Application::Instance().Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szData, objectNum, true), CDT_Decide);
 	}
 	else if (EqualsNoCase(Cmd, "PSE"))
-		if (Game.IsPaused())
+		if (C4Game::Active().IsPaused())
 		{
-			Game.Unpause();
+			C4Game::Active().Unpause();
 			return ProcessLineResult(true, "Game unpaused.");
 		}
 		else
 		{
-			Game.Pause();
+			C4Game::Active().Pause();
 			return ProcessLineResult(true, "Game paused.");
 		}
 	else if (EqualsNoCase(Cmd, "LST"))
@@ -402,12 +402,12 @@ void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
 	// Let's stop here
 	eState = DS_Stop;
 	iStepCallDepth = iCallDepth;
-	Game.HaltCount++;
+	C4Game::Active().HaltCount++;
 
 	// No valid stop position? Just continue
 	if (!pCtx)
 	{
-		Game.HaltCount--;
+		C4Game::Active().HaltCount--;
 		eState = DS_Step;
 		return;
 	}
@@ -424,14 +424,14 @@ void C4AulDebug::DebugStep(C4AulBCC *pCPos, C4Value* stackTop)
 
 	// Suspend until we get some command
 	while (fConnected && eState == DS_Stop)
-		if (!Application.ScheduleProcs())
+		if (!C4Application::Instance().ScheduleProcs())
 		{
 			Close();
 			return;
 		}
 
 	// Do whatever we've been told.
-	Game.HaltCount--;
+	C4Game::Active().HaltCount--;
 }
 
 void C4AulDebug::ControlScriptEvaluated(const char* script, const char* result)
@@ -446,7 +446,7 @@ const char* C4AulDebug::RelativePath(const std::string &path)
 	if (p != result)
 		return result;
 	// try path relative to scenario container
-	std::string scenarioContainerPath = GetParentPath(::Game.ScenarioFile.GetName()).value_or(std::string());
+	std::string scenarioContainerPath = GetParentPath(C4Game::Active().ScenarioFile.GetName()).value_or(std::string());
 	return GetRelativePathS(p, scenarioContainerPath.c_str());
 }
 

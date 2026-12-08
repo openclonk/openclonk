@@ -76,10 +76,10 @@ namespace C4GameLobby
 	void ScenDesc::Update()
 	{
 		// scenario present?
-		C4Network2Res *pRes = Game.Parameters.Scenario.getNetRes();
+		C4Network2Res *pRes = C4Game::Active().Parameters.Scenario.getNetRes();
 		if (!pRes) return; // something's wrong
-		CStdFont &rTitleFont = Application.GraphicsResource.CaptionFont;
-		CStdFont &rTextFont = Application.GraphicsResource.TextFont;
+		CStdFont &rTitleFont = C4Application::Instance().GraphicsResource.CaptionFont;
+		CStdFont &rTextFont = C4Application::Instance().GraphicsResource.TextFont;
 		pDescBox->ClearText(false);
 		if (pRes->isComplete())
 		{
@@ -92,10 +92,10 @@ namespace C4GameLobby
 			{
 				// load desc
 				C4ComponentHost DefDesc;
-				if (Application.Languages.LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
+				if (C4Application::Instance().Languages.LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
 					pDescBox->AddTextLine(DefDesc.GetData(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
 				else
-					pDescBox->AddTextLine(Game.ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
+					pDescBox->AddTextLine(C4Game::Active().ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
 			}
 			// okay, done loading. No more updates.
 			fDescFinished = true;
@@ -114,7 +114,7 @@ namespace C4GameLobby
 		// final desc set? no update then
 		if (fDescFinished) return;
 		// register timer if necessary
-		Application.Add(this);
+		C4Application::Instance().Add(this);
 		// force an update
 		Update();
 	}
@@ -122,16 +122,16 @@ namespace C4GameLobby
 	void ScenDesc::Deactivate()
 	{
 		// release timer if set
-		Application.Remove(this);
+		C4Application::Instance().Remove(this);
 	}
 
 // ----------- MainDlg -----------------------------------------------------------------------------
 
 	MainDlg::MainDlg(bool fHost)
-			: C4GUI::FullscreenDialog(Game.ScenarioTitle.empty() ?
+			: C4GUI::FullscreenDialog(C4Game::Active().ScenarioTitle.empty() ?
 			                          (const char *) LoadResStr("IDS_DLG_LOBBY"):
-			                          FormatString("%s - %s", Game.ScenarioTitle.c_str(), LoadResStr("IDS_DLG_LOBBY")).c_str(),
-			                          Game.ScenarioTitle.c_str()),
+			                          FormatString("%s - %s", C4Game::Active().ScenarioTitle.c_str(), LoadResStr("IDS_DLG_LOBBY")).c_str(),
+			                          C4Game::Active().ScenarioTitle.c_str()),
 			pPlayerList(nullptr), pResList(nullptr), pChatBox(nullptr), pRightTabLbl(nullptr), pRightTab(nullptr),
 			pEdt(nullptr), btnRun(nullptr), btnPlayers(nullptr), btnResources(nullptr), btnTeams(nullptr), btnChat(nullptr)
 	{
@@ -139,7 +139,7 @@ namespace C4GameLobby
 		pKeyHistoryUp  = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_UP  ), "LobbyChatHistoryUp"  , KEYSCOPE_Gui, new C4GUI::DlgKeyCBEx<MainDlg, bool>(*this, true , &MainDlg::KeyHistoryUpDown), C4CustomKey::PRIO_CtrlOverride);
 		pKeyHistoryDown= std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DOWN), "LobbyChatHistoryDown", KEYSCOPE_Gui, new C4GUI::DlgKeyCBEx<MainDlg, bool>(*this, false, &MainDlg::KeyHistoryUpDown), C4CustomKey::PRIO_CtrlOverride);
 		// timer
-		Application.Add(this);
+		C4Application::Instance().Add(this);
 		// indents / sizes
 		int32_t iDefBtnHeight = 32;
 		int32_t iIndentX1, iIndentX2, iIndentX3;
@@ -204,7 +204,7 @@ namespace C4GameLobby
 
 		// players / resources sidebar
 		C4GUI::ComponentAligner caRight(caMain.GetFromRight(iClientListWdt), iIndentX3,iIndentY4);
-		pRightTabLbl = new C4GUI::WoodenLabel("", caRight.GetFromTop(C4GUI::WoodenLabel::GetDefaultHeight(&(Application.GraphicsResource.TextFont))), C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont, ALeft);
+		pRightTabLbl = new C4GUI::WoodenLabel("", caRight.GetFromTop(C4GUI::WoodenLabel::GetDefaultHeight(&(C4Application::Instance().GraphicsResource.TextFont))), C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont, ALeft);
 		caRight.ExpandTop(iIndentY4*2 + 1); // undo margin, so client list is located directly under label
 		pRightTab = new C4GUI::Tabular(caRight.GetAll(), C4GUI::Tabular::tbNone);
 		C4GUI::Tabular::Sheet *pPlayerSheet = pRightTab->AddSheet(LoadResStr("IDS_DLG_PLAYERS"));
@@ -222,7 +222,7 @@ namespace C4GameLobby
 		pRightTabLbl->SetContextHandler(new C4GUI::CBContextHandler<C4GameLobby::MainDlg>(this, &MainDlg::OnRightTabContext));
 		pRightTabLbl->SetClickFocusControl(pPlayerList);
 
-		bool fHasTeams = Game.Teams.IsMultiTeams();
+		bool fHasTeams = C4Game::Active().Teams.IsMultiTeams();
 		bool fHasChat = C4ChatDlg::IsChatActive();
 		int32_t iBtnNum = 4+fHasTeams+fHasChat;
 		if (fHasTeams)
@@ -243,7 +243,7 @@ namespace C4GameLobby
 		C4GUI::ComponentAligner caCenter(caMain.GetAll(), iIndentX2, iIndentY3);
 		// chat input box
 		C4GUI::ComponentAligner caChat(caCenter.GetFromBottom(C4GUI::Edit::GetDefaultEditHeight()), 0,0);
-		pLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_CTL_CHAT"), caChat.GetFromLeft(40), C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont);
+		pLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_CTL_CHAT"), caChat.GetFromLeft(40), C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont);
 		pEdt = new C4GUI::CallbackEdit<MainDlg>(caChat.GetAll(), this, &MainDlg::OnChatInput);
 		pEdt->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT")); pLbl->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT"));
 		pLbl->SetClickFocusControl(pEdt);
@@ -287,7 +287,7 @@ namespace C4GameLobby
 
 	MainDlg::~MainDlg()
 	{
-		Application.Remove(this);
+		C4Application::Instance().Remove(this);
 	}
 
 	void MainDlg::OnExitBtn(C4GUI::Control *btn)
@@ -299,7 +299,7 @@ namespace C4GameLobby
 	void MainDlg::OnReadyCheck(C4GUI::Element *pCheckBox)
 	{
 		bool rIsOn = static_cast<C4GUI::CheckBox *>(pCheckBox)->GetChecked();
-		Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(::Game.Clients.getLocalID(), CUT_SetReady, rIsOn), CDT_Direct);
+		C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(C4Game::Active().Clients.getLocalID(), CUT_SetReady, rIsOn), CDT_Direct);
 	}
 
 	void MainDlg::SetCountdownState(CountdownState eToState, int32_t iTimer)
@@ -325,7 +325,7 @@ namespace C4GameLobby
 		if (eToState == CDS_Countdown || eToState == CDS_LongCountdown)
 		{
 			// game start notify
-			Application.NotifyUserIfInactive();
+			C4Application::Instance().NotifyUserIfInactive();
 			if (!eCountdownState)
 			{
 				// host update start button to be abort button
@@ -386,7 +386,7 @@ namespace C4GameLobby
 	{
 		// lobby aborted by user: remember not to display error log
 		if (!fOK)
-			Game.LobbyUserAbort = true;
+			C4Game::Active().LobbyUserAbort = true;
 		// finish countdown if running
 		// (may not be finished if status change packet from host is faster than the countdown-initiate)
 		if (eCountdownState) SetCountdownState(fOK ? CDS_Start : CDS_None, 0);
@@ -395,9 +395,9 @@ namespace C4GameLobby
 	void MainDlg::OnRunBtn(C4GUI::Control *btn)
 	{
 		// only for host
-		if (!Application.Network.isHost()) return;
+		if (!C4Application::Instance().Network.isHost()) return;
 		// already started? then abort
-		if (eCountdownState) { Application.Network.AbortLobbyCountdown(); return; }
+		if (eCountdownState) { C4Application::Instance().Network.AbortLobbyCountdown(); return; }
 		// otherwise start, utilizing correct countdown time
 		Start(C4Config::Active().Lobby.CountdownTime);
 	}
@@ -405,9 +405,9 @@ namespace C4GameLobby
 	void MainDlg::Start(int32_t iCountdownTime)
 	{
 		// network savegame resumes: Warn if not all players have been associated
-		if (Game.C4S.Head.SaveGame)
+		if (C4Game::Active().C4S.Head.SaveGame)
 		{
-			if (Game.PlayerInfos.FindUnassociatedRestoreInfo(Game.RestorePlayerInfos))
+			if (C4Game::Active().PlayerInfos.FindUnassociatedRestoreInfo(C4Game::Active().RestorePlayerInfos))
 			{
 				const char *szMsg = LoadResStr("IDS_MSG_NOTALLSAVEGAMEPLAYERSHAVE");
 				if (!GetScreen()->ShowMessageModal(szMsg, LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_SavegamePlayer, &C4Config::Active().Startup.HideMsgPlrNoTakeOver))
@@ -416,7 +416,7 @@ namespace C4GameLobby
 
 			// warning about desync bug #1965
 			int i=0; C4ClientPlayerInfos *pkInfo;
-			while ((pkInfo = Game.PlayerInfos.GetIndexedInfo(i++))) {
+			while ((pkInfo = C4Game::Active().PlayerInfos.GetIndexedInfo(i++))) {
 				C4PlayerInfo *pPlrInfo; int32_t iInfo=0;
 				while ((pPlrInfo = pkInfo->GetPlayerInfo(iInfo++)))
 					if (!pPlrInfo->GetAssociatedSavegamePlayerID())
@@ -438,10 +438,10 @@ namespace C4GameLobby
 		iCountdownTime = ValidatedCountdownTime(iCountdownTime);
 		// either direct start...
 		if (!iCountdownTime)
-			Application.Network.Start();
+			C4Application::Instance().Network.Start();
 		else
 			// ...or countdown
-			Application.Network.StartLobbyCountdown(iCountdownTime);
+			C4Application::Instance().Network.StartLobbyCountdown(iCountdownTime);
 	}
 
 	C4GUI::Edit::InputResult MainDlg::OnChatInput(C4GUI::Edit *edt, bool fPasting, bool fPastingMore)
@@ -459,8 +459,8 @@ namespace C4GameLobby
 		{
 			// store input in backbuffer before processing commands
 			// because those might kill the edit field
-			Game.MessageInput.StoreBackBuffer(szInputText);
-			Game.MessageInput.ProcessInput(szInputText);
+			C4Game::Active().MessageInput.StoreBackBuffer(szInputText);
+			C4Game::Active().MessageInput.ProcessInput(szInputText);
 		}
 		// clear edit field after text has been processed
 		pEdt->SelectAll(); pEdt->DeleteSelection();
@@ -508,7 +508,7 @@ namespace C4GameLobby
 		case PID_SetScenarioParameter: // set a scenario parameter value
 			{
 				GETPKT(C4PacketSetScenarioParameter, Pkt);
-				::Game.Parameters.ScenarioParameters.SetValue(Pkt.GetID(), Pkt.GetValue(), false);
+				C4Game::Active().Parameters.ScenarioParameters.SetValue(Pkt.GetID(), Pkt.GetValue(), false);
 				// reflect updated value immediately on clients
 				if (pRightTab->GetActiveSheetIndex() == SheetIdx_Options) if (pOptionsList) pOptionsList->Update();
 			}
@@ -523,7 +523,7 @@ namespace C4GameLobby
 		// 2do: log with player colors?
 		if (pChatBox && !pOfClient->IsIgnored())
 		{
-			pChatBox->AddTextLine(szMsgBuf, &Application.GraphicsResource.TextFont, Application.Network.Players.GetClientChatColor(pOfClient ? pOfClient->getID() : Game.Clients.getLocalID(), true) | C4GUI_MessageFontAlpha, true, true);
+			pChatBox->AddTextLine(szMsgBuf, &C4Application::Instance().GraphicsResource.TextFont, C4Application::Instance().Network.Players.GetClientChatColor(pOfClient ? pOfClient->getID() : C4Game::Active().Clients.getLocalID(), true) | C4GUI_MessageFontAlpha, true, true);
 			pChatBox->ScrollToBottom();
 		}
 		// log it
@@ -545,7 +545,7 @@ namespace C4GameLobby
 	{
 		if (pChatBox)
 		{
-			pChatBox->AddTextLine(szLogMsg, &Application.GraphicsResource.TextFont, dwClr, true, true);
+			pChatBox->AddTextLine(szLogMsg, &C4Application::Instance().GraphicsResource.TextFont, dwClr, true, true);
 			pChatBox->ScrollToBottom();
 		}
 	}
@@ -555,7 +555,7 @@ namespace C4GameLobby
 		if (pChatBox)
 		{
 			StartSoundEffect("UI::Error");
-			pChatBox->AddTextLine(szErrMsg, &Application.GraphicsResource.TextFont, C4GUI_ErrorFontClr, true, true);
+			pChatBox->AddTextLine(szErrMsg, &C4Application::Instance().GraphicsResource.TextFont, C4GUI_ErrorFontClr, true, true);
 			pChatBox->ScrollToBottom();
 		}
 	}
@@ -581,7 +581,7 @@ namespace C4GameLobby
 		C4GUI::Tabular::Sheet *pOptionsSheet = pRightTab->GetSheet(2);
 		pMenu->AddItem(pPlayerSheet->GetTitle(), pPlayerSheet->GetToolTip(), C4GUI::Ico_Player,
 		               new C4GUI::CBMenuHandler<MainDlg>(this, &MainDlg::OnCtxTabPlayers));
-		if (Game.Teams.IsMultiTeams())
+		if (C4Game::Active().Teams.IsMultiTeams())
 		{
 			std::string strShowTeamsDesc(LoadResStr("IDS_MSG_SHOWTEAMS_DESC"));
 			pMenu->AddItem(LoadResStr("IDS_MSG_SHOWTEAMS"), strShowTeamsDesc.c_str(),
@@ -599,7 +599,7 @@ namespace C4GameLobby
 	void MainDlg::OnClientAddPlayer(const char *szFilename, int32_t idClient)
 	{
 		// check client number
-		if (idClient != Game.Clients.getLocalID())
+		if (idClient != C4Game::Active().Clients.getLocalID())
 		{
 			LobbyError(FormatString(LoadResStr("IDS_ERR_JOINPLR_NOLOCALCLIENT"), szFilename, idClient).c_str());
 			return;
@@ -611,7 +611,7 @@ namespace C4GameLobby
 			return;
 		}
 		// join!
-		Application.Network.Players.JoinLocalPlayer(C4Config::Active().AtRelativePath(szFilename));
+		C4Application::Instance().Network.Players.JoinLocalPlayer(C4Config::Active().AtRelativePath(szFilename));
 	}
 
 	void MainDlg::OnTabPlayers(C4GUI::Control *btn)
@@ -691,7 +691,7 @@ namespace C4GameLobby
 		// chat input only
 		if (!IsFocused(pEdt)) return false;
 		pEdt->SelectAll(); pEdt->DeleteSelection();
-		const char *szPrevInput = Game.MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
+		const char *szPrevInput = C4Game::Active().MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
 		if (!szPrevInput || !*szPrevInput)
 			iBackBufferIndex = -1;
 		else
@@ -713,7 +713,7 @@ namespace C4GameLobby
 		// no negative timeouts
 		if (iTimeout < 0) iTimeout = 5;
 		// in leage mode, there must be at least five seconds timeout
-		if (Game.Parameters.isLeague() && iTimeout < 5) iTimeout = 5;
+		if (C4Game::Active().Parameters.isLeague() && iTimeout < 5) iTimeout = 5;
 		return iTimeout;
 	}
 
@@ -725,7 +725,7 @@ namespace C4GameLobby
 	void LobbyError(const char *szErrorMsg)
 	{
 		// get lobby
-		MainDlg *pLobby = Application.Network.GetLobby();
+		MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 		if (pLobby) pLobby->OnError(szErrorMsg);
 		else Log(szErrorMsg);
 	}
@@ -736,12 +736,12 @@ namespace C4GameLobby
 	Countdown::Countdown(int32_t iStartTimer) : iStartTimer(iStartTimer)
 	{
 		// only on network hosts
-		assert(Application.Network.isHost());
+		assert(C4Application::Instance().Network.isHost());
 		// ctor: Init; sends initial countdown packet
 		C4PacketCountdown pck(iStartTimer);
-		Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
+		C4Application::Instance().Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
 		// also process on host
-		MainDlg *pLobby = Application.Network.GetLobby();
+		MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 		if (pLobby)
 		{
 			pLobby->OnCountdownPacket(pck);
@@ -753,13 +753,13 @@ namespace C4GameLobby
 		}
 
 		// init timer callback
-		Application.Add(this);
+		C4Application::Instance().Add(this);
 	}
 
 	Countdown::~Countdown()
 	{
 		// release timer
-		Application.Remove(this);
+		C4Application::Instance().Remove(this);
 	}
 
 	void Countdown::OnSec1Timer()
@@ -772,9 +772,9 @@ namespace C4GameLobby
 		    !(iStartTimer % 60)) // otherwise, minute interval
 		{
 			C4PacketCountdown pck(iStartTimer);
-			Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
+			C4Application::Instance().Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
 			// also process on host
-			MainDlg *pLobby = Application.Network.GetLobby();
+			MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 			if (pLobby)
 				pLobby->OnCountdownPacket(pck);
 			else if (iStartTimer)
@@ -788,27 +788,27 @@ namespace C4GameLobby
 		{
 #ifdef USE_CONSOLE
 			// Dedicated server: if there are not enough players for this game, abort and quit the application
-			if (Game.PlayerInfos.GetPlayerCount() < Game.C4S.GetMinPlayer()
-				|| Application.Network.Clients.Count() <= 2)
+			if (C4Game::Active().PlayerInfos.GetPlayerCount() < C4Game::Active().C4S.GetMinPlayer()
+				|| C4Application::Instance().Network.Clients.Count() <= 2)
 			{
 				Log(LoadResStr("IDS_MSG_NOTENOUGHPLAYERSFORTHISRO")); // it would also be nice to send this message to all clients...
-				Application.Quit();
+				C4Application::Instance().Quit();
 			}
 			// Start the game
 			else
 #endif // USE_CONSOLE
-				Application.Network.Start();
+				C4Application::Instance().Network.Start();
 		}
 	}
 
 	void Countdown::Abort()
 	{
 		// host sends packets
-		if (!Application.Network.isHost()) return;
+		if (!C4Application::Instance().Network.isHost()) return;
 		C4PacketCountdown pck(C4PacketCountdown::Abort);
-		Application.Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
+		C4Application::Instance().Network.Clients.BroadcastMsgToClients(MkC4NetIOPacket(PID_LobbyCountdown, pck));
 		// also process on host
-		MainDlg *pLobby = Application.Network.GetLobby();
+		MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 		if (pLobby)
 		{
 			pLobby->OnCountdownPacket(pck);

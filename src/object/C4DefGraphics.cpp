@@ -397,11 +397,11 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), Application.GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), C4Application::Instance().GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
 		}
 		else
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), Application.GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), C4Application::Instance().GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
 		}
 
 		Mesh->SetLabel(pDef->id.ToString());
@@ -579,12 +579,12 @@ void C4DefGraphics::Draw(C4Facet &cgo, uint32_t iColor, C4Object *pObj, int32_t 
 
 		StdMeshMatrix matrix;
 		if (C4ValueToMatrix(value, &matrix))
-			Application.pDraw->SetMeshTransform(&matrix);
+			C4Application::Instance().pDraw->SetMeshTransform(&matrix);
 
-		Application.pDraw->SetPerspective(true);
-		Application.pDraw->RenderMesh(*instance, cgo.Surface, cgo.X,cgo.Y, cgo.Wdt, cgo.Hgt, pObj ? pObj->Color : iColor, trans);
-		Application.pDraw->SetPerspective(false);
-		Application.pDraw->SetMeshTransform(nullptr);
+		C4Application::Instance().pDraw->SetPerspective(true);
+		C4Application::Instance().pDraw->RenderMesh(*instance, cgo.Surface, cgo.X,cgo.Y, cgo.Wdt, cgo.Hgt, pObj ? pObj->Color : iColor, trans);
+		C4Application::Instance().pDraw->SetPerspective(false);
+		C4Application::Instance().pDraw->SetMeshTransform(nullptr);
 
 		break;
 	}
@@ -626,7 +626,7 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 	if (deserializing)
 	{
 		// search definition, throw expection if not found
-		C4Def *pDef = Game.Definitions.ID2Def(id);
+		C4Def *pDef = C4Game::Active().Definitions.ID2Def(id);
 		// search def-graphics
 		if (!pDef || !( pDefGraphics = pDef->Graphics.Get(Name.c_str()) ))
 			pComp->excCorrupt(R"(DefGraphics: could not find graphics "%s" in %s(%s)!)", Name.c_str(), id.ToString(), pDef ? pDef->GetName() : "def not found");
@@ -671,7 +671,7 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : Game.Objects)
+		for (C4Object *pObj : C4Game::Active().Objects)
 		{
 			if (pObj && pObj->Status)
 				{
@@ -734,7 +734,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : Game.Objects)
+		for (C4Object *pObj : C4Game::Active().Objects)
 			if (pObj && pObj->Status)
 				{
 					if (pObj->pGraphics == pGraphicsPtr)
@@ -779,7 +779,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 
 void C4DefGraphicsPtrBackupEntry::UpdateAttachedMeshes()
 {
-	for (C4Object *pObj : Game.Objects)
+	for (C4Object *pObj : C4Game::Active().Objects)
 	{
 		if (pObj && pObj->Status)
 		{
@@ -827,8 +827,8 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 }
 
 C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup():
-	MeshMaterialUpdate(Application.GraphicsSystem.MeshMaterialManager),
-	MeshAnimationUpdate(Game.Definitions.GetSkeletonLoader())
+	MeshMaterialUpdate(C4Application::Instance().GraphicsSystem.MeshMaterialManager),
+	MeshAnimationUpdate(C4Game::Active().Definitions.GetSkeletonLoader())
 {
 }
 
@@ -844,13 +844,13 @@ void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 
 	// Remove all mesh materials that were loaded from this definition
 	C4Def* pDef = pGfx->pDef;
-	for(StdMeshMatManager::Iterator iter = Application.GraphicsSystem.MeshMaterialManager.Begin(); iter != Application.GraphicsSystem.MeshMaterialManager.End(); )
+	for(StdMeshMatManager::Iterator iter = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Begin(); iter != C4Application::Instance().GraphicsSystem.MeshMaterialManager.End(); )
 	{
 		std::string Filename = pDef->Filename;
 		Filename += "/"; Filename += GetFilename(iter->FileName.c_str());
 
 		if(Filename == std::string_view(iter->FileName))
-			iter = Application.GraphicsSystem.MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
+			iter = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
 		else
 			++iter;
 	}
@@ -870,7 +870,7 @@ void C4DefGraphicsPtrBackup::AssignRemoval()
 void C4DefGraphicsPtrBackup::AssignUpdate()
 {
 	// Update mesh materials for all meshes
-	for(auto & iter : Game.Definitions.table)
+	for(auto & iter : C4Game::Active().Definitions.table)
 		if(iter.second->Graphics.Type == C4DefGraphics::TYPE_Mesh)
 			MeshMaterialUpdate.Update(iter.second->Graphics.Mesh.get());
 
@@ -879,7 +879,7 @@ void C4DefGraphicsPtrBackup::AssignUpdate()
 		Entry->AssignUpdate();
 
 	// Update mesh materials and animations for all mesh instances.
-	for (C4Object *pObj : Game.Objects)
+	for (C4Object *pObj : C4Game::Active().Objects)
 	{
 		if (pObj && pObj->Status)
 		{
@@ -1132,8 +1132,8 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 	}
 	else
 	{
-		Application.pDraw->SetBlitMode(dwBlitMode);
-		if (dwClrModulation != 0xffffff) Application.pDraw->ActivateBlitModulation(dwClrModulation);
+		C4Application::Instance().pDraw->SetBlitMode(dwBlitMode);
+		if (dwClrModulation != 0xffffff) C4Application::Instance().pDraw->ActivateBlitModulation(dwClrModulation);
 
 		if (pMeshInstance)
 			pMeshInstance->SetFaceOrderingForClrModulation(dwClrModulation);
@@ -1250,10 +1250,10 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 			pDef->GetProperty(P_MeshTransformation, &value);
 			StdMeshMatrix matrix;
 			if (C4ValueToMatrix(value, &matrix))
-				Application.pDraw->SetMeshTransform(&matrix);
+				C4Application::Instance().pDraw->SetMeshTransform(&matrix);
 
-			Application.pDraw->RenderMesh(*pMeshInstance, cgo.Surface, offX - pDef->Shape.Wdt/2.0, offY - pDef->Shape.Hgt/2.0, pDef->Shape.Wdt, pDef->Shape.Hgt, pForObj ? pForObj->Color : 0xff, &trf);
-			Application.pDraw->SetMeshTransform(nullptr);
+			C4Application::Instance().pDraw->RenderMesh(*pMeshInstance, cgo.Surface, offX - pDef->Shape.Wdt/2.0, offY - pDef->Shape.Hgt/2.0, pDef->Shape.Wdt, pDef->Shape.Hgt, pForObj ? pForObj->Color : 0xff, &trf);
+			C4Application::Instance().pDraw->SetMeshTransform(nullptr);
 		}
 	}
 
@@ -1262,8 +1262,8 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 		(OverlayObj ? static_cast<C4Object*>(OverlayObj) : pForObj)->FinishedDrawing();
 	else
 	{
-		Application.pDraw->ResetBlitMode();
-		Application.pDraw->DeactivateBlitModulation();
+		C4Application::Instance().pDraw->ResetBlitMode();
+		C4Application::Instance().pDraw->DeactivateBlitModulation();
 	}
 }
 
@@ -1271,9 +1271,9 @@ void C4GraphicsOverlay::DrawRankSymbol(C4Facet &cgo, C4Object *rank_obj)
 {
 	// Determine source gfx for rank
 	if (!rank_obj || !rank_obj->Info) return;
-	C4RankSystem *pRankSys = &Game.DefaultRanks;
-	C4Facet *pRankRes=&Application.GraphicsResource.fctRank;
-	int iRankCnt=Application.GraphicsResource.iNumRanks;
+	C4RankSystem *pRankSys = &C4Game::Active().DefaultRanks;
+	C4Facet *pRankRes=&C4Application::Instance().GraphicsResource.fctRank;
+	int iRankCnt=C4Application::Instance().GraphicsResource.iNumRanks;
 	C4Def *rank_def=rank_obj->Def;
 	if (rank_def->pRankSymbols)
 	{
@@ -1299,8 +1299,8 @@ void C4GraphicsOverlay::DrawPicture(C4Facet &cgo, C4Object *pForObj, C4DrawTrans
 	}
 	else
 	{
-		Application.pDraw->SetBlitMode(dwBlitMode);
-		if (dwClrModulation != 0xffffff) Application.pDraw->ActivateBlitModulation(dwClrModulation);
+		C4Application::Instance().pDraw->SetBlitMode(dwBlitMode);
+		if (dwClrModulation != 0xffffff) C4Application::Instance().pDraw->ActivateBlitModulation(dwClrModulation);
 
 		if (pMeshInstance)
 			pMeshInstance->SetFaceOrderingForClrModulation(dwClrModulation);
@@ -1322,8 +1322,8 @@ void C4GraphicsOverlay::DrawPicture(C4Facet &cgo, C4Object *pForObj, C4DrawTrans
 	}
 	else
 	{
-		Application.pDraw->ResetBlitMode();
-		Application.pDraw->DeactivateBlitModulation();
+		C4Application::Instance().pDraw->ResetBlitMode();
+		C4Application::Instance().pDraw->DeactivateBlitModulation();
 	}
 }
 

@@ -28,7 +28,7 @@ volatile std::sig_atomic_t C4AbstractApp::QuitRequested = 0;
 void C4AbstractApp::Run()
 {
 #ifdef WITH_QT_EDITOR
-	if (Application.isEditor)
+	if (C4Application::Instance().isEditor)
 	{
 		// Qt has its own event loop. Use a timer to call our own event handling whenever Qt is done
 		// with its events. The alternative (calling Qt's event handling from
@@ -85,7 +85,7 @@ bool C4AbstractApp::DoScheduleProcs(int iTimeout)
 #ifdef WITH_QT_EDITOR
 void C4AbstractApp::ProcessQtEvents()
 {
-	if (Application.isEditor)
+	if (C4Application::Instance().isEditor)
 		QApplication::processEvents();
 }
 #endif

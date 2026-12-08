@@ -40,6 +40,7 @@ class C4AulScriptEngine;
 class C4Console;
 class C4Draw;
 class C4FullScreen;
+class C4Game;
 class C4GameControl;
 class C4GraphicsResource;
 class C4GraphicsSystem;
@@ -56,6 +57,24 @@ class C4Application: public C4AbstractApp
 public:
 	C4Application();
 	~C4Application() override;
+
+	inline static C4Application *ActiveApplication = nullptr;
+	static C4Application &Instance() { assert(ActiveApplication); return *ActiveApplication; }
+	static bool HasInstance() { return ActiveApplication != nullptr; }
+
+	class ActiveGuard
+	{
+		C4Application *prev;
+	public:
+		explicit ActiveGuard(C4Application &app) : prev(ActiveApplication) { ActiveApplication = &app; }
+		~ActiveGuard() { ActiveApplication = prev; }
+		ActiveGuard(const ActiveGuard &) = delete;
+		ActiveGuard &operator=(const ActiveGuard &) = delete;
+	};
+
+private:
+	ActiveGuard AppGuard{*this};
+public:
 	C4Config Config;
 private:
 	C4Config::ActiveGuard ConfigGuard{Config};
@@ -77,6 +96,7 @@ private:
 	std::unique_ptr<C4FullScreen> pFullScreen;
 	std::unique_ptr<C4GameControl> pControl;
 	std::unique_ptr<C4Network2> pNetwork;
+	std::unique_ptr<C4Network2IRCClient> pIRCClient;
 	std::unique_ptr<C4GUI::Screen> OwnedGUI;
 	std::unique_ptr<C4Draw> OwnedDraw;
 public:
@@ -215,9 +235,10 @@ private:
 	std::string NextMission;
 	// version information strings
 	static const std::string Revision;
+	std::unique_ptr<C4Game> pGame;
+public:
+	C4Game &Game;
 };
-
-extern C4Application  Application;
 
 class C4ApplicationGameTimer : public CStdNotifyProc
 {

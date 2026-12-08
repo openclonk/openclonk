@@ -48,7 +48,7 @@ bool C4Extra::Init()
 	// load from all definitions that are activated
 	// add first definition first, so the priority will be lowest
 	// (according to definition load/overload order)
-	for (int cseg=0; std::optional<std::string> szSegment = C4Group_GetSegment(Game.DefinitionFilenames.c_str(),cseg,';'); cseg++)
+	for (int cseg=0; std::optional<std::string> szSegment = C4Group_GetSegment(C4Game::Active().DefinitionFilenames.c_str(),cseg,';'); cseg++)
 	{
 		for(auto & ExtraGroup : ExtraGroups)
 		{
@@ -71,7 +71,7 @@ bool C4Extra::LoadDef(C4Group &hGroup, const char *szName)
 	// open and add group to set
 	auto pGrp = std::make_unique<C4Group>();
 	if (!pGrp->OpenAsChild(&hGroup, szName)) { Log(LoadResStr("IDS_ERR_FAILURE")); return false; }
-	Game.GroupSet.RegisterGroup(*pGrp.release(), true, C4GSPrio_Extra, C4GSCnt_Extra);
+	C4Game::Active().GroupSet.RegisterGroup(*pGrp.release(), true, C4GSPrio_Extra, C4GSCnt_Extra);
 	// done, success
 	return true;
 }

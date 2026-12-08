@@ -61,13 +61,13 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 	bool loaded = false;
 	if (names.empty())
 	{
-		loaded = !!Surface->LoadAny(Game.ScenarioFile,C4CFN_Sky,true,true, C4SF_Tileable | C4SF_MipMap);
+		loaded = !!Surface->LoadAny(C4Game::Active().ScenarioFile,C4CFN_Sky,true,true, C4SF_Tileable | C4SF_MipMap);
 	}
 
 	// Else, evaluate scenario core landscape sky default list
 	if (!loaded)
 	{
-		if (names.empty()) names = Game.C4S.Landscape.SkyDef;
+		if (names.empty()) names = C4Game::Active().C4S.Landscape.SkyDef;
 		static std::regex separator(R"([,;\s]+)");
 		std::vector<std::string> parts;
 		std::copy(
@@ -75,15 +75,15 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 				std::sregex_token_iterator(),
 				std::back_inserter(parts));
 
-		auto name = parts.at(SeededRandom(Game.RandomSeed, parts.size()));
+		auto name = parts.at(SeededRandom(C4Game::Active().RandomSeed, parts.size()));
 		// Sky tile specified, try load
 		if (name != "Default")
 		{
 			// Check for sky tile in scenario file
-			loaded = !!Surface->LoadAny(Game.ScenarioFile, name.c_str(), true, true, C4SF_Tileable | C4SF_MipMap);
+			loaded = !!Surface->LoadAny(C4Game::Active().ScenarioFile, name.c_str(), true, true, C4SF_Tileable | C4SF_MipMap);
 			if (!loaded)
 			{
-				loaded = !!Surface->LoadAny(Application.GraphicsResource.Files, name.c_str(), true, false, C4SF_Tileable | C4SF_MipMap);
+				loaded = !!Surface->LoadAny(C4Application::Instance().GraphicsResource.Files, name.c_str(), true, false, C4SF_Tileable | C4SF_MipMap);
 			}
 		}
 	}
@@ -94,7 +94,7 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 		FadeClr1=FadeClr2=0xffffffff;
 
 		// set parallax scroll mode
-		switch (Game.C4S.Landscape.SkyScrollMode)
+		switch (C4Game::Active().C4S.Landscape.SkyScrollMode)
 		{
 		case 0: // default: no scrolling
 			break;
@@ -113,15 +113,15 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 	// Else, try creating default Surface
 	if (!loaded)
 	{
-		SetFadePalette(Game.C4S.Landscape.SkyDefFade);
+		SetFadePalette(C4Game::Active().C4S.Landscape.SkyDefFade);
 		Surface.reset();
 	}
 
 	// Load sky shaders: regular sprite shaders with OC_SKY define
 	const char* const SkyDefines[] = { "OC_SKY", nullptr };
-	if (!Application.pDraw->PrepareSpriteShader(Shader, "Sky", Surface ? C4SSC_BASE : 0, &Application.GraphicsResource.Files, SkyDefines, nullptr))
+	if (!C4Application::Instance().pDraw->PrepareSpriteShader(Shader, "Sky", Surface ? C4SSC_BASE : 0, &C4Application::Instance().GraphicsResource.Files, SkyDefines, nullptr))
 		return false;
-	if (!Application.pDraw->PrepareSpriteShader(ShaderLight, "SkyLight", (Surface ? C4SSC_BASE : 0) | C4SSC_LIGHT, &Application.GraphicsResource.Files, SkyDefines, nullptr))
+	if (!C4Application::Instance().pDraw->PrepareSpriteShader(ShaderLight, "SkyLight", (Surface ? C4SSC_BASE : 0) | C4SSC_LIGHT, &C4Application::Instance().GraphicsResource.Files, SkyDefines, nullptr))
 		return false;
 
 	// no sky - using fade in newgfx
@@ -183,16 +183,16 @@ void C4Sky::Execute()
 	if (x>=itofix(Width)) x-=itofix(Width);
 	if (y>=itofix(Height)) y-=itofix(Height);
 	// update speed
-	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(Game.Weather.Wind);
+	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(C4Game::Active().Weather.Wind);
 }
 
 void C4Sky::Draw(C4TargetFacet &cgo)
 {
 	// background color?
-	if (BackClrEnabled) Application.pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
+	if (BackClrEnabled) C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
 	// sky surface?
-	if (Modulation != 0xffffffff) Application.pDraw->ActivateBlitModulation(Modulation);
-	C4ShaderCall call(Application.pDraw->GetFoW() ? &ShaderLight : &Shader); // call is started in C4Draw
+	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->ActivateBlitModulation(Modulation);
+	C4ShaderCall call(C4Application::Instance().pDraw->GetFoW() ? &ShaderLight : &Shader); // call is started in C4Draw
 	if (Surface)
 	{
 		// blit parallax sky
@@ -207,7 +207,7 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 
 		float sky_x = fixtof(x);
 		float sky_y = fixtof(y);
-		const float alpha = Application.GraphicsSystem.GetRenderAlpha();
+		const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 		if (interp_valid && alpha < 1.0f)
 		{
 			float dx = sky_x - prev_x;
@@ -235,22 +235,22 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 
 		ZoomDataStackItem zdsi(resultzoom);
 
-		Application.pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
+		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
 	}
 	else
 	{
 		// no sky surface: blit sky fade
 		uint32_t dwClr1=GetSkyFadeClr(cgo.TargetY);
 		uint32_t dwClr2=GetSkyFadeClr(cgo.TargetY+cgo.Hgt);
-		Application.pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
+		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
 	}
-	if (Modulation != 0xffffffff) Application.pDraw->DeactivateBlitModulation();
+	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->DeactivateBlitModulation();
 	// done
 }
 
 uint32_t C4Sky::GetSkyFadeClr(int32_t iY)
 {
-	int32_t iPos2=(iY*256)/Game.Landscape.GetHeight(); int32_t iPos1=256-iPos2;
+	int32_t iPos2=(iY*256)/C4Game::Active().Landscape.GetHeight(); int32_t iPos1=256-iPos2;
 	return (((((FadeClr1&0xff00ff)*iPos1 + (FadeClr2&0xff00ff)*iPos2) & 0xff00ff00)
 	         | (((FadeClr1&0x00ff00)*iPos1 + (FadeClr2&0x00ff00)*iPos2) & 0x00ff0000))>>8)
 	       | (FadeClr1 & 0xff000000);

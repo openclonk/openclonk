@@ -68,22 +68,22 @@ bool C4Console::In(const char *szText)
 	// begins with '/'? then it's a command
 	if (*szText == '/')
 	{
-		Game.MessageInput.ProcessCommand(szText);
+		C4Game::Active().MessageInput.ProcessCommand(szText);
 		// done
 		return true;
 	}
 	// begins with '#'? then it's a message. Route via ProcessInput to allow #/sound
 	// Also, in the lobby, everything written here is still a message
 	bool is_chat_command = (*szText == '#');
-	if (is_chat_command || (Application.Network.isEnabled() && !Application.Network.Status.isPastLobby()))
+	if (is_chat_command || (C4Application::Instance().Network.isEnabled() && !C4Application::Instance().Network.Status.isPastLobby()))
 	{
-		Game.MessageInput.ProcessInput(szText + is_chat_command);
+		C4Game::Active().MessageInput.ProcessInput(szText + is_chat_command);
 		return true;
 	}
 	// editing enabled?
 	if (!EditCursor.EditingOK()) return false;
 	// pass through network queue
-	Application.Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szText, C4ControlScript::SCOPE_Console), CDT_Decide);
+	C4Application::Instance().Control.DoInput(CID_Script, std::make_unique<C4ControlScript>(szText, C4ControlScript::SCOPE_Console), CDT_Decide);
 	return true;
 }
 
@@ -94,30 +94,30 @@ bool C4Console::In(const char *szText)
 
 void C4Console::DoPlay()
 {
-	Game.Unpause();
+	C4Game::Active().Unpause();
 }
 
 void C4Console::DoHalt()
 {
-	Game.Pause();
+	C4Game::Active().Pause();
 }
 
 void C4Console::UpdateStatusBars()
 {
 	if (!Active) return;
 	// Frame counter
-	if (Game.FrameCounter!=FrameCounter)
+	if (C4Game::Active().FrameCounter!=FrameCounter)
 	{
-		FrameCounter=Game.FrameCounter;
+		FrameCounter=C4Game::Active().FrameCounter;
 		std::string str = FormatString("Frame: %i",FrameCounter);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_FrameCounter, str);
 	}
 	// Time & FPS
-	if ((Game.Time!=Time) || (Game.FPS!=FPS) || (Application.GraphicsSystem.GetRenderFPS()!=RenderFPS))
+	if ((C4Game::Active().Time!=Time) || (C4Game::Active().FPS!=FPS) || (C4Application::Instance().GraphicsSystem.GetRenderFPS()!=RenderFPS))
 	{
-		Time=Game.Time;
-		FPS=Game.FPS;
-		RenderFPS=Application.GraphicsSystem.GetRenderFPS();
+		Time=C4Game::Active().Time;
+		FPS=C4Game::Active().FPS;
+		RenderFPS=C4Application::Instance().GraphicsSystem.GetRenderFPS();
 		std::string str = FormatString("%02d:%02d:%02d (%i FPS / %i TPS)",Time/3600,(Time%3600)/60,Time%60,RenderFPS,FPS);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_TimeFPS, str);
 	}
@@ -126,7 +126,7 @@ void C4Console::UpdateStatusBars()
 bool C4Console::SaveGame(const char * path)
 {
 	// Network hosts only
-	if (Application.Network.isEnabled() && !Application.Network.isHost())
+	if (C4Application::Instance().Network.isEnabled() && !C4Application::Instance().Network.isHost())
 		{ Message(LoadResStr("IDS_GAME_NOCLIENTSAVE")); return false; }
 
 	// Save game to open scenario file
@@ -150,21 +150,21 @@ bool C4Console::SaveGame(const char * path)
 
 bool C4Console::SaveScenario(const char * path, bool export_packed)
 {
-	C4Group *save_target_group = &Game.ScenarioFile;
+	C4Group *save_target_group = &C4Game::Active().ScenarioFile;
 	C4Group export_group;
 	if (export_packed)
 	{
 		// Export to packed file: Delete existing
 		if (FileExists(path))
 		{
-			if (ItemIdentical(Game.ScenarioFilename.c_str(), path) || !EraseItem(path))
+			if (ItemIdentical(C4Game::Active().ScenarioFilename.c_str(), path) || !EraseItem(path))
 			{
 				Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).c_str());
 				return false;
 			}
 		}
 		// Write into new, packed copy
-		if (!C4Group_PackDirectoryTo(Game.ScenarioFilename.c_str(), path) || !export_group.Open(path))
+		if (!C4Group_PackDirectoryTo(C4Game::Active().ScenarioFilename.c_str(), path) || !export_group.Open(path))
 		{
 			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), path).c_str());
 			return false;
@@ -176,33 +176,33 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 		// When trying to save into a subfolder of the existing scenario, the copy function
 		// below will try to recursively copy everything until it blows the stack. There is
 		// really no good reason to do this, so we just disallow it here.
-		if (StartsWith(path, Game.ScenarioFilename))
+		if (StartsWith(path, C4Game::Active().ScenarioFilename))
 		{
 			Message(LoadResStr("IDS_CNS_RECURSIVESAVEASERROR"));
 			return false;
 		}
 		// Open new scenario file
 		// Close current scenario file to allow re-opening at new path
-		Game.ScenarioFile.Close();
+		C4Game::Active().ScenarioFile.Close();
 		// Copy current scenario file to target
-		if (!C4Group_CopyItem(Game.ScenarioFilename.c_str(),path))
+		if (!C4Group_CopyItem(C4Game::Active().ScenarioFilename.c_str(),path))
 		{
 			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"),path).c_str());
 			return false;
 		}
 		// Re-open at new path (unless exporting, in which case the export is just a copy)
-		Game.ScenarioFilename = path;
-		SetCaptionToFilename(Game.ScenarioFilename.c_str());
-		if (!Game.ScenarioFile.Open(Game.ScenarioFilename.c_str()))
+		C4Game::Active().ScenarioFilename = path;
+		SetCaptionToFilename(C4Game::Active().ScenarioFilename.c_str());
+		if (!C4Game::Active().ScenarioFile.Open(C4Game::Active().ScenarioFilename.c_str()))
 		{
-			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), Game.ScenarioFilename.c_str()).c_str());
+			Message(FormatString(LoadResStr("IDS_CNS_SAVEASERROR"), C4Game::Active().ScenarioFilename.c_str()).c_str());
 			return false;
 		}
 	}
 	else
 	{
 		// Do not save to temp network file
-		if (!Game.TempScenarioFile.empty() && ItemIdentical(Game.TempScenarioFile.c_str(), Game.ScenarioFilename.c_str()))
+		if (!C4Game::Active().TempScenarioFile.empty() && ItemIdentical(C4Game::Active().TempScenarioFile.c_str(), C4Game::Active().ScenarioFilename.c_str()))
 		{
 			Message(LoadResStr("IDS_CNS_NONETREFSAVE"));
 			return false;
@@ -223,7 +223,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 
 	bool fOkay=true;
 	{
-		C4GameSaveScenario GameSave(!Application.Console.Active || Game.Landscape.GetMode() == LandscapeMode::Exact, false);
+		C4GameSaveScenario GameSave(!C4Application::Instance().Console.Active || C4Game::Active().Landscape.GetMode() == LandscapeMode::Exact, false);
 		if (!GameSave.Save(*save_target_group, false))
 			{ Out("Game::Save failed"); fOkay=false; }
 	}
@@ -231,11 +231,11 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	// Close and reopen scenario file to fix file changes
 	if (!export_packed)
 	{
-		if (!Game.ScenarioFile.Close())
+		if (!C4Game::Active().ScenarioFile.Close())
 		{
 			Out("ScenarioFile::Close failed"); fOkay = false;
 		}
-		if (!Game.ScenarioFile.Open(Game.ScenarioFilename.c_str()))
+		if (!C4Game::Active().ScenarioFile.Open(C4Game::Active().ScenarioFilename.c_str()))
 		{
 			Out("ScenarioFile::Open failed"); fOkay = false;
 		}
@@ -244,12 +244,12 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 	SetCursor(C4ConsoleGUI::CURSOR_Normal);
 
 	// Initialize/script notification
-	if (Game.fScriptCreatedObjects)
+	if (C4Game::Active().fScriptCreatedObjects)
 	{
 		std::string str(LoadResStr("IDS_CNS_SCRIPTCREATEDOBJECTS"));
 		str += LoadResStr("IDS_CNS_WARNDOUBLE");
 		Message(str.c_str());
-		Game.fScriptCreatedObjects = false;
+		C4Game::Active().fScriptCreatedObjects = false;
 	}
 
 	// Status report
@@ -269,7 +269,7 @@ bool C4Console::FileSave()
 bool C4Console::FileSaveAs(bool fSaveGame, bool export_packed)
 {
 	// Do save-as dialog
-	std::string filename(Game.ScenarioFile.GetName());
+	std::string filename(C4Game::Active().ScenarioFile.GetName());
 	if (export_packed)
 	{
 		// remove extension
@@ -304,14 +304,14 @@ bool C4Console::FileNew()
 #ifdef WITH_QT_EDITOR
 	bool host_in_network = false;
 	if (!C4ConsoleGUI::CreateNewScenario(&filename, &host_in_network)) return false;
-	Application.ClearCommandLine();
+	C4Application::Instance().ClearCommandLine();
 	C4Config::Active().Developer.AddRecentlyEditedScenario(filename.c_str());
 	if (host_in_network)
 	{
-		Game.NetworkActive = true;
-		Game.fLobby = true;
+		C4Game::Active().NetworkActive = true;
+		C4Game::Active().fLobby = true;
 	}
-	Application.OpenGame(filename.c_str());
+	C4Application::Instance().OpenGame(filename.c_str());
 	return true;
 #endif
 	// Not implemented
@@ -331,15 +331,15 @@ bool C4Console::FileOpen(const char *filename, bool host_in_network)
 			return false;
 		filename = c4sfile.c_str();
 	}
-	Application.ClearCommandLine();
+	C4Application::Instance().ClearCommandLine();
 	C4Config::Active().Developer.AddRecentlyEditedScenario(filename);
 	if (host_in_network)
 	{
-		Game.NetworkActive = true;
-		Game.fLobby = true;
+		C4Game::Active().NetworkActive = true;
+		C4Game::Active().fLobby = true;
 	}
 	// Open game
-	Application.OpenGame(filename);
+	C4Application::Instance().OpenGame(filename);
 	return true;
 }
 
@@ -358,31 +358,31 @@ bool C4Console::FileOpenWPlrs()
 	                OFN_HIDEREADONLY | OFN_ALLOWMULTISELECT | OFN_EXPLORER
 	               )) return false;
 	// Compose command line
-	Application.ClearCommandLine();
+	C4Application::Instance().ClearCommandLine();
 	if (DirectoryExists(c4pfile.c_str())) // Multiplayer
 	{
 		const char *cptr = c4pfile.c_str() + std::strlen(c4pfile.c_str()) + 1;
 		while (*cptr)
 		{
 			std::string c4pfile2 = FormatString("%s" DirSep "%s", c4pfile.c_str(), cptr);
-			AddModule(Game.PlayerFilenames, c4pfile2);
+			AddModule(C4Game::Active().PlayerFilenames, c4pfile2);
 			cptr += std::strlen(cptr) + 1;
 		}
 	}
 	else // Single player
 	{
-		AddModule(Game.PlayerFilenames, c4pfile);
+		AddModule(C4Game::Active().PlayerFilenames, c4pfile);
 	}
 	C4Config::Active().Developer.AddRecentlyEditedScenario(c4sfile.c_str());
 	// Open game
-	Application.OpenGame(c4sfile.c_str());
+	C4Application::Instance().OpenGame(c4sfile.c_str());
 	return true;
 }
 
 bool C4Console::FileClose()
 {
 	if (!fGameOpen) return false;
-	Application.QuitGame();
+	C4Application::Instance().QuitGame();
 	return true;
 }
 
@@ -394,9 +394,9 @@ bool C4Console::FileSelect(std::string * sFilename, const char * szFilter, uint3
 bool C4Console::FileRecord()
 {
 	// only in running mode
-	if (!Game.IsRunning || !Application.Control.IsRuntimeRecordPossible()) return false;
+	if (!C4Game::Active().IsRunning || !C4Application::Instance().Control.IsRuntimeRecordPossible()) return false;
 	// start record!
-	Application.Control.RequestRuntimeRecord();
+	C4Application::Instance().Control.RequestRuntimeRecord();
 	// disable menuitem
 	RecordingEnabled();
 	return true;
@@ -429,14 +429,14 @@ void C4Console::Clear()
 	ClearPlayerMenu();
 	ClearNetMenu();
 #ifndef _WIN32
-	Application.Quit();
+	C4Application::Instance().Quit();
 #endif
 }
 
 void C4Console::Close()
 {
 	C4ConsoleGUI::CloseConsoleWindow();
-	Application.Quit();
+	C4Application::Instance().Quit();
 }
 
 bool C4Console::FileQuit()
@@ -454,14 +454,14 @@ void C4Console::HelpAbout()
 void C4Console::ViewportNew()
 {
 	if (!fGameOpen) return;
-	Application.Viewports.CreateViewport(NO_OWNER);
+	C4Application::Instance().Viewports.CreateViewport(NO_OWNER);
 }
 
 bool C4Console::UpdateViewportMenu()
 {
 	if (!Active) return false;
 	ClearViewportMenu();
-	for (C4Player *pPlr=Game.Players.First; pPlr; pPlr=pPlr->Next)
+	for (C4Player *pPlr=C4Game::Active().Players.First; pPlr; pPlr=pPlr->Next)
 	{
 		std::string sText = FormatString(LoadResStr("IDS_CNS_NEWPLRVIEWPORT"),pPlr->GetName());
 		C4ConsoleGUI::AddMenuItemForPlayer(pPlr, sText);
@@ -478,7 +478,7 @@ void C4Console::ClearViewportMenu()
 void C4Console::UpdateInputCtrl()
 {
 	// add global and standard functions
-	std::list <const char*> functions = Application.Console.GetScriptSuggestions(C4AulScriptEngine::Active().GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
+	std::list <const char*> functions = C4Application::Instance().Console.GetScriptSuggestions(C4AulScriptEngine::Active().GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
 	SetInputFunctions(functions);
 }
 
@@ -486,14 +486,14 @@ bool C4Console::UpdatePlayerMenu()
 {
 	if (!Active) return false;
 	ClearPlayerMenu();
-	for (C4Player *pPlr=Game.Players.First; pPlr; pPlr=pPlr->Next)
+	for (C4Player *pPlr=C4Game::Active().Players.First; pPlr; pPlr=pPlr->Next)
 	{
 		std::string sText;
-		if (Application.Network.isEnabled())
+		if (C4Application::Instance().Network.isEnabled())
 			sText = FormatString(LoadResStr("IDS_CNS_PLRQUITNET"),pPlr->GetName(),pPlr->AtClientName.c_str());
 		else
 			sText = FormatString(LoadResStr("IDS_CNS_PLRQUIT"),pPlr->GetName());
-		AddKickPlayerMenuItem(pPlr, sText, (!Application.Network.isEnabled() || Application.Network.isHost()) && Editing);
+		AddKickPlayerMenuItem(pPlr, sText, (!C4Application::Instance().Network.isEnabled() || C4Application::Instance().Network.isHost()) && Editing);
 	}
 	return true;
 }
@@ -525,13 +525,13 @@ void C4Console::PlayerJoin()
 			std::string f(c4pfile.c_str());
 			AppendBackslash(f); f += cptr;
 			cptr += std::strlen(cptr)+1;
-			Game.Players.JoinNew(f.c_str());
+			C4Game::Active().Players.JoinNew(f.c_str());
 		}
 	}
 	// Single player
 	else
 	{
-		Game.Players.JoinNew(c4pfile.c_str());
+		C4Game::Active().Players.JoinNew(c4pfile.c_str());
 	}
 }
 
@@ -539,17 +539,17 @@ void C4Console::UpdateNetMenu()
 {
 	// Active & network hosting check
 	if (!Active) return;
-	if (!Application.Network.isHost() || !Application.Network.isEnabled()) return;
+	if (!C4Application::Instance().Network.isHost() || !C4Application::Instance().Network.isEnabled()) return;
 	// Clear old
 	ClearNetMenu();
 	// Insert menu
 	C4ConsoleGUI::AddNetMenu();
 
 	// Host
-	std::string str = FormatString(LoadResStr("IDS_MNU_NETHOST"),Game.Clients.getLocalName(),Game.Clients.getLocalID());
-	AddNetMenuItemForPlayer(Game.Clients.getLocalID(), str.c_str(), C4ConsoleGUI::CO_None);
+	std::string str = FormatString(LoadResStr("IDS_MNU_NETHOST"),C4Game::Active().Clients.getLocalName(),C4Game::Active().Clients.getLocalID());
+	AddNetMenuItemForPlayer(C4Game::Active().Clients.getLocalID(), str.c_str(), C4ConsoleGUI::CO_None);
 	// Clients
-	for (C4Network2Client *pClient=Application.Network.Clients.GetNextClient(nullptr); pClient; pClient=Application.Network.Clients.GetNextClient(pClient))
+	for (C4Network2Client *pClient=C4Application::Instance().Network.Clients.GetNextClient(nullptr); pClient; pClient=C4Application::Instance().Network.Clients.GetNextClient(pClient))
 	{
 		if (pClient->isHost()) continue;
 		str = FormatString(LoadResStr(pClient->isActivated() ? "IDS_MNU_NETCLIENT_DEACTIVATE" : "IDS_MNU_NETCLIENT_ACTIVATE"),
@@ -579,7 +579,7 @@ void C4Console::Execute()
 	EditCursor.Execute();
 	ObjectListDlg.Execute();
 	UpdateStatusBars();
-	Application.GraphicsSystem.Execute();
+	C4Application::Instance().GraphicsSystem.Execute();
 }
 
 void C4Console::InitGame()
@@ -587,7 +587,7 @@ void C4Console::InitGame()
 	if (!Active) return;
 	// Default game dependent members
 	Default();
-	SetCaptionToFilename(Game.ScenarioFilename.c_str());
+	SetCaptionToFilename(C4Game::Active().ScenarioFilename.c_str());
 	// Init game dependent members
 	EditCursor.Init();
 
@@ -598,7 +598,7 @@ void C4Console::InitGame()
 	UpdatePlayerMenu();
 	UpdateViewportMenu();
 	// Initial neutral viewport unless started with players
-	if (!Game.PlayerInfos.GetStartupCount()) Application.Viewports.CreateViewport(NO_OWNER);
+	if (!C4Game::Active().PlayerInfos.GetStartupCount()) C4Application::Instance().Viewports.CreateViewport(NO_OWNER);
 }
 
 void C4Console::CloseGame()
@@ -611,7 +611,7 @@ void C4Console::CloseGame()
 
 bool C4Console::TogglePause()
 {
-	return Game.TogglePause();
+	return C4Game::Active().TogglePause();
 }
 
 std::list<const char *> C4Console::GetScriptSuggestions(C4PropList *target, RecentScriptInputLists section) const

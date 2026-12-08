@@ -46,7 +46,7 @@ bool C4LoaderScreen::Init(std::string loaderSpec)
 
 	C4Group *pGroup = nullptr;
 	// query groups of equal priority in set
-	while ((pGroup=Game.GroupSet.FindGroup(C4GSCnt_Loaders, pGroup, true)))
+	while ((pGroup=C4Game::Active().GroupSet.FindGroup(C4GSCnt_Loaders, pGroup, true)))
 	{
 		SeekLoaderScreens(*pGroup, loaderSpec);
 	}
@@ -56,7 +56,7 @@ bool C4LoaderScreen::Init(std::string loaderSpec)
 	{
 		// open it
 		GfxGrp.Close();
-		if (!Application.Reloc.Open(GfxGrp, C4CFN_Graphics))
+		if (!C4Application::Instance().Reloc.Open(GfxGrp, C4CFN_Graphics))
 		{
 			LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,GfxGrp.GetError()).c_str());
 			return false;
@@ -119,7 +119,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 	// simple black screen loader?
 	if (fBlackScreen || options == Flag::BLACK)
 	{
-		Application.pDraw->FillBG();
+		C4Application::Instance().pDraw->FillBG();
 		return;
 	}
 	// cgo.X/Y is assumed 0 here...
@@ -130,8 +130,8 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 	int iLogBoxMargin=2;
 	int iVMargin=5;
 	int iProgressBarHgt=15;
-	CStdFont &LogFont=Application.GraphicsResource.FontTiny, &rProgressBarFont=Application.GraphicsResource.FontRegular;
-	CStdFont &TitleFont = Application.GraphicsResource.FontTitle;
+	CStdFont &LogFont=C4Application::Instance().GraphicsResource.FontTiny, &rProgressBarFont=C4Application::Instance().GraphicsResource.FontRegular;
+	CStdFont &TitleFont = C4Application::Instance().GraphicsResource.FontTitle;
 	float fLogBoxFontZoom=1.0f;
 
 	if (options & Flag::BACKGROUND) {
@@ -141,22 +141,22 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 
 	if (options & Flag::TITLE) {
 		// draw scenario title
-		Application.pDraw->StringOut(Game.ScenarioTitle.c_str(), TitleFont, 1.0f, cgo.Surface, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt - iVMargin - TitleFont.GetFontHeight(), 0xdddddddd, ARight, false);
+		C4Application::Instance().pDraw->StringOut(C4Game::Active().ScenarioTitle.c_str(), TitleFont, 1.0f, cgo.Surface, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt - iVMargin - TitleFont.GetFontHeight(), 0xdddddddd, ARight, false);
 	}
 
 	if (options & Flag::PROGRESS) {
 		// draw progress bar
-		Application.pDraw->DrawBoxDw(cgo.Surface, iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin, 0xb0000000);
+		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin, 0xb0000000);
 		int iProgressBarWdt = cgo.Wdt - iHIndent * 2 - 2;
-		if (Application.GraphicsResource.fctProgressBar.Surface)
+		if (C4Application::Instance().GraphicsResource.fctProgressBar.Surface)
 		{
-			Application.GraphicsResource.fctProgressBar.DrawX(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iProgressBarWdt*iProgress / 100, iProgressBarHgt - 2);
+			C4Application::Instance().GraphicsResource.fctProgressBar.DrawX(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iProgressBarWdt*iProgress / 100, iProgressBarHgt - 2);
 		}
 		else
 		{
-			Application.pDraw->DrawBoxDw(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iHIndent + 1 + iProgressBarWdt*iProgress / 100, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - 1, 0xb0ff0000);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, iHIndent + 1, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - iProgressBarHgt + 1, iHIndent + 1 + iProgressBarWdt*iProgress / 100, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - 1, 0xb0ff0000);
 		}
-		Application.pDraw->StringOut(FormatString("%i%%", iProgress).c_str(), rProgressBarFont, 1.0f, cgo.Surface,
+		C4Application::Instance().pDraw->StringOut(FormatString("%i%%", iProgress).c_str(), rProgressBarFont, 1.0f, cgo.Surface,
 			cgo.Wdt / 2, cgo.Hgt - iVIndent - iLogBoxHgt - iVMargin - rProgressBarFont.GetFontHeight() / 2 - iProgressBarHgt / 2, 0xffffffff,
 			ACenter, true);
 	}
@@ -165,7 +165,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 		// draw log box
 		if (pLog)
 		{
-			Application.pDraw->DrawBoxDw(cgo.Surface, iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent, 0x7f000000);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, iHIndent, cgo.Hgt - iVIndent - iLogBoxHgt, cgo.Wdt - iHIndent, cgo.Hgt - iVIndent, 0x7f000000);
 			int iLineHgt = int(fLogBoxFontZoom*LogFont.GetLineHeight()); if (!iLineHgt) iLineHgt = 5;
 			int iLinesVisible = (iLogBoxHgt - 2 * iLogBoxMargin) / iLineHgt;
 			int iX = iHIndent + iLogBoxMargin;
@@ -176,7 +176,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 				const char *szLine = pLog->GetLine(i, nullptr, nullptr, nullptr);
 				if (!szLine || !*szLine) continue;
 				LogFont.GetTextExtent(szLine, w, h, true);
-				Application.pDraw->TextOut(szLine, LogFont, fLogBoxFontZoom, cgo.Surface, iX, iY);
+				C4Application::Instance().pDraw->TextOut(szLine, LogFont, fLogBoxFontZoom, cgo.Surface, iX, iY);
 				iY += h;
 			}
 
@@ -185,7 +185,7 @@ void C4LoaderScreen::Draw(C4Facet &cgo, Flag options, int iProgress, C4LogBuffer
 				if (Process)
 				{
 					iY -= h; iX += w;
-					Application.pDraw->TextOut(FormatString("%i%%", (int)Process).c_str(), LogFont, fLogBoxFontZoom, cgo.Surface, iX, iY);
+					C4Application::Instance().pDraw->TextOut(FormatString("%i%%", (int)Process).c_str(), LogFont, fLogBoxFontZoom, cgo.Surface, iX, iY);
 				}
 			}
 		}

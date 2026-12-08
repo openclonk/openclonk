@@ -37,7 +37,7 @@ C4Network2ResDlg::ListItem::ListItem(C4Network2ResDlg *pForResDlg, const C4Netwo
 	iResID = pByRes->getResID();
 	const char *szFilename = GetFilename(pByRes->getCore().getFileName());
 	// get size
-	int iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
+	int iIconSize = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	int iWidth = pForResDlg->GetItemWidth();
 	int iVerticalIndent = 2;
 	SetBounds(C4Rect(0, 0, iWidth, iIconSize+2*iVerticalIndent));
@@ -135,7 +135,7 @@ void C4Network2ResDlg::ListItem::LocalSaveResource(bool fDoOverwrite)
 C4Network2Res::Ref C4Network2ResDlg::ListItem::GetRefRes()
 {
 	// forward to network reslist
-	return Application.Network.ResList.getRefRes(iResID);
+	return C4Application::Instance().Network.ResList.getRefRes(iResID);
 }
 
 bool C4Network2ResDlg::ListItem::IsSavePossible()
@@ -171,7 +171,7 @@ C4Network2ResDlg::C4Network2ResDlg(const C4Rect &rcBounds, bool fActive) : ListB
 void C4Network2ResDlg::Activate()
 {
 	// create timer if necessary
-	Application.Add(this);
+	C4Application::Instance().Add(this);
 	// force an update
 	Update();
 }
@@ -179,7 +179,7 @@ void C4Network2ResDlg::Activate()
 void C4Network2ResDlg::Deactivate()
 {
 	// release timer if set
-	Application.Remove(this);
+	C4Application::Instance().Remove(this);
 }
 
 void C4Network2ResDlg::Update()
@@ -187,7 +187,7 @@ void C4Network2ResDlg::Update()
 	// check through own resources and current res list
 	ListItem *pItem = static_cast<ListItem *>(pClientWindow->GetFirst()), *pNext;
 	C4Network2Res *pRes; int iResID=-1;
-	while ((pRes = Application.Network.ResList.getRefNextRes(++iResID)))
+	while ((pRes = C4Application::Instance().Network.ResList.getRefNextRes(++iResID)))
 	{
 		iResID = pRes->getResID();
 		// resource checking: deleted resource(s) present?

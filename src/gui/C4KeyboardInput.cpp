@@ -725,7 +725,7 @@ C4KeyBinding::~C4KeyBinding()
 {
 	// deregister from keyboard input class, if that class still exists
 	if (C4KeyboardInput::IsValid)
-		Game.KeyboardInput.UnregisterKeyBinding(this);
+		C4Game::Active().KeyboardInput.UnregisterKeyBinding(this);
 	// shouldn't be refed now
 	assert(iRef==1);
 	iRef = 0;

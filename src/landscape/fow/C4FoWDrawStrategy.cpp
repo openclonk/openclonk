@@ -118,9 +118,9 @@ C4FoWDrawLightTextureStrategy::~C4FoWDrawLightTextureStrategy()
 	if (bo[0])
 	{
 		glDeleteBuffers(2, bo);
-		Application.pGL->FreeVAOID(vaoids[2]);
-		Application.pGL->FreeVAOID(vaoids[1]);
-		Application.pGL->FreeVAOID(vaoids[0]);
+		C4Application::Instance().pGL->FreeVAOID(vaoids[2]);
+		C4Application::Instance().pGL->FreeVAOID(vaoids[1]);
+		C4Application::Instance().pGL->FreeVAOID(vaoids[0]);
 	}
 }
 
@@ -131,9 +131,9 @@ void C4FoWDrawLightTextureStrategy::Begin(const C4FoWRegion* regionPar)
 	{
 		// lazy-init buffer objects
 		glGenBuffers(2, bo);
-		vaoids[0] = Application.pGL->GenVAOID();
-		vaoids[1] = Application.pGL->GenVAOID();
-		vaoids[2] = Application.pGL->GenVAOID();
+		vaoids[0] = C4Application::Instance().pGL->GenVAOID();
+		vaoids[1] = C4Application::Instance().pGL->GenVAOID();
+		vaoids[2] = C4Application::Instance().pGL->GenVAOID();
 	}
 }
 
@@ -185,7 +185,7 @@ void C4FoWDrawLightTextureStrategy::End(C4ShaderCall& call)
 
 	// Setup state for 1st pass
 	GLuint vao1, vao2, vao3;
-	const bool has_vao1 = Application.pGL->GetVAO(vaoids[0], vao1);
+	const bool has_vao1 = C4Application::Instance().pGL->GetVAO(vaoids[0], vao1);
 	glBindVertexArray(vao1);
 	if (!has_vao1)
 	{
@@ -209,7 +209,7 @@ void C4FoWDrawLightTextureStrategy::End(C4ShaderCall& call)
 	//glBlendFunc(GL_ONE, GL_ONE);
 	glBlendEquation(GL_FUNC_REVERSE_SUBTRACT);
 
-	const bool has_vao2 = Application.pGL->GetVAO(vaoids[1], vao2);
+	const bool has_vao2 = C4Application::Instance().pGL->GetVAO(vaoids[1], vao2);
 	glBindVertexArray(vao2);
 	if (!has_vao2)
 	{
@@ -231,7 +231,7 @@ void C4FoWDrawLightTextureStrategy::End(C4ShaderCall& call)
 	y_offset[1] = height;
 	call.SetUniform2fv(C4FoWRSU_VertexOffset, 1, y_offset);
 
-	const bool has_vao3 = Application.pGL->GetVAO(vaoids[2], vao3);
+	const bool has_vao3 = C4Application::Instance().pGL->GetVAO(vaoids[2], vao3);
 	glBindVertexArray(vao3);
 	if (!has_vao3)
 	{
@@ -344,13 +344,13 @@ C4FoWDrawWireframeStrategy::C4FoWDrawWireframeStrategy(const C4FoWLight* light, 
   screen(screen), vbo_size(0), ibo_size(0)
 {
 	glGenBuffers(2, bo);
-	vaoid = Application.pGL->GenVAOID();
+	vaoid = C4Application::Instance().pGL->GenVAOID();
 }
 
 C4FoWDrawWireframeStrategy::~C4FoWDrawWireframeStrategy()
 {
 	glDeleteBuffers(2, bo);
-	Application.pGL->FreeVAOID(vaoid);
+	C4Application::Instance().pGL->FreeVAOID(vaoid);
 }
 
 void C4FoWDrawWireframeStrategy::Begin(const C4FoWRegion* region)
@@ -404,7 +404,7 @@ void C4FoWDrawWireframeStrategy::End(C4ShaderCall& call)
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	GLuint vao;
-	const bool has_vao = Application.pGL->GetVAO(vaoid, vao);
+	const bool has_vao = C4Application::Instance().pGL->GetVAO(vaoid, vao);
 	glBindVertexArray(vao);
 	if (!has_vao)
 	{
@@ -437,7 +437,7 @@ void C4FoWDrawWireframeStrategy::DrawVertex(Vertex& vtx)
 	// TODO: We could do this in the shader...
 	vtx.x += screen->X - screen->TargetX;
 	vtx.y += screen->Y - screen->TargetY;
-	Application.pGL->ApplyZoom(vtx.x, vtx.y);
+	C4Application::Instance().pGL->ApplyZoom(vtx.x, vtx.y);
 }
 
 void C4FoWDrawWireframeStrategy::DrawDarkVertex(float x, float y)

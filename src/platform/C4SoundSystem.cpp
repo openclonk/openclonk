@@ -48,8 +48,8 @@ C4SoundSystem::~C4SoundSystem() = default;
 
 bool C4SoundSystem::Init()
 {
-	if (!Application.MusicSystem.MODInitialized &&
-	    !Application.MusicSystem.InitializeMOD())
+	if (!C4Application::Instance().MusicSystem.MODInitialized &&
+	    !C4Application::Instance().MusicSystem.InitializeMOD())
 		return false;
 
 	// Might be reinitialisation
@@ -58,7 +58,7 @@ bool C4SoundSystem::Init()
 	Modifiers.Init();
 	// Open sound file
 	if (!SoundFile.IsOpen())
-		if (!Application.Reloc.Open(SoundFile, C4CFN_Sound)) return false;
+		if (!C4Application::Instance().Reloc.Open(SoundFile, C4CFN_Sound)) return false;
 	// Load static sound from Sound.ocg
 	LoadEffects(SoundFile, nullptr, false);
 	initialized = true;
@@ -90,7 +90,7 @@ void C4SoundSystem::ClearEffects()
 void C4SoundSystem::Execute()
 {
 #if AUDIO_TK == AUDIO_TK_OPENAL
-	Application.MusicSystem.SelectContext();
+	C4Application::Instance().MusicSystem.SelectContext();
 #endif
 	C4SoundEffect *csfx;
 	for (csfx=FirstSound; csfx; csfx=csfx->Next)
@@ -317,7 +317,7 @@ C4SoundInstance *StartSoundEffect(const char *szSndName, bool fLoop, int32_t iVo
 	// Sound check
 	if (!C4Config::Active().Sound.RXSound) return nullptr;
 	// Start new
-	return Application.SoundSystem.NewEffect(szSndName, fLoop, iVolume, pObj, iCustomFalloffDistance, iPitch, modifier);
+	return C4Application::Instance().SoundSystem.NewEffect(szSndName, fLoop, iVolume, pObj, iCustomFalloffDistance, iPitch, modifier);
 }
 
 C4SoundInstance *StartSoundEffectAt(const char *szSndName, int32_t iX, int32_t iY, int32_t iVolume, int32_t iCustomFallofDistance, int32_t iPitch, C4SoundModifier *modifier)
@@ -334,13 +334,13 @@ C4SoundInstance *StartSoundEffectAt(const char *szSndName, int32_t iX, int32_t i
 
 C4SoundInstance *GetSoundInstance(const char *szSndName, C4Object *pObj)
 {
-	return Application.SoundSystem.FindInstance(szSndName, pObj);
+	return C4Application::Instance().SoundSystem.FindInstance(szSndName, pObj);
 }
 
 void StopSoundEffect(const char *szSndName, C4Object *pObj)
 {
 	// Find instance
-	C4SoundInstance *pInst = Application.SoundSystem.FindInstance(szSndName, pObj);
+	C4SoundInstance *pInst = C4Application::Instance().SoundSystem.FindInstance(szSndName, pObj);
 	if (!pInst) return;
 	// Stop
 	pInst->Stop();
@@ -350,7 +350,7 @@ void SoundLevel(const char *szSndName, C4Object *pObj, int32_t iLevel)
 	// Sound level zero? Stop
 	if (!iLevel) { StopSoundEffect(szSndName, pObj); return; }
 	// Find or create instance
-	C4SoundInstance *pInst = Application.SoundSystem.FindInstance(szSndName, pObj);
+	C4SoundInstance *pInst = C4Application::Instance().SoundSystem.FindInstance(szSndName, pObj);
 	if (!pInst) pInst = StartSoundEffect(szSndName, true, iLevel, pObj);
 	if (!pInst) return;
 	// Set volume
@@ -361,7 +361,7 @@ void SoundLevel(const char *szSndName, C4Object *pObj, int32_t iLevel)
 void SoundPan(const char *szSndName, C4Object *pObj, int32_t iPan)
 {
 	// Find instance
-	C4SoundInstance *pInst = Application.SoundSystem.FindInstance(szSndName, pObj);
+	C4SoundInstance *pInst = C4Application::Instance().SoundSystem.FindInstance(szSndName, pObj);
 	if (!pInst) return;
 	// Set pan
 	pInst->SetPan(iPan);
@@ -371,7 +371,7 @@ void SoundPan(const char *szSndName, C4Object *pObj, int32_t iPan)
 void SoundPitch(const char *szSndName, C4Object *pObj, int32_t iPitch)
 {
 	// Find instance
-	C4SoundInstance *pInst = Application.SoundSystem.FindInstance(szSndName, pObj);
+	C4SoundInstance *pInst = C4Application::Instance().SoundSystem.FindInstance(szSndName, pObj);
 	if (!pInst) return;
 	// Set pitch
 	pInst->SetPitch(iPitch);

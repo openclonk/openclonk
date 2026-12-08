@@ -35,7 +35,7 @@ int DoNoDebugRec=0; // debugrec disable counter
 
 void AddDbgRec(C4RecordChunkType eType, const void *pData, int iSize)
 {
-	Application.Control.DbgRec(eType, (const uint8_t *) pData, iSize);
+	C4Application::Instance().Control.DbgRec(eType, (const uint8_t *) pData, iSize);
 }
 
 C4DebugRecOff::C4DebugRecOff()
@@ -115,7 +115,7 @@ bool C4Record::Start(bool fInitial)
 		return false;
 
 	// various infos
-	std::string sScenName(GetFilenameOnly(Game.Parameters.Scenario.getFile()));
+	std::string sScenName(GetFilenameOnly(C4Game::Active().Parameters.Scenario.getFile()));
 
 	// remove trailing numbers from scenario name (e.g. from savegames) - could we perhaps use C4S.Head.Origin instead...?
 	size_t iScenNameLen = sScenName.size();
@@ -134,11 +134,11 @@ bool C4Record::Start(bool fInitial)
 
 	// log
 	std::string sLog = FormatString(LoadResStr("IDS_PRC_RECORDINGTO"), sFilename.c_str());
-	if (Game.FrameCounter) sLog += FormatString(" (Frame %d)", Game.FrameCounter);
+	if (C4Game::Active().FrameCounter) sLog += FormatString(" (Frame %d)", C4Game::Active().FrameCounter);
 	Log(sLog.c_str());
 
 	// save game - this also saves player info list
-	C4GameSaveRecord saveRec(fInitial, Index, Game.Parameters.isLeague());
+	C4GameSaveRecord saveRec(fInitial, Index, C4Game::Active().Parameters.isLeague());
 	if (!saveRec.Save(sFilename.c_str())) return false;
 	saveRec.Close();
 
@@ -176,11 +176,11 @@ bool C4Record::Stop(std::string *pRecordName, uint8_t *pRecordSHA1)
 	StopStreaming();
 
 	// save desc into record group
-	C4GameSaveRecord saveRec(false, Index, Game.Parameters.isLeague());
+	C4GameSaveRecord saveRec(false, Index, C4Game::Active().Parameters.isLeague());
 	saveRec.SaveDesc(RecordGrp);
 
 	// save end player infos into record group
-	Game.PlayerInfos.Save(RecordGrp, C4CFN_RecPlayerInfos);
+	C4Game::Active().PlayerInfos.Save(RecordGrp, C4CFN_RecPlayerInfos);
 	RecordGrp.Close();
 
 	// write last entry and close
@@ -320,7 +320,7 @@ bool C4Record::StartStreaming(bool fInitial)
 	MakeTempFilename(&sTempFilename);
 
 	// Save start state (without copy of scenario!)
-	C4GameSaveRecord saveRec(fInitial, Index, Game.Parameters.isLeague(), false);
+	C4GameSaveRecord saveRec(fInitial, Index, C4Game::Active().Parameters.isLeague(), false);
 	if (!saveRec.Save(sTempFilename.c_str())) return false;
 	saveRec.Close();
 
@@ -391,7 +391,7 @@ bool C4Playback::Open(C4Group &rGrp)
 	// open group? Then do some sequential reading for large files
 	// Can't do this when a dump is forced, because the dump needs all data
 	// Also can't do this when stripping is desired
-	fLoadSequential = !rGrp.IsPacked() && Game.RecordDumpFile.empty() && !fStrip;
+	fLoadSequential = !rGrp.IsPacked() && C4Game::Active().RecordDumpFile.empty() && !fStrip;
 
 	// get text record file
 	if (std::optional<std::string> TextBuf = rGrp.LoadEntryString(C4CFN_CtrlRecText))
@@ -466,12 +466,12 @@ bool C4Playback::Open(C4Group &rGrp)
 	}
 	// rewrite record
 	if (fStrip) Strip();
-	if (!Game.RecordDumpFile.empty())
+	if (!C4Game::Active().RecordDumpFile.empty())
 	{
-		if (SEqualNoCase(GetExtension(Game.RecordDumpFile.c_str()), "txt"))
-			SaveStringToFile(Game.RecordDumpFile.c_str(), ReWriteText());
+		if (SEqualNoCase(GetExtension(C4Game::Active().RecordDumpFile.c_str()), "txt"))
+			SaveStringToFile(C4Game::Active().RecordDumpFile.c_str(), ReWriteText());
 		else
-			ReWriteBinary().SaveToFile(Game.RecordDumpFile.c_str());
+			ReWriteBinary().SaveToFile(C4Game::Active().RecordDumpFile.c_str());
 	}
 	// reset status
 	currChunk = chunks.begin();
@@ -890,17 +890,17 @@ void C4Playback::Finish()
 {
 	Clear();
 	// finished playback: end game
-	if (Application.Console.Active)
+	if (C4Application::Instance().Console.Active)
 	{
-		++Game.HaltCount;
-		Application.Console.UpdateHaltCtrls(!!Game.HaltCount);
+		++C4Game::Active().HaltCount;
+		C4Application::Instance().Console.UpdateHaltCtrls(!!C4Game::Active().HaltCount);
 	}
 	else
 	{
-		Game.DoGameOver();
+		C4Game::Active().DoGameOver();
 	}
 	// finish playback: enable controls
-	Application.Control.ChangeToLocal();
+	C4Application::Instance().Control.ChangeToLocal();
 }
 
 void C4Playback::Clear()
@@ -990,7 +990,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 {
 	// only if enabled
 	if (DoNoDebugRec>0) return;
-	if (Game.FrameCounter < DEBUGREC_START_FRAME) return;
+	if (C4Game::Active().FrameCounter < DEBUGREC_START_FRAME) return;
 
 	C4PktDebugRec PktInReplay;
 	bool fHasPacketFromHead = false;
@@ -1038,7 +1038,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 				C4IDPacket Packet(*currChunk->pPkt);
 				C4ControlPacket *pCtrlPck = static_cast<C4ControlPacket *>(Packet.getPkt());
 				assert(!pCtrlPck->Sync());
-				Application.Control.ExecControlPacket(Packet.getPktType(), pCtrlPck);
+				C4Application::Instance().Control.ExecControlPacket(Packet.getPktType(), pCtrlPck);
 				NextChunk();
 			}
 			// record end?

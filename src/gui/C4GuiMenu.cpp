@@ -42,20 +42,20 @@ namespace C4GUI
 		{
 			// get icon counts
 			int32_t iXMax, iYMax;
-			Application.GraphicsResource.fctIcons.GetPhaseNum(iXMax, iYMax);
+			C4Application::Instance().GraphicsResource.fctIcons.GetPhaseNum(iXMax, iYMax);
 			if (!iXMax)
 				iXMax = 6;
 			// load icon
-			const C4Facet &rfctIcon = Application.GraphicsResource.fctIcons.GetPhase(icoIcon % iXMax, icoIcon / iXMax);
+			const C4Facet &rfctIcon = C4Application::Instance().GraphicsResource.fctIcons.GetPhase(icoIcon % iXMax, icoIcon / iXMax);
 			rfctIcon.DrawX(cgo.Surface, rcBounds.x + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.Hgt, rcBounds.Hgt);
 		}
 		// print out label
 		if (!sText.empty())
-			Application.pDraw->TextOut(sText.c_str(), Application.GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+GetIconIndent(), rcBounds.y + cgo.TargetY, C4GUI_ContextFontClr, ALeft);
+			C4Application::Instance().pDraw->TextOut(sText.c_str(), C4Application::Instance().GraphicsResource.TextFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+GetIconIndent(), rcBounds.y + cgo.TargetY, C4GUI_ContextFontClr, ALeft);
 		// submenu arrow
 		if (pSubmenuHandler)
 		{
-			C4Facet &rSubFct = Application.GraphicsResource.fctSubmenu;
+			C4Facet &rSubFct = C4Application::Instance().GraphicsResource.fctSubmenu;
 			rSubFct.Draw(cgo.Surface, cgo.TargetX+rcBounds.x+rcBounds.Wdt - rSubFct.Wdt, cgo.TargetY+rcBounds.y+(rcBounds.Hgt - rSubFct.Hgt)/2);
 		}
 	}
@@ -69,18 +69,18 @@ namespace C4GUI
 			sText = szText;
 			ExpandHotkeyMarkup(sText, cHotkey);
 			// adjust size
-			Application.GraphicsResource.TextFont.GetTextExtent(sText.c_str()
+			C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(sText.c_str()
 , rcBounds.Wdt, rcBounds.Hgt, true);
 		}
 		else
 		{
 			rcBounds.Wdt = 40;
-			rcBounds.Hgt = Application.GraphicsResource.TextFont.GetLineHeight();
+			rcBounds.Hgt = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 		}
 		// regard icon
 		rcBounds.Wdt += GetIconIndent();
 		// submenu arrow
-		if (pSubmenuHandler) rcBounds.Wdt += Application.GraphicsResource.fctSubmenu.Wdt+2;
+		if (pSubmenuHandler) rcBounds.Wdt += C4Application::Instance().GraphicsResource.fctSubmenu.Wdt+2;
 	}
 
 // ----------------------------------------------------
@@ -172,7 +172,7 @@ namespace C4GUI
 	void ContextMenu::DrawElement(C4TargetFacet &cgo)
 	{
 		// draw context menu bg
-		Application.pDraw->DrawBoxDw(cgo.Surface, rcBounds.x+cgo.TargetX, rcBounds.y+cgo.TargetY,
+		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, rcBounds.x+cgo.TargetX, rcBounds.y+cgo.TargetY,
 		                   rcBounds.x+rcBounds.Wdt+cgo.TargetX-1, rcBounds.y+rcBounds.Hgt+cgo.TargetY-1,
 		                   C4GUI_ContextBGColor);
 		// context bg: mark selected item
@@ -184,7 +184,7 @@ namespace C4GUI
 			rcSelArea.x += GetClientRect().x;
 			rcSelArea.y += GetClientRect().y;
 			// draw
-			Application.pDraw->DrawBoxDw(cgo.Surface, rcSelArea.x+cgo.TargetX, rcSelArea.y+cgo.TargetY,
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, rcSelArea.x+cgo.TargetX, rcSelArea.y+cgo.TargetY,
 			                   rcSelArea.x+rcSelArea.Wdt+cgo.TargetX-1, rcSelArea.y+rcSelArea.Hgt+cgo.TargetY-1,
 			                   C4GUI_ContextSelColor);
 		}
@@ -614,13 +614,13 @@ namespace C4GUI
 		// calc drawing bounds
 		int32_t x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
 		// draw button; down (phase 1) if a menu is open
-		Application.GraphicsResource.fctContext.Draw(cgo.Surface, x0, y0, iOpenMenu ? 1 : 0);
+		C4Application::Instance().GraphicsResource.fctContext.Draw(cgo.Surface, x0, y0, iOpenMenu ? 1 : 0);
 		// draw selection highlight
 		if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)) || iOpenMenu)
 		{
-			Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			Application.GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
-			Application.pDraw->ResetBlitMode();
+			C4Application::Instance().pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+			C4Application::Instance().GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
+			C4Application::Instance().pDraw->ResetBlitMode();
 		}
 	}
 

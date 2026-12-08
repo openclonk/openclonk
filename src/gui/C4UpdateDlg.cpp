@@ -65,8 +65,8 @@ void C4UpdateDlg::UserClose(bool fOK)
 	if (succeeded)
 	{
 		// ready for restart
-		Application.restartAtEnd = true;
-		Application.Quit();
+		C4Application::Instance().restartAtEnd = true;
+		C4Application::Instance().Quit();
 	}
 #endif
 }
@@ -252,7 +252,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 	if (iError <= 32) return false;
 
 	// must quit ourselves for update program to work
-	if (succeeded) Application.Quit();
+	if (succeeded) C4Application::Instance().Quit();
 #else
 	if (pipe(c4group_output) == -1)
 	{
@@ -324,13 +324,13 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", C4Config::Active().Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
 	if (UpdateClient.Init() && UpdateClient.SetServer(strQuery.c_str()) && UpdateClient.QueryUpdateURL())
 	{
-		UpdateClient.SetNotify(&Application.InteractiveThread);
-		Application.InteractiveThread.AddProc(&UpdateClient);
+		UpdateClient.SetNotify(&C4Application::Instance().InteractiveThread);
+		C4Application::Instance().InteractiveThread.AddProc(&UpdateClient);
 		// wait for version check to terminate
 		while (UpdateClient.isBusy())
 		{
 			// wait, check for program abort
-			if (!Application.ScheduleProcs()) { fAborted = true; break; }
+			if (!C4Application::Instance().ScheduleProcs()) { fAborted = true; break; }
 			// check for dialog close
 			if (pWaitDlg) if (!pWaitDlg->IsShown())  { fAborted = true; break; }
 		}
@@ -341,7 +341,7 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 			if (version) VersionInfo = *version;
 			if (std::optional<std::string> url = UpdateClient.GetUpdateURL()) UpdateURL = *url;
 		}
-		Application.InteractiveThread.RemoveProc(&UpdateClient);
+		C4Application::Instance().InteractiveThread.RemoveProc(&UpdateClient);
 		UpdateClient.SetNotify(nullptr);
 	}
 	pWaitDlg.reset();

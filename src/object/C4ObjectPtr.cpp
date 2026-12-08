@@ -52,7 +52,7 @@ void C4ObjectPtr::DenumeratePointers()
 	assert(!fDenumerated || !data.ptr);
 
 	assert(data.nptr < std::numeric_limits<int32_t>::max());
-	data.ptr = Game.Objects.ObjectPointer(static_cast<int32_t>(data.nptr));
+	data.ptr = C4Game::Active().Objects.ObjectPointer(static_cast<int32_t>(data.nptr));
 
 #ifndef NDEBUG
 	fDenumerated = true;

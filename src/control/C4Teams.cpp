@@ -67,16 +67,16 @@ void C4Team::AddPlayer(C4PlayerInfo &rInfo, bool fAdjustPlayer)
 	if (!fAdjustPlayer) return;
 	// set values in info
 	rInfo.SetTeam(GetID());
-	if (Game.Teams.IsTeamColors()) rInfo.SetColor(GetColor());
+	if (C4Game::Active().Teams.IsTeamColors()) rInfo.SetColor(GetColor());
 	// and in actual player, if it is joined already
 	if (rInfo.IsJoined())
 	{
-		C4Player *pJoinedPlr = Game.Players.GetByInfoID(rInfo.GetID());
+		C4Player *pJoinedPlr = C4Game::Active().Players.GetByInfoID(rInfo.GetID());
 		assert(pJoinedPlr || (rInfo.GetType() == C4PT_Script));
 		if (pJoinedPlr)
 		{
 			pJoinedPlr->Team = GetID();
-			if (Game.Teams.IsTeamColors()) pJoinedPlr->SetPlayerColor(GetColor());
+			if (C4Game::Active().Teams.IsTeamColors()) pJoinedPlr->SetPlayerColor(GetColor());
 		}
 	}
 }
@@ -116,7 +116,7 @@ int32_t C4Team::GetFirstUnjoinedPlayerID() const
 	int32_t i=iPlayerCount, idPlr, *piPlr = piPlayers.get();
 	C4PlayerInfo *pInfo;
 	while (i--)
-		if ((pInfo = Game.PlayerInfos.GetPlayerInfoByID(idPlr = *piPlr++)))
+		if ((pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(idPlr = *piPlr++)))
 			if (!pInfo->HasJoinIssued())
 				return idPlr;
 	// none found
@@ -147,7 +147,7 @@ void C4Team::RecheckPlayers()
 	{
 		bool fIsValid = false; int32_t id; C4PlayerInfo *pInfo;
 		if ((id = piPlayers[i]))
-			if ((pInfo = Game.PlayerInfos.GetPlayerInfoByID(id)))
+			if ((pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(id)))
 				if (pInfo->GetTeam() == GetID())
 					if (pInfo->IsUsingTeam())
 						fIsValid = true;
@@ -156,7 +156,7 @@ void C4Team::RecheckPlayers()
 	}
 	// now check for any new players in the team
 	int32_t id = 0; C4PlayerInfo *pInfo;
-	while ((pInfo = Game.PlayerInfos.GetNextPlayerInfoByID(id)))
+	while ((pInfo = C4Game::Active().PlayerInfos.GetNextPlayerInfoByID(id)))
 	{
 		id = pInfo->GetID();
 		if (pInfo->GetTeam() == GetID())
@@ -222,7 +222,7 @@ std::string C4Team::GetNameWithParticipants() const
 		{
 			int32_t iPlr = GetIndexedPlayer(j);
 			C4PlayerInfo *pPlrInfo;
-			if (iPlr) if  ((pPlrInfo = Game.PlayerInfos.GetPlayerInfoByID(iPlr)))
+			if (iPlr) if  ((pPlrInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(iPlr)))
 				{
 					if (iTeamPlrCount++) sTeamName += ", ";
 					sTeamName += pPlrInfo->GetName();
@@ -241,7 +241,7 @@ bool C4Team::HasWon() const
 	{
 		int32_t id; C4PlayerInfo *pInfo;
 		if ((id = piPlayers[i]))
-			if ((pInfo = Game.PlayerInfos.GetPlayerInfoByID(id)))
+			if ((pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(id)))
 				if (pInfo->HasWon())
 				{
 					fHasWon = true;
@@ -295,7 +295,7 @@ bool C4TeamList::CanLocalChooseTeam() const
 	switch (eTeamDist)
 	{
 	case TEAMDIST_Free: return true;
-	case TEAMDIST_Host: return Application.Control.isCtrlHost();
+	case TEAMDIST_Host: return C4Application::Instance().Control.isCtrlHost();
 	case TEAMDIST_None:
 	case TEAMDIST_Random:
 	case TEAMDIST_RandomInv:
@@ -327,7 +327,7 @@ bool C4TeamList::CanLocalSeeTeam() const
 	if (!fActive) return false;
 	// invisible teams aren't revealed before game start
 	if (eTeamDist != TEAMDIST_RandomInv) return true;
-	return !!Game.IsRunning;
+	return !!C4Game::Active().IsRunning;
 }
 
 void C4TeamList::AddTeam(std::unique_ptr<C4Team> pNewTeam)
@@ -438,7 +438,7 @@ bool C4TeamList::IsTeamVisible() const
 {
 	// teams invisible during lobby time if random surprise teams
 	if (eTeamDist == TEAMDIST_RandomInv)
-		if (Application.Network.isLobbyActive())
+		if (C4Application::Instance().Network.isLobbyActive())
 			return false;
 	return true;
 }
@@ -472,8 +472,8 @@ bool C4TeamList::RecheckPlayerInfoTeams(C4PlayerInfo &rNewJoin, bool fByHost)
 	// teams are always needed in the lobby, so there's a team preset to change
 	// for runtime joins, teams are needed if specified by teams.txt or if any teams have been created before (to avoid mixed team-noteam-scenarios)
 	// but only assign teams in runtime join if the player won't pick it himself
-	bool fWillHaveLobby = Application.Network.isEnabled() && !Application.Network.Status.isPastLobby() && Game.fLobby;
-	bool fHasOrWillHaveLobby = Application.Network.isLobbyActive() || fWillHaveLobby;
+	bool fWillHaveLobby = C4Application::Instance().Network.isEnabled() && !C4Application::Instance().Network.Status.isPastLobby() && C4Game::Active().fLobby;
+	bool fHasOrWillHaveLobby = C4Application::Instance().Network.isLobbyActive() || fWillHaveLobby;
 	bool fCanPickTeamAtRuntime = !IsRandomTeam() && (rNewJoin.GetType() == C4PT_User) && IsRuntimeJoinTeamChoice();
 	bool fIsTeamNeeded = IsRuntimeJoinTeamChoice() || GetTeamCount();
 	if (!fHasOrWillHaveLobby && (!fIsTeamNeeded || fCanPickTeamAtRuntime)) return false;
@@ -644,7 +644,7 @@ void C4TeamList::RecheckTeams()
 	// automatic team distributions only
 	if (!IsRandomTeam()) return;
 	// host decides random teams
-	if (!Application.Control.isCtrlHost())
+	if (!C4Application::Instance().Control.isCtrlHost())
 	{
 		// Still make sure that we have the right number of teams on the clients as well so that
 		// GetTeamCount() does not report inconsistent values.
@@ -673,12 +673,12 @@ void C4TeamList::RecheckTeams()
 		if (pLargestTeam->GetPlayerCount() - pLowestTeam->GetPlayerCount() <= 1) break;
 		// okay; redistribute one player!
 		int32_t idRedistPlayer = pLargestTeam->GetFirstUnjoinedPlayerID();
-		C4PlayerInfo *pInfo = Game.PlayerInfos.GetPlayerInfoByID(idRedistPlayer);
+		C4PlayerInfo *pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(idRedistPlayer);
 		assert(pInfo);
 		if (!pInfo) break; // umn...serious problems
 		pLargestTeam->RemovePlayerByID(idRedistPlayer);
 		pLowestTeam->AddPlayer(*pInfo, true);
-		C4ClientPlayerInfos *pClrInfo = Game.PlayerInfos.GetClientInfoByPlayerID(idRedistPlayer);
+		C4ClientPlayerInfos *pClrInfo = C4Game::Active().PlayerInfos.GetClientInfoByPlayerID(idRedistPlayer);
 		assert(pClrInfo);
 		// player info change: mark updated to remote clients get information
 		if (pClrInfo)
@@ -703,17 +703,17 @@ void C4TeamList::EnsureTeamCount()
 
 void C4TeamList::ReassignAllTeams()
 {
-	assert(Application.Control.isCtrlHost());
-	if (!Application.Control.isCtrlHost()) return;
+	assert(C4Application::Instance().Control.isCtrlHost());
+	if (!C4Application::Instance().Control.isCtrlHost()) return;
 	// go through all player infos; reset team in them
 	int32_t idStart = -1; C4PlayerInfo *pNfo;
-	while ((pNfo = Game.PlayerInfos.GetNextPlayerInfoByID(idStart)))
+	while ((pNfo = C4Game::Active().PlayerInfos.GetNextPlayerInfoByID(idStart)))
 	{
 		idStart = pNfo->GetID();
 		if (pNfo->HasJoinIssued()) continue;
 		pNfo->SetTeam(0);
 		// mark changed info as updated
-		C4ClientPlayerInfos *pCltInfo = Game.PlayerInfos.GetClientInfoByPlayerID(idStart);
+		C4ClientPlayerInfos *pCltInfo = C4Game::Active().PlayerInfos.GetClientInfoByPlayerID(idStart);
 		assert(pCltInfo);
 		if (pCltInfo)
 		{
@@ -725,7 +725,7 @@ void C4TeamList::ReassignAllTeams()
 	EnsureTeamCount();
 	// reassign them
 	idStart = -1;
-	while ((pNfo = Game.PlayerInfos.GetNextPlayerInfoByID(idStart)))
+	while ((pNfo = C4Game::Active().PlayerInfos.GetNextPlayerInfoByID(idStart)))
 	{
 		idStart = pNfo->GetID();
 		if (pNfo->HasJoinIssued()) continue;
@@ -761,9 +761,9 @@ void C4TeamList::FillTeamDistOptions(C4GUI::ComboBox_FillCB *pFiller) const
 
 void C4TeamList::SendSetTeamDist(TeamDist eNewTeamDist)
 {
-	assert(Application.Control.isCtrlHost());
+	assert(C4Application::Instance().Control.isCtrlHost());
 	// set it for all clients
-	Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
+	C4Application::Instance().Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamDistribution, eNewTeamDist), CDT_Sync);
 }
 
 std::string C4TeamList::GetTeamDistString() const
@@ -783,7 +783,7 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 	if (!Inside(eToVal, TEAMDIST_First, TEAMDIST_Last)) { assert(false); return; }
 	eTeamDist = eToVal;
 	// team distribution mode changed: Host may beed to redistribute
-	if (Application.Control.isCtrlHost())
+	if (C4Application::Instance().Control.isCtrlHost())
 	{
 		// if a random team mode was set, reassign all teams so it's really random.
 		// Also reassign in no-team-mode so enough teams for all players exist
@@ -795,9 +795,9 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 			RecheckTeams();
 		}
 		// send updates to other clients and reset flags
-		if (Application.Network.isEnabled())
+		if (C4Application::Instance().Network.isEnabled())
 		{
-			Application.Network.Players.SendUpdatedPlayers();
+			C4Application::Instance().Network.Players.SendUpdatedPlayers();
 		}
 	}
 }
@@ -805,7 +805,7 @@ void C4TeamList::SetTeamDistribution(TeamDist eToVal)
 void C4TeamList::SendSetTeamColors(bool fEnabled)
 {
 	// set it for all clients
-	Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamColors, fEnabled), CDT_Sync);
+	C4Application::Instance().Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_TeamColors, fEnabled), CDT_Sync);
 }
 
 void C4TeamList::SetTeamColors(bool fEnabled)
@@ -815,13 +815,13 @@ void C4TeamList::SetTeamColors(bool fEnabled)
 	// reflect change
 	fTeamColors = fEnabled;
 	// update colors of all players
-	if (!Application.Control.isCtrlHost()) return;
+	if (!C4Application::Instance().Control.isCtrlHost()) return;
 	// go through all player infos; reset color in them
-	Game.PlayerInfos.UpdatePlayerAttributes(); // sets team and savegame colors
-	if (Application.Network.isEnabled())
+	C4Game::Active().PlayerInfos.UpdatePlayerAttributes(); // sets team and savegame colors
+	if (C4Application::Instance().Network.isEnabled())
 	{
 		// sends color updates to all clients
-		Application.Network.Players.SendUpdatedPlayers();
+		C4Application::Instance().Network.Players.SendUpdatedPlayers();
 	}
 }
 
@@ -877,7 +877,7 @@ std::string C4TeamList::GetScriptPlayerName() const
 	while (std::optional<std::string_view> section = GetSection(sScriptPlayerNames, iNameIdx++, '|'))
 	{
 		std::string sOut(*section);
-		if (!Game.PlayerInfos.GetActivePlayerInfoByName(sOut.c_str()))
+		if (!C4Game::Active().PlayerInfos.GetActivePlayerInfoByName(sOut.c_str()))
 			return sOut;
 	}
 	// none are available: Return a random name

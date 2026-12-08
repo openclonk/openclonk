@@ -153,26 +153,26 @@ void C4EditCursor::Execute()
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
-		switch (Application.Console.ToolsDlg.Tool)
+		switch (C4Application::Instance().Console.ToolsDlg.Tool)
 		{
 		case C4TLS_Fill:
-			if (Hold) if (!Game.HaltCount) if (Application.Console.Editing) ApplyToolFill();
+			if (Hold) if (!C4Game::Active().HaltCount) if (C4Application::Instance().Console.Editing) ApplyToolFill();
 			break;
 		}
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
-	if (!::Game.iTick35 || Application.Console.EditCursor.IsSelectionInvalidated())
+	if (!C4Game::Active().iTick35 || C4Application::Instance().Console.EditCursor.IsSelectionInvalidated())
 	{
 		selection.ConsolidateEmpty();
-		Application.Console.PropertyDlgUpdate(selection, false);
+		C4Application::Instance().Console.PropertyDlgUpdate(selection, false);
 	}
 }
 
 bool C4EditCursor::Init()
 {
 
-	Application.Console.UpdateModeCtrls(Mode);
+	C4Application::Instance().Console.UpdateModeCtrls(Mode);
 
 	return true;
 }
@@ -256,7 +256,7 @@ bool C4EditCursor::Move(float iX, float iY, float iZoom, uint32_t dwKeyState)
 			Target = (dwKeyState & MK_SHIFT) ? selection.GetLastObject() : nullptr;
 			do
 			{
-				Target = Game.FindObject(nullptr,X,Y,0,0,OCF_NotContained, Target);
+				Target = C4Game::Active().FindObject(nullptr,X,Y,0,0,OCF_NotContained, Target);
 			}
 			while ((dwKeyState & MK_SHIFT) && Target && selection.IsContained(Target));
 		}
@@ -268,7 +268,7 @@ bool C4EditCursor::Move(float iX, float iY, float iZoom, uint32_t dwKeyState)
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
-		switch (Application.Console.ToolsDlg.Tool)
+		switch (C4Application::Instance().Console.ToolsDlg.Tool)
 		{
 		case C4TLS_Brush:
 			if (Hold) ApplyToolBrush();
@@ -299,7 +299,7 @@ void C4EditCursor::UpdateStatusBar()
 	{
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModePlay:
-		if (Game.MouseControl.GetCaption()) str = TextUntil(Game.MouseControl.GetCaption(),'|');
+		if (C4Game::Active().MouseControl.GetCaption()) str = TextUntil(C4Game::Active().MouseControl.GetCaption(),'|');
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeEdit:
@@ -312,18 +312,18 @@ void C4EditCursor::UpdateStatusBar()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
 		str = FormatString("%i/%i (fg: %s, bg: %s)",X,Y,
-                           MatValid(Game.Landscape.GetMat(X,Y)) ? Game.MaterialMap.Map[Game.Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
-                           MatValid(Game.Landscape.GetBackMat(X,Y)) ? Game.MaterialMap.Map[Game.Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
+                           MatValid(C4Game::Active().Landscape.GetMat(X,Y)) ? C4Game::Active().MaterialMap.Map[C4Game::Active().Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
+                           MatValid(C4Game::Active().Landscape.GetBackMat(X,Y)) ? C4Game::Active().MaterialMap.Map[C4Game::Active().Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
-	Application.Console.DisplayInfoText(C4ConsoleGUI::CONSOLE_Cursor, str);
+	C4Application::Instance().Console.DisplayInfoText(C4ConsoleGUI::CONSOLE_Cursor, str);
 }
 
 void C4EditCursor::OnSelectionChanged(bool by_objectlist)
 {
-	Application.Console.PropertyDlgUpdate(selection, true);
-	if (!by_objectlist) Application.Console.ObjectListDlg.Update(selection);
+	C4Application::Instance().Console.PropertyDlgUpdate(selection, true);
+	if (!by_objectlist) C4Application::Instance().Console.ObjectListDlg.Update(selection);
 }
 
 void C4EditCursor::AddToSelection(C4PropList *add_proplist)
@@ -420,14 +420,14 @@ bool C4EditCursor::LeftButtonDown(uint32_t dwKeyState)
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
-		switch (Application.Console.ToolsDlg.Tool)
+		switch (C4Application::Instance().Console.ToolsDlg.Tool)
 		{
 		case C4TLS_Brush: ApplyToolBrush(); break;
 		case C4TLS_Line: DragLine=true; X2=X; Y2=Y; break;
 		case C4TLS_Rect: DragFrame=true; X2=X; Y2=Y; break;
 		case C4TLS_Fill:
-			if (Game.HaltCount)
-				{ Hold=false; Application.Console.Message(LoadResStr("IDS_CNS_FILLNOHALT")); return false; }
+			if (C4Game::Active().HaltCount)
+				{ Hold=false; C4Application::Instance().Console.Message(LoadResStr("IDS_CNS_FILLNOHALT")); return false; }
 			break;
 		case C4TLS_Picker: ApplyToolPicker(); break;
 		}
@@ -495,7 +495,7 @@ bool C4EditCursor::LeftButtonUp(uint32_t dwKeyState)
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
-		switch (Application.Console.ToolsDlg.Tool)
+		switch (C4Application::Instance().Console.ToolsDlg.Tool)
 		{
 		case C4TLS_Line:
 			if (DragLine) ApplyToolLine();
@@ -584,7 +584,7 @@ bool C4EditCursor::Delete()
 {
 	if (!EditingOK()) return false;
 	EMMoveObject(EMMO_Remove, Fix0, Fix0, nullptr, &selection);
-	if (Application.Control.isCtrlHost())
+	if (C4Application::Instance().Control.isCtrlHost())
 	{
 		OnSelectionChanged();
 	}
@@ -596,11 +596,11 @@ bool C4EditCursor::OpenPropTools()
 	switch (Mode)
 	{
 	case C4CNS_ModeEdit: case C4CNS_ModePlay:
-		Application.Console.PropertyDlgOpen();
-		Application.Console.PropertyDlgUpdate(selection, false);
+		C4Application::Instance().Console.PropertyDlgOpen();
+		C4Application::Instance().Console.PropertyDlgUpdate(selection, false);
 		break;
 	case C4CNS_ModeDraw:
-		Application.Console.ToolsDlg.Open();
+		C4Application::Instance().Console.ToolsDlg.Open();
 		break;
 	}
 	return true;
@@ -623,7 +623,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 	int32_t total_object_count = 0;
 	for (int32_t i = 0; i < object_count; ++i)
 	{
-		C4Object *obj = Game.Objects.SafeObjectPointer(object_numbers[i]);
+		C4Object *obj = C4Game::Active().Objects.SafeObjectPointer(object_numbers[i]);
 		if (!obj) continue;
 		total_object_count = obj->AddObjectAndContentsToArray(object_numbers_c4v, total_object_count);
 	}
@@ -658,7 +658,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 	C4AulScriptEngine::Active().CloseUserFile(objects_file_handle);
 	// Did duplication work?
 	bool any_duplicates = false;
-	for (C4Object *obj : Game.Objects)
+	for (C4Object *obj : C4Game::Active().Objects)
 	{
 		if (obj->Number > prev_oei)
 		{
@@ -679,7 +679,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 		selection.clear();
 		int64_t X_all = 0, Y_all = 0, n_selected = 0;
 		float old_x = X, old_y = Y;
-		for (C4Object *obj : Game.Objects)
+		for (C4Object *obj : C4Game::Active().Objects)
 		{
 			if (obj->Number > prev_oei)
 			{
@@ -712,9 +712,9 @@ void C4EditCursor::PerformDuplicationLegacy(int32_t *pObjects, int32_t iObjectNu
 	// Old-style object copying: Just create new objects at old object position with same prototype
 	C4Object *pOldObj, *pObj;
 	for (int i = 0; i<iObjectNum; ++i)
-		if ((pOldObj = Game.Objects.SafeObjectPointer(pObjects[i])))
+		if ((pOldObj = C4Game::Active().Objects.SafeObjectPointer(pObjects[i])))
 		{
-			pObj = Game.CreateObject(pOldObj->GetPrototype(), pOldObj, pOldObj->Owner, pOldObj->GetX(), pOldObj->GetY());
+			pObj = C4Game::Active().CreateObject(pOldObj->GetPrototype(), pOldObj, pOldObj->Owner, pOldObj->GetX(), pOldObj->GetY());
 			if (pObj && pObj->Status)
 			{
 				// local call? adjust selection then
@@ -729,7 +729,7 @@ void C4EditCursor::PerformDuplicationLegacy(int32_t *pObjects, int32_t iObjectNu
 	if (fLocalCall)
 	{
 		for (int i = 0; i<iObjectNum; ++i)
-			if ((pOldObj = Game.Objects.SafeObjectPointer(pObjects[i])))
+			if ((pOldObj = C4Game::Active().Objects.SafeObjectPointer(pObjects[i])))
 				selection.remove(C4VObj(pOldObj));
 		SetHold(true);
 		OnSelectionChanged();
@@ -780,17 +780,17 @@ void C4EditCursor::DrawObject(C4TargetFacet &cgo, C4Object *cobj, uint32_t selec
 		if (HasTransformMarker(&transform_marker_x, &transform_marker_y, cgo.Zoom))
 		{
 			transform_marker_x += offX; transform_marker_y += offY;
-			float sz = float(Application.GraphicsResource.fctTransformKnob.Hgt) / cgo.Zoom;
+			float sz = float(C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt) / cgo.Zoom;
 			C4Facet transform_target_sfc(cgo.Surface, transform_marker_x-sz/2, transform_marker_y-sz/2, sz, sz);
-			Application.GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
+			C4Application::Instance().GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
 			// Transform knob while dragging
 			if (DragTransform)
 			{
-				Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+				C4Application::Instance().pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				transform_target_sfc.X += X - X2;
 				transform_target_sfc.Y += Y - Y2;
-				Application.GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
-				Application.pDraw->ResetBlitMode();
+				C4Application::Instance().GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
+				C4Application::Instance().pDraw->ResetBlitMode();
 			}
 		}
 	}
@@ -807,10 +807,10 @@ bool C4EditCursor::HasTransformMarker(float *x, float *y, float zoom) const
 	// Show knob only if the shape has a certain minimum size in either extent (so small objects can still be moved)
 	float vis_wdt = float(obj->Shape.Wdt) * zoom;
 	float vis_hgt = float(obj->Shape.Wdt) * zoom;
-	if (vis_wdt < Application.GraphicsResource.fctTransformKnob.Hgt && vis_hgt < Application.GraphicsResource.fctTransformKnob.Hgt) return false;
+	if (vis_wdt < C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt && vis_hgt < C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt) return false;
 	// It's visible: Put it to the bottom of the shape without the shape expansion through rotation
 	*x = 0;
-	*y = float(obj->Def->Shape.y + obj->Def->Shape.Hgt) * obj->GetCon() / FullCon - float(Application.GraphicsResource.fctTransformKnob.Hgt) / (zoom*2);
+	*y = float(obj->Def->Shape.y + obj->Def->Shape.Hgt) * obj->GetCon() / FullCon - float(C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt) / (zoom*2);
 	return true;
 }
 
@@ -831,28 +831,28 @@ void C4EditCursor::Draw(C4TargetFacet &cgo)
 	}
 	// Draw drag frame
 	if (DragFrame)
-		Application.pDraw->DrawFrameDw(cgo.Surface,
+		C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,
 		                               std::min(X, X2) + cgo.X - cgo.TargetX, std::min(Y, Y2) + cgo.Y - cgo.TargetY,
 		                               std::max(X, X2) + cgo.X - cgo.TargetX, std::max(Y, Y2) + cgo.Y - cgo.TargetY, 0xffffffff, line_width);
 	// Draw drag line
 	if (DragLine)
-		Application.pDraw->DrawLineDw(cgo.Surface,
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface,
 		                              X + cgo.X - cgo.TargetX, Y + cgo.Y - cgo.TargetY,
 		                              X2 + cgo.X - cgo.TargetX, Y2 + cgo.Y - cgo.TargetY, 0xffffffff, line_width);
 	// Draw drop target
 	if (DropTarget)
-		Application.GraphicsResource.fctMouseCursor.DrawX(cgo.Surface,
-				DropTarget->GetX() + cgo.X - cgo.TargetX - Application.GraphicsResource.fctMouseCursor.Wdt / 2 / cgo.Zoom,
-				DropTarget->GetY() + DropTarget->Shape.y + cgo.Y - cgo.TargetY - Application.GraphicsResource.fctMouseCursor.Hgt / cgo.Zoom,
-				float(Application.GraphicsResource.fctMouseCursor.Wdt) / cgo.Zoom,
-				float(Application.GraphicsResource.fctMouseCursor.Hgt) / cgo.Zoom, C4MC_Cursor_DropInto);
+		C4Application::Instance().GraphicsResource.fctMouseCursor.DrawX(cgo.Surface,
+				DropTarget->GetX() + cgo.X - cgo.TargetX - C4Application::Instance().GraphicsResource.fctMouseCursor.Wdt / 2 / cgo.Zoom,
+				DropTarget->GetY() + DropTarget->Shape.y + cgo.Y - cgo.TargetY - C4Application::Instance().GraphicsResource.fctMouseCursor.Hgt / cgo.Zoom,
+				float(C4Application::Instance().GraphicsResource.fctMouseCursor.Wdt) / cgo.Zoom,
+				float(C4Application::Instance().GraphicsResource.fctMouseCursor.Hgt) / cgo.Zoom, C4MC_Cursor_DropInto);
 	// Draw paint circle
-	if (Mode == C4CNS_ModeDraw && has_mouse_hover && Application.Console.ToolsDlg.Grade>0 && Application.Console.ToolsDlg.IsGradedTool())
+	if (Mode == C4CNS_ModeDraw && has_mouse_hover && C4Application::Instance().Console.ToolsDlg.Grade>0 && C4Application::Instance().Console.ToolsDlg.IsGradedTool())
 	{
 		// shadow for recognition on white background/material
-		Application.pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX + 1.0f/cgo.Zoom, Y + cgo.Y - cgo.TargetY + 1.0f / cgo.Zoom, Application.Console.ToolsDlg.Grade, 0xff000000, line_width);
+		C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX + 1.0f/cgo.Zoom, Y + cgo.Y - cgo.TargetY + 1.0f / cgo.Zoom, C4Application::Instance().Console.ToolsDlg.Grade, 0xff000000, line_width);
 		// actual circle
-		Application.pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX, Y + cgo.Y - cgo.TargetY, Application.Console.ToolsDlg.Grade, 0xffffffff, line_width);
+		C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX, Y + cgo.Y - cgo.TargetY, C4Application::Instance().Console.ToolsDlg.Grade, 0xffffffff, line_width);
 	}
 	// Draw creator preview
 	if (Mode == C4CNS_ModeCreateObject && has_mouse_hover && creator_def)
@@ -918,7 +918,7 @@ void C4EditCursor::DrawSelectMark(C4Facet &cgo, FLOAT_RECT frame, float width, u
 
 	const unsigned int n_vertices = sizeof(vertices) / sizeof(vertices[0]);
 
-	Application.pDraw->PerformMultiLines(cgo.Surface, vertices, n_vertices, width, nullptr);
+	C4Application::Instance().pDraw->PerformMultiLines(cgo.Surface, vertices, n_vertices, width, nullptr);
 }
 
 
@@ -930,7 +930,7 @@ void C4EditCursor::MoveSelection(C4Real XOff, C4Real YOff, bool drag_finished)
 void C4EditCursor::FrameSelection()
 {
 	ClearSelection();
-	for (C4Object *cobj : Game.Objects)
+	for (C4Object *cobj : C4Game::Active().Objects)
 	{
 		if (cobj->Status && cobj->OCF & OCF_NotContained)
 		{
@@ -943,10 +943,10 @@ void C4EditCursor::FrameSelection()
 
 bool C4EditCursor::In(const char *szText)
 {
-	Application.Console.RegisterRecentInput(szText, C4Console::MRU_Object);
+	C4Application::Instance().Console.RegisterRecentInput(szText, C4Console::MRU_Object);
 	EMMoveObject(EMMO_Script, Fix0, Fix0, nullptr, &selection, szText);
 	selection.ConsolidateEmpty();
-	Application.Console.PropertyDlgUpdate(selection, true);
+	C4Application::Instance().Console.PropertyDlgUpdate(selection, true);
 	return true;
 }
 
@@ -972,7 +972,7 @@ void C4EditCursor::Clear()
 	ObjselectDelItems();
 #endif
 	selection.clear();
-	Application.Console.PropertyDlgUpdate(selection, false);
+	C4Application::Instance().Console.PropertyDlgUpdate(selection, false);
 	creator_overlay.reset(nullptr);
 #ifdef WITH_QT_EDITOR
 	shapes->ClearShapes(); // Should really be empty already
@@ -983,7 +983,7 @@ bool C4EditCursor::SetMode(int32_t iMode)
 {
 	// Store focus
 	// Update console buttons (always)
-	Application.Console.UpdateModeCtrls(iMode);
+	C4Application::Instance().Console.UpdateModeCtrls(iMode);
 	// No change
 	if (iMode==Mode) return true;
 	// Set mode
@@ -992,20 +992,20 @@ bool C4EditCursor::SetMode(int32_t iMode)
 	switch (Mode)
 	{
 	case C4CNS_ModeEdit: case C4CNS_ModePlay: case C4CNS_ModeCreateObject:
-		Application.Console.ToolsDlgClose();
+		C4Application::Instance().Console.ToolsDlgClose();
 		break;
 	case C4CNS_ModeDraw:
-		Application.Console.PropertyDlgClose();
+		C4Application::Instance().Console.PropertyDlgClose();
 		break;
 	}
 	if (Mode == C4CNS_ModePlay)
 	{
-		Game.MouseControl.ShowCursor();
+		C4Game::Active().MouseControl.ShowCursor();
 	}
 	else
 	{
 		OpenPropTools();
-		Game.MouseControl.HideCursor();
+		C4Game::Active().MouseControl.HideCursor();
 	}
 	// Restore focus
 	// Done
@@ -1050,33 +1050,33 @@ void C4EditCursor::ApplyCreateObject(bool container)
 void C4EditCursor::ApplyToolBrush()
 {
 	if (!EditingOK(true)) return;
-	C4ToolsDlg *pTools=&Application.Console.ToolsDlg;
+	C4ToolsDlg *pTools=&C4Application::Instance().Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Brush, Game.Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Brush, C4Game::Active().Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolLine()
 {
 	if (!EditingOK(true)) return;
-	C4ToolsDlg *pTools=&Application.Console.ToolsDlg;
+	C4ToolsDlg *pTools=&C4Application::Instance().Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Line, Game.Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(),pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Line, C4Game::Active().Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(),pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolRect()
 {
 	if (!EditingOK(true)) return;
-	C4ToolsDlg *pTools=&Application.Console.ToolsDlg;
+	C4ToolsDlg *pTools=&C4Application::Instance().Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Rect, Game.Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Rect, C4Game::Active().Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolFill()
 {
 	if (!EditingOK(true)) return;
-	C4ToolsDlg *pTools=&Application.Console.ToolsDlg;
+	C4ToolsDlg *pTools=&C4Application::Instance().Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Fill, Game.Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material.c_str(), nullptr, nullptr, nullptr));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Fill, C4Game::Active().Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material.c_str(), nullptr, nullptr, nullptr));
 }
 
 void C4EditCursor::AppendMenuItem(int num, const std::string & label)
@@ -1089,7 +1089,7 @@ bool C4EditCursor::DoContextMenu(uint32_t dwKeyState)
 	// Add selection and custom command entries for any objects at the cursor
 	ObjselectDelItems(); // clear previous entries
 	C4FindObjectAtPoint pFO(X,Y);
-	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(Game.Objects, Game.Objects.Sectors)); // needs freeing (single object ptr)
+	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors)); // needs freeing (single object ptr)
 	int itemcount = atcursor->GetSize();
 	if(itemcount > 0)
 	{
@@ -1169,7 +1169,7 @@ void C4EditCursor::UpdateDropTarget(uint32_t dwKeyState)
 
 	if (dwKeyState & MK_CONTROL)
 		if (selection.GetObject() || (Mode == C4CNS_ModeCreateObject && creator_def))
-			for (C4Object *cobj : Game.Objects)
+			for (C4Object *cobj : C4Game::Active().Objects)
 			{
 				if (cobj->Status)
 					if (!cobj->Contained)
@@ -1194,10 +1194,10 @@ C4Object *C4EditCursor::GetTarget()
 
 bool C4EditCursor::EditingOK(bool for_landscape_drawing)
 {
-	if (!Application.Console.Editing)
+	if (!C4Application::Instance().Console.Editing)
 	{
 		Hold=false;
-		Application.Console.Message(LoadResStr("IDS_CNS_NONETEDIT"));
+		C4Application::Instance().Console.Message(LoadResStr("IDS_CNS_NONETEDIT"));
 		return false;
 	}
 	return true;
@@ -1210,67 +1210,67 @@ int32_t C4EditCursor::GetMode()
 
 void C4EditCursor::ToolFailure()
 {
-	C4ToolsDlg *pTools=&Application.Console.ToolsDlg;
+	C4ToolsDlg *pTools=&C4Application::Instance().Console.ToolsDlg;
 	Hold=false;
-	Application.Console.Message(FormatString(LoadResStr("IDS_CNS_NOMATDEF"),pTools->Material.c_str(),pTools->Texture.c_str()).c_str());
+	C4Application::Instance().Console.Message(FormatString(LoadResStr("IDS_CNS_NOMATDEF"),pTools->Material.c_str(),pTools->Texture.c_str()).c_str());
 }
 
 void C4EditCursor::ApplyToolPicker()
 {
 	int32_t iMaterial;
 	uint8_t byIndex;
-	switch (Game.Landscape.GetMode())
+	switch (C4Game::Active().Landscape.GetMode())
 	{
 	case LandscapeMode::Static:
 		{
 			bool material_set = false;
-			int32_t x = X/Game.Landscape.GetMapZoom();
-			int32_t y = Y/Game.Landscape.GetMapZoom();
+			int32_t x = X/C4Game::Active().Landscape.GetMapZoom();
+			int32_t y = Y/C4Game::Active().Landscape.GetMapZoom();
 			// Material-texture from map
-			if ((byIndex = Game.Landscape.GetMapIndex(x, y)))
+			if ((byIndex = C4Game::Active().Landscape.GetMapIndex(x, y)))
 			{
-				const C4TexMapEntry *pTex = Game.TextureMap.GetEntry(byIndex);
+				const C4TexMapEntry *pTex = C4Game::Active().TextureMap.GetEntry(byIndex);
 				if (pTex && pTex->GetMaterialName() && *pTex->GetMaterialName())
 				{
-					const uint8_t byIndexBkg = Game.Landscape.GetBackMapIndex(x, y);
-					Application.Console.ToolsDlg.SelectMaterial(pTex->GetMaterialName());
-					Application.Console.ToolsDlg.SelectTexture(pTex->GetTextureName());
+					const uint8_t byIndexBkg = C4Game::Active().Landscape.GetBackMapIndex(x, y);
+					C4Application::Instance().Console.ToolsDlg.SelectMaterial(pTex->GetMaterialName());
+					C4Application::Instance().Console.ToolsDlg.SelectTexture(pTex->GetTextureName());
 
 					// Set background index if GUI backend supports it
-					if (Application.Console.ToolsDlg.ModeBack)
+					if (C4Application::Instance().Console.ToolsDlg.ModeBack)
 					{
-						const C4TexMapEntry *pBgTex = Game.TextureMap.GetEntry(byIndexBkg);
+						const C4TexMapEntry *pBgTex = C4Game::Active().TextureMap.GetEntry(byIndexBkg);
 						if (pBgTex && !pBgTex->isNull())
 						{
-							Application.Console.ToolsDlg.SelectBackMaterial(pBgTex->GetMaterialName());
-							Application.Console.ToolsDlg.SelectBackTexture(pBgTex->GetTextureName());
+							C4Application::Instance().Console.ToolsDlg.SelectBackMaterial(pBgTex->GetMaterialName());
+							C4Application::Instance().Console.ToolsDlg.SelectBackTexture(pBgTex->GetTextureName());
 						}
 						else
 						{
-							Application.Console.ToolsDlg.SelectBackMaterial(C4TLS_MatSky);
+							C4Application::Instance().Console.ToolsDlg.SelectBackMaterial(C4TLS_MatSky);
 						}
 					}
 					else
 					{
-						Application.Console.ToolsDlg.SetIFT(byIndexBkg != 0);
+						C4Application::Instance().Console.ToolsDlg.SetIFT(byIndexBkg != 0);
 					}
 
 					material_set = true;
 				}
 			}
 			// default to sky, because invalid materials are always rendered as sky
-			if (!material_set) Application.Console.ToolsDlg.SelectMaterial(C4TLS_MatSky);
+			if (!material_set) C4Application::Instance().Console.ToolsDlg.SelectMaterial(C4TLS_MatSky);
 			break;
 		}
 	case LandscapeMode::Exact:
 		// Material only from landscape
 		if (MatValid(iMaterial=GBackMat(X,Y)))
 		{
-			Application.Console.ToolsDlg.SelectMaterial(Game.MaterialMap.Map[iMaterial].Name.c_str());
-			Application.Console.ToolsDlg.SetIFT(Game.Landscape.GetBackPix(X, Y) != 0);
+			C4Application::Instance().Console.ToolsDlg.SelectMaterial(C4Game::Active().MaterialMap.Map[iMaterial].Name.c_str());
+			C4Application::Instance().Console.ToolsDlg.SetIFT(C4Game::Active().Landscape.GetBackPix(X, Y) != 0);
 		}
 		else
-			Application.Console.ToolsDlg.SelectMaterial(C4TLS_MatSky);
+			C4Application::Instance().Console.ToolsDlg.SelectMaterial(C4TLS_MatSky);
 		break;
 	case LandscapeMode::Undefined:
 	case LandscapeMode::Dynamic:
@@ -1306,7 +1306,7 @@ void C4EditCursor::EMMoveObject(C4ControlEMObjectAction eAction, C4Real tx, C4Re
 
 void C4EditCursor::EMControl(C4PacketType eCtrlType, std::unique_ptr<C4ControlPacket> pCtrl)
 {
-	Application.Control.DoInput(eCtrlType, std::move(pCtrl), CDT_Decide);
+	C4Application::Instance().Control.DoInput(eCtrlType, std::move(pCtrl), CDT_Decide);
 }
 
 
@@ -1324,7 +1324,7 @@ bool C4EditCursor::AltDown()
 	// alt only has an effect in draw mode (picker)
 	if (Mode == C4CNS_ModeDraw)
 	{
-		Application.Console.ToolsDlg.SetAlternateTool();
+		C4Application::Instance().Console.ToolsDlg.SetAlternateTool();
 	}
 	// key not processed - allow further usages of Alt
 	return false;
@@ -1334,7 +1334,7 @@ bool C4EditCursor::AltUp()
 {
 	if (Mode == C4CNS_ModeDraw)
 	{
-		Application.Console.ToolsDlg.ResetAlternateTool();
+		C4Application::Instance().Console.ToolsDlg.ResetAlternateTool();
 	}
 	// key not processed - allow further usages of Alt
 	return false;
@@ -1376,7 +1376,7 @@ bool C4EditCursor::IsHoveringTransformMarker() const
 		C4Object *obj = selection.GetObject();
 		float dx = (float(X - obj->GetX()) - trf_marker_x) * Zoom;
 		float dy = (float(Y - obj->GetY()) - trf_marker_y) * Zoom;
-		if (dx*dx + dy*dy <= Application.GraphicsResource.fctTransformKnob.Hgt * Application.GraphicsResource.fctTransformKnob.Hgt / 4)
+		if (dx*dx + dy*dy <= C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt * C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt / 4)
 			return true;
 	}
 	return false;

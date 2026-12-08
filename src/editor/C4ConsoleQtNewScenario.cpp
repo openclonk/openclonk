@@ -46,7 +46,7 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 	children.emplace_back(std::make_unique<DefFileInfo>(this, C4CFN_Objects, ""));
 	DefFileInfo *main_objects_def = children.back().get();
 	bool has_default_objects_found = false;
-	for (auto & root_iter : Application.Reloc)
+	for (auto & root_iter : C4Application::Instance().Reloc)
 	{
 		const char *root = root_iter.strBuf.c_str();
 		for (DirectoryIterator def_file_iter(root); *def_file_iter; ++def_file_iter)
@@ -326,7 +326,7 @@ void C4ConsoleQtNewScenarioDlg::InitScenarioTemplateList()
 	// Clear previous
 	ui.templateComboBox->clear();
 	C4Group system_templates, user_templates;
-	system_templates.OpenAsChild(&::Application.SystemGroup, C4CFN_Template);
+	system_templates.OpenAsChild(&C4Application::Instance().SystemGroup, C4CFN_Template);
 	user_templates.Open(C4Config::Active().AtUserDataPath(C4CFN_Template));
 	for (C4Group *template_group : { &system_templates, &user_templates })
 	{
@@ -354,7 +354,7 @@ void C4ConsoleQtNewScenarioDlg::AddScenarioTemplate(C4Group &parent, const char 
 	if (!template_c4s.Load(grp)) return;
 	// Title from file or scenario core
 	C4ComponentHost title_file;
-	Application.Languages.LoadComponentHost(&title_file, grp, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
+	C4Application::Instance().Languages.LoadComponentHost(&title_file, grp, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
 	std::string title = title_file.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()).value_or(template_c4s.Head.Title);
 	// Add it; remember full path as user data
 	std::string template_path = grp.GetFullName();

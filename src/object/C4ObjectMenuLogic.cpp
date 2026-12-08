@@ -40,19 +40,19 @@ static void DrawMenuSymbol(int32_t iMenu, C4Facet &cgo, int32_t iOwner)
 	C4Facet ccgo;
 
 	uint32_t dwColor=0;
-	if (ValidPlr(iOwner)) dwColor=Game.Players.Get(iOwner)->ColorDw;
+	if (ValidPlr(iOwner)) dwColor=C4Game::Active().Players.Get(iOwner)->ColorDw;
 
 	switch (iMenu)
 	{
 	case C4MN_Buy:
-		Application.GraphicsResource.fctFlagClr.DrawClr(ccgo = cgo.GetFraction(75, 75), true, dwColor);
-		Application.GraphicsResource.fctWealth.Draw(ccgo = cgo.GetFraction(100, 50, C4FCT_Left, C4FCT_Bottom));
-		Application.GraphicsResource.fctArrow.Draw(ccgo = cgo.GetFraction(70, 70, C4FCT_Right, C4FCT_Center), false, 0);
+		C4Application::Instance().GraphicsResource.fctFlagClr.DrawClr(ccgo = cgo.GetFraction(75, 75), true, dwColor);
+		C4Application::Instance().GraphicsResource.fctWealth.Draw(ccgo = cgo.GetFraction(100, 50, C4FCT_Left, C4FCT_Bottom));
+		C4Application::Instance().GraphicsResource.fctArrow.Draw(ccgo = cgo.GetFraction(70, 70, C4FCT_Right, C4FCT_Center), false, 0);
 		break;
 	case C4MN_Sell:
-		Application.GraphicsResource.fctFlagClr.DrawClr(ccgo = cgo.GetFraction(75, 75), true, dwColor);
-		Application.GraphicsResource.fctWealth.Draw(ccgo = cgo.GetFraction(100, 50, C4FCT_Left, C4FCT_Bottom));
-		Application.GraphicsResource.fctArrow.Draw(ccgo = cgo.GetFraction(70, 70, C4FCT_Right, C4FCT_Center), false, 1);
+		C4Application::Instance().GraphicsResource.fctFlagClr.DrawClr(ccgo = cgo.GetFraction(75, 75), true, dwColor);
+		C4Application::Instance().GraphicsResource.fctWealth.Draw(ccgo = cgo.GetFraction(100, 50, C4FCT_Left, C4FCT_Bottom));
+		C4Application::Instance().GraphicsResource.fctArrow.Draw(ccgo = cgo.GetFraction(70, 70, C4FCT_Right, C4FCT_Center), false, 1);
 		break;
 	}
 }
@@ -131,11 +131,11 @@ bool C4Object::ActivateMenu(int32_t iMenu, int32_t iMenuSelect,
 		// Target by parameter
 		if (!pTarget) break;
 		// Create symbol & init menu
-		fctSymbol.Create(C4SymbolSize, C4SymbolSize); Application.GraphicsResource.fctOKCancel.Draw(fctSymbol,true,0,1);
+		fctSymbol.Create(C4SymbolSize, C4SymbolSize); C4Application::Instance().GraphicsResource.fctOKCancel.Draw(fctSymbol,true,0,1);
 		Menu->Init(fctSymbol, pTarget->GetName(), this, C4MN_Extra_None, 0, iMenu, C4MN_Style_Info);
 		Menu->SetPermanent(true);
 		Menu->SetAlignment(C4MN_Align_Free);
-		C4Viewport *pViewport = Application.Viewports.GetViewport(Controller); // Hackhackhack!!!
+		C4Viewport *pViewport = C4Application::Instance().Viewports.GetViewport(Controller); // Hackhackhack!!!
 		if (pViewport) Menu->SetLocation((pTarget->GetX() + pTarget->Shape.GetX() + pTarget->Shape.Wdt + 10 - pViewport->GetViewX()) * pViewport->GetZoom(),
 			                                 (pTarget->GetY() + pTarget->Shape.GetY() - pViewport->GetViewY()) * pViewport->GetZoom());
 		// Add info item

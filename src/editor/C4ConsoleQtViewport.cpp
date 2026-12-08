@@ -58,8 +58,8 @@ C4ConsoleQtViewportView::C4ConsoleQtViewportView(class C4ConsoleQtViewportScroll
 
 bool C4ConsoleQtViewportView::IsPlayViewport() const
 {
-	return (cvp && Game.MouseControl.IsViewport(cvp)
-		&& (Application.Console.EditCursor.GetMode() == C4CNS_ModePlay));
+	return (cvp && C4Game::Active().MouseControl.IsViewport(cvp)
+		&& (C4Application::Instance().Console.EditCursor.GetMode() == C4CNS_ModePlay));
 }
 
 // On high-DPI screens, Qt's pixels are not equal to device pixels anymore. However, viewports
@@ -82,8 +82,8 @@ void C4ConsoleQtViewportView::AddSelectObjectContextEntry(C4Object *obj, QMenu *
 	QAction *select_object_action = new QAction(QString("%1 #%2 (%3/%4)").arg(obj->GetName()).arg(object_number).arg(obj->GetX()).arg(obj->GetY()), menu);
 	connect(select_object_action, &QAction::triggered, menu, [object_number]() {
 		bool add = !!(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier);
-		C4Object *obj = Game.Objects.SafeObjectPointer(object_number);
-		if (obj) Application.Console.EditCursor.DoContextObjsel(obj, !add);
+		C4Object *obj = C4Game::Active().Objects.SafeObjectPointer(object_number);
+		if (obj) C4Application::Instance().Console.EditCursor.DoContextObjsel(obj, !add);
 	});
 	menu->addAction(select_object_action);
 	if (obj->Contents.ObjectCount())
@@ -109,7 +109,7 @@ void C4ConsoleQtViewportView::ShowContextMenu(const QPoint &pos)
 		// Object actions. Always shown but grayed out if no object is selected.
 		bool has_object = false;
 		int32_t contents_count = 0;
-		for (const C4Value &sel : Application.Console.EditCursor.GetSelection())
+		for (const C4Value &sel : C4Application::Instance().Console.EditCursor.GetSelection())
 		{
 			C4Object *obj = sel.getObj();
 			if (obj)
@@ -136,7 +136,7 @@ void C4ConsoleQtViewportView::ShowContextMenu(const QPoint &pos)
 		pFO_conds.push_back(std::make_unique<C4FindObjectAtPoint>(x, y));
 		pFO_conds.push_back(std::make_unique<C4FindObjectContainer>(nullptr));
 		C4FindObjectAnd pFO(std::move(pFO_conds));
-		std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(Game.Objects, Game.Objects.Sectors)); // needs freeing (single object ptr)
+		std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors)); // needs freeing (single object ptr)
 		int itemcount = atcursor->GetSize();
 		if (itemcount)
 		{
@@ -181,10 +181,10 @@ void C4ConsoleQtViewportView::mouseMoveEvent(QMouseEvent *eventMove)
 void C4ConsoleQtViewportView::UpdateCursor()
 {
 	Qt::CursorShape cursor;
-	if (Application.Console.EditCursor.HasTransformCursor())
+	if (C4Application::Instance().Console.EditCursor.HasTransformCursor())
 		cursor = Qt::SizeAllCursor;
-	else if (Application.Console.EditCursor.GetShapes()->HasDragCursor())
-		cursor = Application.Console.EditCursor.GetShapes()->GetDragCursor();
+	else if (C4Application::Instance().Console.EditCursor.GetShapes()->HasDragCursor())
+		cursor = C4Application::Instance().Console.EditCursor.GetShapes()->GetDragCursor();
 	else
 		cursor = Qt::CrossCursor;
 	this->setCursor(cursor);
@@ -213,8 +213,8 @@ void C4ConsoleQtViewportView::mousePressEvent(QMouseEvent *eventPress)
 		cvp->pWindow->EditCursorMove(eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam());
 		switch (eventPress->button())
 		{
-		case Qt::LeftButton: Application.Console.EditCursor.LeftButtonDown(GetShiftWParam()); break;
-		case Qt::RightButton: Application.Console.EditCursor.RightButtonDown(GetShiftWParam()); break;
+		case Qt::LeftButton: C4Application::Instance().Console.EditCursor.LeftButtonDown(GetShiftWParam()); break;
+		case Qt::RightButton: C4Application::Instance().Console.EditCursor.RightButtonDown(GetShiftWParam()); break;
 		default: break;
 		}
 	}
@@ -260,8 +260,8 @@ void C4ConsoleQtViewportView::mouseReleaseEvent(QMouseEvent *releaseEvent)
 	{
 		switch (releaseEvent->button())
 		{
-		case Qt::LeftButton: Application.Console.EditCursor.LeftButtonUp(GetShiftWParam()); break;
-		case Qt::RightButton: Application.Console.EditCursor.RightButtonUp(GetShiftWParam()); break;
+		case Qt::LeftButton: C4Application::Instance().Console.EditCursor.LeftButtonUp(GetShiftWParam()); break;
+		case Qt::RightButton: C4Application::Instance().Console.EditCursor.RightButtonUp(GetShiftWParam()); break;
 		default: break;
 		}
 	}
@@ -387,12 +387,12 @@ void C4ConsoleQtViewportView::keyPressEvent(QKeyEvent * event)
 		handled = true;
 	}
 	// Handled if handled as player control or main editor
-	if (!handled) handled = Game.DoKeyboardInput(code, KEYEV_Down, !!(event->modifiers() & Qt::AltModifier), !!(event->modifiers() & Qt::ControlModifier), !!(event->modifiers() & Qt::ShiftModifier), event->isAutoRepeat(), nullptr);
+	if (!handled) handled = C4Game::Active().DoKeyboardInput(code, KEYEV_Down, !!(event->modifiers() & Qt::AltModifier), !!(event->modifiers() & Qt::ControlModifier), !!(event->modifiers() & Qt::ShiftModifier), event->isAutoRepeat(), nullptr);
 	if (!handled) handled = dock->main_window->HandleEditorKeyDown(event);
 	// Modifiers may update the cursor state; refresh
 	if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control || event->key() == Qt::Key_Alt || event->key() == Qt::Key_AltGr)
 	{
-		Application.Console.EditCursor.Move(GetShiftWParam(event));
+		C4Application::Instance().Console.EditCursor.Move(GetShiftWParam(event));
 		UpdateCursor();
 	}
 	event->setAccepted(handled);
@@ -403,12 +403,12 @@ void C4ConsoleQtViewportView::keyReleaseEvent(QKeyEvent * event)
 	// Convert key to our internal mapping
 	C4KeyCode code = QtKeyToUnixScancode(*event);
 	// Handled if handled as player control
-	bool handled = Game.DoKeyboardInput(code, KEYEV_Up, !!(event->modifiers() & Qt::AltModifier), !!(event->modifiers() & Qt::ControlModifier), !!(event->modifiers() & Qt::ShiftModifier), event->isAutoRepeat(), nullptr);
+	bool handled = C4Game::Active().DoKeyboardInput(code, KEYEV_Up, !!(event->modifiers() & Qt::AltModifier), !!(event->modifiers() & Qt::ControlModifier), !!(event->modifiers() & Qt::ShiftModifier), event->isAutoRepeat(), nullptr);
 	if (!handled) handled = dock->main_window->HandleEditorKeyUp(event);
 	// Modifiers may update the cursor state; refresh
 	if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control || event->key() == Qt::Key_Alt || event->key() == Qt::Key_AltGr)
 	{
-		Application.Console.EditCursor.Move(GetShiftWParam(event));
+		C4Application::Instance().Console.EditCursor.Move(GetShiftWParam(event));
 		UpdateCursor();
 	}
 	event->setAccepted(handled);
@@ -419,13 +419,13 @@ void C4ConsoleQtViewportView::enterEvent(QEnterEvent *)
 	// TODO: This should better be managed by the viewport
 	// looks weird when there's multiple viewports open
 	// but for some reason, the EditCursor drawing stuff is not associated with the viewport (yet)
-	Application.Console.EditCursor.SetMouseHover(true);
+	C4Application::Instance().Console.EditCursor.SetMouseHover(true);
 }
 
 void C4ConsoleQtViewportView::leaveEvent(QEvent *)
 {
 	// TODO: This should better be managed by the viewport
-	Application.Console.EditCursor.SetMouseHover(false);
+	C4Application::Instance().Console.EditCursor.SetMouseHover(false);
 }
 
 void C4ConsoleQtViewportView::initializeGL()
@@ -481,12 +481,12 @@ void C4ConsoleQtViewportScrollArea::ScrollBarsByViewPosition()
 {
 	++is_updating_scrollbars; // Do not shift view just from updating scroll bars
 	int x = viewport()->width() / cvp->GetZoom();
-	horizontalScrollBar()->setRange(0, Game.Landscape.GetWidth() - x);
+	horizontalScrollBar()->setRange(0, C4Game::Active().Landscape.GetWidth() - x);
 	horizontalScrollBar()->setPageStep(x);
 	horizontalScrollBar()->setValue(cvp->GetViewX());
 
 	int y = viewport()->height() / cvp->GetZoom();
-	verticalScrollBar()->setRange(0, Game.Landscape.GetHeight() - y);
+	verticalScrollBar()->setRange(0, C4Game::Active().Landscape.GetHeight() - y);
 	verticalScrollBar()->setPageStep(y);
 	verticalScrollBar()->setValue(cvp->GetViewY());
 	--is_updating_scrollbars;
@@ -510,7 +510,7 @@ C4ConsoleQtViewportDockWidget::C4ConsoleQtViewportDockWidget(C4ConsoleQtMainWind
 	: QDockWidget("", parent), main_window(main_window), cvp(cvp)
 {
 	// Translated title or player name
-	C4Player *plr = Game.Players.Get(cvp->cvp->GetPlayer());
+	C4Player *plr = C4Game::Active().Players.Get(cvp->cvp->GetPlayer());
 	setWindowTitle(plr ? plr->GetName() : LoadResStr("IDS_CNS_VIEWPORT"));
 	// Actual view container, wrapped in scrolling area
 	auto scrollarea = new C4ConsoleQtViewportScrollArea(this);

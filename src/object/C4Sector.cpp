@@ -51,7 +51,7 @@ void C4LSector::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 void C4LSector::ClearObjects()
 {
 	// clear objects
-	Game.Objects.Clear();
+	Objects.Clear();
 	ObjectShapes.Clear();
 }
 
@@ -218,9 +218,9 @@ void C4LSectors::Dump()
 bool C4LSectors::CheckSort()
 {
 	for (int cnt=0; cnt<Size; cnt++)
-		if (!Sectors[cnt].Objects.CheckSort(&Game.Objects))
+		if (!Sectors[cnt].Objects.CheckSort(&C4Game::Active().Objects))
 			return false;
-	if (!SectorOut.Objects.CheckSort(&Game.Objects)) return false;
+	if (!SectorOut.Objects.CheckSort(&C4Game::Active().Objects)) return false;
 	return true;
 }
 

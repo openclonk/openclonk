@@ -42,8 +42,8 @@ bool C4GameSave::SaveCreateGroup(const char *szFilename, C4Group &hUseGroup)
 	EraseItem(szFilename);
 	// copy from previous group?
 	if (GetCopyScenario())
-		if (!ItemIdentical(Game.ScenarioFilename.c_str(), szFilename))
-			if (!C4Group_CopyItem(Game.ScenarioFilename.c_str(), szFilename))
+		if (!ItemIdentical(C4Game::Active().ScenarioFilename.c_str(), szFilename))
+			if (!C4Group_CopyItem(C4Game::Active().ScenarioFilename.c_str(), szFilename))
 				{ LogF(LoadResStr("IDS_CNS_SAVEASERROR"), szFilename); return false; }
 	// open it
 	if (!hUseGroup.Open(szFilename, !GetCopyScenario()))
@@ -59,7 +59,7 @@ bool C4GameSave::SaveCreateGroup(const char *szFilename, C4Group &hUseGroup)
 bool C4GameSave::SaveCore()
 {
 	// base on original, current core
-	rC4S = Game.C4S;
+	rC4S = C4Game::Active().C4S;
 	// Always mark current engine version
 	rC4S.Head.C4XVer[0]=C4XVER1; rC4S.Head.C4XVer[1]=C4XVER2;
 	// Some flags are not to be set for initial settings:
@@ -76,22 +76,22 @@ bool C4GameSave::SaveCore()
 	// some values relevant for synced saves only
 	if (IsExact())
 	{
-		rC4S.Head.RandomSeed=Game.RandomSeed;
+		rC4S.Head.RandomSeed=C4Game::Active().RandomSeed;
 	}
 	// reset some network flags
 	rC4S.Head.NetworkGame=false;
 	// Title in language game was started in (not: save scenarios and net references)
 	if (!GetKeepTitle())
 	{
-		rC4S.Head.Title = Game.ScenarioTitle.c_str();
+		rC4S.Head.Title = C4Game::Active().ScenarioTitle.c_str();
 	}
 	// some adjustments for everything but saved scenarios
 	if (IsExact())
 	{
 		// Store used definitions
-		rC4S.Definitions.SetModules(Game.DefinitionFilenames.c_str(),C4Config::Active().General.SystemDataPath.c_str(), C4Config::Active().General.UserDataPath.c_str());
+		rC4S.Definitions.SetModules(C4Game::Active().DefinitionFilenames.c_str(),C4Config::Active().General.SystemDataPath.c_str(), C4Config::Active().General.UserDataPath.c_str());
 		// Save game parameters
-		if (!Game.Parameters.Save(*pSaveGroup, &Game.C4S)) return false;
+		if (!C4Game::Active().Parameters.Save(*pSaveGroup, &C4Game::Active().C4S)) return false;
 	}
 	// clear MissionAccess in save games and records (sulai)
 	rC4S.Head.MissionAccess.clear();
@@ -101,7 +101,7 @@ bool C4GameSave::SaveCore()
 		// keep if assigned already (e.g., when doing a record of a savegame)
 		if (rC4S.Head.Origin.empty())
 		{
-			std::string origin = Game.ScenarioFilename;
+			std::string origin = C4Game::Active().ScenarioFilename;
 			C4Config::Active().ForceRelativePath(&origin);
 			rC4S.Head.Origin = origin;
 		}
@@ -117,12 +117,12 @@ bool C4GameSave::SaveCore()
 bool C4GameSave::SaveScenarioSections()
 {
 	// any scenario sections?
-	if (Game.ScenarioSections.empty()) return true;
+	if (C4Game::Active().ScenarioSections.empty()) return true;
 	// prepare section filename
 	int iWildcardPos = SCharPos('*', C4CFN_ScenarioSections);
 	std::string fn;
 	// save all modified sections
-	for (const auto &sect : Game.ScenarioSections)
+	for (const auto &sect : C4Game::Active().ScenarioSections)
 	{
 		C4ScenarioSection *pSect = sect.get();
 		// compose section filename
@@ -130,7 +130,7 @@ bool C4GameSave::SaveScenarioSections()
 		fn += pSect->name;
 		fn += &C4CFN_ScenarioSections[iWildcardPos + 1];
 		// do not save self, because that is implied in CurrentScenarioSection and the main landscape/object data
-		if (pSect == Game.pCurrentScenarioSection)
+		if (pSect == C4Game::Active().pCurrentScenarioSection)
 			pSaveGroup->DeleteEntry(fn.c_str());
 		else if (pSect->fModified)
 		{
@@ -147,28 +147,28 @@ bool C4GameSave::SaveScenarioSections()
 bool C4GameSave::SaveLandscape()
 {
 	// exact?
-	if (Game.Landscape.GetMode() ==  LandscapeMode::Exact || GetForceExactLandscape())
+	if (C4Game::Active().Landscape.GetMode() ==  LandscapeMode::Exact || GetForceExactLandscape())
 	{
 		C4DebugRecOff DBGRECOFF;
 		// Landscape
 		bool fSuccess;
-		if (Game.Landscape.GetMode() ==  LandscapeMode::Exact)
-			fSuccess = !!Game.Landscape.Save(*pSaveGroup);
+		if (C4Game::Active().Landscape.GetMode() ==  LandscapeMode::Exact)
+			fSuccess = !!C4Game::Active().Landscape.Save(*pSaveGroup);
 		else
-			fSuccess = !!Game.Landscape.SaveDiff(*pSaveGroup, !IsSynced());
+			fSuccess = !!C4Game::Active().Landscape.SaveDiff(*pSaveGroup, !IsSynced());
 		if (!fSuccess) return false;
 		DBGRECOFF.Clear();
 		// PXS
-		if (!Game.PXS.Save(*pSaveGroup)) return false;
+		if (!C4Game::Active().PXS.Save(*pSaveGroup)) return false;
 		// MassMover (create copy, may not modify running data)
 		C4MassMoverSet MassMoverSet;
-		MassMoverSet.Copy(Game.MassMover);
+		MassMoverSet.Copy(C4Game::Active().MassMover);
 		if (!MassMoverSet.Save(*pSaveGroup)) return false;
 		// Material enumeration
-		if (!Game.MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
+		if (!C4Game::Active().MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
 	}
 	// static / dynamic
-	if (Game.Landscape.GetMode() ==  LandscapeMode::Static)
+	if (C4Game::Active().Landscape.GetMode() ==  LandscapeMode::Static)
 	{
 		// static map
 		// remove old-style landscape.bmp
@@ -177,12 +177,12 @@ bool C4GameSave::SaveLandscape()
 		if (!GetForceExactLandscape())
 		{
 			// save map
-			if (!Game.Landscape.SaveMap(*pSaveGroup)) return false;
+			if (!C4Game::Active().Landscape.SaveMap(*pSaveGroup)) return false;
 			// save textures (if changed)
-			if (!Game.Landscape.SaveTextures(*pSaveGroup)) return false;
+			if (!C4Game::Active().Landscape.SaveTextures(*pSaveGroup)) return false;
 		}
 	}
-	else if (Game.Landscape.GetMode() !=  LandscapeMode::Exact)
+	else if (C4Game::Active().Landscape.GetMode() !=  LandscapeMode::Exact)
 	{
 		// dynamic map by landscape.txt or scenario core: nothing to save
 		// in fact, it doesn't even make much sense to save the Game.Objects.txt
@@ -195,7 +195,7 @@ bool C4GameSave::SaveRuntimeData()
 {
 	// Game.txt data (general runtime data and objects)
 	C4ValueNumbers numbers;
-	if (!Game.SaveData(*pSaveGroup, false, IsExact(), IsSynced(), &numbers))
+	if (!C4Game::Active().SaveData(*pSaveGroup, false, IsExact(), IsSynced(), &numbers))
 		{ Log(LoadResStr("IDS_ERR_SAVE_RUNTIMEDATA")); return false; }
 	// scenario sections (exact only)
 	if (IsExact()) if (!SaveScenarioSections())
@@ -203,10 +203,10 @@ bool C4GameSave::SaveRuntimeData()
 	// landscape
 	if (!SaveLandscape()) { Log(LoadResStr("IDS_ERR_SAVE_LANDSCAPE")); return false; }
 	// Round results
-	if (GetSaveUserPlayers()) if (!Game.RoundResults.Save(*pSaveGroup))
+	if (GetSaveUserPlayers()) if (!C4Game::Active().RoundResults.Save(*pSaveGroup))
 			{ Log(LoadResStr("IDS_ERR_ERRORSAVINGROUNDRESULTS")); return false; }
 	// Teams
-	if (!Game.Teams.Save(*pSaveGroup))
+	if (!C4Game::Active().Teams.Save(*pSaveGroup))
 		{ Log(LoadResStr(LoadResStr("IDS_ERR_ERRORSAVINGTEAMS"))); return false; }
 	if (GetSaveUserPlayers() || GetSaveScriptPlayers())
 	{
@@ -215,7 +215,7 @@ bool C4GameSave::SaveRuntimeData()
 		// will be saved. PlayerInfo must be saved first, because those will generate the storage filenames to be used by
 		// C4PlayerList
 		C4PlayerInfoList RestoreInfos;
-		RestoreInfos.SetAsRestoreInfos(Game.PlayerInfos, GetSaveUserPlayers(), GetSaveScriptPlayers(), GetSaveUserPlayerFiles(), GetSaveScriptPlayerFiles());
+		RestoreInfos.SetAsRestoreInfos(C4Game::Active().PlayerInfos, GetSaveUserPlayers(), GetSaveScriptPlayers(), GetSaveUserPlayerFiles(), GetSaveScriptPlayerFiles());
 		if (!RestoreInfos.Save(*pSaveGroup, C4CFN_SavePlayerInfos))
 			{ Log(LoadResStr("IDS_ERR_SAVE_RESTOREPLAYERINFOS")); return false; }
 		// Players
@@ -224,7 +224,7 @@ bool C4GameSave::SaveRuntimeData()
 		// synchronization (via control queue)
 		if (GetSaveUserPlayerFiles() || GetSaveScriptPlayerFiles())
 		{
-			if (!Game.Players.Save((*pSaveGroup), GetCreateSmallFile(), RestoreInfos))
+			if (!C4Game::Active().Players.Save((*pSaveGroup), GetCreateSmallFile(), RestoreInfos))
 				{ Log(LoadResStr("IDS_ERR_SAVE_PLAYERS")); return false; }
 		}
 	}
@@ -245,7 +245,7 @@ bool C4GameSave::SaveDesc(C4Group &hToGroup)
 	std::string sBuffer;
 
 	// Scenario title
-	sBuffer += Game.ScenarioTitle;
+	sBuffer += C4Game::Active().ScenarioTitle;
 	sBuffer += "\n\n";
 
 	// OK; each specializations has its own desc format
@@ -271,7 +271,7 @@ void C4GameSave::WriteDescDate(std::string &sBuf, bool fRecord)
 	time_t tTime; time(&tTime);
 	struct tm *pLocalTime;
 	pLocalTime=localtime(&tTime);
-	sBuf += FormatString(LoadResStr(fRecord ? "IDS_DESC_DATEREC" : (Application.Network.isEnabled() ? "IDS_DESC_DATENET" : "IDS_DESC_DATE")),
+	sBuf += FormatString(LoadResStr(fRecord ? "IDS_DESC_DATEREC" : (C4Application::Instance().Network.isEnabled() ? "IDS_DESC_DATENET" : "IDS_DESC_DATE")),
 	                  pLocalTime->tm_mday,
 	                  pLocalTime->tm_mon+1,
 	                  pLocalTime->tm_year+1900,
@@ -283,10 +283,10 @@ void C4GameSave::WriteDescDate(std::string &sBuf, bool fRecord)
 void C4GameSave::WriteDescGameTime(std::string &sBuf)
 {
 	// Write game duration
-	if (Game.Time)
+	if (C4Game::Active().Time)
 	{
 		sBuf += FormatString(LoadResStr("IDS_DESC_DURATION"),
-		                  Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
+		                  C4Game::Active().Time/3600,(C4Game::Active().Time%3600)/60,C4Game::Active().Time%60);
 		WriteDescLineFeed(sBuf);
 	}
 }
@@ -310,12 +310,12 @@ void C4GameSave::WriteDescLeague(std::string &sBuf, bool fLeague, const char *st
 void C4GameSave::WriteDescDefinitions(std::string &sBuf)
 {
 	// Definition specs
-	if (!Game.DefinitionFilenames.empty())
+	if (!C4Game::Active().DefinitionFilenames.empty())
 	{
 		// Desc
 		sBuf.append(LoadResStr("IDS_DESC_DEFSPECS"));
 		// Get definition modules
-		for (int cnt=0; std::optional<std::string> Def = GetModule(Game.DefinitionFilenames,cnt); cnt++)
+		for (int cnt=0; std::optional<std::string> Def = GetModule(C4Game::Active().DefinitionFilenames,cnt); cnt++)
 		{
 			// Get exe relative path
 			std::string sDefFilename = C4Config::Active().AtRelativePath(Def->c_str());
@@ -334,7 +334,7 @@ void C4GameSave::WriteDescNetworkClients(std::string &sBuf)
 	// Desc
 	sBuf.append(LoadResStr("IDS_DESC_CLIENTS"));
 	// Client names
-	for (C4Network2Client *pClient=Application.Network.Clients.GetNextClient(nullptr); pClient; pClient=Application.Network.Clients.GetNextClient(pClient))
+	for (C4Network2Client *pClient=C4Application::Instance().Network.Clients.GetNextClient(nullptr); pClient; pClient=C4Application::Instance().Network.Clients.GetNextClient(pClient))
 		{ sBuf.append(", ");  sBuf.append(pClient->getName()); }
 	// End of line
 	WriteDescLineFeed(sBuf);
@@ -344,7 +344,7 @@ void C4GameSave::WriteDescPlayers(std::string &sBuf, bool fByTeam, int32_t idTea
 {
 	// write out all players; only if they match the given team if specified
 	C4PlayerInfo *pPlr; bool fAnyPlrWritten = false;
-	for (int i = 0; (pPlr = Game.PlayerInfos.GetPlayerInfoByIndex(i)); i++)
+	for (int i = 0; (pPlr = C4Game::Active().PlayerInfos.GetPlayerInfoByIndex(i)); i++)
 		if (pPlr->HasJoined() && !pPlr->IsRemoved() && !pPlr->IsInvisible())
 		{
 			if (fByTeam)
@@ -357,14 +357,14 @@ void C4GameSave::WriteDescPlayers(std::string &sBuf, bool fByTeam, int32_t idTea
 				else
 				{
 					// must be in no known team
-					if (Game.Teams.GetTeamByID(pPlr->GetTeam())) continue;
+					if (C4Game::Active().Teams.GetTeamByID(pPlr->GetTeam())) continue;
 				}
 			}
 			if (fAnyPlrWritten)
 				sBuf.append(", ");
 			else if (fByTeam && idTeam)
 			{
-				C4Team *pTeam = Game.Teams.GetTeamByID(idTeam);
+				C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(idTeam);
 				if (pTeam) sBuf += FormatString("%s: ", pTeam->GetName());
 			}
 			sBuf.append(pPlr->GetName());
@@ -376,15 +376,15 @@ void C4GameSave::WriteDescPlayers(std::string &sBuf, bool fByTeam, int32_t idTea
 void C4GameSave::WriteDescPlayers(std::string &sBuf)
 {
 	// New style using Game.PlayerInfos
-	if (Game.PlayerInfos.GetPlayerCount())
+	if (C4Game::Active().PlayerInfos.GetPlayerCount())
 	{
 		sBuf.append(LoadResStr("IDS_DESC_PLRS"));
-		if (Game.Teams.IsMultiTeams() && !Game.Teams.IsAutoGenerateTeams())
+		if (C4Game::Active().Teams.IsMultiTeams() && !C4Game::Active().Teams.IsAutoGenerateTeams())
 		{
 			// Teams defined: Print players sorted by teams
 			WriteDescLineFeed(sBuf);
 			C4Team *pTeam; int32_t i=0;
-			while ((pTeam = Game.Teams.GetTeamByIndex(i++)))
+			while ((pTeam = C4Game::Active().Teams.GetTeamByIndex(i++)))
 			{
 				WriteDescPlayers(sBuf, true, pTeam->GetID());
 			}
@@ -474,15 +474,15 @@ bool C4GameSave::Close()
 
 bool C4GameSaveSavegame::OnSaving()
 {
-	if (!Game.IsRunning) return true;
+	if (!C4Game::Active().IsRunning) return true;
 	// synchronization to sync player files on all clients
 	// this resets playing times and stores them in the players?
 	// but doing so would be too late when the queue is executed!
 	// TODO: remove it? (-> PeterW ;))
-	if (Application.Network.isEnabled())
-		Game.Input.Add(CID_Synchronize, std::make_unique<C4ControlSynchronize>(true));
+	if (C4Application::Instance().Network.isEnabled())
+		C4Game::Active().Input.Add(CID_Synchronize, std::make_unique<C4ControlSynchronize>(true));
 	else
-		Game.Players.SynchronizeLocalFiles();
+		C4Game::Active().Players.SynchronizeLocalFiles();
 	// OK; save now
 	return true;
 }
@@ -502,7 +502,7 @@ void C4GameSaveSavegame::AdjustCore(C4Scenario &rC4S)
 bool C4GameSaveSavegame::SaveComponents()
 {
 	// special for savegames: save a screenshot
-	if (!Game.SaveGameTitle((*pSaveGroup)))
+	if (!C4Game::Active().SaveGameTitle((*pSaveGroup)))
 		Log(LoadResStr("IDS_ERR_SAVE_GAMETITLE")); /* nofail */
 	// done, success
 	return true;
@@ -514,7 +514,7 @@ bool C4GameSaveSavegame::WriteDesc(std::string &sBuf)
 	WriteDescDate(sBuf);
 	WriteDescGameTime(sBuf);
 	WriteDescDefinitions(sBuf);
-	if (Application.Network.isEnabled()) WriteDescNetworkClients(sBuf);
+	if (C4Application::Instance().Network.isEnabled()) WriteDescNetworkClients(sBuf);
 	WriteDescPlayers(sBuf);
 	// done, success
 	return true;
@@ -530,13 +530,13 @@ void C4GameSaveRecord::AdjustCore(C4Scenario &rC4S)
 	if (!rC4S.Head.Film) rC4S.Head.Film=C4SFilm_Normal; /* default to film */
 	rC4S.Head.Icon=29;
 	// default record title
-	rC4S.Head.Title = strprintf("%03i %s [%d.%d]", iNum, Game.ScenarioTitle.c_str(), (int)C4XVER1, (int)C4XVER2);
+	rC4S.Head.Title = strprintf("%03i %s [%d.%d]", iNum, C4Game::Active().ScenarioTitle.c_str(), (int)C4XVER1, (int)C4XVER2);
 }
 
 bool C4GameSaveRecord::SaveComponents()
 {
 	// special: records need player infos even if done initially
-	if (fInitial) Game.PlayerInfos.Save((*pSaveGroup), C4CFN_PlayerInfos);
+	if (fInitial) C4Game::Active().PlayerInfos.Save((*pSaveGroup), C4CFN_PlayerInfos);
 	// for !fInitial, player infos will be saved as regular runtime data
 	// done, success
 	return true;
@@ -549,8 +549,8 @@ bool C4GameSaveRecord::WriteDesc(std::string &sBuf)
 	WriteDescGameTime(sBuf);
 	WriteDescEngine(sBuf);
 	WriteDescDefinitions(sBuf);
-	WriteDescLeague(sBuf, fLeague, Game.Parameters.League.c_str());
-	if (Application.Network.isEnabled()) WriteDescNetworkClients(sBuf);
+	WriteDescLeague(sBuf, fLeague, C4Game::Active().Parameters.League.c_str());
+	if (C4Application::Instance().Network.isEnabled()) WriteDescNetworkClients(sBuf);
 	WriteDescPlayers(sBuf);
 	// done, success
 	return true;

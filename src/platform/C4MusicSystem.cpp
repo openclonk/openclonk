@@ -164,14 +164,14 @@ bool C4MusicSystem::InitForScenario(C4Group & hGroup)
 		ClearSongs();
 		fLocalMusic = true;
 		// add songs
-		MusicDir = Game.ScenarioFile.GetFullName();
+		MusicDir = C4Game::Active().ScenarioFile.GetFullName();
 		LoadDir(MusicDir.c_str());
 		// log
 		LogF(LoadResStr("IDS_PRC_LOCALMUSIC"), MusicDir.c_str());
 	}
 	// check for music folders in group set
 	C4Group *pMusicFolder = nullptr;
-	while ((pMusicFolder = Game.GroupSet.FindGroup(C4GSCnt_Music, pMusicFolder)))
+	while ((pMusicFolder = C4Game::Active().GroupSet.FindGroup(C4GSCnt_Music, pMusicFolder)))
 	{
 		if (!fLocalMusic)
 		{
@@ -369,7 +369,7 @@ void C4MusicSystem::Execute(bool force_song_execution)
 		}
 	}
 	// Ensure a piece is played
-	if (!::Game.iTick35 || !::Game.IsRunning || force_song_execution || ::Game.IsPaused())
+	if (!C4Game::Active().iTick35 || !C4Game::Active().IsRunning || force_song_execution || C4Game::Active().IsPaused())
 	{
 		if (!PlayMusicFile)
 		{
@@ -400,7 +400,7 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 	upcoming_music_file = nullptr;
 
 	// music off?
-	if (Game.IsRunning ? !C4Config::Active().Sound.RXMusic : !C4Config::Active().Sound.FEMusic)
+	if (C4Game::Active().IsRunning ? !C4Config::Active().Sound.RXMusic : !C4Config::Active().Sound.FEMusic)
 		return false;
 
 	// info
@@ -737,12 +737,12 @@ bool C4MusicSystem::ToggleOnOff()
 {
 	// // command key for music toggle pressed
 	// use different settings for game/menu (lobby also counts as "menu", so go by Game.IsRunning-flag rather than startup)
-	if (Game.IsRunning)
+	if (C4Game::Active().IsRunning)
 	{
 		// game music
 		C4Config::Active().Sound.RXMusic = !C4Config::Active().Sound.RXMusic;
 		if (!C4Config::Active().Sound.RXMusic) Stop(); else Play();
-		Application.GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_MUSIC"), !!C4Config::Active().Sound.RXMusic);
+		C4Application::Instance().GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_MUSIC"), !!C4Config::Active().Sound.RXMusic);
 	}
 	else
 	{

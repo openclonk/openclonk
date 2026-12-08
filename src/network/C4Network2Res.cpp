@@ -363,10 +363,10 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 	File = strFilePath;
 	// group?
 	C4Group Grp;
-	if (Application.Reloc.Open(Grp, strFilePath))
+	if (C4Application::Instance().Reloc.Open(Grp, strFilePath))
 		return SetByGroup(&Grp, fTemp, eType, iResID, szResName, fSilent);
 	// so it needs to be a file
-	std::optional<std::string> szFullFile = Application.Reloc.LocateItem(File.c_str());
+	std::optional<std::string> szFullFile = C4Application::Instance().Reloc.LocateItem(File.c_str());
 	if (!szFullFile)
 		{ if (!fSilent) LogF("SetByFile: file %s not found!", strFilePath); return false; }
 	// calc checksum
@@ -486,7 +486,7 @@ bool C4Network2Res::SetLoad(const C4Network2ResCore &nCore) // by main thread
 		return false;
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: Resource: loading %d:%s to file %s", Core.getID(), Core.getFileName(), File.c_str());
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: Resource: loading %d:%s to file %s", Core.getID(), Core.getFileName(), File.c_str());
 #endif
 	// set standalone (result is going to be binary-compatible)
 	Standalone = File;
@@ -707,7 +707,7 @@ C4Network2Res::Ref C4Network2Res::Derive()
 		fTempFile = true;
 	}
 
-	Application.InteractiveThread.ThreadLogS("Network: Resource: deriving from %d:%s, original at %s", getResID(), Core.getFileName(), File.c_str());
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: Resource: deriving from %d:%s, original at %s", getResID(), Core.getFileName(), File.c_str());
 
 	// (note: should remove temp file if something fails after this point)
 
@@ -883,7 +883,7 @@ void C4Network2Res::OnChunk(const C4Network2ResChunk &rChunk)
 	bool fSuccess = rChunk.AddTo(this, pParent->getIOClass());
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: Res: %s chunk %d to resource %s (%s)%s", fSuccess ? "added" : "could not add", rChunk.getChunkNr(), Core.getFileName(), File.c_str(), fSuccess ? "" : "!");
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: Res: %s chunk %d to resource %s (%s)%s", fSuccess ? "added" : "could not add", rChunk.getChunkNr(), Core.getFileName(), File.c_str(), fSuccess ? "" : "!");
 #endif
 	if (fSuccess)
 	{
@@ -1063,7 +1063,7 @@ bool C4Network2Res::StartLoad(int32_t iFromClient, const C4Network2ResChunkData 
 	pConn->DelRef();
 #ifdef C4NET2RES_DEBUG_LOG
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: Res: requesting chunk %d of %d:%s (%s) from client %d",
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: Res: requesting chunk %d of %d:%s (%s) from client %d",
 	    iRetrieveChunk, Core.getID(), Core.getFileName(), File.c_str(), iFromClient);
 #endif
 	// create load class
@@ -1205,7 +1205,7 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 	if (iResID != pRes->getResID())
 	{
 #ifdef C4NET2RES_DEBUG_LOG
-		Application.InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Resource ID mismatch!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID());
+		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Resource ID mismatch!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID());
 #endif
 		return false;
 	}
@@ -1214,7 +1214,7 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 	if (iOffset + Data.getSize() > Core.getFileSize())
 	{
 #ifdef C4NET2RES_DEBUG_LOG
-		Application.InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Adding %d bytes at offset %d exceeds expected file size of %d!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), (int) Data.getSize(), (int) iOffset, (int) Core.getFileSize());
+		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Adding %d bytes at offset %d exceeds expected file size of %d!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), (int) Data.getSize(), (int) iOffset, (int) Core.getFileSize());
 #endif
 		return false;
 	}
@@ -1223,7 +1223,7 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 	if (f == -1)
 	{
 #ifdef C4NET2RES_DEBUG_LOG
-		Application.InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Open write file error: %s!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), strerror(errno));
+		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): Open write file error: %s!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), strerror(errno));
 #endif
 		return false;
 	}
@@ -1232,7 +1232,7 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 		if (lseek(f, iOffset, SEEK_SET) != iOffset)
 		{
 #ifdef C4NET2RES_DEBUG_LOG
-			Application.InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): lseek file error: %s!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), strerror(errno));
+			C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): lseek file error: %s!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), strerror(errno));
 #endif
 			close(f);
 			return false;
@@ -1241,7 +1241,7 @@ bool C4Network2ResChunk::AddTo(C4Network2Res *pRes, C4Network2IO *pIO) const
 	if (write(f, Data.getData(), Data.getSize()) != int32_t(Data.getSize()))
 	{
 #ifdef C4NET2RES_DEBUG_LOG
-		Application.InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): write error: %s!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), strerror(errno));
+		C4Application::Instance().InteractiveThread.ThreadLogS("C4Network2ResChunk(%d)::AddTo(%s [%d]): write error: %s!", (int) iResID, (const char *) Core.getFileName(), (int) pRes->getResID(), strerror(errno));
 #endif
 		close(f);
 		return false;
@@ -1431,7 +1431,7 @@ C4Network2Res::Ref C4Network2ResList::AddByCore(const C4Network2ResCore &Core, b
 		return fLoad ? AddLoad(Core) : nullptr;
 	}
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: Found identical %s. Not loading.", pRes->getCore().getFileName());
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: Found identical %s. Not loading.", pRes->getCore().getFileName());
 	// add to list
 	Add(pRes);
 	// ok
@@ -1444,7 +1444,7 @@ C4Network2Res::Ref C4Network2ResList::AddLoad(const C4Network2ResCore &Core) // 
 	if (!Core.isLoadable())
 	{
 		// show error msg
-		Application.InteractiveThread.ThreadLog("Network: Cannot load %s (marked unloadable)", Core.getFileName());
+		C4Application::Instance().InteractiveThread.ThreadLog("Network: Cannot load %s (marked unloadable)", Core.getFileName());
 		return nullptr;
 	}
 	// create new
@@ -1452,7 +1452,7 @@ C4Network2Res::Ref C4Network2ResList::AddLoad(const C4Network2ResCore &Core) // 
 	// initialize
 	pRes->SetLoad(Core);
 	// log
-	Application.InteractiveThread.ThreadLogS("Network: loading %s...", Core.getFileName());
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: loading %s...", Core.getFileName());
 	// add to list
 	Add(pRes);
 	return pRes;
@@ -1646,9 +1646,9 @@ bool C4Network2ResList::SendDiscover(C4Network2IOConnection *pTo) // by both
 void C4Network2ResList::OnResComplete(C4Network2Res *pRes)
 {
 	// log (network thread -> ThreadLog)
-	Application.InteractiveThread.ThreadLogS("Network: %s received.", pRes->getCore().getFileName());
+	C4Application::Instance().InteractiveThread.ThreadLogS("Network: %s received.", pRes->getCore().getFileName());
 	// call handler (ctrl might wait for this resource)
-	Application.Control.Network.OnResComplete(pRes);
+	C4Application::Instance().Control.Network.OnResComplete(pRes);
 }
 
 bool C4Network2ResList::CreateNetworkFolder()

@@ -40,14 +40,14 @@ uint32_t GenerateRandomPlayerColor(int32_t iTry); // in C4PlayerInfoConflicts.cp
 // helper
 C4GameLobby::MainDlg *C4PlayerInfoListBox::ListItem::GetLobby() const
 {
-	return Application.Network.GetLobby();
+	return C4Application::Instance().Network.GetLobby();
 }
 
 bool C4PlayerInfoListBox::ListItem::CanLocalChooseTeams(int32_t idPlayer) const
 {
 	// whether the local client can change any teams
 	// only if teams are available
-	if (!Game.Teams.IsMultiTeams()) return false;
+	if (!C4Game::Active().Teams.IsMultiTeams()) return false;
 	// only if global change allowed
 	C4GameLobby::MainDlg *pLobby = GetLobby();
 	if (!pLobby) return false;
@@ -55,16 +55,16 @@ bool C4PlayerInfoListBox::ListItem::CanLocalChooseTeams(int32_t idPlayer) const
 	// only for unjoined players
 	if (idPlayer)
 	{
-		C4PlayerInfo *pInfo = Game.PlayerInfos.GetPlayerInfoByID(idPlayer);
+		C4PlayerInfo *pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(idPlayer);
 		if (pInfo && pInfo->HasJoined()) return false;
 	}
 	// finally, only if team settings permit
-	return Game.Teams.CanLocalChooseTeam(idPlayer);
+	return C4Game::Active().Teams.CanLocalChooseTeam(idPlayer);
 }
 
 void C4PlayerInfoListBox::ListItem::DrawElement(C4TargetFacet &cgo)
 {
-	if (dwBackground) Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, dwBackground);
+	if (dwBackground) C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, dwBackground);
 	typedef C4GUI::Window BaseClass;
 	BaseClass::DrawElement(cgo);
 }
@@ -89,12 +89,12 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 	// league account name? Overwrite the shown name
 	std::string sPlayerName = pInfo->GetLobbyName();
 	// calc height
-	int32_t iHeight = Application.GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
+	int32_t iHeight = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iHeight, iHeight), C4GUI::Ico_UnknownPlayer);
-	if (Game.Parameters.isLeague())
+	if (C4Game::Active().Parameters.isLeague())
 		pRankIcon = new C4GUI::Icon(C4Rect(0, 0, C4GUI::ComboBox::GetDefaultHeight(), C4GUI::ComboBox::GetDefaultHeight()), C4GUI::Ico_None);
-	if (Game.Teams.IsMultiTeams() && !(fIsEvaluation && pList->IsTeamFilter()))
+	if (C4Game::Active().Teams.IsMultiTeams() && !(fIsEvaluation && pList->IsTeamFilter()))
 	{
 		// will be moved when the item is added to the list, and the position moved
 		pTeamCombo = new C4GUI::ComboBox(C4Rect(0,0,10,10));
@@ -113,31 +113,31 @@ C4PlayerInfoListBox::PlayerListItem::PlayerListItem(C4PlayerInfoListBox *pForLis
 		// Team image if known and if not placed on top of box anyway
 		if (!pList->IsTeamFilter())
 		{
-			C4Team *pTeam = Game.Teams.GetTeamByID(pInfo->GetTeam());
+			C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(pInfo->GetTeam());
 			if (pTeam && pTeam->GetIconSpec() && *pTeam->GetIconSpec())
 			{
 				pTeamPic = new C4GUI::Picture(C4Rect(iHeight + IconLabelSpacing, 0, iHeight, iHeight), true);
-				Game.DrawTextSpecImage(pTeamPic->GetMFacet(), pTeam->GetIconSpec(), nullptr, pTeam->GetColor());
+				C4Game::Active().DrawTextSpecImage(pTeamPic->GetMFacet(), pTeam->GetIconSpec(), nullptr, pTeam->GetColor());
 				pTeamPic->SetDrawColor(pTeam->GetColor());
 			}
 		}
 		// Total playing time (not in team filter because then the second line is taken by the score label)
 		if (!pList->IsTeamFilter())
 		{
-			C4RoundResultsPlayer *pRoundResultsPlr = Game.RoundResults.GetPlayers().GetByID(idPlayer);
+			C4RoundResultsPlayer *pRoundResultsPlr = C4Game::Active().RoundResults.GetPlayers().GetByID(idPlayer);
 			uint32_t iTimeTotal = pRoundResultsPlr ? pRoundResultsPlr->GetTotalPlayingTime() : 0 /* unknown - should not happen */;
 			std::string sTimeLabelText = FormatString(LoadResStr("IDS_CTL_TOTALPLAYINGTIME"), iTimeTotal/3600, (iTimeTotal/60)%60, iTimeTotal%60);
 			pTimeLabel = new C4GUI::Label(sTimeLabelText.c_str(), 0, 0, ARight, dwTextColor, pForListBox->GetCustomFont(), false, true);
 		}
 		// Extra info set by script
-		C4RoundResultsPlayer *pEvaluationPlayer = Game.RoundResults.GetPlayers().GetByID(idPlayer);;
+		C4RoundResultsPlayer *pEvaluationPlayer = C4Game::Active().RoundResults.GetPlayers().GetByID(idPlayer);;
 		if (pEvaluationPlayer)
 		{
 			const char *szCustomEval = pEvaluationPlayer->GetCustomEvaluationStrings();
 			if (szCustomEval && *szCustomEval)
 			{
 				pExtraLabel = new C4GUI::Label(szCustomEval, 0,0, ARight); // positioned later
-				iHeight += Application.GraphicsResource.TextFont.GetLineHeight();
+				iHeight += C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 			}
 		}
 	}
@@ -180,7 +180,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateOwnPos()
 	if (pTeamPic) caBounds.GetFromLeft(pTeamPic->GetBounds().Wdt - IconLabelSpacing);
 	C4Rect rcExtraDataRect;
 	// extra data label area
-	if (pExtraLabel) rcExtraDataRect = caBounds.GetFromBottom(Application.GraphicsResource.TextFont.GetLineHeight());
+	if (pExtraLabel) rcExtraDataRect = caBounds.GetFromBottom(C4Application::Instance().GraphicsResource.TextFont.GetLineHeight());
 	// second line (team+rank)
 	C4GUI::ComponentAligner caTeamArea(caBounds.GetFromBottom(C4GUI::ComboBox::GetDefaultHeight()), 0,0);
 	C4Rect rcRankIcon;
@@ -255,8 +255,8 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 		if ((pRes = pInfo->GetRes()))
 			fResPresent = pRes->isComplete();
 	C4RoundResultsPlayer *pEvaluationPlayer = nullptr;
-	if (pList->IsEvaluation()) pEvaluationPlayer = Game.RoundResults.GetPlayers().GetByID(idPlayer);
-	bool fHasIcon = fResPresent || pEvaluationPlayer || (!Application.Network.isEnabled() && pInfo);
+	if (pList->IsEvaluation()) pEvaluationPlayer = C4Game::Active().RoundResults.GetPlayers().GetByID(idPlayer);
+	bool fHasIcon = fResPresent || pEvaluationPlayer || (!C4Application::Instance().Network.isEnabled() && pInfo);
 	// check whether joined info is present
 	bool fHasJoinedInfo = !!pJoinedInfo;
 	uint32_t dwJoinedInfoClr = pJoinedInfo ? pJoinedInfo->GetLobbyColor() : 0;
@@ -279,7 +279,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 		{
 			// no custom icon: create default by player color
 			pIcon->GetMFacet().Create(64,64); // the bigicon is bigger than the normal 40x40 icon
-			Application.GraphicsResource.fctPlayerClr.DrawClr(pIcon->GetMFacet(), true, dwPlayerClr);
+			C4Application::Instance().GraphicsResource.fctPlayerClr.DrawClr(pIcon->GetMFacet(), true, dwPlayerClr);
 		}
 		fIconSet = true;
 	}
@@ -299,13 +299,13 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 		fctDraw.Wdt = iSizeMax/2;
 		fctDraw.X = 2;
 		// shadow
-		uint32_t dwPrevMod; bool fPrevMod = Application.pDraw->GetBlitModulation(dwPrevMod);
-		Application.pDraw->ActivateBlitModulation(1);
-		Application.GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
-		if (fPrevMod) Application.pDraw->ActivateBlitModulation(dwPrevMod); else Application.pDraw->DeactivateBlitModulation();
+		uint32_t dwPrevMod; bool fPrevMod = C4Application::Instance().pDraw->GetBlitModulation(dwPrevMod);
+		C4Application::Instance().pDraw->ActivateBlitModulation(1);
+		C4Application::Instance().GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
+		if (fPrevMod) C4Application::Instance().pDraw->ActivateBlitModulation(dwPrevMod); else C4Application::Instance().pDraw->DeactivateBlitModulation();
 		fctDraw.X = 0;
 		// gfx
-		Application.GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
+		C4Application::Instance().GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
 	}
 	fJoinedInfoSet = fHasJoinedInfo;
 	dwJoinClr = dwJoinedInfoClr;
@@ -319,11 +319,11 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateTeam()
 	fReadOnly = !CanLocalChooseTeam();
 	int32_t idTeam; C4Team *pTeam;
 	C4PlayerInfo *pInfo = GetPlayerInfo();
-	if (!Game.Teams.CanLocalSeeTeam())
+	if (!C4Game::Active().Teams.CanLocalSeeTeam())
 		szTeamName = LoadResStr("IDS_MSG_RNDTEAM");
 	else if (pInfo)
 		if ((idTeam = pInfo->GetTeam()))
-			if ((pTeam = Game.Teams.GetTeamByID(idTeam)))
+			if ((pTeam = C4Game::Active().Teams.GetTeamByID(idTeam)))
 				szTeamName = pTeam->GetName();
 	pTeamCombo->SetText(szTeamName);
 	pTeamCombo->SetReadOnly(fReadOnly);
@@ -333,14 +333,14 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateScoreLabel(C4PlayerInfo *pInfo)
 {
 	assert(pInfo);
 	C4RoundResultsPlayer *pRoundResultsPlr = nullptr;
-	if (pList->IsEvaluation()) pRoundResultsPlr = Game.RoundResults.GetPlayers().GetByID(idPlayer);
+	if (pList->IsEvaluation()) pRoundResultsPlr = C4Game::Active().RoundResults.GetPlayers().GetByID(idPlayer);
 
 	if (pInfo->getLeagueScore() || pInfo->IsLeagueProjectedGainValid() || pRoundResultsPlr)
 	{
 		int32_t iScoreRightPos = ((pRankIcon && pList->IsEvaluation()) ? pRankIcon->GetBounds().x : GetBounds().Wdt) - IconLabelSpacing;
 		int32_t iScoreYPos = IconLabelSpacing;
 		// if evaluation and team lists, move score label into second line - TODO: some hack only, still needs to be done right
-		C4RoundResultsPlayer *pEvaluationPlayer = Game.RoundResults.GetPlayers().GetByID(pInfo->GetID());;
+		C4RoundResultsPlayer *pEvaluationPlayer = C4Game::Active().RoundResults.GetPlayers().GetByID(pInfo->GetID());;
 		bool fPlayerHasEvaluationData=false;
 		if (pEvaluationPlayer)
 		{
@@ -388,12 +388,12 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateScoreLabel(C4PlayerInfo *pInfo)
 					sText = FormatString("{{Ico:League}}<c afafaf>(%d)</c> %s", (int)pInfo->getLeagueScore(), LoadResStr("IDS_TEXT_SCORE"));
 				}
 			}
-			else if (pRoundResultsPlr && pRoundResultsPlr->IsScoreNewValid() && !Game.RoundResults.SettlementScoreIsHidden())
+			else if (pRoundResultsPlr && pRoundResultsPlr->IsScoreNewValid() && !C4Game::Active().RoundResults.SettlementScoreIsHidden())
 			{
 				// new score known
 				sText = FormatString("{{Ico:Settlement}}<c afafaf>%d (%+d)</c> %d %s", (int)pRoundResultsPlr->GetScoreOld(), (int)(pRoundResultsPlr->GetScoreNew()-pRoundResultsPlr->GetScoreOld()), (int)pRoundResultsPlr->GetScoreNew(), LoadResStr("IDS_TEXT_SCORE"));
 			}
-			else if (pRoundResultsPlr && !pRoundResultsPlr->IsScoreNewValid() && !Game.RoundResults.SettlementScoreIsHidden())
+			else if (pRoundResultsPlr && !pRoundResultsPlr->IsScoreNewValid() && !C4Game::Active().RoundResults.SettlementScoreIsHidden())
 			{
 				// only old score known (e.g., player disconnected)
 				sText = FormatString("{{Ico:Settlement}}<c afafaf>(%d)</c> %s", (int)pRoundResultsPlr->GetScoreOld(), LoadResStr("IDS_TEXT_SCORE"));
@@ -409,7 +409,7 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateScoreLabel(C4PlayerInfo *pInfo)
 		{
 			// Show current league score and projected gain
 			// Don't show if team invisible, so random surprise teams don't get spoiled
-			if (pInfo->IsLeagueProjectedGainValid() && Game.Teams.IsTeamVisible())
+			if (pInfo->IsLeagueProjectedGainValid() && C4Game::Active().Teams.IsTeamVisible())
 				sText = FormatString("%d (%+d)", (int)pInfo->getLeagueScore(), (int)pInfo->GetLeagueProjectedGain());
 			// Show current league score only
 			else
@@ -453,14 +453,14 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateCollapsed()
 	if ((fShownCollapsed = fShouldBeCollapsed))
 	{
 		// calc height
-		iHeight = Application.GraphicsResource.TextFont.GetLineHeight() + 2 * IconLabelSpacing;
+		iHeight = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight() + 2 * IconLabelSpacing;
 		// teamcombo not visible if collapsed
 		if (pTeamCombo) pTeamCombo->SetVisibility(false);
 	}
 	else
 	{
 		// calc height
-		iHeight = Application.GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
+		iHeight = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight() + C4GUI::ComboBox::GetDefaultHeight() + 3 * IconLabelSpacing;
 		// teamcombo visible if not collapsed
 		if (pTeamCombo) pTeamCombo->SetVisibility(true);
 	}
@@ -497,7 +497,7 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContext(C4GUI::Elemen
 	else
 	{
 		// owned players or host can manipulate players
-		if (Application.Network.isHost() || IsLocalClientPlayer())
+		if (C4Application::Instance().Network.isHost() || IsLocalClientPlayer())
 		{
 			// player removal (except for joined script players)
 			if (pInfo->GetType() != C4PT_Script || !pInfo->GetAssociatedSavegamePlayerID())
@@ -509,7 +509,7 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContext(C4GUI::Elemen
 			// color was changed: Add option to assign a new color
 			C4PlayerInfo *pInfo = GetPlayerInfo();
 			assert (pInfo);
-			if (pInfo && pInfo->HasAutoGeneratedColor() && (!Game.Teams.IsTeamColors() || !pInfo->GetTeam()))
+			if (pInfo && pInfo->HasAutoGeneratedColor() && (!C4Game::Active().Teams.IsTeamColors() || !pInfo->GetTeam()))
 			{
 				std::string strNewColor(LoadResStr("IDS_MSG_NEWPLRCOLOR"));
 				pMenu->AddItem(strNewColor.c_str(), LoadResStr("IDS_MSG_NEWPLRCOLOR_DESC"), C4GUI::Ico_Player,
@@ -526,7 +526,7 @@ C4GUI::ContextMenu *C4PlayerInfoListBox::PlayerListItem::OnContextTakeOver(C4GUI
 	// create context menu
 	C4GUI::ContextMenu *pMenu = new C4GUI::ContextMenu();
 	// add options for all own, unassigned players
-	C4ClientPlayerInfos *pkInfo = Application.Network.Players.GetLocalPlayerInfoPacket();
+	C4ClientPlayerInfos *pkInfo = C4Application::Instance().Network.Players.GetLocalPlayerInfoPacket();
 	if (pkInfo)
 	{
 		int32_t i=0; C4PlayerInfo *pInfo;
@@ -550,7 +550,7 @@ void C4PlayerInfoListBox::PlayerListItem::OnCtxTakeOver(C4GUI::Element *pListIte
 	// use player idPlayer to take over this one
 	// this must be processed as a request by the host
 	// some safety first...
-	C4ClientPlayerInfos *pLocalInfo = Application.Network.Players.GetLocalPlayerInfoPacket();
+	C4ClientPlayerInfos *pLocalInfo = C4Application::Instance().Network.Players.GetLocalPlayerInfoPacket();
 	if (!fFreeSavegamePlayer || !idPlayer || !pLocalInfo) return;
 	C4ClientPlayerInfos LocalInfoRequest(*pLocalInfo);
 	C4PlayerInfo *pGrabbingInfo = LocalInfoRequest.GetPlayerInfoByID(idPlayer);
@@ -558,46 +558,46 @@ void C4PlayerInfoListBox::PlayerListItem::OnCtxTakeOver(C4GUI::Element *pListIte
 	// now adjust info packet
 	pGrabbingInfo->SetAssociatedSavegamePlayer(this->idPlayer);
 	// and request this update (host processes it directly)
-	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	C4Application::Instance().Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 }
 
 void C4PlayerInfoListBox::PlayerListItem::OnCtxRemove(C4GUI::Element *pListItem)
 {
 	// only host or own player
-	if (!Application.Network.isEnabled() || (!Application.Network.isHost() && !IsLocalClientPlayer())) return;
+	if (!C4Application::Instance().Network.isEnabled() || (!C4Application::Instance().Network.isHost() && !IsLocalClientPlayer())) return;
 	// remove the player
 	// this must be processed as a request by the host
 	// now change it in its own request packet
-	C4ClientPlayerInfos *pChangeInfo = Game.PlayerInfos.GetInfoByClientID(idClient);
+	C4ClientPlayerInfos *pChangeInfo = C4Game::Active().PlayerInfos.GetInfoByClientID(idClient);
 	if (!pChangeInfo || !idPlayer) return;
 	C4ClientPlayerInfos LocalInfoRequest(*pChangeInfo);
 	if (!LocalInfoRequest.GetPlayerInfoByID(idPlayer)) return;
 	LocalInfoRequest.RemoveInfo(idPlayer);
 	// and request this update (host processes it directly)
-	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	C4Application::Instance().Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 }
 
 void C4PlayerInfoListBox::PlayerListItem::OnCtxNewColor(C4GUI::Element *pListItem)
 {
 	// only host or own player
-	if (!Application.Network.isEnabled() || (!Application.Network.isHost() && !IsLocalClientPlayer())) return;
+	if (!C4Application::Instance().Network.isEnabled() || (!C4Application::Instance().Network.isHost() && !IsLocalClientPlayer())) return;
 	// just send a request to reclaim the original color to the host
 	// the host will deny this and decide on a new color
-	C4ClientPlayerInfos *pChangeInfo = Game.PlayerInfos.GetInfoByClientID(idClient);
+	C4ClientPlayerInfos *pChangeInfo = C4Game::Active().PlayerInfos.GetInfoByClientID(idClient);
 	if (!pChangeInfo || !idPlayer) return;
 	C4ClientPlayerInfos LocalInfoRequest(*pChangeInfo);
 	C4PlayerInfo *pPlrInfo = LocalInfoRequest.GetPlayerInfoByID(idPlayer);
 	if (!pPlrInfo) return;
 	pPlrInfo->SetColor(pPlrInfo->GetOriginalColor());
 	// and request this update (host processes it directly)
-	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	C4Application::Instance().Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 }
 
 void C4PlayerInfoListBox::PlayerListItem::OnTeamComboFill(C4GUI::ComboBox_FillCB *pFiller)
 {
 	// add all possible teams
 	C4Team *pTeam; int32_t i=0;
-	while ((pTeam = Game.Teams.GetTeamByIndex(i++)))
+	while ((pTeam = C4Game::Active().Teams.GetTeamByIndex(i++)))
 		if (!pTeam->IsFull() || GetPlayerInfo()->GetTeam() == pTeam->GetID())
 			pFiller->AddEntry(pTeam->GetName(), pTeam->GetID());
 }
@@ -606,10 +606,10 @@ bool C4PlayerInfoListBox::PlayerListItem::OnTeamComboSelChange(C4GUI::ComboBox *
 {
 	// always return true to mark combo sel as processed, so the GUI won't change the team text
 	// get new team id by name
-	C4Team *pNewTeam = Game.Teams.GetTeamByID(idNewSelection);
+	C4Team *pNewTeam = C4Game::Active().Teams.GetTeamByID(idNewSelection);
 	// some safety first...
 	if (!CanLocalChooseTeam() || !pNewTeam) return true;
-	C4ClientPlayerInfos *pChangeInfo = Game.PlayerInfos.GetInfoByClientID(idClient);
+	C4ClientPlayerInfos *pChangeInfo = C4Game::Active().PlayerInfos.GetInfoByClientID(idClient);
 	if (!pChangeInfo || !idPlayer) return true;
 	// this must be processed as a request by the host
 	// now change it in its own request packet
@@ -618,7 +618,7 @@ bool C4PlayerInfoListBox::PlayerListItem::OnTeamComboSelChange(C4GUI::ComboBox *
 	if (!pChangedInfo) return true;
 	pChangedInfo->SetTeam(pNewTeam->GetID());
 	// and request this update (host processes it directly)
-	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	C4Application::Instance().Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 	// next update will change the combo box text
 	return true;
 }
@@ -666,7 +666,7 @@ void C4PlayerInfoListBox::PlayerListItem::Update()
 
 C4PlayerInfo *C4PlayerInfoListBox::PlayerListItem::GetPlayerInfo() const
 {
-	return fFreeSavegamePlayer ? Game.RestorePlayerInfos.GetPlayerInfoByID(idPlayer) : Game.PlayerInfos.GetPlayerInfoByID(idPlayer);
+	return fFreeSavegamePlayer ? C4Game::Active().RestorePlayerInfos.GetPlayerInfoByID(idPlayer) : C4Game::Active().PlayerInfos.GetPlayerInfoByID(idPlayer);
 }
 
 C4PlayerInfo *C4PlayerInfoListBox::PlayerListItem::GetJoinedInfo() const
@@ -682,7 +682,7 @@ C4PlayerInfo *C4PlayerInfoListBox::PlayerListItem::GetJoinedInfo() const
 	int32_t idSavegameInfo;
 	if ((idSavegameInfo = pInfo->GetAssociatedSavegamePlayerID()))
 		// then return the respective info from savegame recreation list
-		return Game.RestorePlayerInfos.GetPlayerInfoByID(idSavegameInfo);
+		return C4Game::Active().RestorePlayerInfos.GetPlayerInfoByID(idSavegameInfo);
 	// not joined
 	return nullptr;
 }
@@ -692,7 +692,7 @@ bool C4PlayerInfoListBox::PlayerListItem::CanLocalChooseTeam() const
 	// never on savegame players
 	if (fFreeSavegamePlayer || GetJoinedInfo()) return false;
 	// only host or own player
-	if (!Application.Network.isHost() && !IsLocalClientPlayer()) return false;
+	if (!C4Application::Instance().Network.isHost() && !IsLocalClientPlayer()) return false;
 	// finally, only if team settings permit
 	return CanLocalChooseTeams(idPlayer);
 }
@@ -707,7 +707,7 @@ bool C4PlayerInfoListBox::PlayerListItem::IsLocalClientPlayer() const
 
 C4Network2Client *C4PlayerInfoListBox::PlayerListItem::GetNetClient() const
 {
-	return Application.Network.Clients.GetClientByID(idClient);
+	return C4Application::Instance().Network.Clients.GetClientByID(idClient);
 }
 
 
@@ -722,7 +722,7 @@ C4PlayerInfoListBox::ClientListItem::ClientListItem(C4PlayerInfoListBox *pForLis
 	idListItemID.idType = ListItem::ID::PLI_CLIENT;
 	idListItemID.id = idClient;
 	// get height
-	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pStatusIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), GetCurrentStatusIcon());
 	pNameLabel = new C4GUI::Label(rClientInfo.getName(), iIconSize + IconLabelSpacing,0, ALeft, dwClientClr | C4GUI_MessageFontAlpha, nullptr, true, false);
@@ -784,7 +784,7 @@ void C4PlayerInfoListBox::ClientListItem::SetPing(int32_t iToPing)
 void C4PlayerInfoListBox::ClientListItem::UpdateInfo()
 {
 	// update color (always, because it can change silently)
-	SetColor(Application.Network.Players.GetClientChatColor(idClient, true));
+	SetColor(C4Application::Instance().Network.Players.GetClientChatColor(idClient, true));
 	// update activation status
 	fIsShownActive = GetClient() && GetClient()->isActivated();
 	// update status icon
@@ -794,7 +794,7 @@ void C4PlayerInfoListBox::ClientListItem::UpdateInfo()
 C4Client *C4PlayerInfoListBox::ClientListItem::GetClient() const
 {
 	// search (let's hope it exists)
-	return Game.Clients.getClientByID(idClient);
+	return C4Game::Active().Clients.getClientByID(idClient);
 }
 
 bool C4PlayerInfoListBox::ClientListItem::IsLocalClientPlayer() const
@@ -808,13 +808,13 @@ bool C4PlayerInfoListBox::ClientListItem::IsLocalClientPlayer() const
 
 C4Network2Client *C4PlayerInfoListBox::ClientListItem::GetNetClient() const
 {
-	return Application.Network.Clients.GetClientByID(idClient);
+	return C4Application::Instance().Network.Clients.GetClientByID(idClient);
 }
 
 bool C4PlayerInfoListBox::ClientListItem::IsLocal() const
 {
 	// it's local if client ID matches local ID
-	return idClient == Game.Clients.getLocalID();
+	return idClient == C4Game::Active().Clients.getLocalID();
 }
 
 C4GUI::Icons C4PlayerInfoListBox::ClientListItem::GetCurrentStatusIcon()
@@ -837,7 +837,7 @@ C4GUI::Icons C4PlayerInfoListBox::ClientListItem::GetCurrentStatusIcon()
 		}
 	}
 	// info present?
-	C4ClientPlayerInfos *pInfoPacket = Game.PlayerInfos.GetInfoByClientID(idClient);
+	C4ClientPlayerInfos *pInfoPacket = C4Game::Active().PlayerInfos.GetInfoByClientID(idClient);
 	if (!pInfoPacket || !GetClient())
 		// unknown status
 		return C4GUI::Ico_UnknownClient;
@@ -895,13 +895,13 @@ void C4PlayerInfoListBox::ClientListItem::SetSoundIcon()
 C4GUI::ContextMenu *C4PlayerInfoListBox::ClientListItem::OnContext(C4GUI::Element *pListItem, int32_t iX, int32_t iY)
 {
 	// safety
-	if (!Application.Network.isEnabled()) return nullptr;
+	if (!C4Application::Instance().Network.isEnabled()) return nullptr;
 	// get associated client
 	C4Client *pClient = GetClient();
 	// create context menu
 	C4GUI::ContextMenu *pMenu = new C4GUI::ContextMenu();
 	// host options
-	if (Application.Network.isHost() && GetNetClient())
+	if (C4Application::Instance().Network.isHost() && GetNetClient())
 	{
 		std::string strKickDesc(LoadResStr("IDS_NET_KICKCLIENT_DESC"));
 		pMenu->AddItem(LoadResStr("IDS_NET_KICKCLIENT"), strKickDesc.c_str(), C4GUI::Ico_None,
@@ -936,24 +936,24 @@ void C4PlayerInfoListBox::ClientListItem::OnCtxIgnore(C4GUI::Element *pListItem)
 void C4PlayerInfoListBox::ClientListItem::OnCtxKick(C4GUI::Element *pListItem)
 {
 	// host only
-	if (!Application.Network.isEnabled() || !Application.Network.isHost()) return;
+	if (!C4Application::Instance().Network.isEnabled() || !C4Application::Instance().Network.isHost()) return;
 	// add control
-	Game.Clients.CtrlRemove(GetClient(), LoadResStr("IDS_MSG_KICKFROMLOBBY"));
+	C4Game::Active().Clients.CtrlRemove(GetClient(), LoadResStr("IDS_MSG_KICKFROMLOBBY"));
 }
 
 void C4PlayerInfoListBox::ClientListItem::OnCtxActivate(C4GUI::Element *pListItem)
 {
 	// host only
 	C4Client *pClient = GetClient();
-	if (!Application.Network.isEnabled() || !Application.Network.isHost() || !pClient) return;
+	if (!C4Application::Instance().Network.isEnabled() || !C4Application::Instance().Network.isHost() || !pClient) return;
 	// add control
-	Application.Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(idClient, CUT_Activate, !pClient->isActivated()), CDT_Sync);
+	C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(idClient, CUT_Activate, !pClient->isActivated()), CDT_Sync);
 }
 
 void C4PlayerInfoListBox::ClientListItem::OnCtxInfo(C4GUI::Element *pListItem)
 {
 	// show client info dialog
-	Application.pGUI->ShowRemoveDlg(new C4Network2ClientDlg(idClient));
+	C4Application::Instance().pGUI->ShowRemoveDlg(new C4Network2ClientDlg(idClient));
 }
 
 void C4PlayerInfoListBox::ClientListItem::OnBtnAddPlr(C4GUI::Control *btn)
@@ -976,7 +976,7 @@ C4PlayerInfoListBox::TeamListItem::TeamListItem(C4PlayerInfoListBox *pForListBox
 		szTeamName = LoadResStr("IDS_MSG_RNDTEAM");
 	else
 	{
-		pTeam = Game.Teams.GetTeamByID(idTeam); assert(pTeam);
+		pTeam = C4Game::Active().Teams.GetTeamByID(idTeam); assert(pTeam);
 		if (pTeam) szTeamName = pTeam->GetName(); else szTeamName = "INTERNAL TEAM ERROR";
 	}
 	// set ID
@@ -986,12 +986,12 @@ C4PlayerInfoListBox::TeamListItem::TeamListItem(C4PlayerInfoListBox *pForListBox
 	int32_t iIconSize; CStdFont *pFont;
 	if (!fEvaluation)
 	{
-		pFont = &Application.GraphicsResource.TextFont;
+		pFont = &C4Application::Instance().GraphicsResource.TextFont;
 		iIconSize = pFont->GetLineHeight();
 	}
 	else
 	{
-		pFont = &Application.GraphicsResource.TitleFont;
+		pFont = &C4Application::Instance().GraphicsResource.TitleFont;
 		iIconSize = C4SymbolSize; // C4PictureSize doesn't fit...
 	}
 	// create subcomponents
@@ -1001,7 +1001,7 @@ C4PlayerInfoListBox::TeamListItem::TeamListItem(C4PlayerInfoListBox *pForListBox
 	{
 		C4FacetSurface fctSymbol;
 		fctSymbol.Create(C4SymbolSize,C4SymbolSize);
-		Game.DrawTextSpecImage(fctSymbol, pTeam->GetIconSpec(), nullptr, pTeam->GetColor());
+		C4Game::Active().DrawTextSpecImage(fctSymbol, pTeam->GetIconSpec(), nullptr, pTeam->GetColor());
 		pIcon->GetMFacet().GrabFrom(fctSymbol);
 	}
 	// calc own bounds
@@ -1037,11 +1037,11 @@ void C4PlayerInfoListBox::TeamListItem::UpdateOwnPos()
 	// evaluation: Center team label
 	if (pList->IsEvaluation())
 	{
-		int32_t iTotalWdt = pIcon->GetBounds().Wdt + IconLabelSpacing + Application.GraphicsResource.TitleFont.GetTextWidth(pNameLabel->GetText());
+		int32_t iTotalWdt = pIcon->GetBounds().Wdt + IconLabelSpacing + C4Application::Instance().GraphicsResource.TitleFont.GetTextWidth(pNameLabel->GetText());
 		C4GUI::ComponentAligner caAll(GetContainedClientRect(), 0,0);
 		C4GUI::ComponentAligner caBounds(caAll.GetCentered(iTotalWdt, caAll.GetInnerHeight()), 0,0);
 		pIcon->SetBounds(caBounds.GetFromLeft(pIcon->GetBounds().Wdt, pIcon->GetBounds().Hgt));
-		pNameLabel->SetBounds(caBounds.GetCentered(caBounds.GetInnerWidth(), Application.GraphicsResource.TitleFont.GetLineHeight()));
+		pNameLabel->SetBounds(caBounds.GetCentered(caBounds.GetInnerWidth(), C4Application::Instance().GraphicsResource.TitleFont.GetLineHeight()));
 	}
 }
 
@@ -1050,10 +1050,10 @@ void C4PlayerInfoListBox::TeamListItem::MoveLocalPlayersIntoTeam()
 	// check if changing teams is allowed
 	if (!CanLocalChooseTeams()) return;
 	// safety: Clicked team must exist
-	if (!Game.Teams.GetTeamByID(idTeam)) return;
+	if (!C4Game::Active().Teams.GetTeamByID(idTeam)) return;
 	// get local client to change teams of
 	bool fAnyChange = false;
-	C4ClientPlayerInfos *pChangeInfo = Game.PlayerInfos.GetInfoByClientID(Game.Clients.getLocalID());
+	C4ClientPlayerInfos *pChangeInfo = C4Game::Active().PlayerInfos.GetInfoByClientID(C4Game::Active().Clients.getLocalID());
 	if (!pChangeInfo) return;
 	// this must be processed as a request by the host
 	// now change it in its own request packet
@@ -1068,7 +1068,7 @@ void C4PlayerInfoListBox::TeamListItem::MoveLocalPlayersIntoTeam()
 			}
 	if (!fAnyChange) return;
 	// and request this update (host processes it directly)
-	Application.Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
+	C4Application::Instance().Network.Players.RequestPlayerInfoUpdate(LocalInfoRequest);
 	// next update will move the player labels
 }
 
@@ -1077,7 +1077,7 @@ void C4PlayerInfoListBox::TeamListItem::Update()
 	// evaluation: update color by team winning status
 	if (pList->IsEvaluation())
 	{
-		C4Team *pTeam = Game.Teams.GetTeamByID(idTeam);
+		C4Team *pTeam = C4Game::Active().Teams.GetTeamByID(idTeam);
 		if (pTeam && pTeam->HasWon())
 		{
 			pNameLabel->SetColor(C4GUI_WinningTextColor, false);
@@ -1100,7 +1100,7 @@ C4PlayerInfoListBox::FreeSavegamePlayersListItem::FreeSavegamePlayersListItem(C4
 	idListItemID.idType = ListItem::ID::PLI_SAVEGAMEPLR;
 	idListItemID.id = 0;
 	// get height
-	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_SavegamePlayer);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), iIconSize + IconLabelSpacing,0, ALeft);
@@ -1135,12 +1135,12 @@ C4PlayerInfoListBox::ScriptPlayersListItem::ScriptPlayersListItem(C4PlayerInfoLi
 	idListItemID.idType = ListItem::ID::PLI_SCRIPTPLR;
 	idListItemID.id = 0;
 	// get height
-	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_Record);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_CTL_SCRIPTPLAYERS"), iIconSize + IconLabelSpacing,0, ALeft);
 	btnAddPlayer = nullptr;
-	if (Application.Control.isCtrlHost())
+	if (C4Application::Instance().Control.isCtrlHost())
 	{
 		btnAddPlayer = new C4GUI::CallbackButton<ScriptPlayersListItem, C4GUI::IconButton>(C4GUI::Ico_AddPlr, C4Rect(0, 0, iIconSize, iIconSize), 'A' /* 2do TODO */, &ScriptPlayersListItem::OnBtnAddPlr, this);
 	}
@@ -1172,7 +1172,7 @@ void C4PlayerInfoListBox::ScriptPlayersListItem::Update()
 	// player join button: Visible if there's still some room for script players
 	if (btnAddPlayer)
 	{
-		bool fCanJoinScriptPlayers = (Game.Teams.GetMaxScriptPlayers() - Game.PlayerInfos.GetActiveScriptPlayerCount(true, true) > 0);
+		bool fCanJoinScriptPlayers = (C4Game::Active().Teams.GetMaxScriptPlayers() - C4Game::Active().PlayerInfos.GetActiveScriptPlayerCount(true, true) > 0);
 		btnAddPlayer->SetVisibility(fCanJoinScriptPlayers);
 	}
 }
@@ -1180,16 +1180,16 @@ void C4PlayerInfoListBox::ScriptPlayersListItem::Update()
 void C4PlayerInfoListBox::ScriptPlayersListItem::OnBtnAddPlr(C4GUI::Control *btn)
 {
 	// safety
-	int32_t iCurrScriptPlrCount = Game.PlayerInfos.GetActiveScriptPlayerCount(true, true);
-	bool fCanJoinScriptPlayers = (Game.Teams.GetMaxScriptPlayers() - iCurrScriptPlrCount > 0);
+	int32_t iCurrScriptPlrCount = C4Game::Active().PlayerInfos.GetActiveScriptPlayerCount(true, true);
+	bool fCanJoinScriptPlayers = (C4Game::Active().Teams.GetMaxScriptPlayers() - iCurrScriptPlrCount > 0);
 	if (!fCanJoinScriptPlayers) return;
-	if (!Application.Control.isCtrlHost()) return;
+	if (!C4Application::Instance().Control.isCtrlHost()) return;
 	// request a script player join
 	auto pScriptPlrInfo = std::make_unique<C4PlayerInfo>();
-	pScriptPlrInfo->SetAsScriptPlayer(Game.Teams.GetScriptPlayerName().c_str(), GenerateRandomPlayerColor(iCurrScriptPlrCount), 0, C4ID::None);
+	pScriptPlrInfo->SetAsScriptPlayer(C4Game::Active().Teams.GetScriptPlayerName().c_str(), GenerateRandomPlayerColor(iCurrScriptPlrCount), 0, C4ID::None);
 	C4ClientPlayerInfos JoinPkt(nullptr, true, std::move(pScriptPlrInfo));
 	// add to queue!
-	Game.PlayerInfos.DoPlayerInfoUpdate(&JoinPkt);
+	C4Game::Active().PlayerInfos.DoPlayerInfoUpdate(&JoinPkt);
 }
 
 
@@ -1202,7 +1202,7 @@ C4PlayerInfoListBox::ReplayPlayersListItem::ReplayPlayersListItem(C4PlayerInfoLi
 	idListItemID.idType = ListItem::ID::PLI_REPLAY;
 	idListItemID.id = 0;
 	// get height
-	int32_t iIconSize = Application.GraphicsResource.TextFont.GetLineHeight();
+	int32_t iIconSize = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	// create subcomponents
 	pIcon = new C4GUI::Icon(C4Rect(0, 0, iIconSize, iIconSize), C4GUI::Ico_Record);
 	pNameLabel = new C4GUI::Label(LoadResStr("IDS_MSG_REPLAYPLRS"), iIconSize + IconLabelSpacing,0, ALeft);
@@ -1301,7 +1301,7 @@ void C4PlayerInfoListBox::Update()
 	{
 	case PILBM_LobbyTeamSort:
 		// sort by team
-		if (Game.Teams.CanLocalSeeTeam())
+		if (C4Game::Active().Teams.CanLocalSeeTeam())
 			UpdatePlayersByTeam(&pCurrInList);
 		else
 			UpdatePlayersByRandomTeam(&pCurrInList);
@@ -1310,7 +1310,7 @@ void C4PlayerInfoListBox::Update()
 	case PILBM_LobbyClientSort:
 		// sort by client
 		// replay players first?
-		if (Game.C4S.Head.Replay) UpdateReplayPlayers(&pCurrInList);
+		if (C4Game::Active().C4S.Head.Replay) UpdateReplayPlayers(&pCurrInList);
 		// script controlled players from the main list
 		UpdateScriptPlayers(&pCurrInList);
 		// regular players
@@ -1338,11 +1338,11 @@ void C4PlayerInfoListBox::Update()
 	if (!fIsCollapsed && IsScrollingActive() && !IsEvaluation())
 	{
 		// then collapse it, and update window
-		iMaxUncollapsedPlayers = Game.PlayerInfos.GetPlayerCount()-1;
+		iMaxUncollapsedPlayers = C4Game::Active().PlayerInfos.GetPlayerCount()-1;
 		fIsCollapsed = true;
 		Update(); // recursive call!
 	}
-	else if (fIsCollapsed && Game.PlayerInfos.GetPlayerCount() <= iMaxUncollapsedPlayers)
+	else if (fIsCollapsed && C4Game::Active().PlayerInfos.GetPlayerCount() <= iMaxUncollapsedPlayers)
 	{
 		// player count dropped below collapse-limit: uncollapse
 		// note that this may again cause a collapse after that update, if scrolling was still necessary
@@ -1355,7 +1355,7 @@ void C4PlayerInfoListBox::Update()
 void C4PlayerInfoListBox::UpdateSavegamePlayers(ListItem **ppCurrInList)
 {
 	// add unassociated savegame players (script players excluded)
-	if (Game.RestorePlayerInfos.GetActivePlayerCount(true) - Game.RestorePlayerInfos.GetActiveScriptPlayerCount(true, true))
+	if (C4Game::Active().RestorePlayerInfos.GetActivePlayerCount(true) - C4Game::Active().RestorePlayerInfos.GetActiveScriptPlayerCount(true, true))
 	{
 		// caption
 		if (!PlrListItemUpdate(ListItem::ID::PLI_SAVEGAMEPLR, 0, ppCurrInList))
@@ -1363,11 +1363,11 @@ void C4PlayerInfoListBox::UpdateSavegamePlayers(ListItem **ppCurrInList)
 		// the players
 		bool fAnyPlayers = false;
 		C4PlayerInfo *pInfo; int32_t iInfoID=0;
-		while ((pInfo = Game.RestorePlayerInfos.GetNextPlayerInfoByID(iInfoID)))
+		while ((pInfo = C4Game::Active().RestorePlayerInfos.GetNextPlayerInfoByID(iInfoID)))
 		{
 			iInfoID = pInfo->GetID();
 			// skip assigned
-			if (Game.PlayerInfos.GetPlayerInfoBySavegameID(iInfoID)) continue;
+			if (C4Game::Active().PlayerInfos.GetPlayerInfoBySavegameID(iInfoID)) continue;
 			// skip script controlled - those are put into the script controlled player list
 			if (pInfo->GetType() == C4PT_Script) continue;
 			// players are in the list
@@ -1389,7 +1389,7 @@ void C4PlayerInfoListBox::UpdateReplayPlayers(ListItem **ppCurrInList)
 		new ReplayPlayersListItem(this, *ppCurrInList);
 	// players
 	C4PlayerInfo *pInfo; int32_t iInfoID=0;
-	while ((pInfo = Game.PlayerInfos.GetNextPlayerInfoByID(iInfoID)))
+	while ((pInfo = C4Game::Active().PlayerInfos.GetNextPlayerInfoByID(iInfoID)))
 	{
 		if (pInfo->IsInvisible()) continue;
 		iInfoID = pInfo->GetID();
@@ -1405,14 +1405,14 @@ void C4PlayerInfoListBox::UpdateScriptPlayers(ListItem **ppCurrInList)
 	// script controlled players from the main list
 	// processing the restore list would be redundant, because all script players should have been taken over by a new script player join automatically
 	// also show the label if script players can be joined
-	if (Game.Teams.GetMaxScriptPlayers() || Game.PlayerInfos.GetActiveScriptPlayerCount(true, false))
+	if (C4Game::Active().Teams.GetMaxScriptPlayers() || C4Game::Active().PlayerInfos.GetActiveScriptPlayerCount(true, false))
 	{
 		// header
 		if (!PlrListItemUpdate(ListItem::ID::PLI_SCRIPTPLR, 0, ppCurrInList))
 			new ScriptPlayersListItem(this, *ppCurrInList);
 		// players
 		C4PlayerInfo *pInfo; int32_t iClientIdx=0; C4ClientPlayerInfos *pInfos;
-		while ((pInfos = Game.PlayerInfos.GetIndexedInfo(iClientIdx++)))
+		while ((pInfos = C4Game::Active().PlayerInfos.GetIndexedInfo(iClientIdx++)))
 		{
 			int32_t iInfoIdx=0;
 			while ((pInfo = pInfos->GetPlayerInfo(iInfoIdx++)))
@@ -1433,19 +1433,19 @@ void C4PlayerInfoListBox::UpdatePlayersByTeam(ListItem **ppCurrInList)
 {
 	// sort by team
 	C4Team *pTeam; int32_t i=0;
-	while ((pTeam = Game.Teams.GetTeamByIndex(i++)))
+	while ((pTeam = C4Game::Active().Teams.GetTeamByIndex(i++)))
 	{
 		// no empty teams that are not used
-		if (Game.Teams.IsAutoGenerateTeams() && !pTeam->GetPlayerCount()) continue;
+		if (C4Game::Active().Teams.IsAutoGenerateTeams() && !pTeam->GetPlayerCount()) continue;
 		// the team label
 		if (!PlrListItemUpdate(ListItem::ID::PLI_TEAM, pTeam->GetID(), ppCurrInList))
 			new TeamListItem(this, pTeam->GetID(), *ppCurrInList);
 		// players for this team
 		int32_t idPlr, j=0; int32_t idClient; C4Client *pClient; C4PlayerInfo *pPlrInfo;
 		while ((idPlr = pTeam->GetIndexedPlayer(j++)))
-			if ((pPlrInfo = Game.PlayerInfos.GetPlayerInfoByID(idPlr, &idClient)))
+			if ((pPlrInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(idPlr, &idClient)))
 				if (!pPlrInfo->IsInvisible())
-					if ((pClient=Game.Clients.getClientByID(idClient)) && pClient->isActivated())
+					if ((pClient=C4Game::Active().Clients.getClientByID(idClient)) && pClient->isActivated())
 						if (!PlrListItemUpdate(ListItem::ID::PLI_PLAYER, idPlr, ppCurrInList))
 							new PlayerListItem(this, idClient, idPlr, false, *ppCurrInList);
 	}
@@ -1456,11 +1456,11 @@ void C4PlayerInfoListBox::UpdatePlayersByRandomTeam(ListItem **ppCurrInList)
 	// team sort but teams set to random and invisible: Show all players within one "Random Team"-label
 	bool fTeamLabelPut = false;
 	C4Client *pClient = nullptr;
-	while ((pClient = Game.Clients.getClient(pClient)))
+	while ((pClient = C4Game::Active().Clients.getClient(pClient)))
 	{
 		// player infos for this client - not for deactivated, and never in replays
-		if (Game.C4S.Head.Replay || !pClient->isActivated()) continue;
-		C4ClientPlayerInfos *pInfoPacket = Game.PlayerInfos.GetInfoByClientID(pClient->getID());
+		if (C4Game::Active().C4S.Head.Replay || !pClient->isActivated()) continue;
+		C4ClientPlayerInfos *pInfoPacket = C4Game::Active().PlayerInfos.GetInfoByClientID(pClient->getID());
 		if (pInfoPacket)
 		{
 			C4PlayerInfo *pPlrInfo; int32_t i=0;
@@ -1484,15 +1484,15 @@ void C4PlayerInfoListBox::UpdatePlayersByClient(ListItem **ppCurrInList)
 {
 	// regular players
 	C4Client *pClient = nullptr;
-	while ((pClient = Game.Clients.getClient(pClient)))
+	while ((pClient = C4Game::Active().Clients.getClient(pClient)))
 	{
 		// the client label
 		if (!PlrListItemUpdate(ListItem::ID::PLI_CLIENT, pClient->getID(), ppCurrInList))
 			new ClientListItem(this, pClient->getCore(), *ppCurrInList);
 		// player infos for this client - not for observers, and never in replays
 		// could also check for activated here. However, non-observers will usually be activated later and thus be using their players
-		if (Game.C4S.Head.Replay || pClient->isObserver()) continue;
-		C4ClientPlayerInfos *pInfoPacket = Game.PlayerInfos.GetInfoByClientID(pClient->getID());
+		if (C4Game::Active().C4S.Head.Replay || pClient->isObserver()) continue;
+		C4ClientPlayerInfos *pInfoPacket = C4Game::Active().PlayerInfos.GetInfoByClientID(pClient->getID());
 		if (pInfoPacket)
 		{
 			C4PlayerInfo *pPlrInfo; int32_t i=0;
@@ -1533,13 +1533,13 @@ void C4PlayerInfoListBox::UpdatePlayersByEvaluation(ListItem **ppCurrInList, boo
 		if (iTeamFilter)
 		{
 			// Team filter mode: Add only players of specified team
-			UpdatePlayersByEvaluation(ppCurrInList, Game.Teams.GetTeamByID(iTeamFilter), eAddMode);
+			UpdatePlayersByEvaluation(ppCurrInList, C4Game::Active().Teams.GetTeamByID(iTeamFilter), eAddMode);
 		}
 		else
 		{
 			// Normal mode: Add all teams of winning status
 			C4Team *pTeam; int32_t i=0;
-			while ((pTeam = Game.Teams.GetTeamByIndex(i++)))
+			while ((pTeam = C4Game::Active().Teams.GetTeamByIndex(i++)))
 			{
 				UpdatePlayersByEvaluation(ppCurrInList, pTeam, eAddMode);
 			}
@@ -1556,7 +1556,7 @@ void C4PlayerInfoListBox::UpdatePlayersByEvaluation(ListItem **ppCurrInList, C4T
 	// now add all matching players
 	int32_t iTeamID = pTeam ? pTeam->GetID() : 0;
 	C4ClientPlayerInfos *pInfoPacket; int32_t iClient=0;
-	while ((pInfoPacket = Game.PlayerInfos.GetIndexedInfo(iClient++)))
+	while ((pInfoPacket = C4Game::Active().PlayerInfos.GetIndexedInfo(iClient++)))
 	{
 		C4PlayerInfo *pPlrInfo; int32_t i=0;
 		while ((pPlrInfo = pInfoPacket->GetPlayerInfo(i++)))

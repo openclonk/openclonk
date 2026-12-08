@@ -962,7 +962,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 	assert(IsValidUtf8(szText));
 	// set blit color
 	uint32_t dwOldModClr;
-	bool fWasModulated = Application.pDraw->GetBlitModulation(dwOldModClr);
+	bool fWasModulated = C4Application::Instance().pDraw->GetBlitModulation(dwOldModClr);
 	if (fWasModulated) ModulateClr(dwColor, dwOldModClr);
 	// get alpha fade percentage
 	uint32_t dwAlphaMod = std::min<uint32_t>(((dwColor >> 0x18) * 0xff) / 0xaf, 255) << 0x18 | 0xffffff;
@@ -1002,7 +1002,7 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 	// Snap glyphs to screen pixels if texture pixels map 1:1 to screen pixels.
 	// The target may be zoomed (e.g. GUI drawn zoomed), so snap in screen space.
 	ZoomData DrawZoom;
-	Application.pDraw->GetZoom(&DrawZoom);
+	C4Application::Instance().pDraw->GetZoom(&DrawZoom);
 	const float fScreenZoom = DrawZoom.Zoom > 0.0f ? DrawZoom.Zoom : 1.0f;
 	const bool fSnapToPixels = std::fabs(fZoom * fScreenZoom - 1.0f) < 0.001f;
 	auto snapX = [&](float x) { return std::floor((x - DrawZoom.X) * fScreenZoom + 0.5f) / fScreenZoom + DrawZoom.X; };
@@ -1119,18 +1119,18 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 			const uint32_t textAlpha = (item.color >> 24) & 0xffu;
 			const uint32_t shadowAlpha = (textAlpha * 225u) / 255u;
 			if (!shadowAlpha) continue;
-			Application.pDraw->ActivateBlitModulation(shadowAlpha << 24);
+			C4Application::Instance().pDraw->ActivateBlitModulation(shadowAlpha << 24);
 			if (item.hasTransform)
 			{
 				C4DrawTransform shadowTrf = item.transform;
 				shadowTrf.mat[2] += shadowOff;
 				shadowTrf.mat[5] += shadowOff;
-				Application.pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
+				C4Application::Instance().pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
 				            sfcDest, item.x, item.y, item.w, item.h, true, &shadowTrf);
 			}
 			else
 			{
-				Application.pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
+				C4Application::Instance().pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
 				            sfcDest, item.x + shadowOff, item.y + shadowOff, item.w, item.h, true, nullptr);
 			}
 		}
@@ -1142,26 +1142,26 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 		if (!item.imgTag.empty())
 		{
 			if (item.modulateImage)
-				Application.pDraw->ActivateBlitModulation(item.color);
+				C4Application::Instance().pDraw->ActivateBlitModulation(item.color);
 			else
-				Application.pDraw->DeactivateBlitModulation();
+				C4Application::Instance().pDraw->DeactivateBlitModulation();
 			C4Facet fct;
 			fct.Set(sfcDest, item.x, item.y, item.w, item.h);
 			pCustomImages->DrawFontImage(item.imgTag.c_str(), fct, item.hasTransform ? &item.transform : nullptr);
 		}
 		else
 		{
-			Application.pDraw->ActivateBlitModulation(item.color);
-			Application.pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
+			C4Application::Instance().pDraw->ActivateBlitModulation(item.color);
+			C4Application::Instance().pDraw->Blit(item.facet.Surface, float(item.facet.X), float(item.facet.Y), float(item.facet.Wdt), float(item.facet.Hgt),
 			            sfcDest, item.x, item.y, item.w, item.h, true, item.hasTransform ? &item.transform : nullptr);
 		}
 	}
 
 	// reset blit modulation
 	if (fWasModulated)
-		Application.pDraw->ActivateBlitModulation(dwOldModClr);
+		C4Application::Instance().pDraw->ActivateBlitModulation(dwOldModClr);
 	else
-		Application.pDraw->DeactivateBlitModulation();
+		C4Application::Instance().pDraw->DeactivateBlitModulation();
 #endif
 }
 

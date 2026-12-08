@@ -77,23 +77,23 @@ protected:
 	volatile int32_t iControlSent, iControlReady;
 
 	// control list
-	C4GameControlPacket *pCtrlStack;
+	C4GameControlPacket *pCtrlStack{nullptr};
 	CStdCSec CtrlCSec;
 
 	// list of clients (activated only!)
-	C4GameControlClient *pClients;
+	C4GameControlClient *pClients{nullptr};
 	CStdCSec ClientsCSec;
 
 	// holds control that needs to be executed synchronized (main thread only)
 	C4Control SyncControl;
-	C4GameControlPacket *pSyncCtrlQueue;
+	C4GameControlPacket *pSyncCtrlQueue{nullptr};
 
 	// control request timing
 	C4TimeMilliseconds tNextControlRequest;
 
 	// links
 	C4GameControl *const pParent;
-	C4Network2 *pNetwork;
+	C4Network2 *pNetwork{nullptr};
 
 public:
 	bool IsEnabled() const { return fEnabled; }

@@ -241,7 +241,7 @@ void C4ConsoleGUI::DoEnableControls(bool fEnable)
 {
 	if (!Active) return;
 	state->SetEnabled(fEnable);
-	state->SetLandscapeMode(Game.Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes); // initial setting
+	state->SetLandscapeMode(C4Game::Active().Landscape.GetMode(), C4Game::Active().C4S.Landscape.FlatChunkShapes); // initial setting
 	// If disabling controls, also stop translation editing
 	if (!fEnable) state->translation_overview_dialogue.reset();
 }
@@ -276,7 +276,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.foregroundMatTexComboBox->addItem(QString(C4TLS_MatSky));
 	QStringList items;
 	const C4TexMapEntry *entry; int32_t i = 0;
-	while ((entry = Game.TextureMap.GetEntry(i++)))
+	while ((entry = C4Game::Active().TextureMap.GetEntry(i++)))
 	{
 		if (!entry->isNull())
 		{
@@ -296,7 +296,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.backgroundMatTexComboBox->addItem(QString(C4TLS_MatSky));
 	items.clear();
 	i = 0;
-	while ((entry = Game.TextureMap.GetEntry(i++)))
+	while ((entry = C4Game::Active().TextureMap.GetEntry(i++)))
 	{
 		if (!entry->isNull())
 		{
@@ -313,7 +313,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.backgroundMatTexComboBox->addItem(QString("----------"));
 	items.clear();
 	i = 0;
-	while ((entry = Game.TextureMap.GetEntry(i++)))
+	while ((entry = C4Game::Active().TextureMap.GetEntry(i++)))
 	{
 		if (!entry->isNull())
 		{
@@ -423,7 +423,7 @@ void C4ConsoleGUI::EditGraphControl(const class C4ControlEditGraph *control)
 void C4ToolsDlg::UpdateToolCtrls()
 {
 	// Set selected drawing tool
-	if (Application.Console.Active) Application.Console.state->SetDrawingTool(Tool);
+	if (C4Application::Instance().Console.Active) C4Application::Instance().Console.state->SetDrawingTool(Tool);
 }
 
 void C4ToolsDlg::UpdateTextures() { /* Textures are done with materials */ }
@@ -432,24 +432,24 @@ void C4ToolsDlg::NeedPreviewUpdate() { /* No preview */}
 void C4ToolsDlg::InitGradeCtrl()
 {
 	// Update current grade
-	if (Application.Console.Active) Application.Console.state->ui.drawSizeSlider->setValue(Grade);
+	if (C4Application::Instance().Console.Active) C4Application::Instance().Console.state->ui.drawSizeSlider->setValue(Grade);
 }
 
 bool C4ToolsDlg::PopMaterial()
 {
 	// Show material selection
-	if (!Application.Console.Active) return false;
-	Application.Console.state->ui.foregroundMatTexComboBox->setFocus();
-	Application.Console.state->ui.foregroundMatTexComboBox->showPopup();
+	if (!C4Application::Instance().Console.Active) return false;
+	C4Application::Instance().Console.state->ui.foregroundMatTexComboBox->setFocus();
+	C4Application::Instance().Console.state->ui.foregroundMatTexComboBox->showPopup();
 	return true;
 }
 
 bool C4ToolsDlg::PopTextures()
 {
 	// Show texture selection
-	if (!Application.Console.Active) return false;
-	Application.Console.state->ui.foregroundMatTexComboBox->setFocus();
-	Application.Console.state->ui.foregroundMatTexComboBox->showPopup();
+	if (!C4Application::Instance().Console.Active) return false;
+	C4Application::Instance().Console.state->ui.foregroundMatTexComboBox->setFocus();
+	C4Application::Instance().Console.state->ui.foregroundMatTexComboBox->showPopup();
 	return true;
 }
 
@@ -458,7 +458,7 @@ void C4ToolsDlg::UpdateIFTControls() { /* not using IFT */ }
 void C4ToolsDlg::UpdateLandscapeModeCtrls()
 {
 	// Update button down states for landscape mode
-	if (Application.Console.Active) Application.Console.state->SetLandscapeMode(Game.Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes);
+	if (C4Application::Instance().Console.Active) C4Application::Instance().Console.state->SetLandscapeMode(C4Game::Active().Landscape.GetMode(), C4Game::Active().C4S.Landscape.FlatChunkShapes);
 }
 
 

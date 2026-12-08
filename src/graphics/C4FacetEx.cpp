@@ -151,7 +151,7 @@ bool C4FacetSurface::CopyFromSfcMaxSize(C4Surface &srcSfc, int32_t iMaxSize, uin
 		}
 		if (dwColor) srcSfc.SetClr(dwColor);
 		Create(iTargetWdt, iTargetHgt);
-		Application.pDraw->Blit(&srcSfc, 0.0f,0.0f,float(fctSource.Wdt),float(fctSource.Hgt),
+		C4Application::Instance().pDraw->Blit(&srcSfc, 0.0f,0.0f,float(fctSource.Wdt),float(fctSource.Hgt),
 		              &Face, 0,0,iTargetWdt,iTargetHgt);
 	}
 	Set(&Face, 0,0, Face.Wdt, Face.Hgt);
@@ -160,8 +160,8 @@ bool C4FacetSurface::CopyFromSfcMaxSize(C4Surface &srcSfc, int32_t iMaxSize, uin
 
 void C4FacetSurface::Grayscale(int32_t iOffset)
 {
-	if (!Application.pDraw || !Surface || !Wdt || !Hgt) return;
-	Application.pDraw->Grayscale(Surface, iOffset);
+	if (!C4Application::Instance().pDraw || !Surface || !Wdt || !Hgt) return;
+	C4Application::Instance().pDraw->Grayscale(Surface, iOffset);
 }
 
 bool C4FacetSurface::EnsureOwnSurface()

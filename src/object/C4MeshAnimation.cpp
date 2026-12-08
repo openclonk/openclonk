@@ -150,15 +150,15 @@ bool C4ValueProviderConst::Execute()
 }
 
 C4ValueProviderLinear::C4ValueProviderLinear(C4Real pos, C4Real begin, C4Real end, int32_t length, C4AnimationEnding ending):
-		Begin(begin), End(end), Length(length), Ending(ending), LastTick(Game.FrameCounter)
+		Begin(begin), End(end), Length(length), Ending(ending), LastTick(C4Game::Active().FrameCounter)
 {
 	Value = pos;
 }
 
 bool C4ValueProviderLinear::Execute()
 {
-	Value += (End - Begin) * itofix(Game.FrameCounter - LastTick) / Length;
-	LastTick = Game.FrameCounter;
+	Value += (End - Begin) * itofix(C4Game::Active().FrameCounter - LastTick) / Length;
+	LastTick = C4Game::Active().FrameCounter;
 
 	assert( (End >= Begin && Value >= Begin) || (End <= Begin && Value <= Begin));
 	while ( (End > Begin && Value > End) || (End < Begin && Value < End))
@@ -210,7 +210,7 @@ void C4ValueProviderLinear::CompileFunc(StdCompiler* pComp)
 	// date (current frame) when saving by running Execute(). This could
 	// even be done in the base class.
 	if(pComp->isDeserializer())
-		if(LastTick > Game.FrameCounter)
+		if(LastTick > C4Game::Active().FrameCounter)
 			LastTick = 0;
 }
 

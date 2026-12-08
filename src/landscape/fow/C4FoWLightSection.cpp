@@ -136,10 +136,10 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 {
 	// Transform rectangle into our coordinate system
 	C4Rect Rect = rtransRect(RectIn);
-	C4Rect Bounds = rtransRect(C4Rect(0,0,Game.Landscape.GetWidth(),Game.Landscape.GetHeight()));
+	C4Rect Bounds = rtransRect(C4Rect(0,0,C4Game::Active().Landscape.GetWidth(),C4Game::Active().Landscape.GetHeight()));
 
 #ifdef LIGHT_DEBUG
-	if (!::Game.iTick255) {
+	if (!C4Game::Active().iTick255) {
 		LogSilentF("Full beam list:");
 		std::string beamsString;
 		for(C4FoWBeam *beam = pBeams; beam; beam = beam->getNext()) {
@@ -251,10 +251,10 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 					continue;
 
 				// Fast free?
-				if (!Game.Landscape._FastSolidCheck(transX(x,y), transY(x,y)))
+				if (!C4Game::Active().Landscape._FastSolidCheck(transX(x,y), transY(x,y)))
 				{
 					if (a == 1)
-						x = rtransX(Game.Landscape.FastSolidCheckNextX(transX(x,y)) - 1, 0);
+						x = rtransX(C4Game::Active().Landscape.FastSolidCheckNextX(transX(x,y)) - 1, 0);
 					continue;
 				}
 

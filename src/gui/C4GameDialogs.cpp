@@ -46,21 +46,21 @@ C4AbortGameDialog::~C4AbortGameDialog()
 
 void C4AbortGameDialog::OnShown()
 {
-	if (!Application.Network.isEnabled())
+	if (!C4Application::Instance().Network.isEnabled())
 	{
 		fGameHalted = true;
-		Game.HaltCount++;
+		C4Game::Active().HaltCount++;
 	}
 }
 
 void C4AbortGameDialog::OnClosed(bool fOK)
 {
 	if (fGameHalted)
-		Game.HaltCount--;
+		C4Game::Active().HaltCount--;
 	// inherited
 	typedef C4GUI::ConfirmationDialog Base;
 	Base::OnClosed(fOK);
 	// abort
 	if (fOK)
-		Game.Abort();
+		C4Game::Active().Abort();
 }

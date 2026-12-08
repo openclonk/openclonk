@@ -39,10 +39,10 @@ class C4Network2Players;
 class C4Network2Players
 {
 private:
-	class C4PlayerInfoList &rInfoList;  // list of player infos - points to Game.PlayerInfos
+	class C4PlayerInfoList &rInfoList() const; // list of player infos - points to Game.PlayerInfos
 
 public:
-	C4Network2Players();     // ctor
+	C4Network2Players() = default;     // ctor
 	~C4Network2Players() = default; // dtor
 
 	void Init();            // add local players; add player file resources - should be called with net connections initialized

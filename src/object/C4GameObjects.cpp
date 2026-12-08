@@ -101,7 +101,7 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 	// Only those objects that have one of the required OCFs can cause a collision/collection
 	uint32_t ball_required_ocf = OCF_None | OCF_HitSpeed2;
 	// Fewer checks for collection
-	if (!::Game.iTick3)
+	if (!C4Game::Active().iTick3)
 	{
 		ball_required_ocf |= OCF_Carryable;
 	}
@@ -164,7 +164,7 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 								int min_mass = 50;
 								int goal_mass = std::max<int32_t>(goal->Mass, min_mass);
 								C4PropList* pActionDef = goal->GetAction();
-								if (!::Game.iTick3 || (pActionDef && pActionDef->GetPropertyP(P_Procedure) != DFA_FLIGHT))
+								if (!C4Game::Active().iTick3 || (pActionDef && pActionDef->GetPropertyP(P_Procedure) != DFA_FLIGHT))
 								{
 									goal->Fling(ball->xdir * min_mass / goal_mass, -Abs(ball->ydir / 2) * min_mass / goal_mass, false);
 								}
@@ -543,7 +543,7 @@ void C4GameObjects::ResortUnsorted()
 			if (!Add(object))
 			{
 				// readd failed: Better kill object to prevent leaking...
-				Game.ClearPointers(object);
+				C4Game::Active().ClearPointers(object);
 				delete object;
 			}
 		}

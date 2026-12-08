@@ -52,7 +52,7 @@ void C4GamePadControl::Execute()
 {
 	DoRepeatInput();
 #ifdef USE_SDL_MAINLOOP
-	if (!Application.isEditor) return;
+	if (!C4Application::Instance().isEditor) return;
 #endif
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
@@ -116,7 +116,7 @@ void C4GamePadControl::DoRepeatInput()
 	collect(PressedDpad);
 	for (const auto &item : due)
 	{
-		Game.DoKeyboardInput(
+		C4Game::Active().DoKeyboardInput(
 		  C4KeyCodeEx(item.second, KEYS_None, true, static_cast<int32_t>(item.first)),
 		  KEYEV_Down, nullptr, false, -1);
 	}
@@ -140,7 +140,7 @@ void C4GamePadControl::FeedEvent(const SDL_Event& event, int feed)
 
 		auto doInput = [&](C4KeyCode code, C4KeyEventType eventType, int32_t strength)
 		{
-			Game.DoKeyboardInput(
+			C4Game::Active().DoKeyboardInput(
 			  C4KeyCodeEx(code, KEYS_None, false, static_cast<int32_t>(which)),
 			  eventType, nullptr, false, strength);
 		};
@@ -177,7 +177,7 @@ void C4GamePadControl::FeedEvent(const SDL_Event& event, int feed)
 			C4KeyCode keyCode = KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button));
 			if (isDpadButton(event.gbutton.button))
 				PressedDpad[{event.gbutton.which, keyCode}] = C4TimeMilliseconds::Now() + repeatInitialDelayMs;
-			Game.DoKeyboardInput(
+			C4Game::Active().DoKeyboardInput(
 			  C4KeyCodeEx(keyCode, KEYS_None, false, static_cast<int32_t>(event.gbutton.which)),
 			  KEYEV_Down);
 		}
@@ -188,7 +188,7 @@ void C4GamePadControl::FeedEvent(const SDL_Event& event, int feed)
 			C4KeyCode keyCode = KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button));
 			if (isDpadButton(event.gbutton.button))
 				PressedDpad.erase({event.gbutton.which, keyCode});
-			Game.DoKeyboardInput(
+			C4Game::Active().DoKeyboardInput(
 			  C4KeyCodeEx(keyCode, KEYS_None, false, static_cast<int32_t>(event.gbutton.which)),
 			  KEYEV_Up);
 		}
@@ -224,7 +224,7 @@ void C4GamePadControl::CheckGamePad(const SDL_Event& e)
 			{
 				C4KeyCode code = it->first.second;
 				it = PressedAxis.erase(it);
-				Game.DoKeyboardInput(
+				C4Game::Active().DoKeyboardInput(
 				  C4KeyCodeEx(code, KEYS_None, false, static_cast<int32_t>(which)),
 				  KEYEV_Up, nullptr, false, -1);
 			}

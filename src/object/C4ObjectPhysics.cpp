@@ -42,7 +42,7 @@ void C4Object::UpdatePos()
 	// Do *NOT* do this while initializing, because object cannot be sorted by main list
 	if (!Initializing && Status == C4OS_NORMAL)
 	{
-		Game.Objects.UpdatePos(this);
+		C4Game::Active().Objects.UpdatePos(this);
 	}
 }
 
@@ -190,7 +190,7 @@ bool C4Object::Push(C4Real txdir, C4Real dforce, bool fStraighten)
 	}
 
 	// Stuck check
-	if (!::Game.iTick35
+	if (!C4Game::Active().iTick35
 	&&  txdir
 	&& !Def->NoHorizontalMove
 	&&  ContactCheck(GetX(), GetY())) // Resets t_contact
@@ -479,12 +479,12 @@ static void BubbleOut(int32_t tx, int32_t ty)
 		return;
 	}
 	// Enough bubbles out there already
-	if (Game.Objects.ObjectCount(C4ID::Bubble) >= 150)
+	if (C4Game::Active().Objects.ObjectCount(C4ID::Bubble) >= 150)
 	{
 		return;
 	}
 	// Create bubble
-	Game.CreateObject(C4ID::Bubble, nullptr, NO_OWNER, tx, ty);
+	C4Game::Active().CreateObject(C4ID::Bubble, nullptr, NO_OWNER, tx, ty);
 }
 
 void C4Object::Splash()
@@ -501,8 +501,8 @@ void C4Object::Splash()
 	int32_t iMat = GBackMat(tx, ty);
 	// Check liquid
 	if (MatValid(iMat)
-	&&  DensityLiquid(Game.MaterialMap.Map[iMat].Density)
-	&& Game.MaterialMap.Map[iMat].Instable)
+	&&  DensityLiquid(C4Game::Active().MaterialMap.Map[iMat].Density)
+	&& C4Game::Active().MaterialMap.Map[iMat].Instable)
 	{
 		int32_t sy = ty;
 		while (GBackLiquid(tx, sy) && sy > ty - 20 && sy >= 0)
@@ -519,7 +519,7 @@ void C4Object::Splash()
 			{
 				C4Real xdir = C4REAL100(Random(151) - 75);
 				C4Real ydir = C4REAL100(-int32_t(Random(200)));
-				Game.PXS.Create(Game.Landscape.ExtractMaterial(tx, ty, false),
+				C4Game::Active().PXS.Create(C4Game::Active().Landscape.ExtractMaterial(tx, ty, false),
 							 itofix(tx), itofix(sy),
 							 xdir,
 							 ydir);

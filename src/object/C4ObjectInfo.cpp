@@ -192,9 +192,9 @@ void C4ObjectInfo::Recruit()
 	}
 	WasInAction = true;
 	InAction = true;
-	InActionTime = Game.Time;
+	InActionTime = C4Game::Active().Time;
 	// Rank name overload by def?
-	C4Def *pDef = Game.Definitions.ID2Def(id);
+	C4Def *pDef = C4Game::Active().Definitions.ID2Def(id);
 	if (pDef && pDef->pRankNames)
 	{
 		std::optional<std::string> sRank = pDef->pRankNames->GetRankName(Rank, true);
@@ -214,7 +214,7 @@ void C4ObjectInfo::Retire()
 	}
 	// retire
 	InAction = false;
-	TotalPlayingTime += (Game.Time - InActionTime);
+	TotalPlayingTime += (C4Game::Active().Time - InActionTime);
 }
 
 void C4ObjectInfo::SetBirthday()

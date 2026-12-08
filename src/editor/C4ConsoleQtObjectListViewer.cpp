@@ -36,12 +36,12 @@ C4ConsoleQtObjectListModel::C4ConsoleQtObjectListModel()
 	clr_deleted.setColor(QApplication::palette().color(QPalette::Mid));
 	clr_effect.setColor(QApplication::palette().color(QPalette::Dark));
 	// install self for callbacks from ObjectListDlg
-	Application.Console.ObjectListDlg.SetModel(this);
+	C4Application::Instance().Console.ObjectListDlg.SetModel(this);
 }
 
 C4ConsoleQtObjectListModel::~C4ConsoleQtObjectListModel()
 {
-	Application.Console.ObjectListDlg.SetModel(nullptr);
+	C4Application::Instance().Console.ObjectListDlg.SetModel(nullptr);
 }
 
 void C4ConsoleQtObjectListModel::Invalidate()
@@ -88,7 +88,7 @@ int C4ConsoleQtObjectListModel::rowCount(const QModelIndex & parent) const
 		// Static lists
 		result = IDX_Objects;
 		// Main object count
-		for (C4Object *obj : Game.Objects)
+		for (C4Object *obj : C4Game::Active().Objects)
 			if (obj && obj->Status && !obj->Contained)
 				++result;
 		last_row_count = result;
@@ -171,7 +171,7 @@ QModelIndex C4ConsoleQtObjectListModel::index(int row, int column, const QModelI
 		{
 			// Main object list after the static entries
 			index -= IDX_Objects;
-			for (C4Object *obj : Game.Objects)
+			for (C4Object *obj : C4Game::Active().Objects)
 			{
 				if (obj && obj->Status && !obj->Contained)
 				{
@@ -218,7 +218,7 @@ QModelIndex C4ConsoleQtObjectListModel::GetModelIndexByItem(C4PropList *item) co
 	else if (obj)
 	{
 		// Positions for object items, counted like in rowCount() and index()
-		const C4ObjectList *list = &Game.Objects;
+		const C4ObjectList *list = &C4Game::Active().Objects;
 		row = IDX_Objects;
 		if (obj->Contained)
 		{

@@ -95,7 +95,7 @@ static void FnSetHalfVehicleSolidMask(C4Object *Obj, bool set)
 static void FnDeathAnnounce(C4Object *Obj)
 {
 	const long MaxDeathMsg=7;
-	if (Game.C4S.Head.Film)
+	if (C4Game::Active().C4S.Head.Film)
 	{
 		return;
 	}
@@ -290,7 +290,7 @@ static bool FnSetName(C4PropList * _this, C4String *pNewName, bool fSetInInfo, b
 			// querying owner info list here isn't 100% accurate, as infos might have been stolen by other players
 			// however, there is no good way to track the original list ATM
 			C4ObjectInfoList *pInfoList = nullptr;
-			C4Player *pOwner = Game.Players.Get(Object(_this)->Owner);
+			C4Player *pOwner = C4Game::Active().Players.Get(Object(_this)->Owner);
 			if (pOwner)
 			{
 				pInfoList = &pOwner->CrewInfoList;
@@ -1227,8 +1227,8 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 	case C4MN_Add_ImgRank:
 	{
 		// symbol by rank
-		C4Facet *pfctRankSym = &Application.GraphicsResource.fctRank;
-		int32_t iRankSymNum = Application.GraphicsResource.iNumRanks;
+		C4Facet *pfctRankSym = &C4Application::Instance().GraphicsResource.fctRank;
+		int32_t iRankSymNum = C4Application::Instance().GraphicsResource.iNumRanks;
 		if (pDef && pDef->pRankSymbols)
 		{
 			pfctRankSym = pDef->pRankSymbols;
@@ -1258,8 +1258,8 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		{
 			// create graphics
 			// get rank gfx
-			C4Facet *pRankRes=&Application.GraphicsResource.fctRank;
-			long iRankCnt=Application.GraphicsResource.iNumRanks;
+			C4Facet *pRankRes=&C4Application::Instance().GraphicsResource.fctRank;
+			long iRankCnt=C4Application::Instance().GraphicsResource.iNumRanks;
 			C4Def *pDef=pGfxObj->Def;
 			if (pDef->pRankSymbols)
 			{
@@ -1324,7 +1324,7 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 		{
 			fctSymbol.Create(iSymbolSize,iSymbolSize);
 			uint32_t dwClr = XPar.getInt();
-			if (!szCaption || !Game.DrawTextSpecImage(fctSymbol, caption.c_str(), nullptr, dwClr ? dwClr : 0xff))
+			if (!szCaption || !C4Game::Active().DrawTextSpecImage(fctSymbol, caption.c_str(), nullptr, dwClr ? dwClr : 0xff))
 				return false;
 		}
 		caption = "";
@@ -1335,7 +1335,7 @@ static bool FnAddMenuItem(C4Object *Obj, C4String * szCaption, C4String * szComm
 	{
 		C4PropList *gfx_proplist = XPar.getPropList();
 		fctSymbol.Create(iSymbolSize,iSymbolSize);
-		if (!Game.DrawPropListSpecImage(fctSymbol, gfx_proplist))
+		if (!C4Game::Active().DrawPropListSpecImage(fctSymbol, gfx_proplist))
 			return false;
 	}
 	break;
@@ -1535,7 +1535,7 @@ static bool FnMakeCrewMember(C4Object *Obj, long iPlayer)
 	{
 		return false;
 	}
-	return !!Game.Players.Get(iPlayer)->MakeCrewMember(Obj);
+	return !!C4Game::Active().Players.Get(iPlayer)->MakeCrewMember(Obj);
 }
 
 static bool FnGrabObjectInfo(C4Object *Obj, C4Object *pFrom)
@@ -1552,7 +1552,7 @@ static bool FnGrabObjectInfo(C4Object *Obj, C4Object *pFrom)
 static bool FnSetCrewStatus(C4Object *Obj, long iPlr, bool fInCrew)
 {
 	// validate player
-	C4Player *pPlr = Game.Players.Get(iPlr);
+	C4Player *pPlr = C4Game::Active().Players.Get(iPlr);
 	if (!pPlr)
 	{
 		return false;
@@ -1565,7 +1565,7 @@ static long FnSetTransferZone(C4Object *Obj, long iX, long iY, long iWdt, long i
 {
 	iX += Obj->GetX();
 	iY += Obj->GetY();
-	return Game.TransferZones.Set(iX, iY, iWdt, iHgt, Obj);
+	return C4Game::Active().TransferZones.Set(iX, iY, iWdt, iHgt, Obj);
 }
 
 static long FnObjectDistance(C4PropList * _this, C4Object *pObj2, C4Object *pObj)
@@ -1896,7 +1896,7 @@ static void FnSetCrewEnabled(C4Object *Obj, bool fEnabled)
 	if (!fEnabled)
 	{
 		C4Player *pOwner;
-		if ((pOwner=Game.Players.Get(Obj->Owner)))
+		if ((pOwner=C4Game::Active().Players.Get(Obj->Owner)))
 		{
 			// if viewed player cursor gets deactivated and no new cursor is found, follow the old in target mode
 			bool fWasCursorMode = (pOwner->ViewMode == C4PVM_Cursor);
@@ -2948,7 +2948,7 @@ static bool FnSetMeshMaterial(C4Object *Obj, C4String* Material, int iSubMesh)
 		return false;
 	}
 
-	const StdMeshMaterial* material = Application.GraphicsSystem.MeshMaterialManager.GetMaterial(Material->GetCStr());
+	const StdMeshMaterial* material = C4Application::Instance().GraphicsSystem.MeshMaterialManager.GetMaterial(Material->GetCStr());
 	if (!material)
 	{
 		return false;
@@ -2978,7 +2978,7 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 		return false;
 	}
 	// get particle
-	C4ParticleDef *pDef=Game.Particles.definitions.GetDef(FnStringPar(szName));
+	C4ParticleDef *pDef=C4Game::Active().Particles.definitions.GetDef(FnStringPar(szName));
 	if (!pDef)
 	{
 		return false;
@@ -3114,7 +3114,7 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 	{
 		amount = 1;
 	}
-	Game.Particles.Create(pDef, valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime, properties, amount, Obj);
+	C4Game::Active().Particles.Create(pDef, valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime, properties, amount, Obj);
 #endif
 	// success, even if not created
 	return true;

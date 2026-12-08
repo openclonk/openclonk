@@ -112,7 +112,7 @@ void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) c
 	}
 	if (instance->vaoid)
 	{
-		Application.pGL->FreeVAOID(instance->vaoid);
+		C4Application::Instance().pGL->FreeVAOID(instance->vaoid);
 		instance->vaoid = 0;
 	}
 #endif

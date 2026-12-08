@@ -65,7 +65,7 @@ void C4GraphicsSystem::Clear()
 	// clear loader
 	pLoaderScreen.reset();
 	// Close viewports
-	Application.Viewports.Clear();
+	C4Application::Instance().Viewports.Clear();
 	// No debug stuff
 	DeactivateDebugOutput();
 }
@@ -73,17 +73,17 @@ void C4GraphicsSystem::Clear()
 bool C4GraphicsSystem::StartDrawing()
 {
 	// only if ddraw is ready
-	if (!Application.pDraw)
+	if (!C4Application::Instance().pDraw)
 	{
 		return false;
 	}
-	if (!Application.pDraw->Active)
+	if (!C4Application::Instance().pDraw->Active)
 	{
 		return false;
 	}
 
 	// if the window is not focused, draw no more than MAX_BACKGROUND_FPS frames per second
-	if (!Application.Active && (C4TimeMilliseconds::Now() - lastFrame) < 1000 / MAX_BACKGROUND_FPS)
+	if (!C4Application::Instance().Active && (C4TimeMilliseconds::Now() - lastFrame) < 1000 / MAX_BACKGROUND_FPS)
 	{
 		return false;
 	}
@@ -94,9 +94,9 @@ bool C4GraphicsSystem::StartDrawing()
 
 void C4GraphicsSystem::FinishDrawing()
 {
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
-		Application.FullScreen.pSurface->PageFlip();
+		C4Application::Instance().FullScreen.pSurface->PageFlip();
 	}
 	lastFrame = C4TimeMilliseconds::Now();
 	bDidDrawLastFrame = true;
@@ -115,7 +115,7 @@ void C4GraphicsSystem::Tick()
 	{
 		MessageBoard->Tick();
 	}
-	if (FlashMessageTime > 0 && !Application.isEditor)
+	if (FlashMessageTime > 0 && !C4Application::Instance().isEditor)
 	{
 		FlashMessageTime--;
 		if (!FlashMessageTime)
@@ -130,7 +130,7 @@ void C4GraphicsSystem::Execute()
 	bDidDrawLastFrame = false;
 	// Shutting down: keep the last frame on screen. Startup dialogs may already be closed, so
 	// drawing now would briefly show the loader screen behind them.
-	if (Application.fQuitMsgReceived)
+	if (C4Application::Instance().fQuitMsgReceived)
 	{
 		return;
 	}
@@ -144,11 +144,11 @@ void C4GraphicsSystem::Execute()
 	bool did_draw_background = false;
 
 	// If lobby running, message board only (page flip done by startup message board)
-	if (!Application.pGUI->HasFullscreenDialog(true)) // allow for message board behind GUI
+	if (!C4Application::Instance().pGUI->HasFullscreenDialog(true)) // allow for message board behind GUI
 	{
-		if (Application.Network.isLobbyActive() || !Game.IsRunning)
+		if (C4Application::Instance().Network.isLobbyActive() || !C4Game::Active().IsRunning)
 		{
-			if (!Application.isEditor)
+			if (!C4Application::Instance().isEditor)
 			{
 				// Message board
 				if (iRedrawBackground)
@@ -167,13 +167,13 @@ void C4GraphicsSystem::Execute()
 	}
 
 	// fullscreen GUI?
-	if (!Application.isEditor && C4GUI::IsActive() && (Application.pGUI->HasFullscreenDialog(false) || !Game.IsRunning))
+	if (!C4Application::Instance().isEditor && C4GUI::IsActive() && (C4Application::Instance().pGUI->HasFullscreenDialog(false) || !C4Game::Active().IsRunning))
 	{
 		if (!did_draw_background && iRedrawBackground)
 		{
 			ClearFullscreenBackground();
 		}
-		Application.pGUI->Render(!did_draw_background);
+		C4Application::Instance().pGUI->Render(!did_draw_background);
 		FinishDrawing();
 		return;
 	}
@@ -181,17 +181,17 @@ void C4GraphicsSystem::Execute()
 
 	// While initial local user players are still queued to join on the first tick,
 	// keep the screen black instead of flashing the temporary NO_OWNER viewport.
-	if (!Application.isEditor && Game.IsRunning && Game.FrameCounter <= 1
-	    && Application.Viewports.GetViewportCount() == 1 && Application.Viewports.GetViewport(NO_OWNER))
+	if (!C4Application::Instance().isEditor && C4Game::Active().IsRunning && C4Game::Active().FrameCounter <= 1
+	    && C4Application::Instance().Viewports.GetViewportCount() == 1 && C4Application::Instance().Viewports.GetViewport(NO_OWNER))
 	{
-		if (C4ClientPlayerInfos *local_infos = Game.PlayerInfos.GetInfoByClientID(Application.Control.ClientID()))
+		if (C4ClientPlayerInfos *local_infos = C4Game::Active().PlayerInfos.GetInfoByClientID(C4Application::Instance().Control.ClientID()))
 		{
 			for (int32_t i = 0; i < local_infos->GetPlayerCount(); ++i)
 			{
 				C4PlayerInfo *info = local_infos->GetPlayerInfo(i);
 				if (info && info->GetType() == C4PT_User && info->HasJoinPending())
 				{
-					Application.pDraw->FillBG(0);
+					C4Application::Instance().pDraw->FillBG(0);
 					FinishDrawing();
 					return;
 				}
@@ -200,23 +200,23 @@ void C4GraphicsSystem::Execute()
 	}
 
 	// Reset object audibility
-	Game.Objects.ResetAudibility();
+	C4Game::Active().Objects.ResetAudibility();
 
 	// some hack to ensure the mouse is drawn after a dialog close and before any
 	// movement messages
 	if (!C4GUI::IsActive())
 	{
-		Application.pGUI->SetMouseInGUI(false, false);
+		C4Application::Instance().pGUI->SetMouseInGUI(false, false);
 	}
 
 	// Viewports
-	Application.Viewports.Execute(!Application.isEditor && iRedrawBackground);
+	C4Application::Instance().Viewports.Execute(!C4Application::Instance().isEditor && iRedrawBackground);
 	if (iRedrawBackground)
 	{
 		--iRedrawBackground;
 	}
 
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
 		// Boards and messages are drawn in GUI coordinates
 		ZoomDataStackItem zoom(0.0f, 0.0f, C4GUI::GetZoom());
@@ -236,7 +236,7 @@ void C4GraphicsSystem::Execute()
 	// InGame-GUI
 	if (C4GUI::IsActive())
 	{
-		Application.pGUI->Render(false);
+		C4Application::Instance().pGUI->Render(false);
 	}
 
 	// done
@@ -270,7 +270,7 @@ void C4GraphicsSystem::Default()
 
 void C4GraphicsSystem::ClearFullscreenBackground()
 {
-	Application.pDraw->FillBG(0);
+	C4Application::Instance().pDraw->FillBG(0);
 	--iRedrawBackground;
 }
 
@@ -328,14 +328,14 @@ bool C4GraphicsSystem::SaveScreenshot(bool save_all, float zoom_factor_all)
 bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, float zoom_factor_all)
 {
 	// Fullscreen only
-	if (Application.isEditor)
+	if (C4Application::Instance().isEditor)
 	{
 		Log(LoadResStr("IDS_PRC_SCREENSHOTERROREDITOR"));
 		return false;
 	}
 
 	// back surface must be present
-	if (!Application.FullScreen.pSurface)
+	if (!C4Application::Instance().FullScreen.pSurface)
 	{
 		return false;
 	}
@@ -356,7 +356,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		float zoom = zoom_factor_all;
 
 		// get viewport to draw in
-		C4Viewport *viewport = Application.Viewports.GetFirstViewport();
+		C4Viewport *viewport = C4Application::Instance().Viewports.GetFirstViewport();
 		if (!viewport)
 		{
 			return false;
@@ -364,8 +364,8 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 
 		// create image large enough to hold the landscape
 		auto png = std::make_unique<CPNGFile>();
-		int32_t lWdt = Game.Landscape.GetWidth() * zoom;
-		int32_t lHgt = Game.Landscape.GetHeight() * zoom;
+		int32_t lWdt = C4Game::Active().Landscape.GetWidth() * zoom;
+		int32_t lHgt = C4Game::Active().Landscape.GetHeight() * zoom;
 		if (!png->Create(lWdt, lHgt, false))
 		{
 			return false;
@@ -386,10 +386,10 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		// draw on one big viewport
 		viewport->SetOutputSize(0, 0, 0, 0, bkWdt, bkHgt);
 		// backup and clear sky parallaxity
-		int32_t SkyParX = Game.Landscape.GetSky().ParX;
-		Game.Landscape.GetSky().ParX = 10;
-		int32_t SkyParY = Game.Landscape.GetSky().ParY;
-		Game.Landscape.GetSky().ParY = 10;
+		int32_t SkyParX = C4Game::Active().Landscape.GetSky().ParX;
+		C4Game::Active().Landscape.GetSky().ParX = 10;
+		int32_t SkyParY = C4Game::Active().Landscape.GetSky().ParY;
+		C4Game::Active().Landscape.GetSky().ParY = 10;
 
 		// backup and clear viewport borders
 		FLOAT_RECT vp_borders = { viewport->BorderLeft, viewport->BorderRight, viewport->BorderTop, viewport->BorderBottom };
@@ -419,23 +419,23 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 					bkHgt2 -= iY + bkHgt2 - lHgt;
 				}
 				// update facet
-				bkFct.Set(Application.FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
+				bkFct.Set(C4Application::Instance().FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
 				// draw there
 				viewport->Draw(bkFct, true, false);
 #ifndef OC_PLATFORM_WEB
 				// The browser reads the framebuffer before yielding the frame.
-				Application.FullScreen.pSurface->PageFlip();
-				Application.FullScreen.pSurface->PageFlip();
+				C4Application::Instance().FullScreen.pSurface->PageFlip();
+				C4Application::Instance().FullScreen.pSurface->PageFlip();
 #endif
 
 				// get output (locking primary!)
-				if (Application.FullScreen.pSurface->Lock())
+				if (C4Application::Instance().FullScreen.pSurface->Lock())
 				{
 					// transfer each pixel - slooow...
 					for (int32_t iY2 = 0; iY2 < bkHgt2; ++iY2)
 					{
 #if defined(OC_PLATFORM_WEB)
-						glReadPixels(0, Application.FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1,
+						glReadPixels(0, C4Application::Instance().FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1,
 						             GL_RGBA, GL_UNSIGNED_BYTE, rgba_row.data());
 						auto *bgr = reinterpret_cast<uint8_t *>(png->GetRow(iY + iY2)) + iX * 3;
 						for (int32_t x = 0; x < bkWdt2; ++x)
@@ -445,20 +445,20 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 							bgr[x * 3 + 2] = rgba_row[x * 4];
 						}
 #elif !defined(USE_CONSOLE)
-						glReadPixels(0, Application.FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1, GL_BGR, GL_UNSIGNED_BYTE, reinterpret_cast<uint8_t *>(png->GetRow(iY + iY2)) + iX * 3);
+						glReadPixels(0, C4Application::Instance().FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1, GL_BGR, GL_UNSIGNED_BYTE, reinterpret_cast<uint8_t *>(png->GetRow(iY + iY2)) + iX * 3);
 #else
 						for (int32_t iX2 = 0; iX2 < bkWdt2; ++iX2)
 						{
-							png->SetPix(iX + iX2, iY + iY2, Application.FullScreen.pSurface->GetPixDw(iX2, iY2, false));
+							png->SetPix(iX + iX2, iY + iY2, C4Application::Instance().FullScreen.pSurface->GetPixDw(iX2, iY2, false));
 						}
 #endif
 					}
 					// done; unlock
-					Application.FullScreen.pSurface->Unlock();
+					C4Application::Instance().FullScreen.pSurface->Unlock();
 					// This can take a long time and we would like to pump messages
 					// However, we're currently hogging the primary surface and horrible things might happen if we do that, including initiation of another screenshot
 					// The only thing that can be safely run is music (sound could play but that would just make them out of sync of the game)
-					::Application.MusicSystem.Execute(true);
+					C4Application::Instance().MusicSystem.Execute(true);
 				}
 			}
 		}
@@ -472,18 +472,18 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		viewport->BorderBottom = vp_borders.bottom;
 
 		// restore parallaxity
-		Game.Landscape.GetSky().ParX = SkyParX;
-		Game.Landscape.GetSky().ParY = SkyParY;
+		C4Game::Active().Landscape.GetSky().ParX = SkyParX;
+		C4Game::Active().Landscape.GetSky().ParY = SkyParY;
 
 		// restore viewport size
-		Application.Viewports.RecalculateViewports();
+		C4Application::Instance().Viewports.RecalculateViewports();
 
 		// save!
 		CPNGFile::ScheduleSaving(std::move(png), filename);
 		return true;
 	}
 	// Save primary surface in background thread
-	return Application.FullScreen.pSurface->SavePNG(filename, false, false, true);
+	return C4Application::Instance().FullScreen.pSurface->SavePNG(filename, false, false, true);
 }
 
 void C4GraphicsSystem::DeactivateDebugOutput()
@@ -502,11 +502,11 @@ void C4GraphicsSystem::DeactivateDebugOutput()
 void C4GraphicsSystem::DrawHoldMessages()
 {
 	// Not while a dialog is shown: it usually explains the pause, and the text would shine through it
-	if (!Application.isEditor && Game.HaltCount && !C4GUI::IsActive())
+	if (!C4Application::Instance().isEditor && C4Game::Active().HaltCount && !C4GUI::IsActive())
 	{
-		Application.pDraw->TextOut("Pause", Application.GraphicsResource.FontRegular, 1.0,
-		                           Application.FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
-		                           C4GUI::GetScreenHgt()/2 - Application.GraphicsResource.FontRegular.GetLineHeight()*2,
+		C4Application::Instance().pDraw->TextOut("Pause", C4Application::Instance().GraphicsResource.FontRegular, 1.0,
+		                           C4Application::Instance().FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
+		                           C4GUI::GetScreenHgt()/2 - C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 		OverwriteBg();
 	}
@@ -527,7 +527,7 @@ void C4GraphicsSystem::FlashMessage(const char *message)
 		FlashMessageY += C4UpperBoard::GetHeight();
 	}
 	// More than one viewport: try to stay below portraits etc.
-	if (Application.Viewports.GetViewportCount() > 1)
+	if (C4Application::Instance().Viewports.GetViewportCount() > 1)
 	{
 		FlashMessageY += 64;
 	}
@@ -543,11 +543,11 @@ void C4GraphicsSystem::FlashMessageOnOff(const char *description, bool switch_on
 
 void C4GraphicsSystem::DrawFlashMessage()
 {
-	if (!FlashMessageTime || Application.isEditor)
+	if (!FlashMessageTime || C4Application::Instance().isEditor)
 	{
 		return;
 	}
-	Application.pDraw->TextOut(FlashMessageText.c_str(), Application.GraphicsResource.FontRegular, 1.0, Application.FullScreen.pSurface.get(),
+	C4Application::Instance().pDraw->TextOut(FlashMessageText.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, C4Application::Instance().FullScreen.pSurface.get(),
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
@@ -556,15 +556,15 @@ void C4GraphicsSystem::DrawFlashMessage()
 
 void C4GraphicsSystem::DrawHelp()
 {
-	if (!ShowHelp || Application.isEditor)
+	if (!ShowHelp || C4Application::Instance().isEditor)
 	{
 		return;
 	}
 	// viewport area is in screen pixels, the help is drawn in GUI coordinates
 	const float gui_zoom = C4GUI::GetZoom();
-	int32_t x = static_cast<int32_t>(Application.Viewports.ViewportArea.X / gui_zoom);
-	int32_t y = static_cast<int32_t>(Application.Viewports.ViewportArea.Y / gui_zoom);
-	int32_t wdt = static_cast<int32_t>(Application.Viewports.ViewportArea.Wdt / gui_zoom);
+	int32_t x = static_cast<int32_t>(C4Application::Instance().Viewports.ViewportArea.X / gui_zoom);
+	int32_t y = static_cast<int32_t>(C4Application::Instance().Viewports.ViewportArea.Y / gui_zoom);
+	int32_t wdt = static_cast<int32_t>(C4Application::Instance().Viewports.ViewportArea.Wdt / gui_zoom);
 	std::string text;
 	// left coloumn
 	text += FormatString("[%s]\n\n", LoadResStr("IDS_CTL_GAMEFUNCTIONS"));
@@ -585,7 +585,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").c_str(), LoadResStr("IDS_CTL_SCREENSHOT"));
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").c_str(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, Application.FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	C4Application::Instance().pDraw->TextOut(text.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, C4Application::Instance().FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
 	text.clear();
@@ -598,7 +598,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").c_str(), "Entrance+Vertices");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").c_str(), "Actions/Commands/Pathfinder/Lights/Menus");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").c_str(), "8-bit surfaces");
-	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, Application.FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	C4Application::Instance().pDraw->TextOut(text.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, C4Application::Instance().FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()
@@ -609,7 +609,7 @@ bool C4GraphicsSystem::ToggleShowNetStatus()
 
 bool C4GraphicsSystem::ToggleShowVertices()
 {
-	if (!Game.DebugMode && !Application.Console.Active)
+	if (!C4Game::Active().DebugMode && !C4Application::Instance().Console.Active)
 	{
 		FlashMessage(LoadResStr("IDS_MSG_NODEBUGMODE"));
 		return false;
@@ -622,7 +622,7 @@ bool C4GraphicsSystem::ToggleShowVertices()
 
 bool C4GraphicsSystem::ToggleShowAction()
 {
-	if (!Game.DebugMode && !Application.Console.Active)
+	if (!C4Game::Active().DebugMode && !C4Application::Instance().Console.Active)
 	{
 		FlashMessage(LoadResStr("IDS_MSG_NODEBUGMODE"));
 		return false;
@@ -666,7 +666,7 @@ bool C4GraphicsSystem::ToggleShowAction()
 
 bool C4GraphicsSystem::ToggleShow8BitSurface()
 {
-	if (!Game.DebugMode && !Application.Console.Active)
+	if (!C4Game::Active().DebugMode && !C4Application::Instance().Console.Active)
 	{
 		FlashMessage(LoadResStr("IDS_MSG_NODEBUGMODE"));
 		return false;

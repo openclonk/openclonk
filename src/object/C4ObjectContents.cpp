@@ -61,7 +61,7 @@ bool C4Object::Exit(int32_t iX, int32_t iY, int32_t iR, C4Real iXDir, C4Real iYD
 	UpdateFace(true);
 	SetOCF();
 	// Object list callback (before script callbacks, because script callbacks may enter again)
-	Application.Console.ObjectListDlg.OnObjectContainerChanged(this, pContainer, nullptr);
+	C4Application::Instance().Console.ObjectListDlg.OnObjectContainerChanged(this, pContainer, nullptr);
 	// Engine calls
 	if (fCalls) pContainer->Call(PSF_Ejection,&C4AulParSet(this));
 	if (fCalls) Call(PSF_Departure,&C4AulParSet(pContainer));
@@ -134,7 +134,7 @@ bool C4Object::Enter(C4Object *pTarget, bool fCalls, bool fCopyMotion, bool *pfR
 	Contained->UpdateMass();
 	Contained->SetOCF();
 	// Object list callback (before script callbacks, because script callbacks may exit again)
-	Application.Console.ObjectListDlg.OnObjectContainerChanged(this, nullptr, Contained);
+	C4Application::Instance().Console.ObjectListDlg.OnObjectContainerChanged(this, nullptr, Contained);
 	// Collection call
 	if (fCalls) pTarget->Call(PSF_Collection2,&C4AulParSet(this));
 	if (!Contained || !Contained->Status || !pTarget->Status) return true;
@@ -148,7 +148,7 @@ bool C4Object::Enter(C4Object *pTarget, bool fCalls, bool fCopyMotion, bool *pfR
 C4Object* C4Object::CreateContents(C4PropList * PropList)
 {
 	C4Object *nobj;
-	if (!(nobj=Game.CreateObject(PropList,this,Owner))) return nullptr;
+	if (!(nobj=C4Game::Active().CreateObject(PropList,this,Owner))) return nullptr;
 	if (!nobj->Enter(this)) { nobj->AssignRemoval(); return nullptr; }
 	return nobj;
 }

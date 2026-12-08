@@ -43,7 +43,7 @@ void C4Network2Reference::SetSourceAddress(const C4NetIO::EndpointAddress &ip)
 void C4Network2Reference::InitLocal()
 {
 	// Copy all game parameters
-	Parameters = ::Game.Parameters;
+	Parameters = C4Game::Active().Parameters;
 
 	// Discard player resources (we don't want these infos in the reference)
 	// Add league performance (but only after game end)
@@ -53,31 +53,31 @@ void C4Network2Reference::InitLocal()
 		for (j = 0; (pPlayerInfo = pClientInfos->GetPlayerInfo(j)); j++)
 		{
 			pPlayerInfo->DiscardResource();
-			if(::Game.GameOver)
-				pPlayerInfo->SetLeaguePerformance(::Game.RoundResults.GetLeaguePerformance(pPlayerInfo->GetID()));
+			if(C4Game::Active().GameOver)
+				pPlayerInfo->SetLeaguePerformance(C4Game::Active().RoundResults.GetLeaguePerformance(pPlayerInfo->GetID()));
 		}
 
 	// Special additional information in reference
-	Icon = ::Game.C4S.Head.Icon;
-	Title.CopyValidated(::Game.ScenarioTitle);
-	GameMode = ::Game.C4S.Game.Mode;
-	GameStatus = Application.Network.Status;
-	Time = ::Game.Time;
-	Frame = ::Game.FrameCounter;
-	StartTime = ::Game.StartTime;
-	LeaguePerformance = ::Game.RoundResults.GetLeaguePerformance();
+	Icon = C4Game::Active().C4S.Head.Icon;
+	Title.CopyValidated(C4Game::Active().ScenarioTitle);
+	GameMode = C4Game::Active().C4S.Game.Mode;
+	GameStatus = C4Application::Instance().Network.Status;
+	Time = C4Game::Active().Time;
+	Frame = C4Game::Active().FrameCounter;
+	StartTime = C4Game::Active().StartTime;
+	LeaguePerformance = C4Game::Active().RoundResults.GetLeaguePerformance();
 	Comment = C4Config::Active().Network.Comment;
-	JoinAllowed = Application.Network.isJoinAllowed();
-	ObservingAllowed = Application.Network.isObservingAllowed();
-	PasswordNeeded = Application.Network.isPassworded();
-	IsEditor = !!::Application.isEditor;
-	NetpuncherGameID = Application.Network.getNetpuncherGameID();
-	NetpuncherAddr = Application.Network.getNetpuncherAddr();
-	Statistics = ::Game.RoundResults.GetStatistics();
+	JoinAllowed = C4Application::Instance().Network.isJoinAllowed();
+	ObservingAllowed = C4Application::Instance().Network.isObservingAllowed();
+	PasswordNeeded = C4Application::Instance().Network.isPassworded();
+	IsEditor = !!C4Application::Instance().isEditor;
+	NetpuncherGameID = C4Application::Instance().Network.getNetpuncherGameID();
+	NetpuncherAddr = C4Application::Instance().Network.getNetpuncherAddr();
+	Statistics = C4Game::Active().RoundResults.GetStatistics();
 	Game.Set();
 
 	// Addresses
-	C4Network2Client *pLocalNetClient = ::Game.Clients.getLocal()->getNetClient();
+	C4Network2Client *pLocalNetClient = C4Game::Active().Clients.getLocal()->getNetClient();
 	iAddrCnt = pLocalNetClient->getAddrCnt();
 	for (i = 0; i < iAddrCnt; i++)
 		Addrs[i] = pLocalNetClient->getAddr(i);

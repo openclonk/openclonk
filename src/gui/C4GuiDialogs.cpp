@@ -124,7 +124,7 @@ namespace C4GUI
 	{
 		// draw BG
 		int ox = cgo.TargetX+rcBounds.x, oy = cgo.TargetY+rcBounds.y;
-		Application.pDraw->DrawBoxDw(cgo.Surface, ox,oy,ox+rcBounds.Wdt-1,oy+rcBounds.Hgt-1,dwBackClr);
+		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, ox,oy,ox+rcBounds.Wdt-1,oy+rcBounds.Hgt-1,dwBackClr);
 		// draw borders
 		int x,y,Q;
 		// top
@@ -206,7 +206,7 @@ namespace C4GUI
 			pSurface->Wdt = r.Wdt;
 			pSurface->Hgt = r.Hgt;
 #ifndef USE_CONSOLE
-			Application.pGL->PrepareRendering(pSurface.get());
+			C4Application::Instance().pGL->PrepareRendering(pSurface.get());
 			glClear(GL_COLOR_BUFFER_BIT);
 #endif
 		}
@@ -231,13 +231,13 @@ namespace C4GUI
 		if (pWindow) return true;
 		// create it!
 		pWindow = std::make_unique<DialogWindow>();
-		if (!pWindow->Init(&Application, TitleString.c_str(), rcBounds, GetID()))
+		if (!pWindow->Init(&C4Application::Instance(), TitleString.c_str(), rcBounds, GetID()))
 		{
 			pWindow.reset();
 			return false;
 		}
 		// create rendering context
-		pWindow->pSurface = std::make_unique<C4Surface>(&Application, pWindow.get());
+		pWindow->pSurface = std::make_unique<C4Surface>(&C4Application::Instance(), pWindow.get());
 		pWindow->pDialog = this;
 		return true;
 	}
@@ -312,7 +312,7 @@ namespace C4GUI
 	int32_t Dialog::GetDefaultTitleHeight()
 	{
 		// default title font
-		return std::min<int32_t>(Application.GraphicsResource.TextFont.GetFontHeight(), C4GUI_MinWoodBarHgt);
+		return std::min<int32_t>(C4Application::Instance().GraphicsResource.TextFont.GetFontHeight(), C4GUI_MinWoodBarHgt);
 	}
 
 	void Dialog::SetTitle(const char *szTitle, bool fShowCloseButton)
@@ -320,7 +320,7 @@ namespace C4GUI
 		// always keep local copy of title
 		TitleString = szTitle ? szTitle : "";
 		// console mode dialogs: Use window bar
-		if (Application.isEditor && !IsViewportDialog())
+		if (C4Application::Instance().isEditor && !IsViewportDialog())
 		{
 			if (pWindow) pWindow->SetTitle(szTitle ? szTitle : "");
 			return;
@@ -328,7 +328,7 @@ namespace C4GUI
 		// set new
 		if (szTitle && *szTitle)
 		{
-			int32_t iTextHgt = WoodenLabel::GetDefaultHeight(&Application.GraphicsResource.TextFont);
+			int32_t iTextHgt = WoodenLabel::GetDefaultHeight(&C4Application::Instance().GraphicsResource.TextFont);
 			if (pTitle)
 			{
 				pTitle->GetBounds() = C4Rect(-GetMarginLeft(), -iTextHgt, rcBounds.Wdt, iTextHgt);
@@ -337,7 +337,7 @@ namespace C4GUI
 				pTitle->SetText(szTitle);
 			}
 			else
-				AddElement(pTitle = new WoodenLabel(szTitle, C4Rect(-GetMarginLeft(), -iTextHgt, rcBounds.Wdt, iTextHgt), C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont, ALeft, false));
+				AddElement(pTitle = new WoodenLabel(szTitle, C4Rect(-GetMarginLeft(), -iTextHgt, rcBounds.Wdt, iTextHgt), C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont, ALeft, false));
 			pTitle->SetToolTip(szTitle);
 			pTitle->SetDragTarget(this);
 			pTitle->SetAutoScrollTime(C4GUI_TitleAutoScrollTime);
@@ -375,7 +375,7 @@ namespace C4GUI
 		// update title bar position
 		if (pTitle)
 		{
-			int32_t iTextHgt = WoodenLabel::GetDefaultHeight(&Application.GraphicsResource.TextFont);
+			int32_t iTextHgt = WoodenLabel::GetDefaultHeight(&C4Application::Instance().GraphicsResource.TextFont);
 			pTitle->SetBounds(C4Rect(-GetMarginLeft(), -iTextHgt, rcBounds.Wdt, iTextHgt));
 			if (pCloseBtn) pCloseBtn->SetBounds(pTitle->GetToprightCornerRect(16,16,4,4,0));
 		}
@@ -457,15 +457,15 @@ namespace C4GUI
 		if (iFade < 100)
 		{
 			if (iFade <= 0) return;
-			Application.pDraw->ActivateBlitModulation((iFade*255/100)<<24 | 0xffffff);
+			C4Application::Instance().pDraw->ActivateBlitModulation((iFade*255/100)<<24 | 0xffffff);
 		}
 		// separate window: Clear background
 		if (pWindow)
-			Application.pDraw->DrawBoxDw(cgo.Surface, rcBounds.x, rcBounds.y, rcBounds.Wdt-1, rcBounds.Hgt-1, (0xff << 24) | (C4GUI_StandardBGColor & 0xffffff) );
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, rcBounds.x, rcBounds.y, rcBounds.Wdt-1, rcBounds.Hgt-1, (0xff << 24) | (C4GUI_StandardBGColor & 0xffffff) );
 		// draw window + contents (evaluates IsVisible)
 		Window::Draw(cgo);
 		// reset blit modulation
-		if (iFade<100) Application.pDraw->DeactivateBlitModulation();
+		if (iFade<100) C4Application::Instance().pDraw->DeactivateBlitModulation();
 		// blit output to own window
 		if (pWindow)
 		{
@@ -495,7 +495,7 @@ namespace C4GUI
 		{
 			// standard border/bg then
 			// draw background
-			Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt-1+cgo.TargetX,rcBounds.y+rcBounds.Hgt-1+cgo.TargetY,C4GUI_StandardBGColor);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt-1+cgo.TargetX,rcBounds.y+rcBounds.Hgt-1+cgo.TargetY,C4GUI_StandardBGColor);
 			// draw frame
 			Draw3DFrame(cgo);
 		}
@@ -613,7 +613,7 @@ namespace C4GUI
 		pOnScreen->ShowDialog(this, false);
 		fVisible = true;
 		// developer mode: Create window
-		if (Application.isEditor && !IsViewportDialog())
+		if (C4Application::Instance().isEditor && !IsViewportDialog())
 			if (!CreateConsoleWindow()) return false;
 		// CB
 		if (fCB) OnShown();
@@ -650,20 +650,20 @@ namespace C4GUI
 	bool Dialog::DoModal()
 	{
 		// Cancel all dialogues if game is left (including e.g. league dialogues)
-		if (::Application.IsQuittingGame()) return false;
+		if (C4Application::Instance().IsQuittingGame()) return false;
 		// main message loop
 		while (fShow)
 		{
 			// dialog idle proc
 			OnIdle();
 			// Modal dialogue during running game is tricky. Do not execute game!
-			bool fGameWasRunning = ::Game.IsRunning;
-			::Game.IsRunning = false;
+			bool fGameWasRunning = C4Game::Active().IsRunning;
+			C4Game::Active().IsRunning = false;
 			// handle messages - this may block until the next timer
-			if (!Application.ScheduleProcs())
+			if (!C4Application::Instance().ScheduleProcs())
 				return false; // game GUI and lobby will deleted in Game::Clear()
 			// reset game run state
-			if (fGameWasRunning) ::Game.IsRunning = true;
+			if (fGameWasRunning) C4Game::Active().IsRunning = true;
 		}
 		// return whether dlg was OK
 		return fOK;
@@ -672,7 +672,7 @@ namespace C4GUI
 	bool Dialog::Execute()
 	{
 		// process messages
-		if (!Application.ScheduleProcs(0))
+		if (!C4Application::Instance().ScheduleProcs(0))
 			return false;
 		// check status
 		if (!fShow) return false;
@@ -798,7 +798,7 @@ namespace C4GUI
 		// create subtitle (only with upperboard)
 		if (szSubtitle && *szSubtitle && HasUpperBoard())
 		{
-			AddElement(pSubTitle = new Label(szSubtitle, rcClientRect.Wdt, C4UpperBoardHeight-Application.GraphicsResource.CaptionFont.GetFontHeight()/2-25-GetMarginTop(), ARight, C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont));
+			AddElement(pSubTitle = new Label(szSubtitle, rcClientRect.Wdt, C4UpperBoardHeight-C4Application::Instance().GraphicsResource.CaptionFont.GetFontHeight()/2-25-GetMarginTop(), ARight, C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont));
 			pSubTitle->SetToolTip(szTitle);
 		}
 		else pSubTitle = nullptr;
@@ -812,10 +812,10 @@ namespace C4GUI
 		{
 			// not using dlg label, which is a wooden label
 			if (HasUpperBoard())
-				pFullscreenTitle = new Label(szTitle, 0, C4UpperBoardHeight/2 - Application.GraphicsResource.TitleFont.GetFontHeight()/2-GetMarginTop(), ALeft, C4GUI_CaptionFontClr, &Application.GraphicsResource.TitleFont);
+				pFullscreenTitle = new Label(szTitle, 0, C4UpperBoardHeight/2 - C4Application::Instance().GraphicsResource.TitleFont.GetFontHeight()/2-GetMarginTop(), ALeft, C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TitleFont);
 			else
 				// non-woodbar: Title is centered and in big font
-				pFullscreenTitle = new Label(szTitle, GetClientRect().Wdt/2, C4UpperBoardHeight/2 - Application.GraphicsResource.TitleFont.GetFontHeight()/2-GetMarginTop(), ACenter, C4GUI_FullscreenCaptionFontClr, &Application.GraphicsResource.TitleFont);
+				pFullscreenTitle = new Label(szTitle, GetClientRect().Wdt/2, C4UpperBoardHeight/2 - C4Application::Instance().GraphicsResource.TitleFont.GetFontHeight()/2-GetMarginTop(), ACenter, C4GUI_FullscreenCaptionFontClr, &C4Application::Instance().GraphicsResource.TitleFont);
 			AddElement(pFullscreenTitle);
 			pFullscreenTitle->SetToolTip(szTitle);
 		}
@@ -825,7 +825,7 @@ namespace C4GUI
 	{
 		// draw upper board
 		if (HasUpperBoard())
-			Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,cgo.Surface,0,std::min<int32_t>(iFade-Application.GraphicsResource.fctUpperBoard.Hgt, 0),cgo.Wdt,Application.GraphicsResource.fctUpperBoard.Hgt, 0, 0, nullptr);
+			C4Application::Instance().pDraw->BlitSurfaceTile(C4Application::Instance().GraphicsResource.fctUpperBoard.Surface,cgo.Surface,0,std::min<int32_t>(iFade-C4Application::Instance().GraphicsResource.fctUpperBoard.Hgt, 0),cgo.Wdt,C4Application::Instance().GraphicsResource.fctUpperBoard.Hgt, 0, 0, nullptr);
 	}
 
 	void FullscreenDialog::UpdateOwnPos()
@@ -850,7 +850,7 @@ namespace C4GUI
 		// above a centered row of buttons. The group leaves some room on its right, which shifts it
 		// a bit to the left to balance the icon optically. The dialog is as wide as its contents.
 		// Message and buttons use the same font.
-		CStdFont &rUseFont = Application.GraphicsResource.CaptionFont;
+		CStdFont &rUseFont = C4Application::Instance().GraphicsResource.CaptionFont;
 		const int32_t iPadX = C4GUI_DefDlgIndent, iPadTop = 12, iPadBottom = C4GUI_DefDlgIndent;
 		const int32_t iIconGap = 10, iGroupRightSpace = 40, iCheckGap = 16, iButtonGap = 12;
 		const int32_t iMinWdt = C4GUI_MessageDlgWdtSmall, iMaxWdt = C4GUI_MessageDlgWdt;
@@ -972,7 +972,7 @@ namespace C4GUI
 bool MessageDialog::KeyCopy()
 {
 	// Copy text to clipboard
-	::Application.Copy(sCopyText);
+	C4Application::Instance().Copy(sCopyText);
 	return true;
 }
 
@@ -1010,7 +1010,7 @@ bool MessageDialog::KeyCopy()
 // ProgressDialog
 
 	ProgressDialog::ProgressDialog(const char *szMessage, const char *szCaption, int32_t iMaxProgress, int32_t iInitialProgress, Icons icoIcon)
-			: Dialog(C4GUI_ProgressDlgWdt, std::max(Application.GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt-3*C4GUI_DefDlgIndent-C4GUI_IconWdt, nullptr, 0, true), C4GUI_IconHgt) + C4GUI_ProgressDlgVRoom, szCaption, false)
+			: Dialog(C4GUI_ProgressDlgWdt, std::max(C4Application::Instance().GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt-3*C4GUI_DefDlgIndent-C4GUI_IconWdt, nullptr, 0, true), C4GUI_IconHgt) + C4GUI_ProgressDlgVRoom, szCaption, false)
 	{
 		// get positions
 		ComponentAligner caMain(GetClientRect(), C4GUI_DefDlgIndent, C4GUI_DefDlgIndent, true);
@@ -1021,8 +1021,8 @@ bool MessageDialog::KeyCopy()
 		Icon *pIcon = new Icon(rcIcon, icoIcon); AddElement(pIcon);
 		// place message label
 		// use text with line breaks
-		std::string str = std::get<0>(Application.GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt-3*C4GUI_DefDlgIndent-C4GUI_IconWdt, true));
-		pLblMessage = new Label(str.c_str(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &Application.GraphicsResource.TextFont);
+		std::string str = std::get<0>(C4Application::Instance().GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt-3*C4GUI_DefDlgIndent-C4GUI_IconWdt, true));
+		pLblMessage = new Label(str.c_str(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &C4Application::Instance().GraphicsResource.TextFont);
 		AddElement(pLblMessage);
 		// place progress bar
 		pBar = new ProgressBar(rtProgressBar, iMaxProgress);
@@ -1036,7 +1036,7 @@ bool MessageDialog::KeyCopy()
 
 	void ProgressDialog::SetMessage(const char *szMessage)
 	{
-		std::string str = std::get<0>(Application.GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, true));
+		std::string str = std::get<0>(C4Application::Instance().GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_ProgressDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, true));
 		pLblMessage->SetText(szMessage);
 	}
 
@@ -1118,7 +1118,7 @@ bool MessageDialog::KeyCopy()
 	InputDialog::InputDialog(const char *szMessage, const char *szCaption, Icons icoIcon, BaseInputCallback *pCB, bool fChatLayout)
 			: Dialog(fChatLayout ? C4GUI::GetScreenWdt()*4/5 : C4GUI_InputDlgWdt,
 			         fChatLayout ? C4GUI::Edit::GetDefaultEditHeight() + 2 :
-			         std::max(Application.GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_InputDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, nullptr, 0, true),
+			         std::max(C4Application::Instance().GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_InputDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, nullptr, 0, true),
 			             C4GUI_IconHgt) + C4GUI_InputDlgVRoom, szCaption, false),
 			pEdit(nullptr), pCB(pCB), fChatLayout(fChatLayout), pChatLbl(nullptr)
 	{
@@ -1128,8 +1128,8 @@ bool MessageDialog::KeyCopy()
 			C4GUI::ComponentAligner caChat(GetContainedClientRect(), 1,1);
 			// normal chatbox layout: Left chat label
 			int32_t w=40,h;
-			Application.GraphicsResource.TextFont.GetTextExtent(szMessage, w,h, true);
-			pChatLbl = new C4GUI::WoodenLabel(szMessage, caChat.GetFromLeft(w+4), C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont);
+			C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(szMessage, w,h, true);
+			pChatLbl = new C4GUI::WoodenLabel(szMessage, caChat.GetFromLeft(w+4), C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont);
 			caChat.ExpandLeft(2); // undo margin
 			rcEditBounds = caChat.GetAll();
 			SetCustomEdit(new Edit(rcEditBounds));
@@ -1148,8 +1148,8 @@ bool MessageDialog::KeyCopy()
 			Icon *pIcon = new Icon(rcIcon, icoIcon); AddElement(pIcon);
 			// place message label
 			// use text with line breaks
-			std::string str = std::get<0>(Application.GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_InputDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, true));
-			Label *pLblMessage = new Label(str.c_str(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &Application.GraphicsResource.TextFont);
+			std::string str = std::get<0>(C4Application::Instance().GraphicsResource.TextFont.BreakMessage(szMessage, C4GUI_InputDlgWdt - 3 * C4GUI_DefDlgIndent - C4GUI_IconWdt, true));
+			Label *pLblMessage = new Label(str.c_str(), caMain.GetAll().GetMiddleX(), caMain.GetAll().y, ACenter, C4GUI_MessageFontClr, &C4Application::Instance().GraphicsResource.TextFont);
 			AddElement(pLblMessage);
 			// place input edit
 			SetCustomEdit(new Edit(rcEditBounds));
@@ -1200,15 +1200,15 @@ bool MessageDialog::KeyCopy()
 // InfoDialog
 
 	InfoDialog::InfoDialog(const char *szCaption, int32_t iLineCount)
-			: Dialog(C4GUI_InfoDlgWdt, Application.GraphicsResource.TextFont.GetLineHeight()*iLineCount + C4GUI_InfoDlgVRoom, szCaption, false), iScroll(0)
+			: Dialog(C4GUI_InfoDlgWdt, C4Application::Instance().GraphicsResource.TextFont.GetLineHeight()*iLineCount + C4GUI_InfoDlgVRoom, szCaption, false), iScroll(0)
 	{
 		// timer
-		Application.Add(this);
+		C4Application::Instance().Add(this);
 		CreateSubComponents();
 	}
 
 	InfoDialog::InfoDialog(const char *szCaption, int iLineCount, std::string_view sText)
-			: Dialog(C4GUI_InfoDlgWdt, Application.GraphicsResource.TextFont.GetLineHeight()*iLineCount + C4GUI_InfoDlgVRoom, szCaption, false), iScroll(0)
+			: Dialog(C4GUI_InfoDlgWdt, C4Application::Instance().GraphicsResource.TextFont.GetLineHeight()*iLineCount + C4GUI_InfoDlgVRoom, szCaption, false), iScroll(0)
 	{
 		// ctor - init w/o timer
 		CreateSubComponents();
@@ -1218,13 +1218,13 @@ bool MessageDialog::KeyCopy()
 			size_t i0 = i;
 			while (i < sText.size() && sText[i] != '|' && sText[i]) ++i;
 			std::string sLine(sText.substr(i0, i-i0));
-			pTextWin->AddTextLine(sLine.c_str(), &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
+			pTextWin->AddTextLine(sLine.c_str(), &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
 		}
 		pTextWin->UpdateHeight();
 	}
 	InfoDialog::~InfoDialog()
 	{
-		Application.Remove(this);
+		C4Application::Instance().Remove(this);
 	}
 
 	void InfoDialog::CreateSubComponents()
@@ -1244,7 +1244,7 @@ bool MessageDialog::KeyCopy()
 	{
 		// add line to text window
 		if (!pTextWin) return;
-		pTextWin->AddTextLine(szText, &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
+		pTextWin->AddTextLine(szText, &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, false, true);
 	}
 
 	void InfoDialog::AddLineFmt(const char *szFmtString, ...)

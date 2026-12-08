@@ -65,7 +65,7 @@ bool C4GameControl::InitNetwork(C4Client *pLocal)
 	eMode = CM_Network; fInitComplete = true;
 	fHost = pLocal->isHost(); iClientID = pLocal->getID();
 	// control rate by parameters
-	ControlRate = Game.Parameters.ControlRate;
+	ControlRate = C4Game::Active().Parameters.ControlRate;
 	// ok
 	return true;
 }
@@ -84,7 +84,7 @@ bool C4GameControl::InitReplay(C4Group &rGroup)
 	eMode = CM_Replay; fInitComplete = true;
 	fHost = false; iClientID = C4ClientIDUnknown;
 	// control rate by parameters
-	ControlRate = Game.Parameters.ControlRate;
+	ControlRate = C4Game::Active().Parameters.ControlRate;
 	// just in case
 	StopRecord();
 	// ok
@@ -97,28 +97,28 @@ void C4GameControl::ChangeToLocal()
 	// (emergency - think of network disconnect)
 
 	// remove all non-local clients
-	Game.Clients.RemoveRemote();
+	C4Game::Active().Clients.RemoveRemote();
 	// activate local client
-	if (Game.Clients.getLocal())
-		Game.Clients.getLocal()->SetActivated(true);
+	if (C4Game::Active().Clients.getLocal())
+		C4Game::Active().Clients.getLocal()->SetActivated(true);
 
 	// network: clear network
 	if (eMode == CM_Network)
 	{
 		Network.Clear();
-		if (Application.Network.isEnabled())
-			Application.Network.Clear();
+		if (C4Application::Instance().Network.isEnabled())
+			C4Application::Instance().Network.Clear();
 	}
 	// replay: close playback
 	else if (eMode == CM_Replay)
 		{ pPlayback.reset(); }
 
 	// we're now managing our own player info list; make sure counter works
-	Game.PlayerInfos.FixIDCounter();
+	C4Game::Active().PlayerInfos.FixIDCounter();
 
 	// start the game, if we're not in the game over dialog
 	// (otherwise, clients start game when host disconnected!)
-	if (!C4GameOverDlg::IsShown()) Game.HaltCount = 0;
+	if (!C4GameOverDlg::IsShown()) C4Game::Active().HaltCount = 0;
 
 	// set status
 	eMode = CM_Local; fHost = true;
@@ -151,7 +151,7 @@ bool C4GameControl::StartRecord(bool fInitial, bool fStreaming)
 	if (fStreaming)
 	{
 		if (!pRecord->StartStreaming(fInitial) ||
-		    !Application.Network.StartStreaming(pRecord.get()))
+		    !C4Application::Instance().Network.StartStreaming(pRecord.get()))
 		{
 			pRecord.reset();
 			return false;
@@ -159,7 +159,7 @@ bool C4GameControl::StartRecord(bool fInitial, bool fStreaming)
 	}
 	// runtime records executed through queue: Must record initial control
 	if (pExecutingControl)
-		pRecord->Rec(*pExecutingControl, Game.FrameCounter);
+		pRecord->Rec(*pExecutingControl, C4Game::Active().FrameCounter);
 	// ok
 	return true;
 }
@@ -168,7 +168,7 @@ void C4GameControl::StopRecord(std::string *pRecordName, uint8_t *pRecordSHA1)
 {
 	if (pRecord)
 	{
-		Application.Network.FinishStreaming();
+		C4Application::Instance().Network.FinishStreaming();
 		pRecord->Stop(pRecordName, pRecordSHA1);
 		// just delete
 		pRecord.reset();
@@ -182,7 +182,7 @@ void C4GameControl::RequestRuntimeRecord()
 	// request through a synchronize-call
 	// currnetly do not request, but start record with next gamesync, so network runtime join can be debugged
 	if (C4Config::Active().General.DebugRec)
-		Application.Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Queue);
+		C4Application::Instance().Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Queue);
 }
 
 bool C4GameControl::IsRuntimeRecordPossible() const
@@ -206,7 +206,8 @@ bool C4GameControl::RecAddFile(const char *szLocalFilename, const char *szAddAs)
 void C4GameControl::Clear()
 {
 	StopRecord();
-	ChangeToLocal();
+	if (C4Game::HasActive())
+		ChangeToLocal();
 	Default();
 }
 
@@ -246,13 +247,13 @@ bool C4GameControl::Prepare()
 		Network.Execute();
 
 		// deactivated and got control: request activate
-		if (Input.firstPkt() && !Game.Clients.getLocal()->isActivated())
-			Application.Network.RequestActivate();
+		if (Input.firstPkt() && !C4Game::Active().Clients.getLocal()->isActivated())
+			C4Application::Instance().Network.RequestActivate();
 
 		// needs input?
-		while (Network.CtrlNeeded(Game.FrameCounter))
+		while (Network.CtrlNeeded(C4Game::Active().FrameCounter))
 		{
-			if (!is_input_prepared && Game.Clients.getLocal()->isActivated())
+			if (!is_input_prepared && C4Game::Active().Clients.getLocal()->isActivated())
 			{
 				// add per-controlframe input
 				PrepareInput();
@@ -263,7 +264,7 @@ bool C4GameControl::Prepare()
 		}
 
 		// control tick?
-		if (Game.FrameCounter % ControlRate)
+		if (C4Game::Active().FrameCounter % ControlRate)
 			return true;
 
 		// Handle the packets that are waiting for the main thread first. The
@@ -272,7 +273,7 @@ bool C4GameControl::Prepare()
 		// Among them is direct control, like the player infos that a player
 		// join in the queued control needs: executing the control first would
 		// not find the info ("Ghost player join") and desynchronize.
-		Application.InteractiveThread.ProcessEvents();
+		C4Application::Instance().InteractiveThread.ProcessEvents();
 		// (the network game may have ended meanwhile)
 		if (eMode != CM_Network) return false;
 
@@ -290,7 +291,7 @@ void C4GameControl::Execute()
 	assert(fInitComplete);
 
 	// control tick? replay must always be executed.
-	if (!isReplay() && Game.FrameCounter % ControlRate)
+	if (!isReplay() && C4Game::Active().FrameCounter % ControlRate)
 		return;
 
 	// Get control
@@ -314,24 +315,24 @@ void C4GameControl::Execute()
 	{
 		if (!pPlayback) { ChangeToLocal(); return; }
 		// control = replay data
-		pPlayback->ExecuteControl(&Control, Game.FrameCounter);
+		pPlayback->ExecuteControl(&Control, C4Game::Active().FrameCounter);
 	}
 
 	// Record: Save ctrl
 	if (pRecord)
-		pRecord->Rec(Control, Game.FrameCounter);
+		pRecord->Rec(Control, C4Game::Active().FrameCounter);
 
 	// debug: recheck PreExecute
-	assert(Application.Control.PreExecute());
+	assert(Control.PreExecute());
 
 	// execute
 	pExecutingControl = &Control;
-	Application.Control.Execute();
-	Application.Control.Clear();
+	Control.Execute();
+	Control.Clear();
 	pExecutingControl = nullptr;
 
 	// statistics record
-	if (Game.pNetworkStatistics) Game.pNetworkStatistics->ExecuteControlFrame();
+	if (C4Game::Active().pNetworkStatistics) C4Game::Active().pNetworkStatistics->ExecuteControlFrame();
 
 }
 
@@ -339,19 +340,19 @@ void C4GameControl::Ticks()
 {
 	assert(fInitComplete);
 
-	if (!(Game.FrameCounter % ControlRate))
+	if (!(C4Game::Active().FrameCounter % ControlRate))
 		ControlTick++;
-	if (!(Game.FrameCounter % SyncRate))
+	if (!(C4Game::Active().FrameCounter % SyncRate))
 		DoSync = true;
 
 	// calc next tick without waiting for timer? (catchup cases)
 	if (eMode == CM_Network)
 		if (Network.CtrlOverflow(ControlTick))
 		{
-			Game.GameGo = true;
+			C4Game::Active().GameGo = true;
 			if (Network.GetBehind(ControlTick) >= 25)
-				if (Game.FrameCounter % ((Network.GetBehind(ControlTick) + 15) / 20))
-					Game.DoSkipFrame = true;
+				if (C4Game::Active().FrameCounter % ((Network.GetBehind(ControlTick) + 15) / 20))
+					C4Game::Active().DoSkipFrame = true;
 		}
 }
 
@@ -360,7 +361,7 @@ bool C4GameControl::CtrlTickReached(int32_t iTick)
 	// 1. control tick reached?
 	if (ControlTick < iTick) return false;
 	// 2. control tick?
-	if (Game.FrameCounter % ControlRate) return false;
+	if (C4Game::Active().FrameCounter % ControlRate) return false;
 	// ok then
 	return true;
 }
@@ -370,19 +371,19 @@ int32_t C4GameControl::getCtrlTick(int32_t iFrame) const
 	// returns control tick by frame. Note this is a guess, as the control rate
 	// can always change, so don't rely on the return value too much.
 
-	return iFrame / ControlRate + ControlTick - Game.FrameCounter / ControlRate;
+	return iFrame / ControlRate + ControlTick - C4Game::Active().FrameCounter / ControlRate;
 }
 
 int32_t C4GameControl::getNextControlTick() const
 {
-	return ControlTick + (Game.FrameCounter % ControlRate ? 1 : 0);
+	return ControlTick + (C4Game::Active().FrameCounter % ControlRate ? 1 : 0);
 }
 
 void C4GameControl::AdjustControlRate(int32_t iBy)
 {
 	// control host only
 	if (isCtrlHost())
-		Application.Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_ControlRate, iBy), CDT_Decide);
+		C4Application::Instance().Control.DoInput(CID_Set, std::make_unique<C4ControlSet>(C4CVT_ControlRate, iBy), CDT_Decide);
 }
 
 void C4GameControl::SetActivated(bool fnActivated)
@@ -434,7 +435,7 @@ void C4GameControl::DbgRec(C4RecordChunkType eType, const uint8_t *pData, size_t
 		if (pRecord)
 		{
 			C4PktDebugRec dr(eType, StdBuf(pData, iSize));
-			pRecord->Rec(Game.FrameCounter, DecompileToBuf<StdCompilerBinWrite>(dr), eType);
+			pRecord->Rec(C4Game::Active().FrameCounter, DecompileToBuf<StdCompilerBinWrite>(dr), eType);
 		}
 		// check against playback
 		if (pPlayback)
@@ -466,7 +467,7 @@ void C4GameControl::DoSyncCheck()
 	else
 	{
 		// already have sync check?
-		C4ControlSyncCheck* pSyncCheck2 = GetSyncCheck(Game.FrameCounter);
+		C4ControlSyncCheck* pSyncCheck2 = GetSyncCheck(C4Game::Active().FrameCounter);
 		if (!pSyncCheck2)
 			// add to sync check array
 			SyncChecks.Add(CID_SyncCheck, std::move(pSyncCheck));
@@ -489,7 +490,7 @@ void C4GameControl::ExecControl(const C4Control &rCtrl)
 	rCtrl.Execute();
 	// record
 	if (pRecord)
-		pRecord->Rec(rCtrl, Game.FrameCounter);
+		pRecord->Rec(rCtrl, C4Game::Active().FrameCounter);
 }
 
 void C4GameControl::ExecControlPacket(C4PacketType eCtrlType, C4ControlPacket *pPkt)
@@ -499,7 +500,7 @@ void C4GameControl::ExecControlPacket(C4PacketType eCtrlType, C4ControlPacket *p
 	pPkt->Execute();
 	// record it
 	if (pRecord)
-		pRecord->Rec(eCtrlType, pPkt, Game.FrameCounter);
+		pRecord->Rec(eCtrlType, pPkt, C4Game::Active().FrameCounter);
 }
 
 C4ControlSyncCheck *C4GameControl::GetSyncCheck(int32_t iTick)
@@ -527,7 +528,7 @@ void C4GameControl::RemoveOldSyncChecks()
 		if (pPkt->getPktType() != CID_SyncCheck) continue;
 		// remove?
 		C4ControlSyncCheck *pCheck = static_cast<C4ControlSyncCheck *>(pPkt->getPkt());
-		if (pCheck->getFrame() < Game.FrameCounter - C4SyncCheckMaxKeep)
+		if (pCheck->getFrame() < C4Game::Active().FrameCounter - C4SyncCheckMaxKeep)
 			SyncChecks.Delete(pPkt);
 	}
 }
@@ -535,10 +536,10 @@ void C4GameControl::RemoveOldSyncChecks()
 void C4GameControl::PrepareInput()
 {
 	// add per-controlframe input
-	Game.MouseControl.DoMoveInput();
-	if (Application.pGamePadControl) Application.pGamePadControl->DoAxisInput();
+	C4Game::Active().MouseControl.DoMoveInput();
+	if (C4Application::Instance().pGamePadControl) C4Application::Instance().pGamePadControl->DoAxisInput();
 	// per-player input
 	C4Player *plr; int32_t i=0;
-	while ((plr = Game.Players.GetLocalByIndex(i++)))
+	while ((plr = C4Game::Active().Players.GetLocalByIndex(i++)))
 		plr->Control.PrepareInput();
 }

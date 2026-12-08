@@ -699,9 +699,9 @@ C4Facet C4PlayerControlAssignmentSet::GetPicture() const
 {
 	// get image to be drawn to represent this control set
 	// picture per set not implemented yet. So just default to out standard images
-	if (HasGamepad()) return Application.GraphicsResource.fctGamepad.GetPhase(0);
+	if (HasGamepad()) return C4Application::Instance().GraphicsResource.fctGamepad.GetPhase(0);
 //	if (HasMouse()) return Application.GraphicsResource.fctMouse; // might be useful again with changing control sets
-	if (HasKeyboard()) return Application.GraphicsResource.fctKeyboard.GetPhase(Game.PlayerControlUserAssignmentSets.GetSetIndex(this));
+	if (HasKeyboard()) return C4Application::Instance().GraphicsResource.fctKeyboard.GetPhase(C4Game::Active().PlayerControlUserAssignmentSets.GetSetIndex(this));
 	return C4Facet();
 }
 
@@ -1004,7 +1004,7 @@ bool C4PlayerControl::MatchesGamepadDevice(const C4KeyCodeEx &pressed_key) const
 {
 	if (!Key_IsGamepad(pressed_key.Key))
 		return true;
-	C4Player *plr = Game.Players.Get(iPlr);
+	C4Player *plr = C4Game::Active().Players.Get(iPlr);
 	return plr && plr->pGamepad && plr->pGamepad->GetID() == pressed_key.deviceId;
 }
 
@@ -1069,7 +1069,7 @@ bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4Ke
 	// push sync control to input
 	if (pControlPacket)
 	{
-		Game.Input.Add(CID_PlrControl, std::move(pControlPacket));
+		C4Game::Active().Input.Add(CID_PlrControl, std::move(pControlPacket));
 		// assume processed (although we can't really know that yet)
 		return true;
 	}
@@ -1089,7 +1089,7 @@ bool C4PlayerControl::ProcessKeyDown(const C4KeyCodeEx &pressed_key, const C4Key
 	}
 	// process!
 	bool clear_recent_keys = false;
-	bool fResult = ProcessKeyEvent(pressed_key, matched_key, CONS_Down, Game.KeyboardInput.GetLastKeyExtraData(), false, &clear_recent_keys);
+	bool fResult = ProcessKeyEvent(pressed_key, matched_key, CONS_Down, C4Game::Active().KeyboardInput.GetLastKeyExtraData(), false, &clear_recent_keys);
 	// unless assignment requests a clear, always add keys to recent list even if not handled
 	if (clear_recent_keys)
 		RecentKeys.clear();
@@ -1110,13 +1110,13 @@ bool C4PlayerControl::ProcessKeyUp(const C4KeyCodeEx &pressed_key, const C4KeyCo
 		if (i != DownKeys.end()) DownKeys.erase(i);
 	}
 	// process!
-	return ProcessKeyEvent(pressed_key, matched_key, CONS_Up, Game.KeyboardInput.GetLastKeyExtraData());
+	return ProcessKeyEvent(pressed_key, matched_key, CONS_Up, C4Game::Active().KeyboardInput.GetLastKeyExtraData());
 }
 
 bool C4PlayerControl::ProcessKeyMoved(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key)
 {
 	// process!
-	return ProcessKeyEvent(pressed_key, matched_key, CONS_Moved, Game.KeyboardInput.GetLastKeyExtraData());
+	return ProcessKeyEvent(pressed_key, matched_key, CONS_Moved, C4Game::Active().KeyboardInput.GetLastKeyExtraData());
 }
 
 void C4PlayerControl::ExecuteControlPacket(const class C4ControlPlayerControl *pCtrl)
@@ -1181,7 +1181,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 			if (iTriggerMode & C4PlayerControlAssignment::CTM_Release)
 			{
 				KeyExtraData.iStrength = 0;
-				Sync.SetControlDownState(iControl, KeyExtraData, Game.FrameCounter, false);
+				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, false);
 				// now process as a regular "Up" event
 				state = CONS_Up;
 				fRepeated = false;
@@ -1191,7 +1191,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 				assert(iTriggerMode & C4PlayerControlAssignment::CTM_Hold);
 				// control is down but trigger key is pressed again: Refresh down state
 				// (this will restart the KeyRepeat time)
-				Sync.SetControlDownState(iControl, KeyExtraData, Game.FrameCounter, false);
+				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, false);
 				// now process as a regular, repeated "down" event
 				fRepeated = true;
 			}
@@ -1201,7 +1201,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 			// control is currently up. Put into hold-down-state if this is a hold key
 			if (iTriggerMode & C4PlayerControlAssignment::CTM_Hold)
 			{
-				Sync.SetControlDownState(iControl, KeyExtraData, Game.FrameCounter, false);
+				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, false);
 				// now process as a regular "down" event
 				fRepeated = false;
 			}
@@ -1216,19 +1216,19 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 	{
 		// regular ControlUp: Only valid if that control was down
 		if (!fWasDown) return false;
-		Sync.SetControlDownState(iControl, KeyExtraData, Game.FrameCounter, true);
+		Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, true);
 	}
 	else if (pControlDef->IsHoldKey())
 	{
 		if (state == CONS_Moved)
 		{
-			Sync.SetControlMovedState(iControl, KeyExtraData, Game.FrameCounter);
+			Sync.SetControlMovedState(iControl, KeyExtraData, C4Game::Active().FrameCounter);
 			fRepeated = true;
 		}
 		else
 		{
 			// regular ControlDown on Hold Key: Set in down list
-			Sync.SetControlDownState(iControl, KeyExtraData, Game.FrameCounter, true);
+			Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, true);
 			fRepeated = fWasDown;
 		}
 	}
@@ -1238,7 +1238,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 	bool fHandled = ExecuteControlAction(iControl, eAction, pControlDef->GetExtraData(), state, KeyExtraData, fRepeated);
 	// handled controls hide control display
 	C4Player *pPlr;
-	if ((pPlr = Game.Players.Get(iPlr))) if (pPlr->ShowStartup) pPlr->ShowStartup = false;
+	if ((pPlr = C4Game::Active().Players.Get(iPlr))) if (pPlr->ShowStartup) pPlr->ShowStartup = false;
 	// return if handled, unless control is defined as always unhandled
 	return fHandled && !(iTriggerMode & C4PlayerControlAssignment::CTM_AlwaysUnhandled);
 }
@@ -1254,7 +1254,7 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 	C4Menu *pCursorMenu = nullptr;
 	if (iPlr > -1)
 	{
-		pPlr = Game.Players.Get(iPlr);
+		pPlr = C4Game::Active().Players.Get(iPlr);
 		if (!pPlr) return false;
 		pCursor = pPlr->Cursor;
 		if (pCursor && pCursor->Menu && pCursor->Menu->IsActive()) pCursorMenu = pCursor->Menu.get();
@@ -1272,24 +1272,24 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 	case C4PlayerControlDef::CDA_MenuOK:
 		if (!pPlr || fUp) return false;
 		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuEnter, 0); return true; }
-		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::OK);
+		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::OK);
 	case C4PlayerControlDef::CDA_MenuCancel: if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuClose,0); return true; // close menu
 	case C4PlayerControlDef::CDA_MenuLeft:
 		if (!pPlr || fUp) return false;
 		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuLeft, 0); return true; }
-		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Left);
+		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Left);
 	case C4PlayerControlDef::CDA_MenuUp:
 		if (!pPlr || fUp) return false;
 		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuUp, 0); return true; }
-		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Up);
+		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Up);
 	case C4PlayerControlDef::CDA_MenuRight:
 		if (!pPlr || fUp) return false;
 		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuRight, 0); return true; }
-		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Right);
+		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Right);
 	case C4PlayerControlDef::CDA_MenuDown:
 		if (!pPlr || fUp) return false;
 		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuDown, 0); return true; }
-		return ::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Down);
+		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Down);
 	case C4PlayerControlDef::CDA_ObjectMenuTextComplete:   if (!pCursorMenu || fUp || !pCursorMenu->IsTextProgressing()) return false; pCursorMenu->Control(COM_MenuShowText,0); return true; // fast-foward text display
 	case C4PlayerControlDef::CDA_ObjectMenuOK:     if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuEnter,0); return true; // ok on item
 	case C4PlayerControlDef::CDA_ObjectMenuOKAll:  if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuEnterAll,0); return true; // alt ok on item
@@ -1300,8 +1300,8 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 	case C4PlayerControlDef::CDA_ObjectMenuRight:        if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuRight,0); return true; // navigate
 	case C4PlayerControlDef::CDA_ObjectMenuDown:         if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuDown ,0); return true; // navigate
 
-	case C4PlayerControlDef::CDA_ZoomIn:   if (!pPlr || fUp || !(pVP = Application.Viewports.GetViewport(iPlr))) return false; pVP->ChangeZoom(C4GFX_ZoomStep); return true; // viewport zoom
-	case C4PlayerControlDef::CDA_ZoomOut:  if (!pPlr || fUp || !(pVP = Application.Viewports.GetViewport(iPlr))) return false; pVP->ChangeZoom(1.0f/C4GFX_ZoomStep); return true; // viewport zoom
+	case C4PlayerControlDef::CDA_ZoomIn:   if (!pPlr || fUp || !(pVP = C4Application::Instance().Viewports.GetViewport(iPlr))) return false; pVP->ChangeZoom(C4GFX_ZoomStep); return true; // viewport zoom
+	case C4PlayerControlDef::CDA_ZoomOut:  if (!pPlr || fUp || !(pVP = C4Application::Instance().Viewports.GetViewport(iPlr))) return false; pVP->ChangeZoom(1.0f/C4GFX_ZoomStep); return true; // viewport zoom
 
 		//unknown action
 	default: return false;
@@ -1310,7 +1310,7 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 
 bool C4PlayerControl::ExecuteControlScript(int32_t iControl, C4ID idControlExtraData, ControlState state, const C4KeyEventData &rKeyExtraData, bool fRepeated)
 {
-	C4Player *pPlr = Game.Players.Get(iPlr);
+	C4Player *pPlr = C4Game::Active().Players.Get(iPlr);
 	if (pPlr)
 	{
 		// Not for eliminated (checked again in DirectCom, but make sure no control is generated for eliminated players!)
@@ -1356,7 +1356,7 @@ void C4PlayerControl::Execute()
 			int32_t iCtrlRepeatDelay = pCtrlDef->GetRepeatDelay();
 			if (iCtrlRepeatDelay)
 			{
-				int32_t iFrameDiff = Game.FrameCounter - pControlDownState->iDownFrame;
+				int32_t iFrameDiff = C4Game::Active().FrameCounter - pControlDownState->iDownFrame;
 				int32_t iCtrlInitialRepeatDelay = pCtrlDef->GetInitialRepeatDelay();
 				if (iFrameDiff && iFrameDiff >= iCtrlInitialRepeatDelay)
 				{
@@ -1380,7 +1380,7 @@ void C4PlayerControl::Execute()
 	if (irk != RecentKeys.begin()) RecentKeys.erase(RecentKeys.begin(), irk);
 }
 
-C4PlayerControl::C4PlayerControl() : ControlDefs(Game.PlayerControlDefs)
+C4PlayerControl::C4PlayerControl() : ControlDefs(C4Game::Active().PlayerControlDefs)
 {
 }
 
@@ -1435,7 +1435,7 @@ bool C4PlayerControl::DoMouseInput(uint8_t mouse_id, int32_t mouseevent, float g
 	mouseevent_data.vp_y = int32_t(gui_y);
 	mouseevent_data.game_x = int32_t(game_x);
 	mouseevent_data.game_y = int32_t(game_y);
-	Game.KeyboardInput.SetLastKeyExtraData(mouseevent_data); // ProcessKeyDown/Up queries it from there...
+	C4Game::Active().KeyboardInput.SetLastKeyExtraData(mouseevent_data); // ProcessKeyDown/Up queries it from there...
 	bool result;
 	if (is_down)
 		result = ProcessKeyDown(mouseevent_keycode, mouseevent_keycode);
@@ -1449,18 +1449,18 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 	// prefer mouse position if this is a mouse control
 	if (pControlSet && pControlSet->HasMouse())
 	{
-		if (Game.MouseControl.GetLastCursorPos(x_out, y_out, game_x_out, game_y_out))
+		if (C4Game::Active().MouseControl.GetLastCursorPos(x_out, y_out, game_x_out, game_y_out))
 		{
 			return true;
 		}
 		// if getting the mouse position failed, better fall back to cursor pos
 	}
 	// no mouse position known. Use cursor.
-	C4Player *plr = Game.Players.Get(iPlr);
+	C4Player *plr = C4Game::Active().Players.Get(iPlr);
 	if (!plr) return false;
 	C4Object *cursor_obj = plr->Cursor;
 	if (!cursor_obj) return false;
-	C4Viewport *vp = Application.Viewports.GetViewport(iPlr);
+	C4Viewport *vp = C4Application::Instance().Viewports.GetViewport(iPlr);
 	if (!vp) return false;
 	int32_t game_x = cursor_obj->GetX(), game_y=cursor_obj->GetY();
 	*game_x_out = game_x; *game_y_out = game_y;
@@ -1494,7 +1494,7 @@ void C4PlayerControl::PrepareInput()
 				pControlPacket->AddControl(ControlDefs.InternalCons.CON_CursorPos, C4PlayerControlAssignment::CTM_Default);
 				// make sure it's added at head, because controls that have SendCursorPos=1 set will follow, which will rely
 				// on the cursor pos being known
-				Game.Input.AddHead(CID_PlrControl, std::move(pControlPacket));
+				C4Game::Active().Input.AddHead(CID_PlrControl, std::move(pControlPacket));
 			}
 		}
 		else

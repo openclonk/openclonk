@@ -61,13 +61,13 @@ void C4MessageBoard::Tick()
 	if (Startup) return;
 
 	// typein or messages waiting? fade in
-	if (Game.MessageInput.IsTypeIn() || iBackScroll >= 0)
+	if (C4Game::Active().MessageInput.IsTypeIn() || iBackScroll >= 0)
 		ScreenFader = std::max(ScreenFader - 0.20f, -1.0f);
 
 	// no curr msg?
 	if (iBackScroll<0)
 	{
-		if (!Game.MessageInput.IsTypeIn())
+		if (!C4Game::Active().MessageInput.IsTypeIn())
 			ScreenFader = std::min(ScreenFader + 0.05f, 1.0f);
 		return;
 	}
@@ -114,7 +114,7 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 	tLastStartupFlip = C4TimeMilliseconds::NegativeInfinity;
 	bHadLoaderScreen = false;
 	bStartupDirty = false;
-	iLineHgt=Application.GraphicsResource.FontRegular.GetLineHeight();
+	iLineHgt=C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight();
 	LogBuffer.SetLBWidth(Output.Wdt);
 
 	if (!Startup)
@@ -129,30 +129,30 @@ void C4MessageBoard::Init(C4Facet &cgo, bool fStartup)
 	}
 
 	// messageboard
-	ScrollUpBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_UP, KEYS_Shift), "MsgBoardScrollUp", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*Application.GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollUp));
-	ScrollDownBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DOWN, KEYS_Shift), "MsgBoardScrollDown", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*Application.GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollDown));
+	ScrollUpBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_UP, KEYS_Shift), "MsgBoardScrollUp", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*C4Application::Instance().GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollUp));
+	ScrollDownBinding = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_DOWN, KEYS_Shift), "MsgBoardScrollDown", KEYSCOPE_Fullscreen, new C4KeyCB  <C4MessageBoard>(*C4Application::Instance().GraphicsSystem.MessageBoard, &C4MessageBoard::ControlScrollDown));
 }
 
 void C4MessageBoard::Draw(C4Facet &cgo)
 {
 	// the message board is laid out in GUI coordinates
 	ZoomDataStackItem zoom(0.0f, 0.0f, C4GUI::GetZoom());
-	if (!Application.Active) return;
+	if (!C4Application::Instance().Active) return;
 
 	// Startup: draw Loader
 	if (Startup)
 	{
-		if (Application.GraphicsSystem.pLoaderScreen)
+		if (C4Application::Instance().GraphicsSystem.pLoaderScreen)
 		{
 			// Application startup into the main menu takes only a fraction of a second: show just the
 			// menu background instead of a loading screen, so the menu appears seamlessly on top of it.
 			// (Scenario loading happens in a later application state and keeps the full loading screen.)
-			const bool app_startup = Application.IsInStartupState();
-			Application.GraphicsSystem.pLoaderScreen->Draw(cgo, app_startup ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, Game.InitProgress, &LogBuffer);
+			const bool app_startup = C4Application::Instance().IsInStartupState();
+			C4Application::Instance().GraphicsSystem.pLoaderScreen->Draw(cgo, app_startup ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, C4Game::Active().InitProgress, &LogBuffer);
 		}
 		else
 			// loader not yet loaded: black BG
-			Application.pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt, cgo.Hgt, 0x00000000);
+			C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt, cgo.Hgt, 0x00000000);
 		return;
 	}
 
@@ -166,7 +166,7 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 	{
 		return;
 	}
-	Application.GraphicsSystem.OverwriteBg();
+	C4Application::Instance().GraphicsSystem.OverwriteBg();
 	// show msgs
 	for (int iMsg = -iMsgFader; iMsg < 0; iMsg++)
 	{
@@ -190,7 +190,7 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 		uint32_t dwFade = (0xff - Clamp(int(fade * 0xff), 0, 0xff)) << 24;
 		dwColor |= dwFade;
 		// Draw
-		Application.pDraw->StringOut(Message,Application.GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);
+		C4Application::Instance().pDraw->StringOut(Message,C4Application::Instance().GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);
 	}
 }
 
@@ -201,7 +201,7 @@ void C4MessageBoard::EnsureLastMessage()
 	// scroll until end of log
 	for (int i = 0; i < 100; i++)
 	{
-		Application.GraphicsSystem.Execute();
+		C4Application::Instance().GraphicsSystem.Execute();
 		Execute();
 		if (iBackScroll < 0) break;
 		Delay=0;
@@ -215,7 +215,7 @@ void C4MessageBoard::AddLog(const char *szMessage)
 	// make sure new message will be drawn
 	++iBackScroll;
 	// register message in standard messageboard font
-	LogBuffer.AppendLines(szMessage, &Application.GraphicsResource.FontRegular, 0, nullptr);
+	LogBuffer.AppendLines(szMessage, &C4Application::Instance().GraphicsResource.FontRegular, 0, nullptr);
 }
 
 void C4MessageBoard::ClearLog()
@@ -226,18 +226,18 @@ void C4MessageBoard::ClearLog()
 void C4MessageBoard::LogNotify()
 {
 	// do not show startup board if GUI is active, or while shutting down (keep the last frame)
-	if (Application.pGUI->IsActive() || Application.fQuitMsgReceived) return;
+	if (C4Application::Instance().pGUI->IsActive() || C4Application::Instance().fQuitMsgReceived) return;
 	// Reset
 	iBackScroll=0;
 	// Draw
-	if (Application.pDraw)
+	if (C4Application::Instance().pDraw)
 	{
 		if (Startup)
 		{
 			// Throttle startup progress redraws and VSync PageFlips (~30 FPS) so loading feels
 			// smooth without blocking on VSync swaps on every log line / 1% progress tick.
 			constexpr uint32_t kStartupFlipIntervalMs = 33;
-			const bool has_loader = Application.GraphicsSystem.pLoaderScreen != nullptr;
+			const bool has_loader = C4Application::Instance().GraphicsSystem.pLoaderScreen != nullptr;
 			const auto tNow = C4TimeMilliseconds::Now();
 			const bool loader_just_appeared = has_loader && !bHadLoaderScreen;
 			if (!loader_just_appeared && !tLastStartupFlip.IsInfinite() && tNow < tLastStartupFlip + kStartupFlipIntervalMs)
@@ -251,18 +251,18 @@ void C4MessageBoard::LogNotify()
 		}
 		Draw(Output);
 		// startup: Draw message board only and do page flip
-		if (Startup) Application.FullScreen.pSurface->PageFlip();
+		if (Startup) C4Application::Instance().FullScreen.pSurface->PageFlip();
 	}
 }
 
 void C4MessageBoard::FlushStartup()
 {
-	if (!Startup || !bStartupDirty || Application.pGUI->IsActive() || !Application.pDraw || Application.fQuitMsgReceived) return;
+	if (!Startup || !bStartupDirty || C4Application::Instance().pGUI->IsActive() || !C4Application::Instance().pDraw || C4Application::Instance().fQuitMsgReceived) return;
 	tLastStartupFlip = C4TimeMilliseconds::Now();
-	bHadLoaderScreen = Application.GraphicsSystem.pLoaderScreen != nullptr;
+	bHadLoaderScreen = C4Application::Instance().GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;
 	Draw(Output);
-	Application.FullScreen.pSurface->PageFlip();
+	C4Application::Instance().FullScreen.pSurface->PageFlip();
 }
 
 C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)
@@ -271,12 +271,12 @@ C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)
 	if (SEqual2(szMessage, "* "))
 	{
 		std::string str(TextUntil(szMessage + 2, ' '));
-		return Game.Players.GetByName(str.c_str());
+		return C4Game::Active().Players.GetByName(str.c_str());
 	}
 	if (SCharCount(':',szMessage))
 	{
 		std::string str(TextUntil(szMessage + 2, ':'));
-		return Game.Players.GetByName(str.c_str());
+		return C4Game::Active().Players.GetByName(str.c_str());
 
 	}
 	return nullptr;

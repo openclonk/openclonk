@@ -82,6 +82,28 @@ public:
 	C4Game();
 	~C4Game();
 
+	inline static C4Game *ActiveGame = nullptr;
+	static C4Game &Active() { assert(ActiveGame); return *ActiveGame; }
+	static bool HasActive() { return ActiveGame != nullptr; }
+
+	class ActiveGuard
+	{
+		C4Game *prev;
+	public:
+		explicit ActiveGuard(C4Game &game) : prev(ActiveGame) { ActiveGame = &game; }
+		~ActiveGuard() { ActiveGame = prev; }
+		ActiveGuard(const ActiveGuard &) = delete;
+		ActiveGuard &operator=(const ActiveGuard &) = delete;
+	};
+
+private:
+	ActiveGuard GameGuard{*this};
+	std::unique_ptr<C4GameParameters> pParameters;
+	std::unique_ptr<class C4ScenarioParameters> pStartupScenarioParameters;
+	std::unique_ptr<C4RoundResults> pRoundResults;
+	std::unique_ptr<class C4ScenarioParameterDefs> pScenarioParameterDefs;
+	std::unique_ptr<class C4Value> pGlobalSoundModifier;
+public:
 	C4GameParameters   &Parameters;
 	class C4ScenarioParameters &StartupScenarioParameters; // parameters given on command line or during startup UI
 	C4ClientList       &Clients; // Shortcut
@@ -350,12 +372,10 @@ public:
 	static constexpr const char * DirectJoinFilePrefix = "file:";
 };
 
-extern C4Game         Game;
-
 // a global wrapper
 inline std::string GetKeyboardInputName(const char *key_name, bool abbreviated = false, int32_t index = 0)
 {
-	return Game.KeyboardInput.GetKeyCodeNameByKeyName(key_name, abbreviated, index);
+	return C4Game::Active().KeyboardInput.GetKeyCodeNameByKeyName(key_name, abbreviated, index);
 }
 
 

@@ -36,7 +36,7 @@ C4ChatControl::ChatSheet::NickItem::NickItem(class C4Network2IRCUser *pByUser) :
 	AddElement(pStatusIcon = new C4GUI::Icon(rcDefault, C4GUI::Ico_None));
 	AddElement(pNameLabel = new C4GUI::Label("", rcDefault, ALeft, C4GUI_CaptionFontClr, nullptr, false, false, false));
 	// set height (pos and width set when added to the list)
-	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
+	CStdFont *pUseFont = &C4Application::Instance().GraphicsResource.TextFont;
 	rcBounds.Set(0,0, 100,pUseFont->GetLineHeight());
 	// initial update
 	Update(pByUser);
@@ -106,7 +106,7 @@ C4ChatControl::ChatSheet::ChatSheet(C4ChatControl *pChatControl, const char *szT
 		AddElement(pNickList);
 	}
 	if (eType != CS_Server)
-		pInputLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_DLG_CHAT"), rcDefault, C4GUI_CaptionFontClr, &Application.GraphicsResource.TextFont);
+		pInputLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_DLG_CHAT"), rcDefault, C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont);
 	pInputEdit = new C4GUI::CallbackEdit<C4ChatControl::ChatSheet>(rcDefault, this, &C4ChatControl::ChatSheet::OnChatInput);
 	pInputEdit->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT"));
 	if (pInputLbl)
@@ -159,7 +159,7 @@ C4GUI::Edit::InputResult C4ChatControl::ChatSheet::OnChatInput(C4GUI::Edit *edt,
 	else
 	{
 		// remember in history
-		Game.MessageInput.StoreBackBuffer(szInputText);
+		C4Game::Active().MessageInput.StoreBackBuffer(szInputText);
 		// forward to chat control for processing
 		if (!pChatControl->ProcessInput(szInputText, this)) eResult = C4GUI::Edit::IR_Abort;
 	}
@@ -176,7 +176,7 @@ bool C4ChatControl::ChatSheet::KeyHistoryUpDown(bool fUp)
 	// chat input only
 	if (!IsFocused(pInputEdit)) return false;
 	pInputEdit->SelectAll(); pInputEdit->DeleteSelection();
-	const char *szPrevInput = Game.MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
+	const char *szPrevInput = C4Game::Active().MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
 	if (!szPrevInput || !*szPrevInput)
 		iBackBufferIndex = -1;
 	else
@@ -203,7 +203,7 @@ void C4ChatControl::ChatSheet::AddTextLine(const char *szText, uint32_t dwClr)
 	// convert incoming Windows-1252
 	EnsureUnicode(sText);
 	// add text line to chat box
-	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
+	CStdFont *pUseFont = &C4Application::Instance().GraphicsResource.TextFont;
 	pChatBox->AddTextLine(sText.c_str(), pUseFont, dwClr, true, false);
 	pChatBox->ScrollToBottom();
 	// sheet now has unread messages if not selected
@@ -343,7 +343,7 @@ C4ChatControl::C4ChatControl(C4Network2IRCClient *pnIRCClient) : C4GUI::Window()
 	C4GUI::Tabular::Sheet *pSheetLogin = pTabMain->AddSheet(nullptr);
 	C4GUI::Tabular::Sheet *pSheetChats = pTabMain->AddSheet(nullptr);
 	// login sheet
-	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
+	CStdFont *pUseFont = &C4Application::Instance().GraphicsResource.TextFont;
 	pSheetLogin->AddElement(pLblLoginNick = new C4GUI::Label(LoadResStr("IDS_CTL_NICK"), rcDefault, ALeft, C4GUI_CaptionFontClr, pUseFont, false, true));
 	pSheetLogin->AddElement(pEdtLoginNick = new C4GUI::CallbackEdit<C4ChatControl>(rcDefault, this, &C4ChatControl::OnLoginDataEnter));
 	pSheetLogin->AddElement(pLblLoginPass = new C4GUI::Label(LoadResStr("IDS_CTL_PASSWORDOPTIONAL"), rcDefault, ALeft, C4GUI_CaptionFontClr, pUseFont, false, true));
@@ -367,12 +367,12 @@ C4ChatControl::C4ChatControl(C4Network2IRCClient *pnIRCClient) : C4GUI::Window()
 	// initial sheets
 	ClearChatSheets();
 	// set IRC event callback
-	Application.InteractiveThread.SetCallback(Ev_IRC_Message, this);
+	C4Application::Instance().InteractiveThread.SetCallback(Ev_IRC_Message, this);
 }
 
 C4ChatControl::~C4ChatControl()
 {
-	Application.InteractiveThread.ClearCallback(Ev_IRC_Message, this);
+	C4Application::Instance().InteractiveThread.ClearCallback(Ev_IRC_Message, this);
 	delete pTitleChangeBC;
 }
 
@@ -394,7 +394,7 @@ void C4ChatControl::UpdateSize()
 	pTabChats->SetBounds(pTabChats->GetParent()->GetContainedClientRect());
 	C4GUI::Tabular::Sheet *pSheetLogin = pTabMain->GetSheet(0);
 	C4GUI::ComponentAligner caLoginSheet(pSheetLogin->GetContainedClientRect(), 0,0, false);
-	CStdFont *pUseFont = &Application.GraphicsResource.TextFont;
+	CStdFont *pUseFont = &C4Application::Instance().GraphicsResource.TextFont;
 	int32_t iIndent1 = C4GUI_DefDlgSmallIndent/2, iIndent2 = C4GUI_DefDlgIndent/2;
 	int32_t iLoginHgt = pUseFont->GetLineHeight() * 8 + iIndent1*10 + iIndent2*10 + C4GUI_ButtonHgt + 20;
 	int32_t iLoginWdt = iLoginHgt*2/3;
@@ -517,7 +517,7 @@ void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 	if (!GetScreen()->ShowMessageModal(sWarnMsg.c_str(), LoadResStr("IDS_MSG_CHATDISCLAIMER"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, &C4Config::Active().Startup.HideMsgIRCDangerous))
 		return;
 	// set up IRC callback
-	pIRCClient->SetNotify(&Application.InteractiveThread);
+	pIRCClient->SetNotify(&C4Application::Instance().InteractiveThread);
 	// initiate connection
 	// An empty password or channel is passed as null: none
 	if (!pIRCClient->Connect(sServer.c_str(), sNick.c_str(), sRealName.c_str(), sPass.empty() ? nullptr : sPass.c_str(), sChannel.empty() ? nullptr : sChannel.c_str()))
@@ -526,7 +526,7 @@ void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 		return;
 	}
 	// enable client execution
-	Application.InteractiveThread.AddProc(pIRCClient);
+	C4Application::Instance().InteractiveThread.AddProc(pIRCClient);
 	// reset chat sheets (close queries, etc.)
 	ClearChatSheets();
 	// connection message
@@ -947,7 +947,7 @@ C4ChatDlg *C4ChatDlg::pInstance = nullptr;
 C4ChatDlg::C4ChatDlg() : C4GUI::Dialog(100, 100, "IRC", false)
 {
 	// child elements - positioned later
-	pChatCtrl = new C4ChatControl(&Application.IRCClient);
+	pChatCtrl = new C4ChatControl(&C4Application::Instance().IRCClient);
 	pChatCtrl->SetTitleChangeCB(new C4GUI::InputCallback<C4ChatDlg>(this, &C4ChatDlg::OnChatTitleChange));
 	AddElement(pChatCtrl);
 	// del dlg when closed
@@ -965,11 +965,11 @@ C4ChatDlg *C4ChatDlg::ShowChat()
 	if (!pInstance)
 	{
 		pInstance = new C4ChatDlg();
-		pInstance->Show(Application.pGUI, true);
+		pInstance->Show(C4Application::Instance().pGUI, true);
 	}
 	else
 	{
-		Application.pGUI->ActivateDialog(pInstance);
+		C4Application::Instance().pGUI->ActivateDialog(pInstance);
 	}
 	return pInstance;
 }
@@ -978,7 +978,7 @@ void C4ChatDlg::StopChat()
 {
 	if (!pInstance) return;
 	pInstance->Close(false);
-	Application.IRCClient.Close();
+	C4Application::Instance().IRCClient.Close();
 }
 
 bool C4ChatDlg::ToggleChat()
@@ -995,7 +995,7 @@ bool C4ChatDlg::IsChatActive()
 	// not if chat is disabled
 	if (!IsChatEnabled()) return false;
 	// check whether IRC is connected
-	return Application.IRCClient.IsActive();
+	return C4Application::Instance().IRCClient.IsActive();
 }
 
 bool C4ChatDlg::IsChatEnabled()

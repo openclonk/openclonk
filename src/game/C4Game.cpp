@@ -93,27 +93,26 @@
 class C4GameSec1Timer : public C4ApplicationSec1Timer
 {
 public:
-	C4GameSec1Timer() { Application.Add(this); }
-	~C4GameSec1Timer() override { Application.Remove(this); }
+	C4GameSec1Timer() { C4Application::Instance().Add(this); }
+	~C4GameSec1Timer() override { C4Application::Instance().Remove(this); }
 	void OnSec1Timer() override;
 };
 
-static C4GameParameters GameParameters;
-static C4ScenarioParameterDefs GameScenarioParameterDefs;
-static C4ScenarioParameters GameStartupScenarioParameters;
-static C4RoundResults GameRoundResults;
-static C4Value GameGlobalSoundModifier;
-
 C4Game::C4Game():
-		ScenarioParameterDefs(GameScenarioParameterDefs),
-		Parameters(GameParameters),
-		StartupScenarioParameters(GameStartupScenarioParameters),
+		pParameters(std::make_unique<C4GameParameters>()),
+		pStartupScenarioParameters(std::make_unique<C4ScenarioParameters>()),
+		pRoundResults(std::make_unique<C4RoundResults>()),
+		pScenarioParameterDefs(std::make_unique<C4ScenarioParameterDefs>()),
+		pGlobalSoundModifier(std::make_unique<C4Value>()),
+		Parameters(*pParameters),
+		StartupScenarioParameters(*pStartupScenarioParameters),
 		Clients(Parameters.Clients),
 		Teams(Parameters.Teams),
 		PlayerInfos(Parameters.PlayerInfos),
 		RestorePlayerInfos(Parameters.RestorePlayerInfos),
-		RoundResults(GameRoundResults),
-		Input(Application.Control.Input),
+		RoundResults(*pRoundResults),
+		ScenarioParameterDefs(*pScenarioParameterDefs),
+		Input(C4Application::Instance().Control.Input),
 		pMessageInput(std::make_unique<C4MessageInput>()),
 		pWeather(std::make_unique<C4Weather>()),
 		pMassMover(std::make_unique<C4MassMoverSet>()),
@@ -142,7 +141,7 @@ C4Game::C4Game():
 		MouseControl(*pMouseControl),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
-		GlobalSoundModifier(GameGlobalSoundModifier)
+		GlobalSoundModifier(*pGlobalSoundModifier)
 {
 	MaterialMap.pPXS = &PXS;
 	Default();
@@ -171,7 +170,7 @@ bool C4Game::InitDefs()
 	{
 		int w = 1;
 		C4Group probe;
-		if (Application.Reloc.Open(probe, def->getFile()))
+		if (C4Application::Instance().Reloc.Open(probe, def->getFile()))
 		{
 			w = std::max<int>(1, static_cast<int>(probe.EntryCount(C4CFN_DefFiles)));
 		}
@@ -190,7 +189,7 @@ bool C4Game::InitDefs()
 		float min_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
 		acc_weight += pack.weight;
 		float max_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &Application.SoundSystem, true, min_progress, max_progress);
+		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem, true, min_progress, max_progress);
 
 		// Def load failure
 		if (Definitions.LoadFailure)
@@ -201,7 +200,7 @@ bool C4Game::InitDefs()
 
 	// Load for scenario file - ignore sys group here, because it has been loaded already
 	float scen_min = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &Application.SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
+	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
 
 	// Absolutely no defs: we don't like that
 	if (!def_count)
@@ -255,7 +254,7 @@ bool C4Game::OpenScenario()
 	LogF(LoadResStr("IDS_PRC_LOADC4S"),ScenarioFilename.c_str());
 
 	// get parent folder, if it's ocf
-	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), Application.Reloc);
+	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), C4Application::Instance().Reloc);
 
 	// open scenario
 	if (pParentGroup)
@@ -270,7 +269,7 @@ bool C4Game::OpenScenario()
 	else
 	{
 		// open directly
-		if (!Application.Reloc.Open(ScenarioFile, ScenarioFilename.c_str()))
+		if (!C4Application::Instance().Reloc.Open(ScenarioFile, ScenarioFilename.c_str()))
 		{
 			LogF("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), ScenarioFilename.c_str());
 			return false;
@@ -300,7 +299,7 @@ bool C4Game::OpenScenario()
 	// Add scenario origin to group set
 	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
-		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), Application.Reloc);
+		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), C4Application::Instance().Reloc);
 	}
 
 	// Scenario definition preset
@@ -322,7 +321,7 @@ bool C4Game::OpenScenario()
 #ifndef USE_CONSOLE
 #ifndef _DEBUG
 	if (C4S.Head.MissionAccess[0]
-	 && !Application.isEditor
+	 && !C4Application::Instance().isEditor
 	 && !IsModule(C4Config::Active().General.MissionAccess, C4S.Head.MissionAccess.c_str()))
 	{
 		LogFatal(LoadResStr("IDS_PRC_NOMISSIONACCESS"));
@@ -332,7 +331,7 @@ bool C4Game::OpenScenario()
 #endif
 
 	// Title
-	Application.Languages.LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
+	C4Application::Instance().Languages.LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
 	if (std::optional<std::string> title = Title.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
 	{
 		ScenarioTitle = std::move(*title);
@@ -343,13 +342,13 @@ bool C4Game::OpenScenario()
 	}
 
 	// String tables
-	Application.Languages.LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
+	C4Application::Instance().Languages.LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 
 	// Custom scenario parameter definitions. Load even as network client to get localized option names
 	ScenarioParameterDefs.Load(ScenarioFile, &ScenarioLangStringTable);
 
 	// Load parameters (not as network client, because then team info has already been sent by host)
-	if (!Application.Network.isEnabled() || Application.Network.isHost())
+	if (!C4Application::Instance().Network.isEnabled() || C4Application::Instance().Network.isHost())
 	{
 		if (!Parameters.Load(ScenarioFile, &C4S, GameText.GetData(), &ScenarioLangStringTable, DefinitionFilenames.c_str(), &StartupScenarioParameters))
 		{
@@ -362,7 +361,7 @@ bool C4Game::OpenScenario()
 	// If scenario is a directory: Watch for changes
 	if (!ScenarioFile.IsPacked() && pFileMonitor)
 	{
-		Game.pFileMonitor->AddDirectory(ScenarioFile.GetFullName().c_str());
+		C4Game::Active().pFileMonitor->AddDirectory(ScenarioFile.GetFullName().c_str());
 	}
 
 	return true;
@@ -393,10 +392,10 @@ bool C4Game::PreInit()
 	// init extra root group
 	// this loads font definitions in this group as well
 	// the function may return false, if no extra group is present - that is OK
-	Extra.InitGroup(Application.Reloc);
+	Extra.InitGroup(C4Application::Instance().Reloc);
 
 	// Randomize
-	RandomSeed = Application.HasFixedSeed ? Application.FixedSeed : time(nullptr);
+	RandomSeed = C4Application::Instance().HasFixedSeed ? C4Application::Instance().FixedSeed : time(nullptr);
 	FixRandom(RandomSeed);
 
 	// Timer flags
@@ -404,7 +403,7 @@ bool C4Game::PreInit()
 
 	// init message input (default commands)
 	MessageInput.Init();
-	Game.SetInitProgress(31.0f);
+	C4Game::Active().SetInitProgress(31.0f);
 
 	// init keyboard input (default keys, plus overloads)
 	if (!InitKeyboard())
@@ -421,14 +420,14 @@ bool C4Game::PreInit()
 	{
 		return false;
 	}
-	Game.SetInitProgress(32.0f);
+	C4Game::Active().SetInitProgress(32.0f);
 
 	// Rank system
 	DefaultRanks.Init(C4Config::Active().GetSubkeyPath("ClonkRanks"), LoadResStr("IDS_GAME_DEFRANKS"), 1000);
-	Game.SetInitProgress(33.0f);
+	C4Game::Active().SetInitProgress(33.0f);
 
 	// Graphics system (required for GUI)
-	if (!Application.GraphicsSystem.Init())
+	if (!C4Application::Instance().GraphicsSystem.Init())
 	{
 		LogFatal(LoadResStr("IDS_ERR_NOGFXSYS"));
 		return false;
@@ -437,15 +436,15 @@ bool C4Game::PreInit()
 	// load GUI
 #ifndef USE_CONSOLE
 	C4Rect r;
-	if (Application.isEditor)
+	if (C4Application::Instance().isEditor)
 	{
-		Application.Console.GetSize(&r);
+		C4Application::Instance().Console.GetSize(&r);
 	}
 	else
 	{
-		Application.FullScreen.GetSize(&r);
+		C4Application::Instance().FullScreen.GetSize(&r);
 	}
-	Application.pGUI->Init(0, 0, r.Wdt, r.Hgt, Application.GetUIScale());
+	C4Application::Instance().pGUI->Init(0, 0, r.Wdt, r.Hgt, C4Application::Instance().GetUIScale());
 #endif
 
 	fPreinited = true;
@@ -487,7 +486,7 @@ bool C4Game::Init()
 	if (pJoinReference || !DirectJoinAddress.empty())
 	{
 
-		if (!Application.GraphicsSystem.pLoaderScreen)
+		if (!C4Application::Instance().GraphicsSystem.pLoaderScreen)
 		{
 			// init extra; needed for loader screen
 			Log(LoadResStr("IDS_PRC_INITEXTRA"));
@@ -498,7 +497,7 @@ bool C4Game::Init()
 			}
 
 			// init loader
-			if (!Application.isEditor && !Application.GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
+			if (!C4Application::Instance().isEditor && !C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
 			{
 				LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
 				return false;
@@ -536,16 +535,16 @@ bool C4Game::Init()
 		}
 
 		// check wether console mode is allowed
-		if (Application.isEditor && !Parameters.AllowDebug)
+		if (C4Application::Instance().isEditor && !Parameters.AllowDebug)
 		{
 			LogFatal(LoadResStr("IDS_TEXT_JOININCONSOLEMODENOTALLOW"));
 			return false;
 		}
 
 		// do lobby (if desired)
-		if (Application.Network.isLobbyActive())
+		if (C4Application::Instance().Network.isLobbyActive())
 		{
-			if (!Application.Network.DoLobby())
+			if (!C4Application::Instance().Network.DoLobby())
 			{
 				return false;
 			}
@@ -554,7 +553,7 @@ bool C4Game::Init()
 		// get scenario
 		std::string scenario_filename;
 		SetInitProgress(6);
-		if (!Application.Network.RetrieveScenario(&scenario_filename))
+		if (!C4Application::Instance().Network.RetrieveScenario(&scenario_filename))
 		{
 			return false;
 		}
@@ -602,7 +601,7 @@ bool C4Game::Init()
 		}
 
 		// init loader
-		if (!Application.isEditor && !Application.GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
+		if (!C4Application::Instance().isEditor && !C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
 		{
 			LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
 			return false;
@@ -620,7 +619,7 @@ bool C4Game::Init()
 	C4Startup::Unload();
 
 	// Init debugmode
-	DebugMode = !!Application.isEditor;
+	DebugMode = !!C4Application::Instance().isEditor;
 	if (C4Config::Active().General.AlwaysDebug)
 	{
 		DebugMode = true;
@@ -637,9 +636,9 @@ bool C4Game::Init()
 	}
 
 	// Network final init
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
-		if (!Application.Network.FinalInit())
+		if (!C4Application::Instance().Network.FinalInit())
 		{
 			return false;
 		}
@@ -675,19 +674,19 @@ bool C4Game::Init()
 	}
 
 	// Message board and upper board
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
 		InitFullscreenComponents(true);
 	}
 
 	// Default fullscreen menu, in case any old surfaces are left (extra safety)
-	Application.FullScreen.CloseMenu();
+	C4Application::Instance().FullScreen.CloseMenu();
 
 	// start statistics (always for now. Make this a config?)
 	pNetworkStatistics = std::make_unique<C4Network2Stats>();
 
 	// clear loader screen
-	Application.GraphicsSystem.pLoaderScreen.reset();
+	C4Application::Instance().GraphicsSystem.pLoaderScreen.reset();
 
 	// game running now!
 	IsRunning = true;
@@ -696,17 +695,17 @@ bool C4Game::Init()
 	Log(LoadResStr(C4S.Head.NetworkGame ? "IDS_PRC_JOIN" : C4S.Head.SaveGame ? "IDS_PRC_RESUME" : "IDS_PRC_START"));
 
 	// set non-exclusive GUI
-	Application.pGUI->SetExclusive(false);
+	C4Application::Instance().pGUI->SetExclusive(false);
 
 	// after GUI is made non-exclusive, recheck the scoreboard
 	Scoreboard.DoDlgShow(0, false);
 	SetInitProgress(100);
 
 	// and redraw background
-	Application.GraphicsSystem.InvalidateBg();
+	C4Application::Instance().GraphicsSystem.InvalidateBg();
 
 	// Notify editor
-	Application.Console.InitGame();
+	C4Application::Instance().Console.InitGame();
 
 	return true;
 }
@@ -729,7 +728,7 @@ void C4Game::Clear()
 	pFileMonitor.reset();
 
 	// fade out music
-	Application.MusicSystem.FadeOut(2000);
+	C4Application::Instance().MusicSystem.FadeOut(2000);
 
 	// game no longer running
 	IsRunning = false;
@@ -757,8 +756,8 @@ void C4Game::Clear()
 	NextMissionDesc.clear();
 
 	// Clear control
-	Application.Network.Clear();
-	Application.Control.Clear();
+	C4Application::Instance().Network.Clear();
+	C4Application::Instance().Control.Clear();
 	MouseControl.Clear();
 	KeyboardInput.Clear();
 	PlayerControlUserAssignmentSets.Clear();
@@ -782,11 +781,11 @@ void C4Game::Clear()
 
 #ifdef WITH_QT_EDITOR
 	// clear console pointers held into script engine
-	Application.Console.EditCursor.Clear();
-	Application.Console.ClearGamePointers();
+	C4Application::Instance().Console.EditCursor.Clear();
+	C4Application::Instance().Console.ClearGamePointers();
 #endif
 	// notify editor
-	Application.Console.CloseGame();
+	C4Application::Instance().Console.CloseGame();
 
 	// Clear the particles before cleaning up the objects.
 	Particles.Clear();
@@ -798,7 +797,7 @@ void C4Game::Clear()
 	DeleteObjects(true);
 
 	// exit gui
-	Application.pGUI->Clear();
+	C4Application::Instance().pGUI->Clear();
 
 	// Clear landscape
 	Weather.Clear();
@@ -812,7 +811,7 @@ void C4Game::Clear()
 	Messages.Clear();
 	MessageInput.Clear();
 	SetGlobalSoundModifier(nullptr); // must be called before script engine clear
-	Application.SoundSystem.Modifiers.Clear(); // free some prop list pointers
+	C4Application::Instance().SoundSystem.Modifiers.Clear(); // free some prop list pointers
 
 	// Clear script engine
 	MapScript.Clear();
@@ -833,27 +832,27 @@ void C4Game::Clear()
 	// Cleanup remaining open scenario files
 	CloseScenario();
 	GroupSet.Clear();
-	::Application.MusicSystem.ClearGame();
-	Application.SoundSystem.Clear(); // will be re-inited by application pre-init if running from startup system
+	C4Application::Instance().MusicSystem.ClearGame();
+	C4Application::Instance().SoundSystem.Clear(); // will be re-inited by application pre-init if running from startup system
 
 	// Clear remaining graphics
 #ifndef USE_CONSOLE
-	Application.GraphicsResource.FontLoader.Clear();
-	if (!Application.GraphicsSystem.ScriptShader.IsEmpty())
-		Application.GraphicsSystem.MeshMaterialManager.ClearShaderCache();
+	C4Application::Instance().GraphicsResource.FontLoader.Clear();
+	if (!C4Application::Instance().GraphicsSystem.ScriptShader.IsEmpty())
+		C4Application::Instance().GraphicsSystem.MeshMaterialManager.ClearShaderCache();
 #endif
-	Application.GraphicsSystem.MeshMaterialManager.Clear();
-	Application.GraphicsSystem.Clear();
+	C4Application::Instance().GraphicsSystem.MeshMaterialManager.Clear();
+	C4Application::Instance().GraphicsSystem.Clear();
 
 	// global fullscreen class is not cleared, because it holds the carrier window
 	// but the menu must be cleared (maybe move Fullscreen.Menu somewhere else?)
-	Application.FullScreen.CloseMenu();
+	C4Application::Instance().FullScreen.CloseMenu();
 
 	// Message
 	// avoid double message by not printing it if no restbl is loaded
 	// this would log an "[Undefined]" only, anyway
 	// (could abort the whole clear-procedure here, btw?)
-	if (Application.Languages.HasStringTable())
+	if (C4Application::Instance().Languages.HasStringTable())
 	{
 		Log(LoadResStr("IDS_CNS_GAMECLOSED"));
 	}
@@ -880,13 +879,13 @@ void C4Game::Clear()
 bool C4Game::GameOverCheck()
 {
 	// Only every 35 ticks
-	if (::Game.iTick35)
+	if (C4Game::Active().iTick35)
 	{
 		return false;
 	}
 
 	// do not GameOver in replay
-	if (Application.Control.isReplay())
+	if (C4Application::Instance().Control.isReplay())
 	{
 		return false;
 	}
@@ -932,11 +931,11 @@ bool C4Game::Execute() // Returns true if the game is over
 	GameGo = true;
 
 	// Network
-	Application.Network.Execute();
+	C4Application::Instance().Network.Execute();
 
 	// Prepare control
 	bool control_prepared;
-	EXEC_S(     control_prepared = Application.Control.Prepare();     , ControlStat )
+	EXEC_S(     control_prepared = C4Application::Instance().Control.Prepare();     , ControlStat )
 	if (!control_prepared)
 	{
 		return false; // not ready yet: wait
@@ -957,7 +956,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	}
 
 	// Execute the control
-	Application.Control.Execute();
+	C4Application::Instance().Control.Execute();
 	if (!IsRunning)
 	{
 		return false;
@@ -992,7 +991,7 @@ bool C4Game::Execute() // Returns true if the game is over
 
 	EXEC_DR(    GameOverCheck();                                        , "Misc\0")
 
-	Application.Control.DoSyncCheck();
+	C4Application::Instance().Control.DoSyncCheck();
 
 	// Evaluation; Game over dlg
 	if (GameOver)
@@ -1029,22 +1028,22 @@ void C4Game::InitFullscreenComponents(bool is_running)
 	// an early OnResolutionChanged() call. Ignore it, the message board,
 	// upper board and viewports will be initialized within the regular
 	// startup sequence then.
-	if (!Application.GraphicsResource.IsInitialized())
+	if (!C4Application::Instance().GraphicsResource.IsInitialized())
 	{
 		return;
 	}
 
 	// fullscreen message board
 	C4Facet cgo;
-	cgo.Set(Application.FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
-	Application.GraphicsSystem.MessageBoard->Init(cgo, !is_running);
+	cgo.Set(C4Application::Instance().FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
+	C4Application::Instance().GraphicsSystem.MessageBoard->Init(cgo, !is_running);
 	if (is_running)
 	{
 		// running game: Message board upper board and viewports
 		C4Facet cgo2;
-		cgo2.Set(Application.FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
-		Application.GraphicsSystem.UpperBoard.Init(cgo2);
-		Application.Viewports.RecalculateViewports();
+		cgo2.Set(C4Application::Instance().FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
+		C4Application::Instance().GraphicsSystem.UpperBoard.Init(cgo2);
+		C4Application::Instance().Viewports.RecalculateViewports();
 	}
 }
 
@@ -1055,7 +1054,7 @@ bool C4Game::InitMaterialTexture()
 	MaterialMap.Clear();
 
 	// Check for scenario local materials
-	bool has_local_materials = Game.ScenarioFile.FindEntry(C4CFN_Material);
+	bool has_local_materials = C4Game::Active().ScenarioFile.FindEntry(C4CFN_Material);
 
 	// Load all materials
 	C4GameRes *material_resource = nullptr;
@@ -1071,7 +1070,7 @@ bool C4Game::InitMaterialTexture()
 		C4Group materials;
 		if (has_local_materials)
 		{
-			if (!materials.OpenAsChild(&Game.ScenarioFile, C4CFN_Material))
+			if (!materials.OpenAsChild(&C4Game::Active().ScenarioFile, C4CFN_Material))
 			{
 				return false;
 			}
@@ -1081,12 +1080,12 @@ bool C4Game::InitMaterialTexture()
 		else
 		{
 			// Find next external material source
-			material_resource = Game.Parameters.GameRes.iterRes(material_resource, NRT_Material);
+			material_resource = C4Game::Active().Parameters.GameRes.iterRes(material_resource, NRT_Material);
 			if (!material_resource)
 			{
 				break;
 			}
-			if (!Application.Reloc.Open(materials, material_resource->getFile()))
+			if (!C4Application::Instance().Reloc.Open(materials, material_resource->getFile()))
 			{
 				return false;
 			}
@@ -1192,11 +1191,11 @@ void C4Game::ClearPointers(C4Object * obj)
 	Objects.ForeObjects.ClearPointers(obj);
 	Messages.ClearPointers(obj);
 	ClearObjectPtrs(obj);
-	Application.SoundSystem.ClearPointers(obj);
+	C4Application::Instance().SoundSystem.ClearPointers(obj);
 	Players.ClearPointers(obj);
-	Application.Viewports.ClearPointers(obj);
+	C4Application::Instance().Viewports.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);
-	Application.Console.ClearPointers(obj);
+	C4Application::Instance().Console.ClearPointers(obj);
 	MouseControl.ClearPointers(obj);
 	if (ScriptGuiRoot)
 	{
@@ -1240,27 +1239,27 @@ bool C4Game::Pause()
 		return false;
 	}
 	// pause by net?
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
 		// league? Vote...
-		if (Parameters.isLeague() && !Game.Evaluated)
+		if (Parameters.isLeague() && !C4Game::Active().Evaluated)
 		{
-			Application.Network.Vote(VT_Pause, true, true);
+			C4Application::Instance().Network.Vote(VT_Pause, true, true);
 			return false;
 		}
 		// host only
-		if (!Application.Network.isHost())
+		if (!C4Application::Instance().Network.isHost())
 		{
 			return true;
 		}
-		Application.Network.Pause();
+		C4Application::Instance().Network.Pause();
 	}
 	else
 	{
 		// pause game directly
-		Game.HaltCount = true;
+		C4Game::Active().HaltCount = true;
 	}
-	Application.Console.UpdateHaltCtrls(IsPaused());
+	C4Application::Instance().Console.UpdateHaltCtrls(IsPaused());
 	return true;
 }
 
@@ -1272,36 +1271,36 @@ bool C4Game::Unpause()
 		return false;
 	}
 	// pause by net?
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
 		// league? Vote...
-		if (Parameters.isLeague() && !Game.Evaluated)
+		if (Parameters.isLeague() && !C4Game::Active().Evaluated)
 		{
-			Application.Network.Vote(VT_Pause, true, false);
+			C4Application::Instance().Network.Vote(VT_Pause, true, false);
 			return false;
 		}
 		// host only
-		if (!Application.Network.isHost())
+		if (!C4Application::Instance().Network.isHost())
 		{
 			return true;
 		}
-		Application.Network.Start();
+		C4Application::Instance().Network.Start();
 	}
 	else
 	{
 		// unpause game directly
-		Game.HaltCount = false;
+		C4Game::Active().HaltCount = false;
 	}
-	Application.Console.UpdateHaltCtrls(IsPaused());
+	C4Application::Instance().Console.UpdateHaltCtrls(IsPaused());
 	return true;
 }
 
 bool C4Game::IsPaused()
 {
 	// pause state defined either by network or by game halt count
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
-		return !Application.Network.isRunning();
+		return !C4Application::Instance().Network.isRunning();
 	}
 	return !!HaltCount;
 }
@@ -1776,7 +1775,7 @@ void C4Game::ExecObjects() // Every Tick1 by Execute
 	}
 
 	// Removal
-	if (!::Game.iTick255)
+	if (!C4Game::Active().iTick255)
 	{
 		ObjectRemovalCheck();
 	}
@@ -1811,13 +1810,13 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 		{
 			// Get loaded def or try to load def from file
 			if ((def = C4Id2Def(id))
-			 || (Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&Application.SoundSystem) && (def = C4Id2Def(id))) )
+			 || (Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&C4Application::Instance().SoundSystem) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
 		}
 		// Failure
-		Application.Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),GetFilename(filename)).c_str());
+		C4Application::Instance().Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),GetFilename(filename)).c_str());
 		return false;
 	}
 	return false;
@@ -1829,13 +1828,13 @@ bool C4Game::DropDef(C4ID id, float x, float y)
 	C4Def *def;
 	if ((def = C4Id2Def(id)))
 	{
-		Application.Control.DoInput(CID_EMMoveObj, C4ControlEMMoveObject::CreateObject(id, ftofix(x), ftofix(y), nullptr), CDT_Decide);
+		C4Application::Instance().Control.DoInput(CID_EMMoveObj, C4ControlEMMoveObject::CreateObject(id, ftofix(x), ftofix(y), nullptr), CDT_Decide);
 		return true;
 	}
 	else
 	{
 		// Failure
-		Application.Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),id.ToString()).c_str());
+		C4Application::Instance().Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),id.ToString()).c_str());
 	}
 	return false;
 }
@@ -1872,14 +1871,14 @@ void C4Game::CastObjects(C4ID id, C4Object *creator, int32_t amount, int32_t lev
 void C4GameSec1Timer::OnSec1Timer()
 {
 	// updates the game clock
-	if (Game.TimeGo)
+	if (C4Game::Active().TimeGo)
 	{
-		Game.Time++;
-		Game.TimeGo = false;
+		C4Game::Active().Time++;
+		C4Game::Active().TimeGo = false;
 	}
-	Game.FPS = Game.cFPS;
-	Game.cFPS = 0;
-	Application.GraphicsSystem.OnSec1Timer();
+	C4Game::Active().FPS = C4Game::Active().cFPS;
+	C4Game::Active().cFPS = 0;
+	C4Application::Instance().GraphicsSystem.OnSec1Timer();
 }
 
 void C4Game::Default()
@@ -1920,7 +1919,7 @@ void C4Game::Default()
 	DefaultRanks.Default();
 	MassMover.Default();
 	PXS.Default();
-	Application.GraphicsSystem.Default();
+	C4Application::Instance().GraphicsSystem.Default();
 	C4S.Default();
 	Messages.Default();
 	MessageInput.Default();
@@ -1934,7 +1933,7 @@ void C4Game::Default()
 	CurrentScenarioSection.clear();
 	fResortAnyObject = false;
 	pNetworkStatistics.reset();
-	::Application.MusicSystem.ClearGame();
+	C4Application::Instance().MusicSystem.ClearGame();
 	DebugPort = 0;
 	DebugPassword.clear();
 	DebugHost.clear();
@@ -1947,20 +1946,20 @@ void C4Game::Evaluate()
 {
 
 	// League game?
-	bool is_league = Application.Network.isEnabled() && Application.Network.isHost() && Parameters.isLeague();
+	bool is_league = C4Application::Instance().Network.isEnabled() && C4Application::Instance().Network.isHost() && Parameters.isLeague();
 
 	// Stop record
 	std::string RecordName;
 	uint8_t RecordSHA[SHA_DIGEST_LENGTH];
-	if (Application.Control.isRecord())
+	if (C4Application::Instance().Control.isRecord())
 	{
-		Application.Control.StopRecord(&RecordName, is_league ? RecordSHA : nullptr);
+		C4Application::Instance().Control.StopRecord(&RecordName, is_league ? RecordSHA : nullptr);
 	}
 
 	// Send league result
 	if (is_league)
 	{
-		Application.Network.LeagueGameEvaluate(RecordName.c_str(), RecordSHA);
+		C4Application::Instance().Network.LeagueGameEvaluate(RecordName.c_str(), RecordSHA);
 	}
 
 	// Players
@@ -2000,19 +1999,19 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 {
 	// All drawing in this function must not be affected by zoom; but remember zoom and reset later.
 	ZoomData r;
-	Application.pDraw->GetZoom(&r);
+	C4Application::Instance().pDraw->GetZoom(&r);
 	const float zoom = r.Zoom;
 	r.Zoom = 1.0;
-	Application.pDraw->SetZoom(r);
+	C4Application::Instance().pDraw->SetZoom(r);
 	// Text and cursor mark are scaled like the rest of the UI
-	const float ui_zoom = Application.GetHUDScale();
+	const float ui_zoom = C4Application::Instance().GetHUDScale();
 
 	// Offset for all text/objects
 	const float fixedOffsetX = -cgo.X * cgo.Zoom + cgo.X;
 	const float fixedOffsetY = (-cgo.Y - 10.0f) * cgo.Zoom + cgo.Y;
 
 	// Draw cursor mark arrow & cursor object name
-	C4Facet &fctCursor = Application.GraphicsResource.fctMouseCursor;
+	C4Facet &fctCursor = C4Application::Instance().GraphicsResource.fctMouseCursor;
 	for (C4Player *player = Players.First; player; player = player->Next)
 	{
 		// Draw a small selector & name above the cursor? F.e. after switching crew.
@@ -2070,16 +2069,16 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 
 				// Word wrap to cgo width
 				int32_t char_width, dummy;
-				Application.GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
+				C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent("m", char_width, dummy, false);
 				int32_t iMaxLine = std::max<int32_t>(cgo.Wdt / std::max<int32_t>(1, static_cast<int32_t>(char_width * ui_zoom)), 20);
 				WordWrap(text, ' ', '|', iMaxLine);
 
 				// Center text vertically, too
 				int textWidth, textHeight;
-				Application.GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
+				C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
 
 				// Draw
-				Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
+				C4Application::Instance().pDraw->TextOut(text.c_str(), C4Application::Instance().GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
 			}
 		}
 		else if (drawCursorInfo)
@@ -2094,7 +2093,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 			// And possibly draw some info text, too
 			if (cursor->Info)
 			{
-				int32_t texthgt = Application.GraphicsResource.FontRegular.GetLineHeight() * ui_zoom;
+				int32_t texthgt = C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight() * ui_zoom;
 				std::string str;
 				if (cursor->Info->Rank > 0)
 				{
@@ -2106,7 +2105,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 					str = cursor->GetName() ? cursor->GetName() : "";
 				}
 
-				Application.pDraw->TextOut(str.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
+				C4Application::Instance().pDraw->TextOut(str.c_str(), C4Application::Instance().GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
 					drawX,
 					drawY - static_cast<float>(texthgt) / 2.0,
 					0xffff0000, ACenter);
@@ -2116,7 +2115,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 
 	// Reset zoom
 	r.Zoom = zoom;
-	Application.pDraw->SetZoom(r);
+	C4Application::Instance().pDraw->SetZoom(r);
 }
 
 void C4Game::Ticks()
@@ -2143,12 +2142,12 @@ void C4Game::Ticks()
 	}
 
 	// Control
-	Application.Control.Ticks();
+	C4Application::Instance().Control.Ticks();
 
 	// Full speed
 	if (GameGo)
 	{
-		Application.NextTick(); // short-circuit the timer
+		C4Application::Instance().NextTick(); // short-circuit the timer
 	}
 	// statistics
 	if (pNetworkStatistics)
@@ -2166,8 +2165,8 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		compiler->Value(mkNamingAdapt(FrameCounter,          "Frame",                 0));
 		if (settings.fSync)
 		{
-			compiler->Value(mkNamingAdapt(Application.Control.ControlTick,   "ControlTick",           0));
-			compiler->Value(mkNamingAdapt(Application.Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
+			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.ControlTick,   "ControlTick",           0));
+			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
 		}
 		compiler->Value(mkNamingAdapt(iTick2,                "Tick2",                 0));
 		compiler->Value(mkNamingAdapt(iTick3,                "Tick3",                 0));
@@ -2189,7 +2188,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 		compiler->NameEnd();
 
 		// Music settings
-		compiler->Value(mkNamingAdapt(::Application.MusicSystem, "Music"));
+		compiler->Value(mkNamingAdapt(C4Application::Instance().MusicSystem, "Music"));
 
 		// scoreboard compiles into main level [Scoreboard]
 		compiler->Value(mkNamingAdapt(Scoreboard, "Scoreboard"));
@@ -2358,15 +2357,15 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		}
 	}
 	// Fullscreen screenshot
-	else if (!Application.isEditor && Application.Active)
+	else if (!C4Application::Instance().isEditor && C4Application::Instance().Active)
 	{
 		int32_t iSfcWdt = 200;
 		int32_t iSfcHgt = 150;
 		auto sfcPic = std::make_unique<C4Surface>(iSfcWdt, iSfcHgt, 0);
 
 		// Fullscreen
-		Application.pDraw->Blit(Application.FullScreen.pSurface.get(),
-		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-Application.GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
+		C4Application::Instance().pDraw->Blit(C4Application::Instance().FullScreen.pSurface.get(),
+		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
 		bool fOkay = true;
@@ -2410,31 +2409,31 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 			InScope = KEYSCOPE_Generic;
 		}
 		// if GUI has keyfocus, this overrides regular controls
-		if (Application.pGUI->HasKeyboardFocus() || for_dialog)
+		if (C4Application::Instance().pGUI->HasKeyboardFocus() || for_dialog)
 		{
 			InScope |= KEYSCOPE_Gui;
 			// control to console mode dialog: Make current keyboard target the active dlg,
 			//  so it can process input
 			if (for_dialog)
 			{
-				Application.pGUI->ActivateDialog(for_dialog);
+				C4Application::Instance().pGUI->ActivateDialog(for_dialog);
 			}
 			// any keystroke in GUI resets tooltip times
-			Application.pGUI->KeyAny();
+			C4Application::Instance().pGUI->KeyAny();
 		}
 		else
 		{
-			if (!Application.isEditor)
+			if (!C4Application::Instance().isEditor)
 			{
-				if (Application.FullScreen.MainMenu && Application.FullScreen.MainMenu->IsActive()) // fullscreen menu
+				if (C4Application::Instance().FullScreen.MainMenu && C4Application::Instance().FullScreen.MainMenu->IsActive()) // fullscreen menu
 				{
 					InScope |= KEYSCOPE_FullSMenu;
 				}
-				else if (Game.C4S.Head.Replay && C4S.Head.Film) // film view only
+				else if (C4Game::Active().C4S.Head.Replay && C4S.Head.Film) // film view only
 				{
 					InScope |= KEYSCOPE_FilmView;
 				}
-				else if (Application.Viewports.GetViewport(NO_OWNER)) // NO_OWNER-viewport-controls
+				else if (C4Application::Instance().Viewports.GetViewport(NO_OWNER)) // NO_OWNER-viewport-controls
 				{
 					InScope |= KEYSCOPE_FreeView;
 				}
@@ -2458,8 +2457,8 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 		// fullscreen/console (in running game)
 		if (IsRunning)
 		{
-			if (Application.FullScreen.Active) InScope |= KEYSCOPE_Fullscreen;
-			if (Application.Console.Active)    InScope |= KEYSCOPE_Console;
+			if (C4Application::Instance().FullScreen.Active) InScope |= KEYSCOPE_Fullscreen;
+			if (C4Application::Instance().Console.Active)    InScope |= KEYSCOPE_Console;
 		}
 	}
 	// okay; do input
@@ -2475,7 +2474,7 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 bool C4Game::CanQuickSave()
 {
 	// Network hosts only
-	if (Application.Network.isEnabled() && !Application.Network.isHost())
+	if (C4Application::Instance().Network.isEnabled() && !C4Application::Instance().Network.isHost())
 	{
 		Log(LoadResStr("IDS_GAME_NOCLIENTSAVE"));
 		return false;
@@ -2529,14 +2528,14 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	if (ItemIdentical(ScenarioFilename.c_str(), save_path.c_str()))
 	{
 		StartSoundEffect("UI::Error");
-		Application.GraphicsSystem.FlashMessage(LoadResStr("IDS_GAME_NOSAVEONCURR"));
+		C4Application::Instance().GraphicsSystem.FlashMessage(LoadResStr("IDS_GAME_NOSAVEONCURR"));
 		Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 		return false;
 	}
 
 	// Wait message
 	Log(LoadResStr("IDS_HOLD_SAVINGGAME"));
-	Application.GraphicsSystem.MessageBoard->EnsureLastMessage();
+	C4Application::Instance().GraphicsSystem.MessageBoard->EnsureLastMessage();
 
 	// Save to target scenario file
 	C4GameSaveSavegame game_save;
@@ -2556,18 +2555,18 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 
 bool LandscapeFree(int32_t x, int32_t y)
 {
-	return Game.Landscape.IsInsideAndNotSolid(x, y);
+	return C4Game::Active().Landscape.IsInsideAndNotSolid(x, y);
 }
 
 static void FileMonitorCallback(const char * file, const char * extrafile)
 {
-	Game.ReloadFile(file);
+	C4Game::Active().ReloadFile(file);
 }
 
 bool C4Game::ReloadFile(const char *filepath)
 {
 	// not in network
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
 		return false;
 	}
@@ -2592,7 +2591,7 @@ bool C4Game::ReloadFile(const char *filepath)
 bool C4Game::ReloadDef(C4ID id)
 {
 	// not in network
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
 		return false;
 	}
@@ -2613,8 +2612,8 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Open Graphics.ocg -- we might need to fetch some shader (slices)
 	// from there when reloading mesh materials.
-	if (!Application.GraphicsResource.RegisterGlobalGraphics()) return false;
-	if (!Application.GraphicsResource.RegisterMainGroups()) return false;
+	if (!C4Application::Instance().GraphicsResource.RegisterGlobalGraphics()) return false;
+	if (!C4Application::Instance().GraphicsResource.RegisterMainGroups()) return false;
 
 	// Message
 	LogF("Reloading %s from %s", def->id.ToString(), GetFilename(def->Filename.c_str()));
@@ -2623,13 +2622,13 @@ bool C4Game::ReloadDef(C4ID id)
 	C4PackCache::InvalidatePath(def->Filename.c_str());
 	{
 		C4Group probe;
-		if (Application.Reloc.Open(probe, def->Filename.c_str()))
+		if (C4Application::Instance().Reloc.Open(probe, def->Filename.c_str()))
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 
 	// Reload def
 	bool reload_succeeded;
-	if (Definitions.Reload(def, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &Application.SoundSystem))
+	if (Definitions.Reload(def, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
@@ -2665,7 +2664,7 @@ bool C4Game::ReloadDef(C4ID id)
 	}
 
 	// close Graphics.ocg again
-	Application.GraphicsResource.CloseFiles();
+	C4Application::Instance().GraphicsResource.CloseFiles();
 	// update game messages
 	Messages.UpdateDef(id);
 	// re-put removed SolidMasks
@@ -2677,7 +2676,7 @@ bool C4Game::ReloadDef(C4ID id)
 bool C4Game::ReloadParticle(const char *name)
 {
 	// not in network
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
 		return false;
 	}
@@ -2698,7 +2697,7 @@ bool C4Game::ReloadParticle(const char *name)
 	C4PackCache::InvalidatePath(def->Filename.c_str());
 	{
 		C4Group probe;
-		if (Application.Reloc.Open(probe, def->Filename.c_str()))
+		if (C4Application::Instance().Reloc.Open(probe, def->Filename.c_str()))
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 	// reload it
@@ -2758,7 +2757,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// Disable immutable pack & material texture caches in editor mode (where live file reload runs).
 		// Any still-running menu pre-warmers stay paused throughout InitGame and gameplay,
 		// and resume automatically on return to the menu in C4Startup::DoStartup().
-		const bool allow_immutable_cache = !Application.isEditor;
+		const bool allow_immutable_cache = !C4Application::Instance().isEditor;
 		C4MaterialTextureCache::SetEnabled(allow_immutable_cache);
 		if (!allow_immutable_cache)
 			C4PackCache::SetEnabled(false);
@@ -2773,7 +2772,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 			for (C4GameRes *mat = Parameters.GameRes.iterRes(nullptr, NRT_Material); mat; mat = Parameters.GameRes.iterRes(mat, NRT_Material))
 			{
 				C4Group probe;
-				if (Application.Reloc.Open(probe, mat->getFile()) && !probe.IsPacked())
+				if (C4Application::Instance().Reloc.Open(probe, mat->getFile()) && !probe.IsPacked())
 				{
 					if (!C4MaterialTextureCache::HasPrewarmedDir(probe.GetFullName().c_str()))
 						image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());
@@ -2782,7 +2781,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		}
 
 		// file monitor
-		if (C4Config::Active().Developer.AutoFileReload && Application.isEditor && !pFileMonitor)
+		if (C4Config::Active().Developer.AutoFileReload && C4Application::Instance().isEditor && !pFileMonitor)
 		{
 			pFileMonitor = std::make_unique<C4FileMonitor>(FileMonitorCallback);
 		}
@@ -2827,7 +2826,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// join local players for regular games
 		// should be done before record/replay is initialized, so the players are stored in PlayerInfos.txt
 		// for local savegame resumes, players are joined into PlayerInfos and later associated in InitPlayers
-		if (!Application.Network.isEnabled())
+		if (!C4Application::Instance().Network.isEnabled())
 		{
 			if (!PlayerInfos.InitLocal())
 			{
@@ -2852,7 +2851,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// Graphics and fonts (may reinit main font, too)
 		// redundant call in NETWORK2; but it may do scenario local overloads
 		Log(LoadResStr("IDS_PRC_GFXRES"));
-		if (!Application.GraphicsResource.Init())
+		if (!C4Application::Instance().GraphicsResource.Init())
 		{
 			LogFatal(LoadResStr("IDS_PRC_FAIL"));
 			return false;
@@ -2860,7 +2859,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(12);
 
 		// Definitions
-		Application.GraphicsSystem.MessageBoard->FlushStartup();
+		C4Application::Instance().GraphicsSystem.MessageBoard->FlushStartup();
 		if (!InitDefs())
 		{
 			return false;
@@ -2901,7 +2900,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// (Theoretically, PlayerControlDefaultAssignmentSets could be cleared now. However, the amount of memory used is negligible)
 
 		// Link scripts
-		Application.GraphicsSystem.MessageBoard->FlushStartup();
+		C4Application::Instance().GraphicsSystem.MessageBoard->FlushStartup();
 		if (!LinkScriptEngine())
 		{
 			return false;
@@ -2924,7 +2923,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	else if (load_sky)
 	{
 		// Sky needs graphics loaded, for shaders
-		if (!Application.GraphicsResource.Init())
+		if (!C4Application::Instance().GraphicsResource.Init())
 		{
 			LogFatal(LoadResStr("IDS_PRC_FAIL"));
 			return false;
@@ -2932,7 +2931,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	}
 
 	// Load section sounds
-	Application.SoundSystem.LoadEffects(group, nullptr, true);
+	C4Application::Instance().SoundSystem.LoadEffects(group, nullptr, true);
 
 	// determine startup player and team count, which may be used for initial map generation
 	if (!FrameCounter)
@@ -2944,11 +2943,11 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// The Landscape is the last long chunk of loading time, so it's a good place to start the music fadeout
 	if (init_mode == IM_Normal)
 	{
-		Application.MusicSystem.FadeOut(2000);
+		C4Application::Instance().MusicSystem.FadeOut(2000);
 	}
 	// Landscape
 	Log(LoadResStr("IDS_PRC_LANDSCAPE"));
-	Application.GraphicsSystem.MessageBoard->FlushStartup();
+	C4Application::Instance().GraphicsSystem.MessageBoard->FlushStartup();
 	bool landscape_loaded = false;
 	if (!Landscape.Init(group, init_mode != IM_Normal, load_sky, landscape_loaded, !!C4S.Head.SaveGame))
 	{
@@ -3089,21 +3088,21 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	SetInitProgress(96);
 
 	// close any gfx groups, because they are no longer needed (after sky is initialized)
-	Application.GraphicsResource.CloseFiles();
+	C4Application::Instance().GraphicsResource.CloseFiles();
 
 	if (init_mode == IM_Normal) // reload doesn't affect the music (takes too long)
 	{
 		// Music
-		::Application.MusicSystem.InitForScenario(ScenarioFile);
-		::Application.MusicSystem.UpdateVolume();
+		C4Application::Instance().MusicSystem.InitForScenario(ScenarioFile);
+		C4Application::Instance().MusicSystem.UpdateVolume();
 		if (C4Config::Active().Sound.RXMusic)
 		{
 			// Play something that is not Frontend.mid
-			::Application.MusicSystem.Play();
+			C4Application::Instance().MusicSystem.Play();
 		}
 		else
 		{
-			::Application.MusicSystem.Stop();
+			C4Application::Instance().MusicSystem.Stop();
 		}
 		SetInitProgress(97);
 	}
@@ -3155,16 +3154,16 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 		{
 			if (player->LocalControl)
 			{
-				Application.Viewports.CreateViewport(player->Number);
+				C4Application::Instance().Viewports.CreateViewport(player->Number);
 			}
 		}
 		// Check fullscreen viewports
-		Application.FullScreen.ViewportCheck();
+		C4Application::Instance().FullScreen.ViewportCheck();
 		// update halt state
-		Application.Console.UpdateHaltCtrls(!!HaltCount);
+		C4Application::Instance().Console.UpdateHaltCtrls(!!HaltCount);
 
 		// Host: players without connected clients: remove via control queue
-		if (Application.Network.isEnabled() && Application.Network.isHost())
+		if (C4Application::Instance().Network.isEnabled() && C4Application::Instance().Network.isHost())
 		{
 			for (int32_t cnt = 0; cnt < Players.GetCount(); cnt++)
 			{
@@ -3193,12 +3192,12 @@ bool C4Game::InitScriptEngine()
 	MapScript.InitFunctionMap(&C4AulScriptEngine::Active());
 
 	// system functions: check if system group is open
-	if (!Application.OpenSystemGroup())
+	if (!C4Application::Instance().OpenSystemGroup())
 	{
 		LogFatal(LoadResStr("IDS_ERR_INVALIDSYSGRP"));
 		return false;
 	}
-	C4Group &File = Application.SystemGroup;
+	C4Group &File = C4Application::Instance().SystemGroup;
 
 	// get scripts
 	std::string filename;
@@ -3212,9 +3211,9 @@ bool C4Game::InitScriptEngine()
 	}
 
 	// if it's a physical group: watch out for changes
-	if (!File.IsPacked() && Game.pFileMonitor)
+	if (!File.IsPacked() && C4Game::Active().pFileMonitor)
 	{
-		Game.pFileMonitor->AddDirectory(File.GetFullName().c_str());
+		C4Game::Active().pFileMonitor->AddDirectory(File.GetFullName().c_str());
 	}
 
 	// Prepare host for Objects.c script
@@ -3324,7 +3323,7 @@ bool C4Game::InitPlayers(C4ValueNumbers * numbers)
 
 	// any regular non-net non-replay game: Do the normal control queue join
 	// this includes additional player joins in savegames
-	if (!Application.Network.isEnabled() && !Application.Control.NoInput())
+	if (!C4Application::Instance().Network.isEnabled() && !C4Application::Instance().Control.NoInput())
 	{
 		if (!PlayerInfos.LocalJoinUnjoinedPlayersInQueue())
 		{
@@ -3339,34 +3338,34 @@ bool C4Game::InitPlayers(C4ValueNumbers * numbers)
 	player_count = PlayerInfos.GetJoinIssuedPlayerCount();
 
 	// Check valid participating player numbers (host/single only)
-	if (!Application.Network.isEnabled() || (Application.Network.isHost() && !fLobby))
+	if (!C4Application::Instance().Network.isEnabled() || (C4Application::Instance().Network.isHost() && !fLobby))
 	{
 #ifndef USE_CONSOLE
 		// No players in fullscreen
 		if (player_count == 0)
 		{
-			if (!Application.isEditor && !Application.Control.NoInput())
+			if (!C4Application::Instance().isEditor && !C4Application::Instance().Control.NoInput())
 			{
 				LogFatal(LoadResStr("IDS_CNS_NOFULLSCREENPLRS")); return false;
 			}
 		}
 #endif
 		// Too many players
-		if (player_count > Game.Parameters.MaxPlayers)
+		if (player_count > C4Game::Active().Parameters.MaxPlayers)
 		{
-			if (!Application.isEditor)
+			if (!C4Application::Instance().isEditor)
 			{
-				LogFatal(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).c_str());
+				LogFatal(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),C4Game::Active().Parameters.MaxPlayers).c_str());
 				return false;
 			}
 			else
 			{
-				Application.Console.Message(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).c_str());
+				C4Application::Instance().Console.Message(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),C4Game::Active().Parameters.MaxPlayers).c_str());
 			}
 		}
 	}
 	// Console and no real players: halt
-	if (Application.Console.Active)
+	if (C4Application::Instance().Console.Active)
 	{
 		if (!fLobby)
 		{
@@ -3386,10 +3385,10 @@ bool C4Game::InitControl()
 	{
 		RandomSeed = C4S.Head.RandomSeed;
 	}
-	else if (Application.HasFixedSeed)
+	else if (C4Application::Instance().HasFixedSeed)
 	{
 		// --seed: reproducible local game (ignored for network games and replays)
-		RandomSeed = Application.FixedSeed;
+		RandomSeed = C4Application::Instance().FixedSeed;
 	}
 	// Randomize
 	FixRandom(RandomSeed);
@@ -3400,17 +3399,17 @@ bool C4Game::InitControl()
 		// no joins
 		PlayerFilenames.clear();
 		// start playback
-		if (!Application.Control.InitReplay(ScenarioFile))
+		if (!C4Application::Instance().Control.InitReplay(ScenarioFile))
 		{
 			return false;
 		}
 		// no record!
 		Record = false;
 	}
-	else if (Application.Network.isEnabled())
+	else if (C4Application::Instance().Network.isEnabled())
 	{
 		// initialize
-		if (!Application.Control.InitNetwork(Clients.getLocal()))
+		if (!C4Application::Instance().Control.InitNetwork(Clients.getLocal()))
 		{
 			return false;
 		}
@@ -3424,7 +3423,7 @@ bool C4Game::InitControl()
 	else
 	{
 		// init
-		if (!Application.Control.InitLocal(Clients.getLocal()))
+		if (!C4Application::Instance().Control.InitLocal(Clients.getLocal()))
 		{
 			return false;
 		}
@@ -3433,10 +3432,10 @@ bool C4Game::InitControl()
 	// record?
 	if (Record)
 	{
-		if (!Application.Control.StartRecord(true, Parameters.doStreaming()))
+		if (!C4Application::Instance().Control.StartRecord(true, Parameters.doStreaming()))
 		{
 			// Special: If this happens for a league host, the game must not start.
-			if (Application.Network.isEnabled() && Application.Network.isHost() && Parameters.isLeague())
+			if (C4Application::Instance().Network.isEnabled() && C4Application::Instance().Network.isHost() && Parameters.isLeague())
 			{
 				LogFatal(LoadResStr("IDS_ERR_NORECORD"));
 				return false;
@@ -3786,7 +3785,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 	if (SysGroup.OpenAsChild(&parent_group, C4CFN_System))
 	{
 		C4LangStringTable *local_strings = new C4LangStringTable();
-		Application.Languages.LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
+		C4Application::Instance().Languages.LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 		// load custom scenario control definitions
 		if (SysGroup.FindEntry(C4CFN_PlayerControls))
 		{
@@ -3815,9 +3814,9 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 			script_host->Load(SysGroup, filename.c_str(), C4Config::Active().General.LanguageEx.c_str(), local_strings);
 		}
 		// if it's a physical group: watch out for changes
-		if (!SysGroup.IsPacked() && Game.pFileMonitor)
+		if (!SysGroup.IsPacked() && C4Game::Active().pFileMonitor)
 		{
-			Game.pFileMonitor->AddDirectory(SysGroup.GetFullName().c_str());
+			C4Game::Active().pFileMonitor->AddDirectory(SysGroup.GetFullName().c_str());
 		}
 		SysGroup.Close();
 		// release string table if no longer used
@@ -3834,22 +3833,22 @@ bool C4Game::InitKeyboard()
 	KeyboardInput.Clear();
 
 	// globals
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F3                ), "MusicToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4MusicSystem>   (Application.MusicSystem, &C4MusicSystem::ToggleOnOff)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9                ), "Screenshot",             C4KeyScope(KEYSCOPE_Fullscreen | KEYSCOPE_Gui), new C4KeyCBEx<C4GraphicsSystem, bool>(Application.GraphicsSystem, false, &C4GraphicsSystem::SaveScreenshotKey)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9,   KEYS_Control), "ScreenshotEx",           KEYSCOPE_Fullscreen, new C4KeyCBEx<C4GraphicsSystem, bool>(Application.GraphicsSystem, true, &C4GraphicsSystem::SaveScreenshotKey)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F3                ), "MusicToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4MusicSystem>   (C4Application::Instance().MusicSystem, &C4MusicSystem::ToggleOnOff)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9                ), "Screenshot",             C4KeyScope(KEYSCOPE_Fullscreen | KEYSCOPE_Gui), new C4KeyCBEx<C4GraphicsSystem, bool>(C4Application::Instance().GraphicsSystem, false, &C4GraphicsSystem::SaveScreenshotKey)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F9,   KEYS_Control), "ScreenshotEx",           KEYSCOPE_Fullscreen, new C4KeyCBEx<C4GraphicsSystem, bool>(C4Application::Instance().GraphicsSystem, true, &C4GraphicsSystem::SaveScreenshotKey)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_C,      KEYS_Alt), "ToggleChat",             C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4Game>   (*this, &C4Game::ToggleChat)));
 
 	// main ingame
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F1                ), "ToggleShowHelp",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowHelp)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F4                ), "NetClientListDlgToggle", KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Application.Network, &C4Network2::ToggleClientListDlg)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5                ), "ZoomIn",                 KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (Application.Viewports, &C4ViewportList::ViewportZoomIn)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6                ), "ZoomOut",                KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (Application.Viewports, &C4ViewportList::ViewportZoomOut)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F1                ), "ToggleShowHelp",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(C4Application::Instance().GraphicsSystem, &C4GraphicsSystem::ToggleShowHelp)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F4                ), "NetClientListDlgToggle", KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (C4Application::Instance().Network, &C4Network2::ToggleClientListDlg)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5                ), "ZoomIn",                 KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (C4Application::Instance().Viewports, &C4ViewportList::ViewportZoomIn)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6                ), "ZoomOut",                KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (C4Application::Instance().Viewports, &C4ViewportList::ViewportZoomOut)));
 
 	// debug mode & debug displays
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5,   KEYS_Control), "DbgModeToggle",          KEYSCOPE_Generic,    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleDebugMode)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6,   KEYS_Control), "DbgShowVtxToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowVertices)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F7,   KEYS_Control), "DbgShowActionToggle",    KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowAction)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F8,   KEYS_Control), "DbgShow8BitSurface", KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShow8BitSurface)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6,   KEYS_Control), "DbgShowVtxToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(C4Application::Instance().GraphicsSystem, &C4GraphicsSystem::ToggleShowVertices)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F7,   KEYS_Control), "DbgShowActionToggle",    KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(C4Application::Instance().GraphicsSystem, &C4GraphicsSystem::ToggleShowAction)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F8,   KEYS_Control), "DbgShow8BitSurface", KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(C4Application::Instance().GraphicsSystem, &C4GraphicsSystem::ToggleShow8BitSurface)));
 
 	// playback speed - improve...
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ADD,      KEYS_Shift), "GameSpeedUp",          KEYSCOPE_Generic,    new C4KeyCB  <C4Game>          (*this, &C4Game::SpeedUp)));
@@ -3858,26 +3857,26 @@ bool C4Game::InitKeyboard()
 	// fullscreen menu
 	Keys.clear(); Keys.emplace_back(K_LEFT);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Left(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (C4Application::Instance().FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_RIGHT);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Right(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (C4Application::Instance().FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_UP);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Up(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (C4Application::Instance().FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_DOWN);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Down(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (C4Application::Instance().FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_SPACE); Keys.emplace_back(K_RETURN);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Ok(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (C4Application::Instance().FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_ESCAPE);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Cancel(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (C4Application::Instance().FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_SPACE);
 	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Any(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (Application.FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FilmNextPlayer",         KEYSCOPE_FilmView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (C4Application::Instance().FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FilmNextPlayer",         KEYSCOPE_FilmView,   new C4KeyCB  <C4ViewportList>(C4Application::Instance().Viewports, &C4ViewportList::ViewportNextPlayer)));
 
 	// chat
 	Keys.clear();
@@ -3886,32 +3885,32 @@ bool C4Game::InitKeyboard()
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "ChatOpen",               KEYSCOPE_Generic,    new C4KeyCBEx<C4MessageInput, bool>(MessageInput, false, &C4MessageInput::KeyStartTypeIn)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RETURN, KEYS_Shift), "ChatOpen2Allies",        KEYSCOPE_Generic,    new C4KeyCBEx<C4MessageInput, bool>(MessageInput, true, &C4MessageInput::KeyStartTypeIn)));
 
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_LEFT              ), "FreeViewScrollLeft",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(-5, 0), &C4ViewportList::FreeScroll)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FreeViewScrollRight",    KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(+5, 0), &C4ViewportList::FreeScroll)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_UP                ), "FreeViewScrollUp",       KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(0, -5), &C4ViewportList::FreeScroll)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DOWN              ), "FreeViewScrollDown",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(0, +5), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_LEFT              ), "FreeViewScrollLeft",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(C4Application::Instance().Viewports, C4Vec2D(-5, 0), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FreeViewScrollRight",    KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(C4Application::Instance().Viewports, C4Vec2D(+5, 0), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_UP                ), "FreeViewScrollUp",       KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(C4Application::Instance().Viewports, C4Vec2D(0, -5), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DOWN              ), "FreeViewScrollDown",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(C4Application::Instance().Viewports, C4Vec2D(0, +5), &C4ViewportList::FreeScroll)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_TAB               ), "ScoreboardToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4Scoreboard>(Scoreboard, &C4Scoreboard::KeyUserShow)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ESCAPE            ), "GameAbort",              KEYSCOPE_Fullscreen, new C4KeyCB  <C4FullScreen>(Application.FullScreen, &C4FullScreen::KeyEscape)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "FullscreenPauseToggle",  KEYSCOPE_Fullscreen, new C4KeyCB  <C4Game>(Game, &C4Game::TogglePause)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ESCAPE            ), "GameAbort",              KEYSCOPE_Fullscreen, new C4KeyCB  <C4FullScreen>(C4Application::Instance().FullScreen, &C4FullScreen::KeyEscape)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "FullscreenPauseToggle",  KEYSCOPE_Fullscreen, new C4KeyCB  <C4Game>(*this, &C4Game::TogglePause)));
 
 	// console keys
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "ConsolePauseToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4Console>(Application.Console, &C4Console::TogglePause)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ADD               ), "ToolsDlgGradeUp",        KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(Application.Console.ToolsDlg, +5, &C4ToolsDlg::ChangeGrade)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_SUBTRACT          ), "ToolsDlgGradeDown",      KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(Application.Console.ToolsDlg, -5, &C4ToolsDlg::ChangeGrade)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_M,  KEYS_Control), "ToolsDlgPopMaterial",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::PopMaterial)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_T,  KEYS_Control), "ToolsDlgPopTextures",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::PopTextures)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_I,  KEYS_Control), "ToolsDlgIFTToggle",      KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::ToggleIFT)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_W,  KEYS_Control), "ToolsDlgToolToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::ToggleTool)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DELETE            ), "EditCursorDelete",       KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Application.Console.EditCursor, &C4EditCursor::Delete)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "ConsolePauseToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4Console>(C4Application::Instance().Console, &C4Console::TogglePause)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ADD               ), "ToolsDlgGradeUp",        KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(C4Application::Instance().Console.ToolsDlg, +5, &C4ToolsDlg::ChangeGrade)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_SUBTRACT          ), "ToolsDlgGradeDown",      KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(C4Application::Instance().Console.ToolsDlg, -5, &C4ToolsDlg::ChangeGrade)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_M,  KEYS_Control), "ToolsDlgPopMaterial",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(C4Application::Instance().Console.ToolsDlg, &C4ToolsDlg::PopMaterial)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_T,  KEYS_Control), "ToolsDlgPopTextures",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(C4Application::Instance().Console.ToolsDlg, &C4ToolsDlg::PopTextures)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_I,  KEYS_Control), "ToolsDlgIFTToggle",      KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(C4Application::Instance().Console.ToolsDlg, &C4ToolsDlg::ToggleIFT)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_W,  KEYS_Control), "ToolsDlgToolToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(C4Application::Instance().Console.ToolsDlg, &C4ToolsDlg::ToggleTool)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DELETE            ), "EditCursorDelete",       KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(C4Application::Instance().Console.EditCursor, &C4EditCursor::Delete)));
 
 	// no default keys assigned
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "EditCursorModeToggle",   KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Application.Console.EditCursor, &C4EditCursor::ToggleMode)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "EditCursorModeToggle",   KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(C4Application::Instance().Console.EditCursor, &C4EditCursor::ToggleMode)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "ChartToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleChart)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetObsNextPlayer",       KEYSCOPE_FreeView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Application.Control, -1, &C4GameControl::KeyAdjustControlRate)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateUp",             KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Application.Control, +1, &C4GameControl::KeyAdjustControlRate)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetAllowJoinToggle",     KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Application.Network, &C4Network2::ToggleAllowJoin)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetStatsToggle",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowNetStatus)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetObsNextPlayer",       KEYSCOPE_FreeView,   new C4KeyCB  <C4ViewportList>(C4Application::Instance().Viewports, &C4ViewportList::ViewportNextPlayer)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(C4Application::Instance().Control, -1, &C4GameControl::KeyAdjustControlRate)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateUp",             KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(C4Application::Instance().Control, +1, &C4GameControl::KeyAdjustControlRate)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetAllowJoinToggle",     KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (C4Application::Instance().Network, &C4Network2::ToggleAllowJoin)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetStatsToggle",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(C4Application::Instance().GraphicsSystem, &C4GraphicsSystem::ToggleShowNetStatus)));
 
 	// load any custom keysboard overloads
 	KeyboardInput.LoadCustomConfig();
@@ -3923,14 +3922,14 @@ bool C4Game::InitKeyboard()
 void C4Game::UpdateLanguage()
 {
 	// Reload System.ocg string table
-	Application.Languages.LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
+	C4Application::Instance().Languages.LoadComponentHost(&MainSysLangStringTable, C4Application::Instance().SystemGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 }
 
 bool C4Game::InitPlayerControlSettings()
 {
 	// Load controls and default control sets
 	C4PlayerControlFile PlayerControlFile;
-	if (!PlayerControlFile.Load(Application.SystemGroup, C4CFN_PlayerControls, &MainSysLangStringTable))
+	if (!PlayerControlFile.Load(C4Application::Instance().SystemGroup, C4CFN_PlayerControls, &MainSysLangStringTable))
 	{
 		LogFatal("[!]Error loading player controls");
 		return false;
@@ -3973,12 +3972,12 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 	// Create player viewport
 	if (player->LocalControl)
 	{
-		Application.Viewports.CreateViewport(player->Number);
+		C4Application::Instance().Viewports.CreateViewport(player->Number);
 	}
 	// Check fullscreen viewports
-	Application.FullScreen.ViewportCheck();
+	C4Application::Instance().FullScreen.ViewportCheck();
 	// Update menus
-	Application.Console.UpdateMenus();
+	C4Application::Instance().Console.UpdateMenus();
 	// Append player name to list of session player names (no duplicates)
 	if (!IsModule(PlayerNames, player->GetName()))
 	{
@@ -4042,14 +4041,14 @@ void C4Game::ShowGameOverDlg()
 	// flag, show
 	GameOverDlgShown = true;
 #ifndef USE_CONSOLE
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
 		C4GameOverDlg *dialog = new C4GameOverDlg();
 		dialog->SetDelOnClose();
-		if (!dialog->Show(Application.pGUI, true))
+		if (!dialog->Show(C4Application::Instance().pGUI, true))
 		{
 			delete dialog;
-			Application.QuitGame();
+			C4Application::Instance().QuitGame();
 		}
 	}
 #endif
@@ -4065,7 +4064,7 @@ void C4Game::Synchronize(bool save_player_files, const std::function<void()> &sa
 	// Log
 	LogSilentF("Network: Synchronization (Frame %i) [PlrSave: %d]",FrameCounter, save_player_files);
 	// callback to control (to start record)
-	Application.Control.OnGameSynchronizing();
+	C4Application::Instance().Control.OnGameSynchronizing();
 	// Fix random
 	FixRandom(RandomSeed);
 	// Synchronize members
@@ -4076,14 +4075,14 @@ void C4Game::Synchronize(bool save_player_files, const std::function<void()> &sa
 	// synchronize local player files if desired
 	// this will reset any InActionTimes!
 	// (not in replay mode)
-	if (save_player_files && !Application.Control.isReplay())
+	if (save_player_files && !C4Application::Instance().Control.isReplay())
 	{
 		Players.SynchronizeLocalFiles();
 	}
 	// callback to network
-	if (Application.Network.isEnabled())
+	if (C4Application::Instance().Network.isEnabled())
 	{
-		Application.Network.OnGameSynchronized();
+		C4Application::Instance().Network.OnGameSynchronized();
 	}
 	if (save_game)
 	{
@@ -4113,30 +4112,30 @@ bool C4Game::InitNetworkFromAddress(const char *address)
 
 	// Set up wait dialog
 	std::unique_ptr<C4GUI::MessageDialog> dialog;
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
 		// create & show
 		dialog = std::make_unique<C4GUI::MessageDialog>(message.c_str(), LoadResStr("IDS_NET_REFQUERY_QUERYTITLE"),
 		                                C4GUI::MessageDialog::btnAbort, C4GUI::Ico_NetWait, C4GUI::MessageDialog::dsMedium);
-		if (!dialog->Show(Application.pGUI, true))
+		if (!dialog->Show(C4Application::Instance().pGUI, true))
 		{
 			return false;
 		}
 	}
 	// Wait for response. The HTTP client only makes progress when the
 	// scheduler executes it, so register it for the time of the query.
-	Application.Add(&RefClient);
+	C4Application::Instance().Add(&RefClient);
 	while (RefClient.isBusy())
 	{
 		// Execute GUI
-		if (!Application.ScheduleProcs(100)
+		if (!C4Application::Instance().ScheduleProcs(100)
 		 || (dialog && dialog->IsAborted()))
 		{
-			Application.Remove(&RefClient);
+			C4Application::Instance().Remove(&RefClient);
 			return false;
 		}
 	}
-	Application.Remove(&RefClient);
+	C4Application::Instance().Remove(&RefClient);
 	// Close dialog
 	dialog.reset();
 
@@ -4196,18 +4195,18 @@ bool C4Game::InitNetworkFromReference(const C4Network2Reference &reference)
 		return false;
 	}
 	// Connect
-	if (Application.Network.InitClient(reference, false) != C4Network2::IR_Success)
+	if (C4Application::Instance().Network.InitClient(reference, false) != C4Network2::IR_Success)
 	{
 		LogFatal(FormatString(LoadResStr("IDS_NET_NOHOSTCON"), host_data->getName()).c_str());
 		return false;
 	}
 	// init control
-	if (!Application.Control.InitNetwork(Clients.getLocal()))
+	if (!C4Application::Instance().Control.InitNetwork(Clients.getLocal()))
 	{
 		return false;
 	}
 	// init local player info list
-	Application.Network.Players.Init();
+	C4Application::Instance().Network.Players.Init();
 	return true;
 }
 
@@ -4241,23 +4240,23 @@ bool C4Game::InitNetworkHost()
 		return false;
 	}
 	// init network as host
-	if (!Application.Network.InitHost(fLobby))
+	if (!C4Application::Instance().Network.InitHost(fLobby))
 	{
 		return false;
 	}
 	// init control
-	if (!Application.Control.InitNetwork(Clients.getLocal()))
+	if (!C4Application::Instance().Control.InitNetwork(Clients.getLocal()))
 	{
 		return false;
 	}
 	// init local player info list
-	Application.Network.Players.Init();
+	C4Application::Instance().Network.Players.Init();
 	// allow connect
-	Application.Network.AllowJoin(true);
+	C4Application::Instance().Network.AllowJoin(true);
 	// do lobby (if desired)
 	if (fLobby)
 	{
-		if (!Application.Network.DoLobby())
+		if (!C4Application::Instance().Network.DoLobby())
 		{
 			return false;
 		}
@@ -4265,7 +4264,7 @@ bool C4Game::InitNetworkHost()
 	else
 	{
 		// otherwise: start manually
-		if (!Application.Network.Start())
+		if (!C4Application::Instance().Network.Start())
 		{
 			return false;
 		}
@@ -4296,7 +4295,7 @@ bool C4Game::CheckObjectEnumeration()
 				maxNumber = obj->Number;
 			}
 			// Duplicate
-			for (C4Object *other : Game.Objects)
+			for (C4Object *other : C4Game::Active().Objects)
 			{
 				if (other != obj)
 				{
@@ -4307,7 +4306,7 @@ bool C4Game::CheckObjectEnumeration()
 					}
 				}
 			}
-			for (C4Object *inactive : Game.Objects.InactiveObjects)
+			for (C4Object *inactive : C4Game::Active().Objects.InactiveObjects)
 			{
 				if (inactive != obj)
 				{
@@ -4409,15 +4408,15 @@ void C4Game::SetInitProgress(float to_progress)
 	if (InitProgress > LastInitProgress)
 	{
 		LastInitProgress = InitProgress;
-		Application.GraphicsSystem.MessageBoard->LogNotify();
+		C4Application::Instance().GraphicsSystem.MessageBoard->LogNotify();
 	}
 	// Cheap hack to get the Console window updated while loading
 	// (unless game is running, i.e. section change - section change would be quick and timer execution can mess with things unpredictably)
 	if (!IsRunning)
 	{
-		Application.FlushMessages();
+		C4Application::Instance().FlushMessages();
 #ifdef WITH_QT_EDITOR
-		Application.ProcessQtEvents();
+		C4Application::Instance().ProcessQtEvents();
 #endif
 	}
 }
@@ -4425,15 +4424,15 @@ void C4Game::SetInitProgress(float to_progress)
 void C4Game::OnResolutionChanged(unsigned int res_x, unsigned int res_y)
 {
 	// update anything that's dependant on screen resolution
-	Application.pGUI->SetPixelBounds(C4Rect(0, 0, res_x, res_y), Application.GetUIScale());
-	if (Application.FullScreen.Active)
+	C4Application::Instance().pGUI->SetPixelBounds(C4Rect(0, 0, res_x, res_y), C4Application::Instance().GetUIScale());
+	if (C4Application::Instance().FullScreen.Active)
 	{
 		InitFullscreenComponents(!!IsRunning);
 	}
 	// note that this may fail if the gfx groups are closed already (runtime resolution change)
 	// doesn't matter; old gfx are kept in this case
-	Application.GraphicsResource.ReloadResolutionDependantFiles();
-	Application.Viewports.RecalculateViewports();
+	C4Application::Instance().GraphicsResource.ReloadResolutionDependantFiles();
+	C4Application::Instance().Viewports.RecalculateViewports();
 }
 
 void C4Game::OnKeyboardLayoutChanged()
@@ -4499,7 +4498,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		}
 		ScenarioSections.push_back(std::make_unique<C4ScenarioSection>(CurrentScenarioSection.c_str()));
 		pCurrentScenarioSection = ScenarioSections.back().get();
-		pCurrentScenarioSection->pObjectScripts = Game.pScenarioObjectsScript;
+		pCurrentScenarioSection->pObjectScripts = C4Game::Active().pScenarioObjectsScript;
 	}
 	// find section to load (newest first)
 	C4ScenarioSection *section_to_load = nullptr;
@@ -4635,10 +4634,10 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	// determine whether a new sky has to be loaded
 	bool should_load_new_sky = !EqualsNoCase(old_sky, C4S.Landscape.SkyDef) || section_group->FindEntry(C4CFN_Sky ".*");
 	// set new Objects.c source
-	Game.pScenarioObjectsScript = section_to_load->pObjectScripts;
+	C4Game::Active().pScenarioObjectsScript = section_to_load->pObjectScripts;
 	// remove reference to FoW from viewports, so that we can safely
 	// reload the landscape and its FoW.
-	Application.Viewports.DisableFoW();
+	C4Application::Instance().Viewports.DisableFoW();
 	// landscape initialization resets the RNG
 	// set a new seed here to get new dynamic landscapes
 	// TODO: add an option to disable this?
@@ -4649,7 +4648,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	if (!InitGame(*section_group, (flags & C4S_REINIT_SCENARIO) ? IM_ReInit : IM_Section, should_load_new_sky, &numbers))
 	{
 		DebugLog("LoadScenarioSection: Error reiniting game");
-		Application.Viewports.EnableFoW();
+		C4Application::Instance().Viewports.EnableFoW();
 		return false;
 	}
 	// restore shelved proplists in case loading failed
@@ -4663,14 +4662,14 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		InitGameFinal(IM_ReInit);
 		// Extra InitializePlayers callback on the already-joined players to start intros, etc.
 		// (unless the call is still pending - can happen if section is loaded during player join)
-		if (::Game.InitialPlayersJoined && Players.GetCount())
+		if (C4Game::Active().InitialPlayersJoined && Players.GetCount())
 		{
-			::Game.GRBroadcast(PSF_InitializePlayers);
+			C4Game::Active().GRBroadcast(PSF_InitializePlayers);
 		}
 	}
 	// resize viewports, and enable lighting again
-	Application.Viewports.RecalculateViewports();
-	Application.Viewports.EnableFoW();
+	C4Application::Instance().Viewports.RecalculateViewports();
+	C4Application::Instance().Viewports.EnableFoW();
 	// done, success
 	return true;
 }
@@ -4680,15 +4679,15 @@ bool C4Game::ToggleDebugMode()
 	// debug mode not allowed
 	if (!Parameters.AllowDebug && !DebugMode)
 	{
-		Application.GraphicsSystem.FlashMessage(LoadResStr("IDS_MSG_DEBUGMODENOTALLOWED"));
+		C4Application::Instance().GraphicsSystem.FlashMessage(LoadResStr("IDS_MSG_DEBUGMODENOTALLOWED"));
 		return false;
 	}
 	DebugMode = !DebugMode;
 	if (!DebugMode)
 	{
-		Application.GraphicsSystem.DeactivateDebugOutput();
+		C4Application::Instance().GraphicsSystem.DeactivateDebugOutput();
 	}
-	Application.GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_DEBUGMODE"), DebugMode);
+	C4Application::Instance().GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_DEBUGMODE"), DebugMode);
 	return true;
 }
 
@@ -4718,16 +4717,16 @@ bool C4Game::ToggleChart()
 void C4Game::Abort(bool approval_given)
 {
 	// league needs approval
-	if (Application.Network.isEnabled() && Parameters.isLeague() && !approval_given)
+	if (C4Application::Instance().Network.isEnabled() && Parameters.isLeague() && !approval_given)
 	{
-		if (Application.Control.isCtrlHost() && !Game.GameOver)
+		if (C4Application::Instance().Control.isCtrlHost() && !C4Game::Active().GameOver)
 		{
-			Application.Network.Vote(VT_Cancel);
+			C4Application::Instance().Network.Vote(VT_Cancel);
 			return;
 		}
-		if (!Application.Control.isCtrlHost() && !Game.GameOver && Players.GetLocalByIndex(0))
+		if (!C4Application::Instance().Control.isCtrlHost() && !C4Game::Active().GameOver && Players.GetLocalByIndex(0))
 		{
-			Application.Network.Vote(VT_Kick, true, Application.Control.ClientID());
+			C4Application::Instance().Network.Vote(VT_Kick, true, C4Application::Instance().Control.ClientID());
 			return;
 		}
 	}
@@ -4742,7 +4741,7 @@ void C4Game::Abort(bool approval_given)
 	Players.RemoveLocal(true, true);
 	Players.RemoveAtRemoteClient(true, true);
 	// normal quit
-	Application.QuitGame();
+	C4Application::Instance().QuitGame();
 }
 
 static const std::unordered_map<std::string, C4GUI::Icons> str_to_icon =
@@ -4910,7 +4909,7 @@ bool C4Game::SpeedUp()
 	// Use /fast to set to even higher speeds.
 	FrameSkip = Clamp<int32_t>(FrameSkip + 1, 1, 50);
 	FullSpeed = true;
-	Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
+	C4Application::Instance().GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
 	return true;
 }
 
@@ -4921,7 +4920,7 @@ bool C4Game::SlowDown()
 	{
 		FullSpeed = false;
 	}
-	Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
+	C4Application::Instance().GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_SPEED"), FrameSkip).c_str());
 	return true;
 }
 
@@ -4953,10 +4952,10 @@ void C4Game::SetDefaultGamma()
 {
 	// Skip this if graphics haven't been initialized yet (happens when
 	// we bail during initialization)
-	if (!Application.pDraw) return;
+	if (!C4Application::Instance().pDraw) return;
 	// Default gamma
-	Application.pDraw->ResetGamma();
-	Application.pDraw->SetGamma(float(C4Config::Active().Graphics.Gamma) / 100.0,
+	C4Application::Instance().pDraw->ResetGamma();
+	C4Application::Instance().pDraw->SetGamma(float(C4Config::Active().Graphics.Gamma) / 100.0,
 					float(C4Config::Active().Graphics.Gamma) / 100.0,
 					float(C4Config::Active().Graphics.Gamma) / 100.0,
 					C4MaxGammaUserRamps);
@@ -4969,14 +4968,14 @@ void C4Game::SetGlobalSoundModifier(C4PropList *new_modifier)
 	if (new_modifier)
 	{
 		GlobalSoundModifier.SetPropList(new_modifier);
-		mod = ::Application.SoundSystem.Modifiers.Get(new_modifier, true);
+		mod = C4Application::Instance().SoundSystem.Modifiers.Get(new_modifier, true);
 	}
 	else
 	{
 		GlobalSoundModifier.Set0();
 		mod = nullptr;
 	}
-	::Application.SoundSystem.Modifiers.SetGlobalModifier(mod, NO_OWNER);
+	C4Application::Instance().SoundSystem.Modifiers.SetGlobalModifier(mod, NO_OWNER);
 }
 
 C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *selected_language, bool fail_silently) const

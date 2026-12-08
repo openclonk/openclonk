@@ -21,6 +21,8 @@
 
 #include "lib/C4InputValidation.h"
 
+C4LangStringTable C4LangStringTable::system_string_table;
+
 bool C4LangStringTable::HasTranslation(const std::string &text) const
 {
 	if (strings.empty())

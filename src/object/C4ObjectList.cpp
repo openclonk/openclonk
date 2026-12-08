@@ -582,7 +582,7 @@ bool C4ObjectList::DenumeratePointers()
 	// Denumerate all object pointers
 	for (std::list<int32_t>::const_iterator pNum = pEnumerated->begin(); pNum != pEnumerated->end(); ++pNum)
 	{
-		Add(Game.Objects.ObjectPointer(*pNum), stNone); // Add to tail, unsorted
+		Add(C4Game::Active().Objects.ObjectPointer(*pNum), stNone); // Add to tail, unsorted
 	}
 	// Delete old list
 	pEnumerated.reset();
@@ -861,19 +861,19 @@ void C4ObjectList::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_lin
 void C4NotifyingObjectList::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_link)
 {
 	C4ObjectList::InsertLinkBefore(link, before_link);
-	Application.Console.ObjectListDlg.OnObjectAdded(this, link);
+	C4Application::Instance().Console.ObjectListDlg.OnObjectAdded(this, link);
 }
 
 void C4NotifyingObjectList::InsertLink(C4ObjectLink *link, C4ObjectLink *after_link)
 {
 	C4ObjectList::InsertLink(link, after_link);
-	Application.Console.ObjectListDlg.OnObjectAdded(this, link);
+	C4Application::Instance().Console.ObjectListDlg.OnObjectAdded(this, link);
 }
 
 void C4NotifyingObjectList::RemoveLink(C4ObjectLink *link)
 {
 	C4ObjectList::RemoveLink(link);
-	Application.Console.ObjectListDlg.OnObjectRemove(this, link);
+	C4Application::Instance().Console.ObjectListDlg.OnObjectRemove(this, link);
 }
 
 void C4ObjectList::UpdateGraphics(bool graphics_changed)
@@ -970,7 +970,7 @@ void C4ObjectList::DeleteObjects()
 		C4Object *obj = First->Obj;
 		if (obj->Status)
 		{
-			Game.ClearPointers(obj); // Clear pointers to removed objects that weren't deleted (game end or section change)
+			C4Game::Active().ClearPointers(obj); // Clear pointers to removed objects that weren't deleted (game end or section change)
 		}
 		obj->Status = C4OS_DELETED;
 		Remove(obj);

@@ -354,14 +354,14 @@ const char *EditModeName(int mode)
 
 void SerializeEditorSelectionFields(std::ostringstream &os)
 {
-	const int mode = Application.Console.EditCursor.GetMode();
+	const int mode = C4Application::Instance().Console.EditCursor.GetMode();
 	os << ",\"mode\":" << mode
 	   << ",\"mode_name\":" << JsonEscape(EditModeName(mode))
-	   << ",\"cursor\":{\"x\":" << EditCursorAccessor::CursorX(Application.Console.EditCursor)
-	   << ",\"y\":" << EditCursorAccessor::CursorY(Application.Console.EditCursor)
-	   << ",\"zoom\":" << EditCursorAccessor::CursorZoom(Application.Console.EditCursor) << "}"
+	   << ",\"cursor\":{\"x\":" << EditCursorAccessor::CursorX(C4Application::Instance().Console.EditCursor)
+	   << ",\"y\":" << EditCursorAccessor::CursorY(C4Application::Instance().Console.EditCursor)
+	   << ",\"zoom\":" << EditCursorAccessor::CursorZoom(C4Application::Instance().Console.EditCursor) << "}"
 	   << ",\"selected\":[";
-	auto &sel = Application.Console.EditCursor.GetSelection();
+	auto &sel = C4Application::Instance().Console.EditCursor.GetSelection();
 	bool first = true;
 	for (const C4Value &v : sel)
 	{
@@ -378,7 +378,7 @@ void SerializeViewportsField(std::ostringstream &os)
 {
 	os << ",\"viewports\":[";
 	bool first_vp = true;
-	for (C4Viewport *vp = Application.Viewports.GetFirstViewport(); vp; vp = vp->GetNext())
+	for (C4Viewport *vp = C4Application::Instance().Viewports.GetFirstViewport(); vp; vp = vp->GetNext())
 	{
 		if (!first_vp) os << ",";
 		first_vp = false;
@@ -831,34 +831,34 @@ struct ServerState
 			os << "{" << id_prefix
 			   << "\"ok\":true"
 			   << ",\"state\":" << JsonEscape(app_state_name ? app_state_name : "Unknown")
-			   << ",\"is_editor\":" << (Application.isEditor ? "true" : "false")
-			   << ",\"is_running\":" << (Game.IsRunning ? "true" : "false")
-			   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
-			   << ",\"game_over\":" << (Game.GameOver ? "true" : "false")
-			   << ",\"frame\":" << Game.FrameCounter
+			   << ",\"is_editor\":" << (C4Application::Instance().isEditor ? "true" : "false")
+			   << ",\"is_running\":" << (C4Game::Active().IsRunning ? "true" : "false")
+			   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
+			   << ",\"game_over\":" << (C4Game::Active().GameOver ? "true" : "false")
+			   << ",\"frame\":" << C4Game::Active().FrameCounter
 			   << ",\"render_frame\":" << render_frame
-			   << ",\"scenario\":" << JsonEscape(Game.ScenarioFilename)
-			   << ",\"players\":" << Game.Players.GetCount()
-			   << ",\"objects\":" << Game.Objects.ObjectCount()
+			   << ",\"scenario\":" << JsonEscape(C4Game::Active().ScenarioFilename)
+			   << ",\"players\":" << C4Game::Active().Players.GetCount()
+			   << ",\"objects\":" << C4Game::Active().Objects.ObjectCount()
 			   << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "pause")
 		{
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
 			}
-			Game.Pause();
+			C4Game::Active().Pause();
 			std::ostringstream os;
-			os << "{" << id_prefix << "\"ok\":true,\"paused\":" << (Game.IsPaused() ? "true" : "false")
-			   << ",\"frame\":" << Game.FrameCounter << "}";
+			os << "{" << id_prefix << "\"ok\":true,\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
+			   << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "resume")
 		{
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -869,15 +869,15 @@ struct ServerState
 				pending_step.active = false;
 				pending_step.fd = kInvalidSocket;
 			}
-			Game.Unpause();
+			C4Game::Active().Unpause();
 			std::ostringstream os;
-			os << "{" << id_prefix << "\"ok\":true,\"paused\":" << (Game.IsPaused() ? "true" : "false")
-			   << ",\"frame\":" << Game.FrameCounter << "}";
+			os << "{" << id_prefix << "\"ok\":true,\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
+			   << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "step")
 		{
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -896,14 +896,14 @@ struct ServerState
 			pending_step.active = true;
 			pending_step.fd = fd;
 			pending_step.id_prefix = id_prefix;
-			pending_step.target_frame = Game.FrameCounter + static_cast<int32_t>(frames);
-			if (Game.IsPaused())
-				Game.Unpause();
-			Application.NextTick();
+			pending_step.target_frame = C4Game::Active().FrameCounter + static_cast<int32_t>(frames);
+			if (C4Game::Active().IsPaused())
+				C4Game::Active().Unpause();
+			C4Application::Instance().NextTick();
 		}
 		else if (cmd == "eval")
 		{
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -917,7 +917,7 @@ struct ServerState
 			C4PropList *target = C4AulScriptEngine::Active().GetPropList();
 			if (auto obj_num = req.GetInt("obj"))
 			{
-				C4Object *obj = Game.Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
+				C4Object *obj = C4Game::Active().Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
 				if (!obj)
 				{
 					SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
@@ -954,7 +954,7 @@ struct ServerState
 			if (!delta.errors.empty()) os << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty()) os << ",\"warnings\":" << JsonStringArray(delta.warnings);
 			if (!delta.logs.empty()) os << ",\"logs\":" << JsonStringArray(delta.logs);
-			os << ",\"frame\":" << Game.FrameCounter << "}";
+			os << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "console")
@@ -966,21 +966,21 @@ struct ServerState
 				return;
 			}
 			bool ok = false;
-			if (Application.Console.Active)
+			if (C4Application::Instance().Console.Active)
 			{
-				ok = Application.Console.In(text.c_str());
+				ok = C4Application::Instance().Console.In(text.c_str());
 			}
 			else if (text[0] == '/')
 			{
-				ok = Game.MessageInput.ProcessCommand(text.c_str());
+				ok = C4Game::Active().MessageInput.ProcessCommand(text.c_str());
 			}
 			else
 			{
-				ok = Game.MessageInput.ProcessInput(text.c_str());
+				ok = C4Game::Active().MessageInput.ProcessInput(text.c_str());
 			}
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
-			   << ",\"frame\":" << Game.FrameCounter << "}";
+			   << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "reload")
@@ -994,7 +994,7 @@ struct ServerState
 					SendError(fd, id_prefix, "scenario reload already in progress");
 					return;
 				}
-				std::string scenario_path = target.empty() ? Game.ScenarioFilename : target;
+				std::string scenario_path = target.empty() ? C4Game::Active().ScenarioFilename : target;
 				if (scenario_path.empty())
 				{
 					SendError(fd, id_prefix, "no active scenario to reload; specify 'target' scenario path");
@@ -1002,7 +1002,7 @@ struct ServerState
 				}
 				{
 					C4Group test_grp;
-					if (!ItemExists(scenario_path.c_str()) && !Application.Reloc.Open(test_grp, scenario_path.c_str()))
+					if (!ItemExists(scenario_path.c_str()) && !C4Application::Instance().Reloc.Open(test_grp, scenario_path.c_str()))
 					{
 						SendError(fd, id_prefix, "scenario not found: " + scenario_path);
 						return;
@@ -1015,21 +1015,21 @@ struct ServerState
 					pending_step.active = false;
 					pending_step.fd = kInvalidSocket;
 				}
-				const bool same_scenario = (scenario_path == Game.ScenarioFilename);
+				const bool same_scenario = (scenario_path == C4Game::Active().ScenarioFilename);
 				pending_reload.active = true;
 				pending_reload.fd = fd;
 				pending_reload.id_prefix = id_prefix;
 				pending_reload.target = scenario_path;
-				pending_reload.saved_players = Game.PlayerFilenames;
-				pending_reload.saved_defs = same_scenario ? Game.DefinitionFilenames : std::string{};
-				pending_reload.pause_after = req.Has("paused") ? req.GetBool("paused", false) : (Game.IsPaused() || cancelled_step);
+				pending_reload.saved_players = C4Game::Active().PlayerFilenames;
+				pending_reload.saved_defs = same_scenario ? C4Game::Active().DefinitionFilenames : std::string{};
+				pending_reload.pause_after = req.Has("paused") ? req.GetBool("paused", false) : (C4Game::Active().IsPaused() || cancelled_step);
 				pending_reload.saw_transition = (std::strcmp(app_state_name ? app_state_name : "", "Game") != 0);
 				pending_reload.log_cap = std::make_unique<LogDeltaCapture>();
-				Application.OpenGame(scenario_path.c_str());
-				Application.NextTick();
+				C4Application::Instance().OpenGame(scenario_path.c_str());
+				C4Application::Instance().NextTick();
 				return;
 			}
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -1049,15 +1049,15 @@ struct ServerState
 					SendError(fd, id_prefix, "invalid def id: " + target);
 					return;
 				}
-				ok = Game.ReloadDef(id);
+				ok = C4Game::Active().ReloadDef(id);
 			}
 			else if (kind == "file")
 			{
-				ok = Game.ReloadFile(target.c_str());
+				ok = C4Game::Active().ReloadFile(target.c_str());
 			}
 			else if (kind == "particle")
 			{
-				ok = Game.ReloadParticle(target.c_str());
+				ok = C4Game::Active().ReloadParticle(target.c_str());
 			}
 			else
 			{
@@ -1070,7 +1070,7 @@ struct ServerState
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
 			   << ",\"kind\":" << JsonEscape(kind)
 			   << ",\"target\":" << JsonEscape(target)
-			   << ",\"frame\":" << Game.FrameCounter;
+			   << ",\"frame\":" << C4Game::Active().FrameCounter;
 			if (!delta.errors.empty())
 				os << ",\"error\":" << JsonEscape(delta.errors.front()) << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty())
@@ -1099,12 +1099,12 @@ struct ServerState
 #ifdef USE_CONSOLE
 			SendError(fd, id_prefix, "world capture is not supported in headless builds");
 #else
-			if (Application.isEditor)
+			if (C4Application::Instance().isEditor)
 			{
 				SendError(fd, id_prefix, "world capture is not supported in editor mode; use 'screen'");
 				return;
 			}
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -1186,12 +1186,12 @@ struct ServerState
 					}
 				}
 				// Fall back to in-game C4ScriptGuiWindow elements (crafting, interaction, inventory, dialogue menus)
-				if (Game.IsRunning && Game.ScriptGuiRoot)
+				if (C4Game::Active().IsRunning && C4Game::Active().ScriptGuiRoot)
 				{
 					int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
 					int32_t vp_off_x = 0, vp_off_y = 0;
-					C4Viewport *vp = (gui_plr >= 0) ? Application.Viewports.GetViewport(gui_plr) : Application.Viewports.GetFirstViewport();
-					if (!vp) vp = Application.Viewports.GetFirstViewport();
+					C4Viewport *vp = (gui_plr >= 0) ? C4Application::Instance().Viewports.GetViewport(gui_plr) : C4Application::Instance().Viewports.GetFirstViewport();
+					if (!vp) vp = C4Application::Instance().Viewports.GetFirstViewport();
 					if (vp)
 					{
 						if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
@@ -1200,7 +1200,7 @@ struct ServerState
 					}
 					if (gui_plr < 0) gui_plr = 0;
 					std::vector<C4ScriptGuiWindow::DebugElementInfo> script_elems;
-					Game.ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
+					C4Game::Active().ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
 					const int64_t want_idx = std::max<int64_t>(0, req.GetInt("index").value_or(0));
 					// Pass 0: clickable exact; Pass 1: clickable substring; Pass 2: any exact; Pass 3: any substring
 					for (int pass = 0; pass < 4; ++pass)
@@ -1304,11 +1304,11 @@ struct ServerState
 			if (dlg) CollectGuiElements(dlg, widgets);
 			std::vector<C4ScriptGuiWindow::DebugElementInfo> script_elems;
 			int32_t vp_off_x = 0, vp_off_y = 0;
-			if (Game.IsRunning && Game.ScriptGuiRoot)
+			if (C4Game::Active().IsRunning && C4Game::Active().ScriptGuiRoot)
 			{
 				int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
-				C4Viewport *vp = (gui_plr >= 0) ? Application.Viewports.GetViewport(gui_plr) : Application.Viewports.GetFirstViewport();
-				if (!vp) vp = Application.Viewports.GetFirstViewport();
+				C4Viewport *vp = (gui_plr >= 0) ? C4Application::Instance().Viewports.GetViewport(gui_plr) : C4Application::Instance().Viewports.GetFirstViewport();
+				if (!vp) vp = C4Application::Instance().Viewports.GetFirstViewport();
 				if (vp)
 				{
 					if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
@@ -1316,7 +1316,7 @@ struct ServerState
 					vp_off_y = vp->last_gui_draw_cgo.Y;
 				}
 				if (gui_plr < 0) gui_plr = 0;
-				Game.ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
+				C4Game::Active().ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
 			}
 			const bool has_any = (dlg != nullptr) || !script_elems.empty();
 			std::ostringstream os;
@@ -1374,7 +1374,7 @@ struct ServerState
 		}
 		else if (cmd == "objects")
 		{
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -1390,7 +1390,7 @@ struct ServerState
 			int64_t total = 0;
 			if (filter_num)
 			{
-				if (C4Object *obj = Game.Objects.SafeObjectPointer(static_cast<int32_t>(*filter_num)))
+				if (C4Object *obj = C4Game::Active().Objects.SafeObjectPointer(static_cast<int32_t>(*filter_num)))
 				{
 					if (obj->Status == C4OS_NORMAL)
 					{
@@ -1400,7 +1400,7 @@ struct ServerState
 				}
 			}
 			else
-			for (C4Object *obj : Game.Objects)
+			for (C4Object *obj : C4Game::Active().Objects)
 			{
 				if (!obj || obj->Status != C4OS_NORMAL) continue;
 				if (!filter_id.empty())
@@ -1417,7 +1417,7 @@ struct ServerState
 			}
 
 			std::ostringstream os;
-			os << "{" << id_prefix << "\"ok\":true,\"frame\":" << Game.FrameCounter
+			os << "{" << id_prefix << "\"ok\":true,\"frame\":" << C4Game::Active().FrameCounter
 			   << ",\"total\":" << total << ",\"objects\":[";
 			for (size_t i = 0; i < matched.size(); ++i)
 			{
@@ -1431,8 +1431,8 @@ struct ServerState
 		{
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true"
-			   << ",\"is_editor\":" << (Application.isEditor ? "true" : "false")
-			   << ",\"frame\":" << Game.FrameCounter;
+			   << ",\"is_editor\":" << (C4Application::Instance().isEditor ? "true" : "false")
+			   << ",\"frame\":" << C4Game::Active().FrameCounter;
 			SerializeEditorSelectionFields(os);
 			SerializeViewportsField(os);
 			os << "}";
@@ -1444,29 +1444,29 @@ struct ServerState
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true"
 			   << ",\"state\":" << JsonEscape(app_state_name ? app_state_name : "Unknown")
-			   << ",\"is_editor\":" << (Application.isEditor ? "true" : "false")
-			   << ",\"is_running\":" << (Game.IsRunning ? "true" : "false")
-			   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
-			   << ",\"game_over\":" << (Game.GameOver ? "true" : "false")
-			   << ",\"frame\":" << Game.FrameCounter
+			   << ",\"is_editor\":" << (C4Application::Instance().isEditor ? "true" : "false")
+			   << ",\"is_running\":" << (C4Game::Active().IsRunning ? "true" : "false")
+			   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
+			   << ",\"game_over\":" << (C4Game::Active().GameOver ? "true" : "false")
+			   << ",\"frame\":" << C4Game::Active().FrameCounter
 			   << ",\"render_frame\":" << render_frame
-			   << ",\"scenario\":" << JsonEscape(Game.ScenarioFilename)
-			   << ",\"players\":" << Game.Players.GetCount()
-			   << ",\"objects\":" << Game.Objects.ObjectCount();
-			if (Game.IsRunning)
+			   << ",\"scenario\":" << JsonEscape(C4Game::Active().ScenarioFilename)
+			   << ",\"players\":" << C4Game::Active().Players.GetCount()
+			   << ",\"objects\":" << C4Game::Active().Objects.ObjectCount();
+			if (C4Game::Active().IsRunning)
 			{
-				os << ",\"landscape\":{\"w\":" << Game.Landscape.GetWidth()
-				   << ",\"h\":" << Game.Landscape.GetHeight() << "}";
+				os << ",\"landscape\":{\"w\":" << C4Game::Active().Landscape.GetWidth()
+				   << ",\"h\":" << C4Game::Active().Landscape.GetHeight() << "}";
 #ifndef USE_CONSOLE
-				if (Application.isEditor)
+				if (C4Application::Instance().isEditor)
 					SerializeEditorSelectionFields(os);
-				if (Application.Viewports.GetFirstViewport())
+				if (C4Application::Instance().Viewports.GetFirstViewport())
 					SerializeViewportsField(os);
 #endif
 				// Prioritize player-owned living objects (Clonks/crew) ahead of unowned fauna
 				std::vector<C4Object *> owned_living;
 				std::vector<C4Object *> wild_living;
-				for (C4Object *obj : Game.Objects)
+				for (C4Object *obj : C4Game::Active().Objects)
 				{
 					if (!obj || obj->Status != C4OS_NORMAL) continue;
 					if (!obj->GetAlive() || !(obj->Category & C4D_Living)) continue;
@@ -1505,7 +1505,7 @@ struct ServerState
 			const int64_t limit = std::clamp<int64_t>(req.GetInt("limit").value_or(50), 1, 500);
 			std::vector<C4Def *> matched;
 			int64_t total = 0;
-			for (const auto &kv : Game.Definitions.table)
+			for (const auto &kv : C4Game::Active().Definitions.table)
 			{
 				C4Def *def = kv.second;
 				if (!def) continue;
@@ -1542,9 +1542,9 @@ struct ServerState
 			const std::string filter = ToLowerAscii(req.GetString("filter"));
 			const bool solid_only = req.GetBool("solid_only", false);
 			std::vector<int32_t> matched;
-			for (int32_t i = 0; i < Game.MaterialMap.Num; ++i)
+			for (int32_t i = 0; i < C4Game::Active().MaterialMap.Num; ++i)
 			{
-				const C4Material &mat = Game.MaterialMap.Map[i];
+				const C4Material &mat = C4Game::Active().MaterialMap.Map[i];
 				if (solid_only && mat.Density < C4M_Solid) continue;
 				if (!filter.empty() && ToLowerAscii(mat.Name).find(filter) == std::string::npos) continue;
 				matched.push_back(i);
@@ -1554,7 +1554,7 @@ struct ServerState
 			for (size_t idx = 0; idx < matched.size(); ++idx)
 			{
 				const int32_t i = matched[idx];
-				const C4Material &mat = Game.MaterialMap.Map[i];
+				const C4Material &mat = C4Game::Active().MaterialMap.Map[i];
 				if (idx > 0) os << ",";
 				os << "{\"index\":" << i
 				   << ",\"name\":" << JsonEscape(mat.Name)
@@ -1572,7 +1572,7 @@ struct ServerState
 		}
 		else if (cmd == "save")
 		{
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
@@ -1580,12 +1580,12 @@ struct ServerState
 			const std::string path = req.GetString("path");
 			const bool export_packed = req.GetBool("export_packed", false);
 			LogDeltaCapture log_cap;
-			bool ok = Application.Console.SaveScenario(path.empty() ? nullptr : path.c_str(), export_packed);
+			bool ok = C4Application::Instance().Console.SaveScenario(path.empty() ? nullptr : path.c_str(), export_packed);
 			LogDelta delta = log_cap.Finish();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
-			   << ",\"path\":" << JsonEscape(path.empty() ? Game.ScenarioFilename : path)
-			   << ",\"frame\":" << Game.FrameCounter;
+			   << ",\"path\":" << JsonEscape(path.empty() ? C4Game::Active().ScenarioFilename : path)
+			   << ",\"frame\":" << C4Game::Active().FrameCounter;
 			if (!delta.errors.empty()) os << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty()) os << ",\"warnings\":" << JsonStringArray(delta.warnings);
 			os << "}";
@@ -1612,9 +1612,9 @@ struct ServerState
 				return;
 			}
 			if (state == "tap" || state == "down")
-				Game.DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
+				C4Game::Active().DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
 			if (state == "tap" || state == "up")
-				Game.DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
+				C4Game::Active().DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
 			SendLine(fd, "{" + id_prefix + "\"ok\":true,\"name\":" + JsonEscape(name) + ",\"state\":" + JsonEscape(state) + "}");
 		}
 		else if (cmd == "type")
@@ -1658,16 +1658,16 @@ struct ServerState
 #ifdef USE_CONSOLE
 			SendError(fd, id_prefix, "camera control is not supported in headless builds");
 #else
-			if (!Game.IsRunning)
+			if (!C4Game::Active().IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
 			}
 			C4Viewport *vp = nullptr;
 			if (auto plr_num = req.GetInt("player"))
-				vp = Application.Viewports.GetViewport(static_cast<int32_t>(*plr_num));
+				vp = C4Application::Instance().Viewports.GetViewport(static_cast<int32_t>(*plr_num));
 			else
-				vp = Application.Viewports.GetFirstViewport();
+				vp = C4Application::Instance().Viewports.GetFirstViewport();
 			if (!vp)
 			{
 				SendError(fd, id_prefix, "no active viewport");
@@ -1694,7 +1694,7 @@ struct ServerState
 				std::optional<double> cy = req.GetDouble("y");
 				if (auto obj_num = req.GetInt("obj"))
 				{
-					C4Object *obj = Game.Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
+					C4Object *obj = C4Game::Active().Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
 					if (!obj || obj->Status != C4OS_NORMAL)
 					{
 						SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
@@ -1736,9 +1736,9 @@ struct ServerState
 				SendError(fd, id_prefix, "resize requires positive 'width' and 'height'");
 				return;
 			}
-			Application.SetVideoMode(static_cast<int>(*w), static_cast<int>(*h),
+			C4Application::Instance().SetVideoMode(static_cast<int>(*w), static_cast<int>(*h),
 			                         C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
-			Application.SyncVideoMode();
+			C4Application::Instance().SyncVideoMode();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true,\"width\":" << *w << ",\"height\":" << *h << "}";
 			SendLine(fd, os.str());
@@ -1746,7 +1746,7 @@ struct ServerState
 		else if (cmd == "quit")
 		{
 			SendLine(fd, "{" + id_prefix + "\"ok\":true,\"quitting\":true}");
-			Application.Quit();
+			C4Application::Instance().Quit();
 		}
 		else
 		{
@@ -1959,28 +1959,28 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 			st.pending_reload.saw_transition = true;
 			if (state_str == "PreInit" || state_str == "StartGame")
 			{
-				if (Game.PlayerFilenames.empty() && !st.pending_reload.saved_players.empty())
-					Game.PlayerFilenames = st.pending_reload.saved_players;
-				if (Game.DefinitionFilenames.empty() && !st.pending_reload.saved_defs.empty())
-					Game.DefinitionFilenames = st.pending_reload.saved_defs;
+				if (C4Game::Active().PlayerFilenames.empty() && !st.pending_reload.saved_players.empty())
+					C4Game::Active().PlayerFilenames = st.pending_reload.saved_players;
+				if (C4Game::Active().DefinitionFilenames.empty() && !st.pending_reload.saved_defs.empty())
+					C4Game::Active().DefinitionFilenames = st.pending_reload.saved_defs;
 			}
-			Application.NextTick();
+			C4Application::Instance().NextTick();
 		}
-		else if (st.pending_reload.saw_transition && state_str == "Game" && Game.IsRunning)
+		else if (st.pending_reload.saw_transition && state_str == "Game" && C4Game::Active().IsRunning)
 		{
 			if (st.pending_reload.pause_after)
-				Game.Pause();
-			else if (Game.IsPaused())
-				Game.Unpause();
+				C4Game::Active().Pause();
+			else if (C4Game::Active().IsPaused())
+				C4Game::Active().Unpause();
 			LogDelta delta = st.pending_reload.log_cap ? st.pending_reload.log_cap->Finish() : LogDelta{};
 			std::ostringstream os;
 			os << "{" << st.pending_reload.id_prefix
 			   << "\"ok\":true,\"kind\":\"scenario\""
-			   << ",\"target\":" << JsonEscape(Game.ScenarioFilename)
-			   << ",\"frame\":" << Game.FrameCounter
-			   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
-			   << ",\"players\":" << Game.Players.GetCount()
-			   << ",\"objects\":" << Game.Objects.ObjectCount();
+			   << ",\"target\":" << JsonEscape(C4Game::Active().ScenarioFilename)
+			   << ",\"frame\":" << C4Game::Active().FrameCounter
+			   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
+			   << ",\"players\":" << C4Game::Active().Players.GetCount()
+			   << ",\"objects\":" << C4Game::Active().Objects.ObjectCount();
 			if (!delta.errors.empty())
 				os << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty())
@@ -2118,7 +2118,7 @@ void C4DebugControl::OnAfterGameTick()
 	auto &st = State();
 	if (!st.pending_step.active) return;
 
-	if (!Game.IsRunning)
+	if (!C4Game::Active().IsRunning)
 	{
 		st.SendError(st.pending_step.fd, st.pending_step.id_prefix, "game stopped during step");
 		st.pending_step.active = false;
@@ -2126,15 +2126,15 @@ void C4DebugControl::OnAfterGameTick()
 		return;
 	}
 
-	if (Game.FrameCounter >= st.pending_step.target_frame || Game.GameOver)
+	if (C4Game::Active().FrameCounter >= st.pending_step.target_frame || C4Game::Active().GameOver)
 	{
-		Game.Pause();
+		C4Game::Active().Pause();
 		std::ostringstream os;
 		os << "{" << st.pending_step.id_prefix
 		   << "\"ok\":true"
-		   << ",\"frame\":" << Game.FrameCounter
-		   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
-		   << ",\"game_over\":" << (Game.GameOver ? "true" : "false")
+		   << ",\"frame\":" << C4Game::Active().FrameCounter
+		   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
+		   << ",\"game_over\":" << (C4Game::Active().GameOver ? "true" : "false")
 		   << "}";
 		SocketFd fd = st.pending_step.fd;
 		st.pending_step.active = false;
@@ -2144,7 +2144,7 @@ void C4DebugControl::OnAfterGameTick()
 	else
 	{
 		// Keep stepping rapidly without waiting for real-time tick delay
-		Application.NextTick();
+		C4Application::Instance().NextTick();
 	}
 #endif
 }
@@ -2172,7 +2172,7 @@ void C4DebugControl::OnBeforePageFlip(C4Surface *surface, int32_t render_frame)
 			   << ",\"path\":" << JsonEscape(req.path)
 			   << ",\"width\":" << surface->Wdt
 			   << ",\"height\":" << surface->Hgt
-			   << ",\"frame\":" << Game.FrameCounter
+			   << ",\"frame\":" << C4Game::Active().FrameCounter
 			   << ",\"render_frame\":" << render_frame
 			   << "}";
 			st.SendLine(req.fd, os.str());
@@ -2192,14 +2192,14 @@ void C4DebugControl::OnAfterDraw()
 {
 #if !defined(OC_PLATFORM_WEB) && !defined(USE_CONSOLE)
 	auto &st = State();
-	if (st.pending_worlds.empty() || Application.isEditor || !Game.IsRunning) return;
+	if (st.pending_worlds.empty() || C4Application::Instance().isEditor || !C4Game::Active().IsRunning) return;
 
 	auto pending = std::move(st.pending_worlds);
 	st.pending_worlds.clear();
 	for (const auto &req : pending)
 	{
 		CPNGFile::WaitForSaves();
-		bool ok = Application.GraphicsSystem.DoSaveScreenshot(true, req.path.c_str(), req.zoom);
+		bool ok = C4Application::Instance().GraphicsSystem.DoSaveScreenshot(true, req.path.c_str(), req.zoom);
 		CPNGFile::WaitForSaves();
 		bool exists = ok && FileExists(req.path.c_str());
 		if (exists)
@@ -2209,7 +2209,7 @@ void C4DebugControl::OnAfterDraw()
 			   << "\"ok\":true"
 			   << ",\"path\":" << JsonEscape(req.path)
 			   << ",\"zoom\":" << req.zoom
-			   << ",\"frame\":" << Game.FrameCounter
+			   << ",\"frame\":" << C4Game::Active().FrameCounter
 			   << "}";
 			st.SendLine(req.fd, os.str());
 		}

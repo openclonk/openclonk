@@ -144,7 +144,7 @@ bool FreeMoveTo(C4Object *cObj)
 void AdjustMoveToTarget(int32_t &rX, int32_t &rY, bool fFreeMove, int32_t iShapeHgt)
 {
 	// Above solid (always)
-	int32_t iY=std::min(rY, Game.Landscape.GetHeight());
+	int32_t iY=std::min(rY, C4Game::Active().Landscape.GetHeight());
 	while ((iY>=0) && GBackSolid(rX,iY)) iY--;
 	if (iY>=0) rY=iY;
 	// No-free-move adjustments (i.e. if walking)
@@ -153,8 +153,8 @@ void AdjustMoveToTarget(int32_t &rX, int32_t &rY, bool fFreeMove, int32_t iShape
 		// Drop down to bottom of free space
 		if (!GBackSemiSolid(rX,rY))
 		{
-			for (iY=rY; (iY<Game.Landscape.GetHeight()) && !GBackSemiSolid(rX,iY+1); iY++) {}
-			if (iY<Game.Landscape.GetHeight()) rY=iY;
+			for (iY=rY; (iY<C4Game::Active().Landscape.GetHeight()) && !GBackSemiSolid(rX,iY+1); iY++) {}
+			if (iY<C4Game::Active().Landscape.GetHeight()) rY=iY;
 		}
 		// Vertical shape offset above solid
 		if (GBackSolid(rX,rY+1) || GBackSolid(rX,rY+5))
@@ -282,9 +282,9 @@ void C4Command::MoveTo()
 					// Path not free: find path
 					if (!PathFree(cx,cy,Tx._getInt(),Ty))
 					{
-						Game.PathFinder.EnableTransferZones(!cObj->Def->NoTransferZones);
-						Game.PathFinder.SetLevel(cObj->Def->Pathfinder);
-						if (!Game.PathFinder.Find( cObj->GetX(),cObj->GetY(),
+						C4Game::Active().PathFinder.EnableTransferZones(!cObj->Def->NoTransferZones);
+						C4Game::Active().PathFinder.SetLevel(cObj->Def->Pathfinder);
+						if (!C4Game::Active().PathFinder.Find( cObj->GetX(),cObj->GetY(),
 						                           Tx._getInt(),Ty,
 												   ObjectAddWaypoint(cObj)))
 							{ /* Path not found: react? */ PathChecked=true; /* recheck delay */ }
@@ -295,7 +295,7 @@ void C4Command::MoveTo()
 						PathChecked=true;
 				}
 	// Path recheck
-	if (!::Game.iTick35) PathChecked=false;
+	if (!C4Game::Active().iTick35) PathChecked=false;
 
 	// Pushing grab only or not desired: let go (pulling, too?)
 	if (cObj->GetProcedure()==DFA_PUSH)
@@ -399,7 +399,7 @@ void C4Command::MoveTo()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_SWIM:
 		// Head to target
-		if (::Game.iTick2)
+		if (C4Game::Active().iTick2)
 		{
 			if (cx<Tx._getInt()-iTargetRange) cObj->Action.ComDir=COMD_Right;
 			if (cx>Tx._getInt()+iTargetRange) cObj->Action.ComDir=COMD_Left;
@@ -1579,7 +1579,7 @@ void C4Command::Transfer()
 	// Find transfer zone
 	C4TransferZone *pZone;
 	int32_t iEntryX,iEntryY;
-	if (!(pZone=Game.TransferZones.Find(Target))) { Finish(); return; }
+	if (!(pZone=C4Game::Active().TransferZones.Find(Target))) { Finish(); return; }
 
 	// Not at or in transfer zone: move to entry point
 	if (!Inside<int32_t>(cObj->GetX()-pZone->X,-5,pZone->Wdt-1+5))
@@ -1590,7 +1590,7 @@ void C4Command::Transfer()
 	}
 
 	// Call target transfer script
-	if (!::Game.iTick5)
+	if (!C4Game::Active().iTick5)
 	{
 		if (!Target->Call(PSF_ControlTransfer, &C4AulParSet(cObj, Tx, Ty)).getBool())
 			// Transfer not handled by target: done
@@ -1678,7 +1678,7 @@ void C4Command::Acquire()
 	// Find available material
 	C4Object *pMaterial=nullptr;
 	// Next closest
-	while ((pMaterial = Game.FindObject(Data.getDef(),cObj->GetX(),cObj->GetY(),-1,-1,OCF_Available,pMaterial)))
+	while ((pMaterial = C4Game::Active().FindObject(Data.getDef(),cObj->GetX(),cObj->GetY(),-1,-1,OCF_Available,pMaterial)))
 		// Object is not in container to be ignored
 		if (!Target2 || pMaterial->Contained!=Target2)
 			// Object is near enough
@@ -1788,7 +1788,7 @@ void C4Command::Fail(const char *szFailMessage)
 				// Message (if not empty)
 				if (!str.empty())
 				{
-					Game.Messages.Append(C4GM_Target, str.c_str(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
+					C4Game::Active().Messages.Append(C4GM_Target, str.c_str(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
 				}
 				// Stop Clonk
 				l_Obj->Action.ComDir = COMD_Stop;

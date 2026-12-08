@@ -74,12 +74,12 @@ public:
 // Windows are laid out in screen pixels; the font height is in UI pixels.
 float C4ScriptGuiWindow::Em2Pix(float em)
 {
-	return static_cast<float>(Application.GraphicsResource.FontRegular.GetFontHeight()) * uiZoom * em;
+	return static_cast<float>(C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight()) * uiZoom * em;
 }
 
 float C4ScriptGuiWindow::Pix2Em(float pix)
 {
-	return pix / (static_cast<float>(std::max<int32_t>(1, Application.GraphicsResource.FontRegular.GetFontHeight())) * uiZoom);
+	return pix / (static_cast<float>(std::max<int32_t>(1, C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight())) * uiZoom);
 }
 
 C4ScriptGuiWindowAction::~C4ScriptGuiWindowAction()
@@ -198,7 +198,7 @@ bool C4ScriptGuiWindowAction::Init(C4ValueArray *array, int32_t index)
 		// important! needed to identify actions later!
 		if (!id)
 		{
-			id = ::Game.ScriptGuiRoot->GenerateActionID();
+			id = C4Game::Active().ScriptGuiRoot->GenerateActionID();
 			MenuDebugLogF("assigning action ID %d\t\taction:%d, text:%s", id, newAction, text->GetCStr());
 		}
 
@@ -246,7 +246,7 @@ void C4ScriptGuiWindowAction::Execute(C4ScriptGuiWindow *parent, int32_t player,
 				break;
 			MenuDebugLogF("[ACTION REQUEST] action /call/");
 			// the action needs to be synchronized! Assemble command and put it into control queue!
-			Game.Input.Add(CID_MenuCommand, std::make_unique<C4ControlMenuCommand>(id, player, main->GetID(), parent->GetID(), parent->target, actionType));
+			C4Game::Active().Input.Add(CID_MenuCommand, std::make_unique<C4ControlMenuCommand>(id, player, main->GetID(), parent->GetID(), parent->target, actionType));
 			break;
 		}
 
@@ -706,15 +706,15 @@ void C4ScriptGuiWindow::Init()
 
 C4ScriptGuiWindow::~C4ScriptGuiWindow()
 {
-	if (::Game.ScriptGuiRoot)
+	if (C4Game::Active().ScriptGuiRoot)
 	{
-		if (::Game.ScriptGuiRoot.get() == this)
+		if (C4Game::Active().ScriptGuiRoot.get() == this)
 		{
 			focusedSubwindows.clear();
 			lastMousePos.clear();
 		}
 		else
-			::Game.ScriptGuiRoot->OnWindowRemoved(this);
+			C4Game::Active().ScriptGuiRoot->OnWindowRemoved(this);
 	}
 	ClearChildren(false);
 
@@ -1379,8 +1379,8 @@ void C4ScriptGuiWindow::Close()
 	if (wasClosed)
 		return;
 	wasClosed = true;
-	if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot.get() != this)
-		::Game.ScriptGuiRoot->OnWindowRemoved(this);
+	if (C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot.get() != this)
+		C4Game::Active().ScriptGuiRoot->OnWindowRemoved(this);
 	// first, close all children and dispose of them properly
 	ClearChildren(true);
 
@@ -1622,7 +1622,7 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 	{
 		cgo.TargetX = 0;
 		cgo.TargetY = 0;
-		Application.pDraw->StorePrimaryClipper();
+		C4Application::Instance().pDraw->StorePrimaryClipper();
 		// default: full screen clipper
 		myClippingRect = C4Rect(0, 0, cgo.Wdt * cgo.Zoom, cgo.Hgt * cgo.Zoom);
 		currentClippingRect = &myClippingRect;
@@ -1674,7 +1674,7 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 			if ((withMultipleFlag == 1) && !(style & C4ScriptGuiWindowStyleFlag::Multiple)) continue;
 		}
 		
-		Application.pDraw->SetPrimaryClipper(currentClippingRect->x, currentClippingRect->y, currentClippingRect->Wdt, currentClippingRect->Hgt);
+		C4Application::Instance().pDraw->SetPrimaryClipper(currentClippingRect->x, currentClippingRect->y, currentClippingRect->Wdt, currentClippingRect->Hgt);
 
 		if (child->Draw(cgo, player, currentClippingRect))
 			oneDrawn = true;
@@ -1693,7 +1693,7 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 	
 	if (IsRoot())
 	{
-		Application.pDraw->RestorePrimaryClipper();
+		C4Application::Instance().pDraw->RestorePrimaryClipper();
 	}
 
 	// restore target rectangle
@@ -1852,7 +1852,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 	const bool allowTextScroll = !(style & C4ScriptGuiWindowStyleFlag::NoCrop) && rcBounds.Wdt > C4GUI_ScrollBarWdt * 3 * uiZoom;
 	if (strBuf && !(style & C4ScriptGuiWindowStyleFlag::NoCrop))
 	{
-		const int32_t rawTextHeight = std::get<1>(Application.GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true, uiZoom));
+		const int32_t rawTextHeight = std::get<1>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt, true, uiZoom));
 		// enable auto scroll (skip scrollbar on tiny icon/button controls too narrow to fit one)
 		if (allowTextScroll && rawTextHeight - 1 > rcBounds.Hgt)
 		{
@@ -1861,7 +1861,7 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo, float parentWidth, floa
 			// This is not done in the calculation earlier, because then e.g. a 2x1em field could not contain two letters
 			// but would immediately add a linebreak.
 			// In the case that this window auto-resizes (FitChildren), the small additional margin to the bottom should not matter much.
-			const int32_t actualTextHeight = std::get<1>(Application.GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true, uiZoom));
+			const int32_t actualTextHeight = std::get<1>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), rcBounds.Wdt - C4GUI_ScrollBarWdt, true, uiZoom));
 			minRequiredTextHeight = actualTextHeight;
 		}
 		else if (allowTextScroll || (style & C4ScriptGuiWindowStyleFlag::FitChildren))
@@ -1986,7 +1986,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 
 	const int32_t &backgroundColor = props[C4ScriptGuiWindowPropertyName::backgroundColor].GetInt();
 	if (backgroundColor)
-		Application.pDraw->DrawBoxDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1.0f, outDrawBottom - 1.0f, backgroundColor);
+		C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1.0f, outDrawBottom - 1.0f, backgroundColor);
 
 	C4GUI::FrameDecoration *frameDecoration = props[C4ScriptGuiWindowPropertyName::frameDecoration].GetFrameDecoration();
 
@@ -2036,7 +2036,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		
 		if (style & C4ScriptGuiWindowStyleFlag::NoCrop)
 			allowedTextWidth = std::numeric_limits<int>::max();
-		std::tie(sText, textHgt) = Application.GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true, uiZoom);
+		std::tie(sText, textHgt) = C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(strBuf->c_str(), allowedTextWidth, true, uiZoom);
 		float textYOffset = static_cast<float>(-scrollbarScroll), textXOffset = 0.0f;
 		if (style & C4ScriptGuiWindowStyleFlag::TextVCenter)
 			textYOffset = float(outDrawHgt) / 2.0f - float(textHgt) / 2.0f;
@@ -2045,7 +2045,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		if (style & C4ScriptGuiWindowStyleFlag::TextHCenter)
 		{
 			int wdt, hgt;
-			Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
+			C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth) / 2.0f;
 			alignment = ACenter;
 		}
@@ -2053,34 +2053,34 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		{
 			alignment = ARight;
 			int wdt, hgt;
-			Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
+			C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth);
 		}
-		Application.pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
+		C4Application::Instance().pDraw->TextOut(sText.c_str(), C4Application::Instance().GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
 	}
 
 
-	if (Application.GraphicsSystem.ShowMenuInfo) // print helpful debug info
+	if (C4Application::Instance().GraphicsSystem.ShowMenuInfo) // print helpful debug info
 	{
 		uint32_t frameColor = C4RGB(100, 150, 100);
 		if (currentMouseState & MouseState::Focus) frameColor = C4RGB(0, 255, 0);
 
-		Application.pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
+		C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
 		if (target || id)
 		{
 			std::string buf = FormatString("%s(%d)", target ? target->GetName() : "", id);
-			Application.pDraw->TextOut(buf.c_str(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - Application.GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
+			C4Application::Instance().pDraw->TextOut(buf.c_str(), C4Application::Instance().GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - C4Application::Instance().GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
 		}
 		//StdStrBuf buf2 = FormatString("(%d, %d, %d, %d)", rcBounds.x, rcBounds.y, rcBounds.Wdt, rcBounds.Hgt);
 		//Application.pDraw->TextOut(buf2.getData(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
 	}
 
-	if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->GetFocusedSubwindow(player) == this)
+	if (C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->GetFocusedSubwindow(player) == this)
 	{
 		const DWORD focusColor = C4RGB(255, 220, 80);
-		Application.pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1, outDrawBottom - 1, focusColor);
+		C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1, outDrawBottom - 1, focusColor);
 		if (outDrawWdt > 4 && outDrawHgt > 4)
-			Application.pDraw->DrawFrameDw(cgo.Surface, outDrawX + 1, outDrawY + 1, outDrawRight - 2, outDrawBottom - 2, focusColor);
+			C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, outDrawX + 1, outDrawY + 1, outDrawRight - 2, outDrawBottom - 2, focusColor);
 	}
 
 	DrawChildren(cgo, player, -1, currentClippingRect);
@@ -2120,7 +2120,7 @@ void C4ScriptGuiWindow::SetTag(C4String *tag)
 
 void C4ScriptGuiWindow::MouseEnter(C4GUI::CMouse &)
 {
-	assert(Game.MouseControl.GetPlayer() != NO_OWNER);
+	assert(C4Game::Active().MouseControl.GetPlayer() != NO_OWNER);
 }
 
 void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t parentOffsetY)
@@ -2135,7 +2135,7 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 
 	if (strBuf)
 	{
-		C4Viewport * viewport = Application.Viewports.GetViewport(player);
+		C4Viewport * viewport = C4Application::Instance().Viewports.GetViewport(player);
 		if (viewport)
 		{
 			const float guiZoom = viewport->GetGUIZoom();
@@ -2143,8 +2143,8 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 			const int32_t y = int32_t((parentOffsetY + rcBounds.y) / guiZoom);
 			const int32_t wdt = int32_t(rcBounds.Wdt / guiZoom);
 			const int32_t hgt = int32_t(rcBounds.Hgt / guiZoom);
-			Game.MouseControl.SetTooltipRectangle(C4Rect(x, y, wdt, hgt));
-			Game.MouseControl.SetTooltipText(*strBuf);
+			C4Game::Active().MouseControl.SetTooltipRectangle(C4Rect(x, y, wdt, hgt));
+			C4Game::Active().MouseControl.SetTooltipText(*strBuf);
 		}
 	}
 	// execute action
@@ -2156,7 +2156,7 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 
 void C4ScriptGuiWindow::MouseLeave(C4GUI::CMouse &)
 {
-	assert(Game.MouseControl.GetPlayer() != NO_OWNER);
+	assert(C4Game::Active().MouseControl.GetPlayer() != NO_OWNER);
 
 }
 void C4ScriptGuiWindow::OnMouseOut(int32_t player)
@@ -2184,7 +2184,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 	// only called on root
 	assert(IsRoot());
 	// This is only called during a mouse move event, where the MouseControl's player is available.
-	const int32_t &player = Game.MouseControl.GetPlayer();
+	const int32_t &player = C4Game::Active().MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
 
 	// C4MouseControl::Execute() calls Move(C4MC_Button_None, VpX, VpY) every 5 ticks even when
@@ -2269,7 +2269,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 
 bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY)
 {
-	const int32_t &player = Game.MouseControl.GetPlayer();
+	const int32_t &player = C4Game::Active().MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
 
 	// completely ignore mouse if the appropriate flag is set
@@ -2368,7 +2368,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 			&& (mouseY > pScrollBar->rcBounds.y && mouseY < pScrollBar->rcBounds.y + pScrollBar->rcBounds.Hgt))
 		{
 			C4GUI::CMouse mouse(mouseX, mouseY);
-			if (Game.MouseControl.IsLeftDown()) mouse.LDown = true;
+			if (C4Game::Active().MouseControl.IsLeftDown()) mouse.LDown = true;
 			pScrollBar->MouseInput(mouse, button, mouseX - pScrollBar->rcBounds.x, mouseY - pScrollBar->rcBounds.y, dwKeyParam);
 		}
 	}
@@ -2451,7 +2451,7 @@ bool C4ScriptGuiWindow::ExecuteCommand(int32_t actionID, int32_t player, int32_t
 
 bool C4ScriptGuiWindow::IsRoot()
 {
-	return this == Game.ScriptGuiRoot.get();
+	return this == C4Game::Active().ScriptGuiRoot.get();
 }
 
 bool C4ScriptGuiWindow::IsVisibleTo(int32_t player)
@@ -2491,7 +2491,7 @@ void C4ScriptGuiWindow::OnWindowRemoved(C4ScriptGuiWindow *removed)
 			// Keep lastCx/lastCy for this frame in case the menu immediately reopens itself
 			// (e.g. ObjectInteractionMenu::ReopenWithSetting on settings buttons).
 			it->second.window = nullptr;
-			it->second.removedFrame = ::Game.FrameCounter;
+			it->second.removedFrame = C4Game::Active().FrameCounter;
 			++it;
 		}
 		else
@@ -2767,8 +2767,8 @@ void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
 	bool reopenedSameFrame = false;
 	if (it != focusedSubwindows.end() && it->second.mainWindowID != mainWin->GetID())
 	{
-		const bool recentlyRemoved = it->second.removedFrame >= 0 && (::Game.FrameCounter - it->second.removedFrame) <= 2;
-		const bool recentlyClicked = it->second.lastClickFrame >= 0 && (::Game.FrameCounter - it->second.lastClickFrame) <= 10;
+		const bool recentlyRemoved = it->second.removedFrame >= 0 && (C4Game::Active().FrameCounter - it->second.removedFrame) <= 2;
+		const bool recentlyClicked = it->second.lastClickFrame >= 0 && (C4Game::Active().FrameCounter - it->second.lastClickFrame) <= 10;
 		if (it->second.hasLastPos && (recentlyRemoved || recentlyClicked))
 		{
 			reopenedSameFrame = true;
@@ -2786,7 +2786,7 @@ void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
 		// Only auto-focus freshly opened menus for gamepad players (unless they switched to mouse).
 		if (it != focusedSubwindows.end() && it->second.mouseClearedFocus)
 			return;
-		C4Player *plr = Game.Players.Get(player);
+		C4Player *plr = C4Game::Active().Players.Get(player);
 		if (!plr || !plr->pGamepad)
 			return;
 	}
@@ -2887,7 +2887,7 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 		auto &state = focusedSubwindows[player];
 		state.lastCx = current->x + current->w / 2;
 		state.lastCy = current->y + current->h / 2;
-		state.lastClickFrame = ::Game.FrameCounter;
+		state.lastClickFrame = C4Game::Active().FrameCounter;
 		state.hasLastPos = true;
 		C4ScriptGuiWindowAction *action = current->window->props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction();
 		if (action)

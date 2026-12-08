@@ -533,7 +533,7 @@ void C4ConfigGeneral::DeterminePaths()
 	// Use ExePath: on windows, everything is installed to one directory
 	SystemDataPath = ExePath;
 #elif defined(__APPLE__)
-	SystemDataPath = ::Application.GetGameDataPath();
+	SystemDataPath = C4Application::Instance().GetGameDataPath();
 #elif defined(WITH_APPDIR_INSTALLATION)
 	// AppDir: layout like normal unix installation, but relative to executable.
 	auto str = FormatString("%s%s", ExePath.c_str(), OC_SYSTEM_DATA_DIR);

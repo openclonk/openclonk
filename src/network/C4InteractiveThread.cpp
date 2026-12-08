@@ -31,7 +31,7 @@ C4InteractiveThread::C4InteractiveThread()
 	ZeroMem(&pCallbacks, sizeof(pCallbacks));
 	// Set notify proc
 	NotifyProc.SetNotify(this);
-	Application.Add(&NotifyProc);
+	C4Application::Instance().Add(&NotifyProc);
 }
 
 C4InteractiveThread::~C4InteractiveThread()
@@ -43,7 +43,7 @@ C4InteractiveThread::~C4InteractiveThread()
 	delete pFirstEvent;
 	pFirstEvent = pLastEvent = nullptr;
 	// Unregister notify
-	Application.Remove(&NotifyProc);
+	C4Application::Instance().Remove(&NotifyProc);
 }
 
 bool C4InteractiveThread::AddProc(StdSchedulerProc *pProc)
@@ -108,7 +108,7 @@ bool C4InteractiveThread::PopEvent(C4InteractiveEventType *pEventType, void **pp
 	if (ppData)
 		*ppData = pEvent->Data;
 #ifdef _DEBUG
-	if (Game.IsRunning)
+	if (C4Game::Active().IsRunning)
 		AvgNetEvDelay += ((C4TimeMilliseconds::Now() - pEvent->Time) - AvgNetEvDelay) / 100;
 #endif
 	// remove

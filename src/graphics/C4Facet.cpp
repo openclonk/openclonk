@@ -66,9 +66,9 @@ C4Facet C4Facet::GetPhase(int iPhaseX, int iPhaseY)
 
 void C4Facet::Draw(C4Surface * sfcTarget, float iX, float iY, int32_t iPhaseX, int32_t iPhaseY)
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
 
-	Application.pDraw->Blit(Surface,
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	              sfcTarget,
 	              iX,iY,Wdt,Hgt,true);
@@ -76,9 +76,9 @@ void C4Facet::Draw(C4Surface * sfcTarget, float iX, float iY, int32_t iPhaseX, i
 
 void C4Facet::DrawT(C4Surface * sfcTarget, float iX, float iY, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform *pTransform)
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
 
-	Application.pDraw->Blit(Surface,
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	              sfcTarget,
 	              iX,iY,Wdt,Hgt,true,pTransform);
@@ -86,7 +86,7 @@ void C4Facet::DrawT(C4Surface * sfcTarget, float iX, float iY, int32_t iPhaseX, 
 
 void C4Facet::DrawT(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform *pTransform)
 {
-	if (!Application.pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
 
 	// Drawing area
 	C4Facet ccgo = cgo;
@@ -107,7 +107,7 @@ void C4Facet::DrawT(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY
 		}
 	}
 
-	Application.pDraw->Blit(Surface,
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	              ccgo.Surface,ccgo.X,ccgo.Y,ccgo.Wdt,ccgo.Hgt,
 	              true,pTransform);
@@ -115,9 +115,9 @@ void C4Facet::DrawT(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY
 
 void C4Facet::DrawTUnscaled(C4Surface * sfcTarget, float iX, float iY, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform *pTransform)
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
 
-	Application.pDraw->BlitUnscaled(Surface,
+	C4Application::Instance().pDraw->BlitUnscaled(Surface,
 	                    float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	                    sfcTarget,
 	                    iX,iY,Wdt,Hgt,true,pTransform);
@@ -125,7 +125,7 @@ void C4Facet::DrawTUnscaled(C4Surface * sfcTarget, float iX, float iY, int32_t i
 
 void C4Facet::DrawTUnscaled(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform *pTransform)
 {
-	if (!Application.pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
 
 	// Drawing area
 	C4Facet ccgo = cgo;
@@ -146,7 +146,7 @@ void C4Facet::DrawTUnscaled(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t
 		}
 	}
 
-	Application.pDraw->BlitUnscaled(Surface,
+	C4Application::Instance().pDraw->BlitUnscaled(Surface,
 	                    float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	                    ccgo.Surface,ccgo.X,ccgo.Y,ccgo.Wdt,ccgo.Hgt,
 	                    true,pTransform);
@@ -155,7 +155,7 @@ void C4Facet::DrawTUnscaled(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t
 void C4Facet::Draw(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY, bool fTransparent)
 {
 	// Valid parameter check
-	if (!Application.pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
 	// Drawing area
 	C4Facet ccgo = cgo;
 	// Adjust for fixed aspect ratio (letterbox)
@@ -175,7 +175,7 @@ void C4Facet::Draw(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY,
 		}
 	}
 	// Blit
-	Application.pDraw->Blit(Surface,
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	              ccgo.Surface,
 	              ccgo.X,ccgo.Y,ccgo.Wdt,ccgo.Hgt,
@@ -185,7 +185,7 @@ void C4Facet::Draw(C4Facet &cgo, bool fAspect, int32_t iPhaseX, int32_t iPhaseY,
 void C4Facet::DrawFullScreen(C4Facet &cgo)
 {
 	// Valid parameter check
-	if (!Application.pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !cgo.Surface || !Wdt || !Hgt) return;
 	// Drawing area
 	C4Facet ccgo = cgo;
 	// stretched fullscreen blit: make sure right and lower side are cleared, because this may be missed due to stretching
@@ -208,7 +208,7 @@ void C4Facet::DrawFullScreen(C4Facet &cgo)
 		ccgo.Y += (cgo.Hgt - ccgo.Hgt) / 2;
 	}
 	// Blit
-	Application.pDraw->Blit(Surface, X, Y, Wdt, Hgt, ccgo.Surface, ccgo.X, ccgo.Y, ccgo.Wdt, ccgo.Hgt);
+	C4Application::Instance().pDraw->Blit(Surface, X, Y, Wdt, Hgt, ccgo.Surface, ccgo.X, ccgo.Y, ccgo.Wdt, ccgo.Hgt);
 }
 
 void C4Facet::DrawClr(C4Facet &cgo, bool fAspect, uint32_t dwClr)
@@ -238,10 +238,10 @@ void C4Facet::DrawValue2Clr(C4Facet &cgo, int32_t iValue1, int32_t iValue2, uint
 
 void C4Facet::DrawXR(C4Surface * sfcTarget, int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, int32_t iSectionX, int32_t iSectionY, int32_t r)
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
 	C4BltTransform rot;
 	rot.SetRotate(r / 100.0f, (float) (iX+iX+iWdt)/2, (float) (iY+iY+iHgt)/2);
-	Application.pDraw->Blit(Surface,
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iSectionX),float(Y+Hgt*iSectionY),float(Wdt),float(Hgt),
 	              sfcTarget,
 	              iX,iY,iWdt,iHgt,
@@ -308,20 +308,20 @@ C4Facet C4Facet::Truncate(int32_t iAlign, int32_t iSize)
 
 void C4Facet::DrawValue(C4Facet &cgo, int32_t iValue, int32_t iSectionX, int32_t iSectionY, int32_t iAlign)
 {
-	if (!Application.pDraw) return;
+	if (!C4Application::Instance().pDraw) return;
 	std::string ostr = FormatString("%i",iValue);
 	switch (iAlign)
 	{
 	case C4FCT_Center:
 		Draw(cgo, true, iSectionX, iSectionY);
-		Application.pDraw->TextOut(ostr.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		C4Application::Instance().pDraw->TextOut(ostr.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		break;
 	case C4FCT_Right:
 	{
 		int32_t textwdt, texthgt;
-		Application.GraphicsResource.FontRegular.GetTextExtent(ostr.c_str(), textwdt, texthgt, false);
-		Application.pDraw->TextOut(ostr.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(ostr.c_str(), textwdt, texthgt, false);
+		C4Application::Instance().pDraw->TextOut(ostr.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		cgo.Set(cgo.Surface, cgo.X + cgo.Wdt - 1 - textwdt - 2 * cgo.Hgt, cgo.Y, 2 * cgo.Hgt, cgo.Hgt);
 		Draw(cgo, true, iSectionX, iSectionY);
@@ -332,21 +332,21 @@ void C4Facet::DrawValue(C4Facet &cgo, int32_t iValue, int32_t iSectionX, int32_t
 
 void C4Facet::DrawValue2(C4Facet &cgo, int32_t iValue1, int32_t iValue2, int32_t iSectionX, int32_t iSectionY, int32_t iAlign, int32_t *piUsedWidth)
 {
-	if (!Application.pDraw) return;
+	if (!C4Application::Instance().pDraw) return;
 	std::string ostr = FormatString("%i/%i",iValue1,iValue2);
 	switch (iAlign)
 	{
 	case C4FCT_Center:
 		Draw(cgo, true, iSectionX, iSectionY);
-		Application.pDraw->TextOut(ostr.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		C4Application::Instance().pDraw->TextOut(ostr.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y + cgo.Hgt - 1, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		break;
 	case C4FCT_Right:
 	{
 		int32_t textwdt, texthgt;
-		Application.GraphicsResource.FontRegular.GetTextExtent(ostr.c_str(), textwdt, texthgt, false);
+		C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(ostr.c_str(), textwdt, texthgt, false);
 		textwdt += Wdt + 3;
-		Application.pDraw->TextOut(ostr.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,
+		C4Application::Instance().pDraw->TextOut(ostr.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface,
 		                 cgo.X + cgo.Wdt - 1, cgo.Y, C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 		cgo.Set(cgo.Surface, cgo.X + cgo.Wdt - textwdt, cgo.Y, 2 * cgo.Hgt, cgo.Hgt);
 		Draw(cgo, true, iSectionX, iSectionY);
@@ -358,8 +358,8 @@ void C4Facet::DrawValue2(C4Facet &cgo, int32_t iValue1, int32_t iValue2, int32_t
 
 void C4Facet::DrawX(C4Surface * sfcTarget, float iX, float iY, float iWdt, float iHgt, int32_t iSectionX, int32_t iSectionY) const
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
-	Application.pDraw->Blit(Surface,
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iSectionX),float(Y+Hgt*iSectionY),float(Wdt),float(Hgt),
 	              sfcTarget,
 	              iX,iY,iWdt,iHgt,
@@ -368,14 +368,14 @@ void C4Facet::DrawX(C4Surface * sfcTarget, float iX, float iY, float iWdt, float
 
 void C4Facet::DrawXFloat(C4Surface * sfcTarget, float fX, float fY, float fWdt, float fHgt) const
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt || fWdt<=0 || fHgt<=0) return;
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt || fWdt<=0 || fHgt<=0) return;
 	// Since only source coordinates are available as floats for blitting, go inwards into this facet to match blit
 	// for closest integer target coordinates
 	float zx = fWdt / float(Wdt), zy = fHgt / float(Hgt);
 	int32_t iX = (int32_t) ceilf(fX), iY = (int32_t) ceilf(fY), iX2 = (int32_t) floorf(fX+fWdt), iY2 = (int32_t) floorf(fY+fHgt);
 	float ox = (-fX+iX)/zx, oy = (-fY+iY)/zy;
 	float oxs = (+fX+fWdt-iX2)/zx, oys = (+fY+fHgt-iY2)/zy;
-	Application.pDraw->Blit(Surface,
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X)+ox, float(Y)+oy, float(Wdt)-ox-oxs, float(Hgt)-oy-oys,
 	              sfcTarget,
 	              iX,iY,iX2-iX,iY2-iY,
@@ -392,8 +392,8 @@ void C4Facet::DrawXFloat(C4Surface * sfcTarget, float fX, float fY, float fWdt, 
 
 void C4Facet::DrawXT(C4Surface * sfcTarget, float iX, float iY, int32_t iWdt, int32_t iHgt, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform *pTransform)
 {
-	if (!Application.pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
-	Application.pDraw->Blit(Surface,
+	if (!C4Application::Instance().pDraw || !Surface || !sfcTarget || !Wdt || !Hgt) return;
+	C4Application::Instance().pDraw->Blit(Surface,
 	              float(X+Wdt*iPhaseX),float(Y+Hgt*iPhaseY),float(Wdt),float(Hgt),
 	              sfcTarget,
 	              iX,iY,iWdt,iHgt,
@@ -403,7 +403,7 @@ void C4Facet::DrawXT(C4Surface * sfcTarget, float iX, float iY, int32_t iWdt, in
 void C4Facet::DrawEnergyLevelEx(int32_t iLevel, int32_t iRange, const C4Facet &gfx, int32_t bar_idx)
 {
 	// draw energy level using graphics
-	if (!Application.pDraw || !gfx.Surface) return;
+	if (!C4Application::Instance().pDraw || !gfx.Surface) return;
 	int32_t h=gfx.Hgt;
 	int32_t yBar = Hgt - Clamp<int32_t>(iLevel,0,iRange) * Hgt / std::max<int32_t>(iRange,1);
 	int32_t iY = 0, vidx=0;

@@ -107,7 +107,7 @@ public:
 // resolve function calling resolver
 void C4PlayerInfoList::ResolvePlayerAttributeConflicts(C4ClientPlayerInfos *pSecPacket)
 {
-	C4PlayerInfoListAttributeConflictResolver r(*this, Game.RestorePlayerInfos, pSecPacket);
+	C4PlayerInfoListAttributeConflictResolver r(*this, C4Game::Active().RestorePlayerInfos, pSecPacket);
 	r.Resolve();
 }
 
@@ -356,7 +356,7 @@ void C4PlayerInfoListAttributeConflictResolver::ResolveInPacket()
 				// no color change in savegame associations
 				if (pResolveInfo->GetAssociatedSavegamePlayerID()) continue;
 				// or forced team colors
-				if (Game.Teams.IsTeamColors() && Game.Teams.GetTeamByID(pResolveInfo->GetTeam())) continue;
+				if (C4Game::Active().Teams.IsTeamColors() && C4Game::Active().Teams.GetTeamByID(pResolveInfo->GetTeam())) continue;
 			}
 			else if (eAttr == C4PlayerInfo::PLRATT_Name)
 			{

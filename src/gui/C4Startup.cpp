@@ -41,22 +41,22 @@
 
 bool C4StartupGraphics::LoadFile(C4FacetID &rToFct, const char *szFilename)
 {
-	return Application.GraphicsResource.LoadFile(rToFct, szFilename, Application.GraphicsResource.Files, C4FCT_Full, C4FCT_Full, false, 0);
+	return C4Application::Instance().GraphicsResource.LoadFile(rToFct, szFilename, C4Application::Instance().GraphicsResource.Files, C4FCT_Full, C4FCT_Full, false, 0);
 }
 
 bool C4StartupGraphics::Init()
 {
-	Application.GraphicsResource.ProgressStart = 50;
-	Application.GraphicsResource.ProgressIncrement = 8;
+	C4Application::Instance().GraphicsResource.ProgressStart = 50;
+	C4Application::Instance().GraphicsResource.ProgressIncrement = 8;
 	// load startup specific graphics from gfxsys groupset
-	Game.SetInitProgress(38.0f);
+	C4Game::Active().SetInitProgress(38.0f);
 	if (!LoadFile(fctDlgPaper, "StartupDlgPaper")) return false;
 	if (!LoadFile(fctPlrPropBG, "StartupPlrPropBG")) return false;
 	if (!LoadFile(fctAboutTitles, "StartupAboutTitles")) return false;
 	fctAboutTitles.Set(fctAboutTitles.Surface,0,0,fctAboutTitles.Surface->Wdt,fctAboutTitles.Surface->Hgt/C4StartupAboutTitleCount);
 	if (!LoadFile(fctStartupLogo, "StartupLogo")) return false;
-	Application.GraphicsResource.ProgressStart = 92;
-	Application.GraphicsResource.ProgressIncrement = 0.5;
+	C4Application::Instance().GraphicsResource.ProgressStart = 92;
+	C4Application::Instance().GraphicsResource.ProgressIncrement = 0.5;
 	if (!LoadFile(fctMainButtons, "StartupBigButton")) return false;
 	barMainButtons.SetHorizontal(fctMainButtons);
 	if (!LoadFile(fctMainButtonsDown, "StartupBigButtonDown")) return false;
@@ -79,7 +79,7 @@ bool C4StartupGraphics::Init()
 #ifndef USE_CONSOLE
 	if (!InitFonts()) return false;
 #endif
-	Game.SetInitProgress(100);
+	C4Game::Active().SetInitProgress(100);
 	return true;
 }
 
@@ -87,16 +87,16 @@ bool C4StartupGraphics::Init()
 bool C4StartupGraphics::InitFonts(bool fReportProgress)
 {
 	const char *szFont = C4Config::Active().General.RXFontName.c_str();
-	if (!Application.GraphicsResource.FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, C4Config::Active().General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!C4Application::Instance().GraphicsResource.FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, C4Config::Active().General.RXFontSize, &C4Application::Instance().GraphicsResource.Files, false, C4Application::Instance().GetUIScale()))
 		{ LogFatal("Font Error (1)"); return false; }
-	if (fReportProgress) Game.SetInitProgress(97);
-	if (!Application.GraphicsResource.FontLoader.InitFont(&BookFont, szFont, C4FontLoader::C4FT_Main, C4Config::Active().General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
+	if (fReportProgress) C4Game::Active().SetInitProgress(97);
+	if (!C4Application::Instance().GraphicsResource.FontLoader.InitFont(&BookFont, szFont, C4FontLoader::C4FT_Main, C4Config::Active().General.RXFontSize, &C4Application::Instance().GraphicsResource.Files, false, C4Application::Instance().GetUIScale()))
 		{ LogFatal("Font Error (2)"); return false; }
-	if (fReportProgress) Game.SetInitProgress(98);
-	if (!Application.GraphicsResource.FontLoader.InitFont(&BookFontTitle, szFont, C4FontLoader::C4FT_Title, C4Config::Active().General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
+	if (fReportProgress) C4Game::Active().SetInitProgress(98);
+	if (!C4Application::Instance().GraphicsResource.FontLoader.InitFont(&BookFontTitle, szFont, C4FontLoader::C4FT_Title, C4Config::Active().General.RXFontSize, &C4Application::Instance().GraphicsResource.Files, false, C4Application::Instance().GetUIScale()))
 		{ LogFatal("Font Error (3)"); return false; }
-	if (fReportProgress) Game.SetInitProgress(99);
-	if (!Application.GraphicsResource.FontLoader.InitFont(&BookSmallFont, szFont, C4FontLoader::C4FT_MainSmall, C4Config::Active().General.RXFontSize, &Application.GraphicsResource.Files, false, Application.GetUIScale()))
+	if (fReportProgress) C4Game::Active().SetInitProgress(99);
+	if (!C4Application::Instance().GraphicsResource.FontLoader.InitFont(&BookSmallFont, szFont, C4FontLoader::C4FT_MainSmall, C4Config::Active().General.RXFontSize, &C4Application::Instance().GraphicsResource.Files, false, C4Application::Instance().GetUIScale()))
 		{ LogFatal("Font Error (4)"); return false; }
 	return true;
 }
@@ -204,7 +204,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	{
 		if (fFade)
 		{
-			if (!pLastDlg->IsShown()) pLastDlg->Show(Application.pGUI, false);
+			if (!pLastDlg->IsShown()) pLastDlg->Show(C4Application::Instance().pGUI, false);
 			pLastDlg->FadeOut(true);
 		}
 		else
@@ -220,7 +220,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	// fade in new dlg
 	if (fFade)
 	{
-		if (!pNewDlg->FadeIn(Application.pGUI))
+		if (!pNewDlg->FadeIn(C4Application::Instance().pGUI))
 		{
 			pCurrDlg.reset();
 			return nullptr;
@@ -228,7 +228,7 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 	}
 	else
 	{
-		if (!pNewDlg->Show(Application.pGUI, true))
+		if (!pNewDlg->Show(C4Application::Instance().pGUI, true))
 		{
 			pCurrDlg.reset();
 			return nullptr;
@@ -241,12 +241,12 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 void C4Startup::DoStartup()
 {
 	assert(!fInStartup);
-	assert(Application.pGUI);
+	assert(C4Application::Instance().pGUI);
 	// now in startup!
 	fInStartup = true;
 	fLastDlgWasBack = false;
 
-	Application.GraphicsSystem.EnableLoaderDrawing();
+	C4Application::Instance().GraphicsSystem.EnableLoaderDrawing();
 
 	// clear any previous
 	pLastDlg.reset();
@@ -258,7 +258,7 @@ void C4Startup::DoStartup()
 	// Pre-warm immutable base packs and Material.ocg textures in the background while
 	// the player is in the menu so starting a round avoids disk scans and PNG decoding.
 	// Note: live file monitoring (AutoFileReload) is only active when Application.isEditor is true.
-	if (!Application.isEditor)
+	if (!C4Application::Instance().isEditor)
 	{
 		C4PackCache::SetPaused(false);
 		C4MaterialTextureCache::SetPaused(false);
@@ -266,7 +266,7 @@ void C4Startup::DoStartup()
 		for (const char *pack : base_packs)
 		{
 			C4Group probe;
-			if (Application.Reloc.Open(probe, pack) && !probe.IsPacked())
+			if (C4Application::Instance().Reloc.Open(probe, pack) && !probe.IsPacked())
 			{
 				C4PackCache::PrewarmPackAsync(probe.GetFullName().c_str());
 				if (SEqual(pack, C4CFN_Material))
@@ -276,21 +276,21 @@ void C4Startup::DoStartup()
 	}
 
 	// show error dlg if restart
-	if (Game.fQuitWithError || GetFatalError())
+	if (C4Game::Active().fQuitWithError || GetFatalError())
 	{
-		Game.fQuitWithError = false;
+		C4Game::Active().fQuitWithError = false;
 		// preferred: Show fatal error
 		const char *szErr = GetFatalError();
 		if (szErr)
 		{
-			Application.pGUI->ShowMessage(szErr, LoadResStr("IDS_DLG_LOG"), C4GUI::Ico_Error);
+			C4Application::Instance().pGUI->ShowMessage(szErr, LoadResStr("IDS_DLG_LOG"), C4GUI::Ico_Error);
 		}
 		else
 		{
 			// fallback to showing complete log
-			std::optional<std::string> sLastLog = GetLogSection(Game.StartupLogPos, Game.QuitLogPos - Game.StartupLogPos);
+			std::optional<std::string> sLastLog = GetLogSection(C4Game::Active().StartupLogPos, C4Game::Active().QuitLogPos - C4Game::Active().StartupLogPos);
 			if (sLastLog && !sLastLog->empty())
-				Application.pGUI->ShowRemoveDlg(new C4GUI::InfoDialog(LoadResStr("IDS_DLG_LOG"), 10, *sLastLog));
+				C4Application::Instance().pGUI->ShowRemoveDlg(new C4GUI::InfoDialog(LoadResStr("IDS_DLG_LOG"), 10, *sLastLog));
 		}
 		ResetFatalError();
 	}
@@ -314,7 +314,7 @@ void C4Startup::DontStartup()
 	fInStartup = false;
 
 	// after startup: cleanup
-	Application.pGUI->CloseAllDialogs(true);
+	C4Application::Instance().pGUI->CloseAllDialogs(true);
 }
 
 void C4Startup::CloseStartup()
@@ -325,12 +325,12 @@ void C4Startup::CloseStartup()
 C4Startup *C4Startup::EnsureLoaded()
 {
 	// create and load startup data if not done yet
-	assert(Application.pGUI);
+	assert(C4Application::Instance().pGUI);
 	if (!pInstance)
 	{
-		Game.SetInitProgress(36.0f);
+		C4Game::Active().SetInitProgress(36.0f);
 		C4Startup *pStartup = new C4Startup();
-		Game.SetInitProgress(37.0f);
+		C4Game::Active().SetInitProgress(37.0f);
 		// load startup specific gfx
 		if (!pStartup->Graphics.Init())
 			{ LogFatal(LoadResStr("IDS_ERR_NOGFXSYS")); delete pStartup; return nullptr; }
@@ -350,7 +350,7 @@ void C4Startup::InitStartup()
 	C4Startup *pStartup = EnsureLoaded();
 	if (!pStartup)
 	{
-		Application.Quit();
+		C4Application::Instance().Quit();
 		return;
 	}
 	// exec it

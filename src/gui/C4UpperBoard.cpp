@@ -31,21 +31,21 @@ void C4UpperBoard::Execute()
 {
 	if (!C4Config::Active().Graphics.UpperBoard) return;
 	// Make the time strings
-	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
+	cTimeString = FormatString("%02d:%02d:%02d", C4Game::Active().Time/3600,(C4Game::Active().Time%3600)/60,C4Game::Active().Time%60);
 	time_t t = time(nullptr); strftime(cTimeString2, sizeof(cTimeString2), "[%H:%M:%S]", localtime(&t));
 	Draw(Output);
 }
 
 int32_t C4UpperBoard::GetHeight()
 {
-	return std::max<int32_t>(C4UpperBoardHeight, Application.GraphicsResource.fctUpperBoard.Hgt);
+	return std::max<int32_t>(C4UpperBoardHeight, C4Application::Instance().GraphicsResource.fctUpperBoard.Hgt);
 }
 
 int32_t C4UpperBoard::GetSolidHeight()
 {
 	// last row from which on the middle of the board graphics is (nearly) opaque
 	// (only needed when the layout changes, so it is not cached)
-	const C4Facet &fct = Application.GraphicsResource.fctUpperBoard;
+	const C4Facet &fct = C4Application::Instance().GraphicsResource.fctUpperBoard;
 	if (!fct.Surface || fct.Hgt <= 0) return C4UpperBoardHeight;
 	int32_t height = fct.Hgt;
 	if (fct.Surface->Lock())
@@ -65,48 +65,48 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// blending the top and bottom edges of the graphics into each other (sample half a texel inside;
 	// the last row is fully transparent shadow and can be left out).
 	ZoomData zoom;
-	Application.pDraw->GetZoom(&zoom);
+	C4Application::Instance().pDraw->GetZoom(&zoom);
 	if (std::fabs(zoom.Zoom - 1.0f) > 0.001f && Output.Hgt > 1)
-		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt-1,0,0.5f,nullptr);
+		C4Application::Instance().pDraw->BlitSurfaceTile(C4Application::Instance().GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt-1,0,0.5f,nullptr);
 	else
-		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt,0,0,nullptr);
+		C4Application::Instance().pDraw->BlitSurfaceTile(C4Application::Instance().GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt,0,0,nullptr);
 	// Logo
 	C4Facet cgo2;
 	// fit the logo into the board, so it does not cover the HUD below
 	float fLogoZoom = 1.0f;
-	if (Application.GraphicsResource.fctLogo.Hgt > Output.Hgt && Output.Hgt > 0)
-		fLogoZoom = float(Output.Hgt) / Application.GraphicsResource.fctLogo.Hgt;
-	cgo2.Set(cgo.Surface, (int32_t)(cgo.Wdt/2-(Application.GraphicsResource.fctLogo.Wdt/2)*fLogoZoom), 0,
-	         (int32_t)(Application.GraphicsResource.fctLogo.Wdt*fLogoZoom), (int32_t)(Application.GraphicsResource.fctLogo.Hgt*fLogoZoom));
-	Application.GraphicsResource.fctLogo.Draw(cgo2);
+	if (C4Application::Instance().GraphicsResource.fctLogo.Hgt > Output.Hgt && Output.Hgt > 0)
+		fLogoZoom = float(Output.Hgt) / C4Application::Instance().GraphicsResource.fctLogo.Hgt;
+	cgo2.Set(cgo.Surface, (int32_t)(cgo.Wdt/2-(C4Application::Instance().GraphicsResource.fctLogo.Wdt/2)*fLogoZoom), 0,
+	         (int32_t)(C4Application::Instance().GraphicsResource.fctLogo.Wdt*fLogoZoom), (int32_t)(C4Application::Instance().GraphicsResource.fctLogo.Hgt*fLogoZoom));
+	C4Application::Instance().GraphicsResource.fctLogo.Draw(cgo2);
 	// Right text sections
 	int32_t iRightOff = 1;
 	// Playing time
-	Application.pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
+	C4Application::Instance().pDraw->TextOut(cTimeString.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
 	// Clock
 	if (C4Config::Active().Graphics.ShowClock)
-		Application.pDraw->TextOut(cTimeString2, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
+		C4Application::Instance().pDraw->TextOut(cTimeString2, C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	// FPS (render FPS and simulation TPS)
 	if (C4Config::Active().General.FPS)
 	{
-		cTimeString = FormatString("%d FPS (%d TPS)", Application.GraphicsSystem.GetRenderFPS(), Game.FPS);
+		cTimeString = FormatString("%d FPS (%d TPS)", C4Application::Instance().GraphicsSystem.GetRenderFPS(), C4Game::Active().FPS);
 		const int32_t fps_right = C4GUI::GetScreenWdt() - (iRightOff - 1) * TextWidth - (C4Config::Active().Graphics.ShowClock ? 45 : 25);
-		Application.pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
+		C4Application::Instance().pDraw->TextOut(cTimeString.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}
 	// Scenario title
-	Application.pDraw->TextOut(Game.ScenarioTitle.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, TextYPosition, 0xFFFFFFFF);
+	C4Application::Instance().pDraw->TextOut(C4Game::Active().ScenarioTitle.c_str(), C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, TextYPosition, 0xFFFFFFFF);
 }
 
 void C4UpperBoard::Init(C4Facet &cgo)
 {
 	// Save facet
 	Output = cgo;
-	if (!Application.GraphicsResource.fctUpperBoard.Surface) return;
+	if (!C4Application::Instance().GraphicsResource.fctUpperBoard.Surface) return;
 	// in newgfx, the upperboard may be larger and overlap the scene
-	Output.Hgt = std::max(Output.Hgt, Application.GraphicsResource.fctUpperBoard.Hgt);
+	Output.Hgt = std::max(Output.Hgt, C4Application::Instance().GraphicsResource.fctUpperBoard.Hgt);
 	// Generate textposition
-	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
-	TextWidth = Application.GraphicsResource.FontRegular.GetTextWidth(cTimeString.c_str());
+	cTimeString = FormatString("%02d:%02d:%02d", C4Game::Active().Time/3600,(C4Game::Active().Time%3600)/60,C4Game::Active().Time%60);
+	TextWidth = C4Application::Instance().GraphicsResource.FontRegular.GetTextWidth(cTimeString.c_str());
 	// all texts are centered on the opaque part of the board
-	TextYPosition = GetSolidHeight() / 2 - Application.GraphicsResource.FontRegular.GetFontHeight() / 2;
+	TextYPosition = GetSolidHeight() / 2 - C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight() / 2;
 }

@@ -57,7 +57,7 @@ void C4ConsoleQtDefinitionListModel::EnsureInit()
 {
 	// Init if not already done
 	if (!root.get() || root->items.empty())
-		if (Game.Definitions.GetDefCount())
+		if (C4Game::Active().Definitions.GetDefCount())
 			ReInit();
 }
 
@@ -67,7 +67,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 	// (TODO: Add conditional lists)
 	root = std::make_unique<C4ConsoleQtDefinitionListModel::DefListNode>();
 	int32_t index = 0; C4Def *def;
-	while ((def = Game.Definitions.GetDef(index++)))
+	while ((def = C4Game::Active().Definitions.GetDef(index++)))
 	{
 		// Ignore hidden defs
 		if (def->HideInCreator) continue;
@@ -104,7 +104,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 					node_child = node_parent->items.back().get();
 					node_child->idx = node_parent->items.size() - 1;
 					node_child->parent = node_parent;
-					const char *localized_name = Game.Definitions.GetLocalizedGroupFolderName(fn_full.c_str());
+					const char *localized_name = C4Game::Active().Definitions.GetLocalizedGroupFolderName(fn_full.c_str());
 					node_child->name = localized_name ? localized_name : fn.c_str();
 					node_child->filename = fn;
 				}

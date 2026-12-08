@@ -113,7 +113,7 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 	Clear();
 	// load localization info
 	C4LangStringTable LangTable;
-	bool fHasLangTable = Application.Languages.LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
+	bool fHasLangTable = C4Application::Instance().Languages.LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 	// load core data
 	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_MapFolderData);
 	if (!Buf) return false;
@@ -141,7 +141,7 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 			C4FacetSurface fctDump; bool fSuccess=false;
 			if (fctDump.Create(pScen->rcOverlayPos.Wdt, pScen->rcOverlayPos.Hgt, C4FCT_Full, C4FCT_Full))
 			{
-				Application.pDraw->Blit(fctBackgroundPicture.Surface,
+				C4Application::Instance().pDraw->Blit(fctBackgroundPicture.Surface,
 				              (float) pScen->rcOverlayPos.x, (float) pScen->rcOverlayPos.y,
 				              (float) pScen->rcOverlayPos.Wdt, (float) pScen->rcOverlayPos.Hgt,
 				              fctDump.Surface,
@@ -339,7 +339,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 				if (pScen->fTitleBookFont)
 					pUseFont = &(C4Startup::Get()->Graphics.GetBlackFontByHeight(pScen->iTitleFontSize, &fFontZoom));
 				else
-					pUseFont = &(Application.GraphicsResource.GetFontByHeight(pScen->iTitleFontSize, &fFontZoom));
+					pUseFont = &(C4Application::Instance().GraphicsResource.GetFontByHeight(pScen->iTitleFontSize, &fFontZoom));
 				if (Inside<float>(fFontZoom, 0.8f, 1.25f)) fFontZoom = 1.0f; // some tolerance for font zoom
 				pBtn->SetTextFont(pUseFont, fFontZoom);
 			}
@@ -456,7 +456,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 			return false;
 		// Load entry name
 		C4ComponentHost DefNames;
-		if (Application.Languages.LoadComponentHost(&DefNames, Group, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str()))
+		if (C4Application::Instance().Languages.LoadComponentHost(&DefNames, Group, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str()))
 			if (std::optional<std::string> LanguageName = DefNames.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
 			{
 				sName = std::move(*LanguageName);
@@ -501,7 +501,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 	{
 		// load desc
 		C4ComponentHost DefDesc;
-		if (Application.Languages.LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
+		if (C4Application::Instance().Languages.LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
 		{
 			sDesc = DefDesc.GetDataBuf();
 		}
@@ -588,14 +588,14 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 		if (ItemExists(fullfn.c_str()))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_FILEEXISTS"), fullfn.c_str());
-			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		// OK; then rename
 		if (!C4Group_MoveItem(sFilename.c_str(), fullfn.c_str(), true))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_RENAMEFILE"), sFilename.c_str(), fullfn.c_str());
-			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		sFilename = fullfn;
@@ -607,20 +607,20 @@ bool C4ScenarioListLoader::Entry::RenameTo(const char *szNewName)
 		if (!Grp.Open(fullfn.c_str()))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_OPENFILE"), sFilename.c_str(), Grp.GetError());
-			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		if (!Grp.Delete(C4CFN_Title))
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_DELOLDTITLE"), sFilename.c_str(), Grp.GetError());
-			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 		if (!SetTitleInGroup(Grp, szNewName)) return false;
 		if (!Grp.Close())
 		{
 			std::string sMsg = FormatString(LoadResStr("IDS_ERR_WRITENEWTITLE"), sFilename.c_str(), Grp.GetError());
-			Application.pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+			C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), strErr.c_str(), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 			return false;
 		}
 	}
@@ -646,7 +646,7 @@ bool C4ScenarioListLoader::Entry::SetTitleInGroup(C4Group &rGrp, const char *szN
 	if (!rGrp.Add(C4CFN_WriteTitle, sTitle, false, true))
 	{
 		std::string sMsg = FormatString(LoadResStr("IDS_ERR_ERRORADDINGNEWTITLEFORFIL"), sFilename.c_str(), rGrp.GetError());
-		Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_FAIL_RENAME"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return false;
 	}
 	return true;
@@ -673,7 +673,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 		rGrp.PreCacheEntries(C4CFN_AnyScriptStringTbl, true);
 		rGrp.PreCacheEntries(C4CFN_ScenarioParameterDefs, true);
 		C4LangStringTable ScenarioLangStringTable;
-		Application.Languages.LoadComponentHost(&ScenarioLangStringTable, rGrp, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
+		C4Application::Instance().Languages.LoadComponentHost(&ScenarioLangStringTable, rGrp, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 		ParameterDefs.Load(rGrp, &ScenarioLangStringTable);
 		// achievement images: Loaded from this entry and parent folder
 		nAchievements = 0;
@@ -701,7 +701,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 							const C4AchievementGraphics *parent_achv_gfx;
 							if (pParent && (parent_achv_gfx = pParent->GetAchievementGfx())) fct = parent_achv_gfx->FindByName(achievement_gfx);
 							// look in main gfx group file
-							if (!fct) fct = Application.GraphicsResource.Achievements.FindByName(achievement_gfx);
+							if (!fct) fct = C4Application::Instance().GraphicsResource.Achievements.FindByName(achievement_gfx);
 							if (!fct) continue; // achievement graphics not found :(
 							fctAchievements[nAchievements].Set((const C4Facet &)*fct);
 						}
@@ -1018,7 +1018,7 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 		if (!Group.Open(sFilename.c_str())) return false;
 	// Load achievement data contained scenarios can fall back to
 	C4LangStringTable FolderLangStringTable;
-	Application.Languages.LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
+	C4Application::Instance().Languages.LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 	AchievementDefs.Load(Group, &FolderLangStringTable);
 	AchievementGfx.Init(Group);
 	// get number of entries, to estimate progress
@@ -1228,7 +1228,7 @@ bool C4ScenarioListLoader::DoProcessCallback(int32_t iProgress, int32_t iMaxProg
 	// process callback - abort at a few ugly circumstances...
 	// schedule with 1ms delay to force event processing
 	// (delay 0 would be nice, but isn't supported properly by our Windows implementation of ScheduleProcs)
-	if (!Application.ScheduleProcs(1) // WM_QUIT message?
+	if (!C4Application::Instance().ScheduleProcs(1) // WM_QUIT message?
 	    || !C4StartupScenSelDlg::pInstance // host dialog removed?
 	    || !C4StartupScenSelDlg::pInstance->IsShown() // host dialog closed?
 	   ) return false;
@@ -1246,7 +1246,7 @@ bool C4ScenarioListLoader::Load(const std::string &sRootFolder)
 	// Load regular game data if no explicit path specified
 	if(sRootFolder.empty())
 
-		for(const auto & iter : Application.Reloc)
+		for(const auto & iter : C4Application::Instance().Reloc)
 			pRootFolder->Merge(iter.strBuf.c_str());
 	bool fSuccess = pRootFolder->LoadContents(this, nullptr, &sRootFolder, false, false);
 	EndActivity();
@@ -1428,7 +1428,7 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	int iButtonHeight = C4GUI_ButtonHgt;
 	int iBookPageWidth;
 	int iExtraHPadding = rcBounds.Wdt >= 700 ? rcBounds.Wdt/50 : 0;
-	Application.GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
+	C4Application::Instance().GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
 	iButtonWidth *= 3;
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromBottom(caMain.GetHeight()/8),rcBounds.Wdt/(rcBounds.Wdt >= 700 ? 128 : 256),0);
@@ -1455,9 +1455,9 @@ C4StartupScenSelDlg::C4StartupScenSelDlg(bool fNetwork) : C4StartupDlg(LoadResSt
 	const char *labelText = LoadResStr("IDS_DLG_SEARCH");
 	int32_t width = 100;
 	int32_t height; // there's no point in specifying a default height - it's set by GetTextExtent, and we can't know how high the text is
-	Application.GraphicsResource.TextFont.GetTextExtent(labelText, width, height, true);
+	C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(labelText, width, height, true);
 	C4GUI::ComponentAligner caSearchBar(caBookLeft.GetFromBottom(height), 0, 0);
-	auto *searchLabel = new C4GUI::WoodenLabel(labelText, caSearchBar.GetFromLeft(width + 10), C4GUI_Caption2FontClr, &Application.GraphicsResource.TextFont);
+	auto *searchLabel = new C4GUI::WoodenLabel(labelText, caSearchBar.GetFromLeft(width + 10), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont);
 	searchLabel->SetToolTip(LoadResStr("IDS_DLGTIP_SEARCHLIST"));
 	pSheetBook->AddElement(searchLabel);
 
@@ -1570,7 +1570,7 @@ void C4StartupScenSelDlg::OnShown()
 	UpdateSelection();
 	fIsInitialLoading = false;
 	// network activation by dialog type
-	Game.NetworkActive = fStartNetworkGame;
+	C4Game::Active().NetworkActive = fStartNetworkGame;
 }
 
 void C4StartupScenSelDlg::OnClosed(bool fOK)
@@ -1587,7 +1587,7 @@ void C4StartupScenSelDlg::OnClosed(bool fOK)
 	if (!fOK)
 	{
 		// clear settings: Password
-		Application.Network.SetPassword(nullptr);
+		C4Application::Instance().Network.SetPassword(nullptr);
 		C4Startup::Get()->SwitchDialog(C4Startup::SDID_Back);
 	}
 }
@@ -1827,18 +1827,18 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;
-		::Game.DefinitionFilenames = sDefinitions;
+		C4Game::Active().DefinitionFilenames = sDefinitions;
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway
-		::Game.DefinitionFilenames = "Objects.ocd";
+		C4Game::Active().DefinitionFilenames = "Objects.ocd";
 	// set other default startup parameters
-	::Game.fLobby = !!::Game.NetworkActive; // always lobby in network
-	::Game.fObserve = false;
+	C4Game::Active().fLobby = !!C4Game::Active().NetworkActive; // always lobby in network
+	C4Game::Active().fObserve = false;
 	C4ScenarioParameters *custom_params = pStartScen->GetParameters();
-	if (custom_params) ::Game.StartupScenarioParameters = *custom_params; else ::Game.StartupScenarioParameters.Clear();
+	if (custom_params) C4Game::Active().StartupScenarioParameters = *custom_params; else C4Game::Active().StartupScenarioParameters.Clear();
 	// start with this set!
-	::Application.OpenGame(pStartScen->GetEntryFilename().c_str());
+	C4Application::Instance().OpenGame(pStartScen->GetEntryFilename().c_str());
 	return true;
 }
 
@@ -1955,7 +1955,7 @@ void C4StartupScenSelDlg::DeleteConfirm(ScenListItem *pSel)
 	if (!C4Group_DeleteItem(pEnt->GetEntryFilename().c_str(), true))
 	{
 		std::string sMsg = FormatString("%s", LoadResStr("IDS_FAIL_DELETE"));
-		Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MNU_DELETE"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
+		C4Application::Instance().pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MNU_DELETE"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Error);
 		return;
 	}
 	// remove from scenario list
@@ -1966,7 +1966,7 @@ void C4StartupScenSelDlg::DeleteConfirm(ScenListItem *pSel)
 
 bool C4StartupScenSelDlg::KeyCheat()
 {
-	return Application.pGUI->ShowRemoveDlg(new C4GUI::InputDialog(LoadResStr("IDS_TEXT_ENTERMISSIONPASSWORD"), LoadResStr("IDS_DLG_MISSIONACCESS"), C4GUI::Ico_Options,
+	return C4Application::Instance().pGUI->ShowRemoveDlg(new C4GUI::InputDialog(LoadResStr("IDS_TEXT_ENTERMISSIONPASSWORD"), LoadResStr("IDS_DLG_MISSIONACCESS"), C4GUI::Ico_Options,
 	                             new C4GUI::InputCallback<C4StartupScenSelDlg>(this, &C4StartupScenSelDlg::KeyCheat2),
 	                             false));
 }

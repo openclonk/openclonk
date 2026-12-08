@@ -33,17 +33,18 @@ EM_JS(void, NotifyWebExit, (int status), {
 });
 
 static bool web_ready = false;
+static std::unique_ptr<C4Application> WebApp;
 
 extern "C" EMSCRIPTEN_KEEPALIVE int OpenClonkWebSave()
 {
-	if (!web_ready || !Game.IsRunning || Application.fQuitMsgReceived) return 0;
-	return Game.QuickSave("Browser.ocs", "Browser quick save");
+	if (!web_ready || !WebApp || !WebApp->Game.IsRunning || WebApp->fQuitMsgReceived) return 0;
+	return WebApp->Game.QuickSave("Browser.ocs", "Browser quick save");
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE void OpenClonkWebQuit()
 {
-	if (!Application.fQuitMsgReceived)
-		Application.Quit();
+	if (WebApp && !WebApp->fQuitMsgReceived)
+		WebApp->Quit();
 }
 
 EM_JS(int, ResumeWebAudioContext, (), {
@@ -72,10 +73,10 @@ EM_JS(void, NotifyWebReady, (), {
 
 static void RunWebFrame(void *)
 {
-	Application.ScheduleProcs(0);
-	if (!Application.fQuitMsgReceived)
+	WebApp->ScheduleProcs(0);
+	if (!WebApp->fQuitMsgReceived)
 	{
-		if (!web_ready && Game.IsRunning && Game.FrameCounter > 0)
+		if (!web_ready && WebApp->Game.IsRunning && WebApp->Game.FrameCounter > 0)
 		{
 			web_ready = true;
 			NotifyWebReady();
@@ -84,17 +85,20 @@ static void RunWebFrame(void *)
 	}
 
 	emscripten_cancel_main_loop();
-	const int result = Game.fQuitWithError ? C4XRV_Failure : (Game.GameOver ? C4XRV_Completed : C4XRV_Aborted);
-	Application.Clear();
+	const int result = WebApp->Game.fQuitWithError ? C4XRV_Failure : (WebApp->Game.GameOver ? C4XRV_Completed : C4XRV_Aborted);
+	WebApp->Clear();
+	WebApp.reset();
 	web_ready = false;
 	NotifyWebExit(result);
 }
 
 int main(int argc, char *argv[])
 {
-	if (!Application.Init(argc, argv))
+	WebApp = std::make_unique<C4Application>();
+	if (!WebApp->Init(argc, argv))
 	{
-		Application.Clear();
+		WebApp->Clear();
+		WebApp.reset();
 		NotifyWebExit(C4XRV_Failure);
 		return C4XRV_Failure;
 	}
@@ -136,6 +140,9 @@ int WINAPI WinMain (HINSTANCE hInst,
 	}
 
 	InstallCrashHandler();
+
+	auto pApp = std::make_unique<C4Application>();
+	C4Application &Application = *pApp;
 
 	// Split wide command line to wide argv array
 	std::vector<char*> argv;
@@ -179,7 +186,7 @@ int WINAPI WinMain (HINSTANCE hInst,
 		delete[] *it;
 	argv.clear();
 	// Return exit code
-	if (!Game.GameOver) return C4XRV_Aborted;
+	if (!Application.Game.GameOver) return C4XRV_Aborted;
 	return C4XRV_Completed;
 }
 
@@ -322,6 +329,8 @@ int main (int argc, char * argv[])
 #endif
 
 	// Init application
+	auto pApp = std::make_unique<C4Application>();
+	C4Application &Application = *pApp;
 	if (!Application.Init(argc, argv))
 	{
 		Application.Clear();
@@ -333,7 +342,7 @@ int main (int argc, char * argv[])
 	Application.Clear();
 	if (Application.restartAtEnd) restart(argv);
 	// Return exit code
-	if (!Game.GameOver) return C4XRV_Aborted;
+	if (!Application.Game.GameOver) return C4XRV_Aborted;
 	return C4XRV_Completed;
 }
 #endif

@@ -174,7 +174,7 @@ int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack
 			if ((Shape.VtxCNAT[vertex] & CNAT_NoCollision) || !(Shape.VtxContactCNAT[vertex] & CNAT_Center))
 				continue;
 			const int32_t material = Shape.VtxContactMat[vertex];
-			if (!MatValid(material) || !Game.MaterialMap.Map[material].ObjectHitFunc)
+			if (!MatValid(material) || !C4Game::Active().MaterialMap.Map[material].ObjectHitFunc)
 				continue;
 			const auto repeated_contact = [=](const MaterialContact &contact)
 			{
@@ -228,7 +228,7 @@ void C4Object::SideBounds(C4Real &target_x)
 	}
 	// Landscape bounds
 	C4Real lbound = itofix(0 - Shape.GetX());
-	C4Real rbound = itofix(Game.Landscape.GetWidth() - (Shape.GetX() + Shape.Wdt));
+	C4Real rbound = itofix(C4Game::Active().Landscape.GetWidth() - (Shape.GetX() + Shape.Wdt));
 	if (target_x < lbound && (GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
 	{
 		StopAndContact(target_x, lbound, xdir, CNAT_Left);
@@ -261,7 +261,7 @@ void C4Object::VerticalBounds(C4Real &target_y)
 	}
 	// Landscape bounds
 	C4Real tbound = itofix(0 - Shape.GetY());
-	C4Real bbound = itofix(Game.Landscape.GetHeight() - (Shape.GetY() + Shape.Hgt));
+	C4Real bbound = itofix(C4Game::Active().Landscape.GetHeight() - (Shape.GetY() + Shape.Hgt));
 	if (target_y < tbound && (GetPropertyInt(P_BorderBound) & C4D_Border_Top))
 	{
 		StopAndContact(target_y, tbound, ydir, CNAT_Top);
@@ -294,7 +294,7 @@ void C4Object::DoMovement()
 	C4Real old_ydir(ydir);
 	uint32_t old_ocf = OCF;
 	std::vector<MaterialContact> material_contacts;
-	auto *record_material_contacts = Game.MaterialMap.HasObjectHitCallbacks ? &material_contacts : nullptr;
+	auto *record_material_contacts = C4Game::Active().MaterialMap.HasObjectHitCallbacks ? &material_contacts : nullptr;
 
 	// Store new target x and y
 	C4Real new_x = fix_x + xdir;
@@ -631,7 +631,7 @@ void C4Object::DoMovement()
 			// An earlier impact callback may have destroyed or collected the object.
 			if (Status != C4OS_NORMAL || Contained) break;
 			if (!MatValid(contact.material)) continue;
-			if (auto *callback = Game.MaterialMap.Map[contact.material].ObjectHitFunc)
+			if (auto *callback = C4Game::Active().MaterialMap.Map[contact.material].ObjectHitFunc)
 			{
 				C4AulParSet impact(C4VObj(this), contact.material, contact.vertex, contact.x, contact.y,
 				                   contact.direction, fixtoi(old_xdir, 100), fixtoi(old_ydir, 100));
@@ -776,7 +776,7 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 		// Check for stabilization
 		Stabilize();
 		// Check for mobilization
-		if (!::Game.iTick10)
+		if (!C4Game::Active().iTick10)
 		{
 			// Gravity mobilization
 			xdir = ydir = rdir = 0;
@@ -791,8 +791,8 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 	}
 
 	// Out of bounds check
-	if ((!Inside<int32_t>(GetX() + Shape.GetX(), -Shape.Wdt, Game.Landscape.GetWidth()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
-	    || ((GetY() + Shape.GetY() > Game.Landscape.GetHeight()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Bottom)))
+	if ((!Inside<int32_t>(GetX() + Shape.GetX(), -Shape.Wdt, C4Game::Active().Landscape.GetWidth()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
+	    || ((GetY() + Shape.GetY() > C4Game::Active().Landscape.GetHeight()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Bottom)))
 	{
 		C4PropList* current_action = GetAction();
 		// Never remove attached objects: If they are truly outside landscape, their target will be removed,
@@ -807,7 +807,7 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 				GetParallaxity(&parallaxity_x, &parallaxity_y);
 
 				should_remove = false;
-				if (GetX() > Game.Landscape.GetWidth() || GetY() > Game.Landscape.GetHeight())
+				if (GetX() > C4Game::Active().Landscape.GetWidth() || GetY() > C4Game::Active().Landscape.GetHeight())
 				{
 					should_remove = true; // except if they are really out of the viewport to the right...
 				}
@@ -815,7 +815,7 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 				{
 					should_remove = true; // ...or it's not HUD horizontally and it's out to the left
 				}
-				else if (!parallaxity_x && GetX() < -Game.Landscape.GetWidth())
+				else if (!parallaxity_x && GetX() < -C4Game::Active().Landscape.GetWidth())
 				{
 					should_remove = true; // ...or it's HUD horizontally and it's out to the left
 				}
@@ -840,7 +840,7 @@ void C4Object::MovementDigFreeTargetArea()
 		// Shape size square
 		if (current_action->GetPropertyInt(P_DigFree) == 1)
 		{
-			Game.Landscape.DigFreeRect(target_x + Shape.GetX(), target_y + Shape.GetY(), Shape.Wdt, Shape.Hgt, this);
+			C4Game::Active().Landscape.DigFreeRect(target_x + Shape.GetX(), target_y + Shape.GetY(), Shape.Wdt, Shape.Hgt, this);
 		}
 		// Free size round (variable size)
 		else
@@ -850,7 +850,7 @@ void C4Object::MovementDigFreeTargetArea()
 			{
 				rad = rad * 6 * Con / 5 / FullCon;
 			}
-			Game.Landscape.DigFree(target_x, target_y - 1, rad, this);
+			C4Game::Active().Landscape.DigFree(target_x, target_y - 1, rad, this);
 		}
 	}
 }
@@ -887,7 +887,7 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 		target_x = fixtoi(x);
 		target_y = fixtoi(y);
 		// Is the target position outside of the landscape?
-		if (!Inside<int32_t>(target_x, 0, Game.Landscape.GetWidth()) || (target_y >= Game.Landscape.GetHeight()))
+		if (!Inside<int32_t>(target_x, 0, C4Game::Active().Landscape.GetWidth()) || (target_y >= C4Game::Active().Landscape.GetHeight()))
 		{
 			return false;
 		}

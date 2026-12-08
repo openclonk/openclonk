@@ -232,7 +232,7 @@ void C4RoundResults::Clear()
 
 void C4RoundResults::Init()
 {
-	if (Game.C4S.Game.IsMelee())
+	if (C4Game::Active().C4S.Game.IsMelee())
 		fHideSettlementScore=true;
 	else fHideSettlementScore=false;
 }
@@ -243,7 +243,7 @@ void C4RoundResults::CompileFunc(StdCompiler *pComp)
 	if (deserializing) Clear();
 	pComp->Value(mkNamingAdapt(Goals, "Goals", C4IDList()));
 	pComp->Value(mkNamingAdapt(iPlayingTime, "PlayingTime", 0u));
-	pComp->Value(mkNamingAdapt(fHideSettlementScore, "HideSettlementScore", Game.C4S.Game.IsMelee()));
+	pComp->Value(mkNamingAdapt(fHideSettlementScore, "HideSettlementScore", C4Game::Active().C4S.Game.IsMelee()));
 	pComp->Value(mkNamingAdapt(sCustomEvaluationStrings, "CustomEvaluationStrings", ""));
 	pComp->Value(mkNamingAdapt(iLeaguePerformance, "LeaguePerformance", 0));
 	pComp->Value(mkNamingAdapt(Players, "PlayerInfos", C4RoundResultsPlayers()));
@@ -264,11 +264,11 @@ void C4RoundResults::EvaluateGoals(C4IDList &GoalList, C4IDList &FulfilledGoalLi
 	GoalList.Clear(); FulfilledGoalList.Clear();
 	// Items
 	int32_t cnt; C4ID idGoal;
-	for (cnt=0; (idGoal=Game.Objects.GetListID(C4D_Goal,cnt)); cnt++)
+	for (cnt=0; (idGoal=C4Game::Active().Objects.GetListID(C4D_Goal,cnt)); cnt++)
 	{
 		// determine if the goal is fulfilled - do the calls even if the menu is not to be opened to ensure synchronization
 		bool fFulfilled = false;;
-		C4Object *pObj = C4Id2Def(idGoal) ? Game.Objects.Find(Game.Definitions.ID2Def(idGoal)) : nullptr;
+		C4Object *pObj = C4Id2Def(idGoal) ? C4Game::Active().Objects.Find(C4Game::Active().Definitions.ID2Def(idGoal)) : nullptr;
 		if (pObj)
 		{
 			// Check fulfilled per player, this enables the possibility of rivalry.
@@ -283,10 +283,10 @@ void C4RoundResults::EvaluateGoals(C4IDList &GoalList, C4IDList &FulfilledGoalLi
 void C4RoundResults::EvaluateGame()
 {
 	// set game data
-	C4Player *pFirstLocalPlayer = Game.Players.GetLocalByIndex(0);
+	C4Player *pFirstLocalPlayer = C4Game::Active().Players.GetLocalByIndex(0);
 	int32_t iFirstLocalPlayer = pFirstLocalPlayer ? pFirstLocalPlayer->Number : NO_OWNER;
 	EvaluateGoals(Goals, FulfilledGoals, iFirstLocalPlayer);
-	iPlayingTime = Game.Time;
+	iPlayingTime = C4Game::Active().Time;
 
 	// collect statistics
 	try
@@ -315,7 +315,7 @@ void C4RoundResults::EvaluateNetwork(C4RoundResults::NetResult eNetResult, const
 void C4RoundResults::EvaluateLeague(const char *szResultMsg, bool fSuccess, const C4RoundResultsPlayers &rLeagueInfo)
 {
 	// League evaluation imples network evaluation
-	Game.RoundResults.EvaluateNetwork(fSuccess ? C4RoundResults::NR_LeagueOK : C4RoundResults::NR_LeagueError, szResultMsg);
+	C4Game::Active().RoundResults.EvaluateNetwork(fSuccess ? C4RoundResults::NR_LeagueOK : C4RoundResults::NR_LeagueError, szResultMsg);
 	// Evaluation called by league: Sets new league scores and ranks
 	C4RoundResultsPlayer *pPlr, *pOwnPlr; int32_t i = 0;
 	while ((pPlr = rLeagueInfo.GetByIndex(i++)))

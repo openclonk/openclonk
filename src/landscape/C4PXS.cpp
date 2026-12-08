@@ -50,28 +50,28 @@ bool C4PXS::Execute()
 		{ Deactivate(); return false; }
 
 	// Out of bounds
-	if ((x<0) || (x>=Game.Landscape.GetWidth()) || (y<-10) || (y>=Game.Landscape.GetHeight()))
+	if ((x<0) || (x>=C4Game::Active().Landscape.GetWidth()) || (y<-10) || (y>=C4Game::Active().Landscape.GetHeight()))
 		{ Deactivate(); return false; }
 
 	// Material conversion
 	int32_t iX = fixtoi(x), iY = fixtoi(y);
 	inmat=GBackMat(iX,iY);
-	C4MaterialReaction *pReact = Game.MaterialMap.GetReactionUnsafe(Mat, inmat);
+	C4MaterialReaction *pReact = C4Game::Active().MaterialMap.GetReactionUnsafe(Mat, inmat);
 	if (pReact && (*pReact->pFunc)(pReact, iX,iY, iX,iY, xdir,ydir, Mat,inmat, meePXSPos, nullptr))
 		{ Deactivate(); return false; }
 
 	// Gravity
 	ydir+=GravAccel;
 
-	if (GBackDensity(iX, iY + 1) < Game.MaterialMap.Map[Mat].Density)
+	if (GBackDensity(iX, iY + 1) < C4Game::Active().MaterialMap.Map[Mat].Density)
 	{
 		// Air speed: Wind plus some random
-		int32_t iWind = Game.Weather.GetWind(iX, iY);
+		int32_t iWind = C4Game::Active().Weather.GetWind(iX, iY);
 		C4Real txdir = itofix(iWind, 15) + C4REAL256(Random(1200) - 600);
 		C4Real tydir = C4REAL256(Random(1200) - 600);
 
 		// Air friction, based on WindDrift. MaxSpeed is ignored.
-		int32_t iWindDrift = std::max(Game.MaterialMap.Map[Mat].WindDrift - 20, 0);
+		int32_t iWindDrift = std::max(C4Game::Active().MaterialMap.Map[Mat].WindDrift - 20, 0);
 		xdir += ((txdir - xdir) * iWindDrift) * WindDrift_Factor;
 		ydir += ((tydir - ydir) * iWindDrift) * WindDrift_Factor;
 	}
@@ -82,9 +82,9 @@ bool C4PXS::Execute()
 	int32_t iToX = fixtoi(ctcox), iToY = fixtoi(ctcoy);
 
 	// In bounds?
-	if (Inside<int32_t>(iToX, 0, Game.Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, Game.Landscape.GetHeight()-1))
+	if (Inside<int32_t>(iToX, 0, C4Game::Active().Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, C4Game::Active().Landscape.GetHeight()-1))
 		// Check path
-		if (Game.Landscape._PathFree(iX, iY, iToX, iToY))
+		if (C4Game::Active().Landscape._PathFree(iX, iY, iToX, iToY))
 		{
 			x=ctcox; y=ctcoy;
 			return true;
@@ -99,7 +99,7 @@ bool C4PXS::Execute()
 		int32_t inX = iX + Sign(iToX - iX), inY = iY + Sign(iToY - iY);
 		// Contact?
 		inmat = GBackMat(inX, inY);
-		C4MaterialReaction *pReact = Game.MaterialMap.GetReactionUnsafe(Mat, inmat);
+		C4MaterialReaction *pReact = C4Game::Active().MaterialMap.GetReactionUnsafe(Mat, inmat);
 		if (pReact)
 		{
 			if ((*pReact->pFunc)(pReact, iX,iY, inX,inY, xdir,ydir, Mat,inmat, meePXSMove, &fStopMovement))
@@ -220,7 +220,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 	// TODO: keep vertex mem allocated between draw invocations
 
 	float cgox = cgo.X - cgo.TargetX, cgoy = cgo.Y - cgo.TargetY;
-	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
+	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	// First pass: draw simple PXS (lines/pixels)
 	for (size_t i = 0; i < Count; i++)
 	{
@@ -234,8 +234,8 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 			: fixtof(pxp->y);
 		if (VisibleRect.Contains(static_cast<int32_t>(px), static_cast<int32_t>(py)))
 		{
-			C4Material *pMat = &Game.MaterialMap.Map[pxp->Mat];
-			const uint32_t dwMatClr = Game.Landscape.GetPal()->GetClr((uint8_t) (Mat2PixColDefault(pxp->Mat)));
+			C4Material *pMat = &C4Game::Active().MaterialMap.Map[pxp->Mat];
+			const uint32_t dwMatClr = C4Game::Active().Landscape.GetPal()->GetClr((uint8_t) (Mat2PixColDefault(pxp->Mat)));
 			if(pMat->PXSFace.Surface)
 			{
 				int32_t pnx, pny;
@@ -310,8 +310,8 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 		}
 	}
 
-	if(!pixVtx.empty()) Application.pDraw->PerformMultiPix(cgo.Surface, &pixVtx[0], pixVtx.size(), nullptr);
-	if(!lineVtx.empty()) Application.pDraw->PerformMultiLines(cgo.Surface, &lineVtx[0], lineVtx.size(), 1.0f, nullptr);
+	if(!pixVtx.empty()) C4Application::Instance().pDraw->PerformMultiPix(cgo.Surface, &pixVtx[0], pixVtx.size(), nullptr);
+	if(!lineVtx.empty()) C4Application::Instance().pDraw->PerformMultiLines(cgo.Surface, &lineVtx[0], lineVtx.size(), 1.0f, nullptr);
 
 	// PXS graphics disabled?
 	if (!C4Config::Active().Graphics.PXSGfx)
@@ -319,8 +319,8 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 
 	for(std::map<int, std::vector<C4BltVertex> >::const_iterator iter = bltVtx.begin(); iter != bltVtx.end(); ++iter)
 	{
-		C4Material *pMat = &Game.MaterialMap.Map[iter->first];
-		Application.pDraw->PerformMultiTris(cgo.Surface, &iter->second[0], iter->second.size(), nullptr, pMat->PXSFace.Surface->texture.get(), nullptr, nullptr, 0, nullptr);
+		C4Material *pMat = &C4Game::Active().MaterialMap.Map[iter->first];
+		C4Application::Instance().pDraw->PerformMultiTris(cgo.Surface, &iter->second[0], iter->second.size(), nullptr, pMat->PXSFace.Surface->texture.get(), nullptr, nullptr, 0, nullptr);
 	}
 }
 

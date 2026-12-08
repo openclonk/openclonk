@@ -178,7 +178,7 @@ C4ObjectInfo* C4ObjectInfoList::New(C4ID n_id, C4DefList *pDefs)
 		return nullptr;
 	}
 	// Set name source
-	const char *cpNames = Game.Names.GetData();
+	const char *cpNames = C4Game::Active().Names.GetData();
 	if (pDef->pClonkNames)
 	{
 		cpNames = pDef->pClonkNames->GetData();
@@ -252,7 +252,7 @@ void C4ObjectInfoList::DetachFromObjects()
 	C4ObjectInfo *cinf;
 	for (cinf = First; cinf; cinf = cinf->Next)
 	{
-		Game.Objects.ClearInfo(cinf);
+		C4Game::Active().Objects.ClearInfo(cinf);
 	}
 }
 

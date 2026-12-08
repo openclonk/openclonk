@@ -132,7 +132,7 @@ int GetLogFD()
 
 bool LogSilent(const char *szMessage, bool fConsole)
 {
-	if (!Application.AssertMainThread()) return false;
+	if (!C4Application::Instance().AssertMainThread()) return false;
 	// security
 	if (!szMessage) return false;
 
@@ -168,11 +168,11 @@ bool LogSilent(const char *szMessage, bool fConsole)
 		}
 
 		// Save into record log file, if available
-		if(Application.Control.GetRecord())
+		if(C4Application::Instance().Control.GetRecord())
 		{
-			Application.Control.GetRecord()->GetLogFile()->Write(TimeMessage.c_str(), TimeMessage.size());
+			C4Application::Instance().Control.GetRecord()->GetLogFile()->Write(TimeMessage.c_str(), TimeMessage.size());
 			#ifdef IMMEDIATEREC
-				Application.Control.GetRecord()->GetLogFile()->Flush();
+				C4Application::Instance().Control.GetRecord()->GetLogFile()->Flush();
 			#endif
 		}
 
@@ -212,7 +212,7 @@ int iDisableLog = 0;
 
 bool Log(const char *szMessage)
 {
-	if (!Application.AssertMainThread()) return false;
+	if (!C4Application::Instance().AssertMainThread()) return false;
 	if (iDisableLog) return true;
 	// security
 	if (!szMessage) return false;
@@ -223,16 +223,16 @@ bool Log(const char *szMessage)
 		pDebug->OnLog(szMessage);
 #endif
 	// Pass on to console
-	Application.Console.Out(szMessage);
+	C4Application::Instance().Console.Out(szMessage);
 	// pass on to lobby
-	C4GameLobby::MainDlg *pLobby = Application.Network.GetLobby();
+	C4GameLobby::MainDlg *pLobby = C4Application::Instance().Network.GetLobby();
 	if (pLobby) pLobby->OnLog(szMessage);
 
 	// Add message to log buffer
 	bool fNotifyMsgBoard = false;
-	if (Application.GraphicsSystem.MessageBoard)
+	if (C4Application::Instance().GraphicsSystem.MessageBoard)
 	{
-		Application.GraphicsSystem.MessageBoard->AddLog(szMessage);
+		C4Application::Instance().GraphicsSystem.MessageBoard->AddLog(szMessage);
 		fNotifyMsgBoard = true;
 	}
 
@@ -240,7 +240,7 @@ bool Log(const char *szMessage)
 	LogSilent(szMessage, true);
 
 	// Notify message board
-	if (fNotifyMsgBoard) Application.GraphicsSystem.MessageBoard->LogNotify();
+	if (fNotifyMsgBoard) C4Application::Instance().GraphicsSystem.MessageBoard->LogNotify();
 
 	return true;
 }
@@ -286,7 +286,7 @@ bool LogSilentF(const char *strMessage, ...)
 
 bool DebugLog(const char *strMessage)
 {
-	if (Game.DebugMode)
+	if (C4Game::Active().DebugMode)
 		return Log(strMessage);
 	else
 		return LogSilent(strMessage);
@@ -347,7 +347,7 @@ bool ShaderLog(const char *szMessage)
 {
 	// security
 	if (!C4ShaderLogFile) return false;
-	if (!Application.AssertMainThread()) return false;
+	if (!C4Application::Instance().AssertMainThread()) return false;
 	if (!szMessage) return false;
 	// output into shader log file
 	fputs(szMessage, C4ShaderLogFile);

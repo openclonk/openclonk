@@ -823,7 +823,7 @@ bool C4ImagePreloader::CanPreload()
 #ifdef USE_CONSOLE
 	return false;
 #else
-	return Application.pDraw && Application.pDraw->DeviceReady();
+	return C4Application::Instance().pDraw && C4Application::Instance().pDraw->DeviceReady();
 #endif
 }
 

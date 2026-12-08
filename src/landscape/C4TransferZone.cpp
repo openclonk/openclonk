@@ -105,7 +105,7 @@ bool C4TransferZones::Add(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, C4
 void C4TransferZones::Synchronize()
 {
 	Clear();
-	Game.Objects.OnSynchronized();
+	C4Game::Active().Objects.OnSynchronized();
 }
 
 C4TransferZone* C4TransferZones::Find(int32_t iX, int32_t iY)
@@ -126,7 +126,7 @@ void C4TransferZones::Draw(C4TargetFacet &cgo)
 void C4TransferZone::Draw(C4TargetFacet &cgo, bool fHighlight)
 {
 	if (Used) fHighlight=true;
-	Application.pDraw->DrawFrameDw(cgo.Surface,
+	C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,
 	                   int(cgo.X+X-cgo.TargetX),int(cgo.Y+Y-cgo.TargetY),
 	                   int(cgo.X+X-cgo.TargetX+Wdt-1),int(cgo.Y+Y-cgo.TargetY+Hgt-1),
 	                   fHighlight ? C4RGB(0, 0xca, 0) : C4RGB(0xca, 0, 0));

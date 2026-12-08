@@ -64,7 +64,7 @@ C4FileSelDlg::DefaultListItem::DefaultListItem(const char *szFilename, bool fTru
 		const char *szExtension = GetExtension(sLabel.c_str());
 		if (*szExtension) sLabel.resize(szExtension - 1 - sLabel.c_str());
 	}
-	rcBounds.Hgt = Application.GraphicsResource.TextFont.GetLineHeight();
+	rcBounds.Hgt = C4Application::Instance().GraphicsResource.TextFont.GetLineHeight();
 	UpdateSize();
 	C4GUI::ComponentAligner caMain(GetContainedClientRect(),0,0);
 	int32_t iHeight = caMain.GetInnerHeight();
@@ -136,7 +136,7 @@ C4FileSelDlg::C4FileSelDlg(const char *szRootPath, const char *szTitle, C4FileSe
 void C4FileSelDlg::InitElements()
 {
 	UpdateSize();
-	CStdFont *pUseFont = &(Application.GraphicsResource.TextFont);
+	CStdFont *pUseFont = &(C4Application::Instance().GraphicsResource.TextFont);
 	// main calcs
 	bool fHasOptions = HasExtraOptions();
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
@@ -294,7 +294,7 @@ void C4FileSelDlg::UpdateSelection()
 		if (!pSelection) { pSelectionInfoBox->UpdateHeight(); return; }
 		// add selection description
 		if (pSelection->GetFilename())
-			pSelectionInfoBox->AddTextLine(pSelection->GetFilename(), &Application.GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false);
+			pSelectionInfoBox->AddTextLine(pSelection->GetFilename(), &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false);
 	}
 }
 
@@ -433,7 +433,7 @@ bool C4DefinitionSelDlg::SelectDefinitions(C4GUI::Screen *pOnScreen, std::string
 C4PortraitSelDlg::ListItem::ListItem(const char *szFilename) : C4FileSelDlg::ListItem(szFilename)
 		, fError(false), fLoaded(false)
 {
-	CStdFont *pUseFont = &(Application.GraphicsResource.MiniFont);
+	CStdFont *pUseFont = &(C4Application::Instance().GraphicsResource.MiniFont);
 	// determine label text
 	std::string sDisplayLabel;
 	if (szFilename)
@@ -488,11 +488,11 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 		fctLoadedImage.Clear();
 	}
 	// Draw picture
-	CStdFont *pUseFont = &(Application.GraphicsResource.MiniFont);
+	CStdFont *pUseFont = &(C4Application::Instance().GraphicsResource.MiniFont);
 	C4Facet cgoPicture(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, ImagePreviewSize, ImagePreviewSize);
 	if (fError || sFilename.empty())
 	{
-		C4Facet &fctNoneImg = Application.GraphicsResource.fctOKCancel;
+		C4Facet &fctNoneImg = C4Application::Instance().GraphicsResource.fctOKCancel;
 		fctNoneImg.Draw(cgoPicture.Surface, cgoPicture.X+(cgoPicture.Wdt-fctNoneImg.Wdt)/2, cgoPicture.Y+(cgoPicture.Hgt-fctNoneImg.Hgt)/2, 1,0);
 	}
 	else
@@ -500,7 +500,7 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 		if (!fctImage.Surface)
 		{
 			// not loaded yet
-			Application.pDraw->TextOut(LoadResStr("IDS_PRC_INITIALIZE"), Application.GraphicsResource.MiniFont, 1.0f, cgo.Surface, cgoPicture.X+cgoPicture.Wdt/2, cgoPicture.Y+(cgoPicture.Hgt-Application.GraphicsResource.MiniFont.GetFontHeight())/2, C4GUI_StatusFontClr, ACenter, false);
+			C4Application::Instance().pDraw->TextOut(LoadResStr("IDS_PRC_INITIALIZE"), C4Application::Instance().GraphicsResource.MiniFont, 1.0f, cgo.Surface, cgoPicture.X+cgoPicture.Wdt/2, cgoPicture.Y+(cgoPicture.Hgt-C4Application::Instance().GraphicsResource.MiniFont.GetFontHeight())/2, C4GUI_StatusFontClr, ACenter, false);
 		}
 		else
 		{
@@ -508,7 +508,7 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 		}
 	}
 	// draw filename
-	Application.pDraw->TextOut(sFilenameLabelText.c_str(), *pUseFont, 1.0f, cgo.Surface, cgoPicture.X+rcBounds.Wdt/2, cgoPicture.Y+cgoPicture.Hgt, C4GUI_MessageFontClr, ACenter, false);
+	C4Application::Instance().pDraw->TextOut(sFilenameLabelText.c_str(), *pUseFont, 1.0f, cgo.Surface, cgoPicture.X+rcBounds.Wdt/2, cgoPicture.Y+cgoPicture.Hgt, C4GUI_MessageFontClr, ACenter, false);
 }
 
 

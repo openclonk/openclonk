@@ -38,7 +38,7 @@
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 
-void C4FullScreen::CharIn(const char * c) { Application.pGUI->CharIn(c); }
+void C4FullScreen::CharIn(const char * c) { C4Application::Instance().pGUI->CharIn(c); }
 
 C4FullScreen::C4FullScreen() = default;
 
@@ -51,19 +51,19 @@ C4FullScreen::~C4FullScreen()
 
 C4Window * C4FullScreen::Init(C4AbstractApp * application)
 {
-	C4Rect r(0, 0, Application.GetConfigWidth(), Application.GetConfigHeight());
+	C4Rect r(0, 0, C4Application::Instance().GetConfigWidth(), C4Application::Instance().GetConfigHeight());
 	return Init(C4Window::W_Fullscreen, application, C4ENGINECAPTION, &r);
 }
 
 void C4FullScreen::Close()
 {
-	if (Game.IsRunning)
+	if (C4Game::Active().IsRunning)
 	{
 		ShowAbortDlg();
 	}
 	else
 	{
-		Application.Quit();
+		C4Application::Instance().Quit();
 	}
 }
 
@@ -89,11 +89,11 @@ bool C4FullScreen::ViewportCheck()
 
 
 	// Determine film mode
-	bool is_film_mode = (Game.C4S.Head.Replay && Game.C4S.Head.Film);
+	bool is_film_mode = (C4Game::Active().C4S.Head.Replay && C4Game::Active().C4S.Head.Film);
 
 	// Check viewports
 	C4Player *player;
-	switch (Application.Viewports.GetViewportCount())
+	switch (C4Application::Instance().Viewports.GetViewportCount())
 	{
 		// No viewports: create no-owner viewport
 	case 0:
@@ -102,21 +102,21 @@ bool C4FullScreen::ViewportCheck()
 			// Film mode: create viewport for first player (instead of no-owner)
 			if (is_film_mode)
 			{
-				if ((player = Game.Players.First))
+				if ((player = C4Game::Active().Players.First))
 				{
 					player_count = player->Number;
 				}
 			}
 			// Create viewport
-			Application.Viewports.CreateViewport(player_count, player_count == NO_OWNER);
+			C4Application::Instance().Viewports.CreateViewport(player_count, player_count == NO_OWNER);
 			// Non-film (observer mode)
 			if (!is_film_mode)
 			{
 				// Activate mouse control
-				Game.MouseControl.Init(player_count);
+				C4Game::Active().MouseControl.Init(player_count);
 				// Display message for how to open observer menu (this message will be cleared if any owned viewport opens)
 				std::string key = FormatString("<c ffff00><%s></c>", GetKeyboardInputName("FullscreenMenuOpen", false).c_str());
-				Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_PRESSORPUSHANYGAMEPADBUTT"), key.c_str()).c_str());
+				C4Application::Instance().GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_PRESSORPUSHANYGAMEPADBUTT"), key.c_str()).c_str());
 			}
 		}
 		break;
@@ -125,11 +125,11 @@ bool C4FullScreen::ViewportCheck()
 		break;
 		// More than one viewport: remove all no-owner viewports
 	default:
-		Application.Viewports.CloseViewport(NO_OWNER, true);
+		C4Application::Instance().Viewports.CloseViewport(NO_OWNER, true);
 		break;
 	}
 	// Look for no-owner viewport
-	C4Viewport *no_owner_viewport = Application.Viewports.GetViewport(NO_OWNER);
+	C4Viewport *no_owner_viewport = C4Application::Instance().Viewports.GetViewport(NO_OWNER);
 	// No no-owner viewport found
 	if (!no_owner_viewport)
 	{
@@ -140,7 +140,7 @@ bool C4FullScreen::ViewportCheck()
 	else
 	{
 		// movie mode: player present, and no valid viewport assigned?
-		if (Game.C4S.Head.Replay && Game.C4S.Head.Film && (player = Game.Players.First))
+		if (C4Game::Active().C4S.Head.Replay && C4Game::Active().C4S.Head.Film && (player = C4Game::Active().Players.First))
 		{
 			// assign viewport to joined player
 			no_owner_viewport->Init(player->Number, true);
@@ -154,8 +154,8 @@ bool C4FullScreen::KeyEscape()
 {
 	// Close any open local player menu before falling back to the abort dialog.
 	bool closedMenu = false;
-	const int32_t cancelCtrl = ::Game.PlayerControlDefs.GetControlIndexByIdentifier("CancelMenu");
-	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next)
+	const int32_t cancelCtrl = C4Game::Active().PlayerControlDefs.GetControlIndexByIdentifier("CancelMenu");
+	for (C4Player *pPlr = C4Game::Active().Players.First; pPlr; pPlr = pPlr->Next)
 	{
 		if (!pPlr->LocalControl) continue;
 		if (pPlr->Menu.IsActive())
@@ -168,13 +168,13 @@ bool C4FullScreen::KeyEscape()
 			pPlr->Cursor->Menu->Control(COM_MenuClose, 0);
 			closedMenu = true;
 		}
-		else if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->GetActiveMainWindow(pPlr->Number))
+		else if (C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->GetActiveMainWindow(pPlr->Number))
 		{
 			if (cancelCtrl != CON_None)
 			{
 				auto pControlPacket = std::make_unique<C4ControlPlayerControl>(pPlr->Number, C4PlayerControl::CONS_Down, C4KeyEventData());
 				pControlPacket->AddControl(cancelCtrl, C4PlayerControlAssignment::CTM_Default);
-				::Game.Input.Add(CID_PlrControl, std::move(pControlPacket));
+				C4Game::Active().Input.Add(CID_PlrControl, std::move(pControlPacket));
 				closedMenu = true;
 			}
 		}
@@ -197,7 +197,7 @@ bool C4FullScreen::ShowAbortDlg()
 		return false;
 	}
 	// show abort dialog
-	return Application.pGUI->ShowRemoveDlg(new C4AbortGameDialog());
+	return C4Application::Instance().pGUI->ShowRemoveDlg(new C4AbortGameDialog());
 }
 
 bool C4FullScreen::ActivateMenuMain()
@@ -228,7 +228,7 @@ void C4FullScreen::CloseMenu()
 
 void C4FullScreen::PerformUpdate()
 {
-	Application.GraphicsSystem.Execute();
+	C4Application::Instance().GraphicsSystem.Execute();
 }
 
 bool C4FullScreen::MenuKeyControl(uint8_t command)

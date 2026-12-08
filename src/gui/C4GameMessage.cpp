@@ -145,7 +145,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 			if (PictureDef)
 			{
 				if (!wdt) wdt = Clamp<float>(view_wdt/2, 50, std::min<float>(500, view_wdt-10));
-				int32_t iUnbrokenTextWidth = Application.GraphicsResource.FontRegular.GetTextWidth(Text.c_str(), true);
+				int32_t iUnbrokenTextWidth = C4Application::Instance().GraphicsResource.FontRegular.GetTextWidth(Text.c_str(), true);
 				wdt = std::min<float>(wdt, iUnbrokenTextWidth+10);
 			}
 			else
@@ -156,11 +156,11 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 					wdt = Clamp<float>(wdt, 10, view_wdt-10);
 			}
 			iTextWdt = static_cast<int32_t>(wdt * zoom);
-			std::tie(sText, iTextHgt) = Application.GraphicsResource.FontRegular.BreakMessage(Text.c_str(), iTextWdt, true, zoom);
+			std::tie(sText, iTextHgt) = C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(Text.c_str(), iTextWdt, true, zoom);
 		}
 		else
 		{
-			Application.GraphicsResource.FontRegular.GetTextExtent(Text.c_str(), iTextWdt, iTextHgt, true);
+			C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(Text.c_str(), iTextWdt, iTextHgt, true);
 			iTextWdt = static_cast<int32_t>(iTextWdt * zoom); iTextHgt = static_cast<int32_t>(iTextHgt * zoom);
 			sText = Text;
 		}
@@ -171,7 +171,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 		{
 			const float picture_wdt = PictureWidth * zoom, picture_indent = PictureIndent * zoom;
 			// inside a frame, leave some room above and below the text (like the tutorial guide box)
-			const float text_padding = pFrameDeco ? 0.45f * Application.GraphicsResource.FontRegular.GetFontHeight() * zoom : 0.0f;
+			const float text_padding = pFrameDeco ? 0.45f * C4Application::Instance().GraphicsResource.FontRegular.GetFontHeight() * zoom : 0.0f;
 			// message with portrait
 			// bottom-placed portrait message: Y-Positioning 0 refers to bottom of viewport
 			if (dwFlags & C4GM_Bottom) iDrawY += view_hgt * zoom;
@@ -213,10 +213,10 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 			else if (PictureDef->GetDef())
 				PictureDef->GetDef()->Draw(facet);
 			else
-				Game.DrawPropListSpecImage(facet, PictureDef);
+				C4Game::Active().DrawPropListSpecImage(facet, PictureDef);
 
 			// draw message
-			Application.pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX+picture_wdt+picture_indent,iDrawY+text_padding,ColorDw,ALeft);
+			C4Application::Instance().pDraw->TextOut(sText.c_str(),C4Application::Instance().GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX+picture_wdt+picture_indent,iDrawY+text_padding,ColorDw,ALeft);
 		}
 		else
 		{
@@ -224,7 +224,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 			iDrawX += view_wdt * zoom / 2;
 			iDrawY += (2 * view_hgt / 3 + 50) * zoom;
 			if (!(dwFlags & C4GM_Bottom)) iDrawY += DrawMessageOffset * zoom;
-			Application.pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
+			C4Application::Instance().pDraw->TextOut(sText.c_str(),C4Application::Instance().GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
 		}
 	}
 	// Positioned
@@ -250,14 +250,14 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				if (~dwFlags & C4GM_NoBreak)
 				{
 					// standard break width (in screen pixels; the text is scaled like the HUD or zoomed with the game)
-					const float ui_zoom = (dwFlags & C4GM_Zoom) ? cgo.Zoom : Application.GetHUDScale();
+					const float ui_zoom = (dwFlags & C4GM_Zoom) ? cgo.Zoom : C4Application::Instance().GetHUDScale();
 					int breakWdt = Clamp<int32_t>(cgo.Wdt * cgo.Zoom, 50 * ui_zoom, 200 * ui_zoom);
 
 					// user supplied width?
 					if (Wdt)
 						breakWdt = Wdt * ui_zoom;
 
-					sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(Text.c_str(), breakWdt, true, ui_zoom));
+					sText = std::get<0>(C4Application::Instance().GraphicsResource.FontRegular.BreakMessage(Text.c_str(), breakWdt, true, ui_zoom));
 				}
 				else
 					sText = Text;
@@ -288,10 +288,10 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				iTX = (iMsgX - cgo.X) * newzoom;
 				iTY = (iMsgY - cgo.Y) * newzoom;
 				int iTWdt, iTHgt;
-				Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iTWdt,iTHgt,true);
+				C4Application::Instance().GraphicsResource.FontRegular.GetTextExtent(sText.c_str(),iTWdt,iTHgt,true);
 
 				// adjust zoom if needed; otherwise scaled like the UI
-				float zoom = Application.GetHUDScale();
+				float zoom = C4Application::Instance().GetHUDScale();
 				if(dwFlags & C4GM_Zoom)
 					zoom = cgo.Zoom;
 
@@ -311,7 +311,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				if (~dwFlags & C4GM_YRel) iTY = Clamp<float>(iTY, 0, cgo.Hgt * cgo.Zoom - zoom * iTHgt) + 0.5f;
 
 				// Draw
-				Application.pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, zoom,
+				C4Application::Instance().pDraw->TextOut(sText.c_str(), C4Application::Instance().GraphicsResource.FontRegular, zoom,
 				                           cgo.Surface,
 				                           cgo.X + iTX,
 				                           cgo.Y + iTY,
@@ -477,21 +477,21 @@ void C4GameMessageList::Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t
 
 void GameMsgObject(const char *szText, C4Object *pTarget)
 {
-	Game.Messages.New(C4GM_Target, szText, pTarget, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff));
+	C4Game::Active().Messages.New(C4GM_Target, szText, pTarget, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff));
 }
 
 void GameMsgObjectPlayer(const char *szText, C4Object *pTarget, int32_t iPlayer)
 {
-	Game.Messages.New(C4GM_TargetPlayer, szText, pTarget, iPlayer, 0, 0, C4RGB(0xff, 0xff, 0xff));
+	C4Game::Active().Messages.New(C4GM_TargetPlayer, szText, pTarget, iPlayer, 0, 0, C4RGB(0xff, 0xff, 0xff));
 }
 
 void GameMsgObjectError(const char *szText, C4Object *pTarget, bool Red)
 {
-	Game.Messages.New(C4GM_TargetPlayer, szText, pTarget, pTarget->Controller, 0, 0, Red ? C4RGB(0xca, 0, 0) : C4RGB(0xff, 0xff, 0xff));
+	C4Game::Active().Messages.New(C4GM_TargetPlayer, szText, pTarget, pTarget->Controller, 0, 0, Red ? C4RGB(0xca, 0, 0) : C4RGB(0xff, 0xff, 0xff));
 }
 
 void GameMsgObjectDw(const char *szText, C4Object *pTarget, uint32_t dwClr)
 {
-	Game.Messages.New(C4GM_Target, szText, pTarget, NO_OWNER, 0, 0, dwClr);
+	C4Game::Active().Messages.New(C4GM_Target, szText, pTarget, NO_OWNER, 0, 0, dwClr);
 }
 

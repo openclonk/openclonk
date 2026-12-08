@@ -164,15 +164,15 @@ bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 			const bool is_game_pack = eType == NRT_Definitions
 				? SEqualNoCase(GetExtension(local_name), "ocd")
 				: eType == NRT_System && SEqualNoCase(local_name, C4CFN_System);
-			if (!pResCore->isLoadable() && !Game.Parameters.isLeague() &&
-			    !Application.isEditor && Application.pGUI && is_game_pack && !std::strpbrk(local_name, "\\:"))
+			if (!pResCore->isLoadable() && !C4Game::Active().Parameters.isLeague() &&
+			    !C4Application::Instance().isEditor && C4Application::Instance().pGUI && is_game_pack && !std::strpbrk(local_name, "\\:"))
 			{
 				C4Group local_group;
 				// Resolve a local pack by name, never open a host-supplied path.
-				if (Application.Reloc.Open(local_group, local_name))
+				if (C4Application::Instance().Reloc.Open(local_group, local_name))
 				{
 					const auto message = FormatString(LoadResStr("IDS_NET_JOINRESMISMATCH"), local_name);
-					if (!Application.pGUI->ShowMessageModal(message.c_str(), LoadResStr("IDS_NET_JOINGAME"),
+					if (!C4Application::Instance().pGUI->ShowMessageModal(message.c_str(), LoadResStr("IDS_NET_JOINGAME"),
 						C4GUI::MessageDialog::btnYes | C4GUI::MessageDialog::btnNo, C4GUI::Ico_Notify))
 						return false;
 					// Keep the host core for serialization, but don't advertise our local bytes as that resource.
@@ -255,13 +255,13 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 		// Open folder
 		if (SEqualNoCase(GetExtension(szFoldername.c_str()),"ocf"))
 		{
-			if (Application.Reloc.Open(hGroup, szFoldername.c_str()))
+			if (C4Application::Instance().Reloc.Open(hGroup, szFoldername.c_str()))
 			{
 				// Check for contained defs
 				// do not, however, add them to the group set:
 				//   parent folders are added by OpenScenario already!
 				int32_t iContents;
-				if ((iContents = Game.GroupSet.CheckGroupContents(hGroup, C4GSCnt_Definitions)))
+				if ((iContents = C4Game::Active().GroupSet.CheckGroupContents(hGroup, C4GSCnt_Definitions)))
 				{
 					// Add folder to list
 					CreateByFile(NRT_Definitions, szFoldername.c_str());
@@ -297,8 +297,8 @@ bool C4GameResList::Load(C4Group &hGroup, C4Scenario *pScenario, const char * sz
 	CreateByFile(NRT_System, C4CFN_System);
 	// add all instances of Material.ocg, except those inside the scenario file
 	C4Group *pMatParentGrp = nullptr;
-	while ((pMatParentGrp = Game.GroupSet.FindGroup(C4GSCnt_Material, pMatParentGrp)))
-		if (pMatParentGrp != &Game.ScenarioFile)
+	while ((pMatParentGrp = C4Game::Active().GroupSet.FindGroup(C4GSCnt_Material, pMatParentGrp)))
+		if (pMatParentGrp != &C4Game::Active().ScenarioFile)
 		{
 			std::string MaterialPath = pMatParentGrp->GetFullName() + DirSep C4CFN_Material;
 			CreateByFile(NRT_Material, MaterialPath.c_str());
@@ -356,7 +356,7 @@ bool C4GameResList::RetrieveFiles()
 			continue; // The player elected to use a mismatched local pack.
 		const C4Network2ResCore &Core = *pRes->getResCore();
 		std::string ResNameBuf = FormatString("%s: %s", LoadResStr("IDS_DLG_DEFINITION"), GetFilename(Core.getFileName()));
-		if (!Application.Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.c_str()))
+		if (!C4Application::Instance().Network.RetrieveRes(Core, C4NetResRetrieveTimeout, ResNameBuf.c_str()))
 			return false;
 	}
 	return true;
@@ -462,7 +462,7 @@ bool C4GameParameters::Load(C4Group &hGroup, C4Scenario *pScenario, const char *
 			ControlRate = C4Config::Active().Network.ControlRate;
 
 		// network game?
-		IsNetworkGame = Game.NetworkActive;
+		IsNetworkGame = C4Game::Active().NetworkActive;
 
 		// Auto frame skip by options
 		AutoFrameSkip = !!C4Config::Active().Graphics.AutoFrameSkip;
@@ -488,7 +488,7 @@ void C4GameParameters::EnforceLeagueRules(C4Scenario *pScenario)
 	if (pScenario) MaxPlayers = pScenario->Head.MaxPlayerLeague;
 	// forced league values in custom scenario parameters
 	size_t idx=0; const C4ScenarioParameterDef *pdef; int32_t val;
-	while ((pdef = ::Game.ScenarioParameterDefs.GetParameterDefByIndex(idx++)))
+	while ((pdef = C4Game::Active().ScenarioParameterDefs.GetParameterDefByIndex(idx++)))
 		if ((val = pdef->GetLeagueValue()))
 			ScenarioParameters.SetValue(pdef->GetID(), val, false);
 }
@@ -526,7 +526,7 @@ void C4GameParameters::CompileFunc(StdCompiler *pComp, C4Scenario *pScenario)
 	pComp->Value(mkNamingAdapt(MaxPlayers,        "MaxPlayers",       !pScenario ? 0 : pScenario->Head.MaxPlayer));
 	pComp->Value(mkNamingAdapt(AllowDebug,        "AllowDebug",       true));
 	pComp->Value(mkNamingAdapt(IsNetworkGame,     "IsNetworkGame",    false));
-	pComp->Value(mkNamingAdapt(IsEditor,          "IsEditor",         !!::Application.isEditor));
+	pComp->Value(mkNamingAdapt(IsEditor,          "IsEditor",         !!C4Application::Instance().isEditor));
 	pComp->Value(mkNamingAdapt(ControlRate,       "ControlRate",      -1));
 	pComp->Value(mkNamingAdapt(AutoFrameSkip,     "AutoFrameSkip",    false));
 	pComp->Value(mkNamingAdapt(Rules,             "Rules",            !pScenario ? C4IDList() : pScenario->Game.Rules));
@@ -562,7 +562,7 @@ std::string C4GameParameters::GetGameGoalString() const
 	for (int32_t i=0; i<Goals.GetNumberOfIDs(); ++i)
 		if ((idGoal = Goals.GetID(i))) if (idGoal != C4ID::None)
 			{
-				if (Game.IsRunning)
+				if (C4Game::Active().IsRunning)
 				{
 					C4Def *pDef = C4Id2Def(idGoal);
 					if (pDef)

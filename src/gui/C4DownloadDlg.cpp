@@ -30,7 +30,7 @@ C4DownloadDlg::C4DownloadDlg(const char *szDLType) : C4GUI::Dialog(C4GUI_Progres
 #endif
 	// add all elements - will be reposisioned when text is displayed
 	AddElement(pIcon = new C4GUI::Icon(C4Rect(), C4GUI::Ico_NetWait));
-	AddElement(pStatusLabel = new C4GUI::Label("", C4Rect(), ACenter, C4GUI_MessageFontClr, &Application.GraphicsResource.TextFont, false));
+	AddElement(pStatusLabel = new C4GUI::Label("", C4Rect(), ACenter, C4GUI_MessageFontClr, &C4Application::Instance().GraphicsResource.TextFont, false));
 	pProgressBar = nullptr; // created when necessary
 	AddElement(pCancelBtn = new C4GUI::CancelButton(C4Rect()));
 }
@@ -50,7 +50,7 @@ void C4DownloadDlg::SetStatus(const char *szNewText, int32_t iProgressPercent)
 	pIcon->SetBounds(caMain.GetFromLeft(C4GUI_IconWdt, C4GUI_IconWdt));
 	// place message label
 	// use text with line breaks
-	auto [sMsgBroken, iMsgHeight] = Application.GraphicsResource.TextFont.BreakMessage(szNewText, caMain.GetInnerWidth(), true);
+	auto [sMsgBroken, iMsgHeight] = C4Application::Instance().GraphicsResource.TextFont.BreakMessage(szNewText, caMain.GetInnerWidth(), true);
 	pStatusLabel->SetBounds(caMain.GetFromTop(iMsgHeight));
 	pStatusLabel->SetText(sMsgBroken.c_str());
 	// place progress bar

@@ -283,7 +283,7 @@ void C4Scoreboard::InvalidateRows()
 
 void C4Scoreboard::DoDlgShow(int32_t iChange, bool fUserToggle)
 {
-	if (Application.pGUI->IsExclusive()) return;
+	if (C4Application::Instance().pGUI->IsExclusive()) return;
 	// update dlg show
 	iDlgShow += iChange;
 	if (!fUserToggle)
@@ -297,7 +297,7 @@ void C4Scoreboard::DoDlgShow(int32_t iChange, bool fUserToggle)
 		if (!pDlg)
 		{
 			if (!C4GameOverDlg::IsShown()) // never show during game over dlg
-				Application.pGUI->ShowRemoveDlg(pDlg = new C4ScoreboardDlg(this));
+				C4Application::Instance().pGUI->ShowRemoveDlg(pDlg = new C4ScoreboardDlg(this));
 		}
 		else
 			pDlg->Close(false);
@@ -306,7 +306,7 @@ void C4Scoreboard::DoDlgShow(int32_t iChange, bool fUserToggle)
 
 void C4Scoreboard::HideDlg()
 {
-	if (Application.pGUI->IsExclusive()) return;
+	if (C4Application::Instance().pGUI->IsExclusive()) return;
 	// hide scoreboard if it was active
 	if (pDlg) pDlg->Close(false);
 }
@@ -369,13 +369,13 @@ void C4ScoreboardDlg::Update()
 		for (int32_t iRow = 0; iRow < iRowCount; ++iRow)
 		{
 			C4Scoreboard::Entry *pCell = pBrd->GetCell(iCol, iRow);
-			if ((iRow || iCol) && pCell->Text) piColWidths[iCol] = std::max<int32_t>(piColWidths[iCol], Application.GraphicsResource.FontRegular.GetTextWidth(pCell->Text->c_str()) + XIndent);
+			if ((iRow || iCol) && pCell->Text) piColWidths[iCol] = std::max<int32_t>(piColWidths[iCol], C4Application::Instance().GraphicsResource.FontRegular.GetTextWidth(pCell->Text->c_str()) + XIndent);
 		}
 		iWdt += piColWidths[iCol];
 	}
-	iHgt += iRowCount * (Application.GraphicsResource.FontRegular.GetLineHeight() + YIndent);
+	iHgt += iRowCount * (C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight() + YIndent);
 	const char *szTitle = pBrd->GetCell(0,0)->Text ? pBrd->GetCell(0,0)->Text->c_str() : nullptr;
-	if (szTitle) iWdt = std::max<int32_t>(iWdt, Application.GraphicsResource.FontRegular.GetTextWidth(szTitle) + 40);
+	if (szTitle) iWdt = std::max<int32_t>(iWdt, C4Application::Instance().GraphicsResource.FontRegular.GetTextWidth(szTitle) + 40);
 	if (!pTitle != !szTitle) SetTitle(szTitle); // needed for title margin...
 	iWdt += GetMarginLeft() + GetMarginRight();
 	iHgt += GetMarginTop() + GetMarginBottom();
@@ -417,9 +417,9 @@ void C4ScoreboardDlg::DrawElement(C4TargetFacet &cgo)
 			const char *szText = pBrd->GetCell(iCol, iRow)->Text ? pBrd->GetCell(iCol, iRow)->Text->c_str() : nullptr;
 
 			if (szText && *szText && (iRow || iCol))
-				Application.pDraw->TextOut(szText, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, iCol ? iX + piColWidths[iCol]/2 : iX, iY, 0xffffffff, iCol ? ACenter : ALeft);
+				C4Application::Instance().pDraw->TextOut(szText, C4Application::Instance().GraphicsResource.FontRegular, 1.0, cgo.Surface, iCol ? iX + piColWidths[iCol]/2 : iX, iY, 0xffffffff, iCol ? ACenter : ALeft);
 			iX += piColWidths[iCol];
 		}
-		iY += Application.GraphicsResource.FontRegular.GetLineHeight() + YIndent;
+		iY += C4Application::Instance().GraphicsResource.FontRegular.GetLineHeight() + YIndent;
 	}
 }

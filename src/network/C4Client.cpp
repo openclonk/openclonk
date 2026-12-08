@@ -45,7 +45,7 @@ void C4ClientCore::SetLocal(int32_t inID, bool fnActivated, bool fnObserver)
 	fObserver = fnObserver;
 	// misc
 	CUID.CopyValidated(C4Config::Active().GetRegistrationData("Cuid"));
-	Revision.CopyValidated(Application.GetRevision());
+	Revision.CopyValidated(C4Application::Instance().GetRevision());
 	if (!C4Config::Active().Network.Nick.empty())
 	{
 		Name.CopyValidated(C4Config::Active().Network.Nick);
@@ -123,7 +123,7 @@ void C4Client::SetActivated(bool fnActivated)
 	Core.SetActivated(fnActivated);
 	// activity
 	if (fnActivated && pNetClient)
-		pNetClient->SetLastActivity(Game.FrameCounter);
+		pNetClient->SetLastActivity(C4Game::Active().FrameCounter);
 }
 
 void C4Client::SetLobbyReady(bool fnLobbyReady, time_t *time_since_last_change)
@@ -148,7 +148,7 @@ void C4Client::SetLocal()
 void C4Client::Remove()
 {
 	// remove players for this client
-	Game.Players.RemoveAtClient(getID(), true);
+	C4Game::Active().Players.RemoveAtClient(getID(), true);
 }
 
 void C4Client::CompileFunc(StdCompiler *pComp)
@@ -339,7 +339,7 @@ void C4ClientList::CtrlRemove(const C4Client *pClient, const char *szReason)
 	if (pClient->getNetClient())
 		pClient->getNetClient()->SetStatus(NCS_Remove);
 	// add control
-	Application.Control.DoInput(CID_ClientRemove,
+	C4Application::Instance().Control.DoInput(CID_ClientRemove,
 	                  std::make_unique<C4ControlClientRemove>(pClient->getID(), szReason),
 	                  CDT_Sync);
 }

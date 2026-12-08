@@ -62,17 +62,17 @@ C4ParticleDef::C4ParticleDef() : C4ParticleDefCore()
 	// zero fields
 	Gfx.Default();
 	// link into list
-	if (!Game.Particles.definitions.first)
+	if (!C4Game::Active().Particles.definitions.first)
 	{
 		previous = nullptr;
-		Game.Particles.definitions.first = this;
+		C4Game::Active().Particles.definitions.first = this;
 	}
 	else
 	{
-		previous = Game.Particles.definitions.last;
+		previous = C4Game::Active().Particles.definitions.last;
 		previous->next = this;
 	}
-	Game.Particles.definitions.last = this;
+	C4Game::Active().Particles.definitions.last = this;
 	next = 0;
 }
 
@@ -81,8 +81,8 @@ C4ParticleDef::~C4ParticleDef()
 	// clear
 	Clear();
 	// unlink from list
-	if (previous) previous->next = next; else Game.Particles.definitions.first = next;
-	if (next) next->previous = previous; else Game.Particles.definitions.last = previous;
+	if (previous) previous->next = next; else C4Game::Active().Particles.definitions.first = next;
+	if (next) next->previous = previous; else C4Game::Active().Particles.definitions.last = previous;
 }
 
 void C4ParticleDef::Clear()
@@ -123,7 +123,7 @@ bool C4ParticleDef::Load(C4Group &group)
 		
 		// particle overloading
 		C4ParticleDef *def_overload;
-		if ((def_overload = Game.Particles.definitions.GetDef(Name, this)))
+		if ((def_overload = C4Game::Active().Particles.definitions.GetDef(Name, this)))
 		{
 			if (C4Config::Active().Graphics.VerboseObjectLoading >= 1)
 				LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.c_str(),"<particle>");
@@ -493,12 +493,12 @@ float C4ParticleValueProvider::Speed(C4Particle *forParticle)
 
 float C4ParticleValueProvider::Wind(C4Particle *forParticle)
 {
-	return startValue + (0.01f * speedFactor * Game.Weather.GetWind((int)forParticle->positionX, (int)forParticle->positionY));
+	return startValue + (0.01f * speedFactor * C4Game::Active().Weather.GetWind((int)forParticle->positionX, (int)forParticle->positionY));
 }
 
 float C4ParticleValueProvider::Gravity(C4Particle *forParticle)
 {
-	return startValue + (speedFactor * fixtof(Game.Landscape.GetGravity()));
+	return startValue + (speedFactor * fixtof(C4Game::Active().Landscape.GetGravity()));
 }
 
 void C4ParticleValueProvider::SetType(C4ParticleValueProviderID what)
@@ -1047,17 +1047,17 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 		// glVertexAttribPointer requires a valid GL_ARRAY_BUFFER to be bound and we need the buffer to be created for glObjectLabel.
 		glBindBuffer(GL_ARRAY_BUFFER, drawingDataVertexBufferObject);
 
-		Application.pGL->ObjectLabel(GL_BUFFER, drawingDataVertexBufferObject, -1, "<particles>/VBO");
+		C4Application::Instance().pGL->ObjectLabel(GL_BUFFER, drawingDataVertexBufferObject, -1, "<particles>/VBO");
 
 		// generate new VAO ID
-		drawingDataVertexArraysObject = Application.pGL->GenVAOID();
+		drawingDataVertexArraysObject = C4Application::Instance().pGL->GenVAOID();
 		assert (drawingDataVertexArraysObject != 0 && "Could not generate a VAO ID.");
 	}
 
 
 	// Push the new vertex data (interpolated between previous and current tick when alpha < 1)
 	const size_t totalVertices = static_cast<size_t>(C4Particle::DrawingData::vertexCountPerParticle) * particleCount;
-	const float alpha = Application.GraphicsSystem.GetRenderAlpha();
+	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	const C4Particle::DrawingData::Vertex *uploadVertices = &vertexCoordinates[0];
 	if (alpha < 1.0f && prevVertexCoordinates.size() >= totalVertices)
 	{
@@ -1085,7 +1085,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 
 	// set up the vertex array structure
 	GLuint vao;
-	const bool has_vao = Application.pGL->GetVAO(drawingDataVertexArraysObject, vao);
+	const bool has_vao = C4Application::Instance().pGL->GetVAO(drawingDataVertexArraysObject, vao);
 	glBindVertexArray(vao);
 
 	assert ((drawingDataVertexBufferObject != 0) && "No buffer object has been created yet.");
@@ -1094,7 +1094,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 	if (!has_vao)
 	{
 		glBindBuffer(GL_ARRAY_BUFFER, drawingDataVertexBufferObject);
-		Application.pGL->ObjectLabel(GL_VERTEX_ARRAY, vao, -1, "<particles>/VAO");
+		C4Application::Instance().pGL->ObjectLabel(GL_VERTEX_ARRAY, vao, -1, "<particles>/VAO");
 
 		glEnableVertexAttribArray(call.GetAttribute(C4SSA_Position));
 		glEnableVertexAttribArray(call.GetAttribute(C4SSA_Color));
@@ -1105,7 +1105,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 	}
 
 	// We need to always bind the ibo, because it might change its size.
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Game.Particles.GetIBO(particleCount));
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, C4Game::Active().Particles.GetIBO(particleCount));
 
 	glDrawElements(GL_TRIANGLE_STRIP, static_cast<GLsizei> (5 * particleCount), GL_UNSIGNED_INT, 0);
 
@@ -1123,7 +1123,7 @@ void C4ParticleChunk::ClearBufferObjects()
 	if (drawingDataVertexBufferObject != 0) // the value 0 as a buffer index is reserved and will never be returned by glGenBuffers
 		glDeleteBuffers(1, &drawingDataVertexBufferObject);
 	if (drawingDataVertexArraysObject != 0)
-		Application.pGL->FreeVAOID(drawingDataVertexArraysObject);
+		C4Application::Instance().pGL->FreeVAOID(drawingDataVertexArraysObject);
 
 	drawingDataVertexArraysObject = 0;
 	drawingDataVertexBufferObject = 0;
@@ -1195,11 +1195,11 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 {
 	if (particleChunks.empty()) return;
 
-	Application.pDraw->DeactivateBlitModulation();
-	Application.pDraw->ResetBlitMode();
+	C4Application::Instance().pDraw->DeactivateBlitModulation();
+	C4Application::Instance().pDraw->ResetBlitMode();
 	
 #ifndef OC_PLATFORM_WEB
-	if (Application.pGL->IsGLES)
+	if (C4Application::Instance().pGL->IsGLES)
 	{
 		glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
 	}
@@ -1211,10 +1211,10 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 #endif
 
 	// enable shader
-	C4ShaderCall call(Application.pGL->GetSpriteShader(true, false, false));
+	C4ShaderCall call(C4Application::Instance().pGL->GetSpriteShader(true, false, false));
 	// apply zoom and upload shader uniforms
 	StdProjectionMatrix modelview = StdProjectionMatrix::Identity();
-	Application.pGL->SetupMultiBlt(call, nullptr, 0, 0, 0, 0, &modelview);
+	C4Application::Instance().pGL->SetupMultiBlt(call, nullptr, 0, 0, 0, 0, &modelview);
 	// go to correct output position (note the normal matrix is unaffected
 	// by this)
 	Translate(modelview, cgo.X-cgo.TargetX, cgo.Y-cgo.TargetY, 0.0f);
@@ -1242,7 +1242,7 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 	accessMutex.Leave();
 
 #ifndef OC_PLATFORM_WEB
-	if (Application.pGL->IsGLES)
+	if (C4Application::Instance().pGL->IsGLES)
 		glDisable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
 	else
 		glDisable(GL_PRIMITIVE_RESTART);
@@ -1263,7 +1263,7 @@ void C4ParticleList::Clear()
 		else if (this == targetObject->BackParticles) targetObject->BackParticles = nullptr;
 	}
 	else
-		if(this == Game.Particles.globalParticles) Game.Particles.globalParticles = nullptr;
+		if(this == C4Game::Active().Particles.globalParticles) C4Game::Active().Particles.globalParticles = nullptr;
 
 	accessMutex.Leave();
 }
@@ -1310,7 +1310,7 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 #ifndef OC_PLATFORM_WEB
 void C4ParticleSystem::CalculationThread::Execute()
 {
-	Game.Particles.ExecuteCalculation();
+	C4Game::Active().Particles.ExecuteCalculation();
 }
 
 #endif
@@ -1343,7 +1343,7 @@ void C4ParticleSystem::ExecuteCalculation()
 	frameCounterAdvancedEvent.Reset();
 #endif
 
-	int gameTime = Game.FrameCounter;
+	int gameTime = C4Game::Active().FrameCounter;
 	if (currentSimulationTime < gameTime)
 	{
 		float timeDelta = 1.f;

@@ -114,9 +114,9 @@ namespace C4GUI
 		// left side: check facet (squared)
 		int x0 = rcBounds.x + cgo.TargetX;
 		int y0 = rcBounds.y + cgo.TargetY;
-		Application.GraphicsResource.fctCheckbox.GetPhase(fChecked + 2*!fEnabled).DrawX(cgo.Surface, x0, y0, rcBounds.Hgt, rcBounds.Hgt);
+		C4Application::Instance().GraphicsResource.fctCheckbox.GetPhase(fChecked + 2*!fEnabled).DrawX(cgo.Surface, x0, y0, rcBounds.Hgt, rcBounds.Hgt);
 		// right of it: checkbox text
-		CStdFont *pUseFont = pFont ? pFont : &(Application.GraphicsResource.TextFont);
+		CStdFont *pUseFont = pFont ? pFont : &(C4Application::Instance().GraphicsResource.TextFont);
 		int32_t yOff; float fZoom;
 		if (pUseFont->GetFontHeight() <= rcBounds.Hgt)
 		{
@@ -128,14 +128,14 @@ namespace C4GUI
 			yOff = 0;
 			fZoom = (float) rcBounds.Hgt / std::max(pUseFont->GetFontHeight(), 1);
 		}
-		Application.pDraw->TextOut(sCaption.c_str()
+		C4Application::Instance().pDraw->TextOut(sCaption.c_str()
 , *pUseFont, fZoom, cgo.Surface, x0 + rcBounds.Hgt + C4GUI_CheckBoxLabelSpacing, y0 + yOff, fEnabled ? dwEnabledClr : dwDisabledClr, ALeft, true);
 		// selection marker
 		if ((fMouseOn && IsInActiveDlg(false)) || HasDrawFocus())
 		{
-			Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
-			Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0+rcBounds.Hgt*1/4, y0+rcBounds.Hgt*1/4, rcBounds.Hgt*1/2, rcBounds.Hgt*1/2);
-			Application.pDraw->ResetBlitMode();
+			C4Application::Instance().pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+			C4Application::Instance().GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0+rcBounds.Hgt*1/4, y0+rcBounds.Hgt*1/4, rcBounds.Hgt*1/2, rcBounds.Hgt*1/2);
+			C4Application::Instance().pDraw->ResetBlitMode();
 		}
 	}
 
@@ -148,7 +148,7 @@ namespace C4GUI
 	bool CheckBox::GetStandardCheckBoxSize(int *piWdt, int *piHgt, const char *szForCaptionText, CStdFont *pUseFont)
 	{
 		// get needed text size
-		if (!pUseFont) pUseFont = &(Application.GraphicsResource.TextFont);
+		if (!pUseFont) pUseFont = &(C4Application::Instance().GraphicsResource.TextFont);
 		int32_t iWdt=100, iHgt=32;
 		pUseFont->GetTextExtent(szForCaptionText, iWdt, iHgt, true);
 		// check box height equals text height

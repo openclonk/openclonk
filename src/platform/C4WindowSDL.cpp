@@ -95,7 +95,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	if (windowKind == W_Viewport)
 	{
 		// embed into editor: Viewport widget creation handled by C4ConsoleQt
-		Application.Console.AddViewport(static_cast<C4ViewportWindow *>(this));
+		C4Application::Instance().Console.AddViewport(static_cast<C4ViewportWindow *>(this));
 		return this;
 	}
 #endif
@@ -176,7 +176,7 @@ bool C4Window::ReInit(C4AbstractApp* pApp)
 {
 	// TODO: Is there some way to do this without requiring a restart?
 	// Maybe re-call SDL_SetVideoMode?
-	Application.pGUI->ShowMessage(LoadResStr("IDS_CTL_ANTIALIASING_RESTART_MSG"), LoadResStr("IDS_CTL_ANTIALIASING_RESTART_TITLE"), C4GUI::Ico_Notify);
+	C4Application::Instance().pGUI->ShowMessage(LoadResStr("IDS_CTL_ANTIALIASING_RESTART_MSG"), LoadResStr("IDS_CTL_ANTIALIASING_RESTART_TITLE"), C4GUI::Ico_Notify);
 	return true;
 }
 
@@ -189,7 +189,7 @@ void C4Window::Clear()
 	if (eKind == W_Viewport)
 	{
 		// embed into editor: Viewport widget creation handled by C4ConsoleQt
-		Application.Console.RemoveViewport(static_cast<C4ViewportWindow *>(this));
+		C4Application::Instance().Console.RemoveViewport(static_cast<C4ViewportWindow *>(this));
 	}
 #endif
 }
@@ -264,10 +264,10 @@ void C4Window::HandleSDLEvent(SDL_WindowEvent &e)
 	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 		// Drawable size in pixels, as returned by GetSize. Ignore events that don't change the
 		// size (e.g. already applied by C4AbstractApp::SyncVideoMode).
-		if (Application.pWindow && Application.pWindow->pSurface
-		    && Application.pWindow->pSurface->Wdt == e.data1 && Application.pWindow->pSurface->Hgt == e.data2)
+		if (C4Application::Instance().pWindow && C4Application::Instance().pWindow->pSurface
+		    && C4Application::Instance().pWindow->pSurface->Wdt == e.data1 && C4Application::Instance().pWindow->pSurface->Hgt == e.data2)
 			break;
-		Application.OnResolutionChanged(e.data1, e.data2);
+		C4Application::Instance().OnResolutionChanged(e.data1, e.data2);
 		break;
 	default:
 		// We don't care about most events. We should care about more, though.

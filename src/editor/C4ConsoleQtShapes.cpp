@@ -147,10 +147,10 @@ void C4ConsoleQtRect::Draw(class C4TargetFacet &cgo, float line_width)
 	float top = float(AbsY(this->top)) + cgo.Y - cgo.TargetY;
 	float right = float(AbsX(this->right)) + cgo.X - cgo.TargetX;
 	float bottom = float(AbsY(this->bottom)) + cgo.Y - cgo.TargetY;
-	Application.pDraw->DrawLineDw(cgo.Surface, left, top, right, top, GetBorderColor(CNAT_Top, true), line_width);
-	Application.pDraw->DrawLineDw(cgo.Surface, right, top, right, bottom, GetBorderColor(CNAT_Right, true), line_width);
-	Application.pDraw->DrawLineDw(cgo.Surface, right, bottom, left, bottom, GetBorderColor(CNAT_Bottom, true), line_width);
-	Application.pDraw->DrawLineDw(cgo.Surface, left, bottom, left, top, GetBorderColor(CNAT_Left, true), line_width);
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, left, top, right, top, GetBorderColor(CNAT_Top, true), line_width);
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, right, top, right, bottom, GetBorderColor(CNAT_Right, true), line_width);
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, right, bottom, left, bottom, GetBorderColor(CNAT_Bottom, true), line_width);
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, left, bottom, left, top, GetBorderColor(CNAT_Left, true), line_width);
 }
 
 void C4ConsoleQtRect::Drag(int32_t x, int32_t y, int32_t dx, int32_t dy, int32_t hit_range, Qt::CursorShape *drag_cursor)
@@ -259,10 +259,10 @@ bool C4ConsoleQtCircle::IsHit(int32_t x, int32_t y, int32_t hit_range, Qt::Curso
 void C4ConsoleQtCircle::Draw(class C4TargetFacet &cgo, float line_width)
 {
 	// Circle
-	Application.pDraw->DrawCircleDw(cgo.Surface, AbsX(cx) + cgo.X - cgo.TargetX, AbsY(cy) + cgo.Y - cgo.TargetY, radius, GetBorderColor(0, false), line_width);
+	C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, AbsX(cx) + cgo.X - cgo.TargetX, AbsY(cy) + cgo.Y - cgo.TargetY, radius, GetBorderColor(0, false), line_width);
 	// Center if moveable
 	if (can_move_center)
-		Application.pDraw->DrawCircleDw(cgo.Surface, AbsX(cx) + cgo.X - cgo.TargetX, AbsY(cy) + cgo.Y - cgo.TargetY, line_width*3, GetBorderColor(1, false), line_width);
+		C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, AbsX(cx) + cgo.X - cgo.TargetX, AbsY(cy) + cgo.Y - cgo.TargetY, line_width*3, GetBorderColor(1, false), line_width);
 }
 
 void C4ConsoleQtCircle::C4ConsoleQtCircle::Drag(int32_t x, int32_t y, int32_t dx, int32_t dy, int32_t hit_range, Qt::CursorShape *drag_cursor)
@@ -359,24 +359,24 @@ void C4ConsoleQtPoint::Draw(class C4TargetFacet &cgo, float line_width)
 	int32_t y = AbsY(cy) + cgo.Y - cgo.TargetY;
 	if (horizontal_fix && !vertical_fix)
 	{
-		Application.pDraw->DrawLineDw(cgo.Surface, x, y - d, x, y + d, clr, line_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d / 2, y - d, x + d / 2, y - d, clr, line_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d / 2, y + d, x + d / 2, y + d, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x, y - d, x, y + d, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d / 2, y - d, x + d / 2, y - d, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d / 2, y + d, x + d / 2, y + d, clr, line_width);
 	}
 	else if (!horizontal_fix && vertical_fix)
 	{
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d, y, x + d, y, clr, line_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d, y - d / 2, x - d, y + d / 2, clr, line_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, x + d, y - d / 2, x + d, y + d / 2, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d, y, x + d, y, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d, y - d / 2, x - d, y + d / 2, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x + d, y - d / 2, x + d, y + d / 2, clr, line_width);
 	}
 	else
 	{
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d, y - d, x + d, y + d, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d, y - d, x + d, y + d, clr, line_width);
 		if (!horizontal_fix)
 		{
-			Application.pDraw->DrawLineDw(cgo.Surface, x - d, y + d, x + d, y - d, clr, line_width);
+			C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d, y + d, x + d, y - d, clr, line_width);
 		}
-		Application.pDraw->DrawCircleDw(cgo.Surface, x, y, dc, clr, line_width);
+		C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, x, y, dc, clr, line_width);
 	}
 }
 
@@ -971,11 +971,11 @@ void C4ConsoleQtGraph::DrawEdge(class C4TargetFacet &cgo, const Vertex &v0, cons
 		// Selected edge is surrounded by a highlight
 		float ddx = dy / d * edge_width;
 		float ddy = dx / d * edge_width;
-		Application.pDraw->DrawLineDw(cgo.Surface, vx0 + ddx, vy0 + ddy, vx1 + ddx, vy1 + ddy, 0xffffffff, edge_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, vx0 - ddx, vy0 - ddy, vx1 - ddx, vy1 - ddy, 0xffffffff, edge_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, vx0 + ddx, vy0 + ddy, vx1 + ddx, vy1 + ddy, 0xffffffff, edge_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, vx0 - ddx, vy0 - ddy, vx1 - ddx, vy1 - ddy, 0xffffffff, edge_width);
 	}
 	// Regular line draw
-	Application.pDraw->DrawLineDw(cgo.Surface, vx0, vy0, vx1, vy1, clr, edge_width);
+	C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, vx0, vy0, vx1, vy1, clr, edge_width);
 	// Arrowheads
 	if (draw_arrows)
 	{
@@ -990,8 +990,8 @@ void C4ConsoleQtGraph::DrawEdge(class C4TargetFacet &cgo, const Vertex &v0, cons
 		float ddx2 = (+dy / 2 - dx);
 		float ddy2 = (-dx / 2 - dy);
 		float d2 = sqrt(ddx2*ddx2 + ddy2*ddy2);
-		Application.pDraw->DrawLineDw(cgo.Surface, arrx, arry, arrx + ddx1 * arrowhead_size / d1, arry + ddy1 * arrowhead_size / d1, clr, edge_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, arrx, arry, arrx + ddx2 * arrowhead_size / d2, arry + ddy2 * arrowhead_size / d2, clr, edge_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, arrx, arry, arrx + ddx1 * arrowhead_size / d1, arry + ddy1 * arrowhead_size / d1, clr, edge_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, arrx, arry, arrx + ddx2 * arrowhead_size / d2, arry + ddy2 * arrowhead_size / d2, clr, edge_width);
 	}
 }
 
@@ -1020,15 +1020,15 @@ void C4ConsoleQtGraph::Draw(class C4TargetFacet &cgo, float line_width)
 		float dc = sqrtf(2) * d;
 		int32_t x = AbsX(vtx.x) + cgo.X - cgo.TargetX;
 		int32_t y = AbsY(vtx.y) + cgo.Y - cgo.TargetY;
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d, y - d, x + d, y + d, clr, line_width);
-		Application.pDraw->DrawLineDw(cgo.Surface, x - d, y + d, x + d, y - d, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d, y - d, x + d, y + d, clr, line_width);
+		C4Application::Instance().pDraw->DrawLineDw(cgo.Surface, x - d, y + d, x + d, y - d, clr, line_width);
 		// Selected vertex is surrounded by a highlight
 		if (IsVertexDrag(selected_border) && DragBorderToVertex(selected_border) == i)
 		{
-			Application.pDraw->DrawCircleDw(cgo.Surface, x, y, dc + line_width, 0xffffffff, line_width);
-			Application.pDraw->DrawCircleDw(cgo.Surface, x, y, dc - line_width, 0xffffffff, line_width);
+			C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, x, y, dc + line_width, 0xffffffff, line_width);
+			C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, x, y, dc - line_width, 0xffffffff, line_width);
 		}
-		Application.pDraw->DrawCircleDw(cgo.Surface, x, y, dc, clr, line_width);
+		C4Application::Instance().pDraw->DrawCircleDw(cgo.Surface, x, y, dc, clr, line_width);
 		++i;
 	}
 }
@@ -1815,7 +1815,7 @@ void C4ConsoleQtShapeHolder::Clear()
 {
 	if (shape)
 	{
-		Application.Console.EditCursor.GetShapes()->RemoveShape(shape);
+		C4Application::Instance().Console.EditCursor.GetShapes()->RemoveShape(shape);
 		shape = nullptr;
 	}
 }
@@ -1825,5 +1825,5 @@ void C4ConsoleQtShapeHolder::Set(std::unique_ptr<C4ConsoleQtShape> new_shape)
 	if (shape == new_shape.get()) return;
 	Clear();
 	shape = new_shape.get();
-	if (shape) Application.Console.EditCursor.GetShapes()->AddShape(std::move(new_shape));
+	if (shape) C4Application::Instance().Console.EditCursor.GetShapes()->AddShape(std::move(new_shape));
 }

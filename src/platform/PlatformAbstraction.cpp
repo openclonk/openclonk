@@ -102,14 +102,14 @@ bool RestartApplication(std::vector<const char *> parameters)
 	case -1: break; // error message shown below
 	case 0:
 	{
-		std::vector<const char*> params = {Application.argv0};
+		std::vector<const char*> params = {C4Application::Instance().argv0};
 		params.insert(params.end(), parameters.begin(), parameters.end());
 		params.push_back(nullptr);
 #ifdef PROC_SELF_EXE
 		execv(PROC_SELF_EXE, const_cast<char *const *>(params.data()));
 		perror("editor launch via " PROC_SELF_EXE " failed");
 #endif
-		execvp(Application.argv0, const_cast<char *const *>(params.data()));
+		execvp(C4Application::Instance().argv0, const_cast<char *const *>(params.data()));
 		perror("editor launch via argv[0] failed");
 		exit(1);
 	}
@@ -118,6 +118,6 @@ bool RestartApplication(std::vector<const char *> parameters)
 	}
 #endif
 	// must quit ourselves for new instance to be shown
-	if (success) Application.Quit();
+	if (success) C4Application::Instance().Quit();
 	return success;
 }

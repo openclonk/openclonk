@@ -917,7 +917,7 @@ bool StdMeshMaterialProgram::CompileShaderWithLoader(StdMeshMaterialLoader& load
 std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(int ssc) const
 {
 #ifndef USE_CONSOLE
-	const bool script_shaders_empty = Application.GraphicsSystem.ScriptShader.IsEmpty();
+	const bool script_shaders_empty = C4Application::Instance().GraphicsSystem.ScriptShader.IsEmpty();
 	std::string cache_key;
 	if (script_shaders_empty)
 	{
@@ -938,7 +938,7 @@ std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(i
 			cache_key += p;
 			cache_key.push_back('\0');
 		}
-		if (auto cached = Application.GraphicsSystem.MeshMaterialManager.FindCachedShader(cache_key))
+		if (auto cached = C4Application::Instance().GraphicsSystem.MeshMaterialManager.FindCachedShader(cache_key))
 			return cached;
 	}
 
@@ -971,7 +971,7 @@ std::shared_ptr<C4Shader> StdMeshMaterialProgram::CompileVariantFromBaseSlices(i
 		return nullptr;
 
 	if (script_shaders_empty)
-		Application.GraphicsSystem.MeshMaterialManager.CacheShader(cache_key, shader);
+		C4Application::Instance().GraphicsSystem.MeshMaterialManager.CacheShader(cache_key, shader);
 	return shader;
 #else
 	(void)ssc;
@@ -1760,7 +1760,7 @@ std::set<std::string> StdMeshMatManager::Parse(const char* mat_script, const cha
 
 #ifndef USE_CONSOLE
 			// To Gfxspecific setup of the material; choose working techniques
-			if (!Application.pDraw->PrepareMaterial(*this, loader, Materials[material_name]))
+			if (!C4Application::Instance().pDraw->PrepareMaterial(*this, loader, Materials[material_name]))
 			{
 				Materials.erase(material_name);
 				ctx.Error(std::string("No working technique for material '") + material_name + "'");

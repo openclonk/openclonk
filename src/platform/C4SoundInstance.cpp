@@ -177,7 +177,7 @@ bool C4SoundEffect::Load(uint8_t *pData, size_t iDataLen, bool fRaw)
 			else
 			{
 #if AUDIO_TK == AUDIO_TK_OPENAL
-				Application.MusicSystem.SelectContext();
+				C4Application::Instance().MusicSystem.SelectContext();
 				alGenBuffers(1, &pSample);
 				alBufferData(pSample, info.format, &info.sound_data[0], info.sound_data.size(), info.sample_rate);
 #else
@@ -352,7 +352,7 @@ bool C4SoundInstance::CheckStart()
 bool C4SoundInstance::Start()
 {
 #if AUDIO_TK == AUDIO_TK_OPENAL
-	Application.MusicSystem.SelectContext();
+	C4Application::Instance().MusicSystem.SelectContext();
 	alGenSources(1, (ALuint*)&iChannel);
 	alSourcei(iChannel, AL_BUFFER, pEffect->pSample);
 	alSourcei(iChannel, AL_LOOPING,  fLooping ? AL_TRUE : AL_FALSE);
@@ -458,7 +458,7 @@ void C4SoundInstance::Execute()
 void C4SoundInstance::SetVolumeByPos(int32_t x, int32_t y, int32_t relative_vol)
 {
 	int32_t vol_player = NO_OWNER;
-	iVolume = Application.Viewports.GetAudibility(x, y, &iPan, 0, &vol_player) * relative_vol / 100.0f;
+	iVolume = C4Application::Instance().Viewports.GetAudibility(x, y, &iPan, 0, &vol_player) * relative_vol / 100.0f;
 	if (vol_player != player) SetPlayer(vol_player);
 }
 
@@ -525,5 +525,5 @@ void C4SoundInstance::SetPlayer(int32_t new_player)
 {
 	// update player and associated sound modifier
 	player = new_player;
-	SetModifier(::Application.SoundSystem.Modifiers.GetGlobalModifier(player), true);
+	SetModifier(C4Application::Instance().SoundSystem.Modifiers.GetGlobalModifier(player), true);
 }

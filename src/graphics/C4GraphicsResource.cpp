@@ -158,13 +158,13 @@ bool C4GraphicsResource::InitFonts(bool fReportProgress)
 {
 	// this regards scenario-specific fonts or overloads in Extra.ocg
 	const char *szFont;
-	if (!Game.C4S.Head.Font.empty()) szFont = Game.C4S.Head.Font.c_str(); else szFont = C4Config::Active().General.RXFontName.c_str();
+	if (!C4Game::Active().C4S.Head.Font.empty()) szFont = C4Game::Active().C4S.Head.Font.c_str(); else szFont = C4Config::Active().General.RXFontName.c_str();
 	// render the glyphs at the resolution the UI is drawn at
-	const float fZoom = Application.GetFontScale();
+	const float fZoom = C4Application::Instance().GetFontScale();
 	auto progress = [this, fReportProgress]()
 	{
 		if (!fReportProgress) return;
-		Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
+		C4Game::Active().SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
 	};
 	if (!FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, C4Config::Active().General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
@@ -177,7 +177,7 @@ bool C4GraphicsResource::InitFonts(bool fReportProgress)
 	if (!FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, C4Config::Active().General.RXFontSize, &Files, false, fZoom)) return false;
 	progress();
 	// assign def list as custom image source
-	FontRegular.SetCustomImages(&Game.Definitions);
+	FontRegular.SetCustomImages(&C4Game::Active().Definitions);
 	return true;
 }
 
@@ -208,7 +208,7 @@ bool C4GraphicsResource::Init()
 	{
 		// Pre-load all shader files
 		Files.PreCacheEntries(C4CFN_ShaderFiles);
-		if (!Application.pGL->InitShaders(&Files))
+		if (!C4Application::Instance().pGL->InitShaders(&Files))
 		{
 			LogFatal(LoadResStr("IDS_ERR_GFX_INITSHADERS"));
 			return false;
@@ -217,7 +217,7 @@ bool C4GraphicsResource::Init()
 	}
 #endif
 
-	Game.SetInitProgress(11.0f);
+	C4Game::Active().SetInitProgress(11.0f);
 	ProgressStart = 12.0f; ProgressIncrement = 0.35f; // TODO: This should be changed so that it stops at 25%, no matter how many graphics we load.
 	// The progress bar is the only graphic besides the background that is
 	// used during startup, so load it early
@@ -346,7 +346,7 @@ bool C4GraphicsResource::RegisterGlobalGraphics()
 	if (Files.HasGroupWithID(1))
 		return true;
 	auto pMainGfxGrp = std::make_unique<C4Group>();
-	if (!Application.Reloc.Open(*pMainGfxGrp, C4CFN_Graphics) || !Files.RegisterGroup(*pMainGfxGrp, true, C4GSPrio_Base, C4GSCnt_Graphics, true, 1))
+	if (!C4Application::Instance().Reloc.Open(*pMainGfxGrp, C4CFN_Graphics) || !Files.RegisterGroup(*pMainGfxGrp, true, C4GSPrio_Base, C4GSCnt_Graphics, true, 1))
 	{
 		// error
 		LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,pMainGfxGrp->GetError()).c_str());
@@ -360,8 +360,8 @@ bool C4GraphicsResource::RegisterGlobalGraphics()
 bool C4GraphicsResource::RegisterMainGroups()
 {
 	// register main groups
-	Files.RegisterGroups(Game.GroupSet, C4GSCnt_Graphics, C4CFN_Graphics, idRegisteredMainGroupSetFiles);
-	idRegisteredMainGroupSetFiles = Game.GroupSet.GetLastID();
+	Files.RegisterGroups(C4Game::Active().GroupSet, C4GSCnt_Graphics, C4CFN_Graphics, idRegisteredMainGroupSetFiles);
+	idRegisteredMainGroupSetFiles = C4Game::Active().GroupSet.GetLastID();
 	return true;
 }
 
@@ -403,7 +403,7 @@ bool C4GraphicsResource::LoadFile(C4FacetID &fct, const char *szName, C4GroupSet
 		return false;
 	}
 	fct.idSourceGroup = ID;
-	Game.SetInitProgress(ProgressStart);
+	C4Game::Active().SetInitProgress(ProgressStart);
 	ProgressStart += ProgressIncrement;
 	return true;
 }
@@ -429,7 +429,7 @@ bool C4GraphicsResource::LoadFile(C4Surface& sfc, const char *szName, C4GroupSet
 		return false;
 	}
 	ridCurrSfc = ID;
-	Game.SetInitProgress(ProgressStart);
+	C4Game::Active().SetInitProgress(ProgressStart);
 	ProgressStart += ProgressIncrement;
 	return true;
 }
@@ -476,10 +476,10 @@ bool C4GraphicsResource::ReloadResolutionDependantFiles()
 
 	// render the fonts again if the UI is drawn at a different zoom now
 	// (InitFont does nothing for fonts that are already rendered at the requested zoom)
-	if (FontRegular.GetTextureZoom() != Application.GetFontScale())
+	if (FontRegular.GetTextureZoom() != C4Application::Instance().GetFontScale())
 		result = InitFonts(false);
 #ifndef USE_CONSOLE
-	if (C4Startup::GetIfLoaded() && C4Startup::Get()->Graphics.BookFont.IsInitialized() && C4Startup::Get()->Graphics.BookFont.GetTextureZoom() != Application.GetUIScale())
+	if (C4Startup::GetIfLoaded() && C4Startup::Get()->Graphics.BookFont.IsInitialized() && C4Startup::Get()->Graphics.BookFont.GetTextureZoom() != C4Application::Instance().GetUIScale())
 		result = C4Startup::Get()->Graphics.InitFonts(false) && result;
 #endif
 	

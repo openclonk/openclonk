@@ -57,9 +57,9 @@ C4SoundModifier::C4SoundModifier(C4PropList *in_props) : instance_count(0)
 #endif
 {
 	props.SetPropList(in_props);
-	Application.SoundSystem.Modifiers.Add(this);
+	C4Application::Instance().SoundSystem.Modifiers.Add(this);
 #if (AUDIO_TK == AUDIO_TK_OPENAL) && defined(HAVE_ALEXT)
-	Application.MusicSystem.SelectContext();
+	C4Application::Instance().MusicSystem.SelectContext();
 	alGenEffects(1, &effect);
 	alGenAuxiliaryEffectSlots(1, &slot);
 #endif
@@ -74,7 +74,7 @@ C4SoundModifier::~C4SoundModifier()
 	if (alIsAuxiliaryEffectSlot(slot))
 		alDeleteAuxiliaryEffectSlots(1, &slot);
 #endif
-	Application.SoundSystem.Modifiers.Remove(this);
+	C4Application::Instance().SoundSystem.Modifiers.Remove(this);
 }
 
 void C4SoundModifier::Update()
@@ -126,7 +126,7 @@ void C4SoundModifierReverb::Update()
 {
 #if (AUDIO_TK == AUDIO_TK_OPENAL) && defined(HAVE_ALEXT)
 	// use the cave preset as default for the reverb modifier
-	Application.MusicSystem.SelectContext();
+	C4Application::Instance().MusicSystem.SelectContext();
 	alEffectf(effect, AL_REVERB_DENSITY, GetFloatProp(P_Reverb_Density, 1000, 1.0f));
 	alEffectf(effect, AL_REVERB_DIFFUSION, GetFloatProp(P_Reverb_Diffusion, 1000, 1.0f));
 	alEffectf(effect, AL_REVERB_GAIN, GetFloatProp(P_Reverb_Gain, 1000, 0.316f));
@@ -156,7 +156,7 @@ void C4SoundModifierEcho::Update()
 {
 #if (AUDIO_TK == AUDIO_TK_OPENAL) && defined(HAVE_ALEXT)
 	// use default OpenAL echo preset
-	Application.MusicSystem.SelectContext();
+	C4Application::Instance().MusicSystem.SelectContext();
 	alEffectf(effect, AL_ECHO_DELAY, GetFloatProp(P_Echo_Delay, 1000, 0.1f));
 	alEffectf(effect, AL_ECHO_LRDELAY, GetFloatProp(P_Echo_LRDelay, 1000, 0.1f));
 	alEffectf(effect, AL_ECHO_DAMPING, GetFloatProp(P_Echo_Damping, 1000, 0.5f));
@@ -178,7 +178,7 @@ void C4SoundModifierEqualizer::Update()
 {
 #if (AUDIO_TK == AUDIO_TK_OPENAL) && defined(HAVE_ALEXT)
 	// use default OpenAL equalizer preset
-	Application.MusicSystem.SelectContext();
+	C4Application::Instance().MusicSystem.SelectContext();
 	alEffectf(effect, AL_EQUALIZER_LOW_GAIN, GetFloatProp(P_Equalizer_Low_Gain, 1000, 1.0f));
 	alEffectf(effect, AL_EQUALIZER_LOW_CUTOFF, GetFloatProp(P_Equalizer_Low_Cutoff, 1000, 200.0f));
 	alEffectf(effect, AL_EQUALIZER_MID1_GAIN, GetFloatProp(P_Equalizer_Mid1_Gain, 1000, 1.0f));
@@ -204,8 +204,8 @@ void C4SoundModifierList::Init()
 	is_initialized = false;
 #if (AUDIO_TK == AUDIO_TK_OPENAL) && defined(HAVE_ALEXT)
 #define LOAD_ALPROC(x)  ((void *&)(x) = alGetProcAddress(#x))
-	Application.MusicSystem.SelectContext();
-	if (!alcIsExtensionPresent(Application.MusicSystem.GetDevice(), "ALC_EXT_EFX"))
+	C4Application::Instance().MusicSystem.SelectContext();
+	if (!alcIsExtensionPresent(C4Application::Instance().MusicSystem.GetDevice(), "ALC_EXT_EFX"))
 	{
 		LogF("ALExt: No efx extensions available. Sound modifications disabled.");
 		return;
@@ -337,7 +337,7 @@ void C4SoundModifierList::SetGlobalModifier(C4SoundModifier *new_modifier, int32
 		C4SoundModifier *old_modifier = global_modifiers[index];
 		global_modifiers[index] = new_modifier;
 		// update existing sound effects first
-		for (C4SoundInstance *pInst = ::Application.SoundSystem.GetFirstInstance(); pInst; pInst = ::Application.SoundSystem.GetNextInstance(pInst))
+		for (C4SoundInstance *pInst = C4Application::Instance().SoundSystem.GetFirstInstance(); pInst; pInst = C4Application::Instance().SoundSystem.GetNextInstance(pInst))
 			if (pInst->GetModifier() == old_modifier) // that check is not 100% correct but should cover all realistic use-cases
 				pInst->SetModifier(new_modifier, true);
 		// Reference counting

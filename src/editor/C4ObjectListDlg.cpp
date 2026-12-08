@@ -44,7 +44,7 @@ void C4ObjectListDlg::Open()
 void C4ObjectListDlg::Update(C4EditCursorSelection &rSelection)
 {
 	// Update done through console
-	Application.Console.OnObjectSelectionChanged(rSelection);
+	C4Application::Instance().Console.OnObjectSelectionChanged(rSelection);
 }
 
 // Could do some crazy fine-grained updates. But updating is cheap enough...
