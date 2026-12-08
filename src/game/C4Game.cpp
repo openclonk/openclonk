@@ -795,9 +795,10 @@ void C4Game::Clear()
 	ScriptEngine.Clear();
 	pScenarioObjectsScript = nullptr;
 
-	// delete any remaining prop lists from circular chains
+	// delete any remaining prop lists and cyclic arrays from circular chains
 	C4PropListNumbered::ClearNumberedPropLists(); 
 	C4PropListScript::ClearScriptPropLists();
+	C4PropListScript::CollectCycles();
 
 	// Clear translation tables
 	MainSysLangStringTable.Clear();
@@ -985,6 +986,12 @@ bool C4Game::Execute() // Returns true if the game is over
 	{
 		C4ST_SHOWPARTSTAT(FrameCounter)
 		C4ST_RESETPART
+	}
+
+	// Periodically reclaim unreachable circular references among script proplists and arrays
+	if (!(FrameCounter % 1024))
+	{
+		C4PropListScript::CollectCycles();
 	}
 
 	if (Config.General.DebugRec)

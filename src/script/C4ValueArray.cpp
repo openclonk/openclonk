@@ -19,15 +19,45 @@
 #include "object/C4FindObject.h"
 #include "script/C4Aul.h"
 
-C4ValueArray::C4ValueArray() = default;
+C4ValueArray *C4ValueArray::gc_head = nullptr;
+size_t C4ValueArray::gc_count = 0;
+
+void C4ValueArray::RegisterGC()
+{
+	gc_prev = nullptr;
+	gc_next = gc_head;
+	if (gc_head)
+		gc_head->gc_prev = this;
+	gc_head = this;
+	++gc_count;
+}
+
+void C4ValueArray::UnregisterGC()
+{
+	if (gc_prev)
+		gc_prev->gc_next = gc_next;
+	else
+		gc_head = gc_next;
+	if (gc_next)
+		gc_next->gc_prev = gc_prev;
+	gc_prev = gc_next = nullptr;
+	--gc_count;
+}
+
+C4ValueArray::C4ValueArray()
+{
+	RegisterGC();
+}
 
 C4ValueArray::C4ValueArray(int32_t inSize)
 {
+	RegisterGC();
 	SetSize(inSize);
 }
 
 C4ValueArray::C4ValueArray(const C4ValueArray &ValueArray2)
 {
+	RegisterGC();
 	SetSize(ValueArray2.GetSize());
 	for (int32_t i = 0; i < iSize; i++)
 		pData[i].Set(ValueArray2.GetItem(i));
@@ -35,6 +65,7 @@ C4ValueArray::C4ValueArray(const C4ValueArray &ValueArray2)
 
 C4ValueArray::~C4ValueArray()
 {
+	UnregisterGC();
 	pData.reset();
 	iSize = iCapacity = 0;
 }
