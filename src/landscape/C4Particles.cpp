@@ -498,7 +498,7 @@ float C4ParticleValueProvider::Wind(C4Particle *forParticle)
 
 float C4ParticleValueProvider::Gravity(C4Particle *forParticle)
 {
-	return startValue + (speedFactor * fixtof(::Landscape.GetGravity()));
+	return startValue + (speedFactor * fixtof(Game.Landscape.GetGravity()));
 }
 
 void C4ParticleValueProvider::SetType(C4ParticleValueProviderID what)
@@ -914,7 +914,7 @@ bool C4Particle::Exec(C4Object *obj, float timeDelta, C4ParticleDef *sourceDef)
 		currentSpeedY *= currentDampingY;
 
 		// move & collision check
-		// note: accessing Landscape.GetDensity here is not protected by locks
+		// note: accessing Game.Landscape.GetDensity here is not protected by locks
 		// it is assumed that the particle system is cleaned up before, f.e., the landscape memory is freed
 		bool collided = false;
 		if (properties.hasCollisionVertex)

@@ -79,6 +79,4 @@ public:
 	uint32_t GetNextMarker(); // Get a new marker. If all markers are exceeded (LastUsedMarker is 0xffffffff), restart marker at 1 and reset all object markers to zero.
 };
 
-extern C4GameObjects Objects;
-
 #endif

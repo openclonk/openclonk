@@ -81,7 +81,6 @@ protected:
 
 	friend class C4Player;
 };
-extern C4PlayerList Players;
 
 int32_t ValidPlr(int32_t plr);
 int32_t Hostile(int32_t plr1, int32_t plr2);

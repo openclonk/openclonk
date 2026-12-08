@@ -18,6 +18,7 @@
 /* Basic classes for rectangles and vertex outlines */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "object/C4Shape.h"
 
@@ -208,7 +209,7 @@ void C4Shape::GetVertexOutline(C4Rect &rRect)
 inline bool C4Shape::CheckTouchableMaterial(int32_t x, int32_t y, int32_t vtx_i, int32_t ydir, const C4DensityProvider &rDensityProvider)
 {
 	return rDensityProvider.GetDensity(x, y) >= ContactDensity
-		&& ((ydir > 0 && !(CNAT_PhaseHalfVehicle & VtxCNAT[vtx_i])) || !IsMCHalfVehicle(::Landscape.GetPix(x, y)));
+		&& ((ydir > 0 && !(CNAT_PhaseHalfVehicle & VtxCNAT[vtx_i])) || !IsMCHalfVehicle(Game.Landscape.GetPix(x, y)));
 }
 
 // Adjust given position to one pixel before contact
@@ -468,7 +469,7 @@ bool C4Shape::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_con
 				{
 					*border_hack_contacts |= CNAT_Left;
 				}
-				else if (x == ::Landscape.GetWidth() && CheckTouchableMaterial(x + 1, y, vertex))
+				else if (x == Game.Landscape.GetWidth() && CheckTouchableMaterial(x + 1, y, vertex))
 				{
 					*border_hack_contacts |= CNAT_Right;
 				}

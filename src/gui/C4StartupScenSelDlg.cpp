@@ -518,7 +518,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 // helper func: Recursive check whether a directory contains a .ocs or .ocf file
 bool DirContainsScenarios(const char *szDir)
 {
-	// Ignore object and group folders to avoid descending e.g. deep into unpacked Objects.ocd
+	// Ignore object and group folders to avoid descending e.g. deep into unpacked Game.Objects.ocd
 	if (WildcardMatch(C4CFN_DefFiles, szDir) || WildcardMatch(C4CFN_GenericGroupFiles, szDir))
 	{
 		return false;
@@ -1823,7 +1823,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	if (pStartScen->GetC4S().Definitions.AllowUserChange)
 	{
 		// get definitions as user selects them
-		std::string sDefinitions = pStartScen->GetC4S().Definitions.GetModules().value_or("Objects.ocd");
+		std::string sDefinitions = pStartScen->GetC4S().Definitions.GetModules().value_or("Game.Objects.ocd");
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;
@@ -1831,7 +1831,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway
-		::Game.DefinitionFilenames = "Objects.ocd";
+		::Game.DefinitionFilenames = "Game.Objects.ocd";
 	// set other default startup parameters
 	::Game.fLobby = !!::Game.NetworkActive; // always lobby in network
 	::Game.fObserve = false;

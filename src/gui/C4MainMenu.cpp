@@ -68,7 +68,7 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 	// league or replay game
 	if (Game.Parameters.isLeague() || Game.C4S.Head.Replay) return false;
 	// Max player limit
-	if (::Players.GetCount() >= Game.Parameters.MaxPlayers) return false;
+	if (Game.Players.GetCount() >= Game.Parameters.MaxPlayers) return false;
 
 	// Menu symbol/init
 	if (Application.GraphicsResource.fctPlayerClr.Surface)
@@ -79,7 +79,7 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 		{
 			std::string szFilename = *iter;
 			if (DirectoryExists(szFilename.c_str())) continue;
-			if (::Players.FileInUse(szFilename.c_str())) continue;
+			if (Game.Players.FileInUse(szFilename.c_str())) continue;
 			// Open group
 			C4Group hGroup;
 			if (!hGroup.Open(szFilename.c_str())) continue;
@@ -124,10 +124,10 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 		// Clear items
 		ClearItems();
 		// Refill player
-		if (!(pPlayer = ::Players.Get(Player))) return false;
+		if (!(pPlayer = Game.Players.Get(Player))) return false;
 		// Refill items
 		C4Player *pPlr; int32_t iIndex;
-		for (iIndex=0; (pPlr = ::Players.GetByIndex(iIndex)); iIndex++)
+		for (iIndex=0; (pPlr = Game.Players.GetByIndex(iIndex)); iIndex++)
 			// Ignore player self and invisible
 			if (pPlr != pPlayer) if (!pPlr->IsInvisible())
 				{
@@ -225,7 +225,7 @@ bool C4MainMenu::DoRefillInternal(bool &rfRefilled)
 		AddRefSym(LoadResStr("IDS_MSG_FREEVIEW"), C4GUI::Icon::GetIconFacet(C4GUI::Ico_Star), "Observe:Free", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MSG_FREELYSCROLLAROUNDTHEMAP"));
 		// Add players
 		C4Player *pPlr; int32_t iIndex;
-		for (iIndex=0; (pPlr = ::Players.GetByIndex(iIndex)); iIndex++)
+		for (iIndex=0; (pPlr = Game.Players.GetByIndex(iIndex)); iIndex++)
 		{
 			// Ignore invisible
 			if (!pPlr->IsInvisible())
@@ -353,7 +353,7 @@ bool C4MainMenu::ActivateRules(int32_t iPlayer)
 	SetPermanent(false);
 	// Items
 	int32_t cnt; C4ID idGoal; C4Def *pDef;
-	for (cnt=0; (idGoal=::Objects.GetListID(C4D_Rule,cnt)); cnt++)
+	for (cnt=0; (idGoal=Game.Objects.GetListID(C4D_Rule,cnt)); cnt++)
 		if ((pDef=C4Id2Def(idGoal)))
 		{
 			fctSymbol.Create(C4SymbolSize,C4SymbolSize); pDef->Draw(fctSymbol);
@@ -560,7 +560,7 @@ bool C4MainMenu::ActivateDisplay(int32_t iPlayer, int32_t selection)
 bool C4MainMenu::ActivateMain(int32_t iPlayer)
 {
 	// Determine player
-	C4Player *pPlr = ::Players.Get(iPlayer);
+	C4Player *pPlr = Game.Players.Get(iPlayer);
 	// Menu symbol/init
 	C4FacetSurface fctSymbol;
 	fctSymbol.Create(C4SymbolSize, C4SymbolSize);
@@ -584,7 +584,7 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 		AddRefSym(LoadResStr("IDS_TEXT_VIEW"),C4GUI::Icon::GetIconFacet(C4GUI::Ico_View),"ActivateMenu:Observer",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_TEXT_DETERMINEPLAYERVIEWTOFOLL"));
 	}
 	// Hostility (player menu only)
-	if (pPlr && (::Players.GetCount() > 1))
+	if (pPlr && (Game.Players.GetCount() > 1))
 	{
 		Application.GraphicsResource.fctFlagClr.Surface->SetClr(0xff0000);
 		AddRefSym(LoadResStr("IDS_MENU_CPATTACK"),Application.GraphicsResource.fctMenu.GetPhase(7),"ActivateMenu:Hostility",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPATTACKINFO"));
@@ -596,7 +596,7 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 		AddRefSym(LoadResStr("IDS_MSG_SELTEAM"),fctTeams,"ActivateMenu:TeamSel",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MSG_ALLOWSYOUTOJOINADIFFERENT"));
 	}
 	// Player join
-	if ((::Players.GetCount() < Game.Parameters.MaxPlayers) && !Game.Parameters.isLeague())
+	if ((Game.Players.GetCount() < Game.Parameters.MaxPlayers) && !Game.Parameters.isLeague())
 	{
 		AddRefSym(LoadResStr("IDS_MENU_CPNEWPLAYER"),Application.GraphicsResource.fctPlayerClr.GetPhase(),"ActivateMenu:NewPlayer",C4MN_Item_NoCount,nullptr,LoadResStr("IDS_MENU_CPNEWPLAYERINFO"));
 	}
@@ -647,7 +647,7 @@ bool C4MainMenu::ActivateHostility(int32_t iPlayer)
 bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 {
 	// Determine player
-	C4Player *pPlr = ::Players.Get(Player);
+	C4Player *pPlr = Game.Players.Get(Player);
 	// Activate
 	if (SEqual2(szCommand,"ActivateMenu:"))
 	{
@@ -657,7 +657,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		if (SEqual(szCommand+13,"NewPlayer")) return ActivateNewPlayer(Player);
 		if (SEqual(szCommand+13,"Goals"))
 		{
-			::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoalMenu(::Players.Get(Player)), CDT_Queue);
+			::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoalMenu(Game.Players.Get(Player)), CDT_Queue);
 			return true;
 		}
 		if (SEqual(szCommand+13,"Rules")) return ActivateRules(Player);
@@ -677,7 +677,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		if (Game.Parameters.isLeague() || Game.C4S.Head.Replay) return false;
 		// join player
 		// 2do: not for observers and such?
-		Players.JoinNew(szCommand+11);
+		Game.Players.JoinNew(szCommand+11);
 		return true;
 	}
 	// SetHostility
@@ -686,9 +686,9 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		// only if allowed
 		if (!Game.Teams.IsHostilityChangeAllowed()) return false;
 		int32_t iOpponent; sscanf(szCommand+13,"%i",&iOpponent);
-		C4Player *pOpponent = ::Players.Get(iOpponent);
+		C4Player *pOpponent = Game.Players.Get(iOpponent);
 		if (!pOpponent || pOpponent->GetType() != C4PT_User) return false;
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetHostility(::Players.Get(Player), pOpponent, !::Players.HostilityDeclared(Player, pOpponent->Number)), CDT_Queue);
+		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetHostility(Game.Players.Get(Player), pOpponent, !Game.Players.HostilityDeclared(Player, pOpponent->Number)), CDT_Queue);
 		return true;
 	}
 	// Abort
@@ -700,7 +700,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	// Surrender
 	if (SEqual2(szCommand,"Surrender"))
 	{
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::Surrender(::Players.Get(Player)), CDT_Queue);
+		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::Surrender(Game.Players.Get(Player)), CDT_Queue);
 		return true;
 	}
 	// Save game
@@ -723,7 +723,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		int iClientID = atoi(szCommand+10);
 		if (iClientID && ::Network.isEnabled())
 		{
-			if (Game.Parameters.isLeague() && ::Players.GetAtClient(iClientID))
+			if (Game.Parameters.isLeague() && Game.Players.GetAtClient(iClientID))
 				::Network.Vote(VT_Kick, true, iClientID);
 			else
 			{
@@ -739,7 +739,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	{
 		if (::Network.isEnabled())
 		{
-			if (Game.Parameters.isLeague() && ::Players.GetLocalByIndex(0))
+			if (Game.Parameters.isLeague() && Game.Players.GetLocalByIndex(0))
 				::Network.Vote(VT_Kick, true, ::Control.ClientID());
 			else
 			{
@@ -803,8 +803,8 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		if (!ValidPlr(Player)) return false; // observers may not look at goal/rule info, because it requires queue activation
 		Close(true);
 		C4Object *pObj; C4ID idItem(szCommand+12); C4Def * pDef = C4Id2Def(idItem);
-		if (pDef && (pObj = ::Objects.Find(pDef)))
-			::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoal(::Players.Get(Player), pObj), CDT_Queue);
+		if (pDef && (pObj = Game.Objects.Find(pDef)))
+			::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::ActivateGoal(Game.Players.Get(Player), pObj), CDT_Queue);
 		else
 			return false;
 		return true;
@@ -828,7 +828,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		// check if it's still allowed
 		if (!Game.Teams.IsTeamSwitchAllowed()) return false;
 		// OK, join this team
-		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetTeam(::Players.Get(Player), idTeam), CDT_Queue);
+		::Control.DoInput(CID_PlrAction, C4ControlPlayerAction::SetTeam(Game.Players.Get(Player), idTeam), CDT_Queue);
 		return true;
 	}
 	// Observe

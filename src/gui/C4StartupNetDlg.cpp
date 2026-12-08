@@ -1162,7 +1162,7 @@ bool C4StartupNetDlg::DoOK()
 		// Set join parameters
 		Game.ScenarioFilename.clear();
 		if (szDirectJoinAddress) Game.DirectJoinAddress = szDirectJoinAddress; else Game.DirectJoinAddress.clear();
-		Game.DefinitionFilenames = "Objects.ocd";
+		Game.DefinitionFilenames = "Game.Objects.ocd";
 		Game.NetworkActive = true;
 		Game.fObserve = false;
 		Game.pJoinReference = std::move(pJoinRef);

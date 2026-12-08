@@ -1,5 +1,5 @@
 /*
- * mape - C4 Landscape.txt editor
+ * mape - C4 C4Landscape::Active().txt editor
  *
  * Copyright (c) 2005-2009, Armin Burgmeier
  *
@@ -34,8 +34,6 @@
 
 /* This file implements stubs for the parts of the engine that are not used
  * by mape. */
-
-C4Landscape Landscape;
 
 class C4SoundInstance *StartSoundEffectAt(const char *, int32_t, int32_t, int32_t, int32_t, int32_t, class C4SoundModifier *) { return nullptr; }
 

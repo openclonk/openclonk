@@ -207,8 +207,8 @@ void C4Player::Execute()
 							{
 								// player has selected a team that has a valid start position assigned
 								// set view to this position!
-								ViewX = Game.C4S.PlrStart[iPlrStartIndex-1].Position[0] * ::Landscape.GetMapZoom();
-								ViewY = Game.C4S.PlrStart[iPlrStartIndex-1].Position[1] * ::Landscape.GetMapZoom();
+								ViewX = Game.C4S.PlrStart[iPlrStartIndex-1].Position[0] * Game.Landscape.GetMapZoom();
+								ViewY = Game.C4S.PlrStart[iPlrStartIndex-1].Position[1] * Game.Landscape.GetMapZoom();
 							}
 						}
 					}
@@ -300,7 +300,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 	Name = pInfo->GetName() ? pInfo->GetName() : "";
 
 	// view pos init: Start at center pos
-	ViewX = ::Landscape.GetWidth()/2; ViewY = ::Landscape.GetHeight()/2;
+	ViewX = Game.Landscape.GetWidth()/2; ViewY = Game.Landscape.GetHeight()/2;
 
 	// Scenario init
 	if (fScenarioInit)
@@ -310,7 +310,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		pInfo->SetJoined(iNumber);
 
 		// Number might have changed: Recheck list sorting before scenarioinit, which will do script calls
-		::Players.RecheckPlayerSort(this);
+		Game.Players.RecheckPlayerSort(this);
 
 		// check for a postponed scenario init, if no team is specified (post-lobby-join in network, or simply non-network)
 		C4Team *pTeam = nullptr;
@@ -398,7 +398,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		AtClient = iAtClient;
 		AtClientName = szAtClientName ? szAtClientName : "";
 		// Number might have changed: Recheck list sorting
-		::Players.RecheckPlayerSort(this);
+		Game.Players.RecheckPlayerSort(this);
 		// Init control after loading runtime data, because control init will overwrite some of the values
 		InitControl();
 	}
@@ -407,7 +407,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 	GameJoinTime = Game.Time;
 
 	// Init FoW-viewobjects: NO_OWNER-FoW-repellers might need to be added
-	for (C4Object *pObj : Objects)
+	for (C4Object *pObj : Game.Objects)
 	{
 		if ((pObj->lightRange || pObj->lightFadeoutRange) && pObj->Owner == NO_OWNER)
 			pObj->UpdateLight();
@@ -649,8 +649,8 @@ bool C4Player::ScenarioInit()
 	pty = Game.C4S.PlrStart[PlrStartIndex].Position[1];
 
 	// Zoomed position
-	if (ptx>-1) ptx = Clamp<int32_t>( ptx * Game.C4S.Landscape.MapZoom.Evaluate(), 0, ::Landscape.GetWidth()-1 );
-	if (pty>-1) pty = Clamp<int32_t>( pty * Game.C4S.Landscape.MapZoom.Evaluate(), 0, ::Landscape.GetHeight()-1 );
+	if (ptx>-1) ptx = Clamp<int32_t>( ptx * Game.C4S.Landscape.MapZoom.Evaluate(), 0, Game.Landscape.GetWidth()-1 );
+	if (pty>-1) pty = Clamp<int32_t>( pty * Game.C4S.Landscape.MapZoom.Evaluate(), 0, Game.Landscape.GetHeight()-1 );
 
 	// Standard position (PrefPosition)
 	if (ptx<0)
@@ -669,7 +669,7 @@ bool C4Player::ScenarioInit()
 			int32_t iStartPos=Clamp(PrefPosition*iMaxPos/C4P_MaxPosition,0,iMaxPos-1);
 			int32_t iPosition=iStartPos;
 			// Distribute according to availability
-			while (::Players.PositionTaken(iPosition))
+			while (Game.Players.PositionTaken(iPosition))
 			{
 				++iPosition;
 				iPosition %= iMaxPos;
@@ -678,12 +678,12 @@ bool C4Player::ScenarioInit()
 			}
 			Position=iPosition;
 			// Set x position
-			ptx=Clamp(16+Position*(::Landscape.GetWidth()-32)/(iMaxPos-1),0,::Landscape.GetWidth()-16);
+			ptx=Clamp(16+Position*(Game.Landscape.GetWidth()-32)/(iMaxPos-1),0,Game.Landscape.GetWidth()-16);
 		}
 
 	// All-random position
-	if (ptx<0) ptx=16+Random(::Landscape.GetWidth()-32);
-	if (pty<0) pty=16+Random(::Landscape.GetHeight()-32);
+	if (ptx<0) ptx=16+Random(Game.Landscape.GetWidth()-32);
+	if (pty<0) pty=16+Random(Game.Landscape.GetHeight()-32);
 
 	// Place to solid ground
 	if (!Game.C4S.PlrStart[PlrStartIndex].EnforcePosition)
@@ -819,10 +819,10 @@ void C4Player::Evaluate()
 	time(reinterpret_cast<time_t *>(&LastRound.Date));
 	LastRound.Duration = Game.Time;
 	LastRound.Won = !Eliminated;
-	// Melee: personal value gain score ...check ::Objects(C4D_Goal)
+	// Melee: personal value gain score ...check Game.Objects(C4D_Goal)
 	if (Game.C4S.Game.IsMelee()) LastRound.Score = std::max<int32_t>(CurrentScore-InitialScore,0);
 	// Cooperative: shared score
-	else LastRound.Score = std::max(::Players.AverageScoreGain(),0);
+	else LastRound.Score = std::max(Game.Players.AverageScoreGain(),0);
 	LastRound.Level = 0; // unknown...
 	LastRound.Bonus = SuccessBonus * LastRound.Won;
 	LastRound.FinalScore = LastRound.Score + LastRound.Bonus;
@@ -862,7 +862,7 @@ bool C4Player::SetHostility(int32_t iOpponent, int32_t hostile, bool fSilent)
 {
 	assert(hostile == 0 || hostile == 1);
 	// Check opponent valid
-	C4Player *opponent = ::Players.Get(iOpponent);
+	C4Player *opponent = Game.Players.Get(iOpponent);
 	if (!opponent || opponent == this)
 		return false;
 	// Set hostility
@@ -940,7 +940,7 @@ void C4Player::SetTeamHostility()
 	// team only
 	if (!Team) return;
 	// set hostilities
-	for (C4Player *pPlr = ::Players.First; pPlr; pPlr = pPlr->Next)
+	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next)
 		if (pPlr != this)
 		{
 			bool fHostile = (pPlr->Team != Team);
@@ -1018,7 +1018,7 @@ bool C4Player::Strip(const char *szFilename, bool fAggressive)
 void C4Player::DrawHostility(C4Facet &cgo, int32_t iIndex)
 {
 	C4Player *pPlr;
-	if ((pPlr=::Players.GetByIndex(iIndex)))
+	if ((pPlr=Game.Players.GetByIndex(iIndex)))
 	{
 		Application.GraphicsResource.fctCrewClr.DrawClr(cgo, true, pPlr->ColorDw);
 		// Other player and hostile
@@ -1380,9 +1380,9 @@ int32_t C4Player::FindNewOwner() const
 	// if noone from the same team was found, try to find another non-hostile player
 	// (necessary for cooperative rounds without teams)
 	if (iNewOwner == NO_OWNER)
-		for (C4Player *pOtherPlr = ::Players.First; pOtherPlr; pOtherPlr = pOtherPlr->Next)
+		for (C4Player *pOtherPlr = Game.Players.First; pOtherPlr; pOtherPlr = pOtherPlr->Next)
 			if (pOtherPlr != this) if (!pOtherPlr->Eliminated)
-					if (!::Players.Hostile(pOtherPlr->Number, Number))
+					if (!Game.Players.Hostile(pOtherPlr->Number, Number))
 						iNewOwner = pOtherPlr->Number;
 
 	return iNewOwner;
@@ -1392,7 +1392,7 @@ void C4Player::NotifyOwnedObjects()
 {
 	int32_t iNewOwner = FindNewOwner();
 	// notify objects in all object lists
-	for (C4ObjectList *pList = &::Objects; pList; pList = ((pList == &::Objects) ? &::Objects.InactiveObjects : nullptr))
+	for (C4ObjectList *pList = &Game.Objects; pList; pList = ((pList == &Game.Objects) ? &Game.Objects.InactiveObjects : nullptr))
 	{
 		for (C4Object *cobj : *pList)
 		{
@@ -1446,8 +1446,8 @@ void C4Player::ScrollView(float iX, float iY, float ViewWdt, float ViewHgt)
 	if (ViewLock) return;
 	SetViewMode(C4PVM_Scrolling);
 	float ViewportScrollBorder = Application.isEditor ? 0 : C4ViewportScrollBorder;
-	ViewX = Clamp<C4Real>( ViewX+ftofix(iX), ftofix(ViewWdt/2.0f-ViewportScrollBorder), ftofix(::Landscape.GetWidth()+ViewportScrollBorder-ViewWdt/2.0f) );
-	ViewY = Clamp<C4Real>( ViewY+ftofix(iY), ftofix(ViewHgt/2.0f-ViewportScrollBorder), ftofix(::Landscape.GetHeight()+ViewportScrollBorder-ViewHgt/2.0f) );
+	ViewX = Clamp<C4Real>( ViewX+ftofix(iX), ftofix(ViewWdt/2.0f-ViewportScrollBorder), ftofix(Game.Landscape.GetWidth()+ViewportScrollBorder-ViewWdt/2.0f) );
+	ViewY = Clamp<C4Real>( ViewY+ftofix(iY), ftofix(ViewHgt/2.0f-ViewportScrollBorder), ftofix(Game.Landscape.GetHeight()+ViewportScrollBorder-ViewHgt/2.0f) );
 }
 
 void C4Player::ClearControl()
@@ -1503,7 +1503,7 @@ void C4Player::InitControl()
 		}
 		// Mouse
 		if (ControlSet && ControlSet->HasMouse() && PrefMouse)
-			if (!::Players.MouseControlTaken())
+			if (!Game.Players.MouseControlTaken())
 				MouseControl=true;
 		// Some controls such as gamepad control need special synced GUI elements
 		// Do a script callback for selected control
@@ -1563,7 +1563,7 @@ void C4Player::Eliminate()
 	{
 		// Check: Any player left at this client?
 		C4Player *pPlr = nullptr;
-		for (int i = 0; (pPlr = ::Players.GetAtClient(AtClient, i)); i++)
+		for (int i = 0; (pPlr = Game.Players.GetAtClient(AtClient, i)); i++)
 			if (!pPlr->Eliminated)
 				break;
 		// If not, deactivate the client
@@ -1795,7 +1795,7 @@ void C4Player::SetPlayerColor(uint32_t dwNewClr)
 	// this can never catch everything (thinking of overlays, etc.); scenarios that allow team changes should take care of the rest
 	uint32_t dwOldClr = ColorDw;
 	ColorDw = dwNewClr;
-	for (C4Object *pObj : Objects)
+	for (C4Object *pObj : Game.Objects)
 		if (pObj && pObj->Status && pObj->Owner == Number)
 		{
 			if ((pObj->Color & 0xffffff) == (dwOldClr & 0xffffff))
@@ -1820,7 +1820,7 @@ bool C4Player::IsInvisible() const
 void C4Player::ToggleMouseControl()
 {
 	// Activate mouse control if it's available
-	if (!MouseControl && !::Players.MouseControlTaken())
+	if (!MouseControl && !Game.Players.MouseControlTaken())
 	{
 		Game.MouseControl.Init(Number);
 		MouseControl=true;
@@ -1856,8 +1856,8 @@ void C4Player::HostilitySet::CompileFunc(StdCompiler *pComp)
 		{
 			int number;
 			pComp->Value(number);
-			assert(::Players.Valid(number));
-			C4Player *plr = ::Players.Get(number);
+			assert(Game.Players.Valid(number));
+			C4Player *plr = Game.Players.Get(number);
 			if (plr)
 				insert(plr);
 		}

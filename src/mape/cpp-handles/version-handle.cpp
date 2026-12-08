@@ -1,5 +1,5 @@
 /*
- * mape - C4 Landscape.txt editor
+ * mape - C4 C4Landscape::Active().txt editor
  *
  * Copyright (c) 2005-2009, Armin Burgmeier
  *

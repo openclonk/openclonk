@@ -253,7 +253,7 @@ void C4ControlScript::Execute() const
 		pPropList = C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList();
 	else if (iTargetObj == SCOPE_Global)
 		pPropList = C4AulScriptEngine::Active().GetPropList();
-	else if (!(pPropList = ::Objects.SafeObjectPointer(iTargetObj)))
+	else if (!(pPropList = Game.Objects.SafeObjectPointer(iTargetObj)))
 		// default: Fallback to global context
 		pPropList = C4AulScriptEngine::Active().GetPropList();
 	C4Value rVal(C4AulScriptEngine::Active().AulExec.DirectExec(pPropList, szScript, "console script", false, fUseVarsFromCallerContext ? C4AulScriptEngine::Active().AulExec.GetContext(C4AulScriptEngine::Active().AulExec.GetContextDepth()-1) : nullptr));
@@ -314,8 +314,8 @@ void C4ControlScript::CompileFunc(StdCompiler *pComp)
 // *** C4ControlMsgBoardReply
 void C4ControlMsgBoardReply::Execute() const
 {
-	C4Object *target_object = ::Objects.SafeObjectPointer(target);
-	C4Player *target_player = ::Players.Get(player);
+	C4Object *target_object = Game.Objects.SafeObjectPointer(target);
+	C4Player *target_player = Game.Players.Get(player);
 
 	// remove query
 	if (!target_player) return;
@@ -385,14 +385,14 @@ C4ControlPlayerSelect::C4ControlPlayerSelect(int32_t iPlr, const C4ObjectList &O
 void C4ControlPlayerSelect::Execute() const
 {
 	// get player
-	C4Player *pPlr = ::Players.Get(iPlr);
+	C4Player *pPlr = Game.Players.Get(iPlr);
 	if (!pPlr) return;
 
 	// Check object list
 	C4Object *pObj;
 	int32_t iControlChecksum = 0;
 	for (int32_t i = 0; i < iObjCnt; i++)
-		if ((pObj = ::Objects.SafeObjectPointer(pObjNrs[i])))
+		if ((pObj = Game.Objects.SafeObjectPointer(pObjNrs[i])))
 		{
 			iControlChecksum += pObj->Number * (iControlChecksum+4787821);
 			// user defined object selection: callback to object
@@ -434,7 +434,7 @@ void C4ControlPlayerControl::Execute() const
 	else
 	{
 		// player-based control: Execute on control owned by player
-		C4Player *pPlr=::Players.Get(iPlr);
+		C4Player *pPlr=Game.Players.Get(iPlr);
 		if (pPlr)
 		{
 			pTargetCtrl = &(pPlr->Control);
@@ -499,16 +499,16 @@ void C4ControlPlayerMouse::Execute() const
 	case CPM_Hover:
 		// Mouse movement, object hover state changed
 		callback_name = PSF_MouseHover;
-		pars[1] = C4VObj(::Objects.SafeObjectPointer(old_obj));
-		pars[2] = C4VObj(::Objects.SafeObjectPointer(target_obj));
-		pars[3] = C4VObj(::Objects.SafeObjectPointer(drag_obj));
+		pars[1] = C4VObj(Game.Objects.SafeObjectPointer(old_obj));
+		pars[2] = C4VObj(Game.Objects.SafeObjectPointer(target_obj));
+		pars[3] = C4VObj(Game.Objects.SafeObjectPointer(drag_obj));
 		break;
 	
 	case CPM_Drop:
 		// Drag/Drop operation
 		callback_name = PSF_MouseDragDrop;
-		pars[1] = C4VObj(::Objects.SafeObjectPointer(drag_obj));
-		pars[2] = C4VObj(::Objects.SafeObjectPointer(target_obj));
+		pars[1] = C4VObj(Game.Objects.SafeObjectPointer(drag_obj));
+		pars[2] = C4VObj(Game.Objects.SafeObjectPointer(target_obj));
 		break;
 	}
 	
@@ -547,7 +547,7 @@ void C4ControlMenuCommand::Execute() const
 	// menu was closed?
 	if (!menu) return;
 
-	C4Object *obj = target ? ::Objects.ObjectPointer(target) : nullptr;
+	C4Object *obj = target ? Game.Objects.ObjectPointer(target) : nullptr;
 	// target has been removed in the meantime? abort now
 	if (target && !obj) return;
 
@@ -648,7 +648,7 @@ std::unique_ptr<C4ControlPlayerAction> C4ControlPlayerAction::InitPlayerControl(
 void C4ControlPlayerAction::Execute() const
 {
 	// The originating player must exist
-	C4Player *source_player = ::Players.Get(source);
+	C4Player *source_player = Game.Players.Get(source);
 	if (!source_player) return;
 
 	switch (action)
@@ -664,7 +664,7 @@ void C4ControlPlayerAction::Execute() const
 	case CPA_ActivateGoal:
 	{
 		// Make sure the object actually exists
-		C4Object *goal = ::Objects.SafeObjectPointer(target);
+		C4Object *goal = Game.Objects.SafeObjectPointer(target);
 		if (!goal) return;
 		// Call it
 		C4AulParSet pars(source_player->Number);
@@ -680,7 +680,7 @@ void C4ControlPlayerAction::Execute() const
 	case CPA_SetHostility:
 	{
 		// Can only set hostility towards a player that exists
-		C4Player *target_player = ::Players.Get(target);
+		C4Player *target_player = Game.Players.Get(target);
 		if (!target_player) return;
 		
 		// Proxy the hostility change through C4Aul, in case a script wants to capture it
@@ -768,15 +768,15 @@ void C4ControlSyncCheck::Set()
 	AllCrewPosX = GetAllCrewPosX();
 	PXSCount = Game.PXS.Count;
 	MassMoverIndex = Game.MassMover.CreatePtr;
-	ObjectCount = ::Objects.ObjectCount();
+	ObjectCount = Game.Objects.ObjectCount();
 	ObjectEnumerationIndex = C4PropListNumbered::GetEnumerationIndex();
-	SectShapeSum = ::Objects.Sectors.getShapeSum();
+	SectShapeSum = Game.Objects.Sectors.getShapeSum();
 }
 
 int32_t C4ControlSyncCheck::GetAllCrewPosX()
 {
 	int32_t cpx=0;
-	for (C4Player *pPlr=::Players.First; pPlr; pPlr=pPlr->Next)
+	for (C4Player *pPlr=Game.Players.First; pPlr; pPlr=pPlr->Next)
 		for (C4Object *member : pPlr->Crew)
 			cpx += fixtoi(member->fix_x, 100);
 	return cpx;
@@ -941,7 +941,7 @@ void C4ControlClientUpdate::Execute() const
 		if (pClient->isLocal())
 			::Control.SetActivated(false);
 		// remove all players ("soft kick")
-		::Players.RemoveAtClient(iID, true);
+		Game.Players.RemoveAtClient(iID, true);
 		break;
 	case CUT_SetReady:
 		{
@@ -992,7 +992,7 @@ void C4ControlClientRemove::Execute() const
 	{
 		// TODO: in replays, client list is not yet synchronized
 		// remove players anyway
-		if (::Control.isReplay()) ::Players.RemoveAtClient(iID, true);
+		if (::Control.isReplay()) Game.Players.RemoveAtClient(iID, true);
 		return;
 	}
 	const char *strClient = LoadResStr(pClient->isLocal() ? "IDS_NET_LOCAL_CLIENT" : "IDS_NET_CLIENT");
@@ -1010,7 +1010,7 @@ void C4ControlClientRemove::Execute() const
 	// log
 	LogF(LoadResStr("IDS_NET_CLIENT_REMOVED"), strClient, pClient->getName(), strReason.c_str());
 	// remove all players
-	::Players.RemoveAtClient(iID, true);
+	Game.Players.RemoveAtClient(iID, true);
 	// remove all resources
 	if (::Network.isEnabled())
 		::Network.ResList.RemoveAtClient(iID);
@@ -1285,7 +1285,7 @@ void C4ControlEMMoveObject::Execute() const
 		// move all given objects
 		C4Object *pObj;
 		for (int i=0; i<iObjectNum; ++i)
-			if ((pObj = ::Objects.SafeObjectPointer(pObjects[i])))
+			if ((pObj = Game.Objects.SafeObjectPointer(pObjects[i])))
 				if (pObj->Status)
 				{
 					MoveObject(pObj, eAction == EMMO_MoveForced);
@@ -1305,10 +1305,10 @@ void C4ControlEMMoveObject::Execute() const
 	{
 		if (!pObjects) break;
 		// enter all given objects into target
-		C4Object *pObj, *pTarget = ::Objects.SafeObjectPointer(iTargetObj);
+		C4Object *pObj, *pTarget = Game.Objects.SafeObjectPointer(iTargetObj);
 		if (pTarget)
 			for (int i=0; i<iObjectNum; ++i)
-				if ((pObj = ::Objects.SafeObjectPointer(pObjects[i])))
+				if ((pObj = Game.Objects.SafeObjectPointer(pObjects[i])))
 				{
 					pObj->Enter(pTarget);
 					if (!pTarget->Status) break;
@@ -1345,7 +1345,7 @@ void C4ControlEMMoveObject::Execute() const
 		// remove all objects
 		C4Object *pObj;
 		for (int i=0; i<iObjectNum; ++i)
-			if ((pObj = ::Objects.SafeObjectPointer(pObjects[i])))
+			if ((pObj = Game.Objects.SafeObjectPointer(pObjects[i])))
 				pObj->AssignRemoval();
 	}
 	break;
@@ -1355,7 +1355,7 @@ void C4ControlEMMoveObject::Execute() const
 		// exit all objects
 		C4Object *pObj;
 		for (int i=0; i<iObjectNum; ++i)
-			if ((pObj = ::Objects.SafeObjectPointer(pObjects[i])))
+			if ((pObj = Game.Objects.SafeObjectPointer(pObjects[i])))
 				pObj->Exit(pObj->GetX(), pObj->GetY(), pObj->GetR());
 	}
 	break;
@@ -1380,7 +1380,7 @@ void C4ControlEMMoveObject::Execute() const
 		C4Object *container = nullptr;
 		if (iTargetObj)
 		{
-			container = ::Objects.SafeObjectPointer(iTargetObj);
+			container = Game.Objects.SafeObjectPointer(iTargetObj);
 			if (!container || !container->Status) return;
 		}
 		bool create_centered = false;
@@ -1400,7 +1400,7 @@ void C4ControlEMMoveObject::Execute() const
 	break;
 	case EMMO_Transform:
 	{
-		C4Object *pTarget = ::Objects.SafeObjectPointer(iTargetObj);
+		C4Object *pTarget = Game.Objects.SafeObjectPointer(iTargetObj);
 		if (pTarget)
 		{
 			int32_t new_rot = fixtoi(this->tx, 1);
@@ -1452,8 +1452,8 @@ void C4ControlEMDrawTool::Execute() const
 		return;
 	}
 	// check current mode
-	assert(::Landscape.GetMode() == iMode);
-	if (::Landscape.GetMode() != iMode) return;
+	assert(Game.Landscape.GetMode() == iMode);
+	if (Game.Landscape.GetMode() != iMode) return;
 	const char *szMaterial = Material.c_str(),
 	           *szTexture = Texture.c_str();
 	const char *szBackMaterial = BackMaterial.c_str(),
@@ -1462,13 +1462,13 @@ void C4ControlEMDrawTool::Execute() const
 	switch (eAction)
 	{
 	case EMDT_Brush: // brush tool
-		::Landscape.DrawBrush(iX, iY, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
+		Game.Landscape.DrawBrush(iX, iY, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
 		break;
 	case EMDT_Line: // line tool
-		::Landscape.DrawLine(iX,iY,iX2,iY2, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
+		Game.Landscape.DrawLine(iX,iY,iX2,iY2, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
 		break;
 	case EMDT_Rect: // rect tool
-		::Landscape.DrawBox(iX,iY,iX2,iY2, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
+		Game.Landscape.DrawBox(iX,iY,iX2,iY2, iGrade, szMaterial, szTexture, szBackMaterial, szBackTexture);
 		break;
 	case EMDT_Fill: // fill tool
 	{
@@ -1478,7 +1478,7 @@ void C4ControlEMDrawTool::Execute() const
 		{
 			int32_t itX=iX+Random(iGrade)-iGrade/2;
 			int32_t itY=iY+Random(iGrade)-iGrade/2;
-			::Landscape.InsertMaterial(iMat,&itX,&itY);
+			Game.Landscape.InsertMaterial(iMat,&itX,&itY);
 		}
 	}
 	break;
@@ -1510,7 +1510,7 @@ void C4ControlMessage::Execute() const
 {
 	const char *szMessage = Message.c_str();
 	// get player
-	C4Player *pPlr = (iPlayer < 0 ? nullptr : ::Players.Get(iPlayer));
+	C4Player *pPlr = (iPlayer < 0 ? nullptr : Game.Players.Get(iPlayer));
 	// security
 	if (pPlr && pPlr->AtClient != iByClient) return;
 	// do not record message as control, because it is not synced!
@@ -1567,7 +1567,7 @@ void C4ControlMessage::Execute() const
 		{
 			// for running game mode, check actual hostility
 			C4Player *pLocalPlr;
-			for (int cnt = 0; (pLocalPlr = ::Players.GetLocalByIndex(cnt)); cnt++)
+			for (int cnt = 0; (pLocalPlr = Game.Players.GetLocalByIndex(cnt)); cnt++)
 				if (!Hostile(pLocalPlr->Number, iPlayer))
 					break;
 			if (pLocalPlr) Log(FormatString("<c %x>{%s} %s</c>", pPlr->ColorDw, pPlr->GetName(), szMessage).c_str());
@@ -1589,7 +1589,7 @@ void C4ControlMessage::Execute() const
 		if (!pPlr) break;
 		// show only if the target player is local
 		C4Player *pLocalPlr;
-		for (int cnt = 0; (pLocalPlr = ::Players.GetLocalByIndex(cnt)); cnt++)
+		for (int cnt = 0; (pLocalPlr = Game.Players.GetLocalByIndex(cnt)); cnt++)
 			if (pLocalPlr->Number == iToPlayer)
 				break;
 		if (pLocalPlr)
@@ -1673,7 +1673,7 @@ void C4ControlRemovePlr::Execute() const
 	// host only
 	if (iByClient != C4ClientIDHost) return;
 	// remove
-	::Players.Remove(iPlr, fDisconnected, false);
+	Game.Players.Remove(iPlr, fDisconnected, false);
 }
 
 void C4ControlRemovePlr::CompileFunc(StdCompiler *pComp)

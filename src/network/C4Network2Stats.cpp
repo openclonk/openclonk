@@ -317,14 +317,14 @@ C4Network2Stats::C4Network2Stats()
 	statControls.SetAverageTime(100);
 	statActions.SetTitle(LoadResStr("IDS_NET_APM"));
 	statActions.SetAverageTime(100);
-	for (C4Player *pPlr = ::Players.First; pPlr; pPlr = pPlr->Next) pPlr->CreateGraphs();
+	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next) pPlr->CreateGraphs();
 	C4Network2Client *pClient = nullptr;
 	while ((pClient = ::Network.Clients.GetNextClient(pClient))) pClient->CreateGraphs();
 }
 
 C4Network2Stats::~C4Network2Stats()
 {
-	for (C4Player *pPlr = ::Players.First; pPlr; pPlr = pPlr->Next) pPlr->ClearGraphs();
+	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next) pPlr->ClearGraphs();
 	C4Network2Client *pClient = nullptr;
 	while ((pClient = ::Network.Clients.GetNextClient(pClient))) pClient->ClearGraphs();
 	Application.Remove(this);
@@ -332,7 +332,7 @@ C4Network2Stats::~C4Network2Stats()
 
 void C4Network2Stats::ExecuteFrame()
 {
-	statObjCount.RecordValue(C4Graph::ValueType(::Objects.ObjectCount()));
+	statObjCount.RecordValue(C4Graph::ValueType(Game.Objects.ObjectCount()));
 }
 
 void C4Network2Stats::ExecuteSecond()
@@ -358,7 +358,7 @@ void C4Network2Stats::ExecuteControlFrame()
 	statControls.SetMultiplier((C4Graph::ValueType) 1000 / 38 / ::Control.ControlRate);
 	statActions.SetMultiplier((C4Graph::ValueType) 1000 / 38 * 60 / ::Control.ControlRate);
 	// register and reset control counts for all players
-	for (C4Player *pPlr = ::Players.First; pPlr; pPlr = pPlr->Next)
+	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next)
 	{
 		if (pPlr->pstatControls)
 		{

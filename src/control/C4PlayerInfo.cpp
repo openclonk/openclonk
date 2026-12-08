@@ -1507,7 +1507,7 @@ bool C4PlayerInfoList::RecreatePlayers(C4ValueNumbers * numbers)
 					::Control.RecAddFile(szFilename, sFilenameInRecord.c_str());
 				}
 				// recreate join directly
-				::Players.Join(szFilename, false, idAtClient, szAtClientName, pInfo, numbers);
+				Game.Players.Join(szFilename, false, idAtClient, szAtClientName, pInfo, numbers);
 				// delete temporary files immediately
 				if (pInfo->IsTempFile()) pInfo->DeleteTempFile();
 			}
@@ -1528,7 +1528,7 @@ void C4PlayerInfoList::RemoveUnassociatedPlayers(C4PlayerInfoList &rSavegamePlay
 			// remove players that were in the game but are not associated
 			if (pInfo->IsJoined() && !GetPlayerInfoBySavegameID(pInfo->GetID()))
 			{
-				if (::Players.RemoveUnjoined(pInfo->GetInGameNumber()))
+				if (Game.Players.RemoveUnjoined(pInfo->GetInGameNumber()))
 				{
 					LogF(LoadResStr("IDS_PRC_REMOVEPLR"), pInfo->GetName());
 				}

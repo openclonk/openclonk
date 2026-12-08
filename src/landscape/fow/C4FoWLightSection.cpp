@@ -136,7 +136,7 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 {
 	// Transform rectangle into our coordinate system
 	C4Rect Rect = rtransRect(RectIn);
-	C4Rect Bounds = rtransRect(C4Rect(0,0,::Landscape.GetWidth(),::Landscape.GetHeight()));
+	C4Rect Bounds = rtransRect(C4Rect(0,0,Game.Landscape.GetWidth(),Game.Landscape.GetHeight()));
 
 #ifdef LIGHT_DEBUG
 	if (!::Game.iTick255) {
@@ -251,10 +251,10 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 					continue;
 
 				// Fast free?
-				if (!Landscape._FastSolidCheck(transX(x,y), transY(x,y)))
+				if (!Game.Landscape._FastSolidCheck(transX(x,y), transY(x,y)))
 				{
 					if (a == 1)
-						x = rtransX(Landscape.FastSolidCheckNextX(transX(x,y)) - 1, 0);
+						x = rtransX(Game.Landscape.FastSolidCheckNextX(transX(x,y)) - 1, 0);
 					continue;
 				}
 

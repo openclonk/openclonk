@@ -1141,7 +1141,7 @@ bool C4Menu::HasMouse()
 {
 	int32_t iPlayer = GetControllingPlayer();
 	if (iPlayer == NO_OWNER) return true; // free view dialog also has the mouse
-	C4Player *pPlr = ::Players.Get(iPlayer);
+	C4Player *pPlr = Game.Players.Get(iPlayer);
 	if (pPlr && pPlr->MouseControl) return true;
 	return false;
 }

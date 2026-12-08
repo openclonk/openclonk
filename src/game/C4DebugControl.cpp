@@ -838,8 +838,8 @@ struct ServerState
 			   << ",\"frame\":" << Game.FrameCounter
 			   << ",\"render_frame\":" << render_frame
 			   << ",\"scenario\":" << JsonEscape(Game.ScenarioFilename)
-			   << ",\"players\":" << ::Players.GetCount()
-			   << ",\"objects\":" << ::Objects.ObjectCount()
+			   << ",\"players\":" << Game.Players.GetCount()
+			   << ",\"objects\":" << Game.Objects.ObjectCount()
 			   << "}";
 			SendLine(fd, os.str());
 		}
@@ -917,7 +917,7 @@ struct ServerState
 			C4PropList *target = C4AulScriptEngine::Active().GetPropList();
 			if (auto obj_num = req.GetInt("obj"))
 			{
-				C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
+				C4Object *obj = Game.Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
 				if (!obj)
 				{
 					SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
@@ -1390,7 +1390,7 @@ struct ServerState
 			int64_t total = 0;
 			if (filter_num)
 			{
-				if (C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*filter_num)))
+				if (C4Object *obj = Game.Objects.SafeObjectPointer(static_cast<int32_t>(*filter_num)))
 				{
 					if (obj->Status == C4OS_NORMAL)
 					{
@@ -1400,7 +1400,7 @@ struct ServerState
 				}
 			}
 			else
-			for (C4Object *obj : ::Objects)
+			for (C4Object *obj : Game.Objects)
 			{
 				if (!obj || obj->Status != C4OS_NORMAL) continue;
 				if (!filter_id.empty())
@@ -1451,12 +1451,12 @@ struct ServerState
 			   << ",\"frame\":" << Game.FrameCounter
 			   << ",\"render_frame\":" << render_frame
 			   << ",\"scenario\":" << JsonEscape(Game.ScenarioFilename)
-			   << ",\"players\":" << ::Players.GetCount()
-			   << ",\"objects\":" << ::Objects.ObjectCount();
+			   << ",\"players\":" << Game.Players.GetCount()
+			   << ",\"objects\":" << Game.Objects.ObjectCount();
 			if (Game.IsRunning)
 			{
-				os << ",\"landscape\":{\"w\":" << ::Landscape.GetWidth()
-				   << ",\"h\":" << ::Landscape.GetHeight() << "}";
+				os << ",\"landscape\":{\"w\":" << Game.Landscape.GetWidth()
+				   << ",\"h\":" << Game.Landscape.GetHeight() << "}";
 #ifndef USE_CONSOLE
 				if (Application.isEditor)
 					SerializeEditorSelectionFields(os);
@@ -1466,7 +1466,7 @@ struct ServerState
 				// Prioritize player-owned living objects (Clonks/crew) ahead of unowned fauna
 				std::vector<C4Object *> owned_living;
 				std::vector<C4Object *> wild_living;
-				for (C4Object *obj : ::Objects)
+				for (C4Object *obj : Game.Objects)
 				{
 					if (!obj || obj->Status != C4OS_NORMAL) continue;
 					if (!obj->GetAlive() || !(obj->Category & C4D_Living)) continue;
@@ -1694,7 +1694,7 @@ struct ServerState
 				std::optional<double> cy = req.GetDouble("y");
 				if (auto obj_num = req.GetInt("obj"))
 				{
-					C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
+					C4Object *obj = Game.Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
 					if (!obj || obj->Status != C4OS_NORMAL)
 					{
 						SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
@@ -1979,8 +1979,8 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 			   << ",\"target\":" << JsonEscape(Game.ScenarioFilename)
 			   << ",\"frame\":" << Game.FrameCounter
 			   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
-			   << ",\"players\":" << ::Players.GetCount()
-			   << ",\"objects\":" << ::Objects.ObjectCount();
+			   << ",\"players\":" << Game.Players.GetCount()
+			   << ",\"objects\":" << Game.Objects.ObjectCount();
 			if (!delta.errors.empty())
 				os << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty())

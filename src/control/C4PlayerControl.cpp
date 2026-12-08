@@ -1004,7 +1004,7 @@ bool C4PlayerControl::MatchesGamepadDevice(const C4KeyCodeEx &pressed_key) const
 {
 	if (!Key_IsGamepad(pressed_key.Key))
 		return true;
-	C4Player *plr = ::Players.Get(iPlr);
+	C4Player *plr = Game.Players.Get(iPlr);
 	return plr && plr->pGamepad && plr->pGamepad->GetID() == pressed_key.deviceId;
 }
 
@@ -1238,7 +1238,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 	bool fHandled = ExecuteControlAction(iControl, eAction, pControlDef->GetExtraData(), state, KeyExtraData, fRepeated);
 	// handled controls hide control display
 	C4Player *pPlr;
-	if ((pPlr = ::Players.Get(iPlr))) if (pPlr->ShowStartup) pPlr->ShowStartup = false;
+	if ((pPlr = Game.Players.Get(iPlr))) if (pPlr->ShowStartup) pPlr->ShowStartup = false;
 	// return if handled, unless control is defined as always unhandled
 	return fHandled && !(iTriggerMode & C4PlayerControlAssignment::CTM_AlwaysUnhandled);
 }
@@ -1254,7 +1254,7 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 	C4Menu *pCursorMenu = nullptr;
 	if (iPlr > -1)
 	{
-		pPlr = ::Players.Get(iPlr);
+		pPlr = Game.Players.Get(iPlr);
 		if (!pPlr) return false;
 		pCursor = pPlr->Cursor;
 		if (pCursor && pCursor->Menu && pCursor->Menu->IsActive()) pCursorMenu = pCursor->Menu.get();
@@ -1310,7 +1310,7 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 
 bool C4PlayerControl::ExecuteControlScript(int32_t iControl, C4ID idControlExtraData, ControlState state, const C4KeyEventData &rKeyExtraData, bool fRepeated)
 {
-	C4Player *pPlr = ::Players.Get(iPlr);
+	C4Player *pPlr = Game.Players.Get(iPlr);
 	if (pPlr)
 	{
 		// Not for eliminated (checked again in DirectCom, but make sure no control is generated for eliminated players!)
@@ -1456,7 +1456,7 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 		// if getting the mouse position failed, better fall back to cursor pos
 	}
 	// no mouse position known. Use cursor.
-	C4Player *plr = Players.Get(iPlr);
+	C4Player *plr = Game.Players.Get(iPlr);
 	if (!plr) return false;
 	C4Object *cursor_obj = plr->Cursor;
 	if (!cursor_obj) return false;

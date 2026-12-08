@@ -18,6 +18,7 @@
 /* Handles scripted map creation */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "landscape/C4Scenario.h"
 #include "c4group/C4Language.h"
 #include "landscape/C4MapScript.h"
@@ -134,19 +135,19 @@ void C4MapScriptMatTexMask::UnmaskSpec(C4String *spec)
 	else if (SEqual(cspec, DrawFn_Background_Name))
 	{
 		// All background materials
-		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (!DensitySemiSolid(Landscape.GetPixDensity(i))) mat_mask[i] = true;
+		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (!DensitySemiSolid(Game.Landscape.GetPixDensity(i))) mat_mask[i] = true;
 		// Background includes sky
 		mat_mask[C4M_MaxTexIndex] = true;
 	}
 	else if (SEqual(cspec, DrawFn_Liquid_Name))
 	{
 		// All liquid materials
-		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensityLiquid(Landscape.GetPixDensity(i))) mat_mask[i] = true;
+		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensityLiquid(Game.Landscape.GetPixDensity(i))) mat_mask[i] = true;
 	}
 	else if (SEqual(cspec, DrawFn_Solid_Name))
 	{
 		// All solid materials
-		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensitySolid(Landscape.GetPixDensity(i))) mat_mask[i] = true;
+		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensitySolid(Game.Landscape.GetPixDensity(i))) mat_mask[i] = true;
 	}
 	else if (SEqual(cspec, "*"))
 	{

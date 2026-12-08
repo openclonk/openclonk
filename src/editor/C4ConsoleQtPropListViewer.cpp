@@ -911,7 +911,7 @@ C4DeepQComboBox::C4DeepQComboBox(QWidget *parent, C4StyledItemDelegateWithButton
 	{
 		C4Object *obj = nullptr;
 		int32_t obj_number = this->model()->data(index, ObjectHighlightRole).toInt();
-		if (obj_number) obj = ::Objects.SafeObjectPointer(obj_number);
+		if (obj_number) obj = Game.Objects.SafeObjectPointer(obj_number);
 		::Console.EditCursor.SetHighlightedObject(obj);
 	});
 	// New item selection through combo box: Update model position
@@ -1770,7 +1770,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 	ClearOptions();
 	// Get matching objects first
 	std::vector<C4Object *> objects;
-	for (C4Object *obj : ::Objects) if (obj->Status)
+	for (C4Object *obj : Game.Objects) if (obj->Status)
 	{
 		C4Value filter_val;
 		if (filter)

@@ -70,7 +70,7 @@ void C4Team::AddPlayer(C4PlayerInfo &rInfo, bool fAdjustPlayer)
 	// and in actual player, if it is joined already
 	if (rInfo.IsJoined())
 	{
-		C4Player *pJoinedPlr = ::Players.GetByInfoID(rInfo.GetID());
+		C4Player *pJoinedPlr = Game.Players.GetByInfoID(rInfo.GetID());
 		assert(pJoinedPlr || (rInfo.GetType() == C4PT_Script));
 		if (pJoinedPlr)
 		{

@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4FindObject.h"
 
 #include "lib/C4Random.h"
@@ -329,13 +330,13 @@ int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
 	else if (UseShapes())
 	{
 		// Get area
-		C4LArea Area(&::Objects.Sectors, *pBounds); C4LSector *pSct;
+		C4LArea Area(&Game.Objects.Sectors, *pBounds); C4LSector *pSct;
 		C4ObjectList *pLst = Area.FirstObjectShapes(&pSct);
 		// Check if a single-sector check is enough
 		if (!Area.Next(pSct))
 			return Count(pSct->ObjectShapes);
 		// Create marker, count over all areas
-		uint32_t iMarker = ::Objects.GetNextMarker();
+		uint32_t iMarker = Game.Objects.GetNextMarker();
 		int32_t iCount = 0;
 		for (; pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
 			for (C4Object *obj : Objs)
@@ -351,7 +352,7 @@ int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
 	else
 	{
 		// Count objects per area
-		C4LArea Area(&::Objects.Sectors, *pBounds); C4LSector *pSct;
+		C4LArea Area(&Game.Objects.Sectors, *pBounds); C4LSector *pSct;
 		int32_t iCount = 0;
 		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
 			iCount += Count(*pLst);
@@ -372,7 +373,7 @@ C4Object *C4FindObject::Find(const C4ObjectList &Objs, const C4LSectors &Sct)
 	// Traverse areas, return first matching object w/o sort or best with sort
 	else if (UseShapes())
 	{
-		C4LArea Area(&::Objects.Sectors, *pBounds); C4LSector *pSct;
+		C4LArea Area(&Game.Objects.Sectors, *pBounds); C4LSector *pSct;
 		C4Object *pObj;
 		for (C4ObjectList *pLst=Area.FirstObjectShapes(&pSct); pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
 			if ((pObj = Find(*pLst)))
@@ -386,7 +387,7 @@ C4Object *C4FindObject::Find(const C4ObjectList &Objs, const C4LSectors &Sct)
 	}
 	else
 	{
-		C4LArea Area(&::Objects.Sectors, *pBounds); C4LSector *pSct;
+		C4LArea Area(&Game.Objects.Sectors, *pBounds); C4LSector *pSct;
 		C4Object *pObj;
 		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
 		{
@@ -418,7 +419,7 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs, const C4LSectors 
 	if (UseShapes())
 	{
 		// Get area
-		C4LArea Area(&::Objects.Sectors, *pBounds); C4LSector *pSct;
+		C4LArea Area(&Game.Objects.Sectors, *pBounds); C4LSector *pSct;
 		C4ObjectList *pLst = Area.FirstObjectShapes(&pSct);
 		// Check if a single-sector check is enough
 		if (!Area.Next(pSct))
@@ -426,7 +427,7 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs, const C4LSectors 
 		// Set up array
 		pArray = new C4ValueArray(32); iSize = 0;
 		// Create marker, search all areas
-		uint32_t iMarker = ::Objects.GetNextMarker();
+		uint32_t iMarker = Game.Objects.GetNextMarker();
 		for (; pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
 			for (C4Object *obj : *pLst)
 				if (obj->Status)
@@ -448,7 +449,7 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs, const C4LSectors 
 		// Set up array
 		pArray = new C4ValueArray(32); iSize = 0;
 		// Search
-		C4LArea Area(&::Objects.Sectors, *pBounds); C4LSector *pSct;
+		C4LArea Area(&Game.Objects.Sectors, *pBounds); C4LSector *pSct;
 		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
 			for (C4Object *obj : *pLst)
 				if (obj->Status)

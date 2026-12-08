@@ -264,11 +264,11 @@ void C4RoundResults::EvaluateGoals(C4IDList &GoalList, C4IDList &FulfilledGoalLi
 	GoalList.Clear(); FulfilledGoalList.Clear();
 	// Items
 	int32_t cnt; C4ID idGoal;
-	for (cnt=0; (idGoal=::Objects.GetListID(C4D_Goal,cnt)); cnt++)
+	for (cnt=0; (idGoal=Game.Objects.GetListID(C4D_Goal,cnt)); cnt++)
 	{
 		// determine if the goal is fulfilled - do the calls even if the menu is not to be opened to ensure synchronization
 		bool fFulfilled = false;;
-		C4Object *pObj = C4Id2Def(idGoal) ? ::Objects.Find(Game.Definitions.ID2Def(idGoal)) : nullptr;
+		C4Object *pObj = C4Id2Def(idGoal) ? Game.Objects.Find(Game.Definitions.ID2Def(idGoal)) : nullptr;
 		if (pObj)
 		{
 			// Check fulfilled per player, this enables the possibility of rivalry.
@@ -283,7 +283,7 @@ void C4RoundResults::EvaluateGoals(C4IDList &GoalList, C4IDList &FulfilledGoalLi
 void C4RoundResults::EvaluateGame()
 {
 	// set game data
-	C4Player *pFirstLocalPlayer = ::Players.GetLocalByIndex(0);
+	C4Player *pFirstLocalPlayer = Game.Players.GetLocalByIndex(0);
 	int32_t iFirstLocalPlayer = pFirstLocalPlayer ? pFirstLocalPlayer->Number : NO_OWNER;
 	EvaluateGoals(Goals, FulfilledGoals, iFirstLocalPlayer);
 	iPlayingTime = Game.Time;

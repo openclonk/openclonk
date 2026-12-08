@@ -123,6 +123,9 @@ C4Game::C4Game():
 		pMapScript(std::make_unique<C4MapScriptHost>()),
 		pMaterialMap(std::make_unique<C4MaterialMap>()),
 		pTextureMap(std::make_unique<C4TextureMap>()),
+		pLandscape(std::make_unique<C4Landscape>()),
+		pObjects(std::make_unique<C4GameObjects>()),
+		pPlayers(std::make_unique<C4PlayerList>()),
 		pMouseControl(std::make_unique<C4MouseControl>()),
 		MessageInput(*pMessageInput),
 		Weather(*pWeather),
@@ -133,6 +136,9 @@ C4Game::C4Game():
 		MapScript(*pMapScript),
 		MaterialMap(*pMaterialMap),
 		TextureMap(*pTextureMap),
+		Landscape(*pLandscape),
+		Objects(*pObjects),
+		Players(*pPlayers),
 		MouseControl(*pMouseControl),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
@@ -1183,11 +1189,11 @@ void C4Game::ClearObjectPtrs(C4Object *to_obj)
 void C4Game::ClearPointers(C4Object * obj)
 {
 	C4AulScriptEngine::Active().AulExec.ClearPointers(obj);
-	::Objects.ForeObjects.ClearPointers(obj);
+	Objects.ForeObjects.ClearPointers(obj);
 	Messages.ClearPointers(obj);
 	ClearObjectPtrs(obj);
 	Application.SoundSystem.ClearPointers(obj);
-	::Players.ClearPointers(obj);
+	Players.ClearPointers(obj);
 	Application.Viewports.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);
 	::Console.ClearPointers(obj);
@@ -1205,7 +1211,7 @@ void C4Game::ClearPointers(C4Object * obj)
 	{
 		C4AulScriptEngine::Active().GameScript.pScenarioEffects->ClearPointers(obj);
 	}
-	::Landscape.ClearPointers(obj);
+	Landscape.ClearPointers(obj);
 }
 
 bool C4Game::TogglePause()
@@ -1365,7 +1371,7 @@ C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
 void C4Game::DeleteObjects(bool delete_inactive)
 {
 	// del any objects
-	::Objects.DeleteObjects(delete_inactive);
+	Objects.DeleteObjects(delete_inactive);
 	// reset resort flag
 	fResortAnyObject = false;
 }
@@ -1486,7 +1492,7 @@ C4Object* C4Game::FindConstuctionSiteBlock(int32_t x, int32_t y, int32_t wdt, in
 	search_area.Wdt = wdt;
 	search_area.Hgt = hgt;
 
-	C4LArea Area(&::Objects.Sectors, x, y, wdt, hgt);
+	C4LArea Area(&Objects.Sectors, x, y, wdt, hgt);
 	C4LSector *sector;
 
 	for (C4ObjectList *objects = Area.FirstObjectShapes(&sector); sector; objects = Area.NextObjectShapes(objects, &sector))
@@ -1598,13 +1604,13 @@ C4Object *C4Game::FindVisObject(float x, float y, int32_t player_nr, const C4Fac
 	// -- can't really do that, since sectors ignore parallaxity, etc.
 	// determine layer to search in
 	C4Object *layer_object = nullptr;
-	C4Player *player = ::Players.Get(player_nr);
+	C4Player *player = Players.Get(player_nr);
 	if (player && player->Cursor)
 	{
 		layer_object = player->Cursor->Layer;
 	}
 	// scan all object lists separately
-	C4ObjectList *obj_list = &::Objects.ForeObjects;
+	C4ObjectList *obj_list = &Objects.ForeObjects;
 	while (obj_list)
 	{
 		// Scan all objects in list
@@ -1626,12 +1632,12 @@ C4Object *C4Game::FindVisObject(float x, float y, int32_t player_nr, const C4Fac
 									// except for GUI: GUI always visible
 								{
 									if (obj->Layer != layer_object)
-										if (obj_list != &::Objects.ForeObjects)
+										if (obj_list != &Objects.ForeObjects)
 											continue;
 									// Area
 									// get object position
 									float obj_x, obj_y, check_x, check_y;
-									if (obj_list == &::Objects.ForeObjects)
+									if (obj_list == &Objects.ForeObjects)
 									{
 										// object position for HUD object
 										check_x = gui_x; check_y = gui_y;
@@ -1650,7 +1656,7 @@ C4Object *C4Game::FindVisObject(float x, float y, int32_t player_nr, const C4Fac
 								}
 		}
 		// next list
-		if (obj_list == &::Objects.ForeObjects)
+		if (obj_list == &Objects.ForeObjects)
 		{
 			obj_list = &Objects;
 		}
@@ -2252,7 +2258,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 
 bool C4Game::CompileRuntimeData(C4Group &group, InitMode init_mode, bool exact, bool sync, C4ValueNumbers * numbers)
 {
-	::Objects.Clear(init_mode != IM_Section);
+	Objects.Clear(init_mode != IM_Section);
 	GameText.Load(group, C4CFN_Game);
 	CompileSettings Settings(init_mode, false, exact, sync);
 	// C4Game is not defaulted on compilation.
@@ -2550,7 +2556,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 
 bool LandscapeFree(int32_t x, int32_t y)
 {
-	return ::Landscape.IsInsideAndNotSolid(x, y);
+	return Game.Landscape.IsInsideAndNotSolid(x, y);
 }
 
 static void FileMonitorCallback(const char * file, const char * extrafile)
@@ -3255,7 +3261,7 @@ bool C4Game::ReLinkScriptEngine()
 	C4AulScriptEngine::Active().ReLink(&Definitions);
 
 	// update effect pointers
-	::Objects.UpdateScriptPointers();
+	Objects.UpdateScriptPointers();
 
 	// update material pointers
 	MaterialMap.UpdateScriptPointers();
@@ -3471,8 +3477,8 @@ bool C4Game::PlaceInEarth(C4ID id)
 	int32_t cnt, tx, ty;
 	for (cnt = 0; cnt < 35; cnt++) // cheap trys
 	{
-		tx = Random(::Landscape.GetWidth());
-		ty = Random(::Landscape.GetHeight());
+		tx = Random(Landscape.GetWidth());
+		ty = Random(Landscape.GetHeight());
 		if (GBackMat(tx, ty) == MEarth)
 		{
 			if (CreateObject(id, nullptr, NO_OWNER, tx, ty, Random(360)))
@@ -3545,7 +3551,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 			// Above tunnel
 			while ((iTy > 0) && Landscape.GetBackPix(iTx, iTy) == 0) iTy--;
 			// Above semi solid
-			if (!AboveSemiSolid(iTx, iTy) || !Inside<int32_t>(iTy, 50,::Landscape.GetHeight()-50))
+			if (!AboveSemiSolid(iTx, iTy) || !Inside<int32_t>(iTy, 50,Landscape.GetHeight()-50))
 				continue;
 			// Still inside bounds?
 			if (!PlaceVegetation_IsPosInBounds(iTx, iTy, x, y, wdt, hgt, shape_proplist)) continue;
@@ -3614,7 +3620,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 			// Random hit within target area
 			if (!PlaceVegetation_GetRandomPoint(x, y, wdt, hgt, shape_proplist, out_pos_proplist, &iTx, &iTy)) break;
 			// Above semi solid
-			if (!AboveSemiSolid(iTx, iTy) || !Inside<int32_t>(iTy, 50,::Landscape.GetHeight()-50))
+			if (!AboveSemiSolid(iTx, iTy) || !Inside<int32_t>(iTy, 50,Landscape.GetHeight()-50))
 				continue;
 			// Free above
 			if (GBackSemiSolid(iTx, iTy-pDef->Shape.Hgt) || GBackSemiSolid(iTx, iTy-pDef->Shape.Hgt/2))
@@ -3651,12 +3657,12 @@ C4Object* C4Game::PlaceAnimal(C4PropList* PropList)
 	{
 		// Running free
 	case C4D_Place_Surface:
-		iX = Random(::Landscape.GetWidth()); iY = Random(::Landscape.GetHeight());
+		iX = Random(Landscape.GetWidth()); iY = Random(Landscape.GetHeight());
 		if (!FindSolidGround(iX, iY, pDef->Shape.Wdt)) return nullptr;
 		break;
 		// In liquid
 	case C4D_Place_Liquid:
-		iX = Random(::Landscape.GetWidth()); iY = Random(::Landscape.GetHeight());
+		iX = Random(Landscape.GetWidth()); iY = Random(Landscape.GetHeight());
 		if (!FindSurfaceLiquid(iX, iY, pDef->Shape.Wdt, pDef->Shape.Hgt))
 			if (!FindLiquid(iX, iY, pDef->Shape.Wdt, pDef->Shape.Hgt))
 				return nullptr;
@@ -3664,8 +3670,8 @@ C4Object* C4Game::PlaceAnimal(C4PropList* PropList)
 		break;
 		// Floating in air
 	case C4D_Place_Air:
-		iX = Random(::Landscape.GetWidth());
-		for (iY = 0; (iY<::Landscape.GetHeight()) && !GBackSemiSolid(iX, iY); iY++) {}
+		iX = Random(Landscape.GetWidth());
+		for (iY = 0; (iY<Landscape.GetHeight()) && !GBackSemiSolid(iX, iY); iY++) {}
 		if (iY <= 0) return nullptr;
 		iY = Random(iY);
 		break;
@@ -3682,7 +3688,7 @@ void C4Game::InitInEarth()
 	int32_t cnt, vidnum;
 	C4ID vidlist[maxvid];
 	// Amount
-	int32_t amt=(::Landscape.GetWidth()*::Landscape.GetHeight()/5000)*C4S.Landscape.InEarthLevel.Evaluate()/100;
+	int32_t amt=(Landscape.GetWidth()*Landscape.GetHeight()/5000)*C4S.Landscape.InEarthLevel.Evaluate()/100;
 	// List all valid IDs from C4S
 	vidnum = ListExpandValids(C4S.Landscape.InEarth, vidlist, maxvid);
 	// Place
@@ -3698,7 +3704,7 @@ void C4Game::InitVegetation()
 	int32_t cnt, vidnum;
 	C4ID vidlist[maxvid];
 	// Amount
-	int32_t amt=(::Landscape.GetWidth()/50)*C4S.Landscape.VegLevel.Evaluate()/100;
+	int32_t amt=(Landscape.GetWidth()/50)*C4S.Landscape.VegLevel.Evaluate()/100;
 	// Get percentage vidlist from C4S
 	vidnum = ListExpandValids(C4S.Landscape.Vegetation, vidlist, maxvid);
 	// Place vegetation
@@ -3706,7 +3712,7 @@ void C4Game::InitVegetation()
 	{
 		for (cnt = 0; cnt < amt; cnt++)
 		{
-			PlaceVegetation(C4Id2Def(vidlist[Random(vidnum)]),0, 0,::Landscape.GetWidth(),::Landscape.GetHeight(),-1, nullptr, nullptr);
+			PlaceVegetation(C4Id2Def(vidlist[Random(vidnum)]),0, 0,Landscape.GetWidth(),Landscape.GetHeight(),-1, nullptr, nullptr);
 		}
 	}
 }
@@ -3989,7 +3995,7 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 void C4Game::OnPlayerJoinFinished()
 {
 	// Do the InitializePlayers callback once all player joins have finished with at least one human player
-	if (!InitialPlayersJoined && !PlayerInfos.GetJoinPendingPlayerCount() && !::Players.HasPlayerInTeamSelection() && (::Players.GetCount(C4PT_User) > 0))
+	if (!InitialPlayersJoined && !PlayerInfos.GetJoinPendingPlayerCount() && !Players.HasPlayerInTeamSelection() && (Players.GetCount(C4PT_User) > 0))
 	{
 		InitialPlayersJoined = true;
 		GRBroadcast(PSF_InitializePlayers);
@@ -4290,7 +4296,7 @@ bool C4Game::CheckObjectEnumeration()
 				maxNumber = obj->Number;
 			}
 			// Duplicate
-			for (C4Object *other : Objects)
+			for (C4Object *other : Game.Objects)
 			{
 				if (other != obj)
 				{
@@ -4301,7 +4307,7 @@ bool C4Game::CheckObjectEnumeration()
 					}
 				}
 			}
-			for (C4Object *inactive : Objects.InactiveObjects)
+			for (C4Object *inactive : Game.Objects.InactiveObjects)
 			{
 				if (inactive != obj)
 				{
@@ -4657,7 +4663,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		InitGameFinal(IM_ReInit);
 		// Extra InitializePlayers callback on the already-joined players to start intros, etc.
 		// (unless the call is still pending - can happen if section is loaded during player join)
-		if (::Game.InitialPlayersJoined && ::Players.GetCount())
+		if (::Game.InitialPlayersJoined && Players.GetCount())
 		{
 			::Game.GRBroadcast(PSF_InitializePlayers);
 		}
@@ -4694,7 +4700,7 @@ bool C4Game::ActivateMenu(const char *command)
 		return false;
 	}
 	// forward to primary player
-	C4Player *player = ::Players.GetLocalByIndex(0);
+	C4Player *player = Players.GetLocalByIndex(0);
 	if (!player)
 	{
 		return false;
@@ -4719,7 +4725,7 @@ void C4Game::Abort(bool approval_given)
 			Network.Vote(VT_Cancel);
 			return;
 		}
-		if (!Control.isCtrlHost() && !Game.GameOver && ::Players.GetLocalByIndex(0))
+		if (!Control.isCtrlHost() && !Game.GameOver && Players.GetLocalByIndex(0))
 		{
 			Network.Vote(VT_Kick, true, Control.ClientID());
 			return;
@@ -4933,7 +4939,7 @@ C4Value C4Game::GRBroadcast(const char *function, C4AulParSet *pars, bool pass_e
 	}
 
 	// call objects first - scenario script might overwrite hostility, etc...
-	C4Value result = ::Objects.GRBroadcast(func.c_str(), pars, pass_error, reject_test);
+	C4Value result = Objects.GRBroadcast(func.c_str(), pars, pass_error, reject_test);
 	// rejection tests abort on first nonzero result
 	if (reject_test && !!result)
 	{

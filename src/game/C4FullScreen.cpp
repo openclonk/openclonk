@@ -102,7 +102,7 @@ bool C4FullScreen::ViewportCheck()
 			// Film mode: create viewport for first player (instead of no-owner)
 			if (is_film_mode)
 			{
-				if ((player = ::Players.First))
+				if ((player = Game.Players.First))
 				{
 					player_count = player->Number;
 				}
@@ -140,7 +140,7 @@ bool C4FullScreen::ViewportCheck()
 	else
 	{
 		// movie mode: player present, and no valid viewport assigned?
-		if (Game.C4S.Head.Replay && Game.C4S.Head.Film && (player = ::Players.First))
+		if (Game.C4S.Head.Replay && Game.C4S.Head.Film && (player = Game.Players.First))
 		{
 			// assign viewport to joined player
 			no_owner_viewport->Init(player->Number, true);
@@ -155,7 +155,7 @@ bool C4FullScreen::KeyEscape()
 	// Close any open local player menu before falling back to the abort dialog.
 	bool closedMenu = false;
 	const int32_t cancelCtrl = ::Game.PlayerControlDefs.GetControlIndexByIdentifier("CancelMenu");
-	for (C4Player *pPlr = ::Players.First; pPlr; pPlr = pPlr->Next)
+	for (C4Player *pPlr = Game.Players.First; pPlr; pPlr = pPlr->Next)
 	{
 		if (!pPlr->LocalControl) continue;
 		if (pPlr->Menu.IsActive())

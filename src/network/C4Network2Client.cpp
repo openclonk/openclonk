@@ -668,7 +668,7 @@ void C4Network2ClientList::UpdateClientActivity()
 {
 	for (C4Network2Client *pClient = pFirst; pClient; pClient = pClient->getNext())
 		if (pClient->isActivated())
-			if (::Players.GetAtClient(pClient->getID()))
+			if (Game.Players.GetAtClient(pClient->getID()))
 				pClient->SetLastActivity(Game.FrameCounter);
 }
 

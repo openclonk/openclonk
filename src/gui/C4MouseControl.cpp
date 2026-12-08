@@ -165,7 +165,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	// Check player
 	if (Player>NO_OWNER)
 	{
-		pPlayer=::Players.Get(Player);
+		pPlayer=Game.Players.Get(Player);
 		if (!pPlayer) { Active=false; return; }
 	}
 	else
@@ -283,7 +283,7 @@ void C4MouseControl::DoMoveInput()
 	// current mouse move to input queue
 	// do sanity checks
 	if (!Active || !fMouseOwned) return;
-	if (!(pPlayer=::Players.Get(Player))) return;
+	if (!(pPlayer=Game.Players.Get(Player))) return;
 	if (!pPlayer->ControlSet) return;
 	if (!pPlayer->ControlSet->IsMouseControlAssigned(C4MC_Button_None)) return;
 	pPlayer->Control.DoMouseInput(0 /* only 1 mouse supported so far */, C4MC_Button_None, GameX, GameY, GuiX, GuiY, (ControlDown && MK_CONTROL) | (ShiftDown && MK_SHIFT) | (AltDown && MK_ALT));
@@ -521,7 +521,7 @@ void C4MouseControl::UpdateCursorTarget()
 		// selectable objects around. If it turns out to be a problem we might want to
 		// deduce these hover callbacks client-side instead.
 		// Or, make sure to send this at most once per control frame.
-		Game.Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::Hover(::Players.Get(Player), TargetObject, OldTargetObject, DragObject));
+		Game.Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::Hover(Game.Players.Get(Player), TargetObject, OldTargetObject, DragObject));
 	}
 }
 
@@ -533,7 +533,7 @@ int32_t C4MouseControl::UpdateSingleSelection()
 
 	// Cursor has moved off single object (or target object) selection: clear selection
 	else if (Selection.GetObject())
-		if (::Players.Get(Player)->ObjectInCrew(Selection.GetObject())
+		if (Game.Players.Get(Player)->ObjectInCrew(Selection.GetObject())
 		    || (Selection.GetObject()->Category & C4D_MouseSelect))
 			Selection.Clear();
 
@@ -728,11 +728,11 @@ void C4MouseControl::ButtonUpDragScript()
 	if (DropObject && (~DropObject->GetPropertyInt(P_MouseDrag) & C4MC_MD_DropTarget))
 		DropObject = nullptr;
 	// no commands if player is eliminated or doesn't exist any more
-	C4Player *pPlr = ::Players.Get(Player);
+	C4Player *pPlr = Game.Players.Get(Player);
 	if (!pPlr || pPlr->Eliminated) return;
 	// todo: Perform drag/drop validity check
 	// now drag/drop is handled by script
-	Game.Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::DragDrop(::Players.Get(Player), DropObject, DragObject));
+	Game.Input.Add(CID_PlrMouseMove, C4ControlPlayerMouse::DragDrop(Game.Players.Get(Player), DropObject, DragObject));
 }
 
 void C4MouseControl::RightUpDragNone()
@@ -756,7 +756,7 @@ void C4MouseControl::UpdateFogOfWar()
 	// Check for fog of war
 	// TODO: Check C4FoWRegion... should maybe be passed as a parameter?
 	// Application.pDraw->GetFoW() might not be current at this time.
-	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */GameX<0 || GameY<0 || int32_t(GameX)>=::Landscape.GetWidth() || int32_t(GameY)>=::Landscape.GetHeight())
+	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */GameX<0 || GameY<0 || int32_t(GameX)>=Game.Landscape.GetWidth() || int32_t(GameY)>=Game.Landscape.GetHeight())
 	{
 		FogOfWar=true;
 		// allow dragging, scrolling, region selection and manipulations of objects not affected by FoW

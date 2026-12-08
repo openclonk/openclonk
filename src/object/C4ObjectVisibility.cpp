@@ -18,6 +18,7 @@
 /* Logic for C4Object: Light, audibility, visibility */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 
@@ -57,7 +58,7 @@ bool C4Object::SetLightColor(uint32_t iValue)
 
 void C4Object::UpdateLight()
 {
-	if (Landscape.HasFoW()) Landscape.GetFoW()->Add(this);
+	if (Game.Landscape.HasFoW()) Game.Landscape.GetFoW()->Add(this);
 }
 
 void C4Object::SetAudibilityAt(C4TargetFacet &cgo, int32_t iX, int32_t iY, int32_t player)

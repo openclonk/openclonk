@@ -174,7 +174,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	if (Def->ColorByOwner)
 	{
 		if (ValidPlr(Owner))
-			Color=::Players.Get(Owner)->ColorDw;
+			Color=Game.Players.Get(Owner)->ColorDw;
 		else
 			Color=0xff; // no-owner color: blue
 	}
@@ -204,7 +204,7 @@ C4Object::~C4Object()
 
 #if defined(_DEBUG)
 	// debug: mustn't be listed in any list now
-	::Objects.Sectors.AssertObjectNotInList(this);
+	Game.Objects.Sectors.AssertObjectNotInList(this);
 #endif
 }
 
@@ -281,9 +281,9 @@ void C4Object::AssignRemoval(bool exit_contents)
 	if (Status == C4OS_INACTIVE)
 	{
 		// Object was inactive: activate first, then delete
-		::Objects.InactiveObjects.Remove(this);
+		Game.Objects.InactiveObjects.Remove(this);
 		Status = C4OS_NORMAL;
-		::Objects.Add(this);
+		Game.Objects.Add(this);
 	}
 
 	Status = C4OS_DELETED;
@@ -496,7 +496,7 @@ void C4Object::AssignDeath(bool fForced)
 		Info->Retire();
 	}
 	// Remove from crew/cursor/view
-	C4Player *pPlr = ::Players.Get(Owner);
+	C4Player *pPlr = Game.Players.Get(Owner);
 	if (pPlr) pPlr->ClearPointers(this, true);
 	// Remove from light sources
 	SetLightRange(0,0);
@@ -548,7 +548,7 @@ bool C4Object::ChangeDef(C4ID idNew)
 	// an object may have newly become an ColorByOwner-object
 	// if it had been ColorByOwner, but is not now, this will be caught in UpdateGraphics()
 	if (!Color && ValidPlr(Owner))
-		Color=::Players.Get(Owner)->ColorDw;
+		Color=Game.Players.Get(Owner)->ColorDw;
 	if (!Def->Rotateable) { fix_r=rdir=Fix0; }
 	// Reset solid mask
 	SolidMask=Def->SolidMask;
@@ -564,7 +564,7 @@ bool C4Object::ChangeDef(C4ID idNew)
 		C4AulScriptEngine::Active().pGlobalEffects->OnObjectChangedDef(this);
 	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
 		C4AulScriptEngine::Active().GameScript.pScenarioEffects->OnObjectChangedDef(this);
-	for (C4Object *obj : Objects)
+	for (C4Object *obj : Game.Objects)
 		if (obj->pEffects) obj->pEffects->OnObjectChangedDef(this);
 	// Containment (no Entrance)
 	if (pContainer) Enter(pContainer,false);
@@ -739,7 +739,7 @@ std::string C4Object::GetDataString()
 	if (ValidPlr(Owner))
 	{
 		Output += "\n";
-		Output += FormatString(LoadResStr("IDS_CNS_OWNER"),::Players.Get(Owner)->GetName());
+		Output += FormatString(LoadResStr("IDS_CNS_OWNER"),Game.Players.Get(Owner)->GetName());
 	}
 	// Contents
 	if (Contents.ObjectCount())
@@ -1052,11 +1052,11 @@ bool C4Object::AssignInfo()
 {
 	if (Info || !ValidPlr(Owner)) return false;
 	// In crew list?
-	C4Player *pPlr = ::Players.Get(Owner);
+	C4Player *pPlr = Game.Players.Get(Owner);
 	if (pPlr->Crew.GetLink(this))
 	{
 		// Register with player
-		if (!::Players.Get(Owner)->MakeCrewMember(this, true, false))
+		if (!Game.Players.Get(Owner)->MakeCrewMember(this, true, false))
 			pPlr->Crew.Remove(this);
 		return true;
 	}
@@ -1066,12 +1066,12 @@ bool C4Object::AssignInfo()
 	// or c) The clonk belongs to a script player that's restored without Game.txt
 	else if (!nInfo.empty())
 	{
-		if (!::Players.Get(Owner)->MakeCrewMember(this, true, false))
+		if (!Game.Players.Get(Owner)->MakeCrewMember(this, true, false))
 			return false;
 		// Dead and gone (info flags, remove from crew/cursor)
 		if (!Alive)
 		{
-			if (ValidPlr(Owner)) ::Players.Get(Owner)->ClearPointers(this, true);
+			if (ValidPlr(Owner)) Game.Players.Get(Owner)->ClearPointers(this, true);
 		}
 		return true;
 	}
@@ -1140,7 +1140,7 @@ bool C4Object::SetOwner(int32_t iOwner)
 	if (iOwner != NO_OWNER)
 		if (GetGraphics()->IsColorByOwner())
 		{
-			Color=::Players.Get(iOwner)->ColorDw;
+			Color=Game.Players.Get(iOwner)->ColorDw;
 			UpdateFace(false);
 		}
 	// no change?
@@ -1172,8 +1172,8 @@ bool C4Object::GrabInfo(C4Object *pFrom)
 		ClearInfo (Info);
 	}
 	// remove objects from any owning crews
-	::Players.ClearPointers(pFrom);
-	::Players.ClearPointers(this);
+	Game.Players.ClearPointers(pFrom);
+	Game.Players.ClearPointers(this);
 	// set info
 	Info = pFrom->Info; pFrom->ClearInfo (pFrom->Info);
 	// set name
@@ -1183,7 +1183,7 @@ bool C4Object::GrabInfo(C4Object *pFrom)
 	// if alive, recruit to new crew
 	if (Alive) Info->Recruit();
 	// make new crew member
-	C4Player *pPlr = ::Players.Get(Owner);
+	C4Player *pPlr = Game.Players.Get(Owner);
 	if (pPlr) pPlr->MakeCrewMember(this);
 	// done, success
 	return true;
@@ -1208,9 +1208,9 @@ void C4Object::UnSelect()
 bool C4Object::StatusActivate()
 {
 	// readd to main list
-	::Objects.InactiveObjects.Remove(this);
+	Game.Objects.InactiveObjects.Remove(this);
 	Status = C4OS_NORMAL;
-	::Objects.Add(this);
+	Game.Objects.Add(this);
 	// update some values
 	UpdateGraphics(false);
 	UpdateFace(true);
@@ -1227,10 +1227,10 @@ bool C4Object::StatusDeactivate(bool fClearPointers)
 	ClearParticleLists();
 
 	// put into inactive list
-	::Objects.Remove(this);
+	Game.Objects.Remove(this);
 	Status = C4OS_INACTIVE;
-	if (Landscape.HasFoW()) Landscape.GetFoW()->Remove(this);
-	::Objects.InactiveObjects.Add(this, C4ObjectList::stMain);
+	if (Game.Landscape.HasFoW()) Game.Landscape.GetFoW()->Remove(this);
+	Game.Objects.InactiveObjects.Add(this, C4ObjectList::stMain);
 	// if desired, clear game pointers
 	if (fClearPointers)
 	{
@@ -1289,7 +1289,7 @@ bool C4Object::IsPlayerObject(int32_t iPlayerNumber) const
 	// and crew objects
 	if (fAnyPlr || Owner == iPlayerNumber)
 	{
-		C4Player *pOwner = ::Players.Get(Owner);
+		C4Player *pOwner = Game.Players.Get(Owner);
 		if (pOwner)
 		{
 			if (pOwner && pOwner->Crew.IsContained(this)) return true;
@@ -1310,7 +1310,7 @@ bool C4Object::IsUserPlayerObject()
 	// must be a player object at all
 	if (!IsPlayerObject()) return false;
 	// and the owner must not be a script player
-	C4Player *pOwner = ::Players.Get(Owner);
+	C4Player *pOwner = Game.Players.Get(Owner);
 	if (!pOwner || pOwner->GetType() != C4PT_User) return false;
 	// otherwise, it's a user playeer object
 	return true;

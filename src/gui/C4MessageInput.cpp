@@ -83,7 +83,7 @@ void C4ChatInputDialog::OnChatCancel()
 	if (fObjInput)
 	{
 		// check if the target input is still valid
-		C4Player *pPlr = ::Players.Get(iPlr);
+		C4Player *pPlr = Game.Players.Get(iPlr);
 		if (!pPlr) return;
 		if (pPlr->MarkMessageBoardQueryAnswered(pTarget))
 		{
@@ -119,7 +119,7 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 	{
 		fProcessed = true;
 		// check if the target input is still valid
-		C4Player *pPlr = ::Players.Get(iPlr);
+		C4Player *pPlr = Game.Players.Get(iPlr);
 		if (!pPlr) return C4GUI::Edit::IR_CloseDlg;
 		if (!pPlr->MarkMessageBoardQueryAnswered(pTarget))
 		{
@@ -209,7 +209,7 @@ bool C4ChatInputDialog::KeyCompleteNick()
 	std::string IncompleteNick;
 	// get current word in edit
 	if (!pEdit->GetCurrentWord(IncompleteNick)) return false;
-	C4Player *plr = ::Players.First;
+	C4Player *plr = Game.Players.First;
 	while (plr)
 	{
 		// Compare name and input
@@ -334,7 +334,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 		// get target name
 		std::string sTargetPlr(TextUntil(szText + 9, ' '));
 		// search player
-		C4Player *pToPlr = ::Players.GetByName(sTargetPlr.c_str());
+		C4Player *pToPlr = Game.Players.GetByName(sTargetPlr.c_str());
 		if (!pToPlr) return false;
 		// set
 		eMsgType = C4CMT_Private;
@@ -407,7 +407,7 @@ bool C4MessageInput::ProcessInput(const char *szText)
 			sMessage.assign(szMsg, std::max<ptrdiff_t>(0, std::min<ptrdiff_t>(C4MaxMessage, szEnd - szMsg + 1)));
 		}
 		// get sending player (if any)
-		C4Player *pPlr = Game.IsRunning ? ::Players.GetLocalByIndex(0) : nullptr;
+		C4Player *pPlr = Game.IsRunning ? Game.Players.GetLocalByIndex(0) : nullptr;
 		// send
 		::Control.DoInput(CID_Message,
 		                  std::make_unique<C4ControlMessage>(eMsgType, sMessage.c_str(), pPlr ? pPlr->Number : -1, iToPlayer),
@@ -670,7 +670,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 				return false;
 			}
 			// league: Kick needs voting
-			if (Game.Parameters.isLeague() && ::Players.GetAtClient(pClient->getID()))
+			if (Game.Parameters.isLeague() && Game.Players.GetAtClient(pClient->getID()))
 				::Network.Vote(VT_Kick, true, pClient->getID());
 			else
 				// add control
@@ -803,7 +803,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			// get player number of first local player; if multiple players
 			// share one computer, we can't distinguish between them anyway
 			int32_t player_num = NO_OWNER;
-			C4Player *player = ::Players.GetLocalByIndex(0);
+			C4Player *player = Game.Players.GetLocalByIndex(0);
 			if (player) player_num = player->Number;
 
 			// send command to network

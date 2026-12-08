@@ -94,7 +94,7 @@ bool C4Viewport::UpdateOutputSize(int32_t new_width, int32_t new_height)
 		pWindow->pSurface->UpdateSize(ViewWdt, ViewHgt);
 	}
 	// Update zoom limits based on new size
-	C4Player *player = ::Players.Get(Player);
+	C4Player *player = Game.Players.Get(Player);
 	if (player)
 	{
 		player->ZoomLimitsToViewport(this);
@@ -182,7 +182,7 @@ void C4Viewport::DrawOverlay(C4TargetFacet &cgo, const ZoomData &GameZoom)
 void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 {
 	// Get player
-	C4Player *player = ::Players.Get(Player);
+	C4Player *player = Game.Players.Get(Player);
 
 	// for menus, cgo is using GUI-syntax: TargetX/Y marks the drawing offset; x/y/Wdt/Hgt marks the offset rect
 	// Menus are GUI dialogs, so they use GUI coordinates (screen pixels divided by the GUI zoom)
@@ -297,7 +297,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// --- activate FoW here ---
 
 		// Render FoW only if active for player
-		C4Player *player = ::Players.Get(Player);
+		C4Player *player = Game.Players.Get(Player);
 		C4FoWRegion* FoW = nullptr;
 		if (player && player->fFogOfWar)
 		{
@@ -332,14 +332,14 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		Application.pDraw->SetFoW(FoW);
 
 		C4ST_STARTNEW(SkyStat, "C4Viewport::Draw: Sky")
-			::Landscape.GetSky().Draw(cgo);
+			Game.Landscape.GetSky().Draw(cgo);
 		C4ST_STOP(SkyStat)
 
-			::Objects.Draw(cgo, Player, -2147483647 - 1 /* INT32_MIN */, 0);
+			Game.Objects.Draw(cgo, Player, -2147483647 - 1 /* INT32_MIN */, 0);
 
 		// Draw Landscape
 		C4ST_STARTNEW(LandStat, "C4Viewport::Draw: Landscape")
-			::Landscape.Draw(cgo, FoW);
+			Game.Landscape.Draw(cgo, FoW);
 		C4ST_STOP(LandStat)
 
 		// draw PXS (unclipped!)
@@ -350,7 +350,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// Draw objects which are behind the particle plane.
 		const int particlePlane = 900;
 		C4ST_STARTNEW(ObjStat, "C4Viewport::Draw: Objects (1)")
-			::Objects.Draw(cgo, Player, 1, particlePlane);
+			Game.Objects.Draw(cgo, Player, 1, particlePlane);
 		C4ST_STOP(ObjStat)
 
 		// Draw global dynamic particles on a specific Plane
@@ -361,7 +361,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		// Now the remaining objects in front of the particles (e.g. GUI elements)
 		C4ST_STARTNEW(Obj2Stat, "C4Viewport::Draw: Objects (2)")
-			::Objects.Draw(cgo, Player, particlePlane + 1, 2147483647 /* INT32_MAX */);
+			Game.Objects.Draw(cgo, Player, particlePlane + 1, 2147483647 /* INT32_MAX */);
 		C4ST_STOP(Obj2Stat)
 
 		// Draw everything else without FoW
@@ -411,7 +411,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		last_gui_draw_cgo = gui_cgo;
 
 		// draw custom GUI objects
-		::Objects.ForeObjects.DrawIfCategory(gui_cgo, Player, C4D_Foreground, false);
+		Game.Objects.ForeObjects.DrawIfCategory(gui_cgo, Player, C4D_Foreground, false);
 
 		// Draw overlay
 		C4ST_STARTNEW(OvrStat, "C4Viewport::Draw: Overlay")
@@ -512,28 +512,28 @@ void C4Viewport::CalculateZoom()
 		InitZoom();
 	}
 
-	C4Player *player = Players.Get(Player);
+	C4Player *player = Game.Players.Get(Player);
 	if (player)
 	{
 		player->ZoomLimitsToViewport(this);
 	}
 	else
 	{
-		SetZoomLimits(0.8*std::min<float>(float(ViewWdt)/::Landscape.GetWidth(),float(ViewHgt)/::Landscape.GetHeight()), 8);
+		SetZoomLimits(0.8*std::min<float>(float(ViewWdt)/Game.Landscape.GetWidth(),float(ViewHgt)/Game.Landscape.GetHeight()), 8);
 	}
 
 }
 
 void C4Viewport::InitZoom()
 {
-	C4Player *player = Players.Get(Player);
+	C4Player *player = Game.Players.Get(Player);
 	if (player)
 	{
 		player->ZoomToViewport(this, true);
 	}
 	else
 	{
-		ZoomTarget = std::max<float>(float(ViewWdt)/::Landscape.GetWidth(), 1.0f);
+		ZoomTarget = std::max<float>(float(ViewWdt)/Game.Landscape.GetWidth(), 1.0f);
 		Zoom = ZoomTarget;
 	}
 }
@@ -699,7 +699,7 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 	assert(ZoomTarget > 0);
 
 	float ViewportScrollBorder = fIsNoOwnerViewport ? 0 : float(C4ViewportScrollBorder);
-	C4Player *player = ::Players.Get(Player);
+	C4Player *player = Game.Players.Get(Player);
 
 	// View position
 	if (PlayerLock && ValidPlr(Player))
@@ -725,22 +725,22 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 			{
 				extraBoundsX = std::min<float>(ViewportScrollBorder - targetCenterViewX, ViewportScrollBorder);
 			}
-			else if (targetCenterViewX >= ::Landscape.GetWidth() - ViewportScrollBorder)
+			else if (targetCenterViewX >= Game.Landscape.GetWidth() - ViewportScrollBorder)
 			{
-				extraBoundsX = std::min<float>(targetCenterViewX - ::Landscape.GetWidth(), 0) + ViewportScrollBorder;
+				extraBoundsX = std::min<float>(targetCenterViewX - Game.Landscape.GetWidth(), 0) + ViewportScrollBorder;
 			}
 			if (targetCenterViewY < ViewportScrollBorder)
 			{
 				extraBoundsY = std::min<float>(ViewportScrollBorder - targetCenterViewY, ViewportScrollBorder);
 			}
-			else if (targetCenterViewY >= ::Landscape.GetHeight() - ViewportScrollBorder)
+			else if (targetCenterViewY >= Game.Landscape.GetHeight() - ViewportScrollBorder)
 			{
-				extraBoundsY = std::min<float>(targetCenterViewY - ::Landscape.GetHeight(), 0) + ViewportScrollBorder;
+				extraBoundsY = std::min<float>(targetCenterViewY - Game.Landscape.GetHeight(), 0) + ViewportScrollBorder;
 			}
 		}
 
-		extraBoundsX = std::max(extraBoundsX, (ViewWdt/Zoom - ::Landscape.GetWidth())/2 + 1);
-		extraBoundsY = std::max(extraBoundsY, (ViewHgt/Zoom - ::Landscape.GetHeight())/2 + 1);
+		extraBoundsX = std::max(extraBoundsX, (ViewWdt/Zoom - Game.Landscape.GetWidth())/2 + 1);
+		extraBoundsY = std::max(extraBoundsY, (ViewHgt/Zoom - Game.Landscape.GetHeight())/2 + 1);
 
 		// add mouse auto scroll
 		if (player->MouseControl && Game.MouseControl.InitCentered && Config.Controls.MouseAutoScroll)
@@ -757,8 +757,8 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 			targetCenterViewY = Clamp(targetCenterViewY, targetCenterViewY - scrollRange, targetCenterViewY + scrollRange);
 		}
 		// bounds
-		targetCenterViewX = Clamp(targetCenterViewX, ViewWdt/Zoom/2 - extraBoundsX, ::Landscape.GetWidth() - ViewWdt/Zoom/2 + extraBoundsX);
-		targetCenterViewY = Clamp(targetCenterViewY, ViewHgt/Zoom/2 - extraBoundsY, ::Landscape.GetHeight() - ViewHgt/Zoom/2 + extraBoundsY);
+		targetCenterViewX = Clamp(targetCenterViewX, ViewWdt/Zoom/2 - extraBoundsX, Game.Landscape.GetWidth() - ViewWdt/Zoom/2 + extraBoundsX);
+		targetCenterViewY = Clamp(targetCenterViewY, ViewHgt/Zoom/2 - extraBoundsY, Game.Landscape.GetHeight() - ViewHgt/Zoom/2 + extraBoundsY);
 
 		targetViewX = targetCenterViewX - ViewWdt/Zoom/2 + viewOffsX;
 		targetViewY = targetCenterViewY - ViewHgt/Zoom/2 + viewOffsY;
@@ -793,20 +793,20 @@ void C4Viewport::CenterPosition()
 {
 	// center viewport position on map
 	// set center position (Zoom is 0 for empty viewports, e.g. on servers)
-	SetViewX(::Landscape.GetWidth()/2 + (Zoom ? ViewWdt/Zoom/2 : 0));
-	SetViewY(::Landscape.GetHeight()/2 + (Zoom ? ViewHgt/Zoom/2 : 0));
+	SetViewX(Game.Landscape.GetWidth()/2 + (Zoom ? ViewWdt/Zoom/2 : 0));
+	SetViewY(Game.Landscape.GetHeight()/2 + (Zoom ? ViewHgt/Zoom/2 : 0));
 }
 
 void C4Viewport::UpdateBordersX()
 {
 	BorderLeft = std::max(-GetViewX() * Zoom, 0.0f);
-	BorderRight = std::max(ViewWdt - ::Landscape.GetWidth() * Zoom + GetViewX() * Zoom, 0.0f);
+	BorderRight = std::max(ViewWdt - Game.Landscape.GetWidth() * Zoom + GetViewX() * Zoom, 0.0f);
 }
 
 void C4Viewport::UpdateBordersY()
 {
 	BorderTop = std::max(-GetViewY() * Zoom, 0.0f);
-	BorderBottom = std::max(ViewHgt - ::Landscape.GetHeight() * Zoom + GetViewY() * Zoom, 0.0f);
+	BorderBottom = std::max(ViewHgt - Game.Landscape.GetHeight() * Zoom + GetViewY() * Zoom, 0.0f);
 }
 
 void C4Viewport::DrawPlayerInfo(C4TargetFacet &cgo)
@@ -870,9 +870,9 @@ void C4Viewport::DisableFoW()
 
 void C4Viewport::EnableFoW()
 {
-	if (::Landscape.HasFoW() && Player != NO_OWNER)
+	if (Game.Landscape.HasFoW() && Player != NO_OWNER)
 	{
-		pFoW = std::make_unique<C4FoWRegion>(::Landscape.GetFoW(), ::Players.Get(Player));
+		pFoW = std::make_unique<C4FoWRegion>(Game.Landscape.GetFoW(), Game.Players.Get(Player));
 	}
 	else
 	{
@@ -885,7 +885,7 @@ extern int32_t DrawMessageOffset;
 void C4Viewport::DrawPlayerStartup(C4TargetFacet &cgo)
 {
 	C4Player *player;
-	if (!(player = ::Players.Get(Player)))
+	if (!(player = Game.Players.Get(Player)))
 	{
 		return;
 	}
@@ -928,13 +928,13 @@ void C4Viewport::SetViewX(float x)
 
 	if (fIsNoOwnerViewport)
 	{
-		if(::Landscape.GetWidth() < ViewWdt / Zoom)
+		if(Game.Landscape.GetWidth() < ViewWdt / Zoom)
 		{
-			viewX = ::Landscape.GetWidth()/2 - ViewWdt / Zoom / 2;
+			viewX = Game.Landscape.GetWidth()/2 - ViewWdt / Zoom / 2;
 		}
 		else
 		{
-			viewX = Clamp(x, 0.0f, ::Landscape.GetWidth() - ViewWdt / Zoom);
+			viewX = Clamp(x, 0.0f, Game.Landscape.GetWidth() - ViewWdt / Zoom);
 		}
 	}
 
@@ -947,13 +947,13 @@ void C4Viewport::SetViewY(float y)
 
 	if (fIsNoOwnerViewport)
 	{
-		if(::Landscape.GetHeight() < ViewHgt / Zoom)
+		if(Game.Landscape.GetHeight() < ViewHgt / Zoom)
 		{
-			viewY = ::Landscape.GetHeight()/2 - ViewHgt / Zoom / 2;
+			viewY = Game.Landscape.GetHeight()/2 - ViewHgt / Zoom / 2;
 		}
 		else
 		{
-			viewY = Clamp(y, 0.0f, ::Landscape.GetHeight() - ViewHgt / Zoom);
+			viewY = Clamp(y, 0.0f, Game.Landscape.GetHeight() - ViewHgt / Zoom);
 		}
 	}
 
@@ -987,7 +987,7 @@ void C4Viewport::SetOutputSize(int32_t draw_x, int32_t draw_y, int32_t out_x, in
 	ResetMenuPositions = true;
 	// player uses mouse control? then clip the cursor
 	C4Player *player;
-	if ((player = ::Players.Get(Player)))
+	if ((player = Game.Players.Get(Player)))
 	{
 		if (player->MouseControl)
 		{
@@ -1007,9 +1007,9 @@ void C4Viewport::NextPlayer()
 {
 	C4Player *player;
 	int32_t player_nr;
-	if (!(player = ::Players.Get(Player)))
+	if (!(player = Game.Players.Get(Player)))
 	{
-		if (!(player = ::Players.First))
+		if (!(player = Game.Players.First))
 		{
 			return;
 		}
@@ -1018,7 +1018,7 @@ void C4Viewport::NextPlayer()
 	{
 		if (Game.C4S.Head.Film && Game.C4S.Head.Replay)
 		{
-			player = ::Players.First; // cycle to first in film mode only; in network obs mode allow NO_OWNER-view
+			player = Game.Players.First; // cycle to first in film mode only; in network obs mode allow NO_OWNER-view
 		}
 	}
 	if (player)
@@ -1039,7 +1039,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 {
 	// check all associated menus
 	// Get player
-	C4Player *player = ::Players.Get(Player);
+	C4Player *player = Game.Players.Get(Player);
 	// Player eliminated: No menu
 	if (player && player->Eliminated)
 	{
@@ -1174,7 +1174,7 @@ bool C4ViewportList::CreateViewport(int32_t player_nr, bool silent)
 	// Viewports start off at centered position
 	viewport->CenterPosition();
 	// Initial player zoom and position to viewport (in case they were set early in InitializePlayer, loaded from savegame, etc.)
-	C4Player *player = ::Players.Get(player_nr);
+	C4Player *player = Game.Players.Get(player_nr);
 	if (player)
 	{
 		player->ZoomToViewport(viewport, true, false, false);
@@ -1409,8 +1409,8 @@ void C4ViewportList::SortViewportsByPlayerControl()
 		for (prev = nullptr, viewport = FirstViewport; viewport && (next = viewport->Next); viewport=next)
 		{
 			// Get players
-			player_a = ::Players.Get(viewport->Player);
-			player_b = ::Players.Get(next->Player);
+			player_a = Game.Players.Get(viewport->Player);
+			player_b = Game.Players.Get(next->Player);
 			// Swap order
 			if (player_a && player_b && player_a->ControlSet && player_b->ControlSet && ( player_a->ControlSet->GetLayoutOrder() > player_b->ControlSet->GetLayoutOrder() ))
 			{

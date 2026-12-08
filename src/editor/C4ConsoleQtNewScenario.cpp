@@ -42,7 +42,7 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo(C4ConsoleQtDefiniti
 C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 {
 	// Init as root: List definitions in root paths
-	// Objects.ocd is always there (even if not actually found) and always first
+	// Game.Objects.ocd is always there (even if not actually found) and always first
 	children.emplace_back(std::make_unique<DefFileInfo>(this, C4CFN_Objects, ""));
 	DefFileInfo *main_objects_def = children.back().get();
 	bool has_default_objects_found = false;

@@ -42,7 +42,7 @@ void C4Object::UpdatePos()
 	// Do *NOT* do this while initializing, because object cannot be sorted by main list
 	if (!Initializing && Status == C4OS_NORMAL)
 	{
-		::Objects.UpdatePos(this);
+		Game.Objects.UpdatePos(this);
 	}
 }
 
@@ -479,7 +479,7 @@ static void BubbleOut(int32_t tx, int32_t ty)
 		return;
 	}
 	// Enough bubbles out there already
-	if (::Objects.ObjectCount(C4ID::Bubble) >= 150)
+	if (Game.Objects.ObjectCount(C4ID::Bubble) >= 150)
 	{
 		return;
 	}
@@ -519,7 +519,7 @@ void C4Object::Splash()
 			{
 				C4Real xdir = C4REAL100(Random(151) - 75);
 				C4Real ydir = C4REAL100(-int32_t(Random(200)));
-				Game.PXS.Create(::Landscape.ExtractMaterial(tx, ty, false),
+				Game.PXS.Create(Game.Landscape.ExtractMaterial(tx, ty, false),
 							 itofix(tx), itofix(sy),
 							 xdir,
 							 ydir);

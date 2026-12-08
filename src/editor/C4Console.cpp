@@ -223,7 +223,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 
 	bool fOkay=true;
 	{
-		C4GameSaveScenario GameSave(!Console.Active || ::Landscape.GetMode() == LandscapeMode::Exact, false);
+		C4GameSaveScenario GameSave(!Console.Active || Game.Landscape.GetMode() == LandscapeMode::Exact, false);
 		if (!GameSave.Save(*save_target_group, false))
 			{ Out("Game::Save failed"); fOkay=false; }
 	}
@@ -461,7 +461,7 @@ bool C4Console::UpdateViewportMenu()
 {
 	if (!Active) return false;
 	ClearViewportMenu();
-	for (C4Player *pPlr=::Players.First; pPlr; pPlr=pPlr->Next)
+	for (C4Player *pPlr=Game.Players.First; pPlr; pPlr=pPlr->Next)
 	{
 		std::string sText = FormatString(LoadResStr("IDS_CNS_NEWPLRVIEWPORT"),pPlr->GetName());
 		C4ConsoleGUI::AddMenuItemForPlayer(pPlr, sText);
@@ -486,7 +486,7 @@ bool C4Console::UpdatePlayerMenu()
 {
 	if (!Active) return false;
 	ClearPlayerMenu();
-	for (C4Player *pPlr=::Players.First; pPlr; pPlr=pPlr->Next)
+	for (C4Player *pPlr=Game.Players.First; pPlr; pPlr=pPlr->Next)
 	{
 		std::string sText;
 		if (::Network.isEnabled())
@@ -525,13 +525,13 @@ void C4Console::PlayerJoin()
 			std::string f(c4pfile.c_str());
 			AppendBackslash(f); f += cptr;
 			cptr += std::strlen(cptr)+1;
-			::Players.JoinNew(f.c_str());
+			Game.Players.JoinNew(f.c_str());
 		}
 	}
 	// Single player
 	else
 	{
-		::Players.JoinNew(c4pfile.c_str());
+		Game.Players.JoinNew(c4pfile.c_str());
 	}
 }
 

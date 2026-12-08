@@ -252,7 +252,7 @@ void C4ObjectInfoList::DetachFromObjects()
 	C4ObjectInfo *cinf;
 	for (cinf = First; cinf; cinf = cinf->Next)
 	{
-		::Objects.ClearInfo(cinf);
+		Game.Objects.ClearInfo(cinf);
 	}
 }
 

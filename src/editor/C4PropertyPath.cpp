@@ -15,6 +15,7 @@
 */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "editor/C4PropertyPath.h"
 #include "script/C4Value.h"
 #include "object/C4Object.h"
@@ -236,7 +237,7 @@ void C4PropertyCollection::CollectPropLists(C4PropertyName prop, const C4Value &
 	Clear();
 	// Walk over game content and search for matching prop lists
 	// Walk in reverse because prop lists of more permanent objects are often assigned to temporary objects
-	for (C4Object *obj : ::Objects.reverse())
+	for (C4Object *obj : Game.Objects.reverse())
 	{
 		CollectPropLists(obj, C4PropertyPath(obj), prop, val, obj->GetName());
 		for (C4Effect *fx = obj->pEffects; fx; fx = fx->pNext)

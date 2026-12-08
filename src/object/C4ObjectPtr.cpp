@@ -16,6 +16,7 @@
 /* A convenient way to (de)serialize object pointers */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "object/C4ObjectPtr.h"
 
 #include "object/C4GameObjects.h"
@@ -51,7 +52,7 @@ void C4ObjectPtr::DenumeratePointers()
 	assert(!fDenumerated || !data.ptr);
 
 	assert(data.nptr < std::numeric_limits<int32_t>::max());
-	data.ptr = ::Objects.ObjectPointer(static_cast<int32_t>(data.nptr));
+	data.ptr = Game.Objects.ObjectPointer(static_cast<int32_t>(data.nptr));
 
 #ifndef NDEBUG
 	fDenumerated = true;

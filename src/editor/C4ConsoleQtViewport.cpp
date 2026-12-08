@@ -81,7 +81,7 @@ void C4ConsoleQtViewportView::AddSelectObjectContextEntry(C4Object *obj, QMenu *
 	QAction *select_object_action = new QAction(QString("%1 #%2 (%3/%4)").arg(obj->GetName()).arg(object_number).arg(obj->GetX()).arg(obj->GetY()), menu);
 	connect(select_object_action, &QAction::triggered, menu, [object_number]() {
 		bool add = !!(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier);
-		C4Object *obj = ::Objects.SafeObjectPointer(object_number);
+		C4Object *obj = Game.Objects.SafeObjectPointer(object_number);
 		if (obj) ::Console.EditCursor.DoContextObjsel(obj, !add);
 	});
 	menu->addAction(select_object_action);
@@ -135,7 +135,7 @@ void C4ConsoleQtViewportView::ShowContextMenu(const QPoint &pos)
 		pFO_conds.push_back(std::make_unique<C4FindObjectAtPoint>(x, y));
 		pFO_conds.push_back(std::make_unique<C4FindObjectContainer>(nullptr));
 		C4FindObjectAnd pFO(std::move(pFO_conds));
-		std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(::Objects, ::Objects.Sectors)); // needs freeing (single object ptr)
+		std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(Game.Objects, Game.Objects.Sectors)); // needs freeing (single object ptr)
 		int itemcount = atcursor->GetSize();
 		if (itemcount)
 		{
@@ -480,12 +480,12 @@ void C4ConsoleQtViewportScrollArea::ScrollBarsByViewPosition()
 {
 	++is_updating_scrollbars; // Do not shift view just from updating scroll bars
 	int x = viewport()->width() / cvp->GetZoom();
-	horizontalScrollBar()->setRange(0, ::Landscape.GetWidth() - x);
+	horizontalScrollBar()->setRange(0, Game.Landscape.GetWidth() - x);
 	horizontalScrollBar()->setPageStep(x);
 	horizontalScrollBar()->setValue(cvp->GetViewX());
 
 	int y = viewport()->height() / cvp->GetZoom();
-	verticalScrollBar()->setRange(0, ::Landscape.GetHeight() - y);
+	verticalScrollBar()->setRange(0, Game.Landscape.GetHeight() - y);
 	verticalScrollBar()->setPageStep(y);
 	verticalScrollBar()->setValue(cvp->GetViewY());
 	--is_updating_scrollbars;
@@ -509,7 +509,7 @@ C4ConsoleQtViewportDockWidget::C4ConsoleQtViewportDockWidget(C4ConsoleQtMainWind
 	: QDockWidget("", parent), main_window(main_window), cvp(cvp)
 {
 	// Translated title or player name
-	C4Player *plr = ::Players.Get(cvp->cvp->GetPlayer());
+	C4Player *plr = Game.Players.Get(cvp->cvp->GetPlayer());
 	setWindowTitle(plr ? plr->GetName() : LoadResStr("IDS_CNS_VIEWPORT"));
 	// Actual view container, wrapped in scrolling area
 	auto scrollarea = new C4ConsoleQtViewportScrollArea(this);

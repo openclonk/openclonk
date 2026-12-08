@@ -18,6 +18,7 @@
 /* Textures used by the landscape */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "landscape/C4TextureShape.h"
 
@@ -187,8 +188,8 @@ void C4TextureShape::Draw(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, i
 	// Add max polygon size because polygons may extent far onto outside pixels
 	int32_t x0 = std::max<int32_t>(0, iMapX*MapZoom + iOffX - GetMaxPolyWidth()),
 		y0 = std::max<int32_t>(0, iMapY*MapZoom + iOffY - GetMaxPolyHeight());
-	int32_t x1 = std::min<int32_t>(::Landscape.GetWidth(), x0 + iMapWdt*MapZoom + GetMaxPolyWidth() * 2),
-		y1 = std::min<int32_t>(::Landscape.GetHeight(), y0 + iMapHgt*MapZoom + GetMaxPolyHeight() * 2);
+	int32_t x1 = std::min<int32_t>(Game.Landscape.GetWidth(), x0 + iMapWdt*MapZoom + GetMaxPolyWidth() * 2),
+		y1 = std::min<int32_t>(Game.Landscape.GetHeight(), y0 + iMapHgt*MapZoom + GetMaxPolyHeight() * 2);
 	// Range in shape blocks.
 	// A shape block is the coverage of the size of one loaded shape data surface
 	int32_t rblock_x0 = x0 / data.Wdt;
@@ -278,7 +279,7 @@ void C4TextureShape::Draw(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, i
 			int32_t act = activation.Get(block_x, block_y, shape_idx, subblock_x, subblock_y, &pixBg);
 			if (!act || act < shape_pixnum[shape_idx] * min_overlap_ratio / 100) continue;
 			// Shape active at this pixel. Draw it.
-			::Landscape._SetPix2(x, y, iTexture, pixBg);
+			Game.Landscape._SetPix2(x, y, iTexture, pixBg);
 		}
 	}
 }

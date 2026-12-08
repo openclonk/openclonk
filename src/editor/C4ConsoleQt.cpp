@@ -240,7 +240,7 @@ void C4ConsoleGUI::DoEnableControls(bool fEnable)
 {
 	if (!Active) return;
 	state->SetEnabled(fEnable);
-	state->SetLandscapeMode(::Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes); // initial setting
+	state->SetLandscapeMode(Game.Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes); // initial setting
 	// If disabling controls, also stop translation editing
 	if (!fEnable) state->translation_overview_dialogue.reset();
 }
@@ -457,7 +457,7 @@ void C4ToolsDlg::UpdateIFTControls() { /* not using IFT */ }
 void C4ToolsDlg::UpdateLandscapeModeCtrls()
 {
 	// Update button down states for landscape mode
-	if (::Console.Active) ::Console.state->SetLandscapeMode(::Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes);
+	if (::Console.Active) ::Console.state->SetLandscapeMode(Game.Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes);
 }
 
 

@@ -1,5 +1,5 @@
 /*
- * mape - C4 Landscape.txt editor
+ * mape - C4 C4Landscape::Active().txt editor
  *
  * Copyright (c) 2005-2009, Armin Burgmeier
  *
@@ -210,7 +210,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 		if(!map) throw std::runtime_error("No map definition in source file");
 
 		// Setup the script engine if there is an algo=script overlay in the
-		// Landscape.txt file
+		// C4Landscape::Active().txt file
 		if(HasAlgoScript(mapgen.GetMap(nullptr)))
 		{
 			// Re-initialize script engine. Otherwise, we get a warning when the user

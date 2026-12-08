@@ -2786,7 +2786,7 @@ void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
 		// Only auto-focus freshly opened menus for gamepad players (unless they switched to mouse).
 		if (it != focusedSubwindows.end() && it->second.mouseClearedFocus)
 			return;
-		C4Player *plr = ::Players.Get(player);
+		C4Player *plr = Game.Players.Get(player);
 		if (!plr || !plr->pGamepad)
 			return;
 	}

@@ -217,7 +217,7 @@ bool C4PlayerList::Remove(int iPlayer, bool fDisconnect, bool fNoCalls)
 bool C4PlayerList::RemoveUnjoined(int32_t iPlayer)
 {
 	// Savegame resume missing player: Remove player objects only
-	for (C4Object *pObj : Objects)
+	for (C4Object *pObj : Game.Objects)
 		if (pObj->Status)
 			if (pObj->IsPlayerObject(iPlayer))
 				pObj->AssignRemoval(true);
@@ -269,7 +269,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	delete pPlr;
 
 	// Validate object owners
-	::Objects.ValidateOwners();
+	Game.Objects.ValidateOwners();
 
 	// Update console
 	Console.UpdateMenus();
@@ -664,11 +664,11 @@ void C4PlayerList::RecheckPlayerSort(C4Player *pForPlayer)
 
 int32_t ValidPlr(int32_t plr)
 {
-	return ::Players.Valid(plr);
+	return Game.Players.Valid(plr);
 }
 
 int32_t Hostile(int32_t plr1, int32_t plr2)
 {
-	return ::Players.Hostile(plr1,plr2);
+	return Game.Players.Hostile(plr1,plr2);
 }
 

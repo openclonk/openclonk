@@ -18,6 +18,7 @@
 /* A viewport to each player */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
@@ -69,7 +70,7 @@ void C4ViewportWindow::PerformUpdate()
 C4Window * C4ViewportWindow::Init(int32_t Player)
 {
 	C4Window* result;
-	const char * Title = Player == NO_OWNER ? LoadResStr("IDS_CNS_VIEWPORT") : ::Players.Get(Player)->GetName();
+	const char * Title = Player == NO_OWNER ? LoadResStr("IDS_CNS_VIEWPORT") : Game.Players.Get(Player)->GetName();
 	C4Rect r(0,0,800,500);
 	result = C4Window::Init(C4Window::W_Viewport, &Application, Title, &r);
 

@@ -691,7 +691,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 	int32_t mdens = std::min(C4MaterialMap::Active().Map[iPxsMat].Density, C4M_Solid);
 	int32_t max_upwards = 3;
 	bool was_pushed_upwards = false;
-	while (max_upwards-- && (::Landscape.GetDensity(iX, iY) >= mdens))
+	while (max_upwards-- && (C4Landscape::Active().GetDensity(iX, iY) >= mdens))
 	{
 		--iY;
 		was_pushed_upwards = true;
@@ -719,7 +719,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 	// Move by mat path/slide
 	int32_t iSlideX = iX, iSlideY = iY;
 	
-	if (!no_slide && ::Landscape.FindMatSlide(iSlideX,iSlideY,Sign(GravAccel),mdens,C4MaterialMap::Active().Map[iPxsMat].MaxSlide))
+	if (!no_slide && C4Landscape::Active().FindMatSlide(iSlideX,iSlideY,Sign(GravAccel),mdens,C4MaterialMap::Active().Map[iPxsMat].MaxSlide))
 	{
 		// Sliding on equal material: Move directly to optimize insertion of rain onto lakes
 		// Also move directly when shifted upwards to ensure movement on permamently moving SolidMask
@@ -731,7 +731,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 			if (was_pushed_upwards)
 			{
 				// When pushed upwards and slide was found into a target position, insert directly to allow additional PXS at same location to solidify in next position in same frame
-				if (::Landscape.GetDensity(iX, iY + Sign(GravAccel)) >= mdens)
+				if (C4Landscape::Active().GetDensity(iX, iY + Sign(GravAccel)) >= mdens)
 				{
 					return true;
 				}
@@ -813,7 +813,7 @@ bool C4MaterialMap::mrfPoof(C4MaterialReaction *pReaction, int32_t &iX, int32_t 
 	{
 	case meeMassMove: // MassMover-movement
 	case meePXSPos: // PXS check before movement: Kill both landscape and PXS mat
-		::Landscape.ExtractMaterial(iLSPosX,iLSPosY,false);
+		C4Landscape::Active().ExtractMaterial(iLSPosX,iLSPosY,false);
 		if (!Random(3)) Smoke(iX,iY,3);
 		if (!Random(3)) StartSoundEffectAt("Liquids::Pshshsh", iX, iY);
 		return true;
@@ -826,7 +826,7 @@ bool C4MaterialMap::mrfPoof(C4MaterialReaction *pReaction, int32_t &iX, int32_t 
 				// either splash or slide prevented interaction
 				return false;
 		// Always kill both landscape and PXS mat
-		::Landscape.ExtractMaterial(iLSPosX,iLSPosY,false);
+		C4Landscape::Active().ExtractMaterial(iLSPosX,iLSPosY,false);
 		if (!Random(3)) Smoke(iX,iY,3);
 		if (!Random(3)) StartSoundEffectAt("Liquids::Pshshsh", iX, iY);
 		return true;
@@ -853,8 +853,8 @@ bool C4MaterialMap::mrfCorrode(C4MaterialReaction *pReaction, int32_t &iX, int32
 			fDoCorrode = (d100 < C4MaterialMap::Active().Map[iPxsMat].Corrosive) && (d100 < C4MaterialMap::Active().Map[iLsMat].Corrode);
 		if (fDoCorrode)
 		{
-			::Landscape.ClearPix(iLSPosX,iLSPosY);
-			//::Landscape.CheckInstabilityRange(iLSPosX,iLSPosY); - more correct, but makes acid too effective as well
+			C4Landscape::Active().ClearPix(iLSPosX,iLSPosY);
+			//C4Landscape::Active().CheckInstabilityRange(iLSPosX,iLSPosY); - more correct, but makes acid too effective as well
 			if (!Random(5))
 			{
 				Smoke(iX, iY, 3 + Random(3));
@@ -880,8 +880,8 @@ bool C4MaterialMap::mrfCorrode(C4MaterialReaction *pReaction, int32_t &iX, int32
 			fDoCorrode = (d100 < C4MaterialMap::Active().Map[iPxsMat].Corrosive) && (d100 < C4MaterialMap::Active().Map[iLsMat].Corrode);
 		if (fDoCorrode)
 		{
-			::Landscape.ClearPix(iLSPosX,iLSPosY);
-			::Landscape.CheckInstabilityRange(iLSPosX,iLSPosY);
+			C4Landscape::Active().ClearPix(iLSPosX,iLSPosY);
+			C4Landscape::Active().CheckInstabilityRange(iLSPosX,iLSPosY);
 			if (!Random(5))
 			{
 				Smoke(iX,iY,3+Random(3));
@@ -890,7 +890,7 @@ bool C4MaterialMap::mrfCorrode(C4MaterialReaction *pReaction, int32_t &iX, int32
 			return true;
 		}
 		// Else: dead. Insert material here
-		::Landscape.InsertMaterial(iPxsMat,&iX,&iY);
+		C4Landscape::Active().InsertMaterial(iPxsMat,&iX,&iY);
 		return true;
 	}
 	}
@@ -906,7 +906,7 @@ bool C4MaterialMap::mrfIncinerate(C4MaterialReaction *pReaction, int32_t &iX, in
 	{
 	case meeMassMove: // MassMover-movement
 	case meePXSPos: // PXS check before movement
-		if (::Landscape.Incinerate(iX, iY, NO_OWNER)) return true;
+		if (C4Landscape::Active().Incinerate(iX, iY, NO_OWNER)) return true;
 		break;
 
 	case meePXSMove: // PXS movement
@@ -915,9 +915,9 @@ bool C4MaterialMap::mrfIncinerate(C4MaterialReaction *pReaction, int32_t &iX, in
 			// either splash or slide prevented interaction
 			return false;
 		// evaluate inflammation (should always succeed)
-		if (::Landscape.Incinerate(iX, iY, NO_OWNER)) return true;
+		if (C4Landscape::Active().Incinerate(iX, iY, NO_OWNER)) return true;
 		// Else: dead. Insert material here
-		::Landscape.InsertMaterial(iPxsMat,&iX,&iY);
+		C4Landscape::Active().InsertMaterial(iPxsMat,&iX,&iY);
 		return true;
 	}
 	// not handled
@@ -940,7 +940,7 @@ bool C4MaterialMap::mrfInsert(C4MaterialReaction *pReaction, int32_t &iX, int32_
 				// continue existing
 				return false;
 		// Else: dead. Insert material here
-		::Landscape.InsertMaterial(iPxsMat,&iX,&iY);
+		C4Landscape::Active().InsertMaterial(iPxsMat,&iX,&iY);
 		return true;
 	}
 

@@ -61,7 +61,7 @@ C4GoalDisplay::GoalPicture::GoalPicture(const C4Rect &rcBounds, C4ID idGoal, boo
 	{
 		Picture.Create(C4PictureSize, C4PictureSize);
 		// get an object instance to draw (optional; may be zero)
-		C4Object *pGoalObj = ::Objects.Find(pDrawDef);
+		C4Object *pGoalObj = Game.Objects.Find(pDrawDef);
 		// draw goal def!
 		pDrawDef->Draw(Picture, false, 0, pGoalObj);
 	}
@@ -316,7 +316,7 @@ void C4GameOverDlg::OnShown()
 	// close some other dialogs
 	Game.Scoreboard.HideDlg();
 	FullScreen.CloseMenu();
-	for (C4Player *plr = ::Players.First; plr; plr = plr->Next)
+	for (C4Player *plr = Game.Players.First; plr; plr = plr->Next)
 		plr->CloseMenu();
 	// pause game when round results dlg is shown
 	Game.Pause();

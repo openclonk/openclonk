@@ -671,7 +671,7 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : Objects)
+		for (C4Object *pObj : Game.Objects)
 		{
 			if (pObj && pObj->Status)
 				{
@@ -734,7 +734,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : Objects)
+		for (C4Object *pObj : Game.Objects)
 			if (pObj && pObj->Status)
 				{
 					if (pObj->pGraphics == pGraphicsPtr)
@@ -779,7 +779,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 
 void C4DefGraphicsPtrBackupEntry::UpdateAttachedMeshes()
 {
-	for (C4Object *pObj : Objects)
+	for (C4Object *pObj : Game.Objects)
 	{
 		if (pObj && pObj->Status)
 		{
@@ -879,7 +879,7 @@ void C4DefGraphicsPtrBackup::AssignUpdate()
 		Entry->AssignUpdate();
 
 	// Update mesh materials and animations for all mesh instances.
-	for (C4Object *pObj : Objects)
+	for (C4Object *pObj : Game.Objects)
 	{
 		if (pObj && pObj->Status)
 		{

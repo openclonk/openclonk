@@ -271,12 +271,12 @@ C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)
 	if (SEqual2(szMessage, "* "))
 	{
 		std::string str(TextUntil(szMessage + 2, ' '));
-		return ::Players.GetByName(str.c_str());
+		return Game.Players.GetByName(str.c_str());
 	}
 	if (SCharCount(':',szMessage))
 	{
 		std::string str(TextUntil(szMessage + 2, ':'));
-		return ::Players.GetByName(str.c_str());
+		return Game.Players.GetByName(str.c_str());
 
 	}
 	return nullptr;

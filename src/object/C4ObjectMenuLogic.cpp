@@ -18,6 +18,7 @@
 /* Logic for C4Object: Menus */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "game/C4Application.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
@@ -39,7 +40,7 @@ static void DrawMenuSymbol(int32_t iMenu, C4Facet &cgo, int32_t iOwner)
 	C4Facet ccgo;
 
 	uint32_t dwColor=0;
-	if (ValidPlr(iOwner)) dwColor=::Players.Get(iOwner)->ColorDw;
+	if (ValidPlr(iOwner)) dwColor=Game.Players.Get(iOwner)->ColorDw;
 
 	switch (iMenu)
 	{

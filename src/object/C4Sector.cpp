@@ -16,6 +16,7 @@
 // landscape sector base class
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "object/C4Sector.h"
 
@@ -50,7 +51,7 @@ void C4LSector::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 void C4LSector::ClearObjects()
 {
 	// clear objects
-	Objects.Clear();
+	Game.Objects.Clear();
 	ObjectShapes.Clear();
 }
 
@@ -217,9 +218,9 @@ void C4LSectors::Dump()
 bool C4LSectors::CheckSort()
 {
 	for (int cnt=0; cnt<Size; cnt++)
-		if (!Sectors[cnt].Objects.CheckSort(&::Objects))
+		if (!Sectors[cnt].Objects.CheckSort(&Game.Objects))
 			return false;
-	if (!SectorOut.Objects.CheckSort(&::Objects)) return false;
+	if (!SectorOut.Objects.CheckSort(&Game.Objects)) return false;
 	return true;
 }
 

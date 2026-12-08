@@ -146,15 +146,15 @@ bool C4GameSave::SaveScenarioSections()
 bool C4GameSave::SaveLandscape()
 {
 	// exact?
-	if (::Landscape.GetMode() ==  LandscapeMode::Exact || GetForceExactLandscape())
+	if (Game.Landscape.GetMode() ==  LandscapeMode::Exact || GetForceExactLandscape())
 	{
 		C4DebugRecOff DBGRECOFF;
 		// Landscape
 		bool fSuccess;
-		if (::Landscape.GetMode() ==  LandscapeMode::Exact)
-			fSuccess = !!::Landscape.Save(*pSaveGroup);
+		if (Game.Landscape.GetMode() ==  LandscapeMode::Exact)
+			fSuccess = !!Game.Landscape.Save(*pSaveGroup);
 		else
-			fSuccess = !!::Landscape.SaveDiff(*pSaveGroup, !IsSynced());
+			fSuccess = !!Game.Landscape.SaveDiff(*pSaveGroup, !IsSynced());
 		if (!fSuccess) return false;
 		DBGRECOFF.Clear();
 		// PXS
@@ -167,7 +167,7 @@ bool C4GameSave::SaveLandscape()
 		if (!Game.MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
 	}
 	// static / dynamic
-	if (::Landscape.GetMode() ==  LandscapeMode::Static)
+	if (Game.Landscape.GetMode() ==  LandscapeMode::Static)
 	{
 		// static map
 		// remove old-style landscape.bmp
@@ -176,15 +176,15 @@ bool C4GameSave::SaveLandscape()
 		if (!GetForceExactLandscape())
 		{
 			// save map
-			if (!::Landscape.SaveMap(*pSaveGroup)) return false;
+			if (!Game.Landscape.SaveMap(*pSaveGroup)) return false;
 			// save textures (if changed)
-			if (!::Landscape.SaveTextures(*pSaveGroup)) return false;
+			if (!Game.Landscape.SaveTextures(*pSaveGroup)) return false;
 		}
 	}
-	else if (::Landscape.GetMode() !=  LandscapeMode::Exact)
+	else if (Game.Landscape.GetMode() !=  LandscapeMode::Exact)
 	{
 		// dynamic map by landscape.txt or scenario core: nothing to save
-		// in fact, it doesn't even make much sense to save the Objects.txt
+		// in fact, it doesn't even make much sense to save the Game.Objects.txt
 		// but the user pressed save after all...
 	}
 	return true;
@@ -223,7 +223,7 @@ bool C4GameSave::SaveRuntimeData()
 		// synchronization (via control queue)
 		if (GetSaveUserPlayerFiles() || GetSaveScriptPlayerFiles())
 		{
-			if (!::Players.Save((*pSaveGroup), GetCreateSmallFile(), RestoreInfos))
+			if (!Game.Players.Save((*pSaveGroup), GetCreateSmallFile(), RestoreInfos))
 				{ Log(LoadResStr("IDS_ERR_SAVE_PLAYERS")); return false; }
 		}
 	}
@@ -481,7 +481,7 @@ bool C4GameSaveSavegame::OnSaving()
 	if (::Network.isEnabled())
 		Game.Input.Add(CID_Synchronize, std::make_unique<C4ControlSynchronize>(true));
 	else
-		::Players.SynchronizeLocalFiles();
+		Game.Players.SynchronizeLocalFiles();
 	// OK; save now
 	return true;
 }

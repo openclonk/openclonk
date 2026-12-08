@@ -50,7 +50,7 @@ bool C4PXS::Execute()
 		{ Deactivate(); return false; }
 
 	// Out of bounds
-	if ((x<0) || (x>=::Landscape.GetWidth()) || (y<-10) || (y>=::Landscape.GetHeight()))
+	if ((x<0) || (x>=Game.Landscape.GetWidth()) || (y<-10) || (y>=Game.Landscape.GetHeight()))
 		{ Deactivate(); return false; }
 
 	// Material conversion
@@ -82,9 +82,9 @@ bool C4PXS::Execute()
 	int32_t iToX = fixtoi(ctcox), iToY = fixtoi(ctcoy);
 
 	// In bounds?
-	if (Inside<int32_t>(iToX, 0, ::Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, ::Landscape.GetHeight()-1))
+	if (Inside<int32_t>(iToX, 0, Game.Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, Game.Landscape.GetHeight()-1))
 		// Check path
-		if (::Landscape._PathFree(iX, iY, iToX, iToY))
+		if (Game.Landscape._PathFree(iX, iY, iToX, iToY))
 		{
 			x=ctcox; y=ctcoy;
 			return true;
@@ -235,7 +235,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 		if (VisibleRect.Contains(static_cast<int32_t>(px), static_cast<int32_t>(py)))
 		{
 			C4Material *pMat = &Game.MaterialMap.Map[pxp->Mat];
-			const uint32_t dwMatClr = ::Landscape.GetPal()->GetClr((uint8_t) (Mat2PixColDefault(pxp->Mat)));
+			const uint32_t dwMatClr = Game.Landscape.GetPal()->GetClr((uint8_t) (Mat2PixColDefault(pxp->Mat)));
 			if(pMat->PXSFace.Surface)
 			{
 				int32_t pnx, pny;

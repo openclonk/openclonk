@@ -64,7 +64,7 @@ void C4ToolsDlg::SetMaterial(const char *szMaterial)
 	Material = szMaterial;
 	AssertValidTexture();
 	EnableControls();
-	if (::Landscape.GetMode() == LandscapeMode::Static) UpdateTextures();
+	if (Game.Landscape.GetMode() == LandscapeMode::Static) UpdateTextures();
 	NeedPreviewUpdate();
 	if (ModeBack && Material == C4TLS_MatSky)
 		SelectBackMaterial(C4TLS_MatSky);
@@ -112,7 +112,7 @@ void C4ToolsDlg::SetBackMaterial(const char *szMaterial)
 	BackMaterial = szMaterial;
 	AssertValidBackTexture();
 	EnableControls();
-	if (::Landscape.GetMode() == LandscapeMode::Static) UpdateTextures();
+	if (Game.Landscape.GetMode() == LandscapeMode::Static) UpdateTextures();
 }
 
 void C4ToolsDlg::SetBackTexture(const char *szTexture)
@@ -182,7 +182,7 @@ bool C4ToolsDlg::ChangeGrade(int32_t iChange)
 
 bool C4ToolsDlg::SetLandscapeMode(LandscapeMode mode, bool flat_chunk_shapes, bool fThroughControl)
 {
-	auto last_mode = ::Landscape.GetMode();
+	auto last_mode = Game.Landscape.GetMode();
 	auto last_flat_chunk_shapes = ::Game.C4S.Landscape.FlatChunkShapes;
 	// Exact to static: confirm data loss warning
 	if (last_mode == LandscapeMode::Exact)
@@ -198,11 +198,11 @@ bool C4ToolsDlg::SetLandscapeMode(LandscapeMode mode, bool flat_chunk_shapes, bo
 	}
 	// Set landscape mode
 	::Game.C4S.Landscape.FlatChunkShapes = flat_chunk_shapes;
-	::Landscape.SetMode(mode);
+	Game.Landscape.SetMode(mode);
 	// Exact to static: redraw landscape from map
 	if (last_mode == LandscapeMode::Exact || (last_flat_chunk_shapes != flat_chunk_shapes))
 		if (mode == LandscapeMode::Static)
-			::Landscape.MapToLandscape();
+			Game.Landscape.MapToLandscape();
 	// Assert valid tool
 	if (mode != LandscapeMode::Exact)
 		if (SelectedTool == C4TLS_Fill)
@@ -219,7 +219,7 @@ void C4ToolsDlg::AssertValidTexture()
 {
 #ifndef WITH_QT_EDITOR // Qt Editor textures are always valid, because MatTex entries are selected directly
 	// Static map mode only
-	if (::Landscape.GetMode() != LandscapeMode::Static) return;
+	if (Game.Landscape.GetMode() != LandscapeMode::Static) return;
 	// Ignore if sky
 	if (Material == C4TLS_MatSky) return;
 	// Current material-texture valid
@@ -238,7 +238,7 @@ void C4ToolsDlg::AssertValidTexture()
 void C4ToolsDlg::AssertValidBackTexture()
 {
 	// Static map mode only
-	if (::Landscape.GetMode() != LandscapeMode::Static) return;
+	if (Game.Landscape.GetMode() != LandscapeMode::Static) return;
 	// Ignore if not enabled
 	if (!ModeBack) return;
 	// Ignore if sky

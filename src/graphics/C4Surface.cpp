@@ -17,6 +17,7 @@
 // a wrapper class to DirectDraw surfaces
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4Surface.h"
@@ -63,7 +64,7 @@ C4Surface::C4Surface(C4AbstractApp * pApp, C4Window * pWindow):
 
 C4Surface::~C4Surface()
 {
-	/*  for (C4ObjectLink *lnk = ::Objects.First; lnk; lnk=lnk->Next)
+	/*  for (C4ObjectLink *lnk = Game.Objects.First; lnk; lnk=lnk->Next)
 	    if (lnk->Obj->Menu)
 	      lnk->Obj->Menu->AssertSurfaceNotUsed(this);*/
 	Clear();

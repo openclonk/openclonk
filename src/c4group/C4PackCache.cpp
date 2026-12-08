@@ -5,9 +5,10 @@
  * "COPYING" for details.
  */
 
-/* Read-only in-memory cache for immutable unpacked base packs (Objects.ocd, Material.ocg, System.ocg) */
+/* Read-only in-memory cache for immutable unpacked base packs (Game.Objects.ocd, Material.ocg, System.ocg) */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "c4group/C4PackCache.h"
 
 #include <algorithm>

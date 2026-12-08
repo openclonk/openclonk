@@ -200,7 +200,7 @@ void C4GraphicsSystem::Execute()
 	}
 
 	// Reset object audibility
-	::Objects.ResetAudibility();
+	Game.Objects.ResetAudibility();
 
 	// some hack to ensure the mouse is drawn after a dialog close and before any
 	// movement messages
@@ -364,8 +364,8 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 
 		// create image large enough to hold the landscape
 		auto png = std::make_unique<CPNGFile>();
-		int32_t lWdt = ::Landscape.GetWidth() * zoom;
-		int32_t lHgt = ::Landscape.GetHeight() * zoom;
+		int32_t lWdt = Game.Landscape.GetWidth() * zoom;
+		int32_t lHgt = Game.Landscape.GetHeight() * zoom;
 		if (!png->Create(lWdt, lHgt, false))
 		{
 			return false;
@@ -386,10 +386,10 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		// draw on one big viewport
 		viewport->SetOutputSize(0, 0, 0, 0, bkWdt, bkHgt);
 		// backup and clear sky parallaxity
-		int32_t SkyParX = ::Landscape.GetSky().ParX;
-		::Landscape.GetSky().ParX = 10;
-		int32_t SkyParY = ::Landscape.GetSky().ParY;
-		::Landscape.GetSky().ParY = 10;
+		int32_t SkyParX = Game.Landscape.GetSky().ParX;
+		Game.Landscape.GetSky().ParX = 10;
+		int32_t SkyParY = Game.Landscape.GetSky().ParY;
+		Game.Landscape.GetSky().ParY = 10;
 
 		// backup and clear viewport borders
 		FLOAT_RECT vp_borders = { viewport->BorderLeft, viewport->BorderRight, viewport->BorderTop, viewport->BorderBottom };
@@ -472,8 +472,8 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		viewport->BorderBottom = vp_borders.bottom;
 
 		// restore parallaxity
-		::Landscape.GetSky().ParX = SkyParX;
-		::Landscape.GetSky().ParY = SkyParY;
+		Game.Landscape.GetSky().ParX = SkyParX;
+		Game.Landscape.GetSky().ParY = SkyParY;
 
 		// restore viewport size
 		Application.Viewports.RecalculateViewports();

@@ -101,7 +101,7 @@ void C4MassMoverSet::Draw()
 bool C4MassMover::Init(C4MassMoverSet &set, int32_t tx, int32_t ty)
 {
 	// Out of bounds check
-	if (!Inside<int32_t>(tx,0,::Landscape.GetWidth()-1) || !Inside<int32_t>(ty,0,::Landscape.GetHeight()-1))
+	if (!Inside<int32_t>(tx,0,C4Landscape::Active().GetWidth()-1) || !Inside<int32_t>(ty,0,C4Landscape::Active().GetHeight()-1))
 		return false;
 	// Check mat
 	Mat=GBackMat(tx,ty);
@@ -132,13 +132,13 @@ bool C4MassMover::Execute(C4MassMoverSet &set)
 	// Check for transfer target space
 	C4Material *pMat = C4MaterialMap::Active().Map.get()+Mat;
 	tx=x; ty=y;
-	if (!::Landscape.FindMatPath(tx,ty,+1,pMat->Density,pMat->MaxSlide))
+	if (!C4Landscape::Active().FindMatPath(tx,ty,+1,pMat->Density,pMat->MaxSlide))
 	{
 		// Contact material reaction check: corrosion/evaporation/inflammation/etc.
 		if (Corrosion(+0,+1) || Corrosion(-1,+0) || Corrosion(+1,+0))
 		{
 			// material has been used up
-			::Landscape.ExtractMaterial(x,y,false);
+			C4Landscape::Active().ExtractMaterial(x,y,false);
 			return true;
 		}
 
@@ -150,16 +150,16 @@ bool C4MassMover::Execute(C4MassMoverSet &set)
 	/*  if (Corrosion(0,0))
 	    {
 	    // material has been used up by conversion
-	    ::Landscape.ExtractMaterial(x,y);
+	    C4Landscape::Active().ExtractMaterial(x,y);
 	    return true;
 	    }*/
 
 	// Transfer mass
-	int32_t mat = ::Landscape.ExtractMaterial(x,y,false);
+	int32_t mat = C4Landscape::Active().ExtractMaterial(x,y,false);
 	if (Random(10))
-		::Landscape.InsertDeadMaterial(mat, tx, ty);
+		C4Landscape::Active().InsertDeadMaterial(mat, tx, ty);
 	else
-		::Landscape.InsertMaterial(mat, &tx, &ty, 0, 1); // modifies tx/ty to actual insertion position
+		C4Landscape::Active().InsertMaterial(mat, &tx, &ty, 0, 1); // modifies tx/ty to actual insertion position
 
 	// Create new mover at target
 	set.Create(tx,ty,!Random(3));

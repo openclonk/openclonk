@@ -117,7 +117,7 @@ void C4ObjectMenu::ClearPointers(C4Object *pObj)
 
 C4Object* C4ObjectMenu::GetParentObject()
 {
-	for (C4Object *cObj : Objects)
+	for (C4Object *cObj : Game.Objects)
 		if (cObj->Menu.get() == this)
 			return cObj;
 	return nullptr;
@@ -283,7 +283,7 @@ bool C4ObjectMenu::IsReadOnly()
 	// if the player is eliminated, do not control either!
 	if (!pVP->fIsNoOwnerViewport)
 	{
-		C4Player *pPlr = ::Players.Get(Game.MouseControl.GetPlayer());
+		C4Player *pPlr = Game.Players.Get(Game.MouseControl.GetPlayer());
 		if (pPlr && pPlr->Eliminated) return true;
 	}
 	return false;

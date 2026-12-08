@@ -312,8 +312,8 @@ void C4EditCursor::UpdateStatusBar()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
 		str = FormatString("%i/%i (fg: %s, bg: %s)",X,Y,
-                           MatValid(::Landscape.GetMat(X,Y)) ? Game.MaterialMap.Map[::Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
-                           MatValid(::Landscape.GetBackMat(X,Y)) ? Game.MaterialMap.Map[::Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
+                           MatValid(Game.Landscape.GetMat(X,Y)) ? Game.MaterialMap.Map[Game.Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
+                           MatValid(Game.Landscape.GetBackMat(X,Y)) ? Game.MaterialMap.Map[Game.Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
@@ -623,7 +623,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 	int32_t total_object_count = 0;
 	for (int32_t i = 0; i < object_count; ++i)
 	{
-		C4Object *obj = ::Objects.SafeObjectPointer(object_numbers[i]);
+		C4Object *obj = Game.Objects.SafeObjectPointer(object_numbers[i]);
 		if (!obj) continue;
 		total_object_count = obj->AddObjectAndContentsToArray(object_numbers_c4v, total_object_count);
 	}
@@ -658,7 +658,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 	C4AulScriptEngine::Active().CloseUserFile(objects_file_handle);
 	// Did duplication work?
 	bool any_duplicates = false;
-	for (C4Object *obj : ::Objects)
+	for (C4Object *obj : Game.Objects)
 	{
 		if (obj->Number > prev_oei)
 		{
@@ -679,7 +679,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 		selection.clear();
 		int64_t X_all = 0, Y_all = 0, n_selected = 0;
 		float old_x = X, old_y = Y;
-		for (C4Object *obj : ::Objects)
+		for (C4Object *obj : Game.Objects)
 		{
 			if (obj->Number > prev_oei)
 			{
@@ -712,7 +712,7 @@ void C4EditCursor::PerformDuplicationLegacy(int32_t *pObjects, int32_t iObjectNu
 	// Old-style object copying: Just create new objects at old object position with same prototype
 	C4Object *pOldObj, *pObj;
 	for (int i = 0; i<iObjectNum; ++i)
-		if ((pOldObj = ::Objects.SafeObjectPointer(pObjects[i])))
+		if ((pOldObj = Game.Objects.SafeObjectPointer(pObjects[i])))
 		{
 			pObj = Game.CreateObject(pOldObj->GetPrototype(), pOldObj, pOldObj->Owner, pOldObj->GetX(), pOldObj->GetY());
 			if (pObj && pObj->Status)
@@ -729,7 +729,7 @@ void C4EditCursor::PerformDuplicationLegacy(int32_t *pObjects, int32_t iObjectNu
 	if (fLocalCall)
 	{
 		for (int i = 0; i<iObjectNum; ++i)
-			if ((pOldObj = ::Objects.SafeObjectPointer(pObjects[i])))
+			if ((pOldObj = Game.Objects.SafeObjectPointer(pObjects[i])))
 				selection.remove(C4VObj(pOldObj));
 		SetHold(true);
 		OnSelectionChanged();
@@ -930,7 +930,7 @@ void C4EditCursor::MoveSelection(C4Real XOff, C4Real YOff, bool drag_finished)
 void C4EditCursor::FrameSelection()
 {
 	ClearSelection();
-	for (C4Object *cobj : Objects)
+	for (C4Object *cobj : Game.Objects)
 	{
 		if (cobj->Status && cobj->OCF & OCF_NotContained)
 		{
@@ -1052,7 +1052,7 @@ void C4EditCursor::ApplyToolBrush()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Brush, ::Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Brush, Game.Landscape.GetMode(), X,Y,0,0, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolLine()
@@ -1060,7 +1060,7 @@ void C4EditCursor::ApplyToolLine()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Line, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(),pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Line, Game.Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(),pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolRect()
@@ -1068,7 +1068,7 @@ void C4EditCursor::ApplyToolRect()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Rect, ::Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Rect, Game.Landscape.GetMode(), X,Y,X2,Y2, pTools->Grade, pTools->Material.c_str(), pTools->Texture.c_str(), pTools->BackMaterial.c_str(), pTools->BackTexture.c_str()));
 }
 
 void C4EditCursor::ApplyToolFill()
@@ -1076,7 +1076,7 @@ void C4EditCursor::ApplyToolFill()
 	if (!EditingOK(true)) return;
 	C4ToolsDlg *pTools=&Console.ToolsDlg;
 	// execute/send control
-	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Fill, ::Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material.c_str(), nullptr, nullptr, nullptr));
+	EMControl(CID_EMDrawTool, std::make_unique<C4ControlEMDrawTool>(EMDT_Fill, Game.Landscape.GetMode(), X,Y,0,Y2, pTools->Grade, pTools->Material.c_str(), nullptr, nullptr, nullptr));
 }
 
 void C4EditCursor::AppendMenuItem(int num, const std::string & label)
@@ -1089,7 +1089,7 @@ bool C4EditCursor::DoContextMenu(uint32_t dwKeyState)
 	// Add selection and custom command entries for any objects at the cursor
 	ObjselectDelItems(); // clear previous entries
 	C4FindObjectAtPoint pFO(X,Y);
-	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(::Objects, ::Objects.Sectors)); // needs freeing (single object ptr)
+	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(Game.Objects, Game.Objects.Sectors)); // needs freeing (single object ptr)
 	int itemcount = atcursor->GetSize();
 	if(itemcount > 0)
 	{
@@ -1169,7 +1169,7 @@ void C4EditCursor::UpdateDropTarget(uint32_t dwKeyState)
 
 	if (dwKeyState & MK_CONTROL)
 		if (selection.GetObject() || (Mode == C4CNS_ModeCreateObject && creator_def))
-			for (C4Object *cobj : Objects)
+			for (C4Object *cobj : Game.Objects)
 			{
 				if (cobj->Status)
 					if (!cobj->Contained)
@@ -1219,20 +1219,20 @@ void C4EditCursor::ApplyToolPicker()
 {
 	int32_t iMaterial;
 	uint8_t byIndex;
-	switch (::Landscape.GetMode())
+	switch (Game.Landscape.GetMode())
 	{
 	case LandscapeMode::Static:
 		{
 			bool material_set = false;
-			int32_t x = X/::Landscape.GetMapZoom();
-			int32_t y = Y/::Landscape.GetMapZoom();
+			int32_t x = X/Game.Landscape.GetMapZoom();
+			int32_t y = Y/Game.Landscape.GetMapZoom();
 			// Material-texture from map
-			if ((byIndex = ::Landscape.GetMapIndex(x, y)))
+			if ((byIndex = Game.Landscape.GetMapIndex(x, y)))
 			{
 				const C4TexMapEntry *pTex = Game.TextureMap.GetEntry(byIndex);
 				if (pTex && pTex->GetMaterialName() && *pTex->GetMaterialName())
 				{
-					const uint8_t byIndexBkg = Landscape.GetBackMapIndex(x, y);
+					const uint8_t byIndexBkg = Game.Landscape.GetBackMapIndex(x, y);
 					Console.ToolsDlg.SelectMaterial(pTex->GetMaterialName());
 					Console.ToolsDlg.SelectTexture(pTex->GetTextureName());
 
@@ -1267,7 +1267,7 @@ void C4EditCursor::ApplyToolPicker()
 		if (MatValid(iMaterial=GBackMat(X,Y)))
 		{
 			Console.ToolsDlg.SelectMaterial(Game.MaterialMap.Map[iMaterial].Name.c_str());
-			Console.ToolsDlg.SetIFT(Landscape.GetBackPix(X, Y) != 0);
+			Console.ToolsDlg.SetIFT(Game.Landscape.GetBackPix(X, Y) != 0);
 		}
 		else
 			Console.ToolsDlg.SelectMaterial(C4TLS_MatSky);

@@ -53,6 +53,8 @@
 
 #include <array>
 
+C4Landscape *C4Landscape::ActiveLandscape = nullptr;
+
 struct C4Landscape::P
 {
 	std::unique_ptr<CSurface8> Surface8;
@@ -313,7 +315,7 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 		int32_t iSearchRange = std::max<int32_t>(5, mconvs);
 		// search upper/lower bound
 		int32_t cys = cy, cxs = cx;
-		while (cxs < ::Landscape.GetWidth() - 1)
+		while (cxs < Game.Landscape.GetWidth() - 1)
 		{
 			// one step right
 			cxs++;
@@ -321,14 +323,14 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 			{
 				// search surface
 				cys -= ydir;
-				while (Inside<int32_t>(cys, 0, ::Landscape.GetHeight() - 1) && d->_GetMat(cxs, cys) == mat)
+				while (Inside<int32_t>(cys, 0, Game.Landscape.GetHeight() - 1) && d->_GetMat(cxs, cys) == mat)
 				{
 					cys -= ydir;
 					if ((mconvs = std::min(mconv - Abs(cys - cy), mconvs)) < 0)
 						return 0;
 				}
 				// out of bounds?
-				if (!Inside<int32_t>(cys, 0, ::Landscape.GetHeight() - 1)) break;
+				if (!Inside<int32_t>(cys, 0, Game.Landscape.GetHeight() - 1)) break;
 				// back one step
 				cys += ydir;
 			}
@@ -336,14 +338,14 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 			{
 				// search surface
 				cys += ydir;
-				while (Inside<int32_t>(cys, 0, ::Landscape.GetHeight() - 1) && d->_GetMat(cxs, cys) != mat)
+				while (Inside<int32_t>(cys, 0, Game.Landscape.GetHeight() - 1) && d->_GetMat(cxs, cys) != mat)
 				{
 					cys += ydir;
 					if (Abs(cys - cy) > iSearchRange)
 						break;
 				}
 				// out of bounds?
-				if (!Inside<int32_t>(cys, 0, ::Landscape.GetHeight() - 1)) break;
+				if (!Inside<int32_t>(cys, 0, Game.Landscape.GetHeight() - 1)) break;
 				if (Abs(cys - cy) > iSearchRange) break;
 			}
 		}
@@ -351,7 +353,7 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 #endif
 	// Conversion
 	bool conv_to_is_solid = (conv_to > -1) && DensitySolid(Game.MaterialMap.Map[conv_to].Density);
-	for (cy2 = cy; mconvs >= 0 && Inside<int32_t>(cy2, 0, ::Landscape.GetHeight() - 1); cy2 += ydir, mconvs--)
+	for (cy2 = cy; mconvs >= 0 && Inside<int32_t>(cy2, 0, Game.Landscape.GetHeight() - 1); cy2 += ydir, mconvs--)
 	{
 		// material changed?
 		int32_t pix = d->_GetPix(cx, cy2);
@@ -532,7 +534,7 @@ C4ValueArray *C4Landscape::P::PrepareFreeShape(C4Rect &BoundingBox, C4Object *by
 	C4FindObjectLayer fo_layer(by_object ? by_object->Layer : nullptr);
 	C4FindObject *fo_list[] = { &fo_inrect, &fo_insolid, &fo_layer };
 	C4FindObjectAndStatic fo_srch(3, fo_list);
-	return fo_srch.FindMany(::Objects, ::Objects.Sectors);
+	return fo_srch.FindMany(Game.Objects, Game.Objects.Sectors);
 }
 
 void C4Landscape::P::PostFreeShape(C4ValueArray *dig_objects, C4Object *by_object)
@@ -951,8 +953,8 @@ void C4Landscape::RaiseTerrain(int32_t tx, int32_t ty, int32_t wdt)
 	uint8_t cpix;
 	for (cx = tx; cx < tx + wdt; cx++)
 	{
-		for (cy = ty; (cy + 1 < ::Landscape.GetHeight()) && !GBackSolid(cx, cy + 1); cy++) {}
-		if (cy + 1 < ::Landscape.GetHeight()) if (cy - ty < 20)
+		for (cy = ty; (cy + 1 < Game.Landscape.GetHeight()) && !GBackSolid(cx, cy + 1); cy++) {}
+		if (cy + 1 < Game.Landscape.GetHeight()) if (cy - ty < 20)
 		{
 			cpix = GetPix(cx, cy + 1);
 			if (!MatVehicle(PixCol2Mat(cpix)))
@@ -1492,7 +1494,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 			}
 		}
 
-		// dynamic map from Landscape.txt
+		// dynamic map from Game.Landscape.txt
 		if (!sfcMap)
 		{
 			if (p->CreateMapS2(hGroup, sfcMap, sfcMapBkg))
@@ -1860,7 +1862,7 @@ bool C4Landscape::Load(C4Group &hGroup, bool fLoadSky, bool fSavegame)
 	}
 	else
 	{
-		// Landscape.bmp loaded: Assume msb is IFT flag when creating
+		// Game.Landscape.bmp loaded: Assume msb is IFT flag when creating
 		// background surface.
 		p->Surface8Bkg = p->CreateDefaultBkgSurface(*p->Surface8, true);
 	}
@@ -2038,7 +2040,7 @@ bool C4Landscape::P::InitBorderPix()
 	BottomRowPix.clear();
 	LeftColPix.clear();
 	RightColPix.clear();
-	// must access Game.C4S here because Landscape.TopOpen / Landscape.BottomOpen may not be initialized yet
+	// must access Game.C4S here because Game.Landscape.TopOpen / Game.Landscape.BottomOpen may not be initialized yet
 	// why is there a local copy of that static variable anyway?
 	int32_t top_open_flag = Game.C4S.Landscape.TopOpen;
 	int32_t bottom_open_flag = Game.C4S.Landscape.BottomOpen;
@@ -2489,7 +2491,7 @@ bool AboveSemiSolid(int32_t &rx, int32_t &ry)
 	int32_t cy1 = ry, cy2 = ry;
 	bool UseUpwardsNextFree = false, UseDownwardsNextSolid = false;
 
-	while ((cy1 >= 0) || (cy2 < ::Landscape.GetHeight()))
+	while ((cy1 >= 0) || (cy2 < Game.Landscape.GetHeight()))
 	{
 		// Check upwards
 		if (cy1 >= 0)
@@ -2498,7 +2500,7 @@ bool AboveSemiSolid(int32_t &rx, int32_t &ry)
 			else if (UseUpwardsNextFree) { ry = cy1; return true; }
 		}
 		// Check downwards
-		if (cy2 < ::Landscape.GetHeight())
+		if (cy2 < Game.Landscape.GetHeight())
 		{
 			if (!GBackSemiSolid(rx, cy2)) UseDownwardsNextSolid = true;
 			else if (UseDownwardsNextSolid) { ry = cy2; return true; }
@@ -2515,7 +2517,7 @@ bool AboveSolid(int32_t &rx, int32_t &ry)
 {
 	int32_t cy1 = ry, cy2 = ry;
 
-	while ((cy1 >= 0) || (cy2 < ::Landscape.GetHeight()))
+	while ((cy1 >= 0) || (cy2 < Game.Landscape.GetHeight()))
 	{
 		// Check upwards
 		if (cy1 >= 0)
@@ -2525,7 +2527,7 @@ bool AboveSolid(int32_t &rx, int32_t &ry)
 					ry = cy1; return true;
 				}
 		// Check downwards
-		if (cy2 + 1 < ::Landscape.GetHeight())
+		if (cy2 + 1 < Game.Landscape.GetHeight())
 			if (!GBackSemiSolid(rx, cy2))
 				if (GBackSolid(rx, cy2 + 1))
 				{
@@ -2543,7 +2545,7 @@ bool SemiAboveSolid(int32_t &rx, int32_t &ry)
 {
 	int32_t cy1 = ry, cy2 = ry;
 
-	while ((cy1 >= 0) || (cy2 < ::Landscape.GetHeight()))
+	while ((cy1 >= 0) || (cy2 < Game.Landscape.GetHeight()))
 	{
 		// Check upwards
 		if (cy1 >= 0)
@@ -2553,7 +2555,7 @@ bool SemiAboveSolid(int32_t &rx, int32_t &ry)
 					ry = cy1; return true;
 				}
 		// Check downwards
-		if (cy2 + 1 < ::Landscape.GetHeight())
+		if (cy2 + 1 < Game.Landscape.GetHeight())
 			if (!GBackSolid(rx, cy2))
 				if (GBackSolid(rx, cy2 + 1))
 				{
@@ -2570,7 +2572,7 @@ bool FindLiquidHeight(int32_t cx, int32_t &ry, int32_t hgt)
 {
 	int32_t cy1 = ry, cy2 = ry, rl1 = 0, rl2 = 0;
 
-	while ((cy1 >= 0) || (cy2 < ::Landscape.GetHeight()))
+	while ((cy1 >= 0) || (cy2 < Game.Landscape.GetHeight()))
 	{
 		// Check upwards
 		if (cy1 >= 0)
@@ -2582,7 +2584,7 @@ bool FindLiquidHeight(int32_t cx, int32_t &ry, int32_t hgt)
 			else rl1 = 0;
 		}
 		// Check downwards
-		if (cy2 + 1 < ::Landscape.GetHeight())
+		if (cy2 + 1 < Game.Landscape.GetHeight())
 		{
 			if (GBackLiquid(cx, cy2))
 			{
@@ -2601,21 +2603,21 @@ bool FindTunnelHeight(int32_t cx, int32_t &ry, int32_t hgt)
 {
 	int32_t cy1 = ry, cy2 = ry, rl1 = 0, rl2 = 0;
 
-	while ((cy1 >= 0) || (cy2 < ::Landscape.GetHeight()))
+	while ((cy1 >= 0) || (cy2 < Game.Landscape.GetHeight()))
 	{
 		// Check upwards
 		if (cy1 >= 0)
 		{
-			if (Landscape.GetBackPix(cx, cy1) != 0 && MatDensity(GBackMat(cx, cy1)) < C4M_Liquid)
+			if (Game.Landscape.GetBackPix(cx, cy1) != 0 && MatDensity(GBackMat(cx, cy1)) < C4M_Liquid)
 			{
 				rl1++; if (rl1 >= hgt) { ry = cy1 + hgt / 2; return true; }
 			}
 			else rl1 = 0;
 		}
 		// Check downwards
-		if (cy2 + 1 < ::Landscape.GetHeight())
+		if (cy2 + 1 < Game.Landscape.GetHeight())
 		{
-			if (Landscape.GetBackPix(cx, cy2) != 0 && MatDensity(GBackMat(cx, cy2)) < C4M_Liquid)
+			if (Game.Landscape.GetBackPix(cx, cy2) != 0 && MatDensity(GBackMat(cx, cy2)) < C4M_Liquid)
 			{
 				rl2++; if (rl2 >= hgt) { ry = cy2 - hgt / 2; return true; }
 			}
@@ -2636,7 +2638,7 @@ bool FindSolidGround(int32_t &rx, int32_t &ry, int32_t width)
 
 	int32_t cx1, cx2, cy1, cy2, rl1 = 0, rl2 = 0;
 
-	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < ::Landscape.GetWidth()); cx1--, cx2++)
+	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < Game.Landscape.GetWidth()); cx1--, cx2++)
 	{
 		// Left search
 		if (cx1 >= 0) // Still going
@@ -2645,7 +2647,7 @@ bool FindSolidGround(int32_t &rx, int32_t &ry, int32_t width)
 			else rl1 = 0; // No run
 		}
 		// Right search
-		if (cx2 < ::Landscape.GetWidth()) // Still going
+		if (cx2 < Game.Landscape.GetWidth()) // Still going
 		{
 			if (AboveSolid(cx2, cy2)) rl2++; // Run okay
 			else rl2 = 0; // No run
@@ -2666,7 +2668,7 @@ bool FindSurfaceLiquid(int32_t &rx, int32_t &ry, int32_t width, int32_t height)
 
 	int32_t cx1, cx2, cy1, cy2, rl1 = 0, rl2 = 0, cnt;
 	bool lokay;
-	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < ::Landscape.GetWidth()); cx1--, cx2++)
+	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < Game.Landscape.GetWidth()); cx1--, cx2++)
 	{
 		// Left search
 		if (cx1 > 0) // Still going
@@ -2680,9 +2682,9 @@ bool FindSurfaceLiquid(int32_t &rx, int32_t &ry, int32_t width, int32_t height)
 			}
 		}
 		// Right search
-		if (cx2 < ::Landscape.GetWidth()) // Still going
+		if (cx2 < Game.Landscape.GetWidth()) // Still going
 		{
-			if (!AboveSemiSolid(cx2, cy2)) cx2 = ::Landscape.GetWidth(); // Abort right
+			if (!AboveSemiSolid(cx2, cy2)) cx2 = Game.Landscape.GetWidth(); // Abort right
 			else
 			{
 				for (lokay = true, cnt = 0; cnt < height; cnt++) if (!GBackLiquid(cx2, cy2 + 1 + cnt)) lokay = false;
@@ -2704,7 +2706,7 @@ bool FindLiquid(int32_t &rx, int32_t &ry, int32_t width, int32_t height)
 {
 	int32_t cx1, cx2, cy1, cy2, rl1 = 0, rl2 = 0;
 
-	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < ::Landscape.GetWidth()); cx1--, cx2++)
+	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < Game.Landscape.GetWidth()); cx1--, cx2++)
 	{
 		// Left search
 		if (cx1 > 0)
@@ -2713,7 +2715,7 @@ bool FindLiquid(int32_t &rx, int32_t &ry, int32_t width, int32_t height)
 			else rl1 = 0;
 		}
 		// Right search
-		if (cx2 < ::Landscape.GetWidth())
+		if (cx2 < Game.Landscape.GetWidth())
 		{
 			if (FindLiquidHeight(cx2, cy2, height)) rl2++;
 			else rl2 = 0;
@@ -2732,7 +2734,7 @@ bool FindTunnel(int32_t &rx, int32_t &ry, int32_t width, int32_t height)
 {
 	int32_t cx1, cx2, cy1, cy2, rl1 = 0, rl2 = 0;
 
-	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < ::Landscape.GetWidth()); cx1--, cx2++)
+	for (cx1 = cx2 = rx, cy1 = cy2 = ry; (cx1 > 0) || (cx2 < Game.Landscape.GetWidth()); cx1--, cx2++)
 	{
 		// Left search
 		if (cx1 > 0)
@@ -2741,7 +2743,7 @@ bool FindTunnel(int32_t &rx, int32_t &ry, int32_t width, int32_t height)
 			else rl1 = 0;
 		}
 		// Right search
-		if (cx2 < ::Landscape.GetWidth())
+		if (cx2 < Game.Landscape.GetWidth())
 		{
 			if (FindTunnelHeight(cx2, cy2, height)) rl2++;
 			else rl2 = 0;
@@ -2766,7 +2768,7 @@ bool FindLevelGround(int32_t &rx, int32_t &ry, int32_t width, int32_t hrange)
 	rh1 = cy1; rh2 = cy2;
 	rl1 = rl2 = 0;
 
-	for (cx1--, cx2++; (cx1 > 0) || (cx2 < ::Landscape.GetWidth()); cx1--, cx2++)
+	for (cx1--, cx2++; (cx1 > 0) || (cx2 < Game.Landscape.GetWidth()); cx1--, cx2++)
 	{
 		// Left search
 		if (cx1 > 0) // Still going
@@ -2784,9 +2786,9 @@ bool FindLevelGround(int32_t &rx, int32_t &ry, int32_t width, int32_t hrange)
 		}
 
 		// Right search
-		if (cx2 < ::Landscape.GetWidth()) // Still going
+		if (cx2 < Game.Landscape.GetWidth()) // Still going
 		{
-			if (!AboveSemiSolid(cx2, cy2)) cx2 = ::Landscape.GetWidth(); // Abort right
+			if (!AboveSemiSolid(cx2, cy2)) cx2 = Game.Landscape.GetWidth(); // Abort right
 			else
 			{
 				if (GBackSolid(cx2, cy2 + 1) && (Abs(cy2 - rh2) < hrange))
@@ -2820,17 +2822,17 @@ bool FindConSiteSpot(int32_t &rx, int32_t &ry, int32_t wdt, int32_t hgt, int32_t
 	int32_t cx1, cx2, cy1, cy2, rh1, rh2, rl1, rl2;
 
 	// Left offset starting position
-	cx1 = std::min(rx + wdt / 2, ::Landscape.GetWidth() - 1); cy1 = ry;
+	cx1 = std::min(rx + wdt / 2, Game.Landscape.GetWidth() - 1); cy1 = ry;
 	// No good: use centered starting position
-	if (!AboveSemiSolid(cx1, cy1)) { cx1 = std::min<int32_t>(rx, ::Landscape.GetWidth() - 1); cy1 = ry; }
+	if (!AboveSemiSolid(cx1, cy1)) { cx1 = std::min<int32_t>(rx, Game.Landscape.GetWidth() - 1); cy1 = ry; }
 	// Right offset starting position
 	cx2 = std::max(rx - wdt / 2, 0); cy2 = ry;
 	// No good: use centered starting position
-	if (!AboveSemiSolid(cx2, cy2)) { cx2 = std::min<int32_t>(rx, ::Landscape.GetWidth() - 1); cy2 = ry; }
+	if (!AboveSemiSolid(cx2, cy2)) { cx2 = std::min<int32_t>(rx, Game.Landscape.GetWidth() - 1); cy2 = ry; }
 
 	rh1 = cy1; rh2 = cy2; rl1 = rl2 = 0;
 
-	for (cx1--, cx2++; (cx1 > 0) || (cx2 < ::Landscape.GetWidth()); cx1--, cx2++)
+	for (cx1--, cx2++; (cx1 > 0) || (cx2 < Game.Landscape.GetWidth()); cx1--, cx2++)
 	{
 		// Left search
 		if (cx1 > 0) // Still going
@@ -2849,10 +2851,10 @@ bool FindConSiteSpot(int32_t &rx, int32_t &ry, int32_t wdt, int32_t hgt, int32_t
 		}
 
 		// Right search
-		if (cx2 < ::Landscape.GetWidth()) // Still going
+		if (cx2 < Game.Landscape.GetWidth()) // Still going
 		{
 			if (!AboveSemiSolid(cx2, cy2))
-				cx2 = ::Landscape.GetWidth(); // Abort right
+				cx2 = Game.Landscape.GetWidth(); // Abort right
 			else
 			{
 				if (GBackSolid(cx2, cy2 + 1) && (Abs(cy2 - rh2) < hrange))
@@ -2870,7 +2872,7 @@ bool FindConSiteSpot(int32_t &rx, int32_t &ry, int32_t wdt, int32_t hgt, int32_t
 			{
 				rx = cx1 + wdt / 2; ry = cy1; fFound = true; break;
 			}
-		if (rl2 >= wdt) if (cx2 < ::Landscape.GetWidth())
+		if (rl2 >= wdt) if (cx2 < Game.Landscape.GetWidth())
 			if (!Game.FindConstuctionSiteBlock(cx2 - wdt, cy2 - hgt - 10, wdt, hgt + 40))
 			{
 				rx = cx2 - wdt / 2; ry = cy2; fFound = true; break;
@@ -2990,8 +2992,8 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 
 bool PathFreeIgnoreVehiclePix(int32_t x, int32_t y)
 {
-	uint8_t byPix = ::Landscape.GetPix(x, y);
-	return !byPix || !DensitySolid(::Landscape.GetPixMat(byPix)) || ::Landscape.GetPixMat(byPix) == MVehic;
+	uint8_t byPix = Game.Landscape.GetPix(x, y);
+	return !byPix || !DensitySolid(Game.Landscape.GetPixMat(byPix)) || Game.Landscape.GetPixMat(byPix) == MVehic;
 }
 
 bool PathFreeIgnoreVehicle(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
@@ -3005,7 +3007,7 @@ int32_t TrajectoryDistance(int32_t iFx, int32_t iFy, C4Real iXDir, C4Real iYDir,
 	// Follow free trajectory, take closest point distance
 	C4Real cx = itofix(iFx), cy = itofix(iFy);
 	int32_t cdis;
-	while (Inside(fixtoi(cx), 0, ::Landscape.GetWidth() - 1) && Inside(fixtoi(cy), 0, ::Landscape.GetHeight() - 1) && !GBackSolid(fixtoi(cx), fixtoi(cy)))
+	while (Inside(fixtoi(cx), 0, Game.Landscape.GetWidth() - 1) && Inside(fixtoi(cy), 0, Game.Landscape.GetHeight() - 1) && !GBackSolid(fixtoi(cx), fixtoi(cy)))
 	{
 		cdis = Distance(fixtoi(cx), fixtoi(cy), iTx, iTy);
 		if (cdis < iClosest) iClosest = cdis;
@@ -3032,7 +3034,7 @@ bool FindThrowingPosition(int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, 
 	int32_t iDir = +1; if (fXDir > 0) iDir = -1;
 
 	// Move along surface
-	for (int32_t cnt = 0; Inside<int32_t>(rX, 0, ::Landscape.GetWidth() - 1) && (cnt <= Throwing_MaxHorizontal); rX += iDir, cnt++)
+	for (int32_t cnt = 0; Inside<int32_t>(rX, 0, Game.Landscape.GetWidth() - 1) && (cnt <= Throwing_MaxHorizontal); rX += iDir, cnt++)
 	{
 		// Adjust to surface
 		if (!SemiAboveSolid(rX, rY)) return false;
@@ -3063,8 +3065,8 @@ bool FindClosestFree(int32_t &rX, int32_t &rY, int32_t iAngle1, int32_t iAngle2,
 			{
 				iX = rX + fixtoi(Sin(itofix(iAngle))*iR);
 				iY = rY - fixtoi(Cos(itofix(iAngle))*iR);
-				if (Inside<int32_t>(iX, 0, ::Landscape.GetWidth() - 1))
-					if (Inside<int32_t>(iY, 0, ::Landscape.GetHeight() - 1))
+				if (Inside<int32_t>(iX, 0, Game.Landscape.GetWidth() - 1))
+					if (Inside<int32_t>(iY, 0, Game.Landscape.GetHeight() - 1))
 						if (!GBackSemiSolid(iX, iY))
 						{
 							rX = iX; rY = iY; return true;
@@ -3092,12 +3094,12 @@ bool ConstructionCheck(C4PropList * PropList, int32_t iX, int32_t iY, C4Object *
 	int32_t rtx, rty, wdt, hgt;
 	wdt = ndef->Shape.Wdt; hgt = ndef->Shape.Hgt - ndef->ConSizeOff;
 	rtx = iX - wdt / 2; rty = iY - hgt;
-	if (::Landscape.AreaSolidCount(rtx, rty, wdt, hgt) > (wdt*hgt / 20))
+	if (Game.Landscape.AreaSolidCount(rtx, rty, wdt, hgt) > (wdt*hgt / 20))
 	{
 		if (pByObj) GameMsgObjectError(LoadResStr("IDS_OBJ_NOROOM"), pByObj);
 		return false;
 	}
-	if (::Landscape.AreaSolidCount(rtx, rty + hgt, wdt, 5) < (wdt * 2))
+	if (Game.Landscape.AreaSolidCount(rtx, rty + hgt, wdt, 5) < (wdt * 2))
 	{
 		if (pByObj) GameMsgObjectError(LoadResStr("IDS_OBJ_NOLEVEL"), pByObj);
 		return false;
@@ -4031,7 +4033,7 @@ bool C4Landscape::DrawDefMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt,
 	return fSuccess;
 }
 
-// creates and draws a map section using MapCreatorS2 and a map from the loaded Landscape.txt
+// creates and draws a map section using MapCreatorS2 and a map from the loaded Game.Landscape.txt
 
 bool C4Landscape::SetModulation(uint32_t dwWithClr) // adjust the way the landscape is blitted
 {

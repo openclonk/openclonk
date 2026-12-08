@@ -18,6 +18,7 @@
 /* Special regions to extend the pathfinder */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "game/C4Application.h"
 #include "landscape/C4TransferZone.h"
 
@@ -104,7 +105,7 @@ bool C4TransferZones::Add(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, C4
 void C4TransferZones::Synchronize()
 {
 	Clear();
-	::Objects.OnSynchronized();
+	Game.Objects.OnSynchronized();
 }
 
 C4TransferZone* C4TransferZones::Find(int32_t iX, int32_t iY)

@@ -580,7 +580,7 @@ bool C4ObjectList::DenumeratePointers()
 	// Denumerate all object pointers
 	for (std::list<int32_t>::const_iterator pNum = pEnumerated->begin(); pNum != pEnumerated->end(); ++pNum)
 	{
-		Add(::Objects.ObjectPointer(*pNum), stNone); // Add to tail, unsorted
+		Add(Game.Objects.ObjectPointer(*pNum), stNone); // Add to tail, unsorted
 	}
 	// Delete old list
 	pEnumerated.reset();

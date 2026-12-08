@@ -290,7 +290,7 @@ static bool FnSetName(C4PropList * _this, C4String *pNewName, bool fSetInInfo, b
 			// querying owner info list here isn't 100% accurate, as infos might have been stolen by other players
 			// however, there is no good way to track the original list ATM
 			C4ObjectInfoList *pInfoList = nullptr;
-			C4Player *pOwner = ::Players.Get(Object(_this)->Owner);
+			C4Player *pOwner = Game.Players.Get(Object(_this)->Owner);
 			if (pOwner)
 			{
 				pInfoList = &pOwner->CrewInfoList;
@@ -1535,7 +1535,7 @@ static bool FnMakeCrewMember(C4Object *Obj, long iPlayer)
 	{
 		return false;
 	}
-	return !!::Players.Get(iPlayer)->MakeCrewMember(Obj);
+	return !!Game.Players.Get(iPlayer)->MakeCrewMember(Obj);
 }
 
 static bool FnGrabObjectInfo(C4Object *Obj, C4Object *pFrom)
@@ -1552,7 +1552,7 @@ static bool FnGrabObjectInfo(C4Object *Obj, C4Object *pFrom)
 static bool FnSetCrewStatus(C4Object *Obj, long iPlr, bool fInCrew)
 {
 	// validate player
-	C4Player *pPlr = ::Players.Get(iPlr);
+	C4Player *pPlr = Game.Players.Get(iPlr);
 	if (!pPlr)
 	{
 		return false;
@@ -1896,7 +1896,7 @@ static void FnSetCrewEnabled(C4Object *Obj, bool fEnabled)
 	if (!fEnabled)
 	{
 		C4Player *pOwner;
-		if ((pOwner=::Players.Get(Obj->Owner)))
+		if ((pOwner=Game.Players.Get(Obj->Owner)))
 		{
 			// if viewed player cursor gets deactivated and no new cursor is found, follow the old in target mode
 			bool fWasCursorMode = (pOwner->ViewMode == C4PVM_Cursor);

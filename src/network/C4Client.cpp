@@ -148,7 +148,7 @@ void C4Client::SetLocal()
 void C4Client::Remove()
 {
 	// remove players for this client
-	::Players.RemoveAtClient(getID(), true);
+	Game.Players.RemoveAtClient(getID(), true);
 }
 
 void C4Client::CompileFunc(StdCompiler *pComp)

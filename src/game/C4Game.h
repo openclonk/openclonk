@@ -33,12 +33,15 @@
 #include <functional>
 
 class C4DefList;
+class C4GameObjects;
+class C4Landscape;
 class C4MapScriptHost;
 class C4MassMoverSet;
 class C4MaterialMap;
 class C4MessageInput;
 class C4MouseControl;
 class C4ParticleSystem;
+class C4PlayerList;
 class C4PXSSystem;
 class C4ScriptGuiWindow;
 class C4TextureMap;
@@ -120,6 +123,9 @@ private:
 	std::unique_ptr<C4MapScriptHost> pMapScript;
 	std::unique_ptr<C4MaterialMap> pMaterialMap;
 	std::unique_ptr<C4TextureMap> pTextureMap;
+	std::unique_ptr<C4Landscape> pLandscape;
+	std::unique_ptr<C4GameObjects> pObjects;
+	std::unique_ptr<C4PlayerList> pPlayers;
 	std::unique_ptr<C4MouseControl> pMouseControl;
 public:
 	C4MessageInput      &MessageInput;
@@ -131,6 +137,9 @@ public:
 	C4MapScriptHost     &MapScript;
 	C4MaterialMap       &MaterialMap;
 	C4TextureMap        &TextureMap;
+	C4Landscape         &Landscape;
+	C4GameObjects       &Objects;
+	C4PlayerList        &Players;
 	C4MouseControl      &MouseControl;
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;

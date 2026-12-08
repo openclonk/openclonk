@@ -228,7 +228,7 @@ void C4StartupMainDlg::OnNetJoin(const std::string &rsHostAddress)
 	if (rsHostAddress.empty()) return;
 	// set default startup parameters
 	Game.ScenarioFilename.clear();
-	Game.DefinitionFilenames = "Objects.ocd";
+	Game.DefinitionFilenames = "Game.Objects.ocd";
 	Game.NetworkActive = true;
 	Game.fLobby = true;
 	Game.fObserve = false;

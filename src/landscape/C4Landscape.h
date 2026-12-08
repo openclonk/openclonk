@@ -36,12 +36,21 @@ enum class LandscapeMode
 
 class C4Landscape
 {
+	static C4Landscape *ActiveLandscape;
+	struct ActiveGuard
+	{
+		C4Landscape *Prev;
+		explicit ActiveGuard(C4Landscape *self) : Prev(ActiveLandscape) { ActiveLandscape = self; }
+		~ActiveGuard() { ActiveLandscape = Prev; }
+	};
+	ActiveGuard Guard{this};
 	struct P;
 	std::unique_ptr<P> p;
 
 public:
 	C4Landscape();
 	~C4Landscape();
+	static C4Landscape &Active() { assert(ActiveLandscape); return *ActiveLandscape; }
 
 	// Use this with the various drawing functions to keep current material for
 	// either foreground or background map. We can use C4M_MaxTexIndex as a value
@@ -173,8 +182,6 @@ public:
 	void CompileFunc(StdCompiler *pComp); // without landscape bitmaps and sky
 };
 
-extern C4Landscape Landscape;
-
 /* Some global landscape functions */
 
 bool AboveSolid(int32_t &rx, int32_t &ry);
@@ -219,12 +226,12 @@ inline int32_t PixCol2Tex(uint8_t pixc)
 
 inline int32_t GBackMat(int32_t x, int32_t y)
 {
-	return ::Landscape.GetMat(x, y);
+	return C4Landscape::Active().GetMat(x, y);
 }
 
 inline int32_t GBackDensity(int32_t x, int32_t y)
 {
-	return ::Landscape.GetDensity(x, y);
+	return C4Landscape::Active().GetDensity(x, y);
 }
 
 inline bool GBackSolid(int32_t x, int32_t y)

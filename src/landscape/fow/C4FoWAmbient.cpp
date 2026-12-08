@@ -76,7 +76,7 @@ struct LightMapZoom {
 		const int lx = Clamp(static_cast<int>((x + 0.5) * sx), 0, Landscape.GetWidth() - 1);
 		const int ly = Clamp(static_cast<int>((y + 0.5) * sy), 0, Landscape.GetHeight() - 1);
 		// LightMap check
-		return ::Landscape._GetLight(lx, ly);
+		return C4Landscape::Active()._GetLight(lx, ly);
 	}
 
 	const C4Landscape& Landscape;
@@ -119,8 +119,8 @@ void C4FoWAmbient::CreateFromLandscape(const C4Landscape& landscape, double reso
 	FullCoverage = full_coverage;
 
 	// Number of zoomed pixels
-	LandscapeX = Landscape.GetWidth();
-	LandscapeY = Landscape.GetHeight();
+	LandscapeX = landscape.GetWidth();
+	LandscapeY = landscape.GetHeight();
 	SizeX = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeX / resolution)), Application.pDraw->MaxTexSize);
 	SizeY = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeY / resolution)), Application.pDraw->MaxTexSize);
 
@@ -134,7 +134,7 @@ void C4FoWAmbient::CreateFromLandscape(const C4Landscape& landscape, double reso
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, SizeX, SizeY, 0, GL_RED, GL_FLOAT, nullptr);
 
 	const C4TimeMilliseconds begin = C4TimeMilliseconds::Now();
-	UpdateFromLandscape(landscape, C4Rect(0, 0, Landscape.GetWidth(), Landscape.GetHeight()));
+	UpdateFromLandscape(landscape, C4Rect(0, 0, landscape.GetWidth(), landscape.GetHeight()));
 	uint32_t dt = C4TimeMilliseconds::Now() - begin;
 	LogF("Created %ux%u ambient map in %g secs", SizeX, SizeY, dt / 1000.);
 #endif
@@ -149,8 +149,8 @@ void C4FoWAmbient::UpdateFromLandscape(const C4Landscape& landscape, const C4Rec
 	assert(Tex != 0);
 
 	// Factor to go from zoomed to landscape coordinates
-	const double zoom_x = static_cast<double>(Landscape.GetWidth()) / SizeX;
-	const double zoom_y = static_cast<double>(Landscape.GetHeight()) / SizeY;
+	const double zoom_x = static_cast<double>(landscape.GetWidth()) / SizeX;
+	const double zoom_y = static_cast<double>(landscape.GetHeight()) / SizeY;
 	// Update region in zoomed coordinates
 	const unsigned int left = std::max(static_cast<int>( (update.x - Radius) / zoom_x), 0);
 	const unsigned int right = std::min(static_cast<unsigned int>( (update.x + update.Wdt + Radius) / zoom_x), SizeX - 1) + 1;

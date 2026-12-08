@@ -92,7 +92,7 @@ C4ConsoleRemovePlayerAction::C4ConsoleRemovePlayerAction(int32_t player_num, con
 
 void C4ConsoleRemovePlayerAction::Execute()
 {
-	C4Player *plr = ::Players.Get(player_num);
+	C4Player *plr = Game.Players.Get(player_num);
 	if (!plr) return;
 	::Control.Input.Add(CID_PlrAction, C4ControlPlayerAction::Eliminate(plr));
 }
@@ -1287,7 +1287,7 @@ void C4ConsoleGUIState::UpdateActionObject(C4Object *new_action_object)
 			{
 				// Action execution. Replace %player% by first local player.
 				std::string script_command_cpy = script_command->GetData();
-				C4Player *local_player = ::Players.GetLocalByIndex(0);
+				C4Player *local_player = Game.Players.GetLocalByIndex(0);
 				int32_t local_player_number = local_player ? local_player->Number : NO_OWNER;
 				ReplaceAll(script_command_cpy, "%player%", FormatString("%d", (int)local_player_number));
 				::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script_command_cpy.c_str(), object_number, false, select_returned_object));

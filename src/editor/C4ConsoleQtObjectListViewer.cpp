@@ -17,6 +17,7 @@
 /* Proplist table view */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "script/C4Value.h"
 #include "object/C4Def.h"
 #include "object/C4Object.h"
@@ -86,7 +87,7 @@ int C4ConsoleQtObjectListModel::rowCount(const QModelIndex & parent) const
 		// Static lists
 		result = IDX_Objects;
 		// Main object count
-		for (C4Object *obj : ::Objects)
+		for (C4Object *obj : Game.Objects)
 			if (obj && obj->Status && !obj->Contained)
 				++result;
 		last_row_count = result;
@@ -169,7 +170,7 @@ QModelIndex C4ConsoleQtObjectListModel::index(int row, int column, const QModelI
 		{
 			// Main object list after the static entries
 			index -= IDX_Objects;
-			for (C4Object *obj : ::Objects)
+			for (C4Object *obj : Game.Objects)
 			{
 				if (obj && obj->Status && !obj->Contained)
 				{
@@ -216,7 +217,7 @@ QModelIndex C4ConsoleQtObjectListModel::GetModelIndexByItem(C4PropList *item) co
 	else if (obj)
 	{
 		// Positions for object items, counted like in rowCount() and index()
-		const C4ObjectList *list = &::Objects;
+		const C4ObjectList *list = &Game.Objects;
 		row = IDX_Objects;
 		if (obj->Contained)
 		{
