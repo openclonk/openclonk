@@ -200,6 +200,11 @@ def run(args: argparse.Namespace) -> dict:
     if player_path and args.scenario:
         cmd.append(str(player_path))
 
+    env = os.environ.copy()
+    planet_dir = REPO / "planet"
+    if "OC_SYSTEM_DATA_PATH" not in env and (planet_dir / "System.ocg").exists():
+        env["OC_SYSTEM_DATA_PATH"] = str(planet_dir)
+
     log_path = out_dir / "engine.log"
     start = time.monotonic()
     timed_out = False
@@ -207,6 +212,7 @@ def run(args: argparse.Namespace) -> dict:
         proc = subprocess.Popen(
             cmd,
             cwd=REPO,
+            env=env,
             stdin=subprocess.PIPE,
             stdout=log_file,
             stderr=subprocess.STDOUT,

@@ -400,7 +400,22 @@ public:
 	bool HasMouseFocus() { return currentMouseState & MouseState::Focus; }
 	// Returns whether the menu can be seen (and interacted with) by a player. This includes checking the target's visibility.
 	bool IsVisibleTo(int32_t player);
+
+	struct DebugElementInfo
+	{
+		int32_t win_id = 0;
+		int32_t sub_id = 0;
+		std::string text;
+		std::string symbol;
+		std::string tooltip;
+		bool clickable = false;
+		bool focused = false;
+		int32_t x = 0, y = 0, w = 0, h = 0;
+	};
+	// Collects visible in-game script GUI elements (text, symbols, tooltips, clickable buttons) in screen coordinates.
+	void CollectDebugElements(int32_t player, std::vector<DebugElementInfo> &out);
 private:
+	void CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out);
 	// Use the currently loaded font to determine on-screen size of 1 EM.
 	static float Em2Pix(float em);
 	static float Pix2Em(float pix);

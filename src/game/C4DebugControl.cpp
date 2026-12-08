@@ -24,6 +24,7 @@
 #include "gui/C4KeyboardInput.h"
 #include "gui/C4MessageInput.h"
 #include "gui/C4MouseControl.h"
+#include "gui/C4ScriptGuiWindow.h"
 #include "landscape/C4Landscape.h"
 #include "landscape/C4Material.h"
 #include "object/C4Def.h"
@@ -1121,60 +1122,129 @@ struct ServerState
 #else
 				C4GUI::Screen *scr = C4GUI::Screen::GetScreenS();
 				C4GUI::Dialog *dlg = scr ? scr->GetTopDialog() : nullptr;
-				if (!dlg)
-				{
-					SendError(fd, id_prefix, "no active GUI dialog");
-					return;
-				}
-				std::vector<GuiWidgetInfo> widgets;
-				CollectGuiElements(dlg, widgets);
 				const std::string needle = ToLowerAscii(label);
-				// Pass 1: exact match on tab title or interactive widget label; Pass 2: substring match
-				for (int pass = 0; pass < 2; ++pass)
+				if (dlg)
 				{
-					for (const auto &w : widgets)
+					std::vector<GuiWidgetInfo> widgets;
+					CollectGuiElements(dlg, widgets);
+					// Pass 1: exact match on tab title or interactive widget label; Pass 2: substring match
+					for (int pass = 0; pass < 2; ++pass)
 					{
-						if (w.type == "tabular" && w.tabular)
+						for (const auto &w : widgets)
 						{
-							for (const auto &t : w.tabs)
+							if (w.type == "tabular" && w.tabular)
 							{
-								std::string hay = ToLowerAscii(t.title);
-								bool match = (pass == 0) ? (hay == needle) : (hay.find(needle) != std::string::npos);
+								for (const auto &t : w.tabs)
+								{
+									std::string hay = ToLowerAscii(t.title);
+									bool match = (pass == 0) ? (hay == needle) : (hay.find(needle) != std::string::npos);
+									if (match)
+									{
+										w.tabular->SelectSheet(t.index, true);
+										std::ostringstream os;
+										os << "{" << id_prefix << "\"ok\":true,\"type\":\"tab\",\"matched\":"
+										   << JsonEscape(t.title) << ",\"tab_index\":" << t.index << "}";
+										SendLine(fd, os.str());
+										return;
+									}
+								}
+							}
+							else if (w.type == "button" || w.type == "checkbox" || w.type == "combobox" || w.type == "edit")
+							{
+								std::string hay = ToLowerAscii(w.label);
+								std::string hay_tip = ToLowerAscii(w.tooltip);
+								bool match = (pass == 0)
+									? (hay == needle || (!hay_tip.empty() && hay_tip == needle))
+									: ((!hay.empty() && hay.find(needle) != std::string::npos) ||
+									   (!hay_tip.empty() && hay_tip.find(needle) != std::string::npos));
 								if (match)
 								{
-									w.tabular->SelectSheet(t.index, true);
+									C4GUI::MouseMove(C4MC_Button_None, w.cx, w.cy, 0, nullptr);
+									C4GUI::MouseMove(C4MC_Button_LeftDown, w.cx, w.cy, 0, nullptr);
+									C4GUI::MouseMove(C4MC_Button_LeftUp, w.cx, w.cy, 0, nullptr);
 									std::ostringstream os;
-									os << "{" << id_prefix << "\"ok\":true,\"type\":\"tab\",\"matched\":"
-									   << JsonEscape(t.title) << ",\"tab_index\":" << t.index << "}";
+									os << "{" << id_prefix << "\"ok\":true,\"type\":" << JsonEscape(w.type)
+									   << ",\"matched\":" << JsonEscape(w.label.empty() ? w.tooltip : w.label)
+									   << ",\"x\":" << w.cx << ",\"y\":" << w.cy << "}";
 									SendLine(fd, os.str());
 									return;
 								}
 							}
 						}
-						else if (w.type == "button" || w.type == "checkbox" || w.type == "combobox" || w.type == "edit")
-						{
-							std::string hay = ToLowerAscii(w.label);
-							std::string hay_tip = ToLowerAscii(w.tooltip);
-							bool match = (pass == 0)
-								? (hay == needle || (!hay_tip.empty() && hay_tip == needle))
-								: ((!hay.empty() && hay.find(needle) != std::string::npos) ||
-								   (!hay_tip.empty() && hay_tip.find(needle) != std::string::npos));
-							if (match)
-							{
-								C4GUI::MouseMove(C4MC_Button_None, w.cx, w.cy, 0, nullptr);
-								C4GUI::MouseMove(C4MC_Button_LeftDown, w.cx, w.cy, 0, nullptr);
-								C4GUI::MouseMove(C4MC_Button_LeftUp, w.cx, w.cy, 0, nullptr);
-								std::ostringstream os;
-								os << "{" << id_prefix << "\"ok\":true,\"type\":" << JsonEscape(w.type)
-								   << ",\"matched\":" << JsonEscape(w.label.empty() ? w.tooltip : w.label)
-								   << ",\"x\":" << w.cx << ",\"y\":" << w.cy << "}";
-								SendLine(fd, os.str());
-								return;
-							}
-						}
 					}
 				}
-				SendError(fd, id_prefix, "no visible GUI widget or tab matching label: " + label);
+				// Fall back to in-game C4ScriptGuiWindow elements (crafting, interaction, inventory, dialogue menus)
+				if (Game.IsRunning && Game.ScriptGuiRoot)
+				{
+					int32_t gui_plr = 0;
+					int32_t vp_off_x = 0, vp_off_y = 0;
+					if (C4Viewport *vp = ::Viewports.GetFirstViewport())
+					{
+						if (vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
+						vp_off_x = vp->last_gui_draw_cgo.X;
+						vp_off_y = vp->last_gui_draw_cgo.Y;
+					}
+					std::vector<C4ScriptGuiWindow::DebugElementInfo> script_elems;
+					Game.ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
+					const int64_t want_idx = std::max<int64_t>(0, req.GetInt("index").value_or(0));
+					// Pass 0: clickable exact; Pass 1: clickable substring; Pass 2: any exact; Pass 3: any substring
+					for (int pass = 0; pass < 4; ++pass)
+					{
+						const bool require_clickable = (pass < 2);
+						const bool exact = (pass % 2 == 0);
+						std::vector<const C4ScriptGuiWindow::DebugElementInfo *> hits;
+						for (const auto &e : script_elems)
+						{
+							if (require_clickable && !e.clickable) continue;
+							const std::string hay_sym = ToLowerAscii(e.symbol);
+							const std::string hay_lbl = ToLowerAscii(StripMarkup(e.text));
+							const std::string hay_tip = ToLowerAscii(StripMarkup(e.tooltip));
+							auto matches = [&](const std::string &h) {
+								if (h.empty()) return false;
+								return exact ? (h == needle) : (h.find(needle) != std::string::npos);
+							};
+							if (matches(hay_sym) || matches(hay_lbl) || matches(hay_tip))
+								hits.push_back(&e);
+						}
+						if (!hits.empty())
+						{
+							if (want_idx >= static_cast<int64_t>(hits.size()))
+							{
+								SendError(fd, id_prefix, "match index " + std::to_string(want_idx) + " out of range (found " + std::to_string(hits.size()) + " matches)");
+								return;
+							}
+							const auto &e = *hits[static_cast<size_t>(want_idx)];
+							const int32_t cx = vp_off_x + e.x + e.w / 2;
+							const int32_t cy = vp_off_y + e.y + e.h / 2;
+							C4GUI::MouseMove(C4MC_Button_None, cx, cy, 0, nullptr);
+							C4GUI::MouseMove(C4MC_Button_LeftDown, cx, cy, 0, nullptr);
+							C4GUI::MouseMove(C4MC_Button_LeftUp, cx, cy, 0, nullptr);
+							const std::string matched_str = !e.symbol.empty() ? e.symbol
+								: (!e.text.empty() ? StripMarkup(e.text) : StripMarkup(e.tooltip));
+							std::ostringstream os;
+							os << "{" << id_prefix << "\"ok\":true,\"type\":\"script_gui\""
+							   << ",\"win_id\":" << e.win_id << ",\"sub_id\":" << e.sub_id
+							   << ",\"matched\":" << JsonEscape(matched_str)
+							   << ",\"x\":" << cx << ",\"y\":" << cy;
+							if (hits.size() > 1)
+								os << ",\"match_index\":" << want_idx << ",\"matches\":" << hits.size();
+							os << "}";
+							SendLine(fd, os.str());
+							return;
+						}
+					}
+					if (!dlg && script_elems.empty())
+					{
+						SendError(fd, id_prefix, "no active GUI dialog or script GUI menu");
+						return;
+					}
+				}
+				else if (!dlg)
+				{
+					SendError(fd, id_prefix, "no active GUI dialog");
+					return;
+				}
+				SendError(fd, id_prefix, "no visible GUI widget, tab, or script GUI element matching label: " + label);
 #endif
 				return;
 			}
@@ -1217,16 +1287,31 @@ struct ServerState
 			C4GUI::Dialog *dlg = scr ? scr->GetTopDialog() : nullptr;
 			std::vector<GuiWidgetInfo> widgets;
 			if (dlg) CollectGuiElements(dlg, widgets);
+			std::vector<C4ScriptGuiWindow::DebugElementInfo> script_elems;
+			int32_t vp_off_x = 0, vp_off_y = 0;
+			if (Game.IsRunning && Game.ScriptGuiRoot)
+			{
+				int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
+				if (C4Viewport *vp = ::Viewports.GetFirstViewport())
+				{
+					if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
+					vp_off_x = vp->last_gui_draw_cgo.X;
+					vp_off_y = vp->last_gui_draw_cgo.Y;
+				}
+				if (gui_plr < 0) gui_plr = 0;
+				Game.ScriptGuiRoot->CollectDebugElements(gui_plr, script_elems);
+			}
+			const bool has_any = (dlg != nullptr) || !script_elems.empty();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true"
-			   << ",\"active\":" << (dlg ? "true" : "false")
+			   << ",\"active\":" << (has_any ? "true" : "false")
 			   << ",\"screen\":{\"width\":" << (scr ? scr->GetBounds().Wdt : 0)
 			   << ",\"height\":" << (scr ? scr->GetBounds().Hgt : 0) << "}"
 			   << ",\"elements\":[";
-			for (size_t i = 0; i < widgets.size(); ++i)
+			size_t emitted = 0;
+			for (const auto &w : widgets)
 			{
-				const auto &w = widgets[i];
-				if (i > 0) os << ",";
+				if (emitted++ > 0) os << ",";
 				os << "{\"type\":" << JsonEscape(w.type)
 				   << ",\"label\":" << JsonEscape(w.label);
 				if (!w.tooltip.empty()) os << ",\"tooltip\":" << JsonEscape(w.tooltip);
@@ -1248,6 +1333,23 @@ struct ServerState
 					os << "]";
 				}
 				os << "}";
+			}
+			for (const auto &e : script_elems)
+			{
+				if (emitted++ > 0) os << ",";
+				const int32_t ex = vp_off_x + e.x;
+				const int32_t ey = vp_off_y + e.y;
+				os << "{\"type\":\"script_gui\""
+				   << ",\"win_id\":" << e.win_id
+				   << ",\"sub_id\":" << e.sub_id
+				   << ",\"label\":" << JsonEscape(StripMarkup(e.text));
+				if (!e.symbol.empty()) os << ",\"symbol\":" << JsonEscape(e.symbol);
+				if (!e.tooltip.empty()) os << ",\"tooltip\":" << JsonEscape(StripMarkup(e.tooltip));
+				os << ",\"clickable\":" << (e.clickable ? "true" : "false");
+				if (e.focused) os << ",\"focused\":true";
+				os << ",\"x\":" << ex << ",\"y\":" << ey
+				   << ",\"w\":" << e.w << ",\"h\":" << e.h
+				   << ",\"cx\":" << (ex + e.w / 2) << ",\"cy\":" << (ey + e.h / 2) << "}";
 			}
 			os << "]}";
 			SendLine(fd, os.str());
@@ -1480,15 +1582,88 @@ struct ServerState
 				SendError(fd, id_prefix, "missing 'name' field");
 				return;
 			}
+			const std::string state = req.GetString("state", "tap");
+			if (state != "tap" && state != "down" && state != "up")
+			{
+				SendError(fd, id_prefix, "unknown key state (expected tap, down, or up): " + state);
+				return;
+			}
 			C4KeyCode code = C4KeyCodeEx::String2KeyCode(name);
 			if (code == KEY_Default || code == KEY_Undefined)
 			{
 				SendError(fd, id_prefix, "unknown key name: " + name);
 				return;
 			}
-			Game.DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
-			Game.DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
-			SendLine(fd, "{" + id_prefix + "\"ok\":true,\"name\":" + JsonEscape(name) + "}");
+			if (state == "tap" || state == "down")
+				Game.DoKeyboardInput(code, KEYEV_Down, false, false, false, false, nullptr);
+			if (state == "tap" || state == "up")
+				Game.DoKeyboardInput(code, KEYEV_Up, false, false, false, false, nullptr);
+			SendLine(fd, "{" + id_prefix + "\"ok\":true,\"name\":" + JsonEscape(name) + ",\"state\":" + JsonEscape(state) + "}");
+		}
+		else if (cmd == "camera")
+		{
+#ifdef USE_CONSOLE
+			SendError(fd, id_prefix, "camera control is not supported in headless builds");
+#else
+			if (!Game.IsRunning)
+			{
+				SendError(fd, id_prefix, "game is not running");
+				return;
+			}
+			C4Viewport *vp = nullptr;
+			if (auto plr_num = req.GetInt("player"))
+				vp = ::Viewports.GetViewport(static_cast<int32_t>(*plr_num));
+			else
+				vp = ::Viewports.GetFirstViewport();
+			if (!vp)
+			{
+				SendError(fd, id_prefix, "no active viewport");
+				return;
+			}
+			if (auto z = req.GetDouble("zoom"))
+			{
+				if (*z <= 0.0 || *z > 32.0)
+				{
+					SendError(fd, id_prefix, "zoom must be in (0, 32]");
+					return;
+				}
+				vp->SetZoom(static_cast<float>(*z), true);
+			}
+			std::optional<double> cx = req.GetDouble("x");
+			std::optional<double> cy = req.GetDouble("y");
+			if (auto obj_num = req.GetInt("obj"))
+			{
+				C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
+				if (!obj || obj->Status != C4OS_NORMAL)
+				{
+					SendError(fd, id_prefix, "object not found: " + std::to_string(*obj_num));
+					return;
+				}
+				cx = static_cast<double>(obj->GetX());
+				cy = static_cast<double>(obj->GetY());
+			}
+			if (cx || cy)
+			{
+				if (vp->GetPlayerLock())
+					vp->TogglePlayerLock();
+				const float z = vp->GetZoom() > 0.0f ? vp->GetZoom() : 1.0f;
+				if (cx)
+					vp->SetViewX(static_cast<float>(*cx) - static_cast<float>(vp->ViewWdt) / z / 2.0f);
+				if (cy)
+					vp->SetViewY(static_cast<float>(*cy) - static_cast<float>(vp->ViewHgt) / z / 2.0f);
+			}
+			std::ostringstream os;
+			os << "{" << id_prefix << "\"ok\":true"
+			   << ",\"x\":" << vp->GetViewX()
+			   << ",\"y\":" << vp->GetViewY()
+			   << ",\"cx\":" << vp->GetViewCenterX()
+			   << ",\"cy\":" << vp->GetViewCenterY()
+			   << ",\"w\":" << vp->ViewWdt
+			   << ",\"h\":" << vp->ViewHgt
+			   << ",\"zoom\":" << vp->GetZoom()
+			   << ",\"player_lock\":" << (vp->GetPlayerLock() ? "true" : "false") << "}";
+			SendLine(fd, os.str());
+#endif
 		}
 		else if (cmd == "resize")
 		{

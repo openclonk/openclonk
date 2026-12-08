@@ -2547,6 +2547,78 @@ void C4ScriptGuiWindow::CollectFocusableSubwindows(int32_t player, int32_t offse
 	}
 }
 
+void C4ScriptGuiWindow::CollectDebugElements(int32_t player, std::vector<DebugElementInfo> &out)
+{
+	if (!IsRoot()) return;
+	C4ScriptGuiWindow *focusedWin = GetFocusedSubwindow(player);
+	// Match MouseInput/Draw priority: non-Multiple windows first (topmost), then Multiple windows
+	for (int withMultiple = 0; withMultiple <= 1; ++withMultiple)
+	{
+		bool foundNonMultiple = false;
+		for (C4GUI::Element *element : *this)
+		{
+			C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow *>(element);
+			const bool isMultiple = (child->props[C4ScriptGuiWindowPropertyName::style].GetInt() & C4ScriptGuiWindowStyleFlag::Multiple) != 0;
+			if (withMultiple == 0 && isMultiple) continue;
+			if (withMultiple == 1 && !isMultiple) continue;
+			if (withMultiple == 0 && foundNonMultiple) break;
+			if (!child->IsVisibleTo(player)) continue;
+			if (withMultiple == 0) foundNonMultiple = true;
+
+			const int32_t cx = child->rcBounds.x + (withMultiple == 0 ? rcBounds.x : 0);
+			const int32_t cy = child->rcBounds.y + (withMultiple == 0 ? rcBounds.y : 0);
+			child->CollectDebugElementsRec(player, child->GetID(), cx, cy, focusedWin, out);
+		}
+	}
+}
+
+void C4ScriptGuiWindow::CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out)
+{
+	const int32_t style = props[C4ScriptGuiWindowPropertyName::style].GetInt();
+	const bool clickable = !(style & C4ScriptGuiWindowStyleFlag::IgnoreMouse)
+		&& props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction() != nullptr
+		&& rcBounds.Wdt > 0 && rcBounds.Hgt > 0;
+	std::string text;
+	if (std::string *s = props[C4ScriptGuiWindowPropertyName::text].GetStrBuf())
+		text = *s;
+	std::string tooltip;
+	if (std::string *s = props[C4ScriptGuiWindowPropertyName::tooltip].GetStrBuf())
+		tooltip = *s;
+	std::string symbol;
+	if (C4Object *obj = props[C4ScriptGuiWindowPropertyName::symbolObject].GetObject())
+		symbol = obj->id.ToString();
+	else if (C4Def *def = props[C4ScriptGuiWindowPropertyName::symbolDef].GetDef())
+		symbol = def->id.ToString();
+
+	if ((clickable || !text.empty() || !symbol.empty() || !tooltip.empty())
+		&& rcBounds.Wdt > 0 && rcBounds.Hgt > 0)
+	{
+		DebugElementInfo info;
+		info.win_id = mainWinId;
+		info.sub_id = id;
+		info.text = std::move(text);
+		info.symbol = std::move(symbol);
+		info.tooltip = std::move(tooltip);
+		info.clickable = clickable;
+		info.focused = (this == focusedWin);
+		info.x = offsetX;
+		info.y = offsetY;
+		info.w = rcBounds.Wdt;
+		info.h = rcBounds.Hgt;
+		out.push_back(std::move(info));
+	}
+
+	const int32_t scrollY = GetScrollY();
+	for (C4GUI::Element *element : *this)
+	{
+		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow *>(element);
+		if (!child->IsVisibleTo(player)) continue;
+		const int32_t childX = offsetX + child->rcBounds.x;
+		const int32_t childY = offsetY + child->rcBounds.y - scrollY;
+		child->CollectDebugElementsRec(player, mainWinId, childX, childY, focusedWin, out);
+	}
+}
+
 const C4ScriptGuiWindow::FocusableCandidate *C4ScriptGuiWindow::PickInitialCandidate(const std::vector<FocusableCandidate> &candidates)
 {
 	if (candidates.empty()) return nullptr;

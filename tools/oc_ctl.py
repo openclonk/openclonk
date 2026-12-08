@@ -35,14 +35,20 @@ def session_dir_for(name: str) -> Path:
     return Path(tempfile.gettempdir()) / f"oc-ctl-{safe}"
 
 
-def load_session(name: str) -> tuple[Path, dict]:
+def load_session(name: str, require_alive: bool = True) -> tuple[Path, dict]:
     sdir = session_dir_for(name)
     meta_path = sdir / "session.json"
     if not meta_path.is_file():
         raise FileNotFoundError(
-            f"No active session '{name}' (expected {meta_path}). Start one with: oc_ctl.py start ..."
+            f"No active session '{name}' (expected {meta_path}). Start one with: oc_ctl.py start ... (or list active sessions with: oc_ctl.py list)"
         )
-    return sdir, json.loads(meta_path.read_text(encoding="utf-8"))
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if require_alive and not pid_alive(meta.get("pid", -1)):
+        raise RuntimeError(
+            f"Session '{name}' is not running (pid={meta.get('pid')} exited). "
+            f"Check logs with: oc_ctl.py --session {name} logs, or clean up with: oc_ctl.py --session {name} stop"
+        )
+    return sdir, meta
 
 
 def pid_alive(pid: int) -> bool:
@@ -143,17 +149,49 @@ def send_batch(
         sock.close()
 
 
+def _terminate_session(sdir: Path, meta: dict, keep_dir: bool = False) -> tuple[int, dict | None]:
+    pid = meta.get("pid", -1)
+    endpoint = meta["socket"]
+    quit_resp = None
+    if pid_alive(pid):
+        try:
+            quit_resp = send_command(endpoint, {"cmd": "quit"}, timeout=5.0)
+        except Exception as e:
+            quit_resp = {"ok": False, "error": str(e)}
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and pid_alive(pid):
+            time.sleep(0.05)
+        if pid_alive(pid):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+            time.sleep(0.3)
+            if pid_alive(pid) and hasattr(signal, "SIGKILL"):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+    if not keep_dir:
+        shutil.rmtree(sdir, ignore_errors=True)
+    return pid, quit_resp
+
+
 def cmd_start(args: argparse.Namespace) -> int:
     sdir = session_dir_for(args.session)
     meta_path = sdir / "session.json"
     if meta_path.is_file():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
         if pid_alive(old.get("pid", -1)):
-            raise RuntimeError(
-                f"Session '{args.session}' is already running (pid={old['pid']}, mode={old.get('mode')}). "
-                f"Stop it first with: oc_ctl.py --session {args.session} stop"
-            )
-        shutil.rmtree(sdir, ignore_errors=True)
+            if args.replace:
+                _terminate_session(sdir, old, keep_dir=False)
+            else:
+                raise RuntimeError(
+                    f"Session '{args.session}' is already running (pid={old['pid']}, mode={old.get('mode')}). "
+                    f"Stop it first with: oc_ctl.py --session {args.session} stop (or pass --replace)"
+                )
+        else:
+            shutil.rmtree(sdir, ignore_errors=True)
 
     sdir.mkdir(parents=True, exist_ok=True)
     build_dir = args.build.resolve()
@@ -236,12 +274,18 @@ def cmd_start(args: argparse.Namespace) -> int:
     if player_path and args.scenario:
         cmd.append(str(player_path))
 
+    env = os.environ.copy()
+    planet_dir = REPO / "planet"
+    if "OC_SYSTEM_DATA_PATH" not in env and (planet_dir / "System.ocg").exists():
+        env["OC_SYSTEM_DATA_PATH"] = str(planet_dir)
+
     log_path = sdir / "engine.log"
     log_file = log_path.open("w", encoding="utf-8")
     popen_kwargs: dict = {
         "stdout": log_file,
         "stderr": subprocess.STDOUT,
         "cwd": str(REPO),
+        "env": env,
     }
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True
@@ -304,37 +348,43 @@ def cmd_start(args: argparse.Namespace) -> int:
 
 
 def cmd_stop(args: argparse.Namespace) -> int:
-    sdir, meta = load_session(args.session)
-    pid = meta.get("pid", -1)
-    endpoint = meta["socket"]
-    quit_resp = None
-    if pid_alive(pid):
-        try:
-            quit_resp = send_command(endpoint, {"cmd": "quit"}, timeout=5.0)
-        except Exception as e:
-            quit_resp = {"ok": False, "error": str(e)}
-        deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline and pid_alive(pid):
-            time.sleep(0.05)
-        if pid_alive(pid):
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except OSError:
-                pass
-            time.sleep(0.3)
-            if pid_alive(pid) and hasattr(signal, "SIGKILL"):
-                try:
-                    os.kill(pid, signal.SIGKILL)
-                except OSError:
-                    pass
-    if not args.keep_dir:
-        shutil.rmtree(sdir, ignore_errors=True)
+    sdir = session_dir_for(args.session)
+    meta_path = sdir / "session.json"
+    if not meta_path.is_file():
+        print(json.dumps({"ok": True, "session": args.session, "already_stopped": True}, indent=2))
+        return 0
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    pid, quit_resp = _terminate_session(sdir, meta, keep_dir=args.keep_dir)
     print(json.dumps({"ok": True, "session": args.session, "pid": pid, "quit": quit_resp}, indent=2))
     return 0
 
 
+def cmd_list(_args: argparse.Namespace) -> int:
+    tmp = Path(tempfile.gettempdir())
+    sessions = []
+    for d in sorted(tmp.glob("oc-ctl-*")):
+        meta_path = d / "session.json"
+        if not meta_path.is_file():
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        pid = meta.get("pid", -1)
+        sessions.append({
+            "session": meta.get("session", d.name[len("oc-ctl-"):]),
+            "pid": pid,
+            "alive": pid_alive(pid),
+            "mode": meta.get("mode", ""),
+            "scenario": meta.get("scenario", ""),
+            "dir": str(d),
+        })
+    print(json.dumps({"ok": True, "sessions": sessions}, indent=2))
+    return 0
+
+
 def cmd_logs(args: argparse.Namespace) -> int:
-    _, meta = load_session(args.session)
+    _, meta = load_session(args.session, require_alive=False)
     sources = []
     if args.source in ("all", "engine"):
         sources.append(Path(meta["log"]))
@@ -363,12 +413,16 @@ def cmd_rpc(args: argparse.Namespace, payload: dict) -> int:
 
 
 def main() -> int:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--session", default=argparse.SUPPRESS, help="Session name or directory (default: default)")
+    common.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="RPC timeout in seconds (default: 30)")
+
     p = argparse.ArgumentParser(description="Control a persistent OpenClonk debug/editor session")
     p.add_argument("--session", default="default", help="Session name or directory (default: default)")
     p.add_argument("--timeout", type=float, default=30.0, help="RPC timeout in seconds (default: 30)")
     sub = p.add_subparsers(dest="subcmd", required=True)
 
-    sp = sub.add_parser("start", help="Launch a persistent OpenClonk session")
+    sp = sub.add_parser("start", parents=[common], help="Launch a persistent OpenClonk session")
     sp.add_argument("scenario", nargs="?", help="Optional scenario (.ocs) to open")
     sp.add_argument("--mode", choices=["hidden", "visible", "editor", "headless"], default="hidden")
     sp.add_argument("--build", type=Path, default=REPO / "build")
@@ -377,6 +431,7 @@ def main() -> int:
     sp.add_argument("--seed", type=int)
     sp.add_argument("--unthrottled", action="store_true")
     sp.add_argument("--paused", action="store_true", help="Start simulation paused at frame 0")
+    sp.add_argument("--replace", action="store_true", help="Stop any existing session with the same name first")
     sp.add_argument("--startup", help="Jump directly to a startup screen (e.g. options, scen)")
     sp.add_argument("--player", type=Path)
     sp.add_argument("--no-player", action="store_true")
@@ -384,46 +439,49 @@ def main() -> int:
     sp.add_argument("--wait-ready", type=float, default=15.0)
     sp.add_argument("--no-wait-game", action="store_true", help="Do not wait for scenario is_running=true")
 
-    st_stop = sub.add_parser("stop", help="Quit and clean up the session")
+    st_stop = sub.add_parser("stop", parents=[common], help="Quit and clean up the session (idempotent)")
     st_stop.add_argument("--keep-dir", action="store_true", help="Keep session temp dir and logs")
 
-    sub.add_parser("ping", help="Ping the control socket")
-    sub.add_parser("status", help="Query live engine state")
-    sub.add_parser("pause", help="Pause simulation")
-    sub.add_parser("resume", help="Resume simulation")
+    sub.add_parser("list", parents=[common], help="List active and stale oc_ctl sessions")
+    sub.add_parser("ping", parents=[common], help="Ping the control socket")
+    sub.add_parser("status", parents=[common], help="Query live engine state")
+    sub.add_parser("pause", parents=[common], help="Pause simulation")
+    sub.add_parser("resume", parents=[common], help="Resume simulation")
 
-    st_step = sub.add_parser("step", help="Advance N simulation frames and re-pause")
+    st_step = sub.add_parser("step", parents=[common], help="Advance N simulation frames and re-pause")
     st_step.add_argument("frames", nargs="?", type=int, default=1)
 
-    st_eval = sub.add_parser("eval", help="Evaluate C4Script expression or statements")
+    st_eval = sub.add_parser("eval", parents=[common], help="Evaluate C4Script expression or statements")
     st_eval.add_argument("code")
     st_eval.add_argument("--obj", type=int, help="Target object number")
 
-    st_con = sub.add_parser("console", help="Execute a console/chat command (e.g. /reload)")
+    st_con = sub.add_parser("console", parents=[common], help="Execute a console/chat command (e.g. /reload)")
     st_con.add_argument("text")
 
-    st_rel = sub.add_parser("reload", help="Hot-reload a definition, file, particle, or the current scenario")
+    st_rel = sub.add_parser("reload", parents=[common], help="Hot-reload a definition, file, particle, or the current scenario")
     st_rel.add_argument("target", nargs="?", default="", help="Def ID (e.g. Clonk), file path, particle name, or optional scenario path (for --kind scenario)")
     st_rel.add_argument("--kind", choices=["def", "file", "particle", "scenario"], default="def")
     st_rel.add_argument("--paused", action="store_true", help="(scenario) Pause at frame 0 after reload")
     st_rel.add_argument("--running", action="store_true", help="(scenario) Run immediately after reload")
 
-    st_scr = sub.add_parser("screen", help="Capture current screen/viewport PNG")
+    st_scr = sub.add_parser("screen", parents=[common], help="Capture current screen/viewport PNG")
     st_scr.add_argument("path", type=Path)
 
-    st_wld = sub.add_parser("world", help="Capture full world PNG (hidden/visible mode)")
+    st_wld = sub.add_parser("world", parents=[common], help="Capture full world PNG (hidden/visible mode)")
     st_wld.add_argument("path", type=Path)
     st_wld.add_argument("--zoom", type=float, default=1.0)
 
-    st_clk = sub.add_parser("click", help="Click by pixel coords (x y) or visible widget/tab --label")
+    st_clk = sub.add_parser("click", parents=[common], help="Click by pixel coords (x y) or visible widget/tab/script-GUI --label")
     st_clk.add_argument("x", nargs="?", type=int)
     st_clk.add_argument("y", nargs="?", type=int)
-    st_clk.add_argument("--label", help="Click visible GUI button/checkbox/combobox/tab matching label")
+    st_clk.add_argument("--label", help="Click visible C4GUI or in-game script GUI element matching label/symbol/tooltip")
+    st_clk.add_argument("--index", type=int, default=0, help="0-based match index when multiple elements match --label")
     st_clk.add_argument("--button", choices=["left", "right"], default="left")
 
-    sub.add_parser("gui", help="Inspect visible C4GUI widgets, tabs, and clickable coordinates")
+    st_gui = sub.add_parser("gui", parents=[common], help="Inspect visible C4GUI dialogs and in-game C4ScriptGuiWindow elements")
+    st_gui.add_argument("--player", type=int, help="Optional player index for script GUI inspection")
 
-    st_obj = sub.add_parser("objects", help="Query live game objects as structured JSON")
+    st_obj = sub.add_parser("objects", parents=[common], help="Query live game objects as structured JSON")
     st_obj.add_argument("--num", type=int, help="Inspect a single object by object number")
     st_obj.add_argument("--id", help="Filter by definition ID (e.g. Clonk)")
     st_obj.add_argument("--owner", type=int, help="Filter by owner player index")
@@ -431,42 +489,51 @@ def main() -> int:
     st_obj.add_argument("--alive", action="store_true", help="Only return alive objects")
     st_obj.add_argument("--limit", type=int, default=50, help="Max objects to return (default: 50)")
 
-    sub.add_parser("selection", help="Inspect current editor selection, cursor position, and viewports")
+    sub.add_parser("selection", parents=[common], help="Inspect current editor selection, cursor position, and viewports")
 
-    st_ctx = sub.add_parser("context", help="One-call snapshot: status, landscape, selection, viewports, living objects")
+    st_ctx = sub.add_parser("context", parents=[common], help="One-call snapshot: status, landscape, selection, viewports, living objects")
     st_ctx.add_argument("--limit", type=int, default=20, help="Max living objects to return (default: 20)")
 
-    st_defs = sub.add_parser("defs", help="List loaded placeable object definitions (IDs, names, sizes)")
+    st_defs = sub.add_parser("defs", parents=[common], help="List loaded placeable object definitions (IDs, names, sizes)")
     st_defs.add_argument("filter", nargs="?", default="", help="Optional case-insensitive substring filter")
     st_defs.add_argument("--category", type=parse_category, help="Filter by category name (living, structure, vehicle, object, rule, ...) or bitmask")
     st_defs.add_argument("--all", action="store_true", help="Include 0x0 library/rule/AI definitions")
     st_defs.add_argument("--limit", type=int, default=50, help="Max definitions to return (default: 50)")
 
-    st_mats = sub.add_parser("materials", help="List loaded landscape materials")
+    st_mats = sub.add_parser("materials", parents=[common], help="List loaded landscape materials")
     st_mats.add_argument("filter", nargs="?", default="", help="Optional case-insensitive substring filter")
     st_mats.add_argument("--solid", action="store_true", help="Only return solid materials")
 
     st_batch = sub.add_parser(
         "batch",
+        parents=[common],
         help="Send a JSON array of commands strictly sequentially over one socket (--timeout applies per command; 'step' completes before the next item; run 'stop' after a 'quit' to clean up the session dir)",
     )
     st_batch.add_argument("json_str", help="JSON array of command objects, or '-' to read from stdin")
     st_batch.add_argument("--continue-on-error", action="store_true", help="Keep running remaining commands after an error")
 
-    st_save = sub.add_parser("save", help="Save current scenario (editor/collaborative mode)")
+    st_save = sub.add_parser("save", parents=[common], help="Save current scenario (editor/collaborative mode)")
     st_save.add_argument("path", nargs="?", type=Path, help="Optional destination path (default: current scenario)")
     st_save.add_argument("--export-packed", action="store_true", help="Export as packed .ocs archive")
 
-    st_key = sub.add_parser("key", help="Press and release a key by OpenClonk key name")
+    st_key = sub.add_parser("key", parents=[common], help="Send a key event (tap, down, or up) by OpenClonk key name")
     st_key.add_argument("name")
+    st_key.add_argument("--state", choices=["tap", "down", "up"], default="tap", help="Key event state (default: tap; use down/up to hold across steps)")
 
-    st_rsz = sub.add_parser("resize", help="Resize window to WxH")
+    st_cam = sub.add_parser("camera", parents=[common], help="Position and/or zoom the active viewport immediately (works while paused)")
+    st_cam.add_argument("--x", type=float, help="World center X coordinate")
+    st_cam.add_argument("--y", type=float, help="World center Y coordinate")
+    st_cam.add_argument("--obj", type=int, help="Center viewport on object number")
+    st_cam.add_argument("--zoom", type=float, help="Viewport zoom factor")
+    st_cam.add_argument("--player", type=int, help="Target player viewport (default: first viewport)")
+
+    st_rsz = sub.add_parser("resize", parents=[common], help="Resize window to WxH")
     st_rsz.add_argument("size", help="WxH")
 
-    st_raw = sub.add_parser("raw", help="Send a raw JSON object command")
+    st_raw = sub.add_parser("raw", parents=[common], help="Send a raw JSON object command")
     st_raw.add_argument("json_str")
 
-    st_log = sub.add_parser("logs", help="Show session engine and OpenClonk logs")
+    st_log = sub.add_parser("logs", parents=[common], help="Show session engine and OpenClonk logs")
     st_log.add_argument("--tail", type=int, default=80)
     st_log.add_argument("--source", choices=["all", "openclonk", "engine"], default="all")
     st_log.add_argument("--errors", action="store_true", help="Filter to ERROR/WARNING lines only")
@@ -477,6 +544,8 @@ def main() -> int:
             return cmd_start(args)
         if args.subcmd == "stop":
             return cmd_stop(args)
+        if args.subcmd == "list":
+            return cmd_list(args)
         if args.subcmd == "logs":
             return cmd_logs(args)
         if args.subcmd == "ping":
@@ -524,12 +593,18 @@ def main() -> int:
             return cmd_rpc(args, {"cmd": "world", "path": str(dst), "zoom": args.zoom})
         if args.subcmd == "click":
             if args.label:
-                return cmd_rpc(args, {"cmd": "click", "label": args.label})
+                payload = {"cmd": "click", "label": args.label}
+                if args.index:
+                    payload["index"] = args.index
+                return cmd_rpc(args, payload)
             if args.x is None or args.y is None:
                 raise ValueError("click requires either x y coordinates or --label <text>")
             return cmd_rpc(args, {"cmd": "click", "x": args.x, "y": args.y, "button": args.button})
         if args.subcmd == "gui":
-            return cmd_rpc(args, {"cmd": "gui"})
+            payload = {"cmd": "gui"}
+            if args.player is not None:
+                payload["player"] = args.player
+            return cmd_rpc(args, payload)
         if args.subcmd == "objects":
             payload = {"cmd": "objects", "limit": args.limit}
             if args.num is not None:
@@ -603,7 +678,20 @@ def main() -> int:
                 payload["path"] = str(args.path.resolve())
             return cmd_rpc(args, payload)
         if args.subcmd == "key":
-            return cmd_rpc(args, {"cmd": "key", "name": args.name})
+            return cmd_rpc(args, {"cmd": "key", "name": args.name, "state": args.state})
+        if args.subcmd == "camera":
+            payload = {"cmd": "camera"}
+            if args.x is not None:
+                payload["x"] = args.x
+            if args.y is not None:
+                payload["y"] = args.y
+            if args.obj is not None:
+                payload["obj"] = args.obj
+            if args.zoom is not None:
+                payload["zoom"] = args.zoom
+            if args.player is not None:
+                payload["player"] = args.player
+            return cmd_rpc(args, payload)
         if args.subcmd == "resize":
             m = re.fullmatch(r"(\d+)x(\d+)", args.size)
             if not m:

@@ -33,7 +33,7 @@
 #ifdef WITH_QT_EDITOR
 bool C4Viewport::ScrollBarsByViewPosition()
 {
-	if (PlayerLock) return false;
+	if (PlayerLock || !scrollarea) return false;
 	scrollarea->ScrollBarsByViewPosition();
 	return true;
 }
@@ -41,7 +41,8 @@ bool C4Viewport::ScrollBarsByViewPosition()
 bool C4Viewport::TogglePlayerLock()
 {
 	PlayerLock = !PlayerLock;
-	scrollarea->setScrollBarVisibility(!PlayerLock);
+	if (scrollarea)
+		scrollarea->setScrollBarVisibility(!PlayerLock);
 	ScrollBarsByViewPosition();
 	return true;
 }
