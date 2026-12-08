@@ -1,6 +1,7 @@
 ---
 description: Before creating or editing an OpenClonk scenario or custom object, read the native scenario-authoring rules
-alwaysApply: true
+globs: ["**/*.ocs/**", "**/*.ocd/**", "**/*.ocf/**", "**/*.ocg/**"]
+alwaysApply: false
 ---
 
 # Scenario and object authoring

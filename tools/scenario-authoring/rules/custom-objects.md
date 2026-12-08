@@ -50,7 +50,7 @@ func Hit(int xdir, int ydir)
 }
 ```
 
-Add `Name=Slime block` and `Description=A springy lump of slime.` to `StringTblUS.txt`, and draw a centered 12×12 sprite. This example intentionally damps impacts; it is not a perpetual motion guarantee. Wall/ceiling bounce, thrown damage, stackability, splitting, merging and slime color variants are separate design choices. Confirm them during [discovery](discovery.md), then test slow floor contact, high-speed fall, wall contact, collection and repeated bounce.
+Add `Name=Slime block` and `Description=A springy lump of slime.` to `StringTblUS.txt`, and draw a centered 12×12 sprite. This example intentionally damps impacts; it is not a perpetual motion guarantee. Wall/ceiling bounce, thrown damage, stackability, splitting, merging and slime color variants are separate design choices; test slow floor contact, high-speed fall, wall contact, collection and repeated bounce.
 
 ## Choose an example by behavior
 

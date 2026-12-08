@@ -1,6 +1,6 @@
 # Scenario structure and lifecycle
 
-[Routes](../AGENTS.md) · [Discovery](discovery.md) · [Maps](maps.md) · [Gameplay](gameplay.md) · [Testing](testing.md)
+[Routes](../AGENTS.md) · [Maps](maps.md) · [Gameplay](gameplay.md) · [Testing](testing.md)
 
 ## Start from a compatible example
 

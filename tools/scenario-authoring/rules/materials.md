@@ -10,7 +10,7 @@ Read when changing terrain behavior, material appearance, map indices, digging o
 
 Use `Material("Name")` / [GetMaterial](../../../docs/sdk/script/fn/GetMaterial.xml) for physical-material queries and [GetTexture](../../../docs/sdk/script/fn/GetTexture.xml) for texture queries. Do not compare a bitmap byte directly with `Material(...)`.
 
-The [standard TexMap](../../../planet/Material.ocg/TexMap.txt) includes earth 28/29/30, rock 50/51, granite 40/42, coal 54, ore 36, gold 45, ruby 60, and amethyst 61. Read the current file instead of copying these as an eternal registry. Two indices may intentionally map to one pair.
+The [standard TexMap](../../../planet/Material.ocg/TEXMAP.TXT) includes earth 28/29/30, rock 50/51, granite 40/42, coal 54, ore 36, gold 45, ruby 60, and amethyst 61. Read the current file instead of copying these as an eternal registry. Two indices may intentionally map to one pair.
 
 **TexMap line order matters:** the engine expands materials in table order, not numeric-index order. Later expansions overlap earlier ones. Preserve the standard order unless intentionally changing border layering. A palette that looks correct in an image editor may still render wrong if the mapping order or chunk settings changed. See [material documentation](../../../docs/sdk/material/index.xml) and [map-to-landscape code](../../../src/landscape/C4Landscape.cpp).
 
