@@ -104,7 +104,7 @@ void C4LSectors::Add(C4Object *pObj, C4ObjectList *pMainList)
 	{
 		pSct->ObjectShapes.Add(pObj, C4ObjectList::stMain, pMainList);
 	}
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 		pObj->Area.DebugRec(pObj, 'A');
 }
 
@@ -146,7 +146,7 @@ void C4LSectors::Update(C4Object *pObj, C4ObjectList *pMainList)
 		}
 	// Update area
 	pObj->Area = NewArea;
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 		pObj->Area.DebugRec(pObj, 'U');
 }
 
@@ -180,7 +180,7 @@ void C4LSectors::Remove(C4Object *pObj)
 	// Remove from all sectors in shape area
 	for (pSct = pObj->Area.First(); pSct; pSct = pObj->Area.Next(pSct))
 		pSct->ObjectShapes.Remove(pObj);
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 		pObj->Area.DebugRec(pObj, 'R');
 }
 

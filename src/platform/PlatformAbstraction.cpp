@@ -92,7 +92,7 @@ bool RestartApplication(std::vector<const char *> parameters)
 			params += p;
 			params += R"(" )";
 		}
-		intptr_t iError = (intptr_t)::ShellExecute(nullptr, nullptr, buf, params.empty() ? nullptr : GetWideChar(params.c_str()).p, GetWideChar(Config.General.ExePath.c_str()), SW_SHOW);
+		intptr_t iError = (intptr_t)::ShellExecute(nullptr, nullptr, buf, params.empty() ? nullptr : GetWideChar(params.c_str()).p, GetWideChar(C4Config::Active().General.ExePath.c_str()), SW_SHOW);
 		if (iError > 32) success = true;
 	}
 #else

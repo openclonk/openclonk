@@ -89,7 +89,7 @@ C4StartupOptionsDlg::ResChangeConfirmDlg::ResChangeConfirmDlg()
 	iResChangeSwitchTime = 12;
 	// However, some people need more time
 	// Those can be identified by their configuration settings
-	if (SEqualNoCase(Config.GetRegistrationData("Nick"), "flgr")) iResChangeSwitchTime *= 10;
+	if (SEqualNoCase(C4Config::Active().GetRegistrationData("Nick"), "flgr")) iResChangeSwitchTime *= 10;
 	// get positions
 	C4GUI::ComponentAligner caMain(GetClientRect(), C4GUI_DefDlgIndent, C4GUI_DefDlgIndent, true);
 	// place icon
@@ -380,7 +380,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::SetUserKey(class C4PlayerControl
 	// also changes config values so change is kept after restart
 	// safety
 	if (!assignment || !assignment_set) return;
-	class C4PlayerControlAssignmentSet *config_set = Config.Controls.UserSets.GetSetByName(assignment_set->GetName());
+	class C4PlayerControlAssignmentSet *config_set = C4Config::Active().Controls.UserSets.GetSetByName(assignment_set->GetName());
 	// change key
 	if (key.Key == KEY_Undefined)
 	{
@@ -395,7 +395,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::SetUserKey(class C4PlayerControl
 				// if config set is empty, no overrides exist and the set can be deleted (unless it's a custom config set)
 				if (Game.PlayerControlDefaultAssignmentSets.GetSetByName(config_set->GetName()))
 				{
-					Config.Controls.UserSets.RemoveSetByName(assignment_set->GetName());
+					C4Config::Active().Controls.UserSets.RemoveSetByName(assignment_set->GetName());
 				}
 			}
 		}
@@ -405,7 +405,7 @@ void C4StartupOptionsDlg::ControlConfigListBox::SetUserKey(class C4PlayerControl
 		// set to specified value
 		assignment->SetKey(key);
 		// also set in config
-		if (!config_set) config_set = Config.Controls.UserSets.CreateEmptySetByTemplate(*assignment_set);
+		if (!config_set) config_set = C4Config::Active().Controls.UserSets.CreateEmptySetByTemplate(*assignment_set);
 		C4PlayerControlAssignment *config_assignment = config_set->GetAssignmentByControlName(assignment->GetControlName());
 		if (!config_assignment) config_assignment = config_set->CreateAssignmentForControl(assignment->GetControlName());
 		config_assignment->SetKey(key);
@@ -502,7 +502,7 @@ void C4StartupOptionsDlg::ControlConfigArea::UpdateCtrlSet()
 void C4StartupOptionsDlg::ControlConfigArea::OnResetKeysBtn(C4GUI::Control *btn)
 {
 	// default keys and axis reset
-	Config.Controls.ResetKeys();
+	C4Config::Active().Controls.ResetKeys();
 	UpdateCtrlSet();
 }
 
@@ -510,9 +510,9 @@ void C4StartupOptionsDlg::ControlConfigArea::OnGUIGamepadCheckChange(C4GUI::Elem
 {
 	// same as before?
 	bool fChecked = ((C4GUI::CheckBox *)(pCheckBox))->GetChecked();
-	if (fChecked == !!Config.Controls.GamepadGuiControl) return;
+	if (fChecked == !!C4Config::Active().Controls.GamepadGuiControl) return;
 	// reflect change
-	Config.Controls.GamepadGuiControl = fChecked;
+	C4Config::Active().Controls.GamepadGuiControl = fChecked;
 	Application.pGUI->UpdateGamepadGUIControlEnabled();
 	pOptionsDlg->RecreateDialog(false);
 }
@@ -612,7 +612,7 @@ void C4StartupOptionsDlg::NetworkServerAddressConfig::OnEnabledCheckChange(C4GUI
 	// warn about using alternate servers
 	if (pEnableCheck->GetChecked())
 	{
-		GetScreen()->ShowMessage(LoadResStr("IDS_NET_NOOFFICIALLEAGUE"), LoadResStr("IDS_NET_QUERY_MASTERSRV"), C4GUI::Ico_Notify, &Config.Startup.HideMsgNoOfficialLeague);
+		GetScreen()->ShowMessage(LoadResStr("IDS_NET_NOOFFICIALLEAGUE"), LoadResStr("IDS_NET_QUERY_MASTERSRV"), C4GUI::Ico_Notify, &C4Config::Active().Startup.HideMsgNoOfficialLeague);
 	}
 	// callback when checkbox is ticked
 	pAddressEdit->SetVisibility(pEnableCheck->GetChecked());
@@ -813,7 +813,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pSheetGeneral->AddElement(pFontSizeCombo);
 	UpdateFontControls();
 	// MM timer
-	pCheck = new BoolConfig(caSheetProgram.GetGridCell(0,1,3,7,-1,iCheckHgt, true), LoadResStr("IDS_CTL_MMTIMER"), nullptr, &Config.General.MMTimer, true, &Config.Startup.HideMsgMMTimerChange);
+	pCheck = new BoolConfig(caSheetProgram.GetGridCell(0,1,3,7,-1,iCheckHgt, true), LoadResStr("IDS_CTL_MMTIMER"), nullptr, &C4Config::Active().General.MMTimer, true, &C4Config::Active().Startup.HideMsgMMTimerChange);
 	pCheck->SetToolTip(LoadResStr("IDS_MSG_MMTIMER_DESC"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pSheetGeneral->AddElement(pCheck);
@@ -847,7 +847,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pGfxResCombo->SetColors(C4StartupFontClr, C4StartupEditBGColor, C4StartupEditBorderColor);
 	pGfxResCombo->SetFont(pUseFont);
 	pGfxResCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
-	pGfxResCombo->SetText(GetGfxResString(Config.Graphics.ResX, Config.Graphics.ResY).c_str());
+	pGfxResCombo->SetText(GetGfxResString(C4Config::Active().Graphics.ResX, C4Config::Active().Graphics.ResY).c_str());
 	pGroupResolution->AddElement(pGfxResCombo);
 	// fullscreen combobox
 	C4GUI::ComponentAligner fsBox(caGroupResolution.GetGridCell(0,1,iOpt++,iNumGfxOptions), 0, 0, false);
@@ -889,7 +889,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pGfxMSCombo->SetDecoration(&(C4Startup::Get()->Graphics.fctContext));
 	// Pre-Select current setting
 	std::string Current;
-	if(Config.Graphics.MultiSampling) Current = FormatString("%dx", Config.Graphics.MultiSampling);
+	if(C4Config::Active().Graphics.MultiSampling) Current = FormatString("%dx", C4Config::Active().Graphics.MultiSampling);
 	else Current = "Off";
 	pGfxMSCombo->SetText(Current.c_str());
 	// Set control read only if multisampling is not available
@@ -898,7 +898,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pGfxMSCombo->SetReadOnly(multisamples.empty());
 	pGroupOptions->AddElement(pGfxMSCombo);
 	// automatic gfx frame skip
-	pCheck = new BoolConfig(caGroupOptions.GetGridCell(0,1,iOpt++,iNumGfxOptions,-1,iCheckHgt,true), LoadResStr("IDS_MSG_AUTOFRAMESKIP"), nullptr, &Config.Graphics.AutoFrameSkip);
+	pCheck = new BoolConfig(caGroupOptions.GetGridCell(0,1,iOpt++,iNumGfxOptions,-1,iCheckHgt,true), LoadResStr("IDS_MSG_AUTOFRAMESKIP"), nullptr, &C4Config::Active().Graphics.AutoFrameSkip);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_AUTOFRAMESKIP"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pGroupOptions->AddElement(pCheck);
@@ -915,13 +915,13 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pSheetSound->AddElement(pGroupFESound);
 	C4GUI::ComponentAligner caGroupFESound(pGroupFESound->GetClientRect(), iIndentX1, iIndentY2, true);
 	// menu system music
-	pCheck = pFEMusicCheck = new C4GUI::CheckBox(caGroupFESound.GetGridCell(0,1,0,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_MUSIC"), !!Config.Sound.FEMusic);
+	pCheck = pFEMusicCheck = new C4GUI::CheckBox(caGroupFESound.GetGridCell(0,1,0,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_MUSIC"), !!C4Config::Active().Sound.FEMusic);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_MENUMUSIC"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnFEMusicCheck));
 	pGroupFESound->AddElement(pCheck);
 	// menu system sound effects
-	pCheck = pFESoundCheck = new BoolConfig(caGroupFESound.GetGridCell(0,1,1,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_SOUNDFX"), nullptr, &Config.Sound.FESamples);
+	pCheck = pFESoundCheck = new BoolConfig(caGroupFESound.GetGridCell(0,1,1,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_SOUNDFX"), nullptr, &C4Config::Active().Sound.FESamples);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_MENUSOUND"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pGroupFESound->AddElement(pCheck);
@@ -933,12 +933,12 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pSheetSound->AddElement(pGroupRXSound);
 	C4GUI::ComponentAligner caGroupRXSound(pGroupRXSound->GetClientRect(), iIndentX1, iIndentY2, true);
 	// game music
-	pCheck = new BoolConfig(caGroupRXSound.GetGridCell(0,1,0,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_MUSIC"), nullptr, &Config.Sound.RXMusic);
+	pCheck = new BoolConfig(caGroupRXSound.GetGridCell(0,1,0,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_MUSIC"), nullptr, &C4Config::Active().Sound.RXMusic);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_GAMEMUSIC"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pGroupRXSound->AddElement(pCheck);
 	// game sound effects
-	pCheck = new C4GUI::CheckBox(caGroupRXSound.GetGridCell(0,1,1,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_SOUNDFX"), !!Config.Sound.RXSound);
+	pCheck = new C4GUI::CheckBox(caGroupRXSound.GetGridCell(0,1,1,2,-1,iCheckHgt,true), LoadResStr("IDS_CTL_SOUNDFX"), !!C4Config::Active().Sound.RXSound);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_GAMESOUND"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pCheck->SetOnChecked(new C4GUI::CallbackHandler<C4StartupOptionsDlg>(this, &C4StartupOptionsDlg::OnRXSoundCheck));
@@ -967,7 +967,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 		auto *pSlider = new C4GUI::ScrollBar(caVolumeSlider.GetCentered(caVolumeSlider.GetInnerWidth(), C4GUI_ScrollBarHgt), true, pCB, 101);
 		pSlider->SetDecoration(&C4Startup::Get()->Graphics.sfctBookScroll, false);
 		pSlider->SetToolTip(i ? LoadResStr("IDS_DESC_VOLUMESOUND") : LoadResStr("IDS_DESC_VOLUMEMUSIC"));
-		pSlider->SetScrollPos(i ? Config.Sound.SoundVolume : Config.Sound.MusicVolume);
+		pSlider->SetScrollPos(i ? C4Config::Active().Sound.SoundVolume : C4Config::Active().Sound.MusicVolume);
 		pGroupVolume->AddElement(pSlider);
 	}
 
@@ -981,10 +981,10 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	NetworkServerAddressConfig::GetControlSize(&iServerCfgWdt, &iServerCfgHgt, &iServerCfgWdtMid, sServerText.c_str());
 	int32_t net_component_hgt = iPortCfgHgt * 4 + 2 * iServerCfgHgt + 3 * pUseFont->GetLineHeight();
 	C4GUI::ComponentAligner caSheetNetwork(pSheetNetwork->GetClientRect(), caMain.GetWidth() / 20, std::max<int32_t>(0, (caMain.GetHeight() - net_component_hgt)/20), true);
-	pPortCfgTCP = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_TCP"), &(Config.Network.PortTCP), C4NetStdPortTCP);
-	pPortCfgUDP = new NetworkPortConfig(caSheetNetwork.GetGridCell(1,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_UDP"), &(Config.Network.PortUDP), C4NetStdPortUDP);
-	pPortCfgRef = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,1,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_REFERENCE"), &(Config.Network.PortRefServer), C4NetStdPortRefServer);
-	pPortCfgDsc = new NetworkPortConfig(caSheetNetwork.GetGridCell(1,2,1,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_DISCOVERY"), &(Config.Network.PortDiscovery), C4NetStdPortDiscovery);
+	pPortCfgTCP = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_TCP"), &(C4Config::Active().Network.PortTCP), C4NetStdPortTCP);
+	pPortCfgUDP = new NetworkPortConfig(caSheetNetwork.GetGridCell(1,2,0,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_UDP"), &(C4Config::Active().Network.PortUDP), C4NetStdPortUDP);
+	pPortCfgRef = new NetworkPortConfig(caSheetNetwork.GetGridCell(0,2,1,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_REFERENCE"), &(C4Config::Active().Network.PortRefServer), C4NetStdPortRefServer);
+	pPortCfgDsc = new NetworkPortConfig(caSheetNetwork.GetGridCell(1,2,1,2, iPortCfgWdt, iPortCfgHgt), LoadResStr("IDS_NET_PORT_DISCOVERY"), &(C4Config::Active().Network.PortDiscovery), C4NetStdPortDiscovery);
 	pPortCfgTCP->SetToolTip(LoadResStr("IDS_NET_PORT_TCP_DESC"));
 	pPortCfgUDP->SetToolTip(LoadResStr("IDS_NET_PORT_UDP_DESC"));
 	pPortCfgRef->SetToolTip(LoadResStr("IDS_NET_PORT_REFERENCE_DESC"));
@@ -995,35 +995,35 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	pSheetNetwork->AddElement(pPortCfgDsc);
 	int iNetHgt0=pPortCfgDsc->GetBounds().GetBottom();
 	caSheetNetwork.ExpandTop(-iNetHgt0);
-	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.c_str(), &(Config.Network.UseAlternateServer), &Config.Network.AlternateServerAddress, iServerCfgWdtMid);
+	pLeagueServerCfg = new NetworkServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), sServerText.c_str(), &(C4Config::Active().Network.UseAlternateServer), &C4Config::Active().Network.AlternateServerAddress, iServerCfgWdtMid);
 	pLeagueServerCfg->SetToolTip(LoadResStr("IDS_NET_MASTERSRV_DESC"));
 	pSheetNetwork->AddElement(pLeagueServerCfg);
-	pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER"), &(Config.Network.UseAlternateModDatabaseServer), &Config.Network.AlternateModDatabaseServerAddress, iServerCfgWdtMid);
+	pModDatabaseServerCfg = new NetworkModDatabaseServerAddressConfig(caSheetNetwork.GetFromTop(iServerCfgHgt), LoadResStr("IDS_CTL_USEOTHERMODSDATABASESERVER"), &(C4Config::Active().Network.UseAlternateModDatabaseServer), &C4Config::Active().Network.AlternateModDatabaseServerAddress, iServerCfgWdtMid);
 	pModDatabaseServerCfg->SetToolTip(LoadResStr("IDS_NET_USEOTHERMODSDATABASESERVER_DESC"));
 	pSheetNetwork->AddElement(pModDatabaseServerCfg);
 #ifdef WITH_AUTOMATIC_UPDATE
-	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_AUTOMATICUPDATES"), nullptr, &Config.Network.AutomaticUpdate, false);
+	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_AUTOMATICUPDATES"), nullptr, &C4Config::Active().Network.AutomaticUpdate, false);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_AUTOMATICUPDATES"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pSheetNetwork->AddElement(pCheck);
 #endif
-	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_UPNP"), nullptr, &Config.Network.EnableUPnP, false);
+	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_UPNP"), nullptr, &C4Config::Active().Network.EnableUPnP, false);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_UPNP"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pSheetNetwork->AddElement(pCheck);
-	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_PACKETLOGGING"), nullptr, &Config.Network.PacketLogging, false);
+	pCheck = new BoolConfig(caSheetNetwork.GetFromTop(pUseFont->GetLineHeight()), LoadResStr("IDS_CTL_PACKETLOGGING"), nullptr, &C4Config::Active().Network.PacketLogging, false);
 	pCheck->SetToolTip(LoadResStr("IDS_DESC_PACKETLOGGING"));
 	pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
 	pSheetNetwork->AddElement(pCheck);
 	const char *szNameCfgText = LoadResStr("IDS_NET_USERNAME");
 	int iNameCfgWdt=200, iNameCfgHgt=48; C4StartupOptionsDlg::EditConfig::GetControlSize(&iNameCfgWdt, &iNameCfgHgt, szNameCfgText, false);
 	iNameCfgWdt += 5;
-	pNetworkNickEdit = new EditConfig(caSheetNetwork.GetFromTop(iNameCfgHgt), szNameCfgText, &Config.Network.Nick, nullptr, false);
+	pNetworkNickEdit = new EditConfig(caSheetNetwork.GetFromTop(iNameCfgHgt), szNameCfgText, &C4Config::Active().Network.Nick, nullptr, false);
 	pNetworkNickEdit->SetToolTip(LoadResStr("IDS_NET_USERNAME_DESC"));
 	pSheetNetwork->AddElement(pNetworkNickEdit);
 
-	std::string NickBuf(Config.Network.Nick);
-	if (NickBuf.empty()) NickBuf = Config.GetRegistrationData("Nick");
+	std::string NickBuf(C4Config::Active().Network.Nick);
+	if (NickBuf.empty()) NickBuf = C4Config::Active().GetRegistrationData("Nick");
 	pNetworkNickEdit->GetEdit()->SetText(NickBuf.c_str(), false);
 
 	// initial focus is on tab selection
@@ -1048,8 +1048,8 @@ void C4StartupOptionsDlg::OnResetConfigBtn(C4GUI::Control *btn)
 		// user cancelled
 		return;
 	// reset cfg
-	Config.Default();
-	Config.ConfigLoaded = true;
+	C4Config::Active().Default();
+	C4Config::Active().ConfigLoaded = true;
 	// engine must be restarted now, because some crucial fields such as resolution and used gfx engine do not match their initialization
 	Application.Quit();
 }
@@ -1082,8 +1082,8 @@ bool C4StartupOptionsDlg::OnGfxMSComboSelChange(C4GUI::ComboBox *pForCombo, int3
 	// fullscreen mode we are safe this way.
 	if(Application.pGL) Application.pGL->pMainCtx->Clear(true);
 #endif
-	int32_t PrevMultiSampling = Config.Graphics.MultiSampling;
-	Config.Graphics.MultiSampling = idNewSelection;
+	int32_t PrevMultiSampling = C4Config::Active().Graphics.MultiSampling;
+	C4Config::Active().Graphics.MultiSampling = idNewSelection;
 	bool success = Application.pWindow->ReInit(&Application);
 
 #ifndef USE_CONSOLE
@@ -1092,7 +1092,7 @@ bool C4StartupOptionsDlg::OnGfxMSComboSelChange(C4GUI::ComboBox *pForCombo, int3
 	if(Application.pGL) Application.pGL->InitShaders(&Application.GraphicsResource.Files);
 #endif
 	Application.TexMgr.IntUnlock();
-	if(!success) Config.Graphics.MultiSampling = PrevMultiSampling;
+	if(!success) C4Config::Active().Graphics.MultiSampling = PrevMultiSampling;
 	return !success;
 }
 
@@ -1103,7 +1103,7 @@ void C4StartupOptionsDlg::OnGfxResComboFill(C4GUI::ComboBox_FillCB *pFiller)
 	pFiller->AddEntry(LoadResStr("IDS_MNU_DEFAULTRESOLUTION"), -1);
 	// fill with all possible resolutions
 	int32_t idx = 0, iXRes, iYRes, iBitDepth, iRefreshRate;
-	while (Application.GetIndexedDisplayMode(idx++, &iXRes, &iYRes, &iBitDepth, &iRefreshRate, Config.Graphics.Monitor))
+	while (Application.GetIndexedDisplayMode(idx++, &iXRes, &iYRes, &iBitDepth, &iRefreshRate, C4Config::Active().Graphics.Monitor))
 #ifdef _WIN32 // why only WIN32?
 		if (iBitDepth == C4Draw::COLOR_DEPTH)
 #endif
@@ -1125,7 +1125,7 @@ bool C4StartupOptionsDlg::OnGfxResComboSelChange(C4GUI::ComboBox *pForCombo, int
 	}
 
 	// different than current?
-	if (iResX == Config.Graphics.ResX && iResY == Config.Graphics.ResY && iRefreshRate == Config.Graphics.RefreshRate) return true;
+	if (iResX == C4Config::Active().Graphics.ResX && iResY == C4Config::Active().Graphics.ResY && iRefreshRate == C4Config::Active().Graphics.RefreshRate) return true;
 
 	// try setting it
 	if (!TryNewResolution(iResX, iResY, iRefreshRate))
@@ -1139,9 +1139,9 @@ bool C4StartupOptionsDlg::OnGfxResComboSelChange(C4GUI::ComboBox *pForCombo, int
 
 bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t iRefreshRate)
 {
-	int32_t iOldResX = Config.Graphics.ResX, iOldResY = Config.Graphics.ResY;
-	int32_t iOldRefreshRate = Config.Graphics.RefreshRate;
-	int32_t iOldFontSize = Config.General.RXFontSize;
+	int32_t iOldResX = C4Config::Active().Graphics.ResX, iOldResY = C4Config::Active().Graphics.ResY;
+	int32_t iOldRefreshRate = C4Config::Active().Graphics.RefreshRate;
+	int32_t iOldFontSize = C4Config::Active().General.RXFontSize;
 	C4GUI::Screen *pScreen = GetScreen();
 	// resolution change may imply font size change
 	int32_t iNewFontSize = 14; // default (at 800x600)
@@ -1150,7 +1150,7 @@ bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t
 	else if (iResY > 800)
 		iNewFontSize = 16;
 	// call application to set it
-	if (!Application.SetVideoMode(iResX, iResY, iRefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
+	if (!Application.SetVideoMode(iResX, iResY, iRefreshRate, C4Config::Active().Graphics.Monitor, !C4Config::Active().Graphics.Windowed))
 	{
 		std::string strChRes = LoadResStr("IDS_MNU_SWITCHRESOLUTION");
 		pScreen->ShowMessage(FormatString(LoadResStr("IDS_ERR_SWITCHRES"), Application.GetLastError()).c_str(), strChRes.c_str(), C4GUI::Ico_Clonk, nullptr);
@@ -1158,40 +1158,40 @@ bool C4StartupOptionsDlg::TryNewResolution(int32_t iResX, int32_t iResY, int32_t
 	}
 	// implied font change
 	if (iNewFontSize != iOldFontSize)
-		if (!Application.SetGameFont(Config.General.RXFontName.c_str(), iNewFontSize))
+		if (!Application.SetGameFont(C4Config::Active().General.RXFontName.c_str(), iNewFontSize))
 		{
 			// not changing font size is not fatal - just keep old size
 			iNewFontSize = iOldFontSize;
 		}
 	// Set new resolution in config before dialog recreation so that the initial combo box value is correct (#230)
-	Config.Graphics.ResX = iResX;
-	Config.Graphics.ResY = iResY;
-	Config.Graphics.RefreshRate = iRefreshRate;
+	C4Config::Active().Graphics.ResX = iResX;
+	C4Config::Active().Graphics.ResY = iResY;
+	C4Config::Active().Graphics.RefreshRate = iRefreshRate;
 	// since the resolution was changed, everything needs to be moved around a bit
 	RecreateDialog(false);
 	// Now set old resolution again to make sure config is restored even if the program is closed during the confirmation dialog
-	Config.Graphics.ResX = iOldResX;
-	Config.Graphics.ResY = iOldResY;
-	Config.Graphics.RefreshRate = iOldRefreshRate;
+	C4Config::Active().Graphics.ResX = iOldResX;
+	C4Config::Active().Graphics.ResY = iOldResY;
+	C4Config::Active().Graphics.RefreshRate = iOldRefreshRate;
 	// Show confirmation dialog
 	ResChangeConfirmDlg *pConfirmDlg = new ResChangeConfirmDlg();
 	if (!pScreen->ShowModalDlg(pConfirmDlg, true))
 	{
 		// abort: Restore screen, if this was not some program abort
-		if (Application.SetVideoMode(iOldResX, iOldResY, iOldRefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
+		if (Application.SetVideoMode(iOldResX, iOldResY, iOldRefreshRate, C4Config::Active().Graphics.Monitor, !C4Config::Active().Graphics.Windowed))
 		{
-			if (iNewFontSize != iOldFontSize) Application.SetGameFont(Config.General.RXFontName.c_str(), iOldFontSize);
+			if (iNewFontSize != iOldFontSize) Application.SetGameFont(C4Config::Active().General.RXFontName.c_str(), iOldFontSize);
 			RecreateDialog(false);
 		}
 
 		return false;
 	}
 	// resolution may be kept!
-	Config.Graphics.ResX = iResX;
-	Config.Graphics.ResY = iResY;
-	Config.Graphics.RefreshRate = iRefreshRate;
-	if(Config.Graphics.Windowed)
-		Application.SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, false);
+	C4Config::Active().Graphics.ResX = iResX;
+	C4Config::Active().Graphics.ResY = iResY;
+	C4Config::Active().Graphics.RefreshRate = iRefreshRate;
+	if(C4Config::Active().Graphics.Windowed)
+		Application.SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
 	return true;
 }
 
@@ -1206,7 +1206,7 @@ std::string C4StartupOptionsDlg::GetGfxResString(int32_t iResX, int32_t iResY)
 const char * C4StartupOptionsDlg::GetWindowedName(int32_t mode /* = -1*/)
 {
 	if(mode == -1)
-		mode = Config.Graphics.Windowed;
+		mode = C4Config::Active().Graphics.Windowed;
 	if(mode == 0) return LoadResStr("IDS_MSG_FULLSCREEN");
 	else if(mode == 1) return LoadResStr("IDS_MSG_WINDOWED");
 	else if(mode == 2) return LoadResStr("IDS_MSG_AUTOWINDOWED");
@@ -1223,8 +1223,8 @@ void C4StartupOptionsDlg::OnWindowedModeComboFill(C4GUI::ComboBox_FillCB *pFille
 
 bool C4StartupOptionsDlg::OnWindowedModeComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
 {
-	Config.Graphics.Windowed = idNewSelection;
-	Application.SetVideoMode(Config.Graphics.ResX, Config.Graphics.ResY, Config.Graphics.RefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed);
+	C4Config::Active().Graphics.Windowed = idNewSelection;
+	Application.SetVideoMode(C4Config::Active().Graphics.ResX, C4Config::Active().Graphics.ResY, C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, !C4Config::Active().Graphics.Windowed);
 	pForCombo->SetText(GetWindowedName(idNewSelection));
 	return true;
 }
@@ -1259,10 +1259,10 @@ bool C4StartupOptionsDlg::SaveConfig(bool fForce, bool fKeepOpen)
 	pNetworkNickEdit->Save2Config();
 	// if nick is same as default by registry, don't save in config
 	// so regkey updates will change the nick as well
-	const char *szRegNick = Config.GetRegistrationData("Nick");
-	if (Config.Network.Nick == szRegNick) Config.Network.Nick.clear();
+	const char *szRegNick = C4Config::Active().GetRegistrationData("Nick");
+	if (C4Config::Active().Network.Nick == szRegNick) C4Config::Active().Network.Nick.clear();
 	// make sure config is saved, in case the game crashes later on or another instance is started
-	Config.Save();
+	C4Config::Active().Save();
 	if (!fKeepOpen) fConfigSaved = true;
 	// done; config OK
 	return true;
@@ -1296,7 +1296,7 @@ bool C4StartupOptionsDlg::SetSubscreen(const char *szToScreen)
 void C4StartupOptionsDlg::UpdateLanguage()
 {
 	// find currently specified language in language list and display its info
-	C4LanguageInfo *pNfo = Application.Languages.FindInfo(Config.General.Language.c_str());
+	C4LanguageInfo *pNfo = Application.Languages.FindInfo(C4Config::Active().General.Language.c_str());
 	if (pNfo)
 	{
 		pLangCombo->SetText(FormatString("%s - %s", pNfo->Code.c_str(), pNfo->Name.c_str()).c_str());
@@ -1304,12 +1304,12 @@ void C4StartupOptionsDlg::UpdateLanguage()
 	}
 	else
 	{
-		pLangCombo->SetText(FormatString("unknown (%s)", Config.General.Language.c_str()).c_str());
+		pLangCombo->SetText(FormatString("unknown (%s)", C4Config::Active().General.Language.c_str()).c_str());
 		pLangInfoLabel->SetText(LoadResStr("IDS_CTL_NOLANGINFO"));
 		return; // no need to mess with fallbacks
 	}
 	// update language fallbacks
-	std::string &lang = Config.General.LanguageEx;
+	std::string &lang = C4Config::Active().General.LanguageEx;
 	lang = pNfo->Code;
 	if (!pNfo->Fallback.empty())
 	{
@@ -1338,9 +1338,9 @@ bool C4StartupOptionsDlg::OnLangComboSelChange(C4GUI::ComboBox *pForCombo, int32
 {
 	// set new language by two-character-code
 	// The selection ID holds the two-letter language code
-	Config.General.Language = { char(idNewSelection & 0xff), char((idNewSelection & 0xff00) >> 8) };
+	C4Config::Active().General.Language = { char(idNewSelection & 0xff), char((idNewSelection & 0xff00) >> 8) };
 	UpdateLanguage();
-	Application.Languages.LoadLanguage(Config.General.LanguageEx.c_str());
+	Application.Languages.LoadLanguage(C4Config::Active().General.LanguageEx.c_str());
 	Game.UpdateLanguage();
 	// recreate everything to reflect language changes
 	RecreateDialog(true);
@@ -1350,8 +1350,8 @@ bool C4StartupOptionsDlg::OnLangComboSelChange(C4GUI::ComboBox *pForCombo, int32
 void C4StartupOptionsDlg::UpdateFontControls()
 {
 	// display current language and size in comboboxes
-	pFontFaceCombo->SetText(Config.General.RXFontName.c_str());
-	std::string sSize = FormatString("%d", (int) Config.General.RXFontSize);
+	pFontFaceCombo->SetText(C4Config::Active().General.RXFontName.c_str());
+	std::string sSize = FormatString("%d", (int) C4Config::Active().General.RXFontSize);
 	pFontSizeCombo->SetText(sSize.c_str());
 }
 
@@ -1386,8 +1386,8 @@ void C4StartupOptionsDlg::OnFontSizeComboFill(C4GUI::ComboBox_FillCB *pFiller)
 bool C4StartupOptionsDlg::OnFontComboSelChange(C4GUI::ComboBox *pForCombo, int32_t idNewSelection)
 {
 	// set new value
-	const char *szNewFontFace = Config.General.RXFontName.c_str();
-	int32_t iNewFontSize = Config.General.RXFontSize;
+	const char *szNewFontFace = C4Config::Active().General.RXFontName.c_str();
+	int32_t iNewFontSize = C4Config::Active().General.RXFontSize;
 	if (pForCombo == pFontFaceCombo)
 		szNewFontFace = DefaultFonts[idNewSelection];
 	else if (pForCombo == pFontSizeCombo)
@@ -1421,7 +1421,7 @@ void C4StartupOptionsDlg::OnFEMusicCheck(C4GUI::Element *pCheckBox)
 {
 	// option change is reflected immediately
 	bool fIsOn = static_cast<C4GUI::CheckBox *>(pCheckBox)->GetChecked();
-	if ((Config.Sound.FEMusic = fIsOn))
+	if ((C4Config::Active().Sound.FEMusic = fIsOn))
 		Application.MusicSystem.Play();
 	else
 		Application.MusicSystem.Stop();
@@ -1430,14 +1430,14 @@ void C4StartupOptionsDlg::OnFEMusicCheck(C4GUI::Element *pCheckBox)
 void C4StartupOptionsDlg::OnMusicVolumeSliderChange(int32_t iNewVal)
 {
 	// option change is reflected immediately;
-	Config.Sound.MusicVolume = iNewVal;
+	C4Config::Active().Sound.MusicVolume = iNewVal;
 	Application.MusicSystem.UpdateVolume();
 }
 
 void C4StartupOptionsDlg::OnSoundVolumeSliderChange(int32_t iNewVal)
 {
 	// sound system reads this value directly
-	Config.Sound.SoundVolume = iNewVal;
+	C4Config::Active().Sound.SoundVolume = iNewVal;
 	// test sound
 	StartSoundEffect("Objects::Arrow::HitGround", false, 100, nullptr);
 }
@@ -1446,16 +1446,16 @@ void C4StartupOptionsDlg::OnRXSoundCheck(C4GUI::Element *pCheckBox)
 {
 	// toggling sounds on off must init/deinit sound system
 	bool fIsOn = static_cast<C4GUI::CheckBox *>(pCheckBox)->GetChecked();
-	if (fIsOn == !!Config.Sound.RXSound) return;
+	if (fIsOn == !!C4Config::Active().Sound.RXSound) return;
 	if (fIsOn)
 	{
-		Config.Sound.RXSound = true;
+		C4Config::Active().Sound.RXSound = true;
 		if (!Application.SoundSystem.Init())
 		{
 			GetScreen()->ShowMessage(LoadResStr("IDS_PRC_NOSND"), LoadResStr("IDS_DLG_LOG"), C4GUI::Ico_Error);
 
 			Application.SoundSystem.Clear();
-			Config.Sound.RXSound = false;
+			C4Config::Active().Sound.RXSound = false;
 			static_cast<C4GUI::CheckBox *>(pCheckBox)->SetChecked(false);
 			fIsOn = false;
 		}
@@ -1463,11 +1463,11 @@ void C4StartupOptionsDlg::OnRXSoundCheck(C4GUI::Element *pCheckBox)
 	else
 	{
 		Application.SoundSystem.Clear();
-		Config.Sound.RXSound = false;
+		C4Config::Active().Sound.RXSound = false;
 	}
 	// FE sound only enabled if global sound is enabled
 	pFESoundCheck->SetEnabled(fIsOn);
-	pFESoundCheck->SetChecked(fIsOn ? !!Config.Sound.FESamples : false);
+	pFESoundCheck->SetChecked(fIsOn ? !!C4Config::Active().Sound.FESamples : false);
 }
 
 bool C4StartupOptionsDlg::KeyMusicToggle()
@@ -1475,7 +1475,7 @@ bool C4StartupOptionsDlg::KeyMusicToggle()
 	// do toggle
 	Application.MusicSystem.ToggleOnOff();
 	// reflect in checkbox
-	pFEMusicCheck->SetChecked(!!Config.Sound.FEMusic);
+	pFEMusicCheck->SetChecked(!!C4Config::Active().Sound.FEMusic);
 	// key processed
 	return true;
 }

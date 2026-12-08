@@ -443,7 +443,7 @@ void C4StartupNetListEntry::SetReference(std::unique_ptr<C4Network2Reference> pN
 	if (pRef->isJoinAllowed() && pRef->getGameStatus().isPastLobby()) // A little workaround to determine RuntimeJoin...
 		AddStatusIcon(C4GUI::Ico_RuntimeJoin, LoadResStr("IDS_NET_RUNTIMEJOINFREE"));
 	// official server
-	if (pRef->isOfficialServer() && !Config.Network.UseAlternateServer) // Offical server icon is only displayed if references are obtained from official league server
+	if (pRef->isOfficialServer() && !C4Config::Active().Network.UseAlternateServer) // Offical server icon is only displayed if references are obtained from official league server
 	{
 		fIsImportant = true;
 		AddStatusIcon(C4GUI::Ico_OfficialServer, LoadResStr("IDS_NET_OFFICIALSERVER"));
@@ -695,7 +695,7 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	}
 
 	// config area
-	btnInternet = new C4GUI::CallbackButton<C4StartupNetDlg, C4GUI::IconButton>(Config.Network.MasterServerSignUp ? C4GUI::Ico_Ex_InternetOn : C4GUI::Ico_Ex_InternetOff, caConfigArea.GetFromTop(iIconSize, iIconSize), '\0', &C4StartupNetDlg::OnBtnInternet);
+	btnInternet = new C4GUI::CallbackButton<C4StartupNetDlg, C4GUI::IconButton>(C4Config::Active().Network.MasterServerSignUp ? C4GUI::Ico_Ex_InternetOn : C4GUI::Ico_Ex_InternetOff, caConfigArea.GetFromTop(iIconSize, iIconSize), '\0', &C4StartupNetDlg::OnBtnInternet);
 	btnInternet->SetToolTip(LoadResStr("IDS_DLGTIP_SEARCHINTERNETGAME"));
 	btnInternet->SetText(LoadResStr("IDS_CTL_INETSERVER"));
 	AddElement(btnInternet);
@@ -729,7 +729,7 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	SetFocus(GetDlgModeFocusControl(), false);
 
 	// initialize discovery
-	DiscoverClient.Init(Config.Network.PortDiscovery);
+	DiscoverClient.Init(C4Config::Active().Network.PortDiscovery);
 	DiscoverClient.StartDiscovery();
 	iGameDiscoverInterval = C4NetGameDiscoveryInterval;
 
@@ -832,7 +832,7 @@ void C4StartupNetDlg::OnBtnChat(C4GUI::Control *btn)
 void C4StartupNetDlg::OnBtnInternet(C4GUI::Control *btn)
 {
 	// toggle masterserver game search
-	Config.Network.MasterServerSignUp = !Config.Network.MasterServerSignUp;
+	C4Config::Active().Network.MasterServerSignUp = !C4Config::Active().Network.MasterServerSignUp;
 	UpdateMasterserver();
 }
 
@@ -841,7 +841,7 @@ void C4StartupNetDlg::OnBtnRecord(C4GUI::Control *btn)
 	// toggle league signup flag
 	bool fCheck = !Game.Record;
 	Game.Record = fCheck;
-	Config.General.DefRec = fCheck;
+	C4Config::Active().General.DefRec = fCheck;
 	btnRecord->SetIcon(fCheck ? C4GUI::Ico_Ex_RecordOn : C4GUI::Ico_Ex_RecordOff);
 }
 
@@ -859,10 +859,10 @@ void C4StartupNetDlg::OnBtnUpdate(C4GUI::Control *btn)
 void C4StartupNetDlg::UpdateMasterserver()
 {
 	// update button icon to current state
-	btnInternet->SetIcon(Config.Network.MasterServerSignUp ? C4GUI::Ico_Ex_InternetOn : C4GUI::Ico_Ex_InternetOff);
+	btnInternet->SetIcon(C4Config::Active().Network.MasterServerSignUp ? C4GUI::Ico_Ex_InternetOn : C4GUI::Ico_Ex_InternetOff);
 	// creates masterserver object if masterserver is enabled; destroy otherwise
-	if (!Config.Network.MasterServerSignUp == !pMasterserverClient) return;
-	if (!Config.Network.MasterServerSignUp)
+	if (!C4Config::Active().Network.MasterServerSignUp == !pMasterserverClient) return;
+	if (!C4Config::Active().Network.MasterServerSignUp)
 	{
 		delete pMasterserverClient;
 		pMasterserverClient = nullptr;
@@ -871,7 +871,7 @@ void C4StartupNetDlg::UpdateMasterserver()
 	{
 		pMasterserverClient = new C4StartupNetListEntry(pGameSelList, nullptr, this);
 		std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
-		std::string strQuery = FormatString("%s?version=%s&platform=%s", Config.Network.GetLeagueServerAddress(), strVersion.c_str(), C4_OS);
+		std::string strQuery = FormatString("%s?version=%s&platform=%s", C4Config::Active().Network.GetLeagueServerAddress(), strVersion.c_str(), C4_OS);
 		pMasterserverClient->SetRefQuery(strQuery.c_str(), C4StartupNetListEntry::NRQT_Masterserver);
 	}
 }
@@ -1129,7 +1129,7 @@ bool C4StartupNetDlg::DoOK()
 		// Editor mode join: Serialize reference to temp file and join on that
 		// (could pass through environment, but that's hard to do platform-independent
 		// (QProcessEnvironment? But then there's a Qt dependency in the network init code))
-		std::string tmpfn = Config.AtTempPath("ocjoin");
+		std::string tmpfn = C4Config::Active().AtTempPath("ocjoin");
 		MakeTempFilename(&tmpfn);
 		std::string join_data = DecompileToBuf<StdCompilerINIWrite>(mkNamingAdapt(*pRef, "Reference"));
 		if (!join_data.empty())
@@ -1268,7 +1268,7 @@ void C4StartupNetDlg::CheckVersionUpdate()
 {
 #ifdef WITH_AUTOMATIC_UPDATE
 	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
-	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
+	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", C4Config::Active().Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
 
 	if (pUpdateClient.Init() && pUpdateClient.SetServer(strQuery.c_str())
  && pUpdateClient.QueryUpdateURL())

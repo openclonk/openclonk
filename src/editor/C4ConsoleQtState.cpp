@@ -166,7 +166,7 @@ void C4ConsoleQtMainWindow::closeEvent(QCloseEvent *event)
 	ws.geometry.Copy(geometry.constData(), geometry.size());
 	ws.window_state.Copy(window_state.constData(), window_state.size());
 	StdBuf ws_contents = DecompileToBuf<StdCompilerBinWrite>(ws);
-	ws_contents.SaveToFile(Config.AtUserDataPath(C4CFN_EditorGeometry));
+	ws_contents.SaveToFile(C4Config::Active().AtUserDataPath(C4CFN_EditorGeometry));
 	// Perform close
 	QMainWindow::closeEvent(event);
 	Application.Console.Close();
@@ -176,7 +176,7 @@ void C4ConsoleQtMainWindow::LoadGeometry()
 {
 	// Restore window settings from file
 	StdBuf ws_contents;
-	if (ws_contents.LoadFromFile(Config.AtUserDataPath(C4CFN_EditorGeometry)))
+	if (ws_contents.LoadFromFile(C4Config::Active().AtUserDataPath(C4CFN_EditorGeometry)))
 	{
 		try
 		{
@@ -391,7 +391,7 @@ void C4ConsoleQtMainWindow::HelpAbout() { Application.Console.HelpAbout(); }
 
 void C4ConsoleQtMainWindow::HelpToggle(bool enabled)
 {
-	::Config.Developer.ShowHelp = enabled;
+	C4Config::Active().Developer.ShowHelp = enabled;
 	Application.Console.EditCursor.InvalidateSelection();
 	repaint();
 }
@@ -514,11 +514,11 @@ void C4ConsoleQtMainWindow::WelcomeLinkActivated(const QString &link)
 	{
 		bool success = false;
 #ifdef _WIN32
-		auto path = GetWideChar(::Config.General.UserDataPath.c_str());
+		auto path = GetWideChar(C4Config::Active().General.UserDataPath.c_str());
 		intptr_t iError = (intptr_t) ::ShellExecute(nullptr, L"open", path, nullptr, path, SW_SHOW);
 		if (iError > 32) success = true;
 #else
-		success = QDesktopServices::openUrl(QUrl::fromLocalFile(::Config.General.UserDataPath.c_str()));
+		success = QDesktopServices::openUrl(QUrl::fromLocalFile(C4Config::Active().General.UserDataPath.c_str()));
 #endif
 		if (!success)
 			QMessageBox::critical(this, LoadResStr("IDS_MNU_EXPLOREUSERPATH"), LoadResStr("IDS_ERR_EXPLOREUSERPATH"));
@@ -641,7 +641,7 @@ bool C4ConsoleGUIState::CreateConsoleWindow(C4AbstractApp *app)
 	format.setDepthBufferSize(8);
 	format.setProfile(QSurfaceFormat::CoreProfile);
 	format.setSwapInterval(0); // turn off vsync because otherwise each viewport causes an extra 1/(refesh rate) delay
-	if (Config.Graphics.DebugOpenGL)
+	if (C4Config::Active().Graphics.DebugOpenGL)
 		format.setOption(QSurfaceFormat::DebugContext);
 	QSurfaceFormat::setDefaultFormat(format);
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
@@ -714,7 +714,7 @@ bool C4ConsoleGUIState::CreateConsoleWindow(C4AbstractApp *app)
 	viewport_area->setCentralWidget(foo);
 	foo->hide();
 	// Default action state
-	ui.actionHelp->setChecked(::Config.Developer.ShowHelp);
+	ui.actionHelp->setChecked(C4Config::Active().Developer.ShowHelp);
 
 	// Disable some shortcuts on actions that are handled internally
 	// (none right now)
@@ -1021,7 +1021,7 @@ void C4ConsoleGUIState::PropertyDlgUpdate(C4EditCursorSelection &rSelection, boo
 		}
 		ui.selectionInfoLabel->setText(property_model->GetTargetPathText());
 		QString help_text = property_model->GetTargetPathHelp();
-		if (!help_text.isEmpty() && ::Config.Developer.ShowHelp)
+		if (!help_text.isEmpty() && C4Config::Active().Developer.ShowHelp)
 		{
 			const char *help_label = property_model->GetTargetPathName();
 			if (!help_label) help_label = LoadResStr("IDS_CNS_DESCRIPTION");
@@ -1182,7 +1182,7 @@ void C4ConsoleGUIState::InitWelcomeScreen()
 	// Recently opened scenarios
 	bool any_file = false;
 	int recent_idx = ui.welcomeScrollLayout->indexOf(ui.welcomeRecentLabel);
-	for (const std::string &recent_filename : ::Config.Developer.RecentlyEditedSzenarios)
+	for (const std::string &recent_filename : C4Config::Active().Developer.RecentlyEditedSzenarios)
 	{
 		const char *filename = recent_filename.c_str();
 		if (*filename && ::ItemExists(filename))

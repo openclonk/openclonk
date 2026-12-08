@@ -378,7 +378,7 @@ C4ClientPlayerInfos::C4ClientPlayerInfos(const char *szJoinFilenames, bool fAdd,
 	if (szJoinFilenames || pAddInfo)
 	{
 		// set developer flag for developer hosts
-		if (SSearch(Config.GetRegistrationData("Type"), "Developer"))
+		if (SSearch(C4Config::Active().GetRegistrationData("Type"), "Developer"))
 			dwFlags |= CIF_Developer;
 		// set local ID
 		iClientID = Application.Control.ClientID();
@@ -1297,7 +1297,7 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 									std::string sMsg = FormatString(LoadResStr("IDS_MSG_PLAYERASSIGNMENT"), pInfo->GetName(), pSavegameInfo->GetName());
 									Log(sMsg.c_str());
 									if (Application.pGUI && Application.FullScreen.Active && !Game.C4S.Head.Replay)
-										Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify, &Config.Startup.HideMsgPlrTakeOver);
+										Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify, &C4Config::Active().Startup.HideMsgPlrTakeOver);
 								}
 							}
 				}
@@ -1394,7 +1394,7 @@ bool C4PlayerInfoList::RecreatePlayerFiles()
 						continue;
 					}
 					// join from temp file
-					std::string szJoinPath = Config.AtTempPath(GetFilename(szCurrPlrFile));
+					std::string szJoinPath = C4Config::Active().AtTempPath(GetFilename(szCurrPlrFile));
 					// extract player there
 					if (!Game.ScenarioFile.FindEntry(GetFilename(szCurrPlrFile)) || !Game.ScenarioFile.Extract(GetFilename(szCurrPlrFile), szJoinPath.c_str()))
 					{

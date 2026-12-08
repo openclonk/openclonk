@@ -66,7 +66,7 @@ void C4Network2Reference::InitLocal()
 	Frame = ::Game.FrameCounter;
 	StartTime = ::Game.StartTime;
 	LeaguePerformance = ::Game.RoundResults.GetLeaguePerformance();
-	Comment = Config.Network.Comment;
+	Comment = C4Config::Active().Network.Comment;
 	JoinAllowed = Application.Network.isJoinAllowed();
 	ObservingAllowed = Application.Network.isObservingAllowed();
 	PasswordNeeded = Application.Network.isPassworded();
@@ -133,7 +133,7 @@ int32_t C4Network2Reference::getSortOrder() const // Don't go over 100, because 
 	C4GameVersion verThis;
 	int iOrder = 0;
 	// Official server
-	if (isOfficialServer() && !Config.Network.UseAlternateServer) iOrder += 50;
+	if (isOfficialServer() && !C4Config::Active().Network.UseAlternateServer) iOrder += 50;
 	// Joinable
 	if (isJoinAllowed() && (getGameVersion() == verThis)) iOrder += 25;
 	// League game

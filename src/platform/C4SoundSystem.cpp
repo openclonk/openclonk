@@ -135,7 +135,7 @@ C4SoundEffect* C4SoundSystem::GetEffect(const char *szSndName)
 C4SoundInstance *C4SoundSystem::NewEffect(const char *szSndName, bool fLoop, int32_t iVolume, C4Object *pObj, int32_t iCustomFalloffDistance, int32_t iPitch, C4SoundModifier *modifier)
 {
 	// Sound not active
-	if (!initialized || !Config.Sound.RXSound) return nullptr;
+	if (!initialized || !C4Config::Active().Sound.RXSound) return nullptr;
 	// Get sound
 	C4SoundEffect *csfx;
 	if (!(csfx = GetEffect(szSndName)))
@@ -222,7 +222,7 @@ int32_t C4SoundSystem::LoadEffects(C4Group &hGroup, const char *namespace_prefix
 			}
 			else
 			{
-				if (Config.Sound.RXSound)
+				if (C4Config::Active().Sound.RXSound)
 					LogF("Warning: could not load sound %s", entry.filename.c_str());
 			}
 		}
@@ -315,7 +315,7 @@ C4SoundInstance *C4SoundSystem::GetNextInstance(C4SoundInstance *prev) const
 C4SoundInstance *StartSoundEffect(const char *szSndName, bool fLoop, int32_t iVolume, C4Object *pObj, int32_t iCustomFalloffDistance, int32_t iPitch, C4SoundModifier *modifier)
 {
 	// Sound check
-	if (!Config.Sound.RXSound) return nullptr;
+	if (!C4Config::Active().Sound.RXSound) return nullptr;
 	// Start new
 	return Application.SoundSystem.NewEffect(szSndName, fLoop, iVolume, pObj, iCustomFalloffDistance, iPitch, modifier);
 }
@@ -323,7 +323,7 @@ C4SoundInstance *StartSoundEffect(const char *szSndName, bool fLoop, int32_t iVo
 C4SoundInstance *StartSoundEffectAt(const char *szSndName, int32_t iX, int32_t iY, int32_t iVolume, int32_t iCustomFallofDistance, int32_t iPitch, C4SoundModifier *modifier)
 {
 	// Sound check
-	if (!Config.Sound.RXSound) return nullptr;
+	if (!C4Config::Active().Sound.RXSound) return nullptr;
 	// Create
 	C4SoundInstance *pInst = StartSoundEffect(szSndName, false, iVolume, nullptr, iCustomFallofDistance, iPitch, modifier);
 	// Set volume by position

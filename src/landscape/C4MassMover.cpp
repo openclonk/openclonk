@@ -71,7 +71,7 @@ void C4MassMoverSet::Execute()
 bool C4MassMoverSet::Create(int32_t x, int32_t y, bool fExecute)
 {
 	if (Count == C4MassMoverChunk) return false;
-	if (Config.General.DebugRec)
+	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 	{
 		C4RCMassMover rc;
 		rc.x=x; rc.y=y;
@@ -112,7 +112,7 @@ bool C4MassMover::Init(C4MassMoverSet &set, int32_t tx, int32_t ty)
 
 void C4MassMover::Cease(C4MassMoverSet &set)
 {
-	if (Config.General.DebugRec)
+	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 	{
 		C4RCMassMover rc;
 		rc.x=x; rc.y=y;

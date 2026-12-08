@@ -57,12 +57,12 @@ bool OpenLog()
 	// open
 	sLogFileName = C4CFN_Log; int iLog = 2;
 #ifdef _WIN32
-	while (!(C4LogFile = _fsopen(Config.AtUserDataPath(sLogFileName.c_str()), "wt", _SH_DENYWR)))
+	while (!(C4LogFile = _fsopen(C4Config::Active().AtUserDataPath(sLogFileName.c_str()), "wt", _SH_DENYWR)))
 #elif defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
 	int fd = 0;
-	while (!(fd = open(Config.AtUserDataPath(sLogFileName.c_str()), O_WRONLY | O_CREAT, 0644)) || flock(fd, LOCK_EX|LOCK_NB))
+	while (!(fd = open(C4Config::Active().AtUserDataPath(sLogFileName.c_str()), O_WRONLY | O_CREAT, 0644)) || flock(fd, LOCK_EX|LOCK_NB))
 #else
-	while (!(C4LogFile = fopen(Config.AtUserDataPath(sLogFileName.c_str()), "wb")))
+	while (!(C4LogFile = fopen(C4Config::Active().AtUserDataPath(sLogFileName.c_str()), "wb")))
 #endif
 	{
 		// Already locked by another instance?
@@ -73,7 +73,7 @@ bool OpenLog()
 #endif
 		// If the file does not yet exist, the directory is r/o
 		// don't go on then, or we have an infinite loop
-		if (access(Config.AtUserDataPath(sLogFileName.c_str()), 0))
+		if (access(C4Config::Active().AtUserDataPath(sLogFileName.c_str()), 0))
 			return false;
 		// try different name
 		sLogFileName = FormatString(C4CFN_LogEx, iLog++);
@@ -94,9 +94,9 @@ bool OpenExtraLogs()
 	if (C4Shader::IsLogging())
 	{
 #ifdef _WIN32
-		C4ShaderLogFile = _fsopen(Config.AtUserDataPath(C4CFN_LogShader), "wt", _SH_DENYWR);
+		C4ShaderLogFile = _fsopen(C4Config::Active().AtUserDataPath(C4CFN_LogShader), "wt", _SH_DENYWR);
 #elif defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
-		C4ShaderLogFile = fopen(Config.AtUserDataPath(C4CFN_LogShader), "wb");
+		C4ShaderLogFile = fopen(C4Config::Active().AtUserDataPath(C4CFN_LogShader), "wb");
 		if (C4ShaderLogFile && flock(fileno(C4ShaderLogFile), LOCK_EX | LOCK_NB) != 0)
 		{
 			DebugLog("Couldn't lock shader log file, closing.");
@@ -104,7 +104,7 @@ bool OpenExtraLogs()
 			C4ShaderLogFile = nullptr;
 		}
 #else
-		C4ShaderLogFile = fopen(Config.AtUserDataPath(C4CFN_LogShader), "wb");
+		C4ShaderLogFile = fopen(C4Config::Active().AtUserDataPath(C4CFN_LogShader), "wb");
 #endif
 		if (!C4ShaderLogFile) success = false;
 	}

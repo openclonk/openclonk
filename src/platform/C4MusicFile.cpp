@@ -40,7 +40,7 @@ bool C4MusicFile::ExtractFile()
 	// safety
 	if (SongExtracted) return true;
 	// extract entry
-	if (!C4Group_CopyItem(FileName.c_str(), Config.AtTempPath(C4CFN_TempMusic2))) return false;
+	if (!C4Group_CopyItem(FileName.c_str(), C4Config::Active().AtTempPath(C4CFN_TempMusic2))) return false;
 	// ok
 	SongExtracted = true;
 	return true;
@@ -50,7 +50,7 @@ bool C4MusicFile::RemTempFile()
 {
 	if (!SongExtracted) return true;
 	// delete it
-	EraseFile(Config.AtTempPath(C4CFN_TempMusic2));
+	EraseFile(C4Config::Active().AtTempPath(C4CFN_TempMusic2));
 	SongExtracted = false;
 	return true;
 }
@@ -268,7 +268,7 @@ bool C4MusicFileOgg::Play(bool loop, double max_resume_time)
 	}
 
 	// initial volume setting
-	SetVolume(float(::Config.Sound.MusicVolume) / 100.0f);
+	SetVolume(float(C4Config::Active().Sound.MusicVolume) / 100.0f);
 
 	// prepare read
 	ogg_info.sound_data.resize(num_buffers * buffer_size);

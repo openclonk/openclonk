@@ -390,7 +390,7 @@ bool C4Player::Init(int32_t iNumber, int32_t iAtClient, const char *szAtClientNa
 		}
 		// Reset values default-overriden by old runtime data load (safety?)
 		if (Number==C4P_Number_None) Number=iNumber;
-		if (szFilename) Filename = Config.AtUserDataPath(szFilename); else Filename.clear();
+		if (szFilename) Filename = C4Config::Active().AtUserDataPath(szFilename); else Filename.clear();
 		// NET2: Direct joins always send accurate client IDs and names in params
 		// do not overwrite them with savegame data, because players might as well
 		// change clients
@@ -428,7 +428,7 @@ bool C4Player::Save()
 	// Regular player saving need not be done for script players
 	if (GetType() == C4PT_Script) return false;
 	// Log
-	LogF(LoadResStr("IDS_PRC_SAVEPLR"), Config.AtRelativePath(Filename.c_str()));
+	LogF(LoadResStr("IDS_PRC_SAVEPLR"), C4Config::Active().AtRelativePath(Filename.c_str()));
 	Application.GraphicsSystem.MessageBoard->EnsureLastMessage();
 	// Save into a copy next to the player file, so the copy can replace the
 	// original in one step and the player file never gets lost halfway
@@ -1486,7 +1486,7 @@ void C4Player::InitControl()
 		// control set unassigned/not known? fallback to some default then (=first defined control set)
 		if (!ControlSet) ControlSet = Game.PlayerControlUserAssignmentSets.GetDefaultSet();
 		// gamepad control safety (assuming the default control set is not using gamepad)
-		if (ControlSet && ControlSet->HasGamepad() && !Config.General.GamepadEnabled)
+		if (ControlSet && ControlSet->HasGamepad() && !C4Config::Active().General.GamepadEnabled)
 		{
 			ControlSet = Game.PlayerControlUserAssignmentSets.GetDefaultSet();
 		}

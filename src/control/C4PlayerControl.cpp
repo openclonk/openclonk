@@ -1130,7 +1130,7 @@ void C4PlayerControl::ExecuteControlPacket(const class C4ControlPlayerControl *p
 		const C4PlayerControlDef *pCtrlDef = ControlDefs.GetControlByIndex(rItem.iControl);
 		if (pCtrlDef)
 		{
-			if (Config.General.DebugRec)
+			if (C4Config::Active().General.DebugRec)
 			{
 				if (pCtrlDef->IsSync())
 				{

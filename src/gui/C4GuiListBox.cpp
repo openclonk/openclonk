@@ -45,22 +45,22 @@ namespace C4GUI
 		                               new ControlKeyCB<ListBox>(*this, &ListBox::KeyContext), C4CustomKey::PRIO_Ctrl);
 		C4CustomKey::CodeList keys;
 		keys.emplace_back(K_UP);
-		if (Config.Controls.GamepadGuiControl) ControllerKeys::Up(keys);
+		if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Up(keys);
 		pKeyUp = std::make_unique<C4KeyBinding>(keys, "GUIListBoxUp", KEYSCOPE_Gui,
 		                          new ControlKeyCB<ListBox>(*this, &ListBox::KeyUp), C4CustomKey::PRIO_Ctrl);
 		keys.clear();
 		keys.emplace_back(K_DOWN);
-		if (Config.Controls.GamepadGuiControl) ControllerKeys::Down(keys);
+		if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Down(keys);
 		pKeyDown = std::make_unique<C4KeyBinding>(keys, "GUIListBoxDown", KEYSCOPE_Gui,
 		                            new ControlKeyCB<ListBox>(*this, &ListBox::KeyDown), C4CustomKey::PRIO_Ctrl);
 		keys.clear();
 		keys.emplace_back(K_LEFT);
-		if (Config.Controls.GamepadGuiControl) ControllerKeys::Left(keys);
+		if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Left(keys);
 		pKeyLeft = std::make_unique<C4KeyBinding>(keys, "GUIListBoxLeft", KEYSCOPE_Gui,
 		                            new ControlKeyCB<ListBox>(*this, &ListBox::KeyLeft), C4CustomKey::PRIO_Ctrl);
 		keys.clear();
 		keys.emplace_back(K_RIGHT);
-		if (Config.Controls.GamepadGuiControl) ControllerKeys::Right(keys);
+		if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Right(keys);
 		pKeyRight = std::make_unique<C4KeyBinding>(keys, "GUIListBoxRight", KEYSCOPE_Gui,
 		                             new ControlKeyCB<ListBox>(*this, &ListBox::KeyRight), C4CustomKey::PRIO_Ctrl);
 		pKeyPageUp = std::make_unique<C4KeyBinding>(C4KeyCodeEx(K_PAGEUP), "GUIListBoxPageUp", KEYSCOPE_Gui,
@@ -75,7 +75,7 @@ namespace C4GUI
 		keys.clear();
 		keys.emplace_back(K_RETURN);
 		keys.emplace_back(K_RETURN, KEYS_Alt);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Ok(keys);
 		}

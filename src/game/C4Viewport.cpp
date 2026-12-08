@@ -743,9 +743,9 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 		extraBoundsY = std::max(extraBoundsY, (ViewHgt/Zoom - Game.Landscape.GetHeight())/2 + 1);
 
 		// add mouse auto scroll
-		if (player->MouseControl && Game.MouseControl.InitCentered && Config.Controls.MouseAutoScroll)
+		if (player->MouseControl && Game.MouseControl.InitCentered && C4Config::Active().Controls.MouseAutoScroll)
 		{
-			float strength = Config.Controls.MouseAutoScroll/100.0f;
+			float strength = C4Config::Active().Controls.MouseAutoScroll/100.0f;
 			targetCenterViewX += strength*(Game.MouseControl.VpX - ViewWdt/2.0f)/Zoom;
 			targetCenterViewY += strength*(Game.MouseControl.VpY - ViewHgt/2.0f)/Zoom;
 		}
@@ -772,7 +772,7 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 		else if (dt_ticks > 0.0f)
 		{
 			// smooth scroll (frame-rate independent exponential smoothing; matches 1/smooth at dt_ticks == 1.0)
-			int32_t smooth = Clamp<int32_t>(Config.General.ScrollSmooth, 1, 50);
+			int32_t smooth = Clamp<int32_t>(C4Config::Active().General.ScrollSmooth, 1, 50);
 			const float factor = (smooth <= 1) ? 1.0f : (1.0f - std::pow(1.0f - 1.0f / static_cast<float>(smooth), dt_ticks));
 			ScrollView((targetViewX - viewX) * factor, (targetViewY - viewY) * factor);
 		}
@@ -1265,7 +1265,7 @@ void C4ViewportList::RecalculateViewports()
 	// Viewport area (in screen pixels; the upper board is drawn zoomed like the GUI)
 	const float gui_zoom = C4GUI::GetZoom();
 	int32_t border_top = 0;
-	if (Config.Graphics.UpperBoard)
+	if (C4Config::Active().Graphics.UpperBoard)
 	{
 		border_top = static_cast<int32_t>(std::floor(C4UpperBoard::GetSolidHeight() * gui_zoom));
 	}
@@ -1325,7 +1325,7 @@ void C4ViewportList::RecalculateViewports()
 			{
 				cOffY = (ViewportArea.Hgt - iViewsH * cViewHgt) / 2 + ViewportArea.Y;
 			}
-			if (Config.Graphics.SplitscreenDividers)
+			if (C4Config::Active().Graphics.SplitscreenDividers)
 			{
 				if (cViewX < ciViewsX - 1) cOffWdt=4;
 				if (cViewH < iViewsH - 1) cOffHgt=4;

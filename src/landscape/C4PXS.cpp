@@ -36,7 +36,7 @@ static const C4Real WindDrift_Factor = itofix(1, 800);
 
 bool C4PXS::Execute()
 {
-	if (DEBUGREC_PXS && Config.General.DebugRec)
+	if (DEBUGREC_PXS && C4Config::Active().General.DebugRec)
 	{
 		C4RCExecPXS rc;
 		rc.x=x; rc.y=y; rc.iMat=Mat;
@@ -127,7 +127,7 @@ bool C4PXS::Execute()
 
 	// No contact? Free movement
 	x=ctcox; y=ctcoy;
-	if (DEBUGREC_PXS && Config.General.DebugRec)
+	if (DEBUGREC_PXS && C4Config::Active().General.DebugRec)
 	{
 		C4RCExecPXS rc;
 		rc.x=x; rc.y=y; rc.iMat=Mat;
@@ -139,7 +139,7 @@ bool C4PXS::Execute()
 
 void C4PXS::Deactivate()
 {
-	if (DEBUGREC_PXS && Config.General.DebugRec)
+	if (DEBUGREC_PXS && C4Config::Active().General.DebugRec)
 	{
 		C4RCExecPXS rc;
 		rc.x=x; rc.y=y; rc.iMat=Mat;
@@ -314,7 +314,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 	if(!lineVtx.empty()) Application.pDraw->PerformMultiLines(cgo.Surface, &lineVtx[0], lineVtx.size(), 1.0f, nullptr);
 
 	// PXS graphics disabled?
-	if (!Config.Graphics.PXSGfx)
+	if (!C4Config::Active().Graphics.PXSGfx)
 		return;
 
 	for(std::map<int, std::vector<C4BltVertex> >::const_iterator iter = bltVtx.begin(); iter != bltVtx.end(); ++iter)
@@ -350,7 +350,7 @@ bool C4PXSSystem::Save(C4Group &hGroup)
 
 	// Save chunks to temp file
 	CStdFile hTempFile;
-	if (!hTempFile.Create(Config.AtTempPath(C4CFN_TempPXS)))
+	if (!hTempFile.Create(C4Config::Active().AtTempPath(C4CFN_TempPXS)))
 		return false;
 #ifdef C4REAL_USE_FIXNUM
 	int32_t iNumFormat = 1;
@@ -366,7 +366,7 @@ bool C4PXSSystem::Save(C4Group &hGroup)
 		return false;
 
 	// Move temp file to group
-	if (!hGroup.Move( Config.AtTempPath(C4CFN_TempPXS),
+	if (!hGroup.Move( C4Config::Active().AtTempPath(C4CFN_TempPXS),
 	                  C4CFN_PXS ))
 		return false;
 

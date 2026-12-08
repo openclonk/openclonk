@@ -359,7 +359,7 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 {
 	CStdLock FileLock(&FileCSec);
 	// default resource name: relative path
-	if (!szResName) szResName = Config.AtRelativePath(strFilePath);
+	if (!szResName) szResName = C4Config::Active().AtRelativePath(strFilePath);
 	File = strFilePath;
 	// group?
 	C4Group Grp;
@@ -377,7 +377,7 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 	LogSilentF("Network: Resource: complete %d:%s is file %s (%s)", iResID, szResName, File.c_str(), fTemp ? "temp" : "static");
 #endif
 	// set core
-	Core.Set(eType, iResID, Config.AtRelativePath(szFullFile->c_str()), iCRC32);
+	Core.Set(eType, iResID, C4Config::Active().AtRelativePath(szFullFile->c_str()), iCRC32);
 	// set own data
 	fDirty = true;
 	fTempFile = fTemp;
@@ -399,7 +399,7 @@ bool C4Network2Res::SetByGroup(C4Group *pGrp, bool fTemp, C4Network2ResType eTyp
 	if (szResName)
 		sResName = szResName;
 	else
-		sResName = Config.AtRelativePath(sFullName.c_str());
+		sResName = C4Config::Active().AtRelativePath(sFullName.c_str());
 	File = sFullName;
 	// set core
 	Core.Set(eType, iResID, sResName.c_str(), pGrp->EntryCRC32());
@@ -442,20 +442,20 @@ bool C4Network2Res::SetByCore(const C4Network2ResCore &nCore, bool fSilent, cons
 	{
 		sFilename.assign(szFilename, SLen(szFilename) - SLen(szFilenameC4));
 		sFilename += szFilenameOnly;
-		if (SetByCore(nCore, fSilent, szFilenameOnly, Config.Network.MaxResSearchRecursion)) return true;
+		if (SetByCore(nCore, fSilent, szFilenameOnly, C4Config::Active().Network.MaxResSearchRecursion)) return true;
 	}
 	// if it could still not be set, try within all folders of root (ignoring special folders), and try as file outside the folder
 	// but do not recurse any deeper than set by config (default: One folder)
-	if (iRecursion >= Config.Network.MaxResSearchRecursion) return false;
+	if (iRecursion >= C4Config::Active().Network.MaxResSearchRecursion) return false;
 	std::string sSearchPath; const char *szSearchPath;
 	if (!iRecursion)
-		szSearchPath = Config.General.ExePath.c_str();
+		szSearchPath = C4Config::Active().General.ExePath.c_str();
 	else
 	{
 		sSearchPath.assign(szFilename, SLen(szFilename) - SLen(szFilenameC4));
 		szSearchPath = sSearchPath.c_str();
 	}
-	std::string sNetPath = Config.Network.WorkPath;
+	std::string sNetPath = C4Config::Active().Network.WorkPath;
 	if (!sNetPath.empty() && sNetPath.back() == DirectorySeparator) sNetPath.pop_back();
 	const char *szNetPath = sNetPath.c_str();
 	for (DirectoryIterator i(szSearchPath); *i; ++i)
@@ -572,9 +572,9 @@ bool C4Network2Res::GetStandalone(std::string *pTo, bool fSetOfficial, bool fAll
 		if (fAllowUnloadable)
 		{
 			uint32_t iDirSize;
-			if (!DirSizeHelper::GetDirSize(File.c_str(), &iDirSize, Config.Network.MaxLoadFileSize))
+			if (!DirSizeHelper::GetDirSize(File.c_str(), &iDirSize, C4Config::Active().Network.MaxLoadFileSize))
 				{ if (!fSilent) LogF("Network: could not get directory size of %s!", File.c_str()); Standalone.clear(); return false; }
-			if (iDirSize > uint32_t(Config.Network.MaxLoadFileSize))
+			if (iDirSize > uint32_t(C4Config::Active().Network.MaxLoadFileSize))
 				{ if (!fSilent) LogSilentF("Network: %s over size limit, will be marked unloadable!", File.c_str()); Standalone.clear(); return false; }
 		}
 		// log - this may take a few seconds
@@ -617,7 +617,7 @@ bool C4Network2Res::GetStandalone(std::string *pTo, bool fSetOfficial, bool fAll
 	size_t iSize = FileSize(Standalone.c_str());
 	// size limit
 	if (fAllowUnloadable)
-		if (iSize > uint32_t(Config.Network.MaxLoadFileSize))
+		if (iSize > uint32_t(C4Config::Active().Network.MaxLoadFileSize))
 			{ if (!fSilent) LogSilentF("Network: %s over size limit, will be marked unloadable!", File.c_str()); Standalone.clear(); return false; }
 	// check
 	if (!fSetOfficial && iSize != Core.getFileSize())
@@ -1654,11 +1654,11 @@ void C4Network2ResList::OnResComplete(C4Network2Res *pRes)
 bool C4Network2ResList::CreateNetworkFolder()
 {
 	// get network path without trailing backslash
-	std::string szNetworkPath = Config.AtNetworkPath("");
+	std::string szNetworkPath = C4Config::Active().AtNetworkPath("");
 	if (!szNetworkPath.empty() && szNetworkPath.back() == DirectorySeparator)
 		szNetworkPath.pop_back();
 	// but make sure that the configured path has one
-	AppendBackslash(Config.Network.WorkPath);
+	AppendBackslash(C4Config::Active().Network.WorkPath);
 	// does not exist?
 	if (!DirectoryExists(szNetworkPath.c_str()))
 	{
@@ -1686,7 +1686,7 @@ bool C4Network2ResList::FindTempResFileName(const char *szFilename, std::string 
 	}
 
 	// create temporary file
-	*pTarget = Config.AtNetworkPath(safeFilename.c_str());
+	*pTarget = C4Config::Active().AtNetworkPath(safeFilename.c_str());
 	// file name is free?
 	if (!ItemExists(pTarget->c_str())) return true;
 	// find another file name: insert _<number> before the extension

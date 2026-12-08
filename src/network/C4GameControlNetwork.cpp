@@ -419,7 +419,7 @@ void C4GameControlNetwork::CalcPerformance(int32_t iCtrlTick)
 	PreSendIn.fDecentral = (eMode == CNM_Decentral);
 	PreSendIn.fHost = fHost;
 	PreSendIn.iTargetFPS = iTargetFPS;
-	PreSendIn.iManualPreSend = Config.Network.ControlPreSend;
+	PreSendIn.iManualPreSend = C4Config::Active().Network.ControlPreSend;
 	PreSendIn.iMaxPreSend = C4MaxPreSend;
 
 	for (C4GameControlClient *pClient = pClients; pClient; pClient = pClient->pNext)
@@ -796,7 +796,7 @@ C4GameControlPacket *C4GameControlNetwork::PackCompleteCtrl(int32_t iTick)
 	if (pClient)
 	{
 		// async mode: wait n extra frames for slow clients
-		const int iMaxWait = (Config.Network.AsyncMaxWait * 1000) / iTargetFPS;
+		const int iMaxWait = (C4Config::Active().Network.AsyncMaxWait * 1000) / iTargetFPS;
 		if (eMode != CNM_Async || C4TimeMilliseconds::Now() <= tWaitStart + iMaxWait)
 			return nullptr;
 	}

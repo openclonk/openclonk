@@ -442,7 +442,7 @@ void C4AulDebug::ControlScriptEvaluated(const char* script, const char* result)
 const char* C4AulDebug::RelativePath(const std::string &path)
 {
 	const char* p = path.c_str();
-	const char* result = Config.AtRelativePath(p);
+	const char* result = C4Config::Active().AtRelativePath(p);
 	if (p != result)
 		return result;
 	// try path relative to scenario container

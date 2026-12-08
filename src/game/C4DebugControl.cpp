@@ -152,7 +152,7 @@ class LogDeltaCapture
 public:
 	LogDeltaCapture()
 	{
-		log_path = Config.AtUserDataPath(C4CFN_Log);
+		log_path = C4Config::Active().AtUserDataPath(C4CFN_Log);
 		std::ifstream in(log_path, std::ios::binary | std::ios::ate);
 		if (in) start_pos = static_cast<std::streamoff>(in.tellg());
 	}
@@ -1737,7 +1737,7 @@ struct ServerState
 				return;
 			}
 			Application.SetVideoMode(static_cast<int>(*w), static_cast<int>(*h),
-			                         Config.Graphics.RefreshRate, Config.Graphics.Monitor, false);
+			                         C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
 			Application.SyncVideoMode();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true,\"width\":" << *w << ",\"height\":" << *h << "}";

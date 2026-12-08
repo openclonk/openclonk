@@ -46,7 +46,7 @@ void C4Shape::Default()
 
 void C4Shape::Rotate(C4Real angle, bool update_vertices)
 {
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		C4RCRotVtx rc;
 		rc.x = x;
@@ -120,7 +120,7 @@ void C4Shape::Rotate(C4Real angle, bool update_vertices)
 	}
 	Wdt = new_wdt;
 	Hgt = new_hgt;
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		C4RCRotVtx rc;
 		rc.x = x;

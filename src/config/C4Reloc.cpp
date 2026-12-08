@@ -43,7 +43,7 @@ void C4Reloc::Init()
 	// Add planet subfolder with highest priority because it's used when starting directly from the repository with binaries in the root folder
 	if (Paths.empty())
 	{
-		std::string planet(Config.General.ExePath);
+		std::string planet(C4Config::Active().General.ExePath);
 		AppendBackslash(planet);
 		planet += "planet";
 		if (DirectoryExists(planet.c_str()))
@@ -63,12 +63,12 @@ void C4Reloc::Init()
 	// Add main system path (unless it's using planet/ anyway, in which we would just slow down scenario enumeration by looking throug hthe whole source folder)
 	if (!Paths.size())
 	{
-		AddPath(Config.General.SystemDataPath.c_str());
+		AddPath(C4Config::Active().General.SystemDataPath.c_str());
 	}
 	// Add mods directory before the user path.
-	AddPath(Config.General.ModsDataPath.c_str(), PATH_IncludingSubdirectories);
+	AddPath(C4Config::Active().General.ModsDataPath.c_str(), PATH_IncludingSubdirectories);
 	// Add user path for additional data (player files, user scenarios, etc.)
-	AddPath(Config.General.UserDataPath.c_str(), PATH_PreferredInstallationLocation);
+	AddPath(C4Config::Active().General.UserDataPath.c_str(), PATH_PreferredInstallationLocation);
 }
 
 bool C4Reloc::AddPath(const char* path, PathType pathType)

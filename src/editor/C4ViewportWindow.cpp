@@ -79,7 +79,7 @@ C4Window * C4ViewportWindow::Init(int32_t Player)
 	pSurface = std::make_unique<C4Surface>(&Application, this);
 #ifndef WITH_QT_EDITOR
 	// Position and size
-	RestorePosition(FormatString("Viewport%i", Player+1).c_str(), Config.GetSubkeyPath("Console"));
+	RestorePosition(FormatString("Viewport%i", Player+1).c_str(), C4Config::Active().GetSubkeyPath("Console"));
 #endif
 	return result;
 }

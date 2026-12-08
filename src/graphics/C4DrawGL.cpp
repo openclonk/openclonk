@@ -305,7 +305,7 @@ std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractA
 	if (first_ctx)
 	{
 		pMainCtx = pCtx.get();
-		LogF("  gl: Create first %scontext...", Config.Graphics.DebugOpenGL ? "debug " : "");
+		LogF("  gl: Create first %scontext...", C4Config::Active().Graphics.DebugOpenGL ? "debug " : "");
 	}
 	if (!pCtx->Init(pWindow, pApp))
 	{
@@ -324,7 +324,7 @@ std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractA
 		Workarounds.ForceSoftwareTransform = true;
 	has_khr_debug = epoxy_has_gl_extension("GL_KHR_debug") || (!IsGLES && gl_ver >= 43) || (IsGLES && gl_ver >= 32);
 	has_depth_clamp = !IsGLES && (gl_ver >= 32 || epoxy_has_gl_extension("GL_ARB_depth_clamp"));
-	if (Config.Graphics.DebugOpenGL && (has_khr_debug || (!IsGLES && epoxy_has_gl_extension("GL_ARB_debug_output"))))
+	if (C4Config::Active().Graphics.DebugOpenGL && (has_khr_debug || (!IsGLES && epoxy_has_gl_extension("GL_ARB_debug_output"))))
 	{
 		if (first_ctx) Log("  gl: Setting OpenGLDebugProc callback");
 		glDebugMessageCallback(&OpenGLDebugProc, nullptr);
@@ -361,7 +361,7 @@ std::unique_ptr<CStdGLCtx> CStdGL::CreateContext(C4Window * pWindow, C4AbstractA
 				texture_size, array_layers, texture_units, vertex_uniforms, fragment_uniforms, draw_buffers, samples);
 		}
 #ifndef OC_PLATFORM_WEB
-		if (Config.Graphics.DebugOpenGL)
+		if (C4Config::Active().Graphics.DebugOpenGL)
 		{
 			// Dump extension list
 			if (epoxy_is_desktop_gl() && epoxy_gl_version() >= 30)

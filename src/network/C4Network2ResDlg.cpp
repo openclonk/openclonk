@@ -112,9 +112,9 @@ void C4Network2ResDlg::ListItem::LocalSaveResource(bool fDoOverwrite)
 	/*  const char *szSpecialPath = "";
 	  if (WildcardMatch(C4CFN_PlayerFiles, szFilename))
 	    // write players to player path
-	    szSpecialPath = Config.General.PlayerPath;
+	    szSpecialPath = C4Config::Active().General.PlayerPath;
 	*/
-	const char *szTarget = Config.AtUserDataPath(szFilename);
+	const char *szTarget = C4Config::Active().AtUserDataPath(szFilename);
 	if (!fDoOverwrite && ItemExists(szTarget))
 	{
 		// show a confirmation dlg, asking whether the resource should be overwritten
@@ -149,7 +149,7 @@ bool C4Network2ResDlg::ListItem::IsSavePossible()
 	{
 		// check type
 		C4Network2ResType eType = pRes->getType();
-		if ((eType == NRT_Player && Config.Lobby.AllowPlayerSave) || eType == NRT_Scenario || eType == NRT_Definitions)
+		if ((eType == NRT_Player && C4Config::Active().Lobby.AllowPlayerSave) || eType == NRT_Scenario || eType == NRT_Definitions)
 			// check complete
 			if (!pRes->isLoading())
 				// save OK

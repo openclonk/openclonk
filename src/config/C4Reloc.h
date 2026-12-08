@@ -73,7 +73,7 @@ public:
 	typedef const_iterator iterator;
 
 	// Can also be used for re-init, drops custom paths added with AddPath.
-	// Make sure to call after Config.Load.
+	// Make sure to call after C4Config::Active().Load.
 	void Init();
 
 	bool AddPath(const char* path, PathType pathType = PATH_Regular);

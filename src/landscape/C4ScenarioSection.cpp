@@ -64,7 +64,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 		{
 			pObjectScripts = new C4ScenarioObjectsScriptHost();
 			pObjectScripts->Reg2List(&C4AulScriptEngine::Active());
-			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx.c_str(), &::Game.ScenarioLangStringTable);
+			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, C4Config::Active().General.LanguageEx.c_str(), &::Game.ScenarioLangStringTable);
 		}
 		else
 		{
@@ -105,7 +105,7 @@ bool C4ScenarioSection::EnsureTempStore(bool fExtractLandscape, bool fExtractObj
 	// if it's temp store already, don't do anything
 	if (!temp_filename.empty()) return true;
 	// make temp filename
-	std::string szTmp = Config.AtTempPath(!filename.empty() ? GetFilename(filename.c_str()) : name.c_str());
+	std::string szTmp = C4Config::Active().AtTempPath(!filename.empty() ? GetFilename(filename.c_str()) : name.c_str());
 	MakeTempFilename(&szTmp);
 	// main section: extract section files from main scenario group (create group as open dir)
 	if (filename.empty())

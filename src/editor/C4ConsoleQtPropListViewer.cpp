@@ -305,7 +305,7 @@ void C4PropertyDelegateStringEditor::SetValue(const C4Value &val)
 	{
 		s = ::Game.GetTranslatedString(val, &language, true);
 		C4String *language_string = language.getStr();
-		lang_code = (language_string ? language_string->GetData() : Config.General.LanguageEx).substr(0, 2);
+		lang_code = (language_string ? language_string->GetData() : C4Config::Active().General.LanguageEx).substr(0, 2);
 		QFontMetrics fm(localization_button->font());
 		localization_button->setFixedWidth(fm.horizontalAdvance(QString::fromStdString(lang_code)) + 4);
 		localization_button->setText(QString::fromStdString(lang_code));
@@ -848,7 +848,7 @@ bool C4StyledItemDelegateWithButton::editorEvent(QEvent *event, QAbstractItemMod
 					switch (button_type)
 					{
 					case BT_Help:
-						if (Config.Developer.ShowHelp)
+						if (C4Config::Active().Developer.ShowHelp)
 						{
 							QString tooltip_text = model->data(index, Qt::ToolTipRole).toString();
 							QToolTip::showText(mevent->globalPosition().toPoint(), tooltip_text);
@@ -3298,7 +3298,7 @@ QVariant C4ConsoleQtPropListModel::data(const QModelIndex & index, int role) con
 		QColor txtclr = prop->delegate->GetDisplayTextColor(v, target_value.getObj());
 		if (txtclr.isValid()) return txtclr;
 	}
-	else if (role == Qt::DecorationRole && index.column() == 0 && prop->help_text && Config.Developer.ShowHelp)
+	else if (role == Qt::DecorationRole && index.column() == 0 && prop->help_text && C4Config::Active().Developer.ShowHelp)
 	{
 		// Help icons in left column
 		return QIcon(":/editor/res/Help.png");

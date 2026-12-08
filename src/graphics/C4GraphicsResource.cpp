@@ -158,7 +158,7 @@ bool C4GraphicsResource::InitFonts(bool fReportProgress)
 {
 	// this regards scenario-specific fonts or overloads in Extra.ocg
 	const char *szFont;
-	if (!Game.C4S.Head.Font.empty()) szFont = Game.C4S.Head.Font.c_str(); else szFont = Config.General.RXFontName.c_str();
+	if (!Game.C4S.Head.Font.empty()) szFont = Game.C4S.Head.Font.c_str(); else szFont = C4Config::Active().General.RXFontName.c_str();
 	// render the glyphs at the resolution the UI is drawn at
 	const float fZoom = Application.GetFontScale();
 	auto progress = [this, fReportProgress]()
@@ -166,15 +166,15 @@ bool C4GraphicsResource::InitFonts(bool fReportProgress)
 		if (!fReportProgress) return;
 		Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
 	};
-	if (!FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, C4Config::Active().General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!FontLoader.InitFont(&FontTiny, szFont, C4FontLoader::C4FT_Log, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontTiny, szFont, C4FontLoader::C4FT_Log, C4Config::Active().General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!FontLoader.InitFont(&FontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontTitle, szFont, C4FontLoader::C4FT_Title, C4Config::Active().General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!FontLoader.InitFont(&FontCaption, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontCaption, szFont, C4FontLoader::C4FT_Caption, C4Config::Active().General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, false, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, C4Config::Active().General.RXFontSize, &Files, false, fZoom)) return false;
 	progress();
 	// assign def list as custom image source
 	FontRegular.SetCustomImages(&Game.Definitions);

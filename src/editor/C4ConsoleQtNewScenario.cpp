@@ -183,7 +183,7 @@ void C4ConsoleQtDefinitionFileListModel::DefFileInfo::AddExtraDef(const char *de
 		}
 	}
 	// Add using user path as root (extra defs will always be in the user path because they are not used by our main system templates)
-	children.emplace_back(std::make_unique<DefFileInfo>(this, def, ::Config.General.UserDataPath.c_str()));
+	children.emplace_back(std::make_unique<DefFileInfo>(this, def, C4Config::Active().General.UserDataPath.c_str()));
 }
 
 
@@ -311,7 +311,7 @@ C4ConsoleQtNewScenarioDlg::C4ConsoleQtNewScenarioDlg(class QMainWindow *parent_w
 	adjustSize();
 	setMinimumSize(size());
 	// Create scenario at user path by default
-	ui.filenameEdit->setText(::Config.General.UserDataPath.c_str());
+	ui.filenameEdit->setText(C4Config::Active().General.UserDataPath.c_str());
 	// Fill definition file model
 	QItemSelectionModel *m = ui.definitionTreeView->selectionModel();
 	ui.definitionTreeView->setModel(&def_file_model);
@@ -327,7 +327,7 @@ void C4ConsoleQtNewScenarioDlg::InitScenarioTemplateList()
 	ui.templateComboBox->clear();
 	C4Group system_templates, user_templates;
 	system_templates.OpenAsChild(&::Application.SystemGroup, C4CFN_Template);
-	user_templates.Open(Config.AtUserDataPath(C4CFN_Template));
+	user_templates.Open(C4Config::Active().AtUserDataPath(C4CFN_Template));
 	for (C4Group *template_group : { &system_templates, &user_templates })
 	{
 		if (template_group->IsOpen()) // open may have failed (e.g. if it doesn't exist)
@@ -354,8 +354,8 @@ void C4ConsoleQtNewScenarioDlg::AddScenarioTemplate(C4Group &parent, const char 
 	if (!template_c4s.Load(grp)) return;
 	// Title from file or scenario core
 	C4ComponentHost title_file;
-	Application.Languages.LoadComponentHost(&title_file, grp, C4CFN_Title, Config.General.LanguageEx.c_str());
-	std::string title = title_file.GetLanguageString(Config.General.LanguageEx.c_str()).value_or(template_c4s.Head.Title);
+	Application.Languages.LoadComponentHost(&title_file, grp, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
+	std::string title = title_file.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()).value_or(template_c4s.Head.Title);
 	// Add it; remember full path as user data
 	std::string template_path = grp.GetFullName();
 	ui.templateComboBox->addItem(QString(title.c_str()), QString(template_path.c_str()));
@@ -518,7 +518,7 @@ void C4ConsoleQtNewScenarioDlg::TitleChanged(const QString &new_title)
 		std::string filename = new_title.toStdString();
 		std::transform(filename.begin(), filename.end(), filename.begin(), ReplaceSpecialFilenameChars);
 		filename += &C4CFN_ScenarioFiles[1];
-		const char *filename_full = Config.AtUserDataPath(filename.c_str());
+		const char *filename_full = C4Config::Active().AtUserDataPath(filename.c_str());
 		ui.filenameEdit->setText(filename_full);
 		this->filename = filename_full;
 
@@ -536,7 +536,7 @@ void C4ConsoleQtNewScenarioDlg::BrowsePressed()
 	QString new_file;
 	for (;;)
 	{
-		new_file = QFileDialog::getSaveFileName(this, LoadResStr("IDS_CNS_NEWSCENARIO"), Config.General.UserDataPath.c_str(), QString("%1 (%2)").arg(LoadResStr("IDS_CNS_SCENARIOFILE")).arg(C4CFN_ScenarioFiles), nullptr, QFileDialog::DontConfirmOverwrite);
+		new_file = QFileDialog::getSaveFileName(this, LoadResStr("IDS_CNS_NEWSCENARIO"), C4Config::Active().General.UserDataPath.c_str(), QString("%1 (%2)").arg(LoadResStr("IDS_CNS_SCENARIOFILE")).arg(C4CFN_ScenarioFiles), nullptr, QFileDialog::DontConfirmOverwrite);
 		if (!new_file.size()) return;
 		// Extension must be .ocs
 		if (!new_file.endsWith(&C4CFN_ScenarioFiles[1])) new_file += &C4CFN_ScenarioFiles[1];

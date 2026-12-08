@@ -295,8 +295,20 @@ public:
 	const char *MakeTempUpdateFolder();
 
 	static void ExpandEnvironmentVariables(std::string *path);
-};
 
-extern C4Config Config;
+	inline static C4Config *ActiveConfig = nullptr;
+	static C4Config &Active() { assert(ActiveConfig); return *ActiveConfig; }
+	static bool HasActive() { return ActiveConfig != nullptr; }
+
+	class ActiveGuard
+	{
+		C4Config *prev;
+	public:
+		explicit ActiveGuard(C4Config &cfg) : prev(ActiveConfig) { ActiveConfig = &cfg; }
+		~ActiveGuard() { ActiveConfig = prev; }
+		ActiveGuard(const ActiveGuard &) = delete;
+		ActiveGuard &operator=(const ActiveGuard &) = delete;
+	};
+};
 
 #endif // INC_C4Config

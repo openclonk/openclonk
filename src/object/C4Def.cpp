@@ -136,7 +136,7 @@ public:
 			slice.Source = FormatString("%s" DirSep "%s", pGroup->GetFullName().c_str(), filename);
 			if (FileExists(slice.Source.c_str()))
 				slice.SourceTime = FileTime(slice.Source.c_str());
-			slice.What = FormatString("file %s", Config.AtRelativePath(slice.Source.c_str()));
+			slice.What = FormatString("file %s", C4Config::Active().AtRelativePath(slice.Source.c_str()));
 			slice.Text = std::move(*text);
 			out_slices.push_back(std::move(slice));
 			return true;
@@ -427,7 +427,7 @@ bool C4Def::Load(C4Group &hGroup,
 	Filename = hGroup.GetFullName();
 
 	// Verbose log filename
-	if (Config.Graphics.VerboseObjectLoading>=3)
+	if (C4Config::Active().Graphics.VerboseObjectLoading>=3)
 		Log(hGroup.GetFullName().c_str());
 
 	if (AddFileMonitoring) Game.pFileMonitor->AddDirectory(Filename.c_str());

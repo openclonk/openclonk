@@ -169,7 +169,7 @@ void C4StartupPlrSelDlg::PlayerListItem::Load(const std::string &rsFilename)
 	SetFilename(rsFilename);
 	// load player info
 	C4Group PlrGroup;
-	if (!PlrGroup.Open(Config.AtUserDataPath(rsFilename.c_str())))
+	if (!PlrGroup.Open(C4Config::Active().AtUserDataPath(rsFilename.c_str())))
 		throw LoadError(FormatString("Error loading player file from %s: Error opening group: %s", rsFilename.c_str(), PlrGroup.GetError()));
 	if (!Core.Load(PlrGroup))
 		throw LoadError(FormatString("Error loading player file from %s: Core data invalid or missing (Group: %s)!", rsFilename.c_str(), PlrGroup.GetError()));
@@ -214,7 +214,7 @@ void C4StartupPlrSelDlg::PlayerListItem::GrabCustomIcon(C4FacetSurface &fctGrabF
 void C4StartupPlrSelDlg::PlayerListItem::UpdateCore(C4PlayerInfoCore & NewCore)
 {
 	C4Group PlrGroup;
-	if (!PlrGroup.Open(Config.AtUserDataPath(GetFilename().c_str()))
+	if (!PlrGroup.Open(C4Config::Active().AtUserDataPath(GetFilename().c_str()))
 	    || !NewCore.Save(PlrGroup)
 	    || !PlrGroup.Close())
 	{
@@ -263,9 +263,9 @@ bool C4StartupPlrSelDlg::PlayerListItem::MoveFilename(const char *szToFilename)
 	// anything to do?
 	if (ItemIdentical(GetFilename().c_str(), szToFilename)) return true;
 	// do it
-	std::string PathFrom(Config.General.UserDataPath);
+	std::string PathFrom(C4Config::Active().General.UserDataPath);
 	PathFrom += GetFilename();
-	std::string PathTo(Config.General.UserDataPath);
+	std::string PathTo(C4Config::Active().General.UserDataPath);
 	PathTo += szToFilename;
 	if (!MoveItem(PathFrom.c_str(), PathTo.c_str())) return false;
 	// reflect change in class
@@ -514,7 +514,7 @@ C4StartupPlrSelDlg::C4StartupPlrSelDlg() : C4StartupDlg("W")
 	keys.emplace_back(K_BACK);
 	keys.emplace_back(K_LEFT);
 	keys.emplace_back(K_ESCAPE);
-	if (Config.Controls.GamepadGuiControl)
+	if (C4Config::Active().Controls.GamepadGuiControl)
 	{
 		ControllerKeys::Cancel(keys);
 	}
@@ -602,14 +602,14 @@ void C4StartupPlrSelDlg::UpdatePlayerList()
 		SetTitle(LoadResStrNoAmp("IDS_DLG_PLAYERSELECTION"));
 		// player mode: insert all players
 		const char *szFn;
-		std::string sSearchPath(Config.General.UserDataPath);
+		std::string sSearchPath(C4Config::Active().General.UserDataPath);
 		PlayerListItem *pFirstActivatedPlrItem=nullptr, *pFirstDeactivatedPlrItem=nullptr, *pPlrItem=nullptr;
 		for (DirectoryIterator i(sSearchPath.c_str()); (szFn=*i); i++)
 		{
-			szFn = Config.AtRelativePath(szFn);
+			szFn = C4Config::Active().AtRelativePath(szFn);
 			if (*GetFilename(szFn) == '.') continue; // ignore ".", ".." and private files (".*")
 			if (!WildcardMatch(C4CFN_PlayerFiles, GetFilename(szFn))) continue;
-			bool fIsParticipating = !!IsModule(Config.General.Participants, szFn);
+			bool fIsParticipating = !!IsModule(C4Config::Active().General.Participants, szFn);
 			pPlrItem = new PlayerListItem(this, pPlrListBox, nullptr, fIsParticipating);
 			try
 			{
@@ -715,7 +715,7 @@ void C4StartupPlrSelDlg::OnItemCheckChange(C4GUI::Element *pCheckBox)
 		for (ListItem* pEl = static_cast<ListItem*>(pPlrListBox->GetFirst()); pEl != nullptr; pEl = pEl->GetNext())
 			if (pCheckBox && pEl != pCheckBox->GetParent())
 				pEl->SetActivated(false);
-		// update Config.General.Participants
+		// update C4Config::Active().General.Participants
 		UpdateActivatedPlayers();
 		break;
 	case PSDM_Crew:
@@ -730,16 +730,16 @@ void C4StartupPlrSelDlg::OnItemCheckChange(C4GUI::Element *pCheckBox)
 void C4StartupPlrSelDlg::UpdateActivatedPlayers()
 {
 	assert(eMode == PSDM_Player);
-	// refill Config.General.Participants-list
-	Config.General.Participants.clear();
+	// refill C4Config::Active().General.Participants-list
+	C4Config::Active().General.Participants.clear();
 	for (ListItem *pPlrItem = static_cast<ListItem *>(pPlrListBox->GetFirst()); pPlrItem; pPlrItem = pPlrItem->GetNext())
 		if (pPlrItem->IsActivated())
 		{
 			const std::string &add_filename = pPlrItem->GetFilename();
 			// The list used to be a fixed-size buffer; keep its limit, because
 			// it is still copied into such buffers (e.g. C4Game::PlayerFilenames)
-			if (Config.General.Participants.size() + 1 + add_filename.size() <= CFG_MaxString)
-				AddModule(Config.General.Participants, add_filename);
+			if (C4Config::Active().General.Participants.size() + 1 + add_filename.size() <= CFG_MaxString)
+				AddModule(C4Config::Active().General.Participants, add_filename);
 			else
 			{
 				pPlrItem->SetActivated(false);
@@ -801,11 +801,11 @@ bool C4StartupPlrSelDlg::CheckPlayerName(const std::string &Playername, std::str
 			c = '_';
 	if (Filename[0] == '.') Filename[0] = '_';
 	Filename += ".ocp";
-	std::string Path(Config.General.UserDataPath); // start at local path
+	std::string Path(C4Config::Active().General.UserDataPath); // start at local path
 
 	Path += Filename;
 	// validity check: Must not exist yet if renamed
-	if (!pPrevFilename || !ItemIdentical(Path.c_str(), Config.AtUserDataPath(pPrevFilename->c_str()))) if (ItemExists(Path.c_str()))
+	if (!pPrevFilename || !ItemIdentical(Path.c_str(), C4Config::Active().AtUserDataPath(pPrevFilename->c_str()))) if (ItemExists(Path.c_str()))
 	{
 		C4GUI::Screen::GetScreenS()->ShowMessage(FormatString(LoadResStr("IDS_ERR_PLRNAME_TAKEN"),
 		    Playername.c_str()).c_str(), "", C4GUI::Ico_Error);
@@ -841,8 +841,8 @@ void C4StartupPlrSelDlg::SetCrewMode(PlayerListItem *pSel)
 	// change view to listing crew of a player
 	CurrPlayer.Core = pSel->GetCore();
 
-	std::string Path(Config.General.UserDataPath); // start at local path
-//  Path.Append(Config.General.PlayerPath);
+	std::string Path(C4Config::Active().General.UserDataPath); // start at local path
+//  Path.Append(C4Config::Active().General.PlayerPath);
 	Path += pSel->GetFilename();
 
 	if (!CurrPlayer.Grp.Open(Path.c_str())) return;
@@ -880,7 +880,7 @@ void C4StartupPlrSelDlg::OnDelBtnConfirm(ListItem *pSel)
 	switch (eMode)
 	{
 	case PSDM_Player:
-		Path += Config.General.UserDataPath; // start at local path
+		Path += C4Config::Active().General.UserDataPath; // start at local path
 		Path += pSel->GetFilename();
 		if (!C4Group_DeleteItem(Path.c_str()))
 		{
@@ -1555,7 +1555,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 				if (fClearBigIcon || fctNewBigIcon.Surface)
 				{
 					C4Group PlrGroup;
-					if (PlrGroup.Open(Config.AtUserDataPath(Filename.c_str())))
+					if (PlrGroup.Open(C4Config::Active().AtUserDataPath(Filename.c_str())))
 					{
 						if (fClearBigIcon || fctNewBigIcon.Surface) PlrGroup.Delete(C4CFN_BigIcon);
 						if (fctNewBigIcon.Surface) fctNewBigIcon.GetFace().SavePNG(PlrGroup, C4CFN_BigIcon);
@@ -1574,7 +1574,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 			else
 			{
 				// NewPlayer: Open new player group
-				if (PlrGroup.Open(Config.AtUserDataPath(Filename.c_str()), true))
+				if (PlrGroup.Open(C4Config::Active().AtUserDataPath(Filename.c_str()), true))
 				{
 					// Do not overwrite (should have been caught earlier anyway)
 					if (PlrGroup.FindEntry(C4CFN_PlayerInfoCore)) return;
@@ -1597,7 +1597,7 @@ void C4StartupPlrPropertiesDlg::OnClosed(bool fOK)
 					{
 						// no main player selection dialog: This means that this dlg was shown as a creation dialog from the main startup dlg
 						// Just set the newly created player as current selection
-						Config.General.Participants = Config.AtRelativePath(Filename.c_str());
+						C4Config::Active().General.Participants = C4Config::Active().AtRelativePath(Filename.c_str());
 					}
 				}
 			}
@@ -1678,7 +1678,7 @@ void C4StartupPlrPropertiesDlg::UpdateBigIcon()
 	else if (!fClearBigIcon && pForPlayer)
 	{
 		C4Group PlrGroup;
-		if (PlrGroup.Open(Config.AtUserDataPath(pForPlayer->GetFilename().c_str())))
+		if (PlrGroup.Open(C4Config::Active().AtUserDataPath(pForPlayer->GetFilename().c_str())))
 		{
 			if (PlrGroup.FindEntry(C4CFN_BigIcon))
 			{

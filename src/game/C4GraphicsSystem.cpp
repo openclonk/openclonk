@@ -308,17 +308,17 @@ bool C4GraphicsSystem::SaveScreenshot(bool save_all, float zoom_factor_all)
 	{
 		filename = FormatString("Screenshot%03i.png", screenshot_index++);
 	}
-	while (FileExists(filepath = Config.AtScreenshotPath(filename.c_str())));
+	while (FileExists(filepath = C4Config::Active().AtScreenshotPath(filename.c_str())));
 
 	// log if successful/where it has been stored
 	bool can_save = DoSaveScreenshot(save_all, filepath, zoom_factor_all);
 	if (!can_save)
 	{
-		LogF(LoadResStr("IDS_PRC_SCREENSHOTERROR"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.c_str())));
+		LogF(LoadResStr("IDS_PRC_SCREENSHOTERROR"), C4Config::Active().AtUserDataRelativePath(C4Config::Active().AtScreenshotPath(filename.c_str())));
 	}
 	else
 	{
-		LogF(LoadResStr("IDS_PRC_SCREENSHOT"), Config.AtUserDataRelativePath(Config.AtScreenshotPath(filename.c_str())));
+		LogF(LoadResStr("IDS_PRC_SCREENSHOT"), C4Config::Active().AtUserDataRelativePath(C4Config::Active().AtScreenshotPath(filename.c_str())));
 	}
 
 	// return success
@@ -522,7 +522,7 @@ void C4GraphicsSystem::FlashMessage(const char *message)
 	FlashMessageX = -1;
 	FlashMessageY = 10;
 	// Upper board active: stay below upper board
-	if (Config.Graphics.UpperBoard)
+	if (C4Config::Active().Graphics.UpperBoard)
 	{
 		FlashMessageY += C4UpperBoard::GetHeight();
 	}

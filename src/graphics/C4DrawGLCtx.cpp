@@ -149,7 +149,7 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	if (!Select(true)) return false;
 
 	// Configure vertical sync (disabled in --unthrottled mode so benchmarks are not throttled)
-	const int swap_interval = (!Application.Unthrottled && Config.Graphics.VSync) ? 1 : 0;
+	const int swap_interval = (!Application.Unthrottled && C4Config::Active().Graphics.VSync) ? 1 : 0;
 	if (swap_interval != 0)
 	{
 		Application.pGL->VSyncActive = SDL_GL_SetSwapInterval(swap_interval);

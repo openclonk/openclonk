@@ -52,7 +52,7 @@ void C4SoundEffect::Clear()
 bool C4SoundEffect::Load(const char *szFileName, C4Group &hGroup, const char *namespace_prefix)
 {
 	// Sound check
-	if (!Config.Sound.RXSound) return false;
+	if (!C4Config::Active().Sound.RXSound) return false;
 	// Locate sound in file
 	StdBuf WaveBuffer;
 	if (!hGroup.LoadEntry(szFileName, &WaveBuffer)) return false;
@@ -90,7 +90,7 @@ static bool HasValidSoundHeader(const uint8_t *data, size_t len)
 bool C4SoundEffect::LoadLazy(const char *szFileName, C4Group &hGroup, const char *namespace_prefix)
 {
 	// Sound check
-	if (!Config.Sound.RXSound) return false;
+	if (!C4Config::Active().Sound.RXSound) return false;
 	Clear();
 	// Set name
 	if (namespace_prefix)
@@ -154,7 +154,7 @@ bool C4SoundEffect::EnsureLoaded()
 		LazyFilePath.clear();
 	}
 	Name = std::move(saved_name);
-	if (!ok && Config.Sound.RXSound)
+	if (!ok && C4Config::Active().Sound.RXSound)
 		LogF("Warning: could not load sound %s", Name.c_str());
 	return ok;
 }
@@ -162,7 +162,7 @@ bool C4SoundEffect::EnsureLoaded()
 bool C4SoundEffect::Load(uint8_t *pData, size_t iDataLen, bool fRaw)
 {
 	// Sound check
-	if (!Config.Sound.RXSound) return false;
+	if (!C4Config::Active().Sound.RXSound) return false;
 
 	SoundInfo info;
 	for (SoundLoader* loader = SoundLoader::first_loader; loader; loader = loader->next)
@@ -302,7 +302,7 @@ void C4SoundInstance::Clear()
 bool C4SoundInstance::Create(C4SoundEffect *pnEffect, bool fLoop, int32_t inVolume, C4Object *pnObj, int32_t inNearInstanceMax, int32_t iFalloffDistance, int32_t inPitch, C4SoundModifier *modifier)
 {
 	// Sound check
-	if (!Config.Sound.RXSound || !pnEffect) return false;
+	if (!C4Config::Active().Sound.RXSound || !pnEffect) return false;
 	// Already playing? Stop
 	if (Playing()) { Stop(); return false; }
 	// Set effect
@@ -409,7 +409,7 @@ void C4SoundInstance::Execute()
 	// Object deleted?
 	if (pObj && !pObj->Status) ClearPointers(pObj);
 	// initial values
-	int32_t iVol = iVolume * 256 * Config.Sound.SoundVolume / 100, iPan = C4SoundInstance::iPan;
+	int32_t iVol = iVolume * 256 * C4Config::Active().Sound.SoundVolume / 100, iPan = C4SoundInstance::iPan;
 	// bound to an object?
 	if (pObj)
 	{

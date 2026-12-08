@@ -89,7 +89,7 @@ bool C4GameSave::SaveCore()
 	if (IsExact())
 	{
 		// Store used definitions
-		rC4S.Definitions.SetModules(Game.DefinitionFilenames.c_str(),Config.General.SystemDataPath.c_str(), Config.General.UserDataPath.c_str());
+		rC4S.Definitions.SetModules(Game.DefinitionFilenames.c_str(),C4Config::Active().General.SystemDataPath.c_str(), C4Config::Active().General.UserDataPath.c_str());
 		// Save game parameters
 		if (!Game.Parameters.Save(*pSaveGroup, &Game.C4S)) return false;
 	}
@@ -102,7 +102,7 @@ bool C4GameSave::SaveCore()
 		if (rC4S.Head.Origin.empty())
 		{
 			std::string origin = Game.ScenarioFilename;
-			Config.ForceRelativePath(&origin);
+			C4Config::Active().ForceRelativePath(&origin);
 			rC4S.Head.Origin = origin;
 		}
 	}
@@ -252,7 +252,7 @@ bool C4GameSave::SaveDesc(C4Group &hToGroup)
 	WriteDesc(sBuffer);
 
 	// Generate Filename
-	std::string Lang(TextUntil(Config.General.Language, ',').substr(0, 2));
+	std::string Lang(TextUntil(C4Config::Active().General.Language, ',').substr(0, 2));
 	std::string sFilename = FormatString(C4CFN_ScenarioDesc,Lang.c_str());
 
 	// Save to file
@@ -318,7 +318,7 @@ void C4GameSave::WriteDescDefinitions(std::string &sBuf)
 		for (int cnt=0; std::optional<std::string> Def = GetModule(Game.DefinitionFilenames,cnt); cnt++)
 		{
 			// Get exe relative path
-			std::string sDefFilename = Config.AtRelativePath(Def->c_str());
+			std::string sDefFilename = C4Config::Active().AtRelativePath(Def->c_str());
 			// Append comma
 			if (cnt>0) sBuf += ", ";
 			// Apend to desc

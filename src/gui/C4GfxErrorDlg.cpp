@@ -57,9 +57,9 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 		SetDlgItemTextW(hWnd,IDCANCEL        ,GetWideChar(LoadResStr("IDS_DLG_EXIT")));
 		SetDlgItemTextW(hWnd,IDOK            ,GetWideChar(LoadResStr("IDS_BTN_RESTART")));
 		// Set Options
-		SendMessage(GetDlgItem(hWnd, IDC_GFXERR_FSCRN), BM_SETCHECK, Config.Graphics.Windowed?0:1, 0);
-		SetDlgItemTextW(hWnd,IDC_GFXERR_XINP ,GetWideChar(FormatString("%d",Config.Graphics.ResX).c_str()));
-		SetDlgItemTextW(hWnd,IDC_GFXERR_YINP ,GetWideChar(FormatString("%d",Config.Graphics.ResY).c_str()));
+		SendMessage(GetDlgItem(hWnd, IDC_GFXERR_FSCRN), BM_SETCHECK, C4Config::Active().Graphics.Windowed?0:1, 0);
+		SetDlgItemTextW(hWnd,IDC_GFXERR_XINP ,GetWideChar(FormatString("%d",C4Config::Active().Graphics.ResX).c_str()));
+		SetDlgItemTextW(hWnd,IDC_GFXERR_YINP ,GetWideChar(FormatString("%d",C4Config::Active().Graphics.ResY).c_str()));
 		return TRUE;
 
 	case WM_DESTROY:
@@ -88,7 +88,7 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 					// Check if res is in list of supportet
 					bool found = false;
 					int32_t idx = 0, iXRes, iYRes, iBitDepth;
-					while (Application.GetIndexedDisplayMode(idx++, &iXRes, &iYRes, &iBitDepth, nullptr, Config.Graphics.Monitor))
+					while (Application.GetIndexedDisplayMode(idx++, &iXRes, &iYRes, &iBitDepth, nullptr, C4Config::Active().Graphics.Monitor))
 						if (iBitDepth == C4Draw::COLOR_DEPTH)
 							if(iXRes == resx && iYRes == resy)
 							{
@@ -107,10 +107,10 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 			int resx = edittext_toi(hWnd,IDC_GFXERR_XINP);
 			int resy = edittext_toi(hWnd,IDC_GFXERR_YINP);
 			if(resx < 1 || resy < 1) break;
-			Config.Graphics.Windowed = !(SendMessage(GetDlgItem(hWnd, IDC_GFXERR_FSCRN),BM_GETCHECK,0,0) == BST_CHECKED);
-			Config.Graphics.ResX = resx;
-			Config.Graphics.ResY = resy;
-			Config.Save();
+			C4Config::Active().Graphics.Windowed = !(SendMessage(GetDlgItem(hWnd, IDC_GFXERR_FSCRN),BM_GETCHECK,0,0) == BST_CHECKED);
+			C4Config::Active().Graphics.ResX = resx;
+			C4Config::Active().Graphics.ResY = resy;
+			C4Config::Active().Save();
 			TCHAR selfpath[4096];
 			GetModuleFileName(nullptr, selfpath, 4096);
 			STARTUPINFOW siStartupInfo;
@@ -119,7 +119,7 @@ static INT_PTR CALLBACK GfxErrProcedure(HWND hWnd, UINT Msg, WPARAM wParam, LPAR
 			memset(&piProcessInfo, 0, sizeof(piProcessInfo));
 			siStartupInfo.cb = sizeof(siStartupInfo);
 			if (CreateProcessW(selfpath, nullptr,
-				nullptr, nullptr, FALSE, 0, nullptr, GetWideChar(Config.General.ExePath.c_str()), &siStartupInfo, &piProcessInfo))
+				nullptr, nullptr, FALSE, 0, nullptr, GetWideChar(C4Config::Active().General.ExePath.c_str()), &siStartupInfo, &piProcessInfo))
 			{
 				CloseHandle(piProcessInfo.hProcess);
 				CloseHandle(piProcessInfo.hThread);

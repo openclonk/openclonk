@@ -459,13 +459,13 @@ bool C4GameParameters::Load(C4Group &hGroup, C4Scenario *pScenario, const char *
 
 		// Set control rate default
 		if (ControlRate < 0)
-			ControlRate = Config.Network.ControlRate;
+			ControlRate = C4Config::Active().Network.ControlRate;
 
 		// network game?
 		IsNetworkGame = Game.NetworkActive;
 
 		// Auto frame skip by options
-		AutoFrameSkip = !!::Config.Graphics.AutoFrameSkip;
+		AutoFrameSkip = !!C4Config::Active().Graphics.AutoFrameSkip;
 
 		// custom parameters from startup
 		if (pStartupScenarioParameters) ScenarioParameters = *pStartupScenarioParameters;

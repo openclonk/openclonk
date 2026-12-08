@@ -94,7 +94,7 @@ namespace C4GUI
 		// key bindings
 		C4CustomKey::CodeList Keys;
 		Keys.emplace_back(K_UP);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Up(Keys);
 		}
@@ -103,7 +103,7 @@ namespace C4GUI
 
 		Keys.clear();
 		Keys.emplace_back(K_DOWN);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Down(Keys);
 		}
@@ -112,7 +112,7 @@ namespace C4GUI
 
 		Keys.clear();
 		Keys.emplace_back(K_RIGHT);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Right(Keys);
 		}
@@ -121,7 +121,7 @@ namespace C4GUI
 
 		Keys.clear();
 		Keys.emplace_back(K_LEFT);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Left(Keys);
 		}
@@ -130,7 +130,7 @@ namespace C4GUI
 
 		Keys.clear();
 		Keys.emplace_back(K_ESCAPE);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Cancel(Keys);
 		}
@@ -139,7 +139,7 @@ namespace C4GUI
 
 		Keys.clear();
 		Keys.emplace_back(K_RETURN);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Ok(Keys);
 		}

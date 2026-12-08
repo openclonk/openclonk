@@ -139,9 +139,9 @@ bool C4MusicSystem::Init(const char * PlayList)
 	// Might be reinitialisation
 	ClearSongs();
 	// Global music file
-	LoadDir(Config.AtSystemDataPath(C4CFN_Music));
+	LoadDir(C4Config::Active().AtSystemDataPath(C4CFN_Music));
 	// User music file
-	LoadDir(Config.AtUserDataPath(C4CFN_Music));
+	LoadDir(C4Config::Active().AtUserDataPath(C4CFN_Music));
 	// read MoreMusic.txt
 	LoadMoreMusic();
 	// set play list
@@ -284,7 +284,7 @@ void C4MusicSystem::LoadDir(const char *szPath)
 void C4MusicSystem::LoadMoreMusic()
 {
 	// load MoreMusic.txt
-	std::optional<std::string> MoreMusicFile = LoadFileToString(Config.AtUserDataPath(C4CFN_MoreMusic));
+	std::optional<std::string> MoreMusicFile = LoadFileToString(C4Config::Active().AtUserDataPath(C4CFN_MoreMusic));
 	if (!MoreMusicFile) return;
 	// read contents
 	const char *pPos = MoreMusicFile->c_str();
@@ -400,11 +400,11 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 	upcoming_music_file = nullptr;
 
 	// music off?
-	if (Game.IsRunning ? !Config.Sound.RXMusic : !Config.Sound.FEMusic)
+	if (Game.IsRunning ? !C4Config::Active().Sound.RXMusic : !C4Config::Active().Sound.FEMusic)
 		return false;
 
 	// info
-	if (::Config.Sound.Verbose)
+	if (C4Config::Active().Sound.Verbose)
 	{
 		LogF(R"(MusicSystem: Play("%s", %s, %d, %.3lf, %s))", szSongname ? szSongname : "(null)", fLoop ? "true" : "false", fadetime_ms, max_resume_time, allow_break ? "true" : "false");
 	}
@@ -448,7 +448,7 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 			if (allow_break) ScheduleWaitTime();
 			if (!is_waiting)
 			{
-				if (::Config.Sound.Verbose) LogF("  ASongCount=%d SCounter=%d", ASongCount, SCounter);
+				if (C4Config::Active().Sound.Verbose) LogF("  ASongCount=%d SCounter=%d", ASongCount, SCounter);
 				// try to find random song
 				int32_t new_file_playability = 0, new_file_num_rolls = 0;
 				for (C4MusicFile *check_file = Songs.get(); check_file; check_file = check_file->pNext.get())
@@ -461,7 +461,7 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 						// 2 = song not played recently
 						// 3 = song was not played yet
 						int32_t check_file_playability = (check_file->LastPlayed < 0) ? 3 : (SCounter - check_file->LastPlayed <= ASongCount / 2) ? 1 : 2;
-						if (::Config.Sound.Verbose) LogF("  Song LastPlayed %d [%d] (%s)", int(check_file->LastPlayed), int(check_file_playability), check_file->GetDebugInfo().c_str());
+						if (C4Config::Active().Sound.Verbose) LogF("  Song LastPlayed %d [%d] (%s)", int(check_file->LastPlayed), int(check_file_playability), check_file->GetDebugInfo().c_str());
 						if (check_file_playability > new_file_playability)
 						{
 							// Found much better fit. Play this and reset number of songs found in same plyability
@@ -549,7 +549,7 @@ bool C4MusicSystem::Play(const char *szSongname, bool fLoop, int fadetime_ms, do
 bool C4MusicSystem::Play(C4MusicFile *NewFile, bool fLoop, double max_resume_time)
 {
 	// info
-	if (::Config.Sound.Verbose)
+	if (C4Config::Active().Sound.Verbose)
 	{
 		LogF(R"(MusicSystem: PlaySong("%s", %s, %.3lf))", NewFile->GetDebugInfo().c_str(), fLoop ? "true" : "false", max_resume_time);
 	}
@@ -596,7 +596,7 @@ bool C4MusicSystem::ScheduleWaitTime()
 		{
 			is_waiting = true;
 			wait_time_end = C4TimeMilliseconds::Now() + music_break;
-			if (::Config.Sound.Verbose)
+			if (C4Config::Active().Sound.Verbose)
 			{
 				LogF("MusicSystem: Pause (%d msecs)", (int)music_break);
 			}
@@ -639,7 +639,7 @@ bool C4MusicSystem::Stop()
 void C4MusicSystem::UpdateVolume()
 {
 	// Save volume for next file
-	int32_t config_volume = Clamp<int32_t>(Config.Sound.MusicVolume, 0, 100);
+	int32_t config_volume = Clamp<int32_t>(C4Config::Active().Sound.MusicVolume, 0, 100);
 	Volume = config_volume * game_music_level / 100;
 	// Tell it to the act file
 	if (PlayMusicFile)
@@ -674,7 +674,7 @@ int C4MusicSystem::SetPlayList(const char *szPlayList, bool fForceSwitch, int fa
 	// Shortcut if no change
 	if (playlist_valid && playlist == (szPlayList ? szPlayList : "")) return 0;
 	// info
-	if (::Config.Sound.Verbose)
+	if (C4Config::Active().Sound.Verbose)
 	{
 		LogF(R"(MusicSystem: SetPlayList("%s", %s, %d, %.3lf))", szPlayList ? szPlayList : "(null)", fForceSwitch ? "true" : "false", fadetime_ms, max_resume_time);
 	}
@@ -740,15 +740,15 @@ bool C4MusicSystem::ToggleOnOff()
 	if (Game.IsRunning)
 	{
 		// game music
-		Config.Sound.RXMusic = !Config.Sound.RXMusic;
-		if (!Config.Sound.RXMusic) Stop(); else Play();
-		Application.GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_MUSIC"), !!Config.Sound.RXMusic);
+		C4Config::Active().Sound.RXMusic = !C4Config::Active().Sound.RXMusic;
+		if (!C4Config::Active().Sound.RXMusic) Stop(); else Play();
+		Application.GraphicsSystem.FlashMessageOnOff(LoadResStr("IDS_CTL_MUSIC"), !!C4Config::Active().Sound.RXMusic);
 	}
 	else
 	{
 		// game menu
-		Config.Sound.FEMusic = !Config.Sound.FEMusic;
-		if (!Config.Sound.FEMusic) Stop(); else Play();
+		C4Config::Active().Sound.FEMusic = !C4Config::Active().Sound.FEMusic;
+		if (!C4Config::Active().Sound.FEMusic) Stop(); else Play();
 	}
 	// key processed
 	return true;

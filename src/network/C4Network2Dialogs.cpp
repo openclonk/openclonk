@@ -605,7 +605,7 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 	// add buttons
 	if (fNetwork && fHost)
 	{
-		bool fIsInternet = !!Config.Network.MasterServerSignUp, fIsDisabled = false;
+		bool fIsInternet = !!C4Config::Active().Network.MasterServerSignUp, fIsDisabled = false;
 		// league currently implies master server signup, and can thus not be turned off
 		if (fLobby && Game.Parameters.isLeague())
 		{
@@ -622,7 +622,7 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 	if (fNetwork)
 	{
 		C4GUI::Icons eLeagueIcon;
-		fIsLeague = fLobby ? Game.Parameters.isLeague() : !!Config.Network.LeagueServerSignUp;
+		fIsLeague = fLobby ? Game.Parameters.isLeague() : !!C4Config::Active().Network.LeagueServerSignUp;
 		eLeagueIcon = fIsLeague ? C4GUI::Ico_Ex_LeagueOn : C4GUI::Ico_Ex_LeagueOff;
 		btnLeague = new C4GUI::CallbackButton<C4GameOptionButtons, C4GUI::IconButton>(eLeagueIcon, caButtons.GetFromLeft(iIconSize, iIconSize), LoadResStr("IDS_DLGTIP_STARTLEAGUEGAME"), &C4GameOptionButtons::OnBtnLeague, this);
 		btnLeague->SetEnabled(fHost && !fLobby);
@@ -645,7 +645,7 @@ C4GameOptionButtons::C4GameOptionButtons(const C4Rect &rcBounds, bool fNetwork, 
 void C4GameOptionButtons::OnBtnInternet(C4GUI::Control *btn)
 {
 	if (!fNetwork || !fHost) return;
-	bool fCheck = (Config.Network.MasterServerSignUp = !Config.Network.MasterServerSignUp);
+	bool fCheck = (C4Config::Active().Network.MasterServerSignUp = !C4Config::Active().Network.MasterServerSignUp);
 	// in lobby mode, do actual termination from masterserver
 	if (fLobby)
 	{
@@ -662,23 +662,23 @@ void C4GameOptionButtons::OnBtnInternet(C4GUI::Control *btn)
 	// also update league button, because turning off masterserver also turns off the league
 	if (!fCheck)
 	{
-		Config.Network.LeagueServerSignUp = false;
+		C4Config::Active().Network.LeagueServerSignUp = false;
 		if (btnLeague)
 			btnLeague->SetIcon(C4GUI::Ico_Ex_LeagueOff);
 	}
 	// re-set in config for the case of failure
-	Config.Network.MasterServerSignUp = fCheck;
+	C4Config::Active().Network.MasterServerSignUp = fCheck;
 }
 
 void C4GameOptionButtons::OnBtnLeague(C4GUI::Control *btn)
 {
 	if (!fNetwork || !fHost) return;
-	bool fCheck = (Config.Network.LeagueServerSignUp = !Config.Network.LeagueServerSignUp);
+	bool fCheck = (C4Config::Active().Network.LeagueServerSignUp = !C4Config::Active().Network.LeagueServerSignUp);
 	btnLeague->SetIcon(fCheck ? C4GUI::Ico_Ex_LeagueOn : C4GUI::Ico_Ex_LeagueOff);
 	if (!Game.Record) OnBtnRecord(btnRecord);
 	btnRecord->SetEnabled(!fCheck);
 	// if the league is turned on, the game must be signed up at the masterserver
-	if (fCheck && !Config.Network.MasterServerSignUp) OnBtnInternet(btnInternet);
+	if (fCheck && !C4Config::Active().Network.MasterServerSignUp) OnBtnInternet(btnInternet);
 	// refresh options in scenario selection dialogue
 	if (C4Startup::Get()) C4Startup::Get()->OnLeagueOptionChanged();
 }
@@ -686,7 +686,7 @@ void C4GameOptionButtons::OnBtnLeague(C4GUI::Control *btn)
 void C4GameOptionButtons::OnBtnRecord(C4GUI::Control *btn)
 {
 	Game.Record = !Game.Record;
-	Config.General.DefRec = Game.Record;
+	C4Config::Active().General.DefRec = Game.Record;
 	btnRecord->SetIcon(Game.Record ? C4GUI::Ico_Ex_RecordOn : C4GUI::Ico_Ex_RecordOff);
 }
 
@@ -704,7 +704,7 @@ void C4GameOptionButtons::OnBtnPassword(C4GUI::Control *btn)
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_MSG_ENTERPASSWORD"), LoadResStr("IDS_DLG_PASSWORD"), C4GUI::Ico_Ex_LockedFrontal, new C4GUI::InputCallback<C4GameOptionButtons>(this, &C4GameOptionButtons::OnPasswordSet), false));
 	pDlg->SetMaxText(CFG_MaxString);
 	const char *szPassPreset = Application.Network.GetPassword();
-	if (!szPassPreset || !*szPassPreset) szPassPreset = Config.Network.LastPassword.c_str();
+	if (!szPassPreset || !*szPassPreset) szPassPreset = C4Config::Active().Network.LastPassword.c_str();
 	if (*szPassPreset) pDlg->SetInputText(szPassPreset);
 }
 
@@ -719,7 +719,7 @@ void C4GameOptionButtons::OnPasswordSet(const std::string &rsNewPassword)
 	bool fHasPassword = (szPass && *szPass);
 	if (fHasPassword)
 	{
-		Config.Network.LastPassword = szPass;
+		C4Config::Active().Network.LastPassword = szPass;
 	}
 	// acoustic feedback
 	C4GUI::GUISound("UI::Confirmed");
@@ -739,15 +739,15 @@ void C4GameOptionButtons::OnBtnComment(C4GUI::Control *btn)
 	C4GUI::InputDialog *pDlg;
 	GetScreen()->ShowRemoveDlg(pDlg=new C4GUI::InputDialog(LoadResStr("IDS_CTL_ENTERCOMMENT"), LoadResStr("IDS_CTL_COMMENT"), C4GUI::Ico_Ex_Comment, new C4GUI::InputCallback<C4GameOptionButtons>(this, &C4GameOptionButtons::OnCommentSet), false));
 	pDlg->SetMaxText(C4MaxComment);
-	pDlg->SetInputText(Config.Network.Comment.c_str());
+	pDlg->SetInputText(C4Config::Active().Network.Comment.c_str());
 }
 
 void C4GameOptionButtons::OnCommentSet(const std::string &rsNewComment)
 {
 	// check for change; no reference invalidation if not changed
-	if (rsNewComment == std::string_view(Config.Network.Comment)) return;
+	if (rsNewComment == std::string_view(C4Config::Active().Network.Comment)) return;
 	// Set in configuration, update reference
-	Config.Network.Comment.CopyValidated(rsNewComment.c_str());
+	C4Config::Active().Network.Comment.CopyValidated(rsNewComment.c_str());
 
 	Application.Network.InvalidateReference();
 	// message feedback

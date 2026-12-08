@@ -162,7 +162,7 @@ bool C4UpdateDlg::DoUpdate(const char *szUpdateURL, C4GUI::Screen *pScreen)
 	}
 
 	// Determine local filename for update group
-	std::string strLocalFilename(Config.AtTempPath(GetFilename(szUpdateURL)));
+	std::string strLocalFilename(C4Config::Active().AtTempPath(GetFilename(szUpdateURL)));
 	std::string strRemoteURL(szUpdateURL);
 	// cut off http://
 	ReplaceAll(strRemoteURL, "http://", "");
@@ -190,7 +190,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 	{
 		// This is an update group (.ocu). Extract c4group and run it.
 		// Find a place to extract the update
-		Config.MakeTempUpdateFolder();
+		C4Config::Active().MakeTempUpdateFolder();
 		// Determine name of update program
 		std::string strUpdateProg = C4CFN_UpdateProgram;
 		// Windows: manually append extension because ExtractEntry() cannot properly glob and Extract() doesn't return failure values
@@ -198,7 +198,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		strUpdateProg += ".exe";
 #endif
 		// Determine name of local extract of update program
-		strUpdateProgEx = Config.AtTempUpdatePath(strUpdateProg.c_str());
+		strUpdateProgEx = C4Config::Active().AtTempUpdatePath(strUpdateProg.c_str());
 
 		// Extract update program (the update should be applied using the new version)
 		C4Group UpdateGroup;
@@ -214,7 +214,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 			return false;
 		}
 		// Extract any needed library files
-		UpdateGroup.Extract(C4CFN_UpdateProgramLibs, Config.AtTempUpdatePath(""), C4CFN_UpdateProgram);
+		UpdateGroup.Extract(C4CFN_UpdateProgramLibs, C4Config::Active().AtTempUpdatePath(""), C4CFN_UpdateProgram);
 		UpdateGroup.Close();
 #ifdef _WIN32
 		// Notice: even if the update program and update group are in the temp path, they must be executed in our working directory
@@ -224,10 +224,10 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 
 #if 0 // debug code to reroute updating via batch file
 		CStdFile f; - reroute via vi
-		f.Create(Config.AtTempUpdatePath("update.bat"));
+		f.Create(C4Config::Active().AtTempUpdatePath("update.bat"));
 		f.WriteString(FormatString("%s %s\npause\n", strUpdateProgEx.getData(), strUpdateArgs.getData()).c_str());
 		f.Close();
-		strUpdateProgEx.Copy(Config.AtTempUpdatePath("update.bat"));
+		strUpdateProgEx.Copy(C4Config::Active().AtTempUpdatePath("update.bat"));
 		strUpdateArgs.Copy(strUpdateProgEx);
 #endif
 #endif
@@ -238,7 +238,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 		strUpdateProgEx = strUpdateFile;
 		strUpdateArgs = "";
 		// if group was downloaded to temp path, delete it from there
-		if (fDeleteUpdate) Config.General.TempUpdatePath = strUpdateProgEx.c_str();
+		if (fDeleteUpdate) C4Config::Active().General.TempUpdatePath = strUpdateProgEx.c_str();
 	}
 
 	// Execute update program
@@ -248,7 +248,7 @@ bool C4UpdateDlg::ApplyUpdate(const char *strUpdateFile, bool fDeleteUpdate, C4G
 #ifdef _WIN32
 	// Notice: even if the update program and update group are in the temp path, they must be executed in our working directory
 	// the magic verb "runas" opens the update program in a shell requesting elevation
-	int iError = (intptr_t)ShellExecute(nullptr, L"runas", GetWideChar(strUpdateProgEx.c_str()), GetWideChar(strUpdateArgs.c_str()), GetWideChar(Config.General.ExePath.c_str()), SW_SHOW);
+	int iError = (intptr_t)ShellExecute(nullptr, L"runas", GetWideChar(strUpdateProgEx.c_str()), GetWideChar(strUpdateArgs.c_str()), GetWideChar(C4Config::Active().General.ExePath.c_str()), SW_SHOW);
 	if (iError <= 32) return false;
 
 	// must quit ourselves for update program to work
@@ -306,10 +306,10 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 {
 	// Automatic update only once a day
 	if (fAutomatic)
-		if (time(nullptr) - Config.Network.LastUpdateTime < 60 * 60 * 24)
+		if (time(nullptr) - C4Config::Active().Network.LastUpdateTime < 60 * 60 * 24)
 			return false;
 	// Store the time of this update check (whether it's automatic or not or successful or not)
-	Config.Network.LastUpdateTime = time(nullptr);
+	C4Config::Active().Network.LastUpdateTime = time(nullptr);
 	// Get current update url and version info from server
 	std::string UpdateURL;
 	std::string VersionInfo;
@@ -321,7 +321,7 @@ bool C4UpdateDlg::CheckForUpdates(C4GUI::Screen *pScreen, bool fAutomatic)
 	C4Network2UpdateClient UpdateClient;
 	bool fSuccess = false, fAborted = false;
 	std::string strVersion = FormatString("%d.%d", C4XVER1, C4XVER2);
-	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", Config.Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
+	std::string strQuery = FormatString("%s?version=%s&platform=%s&action=version", C4Config::Active().Network.UpdateServerAddress.c_str(), strVersion.c_str(), C4_OS);
 	if (UpdateClient.Init() && UpdateClient.SetServer(strQuery.c_str()) && UpdateClient.QueryUpdateURL())
 	{
 		UpdateClient.SetNotify(&Application.InteractiveThread);

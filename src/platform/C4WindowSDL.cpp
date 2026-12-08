@@ -83,7 +83,7 @@ static void SetGLContextAttributes(bool gles)
 	{
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, /*REQUESTED_GL_CTX_MAJOR*/ 3);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, /*REQUESTED_GL_CTX_MINOR*/ 2);
-		SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, (Config.Graphics.DebugOpenGL ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, (C4Config::Active().Graphics.DebugOpenGL ? SDL_GL_CONTEXT_DEBUG_FLAG : 0));
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 	}
 }
@@ -107,7 +107,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 	SetGLContextAttributes(prefer_gles);
-	int samples = ClampMultiSamples(Config.Graphics.MultiSampling);
+	int samples = ClampMultiSamples(C4Config::Active().Graphics.MultiSampling);
 	// Draw at the full resolution of high-DPI screens. The UI is scaled to the
 	// screen size in pixels (see C4Application::GetUIScale).
 	// In --hidden-window mode, create a 1x hidden window so captures run in the
@@ -117,7 +117,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	int width = size->Wdt, height = size->Hgt;
 	// Fullscreen windows start borderless at desktop resolution; SetVideoMode
 	// switches to an exclusive mode if a specific resolution is configured.
-	if (!g_oc_hidden_window && windowKind == W_Fullscreen && (size->Wdt == -1 || !Config.Graphics.Windowed))
+	if (!g_oc_hidden_window && windowKind == W_Fullscreen && (size->Wdt == -1 || !C4Config::Active().Graphics.Windowed))
 		flags |= SDL_WINDOW_FULLSCREEN;
 	if (width <= 0 || height <= 0)
 	{
@@ -156,7 +156,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	window = try_create_with_msaa(prefer_gles, samples);
 	if (!window && !prefer_gles)
 	{
-		samples = ClampMultiSamples(Config.Graphics.MultiSampling);
+		samples = ClampMultiSamples(C4Config::Active().Graphics.MultiSampling);
 		window = try_create_with_msaa(true, samples);
 	}
 	if (!window)
@@ -165,7 +165,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 		return nullptr;
 	}
 	created_borderless_fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
-	Config.Graphics.MultiSampling = samples;
+	C4Config::Active().Graphics.MultiSampling = samples;
 	SDL_SetPointerProperty(SDL_GetWindowProperties(window), "C4Window", this);
 	Active = true;
 	SDL_HideCursor();
@@ -204,7 +204,7 @@ void C4Window::EnumerateMultiSamples(std::vector<int>& samples, int min_expected
 	}
 	if (max_samples <= 0)
 	{
-		max_samples = std::max(min_expected, Config.Graphics.MultiSampling);
+		max_samples = std::max(min_expected, C4Config::Active().Graphics.MultiSampling);
 	}
 	max_samples = std::min<GLint>(max_samples, 16);
 	for (int s = 2; s <= max_samples; s *= 2)

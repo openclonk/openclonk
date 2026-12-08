@@ -88,14 +88,14 @@ C4StartupMainDlg::C4StartupMainDlg() : C4StartupDlg(nullptr) // create w/o title
 	// key bindings
 	C4CustomKey::CodeList keys;
 	keys.emplace_back(K_DOWN); keys.emplace_back(K_RIGHT);
-	if (Config.Controls.GamepadGuiControl)
+	if (C4Config::Active().Controls.GamepadGuiControl)
 	{
 		ControllerKeys::Down(keys); // right will be done by Dialog already
 	}
 	pKeyDown = std::make_unique<C4KeyBinding>(keys, "StartupMainCtrlNext", KEYSCOPE_Gui,
 	                            new C4GUI::DlgKeyCBEx<C4StartupMainDlg, bool>(*this, false, &C4StartupMainDlg::KeyAdvanceFocus), C4CustomKey::PRIO_CtrlOverride);
 	keys.clear(); keys.emplace_back(K_UP); keys.emplace_back(K_LEFT);
-	if (Config.Controls.GamepadGuiControl)
+	if (C4Config::Active().Controls.GamepadGuiControl)
 	{
 		ControllerKeys::Up(keys); // left will be done by Dialog already
 	}
@@ -133,14 +133,14 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextAdd(C4GUI::Element *pBtn
 {
 	C4GUI::ContextMenu *pCtx = new C4GUI::ContextMenu();
 	const char *szFn;
-	std::string sSearchPath(Config.General.UserDataPath);
-//  sSearchPath.Format("%s%s", (const char *) Config.General.ExePath, (const char *) Config.General.PlayerPath);
+	std::string sSearchPath(C4Config::Active().General.UserDataPath);
+//  sSearchPath.Format("%s%s", (const char *) C4Config::Active().General.ExePath, (const char *) C4Config::Active().General.PlayerPath);
 	for (DirectoryIterator i(sSearchPath.c_str()); (szFn=*i); i++)
 	{
-		szFn = Config.AtRelativePath(szFn);
+		szFn = C4Config::Active().AtRelativePath(szFn);
 		if (*GetFilename(szFn) == '.') continue;
 		if (!WildcardMatch(C4CFN_PlayerFiles, GetFilename(szFn))) continue;
-		if (!IsModule(Config.General.Participants, szFn))
+		if (!IsModule(C4Config::Active().General.Participants, szFn))
 			pCtx->AddItem(GetFilenameOnly(szFn), "Let this player join in next game", C4GUI::Ico_Player,
 			              new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, std::string>(this, &C4StartupMainDlg::OnPlayerSelContextAddPlr, std::string(szFn)), nullptr);
 	}
@@ -150,7 +150,7 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextAdd(C4GUI::Element *pBtn
 C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextRemove(C4GUI::Element *pBtn, int32_t iX, int32_t iY)
 {
 	C4GUI::ContextMenu *pCtx = new C4GUI::ContextMenu();
-	for (int i = 0; std::optional<std::string> player = GetModule(Config.General.Participants, i); i++)
+	for (int i = 0; std::optional<std::string> player = GetModule(C4Config::Active().General.Participants, i); i++)
 		if (!player->empty())
 			pCtx->AddItem(GetFilenameOnly(player->c_str()), "Remove this player from participation list", C4GUI::Ico_Player, new C4GUI::CBMenuHandlerEx<C4StartupMainDlg, int>(this, &C4StartupMainDlg::OnPlayerSelContextRemovePlr, i), nullptr);
 	return pCtx;
@@ -159,37 +159,37 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextRemove(C4GUI::Element *p
 void C4StartupMainDlg::OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const std::string &rsFilename)
 {
 	// De-select all other players for now (see #1529)
-	Config.General.Participants = rsFilename;
+	C4Config::Active().General.Participants = rsFilename;
 	UpdateParticipants();
 }
 
 void C4StartupMainDlg::OnPlayerSelContextRemovePlr(C4GUI::Element *pTarget, const int &iIndex)
 {
-	if (std::optional<std::string> player = GetModule(Config.General.Participants, iIndex))
-		RemoveModule(Config.General.Participants, *player, false);
+	if (std::optional<std::string> player = GetModule(C4Config::Active().General.Participants, iIndex))
+		RemoveModule(C4Config::Active().General.Participants, *player, false);
 	UpdateParticipants();
 }
 
 void C4StartupMainDlg::UpdateParticipants()
 {
 	// First validate all participants (files must exist)
-	std::string strPlayers = Config.General.Participants;
-	Config.General.Participants.clear();
+	std::string strPlayers = C4Config::Active().General.Participants;
+	C4Config::Active().General.Participants.clear();
 	for (int i = 0; std::optional<std::string> player = GetModule(strPlayers, i); i++)
 	{
 		if (player->empty()) continue;
-		if (!FileExists((Config.General.UserDataPath + *player).c_str())) continue;
+		if (!FileExists((C4Config::Active().General.UserDataPath + *player).c_str())) continue;
 		if (!SEqualNoCase(GetExtension(player->c_str()), "ocp")) continue; // additional sanity check to clear strange exe-path-only entries in player list?
-		AddModule(Config.General.Participants, *player);
+		AddModule(C4Config::Active().General.Participants, *player);
 	}
-	// Draw selected players - we are currently displaying the players stored in Config.General.Participants.
+	// Draw selected players - we are currently displaying the players stored in C4Config::Active().General.Participants.
 	// Existence of the player files is not validated and player filenames are displayed directly
 	// (names are not loaded from the player core).
 	strPlayers = LoadResStr("IDS_DESC_PLRS");
-	if (Config.General.Participants.empty())
+	if (C4Config::Active().General.Participants.empty())
 		strPlayers.append(LoadResStr("IDS_DLG_NOPLAYERSSELECTED"));
 	else
-		for (int i = 0; std::optional<std::string> player = GetModule(Config.General.Participants, i); i++)
+		for (int i = 0; std::optional<std::string> player = GetModule(C4Config::Active().General.Participants, i); i++)
 		{
 			if (i > 0) strPlayers.append(", ");
 			strPlayers.append(GetFilenameOnly(player->c_str()));
@@ -304,25 +304,25 @@ void C4StartupMainDlg::OnShown()
 	// Automatic update
 	else
 	{
-		if (Config.Network.AutomaticUpdate)
+		if (C4Config::Active().Network.AutomaticUpdate)
 			C4UpdateDlg::CheckForUpdates(GetScreen(), true);
 	}
 #endif
 
 	// first start evaluation
-	if (Config.General.FirstStart)
+	if (C4Config::Active().General.FirstStart)
 	{
-		Config.General.FirstStart = false;
+		C4Config::Active().General.FirstStart = false;
 	}
 	// first thing that's needed is a new player, if there's none - independent of first start
 	bool fHasPlayer = false;
-	std::string sSearchPath(Config.General.UserDataPath);
+	std::string sSearchPath(C4Config::Active().General.UserDataPath);
 	const char *szFn;
-//  sSearchPath.Format("%s%s", (const char *) Config.General.ExePath, (const char *) Config.General.PlayerPath);
+//  sSearchPath.Format("%s%s", (const char *) C4Config::Active().General.ExePath, (const char *) C4Config::Active().General.PlayerPath);
 	for (DirectoryIterator i(sSearchPath.c_str()); (szFn=*i); i++)
 
 	{
-		szFn = Config.AtRelativePath(szFn);
+		szFn = C4Config::Active().AtRelativePath(szFn);
 		if (*GetFilename(szFn) == '.') continue; // ignore ".", ".." and private files (".*")
 		if (!WildcardMatch(C4CFN_PlayerFiles, GetFilename(szFn))) continue;
 		fHasPlayer = true;

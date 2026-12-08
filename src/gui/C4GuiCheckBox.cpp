@@ -44,7 +44,7 @@ namespace C4GUI
 		// key callbacks: Check/Uncheck on space and primary joy button
 		C4CustomKey::CodeList Keys;
 		Keys.emplace_back(K_SPACE);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Ok(Keys);
 		}

@@ -144,14 +144,14 @@ bool C4Network2::InitHost(bool fLobby)
 	if (isEnabled()) Clear();
 	// initialize everything
 	Status.Set(fLobby ? GS_Lobby : GS_Go, Application.Control.ControlTick);
-	Status.SetCtrlMode(Config.Network.ControlMode);
+	Status.SetCtrlMode(C4Config::Active().Network.ControlMode);
 	fHost = true;
 	fStatusAck = fStatusReached = true;
 	fChasing = false;
 	fAllowJoin = false;
 	iNextClientID = C4ClientIDStart;
 	NetpuncherGameID = C4NetpuncherID();
-	NetpuncherAddr = ::Config.Network.PuncherAddress;
+	NetpuncherAddr = C4Config::Active().Network.PuncherAddress;
 	// initialize client list
 	Clients.Init(&Game.Clients, true);
 	// initialize resource list
@@ -492,7 +492,7 @@ bool C4Network2::DoLobby()
 	// lobby end
 	pLobbyCountdown.reset();
 	fLobbyRunning = false;
-	fAllowJoin = !Config.Network.NoRuntimeJoin;
+	fAllowJoin = !C4Config::Active().Network.NoRuntimeJoin;
 
 	// notify user that the lobby has ended (for people who tasked out)
 	Application.NotifyUserIfInactive();
@@ -804,7 +804,7 @@ void C4Network2::AllowJoin(bool fAllow)
 	if (Game.IsRunning)
 	{
 		Application.GraphicsSystem.FlashMessage(LoadResStr(fAllowJoin ? "IDS_NET_RUNTIMEJOINFREE" : "IDS_NET_RUNTIMEJOINBARRED"));
-		Config.Network.NoRuntimeJoin = !fAllowJoin;
+		C4Config::Active().Network.NoRuntimeJoin = !fAllowJoin;
 	}
 }
 
@@ -1108,14 +1108,14 @@ void C4Network2::DrawStatus(C4TargetFacet &cgo)
 		int32_t iMsgPort = 0, iDataPort = 0;
 		switch (eMsgProt)
 		{
-		case P_TCP: iMsgPort = Config.Network.PortTCP; break;
-		case P_UDP: iMsgPort = Config.Network.PortUDP; break;
+		case P_TCP: iMsgPort = C4Config::Active().Network.PortTCP; break;
+		case P_UDP: iMsgPort = C4Config::Active().Network.PortUDP; break;
 		case P_NONE: assert(eMsgProt != P_NONE); break;
 		}
 		switch (eDataProt)
 		{
-		case P_TCP: iDataPort = Config.Network.PortTCP; break;
-		case P_UDP: iDataPort = Config.Network.PortUDP; break;
+		case P_TCP: iDataPort = C4Config::Active().Network.PortTCP; break;
+		case P_UDP: iDataPort = C4Config::Active().Network.PortUDP; break;
 		case P_NONE: assert(eMsgProt != P_NONE); break;
 		}
 		Stat += FormatString( "|Protocols: %s: %s (%d i%d o%d bc%d)",
@@ -1198,12 +1198,12 @@ bool C4Network2::InitNetIO(bool fNoClientID, bool fHost)
 {
 	// clear
 	NetIO.Clear();
-	Config.Network.CheckPortsForCollisions();
+	C4Config::Active().Network.CheckPortsForCollisions();
 	// discovery: disable for client
-	int16_t iPortDiscovery = fHost ? Config.Network.PortDiscovery : -1;
-	int16_t iPortRefServer = fHost ? Config.Network.PortRefServer : -1;
+	int16_t iPortDiscovery = fHost ? C4Config::Active().Network.PortDiscovery : -1;
+	int16_t iPortRefServer = fHost ? C4Config::Active().Network.PortRefServer : -1;
 	// init subclass
-	if (!NetIO.Init(Config.Network.PortTCP, Config.Network.PortUDP, iPortDiscovery, iPortRefServer, fHost, !!Config.Network.EnableUPnP))
+	if (!NetIO.Init(C4Config::Active().Network.PortTCP, C4Config::Active().Network.PortUDP, iPortDiscovery, iPortRefServer, fHost, !!C4Config::Active().Network.EnableUPnP))
 		return false;
 	// set core (unset ID if sepecified, has to be set later)
 	C4ClientCore Core = Game.Clients.getLocalCore();
@@ -1211,8 +1211,8 @@ bool C4Network2::InitNetIO(bool fNoClientID, bool fHost)
 	NetIO.SetLocalCCore(Core);
 	// safe addresses of local client
 	Clients.GetLocal()->AddLocalAddrs(
-	  NetIO.hasTCP() ? Config.Network.PortTCP : -1,
-	  NetIO.hasUDP() ? Config.Network.PortUDP : -1);
+	  NetIO.hasTCP() ? C4Config::Active().Network.PortTCP : -1,
+	  NetIO.hasUDP() ? C4Config::Active().Network.PortUDP : -1);
 	// ok
 	return true;
 }
@@ -1802,7 +1802,7 @@ bool C4Network2::CreateDynamic(bool fInit)
 	// log
 	Log(LoadResStr("IDS_NET_SAVING"));
 	// compose file name
-	std::string szDynamicBase(Config.AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename.c_str())).c_str()));
+	std::string szDynamicBase(C4Config::Active().AtNetworkPath(FormatString("Dyn%s", GetFilename(Game.ScenarioFilename.c_str())).c_str()));
 	std::string DynamicFilename;
 	if (!ResList.FindTempResFileName(szDynamicBase.c_str(), &DynamicFilename))
 		Log(LoadResStr("IDS_NET_SAVE_ERR_CREATEDYNFILE"));
@@ -2084,12 +2084,12 @@ bool C4Network2::InitLeague(bool *pCancel)
 		pLeagueClient.reset();
 
 		// Not needed?
-		if (!Config.Network.MasterServerSignUp && !Config.Network.LeagueServerSignUp)
+		if (!C4Config::Active().Network.MasterServerSignUp && !C4Config::Active().Network.LeagueServerSignUp)
 			return true;
 
 		// Save address
-		MasterServerAddress = Config.Network.GetLeagueServerAddress();
-		if (Config.Network.LeagueServerSignUp)
+		MasterServerAddress = C4Config::Active().Network.GetLeagueServerAddress();
+		if (C4Config::Active().Network.LeagueServerSignUp)
 		{
 			Game.Parameters.LeagueAddress = MasterServerAddress;
 			// enforce some league rules
@@ -2312,7 +2312,7 @@ bool C4Network2::LeagueUpdate()
 
 	// Timing
 	iLastLeagueUpdate = time(nullptr);
-	iLeagueUpdateDelay = Config.Network.MasterReferencePeriod;
+	iLeagueUpdateDelay = C4Config::Active().Network.MasterReferencePeriod;
 
 	return true;
 }
@@ -2464,7 +2464,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 
 	// Default password from login token if present
 	std::string SavedAccount, SavedLoginToken;
-	if (Config.Network.GetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), &SavedAccount, &SavedLoginToken))
+	if (C4Config::Active().Network.GetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), &SavedAccount, &SavedLoginToken))
 	{
 		Account = SavedAccount;
 		Password = SavedLoginToken;
@@ -2529,7 +2529,7 @@ bool C4Network2::LeaguePlrAuth(C4PlayerInfo *pInfo)
 			pInfo->SetAuthID(AUID.c_str());
 
 			// Remember login data; set or clear login token
-			Config.Network.SetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), Account.c_str(), fRememberLogin ? LoginToken.c_str() : "");
+			C4Config::Active().Network.SetLeagueLoginData(pLeagueClient->getServerName(), pInfo->GetName(), Account.c_str(), fRememberLogin ? LoginToken.c_str() : "");
 
 			// Show welcome message, if any
 			bool fSuccess;

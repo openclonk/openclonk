@@ -111,7 +111,7 @@ bool C4Record::Start(bool fInitial)
 	if (fRecording) return false;
 
 	// create demos folder
-	if (!Config.General.CreateSaveFolder(Config.AtUserDataPath(C4CFN_Records), LoadResStr("IDS_GAME_RECORDSTITLE")))
+	if (!C4Config::Active().General.CreateSaveFolder(C4Config::Active().AtUserDataPath(C4CFN_Records), LoadResStr("IDS_GAME_RECORDSTITLE")))
 		return false;
 
 	// various infos
@@ -125,12 +125,12 @@ bool C4Record::Start(bool fInitial)
 
 	// determine index (by total number of records)
 	Index = 1;
-	for (DirectoryIterator i(Config.AtUserDataPath(C4CFN_Records)); *i; ++i)
+	for (DirectoryIterator i(C4Config::Active().AtUserDataPath(C4CFN_Records)); *i; ++i)
 		if (WildcardMatch(C4CFN_ScenarioFiles, *i))
 			Index++;
 
 	// compose record filename
-	sFilename = FormatString("%s" DirSep "%03i-%s.ocs", Config.AtUserDataPath(C4CFN_Records), Index, sScenName.c_str());
+	sFilename = FormatString("%s" DirSep "%03i-%s.ocs", C4Config::Active().AtUserDataPath(C4CFN_Records), Index, sScenName.c_str());
 
 	// log
 	std::string sLog = FormatString(LoadResStr("IDS_PRC_RECORDINGTO"), sFilename.c_str());
@@ -193,7 +193,7 @@ bool C4Record::Stop(std::string *pRecordName, uint8_t *pRecordSHA1)
 	LogRec.Close();
 
 	// pack group
-	if (!Config.General.DebugRec)
+	if (!C4Config::Active().General.DebugRec)
 		if (!C4Group_PackDirectory(sFilename.c_str())) return false;
 
 	// return record data
@@ -477,25 +477,25 @@ bool C4Playback::Open(C4Group &rGrp)
 	currChunk = chunks.begin();
 	Finished = false;
 	// external debugrec file
-	if (!Config.General.DebugRecExternalFile.empty() && Config.General.DebugRec)
+	if (!C4Config::Active().General.DebugRecExternalFile.empty() && C4Config::Active().General.DebugRec)
 	{
-		if (Config.General.DebugRecWrite)
+		if (C4Config::Active().General.DebugRecWrite)
 		{
-			if (!DbgRecFile.Create(Config.General.DebugRecExternalFile.c_str()))
+			if (!DbgRecFile.Create(C4Config::Active().General.DebugRecExternalFile.c_str()))
 			{
-				LogFatal(FormatString(R"(DbgRec: Creation of external file "%s" failed!)", Config.General.DebugRecExternalFile.c_str()).c_str());
+				LogFatal(FormatString(R"(DbgRec: Creation of external file "%s" failed!)", C4Config::Active().General.DebugRecExternalFile.c_str()).c_str());
 				return false;
 			}
-			else LogF(R"(DbgRec: Writing to "%s"...)", Config.General.DebugRecExternalFile.c_str());
+			else LogF(R"(DbgRec: Writing to "%s"...)", C4Config::Active().General.DebugRecExternalFile.c_str());
 		}
 		else
 		{
-			if (!DbgRecFile.Open(Config.General.DebugRecExternalFile.c_str()))
+			if (!DbgRecFile.Open(C4Config::Active().General.DebugRecExternalFile.c_str()))
 			{
-				LogFatal(FormatString(R"(DbgRec: Opening of external file "%s" failed!)", Config.General.DebugRecExternalFile.c_str()).c_str());
+				LogFatal(FormatString(R"(DbgRec: Opening of external file "%s" failed!)", C4Config::Active().General.DebugRecExternalFile.c_str()).c_str());
 				return false;
 			}
-			else LogF(R"(DbgRec: Checking against "%s"...)", Config.General.DebugRecExternalFile.c_str());
+			else LogF(R"(DbgRec: Checking against "%s"...)", C4Config::Active().General.DebugRecExternalFile.c_str());
 		}
 	}
 	// ok
@@ -839,7 +839,7 @@ bool C4Playback::ExecuteControl(C4Control *pCtrl, int iFrame)
 	// still playbacking?
 	if (currChunk == chunks.end()) return false;
 	if (Finished) { Finish(); return false; }
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		if (DebugRec.firstPkt())
 			DebugRecError("Debug rec overflow!");
@@ -868,7 +868,7 @@ bool C4Playback::ExecuteControl(C4Control *pCtrl, int iFrame)
 			break;
 
 		default: // expect it to be debug rec
-			if (Config.General.DebugRec)
+			if (C4Config::Active().General.DebugRec)
 			{
 				// append to debug rec buffer
 				if (currChunk->pDbg)
@@ -911,11 +911,11 @@ void C4Playback::Clear()
 	playbackFile.Close();
 	sequentialBuffer.Clear();
 	fLoadSequential = false;
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		C4IDPacket *pkt;
 		while ((pkt = DebugRec.firstPkt())) DebugRec.Delete(pkt);
-		if (!Config.General.DebugRecExternalFile.empty())
+		if (!C4Config::Active().General.DebugRecExternalFile.empty())
 			DbgRecFile.Close();
 	}
 	// done
@@ -994,9 +994,9 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 
 	C4PktDebugRec PktInReplay;
 	bool fHasPacketFromHead = false;
-	if (!Config.General.DebugRecExternalFile.empty())
+	if (!C4Config::Active().General.DebugRecExternalFile.empty())
 	{
-		if (Config.General.DebugRecWrite)
+		if (C4Config::Active().General.DebugRecWrite)
 		{
 			// writing of external debugrec file
 			DbgRecFile.Write(&eType, sizeof eType);

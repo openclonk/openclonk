@@ -258,10 +258,10 @@ void C4Network2Client::AddAddrFromPuncher(const C4NetIO::addr_t &addr)
 	AddAddr(C4Network2Address(addr, P_UDP), true);
 	// If the outside port matches the inside port, there is no port translation and the
 	// TCP address will probably work as well.
-	if (addr.GetPort() == Config.Network.PortUDP && Config.Network.PortTCP > 0)
+	if (addr.GetPort() == C4Config::Active().Network.PortUDP && C4Config::Active().Network.PortTCP > 0)
 	{
 		auto tcpAddr = addr;
-		tcpAddr.SetPort(Config.Network.PortTCP);
+		tcpAddr.SetPort(C4Config::Active().Network.PortTCP);
 		AddAddr(C4Network2Address(tcpAddr, P_TCP), true);
 	}
 	// Save IPv6 address for TCP simultaneous connect.
@@ -294,7 +294,7 @@ void C4Network2Client::AddLocalAddrs(int16_t iPortTCP, int16_t iPortUDP)
 
 	// GetLocalAddresses() leaves out loopback, which is all we want here.
 	std::vector<C4NetIO::HostAddress> localAddrs;
-	if (Config.Network.LoopbackOnly)
+	if (C4Config::Active().Network.LoopbackOnly)
 		localAddrs.emplace_back(std::string("127.0.0.1"));
 	else
 		localAddrs = C4NetIO::GetLocalAddresses();

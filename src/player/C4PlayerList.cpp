@@ -355,7 +355,7 @@ bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList
 		// save over original file?
 		bool fStoreOnOriginal = (!fStoreTiny && pNfo->GetType() == C4PT_User);
 		// Create temporary file
-		sTempFilename = Config.AtTempPath(pNfo->GetFilename());
+		sTempFilename = C4Config::Active().AtTempPath(pNfo->GetFilename());
 		if (fStoreOnOriginal)
 			if (!C4Group_CopyItem(pPlr->Filename.c_str(), sTempFilename.c_str()))
 				return false;

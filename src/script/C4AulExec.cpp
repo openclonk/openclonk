@@ -850,7 +850,7 @@ C4AulBCC *C4AulExec::Call(C4AulFunc *pFunc, C4Value *pReturn, C4Value *pPars, C4
 		if (pContext && !pContext->Status)
 			throw C4AulExecError("using removed object");
 
-		if (DEBUGREC_SCRIPT && Config.General.DebugRec)
+		if (DEBUGREC_SCRIPT && C4Config::HasActive() && C4Config::Active().General.DebugRec)
 		{
 			std::string sCallText;
 			if (pContext && pContext->GetObject())
@@ -1011,7 +1011,7 @@ void C4AulProfiler::Show()
 
 C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *szContext, bool fPassErrors, C4AulScriptContext* context, bool parse_function)
 {
-	if (DEBUGREC_SCRIPT && Config.General.DebugRec)
+	if (DEBUGREC_SCRIPT && C4Config::HasActive() && C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_DirectExec, szScript, strlen(szScript)+1);
 		int32_t iObjNumber = p && p->GetPropListNumbered() ? p->GetPropListNumbered()->Number : -1;

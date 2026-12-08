@@ -382,7 +382,7 @@ bool C4Menu::AddItem(C4MenuItem *pNew, const char *szCaption, const char *szComm
                      int32_t iCount, C4Object *pObject, const char *szInfoCaption,
                      C4ID idID, const char *szCommand2, bool fOwnValue, int32_t iValue, bool fIsSelectable)
 {
-	if (DEBUGREC_MENU && Config.General.DebugRec)
+	if (DEBUGREC_MENU && C4Config::Active().General.DebugRec)
 		if (pObject)
 		{
 			C4RCMenuAdd rc = { pObject ? pObject->Number : -1, iCount, idID, fOwnValue, iValue, fIsSelectable };

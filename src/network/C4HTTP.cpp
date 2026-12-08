@@ -198,7 +198,7 @@ bool C4HTTPClient::Query(const StdBuf &Data, bool fBinary)
 	// curl uses the header list until the request is done (see FinishRequest)
 	curl_slist *headers = nullptr;
 	headers = curl_slist_append(headers, "Accept-Charset: utf-8");
-	headers = curl_slist_append(headers, FormatString("Accept-Language: %s", Config.General.LanguageEx.c_str()).c_str());
+	headers = curl_slist_append(headers, FormatString("Accept-Language: %s", C4Config::Active().General.LanguageEx.c_str()).c_str());
 	if (!headerAcceptedResponseType.empty())
 		headers = curl_slist_append(headers, headerAcceptedResponseType.c_str());
 

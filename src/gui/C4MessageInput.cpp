@@ -434,7 +434,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (!Game.IsRunning && EqualsNoCase(sCmdName, "joinplr"))
 	{
 		// compose path from given filename
-		std::string plrPath = FormatString("%s%s", Config.General.UserDataPath.c_str(), pCmdPar);
+		std::string plrPath = FormatString("%s%s", C4Config::Active().General.UserDataPath.c_str(), pCmdPar);
 		// player join - check filename
 		if (!ItemExists(plrPath.c_str()))
 		{
@@ -508,7 +508,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 	if (!Game.IsRunning && EqualsNoCase(sCmdName, "start"))
 	{
 		// timeout given?
-		int32_t iTimeout = Config.Lobby.CountdownTime;
+		int32_t iTimeout = C4Config::Active().Lobby.CountdownTime;
 		if (!Application.Network.isHost())
 			C4GameLobby::LobbyError(LoadResStr("IDS_MSG_CMD_HOSTONLY"));
 		else if (pCmdPar && *pCmdPar && (!sscanf(pCmdPar, "%d", &iTimeout) || iTimeout<0))
@@ -605,7 +605,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		{
 			if (!Application.Network.isEnabled() || !Application.Network.isHost()) return false;
 			// Set in configuration, update reference
-			Config.Network.Comment.CopyValidated(pCmdPar[7] ? (pCmdPar+8) : "");
+			C4Config::Active().Network.Comment.CopyValidated(pCmdPar[7] ? (pCmdPar+8) : "");
 			Application.Network.InvalidateReference();
 			Log(LoadResStr("IDS_NET_COMMENTCHANGED"));
 			return true;
@@ -630,9 +630,9 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 			{
 				C4Network2Res::Ref pScenario = Application.Network.ResList.getRefRes(pResCoreScen->getID());
 				if (pScenario)
-					if (C4Group_CopyItem(pScenario->getFile(), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str()))))
+					if (C4Group_CopyItem(pScenario->getFile(), C4Config::Active().AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str()))))
 					{
-						LogF(LoadResStr("IDS_MSG_CMD_NETGETSCEN_SAVED"), Config.AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str())));
+						LogF(LoadResStr("IDS_MSG_CMD_NETGETSCEN_SAVED"), C4Config::Active().AtUserDataPath(GetFilename(Game.ScenarioFilename.c_str())));
 						return true;
 					}
 			}
@@ -764,12 +764,12 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		// must add something
 		if (!pCmdPar || !*pCmdPar) return false;
 		// try writing main file (usually {SCENARIO}/TODO.txt); if access is not possible, e.g. because scenario is packed, write to alternate file
-		const char *todo_filenames[] = { ::Config.Developer.TodoFilename.c_str(), ::Config.Developer.AltTodoFilename.c_str() };
+		const char *todo_filenames[] = { C4Config::Active().Developer.TodoFilename.c_str(), C4Config::Active().Developer.AltTodoFilename.c_str() };
 		bool success = false;
 		for (auto & i : todo_filenames)
 		{
 			std::string todo_filename(i);
-			ReplaceAll(todo_filename, "{USERPATH}", Config.General.UserDataPath);
+			ReplaceAll(todo_filename, "{USERPATH}", C4Config::Active().General.UserDataPath);
 			int replacements = ReplaceAll(todo_filename, "{SCENARIO}", Game.ScenarioFile.GetFullName());
 			// sanity checks for writing scenario TODO file
 			if (replacements)

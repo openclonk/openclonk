@@ -44,17 +44,17 @@ void C4ClientCore::SetLocal(int32_t inID, bool fnActivated, bool fnObserver)
 	fActivated = fnActivated;
 	fObserver = fnObserver;
 	// misc
-	CUID.CopyValidated(Config.GetRegistrationData("Cuid"));
+	CUID.CopyValidated(C4Config::Active().GetRegistrationData("Cuid"));
 	Revision.CopyValidated(Application.GetRevision());
-	if (!Config.Network.Nick.empty())
+	if (!C4Config::Active().Network.Nick.empty())
 	{
-		Name.CopyValidated(Config.Network.Nick);
+		Name.CopyValidated(C4Config::Active().Network.Nick);
 		Nick = Name;
 	}
 	else
 	{
 		// The first participant's file name without .ocp
-		std::string_view first(TextUntil(Config.General.Participants, ';'));
+		std::string_view first(TextUntil(C4Config::Active().General.Participants, ';'));
 		if (EndsWith(first, ".ocp"))
 			Name.CopyValidated(first.substr(0, first.size() - 4));
 		else

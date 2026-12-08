@@ -146,12 +146,12 @@ bool C4Application::DoInit(int argc, char * argv[])
 		if (SEqual2NoCase(argv[iPar], "--config="))
 			sConfigFilename = argv[iPar] + 9;
 	// Config check
-	Config.Init();
-	Config.Load(sConfigFilename ? sConfigFilename->c_str() : nullptr);
-	Config.Save();
+	C4Config::Active().Init();
+	C4Config::Active().Load(sConfigFilename ? sConfigFilename->c_str() : nullptr);
+	C4Config::Active().Save();
 	// sometimes, the configuration can become corrupted due to loading errors or w/e
 	// check this and reset defaults if necessary
-	if (Config.IsCorrupted())
+	if (C4Config::Active().IsCorrupted())
 	{
 		if (sConfigFilename)
 		{
@@ -163,9 +163,9 @@ bool C4Application::DoInit(int argc, char * argv[])
 		{
 			// default config corrupted: Restore default
 			Log("Warning: Configuration corrupted - restoring default!\n");
-			Config.Default();
-			Config.Save();
-			Config.Load();
+			C4Config::Active().Default();
+			C4Config::Active().Save();
+			C4Config::Active().Load();
 		}
 	}
 	// Open log
@@ -174,17 +174,17 @@ bool C4Application::DoInit(int argc, char * argv[])
 	// Engine header message
 	Log(C4ENGINECAPTION);
 	LogF("Version: %s %s (%s - %s)", C4VERSION, C4_OS, GetRevision(), C4REVISION_TS);
-	LogF(R"(ExePath: "%s")", Config.General.ExePath.c_str());
-	LogF(R"(SystemDataPath: "%s")", Config.General.SystemDataPath.c_str());
-	LogF(R"(UserDataPath: "%s")", Config.General.UserDataPath.c_str());
+	LogF(R"(ExePath: "%s")", C4Config::Active().General.ExePath.c_str());
+	LogF(R"(SystemDataPath: "%s")", C4Config::Active().General.SystemDataPath.c_str());
+	LogF(R"(UserDataPath: "%s")", C4Config::Active().General.UserDataPath.c_str());
 
 	// Init C4Group
 	C4Group_SetProcessCallback(&ProcessCallback);
-	C4Group_SetTempPath(Config.General.TempPath.c_str());
+	C4Group_SetTempPath(C4Config::Active().General.TempPath.c_str());
 	C4Group_SetSortList(C4CFN_FLS);
 
 	// Cleanup temp folders left behind
-	Config.CleanupTempUpdateFolder();
+	C4Config::Active().CleanupTempUpdateFolder();
 
 	// Initialize game data paths
 	Reloc.Init();
@@ -207,7 +207,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	isEditor = false;
 	Game.NetworkActive = false;
 	Game.DirectJoinAddress[0] = 0;
-	Config.Graphics.Windowed = 1;
+	C4Config::Active().Graphics.Windowed = 1;
 #endif
 
 	// Pre-initialize OpenAL device/context asynchronously so it overlaps with SDL/GL/shader init
@@ -222,7 +222,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	// Init external language packs
 	Languages.Init(Reloc);
 	// Load language string table
-	if (!Languages.LoadLanguage(Config.General.LanguageEx.c_str()))
+	if (!Languages.LoadLanguage(C4Config::Active().General.LanguageEx.c_str()))
 		// No language table was loaded - bad luck...
 		if (!Languages.HasStringTable())
 			Log("WARNING: No language string table loaded!");
@@ -236,7 +236,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 #endif
 
 	// Fixup resolution
-	if (!Config.Graphics.Windowed)
+	if (!C4Config::Active().Graphics.Windowed)
 		ApplyResolutionConstraints();
 
 	// activate
@@ -260,13 +260,13 @@ bool C4Application::DoInit(int argc, char * argv[])
 	if (Unthrottled) SetGameTickDelay(0);
 
 	// Initialize OpenGL
-	bool success = DDrawInit(this, GetConfigWidth(), GetConfigHeight(), Config.Graphics.Monitor);
+	bool success = DDrawInit(this, GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.Monitor);
 	if (!success) { LogFatal(LoadResStr("IDS_ERR_DDRAW")); Clear(); ShowGfxErrorDialog(); return false; }
 
 	if (!isEditor)
 	{
-		if (!SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, !Config.Graphics.Windowed))
-			pWindow->SetSize(Config.Graphics.WindowX, Config.Graphics.WindowY);
+		if (!SetVideoMode(Application.GetConfigWidth(), Application.GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, !C4Config::Active().Graphics.Windowed))
+			pWindow->SetSize(C4Config::Active().Graphics.WindowX, C4Config::Active().Graphics.WindowY);
 		// Wait for the window to reach its final size (on macOS, the fullscreen transition runs
 		// asynchronously) and apply it before anything is drawn. Frames drawn for an intermediate
 		// size would be shown scaled during the transition. This also sets up the surface size if
@@ -275,7 +275,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	}
 
 	// Initialize gamepad
-	if (!pGamePadControl && Config.General.GamepadEnabled)
+	if (!pGamePadControl && C4Config::Active().General.GamepadEnabled)
 		pGamePadControl = std::make_unique<C4GamePadControl>();
 
 	if (C4DebugControl::Get().HasEndpoint() && !C4DebugControl::Get().Start())
@@ -331,12 +331,12 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"hidden-window", no_argument, nullptr, 0},
 			{"save-at-frame", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
-			{"noruntimejoin", no_argument, &Config.Network.NoRuntimeJoin, 1},
-			{"runtimejoin", no_argument, &Config.Network.NoRuntimeJoin, 0},
-			{"noleague", no_argument, &Config.Network.LeagueServerSignUp, 0},
-			{"league", no_argument, &Config.Network.LeagueServerSignUp, 1},
-			{"nosignup", no_argument, &Config.Network.MasterServerSignUp, 0},
-			{"signup", no_argument, &Config.Network.MasterServerSignUp, 1},
+			{"noruntimejoin", no_argument, &C4Config::Active().Network.NoRuntimeJoin, 1},
+			{"runtimejoin", no_argument, &C4Config::Active().Network.NoRuntimeJoin, 0},
+			{"noleague", no_argument, &C4Config::Active().Network.LeagueServerSignUp, 0},
+			{"league", no_argument, &C4Config::Active().Network.LeagueServerSignUp, 1},
+			{"nosignup", no_argument, &C4Config::Active().Network.MasterServerSignUp, 0},
+			{"signup", no_argument, &C4Config::Active().Network.MasterServerSignUp, 1},
 			
 			{"debugrecread", required_argument, nullptr, 'K'},
 			{"debugrecwrite", required_argument, nullptr, 'w'},
@@ -365,7 +365,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 
 			{"lobby", optional_argument, nullptr, 'l'},
 
-			{"debug-opengl", no_argument, &Config.Graphics.DebugOpenGL, 1},
+			{"debug-opengl", no_argument, &C4Config::Active().Graphics.DebugOpenGL, 1},
 			{"config", required_argument, nullptr, 0},
 			{"show-licenses", no_argument, nullptr, 0},
 			{nullptr, 0, nullptr, 0}
@@ -388,7 +388,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			if (SEqualNoCase(long_options[option_index].name, "league"))
 			{
 				Game.NetworkActive = true;
-				Config.Network.MasterServerSignUp = true;
+				C4Config::Active().Network.MasterServerSignUp = true;
 			}
 			// Legal stuff
 			if (SEqualNoCase(long_options[option_index].name, "show-licenses"))
@@ -466,36 +466,36 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			if (optarg && optarg[0])
 			{
 				LogF("Reading from DebugRec file '%s'", optarg);
-				Config.General.DebugRecExternalFile = optarg;
+				C4Config::Active().General.DebugRecExternalFile = optarg;
 			}
 			else
 				Log("Reading DebugRec from CtrlRec file in scenario record");
-			Config.General.DebugRec = 1;
-			Config.General.DebugRecWrite = 0;
+			C4Config::Active().General.DebugRec = 1;
+			C4Config::Active().General.DebugRecWrite = 0;
 			break;
 		case 'w':
 			if (optarg && optarg[0])
 			{
 				LogF("Writing to DebugRec file '%s'", optarg);
-				Config.General.DebugRecExternalFile = optarg;
+				C4Config::Active().General.DebugRecExternalFile = optarg;
 			}
 			else
 				Log("Writing DebugRec to CtrlRec file in scenario record");
-			Config.General.DebugRec = 1;
-			Config.General.DebugRecWrite = 1;
+			C4Config::Active().General.DebugRec = 1;
+			C4Config::Active().General.DebugRecWrite = 1;
 			break;
 		case 'r': Game.Record = true; break;
 		case 'n': Game.NetworkActive = true; break;
 		case 'N': Game.NetworkActive = false; break;
 		// Language override by parameter
-		case 'L': Config.General.LanguageEx = optarg; break;
+		case 'L': C4Config::Active().General.LanguageEx = optarg; break;
 		// port overrides
-		case 't': Config.Network.PortTCP = atoi(optarg); break;
-		case 'u': Config.Network.PortUDP = atoi(optarg); break;
+		case 't': C4Config::Active().Network.PortTCP = atoi(optarg); break;
+		case 'u': C4Config::Active().Network.PortUDP = atoi(optarg); break;
 		// network game password
 		case 'p': Network.SetPassword(optarg); break;
 		// network game comment
-		case 'm': Config.Network.Comment.CopyValidated(optarg); break;
+		case 'm': C4Config::Active().Network.Comment.CopyValidated(optarg); break;
 		// record dump
 		case 'R': Game.RecordDumpFile = optarg; break;
 		// record stream
@@ -521,23 +521,23 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 		case 'h':
 			Game.NetworkActive = true;
 			Game.fLobby = true;
-			Config.Network.PortTCP = 11112;
-			Config.Network.PortUDP = 11113;
-			Config.Network.MasterServerSignUp = Config.Network.LeagueServerSignUp = false;
+			C4Config::Active().Network.PortTCP = 11112;
+			C4Config::Active().Network.PortUDP = 11113;
+			C4Config::Active().Network.MasterServerSignUp = C4Config::Active().Network.LeagueServerSignUp = false;
 			break;
 		case 'c':
 			Game.NetworkActive = true;
 			Game.DirectJoinAddress = "localhost";
 			Game.fLobby = true;
-			Config.Network.PortTCP = 11112 + 2*(atoi(optarg)+1);
-			Config.Network.PortUDP = 11113 + 2*(atoi(optarg)+1);
+			C4Config::Active().Network.PortTCP = 11112 + 2*(atoi(optarg)+1);
+			C4Config::Active().Network.PortUDP = 11113 + 2*(atoi(optarg)+1);
 			break;
 		case '?': /* getopt_long already printed an error message. */ break;
 		default: assert(!"unexpected getopt_long return value");
 		}
 	}
-	if (!Config.Network.MasterServerSignUp)
-		Config.Network.LeagueServerSignUp = false;
+	if (!C4Config::Active().Network.MasterServerSignUp)
+		C4Config::Active().Network.LeagueServerSignUp = false;
 	if (Game.fObserve || Game.fLobby)
 		Game.NetworkActive = true;
 
@@ -645,10 +645,10 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 
 	// Default to editor if scenario given, player mode otherwise
 	if (isEditor == 2)
-		isEditor = !Game.ScenarioFilename.empty() && !Config.General.OpenScenarioInGameMode;
+		isEditor = !Game.ScenarioFilename.empty() && !C4Config::Active().General.OpenScenarioInGameMode;
 
 	// record?
-	Game.Record = Game.Record || (Config.Network.LeagueServerSignUp && Game.NetworkActive);
+	Game.Record = Game.Record || (C4Config::Active().Network.LeagueServerSignUp && Game.NetworkActive);
 
 	// startup dialog required?
 	QuitAfterGame = !isEditor && Game.HasScenario();
@@ -657,17 +657,17 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 void C4Application::ApplyResolutionConstraints()
 {
 	// Not changing the resolution always works anyway
-	if (Config.Graphics.ResX == -1 && Config.Graphics.ResY == -1)
+	if (C4Config::Active().Graphics.ResX == -1 && C4Config::Active().Graphics.ResY == -1)
 		return;
 	// Enumerate display modes
 	int32_t idx = -1, iXRes, iYRes, iBitDepth, iRefreshRate;
 	int32_t best_match = -1;
 	uint32_t best_delta = ~0;
-	while (GetIndexedDisplayMode(++idx, &iXRes, &iYRes, &iBitDepth, &iRefreshRate, Config.Graphics.Monitor))
+	while (GetIndexedDisplayMode(++idx, &iXRes, &iYRes, &iBitDepth, &iRefreshRate, C4Config::Active().Graphics.Monitor))
 	{
 		if (iBitDepth != C4Draw::COLOR_DEPTH) continue;
-		uint32_t delta = std::abs(Config.Graphics.ResX*Config.Graphics.ResY - iXRes*iYRes);
-		if (!delta && iBitDepth == C4Draw::COLOR_DEPTH && iRefreshRate == Config.Graphics.RefreshRate)
+		uint32_t delta = std::abs(C4Config::Active().Graphics.ResX*C4Config::Active().Graphics.ResY - iXRes*iYRes);
+		if (!delta && iBitDepth == C4Draw::COLOR_DEPTH && iRefreshRate == C4Config::Active().Graphics.RefreshRate)
 			return; // Exactly the expected mode
 		if (delta < best_delta)
 		{
@@ -679,13 +679,13 @@ void C4Application::ApplyResolutionConstraints()
 	if (best_match != -1)
 	{
 		// Apply next-best mode
-		GetIndexedDisplayMode(best_match, &iXRes, &iYRes, &iBitDepth, &iRefreshRate, Config.Graphics.Monitor);
-		if (iXRes != Config.Graphics.ResX || iYRes != Config.Graphics.ResY)
+		GetIndexedDisplayMode(best_match, &iXRes, &iYRes, &iBitDepth, &iRefreshRate, C4Config::Active().Graphics.Monitor);
+		if (iXRes != C4Config::Active().Graphics.ResX || iYRes != C4Config::Active().Graphics.ResY)
 			// Don't warn if only bit depth changes
 			// Also, lang table not loaded yet
-			LogF("Warning: The selected resolution %dx%d is not available and has been changed to %dx%d.", Config.Graphics.ResX, Config.Graphics.ResY, iXRes, iYRes);
-		Config.Graphics.ResX = iXRes; Config.Graphics.ResY = iYRes;
-		Config.Graphics.RefreshRate = iRefreshRate;
+			LogF("Warning: The selected resolution %dx%d is not available and has been changed to %dx%d.", C4Config::Active().Graphics.ResX, C4Config::Active().Graphics.ResY, iXRes, iYRes);
+		C4Config::Active().Graphics.ResX = iXRes; C4Config::Active().Graphics.ResY = iYRes;
+		C4Config::Active().Graphics.RefreshRate = iRefreshRate;
 	}
 }
 
@@ -703,7 +703,7 @@ bool C4Application::PreInit()
 
 	// Startup message board
 	if (!isEditor)
-		if (Config.Graphics.ShowStartupMessages || Game.NetworkActive)
+		if (C4Config::Active().Graphics.ShowStartupMessages || Game.NetworkActive)
 		{
 			C4Facet cgo; cgo.Set(FullScreen.pSurface.get(),0,0,C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
 			GraphicsSystem.MessageBoard->Init(cgo,true);
@@ -730,7 +730,7 @@ bool C4Application::PreInit()
 		Log(LoadResStr("IDS_PRC_NOSND"));
 
 	// Play some music! - after sound init because sound system might be needed by music system
-	if (fUseStartupDialog && !isEditor && Config.Sound.FEMusic)
+	if (fUseStartupDialog && !isEditor && C4Config::Active().Sound.FEMusic)
 		MusicSystem.Play();
 
 	Game.SetInitProgress(fUseStartupDialog ? 35.0f : 3.0f);
@@ -739,7 +739,7 @@ bool C4Application::PreInit()
 	{
 		AppState = C4AS_Startup;
 		// default record?
-		Game.Record = Game.Record || Config.General.DefRec;
+		Game.Record = Game.Record || C4Config::Active().General.DefRec;
 		// if no scenario or direct join has been specified, get game startup parameters by startup dialog
 		if (!isEditor)
 			C4Startup::InitStartup();
@@ -813,7 +813,7 @@ void C4Application::Quit()
 	// Participants should not be cleared for usual startup dialog
 
 	// Save config if there was no loading error
-	if (Config.ConfigLoaded) Config.Save();
+	if (C4Config::Active().ConfigLoaded) C4Config::Active().Save();
 #ifdef OC_PLATFORM_WEB
 	EM_ASM({ if (Module.onOpenClonkFilesChanged) Module.onOpenClonkFilesChanged(); });
 #endif
@@ -895,9 +895,9 @@ bool C4Application::GameTick()
 		}
 		if (g_start_paused)
 			Game.Pause();
-		if(Config.Graphics.Windowed == 2 && FullScreenMode())
+		if(C4Config::Active().Graphics.Windowed == 2 && FullScreenMode())
 		{
-			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, true);
+			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, true);
 			SyncVideoMode();
 		}
 		if (!isEditor)
@@ -913,9 +913,9 @@ bool C4Application::GameTick()
 			C4Startup::SetLastPlayedScenario(Game.ScenarioFilename);
 		// stop game
 		Game.Clear();
-		if(Config.Graphics.Windowed == 2 && NextMission.empty() && !isEditor)
+		if(C4Config::Active().Graphics.Windowed == 2 && NextMission.empty() && !isEditor)
 		{
-			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, false);
+			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
 			// apply the final window size before PreInit draws the startup screen
 			SyncVideoMode();
 		}
@@ -1231,7 +1231,7 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 			return;
 		}
 		LogF("OCDEBUG_ACTION: %s%d resize=%dx%d", timeline, static_cast<int>(cur), static_cast<int>(w), static_cast<int>(h));
-		SetVideoMode(w, h, Config.Graphics.RefreshRate, Config.Graphics.Monitor, false);
+		SetVideoMode(w, h, C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
 		SyncVideoMode();
 	}
 	else if (SEqualNoCase(action.verb.c_str(), "script"))
@@ -1392,8 +1392,8 @@ float C4Application::CalculateHUDScale(int32_t iXRes, int32_t iYRes, int32_t iCo
 
 void C4Application::UpdateUIScale(unsigned int iXRes, unsigned int iYRes)
 {
-	UIScale = CalculateUIScale(iXRes, iYRes, Config.Graphics.UIScale, isEditor);
-	HUDScale = CalculateHUDScale(iXRes, iYRes, Config.Graphics.UIScale, isEditor);
+	UIScale = CalculateUIScale(iXRes, iYRes, C4Config::Active().Graphics.UIScale, isEditor);
+	HUDScale = CalculateHUDScale(iXRes, iYRes, C4Config::Active().Graphics.UIScale, isEditor);
 	// The fonts are rendered again for the new scale in C4GraphicsResource::ReloadResolutionDependantFiles
 }
 
@@ -1420,8 +1420,8 @@ void C4Application::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 			C4Rect r;
 			pWindow->GetSize(&r);
 			const float density = pWindow->GetPixelDensity();
-			Config.Graphics.WindowX = static_cast<int32_t>(std::lround(r.Wdt / density));
-			Config.Graphics.WindowY = static_cast<int32_t>(std::lround(r.Hgt / density));
+			C4Config::Active().Graphics.WindowX = static_cast<int32_t>(std::lround(r.Wdt / density));
+			C4Config::Active().Graphics.WindowY = static_cast<int32_t>(std::lround(r.Hgt / density));
 		}
 	}
 }
@@ -1444,16 +1444,16 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	if (!GraphicsResource.FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &GraphicsResource.Files, true, GetFontScale()))
 		return false;
 	// OK; reinit all fonts
-	std::string sOldFont = Config.General.RXFontName;
-	int32_t iOldFontSize = Config.General.RXFontSize;
-	Config.General.RXFontName = szFontFace;
-	Config.General.RXFontSize = iFontSize;
+	std::string sOldFont = C4Config::Active().General.RXFontName;
+	int32_t iOldFontSize = C4Config::Active().General.RXFontSize;
+	C4Config::Active().General.RXFontName = szFontFace;
+	C4Config::Active().General.RXFontSize = iFontSize;
 	if (!GraphicsResource.InitFonts() || !C4Startup::Get()->Graphics.InitFonts())
 	{
 		// failed :o
 		// shouldn't happen. Better restore config.
-		Config.General.RXFontName = sOldFont.c_str();
-		Config.General.RXFontSize = iOldFontSize;
+		C4Config::Active().General.RXFontName = sOldFont.c_str();
+		C4Config::Active().General.RXFontSize = iOldFontSize;
 		return false;
 	}
 #endif
@@ -1499,9 +1499,9 @@ bool C4Application::FullScreenMode()
 {
 	if(isEditor)
 		return false;
-	if(!Config.Graphics.Windowed)
+	if(!C4Config::Active().Graphics.Windowed)
 		return true;
-	if(Config.Graphics.Windowed == 2 && Game.IsRunning)
+	if(C4Config::Active().Graphics.Windowed == 2 && Game.IsRunning)
 		return true;
 	return false;
 }
@@ -1511,7 +1511,7 @@ bool C4Application::FullScreenMode()
 C4ApplicationGameTimer::C4ApplicationGameTimer()
 {
 #ifdef _WIN32
-	if (Config.General.MMTimer)
+	if (C4Config::Active().General.MMTimer)
 	{
 		TIMECAPS tc;
 		if (timeGetDevCaps(&tc, sizeof(tc)) == TIMERR_NOERROR)
@@ -1615,13 +1615,13 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 		// Match C4GraphicsSystem::MAX_BACKGROUND_FPS (5 FPS) when unfocused
 		return Duration(200000);
 	}
-	if (Config.Graphics.MaxFPS > 0)
+	if (C4Config::Active().Graphics.MaxFPS > 0)
 	{
-		return Duration(1000000 / Config.Graphics.MaxFPS);
+		return Duration(1000000 / C4Config::Active().Graphics.MaxFPS);
 	}
 	if (!Application.isEditor)
 	{
-		if (Config.Graphics.VSync)
+		if (C4Config::Active().Graphics.VSync)
 		{
 			// When VSync is active and actually blocking on swap, let SwapWindow pace rendering.
 			if (Application.pDraw && Application.pDraw->IsVSyncActive() && !vsyncFallbackActive)
@@ -1636,8 +1636,8 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 		}
 	}
 	// Editor (Qt disables VSync) or non-blocking VSync fallback: cap to display refresh rate
-	int32_t refresh_hz = Application.GetDisplayRefreshRate(Config.Graphics.Monitor);
-	if (refresh_hz <= 0) refresh_hz = Config.Graphics.RefreshRate;
+	int32_t refresh_hz = Application.GetDisplayRefreshRate(C4Config::Active().Graphics.Monitor);
+	if (refresh_hz <= 0) refresh_hz = C4Config::Active().Graphics.RefreshRate;
 	if (refresh_hz <= 0) refresh_hz = 60;
 	return Duration(1000000 / refresh_hz);
 #endif
@@ -1825,7 +1825,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 			const TimePoint tPostDraw = Clock::now();
 
 			// Detect non-blocking VSync (e.g. software renderer or driver override) so we don't busy-spin
-			if (Application.GraphicsSystem.DidDrawLastFrame() && Config.Graphics.VSync && Config.Graphics.MaxFPS == 0
+			if (Application.GraphicsSystem.DidDrawLastFrame() && C4Config::Active().Graphics.VSync && C4Config::Active().Graphics.MaxFPS == 0
 				&& !Application.isEditor && Application.pDraw && Application.pDraw->IsVSyncActive())
 			{
 				const Duration drawTime = std::chrono::duration_cast<Duration>(tPostDraw - tPreDraw);

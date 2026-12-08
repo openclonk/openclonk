@@ -181,7 +181,7 @@ void C4GameControl::RequestRuntimeRecord()
 	fRecordNeeded = true;
 	// request through a synchronize-call
 	// currnetly do not request, but start record with next gamesync, so network runtime join can be debugged
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 		Application.Control.DoInput(CID_Synchronize, std::make_unique<C4ControlSynchronize>(false, true), CDT_Queue);
 }
 
@@ -220,7 +220,7 @@ void C4GameControl::Default()
 	pRecord.reset();
 	pPlayback.reset();
 	SyncChecks.Clear();
-	ControlRate = Clamp<int>(Config.Network.ControlRate, 1, C4MaxControlRate);
+	ControlRate = Clamp<int>(C4Config::Active().Network.ControlRate, 1, C4MaxControlRate);
 	ControlTick = 0;
 	SyncRate = C4SyncCheckRate;
 	DoSync = false;
@@ -427,7 +427,7 @@ void C4GameControl::DoInput(C4PacketType eCtrlType, std::unique_ptr<C4ControlPac
 
 void C4GameControl::DbgRec(C4RecordChunkType eType, const uint8_t *pData, size_t iSize)
 {
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		if (DoNoDebugRec>0) return;
 		// record data

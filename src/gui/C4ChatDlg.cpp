@@ -359,11 +359,11 @@ C4ChatControl::C4ChatControl(C4Network2IRCClient *pnIRCClient) : C4GUI::Window()
 	pTabChats->SetSheetMargin(0);
 	pSheetChats->AddElement(pTabChats);
 	// initial connection values
-	const char *szNick = Config.IRC.Nick.c_str(), *szRealName = Config.IRC.RealName.c_str();
-	if (!*szNick) szNick = Config.Network.Nick.c_str();
+	const char *szNick = C4Config::Active().IRC.Nick.c_str(), *szRealName = C4Config::Active().IRC.RealName.c_str();
+	if (!*szNick) szNick = C4Config::Active().Network.Nick.c_str();
 	pEdtLoginNick->SetText(szNick, false);
 	pEdtLoginRealName->SetText(szRealName, false);
-	pEdtLoginChannel->SetText(Config.IRC.Channel.c_str(), false);
+	pEdtLoginChannel->SetText(C4Config::Active().IRC.Channel.c_str(), false);
 	// initial sheets
 	ClearChatSheets();
 	// set IRC event callback
@@ -488,7 +488,7 @@ void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 	std::string sPass = pEdtLoginPass->GetText();
 	std::string sRealName = pEdtLoginRealName->GetText();
 	std::string sChannel = pEdtLoginChannel->GetText();
-	std::string sServer = Config.IRC.Server;
+	std::string sServer = C4Config::Active().IRC.Server;
 	if (C4InVal::ValidateString(sNick, C4InVal::VAL_IRCName))
 	{
 		GetScreen()->ShowErrorMessage(LoadResStr("IDS_ERR_INVALIDNICKNAME"));
@@ -509,12 +509,12 @@ void C4ChatControl::OnConnectBtn(C4GUI::Control *btn)
 		return;
 	}
 	// store back config values
-	Config.IRC.Nick = sNick.c_str();
-	Config.IRC.RealName = sRealName.c_str();
-	Config.IRC.Channel = sChannel.c_str();
+	C4Config::Active().IRC.Nick = sNick.c_str();
+	C4Config::Active().IRC.RealName = sRealName.c_str();
+	C4Config::Active().IRC.Channel = sChannel.c_str();
 	// show chat warning
 	std::string sWarnMsg = FormatString(LoadResStr("IDS_MSG_YOUAREABOUTTOCONNECTTOAPU"), sServer.c_str());
-	if (!GetScreen()->ShowMessageModal(sWarnMsg.c_str(), LoadResStr("IDS_MSG_CHATDISCLAIMER"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, &Config.Startup.HideMsgIRCDangerous))
+	if (!GetScreen()->ShowMessageModal(sWarnMsg.c_str(), LoadResStr("IDS_MSG_CHATDISCLAIMER"), C4GUI::MessageDialog::btnOKAbort, C4GUI::Ico_Notify, &C4Config::Active().Startup.HideMsgIRCDangerous))
 		return;
 	// set up IRC callback
 	pIRCClient->SetNotify(&Application.InteractiveThread);
@@ -774,7 +774,7 @@ void C4ChatControl::UpdateTitle()
 		if (pTitleChangeBC) pTitleChangeBC->OnOK(sTitle);
 	}
 	// reload the channel join string from config to fetch C4Network2IRCClient's changes
-	pEdtLoginChannel->SetText(Config.IRC.Channel.c_str(), false);
+	pEdtLoginChannel->SetText(C4Config::Active().IRC.Channel.c_str(), false);
 }
 
 bool C4ChatControl::DlgEnter()
@@ -833,7 +833,7 @@ bool C4ChatControl::ProcessInput(const char *szInput, ChatSheet *pChatSheet)
 		}
 		else if (EqualsNoCase(sCommand, "join") || EqualsNoCase(sCommand, "j"))
 		{
-			if (sParam.empty()) sParam = Config.IRC.Channel;
+			if (sParam.empty()) sParam = C4Config::Active().IRC.Channel;
 			fIRCSuccess = pIRCClient->Join(sParam.c_str());
 		}
 		else if (EqualsNoCase(sCommand, "notice") || EqualsNoCase(sCommand, "msg"))

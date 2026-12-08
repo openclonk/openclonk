@@ -56,6 +56,10 @@ class C4Application: public C4AbstractApp
 public:
 	C4Application();
 	~C4Application() override;
+	C4Config Config;
+private:
+	C4Config::ActiveGuard ConfigGuard{Config};
+public:
 	// Flag for restarting the engine at the end
 	bool restartAtEnd{false};
 	// main System.ocg in working folder
@@ -178,8 +182,8 @@ public:
 	void OnBeforePageFlip(class C4Surface *surface) override;
 
 	bool FullScreenMode();
-	int GetConfigWidth()  { return (!FullScreenMode()) ? Config.Graphics.WindowX : Config.Graphics.ResX; }
-	int GetConfigHeight() { return (!FullScreenMode()) ? Config.Graphics.WindowY : Config.Graphics.ResY; }
+	int GetConfigWidth()  { return (!FullScreenMode()) ? C4Config::Active().Graphics.WindowX : C4Config::Active().Graphics.ResX; }
+	int GetConfigHeight() { return (!FullScreenMode()) ? C4Config::Active().Graphics.WindowY : C4Config::Active().Graphics.ResY; }
 	
 protected:
 	enum State { C4AS_None, C4AS_PreInit, C4AS_Startup, C4AS_StartGame, C4AS_Game, C4AS_AfterGame, C4AS_Quit } AppState{C4AS_None};

@@ -384,7 +384,7 @@ void C4FileSelDlg::SetCurrentLocation(int32_t idx, bool fRefresh)
 // C4PlayerSelDlg
 
 C4PlayerSelDlg::C4PlayerSelDlg(C4FileSel_BaseCB *pSelCallback)
-		: C4FileSelDlg(Config.General.UserDataPath.c_str(), LoadResStr("IDS_MSG_SELECTPLR"), pSelCallback)
+		: C4FileSelDlg(C4Config::Active().General.UserDataPath.c_str(), LoadResStr("IDS_MSG_SELECTPLR"), pSelCallback)
 {
 }
 
@@ -393,7 +393,7 @@ C4PlayerSelDlg::C4PlayerSelDlg(C4FileSel_BaseCB *pSelCallback)
 // C4DefinitionSelDlg
 
 C4DefinitionSelDlg::C4DefinitionSelDlg(C4FileSel_BaseCB *pSelCallback, const char *szFixedSelection)
-		: C4FileSelDlg(Config.General.UserDataPath.c_str(), FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_DLG_DEFINITIONS")).c_str(), pSelCallback)
+		: C4FileSelDlg(C4Config::Active().General.UserDataPath.c_str(), FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_DLG_DEFINITIONS")).c_str(), pSelCallback)
 {
 	if (szFixedSelection) sFixedSelection = szFixedSelection;
 }
@@ -549,16 +549,16 @@ void C4PortraitSelDlg::LoaderThread::Execute()
 // C4PortraitSelDlg
 
 C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
-		: C4FileSelDlg(Config.General.SystemDataPath.c_str(), FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_TYPE_PORTRAIT")).c_str(), pSelCallback, false)
+		: C4FileSelDlg(C4Config::Active().General.SystemDataPath.c_str(), FormatString(LoadResStr("IDS_MSG_SELECT"), LoadResStr("IDS_TYPE_PORTRAIT")).c_str(), pSelCallback, false)
 {
 	std::string path;
 	// add common picture locations
 	std::string strLocation;
-	path = Config.General.UserDataPath;
+	path = C4Config::Active().General.UserDataPath;
 	if (!path.empty() && path.back() == DirectorySeparator) path.pop_back();
 	strLocation = FormatString("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_USERPATH"));
 	AddLocation(strLocation.c_str(), path.c_str());
-	path = Config.General.SystemDataPath;
+	path = C4Config::Active().General.SystemDataPath;
 	if (!path.empty() && path.back() == DirectorySeparator) path.pop_back();
 	strLocation = FormatString("%s %s", C4ENGINECAPTION, LoadResStr("IDS_TEXT_PROGRAMDIRECTORY"));
 	AddCheckedLocation(strLocation.c_str(), path.c_str());
@@ -580,13 +580,13 @@ C4PortraitSelDlg::C4PortraitSelDlg(C4FileSel_BaseCB *pSelCallback)
 	// build dialog
 	InitElements();
 	// select last location
-	SetCurrentLocation(Config.Startup.LastPortraitFolderIdx, false);
+	SetCurrentLocation(C4Config::Active().Startup.LastPortraitFolderIdx, false);
 }
 
 void C4PortraitSelDlg::OnClosed(bool fOK)
 {
 	// remember location
-	Config.Startup.LastPortraitFolderIdx = GetCurrentLocationIndex();
+	C4Config::Active().Startup.LastPortraitFolderIdx = GetCurrentLocationIndex();
 	// inherited
 	C4FileSelDlg::OnClosed(fOK);
 }

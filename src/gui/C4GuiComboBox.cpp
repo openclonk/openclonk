@@ -76,7 +76,7 @@ namespace C4GUI
 		cbKeys.emplace_back(K_SPACE);
 		cbKeys.emplace_back(K_DOWN, KEYS_Alt);
 		cbKeys.emplace_back(K_SPACE, KEYS_Alt);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Ok(cbKeys);
 			ControllerKeys::Down(cbKeys);
@@ -85,7 +85,7 @@ namespace C4GUI
 		                                 new ControlKeyCB<ComboBox>(*this, &ComboBox::KeyDropDown), C4CustomKey::PRIO_Ctrl);
 		cbKeys.clear();
 		cbKeys.emplace_back(K_ESCAPE);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Cancel(cbKeys);
 		}

@@ -29,7 +29,7 @@ C4UpperBoard::~C4UpperBoard() = default;
 
 void C4UpperBoard::Execute()
 {
-	if (!Config.Graphics.UpperBoard) return;
+	if (!C4Config::Active().Graphics.UpperBoard) return;
 	// Make the time strings
 	cTimeString = FormatString("%02d:%02d:%02d", Game.Time/3600,(Game.Time%3600)/60,Game.Time%60);
 	time_t t = time(nullptr); strftime(cTimeString2, sizeof(cTimeString2), "[%H:%M:%S]", localtime(&t));
@@ -84,13 +84,13 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// Playing time
 	Application.pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
 	// Clock
-	if (Config.Graphics.ShowClock)
+	if (C4Config::Active().Graphics.ShowClock)
 		Application.pDraw->TextOut(cTimeString2, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	// FPS (render FPS and simulation TPS)
-	if (Config.General.FPS)
+	if (C4Config::Active().General.FPS)
 	{
 		cTimeString = FormatString("%d FPS (%d TPS)", Application.GraphicsSystem.GetRenderFPS(), Game.FPS);
-		const int32_t fps_right = C4GUI::GetScreenWdt() - (iRightOff - 1) * TextWidth - (Config.Graphics.ShowClock ? 45 : 25);
+		const int32_t fps_right = C4GUI::GetScreenWdt() - (iRightOff - 1) * TextWidth - (C4Config::Active().Graphics.ShowClock ? 45 : 25);
 		Application.pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}
 	// Scenario title

@@ -316,7 +316,7 @@ bool C4Shader::LoadSlices(ShaderSliceList& slices, C4GroupSet *pGroups, const ch
 	if(FileExists(Source.c_str()))
 		iSourceTime = FileTime(Source.c_str());
 	// Load
-	std::string What = FormatString("file %s", Config.AtRelativePath(Source.c_str()));
+	std::string What = FormatString("file %s", C4Config::Active().AtRelativePath(Source.c_str()));
 	AddSlices(slices, What.c_str(), Shader->c_str(), Source.c_str(), iSourceTime);
 	return true;
 }
@@ -520,7 +520,7 @@ bool C4Shader::Refresh()
 
 		// Load slices
 		int iSourceTime = FileTime(Source.c_str());
-		std::string WhatSrc = FormatString("file %s", Config.AtRelativePath(Source.c_str()));
+		std::string WhatSrc = FormatString("file %s", C4Config::Active().AtRelativePath(Source.c_str()));
 		AddFragmentSlices(WhatSrc.c_str(), Shader->c_str(), Source.c_str(), iSourceTime);
 	}
 	
@@ -710,7 +710,7 @@ void C4Shader::DumpInfoLog(const char *szWhat, GLuint hShader, bool forProgram)
 
 C4TimeMilliseconds C4Shader::FrameTime = C4TimeMilliseconds::NegativeInfinity;
 
-bool C4Shader::IsLogging() { return Config.Graphics.DebugOpenGL != 0 || !!Application.isEditor; }
+bool C4Shader::IsLogging() { return C4Config::Active().Graphics.DebugOpenGL != 0 || !!Application.isEditor; }
 
 void C4Shader::UpdateFrameTime()
 {

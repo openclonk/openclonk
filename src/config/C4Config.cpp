@@ -407,22 +407,22 @@ bool C4Config::Load(const char *config_file)
 #endif
 	General.DefaultLanguage();
 	// Warning against invalid ports
-	if (Config.Network.PortTCP > 0 && Config.Network.PortTCP == Config.Network.PortRefServer)
+	if (Network.PortTCP > 0 && Network.PortTCP == Network.PortRefServer)
 	{
 		Log("Warning: Network TCP port and reference server port both set to same value - increasing reference server port!");
-		++Config.Network.PortRefServer;
-		if (Config.Network.PortRefServer >= 65536)
+		++Network.PortRefServer;
+		if (Network.PortRefServer >= 65536)
 		{
-			Config.Network.PortRefServer = C4NetStdPortRefServer;
+			Network.PortRefServer = C4NetStdPortRefServer;
 		}
 	}
-	if (Config.Network.PortUDP > 0 && Config.Network.PortUDP == Config.Network.PortDiscovery)
+	if (Network.PortUDP > 0 && Network.PortUDP == Network.PortDiscovery)
 	{
 		Log("Warning: Network UDP port and LAN game discovery port both set to same value - increasing discovery port!");
-		++Config.Network.PortDiscovery;
-		if (Config.Network.PortDiscovery >= 65536)
+		++Network.PortDiscovery;
+		if (Network.PortDiscovery >= 65536)
 		{
-			Config.Network.PortDiscovery = C4NetStdPortDiscovery;
+			Network.PortDiscovery = C4NetStdPortDiscovery;
 		}
 	}
 	// Empty nick already defaults to GetRegistrationData("Nick") or
@@ -659,7 +659,7 @@ bool C4ConfigGeneral::CreateSaveFolder(const char *directory, const char *langua
 		return false;
 	}
 	// Create title component if needed
-	std::string language = Config.General.Language.substr(0, 2);
+	std::string language = Language.substr(0, 2);
 	std::string title_file = FormatString("%s%c%s", directory, DirectorySeparator, C4CFN_WriteTitle);
 	std::string title_data = FormatString("%s:%s", language.c_str(), language_title);
 
@@ -926,5 +926,3 @@ const char *C4Config::AtTempUpdatePath(const char *filename)
 	}
 	return SetAtPathFilename(JoinPath(path.c_str(), filename));
 }
-
-C4Config Config;

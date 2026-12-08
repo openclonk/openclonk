@@ -242,7 +242,7 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 	if (mat >= Game.MaterialMap.Num)
 		return;
 
-	if (DEBUGREC_MATSCAN && Config.General.DebugRec)
+	if (DEBUGREC_MATSCAN && C4Config::Active().General.DebugRec)
 		AddDbgRec(RCT_MatScan, &ScanX, sizeof(ScanX));
 
 	for (int32_t cnt = 0; cnt < ScanSpeed; cnt++)
@@ -298,7 +298,7 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 	// find mat top
 	int32_t mconv = Game.MaterialMap.Map[mat].TempConvStrength,
 		mconvs = mconv;
-	if (DEBUGREC_MATSCAN && Config.General.DebugRec)
+	if (DEBUGREC_MATSCAN && C4Config::Active().General.DebugRec)
 	{
 		C4RCMatScan rc = { cx, cy, mat, conv_to, dir, mconvs };
 		AddDbgRec(RCT_MatScanDo, &rc, sizeof(C4RCMatScan));
@@ -807,7 +807,7 @@ bool C4Landscape::SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 
 bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 {
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		C4RCSetPix rc;
 		rc.x = x; rc.y = y; rc.clr = fgPix; rc.bgClr = fgPix;
@@ -1531,7 +1531,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 		assert(sfcMapBkg != nullptr);
 
-		if (Config.General.DebugRec)
+		if (C4Config::Active().General.DebugRec)
 		{
 			AddDbgRec(RCT_Block, "|---MAP---|", 12);
 			AddDbgRec(RCT_Map, sfcMap->Bits.get(), sfcMap->Pitch*sfcMap->Hgt);
@@ -1628,7 +1628,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 	Game.SetInitProgress(90);
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "|---LANDSCAPE---|", 18);
 		AddDbgRec(RCT_Map, p->Surface8->Bits.get(), p->Surface8->Pitch * p->Surface8->Hgt);
@@ -1709,7 +1709,7 @@ bool C4Landscape::Save(C4Group &hGroup) const
 bool C4Landscape::P::SaveInternal(const C4Landscape *d, C4Group &hGroup) const
 {
 	// Save landscape surface
-	std::string szTempLandscape = Config.AtTempPath(C4CFN_TempLandscape);
+	std::string szTempLandscape = C4Config::Active().AtTempPath(C4CFN_TempLandscape);
 	MakeTempFilename(&szTempLandscape);
 	if (!Surface8->Save(szTempLandscape.c_str()))
 		return false;
@@ -1719,7 +1719,7 @@ bool C4Landscape::P::SaveInternal(const C4Landscape *d, C4Group &hGroup) const
 		return false;
 
 	// Same for background surface
-	szTempLandscape = Config.AtTempPath(C4CFN_TempLandscapeBkg);
+	szTempLandscape = C4Config::Active().AtTempPath(C4CFN_TempLandscapeBkg);
 	MakeTempFilename(&szTempLandscape);
 	if (!Surface8Bkg->Save(szTempLandscape.c_str()))
 		return false;
@@ -1772,11 +1772,11 @@ bool C4Landscape::P::SaveDiffInternal(const C4Landscape *d, C4Group &hGroup, boo
 	if (fSyncSave || fChanged)
 	{
 		// Save landscape surface
-		if (!Surface8->Save(Config.AtTempPath(C4CFN_TempLandscape)))
+		if (!Surface8->Save(C4Config::Active().AtTempPath(C4CFN_TempLandscape)))
 			return false;
 
 		// Move temp file to group
-		if (!hGroup.Move(Config.AtTempPath(C4CFN_TempLandscape),
+		if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempLandscape),
 			C4CFN_DiffLandscape))
 			return false;
 	}
@@ -1784,11 +1784,11 @@ bool C4Landscape::P::SaveDiffInternal(const C4Landscape *d, C4Group &hGroup, boo
 	if (fSyncSave || fChangedBkg)
 	{
 		// Save landscape surface
-		if (!Surface8Bkg->Save(Config.AtTempPath(C4CFN_TempLandscapeBkg)))
+		if (!Surface8Bkg->Save(C4Config::Active().AtTempPath(C4CFN_TempLandscapeBkg)))
 			return false;
 
 		// Move temp file to group
-		if (!hGroup.Move(Config.AtTempPath(C4CFN_TempLandscapeBkg),
+		if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempLandscapeBkg),
 			C4CFN_DiffLandscapeBkg))
 			return false;
 	}
@@ -1971,20 +1971,20 @@ bool C4Landscape::SaveMap(C4Group &hGroup) const
 	Game.TextureMap.StoreMapPalette(&Palette, Game.MaterialMap);
 
 	// Save map surface
-	if (!p->Map->Save(Config.AtTempPath(C4CFN_TempMapFg), &Palette))
+	if (!p->Map->Save(C4Config::Active().AtTempPath(C4CFN_TempMapFg), &Palette))
 		return false;
 
 	// Move temp file to group
-	if (!hGroup.Move(Config.AtTempPath(C4CFN_TempMapFg),
+	if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempMapFg),
 		C4CFN_MapFg))
 		return false;
 
 	// Save background map surface
-	if (!p->MapBkg->Save(Config.AtTempPath(C4CFN_TempMapBg), &Palette))
+	if (!p->MapBkg->Save(C4Config::Active().AtTempPath(C4CFN_TempMapBg), &Palette))
 		return false;
 
 	// Move temp file to group
-	if (!hGroup.Move(Config.AtTempPath(C4CFN_TempMapBg),
+	if (!hGroup.Move(C4Config::Active().AtTempPath(C4CFN_TempMapBg),
 		C4CFN_MapBg))
 		return false;
 
@@ -2003,15 +2003,15 @@ bool C4Landscape::SaveTextures(C4Group &hGroup) const
 		if (!hGroup.FindEntry(C4CFN_Material))
 		{
 			// delete previous item at temp path
-			EraseItem(Config.AtTempPath(C4CFN_Material));
+			EraseItem(C4Config::Active().AtTempPath(C4CFN_Material));
 			// create at temp path
-			if (pMatGroup->Open(Config.AtTempPath(C4CFN_Material), true))
+			if (pMatGroup->Open(C4Config::Active().AtTempPath(C4CFN_Material), true))
 				// write to it
 				if (Game.TextureMap.SaveMap(*pMatGroup, C4CFN_TexMap))
 					// close (flush)
 					if (pMatGroup->Close())
 						// add it
-						if (hGroup.Move(Config.AtTempPath(C4CFN_Material), C4CFN_Material))
+						if (hGroup.Move(C4Config::Active().AtTempPath(C4CFN_Material), C4CFN_Material))
 							fSuccess = true;
 			// temp group must remain for scenario file closure
 			// it will be deleted when the group is closed

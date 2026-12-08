@@ -117,7 +117,7 @@ void C4ComponentHost::FinishLoad(const std::string & name, C4Group &hGroup)
 // Construct full path
 void C4ComponentHost::CopyFilePathFromGroup(const C4Group &hGroup)
 {
-	FilePath = Config.AtRelativePath(hGroup.GetFullName().c_str());
+	FilePath = C4Config::HasActive() ? C4Config::Active().AtRelativePath(hGroup.GetFullName().c_str()) : hGroup.GetFullName();
 	AppendBackslash(FilePath);
 	FilePath += Filename;
 }

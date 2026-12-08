@@ -650,7 +650,7 @@ namespace C4GUI
 		// key binding for rename abort
 		C4CustomKey::CodeList keys;
 		keys.emplace_back(K_ESCAPE);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Cancel(keys);
 		}

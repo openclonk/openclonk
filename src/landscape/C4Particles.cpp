@@ -125,7 +125,7 @@ bool C4ParticleDef::Load(C4Group &group)
 		C4ParticleDef *def_overload;
 		if ((def_overload = Game.Particles.definitions.GetDef(Name, this)))
 		{
-			if (Config.Graphics.VerboseObjectLoading >= 1)
+			if (C4Config::Active().Graphics.VerboseObjectLoading >= 1)
 				LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.c_str(),"<particle>");
 			delete def_overload;
 		}

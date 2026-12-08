@@ -238,7 +238,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	RemovalDelay = 2;
 
 	// Debugging
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		C4RCCreateObj rc;
 		memset(&rc, '\0', sizeof(rc));
@@ -430,7 +430,7 @@ bool C4Object::ExecLife()
 
 void C4Object::Execute()
 {
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		// record debug
 		C4RCExecObj rc;

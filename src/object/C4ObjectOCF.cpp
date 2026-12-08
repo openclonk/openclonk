@@ -111,7 +111,7 @@ void C4Object::SetOCF()
 	// OCF_Container
 	if ((Def->GrabPutGet & C4D_Grab_Put) || (Def->GrabPutGet & C4D_Grab_Get) || (OCF & OCF_Entrance))
 		OCF|=OCF_Container;
-	if (DEBUGREC_OCF && Config.General.DebugRec)
+	if (DEBUGREC_OCF && C4Config::Active().General.DebugRec)
 	{
 		C4RCOCF rc = { dwOCFOld, OCF, false };
 		AddDbgRec(RCT_OCF, &rc, sizeof(rc));
@@ -183,7 +183,7 @@ void C4Object::UpdateOCF()
 	// OCF_Container
 	if ((Def->GrabPutGet & C4D_Grab_Put) || (Def->GrabPutGet & C4D_Grab_Get) || (OCF & OCF_Entrance))
 		OCF|=OCF_Container;
-	if (DEBUGREC_OCF && Config.General.DebugRec)
+	if (DEBUGREC_OCF && C4Config::Active().General.DebugRec)
 	{
 		C4RCOCF rc = { dwOCFOld, OCF, true };
 		AddDbgRec(RCT_OCF, &rc, sizeof(rc));

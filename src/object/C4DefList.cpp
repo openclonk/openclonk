@@ -118,8 +118,8 @@ int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
 	if (!nDef)
 	{
 		C4ComponentHost title_file;
-		Application.Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx.c_str());
-		if (std::optional<std::string> title = title_file.GetLanguageString(Config.General.LanguageEx.c_str()))
+		Application.Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
+		if (std::optional<std::string> title = title_file.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
 		{
 			std::string group_path = hGroup.GetFullName();
 			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);
@@ -187,11 +187,11 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 	if (pLastDef && !fOverload) return false;
 
 	// Log overloaded def
-	if (Config.Graphics.VerboseObjectLoading>=1)
+	if (C4Config::Active().Graphics.VerboseObjectLoading>=1)
 		if (pLastDef)
 		{
 			LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),pDef->GetName(),pLastDef->id.ToString());
-			if (Config.Graphics.VerboseObjectLoading >= 2)
+			if (C4Config::Active().Graphics.VerboseObjectLoading >= 2)
 			{
 				LogF("      Old def at %s",pLastDef->Filename.c_str());
 				LogF("     Overload by %s",pDef->Filename.c_str());
@@ -330,7 +330,7 @@ C4Def *C4DefList::GetByPath(const char *szPath)
 	// search defs
 	const char *szDefPath;
 	for (C4Def *pDef = FirstDef; pDef; pDef = pDef->Next)
-		if ((szDefPath = Config.AtRelativePath(pDef->Filename.c_str())))
+		if ((szDefPath = C4Config::Active().AtRelativePath(pDef->Filename.c_str())))
 			if (SEqual2NoCase(szPath, szDefPath))
 			{
 				// the definition itself?
@@ -503,7 +503,7 @@ void C4DefList::CallEveryDefinition()
 {
 	for (C4Def *def = FirstDef; def; def = def->Next)
 	{
-		if (Config.General.DebugRec)
+		if (C4Config::Active().General.DebugRec)
 		{
 			// TODO: Might not be synchronous on runtime join since is run by joining
 			// client but not by host. Might need to go to Synchronize().

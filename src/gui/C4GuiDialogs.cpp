@@ -188,7 +188,7 @@ namespace C4GUI
 		{
 			// update pos
 			if (szID && *szID)
-				RestorePosition(FormatString("ConsoleGUI_%s", szID).c_str(), Config.GetSubkeyPath("Console"), false);
+				RestorePosition(FormatString("ConsoleGUI_%s", szID).c_str(), C4Config::Active().GetSubkeyPath("Console"), false);
 			else
 				SetSize(rcBounds.Wdt, rcBounds.Hgt);
 		}
@@ -267,7 +267,7 @@ namespace C4GUI
 		// create key callbacks
 		C4CustomKey::CodeList Keys;
 		Keys.emplace_back(K_TAB);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Right(Keys);
 		}
@@ -275,7 +275,7 @@ namespace C4GUI
 		                                      new DlgKeyCBEx<Dialog, bool>(*this, false, &Dialog::KeyAdvanceFocus), C4CustomKey::PRIO_Dlg);
 		Keys.clear();
 		Keys.emplace_back(K_TAB, KEYS_Shift);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Left(Keys);
 		}
@@ -288,7 +288,7 @@ namespace C4GUI
 		                              new DlgKeyCBPassKey<Dialog>(*this, &Dialog::KeyHotkey), C4CustomKey::PRIO_Ctrl);
 		Keys.clear();
 		Keys.emplace_back(K_RETURN);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Ok(Keys);
 		}
@@ -296,7 +296,7 @@ namespace C4GUI
 		                             new DlgKeyCB<Dialog>(*this, &Dialog::KeyEnter), C4CustomKey::PRIO_Dlg);
 		Keys.clear();
 		Keys.emplace_back(K_ESCAPE);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 		{
 			ControllerKeys::Cancel(Keys);
 		}

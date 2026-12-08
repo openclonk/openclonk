@@ -179,7 +179,7 @@ void C4ControlSet::Execute() const
 		Game.Parameters.ControlRate = Application.Control.ControlRate;
 		// write back adjusted control rate to network settings
 		if (Application.Control.isCtrlHost() && !Application.Control.isReplay() && Application.Control.isNetwork())
-			Config.Network.ControlRate = Application.Control.ControlRate;
+			C4Config::Active().Network.ControlRate = Application.Control.ControlRate;
 		// always show msg
 		Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),Application.Control.ControlRate,Game.FrameCounter).c_str());
 		break;
@@ -836,7 +836,7 @@ void C4ControlSyncCheck::Execute() const
 #ifdef _DEBUG
 		// Debug safe
 		C4GameSaveNetwork SaveGame(false);
-		SaveGame.Save(Config.AtExePath("Desync.ocs"));
+		SaveGame.Save(C4Config::Active().AtExePath("Desync.ocs"));
 #endif
 		// league: Notify regular client disconnect within the game
 		Application.Network.LeagueNotifyDisconnect(C4ClientIDHost, C4LDR_Desync);
@@ -1054,7 +1054,7 @@ C4ControlJoinPlayer::C4ControlJoinPlayer(const char *szFilename, int32_t iAtClie
 		if (DirectoryExists(filename.c_str()))
 		{
 			// the player file is unpacked - temp pack and read
-			std::string filename_buf = Config.AtTempPath(GetFilenameOnly(filename.c_str()));
+			std::string filename_buf = C4Config::Active().AtTempPath(GetFilenameOnly(filename.c_str()));
 			MakeTempFilename(&filename_buf);
 			if (C4Group_PackDirectoryTo(filename.c_str(), filename_buf.c_str()))
 			{
@@ -1108,7 +1108,7 @@ void C4ControlJoinPlayer::Execute() const
 			if (PlrData.getSize())
 			{
 				// create temp file
-				std::string PlayerFilename = Config.AtTempPath(FormatString("%s-%s", pClient->getName(), GetFilename(szFilename)).c_str());
+				std::string PlayerFilename = C4Config::Active().AtTempPath(FormatString("%s-%s", pClient->getName(), GetFilename(szFilename)).c_str());
 				// copy to it
 				if (PlrData.SaveToFile(PlayerFilename.c_str()))
 				{
@@ -1156,7 +1156,7 @@ void C4ControlJoinPlayer::Strip()
 	// By resource? Can't touch player file, then.
 	if (fByRes) return;
 	// create temp file
-	std::string PlayerFilename = Config.AtTempPath(GetFilename(Filename.c_str()));
+	std::string PlayerFilename = C4Config::Active().AtTempPath(GetFilename(Filename.c_str()));
 	// Copy to it
 	if (PlrData.SaveToFile(PlayerFilename.c_str()))
 	{
@@ -1906,7 +1906,7 @@ void C4ControlVoteEnd::CompileFunc(StdCompiler *pComp)
 C4ControlReInitScenario::C4ControlReInitScenario()
 {
 	// Create a temp file with the scenario files to be loaded as a section
-	std::string tmp_fn = Config.AtTempPath("ReinitSectionSave.ocs");
+	std::string tmp_fn = C4Config::Active().AtTempPath("ReinitSectionSave.ocs");
 	MakeTempFilename(&tmp_fn);
 	C4Group grp;
 	grp.Open(tmp_fn.c_str(), true);
@@ -1939,7 +1939,7 @@ void C4ControlReInitScenario::Execute() const
 	// Valid?
 	if (!data.getSize()) return;
 	// Store section group to temp file
-	std::string tmp_fn = Config.AtTempPath("ReinitSection.ocs");
+	std::string tmp_fn = C4Config::Active().AtTempPath("ReinitSection.ocs");
 	MakeTempFilename(&tmp_fn);
 	if (!data.SaveToFile(tmp_fn.c_str())) return;
 	// Group to section

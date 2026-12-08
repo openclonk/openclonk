@@ -294,7 +294,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 	int32_t iOffsetX,iOffsetY;
 	float wdt = Application.GraphicsResource.fctMouseCursor.Wdt, hgt = Application.GraphicsResource.fctMouseCursor.Hgt;
 	// Cursor size relative to height - does not matter with current square graphics.
-	float zoom = Config.Graphics.MouseCursorSize / hgt;
+	float zoom = C4Config::Active().Graphics.MouseCursorSize / hgt;
 	hgt *= zoom;
 	wdt *= zoom;
 

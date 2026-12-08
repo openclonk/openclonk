@@ -23,7 +23,7 @@
 void RecordRandom(uint32_t range, uint32_t val)
 {
 	RandomCount++;
-	if (Config.General.DebugRec)
+	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 	{
 		// next pseudorandom value
 		C4RCRandom rc;

@@ -74,7 +74,7 @@ bool C4MainMenu::ActivateNewPlayer(int32_t iPlayer)
 	if (Application.GraphicsResource.fctPlayerClr.Surface)
 		Application.GraphicsResource.fctPlayerClr.Surface->SetClr(0xff);
 	InitRefSym(Application.GraphicsResource.fctPlayerClr, LoadResStr("IDS_MENU_NOPLRFILES"), iPlayer);
-	for (DirectoryIterator iter(Config.General.UserDataPath.c_str()); *iter; ++iter)
+	for (DirectoryIterator iter(C4Config::Active().General.UserDataPath.c_str()); *iter; ++iter)
 		if (WildcardMatch("*.ocp", *iter))
 		{
 			std::string szFilename = *iter;
@@ -447,7 +447,7 @@ bool C4MainMenu::ActivateSavegame(int32_t iPlayer)
 		// Compose commmand
 		strCommand = FormatString("Save:Game:%s:%s", strFilenameIndexed.c_str(), strTitle.c_str()); // Notice: the language title might contain ':' and thus confuse the segment list - but C4Menu::MenuCommand will try to handle this...
 		// Check free slot
-		strSavePath = FormatString("%s%c%s", Config.AtUserDataPath(C4CFN_Savegames), DirectorySeparator, strFilenameIndexed.c_str());
+		strSavePath = FormatString("%s%c%s", C4Config::Active().AtUserDataPath(C4CFN_Savegames), DirectorySeparator, strFilenameIndexed.c_str());
 		bool fFree = !C4Group_IsGroup(strSavePath.c_str());
 		// Item caption
 		strCaption = LoadResStr("IDS_MENU_CPSAVEGAME");
@@ -515,9 +515,9 @@ bool C4MainMenu::ActivateOptions(int32_t iPlayer, int32_t selection)
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);
 	// Sound
-	AddRefSym(LoadResStr("IDS_DLG_SOUND"), Application.GraphicsResource.fctOptions.GetPhase(17 + Config.Sound.RXSound),"Options:Sound",C4MN_Item_NoCount);
+	AddRefSym(LoadResStr("IDS_DLG_SOUND"), Application.GraphicsResource.fctOptions.GetPhase(17 + C4Config::Active().Sound.RXSound),"Options:Sound",C4MN_Item_NoCount);
 	// Music
-	AddRefSym(LoadResStr("IDS_MNU_MUSIC"), Application.GraphicsResource.fctOptions.GetPhase(1 + Config.Sound.RXMusic),"Options:Music",C4MN_Item_NoCount);
+	AddRefSym(LoadResStr("IDS_MNU_MUSIC"), Application.GraphicsResource.fctOptions.GetPhase(1 + C4Config::Active().Sound.RXMusic),"Options:Music",C4MN_Item_NoCount);
 	// Music
 	AddRefSym(LoadResStr("IDS_MENU_DISPLAY"), Application.GraphicsResource.fctMenu.GetPhase(8), "ActivateMenu:Display");
 	// Restore selection
@@ -535,20 +535,20 @@ bool C4MainMenu::ActivateDisplay(int32_t iPlayer, int32_t selection)
 	SetAlignment(C4MN_Align_Left | C4MN_Align_Bottom);
 	SetPermanent(true);
 	// Crew player names
-	AddRefSym(LoadResStr("IDS_MNU_PLAYERNAMES"), Application.GraphicsResource.fctOptions.GetPhase(7 + Config.Graphics.ShowCrewNames), "Display:PlayerNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_PLAYERNAMES_DESC"));
+	AddRefSym(LoadResStr("IDS_MNU_PLAYERNAMES"), Application.GraphicsResource.fctOptions.GetPhase(7 + C4Config::Active().Graphics.ShowCrewNames), "Display:PlayerNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_PLAYERNAMES_DESC"));
 	// Crew clonk names
-	AddRefSym(LoadResStr("IDS_MNU_CLONKNAMES"), Application.GraphicsResource.fctOptions.GetPhase(9 + Config.Graphics.ShowCrewCNames), "Display:ClonkNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_CLONKNAMES_DESC"));
+	AddRefSym(LoadResStr("IDS_MNU_CLONKNAMES"), Application.GraphicsResource.fctOptions.GetPhase(9 + C4Config::Active().Graphics.ShowCrewCNames), "Display:ClonkNames", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MENU_CLONKNAMES_DESC"));
 	// Upper Board
 	if (!Application.isEditor)
 	{
-		AddRefSym(LoadResStr("IDS_MNU_UPPERBOARD"),Application.GraphicsResource.fctOptions.GetPhase(3 + Config.Graphics.UpperBoard),"Display:UpperBoard",C4MN_Item_NoCount);
+		AddRefSym(LoadResStr("IDS_MNU_UPPERBOARD"),Application.GraphicsResource.fctOptions.GetPhase(3 + C4Config::Active().Graphics.UpperBoard),"Display:UpperBoard",C4MN_Item_NoCount);
 	}
 	// FPS
 	if (!Application.isEditor)
-		AddRefSym(LoadResStr("IDS_MNU_FPS"), Application.GraphicsResource.fctOptions.GetPhase(5 + Config.General.FPS), "Display:FPS", C4MN_Item_NoCount);
+		AddRefSym(LoadResStr("IDS_MNU_FPS"), Application.GraphicsResource.fctOptions.GetPhase(5 + C4Config::Active().General.FPS), "Display:FPS", C4MN_Item_NoCount);
 	// Clock
 	if (!Application.isEditor)
-		AddRefSym(LoadResStr("IDS_MNU_CLOCK"), Application.GraphicsResource.fctOptions.GetPhase(15 + Config.Graphics.ShowClock), "Display:Clock", C4MN_Item_NoCount);
+		AddRefSym(LoadResStr("IDS_MNU_CLOCK"), Application.GraphicsResource.fctOptions.GetPhase(15 + C4Config::Active().Graphics.ShowClock), "Display:Clock", C4MN_Item_NoCount);
 	// Restore selection
 	SetSelection(selection, false, true);
 	// Go back to options menu on close
@@ -760,14 +760,14 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		// Sound
 		if (SEqual(szCommand + 8, "Sound"))
 		{
-			if (Config.Sound.RXSound)
+			if (C4Config::Active().Sound.RXSound)
 			{
 				Application.SoundSystem.Clear();
-				Config.Sound.RXSound = false;
+				C4Config::Active().Sound.RXSound = false;
 			}
 			else
 			{
-				Config.Sound.RXSound = true;
+				C4Config::Active().Sound.RXSound = true;
 				if (!Application.SoundSystem.Init())
 					{ Log(LoadResStr("IDS_PRC_NOSND")); }
 			}
@@ -782,17 +782,17 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		// Upper board
 		if (SEqual(szCommand + 8, "UpperBoard"))
 		{
-			Config.Graphics.UpperBoard = !Config.Graphics.UpperBoard;
+			C4Config::Active().Graphics.UpperBoard = !C4Config::Active().Graphics.UpperBoard;
 			Application.Viewports.RecalculateViewports();
 		}
 		// FPS
-		if (SEqual(szCommand + 8, "FPS")) Config.General.FPS = !Config.General.FPS;
+		if (SEqual(szCommand + 8, "FPS")) C4Config::Active().General.FPS = !C4Config::Active().General.FPS;
 		// Player names
-		if (SEqual(szCommand + 8, "PlayerNames")) Config.Graphics.ShowCrewNames = !Config.Graphics.ShowCrewNames;
+		if (SEqual(szCommand + 8, "PlayerNames")) C4Config::Active().Graphics.ShowCrewNames = !C4Config::Active().Graphics.ShowCrewNames;
 		// Clonk names
-		if (SEqual(szCommand + 8, "ClonkNames")) Config.Graphics.ShowCrewCNames = !Config.Graphics.ShowCrewCNames;
+		if (SEqual(szCommand + 8, "ClonkNames")) C4Config::Active().Graphics.ShowCrewCNames = !C4Config::Active().Graphics.ShowCrewCNames;
 		// Clock
-		if (SEqual(szCommand + 8, "Clock")) Config.Graphics.ShowClock = !Config.Graphics.ShowClock;
+		if (SEqual(szCommand + 8, "Clock")) C4Config::Active().Graphics.ShowClock = !C4Config::Active().Graphics.ShowClock;
 		// Reopen with updated options
 		ActivateDisplay(Player, GetSelection());
 		return true;

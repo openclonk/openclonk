@@ -40,7 +40,7 @@ namespace C4GUI
 		C4CustomKey::CodeList keys;
 		keys.emplace_back(K_SPACE);
 		keys.emplace_back(K_RETURN);
-		if (Config.Controls.GamepadGuiControl)
+		if (C4Config::Active().Controls.GamepadGuiControl)
 			ControllerKeys::Ok(keys);
 		pKeyButton = std::make_unique<C4KeyBinding>(keys, "GUIButtonPress", KEYSCOPE_Gui,
 		                              new ControlKeyCB<Button>(*this, &Button::KeyButtonDown, &Button::KeyButtonUp), C4CustomKey::PRIO_Ctrl);

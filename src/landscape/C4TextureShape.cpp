@@ -109,7 +109,7 @@ bool C4TextureShape::Load(C4Group &group, const char *filename, int32_t base_tex
 		}
 	}
 	// Show a summary about found shapes in this texture
-	if (Config.Developer.DebugShapeTextures)
+	if (C4Config::Active().Developer.DebugShapeTextures)
 	{
 		LogF("Shape texture summary for %s (%d x %d downscaled to %d x %d):", filename, (int)png.iWdt, (int)png.iHgt, (int)base_tex_wdt, (int)base_tex_wdt);
 		for (auto iter : clr2shape)

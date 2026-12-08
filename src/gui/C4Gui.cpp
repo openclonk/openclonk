@@ -1225,7 +1225,7 @@ namespace C4GUI
 
 	void GUISound(const char *szSound)
 	{
-		if (Config.Sound.FESamples)
+		if (C4Config::Active().Sound.FESamples)
 			StartSoundEffect(szSound);
 	}
 

@@ -353,7 +353,7 @@ bool C4Network2IRCClient::Close()
 			chanstr += ",";
 			chanstr += pChan->getName();
 		}
-		Config.IRC.Channel = chanstr;
+		C4Config::Active().IRC.Channel = chanstr;
 	}
 	while (pChannels)
 		DeleteChannel(pChannels);
@@ -389,7 +389,7 @@ bool C4Network2IRCClient::Quit(const char *szReason)
 bool C4Network2IRCClient::Join(const char *szChannel)
 {
 	// Newbie limitation: can only join channels beginning with #clonk
-	if (!Config.IRC.AllowAllChannels)
+	if (!C4Config::Active().IRC.AllowAllChannels)
 		if (!SWildcardMatchEx(szChannel, "#*clonk*"))
 		{
 			const char* message = LoadResStr("IDS_ERR_CHANNELNOTALLOWED");

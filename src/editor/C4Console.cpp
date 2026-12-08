@@ -284,7 +284,7 @@ bool C4Console::FileSaveAs(bool fSaveGame, bool export_packed)
 	// FileSelect may return the name followed by '\0' and more
 	filename.resize(std::strlen(filename.c_str()));
 	if (!*GetExtension(filename.c_str())) filename += ".ocs";
-	if (!export_packed) ::Config.Developer.AddRecentlyEditedScenario(filename.c_str());
+	if (!export_packed) C4Config::Active().Developer.AddRecentlyEditedScenario(filename.c_str());
 	if (fSaveGame)
 		// Save game
 		return SaveGame(filename.c_str());
@@ -305,7 +305,7 @@ bool C4Console::FileNew()
 	bool host_in_network = false;
 	if (!C4ConsoleGUI::CreateNewScenario(&filename, &host_in_network)) return false;
 	Application.ClearCommandLine();
-	::Config.Developer.AddRecentlyEditedScenario(filename.c_str());
+	C4Config::Active().Developer.AddRecentlyEditedScenario(filename.c_str());
 	if (host_in_network)
 	{
 		Game.NetworkActive = true;
@@ -332,7 +332,7 @@ bool C4Console::FileOpen(const char *filename, bool host_in_network)
 		filename = c4sfile.c_str();
 	}
 	Application.ClearCommandLine();
-	::Config.Developer.AddRecentlyEditedScenario(filename);
+	C4Config::Active().Developer.AddRecentlyEditedScenario(filename);
 	if (host_in_network)
 	{
 		Game.NetworkActive = true;
@@ -373,7 +373,7 @@ bool C4Console::FileOpenWPlrs()
 	{
 		AddModule(Game.PlayerFilenames, c4pfile);
 	}
-	::Config.Developer.AddRecentlyEditedScenario(c4sfile.c_str());
+	C4Config::Active().Developer.AddRecentlyEditedScenario(c4sfile.c_str());
 	// Open game
 	Application.OpenGame(c4sfile.c_str());
 	return true;
@@ -639,7 +639,7 @@ void C4Console::RegisterRecentInput(const char *input, RecentScriptInputLists se
 	// register to list
 	mru.emplace_back(input);
 	// limit history length
-	if (static_cast<int32_t>(mru.size()) > ::Config.Developer.MaxScriptMRU)
+	if (static_cast<int32_t>(mru.size()) > C4Config::Active().Developer.MaxScriptMRU)
 		mru.erase(mru.begin());
 }
 

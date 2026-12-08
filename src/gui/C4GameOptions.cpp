@@ -136,7 +136,7 @@ void C4GameOptionsList::OptionScenarioParameter::Update()
 	int32_t val=0;
 	// display forced league value?
 	bool fLeagueReadOnly = false;
-	if (::Config.Network.LeagueServerSignUp && !fReadOnly && !pForDlg->IsPreGameSingle()) val = ParameterDef->GetLeagueValue();
+	if (C4Config::Active().Network.LeagueServerSignUp && !fReadOnly && !pForDlg->IsPreGameSingle()) val = ParameterDef->GetLeagueValue();
 	if (val)
 		fLeagueReadOnly = true;
 	else
@@ -249,14 +249,14 @@ void C4GameOptionsList::OptionRuntimeJoin::DoDropdownSelChange(int32_t idNewSele
 {
 	// adjust mode
 	bool fAllowed = !!idNewSelection;
-	Config.Network.NoRuntimeJoin = !fAllowed;
+	C4Config::Active().Network.NoRuntimeJoin = !fAllowed;
 	if (Game.IsRunning) Application.Network.AllowJoin(fAllowed);
 }
 
 void C4GameOptionsList::OptionRuntimeJoin::Update()
 {
 	const char *szText;
-	if (Config.Network.NoRuntimeJoin)
+	if (C4Config::Active().Network.NoRuntimeJoin)
 		szText = LoadResStr("IDS_NET_RUNTIMEJOINBARRED");
 	else
 		szText = LoadResStr("IDS_NET_RUNTIMEJOINFREE");

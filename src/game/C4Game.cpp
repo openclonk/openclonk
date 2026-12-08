@@ -190,7 +190,7 @@ bool C4Game::InitDefs()
 		float min_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
 		acc_weight += pack.weight;
 		float max_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, min_progress, max_progress);
+		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &Application.SoundSystem, true, min_progress, max_progress);
 
 		// Def load failure
 		if (Definitions.LoadFailure)
@@ -201,7 +201,7 @@ bool C4Game::InitDefs()
 
 	// Load for scenario file - ignore sys group here, because it has been loaded already
 	float scen_min = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
+	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &Application.SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
 
 	// Absolutely no defs: we don't like that
 	if (!def_count)
@@ -323,7 +323,7 @@ bool C4Game::OpenScenario()
 #ifndef _DEBUG
 	if (C4S.Head.MissionAccess[0]
 	 && !Application.isEditor
-	 && !IsModule(Config.General.MissionAccess, C4S.Head.MissionAccess.c_str()))
+	 && !IsModule(C4Config::Active().General.MissionAccess, C4S.Head.MissionAccess.c_str()))
 	{
 		LogFatal(LoadResStr("IDS_PRC_NOMISSIONACCESS"));
 		return false;
@@ -332,8 +332,8 @@ bool C4Game::OpenScenario()
 #endif
 
 	// Title
-	Application.Languages.LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx.c_str());
-	if (std::optional<std::string> title = Title.GetLanguageString(Config.General.LanguageEx.c_str()))
+	Application.Languages.LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
+	if (std::optional<std::string> title = Title.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
 	{
 		ScenarioTitle = std::move(*title);
 	}
@@ -343,7 +343,7 @@ bool C4Game::OpenScenario()
 	}
 
 	// String tables
-	Application.Languages.LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 
 	// Custom scenario parameter definitions. Load even as network client to get localized option names
 	ScenarioParameterDefs.Load(ScenarioFile, &ScenarioLangStringTable);
@@ -424,7 +424,7 @@ bool C4Game::PreInit()
 	Game.SetInitProgress(32.0f);
 
 	// Rank system
-	DefaultRanks.Init(Config.GetSubkeyPath("ClonkRanks"), LoadResStr("IDS_GAME_DEFRANKS"), 1000);
+	DefaultRanks.Init(C4Config::Active().GetSubkeyPath("ClonkRanks"), LoadResStr("IDS_GAME_DEFRANKS"), 1000);
 	Game.SetInitProgress(33.0f);
 
 	// Graphics system (required for GUI)
@@ -480,7 +480,7 @@ bool C4Game::Init()
 	// Must be done here, because InitGame calls PlayerInfos.InitLocal
 	if (PlayerFilenames.empty())
 	{
-		PlayerFilenames = Config.General.Participants;
+		PlayerFilenames = C4Config::Active().General.Participants;
 	}
 
 	// Join a game?
@@ -621,7 +621,7 @@ bool C4Game::Init()
 
 	// Init debugmode
 	DebugMode = !!Application.isEditor;
-	if (Config.General.AlwaysDebug)
+	if (C4Config::Active().General.AlwaysDebug)
 	{
 		DebugMode = true;
 	}
@@ -923,8 +923,8 @@ C4ST_NEW(MessagesStat,      "C4Game::Execute Messages.Execute")
 #define EXEC_S(Expressions, Stat) \
   { C4ST_START(Stat) Expressions C4ST_STOP(Stat) }
 
-#define EXEC_S_DR(Expressions, Stat, DebugRecName) { if (Config.General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); EXEC_S(Expressions, Stat) }
-#define EXEC_DR(Expressions, DebugRecName) { if (Config.General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); Expressions }
+#define EXEC_S_DR(Expressions, Stat, DebugRecName) { if (C4Config::Active().General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); EXEC_S(Expressions, Stat) }
+#define EXEC_DR(Expressions, DebugRecName) { if (C4Config::Active().General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); Expressions }
 
 bool C4Game::Execute() // Returns true if the game is over
 {
@@ -951,7 +951,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	// Snapshot render-only previous tick positions before any simulation mutations this tick
 	PrepareRenderInterpolation();
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		Landscape.DoRelights();
 	}
@@ -966,7 +966,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	// Ticks
 	EXEC_DR(    Ticks();                                                , "Ticks")
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		// debugrec
 		AddDbgRec(RCT_DbgFrame, &FrameCounter, sizeof(int32_t));
@@ -1014,7 +1014,7 @@ bool C4Game::Execute() // Returns true if the game is over
 		C4ST_RESETPART
 	}
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "eGame", 6);
 		Landscape.DoRelights();
@@ -1318,7 +1318,7 @@ C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
 	{
 		return nullptr;
 	}
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		C4RCCreateObj rect;
 		memset(&rect, '\0', sizeof(rect));
@@ -1727,7 +1727,7 @@ void C4Game::PrepareRenderInterpolation()
 
 void C4Game::ExecObjects() // Every Tick1 by Execute
 {
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "ObjEx", 6);
 	}
@@ -1750,7 +1750,7 @@ void C4Game::ExecObjects() // Every Tick1 by Execute
 		}
 	}
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "ObjCC", 6);
 	}
@@ -1758,7 +1758,7 @@ void C4Game::ExecObjects() // Every Tick1 by Execute
 	// Cross check objects
 	Objects.CrossCheck();
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "ObjRs", 6);
 	}
@@ -1770,7 +1770,7 @@ void C4Game::ExecObjects() // Every Tick1 by Execute
 		Objects.ResortUnsorted();
 	}
 
-	if (Config.General.DebugRec)
+	if (C4Config::Active().General.DebugRec)
 	{
 		AddDbgRec(RCT_Block, "ObjRm", 6);
 	}
@@ -1811,7 +1811,7 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 		{
 			// Get loaded def or try to load def from file
 			if ((def = C4Id2Def(id))
-			 || (Definitions.Load(filename, C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem) && (def = C4Id2Def(id))) )
+			 || (Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&Application.SoundSystem) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
@@ -2021,7 +2021,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 		// Otherwise, for allied players we might want to draw player & crew names.
 		// Note that these two conditions are generally mutually-exclusive.
 		const bool drawPlayerAndCursorNames = (player->Number != player_nr) // Never for own player..
-			                               && (Config.Graphics.ShowCrewNames || Config.Graphics.ShowCrewCNames) // ..and if the settings allow it..
+			                               && (C4Config::Active().Graphics.ShowCrewNames || C4Config::Active().Graphics.ShowCrewCNames) // ..and if the settings allow it..
 			                               && !Hostile(player_nr, player->Number) && !player->IsInvisible(); // ..and of course only if applicable.
 		
 		if (!drawPlayerAndCursorNames && !drawCursorInfo)
@@ -2054,8 +2054,8 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 
 				// compose string
 				std::string text;
-				if (Config.Graphics.ShowCrewNames)
-				if (Config.Graphics.ShowCrewCNames)
+				if (C4Config::Active().Graphics.ShowCrewNames)
+				if (C4Config::Active().Graphics.ShowCrewCNames)
 				{
 					text = FormatString("%s (%s)", crew->GetName(), player->GetName());
 				}
@@ -2370,14 +2370,14 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
 		bool fOkay = true;
-		fOkay = sfcPic->SavePNG(Config.AtTempPath(C4CFN_TempTitle), false, false, false);
+		fOkay = sfcPic->SavePNG(C4Config::Active().AtTempPath(C4CFN_TempTitle), false, false, false);
 
 		std::string destFilename = FormatString("%s.png",C4CFN_ScenarioTitle);
 		if (!fOkay)
 		{
 			return false;
 		}
-		if (!group.Move(Config.AtTempPath(C4CFN_TempTitle),destFilename.c_str()))
+		if (!group.Move(C4Config::Active().AtTempPath(C4CFN_TempTitle),destFilename.c_str()))
 		{
 			return false;
 		}
@@ -2496,7 +2496,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	}
 
 	// Create savegame folder
-	if (!Config.General.CreateSaveFolder(Config.AtUserDataPath(C4CFN_Savegames), LoadResStr("IDS_GAME_SAVEGAMESTITLE")))
+	if (!C4Config::Active().General.CreateSaveFolder(C4Config::Active().AtUserDataPath(C4CFN_Savegames), LoadResStr("IDS_GAME_SAVEGAMESTITLE")))
 	{
 		Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 		return false;
@@ -2506,7 +2506,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	std::string save_folder;
 	for (uint32_t i = 0; i < SCharCount(DirectorySeparator, filename); i++)
 	{
-		save_folder = Config.AtUserDataPath(C4CFN_Savegames);
+		save_folder = C4Config::Active().AtUserDataPath(C4CFN_Savegames);
 		AppendBackslash(save_folder);
 		// Append filename up to the (i+1)-th directory separator
 		const char *folder_end = filename;
@@ -2515,7 +2515,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 			folder_end = std::strchr(folder_end, DirectorySeparator) + (j < i ? 1 : 0);
 		}
 		save_folder.append(filename, folder_end - filename);
-		if (!Config.General.CreateSaveFolder(save_folder.c_str(), title))
+		if (!C4Config::Active().General.CreateSaveFolder(save_folder.c_str(), title))
 		{
 			Log(LoadResStr("IDS_GAME_FAILSAVEGAME"));
 			return false;
@@ -2523,7 +2523,7 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	}
 
 	// Compose savegame filename
-	std::string save_path = FormatString("%s%c%s", Config.AtUserDataPath(C4CFN_Savegames), DirectorySeparator, filename);
+	std::string save_path = FormatString("%s%c%s", C4Config::Active().AtUserDataPath(C4CFN_Savegames), DirectorySeparator, filename);
 
 	// Must not be the scenario file that is currently open
 	if (ItemIdentical(ScenarioFilename.c_str(), save_path.c_str()))
@@ -2572,7 +2572,7 @@ bool C4Game::ReloadFile(const char *filepath)
 		return false;
 	}
 	C4PackCache::InvalidatePath(filepath);
-	const char *relative_path = Config.AtRelativePath(filepath);
+	const char *relative_path = C4Config::Active().AtRelativePath(filepath);
 	C4PackCache::InvalidatePath(relative_path);
 
 	// a definition? or part of a definition?
@@ -2582,7 +2582,7 @@ bool C4Game::ReloadFile(const char *filepath)
 		return ReloadDef(def->id);
 	}
 	// script?
-	if (C4AulScriptEngine::Active().ReloadScript(relative_path, Config.General.LanguageEx.c_str()))
+	if (C4AulScriptEngine::Active().ReloadScript(relative_path, C4Config::Active().General.LanguageEx.c_str()))
 	{
 		ReLinkScriptEngine();
 	}
@@ -2629,7 +2629,7 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Reload def
 	bool reload_succeeded;
-	if (Definitions.Reload(def, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem))
+	if (Definitions.Reload(def, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &Application.SoundSystem))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
@@ -2782,7 +2782,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		}
 
 		// file monitor
-		if (Config.Developer.AutoFileReload && Application.isEditor && !pFileMonitor)
+		if (C4Config::Active().Developer.AutoFileReload && Application.isEditor && !pFileMonitor)
 		{
 			pFileMonitor = std::make_unique<C4FileMonitor>(FileMonitorCallback);
 		}
@@ -2868,11 +2868,11 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(58);
 
 		// Scenario scripts (and local system.ocg)
-		C4AulScriptEngine::Active().GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		C4AulScriptEngine::Active().GameScript.Load(ScenarioFile, C4CFN_Script, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Map scripts
-		MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		MapScript.Load(ScenarioFile, C4CFN_MapScript, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Scenario objects
-		pScenarioObjectsScript->Load(ScenarioFile, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		pScenarioObjectsScript->Load(ScenarioFile, C4CFN_ScenarioObjectsScript, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// After defs to get overloading priority
 		if (!LoadAdditionalSystemGroup(ScenarioFile))
 		{
@@ -3096,7 +3096,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// Music
 		::Application.MusicSystem.InitForScenario(ScenarioFile);
 		::Application.MusicSystem.UpdateVolume();
-		if (::Config.Sound.RXMusic)
+		if (C4Config::Active().Sound.RXMusic)
 		{
 			// Play something that is not Frontend.mid
 			::Application.MusicSystem.Play();
@@ -3208,7 +3208,7 @@ bool C4Game::InitScriptEngine()
 		// host will be destroyed by script engine, so drop the references
 		C4ScriptHost *script_host = new C4ExtraScriptHost();
 		script_host->Reg2List(&C4AulScriptEngine::Active());
-		script_host->Load(File, filename.c_str(), Config.General.LanguageEx.c_str(), &MainSysLangStringTable);
+		script_host->Load(File, filename.c_str(), C4Config::Active().General.LanguageEx.c_str(), &MainSysLangStringTable);
 	}
 
 	// if it's a physical group: watch out for changes
@@ -3786,7 +3786,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 	if (SysGroup.OpenAsChild(&parent_group, C4CFN_System))
 	{
 		C4LangStringTable *local_strings = new C4LangStringTable();
-		Application.Languages.LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+		Application.Languages.LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 		// load custom scenario control definitions
 		if (SysGroup.FindEntry(C4CFN_PlayerControls))
 		{
@@ -3812,7 +3812,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 			// host will be destroyed by script engine, so drop the references
 			C4ScriptHost *script_host = new C4ExtraScriptHost();
 			script_host->Reg2List(&C4AulScriptEngine::Active());
-			script_host->Load(SysGroup, filename.c_str(), Config.General.LanguageEx.c_str(), local_strings);
+			script_host->Load(SysGroup, filename.c_str(), C4Config::Active().General.LanguageEx.c_str(), local_strings);
 		}
 		// if it's a physical group: watch out for changes
 		if (!SysGroup.IsPacked() && Game.pFileMonitor)
@@ -3857,25 +3857,25 @@ bool C4Game::InitKeyboard()
 
 	// fullscreen menu
 	Keys.clear(); Keys.emplace_back(K_LEFT);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Left(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Left(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_RIGHT);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Right(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Right(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_UP);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Up(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Up(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_DOWN);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Down(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Down(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_SPACE); Keys.emplace_back(K_RETURN);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Ok(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Ok(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_ESCAPE);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Cancel(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Cancel(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_SPACE);
-	if (Config.Controls.GamepadGuiControl) ControllerKeys::Any(Keys);
+	if (C4Config::Active().Controls.GamepadGuiControl) ControllerKeys::Any(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (Application.FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FilmNextPlayer",         KEYSCOPE_FilmView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
 
@@ -3923,7 +3923,7 @@ bool C4Game::InitKeyboard()
 void C4Game::UpdateLanguage()
 {
 	// Reload System.ocg string table
-	Application.Languages.LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, C4Config::Active().General.LanguageEx.c_str());
 }
 
 bool C4Game::InitPlayerControlSettings()
@@ -3954,7 +3954,7 @@ bool C4Game::InitPlayerControlUserSettings()
 	// Merge config control settings with user settings
 	PlayerControlUserAssignmentSets.Clear();
 	PlayerControlUserAssignmentSets.MergeFrom(PlayerControlDefaultAssignmentSets, C4PlayerControlAssignmentSet::MM_Inherit);
-	PlayerControlUserAssignmentSets.MergeFrom(Config.Controls.UserSets, C4PlayerControlAssignmentSet::MM_ConfigOverload);
+	PlayerControlUserAssignmentSets.MergeFrom(C4Config::Active().Controls.UserSets, C4PlayerControlAssignmentSet::MM_ConfigOverload);
 	PlayerControlUserAssignmentSets.ResolveRefs(&PlayerControlDefs);
 	return true;
 }
@@ -4028,7 +4028,7 @@ bool C4Game::DoGameOver()
 	}
 	// Immediately save config so mission access gained by this round is stored if the game crashes during shutdown
 	// or in a following round
-	Config.Save();
+	C4Config::Active().Save();
 	return true;
 }
 
@@ -4956,9 +4956,9 @@ void C4Game::SetDefaultGamma()
 	if (!Application.pDraw) return;
 	// Default gamma
 	Application.pDraw->ResetGamma();
-	Application.pDraw->SetGamma(float(Config.Graphics.Gamma) / 100.0,
-					float(Config.Graphics.Gamma) / 100.0,
-					float(Config.Graphics.Gamma) / 100.0,
+	Application.pDraw->SetGamma(float(C4Config::Active().Graphics.Gamma) / 100.0,
+					float(C4Config::Active().Graphics.Gamma) / 100.0,
+					float(C4Config::Active().Graphics.Gamma) / 100.0,
 					C4MaxGammaUserRamps);
 }
 
@@ -5008,7 +5008,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 		}
 	}
 	// This is a proplist. Resolve the language as the key.
-	for (int32_t lang_index = 0; std::optional<std::string_view> lang_section = GetSection(Config.General.LanguageEx, lang_index, ','); ++lang_index)
+	for (int32_t lang_index = 0; std::optional<std::string_view> lang_section = GetSection(C4Config::Active().General.LanguageEx, lang_index, ','); ++lang_index)
 	{
 		std::string lang_code(lang_section->substr(0, 2));
 		C4String *lang_string = C4StringTable::Active().FindString(lang_code.c_str());

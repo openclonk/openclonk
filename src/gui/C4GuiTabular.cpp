@@ -184,7 +184,7 @@ namespace C4GUI
 			// Arrow keys work if control is focused only
 			C4CustomKey::CodeList Keys;
 			Keys.emplace_back(K_UP);
-			if (Config.Controls.GamepadGuiControl)
+			if (C4Config::Active().Controls.GamepadGuiControl)
 			{
 				ControllerKeys::Up(Keys);
 			}
@@ -193,7 +193,7 @@ namespace C4GUI
 
 			Keys.clear();
 			Keys.emplace_back(K_DOWN);
-			if (Config.Controls.GamepadGuiControl)
+			if (C4Config::Active().Controls.GamepadGuiControl)
 			{
 				ControllerKeys::Down(Keys);
 			}

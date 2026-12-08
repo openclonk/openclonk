@@ -499,7 +499,7 @@ void C4StartupModsLocalModDiscovery::Execute()
 void C4StartupModsLocalModDiscovery::ExecuteDiscovery()
 {
 	// Check the mods directory for existing files.
-	const std::string path = std::string(Config.General.UserDataPath) + "mods";
+	const std::string path = std::string(C4Config::Active().General.UserDataPath) + "mods";
 	for (DirectoryIterator iter(path.c_str()); *iter; ++iter)
 	{
 		const std::string filename(*iter);
@@ -653,7 +653,7 @@ void C4StartupModsDownloader::ModInfo::CancelRequest()
 
 std::string C4StartupModsDownloader::ModInfo::GetPath()
 {
-	return std::string(Config.General.UserDataPath) + "mods" + DirectorySeparator + \
+	return std::string(C4Config::Active().General.UserDataPath) + "mods" + DirectorySeparator + \
 		modID + "_" + slug;
 }
 
@@ -1293,7 +1293,7 @@ C4StartupModsDlg::C4StartupModsDlg() : C4StartupDlg(LoadResStr("IDS_DLG_MODS")),
 
 std::string C4StartupModsDlg::GetBaseServerURL()
 {
-	std::string base = Config.Network.GetModDatabaseServerAddress();
+	std::string base = C4Config::Active().Network.GetModDatabaseServerAddress();
 	assert(!base.empty());
 	if (base.empty()) return base;
 	if (base.back() != '/')

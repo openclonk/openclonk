@@ -92,7 +92,7 @@ namespace C4GameLobby
 			{
 				// load desc
 				C4ComponentHost DefDesc;
-				if (Application.Languages.LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
+				if (Application.Languages.LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, C4Config::Active().General.LanguageEx.c_str()))
 					pDescBox->AddTextLine(DefDesc.GetData(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
 				else
 					pDescBox->AddTextLine(Game.ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
@@ -399,7 +399,7 @@ namespace C4GameLobby
 		// already started? then abort
 		if (eCountdownState) { Application.Network.AbortLobbyCountdown(); return; }
 		// otherwise start, utilizing correct countdown time
-		Start(Config.Lobby.CountdownTime);
+		Start(C4Config::Active().Lobby.CountdownTime);
 	}
 
 	void MainDlg::Start(int32_t iCountdownTime)
@@ -410,7 +410,7 @@ namespace C4GameLobby
 			if (Game.PlayerInfos.FindUnassociatedRestoreInfo(Game.RestorePlayerInfos))
 			{
 				const char *szMsg = LoadResStr("IDS_MSG_NOTALLSAVEGAMEPLAYERSHAVE");
-				if (!GetScreen()->ShowMessageModal(szMsg, LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_SavegamePlayer, &Config.Startup.HideMsgPlrNoTakeOver))
+				if (!GetScreen()->ShowMessageModal(szMsg, LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnYesNo, C4GUI::Ico_SavegamePlayer, &C4Config::Active().Startup.HideMsgPlrNoTakeOver))
 					return;
 			}
 
@@ -611,7 +611,7 @@ namespace C4GameLobby
 			return;
 		}
 		// join!
-		Application.Network.Players.JoinLocalPlayer(Config.AtRelativePath(szFilename));
+		Application.Network.Players.JoinLocalPlayer(C4Config::Active().AtRelativePath(szFilename));
 	}
 
 	void MainDlg::OnTabPlayers(C4GUI::Control *btn)
