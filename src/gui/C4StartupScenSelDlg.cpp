@@ -298,7 +298,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 	while (rContainer.GetFirst()) delete rContainer.GetFirst();
 	// create background image
 	if (!fUseFullscreenMap)
-		rContainer.AddElement(new MapPic(rcfBG, fctBackgroundPicture));
+		rContainer.EmplaceElement<MapPic>(rcfBG, fctBackgroundPicture);
 	else
 	{
 		pMainDlg->SetBackground(&fctBackgroundPicture);
@@ -311,7 +311,7 @@ void C4MapFolderData::CreateGUIElements(C4StartupScenSelDlg *pMainDlg, C4GUI::Wi
 		if (!*szPassword || IsModule(Config.General.MissionAccess, szPassword))
 		{
 			// ACCESS TO GFX GRANTED: draw it
-			rContainer.AddElement(new MapPic(pGfx->rcfOverlayPos, pGfx->fctOverlay));
+			rContainer.EmplaceElement<MapPic>(pGfx->rcfOverlayPos, pGfx->fctOverlay);
 		}
 	}
 	// create buttons for scenarios

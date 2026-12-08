@@ -888,7 +888,7 @@ namespace C4GUI
 		const int32_t iGroupY = iOrgY + iPadTop;
 		// place icon, vertically centered next to the text block
 		C4Rect rcIcon(iGroupX, iGroupY + (iGroupHgt - C4GUI_IconHgt) / 2, C4GUI_IconWdt, C4GUI_IconHgt);
-		AddElement(new Icon(rcIcon, icoIcon));
+		EmplaceElement<Icon>(rcIcon, icoIcon);
 		// place message label
 		const int32_t iBlockX = iGroupX + C4GUI_IconWdt + iIconGap, iBlockY = iGroupY + (iGroupHgt - iBlockHgt) / 2;
 		Label *pLblMessage = new Label("", C4Rect(iBlockX, iBlockY, iBlockWdt, iMsgHeight), ALeft, C4GUI_MessageFontClr, &rUseFont, false);

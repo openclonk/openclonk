@@ -255,8 +255,8 @@ C4StartupAboutDlg::C4StartupAboutDlg() : C4StartupDlg(LoadResStr("IDS_DLG_ABOUT"
 	btn->SetToolTip(LoadResStr("IDS_DESC_CHECKONLINEFORNEWVERSIONS"));
 #endif
 
-	AddElement(new C4GUI::Label("'Clonk' is a registered trademark of Matthes Bender.",
-		caButtons.GetFromBottom(rUseFont.GetLineHeight())));
+	EmplaceElement<C4GUI::Label>("'Clonk' is a registered trademark of Matthes Bender.",
+		caButtons.GetFromBottom(rUseFont.GetLineHeight()));
 
 	C4GUI::ComponentAligner caDevelopers(caMain.GetFromTop(caMain.GetHeight() * 1/2), 0,0, false);
 	C4GUI::ComponentAligner caContributors(caMain.GetFromTop(caMain.GetHeight()), 0,0, false);

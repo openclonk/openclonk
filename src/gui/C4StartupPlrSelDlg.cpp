@@ -1328,7 +1328,7 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	AddElement(pLbl);
 	caMain.ExpandTop(-BetweenElementDist);
 	// place name label
-	AddElement(new C4GUI::Label(LoadResStr("IDS_CTL_NAME2"), caMain.GetFromTop(pSmallFont->GetLineHeight()), ALeft, C4StartupFontClr, pSmallFont, false));
+	EmplaceElement<C4GUI::Label>(LoadResStr("IDS_CTL_NAME2"), caMain.GetFromTop(pSmallFont->GetLineHeight()), ALeft, C4StartupFontClr, pSmallFont, false);
 	// place name edit
 	pNameEdit = new C4GUI::Edit(caMain.GetFromTop(C4GUI::Edit::GetCustomEditHeight(pUseFont)));
 	pNameEdit->SetFont(pUseFont);
@@ -1346,10 +1346,10 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	C4GUI::ComponentAligner caColorArea(caMain.GetFromTop(iControlPicSize + BetweenElementDist + label_hgt), 2, 0);
 	C4GUI::ComponentAligner caPictureArea(caColorArea.GetFromRight(iControlPicSize, iControlPicSize + BetweenElementDist + label_hgt), 2,0);
 	caColorArea.ExpandLeft(2);
-	AddElement(new C4GUI::Label(FormatString("%s:", LoadResStr("IDS_CTL_COLOR")).c_str(), caColorArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false));
+	EmplaceElement<C4GUI::Label>(FormatString("%s:", LoadResStr("IDS_CTL_COLOR")).c_str(), caColorArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false);
 	caColorArea.ExpandTop(-BetweenElementDist);
 	// place picture label
-	AddElement(new C4GUI::Label(LoadResStr("IDS_CTL_PICTURE"), caPictureArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false));
+	EmplaceElement<C4GUI::Label>(LoadResStr("IDS_CTL_PICTURE"), caPictureArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false);
 	caPictureArea.ExpandTop(-BetweenElementDist);
 	// place color controls
 	C4GUI::Button *pBtn; const char *szTip;
@@ -1372,10 +1372,10 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	// place control label
 	C4GUI::ComponentAligner caControlArea(caMain.GetFromTop(iControlPicSize + label_hgt + BetweenElementDist), 0,0, false);
 	C4GUI::ComponentAligner caSkinArea(caControlArea.GetFromRight(iControlPicSize + label_hgt + BetweenElementDist), 0,0, false);
-	AddElement(new C4GUI::Label(FormatString("%s:", LoadResStr("IDS_CTL_CONTROL")).c_str(), caControlArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false));
+	EmplaceElement<C4GUI::Label>(FormatString("%s:", LoadResStr("IDS_CTL_CONTROL")).c_str(), caControlArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false);
 	caControlArea.ExpandTop(-BetweenElementDist);
 	// place clonk style label
-	AddElement(new C4GUI::Label(LoadResStr("IDS_CTL_CLONKSKIN"), caSkinArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false));
+	EmplaceElement<C4GUI::Label>(LoadResStr("IDS_CTL_CLONKSKIN"), caSkinArea.GetFromTop(label_hgt), ALeft, C4StartupFontClr, pSmallFont, false);
 	caSkinArea.ExpandTop(-BetweenElementDist);
 	// place control controls
 	C4GUI::ComponentAligner caControl(caControlArea.GetFromTop(iControlPicSize), 2,0);

@@ -148,7 +148,7 @@ void C4FileSelDlg::InitElements()
 	{
 		C4GUI::ComponentAligner caLocations(caUpperArea.GetFromTop(C4GUI::ComboBox::GetDefaultHeight() + 2*C4GUI_DefDlgSmallIndent), C4GUI_DefDlgIndent,C4GUI_DefDlgSmallIndent, false);
 		std::string sText(LoadResStr("IDS_TEXT_LOCATION"));
-		AddElement(new C4GUI::Label(sText.c_str(), caLocations.GetFromLeft(pUseFont->GetTextWidth(sText.c_str())), ALeft));
+		EmplaceElement<C4GUI::Label>(sText.c_str(), caLocations.GetFromLeft(pUseFont->GetTextWidth(sText.c_str())), ALeft);
 		pLocationComboBox = new C4GUI::ComboBox(caLocations.GetAll());
 		pLocationComboBox->SetComboCB(new C4GUI::ComboBox_FillCallback<C4FileSelDlg>(this, &C4FileSelDlg::OnLocationComboFill, &C4FileSelDlg::OnLocationComboSelChange));
 		pLocationComboBox->SetText(pLocations[0].sName.c_str());

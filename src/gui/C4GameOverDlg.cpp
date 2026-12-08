@@ -110,7 +110,7 @@ void C4GoalDisplay::SetGoals(const C4IDList &rAllGoals, const C4IDList &rFulfill
 		{
 			C4ID idGoal = rAllGoals.GetID(iGoal);
 			bool fFulfilled = !!rFulfilledGoals.GetIDCount(idGoal, 1);
-			AddElement(new GoalPicture(caGoalArea.GetGridCell(iCol, iColCount, iRow, iRowCount), idGoal, fFulfilled));
+			EmplaceElement<GoalPicture>(caGoalArea.GetGridCell(iCol, iColCount, iRow, iRowCount), idGoal, fFulfilled);
 		}
 	}
 }

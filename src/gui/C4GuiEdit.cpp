@@ -740,7 +740,7 @@ namespace C4GUI
 			caMain.ExpandLeft(-2);
 			rcEdit = caMain.GetAll();
 		}
-		AddElement(new Label(szName, rcLabel, ALeft, dwTextClr, pUseFont, false));
+		EmplaceElement<Label>(szName, rcLabel, ALeft, dwTextClr, pUseFont, false);
 		AddElement(pEdit = new C4GUI::Edit(rcEdit, false));
 		pEdit->SetFont(pUseFont);
 		if (szPrefText) pEdit->InsertText(szPrefText, false);
