@@ -16,18 +16,6 @@ Read for any `Script.c`, `Map.c`, `Objects.c` or `System.ocg/*.c` change. Next: 
 - For scenario-only modifications to existing definitions, place `#appendto DefinitionID` in the scenario's `System.ocg`. Avoid `#appendto *` unless the change truly applies to every definition.
 - Do not remove an object and then call more methods on it. Treat stored object references as nullable after removal. Guard delayed work against vanished targets.
 
-```c
-func RewardForSize(int pieces)
-{
-    if (pieces >= 70) return 60;
-    if (pieces >= 50) return 40;
-    if (pieces >= 20) return 10;
-    return 0;
-}
-```
-
-This pure function is suitable for a fast script test; object movement, material queries and UI require engine context. Read [testing](testing.md) before calling a lightweight parse result a gameplay pass.
-
 ## Find the exact contract
 
 | Question | Source |
