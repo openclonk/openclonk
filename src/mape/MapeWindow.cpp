@@ -120,6 +120,7 @@ MapeWindow::MapeWindow(const QStringList &args, QWidget *parent)
 	setWindowIcon(QIcon(QStringLiteral(":/mape/ocs.ico")));
 	resize(800, 600);
 	applyPreferences();
+	fileIsLatin1_ = false;
 	setCurrentFilePath(QString());
 	codeEditor_->setFocus();
 
@@ -237,7 +238,8 @@ bool MapeWindow::openFile(const QString &filepath)
 	const QByteArray raw = file.readAll();
 	QStringDecoder utf8Decoder(QStringDecoder::Utf8);
 	QString text = utf8Decoder.decode(raw);
-	if (utf8Decoder.hasError())
+	fileIsLatin1_ = utf8Decoder.hasError();
+	if (fileIsLatin1_)
 	{
 		text = QString::fromLatin1(raw);
 	}
@@ -265,7 +267,9 @@ bool MapeWindow::saveFile(const QString &filepath)
 		return false;
 	}
 
-	const QByteArray data = codeEditor_->toPlainText().toUtf8();
+	const QByteArray data = fileIsLatin1_
+		? codeEditor_->toPlainText().toLatin1()
+		: codeEditor_->toPlainText().toUtf8();
 	if (file.write(data) != data.size())
 	{
 		QMessageBox::critical(this, tr("Save Error"),
@@ -293,6 +297,7 @@ void MapeWindow::onFileNew()
 	if (!confirmClose())
 		return;
 
+	fileIsLatin1_ = false;
 	setCurrentFilePath(QString());
 	codeEditor_->clear();
 	codeEditor_->document()->setModified(false);
@@ -360,6 +365,7 @@ void MapeWindow::onMaterialGroupActivated(C4Group *materialGroup, C4Group *overl
 	QString err;
 	if (!engine_.loadMaterials(*materialGroup, overloadGroup, rootGroup, &err))
 	{
+		matTexView_->updateFromEngine(engine_);
 		QMessageBox::critical(this, tr("Material Load Error"), err);
 		return;
 	}

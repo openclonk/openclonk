@@ -50,8 +50,8 @@ namespace MapeLog
 {
 	namespace
 	{
-		std::string first_log;
-		unsigned int n_logs = 0;
+		thread_local std::string first_log;
+		thread_local unsigned int n_logs = 0;
 	}
 
 	void Clear()

@@ -192,7 +192,7 @@ bool MapeEngine::loadTexturesFromGroupLocked(C4Group &group, QString *errorOut)
 	std::string filenameStr;
 	while (group.FindNextEntry("*", &filenameStr))
 	{
-		const QString entryName = QString::fromLocal8Bit(filenameStr.c_str());
+		const QString entryName = QString::fromUtf8(filenameStr.c_str());
 		QString matchedSuffix;
 		for (const QString &suffix : suffixes)
 		{
@@ -215,7 +215,7 @@ bool MapeEngine::loadTexturesFromGroupLocked(C4Group &group, QString *errorOut)
 		{
 			if (errorOut)
 				*errorOut = QStringLiteral("Failed to load texture '%1': %2")
-					.arg(entryName, QString::fromLocal8Bit(group.GetError()));
+					.arg(entryName, QString::fromUtf8(group.GetError()));
 			return false;
 		}
 
@@ -271,6 +271,12 @@ bool MapeEngine::loadMaterials(C4Group &materialGroup, C4Group *overloadGroup, C
 	if (overloadMaterials && overloadGroup)
 	{
 		impl_->materialMap.Load(*overloadGroup);
+	}
+	if (impl_->materialMap.Num == 0)
+	{
+		if (errorOut)
+			*errorOut = QStringLiteral("No materials found in Material.ocg");
+		return false;
 	}
 
 	if (!loadTexturesFromGroupLocked(materialGroup, errorOut))
@@ -431,7 +437,7 @@ MapeRenderResult MapeEngine::renderMap(const MapeRenderRequest &request)
 
 			outWidth = static_cast<unsigned int>(outFg->Wdt);
 			outHeight = static_cast<unsigned int>(outFg->Hgt);
-			inRowstride = outWidth;
+			inRowstride = static_cast<unsigned int>(outFg->Pitch);
 			mapData = std::move(outFg->Bits);
 			outFg->ReleaseBuffer();
 		}
@@ -454,8 +460,8 @@ MapeRenderResult MapeEngine::renderMap(const MapeRenderRequest &request)
 					throw std::runtime_error("For algo=script overlays to work, save the file first at the location of the Script.c file");
 
 				QFileInfo scriptInfo(request.scriptPath);
-				const QByteArray dirBytes = scriptInfo.absolutePath().toLocal8Bit();
-				const QByteArray baseBytes = scriptInfo.fileName().toLocal8Bit();
+				const QByteArray dirBytes = scriptInfo.absolutePath().toUtf8();
+				const QByteArray baseBytes = scriptInfo.fileName().toUtf8();
 
 				C4Group fileGroup;
 				if (!fileGroup.Open(dirBytes.constData()))

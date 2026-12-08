@@ -52,7 +52,7 @@ namespace
 		if (group.IsPacked())
 			return false;
 
-		const QString groupDir = QString::fromLocal8Bit(group.GetFullName().c_str());
+		const QString groupDir = QString::fromUtf8(group.GetFullName().c_str());
 		return QFileInfo(QDir(groupDir), name).isDir();
 	}
 } // namespace
@@ -133,7 +133,7 @@ void MapeDiskView::populateRoot()
 
 	for (const std::string &entry : entries)
 	{
-		const QString name = QString::fromLocal8Bit(entry.c_str());
+		const QString name = QString::fromUtf8(entry.c_str());
 		if (!IsChildGroupOrFolder(*rootGroup_, name))
 			continue;
 
@@ -166,12 +166,12 @@ C4Group *MapeDiskView::ensureGroupOpen(QTreeWidgetItem *item, QString *errorOut)
 	if (item->data(0, kIsDriveRole).toBool())
 	{
 		const QString drivePath = name + QLatin1Char('\\');
-		const QByteArray pathBytes = drivePath.toLocal8Bit();
+		const QByteArray pathBytes = drivePath.toUtf8();
 		if (!group->Open(pathBytes.constData()))
 		{
 			if (errorOut)
 				*errorOut = QStringLiteral("Could not open '%1': %2")
-					.arg(drivePath, QString::fromLocal8Bit(group->GetError()));
+					.arg(drivePath, QString::fromUtf8(group->GetError()));
 			return nullptr;
 		}
 	}
@@ -181,12 +181,12 @@ C4Group *MapeDiskView::ensureGroupOpen(QTreeWidgetItem *item, QString *errorOut)
 		if (!parentGroup)
 			return nullptr;
 
-		const QByteArray nameBytes = name.toLocal8Bit();
+		const QByteArray nameBytes = name.toUtf8();
 		if (!group->OpenAsChild(parentGroup, nameBytes.constData()))
 		{
 			if (errorOut)
 				*errorOut = QStringLiteral("Could not open '%1': %2")
-					.arg(name, QString::fromLocal8Bit(group->GetError()));
+					.arg(name, QString::fromUtf8(group->GetError()));
 			return nullptr;
 		}
 	}
@@ -224,7 +224,7 @@ bool MapeDiskView::loadChildren(QTreeWidgetItem *item, QString *errorOut)
 
 	for (const std::string &entry : entries)
 	{
-		const QString name = QString::fromLocal8Bit(entry.c_str());
+		const QString name = QString::fromUtf8(entry.c_str());
 		if (!IsChildGroupOrFolder(*group, name))
 			continue;
 

@@ -120,7 +120,7 @@ jobs:
       - name: Build
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH="$PWD/sdl3" $CMAKE_LAUNCHERS
-          cmake --build build --target openclonk
+          cmake --build build --target openclonk mape
           ccache -s
       - name: Check that the editor was built
         # Without Qt 6, CMake quietly builds the game without the editor

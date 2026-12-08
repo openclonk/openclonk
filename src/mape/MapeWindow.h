@@ -85,6 +85,7 @@ private:
 	bool rendering_ = false;
 	bool rerenderPending_ = false;
 	bool suppressRender_ = false;
+	bool fileIsLatin1_ = false;
 };
 
 #endif // INC_MAPE_WINDOW_H

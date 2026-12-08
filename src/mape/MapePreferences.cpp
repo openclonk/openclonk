@@ -39,9 +39,9 @@ void MapePreferences::load(QSettings &settings)
 	bracketMatching = settings.value(QStringLiteral("bracket_matching"), true).toBool();
 	fixedSeed = settings.value(QStringLiteral("fixed_seed"), false).toBool();
 	randomSeed = settings.value(QStringLiteral("random_seed"), 0u).toUInt();
-	mapWidth = std::clamp(settings.value(QStringLiteral("map_width"), 200u).toUInt(), 1u, 2000u);
-	mapHeight = std::clamp(settings.value(QStringLiteral("map_height"), 100u).toUInt(), 1u, 2000u);
-	mapZoom = std::clamp(settings.value(QStringLiteral("map_zoom"), 1.0).toDouble(), 0.1, 10.0);
+	mapWidth = std::clamp(settings.value(QStringLiteral("map_width"), 200u).toUInt(), 50u, 500u);
+	mapHeight = std::clamp(settings.value(QStringLiteral("map_height"), 100u).toUInt(), 50u, 500u);
+	mapZoom = std::clamp(settings.value(QStringLiteral("map_zoom"), 1.0).toDouble(), 0.2, 5.0);
 }
 
 void MapePreferences::save(QSettings &settings) const
@@ -117,17 +117,17 @@ MapePreferencesDialog::MapePreferencesDialog(const MapePreferences &prefs, QWidg
 	mapForm->addRow(tr("Random seed:"), randomSeedSpin_);
 
 	mapWidthSpin_ = new QSpinBox(mapGroup);
-	mapWidthSpin_->setRange(1, 2000);
+	mapWidthSpin_->setRange(50, 500);
 	mapWidthSpin_->setValue(static_cast<int>(prefs.mapWidth));
 	mapForm->addRow(tr("Map width:"), mapWidthSpin_);
 
 	mapHeightSpin_ = new QSpinBox(mapGroup);
-	mapHeightSpin_->setRange(1, 2000);
+	mapHeightSpin_->setRange(50, 500);
 	mapHeightSpin_->setValue(static_cast<int>(prefs.mapHeight));
 	mapForm->addRow(tr("Map height:"), mapHeightSpin_);
 
 	mapZoomSpin_ = new QDoubleSpinBox(mapGroup);
-	mapZoomSpin_->setRange(0.1, 10.0);
+	mapZoomSpin_->setRange(0.2, 5.0);
 	mapZoomSpin_->setSingleStep(0.1);
 	mapZoomSpin_->setDecimals(2);
 	mapZoomSpin_->setValue(prefs.mapZoom);

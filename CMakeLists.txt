@@ -1267,7 +1267,7 @@ endif()
 if(TARGET Qt6::Widgets AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	qt6_add_resources(mape_resources "src/mape/mape.qrc")
 	add_executable(mape ${MAPE_BASE_SOURCES} ${MAPE_SOURCES} ${mape_resources})
-	set_property(TARGET mape PROPERTY FOLDER "Utilities")
+	set_target_properties(mape PROPERTIES AUTOMOC ON FOLDER "Utilities")
 	target_link_libraries(mape PRIVATE
 		Qt6::Widgets
 		libmisc

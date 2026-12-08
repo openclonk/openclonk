@@ -183,12 +183,15 @@ void MapeHighlighter::highlightBlock(const QString &text)
 	setCurrentBlockState(0);
 
 	int startIndex = 0;
-	if (previousBlockState() != 1)
+	bool inContinuedComment = (previousBlockState() == 1);
+	if (!inContinuedComment)
 		startIndex = static_cast<int>(text.indexOf(commentStartExpr_));
 
 	while (startIndex >= 0)
 	{
-		const QRegularExpressionMatch endMatch = commentEndExpr_.match(text, startIndex + 2);
+		const int searchFrom = inContinuedComment ? startIndex : startIndex + 2;
+		inContinuedComment = false;
+		const QRegularExpressionMatch endMatch = commentEndExpr_.match(text, searchFrom);
 		const int endIndex = endMatch.hasMatch() ? static_cast<int>(endMatch.capturedStart()) : -1;
 		int commentLength = 0;
 		if (endIndex == -1)

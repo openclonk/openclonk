@@ -73,6 +73,8 @@ void MapeCodeEditor::applyPreferences(const MapePreferences &prefs)
 
 	lineNumberArea_->setVisible(prefs_.lineNumbers);
 	updateLineNumberAreaWidth(0);
+	const QRect cr = contentsRect();
+	lineNumberArea_->setGeometry(QRect(cr.left(), cr.top(), lineNumberAreaWidth(), cr.height()));
 	updateExtraSelections();
 }
 

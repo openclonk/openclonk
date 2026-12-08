@@ -154,8 +154,6 @@ WindowsGamesExplorer.xml
 # Mape
 ./mape
 /mape
-mape-icons.h
-mape-resource.c
 
 
 # Packed groups created directly in root path
