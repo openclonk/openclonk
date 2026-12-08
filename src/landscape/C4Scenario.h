@@ -260,10 +260,8 @@ public:
 	std::string name;          // section name
 	std::string temp_filename; // filename of data file if in temp dir; empty if none
 	std::string filename;      // filename of section in scenario file; empty if none
-	bool fModified;       // if set, the file is temp and contains runtime landscape and/or object data
-	class C4ScenarioObjectsScriptHost *pObjectScripts; // points to loaded script file for section Objects.c
-
-	C4ScenarioSection *pNext; // next member of linked list
+	bool fModified{false};       // if set, the file is temp and contains runtime landscape and/or object data
+	class C4ScenarioObjectsScriptHost *pObjectScripts{nullptr}; // points to loaded script file for section Objects.c
 
 public:
 	bool ScenarioLoad(const char *szFilename, bool is_temp_file);  // called when scenario is loaded: extract to temp store

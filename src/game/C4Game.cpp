@@ -356,11 +356,8 @@ void C4Game::CloseScenario()
 	// clear scenario section
 	// this removes any temp files, which may yet need to be used by any future features
 	// so better don't do this too early (like, in C4Game::Clear)
-	if (pScenarioSections)
-	{
-		delete pScenarioSections;
-		pScenarioSections = pCurrentScenarioSection = nullptr;
-	}
+	ScenarioSections.clear();
+	pCurrentScenarioSection = nullptr;
 }
 
 
@@ -1905,7 +1902,8 @@ void C4Game::Default()
 	TransferZones.Default();
 	GroupSet.Default();
 	pParentGroup = nullptr;
-	pScenarioSections = pCurrentScenarioSection = nullptr;
+	ScenarioSections.clear();
+	pCurrentScenarioSection = nullptr;
 	CurrentScenarioSection.clear();
 	fResortAnyObject = false;
 	pNetworkStatistics.reset();
@@ -3741,12 +3739,13 @@ bool C4Game::LoadScenarioComponents()
 			return false;
 		}
 		// load this section into temp store
-		C4ScenarioSection *pSection = new C4ScenarioSection(section_name.c_str());
-		if (!pSection->ScenarioLoad(filename.c_str(), false))
+		auto section = std::make_unique<C4ScenarioSection>(section_name.c_str());
+		if (!section->ScenarioLoad(filename.c_str(), false))
 		{
 			LogFatal(FormatString(LoadResStr("IDS_ERR_SCENSECTION"), filename.c_str()).c_str());
 			return false;
 		}
+		ScenarioSections.push_back(std::move(section));
 	}
 	// Success
 	return true;
@@ -4420,61 +4419,38 @@ void C4Game::OnKeyboardLayoutChanged()
 bool C4Game::CreateSectionFromTempFile(const char *section_name, const char *temp_filename)
 {
 	// Remove existing (temp) section of same name
-	C4ScenarioSection *existing_section = pScenarioSections;
-	C4ScenarioSection *prev = nullptr;
-	while (existing_section)
-	{
-		if (SEqualNoCase(existing_section->name.c_str(), section_name))
-		{
-			break;
-		}
-		else
-		{
-			existing_section = (prev = existing_section)->pNext;
-		}
-	}
+	auto existing_it = std::find_if(ScenarioSections.begin(), ScenarioSections.end(),
+		[section_name](const auto &sect) { return SEqualNoCase(sect->name.c_str(), section_name); });
 	bool deleted_current_section = false;
-	if (existing_section)
+	if (existing_it != ScenarioSections.end())
 	{
+		C4ScenarioSection *existing_section = existing_it->get();
 		deleted_current_section = (existing_section == pCurrentScenarioSection);
 		if (deleted_current_section)
 		{
 			pCurrentScenarioSection = nullptr;
 			pScenarioObjectsScript = nullptr;
 		}
-		if (existing_section->pObjectScripts)
-		{
-			delete existing_section->pObjectScripts;
-		}
-		if (prev)
-		{
-			prev->pNext = existing_section->pNext;
-		}
-		else
-		{
-			pScenarioSections = existing_section->pNext;
-		}
-		existing_section->pNext = nullptr;
-		delete existing_section;
+		delete existing_section->pObjectScripts;
+		ScenarioSections.erase(existing_it);
 	}
 	// Create new (temp) section
-	C4ScenarioSection *new_section = new C4ScenarioSection(section_name);
+	auto new_section = std::make_unique<C4ScenarioSection>(section_name);
 	if (!new_section->ScenarioLoad(temp_filename, true))
 	{
-		pScenarioSections = new_section->pNext;
-		new_section->pNext = nullptr;
-		delete new_section;
 		return false;
 	}
+	C4ScenarioSection *new_section_ptr = new_section.get();
+	ScenarioSections.push_back(std::move(new_section));
 	// Re-Link current section into newly created section
 	if (deleted_current_section)
 	{
-		pCurrentScenarioSection = new_section;
-		pScenarioObjectsScript = new_section->pObjectScripts;
+		pCurrentScenarioSection = new_section_ptr;
+		pScenarioObjectsScript = new_section_ptr->pObjectScripts;
 	}
 	// Link new Objects.c (or re-link because old Objects.c was removed)
 	ReLinkScriptEngine();
-	return !!new_section;
+	return true;
 }
 
 bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
@@ -4493,20 +4469,18 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		{
 			CurrentScenarioSection = C4ScenSect_Main;
 		}
-		pCurrentScenarioSection = new C4ScenarioSection(CurrentScenarioSection.c_str());
+		ScenarioSections.push_back(std::make_unique<C4ScenarioSection>(CurrentScenarioSection.c_str()));
+		pCurrentScenarioSection = ScenarioSections.back().get();
 		pCurrentScenarioSection->pObjectScripts = Game.pScenarioObjectsScript;
 	}
 	// find section to load
-	C4ScenarioSection *section_to_load = pScenarioSections;
-	while (section_to_load)
+	C4ScenarioSection *section_to_load = nullptr;
+	for (const auto &sect : ScenarioSections)
 	{
-		if (SEqualNoCase(section_to_load->name.c_str(), section_name))
+		if (SEqualNoCase(sect->name.c_str(), section_name))
 		{
+			section_to_load = sect.get();
 			break;
-		}
-		else
-		{
-			section_to_load = section_to_load->pNext;
 		}
 	}
 	if (!section_to_load)

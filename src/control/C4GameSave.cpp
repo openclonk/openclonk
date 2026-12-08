@@ -116,13 +116,14 @@ bool C4GameSave::SaveCore()
 bool C4GameSave::SaveScenarioSections()
 {
 	// any scenario sections?
-	if (!Game.pScenarioSections) return true;
+	if (Game.ScenarioSections.empty()) return true;
 	// prepare section filename
 	int iWildcardPos = SCharPos('*', C4CFN_ScenarioSections);
 	std::string fn;
 	// save all modified sections
-	for (C4ScenarioSection *pSect = Game.pScenarioSections; pSect; pSect = pSect->pNext)
+	for (const auto &sect : Game.ScenarioSections)
 	{
+		C4ScenarioSection *pSect = sect.get();
 		// compose section filename
 		fn.assign(C4CFN_ScenarioSections, iWildcardPos);
 		fn += pSect->name;

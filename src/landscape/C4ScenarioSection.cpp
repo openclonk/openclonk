@@ -27,27 +27,12 @@
 const char *C4ScenSect_Main = "main";
 
 C4ScenarioSection::C4ScenarioSection(const char *szName)
+	: name(szName)
 {
-	// copy name
-	name = szName;
-	// zero fields
-	fModified = false;
-	pObjectScripts = nullptr;
-	// link into main list
-	pNext = Game.pScenarioSections;
-	Game.pScenarioSections = this;
 }
 
 C4ScenarioSection::~C4ScenarioSection()
 {
-	// del following scenario sections
-	while (pNext)
-	{
-		C4ScenarioSection *pDel = pNext;
-		pNext = pNext->pNext;
-		pDel->pNext = nullptr;
-		delete pDel;
-	}
 	// del temp file
 	if (!temp_filename.empty())
 	{

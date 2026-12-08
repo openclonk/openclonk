@@ -91,7 +91,8 @@ public:
 	C4Group             *pParentGroup;
 	C4Extra             Extra;
 	class C4ScenarioObjectsScriptHost *pScenarioObjectsScript;
-	C4ScenarioSection   *pScenarioSections, *pCurrentScenarioSection;
+	std::vector<std::unique_ptr<C4ScenarioSection>> ScenarioSections;
+	C4ScenarioSection   *pCurrentScenarioSection{nullptr};
 	C4PlayerControlDefs PlayerControlDefs;
 	C4PlayerControlAssignmentSets PlayerControlUserAssignmentSets, PlayerControlDefaultAssignmentSets;
 	C4Scoreboard        Scoreboard;
