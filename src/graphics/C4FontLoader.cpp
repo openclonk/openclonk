@@ -240,12 +240,12 @@ public:
 			throw std::runtime_error(std::string("Cannot load ") + FontFaceName + ": " + FormatString("%d",e).c_str());
 #endif
 	}
-	CStdVectorFont(StdBuf & Data) : Data(Data), RefCnt(1)
+	CStdVectorFont(const StdBuf & FontData) : Data(FontData), RefCnt(1)
 	{
 		// Initialize Freetype
 		if (FT_Init_FreeType(&library))
 			throw std::runtime_error("Cannot init Freetype");
-		// Load the font
+		// Load the font from our own copy: FreeType keeps reading the buffer as long as the face exists
 		FT_Error e;
 		if ((e=FT_New_Memory_Face(library, static_cast<const FT_Byte *>(Data.getData()), Data.getSize(), 0, &face)))
 			throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).c_str());
