@@ -113,7 +113,7 @@ bool C4MapFolderData::Load(C4Group &hGroup, C4ScenarioListLoader::Folder *pScenL
 	Clear();
 	// load localization info
 	C4LangStringTable LangTable;
-	bool fHasLangTable = C4Language::LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+	bool fHasLangTable = Application.Languages.LoadComponentHost(&LangTable, hGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 	// load core data
 	std::optional<std::string> Buf = hGroup.LoadEntryString(C4CFN_MapFolderData);
 	if (!Buf) return false;
@@ -456,7 +456,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 			return false;
 		// Load entry name
 		C4ComponentHost DefNames;
-		if (C4Language::LoadComponentHost(&DefNames, Group, C4CFN_Title, Config.General.LanguageEx.c_str()))
+		if (Application.Languages.LoadComponentHost(&DefNames, Group, C4CFN_Title, Config.General.LanguageEx.c_str()))
 			if (std::optional<std::string> LanguageName = DefNames.GetLanguageString(Config.General.LanguageEx.c_str()))
 			{
 				sName = std::move(*LanguageName);
@@ -501,7 +501,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 	{
 		// load desc
 		C4ComponentHost DefDesc;
-		if (C4Language::LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
+		if (Application.Languages.LoadComponentHost(&DefDesc, Group, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
 		{
 			sDesc = DefDesc.GetDataBuf();
 		}
@@ -673,7 +673,7 @@ bool C4ScenarioListLoader::Scenario::LoadCustomPre(C4Group &rGrp)
 		rGrp.PreCacheEntries(C4CFN_AnyScriptStringTbl, true);
 		rGrp.PreCacheEntries(C4CFN_ScenarioParameterDefs, true);
 		C4LangStringTable ScenarioLangStringTable;
-		C4Language::LoadComponentHost(&ScenarioLangStringTable, rGrp, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+		Application.Languages.LoadComponentHost(&ScenarioLangStringTable, rGrp, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 		ParameterDefs.Load(rGrp, &ScenarioLangStringTable);
 		// achievement images: Loaded from this entry and parent folder
 		nAchievements = 0;
@@ -1018,7 +1018,7 @@ bool C4ScenarioListLoader::SubFolder::DoLoadContents(C4ScenarioListLoader *pLoad
 		if (!Group.Open(sFilename.c_str())) return false;
 	// Load achievement data contained scenarios can fall back to
 	C4LangStringTable FolderLangStringTable;
-	C4Language::LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&FolderLangStringTable, Group, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 	AchievementDefs.Load(Group, &FolderLangStringTable);
 	AchievementGfx.Init(Group);
 	// get number of entries, to estimate progress

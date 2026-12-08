@@ -35,7 +35,6 @@
 #include "player/C4PlayerList.h"
 #include "landscape/C4Weather.h"
 #include "landscape/C4Landscape.h"
-#include "player/C4RankSystem.h"
 #include "landscape/C4MassMover.h"
 #include "landscape/C4PXS.h"
 #include "gui/C4GameMessage.h"
@@ -64,7 +63,6 @@ C4MaterialMap MaterialMap;
 C4PlayerList Players;
 C4Weather Weather;
 C4Landscape Landscape;
-C4RankSystem DefaultRanks;
 C4MassMoverSet MassMover;
 C4PXSSystem PXS;
 C4GameMessageList Messages;

@@ -166,15 +166,15 @@ bool C4GraphicsResource::InitFonts(bool fReportProgress)
 		if (!fReportProgress) return;
 		Game.SetInitProgress(ProgressStart); ProgressStart += ProgressIncrement;
 	};
-	if (!::FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontRegular, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!::FontLoader.InitFont(&FontTiny, szFont, C4FontLoader::C4FT_Log, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontTiny, szFont, C4FontLoader::C4FT_Log, Config.General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!::FontLoader.InitFont(&FontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!::FontLoader.InitFont(&FontCaption, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &Files, true, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontCaption, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &Files, true, fZoom)) return false;
 	progress();
-	if (!::FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, false, fZoom)) return false;
+	if (!FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, false, fZoom)) return false;
 	progress();
 	// assign def list as custom image source
 	FontRegular.SetCustomImages(&::Definitions);

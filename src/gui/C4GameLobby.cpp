@@ -36,8 +36,6 @@
 namespace C4GameLobby
 {
 
-	bool UserAbort = false;
-
 // ----------- C4PacketCountdown ---------------------------------------------
 
 	void C4PacketCountdown::CompileFunc(StdCompiler *pComp)
@@ -94,7 +92,7 @@ namespace C4GameLobby
 			{
 				// load desc
 				C4ComponentHost DefDesc;
-				if (C4Language::LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
+				if (Application.Languages.LoadComponentHost(&DefDesc, ScenarioFile, C4CFN_ScenarioDesc, Config.General.LanguageEx.c_str()))
 					pDescBox->AddTextLine(DefDesc.GetData(), &rTextFont, C4GUI_MessageFontClr, false, true, &rTitleFont);
 				else
 					pDescBox->AddTextLine(Game.ScenarioTitle.c_str(), &rTitleFont, C4GUI_CaptionFontClr, false, true);
@@ -388,7 +386,7 @@ namespace C4GameLobby
 	{
 		// lobby aborted by user: remember not to display error log
 		if (!fOK)
-			C4GameLobby::UserAbort = true;
+			Game.LobbyUserAbort = true;
 		// finish countdown if running
 		// (may not be finished if status change packet from host is faster than the countdown-initiate)
 		if (eCountdownState) SetCountdownState(fOK ? CDS_Start : CDS_None, 0);

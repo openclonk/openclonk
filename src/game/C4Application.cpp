@@ -738,7 +738,7 @@ void C4Application::Clear()
 	// close system group (System.ocg)
 	SystemGroup.Close();
 	// Log
-	if (::Languages.HasStringTable()) // Avoid (double and undefined) message on (second?) shutdown...
+	if (Languages.HasStringTable()) // Avoid (double and undefined) message on (second?) shutdown...
 		Log(LoadResStr("IDS_PRC_DEINIT"));
 	// Clear external language packs and string table
 	Languages.Clear();
@@ -847,7 +847,7 @@ bool C4Application::GameTick()
 		if (!Game.Init())
 		{
 			// set error flag (unless this was a lobby user abort)
-			if (!C4GameLobby::UserAbort)
+			if (!Game.LobbyUserAbort)
 				Game.fQuitWithError = true;
 			// no start: Regular QuitGame; this may reset the engine to startup mode if desired
 			QuitGame();
@@ -1401,7 +1401,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 	// first, check if the selected font can be created at all
 	// check regular font only - there's no reason why the other fonts couldn't be created
 	CStdFont TestFont;
-	if (!::FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &::GraphicsResource.Files, true, GetFontScale()))
+	if (!::GraphicsResource.FontLoader.InitFont(&TestFont, szFontFace, C4FontLoader::C4FT_Main, iFontSize, &::GraphicsResource.Files, true, GetFontScale()))
 		return false;
 	// OK; reinit all fonts
 	std::string sOldFont = Config.General.RXFontName;

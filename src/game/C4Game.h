@@ -27,6 +27,7 @@
 #include "landscape/C4PathFinder.h"
 #include "landscape/C4Scenario.h"
 #include "landscape/C4TransferZone.h"
+#include "player/C4RankSystem.h"
 
 #include <functional>
 
@@ -96,6 +97,7 @@ public:
 	C4PlayerControlDefs PlayerControlDefs;
 	C4PlayerControlAssignmentSets PlayerControlUserAssignmentSets, PlayerControlDefaultAssignmentSets;
 	C4Scoreboard        Scoreboard;
+	C4RankSystem        DefaultRanks;
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;
 	std::unique_ptr<C4FileMonitor> pFileMonitor;
@@ -144,6 +146,7 @@ public:
 	bool PointersDenumerated; // (NoSave) set after object pointers have been denumerated
 	size_t StartupLogPos{0}, QuitLogPos{0}; // current log positions when game was last started and cleared
 	bool fQuitWithError{false}; // if set, game shut down irregularly
+	bool LobbyUserAbort{false}; // if set, lobby was aborted by user
 	// Show errors and allow debug commands?
 	bool DebugMode;
 	// next mission to be played after this one

@@ -22,6 +22,7 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "object/C4Object.h"
 
+#include "game/C4Game.h"
 #include "gui/C4GameMessage.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -40,7 +41,7 @@ void C4Object::DoExperience(int32_t change)
 
 	// Promotion check
 	if (Info->Experience<MaxExperience)
-		if (Info->Experience>=::DefaultRanks.Experience(Info->Rank+1))
+		if (Info->Experience>=Game.DefaultRanks.Experience(Info->Rank+1))
 			Promote(Info->Rank+1, false, false);
 }
 
@@ -53,7 +54,7 @@ bool C4Object::Promote(int32_t torank, bool exception, bool fForceRankName)
 	if (pUseDef && pUseDef->pRankNames)
 		pRankSys = pUseDef->pRankNames;
 	else
-		pRankSys = &::DefaultRanks;
+		pRankSys = &Game.DefaultRanks;
 	// always promote info
 	Info->Promote(torank,*pRankSys, fForceRankName);
 	// silent update?

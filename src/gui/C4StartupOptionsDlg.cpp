@@ -1296,7 +1296,7 @@ bool C4StartupOptionsDlg::SetSubscreen(const char *szToScreen)
 void C4StartupOptionsDlg::UpdateLanguage()
 {
 	// find currently specified language in language list and display its info
-	C4LanguageInfo *pNfo = Languages.FindInfo(Config.General.Language.c_str());
+	C4LanguageInfo *pNfo = Application.Languages.FindInfo(Config.General.Language.c_str());
 	if (pNfo)
 	{
 		pLangCombo->SetText(FormatString("%s - %s", pNfo->Code.c_str(), pNfo->Name.c_str()).c_str());
@@ -1329,8 +1329,8 @@ void C4StartupOptionsDlg::OnLangComboFill(C4GUI::ComboBox_FillCB *pFiller)
 {
 	// fill with all possible languages
 	C4LanguageInfo *pNfo;
-	for (int i=0; i<Languages.GetInfoCount(); ++i)
-		if ((pNfo = Languages.GetInfo(i)))
+	for (int i=0; i<Application.Languages.GetInfoCount(); ++i)
+		if ((pNfo = Application.Languages.GetInfo(i)))
 			pFiller->AddEntry(FormatString("%s - %s", pNfo->Code.c_str(), pNfo->Name.c_str()).c_str(), (unsigned char)(pNfo->Code[0]) + ((unsigned char)(pNfo->Code[1])<<8));
 }
 
@@ -1340,7 +1340,7 @@ bool C4StartupOptionsDlg::OnLangComboSelChange(C4GUI::ComboBox *pForCombo, int32
 	// The selection ID holds the two-letter language code
 	Config.General.Language = { char(idNewSelection & 0xff), char((idNewSelection & 0xff00) >> 8) };
 	UpdateLanguage();
-	Languages.LoadLanguage(Config.General.LanguageEx.c_str());
+	Application.Languages.LoadLanguage(Config.General.LanguageEx.c_str());
 	Game.UpdateLanguage();
 	// recreate everything to reflect language changes
 	RecreateDialog(true);

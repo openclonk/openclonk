@@ -17,6 +17,7 @@
 /* "New scenario" editor dialogue */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
@@ -353,7 +354,7 @@ void C4ConsoleQtNewScenarioDlg::AddScenarioTemplate(C4Group &parent, const char 
 	if (!template_c4s.Load(grp)) return;
 	// Title from file or scenario core
 	C4ComponentHost title_file;
-	C4Language::LoadComponentHost(&title_file, grp, C4CFN_Title, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&title_file, grp, C4CFN_Title, Config.General.LanguageEx.c_str());
 	std::string title = title_file.GetLanguageString(Config.General.LanguageEx.c_str()).value_or(template_c4s.Head.Title);
 	// Add it; remember full path as user data
 	std::string template_path = grp.GetFullName();

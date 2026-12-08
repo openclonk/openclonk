@@ -23,6 +23,7 @@
 #include "c4group/C4GroupSet.h"
 #include "graphics/C4Surface.h"
 #include "graphics/C4FacetEx.h"
+#include "graphics/C4FontLoader.h"
 #include "gui/C4Gui.h"
 #include "player/C4Achievement.h"
 
@@ -91,6 +92,7 @@ public:
 	C4Facet fctContext;
 	
 	// fonts
+	C4FontLoader FontLoader;
 	CStdFont &CaptionFont; // small, bold font
 	CStdFont &TitleFont;   // large, bold font
 	CStdFont &TextFont;    // font for normal text

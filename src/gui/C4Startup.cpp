@@ -87,16 +87,16 @@ bool C4StartupGraphics::Init()
 bool C4StartupGraphics::InitFonts(bool fReportProgress)
 {
 	const char *szFont = Config.General.RXFontName.c_str();
-	if (!::FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!::GraphicsResource.FontLoader.InitFont(&BookFontCapt, szFont, C4FontLoader::C4FT_Caption, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (1)"); return false; }
 	if (fReportProgress) Game.SetInitProgress(97);
-	if (!::FontLoader.InitFont(&BookFont, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!::GraphicsResource.FontLoader.InitFont(&BookFont, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (2)"); return false; }
 	if (fReportProgress) Game.SetInitProgress(98);
-	if (!::FontLoader.InitFont(&BookFontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!::GraphicsResource.FontLoader.InitFont(&BookFontTitle, szFont, C4FontLoader::C4FT_Title, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (3)"); return false; }
 	if (fReportProgress) Game.SetInitProgress(99);
-	if (!::FontLoader.InitFont(&BookSmallFont, szFont, C4FontLoader::C4FT_MainSmall, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
+	if (!::GraphicsResource.FontLoader.InitFont(&BookSmallFont, szFont, C4FontLoader::C4FT_MainSmall, Config.General.RXFontSize, &::GraphicsResource.Files, false, Application.GetUIScale()))
 		{ LogFatal("Font Error (4)"); return false; }
 	return true;
 }

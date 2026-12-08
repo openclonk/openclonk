@@ -19,6 +19,7 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
@@ -113,7 +114,7 @@ int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
 	if (!nDef)
 	{
 		C4ComponentHost title_file;
-		C4Language::LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx.c_str());
+		Application.Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, Config.General.LanguageEx.c_str());
 		if (std::optional<std::string> title = title_file.GetLanguageString(Config.General.LanguageEx.c_str()))
 		{
 			std::string group_path = hGroup.GetFullName();

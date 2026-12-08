@@ -41,8 +41,6 @@ static bool GetRelativePath(const char *strPath, const char *strRelativeTo, std:
 	return szCpy != strPath;
 }
 
-C4Language Languages;
-
 C4Language::C4Language() = default;
 
 C4Language::~C4Language()
@@ -217,7 +215,7 @@ bool C4Language::LoadComponentHost(C4ComponentHost *host, C4Group &hGroup, const
 {
 	assert(host);
 	if (!host) return false;
-	C4GroupSet hGroups = ::Languages.GetPackGroups(hGroup);
+	C4GroupSet hGroups = GetPackGroups(hGroup);
 	return host->Load(hGroups, szFilename, szLanguage);
 }
 

@@ -68,12 +68,10 @@ protected:
 
 	CStdVectorFont * CreateFont(StdBuf & Data);
 	CStdVectorFont * CreateFont(const char *szFaceName);
-	void DestroyFont(CStdVectorFont * pFont);
+	static void DestroyFont(CStdVectorFont * pFont);
 	friend class CStdFont;
 #endif
 };
-
-extern C4FontLoader FontLoader;
 
 class CStdFont
 {

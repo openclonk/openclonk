@@ -20,6 +20,7 @@
 
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
+#include "c4group/C4Language.h"
 #include "config/C4Config.h"
 #include "network/C4InteractiveThread.h"
 #include "platform/C4App.h"
@@ -45,6 +46,7 @@ public:
 	bool restartAtEnd{false};
 	// main System.ocg in working folder
 	C4Group SystemGroup;
+	C4Language Languages;
 	C4MusicSystem MusicSystem;
 	C4SoundSystem SoundSystem;
 	std::unique_ptr<C4GamePadControl> pGamePadControl;

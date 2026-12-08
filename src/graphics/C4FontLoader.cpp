@@ -277,8 +277,6 @@ void C4FontLoader::DestroyFont(CStdVectorFont * pFont)
 }
 #endif
 
-C4FontLoader FontLoader;
-
 CStdFont::CStdFont()
 {
 #ifndef USE_CONSOLE
@@ -567,7 +565,7 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 void CStdFont::Clear()
 {
 #ifndef USE_CONSOLE
-	FontLoader.DestroyFont(pVectorFont);
+	C4FontLoader::DestroyFont(pVectorFont);
 	pVectorFont = nullptr;
 
 	// clear font sfcs

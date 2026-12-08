@@ -23,6 +23,7 @@
 
 #include "c4group/C4ComponentHost.h"
 #include "c4group/C4Group.h"
+#include "game/C4Application.h"
 #include "graphics/C4FacetEx.h"
 #include "graphics/C4GraphicsResource.h"
 
@@ -85,7 +86,7 @@ bool C4RankSystem::Load(C4Group &hGroup, const char *szFilenames, int DefRankBas
 	assert(szFilenames); assert(szLanguage);
 	// load new
 	C4ComponentHost Ranks;
-	if (!C4Language::LoadComponentHost(&Ranks, hGroup, szFilenames, szLanguage)) return false;
+	if (!Application.Languages.LoadComponentHost(&Ranks, hGroup, szFilenames, szLanguage)) return false;
 	size_t iSize = Ranks.GetDataSize();
 	if (!iSize) return false;
 	std::string_view data(Ranks.GetData(), iSize);

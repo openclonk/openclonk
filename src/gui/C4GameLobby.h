@@ -26,8 +26,6 @@ namespace C4GameLobby
 	// countdown time from which the elevator sound starts and team selection becomes unavailable
 	const int32_t AlmostStartCountdownTime = 10; // seconds
 
-	extern bool UserAbort;
-
 	// * PID_LobbyCountdown
 	// initiates or aborts countdown
 	class C4PacketCountdown : public C4PacketBase

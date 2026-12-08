@@ -305,7 +305,7 @@ bool C4Game::OpenScenario()
 #endif
 
 	// Title
-	C4Language::LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&Title, ScenarioFile, C4CFN_Title, Config.General.LanguageEx.c_str());
 	if (std::optional<std::string> title = Title.GetLanguageString(Config.General.LanguageEx.c_str()))
 	{
 		ScenarioTitle = std::move(*title);
@@ -316,7 +316,7 @@ bool C4Game::OpenScenario()
 	}
 
 	// String tables
-	C4Language::LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&ScenarioLangStringTable, ScenarioFile, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 
 	// Custom scenario parameter definitions. Load even as network client to get localized option names
 	ScenarioParameterDefs.Load(ScenarioFile, &ScenarioLangStringTable);
@@ -397,7 +397,7 @@ bool C4Game::PreInit()
 	Game.SetInitProgress(32.0f);
 
 	// Rank system
-	::DefaultRanks.Init(Config.GetSubkeyPath("ClonkRanks"), LoadResStr("IDS_GAME_DEFRANKS"), 1000);
+	DefaultRanks.Init(Config.GetSubkeyPath("ClonkRanks"), LoadResStr("IDS_GAME_DEFRANKS"), 1000);
 	Game.SetInitProgress(33.0f);
 
 	// Graphics system (required for GUI)
@@ -444,7 +444,7 @@ bool C4Game::Init()
 	// start log pos (used by startup)
 	StartupLogPos = GetLogPos();
 	fQuitWithError = false;
-	C4GameLobby::UserAbort = false;
+	LobbyUserAbort = false;
 
 	// Store a start time that identifies this game on this host
 	StartTime = time(nullptr);
@@ -811,7 +811,7 @@ void C4Game::Clear()
 
 	// Clear remaining graphics
 #ifndef USE_CONSOLE
-	::FontLoader.Clear();
+	::GraphicsResource.FontLoader.Clear();
 	if (!ScriptShader.IsEmpty())
 		::MeshMaterialManager.ClearShaderCache();
 #endif
@@ -826,7 +826,7 @@ void C4Game::Clear()
 	// avoid double message by not printing it if no restbl is loaded
 	// this would log an "[Undefined]" only, anyway
 	// (could abort the whole clear-procedure here, btw?)
-	if (::Languages.HasStringTable())
+	if (Application.Languages.HasStringTable())
 	{
 		Log(LoadResStr("IDS_CNS_GAMECLOSED"));
 	}
@@ -1890,7 +1890,7 @@ void C4Game::Default()
 	Players.Default();
 	Weather.Default();
 	Landscape.Default();
-	::DefaultRanks.Default();
+	DefaultRanks.Default();
 	MassMover.Default();
 	PXS.Default();
 	GraphicsSystem.Default();
@@ -3759,7 +3759,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 	if (SysGroup.OpenAsChild(&parent_group, C4CFN_System))
 	{
 		C4LangStringTable *local_strings = new C4LangStringTable();
-		C4Language::LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+		Application.Languages.LoadComponentHost(local_strings, SysGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 		// load custom scenario control definitions
 		if (SysGroup.FindEntry(C4CFN_PlayerControls))
 		{
@@ -3896,7 +3896,7 @@ bool C4Game::InitKeyboard()
 void C4Game::UpdateLanguage()
 {
 	// Reload System.ocg string table
-	C4Language::LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
+	Application.Languages.LoadComponentHost(&MainSysLangStringTable, Application.SystemGroup, C4CFN_ScriptStringTbl, Config.General.LanguageEx.c_str());
 }
 
 bool C4Game::InitPlayerControlSettings()

@@ -411,7 +411,7 @@ void C4StartupPlrSelDlg::CrewListItem::SetSelectionInfo(C4GUI::TextWindow *pSele
 	pSelectionInfo->AddTextLine(FormatString("%s %s", Core.sRankName.c_str(), Core.Name.c_str()).c_str(), &C4Startup::Get()->Graphics.BookFontCapt, ClrPlayerItem, false, false);
 	std::string sPromo;
 	int32_t iNextRankExp; std::string sNextRankName;
-	if (Core.GetNextRankInfo(::DefaultRanks, &iNextRankExp, &sNextRankName))
+	if (Core.GetNextRankInfo(Game.DefaultRanks, &iNextRankExp, &sNextRankName))
 		sPromo = FormatString(LoadResStr("IDS_DESC_PROMO"),sNextRankName.c_str(),(int) iNextRankExp);
 	else
 		sPromo = LoadResStr("IDS_DESC_NOPROMO");
@@ -1297,7 +1297,7 @@ C4StartupPlrPropertiesDlg::C4StartupPlrPropertiesDlg(C4StartupPlrSelDlg::PlayerL
 	{
 		// create new player: Use default C4P values, with a few exceptions
 		// FIXME: Use Player, not Clonkranks
-		C4P.Default(&::DefaultRanks);
+		C4P.Default(&Game.DefaultRanks);
 		// Set name, color, comment
 		C4P.Comment = std::string(LoadResStr("IDS_PLR_NEWCOMMENT")).substr(0, C4MaxComment);
 		C4P.PrefColor = UnsyncedRandom(8);

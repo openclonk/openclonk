@@ -19,6 +19,7 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
@@ -456,7 +457,7 @@ bool C4Def::Load(C4Group &hGroup,
 	if ((dwLoadWhat & C4D_Load_Bitmap) && !LoadGraphics(hGroup, loader)) return false;
 
 	// Read string table
-	C4Language::LoadComponentHost(&StringTable, hGroup, C4CFN_ScriptStringTbl, szLanguage);
+	Application.Languages.LoadComponentHost(&StringTable, hGroup, C4CFN_ScriptStringTbl, szLanguage);
 
 	// Register ID with script engine
 	::ScriptEngine.RegisterGlobalConstant(id.ToString(), C4VPropList(this));
@@ -613,7 +614,7 @@ void C4Def::LoadClonkNames(C4Group &hGroup, const char* szLanguage)
 	{
 		// create new
 		pClonkNames = new C4ComponentHost();
-		if (!C4Language::LoadComponentHost(pClonkNames, hGroup, C4CFN_ClonkNames, szLanguage))
+		if (!Application.Languages.LoadComponentHost(pClonkNames, hGroup, C4CFN_ClonkNames, szLanguage))
 		{
 			delete pClonkNames; pClonkNames = nullptr;
 		}

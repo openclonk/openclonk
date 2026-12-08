@@ -21,6 +21,7 @@
 
 #include "c4group/C4Components.h"
 #include "game/C4Application.h"
+#include "game/C4Game.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 #include "graphics/C4Surface.h"
@@ -1269,7 +1270,7 @@ void C4GraphicsOverlay::DrawRankSymbol(C4Facet &cgo, C4Object *rank_obj)
 {
 	// Determine source gfx for rank
 	if (!rank_obj || !rank_obj->Info) return;
-	C4RankSystem *pRankSys = &::DefaultRanks;
+	C4RankSystem *pRankSys = &Game.DefaultRanks;
 	C4Facet *pRankRes=&::GraphicsResource.fctRank;
 	int iRankCnt=::GraphicsResource.iNumRanks;
 	C4Def *rank_def=rank_obj->Def;

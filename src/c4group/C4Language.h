@@ -58,7 +58,7 @@ public:
 	int GetPackCount();
 	C4GroupSet GetPackGroups(C4Group &);
 	// Load a C4ComponentHost from all loaded language packs
-	static bool LoadComponentHost(C4ComponentHost *host, C4Group &hGroup, const char *szFilename, const char *szLanguage);
+	bool LoadComponentHost(C4ComponentHost *host, C4Group &hGroup, const char *szFilename, const char *szLanguage);
 
 	// Handling of language info loaded from string tables
 	int GetInfoCount();
@@ -77,8 +77,6 @@ private:
 	bool InitStringTable(const char *strCode);
 	bool LoadStringTable(C4Group &hGroup, const char *strCode);
 };
-
-extern C4Language Languages;
 
 inline const char *LoadResStr(const char *id)
 {
