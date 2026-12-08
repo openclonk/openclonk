@@ -15,6 +15,7 @@ import argparse
 import json
 import pathlib
 import shutil
+import struct
 import subprocess
 import tempfile
 import sys
@@ -37,6 +38,39 @@ def find_blender(explicit: str | None) -> str:
         if cand and pathlib.Path(cand).is_file():
             return cand
     raise FileNotFoundError("Blender not found; pass --blender /path/to/Blender")
+
+
+def read_mesh_skeleton_link(mesh_path: pathlib.Path) -> str | None:
+    """Return the 0x6000 skeleton link filename from an Ogre binary .mesh, or None."""
+    if not mesh_path.is_file():
+        return None
+    data = mesh_path.read_bytes()
+    if len(data) < 8:
+        return None
+    if data[:2] == b"\x00\x10":
+        endian, sig = "<", b"\x00\x60"
+    elif data[:2] == b"\x10\x00":
+        endian, sig = ">", b"\x60\x00"
+    else:
+        return None
+    # Scan for 0x6000 chunk header + exact-length ASCII "<name>.skeleton\n"
+    # (avoids legacy Ogre exporters' over-reported 0x4000 submesh chunk lengths).
+    pos = 2
+    end = len(data)
+    while True:
+        idx = data.find(sig, pos)
+        if idx == -1 or idx + 6 > end:
+            return None
+        clen = struct.unpack_from(endian + "I", data, idx + 2)[0]
+        if 8 <= clen <= 260 and idx + clen <= end and data[idx + clen - 1] == 0x0A:
+            cand = data[idx + 6 : idx + clen - 1]
+            try:
+                s = cand.decode("ascii")
+                if s.endswith(".skeleton") and all(32 <= ord(c) < 127 for c in s):
+                    return s
+            except UnicodeDecodeError:
+                pass
+        pos = idx + 1
 
 
 def main():
@@ -76,16 +110,24 @@ def main():
             print(proc.stderr)
             raise RuntimeError(f"Blender glTF export failed (exit {proc.returncode})")
 
+        mesh_out = out_dir / args.mesh_name
         skel_name = args.skeleton_name or f"{out_dir.stem}.skeleton"
         skel_out = out_dir / skel_name
+        prev_mesh_skel = read_mesh_skeleton_link(mesh_out)
         res = glb_to_ogre.convert_glb_to_ogre(
             glb_path,
-            out_dir / args.mesh_name,
+            mesh_out,
             skel_out,
         )
-        # Remove stale skeleton if the newly exported mesh is unskinned
+        # Only remove a stale skeleton if this mesh owned it (or --skeleton-name was explicit)
+        # and no other .mesh in out_dir still references it.
         if res["skeleton"] is None and skel_out.is_file():
-            skel_out.unlink()
+            other_uses = any(
+                p.resolve() != mesh_out.resolve() and read_mesh_skeleton_link(p) == skel_name
+                for p in out_dir.glob("*.mesh")
+            )
+            if not other_uses and (args.skeleton_name is not None or prev_mesh_skel == skel_name):
+                skel_out.unlink()
         print(json.dumps(res, indent=2))
 
 

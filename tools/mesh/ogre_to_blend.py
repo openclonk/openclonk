@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Reconstruct modern .blend files directly from compiled OpenClonk Ogre .mesh + .skeleton + Scene.material.
 
-Recovers clean editable Blender sources (geometry, UVs, bone hierarchy, vertex
-weights, animation Actions, and Principled BSDF materials) for the ~26 assets
-whose original .blend files are missing from openclonk-resources.
+Recovers clean editable Blender sources (geometry, normals, UVs, bone hierarchy,
+vertex weights, linear-interpolated animation Actions, and Principled BSDF materials).
 
 Usage:
   /path/to/Blender --background --factory-startup \
-    --python tools/asset-modernize/ogre_to_blend.py -- \
+    --python tools/mesh/ogre_to_blend.py -- \
     --ocd planet/Objects.ocd/Animals.ocd/Bat.ocd \
     --out /path/to/Bat.blend
 """
@@ -286,11 +285,26 @@ def indices_to_tris(indices: list[int], op: int) -> list[tuple[int, int, int]]:
     return tris
 
 
-def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict:
-    mesh_files = sorted(ocd_dir.glob("*.mesh"))
-    if not mesh_files:
-        raise FileNotFoundError(f"No .mesh in {ocd_dir}")
-    mesh_path = mesh_files[0]
+def _iter_action_fcurves(act):
+    if hasattr(act, "fcurves"):
+        yield from act.fcurves
+    elif hasattr(act, "layers"):
+        for layer in act.layers:
+            for strip in getattr(layer, "strips", ()):
+                for cb in getattr(strip, "channelbags", ()):
+                    yield from cb.fcurves
+
+
+def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path, mesh_name: str | None = None) -> dict:
+    if mesh_name:
+        mesh_path = ocd_dir / mesh_name
+        if not mesh_path.is_file():
+            raise FileNotFoundError(f"Mesh not found: {mesh_path}")
+    else:
+        mesh_files = sorted(ocd_dir.glob("*.mesh"))
+        if not mesh_files:
+            raise FileNotFoundError(f"No .mesh in {ocd_dir}")
+        mesh_path = mesh_files[0]
     mesh_data = parse_ogre_mesh(mesh_path)
 
     skel_data = None
@@ -298,6 +312,11 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
         sp = ocd_dir / mesh_data["skeleton_link"]
         if sp.is_file():
             skel_data = parse_ogre_skeleton(sp)
+        else:
+            print(
+                f"Warning: skeleton link '{mesh_data['skeleton_link']}' not found in {ocd_dir}",
+                file=sys.stderr,
+            )
     if skel_data is None:
         skels = sorted(ocd_dir.glob("*.skeleton"))
         if skels:
@@ -347,7 +366,7 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
             eb = arm.edit_bones.new(bones[h]["name"])
             head = wm.to_translation()
             eb.head = head
-            # Point tail along bone +Y axis (small default length, refined below if children exist)
+            # Point tail along bone +Y axis with a fixed default length
             y_dir = (wm.to_3x3() @ mathutils.Vector((0.0, 1.0, 0.0))).normalized()
             z_dir = (wm.to_3x3() @ mathutils.Vector((0.0, 0.0, 1.0))).normalized()
             eb.tail = head + (y_dir * 0.5 if y_dir.length > 0.001 else mathutils.Vector((0.0, 0.5, 0.0)))
@@ -411,10 +430,16 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
                     pb.keyframe_insert(data_path="location", frame=frame)
                     pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
                     pb.keyframe_insert(data_path="scale", frame=frame)
+            # Match Ogre/OpenClonk linear keyframe interpolation (avoid Bezier ease-in/out)
+            for fc in _iter_action_fcurves(act):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "LINEAR"
         reset_pose()
 
     # 2. Build Mesh object (merging submeshes with material slots)
     all_verts = []
+    all_normals = []
+    has_all_normals = True
     all_faces = []
     all_face_mats = []
     all_uvs = []
@@ -427,7 +452,8 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
         if mat_name in mat_to_slot:
             return mat_to_slot[mat_name]
         mat = bpy.data.materials.new(mat_name or "Material")
-        mat.use_nodes = True
+        if bpy.app.version < (5, 0, 0):
+            mat.use_nodes = True
         nt = mat.node_tree
         nt.nodes.clear()
         out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -461,6 +487,10 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
         sg = mesh_data["shared_geometry"]
         shared_offset = 0
         all_verts.extend(sg["positions"])
+        if sg["normals"] and len(sg["normals"]) == sg["vcount"]:
+            all_normals.extend(sg["normals"])
+        else:
+            has_all_normals = False
         all_uvs.extend(sg["uvs"] if sg["uvs"] else [(0.0, 0.0)] * sg["vcount"])
         all_weights.extend(mesh_data["shared_bone_assignments"])
 
@@ -472,6 +502,10 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
             g = sm["geometry"]
             base = len(all_verts)
             all_verts.extend(g["positions"])
+            if g["normals"] and len(g["normals"]) == g["vcount"]:
+                all_normals.extend(g["normals"])
+            else:
+                has_all_normals = False
             all_uvs.extend(g["uvs"] if g["uvs"] else [(0.0, 0.0)] * g["vcount"])
             for vi, bi, w in sm["bone_assignments"]:
                 all_weights.append((base + vi, bi, w))
@@ -493,7 +527,14 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
             for li in poly.loop_indices:
                 vi = me.loops[li].vertex_index
                 uv_layer.data[li].uv = all_uvs[vi]
+    me.shade_smooth()
     me.update()
+    if has_all_normals and len(all_normals) == len(all_verts):
+        all_normals_bl = []
+        for nx, ny, nz in all_normals:
+            v = mathutils.Vector((nx, -nz, ny))
+            all_normals_bl.append(tuple(v.normalized()) if v.length > 1e-6 else (0.0, 0.0, 1.0))
+        me.normals_split_custom_set_from_vertices(all_normals_bl)
 
     mesh_obj = bpy.data.objects.new(ocd_dir.stem, me)
     col.objects.link(mesh_obj)
@@ -530,9 +571,14 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument("--ocd", required=True, help="Path to .ocd directory containing .mesh")
+    ap.add_argument("--mesh", default=None, help="Specific .mesh filename inside --ocd (default: first alphabetically)")
     ap.add_argument("--out", required=True, help="Output .blend path")
     args = ap.parse_args(argv)
-    res = build_blend_from_ocd(pathlib.Path(args.ocd).resolve(), pathlib.Path(args.out).resolve())
+    res = build_blend_from_ocd(
+        pathlib.Path(args.ocd).resolve(),
+        pathlib.Path(args.out).resolve(),
+        mesh_name=args.mesh,
+    )
     print(json.dumps(res, indent=2))
 
 

@@ -56,7 +56,7 @@ protected func InitializeMap(proplist map)
 	Draw("Brick-brick", gallery_floor);
 
 	// Surface entrance shaft down into the gallery (left side).
-	var shaft = {Algo = MAPALGO_Rect, X = 16, Y = 36, Wdt = 8, Hgt = 28};
+	var shaft = {Algo = MAPALGO_Rect, X = 16, Y = 38, Wdt = 8, Hgt = 26};
 	Draw("Tunnel-tunnel", shaft);
 
 	// 3. Natural blended underground cross-section (map_y = 78..110).
