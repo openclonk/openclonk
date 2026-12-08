@@ -571,7 +571,10 @@ void C4Effect::CompileFunc(StdCompiler *pComp, C4PropList * Owner, C4ValueNumber
 		if (p)
 			p->RefCompileFunc(pComp, numbers);
 		else
-			pComp->String(const_cast<char*>("None"), 5, StdCompiler::RCT_ID);
+		{
+			std::string none("None");
+			pComp->String(none, StdCompiler::RCT_ID);
+		}
 	}
 	else
 	{

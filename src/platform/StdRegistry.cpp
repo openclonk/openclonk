@@ -364,16 +364,6 @@ void StdCompilerConfigWrite::Character(char &rChar)
 	WriteString(std::string(1, rChar).c_str());
 }
 
-void StdCompilerConfigWrite::String(char *szString, size_t iMaxLength, RawCompileType eType)
-{
-	WriteString(szString);
-}
-
-void StdCompilerConfigWrite::String(char **pszString, RawCompileType eType)
-{
-	WriteString(pszString ? *pszString : "");
-}
-
 void StdCompilerConfigWrite::String(std::string &str, RawCompileType eType)
 {
 	WriteString(str.c_str());
@@ -586,24 +576,6 @@ void StdCompilerConfigRead::Character(char &rChar)
 		uint32_t iVal = ReadDWord();
 		rChar = char(iVal);
 	}
-}
-
-void StdCompilerConfigRead::String(char *szString, size_t iMaxLength, RawCompileType eType)
-{
-	std::string s;
-	String(s, eType);
-	size_t length = std::min(std::strlen(s.c_str()), iMaxLength);
-	std::memcpy(szString, s.c_str(), length);
-	szString[length] = '\0';
-}
-
-void StdCompilerConfigRead::String(char **pszString, RawCompileType eType)
-{
-	// Read string, copy into buffer and release buffer (to use buffer allocation method)
-	std::string s;
-	String(s, eType);
-	*pszString = static_cast<char *>(malloc(s.size() + 1));
-	std::memcpy(*pszString, s.c_str(), s.size() + 1);
 }
 
 void StdCompilerConfigRead::String(std::string &str, RawCompileType type)

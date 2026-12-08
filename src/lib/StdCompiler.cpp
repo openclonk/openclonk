@@ -75,17 +75,6 @@ void StdCompilerBinWrite::Byte(int8_t &rByte)    { WriteValue(rByte); }
 void StdCompilerBinWrite::Byte(uint8_t &rByte)   { WriteValue(rByte); }
 void StdCompilerBinWrite::Boolean(bool &rBool)   { WriteValue(rBool); }
 void StdCompilerBinWrite::Character(char &rChar) { WriteValue(rChar); }
-void StdCompilerBinWrite::String(char *szString, size_t iMaxLength, RawCompileType eType)
-{
-	WriteData(szString, strlen(szString) + 1);
-}
-void StdCompilerBinWrite::String(char **pszString, RawCompileType eType)
-{
-	if (*pszString)
-		WriteData(*pszString, strlen(*pszString) + 1);
-	else
-		WriteValue('\0');
-}
 
 void StdCompilerBinWrite::String(std::string &str, RawCompileType type)
 {
@@ -139,34 +128,6 @@ void StdCompilerBinRead::Byte(int8_t &rByte)    { ReadValue(rByte); }
 void StdCompilerBinRead::Byte(uint8_t &rByte)   { ReadValue(rByte); }
 void StdCompilerBinRead::Boolean(bool &rBool)   { ReadValue(rBool); }
 void StdCompilerBinRead::Character(char &rChar) { ReadValue(rChar); }
-void StdCompilerBinRead::String(char *szString, size_t iMaxLength, RawCompileType eType)
-{
-	// At least one byte data needed
-	if (iPos >= Buf.getSize())
-		{ excEOF(); return; }
-	// Copy until no data left
-	char *pPos = szString;
-	while ((*pPos++ = *getBufPtr<char>(Buf, iPos++)))
-		if (iPos >= Buf.getSize())
-			{ excEOF(); return; }
-		else if (pPos > szString + iMaxLength)
-			{ excCorrupt("string too long"); return; }
-}
-
-void StdCompilerBinRead::String(char **pszString, RawCompileType eType)
-{
-	// At least one byte data needed
-	if (iPos >= Buf.getSize())
-		{ excEOF(); return; }
-	int iStart = iPos;
-	// Search string end
-	while (*getBufPtr<char>(Buf, iPos++))
-		if (iPos >= Buf.getSize())
-			{ excEOF(); return; }
-	// Allocate and copy data
-	*pszString = (char *) malloc(iPos - iStart);
-	memcpy(*pszString, Buf.getPtr(iStart), iPos - iStart);
-}
 
 void StdCompilerBinRead::String(std::string &str, RawCompileType type)
 {
@@ -306,11 +267,6 @@ void StdCompilerINIWrite::Character(char &rChar)
 	AppendFormat(Buf, "%c", rChar);
 }
 
-void StdCompilerINIWrite::String(char *szString, size_t iMaxLength, RawCompileType eType)
-{
-	StringN(szString, strnlen(szString, iMaxLength), eType);
-}
-
 void StdCompilerINIWrite::StringN(const char *szString, size_t iLength, RawCompileType eType)
 {
 	PrepareForValue();
@@ -323,16 +279,8 @@ void StdCompilerINIWrite::StringN(const char *szString, size_t iLength, RawCompi
 	case RCT_Idtf:
 	case RCT_IdtfAllowEmpty:
 	case RCT_ID:
-		Buf.append(szString);
+		Buf.append(szString, iLength);
 	}
-}
-
-void StdCompilerINIWrite::String(char **pszString, RawCompileType eType)
-{
-	assert(pszString);
-	char cNull = '\0';
-	char * szString = *pszString ? *pszString : &cNull;
-	String(szString, strlen(szString), eType);
 }
 
 void StdCompilerINIWrite::Raw(void *pData, size_t iSize, RawCompileType eType)
@@ -658,23 +606,6 @@ void StdCompilerINIRead::Character(char &rChar)
 	if (!pPos || !isalpha((unsigned char)*pPos))
 		{ notFound("Character"); return; }
 	rChar = *pPos++;
-}
-void StdCompilerINIRead::String(char *szString, size_t iMaxLength, RawCompileType eType)
-{
-	// Read data
-	StdBuf Buf = ReadString(iMaxLength, eType, true);
-	// Copy (ReadString stops after iMaxLength characters)
-	const char *szRead = Buf.isNull() ? "" : getBufPtr<char>(Buf);
-	std::memcpy(szString, szRead, std::strlen(szRead) + 1);
-}
-void StdCompilerINIRead::String(char **pszString, RawCompileType eType)
-{
-	// Get length
-	size_t iLength = GetStringLength(eType);
-	// Read data
-	StdBuf Buf = ReadString(iLength, eType, true);
-	// Set
-	*pszString = reinterpret_cast<char *>(Buf.GrabPointer());
 }
 void StdCompilerINIRead::String(std::string &str, RawCompileType type)
 {
