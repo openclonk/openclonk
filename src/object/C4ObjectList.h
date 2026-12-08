@@ -42,8 +42,6 @@ public:
 	virtual ~C4ObjectListChangeListener() = default;
 };
 
-extern C4ObjectListChangeListener & ObjectListChangeListener;
-
 class C4ObjectList
 {
 public:

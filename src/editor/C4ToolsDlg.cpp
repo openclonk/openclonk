@@ -18,6 +18,7 @@
 /* Drawing tools dialog for landscape editing in console mode */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "editor/C4ToolsDlg.h"
@@ -30,7 +31,7 @@
 bool C4ToolsDlg::Open()
 {
 	// Create dialog window
-	Console.ToolsDlgOpen(this);
+	Application.Console.ToolsDlgOpen(this);
 	Active = true;
 	// Update contols
 	InitGradeCtrl();
@@ -54,7 +55,7 @@ bool C4ToolsDlg::SetTool(int32_t iTool, bool fTemp)
 void C4ToolsDlg::InitMaterialCtrls()
 {
 	// Materials
-	Console.ToolsDlgInitMaterialCtrls(this);
+	Application.Console.ToolsDlgInitMaterialCtrls(this);
 	// Textures
 	UpdateTextures();
 }
@@ -76,7 +77,7 @@ void C4ToolsDlg::SetTexture(const char *szTexture)
 	if (!Game.TextureMap.GetTexture(szTexture))
 	{
 		// ensure correct texture is in dlg
-		Console.ToolsDlgSelectTexture(this, szTexture);
+		Application.Console.ToolsDlgSelectTexture(this, szTexture);
 		return;
 	}
 
@@ -123,7 +124,7 @@ void C4ToolsDlg::SetBackTexture(const char *szTexture)
 	if (!Game.TextureMap.GetTexture(szTexture))
 	{
 		// ensure correct texture is in dlg
-		Console.ToolsDlgSelectBackTexture(this, szTexture);
+		Application.Console.ToolsDlgSelectBackTexture(this, szTexture);
 		return;
 	}
 
@@ -188,7 +189,7 @@ bool C4ToolsDlg::SetLandscapeMode(LandscapeMode mode, bool flat_chunk_shapes, bo
 	if (last_mode == LandscapeMode::Exact)
 		if (mode == LandscapeMode::Static)
 			if (!fThroughControl)
-				if (!Console.Message(LoadResStr("IDS_CNS_EXACTTOSTATIC"), true))
+				if (!Application.Console.Message(LoadResStr("IDS_CNS_EXACTTOSTATIC"), true))
 					return false;
 	// send as control
 	if (!fThroughControl)
@@ -257,28 +258,28 @@ void C4ToolsDlg::AssertValidBackTexture()
 
 bool C4ToolsDlg::SelectTexture(const char *szTexture, bool by_console_gui)
 {
-	if (!by_console_gui) Console.ToolsDlgSelectTexture(this, szTexture);
+	if (!by_console_gui) Application.Console.ToolsDlgSelectTexture(this, szTexture);
 	SetTexture(szTexture);
 	return true;
 }
 
 bool C4ToolsDlg::SelectMaterial(const char *szMaterial, bool by_console_gui)
 {
-	if (!by_console_gui) Console.ToolsDlgSelectMaterial(this, szMaterial);
+	if (!by_console_gui) Application.Console.ToolsDlgSelectMaterial(this, szMaterial);
 	SetMaterial(szMaterial);
 	return true;
 }
 
 bool C4ToolsDlg::SelectBackTexture(const char *szTexture, bool by_console_gui)
 {
-	if (!by_console_gui) Console.ToolsDlgSelectBackTexture(this, szTexture);
+	if (!by_console_gui) Application.Console.ToolsDlgSelectBackTexture(this, szTexture);
 	SetBackTexture(szTexture);
 	return true;
 }
 
 bool C4ToolsDlg::SelectBackMaterial(const char *szMaterial, bool by_console_gui)
 {
-	if (!by_console_gui) Console.ToolsDlgSelectBackMaterial(this, szMaterial);
+	if (!by_console_gui) Application.Console.ToolsDlgSelectBackMaterial(this, szMaterial);
 	SetBackMaterial(szMaterial);
 	return true;
 }

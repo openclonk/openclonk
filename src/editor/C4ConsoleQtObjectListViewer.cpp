@@ -17,6 +17,7 @@
 /* Proplist table view */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "script/C4Value.h"
 #include "object/C4Def.h"
@@ -35,12 +36,12 @@ C4ConsoleQtObjectListModel::C4ConsoleQtObjectListModel()
 	clr_deleted.setColor(QApplication::palette().color(QPalette::Mid));
 	clr_effect.setColor(QApplication::palette().color(QPalette::Dark));
 	// install self for callbacks from ObjectListDlg
-	::Console.ObjectListDlg.SetModel(this);
+	Application.Console.ObjectListDlg.SetModel(this);
 }
 
 C4ConsoleQtObjectListModel::~C4ConsoleQtObjectListModel()
 {
-	::Console.ObjectListDlg.SetModel(nullptr);
+	Application.Console.ObjectListDlg.SetModel(nullptr);
 }
 
 void C4ConsoleQtObjectListModel::Invalidate()

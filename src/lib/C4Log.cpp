@@ -18,6 +18,7 @@
 /* Log file handling */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -222,7 +223,7 @@ bool Log(const char *szMessage)
 		pDebug->OnLog(szMessage);
 #endif
 	// Pass on to console
-	Console.Out(szMessage);
+	Application.Console.Out(szMessage);
 	// pass on to lobby
 	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
 	if (pLobby) pLobby->OnLog(szMessage);

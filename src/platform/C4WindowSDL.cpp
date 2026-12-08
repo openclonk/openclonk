@@ -95,7 +95,7 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	if (windowKind == W_Viewport)
 	{
 		// embed into editor: Viewport widget creation handled by C4ConsoleQt
-		::Console.AddViewport(static_cast<C4ViewportWindow *>(this));
+		Application.Console.AddViewport(static_cast<C4ViewportWindow *>(this));
 		return this;
 	}
 #endif
@@ -189,7 +189,7 @@ void C4Window::Clear()
 	if (eKind == W_Viewport)
 	{
 		// embed into editor: Viewport widget creation handled by C4ConsoleQt
-		::Console.RemoveViewport(static_cast<C4ViewportWindow *>(this));
+		Application.Console.RemoveViewport(static_cast<C4ViewportWindow *>(this));
 	}
 #endif
 }

@@ -263,7 +263,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	// Clear viewports
 	Application.Viewports.CloseViewport(pPlr->Number, fNoCalls);
 	// Check fullscreen viewports
-	FullScreen.ViewportCheck();
+	Application.FullScreen.ViewportCheck();
 
 	// Remove player
 	delete pPlr;
@@ -272,7 +272,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	Game.Objects.ValidateOwners();
 
 	// Update console
-	Console.UpdateMenus();
+	Application.Console.UpdateMenus();
 	return true;
 }
 

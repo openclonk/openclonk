@@ -653,7 +653,7 @@ bool C4MessageInput::ProcessCommand(const char *szCommand)
 		else
 		{
 			// EM mode
-			Console.ClearLog();
+			Application.Console.ClearLog();
 		}
 		return true;
 	}

@@ -17,6 +17,7 @@
 /* A window listing all objects in the game */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "editor/C4ObjectListDlg.h"
 #include "editor/C4Console.h"
 #include "object/C4Object.h"
@@ -43,7 +44,7 @@ void C4ObjectListDlg::Open()
 void C4ObjectListDlg::Update(C4EditCursorSelection &rSelection)
 {
 	// Update done through console
-	::Console.OnObjectSelectionChanged(rSelection);
+	Application.Console.OnObjectSelectionChanged(rSelection);
 }
 
 // Could do some crazy fine-grained updates. But updating is cheap enough...
@@ -92,6 +93,3 @@ void C4ObjectListDlg::OnObjectContainerChanged(C4Object *obj, C4Object *old_cont
 
 
 #endif // WITH_QT_EDITOR
-
-
-C4ObjectListChangeListener & ObjectListChangeListener = Console.ObjectListDlg;

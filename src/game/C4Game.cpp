@@ -439,11 +439,11 @@ bool C4Game::PreInit()
 	C4Rect r;
 	if (Application.isEditor)
 	{
-		Console.GetSize(&r);
+		Application.Console.GetSize(&r);
 	}
 	else
 	{
-		FullScreen.GetSize(&r);
+		Application.FullScreen.GetSize(&r);
 	}
 	Application.pGUI->Init(0, 0, r.Wdt, r.Hgt, Application.GetUIScale());
 #endif
@@ -681,7 +681,7 @@ bool C4Game::Init()
 	}
 
 	// Default fullscreen menu, in case any old surfaces are left (extra safety)
-	FullScreen.CloseMenu();
+	Application.FullScreen.CloseMenu();
 
 	// start statistics (always for now. Make this a config?)
 	pNetworkStatistics = std::make_unique<C4Network2Stats>();
@@ -706,7 +706,7 @@ bool C4Game::Init()
 	Application.GraphicsSystem.InvalidateBg();
 
 	// Notify editor
-	Console.InitGame();
+	Application.Console.InitGame();
 
 	return true;
 }
@@ -782,11 +782,11 @@ void C4Game::Clear()
 
 #ifdef WITH_QT_EDITOR
 	// clear console pointers held into script engine
-	::Console.EditCursor.Clear();
-	::Console.ClearGamePointers();
+	Application.Console.EditCursor.Clear();
+	Application.Console.ClearGamePointers();
 #endif
 	// notify editor
-	Console.CloseGame();
+	Application.Console.CloseGame();
 
 	// Clear the particles before cleaning up the objects.
 	Particles.Clear();
@@ -847,7 +847,7 @@ void C4Game::Clear()
 
 	// global fullscreen class is not cleared, because it holds the carrier window
 	// but the menu must be cleared (maybe move Fullscreen.Menu somewhere else?)
-	FullScreen.CloseMenu();
+	Application.FullScreen.CloseMenu();
 
 	// Message
 	// avoid double message by not printing it if no restbl is loaded
@@ -1036,13 +1036,13 @@ void C4Game::InitFullscreenComponents(bool is_running)
 
 	// fullscreen message board
 	C4Facet cgo;
-	cgo.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
+	cgo.Set(Application.FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4GUI::GetScreenHgt());
 	Application.GraphicsSystem.MessageBoard->Init(cgo, !is_running);
 	if (is_running)
 	{
 		// running game: Message board upper board and viewports
 		C4Facet cgo2;
-		cgo2.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
+		cgo2.Set(Application.FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
 		Application.GraphicsSystem.UpperBoard.Init(cgo2);
 		Application.Viewports.RecalculateViewports();
 	}
@@ -1196,7 +1196,7 @@ void C4Game::ClearPointers(C4Object * obj)
 	Players.ClearPointers(obj);
 	Application.Viewports.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);
-	::Console.ClearPointers(obj);
+	Application.Console.ClearPointers(obj);
 	MouseControl.ClearPointers(obj);
 	if (ScriptGuiRoot)
 	{
@@ -1260,7 +1260,7 @@ bool C4Game::Pause()
 		// pause game directly
 		Game.HaltCount = true;
 	}
-	Console.UpdateHaltCtrls(IsPaused());
+	Application.Console.UpdateHaltCtrls(IsPaused());
 	return true;
 }
 
@@ -1292,7 +1292,7 @@ bool C4Game::Unpause()
 		// unpause game directly
 		Game.HaltCount = false;
 	}
-	Console.UpdateHaltCtrls(IsPaused());
+	Application.Console.UpdateHaltCtrls(IsPaused());
 	return true;
 }
 
@@ -1817,7 +1817,7 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 			}
 		}
 		// Failure
-		Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),GetFilename(filename)).c_str());
+		Application.Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),GetFilename(filename)).c_str());
 		return false;
 	}
 	return false;
@@ -1835,7 +1835,7 @@ bool C4Game::DropDef(C4ID id, float x, float y)
 	else
 	{
 		// Failure
-		Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),id.ToString()).c_str());
+		Application.Console.Out(FormatString(LoadResStr("IDS_CNS_DROPNODEF"),id.ToString()).c_str());
 	}
 	return false;
 }
@@ -2365,7 +2365,7 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		auto sfcPic = std::make_unique<C4Surface>(iSfcWdt, iSfcHgt, 0);
 
 		// Fullscreen
-		Application.pDraw->Blit(FullScreen.pSurface.get(),
+		Application.pDraw->Blit(Application.FullScreen.pSurface.get(),
 		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-Application.GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
@@ -2426,7 +2426,7 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 		{
 			if (!Application.isEditor)
 			{
-				if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive()) // fullscreen menu
+				if (Application.FullScreen.MainMenu && Application.FullScreen.MainMenu->IsActive()) // fullscreen menu
 				{
 					InScope |= KEYSCOPE_FullSMenu;
 				}
@@ -2458,8 +2458,8 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 		// fullscreen/console (in running game)
 		if (IsRunning)
 		{
-			if (FullScreen.Active) InScope |= KEYSCOPE_Fullscreen;
-			if (Console.Active)    InScope |= KEYSCOPE_Console;
+			if (Application.FullScreen.Active) InScope |= KEYSCOPE_Fullscreen;
+			if (Application.Console.Active)    InScope |= KEYSCOPE_Console;
 		}
 	}
 	// okay; do input
@@ -3159,9 +3159,9 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 			}
 		}
 		// Check fullscreen viewports
-		FullScreen.ViewportCheck();
+		Application.FullScreen.ViewportCheck();
 		// update halt state
-		Console.UpdateHaltCtrls(!!HaltCount);
+		Application.Console.UpdateHaltCtrls(!!HaltCount);
 
 		// Host: players without connected clients: remove via control queue
 		if (Network.isEnabled() && Network.isHost())
@@ -3361,12 +3361,12 @@ bool C4Game::InitPlayers(C4ValueNumbers * numbers)
 			}
 			else
 			{
-				Console.Message(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).c_str());
+				Application.Console.Message(FormatString(LoadResStr("IDS_PRC_TOOMANYPLRS"),Game.Parameters.MaxPlayers).c_str());
 			}
 		}
 	}
 	// Console and no real players: halt
-	if (Console.Active)
+	if (Application.Console.Active)
 	{
 		if (!fLobby)
 		{
@@ -3858,25 +3858,25 @@ bool C4Game::InitKeyboard()
 	// fullscreen menu
 	Keys.clear(); Keys.emplace_back(K_LEFT);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Left(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuLeft",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuLeft, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_RIGHT);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Right(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuRight",    KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuRight, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_UP);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Up(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuUp",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuUp, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_DOWN);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Down(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuDown",     KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuDown, &C4FullScreen::MenuKeyControl)));
 	Keys.clear(); Keys.emplace_back(K_SPACE); Keys.emplace_back(K_RETURN);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Ok(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOK",       KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuEnter, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_ESCAPE);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Cancel(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuCancel",   KEYSCOPE_FullSMenu,  new C4KeyCBEx<C4FullScreen, uint8_t>   (Application.FullScreen, COM_MenuClose, &C4FullScreen::MenuKeyControl))); // name used by PlrControlKeyName
 	Keys.clear(); Keys.emplace_back(K_SPACE);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Any(Keys);
-	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
+	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (Application.FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FilmNextPlayer",         KEYSCOPE_FilmView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
 
 	// chat
@@ -3891,21 +3891,21 @@ bool C4Game::InitKeyboard()
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_UP                ), "FreeViewScrollUp",       KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(0, -5), &C4ViewportList::FreeScroll)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DOWN              ), "FreeViewScrollDown",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(0, +5), &C4ViewportList::FreeScroll)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_TAB               ), "ScoreboardToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4Scoreboard>(Scoreboard, &C4Scoreboard::KeyUserShow)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ESCAPE            ), "GameAbort",              KEYSCOPE_Fullscreen, new C4KeyCB  <C4FullScreen>(FullScreen, &C4FullScreen::KeyEscape)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ESCAPE            ), "GameAbort",              KEYSCOPE_Fullscreen, new C4KeyCB  <C4FullScreen>(Application.FullScreen, &C4FullScreen::KeyEscape)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "FullscreenPauseToggle",  KEYSCOPE_Fullscreen, new C4KeyCB  <C4Game>(Game, &C4Game::TogglePause)));
 
 	// console keys
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "ConsolePauseToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4Console>(Console, &C4Console::TogglePause)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ADD               ), "ToolsDlgGradeUp",        KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(Console.ToolsDlg, +5, &C4ToolsDlg::ChangeGrade)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_SUBTRACT          ), "ToolsDlgGradeDown",      KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(Console.ToolsDlg, -5, &C4ToolsDlg::ChangeGrade)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_M,  KEYS_Control), "ToolsDlgPopMaterial",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Console.ToolsDlg, &C4ToolsDlg::PopMaterial)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_T,  KEYS_Control), "ToolsDlgPopTextures",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Console.ToolsDlg, &C4ToolsDlg::PopTextures)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_I,  KEYS_Control), "ToolsDlgIFTToggle",      KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Console.ToolsDlg, &C4ToolsDlg::ToggleIFT)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_W,  KEYS_Control), "ToolsDlgToolToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Console.ToolsDlg, &C4ToolsDlg::ToggleTool)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DELETE            ), "EditCursorDelete",       KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Console.EditCursor, &C4EditCursor::Delete)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "ConsolePauseToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4Console>(Application.Console, &C4Console::TogglePause)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ADD               ), "ToolsDlgGradeUp",        KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(Application.Console.ToolsDlg, +5, &C4ToolsDlg::ChangeGrade)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_SUBTRACT          ), "ToolsDlgGradeDown",      KEYSCOPE_Console,    new C4KeyCBEx<C4ToolsDlg, int32_t>(Application.Console.ToolsDlg, -5, &C4ToolsDlg::ChangeGrade)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_M,  KEYS_Control), "ToolsDlgPopMaterial",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::PopMaterial)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_T,  KEYS_Control), "ToolsDlgPopTextures",    KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::PopTextures)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_I,  KEYS_Control), "ToolsDlgIFTToggle",      KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::ToggleIFT)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_W,  KEYS_Control), "ToolsDlgToolToggle",     KEYSCOPE_Console,    new C4KeyCB  <C4ToolsDlg>(Application.Console.ToolsDlg, &C4ToolsDlg::ToggleTool)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DELETE            ), "EditCursorDelete",       KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Application.Console.EditCursor, &C4EditCursor::Delete)));
 
 	// no default keys assigned
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "EditCursorModeToggle",   KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Console.EditCursor, &C4EditCursor::ToggleMode)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "EditCursorModeToggle",   KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Application.Console.EditCursor, &C4EditCursor::ToggleMode)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "ChartToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleChart)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetObsNextPlayer",       KEYSCOPE_FreeView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, -1, &C4GameControl::KeyAdjustControlRate)));
@@ -3976,9 +3976,9 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 		Application.Viewports.CreateViewport(player->Number);
 	}
 	// Check fullscreen viewports
-	FullScreen.ViewportCheck();
+	Application.FullScreen.ViewportCheck();
 	// Update menus
-	Console.UpdateMenus();
+	Application.Console.UpdateMenus();
 	// Append player name to list of session player names (no duplicates)
 	if (!IsModule(PlayerNames, player->GetName()))
 	{
@@ -4426,7 +4426,7 @@ void C4Game::OnResolutionChanged(unsigned int res_x, unsigned int res_y)
 {
 	// update anything that's dependant on screen resolution
 	Application.pGUI->SetPixelBounds(C4Rect(0, 0, res_x, res_y), Application.GetUIScale());
-	if (FullScreen.Active)
+	if (Application.FullScreen.Active)
 	{
 		InitFullscreenComponents(!!IsRunning);
 	}

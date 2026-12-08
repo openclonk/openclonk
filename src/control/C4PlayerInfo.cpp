@@ -1296,7 +1296,7 @@ bool C4PlayerInfoList::RestoreSavegameInfos(C4PlayerInfoList &rSavegamePlayers)
 									// this is a "wild" match: Warn the player (but not in replays)
 									std::string sMsg = FormatString(LoadResStr("IDS_MSG_PLAYERASSIGNMENT"), pInfo->GetName(), pSavegameInfo->GetName());
 									Log(sMsg.c_str());
-									if (Application.pGUI && FullScreen.Active && !Game.C4S.Head.Replay)
+									if (Application.pGUI && Application.FullScreen.Active && !Game.C4S.Head.Replay)
 										Application.pGUI->ShowMessageModal(sMsg.c_str(), LoadResStr("IDS_MSG_FREESAVEGAMEPLRS"), C4GUI::MessageDialog::btnOK, C4GUI::Ico_Notify, &Config.Startup.HideMsgPlrTakeOver);
 								}
 							}

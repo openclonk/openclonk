@@ -251,7 +251,7 @@ void C4MessageBoard::LogNotify()
 		}
 		Draw(Output);
 		// startup: Draw message board only and do page flip
-		if (Startup) FullScreen.pSurface->PageFlip();
+		if (Startup) Application.FullScreen.pSurface->PageFlip();
 	}
 }
 
@@ -262,7 +262,7 @@ void C4MessageBoard::FlushStartup()
 	bHadLoaderScreen = Application.GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;
 	Draw(Output);
-	FullScreen.pSurface->PageFlip();
+	Application.FullScreen.pSurface->PageFlip();
 }
 
 C4Player* C4MessageBoard::GetMessagePlayer(const char *szMessage)

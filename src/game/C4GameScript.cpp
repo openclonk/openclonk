@@ -1253,7 +1253,7 @@ static C4String * FnGetDefinitionGroupPath(C4PropList * _this)
 	// Must have loaded all paths
 	if (Application.isEditor)
 	{
-		::Console.EnsureDefinitionListInitialized();
+		Application.Console.EnsureDefinitionListInitialized();
 	}
 	// Resolve definition
 	C4Def *def = _this->GetDef();
@@ -1649,7 +1649,7 @@ static C4Object * FnEditCursor(C4PropList * _this)
 	{
 		return nullptr;
 	}
-	return Console.EditCursor.GetTarget();
+	return Application.Console.EditCursor.GetTarget();
 }
 
 static bool FnIsNetwork(C4PropList * _this) { return Game.Parameters.IsNetworkGame; }
@@ -2897,9 +2897,9 @@ static bool FnPauseGame(C4PropList * _this, bool fToggle)
 	if (::Control.isReplay()) return true;
 	// script method for halting game (for films)
 	if (fToggle)
-		Console.TogglePause();
+		Application.Console.TogglePause();
 	else
-		Console.DoHalt();
+		Application.Console.DoHalt();
 	return true;
 }
 

@@ -96,7 +96,7 @@ void C4GraphicsSystem::FinishDrawing()
 {
 	if (!Application.isEditor)
 	{
-		FullScreen.pSurface->PageFlip();
+		Application.FullScreen.pSurface->PageFlip();
 	}
 	lastFrame = C4TimeMilliseconds::Now();
 	bDidDrawLastFrame = true;
@@ -335,7 +335,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 	}
 
 	// back surface must be present
-	if (!FullScreen.pSurface)
+	if (!Application.FullScreen.pSurface)
 	{
 		return false;
 	}
@@ -419,23 +419,23 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 					bkHgt2 -= iY + bkHgt2 - lHgt;
 				}
 				// update facet
-				bkFct.Set(FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
+				bkFct.Set(Application.FullScreen.pSurface.get(), 0, 0, ceil(float(bkWdt2)/zoom), ceil(float(bkHgt2)/zoom), iX/zoom, iY/zoom, zoom, 0, 0);
 				// draw there
 				viewport->Draw(bkFct, true, false);
 #ifndef OC_PLATFORM_WEB
 				// The browser reads the framebuffer before yielding the frame.
-				FullScreen.pSurface->PageFlip();
-				FullScreen.pSurface->PageFlip();
+				Application.FullScreen.pSurface->PageFlip();
+				Application.FullScreen.pSurface->PageFlip();
 #endif
 
 				// get output (locking primary!)
-				if (FullScreen.pSurface->Lock())
+				if (Application.FullScreen.pSurface->Lock())
 				{
 					// transfer each pixel - slooow...
 					for (int32_t iY2 = 0; iY2 < bkHgt2; ++iY2)
 					{
 #if defined(OC_PLATFORM_WEB)
-						glReadPixels(0, FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1,
+						glReadPixels(0, Application.FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1,
 						             GL_RGBA, GL_UNSIGNED_BYTE, rgba_row.data());
 						auto *bgr = reinterpret_cast<uint8_t *>(png->GetRow(iY + iY2)) + iX * 3;
 						for (int32_t x = 0; x < bkWdt2; ++x)
@@ -445,16 +445,16 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 							bgr[x * 3 + 2] = rgba_row[x * 4];
 						}
 #elif !defined(USE_CONSOLE)
-						glReadPixels(0, FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1, GL_BGR, GL_UNSIGNED_BYTE, reinterpret_cast<uint8_t *>(png->GetRow(iY + iY2)) + iX * 3);
+						glReadPixels(0, Application.FullScreen.pSurface->Hgt - iY2 - 1, bkWdt2, 1, GL_BGR, GL_UNSIGNED_BYTE, reinterpret_cast<uint8_t *>(png->GetRow(iY + iY2)) + iX * 3);
 #else
 						for (int32_t iX2 = 0; iX2 < bkWdt2; ++iX2)
 						{
-							png->SetPix(iX + iX2, iY + iY2, FullScreen.pSurface->GetPixDw(iX2, iY2, false));
+							png->SetPix(iX + iX2, iY + iY2, Application.FullScreen.pSurface->GetPixDw(iX2, iY2, false));
 						}
 #endif
 					}
 					// done; unlock
-					FullScreen.pSurface->Unlock();
+					Application.FullScreen.pSurface->Unlock();
 					// This can take a long time and we would like to pump messages
 					// However, we're currently hogging the primary surface and horrible things might happen if we do that, including initiation of another screenshot
 					// The only thing that can be safely run is music (sound could play but that would just make them out of sync of the game)
@@ -483,7 +483,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		return true;
 	}
 	// Save primary surface in background thread
-	return FullScreen.pSurface->SavePNG(filename, false, false, true);
+	return Application.FullScreen.pSurface->SavePNG(filename, false, false, true);
 }
 
 void C4GraphicsSystem::DeactivateDebugOutput()
@@ -505,7 +505,7 @@ void C4GraphicsSystem::DrawHoldMessages()
 	if (!Application.isEditor && Game.HaltCount && !C4GUI::IsActive())
 	{
 		Application.pDraw->TextOut("Pause", Application.GraphicsResource.FontRegular, 1.0,
-		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
+		                           Application.FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
 		                           C4GUI::GetScreenHgt()/2 - Application.GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
 		OverwriteBg();
@@ -547,7 +547,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	{
 		return;
 	}
-	Application.pDraw->TextOut(FlashMessageText.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
+	Application.pDraw->TextOut(FlashMessageText.c_str(), Application.GraphicsResource.FontRegular, 1.0, Application.FullScreen.pSurface.get(),
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
@@ -585,7 +585,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").c_str(), LoadResStr("IDS_CTL_SCREENSHOT"));
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").c_str(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, Application.FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
 	text.clear();
@@ -598,7 +598,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").c_str(), "Entrance+Vertices");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").c_str(), "Actions/Commands/Pathfinder/Lights/Menus");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").c_str(), "8-bit surfaces");
-	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, Application.FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()
@@ -609,7 +609,7 @@ bool C4GraphicsSystem::ToggleShowNetStatus()
 
 bool C4GraphicsSystem::ToggleShowVertices()
 {
-	if (!Game.DebugMode && !Console.Active)
+	if (!Game.DebugMode && !Application.Console.Active)
 	{
 		FlashMessage(LoadResStr("IDS_MSG_NODEBUGMODE"));
 		return false;
@@ -622,7 +622,7 @@ bool C4GraphicsSystem::ToggleShowVertices()
 
 bool C4GraphicsSystem::ToggleShowAction()
 {
-	if (!Game.DebugMode && !Console.Active)
+	if (!Game.DebugMode && !Application.Console.Active)
 	{
 		FlashMessage(LoadResStr("IDS_MSG_NODEBUGMODE"));
 		return false;
@@ -666,7 +666,7 @@ bool C4GraphicsSystem::ToggleShowAction()
 
 bool C4GraphicsSystem::ToggleShow8BitSurface()
 {
-	if (!Game.DebugMode && !Console.Active)
+	if (!Game.DebugMode && !Application.Console.Active)
 	{
 		FlashMessage(LoadResStr("IDS_MSG_NODEBUGMODE"));
 		return false;

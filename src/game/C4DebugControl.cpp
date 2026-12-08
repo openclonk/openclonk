@@ -354,14 +354,14 @@ const char *EditModeName(int mode)
 
 void SerializeEditorSelectionFields(std::ostringstream &os)
 {
-	const int mode = Console.EditCursor.GetMode();
+	const int mode = Application.Console.EditCursor.GetMode();
 	os << ",\"mode\":" << mode
 	   << ",\"mode_name\":" << JsonEscape(EditModeName(mode))
-	   << ",\"cursor\":{\"x\":" << EditCursorAccessor::CursorX(Console.EditCursor)
-	   << ",\"y\":" << EditCursorAccessor::CursorY(Console.EditCursor)
-	   << ",\"zoom\":" << EditCursorAccessor::CursorZoom(Console.EditCursor) << "}"
+	   << ",\"cursor\":{\"x\":" << EditCursorAccessor::CursorX(Application.Console.EditCursor)
+	   << ",\"y\":" << EditCursorAccessor::CursorY(Application.Console.EditCursor)
+	   << ",\"zoom\":" << EditCursorAccessor::CursorZoom(Application.Console.EditCursor) << "}"
 	   << ",\"selected\":[";
-	auto &sel = Console.EditCursor.GetSelection();
+	auto &sel = Application.Console.EditCursor.GetSelection();
 	bool first = true;
 	for (const C4Value &v : sel)
 	{
@@ -966,9 +966,9 @@ struct ServerState
 				return;
 			}
 			bool ok = false;
-			if (Console.Active)
+			if (Application.Console.Active)
 			{
-				ok = Console.In(text.c_str());
+				ok = Application.Console.In(text.c_str());
 			}
 			else if (text[0] == '/')
 			{
@@ -1580,7 +1580,7 @@ struct ServerState
 			const std::string path = req.GetString("path");
 			const bool export_packed = req.GetBool("export_packed", false);
 			LogDeltaCapture log_cap;
-			bool ok = Console.SaveScenario(path.empty() ? nullptr : path.c_str(), export_packed);
+			bool ok = Application.Console.SaveScenario(path.empty() ? nullptr : path.c_str(), export_packed);
 			LogDelta delta = log_cap.Finish();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")

@@ -694,7 +694,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	// Abort
 	if (SEqual2(szCommand,"Abort"))
 	{
-		FullScreen.ShowAbortDlg();
+		Application.FullScreen.ShowAbortDlg();
 		return true;
 	}
 	// Surrender

@@ -105,6 +105,4 @@ public:
 	void RegisterRecentInput(const char *input, RecentScriptInputLists section);
 };
 
-extern C4Console      Console;
-
 #endif

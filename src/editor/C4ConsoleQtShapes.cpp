@@ -1815,7 +1815,7 @@ void C4ConsoleQtShapeHolder::Clear()
 {
 	if (shape)
 	{
-		::Console.EditCursor.GetShapes()->RemoveShape(shape);
+		Application.Console.EditCursor.GetShapes()->RemoveShape(shape);
 		shape = nullptr;
 	}
 }
@@ -1825,5 +1825,5 @@ void C4ConsoleQtShapeHolder::Set(std::unique_ptr<C4ConsoleQtShape> new_shape)
 	if (shape == new_shape.get()) return;
 	Clear();
 	shape = new_shape.get();
-	if (shape) ::Console.EditCursor.GetShapes()->AddShape(std::move(new_shape));
+	if (shape) Application.Console.EditCursor.GetShapes()->AddShape(std::move(new_shape));
 }

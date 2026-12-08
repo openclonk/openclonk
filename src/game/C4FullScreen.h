@@ -47,6 +47,4 @@ public:
 	void PerformUpdate() override;
 };
 
-extern C4FullScreen   FullScreen;
-
 #endif

@@ -17,6 +17,7 @@
 /* Player and editor viewports in console */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
@@ -58,7 +59,7 @@ C4ConsoleQtViewportView::C4ConsoleQtViewportView(class C4ConsoleQtViewportScroll
 bool C4ConsoleQtViewportView::IsPlayViewport() const
 {
 	return (cvp && Game.MouseControl.IsViewport(cvp)
-		&& (::Console.EditCursor.GetMode() == C4CNS_ModePlay));
+		&& (Application.Console.EditCursor.GetMode() == C4CNS_ModePlay));
 }
 
 // On high-DPI screens, Qt's pixels are not equal to device pixels anymore. However, viewports
@@ -82,7 +83,7 @@ void C4ConsoleQtViewportView::AddSelectObjectContextEntry(C4Object *obj, QMenu *
 	connect(select_object_action, &QAction::triggered, menu, [object_number]() {
 		bool add = !!(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier);
 		C4Object *obj = Game.Objects.SafeObjectPointer(object_number);
-		if (obj) ::Console.EditCursor.DoContextObjsel(obj, !add);
+		if (obj) Application.Console.EditCursor.DoContextObjsel(obj, !add);
 	});
 	menu->addAction(select_object_action);
 	if (obj->Contents.ObjectCount())
@@ -108,7 +109,7 @@ void C4ConsoleQtViewportView::ShowContextMenu(const QPoint &pos)
 		// Object actions. Always shown but grayed out if no object is selected.
 		bool has_object = false;
 		int32_t contents_count = 0;
-		for (const C4Value &sel : ::Console.EditCursor.GetSelection())
+		for (const C4Value &sel : Application.Console.EditCursor.GetSelection())
 		{
 			C4Object *obj = sel.getObj();
 			if (obj)
@@ -180,10 +181,10 @@ void C4ConsoleQtViewportView::mouseMoveEvent(QMouseEvent *eventMove)
 void C4ConsoleQtViewportView::UpdateCursor()
 {
 	Qt::CursorShape cursor;
-	if (::Console.EditCursor.HasTransformCursor())
+	if (Application.Console.EditCursor.HasTransformCursor())
 		cursor = Qt::SizeAllCursor;
-	else if (::Console.EditCursor.GetShapes()->HasDragCursor())
-		cursor = ::Console.EditCursor.GetShapes()->GetDragCursor();
+	else if (Application.Console.EditCursor.GetShapes()->HasDragCursor())
+		cursor = Application.Console.EditCursor.GetShapes()->GetDragCursor();
 	else
 		cursor = Qt::CrossCursor;
 	this->setCursor(cursor);
@@ -212,8 +213,8 @@ void C4ConsoleQtViewportView::mousePressEvent(QMouseEvent *eventPress)
 		cvp->pWindow->EditCursorMove(eventPress->position().x() * pr, eventPress->position().y() * pr, GetShiftWParam());
 		switch (eventPress->button())
 		{
-		case Qt::LeftButton: ::Console.EditCursor.LeftButtonDown(GetShiftWParam()); break;
-		case Qt::RightButton: ::Console.EditCursor.RightButtonDown(GetShiftWParam()); break;
+		case Qt::LeftButton: Application.Console.EditCursor.LeftButtonDown(GetShiftWParam()); break;
+		case Qt::RightButton: Application.Console.EditCursor.RightButtonDown(GetShiftWParam()); break;
 		default: break;
 		}
 	}
@@ -259,8 +260,8 @@ void C4ConsoleQtViewportView::mouseReleaseEvent(QMouseEvent *releaseEvent)
 	{
 		switch (releaseEvent->button())
 		{
-		case Qt::LeftButton: ::Console.EditCursor.LeftButtonUp(GetShiftWParam()); break;
-		case Qt::RightButton: ::Console.EditCursor.RightButtonUp(GetShiftWParam()); break;
+		case Qt::LeftButton: Application.Console.EditCursor.LeftButtonUp(GetShiftWParam()); break;
+		case Qt::RightButton: Application.Console.EditCursor.RightButtonUp(GetShiftWParam()); break;
 		default: break;
 		}
 	}
@@ -391,7 +392,7 @@ void C4ConsoleQtViewportView::keyPressEvent(QKeyEvent * event)
 	// Modifiers may update the cursor state; refresh
 	if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control || event->key() == Qt::Key_Alt || event->key() == Qt::Key_AltGr)
 	{
-		::Console.EditCursor.Move(GetShiftWParam(event));
+		Application.Console.EditCursor.Move(GetShiftWParam(event));
 		UpdateCursor();
 	}
 	event->setAccepted(handled);
@@ -407,7 +408,7 @@ void C4ConsoleQtViewportView::keyReleaseEvent(QKeyEvent * event)
 	// Modifiers may update the cursor state; refresh
 	if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control || event->key() == Qt::Key_Alt || event->key() == Qt::Key_AltGr)
 	{
-		::Console.EditCursor.Move(GetShiftWParam(event));
+		Application.Console.EditCursor.Move(GetShiftWParam(event));
 		UpdateCursor();
 	}
 	event->setAccepted(handled);
@@ -418,13 +419,13 @@ void C4ConsoleQtViewportView::enterEvent(QEnterEvent *)
 	// TODO: This should better be managed by the viewport
 	// looks weird when there's multiple viewports open
 	// but for some reason, the EditCursor drawing stuff is not associated with the viewport (yet)
-	::Console.EditCursor.SetMouseHover(true);
+	Application.Console.EditCursor.SetMouseHover(true);
 }
 
 void C4ConsoleQtViewportView::leaveEvent(QEvent *)
 {
 	// TODO: This should better be managed by the viewport
-	::Console.EditCursor.SetMouseHover(false);
+	Application.Console.EditCursor.SetMouseHover(false);
 }
 
 void C4ConsoleQtViewportView::initializeGL()

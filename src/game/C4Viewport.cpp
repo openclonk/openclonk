@@ -238,13 +238,13 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 		player->Menu.Draw(cgo);
 	}
 	// Fullscreen menu
-	if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive())
+	if (Application.FullScreen.MainMenu && Application.FullScreen.MainMenu->IsActive())
 	{
 		if (ResetMenuPositions)
 		{
-			FullScreen.MainMenu->ResetLocation();
+			Application.FullScreen.MainMenu->ResetLocation();
 		}
-		FullScreen.MainMenu->Draw(cgo);
+		Application.FullScreen.MainMenu->Draw(cgo);
 	}
 
 	// Flag done
@@ -418,7 +418,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		if (Application.isEditor)
 		{
-			::Console.EditCursor.Draw(cgo);
+			Application.Console.EditCursor.Draw(cgo);
 		}
 
 		// Game messages
@@ -468,7 +468,7 @@ void C4Viewport::Execute()
 	AdjustZoomAndPosition();
 	// Current graphics output
 	C4TargetFacet cgo;
-	C4Surface *target = pWindow ? pWindow->pSurface.get() : FullScreen.pSurface.get();
+	C4Surface *target = pWindow ? pWindow->pSurface.get() : Application.FullScreen.pSurface.get();
 	cgo.Set(target,DrawX,DrawY,float(ViewWdt)/Zoom,float(ViewHgt)/Zoom,GetViewX(),GetViewY(),Zoom);
 	Application.pDraw->PrepareRendering(target);
 	// Load script uniforms from Global.Uniforms
@@ -1056,7 +1056,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 		return true;
 	}
 	// Fullscreen menu (if active, only one viewport can exist)
-	if (FullScreen.MainMenu && FullScreen.MainMenu->IsActive() && FullScreen.MainMenu.get() == menu)
+	if (Application.FullScreen.MainMenu && Application.FullScreen.MainMenu->IsActive() && Application.FullScreen.MainMenu.get() == menu)
 	{
 		return true;
 	}
@@ -1108,7 +1108,7 @@ void C4ViewportList::DrawFullscreenBackground()
 	for (int i = 0, num = BackgroundAreas.GetCount(); i < num; ++i)
 	{
 		const C4Rect &rc = BackgroundAreas.Get(i);
-		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, FullScreen.pSurface.get(), rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
+		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, Application.FullScreen.pSurface.get(), rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
 	}
 }
 
@@ -1269,7 +1269,7 @@ void C4ViewportList::RecalculateViewports()
 	{
 		border_top = static_cast<int32_t>(std::floor(C4UpperBoard::GetSolidHeight() * gui_zoom));
 	}
-	ViewportArea.Set(FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenPixelWdt(), C4GUI::GetScreenPixelHgt() - border_top);
+	ViewportArea.Set(Application.FullScreen.pSurface.get(), 0, border_top, C4GUI::GetScreenPixelWdt(), C4GUI::GetScreenPixelHgt() - border_top);
 
 	// Redraw flag
 	Application.GraphicsSystem.InvalidateBg();

@@ -93,6 +93,8 @@ C4Application::C4Application():
 		pGraphicsResource(std::make_unique<C4GraphicsResource>()),
 		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
 		pViewports(std::make_unique<C4ViewportList>()),
+		pConsole(std::make_unique<C4Console>()),
+		pFullScreen(std::make_unique<C4FullScreen>()),
 		OwnedGUI(std::make_unique<C4GUI::Screen>()),
 		Strings(*pStrings),
 		ScriptEngine(*pScriptEngine),
@@ -100,6 +102,8 @@ C4Application::C4Application():
 		GraphicsResource(*pGraphicsResource),
 		GraphicsSystem(*pGraphicsSystem),
 		Viewports(*pViewports),
+		Console(*pConsole),
+		FullScreen(*pFullScreen),
 		pGUI(OwnedGUI.get()),
 		IRCClient(ApplicationIRCClient)
 {
@@ -746,7 +750,7 @@ bool C4Application::PreInit()
 
 bool C4Application::ProcessCallback(const char *szMessage, int iProcess)
 {
-	Console.Out(szMessage);
+	Application.Console.Out(szMessage);
 	return true;
 }
 
@@ -781,7 +785,7 @@ void C4Application::Clear()
 	SoundSystem.Clear();
 	RestoreVideoMode();
 	// clear editcursor holding graphics before clearing draw
-	::Console.EditCursor.Clear();
+	Console.EditCursor.Clear();
 	// Clear background pre-warmer caches before tearing down OpenGL / exit
 	C4PackCache::Shutdown();
 	C4MaterialTextureCache::Shutdown();
@@ -872,7 +876,7 @@ bool C4Application::GameTick()
 		AppState = C4AS_Game;
 #ifdef WITH_QT_EDITOR
 		// Notify console
-		if (isEditor) ::Console.OnStartGame();
+		if (isEditor) Console.OnStartGame();
 #endif
 		// first-time game initialization
 		if (!Game.Init())

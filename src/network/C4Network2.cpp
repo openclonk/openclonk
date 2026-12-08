@@ -451,10 +451,10 @@ bool C4Network2::DoLobby()
 		ChangeGameStatus(GS_Lobby, 0);
 
 	// determine lobby type
-	if (Console.Active)
+	if (Application.Console.Active)
 	{
 		// console lobby - update console
-		Console.UpdateMenus();
+		Application.Console.UpdateMenus();
 		// init lobby countdown if specified
 		if (Game.iLobbyTimeout) StartLobbyCountdown(Game.iLobbyTimeout);
 		// do console lobby
@@ -1762,7 +1762,7 @@ C4Network2Res::Ref C4Network2::RetrieveRes(const C4Network2ResCore &Core, int32_
 			fLog = true;
 		}
 		// show progress dialog
-		if (!pDlg && !Console.Active && Application.pGUI)
+		if (!pDlg && !Application.Console.Active && Application.pGUI)
 		{
 			// create
 			pDlg = std::make_unique<C4GUI::ProgressDialog>(FormatString(LoadResStr("IDS_NET_WAITFORRES"), szResName).c_str(),
@@ -1884,7 +1884,7 @@ void C4Network2::CheckStatusReached(bool fFromFinalInit)
 				// run ctrl so the tick can be reached
 				pControl->SetRunning(true, Status.getTargetCtrlTick());
 				Game.HaltCount = 0;
-				Console.UpdateHaltCtrls(!! Game.HaltCount);
+				Application.Console.UpdateHaltCtrls(!! Game.HaltCount);
 			}
 		}
 	}
@@ -1933,7 +1933,7 @@ void C4Network2::OnStatusReached()
 	// stop ctrl, wait for ack
 	if (pControl->IsEnabled())
 	{
-		Console.UpdateHaltCtrls(!!++Game.HaltCount);
+		Application.Console.UpdateHaltCtrls(!!++Game.HaltCount);
 		pControl->SetRunning(false);
 	}
 }
@@ -1946,7 +1946,7 @@ void C4Network2::OnStatusAck()
 	if (Status.getState() == GS_Pause)
 	{
 		// set halt-flag (show hold message)
-		Console.UpdateHaltCtrls(!!++Game.HaltCount);
+		Application.Console.UpdateHaltCtrls(!!++Game.HaltCount);
 	}
 	// go?
 	if (Status.getState() == GS_Go)
@@ -1959,7 +1959,7 @@ void C4Network2::OnStatusAck()
 		pControl->SetRunning(true);
 		// reset halt-flag
 		Game.HaltCount = 0;
-		Console.UpdateHaltCtrls(!!Game.HaltCount);
+		Application.Console.UpdateHaltCtrls(!!Game.HaltCount);
 	}
 }
 

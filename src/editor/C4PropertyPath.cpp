@@ -15,6 +15,7 @@
 */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "editor/C4PropertyPath.h"
 #include "script/C4Value.h"
@@ -121,7 +122,7 @@ void C4PropertyPath::SetProperty(const char *set_string) const
 	else
 		script = FormatString("%s=%s", set_path_c, set_string);
 	// Execute synced scripted
-	::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
+	Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
 }
 
 void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *ignore_reference_parent) const
@@ -146,7 +147,7 @@ void C4PropertyPath::DoCall(const char *call_string) const
 	// Compose script call
 	std::string script = FormatString(call_string, get_path.c_str());
 	// Execute synced scripted
-	::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
+	Application.Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(script.c_str(), 0, false));
 }
 
 

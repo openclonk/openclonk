@@ -40,7 +40,7 @@ DEFINE_STANDARD_DLG_METHODS(C4ToolsDlg)
 void C4ToolsDlg::Clear()
 {
 	state->Clear();
-	Console.ToolsDlgClose();
+	Application.Console.ToolsDlgClose();
 	Active = false;
 }
 

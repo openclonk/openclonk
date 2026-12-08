@@ -243,7 +243,7 @@ void C4ControlScript::Execute() const
 {
 	const char *szScript = Script.c_str();
 	// user script: from host only
-	if ((iByClient != C4ClientIDHost) && !Console.Active) return;
+	if ((iByClient != C4ClientIDHost) && !Application.Console.Active) return;
 	// only allow scripts when debug mode is not forbidden
 	if (!Game.Parameters.AllowDebug) return;
 
@@ -288,17 +288,17 @@ void C4ControlScript::Execute() const
 	else
 		LogF(" = %s", rVal.GetDataString().c_str());
 	// Editor update
-	if (::Console.Active)
+	if (Application.Console.Active)
 	{
 		C4Object *returned_object = rVal.getObj();
 		if (editor_select_result && is_local_script && returned_object)
 		{
-			::Console.EditCursor.ClearSelection(returned_object);
-			::Console.EditCursor.AddToSelection(returned_object);
-			::Console.EditCursor.OnSelectionChanged();
+			Application.Console.EditCursor.ClearSelection(returned_object);
+			Application.Console.EditCursor.AddToSelection(returned_object);
+			Application.Console.EditCursor.OnSelectionChanged();
 		}
 		// Always: refresh property view after script command
-		::Console.EditCursor.InvalidateSelection();
+		Application.Console.EditCursor.InvalidateSelection();
 	}
 }
 
@@ -896,7 +896,7 @@ void C4ControlClientJoin::Execute() const
 	C4GameLobby::MainDlg *pLobby = ::Network.GetLobby();
 	if (pLobby) pLobby->OnClientJoin(pClient);
 	// console callback
-	if (Console.Active) Console.UpdateMenus();
+	if (Application.Console.Active) Application.Console.UpdateMenus();
 }
 
 void C4ControlClientJoin::CompileFunc(StdCompiler *pComp)
@@ -965,7 +965,7 @@ void C4ControlClientUpdate::Execute() const
 		}
 	}
 	// Update console net menu to reflect activation/etc.
-	::Console.UpdateNetMenu();
+	Application.Console.UpdateNetMenu();
 }
 
 void C4ControlClientUpdate::CompileFunc(StdCompiler *pComp)
@@ -1020,7 +1020,7 @@ void C4ControlClientRemove::Execute() const
 	// player list callback
 	::Network.Players.OnClientPart(pClient);
 	// console callback
-	if (Console.Active) Console.UpdateMenus();
+	if (Application.Console.Active) Application.Console.UpdateMenus();
 
 	// delete
 	delete pClient;
@@ -1269,7 +1269,7 @@ void C4ControlEMMoveObject::MoveObject(C4Object *moved_object, bool move_forced)
 	C4AulParSet pars(C4VInt(old_x), C4VInt(old_y), C4VBool(drag_finished));
 	if (moved_object->Call(PSF_EditCursorMoved, &pars))
 	{
-		::Console.EditCursor.InvalidateSelection();
+		Application.Console.EditCursor.InvalidateSelection();
 	}
 }
 
@@ -1322,7 +1322,7 @@ void C4ControlEMMoveObject::Execute() const
 	{
 		if (!pObjects) break;
 		// perform duplication
-		::Console.EditCursor.PerformDuplication(pObjects.get(), iObjectNum, fLocalCall);
+		Application.Console.EditCursor.PerformDuplication(pObjects.get(), iObjectNum, fLocalCall);
 	}
 	break;
 	case EMMO_Script:
@@ -1371,7 +1371,7 @@ void C4ControlEMMoveObject::Execute() const
 			if (Game.ObjectCount(iddef) >= placement_limit)
 			{
 				// Too many objects
-				::Console.Message(FormatString(LoadResStr("IDS_CNS_CREATORTOOMANYINSTANCES"), int(placement_limit)).c_str());
+				Application.Console.Message(FormatString(LoadResStr("IDS_CNS_CREATORTOOMANYINSTANCES"), int(placement_limit)).c_str());
 				return;
 			}
 		}
@@ -1412,7 +1412,7 @@ void C4ControlEMMoveObject::Execute() const
 	}
 	// update property dlg & status bar
 	if (fLocalCall && eAction != EMMO_Move && eAction != EMMO_MoveForced)
-		Console.EditCursor.OnSelectionChanged();
+		Application.Console.EditCursor.OnSelectionChanged();
 }
 
 void C4ControlEMMoveObject::CompileFunc(StdCompiler *pComp)
@@ -1448,7 +1448,7 @@ void C4ControlEMDrawTool::Execute() const
 	// set new mode
 	if (eAction == EMDT_SetMode)
 	{
-		Console.ToolsDlg.SetLandscapeMode(iMode, iX==1, true);
+		Application.Console.ToolsDlg.SetLandscapeMode(iMode, iX==1, true);
 		return;
 	}
 	// check current mode
@@ -1966,5 +1966,5 @@ void C4ControlEditGraph::CompileFunc(StdCompiler *comp)
 void C4ControlEditGraph::Execute() const
 {
 	// Forward to console for execution
-	::Console.EditGraphControl(this);
+	Application.Console.EditGraphControl(this);
 }

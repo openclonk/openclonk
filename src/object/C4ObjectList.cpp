@@ -18,6 +18,8 @@
 /* Dynamic object list */
 
 #include "C4Include.h"
+#include "editor/C4Console.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "object/C4ObjectList.h"
 
@@ -859,19 +861,19 @@ void C4ObjectList::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_lin
 void C4NotifyingObjectList::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_link)
 {
 	C4ObjectList::InsertLinkBefore(link, before_link);
-	ObjectListChangeListener.OnObjectAdded(this, link);
+	Application.Console.ObjectListDlg.OnObjectAdded(this, link);
 }
 
 void C4NotifyingObjectList::InsertLink(C4ObjectLink *link, C4ObjectLink *after_link)
 {
 	C4ObjectList::InsertLink(link, after_link);
-	ObjectListChangeListener.OnObjectAdded(this, link);
+	Application.Console.ObjectListDlg.OnObjectAdded(this, link);
 }
 
 void C4NotifyingObjectList::RemoveLink(C4ObjectLink *link)
 {
 	C4ObjectList::RemoveLink(link);
-	ObjectListChangeListener.OnObjectRemove(this, link);
+	Application.Console.ObjectListDlg.OnObjectRemove(this, link);
 }
 
 void C4ObjectList::UpdateGraphics(bool graphics_changed)

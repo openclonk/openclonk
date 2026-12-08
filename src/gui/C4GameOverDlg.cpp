@@ -315,7 +315,7 @@ void C4GameOverDlg::OnShown()
 {
 	// close some other dialogs
 	Game.Scoreboard.HideDlg();
-	FullScreen.CloseMenu();
+	Application.FullScreen.CloseMenu();
 	for (C4Player *plr = Game.Players.First; plr; plr = plr->Next)
 		plr->CloseMenu();
 	// pause game when round results dlg is shown

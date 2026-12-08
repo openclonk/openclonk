@@ -17,6 +17,7 @@
 /* Editor windows using Qt*/
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "landscape/C4Texture.h"
@@ -422,7 +423,7 @@ void C4ConsoleGUI::EditGraphControl(const class C4ControlEditGraph *control)
 void C4ToolsDlg::UpdateToolCtrls()
 {
 	// Set selected drawing tool
-	if (::Console.Active) ::Console.state->SetDrawingTool(Tool);
+	if (Application.Console.Active) Application.Console.state->SetDrawingTool(Tool);
 }
 
 void C4ToolsDlg::UpdateTextures() { /* Textures are done with materials */ }
@@ -431,24 +432,24 @@ void C4ToolsDlg::NeedPreviewUpdate() { /* No preview */}
 void C4ToolsDlg::InitGradeCtrl()
 {
 	// Update current grade
-	if (::Console.Active) ::Console.state->ui.drawSizeSlider->setValue(Grade);
+	if (Application.Console.Active) Application.Console.state->ui.drawSizeSlider->setValue(Grade);
 }
 
 bool C4ToolsDlg::PopMaterial()
 {
 	// Show material selection
-	if (!::Console.Active) return false;
-	::Console.state->ui.foregroundMatTexComboBox->setFocus();
-	::Console.state->ui.foregroundMatTexComboBox->showPopup();
+	if (!Application.Console.Active) return false;
+	Application.Console.state->ui.foregroundMatTexComboBox->setFocus();
+	Application.Console.state->ui.foregroundMatTexComboBox->showPopup();
 	return true;
 }
 
 bool C4ToolsDlg::PopTextures()
 {
 	// Show texture selection
-	if (!::Console.Active) return false;
-	::Console.state->ui.foregroundMatTexComboBox->setFocus();
-	::Console.state->ui.foregroundMatTexComboBox->showPopup();
+	if (!Application.Console.Active) return false;
+	Application.Console.state->ui.foregroundMatTexComboBox->setFocus();
+	Application.Console.state->ui.foregroundMatTexComboBox->showPopup();
 	return true;
 }
 
@@ -457,7 +458,7 @@ void C4ToolsDlg::UpdateIFTControls() { /* not using IFT */ }
 void C4ToolsDlg::UpdateLandscapeModeCtrls()
 {
 	// Update button down states for landscape mode
-	if (::Console.Active) ::Console.state->SetLandscapeMode(Game.Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes);
+	if (Application.Console.Active) Application.Console.state->SetLandscapeMode(Game.Landscape.GetMode(), ::Game.C4S.Landscape.FlatChunkShapes);
 }
 
 

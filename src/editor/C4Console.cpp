@@ -223,7 +223,7 @@ bool C4Console::SaveScenario(const char * path, bool export_packed)
 
 	bool fOkay=true;
 	{
-		C4GameSaveScenario GameSave(!Console.Active || Game.Landscape.GetMode() == LandscapeMode::Exact, false);
+		C4GameSaveScenario GameSave(!Application.Console.Active || Game.Landscape.GetMode() == LandscapeMode::Exact, false);
 		if (!GameSave.Save(*save_target_group, false))
 			{ Out("Game::Save failed"); fOkay=false; }
 	}
@@ -478,7 +478,7 @@ void C4Console::ClearViewportMenu()
 void C4Console::UpdateInputCtrl()
 {
 	// add global and standard functions
-	std::list <const char*> functions = ::Console.GetScriptSuggestions(C4AulScriptEngine::Active().GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
+	std::list <const char*> functions = Application.Console.GetScriptSuggestions(C4AulScriptEngine::Active().GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
 	SetInputFunctions(functions);
 }
 
