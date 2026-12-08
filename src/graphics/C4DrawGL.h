@@ -120,9 +120,7 @@ protected:
 	void SelectCommon();
 	// this handles are declared as pointers to structs
 	C4Window * pWindow{nullptr}; // window to draw in
-#if defined(USE_SDL_MAINLOOP)
 	void * ctx;
-#endif
 
 	// Global list of all OpenGL contexts in use
 	static std::list<CStdGLCtx*> contexts;

@@ -2,7 +2,7 @@
 
 ## Build graph and guards
 
-Select the toolchain with `CMAKE_SYSTEM_NAME STREQUAL "Emscripten"`. Introduce a derived feature macro such as `OC_PLATFORM_WEB` in `config.h.cmake` for application and platform source selection. Use `__EMSCRIPTEN__` for Emscripten header and API boundaries. Put the browser compile and link options on an INTERFACE target consumed by all relevant engine libraries and the final executable. Keep `USE_SDL_MAINLOOP` as a capability of desktop SDL and Web. Browser branches must avoid broadening `USE_CONSOLE`, `WIN32`, `UNIX` or `HEADLESS_ONLY`.
+Select the toolchain with `CMAKE_SYSTEM_NAME STREQUAL "Emscripten"`. Introduce a derived feature macro such as `OC_PLATFORM_WEB` in `config.h.cmake` for application and platform source selection. Use `__EMSCRIPTEN__` for Emscripten header and API boundaries. Put the browser compile and link options on an INTERFACE target consumed by all relevant engine libraries and the final executable. Use `!defined(USE_CONSOLE)` for desktop SDL and Web paths. Browser branches must avoid broadening `USE_CONSOLE`, `WIN32`, `UNIX` or `HEADLESS_ONLY`.
 
 Use two clean build roots and one source checkout. The host build compiles `c4group` and `oc-licenses-into-code` and exports `NativeToolsExport.cmake`. The current cross-configure already expects `IMPORT_NATIVE_TOOLS` and refers to `native-c4group` and `native-oc-licenses-into-code`. Validate that imported tools exist and execute on the build host. Use them for packaging and generated sources. Run both builds at the same revision.
 

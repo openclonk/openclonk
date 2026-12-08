@@ -41,4 +41,18 @@ else()
 	endif()
 endif()
 
+if(UPNP_FOUND AND NOT TARGET Upnp::Upnp)
+	add_library(Upnp::Upnp INTERFACE IMPORTED)
+	if(UPNP_INCLUDE_DIR)
+		set_target_properties(Upnp::Upnp PROPERTIES
+			INTERFACE_INCLUDE_DIRECTORIES "${UPNP_INCLUDE_DIR}"
+		)
+	endif()
+	if(UPNP_LIBRARIES)
+		set_target_properties(Upnp::Upnp PROPERTIES
+			INTERFACE_LINK_LIBRARIES "${UPNP_LIBRARIES}"
+		)
+	endif()
+endif()
+
 mark_as_advanced(UPNP_LIBRARY UPNP_INCLUDE_DIR)

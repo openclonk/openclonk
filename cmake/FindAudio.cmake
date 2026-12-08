@@ -146,6 +146,25 @@ endif()
 
 if(Audio_FOUND)
 	string(TOUPPER "${Audio_TK}" Audio_TK_UPPER)
+	if(NOT TARGET OpenClonk::AudioHeaders)
+		add_library(OpenClonk::AudioHeaders INTERFACE IMPORTED)
+		if(Audio_INCLUDE_DIRS)
+			set_target_properties(OpenClonk::AudioHeaders PROPERTIES
+				INTERFACE_INCLUDE_DIRECTORIES "${Audio_INCLUDE_DIRS}"
+			)
+		endif()
+	endif()
+	if(NOT TARGET OpenClonk::Audio)
+		add_library(OpenClonk::Audio INTERFACE IMPORTED)
+		set_target_properties(OpenClonk::Audio PROPERTIES
+			INTERFACE_LINK_LIBRARIES "OpenClonk::AudioHeaders"
+		)
+		if(Audio_LIBRARIES)
+			set_property(TARGET OpenClonk::Audio APPEND PROPERTY
+				INTERFACE_LINK_LIBRARIES "${Audio_LIBRARIES}"
+			)
+		endif()
+	endif()
 	if(NOT Audio_FIND_QUIETLY)
 		if(Audio_TK STREQUAL "OpenAL" AND APPLE AND NOT OpenAL_SOFT)
 			message(STATUS "Using Audio toolkit: OpenAL (Apple framework; install openal-soft for the maintained implementation with effects)")

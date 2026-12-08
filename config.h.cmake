@@ -56,9 +56,6 @@
 /* Define to 1 if you have the `vasprintf' function. */
 #cmakedefine HAVE_VASPRINTF 1
 
-/* Define to 1 if you have the <X11/extensions/Xrandr.h> header file. */
-#cmakedefine HAVE_X11_EXTENSIONS_XRANDR_H 1
-
 /* compile without debug options */
 #cmakedefine NDEBUG 1
 
@@ -66,8 +63,6 @@
 #cmakedefine _DEBUG 1
 
 #ifndef USE_CONSOLE
-/* The widgets for the windows and the editor GUI */
-#cmakedefine USE_SDL_MAINLOOP 1
 #cmakedefine OC_PLATFORM_WEB 1
 
 /* Enable automatic update system */

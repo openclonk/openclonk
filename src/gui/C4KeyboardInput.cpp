@@ -29,7 +29,7 @@
 #ifdef HAVE_SDL
 #include <SDL3/SDL.h>
 #endif
-#ifdef USE_SDL_MAINLOOP
+#ifndef USE_CONSOLE
 // Required for KeycodeToString translation table.
 #include "platform/C4App.h"
 C4KeyCode SDLKeycodeFromString(const char *name);
@@ -241,7 +241,7 @@ C4KeyCode C4KeyCodeEx::GetKeyByScanCode(const char *scan_code)
 	// scan code is in hex format
 	unsigned int scan_code_int;
 	if (sscanf(scan_code, "$%x", &scan_code_int) != 1) return KEY_Undefined;
-#if defined(USE_SDL_MAINLOOP) && defined(__APPLE__)
+#if !defined(USE_CONSOLE) && defined(__APPLE__)
 	// Configurations from the former Cocoa frontend
 	return ConvertCocoaKeyCode(scan_code_int);
 #else
@@ -287,7 +287,7 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const std::string &sName)
 		unsigned int dwRVal;
 		if (sscanf(sName.c_str(), R"(\x%x)", &dwRVal) == 1)
 		{
-#if defined(USE_SDL_MAINLOOP) && defined(__APPLE__)
+#if !defined(USE_CONSOLE) && defined(__APPLE__)
 			// Configurations from the former Cocoa frontend
 			return ConvertCocoaKeyCode(dwRVal);
 #else
@@ -365,7 +365,7 @@ C4KeyCode C4KeyCodeEx::String2KeyCode(const std::string &sName)
 		}
 		++pCheck;
 	}
-#if defined(USE_SDL_MAINLOOP)
+#ifndef USE_CONSOLE
 	SDL_Scancode s = SDL_GetScancodeFromName(sName.c_str());
 	if (s != SDL_SCANCODE_UNKNOWN) return s;
 #endif
@@ -460,7 +460,7 @@ std::string C4KeyCodeEx::KeyCode2String(C4KeyCode wCode, bool fHumanReadable, bo
 		// for config files and such: dump scancode
 		return FormatString("$%x", static_cast<unsigned int>(wCode));
 	}
-#if defined(USE_SDL_MAINLOOP)
+#ifndef USE_CONSOLE
 	std::string buf;
 	auto name = KeycodeToString(wCode);
 	if (name) buf = name;

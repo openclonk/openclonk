@@ -21,7 +21,7 @@
 
 #include "C4ForbidLibraryCompilation.h"
 
-#if defined(USE_SDL_MAINLOOP)
+#ifndef USE_CONSOLE
 #include <SDL3/SDL.h>
 #ifdef _WIN32
 // windows.h defines these with other values. Include it first, so that it
@@ -34,7 +34,7 @@
 #define MK_SHIFT SDL_KMOD_SHIFT
 #define MK_CONTROL SDL_KMOD_CTRL
 #define MK_ALT SDL_KMOD_ALT
-#elif defined(USE_CONSOLE)
+#else
 #ifndef _WIN32
 #define MK_SHIFT 0
 #define MK_CONTROL 0
@@ -42,7 +42,6 @@
 #define MK_ALT 0
 #endif
 
-#if defined(USE_CONSOLE) || defined(USE_SDL_MAINLOOP)
 #define K_ESCAPE 1
 #define K_1 2
 #define K_2 3
@@ -119,44 +118,6 @@
 #define K_F11 87
 #define K_F12 88
 
-/*
-// starting from here, scancodes between windows and linux differ
-// this is not used because the windows scancodes are converted to
-// unix scancodes in C4WindowWin32.cpp ConvertToUnixScancode
-#if defined(USE_WIN32_WINDOWS)
-#define K_HOME 71
-#define K_UP 72
-#define K_PAGEUP 73
-#define K_LEFT 75
-#define K_CENTER 76
-#define K_RIGHT 77
-#define K_END 79
-#define K_DOWN 80
-#define K_PAGEDOWN 81
-#define K_INSERT 82
-#define K_DELETE 83
-#define K_WIN_L 91
-#define K_WIN_R 92
-#define K_MENU 93
-#define K_PAUSE 69 // same as numlock?!
-#define K_PRINT 55 // same as multiply?!
-#define K_ALT_R K_ALT_L // 29 56
-#define K_CONTROL_R K_CONTROL_L // 29 29
-#define K_NUM_RETURN K_RETURN // 28 57
-#define K_NUM7 K_HOME
-#define K_NUM8 K_UP
-#define K_NUM9 K_PAGEUP
-#define K_NUM4 K_LEFT
-#define K_NUM5 K_CENTER
-#define K_NUM6 K_RIGHT
-#define K_NUM1 K_END
-#define K_NUM2 K_DOWN
-#define K_NUM3 K_PAGEDOWN
-#define K_NUM0 K_INSERT
-#define K_DECIMAL K_DELETE
-#define K_DIVIDE K_SLASH
-#elif defined(USE_X11) || defined(USE_CONSOLE)
-*/
 #define K_NUM7 71
 #define K_NUM8 72
 #define K_NUM9 73
@@ -190,8 +151,6 @@
 #define K_PAUSE 119
 #define K_PRINT 99
 #define K_CENTER 76
-
-#endif
 
 
 class C4Window
@@ -242,7 +201,7 @@ public:
 	virtual void PerformUpdate();
 
 public:
-#if defined(USE_SDL_MAINLOOP)
+#ifndef USE_CONSOLE
 	SDL_Window * window;
 	// Window was created in borderless desktop fullscreen and no video mode has been set since.
 	// On macOS the fullscreen (Spaces) transition runs asynchronously after creation.

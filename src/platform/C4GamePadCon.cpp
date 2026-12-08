@@ -51,7 +51,7 @@ C4GamePadControl::~C4GamePadControl()
 void C4GamePadControl::Execute()
 {
 	DoRepeatInput();
-#ifdef USE_SDL_MAINLOOP
+#ifndef USE_CONSOLE
 	if (!C4Application::Instance().isEditor) return;
 #endif
 	SDL_Event event;

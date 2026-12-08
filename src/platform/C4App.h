@@ -27,7 +27,7 @@
 #include <csignal>
 #include <thread>
 
-#ifdef USE_SDL_MAINLOOP
+#ifndef USE_CONSOLE
 #include "gui/C4KeyboardInput.h"
 #include <SDL3/SDL.h>
 
@@ -118,13 +118,12 @@ public:
 	std::thread::id MainThread{std::this_thread::get_id()};
 #endif
 
-#if defined(USE_SDL_MAINLOOP)
+#ifndef USE_CONSOLE
 public:
 	void HandleSDLEvent(SDL_Event& event);
 private:
 	void UpdateTextInput();
-
-#elif defined(USE_CONSOLE)
+#else
 protected:
 	C4StdInProc InProc;
 #endif

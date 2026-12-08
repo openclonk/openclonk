@@ -27,7 +27,7 @@
 
 #ifndef USE_CONSOLE
 
-#if defined(USE_SDL_MAINLOOP) && !defined(OC_PLATFORM_WEB)
+#ifndef OC_PLATFORM_WEB
 static const int REQUESTED_GL_CTX_MAJOR = 3;
 static const int REQUESTED_GL_CTX_MINOR = 2;
 #endif
@@ -79,8 +79,6 @@ void CStdGLCtx::InvalidateProgram(GLuint prog)
 		CurrentProgram = 0;
 	}
 }
-
-#if defined(USE_SDL_MAINLOOP)
 
 CStdGLCtx::CStdGLCtx(): pWindow(0), this_context(contexts.end()) { ctx = nullptr; }
 
@@ -212,8 +210,6 @@ bool CStdGLCtx::PageFlip()
 	C4Shader::UpdateFrameTime();
 	return true;
 }
-
-#endif // USE_*
 
 #ifdef WITH_QT_EDITOR
 #include <QOpenGLWidget>

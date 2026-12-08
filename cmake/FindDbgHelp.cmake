@@ -38,6 +38,17 @@ endif()
 
 if(DBGHELP_FOUND)
 	set(DBGHELP_LIBRARIES ${DBGHELP_LIBRARY})
+	if(NOT TARGET DbgHelp::DbgHelp)
+		add_library(DbgHelp::DbgHelp INTERFACE IMPORTED)
+		set_target_properties(DbgHelp::DbgHelp PROPERTIES
+			INTERFACE_LINK_LIBRARIES "${DBGHELP_LIBRARIES}"
+		)
+		if(DBGHELP_INCLUDE_DIR)
+			set_target_properties(DbgHelp::DbgHelp PROPERTIES
+				INTERFACE_INCLUDE_DIRECTORIES "${DBGHELP_INCLUDE_DIR}"
+			)
+		endif()
+	endif()
 endif()
 
 mark_as_advanced(DBGHELP_LIBRARY DBGHELP_INCLUDE_DIR)

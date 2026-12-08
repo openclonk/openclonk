@@ -28,4 +28,11 @@ find_package_handle_standard_args(Epoxy REQUIRED_VARS Epoxy_LIBRARY Epoxy_INCLUD
 if (Epoxy_FOUND)
 	set(Epoxy_LIBRARIES "${Epoxy_LIBRARY}")
 	set(Epoxy_INCLUDE_DIRS "${Epoxy_INCLUDE_DIR}")
+	if(NOT TARGET Epoxy::Epoxy)
+		add_library(Epoxy::Epoxy INTERFACE IMPORTED)
+		set_target_properties(Epoxy::Epoxy PROPERTIES
+			INTERFACE_LINK_LIBRARIES "${Epoxy_LIBRARY}"
+			INTERFACE_INCLUDE_DIRECTORIES "${Epoxy_INCLUDE_DIR}"
+		)
+	endif()
 endif()

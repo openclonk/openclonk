@@ -51,7 +51,6 @@ else()
 	endif()
 endif()
 
-include(CMakeParseArguments)
 function(create_test testName)
     set(oneValueArgs "")
     set(multiValueArgs SOURCES LIBRARIES)
