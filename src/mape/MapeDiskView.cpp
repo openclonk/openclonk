@@ -33,6 +33,28 @@ namespace
 	{
 		return name.compare(QStringLiteral("Material.ocg"), Qt::CaseInsensitive) == 0;
 	}
+
+	bool IsChildGroupOrFolder(C4Group &group, const QString &name)
+	{
+		const int dot = name.lastIndexOf(QLatin1Char('.'));
+		if (dot >= 0)
+		{
+			const QString ext = name.mid(dot).toLower();
+			if (ext == QLatin1String(".ocs") ||
+			    ext == QLatin1String(".ocd") ||
+			    ext == QLatin1String(".ocf") ||
+			    ext == QLatin1String(".ocg"))
+			{
+				return true;
+			}
+		}
+
+		if (group.IsPacked())
+			return false;
+
+		const QString groupDir = QString::fromLocal8Bit(group.GetFullName().c_str());
+		return QFileInfo(QDir(groupDir), name).isDir();
+	}
 } // namespace
 
 MapeDiskView::MapeDiskView(QWidget *parent)
@@ -111,10 +133,10 @@ void MapeDiskView::populateRoot()
 
 	for (const std::string &entry : entries)
 	{
-		if (!rootGroup_->AccessEntry(entry.c_str(), nullptr, nullptr, true))
+		const QString name = QString::fromLocal8Bit(entry.c_str());
+		if (!IsChildGroupOrFolder(*rootGroup_, name))
 			continue;
 
-		const QString name = QString::fromLocal8Bit(entry.c_str());
 		auto *item = new QTreeWidgetItem(this, QStringList(name));
 		item->setIcon(0, iconForName(name, false));
 		item->setData(0, kIsDriveRole, false);
@@ -202,10 +224,10 @@ bool MapeDiskView::loadChildren(QTreeWidgetItem *item, QString *errorOut)
 
 	for (const std::string &entry : entries)
 	{
-		if (!group->AccessEntry(entry.c_str(), nullptr, nullptr, true))
+		const QString name = QString::fromLocal8Bit(entry.c_str());
+		if (!IsChildGroupOrFolder(*group, name))
 			continue;
 
-		const QString name = QString::fromLocal8Bit(entry.c_str());
 		auto *child = new QTreeWidgetItem(item, QStringList(name));
 		child->setIcon(0, iconForName(name, false));
 		child->setData(0, kIsDriveRole, false);
@@ -330,6 +352,26 @@ bool MapeDiskView::extendToPath(const QString &filepath, QString *errorOut)
 			continue;
 
 		QTreeWidgetItem *next = findChildCaseInsensitive(current, part);
+		if (!next)
+		{
+			// Hidden directories (e.g. ".local", ".t3") are skipped by C4Group::FindNextEntry("*").
+			// If the path segment exists as a directory/group on disk, add it on demand.
+			C4Group *parentGroup = ensureGroupOpen(current, errorOut);
+			if (parentGroup && IsChildGroupOrFolder(*parentGroup, part))
+			{
+				next = current
+					? new QTreeWidgetItem(current, QStringList(part))
+					: new QTreeWidgetItem(this, QStringList(part));
+				next->setIcon(0, iconForName(part, false));
+				next->setData(0, kIsDriveRole, false);
+				next->setData(0, kLoadedRole, false);
+				if (!IsMaterialOcg(part))
+				{
+					auto *dummy = new QTreeWidgetItem(next);
+					dummy->setData(0, kDummyRole, true);
+				}
+			}
+		}
 		if (!next)
 		{
 			if (errorOut)

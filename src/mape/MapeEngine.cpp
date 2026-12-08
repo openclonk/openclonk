@@ -469,8 +469,11 @@ MapeRenderResult MapeEngine::renderMap(const MapeRenderRequest &request)
 			if (const char *runtimeErr = MapeLog::GetFirstMessage())
 				throw std::runtime_error(runtimeErr);
 
-			outWidth = request.width;
-			outHeight = request.height;
+			if (!mapData || rawWidth <= 0 || rawHeight <= 0 || map->Wdt <= 0)
+				throw std::runtime_error("Failed to render map");
+
+			outWidth = static_cast<unsigned int>(std::min<int32_t>(map->Wdt, rawWidth));
+			outHeight = static_cast<unsigned int>(rawHeight);
 			inRowstride = static_cast<unsigned int>(rawWidth);
 		}
 		else

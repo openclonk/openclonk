@@ -245,10 +245,10 @@ bool MapeWindow::openFile(const QString &filepath)
 	setCurrentFilePath(filepath);
 	lastDirectory_ = QFileInfo(filepath).absolutePath();
 
-	codeEditor_->blockSignals(true);
+	suppressRender_ = true;
 	codeEditor_->setPlainText(text);
 	codeEditor_->document()->setModified(false);
-	codeEditor_->blockSignals(false);
+	suppressRender_ = false;
 
 	updateWindowTitle();
 	scheduleRender();
@@ -376,6 +376,8 @@ void MapeWindow::onDiskViewError(const QString &message)
 
 void MapeWindow::scheduleRender()
 {
+	if (suppressRender_)
+		return;
 	if (rendering_)
 	{
 		rerenderPending_ = true;

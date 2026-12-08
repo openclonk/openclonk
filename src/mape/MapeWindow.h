@@ -84,6 +84,7 @@ private:
 	std::thread renderThread_;
 	bool rendering_ = false;
 	bool rerenderPending_ = false;
+	bool suppressRender_ = false;
 };
 
 #endif // INC_MAPE_WINDOW_H
