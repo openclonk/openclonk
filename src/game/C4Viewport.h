@@ -178,6 +178,4 @@ protected:
 	friend class C4GraphicsSystem;
 };
 
-extern C4ViewportList Viewports;
-
 #endif

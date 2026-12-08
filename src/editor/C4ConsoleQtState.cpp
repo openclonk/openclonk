@@ -17,6 +17,7 @@
 /* Editor windows using Qt*/
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "editor/C4ConsoleQtState.h"
@@ -107,7 +108,7 @@ C4ConsoleOpenViewportAction::C4ConsoleOpenViewportAction(int32_t player_num, con
 
 void C4ConsoleOpenViewportAction::Execute()
 {
-	::Viewports.CreateViewport(player_num);
+	Application.Viewports.CreateViewport(player_num);
 }
 
 

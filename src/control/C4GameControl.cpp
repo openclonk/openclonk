@@ -535,7 +535,7 @@ void C4GameControl::RemoveOldSyncChecks()
 void C4GameControl::PrepareInput()
 {
 	// add per-controlframe input
-	::MouseControl.DoMoveInput();
+	Game.MouseControl.DoMoveInput();
 	if (Application.pGamePadControl) Application.pGamePadControl->DoAxisInput();
 	// per-player input
 	C4Player *plr; int32_t i=0;

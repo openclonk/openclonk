@@ -63,7 +63,7 @@ int32_t PixCol2Mat(uint8_t pixc)
         int32_t iTex = PixCol2Tex(pixc);
         if (!iTex) return MNone;
         // Get material-texture mapping
-        const C4TexMapEntry *pTex = ::TextureMap.GetEntry(iTex);
+        const C4TexMapEntry *pTex = C4TextureMap::Active().GetEntry(iTex);
         // Return material
         return pTex ? pTex->GetMaterialIndex() : MNone;
 }
@@ -78,8 +78,8 @@ void C4Landscape::UpdatePixMaps() // Copied from C4Landscape.cpp
 	int32_t i;
 	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Mat[i] = PixCol2Mat(i);
 	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Dens[i] = MatDensity(p->Pix2Mat[i]);
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? ::MaterialMap.Map[p->Pix2Mat[i]].Placement : 0;
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (::MaterialMap.Map[p->Pix2Mat[i]].Light>0);
+	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? C4MaterialMap::Active().Map[p->Pix2Mat[i]].Placement : 0;
+	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (C4MaterialMap::Active().Map[p->Pix2Mat[i]].Light>0);
 	p->Pix2Place[0] = 0;
 	// clear bridge mat conversion buffers
 	std::fill(p->BridgeMatConversion.begin(), p->BridgeMatConversion.end(), nullptr);

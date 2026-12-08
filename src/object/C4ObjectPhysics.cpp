@@ -501,8 +501,8 @@ void C4Object::Splash()
 	int32_t iMat = GBackMat(tx, ty);
 	// Check liquid
 	if (MatValid(iMat)
-	&&  DensityLiquid(::MaterialMap.Map[iMat].Density)
-	&& ::MaterialMap.Map[iMat].Instable)
+	&&  DensityLiquid(Game.MaterialMap.Map[iMat].Density)
+	&& Game.MaterialMap.Map[iMat].Instable)
 	{
 		int32_t sy = ty;
 		while (GBackLiquid(tx, sy) && sy > ty - 20 && sy >= 0)

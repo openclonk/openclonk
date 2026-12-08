@@ -35,10 +35,13 @@
 class C4DefList;
 class C4MapScriptHost;
 class C4MassMoverSet;
+class C4MaterialMap;
 class C4MessageInput;
+class C4MouseControl;
 class C4ParticleSystem;
 class C4PXSSystem;
 class C4ScriptGuiWindow;
+class C4TextureMap;
 class C4Weather;
 
 class C4Game
@@ -115,6 +118,9 @@ private:
 	std::unique_ptr<C4ParticleSystem> pParticles;
 	std::unique_ptr<C4DefList> pDefinitions;
 	std::unique_ptr<C4MapScriptHost> pMapScript;
+	std::unique_ptr<C4MaterialMap> pMaterialMap;
+	std::unique_ptr<C4TextureMap> pTextureMap;
+	std::unique_ptr<C4MouseControl> pMouseControl;
 public:
 	C4MessageInput      &MessageInput;
 	C4Weather           &Weather;
@@ -123,6 +129,9 @@ public:
 	C4ParticleSystem    &Particles;
 	C4DefList           &Definitions;
 	C4MapScriptHost     &MapScript;
+	C4MaterialMap       &MaterialMap;
+	C4TextureMap        &TextureMap;
+	C4MouseControl      &MouseControl;
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;
 	std::unique_ptr<C4FileMonitor> pFileMonitor;

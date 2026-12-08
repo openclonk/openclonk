@@ -163,9 +163,18 @@ public:
 
 class C4MaterialMap
 {
+	static C4MaterialMap *ActiveMap;
+	struct ActiveGuard
+	{
+		C4MaterialMap *Prev;
+		explicit ActiveGuard(C4MaterialMap *self) : Prev(ActiveMap) { ActiveMap = self; }
+		~ActiveGuard() { ActiveMap = Prev; }
+	};
+	ActiveGuard Guard{this};
 public:
 	C4MaterialMap();
 	~C4MaterialMap();
+	static C4MaterialMap &Active() { assert(ActiveMap); return *ActiveMap; }
 public:
 	int32_t Num;
 	std::unique_ptr<C4Material[]> Map;
@@ -205,15 +214,13 @@ protected:
 	bool SortEnumeration(int32_t iMat, const char *szMatName);
 };
 
-extern C4MaterialMap MaterialMap;
-
 extern int32_t MVehic,MTunnel,MWater,MEarth; // presearched materials
 extern uint8_t MCVehic; // precalculated material color
 extern uint8_t MCHalfVehic; // precalculated material color
 
 inline bool MatValid(int32_t mat)
 {
-	return Inside<int32_t>(mat,0,::MaterialMap.Num-1);
+	return Inside<int32_t>(mat,0,C4MaterialMap::Active().Num-1);
 }
 
 inline bool MatVehicle(int32_t iMat)
@@ -238,25 +245,25 @@ inline uint8_t MatTex2PixCol(int32_t tex)
 
 inline uint8_t Mat2PixColDefault(int32_t mat)
 {
-	return ::MaterialMap.Map[mat].DefaultMatTex;
+	return C4MaterialMap::Active().Map[mat].DefaultMatTex;
 }
 
 inline int32_t MatDensity(int32_t mat)
 {
 	if (!MatValid(mat)) return 0;
-	return ::MaterialMap.Map[mat].Density;
+	return C4MaterialMap::Active().Map[mat].Density;
 }
 
 inline int32_t MatPlacement(int32_t mat)
 {
 	if (!MatValid(mat)) return 0;
-	return ::MaterialMap.Map[mat].Placement;
+	return C4MaterialMap::Active().Map[mat].Placement;
 }
 
 inline int32_t MatDigFree(int32_t mat)
 {
 	if (!MatValid(mat)) return 1;
-	return ::MaterialMap.Map[mat].DigFree;
+	return C4MaterialMap::Active().Map[mat].DigFree;
 }
 
 #endif

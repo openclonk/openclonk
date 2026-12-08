@@ -18,6 +18,7 @@
 /* That which fills the world with life */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -186,7 +187,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	UpdateFace(true);
 
 	// Initial audibility
-	Audible=::Viewports.GetAudibility(GetX(), GetY(), &AudiblePan, 0, &AudiblePlayer);
+	Audible=Application.Viewports.GetAudibility(GetX(), GetY(), &AudiblePan, 0, &AudiblePlayer);
 
 	// Initial OCF
 	SetOCF();
@@ -390,14 +391,14 @@ bool C4Object::ExecLife()
 	if (!::Game.iTick10)
 		if (Alive)
 			if (InMat!=MNone)
-				if (::MaterialMap.Map[InMat].Corrosive)
+				if (Game.MaterialMap.Map[InMat].Corrosive)
 					if (!GetPropertyInt(P_CorrosionResist))
-						DoEnergy(-::MaterialMap.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
+						DoEnergy(-Game.MaterialMap.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
 
 	// InMat incineration
 	if (!::Game.iTick10)
 		if (InMat!=MNone)
-			if (::MaterialMap.Map[InMat].Incendiary)
+			if (Game.MaterialMap.Map[InMat].Incendiary)
 				if (GetPropertyInt(P_ContactIncinerate) > 0 || GetPropertyBool(P_MaterialIncinerate) > 0)
 				{
 					Call(PSF_OnInIncendiaryMaterial, &C4AulParSet());

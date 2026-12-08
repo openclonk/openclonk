@@ -162,7 +162,7 @@ bool C4Player::ScenarioAndTeamInit(int32_t idTeam)
 	if (!ScenarioInit()) return false;
 	if (!FinalInit(false)) return false;
 	// Snap any existing viewports for this player to their initial view position
-	for (C4Viewport *vp = ::Viewports.GetViewport(Number); vp; vp = ::Viewports.GetViewport(Number, vp))
+	for (C4Viewport *vp = Application.Viewports.GetViewport(Number); vp; vp = Application.Viewports.GetViewport(Number, vp))
 		vp->AdjustPosition(true);
 	// perform any pending InitializePlayers() callback
 	::Game.OnPlayerJoinFinished();
@@ -721,7 +721,7 @@ bool C4Player::FinalInit(bool fInitialScore, bool fResumed)
 	// Init player's mouse control
 	if (LocalControl)
 		if (MouseControl)
-			::MouseControl.Init(Number);
+			Game.MouseControl.Init(Number);
 
 	// Set initial score
 	if (fInitialScore)
@@ -795,7 +795,7 @@ void C4Player::SetViewMode(int32_t iMode, C4Object *pTarget, bool immediate_posi
 	if (immediate_position)
 	{
 		UpdateView();
-		C4Viewport *vp = ::Viewports.GetViewport(this->Number);
+		C4Viewport *vp = Application.Viewports.GetViewport(this->Number);
 		if (vp) vp->AdjustPosition(true);
 	}
 }
@@ -1822,14 +1822,14 @@ void C4Player::ToggleMouseControl()
 	// Activate mouse control if it's available
 	if (!MouseControl && !::Players.MouseControlTaken())
 	{
-		::MouseControl.Init(Number);
+		Game.MouseControl.Init(Number);
 		MouseControl=true;
 	}
 	// Deactivate mouse control
 	else if (MouseControl)
 	{
-		::MouseControl.Clear();
-		::MouseControl.Default();
+		Game.MouseControl.Clear();
+		Game.MouseControl.Default();
 		MouseControl = 0;
 		// Scrolling isn't possible any more
 		if (ViewMode == C4PVM_Scrolling)
@@ -1915,7 +1915,7 @@ void C4Player::SetMaxZoom(C4Real zoom, bool no_increase, bool no_decrease)
 void C4Player::ZoomToViewports(bool direct, bool no_increase, bool no_decrease)
 {
 	C4Viewport *vp = nullptr;
-	while((vp = ::Viewports.GetViewport(Number, vp)) != nullptr)
+	while((vp = Application.Viewports.GetViewport(Number, vp)) != nullptr)
 		ZoomToViewport(vp, direct, no_increase, no_decrease);
 }
 
@@ -1931,7 +1931,7 @@ void C4Player::ZoomToViewport(C4Viewport* vp, bool direct, bool no_increase, boo
 void C4Player::ZoomLimitsToViewports()
 {
 	C4Viewport *vp = nullptr;
-	while((vp = ::Viewports.GetViewport(Number, vp)) != nullptr)
+	while((vp = Application.Viewports.GetViewport(Number, vp)) != nullptr)
 		ZoomLimitsToViewport(vp);
 }
 

@@ -164,7 +164,7 @@ bool C4GameSave::SaveLandscape()
 		MassMoverSet.Copy(Game.MassMover);
 		if (!MassMoverSet.Save(*pSaveGroup)) return false;
 		// Material enumeration
-		if (!::MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
+		if (!Game.MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
 	}
 	// static / dynamic
 	if (::Landscape.GetMode() ==  LandscapeMode::Static)

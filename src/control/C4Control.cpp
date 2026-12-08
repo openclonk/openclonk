@@ -1472,7 +1472,7 @@ void C4ControlEMDrawTool::Execute() const
 		break;
 	case EMDT_Fill: // fill tool
 	{
-		int iMat = ::MaterialMap.Get(szMaterial);
+		int iMat = Game.MaterialMap.Get(szMaterial);
 		if (!MatValid(iMat)) return;
 		for (int cnt=0; cnt<iGrade; cnt++)
 		{

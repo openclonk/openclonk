@@ -33,18 +33,14 @@ extern "C" {
 
 C4MaterialMapHandle* c4_material_map_handle_new(void)
 {
-  // Simply return a pointer to the global material map. This is a bit stupid,
-  // but when looking up a material-texture combination, C4TextureMap uses the
-  // global material map for the material lookup when the default texture is
-  // requested. This should be changed to get rid of the global variable, but yeah...
-  C4MaterialMap* map = &::MaterialMap;
+  auto* map = new C4MaterialMap();
   map->Clear();
-  return MATERIAL_MAP_TO_HANDLE(map); //new C4MaterialMap);
+  return MATERIAL_MAP_TO_HANDLE(map);
 }
 
 void c4_material_map_handle_free(C4MaterialMapHandle* material_map)
 {
-  //delete HANDLE_TO_MATERIAL_MAP(material_map);
+  delete HANDLE_TO_MATERIAL_MAP(material_map);
 }
 
 guint c4_material_map_handle_load(C4MaterialMapHandle* material_map, C4GroupHandle* group)

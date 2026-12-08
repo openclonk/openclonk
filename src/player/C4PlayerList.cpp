@@ -18,6 +18,7 @@
 /* Dynamic list to hold runtime player data */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -260,7 +261,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	pPlr->CrewInfoList.DetachFromObjects();
 
 	// Clear viewports
-	::Viewports.CloseViewport(pPlr->Number, fNoCalls);
+	Application.Viewports.CloseViewport(pPlr->Number, fNoCalls);
 	// Check fullscreen viewports
 	FullScreen.ViewportCheck();
 

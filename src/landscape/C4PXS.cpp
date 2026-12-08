@@ -56,14 +56,14 @@ bool C4PXS::Execute()
 	// Material conversion
 	int32_t iX = fixtoi(x), iY = fixtoi(y);
 	inmat=GBackMat(iX,iY);
-	C4MaterialReaction *pReact = ::MaterialMap.GetReactionUnsafe(Mat, inmat);
+	C4MaterialReaction *pReact = Game.MaterialMap.GetReactionUnsafe(Mat, inmat);
 	if (pReact && (*pReact->pFunc)(pReact, iX,iY, iX,iY, xdir,ydir, Mat,inmat, meePXSPos, nullptr))
 		{ Deactivate(); return false; }
 
 	// Gravity
 	ydir+=GravAccel;
 
-	if (GBackDensity(iX, iY + 1) < ::MaterialMap.Map[Mat].Density)
+	if (GBackDensity(iX, iY + 1) < Game.MaterialMap.Map[Mat].Density)
 	{
 		// Air speed: Wind plus some random
 		int32_t iWind = Game.Weather.GetWind(iX, iY);
@@ -71,7 +71,7 @@ bool C4PXS::Execute()
 		C4Real tydir = C4REAL256(Random(1200) - 600);
 
 		// Air friction, based on WindDrift. MaxSpeed is ignored.
-		int32_t iWindDrift = std::max(::MaterialMap.Map[Mat].WindDrift - 20, 0);
+		int32_t iWindDrift = std::max(Game.MaterialMap.Map[Mat].WindDrift - 20, 0);
 		xdir += ((txdir - xdir) * iWindDrift) * WindDrift_Factor;
 		ydir += ((tydir - ydir) * iWindDrift) * WindDrift_Factor;
 	}
@@ -99,7 +99,7 @@ bool C4PXS::Execute()
 		int32_t inX = iX + Sign(iToX - iX), inY = iY + Sign(iToY - iY);
 		// Contact?
 		inmat = GBackMat(inX, inY);
-		C4MaterialReaction *pReact = ::MaterialMap.GetReactionUnsafe(Mat, inmat);
+		C4MaterialReaction *pReact = Game.MaterialMap.GetReactionUnsafe(Mat, inmat);
 		if (pReact)
 		{
 			if ((*pReact->pFunc)(pReact, iX,iY, inX,inY, xdir,ydir, Mat,inmat, meePXSMove, &fStopMovement))
@@ -234,7 +234,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 			: fixtof(pxp->y);
 		if (VisibleRect.Contains(static_cast<int32_t>(px), static_cast<int32_t>(py)))
 		{
-			C4Material *pMat = &::MaterialMap.Map[pxp->Mat];
+			C4Material *pMat = &Game.MaterialMap.Map[pxp->Mat];
 			const uint32_t dwMatClr = ::Landscape.GetPal()->GetClr((uint8_t) (Mat2PixColDefault(pxp->Mat)));
 			if(pMat->PXSFace.Surface)
 			{
@@ -319,7 +319,7 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 
 	for(std::map<int, std::vector<C4BltVertex> >::const_iterator iter = bltVtx.begin(); iter != bltVtx.end(); ++iter)
 	{
-		C4Material *pMat = &::MaterialMap.Map[iter->first];
+		C4Material *pMat = &Game.MaterialMap.Map[iter->first];
 		Application.pDraw->PerformMultiTris(cgo.Surface, &iter->second[0], iter->second.size(), nullptr, pMat->PXSFace.Surface->texture.get(), nullptr, nullptr, 0, nullptr);
 	}
 }

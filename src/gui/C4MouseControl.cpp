@@ -171,7 +171,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	else
 		pPlayer = nullptr;
 	// Check viewport
-	if (!(Viewport=::Viewports.GetViewport(Player))) return;
+	if (!(Viewport=Application.Viewports.GetViewport(Player))) return;
 	// get view position
 	C4Rect rcViewport = Viewport->GetOutputRect();
 	fctViewport.Set(nullptr, rcViewport.x, rcViewport.y, rcViewport.Wdt, rcViewport.Hgt);

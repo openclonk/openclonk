@@ -174,7 +174,7 @@ int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack
 			if ((Shape.VtxCNAT[vertex] & CNAT_NoCollision) || !(Shape.VtxContactCNAT[vertex] & CNAT_Center))
 				continue;
 			const int32_t material = Shape.VtxContactMat[vertex];
-			if (!MatValid(material) || !MaterialMap.Map[material].ObjectHitFunc)
+			if (!MatValid(material) || !Game.MaterialMap.Map[material].ObjectHitFunc)
 				continue;
 			const auto repeated_contact = [=](const MaterialContact &contact)
 			{
@@ -294,7 +294,7 @@ void C4Object::DoMovement()
 	C4Real old_ydir(ydir);
 	uint32_t old_ocf = OCF;
 	std::vector<MaterialContact> material_contacts;
-	auto *record_material_contacts = MaterialMap.HasObjectHitCallbacks ? &material_contacts : nullptr;
+	auto *record_material_contacts = Game.MaterialMap.HasObjectHitCallbacks ? &material_contacts : nullptr;
 
 	// Store new target x and y
 	C4Real new_x = fix_x + xdir;
@@ -631,7 +631,7 @@ void C4Object::DoMovement()
 			// An earlier impact callback may have destroyed or collected the object.
 			if (Status != C4OS_NORMAL || Contained) break;
 			if (!MatValid(contact.material)) continue;
-			if (auto *callback = MaterialMap.Map[contact.material].ObjectHitFunc)
+			if (auto *callback = Game.MaterialMap.Map[contact.material].ObjectHitFunc)
 			{
 				C4AulParSet impact(C4VObj(this), contact.material, contact.vertex, contact.x, contact.y,
 				                   contact.direction, fixtoi(old_xdir, 100), fixtoi(old_ydir, 100));

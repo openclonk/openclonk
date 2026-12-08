@@ -275,7 +275,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.foregroundMatTexComboBox->addItem(QString(C4TLS_MatSky));
 	QStringList items;
 	const C4TexMapEntry *entry; int32_t i = 0;
-	while ((entry = ::TextureMap.GetEntry(i++)))
+	while ((entry = Game.TextureMap.GetEntry(i++)))
 	{
 		if (!entry->isNull())
 		{
@@ -295,7 +295,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.backgroundMatTexComboBox->addItem(QString(C4TLS_MatSky));
 	items.clear();
 	i = 0;
-	while ((entry = ::TextureMap.GetEntry(i++)))
+	while ((entry = Game.TextureMap.GetEntry(i++)))
 	{
 		if (!entry->isNull())
 		{
@@ -312,7 +312,7 @@ void C4ConsoleGUI::ToolsDlgInitMaterialCtrls(class C4ToolsDlg *dlg)
 	state->ui.backgroundMatTexComboBox->addItem(QString("----------"));
 	items.clear();
 	i = 0;
-	while ((entry = ::TextureMap.GetEntry(i++)))
+	while ((entry = Game.TextureMap.GetEntry(i++)))
 	{
 		if (!entry->isNull())
 		{

@@ -167,6 +167,4 @@ public:
 	bool IsLeftDown() { return LeftButtonDown; }
 	int32_t GetPlayer() { return Player; }
 };
-
-extern C4MouseControl MouseControl;
 #endif

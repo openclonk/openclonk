@@ -378,7 +378,7 @@ void SerializeViewportsField(std::ostringstream &os)
 {
 	os << ",\"viewports\":[";
 	bool first_vp = true;
-	for (C4Viewport *vp = ::Viewports.GetFirstViewport(); vp; vp = vp->GetNext())
+	for (C4Viewport *vp = Application.Viewports.GetFirstViewport(); vp; vp = vp->GetNext())
 	{
 		if (!first_vp) os << ",";
 		first_vp = false;
@@ -1190,8 +1190,8 @@ struct ServerState
 				{
 					int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
 					int32_t vp_off_x = 0, vp_off_y = 0;
-					C4Viewport *vp = (gui_plr >= 0) ? ::Viewports.GetViewport(gui_plr) : ::Viewports.GetFirstViewport();
-					if (!vp) vp = ::Viewports.GetFirstViewport();
+					C4Viewport *vp = (gui_plr >= 0) ? Application.Viewports.GetViewport(gui_plr) : Application.Viewports.GetFirstViewport();
+					if (!vp) vp = Application.Viewports.GetFirstViewport();
 					if (vp)
 					{
 						if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
@@ -1307,8 +1307,8 @@ struct ServerState
 			if (Game.IsRunning && Game.ScriptGuiRoot)
 			{
 				int32_t gui_plr = static_cast<int32_t>(req.GetInt("player").value_or(-1));
-				C4Viewport *vp = (gui_plr >= 0) ? ::Viewports.GetViewport(gui_plr) : ::Viewports.GetFirstViewport();
-				if (!vp) vp = ::Viewports.GetFirstViewport();
+				C4Viewport *vp = (gui_plr >= 0) ? Application.Viewports.GetViewport(gui_plr) : Application.Viewports.GetFirstViewport();
+				if (!vp) vp = Application.Viewports.GetFirstViewport();
 				if (vp)
 				{
 					if (gui_plr < 0 && vp->GetPlayer() != NO_OWNER) gui_plr = vp->GetPlayer();
@@ -1460,7 +1460,7 @@ struct ServerState
 #ifndef USE_CONSOLE
 				if (Application.isEditor)
 					SerializeEditorSelectionFields(os);
-				if (::Viewports.GetFirstViewport())
+				if (Application.Viewports.GetFirstViewport())
 					SerializeViewportsField(os);
 #endif
 				// Prioritize player-owned living objects (Clonks/crew) ahead of unowned fauna
@@ -1542,9 +1542,9 @@ struct ServerState
 			const std::string filter = ToLowerAscii(req.GetString("filter"));
 			const bool solid_only = req.GetBool("solid_only", false);
 			std::vector<int32_t> matched;
-			for (int32_t i = 0; i < ::MaterialMap.Num; ++i)
+			for (int32_t i = 0; i < Game.MaterialMap.Num; ++i)
 			{
-				const C4Material &mat = ::MaterialMap.Map[i];
+				const C4Material &mat = Game.MaterialMap.Map[i];
 				if (solid_only && mat.Density < C4M_Solid) continue;
 				if (!filter.empty() && ToLowerAscii(mat.Name).find(filter) == std::string::npos) continue;
 				matched.push_back(i);
@@ -1554,7 +1554,7 @@ struct ServerState
 			for (size_t idx = 0; idx < matched.size(); ++idx)
 			{
 				const int32_t i = matched[idx];
-				const C4Material &mat = ::MaterialMap.Map[i];
+				const C4Material &mat = Game.MaterialMap.Map[i];
 				if (idx > 0) os << ",";
 				os << "{\"index\":" << i
 				   << ",\"name\":" << JsonEscape(mat.Name)
@@ -1665,9 +1665,9 @@ struct ServerState
 			}
 			C4Viewport *vp = nullptr;
 			if (auto plr_num = req.GetInt("player"))
-				vp = ::Viewports.GetViewport(static_cast<int32_t>(*plr_num));
+				vp = Application.Viewports.GetViewport(static_cast<int32_t>(*plr_num));
 			else
-				vp = ::Viewports.GetFirstViewport();
+				vp = Application.Viewports.GetFirstViewport();
 			if (!vp)
 			{
 				SendError(fd, id_prefix, "no active viewport");

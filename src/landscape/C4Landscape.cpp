@@ -227,17 +227,17 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 
 	// Check: Scan needed?
 	const int32_t iTemperature = Game.Weather.GetTemperature();
-	for (mat = 0; mat < ::MaterialMap.Num; mat++)
+	for (mat = 0; mat < Game.MaterialMap.Num; mat++)
 		if (MatCount[mat])
 		{
-			if (::MaterialMap.Map[mat].BelowTempConvertTo &&
-				iTemperature < ::MaterialMap.Map[mat].BelowTempConvert)
+			if (Game.MaterialMap.Map[mat].BelowTempConvertTo &&
+				iTemperature < Game.MaterialMap.Map[mat].BelowTempConvert)
 				break;
-			else if (::MaterialMap.Map[mat].AboveTempConvertTo &&
-				iTemperature > ::MaterialMap.Map[mat].AboveTempConvert)
+			else if (Game.MaterialMap.Map[mat].AboveTempConvertTo &&
+				iTemperature > Game.MaterialMap.Map[mat].AboveTempConvert)
 				break;
 		}
-	if (mat >= ::MaterialMap.Num)
+	if (mat >= Game.MaterialMap.Num)
 		return;
 
 	if (DEBUGREC_MATSCAN && Config.General.DebugRec)
@@ -280,21 +280,21 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 	int32_t conv_to_tex = 0;
 	int32_t iTemperature = Game.Weather.GetTemperature();
 	// Check below conv
-	if (::MaterialMap.Map[mat].BelowTempConvertDir == dir)
-		if (::MaterialMap.Map[mat].BelowTempConvertTo)
-			if (iTemperature< ::MaterialMap.Map[mat].BelowTempConvert)
-				conv_to_tex = ::MaterialMap.Map[mat].BelowTempConvertTo;
+	if (Game.MaterialMap.Map[mat].BelowTempConvertDir == dir)
+		if (Game.MaterialMap.Map[mat].BelowTempConvertTo)
+			if (iTemperature< Game.MaterialMap.Map[mat].BelowTempConvert)
+				conv_to_tex = Game.MaterialMap.Map[mat].BelowTempConvertTo;
 	// Check above conv
-	if (::MaterialMap.Map[mat].AboveTempConvertDir == dir)
-		if (::MaterialMap.Map[mat].AboveTempConvertTo)
-			if (iTemperature>::MaterialMap.Map[mat].AboveTempConvert)
-				conv_to_tex = ::MaterialMap.Map[mat].AboveTempConvertTo;
+	if (Game.MaterialMap.Map[mat].AboveTempConvertDir == dir)
+		if (Game.MaterialMap.Map[mat].AboveTempConvertTo)
+			if (iTemperature>::Game.MaterialMap.Map[mat].AboveTempConvert)
+				conv_to_tex = Game.MaterialMap.Map[mat].AboveTempConvertTo;
 	// nothing to do?
 	if (!conv_to_tex) return 0;
 	// find material
-	int32_t conv_to = ::TextureMap.GetEntry(conv_to_tex)->GetMaterialIndex();
+	int32_t conv_to = Game.TextureMap.GetEntry(conv_to_tex)->GetMaterialIndex();
 	// find mat top
-	int32_t mconv = ::MaterialMap.Map[mat].TempConvStrength,
+	int32_t mconv = Game.MaterialMap.Map[mat].TempConvStrength,
 		mconvs = mconv;
 	if (DEBUGREC_MATSCAN && Config.General.DebugRec)
 	{
@@ -350,7 +350,7 @@ int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t m
 	}
 #endif
 	// Conversion
-	bool conv_to_is_solid = (conv_to > -1) && DensitySolid(::MaterialMap.Map[conv_to].Density);
+	bool conv_to_is_solid = (conv_to > -1) && DensitySolid(Game.MaterialMap.Map[conv_to].Density);
 	for (cy2 = cy; mconvs >= 0 && Inside<int32_t>(cy2, 0, ::Landscape.GetHeight() - 1); cy2 += ydir, mconvs--)
 	{
 		// material changed?
@@ -648,30 +648,30 @@ void C4Landscape::BlastFreeShape(int *vtcs, int length, C4Object *by_object, int
 
 void C4Landscape::P::BlastMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList *mat_list, int32_t caused_by, int32_t str, C4ValueArray *out_objects)
 {
-	for (int32_t mat = 0; mat < ::MaterialMap.Num; mat++)
+	for (int32_t mat = 0; mat < Game.MaterialMap.Num; mat++)
 	{
 		if (mat_list->Amount[mat])
 		{
 			int32_t cast_strength = str;
 			int32_t pxsamount = 0, blastamount = 0;
 
-			if (::MaterialMap.Map[mat].Blast2PXSRatio != 0)
+			if (Game.MaterialMap.Map[mat].Blast2PXSRatio != 0)
 			{
-				pxsamount = mat_list->Amount[mat] / ::MaterialMap.Map[mat].Blast2PXSRatio;
+				pxsamount = mat_list->Amount[mat] / Game.MaterialMap.Map[mat].Blast2PXSRatio;
 				Game.PXS.Cast(mat, pxsamount, tx, ty, cast_strength * 2);
 			}
 
-			if (::MaterialMap.Map[mat].Blast2Object != C4ID::None)
+			if (Game.MaterialMap.Map[mat].Blast2Object != C4ID::None)
 			{
-				if (::MaterialMap.Map[mat].Blast2ObjectRatio != 0)
+				if (Game.MaterialMap.Map[mat].Blast2ObjectRatio != 0)
 				{
-					blastamount = mat_list->Amount[mat] / ::MaterialMap.Map[mat].Blast2ObjectRatio;
-					Game.CastObjects(::MaterialMap.Map[mat].Blast2Object, nullptr, blastamount, cast_strength, tx, ty, NO_OWNER, caused_by, out_objects);
+					blastamount = mat_list->Amount[mat] / Game.MaterialMap.Map[mat].Blast2ObjectRatio;
+					Game.CastObjects(Game.MaterialMap.Map[mat].Blast2Object, nullptr, blastamount, cast_strength, tx, ty, NO_OWNER, caused_by, out_objects);
 				}
 			}
 
-			mat_list->Amount[mat] -= std::max(blastamount * ::MaterialMap.Map[mat].Blast2ObjectRatio,
-				pxsamount * ::MaterialMap.Map[mat].Blast2PXSRatio);
+			mat_list->Amount[mat] -= std::max(blastamount * Game.MaterialMap.Map[mat].Blast2ObjectRatio,
+				pxsamount * Game.MaterialMap.Map[mat].Blast2PXSRatio);
 		}
 	}
 }
@@ -679,16 +679,16 @@ void C4Landscape::P::BlastMaterial2Objects(int32_t tx, int32_t ty, C4MaterialLis
 void C4Landscape::P::DigMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList *mat_list, C4Object *pCollect)
 {
 	C4AulParSet pars(pCollect);
-	for (int32_t mat = 0; mat < ::MaterialMap.Num; mat++)
+	for (int32_t mat = 0; mat < Game.MaterialMap.Num; mat++)
 	{
 		if (mat_list->Amount[mat])
 		{
-			if (::MaterialMap.Map[mat].Dig2Object != C4ID::None)
-				if (::MaterialMap.Map[mat].Dig2ObjectRatio != 0)
-					while (mat_list->Amount[mat] >= ::MaterialMap.Map[mat].Dig2ObjectRatio)
+			if (Game.MaterialMap.Map[mat].Dig2Object != C4ID::None)
+				if (Game.MaterialMap.Map[mat].Dig2ObjectRatio != 0)
+					while (mat_list->Amount[mat] >= Game.MaterialMap.Map[mat].Dig2ObjectRatio)
 					{
-						mat_list->Amount[mat] -= ::MaterialMap.Map[mat].Dig2ObjectRatio;
-						C4Object *pObj = Game.CreateObject(::MaterialMap.Map[mat].Dig2Object, nullptr, NO_OWNER, tx, ty);
+						mat_list->Amount[mat] -= Game.MaterialMap.Map[mat].Dig2ObjectRatio;
+						C4Object *pObj = Game.CreateObject(Game.MaterialMap.Map[mat].Dig2Object, nullptr, NO_OWNER, tx, ty);
 						if (!pObj || !pObj->Status) continue;
 						// Set controller to the controller of the object responsible for digging out
 						if (pCollect && pCollect->Status)
@@ -700,15 +700,15 @@ void C4Landscape::P::DigMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList 
 						pCollect->Call(PSF_DigOutObject, &pars);
 						if (!pObj->Status || !pCollect->Status || pObj->Contained) continue;
 						// Try to collect object
-						if (::MaterialMap.Map[mat].Dig2ObjectCollect)
+						if (Game.MaterialMap.Map[mat].Dig2ObjectCollect)
 							if (pCollect && pCollect->Status && pObj && pObj->Status)
 								if (!pCollect->Collect(pObj))
 									// Collection forced? Don't generate objects
-									if (::MaterialMap.Map[mat].Dig2ObjectCollect == 2)
+									if (Game.MaterialMap.Map[mat].Dig2ObjectCollect == 2)
 									{
 										pObj->AssignRemoval();
 										// Cap so we never have more than one object worth of material in the store
-										mat_list->Amount[mat] = ::MaterialMap.Map[mat].Dig2ObjectRatio;
+										mat_list->Amount[mat] = Game.MaterialMap.Map[mat].Dig2ObjectRatio;
 										break;
 									}
 					}
@@ -720,7 +720,7 @@ bool C4Landscape::P::DigFreePixNoInstability(C4Landscape *d, int32_t tx, int32_t
 {
 	int32_t mat = d->GetMat(tx, ty);
 	if (MatValid(mat))
-		if (::MaterialMap.Map[mat].DigFree)
+		if (Game.MaterialMap.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
 			return true;
@@ -732,7 +732,7 @@ bool C4Landscape::P::DigFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 {
 	int32_t mat = d->GetMat(tx, ty);
 	if (MatValid(mat))
-		if (::MaterialMap.Map[mat].DigFree)
+		if (Game.MaterialMap.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
 			// check for instable materials to start moving by the cleared space
@@ -748,7 +748,7 @@ bool C4Landscape::P::BlastFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 	if (MatValid(mat))
 	{
 		// for blast, either shift to different material or blast free
-		if (::MaterialMap.Map[mat].BlastFree)
+		if (Game.MaterialMap.Map[mat].BlastFree)
 		{
 			d->ClearPix(tx, ty);
 			// check for instable materials to start moving by the cleared space
@@ -756,8 +756,8 @@ bool C4Landscape::P::BlastFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 			return true;
 		}
 		else
-			if (::MaterialMap.Map[mat].BlastShiftTo)
-				d->SetPix2(tx, ty, MatTex2PixCol(::MaterialMap.Map[mat].BlastShiftTo), Transparent);
+			if (Game.MaterialMap.Map[mat].BlastShiftTo)
+				d->SetPix2(tx, ty, MatTex2PixCol(Game.MaterialMap.Map[mat].BlastShiftTo), Transparent);
 	}
 	return false;
 }
@@ -767,7 +767,7 @@ bool C4Landscape::P::ShakeFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 	int32_t mat = d->GetMat(tx, ty);
 	if (MatValid(mat))
 	{
-		if (::MaterialMap.Map[mat].DigFree)
+		if (Game.MaterialMap.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
 			Game.PXS.Create(mat, itofix(tx), itofix(ty));
@@ -835,10 +835,10 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 	// count effective material
 	if (omat != nmat)
 	{
-		if (fgPix && ::MaterialMap.Map[nmat].MinHeightCount)
+		if (fgPix && Game.MaterialMap.Map[nmat].MinHeightCount)
 		{
 			// Check for material above & below
-			int iMinHeight = ::MaterialMap.Map[nmat].MinHeightCount,
+			int iMinHeight = Game.MaterialMap.Map[nmat].MinHeightCount,
 				iBelow = GetMatHeight(x, y + 1, +1, nmat, iMinHeight),
 				iAbove = GetMatHeight(x, y - 1, -1, nmat, iMinHeight);
 			// Will be above treshold?
@@ -852,10 +852,10 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 				p->EffectiveMatCount[nmat] += iChange;
 			}
 		}
-		if (opix && ::MaterialMap.Map[omat].MinHeightCount)
+		if (opix && Game.MaterialMap.Map[omat].MinHeightCount)
 		{
 			// Check for material above & below
-			int iMinHeight = ::MaterialMap.Map[omat].MinHeightCount,
+			int iMinHeight = Game.MaterialMap.Map[omat].MinHeightCount,
 				iBelow = GetMatHeight(x, y + 1, +1, omat, iMinHeight),
 				iAbove = GetMatHeight(x, y - 1, -1, omat, iMinHeight);
 			// Not already below threshold?
@@ -903,7 +903,7 @@ bool C4Landscape::CheckInstability(int32_t tx, int32_t ty, int32_t recursion_cou
 {
 	int32_t mat = GetMat(tx, ty);
 	if (MatValid(mat)) {
-		const C4Material &material = MaterialMap.Map[mat];
+		const C4Material &material = Game.MaterialMap.Map[mat];
 		if (material.Instable)
 			return Game.MassMover.Create(tx, ty);
 		// Get rid of single pixels
@@ -996,7 +996,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 		// Same or higher density?
 		if (GetDensity(*tx, *ty) >= mdens)
 			// Push
-			if (!FindMatPathPush(*tx, *ty, mdens, ::MaterialMap.Map[mat].MaxSlide, !!::MaterialMap.Map[mat].Instable))
+			if (!FindMatPathPush(*tx, *ty, mdens, Game.MaterialMap.Map[mat].MaxSlide, !!Game.MaterialMap.Map[mat].Instable))
 				// Or die
 				return false;
 	}
@@ -1015,7 +1015,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 	}
 
 	// Try slide
-	while (FindMatSlide(*tx, *ty, +1, mdens, ::MaterialMap.Map[mat].MaxSlide))
+	while (FindMatSlide(*tx, *ty, +1, mdens, Game.MaterialMap.Map[mat].MaxSlide))
 		if (GetDensity(*tx, *ty + 1) < mdens)
 		{
 			if (!query_only)
@@ -1036,7 +1036,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 	int32_t check_dir = 0;
 	for (int32_t i = 0; i < 2; ++i)
 	{
-		if ((pReact = ::MaterialMap.GetReactionUnsafe(mat, tmat = GetMat(*tx, *ty + check_dir))))
+		if ((pReact = Game.MaterialMap.GetReactionUnsafe(mat, tmat = GetMat(*tx, *ty + check_dir))))
 		{
 			C4Real fvx = C4REAL10(vx), fvy = C4REAL10(vy);
 			if ((*pReact->pFunc)(pReact, *tx, *ty, *tx, *ty + check_dir, fvx, fvy, mat, tmat, meePXSPos, nullptr))
@@ -1093,7 +1093,7 @@ bool C4Landscape::Incinerate(int32_t x, int32_t y, int32_t cause_player)
 {
 	int32_t mat = GetMat(x, y);
 	if (MatValid(mat))
-		if (::MaterialMap.Map[mat].Inflammable)
+		if (Game.MaterialMap.Map[mat].Inflammable)
 		{
 			C4AulParSet pars(C4VInt(x), C4VInt(y), C4VInt(cause_player));
 			C4AulScriptEngine::Active().GetPropList()->Call(P_InflameLandscape, &pars);
@@ -1103,7 +1103,7 @@ bool C4Landscape::Incinerate(int32_t x, int32_t y, int32_t cause_player)
 
 uint8_t C4Landscape::P::DefaultBkgMat(uint8_t fg) const
 {
-	return ::TextureMap.DefaultBkgMatTex(fg);
+	return Game.TextureMap.DefaultBkgMatTex(fg);
 }
 
 std::unique_ptr<CSurface8> C4Landscape::P::CreateDefaultBkgSurface(CSurface8& sfcFg, bool msbAsIft) const
@@ -1502,7 +1502,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		}
 
 		// script may create or edit map
-		if (Game.MapScript.InitializeMap(&Game.C4S.Landscape, &::TextureMap, &::MaterialMap, Game.StartupPlayerCount, &sfcMap, &sfcMapBkg))
+		if (Game.MapScript.InitializeMap(&Game.C4S.Landscape, &Game.TextureMap, &Game.MaterialMap, Game.StartupPlayerCount, &sfcMap, &sfcMapBkg))
 		{
 			if (!fLandscapeModeSet) p->mode = LandscapeMode::Dynamic;
 		}
@@ -1656,7 +1656,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		}
 		else
 		{
-			if (!p->pLandscapeRender->Init(GetWidth(), GetHeight(), &::TextureMap, &Application.GraphicsResource.Files))
+			if (!p->pLandscapeRender->Init(GetWidth(), GetHeight(), &Game.TextureMap, &Application.GraphicsResource.Files))
 				return false;
 		}
 	}
@@ -1953,7 +1953,7 @@ int32_t PixCol2Mat(uint8_t pixc)
 	int32_t iTex = PixCol2Tex(pixc);
 	if (!iTex) return MNone;
 	// Get material-texture mapping
-	const C4TexMapEntry *pTex = ::TextureMap.GetEntry(iTex);
+	const C4TexMapEntry *pTex = Game.TextureMap.GetEntry(iTex);
 	// Return material
 	return pTex ? pTex->GetMaterialIndex() : MNone;
 }
@@ -1966,7 +1966,7 @@ bool C4Landscape::SaveMap(C4Group &hGroup) const
 
 	// Create map palette
 	CStdPalette Palette;
-	::TextureMap.StoreMapPalette(&Palette, ::MaterialMap);
+	Game.TextureMap.StoreMapPalette(&Palette, Game.MaterialMap);
 
 	// Save map surface
 	if (!p->Map->Save(Config.AtTempPath(C4CFN_TempMapFg), &Palette))
@@ -1993,7 +1993,7 @@ bool C4Landscape::SaveMap(C4Group &hGroup) const
 bool C4Landscape::SaveTextures(C4Group &hGroup) const
 {
 	// if material-texture-combinations have been added, write the texture map
-	if (::TextureMap.fEntriesAdded)
+	if (Game.TextureMap.fEntriesAdded)
 	{
 		auto pMatGroup = std::make_unique<C4Group>();
 		bool fSuccess = false;
@@ -2005,7 +2005,7 @@ bool C4Landscape::SaveTextures(C4Group &hGroup) const
 			// create at temp path
 			if (pMatGroup->Open(Config.AtTempPath(C4CFN_Material), true))
 				// write to it
-				if (::TextureMap.SaveMap(*pMatGroup, C4CFN_TexMap))
+				if (Game.TextureMap.SaveMap(*pMatGroup, C4CFN_TexMap))
 					// close (flush)
 					if (pMatGroup->Close())
 						// add it
@@ -2017,7 +2017,7 @@ bool C4Landscape::SaveTextures(C4Group &hGroup) const
 		else
 			// simply write it to the local material file
 			if (pMatGroup->OpenAsChild(&hGroup, C4CFN_Material))
-				fSuccess = ::TextureMap.SaveMap(*pMatGroup, C4CFN_TexMap);
+				fSuccess = Game.TextureMap.SaveMap(*pMatGroup, C4CFN_TexMap);
 		// close material group again
 		if (pMatGroup->IsOpen()) pMatGroup->Close();
 		pMatGroup.reset();
@@ -2193,11 +2193,11 @@ void C4Landscape::P::DrawSmoothOChunk(C4Landscape *d, int32_t tx, int32_t ty, in
 
 void C4Landscape::P::ChunkOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint8_t iTexture, int32_t iOffX, int32_t iOffY)
 {
-	const C4TexMapEntry *entry = ::TextureMap.GetEntry(iTexture);
+	const C4TexMapEntry *entry = Game.TextureMap.GetEntry(iTexture);
 	C4Material *pMaterial = entry->GetMaterial();
 	if (!pMaterial) return;
 	const char *texture_name = entry->GetTextureName();
-	C4Texture *texture = ::TextureMap.GetTexture(texture_name);
+	C4Texture *texture = Game.TextureMap.GetTexture(texture_name);
 	C4TextureShape *shape = texture ? texture->GetMaterialShape() : nullptr;
 	// Chunk type by material
 	C4MaterialCoreShape iChunkType = ::Game.C4S.Landscape.FlatChunkShapes ? C4M_Flat : pMaterial->MapChunkType;
@@ -2304,7 +2304,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 			if (!dwpTextureUsage[tex]++) if (tex)
 			{
 				// Check if texture actually exists
-				if (!::TextureMap.GetEntry(tex)->GetMaterial())
+				if (!Game.TextureMap.GetEntry(tex)->GetMaterial())
 					LogF("Map2Landscape error: Texture index %d at (%d/%d) in map not defined in texture map!", (int)tex, (int)iX, (int)iY);
 				// No error. Landscape is usually fine but might contain some holes where material should be
 			}
@@ -2318,7 +2318,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 			if (!dwpTextureUsage[texBkg]++) if (texBkg)
 			{
 				// Check if texture actually exists
-				if (!::TextureMap.GetEntry(texBkg)->GetMaterial())
+				if (!Game.TextureMap.GetEntry(texBkg)->GetMaterial())
 					LogF("Map2Landscape error: Texture index %d at (%d/%d) in background map not defined in texture map!", (int) texBkg, (int) iX, (int) iY);
 				// No error. Landscape is usually fine but might contain some holes where material should be
 			}
@@ -2332,7 +2332,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 bool C4Landscape::P::TexOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage, int32_t iToX, int32_t iToY)
 {
 	// ChunkOZoom all used textures
-	for (auto iIndex : ::TextureMap.Order)
+	for (auto iIndex : Game.TextureMap.Order)
 	{
 		if (dwpTextureUsage[iIndex] > 0)
 		{
@@ -2354,10 +2354,10 @@ bool C4Landscape::P::MapToSurface(C4Landscape *d, const CSurface8 &sfcMap, const
 	Application.pDraw->NoPrimaryClipper();
 
 	// Enlarge map segment for chunky rim
-	iMapX -= 2 + MaterialMap.max_shape_width / MapZoom;
-	iMapY -= 2 + MaterialMap.max_shape_height / MapZoom;
-	iMapWdt += 4 + MaterialMap.max_shape_width / MapZoom * 2;
-	iMapHgt += 4 + MaterialMap.max_shape_height / MapZoom * 2;
+	iMapX -= 2 + Game.MaterialMap.max_shape_width / MapZoom;
+	iMapY -= 2 + Game.MaterialMap.max_shape_height / MapZoom;
+	iMapWdt += 4 + Game.MaterialMap.max_shape_width / MapZoom * 2;
+	iMapHgt += 4 + Game.MaterialMap.max_shape_height / MapZoom * 2;
 
 	// Determine texture usage in map segment
 	uint32_t dwTexUsage[C4M_MaxTexIndex];
@@ -2419,7 +2419,7 @@ bool C4Landscape::P::CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_p
 	// Fill sfcMap
 	C4MapCreator MapCreator;
 	MapCreator.Create(fg_map.get(),
-		Game.C4S.Landscape, ::TextureMap,
+		Game.C4S.Landscape, Game.TextureMap,
 		Game.StartupPlayerCount);
 
 	auto bg_map = CreateDefaultBkgSurface(*fg_map, false);
@@ -2438,7 +2438,7 @@ bool C4Landscape::P::CreateMapS2(C4Group &ScenFile, std::unique_ptr<CSurface8>& 
 
 	// create map creator
 	if (!pMapCreator)
-		pMapCreator = std::make_unique<C4MapCreatorS2>(&Game.C4S.Landscape, &::TextureMap, &::MaterialMap, Game.StartupPlayerCount);
+		pMapCreator = std::make_unique<C4MapCreatorS2>(&Game.C4S.Landscape, &Game.TextureMap, &Game.MaterialMap, Game.StartupPlayerCount);
 
 	// read file
 	pMapCreator->ReadFile(C4CFN_DynLandscape, &ScenFile);
@@ -3359,7 +3359,7 @@ void C4Landscape::FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_f
 	bool fLeft, fRight;
 
 	if (!MatValid(mat)) return;
-	mslide = ::MaterialMap.Map[mat].MaxSlide;
+	mslide = Game.MaterialMap.Map[mat].MaxSlide;
 
 	do
 	{
@@ -3423,7 +3423,7 @@ bool C4Landscape::P::GetMapColorIndex(const char *szMaterial, const char *szText
 	// Material-Texture
 	else
 	{
-		rbyCol = ::TextureMap.GetIndex(szMaterial, szTexture);
+		rbyCol = Game.TextureMap.GetIndex(szMaterial, szTexture);
 		if (!rbyCol) return false;
 	}
 	// Found
@@ -3437,7 +3437,7 @@ bool C4Landscape::DrawBrush(int32_t iX, int32_t iY, int32_t iGrade, const char *
 	if (!p->GetMapColorIndex(szMaterial, szTexture, byCol)) return false;
 	if (!p->GetMapColorIndex(szBackMaterial, szBackTexture, byColBkg)) return false;
 	// Get material shape size
-	C4Texture *texture = ::TextureMap.GetTexture(szTexture);
+	C4Texture *texture = Game.TextureMap.GetTexture(szTexture);
 	int32_t shape_wdt = 0, shape_hgt = 0;
 	if (texture && texture->GetMaterialShape())
 	{
@@ -3514,7 +3514,7 @@ bool C4Landscape::DrawLine(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2, i
 	if (!p->GetMapColorIndex(szMaterial, szTexture, line_color)) return false;
 	if (!p->GetMapColorIndex(szBackMaterial, szBackTexture, line_color_bkg)) return false;
 	// Get material shape size
-	C4Texture *texture = ::TextureMap.GetTexture(szTexture);
+	C4Texture *texture = Game.TextureMap.GetTexture(szTexture);
 	int32_t shape_wdt = 0, shape_hgt = 0;
 	if (texture && texture->GetMaterialShape())
 	{
@@ -3570,7 +3570,7 @@ bool C4Landscape::DrawBox(int32_t iX1, int32_t iY1, int32_t iX2, int32_t iY2, in
 	if (!p->GetMapColorIndex(szMaterial, szTexture, byCol)) return false;
 	if (!p->GetMapColorIndex(szBackMaterial, szBackTexture, byColBkg)) return false;
 	// Get material shape size
-	C4Texture *texture = ::TextureMap.GetTexture(szTexture);
+	C4Texture *texture = Game.TextureMap.GetTexture(szTexture);
 	int32_t shape_wdt = 0, shape_hgt = 0;
 	if (texture && texture->GetMaterialShape())
 	{
@@ -3614,11 +3614,11 @@ bool C4Landscape::DrawChunks(int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, i
 	uint8_t byColor;
 	if (!p->GetMapColorIndex(szMaterial, szTexture, byColor)) return false;
 
-	int32_t iMaterial = ::MaterialMap.Get(szMaterial);
+	int32_t iMaterial = Game.MaterialMap.Get(szMaterial);
 	if (!MatValid(iMaterial))
 		return false;
 
-	C4MaterialCoreShape shape = ::Game.C4S.Landscape.FlatChunkShapes ? C4M_Flat : ::MaterialMap.Map[iMaterial].MapChunkType;
+	C4MaterialCoreShape shape = ::Game.C4S.Landscape.FlatChunkShapes ? C4M_Flat : Game.MaterialMap.Map[iMaterial].MapChunkType;
 
 	C4Rect BoundingBox(tx - 5, ty - 5, wdt + 10, hgt + 10);
 	p->PrepareChange(this, BoundingBox);
@@ -3649,14 +3649,14 @@ bool C4Landscape::DrawPolygon(int *vtcs, int length, const char *szMaterial, con
 	if (length < 6) return false;
 	if (length % 2 == 1) return false;
 	// get texture
-	int32_t iMatTex = ::TextureMap.GetIndexMatTex(szMaterial);
+	int32_t iMatTex = Game.TextureMap.GetIndexMatTex(szMaterial);
 	if (!iMatTex) return false;
 	uint8_t mcol = MatTex2PixCol(iMatTex);
 	// get background texture
 	uint8_t mcolBkg = 0;
 	if (szBackMaterial != nullptr)
 	{
-		const int32_t iBackMatTex = ::TextureMap.GetIndexMatTex(szBackMaterial);
+		const int32_t iBackMatTex = Game.TextureMap.GetIndexMatTex(szBackMaterial);
 		if (!iBackMatTex) return false;
 		mcolBkg = MatTex2PixCol(iBackMatTex);
 	}
@@ -3890,7 +3890,7 @@ uint8_t *C4Landscape::P::GetBridgeMatConversion(const C4Landscape *d, int32_t fo
 {
 	// safety
 	int32_t for_material = d->GetPixMat(for_material_col);
-	if (for_material < 0 || for_material >= MaterialMap.Num) return nullptr;
+	if (for_material < 0 || for_material >= Game.MaterialMap.Num) return nullptr;
 	// query map. create if not done yet
 	if (!BridgeMatConversion[for_material_col])
 	{
@@ -3994,7 +3994,7 @@ bool C4Landscape::DrawMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt, co
 	FakeLS.MapWdt.Set(iMapWdt, 0, iMapWdt, iMapWdt);
 	FakeLS.MapHgt.Set(iMapHgt, 0, iMapHgt, iMapHgt);
 	// create map creator
-	C4MapCreatorS2 MapCreator(&FakeLS, &::TextureMap, &::MaterialMap, Game.StartupPlayerCount);
+	C4MapCreatorS2 MapCreator(&FakeLS, &Game.TextureMap, &Game.MaterialMap, Game.StartupPlayerCount);
 	// read file
 	MapCreator.ReadScript(szMapDef);
 	// render map
@@ -4093,13 +4093,13 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool 
 	// get last mat index - returns zero for not found (valid for insertion mode)
 	std::string Material(szMatTex ? TextUntil(szMatTex, '-') : std::string_view());
 	const char *szTexture = szMatTex ? SSearch(szMatTex, "-") : nullptr;
-	uint8_t iOldIndex = (szMatTex && *szMatTex) ? ::TextureMap.GetIndex(Material.c_str(), szTexture, false) : 0;
+	uint8_t iOldIndex = (szMatTex && *szMatTex) ? Game.TextureMap.GetIndex(Material.c_str(), szTexture, false) : 0;
 	// insertion mode?
 	if (fInsert)
 	{
 		// there must be room to move up to
 		uint8_t byLastMoveIndex = C4M_MaxTexIndex - 1;
-		while (::TextureMap.GetEntry(byLastMoveIndex))
+		while (Game.TextureMap.GetEntry(byLastMoveIndex))
 			if (--byLastMoveIndex == iNewIndex)
 			{
 				DebugLogF("Cannot insert new texture %s to index %d: No room for insertion.", (const char *)szMatTex, (int)iNewIndex);
@@ -4108,10 +4108,10 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool 
 		// then move up all other textures first
 		// could do this in one loop, but it's just a developement call anyway, so move one index at a time
 		while (--byLastMoveIndex >= iNewIndex)
-			if (::TextureMap.GetEntry(byLastMoveIndex))
+			if (Game.TextureMap.GetEntry(byLastMoveIndex))
 			{
 				ReplaceMapColor(byLastMoveIndex, byLastMoveIndex + 1);
-				::TextureMap.MoveIndex(byLastMoveIndex, byLastMoveIndex + 1);
+				Game.TextureMap.MoveIndex(byLastMoveIndex, byLastMoveIndex + 1);
 			}
 		// new insertion desired?
 		if (szMatTex && *szMatTex)
@@ -4120,12 +4120,12 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool 
 			if (iOldIndex)
 			{
 				ReplaceMapColor(iOldIndex, iNewIndex);
-				::TextureMap.MoveIndex(iOldIndex, iNewIndex);
+				Game.TextureMap.MoveIndex(iOldIndex, iNewIndex);
 			}
 			else
 			{
 				// new insertion
-				if (!::TextureMap.AddEntry(iNewIndex, Material.c_str(), szTexture))
+				if (!Game.TextureMap.AddEntry(iNewIndex, Material.c_str(), szTexture))
 				{
 					LogF("Cannot insert new texture %s to index %d: Texture map entry error", (const char *)szMatTex, (int)iNewIndex);
 					return false;
@@ -4139,7 +4139,7 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool 
 	{
 		// new index must not be occupied
 		const C4TexMapEntry *pOld;
-		if ((pOld = ::TextureMap.GetEntry(iNewIndex)) && !pOld->isNull())
+		if ((pOld = Game.TextureMap.GetEntry(iNewIndex)) && !pOld->isNull())
 		{
 			DebugLogF("Cannot move texture %s to index %d: Index occupied by %s-%s.", (const char *)szMatTex, (int)iNewIndex, pOld->GetMaterialName(), pOld->GetTextureName());
 			return false;
@@ -4153,7 +4153,7 @@ bool C4Landscape::SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool 
 		// update map
 		ReplaceMapColor(iOldIndex, iNewIndex);
 		// change to new index in texmap
-		::TextureMap.MoveIndex(iOldIndex, iNewIndex);
+		Game.TextureMap.MoveIndex(iOldIndex, iNewIndex);
 		// done, success
 		return true;
 	}
@@ -4183,9 +4183,9 @@ void C4Landscape::RemoveUnusedTexMapEntries()
 		}
 
 	// check usage by materials
-	for (int32_t iMat = 0; iMat < ::MaterialMap.Num; ++iMat)
+	for (int32_t iMat = 0; iMat < Game.MaterialMap.Num; ++iMat)
 	{
-		C4Material *pMat = ::MaterialMap.Map.get() + iMat;
+		C4Material *pMat = Game.MaterialMap.Map.get() + iMat;
 		if (pMat->BlastShiftTo >= 0) fTexUsage[pMat->BlastShiftTo] = true;
 		if (pMat->BelowTempConvertTo >= 0) fTexUsage[pMat->BelowTempConvertTo] = true;
 		if (pMat->AboveTempConvertTo >= 0) fTexUsage[pMat->AboveTempConvertTo] = true;
@@ -4194,9 +4194,9 @@ void C4Landscape::RemoveUnusedTexMapEntries()
 	// remove unused
 	for (iMatTex = 1; iMatTex < C4M_MaxTexIndex; ++iMatTex)
 		if (!fTexUsage[iMatTex])
-			::TextureMap.RemoveEntry(iMatTex);
+			Game.TextureMap.RemoveEntry(iMatTex);
 	// flag rewrite
-	::TextureMap.fEntriesAdded = true;
+	Game.TextureMap.fEntriesAdded = true;
 }
 
 C4Sky & C4Landscape::GetSky()
@@ -4243,8 +4243,8 @@ void C4Landscape::UpdatePixMaps()
 	int32_t i;
 	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Mat[i] = PixCol2Mat(i);
 	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Dens[i] = MatDensity(p->Pix2Mat[i]);
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? ::MaterialMap.Map[p->Pix2Mat[i]].Placement : 0;
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (::MaterialMap.Map[p->Pix2Mat[i]].Light>0);
+	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? Game.MaterialMap.Map[p->Pix2Mat[i]].Placement : 0;
+	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (Game.MaterialMap.Map[p->Pix2Mat[i]].Light>0);
 	p->Pix2Place[0] = 0;
 	// clear bridge mat conversion buffers
 	std::fill(p->BridgeMatConversion.begin(), p->BridgeMatConversion.end(), nullptr);
@@ -4257,7 +4257,7 @@ bool C4Landscape::P::Mat2Pal()
 	int32_t tex;
 	for (tex = 0; tex < C4M_MaxTexIndex; tex++)
 	{
-		const C4TexMapEntry *pTex = ::TextureMap.GetEntry(tex);
+		const C4TexMapEntry *pTex = Game.TextureMap.GetEntry(tex);
 		if (!pTex || pTex->isNull())
 			continue;
 		// colors
@@ -4311,7 +4311,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 					// Normal material counting
 					MatCount[iMat] += iMul * (iHgt + 1);
 					// Effective material counting enabled?
-					if (int32_t iMinHgt = ::MaterialMap.Map[iMat].MinHeightCount)
+					if (int32_t iMinHgt = Game.MaterialMap.Map[iMat].MinHeightCount)
 					{
 						// First chunk? Add any material above when checking chunk height
 						int iAddedHeight = 0;
@@ -4337,7 +4337,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 			// Normal material counting
 			MatCount[iMat] += iMul * (iHgt + 1);
 			// Minimum height counting?
-			if (int32_t iMinHgt = ::MaterialMap.Map[iMat].MinHeightCount)
+			if (int32_t iMinHgt = Game.MaterialMap.Map[iMat].MinHeightCount)
 			{
 				int iAddedHeight1 = 0, iAddedHeight2 = 0;
 				// Add any material above for chunk size check
@@ -4347,7 +4347,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 				if (Rect.y + y < Height)
 					iAddedHeight2 = d->GetMatHeight(Rect.x + x, Rect.y + Rect.Hgt, 1, iMat, iMinHgt);
 				// Chunk tall enough?
-				if (iHgt + 1 + iAddedHeight1 + iAddedHeight2 >= ::MaterialMap.Map[iMat].MinHeightCount)
+				if (iHgt + 1 + iAddedHeight1 + iAddedHeight2 >= Game.MaterialMap.Map[iMat].MinHeightCount)
 				{
 					EffectiveMatCount[iMat] += iMul * (iHgt + 1);
 					if (iAddedHeight1 < iMinHgt)

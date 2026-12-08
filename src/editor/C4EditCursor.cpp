@@ -299,7 +299,7 @@ void C4EditCursor::UpdateStatusBar()
 	{
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModePlay:
-		if (::MouseControl.GetCaption()) str = TextUntil(::MouseControl.GetCaption(),'|');
+		if (Game.MouseControl.GetCaption()) str = TextUntil(Game.MouseControl.GetCaption(),'|');
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeEdit:
@@ -312,8 +312,8 @@ void C4EditCursor::UpdateStatusBar()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case C4CNS_ModeDraw:
 		str = FormatString("%i/%i (fg: %s, bg: %s)",X,Y,
-                           MatValid(::Landscape.GetMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
-                           MatValid(::Landscape.GetBackMat(X,Y)) ? ::MaterialMap.Map[::Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
+                           MatValid(::Landscape.GetMat(X,Y)) ? Game.MaterialMap.Map[::Landscape.GetMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING"),
+                           MatValid(::Landscape.GetBackMat(X,Y)) ? Game.MaterialMap.Map[::Landscape.GetBackMat(X,Y)].Name.c_str() : LoadResStr("IDS_CNS_NOTHING") );
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
@@ -1000,12 +1000,12 @@ bool C4EditCursor::SetMode(int32_t iMode)
 	}
 	if (Mode == C4CNS_ModePlay)
 	{
-		::MouseControl.ShowCursor();
+		Game.MouseControl.ShowCursor();
 	}
 	else
 	{
 		OpenPropTools();
-		::MouseControl.HideCursor();
+		Game.MouseControl.HideCursor();
 	}
 	// Restore focus
 	// Done
@@ -1229,7 +1229,7 @@ void C4EditCursor::ApplyToolPicker()
 			// Material-texture from map
 			if ((byIndex = ::Landscape.GetMapIndex(x, y)))
 			{
-				const C4TexMapEntry *pTex = ::TextureMap.GetEntry(byIndex);
+				const C4TexMapEntry *pTex = Game.TextureMap.GetEntry(byIndex);
 				if (pTex && pTex->GetMaterialName() && *pTex->GetMaterialName())
 				{
 					const uint8_t byIndexBkg = Landscape.GetBackMapIndex(x, y);
@@ -1239,7 +1239,7 @@ void C4EditCursor::ApplyToolPicker()
 					// Set background index if GUI backend supports it
 					if (Console.ToolsDlg.ModeBack)
 					{
-						const C4TexMapEntry *pBgTex = ::TextureMap.GetEntry(byIndexBkg);
+						const C4TexMapEntry *pBgTex = Game.TextureMap.GetEntry(byIndexBkg);
 						if (pBgTex && !pBgTex->isNull())
 						{
 							Console.ToolsDlg.SelectBackMaterial(pBgTex->GetMaterialName());
@@ -1266,7 +1266,7 @@ void C4EditCursor::ApplyToolPicker()
 		// Material only from landscape
 		if (MatValid(iMaterial=GBackMat(X,Y)))
 		{
-			Console.ToolsDlg.SelectMaterial(::MaterialMap.Map[iMaterial].Name.c_str());
+			Console.ToolsDlg.SelectMaterial(Game.MaterialMap.Map[iMaterial].Name.c_str());
 			Console.ToolsDlg.SetIFT(Landscape.GetBackPix(X, Y) != 0);
 		}
 		else

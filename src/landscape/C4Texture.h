@@ -80,9 +80,18 @@ public:
 
 class C4TextureMap
 {
+	static C4TextureMap *ActiveMap;
+	struct ActiveGuard
+	{
+		C4TextureMap *Prev;
+		explicit ActiveGuard(C4TextureMap *self) : Prev(ActiveMap) { ActiveMap = self; }
+		~ActiveGuard() { ActiveMap = Prev; }
+	};
+	ActiveGuard Guard{this};
 public:
 	C4TextureMap();
 	~C4TextureMap();
+	static C4TextureMap &Active() { assert(ActiveMap); return *ActiveMap; }
 protected:
 	C4TexMapEntry Entry[C4M_MaxTexIndex];
 	std::vector<int32_t> Order; // drawing order in map2landscape. Reflects order in MatMap.txt file.
@@ -117,7 +126,5 @@ public:
 protected:
 	friend class C4Landscape;
 };
-
-extern C4TextureMap TextureMap;
 
 #endif

@@ -121,6 +121,9 @@ C4Game::C4Game():
 		pParticles(std::make_unique<C4ParticleSystem>()),
 		pDefinitions(std::make_unique<C4DefList>()),
 		pMapScript(std::make_unique<C4MapScriptHost>()),
+		pMaterialMap(std::make_unique<C4MaterialMap>()),
+		pTextureMap(std::make_unique<C4TextureMap>()),
+		pMouseControl(std::make_unique<C4MouseControl>()),
 		MessageInput(*pMessageInput),
 		Weather(*pWeather),
 		MassMover(*pMassMover),
@@ -128,11 +131,14 @@ C4Game::C4Game():
 		Particles(*pParticles),
 		Definitions(*pDefinitions),
 		MapScript(*pMapScript),
+		MaterialMap(*pMaterialMap),
+		TextureMap(*pTextureMap),
+		MouseControl(*pMouseControl),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(GameGlobalSoundModifier)
 {
-	::MaterialMap.pPXS = &PXS;
+	MaterialMap.pPXS = &PXS;
 	Default();
 }
 
@@ -792,7 +798,7 @@ void C4Game::Clear()
 	Weather.Clear();
 	Landscape.Clear();
 	PXS.Clear();
-	::MaterialMap.Clear();
+	MaterialMap.Clear();
 	TextureMap.Clear(); // texture map *MUST* be cleared after the materials, because of the patterns!
 	PathFinder.Clear();
 	TransferZones.Clear();
@@ -1032,7 +1038,7 @@ void C4Game::InitFullscreenComponents(bool is_running)
 		C4Facet cgo2;
 		cgo2.Set(FullScreen.pSurface.get(), 0, 0, C4GUI::GetScreenWdt(), C4UpperBoardHeight);
 		Application.GraphicsSystem.UpperBoard.Init(cgo2);
-		::Viewports.RecalculateViewports();
+		Application.Viewports.RecalculateViewports();
 	}
 }
 
@@ -1040,7 +1046,7 @@ bool C4Game::InitMaterialTexture()
 {
 	// Clear old data
 	TextureMap.Clear();
-	::MaterialMap.Clear();
+	MaterialMap.Clear();
 
 	// Check for scenario local materials
 	bool has_local_materials = Game.ScenarioFile.FindEntry(C4CFN_Material);
@@ -1118,7 +1124,7 @@ bool C4Game::InitMaterialTexture()
 		// Load materials
 		if (overload_materials)
 		{
-			int local_mat_count = ::MaterialMap.Load(materials);
+			int local_mat_count = MaterialMap.Load(materials);
 			// Automatically continue search if no material was found
 			if (!local_mat_count)
 			{
@@ -1137,7 +1143,7 @@ bool C4Game::InitMaterialTexture()
 	LogF(LoadResStr("IDS_PRC_MATERIALS"), mat_count);
 
 	// Load material enumeration
-	if (!::MaterialMap.LoadEnumeration(ScenarioFile))
+	if (!MaterialMap.LoadEnumeration(ScenarioFile))
 	{
 		LogFatal(LoadResStr("IDS_PRC_NOMATENUM"));
 		return false;
@@ -1147,13 +1153,13 @@ bool C4Game::InitMaterialTexture()
 	TextureMap.Init();
 
 	// Cross map mats (after texture init, because Material-Texture-combinations are used)
-	if (!::MaterialMap.CrossMapMaterials(C4S.Landscape.Material.c_str()))
+	if (!MaterialMap.CrossMapMaterials(C4S.Landscape.Material.c_str()))
 	{
 		return false;
 	}
 
 	// get material script funcs
-	::MaterialMap.UpdateScriptPointers();
+	MaterialMap.UpdateScriptPointers();
 
 	return true;
 }
@@ -1182,10 +1188,10 @@ void C4Game::ClearPointers(C4Object * obj)
 	ClearObjectPtrs(obj);
 	Application.SoundSystem.ClearPointers(obj);
 	::Players.ClearPointers(obj);
-	::Viewports.ClearPointers(obj);
+	Application.Viewports.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);
 	::Console.ClearPointers(obj);
-	::MouseControl.ClearPointers(obj);
+	MouseControl.ClearPointers(obj);
 	if (ScriptGuiRoot)
 	{
 		ScriptGuiRoot->ClearPointers(obj);
@@ -1900,7 +1906,7 @@ void C4Game::Default()
 	FullSpeed = false;
 	FrameSkip = 1; DoSkipFrame = false;
 	Definitions.Default();
-	::MaterialMap.Default();
+	MaterialMap.Default();
 	Objects.Default();
 	Players.Default();
 	Weather.Default();
@@ -2422,7 +2428,7 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 				{
 					InScope |= KEYSCOPE_FilmView;
 				}
-				else if (::Viewports.GetViewport(NO_OWNER)) // NO_OWNER-viewport-controls
+				else if (Application.Viewports.GetViewport(NO_OWNER)) // NO_OWNER-viewport-controls
 				{
 					InScope |= KEYSCOPE_FreeView;
 				}
@@ -3143,7 +3149,7 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 		{
 			if (player->LocalControl)
 			{
-				::Viewports.CreateViewport(player->Number);
+				Application.Viewports.CreateViewport(player->Number);
 			}
 		}
 		// Check fullscreen viewports
@@ -3231,7 +3237,7 @@ bool C4Game::LinkScriptEngine()
 		C4AulScriptEngine::Active().errCnt, (C4AulScriptEngine::Active().errCnt != 1 ? "s" : ""));
 
 	// update material pointers
-	::MaterialMap.UpdateScriptPointers();
+	MaterialMap.UpdateScriptPointers();
 	
 	if (C4AulDebug *pDebug = C4AulDebug::GetDebugger())
 	{
@@ -3252,7 +3258,7 @@ bool C4Game::ReLinkScriptEngine()
 	::Objects.UpdateScriptPointers();
 
 	// update material pointers
-	::MaterialMap.UpdateScriptPointers();
+	MaterialMap.UpdateScriptPointers();
 
 	return true;
 }
@@ -3552,7 +3558,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 			// Soil check
 			iTy += 3; // two pix into ground
 			iMaterial = GBackMat(iTx, iTy);
-			if (iMaterial!=MNone) if (::MaterialMap.Map[iMaterial].Soil)
+			if (iMaterial!=MNone) if (MaterialMap.Map[iMaterial].Soil)
 				{
 					iTy += 5;
 					return CreateObjectConstruction(PropList, nullptr, NO_OWNER, iTx, iTy, growth);
@@ -3593,7 +3599,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 			// Soil check
 			iTy += 3; // two pix into ground
 			iMaterial = GBackMat(iTx, iTy);
-			if (iMaterial!=MNone) if (::MaterialMap.Map[iMaterial].Soil)
+			if (iMaterial!=MNone) if (MaterialMap.Map[iMaterial].Soil)
 				{
 					// Create object
 					iTy += 5;
@@ -3622,7 +3628,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 			// Soil check
 			iTy += 3; // two pix into ground
 			iMaterial = GBackMat(iTx, iTy);
-			if (iMaterial!=MNone) if (::MaterialMap.Map[iMaterial].Soil)
+			if (iMaterial!=MNone) if (MaterialMap.Map[iMaterial].Soil)
 				{
 					iTy += 5;
 					return CreateObjectConstruction(PropList, nullptr, NO_OWNER, iTx, iTy, growth);
@@ -3830,8 +3836,8 @@ bool C4Game::InitKeyboard()
 	// main ingame
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F1                ), "ToggleShowHelp",         KEYSCOPE_Generic,    new C4KeyCB  <C4GraphicsSystem>(Application.GraphicsSystem, &C4GraphicsSystem::ToggleShowHelp)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F4                ), "NetClientListDlgToggle", KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Network, &C4Network2::ToggleClientListDlg)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5                ), "ZoomIn",                 KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (::Viewports, &C4ViewportList::ViewportZoomIn)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6                ), "ZoomOut",                KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (::Viewports, &C4ViewportList::ViewportZoomOut)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5                ), "ZoomIn",                 KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (Application.Viewports, &C4ViewportList::ViewportZoomIn)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F6                ), "ZoomOut",                KEYSCOPE_Generic,    new C4KeyCB  <C4ViewportList>  (Application.Viewports, &C4ViewportList::ViewportZoomOut)));
 
 	// debug mode & debug displays
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_F5,   KEYS_Control), "DbgModeToggle",          KEYSCOPE_Generic,    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleDebugMode)));
@@ -3865,7 +3871,7 @@ bool C4Game::InitKeyboard()
 	Keys.clear(); Keys.emplace_back(K_SPACE);
 	if (Config.Controls.GamepadGuiControl) ControllerKeys::Any(Keys);
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "FullscreenMenuOpen",     KEYSCOPE_FreeView,   new C4KeyCB  <C4FullScreen>   (FullScreen, &C4FullScreen::ActivateMenuMain))); // name used by C4MainMenu!
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FilmNextPlayer",         KEYSCOPE_FilmView,   new C4KeyCB  <C4ViewportList>(::Viewports, &C4ViewportList::ViewportNextPlayer)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FilmNextPlayer",         KEYSCOPE_FilmView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
 
 	// chat
 	Keys.clear();
@@ -3874,10 +3880,10 @@ bool C4Game::InitKeyboard()
 	KeyboardInput.RegisterKey(new C4CustomKey(Keys,                              "ChatOpen",               KEYSCOPE_Generic,    new C4KeyCBEx<C4MessageInput, bool>(MessageInput, false, &C4MessageInput::KeyStartTypeIn)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RETURN, KEYS_Shift), "ChatOpen2Allies",        KEYSCOPE_Generic,    new C4KeyCBEx<C4MessageInput, bool>(MessageInput, true, &C4MessageInput::KeyStartTypeIn)));
 
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_LEFT              ), "FreeViewScrollLeft",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(::Viewports, C4Vec2D(-5, 0), &C4ViewportList::FreeScroll)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FreeViewScrollRight",    KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(::Viewports, C4Vec2D(+5, 0), &C4ViewportList::FreeScroll)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_UP                ), "FreeViewScrollUp",       KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(::Viewports, C4Vec2D(0, -5), &C4ViewportList::FreeScroll)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DOWN              ), "FreeViewScrollDown",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(::Viewports, C4Vec2D(0, +5), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_LEFT              ), "FreeViewScrollLeft",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(-5, 0), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_RIGHT             ), "FreeViewScrollRight",    KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(+5, 0), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_UP                ), "FreeViewScrollUp",       KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(0, -5), &C4ViewportList::FreeScroll)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_DOWN              ), "FreeViewScrollDown",     KEYSCOPE_FreeView,   new C4KeyCBEx<C4ViewportList, C4Vec2D>(Application.Viewports, C4Vec2D(0, +5), &C4ViewportList::FreeScroll)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_TAB               ), "ScoreboardToggle",       KEYSCOPE_Generic,    new C4KeyCB  <C4Scoreboard>(Scoreboard, &C4Scoreboard::KeyUserShow)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_ESCAPE            ), "GameAbort",              KEYSCOPE_Fullscreen, new C4KeyCB  <C4FullScreen>(FullScreen, &C4FullScreen::KeyEscape)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(K_PAUSE             ), "FullscreenPauseToggle",  KEYSCOPE_Fullscreen, new C4KeyCB  <C4Game>(Game, &C4Game::TogglePause)));
@@ -3895,7 +3901,7 @@ bool C4Game::InitKeyboard()
 	// no default keys assigned
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "EditCursorModeToggle",   KEYSCOPE_Console,    new C4KeyCB  <C4EditCursor>(Console.EditCursor, &C4EditCursor::ToggleMode)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "ChartToggle",            C4KeyScope(KEYSCOPE_Generic | KEYSCOPE_Gui),    new C4KeyCB  <C4Game>          (*this, &C4Game::ToggleChart)));
-	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetObsNextPlayer",       KEYSCOPE_FreeView,   new C4KeyCB  <C4ViewportList>(::Viewports, &C4ViewportList::ViewportNextPlayer)));
+	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetObsNextPlayer",       KEYSCOPE_FreeView,   new C4KeyCB  <C4ViewportList>(Application.Viewports, &C4ViewportList::ViewportNextPlayer)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateDown",           KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, -1, &C4GameControl::KeyAdjustControlRate)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "CtrlRateUp",             KEYSCOPE_Generic,    new C4KeyCBEx<C4GameControl, int32_t>(Control, +1, &C4GameControl::KeyAdjustControlRate)));
 	KeyboardInput.RegisterKey(new C4CustomKey(C4KeyCodeEx(KEY_Default         ), "NetAllowJoinToggle",     KEYSCOPE_Generic,    new C4KeyCB  <C4Network2>      (Network, &C4Network2::ToggleAllowJoin)));
@@ -3961,7 +3967,7 @@ C4Player *C4Game::JoinPlayer(const char *filename, int32_t at_client, const char
 	// Create player viewport
 	if (player->LocalControl)
 	{
-		::Viewports.CreateViewport(player->Number);
+		Application.Viewports.CreateViewport(player->Number);
 	}
 	// Check fullscreen viewports
 	FullScreen.ViewportCheck();
@@ -4421,7 +4427,7 @@ void C4Game::OnResolutionChanged(unsigned int res_x, unsigned int res_y)
 	// note that this may fail if the gfx groups are closed already (runtime resolution change)
 	// doesn't matter; old gfx are kept in this case
 	Application.GraphicsResource.ReloadResolutionDependantFiles();
-	::Viewports.RecalculateViewports();
+	Application.Viewports.RecalculateViewports();
 }
 
 void C4Game::OnKeyboardLayoutChanged()
@@ -4626,7 +4632,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	Game.pScenarioObjectsScript = section_to_load->pObjectScripts;
 	// remove reference to FoW from viewports, so that we can safely
 	// reload the landscape and its FoW.
-	Viewports.DisableFoW();
+	Application.Viewports.DisableFoW();
 	// landscape initialization resets the RNG
 	// set a new seed here to get new dynamic landscapes
 	// TODO: add an option to disable this?
@@ -4637,7 +4643,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	if (!InitGame(*section_group, (flags & C4S_REINIT_SCENARIO) ? IM_ReInit : IM_Section, should_load_new_sky, &numbers))
 	{
 		DebugLog("LoadScenarioSection: Error reiniting game");
-		::Viewports.EnableFoW();
+		Application.Viewports.EnableFoW();
 		return false;
 	}
 	// restore shelved proplists in case loading failed
@@ -4657,8 +4663,8 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		}
 	}
 	// resize viewports, and enable lighting again
-	::Viewports.RecalculateViewports();
-	::Viewports.EnableFoW();
+	Application.Viewports.RecalculateViewports();
+	Application.Viewports.EnableFoW();
 	// done, success
 	return true;
 }

@@ -73,7 +73,7 @@ void C4ToolsDlg::SetMaterial(const char *szMaterial)
 void C4ToolsDlg::SetTexture(const char *szTexture)
 {
 	// assert valid (for separator selection)
-	if (!::TextureMap.GetTexture(szTexture))
+	if (!Game.TextureMap.GetTexture(szTexture))
 	{
 		// ensure correct texture is in dlg
 		Console.ToolsDlgSelectTexture(this, szTexture);
@@ -85,10 +85,10 @@ void C4ToolsDlg::SetTexture(const char *szTexture)
 
 	// If the front texture changes, reset the background texture
 	// to something sensible.
-	int32_t mat = MaterialMap.Get(Material.c_str());
+	int32_t mat = Game.MaterialMap.Get(Material.c_str());
 	if (mat != MNone)
 	{
-		const C4Material* material = &MaterialMap.Map[mat];
+		const C4Material* material = &Game.MaterialMap.Map[mat];
 		if(DensitySemiSolid(material->Density))
 		{
 			if (BackMaterial != C4TLS_MatSky)
@@ -120,7 +120,7 @@ void C4ToolsDlg::SetBackTexture(const char *szTexture)
 	ModeBack = true;
 
 	// assert valid (for separator selection)
-	if (!::TextureMap.GetTexture(szTexture))
+	if (!Game.TextureMap.GetTexture(szTexture))
 	{
 		// ensure correct texture is in dlg
 		Console.ToolsDlgSelectBackTexture(this, szTexture);
@@ -143,11 +143,11 @@ bool C4ToolsDlg::SetIFT(bool fIFT)
 	else
 	{
 		BackMaterial = C4TLS_MatSky;
-		int32_t index = ::TextureMap.GetIndexMatTex(Material.c_str());
+		int32_t index = Game.TextureMap.GetIndexMatTex(Material.c_str());
 		if (index != -1)
 		{
-			uint8_t bg_index = ::TextureMap.DefaultBkgMatTex(index);
-			const C4TexMapEntry* entry = ::TextureMap.GetEntry(bg_index);
+			uint8_t bg_index = Game.TextureMap.DefaultBkgMatTex(index);
+			const C4TexMapEntry* entry = Game.TextureMap.GetEntry(bg_index);
 			if (entry != nullptr)
 			{
 				BackMaterial = entry->GetMaterialName();
@@ -223,12 +223,12 @@ void C4ToolsDlg::AssertValidTexture()
 	// Ignore if sky
 	if (Material == C4TLS_MatSky) return;
 	// Current material-texture valid
-	if (::TextureMap.GetIndex(Material.c_str(),Texture.c_str(),false)) return;
+	if (Game.TextureMap.GetIndex(Material.c_str(),Texture.c_str(),false)) return;
 	// Find valid material-texture
 	const char *szTexture;
-	for (int32_t iTexture=0; (szTexture=::TextureMap.GetTexture(iTexture)); iTexture++)
+	for (int32_t iTexture=0; (szTexture=Game.TextureMap.GetTexture(iTexture)); iTexture++)
 	{
-		if (::TextureMap.GetIndex(Material.c_str(),szTexture,false))
+		if (Game.TextureMap.GetIndex(Material.c_str(),szTexture,false))
 			{ SelectTexture(szTexture); return; }
 	}
 	// No valid texture found
@@ -244,12 +244,12 @@ void C4ToolsDlg::AssertValidBackTexture()
 	// Ignore if sky
 	if (BackMaterial == C4TLS_MatSky) return;
 	// Current material-texture valid
-	if (::TextureMap.GetIndex(BackMaterial.c_str(),BackTexture.c_str(),false)) return;
+	if (Game.TextureMap.GetIndex(BackMaterial.c_str(),BackTexture.c_str(),false)) return;
 	// Find valid material-texture
 	const char *szTexture;
-	for (int32_t iTexture=0; (szTexture=::TextureMap.GetTexture(iTexture)); iTexture++)
+	for (int32_t iTexture=0; (szTexture=Game.TextureMap.GetTexture(iTexture)); iTexture++)
 	{
-		if (::TextureMap.GetIndex(BackMaterial.c_str(),szTexture,false))
+		if (Game.TextureMap.GetIndex(BackMaterial.c_str(),szTexture,false))
 			{ SelectBackTexture(szTexture); return; }
 	}
 	// No valid texture found

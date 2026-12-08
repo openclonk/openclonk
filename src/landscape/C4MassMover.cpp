@@ -130,7 +130,7 @@ bool C4MassMover::Execute(C4MassMoverSet &set)
 	if (GBackMat(x,y)!=Mat) { Cease(set); return false; }
 
 	// Check for transfer target space
-	C4Material *pMat = ::MaterialMap.Map.get()+Mat;
+	C4Material *pMat = C4MaterialMap::Active().Map.get()+Mat;
 	tx=x; ty=y;
 	if (!::Landscape.FindMatPath(tx,ty,+1,pMat->Density,pMat->MaxSlide))
 	{
@@ -171,7 +171,7 @@ bool C4MassMover::Corrosion(int32_t dx, int32_t dy)
 {
 	// check reaction map of massmover-mat to target mat
 	int32_t tmat=GBackMat(x+dx,y+dy);
-	C4MaterialReaction *pReact = ::MaterialMap.GetReactionUnsafe(Mat, tmat);
+	C4MaterialReaction *pReact = C4MaterialMap::Active().GetReactionUnsafe(Mat, tmat);
 	if (pReact)
 	{
 		C4Real xdir=Fix0, ydir=Fix0;

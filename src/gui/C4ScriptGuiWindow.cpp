@@ -2120,7 +2120,7 @@ void C4ScriptGuiWindow::SetTag(C4String *tag)
 
 void C4ScriptGuiWindow::MouseEnter(C4GUI::CMouse &)
 {
-	assert(::MouseControl.GetPlayer() != NO_OWNER);
+	assert(Game.MouseControl.GetPlayer() != NO_OWNER);
 }
 
 void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t parentOffsetY)
@@ -2135,7 +2135,7 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 
 	if (strBuf)
 	{
-		C4Viewport * viewport = ::Viewports.GetViewport(player);
+		C4Viewport * viewport = Application.Viewports.GetViewport(player);
 		if (viewport)
 		{
 			const float guiZoom = viewport->GetGUIZoom();
@@ -2143,8 +2143,8 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 			const int32_t y = int32_t((parentOffsetY + rcBounds.y) / guiZoom);
 			const int32_t wdt = int32_t(rcBounds.Wdt / guiZoom);
 			const int32_t hgt = int32_t(rcBounds.Hgt / guiZoom);
-			::MouseControl.SetTooltipRectangle(C4Rect(x, y, wdt, hgt));
-			::MouseControl.SetTooltipText(*strBuf);
+			Game.MouseControl.SetTooltipRectangle(C4Rect(x, y, wdt, hgt));
+			Game.MouseControl.SetTooltipText(*strBuf);
 		}
 	}
 	// execute action
@@ -2156,7 +2156,7 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 
 void C4ScriptGuiWindow::MouseLeave(C4GUI::CMouse &)
 {
-	assert(::MouseControl.GetPlayer() != NO_OWNER);
+	assert(Game.MouseControl.GetPlayer() != NO_OWNER);
 
 }
 void C4ScriptGuiWindow::OnMouseOut(int32_t player)
@@ -2184,7 +2184,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 	// only called on root
 	assert(IsRoot());
 	// This is only called during a mouse move event, where the MouseControl's player is available.
-	const int32_t &player = ::MouseControl.GetPlayer();
+	const int32_t &player = Game.MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
 
 	// C4MouseControl::Execute() calls Move(C4MC_Button_None, VpX, VpY) every 5 ticks even when
@@ -2269,7 +2269,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 
 bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY)
 {
-	const int32_t &player = ::MouseControl.GetPlayer();
+	const int32_t &player = Game.MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
 
 	// completely ignore mouse if the appropriate flag is set
@@ -2368,7 +2368,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 			&& (mouseY > pScrollBar->rcBounds.y && mouseY < pScrollBar->rcBounds.y + pScrollBar->rcBounds.Hgt))
 		{
 			C4GUI::CMouse mouse(mouseX, mouseY);
-			if (::MouseControl.IsLeftDown()) mouse.LDown = true;
+			if (Game.MouseControl.IsLeftDown()) mouse.LDown = true;
 			pScrollBar->MouseInput(mouse, button, mouseX - pScrollBar->rcBounds.x, mouseY - pScrollBar->rcBounds.y, dwKeyParam);
 		}
 	}

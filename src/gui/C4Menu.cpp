@@ -201,13 +201,13 @@ void C4MenuItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, 
 	else if (iButton == C4MC_Button_LeftUp)
 	{
 		// left-click performed
-		pMenu->UserEnter(::MouseControl.GetPlayer(), this, false);
+		pMenu->UserEnter(Game.MouseControl.GetPlayer(), this, false);
 		return;
 	}
 	else if (iButton == C4MC_Button_RightUp)
 	{
 		// right-up: Alternative enter command
-		pMenu->UserEnter(::MouseControl.GetPlayer(), this, true);
+		pMenu->UserEnter(Game.MouseControl.GetPlayer(), this, true);
 		return;
 	}
 	// inherited; this is just setting some vars
@@ -218,7 +218,7 @@ void C4MenuItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, 
 void C4MenuItem::MouseEnter(C4GUI::CMouse &rMouse)
 {
 	// callback to menu: Select item
-	pMenu->UserSelectItem(::MouseControl.GetPlayer(), this);
+	pMenu->UserSelectItem(Game.MouseControl.GetPlayer(), this);
 	typedef C4GUI::Element ParentClass;
 	ParentClass::MouseEnter(rMouse);
 }
@@ -983,7 +983,7 @@ bool C4Menu::SetTextProgress(int32_t iToProgress, bool fAdd)
 C4Viewport *C4Menu::GetViewport()
 {
 	// ask all viewports
-	for (C4Viewport *pVP = ::Viewports.GetFirstViewport(); pVP; pVP = pVP->GetNext())
+	for (C4Viewport *pVP = Application.Viewports.GetFirstViewport(); pVP; pVP = pVP->GetNext())
 		if (pVP->IsViewportMenu(this))
 			return pVP;
 	// none matching

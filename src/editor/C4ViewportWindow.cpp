@@ -18,6 +18,7 @@
 /* A viewport to each player */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "editor/C4ViewportWindow.h"
@@ -84,7 +85,7 @@ C4Window * C4ViewportWindow::Init(int32_t Player)
 
 void C4ViewportWindow::Close()
 {
-	::Viewports.CloseViewport(cvp);
+	Application.Viewports.CloseViewport(cvp);
 }
 void C4ViewportWindow::EditCursorMove(int X, int Y, uint32_t state)
 {

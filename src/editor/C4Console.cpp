@@ -454,7 +454,7 @@ void C4Console::HelpAbout()
 void C4Console::ViewportNew()
 {
 	if (!fGameOpen) return;
-	::Viewports.CreateViewport(NO_OWNER);
+	Application.Viewports.CreateViewport(NO_OWNER);
 }
 
 bool C4Console::UpdateViewportMenu()
@@ -598,7 +598,7 @@ void C4Console::InitGame()
 	UpdatePlayerMenu();
 	UpdateViewportMenu();
 	// Initial neutral viewport unless started with players
-	if (!Game.PlayerInfos.GetStartupCount()) ::Viewports.CreateViewport(NO_OWNER);
+	if (!Game.PlayerInfos.GetStartupCount()) Application.Viewports.CreateViewport(NO_OWNER);
 }
 
 void C4Console::CloseGame()

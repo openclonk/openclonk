@@ -24,10 +24,8 @@
 #include "game/C4Game.h"
 #include "object/C4GameObjects.h"
 #include "c4group/C4LangStringTable.h"
-#include "gui/C4MouseControl.h"
 #include "network/C4Network2.h"
 #include "script/C4PropList.h"
-#include "landscape/C4Material.h"
 #include "player/C4PlayerList.h"
 #include "landscape/C4Landscape.h"
 
@@ -42,12 +40,10 @@ C4LangStringTable C4LangStringTable::system_string_table;
 C4Application  Application;
 C4Console      Console;
 C4FullScreen   FullScreen;
-C4MouseControl MouseControl;
 C4GameObjects  Objects;
 // C4Game::Default, run by Game's constructor, uses these, so they must be
 // constructed before Game. Globals in other files may not be constructed yet
 // at that point: the order across files is unspecified.
-C4MaterialMap MaterialMap;
 C4PlayerList Players;
 C4Landscape Landscape;
 // make sure C4Game reference members are initialized before Game because otherwise they're acccessed in C4Game::Default before initialization

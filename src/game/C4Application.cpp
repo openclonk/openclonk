@@ -36,6 +36,7 @@
 #include "editor/C4Console.h"
 #include "game/C4FullScreen.h"
 #include "game/C4GraphicsSystem.h"
+#include "game/C4Viewport.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 #include "graphics/C4Surface.h"
@@ -91,12 +92,14 @@ C4Application::C4Application():
 		pTexMgr(std::make_unique<C4TexMgr>()),
 		pGraphicsResource(std::make_unique<C4GraphicsResource>()),
 		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
+		pViewports(std::make_unique<C4ViewportList>()),
 		OwnedGUI(std::make_unique<C4GUI::Screen>()),
 		Strings(*pStrings),
 		ScriptEngine(*pScriptEngine),
 		TexMgr(*pTexMgr),
 		GraphicsResource(*pGraphicsResource),
 		GraphicsSystem(*pGraphicsSystem),
+		Viewports(*pViewports),
 		pGUI(OwnedGUI.get()),
 		IRCClient(ApplicationIRCClient)
 {

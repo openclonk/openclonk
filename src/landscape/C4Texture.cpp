@@ -65,16 +65,16 @@ bool C4TexMapEntry::Create(const char *szMaterial, const char *szTexture)
 bool C4TexMapEntry::Init()
 {
 	// Find material
-	iMaterialIndex = ::MaterialMap.Get(Material.c_str());
+	iMaterialIndex = C4MaterialMap::Active().Get(Material.c_str());
 	if (!MatValid(iMaterialIndex))
 	{
 		DebugLogF("Error initializing material %s-%s: Invalid material!", Material.c_str(), Texture.c_str());
 		return false;
 	}
-	pMaterial = &::MaterialMap.Map[iMaterialIndex];
+	pMaterial = &C4MaterialMap::Active().Map[iMaterialIndex];
 	// Find texture
 	std::string FirstTexture(TextUntil(Texture, '-'));
-	C4Texture * sfcTexture = ::TextureMap.GetTexture(FirstTexture.c_str());
+	C4Texture * sfcTexture = C4TextureMap::Active().GetTexture(FirstTexture.c_str());
 	if (!sfcTexture)
 	{
 		DebugLogF("Error initializing material %s-%s: Invalid texture!", Material.c_str(), FirstTexture.c_str());
@@ -651,14 +651,14 @@ int32_t C4TextureMap::GetIndexMatTex(const char *szMaterialTexture, const char *
 		if ((iMatTex = GetIndex(Material.c_str(), szDefaultTexture, fAddIfNotExist)))
 			return iMatTex;
 	// search material
-	long iMaterial = ::MaterialMap.Get(szMaterialTexture);
+	long iMaterial = C4MaterialMap::Active().Get(szMaterialTexture);
 	if (!MatValid(iMaterial))
 	{
 		if (szErrorIfFailed) DebugLogF("Error getting MatTex for %s: Invalid material", szErrorIfFailed);
 		return 0;
 	}
 	// return default map entry
-	return ::MaterialMap.Map[iMaterial].DefaultMatTex;
+	return C4MaterialMap::Active().Map[iMaterial].DefaultMatTex;
 }
 
 C4Texture * C4TextureMap::GetTexture(const char *szTexture)
@@ -771,4 +771,4 @@ void C4TextureMap::StoreMapPalette(CStdPalette *Palette, C4MaterialMap &rMateria
 			}
 }
 
-C4TextureMap TextureMap;
+C4TextureMap *C4TextureMap::ActiveMap = nullptr;

@@ -37,6 +37,7 @@
 int32_t MVehic=MNone,MHalfVehic=MNone,MTunnel=MNone,MWater=MNone,MEarth=MNone;
 uint8_t MCVehic=0;
 uint8_t MCHalfVehic=0;
+C4MaterialMap *C4MaterialMap::ActiveMap = nullptr;
 // -------------------------------------- C4MaterialReaction
 
 
@@ -387,7 +388,7 @@ int32_t C4MaterialMap::Get(const char *szMaterial)
 bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called after load
 {
 	// Check material number
-	if (::MaterialMap.Num>C4MaxMaterial)
+	if (C4MaterialMap::Active().Num>C4MaxMaterial)
 		{ LogFatal(LoadResStr("IDS_PRC_TOOMANYMATS")); return false; }
 	// build reaction function map
 	typedef C4MaterialReaction * C4MaterialReactionPtr;
@@ -441,7 +442,7 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 			// texture exists. It has always done this (it used getLength() on a
 			// StdStrBuf). Fixing it may change which materials get an overlay
 			// and therefore the simulation, so check the checksums when you do.
-			if (::TextureMap.GetTexture(Map[cnt].sTextureOverlay.size()))
+			if (C4TextureMap::Active().GetTexture(Map[cnt].sTextureOverlay.size()))
 			{
 				szTextureOverlay = Map[cnt].sTextureOverlay.c_str();
 				// backwards compatibility: if a pattern was specified although the no-pattern flag was set, overwrite that flag
@@ -453,19 +454,19 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 			}
 		// default to first texture in texture map
 		int iTexMapIx;
-		if (!szTextureOverlay && (iTexMapIx = ::TextureMap.GetIndex(Map[cnt].Name.c_str(), nullptr, false)))
-			szTextureOverlay = TextureMap.GetEntry(iTexMapIx)->GetTextureName();
+		if (!szTextureOverlay && (iTexMapIx = C4TextureMap::Active().GetIndex(Map[cnt].Name.c_str(), nullptr, false)))
+			szTextureOverlay = C4TextureMap::Active().GetEntry(iTexMapIx)->GetTextureName();
 		// default to smooth
 		if (!szTextureOverlay)
 			szTextureOverlay = "none";
 		// search/create entry in texmap
-		Map[cnt].DefaultMatTex = ::TextureMap.GetIndex(Map[cnt].Name.c_str(), szTextureOverlay, true,
+		Map[cnt].DefaultMatTex = C4TextureMap::Active().GetIndex(Map[cnt].Name.c_str(), szTextureOverlay, true,
 		                         FormatString("DefaultMatTex of mat %s", Map[cnt].Name.c_str()).c_str());
 		// init PXS facet
 		C4Surface * sfcTexture;
 		C4Texture * Texture;
 		if (!Map[cnt].sPXSGfx.empty())
-			if ((Texture=::TextureMap.GetTexture(Map[cnt].sPXSGfx.c_str())))
+			if ((Texture=C4TextureMap::Active().GetTexture(Map[cnt].sPXSGfx.c_str())))
 				if ((sfcTexture=Texture->Surface32.get()))
 					Map[cnt].PXSFace.Set(sfcTexture, Map[cnt].PXSGfxRt.x, Map[cnt].PXSGfxRt.y, Map[cnt].PXSGfxRt.Wdt, Map[cnt].PXSGfxRt.Hgt);
 		// evaluate reactions for that material
@@ -553,17 +554,17 @@ bool C4MaterialMap::CrossMapMaterials(const char* szEarthMaterial) // Called aft
 	for (cnt=0; cnt<Num; cnt++)
 	{
 		if (!Map[cnt].sBlastShiftTo.empty())
-			Map[cnt].BlastShiftTo=::TextureMap.GetIndexMatTex(Map[cnt].sBlastShiftTo.c_str(), nullptr, true, FormatString("BlastShiftTo of mat %s", Map[cnt].Name.c_str()).c_str());
+			Map[cnt].BlastShiftTo=C4TextureMap::Active().GetIndexMatTex(Map[cnt].sBlastShiftTo.c_str(), nullptr, true, FormatString("BlastShiftTo of mat %s", Map[cnt].Name.c_str()).c_str());
 		if (!Map[cnt].sInMatConvertTo.empty())
 			Map[cnt].InMatConvertTo=Get(Map[cnt].sInMatConvertTo.c_str());
 		if (!Map[cnt].sBelowTempConvertTo.empty())
-			Map[cnt].BelowTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sBelowTempConvertTo.c_str(), nullptr, true, FormatString("BelowTempConvertTo of mat %s", Map[cnt].Name.c_str()).c_str());
+			Map[cnt].BelowTempConvertTo=C4TextureMap::Active().GetIndexMatTex(Map[cnt].sBelowTempConvertTo.c_str(), nullptr, true, FormatString("BelowTempConvertTo of mat %s", Map[cnt].Name.c_str()).c_str());
 		if (!Map[cnt].sAboveTempConvertTo.empty())
-			Map[cnt].AboveTempConvertTo=::TextureMap.GetIndexMatTex(Map[cnt].sAboveTempConvertTo.c_str(), nullptr, true, FormatString("AboveTempConvertTo of mat %s", Map[cnt].Name.c_str()).c_str());
+			Map[cnt].AboveTempConvertTo=C4TextureMap::Active().GetIndexMatTex(Map[cnt].sAboveTempConvertTo.c_str(), nullptr, true, FormatString("AboveTempConvertTo of mat %s", Map[cnt].Name.c_str()).c_str());
 	}
 
 	// Get hardcoded system material indices
-	const C4TexMapEntry* earth_entry = ::TextureMap.GetEntry(::TextureMap.GetIndexMatTex(szEarthMaterial));
+	const C4TexMapEntry* earth_entry = C4TextureMap::Active().GetEntry(C4TextureMap::Active().GetIndexMatTex(szEarthMaterial));
 	if(!earth_entry)
 		{ LogFatal(FormatString(R"(Earth material "%s" not found!)", szEarthMaterial).c_str()); return false; }
 
@@ -687,7 +688,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 	if (pfPosChanged) *pfPosChanged = true;
 
 	// Move up by up to 3px to account for moving SolidMasks, other material insertions, etc.
-	int32_t mdens = std::min(::MaterialMap.Map[iPxsMat].Density, C4M_Solid);
+	int32_t mdens = std::min(C4MaterialMap::Active().Map[iPxsMat].Density, C4M_Solid);
 	int32_t max_upwards = 3;
 	bool was_pushed_upwards = false;
 	while (max_upwards-- && (::Landscape.GetDensity(iX, iY) >= mdens))
@@ -698,7 +699,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 
 	// Rough contact? May splash
 	if (fYDir > itofix(1))
-		if (::MaterialMap.Map[iPxsMat].SplashRate && !Random(::MaterialMap.Map[iPxsMat].SplashRate))
+		if (C4MaterialMap::Active().Map[iPxsMat].SplashRate && !Random(C4MaterialMap::Active().Map[iPxsMat].SplashRate))
 		{
 			fYDir = -fYDir/8;
 			fXDir = fXDir/8 + C4REAL100(Random(200) - 100);
@@ -709,7 +710,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 	fYDir = -GravAccel;
 
 	// Incendiary mats smoke on contact even before doing their slide
-	if (::MaterialMap.Map[iPxsMat].Incendiary)
+	if (C4MaterialMap::Active().Map[iPxsMat].Incendiary)
 		if (!Random(25))
 		{
 			Smoke(iX, iY, 4 + Random(3));
@@ -718,7 +719,7 @@ bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int3
 	// Move by mat path/slide
 	int32_t iSlideX = iX, iSlideY = iY;
 	
-	if (!no_slide && ::Landscape.FindMatSlide(iSlideX,iSlideY,Sign(GravAccel),mdens,::MaterialMap.Map[iPxsMat].MaxSlide))
+	if (!no_slide && ::Landscape.FindMatSlide(iSlideX,iSlideY,Sign(GravAccel),mdens,C4MaterialMap::Active().Map[iPxsMat].MaxSlide))
 	{
 		// Sliding on equal material: Move directly to optimize insertion of rain onto lakes
 		// Also move directly when shifted upwards to ensure movement on permamently moving SolidMask
@@ -780,11 +781,11 @@ bool C4MaterialMap::mrfConvert(C4MaterialReaction *pReaction, int32_t &iX, int32
 	case meePXSPos: // PXS check before movement
 	{
 		// Check depth
-		int32_t iDepth = pReaction->fUserDefined ? pReaction->iDepth : ::MaterialMap.Map[iPxsMat].InMatConvertDepth;
+		int32_t iDepth = pReaction->fUserDefined ? pReaction->iDepth : C4MaterialMap::Active().Map[iPxsMat].InMatConvertDepth;
 		if (!iDepth || GBackMat(iX, iY - iDepth) == iLsMat)
 		{
 			// Convert
-			iPxsMat = pReaction->fUserDefined ? pReaction->iConvertMat : ::MaterialMap.Map[iPxsMat].InMatConvertTo;
+			iPxsMat = pReaction->fUserDefined ? pReaction->iConvertMat : C4MaterialMap::Active().Map[iPxsMat].InMatConvertTo;
 			if (!MatValid(iPxsMat))
 				// Convert failure (target mat not be loaded, or target may be C4TLS_MatSky): Kill Pix
 				return true;
@@ -797,8 +798,8 @@ bool C4MaterialMap::mrfConvert(C4MaterialReaction *pReaction, int32_t &iX, int32
 
 	case meeMassMove: // MassMover-movement
 		// Conversion-transfer to PXS
-		if (::MaterialMap.pPXS)
-			::MaterialMap.pPXS->Create(iPxsMat,itofix(iX),itofix(iY));
+		if (C4MaterialMap::Active().pPXS)
+			C4MaterialMap::Active().pPXS->Create(iPxsMat,itofix(iX),itofix(iY));
 		return true;
 	}
 	// not handled
@@ -849,7 +850,7 @@ bool C4MaterialMap::mrfCorrode(C4MaterialReaction *pReaction, int32_t &iX, int32
 		if (pReaction->fUserDefined)
 			fDoCorrode = (d100 < pReaction->iCorrosionRate);
 		else
-			fDoCorrode = (d100 < ::MaterialMap.Map[iPxsMat].Corrosive) && (d100 < ::MaterialMap.Map[iLsMat].Corrode);
+			fDoCorrode = (d100 < C4MaterialMap::Active().Map[iPxsMat].Corrosive) && (d100 < C4MaterialMap::Active().Map[iLsMat].Corrode);
 		if (fDoCorrode)
 		{
 			::Landscape.ClearPix(iLSPosX,iLSPosY);
@@ -876,7 +877,7 @@ bool C4MaterialMap::mrfCorrode(C4MaterialReaction *pReaction, int32_t &iX, int32
 		if (pReaction->fUserDefined)
 			fDoCorrode = (d100 < pReaction->iCorrosionRate);
 		else
-			fDoCorrode = (d100 < ::MaterialMap.Map[iPxsMat].Corrosive) && (d100 < ::MaterialMap.Map[iLsMat].Corrode);
+			fDoCorrode = (d100 < C4MaterialMap::Active().Map[iPxsMat].Corrosive) && (d100 < C4MaterialMap::Active().Map[iLsMat].Corrode);
 		if (fDoCorrode)
 		{
 			::Landscape.ClearPix(iLSPosX,iLSPosY);

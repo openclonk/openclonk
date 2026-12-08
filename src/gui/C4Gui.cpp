@@ -17,6 +17,7 @@
 // all generic classes that do not fit into other C4Gui*-files
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "gui/C4Gui.h"
@@ -846,7 +847,7 @@ namespace C4GUI
 	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP)
 	{
 		// Special: Pass to MouseControl if dragging and button is not upped
-		if (IsActive() && !::MouseControl.IsDragging())
+		if (IsActive() && !Game.MouseControl.IsDragging())
 		{
 			bool fResult = MouseInput(iButton, iX, iY, dwKeyParam, nullptr, pVP);
 			if (HasMouseFocus()) { SetMouseInGUI(true, true); return; }
@@ -859,7 +860,7 @@ namespace C4GUI
 			// no GUI: mouse is not in GUI
 			SetMouseInGUI(false, true);
 		// mouse control enabled?
-		if (!::MouseControl.IsActive())
+		if (!Game.MouseControl.IsActive())
 		{
 			// enable mouse in GUI, if a mouse-only-dlg is displayed
 			if (GetMouseControlledDialogCount())
@@ -867,7 +868,7 @@ namespace C4GUI
 			return;
 		}
 		// Pass on to mouse controlled viewport
-		::Viewports.MouseMoveToViewport(iButton, iX, iY, dwKeyParam);
+		Application.Viewports.MouseMoveToViewport(iButton, iX, iY, dwKeyParam);
 	}
 
 	void Screen::SetMouseInGUI(bool fInGUI, bool fByMouse)
@@ -875,12 +876,12 @@ namespace C4GUI
 		// inform mouse control and GUI
 		Mouse.SetOwnedMouse(fInGUI);
 		// initial movement to ensure mouse control pos is correct
-		if (!::MouseControl.IsMouseOwned() && !fInGUI && !fByMouse)
+		if (!Game.MouseControl.IsMouseOwned() && !fInGUI && !fByMouse)
 		{
-			::MouseControl.SetOwnedMouse(true);
-			::Viewports.MouseMoveToViewport(C4MC_Button_None, int32_t(Application.pGUI->Mouse.x*C4GUI::GetZoom()), int32_t(Application.pGUI->Mouse.y*C4GUI::GetZoom()), Application.pGUI->Mouse.dwKeys);
+			Game.MouseControl.SetOwnedMouse(true);
+			Application.Viewports.MouseMoveToViewport(C4MC_Button_None, int32_t(Application.pGUI->Mouse.x*C4GUI::GetZoom()), int32_t(Application.pGUI->Mouse.y*C4GUI::GetZoom()), Application.pGUI->Mouse.dwKeys);
 		}
-		::MouseControl.SetOwnedMouse(!fInGUI);
+		Game.MouseControl.SetOwnedMouse(!fInGUI);
 	}
 
 	bool Screen::MouseInput(int32_t iButton, int32_t iPxX, int32_t iPxY, uint32_t dwKeyParam, Dialog *pForDlg, class C4Viewport *pForVP)
@@ -1016,7 +1017,7 @@ namespace C4GUI
 	void Screen::UpdateMouseFocus()
 	{
 		// when exclusive mode has changed: Make sure mouse clip is correct
-		::MouseControl.UpdateClip();
+		Game.MouseControl.UpdateClip();
 	}
 
 	void Screen::DoContext(ContextMenu *pNewCtx, Element *pAtElement, int32_t iX, int32_t iY)

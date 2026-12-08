@@ -93,7 +93,7 @@ bool C4FullScreen::ViewportCheck()
 
 	// Check viewports
 	C4Player *player;
-	switch (::Viewports.GetViewportCount())
+	switch (Application.Viewports.GetViewportCount())
 	{
 		// No viewports: create no-owner viewport
 	case 0:
@@ -108,12 +108,12 @@ bool C4FullScreen::ViewportCheck()
 				}
 			}
 			// Create viewport
-			::Viewports.CreateViewport(player_count, player_count == NO_OWNER);
+			Application.Viewports.CreateViewport(player_count, player_count == NO_OWNER);
 			// Non-film (observer mode)
 			if (!is_film_mode)
 			{
 				// Activate mouse control
-				::MouseControl.Init(player_count);
+				Game.MouseControl.Init(player_count);
 				// Display message for how to open observer menu (this message will be cleared if any owned viewport opens)
 				std::string key = FormatString("<c ffff00><%s></c>", GetKeyboardInputName("FullscreenMenuOpen", false).c_str());
 				Application.GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_MSG_PRESSORPUSHANYGAMEPADBUTT"), key.c_str()).c_str());
@@ -125,11 +125,11 @@ bool C4FullScreen::ViewportCheck()
 		break;
 		// More than one viewport: remove all no-owner viewports
 	default:
-		::Viewports.CloseViewport(NO_OWNER, true);
+		Application.Viewports.CloseViewport(NO_OWNER, true);
 		break;
 	}
 	// Look for no-owner viewport
-	C4Viewport *no_owner_viewport = ::Viewports.GetViewport(NO_OWNER);
+	C4Viewport *no_owner_viewport = Application.Viewports.GetViewport(NO_OWNER);
 	// No no-owner viewport found
 	if (!no_owner_viewport)
 	{

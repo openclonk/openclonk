@@ -472,7 +472,7 @@ static long FnGetMaterialCount(C4PropList * _this, long material_nr, bool real)
 	{
 		return -1;
 	}
-	if (real || !::MaterialMap.Map[material_nr].MinHeightCount)
+	if (real || !Game.MaterialMap.Map[material_nr].MinHeightCount)
 	{
 		return ::Landscape.GetMatCount(material_nr);
 	}
@@ -501,7 +501,7 @@ C4String *GetTextureName(int32_t texture_nr)
 		return nullptr;
 	}
 	// Get material-texture mapping
-	const C4TexMapEntry *texture = ::TextureMap.GetEntry(texture_nr);
+	const C4TexMapEntry *texture = Game.TextureMap.GetEntry(texture_nr);
 	if (!texture)
 	{
 		return nullptr;
@@ -532,7 +532,7 @@ static Nillable<long> FnGetAverageTextureColor(C4PropList * _this, C4String* tex
 	}
 	// Check texture
 	std::string texture_name(TextUntil(texture->GetCStr(), '-'));
-	C4Texture* Tex = ::TextureMap.GetTexture(texture_name.c_str());
+	C4Texture* Tex = Game.TextureMap.GetTexture(texture_name.c_str());
 	if (!Tex)
 	{
 		return C4Void();
@@ -921,7 +921,7 @@ static C4Value FnAddMessage(C4PropList * _this, C4Value * parameters)
 
 static long FnMaterial(C4PropList * _this, C4String *mat_name)
 {
-	return ::MaterialMap.Get(FnStringPar(mat_name));
+	return Game.MaterialMap.Get(FnStringPar(mat_name));
 }
 
 C4Object* FnPlaceVegetation(C4PropList * _this, C4PropList * Def, long x, long y, long wdt, long hgt, long growth, C4PropList * shape)
@@ -2037,10 +2037,10 @@ static C4Value FnGetPlayerInfoCoreVal(C4PropList * _this, C4String * strEntry, C
 
 static C4Value FnGetMaterialVal(C4PropList * _this, C4String * strEntry,  C4String* strSection, int iMat, int iEntryNr)
 {
-	if (iMat < 0 || iMat >= ::MaterialMap.Num) return C4Value();
+	if (iMat < 0 || iMat >= Game.MaterialMap.Num) return C4Value();
 
 	// get material
-	C4Material *pMaterial = &::MaterialMap.Map[iMat];
+	C4Material *pMaterial = &Game.MaterialMap.Map[iMat];
 
 	// get plr info core
 	C4MaterialCore* pMaterialCore = static_cast<C4MaterialCore*>(pMaterial);
@@ -2054,7 +2054,7 @@ static C4String *FnMaterialName(C4PropList * _this, long iMat)
 	// mat valid?
 	if (!MatValid(iMat)) return nullptr;
 	// return mat name
-	return String(::MaterialMap.Map[iMat].Name.c_str());
+	return String(Game.MaterialMap.Map[iMat].Name.c_str());
 }
 
 static bool FnSetSky(C4PropList * _this, C4String * name)
@@ -2503,7 +2503,7 @@ static bool FnSetFilmView(C4PropList * _this, long iToPlr)
 	// real switch in replays only
 	if (!::Control.isReplay()) return true;
 	// set new target plr
-	if (C4Viewport *vp = ::Viewports.GetFirstViewport()) vp->Init(iToPlr, true);
+	if (C4Viewport *vp = Application.Viewports.GetFirstViewport()) vp->Init(iToPlr, true);
 	// done, always success (sync)
 	return true;
 }
@@ -2575,7 +2575,7 @@ static bool FnSetViewOffset(C4PropList * _this, long player_nr, long iX, long iY
 {
 	if (!ValidPlr(player_nr)) return false;
 	// get player viewport
-	C4Viewport *pView = ::Viewports.GetViewport(player_nr);
+	C4Viewport *pView = Application.Viewports.GetViewport(player_nr);
 	if (!pView) return true; // sync safety
 	// set
 	pView->SetViewOffset(iX, iY);

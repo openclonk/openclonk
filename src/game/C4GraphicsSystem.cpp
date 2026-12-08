@@ -65,7 +65,7 @@ void C4GraphicsSystem::Clear()
 	// clear loader
 	pLoaderScreen.reset();
 	// Close viewports
-	::Viewports.Clear();
+	Application.Viewports.Clear();
 	// No debug stuff
 	DeactivateDebugOutput();
 }
@@ -182,7 +182,7 @@ void C4GraphicsSystem::Execute()
 	// While initial local user players are still queued to join on the first tick,
 	// keep the screen black instead of flashing the temporary NO_OWNER viewport.
 	if (!Application.isEditor && Game.IsRunning && Game.FrameCounter <= 1
-	    && ::Viewports.GetViewportCount() == 1 && ::Viewports.GetViewport(NO_OWNER))
+	    && Application.Viewports.GetViewportCount() == 1 && Application.Viewports.GetViewport(NO_OWNER))
 	{
 		if (C4ClientPlayerInfos *local_infos = Game.PlayerInfos.GetInfoByClientID(::Control.ClientID()))
 		{
@@ -210,7 +210,7 @@ void C4GraphicsSystem::Execute()
 	}
 
 	// Viewports
-	::Viewports.Execute(!Application.isEditor && iRedrawBackground);
+	Application.Viewports.Execute(!Application.isEditor && iRedrawBackground);
 	if (iRedrawBackground)
 	{
 		--iRedrawBackground;
@@ -356,7 +356,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		float zoom = zoom_factor_all;
 
 		// get viewport to draw in
-		C4Viewport *viewport = ::Viewports.GetFirstViewport();
+		C4Viewport *viewport = Application.Viewports.GetFirstViewport();
 		if (!viewport)
 		{
 			return false;
@@ -476,7 +476,7 @@ bool C4GraphicsSystem::DoSaveScreenshot(bool save_all, const char *filename, flo
 		::Landscape.GetSky().ParY = SkyParY;
 
 		// restore viewport size
-		::Viewports.RecalculateViewports();
+		Application.Viewports.RecalculateViewports();
 
 		// save!
 		CPNGFile::ScheduleSaving(std::move(png), filename);
@@ -527,7 +527,7 @@ void C4GraphicsSystem::FlashMessage(const char *message)
 		FlashMessageY += C4UpperBoard::GetHeight();
 	}
 	// More than one viewport: try to stay below portraits etc.
-	if (::Viewports.GetViewportCount() > 1)
+	if (Application.Viewports.GetViewportCount() > 1)
 	{
 		FlashMessageY += 64;
 	}
@@ -562,9 +562,9 @@ void C4GraphicsSystem::DrawHelp()
 	}
 	// viewport area is in screen pixels, the help is drawn in GUI coordinates
 	const float gui_zoom = C4GUI::GetZoom();
-	int32_t x = static_cast<int32_t>(::Viewports.ViewportArea.X / gui_zoom);
-	int32_t y = static_cast<int32_t>(::Viewports.ViewportArea.Y / gui_zoom);
-	int32_t wdt = static_cast<int32_t>(::Viewports.ViewportArea.Wdt / gui_zoom);
+	int32_t x = static_cast<int32_t>(Application.Viewports.ViewportArea.X / gui_zoom);
+	int32_t y = static_cast<int32_t>(Application.Viewports.ViewportArea.Y / gui_zoom);
+	int32_t wdt = static_cast<int32_t>(Application.Viewports.ViewportArea.Wdt / gui_zoom);
 	std::string text;
 	// left coloumn
 	text += FormatString("[%s]\n\n", LoadResStr("IDS_CTL_GAMEFUNCTIONS"));

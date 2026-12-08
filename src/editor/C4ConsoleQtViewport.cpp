@@ -57,7 +57,7 @@ C4ConsoleQtViewportView::C4ConsoleQtViewportView(class C4ConsoleQtViewportScroll
 
 bool C4ConsoleQtViewportView::IsPlayViewport() const
 {
-	return (cvp && ::MouseControl.IsViewport(cvp)
+	return (cvp && Game.MouseControl.IsViewport(cvp)
 		&& (::Console.EditCursor.GetMode() == C4CNS_ModePlay));
 }
 
