@@ -236,6 +236,7 @@ struct GuiWidgetInfo
 	std::vector<TabInfo> tabs;
 };
 
+#ifndef USE_CONSOLE
 void CollectGuiElements(C4GUI::Element *el, std::vector<GuiWidgetInfo> &out, int depth = 0)
 {
 	if (!el || depth > 24 || !el->IsVisible()) return;
@@ -333,6 +334,7 @@ void CollectGuiElements(C4GUI::Element *el, std::vector<GuiWidgetInfo> &out, int
 			CollectGuiElements(child, out, depth + 1);
 	}
 }
+#endif // !USE_CONSOLE
 
 const char *EditModeName(int mode)
 {
@@ -694,6 +696,19 @@ struct PendingStepReq
 	int32_t target_frame = 0;
 };
 
+struct PendingReloadReq
+{
+	bool active = false;
+	SocketFd fd = kInvalidSocket;
+	std::string id_prefix;
+	std::string target;
+	std::string saved_players;
+	std::string saved_defs;
+	bool pause_after = false;
+	bool saw_transition = false;
+	std::unique_ptr<LogDeltaCapture> log_cap;
+};
+
 struct ServerState
 {
 	SocketFd listen_fd = kInvalidSocket;
@@ -704,6 +719,7 @@ struct ServerState
 	std::vector<PendingScreenReq> pending_screens;
 	std::vector<PendingWorldReq> pending_worlds;
 	PendingStepReq pending_step;
+	PendingReloadReq pending_reload;
 
 	ClientConn *FindClient(SocketFd fd)
 	{
@@ -767,6 +783,12 @@ struct ServerState
 		{
 			pending_step.active = false;
 			pending_step.fd = kInvalidSocket;
+		}
+		if (pending_reload.active && pending_reload.fd == fd)
+		{
+			pending_reload.active = false;
+			pending_reload.fd = kInvalidSocket;
+			pending_reload.log_cap.reset();
 		}
 	}
 
@@ -960,13 +982,45 @@ struct ServerState
 		}
 		else if (cmd == "reload")
 		{
+			const std::string kind = req.GetString("kind", "def");
+			const std::string target = req.GetString("target");
+			if (kind == "scenario")
+			{
+				if (pending_reload.active)
+				{
+					SendError(fd, id_prefix, "scenario reload already in progress");
+					return;
+				}
+				std::string scenario_path = target.empty() ? Game.ScenarioFilename : target;
+				if (scenario_path.empty())
+				{
+					SendError(fd, id_prefix, "no active scenario to reload; specify 'target' scenario path");
+					return;
+				}
+				if (pending_step.active)
+				{
+					SendError(pending_step.fd, pending_step.id_prefix, "cancelled by scenario reload");
+					pending_step.active = false;
+					pending_step.fd = kInvalidSocket;
+				}
+				pending_reload.active = true;
+				pending_reload.fd = fd;
+				pending_reload.id_prefix = id_prefix;
+				pending_reload.target = scenario_path;
+				pending_reload.saved_players = Game.PlayerFilenames;
+				pending_reload.saved_defs = Game.DefinitionFilenames;
+				pending_reload.pause_after = req.Has("paused") ? req.GetBool("paused", false) : Game.IsPaused();
+				pending_reload.saw_transition = (std::strcmp(app_state_name ? app_state_name : "", "Game") != 0);
+				pending_reload.log_cap = std::make_unique<LogDeltaCapture>();
+				Application.OpenGame(scenario_path.c_str());
+				Application.NextTick();
+				return;
+			}
 			if (!Game.IsRunning)
 			{
 				SendError(fd, id_prefix, "game is not running");
 				return;
 			}
-			const std::string kind = req.GetString("kind", "def");
-			const std::string target = req.GetString("target");
 			if (target.empty())
 			{
 				SendError(fd, id_prefix, "missing 'target' field");
@@ -994,7 +1048,7 @@ struct ServerState
 			}
 			else
 			{
-				SendError(fd, id_prefix, "unknown reload kind (expected def, file, or particle): " + kind);
+				SendError(fd, id_prefix, "unknown reload kind (expected def, file, particle, or scenario): " + kind);
 				return;
 			}
 			LogDelta delta = log_cap.Finish();
@@ -1621,6 +1675,13 @@ void C4DebugControl::Shutdown()
 		st.pending_step.active = false;
 		st.pending_step.fd = kInvalidSocket;
 	}
+	if (st.pending_reload.active)
+	{
+		st.SendError(st.pending_reload.fd, st.pending_reload.id_prefix, "engine shutting down before scenario reload completed");
+		st.pending_reload.active = false;
+		st.pending_reload.fd = kInvalidSocket;
+		st.pending_reload.log_cap.reset();
+	}
 
 	for (auto &c : st.clients)
 	{
@@ -1651,6 +1712,69 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 	st.app_state_name = app_state_name;
 	st.render_frame = render_frame;
 	if (st.listen_fd == kInvalidSocket) return;
+
+	// Drive and complete pending scenario reload state transitions
+	if (st.pending_reload.active)
+	{
+		const std::string state_str = app_state_name ? app_state_name : "";
+		if (state_str == "AfterGame" || state_str == "PreInit" || state_str == "StartGame")
+		{
+			st.pending_reload.saw_transition = true;
+			if (state_str == "PreInit" || state_str == "StartGame")
+			{
+				if (Game.PlayerFilenames.empty() && !st.pending_reload.saved_players.empty())
+					Game.PlayerFilenames = st.pending_reload.saved_players;
+				if (Game.DefinitionFilenames.empty() && !st.pending_reload.saved_defs.empty())
+					Game.DefinitionFilenames = st.pending_reload.saved_defs;
+			}
+			Application.NextTick();
+		}
+		else if (st.pending_reload.saw_transition && state_str == "Game" && Game.IsRunning)
+		{
+			if (st.pending_reload.pause_after)
+				Game.Pause();
+			else if (Game.IsPaused())
+				Game.Unpause();
+			LogDelta delta = st.pending_reload.log_cap ? st.pending_reload.log_cap->Finish() : LogDelta{};
+			std::ostringstream os;
+			os << "{" << st.pending_reload.id_prefix
+			   << "\"ok\":true,\"kind\":\"scenario\""
+			   << ",\"target\":" << JsonEscape(Game.ScenarioFilename)
+			   << ",\"frame\":" << Game.FrameCounter
+			   << ",\"paused\":" << (Game.IsPaused() ? "true" : "false")
+			   << ",\"players\":" << ::Players.GetCount()
+			   << ",\"objects\":" << ::Objects.ObjectCount();
+			if (!delta.errors.empty())
+				os << ",\"errors\":" << JsonStringArray(delta.errors);
+			if (!delta.warnings.empty())
+				os << ",\"warnings\":" << JsonStringArray(delta.warnings);
+			os << "}";
+			SocketFd rfd = st.pending_reload.fd;
+			st.pending_reload.active = false;
+			st.pending_reload.fd = kInvalidSocket;
+			st.pending_reload.log_cap.reset();
+			st.SendLine(rfd, os.str());
+		}
+		else if (st.pending_reload.saw_transition && (state_str == "Startup" || state_str == "Quit"))
+		{
+			LogDelta delta = st.pending_reload.log_cap ? st.pending_reload.log_cap->Finish() : LogDelta{};
+			std::ostringstream os;
+			os << "{" << st.pending_reload.id_prefix
+			   << "\"ok\":false,\"kind\":\"scenario\""
+			   << ",\"target\":" << JsonEscape(st.pending_reload.target)
+			   << ",\"error\":" << JsonEscape(delta.errors.empty() ? "scenario reload failed" : delta.errors.front());
+			if (!delta.errors.empty())
+				os << ",\"errors\":" << JsonStringArray(delta.errors);
+			if (!delta.warnings.empty())
+				os << ",\"warnings\":" << JsonStringArray(delta.warnings);
+			os << "}";
+			SocketFd rfd = st.pending_reload.fd;
+			st.pending_reload.active = false;
+			st.pending_reload.fd = kInvalidSocket;
+			st.pending_reload.log_cap.reset();
+			st.SendLine(rfd, os.str());
+		}
+	}
 
 	// Accept any pending connections
 	while (true)
@@ -1734,7 +1858,8 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 		if (alive && st.clients[i].close_after_write && st.clients[i].write_buf.empty())
 		{
 			SocketFd cfd = st.clients[i].fd;
-			bool has_pending = (st.pending_step.active && st.pending_step.fd == cfd);
+			bool has_pending = (st.pending_step.active && st.pending_step.fd == cfd)
+				|| (st.pending_reload.active && st.pending_reload.fd == cfd);
 			for (const auto &r : st.pending_screens) if (r.fd == cfd) has_pending = true;
 			for (const auto &r : st.pending_worlds) if (r.fd == cfd) has_pending = true;
 			if (!has_pending) alive = false;

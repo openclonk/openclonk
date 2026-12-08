@@ -402,9 +402,11 @@ def main() -> int:
     st_con = sub.add_parser("console", help="Execute a console/chat command (e.g. /reload)")
     st_con.add_argument("text")
 
-    st_rel = sub.add_parser("reload", help="Hot-reload a definition, file, or particle")
-    st_rel.add_argument("target", help="Def ID (e.g. Clonk), file path, or particle name")
-    st_rel.add_argument("--kind", choices=["def", "file", "particle"], default="def")
+    st_rel = sub.add_parser("reload", help="Hot-reload a definition, file, particle, or the current scenario")
+    st_rel.add_argument("target", nargs="?", default="", help="Def ID (e.g. Clonk), file path, particle name, or optional scenario path (for --kind scenario)")
+    st_rel.add_argument("--kind", choices=["def", "file", "particle", "scenario"], default="def")
+    st_rel.add_argument("--paused", action="store_true", help="(scenario) Pause at frame 0 after reload")
+    st_rel.add_argument("--running", action="store_true", help="(scenario) Run immediately after reload")
 
     st_scr = sub.add_parser("screen", help="Capture current screen/viewport PNG")
     st_scr.add_argument("path", type=Path)
@@ -495,7 +497,23 @@ def main() -> int:
         if args.subcmd == "console":
             return cmd_rpc(args, {"cmd": "console", "text": args.text})
         if args.subcmd == "reload":
-            return cmd_rpc(args, {"cmd": "reload", "kind": args.kind, "target": args.target})
+            target = args.target
+            if args.kind == "scenario":
+                if target:
+                    target = str(Path(target).resolve())
+            elif not target:
+                raise ValueError(f"reload --kind {args.kind} requires a target")
+            elif args.kind == "file" and Path(target).exists():
+                target = str(Path(target).resolve())
+            payload = {"cmd": "reload", "kind": args.kind, "target": target}
+            if args.kind == "scenario":
+                if args.paused and args.running:
+                    raise ValueError("cannot pass both --paused and --running")
+                if args.paused:
+                    payload["paused"] = True
+                elif args.running:
+                    payload["paused"] = False
+            return cmd_rpc(args, payload)
         if args.subcmd == "screen":
             dst = args.path.resolve()
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -561,9 +579,9 @@ def main() -> int:
                     item["path"] = str(dst)
                 elif cmd_name == "save" and isinstance(item.get("path"), str) and item["path"]:
                     item["path"] = str(Path(item["path"]).resolve())
-                elif cmd_name == "reload" and item.get("kind") == "file" and isinstance(item.get("target"), str):
+                elif cmd_name == "reload" and item.get("kind") in ("file", "scenario") and isinstance(item.get("target"), str) and item["target"]:
                     p_target = Path(item["target"])
-                    if p_target.exists():
+                    if item.get("kind") == "scenario" or p_target.exists():
                         item["target"] = str(p_target.resolve())
             _, meta = load_session(args.session)
             results = send_batch(
