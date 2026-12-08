@@ -711,10 +711,6 @@ void C4StartupPlrSelDlg::OnItemCheckChange(C4GUI::Element *pCheckBox)
 	switch (eMode)
 	{
 	case PSDM_Player:
-		// Deselect all other players
-		for (ListItem* pEl = static_cast<ListItem*>(pPlrListBox->GetFirst()); pEl != nullptr; pEl = pEl->GetNext())
-			if (pCheckBox && pEl != pCheckBox->GetParent())
-				pEl->SetActivated(false);
 		// update Config.General.Participants
 		UpdateActivatedPlayers();
 		break;

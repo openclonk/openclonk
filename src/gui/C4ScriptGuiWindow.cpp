@@ -1626,8 +1626,8 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 		cgo.TargetX = 0;
 		cgo.TargetY = 0;
 		C4Application::Instance().pDraw->StorePrimaryClipper();
-		// default: full screen clipper
-		myClippingRect = C4Rect(0, 0, cgo.Wdt * cgo.Zoom, cgo.Hgt * cgo.Zoom);
+		// default: viewport clipper
+		myClippingRect = C4Rect(cgo.X, cgo.Y, cgo.X + cgo.Wdt * cgo.Zoom - 1, cgo.Y + cgo.Hgt * cgo.Zoom - 1);
 		currentClippingRect = &myClippingRect;
 	}
 
@@ -1746,9 +1746,9 @@ bool C4ScriptGuiWindow::UpdateLayout(C4TargetFacet &cgo)
 {
 	assert(IsRoot()); // we are root
 
-	// assume I am the root and use the a special rectangle in the viewport for drawing
-	const float fullWidth = cgo.Wdt * cgo.Zoom - cgo.X;
-	const float fullHeight = cgo.Hgt * cgo.Zoom - cgo.Y;
+	// assume I am the root and use the viewport rectangle for drawing
+	const float fullWidth = cgo.Wdt * cgo.Zoom;
+	const float fullHeight = cgo.Hgt * cgo.Zoom;
 
 	// golden ratio defined default size!
 	const float &targetWidthEm = C4ScriptGuiWindow::standardWidth;
