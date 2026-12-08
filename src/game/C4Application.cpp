@@ -86,10 +86,14 @@ void FlushUnfulfilledDebugCaptures()
 const std::string C4Application::Revision{ C4REVISION };
 
 C4Application::C4Application():
+		pStrings(std::make_unique<C4StringTable>()),
+		pScriptEngine(std::make_unique<C4AulScriptEngine>()),
 		pTexMgr(std::make_unique<C4TexMgr>()),
 		pGraphicsResource(std::make_unique<C4GraphicsResource>()),
 		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
 		OwnedGUI(std::make_unique<C4GUI::Screen>()),
+		Strings(*pStrings),
+		ScriptEngine(*pScriptEngine),
 		TexMgr(*pTexMgr),
 		GraphicsResource(*pGraphicsResource),
 		GraphicsSystem(*pGraphicsSystem),
@@ -1229,11 +1233,11 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 		if (action.arg.find(';') != std::string::npos)
 		{
 			std::string wrapped = std::string("func _() { ") + action.arg + "; }";
-			ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), wrapped.c_str(), "debug-action", false, nullptr, true);
+			ScriptEngine.AulExec.DirectExec(ScriptEngine.GetPropList(), wrapped.c_str(), "debug-action", false, nullptr, true);
 		}
 		else
 		{
-			ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), action.arg.c_str(), "debug-action", false, nullptr, false);
+			ScriptEngine.AulExec.DirectExec(ScriptEngine.GetPropList(), action.arg.c_str(), "debug-action", false, nullptr, false);
 		}
 	}
 	else if (SEqualNoCase(action.verb.c_str(), "quit"))

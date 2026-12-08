@@ -176,7 +176,7 @@ void C4PlayerControlDefs::FinalInit()
 		const char *szIdtf  = (*i).GetIdentifier();
 		if (szIdtf && *szIdtf && !SEqual(szIdtf, "None"))
 		{
-			::ScriptEngine.RegisterGlobalConstant(FormatString("CON_%s", szIdtf).c_str(), C4VInt(i-Defs.begin()));
+			C4AulScriptEngine::Active().RegisterGlobalConstant(FormatString("CON_%s", szIdtf).c_str(), C4VInt(i-Defs.begin()));
 		}
 	}
 }
@@ -1339,7 +1339,7 @@ bool C4PlayerControl::ExecuteControlScript(int32_t iControl, C4ID idControlExtra
 	C4Value vy = (y == C4KeyEventData::KeyPos_None) ? C4VNull : C4VInt(y);
 	// exec control function
 	C4AulParSet Pars(iPlr, iControl, C4Id2Def(idControlExtraData), vx, vy, rKeyExtraData.iStrength, fRepeated, C4VInt(state));
-	return ::ScriptEngine.GetPropList()->Call(PSF_PlayerControl, &Pars).getBool();
+	return C4AulScriptEngine::Active().GetPropList()->Call(PSF_PlayerControl, &Pars).getBool();
 }
 
 

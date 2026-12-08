@@ -478,7 +478,7 @@ void C4Console::ClearViewportMenu()
 void C4Console::UpdateInputCtrl()
 {
 	// add global and standard functions
-	std::list <const char*> functions = ::Console.GetScriptSuggestions(ScriptEngine.GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
+	std::list <const char*> functions = ::Console.GetScriptSuggestions(C4AulScriptEngine::Active().GameScript.ScenPropList._getPropList(), C4Console::MRU_Scenario);
 	SetInputFunctions(functions);
 }
 
@@ -617,7 +617,7 @@ bool C4Console::TogglePause()
 std::list<const char *> C4Console::GetScriptSuggestions(C4PropList *target, RecentScriptInputLists section) const
 {
 	// Functions for this object
-	std::list<const char *> functions = ::ScriptEngine.GetFunctionNames(target);
+	std::list<const char *> functions = C4AulScriptEngine::Active().GetFunctionNames(target);
 	// Prepend most recently used script calls in reverse order
 	const std::list<std::string> &mru = recent_script_input[section];
 	if (!mru.empty())

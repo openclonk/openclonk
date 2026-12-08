@@ -250,13 +250,13 @@ void C4ControlScript::Execute() const
 	// execute
 	C4PropList *pPropList = nullptr;
 	if (iTargetObj == SCOPE_Console)
-		pPropList = ScriptEngine.GameScript.ScenPropList.getPropList();
+		pPropList = C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList();
 	else if (iTargetObj == SCOPE_Global)
-		pPropList = ::ScriptEngine.GetPropList();
+		pPropList = C4AulScriptEngine::Active().GetPropList();
 	else if (!(pPropList = ::Objects.SafeObjectPointer(iTargetObj)))
 		// default: Fallback to global context
-		pPropList = ::ScriptEngine.GetPropList();
-	C4Value rVal(ScriptEngine.AulExec.DirectExec(pPropList, szScript, "console script", false, fUseVarsFromCallerContext ? ScriptEngine.AulExec.GetContext(ScriptEngine.AulExec.GetContextDepth()-1) : nullptr));
+		pPropList = C4AulScriptEngine::Active().GetPropList();
+	C4Value rVal(C4AulScriptEngine::Active().AulExec.DirectExec(pPropList, szScript, "console script", false, fUseVarsFromCallerContext ? C4AulScriptEngine::Active().AulExec.GetContext(C4AulScriptEngine::Active().AulExec.GetContextDepth()-1) : nullptr));
 #ifndef NOAULDEBUG
 	C4AulDebug* pDebug;
 	if ( (pDebug = C4AulDebug::GetDebugger()) )
@@ -327,7 +327,7 @@ void C4ControlMsgBoardReply::Execute() const
 	if (target_object)
 		target_object->Call(PSF_InputCallback, &pars);
 	else
-		ScriptEngine.GameScript.Call(PSF_InputCallback, &pars);
+		C4AulScriptEngine::Active().GameScript.Call(PSF_InputCallback, &pars);
 }
 
 void C4ControlMsgBoardReply::CompileFunc(StdCompiler *pComp)
@@ -355,7 +355,7 @@ void C4ControlMsgBoardCmd::Execute() const
 	ReplaceAll(script, "%s", EscapeString(parameter));
 
 	// Run script
-	C4Value rv(ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), script.c_str(), "message board command"));
+	C4Value rv(C4AulScriptEngine::Active().AulExec.DirectExec(C4AulScriptEngine::Active().GetPropList(), script.c_str(), "message board command"));
 #ifndef NOAULDEBUG
 	C4AulDebug* pDebug = C4AulDebug::GetDebugger();
 	if (pDebug)
@@ -514,7 +514,7 @@ void C4ControlPlayerMouse::Execute() const
 	
 	// Do call
 	if (!callback_name) return;
-	::ScriptEngine.Call(callback_name, &pars);
+	C4AulScriptEngine::Active().Call(callback_name, &pars);
 }
 
 void C4ControlPlayerMouse::CompileFunc(StdCompiler *pComp)
@@ -685,7 +685,7 @@ void C4ControlPlayerAction::Execute() const
 		
 		// Proxy the hostility change through C4Aul, in case a script wants to capture it
 		C4AulParSet pars(source_player->Number, target_player->Number, param_int != 0);
-		::ScriptEngine.Call("SetHostility", &pars);
+		C4AulScriptEngine::Active().Call("SetHostility", &pars);
 		break;
 	}
 
@@ -700,7 +700,7 @@ void C4ControlPlayerAction::Execute() const
 
 		// Proxy the team switch through C4Aul, in case a script wants to capture it
 		C4AulParSet pars(source_player->Number, target);
-		::ScriptEngine.Call("SetPlayerTeam", &pars);
+		C4AulScriptEngine::Active().Call("SetPlayerTeam", &pars);
 		break;
 	}
 
@@ -708,7 +708,7 @@ void C4ControlPlayerAction::Execute() const
 	{
 		// Proxy the call through C4Aul, in case a script wants to capture it
 		C4AulParSet pars(source_player->Number, target);
-		::ScriptEngine.Call("InitScenarioPlayer", &pars);
+		C4AulScriptEngine::Active().Call("InitScenarioPlayer", &pars);
 		break;
 	}
 
@@ -726,7 +726,7 @@ void C4ControlPlayerAction::Execute() const
 			pars[3] = C4VBool(CPA_IPC_HasMouse == (param_int & CPA_IPC_HasMouse));
 			pars[4] = C4VBool(CPA_IPC_HasGamepad == (param_int & CPA_IPC_HasGamepad));
 		}
-		::ScriptEngine.Call(callback_name, &pars);
+		C4AulScriptEngine::Active().Call(callback_name, &pars);
 		break;
 	}
 

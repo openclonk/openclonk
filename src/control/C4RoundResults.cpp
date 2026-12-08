@@ -292,7 +292,7 @@ void C4RoundResults::EvaluateGame()
 	try
 	{
 		C4AulParSet Pars;
-		auto stats = ::ScriptEngine.GetPropList()->Call(PSF_CollectStatistics, &Pars);
+		auto stats = C4AulScriptEngine::Active().GetPropList()->Call(PSF_CollectStatistics, &Pars);
 		if (stats != C4VNull)
 			Statistics = stats.ToJSON();
 	}

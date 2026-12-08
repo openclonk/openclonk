@@ -47,7 +47,7 @@ bool C4AulDebug::InitDebug(const char *szPassword, const char *szHost)
 	// Initialize
 	pDebug->SetPassword(szPassword);
 	pDebug->SetAllowed(szHost);
-	pDebug->SetEngine(&ScriptEngine.AulExec);
+	pDebug->SetEngine(&C4AulScriptEngine::Active().AulExec);
 	return true;
 }
 
@@ -245,7 +245,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		}
 	else if (EqualsNoCase(Cmd, "LST"))
 	{
-		for (C4ScriptHost* script = ScriptEngine.Child0; script; script = script->Next)
+		for (C4ScriptHost* script = C4AulScriptEngine::Active().Child0; script; script = script->Next)
 		{
 			SendLine(RelativePath(script->ScriptName));
 		}
@@ -264,7 +264,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		scriptPath.erase(colonPos);
 
 		C4ScriptHost *script;
-		for (script = ScriptEngine.Child0; script; script = script->Next)
+		for (script = C4AulScriptEngine::Active().Child0; script; script = script->Next)
 		{
 			if (EqualsNoCase(RelativePath(script->ScriptName), scriptPath))
 				break;
@@ -274,7 +274,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 		if (sh)
 		{
 			C4AulBCC * found = nullptr;
-			for (auto script = ::ScriptEngine.Child0; script; script = script->Next)
+			for (auto script = C4AulScriptEngine::Active().Child0; script; script = script->Next)
 			for (C4PropList *props = script->GetPropList(); props; props = props->GetPrototype())
 			for (auto fname = props->EnumerateOwnFuncs(); fname; fname = props->EnumerateOwnFuncs(fname))
 			{

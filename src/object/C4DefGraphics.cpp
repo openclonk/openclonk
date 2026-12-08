@@ -967,7 +967,7 @@ void C4GraphicsOverlay::UpdateFacet()
 		if (!actmap)
 			return;
 
-		actmap->GetPropertyByS(::Strings.RegString(Action.c_str()), &v);
+		actmap->GetPropertyByS(C4StringTable::Active().RegString(Action.c_str()), &v);
 		C4PropList *action = v.getPropList();
 		if (!action)
 			return;

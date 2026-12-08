@@ -329,7 +329,7 @@ void C4AulScriptEngine::Link(C4DefList *rDefs)
 	}
 
 	// Set name list for globals (FIXME: is this necessary?)
-	ScriptEngine.GlobalNamed.SetNameList(&ScriptEngine.GlobalNamedNames);
+	C4AulScriptEngine::Active().GlobalNamed.SetNameList(&C4AulScriptEngine::Active().GlobalNamedNames);
 }
 
 
@@ -350,7 +350,7 @@ void C4AulScriptEngine::ReLink(C4DefList *rDefs)
 
 	// adjust global effects
 	if (pGlobalEffects) pGlobalEffects->ReAssignAllCallbackFunctions();
-	if (ScriptEngine.GameScript.pScenarioEffects) ScriptEngine.GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
+	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects) C4AulScriptEngine::Active().GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
 }
 
 bool C4AulScriptEngine::ReloadScript(const char *szScript, const char *szLanguage)

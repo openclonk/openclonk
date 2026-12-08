@@ -81,7 +81,7 @@ void C4MaterialReaction::ResolveScriptFuncs(const char *szMatName)
 	// get script func for script-defined behaviour
 	if (pFunc == &C4MaterialMap::mrfScript)
 	{
-		pScriptFunc = ::ScriptEngine.GetPropList()->GetFunc(this->ScriptFunc.c_str());
+		pScriptFunc = C4AulScriptEngine::Active().GetPropList()->GetFunc(this->ScriptFunc.c_str());
 		if (!pScriptFunc)
 			DebugLogF(R"(Error getting function "%s" for Material reaction of "%s")", this->ScriptFunc.c_str(), szMatName);
 	}
@@ -300,7 +300,7 @@ void C4Material::UpdateScriptPointers()
 	ObjectHitFunc = nullptr;
 	if (!HitCallback.empty())
 	{
-		ObjectHitFunc = ::ScriptEngine.GetPropList()->GetFunc(HitCallback.c_str());
+		ObjectHitFunc = C4AulScriptEngine::Active().GetPropList()->GetFunc(HitCallback.c_str());
 		if (!ObjectHitFunc)
 			DebugLogF(R"(Error getting HitCallback "%s" for material "%s")", HitCallback.c_str(), Name.c_str());
 	}
@@ -678,7 +678,7 @@ static void Smoke(int32_t tx, int32_t ty, int32_t level)
 	// Use scripted function (global func Smoke) to create smoke
 	// Caution: This makes engine internal smoking a synced call.
 	C4AulParSet pars(tx, ty, level);
-	::ScriptEngine.GetPropList()->Call(P_Smoke, &pars);
+	C4AulScriptEngine::Active().GetPropList()->Call(P_Smoke, &pars);
 }
 
 bool mrfInsertCheck(int32_t &iX, int32_t &iY, C4Real &fXDir, C4Real &fYDir, int32_t &iPxsMat, int32_t iLsMat, bool *pfPosChanged, bool no_slide = false)

@@ -686,29 +686,29 @@ void C4MapScriptHost::InitFunctionMap(C4AulScriptEngine *pEngine)
 	// Register script host. Add Map and MapLayer prototypes, related constants and engine functions
 	assert(pEngine && pEngine->GetPropList());
 	Clear();
-	LayerPrototype = std::make_unique<C4PropListStaticMember>(nullptr, nullptr, ::Strings.RegString("MapLayer"));
-	MapPrototype = std::make_unique<C4PropListStaticMember>(LayerPrototype.get(), nullptr, ::Strings.RegString("Map"));
+	LayerPrototype = std::make_unique<C4PropListStaticMember>(nullptr, nullptr, C4StringTable::Active().RegString("MapLayer"));
+	MapPrototype = std::make_unique<C4PropListStaticMember>(LayerPrototype.get(), nullptr, C4StringTable::Active().RegString("Map"));
 	LayerPrototype->SetName("MapLayer");
 	MapPrototype->SetName("Map");
-	::ScriptEngine.RegisterGlobalConstant("MapLayer", C4VPropList(LayerPrototype.get()));
-	::ScriptEngine.RegisterGlobalConstant("Map", C4VPropList(MapPrototype.get()));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Layer", C4VInt(MAPALGO_Layer));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_RndChecker", C4VInt(MAPALGO_RndChecker));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_And", C4VInt(MAPALGO_And));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Or", C4VInt(MAPALGO_Or));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Xor", C4VInt(MAPALGO_Xor));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Not", C4VInt(MAPALGO_Not));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Scale", C4VInt(MAPALGO_Scale));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Rotate", C4VInt(MAPALGO_Rotate));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Offset", C4VInt(MAPALGO_Offset));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Rect", C4VInt(MAPALGO_Rect));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Ellipsis", C4VInt(MAPALGO_Ellipsis));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Polygon", C4VInt(MAPALGO_Polygon));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Lines", C4VInt(MAPALGO_Lines));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Ellipse", C4VInt(MAPALGO_Ellipse));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Turbulence", C4VInt(MAPALGO_Turbulence));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Border", C4VInt(MAPALGO_Border));
-	::ScriptEngine.RegisterGlobalConstant("MAPALGO_Filter", C4VInt(MAPALGO_Filter));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MapLayer", C4VPropList(LayerPrototype.get()));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("Map", C4VPropList(MapPrototype.get()));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Layer", C4VInt(MAPALGO_Layer));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_RndChecker", C4VInt(MAPALGO_RndChecker));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_And", C4VInt(MAPALGO_And));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Or", C4VInt(MAPALGO_Or));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Xor", C4VInt(MAPALGO_Xor));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Not", C4VInt(MAPALGO_Not));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Scale", C4VInt(MAPALGO_Scale));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Rotate", C4VInt(MAPALGO_Rotate));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Offset", C4VInt(MAPALGO_Offset));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Rect", C4VInt(MAPALGO_Rect));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Ellipsis", C4VInt(MAPALGO_Ellipsis));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Polygon", C4VInt(MAPALGO_Polygon));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Lines", C4VInt(MAPALGO_Lines));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Ellipse", C4VInt(MAPALGO_Ellipse));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Turbulence", C4VInt(MAPALGO_Turbulence));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Border", C4VInt(MAPALGO_Border));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("MAPALGO_Filter", C4VInt(MAPALGO_Filter));
 	Reg2List(pEngine);
 	AddEngineFunctions();
 }
@@ -779,7 +779,7 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 	// Don't bother creating surfaces if the functions aren't defined
 	if (!LayerPrototype->GetFunc(PSF_InitializeMap))
 	{
-		C4PropList *scen_proplist = ScriptEngine.GameScript.ScenPropList._getPropList();
+		C4PropList *scen_proplist = C4AulScriptEngine::Active().GameScript.ScenPropList._getPropList();
 		if (!scen_proplist || !scen_proplist->GetFunc(PSF_InitializeMap)) return false;
 	}
 	// Create proplist as script context
@@ -801,7 +801,7 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 	}
 	C4AulParSet Pars(C4VPropList(map.get()));
 	C4Value result = map->Call(PSF_InitializeMap, &Pars);
-	if (!result) result = ScriptEngine.GameScript.Call(PSF_InitializeMap, &Pars);
+	if (!result) result = C4AulScriptEngine::Active().GameScript.Call(PSF_InitializeMap, &Pars);
 	// Map creation done.
 	if (result)
 	{

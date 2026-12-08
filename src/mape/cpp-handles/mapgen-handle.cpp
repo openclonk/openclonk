@@ -52,6 +52,8 @@ public:
 	virtual StdMeshSkeleton* GetSkeletonByDefinition(const char* definition) const { return nullptr; }
 };
 
+std::unique_ptr<C4StringTable> MapeStrings;
+std::unique_ptr<C4AulScriptEngine> MapeScriptEngine;
 C4MapScriptHost MapeMapScript;
 C4DefList MapeDefinitions;
 
@@ -69,15 +71,22 @@ struct _C4MapgenHandle {
 
 void c4_mapgen_handle_init_script_engine()
 {
-	InitCoreFunctionMap(&ScriptEngine);
-	MapeMapScript.InitFunctionMap(&ScriptEngine);
+	MapeStrings = std::make_unique<C4StringTable>();
+	MapeScriptEngine = std::make_unique<C4AulScriptEngine>();
+	InitCoreFunctionMap(MapeScriptEngine.get());
+	MapeMapScript.InitFunctionMap(MapeScriptEngine.get());
 }
 
 void c4_mapgen_handle_deinit_script_engine()
 {
 	MapeMapScript.Clear();
-	ScriptEngine.GameScript.Clear();
-	ScriptEngine.Clear();
+	if (MapeScriptEngine)
+	{
+		MapeScriptEngine->GameScript.Clear();
+		MapeScriptEngine->Clear();
+	}
+	MapeScriptEngine.reset();
+	MapeStrings.reset();
 }
 
 void c4_mapgen_handle_set_map_library(C4GroupHandle* group_handle)
@@ -125,7 +134,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 		// call a fallback in the scenario script. This crashes if no
 		// scenario script is loaded, so simply load an empty script
 		// here:
-		ScriptEngine.GameScript.LoadData("Script.c", "", nullptr);
+		C4AulScriptEngine::Active().GameScript.LoadData("Script.c", "", nullptr);
 
 		const char* parse_error = c4_log_handle_get_first_log_message();
 		if(parse_error)
@@ -133,7 +142,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 
 		// Link script engine (resolve includes/appends, generate code)
 		c4_log_handle_clear();
-		ScriptEngine.Link(&MapeDefinitions);
+		C4AulScriptEngine::Active().Link(&MapeDefinitions);
 		if(c4_log_handle_get_n_log_messages() > 1)
 			throw std::runtime_error(c4_log_handle_get_first_log_message());
 
@@ -236,7 +245,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 			}
 
 			c4_log_handle_clear();
-			ScriptEngine.GameScript.Load(File, basename, nullptr, nullptr);
+			C4AulScriptEngine::Active().GameScript.Load(File, basename, nullptr, nullptr);
 			g_free(dirname);
 			g_free(basename);
 
@@ -246,7 +255,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 
 			// Link script engine (resolve includes/appends, generate code)
 			c4_log_handle_clear();
-			ScriptEngine.Link(&MapeDefinitions);
+			C4AulScriptEngine::Active().Link(&MapeDefinitions);
 			if(c4_log_handle_get_n_log_messages() > 1)
 				throw std::runtime_error(c4_log_handle_get_first_log_message());
 		}

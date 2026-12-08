@@ -1906,7 +1906,7 @@ void C4Command::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if (TextBuf == "0")
 			{ Text = nullptr; }
 		else
-			{ Text = Strings.RegString(std::move(TextBuf)); Text->IncRef(); }
+			{ Text = C4StringTable::Active().RegString(std::move(TextBuf)); Text->IncRef(); }
 	}
 }
 

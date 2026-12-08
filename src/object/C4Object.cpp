@@ -529,7 +529,7 @@ bool C4Object::ChangeDef(C4ID idNew)
 	if (Contained) Exit(0,0,0,Fix0,Fix0,Fix0,false);
 	// Pre change resets
 	SetAction(nullptr);
-	ResetProperty(&Strings.P[P_Action]); // Enforce ActIdle because SetAction may have failed due to NoOtherAction
+	ResetProperty(&C4StringTable::Active().P[P_Action]); // Enforce ActIdle because SetAction may have failed due to NoOtherAction
 	SetDir(0); // will drop any outdated flipdir
 	pSolidMaskData.reset();
 	Def->Count--;
@@ -559,10 +559,10 @@ bool C4Object::ChangeDef(C4ID idNew)
 	SetOCF();
 	// Any effect callbacks to this object might need to reinitialize their target functions
 	// This is ugly, because every effect there is must be updated...
-	if (::ScriptEngine.pGlobalEffects)
-		::ScriptEngine.pGlobalEffects->OnObjectChangedDef(this);
-	if (ScriptEngine.GameScript.pScenarioEffects)
-		ScriptEngine.GameScript.pScenarioEffects->OnObjectChangedDef(this);
+	if (C4AulScriptEngine::Active().pGlobalEffects)
+		C4AulScriptEngine::Active().pGlobalEffects->OnObjectChangedDef(this);
+	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
+		C4AulScriptEngine::Active().GameScript.pScenarioEffects->OnObjectChangedDef(this);
 	for (C4Object *obj : Objects)
 		if (obj->pEffects) obj->pEffects->OnObjectChangedDef(this);
 	// Containment (no Entrance)
@@ -1317,9 +1317,9 @@ bool C4Object::IsUserPlayerObject()
 
 void C4Object::SetPropertyByS(C4String * k, const C4Value & to)
 {
-	if (k >= &Strings.P[0] && k < &Strings.P[P_LAST])
+	if (k >= &C4StringTable::Active().P[0] && k < &C4StringTable::Active().P[P_LAST])
 	{
-		switch(k - &Strings.P[0])
+		switch(k - &C4StringTable::Active().P[0])
 		{
 			case P_Plane:
 				if (!to.getInt()) throw C4AulExecError("invalid Plane 0");
@@ -1332,9 +1332,9 @@ void C4Object::SetPropertyByS(C4String * k, const C4Value & to)
 
 void C4Object::ResetProperty(C4String * k)
 {
-	if (k >= &Strings.P[0] && k < &Strings.P[P_LAST])
+	if (k >= &C4StringTable::Active().P[0] && k < &C4StringTable::Active().P[P_LAST])
 	{
-		switch(k - &Strings.P[0])
+		switch(k - &C4StringTable::Active().P[0])
 		{
 			case P_Plane:
 				SetPlane(GetPropertyInt(P_Plane));
@@ -1346,9 +1346,9 @@ void C4Object::ResetProperty(C4String * k)
 
 bool C4Object::GetPropertyByS(const C4String *k, C4Value *pResult) const
 {
-	if (k >= &Strings.P[0] && k < &Strings.P[P_LAST])
+	if (k >= &C4StringTable::Active().P[0] && k < &C4StringTable::Active().P[P_LAST])
 	{
-		switch(k - &Strings.P[0])
+		switch(k - &C4StringTable::Active().P[0])
 		{
 			case P_Plane: *pResult = C4VInt(Plane); return true;
 		}
@@ -1362,6 +1362,6 @@ C4ValueArray * C4Object::GetProperties() const
 	int i;
 	i = a->GetSize();
 	a->SetSize(i + 1);
-	(*a)[i++] = C4VString(&::Strings.P[P_Plane]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_Plane]);
 	return a;
 }

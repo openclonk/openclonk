@@ -48,12 +48,12 @@ public:
 	void OnError(const char *msg) override
 	{
 		DebugLogF("ERROR: %s", msg);
-		++::ScriptEngine.errCnt;
+		++C4AulScriptEngine::Active().errCnt;
 	}
 	void OnWarning(const char *msg) override
 	{
 		DebugLogF("WARNING: %s", msg);
-		++::ScriptEngine.warnCnt;
+		++C4AulScriptEngine::Active().warnCnt;
 	}
 } DefaultErrorHandler;
 
@@ -64,8 +64,10 @@ const char *C4AulError::what() const noexcept
 
 /*--- C4AulScriptEngine ---*/
 
+C4AulScriptEngine *C4AulScriptEngine::ActiveEngine = nullptr;
+
 C4AulScriptEngine::C4AulScriptEngine():
-	C4PropListStaticMember(nullptr, nullptr, ::Strings.RegString("Global")),
+	C4PropListStaticMember(nullptr, nullptr, C4StringTable::Active().RegString("Global")),
 	ErrorHandler(&DefaultErrorHandler),
 	pAulExec(std::make_unique<C4AulExec>()),
 	pGameScript(std::make_unique<C4GameScriptHost>()),
@@ -219,7 +221,7 @@ std::list<const char*> C4AulScriptEngine::GetFunctionNames(C4PropList * p)
 		C4AulFunc * f = p->GetFunc(key);
 		if (!f) continue;
 		if (!f->GetPublic()) continue;
-		if (!::ScriptEngine.GetPropList()->HasProperty(key))
+		if (!GetPropList()->HasProperty(key))
 			functions.push_back(key->GetCStr());
 		else
 			global_functions.push_back(key->GetCStr());
@@ -343,5 +345,6 @@ void C4AulFuncMap::Remove(C4AulFunc * func)
 
 C4AulErrorHandler::~C4AulErrorHandler()
 {
-	::ScriptEngine.UnregisterErrorHandler(this);
+	if (C4AulScriptEngine::HasActive())
+		C4AulScriptEngine::Active().UnregisterErrorHandler(this);
 }

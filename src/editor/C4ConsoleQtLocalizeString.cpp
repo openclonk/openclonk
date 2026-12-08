@@ -132,11 +132,11 @@ void C4ConsoleQtLocalizeStringDlg::done(int r)
 			if (text.length())
 			{
 				C4Value text_val = C4VString(text.toUtf8());
-				translations_proplist->SetPropertyByS(::Strings.RegString(langs.language), text_val);
+				translations_proplist->SetPropertyByS(C4StringTable::Active().RegString(langs.language), text_val);
 			}
 			else
 			{
-				translations_proplist->ResetProperty(::Strings.RegString(langs.language));
+				translations_proplist->ResetProperty(C4StringTable::Active().RegString(langs.language));
 			}
 		}
 	}

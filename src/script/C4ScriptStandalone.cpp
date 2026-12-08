@@ -31,31 +31,33 @@ void C4DefList::SortByPriority() {}
 void C4DefList::CallEveryDefinition() {}
 void C4DefList::ResetIncludeDependencies() {}
 
-static void InitializeC4Script()
+static void InitializeC4Script(C4AulScriptEngine &engine)
 {
-	InitCoreFunctionMap(&ScriptEngine);
+	InitCoreFunctionMap(&engine);
 
 	// Seed PRNG
 	FixedRandom(time(nullptr));
 }
 
-static void ClearC4Script()
+static void ClearC4Script(C4AulScriptEngine &engine)
 {
-	ScriptEngine.GameScript.Clear();
-	ScriptEngine.Clear();
+	engine.GameScript.Clear();
+	engine.Clear();
 }
 
-static C4Value RunLoadedC4Script()
+static C4Value RunLoadedC4Script(C4AulScriptEngine &engine)
 {
 	// Link script engine (resolve includes/appends, generate code)
-	ScriptEngine.Link(nullptr);
+	engine.Link(nullptr);
 
-	C4Value result = ScriptEngine.GameScript.Call("Main");
+	C4Value result = engine.GameScript.Call("Main");
 	return result;
 }
 
 static int RunFile(const char * filename, bool checkOnly)
 {
+	C4StringTable strings;
+	C4AulScriptEngine engine;
 	C4Group File;
 	if (!File.Open(GetWorkingDirectory()))
 	{
@@ -72,25 +74,27 @@ static int RunFile(const char * filename, bool checkOnly)
 		return 1;
 	}
 
-	InitializeC4Script();
-	ScriptEngine.GameScript.Load(File, fn.c_str(), nullptr, nullptr);
+	InitializeC4Script(engine);
+	engine.GameScript.Load(File, fn.c_str(), nullptr, nullptr);
 	if (!checkOnly)
-		RunLoadedC4Script();
+		RunLoadedC4Script(engine);
 	// Clear resets the diagnostic counters; preserve the result first.
-	const int errors = ScriptEngine.errCnt;
-	ClearC4Script();
+	const int errors = engine.errCnt;
+	ClearC4Script(engine);
 	return errors;
 }
 
 static int RunString(const char *script, bool checkOnly)
 {
-	InitializeC4Script();
-	ScriptEngine.GameScript.LoadData("<memory>", script, nullptr);
+	C4StringTable strings;
+	C4AulScriptEngine engine;
+	InitializeC4Script(engine);
+	engine.GameScript.LoadData("<memory>", script, nullptr);
 	if (!checkOnly)
-		RunLoadedC4Script();
+		RunLoadedC4Script(engine);
 	// Clear resets the diagnostic counters; preserve the result first.
-	const int errors = ScriptEngine.errCnt;
-	ClearC4Script();
+	const int errors = engine.errCnt;
+	ClearC4Script(engine);
 	return errors;
 }
 

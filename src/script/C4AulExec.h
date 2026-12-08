@@ -258,7 +258,7 @@ private:
 	static void ResetTimes();
 	void Show();
 public:
-	static void Abort() { ScriptEngine.AulExec.StopProfiling(); }
+	static void Abort() { C4AulScriptEngine::Active().AulExec.StopProfiling(); }
 	static void StartProfiling(C4ScriptHost *pScript); // reset times and start collecting new ones
 	static void StopProfiling(); // stop the profiler and displays results
 };

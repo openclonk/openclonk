@@ -1096,7 +1096,7 @@ bool C4Landscape::Incinerate(int32_t x, int32_t y, int32_t cause_player)
 		if (::MaterialMap.Map[mat].Inflammable)
 		{
 			C4AulParSet pars(C4VInt(x), C4VInt(y), C4VInt(cause_player));
-			::ScriptEngine.GetPropList()->Call(P_InflameLandscape, &pars);
+			C4AulScriptEngine::Active().GetPropList()->Call(P_InflameLandscape, &pars);
 		}
 	return false;
 }

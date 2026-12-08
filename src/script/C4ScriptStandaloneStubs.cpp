@@ -34,18 +34,17 @@ C4Set<C4PropListScript *> C4PropListScript::PropLists;
 std::vector<C4PropListNumbered *> C4PropListNumbered::ShelvedPropLists;
 int32_t C4PropListNumbered::EnumerationIndex = 0;
 C4LangStringTable C4LangStringTable::system_string_table;
-C4StringTable Strings;
-C4AulScriptEngine ScriptEngine;
 
 /* Avoid a C4Object dependency */
 C4Effect ** FnGetEffectsFor(C4PropList * pTarget)
 {
-	if (pTarget == ScriptEngine.GetPropList())
-		return &ScriptEngine.pGlobalEffects;
-	if (pTarget == ScriptEngine.GameScript.ScenPropList.getPropList())
-		return &ScriptEngine.GameScript.pScenarioEffects;
+	auto &engine = C4AulScriptEngine::Active();
+	if (pTarget == engine.GetPropList())
+		return &engine.pGlobalEffects;
+	if (pTarget == engine.GameScript.ScenPropList.getPropList())
+		return &engine.GameScript.pScenarioEffects;
 	if (pTarget) throw C4AulExecError("Only global and scenario effects are supported");
-	return &ScriptEngine.pGlobalEffects;
+	return &engine.pGlobalEffects;
 }
 
 /* Stubs */

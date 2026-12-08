@@ -60,7 +60,7 @@ C4PropertyPath::C4PropertyPath(C4Effect *fx, C4Object *target_obj) : get_path_ty
 	if (!fx) return;
 	const char *name = fx->GetName();
 	int32_t index = 0;
-	for (C4Effect *ofx = target_obj ? target_obj->pEffects : ::ScriptEngine.pGlobalEffects; ofx; ofx = ofx->pNext)
+	for (C4Effect *ofx = target_obj ? target_obj->pEffects : C4AulScriptEngine::Active().pGlobalEffects; ofx; ofx = ofx->pNext)
 		if (ofx == fx) break; else if (!strcmp(ofx->GetName(), name)) ++index;
 	if (target_obj)
 	{
@@ -70,7 +70,7 @@ C4PropertyPath::C4PropertyPath(C4Effect *fx, C4Object *target_obj) : get_path_ty
 	else
 	{
 		get_path = FormatString(R"(GetEffect("%s", nil, %d))", name, (int)index);
-		root = ::Strings.P[P_Global].GetCStr();
+		root = C4StringTable::Active().P[P_Global].GetCStr();
 	}
 }
 
@@ -131,13 +131,13 @@ void C4PropertyPath::SetProperty(const C4Value &to_val, const C4PropListStatic *
 C4Value C4PropertyPath::ResolveValue() const
 {
 	if (get_path.empty()) return C4VNull;
-	return ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), get_path.c_str(), "resolve property", false, nullptr);
+	return C4AulScriptEngine::Active().AulExec.DirectExec(C4AulScriptEngine::Active().GetPropList(), get_path.c_str(), "resolve property", false, nullptr);
 }
 
 C4Value C4PropertyPath::ResolveRoot() const
 {
 	if (root.empty()) return C4VNull;
-	return ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), root.c_str(), "resolve property root", false, nullptr);
+	return C4AulScriptEngine::Active().AulExec.DirectExec(C4AulScriptEngine::Active().GetPropList(), root.c_str(), "resolve property root", false, nullptr);
 }
 
 void C4PropertyPath::DoCall(const char *call_string) const
@@ -244,7 +244,7 @@ void C4PropertyCollection::CollectPropLists(C4PropertyName prop, const C4Value &
 			CollectPropLists(fx, C4PropertyPath(fx, obj), prop, val, fx->GetName());
 		}
 	}
-	for (C4Effect *fx = ::ScriptEngine.pGlobalEffects; fx; fx = fx->pNext)
+	for (C4Effect *fx = C4AulScriptEngine::Active().pGlobalEffects; fx; fx = fx->pNext)
 	{
 		CollectPropLists(fx, C4PropertyPath(fx, nullptr), prop, val, fx->GetName());
 	}

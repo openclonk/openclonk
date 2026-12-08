@@ -22,6 +22,8 @@
 
 TEST(DirectExecTest, SanityTests)
 {
+	C4StringTable Strings;
+	C4AulScriptEngine ScriptEngine;
 	C4Value rVal(ScriptEngine.AulExec.DirectExec(nullptr, "5*8", "unit test script", false, nullptr));
 	EXPECT_EQ(rVal, C4Value(5*8));
 }
@@ -74,13 +76,15 @@ public:
 
 TEST(DirectExecTest, HostUnmodifedByParseTest)
 {
+	C4StringTable Strings;
+	C4AulScriptEngine ScriptEngine;
 	TestHost host;
 	TestHost host2;
 	host.test_equality(host2);
 	char szScript[] = "8*5";
 	C4AulScriptFunc *pFunc = new C4AulScriptFunc(host.GetPropList(), nullptr, nullptr, szScript);
 	host.test_equality(host2);
-	pFunc->ParseDirectExecStatement(&::ScriptEngine);
+	pFunc->ParseDirectExecStatement(&ScriptEngine);
 	host.test_equality(host2);
 	delete pFunc;
 }

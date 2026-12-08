@@ -992,7 +992,7 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 			else
 			{
 				++Engine->errCnt;
-				::ScriptEngine.ErrorHandler->OnError(err.what());
+				C4AulScriptEngine::Active().ErrorHandler->OnError(err.what());
 			}
 		}
 		first_error = false;
@@ -1282,7 +1282,7 @@ std::unique_ptr<::aul::ast::ProplistLit> C4AulParse::Parse_PropList()
 	if (TokenType == ATT_IDTF && Idtf == C4AUL_New)
 	{
 		Shift();
-		proplist->values.emplace_back(Strings.P[P_Prototype].GetCStr(), Parse_Expression());
+		proplist->values.emplace_back(C4StringTable::Active().P[P_Prototype].GetCStr(), Parse_Expression());
 	}
 	Match(ATT_BLOPEN);
 	while (TokenType != ATT_BLCLOSE)
@@ -1757,7 +1757,7 @@ void C4ScriptHost::CopyPropList(C4Set<C4Property> & from, C4PropListStatic * to)
 			{
 				C4PropListStatic * p = prop->Value._getPropList()->IsStatic();
 				assert(p);
-				if (prop->Key != &::Strings.P[P_Prototype])
+				if (prop->Key != &C4StringTable::Active().P[P_Prototype])
 					if (!p || p->GetParent() != to)
 					{
 						p = C4PropList::NewStatic(nullptr, to, prop->Key);

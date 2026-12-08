@@ -115,7 +115,7 @@ void C4ConsoleQtLocalizeOverviewDlg::Refresh()
 
 	// Collect localizable strings
 	C4PropertyCollection lang_string_collector;
-	lang_string_collector.CollectPropLists(P_Function, C4VString(&::Strings.P[P_Translate]));
+	lang_string_collector.CollectPropLists(P_Function, C4VString(&C4StringTable::Active().P[P_Translate]));
 	lang_strings = lang_string_collector.GetEntries();
 
 	// Set up headers

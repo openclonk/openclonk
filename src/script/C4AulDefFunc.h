@@ -29,7 +29,7 @@ inline const static char *FnStringPar(C4String *pString)
 }
 inline C4String *String(const char * str)
 {
-	return str ? ::Strings.RegString(str) : nullptr;
+	return str ? C4StringTable::Active().RegString(str) : nullptr;
 }
 inline C4Object * Object(C4PropList * _this)
 {

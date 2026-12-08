@@ -18,6 +18,8 @@
 #include "C4Include.h"
 #include "script/C4StringTable.h"
 
+C4StringTable *C4StringTable::ActiveTable = nullptr;
+
 
 // *** C4Set
 template<> template<>
@@ -43,9 +45,9 @@ C4String::C4String(std::string strString)
 {
 	// take string
 	Data = std::move(strString);
-	Hash = Strings.Set.Hash(Data.c_str());
+	Hash = C4StringTable::Active().Set.Hash(Data.c_str());
 	// reg
-	Strings.Set.Add(this);
+	C4StringTable::Active().Set.Add(this);
 }
 
 C4String::C4String() = default;
@@ -58,7 +60,7 @@ C4String::~C4String()
 	assert(!remove); (void)remove;
 	remove = true;
 #endif
-	Strings.Set.Remove(this);
+	C4StringTable::Active().Set.Remove(this);
 #ifdef _DEBUG
 	remove = false;
 #endif
@@ -70,9 +72,9 @@ void C4String::operator=(const char * s)
 	assert(Data.empty());
 	// copy string
 	Data = s;
-	Hash = Strings.Set.Hash(Data.c_str());
+	Hash = C4StringTable::Active().Set.Hash(Data.c_str());
 	// reg
-	Strings.Set.Add(this);
+	C4StringTable::Active().Set.Add(this);
 }
 
 // *** C4StringTable

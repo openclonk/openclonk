@@ -35,6 +35,7 @@ TEST(C4ValueTest, SanityTests)
 
 TEST(C4ValueTest, ToJSON)
 {
+	C4StringTable Strings;
 	// can't use raw strings that contains \" because MSVC 2015's preprocessor fails on those
 
 	// simple values
@@ -86,6 +87,7 @@ TEST(C4ValueTest, ToJSON)
 
 TEST(C4ValueTest, GetSortedLocalPropertiesIgnoreOverridden)
 {
+	C4StringTable Strings;
 	auto k_alpha = Strings.RegString("alpha");
 	auto k_beta = Strings.RegString("beta");
 	auto k_gamma = Strings.RegString("gamma");

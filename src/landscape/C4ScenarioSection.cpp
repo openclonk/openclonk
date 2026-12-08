@@ -63,7 +63,7 @@ bool C4ScenarioSection::ScenarioLoad(const char *szFilename, bool is_temp_file)
 		if ((pGrp = GetGroupfile(GrpSect)) && pGrp->FindEntry(C4CFN_ScenarioObjectsScript))
 		{
 			pObjectScripts = new C4ScenarioObjectsScriptHost();
-			pObjectScripts->Reg2List(&::ScriptEngine);
+			pObjectScripts->Reg2List(&C4AulScriptEngine::Active());
 			pObjectScripts->Load(*pGrp, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx.c_str(), &::Game.ScenarioLangStringTable);
 		}
 		else

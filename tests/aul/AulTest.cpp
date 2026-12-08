@@ -34,13 +34,15 @@ C4Value AulTest::RunScript(const std::string &code)
 {
 	class OnScopeExit
 	{
+		C4AulScriptEngine &engine;
 	public:
+		explicit OnScopeExit(C4AulScriptEngine &engine) : engine(engine) {}
 		~OnScopeExit()
 		{
-			ScriptEngine.GameScript.Clear();
-			ScriptEngine.Clear();
+			engine.GameScript.Clear();
+			engine.Clear();
 		}
-	} _cleanup;
+	} _cleanup(ScriptEngine);
 
 	InitCoreFunctionMap(&ScriptEngine);
 	FixedRandom(0x40490fdb);

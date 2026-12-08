@@ -76,13 +76,13 @@ C4Effect ** FnGetEffectsFor(C4PropList * target)
 {
 	if (target)
 	{
-		if (target == ScriptEngine.GetPropList())
+		if (target == C4AulScriptEngine::Active().GetPropList())
 		{
-			return &ScriptEngine.pGlobalEffects;
+			return &C4AulScriptEngine::Active().pGlobalEffects;
 		}
-		if (target == ScriptEngine.GameScript.ScenPropList.getPropList())
+		if (target == C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList())
 		{
-			return &ScriptEngine.GameScript.pScenarioEffects;
+			return &C4AulScriptEngine::Active().GameScript.pScenarioEffects;
 		}
 		C4Object * obj = target->GetObject();
 		if (!obj)
@@ -91,7 +91,7 @@ C4Effect ** FnGetEffectsFor(C4PropList * target)
 		}
 		return &obj->pEffects;
 	}
-	return &ScriptEngine.pGlobalEffects;
+	return &C4AulScriptEngine::Active().pGlobalEffects;
 }
 
 // undocumented!
@@ -1091,12 +1091,12 @@ static C4PropList *FnGetPlayerZoomLimits(C4PropList * _this, long player_nr)
 	{
 		return nullptr;
 	}
-	result->SetPropertyByS(::Strings.RegString("MaxWidth"), C4VInt((player->ZoomLimitMaxWdt || player->ZoomLimitMaxHgt) ? player->ZoomLimitMaxWdt : C4VP_DefMaxViewRangeX));
-	result->SetPropertyByS(::Strings.RegString("MaxHeight"), C4VInt(player->ZoomLimitMaxHgt));
-	result->SetPropertyByS(::Strings.RegString("MaxValue"), C4VInt(fixtoi(player->ZoomLimitMaxVal, 100)));
-	result->SetPropertyByS(::Strings.RegString("MinWidth"), C4VInt((player->ZoomLimitMinWdt || player->ZoomLimitMinHgt) ? player->ZoomLimitMinWdt : C4VP_DefMinViewRangeX));
-	result->SetPropertyByS(::Strings.RegString("MinHeight"), C4VInt(player->ZoomLimitMinHgt));
-	result->SetPropertyByS(::Strings.RegString("MinValue"), C4VInt(fixtoi(player->ZoomLimitMinVal, 100)));
+	result->SetPropertyByS(C4StringTable::Active().RegString("MaxWidth"), C4VInt((player->ZoomLimitMaxWdt || player->ZoomLimitMaxHgt) ? player->ZoomLimitMaxWdt : C4VP_DefMaxViewRangeX));
+	result->SetPropertyByS(C4StringTable::Active().RegString("MaxHeight"), C4VInt(player->ZoomLimitMaxHgt));
+	result->SetPropertyByS(C4StringTable::Active().RegString("MaxValue"), C4VInt(fixtoi(player->ZoomLimitMaxVal, 100)));
+	result->SetPropertyByS(C4StringTable::Active().RegString("MinWidth"), C4VInt((player->ZoomLimitMinWdt || player->ZoomLimitMinHgt) ? player->ZoomLimitMinWdt : C4VP_DefMinViewRangeX));
+	result->SetPropertyByS(C4StringTable::Active().RegString("MinHeight"), C4VInt(player->ZoomLimitMinHgt));
+	result->SetPropertyByS(C4StringTable::Active().RegString("MinValue"), C4VInt(fixtoi(player->ZoomLimitMinVal, 100)));
 	return result;
 }
 
@@ -1261,7 +1261,7 @@ static C4String * FnGetDefinitionGroupPath(C4PropList * _this)
 	{
 		return nullptr;
 	}
-	return ::Strings.RegString(*def->ConsoleGroupPath);
+	return C4StringTable::Active().RegString(*def->ConsoleGroupPath);
 }
 
 static C4Value FnGetBaseMaterial(C4PropList * _this, int player_nr, C4ID id, int index, int category)

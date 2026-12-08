@@ -20,6 +20,7 @@
 
 TEST(C4StringTableTest, SanityTests)
 {
+	C4StringTable Strings;
 	EXPECT_FALSE(Strings.FindString("Apfelmus"));
 	C4String * str = Strings.RegString("Apfelmus");
 	ASSERT_TRUE(str);
@@ -42,6 +43,7 @@ class C4AulScriptFunc;
 
 TEST(C4StringTableTest, ComparisonOperators)
 {
+	C4StringTable Strings;
 	C4String * str1 = Strings.RegString("Käsebrot");
 	C4String * str2 = Strings.RegString("Apfelmus");
 	C4Value v1(str1);

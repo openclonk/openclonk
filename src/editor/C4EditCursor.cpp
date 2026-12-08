@@ -628,9 +628,9 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 		total_object_count = obj->AddObjectAndContentsToArray(object_numbers_c4v, total_object_count);
 	}
 	object_numbers_c4v->SetSize(total_object_count);
-	int32_t objects_file_handle = ::ScriptEngine.CreateUserFile();
+	int32_t objects_file_handle = C4AulScriptEngine::Active().CreateUserFile();
 	C4AulParSet pars(C4VInt(objects_file_handle), C4VArray(object_numbers_c4v.Get()));
-	C4Value result_c4v(::ScriptEngine.GetPropList()->Call(PSF_SaveScenarioObjects, &pars));
+	C4Value result_c4v(C4AulScriptEngine::Active().GetPropList()->Call(PSF_SaveScenarioObjects, &pars));
 	bool result = !!result_c4v;
 	if (result_c4v.GetType() == C4V_Nil)
 	{
@@ -642,7 +642,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 	else
 	{
 		// Function completed successfully (returning true or false)
-		C4AulUserFile *file = ::ScriptEngine.GetUserFile(objects_file_handle);
+		C4AulUserFile *file = C4AulScriptEngine::Active().GetUserFile(objects_file_handle);
 		if (!result || !file || !file->GetFileLength())
 		{
 			// Nothing written? Then we don't have objects.
@@ -652,10 +652,10 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 		{
 			// Create copy of objects by executing duplication script
 			std::string data = file->GrabFileContents();
-			ScriptEngine.AulExec.DirectExec(&::ScriptEngine, data.c_str(), "object duplication", false, nullptr, true);
+			C4AulScriptEngine::Active().AulExec.DirectExec(&C4AulScriptEngine::Active(), data.c_str(), "object duplication", false, nullptr, true);
 		}
 	}
-	::ScriptEngine.CloseUserFile(objects_file_handle);
+	C4AulScriptEngine::Active().CloseUserFile(objects_file_handle);
 	// Did duplication work?
 	bool any_duplicates = false;
 	for (C4Object *obj : ::Objects)

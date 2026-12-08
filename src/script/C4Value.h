@@ -92,9 +92,9 @@ public:
 	explicit C4Value(C4String *pStr): Type(pStr ? C4V_String : C4V_Nil)
 	{ Data.Str = pStr; AddDataRef(); }
 	explicit C4Value(const char * s): Type(s ? C4V_String : C4V_Nil)
-	{ Data.Str = s ? ::Strings.RegString(s) : nullptr; AddDataRef(); }
+	{ Data.Str = s ? C4StringTable::Active().RegString(s) : nullptr; AddDataRef(); }
 	explicit C4Value(std::string s): Type(C4V_String)
-	{ Data.Str = ::Strings.RegString(std::move(s)); AddDataRef(); }
+	{ Data.Str = C4StringTable::Active().RegString(std::move(s)); AddDataRef(); }
 	explicit C4Value(C4ValueArray *pArray): Type(pArray ? C4V_Array : C4V_Nil)
 	{ Data.Array = pArray; AddDataRef(); }
 	explicit C4Value(C4AulFunc * pFn): Type(pFn ? C4V_Function : C4V_Nil)

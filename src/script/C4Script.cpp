@@ -320,7 +320,7 @@ static void FnSetPrototype(C4PropList * _this, C4PropList * prototype, C4PropLis
 
 static C4Value FnCall(C4PropList * _this, C4Value * Pars)
 {
-	if (!_this) _this = ::ScriptEngine.GetPropList();
+	if (!_this) _this = C4AulScriptEngine::Active().GetPropList();
 	C4AulParSet ParSet;
 	ParSet.Copy(&Pars[1], C4AUL_MAX_Par - 1);
 	C4AulFunc * fn = Pars[0].getFunction();
@@ -367,7 +367,7 @@ static C4Value FnAddEffect(C4PropList * _this, C4String * szEffect, C4PropList *
 	// create effect
 	C4PropList * p = pCmdTarget;
 	if (!p) p = idCmdTarget;
-	if (!p) p = ::ScriptEngine.GetPropList();
+	if (!p) p = C4AulScriptEngine::Active().GetPropList();
 	C4Effect * pEffect = C4Effect::New(pTarget, FnGetEffectsFor(pTarget),
 			szEffect, iPrio, iTimerInterval, p, Val1, Val2, Val3, Val4);
 	// return effect - may be 0 if the effect has been denied by another effect
@@ -501,7 +501,7 @@ static Nillable<C4String *> FnRegexReplace(C4PropList * _this, C4String *source,
 	{
 		std::regex re(regex->GetCStr(), C4IntToSyntaxOption(flags));
 		std::string out = std::regex_replace(source->GetCStr(), re, replacement->GetCStr(), C4IntToMatchFlag(flags));
-		return ::Strings.RegString(out.c_str());
+		return C4StringTable::Active().RegString(out.c_str());
 	}
 	catch (const std::regex_error& e)
 	{
@@ -881,14 +881,14 @@ static C4String *FnStringToIdentifier(C4PropList * _this, C4String *pString)
 		c = GetNextCharacter(&text);
 	}
 	// Make sure no empty string is returned
-	if (!had_valid) return ::Strings.RegString("_");
+	if (!had_valid) return C4StringTable::Active().RegString("_");
 	// Return either modified string or the original if no modifications were needed
-	return had_invalid ? ::Strings.RegString(result) : pString;
+	return had_invalid ? C4StringTable::Active().RegString(result) : pString;
 }
 
 static C4Value Fneval(C4PropList * _this, C4String *strScript, bool dont_pass_errors)
 {
-	return ScriptEngine.AulExec.DirectExec(_this, FnStringPar(strScript), "eval", !dont_pass_errors);
+	return C4AulScriptEngine::Active().AulExec.DirectExec(_this, FnStringPar(strScript), "eval", !dont_pass_errors);
 }
 
 static bool FnLocateFunc(C4PropList * _this, C4String *funcname, C4PropList * p)
@@ -961,7 +961,7 @@ static C4Value FnFatalError(C4PropList * _this, C4Value * Pars)
 
 static bool FnStartCallTrace(C4PropList * _this)
 {
-	ScriptEngine.AulExec.StartTrace();
+	C4AulScriptEngine::Active().AulExec.StartTrace();
 	return true;
 }
 
@@ -988,11 +988,11 @@ static Nillable<C4String *> FnGetConstantNameByValue(C4PropList * _this, int val
 {
 	C4String *name_prefix_s = name_prefix;
 	// find a constant that has the specified value and prefix
-	for (int32_t i = 0; i < ::ScriptEngine.GlobalConsts.GetAnzItems(); ++i)
+	for (int32_t i = 0; i < C4AulScriptEngine::Active().GlobalConsts.GetAnzItems(); ++i)
 	{
-		if (::ScriptEngine.GlobalConsts[i].getInt() == value)
+		if (C4AulScriptEngine::Active().GlobalConsts[i].getInt() == value)
 		{
-			const char *const_name = ::ScriptEngine.GlobalConstNames.GetItemUnsafe(i);
+			const char *const_name = C4AulScriptEngine::Active().GlobalConstNames.GetItemUnsafe(i);
 			if (!name_prefix_s || StartsWith(const_name, name_prefix_s->GetData()))
 				if (!idx--)
 					// indexed constant found. return name minus prefix
@@ -1027,7 +1027,7 @@ static Nillable<C4String *> FnReplaceString(C4PropList * _this, C4String *source
 	if (count)
 	{
 		s += pos;
-		return ::Strings.RegString(s.c_str());
+		return C4StringTable::Active().RegString(s.c_str());
 	}
 	else
 	{
@@ -1067,7 +1067,7 @@ static bool FnSortArrayByArrayElement(C4PropList * _this, C4ValueArray *pArray, 
 static bool FnFileWrite(C4PropList * _this, int32_t file_handle, C4String *data)
 {
 	// resolve file handle to user file
-	C4AulUserFile *file = ::ScriptEngine.GetUserFile(file_handle);
+	C4AulUserFile *file = C4AulScriptEngine::Active().GetUserFile(file_handle);
 	if (!file) throw C4AulExecError("FileWrite: invalid file handle");
 	// prepare string to write
 	if (!data) return false; // write nullptr? No.

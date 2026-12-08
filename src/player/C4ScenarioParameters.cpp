@@ -95,18 +95,18 @@ void C4ScenarioParameterDefs::RegisterScriptConstants(const C4ScenarioParameters
 	{
 		std::string constant_name = FormatString("SCENPAR_%s", Parameter.GetID());
 		int32_t constant_value = values.GetValueByID(Parameter.GetID(), Parameter.GetDefault());
-		::ScriptEngine.RegisterGlobalConstant(constant_name.c_str(), C4VInt(constant_value));
+		C4AulScriptEngine::Active().RegisterGlobalConstant(constant_name.c_str(), C4VInt(constant_value));
 	}
 
 	// new-style: all constants in a proplist
-	auto scenpar = C4PropList::NewStatic(nullptr, nullptr, &Strings.P[P_SCENPAR]);
+	auto scenpar = C4PropList::NewStatic(nullptr, nullptr, &C4StringTable::Active().P[P_SCENPAR]);
 	for (const auto & Parameter : Parameters)
 	{
 		int32_t constant_value = values.GetValueByID(Parameter.GetID(), Parameter.GetDefault());
-		scenpar->SetPropertyByS(Strings.RegString(Parameter.GetID()), C4VInt(constant_value));
+		scenpar->SetPropertyByS(C4StringTable::Active().RegString(Parameter.GetID()), C4VInt(constant_value));
 	}
 	scenpar->Freeze();
-	::ScriptEngine.RegisterGlobalConstant("SCENPAR", C4Value(scenpar));
+	C4AulScriptEngine::Active().RegisterGlobalConstant("SCENPAR", C4Value(scenpar));
 }
 
 void C4ScenarioParameters::Clear()

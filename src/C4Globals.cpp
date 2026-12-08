@@ -19,7 +19,6 @@
 #include "C4Include.h"
 #include "c4group/C4Language.h"
 #include "game/C4Application.h"
-#include "script/C4Aul.h"
 #include "editor/C4Console.h"
 #include "game/C4FullScreen.h"
 #include "game/C4Game.h"
@@ -28,7 +27,6 @@
 #include "gui/C4MouseControl.h"
 #include "network/C4Network2.h"
 #include "script/C4PropList.h"
-#include "script/C4StringTable.h"
 #include "landscape/C4Material.h"
 #include "player/C4PlayerList.h"
 #include "landscape/C4Landscape.h"
@@ -41,8 +39,6 @@ C4Set<C4PropListScript *> C4PropListScript::PropLists;
 std::vector<C4PropListNumbered *> C4PropListNumbered::ShelvedPropLists;
 int32_t C4PropListNumbered::EnumerationIndex = 0;
 C4LangStringTable C4LangStringTable::system_string_table;
-C4StringTable  Strings;
-C4AulScriptEngine ScriptEngine;
 C4Application  Application;
 C4Console      Console;
 C4FullScreen   FullScreen;

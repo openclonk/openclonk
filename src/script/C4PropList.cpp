@@ -263,7 +263,7 @@ void C4PropList::ThawRecursively()
 	Thaw();
 	//C4PropListStatic *s = IsStatic();
 	//if (s) LogF("Thaw: %s", s->GetDataString().c_str());
-	auto prop_names = GetUnsortedProperties(nullptr, ::ScriptEngine.GetPropList());
+	auto prop_names = GetUnsortedProperties(nullptr, C4AulScriptEngine::Active().GetPropList());
 	for (auto prop_name : prop_names)
 	{
 		C4Value child_val;
@@ -388,10 +388,10 @@ void C4PropList::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkParAdapt(Properties, numbers));
 	if (oldFormat)
 	{
-		if (Properties.Has(&::Strings.P[P_Prototype]))
+		if (Properties.Has(&C4StringTable::Active().P[P_Prototype]))
 		{
-			prototype = Properties.Get(&::Strings.P[P_Prototype]).Value;
-			Properties.Remove(&::Strings.P[P_Prototype]);
+			prototype = Properties.Get(&C4StringTable::Active().P[P_Prototype]).Value;
+			Properties.Remove(&C4StringTable::Active().P[P_Prototype]);
 		}
 	}
 }
@@ -476,7 +476,7 @@ void C4Property::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	if (pComp->isDeserializer())
 	{
 		if (Key) Key->DecRef();
-		Key = ::Strings.RegString(std::move(s));
+		Key = C4StringTable::Active().RegString(std::move(s));
 		Key->IncRef();
 	}
 	pComp->Separator(StdCompiler::SEP_SET);
@@ -547,7 +547,7 @@ std::vector< C4String * > C4PropList::GetSortedLocalProperties(bool add_prototyp
 	std::list<const C4Property *> sorted_props = Properties.GetSortedListOfElementPointers();
 	std::vector< C4String * > result;
 	result.reserve(sorted_props.size() + add_prototype);
-	if (add_prototype) result.push_back(&::Strings.P[P_Prototype]); // implicit prototype for every prop list
+	if (add_prototype) result.push_back(&C4StringTable::Active().P[P_Prototype]); // implicit prototype for every prop list
 	for (auto p : sorted_props) result.push_back(p->Key);
 	return result;
 }
@@ -558,7 +558,7 @@ std::vector< C4String * > C4PropList::GetSortedLocalProperties(const char *prefi
 	// ignore properties that have been overridden by proplist given in ignore_overridden or any of its prototypes up to and excluding this
 	std::vector< C4String * > result;
 	for (const C4Property *pp = Properties.First(); pp; pp = Properties.Next(pp))
-		if (pp->Key != &::Strings.P[P_Prototype])
+		if (pp->Key != &C4StringTable::Active().P[P_Prototype])
 			if (!prefix || StartsWith(pp->Key->GetData(), prefix))
 			{
 				// Override check
@@ -588,7 +588,7 @@ std::vector< C4String * > C4PropList::GetUnsortedProperties(const char *prefix, 
 	do
 	{
 		for (const C4Property *pp = p->Properties.First(); pp; pp = p->Properties.Next(pp))
-			if (pp->Key != &::Strings.P[P_Prototype])
+			if (pp->Key != &C4StringTable::Active().P[P_Prototype])
 				if (!prefix || StartsWith(pp->Key->GetData(), prefix))
 					result.push_back(pp->Key);
 		p = p->GetPrototype();
@@ -624,7 +624,7 @@ const char * C4PropList::GetName() const
 void C4PropList::SetName(const char* NewName)
 {
 	if (!NewName)
-		ResetProperty(&Strings.P[P_Name]);
+		ResetProperty(&C4StringTable::Active().P[P_Name]);
 	else
 	{
 		SetProperty(P_Name, C4VString(NewName));
@@ -729,7 +729,7 @@ bool C4PropList::GetPropertyByS(const C4String * k, C4Value *pResult) const
 		*pResult = Properties.Get(k).Value;
 		return true;
 	}
-	else if (k == &Strings.P[P_Prototype])
+	else if (k == &C4StringTable::Active().P[P_Prototype])
 	{
 		*pResult = prototype;
 		return true;
@@ -742,7 +742,7 @@ bool C4PropList::GetPropertyByS(const C4String * k, C4Value *pResult) const
 
 C4String * C4PropList::GetPropertyStr(C4PropertyName n) const
 {
-	C4String * k = &Strings.P[n];
+	C4String * k = &C4StringTable::Active().P[n];
 	if (Properties.Has(k))
 	{
 		return Properties.Get(k).Value.getStr();
@@ -756,7 +756,7 @@ C4String * C4PropList::GetPropertyStr(C4PropertyName n) const
 
 C4ValueArray * C4PropList::GetPropertyArray(C4PropertyName n) const
 {
-	C4String * k = &Strings.P[n];
+	C4String * k = &C4StringTable::Active().P[n];
 	if (Properties.Has(k))
 	{
 		return Properties.Get(k).Value.getArray();
@@ -786,7 +786,7 @@ C4AulFunc * C4PropList::GetFunc(const char * s) const
 {
 	assert(s);
 	if (s[0] == '~') ++s;
-	C4String * k = Strings.FindString(s);
+	C4String * k = C4StringTable::Active().FindString(s);
 	// this string is entirely unused
 	if (!k)
 		return nullptr;
@@ -813,7 +813,7 @@ C4Value C4PropList::Call(const char * s, C4AulParSet *Pars, bool fPassErrors)
 			C4AulExecError err(FormatString("Undefined function: %s", s).c_str());
 			if (fPassErrors)
 				throw err;
-			::ScriptEngine.GetErrorHandler()->OnError(err.what());
+			C4AulScriptEngine::Active().GetErrorHandler()->OnError(err.what());
 		}
 		return C4Value();
 	}
@@ -822,12 +822,12 @@ C4Value C4PropList::Call(const char * s, C4AulParSet *Pars, bool fPassErrors)
 
 C4PropertyName C4PropList::GetPropertyP(C4PropertyName n) const
 {
-	C4String * k = &Strings.P[n];
+	C4String * k = &C4StringTable::Active().P[n];
 	if (Properties.Has(k))
 	{
 		C4String * v = Properties.Get(k).Value.getStr();
-		if (v >= &Strings.P[0] && v < &Strings.P[P_LAST])
-			return C4PropertyName(v - &Strings.P[0]);
+		if (v >= &C4StringTable::Active().P[0] && v < &C4StringTable::Active().P[P_LAST])
+			return C4PropertyName(v - &C4StringTable::Active().P[0]);
 		return P_LAST;
 	}
 	if (GetPrototype())
@@ -839,7 +839,7 @@ C4PropertyName C4PropList::GetPropertyP(C4PropertyName n) const
 
 int32_t C4PropList::GetPropertyBool(C4PropertyName n, bool default_val) const
 {
-	C4String * k = &Strings.P[n];
+	C4String * k = &C4StringTable::Active().P[n];
 	if (Properties.Has(k))
 	{
 		return Properties.Get(k).Value.getBool();
@@ -853,7 +853,7 @@ int32_t C4PropList::GetPropertyBool(C4PropertyName n, bool default_val) const
 
 int32_t C4PropList::GetPropertyInt(C4PropertyName n, int32_t default_val) const
 {
-	C4String * k = &Strings.P[n];
+	C4String * k = &C4StringTable::Active().P[n];
 	if (Properties.Has(k))
 	{
 		return Properties.Get(k).Value.getInt();
@@ -867,7 +867,7 @@ int32_t C4PropList::GetPropertyInt(C4PropertyName n, int32_t default_val) const
 
 C4PropList *C4PropList::GetPropertyPropList(C4PropertyName n) const
 {
-	C4String * k = &Strings.P[n];
+	C4String * k = &C4StringTable::Active().P[n];
 	if (Properties.Has(k))
 	{
 		return Properties.Get(k).Value.getPropList();
@@ -939,7 +939,7 @@ C4String * C4PropList::EnumerateOwnFuncs(C4String * prev) const
 void C4PropList::SetPropertyByS(C4String * k, const C4Value & to)
 {
 	assert(!constant);
-	if (k == &Strings.P[P_Prototype])
+	if (k == &C4StringTable::Active().P[P_Prototype])
 	{
 		C4PropList * newpt = to.getPropList();
 		for(C4PropList * it = newpt; it; it = it->GetPrototype())
@@ -959,7 +959,7 @@ void C4PropList::SetPropertyByS(C4String * k, const C4Value & to)
 
 void C4PropList::ResetProperty(C4String * k)
 {
-	if (k == &Strings.P[P_Prototype])
+	if (k == &C4StringTable::Active().P[P_Prototype])
 		prototype.Set0();
 	else
 		Properties.Remove(k);

@@ -140,7 +140,7 @@ std::string C4Value::GetDataString(int depth, const C4PropListStatic *ignore_ref
 		return Data ? "true" : "false";
 	case C4V_PropList:
 	{
-		if (Data.PropList == ScriptEngine.GetPropList())
+		if (Data.PropList == C4AulScriptEngine::Active().GetPropList())
 			return "Global";
 		C4Object * Obj = Data.PropList->GetObject();
 		if (Obj == Data.PropList)
@@ -392,7 +392,7 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			std::string s;
 			C4Value temp;
 			pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
-			if (!::ScriptEngine.GetGlobalConstant(s.c_str(), &temp))
+			if (!C4AulScriptEngine::Active().GetGlobalConstant(s.c_str(), &temp))
 				pComp->excCorrupt("Cannot find global constant %s", s.c_str());
 			while(pComp->Separator(StdCompiler::SEP_PART))
 			{
@@ -400,7 +400,7 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 				if (!p)
 					pComp->excCorrupt("static proplist %s is not a proplist anymore", s.c_str());
 				pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
-				C4String * c4s = ::Strings.FindString(s.c_str());
+				C4String * c4s = C4StringTable::Active().FindString(s.c_str());
 				if (!c4s || !p->GetPropertyByS(c4s, &temp))
 					pComp->excCorrupt("Cannot find property %s in %s", s.c_str(), GetDataString().c_str());
 			}
@@ -416,24 +416,24 @@ void C4Value::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			s = Data.Str->GetData();
 		pComp->Value(s);
 		if (deserializing)
-			SetString(::Strings.RegString(std::move(s)));
+			SetString(C4StringTable::Active().RegString(std::move(s)));
 		break;
 	}
 
 	// FIXME: remove these three once Game.txt were re-saved with current version
 	case 'c':
 		if (deserializing)
-			Set(ScriptEngine.GameScript.ScenPropList);
+			Set(C4AulScriptEngine::Active().GameScript.ScenPropList);
 		break;
 
 	case 't':
 		if (deserializing)
-			Set(ScriptEngine.GameScript.ScenPrototype);
+			Set(C4AulScriptEngine::Active().GameScript.ScenPrototype);
 		break;
 
 	case 'g':
 		if (deserializing)
-			SetPropList(ScriptEngine.GetPropList());
+			SetPropList(C4AulScriptEngine::Active().GetPropList());
 		break;
 
 	case 'n':
@@ -634,5 +634,5 @@ void C4Value::LogDeletedObjectWarning(C4PropList * p)
 		LogF("Warning: using deleted object (#%d) (%s)!", p->GetPropListNumbered()->Number, p->GetName());
 	else
 		LogF("Warning: using deleted proplist %p (%s)!", static_cast<void*>(p), p->GetName());
-	ScriptEngine.AulExec.LogCallStack();
+	C4AulScriptEngine::Active().AulExec.LogCallStack();
 }

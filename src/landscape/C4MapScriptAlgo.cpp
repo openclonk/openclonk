@@ -195,7 +195,7 @@ bool C4MapScriptAlgo::GetXYProps(const C4PropList *props, C4PropertyName k, int3
 	// Evaluate property named "k" in proplist props to store two numbers in out_xy:
 	// If props->k is a single integer, fill both numbers in out_xy with it
 	// If props->k is an array, check that it contains two numbers and store them in out_xy
-	if (!props->HasProperty(&Strings.P[k]))
+	if (!props->HasProperty(&C4StringTable::Active().P[k]))
 	{
 		if (zero_defaults) out_xy[0] = out_xy[1] = 0;
 		return false;
@@ -205,7 +205,7 @@ bool C4MapScriptAlgo::GetXYProps(const C4PropList *props, C4PropertyName k, int3
 	if ((arr = val.getArray()))
 	{
 		if (arr->GetSize() != 2)
-			throw C4AulExecError(FormatString(R"(C4MapScriptAlgo: Expected either integer or array with two integer elements in property "%s".)", Strings.P[k].GetCStr()).c_str());
+			throw C4AulExecError(FormatString(R"(C4MapScriptAlgo: Expected either integer or array with two integer elements in property "%s".)", C4StringTable::Active().P[k].GetCStr()).c_str());
 		out_xy[0] = arr->GetItem(0).getInt();
 		out_xy[1] = arr->GetItem(1).getInt();
 	}

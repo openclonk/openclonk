@@ -18,6 +18,8 @@
 #include <gtest/gtest.h>
 #include <iostream>
 
+#include "script/C4Aul.h"
+#include "script/C4StringTable.h"
 #include "script/C4Value.h"
 
 inline std::ostream &operator<<(std::ostream &os, const C4Value &val)
@@ -28,6 +30,9 @@ inline std::ostream &operator<<(std::ostream &os, const C4Value &val)
 class AulTest : public ::testing::Test
 {
 protected:
+	C4StringTable Strings;
+	C4AulScriptEngine ScriptEngine;
+
 	C4Value RunCode(const std::string &code);
 	C4Value RunScript(const std::string &code);
 	C4Value RunExpr(const std::string &expr);
@@ -64,7 +69,7 @@ namespace aul_test {
 		template<class T0, class T1, class ...T>
 		inline void _setItems(C4PropList *p, T0 &&k, T1 &&v, T &&...t)
 		{
-			p->SetPropertyByS(::Strings.RegString(k), v);
+			p->SetPropertyByS(C4StringTable::Active().RegString(k), v);
 			_setItems(p, std::forward<T>(t)...);
 		}
 

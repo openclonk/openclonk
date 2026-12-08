@@ -914,7 +914,7 @@ struct ServerState
 				SendError(fd, id_prefix, "missing 'code' field");
 				return;
 			}
-			C4PropList *target = ::ScriptEngine.GetPropList();
+			C4PropList *target = C4AulScriptEngine::Active().GetPropList();
 			if (auto obj_num = req.GetInt("obj"))
 			{
 				C4Object *obj = ::Objects.SafeObjectPointer(static_cast<int32_t>(*obj_num));
@@ -928,7 +928,7 @@ struct ServerState
 			const bool parse_fn = (code.find(';') != std::string::npos);
 			std::string script = parse_fn ? ("func _() { " + code + "; }") : code;
 			LogDeltaCapture log_cap;
-			C4Value result = ScriptEngine.AulExec.DirectExec(target, script.c_str(), "control-socket", false, nullptr, parse_fn);
+			C4Value result = C4AulScriptEngine::Active().AulExec.DirectExec(target, script.c_str(), "control-socket", false, nullptr, parse_fn);
 			LogDelta delta = log_cap.Finish();
 			const bool ok = delta.errors.empty();
 			std::ostringstream os;

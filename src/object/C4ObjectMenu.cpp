@@ -64,7 +64,7 @@ bool C4ObjectMenu::IsCloseDenied()
 			if (Object) fResult = !!Object->Call(PSF_MenuQueryCancel, &pars);
 		}
 		else if (eCallbackType == CB_Scenario)
-			fResult = !!ScriptEngine.GameScript.Call(PSF_MenuQueryCancel, &pars);
+			fResult = !!C4AulScriptEngine::Active().GameScript.Call(PSF_MenuQueryCancel, &pars);
 		CloseQuerying = false;
 		if (fResult) return true;
 	}
@@ -103,7 +103,7 @@ void C4ObjectMenu::OnSelectionChanged(int32_t iNewSelection)
 		if (eCallbackType == CB_Object && Object)
 			Object->Call(PSF_MenuSelection, &pars);
 		else if (eCallbackType == CB_Scenario)
-			ScriptEngine.GameScript.Call(PSF_MenuSelection, &pars);
+			C4AulScriptEngine::Active().GameScript.Call(PSF_MenuSelection, &pars);
 	}
 }
 
@@ -306,7 +306,7 @@ bool C4ObjectMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 
 	case CB_Scenario:
 		// Object menu with scenario script callback
-		ScriptEngine.AulExec.DirectExec(nullptr, szCommand, "MenuCommand");
+		C4AulScriptEngine::Active().AulExec.DirectExec(nullptr, szCommand, "MenuCommand");
 		break;
 
 	case CB_None:

@@ -24,10 +24,10 @@
  * mape. We cannot link the full implementation since it would introduce
  * a dependency on C4Game, and therefore the rest of the engine. */
 
-C4Def::C4Def(): Script(), C4PropListStatic(ScriptEngine.GetPropList(), nullptr, nullptr)
+C4Def::C4Def(): Script(), C4PropListStatic(C4AulScriptEngine::Active().GetPropList(), nullptr, nullptr)
 {
         Script.SetDef(this);
-	assert(ScriptEngine.GetPropList());
+	assert(C4AulScriptEngine::Active().GetPropList());
 	Graphics.pDef = this;
 
 	Next = nullptr;
@@ -109,9 +109,9 @@ bool C4Def::Load(C4Group& hGroup, StdMeshSkeletonLoader& loader, uint32_t dwLoad
 	// Assume ID has been set already!
 
 	// Register with script engine
-	::ScriptEngine.RegisterGlobalConstant(id.ToString(), C4VPropList(this));
-	ParentKeyName = ::Strings.RegString(id.ToString());
-	Script.Reg2List(&::ScriptEngine);
+	C4AulScriptEngine::Active().RegisterGlobalConstant(id.ToString(), C4VPropList(this));
+	ParentKeyName = C4StringTable::Active().RegString(id.ToString());
+	Script.Reg2List(&C4AulScriptEngine::Active());
 
 	if(!Script.Load(hGroup, "Script.c", nullptr, nullptr))
 	{

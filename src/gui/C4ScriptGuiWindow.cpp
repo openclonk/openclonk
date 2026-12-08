@@ -310,21 +310,21 @@ C4ScriptGuiWindowProperty::~C4ScriptGuiWindowProperty()
 
 void C4ScriptGuiWindowProperty::SetInt(int32_t to, C4String *tag)
 {
-	if (!tag) tag = &Strings.P[P_Std];
+	if (!tag) tag = &C4StringTable::Active().P[P_Std];
 	taggedProperties[tag] = Prop();
 	current = &taggedProperties[tag];
 	current->d = to;
 }
 void C4ScriptGuiWindowProperty::SetFloat(float to, C4String *tag)
 {
-	if (!tag) tag = &Strings.P[P_Std];
+	if (!tag) tag = &C4StringTable::Active().P[P_Std];
 	taggedProperties[tag] = Prop();
 	current = &taggedProperties[tag];
 	current->f = to;
 }
 void C4ScriptGuiWindowProperty::SetNull(C4String *tag)
 {
-	if (!tag) tag = &Strings.P[P_Std];
+	if (!tag) tag = &C4StringTable::Active().P[P_Std];
 	taggedProperties[tag] = Prop();
 	current = &taggedProperties[tag];
 	current->data = nullptr;
@@ -358,7 +358,7 @@ void C4ScriptGuiWindowProperty::CleanUpAll()
 	for (auto & taggedProperty : taggedProperties)
 	{
 		CleanUp(taggedProperty.second);
-		if (taggedProperty.first != &Strings.P[P_Std])
+		if (taggedProperty.first != &C4StringTable::Active().P[P_Std])
 			taggedProperty.first->DecRef();
 	}
 }
@@ -429,8 +429,8 @@ const C4Value C4ScriptGuiWindowProperty::ToC4Value()
 			if (prop.strBuf)
 			{
 				// string existing?
-				C4String *s = Strings.FindString(prop.strBuf->c_str());
-				if (!s) s = Strings.RegString(prop.strBuf->c_str());
+				C4String *s = C4StringTable::Active().FindString(prop.strBuf->c_str());
+				if (!s) s = C4StringTable::Active().RegString(prop.strBuf->c_str());
 				val = C4Value(s);
 			}
 			break;
@@ -485,7 +485,7 @@ void C4ScriptGuiWindowProperty::Set(const C4Value &value, C4String *tag)
 	if (taggedProperties.count(tag))
 		CleanUp(taggedProperties[tag]);
 	else // new tag, retain the proplist if not standard
-		if (tag != &Strings.P[P_Std])
+		if (tag != &C4StringTable::Active().P[P_Std])
 			tag->IncRef();
 
 	taggedProperties[tag] = Prop();
@@ -878,7 +878,7 @@ C4Value C4ScriptGuiWindow::PositionToC4Value(C4ScriptGuiWindowPropertyName::type
 	{
 		C4String *tag = taggedProperty.first;
 		std::string buf = FormatString("%f%%%+fem", 100.0f * taggedProperty.second.f, absolute.taggedProperties[tag].f);
-		C4String *propString = Strings.RegString(buf.c_str());
+		C4String *propString = C4StringTable::Active().RegString(buf.c_str());
 
 		if (onlyStdTag)
 			return C4Value(propString);
@@ -1006,7 +1006,7 @@ const C4Value C4ScriptGuiWindow::ToC4Value()
 		if (!childName)
 		{
 			std::string childNameBuf = FormatString("_child_%03d", ++childIndex);
-			childName = Strings.RegString(childNameBuf.c_str());
+			childName = C4StringTable::Active().RegString(childNameBuf.c_str());
 		}
 		proplist->SetPropertyByS(childName, val);
 	}
@@ -1026,7 +1026,7 @@ bool C4ScriptGuiWindow::CreateFromPropList(C4PropList *proplist, bool resetStdTa
 	// We take ownership here. Automatically destroy the object when we're done.
 	std::unique_ptr<C4ValueArray> properties(proplist->GetProperties());
 	properties->SortStrings();
-	C4String *stdTag = &Strings.P[P_Std];
+	C4String *stdTag = &C4StringTable::Active().P[P_Std];
 	const int32_t propertySize = properties->GetSize();
 	for (int32_t i = 0; i < propertySize; ++i)
 	{
@@ -1037,65 +1037,65 @@ bool C4ScriptGuiWindow::CreateFromPropList(C4PropList *proplist, bool resetStdTa
 		C4Value property;
 		proplist->GetPropertyByS(key, &property);
 
-		if(&Strings.P[P_Left] == key)
+		if(&C4StringTable::Active().P[P_Left] == key)
 		{
 			SetPositionStringProperties(property, C4ScriptGuiWindowPropertyName::relLeft, C4ScriptGuiWindowPropertyName::left, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if(&Strings.P[P_Top] == key)
+		else if(&C4StringTable::Active().P[P_Top] == key)
 		{
 			SetPositionStringProperties(property, C4ScriptGuiWindowPropertyName::relTop, C4ScriptGuiWindowPropertyName::top, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if(&Strings.P[P_Right] == key)
+		else if(&C4StringTable::Active().P[P_Right] == key)
 		{
 			SetPositionStringProperties(property, C4ScriptGuiWindowPropertyName::relRight, C4ScriptGuiWindowPropertyName::right, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if(&Strings.P[P_Bottom] == key)
+		else if(&C4StringTable::Active().P[P_Bottom] == key)
 		{
 			SetPositionStringProperties(property, C4ScriptGuiWindowPropertyName::relBottom, C4ScriptGuiWindowPropertyName::bottom, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if (&Strings.P[P_Margin] == key)
+		else if (&C4StringTable::Active().P[P_Margin] == key)
 		{
 			SetMarginProperties(property, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if(&Strings.P[P_BackgroundColor] == key)
+		else if(&C4StringTable::Active().P[P_BackgroundColor] == key)
 			props[C4ScriptGuiWindowPropertyName::backgroundColor].Set(property, stdTag);
-		else if(&Strings.P[P_Target] == key)
+		else if(&C4StringTable::Active().P[P_Target] == key)
 			target = property.getObj();
-		else if(&Strings.P[P_Symbol] == key)
+		else if(&C4StringTable::Active().P[P_Symbol] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::symbolDef].Set(property, stdTag);
 			props[C4ScriptGuiWindowPropertyName::symbolObject].Set(property, stdTag);
 		}
-		else if(&Strings.P[P_Decoration] == key)
+		else if(&C4StringTable::Active().P[P_Decoration] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::frameDecoration].Set(property, stdTag);
 		}
-		else if(&Strings.P[P_Text] == key)
+		else if(&C4StringTable::Active().P[P_Text] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::text].Set(property, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if (&Strings.P[P_GraphicsName] == key)
+		else if (&C4StringTable::Active().P[P_GraphicsName] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::symbolGraphicsName].Set(property, stdTag);
 		}
-		else if (&Strings.P[P_Tooltip] == key)
+		else if (&C4StringTable::Active().P[P_Tooltip] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::tooltip].Set(property, stdTag);
 		}
-		else if(&Strings.P[P_Prototype] == key)
+		else if(&C4StringTable::Active().P[P_Prototype] == key)
 			; // do nothing
-		else if (&Strings.P[P_Mode] == key) // note that "Mode" is abused here for saving whether we have mouse focus
+		else if (&C4StringTable::Active().P[P_Mode] == key) // note that "Mode" is abused here for saving whether we have mouse focus
 		{
 			if (isLoading)
 				currentMouseState = property.getInt();
 		}
-		else if(&Strings.P[P_ID] == key)
+		else if(&C4StringTable::Active().P[P_ID] == key)
 		{
 			// setting IDs is only valid for subwindows or when loading savegames!
 			if (parent && !isMainWindow)
@@ -1110,23 +1110,23 @@ bool C4ScriptGuiWindow::CreateFromPropList(C4PropList *proplist, bool resetStdTa
 				if (isLoading)
 					id = property.getInt();
 		}
-		else if (&Strings.P[P_OnClick] == key)
+		else if (&C4StringTable::Active().P[P_OnClick] == key)
 		{
 			MenuDebugLogF("Adding new action, I am window %d with parent %d", id, static_cast<C4ScriptGuiWindow*>(parent)->id);
 			props[C4ScriptGuiWindowPropertyName::onClickAction].Set(property, stdTag);
 		}
-		else if(&Strings.P[P_OnMouseIn] == key)
+		else if(&C4StringTable::Active().P[P_OnMouseIn] == key)
 			props[C4ScriptGuiWindowPropertyName::onMouseInAction].Set(property, stdTag);
-		else if(&Strings.P[P_OnMouseOut] == key)
+		else if(&C4StringTable::Active().P[P_OnMouseOut] == key)
 			props[C4ScriptGuiWindowPropertyName::onMouseOutAction].Set(property, stdTag);
-		else if(&Strings.P[P_OnClose] == key)
+		else if(&C4StringTable::Active().P[P_OnClose] == key)
 			props[C4ScriptGuiWindowPropertyName::onCloseAction].Set(property, stdTag);
-		else if(&Strings.P[P_Style] == key)
+		else if(&C4StringTable::Active().P[P_Style] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::style].Set(property, stdTag);
 			layoutUpdateRequired = true;
 		}
-		else if(&Strings.P[P_Priority] == key)
+		else if(&C4StringTable::Active().P[P_Priority] == key)
 		{
 			props[C4ScriptGuiWindowPropertyName::priority].Set(property, stdTag);
 			layoutUpdateRequired = true;
@@ -1134,9 +1134,9 @@ bool C4ScriptGuiWindow::CreateFromPropList(C4PropList *proplist, bool resetStdTa
 			if (parent)
 				parent->ChildChangedPriority(this);
 		}
-		else if(&Strings.P[P_Player] == key)
+		else if(&C4StringTable::Active().P[P_Player] == key)
 			props[C4ScriptGuiWindowPropertyName::player].Set(property, stdTag);
-		else if(&Strings.P[P_Scale] == key)
+		else if(&C4StringTable::Active().P[P_Scale] == key)
 		{
 			scale = property.getInt() > 0 ? Clamp<int32_t>(property.getInt(), 10, 1000) : 100;
 			layoutUpdateRequired = true;

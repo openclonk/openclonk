@@ -459,7 +459,7 @@ int C4Effect::CallTimer(int time)
 	{
 		// Script error: remove the timer.
 		// TODO: The error message is printed after the stack trace. No way around that currently.
-		::ScriptEngine.GetErrorHandler()->OnError(e.what());
+		C4AulScriptEngine::Active().GetErrorHandler()->OnError(e.what());
 		// => Removing effect { ... }
 		DebugLogF(" Removing %s", C4Value(this).GetDataString(3).c_str());
 	}
@@ -579,7 +579,7 @@ void C4Effect::CompileFunc(StdCompiler *pComp, C4PropList * Owner, C4ValueNumber
 		pComp->Value(mkParAdapt(s, StdCompiler::RCT_ID));
 		// An Object trumps a definition as command target
 		if (!nptr)
-			if (!::ScriptEngine.GetGlobalConstant(s.c_str(), &CommandTarget))
+			if (!C4AulScriptEngine::Active().GetGlobalConstant(s.c_str(), &CommandTarget))
 				CommandTarget.Set0();
 	}
 	pComp->Separator();
@@ -603,9 +603,9 @@ void C4Effect::CompileFunc(StdCompiler *pComp, C4PropList * Owner, C4ValueNumber
 
 void C4Effect::SetPropertyByS(C4String * k, const C4Value & to)
 {
-	if (k >= &Strings.P[0] && k < &Strings.P[P_LAST])
+	if (k >= &C4StringTable::Active().P[0] && k < &C4StringTable::Active().P[P_LAST])
 	{
-		switch(k - &Strings.P[0])
+		switch(k - &C4StringTable::Active().P[0])
 		{
 			case P_Name:
 				if (!to.getStr() || !*to.getStr()->GetCStr())
@@ -630,9 +630,9 @@ void C4Effect::SetPropertyByS(C4String * k, const C4Value & to)
 
 void C4Effect::ResetProperty(C4String * k)
 {
-	if (k >= &Strings.P[0] && k < &Strings.P[P_LAST])
+	if (k >= &C4StringTable::Active().P[0] && k < &C4StringTable::Active().P[P_LAST])
 	{
-		switch(k - &Strings.P[0])
+		switch(k - &C4StringTable::Active().P[0])
 		{
 			case P_Name:
 				throw C4AulExecError("effect: Name has to be a nonempty string");
@@ -653,9 +653,9 @@ void C4Effect::ResetProperty(C4String * k)
 
 bool C4Effect::GetPropertyByS(const C4String *k, C4Value *pResult) const
 {
-	if (k >= &Strings.P[0] && k < &Strings.P[P_LAST])
+	if (k >= &C4StringTable::Active().P[0] && k < &C4StringTable::Active().P[P_LAST])
 	{
-		switch(k - &Strings.P[0])
+		switch(k - &C4StringTable::Active().P[0])
 		{
 			case P_Name: return C4PropListNumbered::GetPropertyByS(k, pResult);
 			case P_Priority: *pResult = C4VInt(Abs(iPriority)); return true;
@@ -674,11 +674,11 @@ C4ValueArray * C4Effect::GetProperties() const
 	int i;
 	i = a->GetSize();
 	a->SetSize(i + 5);
-	(*a)[i++] = C4VString(&::Strings.P[P_Name]);
-	(*a)[i++] = C4VString(&::Strings.P[P_Priority]);
-	(*a)[i++] = C4VString(&::Strings.P[P_Interval]);
-	(*a)[i++] = C4VString(&::Strings.P[P_CommandTarget]);
-	(*a)[i++] = C4VString(&::Strings.P[P_Target]);
-	(*a)[i++] = C4VString(&::Strings.P[P_Time]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_Name]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_Priority]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_Interval]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_CommandTarget]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_Target]);
+	(*a)[i++] = C4VString(&C4StringTable::Active().P[P_Time]);
 	return a;
 }

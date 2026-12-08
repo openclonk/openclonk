@@ -472,7 +472,7 @@ void C4Viewport::Execute()
 	cgo.Set(target,DrawX,DrawY,float(ViewWdt)/Zoom,float(ViewHgt)/Zoom,GetViewX(),GetViewY(),Zoom);
 	Application.pDraw->PrepareRendering(target);
 	// Load script uniforms from Global.Uniforms
-	auto uniform_pop = Application.pDraw->scriptUniform.Push(ScriptEngine.GameScript.ScenPropList.getPropList());
+	auto uniform_pop = Application.pDraw->scriptUniform.Push(C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList());
 	// Do not spoil game contents on owner-less viewport
 	bool draw_game = true;
 	if (Player == NO_OWNER)

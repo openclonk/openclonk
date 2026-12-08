@@ -86,7 +86,7 @@ void C4ScriptHost::UnlinkOwnedFunctions()
 		C4PropList *parent = func->Parent;
 		if (parent == GetPropList())
 			continue;
-		assert(parent == &::ScriptEngine);
+		assert(parent == &C4AulScriptEngine::Active());
 		C4Value v;
 		parent->GetPropertyByS(func->Name, &v);
 		if (v.getFunction() == func)
@@ -280,7 +280,7 @@ C4PropListStatic * C4ExtraScriptHost::GetPropList()
 
 /*--- C4ScenarioObjectsScriptHost ---*/
 
-C4ScenarioObjectsScriptHost::C4ScenarioObjectsScriptHost() : C4ExtraScriptHost(::Strings.RegString("ScenarioObjects"))
+C4ScenarioObjectsScriptHost::C4ScenarioObjectsScriptHost() : C4ExtraScriptHost(C4StringTable::Active().RegString("ScenarioObjects"))
 {
 	// Note that "ScenarioObjects" is a fake key name under which you cannot access this prop list from script.
 	// It's just given to have a proper name when script errors are reported.
@@ -336,12 +336,12 @@ class C4PropListScen: public C4PropListStatic
 public:
 	C4PropListScen(const C4PropListStatic * parent, C4String * key): C4PropListStatic(nullptr, parent, key)
 	{
-		C4PropList * proto = C4PropList::NewStatic(ScriptEngine.GetPropList(), this, &::Strings.P[P_Prototype]);
-		C4PropListStatic::SetPropertyByS(&::Strings.P[P_Prototype], C4VPropList(proto));
+		C4PropList * proto = C4PropList::NewStatic(C4AulScriptEngine::Active().GetPropList(), this, &C4StringTable::Active().P[P_Prototype]);
+		C4PropListStatic::SetPropertyByS(&C4StringTable::Active().P[P_Prototype], C4VPropList(proto));
 	}
 	void SetPropertyByS(C4String * k, const C4Value & to) override
 	{
-		if (k == &Strings.P[P_Prototype])
+		if (k == &C4StringTable::Active().P[P_Prototype])
 		{
 			DebugLog("ERROR: Attempt to set Scenario.Prototype.");
 			return;
@@ -357,23 +357,23 @@ C4GameScriptHost::~C4GameScriptHost() = default;
 
 bool C4GameScriptHost::Load(C4Group & g, const char * f, const char * l, C4LangStringTable * t)
 {
-	assert(ScriptEngine.GetPropList());
-	C4PropListStatic * pScen = new C4PropListScen(nullptr, &::Strings.P[P_Scenario]);
+	assert(C4AulScriptEngine::Active().GetPropList());
+	C4PropListStatic * pScen = new C4PropListScen(nullptr, &C4StringTable::Active().P[P_Scenario]);
 	ScenPropList.SetPropList(pScen);
-	::ScriptEngine.RegisterGlobalConstant("Scenario", ScenPropList);
+	C4AulScriptEngine::Active().RegisterGlobalConstant("Scenario", ScenPropList);
 	ScenPrototype.SetPropList(pScen->GetPrototype());
-	Reg2List(&ScriptEngine);
+	Reg2List(&C4AulScriptEngine::Active());
 	return C4ScriptHost::Load(g, f, l, t);
 }
 
 bool C4GameScriptHost::LoadData(const char * f, const char * d, C4LangStringTable * t)
 {
-	assert(ScriptEngine.GetPropList());
-	C4PropListStatic * pScen = new C4PropListScen(nullptr, &::Strings.P[P_Scenario]);
+	assert(C4AulScriptEngine::Active().GetPropList());
+	C4PropListStatic * pScen = new C4PropListScen(nullptr, &C4StringTable::Active().P[P_Scenario]);
 	ScenPropList.SetPropList(pScen);
-	::ScriptEngine.RegisterGlobalConstant("Scenario", ScenPropList);
+	C4AulScriptEngine::Active().RegisterGlobalConstant("Scenario", ScenPropList);
 	ScenPrototype.SetPropList(pScen->GetPrototype());
-	Reg2List(&ScriptEngine);
+	Reg2List(&C4AulScriptEngine::Active());
 	return C4ScriptHost::LoadData(f, d, t);
 }
 

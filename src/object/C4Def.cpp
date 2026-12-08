@@ -354,10 +354,10 @@ void C4Def::CompileFunc(StdCompiler *pComp)
 
 //-------------------------------- C4Def -------------------------------------------------------
 
-C4Def::C4Def(): Script(), C4PropListStatic(ScriptEngine.GetPropList(), nullptr, nullptr)
+C4Def::C4Def(): Script(), C4PropListStatic(C4AulScriptEngine::Active().GetPropList(), nullptr, nullptr)
 {
 	Script.SetDef(this);
-	assert(ScriptEngine.GetPropList());
+	assert(C4AulScriptEngine::Active().GetPropList());
 	Graphics.pDef = this;
 	Default();
 }
@@ -461,8 +461,8 @@ bool C4Def::Load(C4Group &hGroup,
 	Application.Languages.LoadComponentHost(&StringTable, hGroup, C4CFN_ScriptStringTbl, szLanguage);
 
 	// Register ID with script engine
-	::ScriptEngine.RegisterGlobalConstant(id.ToString(), C4VPropList(this));
-	ParentKeyName = ::Strings.RegString(id.ToString());
+	C4AulScriptEngine::Active().RegisterGlobalConstant(id.ToString(), C4VPropList(this));
+	ParentKeyName = C4StringTable::Active().RegString(id.ToString());
 
 	// Read script
 	if (dwLoadWhat & C4D_Load_Script) LoadScript(hGroup, szLanguage);
@@ -601,7 +601,7 @@ bool C4Def::LoadGraphics(C4Group &hGroup, StdMeshSkeletonLoader &loader)
 void C4Def::LoadScript(C4Group &hGroup, const char* szLanguage)
 {
 	// reg script to engine
-	Script.Reg2List(&::ScriptEngine);
+	Script.Reg2List(&C4AulScriptEngine::Active());
 	// Load script
 	Script.Load(hGroup, C4CFN_Script, szLanguage, &StringTable);
 }
@@ -731,7 +731,7 @@ void C4Def::ResetIncludeDependencies()
 C4PropList *C4Def::GetActionByName(const char *actname)
 {
 	if (!actname) return nullptr;
-	C4String * actname_str = Strings.RegString(actname);
+	C4String * actname_str = C4StringTable::Active().RegString(actname);
 	actname_str->IncRef();
 	C4PropList *r = GetActionByName(actname_str);
 	actname_str->DecRef();
@@ -742,7 +742,7 @@ C4PropList *C4Def::GetActionByName(C4String *actname)
 {
 	assert(actname);
 	// If we get the null string or ActIdle by name, return nullptr action
-	if (!actname || actname == &Strings.P[P_Idle]) return nullptr;
+	if (!actname || actname == &C4StringTable::Active().P[P_Idle]) return nullptr;
 	// otherwise, query actmap
 	C4Value ActMap; GetProperty(P_ActMap, &ActMap);
 	if (!ActMap.getPropList()) return nullptr;

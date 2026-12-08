@@ -209,16 +209,16 @@ public:
 
 	// helper functions to get dynamic properties from other parts of the engine
 	bool GetProperty(C4PropertyName k, C4Value *pResult) const
-	{ return GetPropertyByS(&Strings.P[k], pResult); }
+	{ return GetPropertyByS(&C4StringTable::Active().P[k], pResult); }
 	C4String * GetPropertyStr(C4PropertyName k) const;
 	C4ValueArray * GetPropertyArray(C4PropertyName n) const;
 	C4AulFunc * GetFunc(C4PropertyName k) const
-	{ return GetFunc(&Strings.P[k]); }
+	{ return GetFunc(&C4StringTable::Active().P[k]); }
 	C4AulFunc * GetFunc(C4String * k) const;
 	C4AulFunc * GetFunc(const char * k) const;
 	C4String * EnumerateOwnFuncs(C4String * prev = nullptr) const;
 	C4Value Call(C4PropertyName k, C4AulParSet *pPars=nullptr, bool fPassErrors=false)
-	{ return Call(&Strings.P[k], pPars, fPassErrors); }
+	{ return Call(&C4StringTable::Active().P[k], pPars, fPassErrors); }
 	C4Value Call(C4String * k, C4AulParSet *pPars=nullptr, bool fPassErrors=false);
 	C4Value Call(const char * k, C4AulParSet *pPars=nullptr, bool fPassErrors=false);
 	C4PropertyName GetPropertyP(C4PropertyName k) const;
@@ -228,7 +228,7 @@ public:
 	bool HasProperty(C4String * k) const { return Properties.Has(k); }
 	// not allowed on frozen proplists
 	void SetProperty(C4PropertyName k, const C4Value & to)
-	{ SetPropertyByS(&Strings.P[k], to); }
+	{ SetPropertyByS(&C4StringTable::Active().P[k], to); }
 
 	static C4PropList * New(C4PropList * prototype = nullptr);
 	static C4PropListStatic * NewStatic(C4PropList * prototype, const C4PropListStatic * parent, C4String * key);

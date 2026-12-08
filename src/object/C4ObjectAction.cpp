@@ -309,7 +309,7 @@ bool C4Object::SetActionByName(C4String *ActName,
 {
 	assert(ActName);
 	// If we get the null string or ActIdle by name, set ActIdle
-	if (!ActName || ActName == &Strings.P[P_Idle])
+	if (!ActName || ActName == &C4StringTable::Active().P[P_Idle])
 		return SetAction(nullptr,nullptr,nullptr,iCalls,fForce);
 	C4Value ActMap; GetProperty(P_ActMap, &ActMap);
 	if (!ActMap.getPropList()) return false;
@@ -322,7 +322,7 @@ bool C4Object::SetActionByName(const char * szActName,
                                C4Object *pTarget, C4Object *pTarget2,
                                int32_t iCalls, bool fForce)
 {
-	C4String * ActName = Strings.RegString(szActName);
+	C4String * ActName = C4StringTable::Active().RegString(szActName);
 	ActName->IncRef();
 	bool r = SetActionByName(ActName, pTarget, pTarget2, iCalls, fForce);
 	ActName->DecRef();
@@ -1312,7 +1312,7 @@ void C4Object::ExecAction()
 				if (!next_action)
 					Action.Phase = 0;
 				// set new action if it's not Hold
-				else if (next_action == &Strings.P[P_Hold])
+				else if (next_action == &C4StringTable::Active().P[P_Hold])
 				{
 					Action.Phase = pActionDef->GetPropertyInt(P_Length)-1;
 					Action.PhaseDelay = pActionDef->GetPropertyInt(P_Delay)-1;

@@ -115,6 +115,14 @@ class C4GameScriptHost;
 // holds all C4AulScripts
 class C4AulScriptEngine: public C4PropListStaticMember
 {
+	static C4AulScriptEngine *ActiveEngine;
+	struct ActiveGuard
+	{
+		C4AulScriptEngine *Prev;
+		explicit ActiveGuard(C4AulScriptEngine *self) : Prev(ActiveEngine) { ActiveEngine = self; }
+		~ActiveGuard() { ActiveEngine = Prev; }
+	};
+	ActiveGuard Guard{this};
 protected:
 	C4AulFuncMap FuncLookUp;
 	C4AulFunc * GetFirstFunc(const char * Name)
@@ -165,6 +173,8 @@ public:
 
 	C4AulScriptEngine(); // constructor
 	~C4AulScriptEngine() override; // destructor
+	static C4AulScriptEngine &Active() { assert(ActiveEngine); return *ActiveEngine; }
+	static bool HasActive() { return ActiveEngine != nullptr; }
 	void Clear(); // clear data
 	void Link(C4DefList *rDefs); // link and parse all scripts
 	void ReLink(C4DefList *rDefs); // unlink, link and parse all scripts
@@ -203,7 +213,6 @@ public:
 	friend class C4AulDebug;
 };
 
-extern C4AulScriptEngine ScriptEngine;
 void InitCoreFunctionMap(C4AulScriptEngine *pEngine);
 
 #endif

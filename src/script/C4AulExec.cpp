@@ -107,7 +107,7 @@ C4String *C4AulExec::FnTranslate(C4PropList * _this, C4String *text)
 	{ \
 		try \
 		{ \
-			return ::Strings.RegString(s->Translate(k).c_str()); \
+			return C4StringTable::Active().RegString(s->Translate(k).c_str()); \
 		} \
 		catch (C4LangStringTable::NoSuchTranslation &) {} \
 	} \
@@ -117,19 +117,19 @@ C4String *C4AulExec::FnTranslate(C4PropList * _this, C4String *text)
 	// Find correct script: translations of the context if possible, containing script as fallback
 	if (_this && _this->GetDef())
 		ReturnIfTranslationAvailable(&(_this->GetDef()->Script), text->GetCStr());
-	ReturnIfTranslationAvailable(ScriptEngine.AulExec.pCurCtx[0].Func->pOrgScript, text->GetCStr());
+	ReturnIfTranslationAvailable(C4AulScriptEngine::Active().AulExec.pCurCtx[0].Func->pOrgScript, text->GetCStr());
 
 	// No translation available, log
 	DebugLogF(R"(WARNING: Translate: no translation for string "%s")", text->GetCStr());
 	// Trace
-	ScriptEngine.AulExec.LogCallStack();
+	C4AulScriptEngine::Active().AulExec.LogCallStack();
 	return text;
 #undef ReturnIfTranslationAvailable
 }
 
 bool C4AulExec::FnLogCallStack(C4PropList * _this)
 {
-	ScriptEngine.AulExec.LogCallStack();
+	C4AulScriptEngine::Active().AulExec.LogCallStack();
 	return true;
 }
 
@@ -170,7 +170,7 @@ C4Value C4AulExec::Exec(C4AulScriptFunc *pSFunc, C4PropList * p, C4Value *pnPars
 	catch (C4AulError &e)
 	{
 		if (!fPassErrors)
-			::ScriptEngine.GetErrorHandler()->OnError(e.what());
+			C4AulScriptEngine::Active().GetErrorHandler()->OnError(e.what());
 		// Unwind stack
 		// TODO: The stack dump should be passed to the error handler somehow
 		while (pCurCtx > pOldCtx)
@@ -250,7 +250,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 					throw C4AulExecError("syntax error: see above for details");
 
 			case AB_DUP_CONTEXT:
-				PushValue(ScriptEngine.AulExec.GetContext(ScriptEngine.AulExec.GetContextDepth()-2)->Pars[pCPos->Par.i]);
+				PushValue(C4AulScriptEngine::Active().AulExec.GetContext(C4AulScriptEngine::Active().AulExec.GetContextDepth()-2)->Pars[pCPos->Par.i]);
 				break;
 
 			case AB_LOCALN:
@@ -287,10 +287,10 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 			}
 
 			case AB_GLOBALN:
-				PushValue(*::ScriptEngine.GlobalNamed.GetItem(pCPos->Par.i));
+				PushValue(*C4AulScriptEngine::Active().GlobalNamed.GetItem(pCPos->Par.i));
 				break;
 			case AB_GLOBALN_SET:
-				::ScriptEngine.GlobalNamed.GetItem(pCPos->Par.i)->Set(pCurVal[0]);
+				C4AulScriptEngine::Active().GlobalNamed.GetItem(pCPos->Par.i)->Set(pCurVal[0]);
 				break;
 				
 			// prefix
@@ -962,7 +962,7 @@ void C4AulExec::PopContext()
 
 void C4AulProfiler::StartProfiling(C4ScriptHost *pScript)
 {
-	ScriptEngine.AulExec.StartProfiling(pScript);
+	C4AulScriptEngine::Active().AulExec.StartProfiling(pScript);
 	if(pScript)
 		ResetTimes(pScript->GetPropList());
 	else
@@ -971,13 +971,13 @@ void C4AulProfiler::StartProfiling(C4ScriptHost *pScript)
 
 void C4AulProfiler::StopProfiling()
 {
-	if (!ScriptEngine.AulExec.IsProfiling()) return;
-	ScriptEngine.AulExec.StopProfiling();
+	if (!C4AulScriptEngine::Active().AulExec.IsProfiling()) return;
+	C4AulScriptEngine::Active().AulExec.StopProfiling();
 	// collect profiler times
 	C4AulProfiler Profiler;
-	Profiler.CollectEntry(nullptr, ScriptEngine.AulExec.tDirectExecTotal);
-	if(ScriptEngine.AulExec.pProfiledScript)
-		Profiler.CollectTimes(ScriptEngine.AulExec.pProfiledScript->GetPropList());
+	Profiler.CollectEntry(nullptr, C4AulScriptEngine::Active().AulExec.tDirectExecTotal);
+	if(C4AulScriptEngine::Active().AulExec.pProfiledScript)
+		Profiler.CollectTimes(C4AulScriptEngine::Active().AulExec.pProfiledScript->GetPropList());
 	else
 		Profiler.CollectTimes();
 	Profiler.Show();
@@ -1019,7 +1019,7 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 	}
 	// profiler
 	StartDirectExec();
-	C4PropListStatic * script = ScriptEngine.GameScript.GetPropList();
+	C4PropListStatic * script = C4AulScriptEngine::Active().GameScript.GetPropList();
 	if (p && p->IsStatic())
 		script = p->IsStatic();
 	else if (p && p->GetDef())
@@ -1032,12 +1032,12 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 		if (parse_function)
 		{
 			// Expect a full function (e.g. "func foo() { return bar(); }")
-			pFunc->ParseDirectExecFunc(&::ScriptEngine, context);
+			pFunc->ParseDirectExecFunc(&C4AulScriptEngine::Active(), context);
 		}
 		else
 		{
 			// Expect a single statement (e.g. "bar()")
-			pFunc->ParseDirectExecStatement(&::ScriptEngine, context);
+			pFunc->ParseDirectExecStatement(&C4AulScriptEngine::Active(), context);
 		}
 		C4AulParSet Pars;
 		C4Value vRetVal(Exec(pFunc.get(), p, Pars.Par, fPassErrors));
@@ -1049,7 +1049,7 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 	{
 		if(fPassErrors)
 			throw;
-		::ScriptEngine.GetErrorHandler()->OnError(ex.what());
+		C4AulScriptEngine::Active().GetErrorHandler()->OnError(ex.what());
 		LogCallStack();
 		StopDirectExec();
 		return C4VNull;
@@ -1077,17 +1077,17 @@ void C4AulProfiler::CollectTimes(C4PropListStatic * p)
 void C4AulProfiler::ResetTimes()
 {
 	// zero all profiler times of owned functions
-	ResetTimes(::ScriptEngine.GetPropList());
+	ResetTimes(C4AulScriptEngine::Active().GetPropList());
 	// reset sub-scripts
-	for (C4ScriptHost *pScript = ::ScriptEngine.Child0; pScript; pScript = pScript->Next)
+	for (C4ScriptHost *pScript = C4AulScriptEngine::Active().Child0; pScript; pScript = pScript->Next)
 		ResetTimes(pScript->GetPropList());
 }
 
 void C4AulProfiler::CollectTimes()
 {
 	// collect all profiler times of owned functions
-	CollectTimes(::ScriptEngine.GetPropList());
+	CollectTimes(C4AulScriptEngine::Active().GetPropList());
 	// collect sub-scripts
-	for (C4ScriptHost *pScript = ::ScriptEngine.Child0; pScript; pScript = pScript->Next)
+	for (C4ScriptHost *pScript = C4AulScriptEngine::Active().Child0; pScript; pScript = pScript->Next)
 		CollectTimes(pScript->GetPropList());
 }

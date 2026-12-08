@@ -158,12 +158,12 @@ QModelIndex C4ConsoleQtObjectListModel::index(int row, int column, const QModelI
 		// Static entries
 		if (index == IDX_Global)
 		{
-			return createIndex(row, column, static_cast<C4PropList *>(&::ScriptEngine));
+			return createIndex(row, column, static_cast<C4PropList *>(&C4AulScriptEngine::Active()));
 		}
 		else if (index == IDX_Scenario)
 		{
 			// This may create a null pointer entry. That's OK; it's only for the disabled display before the scenario is loaded
-			return createIndex(row, column, static_cast<C4PropList *>(ScriptEngine.GameScript.ScenPropList.getPropList()));
+			return createIndex(row, column, static_cast<C4PropList *>(C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList()));
 		}
 		else
 		{
@@ -205,11 +205,11 @@ QModelIndex C4ConsoleQtObjectListModel::GetModelIndexByItem(C4PropList *item) co
 	if (obj && !obj->Status) return QModelIndex();
 	// Default position for Global and Scenario object
 	int row;
-	if (item == &::ScriptEngine)
+	if (item == &C4AulScriptEngine::Active())
 	{
 		row = IDX_Global;
 	}
-	else if (item == ScriptEngine.GameScript.ScenPropList.getPropList())
+	else if (item == C4AulScriptEngine::Active().GameScript.ScenPropList.getPropList())
 	{
 		row = IDX_Scenario;
 	}

@@ -554,9 +554,20 @@ enum C4PropertyName
 // There is only one Stringtable
 class C4StringTable
 {
+	static C4StringTable *ActiveTable;
+	struct ActiveGuard
+	{
+		C4StringTable *Prev;
+		explicit ActiveGuard(C4StringTable *self) : Prev(ActiveTable) { ActiveTable = self; }
+		~ActiveGuard() { ActiveTable = Prev; }
+	};
+	ActiveGuard Guard{this};
+
 public:
 	C4StringTable();
 	virtual ~C4StringTable();
+
+	static C4StringTable &Active() { assert(ActiveTable); return *ActiveTable; }
 
 	C4String *RegString(std::string String);
 	C4String *RegString(const char * s);
@@ -571,7 +582,5 @@ public:
 	// After the set, so these are destroyed with the set still alive
 	C4String P[P_LAST];
 };
-
-extern C4StringTable Strings;
 
 #endif

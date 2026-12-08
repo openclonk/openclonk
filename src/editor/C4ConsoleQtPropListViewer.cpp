@@ -234,7 +234,7 @@ void C4PropertyDelegateStringEditor::OpenLocalizationDialogue()
 			C4PropList *value_proplist = ::Game.AllocateTranslatedString();
 			if (value.GetType() == C4V_String)
 			{
-				C4String *lang = ::Strings.RegString(lang_code);
+				C4String *lang = C4StringTable::Active().RegString(lang_code);
 				value_proplist->SetPropertyByS(lang, value);
 			}
 			value = C4VPropList(value_proplist);
@@ -284,7 +284,7 @@ void C4PropertyDelegateStringEditor::StoreEditedText()
 			{
 				value_proplist = ::Game.AllocateTranslatedString();
 			}
-			C4String *lang = ::Strings.RegString(lang_code);
+			C4String *lang = C4StringTable::Active().RegString(lang_code);
 			value_proplist->SetPropertyByS(lang, text_value);
 		}
 		else
@@ -401,7 +401,7 @@ bool C4PropertyDelegateString::IsPasteValid(const C4Value &val) const
 		C4PropList *val_p = val.getPropList();
 		if (val_p)
 		{
-			return val_p->GetPropertyStr(P_Function) == &::Strings.P[P_Translate];
+			return val_p->GetPropertyStr(P_Function) == &C4StringTable::Active().P[P_Translate];
 		}
 	}
 	return false;
@@ -597,7 +597,7 @@ QString C4PropertyDelegatePropList::GetDisplayString(const C4Value &v, C4Object 
 		if (pos1 < 0) break; // placeholder not closed
 		// Get child value
 		QString substring = result.mid(pos0+2, pos1-pos0-2);
-		C4RefCntPointer<C4String> psubstring = ::Strings.RegString(substring.toUtf8());
+		C4RefCntPointer<C4String> psubstring = C4StringTable::Active().RegString(substring.toUtf8());
 		if (!data->GetPropertyByS(psubstring.Get(), &cv)) cv.Set0();
 		// Try to display using child delegate
 		QString display_value;
@@ -635,7 +635,7 @@ bool C4PropertyDelegatePropList::IsPasteValid(const C4Value &val) const
 	std::vector< C4String * > properties = info_editorprops->GetUnsortedProperties(nullptr, nullptr);
 	for (C4String *prop_name : properties)
 	{
-		if (prop_name == &::Strings.P[P_Prototype]) continue;
+		if (prop_name == &C4StringTable::Active().P[P_Prototype]) continue;
 		C4Value child_delegate_val;
 		if (!info_editorprops->GetPropertyByS(prop_name, &child_delegate_val)) continue;
 		C4PropertyDelegate *child_delegate = factory->GetDelegateByValue(child_delegate_val);
@@ -730,7 +730,7 @@ bool C4PropertyDelegateEffect::GetPropertyValue(const C4Value &container, C4Stri
 {
 	// Resolve effect by calling script function
 	if (!key) return false;
-	*out_val = ScriptEngine.AulExec.DirectExec(::ScriptEngine.GetPropList(), key->GetCStr(), "resolve effect", false, nullptr);
+	*out_val = C4AulScriptEngine::Active().AulExec.DirectExec(C4AulScriptEngine::Active().GetPropList(), key->GetCStr(), "resolve effect", false, nullptr);
 	return true;
 }
 
@@ -1116,7 +1116,7 @@ C4PropertyDelegateEnum::C4PropertyDelegateEnum(const C4PropertyDelegateFactory *
 			Option option;
 			option.props.SetPropList(props);
 			option.name = props->GetPropertyStr(P_Name);
-			if (!option.name) option.name = ::Strings.RegString("???");
+			if (!option.name) option.name = C4StringTable::Active().RegString("???");
 			option.help = props->GetPropertyStr(P_EditorHelp);
 			option.group = props->GetPropertyStr(P_Group);
 			option.value_key = props->GetPropertyStr(P_ValueKey);
@@ -1686,7 +1686,7 @@ C4PropertyDelegateDef::C4PropertyDelegateDef(const C4PropertyDelegateFactory *fa
 	: C4PropertyDelegateEnum(factory, props)
 {
 	// nil is always an option
-	AddConstOption(empty_name ? empty_name.Get() : ::Strings.RegString("nil"), C4VNull);
+	AddConstOption(empty_name ? empty_name.Get() : C4StringTable::Active().RegString("nil"), C4VNull);
 	// Collect sorted definitions
 	filter_property = props ? props->GetPropertyStr(P_Filter) : nullptr;
 	if (filter_property)
@@ -1699,7 +1699,7 @@ C4PropertyDelegateDef::C4PropertyDelegateDef(const C4PropertyDelegateFactory *fa
 		// Add them
 		for (C4Def *def : defs)
 		{
-			C4RefCntPointer<C4String> option_name = ::Strings.RegString(FormatString("%s (%s)", def->id.ToString(), def->GetName()));
+			C4RefCntPointer<C4String> option_name = C4StringTable::Active().RegString(FormatString("%s (%s)", def->id.ToString(), def->GetName()));
 			AddConstOption(option_name, C4Value(def), nullptr);
 		}
 	}
@@ -1719,11 +1719,11 @@ void C4PropertyDelegateDef::AddDefinitions(C4ConsoleQtDefinitionListModel *def_l
 	{
 		QModelIndex index = def_list_model->index(i, 0, parent);
 		C4Def *def = def_list_model->GetDefByModelIndex(index);
-		C4RefCntPointer<C4String> name = ::Strings.RegString(def_list_model->GetNameByModelIndex(index));
+		C4RefCntPointer<C4String> name = C4StringTable::Active().RegString(def_list_model->GetNameByModelIndex(index));
 		if (def) AddConstOption(name.Get(), C4Value(def), group);
 		if (def_list_model->rowCount(index))
 		{
-			AddDefinitions(def_list_model, index, group ? ::Strings.RegString(FormatString("%s/%s", group->GetCStr(), name->GetCStr()).c_str()) : name.Get());
+			AddDefinitions(def_list_model, index, group ? C4StringTable::Active().RegString(FormatString("%s/%s", group->GetCStr(), name->GetCStr()).c_str()) : name.Get());
 		}
 	}
 }
@@ -1761,7 +1761,7 @@ C4PropertyDelegateObject::C4PropertyDelegateObject(const C4PropertyDelegateFacto
 C4RefCntPointer<C4String> C4PropertyDelegateObject::GetObjectEntryString(C4Object *obj) const
 {
 	// Compose object display string from containment(*), name, position (@x,y) and object number (#n)
-	return ::Strings.RegString(FormatString("%s%s @%d,%d (#%d)", obj->Contained ? "*" : "", obj->GetName(), (int)obj->GetX(), (int)obj->GetY(), (int)obj->Number));
+	return C4StringTable::Active().RegString(FormatString("%s%s @%d,%d (#%d)", obj->Contained ? "*" : "", obj->GetName(), (int)obj->GetX(), (int)obj->GetY(), (int)obj->Number));
 }
 
 void C4PropertyDelegateObject::UpdateObjectList()
@@ -1794,7 +1794,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 	if (has_all_objects_list) num_nearby = max_nearby_objects;
 	// Add actual objects
 	ReserveOptions(1 + num_nearby + !!num_nearby + (has_all_objects_list ? objects.size() : 0));
-	AddConstOption(::Strings.RegString("nil"), C4VNull); // nil is always an option
+	AddConstOption(C4StringTable::Active().RegString("nil"), C4VNull); // nil is always an option
 	if (num_nearby)
 	{
 		// TODO: "Select object" entry
@@ -1802,7 +1802,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 		// Nearby list
 		C4RefCntPointer<C4String> nearby_group;
 		// If there are main objects, Create a subgroup. Otherwise, just put all elements into the main group.
-		if (has_all_objects_list) nearby_group = ::Strings.RegString(LoadResStr("IDS_CNS_NEARBYOBJECTS"));
+		if (has_all_objects_list) nearby_group = C4StringTable::Active().RegString(LoadResStr("IDS_CNS_NEARBYOBJECTS"));
 		for (size_t i = 0; i < num_nearby; ++i)
 		{
 			C4Object *obj = objects_by_distance[i];
@@ -1811,7 +1811,7 @@ void C4PropertyDelegateObject::UpdateObjectList()
 		// All objects
 		if (has_all_objects_list)
 		{
-			C4RefCntPointer<C4String> all_group = ::Strings.RegString(LoadResStr("IDS_CNS_ALLOBJECTS"));
+			C4RefCntPointer<C4String> all_group = C4StringTable::Active().RegString(LoadResStr("IDS_CNS_ALLOBJECTS"));
 			for (C4Object *obj : objects) AddConstOption(GetObjectEntryString(obj).Get(), C4VObj(obj), all_group.Get());
 		}
 	}
@@ -1862,7 +1862,7 @@ C4PropertyDelegateSound::C4PropertyDelegateSound(const C4PropertyDelegateFactory
 	: C4PropertyDelegateEnum(factory, props)
 {
 	// Add none-option
-	AddConstOption(::Strings.RegString("nil"), C4VNull);
+	AddConstOption(C4StringTable::Active().RegString("nil"), C4VNull);
 	// Add all sounds as options
 	for (C4SoundEffect *fx = ::Application.SoundSystem.GetFirstSound(); fx; fx = fx->Next)
 	{
@@ -1880,11 +1880,11 @@ C4PropertyDelegateSound::C4PropertyDelegateSound(const C4PropertyDelegateFactory
 			base_name.remove_prefix(pos + 2);
 		}
 		C4RefCntPointer<C4String> group;
-		if (!group_string.empty()) group = ::Strings.RegString(group_string.c_str());
+		if (!group_string.empty()) group = C4StringTable::Active().RegString(group_string.c_str());
 		// Script name: Full name (without extension)
-		C4RefCntPointer<C4String> sound_string = ::Strings.RegString(full_name_s.c_str());
+		C4RefCntPointer<C4String> sound_string = C4StringTable::Active().RegString(full_name_s.c_str());
 		// Add the option
-		AddConstOption(::Strings.RegString(std::string(base_name)), C4VString(sound_string.Get()), group.Get(), sound_string.Get());
+		AddConstOption(C4StringTable::Active().RegString(std::string(base_name)), C4VString(sound_string.Get()), group.Get(), sound_string.Get());
 	}
 }
 
@@ -1911,8 +1911,8 @@ C4PropertyDelegateBool::C4PropertyDelegateBool(const C4PropertyDelegateFactory *
 {
 	// Add boolean options
 	ReserveOptions(2);
-	AddConstOption(::Strings.RegString(LoadResStr("IDS_CNS_FALSE")), C4VBool(false));
-	AddConstOption(::Strings.RegString(LoadResStr("IDS_CNS_TRUE")), C4VBool(true));
+	AddConstOption(C4StringTable::Active().RegString(LoadResStr("IDS_CNS_FALSE")), C4VBool(false));
+	AddConstOption(C4StringTable::Active().RegString(LoadResStr("IDS_CNS_TRUE")), C4VBool(true));
 }
 
 bool C4PropertyDelegateBool::GetPropertyValue(const C4Value &container, C4String *key, int32_t index, C4Value *out_val) const
@@ -1966,16 +1966,16 @@ C4PropertyDelegateC4ValueEnum::C4PropertyDelegateC4ValueEnum(const C4PropertyDel
 {
 	// Add default C4Value selections
 	ReserveOptions(10);
-	AddTypeOption(::Strings.RegString("nil"), C4V_Nil, C4VNull);
-	AddTypeOption(::Strings.RegString("bool"), C4V_Bool, C4VNull, factory->GetDelegateByValue(C4VString("bool")));
-	AddTypeOption(::Strings.RegString("int"), C4V_Int, C4VNull, factory->GetDelegateByValue(C4VString("int")));
-	AddTypeOption(::Strings.RegString("string"), C4V_String, C4VNull, factory->GetDelegateByValue(C4VString("string")));
-	AddTypeOption(::Strings.RegString("array"), C4V_Array, C4VNull, factory->GetDelegateByValue(C4VString("array")));
-	AddTypeOption(::Strings.RegString("function"), C4V_Function, C4VNull, factory->GetDelegateByValue(C4VString("function")));
-	AddTypeOption(::Strings.RegString("object"), C4V_Object, C4VNull, factory->GetDelegateByValue(C4VString("object")));
-	AddTypeOption(::Strings.RegString("def"), C4V_Def, C4VNull, factory->GetDelegateByValue(C4VString("def")));
-	AddTypeOption(::Strings.RegString("effect"), C4V_Effect, C4VNull, factory->GetDelegateByValue(C4VString("effect")));
-	AddTypeOption(::Strings.RegString("proplist"), C4V_PropList, C4VNull, factory->GetDelegateByValue(C4VString("proplist")));
+	AddTypeOption(C4StringTable::Active().RegString("nil"), C4V_Nil, C4VNull);
+	AddTypeOption(C4StringTable::Active().RegString("bool"), C4V_Bool, C4VNull, factory->GetDelegateByValue(C4VString("bool")));
+	AddTypeOption(C4StringTable::Active().RegString("int"), C4V_Int, C4VNull, factory->GetDelegateByValue(C4VString("int")));
+	AddTypeOption(C4StringTable::Active().RegString("string"), C4V_String, C4VNull, factory->GetDelegateByValue(C4VString("string")));
+	AddTypeOption(C4StringTable::Active().RegString("array"), C4V_Array, C4VNull, factory->GetDelegateByValue(C4VString("array")));
+	AddTypeOption(C4StringTable::Active().RegString("function"), C4V_Function, C4VNull, factory->GetDelegateByValue(C4VString("function")));
+	AddTypeOption(C4StringTable::Active().RegString("object"), C4V_Object, C4VNull, factory->GetDelegateByValue(C4VString("object")));
+	AddTypeOption(C4StringTable::Active().RegString("def"), C4V_Def, C4VNull, factory->GetDelegateByValue(C4VString("def")));
+	AddTypeOption(C4StringTable::Active().RegString("effect"), C4V_Effect, C4VNull, factory->GetDelegateByValue(C4VString("effect")));
+	AddTypeOption(C4StringTable::Active().RegString("proplist"), C4V_PropList, C4VNull, factory->GetDelegateByValue(C4VString("proplist")));
 }
 
 
@@ -2129,11 +2129,11 @@ bool C4PropertyDelegateRect::IsPasteValid(const C4Value &val) const
 		// Proplist-stored rect must have defined properties
 		C4PropertyName def_property_names[2][4] = { { P_x, P_y, P_wdt, P_hgt },{ P_X, P_Y, P_Wdt, P_Hgt } };
 		C4PropertyName *property_names = nullptr;
-		if (storage == &::Strings.P[P_proplist])
+		if (storage == &C4StringTable::Active().P[P_proplist])
 		{
 			property_names = def_property_names[0];
 		}
-		else if (storage == &::Strings.P[P_Proplist])
+		else if (storage == &C4StringTable::Active().P[P_Proplist])
 		{
 			property_names = def_property_names[1];
 		}
@@ -2619,7 +2619,7 @@ bool C4PropertyDelegateFactory::PasteFromClipboard(const QModelIndex &index, boo
 		QByteArray prop_data = data->data(property_mime_type);
 		str_data = prop_data.constData();
 		// Check data type
-		C4Value val = ScriptEngine.AulExec.DirectExec(&::ScriptEngine, str_data.c_str(), "paste check", false, nullptr, false);
+		C4Value val = C4AulScriptEngine::Active().AulExec.DirectExec(&C4AulScriptEngine::Active(), str_data.c_str(), "paste check", false, nullptr, false);
 		if (!d->IsPasteValid(val)) return false;
 	}
 	else if (data->hasText())
@@ -2828,7 +2828,7 @@ bool C4ConsoleQtPropListModel::AddPropertyGroup(C4PropList *add_proplist, int32_
 bool C4ConsoleQtPropListModel::AddEffectGroup(int32_t group_index, C4Object *base_object)
 {
 	// Count non-dead effects
-	C4Effect **effect_list = base_object ? &base_object->pEffects : &::ScriptEngine.pGlobalEffects;
+	C4Effect **effect_list = base_object ? &base_object->pEffects : &C4AulScriptEngine::Active().pGlobalEffects;
 	int32_t num_effects = 0;
 	for (C4Effect *effect = *effect_list; effect; effect = effect->pNext)
 	{
@@ -2856,12 +2856,12 @@ bool C4ConsoleQtPropListModel::AddEffectGroup(int32_t group_index, C4Object *bas
 		if (effect->IsActive())
 		{
 			Property *prop = &properties.props[num_added++];
-			prop->parent_value.SetPropList(base_object ? (C4PropList *) base_object : &::ScriptEngine);
+			prop->parent_value.SetPropList(base_object ? (C4PropList *) base_object : &C4AulScriptEngine::Active());
 			prop->property_path = C4PropertyPath(effect, base_object);
 			prop->help_text = nullptr;
 			prop->delegate_info.Set0();
 			prop->group_idx = group_index;
-			prop->key = ::Strings.RegString(prop->property_path.GetGetPath());
+			prop->key = C4StringTable::Active().RegString(prop->property_path.GetGetPath());
 			prop->display_name = effect->GetPropertyStr(P_Name);
 			prop->priority = 0;
 			prop->delegate = delegate_factory->GetEffectDelegate();
@@ -3127,7 +3127,7 @@ int32_t C4ConsoleQtPropListModel::UpdateValuePropList(C4PropList *target_proplis
 			++num_groups;
 		}
 	}
-	else if (target_proplist == &::ScriptEngine)
+	else if (target_proplist == &C4AulScriptEngine::Active())
 	{
 		// Global object: Show global effects
 		if (AddEffectGroup(num_groups, nullptr))
@@ -3161,7 +3161,7 @@ int32_t C4ConsoleQtPropListModel::UpdateValueArray(C4ValueArray *target_array, i
 		Property &prop = properties.props[i];
 		prop.property_path = C4PropertyPath(target_path, static_cast<int32_t>(i));
 		prop.parent_value = target_value;
-		prop.display_name = ::Strings.RegString(FormatString("%d", (int)i).c_str());
+		prop.display_name = C4StringTable::Active().RegString(FormatString("%d", (int)i).c_str());
 		prop.help_text = nullptr;
 		prop.key = nullptr;
 		prop.priority = 0;
@@ -3189,7 +3189,7 @@ void C4ConsoleQtPropListModel::DoOnUpdateCall(const C4PropertyPath &updated_path
 	C4Value q;
 	if (base_proplist && base_proplist->GetProperty(P_EditorPropertyChanged, &q))
 	{
-		::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), ::Strings.P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
+		::Console.EditCursor.EMControl(CID_Script, std::make_unique<C4ControlScript>(FormatString(R"(%s->%s("%s"))", updated_path.GetRoot(), C4StringTable::Active().P[P_EditorPropertyChanged].GetCStr(), updated_path.GetGetPath()).c_str(), 0, false));
 	}
 }
 

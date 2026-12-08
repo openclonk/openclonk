@@ -805,9 +805,9 @@ void C4Game::Clear()
 	// Clear script engine
 	MapScript.Clear();
 	Definitions.Clear();
-	ScriptEngine.GameScript.Clear();
+	C4AulScriptEngine::Active().GameScript.Clear();
 	C4PropListNumbered::ClearShelve(); // may be nonempty if there was a fatal error during section load
-	ScriptEngine.Clear();
+	C4AulScriptEngine::Active().Clear();
 	pScenarioObjectsScript = nullptr;
 
 	// delete any remaining prop lists from circular chains
@@ -966,8 +966,8 @@ bool C4Game::Execute() // Returns true if the game is over
 	// Game
 
 	EXEC_S(     ExecObjects();                    , ExecObjectsStat )
-	EXEC_S_DR(  C4Effect::Execute(&ScriptEngine.pGlobalEffects);
-	            C4Effect::Execute(&ScriptEngine.GameScript.pScenarioEffects);
+	EXEC_S_DR(  C4Effect::Execute(&C4AulScriptEngine::Active().pGlobalEffects);
+	            C4Effect::Execute(&C4AulScriptEngine::Active().GameScript.pScenarioEffects);
 	                                              , GEStats             , "GEEx\0");
 	EXEC_S_DR(  PXS.Execute();                    , PXSStat             , "PXSEx")
 	EXEC_S_DR(  MassMover.Execute();              , MassMoverStat       , "MMvEx")
@@ -1176,7 +1176,7 @@ void C4Game::ClearObjectPtrs(C4Object *to_obj)
 
 void C4Game::ClearPointers(C4Object * obj)
 {
-	ScriptEngine.AulExec.ClearPointers(obj);
+	C4AulScriptEngine::Active().AulExec.ClearPointers(obj);
 	::Objects.ForeObjects.ClearPointers(obj);
 	Messages.ClearPointers(obj);
 	ClearObjectPtrs(obj);
@@ -1191,13 +1191,13 @@ void C4Game::ClearPointers(C4Object * obj)
 		ScriptGuiRoot->ClearPointers(obj);
 	}
 	TransferZones.ClearPointers(obj);
-	if (::ScriptEngine.pGlobalEffects)
+	if (C4AulScriptEngine::Active().pGlobalEffects)
 	{
-		::ScriptEngine.pGlobalEffects->ClearPointers(obj);
+		C4AulScriptEngine::Active().pGlobalEffects->ClearPointers(obj);
 	}
-	if (ScriptEngine.GameScript.pScenarioEffects)
+	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
 	{
-		ScriptEngine.GameScript.pScenarioEffects->ClearPointers(obj);
+		C4AulScriptEngine::Active().GameScript.pScenarioEffects->ClearPointers(obj);
 	}
 	::Landscape.ClearPointers(obj);
 }
@@ -2241,7 +2241,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 
 	compiler->Value(mkParAdapt(Objects, !settings.fExact, numbers));
 
-	compiler->Value(mkNamingAdapt(mkParAdapt(ScriptEngine, settings.init_mode == IM_Section, numbers), "Script"));
+	compiler->Value(mkNamingAdapt(mkParAdapt(C4AulScriptEngine::Active(), settings.init_mode == IM_Section, numbers), "Script"));
 }
 
 bool C4Game::CompileRuntimeData(C4Group &group, InitMode init_mode, bool exact, bool sync, C4ValueNumbers * numbers)
@@ -2294,9 +2294,9 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 		group.Delete(C4CFN_Game);
 
 		// Save objects to file using system scripts
-		int32_t objects_file_handle = ::ScriptEngine.CreateUserFile();
+		int32_t objects_file_handle = C4AulScriptEngine::Active().CreateUserFile();
 		C4AulParSet pars(objects_file_handle);
-		C4Value result_c4v(::ScriptEngine.GetPropList()->Call(PSF_SaveScenarioObjects, &pars));
+		C4Value result_c4v(C4AulScriptEngine::Active().GetPropList()->Call(PSF_SaveScenarioObjects, &pars));
 		bool result = !!result_c4v;
 		if (result_c4v.GetType() == C4V_Nil)
 		{
@@ -2308,7 +2308,7 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 		else
 		{
 			// Function completed successfully (returning true or false)
-			C4AulUserFile *file = ::ScriptEngine.GetUserFile(objects_file_handle);
+			C4AulUserFile *file = C4AulScriptEngine::Active().GetUserFile(objects_file_handle);
 			if (!result || !file || !file->GetFileLength())
 			{
 				// Nothing written? Then we don't have objects.
@@ -2323,7 +2323,7 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 				result = group.Add(C4CFN_ScenarioObjectsScript, data, false, true);
 			}
 		}
-		::ScriptEngine.CloseUserFile(objects_file_handle);
+		C4AulScriptEngine::Active().CloseUserFile(objects_file_handle);
 		return result;
 	}
 }
@@ -2570,7 +2570,7 @@ bool C4Game::ReloadFile(const char *filepath)
 		return ReloadDef(def->id);
 	}
 	// script?
-	if (ScriptEngine.ReloadScript(relative_path, Config.General.LanguageEx.c_str()))
+	if (C4AulScriptEngine::Active().ReloadScript(relative_path, Config.General.LanguageEx.c_str()))
 	{
 		ReLinkScriptEngine();
 	}
@@ -2780,19 +2780,19 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		struct BulkScriptLoadGuard
 		{
 			bool active{true};
-			BulkScriptLoadGuard() { ::ScriptEngine.BeginBulkLoad(); }
+			BulkScriptLoadGuard() { C4AulScriptEngine::Active().BeginBulkLoad(); }
 			void Finish()
 			{
 				if (active)
 				{
 					active = false;
-					::ScriptEngine.EndBulkLoad();
+					C4AulScriptEngine::Active().EndBulkLoad();
 				}
 			}
 			~BulkScriptLoadGuard()
 			{
 				if (active)
-					::ScriptEngine.CancelBulkLoad();
+					C4AulScriptEngine::Active().CancelBulkLoad();
 			}
 		} bulk_script_guard;
 
@@ -2856,7 +2856,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		SetInitProgress(58);
 
 		// Scenario scripts (and local system.ocg)
-		ScriptEngine.GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		C4AulScriptEngine::Active().GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Map scripts
 		MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Scenario objects
@@ -3027,7 +3027,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	}
 
 	// Denumerate game data pointers
-	if (init_mode == IM_Normal) ScriptEngine.Denumerate(numbers);
+	if (init_mode == IM_Normal) C4AulScriptEngine::Active().Denumerate(numbers);
 	if (init_mode == IM_Normal) GlobalSoundModifier.Denumerate(numbers);
 
 	numbers->Denumerate();
@@ -3111,14 +3111,14 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 	// Ambience init (before scenario construction, so the scenario can easily modify ambience in Initialize)
 	if (!C4S.Head.SaveGame)
 	{
-		ScriptEngine.GameScript.Call(PSF_InitializeAmbience);
+		C4AulScriptEngine::Active().GameScript.Call(PSF_InitializeAmbience);
 	}
 
 	// Script constructor call
 	int32_t object_count = Objects.ObjectCount();
 	if (!C4S.Head.SaveGame)
 	{
-		ScriptEngine.GameScript.Call(PSF_Initialize);
+		C4AulScriptEngine::Active().GameScript.Call(PSF_Initialize);
 	}
 	if (Objects.ObjectCount() != object_count)
 	{
@@ -3175,10 +3175,10 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 bool C4Game::InitScriptEngine()
 {
 	// engine functions
-	InitCoreFunctionMap(&ScriptEngine);
-	InitObjectFunctionMap(&ScriptEngine);
-	InitGameFunctionMap(&ScriptEngine);
-	MapScript.InitFunctionMap(&ScriptEngine);
+	InitCoreFunctionMap(&C4AulScriptEngine::Active());
+	InitObjectFunctionMap(&C4AulScriptEngine::Active());
+	InitGameFunctionMap(&C4AulScriptEngine::Active());
+	MapScript.InitFunctionMap(&C4AulScriptEngine::Active());
 
 	// system functions: check if system group is open
 	if (!Application.OpenSystemGroup())
@@ -3195,7 +3195,7 @@ bool C4Game::InitScriptEngine()
 	{
 		// host will be destroyed by script engine, so drop the references
 		C4ScriptHost *script_host = new C4ExtraScriptHost();
-		script_host->Reg2List(&ScriptEngine);
+		script_host->Reg2List(&C4AulScriptEngine::Active());
 		script_host->Load(File, filename.c_str(), Config.General.LanguageEx.c_str(), &MainSysLangStringTable);
 	}
 
@@ -3207,11 +3207,11 @@ bool C4Game::InitScriptEngine()
 
 	// Prepare host for Objects.c script
 	pScenarioObjectsScript = new C4ScenarioObjectsScriptHost();
-	pScenarioObjectsScript->Reg2List(&::ScriptEngine);
+	pScenarioObjectsScript->Reg2List(&C4AulScriptEngine::Active());
 
 	C4Value scen_obj_script_val;
 	scen_obj_script_val.SetPropList(pScenarioObjectsScript->GetPropList());
-	::ScriptEngine.RegisterGlobalConstant("ScenarioObjects", scen_obj_script_val);
+	C4AulScriptEngine::Active().RegisterGlobalConstant("ScenarioObjects", scen_obj_script_val);
 
 	// load standard clonk names
 	Names.Load(File, C4CFN_Names);
@@ -3222,13 +3222,13 @@ bool C4Game::InitScriptEngine()
 bool C4Game::LinkScriptEngine()
 {
 	// Link script engine (resolve includes/appends, generate code)
-	ScriptEngine.Link(&Definitions);
+	C4AulScriptEngine::Active().Link(&Definitions);
 
 	// display errors
 	LogF("C4AulScriptEngine linked - %d line%s, %d warning%s, %d error%s",
-		ScriptEngine.lineCnt, (ScriptEngine.lineCnt != 1 ? "s" : ""),
-		ScriptEngine.warnCnt, (ScriptEngine.warnCnt != 1 ? "s" : ""),
-		ScriptEngine.errCnt, (ScriptEngine.errCnt != 1 ? "s" : ""));
+		C4AulScriptEngine::Active().lineCnt, (C4AulScriptEngine::Active().lineCnt != 1 ? "s" : ""),
+		C4AulScriptEngine::Active().warnCnt, (C4AulScriptEngine::Active().warnCnt != 1 ? "s" : ""),
+		C4AulScriptEngine::Active().errCnt, (C4AulScriptEngine::Active().errCnt != 1 ? "s" : ""));
 
 	// update material pointers
 	::MaterialMap.UpdateScriptPointers();
@@ -3246,7 +3246,7 @@ bool C4Game::LinkScriptEngine()
 
 bool C4Game::ReLinkScriptEngine()
 {
-	::ScriptEngine.ReLink(&Definitions);
+	C4AulScriptEngine::Active().ReLink(&Definitions);
 
 	// update effect pointers
 	::Objects.UpdateScriptPointers();
@@ -3799,7 +3799,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 		{
 			// host will be destroyed by script engine, so drop the references
 			C4ScriptHost *script_host = new C4ExtraScriptHost();
-			script_host->Reg2List(&ScriptEngine);
+			script_host->Reg2List(&C4AulScriptEngine::Active());
 			script_host->Load(SysGroup, filename.c_str(), Config.General.LanguageEx.c_str(), local_strings);
 		}
 		// if it's a physical group: watch out for changes
@@ -4599,15 +4599,15 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	// Also kill inactive objects if scenario is reinitialized
 	DeleteObjects(!!(flags & C4S_REINIT_SCENARIO));
 	// remove global effects
-	if (::ScriptEngine.pGlobalEffects && !(flags & C4S_KEEP_EFFECTS))
+	if (C4AulScriptEngine::Active().pGlobalEffects && !(flags & C4S_KEEP_EFFECTS))
 	{
-		::ScriptEngine.pGlobalEffects->ClearAll(C4FxCall_RemoveClear);
+		C4AulScriptEngine::Active().pGlobalEffects->ClearAll(C4FxCall_RemoveClear);
 		// scenario section call might have been done from a global effect
 		// rely on dead effect removal for actually removing the effects; do not clear the array here!
 	}
-	if (ScriptEngine.GameScript.pScenarioEffects && !(flags & C4S_KEEP_EFFECTS))
+	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects && !(flags & C4S_KEEP_EFFECTS))
 	{
-		ScriptEngine.GameScript.pScenarioEffects->ClearAll(C4FxCall_RemoveClear);
+		C4AulScriptEngine::Active().GameScript.pScenarioEffects->ClearAll(C4FxCall_RemoveClear);
 	}
 	// del particles as well
 	Particles.ClearAllParticles();
@@ -4934,7 +4934,7 @@ C4Value C4Game::GRBroadcast(const char *function, C4AulParSet *pars, bool pass_e
 		return result;
 	}
 	// scenario script call
-	return ScriptEngine.GameScript.Call(func.c_str(), pars, pass_error);
+	return C4AulScriptEngine::Active().GameScript.Call(func.c_str(), pars, pass_error);
 }
 
 void C4Game::SetDefaultGamma()
@@ -4984,7 +4984,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 	}
 	// Invalid type for this function?
 	C4PropList *proplist = input_string._getPropList();
-	if (!proplist || proplist->GetPropertyStr(P_Function) != &::Strings.P[P_Translate])
+	if (!proplist || proplist->GetPropertyStr(P_Function) != &C4StringTable::Active().P[P_Translate])
 	{
 		if (fail_silently)
 		{
@@ -4999,7 +4999,7 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 	for (int32_t lang_index = 0; std::optional<std::string_view> lang_section = GetSection(Config.General.LanguageEx, lang_index, ','); ++lang_index)
 	{
 		std::string lang_code(lang_section->substr(0, 2));
-		C4String *lang_string = ::Strings.FindString(lang_code.c_str());
+		C4String *lang_string = C4StringTable::Active().FindString(lang_code.c_str());
 		if (lang_string) // If the string is not found, it cannot be the key in a prop list
 		{
 			C4Value localized_string_val;
@@ -5043,6 +5043,6 @@ C4String *C4Game::GetTranslatedString(const C4Value &input_string, C4Value *sele
 C4PropList *C4Game::AllocateTranslatedString()
 {
 	C4PropListScript *value_proplist = new C4PropListScript();
-	value_proplist->SetProperty(P_Function, C4VString(&::Strings.P[P_Translate]));
+	value_proplist->SetProperty(P_Function, C4VString(&C4StringTable::Active().P[P_Translate]));
 	return value_proplist;
 }

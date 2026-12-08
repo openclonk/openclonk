@@ -119,7 +119,7 @@ static void Warn(const C4ScriptHost *target_host, const C4ScriptHost *host, cons
 	message += C4AulWarningIDs[static_cast<size_t>(warning)];
 	message += ']';
 
-	::ScriptEngine.GetErrorHandler()->OnWarning(message.c_str());
+	C4AulScriptEngine::Active().GetErrorHandler()->OnWarning(message.c_str());
 }
 
 template<class... T>
@@ -252,7 +252,7 @@ class C4AulCompiler::CodegenAstVisitor : public ::aul::DefaultRecursiveVisitor
 	{
 		if (Fn)
 		{
-			AddBCC(nullptr, AB_ERR, (intptr_t)::Strings.RegString(e.what()));
+			AddBCC(nullptr, AB_ERR, (intptr_t)C4StringTable::Active().RegString(e.what()));
 		}
 		if (target_host) // target_host may be nullptr for DirectExec scripts
 		{
@@ -566,7 +566,7 @@ void C4AulCompiler::PreparseAstVisitor::visit(const ::aul::ast::VarDecl *n)
 					// in which case we don't want to warn about variable hiding.
 					if (target_host->Engine->GlobalNamedNames.GetItemNr(cname) >= 0 || target_host->Engine->GlobalConstNames.GetItemNr(cname) >= 0)
 						Warn(target_host, host, n, Fn, C4AulWarningId::variable_shadows_variable, "local variable", cname, "global variable");
-					C4String *s = ::Strings.FindString(cname);
+					C4String *s = C4StringTable::Active().FindString(cname);
 					if (s && target_host->GetPropList()->HasProperty(s))
 						Warn(target_host, host, n, Fn, C4AulWarningId::variable_shadows_variable, "local variable", cname, "object-local variable");
 					if (Fn->ParNamed.GetItemNr(cname) != -1)
@@ -586,7 +586,7 @@ void C4AulCompiler::PreparseAstVisitor::visit(const ::aul::ast::VarDecl *n)
 			{
 				if (host->Engine->GlobalNamedNames.GetItemNr(cname) >= 0 || host->Engine->GlobalConstNames.GetItemNr(cname) >= 0)
 					Warn(target_host, host, n, Fn, C4AulWarningId::variable_shadows_variable, "object-local variable", cname, "global variable");
-				C4String *s = ::Strings.RegString(cname);
+				C4String *s = C4StringTable::Active().RegString(cname);
 				if (target_host->GetPropList()->HasProperty(s))
 					Warn(target_host, host, n, Fn, C4AulWarningId::redeclaration, "object-local variable", cname);
 				else
@@ -1052,7 +1052,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::Noop *) {}
 void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::StringLit *n)
 {
 	StackGuard g(this, 1);
-	AddBCC(n->loc, AB_STRING, (intptr_t)::Strings.RegString(n->value.c_str()));
+	AddBCC(n->loc, AB_STRING, (intptr_t)C4StringTable::Active().RegString(n->value.c_str()));
 	type_of_stack_top = C4V_String;
 }
 
@@ -1087,7 +1087,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::ProplistLit *n)
 	for (const auto &e : n->values)
 	{
 		StackGuard g(this, 2);
-		AddBCC(n->loc, AB_STRING, (intptr_t)::Strings.RegString(e.first.c_str()));
+		AddBCC(n->loc, AB_STRING, (intptr_t)C4StringTable::Active().RegString(e.first.c_str()));
 		SafeVisit(e.second);
 	}
 	AddBCC(n->loc, AB_NEW_PROPLIST, n->values.size());
@@ -1115,7 +1115,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::VarExpr *n)
 	assert(!scopes.empty());
 	C4Value dummy;
 	const char *cname = n->identifier.c_str();
-	C4String *interned = ::Strings.FindString(cname);
+	C4String *interned = C4StringTable::Active().FindString(cname);
 
 	// Reset known type of top of value stack so we don't keep the old one around
 	type_of_stack_top = C4V_Any;
@@ -1149,14 +1149,14 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::VarExpr *n)
 	{
 		AddBCC(n->loc, AB_LOCALN, (intptr_t)interned);
 	}
-	else if (ScriptEngine.GlobalNamedNames.GetItemNr(cname) != -1)
+	else if (C4AulScriptEngine::Active().GlobalNamedNames.GetItemNr(cname) != -1)
 	{
-		AddBCC(n->loc, AB_GLOBALN, ScriptEngine.GlobalNamedNames.GetItemNr(cname));
+		AddBCC(n->loc, AB_GLOBALN, C4AulScriptEngine::Active().GlobalNamedNames.GetItemNr(cname));
 	}
-	else if (ScriptEngine.GlobalConstNames.GetItemNr(cname) != -1)
+	else if (C4AulScriptEngine::Active().GlobalConstNames.GetItemNr(cname) != -1)
 	{
 		C4Value v;
-		ENSURE_COND(ScriptEngine.GetGlobalConstant(cname, &v), "internal error: global constant not retrievable");
+		ENSURE_COND(C4AulScriptEngine::Active().GetGlobalConstant(cname, &v), "internal error: global constant not retrievable");
 		switch (v.GetType())
 		{
 		case C4V_Nil:
@@ -1411,7 +1411,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::CallExpr *n)
 	std::vector<C4V_Type> expected_par_types;
 	if (n->context)
 	{
-		AddBCC(n->loc, n->safe_call ? AB_CALLFS : AB_CALL, (intptr_t)::Strings.RegString(cname));
+		AddBCC(n->loc, n->safe_call ? AB_CALLFS : AB_CALL, (intptr_t)C4StringTable::Active().RegString(cname));
 		// Since we don't know the context in which this call will happen at
 		// runtime, we'll check whether all available functions with the same
 		// name agree on their parameters.
@@ -1618,7 +1618,7 @@ void C4AulCompiler::CodegenAstVisitor::EmitFunctionCode(const ::aul::ast::Functi
 	}
 	catch (C4AulParseError &e)
 	{
-		AddBCC(nullptr, AB_ERR, (intptr_t)::Strings.RegString(e.what()));
+		AddBCC(nullptr, AB_ERR, (intptr_t)C4StringTable::Active().RegString(e.what()));
 		throw;
 	}
 
@@ -1753,7 +1753,7 @@ void C4AulCompiler::CodegenAstVisitor::visit(const ::aul::ast::FunctionDecl *n)
 
 	C4PropListStatic *Parent = n->is_global ? target_host->Engine->GetPropList() : target_host->GetPropList();
 
-	C4String *name = ::Strings.FindString(n->name.c_str());
+	C4String *name = C4StringTable::Active().FindString(n->name.c_str());
 	C4AulFunc *f = Parent->GetFunc(name);
 	while (f)
 	{
@@ -1879,7 +1879,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::ProplistLit *n)
 	if (proplist_magic.active)
 	{
 		// Check if there's already a proplist available
-		C4String *key = ::Strings.RegString(proplist_magic.key.c_str());
+		C4String *key = C4StringTable::Active().RegString(proplist_magic.key.c_str());
 		C4Value old;
 		if (proplist_magic.parent)
 		{
@@ -1914,7 +1914,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::ProplistLit *n)
 	{
 		for (const auto &kv : n->values)
 		{
-			p->SetPropertyByS(::Strings.RegString(kv.first.c_str()), C4VNull);
+			p->SetPropertyByS(C4StringTable::Active().RegString(kv.first.c_str()), C4VNull);
 		}
 	}
 
@@ -1923,7 +1923,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::ProplistLit *n)
 	{
 		proplist_magic = ProplistMagic { saved_magic.active, p->IsStatic(), kv.first };
 		kv.second->accept(this);
-		p->SetPropertyByS(::Strings.RegString(kv.first.c_str()), v);
+		p->SetPropertyByS(C4StringTable::Active().RegString(kv.first.c_str()), v);
 	}
 	proplist_magic = std::move(saved_magic);
 	v = C4VPropList(p);
@@ -1937,7 +1937,7 @@ void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::ThisLit *n) { no
 void C4AulCompiler::ConstexprEvaluator::visit(const ::aul::ast::VarExpr *n)
 {
 	const char *cname = n->identifier.c_str();
-	C4String *interned = ::Strings.FindString(cname);
+	C4String *interned = C4StringTable::Active().FindString(cname);
 	if (interned && host->GetPropList()->GetPropertyByS(interned, &v))
 		return;
 	if (host->Engine->GetGlobalConstant(cname, &v))
@@ -2163,7 +2163,7 @@ void C4AulCompiler::ConstantResolver::visit(const ::aul::ast::VarDecl *n)
 	for (const auto &dec : n->decls)
 	{
 		const char *cname = dec.name.c_str();
-		C4RefCntPointer<C4String> name = ::Strings.RegString(cname);
+		C4RefCntPointer<C4String> name = C4StringTable::Active().RegString(cname);
 		switch (n->scope)
 		{
 		case ::aul::ast::VarDecl::Scope::Func:

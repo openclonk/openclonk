@@ -24,7 +24,7 @@ class ErrorHandler : public C4AulErrorHandler
 public:
 	ErrorHandler()
 	{
-		::ScriptEngine.RegisterErrorHandler(this);
+		C4AulScriptEngine::Active().RegisterErrorHandler(this);
 	}
 	MOCK_METHOD1(OnError, void(const char*));
 	MOCK_METHOD1(OnWarning, void(const char*));

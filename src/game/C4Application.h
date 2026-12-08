@@ -36,9 +36,11 @@
 
 namespace C4GUI { class Screen; }
 class C4ApplicationGameTimer;
+class C4AulScriptEngine;
 class C4Draw;
 class C4GraphicsResource;
 class C4GraphicsSystem;
+class C4StringTable;
 class C4TexMgr;
 class CStdGL;
 
@@ -56,12 +58,16 @@ public:
 	C4Reloc Reloc;
 	C4Language Languages;
 private:
+	std::unique_ptr<C4StringTable> pStrings;
+	std::unique_ptr<C4AulScriptEngine> pScriptEngine;
 	std::unique_ptr<C4TexMgr> pTexMgr;
 	std::unique_ptr<C4GraphicsResource> pGraphicsResource;
 	std::unique_ptr<C4GraphicsSystem> pGraphicsSystem;
 	std::unique_ptr<C4GUI::Screen> OwnedGUI;
 	std::unique_ptr<C4Draw> OwnedDraw;
 public:
+	C4StringTable &Strings;
+	C4AulScriptEngine &ScriptEngine;
 	C4TexMgr &TexMgr;
 	C4GraphicsResource &GraphicsResource;
 	C4GraphicsSystem &GraphicsSystem;

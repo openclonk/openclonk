@@ -102,9 +102,9 @@ C4ConsoleQtRect::C4ConsoleQtRect(C4Object *for_obj, C4PropList *props, const cla
 		C4String *storage = props->GetPropertyStr(P_Storage);
 		if (storage)
 		{
-			if (storage == &::Strings.P[P_proplist])
+			if (storage == &C4StringTable::Active().P[P_proplist])
 				properties_lowercase = store_as_proplist = true;
-			else if (storage == &::Strings.P[P_Proplist])
+			else if (storage == &C4StringTable::Active().P[P_Proplist])
 				store_as_proplist = true;
 		}
 	}
@@ -448,7 +448,7 @@ void C4ConsoleQtGraph::GraphData::SetVerticesValue(const C4ValueArray *vvertices
 			if (!vvertex) continue;
 			vtx.x = vvertex->GetPropertyInt(P_X);
 			vtx.y = vvertex->GetPropertyInt(P_Y);
-			if (vvertex->HasProperty(&::Strings.P[P_Color])) vtx.color = vvertex->GetPropertyInt(P_Color) | 0xff000000;
+			if (vvertex->HasProperty(&C4StringTable::Active().P[P_Color])) vtx.color = vvertex->GetPropertyInt(P_Color) | 0xff000000;
 			vertices.push_back(vtx);
 		}
 	}
@@ -478,7 +478,7 @@ void C4ConsoleQtGraph::GraphData::SetEdgesValue(const C4ValueArray *vedges)
 				if (edge.vertex_indices[0] < 0 || edge.vertex_indices[1] < 0) continue;
 				if (static_cast<size_t>(edge.vertex_indices[0]) >= vertices.size() || static_cast<size_t>(edge.vertex_indices[1]) >= vertices.size()) continue;
 				// Optional properties
-				if (vedgeprops->HasProperty(&::Strings.P[P_Color])) edge.color = vedgeprops->GetPropertyInt(P_Color) | 0xff000000;
+				if (vedgeprops->HasProperty(&C4StringTable::Active().P[P_Color])) edge.color = vedgeprops->GetPropertyInt(P_Color) | 0xff000000;
 				edge.line_thickness = vedgeprops->GetPropertyInt(P_LineWidth, edge.line_thickness);
 				edges.push_back(edge);
 			}
@@ -1350,7 +1350,7 @@ bool C4ConsoleQtGraph::GetSelectedData(const C4Value &shape_val, const class C4P
 		C4PropList *shape_val_proplist = shape_val.getPropList();
 		if (!shape_val_proplist) return false;
 		vitems = shape_val_proplist->GetPropertyArray(P_Vertices);
-		item_array_path = C4PropertyPath(shape_property_path, ::Strings.P[P_Vertices].GetCStr());
+		item_array_path = C4PropertyPath(shape_property_path, C4StringTable::Active().P[P_Vertices].GetCStr());
 	}
 	else if (IsEdgeDrag(selected_border))
 	{
@@ -1359,7 +1359,7 @@ bool C4ConsoleQtGraph::GetSelectedData(const C4Value &shape_val, const class C4P
 		C4PropList *shape_val_proplist = shape_val.getPropList();
 		if (!shape_val_proplist) return false;
 		vitems = shape_val_proplist->GetPropertyArray(P_Edges);
-		item_array_path = C4PropertyPath(shape_property_path, ::Strings.P[P_Edges].GetCStr());
+		item_array_path = C4PropertyPath(shape_property_path, C4StringTable::Active().P[P_Edges].GetCStr());
 	}
 	if (!delegate) return false;
 	// Get edge/vertex value

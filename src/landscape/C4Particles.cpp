@@ -760,75 +760,75 @@ void C4ParticleProperties::Set(C4PropList *dataSource)
 		assert(key && "PropList returns non-string as key");
 		const C4Value &property = p->Value;
 
-		if(&Strings.P[P_R] == key)
+		if(&C4StringTable::Active().P[P_R] == key)
 		{
 			colorR.Set(property);
 		}
-		else if(&Strings.P[P_G] == key)
+		else if(&C4StringTable::Active().P[P_G] == key)
 		{
 			colorG.Set(property);
 		}
-		else if(&Strings.P[P_B] == key)
+		else if(&C4StringTable::Active().P[P_B] == key)
 		{
 			colorB.Set(property);
 		}
-		else if(&Strings.P[P_Alpha] == key)
+		else if(&C4StringTable::Active().P[P_Alpha] == key)
 		{
 			colorAlpha.Set(property);
 		}
-		else if(&Strings.P[P_ForceX] == key)
+		else if(&C4StringTable::Active().P[P_ForceX] == key)
 		{
 			forceX.Set(property);
 		}
-		else if(&Strings.P[P_ForceY] == key)
+		else if(&C4StringTable::Active().P[P_ForceY] == key)
 		{
 			forceY.Set(property);
 		}
-		else if(&Strings.P[P_DampingX] == key)
+		else if(&C4StringTable::Active().P[P_DampingX] == key)
 		{
 			speedDampingX.Set(property);
 		}
-		else if(&Strings.P[P_DampingY] == key)
+		else if(&C4StringTable::Active().P[P_DampingY] == key)
 		{
 			speedDampingY.Set(property);
 		}
-		else if(&Strings.P[P_Size] == key)
+		else if(&C4StringTable::Active().P[P_Size] == key)
 		{
 			size.Set(property);
 		}
-		else if(&Strings.P[P_Stretch] == key)
+		else if(&C4StringTable::Active().P[P_Stretch] == key)
 		{
 			stretch.Set(property);
 		}
-		else if(&Strings.P[P_Rotation] == key)
+		else if(&C4StringTable::Active().P[P_Rotation] == key)
 		{
 			rotation.Set(property);
 		}
-		else if(&Strings.P[P_BlitMode] == key)
+		else if(&C4StringTable::Active().P[P_BlitMode] == key)
 		{
 			// needs to be constant
 			blitMode = (uint32_t) property.getInt();
 		}
-		else if(&Strings.P[P_Attach] == key)
+		else if(&C4StringTable::Active().P[P_Attach] == key)
 		{
 			// needs to be constant
 			attachment = (uint32_t) property.getInt();
 		}
-		else if(&Strings.P[P_Phase] == key)
+		else if(&C4StringTable::Active().P[P_Phase] == key)
 		{
 			phase.Set(property);
 		}
-		else if(&Strings.P[P_CollisionVertex] == key)
+		else if(&C4StringTable::Active().P[P_CollisionVertex] == key)
 		{
 			collisionVertex.Set(property);
 			if (property.GetType() != C4V_Nil)
 				hasCollisionVertex = true;
 		}
-		else if (&Strings.P[P_CollisionDensity] == key)
+		else if (&C4StringTable::Active().P[P_CollisionDensity] == key)
 		{
 			collisionDensity.Set(property);
 		}
-		else if(&Strings.P[P_OnCollision] == key)
+		else if(&C4StringTable::Active().P[P_OnCollision] == key)
 		{
 			SetCollisionFunc(property);
 		}
