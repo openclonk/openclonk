@@ -58,11 +58,18 @@ def load_glb(path: pathlib.Path) -> tuple[dict[str, Any], bytes]:
         pos += 8 + clen
     if gltf_json is None:
         raise ValueError(f"Missing JSON chunk in {path}")
+    req_exts = gltf_json.get("extensionsRequired", [])
+    if req_exts:
+        raise ValueError(f"Unsupported required glTF extensions in {path}: {req_exts}")
     return gltf_json, bin_chunk
 
 
 def read_accessor(gltf: dict, bin_data: bytes, acc_idx: int) -> list[Any]:
     acc = gltf["accessors"][acc_idx]
+    if "sparse" in acc:
+        raise ValueError(f"Sparse glTF accessor {acc_idx} is not supported")
+    if "bufferView" not in acc:
+        raise ValueError(f"Accessor {acc_idx} has no bufferView (zero-filled accessors not supported)")
     bv = gltf["bufferViews"][acc["bufferView"]]
     fmt_char, comp_sz = COMPONENT_FMT[acc["componentType"]]
     n_comp = TYPE_COUNT[acc["type"]]
@@ -73,18 +80,23 @@ def read_accessor(gltf: dict, bin_data: bytes, acc_idx: int) -> list[Any]:
 
     out = []
     elem_fmt = "<" + (fmt_char * n_comp)
+    ctype = acc["componentType"]
     for i in range(count):
         vals = struct.unpack_from(elem_fmt, bin_data, offset + i * stride)
         if normalized:
-            if acc["componentType"] == 5121:
+            if ctype == 5120:
+                vals = tuple(max(v / 127.0, -1.0) for v in vals)
+            elif ctype == 5121:
                 vals = tuple(v / 255.0 for v in vals)
-            elif acc["componentType"] == 5123:
+            elif ctype == 5122:
+                vals = tuple(max(v / 32767.0, -1.0) for v in vals)
+            elif ctype == 5123:
                 vals = tuple(v / 65535.0 for v in vals)
         out.append(vals[0] if n_comp == 1 else vals)
     return out
 
 
-# --- Quaternion helpers (xyzw order, matching both glTF and Ogre) ---
+# --- Math helpers (quaternions in xyzw order, 4x4 column-major / row-major) ---
 
 def quat_inv(q: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
     x, y, z, w = q
@@ -113,6 +125,64 @@ def quat_norm(q: tuple[float, float, float, float]) -> tuple[float, float, float
     return (x / n, y / n, z / n, w / n)
 
 
+def mat4_identity() -> list[list[float]]:
+    return [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def mat4_is_identity(m: list[list[float]], eps: float = 1e-4) -> bool:
+    ident = mat4_identity()
+    return all(abs(m[r][c] - ident[r][c]) <= eps for r in range(4) for c in range(4))
+
+
+def mat4_mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    return [
+        [sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)]
+        for r in range(4)
+    ]
+
+
+def node_local_matrix(node: dict) -> list[list[float]]:
+    if "matrix" in node:
+        # glTF matrices are column-major 16-float arrays
+        cm = node["matrix"]
+        return [[float(cm[c * 4 + r]) for c in range(4)] for r in range(4)]
+    tx, ty, tz = [float(x) for x in node.get("translation", [0.0, 0.0, 0.0])]
+    qx, qy, qz, qw = quat_norm(tuple(float(x) for x in node.get("rotation", [0.0, 0.0, 0.0, 1.0])))
+    sx, sy, sz = [float(x) for x in node.get("scale", [1.0, 1.0, 1.0])]
+    xx, yy, zz = qx * qx, qy * qy, qz * qz
+    xy, xz, yz = qx * qy, qx * qz, qy * qz
+    wx, wy, wz = qw * qx, qw * qy, qw * qz
+    return [
+        [(1.0 - 2.0 * (yy + zz)) * sx, (2.0 * (xy - wz)) * sy, (2.0 * (xz + wy)) * sz, tx],
+        [(2.0 * (xy + wz)) * sx, (1.0 - 2.0 * (xx + zz)) * sy, (2.0 * (yz - wx)) * sz, ty],
+        [(2.0 * (xz - wy)) * sx, (2.0 * (yz + wx)) * sy, (1.0 - 2.0 * (xx + yy)) * sz, tz],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def transform_point(m: list[list[float]], p: tuple[float, float, float]) -> tuple[float, float, float]:
+    x, y, z = p
+    return (
+        m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3],
+        m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3],
+        m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3],
+    )
+
+
+def transform_normal(m: list[list[float]], n: tuple[float, float, float]) -> tuple[float, float, float]:
+    x, y, z = n
+    nx = m[0][0] * x + m[0][1] * y + m[0][2] * z
+    ny = m[1][0] * x + m[1][1] * y + m[1][2] * z
+    nz = m[2][0] * x + m[2][1] * y + m[2][2] * z
+    ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+    return (nx / ln, ny / ln, nz / ln) if ln > 1e-12 else (0.0, 1.0, 0.0)
+
+
 # --- Ogre binary chunk builder ---
 
 def pack_str(s: str) -> bytes:
@@ -129,7 +199,6 @@ def build_geometry_chunk(
     uvs: list[tuple[float, float]],
 ) -> bytes:
     vcount = len(positions)
-    # Single interleaved buffer: Position (0), Normal (12), Texcoord0 (24) -> stride 32
     elems = b"".join([
         pack_chunk(0x5110, struct.pack("<HHHHH", 0, 2, 1, 0, 0)),   # Pos Float3 @ 0
         pack_chunk(0x5110, struct.pack("<HHHHH", 0, 2, 4, 12, 0)),  # Norm Float3 @ 12
@@ -155,16 +224,24 @@ def build_ogre_skeleton(gltf: dict, bin_data: bytes, skin_idx: int) -> tuple[byt
     joints: list[int] = skin["joints"]
     nodes = gltf.get("nodes", [])
 
-    # Map glTF node index -> Ogre bone handle (0..N-1)
     node_to_handle = {node_idx: h for h, node_idx in enumerate(joints)}
 
-    # Build parent lookup among glTF nodes
     node_parent: dict[int, int] = {}
     for p_idx, node in enumerate(nodes):
         for c_idx in node.get("children", []):
             node_parent[c_idx] = p_idx
 
-    # Bind pose per joint (local TRS in parent space)
+    # Validate that any non-joint parent above root joints has identity transform
+    for n_idx in joints:
+        p = node_parent.get(n_idx)
+        while p is not None and p not in node_to_handle:
+            if not mat4_is_identity(node_local_matrix(nodes[p])):
+                raise ValueError(
+                    f"Armature ancestor node '{nodes[p].get('name', p)}' has a non-identity transform; "
+                    "apply transforms on the Armature object in Blender before exporting."
+                )
+            p = node_parent.get(p)
+
     bind_trs: dict[int, tuple[tuple[float, float, float], tuple[float, float, float, float], tuple[float, float, float]]] = {}
     chunks = [struct.pack("<H", 0x1000) + pack_str("[Serializer_v1.10]")]
 
@@ -187,13 +264,12 @@ def build_ogre_skeleton(gltf: dict, bin_data: bytes, skin_idx: int) -> tuple[byt
         if p_node in node_to_handle:
             chunks.append(pack_chunk(0x3000, struct.pack("<HH", h, node_to_handle[p_node])))
 
-    # Animations (0x4000 -> 0x4100 -> 0x4110)
+    # Animations (0x4000 -> 0x4100 -> 0x4110), with chunk sizes including child subchunks
     anim_names: list[str] = []
     for anim in gltf.get("animations", []):
         aname = anim.get("name", "Animation")
         samplers = anim.get("samplers", [])
-        # Group channels by target joint node
-        per_node: dict[int, dict[str, tuple[list[float], list[Any]]]] = {}
+        per_node: dict[int, dict[str, tuple[list[float], list[Any], str]]] = {}
         min_time = float("inf")
         max_time = 0.0
         for ch in anim.get("channels", []):
@@ -203,12 +279,15 @@ def build_ogre_skeleton(gltf: dict, bin_data: bytes, skin_idx: int) -> tuple[byt
             if n_idx not in node_to_handle or path not in ("translation", "rotation", "scale"):
                 continue
             samp = samplers[ch["sampler"]]
+            interp = samp.get("interpolation", "LINEAR")
+            if interp == "CUBICSPLINE":
+                raise ValueError(f"CUBICSPLINE interpolation on animation '{aname}' is not supported; bake/sample to LINEAR")
             times = [float(t) for t in read_accessor(gltf, bin_data, samp["input"])]
             vals = read_accessor(gltf, bin_data, samp["output"])
             if times:
                 min_time = min(min_time, times[0])
                 max_time = max(max_time, times[-1])
-            per_node.setdefault(n_idx, {})[path] = (times, vals)
+            per_node.setdefault(n_idx, {})[path] = (times, vals, interp)
 
         if not per_node:
             continue
@@ -216,37 +295,34 @@ def build_ogre_skeleton(gltf: dict, bin_data: bytes, skin_idx: int) -> tuple[byt
         if min_time == float("inf"):
             min_time = 0.0
         duration = max(0.0, max_time - min_time)
-
         anim_names.append(aname)
-        # Note: in Ogre .skeleton, 0x4000 & 0x4100 headers are followed sequentially by subchunks
-        anim_header = pack_chunk(0x4000, pack_str(aname) + struct.pack("<f", duration))
-        chunks.append(anim_header)
 
+        track_chunks = []
         for n_idx, ch_map in per_node.items():
             h = node_to_handle[n_idx]
             b_pos, b_rot, b_scl = bind_trs[n_idx]
             b_rot_inv = quat_inv(b_rot)
 
-            # Collect union of timestamps across T/R/S channels for this bone
-            all_t = sorted({round(t, 5) for times, _ in ch_map.values() for t in times})
+            all_t = sorted({round(t, 5) for times, _, _ in ch_map.values() for t in times})
             if not all_t:
                 continue
 
             def sample_channel(path: str, t: float, default):
                 if path not in ch_map:
                     return default
-                times, vals = ch_map[path]
+                times, vals, interp = ch_map[path]
                 if t <= times[0]:
                     return vals[0]
                 if t >= times[-1]:
                     return vals[-1]
                 for i in range(len(times) - 1):
                     if times[i] <= t <= times[i + 1]:
+                        if interp == "STEP":
+                            return vals[i]
                         span = times[i + 1] - times[i]
                         alpha = (t - times[i]) / span if span > 1e-8 else 0.0
                         a, b = vals[i], vals[i + 1]
                         if path == "rotation":
-                            # Linear nlerp with shortest-path hemisphere check
                             dot = sum(x * y for x, y in zip(a, b))
                             if dot < 0.0:
                                 b = tuple(-y for y in b)
@@ -254,13 +330,12 @@ def build_ogre_skeleton(gltf: dict, bin_data: bytes, skin_idx: int) -> tuple[byt
                         return tuple(x * (1.0 - alpha) + y * alpha for x, y in zip(a, b))
                 return vals[-1]
 
-            chunks.append(pack_chunk(0x4100, struct.pack("<H", h)))
+            kf_chunks = []
             for t in all_t:
                 kf_pos = sample_channel("translation", t, b_pos)
                 kf_rot = quat_norm(sample_channel("rotation", t, b_rot))
                 kf_scl = sample_channel("scale", t, b_scl)
 
-                # Ogre animation keyframes store deltas relative to bone bind pose
                 d_rot = quat_norm(quat_mul(b_rot_inv, kf_rot))
                 d_pos = (kf_pos[0] - b_pos[0], kf_pos[1] - b_pos[1], kf_pos[2] - b_pos[2])
                 d_scl = (
@@ -271,7 +346,11 @@ def build_ogre_skeleton(gltf: dict, bin_data: bytes, skin_idx: int) -> tuple[byt
                 kf_payload = struct.pack("<f", max(0.0, t - min_time)) + struct.pack("<ffff", *d_rot) + struct.pack("<fff", *d_pos)
                 if any(abs(s - 1.0) > 1e-4 for s in d_scl):
                     kf_payload += struct.pack("<fff", *d_scl)
-                chunks.append(pack_chunk(0x4110, kf_payload))
+                kf_chunks.append(pack_chunk(0x4110, kf_payload))
+
+            track_chunks.append(pack_chunk(0x4100, struct.pack("<H", h) + b"".join(kf_chunks)))
+
+        chunks.append(pack_chunk(0x4000, pack_str(aname) + struct.pack("<f", duration) + b"".join(track_chunks)))
 
     return b"".join(chunks), node_to_handle, anim_names
 
@@ -283,24 +362,50 @@ def convert_glb_to_ogre(
 ) -> dict[str, Any]:
     gltf, bin_data = load_glb(glb_path)
     meshes = gltf.get("meshes", [])
+    nodes = gltf.get("nodes", [])
     if not meshes:
         raise ValueError(f"No meshes in {glb_path}")
     materials = gltf.get("materials", [])
     skins = gltf.get("skins", [])
+    if len(skins) > 1:
+        raise ValueError(f"Multiple glTF skins ({len(skins)}) in {glb_path}; OpenClonk supports one skeleton per mesh")
 
-    has_skin = len(skins) > 0
+    has_skin = len(skins) == 1
     skel_filename = None
     anim_names: list[str] = []
+    node_to_handle: dict[int, int] = {}
     bone_count = 0
 
     if has_skin:
         if out_skeleton is None:
             out_skeleton = out_mesh.with_suffix(".skeleton")
-        skel_bytes, _n2h, anim_names = build_ogre_skeleton(gltf, bin_data, 0)
+        skel_bytes, node_to_handle, anim_names = build_ogre_skeleton(gltf, bin_data, 0)
         out_skeleton.parent.mkdir(parents=True, exist_ok=True)
         out_skeleton.write_bytes(skel_bytes)
         skel_filename = out_skeleton.name
         bone_count = len(skins[0]["joints"])
+
+    # Walk scene nodes to compute world transforms & parent joint links
+    node_parent: dict[int, int] = {}
+    for p_idx, node in enumerate(nodes):
+        for c_idx in node.get("children", []):
+            node_parent[c_idx] = p_idx
+
+    world_mats: dict[int, list[list[float]]] = {}
+
+    def get_world_mat(n_idx: int) -> list[list[float]]:
+        if n_idx in world_mats:
+            return world_mats[n_idx]
+        lm = node_local_matrix(nodes[n_idx])
+        p = node_parent.get(n_idx)
+        wm = mat4_mul(get_world_mat(p), lm) if p is not None else lm
+        world_mats[n_idx] = wm
+        return wm
+
+    # Determine root nodes from default scene (or all nodes with mesh if no scene)
+    mesh_node_indices = [i for i, n in enumerate(nodes) if "mesh" in n]
+    if not mesh_node_indices:
+        raise ValueError(f"No mesh-instantiating nodes in {glb_path}")
 
     submesh_chunks = []
     all_positions = []
@@ -308,11 +413,28 @@ def convert_glb_to_ogre(
     total_verts = 0
     total_tris = 0
 
-    for m in meshes:
+    for n_idx in mesh_node_indices:
+        node = nodes[n_idx]
+        m = meshes[node["mesh"]]
+        is_skinned_node = "skin" in node
+        wm = get_world_mat(n_idx)
+
+        # Check if an unskinned mesh is rigidly parented to a skeleton joint
+        rigid_joint_handle = None
+        if not is_skinned_node and has_skin:
+            p = node_parent.get(n_idx)
+            if p in node_to_handle:
+                rigid_joint_handle = node_to_handle[p]
+
         for prim in m.get("primitives", []):
+            mode = prim.get("mode", 4)
+            if mode != 4:
+                raise ValueError(f"Unsupported glTF primitive mode {mode} on node '{node.get('name', n_idx)}' (triangles only)")
             attrs = prim["attributes"]
             positions = read_accessor(gltf, bin_data, attrs["POSITION"])
             vcount = len(positions)
+            if vcount == 0:
+                continue
             normals = (
                 read_accessor(gltf, bin_data, attrs["NORMAL"])
                 if "NORMAL" in attrs
@@ -323,6 +445,12 @@ def convert_glb_to_ogre(
                 if "TEXCOORD_0" in attrs
                 else [(0.0, 0.0)] * vcount
             )
+
+            # Bake world transform into unskinned primitives (including rigid bone children)
+            if not is_skinned_node and not mat4_is_identity(wm):
+                positions = [transform_point(wm, p) for p in positions]
+                normals = [transform_normal(wm, n) for n in normals]
+
             if "indices" in prim:
                 indices = read_accessor(gltf, bin_data, prim["indices"])
             else:
@@ -345,18 +473,23 @@ def convert_glb_to_ogre(
             op_chunk = pack_chunk(0x4010, struct.pack("<H", 4))  # SO_TriList
 
             bone_assign_chunks = []
-            if has_skin and "JOINTS_0" in attrs and "WEIGHTS_0" in attrs:
+            if is_skinned_node and has_skin and "JOINTS_0" in attrs and "WEIGHTS_0" in attrs:
                 joints0 = read_accessor(gltf, bin_data, attrs["JOINTS_0"])
                 weights0 = read_accessor(gltf, bin_data, attrs["WEIGHTS_0"])
                 ba = bytearray()
                 for vi in range(vcount):
-                    js = joints0[vi]
-                    ws = weights0[vi]
-                    for bi, w in zip(js, ws):
-                        if w > 1e-5:
-                            ba += struct.pack("<IHf", vi, int(bi), float(w))
+                    kept = [(int(bi), float(w)) for bi, w in zip(joints0[vi], weights0[vi]) if w > 1e-5]
+                    wsum = sum(w for _, w in kept)
+                    if wsum > 1e-6:
+                        for bi, w in kept:
+                            ba += struct.pack("<IHf", vi, bi, w / wsum)
                 if ba:
                     bone_assign_chunks.append(pack_chunk(0x4100, bytes(ba)))
+            elif rigid_joint_handle is not None:
+                ba = bytearray()
+                for vi in range(vcount):
+                    ba += struct.pack("<IHf", vi, rigid_joint_handle, 1.0)
+                bone_assign_chunks.append(pack_chunk(0x4100, bytes(ba)))
 
             sm_payload = (
                 pack_str(mat_name)
@@ -370,7 +503,9 @@ def convert_glb_to_ogre(
             )
             submesh_chunks.append(pack_chunk(0x4000, sm_payload))
 
-    # Mesh Boundaries (0x9000)
+    if not all_positions:
+        raise ValueError(f"No geometry vertices found in {glb_path}")
+
     xs = [p[0] for p in all_positions]
     ys = [p[1] for p in all_positions]
     zs = [p[2] for p in all_positions]

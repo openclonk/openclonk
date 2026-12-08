@@ -29,6 +29,10 @@ def find_blender(explicit: str | None) -> str:
     for cand in (
         shutil.which("blender"),
         "/Applications/Blender.app/Contents/MacOS/Blender",
+        "/usr/bin/blender",
+        "/snap/bin/blender",
+        r"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe",
+        r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe",
     ):
         if cand and pathlib.Path(cand).is_file():
             return cand
@@ -73,11 +77,15 @@ def main():
             raise RuntimeError(f"Blender glTF export failed (exit {proc.returncode})")
 
         skel_name = args.skeleton_name or f"{out_dir.stem}.skeleton"
+        skel_out = out_dir / skel_name
         res = glb_to_ogre.convert_glb_to_ogre(
             glb_path,
             out_dir / args.mesh_name,
-            out_dir / skel_name,
+            skel_out,
         )
+        # Remove stale skeleton if the newly exported mesh is unskinned
+        if res["skeleton"] is None and skel_out.is_file():
+            skel_out.unlink()
         print(json.dumps(res, indent=2))
 
 

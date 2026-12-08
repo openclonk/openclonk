@@ -360,26 +360,53 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
         fps = 30.0
         bpy.context.scene.render.fps = int(fps)
         arm_obj.animation_data_create()
+
+        def reset_pose():
+            for pb in arm_obj.pose.bones:
+                pb.rotation_mode = "QUATERNION"
+                pb.location = (0.0, 0.0, 0.0)
+                pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+                pb.scale = (1.0, 1.0, 1.0)
+
         for anim in skel_data["animations"]:
+            reset_pose()
             act = bpy.data.actions.new(anim["name"])
             act.use_fake_user = True
+            act.use_frame_range = True
+            act.frame_start = 1.0
+            act.frame_end = max(1.0, 1.0 + anim["duration"] * fps)
             arm_obj.animation_data.action = act
             for track in anim["tracks"]:
                 bh = track["bone"]
                 if bh not in bones:
                     continue
-                pb = arm_obj.pose.bones.get(bones[bh]["name"])
+                binfo = bones[bh]
+                pb = arm_obj.pose.bones.get(binfo["name"])
                 if not pb:
                     continue
                 pb.rotation_mode = "QUATERNION"
+                bind_rot_inv = mathutils.Quaternion(binfo["quat_wxyz"]).inverted()
+                bsx, bsy, bsz = binfo["scale"]
+                prev_q = None
                 for kf in track["keyframes"]:
                     frame = 1.0 + kf["time"] * fps
-                    pb.location = kf["trans"]
-                    pb.rotation_quaternion = mathutils.Quaternion(kf["quat_wxyz"])
+                    # Ogre keyframe translation is in parent space; rotate into bone rest-local space
+                    t_local = bind_rot_inv @ mathutils.Vector(kf["trans"])
+                    pb.location = (
+                        t_local.x / bsx if abs(bsx) > 1e-6 else t_local.x,
+                        t_local.y / bsy if abs(bsy) > 1e-6 else t_local.y,
+                        t_local.z / bsz if abs(bsz) > 1e-6 else t_local.z,
+                    )
+                    q = mathutils.Quaternion(kf["quat_wxyz"])
+                    if prev_q is not None and q.dot(prev_q) < 0.0:
+                        q = -q
+                    prev_q = q.copy()
+                    pb.rotation_quaternion = q
                     pb.scale = kf["scale"]
                     pb.keyframe_insert(data_path="location", frame=frame)
                     pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
                     pb.keyframe_insert(data_path="scale", frame=frame)
+        reset_pose()
 
     # 2. Build Mesh object (merging submeshes with material slots)
     all_verts = []
@@ -479,7 +506,8 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
         mesh_obj.parent = arm_obj
 
     out_blend.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(out_blend), compress=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(out_blend), compress=True, relative_remap=False)
 
     return {
         "ocd": str(ocd_dir),
