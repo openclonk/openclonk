@@ -196,7 +196,7 @@ void StdCompilerBinRead::Raw(void *pData, size_t iSize, RawCompileType eType)
 
 std::string StdCompilerBinRead::getPosition() const
 {
-	return FormatString("byte %ld", static_cast<unsigned long>(iPos));
+	return std::format("byte {}", static_cast<unsigned long>(iPos));
 }
 
 template <class T>
@@ -729,7 +729,7 @@ uint32_t StdCompilerINIRead::getLineNumberOfPos(const char *pos) const
 std::string StdCompilerINIRead::getPosition() const
 {
 	if (pPos)
-		return FormatString("line %d", getLineNumberOfPos(pPos));
+		return std::format("line {}", getLineNumberOfPos(pPos));
 	else if (iDepth == iRealDepth)
 		return FormatString(pName->Section ? R"(section "%s", after line %d)" : R"(value "%s", line %d)", pName->Name.c_str(), getLineNumberOfPos(pName->Pos));
 	else if (iRealDepth)

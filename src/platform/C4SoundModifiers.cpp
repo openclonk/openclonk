@@ -265,7 +265,7 @@ void C4SoundModifierList::Init()
 		if (!is_ok) target_string = &sUnavailableEffects; else target_string = &sAvailableEffects;
 		if (!target_string->empty()) *target_string += ", ";
 		*target_string += test_effect.name;
-		if (!is_ok) *target_string += FormatString(" (%s)", alGetString(err));
+		if (!is_ok) *target_string += std::format(" ({})", alGetString(err));
 	}
 	if (alIsEffect(effect)) alDeleteEffects(1, &effect);
 	if (sAvailableEffects.empty()) sAvailableEffects = "(none)";

@@ -185,7 +185,7 @@ namespace
 
 StdMeshMaterialError::StdMeshMaterialError(std::string_view message, const char* file, unsigned int line)
 {
-	Buf = FormatString("%s:%u: %.*s", file, line, static_cast<int>(message.size()), message.data());
+	Buf = std::format("{}:{}: {}", file, line, message);
 }
 
 enum Token
@@ -533,7 +533,7 @@ void StdMeshMaterialSubLoader::Load(StdMeshMaterialParserCtx& ctx, std::vector<S
 		if(CurIndex == vec.size())
 		{
 			vec.push_back(SubT());
-			vec.back().Name = FormatString("%u", CurIndex);
+			vec.back().Name = std::to_string(CurIndex);
 		}
 
 		++CurIndex;
@@ -1232,9 +1232,9 @@ void StdMeshMaterialTextureUnit::Load(StdMeshMaterialParserCtx& ctx)
 				{
 					std::string buf;
 					if (sep)
-						buf = FormatString("%.*s_%d.%s", (int)(sep - data), data, i, sep+1);
+						buf = std::format("{}_{}.{}", std::string_view(data, sep - data), i, sep + 1);
 					else
-						buf = FormatString("%s_%d", data, i);
+						buf = std::format("{}_{}", data, i);
 
 					LoadTexture(ctx, buf.c_str());
 				}
@@ -1456,9 +1456,9 @@ void StdMeshMaterialPass::LoadShaderRef(StdMeshMaterialParserCtx& ctx, StdMeshMa
 	}
 
 	if(cur_shader->Shader != nullptr)
-		ctx.Error(FormatString("There is already a %s shader in this pass", shader_type_name));
+		ctx.Error(std::format("There is already a {} shader in this pass", shader_type_name));
 	if(!shader)
-		ctx.Error(FormatString("There is no such %s shader with name %s", shader_type_name, program_name.c_str()));
+		ctx.Error(std::format("There is no such {} shader with name {}", shader_type_name, program_name));
 
 	cur_shader->Shader = shader;
 	cur_shader->Parameters.Load(ctx);
@@ -1720,7 +1720,7 @@ std::set<std::string> StdMeshMatManager::Parse(const char* mat_script, const cha
 			// Check for uniqueness
 			std::map<std::string, StdMeshMaterial, std::less<>>::iterator iter = Materials.find(material_name);
 			if (iter != Materials.end())
-				ctx.Error(FormatString("Material with name '%s' is already defined in %s:%u", material_name.c_str(), iter->second.FileName.c_str(), iter->second.Line));
+				ctx.Error(std::format("Material with name '{}' is already defined in {}:{}", material_name, iter->second.FileName, iter->second.Line));
 
 			// Check if there is a parent given
 			Token next = ctx.AdvanceRequired(token_name, TOKEN_BRACE_OPEN, TOKEN_COLON);

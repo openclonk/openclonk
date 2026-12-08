@@ -57,7 +57,7 @@ StdMeshLoader::StdMeshXML::StdMeshXML(const char* filename, const char* xml_data
 const char* StdMeshLoader::StdMeshXML::RequireStrAttribute(XMLElement* element, const char* attribute) const
 {
 	const char* value = element->Attribute(attribute);
-	if (!value) Error(FormatString("Element '%s' does not have attribute '%s'", element->Name(), attribute), element);
+	if (!value) Error(std::format("Element '{}' does not have attribute '{}'", element->Name(), attribute), element);
 	return value;
 }
 
@@ -65,7 +65,7 @@ int StdMeshLoader::StdMeshXML::RequireIntAttribute(XMLElement* element, const ch
 {
 	int retval;
 	if (element->QueryIntAttribute(attribute, &retval) != tinyxml2::XML_SUCCESS)
-		Error(FormatString("Element '%s' does not have integer attribute '%s'", element->Name(), attribute), element);
+		Error(std::format("Element '{}' does not have integer attribute '{}'", element->Name(), attribute), element);
 	return retval;
 }
 
@@ -73,7 +73,7 @@ float StdMeshLoader::StdMeshXML::RequireFloatAttribute(XMLElement* element, cons
 {
 	float retval = 0;
 	if (element->QueryFloatAttribute(attribute, &retval) != tinyxml2::XML_SUCCESS)
-		Error(FormatString("Element '%s' does not have floating point attribute '%s'", element->Name(), attribute), element);
+		Error(std::format("Element '{}' does not have floating point attribute '{}'", element->Name(), attribute), element);
 	return retval;
 }
 
@@ -85,15 +85,15 @@ XMLElement* StdMeshLoader::StdMeshXML::RequireFirstChild(XMLElement* element, co
 	{
 		retval = element->FirstChildElement(child);
 		if (!retval)
-			Error(FormatString("Element '%s' does not contain '%s' child", element->Name(), child), element);
+			Error(std::format("Element '{}' does not contain '{}' child", element->Name(), child), element);
 	}
 	else
 	{
 		retval = Document.RootElement();
 		if (!retval)
-			Error(FormatString("Root element '%s' is missing", child), 1);
+			Error(std::format("Root element '{}' is missing", child), 1);
 		if (strcmp(retval->Name(), child) != 0)
-			Error(FormatString("Root element is not '%s'", child), retval);
+			Error(std::format("Root element is not '{}'", child), retval);
 	}
 
 	return retval;
@@ -106,7 +106,7 @@ void StdMeshLoader::StdMeshXML::Error(std::string_view message, XMLElement* elem
 
 void StdMeshLoader::StdMeshXML::Error(std::string_view message, int row) const
 {
-	throw StdMeshLoader::LoaderException(FormatString("%s:%u: %.*s", FileName.c_str(), row, static_cast<int>(message.size()), message.data()).c_str());
+	throw StdMeshLoader::LoaderException(std::format("{}:{}: {}", FileName, row, message).c_str());
 }
 
 void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, XMLElement* geometry_elem)
@@ -198,16 +198,16 @@ void StdMeshLoader::StdMeshXML::LoadGeometry(StdMesh& mesh, std::vector<StdSubMe
 		}
 
 		if(vertex_elem != nullptr)
-			Error(FormatString("Too many vertices in vertexbuffer"), buffer_elem);
+			Error("Too many vertices in vertexbuffer", buffer_elem);
 		if(i < vertices.size())
-			Error(FormatString("Not enough vertices in vertexbuffer"), buffer_elem);
+			Error("Not enough vertices in vertexbuffer", buffer_elem);
 
 		loaded_attributes |= attributes;
 	}
 
 	static const unsigned int REQUIRED_ATTRIBUTES = POSITIONS | NORMALS | TEXCOORDS;
 	if((loaded_attributes & REQUIRED_ATTRIBUTES) != REQUIRED_ATTRIBUTES)
-		Error(FormatString("Not all required vertex attributes (positions, normals, texcoords) present in mesh geometry"), geometry_elem);
+		Error("Not all required vertex attributes (positions, normals, texcoords) present in mesh geometry", geometry_elem);
 }
 
 void StdMeshLoader::StdMeshXML::LoadBoneAssignments(StdMesh& mesh, std::vector<StdSubMesh::Vertex>& vertices, XMLElement* boneassignments_elem)
@@ -219,7 +219,7 @@ void StdMeshLoader::StdMeshXML::LoadBoneAssignments(StdMesh& mesh, std::vector<S
 		float weight = RequireFloatAttribute(vertexboneassignment_elem, "weight");
 
 		if (VertexIndex < 0 || static_cast<unsigned int>(VertexIndex) >= vertices.size())
-			Error(FormatString("Vertex index in bone assignment (%d) is out of range", VertexIndex), vertexboneassignment_elem);
+			Error(std::format("Vertex index in bone assignment ({}) is out of range", VertexIndex), vertexboneassignment_elem);
 
 		// maybe not needed, see comment below
 		const StdMeshBone* bone = nullptr;
@@ -227,14 +227,14 @@ void StdMeshLoader::StdMeshXML::LoadBoneAssignments(StdMesh& mesh, std::vector<S
 			if (mesh.GetSkeleton().GetBone(i).ID == BoneID)
 				bone = &mesh.GetSkeleton().GetBone(i);
 
-		if (!bone) Error(FormatString("There is no such bone with ID %d", BoneID), vertexboneassignment_elem);
+		if (!bone) Error(std::format("There is no such bone with ID {}", BoneID), vertexboneassignment_elem);
 
 		// Find first bone assignment with a zero weight (i.e. is unused)
 		StdSubMesh::Vertex& vertex = vertices[VertexIndex];
 		// Check quickly if all weight slots are used
 		if (vertex.bone_weight[StdMeshVertex::MaxBoneWeightCount - 1] != 0)
 		{
-			Error(FormatString("Vertex %d is influenced by more than %d bones", VertexIndex, static_cast<int>(StdMeshVertex::MaxBoneWeightCount)), vertexboneassignment_elem);
+			Error(std::format("Vertex {} is influenced by more than {} bones", VertexIndex, static_cast<int>(StdMeshVertex::MaxBoneWeightCount)), vertexboneassignment_elem);
 		}
 		for (size_t weight_index = 0; weight_index < StdMeshVertex::MaxBoneWeightCount; ++weight_index)
 		{
@@ -286,7 +286,7 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		const char* material = xml.RequireStrAttribute(submesh_elem, "material");
 		submesh.Material = manager.GetMaterial(material);
 		if (!submesh.Material)
-			xml.Error(FormatString("There is no such material named '%s'", material), submesh_elem);
+			xml.Error(std::format("There is no such material named '{}'", material), submesh_elem);
 
 		const char* usesharedvertices = submesh_elem->Attribute("usesharedvertices");
 		const std::vector<StdMesh::Vertex>* vertices;
@@ -319,7 +319,7 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 			for (unsigned int j = 0; j < 3; ++j)
 			{
 				if (v[j] < 0 || static_cast<unsigned int>(v[j]) >= vertices->size())
-					xml.Error(FormatString("Vertex index v%u (%d) is out of range", j+1, v[j]), face_elem);
+					xml.Error(std::format("Vertex index v{} ({}) is out of range", j+1, v[j]), face_elem);
 				submesh.Faces[i].Vertices[j] = v[j];
 			}
 		}
@@ -341,7 +341,7 @@ StdMesh *StdMeshLoader::LoadMeshXml(const char* xml_data, size_t size, const Std
 		StdMeshSkeletonLoader::MakeFullSkeletonPath(skeleton_filename, filename, xml_filename.c_str());
 
 		mesh->Skeleton = skel_loader.GetSkeletonByName(skeleton_filename);
-		if (!mesh->Skeleton) xml.Error(FormatString("Failed to load '%s'", skeleton_filename.c_str()), skeletonlink_elem);
+		if (!mesh->Skeleton) xml.Error(std::format("Failed to load '{}'", skeleton_filename), skeletonlink_elem);
 
 		// Vertex<->Bone assignments for shared geometry
 		if (sharedgeometry_elem)
@@ -386,7 +386,7 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 {
 	if (sourcefile == nullptr)
 	{
-		throw Ogre::InsufficientData(FormatString("Failed to load '%s/%s'", groupname, filename).c_str());
+		throw Ogre::InsufficientData(std::format("Failed to load '{}/{}'", groupname, filename).c_str());
 	}
 
 	std::shared_ptr<StdMeshLoader::StdMeshXML> skeleton(new StdMeshLoader::StdMeshXML(filename, sourcefile, size));
@@ -449,8 +449,8 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 				parent = bones[i].get();
 		}
 
-		if (!child) skeleton->Error(FormatString("There is no such bone with name '%s'", child_name), boneparent_elem);
-		if (!parent) skeleton->Error(FormatString("There is no such bone with name '%s'", parent_name), boneparent_elem);
+		if (!child) skeleton->Error(std::format("There is no such bone with name '{}'", child_name), boneparent_elem);
+		if (!parent) skeleton->Error(std::format("There is no such bone with name '{}'", parent_name), boneparent_elem);
 
 		child->Parent = parent;
 		parent->Children.push_back(child);
@@ -475,7 +475,7 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 		{
 			std::string name(skeleton->RequireStrAttribute(animation_elem, "name"));
 			if (Skeleton->Animations.find(name) != Skeleton->Animations.end())
-				skeleton->Error(FormatString("There is already an animation with name '%s'", name.c_str()), animation_elem);
+				skeleton->Error(std::format("There is already an animation with name '{}'", name), animation_elem);
 
 			StdMeshAnimation& animation = Skeleton->Animations.insert(std::make_pair(name, StdMeshAnimation())).first->second;
 			animation.Name = name;
@@ -491,9 +491,9 @@ void StdMeshSkeletonLoader::LoadSkeletonXml(const char* groupname, const char* f
 				for (unsigned int i = 0; !bone && i < Skeleton->GetNumBones(); ++i)
 					if (Skeleton->Bones[i]->Name == bone_name)
 						bone = Skeleton->Bones[i].get();
-				if (!bone) skeleton->Error(FormatString("There is no such bone with name '%s'", bone_name), track_elem);
+				if (!bone) skeleton->Error(std::format("There is no such bone with name '{}'", bone_name), track_elem);
 
-				if (animation.Tracks[bone->Index] != nullptr) skeleton->Error(FormatString("There is already a track for bone '%s' in animation '%s'", bone_name, animation.Name.c_str()), track_elem);
+				if (animation.Tracks[bone->Index] != nullptr) skeleton->Error(std::format("There is already a track for bone '{}' in animation '{}'", bone_name, animation.Name), track_elem);
 
 				animation.Tracks[bone->Index] = std::make_unique<StdMeshTrack>();
 				StdMeshTrack* track = animation.Tracks[bone->Index].get();

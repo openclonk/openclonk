@@ -275,7 +275,7 @@ void C4MusicSystem::LoadDir(const char *szPath)
 		entries.push_back(szFile);
 	for (const auto &entry : entries)
 	{
-		std::string strFullPath = FormatString("%s%c%s", Path.c_str(), DirectorySeparator, entry.c_str());
+		std::string strFullPath = std::format("{}{}{}", Path, DirectorySeparator, entry);
 		Load(strFullPath.c_str(), pDirGroup.get(), entry.c_str());
 	}
 }

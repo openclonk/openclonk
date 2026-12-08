@@ -194,7 +194,7 @@ bool C4MusicFileOgg::Init(const char *strFile, C4Group *pFromGroup, const char *
 std::string C4MusicFileOgg::GetDebugInfo() const
 {
 	std::string result = FileName;
-	result += FormatString("[%.0lf]", last_playback_pos_sec);
+	result += std::format("[{:.0f}]", last_playback_pos_sec);
 	result += '[';
 	bool sec = false;
 	for (const auto & category : categories)

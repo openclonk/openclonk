@@ -321,7 +321,7 @@ void MakeTempFilename(std::string *filename)
 	do
 	{
 		cnum++;
-		filename->replace(ext_pos, std::string::npos, FormatString("%03d", cnum));
+		filename->replace(ext_pos, std::string::npos, std::format("{:03}", cnum));
 	}
 	while (FileExists(filename->c_str()) && (cnum<999));
 }

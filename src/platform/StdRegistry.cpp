@@ -197,8 +197,8 @@ bool StoreWindowPosition(HWND hwnd,
 	if (IsIconic(hwnd))
 		return SetRegistryString(szSubKey,szWindowName,"Minimized");
 	if (!GetWindowRect(hwnd,&winpos)) return false;
-	if (fStoreSize) regstr = FormatString("%ld,%ld,%ld,%ld",winpos.left,winpos.top,winpos.right-winpos.left,winpos.bottom-winpos.top);
-	else regstr = FormatString("%ld,%ld",winpos.left,winpos.top);
+	if (fStoreSize) regstr = std::format("{},{},{},{}", winpos.left, winpos.top, winpos.right - winpos.left, winpos.bottom - winpos.top);
+	else regstr = std::format("{},{}", winpos.left, winpos.top);
 	return SetRegistryString(szSubKey,szWindowName,regstr.c_str());
 }
 
@@ -279,7 +279,7 @@ bool StdCompilerConfigWrite::Name(const char *szName)
 	pnKey->Handle = nullptr;
 	pnKey->subindex = 0;
 	if (pKey->LastChildName == szName)
-		pnKey->Name = FormatString("%s%d", szName, (int)++pKey->subindex);
+		pnKey->Name = std::format("{}{}", szName, ++pKey->subindex);
 	else
 	{
 		pnKey->Name = szName;
@@ -360,7 +360,7 @@ void StdCompilerConfigWrite::Boolean(bool &rBool)
 }
 void StdCompilerConfigWrite::Character(char &rChar)
 {
-	WriteString(FormatString("%c", rChar).c_str());
+	WriteString(std::string(1, rChar).c_str());
 }
 
 void StdCompilerConfigWrite::String(char *szString, size_t iMaxLength, RawCompileType eType)
@@ -454,7 +454,7 @@ bool StdCompilerConfigRead::Name(const char *szName)
 	// Adjust key name for lists
 	std::string sName;
 	if (pKey->LastChildName == szName)
-		sName = FormatString("%s%d", szName, (int)++pKey->subindex);
+		sName = std::format("{}{}", szName, ++pKey->subindex);
 	else
 	{
 		sName = szName;
