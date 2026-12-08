@@ -20,6 +20,17 @@
       planet/Tests.ocf/ProfileSlice.ocs
     ```
 - **Action syntax (`--debug-actions`)**: `r<N>` = render frame, `f<N>` = game frame; verbs: `screen:<path>`, `world:<path>`, `key:<Name>`, `click:<x>,<y>` (drawable pixels), `resize:<W>x<H>`, `script:<C4Script>`, `quit`.
+- **3D mesh roundtrip (`tools/mesh/`)**: edit or create `.ocd` 3D models in modern Blender (4.5/5.0+) without needing `openclonk-resources` or legacy Ogre plugins:
+  - Unpack an existing `.ocd` mesh + skeleton into `.blend`:
+    ```sh
+    /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+      --python tools/mesh/ogre_to_blend.py -- --ocd planet/Objects.ocd/Structures.ocd/Windmill.ocd --out /tmp/windmill.blend
+    ```
+  - Export edited `.blend` back to `Graphics.mesh` + `.skeleton` (via glTF 2.0, preserving `Scene.material` and action names):
+    ```sh
+    python3 tools/mesh/export_asset.py /tmp/windmill.blend \
+      --out-dir planet/Objects.ocd/Structures.ocd/Windmill.ocd --skeleton-name Windmill.skeleton
+    ```
 - **CI regression suites**: `python3 tools/ci_scenarios.py build`, `python3 tools/ci_savegame.py build`, `python3 tools/ci_replay.py build`, `python3 tools/ci_network.py build`, and `ctest --test-dir build --output-on-failure`.
 
 ## Native scenario authoring
