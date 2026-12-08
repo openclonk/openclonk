@@ -86,7 +86,6 @@ public:
 	C4ConsoleGUI();
 	~C4ConsoleGUI() override;
 
-#ifdef WITH_QT_EDITOR
 	void Execute();
 	void AddViewport(C4ViewportWindow *cvp);
 	void RemoveViewport(C4ViewportWindow *cvp);
@@ -105,18 +104,6 @@ public:
 
 	friend class C4ConsoleQtMainWindow;
 	friend class C4ToolsDlg;
-#else
-	void Execute() { }
-	void AddViewport(C4ViewportWindow *cvp) { }
-	void RemoveViewport(C4ViewportWindow *cvp) { }
-	void OnObjectSelectionChanged(class C4EditCursorSelection &selection) { }
-	bool CreateNewScenario(std::string *out_filename, bool *out_host_as_network) { return false; }
-	void OnStartGame() { }
-	void EnsureDefinitionListInitialized() { }
-	void CloseConsoleWindow() {}
-	void ClearPointers(class C4Object *obj) {}
-	void EditGraphControl(const class C4ControlEditGraph *control) {}
-#endif
 
 	void SetCursor(Cursor cursor);
 	void RecordingEnabled();

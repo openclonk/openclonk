@@ -27,9 +27,7 @@ namespace C4SoundLoaders
 		double sample_length;
 		uint32_t sample_rate;
 		std::vector<uint8_t> sound_data;
-#if AUDIO_TK == AUDIO_TK_OPENAL
-		ALenum format;
-#endif
+		int format{0};
 		C4SoundHandle final_handle{0};
 
 		SoundInfo(): sound_data() {}
@@ -51,7 +49,7 @@ namespace C4SoundLoaders
 		virtual bool ReadInfo(SoundInfo* info, uint8_t* data, size_t data_length, uint32_t options = 0) = 0;
 	};
 
-#if AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(COMPILED_AS_C4LIBRARY)
 	class VorbisLoader: public SoundLoader
 	{
 	public: // needed by C4MusicFileOgg

@@ -48,10 +48,8 @@ private:
 	// set to true for sound modifiers released by script but with instance_count>0
 	bool released;
 
-#if AUDIO_TK == AUDIO_TK_OPENAL
 protected:
-	ALuint effect, slot;
-#endif
+	unsigned int effect{0}, slot{0};
 
 protected:
 	// get a property from the props proplist and divide by factor for float representation
@@ -72,10 +70,8 @@ public:
 
 	const C4PropList *GetProps() const { return props._getPropList(); }
 
-#if AUDIO_TK == AUDIO_TK_OPENAL
 	// apply to AL buffer
-	void ApplyTo(ALuint source);
-#endif
+	void ApplyTo(unsigned int source);
 };
 
 // Reverb sound modifier: Adds effect of sound reflections in enclosed spaces

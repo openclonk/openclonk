@@ -20,6 +20,11 @@
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "platform/C4Window.h"
+#include <SDL3/SDL.h>
+
+static_assert(MK_SHIFT == SDL_KMOD_SHIFT);
+static_assert(MK_CONTROL == SDL_KMOD_CTRL);
+static_assert(MK_ALT == SDL_KMOD_ALT);
 
 #include "C4Version.h"
 #include "lib/C4Rect.h"

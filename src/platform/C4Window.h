@@ -19,10 +19,6 @@
 #ifndef INC_STDWINDOW
 #define INC_STDWINDOW
 
-#include "C4ForbidLibraryCompilation.h"
-
-#ifndef USE_CONSOLE
-#include <SDL3/SDL.h>
 #ifdef _WIN32
 // windows.h defines these with other values. Include it first, so that it
 // cannot redefine them later.
@@ -31,16 +27,13 @@
 #undef MK_CONTROL
 #undef MK_ALT
 #endif
-#define MK_SHIFT SDL_KMOD_SHIFT
-#define MK_CONTROL SDL_KMOD_CTRL
-#define MK_ALT SDL_KMOD_ALT
-#else
-#ifndef _WIN32
-#define MK_SHIFT 0
-#define MK_CONTROL 0
-#endif
-#define MK_ALT 0
-#endif
+// Match SDL3's SDL_KMOD_SHIFT / SDL_KMOD_CTRL / SDL_KMOD_ALT without pulling SDL3 into every TU.
+#define MK_SHIFT   0x0003u
+#define MK_CONTROL 0x00c0u
+#define MK_ALT     0x0300u
+
+struct SDL_Window;
+struct SDL_WindowEvent;
 
 #define K_ESCAPE 1
 #define K_1 2
@@ -201,16 +194,12 @@ public:
 	virtual void PerformUpdate();
 
 public:
-#ifndef USE_CONSOLE
-	SDL_Window * window;
+	SDL_Window * window{nullptr};
 	// Window was created in borderless desktop fullscreen and no video mode has been set since.
 	// On macOS the fullscreen (Spaces) transition runs asynchronously after creation.
 	bool created_borderless_fullscreen{false};
 	void HandleSDLEvent(SDL_WindowEvent &e);
-#endif
-#ifdef WITH_QT_EDITOR
 	class QOpenGLWidget *glwidget{nullptr};
-#endif
 protected:
 	virtual C4Window * Init(WindowKind windowKind, C4AbstractApp * pApp, const char * Title, const C4Rect * size);
 	friend class C4Draw;

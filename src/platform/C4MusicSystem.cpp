@@ -42,21 +42,18 @@ C4MusicSystem::~C4MusicSystem()
 	Clear();
 }
 
-#if AUDIO_TK == AUDIO_TK_OPENAL
 void C4MusicSystem::SelectContext()
 {
-	alcMakeContextCurrent(alcContext);
+#if AUDIO_TK == AUDIO_TK_OPENAL
+	alcMakeContextCurrent(static_cast<ALCcontext *>(alcContext));
+#endif
 }
 
 void C4MusicSystem::StartAsyncInitMOD()
 {
-#ifdef OC_PLATFORM_WEB
-	// Emscripten runs single-threaded without pthreads, and Web Audio requires
-	// opening the AudioContext on the main thread during the user gesture.
-	return;
-#else
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(OC_PLATFORM_WEB)
 	if (MODInitialized || asyncMODInit.valid()) return;
-	asyncMODInit = std::async(std::launch::async, []() -> std::pair<ALCdevice*, ALCcontext*>
+	asyncMODInit = std::async(std::launch::async, []() -> std::pair<void*, void*>
 	{
 		ALCdevice *dev = alcOpenDevice(nullptr);
 		if (!dev) return {nullptr, nullptr};
@@ -70,7 +67,6 @@ void C4MusicSystem::StartAsyncInitMOD()
 	});
 #endif
 }
-#endif
 
 bool C4MusicSystem::InitializeMOD()
 {
@@ -87,7 +83,7 @@ bool C4MusicSystem::InitializeMOD()
 		}
 		if (!alcContext)
 		{
-			alcCloseDevice(alcDevice);
+			alcCloseDevice(static_cast<ALCdevice *>(alcDevice));
 			alcDevice = nullptr;
 			LogF("Sound system: OpenAL create context error");
 			return false;
@@ -101,10 +97,10 @@ bool C4MusicSystem::InitializeMOD()
 		LogF("Sound system: OpenAL open device error");
 		return false;
 	}
-	alcContext = alcCreateContext(alcDevice, nullptr);
+	alcContext = alcCreateContext(static_cast<ALCdevice *>(alcDevice), nullptr);
 	if (!alcContext)
 	{
-		alcCloseDevice(alcDevice);
+		alcCloseDevice(static_cast<ALCdevice *>(alcDevice));
 		alcDevice = nullptr;
 		LogF("Sound system: OpenAL create context error");
 		return false;
@@ -121,11 +117,11 @@ void C4MusicSystem::DeinitializeMOD()
 	if (asyncMODInit.valid())
 	{
 		auto [dev, ctx] = asyncMODInit.get();
-		if (ctx) alcDestroyContext(ctx);
-		if (dev) alcCloseDevice(dev);
+		if (ctx) alcDestroyContext(static_cast<ALCcontext *>(ctx));
+		if (dev) alcCloseDevice(static_cast<ALCdevice *>(dev));
 	}
-	if (alcContext) alcDestroyContext(alcContext);
-	if (alcDevice) alcCloseDevice(alcDevice);
+	if (alcContext) alcDestroyContext(static_cast<ALCcontext *>(alcContext));
+	if (alcDevice) alcCloseDevice(static_cast<ALCdevice *>(alcDevice));
 	alcContext = nullptr;
 	alcDevice = nullptr;
 #endif

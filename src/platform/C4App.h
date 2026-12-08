@@ -19,17 +19,16 @@
 #ifndef INC_STDAPP
 #define INC_STDAPP
 
-#include "C4ForbidLibraryCompilation.h"
 #include "platform/StdScheduler.h"
 #include "platform/StdSync.h"
-#include "platform/C4StdInProc.h"
+#include "gui/C4KeyboardInput.h"
 
 #include <csignal>
+#include <memory>
 #include <thread>
 
-#ifndef USE_CONSOLE
-#include "gui/C4KeyboardInput.h"
-#include <SDL3/SDL.h>
+union SDL_Event;
+class C4StdInProc;
 
 const char* KeycodeToString(C4KeyCode code);
 #ifdef __APPLE__
@@ -37,7 +36,6 @@ const char* KeycodeToString(C4KeyCode code);
 C4KeyCode MacVirtualKeyToKeyCode(unsigned int mac_key);
 // Converts a key code saved by the former Cocoa frontend; other codes are returned unchanged
 C4KeyCode ConvertCocoaKeyCode(C4KeyCode code);
-#endif
 #endif
 
 
@@ -69,9 +67,7 @@ public:
 private:
 	static volatile std::sig_atomic_t QuitRequested;
 public:
-#ifdef WITH_QT_EDITOR
 	void ProcessQtEvents();
-#endif
 	C4Window * pWindow{nullptr};
 	bool fQuitMsgReceived{false}; // if true, a quit message has been received and the application should terminate
 
@@ -118,15 +114,12 @@ public:
 	std::thread::id MainThread{std::this_thread::get_id()};
 #endif
 
-#ifndef USE_CONSOLE
 public:
 	void HandleSDLEvent(SDL_Event& event);
 private:
 	void UpdateTextInput();
-#else
 protected:
-	C4StdInProc InProc;
-#endif
+	std::unique_ptr<C4StdInProc> pInProc;
 
 #ifdef __APPLE__
 public:

@@ -166,11 +166,9 @@ public:
 	// For the mod database.
 	int32_t UseAlternateModDatabaseServer;
 	std::string AlternateModDatabaseServerAddress;
-#ifdef WITH_AUTOMATIC_UPDATE
 	std::string UpdateServerAddress;
 	int32_t AutomaticUpdate;
 	int32_t LastUpdateTime;
-#endif
 	int32_t AsyncMaxWait;
 	int32_t PacketLogging;
 public:

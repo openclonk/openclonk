@@ -16,12 +16,7 @@
 #ifndef C4FOWAMBIENT_H
 #define C4FOWAMBIENT_H
 
-#include "C4ForbidLibraryCompilation.h"
-
 #include "landscape/C4Landscape.h"
-#ifndef USE_CONSOLE
-#include "graphics/C4GL.h"
-#endif
 
 /**
 	This class manages a texture that holds the ambient light intensity
@@ -32,9 +27,7 @@ public:
 	C4FoWAmbient();
 	~C4FoWAmbient();
 
-#ifndef USE_CONSOLE
-	GLuint Tex{0};
-#endif
+	unsigned int Tex{0};
 
 private:
 	// Parameters

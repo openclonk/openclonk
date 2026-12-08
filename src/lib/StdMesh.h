@@ -17,7 +17,6 @@
 #ifndef INC_StdMesh
 #define INC_StdMesh
 
-#include "C4ForbidLibraryCompilation.h"
 #include "lib/StdCompiler.h"
 #include "lib/StdMeshMaterial.h"
 #include "lib/StdMeshMath.h"
@@ -210,24 +209,20 @@ public:
 
 	void PostInit();
 
-#ifndef USE_CONSOLE
-	GLuint GetVBO() const { EnsureGLBuffers(); return vbo; }
-	GLuint GetIBO() const { EnsureGLBuffers(); return ibo; }
+	unsigned int GetVBO() const { EnsureGLBuffers(); return vbo; }
+	unsigned int GetIBO() const { EnsureGLBuffers(); return ibo; }
 	unsigned int GetVAOID() const { EnsureGLBuffers(); return vaoid; }
-#endif
 
 	void SetLabel(const std::string &label) { Label = label; }
 
 private:
-#ifndef USE_CONSOLE
-	mutable GLuint vbo{0};
-	mutable GLuint ibo{0};
+	mutable unsigned int vbo{0};
+	mutable unsigned int ibo{0};
 	mutable unsigned int vaoid{0};
 	mutable bool gl_buffers_ready{false};
 	void EnsureGLBuffers() const;
 	void UpdateVBO() const;
 	void UpdateIBO() const;
-#endif
 
 	StdMesh(const StdMesh& other) = delete;
 	StdMesh& operator=(const StdMesh& other) = delete;
@@ -634,15 +629,11 @@ public:
 
 	const StdMesh& GetMesh() const { return *Mesh; }
 
-#ifndef USE_CONSOLE
-	GLuint GetIBO() const { return ibo ? ibo : Mesh->GetIBO(); }
+	unsigned int GetIBO() const { return ibo ? ibo : Mesh->GetIBO(); }
 	unsigned int GetVAOID() const { return vaoid ? vaoid : Mesh->GetVAOID(); }
-#endif
 
 protected:
-#ifndef USE_CONSOLE
 	void UpdateIBO();
-#endif
 
 	AttachedMesh* AttachMeshImpl(StdMeshInstance& instance, std::unique_ptr<AttachedMesh::Denumerator> denumerator, std::string_view parent_bone, std::string_view child_bone, const StdMeshMatrix& transformation, uint32_t flags, bool own_child, unsigned int new_attach_number);
 
@@ -680,14 +671,12 @@ protected:
 	bool HasFaceOrderZ{false}; // NoSave
 	float LastFaceOrderZ[3]{0.0f, 0.0f, 1.0f}; // NoSave: last Z-row direction used for face sorting
 
-#ifndef USE_CONSOLE
 	// private instance index buffer, and a VAO that is bound to it
 	// instead of the mesh's. We use a private IBO when we use custom
 	// face ordering. Otherwise, when we use the default face ordering,
 	// these members are 0 and we use the mesh's IBO and VAO instead.
-	GLuint ibo;
-	unsigned int vaoid;
-#endif
+	unsigned int ibo{0};
+	unsigned int vaoid{0};
 private:
 	StdMeshInstance(const StdMeshInstance& other) = delete;
 	StdMeshInstance& operator=(const StdMeshInstance& other) = delete;

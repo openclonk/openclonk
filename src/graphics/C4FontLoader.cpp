@@ -280,12 +280,16 @@ void C4FontLoader::DestroyFont(CStdVectorFont * pFont)
 
 CStdFont::CStdFont()
 {
-#ifndef USE_CONSOLE
 	// set default values
 	sfcCurrent = nullptr;
 	iSfcSizes = 256;
 	iCurrentSfcX = iCurrentSfcY = iCurrentRowHgt = 0;
+#ifdef USE_CONSOLE
+	dwDefFontHeight = iRasterHgt = 1;
+	iLineHgt = iFontHgt = 1;
+#else
 	dwDefFontHeight = iLineHgt = iFontHgt = iRasterHgt = 10;
+#endif
 	iBaseline = 8;
 	iShadowOffset = 0;
 	fFontZoom = 1.0f;
@@ -299,6 +303,32 @@ CStdFont::CStdFont()
 	id = 0;
 	pCustomImages = nullptr;
 	pVectorFont = nullptr;
+}
+
+bool CStdFont::IsInitialized() const
+{
+#ifdef USE_CONSOLE
+	return true;
+#else
+	return !FontName.empty();
+#endif
+}
+
+bool CStdFont::IsSameAsID(const char *szCFontName, int iCID, int iCIndent) const
+{
+#ifdef USE_CONSOLE
+	return true;
+#else
+	return szCFontName && FontName == szCFontName && iCID == id && iCIndent == -iHSpace;
+#endif
+}
+
+bool CStdFont::IsSameAs(const char *szCFontName, uint32_t iCHeight, uint32_t dwCWeight, float fCTextureZoom) const
+{
+#ifdef USE_CONSOLE
+	return true;
+#else
+	return szCFontName && FontName == szCFontName && !id && iCHeight == dwDefFontHeight && dwCWeight == dwWeight && fCTextureZoom == fFontZoom;
 #endif
 }
 

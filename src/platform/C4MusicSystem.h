@@ -82,19 +82,16 @@ protected:
 	bool MODInitialized{false};
 	bool InitializeMOD();
 	void DeinitializeMOD();
-#if AUDIO_TK == AUDIO_TK_OPENAL
 private:
-	ALCdevice* alcDevice{nullptr};
-	ALCcontext* alcContext{nullptr};
-	std::future<std::pair<ALCdevice*, ALCcontext*>> asyncMODInit;
+	void *alcDevice{nullptr};
+	void *alcContext{nullptr};
+	std::future<std::pair<void*, void*>> asyncMODInit;
 public:
 	void StartAsyncInitMOD();
 	void SelectContext();
-	ALCcontext *GetContext() const { return alcContext; }
-	ALCdevice *GetDevice() const { return alcDevice; }
-#else
-public:
-	void StartAsyncInitMOD() {}
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(COMPILED_AS_C4LIBRARY)
+	ALCcontext *GetContext() const { return static_cast<ALCcontext *>(alcContext); }
+	ALCdevice *GetDevice() const { return static_cast<ALCdevice *>(alcDevice); }
 #endif
 public:
 	inline bool IsMODInitialized() {return MODInitialized;}

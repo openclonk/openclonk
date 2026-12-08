@@ -904,12 +904,14 @@ bool DDrawInit(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, uns
 	return true;
 }
 
-#ifndef USE_CONSOLE
+#ifdef USE_CONSOLE
+class CStdGLCtx {};
+#endif
+
 std::unique_ptr<CStdGLCtx> C4Draw::CreateContext(C4Window *, C4AbstractApp *)
 {
 	return nullptr;
 }
-#endif
 
 bool C4Draw::Init(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, unsigned int iMonitor)
 {

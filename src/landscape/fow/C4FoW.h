@@ -16,12 +16,10 @@
 #ifndef C4FOW_H
 #define C4FOW_H
 
-#include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4FacetEx.h"
 #include "graphics/C4Shader.h"
 #include "graphics/C4Surface.h"
 #include "landscape/fow/C4FoWAmbient.h"
-#include "landscape/fow/C4FoWLight.h"
 #include "lib/C4Rect.h"
 #include "object/C4Object.h"
 
@@ -134,11 +132,9 @@ public:
 	void Render(class C4FoWRegion *pRegion, const C4TargetFacet *pOnScreen, C4Player *pPlr, const StdProjectionMatrix& projectionMatrix);
 
 private:
-#ifndef USE_CONSOLE
 	// Shader for updating the frame buffer
 	C4Shader FramebufShader;
 	C4Shader RenderShader;
-#endif
 };
 
 #endif // C4FOW_H

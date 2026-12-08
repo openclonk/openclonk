@@ -654,6 +654,17 @@ class C4ToolsDlg::State: public C4ConsoleGUI::InternalState<class C4ToolsDlg>
 	void Clear() {}
 	void Default() {}
 };
+void C4ConsoleGUI::Execute() {}
+void C4ConsoleGUI::AddViewport(C4ViewportWindow *) {}
+void C4ConsoleGUI::RemoveViewport(C4ViewportWindow *) {}
+void C4ConsoleGUI::OnObjectSelectionChanged(class C4EditCursorSelection &) {}
+bool C4ConsoleGUI::CreateNewScenario(std::string *, bool *) { return false; }
+void C4ConsoleGUI::OnStartGame() {}
+void C4ConsoleGUI::ClearGamePointers() {}
+void C4ConsoleGUI::EnsureDefinitionListInitialized() {}
+void C4ConsoleGUI::CloseConsoleWindow() {}
+void C4ConsoleGUI::ClearPointers(class C4Object *) {}
+void C4ConsoleGUI::EditGraphControl(const class C4ControlEditGraph *) {}
 void C4ConsoleGUI::AddKickPlayerMenuItem(C4Player*, const std::string &, bool) {}
 void C4ConsoleGUI::AddMenuItemForPlayer(C4Player*, const std::string &) {}
 void C4ConsoleGUI::AddNetMenuItemForPlayer(int32_t, const char *, C4ConsoleGUI::ClientOperation) {}

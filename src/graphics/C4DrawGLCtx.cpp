@@ -26,6 +26,7 @@
 #include "platform/C4Window.h"
 
 #ifndef USE_CONSOLE
+#include <SDL3/SDL.h>
 
 #ifndef OC_PLATFORM_WEB
 static const int REQUESTED_GL_CTX_MAJOR = 3;

@@ -18,7 +18,6 @@
 #ifndef INC_StdSurface2
 #define INC_StdSurface2
 
-#include "C4ForbidLibraryCompilation.h"
 #include "lib/C4Rect.h"
 #include "lib/StdBuf.h"
 #include <memory>
@@ -45,10 +44,8 @@
 
 const int ALeft=0,ACenter=1,ARight=2;
 
-#ifndef USE_CONSOLE
 class CStdGL;
 class CStdGLCtx;
-#endif
 
 const int C4SF_Tileable = 1;
 const int C4SF_MipMap   = 2;
@@ -56,10 +53,8 @@ const int C4SF_Unlocked = 4;
 // Written with LockForUpdate; terrain tiles are regenerated on cache misses.
 const int C4SF_Streamed = 8;
 
-#ifndef USE_CONSOLE
 // Read a framebuffer row into the BGR(A) byte order used by CPNGFile.
 void C4ReadFramebufferBGRRow(int x, int y, int width, void *pixels, bool alpha = false);
-#endif
 
 class C4Surface
 {
@@ -82,10 +77,8 @@ public:
 #ifdef _DEBUG
 	unsigned int dbg_idx;
 #endif
-#ifndef USE_CONSOLE
-	unsigned int Format;                // used color format in textures
+	unsigned int Format{0};                // used color format in textures
 	std::unique_ptr<CStdGLCtx> pCtx;
-#endif
 	std::unique_ptr<C4TexRef> texture;
 	C4Surface *pMainSfc;          // main surface for simple ColorByOwner-surfaces
 	C4Surface *pNormalSfc;        // normal map; can be nullptr
@@ -115,9 +108,7 @@ public:
 	bool Copy(C4Surface &fromSfc);
 	bool CreateColorByOwner(C4Surface *pBySurface);  // create ColorByOwner-surface
 	bool SetAsClrByOwnerOf(C4Surface *pOfSurface);   // assume that ColorByOwner-surface has been created, and just assign it; fails if the size doesn't match
-#ifndef USE_CONSOLE
 	bool CreatePrimaryGLTextures();                 // create primary textures from back buffer
-#endif
 	// Only for surfaces which map to a window
 	bool UpdateSize(int wdt, int hgt);
 	bool PageFlip(C4Rect *pSrcRt=nullptr, C4Rect *pDstRt=nullptr);
@@ -166,9 +157,7 @@ class C4TexRef
 {
 public:
 	LOCKED_RECT texLock;   // current lock-data
-#ifndef USE_CONSOLE
-	unsigned int texName;
-#endif
+	unsigned int texName{0};
 	int iSizeX;
 	int iSizeY;
 	bool fIntLock;    // if set, texref is locked internally only
@@ -189,11 +178,9 @@ public:
 		*((uint32_t *)(((uint8_t *)texLock.pBits.get()) + (iY - LockSize.y) * texLock.Pitch + (iX - LockSize.x) * 4)) = v;
 	}
 private:
-#ifndef USE_CONSOLE
 	// CPU shadow buffer used on GLES/WebGL where glGetTexImage is unavailable.
 	// C4TexRef pixels use the engine's packed ARGB representation.
 	std::unique_ptr<unsigned char[]> pixelShadow;
-#endif
 	void CreateTexture(const void *initial_pixels = nullptr);
 	friend class C4TexMgr;
 };

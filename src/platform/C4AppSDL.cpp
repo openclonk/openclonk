@@ -19,6 +19,8 @@
 #include "C4Include.h"
 #include "game/C4Game.h"
 #include "platform/C4App.h"
+#include "platform/C4StdInProc.h"
+#include <SDL3/SDL.h>
 
 #include "C4Version.h"
 #include "game/C4Application.h"

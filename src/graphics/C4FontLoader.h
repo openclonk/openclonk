@@ -18,7 +18,6 @@
 #ifndef INC_STDFONT
 #define INC_STDFONT
 
-#include "C4ForbidLibraryCompilation.h"
 #include "lib/C4Markup.h"
 #include "graphics/C4Facet.h"
 #include "graphics/C4Surface.h"
@@ -61,7 +60,6 @@ public:
 	bool InitFont(CStdFont * Font, const char *szFontName, FontType eType, int32_t iSize, C4GroupSet *pGfxGroups, bool fDoShadow=true, float fTextureZoom=1.0f);
 
 protected:
-#ifndef USE_CONSOLE
 	CStdVectorFont * pLastUsedFont{nullptr}; // cache
 	std::string LastUsedName;
 	int32_t LastUsedGrpID{0};
@@ -70,7 +68,6 @@ protected:
 	CStdVectorFont * CreateFont(const char *szFaceName);
 	static void DestroyFont(CStdVectorFont * pFont);
 	friend class CStdFont;
-#endif
 };
 
 class CStdFont
@@ -80,7 +77,6 @@ public:
 	int id;                // used by the engine to keep track of where the font came from
 
 protected:
-#ifndef USE_CONSOLE
 	uint32_t dwDefFontHeight; // configured font size (in UI pixels)
 	int iRasterHgt;        // size the glyphs are rendered at (dwDefFontHeight * fFontZoom)
 	std::string FontName; // used font name (or surface file name)
@@ -143,7 +139,6 @@ protected:
 
 	int iLineHgt;        // height of one line of font including line spacing (in UI pixels)
 	int iFontHgt;        // height of the font glyphs without extra line spacing (in UI pixels)
-#endif
 
 public:
 	// draw ine line of text
@@ -152,32 +147,11 @@ public:
 	// get text size
 	bool GetTextExtent(const char *szText, int32_t &rsx, int32_t &rsy, bool fCheckMarkup = true);
 	// get height of a line
-	inline int GetLineHeight() const
-	{
-#ifdef USE_CONSOLE
-		return 1;
-#else
-		return iLineHgt;
-#endif
-	}
+	inline int GetLineHeight() const { return iLineHgt; }
 	// get height of the font in pixels (without line spacing)
-	inline int GetFontHeight() const
-	{
-#ifdef USE_CONSOLE
-		return 1;
-#else
-		return iFontHgt;
-#endif
-	}
+	inline int GetFontHeight() const { return iFontHgt; }
 	// texture pixels per UI pixel
-	float GetTextureZoom() const
-	{
-#ifdef USE_CONSOLE
-		return 1.0f;
-#else
-		return fFontZoom;
-#endif
-	}
+	float GetTextureZoom() const { return fFontZoom; }
 	// Sometimes, only the width of a text is needed
 	int32_t GetTextWidth(const char *szText, bool fCheckMarkup = true) { int32_t x, y; GetTextExtent(szText, x, y, fCheckMarkup); return x; }
 	// insert line breaks into a message and return overall height - uses and regards '|' as line breaks
@@ -198,39 +172,14 @@ public:
 	void Clear(); // clear font
 
 	// query whether font is initialized
-	bool IsInitialized() const {
-#ifdef USE_CONSOLE
-		return true;
-#else
-		return !FontName.empty();
-#endif
-	}
+	bool IsInitialized() const;
 
 	// query whether font is already initialized with certain data
-	bool IsSameAsID(const char *szCFontName, int iCID, int iCIndent) const
-	{
-#ifdef USE_CONSOLE
-		return true;
-#else
-		return szCFontName && FontName == szCFontName && iCID==id && iCIndent==-iHSpace;
-#endif
-	}
-	bool IsSameAs(const char *szCFontName, uint32_t iCHeight, uint32_t dwCWeight, float fCTextureZoom) const
-	{
-#ifdef USE_CONSOLE
-		return true;
-#else
-		return szCFontName && FontName == szCFontName && !id && iCHeight==dwDefFontHeight && dwCWeight==dwWeight && fCTextureZoom==fFontZoom;
-#endif
-	}
+	bool IsSameAsID(const char *szCFontName, int iCID, int iCIndent) const;
+	bool IsSameAs(const char *szCFontName, uint32_t iCHeight, uint32_t dwCWeight, float fCTextureZoom) const;
 
 	// set custom image request handler
-	void SetCustomImages(CustomImages *pHandler)
-	{
-#ifndef USE_CONSOLE
-		pCustomImages = pHandler;
-#endif
-	}
+	void SetCustomImages(CustomImages *pHandler) { pCustomImages = pHandler; }
 
 	bool GetFontImageSize(const char* szTag, int& width, int& height) const;
 };

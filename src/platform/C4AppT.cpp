@@ -18,6 +18,7 @@
 
 #include "C4Include.h"
 #include "platform/C4App.h"
+#include "platform/C4StdInProc.h"
 
 #include "game/C4Application.h"
 #include "graphics/C4Draw.h"
@@ -27,16 +28,17 @@
 /* C4AbstractApp */
 
 C4AbstractApp::C4AbstractApp()
+	: pInProc(std::make_unique<C4StdInProc>())
 {
 	// C4StdInProc is broken on Windows
 #ifndef STDSCHEDULER_USE_EVENTS
-	Add(&InProc);
+	Add(pInProc.get());
 #endif
 }
 
 C4AbstractApp::~C4AbstractApp()
 {
-	Remove(&InProc);
+	if (pInProc) Remove(pInProc.get());
 }
 
 bool C4AbstractApp::Init(int argc, char * argv[])

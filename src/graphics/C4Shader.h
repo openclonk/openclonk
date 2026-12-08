@@ -18,7 +18,6 @@
 #ifndef INC_C4Shader
 #define INC_C4Shader
 
-#include "C4ForbidLibraryCompilation.h"
 #include "lib/StdMeshMath.h"
 #include "graphics/C4Surface.h"
 #include "platform/C4TimeMilliseconds.h"
@@ -27,7 +26,7 @@
 #include "platform/C4windowswrapper.h"
 #endif
 
-#ifndef USE_CONSOLE
+#if !defined(USE_CONSOLE) && !defined(COMPILED_AS_C4LIBRARY)
 #include "graphics/C4GL.h"
 #endif
 
@@ -94,56 +93,31 @@ private:
 	// Used texture coordinates
 	int iTexCoords{0};
 
-#ifndef USE_CONSOLE
 	// shaders
-	GLuint hProg{0};
+	unsigned int hProg{0};
 	// shader variables
 	struct Variable { int address; const char* name; };
 	std::vector<Variable> Uniforms;
 	std::vector<Variable> Attributes;
-#endif
 
 public:
-	bool Initialised() const
-	{
-#ifndef USE_CONSOLE
-		return hProg != 0;
-#else
-		return true;
-#endif
-	}
+	bool Initialised() const;
 
 	// Uniform getters
-#ifndef USE_CONSOLE
-	GLint GetUniform(int iUniform) const
+	int GetUniform(int iUniform) const
 	{
 		return iUniform >= 0 && static_cast<unsigned int>(iUniform) < Uniforms.size() ? Uniforms[iUniform].address : -1;
 	}
 
 	bool HaveUniform(int iUniform) const
 	{
-		return GetUniform(iUniform) != GLint(-1);
+		return GetUniform(iUniform) != -1;
 	}
 
-	GLint GetAttribute(int iAttribute) const
+	int GetAttribute(int iAttribute) const
 	{
 		return iAttribute >= 0 && static_cast<unsigned int>(iAttribute) < Attributes.size() ? Attributes[iAttribute].address : -1;
 	}
-
-#else
-	int GetUniform(int iUniform) const
-	{
-		return -1;
-	}
-	bool HaveUniform(int iUniform) const
-	{
-		return false;
-	}
-	int GetAttribute(int iAttribute) const
-	{
-		return -1;
-	}
-#endif
 
 	// Shader is composed from various slices
 	void AddDefine(const char* name);
@@ -173,10 +147,8 @@ private:
 
 	std::string Build(const ShaderSliceList &Slices, bool fDebug = false);
 
-#ifndef USE_CONSOLE
-	GLuint Create(GLenum iShaderType, const char *szWhat, const char *szShader);
-	void DumpInfoLog(const char *szWhat, GLuint hShader, bool forProgram);
-#endif
+	unsigned int Create(unsigned int iShaderType, const char *szWhat, const char *szShader);
+	void DumpInfoLog(const char *szWhat, unsigned int hShader, bool forProgram);
 
 public:
 	static bool IsLogging();
@@ -184,7 +156,7 @@ public:
 	static C4TimeMilliseconds FrameTime;
 };
 
-#ifndef USE_CONSOLE
+#if !defined(USE_CONSOLE) && !defined(COMPILED_AS_C4LIBRARY)
 class C4ShaderCall
 {
 	friend class C4ScriptUniform;
@@ -464,14 +436,12 @@ class C4ScriptUniform
 
 	struct Uniform
 	{
-#ifndef USE_CONSOLE
-		GLenum type;
+		unsigned int type;
 		union
 		{
 			int intVec[4];
 			// TODO: Support for other uniform types.
 		};
-#endif
 	};
 
 	typedef std::map<std::string, Uniform> UniformMap;

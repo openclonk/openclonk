@@ -127,6 +127,10 @@ int32_t C4EditCursorSelection::ObjectCount() const
 }
 
 
+#ifndef WITH_QT_EDITOR
+class C4ConsoleQtShapes {};
+#endif
+
 C4EditCursor::C4EditCursor()
 #ifdef WITH_QT_EDITOR
 	: shapes(std::make_unique<C4ConsoleQtShapes>())

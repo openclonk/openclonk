@@ -18,7 +18,9 @@
 #ifndef INC_C4SoundIncludes
 #define INC_C4SoundIncludes
 
-#if AUDIO_TK == AUDIO_TK_OPENAL
+typedef unsigned int C4SoundHandle;
+
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(COMPILED_AS_C4LIBRARY)
 #	ifdef OC_PLATFORM_WEB
 #		include <AL/al.h>
 #		include <AL/alc.h>
@@ -29,12 +31,11 @@
 #   ifdef HAVE_ALEXT
 #	  include <alext.h>
 #   endif
- 	typedef ALuint C4SoundHandle;
+#	include <type_traits>
+	static_assert(std::is_same_v<ALuint, C4SoundHandle>);
 #	include <vorbis/codec.h>
 #	include <vorbis/vorbisfile.h>
 #	include <ogg/os_types.h>
-#else
-	typedef void* C4SoundHandle;
 #endif
 
 #endif

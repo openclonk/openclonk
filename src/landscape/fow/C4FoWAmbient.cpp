@@ -19,6 +19,9 @@
 #include "landscape/fow/C4FoWAmbient.h"
 #include "landscape/fow/C4FoW.h"
 #include "graphics/C4Draw.h"
+#ifndef USE_CONSOLE
+#include "graphics/C4GL.h"
+#endif
 
 namespace
 {

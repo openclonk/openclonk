@@ -40,9 +40,7 @@ public:
 	void Close() override;
 	void PerformUpdate() override;
 
-#ifdef WITH_QT_EDITOR
-	class QWidget *viewport_widget;
-#endif
+	class QWidget *viewport_widget{nullptr};
 };
 
 #endif

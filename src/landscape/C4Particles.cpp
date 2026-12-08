@@ -25,6 +25,7 @@
 
 #ifndef USE_CONSOLE
 // headers for particle execution
+#include "graphics/C4GL.h"
 #include "game/C4Application.h"
 #include "game/C4GraphicsSystem.h"
 #include "graphics/C4DrawGL.h"
@@ -1545,7 +1546,58 @@ void C4ParticleSystem::PreparePrimitiveRestartIndices(uint32_t forAmount)
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, ibo_size, &ibo_data[0], GL_STATIC_DRAW);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 }
+#else
+void C4ParticleChunk::Clear() {}
+void C4ParticleList::Clear() {}
+
+#ifndef OC_PLATFORM_WEB
+void C4ParticleSystem::CalculationThread::Execute() {}
 #endif
+
+C4ParticleSystem::C4ParticleSystem()
+#ifndef OC_PLATFORM_WEB
+	: frameCounterAdvancedEvent(false)
+	, calculationThread(*this)
+#endif
+{
+	currentSimulationTime = 0;
+	globalParticles = nullptr;
+	ibo = 0;
+	ibo_size = 0;
+}
+
+C4ParticleSystem::~C4ParticleSystem()
+{
+	Clear();
+}
+#endif
+
+void C4ParticleSystem::CalculateNextStep()
+{
+#ifndef USE_CONSOLE
+#ifdef OC_PLATFORM_WEB
+	ExecuteCalculation();
+#else
+	frameCounterAdvancedEvent.Set();
+#endif
+#endif
+}
+
+void C4ParticleSystem::DrawGlobalParticles(C4TargetFacet cgo)
+{
+#ifndef USE_CONSOLE
+	if (globalParticles) globalParticles->Draw(cgo, nullptr);
+#endif
+}
+
+C4ParticleList *C4ParticleSystem::GetGlobalParticles()
+{
+#ifndef USE_CONSOLE
+	return globalParticles;
+#else
+	return nullptr;
+#endif
+}
 
 void C4ParticleSystem::Clear()
 {

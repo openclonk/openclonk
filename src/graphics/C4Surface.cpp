@@ -36,6 +36,10 @@
 #include <io.h>
 #endif
 
+#ifdef USE_CONSOLE
+class CStdGLCtx {};
+#endif
+
 C4Surface::C4Surface()
 {
 	Default();

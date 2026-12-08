@@ -13,16 +13,12 @@
  * for the above references.
  */
 
-#include "C4ForbidLibraryCompilation.h"
 #include "graphics/C4FacetEx.h"
 #include "lib/C4Random.h"
 
 #include "platform/StdScheduler.h"
 
 #include <pcg/pcg_random.hpp>
-#ifndef USE_CONSOLE
-#include "graphics/C4GL.h"
-#endif
 #include "graphics/C4Shader.h"
 
 #ifndef INC_C4Particles
@@ -104,7 +100,6 @@ public:
 typedef float (C4ParticleValueProvider::*C4ParticleValueProviderFunction) (C4Particle*);
 typedef bool (C4ParticleProperties::*C4ParticleCollisionCallback) (C4Particle*);
 
-#ifndef USE_CONSOLE
 // the value providers are used to change the attributes of a particle over the lifetime
 class C4ParticleValueProvider
 {
@@ -350,7 +345,7 @@ private:
 	size_t particleCount;
 
 	// OpenGL optimizations
-	GLuint drawingDataVertexBufferObject;
+	unsigned int drawingDataVertexBufferObject;
 	unsigned int drawingDataVertexArraysObject;
 	void ClearBufferObjects();
 
@@ -424,7 +419,6 @@ public:
 	C4ParticleChunk *GetFittingParticleChunk(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment, bool alreadyLocked);
 	C4Particle *AddNewParticle(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment, bool alreadyLocked, int remaining = 0);
 };
-#endif
 
 // cares for the management of particle definitions
 class C4ParticleSystemDefinitionList
@@ -443,7 +437,6 @@ public:
 // the global particle system interface class
 class C4ParticleSystem
 {
-#ifndef USE_CONSOLE
 #ifndef OC_PLATFORM_WEB
 	class CalculationThread : public StdThread
 	{
@@ -458,7 +451,7 @@ class C4ParticleSystem
 
 private:
 	// contains an array with indices for vertices, separated by a primitive restart index
-	GLuint ibo;
+	unsigned int ibo;
 	size_t ibo_size;
 	std::list<C4ParticleList> particleLists;
 	void PreparePrimitiveRestartIndices(uint32_t forSize);
@@ -475,41 +468,17 @@ private:
 	void ExecuteCalculation();
 
 	C4ParticleList *globalParticles;
-#endif
 
 public:
-#ifndef USE_CONSOLE
 	C4ParticleSystem();
 	~C4ParticleSystem();
-#endif
 	// called to allow the particle system the simulation of another step
-	void CalculateNextStep()
-	{
-#ifndef USE_CONSOLE
-#ifdef OC_PLATFORM_WEB
-		ExecuteCalculation();
-#else
-		frameCounterAdvancedEvent.Set();
-#endif
-#endif
-	}
+	void CalculateNextStep();
 	// resets the internal state of the particle system and unloads all definitions
 	void Clear();
-	void DrawGlobalParticles(C4TargetFacet cgo)
-	{
-#ifndef USE_CONSOLE
-		if (globalParticles) globalParticles->Draw(cgo, nullptr);
-#endif
-	} 
+	void DrawGlobalParticles(C4TargetFacet cgo);
 
-	C4ParticleList *GetGlobalParticles()
-	{
-#ifndef USE_CONSOLE
-		return globalParticles;
-#else
-		return nullptr;
-#endif
-	}
+	C4ParticleList *GetGlobalParticles();
 
 	C4ParticleList *GetNewParticleList(C4Object *forTarget = nullptr);
 	// releases up to 2 lists
@@ -518,16 +487,13 @@ public:
 	// interface for particle definitions
 	C4ParticleSystemDefinitionList definitions;
 
-#ifndef USE_CONSOLE
 	// Returns the IBO ID that contains the PRI data.
 	// This makes sure that the IBO contains enough indices for at least 'forParticleAmount' particles.
-	GLuint GetIBO(size_t forParticleAmount);
+	unsigned int GetIBO(size_t forParticleAmount);
 
 	// creates a new particle
 	void Create(C4ParticleDef *of_def, C4ParticleValueProvider &x, C4ParticleValueProvider &y, C4ParticleValueProvider &speedX, C4ParticleValueProvider &speedY, C4ParticleValueProvider &lifetime, C4PropList *properties, int amount = 1, C4Object *object=nullptr);
 
-#endif
-	
 	// removes all of the existing particles (used f.e. for scenario section loading)
 	void ClearAllParticles();
 

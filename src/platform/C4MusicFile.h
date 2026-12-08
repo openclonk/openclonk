@@ -67,7 +67,7 @@ protected:
 
 };
 
-#if AUDIO_TK == AUDIO_TK_OPENAL
+#if AUDIO_TK == AUDIO_TK_OPENAL && !defined(COMPILED_AS_C4LIBRARY)
 
 class C4MusicFileOgg : public C4MusicFile
 {

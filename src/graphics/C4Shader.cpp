@@ -23,9 +23,21 @@
 #include "graphics/C4DrawGL.h"
 
 #ifndef USE_CONSOLE
+static_assert(std::is_same_v<GLuint, unsigned int>);
+static_assert(std::is_same_v<GLint, int>);
+static_assert(std::is_same_v<GLenum, unsigned int>);
 // How often we check whether shader files got updated
 const uint32_t C4Shader_RefreshInterval = 1000; // ms
 #endif
+
+bool C4Shader::Initialised() const
+{
+#ifndef USE_CONSOLE
+	return hProg != 0;
+#else
+	return true;
+#endif
+}
 
 struct C4ShaderPosName {
 	int Position; const char *Name;

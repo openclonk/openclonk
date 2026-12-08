@@ -16,6 +16,9 @@
 #include "C4Include.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/fow/C4FoW.h"
+#ifndef USE_CONSOLE
+#include "landscape/fow/C4FoWLight.h"
+#endif
 #include "graphics/C4Draw.h"
 
 #include <cfloat>

@@ -24,15 +24,11 @@
 
 class C4ObjectListDlg: public C4ObjectListChangeListener
 {
-#ifdef WITH_QT_EDITOR
-	class C4ConsoleQtObjectListModel *view_model; // forward into Qt object list model
-#endif
+	class C4ConsoleQtObjectListModel *view_model{nullptr}; // forward into Qt object list model
 public:
 	C4ObjectListDlg();
 	~C4ObjectListDlg() override;
-#ifdef WITH_QT_EDITOR
 	void SetModel(C4ConsoleQtObjectListModel *new_view_model) { view_model = new_view_model;  }
-#endif
 	
 	void Execute();
 	void Open();
