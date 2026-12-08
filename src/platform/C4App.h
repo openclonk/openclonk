@@ -109,14 +109,9 @@ public:
 public:
 	bool AssertMainThread()
 	{
-#  ifdef _DEBUG
-		if (MainThread != std::thread::id{} && MainThread != std::this_thread::get_id())
-		{
-			assert(false);
-			return false;
-		}
-#  endif
-		return true;
+		const bool is_main = (MainThread == std::thread::id{} || MainThread == std::this_thread::get_id());
+		assert(is_main);
+		return is_main;
 	}
 	std::thread::id MainThread{std::this_thread::get_id()};
 #endif

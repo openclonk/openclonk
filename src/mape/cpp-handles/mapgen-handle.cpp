@@ -14,8 +14,10 @@
  */
 
 #include "C4Include.h"
+#include "c4group/C4Group.h"
 #include "landscape/C4MapScript.h"
 #include "landscape/C4MapCreatorS2.h"
+#include "landscape/C4Scenario.h"
 #include "script/C4ScriptHost.h"
 #include "object/C4DefList.h"
 #include "object/C4Def.h"

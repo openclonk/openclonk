@@ -477,10 +477,12 @@ bool EraseFile(const char *szFilename)
 	if (!szFilename || !*szFilename) return false;
 	const fs::path p = Utf8ToPath(szFilename);
 	std::error_code ec;
-	if (fs::is_directory(p, ec))
+	const fs::file_status st = fs::symlink_status(p, ec);
+	if (!ec && fs::is_directory(st))
 		return false;
 #ifdef _WIN32
-	SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL);
+	if (!ec && !fs::is_symlink(st))
+		SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL);
 #endif
 	ec.clear();
 	fs::remove(p, ec);
@@ -574,8 +576,10 @@ bool CopyDirectory(const char *szSource, const char *szTarget, bool fResetAttrib
 	bool status = true;
 	const std::string srcPrefix = PathWithBackslash(szSource);
 	const std::string dstPrefix = PathWithBackslash(szTarget);
-	for (const auto &entry : fs::directory_iterator(Utf8ToPath(szSource), ec))
+	fs::directory_iterator it(Utf8ToPath(szSource), ec);
+	for (; !ec && it != fs::directory_iterator{}; it.increment(ec))
 	{
+		const auto &entry = *it;
 		const std::string name = PathToUtf8(entry.path().filename());
 		const std::string itemsource = srcPrefix + name;
 		const std::string itemtarget = dstPrefix + name;
@@ -594,12 +598,29 @@ bool EraseDirectory(const char *szDirName)
 		return true;
 	const fs::path dirPath = Utf8ToPath(szDirName);
 	std::error_code ec;
-	for (const auto &entry : fs::directory_iterator(dirPath, ec))
+	if (fs::is_symlink(fs::symlink_status(dirPath, ec)))
 	{
+		ec.clear();
+		fs::remove(dirPath, ec);
+		return !ec;
+	}
+	ec.clear();
+	fs::directory_iterator it(dirPath, ec);
+	for (; !ec && it != fs::directory_iterator{}; it.increment(ec))
+	{
+		const auto &entry = *it;
+		std::error_code item_ec;
+		if (entry.is_symlink(item_ec))
+		{
+			fs::remove(entry.path(), item_ec);
+			if (item_ec) return false;
+			continue;
+		}
 		const std::string itemPath = PathToUtf8(entry.path());
 		if (!EraseItem(itemPath.c_str()))
 			return false;
 	}
+	if (ec) return false;
 	// Check working directory
 	if (const char *cwdStr = GetWorkingDirectory(); cwdStr && SEqual(szDirName, cwdStr))
 	{
@@ -764,8 +785,9 @@ void DirectoryIterator::Read(const char *dirname)
 			LogF("DirectoryIterator::Read(\"%s\"): %s", dirname, ec.message().c_str());
 		return;
 	}
-	for (const auto &entry : dirIt)
+	for (; !ec && dirIt != fs::directory_iterator{}; dirIt.increment(ec))
 	{
+		const auto &entry = *dirIt;
 		std::error_code size_ec;
 		size_t size = 0;
 		if (entry.is_regular_file(size_ec) && !size_ec)

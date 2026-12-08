@@ -89,19 +89,12 @@ bool C4Pattern::SetFromPixels(C4Surface *, int, std::shared_ptr<const C4SharedPi
 uint32_t C4Pattern::PatternClr(unsigned int, unsigned int) const { return 0; }
 C4Pattern& C4Pattern::operator=(C4Pattern const&) { return *this; }
 
-C4IDList::C4IDList() {}
-C4IDList::~C4IDList() {}
-void C4IDList::Default() {}
-void C4IDList::Clear() {}
-C4IDList& C4IDList::operator=(C4IDList const&) { return *this; }
-bool C4IDList::operator==(const C4IDList&) const { return false; }
 int32_t C4IDList::GetIDCount(C4ID, int32_t) const { return 0; }
 bool C4IDList::SetIDCount(C4ID, int32_t, bool) { return false; }
 void C4IDList::CompileFunc(StdCompiler *, bool) {}
-C4IDListChunk::C4IDListChunk() {}
-C4IDListChunk::~C4IDListChunk() {}
 
 C4DefGraphics::C4DefGraphics(C4Def*) {}
+C4DefGraphics::~C4DefGraphics() {}
 void C4DefGraphics::Clear() {}
 
 void C4DefList::SortByPriority() {}

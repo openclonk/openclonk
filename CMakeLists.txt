@@ -110,7 +110,7 @@ if(MSVC)
 			# Disable non-standard conversion from string literal to (nonconst) char*
 			$<$<COMPILE_LANGUAGE:CXX>:/Zc:strictStrings>
 			# Activate edit-and-continue in Debug builds
-			$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:/ZI /Gy>
+			"$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:/ZI;/Gy>"
 		)
 	endif()
 
@@ -149,11 +149,11 @@ endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	target_compile_options(openclonk-common INTERFACE
-		$<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wextra-tokens -Wpointer-arith -Wno-cast-align -Wno-reorder -Wno-unused-parameter -Wnon-virtual-dtor -Woverloaded-virtual>
+		"$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wextra-tokens;-Wpointer-arith;-Wno-cast-align;-Wno-reorder;-Wno-unused-parameter;-Wnon-virtual-dtor;-Woverloaded-virtual>"
 	)
 elseif(CMAKE_COMPILER_IS_GNUCXX)
 	target_compile_options(openclonk-common INTERFACE
-		$<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wredundant-decls -Wendif-labels -Wpointer-arith -Wcast-qual -Wcast-align -Wwrite-strings -Winit-self -Wsign-promo -Wno-reorder -Wno-unused-parameter -Wnon-virtual-dtor -Woverloaded-virtual -Wformat-security>
+		"$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wredundant-decls;-Wendif-labels;-Wpointer-arith;-Wcast-qual;-Wcast-align;-Wwrite-strings;-Winit-self;-Wsign-promo;-Wno-reorder;-Wno-unused-parameter;-Wnon-virtual-dtor;-Woverloaded-virtual;-Wformat-security>"
 	)
 endif()
 

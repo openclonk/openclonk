@@ -1557,6 +1557,13 @@ namespace C4GUI
 			if (AddElement(raw, iIndent)) { pChild.release(); return true; }
 			return false;
 		}
+		template <typename T, typename... Args>
+		T *EmplaceElement(Args &&...args)
+		{
+			auto child = std::make_unique<T>(std::forward<Args>(args)...);
+			T *raw = child.get();
+			return AddElement(std::move(child)) ? raw : nullptr;
+		}
 		bool InsertElement(Element *pChild, Element *pInsertBefore, int32_t iIndent=0); // insert element and adjust its pos
 		bool InsertElement(std::unique_ptr<Element> pChild, Element *pInsertBefore, int32_t iIndent=0)
 		{
@@ -1808,6 +1815,7 @@ namespace C4GUI
 		// element adding made private: May only add entries
 		bool AddElement(Element *pChild);
 		bool InsertElement(Element *pChild, Element *pInsertBefore);
+		using Window::EmplaceElement;
 
 	public:
 		// one text entry (icon+text+eventually right-arrow)
