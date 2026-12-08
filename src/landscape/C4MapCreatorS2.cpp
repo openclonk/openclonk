@@ -515,7 +515,7 @@ bool C4MCOverlay::CheckMask(int32_t iX, int32_t iY)
 {
 	// bounds match?
 	if (!LooseBounds) if (iX<X || iY<Y || iX>=X+Wdt || iY>=Y+Hgt) return false;
-	if (C4Config::Active().General.DebugRec)
+	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 	{
 		C4RCTrf rc;
 		rc.x=iX; rc.y=iY; rc.Rotate=Rotate; rc.Turbulence=Turbulence;
@@ -557,7 +557,7 @@ bool C4MCOverlay::CheckMask(int32_t iX, int32_t iY)
 		{ iX=fixtoi(dX, ZoomX); iY=fixtoi(dY, ZoomY); }
 	else
 		{ iX*=ZoomX; iY*=ZoomY; }
-	if (C4Config::Active().General.DebugRec)
+	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 	{
 		C4RCPos rc2;
 		rc2.x=iX; rc2.y=iY;

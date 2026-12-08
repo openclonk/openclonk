@@ -52,7 +52,7 @@ protected:
 	bool has_mouse_hover;
 	bool selection_invalid; // if true, the property list should be updated on next execution
 	int32_t Mode;
-	float X,Y,X2,Y2,Zoom;
+	float X{0.0f}, Y{0.0f}, X2{0.0f}, Y2{0.0f}, Zoom{1.0f};
 	bool Hold,DragFrame,DragLine,DragShape,DragTransform;
 	int32_t DragRot0, DragCon0, DragRotLast, DragConLast;
 	C4Object *Target,*DropTarget;

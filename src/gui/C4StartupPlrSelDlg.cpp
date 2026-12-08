@@ -715,7 +715,7 @@ void C4StartupPlrSelDlg::OnItemCheckChange(C4GUI::Element *pCheckBox)
 		for (ListItem* pEl = static_cast<ListItem*>(pPlrListBox->GetFirst()); pEl != nullptr; pEl = pEl->GetNext())
 			if (pCheckBox && pEl != pCheckBox->GetParent())
 				pEl->SetActivated(false);
-		// update C4Config::Active().General.Participants
+		// update Config.General.Participants
 		UpdateActivatedPlayers();
 		break;
 	case PSDM_Crew:
@@ -730,7 +730,7 @@ void C4StartupPlrSelDlg::OnItemCheckChange(C4GUI::Element *pCheckBox)
 void C4StartupPlrSelDlg::UpdateActivatedPlayers()
 {
 	assert(eMode == PSDM_Player);
-	// refill C4Config::Active().General.Participants-list
+	// refill Config.General.Participants-list
 	C4Config::Active().General.Participants.clear();
 	for (ListItem *pPlrItem = static_cast<ListItem *>(pPlrListBox->GetFirst()); pPlrItem; pPlrItem = pPlrItem->GetNext())
 		if (pPlrItem->IsActivated())

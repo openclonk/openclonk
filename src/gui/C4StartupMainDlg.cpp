@@ -182,7 +182,7 @@ void C4StartupMainDlg::UpdateParticipants()
 		if (!SEqualNoCase(GetExtension(player->c_str()), "ocp")) continue; // additional sanity check to clear strange exe-path-only entries in player list?
 		AddModule(C4Config::Active().General.Participants, *player);
 	}
-	// Draw selected players - we are currently displaying the players stored in C4Config::Active().General.Participants.
+	// Draw selected players - we are currently displaying the players stored in Config.General.Participants.
 	// Existence of the player files is not validated and player filenames are displayed directly
 	// (names are not loaded from the player core).
 	strPlayers = LoadResStr("IDS_DESC_PLRS");

@@ -26,7 +26,7 @@ void C4Reloc::Init()
 
 	// The system folder (i.e. installation path) has higher priority than the user path
 	// Although this is counter-intuitive (the user may want to overload system files in the user path),
-	// people had trouble when they downloaded e.g. an Game.Objects.ocd file in a network lobby and that copy permanently
+	// people had trouble when they downloaded e.g. an Objects.ocd file in a network lobby and that copy permanently
 	// ruined their OpenClonk installation with no obvious way to fix it.
 	// Not even reinstalling would fix the problem because reinstallation does not overwrite user data.
 	// We currently don't have any valid case where overloading system files would make sense so just give higher priority to the system path for now.

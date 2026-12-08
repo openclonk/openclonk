@@ -124,10 +124,10 @@ public:
 protected:
 
 	// role
-	bool fHost;
+	bool fHost{false};
 
 	// options
-	bool fAllowJoin{false}, fAllowObserve;
+	bool fAllowJoin{false}, fAllowObserve{false};
 
 	// join resource
 	C4Network2ResCore ResDynamic;
@@ -162,8 +162,8 @@ protected:
 
 	// reference
 	uint32_t iLastReferenceUpdate{0};
-	uint32_t iLastLeagueUpdate{0}, iLeagueUpdateDelay;
-	bool fLeagueEndSent;
+	uint32_t iLastLeagueUpdate{0}, iLeagueUpdateDelay{0};
+	bool fLeagueEndSent{false};
 
 	// league
 	std::unique_ptr<class C4LeagueClient> pLeagueClient;
@@ -172,7 +172,7 @@ protected:
 	std::string sPassword;
 
 	// connection failed because password needed?
-	bool fWrongPassword;
+	bool fWrongPassword{false};
 
 	// delayed activation request?
 	bool fDelayedActivateReq{false};
@@ -181,17 +181,17 @@ protected:
 	C4Control Votes;
 	class C4VoteDialog *pVoteDialog{nullptr};
 	bool fPausedForVote{false};
-	time_t iVoteStartTime, iLastOwnVoting{0};
+	time_t iVoteStartTime{0}, iLastOwnVoting{0};
 
 	// streaming
 	bool fStreaming{false};
-	time_t iLastStreamAttempt;
-	C4Record *pStreamedRecord;
+	time_t iLastStreamAttempt{0};
+	C4Record *pStreamedRecord{nullptr};
 	StdBuf StreamingBuf;
-	z_stream StreamCompressor;
+	z_stream StreamCompressor{};
 
 	std::unique_ptr<class C4HTTPClient> pStreamer;
-	unsigned int iCurrentStreamAmount, iCurrentStreamPosition;
+	unsigned int iCurrentStreamAmount{0}, iCurrentStreamPosition{0};
 
 	// puncher
 	C4NetpuncherID NetpuncherGameID;

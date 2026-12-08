@@ -286,7 +286,7 @@ bool LogSilentF(const char *strMessage, ...)
 
 bool DebugLog(const char *strMessage)
 {
-	if (C4Game::Active().DebugMode)
+	if (C4Game::HasActive() && C4Game::Active().DebugMode)
 		return Log(strMessage);
 	else
 		return LogSilent(strMessage);

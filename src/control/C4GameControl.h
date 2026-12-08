@@ -67,21 +67,21 @@ public:
 	C4GameControlNetwork Network;
 
 protected:
-	C4ControlMode       eMode;
-	bool                fInitComplete;
-	bool                fHost;              // (set for local, too)
-	bool                fActivated;
-	bool                fRecordNeeded;
-	int32_t             iClientID;
+	C4ControlMode       eMode{CM_None};
+	bool                fInitComplete{false};
+	bool                fHost{false};              // (set for local, too)
+	bool                fActivated{false};
+	bool                fRecordNeeded{false};
+	int32_t             iClientID{C4ClientIDUnknown};
 
 	std::unique_ptr<C4Record> pRecord;
 	std::unique_ptr<C4Playback> pPlayback;
 
 	C4Control           SyncChecks;
 
-	C4GameControlClient *pClients;
+	C4GameControlClient *pClients{nullptr};
 
-	C4Control           *pExecutingControl; // Control that is in the process of being executed - needed by non-initial records
+	C4Control           *pExecutingControl{nullptr}; // Control that is in the process of being executed - needed by non-initial records
 
 public:
 	// ticks

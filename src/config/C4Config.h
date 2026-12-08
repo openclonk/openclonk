@@ -60,8 +60,8 @@ public:
 	std::string TempUpdatePath;
 	bool GamepadEnabled;
 	bool FirstStart;
-	int32_t DebugRec;      // if defined, the external file is used for debugrec writing. Otherwise read/check
-	int32_t DebugRecWrite; // if defined, an external file is used for debugrec writing (replays only)
+	int32_t DebugRec{0};      // if defined, the external file is used for debugrec writing. Otherwise read/check
+	int32_t DebugRecWrite{0}; // if defined, an external file is used for debugrec writing (replays only)
 	std::string DebugRecExternalFile;
 
 public:
@@ -116,7 +116,7 @@ public:
 	int32_t AutoFrameSkip; // if true, gfx frames are skipped when they would slow down the game
 	int32_t VSync; // 0: off, 1: vertical sync enabled
 	int32_t MaxFPS; // render FPS cap (0 = unlimited / VSync paced)
-	int32_t DebugOpenGL; // if true, enables OpenGL debugging
+	int32_t DebugOpenGL{0}; // if true, enables OpenGL debugging
 	int32_t MouseCursorSize; // size in UI pixels (scaled with the UI)
 	int32_t UIScale; // size of menus, HUD and text in percent; 0: automatic, scaled with the screen size
 

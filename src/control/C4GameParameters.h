@@ -106,22 +106,22 @@ public:
 	std::string StreamAddress;
 
 	// Maximum player count allowed
-	int32_t MaxPlayers;
+	int32_t MaxPlayers{0};
 
 	// Original network game? Also set in replays of network games for sync safety
-	bool IsNetworkGame;
+	bool IsNetworkGame{false};
 
 	// Originally hosted in editor (also in replays from editor)
-	bool IsEditor;
+	bool IsEditor{false};
 
 	// Control rate
-	int32_t ControlRate;
+	int32_t ControlRate{0};
 
 	// Automatic frame skip enabled for this game?
-	bool AutoFrameSkip;
+	bool AutoFrameSkip{false};
 
 	// Allow debug mode?
-	bool AllowDebug;
+	bool AllowDebug{false};
 
 	// Active rules and goals
 	C4IDList Rules;

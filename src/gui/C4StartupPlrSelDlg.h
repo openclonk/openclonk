@@ -179,7 +179,7 @@ private:
 	void UpdateSelection();
 	void OnSelChange(class C4GUI::Element *pEl) { UpdateSelection(); }
 	void OnSelDblClick(class C4GUI::Element *pEl) { C4GUI::GUISound("UI::Click"); OnPropertyBtn(nullptr); }
-	void UpdateActivatedPlayers(); // update C4Config::Active().General.Participants by currently activated players
+	void UpdateActivatedPlayers(); // update Config.General.Participants by currently activated players
 	void SelectItem(const std::string &Filename, bool fActivate); // find item by filename and select (and activate it, if desired)
 
 	void SetPlayerMode(); // change view to listing players

@@ -135,19 +135,19 @@ void C4MapScriptMatTexMask::UnmaskSpec(C4String *spec)
 	else if (SEqual(cspec, DrawFn_Background_Name))
 	{
 		// All background materials
-		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (!DensitySemiSolid(C4Game::Active().Landscape.GetPixDensity(i))) mat_mask[i] = true;
+		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (!DensitySemiSolid(C4Landscape::Active().GetPixDensity(i))) mat_mask[i] = true;
 		// Background includes sky
 		mat_mask[C4M_MaxTexIndex] = true;
 	}
 	else if (SEqual(cspec, DrawFn_Liquid_Name))
 	{
 		// All liquid materials
-		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensityLiquid(C4Game::Active().Landscape.GetPixDensity(i))) mat_mask[i] = true;
+		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensityLiquid(C4Landscape::Active().GetPixDensity(i))) mat_mask[i] = true;
 	}
 	else if (SEqual(cspec, DrawFn_Solid_Name))
 	{
 		// All solid materials
-		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensitySolid(C4Game::Active().Landscape.GetPixDensity(i))) mat_mask[i] = true;
+		for (int32_t i=1; i<C4M_MaxTexIndex; ++i) if (DensitySolid(C4Landscape::Active().GetPixDensity(i))) mat_mask[i] = true;
 	}
 	else if (SEqual(cspec, "*"))
 	{

@@ -135,12 +135,12 @@ private:
 	C4IDList Goals;     // Goals at time of evaluation
 	C4IDList FulfilledGoals; // only those goals that are fulfilled
 	uint32_t iPlayingTime{0}; // game time in seconds
-	int32_t iLeaguePerformance; // settlement league performance points
-	bool fHideSettlementScore; // to hide the score in the evaluation dialogue (for melees)
+	int32_t iLeaguePerformance{0}; // settlement league performance points
+	bool fHideSettlementScore{false}; // to hide the score in the evaluation dialogue (for melees)
 
 	// league/network result
 	std::string sNetResult;
-	NetResult eNetResult;
+	NetResult eNetResult{NR_None};
 
 	// scenario-specific
 	std::string sCustomEvaluationStrings;

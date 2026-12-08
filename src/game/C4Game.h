@@ -190,8 +190,8 @@ public:
 	int32_t iLobbyTimeout;
 	bool fObserve;
 	bool fReferenceDefinitionOverride;
-	bool NetworkActive;
-	bool Record;
+	bool NetworkActive{false};
+	bool Record{false};
 	std::string RecordDumpFile;
 	std::string RecordStream;
 	std::string TempScenarioFile;

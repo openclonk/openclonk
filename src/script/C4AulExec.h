@@ -66,10 +66,10 @@ private:
 	C4Value *pCurVal;
 
 	int iTraceStart{-1};
-	bool fProfiling;
+	bool fProfiling{false};
 	C4TimeMilliseconds tDirectExecStart;
-	uint32_t tDirectExecTotal; // profiler time for DirectExec
-	C4ScriptHost *pProfiledScript;
+	uint32_t tDirectExecTotal{0}; // profiler time for DirectExec
+	C4ScriptHost *pProfiledScript{nullptr};
 
 	// The stacks start at index 1 of these arrays, so that the pointers to the
 	// top of the empty stacks (Contexts - 1, Values - 1) point into the arrays

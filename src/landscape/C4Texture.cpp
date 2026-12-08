@@ -125,7 +125,7 @@ bool C4TextureMap::AddEntry(uint8_t byIndex, const char *szMaterial, const char 
 			return false;
 		}
 		// Landscape must be notified (new valid pixel clr)
-		C4Landscape::Active().HandleTexMapUpdate();
+		if (C4Landscape::HasActive()) C4Landscape::Active().HandleTexMapUpdate();
 	}
 	// Add last in order list
 	Order.push_back(byIndex);
@@ -771,4 +771,3 @@ void C4TextureMap::StoreMapPalette(CStdPalette *Palette, C4MaterialMap &rMateria
 			}
 }
 
-C4TextureMap *C4TextureMap::ActiveMap = nullptr;

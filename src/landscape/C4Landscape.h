@@ -36,12 +36,27 @@ enum class LandscapeMode
 
 class C4Landscape
 {
-	static C4Landscape *ActiveLandscape;
+	inline static C4Landscape *ActiveLandscape = nullptr;
 	struct ActiveGuard
 	{
-		C4Landscape *Prev;
-		explicit ActiveGuard(C4Landscape *self) : Prev(ActiveLandscape) { ActiveLandscape = self; }
-		~ActiveGuard() { ActiveLandscape = Prev; }
+		inline static ActiveGuard *Head = nullptr;
+		C4Landscape *Self;
+		ActiveGuard *Prev{nullptr};
+		ActiveGuard *Next{nullptr};
+		explicit ActiveGuard(C4Landscape *self) : Self(self), Prev(Head)
+		{
+			if (Prev) Prev->Next = this;
+			Head = this;
+			ActiveLandscape = self;
+		}
+		~ActiveGuard()
+		{
+			if (Next) Next->Prev = Prev;
+			else { Head = Prev; ActiveLandscape = Prev ? Prev->Self : nullptr; }
+			if (Prev) Prev->Next = Next;
+		}
+		ActiveGuard(const ActiveGuard &) = delete;
+		ActiveGuard &operator=(const ActiveGuard &) = delete;
 	};
 	ActiveGuard Guard{this};
 	struct P;
@@ -51,6 +66,7 @@ public:
 	C4Landscape();
 	~C4Landscape();
 	static C4Landscape &Active() { assert(ActiveLandscape); return *ActiveLandscape; }
+	static bool HasActive() { return ActiveLandscape != nullptr; }
 
 	// Use this with the various drawing functions to keep current material for
 	// either foreground or background map. We can use C4M_MaxTexIndex as a value

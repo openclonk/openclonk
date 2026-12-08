@@ -163,18 +163,34 @@ public:
 
 class C4MaterialMap
 {
-	static C4MaterialMap *ActiveMap;
+	inline static C4MaterialMap *ActiveMap = nullptr;
 	struct ActiveGuard
 	{
-		C4MaterialMap *Prev;
-		explicit ActiveGuard(C4MaterialMap *self) : Prev(ActiveMap) { ActiveMap = self; }
-		~ActiveGuard() { ActiveMap = Prev; }
+		inline static ActiveGuard *Head = nullptr;
+		C4MaterialMap *Self;
+		ActiveGuard *Prev{nullptr};
+		ActiveGuard *Next{nullptr};
+		explicit ActiveGuard(C4MaterialMap *self) : Self(self), Prev(Head)
+		{
+			if (Prev) Prev->Next = this;
+			Head = this;
+			ActiveMap = self;
+		}
+		~ActiveGuard()
+		{
+			if (Next) Next->Prev = Prev;
+			else { Head = Prev; ActiveMap = Prev ? Prev->Self : nullptr; }
+			if (Prev) Prev->Next = Next;
+		}
+		ActiveGuard(const ActiveGuard &) = delete;
+		ActiveGuard &operator=(const ActiveGuard &) = delete;
 	};
 	ActiveGuard Guard{this};
 public:
 	C4MaterialMap();
 	~C4MaterialMap();
 	static C4MaterialMap &Active() { assert(ActiveMap); return *ActiveMap; }
+	static bool HasActive() { return ActiveMap != nullptr; }
 public:
 	int32_t Num;
 	std::unique_ptr<C4Material[]> Map;

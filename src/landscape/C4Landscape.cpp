@@ -53,7 +53,6 @@
 
 #include <array>
 
-C4Landscape *C4Landscape::ActiveLandscape = nullptr;
 
 struct C4Landscape::P
 {
@@ -1494,7 +1493,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 			}
 		}
 
-		// dynamic map from Game.Landscape.txt
+		// dynamic map from Landscape.txt
 		if (!sfcMap)
 		{
 			if (p->CreateMapS2(hGroup, sfcMap, sfcMapBkg))
@@ -4033,7 +4032,7 @@ bool C4Landscape::DrawDefMap(int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt,
 	return fSuccess;
 }
 
-// creates and draws a map section using MapCreatorS2 and a map from the loaded Game.Landscape.txt
+// creates and draws a map section using MapCreatorS2 and a map from the loaded Landscape.txt
 
 bool C4Landscape::SetModulation(uint32_t dwWithClr) // adjust the way the landscape is blitted
 {

@@ -37,7 +37,6 @@
 int32_t MVehic=MNone,MHalfVehic=MNone,MTunnel=MNone,MWater=MNone,MEarth=MNone;
 uint8_t MCVehic=0;
 uint8_t MCHalfVehic=0;
-C4MaterialMap *C4MaterialMap::ActiveMap = nullptr;
 // -------------------------------------- C4MaterialReaction
 
 

@@ -185,7 +185,7 @@ bool C4GameSave::SaveLandscape()
 	else if (C4Game::Active().Landscape.GetMode() !=  LandscapeMode::Exact)
 	{
 		// dynamic map by landscape.txt or scenario core: nothing to save
-		// in fact, it doesn't even make much sense to save the Game.Objects.txt
+		// in fact, it doesn't even make much sense to save the Objects.txt
 		// but the user pressed save after all...
 	}
 	return true;

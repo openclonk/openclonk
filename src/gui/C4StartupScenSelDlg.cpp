@@ -518,7 +518,7 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 // helper func: Recursive check whether a directory contains a .ocs or .ocf file
 bool DirContainsScenarios(const char *szDir)
 {
-	// Ignore object and group folders to avoid descending e.g. deep into unpacked Game.Objects.ocd
+	// Ignore object and group folders to avoid descending e.g. deep into unpacked Objects.ocd
 	if (WildcardMatch(C4CFN_DefFiles, szDir) || WildcardMatch(C4CFN_GenericGroupFiles, szDir))
 	{
 		return false;

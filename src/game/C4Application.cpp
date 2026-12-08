@@ -118,6 +118,11 @@ C4Application::C4Application():
 C4Application::~C4Application()
 {
 	pGame.reset();
+	pNetwork.reset();
+	pIRCClient.reset();
+	pControl.reset();
+	pGUI = nullptr;
+	OwnedGUI.reset();
 	ClearDraw();
 	// clear gamepad
 	pGamePadControl.reset();
@@ -134,9 +139,10 @@ void C4Application::SetDraw(std::unique_ptr<C4Draw> draw, CStdGL *gl)
 
 void C4Application::ClearDraw()
 {
+	auto draw = std::move(OwnedDraw);
+	draw.reset();
 	pGL = nullptr;
 	pDraw = nullptr;
-	OwnedDraw.reset();
 }
 
 bool C4Application::DoInit(int argc, char * argv[])

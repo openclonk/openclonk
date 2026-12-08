@@ -55,11 +55,11 @@ public:
 protected:
 	// song list
 	std::unique_ptr<C4MusicFile> Songs;
-	int SongCount{0}, ASongCount, SCounter;
+	int SongCount{0}, ASongCount{0}, SCounter{0};
 
 	// play
 	C4MusicFile *PlayMusicFile{nullptr};
-	int Volume{100}; bool Loop;
+	int Volume{100}; bool Loop{false};
 
 	// fading between two songs
 	C4MusicFile *FadeMusicFile{nullptr}, *upcoming_music_file{nullptr};
@@ -79,7 +79,7 @@ protected:
 	bool ScheduleWaitTime();
 
 	// OpenAL
-	bool MODInitialized;
+	bool MODInitialized{false};
 	bool InitializeMOD();
 	void DeinitializeMOD();
 #if AUDIO_TK == AUDIO_TK_OPENAL
@@ -106,9 +106,9 @@ private:
 	std::string playlist;
 	bool playlist_valid{false};
 	// Set to nonzero to allow pauses between songs
-	int32_t music_break_min, music_break_max, music_break_chance;
+	int32_t music_break_min{0}, music_break_max{0}, music_break_chance{0};
 	// Maximum time (in seconds) last position in a song is remembered until it would just be restarted from the beginning
-	int32_t music_max_position_memory;
+	int32_t music_max_position_memory{0};
 
 	static const int32_t DefaultMusicBreak;
 	static const int32_t DefaultMusicBreakChance;

@@ -1,5 +1,5 @@
 /*
- * mape - C4 C4Landscape::Active().txt editor
+ * mape - C4 Landscape.txt editor
  *
  * Copyright (c) 2005-2009, Armin Burgmeier
  *
@@ -57,6 +57,19 @@ std::unique_ptr<C4AulScriptEngine> MapeScriptEngine;
 C4MapScriptHost MapeMapScript;
 C4DefList MapeDefinitions;
 
+void ResetMapeScriptEngine()
+{
+	MapeMapScript.Clear();
+	if (MapeScriptEngine)
+	{
+		MapeScriptEngine->GameScript.Clear();
+		MapeScriptEngine->Clear();
+	}
+	MapeScriptEngine = std::make_unique<C4AulScriptEngine>();
+	InitCoreFunctionMap(MapeScriptEngine.get());
+	MapeMapScript.InitFunctionMap(MapeScriptEngine.get());
+}
+
 }
 
 extern "C" {
@@ -71,14 +84,14 @@ struct _C4MapgenHandle {
 
 void c4_mapgen_handle_init_script_engine()
 {
-	MapeStrings = std::make_unique<C4StringTable>();
-	MapeScriptEngine = std::make_unique<C4AulScriptEngine>();
-	InitCoreFunctionMap(MapeScriptEngine.get());
-	MapeMapScript.InitFunctionMap(MapeScriptEngine.get());
+	if (!MapeStrings)
+		MapeStrings = std::make_unique<C4StringTable>();
+	ResetMapeScriptEngine();
 }
 
 void c4_mapgen_handle_deinit_script_engine()
 {
+	MapeDefinitions.Clear();
 	MapeMapScript.Clear();
 	if (MapeScriptEngine)
 	{
@@ -114,8 +127,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 	// Re-initialize script engine. Otherwise, we get a warning when the user
 	// changes the value of a constant, since it is defined already from the
 	// previous map rendering.  Note that we do not need to re-load the map library.
-	c4_mapgen_handle_deinit_script_engine();
-	c4_mapgen_handle_init_script_engine();
+	ResetMapeScriptEngine();
 
 	try
 	{
@@ -210,14 +222,13 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 		if(!map) throw std::runtime_error("No map definition in source file");
 
 		// Setup the script engine if there is an algo=script overlay in the
-		// C4Landscape::Active().txt file
+		// Landscape.txt file
 		if(HasAlgoScript(mapgen.GetMap(nullptr)))
 		{
 			// Re-initialize script engine. Otherwise, we get a warning when the user
 			// changes the value of a constant, since it is defined already from the
 			// previous map rendering.  Note that we do not need to re-load the map library.
-			c4_mapgen_handle_deinit_script_engine();
-			c4_mapgen_handle_init_script_engine();
+			ResetMapeScriptEngine();
 
 			if(script_path == nullptr)
 				throw std::runtime_error("For algo=script overlays to work, save the file first at the location of the Script.c file");
