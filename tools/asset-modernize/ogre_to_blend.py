@@ -60,22 +60,22 @@ def parse_geometry(r: BinaryReader, chunk_end: int) -> dict:
     vcount = r.read_fmt("I")
     elements = []
     buffers = {}
-    while r.pos < chunk_end:
+    while r.pos + 6 <= chunk_end:
         cid, clen = r.read_chunk_header()
-        sub_end = r.pos - 6 + clen
+        sub_end = min(chunk_end, r.pos - 6 + max(clen, 6))
         if cid == 0x5100:  # Vertex Declaration
-            while r.pos < sub_end:
+            while r.pos + 6 <= sub_end:
                 ecid, eclen = r.read_chunk_header()
-                esub_end = r.pos - 6 + eclen
+                esub_end = min(sub_end, r.pos - 6 + max(eclen, 6))
                 if ecid == 0x5110:
                     source, vtype, semantic, offset, index = r.read_fmt("HHHHH")
                     elements.append((source, vtype, semantic, offset, index))
                 r.pos = esub_end
         elif cid == 0x5200:  # Vertex Buffer
             bind_idx, stride = r.read_fmt("HH")
-            while r.pos < sub_end:
+            while r.pos + 6 <= sub_end:
                 bcid, bclen = r.read_chunk_header()
-                bsub_end = r.pos - 6 + bclen
+                bsub_end = min(sub_end, r.pos - 6 + max(bclen, 6))
                 if bcid == 0x5210:
                     buffers[bind_idx] = (stride, r.data[r.pos:bsub_end])
                 r.pos = bsub_end
@@ -116,14 +116,14 @@ def parse_ogre_mesh(mesh_path: pathlib.Path) -> dict:
         "skeleton_link": None,
     }
 
-    while r.pos < r.end:
+    while r.pos + 6 <= r.end:
         cid, clen = r.read_chunk_header()
-        chunk_end = r.pos - 6 + clen
+        chunk_end = min(r.end, r.pos - 6 + max(clen, 6))
         if cid == 0x3000:  # Mesh
             _skeletal = r.read_fmt("B")
-            while r.pos < chunk_end:
+            while r.pos + 6 <= chunk_end:
                 scid, sclen = r.read_chunk_header()
-                sub_end = r.pos - 6 + sclen
+                sub_end = min(chunk_end, r.pos - 6 + max(sclen, 6))
                 if scid == 0x5000:  # Shared geometry
                     result["shared_geometry"] = parse_geometry(r, sub_end)
                 elif scid == 0x6000:  # Skeleton link
@@ -146,9 +146,9 @@ def parse_ogre_mesh(mesh_path: pathlib.Path) -> dict:
                     geom = None
                     op = 4  # SO_TriList
                     bone_assigns = []
-                    while r.pos < sub_end:
+                    while r.pos + 6 <= sub_end:
                         sscid, ssclen = r.read_chunk_header()
-                        ss_end = r.pos - 6 + ssclen
+                        ss_end = min(sub_end, r.pos - 6 + max(ssclen, 6))
                         if sscid == 0x5000:
                             geom = parse_geometry(r, ss_end)
                         elif sscid == 0x4010:
@@ -408,9 +408,16 @@ def build_blend_from_ocd(ocd_dir: pathlib.Path, out_blend: pathlib.Path) -> dict
         if tex_path is None and len(mat_textures) == 1:
             tex_path = next(iter(mat_textures.values()))
         if tex_path is not None:
+            # Copy diffuse texture alongside the reconstructed .blend and link relatively
+            out_blend.parent.mkdir(parents=True, exist_ok=True)
+            local_tex = out_blend.parent / tex_path.name
+            if not local_tex.exists():
+                import shutil as _shutil
+                _shutil.copy2(tex_path, local_tex)
             tex = nt.nodes.new("ShaderNodeTexImage")
             tex.location = (-320, 0)
-            tex.image = bpy.data.images.load(str(tex_path), check_existing=True)
+            tex.image = bpy.data.images.load(str(local_tex), check_existing=True)
+            tex.image.filepath = f"//{local_tex.name}"
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
         idx = len(mat_list)
         mat_list.append(mat)

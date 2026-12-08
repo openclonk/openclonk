@@ -19,6 +19,9 @@ import pathlib
 import sys
 import bpy
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import normalize_blend
+
 
 def read_blend_version(path: pathlib.Path) -> str:
     raw = path.read_bytes()[:16]
@@ -199,7 +202,17 @@ def migrate_one(src_path: pathlib.Path, dst_path: pathlib.Path, planet_dir: path
             })
 
         dst_path.parent.mkdir(parents=True, exist_ok=True)
+        # Copy companion textures next to dst_path if dst != src, then normalize paths to //relative
+        if dst_path.parent != src_path.parent:
+            for p in src_path.parent.iterdir():
+                if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".tga", ".bmp"):
+                    target_tex = dst_path.parent / p.name
+                    if not target_tex.exists():
+                        import shutil as _shutil
+                        _shutil.copy2(p, target_tex)
+        info["normalizations"] = normalize_blend.normalize_current_scene(dst_path.parent)
         bpy.ops.wm.save_as_mainfile(filepath=str(dst_path), compress=True)
+        info["lint_issues"] = normalize_blend.lint_current_scene(dst_path)
     except Exception as e:
         info["status"] = "error"
         info["error"] = str(e)
