@@ -255,16 +255,16 @@ namespace C4GUI
 	enum class FormVariant { Strong, Subtle, Panel };
 	struct FormColors
 	{
-		DWORD field_bg, border, hover, pressed, text, arrow, check, fill, handle, button_text;
+		uint32_t field_bg, border, hover, pressed, text, arrow, check, fill, handle, button_text;
 	};
 	const FormColors &GetFormColors(FormVariant variant);
 
 	// form style drawing helpers (coordinates in the current zoom, i.e. GUI coordinates)
 	void DrawFormField(C4Surface *sfc, float x, float y, float wdt, float hgt, const FormColors &colors, bool highlight = false, bool pressed = false);
-	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, DWORD bg, DWORD border);
-	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, DWORD clr);
-	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, DWORD clr);
-	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, DWORD clr);
+	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, uint32_t bg, uint32_t border);
+	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, uint32_t clr);
+	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, uint32_t clr);
+	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, uint32_t clr);
 	// Add a plain label and a form style edit field in one row, using all of the given area
 	// (the field is vertically centered with the form field height). The edit is (re)positioned and added.
 	void AddFormFieldRow(class Container *pTo, const C4Rect &rcArea, const char *szLabel, const char *szToolTip, class Edit *pEdit, FormVariant variant);

@@ -93,7 +93,7 @@ void C4GameOptionsList::OptionNote::DrawElement(C4TargetFacet &cgo)
 	C4GUI::DrawFormBox(cgo.Surface, x0, y0, wdt, hgt, C4GUI_FormNoteBGClr, C4GUI_FormNoteBorderClr);
 	// lock: body and shackle
 	const float lx = x0 + NotePadding, ly = y0 + NotePadding + rFont.GetFontHeight()/2.0f - 2;
-	const DWORD clr = C4GUI_FormNoteTextClr;
+	const uint32_t clr = C4GUI_FormNoteTextClr;
 	C4GUI::DrawFormBox(cgo.Surface, lx, ly, NoteLockWdt, 7, 0, clr);
 	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, lx + 2, ly - 5, 1, 5, clr, clr, clr, clr, nullptr);
 	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, lx + NoteLockWdt - 3, ly - 5, 1, 5, clr, clr, clr, clr, nullptr);

@@ -372,7 +372,7 @@ namespace C4GUI
 		pTo->AddElement(pEdit);
 	}
 
-	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, DWORD bg, DWORD border)
+	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, uint32_t bg, uint32_t border)
 	{
 		C4Application::Instance().pDraw->DrawBoxFade(sfc, x, y, wdt, hgt, bg, bg, bg, bg, nullptr);
 		C4Application::Instance().pDraw->DrawBoxFade(sfc, x, y, wdt, 1, border, border, border, border, nullptr);
@@ -386,13 +386,13 @@ namespace C4GUI
 		DrawFormBox(sfc, x, y, wdt, hgt, pressed ? colors.pressed : colors.field_bg, highlight ? colors.hover : colors.border);
 	}
 
-	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, DWORD clr)
+	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, uint32_t clr)
 	{
 		float vtx[8] = { cx - half_wdt, cy - hgt/2, cx + half_wdt, cy - hgt/2, cx, cy + hgt/2, cx, cy + hgt/2 };
 		C4Application::Instance().pDraw->DrawQuadDw(sfc, vtx, clr, clr, clr, clr, nullptr);
 	}
 
-	static void DrawFormStroke(C4Surface *sfc, float x1, float y1, float x2, float y2, float thickness, DWORD clr)
+	static void DrawFormStroke(C4Surface *sfc, float x1, float y1, float x2, float y2, float thickness, uint32_t clr)
 	{
 		const float dx = x2 - x1, dy = y2 - y1, len = std::sqrt(dx*dx + dy*dy);
 		if (len <= 0.0f) return;
@@ -403,14 +403,14 @@ namespace C4GUI
 		C4Application::Instance().pDraw->DrawQuadDw(sfc, vtx, clr, clr, clr, clr, nullptr);
 	}
 
-	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, DWORD clr)
+	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, uint32_t clr)
 	{
 		const float thickness = std::max(1.5f, size * 0.15f);
 		DrawFormStroke(sfc, x + size*0.22f, y + size*0.52f, x + size*0.42f, y + size*0.72f, thickness, clr);
 		DrawFormStroke(sfc, x + size*0.42f, y + size*0.72f, x + size*0.78f, y + size*0.28f, thickness, clr);
 	}
 
-	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, DWORD clr)
+	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, uint32_t clr)
 	{
 		const int segments = 20;
 		for (int i = 0; i < segments; i += 2)
