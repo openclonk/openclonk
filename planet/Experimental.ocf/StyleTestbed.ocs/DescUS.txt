@@ -1,0 +1,1 @@
+Art calibration and vertical-slice testbed displaying core terrain materials, background tunnels, structures, vegetation, vehicles, and tools side by side at gameplay zoom.
