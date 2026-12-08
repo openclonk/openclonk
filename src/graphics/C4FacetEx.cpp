@@ -100,15 +100,17 @@ bool C4FacetSurface::Load(C4Group &hGroup, const char *szName, int iWdt, int iHg
 	}
 	// Load surface
 	if (!Face.Load(hGroup,szFilename.c_str(),false,fNoErrIfNotFound, iFlags)) return false;
-	// Set facet
+	// Set facet (in unscaled image units, so a high-resolution Name.2.png lays out like Name.png)
+	const int iScale = std::max(Face.Scale, 1);
+	const int iFaceWdt = Face.Wdt / iScale, iFaceHgt = Face.Hgt / iScale;
 	if (iWdt == C4FCT_Full || iWdt == C4FCT_Width)
-		iWdt = Face.Wdt;
+		iWdt = iFaceWdt;
 	else if (iWdt == C4FCT_Height)
-		iWdt = Face.Hgt;
+		iWdt = iFaceHgt;
 	if (iHgt == C4FCT_Full || iHgt == C4FCT_Height)
-		iHgt = Face.Hgt;
+		iHgt = iFaceHgt;
 	else if (iHgt == C4FCT_Width)
-		iHgt = Face.Wdt;
+		iHgt = iFaceWdt;
 	Set(&Face,0,0,iWdt,iHgt);
 	return true;
 }

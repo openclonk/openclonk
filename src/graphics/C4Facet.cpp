@@ -383,7 +383,7 @@ void C4Facet::DrawXFloat(C4Surface * sfcTarget, float fX, float fY, float fWdt, 
 	zx=(iX2-iX)/(float(Wdt)-ox-oxs);
 	zy=(iY2-iY)/(float(Hgt)-oy-oys);
 	/*  int32_t iX = floorf(fX+0.5)-1, iY = floorf(fY+0.5)-1, iX2 = floorf(fX+fWdt+0.5)-1, iY2 = floorf(fY+fHgt+0.5)-1;
-	  Application.pDraw->Blit(Surface,
+	  C4Application::Instance().pDraw->Blit(Surface,
 	                X, Y, Wdt, Hgt,
 	                sfcTarget,
 	                iX,iY,iX2-iX+1,iY2-iY+1,
@@ -474,8 +474,9 @@ bool C4Facet::GetPhaseNum(int32_t &rX, int32_t &rY)
 {
 	// safety
 	if (!Surface) return false;
-	// newgfx: use locally stored size
-	rX=Surface->Wdt/Wdt; rY=Surface->Hgt/Hgt;
+	// newgfx: use locally stored size (facet coordinates are in unscaled image units)
+	const int32_t iScale = std::max(Surface->Scale, 1);
+	rX=Surface->Wdt/iScale/Wdt; rY=Surface->Hgt/iScale/Hgt;
 	// success
 	return true;
 }
