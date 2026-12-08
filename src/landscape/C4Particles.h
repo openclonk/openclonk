@@ -447,10 +447,11 @@ class C4ParticleSystem
 #ifndef OC_PLATFORM_WEB
 	class CalculationThread : public StdThread
 	{
+		C4ParticleSystem &owner;
 	protected:
 		void Execute() override;
 	public:
-		CalculationThread() { StdThread::Start(); }
+		explicit CalculationThread(C4ParticleSystem &owner) : owner(owner) {}
 	};
 	friend class CalculationThread;
 #endif

@@ -1310,7 +1310,7 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 #ifndef OC_PLATFORM_WEB
 void C4ParticleSystem::CalculationThread::Execute()
 {
-	C4Game::Active().Particles.ExecuteCalculation();
+	owner.ExecuteCalculation();
 }
 
 #endif
@@ -1318,22 +1318,27 @@ void C4ParticleSystem::CalculationThread::Execute()
 C4ParticleSystem::C4ParticleSystem()
 #ifndef OC_PLATFORM_WEB
 	: frameCounterAdvancedEvent(false)
+	, calculationThread(*this)
 #endif
 {
 	currentSimulationTime = 0;
 	globalParticles = 0;
 	ibo = 0;
 	ibo_size = 0;
+#ifndef OC_PLATFORM_WEB
+	calculationThread.Start();
+#endif
 }
 
 C4ParticleSystem::~C4ParticleSystem()
 {
-	Clear();
-
 #ifndef OC_PLATFORM_WEB
 	calculationThread.SignalStop();
 	CalculateNextStep();
+	calculationThread.Stop();
 #endif
+
+	Clear();
 }
 
 void C4ParticleSystem::ExecuteCalculation()
@@ -1343,6 +1348,7 @@ void C4ParticleSystem::ExecuteCalculation()
 	frameCounterAdvancedEvent.Reset();
 #endif
 
+	if (!C4Game::HasActive()) return;
 	int gameTime = C4Game::Active().FrameCounter;
 	if (currentSimulationTime < gameTime)
 	{
