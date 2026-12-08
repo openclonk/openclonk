@@ -327,7 +327,7 @@ int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 			{
 				if (!object->Contained->Contents.GetLink(object))
 				{
-					DebugLogF("Error in Game.Objects.txt: Container of #%d is #%d, but not found in contents list!", object->Number, object->Contained->Number);
+					DebugLogF("Error in Objects.txt: Container of #%d is #%d, but not found in contents list!", object->Number, object->Contained->Number);
 					object->Contained->Contents.Add(object, C4ObjectList::stContents);
 				}
 			}
@@ -340,7 +340,7 @@ int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 				auto contents_iterator2 = object->Contents.begin();
 				if (contents_iterator2.find(contained_object) && contents_iterator2 != contents_iterator)
 				{
-					DebugLogF("Error in Game.Objects.txt: Double containment of #%d by #%d!", contained_object->Number, object->Number);
+					DebugLogF("Error in Objects.txt: Double containment of #%d by #%d!", contained_object->Number, object->Number);
 					// This remove-call will only remove the previous (doubled) link, so cLnkCont should be save
 					object->Contents.Remove(contained_object);
 					// Contents checked already
@@ -349,7 +349,7 @@ int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 				// Check contents/contained-relation
 				if (contained_object->Status && contained_object->Contained != object)
 				{
-					DebugLogF("Error in Game.Objects.txt: Object #%d not in container #%d as referenced!", contained_object->Number, object->Number);
+					DebugLogF("Error in Objects.txt: Object #%d not in container #%d as referenced!", contained_object->Number, object->Number);
 					contained_object->Contained = object;
 				}
 				contents_iterator++;
@@ -466,7 +466,7 @@ void C4GameObjects::FixObjectOrder()
 			// Must have nonzero Plane
 			if (!currentPlane)
 			{
-				DebugLogF("Game.Objects.txt: Object #%d has zero Plane!", (int) pObj->Number);
+				DebugLogF("Objects.txt: Object #%d has zero Plane!", (int) pObj->Number);
 				pObj->SetPlane(lastPlane); currentPlane = lastPlane;
 			}
 			// Fix order
@@ -475,7 +475,7 @@ void C4GameObjects::FixObjectOrder()
 				// SORT ERROR! (note that pLnkPrev can't be 0)
 				if (pLnkPrev->Obj != pLastWarnObj)
 				{
-					DebugLogF("Game.Objects.txt: Wrong object order of #%d-#%d! (down)", (int) pObj->Number, (int) pLnkPrev->Obj->Number);
+					DebugLogF("Objects.txt: Wrong object order of #%d-#%d! (down)", (int) pObj->Number, (int) pLnkPrev->Obj->Number);
 					pLastWarnObj = pLnkPrev->Obj;
 				}
 				pLnk->Obj = pLnkPrev->Obj;
@@ -508,7 +508,7 @@ void C4GameObjects::FixObjectOrder()
 				// SORT ERROR! (note that pLnkPrev can't be 0)
 				if (pLnkPrev->Obj != pLastWarnObj)
 				{
-					DebugLogF("Game.Objects.txt: Wrong object order of #%d-#%d! (up)", (int) pObj->Number, (int) pLnkPrev->Obj->Number);
+					DebugLogF("Objects.txt: Wrong object order of #%d-#%d! (up)", (int) pObj->Number, (int) pLnkPrev->Obj->Number);
 					pLastWarnObj = pLnkPrev->Obj;
 				}
 				pLnk->Obj = pLnkPrev->Obj;

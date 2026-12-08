@@ -1823,7 +1823,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	if (pStartScen->GetC4S().Definitions.AllowUserChange)
 	{
 		// get definitions as user selects them
-		std::string sDefinitions = pStartScen->GetC4S().Definitions.GetModules().value_or("Game.Objects.ocd");
+		std::string sDefinitions = pStartScen->GetC4S().Definitions.GetModules().value_or("Objects.ocd");
 		if (!C4DefinitionSelDlg::SelectDefinitions(GetScreen(), &sDefinitions))
 			// user aborted during definition selection
 			return false;
@@ -1831,7 +1831,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 	}
 	else
 		// for no user change, just set default objects. Custom settings will override later anyway
-		::Game.DefinitionFilenames = "Game.Objects.ocd";
+		::Game.DefinitionFilenames = "Objects.ocd";
 	// set other default startup parameters
 	::Game.fLobby = !!::Game.NetworkActive; // always lobby in network
 	::Game.fObserve = false;
