@@ -379,8 +379,24 @@ static C4Group *FindSuitableFile(const char *szName, C4GroupSet &rGfxSet, std::s
 	return rGfxSet.FindSuitableFile(szName, extensions, pFileName, pID);
 }
 
+namespace
+{
+	// GUI graphics are drawn at the menu and HUD scale, so pick the high-resolution version that fits it
+	struct GUIScaleChoice
+	{
+		int iPrev;
+		GUIScaleChoice() : iPrev(C4Surface::PreferredScale)
+		{
+			const float fScale = std::max(C4Application::Instance().GetUIScale(), C4Application::Instance().GetHUDScale());
+			C4Surface::PreferredScale = std::max(1, static_cast<int>(std::ceil(fScale - 0.01f)));
+		}
+		~GUIScaleChoice() { C4Surface::PreferredScale = iPrev; }
+	};
+}
+
 bool C4GraphicsResource::LoadFile(C4FacetID &fct, const char *szName, C4GroupSet &rGfxSet, int32_t iWdt, int32_t iHgt, bool fNoWarnIfNotFound, int iFlags)
 {
+	GUIScaleChoice scale_choice;
 	std::string FileName; int32_t ID = 0;
 	C4Group *pGrp = FindSuitableFile(szName, rGfxSet, &FileName, &ID);
 	if (!pGrp)
@@ -410,6 +426,7 @@ bool C4GraphicsResource::LoadFile(C4FacetID &fct, const char *szName, C4GroupSet
 
 bool C4GraphicsResource::LoadFile(C4Surface& sfc, const char *szName, C4GroupSet &rGfxSet, int32_t &ridCurrSfc, int iFlags)
 {
+	GUIScaleChoice scale_choice;
 	// find
 	std::string FileName; int32_t ID = 0;
 	C4Group *pGrp = FindSuitableFile(szName, rGfxSet, &FileName, &ID);

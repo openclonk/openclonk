@@ -70,6 +70,10 @@ public:
 public:
 	int Wdt,Hgt; // size of surface
 	int Scale; // scale of image; divide coordinates by this value to get the "original" image size
+	// If set (>0), Load picks the smallest high-resolution version (Name.N.png) with N >= this value
+	// instead of the largest one, and the plain image if it is enough. Used for GUI graphics, which are
+	// drawn at the UI scale: downscaling a much larger image only costs memory and sharpness.
+	static int PreferredScale;
 	int PrimarySurfaceLockPitch; std::unique_ptr<uint8_t[]> PrimarySurfaceLockBits; // lock data if primary surface is locked
 	int iTexSize; // size of textures
 	int ClipX,ClipY,ClipX2,ClipY2;

@@ -87,6 +87,8 @@ bool C4Surface::LoadAny(C4GroupSet &hGroupset, const char *szName, bool fOwnPal,
 	return Load(*pGroup,szFilename.c_str(),fOwnPal,fNoErrIfNotFound,iFlags);
 }
 
+int C4Surface::PreferredScale = 0;
+
 bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrIfNotFound, int iFlags)
 {
 	int ScaleToSet = 1;
@@ -105,28 +107,38 @@ bool C4Surface::Load(C4Group &hGroup, const char *szFilename, bool, bool fNoErrI
 		// Look for scaled images
 		const size_t base_length = strBasename.size();
 		std::string strExtension(GetExtension(szFilename));
-		if (!strExtension.empty())
+		// the plain image is enough for the preferred scale?
+		const bool fPlainIsEnough = PreferredScale > 0 && PreferredScale <= 1 && hGroup.FindEntry(szFilename);
+		if (!strExtension.empty() && !fPlainIsEnough)
 		{
 			std::string scaled_name;
 			std::string wildcard(strBasename.c_str());
 			wildcard += ".*.";
 			wildcard += strExtension;
-			int max_scale = -1;
+			// take the largest version, or with a preferred scale the smallest one that reaches it
+			int best_scale = -1;
+			auto is_better = [](int scale, int best) {
+				if (best < 0) return true;
+				if (PreferredScale <= 0) return scale > best;
+				const bool fReaches = scale >= PreferredScale, fBestReaches = best >= PreferredScale;
+				if (fReaches != fBestReaches) return fReaches;
+				return fReaches ? scale < best : scale > best;
+			};
 			if (hGroup.FindEntry(wildcard.c_str(), &scaled_name))
 			{
 				do
 				{
 					int scale = -1;
-					if (sscanf(scaled_name.c_str() + base_length + 1, "%d", &scale) == 1)
-						if (scale > max_scale)
+					if (sscanf(scaled_name.c_str() + base_length + 1, "%d", &scale) == 1 && scale > 0)
+						if (is_better(scale, best_scale))
 						{
-							max_scale = scale;
-							ScaleToSet = max_scale;
+							best_scale = scale;
+							ScaleToSet = best_scale;
 							strFilename = scaled_name;
-							szFilename = strFilename.c_str();
 						}
 				}
 				while (hGroup.FindNextEntry(wildcard.c_str(), &scaled_name));
+				if (best_scale > 0) szFilename = strFilename.c_str();
 			}
 		}
 	}
