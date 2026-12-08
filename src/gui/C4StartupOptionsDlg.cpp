@@ -545,7 +545,7 @@ C4StartupOptionsDlg::ControlConfigArea::ControlConfigArea(const C4Rect &rcArea, 
 	}
 	iSelectedCtrlSet = 0;
 	caArea.ExpandTop(caArea.GetVMargin());
-	EmplaceElement<C4GUI::HorizontalLine>(caArea.GetFromTop(2));
+	EmplaceElement<C4GUI::HorizontalLine>(caArea.GetFromTop(2), C4GUI_FormRuleClr, 0x00000000);
 	caArea.ExpandTop(caArea.GetVMargin());
 	control_list = new ControlConfigListBox(caArea.GetFromLeft(caArea.GetInnerWidth()), nullptr);
 	AddElement(control_list);
