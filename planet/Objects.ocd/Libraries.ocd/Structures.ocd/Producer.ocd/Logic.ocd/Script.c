@@ -127,6 +127,7 @@ public func GetProductionMenuEntries(object clonk)
 	var entry =
 	{
 		Bottom = "1em", BackgroundColor = RGBa(0, 0, 0, 50),
+		Style = GUI_IgnoreMouse,
 		Priority = 999998,
 		bar =
 		{
@@ -139,7 +140,7 @@ public func GetProductionMenuEntries(object clonk)
 	// At the bottom of the menu, we add some helpful information about the additional features.
 	entry =
 	{
-		Style = GUI_TextBottom | GUI_FitChildren,
+		Style = GUI_TextBottom | GUI_FitChildren | GUI_IgnoreMouse,
 		Bottom = "1em", BackgroundColor = RGBa(0, 0, 0, 100),
 		Priority = 999999,
 		Text = Format("<c 666666>%s + $Click$: $InfiniteProduction$</c>", GetPlayerControlAssignment(clonk->GetOwner(), CON_ModifierMenu1, true))

@@ -1204,7 +1204,13 @@ func DoMenuRefresh(int slot, int menu_index, array new_entries)
 		if (existing) continue;
 		
 		new_entry.unique_index = ++menu.entry_index_count;
-		var added_entry = menu.menu_object->AddItem(new_entry.symbol, new_entry.text, new_entry.unique_index, this, "OnMenuEntrySelected", { slot = slot, index = menu_index }, new_entry["custom"], current_main_menu_id);
+		var click_target = nil, click_cmd = nil;
+		if (menu.callback)
+		{
+			click_target = this;
+			click_cmd = "OnMenuEntrySelected";
+		}
+		var added_entry = menu.menu_object->AddItem(new_entry.symbol, new_entry.text, new_entry.unique_index, click_target, click_cmd, { slot = slot, index = menu_index }, new_entry["custom"], current_main_menu_id);
 		new_entry.ID = added_entry.ID;
 		
 		if (new_entry.fx)

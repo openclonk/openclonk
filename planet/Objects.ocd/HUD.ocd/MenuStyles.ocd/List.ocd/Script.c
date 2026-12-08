@@ -107,7 +107,8 @@ func AddItem(symbol, string text, user_ID, proplist target, command, parameter, 
 	
 	// These properties can in theory be set/customized by the user without breaking functionality. But they are (probably) required anway.
 	custom_entry.Priority = custom_entry.Priority ?? ID;
-	custom_entry.OnClick = custom_entry.OnClick ?? GuiAction_Call(this, "OnClick");
+	if (target && command)
+		custom_entry.OnClick = custom_entry.OnClick ?? GuiAction_Call(this, "OnClick");
 	custom_entry.OnMouseIn = custom_entry.OnMouseIn ?? on_hover;
 	custom_entry.OnMouseOut = custom_entry.OnMouseOut ?? on_hover_stop;
 	

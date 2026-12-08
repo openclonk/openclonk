@@ -237,6 +237,7 @@ public func GetBuyMenuEntries(object clonk)
 	var entry = 
 	{
 		Bottom = "1.1em",
+		Style = GUI_IgnoreMouse,
 		BackgroundColor = RGBa(100, 100, 50, 100),
 		Priority = -1,
 		left_text =

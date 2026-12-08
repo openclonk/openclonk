@@ -2700,20 +2700,50 @@ void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, int32_t mainWindowID
 		focusedSubwindows.erase(player);
 	}
 
-	if (oldFocus && oldFocus->HasMouseFocus())
-		oldFocus->OnMouseOut(player);
-	else if (!oldFocus && targetWin)
+	// Build top-down ancestor chains (excluding root) so OnMouseOut/OnMouseIn fire on
+	// intermediate wrappers too (e.g. MenuStyle_Grid entries that update the description box).
+	auto buildChain = [this](C4ScriptGuiWindow *leaf) {
+		std::vector<C4ScriptGuiWindow*> chain;
+		for (C4ScriptGuiWindow *w = leaf; w && w != this; w = static_cast<C4ScriptGuiWindow*>(w->GetParent()))
+			chain.push_back(w);
+		std::reverse(chain.begin(), chain.end());
+		return chain;
+	};
+
+	std::vector<C4ScriptGuiWindow*> oldChain = buildChain(oldFocus);
+	std::vector<C4ScriptGuiWindow*> newChain = buildChain(targetWin);
+
+	size_t common = 0;
+	while (common < oldChain.size() && common < newChain.size() && oldChain[common] == newChain[common])
+		++common;
+
+	for (size_t i = common; i < oldChain.size(); ++i)
 	{
-		if (C4ScriptGuiWindow *mainWin = GetChildByID(mainWindowID))
-			if (mainWin->HasMouseFocus())
-				mainWin->OnMouseOut(player);
+		if (oldChain[i]->HasMouseFocus())
+		{
+			oldChain[i]->OnMouseOut(player);
+			break;
+		}
 	}
+	if (!oldFocus && targetWin && !newChain.empty() && newChain[0]->HasMouseFocus())
+		newChain[0]->OnMouseOut(player);
 
 	if (targetWin)
 	{
 		ScrollSubwindowIntoView(targetWin);
-		if (!targetWin->HasMouseFocus())
-			targetWin->OnMouseIn(player, parentOffsetX, parentOffsetY);
+		int32_t offX = 0, offY = 0;
+		if (!newChain.empty() && !(newChain[0]->props[C4ScriptGuiWindowPropertyName::style].GetInt() & C4ScriptGuiWindowStyleFlag::Multiple))
+		{
+			offX = rcBounds.x;
+			offY = rcBounds.y;
+		}
+		for (C4ScriptGuiWindow *w : newChain)
+		{
+			if (!w->HasMouseFocus())
+				w->OnMouseIn(player, offX, offY);
+			offX += w->rcBounds.x;
+			offY += w->rcBounds.y - w->GetScrollY();
+		}
 	}
 }
 

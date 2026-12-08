@@ -516,7 +516,13 @@ public func CreateMainMenuItem(object menu, int slot, object target, proplist me
 		var entry = menu_entry.entries[e];
 		entry.unique_index = ++menu_entry.entry_index_count;
 		// This also allows the interaction-menu user to supply a custom entry with custom layout f.e.
-		var added_entry = menu_entry.menu_object->AddItem(entry.symbol, entry.text, entry.unique_index, menu, "OnMenuEntrySelected", { slot = slot, index = i }, entry["custom"]);
+		var click_target = nil, click_cmd = nil;
+		if (menu_entry.callback)
+		{
+			click_target = menu;
+			click_cmd = "OnMenuEntrySelected";
+		}
+		var added_entry = menu_entry.menu_object->AddItem(entry.symbol, entry.text, entry.unique_index, click_target, click_cmd, { slot = slot, index = i }, entry["custom"]);
 	}
 
 	// Assemble the entry
