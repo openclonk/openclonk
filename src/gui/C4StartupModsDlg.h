@@ -22,6 +22,7 @@
 #include "network/C4InteractiveThread.h"
 #include "platform/StdSync.h"
 
+#include <array>
 #include <functional>
 #include <tuple>
 
@@ -274,6 +275,8 @@ private:
 	C4GUI::Label *pTitleLbl{ nullptr };  // title and author; first line
 	C4GUI::Label *pRightLbl{ nullptr };  // state and date; right side of the first line
 	C4GUI::Label *pInfoLbl{ nullptr };   // second line, only used by the info entry
+	C4GUI::Label *pDateLbl{ nullptr };   // date column on the right
+	C4GUI::Icon *pMultiplayerIcon{ nullptr }, *pCompatIcon{ nullptr }; // fixed icon slots left of the date
 	bool isInfoEntry{ false };
 	State state{ State::NotInstalled };
 
@@ -311,8 +314,11 @@ public:
 	C4GUI::Icons GetDefaultIcon() const { return defaultIcon; }
 	bool IsInstalled() const { return state != State::NotInstalled || IsLoadedFromLocal(); }
 	bool IsLoadedFromLocal() const { return GetModXMLData().source == ModXMLData::Source::Local; }
-	// Readable list of the mod's tags for the details.
-	std::string GetTagsText() const;
+	bool HasTag(const char *szTag) const;
+	// Not tagged for this version of OpenClonk.
+	bool IsIncompatible() const;
+	// Tags that have no icon, comma separated.
+	std::string GetOtherTagsText() const;
 };
 
 // startup dialog: Network game selection
@@ -359,6 +365,8 @@ private:
 		C4GUI::TextWindow *text{ nullptr };
 		C4GUI::Label *hint{ nullptr };
 		C4Rect rcButtons, rcTextOnline, rcTextInstalled;
+		std::array<C4GUI::Icon *, 10> rowIcons{};
+		std::array<C4GUI::Label *, 10> rowLabels{};
 	} details;
 	C4GUI::Button *btnInstall, *btnRemove;
 	void UpdateDetails();
