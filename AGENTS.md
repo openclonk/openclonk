@@ -20,7 +20,7 @@
       planet/Tests.ocf/ProfileSlice.ocs
     ```
 - **Action syntax (`--debug-actions`)**: `r<N>` = render frame, `f<N>` = game frame; verbs: `screen:<path>`, `world:<path>`, `key:<Name>`, `click:<x>,<y>` (drawable pixels), `resize:<W>x<H>`, `script:<C4Script>` (escape internal semicolons as `\;`), `quit`.
-- **3D mesh roundtrip (`tools/mesh/`)**: edit or create `.ocd` 3D models in modern Blender (4.5/5.0+) without needing `openclonk-resources` or legacy Ogre plugins:
+- **3D mesh roundtrip (`tools/mesh/`)**: edit or create `.ocd` 3D models (`.mesh` / `.skeleton`) using Blender (4.5+):
   - Unpack an existing `.ocd` mesh + skeleton into `.blend`:
     ```sh
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
