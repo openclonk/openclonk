@@ -24,7 +24,7 @@
   ```sh
   python3 tools/oc_ctl.py start --mode hidden --paused path/to/Scenario.ocs  # or --mode editor
   python3 tools/oc_ctl.py batch '[{"cmd":"context"},{"cmd":"defs","filter":"wind"},{"cmd":"materials","solid_only":true}]'
-  python3 tools/oc_ctl.py eval "FrameCounter()" && python3 tools/oc_ctl.py step 20 && python3 tools/oc_ctl.py reload Clonk --kind def
+  python3 tools/oc_ctl.py eval "FrameCounter()" && python3 tools/oc_ctl.py step 20 && python3 tools/oc_ctl.py reload Clonk --kind def  # or --kind file|scenario
   python3 tools/oc_ctl.py gui && python3 tools/oc_ctl.py click --label "Graphics"
   python3 tools/oc_ctl.py screen shot.png && python3 tools/oc_ctl.py stop
   ```
