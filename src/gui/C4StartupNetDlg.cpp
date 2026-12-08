@@ -644,38 +644,34 @@ C4StartupNetDlg::C4StartupNetDlg() : C4StartupDlg(LoadResStr("IDS_DLG_NETSTART")
 	C4GUI::ComponentAligner caGameList(pSheetGameList->GetContainedClientRect(), 0,0, false);
 	C4GUI::WoodenLabel *pGameListLbl; int32_t iCaptHgt = C4GUI::WoodenLabel::GetDefaultHeight(&C4Application::Instance().GraphicsResource.TextFont);
 	pGameListLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_NET_GAMELIST"), caGameList.GetFromTop(iCaptHgt), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont, ALeft);
-	// search field
-	C4GUI::WoodenLabel *pSearchLbl;
+	// search field: plain label and a form field (panel variant)
 	const char *szSearchLblText = LoadResStr("IDS_NET_MSSEARCH");
-	int32_t iSearchWdt=100, iSearchHgt;
-	C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(szSearchLblText, iSearchWdt, iSearchHgt, true);
-	C4GUI::ComponentAligner caSearch(caGameList.GetFromTop(iSearchHgt), 0,0);
-	pSearchLbl = new C4GUI::WoodenLabel(szSearchLblText, caSearch.GetFromLeft(iSearchWdt+10), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont);
 	const char *szSearchTip = LoadResStr("IDS_NET_MSSEARCH_DESC");
-	pSearchLbl->SetToolTip(szSearchTip);
-	pSheetGameList->AddElement(pSearchLbl);
-	pSearchFieldEdt = new C4GUI::CallbackEdit<C4StartupNetDlg>(caSearch.GetAll(), this, &C4StartupNetDlg::OnSearchFieldEnter);
-	pSearchFieldEdt->SetToolTip(szSearchTip);
-	pSheetGameList->AddElement(pSearchFieldEdt);
+	const int32_t iFieldRowHgt = C4GUI_FormFieldHgt + 2*C4GUI_DefDlgSmallIndent;
+	// rows above and below the list get the list's background, so they form one panel with it
+	auto add_row_background = [pSheetGameList](C4Rect rc)
+	{
+		auto *pBG = new C4GUI::GroupBox(rc);
+		pBG->SetColors(0, 0, 0x7f000000);
+		pSheetGameList->AddElement(pBG);
+	};
+	C4Rect rcSearchRow = caGameList.GetFromTop(iFieldRowHgt);
+	add_row_background(rcSearchRow);
+	C4GUI::ComponentAligner caSearch(rcSearchRow, C4GUI_DefDlgSmallIndent*2, C4GUI_DefDlgSmallIndent);
+	pSearchFieldEdt = new C4GUI::CallbackEdit<C4StartupNetDlg>(C4Rect(0,0,10,10), this, &C4StartupNetDlg::OnSearchFieldEnter);
+	C4GUI::AddFormFieldRow(pSheetGameList, caSearch.GetAll(), szSearchLblText, szSearchTip, pSearchFieldEdt, C4GUI::FormVariant::Panel);
 	pSheetGameList->AddElement(pGameListLbl);
-	pGameSelList = new C4GUI::ListBox(caGameList.GetFromTop(caGameList.GetHeight() - iCaptHgt));
+	pGameSelList = new C4GUI::ListBox(caGameList.GetFromTop(caGameList.GetHeight() - iFieldRowHgt));
 	pGameSelList->SetDecoration(true, nullptr, true, true);
 	pGameSelList->UpdateElementPositions();
 	pGameSelList->SetSelectionDblClickFn(new C4GUI::CallbackHandler<C4StartupNetDlg>(this, &C4StartupNetDlg::OnSelDblClick));
 	pGameSelList->SetSelectionChangeCallbackFn(new C4GUI::CallbackHandler<C4StartupNetDlg>(this, &C4StartupNetDlg::OnSelChange));
 	pSheetGameList->AddElement(pGameSelList);
-	C4GUI::ComponentAligner caIP(caGameList.GetAll(), 0,0);
-	C4GUI::WoodenLabel *pIPLbl;
-	const char *szIPLblText = LoadResStr("IDS_NET_IP");
-	int32_t iIPWdt=100, Q;
-	C4Application::Instance().GraphicsResource.TextFont.GetTextExtent(szIPLblText, iIPWdt, Q, true);
-	pIPLbl = new C4GUI::WoodenLabel(szIPLblText, caIP.GetFromLeft(iIPWdt+10), C4GUI_Caption2FontClr, &C4Application::Instance().GraphicsResource.TextFont);
-	const char *szIPTip = LoadResStr("IDS_NET_IP_DESC");
-	pIPLbl->SetToolTip(szIPTip);
-	pSheetGameList->AddElement(pIPLbl);
-	pJoinAddressEdt = new C4GUI::CallbackEdit<C4StartupNetDlg>(caIP.GetAll(), this, &C4StartupNetDlg::OnJoinAddressEnter);
-	pJoinAddressEdt->SetToolTip(szIPTip);
-	pSheetGameList->AddElement(pJoinAddressEdt);
+	C4Rect rcIPRow = caGameList.GetAll();
+	add_row_background(rcIPRow);
+	C4GUI::ComponentAligner caIP(rcIPRow, C4GUI_DefDlgSmallIndent*2, C4GUI_DefDlgSmallIndent);
+	pJoinAddressEdt = new C4GUI::CallbackEdit<C4StartupNetDlg>(C4Rect(0,0,10,10), this, &C4StartupNetDlg::OnJoinAddressEnter);
+	C4GUI::AddFormFieldRow(pSheetGameList, caIP.GetAll(), LoadResStr("IDS_NET_IP"), LoadResStr("IDS_NET_IP_DESC"), pJoinAddressEdt, C4GUI::FormVariant::Panel);
 
 	// main area: chat sheet
 	if (C4ChatDlg::IsChatEnabled())

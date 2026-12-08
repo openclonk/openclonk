@@ -333,7 +333,43 @@ namespace C4GUI
 			0xf02a1505, // handle
 			0xff1a0f05  // button_text
 		};
-		return variant == FormVariant::Subtle ? subtle : strong;
+		static const FormColors panel = {
+			0x14ffffff, // field_bg: slightly lighter than the panel
+			0x52ffe1aa, // border: warm light outline
+			0xa0ffe1aa, // hover
+			0x30ffffff, // pressed
+			0xffffffff, // text
+			0xffffd23f, // arrow
+			0xffffd23f, // check
+			0xcc8c5f1e, // fill
+			0xf02a1505, // handle
+			C4GUI_ButtonFontClr // button_text
+		};
+		if (variant == FormVariant::Subtle) return subtle;
+		if (variant == FormVariant::Panel) return panel;
+		return strong;
+	}
+
+	void AddFormFieldRow(Container *pTo, const C4Rect &rcArea, const char *szLabel, const char *szToolTip, Edit *pEdit, FormVariant variant)
+	{
+		CStdFont &rFont = C4Application::Instance().GraphicsResource.TextFont;
+		std::string sLabel = szLabel ? szLabel : "";
+		uint32_t cHotkey = 0;
+		std::string sMeasure = sLabel; ExpandHotkeyMarkup(sMeasure, cHotkey);
+		int32_t iLblWdt = 0, iLblHgt = 0;
+		rFont.GetTextExtent(sMeasure.c_str(), iLblWdt, iLblHgt, true);
+		const int32_t iFieldHgt = std::min<int32_t>(C4GUI_FormFieldHgt, rcArea.Hgt);
+		const int32_t iFieldY = rcArea.y + (rcArea.Hgt - iFieldHgt) / 2;
+		const int32_t iFontHgt = rFont.GetFontHeight();
+		auto *pLabel = new Label(sLabel.c_str(), C4Rect(rcArea.x, rcArea.y + (rcArea.Hgt - iFontHgt) / 2, iLblWdt, iFontHgt), ALeft, C4GUI_FormPanelLabelClr, &rFont, false, false);
+		if (szToolTip) pLabel->SetToolTip(szToolTip);
+		pLabel->SetClickFocusControl(pEdit);
+		pTo->AddElement(pLabel);
+		const int32_t iEditX = rcArea.x + iLblWdt + C4GUI_FormLabelSpacing;
+		pEdit->SetBounds(C4Rect(iEditX, iFieldY, std::max<int32_t>(10, rcArea.x + rcArea.Wdt - iEditX), iFieldHgt));
+		pEdit->SetFormStyle(variant);
+		if (szToolTip) pEdit->SetToolTip(szToolTip);
+		pTo->AddElement(pEdit);
 	}
 
 	void DrawFormBox(C4Surface *sfc, float x, float y, float wdt, float hgt, DWORD bg, DWORD border)

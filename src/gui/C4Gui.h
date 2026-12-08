@@ -130,6 +130,17 @@ class C4ScriptGuiWindow;
 #define C4GUI_FormSelClr            0x73af2800 // selected item in a list
 #define C4GUI_FormSectionClr        0xff3b2208 // section headings
 #define C4GUI_FormMutedTextClr      0xff5a3a18 // secondary text on parchment, e.g. slider ends
+#define C4GUI_FormPanelLabelClr     0xbfffebc8 // labels next to fields on dark panels
+#define C4GUI_FormPanelHeadingClr   0xe6ffe1aa // section headings on dark panels
+#define C4GUI_FormPanelRuleClr      0x38ffe1aa // line under section headings on dark panels
+#define C4GUI_FormRowHoverClr       0x10ffffff // settings list row under the mouse
+#define C4GUI_FormRowLineClr        0x12ffffff // line between settings list rows
+#define C4GUI_FormReadOnlyValueClr  0xb8ffffff // value of a settings list row that cannot be changed
+#define C4GUI_FormNoteBGClr         0x12ffe1aa // background of a note box on dark panels
+#define C4GUI_FormNoteBorderClr     0x2effe1aa
+#define C4GUI_FormNoteTextClr       0xb4ffe1aa
+#define C4GUI_FormRowHgt            30 // height of a settings list row
+#define C4GUI_FormRowPadding         6 // horizontal padding in a settings list row
 #define C4GUI_FormRuleClr           0x59461e0a // line under section headings
 #define C4GUI_FormFieldHgt          28 // height of fields, drop-downs and buttons
 #define C4GUI_FormListItemHgt       26 // height of items in a drop-down list
@@ -240,7 +251,8 @@ namespace C4GUI
 	// Form style: two color variants of the same controls.
 	// Strong: dark fields, for pages that consist of a form (options).
 	// Subtle: light fields that blend into the parchment, for controls next to other content (scenario selection).
-	enum class FormVariant { Strong, Subtle };
+	// Panel: light outline and white text, for the dark translucent panels (network game list, lobby).
+	enum class FormVariant { Strong, Subtle, Panel };
 	struct FormColors
 	{
 		DWORD field_bg, border, hover, pressed, text, arrow, check, fill, handle, button_text;
@@ -253,6 +265,9 @@ namespace C4GUI
 	void DrawFormArrowDown(C4Surface *sfc, float cx, float cy, float half_wdt, float hgt, DWORD clr);
 	void DrawFormCheckMark(C4Surface *sfc, float x, float y, float size, DWORD clr);
 	void DrawFormDot(C4Surface *sfc, float cx, float cy, float r, DWORD clr);
+	// Add a plain label and a form style edit field in one row, using all of the given area
+	// (the field is vertically centered with the form field height). The edit is (re)positioned and added.
+	void AddFormFieldRow(class Container *pTo, const C4Rect &rcArea, const char *szLabel, const char *szToolTip, class Edit *pEdit, FormVariant variant);
 
 	// menu handler: generic context menu callback
 	class MenuHandler
@@ -2070,6 +2085,8 @@ namespace C4GUI
 		uint32_t dwFontClr, dwBGClr, dwBorderClr; // colors used to draw this control
 		C4Facet *pFctSideArrow;                   // arrow gfx used to start combo-dropdown
 		const FormColors *pForm{nullptr};         // drawn as a form field in these colors (see FormVariant)
+		bool fListRow{false};                     // drawn as a row of a settings list: label left, value right, no box
+		std::string sRowLabel;                    // label of the settings list row
 
 	private:
 		bool DoDropdown(); // open dropdown menu (context menu)
@@ -2106,6 +2123,9 @@ namespace C4GUI
 		{ this->pFctSideArrow = pFctSideArrow; }
 		void SetFormStyle(FormVariant variant = FormVariant::Strong) { pForm = &GetFormColors(variant); } // drawn as a form field, opens a form style list
 		static int32_t GetFormHeight() { return C4GUI_FormFieldHgt; }
+		// row of a settings list on a dark panel: the label on the left, the value with an arrow on the right
+		// (no arrow and dimmed value if read-only); the whole row opens the list
+		void SetListRowStyle(const char *szLabel) { fListRow = true; sRowLabel = szLabel ? szLabel : ""; pForm = &GetFormColors(FormVariant::Panel); }
 
 		friend class ComboBox_FillCB;
 	};

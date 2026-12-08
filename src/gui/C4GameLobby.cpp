@@ -180,7 +180,6 @@ namespace C4GameLobby
 		// set subtitle ToolTip
 		if (pSubTitle)
 			pSubTitle->SetToolTip(LoadResStr("IDS_DLG_SCENARIOTITLE"));
-		C4GUI::Label *pLbl;
 		// main screen components
 		C4GUI::ComponentAligner caMain(GetClientRect(), 0,0,true);
 		caMain.GetFromBottom(iIndentY2);
@@ -242,16 +241,18 @@ namespace C4GameLobby
 		// chat area
 		C4GUI::ComponentAligner caCenter(caMain.GetAll(), iIndentX2, iIndentY3);
 		// chat input box
-		C4GUI::ComponentAligner caChat(caCenter.GetFromBottom(C4GUI::Edit::GetDefaultEditHeight()), 0,0);
-		pLbl = new C4GUI::WoodenLabel(LoadResStr("IDS_CTL_CHAT"), caChat.GetFromLeft(40), C4GUI_CaptionFontClr, &C4Application::Instance().GraphicsResource.TextFont);
-		pEdt = new C4GUI::CallbackEdit<MainDlg>(caChat.GetAll(), this, &MainDlg::OnChatInput);
-		pEdt->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT")); pLbl->SetToolTip(LoadResStr("IDS_DLGTIP_CHAT"));
-		pLbl->SetClickFocusControl(pEdt);
+		C4Rect rcChatRow = caCenter.GetFromBottom(C4GUI_FormFieldHgt + 2*C4GUI_DefDlgSmallIndent);
+		C4Rect rcChat(rcChatRow.x + 2*C4GUI_DefDlgSmallIndent, rcChatRow.y + C4GUI_DefDlgSmallIndent, rcChatRow.Wdt - 4*C4GUI_DefDlgSmallIndent, C4GUI_FormFieldHgt);
+		pEdt = new C4GUI::CallbackEdit<MainDlg>(C4Rect(0,0,10,10), this, &MainDlg::OnChatInput);
 		// log box
 		pChatBox = new C4GUI::TextWindow(caCenter.GetAll());
 		// add components in tab-order
 		AddElement(pChatBox);
-		AddElement(pLbl); AddElement(pEdt); // chat
+		// chat row on the same dark background as the log box above it
+		auto *pChatRowBG = new C4GUI::GroupBox(rcChatRow);
+		pChatRowBG->SetColors(0, 0, 0x7f000000);
+		AddElement(pChatRowBG);
+		C4GUI::AddFormFieldRow(this, rcChat, LoadResStr("IDS_CTL_CHAT"), LoadResStr("IDS_DLGTIP_CHAT"), pEdt, C4GUI::FormVariant::Panel); // chat
 
 		AddElement(pRightTabLbl);
 		if (btnTeams) AddElement(btnTeams);

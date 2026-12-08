@@ -23,6 +23,7 @@
 
 #include "control/C4GameControl.h"
 #include "game/C4Application.h"
+#include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
 #include "gui/C4GameLobby.h"
 #include "gui/C4Startup.h"
@@ -44,14 +45,83 @@ void C4GameOptionsList::Option::InitOption(C4GameOptionsList *pForDlg)
 
 
 
+// ----------- C4GameOptionsList::OptionHeading ----------------------------------------------------------------
+
+C4GameOptionsList::OptionHeading::OptionHeading(class C4GameOptionsList *pForDlg, const char *szTitle)
+	: Option(pForDlg), sTitle(szTitle ? szTitle : "")
+{
+	CStdFont &rFont = C4Application::Instance().GraphicsResource.CaptionFont;
+	// space above (except for the first heading), text, line and space below
+	const int32_t iSpaceAbove = pForDlg->GetFirst() ? 2*C4GUI_FormRowSpacing : C4GUI_FormRowSpacing;
+	SetBounds(C4Rect(0, 0, pForDlg->GetItemWidth(), iSpaceAbove + rFont.GetFontHeight() + 4 + 1 + 2));
+	InitOption(pForDlg);
+}
+
+void C4GameOptionsList::OptionHeading::DrawElement(C4TargetFacet &cgo)
+{
+	CStdFont &rFont = C4Application::Instance().GraphicsResource.CaptionFont;
+	const int32_t x0 = cgo.TargetX + rcBounds.x, y1 = cgo.TargetY + rcBounds.y + rcBounds.Hgt - 3;
+	const int32_t iTextY = y1 - 4 - rFont.GetFontHeight();
+	C4Application::Instance().pDraw->TextOut(sTitle.c_str(), rFont, 1.0f, cgo.Surface, x0 + C4GUI_FormRowPadding, iTextY, C4GUI_FormPanelHeadingClr, ALeft);
+	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0 + C4GUI_FormRowPadding, y1, rcBounds.Wdt - 2*C4GUI_FormRowPadding, 1, C4GUI_FormPanelRuleClr, C4GUI_FormPanelRuleClr, C4GUI_FormPanelRuleClr, C4GUI_FormPanelRuleClr, nullptr);
+}
+
+// ----------- C4GameOptionsList::OptionNote ----------------------------------------------------------------
+
+namespace
+{
+	const int32_t NoteLockWdt = 10, NotePadding = 8;
+}
+
+C4GameOptionsList::OptionNote::OptionNote(class C4GameOptionsList *pForDlg, const char *szText)
+	: Option(pForDlg)
+{
+	CStdFont &rFont = C4Application::Instance().GraphicsResource.TextFont;
+	const int32_t iWdt = pForDlg->GetItemWidth();
+	const int32_t iTextWdt = std::max<int32_t>(20, iWdt - 2*C4GUI_FormRowPadding - 2*NotePadding - NoteLockWdt - NotePadding);
+	int32_t iTextHgt;
+	std::tie(sText, iTextHgt) = rFont.BreakMessage(szText, iTextWdt, true);
+	SetBounds(C4Rect(0, 0, iWdt, C4GUI_FormRowSpacing + iTextHgt + 2*NotePadding + C4GUI_FormRowSpacing));
+	InitOption(pForDlg);
+}
+
+void C4GameOptionsList::OptionNote::DrawElement(C4TargetFacet &cgo)
+{
+	CStdFont &rFont = C4Application::Instance().GraphicsResource.TextFont;
+	const float x0 = cgo.TargetX + rcBounds.x + C4GUI_FormRowPadding, y0 = cgo.TargetY + rcBounds.y + C4GUI_FormRowSpacing;
+	const float wdt = rcBounds.Wdt - 2*C4GUI_FormRowPadding, hgt = rcBounds.Hgt - 2*C4GUI_FormRowSpacing;
+	C4GUI::DrawFormBox(cgo.Surface, x0, y0, wdt, hgt, C4GUI_FormNoteBGClr, C4GUI_FormNoteBorderClr);
+	// lock: body and shackle
+	const float lx = x0 + NotePadding, ly = y0 + NotePadding + rFont.GetFontHeight()/2.0f - 2;
+	const DWORD clr = C4GUI_FormNoteTextClr;
+	C4GUI::DrawFormBox(cgo.Surface, lx, ly, NoteLockWdt, 7, 0, clr);
+	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, lx + 2, ly - 5, 1, 5, clr, clr, clr, clr, nullptr);
+	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, lx + NoteLockWdt - 3, ly - 5, 1, 5, clr, clr, clr, clr, nullptr);
+	C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, lx + 2, ly - 6, NoteLockWdt - 4, 1, clr, clr, clr, clr, nullptr);
+	C4Application::Instance().pDraw->TextOut(sText.c_str(), rFont, 1.0f, cgo.Surface, lx + NoteLockWdt + NotePadding, y0 + NotePadding, clr, ALeft);
+}
+
 // ----------- C4GameOptionsList::OptionDropdown ----------------------------------------------------------------
 
 C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForDlg, const char *szCaption, bool fReadOnly)
 		: Option(pForDlg), fReadOnly(fReadOnly)
 {
 	bool fIsPreGame = pForDlg->IsPreGame();
+	bool fIsLobby = pForDlg->IsLobby();
+	if (fIsLobby)
+	{
+		// lobby: one row of a settings list; the combo box draws the caption itself
+		pCaption = nullptr;
+		SetBounds(C4Rect(0, 0, pForDlg->GetItemWidth(), C4GUI_FormRowHgt));
+		AddElement(pPrimarySubcomponent = pDropdownList = new C4GUI::ComboBox(GetContainedClientRect()));
+		pDropdownList->SetListRowStyle(szCaption);
+		pDropdownList->SetReadOnly(fReadOnly);
+		pDropdownList->SetComboCB(new C4GUI::ComboBox_FillCallback<C4GameOptionsList::OptionDropdown>(this, &C4GameOptionsList::OptionDropdown::OnDropdownFill, &C4GameOptionsList::OptionDropdown::OnDropdownSelChange));
+		InitOption(pForDlg);
+		return;
+	}
 	CStdFont &rUseFont = fIsPreGame ? C4Startup::Get()->Graphics.BookFont : C4Application::Instance().GraphicsResource.TextFont;
-	uint32_t dwFontClr = fIsPreGame ? C4StartupFontClr : 0xffffffff;
+	uint32_t dwFontClr = fIsPreGame ? C4StartupFontClr : fIsLobby ? C4GUI_FormPanelLabelClr : 0xffffffff;
 	// get size of caption label
 	bool fTabular = pForDlg->IsTabular();
 	int32_t iCaptWidth, iCaptHeight;
@@ -76,7 +146,7 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 	int iHorizontalMargin = 1;
 	int iVerticalMargin = 1;
 	int iComboMargin = 5;
-	int iSelComboHgt = fIsPreGame ? C4GUI::ComboBox::GetFormHeight() : C4GUI::ComboBox::GetDefaultHeight();
+	int iSelComboHgt = (fIsPreGame || fIsLobby) ? C4GUI::ComboBox::GetFormHeight() : C4GUI::ComboBox::GetDefaultHeight();
 	SetBounds(C4Rect(0, 0, pForDlg->GetItemWidth(), (!fTabular) * (iCaptHeight + iVerticalMargin*2) + iVerticalMargin*2 + iSelComboHgt));
 	C4GUI::ComponentAligner ca(GetContainedClientRect(), iHorizontalMargin, iVerticalMargin);
 	// create subcomponents
@@ -92,6 +162,7 @@ C4GameOptionsList::OptionDropdown::OptionDropdown(class C4GameOptionsList *pForD
 		pDropdownList->SetFont(&rUseFont);
 		pDropdownList->SetFormStyle(C4GUI::FormVariant::Subtle);
 	}
+
 	// final init
 	InitOption(pForDlg);
 }
@@ -335,6 +406,11 @@ C4GameOptionsList::C4GameOptionsList(const C4Rect &rcBounds, bool fActive, C4Gam
 
 void C4GameOptionsList::InitOptions()
 {
+	if (IsLobby())
+	{
+		InitLobbyOptions();
+		return;
+	}
 	// create options for custom scenario parameters
 	if (param_defs)
 	{
@@ -355,6 +431,41 @@ void C4GameOptionsList::InitOptions()
 			if (C4Game::Active().Teams.IsMultiTeams()) new OptionTeamColors(this);
 		}
 	}
+}
+
+void C4GameOptionsList::InitLobbyOptions()
+{
+	// lobby: a settings list grouped into scenario and network settings
+	if (!C4Application::Instance().Control.isCtrlHost())
+		new OptionNote(this, LoadResStr("IDS_MSG_ONLYHOSTCHANGESOPTIONS"));
+	else if (C4Game::Active().C4S.Head.SaveGame && param_defs && param_defs->GetParameterDefByIndex(0))
+		new OptionNote(this, LoadResStr("IDS_MSG_OPTIONSFIXEDINSAVEGAME"));
+	// scenario parameters and team settings
+	bool fHasScenarioOptions = C4Game::Active().Teams.HasTeamDistOptions() || C4Game::Active().Teams.IsMultiTeams();
+	if (param_defs)
+	{
+		size_t idx = 0; const C4ScenarioParameterDef *def;
+		while ((def = param_defs->GetParameterDefByIndex(idx++)))
+			if (!def->IsAchievement()) fHasScenarioOptions = true;
+	}
+	if (fHasScenarioOptions)
+	{
+		new OptionHeading(this, LoadResStrNoAmp("IDS_DLG_SCENARIO"));
+		if (param_defs)
+		{
+			size_t idx = 0; const C4ScenarioParameterDef *def;
+			while ((def = param_defs->GetParameterDefByIndex(idx++)))
+				if (!def->IsAchievement())
+					new OptionScenarioParameter(this, def);
+		}
+		if (C4Game::Active().Teams.HasTeamDistOptions()) new OptionTeamDist(this);
+		if (C4Game::Active().Teams.IsMultiTeams()) new OptionTeamColors(this);
+	}
+	// network settings
+	new OptionHeading(this, LoadResStrNoAmp("IDS_DLG_NETWORK"));
+	new OptionControlMode(this);
+	new OptionControlRate(this);
+	if (C4Application::Instance().Network.isHost()) new OptionRuntimeJoin(this);
 }
 
 void C4GameOptionsList::ClearOptions()

@@ -52,6 +52,26 @@ private:
 		Option *GetNext() { return static_cast<Option *>(BaseClass::GetNext()); }
 	};
 
+	// section heading in the lobby options (not an option)
+	class OptionHeading : public Option
+	{
+		std::string sTitle;
+	public:
+		OptionHeading(class C4GameOptionsList *pForDlg, const char *szTitle);
+	protected:
+		void DrawElement(C4TargetFacet &cgo) override;
+	};
+
+	// note in the lobby options, e.g. that only the host can change them (not an option)
+	class OptionNote : public Option
+	{
+		std::string sText; // with line breaks
+	public:
+		OptionNote(class C4GameOptionsList *pForDlg, const char *szText);
+	protected:
+		void DrawElement(C4TargetFacet &cgo) override;
+	};
+
 	// dropdown list option
 	class OptionDropdown : public Option
 	{
@@ -189,6 +209,8 @@ public:
 	bool IsRuntime() const { return source==GOLS_Runtime; }
 	bool IsTabular() const { return IsRuntime() || IsPreGame(); } // low lobby space doesn't allow tabular layout
 	bool IsPreGame() const { return source==GOLS_PreGameSingle || source==GOLS_PreGameNetwork; }
+	bool IsLobby() const { return source==GOLS_Lobby; }
+	void InitLobbyOptions();
 	bool IsPreGameSingle() const { return source==GOLS_PreGameSingle; }
 
 	C4ScenarioParameters *GetParameters() { return params; } // used by children

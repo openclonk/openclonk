@@ -149,6 +149,25 @@ namespace C4GUI
 		if (!pScr || (iOpenMenu != pScr->GetContextMenuIndex())) iOpenMenu = 0;
 		// calc drawing bounds
 		int32_t x0 = cgo.TargetX + rcBounds.x, y0 = cgo.TargetY + rcBounds.y;
+		if (fListRow)
+		{
+			const bool fHighlight = !fReadOnly && (HasDrawFocus() || iOpenMenu || fMouseOver);
+			if (fHighlight)
+				C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, x0, y0, x0+rcBounds.Wdt-1, y0+rcBounds.Hgt-1, C4GUI_FormRowHoverClr);
+			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, x0, y0 + rcBounds.Hgt - 1, rcBounds.Wdt, 1, C4GUI_FormRowLineClr, C4GUI_FormRowLineClr, C4GUI_FormRowLineClr, C4GUI_FormRowLineClr, nullptr);
+			const int32_t iTextY = y0 + (rcBounds.Hgt - pUseFont->GetFontHeight()) / 2;
+			C4Application::Instance().pDraw->TextOut(sRowLabel.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + C4GUI_FormRowPadding, iTextY, C4GUI_FormPanelLabelClr, ALeft);
+			int32_t iValueRight = x0 + rcBounds.Wdt - C4GUI_FormRowPadding;
+			if (!fReadOnly)
+			{
+				const int32_t iArrowHalfWdt = 5, iArrowHgt = 6;
+				DrawFormArrowDown(cgo.Surface, iValueRight - iArrowHalfWdt, y0 + rcBounds.Hgt / 2.0f, iArrowHalfWdt, iArrowHgt, pForm->arrow);
+				iValueRight -= 2*iArrowHalfWdt + C4GUI_FormFieldPadding;
+			}
+			if (!Text.empty())
+				C4Application::Instance().pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, iValueRight, iTextY, fReadOnly ? C4GUI_FormReadOnlyValueClr : pForm->text, ARight);
+			return;
+		}
 		if (pForm)
 		{
 			// form field: text on the left, arrow on the right
