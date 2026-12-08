@@ -2976,7 +2976,7 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 		return false;
 	}
 	// get particle
-	C4ParticleDef *pDef=::Particles.definitions.GetDef(FnStringPar(szName));
+	C4ParticleDef *pDef=Game.Particles.definitions.GetDef(FnStringPar(szName));
 	if (!pDef)
 	{
 		return false;
@@ -3112,7 +3112,7 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 	{
 		amount = 1;
 	}
-	::Particles.Create(pDef, valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime, properties, amount, Obj);
+	Game.Particles.Create(pDef, valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime, properties, amount, Obj);
 #endif
 	// success, even if not created
 	return true;

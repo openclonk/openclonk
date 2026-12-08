@@ -62,17 +62,17 @@ C4ParticleDef::C4ParticleDef() : C4ParticleDefCore()
 	// zero fields
 	Gfx.Default();
 	// link into list
-	if (!Particles.definitions.first)
+	if (!Game.Particles.definitions.first)
 	{
 		previous = nullptr;
-		Particles.definitions.first = this;
+		Game.Particles.definitions.first = this;
 	}
 	else
 	{
-		previous = Particles.definitions.last;
+		previous = Game.Particles.definitions.last;
 		previous->next = this;
 	}
-	Particles.definitions.last = this;
+	Game.Particles.definitions.last = this;
 	next = 0;
 }
 
@@ -81,8 +81,8 @@ C4ParticleDef::~C4ParticleDef()
 	// clear
 	Clear();
 	// unlink from list
-	if (previous) previous->next = next; else Particles.definitions.first = next;
-	if (next) next->previous = previous; else Particles.definitions.last = previous;
+	if (previous) previous->next = next; else Game.Particles.definitions.first = next;
+	if (next) next->previous = previous; else Game.Particles.definitions.last = previous;
 }
 
 void C4ParticleDef::Clear()
@@ -123,7 +123,7 @@ bool C4ParticleDef::Load(C4Group &group)
 		
 		// particle overloading
 		C4ParticleDef *def_overload;
-		if ((def_overload = Particles.definitions.GetDef(Name, this)))
+		if ((def_overload = Game.Particles.definitions.GetDef(Name, this)))
 		{
 			if (Config.Graphics.VerboseObjectLoading >= 1)
 				LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),def_overload->Name.c_str(),"<particle>");
@@ -493,7 +493,7 @@ float C4ParticleValueProvider::Speed(C4Particle *forParticle)
 
 float C4ParticleValueProvider::Wind(C4Particle *forParticle)
 {
-	return startValue + (0.01f * speedFactor * ::Weather.GetWind((int)forParticle->positionX, (int)forParticle->positionY));
+	return startValue + (0.01f * speedFactor * Game.Weather.GetWind((int)forParticle->positionX, (int)forParticle->positionY));
 }
 
 float C4ParticleValueProvider::Gravity(C4Particle *forParticle)
@@ -1105,7 +1105,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 	}
 
 	// We need to always bind the ibo, because it might change its size.
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ::Particles.GetIBO(particleCount));
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Game.Particles.GetIBO(particleCount));
 
 	glDrawElements(GL_TRIANGLE_STRIP, static_cast<GLsizei> (5 * particleCount), GL_UNSIGNED_INT, 0);
 
@@ -1263,7 +1263,7 @@ void C4ParticleList::Clear()
 		else if (this == targetObject->BackParticles) targetObject->BackParticles = nullptr;
 	}
 	else
-		if(this == ::Particles.globalParticles) ::Particles.globalParticles = nullptr;
+		if(this == Game.Particles.globalParticles) Game.Particles.globalParticles = nullptr;
 
 	accessMutex.Leave();
 }
@@ -1310,7 +1310,7 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 #ifndef OC_PLATFORM_WEB
 void C4ParticleSystem::CalculationThread::Execute()
 {
-	Particles.ExecuteCalculation();
+	Game.Particles.ExecuteCalculation();
 }
 
 #endif
@@ -1581,4 +1581,3 @@ void C4ParticleSystemDefinitionList::Clear()
 	while (first)
 		delete first;
 }
-C4ParticleSystem Particles;

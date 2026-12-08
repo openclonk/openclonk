@@ -343,7 +343,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		// draw PXS (unclipped!)
 		C4ST_STARTNEW(PXSStat, "C4Viewport::Draw: PXS")
-			::PXS.Draw(cgo);
+			Game.PXS.Draw(cgo);
 		C4ST_STOP(PXSStat)
 
 		// Draw objects which are behind the particle plane.
@@ -355,7 +355,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// Draw global dynamic particles on a specific Plane
 		// to enable scripters to put objects both behind and in front of particles.
 		C4ST_STARTNEW(PartStat, "C4Viewport::Draw: Dynamic Particles")
-			::Particles.DrawGlobalParticles(cgo);
+			Game.Particles.DrawGlobalParticles(cgo);
 		C4ST_STOP(PartStat)
 
 		// Now the remaining objects in front of the particles (e.g. GUI elements)

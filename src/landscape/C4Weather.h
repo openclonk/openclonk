@@ -47,6 +47,5 @@ public:
 	void SetSeasonGamma();    // set gamma adjustment for season
 	void CompileFunc(StdCompiler *pComp);
 };
-extern C4Weather Weather;
 
 #endif

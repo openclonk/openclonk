@@ -457,7 +457,7 @@ static bool FnExecutePXS(C4PropList * _this, long frames, C4PropList *callback)
 {
 	for (long i = 0; i < frames; i++)
 	{
-		::PXS.Execute();
+		Game.PXS.Execute();
 		if (callback)
 		{
 			callback->Call(P_Timer, &C4AulParSet(i));
@@ -1517,26 +1517,26 @@ static long FnGetWind(C4PropList * _this, long x, long y, bool global)
 	// global wind
 	if (global)
 	{
-		return ::Weather.Wind;
+		return Game.Weather.Wind;
 	}
 	// local wind
 	MakeAbsCoordinates(_this, x, y);
-	return ::Weather.GetWind(x, y);
+	return Game.Weather.GetWind(x, y);
 }
 
 static void FnSetWind(C4PropList * _this, long wind)
 {
-	::Weather.SetWind(wind);
+	Game.Weather.SetWind(wind);
 }
 
 static void FnSetTemperature(C4PropList * _this, long temperature)
 {
-	::Weather.SetTemperature(temperature);
+	Game.Weather.SetTemperature(temperature);
 }
 
 static long FnGetTemperature(C4PropList * _this)
 {
-	return ::Weather.GetTemperature();
+	return Game.Weather.GetTemperature();
 }
 
 static void FnSetAmbientBrightness(C4PropList * _this, long brightness)
@@ -1558,22 +1558,22 @@ static long FnGetAmbientBrightness(C4PropList * _this)
 
 static void FnSetSeason(C4PropList * _this, long season)
 {
-	::Weather.SetSeason(season);
+	Game.Weather.SetSeason(season);
 }
 
 static long FnGetSeason(C4PropList * _this)
 {
-	return ::Weather.GetSeason();
+	return Game.Weather.GetSeason();
 }
 
 static void FnSetClimate(C4PropList * _this, long climate)
 {
-	::Weather.SetClimate(climate);
+	Game.Weather.SetClimate(climate);
 }
 
 static long FnGetClimate(C4PropList * _this)
 {
-	return ::Weather.GetClimate();
+	return Game.Weather.GetClimate();
 }
 
 static long FnLandscapeWidth(C4PropList * _this)
@@ -2183,7 +2183,7 @@ static bool FnCreateParticle(C4PropList * _this, C4String *name, C4Value x, C4Va
 	if (amount <= 0) amount = 1;
 	
 	// get particle
-	C4ParticleDef *pDef = ::Particles.definitions.GetDef(FnStringPar(name));
+	C4ParticleDef *pDef = Game.Particles.definitions.GetDef(FnStringPar(name));
 	if (!pDef) return false;
 	// construct data
 	C4ParticleValueProvider valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime;
@@ -2193,7 +2193,7 @@ static bool FnCreateParticle(C4PropList * _this, C4String *name, C4Value x, C4Va
 	valueSpeedY.Set(speedY);
 	valueLifetime.Set(lifetime);
 	// create
-	::Particles.Create(pDef, valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime, properties, amount, obj);
+	Game.Particles.Create(pDef, valueX, valueY, valueSpeedX, valueSpeedY, valueLifetime, properties, amount, obj);
 #endif
 	// success, even if not created
 	return true;
@@ -2212,8 +2212,8 @@ static bool FnClearParticles(C4PropList * _this)
 	}
 	else
 	{
-		if (::Particles.GetGlobalParticles())
-			::Particles.GetGlobalParticles()->Clear();
+		if (Game.Particles.GetGlobalParticles())
+			Game.Particles.GetGlobalParticles()->Clear();
 	}
 #endif
 	// always return true
@@ -3092,16 +3092,16 @@ static long FnGetPXSCount(C4PropList * _this, Nillable<long> iMaterial, Nillable
 	{
 		// Search everywhere
 		// All materials everywhere
-		if (iMaterial.IsNil() || iMaterial == MNone) return ::PXS.GetCount();
+		if (iMaterial.IsNil() || iMaterial == MNone) return Game.PXS.GetCount();
 		// Specific material everywhere
-		return ::PXS.GetCount(iMaterial);
+		return Game.PXS.GetCount(iMaterial);
 	}
 	else
 	{
 		// Material in area; offset by caller
 		int32_t x = iX0, y = iY0;
 		MakeAbsCoordinates(_this, x, y);
-		return ::PXS.GetCount(iMaterial.IsNil() ? MNone : static_cast<int32_t>(iMaterial), x, y, iWdt, iHgt);
+		return Game.PXS.GetCount(iMaterial.IsNil() ? MNone : static_cast<int32_t>(iMaterial), x, y, iWdt, iHgt);
 	}
 }
 

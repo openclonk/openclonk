@@ -535,6 +535,4 @@ public:
 
 };
 
-extern C4ParticleSystem Particles;
-
 #endif

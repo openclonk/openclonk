@@ -225,7 +225,7 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 	int32_t cy, mat;
 
 	// Check: Scan needed?
-	const int32_t iTemperature = ::Weather.GetTemperature();
+	const int32_t iTemperature = Game.Weather.GetTemperature();
 	for (mat = 0; mat < ::MaterialMap.Num; mat++)
 		if (MatCount[mat])
 		{
@@ -277,7 +277,7 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t mat, int32_t dir)
 {
 	int32_t conv_to_tex = 0;
-	int32_t iTemperature = ::Weather.GetTemperature();
+	int32_t iTemperature = Game.Weather.GetTemperature();
 	// Check below conv
 	if (::MaterialMap.Map[mat].BelowTempConvertDir == dir)
 		if (::MaterialMap.Map[mat].BelowTempConvertTo)
@@ -657,7 +657,7 @@ void C4Landscape::P::BlastMaterial2Objects(int32_t tx, int32_t ty, C4MaterialLis
 			if (::MaterialMap.Map[mat].Blast2PXSRatio != 0)
 			{
 				pxsamount = mat_list->Amount[mat] / ::MaterialMap.Map[mat].Blast2PXSRatio;
-				::PXS.Cast(mat, pxsamount, tx, ty, cast_strength * 2);
+				Game.PXS.Cast(mat, pxsamount, tx, ty, cast_strength * 2);
 			}
 
 			if (::MaterialMap.Map[mat].Blast2Object != C4ID::None)
@@ -769,7 +769,7 @@ bool C4Landscape::P::ShakeFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 		if (::MaterialMap.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
-			::PXS.Create(mat, itofix(tx), itofix(ty));
+			Game.PXS.Create(mat, itofix(tx), itofix(ty));
 			// check for instable materials to start moving by the cleared space
 			d->CheckInstabilityRange(tx, ty);
 			return true;
@@ -904,14 +904,14 @@ bool C4Landscape::CheckInstability(int32_t tx, int32_t ty, int32_t recursion_cou
 	if (MatValid(mat)) {
 		const C4Material &material = MaterialMap.Map[mat];
 		if (material.Instable)
-			return ::MassMover.Create(tx, ty);
+			return Game.MassMover.Create(tx, ty);
 		// Get rid of single pixels
 		else if (DensitySolid(material.Density) && !material.KeepSinglePixels && recursion_count < 10)
 			if ((!::GBackSolid(tx, ty + 1)) + (!::GBackSolid(tx, ty - 1)) + (!::GBackSolid(tx + 1, ty)) + (!::GBackSolid(tx - 1, ty)) >= 3)
 			{
 				if (!ClearPix(tx, ty)) return false;
 				// Diggable material drops; other material just gets removed
-				if (material.DigFree) ::PXS.Create(mat, itofix(tx), itofix(ty));
+				if (material.DigFree) Game.PXS.Create(mat, itofix(tx), itofix(ty));
 				// check other pixels around this
 				// Note this cannot lead to an endless recursion (unless you do funny stuff like e.g. set DigFree=1 in material Tunnel).
 				// Check recursion anyway, because very large strips of single pixel width might cause sufficient recursion to crash
@@ -1018,7 +1018,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 		if (GetDensity(*tx, *ty + 1) < mdens)
 		{
 			if (!query_only)
-				return ::PXS.Create(mat, itofix(*tx), itofix(*ty), C4REAL10(vx), C4REAL10(vy));
+				return Game.PXS.Create(mat, itofix(*tx), itofix(*ty), C4REAL10(vx), C4REAL10(vy));
 			return true;
 		}
 

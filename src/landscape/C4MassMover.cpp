@@ -64,7 +64,7 @@ void C4MassMoverSet::Execute()
 		cmm = &(Set[C4MassMoverChunk-1]);
 		for (int32_t cnt = 0; cnt<C4MassMoverChunk; cnt++,cmm--)
 			if (cmm->Mat!=MNone)
-				{ Count++; cmm->Execute(); }
+				{ Count++; cmm->Execute(*this); }
 	}
 }
 
@@ -84,9 +84,9 @@ bool C4MassMoverSet::Create(int32_t x, int32_t y, bool fExecute)
 		if (cptr>=C4MassMoverChunk) cptr=0;
 		if (Set[cptr].Mat==MNone)
 		{
-			if (!Set[cptr].Init(x,y)) return false;
+			if (!Set[cptr].Init(*this, x, y)) return false;
 			CreatePtr=cptr;
-			if (fExecute) Set[cptr].Execute();
+			if (fExecute) Set[cptr].Execute(*this);
 			return true;
 		}
 	}
@@ -98,7 +98,7 @@ void C4MassMoverSet::Draw()
 {
 }
 
-bool C4MassMover::Init(int32_t tx, int32_t ty)
+bool C4MassMover::Init(C4MassMoverSet &set, int32_t tx, int32_t ty)
 {
 	// Out of bounds check
 	if (!Inside<int32_t>(tx,0,::Landscape.GetWidth()-1) || !Inside<int32_t>(ty,0,::Landscape.GetHeight()-1))
@@ -106,11 +106,11 @@ bool C4MassMover::Init(int32_t tx, int32_t ty)
 	// Check mat
 	Mat=GBackMat(tx,ty);
 	x=tx; y=ty;
-	::MassMover.Count++;
+	set.Count++;
 	return (Mat!=MNone);
 }
 
-void C4MassMover::Cease()
+void C4MassMover::Cease(C4MassMoverSet &set)
 {
 	if (Config.General.DebugRec)
 	{
@@ -118,16 +118,16 @@ void C4MassMover::Cease()
 		rc.x=x; rc.y=y;
 		AddDbgRec(RCT_MMD, &rc, sizeof(rc));
 	}
-	::MassMover.Count--;
+	set.Count--;
 	Mat=MNone;
 }
 
-bool C4MassMover::Execute()
+bool C4MassMover::Execute(C4MassMoverSet &set)
 {
 	int32_t tx,ty;
 
 	// Lost target material
-	if (GBackMat(x,y)!=Mat) { Cease(); return false; }
+	if (GBackMat(x,y)!=Mat) { Cease(set); return false; }
 
 	// Check for transfer target space
 	C4Material *pMat = ::MaterialMap.Map.get()+Mat;
@@ -143,7 +143,7 @@ bool C4MassMover::Execute()
 		}
 
 		// No space, die
-		Cease(); return false;
+		Cease(set); return false;
 	}
 
 	// do check at this pos for conversion check
@@ -162,7 +162,7 @@ bool C4MassMover::Execute()
 		::Landscape.InsertMaterial(mat, &tx, &ty, 0, 1); // modifies tx/ty to actual insertion position
 
 	// Create new mover at target
-	::MassMover.Create(tx,ty,!Random(3));
+	set.Create(tx,ty,!Random(3));
 
 	return true;
 }

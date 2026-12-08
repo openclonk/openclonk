@@ -33,10 +33,7 @@
 #include "script/C4StringTable.h"
 #include "landscape/C4Material.h"
 #include "player/C4PlayerList.h"
-#include "landscape/C4Weather.h"
 #include "landscape/C4Landscape.h"
-#include "landscape/C4MassMover.h"
-#include "landscape/C4PXS.h"
 
 #ifdef _DEBUG
 C4Set<C4PropList *> C4PropList::PropLists;
@@ -59,10 +56,7 @@ C4DefList      Definitions;
 // at that point: the order across files is unspecified.
 C4MaterialMap MaterialMap;
 C4PlayerList Players;
-C4Weather Weather;
 C4Landscape Landscape;
-C4MassMoverSet MassMover;
-C4PXSSystem PXS;
 // make sure C4Game reference members are initialized before Game because otherwise they're acccessed in C4Game::Default before initialization
 C4GraphicsSystem GraphicsSystem;
 C4Game         Game;

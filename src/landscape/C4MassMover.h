@@ -22,15 +22,17 @@
 
 const int32_t C4MassMoverChunk = 10000;
 
+class C4MassMoverSet;
+
 class C4MassMover
 {
 	friend class C4MassMoverSet;
 protected:
 	int32_t Mat,x,y;
 protected:
-	void Cease();
-	bool Execute();
-	bool Init(int32_t tx, int32_t ty);
+	void Cease(C4MassMoverSet &set);
+	bool Execute(C4MassMoverSet &set);
+	bool Init(C4MassMoverSet &set, int32_t tx, int32_t ty);
 	bool Corrosion(int32_t dx, int32_t dy);
 };
 
@@ -57,7 +59,5 @@ public:
 protected:
 	void Consolidate();
 };
-
-extern C4MassMoverSet MassMover;
 
 #endif

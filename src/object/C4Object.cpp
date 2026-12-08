@@ -210,9 +210,9 @@ C4Object::~C4Object()
 void C4Object::ClearParticleLists()
 {
 	if (FrontParticles != nullptr)
-		Particles.ReleaseParticleList(FrontParticles);
+		Game.Particles.ReleaseParticleList(FrontParticles);
 	if (BackParticles != nullptr)
-		Particles.ReleaseParticleList(BackParticles);
+		Game.Particles.ReleaseParticleList(BackParticles);
 	FrontParticles = BackParticles = nullptr;
 }
 

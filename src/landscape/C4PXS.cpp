@@ -23,6 +23,7 @@
 
 #include "c4group/C4Components.h"
 #include "control/C4Record.h"
+#include "game/C4Game.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Physics.h"
 #include "graphics/C4Draw.h"
@@ -64,7 +65,7 @@ bool C4PXS::Execute()
 	if (GBackDensity(iX, iY + 1) < ::MaterialMap.Map[Mat].Density)
 	{
 		// Air speed: Wind plus some random
-		int32_t iWind = Weather.GetWind(iX, iY);
+		int32_t iWind = Game.Weather.GetWind(iX, iY);
 		C4Real txdir = itofix(iWind, 15) + C4REAL256(Random(1200) - 600);
 		C4Real tydir = C4REAL256(Random(1200) - 600);
 

@@ -115,11 +115,20 @@ C4Game::C4Game():
 		RoundResults(GameRoundResults),
 		Input(Control.Input),
 		pMessageInput(std::make_unique<C4MessageInput>()),
+		pWeather(std::make_unique<C4Weather>()),
+		pMassMover(std::make_unique<C4MassMoverSet>()),
+		pPXS(std::make_unique<C4PXSSystem>()),
+		pParticles(std::make_unique<C4ParticleSystem>()),
 		MessageInput(*pMessageInput),
+		Weather(*pWeather),
+		MassMover(*pMassMover),
+		PXS(*pPXS),
+		Particles(*pParticles),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(GameGlobalSoundModifier)
 {
+	::MaterialMap.pPXS = &PXS;
 	Default();
 }
 
@@ -2680,7 +2689,7 @@ bool C4Game::ReloadParticle(const char *name)
 	if (!def->Reload())
 	{
 		// safer: remove all particles
-		::Particles.ClearAllParticles();
+		Particles.ClearAllParticles();
 		delete def;
 		LogF("Reloading failure. All particles removed.");
 		// failure

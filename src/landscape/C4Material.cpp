@@ -797,7 +797,8 @@ bool C4MaterialMap::mrfConvert(C4MaterialReaction *pReaction, int32_t &iX, int32
 
 	case meeMassMove: // MassMover-movement
 		// Conversion-transfer to PXS
-		::PXS.Create(iPxsMat,itofix(iX),itofix(iY));
+		if (::MaterialMap.pPXS)
+			::MaterialMap.pPXS->Create(iPxsMat,itofix(iX),itofix(iY));
 		return true;
 	}
 	// not handled

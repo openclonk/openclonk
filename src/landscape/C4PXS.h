@@ -67,6 +67,4 @@ public:
 protected:
 	C4PXS *New();
 };
-
-extern C4PXSSystem PXS;
 #endif

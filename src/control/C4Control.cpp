@@ -765,8 +765,8 @@ void C4ControlSyncCheck::Set()
 	ControlTick = ::Control.ControlTick;
 	RandomCount = ::RandomCount;
 	AllCrewPosX = GetAllCrewPosX();
-	PXSCount = ::PXS.Count;
-	MassMoverIndex = ::MassMover.CreatePtr;
+	PXSCount = Game.PXS.Count;
+	MassMoverIndex = Game.MassMover.CreatePtr;
 	ObjectCount = ::Objects.ObjectCount();
 	ObjectEnumerationIndex = C4PropListNumbered::GetEnumerationIndex();
 	SectShapeSum = ::Objects.Sectors.getShapeSum();

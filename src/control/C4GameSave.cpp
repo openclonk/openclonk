@@ -158,10 +158,10 @@ bool C4GameSave::SaveLandscape()
 		if (!fSuccess) return false;
 		DBGRECOFF.Clear();
 		// PXS
-		if (!::PXS.Save(*pSaveGroup)) return false;
+		if (!Game.PXS.Save(*pSaveGroup)) return false;
 		// MassMover (create copy, may not modify running data)
 		C4MassMoverSet MassMoverSet;
-		MassMoverSet.Copy(::MassMover);
+		MassMoverSet.Copy(Game.MassMover);
 		if (!MassMoverSet.Save(*pSaveGroup)) return false;
 		// Material enumeration
 		if (!::MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
