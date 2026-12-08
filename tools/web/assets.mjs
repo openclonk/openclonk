@@ -2,7 +2,7 @@ export const ASSET_ROOT = "/oc/assets";
 export const MANIFEST_NAME = "asset-manifest.json";
 export const REQUIRED_GROUPS = Object.freeze([
   "System.ocg", "Graphics.ocg", "Material.ocg", "Objects.ocd", "Decoration.ocd",
-  "Sound.ocg", "Experimental.ocf", "Tutorials.ocf",
+  "Sound.ocg", "Tutorials.ocf",
 ]);
 const OPTIONAL_GROUP = "Music.ocg";
 const MIB = 1024 * 1024;

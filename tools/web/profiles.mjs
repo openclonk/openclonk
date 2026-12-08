@@ -5,7 +5,14 @@ export const SAVE_ROOT = `${USER_ROOT}/Savegames.ocf`;
 export const TMP_ROOT = "/oc/tmp";
 export const SCENARIOS = Object.freeze([
   { path: "Tutorials.ocf/Tutorial01.ocs", label: "Tutorial 01 · Wandering Wipf" },
-  { path: "Experimental.ocf/SlimeWorld.ocs", label: "Slime World" },
+  { path: "Tutorials.ocf/Tutorial02.ocs", label: "Tutorial 02 · Bombing Barriers" },
+  { path: "Tutorials.ocf/Tutorial03.ocs", label: "Tutorial 03 · Carry & Construct" },
+  { path: "Tutorials.ocf/Tutorial04.ocs", label: "Tutorial 04 · Mining Tools" },
+  { path: "Tutorials.ocf/Tutorial05.ocs", label: "Tutorial 05 · Robber's Cave" },
+  { path: "Tutorials.ocf/Tutorial06.ocs", label: "Tutorial 06 · Power Problems" },
+  { path: "Tutorials.ocf/Tutorial07.ocs", label: "Tutorial 07 · Airborne Mining" },
+  { path: "Tutorials.ocf/Tutorial08.ocs", label: "Tutorial 08 · Waterworks" },
+  { path: "Tutorials.ocf/Sandbox.ocs", label: "Sandbox" },
 ]);
 
 export function linkedScenarioPath(name) {

@@ -11,9 +11,9 @@ const url = new URL("https://example.test/games/openclonk/");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 test("direct scenario links accept only bundled scenario names", () => {
-  assert.equal(linkedScenarioPath("SlimeWorld"), "/oc/assets/Experimental.ocf/SlimeWorld.ocs");
+  assert.equal(linkedScenarioPath("Sandbox"), "/oc/assets/Tutorials.ocf/Sandbox.ocs");
   assert.equal(linkedScenarioPath("TUTORIAL01.ocs"), "/oc/assets/Tutorials.ocf/Tutorial01.ocs");
-  for (const name of ["", "Browser.ocs", "../SlimeWorld", "Experimental.ocf/SlimeWorld.ocs", null]) {
+  for (const name of ["", "Browser.ocs", "../Tutorial01", "Tutorials.ocf/Tutorial01.ocs", null]) {
     assert.equal(linkedScenarioPath(name), null);
   }
 });
@@ -46,7 +46,7 @@ function memoryFiles() {
 
 test("the manifest requires case-exact bounded groups with unique paths", () => {
   const { manifest } = sampleRelease();
-  assert.equal(validateManifest(manifest).totalBytes, 9);
+  assert.equal(validateManifest(manifest).totalBytes, 8);
   for (const bad of [
     { path: "../System.ocg" }, { path: "system.ocg" }, { path: "Graphics.ocg" },
     { path: "%2fSystem.ocg" }, { size: 0 }, { size: 129 * 1024 ** 2 },
@@ -143,7 +143,7 @@ test("packed saves retain their bytes and use the engine save folder", async () 
 });
 
 test("launch passes an absolute scenario or save and profile as separate CLI arguments", () => {
-  const scenario = "/oc/assets/Experimental.ocf/SlimeWorld.ocs";
+  const scenario = "/oc/assets/Tutorials.ocf/Tutorial01.ocs";
   const save = "/oc/user/Savegames.ocf/Week 1/Quick save.ocs";
   const player = "/oc/user/Zoë.ocp";
   assert.deepEqual(launchArguments(scenario, player), ["--nonetwork", scenario, player]);

@@ -25,6 +25,24 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 project (openclonk CXX C)
+
+option(USE_CCACHE "Use ccache or sccache if available to speed up rebuilds (Ninja/Makefiles, non-MSVC, non-Emscripten)" ON)
+if(USE_CCACHE AND NOT CMAKE_C_COMPILER_LAUNCHER AND NOT CMAKE_CXX_COMPILER_LAUNCHER
+		AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles"
+		AND NOT MSVC
+		AND NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+	find_program(OC_CCACHE_PROGRAM NAMES ccache sccache)
+	if(OC_CCACHE_PROGRAM)
+		message(STATUS "Using compiler cache: ${OC_CCACHE_PROGRAM}")
+		set(CMAKE_C_COMPILER_LAUNCHER "${OC_CCACHE_PROGRAM}")
+		set(CMAKE_CXX_COMPILER_LAUNCHER "${OC_CCACHE_PROGRAM}")
+	endif()
+endif()
+if((CMAKE_C_COMPILER_LAUNCHER OR CMAKE_CXX_COMPILER_LAUNCHER)
+		AND (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang"))
+	# Keep debug paths worktree-independent when sharing a compiler cache across checkouts.
+	add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.")
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 	set(OC_PLATFORM_WEB ON)
 	if(CMAKE_VERSION VERSION_LESS 3.16 OR HEADLESS_ONLY OR C4GROUP_TOOL_ONLY)
@@ -348,13 +366,13 @@ endif()
 ############################################################################
 if(OC_PLATFORM_WEB)
 	set(HAVE_SDL ON)
-	set(Audio_TK "SDL_Mixer" CACHE STRING "Browser audio backend (SDL_Mixer or none)")
-	if(Audio_TK STREQUAL "SDL_Mixer")
-		set(Audio_TK_UPPER SDL_MIXER)
+	set(Audio_TK "OpenAL" CACHE STRING "Browser audio backend (OpenAL or none)")
+	if(Audio_TK STREQUAL "OpenAL")
+		set(Audio_TK_UPPER OPENAL)
 	elseif(Audio_TK STREQUAL "none")
 		set(Audio_TK_UPPER NONE)
 	else()
-		message(FATAL_ERROR "The Web client supports Audio_TK=SDL_Mixer or none.")
+		message(FATAL_ERROR "The Web client supports Audio_TK=OpenAL or none.")
 	endif()
 	include(OpenClonkWeb)
 endif()
@@ -497,6 +515,8 @@ set(OC_CLONK_SOURCES
 	src/editor/C4ViewportWindow.h
 	src/game/C4Application.cpp
 	src/game/C4Application.h
+	src/game/C4DebugControl.cpp
+	src/game/C4DebugControl.h
 	src/game/C4FullScreen.cpp
 	src/game/C4FullScreen.h
 	src/game/C4Game.cpp
@@ -1144,7 +1164,10 @@ add_library(libopenclonk STATIC
 	src/platform/C4TimeMilliseconds.h
 )
 
-target_link_libraries(libopenclonk PUBLIC openclonk-common tinyxml2::tinyxml2)
+target_link_libraries(libopenclonk PUBLIC openclonk-common)
+if(NOT C4GROUP_TOOL_ONLY)
+	target_link_libraries(libopenclonk PUBLIC tinyxml2::tinyxml2)
+endif()
 if(TARGET PNG::PNG)
 	target_link_libraries(libopenclonk PUBLIC PNG::PNG)
 elseif(PNG_LIBRARIES)
@@ -1461,6 +1484,7 @@ if (APPLE AND TARGET openclonk)
 		${_bundle_qt_plugins}
 		"$<TARGET_FILE:openclonk>"
 		VERBATIM
+		COMMAND_EXPAND_LISTS
 	)
 endif()
 

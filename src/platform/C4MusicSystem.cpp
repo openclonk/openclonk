@@ -49,6 +49,11 @@ void C4MusicSystem::SelectContext()
 
 void C4MusicSystem::StartAsyncInitMOD()
 {
+#ifdef OC_PLATFORM_WEB
+	// Emscripten runs single-threaded without pthreads, and Web Audio requires
+	// opening the AudioContext on the main thread during the user gesture.
+	return;
+#else
 	if (MODInitialized || asyncMODInit.valid()) return;
 	asyncMODInit = std::async(std::launch::async, []() -> std::pair<ALCdevice*, ALCcontext*>
 	{
@@ -62,6 +67,7 @@ void C4MusicSystem::StartAsyncInitMOD()
 		}
 		return {dev, ctx};
 	});
+#endif
 }
 #endif
 

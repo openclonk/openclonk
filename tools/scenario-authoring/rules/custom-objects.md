@@ -13,45 +13,6 @@ Read when adding a tool, collectible, creature, building, goal or helper. Prereq
 - Reuse native item libraries for stackability, carry-heavy behavior or construction. Read their required properties and callbacks before including them; do not duplicate inventory or construction protocols ad hoc.
 - Implement editor serialization for custom settings and links ([saving](saving.md)). Include object placement, interaction, collision and cleanup checks ([testing](testing.md)).
 
-## A bouncing collectible prototype
-
-Create `SlimeBlock.ocd/DefCore.txt`, `Script.c`, `Graphics.png` and `StringTblUS.txt`. This is an object prototype; it does **not** make a diggable slime landscape material. Wire material conversion separately in [materials](materials.md).
-
-```ini
-[DefCore]
-id=SlimeBlock
-Version=8,0
-Category=C4D_Object
-Width=12
-Height=12
-Offset=-6,-6
-Vertices=3
-VertexX=0,-4,4
-VertexY=5,2,2
-VertexFriction=20,20,20
-Mass=10
-Rotate=1
-```
-
-```c
-local Collectible = 1;
-local Name = "$Name$";
-local Description = "$Description$";
-
-func Hit(int xdir, int ydir)
-{
-    // Hit velocities use precision 100. Downward impact only.
-    if (ydir > 100)
-    {
-        SetYDir(-Min(ydir * 3 / 4, 500), 100);
-        SetXDir(xdir * 3 / 4, 100);
-    }
-    return true;
-}
-```
-
-Add `Name=Slime block` and `Description=A springy lump of slime.` to `StringTblUS.txt`, and draw a centered 12×12 sprite. This example intentionally damps impacts; it is not a perpetual motion guarantee. Wall/ceiling bounce, thrown damage, stackability, splitting, merging and slime color variants are separate design choices. Confirm them during [discovery](discovery.md), then test slow floor contact, high-speed fall, wall contact, collection and repeated bounce.
-
 ## Choose an example by behavior
 
 | Need | Existing definition / contract |

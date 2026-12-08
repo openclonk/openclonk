@@ -305,10 +305,9 @@ int CPNGFile::GetBitsPerPixel()
 }
 
 #ifdef OC_PLATFORM_WEB
-void CPNGFile::ScheduleSaving(CPNGFile *png, const char *filename)
+void CPNGFile::ScheduleSaving(std::unique_ptr<CPNGFile> png, const char *filename)
 {
-	std::unique_ptr<CPNGFile> image(png);
-	if (!image->Save(filename))
+	if (!png->Save(filename))
 		LogF("Could not save screenshot: %s", filename);
 }
 

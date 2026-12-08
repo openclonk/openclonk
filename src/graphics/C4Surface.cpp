@@ -352,6 +352,7 @@ bool C4Surface::PageFlip(C4Rect *pSrcRt, C4Rect *pDstRt)
 	// call from gfx thread only!
 	if (!pDraw->pApp || !pDraw->pApp->AssertMainThread()) return false;
 #ifndef USE_CONSOLE
+	pDraw->pApp->OnBeforePageFlip(this);
 	return pCtx->PageFlip();
 #endif
 	return true;
@@ -628,8 +629,7 @@ bool C4Surface::SetPixDw(int iX, int iY, uint32_t dwClr)
 	// clip
 	if ((iX<ClipX) || (iX>ClipX2) || (iY<ClipY) || (iY>ClipY2)) return true;
 	// get+lock affected texture
-	if (!texture) return false;
-	texture->Lock();
+	if (!texture || !texture->Lock()) return false;
 	// if color is fully transparent, ensure it's black
 	if (dwClr>>24 == 0x00) dwClr=0x00000000;
 	// ...and set in actual surface
@@ -813,7 +813,7 @@ bool C4TexRef::LockForUpdate(C4Rect & rtUpdate)
 #ifndef USE_CONSOLE
 	// prepare texture data
 #ifdef OC_PLATFORM_WEB
-	if (!texName || (iFlags & C4SF_Unlocked)) return false;
+	if (!texName) return false;
 #endif
 	texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(rtUpdate.Wdt) * rtUpdate.Hgt * C4Draw::COLOR_DEPTH_BYTES);
 	texLock.Pitch = rtUpdate.Wdt * C4Draw::COLOR_DEPTH_BYTES;
@@ -835,7 +835,7 @@ bool C4TexRef::Lock()
 #ifndef USE_CONSOLE
 	if (pGL && pGL->IsGLES)
 	{
-		if (!texName || (iFlags & C4SF_Unlocked)) return false;
+		if (!texName) return false;
 		texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
 		texLock.pBits = std::move(pixelShadow);
 		if (!texLock.pBits)

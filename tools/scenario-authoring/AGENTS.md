@@ -4,7 +4,6 @@ Read only the task routes you need. Use this checkout's SDK, engine and working 
 
 | Task | Read |
 | --- | --- |
-| Turn a rough idea into a playable brief | [Discovery dialogue](rules/discovery.md) → [scenario structure](rules/scenario-structure.md) |
 | Create/edit a scenario; spawn players; add goals | [Scenario structure](rules/scenario-structure.md) → [gameplay](rules/gameplay.md) |
 | Scripted, bitmap or declarative terrain | [Maps](rules/maps.md) |
 | Materials, textures, digging products, local material packs | [Materials](rules/materials.md) |
@@ -17,14 +16,12 @@ Read only the task routes you need. Use this checkout's SDK, engine and working 
 | Sounds and music | [Audio](rules/audio.md) |
 | Check files or script syntax without starting a game | [Validation](rules/validation.md) |
 | Test behavior, capture screenshots, launch for a player | [Testing](rules/testing.md) |
-| Record a new discovery or repair these rules | [Maintenance](rules/maintenance.md) |
 
 ## Always
 
 - Keep authoring scenarios unpacked (`.ocs` directories); pack only when requested.
 - Inspect parent `.ocf` resources and local `System.ocg`, `.ocd`, `Material.ocg` before editing.
 - Prefer an existing definition/library and the closest native example. Check actual signatures before calling unfamiliar functions.
-- Distinguish authoring sources from generated output. Do not bypass a generator's ownership checks.
 - Choose the smallest meaningful validation tier. Syntax success does not prove linking, material resolution, physics or playability.
 - Preserve other running games and player profiles. Test with isolated state; report what passed and what remains untested.
 

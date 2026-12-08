@@ -524,6 +524,32 @@ func OnSidebarEntrySelected(data, int player, int ID, int subwindowID, object ta
 	OpenMenuForObject(data.obj, data.slot);
 }
 
+public func CycleSidebar(int slot)
+{
+	if (!current_menus[slot]) return false;
+	var other_menu = current_menus[1 - slot];
+	var other_target = nil;
+	if (other_menu) other_target = other_menu.target;
+
+	var sidebar_items = current_objects[:];
+	if (current_menus[slot].forced && !IsValueInArray(sidebar_items, current_menus[slot].target))
+		PushBack(sidebar_items, current_menus[slot].target);
+
+	var count = GetLength(sidebar_items);
+	if (count == 0) return false;
+
+	var current_idx = GetIndexOf(sidebar_items, current_menus[slot].target);
+	for (var step = 1; step <= count; ++step)
+	{
+		var next_obj = sidebar_items[(current_idx + step) % count];
+		if (!next_obj || next_obj == current_menus[slot].target || next_obj == other_target)
+			continue;
+		OpenMenuForObject(next_obj, slot);
+		return true;
+	}
+	return false;
+}
+
 /*
 	Generates and creates one side of the menu.
 	Returns the proplist that will be put into the main menu on the left or right side.
@@ -985,7 +1011,7 @@ func FxIntRefreshContentsMenuTimer(object target, effect, int time)
 		// an extra slot item is in the container and the HUD breaks
 		Priority = -10000,
 		Bottom = "1em",
-		Style = GUI_NoCrop,
+		Style = GUI_NoCrop | GUI_IgnoreMouse,
 		text = 
 		{
 			Priority = 3,

@@ -80,6 +80,9 @@ static void sdlToC4MCBtn(const SDL_MouseButtonEvent &e, int32_t& button, uint32_
 
 /* C4AbstractApp */
 
+// Enabled via --hidden-window before SDL_Init for background UI/screenshot tests.
+bool g_oc_hidden_window = false;
+
 C4AbstractApp::C4AbstractApp():
 	Active(false), pWindow(nullptr), fQuitMsgReceived(false),
 	fDspModeSet(false)
@@ -92,6 +95,16 @@ bool C4AbstractApp::Init(int argc, char * argv[])
 {
 	// Set locale
 	setlocale(LC_ALL,"");
+
+	for (int i = 1; i < argc; ++i)
+	{
+		if (argv[i] && strcmp(argv[i], "--hidden-window") == 0)
+		{
+			g_oc_hidden_window = true;
+			SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
+			break;
+		}
+	}
 
 	if (!SDL_Init(SDL_INIT_VIDEO))
 	{
@@ -434,12 +447,14 @@ void C4AbstractApp::HandleSDLEvent(SDL_Event& e)
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 	case SDL_EVENT_GAMEPAD_BUTTON_UP:
-		Application.pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
+		if (Application.pGamePadControl)
+			Application.pGamePadControl->FeedEvent(e, C4GamePadControl::FEED_BUTTONS);
 		break;
 	case SDL_EVENT_JOYSTICK_ADDED:
 	case SDL_EVENT_GAMEPAD_ADDED:
 	case SDL_EVENT_GAMEPAD_REMOVED:
-		Application.pGamePadControl->CheckGamePad(e);
+		if (Application.pGamePadControl)
+			Application.pGamePadControl->CheckGamePad(e);
 		break;
 	}
 }
@@ -505,6 +520,8 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 		LogF("%s: %s", function, SDL_GetError());
 		return false;
 	};
+	if (g_oc_hidden_window)
+		fFullScreen = false;
 	if (!fFullScreen)
 	{
 		if (iXRes == -1)

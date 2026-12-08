@@ -49,12 +49,11 @@ def assess(text,code,mode,screenshot=None):
     for marker in ('Game started.','SA_SUITE_START:','SA_TEST_PASS:','SA_SUITE_PASS','Engine shut down.'):
         if marker not in text: problems.append('Missing '+marker)
     if ERROR.search(text): problems.append('Engine or test failure in logs')
-    # Console main returns C4XRV_Aborted=2 on normal EOF without GameOver.
-    if code not in ((0,2) if mode=='headless' else (0,)):
+    # C4XRV_Completed=0 and C4XRV_Aborted=2 (normal quit without GameOver) are clean exits.
+    if code not in (0,2):
         problems.append('Unexpected exit code '+str(code))
     if mode=='capture':
-        for marker in ('OCWORLD_CAPTURE_READY','OCWORLD_SMOKE_COMPLETE'):
-            if marker not in text: problems.append('Missing '+marker)
+        if 'OCDEBUG_CAPTURE: mode=world ok=1' not in text: problems.append('Missing OCDEBUG_CAPTURE: mode=world ok=1')
         if not screenshot or not screenshot.is_file(): problems.append('Screenshot missing')
         elif not valid_png(screenshot): problems.append('Invalid or incomplete screenshot PNG')
     return problems
@@ -74,7 +73,6 @@ def run(args):
     default=REPO/('build-authoring-headless/openclonk-server' if args.mode=='headless' else ('build/openclonk.app/Contents/MacOS/openclonk' if sys.platform=='darwin' else 'build/openclonk'))
     engine=(args.engine or default).resolve()
     if not engine.is_file(): raise ValueError('Engine missing: '+str(engine))
-    if args.mode=='capture' and not args.player: raise ValueError('Capture requires --player with an existing .ocp')
     if args.player and (not args.player.exists() or args.player.suffix.lower()!='.ocp'): raise ValueError('Invalid player profile')
     if any(p.is_symlink() for p in context.rglob('*')): raise ValueError('Copy context must not contain symlinks')
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -87,11 +85,17 @@ def run(args):
     config.write_text('[General]\nUserDataPath="'+str(userdata)+'"\nLanguageEx="US"\n[Graphics]\nWindowed=1\nResX=1024\nResY=768\n[Sound]\nMusic=0\nFEMusic=0\n')
     command=[str(engine),'--nonetwork','--config='+str(config),'--data='+str(REPO/'planet')]
     shot=out/'landscape.png'
-    command+=['--fullscreen','--world-smoke='+str(shot)] if args.mode=='capture' else ['--editor']
+    capture_frame=getattr(args,'capture_frame',60)
+    command+=['--fullscreen',f'--debug-actions=f{capture_frame}:world:{shot};f{capture_frame+5}:quit'] if args.mode=='capture' else ['--editor']
     command.append(str(scenario))
     if args.player:
         profile=out/'TestPlayer.ocp'
         (shutil.copytree if args.player.is_dir() else shutil.copy2)(args.player,profile)
+        command.append(str(profile))
+    elif args.mode=='capture':
+        profile=out/'TestPlayer.ocp'
+        profile.mkdir()
+        (profile/'Player.txt').write_text('[Player]\nName=Tester\n')
         command.append(str(profile))
     log=out/'engine.log';deadline=time.monotonic()+args.timeout;reason=None;closed=False
     with log.open('w') as stream:
@@ -131,7 +135,8 @@ def main():
     p.add_argument('--player',type=Path)
     p.add_argument('--context-root',type=Path,help='Copy inherited .ocf resources with the fixture')
     p.add_argument('--output',type=Path,required=True,help='New evidence directory, never overwritten')
-    p.add_argument('--timeout',type=float,default=30)
+    p.add_argument('--timeout',type=float,default=90)
+    p.add_argument('--capture-frame',type=int,default=60,help='Game frame for landscape capture in capture mode (default 60)')
     args=p.parse_args()
     try:
         result=run(args);print(json.dumps(result,indent=2));return 0 if result['success'] else 1

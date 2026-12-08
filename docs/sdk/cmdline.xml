@@ -22,10 +22,37 @@
       <dd>
         <text>Loads and saves the configuration from the specified file instead of the default configuration file or the Windows registry.</text>
       </dd>
-      <dt id="world-smoke">--world-smoke=AbsoluteFilename.png</dt>
+      <dt id="unthrottled">--unthrottled</dt>
       <dd>
-        <text>Opt-in scenario smoke test for graphical player mode. After 60 simulation frames, saves a full-landscape screenshot at one image pixel per landscape pixel, waits for image saving, and quits normally five frames later. Supply --fullscreen, a scenario, and a player profile. The output directory must exist; use a fresh absolute filename.</text>
-        <text>Logs OCWORLD_CAPTURE_READY or OCWORLD_CAPTURE_FAILED, then OCWORLD_SMOKE_COMPLETE. Capture failure does not set a special process exit code: automation must check the log markers and validate the PNG. Startup failures or a paused game can prevent capture, so callers must enforce a timeout. This option does not provide headless rendering.</text>
+        <text>Runs simulation ticks back-to-back without frame rate limiting or vsync, overriding script game speed. Useful for benchmarks, CI, and deterministic testing.</text>
+      </dd>
+      <dt id="seed">--seed=N</dt>
+      <dd>
+        <text>Uses a fixed random seed for local games so identical runs produce identical results.</text>
+      </dd>
+      <dt id="quit-after-frames">--quit-after-frames=N</dt>
+      <dd>
+        <text>Quits cleanly once the game reaches simulation frame N and logs the network sync-check hash.</text>
+      </dd>
+      <dt id="quit-on-gameover">--quit-on-gameover</dt>
+      <dd>
+        <text>Quits cleanly as soon as the round reaches GameOver (instead of waiting on the evaluation dialog or stdin EOF) and logs the network sync-check hash.</text>
+      </dd>
+      <dt id="hidden-window">--hidden-window</dt>
+      <dd>
+        <text>Creates a hidden 1x-scale background window (and sets SDL_HINT_MAC_BACKGROUND_APP=1 on macOS) so automated UI and world screenshot captures run without stealing focus, showing a window, or interfering with desktop work.</text>
+      </dd>
+      <dt id="save-at-frame">--save-at-frame=N:Filename</dt>
+      <dd>
+        <text>Synchronizes and saves a savegame once the game reaches simulation frame N.</text>
+      </dd>
+      <dt id="capture-frames">--capture-frames=Dir, --capture-interval=N, --capture-mode=world|screen, --capture-at-frames=N,...</dt>
+      <dd>
+        <text>Saves PNG captures to Dir. Mode 'world' (default) captures the full landscape at game frames; mode 'screen' captures the presented framebuffer (including startup, menus, options, and HUD) at render frames. Use --capture-interval=N or exact --capture-at-frames=N,M,...</text>
+      </dd>
+      <dt id="debug-actions">--debug-actions=Spec | @File</dt>
+      <dd>
+        <text>Executes semicolon-separated (inline; escape literal ';' as '\;') or newline-separated (@File) in-engine automation actions at render frames (r&lt;N&gt;) or game frames (f&lt;N&gt;): screen:&lt;path&gt;, world:&lt;path&gt;, key:&lt;KeyName&gt;, click:&lt;x&gt;,&lt;y&gt;, resize:&lt;W&gt;x&lt;H&gt;, script:&lt;C4Script&gt;, quit. Works independently of OS window focus or screen lock. Note: r&lt;N&gt; counts presented frames (varies with load speed; GUI-only), while f&lt;N&gt; is deterministic in-game; f&lt;N&gt;:script and key actions bypass network sync control (debug-only).</text>
       </dd>
       <dt id="record">--record</dt>
       <dd>

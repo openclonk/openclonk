@@ -231,14 +231,14 @@ function stopWithError(message) {
 }
 
 function resumeAudio(reportUnavailable = false) {
-  const context = module?.SDL2?.audioContext;
-  if (!context) {
+  if (typeof module?._OpenClonkWebResumeAudio !== "function") {
     if (reportUnavailable) setStatus(state, "The engine has not opened an audio device.");
     return;
   }
-  if (context.state === "running") return;
   try {
-    void context.resume().catch((error) => console.warn("Unable to resume game audio", error));
+    if (!module._OpenClonkWebResumeAudio() && reportUnavailable) {
+      setStatus(state, "The engine has not opened an audio device.");
+    }
   } catch (error) {
     console.warn("Unable to resume game audio", error);
   }

@@ -50,7 +50,7 @@ async function boot() {
   await page.locator("#player-name").fill(profile);
   await page.locator("#create").click();
   await page.locator('#storage-status[data-state="saved"]').waitFor({ timeout });
-  await page.locator("#scenario").selectOption({ value: "/oc/assets/Experimental.ocf/SlimeWorld.ocs" });
+  await page.locator("#scenario").selectOption({ value: "/oc/assets/Tutorials.ocf/Tutorial01.ocs" });
 }
 
 async function launch(expectedReady) {

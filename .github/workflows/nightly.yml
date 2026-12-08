@@ -278,8 +278,59 @@ jobs:
           path: OpenClonk-nightly-linux-x86_64.AppImage
           retention-days: 7
 
+  web:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      EMSDK_VERSION: "7.0.3"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build zlib1g-dev
+      - name: Cache Emscripten SDK
+        id: emsdk
+        uses: actions/cache@v6
+        with:
+          path: emsdk
+          key: emsdk-ubuntu-${{ env.EMSDK_VERSION }}
+      - name: Install Emscripten SDK
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git emsdk
+          ./emsdk/emsdk install "$EMSDK_VERSION"
+          ./emsdk/emsdk activate "$EMSDK_VERSION"
+      - name: Build native host tools
+        run: |
+          cmake -G Ninja -S . -B build-host -DCMAKE_BUILD_TYPE=Release -DC4GROUP_TOOL_ONLY=ON
+          cmake --build build-host --target c4group oc-licenses-into-code
+      - name: Build and stage Web client
+        run: |
+          source emsdk/emsdk_env.sh
+          emcmake cmake -G Ninja -S . -B build-web -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DIMPORT_NATIVE_TOOLS="$PWD/build-host/NativeToolsExport.cmake" \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build-web --target web-assets
+      - name: Package
+        run: |
+          dist=dist/OpenClonk-web
+          mkdir -p "$dist"
+          cp -r build-web/web/. "$dist/"
+          cp planet/AUTHORS planet/COPYING licenses/LGPL.txt Credits.txt TRADEMARK "$dist/"
+          printf "Unofficial nightly Web build of https://github.com/%s\nCommit %s from %s.\n\nServe this directory over HTTP/HTTPS (e.g. 'python3 -m http.server 8000 --bind 127.0.0.1') and open http://127.0.0.1:8000/ in a WebGL 2 browser.\n\n'Clonk' is a registered trademark of Matthes Bender.\n" \
+            "${{ github.repository }}" "$(git rev-parse --short=9 HEAD)" "$(git show -s --format=%cs HEAD)" > "$dist/NIGHTLY.txt"
+          (cd dist && zip -rq ../OpenClonk-nightly-web.zip OpenClonk-web)
+          du -sh "$dist" OpenClonk-nightly-web.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: OpenClonk-nightly-web.zip
+          retention-days: 7
+
   publish:
-    needs: [check, windows, macos, linux]
+    needs: [check, windows, macos, linux, web]
     # Publish whatever was built, even if one platform failed; that platform
     # keeps its file from the previous nightly.
     if: always() && needs.check.outputs.build == 'true' && github.ref == 'refs/heads/master'
@@ -298,14 +349,14 @@ jobs:
           ls dist
           [ -n "$(ls dist)" ] || exit 1
           kept=""
-          for file in OpenClonk-nightly-windows-x64.zip OpenClonk-nightly-macos-arm64.zip OpenClonk-nightly-linux-x86_64.AppImage; do
+          for file in OpenClonk-nightly-windows-x64.zip OpenClonk-nightly-macos-arm64.zip OpenClonk-nightly-linux-x86_64.AppImage OpenClonk-nightly-web.zip; do
             if [ ! -e "dist/$file" ] && gh release download nightly --pattern "$file" --dir dist 2>/dev/null; then
               kept="$kept $file"
             fi
           done
           notes="Built automatically from commit ${{ github.sha }}."
           [ -z "$kept" ] || notes="$notes Not rebuilt this time (from an earlier nightly):$kept."
-          notes="$notes Windows may warn before starting the unsigned game. On Linux, make the AppImage executable (chmod +x) and start it."
+          notes="$notes Windows may warn before starting the unsigned game. On Linux, make the AppImage executable (chmod +x) and start it. For the Web build, extract the zip and serve the folder over HTTP (e.g. python3 -m http.server)."
           gh release delete nightly --cleanup-tag --yes || true
           gh release create nightly dist/* --prerelease --target "${{ github.sha }}" \
             --title "Nightly build (unofficial)" --notes "$notes"

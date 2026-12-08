@@ -2,9 +2,7 @@
 
 ## Build and stage
 
-Use Emscripten SDK 4.0.23, Ninja, CMake 3.16 or later, Python 3.9 or later, and a native C++ toolchain with the core OpenClonk dependencies. The bootstrap below was checked on Windows with the MinGW UCRT toolchain and CMake 4.5.1. Put the native compiler and its libraries on PATH. Activate Emscripten in the shell running `emcmake`.
-
-Clone [openclonk_scenarios](https://github.com/SvenTwo/openclonk_scenarios) beside this checkout for the Slime World pack, or set `-DOC_WEB_SCENARIOS_DIR=/path/to/openclonk_scenarios` when configuring the Web build. Slime World's bounce requires the engine's material hit callback support.
+Use Emscripten SDK 7.0.3 (with the built-in SDL 3, OpenAL, Ogg, and Vorbis ports), Ninja, CMake 3.16 or later, Python 3.9 or later, and a native C++ toolchain with zlib for the host tools. Activate Emscripten in the shell running `emcmake`.
 
 ```powershell
 cmake -S . -B out/host -G Ninja -DC4GROUP_TOOL_ONLY=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -18,9 +16,9 @@ The final command builds `openclonk.mjs` and `openclonk.wasm` and stages the lau
 
 The packer checks the produced C4Group streams and case-exact required entries with the native tools and Python, then hashes the archive bytes. It publishes `asset-manifest.json` after staging the packs and shell. Each pack gets the URL `assets/<buildId>/<path>`. The manifest carries `version: 1`, `buildId`, and `entries` with `path`, `size`, `sha256`, and `required`. The build ID hashes an index of the entries sorted by path.
 
-For a local run, serve the staged directory and open `http://127.0.0.1:8000/`. Loopback qualifies as a browser secure context. Choose Tutorial 01 or Slime World, create or import a player, and press Start. You can import a packed scenario or saved game through the launcher.
+For a local run, serve the staged directory and open `http://127.0.0.1:8000/`. Loopback qualifies as a browser secure context. Choose a tutorial or Sandbox, create or import a player, and press Start. You can import a packed scenario or saved game through the launcher.
 
-Add `?scenario=SlimeWorld` or `?scenario=Tutorial01` to open a fresh game directly. Use the bundled scenario filename with or without `.ocs`. The launcher uses the first available player profile or creates `Player` if none exists. If the browser holds audio until a user gesture, click **Enable sound** or the game canvas.
+Add `?scenario=Tutorial01` or `?scenario=Sandbox` to open a fresh game directly. Use the bundled scenario filename with or without `.ocs`. The launcher uses the first available player profile or creates `Player` if none exists. If the browser holds audio until a user gesture, click **Enable sound** or the game canvas.
 
 ```powershell
 python -m http.server 8000 --bind 127.0.0.1 --directory out/wasm/web
@@ -30,7 +28,7 @@ Deploy the shell, runtime, and manifest together under a versioned HTTPS release
 
 ## Sync to tonky.cc
 
-Run the deployment command from the OpenClonk checkout. It builds the configured Web target and repacks the current scenario sources, then stages the files under `/var/www/tonky.cc/openclonk/releases/`. It checks the versioned HTTPS files and MIME types before atomically switching the public launcher. Nginx serves the static files through its existing site on port 443, so this sync requires no service restart. The launcher is available at `https://tonky.cc/openclonk/` after activation and accepts links such as `?scenario=SlimeWorld`.
+Run the deployment command from the OpenClonk checkout. It builds the configured Web target and repacks the current scenario sources, then stages the files under `/var/www/tonky.cc/openclonk/releases/`. It checks the versioned HTTPS files and MIME types before atomically switching the public launcher. Nginx serves the static files through its existing site on port 443, so this sync requires no service restart. The launcher is available at `https://tonky.cc/openclonk/` after activation and accepts links such as `?scenario=Tutorial01`.
 
 ```powershell
 .\tools\web\sync-tonky.ps1
@@ -46,7 +44,7 @@ The stable launcher checks the current release hash over HTTPS with browser cach
 
 The shell imports the default Emscripten factory from `./openclonk.mjs` with `noInitialRun: true`, `canvas`, and `locateFile`. The engine needs the modularized ES module build, the legacy filesystem with IDBFS linked, and the runtime exports `FS,IDBFS,callMain`.
 
-Before the Start gesture, the shell verifies every required pack and writes it to `/oc/assets`, creates `/oc/tmp`, and populates `/oc/user` from IDBFS. The engine uses those paths for game data, scratch files, and writable user data. During Start, the shell synchronously calls `callMain(["--nonetwork", scenarioPath, playerPath])` with absolute paths and resumes the SDL2 audio context when available. The canvas also retries audio on later gestures. The launcher offers Tutorial 01 and Slime World, plus imported or locally generated packed saves.
+Before the Start gesture, the shell verifies every required pack and writes it to `/oc/assets`, creates `/oc/tmp`, and populates `/oc/user` from IDBFS. The engine uses those paths for game data, scratch files, and writable user data. During Start, the shell synchronously calls `callMain(["--nonetwork", scenarioPath, playerPath])` with absolute paths and resumes the OpenAL audio context when available. The canvas also retries audio on later gestures. The launcher offers the built-in tutorials and Sandbox, plus imported or locally generated packed saves.
 
 Only one tab holds the writable IDBFS mount. A tab that cannot mount and populate it plays with temporary storage and can download its files. The launcher creates native packed profiles, validates packed `.ocp` and `.ocs` imports, and adds a numeric suffix on filename collisions. Profiles live directly under `/oc/user` and saves under `/oc/user/Savegames.ocf`. Files export as their original packed bytes.
 
@@ -78,7 +76,7 @@ With Playwright installed and Chrome, Firefox, or WebKit available, run the inte
 node tools/web-tests/playwright-smoke.mjs out/wasm/web chrome out/evidence/chrome
 ```
 
-The runner starts an ephemeral loopback HTTP server. Set `OC_TEST_TLS_KEY` and `OC_TEST_TLS_CERT` to use HTTPS with a test certificate. Set `OC_SMOKE_SCENARIO=Tutorial01.ocs` to select the tutorial, or use `OC_SMOKE_SCENARIO_ARCHIVE` with a native packed `.ocs` to exercise the import flow. `OC_TEST_LANDSCAPE_SIZE` asserts the logged dimensions. Set `OC_TEST_STORAGE_ERRORS=1` with the optional music pack present to cover denied storage, two tabs, and a failed music download. `OC_TEST_NO_WEBGL=1` checks startup when WebGL 2 is unavailable. `OC_TEST_ENGINE_CAPTURE=1` exercises the engine's SlimeWorld PNG export. `OC_TEST_SCENARIO_LINKS=1` covers direct links with new and existing profiles. `OC_PLAYWRIGHT_PACKAGE` accepts an absolute local package path when Playwright is installed outside the checkout.
+The runner starts an ephemeral loopback HTTP server. Set `OC_TEST_TLS_KEY` and `OC_TEST_TLS_CERT` to use HTTPS with a test certificate. Set `OC_SMOKE_SCENARIO=Tutorial01.ocs` to select a bundled scenario, or use `OC_SMOKE_SCENARIO_ARCHIVE` with a native packed `.ocs` to exercise the import flow. `OC_TEST_LANDSCAPE_SIZE` asserts the logged dimensions. Set `OC_TEST_STORAGE_ERRORS=1` with the optional music pack present to cover denied storage, two tabs, and a failed music download. `OC_TEST_NO_WEBGL=1` checks startup when WebGL 2 is unavailable. `OC_TEST_ENGINE_CAPTURE=1` exercises the engine's PNG export. `OC_TEST_SCENARIO_LINKS=1` covers direct links with new and existing profiles. `OC_PLAYWRIGHT_PACKAGE` accepts an absolute local package path when Playwright is installed outside the checkout.
 
 Use `tools/web-tests/verify.mjs` for forced context loss and a browser PCM capture of SDL2_mixer. Pass the test name (`gpu` or `audio`), browser, distribution path, Playwright package path, and evidence directory. With Chrome, set `OC_REAL_GPU=1` to use its default graphics backend and `OC_TEST_FRAME_SAMPLE=1` to sample intervals between browser frames with WebGL draw calls.
 

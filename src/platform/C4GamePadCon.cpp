@@ -50,6 +50,7 @@ C4GamePadControl::~C4GamePadControl()
 
 void C4GamePadControl::Execute()
 {
+	DoRepeatInput();
 #ifdef USE_SDL_MAINLOOP
 	if (!Application.isEditor) return;
 #endif
@@ -75,6 +76,17 @@ void C4GamePadControl::Execute()
 namespace
 {
 	const int deadZone = 16000;
+	const uint32_t repeatInitialDelayMs = 350;
+	const uint32_t repeatIntervalMs = 110;
+
+	inline bool isDpadButton(uint8_t button)
+	{
+		C4KeyCode code = KEY_CONTROLLER_Button(button);
+		return code == KEY_CONTROLLER_ButtonDpadUp
+			|| code == KEY_CONTROLLER_ButtonDpadDown
+			|| code == KEY_CONTROLLER_ButtonDpadLeft
+			|| code == KEY_CONTROLLER_ButtonDpadRight;
+	}
 
 	// Axis strength uses the full signed 16 bit integer range. As we're
 	// splitting axes in left/right and up/down, it's preferable to have
@@ -82,6 +94,31 @@ namespace
 	inline int32_t abs_strength(int32_t strength)
 	{
 		return strength >= 0 ? strength : -(strength + 1);
+	}
+}
+
+void C4GamePadControl::DoRepeatInput()
+{
+	const C4TimeMilliseconds now = C4TimeMilliseconds::Now();
+	std::vector<std::pair<SDL_JoystickID, C4KeyCode>> due;
+	auto collect = [&](std::map<std::pair<SDL_JoystickID, C4KeyCode>, C4TimeMilliseconds> &held)
+	{
+		for (auto &entry : held)
+		{
+			if (now >= entry.second)
+			{
+				due.push_back(entry.first);
+				entry.second = now + repeatIntervalMs;
+			}
+		}
+	};
+	collect(PressedAxis);
+	collect(PressedDpad);
+	for (const auto &item : due)
+	{
+		Game.DoKeyboardInput(
+		  C4KeyCodeEx(item.second, KEYS_None, true, static_cast<int32_t>(item.first)),
+		  KEYEV_Down, nullptr, false, -1);
 	}
 }
 
@@ -97,48 +134,64 @@ void C4GamePadControl::FeedEvent(const SDL_Event& event, int feed)
 		C4KeyCode minCode = KEY_Gamepad(KEY_CONTROLLER_Axis(event.gaxis.axis, false));
 		C4KeyCode maxCode = KEY_Gamepad(KEY_CONTROLLER_Axis(event.gaxis.axis, true));
 		int32_t value = abs_strength(event.gaxis.value);
-		uint8_t which = event.gaxis.which;
+		SDL_JoystickID which = event.gaxis.which;
 		C4KeyCode keyCode = event.gaxis.value >= 0 ? maxCode : minCode;
+		C4KeyCode oppositeCode = event.gaxis.value >= 0 ? minCode : maxCode;
 
-		auto doInput = [&](C4KeyEventType event, int32_t strength)
+		auto doInput = [&](C4KeyCode code, C4KeyEventType eventType, int32_t strength)
 		{
 			Game.DoKeyboardInput(
-			  C4KeyCodeEx(KEY_Gamepad(keyCode), KEYS_None, false, which),
-			  event, nullptr, false, strength);
+			  C4KeyCodeEx(code, KEYS_None, false, static_cast<int32_t>(which)),
+			  eventType, nullptr, false, strength);
 		};
 
 		if (feed & FEED_BUTTONS)
 		{
 			// Also emulate button presses.
-			if (PressedAxis.count(keyCode) && value <= deadZone)
+			// If the axis crossed zero from the opposite direction in one event,
+			// release that direction first so it does not stay stuck.
+			if (PressedAxis.erase({which, oppositeCode}) > 0)
 			{
-				PressedAxis.erase(keyCode);
-				doInput(KEYEV_Up, -1);
+				doInput(oppositeCode, KEYEV_Up, -1);
 			}
-			else if (!PressedAxis.count(keyCode) && value > deadZone)
+			if (PressedAxis.count({which, keyCode}) && value <= deadZone)
 			{
-				PressedAxis.insert(keyCode);
-				doInput(KEYEV_Down, -1);
+				PressedAxis.erase({which, keyCode});
+				doInput(keyCode, KEYEV_Up, -1);
 			}
+			else if (!PressedAxis.count({which, keyCode}) && value > deadZone)
+			{
+				PressedAxis[{which, keyCode}] = C4TimeMilliseconds::Now() + repeatInitialDelayMs;
+				doInput(keyCode, KEYEV_Down, -1);
+			}
+			AxisEvents[{which, event.gaxis.axis}] = event;
 		}
 		if (feed & FEED_MOVED)
-			doInput(KEYEV_Moved, value);
-
-		AxisEvents[keyCode] = event;
+			doInput(keyCode, KEYEV_Moved, value);
 
 		break;
 	}
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 		if (feed & FEED_BUTTONS)
+		{
+			C4KeyCode keyCode = KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button));
+			if (isDpadButton(event.gbutton.button))
+				PressedDpad[{event.gbutton.which, keyCode}] = C4TimeMilliseconds::Now() + repeatInitialDelayMs;
 			Game.DoKeyboardInput(
-			  C4KeyCodeEx(KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button)), KEYS_None, false, event.gbutton.which),
+			  C4KeyCodeEx(keyCode, KEYS_None, false, static_cast<int32_t>(event.gbutton.which)),
 			  KEYEV_Down);
+		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_UP:
 		if (feed & FEED_BUTTONS)
+		{
+			C4KeyCode keyCode = KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button));
+			if (isDpadButton(event.gbutton.button))
+				PressedDpad.erase({event.gbutton.which, keyCode});
 			Game.DoKeyboardInput(
-			  C4KeyCodeEx(KEY_Gamepad(KEY_CONTROLLER_Button(event.gbutton.button)), KEYS_None, false, event.gbutton.which),
+			  C4KeyCodeEx(keyCode, KEYS_None, false, static_cast<int32_t>(event.gbutton.which)),
 			  KEYEV_Up);
+		}
 		break;
 	}
 }
@@ -161,19 +214,53 @@ void C4GamePadControl::CheckGamePad(const SDL_Event& e)
 		break;
 	}
 	case SDL_EVENT_GAMEPAD_REMOVED:
-		LogF("Gamepad #%d disconnected.", static_cast<int>(e.gdevice.which));
-		Gamepads.erase(e.gdevice.which);
+	{
+		SDL_JoystickID which = e.gdevice.which;
+		LogF("Gamepad #%d disconnected.", static_cast<int>(which));
+		// Release any axes currently held by this gamepad so controls don't stay stuck.
+		for (auto it = PressedAxis.begin(); it != PressedAxis.end(); )
+		{
+			if (it->first.first == which)
+			{
+				C4KeyCode code = it->first.second;
+				it = PressedAxis.erase(it);
+				Game.DoKeyboardInput(
+				  C4KeyCodeEx(code, KEYS_None, false, static_cast<int32_t>(which)),
+				  KEYEV_Up, nullptr, false, -1);
+			}
+			else
+			{
+				++it;
+			}
+		}
+		for (auto it = PressedDpad.begin(); it != PressedDpad.end(); )
+		{
+			if (it->first.first == which)
+				it = PressedDpad.erase(it);
+			else
+				++it;
+		}
+		for (auto it = AxisEvents.begin(); it != AxisEvents.end(); )
+		{
+			if (it->first.first == which)
+				it = AxisEvents.erase(it);
+			else
+				++it;
+		}
+		Gamepads.erase(static_cast<int32_t>(which));
 		break;
+	}
 	}
 }
 
 void C4GamePadControl::DoAxisInput()
 {
-	for (auto const &e : AxisEvents)
+	auto events = std::move(AxisEvents);
+	AxisEvents.clear();
+	for (auto const &e : events)
 	{
 		FeedEvent(e.second, FEED_MOVED);
 	}
-	AxisEvents.clear();
 }
 
 int C4GamePadControl::GetGamePadCount()

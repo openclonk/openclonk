@@ -177,7 +177,7 @@ bool LogSilent(const char *szMessage, bool fConsole)
 
 
 #ifdef OC_PLATFORM_WEB
-		EM_ASM({ if (Module.onOpenClonkLog) Module.onOpenClonkLog(UTF8ToString($0)); }, TimeMessage.getData());
+		EM_ASM({ if (Module.onOpenClonkLog) Module.onOpenClonkLog(UTF8ToString($0)); }, TimeMessage.c_str());
 #endif
 
 		// Write to console

@@ -20,12 +20,6 @@ GROUPS = {
     "Objects.ocd": ("Clonk.ocd/DefCore.txt", "Clonk.ocd/Graphics.mesh"),
     "Decoration.ocd": ("System.ocg/Scorches.c",),
     "Sound.ocg": ("Liquids.ocg/Splash1.wav",),
-    "Experimental.ocf": (
-        "SlimeWorld.ocs/Scenario.txt",
-        "SlimeWorld.ocs/Map.c",
-        "SlimeWorld.ocs/Material.ocg/TexMap.txt",
-        "SlimeWorld.ocs/Sound.ocg/Slime.ocg/SlimeBounce24.wav",
-    ),
     "Tutorials.ocf": ("Tutorial01.ocs/Scenario.txt", "Tutorial.ocd/TutorialGoal.ocd/DefCore.txt"),
 }
 MUSIC_GROUP = "Music.ocg"
@@ -117,7 +111,7 @@ def build_manifest(entries):
     }
 
 
-def stage_release(planet, tool, output, include_music=False, scenarios=None):
+def stage_release(planet, tool, output, include_music=False):
     if output.is_relative_to(planet):
         raise ValueError("The staging directory must be outside planet")
     source_groups = {path.name: path for path in planet.iterdir()}
@@ -131,11 +125,6 @@ def stage_release(planet, tool, output, include_music=False, scenarios=None):
     assets.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".web-stage-", dir=output) as work:
         work = Path(work)
-        if scenarios is not None:
-            extras = work / "Experimental.ocf"
-            shutil.copytree(source_groups["Experimental.ocf"], extras, ignore=shutil.ignore_patterns("SlimeWorld.ocs"))
-            shutil.copytree(scenarios / "SlimeWorld.ocs", extras / "SlimeWorld.ocs")
-            source_groups[extras.name] = extras
         packs = work / "packs"
         packs.mkdir()
         entries = []
@@ -172,13 +161,11 @@ def main():
     parser.add_argument("--planet", type=Path, required=True, help="OpenClonk planet source directory")
     parser.add_argument("--c4group", type=Path, required=True, help="Host c4group executable")
     parser.add_argument("--output", type=Path, required=True, help="Web distribution root")
-    parser.add_argument("--scenarios", type=Path, help="Standalone OpenClonk scenarios checkout")
     parser.add_argument("--include-music", action="store_true", help="Pack Music.ocg as an optional asset")
     args = parser.parse_args()
     try:
         manifest = stage_release(
             args.planet.resolve(), args.c4group.resolve(strict=True), args.output.resolve(), args.include_music,
-            args.scenarios.resolve(strict=True) if args.scenarios else None,
         )
     except (OSError, ValueError) as error:
         parser.exit(1, f"pack_assets: {error}\n")

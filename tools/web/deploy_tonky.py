@@ -160,7 +160,7 @@ def deploy(archive, release_id, files, host, options):
         subprocess.run([*ssh, shlex.join([*command, "stage"])], input=publisher, check=True)
         verify_public_files(release_id, files)
         subprocess.run([*ssh, shlex.join([*command, "activate"])], input=publisher, check=True)
-    with urlopen(SITE + "?scenario=SlimeWorld", timeout=30) as response:
+    with urlopen(SITE + "?scenario=Tutorial01", timeout=30) as response:
         page = response.read(128 * 1024).decode("utf-8")
         if f'data-openclonk-release="{release_id}"' not in page:
             raise ValueError("The public launcher is not serving the newly published release")
@@ -220,7 +220,7 @@ def main():
             print(f"Prepared {release_id} ({archive.stat().st_size:,} bytes)", flush=True)
             if not args.prepare_only:
                 deploy(archive, release_id, files, args.host, options)
-                print(SITE + "?scenario=SlimeWorld")
+                print(SITE + "?scenario=Tutorial01")
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"OpenClonk deployment failed: {error}\n")
 

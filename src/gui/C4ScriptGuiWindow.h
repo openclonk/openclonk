@@ -248,7 +248,49 @@ public:
 	// children height should be set when enabling a scroll bar so that, with style FitChildren, the size can simply be changed
 	void EnableScrollBar(bool enable = true, float childrenHeight = 0.0f);
 
+	// per-player focus tracking for keyboard/gamepad navigation (only used on root)
+	struct PlayerFocusState
+	{
+		C4ScriptGuiWindow *window{nullptr};
+		int32_t mainWindowID{0};
+		int32_t lastCx{0};
+		int32_t lastCy{0};
+		int32_t removedFrame{-1};
+		int32_t lastClickFrame{-1};
+		bool hasLastPos{false};
+		bool mouseClearedFocus{false};
+	};
+	std::map<int32_t, PlayerFocusState> focusedSubwindows;
+	std::map<int32_t, std::pair<int32_t, int32_t>> lastMousePos;
+	struct FocusableCandidate
+	{
+		C4ScriptGuiWindow *window;
+		int32_t x, y, w, h;
+		int32_t parentOffsetX, parentOffsetY;
+		bool inGrid;
+	};
+	void CollectFocusableSubwindows(int32_t player, int32_t offsetX, int32_t offsetY, bool inGrid, std::vector<FocusableCandidate> &out);
+	static const FocusableCandidate *PickInitialCandidate(const std::vector<FocusableCandidate> &candidates);
+	void SetFocusedSubwindow(int32_t player, int32_t mainWindowID, C4ScriptGuiWindow *targetWin, int32_t cx = 0, int32_t cy = 0, int32_t parentOffsetX = 0, int32_t parentOffsetY = 0);
+	void RestoreFocusIfNeeded(int32_t player);
+	void ScrollSubwindowIntoView(C4ScriptGuiWindow *targetWin);
+	void OnWindowRemoved(C4ScriptGuiWindow *removed);
+
 	public:
+	enum class MenuControl
+	{
+		Left,
+		Right,
+		Up,
+		Down,
+		OK,
+	};
+	// Returns the first visible non-Multiple top-level menu for the given player (only called on root).
+	C4ScriptGuiWindow *GetActiveMainWindow(int32_t player);
+	// Returns the currently focused subwindow for the given player (only called on root).
+	C4ScriptGuiWindow *GetFocusedSubwindow(int32_t player) const;
+	// Handles keyboard/gamepad menu navigation and confirmation for a player (only called on root).
+	bool ProcessControl(int32_t player, MenuControl control);
 	// used by mouse input, this is in screen coordinates
 	/*struct _lastDrawPosition
 	{
@@ -358,7 +400,23 @@ public:
 	bool HasMouseFocus() { return currentMouseState & MouseState::Focus; }
 	// Returns whether the menu can be seen (and interacted with) by a player. This includes checking the target's visibility.
 	bool IsVisibleTo(int32_t player);
+
+	struct DebugElementInfo
+	{
+		int32_t win_id = 0;
+		int32_t sub_id = 0;
+		std::string text;
+		std::string symbol;
+		std::string tooltip;
+		bool clickable = false;
+		bool focused = false;
+		int32_t x = 0, y = 0, w = 0, h = 0;
+	};
+	// Collects visible in-game script GUI elements (text, symbols, tooltips, clickable buttons) in screen coordinates.
+	void CollectDebugElements(int32_t player, std::vector<DebugElementInfo> &out);
 private:
+	void CollectDebugElementsRec(int32_t player, int32_t mainWinId, int32_t offsetX, int32_t offsetY,
+		const C4Rect *clipRect, C4ScriptGuiWindow *focusedWin, std::vector<DebugElementInfo> &out);
 	// Use the currently loaded font to determine on-screen size of 1 EM.
 	static float Em2Pix(float em);
 	static float Pix2Em(float pix);

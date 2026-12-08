@@ -642,6 +642,36 @@
 		GUIGroup=50
 
 		[Assignment]
+		Key=Return
+		GUIName=None
+		Priority=100
+		Control=MenuOK
+
+		[Assignment]
+		Key=Left
+		GUIName=None
+		Priority=100
+		Control=MenuLeft
+
+		[Assignment]
+		Key=Right
+		GUIName=None
+		Priority=100
+		Control=MenuRight
+
+		[Assignment]
+		Key=Up
+		GUIName=None
+		Priority=100
+		Control=MenuUp
+
+		[Assignment]
+		Key=Down
+		GUIName=None
+		Priority=100
+		Control=MenuDown
+
+		[Assignment]
 		Key=BackSpace
 		Priority=100
 		Control=MenuCancel
@@ -822,17 +852,19 @@
 		# Menu
 
 		[Assignment]
-		Key=ControllerButtonY
+		Key=ControllerButtonStart
 		GUIGroup=50
 		Control=PlayerMenu
 
 		[Assignment]
 		Key=ControllerButtonA
+		Priority=100
 		GUIGroup=50
 		Control=MenuOK
 
 		[Assignment]
 		Key=ControllerButtonB
+		Priority=100
 		GUIGroup=50
 		Control=MenuCancel
 
@@ -871,7 +903,7 @@
 		Control=Up
 
 		[Assignment]
-		Key=ControllerButtonRightStick
+		Key=ControllerButtonA
 		Priority=10
 		GUIGroup=10
 		Control=Jump
@@ -913,7 +945,7 @@
 		# Object interaction
 
 		[Assignment]
-		Key=ControllerButtonA
+		Key=ControllerButtonY
 		Priority=35
 		GUIGroup=40
 		Control=Interact

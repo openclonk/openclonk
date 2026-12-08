@@ -110,7 +110,8 @@ func SetMenu(new_menu, bool unclosable)
 
 			if (this->~HasVirtualCursor())
 			{
-				this->~VirtualCursor()->StartAim(this, 0, new_menu);
+				if (GetType(new_menu) == C4V_C4Object)
+					this->~VirtualCursor()->StartAim(this, 0, new_menu);
 			}
 			else
 			{

@@ -2,7 +2,7 @@
 
 [Task router](../AGENTS.md)
 
-Read when a prototype needs a playable loop rather than just scenery. Start with [discovery](discovery.md), then [callbacks](callbacks.md). For NPC offers read [dialogue](dialogue.md); for persistence read [saving](saving.md).
+Read when a prototype needs a playable loop rather than just scenery. Also see [callbacks](callbacks.md); for NPC offers read [dialogue](dialogue.md); for persistence read [saving](saving.md).
 
 - State the loop, completion/failure condition and restart behavior explicitly. An open sandbox can deliberately have no victory condition; do not invent one silently.
 - Reuse native goals and rules first. Inspect how a goal counts **all players**, a team, or a single owner before choosing it. A wealth goal is not automatically “the first player to reach this amount wins.”

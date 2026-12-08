@@ -30,16 +30,16 @@
 // We need to #define the target Windows version selector macros before we
 // including any MinGW header.
 #ifdef _WIN64
-# define WINVER 0x0501
-# define _WIN32_WINDOWS 0x0501
-# define _WIN32_WINNT  0x0501
-# define _WIN32_IE 0x0501
+# define WINVER 0x0601
+# define _WIN32_WINDOWS 0x0601
+# define _WIN32_WINNT  0x0601
+# define _WIN32_IE 0x0800
 # define _AMD64_ 1
 #elif defined(_WIN32)
-# define WINVER 0x0500
-# define _WIN32_WINDOWS 0x0500
-# define _WIN32_WINNT  0x0501
-# define _WIN32_IE 0x0501
+# define WINVER 0x0601
+# define _WIN32_WINDOWS 0x0601
+# define _WIN32_WINNT  0x0601
+# define _WIN32_IE 0x0800
 # define _X86_ 1
 #endif
 #ifdef _WIN32

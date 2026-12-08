@@ -1,11 +1,24 @@
 # Repository agent entry point
 
-For OpenClonk scenarios, maps, materials, scripts, custom objects, dialogue, audio,
-and gameplay tests, start at [native scenario authoring](tools/scenario-authoring/AGENTS.md).
-It routes each task to short, focused rules. Read only the relevant linked files.
+## Engine building, debugging, and verification
 
-Cursor loads [.cursor/rules/scenario-authoring.mdc](.cursor/rules/scenario-authoring.mdc)
-on every turn. Before creating or editing a scenario or custom object, follow that
-rule and read the router plus the task's linked rule files.
+- **Fast worktree setup**: run `python3 tools/worktree_setup.py` to configure `build/` with Ninja + scoped `ccache` + `build/planet` symlink, then build with `ninja -C build openclonk openclonk-server c4script`.
+- **Live session controller (`tools/oc_ctl.py` / `--control-socket`, default for UI, gameplay, hot-reload & live editing)**: runs in a hidden 1× background window (`--mode hidden`, never disturbs desktop work) or shared Qt editor (`--mode editor` / `--mode visible`). Chain calls (`&&` or `batch`) in one shell command to avoid extra round-trips:
+  ```sh
+  python3 tools/oc_ctl.py start --replace --mode hidden --paused path/to/Scenario.ocs  # or --mode editor / --startup options
+  python3 tools/oc_ctl.py batch '[{"cmd":"context"},{"cmd":"defs","filter":"wind"},{"cmd":"materials","solid_only":true}]'
+  python3 tools/oc_ctl.py eval "FrameCounter()" && python3 tools/oc_ctl.py step 20  # multi-statement eval needs explicit 'return'
+  python3 tools/oc_ctl.py reload Clonk --kind def  # or --kind file|scenario (live planet/ reload works on macOS too)
+  python3 tools/oc_ctl.py gui && python3 tools/oc_ctl.py click --label "Graphics"  # C4GUI dialogs & in-game script menus; also: type, key --state down|up, camera
+  python3 tools/oc_ctl.py screen shot.png && python3 tools/oc_ctl.py stop
+  ```
+- **One-shot runner (`tools/oc_run.py`, for headless sync checks & scripted batch captures)**: handles isolated `UserDataPath`, dummy `.ocp` player, timeouts, and merged stdout/`OpenClonk.log` error checking (`--actions` uses `r<N>` render / `f<N>` game frames with `screen:`, `world:`, `key:`, `click:`, `resize:`, `script:`, `quit`; add `--quit-on-gameover` to exit cleanly on `GameOver()`):
+  ```sh
+  python3 tools/oc_run.py --mode headless --unthrottled --seed 42 --frames 400 planet/Tests.ocf/ProfileSlice.ocs
+  python3 tools/oc_run.py --mode gui --unthrottled --seed 1 --actions "f120:world:map.png;f120:screen:hud.png;f125:quit" path/to/Scenario.ocs
+  ```
+- **CI regression suites**: `python3 tools/ci_scenarios.py build`, `python3 tools/ci_savegame.py build`, `python3 tools/ci_replay.py build`, `python3 tools/ci_network.py build`, and `ctest --test-dir build --output-on-failure`.
 
-For maintaining those rules as you learn, read [rule maintenance](tools/scenario-authoring/rules/maintenance.md).
+## Native scenario authoring
+
+For OpenClonk scenarios (`.ocs`), maps, materials, C4Script, and custom objects (`.ocd`), start at [tools/scenario-authoring/AGENTS.md](tools/scenario-authoring/AGENTS.md) and read only the task routes you need.

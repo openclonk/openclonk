@@ -13,22 +13,22 @@ bool C4HTTPClient::Query(const StdBuf &, bool binary)
 	return false;
 }
 
-void C4HTTPClient::Cancel(const char *reason) { Error.Copy(reason); }
+void C4HTTPClient::Cancel(const char *reason) { SetError(reason); }
 void C4HTTPClient::Clear()
 {
-	Error.Clear();
-	URL.Clear();
-	ServerName.Clear();
+	Error.clear();
+	URL.clear();
+	ServerName.clear();
 	ServerAddr.Clear();
 	ResultBin.Clear();
-	ResultString.Clear();
+	ResultString.clear();
 }
 
 bool C4HTTPClient::SetServer(const char *address)
 {
-	URL.Copy(address);
-	ServerName.Copy(address);
-	return !!URL;
+	URL = address ? address : "";
+	ServerName = URL;
+	return !URL.empty();
 }
 
 void C4HTTPClient::SetExpectedResponseType(ResponseType) {}

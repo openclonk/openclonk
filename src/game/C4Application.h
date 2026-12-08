@@ -28,6 +28,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <set>
+#include <vector>
 #include <mutex>
 
 class C4ApplicationGameTimer;
@@ -102,10 +104,24 @@ public:
 	// set by ParseCommandLine (--seed=N): use a fixed random seed for reproducible local games
 	bool HasFixedSeed{false};
 	int32_t FixedSeed{0};
-	// set by ParseCommandLine (--capture-frames=DIR, --capture-interval=N):
-	// save a full-landscape image every N game frames, e.g. to render a replay to video
+	// set by ParseCommandLine (--capture-frames=DIR, --capture-interval=N, --capture-mode=world|screen, --capture-at-frames=N,...):
+	// save a full-landscape (world) or presented framebuffer (screen) image
+	enum class FrameCaptureMode { World, Screen };
 	std::string CaptureFramesDir;
 	int32_t CaptureInterval{1};
+	FrameCaptureMode CaptureMode{FrameCaptureMode::World};
+	std::set<int32_t> CaptureAtFrames;
+	// set by ParseCommandLine (--debug-actions=SPEC or @FILE):
+	// deterministic in-engine actions at render (rN) or game (fN) frames
+	struct DebugAction
+	{
+		bool on_render{false};
+		int32_t frame{0};
+		std::string verb;
+		std::string arg;
+		bool done{false};
+	};
+	std::vector<DebugAction> DebugActions;
 	// set by ParseCommandLine (--quit-after-frames=N): quit once the game has run N frames, e.g. for smoke tests
 	int32_t QuitAfterFrames{0};
 	// set by ParseCommandLine (--save-at-frame=N:path): synchronize and save the game once it has run N frames, e.g. to test resuming savegames
@@ -113,6 +129,7 @@ public:
 	std::string SaveAtFramePath;
 	void SaveGameAtSyncPoint();
 	void CaptureFrameIfDue();
+	void OnBeforePageFlip(class C4Surface *surface) override;
 
 	bool FullScreenMode();
 	int GetConfigWidth()  { return (!FullScreenMode()) ? Config.Graphics.WindowX : Config.Graphics.ResX; }
@@ -136,9 +153,14 @@ private:
 	float UIScale{1.0f};
 	float HUDScale{1.0f};
 	void UpdateUIScale(unsigned int iXRes, unsigned int iYRes);
-	// Opt-in CLI smoke capture; never active during ordinary gameplay.
-	std::string WorldSmokePath;
-	int32_t WorldSmokeCaptureFrame{-1};
+	int32_t RenderFrameCounter{0};
+	bool InScreenCapture{false};
+	std::string PendingScreenCapturePath;
+	std::string PendingWorldCapturePath;
+	void ParseDebugActions(const char *spec);
+	void ExecuteDebugAction(const DebugAction &action, class C4Surface *surface);
+	void ProcessGameFrameDebugActions();
+	const char *GetAppStateName() const;
 	// if set, this mission will be launched next
 	std::string NextMission;
 	// version information strings

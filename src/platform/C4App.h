@@ -85,6 +85,8 @@ public:
 	virtual void OnCommand(const char *szCmd) = 0; // callback
 	// Callback from SetVideoMode
 	virtual void OnResolutionChanged(unsigned int iXRes, unsigned int iYRes) = 0;
+	// Callback invoked right before presenting the primary surface (for screen capture / debug actions)
+	virtual void OnBeforePageFlip(class C4Surface *surface) {}
 	// Keyboard layout changed
 	virtual void OnKeyboardLayoutChanged() = 0;
 	// notify user to get back to the program

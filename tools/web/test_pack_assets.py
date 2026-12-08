@@ -90,7 +90,7 @@ class PackAssetsTest(unittest.TestCase):
         manifest = pack_assets.stage_release(planet, tool, output)
         manifest_path = output / pack_assets.MANIFEST_NAME
         self.assertEqual(json.loads(manifest_path.read_text(encoding="utf-8")), manifest)
-        self.assertEqual(len(manifest["entries"]), 8)
+        self.assertEqual(len(manifest["entries"]), 7)
         self.assertEqual(
             {path.name for path in (output / "assets" / manifest["buildId"]).iterdir()},
             set(pack_assets.GROUPS),
@@ -99,15 +99,15 @@ class PackAssetsTest(unittest.TestCase):
             self.assertTrue((output / name).is_file())
 
         self.assertEqual(pack_assets.stage_release(planet, tool, output), manifest)
-        bad_group = "Experimental.ocf"
-        with self.assertRaisesRegex(ValueError, "did not produce a valid Experimental.ocf"):
+        bad_group = "Tutorials.ocf"
+        with self.assertRaisesRegex(ValueError, "did not produce a valid Tutorials.ocf"):
             pack_assets.stage_release(planet, tool, output, include_music=True)
         self.assertEqual(json.loads(manifest_path.read_text(encoding="utf-8")), manifest)
 
         bad_group = None
         music = pack_assets.stage_release(planet, tool, output, include_music=True)
         self.assertNotEqual(music["buildId"], manifest["buildId"])
-        self.assertEqual(len(music["entries"]), 9)
+        self.assertEqual(len(music["entries"]), 8)
         self.assertFalse(music["entries"][-1]["required"])
 
 
