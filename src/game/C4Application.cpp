@@ -23,6 +23,7 @@
 #endif
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Application.h"
+#include "game/C4DebugControl.h"
 
 #include "C4Version.h"
 #include "c4group/C4PackCache.h"
@@ -60,6 +61,7 @@ static C4Network2IRCClient ApplicationIRCClient;
 
 namespace {
 int g_quit_on_gameover = 0;
+int g_start_paused = 0;
 std::vector<std::string> g_pending_screen_captures;
 std::vector<std::string> g_pending_world_captures;
 std::vector<C4Application::DebugAction> g_deferred_render_actions;
@@ -232,6 +234,12 @@ bool C4Application::DoInit(int argc, char * argv[])
 	if (!pGamePadControl && Config.General.GamepadEnabled)
 		pGamePadControl = std::make_unique<C4GamePadControl>();
 
+	if (C4DebugControl::Get().HasEndpoint() && !C4DebugControl::Get().Start())
+	{
+		Clear();
+		return false;
+	}
+
 	AppState = C4AS_PreInit;
 
 	return true;
@@ -272,8 +280,10 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"capture-mode", required_argument, nullptr, 0},
 			{"capture-at-frames", required_argument, nullptr, 0},
 			{"debug-actions", required_argument, nullptr, 0},
+			{"control-socket", required_argument, nullptr, 0},
 			{"quit-after-frames", required_argument, nullptr, 0},
 			{"quit-on-gameover", no_argument, &g_quit_on_gameover, 1},
+			{"start-paused", no_argument, &g_start_paused, 1},
 			{"hidden-window", no_argument, nullptr, 0},
 			{"save-at-frame", required_argument, nullptr, 0},
 			{"update", no_argument, &CheckForUpdates, 1},
@@ -374,6 +384,8 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			}
 			if (SEqualNoCase(long_options[option_index].name, "debug-actions"))
 				ParseDebugActions(optarg);
+			if (SEqualNoCase(long_options[option_index].name, "control-socket"))
+				C4DebugControl::Get().SetEndpoint(optarg);
 			if (SEqualNoCase(long_options[option_index].name, "quit-after-frames"))
 				QuitAfterFrames = std::max<int32_t>(0, strtol(optarg, nullptr, 10));
 			if (SEqualNoCase(long_options[option_index].name, "save-at-frame"))
@@ -705,6 +717,7 @@ bool C4Application::ProcessCallback(const char *szMessage, int iProcess)
 
 void C4Application::Clear()
 {
+	C4DebugControl::Get().Shutdown();
 	// Startup dialogs and fonts are freed here rather than in Quit()
 	C4Startup::Unload();
 	::GraphicsResource.ClearFonts();
@@ -751,6 +764,7 @@ void C4Application::Clear()
 
 void C4Application::Quit()
 {
+	C4DebugControl::Get().Shutdown();
 	FlushUnfulfilledDebugCaptures();
 	// Participants should not be cleared for usual startup dialog
 
@@ -797,6 +811,7 @@ void C4Application::QuitGame()
 bool C4Application::GameTick()
 {
 	bool sim_advanced = false;
+	C4DebugControl::Get().Poll(GetAppStateName(), RenderFrameCounter);
 	// Exec depending on game state
 	switch (AppState)
 	{
@@ -834,6 +849,8 @@ bool C4Application::GameTick()
 			QuitGame();
 			break;
 		}
+		if (g_start_paused)
+			Game.Pause();
 		if(Config.Graphics.Windowed == 2 && FullScreenMode())
 		{
 			Application.SetVideoMode(GetConfigWidth(), GetConfigHeight(), Config.Graphics.RefreshRate, Config.Graphics.Monitor, true);
@@ -874,6 +891,7 @@ bool C4Application::GameTick()
 		// Game
 		if (Game.IsRunning)
 			sim_advanced = Game.Execute();
+		C4DebugControl::Get().OnAfterGameTick();
 		if (Game.IsRunning)
 			ProcessGameFrameDebugActions();
 		if (SaveAtFrame && Game.IsRunning && Game.FrameCounter >= SaveAtFrame)
@@ -949,6 +967,9 @@ void C4Application::Draw()
 	// Console mode
 	else
 		Console.Execute();
+
+	C4DebugControl::Get().Poll(GetAppStateName(), RenderFrameCounter);
+	C4DebugControl::Get().OnAfterDraw();
 
 	// Run after drawing, while the render context is current (required on WebGL too).
 	if (!g_pending_world_captures.empty() && !isEditor && AppState == C4AS_Game && Game.IsRunning)
@@ -1217,6 +1238,8 @@ void C4Application::OnBeforePageFlip(C4Surface *surface)
 	struct Guard { bool &flag; explicit Guard(bool &f) : flag(f) { flag = true; } ~Guard() { flag = false; } } guard(InScreenCapture);
 
 	++RenderFrameCounter;
+
+	C4DebugControl::Get().OnBeforePageFlip(surface, RenderFrameCounter);
 
 	if (!g_pending_screen_captures.empty())
 	{
@@ -1578,13 +1601,14 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 
 C4ApplicationGameTimer::Duration C4ApplicationGameTimer::ComputeWaitDuration() const
 {
-	if (!initialized || iGameTickDelay == 0 || bForceNextTick.load(std::memory_order_acquire) || Application.IsInImmediateState())
+	const bool paused_unthrottled = (iGameTickDelay == 0) && Application.IsInGameState() && Game.IsRunning && Game.IsPaused();
+	if (!initialized || (iGameTickDelay == 0 && !paused_unthrottled) || bForceNextTick.load(std::memory_order_acquire) || Application.IsInImmediateState())
 	{
 		return Duration::zero();
 	}
 
 	const TimePoint now = Clock::now();
-	const Duration simInterval = std::chrono::milliseconds(iGameTickDelay);
+	const Duration simInterval = std::chrono::milliseconds(paused_unthrottled ? 26 : iGameTickDelay);
 	const Duration elapsed = std::chrono::duration_cast<Duration>(now - lastTime);
 	Duration simRemaining = simInterval - (simAccumulator + elapsed);
 	if (simRemaining < Duration::zero()) simRemaining = Duration::zero();
@@ -1667,7 +1691,8 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	}
 
 	// Unthrottled (--unthrottled) or explicit catch-up / fast-forward (FullSpeed / network catch-up)
-	if (iGameTickDelay == 0 || forceTick)
+	const bool paused_unthrottled = (iGameTickDelay == 0) && Application.IsInGameState() && Game.IsRunning && Game.IsPaused();
+	if ((iGameTickDelay == 0 && !paused_unthrottled) || forceTick)
 	{
 		lastSimAdvanced = Application.GameTick();
 		Application.CaptureFrameIfDue();
@@ -1690,7 +1715,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 	}
 
 	// Fixed-timestep simulation accumulator (~38 Hz by default)
-	const Duration simInterval = std::chrono::milliseconds(iGameTickDelay);
+	const Duration simInterval = std::chrono::milliseconds(paused_unthrottled ? 26 : iGameTickDelay);
 	simAccumulator += dt;
 
 	constexpr int kMaxTicksPerFrame = 4;
