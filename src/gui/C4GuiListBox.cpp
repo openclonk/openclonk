@@ -405,10 +405,12 @@ namespace C4GUI
 		{
 			if (!iMultiColItemWidth)
 			{
-				// Single column box: All stacked vertically
-				if (pCurr->GetBounds().y)
+				// Single column box: All stacked vertically, spanning the list width
+				const int32_t iItemWdt = GetItemWidth();
+				if (pCurr->GetBounds().y || pCurr->GetBounds().Wdt != iItemWdt - pCurr->GetBounds().x)
 				{
 					pCurr->GetBounds().y = 0;
+					pCurr->GetBounds().Wdt = iItemWdt - pCurr->GetBounds().x;
 					pCurr->UpdateOwnPos();
 				}
 				if(pCurr->fVisible) iOverallHgt = pCurr->GetBounds().Hgt;
@@ -420,9 +422,10 @@ namespace C4GUI
 					int32_t iYSpace = pCurr->GetListItemTopSpacing();
 					int32_t iNewY = iOverallHgt + iYSpace;
 					iOverallHgt += pCurr->GetBounds().Hgt + iYSpace;
-					if (iNewY != pCurr->GetBounds().y)
+					if (iNewY != pCurr->GetBounds().y || pCurr->GetBounds().Wdt != iItemWdt - pCurr->GetBounds().x)
 					{
 						pCurr->GetBounds().y = iNewY;
+						pCurr->GetBounds().Wdt = iItemWdt - pCurr->GetBounds().x;
 						pCurr->UpdateOwnPos();
 					}
 				}

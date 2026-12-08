@@ -516,7 +516,7 @@ namespace C4GUI
 // ScrollWindow
 
 	ScrollWindow::ScrollWindow(Window *pParentWindow)
-			: Window(), pScrollBar(nullptr), iScrollY(0), iClientHeight(0), fHasBar(true), iFrozen(0)
+			: Window(), pScrollBar(nullptr), iScrollY(0), iClientHeight(0), fHasBar(true), fBarOnlyWhenNeeded(false), fInBarResize(false), iFrozen(0)
 	{
 		// place within client rect
 		C4Rect rtBounds = pParentWindow->GetClientRect();
@@ -547,6 +547,27 @@ namespace C4GUI
 		rcClientRect.Hgt = iClientHeight;
 		// update scroll bar
 		if (pScrollBar) pScrollBar->Update();
+		// the content height may have changed whether the bar needs its space
+		UpdateBarReserve();
+	}
+
+	void ScrollWindow::UpdateBarReserve()
+	{
+		if (!fBarOnlyWhenNeeded || fInBarResize || iFrozen || !GetParent()) return;
+		const C4Rect rcParent = GetParent()->GetContainedClientRect();
+		const int32_t iWantWdt = rcParent.Wdt - GetBarReserve(rcBounds.Hgt);
+		if (rcBounds.Wdt == iWantWdt) return;
+		// content height never grows when the content gets wider, so this cannot flip back and forth
+		fInBarResize = true;
+		rcBounds.Wdt = rcClientRect.Wdt = iWantWdt;
+		if (pScrollBar)
+		{
+			C4Rect rcBar(rcParent.Wdt - C4GUI_ScrollBarWdt, 0, C4GUI_ScrollBarWdt, rcBounds.Hgt);
+			pScrollBar->SetBounds(rcBar);
+		}
+		// let the parent fit its content to the new width
+		GetParent()->ElementSizeChanged(this);
+		fInBarResize = false;
 	}
 
 	void ScrollWindow::SetScroll(int32_t iToScroll)
@@ -631,14 +652,15 @@ namespace C4GUI
 		// place within client rect
 		C4Rect rtBounds = GetParent()->GetContainedClientRect();
 		rtBounds.x = rtBounds.y = 0;
-		if (fHasBar) rtBounds.Wdt -= C4GUI_ScrollBarWdt;
+		const int32_t iFullWdt = rtBounds.Wdt;
+		rtBounds.Wdt -= GetBarReserve(rtBounds.Hgt);
 		if (GetBounds() != rtBounds)
 		{
 			SetBounds(rtBounds);
-			// scroll bar
+			// scroll bar (at the right edge, also while it is hidden and its space is given to the content)
 			if (fHasBar)
 			{
-				rtBounds.x += rtBounds.Wdt; rtBounds.Wdt = C4GUI_ScrollBarWdt;
+				rtBounds.x = iFullWdt - C4GUI_ScrollBarWdt; rtBounds.Wdt = C4GUI_ScrollBarWdt;
 				pScrollBar->SetBounds(rtBounds);
 			}
 		}

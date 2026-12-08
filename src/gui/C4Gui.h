@@ -1006,7 +1006,13 @@ namespace C4GUI
 		int32_t iScrollY;          // vertical scroll pos
 		int32_t iClientHeight;     // client rect height
 		bool fHasBar;
+		bool fBarOnlyWhenNeeded;   // if set, the bar's width is only reserved while the content needs scrolling
+		bool fInBarResize;
 		int32_t iFrozen;           // if >0, no scrolling updates are done (used during window refill)
+
+		int32_t GetBarReserve(int32_t iVisHgt) const
+		{ return (fHasBar && (!fBarOnlyWhenNeeded || iClientHeight > iVisHgt)) ? C4GUI_ScrollBarWdt : 0; }
+		void UpdateBarReserve();   // resize to give the bar's space to the content while it is not needed
 
 		// pass element updates through to parent window
 		void ElementSizeChanged(Element *pOfElement) override // called when an element size is changed
@@ -1039,6 +1045,7 @@ namespace C4GUI
 		// change style
 		void SetDecoration(ScrollBarFacets *pToGfx, bool fAutoScroll)
 		{ if (pScrollBar) pScrollBar->SetDecoration(pToGfx, fAutoScroll); }
+		void SetBarOnlyWhenNeeded(bool fToVal) { fBarOnlyWhenNeeded = fToVal; UpdateBarReserve(); }
 
 		void SetScroll(int32_t iToScroll); // sets new scrolling; does not update scroll bar
 		void ScrollToBottom();    // set scrolling to bottom range; updates scroll bar
@@ -1659,7 +1666,7 @@ namespace C4GUI
 
 		// change style
 		void SetDecoration(bool fDrawBG, ScrollBarFacets *pToGfx, bool fAutoScroll, bool fDrawBorder=false)
-		{ fDrawBackground=fDrawBG; this->fDrawBorder=fDrawBorder; if (pClientWindow) pClientWindow->SetDecoration(pToGfx, fAutoScroll); }
+		{ fDrawBackground=fDrawBG; this->fDrawBorder=fDrawBorder; if (pClientWindow) { pClientWindow->SetDecoration(pToGfx, fAutoScroll); pClientWindow->SetBarOnlyWhenNeeded(fAutoScroll); } }
 		void SetSelectionDiabled(bool fToVal=true) { fSelectionDisabled = fToVal; }
 
 		// get head and tail list items
