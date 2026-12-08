@@ -23,9 +23,6 @@
 #include "graphics/C4Surface.h"
 #include "graphics/C4BltTransform.h"
 
-// Global Draw access pointer
-extern C4Draw *pDraw;
-
 inline void DwTo4UB(uint32_t dwClr, unsigned char (&r)[4])
 {
 	r[0] = (unsigned char)( (dwClr >> 16) & 0xff);
@@ -96,7 +93,7 @@ public:
 	static constexpr int COLOR_DEPTH_BYTES = COLOR_DEPTH / 8;
 
 	C4Draw() = default;
-	virtual ~C4Draw() { pDraw=nullptr; }
+	virtual ~C4Draw() = default;
 public:
 	C4AbstractApp * pApp; // the application
 	bool Active;                    // set if device is ready to render, etc.
@@ -231,9 +228,9 @@ protected:
 
 struct ZoomDataStackItem: public ZoomData
 {
-	ZoomDataStackItem(float newzoom) { pDraw->GetZoom(this); pDraw->SetZoom(X, Y, newzoom); }
-	ZoomDataStackItem(float X, float Y, float newzoom) { pDraw->GetZoom(this); pDraw->SetZoom(X, Y, newzoom); }
-	~ZoomDataStackItem() { pDraw->SetZoom(*this); }
+	ZoomDataStackItem(float newzoom);
+	ZoomDataStackItem(float X, float Y, float newzoom);
+	~ZoomDataStackItem();
 };
 
 bool DDrawInit(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, unsigned int iMonitor);

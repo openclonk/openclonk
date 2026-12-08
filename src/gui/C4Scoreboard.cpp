@@ -417,7 +417,7 @@ void C4ScoreboardDlg::DrawElement(C4TargetFacet &cgo)
 			const char *szText = pBrd->GetCell(iCol, iRow)->Text ? pBrd->GetCell(iCol, iRow)->Text->c_str() : nullptr;
 
 			if (szText && *szText && (iRow || iCol))
-				pDraw->TextOut(szText, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, iCol ? iX + piColWidths[iCol]/2 : iX, iY, 0xffffffff, iCol ? ACenter : ALeft);
+				Application.pDraw->TextOut(szText, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, iCol ? iX + piColWidths[iCol]/2 : iX, iY, 0xffffffff, iCol ? ACenter : ALeft);
 			iX += piColWidths[iCol];
 		}
 		iY += Application.GraphicsResource.FontRegular.GetLineHeight() + YIndent;

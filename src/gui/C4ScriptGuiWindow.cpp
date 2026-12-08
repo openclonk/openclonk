@@ -1622,7 +1622,7 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 	{
 		cgo.TargetX = 0;
 		cgo.TargetY = 0;
-		pDraw->StorePrimaryClipper();
+		Application.pDraw->StorePrimaryClipper();
 		// default: full screen clipper
 		myClippingRect = C4Rect(0, 0, cgo.Wdt * cgo.Zoom, cgo.Hgt * cgo.Zoom);
 		currentClippingRect = &myClippingRect;
@@ -1674,7 +1674,7 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 			if ((withMultipleFlag == 1) && !(style & C4ScriptGuiWindowStyleFlag::Multiple)) continue;
 		}
 		
-		pDraw->SetPrimaryClipper(currentClippingRect->x, currentClippingRect->y, currentClippingRect->Wdt, currentClippingRect->Hgt);
+		Application.pDraw->SetPrimaryClipper(currentClippingRect->x, currentClippingRect->y, currentClippingRect->Wdt, currentClippingRect->Hgt);
 
 		if (child->Draw(cgo, player, currentClippingRect))
 			oneDrawn = true;
@@ -1693,7 +1693,7 @@ bool C4ScriptGuiWindow::DrawChildren(C4TargetFacet &cgo, int32_t player, int32_t
 	
 	if (IsRoot())
 	{
-		pDraw->RestorePrimaryClipper();
+		Application.pDraw->RestorePrimaryClipper();
 	}
 
 	// restore target rectangle
@@ -1986,7 +1986,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 
 	const int32_t &backgroundColor = props[C4ScriptGuiWindowPropertyName::backgroundColor].GetInt();
 	if (backgroundColor)
-		pDraw->DrawBoxDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1.0f, outDrawBottom - 1.0f, backgroundColor);
+		Application.pDraw->DrawBoxDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1.0f, outDrawBottom - 1.0f, backgroundColor);
 
 	C4GUI::FrameDecoration *frameDecoration = props[C4ScriptGuiWindowPropertyName::frameDecoration].GetFrameDecoration();
 
@@ -2056,7 +2056,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 			Application.GraphicsResource.FontRegular.GetTextExtent(sText.c_str(), wdt, hgt, true);
 			textXOffset = float(actualDrawingWidth);
 		}
-		pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
+		Application.pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, uiZoom, cgo.Surface, outDrawX + textXOffset, outDrawY + textYOffset, 0xffffffff, alignment);
 	}
 
 
@@ -2065,22 +2065,22 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 		uint32_t frameColor = C4RGB(100, 150, 100);
 		if (currentMouseState & MouseState::Focus) frameColor = C4RGB(0, 255, 0);
 
-		pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
+		Application.pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
 		if (target || id)
 		{
 			std::string buf = FormatString("%s(%d)", target ? target->GetName() : "", id);
-			pDraw->TextOut(buf.c_str(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - Application.GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
+			Application.pDraw->TextOut(buf.c_str(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawRight, cgo.Y + outDrawBottom - Application.GraphicsResource.FontCaption.GetFontHeight(), 0xffff00ff, ARight);
 		}
 		//StdStrBuf buf2 = FormatString("(%d, %d, %d, %d)", rcBounds.x, rcBounds.y, rcBounds.Wdt, rcBounds.Hgt);
-		//pDraw->TextOut(buf2.getData(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
+		//Application.pDraw->TextOut(buf2.getData(), Application.GraphicsResource.FontCaption, 1.0, cgo.Surface, cgo.X + outDrawX + rcBounds.Wdt / 2, cgo.Y + outDrawY + +rcBounds.Hgt / 2, 0xff00ffff, ACenter);
 	}
 
 	if (::Game.ScriptGuiRoot && ::Game.ScriptGuiRoot->GetFocusedSubwindow(player) == this)
 	{
 		const DWORD focusColor = C4RGB(255, 220, 80);
-		pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1, outDrawBottom - 1, focusColor);
+		Application.pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight - 1, outDrawBottom - 1, focusColor);
 		if (outDrawWdt > 4 && outDrawHgt > 4)
-			pDraw->DrawFrameDw(cgo.Surface, outDrawX + 1, outDrawY + 1, outDrawRight - 2, outDrawBottom - 2, focusColor);
+			Application.pDraw->DrawFrameDw(cgo.Surface, outDrawX + 1, outDrawY + 1, outDrawRight - 2, outDrawBottom - 2, focusColor);
 	}
 
 	DrawChildren(cgo, player, -1, currentClippingRect);

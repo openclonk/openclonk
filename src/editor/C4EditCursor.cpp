@@ -786,11 +786,11 @@ void C4EditCursor::DrawObject(C4TargetFacet &cgo, C4Object *cobj, uint32_t selec
 			// Transform knob while dragging
 			if (DragTransform)
 			{
-				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+				Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				transform_target_sfc.X += X - X2;
 				transform_target_sfc.Y += Y - Y2;
 				Application.GraphicsResource.fctTransformKnob.Draw(transform_target_sfc);
-				pDraw->ResetBlitMode();
+				Application.pDraw->ResetBlitMode();
 			}
 		}
 	}
@@ -831,12 +831,12 @@ void C4EditCursor::Draw(C4TargetFacet &cgo)
 	}
 	// Draw drag frame
 	if (DragFrame)
-		pDraw->DrawFrameDw(cgo.Surface,
+		Application.pDraw->DrawFrameDw(cgo.Surface,
 		                               std::min(X, X2) + cgo.X - cgo.TargetX, std::min(Y, Y2) + cgo.Y - cgo.TargetY,
 		                               std::max(X, X2) + cgo.X - cgo.TargetX, std::max(Y, Y2) + cgo.Y - cgo.TargetY, 0xffffffff, line_width);
 	// Draw drag line
 	if (DragLine)
-		pDraw->DrawLineDw(cgo.Surface,
+		Application.pDraw->DrawLineDw(cgo.Surface,
 		                              X + cgo.X - cgo.TargetX, Y + cgo.Y - cgo.TargetY,
 		                              X2 + cgo.X - cgo.TargetX, Y2 + cgo.Y - cgo.TargetY, 0xffffffff, line_width);
 	// Draw drop target
@@ -850,9 +850,9 @@ void C4EditCursor::Draw(C4TargetFacet &cgo)
 	if (Mode == C4CNS_ModeDraw && has_mouse_hover && ::Console.ToolsDlg.Grade>0 && ::Console.ToolsDlg.IsGradedTool())
 	{
 		// shadow for recognition on white background/material
-		pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX + 1.0f/cgo.Zoom, Y + cgo.Y - cgo.TargetY + 1.0f / cgo.Zoom, ::Console.ToolsDlg.Grade, 0xff000000, line_width);
+		Application.pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX + 1.0f/cgo.Zoom, Y + cgo.Y - cgo.TargetY + 1.0f / cgo.Zoom, ::Console.ToolsDlg.Grade, 0xff000000, line_width);
 		// actual circle
-		pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX, Y + cgo.Y - cgo.TargetY, ::Console.ToolsDlg.Grade, 0xffffffff, line_width);
+		Application.pDraw->DrawCircleDw(cgo.Surface, X + cgo.X - cgo.TargetX, Y + cgo.Y - cgo.TargetY, ::Console.ToolsDlg.Grade, 0xffffffff, line_width);
 	}
 	// Draw creator preview
 	if (Mode == C4CNS_ModeCreateObject && has_mouse_hover && creator_def)
@@ -918,7 +918,7 @@ void C4EditCursor::DrawSelectMark(C4Facet &cgo, FLOAT_RECT frame, float width, u
 
 	const unsigned int n_vertices = sizeof(vertices) / sizeof(vertices[0]);
 
-	pDraw->PerformMultiLines(cgo.Surface, vertices, n_vertices, width, nullptr);
+	Application.pDraw->PerformMultiLines(cgo.Surface, vertices, n_vertices, width, nullptr);
 }
 
 

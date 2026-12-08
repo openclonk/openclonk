@@ -375,20 +375,20 @@ void C4Landscape::Draw(C4TargetFacet &cgo, C4FoWRegion *pLight)
 	uint32_t clrMod = 0xffffffff;
 	if (p->Modulation)
 	{
-		pDraw->ActivateBlitModulation(p->Modulation);
+		Application.pDraw->ActivateBlitModulation(p->Modulation);
 		clrMod = p->Modulation;
 	}
 	// blit landscape
 	if (Application.GraphicsSystem.Show8BitSurface == 1)
-		pDraw->Blit8Fast(p->Surface8.get(), cgo.TargetX, cgo.TargetY, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt);
+		Application.pDraw->Blit8Fast(p->Surface8.get(), cgo.TargetX, cgo.TargetY, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt);
 	else if (Application.GraphicsSystem.Show8BitSurface == 2)
-		pDraw->Blit8Fast(p->Surface8Bkg.get(), cgo.TargetX, cgo.TargetY, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt);
+		Application.pDraw->Blit8Fast(p->Surface8Bkg.get(), cgo.TargetX, cgo.TargetY, cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt);
 	else if (p->pLandscapeRender)
 	{
 		DoRelights();
 		p->pLandscapeRender->Draw(cgo, pLight, clrMod);
 	}
-	if (p->Modulation) pDraw->DeactivateBlitModulation();
+	if (p->Modulation) Application.pDraw->DeactivateBlitModulation();
 }
 
 bool C4Landscape::DoRelights()
@@ -2351,7 +2351,7 @@ bool C4Landscape::P::MapToSurface(C4Landscape *d, const CSurface8 &sfcMap, const
 	// assign clipper
 	Surface8->Clip(iToX, iToY, iToX + iToWdt - 1, iToY + iToHgt - 1);
 	Surface8Bkg->Clip(iToX, iToY, iToX + iToWdt - 1, iToY + iToHgt - 1);
-	pDraw->NoPrimaryClipper();
+	Application.pDraw->NoPrimaryClipper();
 
 	// Enlarge map segment for chunky rim
 	iMapX -= 2 + MaterialMap.max_shape_width / MapZoom;
@@ -3626,7 +3626,7 @@ bool C4Landscape::DrawChunks(int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, i
 	// assign clipper
 	p->Surface8->Clip(BoundingBox.x, BoundingBox.y, BoundingBox.x + BoundingBox.Wdt, BoundingBox.y + BoundingBox.Hgt);
 	p->Surface8Bkg->Clip(BoundingBox.x, BoundingBox.y, BoundingBox.x + BoundingBox.Wdt, BoundingBox.y + BoundingBox.Hgt);
-	pDraw->NoPrimaryClipper();
+	Application.pDraw->NoPrimaryClipper();
 
 	// draw all chunks
 	int32_t x, y;

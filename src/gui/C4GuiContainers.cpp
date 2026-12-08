@@ -302,9 +302,9 @@ namespace C4GUI
 		C4Rect &rcClipArea = (IsComponentOutsideClientArea() ? GetBounds() : GetClientRect());
 		// clip to window area
 		int clx1, cly1, clx2, cly2;
-		pDraw->GetPrimaryClipper(clx1, cly1, clx2, cly2);
+		Application.pDraw->GetPrimaryClipper(clx1, cly1, clx2, cly2);
 		float nclx1 = cgo.TargetX+rcClipArea.x, ncly1 = cgo.TargetY+rcClipArea.y, nclx2 = cgo.TargetX+rcClipArea.x+rcClipArea.Wdt-1, ncly2 = cgo.TargetY+rcClipArea.y+rcClipArea.Hgt-1;
-		pDraw->SubPrimaryClipperZoomed(nclx1, ncly1, nclx2, ncly2);
+		Application.pDraw->SubPrimaryClipperZoomed(nclx1, ncly1, nclx2, ncly2);
 		// update target area
 		cgo.TargetX += rcClientRect.x; cgo.TargetY += rcClientRect.y;
 		// draw contents
@@ -312,7 +312,7 @@ namespace C4GUI
 		// reset target area
 		cgo.TargetX -= rcClientRect.x; cgo.TargetY -= rcClientRect.y;
 		// reset clipper
-		pDraw->SetPrimaryClipper(clx1, cly1, clx2, cly2);
+		Application.pDraw->SetPrimaryClipper(clx1, cly1, clx2, cly2);
 	}
 
 	Window::Window() : Container()
@@ -668,7 +668,7 @@ namespace C4GUI
 		// draw background
 		if (dwBackClr != 0xffffffff)
 		{
-			pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, dwBackClr);
+			Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, dwBackClr);
 		}
 		// draw title label
 		int32_t iBorderYOff = 0;
@@ -681,7 +681,7 @@ namespace C4GUI
 			pTitleFont->GetTextExtent(sTitle.c_str()
 , iTitleGapWdt, iTitleGapX, true);
 			iTitleGapX = 7; iTitleGapWdt += 4;
-			pDraw->TextOut(sTitle.c_str()
+			Application.pDraw->TextOut(sTitle.c_str()
 , *pTitleFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.x+iTitleGapX+2, cgo.TargetY+rcBounds.y, dwTitleClr);
 		}
 		// draw frame
@@ -692,17 +692,17 @@ namespace C4GUI
 			{
 				for (int i=0; i<2; ++i)
 				{
-					pDraw->DrawLineDw(cgo.Surface, (float) x1+i, (float)y1, (float)(x1+i), (float)(y2-1), dwFrameClr); // left
-					pDraw->DrawLineDw(cgo.Surface, (float) (x1+2), (float)(y1+i), (float)(x1+iTitleGapX), (float)(y1+i), dwFrameClr); // top - left side
-					pDraw->DrawLineDw(cgo.Surface, (float) (x1+iTitleGapX+iTitleGapWdt), (float)(y1+i), (float)(x2-3), (float)(y1+i), dwFrameClr); // top - right side
-					pDraw->DrawLineDw(cgo.Surface, (float) (x2-1-i), (float)y1, (float)(x2-1-i), (float)(y2-1), dwFrameClr); // right
-					pDraw->DrawLineDw(cgo.Surface, (float) (x1+2), (float)(y2-1-i), (float)(x2-3), (float)(y2-1-i), dwFrameClr); // bottom
+					Application.pDraw->DrawLineDw(cgo.Surface, (float) x1+i, (float)y1, (float)(x1+i), (float)(y2-1), dwFrameClr); // left
+					Application.pDraw->DrawLineDw(cgo.Surface, (float) (x1+2), (float)(y1+i), (float)(x1+iTitleGapX), (float)(y1+i), dwFrameClr); // top - left side
+					Application.pDraw->DrawLineDw(cgo.Surface, (float) (x1+iTitleGapX+iTitleGapWdt), (float)(y1+i), (float)(x2-3), (float)(y1+i), dwFrameClr); // top - right side
+					Application.pDraw->DrawLineDw(cgo.Surface, (float) (x2-1-i), (float)y1, (float)(x2-1-i), (float)(y2-1), dwFrameClr); // right
+					Application.pDraw->DrawLineDw(cgo.Surface, (float) (x1+2), (float)(y2-1-i), (float)(x2-3), (float)(y2-1-i), dwFrameClr); // bottom
 				}
 			}
 			else
 			{
-				pDraw->DrawFrameDw(cgo.Surface, x1, y1, x2, (y2-1), dwFrameClr);
-				pDraw->DrawFrameDw(cgo.Surface, (x1+1), (y1+1), (x2-1), (y2-2), dwFrameClr);
+				Application.pDraw->DrawFrameDw(cgo.Surface, x1, y1, x2, (y2-1), dwFrameClr);
+				Application.pDraw->DrawFrameDw(cgo.Surface, (x1+1), (y1+1), (x2-1), (y2-2), dwFrameClr);
 			}
 		}
 		else

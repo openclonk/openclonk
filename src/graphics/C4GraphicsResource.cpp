@@ -208,7 +208,7 @@ bool C4GraphicsResource::Init()
 	{
 		// Pre-load all shader files
 		Files.PreCacheEntries(C4CFN_ShaderFiles);
-		if (!pGL->InitShaders(&Files))
+		if (!Application.pGL->InitShaders(&Files))
 		{
 			LogFatal(LoadResStr("IDS_ERR_GFX_INITSHADERS"));
 			return false;

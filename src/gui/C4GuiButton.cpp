@@ -91,9 +91,9 @@ namespace C4GUI
 		// draw selection highlight
 		if (fEnabled) if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 			{
-				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+				Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				Application.GraphicsResource.fctButtonHighlight.DrawX(cgo.Surface, x0+5, y0+3, rcBounds.Wdt-10, rcBounds.Hgt-6);
-				pDraw->ResetBlitMode();
+				Application.pDraw->ResetBlitMode();
 			}
 		// draw text
 		int32_t iTextHgt = rcBounds.Hgt-2;
@@ -104,7 +104,7 @@ namespace C4GUI
 		    Application.GraphicsResource.CaptionFont) :
 				   Application.GraphicsResource.TitleFont);
 		iTextHgt = rUseFont.GetFontHeight();
-		pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4GUI_ButtonFontClr, ACenter, true);
+		Application.pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, (x0+x1)/2 + iTxtOff, (y0+y1-iTextHgt)/2 + iTxtOff, C4GUI_ButtonFontClr, ACenter, true);
 	}
 
 	bool Button::KeyButtonDown()
@@ -210,9 +210,9 @@ namespace C4GUI
 		// draw selection highlight
 		if (fEnabled) if (fHighlight || HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 			{
-				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+				Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
-				pDraw->ResetBlitMode();
+				Application.pDraw->ResetBlitMode();
 			}
 		// draw the icon
 		if (fHasClr && fctIcon.Surface) fctIcon.Surface->SetClr(dwClr);
@@ -220,15 +220,15 @@ namespace C4GUI
 		// "button" down?
 		if (fEnabled) if (fDown || fHighlight)
 			{
-				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+				Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
-				pDraw->ResetBlitMode();
+				Application.pDraw->ResetBlitMode();
 			}
 		// some icon buttons have captions. draw caption below button
 		if (!sText.empty())
 		{
 			CStdFont &rUseFont = pCustomFont ? *pCustomFont : Application.GraphicsResource.TextFont;
-			pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, x0+rcBounds.Wdt/2, y0+rcBounds.Hgt, pCustomFont ? dwCustomFontClr : C4GUI_CaptionFontClr, ACenter);
+			Application.pDraw->TextOut(sText.c_str(), rUseFont, 1.0f, cgo.Surface, x0+rcBounds.Wdt/2, y0+rcBounds.Hgt, pCustomFont ? dwCustomFontClr : C4GUI_CaptionFontClr, ACenter);
 		}
 	}
 
@@ -272,9 +272,9 @@ namespace C4GUI
 		// draw selection highlight
 		if (fEnabled) if (HasDrawFocus() || (fMouseOver && IsInActiveDlg(false)))
 			{
-				pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+				Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 				Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
-				pDraw->ResetBlitMode();
+				Application.pDraw->ResetBlitMode();
 			}
 		// draw the arrow - down if pressed
 		int32_t iFctIdx = eDir;
@@ -329,14 +329,14 @@ namespace C4GUI
 
 		{
 			CStdFont *pUseFont = pFont ? pFont : &(Application.GraphicsResource.GetFontByHeight(rcBounds.Hgt, &fFontZoom));
-			pDraw->TextOut(sText.c_str(), *pUseFont, fFontZoom, cgo.Surface, (int)(x0+iTxtOffX), (int)(y0+iTxtOffY), dwTextClr, byTxtAlign, true);
+			Application.pDraw->TextOut(sText.c_str(), *pUseFont, fFontZoom, cgo.Surface, (int)(x0+iTxtOffX), (int)(y0+iTxtOffY), dwTextClr, byTxtAlign, true);
 		}
 		/*
 		if (fEnabled) if (fMouseOver && IsInActiveDlg(false))
 		  {
-		  pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+		  Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 		  GetRes()->fctButtonHighlight.DrawXFloat(cgo.Surface, x0, y0, rcfDrawBounds.right-rcfDrawBounds.left, rcfDrawBounds.bottom-rcfDrawBounds.top);
-		  pDraw->ResetBlitMode();
+		  Application.pDraw->ResetBlitMode();
 		  }*/
 	}
 

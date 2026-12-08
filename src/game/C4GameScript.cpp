@@ -2391,7 +2391,7 @@ static long FnReloadParticle(C4PropList * _this, C4String *szParticleName)
 
 static bool FnSetGamma(C4PropList * _this, long iRed, long iGreen, long iBlue, long iRampIndex)
 {
-	pDraw->SetGamma(float(iRed) / 100,
+	Application.pDraw->SetGamma(float(iRed) / 100,
 	                float(iGreen) / 100,
 	                float(iBlue) / 100,
 	                iRampIndex);

@@ -36,7 +36,7 @@ std::list<CStdGLCtx*> CStdGLCtx::contexts;
 
 void CStdGLCtx::SelectCommon()
 {
-	pGL->pCurrCtx = this;
+	Application.pGL->pCurrCtx = this;
 	// set some default states
 	glDisable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LESS);
@@ -104,7 +104,7 @@ void CStdGLCtx::Clear(bool multisample_change)
 bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 {
 	// safety
-	if (!pGL) return false;
+	if (!Application.pGL) return false;
 	// store window
 	this->pWindow = pWindow;
 #ifdef OC_PLATFORM_WEB
@@ -112,8 +112,8 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
 	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) ||
 	    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0))
-		return pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).c_str());
-	pGL->Workarounds.ForceSoftwareTransform = true;
+		return Application.pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).c_str());
+	Application.pGL->Workarounds.ForceSoftwareTransform = true;
 #endif
 	ctx = SDL_GL_CreateContext(pWindow->window);
 #ifndef OC_PLATFORM_WEB
@@ -137,13 +137,13 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-		pGL->Workarounds.ForceSoftwareTransform = true;
+		Application.pGL->Workarounds.ForceSoftwareTransform = true;
 		ctx = SDL_GL_CreateContext(pWindow->window);
 	}
 #endif
 	if (!ctx)
 	{
-		return pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());
+		return Application.pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());
 	}
 	// No luck at all?
 	if (!Select(true)) return false;
@@ -152,14 +152,14 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 	const int swap_interval = (!Application.Unthrottled && Config.Graphics.VSync) ? 1 : 0;
 	if (swap_interval != 0)
 	{
-		pGL->VSyncActive = SDL_GL_SetSwapInterval(swap_interval);
-		if (!pGL->VSyncActive)
+		Application.pGL->VSyncActive = SDL_GL_SetSwapInterval(swap_interval);
+		if (!Application.pGL->VSyncActive)
 			SDL_GL_SetSwapInterval(0);
 	}
 	else
 	{
 		SDL_GL_SetSwapInterval(0);
-		pGL->VSyncActive = false;
+		Application.pGL->VSyncActive = false;
 	}
 
 	this_context = contexts.insert(contexts.end(), this);
@@ -169,13 +169,13 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 bool CStdGLCtx::Select(bool verbose)
 {
 	if (!SDL_GL_MakeCurrent(pWindow->window, static_cast<SDL_GLContext>(ctx)))
-		return pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).c_str());
+		return Application.pGL->Error(FormatString("SDL_GL_MakeCurrent: %s", SDL_GetError()).c_str());
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
 	// however, the wrong size might have been assumed
-	if (!pGL->UpdateClipper())
+	if (!Application.pGL->UpdateClipper())
 	{
-		if (verbose) pGL->Error("  gl: UpdateClipper failed");
+		if (verbose) Application.pGL->Error("  gl: UpdateClipper failed");
 		return false;
 	}
 	// success
@@ -184,15 +184,15 @@ bool CStdGLCtx::Select(bool verbose)
 
 void CStdGLCtx::Deselect()
 {
-	if (pGL && pGL->pCurrCtx == this)
+	if (Application.pGL && Application.pGL->pCurrCtx == this)
 	{
 		if (CurrentProgram != 0)
 		{
 			glUseProgram(0);
 			CurrentProgram = 0;
 		}
-		pGL->pCurrCtx = 0;
-		pGL->RenderTarget = 0;
+		Application.pGL->pCurrCtx = 0;
+		Application.pGL->RenderTarget = 0;
 	}
 }
 
@@ -238,7 +238,7 @@ void CStdGLCtxQt::Clear(bool multisample_change)
 
 bool CStdGLCtxQt::Init(C4Window *window, C4AbstractApp *app)
 {
-	if (!pGL) return false;
+	if (!Application.pGL) return false;
 	pWindow = window;
 
 	if (!pWindow->glwidget)
@@ -280,9 +280,9 @@ bool CStdGLCtxQt::Select(bool verbose)
 	SelectCommon();
 	// update clipper - might have been done by UpdateSize
 	// however, the wrong size might have been assumed
-	if (!pGL->UpdateClipper())
+	if (!Application.pGL->UpdateClipper())
 	{
-		if (verbose) pGL->Error("  gl: UpdateClipper failed");
+		if (verbose) Application.pGL->Error("  gl: UpdateClipper failed");
 		return false;
 	}
 	// success
@@ -291,7 +291,7 @@ bool CStdGLCtxQt::Select(bool verbose)
 
 void CStdGLCtxQt::Deselect()
 {
-	if (pGL && pGL->pCurrCtx == this && CurrentProgram != 0)
+	if (Application.pGL && Application.pGL->pCurrCtx == this && CurrentProgram != 0)
 	{
 		glUseProgram(0);
 		CurrentProgram = 0;
@@ -303,10 +303,10 @@ void CStdGLCtxQt::Deselect()
 		// done automatically
 		/* pWindow->glwidget->doneCurrent(); */
 	}
-	if (pGL && pGL->pCurrCtx == this)
+	if (Application.pGL && Application.pGL->pCurrCtx == this)
 	{
-		pGL->pCurrCtx = nullptr;
-		pGL->RenderTarget = nullptr;
+		Application.pGL->pCurrCtx = nullptr;
+		Application.pGL->RenderTarget = nullptr;
 	}
 }
 

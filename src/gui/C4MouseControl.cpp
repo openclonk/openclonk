@@ -299,7 +299,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 	wdt *= zoom;
 
 	ZoomData GuiZoom;
-	pDraw->GetZoom(&GuiZoom);
+	Application.pDraw->GetZoom(&GuiZoom);
 
 	// Hidden
 	if (!Visible || !fMouseOwned) return;
@@ -367,7 +367,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			float XDraw, YDraw, ZoomDraw;
 			if (fIsGameZoom)
 			{
-				pDraw->SetZoom(GameZoom);
+				Application.pDraw->SetZoom(GameZoom);
 				XDraw = GameX; YDraw = GameY;
 				ZoomDraw = 1.0f;
 			}
@@ -398,18 +398,18 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			else
 			{
 				// draw in special modulation mode
-				pDraw->SetBlitMode(C4GFXBLIT_MOD2);
+				Application.pDraw->SetBlitMode(C4GFXBLIT_MOD2);
 				// draw DragImage in red or green, according to the phase to be used
-				pDraw->ActivateBlitModulation((Drag == C4MC_Drag_Script) ? 0x7fffffff : (/*DragImagePhase*/false ? 0x8f7f0000 : 0x1f007f00));
+				Application.pDraw->ActivateBlitModulation((Drag == C4MC_Drag_Script) ? 0x7fffffff : (/*DragImagePhase*/false ? 0x8f7f0000 : 0x1f007f00));
 
 				DragImageDef->Draw(ccgo, false, pPlayer ? pPlayer->ColorDw : 0xff0000ff, nullptr, 0, 0, nullptr);
 
 				// reset color
-				pDraw->DeactivateBlitModulation();
-				pDraw->SetBlitMode(0);
+				Application.pDraw->DeactivateBlitModulation();
+				Application.pDraw->SetBlitMode(0);
 			}
 
-			if (fIsGameZoom) pDraw->SetZoom(GuiZoom);
+			if (fIsGameZoom) Application.pDraw->SetZoom(GuiZoom);
 			// reset cursor hotspot offset for script drawing
 			iOffsetX = wdt/2;
 			iOffsetY = hgt/2;
@@ -755,7 +755,7 @@ void C4MouseControl::UpdateFogOfWar()
 	FogOfWar=false;
 	// Check for fog of war
 	// TODO: Check C4FoWRegion... should maybe be passed as a parameter?
-	// pDraw->GetFoW() might not be current at this time.
+	// Application.pDraw->GetFoW() might not be current at this time.
 	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */GameX<0 || GameY<0 || int32_t(GameX)>=::Landscape.GetWidth() || int32_t(GameY)>=::Landscape.GetHeight())
 	{
 		FogOfWar=true;

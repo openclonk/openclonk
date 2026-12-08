@@ -1760,7 +1760,7 @@ std::set<std::string> StdMeshMatManager::Parse(const char* mat_script, const cha
 
 #ifndef USE_CONSOLE
 			// To Gfxspecific setup of the material; choose working techniques
-			if (!pDraw->PrepareMaterial(*this, loader, Materials[material_name]))
+			if (!Application.pDraw->PrepareMaterial(*this, loader, Materials[material_name]))
 			{
 				Materials.erase(material_name);
 				ctx.Error(std::string("No working technique for material '") + material_name + "'");

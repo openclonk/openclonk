@@ -296,14 +296,14 @@ namespace C4GUI
 		             y0 = cgo.TargetY + rcBounds.y + iTopOff,
 		                  x1 = cgo.TargetX + rcBounds.x + rcBounds.Wdt - 1,
 		                       y1 = cgo.TargetY + rcBounds.y + rcBounds.Hgt - 1;
-		if (fDrawTop) pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x1,(float)y0, C4GUI_BorderColor1 | dwAlpha);
-		if (fDrawLeft) pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x0,(float)y1, C4GUI_BorderColor1 | dwAlpha);
-		if (fDrawTop) pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x1-1),(float)(y0+1), C4GUI_BorderColor2 | dwAlpha);
-		if (fDrawLeft) pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x0+1),(float)(y1-1), C4GUI_BorderColor2 | dwAlpha);
-		pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y1,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
-		pDraw->DrawLineDw(cgo.Surface, (float)x1,(float)y0,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
-		pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y1-1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
-		pDraw->DrawLineDw(cgo.Surface, (float)(x1-1),(float)(y0+1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
+		if (fDrawTop) Application.pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x1,(float)y0, C4GUI_BorderColor1 | dwAlpha);
+		if (fDrawLeft) Application.pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y0,(float)x0,(float)y1, C4GUI_BorderColor1 | dwAlpha);
+		if (fDrawTop) Application.pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x1-1),(float)(y0+1), C4GUI_BorderColor2 | dwAlpha);
+		if (fDrawLeft) Application.pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y0+1),(float)(x0+1),(float)(y1-1), C4GUI_BorderColor2 | dwAlpha);
+		Application.pDraw->DrawLineDw(cgo.Surface, (float)x0,(float)y1,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
+		Application.pDraw->DrawLineDw(cgo.Surface, (float)x1,(float)y0,(float)x1,(float)y1, C4GUI_BorderColor3 | dwAlpha);
+		Application.pDraw->DrawLineDw(cgo.Surface, (float)(x0+1),(float)(y1-1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
+		Application.pDraw->DrawLineDw(cgo.Surface, (float)(x1-1),(float)(y0+1),(float)(x1-1),(float)(y1-1), C4GUI_BorderColor1 | dwAlpha);
 	}
 
 	// Draw a piece of a bar. The pieces of a bar are cut from one image. When drawn zoomed (e.g. by
@@ -313,11 +313,11 @@ namespace C4GUI
 	{
 		if (!fct.Surface || fct.Wdt <= 0 || fct.Hgt <= 0 || wdt <= 0) return;
 		ZoomData zoom;
-		pDraw->GetZoom(&zoom);
+		Application.pDraw->GetZoom(&zoom);
 		const float scale = zoom.Zoom * wdt / fct.Wdt;
 		const float inset = (std::fabs(scale - 1.0f) > 0.001f && fct.Wdt > 1) ? 0.5f : 0.0f;
 		const float left = inset_left ? inset : 0.0f, right = inset_right ? inset : 0.0f;
-		pDraw->Blit(fct.Surface, float(fct.X) + left, float(fct.Y), float(fct.Wdt) - left - right, float(fct.Hgt), target, x, y, wdt, hgt, true);
+		Application.pDraw->Blit(fct.Surface, float(fct.X) + left, float(fct.Y), float(fct.Wdt) - left - right, float(fct.Hgt), target, x, y, wdt, hgt, true);
 	}
 
 	// Draw the end piece of a bar ending at x_right. Only its last show_length columns are outside
@@ -524,11 +524,11 @@ namespace C4GUI
 
 		// Draw the cursor with the GUI zoom only, because the cursor position is in GUI coordinates.
 		ZoomData GuiZoom;
-		pDraw->GetZoom(&GuiZoom);
+		Application.pDraw->GetZoom(&GuiZoom);
 		const ZoomData oldZoom = GuiZoom;
 		GuiZoom.X = GuiZoom.Y = 0.0f;
 		GuiZoom.Zoom = Screen::GetScreenS() ? Screen::GetScreenS()->GetZoom() : 1.0f;
-		pDraw->SetZoom(GuiZoom);
+		Application.pDraw->SetZoom(GuiZoom);
 
 		int32_t iOffsetX = -Application.GraphicsResource.fctMouseCursor.Wdt/2;
 		int32_t iOffsetY = -Application.GraphicsResource.fctMouseCursor.Hgt/2;
@@ -548,7 +548,7 @@ namespace C4GUI
 		}
 
 		// And restore old zoom settings.
-		pDraw->SetZoom(oldZoom);
+		Application.pDraw->SetZoom(oldZoom);
 	}
 
 	void CMouse::ReleaseElements()
@@ -796,7 +796,7 @@ namespace C4GUI
 					Application.GraphicsSystem.pLoaderScreen->Draw(cgo, C4LoaderScreen::Flag::BACKGROUND);
 				else
 					// loader not yet loaded: black BG
-					pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt+1, cgo.Hgt+1, 0x00000000);
+					Application.pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt+1, cgo.Hgt+1, 0x00000000);
 			}
 		}
 		// draw contents (if GUI-gfx are loaded, which is assumed in GUI-drawing-functions)
@@ -1071,10 +1071,10 @@ namespace C4GUI
 			if (y < cgo.Y+cgo.TargetY+tHgt+5) tY = std::min<int32_t>(y+5, cgo.TargetY+cgo.Hgt-tHgt); else tY = y-tHgt-5;
 			tX = Clamp<int32_t>(x-tWdt/2, cgo.TargetX+cgo.X, cgo.TargetX+cgo.Wdt-tWdt);
 			// draw tooltip box
-			pDraw->DrawBoxDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-2, C4GUI_ToolTipBGColor);
-			pDraw->DrawFrameDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-1, C4GUI_ToolTipFrameColor);
+			Application.pDraw->DrawBoxDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-2, C4GUI_ToolTipBGColor);
+			Application.pDraw->DrawFrameDw(cgo.Surface, tX,tY,tX+tWdt-1,tY+tHgt-1, C4GUI_ToolTipFrameColor);
 			// draw tooltip
-			pDraw->TextOut(sText.c_str()
+			Application.pDraw->TextOut(sText.c_str()
 , *pUseFont, 1.0f, cgo.Surface, tX+3,tY+1, C4GUI_ToolTipColor, ALeft);
 			// while there's a tooltip, redraw the bg, because it might overlap
 			Application.GraphicsSystem.InvalidateBg();

@@ -48,7 +48,6 @@ const int ALeft=0,ACenter=1,ARight=2;
 #ifndef USE_CONSOLE
 class CStdGL;
 class CStdGLCtx;
-extern CStdGL *pGL;
 #endif
 
 const int C4SF_Tileable = 1;

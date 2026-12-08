@@ -99,15 +99,12 @@ CStdGL::CStdGL():
 {
 	GenericVBOs[0] = 0;
 	Default();
-	// global ptr
-	pGL = this;
 	lines_tex = 0;
 }
 
 CStdGL::~CStdGL()
 {
 	Clear();
-	pGL=nullptr;
 }
 
 void CStdGL::Clear()
@@ -944,8 +941,6 @@ bool CStdGL::CheckGLError(const char *szAtOp)
 	LogF("GL error with %s: %d - %s", szAtOp, err, GLErrorString(err));
 	return false;
 }
-
-CStdGL *pGL=nullptr;
 
 bool CStdGL::OnResolutionChanged(unsigned int iXRes, unsigned int iYRes)
 {

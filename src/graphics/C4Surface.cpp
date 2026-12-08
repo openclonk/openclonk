@@ -55,7 +55,7 @@ C4Surface::C4Surface(C4AbstractApp * pApp, C4Window * pWindow):
 	this->pWindow=pWindow;
 	// create rendering context
 #ifndef USE_CONSOLE
-	pCtx = pGL->CreateContext(pWindow, pApp);
+	pCtx = Application.pGL->CreateContext(pWindow, pApp);
 #endif
 	// reset clipping
 	NoClip();
@@ -160,9 +160,9 @@ bool C4Surface::Create(int iWdt, int iHgt, int iFlags)
 	// check size
 #if defined(OC_PLATFORM_WEB) && !defined(USE_CONSOLE)
 	if (iWdt <= 0 || iHgt <= 0) return false;
-	if (pDraw && (iWdt > pDraw->MaxTexSize || iHgt > pDraw->MaxTexSize))
+	if (Application.pDraw && (iWdt > Application.pDraw->MaxTexSize || iHgt > Application.pDraw->MaxTexSize))
 	{
-		LogF("  gl: Cannot allocate %dx%d surface (texture limit %d)", iWdt, iHgt, pDraw->MaxTexSize);
+		LogF("  gl: Cannot allocate %dx%d surface (texture limit %d)", iWdt, iHgt, Application.pDraw->MaxTexSize);
 		return false;
 	}
 #else
@@ -170,12 +170,12 @@ bool C4Surface::Create(int iWdt, int iHgt, int iFlags)
 #endif
 	Wdt=iWdt; Hgt=iHgt;
 	// create texture: check gfx system
-	if (!pDraw) return false;
-	if (!pDraw->DeviceReady()) return false;
+	if (!Application.pDraw) return false;
+	if (!Application.pDraw->DeviceReady()) return false;
 
 	// store color format that will be used
 #ifndef USE_CONSOLE
-	Format=pGL->sfcFmt;
+	Format=Application.pGL->sfcFmt;
 #endif
 	// create texture
 	iTexSize = std::max(iWdt, iHgt);
@@ -198,8 +198,8 @@ bool C4Surface::CreateFromPixels(int iWdt, int iHgt, int iFlags, const uint32_t 
 	Clear(); Default();
 	if (!iWdt || !iHgt || !pPixels) return false;
 	Wdt = iWdt; Hgt = iHgt;
-	if (!pDraw) return false;
-	if (!pDraw->DeviceReady()) return false;
+	if (!Application.pDraw) return false;
+	if (!Application.pDraw->DeviceReady()) return false;
 #ifdef USE_CONSOLE
 	// In console/headless mode there is no GL texture; retain pixels in CPU lock buffer
 	iTexSize = std::max(iWdt, iHgt);
@@ -209,7 +209,7 @@ bool C4Surface::CreateFromPixels(int iWdt, int iHgt, int iFlags, const uint32_t 
 		memcpy(texture->texLock.pBits.get(), pPixels, static_cast<size_t>(iWdt) * iHgt * sizeof(uint32_t));
 	}
 #else
-	Format = pGL->sfcFmt;
+	Format = Application.pGL->sfcFmt;
 	iTexSize = std::max(iWdt, iHgt);
 	// Upload decoded pixels directly in a single glTexImage2D + single glGenerateMipmap
 	// without allocating/zeroing a temporary lock buffer or doing a redundant glTexSubImage2D.
@@ -228,7 +228,7 @@ bool C4Surface::Copy(C4Surface &fromSfc)
 	// Create surface (TODO: copy flags)
 	if (!Create(fromSfc.Wdt, fromSfc.Hgt)) return false;
 	// Blit copy
-	if (!pDraw->BlitSurface(&fromSfc, this, 0, 0, false))
+	if (!Application.pDraw->BlitSurface(&fromSfc, this, 0, 0, false))
 		{ Clear(); return false; }
 	// Success
 	return true;
@@ -351,9 +351,9 @@ bool C4Surface::PageFlip(C4Rect *pSrcRt, C4Rect *pDstRt)
 	if (!fPrimary)
 		return false;
 	// call from gfx thread only!
-	if (!pDraw->pApp || !pDraw->pApp->AssertMainThread()) return false;
+	if (!Application.pDraw->pApp || !Application.pDraw->pApp->AssertMainThread()) return false;
 #ifndef USE_CONSOLE
-	pDraw->pApp->OnBeforePageFlip(this);
+	Application.pDraw->pApp->OnBeforePageFlip(this);
 	return pCtx->PageFlip();
 #endif
 	return true;
@@ -584,12 +584,12 @@ uint32_t C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 			// otherwise, it's a ColorByOwner-pixel: adjust the color
 			if (fApplyModulation)
 			{
-				if (pDraw->dwBlitMode & C4GFXBLIT_CLRSFC_MOD2)
+				if (Application.pDraw->dwBlitMode & C4GFXBLIT_CLRSFC_MOD2)
 					ModulateClrMOD2(dwPix, ClrByOwnerClr);
 				else
 					ModulateClr(dwPix, ClrByOwnerClr);
-				if (pDraw->BlitModulated && !(pDraw->dwBlitMode & C4GFXBLIT_CLRSFC_OWNCLR))
-					ModulateClr(dwPix, pDraw->BlitModulateClr);
+				if (Application.pDraw->BlitModulated && !(Application.pDraw->dwBlitMode & C4GFXBLIT_CLRSFC_OWNCLR))
+					ModulateClr(dwPix, Application.pDraw->BlitModulateClr);
 			}
 			else
 				ModulateClr(dwPix, ClrByOwnerClr);
@@ -605,12 +605,12 @@ uint32_t C4Surface::GetPixDw(int iX, int iY, bool fApplyModulation)
 	{
 		// single main surface
 		// apply color modulation if desired
-		if (fApplyModulation && pDraw->BlitModulated)
+		if (fApplyModulation && Application.pDraw->BlitModulated)
 		{
-			if (pDraw->dwBlitMode & C4GFXBLIT_MOD2)
-				ModulateClrMOD2(dwPix, pDraw->BlitModulateClr);
+			if (Application.pDraw->dwBlitMode & C4GFXBLIT_MOD2)
+				ModulateClrMOD2(dwPix, Application.pDraw->BlitModulateClr);
 			else
-				ModulateClr(dwPix, pDraw->BlitModulateClr);
+				ModulateClr(dwPix, Application.pDraw->BlitModulateClr);
 		}
 	}
 	// return pixel value
@@ -655,7 +655,7 @@ bool C4Surface::BltPix(int iX, int iY, C4Surface *sfcSource, int iSrcX, int iSrc
 	}
 	else
 	{
-		if (pDraw->dwBlitMode & C4GFXBLIT_ADDITIVE)
+		if (Application.pDraw->dwBlitMode & C4GFXBLIT_ADDITIVE)
 			BltAlphaAdd(*pPix32, srcPix);
 		else
 			BltAlpha(*pPix32, srcPix);
@@ -699,8 +699,8 @@ C4TexRef::C4TexRef(int iSizeX, int iSizeY, int iFlags, const void *initial_pixel
 	// add to texture manager
 	Application.TexMgr.RegTex(this);
 	// create texture: check ddraw
-	if (!pDraw) return;
-	if (!pDraw->DeviceReady()) return;
+	if (!Application.pDraw) return;
+	if (!Application.pDraw->DeviceReady()) return;
 	// create it!
 	// Reserve video memory (and upload initial pixels directly if provided)
 	CreateTexture(initial_pixels);
@@ -713,7 +713,7 @@ C4TexRef::C4TexRef(int iSizeX, int iSizeY, int iFlags, const void *initial_pixel
 #else
 	const int deferredLockFlags = C4SF_Unlocked;
 #endif
-	if ((iFlags & deferredLockFlags) == 0 && pDraw)
+	if ((iFlags & deferredLockFlags) == 0 && Application.pDraw)
 	{
 		texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(iSizeX) * iSizeY * C4Draw::COLOR_DEPTH_BYTES);
 		texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
@@ -729,9 +729,9 @@ C4TexRef::~C4TexRef()
 	fIntLock=false;
 	// free texture
 #ifndef USE_CONSOLE
-	if (pGL && pGL->pCurrCtx) glDeleteTextures(1, &texName);
+	if (Application.pGL && Application.pGL->pCurrCtx) glDeleteTextures(1, &texName);
 #endif
-	if (pDraw) texLock.pBits = nullptr;
+	if (Application.pDraw) texLock.pBits = nullptr;
 	// remove from texture manager
 	Application.TexMgr.UnregTex(this);
 }
@@ -750,7 +750,7 @@ void C4TexRef::CreateTexture(const void *initial_pixels)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, fTileable ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, fMipMap ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR);
-	const bool use_gles = pGL && pGL->IsGLES;
+	const bool use_gles = Application.pGL && Application.pGL->IsGLES;
 	if (initial_pixels) glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 	if (use_gles)
 	{
@@ -833,7 +833,7 @@ bool C4TexRef::Lock()
 	LockSize.x = LockSize.y = 0;
 	// lock
 #ifndef USE_CONSOLE
-	if (pGL && pGL->IsGLES)
+	if (Application.pGL && Application.pGL->IsGLES)
 	{
 		if (!texName) return false;
 		texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
@@ -845,7 +845,7 @@ bool C4TexRef::Lock()
 #ifndef OC_PLATFORM_WEB
 	if (texName)
 	{
-		if (!pGL->pCurrCtx) return false;
+		if (!Application.pGL->pCurrCtx) return false;
 		// get texture
 		texLock.pBits = std::make_unique<unsigned char[]>(static_cast<size_t>(iSizeX) * iSizeY * C4Draw::COLOR_DEPTH_BYTES);
 		texLock.Pitch = iSizeX * C4Draw::COLOR_DEPTH_BYTES;
@@ -864,11 +864,11 @@ void C4TexRef::Unlock()
 	// locked?
 	if (!texLock.pBits || fIntLock) return;
 #ifndef USE_CONSOLE
-			if (!pGL->pCurrCtx)
+			if (!Application.pGL->pCurrCtx)
 			{
 //      BREAKPOINT_HERE;
-				assert(pGL->pMainCtx);
-				pGL->pMainCtx->Select();
+				assert(Application.pGL->pMainCtx);
+				Application.pGL->pMainCtx->Select();
 			}
 
 			const bool fMipMap = (iFlags & C4SF_MipMap) != 0;
@@ -877,7 +877,7 @@ void C4TexRef::Unlock()
 
 			// reuse the existing texture
 			glBindTexture(GL_TEXTURE_2D, texName);
-			if (pGL->IsGLES)
+			if (Application.pGL->IsGLES)
 			{
 				if (!texName) return;
 				const size_t rowBytes = static_cast<size_t>(LockSize.Wdt) * 4;
@@ -1005,7 +1005,7 @@ void C4TexMgr::IntLock()
 			// Release the underlying texture with GL and recreate
 			// it on unlock, so that the texture survives
 			// context recreation.
-			if(pGL)
+			if(Application.pGL)
 			{
 				glDeleteTextures(1, &pRef->texName);
 				pRef->texName = 0;

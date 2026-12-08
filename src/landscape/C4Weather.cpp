@@ -18,6 +18,7 @@
 /* Controls temperature, wind, and natural disasters */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "landscape/C4Weather.h"
 
@@ -169,7 +170,7 @@ void C4Weather::SetSeasonGamma()
 		gamma[iChan] = (c1*iSeasonOff2 + c2*iSeasonOff1) / 15;
 	}
 	// apply gamma ramp
-	pDraw->SetGamma(gamma[0], gamma[1], gamma[2], C4GRI_SEASON);
+	Application.pDraw->SetGamma(gamma[0], gamma[1], gamma[2], C4GRI_SEASON);
 }
 
 void C4Weather::CompileFunc(StdCompiler *pComp)
@@ -191,16 +192,16 @@ void C4Weather::CompileFunc(StdCompiler *pComp)
 		gammaDefaults[i*3+0] = 100;
 		gammaDefaults[i*3+1] = 100;
 		gammaDefaults[i*3+2] = 100;
-		gamma[i*3+0] = int(pDraw->gamma[i][0] * 100.0f);
-		gamma[i*3+1] = int(pDraw->gamma[i][1] * 100.0f);
-		gamma[i*3+2] = int(pDraw->gamma[i][2] * 100.0f);
+		gamma[i*3+0] = int(Application.pDraw->gamma[i][0] * 100.0f);
+		gamma[i*3+1] = int(Application.pDraw->gamma[i][1] * 100.0f);
+		gamma[i*3+2] = int(Application.pDraw->gamma[i][2] * 100.0f);
 	}
 	pComp->Value(mkNamingAdapt(mkArrayAdaptM(gamma), "Gamma", gammaDefaults));
 	for (int32_t i=0; i<C4MaxGammaRamps; ++i)
 	{
-		pDraw->gamma[i][0] = float(gamma[i*3+0]) / 100.0f;
-		pDraw->gamma[i][1] = float(gamma[i*3+1]) / 100.0f;
-		pDraw->gamma[i][2] = float(gamma[i*3+2]) / 100.0f;
+		Application.pDraw->gamma[i][0] = float(gamma[i*3+0]) / 100.0f;
+		Application.pDraw->gamma[i][1] = float(gamma[i*3+1]) / 100.0f;
+		Application.pDraw->gamma[i][2] = float(gamma[i*3+2]) / 100.0f;
 	}
 }
 

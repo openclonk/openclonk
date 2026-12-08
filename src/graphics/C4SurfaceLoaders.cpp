@@ -18,6 +18,7 @@
 /* Extension to C4Surface that handles bitmaps in C4Group files */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "c4group/C4Language.h"
 #include "graphics/C4Surface.h"
 
@@ -822,7 +823,7 @@ bool C4ImagePreloader::CanPreload()
 #ifdef USE_CONSOLE
 	return false;
 #else
-	return pDraw && pDraw->DeviceReady();
+	return Application.pDraw && Application.pDraw->DeviceReady();
 #endif
 }
 

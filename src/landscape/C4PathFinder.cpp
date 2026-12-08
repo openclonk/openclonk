@@ -288,26 +288,26 @@ void C4PathFinderRay::Draw(C4TargetFacet &cgo)
 	if (Status==C4PF_Ray_Crawl)
 	{
 		int32_t iX=0,iY=0; CrawlToAttach(iX,iY,CrawlAttach);
-		pDraw->DrawLineDw(cgo.Surface,
+		Application.pDraw->DrawLineDw(cgo.Surface,
 		                  cgo.X+X2-cgo.TargetX,cgo.Y+Y2-cgo.TargetY,
 		                  cgo.X+X2-cgo.TargetX+7*iX,cgo.Y+Y2-cgo.TargetY+7*iY,
 		                  C4RGB(0xff, 0, 0));
 	}
 
 	// Ray line
-	pDraw->DrawLineDw(cgo.Surface,
+	Application.pDraw->DrawLineDw(cgo.Surface,
 	                  cgo.X+X-cgo.TargetX,cgo.Y+Y-cgo.TargetY,
 	                  cgo.X+X2-cgo.TargetX,cgo.Y+Y2-cgo.TargetY,
 	                  Color);
 
 	// Crawler point
-	pDraw->DrawFrameDw(cgo.Surface,
+	Application.pDraw->DrawFrameDw(cgo.Surface,
 	                   cgo.X+X2-cgo.TargetX-1,cgo.Y+Y2-cgo.TargetY-1,
 	                   cgo.X+X2-cgo.TargetX+1,cgo.Y+Y2-cgo.TargetY+1,
 	                   (Status==C4PF_Ray_Crawl) ? ((Direction==C4PF_Direction_Left) ? C4RGB(0, 0xff, 0) : C4RGB(0, 0, 0xff)) : Color);
 
 	// Search target point
-	pDraw->DrawFrameDw(cgo.Surface,
+	Application.pDraw->DrawFrameDw(cgo.Surface,
 	                   cgo.X+TargetX-cgo.TargetX-2,cgo.Y+TargetY-cgo.TargetY-2,
 	                   cgo.X+TargetX-cgo.TargetX+2,cgo.Y+TargetY-cgo.TargetY+2,
 	                   C4RGB(0xff, 0xff, 0));

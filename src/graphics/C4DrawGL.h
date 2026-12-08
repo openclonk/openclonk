@@ -312,7 +312,4 @@ protected:
 #endif
 };
 
-// Global access pointer
-extern CStdGL *pGL;
-
 #endif // INC_StdGL

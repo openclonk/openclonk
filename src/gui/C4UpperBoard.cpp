@@ -65,11 +65,11 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// blending the top and bottom edges of the graphics into each other (sample half a texel inside;
 	// the last row is fully transparent shadow and can be left out).
 	ZoomData zoom;
-	pDraw->GetZoom(&zoom);
+	Application.pDraw->GetZoom(&zoom);
 	if (std::fabs(zoom.Zoom - 1.0f) > 0.001f && Output.Hgt > 1)
-		pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt-1,0,0.5f,nullptr);
+		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt-1,0,0.5f,nullptr);
 	else
-		pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt,0,0,nullptr);
+		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctUpperBoard.Surface,Output.Surface,0,0,Output.Wdt,Output.Hgt,0,0,nullptr);
 	// Logo
 	C4Facet cgo2;
 	// fit the logo into the board, so it does not cover the HUD below
@@ -82,19 +82,19 @@ void C4UpperBoard::Draw(C4Facet &cgo)
 	// Right text sections
 	int32_t iRightOff = 1;
 	// Playing time
-	pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
+	Application.pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 10, TextYPosition, 0xFFFFFFFF);
 	// Clock
 	if (Config.Graphics.ShowClock)
-		pDraw->TextOut(cTimeString2, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
+		Application.pDraw->TextOut(cTimeString2, Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, C4GUI::GetScreenWdt() - (iRightOff++) * TextWidth - 30, TextYPosition, 0xFFFFFFFF);
 	// FPS (render FPS and simulation TPS)
 	if (Config.General.FPS)
 	{
 		cTimeString = FormatString("%d FPS (%d TPS)", Application.GraphicsSystem.GetRenderFPS(), Game.FPS);
 		const int32_t fps_right = C4GUI::GetScreenWdt() - (iRightOff - 1) * TextWidth - (Config.Graphics.ShowClock ? 45 : 25);
-		pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
+		Application.pDraw->TextOut(cTimeString.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, fps_right, TextYPosition, 0xFFFFFFFF, ARight);
 	}
 	// Scenario title
-	pDraw->TextOut(Game.ScenarioTitle.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, TextYPosition, 0xFFFFFFFF);
+	Application.pDraw->TextOut(Game.ScenarioTitle.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface, 10, TextYPosition, 0xFFFFFFFF);
 }
 
 void C4UpperBoard::Init(C4Facet &cgo)

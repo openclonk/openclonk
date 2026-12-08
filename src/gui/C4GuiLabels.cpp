@@ -33,7 +33,7 @@ namespace C4GUI
 	void Label::DrawElement(C4TargetFacet &cgo)
 	{
 		// print out
-		pDraw->TextOut(sText.c_str()
+		Application.pDraw->TextOut(sText.c_str()
 , *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX, rcBounds.y + cgo.TargetY, dwFgClr, iAlign, fMarkup);
 	}
 
@@ -171,11 +171,11 @@ namespace C4GUI
 			iXOff -= iScrollPos;
 		}
 		// print out text; clipped
-		pDraw->StorePrimaryClipper();
-		pDraw->SetPrimaryClipperZoomed(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
-		pDraw->TextOut(sText.c_str()
+		Application.pDraw->StorePrimaryClipper();
+		Application.pDraw->SetPrimaryClipperZoomed(rcBounds.x + GetLeftIndent() + cgo.TargetX, rcBounds.y + cgo.TargetY, rcBounds.x+rcBounds.Wdt - GetRightIndent() + cgo.TargetX, rcBounds.y+rcBounds.Hgt + cgo.TargetY);
+		Application.pDraw->TextOut(sText.c_str()
 , *pFont, 1.0f, cgo.Surface, x0 + cgo.TargetX + iXOff, rcBounds.y + cgo.TargetY + (rcBounds.Hgt-pFont->GetFontHeight())/2-1, dwFgClr, iAlign);
-		pDraw->RestorePrimaryClipper();
+		Application.pDraw->RestorePrimaryClipper();
 	}
 
 	int32_t WoodenLabel::GetDefaultHeight(CStdFont *pUseFont)
@@ -217,7 +217,7 @@ namespace C4GUI
 	{
 		// get clipping
 		float iClipX, iClipY, iClipX2, iClipY2;
-		pDraw->GetPrimaryClipperZoomed(iClipX, iClipY, iClipX2, iClipY2);
+		Application.pDraw->GetPrimaryClipperZoomed(iClipX, iClipY, iClipX2, iClipY2);
 		// draw all lines
 		int32_t iIndex = 0; const char *szLine;
 		int32_t iY = rcBounds.y + cgo.TargetY;
@@ -232,7 +232,7 @@ namespace C4GUI
 			if (iY >= iClipY-iFontLineHeight)
 			{
 				// draw line
-				pDraw->TextOut(szLine, *pLineFont, 1.0f, cgo.Surface, rcBounds.x + cgo.TargetX, iY, dwLineClr, ALeft, fMarkup);
+				Application.pDraw->TextOut(szLine, *pLineFont, 1.0f, cgo.Surface, rcBounds.x + cgo.TargetX, iY, dwLineClr, ALeft, fMarkup);
 			}
 			// advance line
 			iY += iFontLineHeight;
@@ -294,8 +294,8 @@ namespace C4GUI
 		// draw horizontal line
 		int32_t iX1 = rcBounds.x + cgo.TargetX, iX2 = iX1 + rcBounds.Wdt,
 		              iY = rcBounds.y + cgo.TargetY;
-		pDraw->DrawLineDw(cgo.Surface, (float)(iX1+1), (float)(iY+1), (float)(iX2-1), (float)(iY+1), dwShadowClr);
-		pDraw->DrawLineDw(cgo.Surface, (float)iX1, (float)iY, (float)(iX2-2), (float)iY, dwClr);
+		Application.pDraw->DrawLineDw(cgo.Surface, (float)(iX1+1), (float)(iY+1), (float)(iX2-1), (float)(iY+1), dwShadowClr);
+		Application.pDraw->DrawLineDw(cgo.Surface, (float)iX1, (float)iY, (float)(iX2-2), (float)iY, dwClr);
 	}
 
 
@@ -315,7 +315,7 @@ namespace C4GUI
 		Application.GraphicsResource.fctProgressBar.DrawX(cgo.Surface, cgo.TargetX+rcBounds.x+2, cgo.TargetY+rcBounds.y+2, iProgressWdt, rcBounds.Hgt-2);
 		// print out progress text
 		std::string szPrg = FormatString("%i%%", 100 * iProgress / iMax);
-		pDraw->TextOut(szPrg.c_str(),
+		Application.pDraw->TextOut(szPrg.c_str(),
  rFont, 1.0f, cgo.Surface, cgo.TargetX+rcBounds.GetMiddleX(), rcBounds.y + cgo.TargetY + (rcBounds.Hgt-rFont.GetFontHeight())/2-1, C4GUI_ProgressBarFontClr, ACenter);
 	}
 
@@ -529,7 +529,7 @@ namespace C4GUI
 	void TextWindow::DrawElement(C4TargetFacet &cgo)
 	{
 		// draw background
-		if (fDrawBackground) pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt-1+cgo.TargetX,rcBounds.y+rcBounds.Hgt-1+cgo.TargetY,0x7f000000);
+		if (fDrawBackground) Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x,cgo.TargetY+rcBounds.y,rcBounds.x+rcBounds.Wdt-1+cgo.TargetX,rcBounds.y+rcBounds.Hgt-1+cgo.TargetY,0x7f000000);
 		// draw frame
 		if (fDrawFrame) Draw3DFrame(cgo);
 	}

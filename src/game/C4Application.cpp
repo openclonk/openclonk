@@ -100,10 +100,25 @@ C4Application::C4Application():
 
 C4Application::~C4Application()
 {
+	ClearDraw();
 	// clear gamepad
 	pGamePadControl.reset();
 	// Close log
 	CloseLog();
+}
+
+void C4Application::SetDraw(std::unique_ptr<C4Draw> draw, CStdGL *gl)
+{
+	OwnedDraw = std::move(draw);
+	pDraw = OwnedDraw.get();
+	pGL = gl;
+}
+
+void C4Application::ClearDraw()
+{
+	pGL = nullptr;
+	pDraw = nullptr;
+	OwnedDraw.reset();
 }
 
 bool C4Application::DoInit(int argc, char * argv[])
@@ -764,7 +779,7 @@ void C4Application::Clear()
 	C4PackCache::Shutdown();
 	C4MaterialTextureCache::Shutdown();
 	// Clear direct draw (late, because it's needed for e.g. Log)
-	if (pDraw) { delete pDraw; pDraw=nullptr; }
+	ClearDraw();
 	// Close window
 	FullScreen.Clear();
 	Console.Clear();
@@ -1593,7 +1608,7 @@ C4ApplicationGameTimer::Duration C4ApplicationGameTimer::GetTargetRenderInterval
 		if (Config.Graphics.VSync)
 		{
 			// When VSync is active and actually blocking on swap, let SwapWindow pace rendering.
-			if (pDraw && pDraw->IsVSyncActive() && !vsyncFallbackActive)
+			if (Application.pDraw && Application.pDraw->IsVSyncActive() && !vsyncFallbackActive)
 			{
 				return Duration::zero();
 			}
@@ -1795,7 +1810,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 
 			// Detect non-blocking VSync (e.g. software renderer or driver override) so we don't busy-spin
 			if (Application.GraphicsSystem.DidDrawLastFrame() && Config.Graphics.VSync && Config.Graphics.MaxFPS == 0
-				&& !Application.isEditor && pDraw && pDraw->IsVSyncActive())
+				&& !Application.isEditor && Application.pDraw && Application.pDraw->IsVSyncActive())
 			{
 				const Duration drawTime = std::chrono::duration_cast<Duration>(tPostDraw - tPreDraw);
 				if (drawTime < std::chrono::milliseconds(1))

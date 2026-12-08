@@ -73,11 +73,11 @@ void C4GraphicsSystem::Clear()
 bool C4GraphicsSystem::StartDrawing()
 {
 	// only if ddraw is ready
-	if (!pDraw)
+	if (!Application.pDraw)
 	{
 		return false;
 	}
-	if (!pDraw->Active)
+	if (!Application.pDraw->Active)
 	{
 		return false;
 	}
@@ -191,7 +191,7 @@ void C4GraphicsSystem::Execute()
 				C4PlayerInfo *info = local_infos->GetPlayerInfo(i);
 				if (info && info->GetType() == C4PT_User && info->HasJoinPending())
 				{
-					pDraw->FillBG(0);
+					Application.pDraw->FillBG(0);
 					FinishDrawing();
 					return;
 				}
@@ -270,7 +270,7 @@ void C4GraphicsSystem::Default()
 
 void C4GraphicsSystem::ClearFullscreenBackground()
 {
-	pDraw->FillBG(0);
+	Application.pDraw->FillBG(0);
 	--iRedrawBackground;
 }
 
@@ -504,7 +504,7 @@ void C4GraphicsSystem::DrawHoldMessages()
 	// Not while a dialog is shown: it usually explains the pause, and the text would shine through it
 	if (!Application.isEditor && Game.HaltCount && !C4GUI::IsActive())
 	{
-		pDraw->TextOut("Pause", Application.GraphicsResource.FontRegular, 1.0,
+		Application.pDraw->TextOut("Pause", Application.GraphicsResource.FontRegular, 1.0,
 		                           FullScreen.pSurface.get(), C4GUI::GetScreenWdt()/2,
 		                           C4GUI::GetScreenHgt()/2 - Application.GraphicsResource.FontRegular.GetLineHeight()*2,
 		                           C4Draw::DEFAULT_MESSAGE_COLOR, ACenter);
@@ -547,7 +547,7 @@ void C4GraphicsSystem::DrawFlashMessage()
 	{
 		return;
 	}
-	pDraw->TextOut(FlashMessageText.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
+	Application.pDraw->TextOut(FlashMessageText.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(),
 	                           (FlashMessageX==-1) ? C4GUI::GetScreenWdt()/2 : FlashMessageX,
 	                           (FlashMessageY==-1) ? C4GUI::GetScreenHgt()/2 : FlashMessageY,
 	                           C4Draw::DEFAULT_MESSAGE_COLOR,
@@ -585,7 +585,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("\n<c ffff00>%s</c> - %s\n", GetKeyboardInputName("Screenshot").c_str(), LoadResStr("IDS_CTL_SCREENSHOT"));
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("ScreenshotEx").c_str(), LoadResStr("IDS_CTL_SCREENSHOTEX"));
 
-	pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + 128, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 
 	// right coloumn
 	text.clear();
@@ -598,7 +598,7 @@ void C4GraphicsSystem::DrawHelp()
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowVtxToggle").c_str(), "Entrance+Vertices");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShowActionToggle").c_str(), "Actions/Commands/Pathfinder/Lights/Menus");
 	text += FormatString("<c ffff00>%s</c> - %s\n", GetKeyboardInputName("DbgShow8BitSurface").c_str(), "8-bit surfaces");
-	pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
+	Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, 1.0, FullScreen.pSurface.get(), x + wdt/2 + 64, y + 64, C4Draw::DEFAULT_MESSAGE_COLOR, ALeft);
 }
 
 bool C4GraphicsSystem::ToggleShowNetStatus()

@@ -500,7 +500,7 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 		if (!fctImage.Surface)
 		{
 			// not loaded yet
-			pDraw->TextOut(LoadResStr("IDS_PRC_INITIALIZE"), Application.GraphicsResource.MiniFont, 1.0f, cgo.Surface, cgoPicture.X+cgoPicture.Wdt/2, cgoPicture.Y+(cgoPicture.Hgt-Application.GraphicsResource.MiniFont.GetFontHeight())/2, C4GUI_StatusFontClr, ACenter, false);
+			Application.pDraw->TextOut(LoadResStr("IDS_PRC_INITIALIZE"), Application.GraphicsResource.MiniFont, 1.0f, cgo.Surface, cgoPicture.X+cgoPicture.Wdt/2, cgoPicture.Y+(cgoPicture.Hgt-Application.GraphicsResource.MiniFont.GetFontHeight())/2, C4GUI_StatusFontClr, ACenter, false);
 		}
 		else
 		{
@@ -508,7 +508,7 @@ void C4PortraitSelDlg::ListItem::DrawElement(C4TargetFacet &cgo)
 		}
 	}
 	// draw filename
-	pDraw->TextOut(sFilenameLabelText.c_str(), *pUseFont, 1.0f, cgo.Surface, cgoPicture.X+rcBounds.Wdt/2, cgoPicture.Y+cgoPicture.Hgt, C4GUI_MessageFontClr, ACenter, false);
+	Application.pDraw->TextOut(sFilenameLabelText.c_str(), *pUseFont, 1.0f, cgo.Surface, cgoPicture.X+rcBounds.Wdt/2, cgoPicture.Y+cgoPicture.Hgt, C4GUI_MessageFontClr, ACenter, false);
 }
 
 

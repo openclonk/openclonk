@@ -199,7 +199,7 @@ namespace
 			);
 		}
 
-		if (pGL->Workarounds.ForceSoftwareTransform)
+		if (Application.pGL->Workarounds.ForceSoftwareTransform)
 			buf = "#define OC_WA_FORCE_SOFTWARE_TRANSFORM\n" + buf;
 
 		if (LowMaxVertexUniformCount)
@@ -284,7 +284,7 @@ namespace
 			break;
 		case StdMeshMaterialTextureUnit::AM_Border:
 #ifndef OC_PLATFORM_WEB
-			if (!pGL->IsGLES)
+			if (!Application.pGL->IsGLES)
 			{
 				glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, texunit.TexBorderColor);
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -539,7 +539,7 @@ namespace
 			((dwModClr >> 24) & 0xff) / 255.0f
 		};
 		call.SetUniform4fv(C4SSU_ClrMod, 1, fMod);
-		call.SetUniform3fv(C4SSU_Gamma, 1, pDraw->gammaOut);
+		call.SetUniform3fv(C4SSU_Gamma, 1, Application.pDraw->gammaOut);
 		call.SetUniform2f(C4SSU_Resolution, ctx.outRect.Wdt, ctx.outRect.Hgt);
 
 		// Player color
@@ -702,7 +702,7 @@ namespace
 
 	void PretransformMeshVertices(const StdMeshInstance &mesh_instance, const StdSubMeshInstance& instance, GLuint vbo)
 	{
-		assert(pGL->Workarounds.ForceSoftwareTransform);
+		assert(Application.pGL->Workarounds.ForceSoftwareTransform);
 		glBindBuffer(GL_ARRAY_BUFFER, vbo);
 
 		const auto &local_vertices = instance.GetSubMesh().GetVertices();
@@ -727,7 +727,7 @@ namespace
 		size_t vertex_buffer_offset = using_shared_vertices ? 0 : instance.GetSubMesh().GetOffsetInVBO();
 		size_t index_buffer_offset = instance.GetSubMesh().GetOffsetInIBO(); // note this is constant
 
-		const bool ForceSoftwareTransform = pGL->Workarounds.ForceSoftwareTransform;
+		const bool ForceSoftwareTransform = Application.pGL->Workarounds.ForceSoftwareTransform;
 		GLuint pretransform_vbo = 0;
 
 		if (ForceSoftwareTransform)
@@ -833,12 +833,12 @@ namespace
 				if (!upload_bones)
 					upload_bones = GetBoneTransformData(mesh_instance, upload_count, fallback_scratch);
 
-				if (pGL->Workarounds.LowMaxVertexUniformCount)
+				if (Application.pGL->Workarounds.LowMaxVertexUniformCount)
 					glUniformMatrix3x4fv(shader->GetUniform(C4SSU_Bones), static_cast<GLsizei>(upload_count), GL_FALSE, upload_bones);
 				else
 					glUniformMatrix4x3fv(shader->GetUniform(C4SSU_Bones), static_cast<GLsizei>(upload_count), GL_TRUE, upload_bones);
 			}
-			if (!pGL->HasBaseVertex)
+			if (!Application.pGL->HasBaseVertex)
 			{
 				// Indices are relative to the shared or local vertex range. Without
 				// glDrawElementsBaseVertex, draw indices directly and offset the static UV attribute.
@@ -935,13 +935,13 @@ namespace
 				}
 			}
 
-			pDraw->scriptUniform.Apply(call);
+			Application.pDraw->scriptUniform.Apply(call);
 
 			size_t vertex_count = 3 * instance.GetNumFaces();
 #ifdef OC_PLATFORM_WEB
 			glDrawElements(GL_TRIANGLES, vertex_count, GL_UNSIGNED_INT, reinterpret_cast<const void *>(index_buffer_offset));
 #else
-			if (!pGL->HasBaseVertex)
+			if (!Application.pGL->HasBaseVertex)
 			{
 				glDrawElements(GL_TRIANGLES, vertex_count, GL_UNSIGNED_INT, reinterpret_cast<const void *>(index_buffer_offset));
 			}
@@ -1002,7 +1002,7 @@ namespace
 		{
 			// Hoist matrix inverse, bone shader selection, bone data lookup, and VAO binding out of the per-submesh loop
 			const StdMeshMatrix normalMatrixTranspose = StdMeshMatrix::Inverse(modelviewMatrix);
-			const bool ForceSoftwareTransform = pGL->Workarounds.ForceSoftwareTransform;
+			const bool ForceSoftwareTransform = Application.pGL->Workarounds.ForceSoftwareTransform;
 
 			int bone_ssc = 0;
 			const float* bones_data = nullptr;
@@ -1024,7 +1024,7 @@ namespace
 
 			// Bind the VAO once for all submeshes of this instance (attributes are at fixed C4SSA_* locations)
 			GLuint vao;
-			const bool has_vao = pGL->GetVAO(instance.GetVAOID(), vao);
+			const bool has_vao = Application.pGL->GetVAO(instance.GetVAOID(), vao);
 			glBindVertexArray(vao);
 			if (!has_vao)
 			{
@@ -1054,7 +1054,7 @@ namespace
 
 			// Check if we should draw in wireframe or normal mode
 #ifndef OC_PLATFORM_WEB
-			if (!pGL->IsGLES && (dwBlitMode & C4GFXBLIT_WIREFRAME))
+			if (!Application.pGL->IsGLES && (dwBlitMode & C4GFXBLIT_WIREFRAME))
 				glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 #endif
 
@@ -1064,7 +1064,7 @@ namespace
 
 			// reset old mode to prevent rendering errors
 #ifndef OC_PLATFORM_WEB
-			if (!pGL->IsGLES && (dwBlitMode & C4GFXBLIT_WIREFRAME))
+			if (!Application.pGL->IsGLES && (dwBlitMode & C4GFXBLIT_WIREFRAME))
 				glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 #endif
 

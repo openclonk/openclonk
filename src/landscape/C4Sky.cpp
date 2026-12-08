@@ -119,9 +119,9 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 
 	// Load sky shaders: regular sprite shaders with OC_SKY define
 	const char* const SkyDefines[] = { "OC_SKY", nullptr };
-	if (!pDraw->PrepareSpriteShader(Shader, "Sky", Surface ? C4SSC_BASE : 0, &Application.GraphicsResource.Files, SkyDefines, nullptr))
+	if (!Application.pDraw->PrepareSpriteShader(Shader, "Sky", Surface ? C4SSC_BASE : 0, &Application.GraphicsResource.Files, SkyDefines, nullptr))
 		return false;
-	if (!pDraw->PrepareSpriteShader(ShaderLight, "SkyLight", (Surface ? C4SSC_BASE : 0) | C4SSC_LIGHT, &Application.GraphicsResource.Files, SkyDefines, nullptr))
+	if (!Application.pDraw->PrepareSpriteShader(ShaderLight, "SkyLight", (Surface ? C4SSC_BASE : 0) | C4SSC_LIGHT, &Application.GraphicsResource.Files, SkyDefines, nullptr))
 		return false;
 
 	// no sky - using fade in newgfx
@@ -189,10 +189,10 @@ void C4Sky::Execute()
 void C4Sky::Draw(C4TargetFacet &cgo)
 {
 	// background color?
-	if (BackClrEnabled) pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
+	if (BackClrEnabled) Application.pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
 	// sky surface?
-	if (Modulation != 0xffffffff) pDraw->ActivateBlitModulation(Modulation);
-	C4ShaderCall call(pDraw->GetFoW() ? &ShaderLight : &Shader); // call is started in C4Draw
+	if (Modulation != 0xffffffff) Application.pDraw->ActivateBlitModulation(Modulation);
+	C4ShaderCall call(Application.pDraw->GetFoW() ? &ShaderLight : &Shader); // call is started in C4Draw
 	if (Surface)
 	{
 		// blit parallax sky
@@ -235,16 +235,16 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 
 		ZoomDataStackItem zdsi(resultzoom);
 
-		pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
+		Application.pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
 	}
 	else
 	{
 		// no sky surface: blit sky fade
 		uint32_t dwClr1=GetSkyFadeClr(cgo.TargetY);
 		uint32_t dwClr2=GetSkyFadeClr(cgo.TargetY+cgo.Hgt);
-		pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
+		Application.pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
 	}
-	if (Modulation != 0xffffffff) pDraw->DeactivateBlitModulation();
+	if (Modulation != 0xffffffff) Application.pDraw->DeactivateBlitModulation();
 	// done
 }
 

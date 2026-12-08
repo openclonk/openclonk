@@ -40,9 +40,6 @@ extern "C" {
 }
 #endif
 
-// Global access pointer
-C4Draw *pDraw=nullptr;
-
 void C4BltTransform::SetRotate(float iAngle, float fOffX, float fOffY) // set by angle and rotation offset
 {
 	// iAngle is in degrees (cycling from 0 to 360)
@@ -869,19 +866,38 @@ void C4Draw::RemoveZoom(float & X, float & Y)
 	Y = (Y - ZoomY) / Zoom + ZoomY;
 }
 
+ZoomDataStackItem::ZoomDataStackItem(float newzoom)
+{
+	Application.pDraw->GetZoom(this);
+	Application.pDraw->SetZoom(X, Y, newzoom);
+}
+
+ZoomDataStackItem::ZoomDataStackItem(float X, float Y, float newzoom)
+{
+	Application.pDraw->GetZoom(this);
+	Application.pDraw->SetZoom(X, Y, newzoom);
+}
+
+ZoomDataStackItem::~ZoomDataStackItem()
+{
+	Application.pDraw->SetZoom(*this);
+}
+
 bool DDrawInit(C4AbstractApp * pApp, unsigned int iXRes, unsigned int iYRes, unsigned int iMonitor)
 {
 	// create engine
     #ifndef USE_CONSOLE
-	  pDraw = new CStdGL();
+	  auto gl = std::make_unique<CStdGL>();
+	  CStdGL *gl_ptr = gl.get();
+	  Application.SetDraw(std::move(gl), gl_ptr);
     #else
-	  pDraw = new CStdNoGfx();
+	  Application.SetDraw(std::make_unique<CStdNoGfx>());
     #endif
-	if (!pDraw) return false;
+	if (!Application.pDraw) return false;
 	// init it
-	if (!pDraw->Init(pApp, iXRes, iYRes, iMonitor))
+	if (!Application.pDraw->Init(pApp, iXRes, iYRes, iMonitor))
 	{
-		delete pDraw;
+		Application.ClearDraw();
 		return false;
 	}
 	// done, success

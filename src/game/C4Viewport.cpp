@@ -149,7 +149,7 @@ float C4Viewport::GetGUIZoom() const
 void C4Viewport::DrawOverlay(C4TargetFacet &cgo, const ZoomData &GameZoom)
 {
 	// cgo is in GUI coordinates of this viewport
-	pDraw->SetZoom(cgo.X, cgo.Y, cgo.Zoom);
+	Application.pDraw->SetZoom(cgo.X, cgo.Y, cgo.Zoom);
 	if (!Game.C4S.Head.Film || !Game.C4S.Head.Replay)
 	{
 		// Player info
@@ -195,14 +195,14 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 	cgo.TargetX = float(cgo0.X) / gui_zoom;
 	cgo.TargetY = float(cgo0.Y) / gui_zoom;
 	cgo.Zoom = 1;
-	pDraw->SetZoom(0, 0, gui_zoom);
+	Application.pDraw->SetZoom(0, 0, gui_zoom);
 
 	// Player eliminated
 	if (player && player->Eliminated)
 	{
-		pDraw->TextOut(FormatString(LoadResStr(player->Surrendered ? "IDS_PLR_SURRENDERED" :  "IDS_PLR_ELIMINATED"),player->GetName()).c_str(),
+		Application.pDraw->TextOut(FormatString(LoadResStr(player->Surrendered ? "IDS_PLR_SURRENDERED" :  "IDS_PLR_ELIMINATED"),player->GetName()).c_str(),
 		                           Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,cgo.TargetX+cgo.Wdt/2,cgo.TargetY+2*cgo.Hgt/3,0xfaFF0000,ACenter);
-		pDraw->SetZoom(cgo0.X, cgo0.Y, cgo0.Zoom);
+		Application.pDraw->SetZoom(cgo0.X, cgo0.Y, cgo0.Zoom);
 		return;
 	}
 
@@ -218,14 +218,14 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 		if (::MouseControl.IsDragging() && ::MouseControl.IsViewport(this))
 		{
 			mouse_dragging = true;
-			pDraw->ActivateBlitModulation(0x4fffffff);
+			Application.pDraw->ActivateBlitModulation(0x4fffffff);
 		}
 		// draw menu
 		player->Cursor->Menu->Draw(cgo);
 		// reset modulation for dragging
 		if (mouse_dragging)
 		{
-			pDraw->DeactivateBlitModulation();
+			Application.pDraw->DeactivateBlitModulation();
 		}
 	}
 	// Player menu
@@ -251,7 +251,7 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 	ResetMenuPositions = false;
 
 	// restore Zoom
-	pDraw->SetZoom(cgo0.X, cgo0.Y, cgo0.Zoom);
+	Application.pDraw->SetZoom(cgo0.X, cgo0.Y, cgo0.Zoom);
 }
 
 void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
@@ -267,10 +267,10 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	GameZoom.Zoom = cgo.Zoom;
 
 	// Draw landscape borders
-	if (BorderLeft > 0.0f)   pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX, DrawY, BorderLeft, ViewHgt, -DrawX, -DrawY, nullptr);
-	if (BorderTop > 0.0f)    pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX + BorderLeft, DrawY, ViewWdt - BorderLeft - BorderRight, BorderTop, -DrawX - BorderLeft, -DrawY, nullptr);
-	if (BorderRight > 0.0f)  pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX + ViewWdt - BorderRight, DrawY, BorderRight, ViewHgt, -DrawX - ViewWdt + BorderRight, -DrawY, nullptr);
-	if (BorderBottom > 0.0f) pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX + BorderLeft, DrawY + ViewHgt - BorderBottom, ViewWdt - BorderLeft - BorderRight, BorderBottom, -DrawX - BorderLeft, -DrawY - ViewHgt + BorderBottom, nullptr);
+	if (BorderLeft > 0.0f)   Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX, DrawY, BorderLeft, ViewHgt, -DrawX, -DrawY, nullptr);
+	if (BorderTop > 0.0f)    Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX + BorderLeft, DrawY, ViewWdt - BorderLeft - BorderRight, BorderTop, -DrawX - BorderLeft, -DrawY, nullptr);
+	if (BorderRight > 0.0f)  Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX + ViewWdt - BorderRight, DrawY, BorderRight, ViewHgt, -DrawX - ViewWdt + BorderRight, -DrawY, nullptr);
+	if (BorderBottom > 0.0f) Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, cgo.Surface, DrawX + BorderLeft, DrawY + ViewHgt - BorderBottom, ViewWdt - BorderLeft - BorderRight, BorderBottom, -DrawX - BorderLeft, -DrawY - ViewHgt + BorderBottom, nullptr);
 
 	// Compute non-bordered viewport area
 	cgo.X += BorderLeft;
@@ -283,12 +283,12 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	// Apply Zoom
 	GameZoom.X = cgo.X;
 	GameZoom.Y = cgo.Y;
-	pDraw->SetZoom(GameZoom);
+	Application.pDraw->SetZoom(GameZoom);
 
 	// Set clipper to integer bounds around floating point viewport region
 	const FLOAT_RECT clipRect = { DrawX + BorderLeft, DrawX + ViewWdt - BorderRight, DrawY + BorderTop, DrawY + ViewHgt - BorderBottom };
 	const C4Rect& clipRectInt(clipRect);
-	pDraw->SetPrimaryClipper(clipRectInt.x, clipRectInt.y, clipRectInt.x + clipRectInt.Wdt - 1, clipRectInt.y + clipRectInt.Hgt - 1);
+	Application.pDraw->SetPrimaryClipper(clipRectInt.x, clipRectInt.y, clipRectInt.x + clipRectInt.Wdt - 1, clipRectInt.y + clipRectInt.Hgt - 1);
 
 	last_game_draw_cgo = cgo;
 
@@ -329,7 +329,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 			}
 		}
 
-		pDraw->SetFoW(FoW);
+		Application.pDraw->SetFoW(FoW);
 
 		C4ST_STARTNEW(SkyStat, "C4Viewport::Draw: Sky")
 			::Landscape.GetSky().Draw(cgo);
@@ -365,11 +365,11 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		C4ST_STOP(Obj2Stat)
 
 		// Draw everything else without FoW
-		pDraw->SetFoW(nullptr);
+		Application.pDraw->SetFoW(nullptr);
 	}
 	else
 	{
-		pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X + cgo.Wdt, cgo.Y + cgo.Hgt, 0xff000000);
+		Application.pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X + cgo.Wdt, cgo.Y + cgo.Hgt, 0xff000000);
 	}
 
 	// Draw PathFinder
@@ -395,8 +395,8 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// Determine zoom of overlay
 		float gui_zoom = GetGUIZoom();
 		// now restore complete cgo range for overlay drawing
-		pDraw->SetZoom(DrawX, DrawY, gui_zoom);
-		pDraw->SetPrimaryClipper(DrawX, DrawY, DrawX+(ViewWdt-1), DrawY+(ViewHgt-1));
+		Application.pDraw->SetZoom(DrawX, DrawY, gui_zoom);
+		Application.pDraw->SetPrimaryClipper(DrawX, DrawY, DrawX+(ViewWdt-1), DrawY+(ViewHgt-1));
 		C4TargetFacet gui_cgo;
 		gui_cgo.Set(cgo0);
 
@@ -423,13 +423,13 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		// Game messages
 		C4ST_STARTNEW(MsgStat, "C4Viewport::DrawOverlay: Messages")
-		pDraw->SetZoom(0, 0, 1.0);
+		Application.pDraw->SetZoom(0, 0, 1.0);
 		Game.Messages.Draw(gui_cgo, cgo, Player);
 		C4ST_STOP(MsgStat)
 
 		// ingame menus
 		C4ST_STARTNEW(GuiWindowStat, "C4Viewport::DrawOverlay: Menus")
-		pDraw->SetZoom(0, 0, 1.0);
+		Application.pDraw->SetZoom(0, 0, 1.0);
 		::Game.ScriptGuiRoot->DrawAll(gui_cgo, Player);
 		C4ST_STOP(GuiWindowStat)
 
@@ -446,8 +446,8 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	}
 
 	// Remove zoom n clippers
-	pDraw->SetZoom(0, 0, 1.0);
-	pDraw->NoPrimaryClipper();
+	Application.pDraw->SetZoom(0, 0, 1.0);
+	Application.pDraw->NoPrimaryClipper();
 
 }
 
@@ -470,9 +470,9 @@ void C4Viewport::Execute()
 	C4TargetFacet cgo;
 	C4Surface *target = pWindow ? pWindow->pSurface.get() : FullScreen.pSurface.get();
 	cgo.Set(target,DrawX,DrawY,float(ViewWdt)/Zoom,float(ViewHgt)/Zoom,GetViewX(),GetViewY(),Zoom);
-	pDraw->PrepareRendering(target);
+	Application.pDraw->PrepareRendering(target);
 	// Load script uniforms from Global.Uniforms
-	auto uniform_pop = pDraw->scriptUniform.Push(::GameScript.ScenPropList.getPropList());
+	auto uniform_pop = Application.pDraw->scriptUniform.Push(::GameScript.ScenPropList.getPropList());
 	// Do not spoil game contents on owner-less viewport
 	bool draw_game = true;
 	if (Player == NO_OWNER)
@@ -911,7 +911,7 @@ void C4Viewport::DrawPlayerStartup(C4TargetFacet &cgo)
 	}
 
 	// Name
-	pDraw->TextOut(player->GetName(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,
+	Application.pDraw->TextOut(player->GetName(), Application.GraphicsResource.FontRegular, 1.0, cgo.Surface,
 	                           cgo.X+cgo.Wdt/2, cgo.Y+cgo.Hgt*2/3+name_height_offset + DrawMessageOffset,
 	                           player->ColorDw | 0xff000000, ACenter);
 }
@@ -1110,7 +1110,7 @@ void C4ViewportList::DrawFullscreenBackground()
 	for (int i = 0, num = BackgroundAreas.GetCount(); i < num; ++i)
 	{
 		const C4Rect &rc = BackgroundAreas.Get(i);
-		pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, FullScreen.pSurface.get(), rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
+		Application.pDraw->BlitSurfaceTile(Application.GraphicsResource.fctBackground.Surface, FullScreen.pSurface.get(), rc.x, rc.y, rc.Wdt, rc.Hgt, -rc.x, -rc.y, nullptr);
 	}
 }
 
@@ -1138,9 +1138,9 @@ bool C4ViewportList::CloseViewport(C4Viewport * viewport)
 		}
 	}
 	// Deleting a viewport may leave us with no context selected
-	if (pDraw)
+	if (Application.pDraw)
 	{
-		pDraw->EnsureMainContextSelected();
+		Application.pDraw->EnsureMainContextSelected();
 	}
 	// Recalculate viewports
 	RecalculateViewports();

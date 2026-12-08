@@ -64,7 +64,7 @@ bool C4PlayerInfoListBox::ListItem::CanLocalChooseTeams(int32_t idPlayer) const
 
 void C4PlayerInfoListBox::ListItem::DrawElement(C4TargetFacet &cgo)
 {
-	if (dwBackground) pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, dwBackground);
+	if (dwBackground) Application.pDraw->DrawBoxDw(cgo.Surface, cgo.TargetX+rcBounds.x, cgo.TargetY+rcBounds.y, cgo.TargetX+rcBounds.x+rcBounds.Wdt-1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-1, dwBackground);
 	typedef C4GUI::Window BaseClass;
 	BaseClass::DrawElement(cgo);
 }
@@ -299,10 +299,10 @@ void C4PlayerInfoListBox::PlayerListItem::UpdateIcon(C4PlayerInfo *pInfo, C4Play
 		fctDraw.Wdt = iSizeMax/2;
 		fctDraw.X = 2;
 		// shadow
-		uint32_t dwPrevMod; bool fPrevMod = pDraw->GetBlitModulation(dwPrevMod);
-		pDraw->ActivateBlitModulation(1);
+		uint32_t dwPrevMod; bool fPrevMod = Application.pDraw->GetBlitModulation(dwPrevMod);
+		Application.pDraw->ActivateBlitModulation(1);
 		Application.GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);
-		if (fPrevMod) pDraw->ActivateBlitModulation(dwPrevMod); else pDraw->DeactivateBlitModulation();
+		if (fPrevMod) Application.pDraw->ActivateBlitModulation(dwPrevMod); else Application.pDraw->DeactivateBlitModulation();
 		fctDraw.X = 0;
 		// gfx
 		Application.GraphicsResource.fctCrewClr.DrawClr(fctDraw, true, dwJoinedInfoClr);

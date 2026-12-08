@@ -36,9 +36,11 @@
 
 namespace C4GUI { class Screen; }
 class C4ApplicationGameTimer;
+class C4Draw;
 class C4GraphicsResource;
 class C4GraphicsSystem;
 class C4TexMgr;
+class CStdGL;
 
 /* Main class to initialize configuration and execute the game */
 
@@ -58,11 +60,16 @@ private:
 	std::unique_ptr<C4GraphicsResource> pGraphicsResource;
 	std::unique_ptr<C4GraphicsSystem> pGraphicsSystem;
 	std::unique_ptr<C4GUI::Screen> OwnedGUI;
+	std::unique_ptr<C4Draw> OwnedDraw;
 public:
 	C4TexMgr &TexMgr;
 	C4GraphicsResource &GraphicsResource;
 	C4GraphicsSystem &GraphicsSystem;
 	C4GUI::Screen *pGUI;
+	C4Draw *pDraw{nullptr};
+	CStdGL *pGL{nullptr};
+	void SetDraw(std::unique_ptr<C4Draw> draw, CStdGL *gl = nullptr);
+	void ClearDraw();
 	C4MusicSystem MusicSystem;
 	C4SoundSystem SoundSystem;
 	std::unique_ptr<C4GamePadControl> pGamePadControl;

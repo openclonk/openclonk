@@ -152,7 +152,7 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 		}
 		else
 			// loader not yet loaded: black BG
-			pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt, cgo.Hgt, 0x00000000);
+			Application.pDraw->DrawBoxDw(cgo.Surface, 0,0, cgo.Wdt, cgo.Hgt, 0x00000000);
 		return;
 	}
 
@@ -190,7 +190,7 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 		uint32_t dwFade = (0xff - Clamp(int(fade * 0xff), 0, 0xff)) << 24;
 		dwColor |= dwFade;
 		// Draw
-		pDraw->StringOut(Message,Application.GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);
+		Application.pDraw->StringOut(Message,Application.GraphicsResource.FontRegular,1.0,cgo.Surface,cgo.X,iMsgY,dwColor);
 	}
 }
 
@@ -230,7 +230,7 @@ void C4MessageBoard::LogNotify()
 	// Reset
 	iBackScroll=0;
 	// Draw
-	if (pDraw)
+	if (Application.pDraw)
 	{
 		if (Startup)
 		{
@@ -257,7 +257,7 @@ void C4MessageBoard::LogNotify()
 
 void C4MessageBoard::FlushStartup()
 {
-	if (!Startup || !bStartupDirty || Application.pGUI->IsActive() || !pDraw || Application.fQuitMsgReceived) return;
+	if (!Startup || !bStartupDirty || Application.pGUI->IsActive() || !Application.pDraw || Application.fQuitMsgReceived) return;
 	tLastStartupFlip = C4TimeMilliseconds::Now();
 	bHadLoaderScreen = Application.GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;

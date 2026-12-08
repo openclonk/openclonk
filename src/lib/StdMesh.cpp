@@ -569,7 +569,7 @@ StdMesh::~StdMesh()
 	if (vbo)
 		glDeleteBuffers(1, &vbo);
 	if (vaoid)
-		pGL->FreeVAOID(vaoid);
+		Application.pGL->FreeVAOID(vaoid);
 #endif
 }
 
@@ -622,7 +622,7 @@ void StdMesh::EnsureGLBuffers() const
 	UpdateVBO();
 	UpdateIBO();
 	assert(vaoid == 0);
-	vaoid = pGL->GenVAOID();
+	vaoid = Application.pGL->GenVAOID();
 }
 
 void StdMesh::UpdateVBO() const
@@ -641,7 +641,7 @@ void StdMesh::UpdateVBO() const
 	}
 
 	glBindBuffer(GL_ARRAY_BUFFER, vbo);
-	pGL->ObjectLabel(GL_BUFFER, vbo, -1, (Label + "/VBO").c_str());
+	Application.pGL->ObjectLabel(GL_BUFFER, vbo, -1, (Label + "/VBO").c_str());
 
 	// Upload via glBufferData directly (avoids synchronous glMapBuffer stalls on Windows GL drivers and works on WebGL).
 	if (total_vertices == 0)
@@ -683,7 +683,7 @@ void StdMesh::UpdateIBO() const
 
 	glGenBuffers(1, &ibo);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-	pGL->ObjectLabel(GL_BUFFER, ibo, -1, (Label + "/IBO").c_str());
+	Application.pGL->ObjectLabel(GL_BUFFER, ibo, -1, (Label + "/IBO").c_str());
 
 	size_t total_faces = 0;
 	for (const auto &submesh : SubMeshes)
@@ -1200,7 +1200,7 @@ StdMeshInstance::~StdMeshInstance()
 {
 #ifndef USE_CONSOLE
 	if (ibo) glDeleteBuffers(1, &ibo);
-	if (vaoid) pGL->FreeVAOID(vaoid);
+	if (vaoid) Application.pGL->FreeVAOID(vaoid);
 #endif
 
 	// If we are attached then detach from parent
@@ -2087,7 +2087,7 @@ void StdMeshInstance::UpdateIBO()
 	if (all_submeshes_fixed)
 	{
 		if (ibo) glDeleteBuffers(1, &ibo);
-		if (vaoid) pGL->FreeVAOID(vaoid);
+		if (vaoid) Application.pGL->FreeVAOID(vaoid);
 		ibo = 0; vaoid = 0;
 	}
 	else
@@ -2128,7 +2128,7 @@ void StdMeshInstance::UpdateIBO()
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 		if (vaoid == 0)
-			vaoid = pGL->GenVAOID();
+			vaoid = Application.pGL->GenVAOID();
 	}
 }
 #endif

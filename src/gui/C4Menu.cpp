@@ -127,7 +127,7 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	// Select mark
 	if (iStyle!=C4MN_Style_Info)
 		if (fSelected && TextDisplayProgress)
-			pDraw->DrawBoxDw(cgo.Surface, cgoOut.X, cgoOut.Y, cgoOut.X + cgoOut.Wdt - 1, cgoOut.Y + cgoOut.Hgt - 1, C4RGB(0xca, 0, 0));
+			Application.pDraw->DrawBoxDw(cgo.Surface, cgoOut.X, cgoOut.Y, cgoOut.X + cgoOut.Wdt - 1, cgoOut.Y + cgoOut.Hgt - 1, C4RGB(0xca, 0, 0));
 	// Symbol/text areas
 	C4Facet cgoItemSymbol,cgoItemText;
 	cgoItemSymbol=cgoItemText=cgoOut;
@@ -156,16 +156,16 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 		Symbol.DrawClr(cgoItemSymbol, true, dwSymbolClr);
 
 	// Draw item text
-	pDraw->StorePrimaryClipper(); pDraw->SubPrimaryClipperZoomed(cgoItemText.X, cgoItemText.Y, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1);
+	Application.pDraw->StorePrimaryClipper(); Application.pDraw->SubPrimaryClipperZoomed(cgoItemText.X, cgoItemText.Y, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1);
 	switch (iStyle)
 	{
 	case C4MN_Style_Context:
-		pDraw->TextOut(Caption.c_str(),Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y,C4Draw::DEFAULT_MESSAGE_COLOR,ALeft);
+		Application.pDraw->TextOut(Caption.c_str(),Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y,C4Draw::DEFAULT_MESSAGE_COLOR,ALeft);
 		break;
 	case C4MN_Style_Info:
 	{
 		std::string sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(InfoCaption.c_str(), cgoItemText.Wdt, true));
-		pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
+		Application.pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
 	case C4MN_Style_Dialog:
@@ -176,16 +176,16 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 			sShown.resize(std::min<size_t>(TextDisplayProgress, sShown.size()));
 		// display broken text
 		std::string sText = std::get<0>(Application.GraphicsResource.FontRegular.BreakMessage(sShown.c_str(), cgoItemText.Wdt, true));
-		pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
+		Application.pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface,cgoItemText.X,cgoItemText.Y);
 		break;
 	}
 	}
-	pDraw->RestorePrimaryClipper();
+	Application.pDraw->RestorePrimaryClipper();
 	// Draw count
 	if (Count!=C4MN_Item_NoCount)
 	{
 		std::string szCount = FormatString("%ix",Count);
-		pDraw->TextOut(szCount.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-Application.GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
+		Application.pDraw->TextOut(szCount.c_str(), Application.GraphicsResource.FontRegular, 1.0, cgoItemText.Surface, cgoItemText.X+cgoItemText.Wdt-1, cgoItemText.Y+cgoItemText.Hgt-1-Application.GraphicsResource.FontRegular.GetFontHeight(), C4Draw::DEFAULT_MESSAGE_COLOR, ARight);
 	}
 }
 
@@ -817,8 +817,8 @@ void C4Menu::DrawElement(C4TargetFacet &cgo)
 
 	// Store and clear global clipper
 //  int32_t iX1,iY1,iX2,iY2;
-//  pDraw->GetPrimaryClipper(iX1,iY1,iX2,iY2);
-//  pDraw->SubPrimaryClipper(rcBounds.x, rcBounds.y, rcBounds.x+rcBounds.Wdt-1, rcBounds.y+rcBounds.Hgt-1);
+//  Application.pDraw->GetPrimaryClipper(iX1,iY1,iX2,iY2);
+//  Application.pDraw->SubPrimaryClipper(rcBounds.x, rcBounds.y, rcBounds.x+rcBounds.Wdt-1, rcBounds.y+rcBounds.Hgt-1);
 
 	C4Facet cgoExtra(cgo.Surface, cgo.TargetX+rcBounds.x+1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-C4MN_SymbolSize-1, rcBounds.Wdt-2, C4MN_SymbolSize);
 
@@ -841,7 +841,7 @@ void C4Menu::DrawElement(C4TargetFacet &cgo)
 
 void C4Menu::DrawFrame(C4Surface * sfcSurface, int32_t iX, int32_t iY, int32_t iWdt, int32_t iHgt)
 {
-	pDraw->DrawFrameDw(sfcSurface, iX+1, iY+1, iX+iWdt-1,iY+iHgt-1, C4RGB(0x44, 0, 0));
+	Application.pDraw->DrawFrameDw(sfcSurface, iX+1, iY+1, iX+iWdt-1,iY+iHgt-1, C4RGB(0x44, 0, 0));
 }
 
 void C4Menu::SetAlignment(int32_t iAlignment)

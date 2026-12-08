@@ -1047,10 +1047,10 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 		// glVertexAttribPointer requires a valid GL_ARRAY_BUFFER to be bound and we need the buffer to be created for glObjectLabel.
 		glBindBuffer(GL_ARRAY_BUFFER, drawingDataVertexBufferObject);
 
-		pGL->ObjectLabel(GL_BUFFER, drawingDataVertexBufferObject, -1, "<particles>/VBO");
+		Application.pGL->ObjectLabel(GL_BUFFER, drawingDataVertexBufferObject, -1, "<particles>/VBO");
 
 		// generate new VAO ID
-		drawingDataVertexArraysObject = pGL->GenVAOID();
+		drawingDataVertexArraysObject = Application.pGL->GenVAOID();
 		assert (drawingDataVertexArraysObject != 0 && "Could not generate a VAO ID.");
 	}
 
@@ -1085,7 +1085,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 
 	// set up the vertex array structure
 	GLuint vao;
-	const bool has_vao = pGL->GetVAO(drawingDataVertexArraysObject, vao);
+	const bool has_vao = Application.pGL->GetVAO(drawingDataVertexArraysObject, vao);
 	glBindVertexArray(vao);
 
 	assert ((drawingDataVertexBufferObject != 0) && "No buffer object has been created yet.");
@@ -1094,7 +1094,7 @@ void C4ParticleChunk::Draw(C4TargetFacet cgo, C4Object *obj, C4ShaderCall& call,
 	if (!has_vao)
 	{
 		glBindBuffer(GL_ARRAY_BUFFER, drawingDataVertexBufferObject);
-		pGL->ObjectLabel(GL_VERTEX_ARRAY, vao, -1, "<particles>/VAO");
+		Application.pGL->ObjectLabel(GL_VERTEX_ARRAY, vao, -1, "<particles>/VAO");
 
 		glEnableVertexAttribArray(call.GetAttribute(C4SSA_Position));
 		glEnableVertexAttribArray(call.GetAttribute(C4SSA_Color));
@@ -1123,7 +1123,7 @@ void C4ParticleChunk::ClearBufferObjects()
 	if (drawingDataVertexBufferObject != 0) // the value 0 as a buffer index is reserved and will never be returned by glGenBuffers
 		glDeleteBuffers(1, &drawingDataVertexBufferObject);
 	if (drawingDataVertexArraysObject != 0)
-		pGL->FreeVAOID(drawingDataVertexArraysObject);
+		Application.pGL->FreeVAOID(drawingDataVertexArraysObject);
 
 	drawingDataVertexArraysObject = 0;
 	drawingDataVertexBufferObject = 0;
@@ -1195,11 +1195,11 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 {
 	if (particleChunks.empty()) return;
 
-	pDraw->DeactivateBlitModulation();
-	pDraw->ResetBlitMode();
+	Application.pDraw->DeactivateBlitModulation();
+	Application.pDraw->ResetBlitMode();
 	
 #ifndef OC_PLATFORM_WEB
-	if (pGL->IsGLES)
+	if (Application.pGL->IsGLES)
 	{
 		glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
 	}
@@ -1211,10 +1211,10 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 #endif
 
 	// enable shader
-	C4ShaderCall call(pGL->GetSpriteShader(true, false, false));
+	C4ShaderCall call(Application.pGL->GetSpriteShader(true, false, false));
 	// apply zoom and upload shader uniforms
 	StdProjectionMatrix modelview = StdProjectionMatrix::Identity();
-	pGL->SetupMultiBlt(call, nullptr, 0, 0, 0, 0, &modelview);
+	Application.pGL->SetupMultiBlt(call, nullptr, 0, 0, 0, 0, &modelview);
 	// go to correct output position (note the normal matrix is unaffected
 	// by this)
 	Translate(modelview, cgo.X-cgo.TargetX, cgo.Y-cgo.TargetY, 0.0f);
@@ -1242,7 +1242,7 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 	accessMutex.Leave();
 
 #ifndef OC_PLATFORM_WEB
-	if (pGL->IsGLES)
+	if (Application.pGL->IsGLES)
 		glDisable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
 	else
 		glDisable(GL_PRIMITIVE_RESTART);

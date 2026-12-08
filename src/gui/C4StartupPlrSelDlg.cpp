@@ -1208,8 +1208,8 @@ void C4StartupPlrColorPickerDlg::Picker::DrawElement(C4TargetFacet &cgo)
 	cgoPicker.Wdt = cgoPicker.Hgt = HSPickerCursorSize;
 	cgoPicker.X += GetRedValue(hsv) - cgoPicker.Wdt / 2;
 	cgoPicker.Y += 255 - GetGreenValue(hsv) - cgoPicker.Hgt / 2;
-	pDraw->DrawLineDw(cgoPicker.Surface, cgoPicker.X, cgoPicker.Y, cgoPicker.X + cgoPicker.Wdt, cgoPicker.Y + cgoPicker.Hgt, C4RGB(0, 0, 0));
-	pDraw->DrawLineDw(cgoPicker.Surface, cgoPicker.X + cgoPicker.Wdt, cgoPicker.Y, cgoPicker.X, cgoPicker.Y + cgoPicker.Hgt, C4RGB(0, 0, 0));
+	Application.pDraw->DrawLineDw(cgoPicker.Surface, cgoPicker.X, cgoPicker.Y, cgoPicker.X + cgoPicker.Wdt, cgoPicker.Y + cgoPicker.Hgt, C4RGB(0, 0, 0));
+	Application.pDraw->DrawLineDw(cgoPicker.Surface, cgoPicker.X + cgoPicker.Wdt, cgoPicker.Y, cgoPicker.X, cgoPicker.Y + cgoPicker.Hgt, C4RGB(0, 0, 0));
 
 	// V chooser background
 	cgoPicker.Set(cgo.Surface, cgo.TargetX + vPickerRect.x + VPickerCursorSize, cgo.TargetY + vPickerRect.y, vPickerRect.Wdt - VPickerCursorSize, vPickerRect.Hgt);
@@ -1219,7 +1219,7 @@ void C4StartupPlrColorPickerDlg::Picker::DrawElement(C4TargetFacet &cgo)
 	cgoPicker.X -= cgoPicker.Wdt / 2 + 1;
 	cgoPicker.Y += 255 - GetBlueValue(hsv) - cgoPicker.Hgt / 2;
 	for (int i = 0; i < cgoPicker.Hgt / 2 + 1; ++i)
-		pDraw->DrawLineDw(cgoPicker.Surface, cgoPicker.X + i, cgoPicker.Y + i, cgoPicker.X + i, cgoPicker.Y + cgoPicker.Hgt - i, C4RGB(255, 255, 255));
+		Application.pDraw->DrawLineDw(cgoPicker.Surface, cgoPicker.X + i, cgoPicker.Y + i, cgoPicker.X + i, cgoPicker.Y + cgoPicker.Hgt - i, C4RGB(255, 255, 255));
 }
 
 bool C4StartupPlrColorPickerDlg::Picker::HandleMouseDown(int32_t x, int32_t y)

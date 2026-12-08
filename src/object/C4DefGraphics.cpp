@@ -579,12 +579,12 @@ void C4DefGraphics::Draw(C4Facet &cgo, uint32_t iColor, C4Object *pObj, int32_t 
 
 		StdMeshMatrix matrix;
 		if (C4ValueToMatrix(value, &matrix))
-			pDraw->SetMeshTransform(&matrix);
+			Application.pDraw->SetMeshTransform(&matrix);
 
-		pDraw->SetPerspective(true);
-		pDraw->RenderMesh(*instance, cgo.Surface, cgo.X,cgo.Y, cgo.Wdt, cgo.Hgt, pObj ? pObj->Color : iColor, trans);
-		pDraw->SetPerspective(false);
-		pDraw->SetMeshTransform(nullptr);
+		Application.pDraw->SetPerspective(true);
+		Application.pDraw->RenderMesh(*instance, cgo.Surface, cgo.X,cgo.Y, cgo.Wdt, cgo.Hgt, pObj ? pObj->Color : iColor, trans);
+		Application.pDraw->SetPerspective(false);
+		Application.pDraw->SetMeshTransform(nullptr);
 
 		break;
 	}
@@ -1132,8 +1132,8 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 	}
 	else
 	{
-		pDraw->SetBlitMode(dwBlitMode);
-		if (dwClrModulation != 0xffffff) pDraw->ActivateBlitModulation(dwClrModulation);
+		Application.pDraw->SetBlitMode(dwBlitMode);
+		if (dwClrModulation != 0xffffff) Application.pDraw->ActivateBlitModulation(dwClrModulation);
 
 		if (pMeshInstance)
 			pMeshInstance->SetFaceOrderingForClrModulation(dwClrModulation);
@@ -1250,10 +1250,10 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 			pDef->GetProperty(P_MeshTransformation, &value);
 			StdMeshMatrix matrix;
 			if (C4ValueToMatrix(value, &matrix))
-				pDraw->SetMeshTransform(&matrix);
+				Application.pDraw->SetMeshTransform(&matrix);
 
-			pDraw->RenderMesh(*pMeshInstance, cgo.Surface, offX - pDef->Shape.Wdt/2.0, offY - pDef->Shape.Hgt/2.0, pDef->Shape.Wdt, pDef->Shape.Hgt, pForObj ? pForObj->Color : 0xff, &trf);
-			pDraw->SetMeshTransform(nullptr);
+			Application.pDraw->RenderMesh(*pMeshInstance, cgo.Surface, offX - pDef->Shape.Wdt/2.0, offY - pDef->Shape.Hgt/2.0, pDef->Shape.Wdt, pDef->Shape.Hgt, pForObj ? pForObj->Color : 0xff, &trf);
+			Application.pDraw->SetMeshTransform(nullptr);
 		}
 	}
 
@@ -1262,8 +1262,8 @@ void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByP
 		(OverlayObj ? static_cast<C4Object*>(OverlayObj) : pForObj)->FinishedDrawing();
 	else
 	{
-		pDraw->ResetBlitMode();
-		pDraw->DeactivateBlitModulation();
+		Application.pDraw->ResetBlitMode();
+		Application.pDraw->DeactivateBlitModulation();
 	}
 }
 
@@ -1299,8 +1299,8 @@ void C4GraphicsOverlay::DrawPicture(C4Facet &cgo, C4Object *pForObj, C4DrawTrans
 	}
 	else
 	{
-		pDraw->SetBlitMode(dwBlitMode);
-		if (dwClrModulation != 0xffffff) pDraw->ActivateBlitModulation(dwClrModulation);
+		Application.pDraw->SetBlitMode(dwBlitMode);
+		if (dwClrModulation != 0xffffff) Application.pDraw->ActivateBlitModulation(dwClrModulation);
 
 		if (pMeshInstance)
 			pMeshInstance->SetFaceOrderingForClrModulation(dwClrModulation);
@@ -1322,8 +1322,8 @@ void C4GraphicsOverlay::DrawPicture(C4Facet &cgo, C4Object *pForObj, C4DrawTrans
 	}
 	else
 	{
-		pDraw->ResetBlitMode();
-		pDraw->DeactivateBlitModulation();
+		Application.pDraw->ResetBlitMode();
+		Application.pDraw->DeactivateBlitModulation();
 	}
 }
 

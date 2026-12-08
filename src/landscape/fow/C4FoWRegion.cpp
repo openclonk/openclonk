@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/fow/C4FoWRegion.h"
 #include "graphics/C4DrawGL.h"
@@ -43,7 +44,7 @@ C4FoWRegion::~C4FoWRegion()
 	}
 
 	if (vaoid) {
-		pGL->FreeVAOID(vaoid);
+		Application.pGL->FreeVAOID(vaoid);
 	}
 #endif
 }
@@ -217,7 +218,7 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 	// On screen? No need to set up frame buffer - simply shortcut
 	if (pOnScreen)
 	{
-		pFoW->Render(this, pOnScreen, pPlayer, pGL->GetProjectionMatrix());
+		pFoW->Render(this, pOnScreen, pPlayer, Application.pGL->GetProjectionMatrix());
 		return true;
 	}
 
@@ -227,10 +228,10 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 	if (!pShader) return false;
 
 	// Create & bind the frame buffer
-	pDraw->StorePrimaryClipper();
+	Application.pDraw->StorePrimaryClipper();
 	if(!BindFramebuf(prev_fb))
 	{
-		pDraw->RestorePrimaryClipper();
+		Application.pDraw->RestorePrimaryClipper();
 		return false;
 	}
 	assert(pSurface && hFrameBufDraw);
@@ -312,7 +313,7 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 			glBufferData(GL_ARRAY_BUFFER, sizeof(vtxData), vtxData, GL_STREAM_DRAW);
 
 			assert(vaoid == 0);
-			vaoid = pGL->GenVAOID();
+			vaoid = Application.pGL->GenVAOID();
 		}
 		else
 		{
@@ -332,7 +333,7 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 		glBlendColor(0.0f,normalBlend,normalBlend,brightBlend);
 
 		GLuint vao;
-		const bool has_vao = pGL->GetVAO(vaoid, vao);
+		const bool has_vao = Application.pGL->GetVAO(vaoid, vao);
 		glBindVertexArray(vao);
 		if (!has_vao)
 		{
@@ -352,7 +353,7 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 
 	// Done!
 	glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
-	pDraw->RestorePrimaryClipper();
+	Application.pDraw->RestorePrimaryClipper();
 
 	OldRegion = Region;
 #endif

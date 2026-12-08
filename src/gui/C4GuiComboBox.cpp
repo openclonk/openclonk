@@ -152,13 +152,13 @@ namespace C4GUI
 		if (!fReadOnly && !fSimple)
 		{
 			// draw background
-			pDraw->DrawBoxDw(cgo.Surface, x0,y0,x0+rcBounds.Wdt-1,y0+rcBounds.Hgt-1,dwBGClr);
+			Application.pDraw->DrawBoxDw(cgo.Surface, x0,y0,x0+rcBounds.Wdt-1,y0+rcBounds.Hgt-1,dwBGClr);
 			// draw frame
 			if (dwBorderClr)
 			{
 				int32_t x1=cgo.TargetX+rcBounds.x,y1=cgo.TargetY+rcBounds.y,x2=x1+rcBounds.Wdt,y2=y1+rcBounds.Hgt;
-				pDraw->DrawFrameDw(cgo.Surface, x1, y1, x2, y2-1, dwBorderClr);
-				pDraw->DrawFrameDw(cgo.Surface, x1+1, y1+1, x2-1, y2-2, dwBorderClr);
+				Application.pDraw->DrawFrameDw(cgo.Surface, x1, y1, x2, y2-1, dwBorderClr);
+				Application.pDraw->DrawFrameDw(cgo.Surface, x1+1, y1+1, x2-1, y2-2, dwBorderClr);
 			}
 			else
 				// default frame color
@@ -174,17 +174,17 @@ namespace C4GUI
 		// draw text
 		if (!Text.empty())
 		{
-			pDraw->StorePrimaryClipper();
-			pDraw->SubPrimaryClipperZoomed(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
-			pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + Application.GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, dwFontClr, ALeft);
-			pDraw->RestorePrimaryClipper();
+			Application.pDraw->StorePrimaryClipper();
+			Application.pDraw->SubPrimaryClipperZoomed(x0,y0,iRightTextEnd-1,y0+rcBounds.Hgt-1);
+			Application.pDraw->TextOut(Text.c_str(), *pUseFont, 1.0f, cgo.Surface, x0 + Application.GraphicsResource.fctContext.Wdt + 2, y0 + (rcBounds.Hgt-pUseFont->GetFontHeight())/2, dwFontClr, ALeft);
+			Application.pDraw->RestorePrimaryClipper();
 		}
 		// draw selection highlight
 		if ((HasDrawFocus() || iOpenMenu || fMouseOver) && !fReadOnly)
 		{
-			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+			Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 			Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0, y0, rcBounds.Wdt, rcBounds.Hgt);
-			pDraw->ResetBlitMode();
+			Application.pDraw->ResetBlitMode();
 		}
 	}
 

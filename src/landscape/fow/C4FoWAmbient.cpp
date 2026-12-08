@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/fow/C4FoWAmbient.h"
 #include "landscape/fow/C4FoW.h"
@@ -120,8 +121,8 @@ void C4FoWAmbient::CreateFromLandscape(const C4Landscape& landscape, double reso
 	// Number of zoomed pixels
 	LandscapeX = Landscape.GetWidth();
 	LandscapeY = Landscape.GetHeight();
-	SizeX = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeX / resolution)), pDraw->MaxTexSize);
-	SizeY = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeY / resolution)), pDraw->MaxTexSize);
+	SizeX = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeX / resolution)), Application.pDraw->MaxTexSize);
+	SizeY = std::min<unsigned int>(static_cast<unsigned int>(ceil(LandscapeY / resolution)), Application.pDraw->MaxTexSize);
 
 #ifndef USE_CONSOLE
 	glGenTextures(1, &Tex);

@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "lib/StdMeshUpdate.h"
 
 #include "lib/StdMesh.h"
@@ -111,7 +112,7 @@ void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) c
 	}
 	if (instance->vaoid)
 	{
-		pGL->FreeVAOID(instance->vaoid);
+		Application.pGL->FreeVAOID(instance->vaoid);
 		instance->vaoid = 0;
 	}
 #endif

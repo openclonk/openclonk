@@ -130,7 +130,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 		// cgo is the GUI facet of the viewport: cgo.X/Y is its position in screen pixels, its size is
 		// in GUI coordinates (screen pixels / cgo.Zoom). Messages are laid out in message units, which
 		// are GUI coordinates, but smaller for dialogue boxes with a portrait (like the tutorial guide).
-		// Everything is drawn in screen pixels (pDraw is not zoomed here).
+		// Everything is drawn in screen pixels (Application.pDraw is not zoomed here).
 		const float zoom = cgo.Zoom * (PictureDef ? C4GM_DialogueScale : 1.0f);
 		const float view_wdt = cgo.Wdt * cgo.Zoom / zoom, view_hgt = cgo.Hgt * cgo.Zoom / zoom; // viewport size in message units
 		int32_t iTextWdt,iTextHgt;
@@ -216,7 +216,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				Game.DrawPropListSpecImage(facet, PictureDef);
 
 			// draw message
-			pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX+picture_wdt+picture_indent,iDrawY+text_padding,ColorDw,ALeft);
+			Application.pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX+picture_wdt+picture_indent,iDrawY+text_padding,ColorDw,ALeft);
 		}
 		else
 		{
@@ -224,7 +224,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 			iDrawX += view_wdt * zoom / 2;
 			iDrawY += (2 * view_hgt / 3 + 50) * zoom;
 			if (!(dwFlags & C4GM_Bottom)) iDrawY += DrawMessageOffset * zoom;
-			pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
+			Application.pDraw->TextOut(sText.c_str(),Application.GraphicsResource.FontRegular,zoom,cgo.Surface,iDrawX,iDrawY,ColorDw,ACenter);
 		}
 	}
 	// Positioned
@@ -311,7 +311,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				if (~dwFlags & C4GM_YRel) iTY = Clamp<float>(iTY, 0, cgo.Hgt * cgo.Zoom - zoom * iTHgt) + 0.5f;
 
 				// Draw
-				pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, zoom,
+				Application.pDraw->TextOut(sText.c_str(), Application.GraphicsResource.FontRegular, zoom,
 				                           cgo.Surface,
 				                           cgo.X + iTX,
 				                           cgo.Y + iTY,

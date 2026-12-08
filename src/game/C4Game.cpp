@@ -1984,10 +1984,10 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 {
 	// All drawing in this function must not be affected by zoom; but remember zoom and reset later.
 	ZoomData r;
-	pDraw->GetZoom(&r);
+	Application.pDraw->GetZoom(&r);
 	const float zoom = r.Zoom;
 	r.Zoom = 1.0;
-	pDraw->SetZoom(r);
+	Application.pDraw->SetZoom(r);
 	// Text and cursor mark are scaled like the rest of the UI
 	const float ui_zoom = Application.GetHUDScale();
 
@@ -2063,7 +2063,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 				Application.GraphicsResource.FontRegular.GetTextExtent(text.c_str(), textWidth, textHeight, true);
 
 				// Draw
-				pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
+				Application.pDraw->TextOut(text.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface, drawX, drawY - static_cast<float>(textHeight) * ui_zoom / 2.0, player->ColorDw | 0x7f000000, ACenter);
 			}
 		}
 		else if (drawCursorInfo)
@@ -2090,7 +2090,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 					str = cursor->GetName() ? cursor->GetName() : "";
 				}
 
-				pDraw->TextOut(str.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
+				Application.pDraw->TextOut(str.c_str(), Application.GraphicsResource.FontRegular, ui_zoom, cgo.Surface,
 					drawX,
 					drawY - static_cast<float>(texthgt) / 2.0,
 					0xffff0000, ACenter);
@@ -2100,7 +2100,7 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 
 	// Reset zoom
 	r.Zoom = zoom;
-	pDraw->SetZoom(r);
+	Application.pDraw->SetZoom(r);
 }
 
 void C4Game::Ticks()
@@ -2349,7 +2349,7 @@ bool C4Game::SaveGameTitle(C4Group &group)
 		auto sfcPic = std::make_unique<C4Surface>(iSfcWdt, iSfcHgt, 0);
 
 		// Fullscreen
-		pDraw->Blit(FullScreen.pSurface.get(),
+		Application.pDraw->Blit(FullScreen.pSurface.get(),
 		                        0.0f, 0.0f, float(C4GUI::GetScreenPixelWdt()),float(C4GUI::GetScreenPixelHgt())-Application.GraphicsResource.FontRegular.GetLineHeight()*C4GUI::GetZoom(),
 		                        sfcPic.get(), 0,0, iSfcWdt, iSfcHgt);
 
@@ -4937,10 +4937,10 @@ void C4Game::SetDefaultGamma()
 {
 	// Skip this if graphics haven't been initialized yet (happens when
 	// we bail during initialization)
-	if (!pDraw) return;
+	if (!Application.pDraw) return;
 	// Default gamma
-	pDraw->ResetGamma();
-	pDraw->SetGamma(float(Config.Graphics.Gamma) / 100.0,
+	Application.pDraw->ResetGamma();
+	Application.pDraw->SetGamma(float(Config.Graphics.Gamma) / 100.0,
 					float(Config.Graphics.Gamma) / 100.0,
 					float(Config.Graphics.Gamma) / 100.0,
 					C4MaxGammaUserRamps);

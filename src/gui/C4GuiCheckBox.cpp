@@ -128,14 +128,14 @@ namespace C4GUI
 			yOff = 0;
 			fZoom = (float) rcBounds.Hgt / std::max(pUseFont->GetFontHeight(), 1);
 		}
-		pDraw->TextOut(sCaption.c_str()
+		Application.pDraw->TextOut(sCaption.c_str()
 , *pUseFont, fZoom, cgo.Surface, x0 + rcBounds.Hgt + C4GUI_CheckBoxLabelSpacing, y0 + yOff, fEnabled ? dwEnabledClr : dwDisabledClr, ALeft, true);
 		// selection marker
 		if ((fMouseOn && IsInActiveDlg(false)) || HasDrawFocus())
 		{
-			pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
+			Application.pDraw->SetBlitMode(C4GFXBLIT_ADDITIVE);
 			Application.GraphicsResource.fctButtonHighlightRound.DrawX(cgo.Surface, x0+rcBounds.Hgt*1/4, y0+rcBounds.Hgt*1/4, rcBounds.Hgt*1/2, rcBounds.Hgt*1/2);
-			pDraw->ResetBlitMode();
+			Application.pDraw->ResetBlitMode();
 		}
 	}
 

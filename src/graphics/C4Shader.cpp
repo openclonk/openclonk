@@ -338,7 +338,7 @@ void C4Shader::Clear()
 #ifndef USE_CONSOLE
 	if (!hProg) return;
 	// Need to be detached, then deleted
-	if (pGL) pGL->InvalidateProgram(hProg);
+	if (Application.pGL) Application.pGL->InvalidateProgram(hProg);
 	glDeleteProgram(hProg);
 	hProg = 0;
 	// Clear uniform data
@@ -388,7 +388,7 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 
 	// Link program
 	const GLuint hNewProg = glCreateProgram();
-	pGL->ObjectLabel(GL_PROGRAM, hNewProg, -1, szWhat);
+	Application.pGL->ObjectLabel(GL_PROGRAM, hNewProg, -1, szWhat);
 	glAttachShader(hNewProg, hVert);
 	glAttachShader(hNewProg, hFrag);
 	if (szAttributes != nullptr)
@@ -415,7 +415,7 @@ bool C4Shader::Init(const char *szWhat, const char **szUniforms, const char **sz
 	// Everything successful, delete old shader
 	if (hProg != 0)
 	{
-		if (pGL) pGL->InvalidateProgram(hProg);
+		if (Application.pGL) Application.pGL->InvalidateProgram(hProg);
 		glDeleteProgram(hProg);
 	}
 	hProg = hNewProg;
@@ -564,7 +564,7 @@ std::string C4Shader::Build(const ShaderSliceList &Slices, bool fDebug)
 	// available uniforms
 	std::string Buf;
 #ifndef USE_CONSOLE
-	const bool is_gles = pGL && pGL->IsGLES;
+	const bool is_gles = Application.pGL && Application.pGL->IsGLES;
 	GLint iMaxFrags = 0, iMaxVerts = 0;
 	if (is_gles)
 	{
@@ -657,7 +657,7 @@ GLuint C4Shader::Create(GLenum iShaderType, const char *szWhat, const char *szSh
 {
 	// Create shader
 	GLuint hShader = glCreateShader(iShaderType);
-	pGL->ObjectLabel(GL_SHADER, hShader, -1, szWhat);
+	Application.pGL->ObjectLabel(GL_SHADER, hShader, -1, szWhat);
 
 	// Compile
 	glShaderSource(hShader, 1, &szShader, nullptr);
@@ -672,7 +672,7 @@ GLuint C4Shader::Create(GLenum iShaderType, const char *szWhat, const char *szSh
 	if (status == GL_TRUE)
 		return hShader;
 
-	if (pGL && pGL->IsGLES)
+	if (Application.pGL && Application.pGL->IsGLES)
 	{
 		// Include the source-number mapping and generated code when a shader fails.
 		LogF("  gl: %s failed to compile as GLSL ES 3.00. See Shader.log for the assembled source.", szWhat);
@@ -752,8 +752,8 @@ void C4ShaderCall::Start()
 		const_cast<C4Shader *>(pShader)->Refresh();
 
 	// Activate shader (cached on current context to avoid redundant glUseProgram calls)
-	if (pGL)
-		pGL->UseProgram(pShader->hProg);
+	if (Application.pGL)
+		Application.pGL->UseProgram(pShader->hProg);
 	else
 		glUseProgram(pShader->hProg);
 	fStarted = true;
