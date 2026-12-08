@@ -215,6 +215,7 @@ if(NOT C4GROUP_TOOL_ONLY)
 		libmisc
 		tinyxml2::tinyxml2
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
+		$<$<TARGET_EXISTS:SDL3::Headers>:SDL3::Headers>
 	)
 	if(TARGET PNG::PNG)
 		target_link_libraries(libopenclonk PUBLIC PNG::PNG)

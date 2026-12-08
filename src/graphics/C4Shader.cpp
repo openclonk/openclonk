@@ -22,6 +22,8 @@
 #include "game/C4Application.h"
 #include "graphics/C4DrawGL.h"
 
+#include <iterator>
+
 #ifndef USE_CONSOLE
 static_assert(std::is_same_v<GLuint, unsigned int>);
 static_assert(std::is_same_v<GLint, int>);

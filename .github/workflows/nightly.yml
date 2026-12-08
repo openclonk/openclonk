@@ -40,23 +40,18 @@ jobs:
     runs-on: windows-latest
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
-      # qtbase for the editor; vcpkg builds it from source the first time, later runs use the cache
-      VCPKG_PACKAGES: zlib libpng libjpeg-turbo freetype libepoxy openal-soft libvorbis libogg curl sdl3 qtbase
     steps:
       - uses: actions/checkout@v7
       - name: Cache vcpkg packages
         uses: actions/cache@v6
         with:
           path: vcpkg-cache
-          key: vcpkg-gui-${{ runner.os }}-${{ env.ImageVersion }}-${{ env.VCPKG_PACKAGES }}
+          key: vcpkg-gui-${{ runner.os }}-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-gui-${{ runner.os }}-
-      - name: Install dependencies
-        run: |
-          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows $env:VCPKG_PACKAGES.Split(' ')
       - name: Build
         run: |
-          cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_MANIFEST_FEATURES="client;editor"
           cmake --build build --config RelWithDebInfo --target openclonk openclonk-server c4group groups
           # Music is not part of the "groups" target on Windows
           build\c4group.exe planet\Music.ocg -t build\Music.ocg
@@ -68,7 +63,7 @@ jobs:
           New-Item -ItemType Directory -Force $dist | Out-Null
           Copy-Item build\openclonk.exe, build\openclonk-server.exe, build\c4group.exe, build\*.dll, build\*.oc? $dist
           # Qt plugins (platform, styles) for the editor
-          & "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\tools\Qt6\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --dir $dist build\openclonk.exe
+          & "build\vcpkg_installed\x64-windows\tools\Qt6\bin\windeployqt.exe" --release --no-translations --no-compiler-runtime --dir $dist build\openclonk.exe
           if ($LASTEXITCODE -ne 0) { exit 1 }
           # Without Qt 6, CMake quietly builds the game without the editor
           if (-not (Test-Path "$dist\Qt6Widgets.dll")) { Write-Error "Qt6Widgets.dll missing (editor not built?)"; exit 1 }

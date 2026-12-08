@@ -90,8 +90,8 @@ C4Application::C4Application():
 		pScriptEngine(std::make_unique<C4AulScriptEngine>()),
 		pTexMgr(std::make_unique<C4TexMgr>()),
 		pGraphicsResource(std::make_unique<C4GraphicsResource>()),
-		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
 		pViewports(std::make_unique<C4ViewportList>()),
+		pGraphicsSystem(std::make_unique<C4GraphicsSystem>()),
 		pConsole(std::make_unique<C4Console>()),
 		pFullScreen(std::make_unique<C4FullScreen>()),
 		pControl(std::make_unique<C4GameControl>()),
@@ -102,8 +102,8 @@ C4Application::C4Application():
 		ScriptEngine(*pScriptEngine),
 		TexMgr(*pTexMgr),
 		GraphicsResource(*pGraphicsResource),
-		GraphicsSystem(*pGraphicsSystem),
 		Viewports(*pViewports),
+		GraphicsSystem(*pGraphicsSystem),
 		Console(*pConsole),
 		FullScreen(*pFullScreen),
 		Control(*pControl),
@@ -123,7 +123,12 @@ C4Application::~C4Application()
 	pControl.reset();
 	pGUI = nullptr;
 	OwnedGUI.reset();
+	pGraphicsSystem.reset();
+	pViewports.reset();
 	ClearDraw();
+	pWindow = nullptr;
+	pFullScreen.reset();
+	pConsole.reset();
 	// clear gamepad
 	pGamePadControl.reset();
 	// Close log

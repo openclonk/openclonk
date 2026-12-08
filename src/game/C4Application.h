@@ -90,8 +90,8 @@ private:
 	std::unique_ptr<C4AulScriptEngine> pScriptEngine;
 	std::unique_ptr<C4TexMgr> pTexMgr;
 	std::unique_ptr<C4GraphicsResource> pGraphicsResource;
-	std::unique_ptr<C4GraphicsSystem> pGraphicsSystem;
 	std::unique_ptr<C4ViewportList> pViewports;
+	std::unique_ptr<C4GraphicsSystem> pGraphicsSystem;
 	std::unique_ptr<C4Console> pConsole;
 	std::unique_ptr<C4FullScreen> pFullScreen;
 	std::unique_ptr<C4GameControl> pControl;
@@ -104,8 +104,8 @@ public:
 	C4AulScriptEngine &ScriptEngine;
 	C4TexMgr &TexMgr;
 	C4GraphicsResource &GraphicsResource;
-	C4GraphicsSystem &GraphicsSystem;
 	C4ViewportList &Viewports;
+	C4GraphicsSystem &GraphicsSystem;
 	C4Console &Console;
 	C4FullScreen &FullScreen;
 	C4GameControl &Control;
