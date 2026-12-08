@@ -344,7 +344,7 @@ void C4ControlMsgBoardCmd::Execute() const
 	if (!::Game.IsRunning) return;
 
 	// fetch command script
-	C4MessageBoardCommand *cmd = ::MessageInput.GetCommand(command.c_str());
+	C4MessageBoardCommand *cmd = Game.MessageInput.GetCommand(command.c_str());
 	if (!cmd) return;
 	std::string script(cmd->Script);
 
@@ -1045,7 +1045,7 @@ C4ControlJoinPlayer::C4ControlJoinPlayer(const char *szFilename, int32_t iAtClie
 		idInfo(iIDInfo)
 {
 	// load from file if filename is given - which may not be the case for script players
-	std::optional<std::string> located = szFilename ? Reloc.LocateItem(szFilename) : std::nullopt;
+	std::optional<std::string> located = szFilename ? Application.Reloc.LocateItem(szFilename) : std::nullopt;
 	if (located)
 	{
 		std::string filename = std::move(*located);

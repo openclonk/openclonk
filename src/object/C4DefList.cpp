@@ -158,7 +158,7 @@ int32_t C4DefList::Load(const char *szFilename,
 {
 	// Load from specified file
 	C4Group hGroup;
-	if (!Reloc.Open(hGroup, szFilename))
+	if (!Application.Reloc.Open(hGroup, szFilename))
 	{
 		// Specified file not found (failure)
 		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), szFilename).c_str());

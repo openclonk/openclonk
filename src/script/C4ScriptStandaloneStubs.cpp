@@ -15,9 +15,9 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
+#include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 
-#include "config/C4Reloc.h"
 #include "control/C4Record.h"
 #include "object/C4Def.h"
 #include "object/C4ObjectList.h"
@@ -57,7 +57,6 @@ const char * C4Config::AtRelativePath(char const*s) {return s;}
 C4AulDebug *C4AulDebug::pDebug;
 void C4AulDebug::DebugStep(C4AulBCC*,C4Value*) {}
 
-C4Reloc Reloc;
 bool C4Reloc::Open(C4Group&, char const*) const { return false; }
 
 void C4Def::IncludeDefinition(C4Def*) {}

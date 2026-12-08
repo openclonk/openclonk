@@ -363,10 +363,10 @@ bool C4Network2Res::SetByFile(const char *strFilePath, bool fTemp, C4Network2Res
 	File = strFilePath;
 	// group?
 	C4Group Grp;
-	if (Reloc.Open(Grp, strFilePath))
+	if (Application.Reloc.Open(Grp, strFilePath))
 		return SetByGroup(&Grp, fTemp, eType, iResID, szResName, fSilent);
 	// so it needs to be a file
-	std::optional<std::string> szFullFile = Reloc.LocateItem(File.c_str());
+	std::optional<std::string> szFullFile = Application.Reloc.LocateItem(File.c_str());
 	if (!szFullFile)
 		{ if (!fSilent) LogF("SetByFile: file %s not found!", strFilePath); return false; }
 	// calc checksum

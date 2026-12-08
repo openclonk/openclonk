@@ -48,7 +48,7 @@ C4Language::~C4Language()
 	Clear();
 }
 
-bool C4Language::Init()
+bool C4Language::Init(const C4Reloc &reloc)
 {
 	// Clear (to allow clean re-init)
 	Clear();
@@ -59,7 +59,7 @@ bool C4Language::Init()
 	// TODO: Use gettext instead?
 	std::string langPath;
 	C4Reloc::iterator iter;
-	for(iter = Reloc.begin(); iter != Reloc.end(); ++iter)
+	for(iter = reloc.begin(); iter != reloc.end(); ++iter)
 	{
 		langPath = iter->strBuf + DirSep + C4CFN_Languages;
 		if(ItemExists(langPath.c_str()))
@@ -72,7 +72,7 @@ bool C4Language::Init()
 	}
 
 	// Break if no language.ocg found
-	if(iter != Reloc.end())
+	if(iter != reloc.end())
 	{
 		// Look for available language packs in Language.ocg
 		C4Group *pPack;
@@ -97,7 +97,7 @@ bool C4Language::Init()
 	}
 
 	// Load language infos by scanning string tables (the engine doesn't really need this at the moment)
-	InitInfos();
+	InitInfos(reloc);
 
 	// Done
 	return true;
@@ -219,11 +219,11 @@ bool C4Language::LoadComponentHost(C4ComponentHost *host, C4Group &hGroup, const
 	return host->Load(hGroups, szFilename, szLanguage);
 }
 
-void C4Language::InitInfos()
+void C4Language::InitInfos(const C4Reloc &reloc)
 {
 	C4Group hGroup;
 	// First, look in System.ocg
-	if (Reloc.Open(hGroup, C4CFN_System))
+	if (reloc.Open(hGroup, C4CFN_System))
 	{
 		LoadInfos(hGroup);
 		hGroup.Close();

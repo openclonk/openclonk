@@ -301,7 +301,7 @@ bool C4GroupSet::UnregisterGroup(int32_t iIndex)
 
 }
 
-C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
+C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename, const C4Reloc &reloc)
 {
 	// the scenario filename may be a scenario or directly a group folder
 	C4Group *pParentGroup=nullptr; bool fParentC4F;
@@ -363,7 +363,7 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename)
 					return nullptr;
 				}
 			}
-			else if (!Reloc.Open(*pGroup, szParentfolder+iPos))
+			else if (!reloc.Open(*pGroup, szParentfolder+iPos))
 			{
 				LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).c_str());
 				return nullptr;

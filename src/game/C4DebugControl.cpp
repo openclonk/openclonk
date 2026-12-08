@@ -972,11 +972,11 @@ struct ServerState
 			}
 			else if (text[0] == '/')
 			{
-				ok = ::MessageInput.ProcessCommand(text.c_str());
+				ok = Game.MessageInput.ProcessCommand(text.c_str());
 			}
 			else
 			{
-				ok = ::MessageInput.ProcessInput(text.c_str());
+				ok = Game.MessageInput.ProcessInput(text.c_str());
 			}
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
@@ -1002,7 +1002,7 @@ struct ServerState
 				}
 				{
 					C4Group test_grp;
-					if (!ItemExists(scenario_path.c_str()) && !Reloc.Open(test_grp, scenario_path.c_str()))
+					if (!ItemExists(scenario_path.c_str()) && !Application.Reloc.Open(test_grp, scenario_path.c_str()))
 					{
 						SendError(fd, id_prefix, "scenario not found: " + scenario_path);
 						return;

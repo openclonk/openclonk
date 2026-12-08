@@ -23,6 +23,7 @@
 #include "c4group/C4Extra.h"
 #include "c4group/C4GroupSet.h"
 #include "control/C4PlayerControl.h"
+#include "gui/C4GameMessage.h"
 #include "gui/C4Scoreboard.h"
 #include "landscape/C4PathFinder.h"
 #include "landscape/C4Scenario.h"
@@ -31,6 +32,7 @@
 
 #include <functional>
 
+class C4MessageInput;
 class C4ScriptGuiWindow;
 
 class C4Game
@@ -98,6 +100,11 @@ public:
 	C4PlayerControlAssignmentSets PlayerControlUserAssignmentSets, PlayerControlDefaultAssignmentSets;
 	C4Scoreboard        Scoreboard;
 	C4RankSystem        DefaultRanks;
+	C4GameMessageList   Messages;
+private:
+	std::unique_ptr<C4MessageInput> pMessageInput;
+public:
+	C4MessageInput      &MessageInput;
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;
 	std::unique_ptr<C4FileMonitor> pFileMonitor;

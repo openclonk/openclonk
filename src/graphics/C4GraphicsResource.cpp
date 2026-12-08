@@ -346,7 +346,7 @@ bool C4GraphicsResource::RegisterGlobalGraphics()
 	if (Files.HasGroupWithID(1))
 		return true;
 	auto pMainGfxGrp = std::make_unique<C4Group>();
-	if (!Reloc.Open(*pMainGfxGrp, C4CFN_Graphics) || !Files.RegisterGroup(*pMainGfxGrp, true, C4GSPrio_Base, C4GSCnt_Graphics, true, 1))
+	if (!Application.Reloc.Open(*pMainGfxGrp, C4CFN_Graphics) || !Files.RegisterGroup(*pMainGfxGrp, true, C4GSPrio_Base, C4GSCnt_Graphics, true, 1))
 	{
 		// error
 		LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,pMainGfxGrp->GetError()).c_str());

@@ -19,8 +19,6 @@
 
 #include "game/C4Application.h"
 
-C4Reloc Reloc; // singleton
-
 void C4Reloc::Init()
 {
 	Paths.clear();

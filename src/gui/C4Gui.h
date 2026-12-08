@@ -2870,8 +2870,6 @@ namespace C4GUI
 	inline float GetZoom() { return Screen::GetScreenS()->GetZoom(); }
 	inline void MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP) // pVP specified for console mode viewports only
 	{ Screen::GetScreenS()->MouseMove(iButton, iX, iY, dwKeyParam, pVP); }
-
-	extern Screen TheScreen;
 } // end of namespace
 
 typedef C4GUI::Screen C4GUIScreen;

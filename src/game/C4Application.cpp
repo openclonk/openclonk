@@ -180,7 +180,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	OpenExtraLogs();
 
 	// Init external language packs
-	Languages.Init();
+	Languages.Init(Reloc);
 	// Load language string table
 	if (!Languages.LoadLanguage(Config.General.LanguageEx.c_str()))
 		// No language table was loaded - bad luck...
@@ -1424,7 +1424,7 @@ bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)
 void C4Application::OnCommand(const char *szCmd)
 {
 	if (AppState == C4AS_Game)
-		::MessageInput.ProcessInput(szCmd);
+		Game.MessageInput.ProcessInput(szCmd);
 	else if (AppState == C4AS_Startup)
 	{
 		AppState = C4AS_PreInit;

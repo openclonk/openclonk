@@ -114,6 +114,8 @@ C4Game::C4Game():
 		RestorePlayerInfos(Parameters.RestorePlayerInfos),
 		RoundResults(GameRoundResults),
 		Input(Control.Input),
+		pMessageInput(std::make_unique<C4MessageInput>()),
+		MessageInput(*pMessageInput),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(GameGlobalSoundModifier)
@@ -144,7 +146,7 @@ bool C4Game::InitDefs()
 	{
 		int w = 1;
 		C4Group probe;
-		if (Reloc.Open(probe, def->getFile()))
+		if (Application.Reloc.Open(probe, def->getFile()))
 		{
 			w = std::max<int>(1, static_cast<int>(probe.EntryCount(C4CFN_DefFiles)));
 		}
@@ -228,7 +230,7 @@ bool C4Game::OpenScenario()
 	LogF(LoadResStr("IDS_PRC_LOADC4S"),ScenarioFilename.c_str());
 
 	// get parent folder, if it's ocf
-	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str());
+	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), Application.Reloc);
 
 	// open scenario
 	if (pParentGroup)
@@ -243,7 +245,7 @@ bool C4Game::OpenScenario()
 	else
 	{
 		// open directly
-		if (!Reloc.Open(ScenarioFile, ScenarioFilename.c_str()))
+		if (!Application.Reloc.Open(ScenarioFile, ScenarioFilename.c_str()))
 		{
 			LogF("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), ScenarioFilename.c_str());
 			return false;
@@ -273,7 +275,7 @@ bool C4Game::OpenScenario()
 	// Add scenario origin to group set
 	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
-		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str());
+		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), Application.Reloc);
 	}
 
 	// Scenario definition preset
@@ -366,7 +368,7 @@ bool C4Game::PreInit()
 	// init extra root group
 	// this loads font definitions in this group as well
 	// the function may return false, if no extra group is present - that is OK
-	Extra.InitGroup();
+	Extra.InitGroup(Application.Reloc);
 
 	// Randomize
 	RandomSeed = Application.HasFixedSeed ? Application.FixedSeed : time(nullptr);
@@ -782,7 +784,7 @@ void C4Game::Clear()
 	PathFinder.Clear();
 	TransferZones.Clear();
 
-	::Messages.Clear();
+	Messages.Clear();
 	MessageInput.Clear();
 	SetGlobalSoundModifier(nullptr); // must be called before script engine clear
 	Application.SoundSystem.Modifiers.Clear(); // free some prop list pointers
@@ -959,7 +961,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	EXEC_S_DR(  Weather.Execute();                , WeatherStat         , "WtrEx")
 	EXEC_S_DR(  Landscape.Execute();              , LandscapeStat       , "LdsEx")
 	EXEC_S_DR(  Players.Execute();                , PlayersStat         , "PlrEx")
-	EXEC_S_DR(  ::Messages.Execute();             , MessagesStat        , "MsgEx")
+	EXEC_S_DR(  Messages.Execute();             , MessagesStat        , "MsgEx")
 
 	EXEC_DR(    MouseControl.Execute();                                 , "Input")
 
@@ -1059,7 +1061,7 @@ bool C4Game::InitMaterialTexture()
 			{
 				break;
 			}
-			if (!Reloc.Open(materials, material_resource->getFile()))
+			if (!Application.Reloc.Open(materials, material_resource->getFile()))
 			{
 				return false;
 			}
@@ -1163,12 +1165,12 @@ void C4Game::ClearPointers(C4Object * obj)
 {
 	::AulExec.ClearPointers(obj);
 	::Objects.ForeObjects.ClearPointers(obj);
-	::Messages.ClearPointers(obj);
+	Messages.ClearPointers(obj);
 	ClearObjectPtrs(obj);
 	Application.SoundSystem.ClearPointers(obj);
 	::Players.ClearPointers(obj);
 	::Viewports.ClearPointers(obj);
-	::MessageInput.ClearPointers(obj);
+	MessageInput.ClearPointers(obj);
 	::Console.ClearPointers(obj);
 	::MouseControl.ClearPointers(obj);
 	if (ScriptGuiRoot)
@@ -1895,7 +1897,7 @@ void C4Game::Default()
 	PXS.Default();
 	GraphicsSystem.Default();
 	C4S.Default();
-	::Messages.Default();
+	Messages.Default();
 	MessageInput.Default();
 	MouseControl.Default();
 	PathFinder.Default();
@@ -2596,7 +2598,7 @@ bool C4Game::ReloadDef(C4ID id)
 	C4PackCache::InvalidatePath(def->Filename.c_str());
 	{
 		C4Group probe;
-		if (Reloc.Open(probe, def->Filename.c_str()))
+		if (Application.Reloc.Open(probe, def->Filename.c_str()))
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 
@@ -2640,7 +2642,7 @@ bool C4Game::ReloadDef(C4ID id)
 	// close Graphics.ocg again
 	::GraphicsResource.CloseFiles();
 	// update game messages
-	::Messages.UpdateDef(id);
+	Messages.UpdateDef(id);
 	// re-put removed SolidMasks
 	C4SolidMask::PutSolidMasks();
 	// done
@@ -2671,7 +2673,7 @@ bool C4Game::ReloadParticle(const char *name)
 	C4PackCache::InvalidatePath(def->Filename.c_str());
 	{
 		C4Group probe;
-		if (Reloc.Open(probe, def->Filename.c_str()))
+		if (Application.Reloc.Open(probe, def->Filename.c_str()))
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 	// reload it
@@ -2746,7 +2748,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 			for (C4GameRes *mat = Parameters.GameRes.iterRes(nullptr, NRT_Material); mat; mat = Parameters.GameRes.iterRes(mat, NRT_Material))
 			{
 				C4Group probe;
-				if (Reloc.Open(probe, mat->getFile()) && !probe.IsPacked())
+				if (Application.Reloc.Open(probe, mat->getFile()) && !probe.IsPacked())
 				{
 					if (!C4MaterialTextureCache::HasPrewarmedDir(probe.GetFullName().c_str()))
 						image_preloader->EnqueueDirectoryTreeAsync(probe.GetFullName().c_str());

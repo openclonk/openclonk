@@ -459,8 +459,8 @@ namespace C4GameLobby
 		{
 			// store input in backbuffer before processing commands
 			// because those might kill the edit field
-			::MessageInput.StoreBackBuffer(szInputText);
-			::MessageInput.ProcessInput(szInputText);
+			Game.MessageInput.StoreBackBuffer(szInputText);
+			Game.MessageInput.ProcessInput(szInputText);
 		}
 		// clear edit field after text has been processed
 		pEdt->SelectAll(); pEdt->DeleteSelection();
@@ -691,7 +691,7 @@ namespace C4GameLobby
 		// chat input only
 		if (!IsFocused(pEdt)) return false;
 		pEdt->SelectAll(); pEdt->DeleteSelection();
-		const char *szPrevInput = ::MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
+		const char *szPrevInput = Game.MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
 		if (!szPrevInput || !*szPrevInput)
 			iBackBufferIndex = -1;
 		else

@@ -16,6 +16,7 @@
 // startup screen
 
 #include "C4Include.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
@@ -55,7 +56,7 @@ bool C4LoaderScreen::Init(std::string loaderSpec)
 	{
 		// open it
 		GfxGrp.Close();
-		if (!Reloc.Open(GfxGrp, C4CFN_Graphics))
+		if (!Application.Reloc.Open(GfxGrp, C4CFN_Graphics))
 		{
 			LogFatal(FormatString(LoadResStr("IDS_PRC_NOGFXFILE"),C4CFN_Graphics,GfxGrp.GetError()).c_str());
 			return false;

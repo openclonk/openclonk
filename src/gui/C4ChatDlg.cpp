@@ -21,6 +21,7 @@
 #include "gui/C4ChatDlg.h"
 
 #include "game/C4Application.h"
+#include "game/C4Game.h"
 #include "graphics/C4GraphicsResource.h"
 #include "gui/C4MessageInput.h"
 #include "lib/C4InputValidation.h"
@@ -158,7 +159,7 @@ C4GUI::Edit::InputResult C4ChatControl::ChatSheet::OnChatInput(C4GUI::Edit *edt,
 	else
 	{
 		// remember in history
-		::MessageInput.StoreBackBuffer(szInputText);
+		Game.MessageInput.StoreBackBuffer(szInputText);
 		// forward to chat control for processing
 		if (!pChatControl->ProcessInput(szInputText, this)) eResult = C4GUI::Edit::IR_Abort;
 	}
@@ -175,7 +176,7 @@ bool C4ChatControl::ChatSheet::KeyHistoryUpDown(bool fUp)
 	// chat input only
 	if (!IsFocused(pInputEdit)) return false;
 	pInputEdit->SelectAll(); pInputEdit->DeleteSelection();
-	const char *szPrevInput = ::MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
+	const char *szPrevInput = Game.MessageInput.GetBackBuffer(fUp ? (++iBackBufferIndex) : (--iBackBufferIndex));
 	if (!szPrevInput || !*szPrevInput)
 		iBackBufferIndex = -1;
 	else

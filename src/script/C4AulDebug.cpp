@@ -215,7 +215,7 @@ C4AulDebug::ProcessLineResult C4AulDebug::ProcessLine(const std::string &Line)
 	else if (EqualsNoCase(Cmd, "SAY"))
 		::Control.DoInput(CID_Message, std::make_unique<C4ControlMessage>(C4CMT_Normal, szData), CDT_Direct);
 	else if (EqualsNoCase(Cmd, "CMD"))
-		::MessageInput.ProcessCommand(szData);
+		Game.MessageInput.ProcessCommand(szData);
 	else if (EqualsNoCase(Cmd, "STP") || EqualsNoCase(Cmd, "S"))
 		eState = DS_Step;
 	else if (EqualsNoCase(Cmd, "GO") || EqualsNoCase(Cmd, "G"))

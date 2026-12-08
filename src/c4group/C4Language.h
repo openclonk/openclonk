@@ -37,6 +37,8 @@ private:
 	std::unique_ptr<C4LanguageInfo> Next;
 };
 
+class C4Reloc;
+
 class C4Language
 {
 public:
@@ -52,7 +54,7 @@ public:
 	bool CloseGroup(const char *strPath);
 	void ClearLanguage();
 	// Initialization
-	bool Init();
+	bool Init(const C4Reloc &reloc);
 	void Clear();
 	// Handling of external language packs
 	int GetPackCount();
@@ -71,7 +73,7 @@ public:
 
 private:
 	// Handling of language info loaded from string tables
-	void InitInfos();
+	void InitInfos(const C4Reloc &reloc);
 	void LoadInfos(C4Group &hGroup);
 	// Loading of actual resource string table
 	bool InitStringTable(const char *strCode);

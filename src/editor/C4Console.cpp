@@ -68,7 +68,7 @@ bool C4Console::In(const char *szText)
 	// begins with '/'? then it's a command
 	if (*szText == '/')
 	{
-		::MessageInput.ProcessCommand(szText);
+		Game.MessageInput.ProcessCommand(szText);
 		// done
 		return true;
 	}
@@ -77,7 +77,7 @@ bool C4Console::In(const char *szText)
 	bool is_chat_command = (*szText == '#');
 	if (is_chat_command || (::Network.isEnabled() && !::Network.Status.isPastLobby()))
 	{
-		::MessageInput.ProcessInput(szText + is_chat_command);
+		Game.MessageInput.ProcessInput(szText + is_chat_command);
 		return true;
 	}
 	// editing enabled?

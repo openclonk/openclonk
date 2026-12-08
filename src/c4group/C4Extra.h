@@ -20,6 +20,8 @@
 
 #include "c4group/C4Group.h"
 
+class C4Reloc;
+
 class C4Extra
 {
 public:
@@ -27,7 +29,7 @@ public:
 	~C4Extra();
 
 	bool Init();      // init extra group, using scneario presets
-	bool InitGroup(); // open extra group
+	bool InitGroup(const C4Reloc &reloc); // open extra group
 
 	std::vector<std::unique_ptr<C4Group>> ExtraGroups; // extra.ocg root folders
 

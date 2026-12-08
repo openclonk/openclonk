@@ -37,8 +37,6 @@
 #include "landscape/C4Landscape.h"
 #include "landscape/C4MassMover.h"
 #include "landscape/C4PXS.h"
-#include "gui/C4GameMessage.h"
-#include "gui/C4MessageInput.h"
 
 #ifdef _DEBUG
 C4Set<C4PropList *> C4PropList::PropLists;
@@ -65,8 +63,6 @@ C4Weather Weather;
 C4Landscape Landscape;
 C4MassMoverSet MassMover;
 C4PXSSystem PXS;
-C4GameMessageList Messages;
-C4MessageInput MessageInput;
 // make sure C4Game reference members are initialized before Game because otherwise they're acccessed in C4Game::Default before initialization
 C4GraphicsSystem GraphicsSystem;
 C4Game         Game;

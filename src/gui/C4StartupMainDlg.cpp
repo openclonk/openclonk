@@ -253,7 +253,7 @@ void C4StartupMainDlg::OnEditorBtn(C4GUI::Control *btn)
 {
 	if (!RestartApplication({"--editor"}))
 	{
-		C4GUI::TheScreen.ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
+		pGUI->ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
 	}
 }
 

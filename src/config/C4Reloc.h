@@ -88,6 +88,4 @@ private:
 	PathList Paths;
 };
 
-extern C4Reloc Reloc;
-
 #endif // C4RELOC_H

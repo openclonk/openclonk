@@ -1788,7 +1788,7 @@ void C4Command::Fail(const char *szFailMessage)
 				// Message (if not empty)
 				if (!str.empty())
 				{
-					::Messages.Append(C4GM_Target, str.c_str(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
+					Game.Messages.Append(C4GM_Target, str.c_str(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
 				}
 				// Stop Clonk
 				l_Obj->Action.ComDir = COMD_Stop;

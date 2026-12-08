@@ -58,7 +58,7 @@ bool C4SoundSystem::Init()
 	Modifiers.Init();
 	// Open sound file
 	if (!SoundFile.IsOpen())
-		if (!Reloc.Open(SoundFile, C4CFN_Sound)) return false;
+		if (!Application.Reloc.Open(SoundFile, C4CFN_Sound)) return false;
 	// Load static sound from Sound.ocg
 	LoadEffects(SoundFile, nullptr, false);
 	initialized = true;

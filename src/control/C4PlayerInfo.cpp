@@ -19,6 +19,7 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
+#include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
@@ -75,7 +76,7 @@ bool C4PlayerInfo::LoadFromLocalFile(const char *szFilename)
 	Clear();
 	// open player file group
 	C4Group Grp;
-	if (!Reloc.Open(Grp, szFilename)) return false;
+	if (!Application.Reloc.Open(Grp, szFilename)) return false;
 
 	// read core
 	C4PlayerInfoCore C4P;

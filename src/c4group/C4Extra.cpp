@@ -27,10 +27,10 @@ C4Extra::C4Extra() = default;
 
 C4Extra::~C4Extra() = default;
 
-bool C4Extra::InitGroup()
+bool C4Extra::InitGroup(const C4Reloc &reloc)
 {
 	// register extra root into game group set
-	for(const auto & iter : Reloc)
+	for(const auto & iter : reloc)
 	{
 		auto pGroup = std::make_unique<C4Group>();
 		if(pGroup->Open( (iter.strBuf + DirSep + C4CFN_Extra).c_str()))

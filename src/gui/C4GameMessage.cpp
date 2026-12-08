@@ -423,13 +423,13 @@ bool C4GameMessageList::Append(int32_t iType, const char *szText, C4Object *pTar
 	C4GameMessage *cmsg = nullptr;
 	if (iType == C4GM_Target)
 	{
-		for (cmsg=::Messages.First; cmsg; cmsg=cmsg->Next)
+		for (cmsg=First; cmsg; cmsg=cmsg->Next)
 			if (pTarget == cmsg->Target)
 				break;
 	}
 	if (iType == C4GM_Global || iType == C4GM_GlobalPlayer)
 	{
-		for (cmsg=::Messages.First; cmsg; cmsg=cmsg->Next)
+		for (cmsg=First; cmsg; cmsg=cmsg->Next)
 			if (iPlayer == cmsg->Player)
 				break;
 	}
@@ -475,8 +475,23 @@ void C4GameMessageList::Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t
 	}
 }
 
+void GameMsgObject(const char *szText, C4Object *pTarget)
+{
+	Game.Messages.New(C4GM_Target, szText, pTarget, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff));
+}
+
+void GameMsgObjectPlayer(const char *szText, C4Object *pTarget, int32_t iPlayer)
+{
+	Game.Messages.New(C4GM_TargetPlayer, szText, pTarget, iPlayer, 0, 0, C4RGB(0xff, 0xff, 0xff));
+}
+
 void GameMsgObjectError(const char *szText, C4Object *pTarget, bool Red)
 {
-	::Messages.New(C4GM_TargetPlayer,szText,pTarget,pTarget->Controller,0,0, Red ? C4RGB(0xca, 0, 0) : C4RGB(0xff, 0xff, 0xff));
+	Game.Messages.New(C4GM_TargetPlayer, szText, pTarget, pTarget->Controller, 0, 0, Red ? C4RGB(0xca, 0, 0) : C4RGB(0xff, 0xff, 0xff));
+}
+
+void GameMsgObjectDw(const char *szText, C4Object *pTarget, uint32_t dwClr)
+{
+	Game.Messages.New(C4GM_Target, szText, pTarget, NO_OWNER, 0, 0, dwClr);
 }
 

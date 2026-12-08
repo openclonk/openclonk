@@ -46,7 +46,7 @@ C4ConsoleQtDefinitionFileListModel::DefFileInfo::DefFileInfo()
 	children.emplace_back(std::make_unique<DefFileInfo>(this, C4CFN_Objects, ""));
 	DefFileInfo *main_objects_def = children.back().get();
 	bool has_default_objects_found = false;
-	for (auto & root_iter : ::Reloc)
+	for (auto & root_iter : Application.Reloc)
 	{
 		const char *root = root_iter.strBuf.c_str();
 		for (DirectoryIterator def_file_iter(root); *def_file_iter; ++def_file_iter)

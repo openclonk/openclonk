@@ -961,7 +961,7 @@ bool C4Player::Load(const char *szFilename, bool fSavegame)
 {
 	C4Group hGroup;
 	// Open group
-	if (!Reloc.Open(hGroup, szFilename)) return false;
+	if (!Application.Reloc.Open(hGroup, szFilename)) return false;
 	// Remember filename
 	Filename = hGroup.GetFullName();
 	// Load core
@@ -1731,13 +1731,13 @@ void C4Player::CountControl(ControlType eType, int32_t iID, int32_t iCntAdd)
 void C4Player::ExecMsgBoardQueries()
 {
 	// already active?
-	if (::MessageInput.IsTypeIn()) return;
+	if (Game.MessageInput.IsTypeIn()) return;
 	// find an un-evaluated query
 	C4MessageBoardQuery *pCheck = pMsgBoardQuery;
 		while (pCheck) if (!pCheck->fAnswered) break; else pCheck = pCheck->pNext;
 	if (!pCheck) return;
 	// open it
-	::MessageInput.StartTypeIn(true, pCheck->CallbackObj, pCheck->fIsUppercase, false, Number, pCheck->sInputQuery);
+	Game.MessageInput.StartTypeIn(true, pCheck->CallbackObj, pCheck->fIsUppercase, false, Number, pCheck->sInputQuery);
 }
 
 void C4Player::CallMessageBoard(C4Object *pForObj, std::string_view sQueryString, bool fIsUppercase)

@@ -1246,7 +1246,7 @@ bool C4ScenarioListLoader::Load(const std::string &sRootFolder)
 	// Load regular game data if no explicit path specified
 	if(sRootFolder.empty())
 
-		for(const auto & iter : Reloc)
+		for(const auto & iter : Application.Reloc)
 			pRootFolder->Merge(iter.strBuf.c_str());
 	bool fSuccess = pRootFolder->LoadContents(this, nullptr, &sRootFolder, false, false);
 	EndActivity();

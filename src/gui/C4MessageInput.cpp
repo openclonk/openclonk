@@ -113,7 +113,7 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 	auto *pEdt = reinterpret_cast<C4GUI::Edit *>(edt);
 	std::string sInputText = pEdt->GetText();
 	// Store to back buffer
-	::MessageInput.StoreBackBuffer(sInputText.c_str());
+	Game.MessageInput.StoreBackBuffer(sInputText.c_str());
 	// script queried input?
 	if (fObjInput)
 	{
@@ -133,7 +133,7 @@ C4GUI::Edit::InputResult C4ChatInputDialog::OnChatInput(C4GUI::Edit *edt, bool f
 	}
 	else
 		// reroute to message input class
-		::MessageInput.ProcessInput(sInputText.c_str());
+		Game.MessageInput.ProcessInput(sInputText.c_str());
 	// safety: message board commands may do strange things
 	if (this!=pInstance) return C4GUI::Edit::IR_Abort;
 	// select all text to be removed with next keypress
@@ -149,7 +149,7 @@ bool C4ChatInputDialog::KeyHistoryUpDown(bool fUp)
 {
 	// browse chat history
 	pEdit->SelectAll(); pEdit->DeleteSelection();
-	const char *szPrevInput = ::MessageInput.GetBackBuffer(fUp ? (++BackIndex) : (--BackIndex));
+	const char *szPrevInput = Game.MessageInput.GetBackBuffer(fUp ? (++BackIndex) : (--BackIndex));
 	if (!szPrevInput || !*szPrevInput)
 		BackIndex = -1;
 	else

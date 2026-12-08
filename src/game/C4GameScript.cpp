@@ -914,7 +914,7 @@ static C4Value FnAddMessage(C4PropList * _this, C4Value * parameters)
 		return C4VBool(false);
 	}
 
-	::Messages.Append(C4GM_Target, FnStringFormat(_this, message, &parameters[1], 9).c_str(),
+	Game.Messages.Append(C4GM_Target, FnStringFormat(_this, message, &parameters[1], 9).c_str(),
 	                  Object(_this), NO_OWNER, 0,0, C4RGB(0xff, 0xff, 0xff));
 	return C4VBool(true);
 }
@@ -1760,7 +1760,7 @@ static bool FnAbortMessageBoard(C4PropList * _this, C4Object *obj, long player_n
 		return false;
 	}
 	// close TypeIn if active
-	::MessageInput.AbortMsgBoardQuery(obj, player_nr);
+	Game.MessageInput.AbortMsgBoardQuery(obj, player_nr);
 	// abort for it
 	return player->RemoveMessageBoardQuery(obj);
 }
@@ -2513,7 +2513,7 @@ static bool FnAddMsgBoardCmd(C4PropList * _this, C4String *pstrCommand, C4String
 	// safety
 	if (!pstrCommand || !pstrScript) return false;
 	// add command
-	::MessageInput.AddCommand(FnStringPar(pstrCommand), FnStringPar(pstrScript));
+	Game.MessageInput.AddCommand(FnStringPar(pstrCommand), FnStringPar(pstrScript));
 	return true;
 }
 
@@ -2826,7 +2826,7 @@ static bool FnCustomMessage(C4PropList * _this, C4String *pMsg, C4Object *pObj, 
 	std::string sMsg = szMsg;
 	if (dwFlags & C4GM_DropSpeech) SplitAtChar(sMsg, '$');
 	// create it!
-	return ::Messages.New(iType, sMsg.c_str(), pObj, iOwner, iOffX, iOffY, (uint32_t)dwClr, idDeco, pSrc, dwFlags, iHSize);
+	return Game.Messages.New(iType, sMsg.c_str(), pObj, iOwner, iOffX, iOffY, (uint32_t)dwClr, idDeco, pSrc, dwFlags, iHSize);
 }
 
 static int FnGuiOpen(C4PropList * _this, C4PropList *menu)

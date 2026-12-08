@@ -266,7 +266,7 @@ void C4Startup::DoStartup()
 		for (const char *pack : base_packs)
 		{
 			C4Group probe;
-			if (Reloc.Open(probe, pack) && !probe.IsPacked())
+			if (Application.Reloc.Open(probe, pack) && !probe.IsPacked())
 			{
 				C4PackCache::PrewarmPackAsync(probe.GetFullName().c_str());
 				if (SEqual(pack, C4CFN_Material))

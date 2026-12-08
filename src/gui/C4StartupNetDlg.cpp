@@ -1150,7 +1150,7 @@ bool C4StartupNetDlg::DoOK()
 		}
 		if (!success)
 		{
-			C4GUI::TheScreen.ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
+			pGUI->ShowErrorMessage(LoadResStr("IDS_ERR_STARTEDITOR"));
 		}
 		return true;
 	}

@@ -100,22 +100,8 @@ public:
 	bool Append(int32_t iType, const char *szText, C4Object *pTarget, int32_t iPlayer, int32_t iX, int32_t iY, uint32_t bCol, bool fNoDuplicates = false);
 };
 
-extern C4GameMessageList Messages;
-
-inline void GameMsgObject(const char *szText, C4Object *pTarget)
-{
-	::Messages.New(C4GM_Target,szText,pTarget,NO_OWNER,0,0,C4RGB(0xff, 0xff, 0xff));
-}
-
-inline void GameMsgObjectPlayer(const char *szText, C4Object *pTarget, int32_t iPlayer)
-{
-	::Messages.New(C4GM_TargetPlayer,szText,pTarget,iPlayer,0,0, C4RGB(0xff, 0xff, 0xff));
-}
-
+void GameMsgObject(const char *szText, C4Object *pTarget);
+void GameMsgObjectPlayer(const char *szText, C4Object *pTarget, int32_t iPlayer);
 void GameMsgObjectError(const char *szText, C4Object *pTarget, bool Red = true);
-
-inline void GameMsgObjectDw(const char *szText, C4Object *pTarget, uint32_t dwClr)
-{
-	::Messages.New(C4GM_Target,szText,pTarget,NO_OWNER,0,0,dwClr);
-}
+void GameMsgObjectDw(const char *szText, C4Object *pTarget, uint32_t dwClr);
 #endif

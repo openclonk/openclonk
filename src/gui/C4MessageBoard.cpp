@@ -61,13 +61,13 @@ void C4MessageBoard::Tick()
 	if (Startup) return;
 
 	// typein or messages waiting? fade in
-	if (::MessageInput.IsTypeIn() || iBackScroll >= 0)
+	if (Game.MessageInput.IsTypeIn() || iBackScroll >= 0)
 		ScreenFader = std::max(ScreenFader - 0.20f, -1.0f);
 
 	// no curr msg?
 	if (iBackScroll<0)
 	{
-		if (!::MessageInput.IsTypeIn())
+		if (!Game.MessageInput.IsTypeIn())
 			ScreenFader = std::min(ScreenFader + 0.05f, 1.0f);
 		return;
 	}

@@ -169,7 +169,7 @@ bool C4GameRes::InitNetwork(C4Network2ResList *pNetResList)
 			{
 				C4Group local_group;
 				// Resolve a local pack by name, never open a host-supplied path.
-				if (Reloc.Open(local_group, local_name))
+				if (Application.Reloc.Open(local_group, local_name))
 				{
 					const auto message = FormatString(LoadResStr("IDS_NET_JOINRESMISMATCH"), local_name);
 					if (!::pGUI->ShowMessageModal(message.c_str(), LoadResStr("IDS_NET_JOINGAME"),
@@ -255,7 +255,7 @@ void C4GameResList::LoadFoldersWithLocalDefs(const char *szPath)
 		// Open folder
 		if (SEqualNoCase(GetExtension(szFoldername.c_str()),"ocf"))
 		{
-			if (Reloc.Open(hGroup, szFoldername.c_str()))
+			if (Application.Reloc.Open(hGroup, szFoldername.c_str()))
 			{
 				// Check for contained defs
 				// do not, however, add them to the group set:
