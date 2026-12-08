@@ -120,5 +120,3 @@ bool C4Def::Load(C4Group& hGroup, StdMeshSkeletonLoader& loader, uint32_t dwLoad
 
 	return true;
 }
-
-C4DefList Definitions;

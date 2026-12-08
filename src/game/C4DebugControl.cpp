@@ -1505,7 +1505,7 @@ struct ServerState
 			const int64_t limit = std::clamp<int64_t>(req.GetInt("limit").value_or(50), 1, 500);
 			std::vector<C4Def *> matched;
 			int64_t total = 0;
-			for (const auto &kv : ::Definitions.table)
+			for (const auto &kv : Game.Definitions.table)
 			{
 				C4Def *def = kv.second;
 				if (!def) continue;

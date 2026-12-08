@@ -745,7 +745,7 @@ std::string C4Object::GetDataString()
 	{
 		Output += "\n";
 		Output += LoadResStr("IDS_CNS_CONTENTS");
-		Output += Contents.GetNameList(::Definitions);
+		Output += Contents.GetNameList(Game.Definitions);
 	}
 	// Action
 	if (GetAction())
@@ -866,7 +866,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(id,                  "id",                 C4ID::None          ));
 	if (deserializing)
 	{
-		Def = ::Definitions.ID2Def(id);
+		Def = Game.Definitions.ID2Def(id);
 		if (!Def)
 			{ pComp->excNotFound(LoadResStr("IDS_PRC_UNDEFINEDOBJECT"),id.ToString()); return; }
 	}

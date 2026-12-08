@@ -626,7 +626,7 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 	if (deserializing)
 	{
 		// search definition, throw expection if not found
-		C4Def *pDef = ::Definitions.ID2Def(id);
+		C4Def *pDef = Game.Definitions.ID2Def(id);
 		// search def-graphics
 		if (!pDef || !( pDefGraphics = pDef->Graphics.Get(Name.c_str()) ))
 			pComp->excCorrupt(R"(DefGraphics: could not find graphics "%s" in %s(%s)!)", Name.c_str(), id.ToString(), pDef ? pDef->GetName() : "def not found");
@@ -828,7 +828,7 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 
 C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup():
 	MeshMaterialUpdate(Application.GraphicsSystem.MeshMaterialManager),
-	MeshAnimationUpdate(::Definitions.GetSkeletonLoader())
+	MeshAnimationUpdate(Game.Definitions.GetSkeletonLoader())
 {
 }
 
@@ -870,7 +870,7 @@ void C4DefGraphicsPtrBackup::AssignRemoval()
 void C4DefGraphicsPtrBackup::AssignUpdate()
 {
 	// Update mesh materials for all meshes
-	for(auto & iter : Definitions.table)
+	for(auto & iter : Game.Definitions.table)
 		if(iter.second->Graphics.Type == C4DefGraphics::TYPE_Mesh)
 			MeshMaterialUpdate.Update(iter.second->Graphics.Mesh.get());
 

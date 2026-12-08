@@ -1692,7 +1692,7 @@ C4PropertyDelegateDef::C4PropertyDelegateDef(const C4PropertyDelegateFactory *fa
 	if (filter_property)
 	{
 		// With filter just create a flat list
-		std::vector<C4Def *> defs = ::Definitions.GetAllDefs(filter_property);
+		std::vector<C4Def *> defs = Game.Definitions.GetAllDefs(filter_property);
 		std::sort(defs.begin(), defs.end(), [](C4Def *a, C4Def *b) -> bool {
 			return strcmp(a->GetName(), b->GetName()) < 0;
 		});

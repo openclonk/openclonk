@@ -1240,12 +1240,12 @@ static C4Value FnGetPlrKnowledge(C4PropList * _this, int player_nr, C4ID id, int
 		return C4VBool(::Players.Get(player_nr)->Knowledge.GetIDCount(id, 1) != 0);
 	}
 	// Search indexed item of given category, return C4ID
-	return C4VPropList(C4Id2Def(::Players.Get(player_nr)->Knowledge.GetID( ::Definitions, category, index )));
+	return C4VPropList(C4Id2Def(::Players.Get(player_nr)->Knowledge.GetID( Game.Definitions, category, index )));
 }
 
 static C4Def * FnGetDefinition(C4PropList * _this, long iIndex)
 {
-	return ::Definitions.GetDef(iIndex);
+	return Game.Definitions.GetDef(iIndex);
 }
 
 static C4String * FnGetDefinitionGroupPath(C4PropList * _this)
@@ -1276,7 +1276,7 @@ static C4Value FnGetBaseMaterial(C4PropList * _this, int player_nr, C4ID id, int
 		return C4VInt(::Players.Get(player_nr)->BaseMaterial.GetIDCount(id));
 	}
 	// Search indexed item of given category, return C4ID
-	return C4VPropList(C4Id2Def(::Players.Get(player_nr)->BaseMaterial.GetID( ::Definitions, category, index )));
+	return C4VPropList(C4Id2Def(::Players.Get(player_nr)->BaseMaterial.GetID( Game.Definitions, category, index )));
 }
 
 static C4Value FnGetBaseProduction(C4PropList * _this, int player_nr, C4ID id, int index, int category)
@@ -1291,7 +1291,7 @@ static C4Value FnGetBaseProduction(C4PropList * _this, int player_nr, C4ID id, i
 		return C4VInt(::Players.Get(player_nr)->BaseProduction.GetIDCount(id));
 	}
 	// Search indexed item of given category, return C4ID
-	return C4VPropList(C4Id2Def(::Players.Get(player_nr)->BaseProduction.GetID( ::Definitions, category, index )));
+	return C4VPropList(C4Id2Def(::Players.Get(player_nr)->BaseProduction.GetID( Game.Definitions, category, index )));
 }
 
 static long FnGetWealth(C4PropList * _this, long player_nr)
@@ -2374,7 +2374,7 @@ static long FnReloadDef(C4PropList * _this, C4ID idDef, long iReloadWhat)
 	}
 	else
 		// def by ID
-		pDef=::Definitions.ID2Def(idDef);
+		pDef=Game.Definitions.ID2Def(idDef);
 	// safety
 	if (!pDef) return false;
 	// reload everything if nothing has been specified

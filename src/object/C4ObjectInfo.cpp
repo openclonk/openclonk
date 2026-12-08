@@ -194,7 +194,7 @@ void C4ObjectInfo::Recruit()
 	InAction = true;
 	InActionTime = Game.Time;
 	// Rank name overload by def?
-	C4Def *pDef = ::Definitions.ID2Def(id);
+	C4Def *pDef = Game.Definitions.ID2Def(id);
 	if (pDef && pDef->pRankNames)
 	{
 		std::optional<std::string> sRank = pDef->pRankNames->GetRankName(Rank, true);

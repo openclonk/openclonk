@@ -52,6 +52,9 @@ public:
 	virtual StdMeshSkeleton* GetSkeletonByDefinition(const char* definition) const { return nullptr; }
 };
 
+C4MapScriptHost MapeMapScript;
+C4DefList MapeDefinitions;
+
 }
 
 extern "C" {
@@ -67,19 +70,19 @@ struct _C4MapgenHandle {
 void c4_mapgen_handle_init_script_engine()
 {
 	InitCoreFunctionMap(&ScriptEngine);
-	::MapScript.InitFunctionMap(&ScriptEngine);
+	MapeMapScript.InitFunctionMap(&ScriptEngine);
 }
 
 void c4_mapgen_handle_deinit_script_engine()
 {
-	MapScript.Clear();
+	MapeMapScript.Clear();
 	GameScript.Clear();
 	ScriptEngine.Clear();
 }
 
 void c4_mapgen_handle_set_map_library(C4GroupHandle* group_handle)
 {
-	::Definitions.Clear();
+	MapeDefinitions.Clear();
 
 	C4Def* libmap = new C4Def;
 	libmap->id = C4ID(std::string("Library_Map"));
@@ -93,7 +96,7 @@ void c4_mapgen_handle_set_map_library(C4GroupHandle* group_handle)
 	}
 	else
 	{
-		::Definitions.Add(libmap, false);
+		MapeDefinitions.Add(libmap, false);
 	}
 }
 
@@ -117,7 +120,7 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 		landscape.MapPlayerExtend = 0;
 
 		c4_log_handle_clear();
-		::MapScript.LoadData(filename, source, nullptr);
+		MapeMapScript.LoadData(filename, source, nullptr);
 		// If InitializeMap() returns false, the map creator wants to
 		// call a fallback in the scenario script. This crashes if no
 		// scenario script is loaded, so simply load an empty script
@@ -130,14 +133,14 @@ C4MapgenHandle* c4_mapgen_handle_new_script(const char* filename, const char* so
 
 		// Link script engine (resolve includes/appends, generate code)
 		c4_log_handle_clear();
-		ScriptEngine.Link(&::Definitions);
+		ScriptEngine.Link(&MapeDefinitions);
 		if(c4_log_handle_get_n_log_messages() > 1)
 			throw std::runtime_error(c4_log_handle_get_first_log_message());
 
 		// Generate map, fail if return error occurs
 		c4_log_handle_clear();
 		std::unique_ptr<CSurface8> out_ptr_fg, out_ptr_bg;
-		const bool result = ::MapScript.InitializeMap(
+		const bool result = MapeMapScript.InitializeMap(
 			&landscape,
 			HANDLE_TO_TEXTURE_MAP(texture_map),
 			HANDLE_TO_MATERIAL_MAP(material_map),
@@ -243,7 +246,7 @@ C4MapgenHandle* c4_mapgen_handle_new(const char* filename, const char* source, c
 
 			// Link script engine (resolve includes/appends, generate code)
 			c4_log_handle_clear();
-			ScriptEngine.Link(&::Definitions);
+			ScriptEngine.Link(&MapeDefinitions);
 			if(c4_log_handle_get_n_log_messages() > 1)
 				throw std::runtime_error(c4_log_handle_get_first_log_message());
 		}

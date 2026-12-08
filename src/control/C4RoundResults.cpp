@@ -268,7 +268,7 @@ void C4RoundResults::EvaluateGoals(C4IDList &GoalList, C4IDList &FulfilledGoalLi
 	{
 		// determine if the goal is fulfilled - do the calls even if the menu is not to be opened to ensure synchronization
 		bool fFulfilled = false;;
-		C4Object *pObj = C4Id2Def(idGoal) ? ::Objects.Find(::Definitions.ID2Def(idGoal)) : nullptr;
+		C4Object *pObj = C4Id2Def(idGoal) ? ::Objects.Find(Game.Definitions.ID2Def(idGoal)) : nullptr;
 		if (pObj)
 		{
 			// Check fulfilled per player, this enables the possibility of rivalry.

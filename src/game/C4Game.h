@@ -32,6 +32,8 @@
 
 #include <functional>
 
+class C4DefList;
+class C4MapScriptHost;
 class C4MassMoverSet;
 class C4MessageInput;
 class C4ParticleSystem;
@@ -111,12 +113,16 @@ private:
 	std::unique_ptr<C4MassMoverSet> pMassMover;
 	std::unique_ptr<C4PXSSystem> pPXS;
 	std::unique_ptr<C4ParticleSystem> pParticles;
+	std::unique_ptr<C4DefList> pDefinitions;
+	std::unique_ptr<C4MapScriptHost> pMapScript;
 public:
 	C4MessageInput      &MessageInput;
 	C4Weather           &Weather;
 	C4MassMoverSet      &MassMover;
 	C4PXSSystem         &PXS;
 	C4ParticleSystem    &Particles;
+	C4DefList           &Definitions;
+	C4MapScriptHost     &MapScript;
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;
 	std::unique_ptr<C4FileMonitor> pFileMonitor;

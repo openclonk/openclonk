@@ -80,12 +80,7 @@ private:
 	std::unique_ptr<StdMeshSkeletonLoader> SkeletonLoader;
 };
 
-extern C4DefList Definitions;
-
-inline C4Def *C4Id2Def(C4ID id)
-{
-	return ::Definitions.ID2Def(id);
-}
+C4Def *C4Id2Def(C4ID id);
 
 #endif
 

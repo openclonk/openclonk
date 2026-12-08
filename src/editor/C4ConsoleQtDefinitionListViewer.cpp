@@ -17,6 +17,7 @@
 /* Proplist table view */
 
 #include "C4Include.h"
+#include "game/C4Game.h"
 #include "script/C4Value.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -56,7 +57,7 @@ void C4ConsoleQtDefinitionListModel::EnsureInit()
 {
 	// Init if not already done
 	if (!root.get() || root->items.empty())
-		if (::Definitions.GetDefCount())
+		if (Game.Definitions.GetDefCount())
 			ReInit();
 }
 
@@ -66,7 +67,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 	// (TODO: Add conditional lists)
 	root = std::make_unique<C4ConsoleQtDefinitionListModel::DefListNode>();
 	int32_t index = 0; C4Def *def;
-	while ((def = ::Definitions.GetDef(index++)))
+	while ((def = Game.Definitions.GetDef(index++)))
 	{
 		// Ignore hidden defs
 		if (def->HideInCreator) continue;
@@ -103,7 +104,7 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 					node_child = node_parent->items.back().get();
 					node_child->idx = node_parent->items.size() - 1;
 					node_child->parent = node_parent;
-					const char *localized_name = ::Definitions.GetLocalizedGroupFolderName(fn_full.c_str());
+					const char *localized_name = Game.Definitions.GetLocalizedGroupFolderName(fn_full.c_str());
 					node_child->name = localized_name ? localized_name : fn.c_str();
 					node_child->filename = fn;
 				}

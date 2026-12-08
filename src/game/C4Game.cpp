@@ -119,11 +119,15 @@ C4Game::C4Game():
 		pMassMover(std::make_unique<C4MassMoverSet>()),
 		pPXS(std::make_unique<C4PXSSystem>()),
 		pParticles(std::make_unique<C4ParticleSystem>()),
+		pDefinitions(std::make_unique<C4DefList>()),
+		pMapScript(std::make_unique<C4MapScriptHost>()),
 		MessageInput(*pMessageInput),
 		Weather(*pWeather),
 		MassMover(*pMassMover),
 		PXS(*pPXS),
 		Particles(*pParticles),
+		Definitions(*pDefinitions),
+		MapScript(*pMapScript),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(GameGlobalSoundModifier)
@@ -174,10 +178,10 @@ bool C4Game::InitDefs()
 		float min_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
 		acc_weight += pack.weight;
 		float max_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		def_count += ::Definitions.Load(pack.res->getFile(), C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, min_progress, max_progress);
+		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, min_progress, max_progress);
 
 		// Def load failure
-		if (::Definitions.LoadFailure)
+		if (Definitions.LoadFailure)
 		{
 			return false;
 		}
@@ -185,7 +189,7 @@ bool C4Game::InitDefs()
 
 	// Load for scenario file - ignore sys group here, because it has been loaded already
 	float scen_min = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-	def_count += ::Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
+	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
 
 	// Absolutely no defs: we don't like that
 	if (!def_count)
@@ -195,20 +199,20 @@ bool C4Game::InitDefs()
 	}
 
 	// Check def engine version (should be done immediately on def load)
-	def_count = ::Definitions.CheckEngineVersion(C4XVER1, C4XVER2);
+	def_count = Definitions.CheckEngineVersion(C4XVER1, C4XVER2);
 	if (def_count > 0)
 	{
 		LogF(LoadResStr("IDS_PRC_DEFSINVC4X"),def_count);
 	}
 
 	// Check for unmet requirements
-	::Definitions.CheckRequireDef();
+	Definitions.CheckRequireDef();
 
 	// build quick access table
-	::Definitions.BuildTable();
+	Definitions.BuildTable();
 
 	// handle skeleton appends and includes
-	::Definitions.AppendAndIncludeSkeletons();
+	Definitions.AppendAndIncludeSkeletons();
 
 	// Done
 	return true;
@@ -799,8 +803,8 @@ void C4Game::Clear()
 	Application.SoundSystem.Modifiers.Clear(); // free some prop list pointers
 
 	// Clear script engine
-	::MapScript.Clear();
-	::Definitions.Clear();
+	MapScript.Clear();
+	Definitions.Clear();
 	::GameScript.Clear();
 	C4PropListNumbered::ClearShelve(); // may be nonempty if there was a fatal error during section load
 	ScriptEngine.Clear();
@@ -1795,7 +1799,7 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 		{
 			// Get loaded def or try to load def from file
 			if ((def = C4Id2Def(id))
-			 || (::Definitions.Load(filename, C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem) && (def = C4Id2Def(id))) )
+			 || (Definitions.Load(filename, C4D_Load_RX, Config.General.LanguageEx.c_str(),&Application.SoundSystem) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
@@ -1895,7 +1899,7 @@ void C4Game::Default()
 	iTick2 = iTick3 = iTick5 = iTick10 = iTick35 = iTick255 = iTick1000 = 0;
 	FullSpeed = false;
 	FrameSkip = 1; DoSkipFrame = false;
-	::Definitions.Default();
+	Definitions.Default();
 	::MaterialMap.Default();
 	Objects.Default();
 	Players.Default();
@@ -2561,7 +2565,7 @@ bool C4Game::ReloadFile(const char *filepath)
 
 	// a definition? or part of a definition?
 	C4Def *def;
-	if ((def = ::Definitions.GetByPath(relative_path)))
+	if ((def = Definitions.GetByPath(relative_path)))
 	{
 		return ReloadDef(def->id);
 	}
@@ -2589,7 +2593,7 @@ bool C4Game::ReloadDef(C4ID id)
 	C4SolidMask::RemoveSolidMasks();
 
 	// reload def
-	C4Def *def = ::Definitions.ID2Def(id);
+	C4Def *def = Definitions.ID2Def(id);
 	if (!def)
 	{
 		return false;
@@ -2613,7 +2617,7 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Reload def
 	bool reload_succeeded;
-	if (::Definitions.Reload(def, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem))
+	if (Definitions.Reload(def, C4D_Load_RX, Config.General.LanguageEx.c_str(), &Application.SoundSystem))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
@@ -2642,7 +2646,7 @@ bool C4Game::ReloadDef(C4ID id)
 		// safety: If a removed def is being profiled, profiling must stop
 		C4AulProfiler::Abort();
 		// Kill def
-		::Definitions.Remove(def);
+		Definitions.Remove(def);
 		// Log
 		Log("Reloading failure. All objects of this type removed.");
 		reload_succeeded = false;
@@ -2854,7 +2858,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		// Scenario scripts (and local system.ocg)
 		::GameScript.Load(ScenarioFile, C4CFN_Script, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Map scripts
-		::MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		MapScript.Load(ScenarioFile, C4CFN_MapScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Scenario objects
 		pScenarioObjectsScript->Load(ScenarioFile, C4CFN_ScenarioObjectsScript, Config.General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// After defs to get overloading priority
@@ -3174,7 +3178,7 @@ bool C4Game::InitScriptEngine()
 	InitCoreFunctionMap(&ScriptEngine);
 	InitObjectFunctionMap(&ScriptEngine);
 	InitGameFunctionMap(&ScriptEngine);
-	::MapScript.InitFunctionMap(&ScriptEngine);
+	MapScript.InitFunctionMap(&ScriptEngine);
 
 	// system functions: check if system group is open
 	if (!Application.OpenSystemGroup())
@@ -3218,7 +3222,7 @@ bool C4Game::InitScriptEngine()
 bool C4Game::LinkScriptEngine()
 {
 	// Link script engine (resolve includes/appends, generate code)
-	ScriptEngine.Link(&::Definitions);
+	ScriptEngine.Link(&Definitions);
 
 	// display errors
 	LogF("C4AulScriptEngine linked - %d line%s, %d warning%s, %d error%s",
@@ -3242,7 +3246,7 @@ bool C4Game::LinkScriptEngine()
 
 bool C4Game::ReLinkScriptEngine()
 {
-	::ScriptEngine.ReLink(&::Definitions);
+	::ScriptEngine.ReLink(&Definitions);
 
 	// update effect pointers
 	::Objects.UpdateScriptPointers();
@@ -4053,7 +4057,7 @@ void C4Game::Synchronize(bool save_player_files, const std::function<void()> &sa
 	// Fix random
 	FixRandom(RandomSeed);
 	// Synchronize members
-	::Definitions.Synchronize();
+	Definitions.Synchronize();
 	Landscape.Synchronize();
 	MassMover.Synchronize();
 	Objects.Synchronize();
@@ -4336,7 +4340,7 @@ void C4Game::InitValueOverloads()
 	// set new values
 	for (int32_t i = 0; (overload_id = C4S.Game.Realism.ValueOverloads.GetID(i)); i++)
 	{
-		if ((def = ::Definitions.ID2Def(overload_id)))
+		if ((def = Definitions.ID2Def(overload_id)))
 		{
 			def->Value = C4S.Game.Realism.ValueOverloads.GetIDCount(overload_id);
 		}

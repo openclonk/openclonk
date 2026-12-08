@@ -358,11 +358,14 @@ public:
 	bool FindPos(const C4Rect &search_rect, const C4MapScriptMatTexMask &mask, int32_t *out_x, int32_t *out_y, int32_t max_tries);
 };
 
+class C4MapScriptHost;
+
 class C4MapScriptMap : public C4MapScriptLayer
 {
 	std::list<std::unique_ptr<C4MapScriptLayer>> layers;
+	C4MapScriptHost *host;
 public:
-	C4MapScriptMap(C4PropList *prototype) : C4MapScriptLayer(prototype, nullptr) { map=this; }
+	C4MapScriptMap(C4PropList *prototype, C4MapScriptHost *host) : C4MapScriptLayer(prototype, nullptr), host(host) { map=this; }
 	~C4MapScriptMap() override { Clear(); }
 	void Clear();
 	C4MapScriptMap * GetMapScriptMap() override { return this; }
@@ -393,7 +396,5 @@ public:
 	C4TextureMap* pTexMap{nullptr};
 	C4MaterialMap* pMatMap{nullptr};
 };
-
-extern C4MapScriptHost MapScript;
 
 #endif

@@ -448,7 +448,7 @@ bool C4Player::Save()
 		// For non-local players, we can actually use the loaded definition
 		// list to strip out all non-existant definitions. This is only valid
 		// because we know the file to be temporary.
-		CrewInfoList.Strip(::Definitions);
+		CrewInfoList.Strip(Game.Definitions);
 	}
 	// Open group
 	if (!hGroup.Open(szPath.c_str(),true))
@@ -486,7 +486,7 @@ bool C4Player::Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny)
 	if (!C4PlayerInfoCore::Save(hGroup))
 		return false;
 	// Save crew
-	C4DefList *pDefs = &::Definitions;
+	C4DefList *pDefs = &Game.Definitions;
 	if (!CrewInfoList.Save(hGroup, fSavegame, fStoreTiny, pDefs))
 		{ hGroup.Close(); return false; }
 	// Sort
@@ -512,8 +512,8 @@ void C4Player::PlaceReadyCrew(int32_t tx1, int32_t tx2, int32_t ty, C4Object *Fi
 		for (int32_t cnt2=0; cnt2<iCount; cnt2++)
 		{
 			// Select member from home crew, add new if necessary
-			while (!(pInfo=CrewInfoList.GetIdle(id,::Definitions)))
-				if (!CrewInfoList.New(id,&::Definitions))
+			while (!(pInfo=CrewInfoList.GetIdle(id,Game.Definitions)))
+				if (!CrewInfoList.New(id,&Game.Definitions))
 					break;
 			// Safety
 			if (!pInfo || !(pDef=C4Id2Def(pInfo->id))) continue;
@@ -638,11 +638,11 @@ bool C4Player::ScenarioInit()
 	// Wealth, home base materials, abilities
 	Wealth=Game.C4S.PlrStart[PlrStartIndex].Wealth.Evaluate();
 	BaseMaterial=Game.C4S.PlrStart[PlrStartIndex].BaseMaterial;
-	BaseMaterial.ConsolidateValids(::Definitions);
+	BaseMaterial.ConsolidateValids(Game.Definitions);
 	BaseProduction=Game.C4S.PlrStart[PlrStartIndex].BaseProduction;
-	BaseProduction.ConsolidateValids(::Definitions);
+	BaseProduction.ConsolidateValids(Game.Definitions);
 	Knowledge=Game.C4S.PlrStart[PlrStartIndex].BuildKnowledge;
-	Knowledge.ConsolidateValids(::Definitions);
+	Knowledge.ConsolidateValids(Game.Definitions);
 
 	// Starting position
 	ptx = Game.C4S.PlrStart[PlrStartIndex].Position[0];
@@ -1001,14 +1001,14 @@ bool C4Player::Strip(const char *szFilename, bool fAggressive)
 		if (!PlrInfoCore.Load(Grp) || !CrewInfoList.Load(Grp))
 			return false;
 		// Strip crew info list (remove object infos that are invalid for this scenario)
-		CrewInfoList.Strip(::Definitions);
+		CrewInfoList.Strip(Game.Definitions);
 		// Create a new group that receives the bare essentials
 		Grp.Close();
 		if (!EraseItem(szFilename) ||
 		    !Grp.Open(szFilename, true))
 			return false;
 		// Save info core & crew info list to newly-created file
-		if (!PlrInfoCore.Save(Grp) || !CrewInfoList.Save(Grp, true, true, &::Definitions))
+		if (!PlrInfoCore.Save(Grp) || !CrewInfoList.Save(Grp, true, true, &Game.Definitions))
 			return false;
 		Grp.Close();
 	}
@@ -1042,8 +1042,8 @@ bool C4Player::MakeCrewMember(C4Object *pObj, bool fForceInfo, bool fDoCalls)
 
 		// Find crew info by id
 		if (!cInf)
-			while (!( cInf = CrewInfoList.GetIdle(pObj->id,::Definitions) ))
-				if (!CrewInfoList.New(pObj->id,&::Definitions))
+			while (!( cInf = CrewInfoList.GetIdle(pObj->id,Game.Definitions) ))
+				if (!CrewInfoList.New(pObj->id,&Game.Definitions))
 					return false;
 
 		// Set object info

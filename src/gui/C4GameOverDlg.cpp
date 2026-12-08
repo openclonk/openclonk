@@ -42,7 +42,7 @@ C4GoalDisplay::GoalPicture::GoalPicture(const C4Rect &rcBounds, C4ID idGoal, boo
 	// can't get specialized desc from object at the moment because of potential script callbacks!
 	std::string strGoalName;
 	// just get desc from def
-	C4Def *pGoalDef = ::Definitions.ID2Def(idGoal);
+	C4Def *pGoalDef = Game.Definitions.ID2Def(idGoal);
 	if (pGoalDef)
 	{
 		strGoalName = pGoalDef->GetName();
@@ -56,7 +56,7 @@ C4GoalDisplay::GoalPicture::GoalPicture(const C4Rect &rcBounds, C4ID idGoal, boo
 		sToolTip = FormatString(LoadResStr("IDS_DESC_GOALNOTFULFILLED"), strGoalName.c_str());
 	SetToolTip(sToolTip.c_str());
 	// create buffered picture of goal definition
-	C4Def *pDrawDef = ::Definitions.ID2Def(idGoal);
+	C4Def *pDrawDef = Game.Definitions.ID2Def(idGoal);
 	if (pDrawDef)
 	{
 		Picture.Create(C4PictureSize, C4PictureSize);

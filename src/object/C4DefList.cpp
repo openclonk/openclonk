@@ -37,10 +37,14 @@ namespace
 {
 	class C4SkeletonManager : public StdMeshSkeletonLoader
 	{
+		C4DefList &defs;
+	public:
+		explicit C4SkeletonManager(C4DefList &defs) : defs(defs) {}
+	private:
 		StdMeshSkeleton* GetSkeletonByDefinition(const char* definition) const override
 		{
 			// find the definition
-			C4Def* def = ::Definitions.ID2Def(C4ID(definition));
+			C4Def* def = defs.ID2Def(C4ID(definition));
 			if (!def)
 			{
 				DebugLogF("WARNING: Looking up skeleton from definition '%s' failed, because there is no such definition with that ID", definition);
@@ -63,7 +67,7 @@ namespace
 	};
 }
 
-C4DefList::C4DefList() : SkeletonLoader(std::make_unique<C4SkeletonManager>())
+C4DefList::C4DefList() : SkeletonLoader(std::make_unique<C4SkeletonManager>(*this))
 {
 	Default();
 }
@@ -536,4 +540,9 @@ const char *C4DefList::GetLocalizedGroupFolderName(const char *folder_path) cons
 	auto iter = localized_group_folder_names.find(folder_path);
 	if (iter == localized_group_folder_names.end()) return nullptr;
 	return iter->second.c_str();
+}
+
+C4Def *C4Id2Def(C4ID id)
+{
+	return Game.Definitions.ID2Def(id);
 }

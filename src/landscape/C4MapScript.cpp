@@ -36,12 +36,14 @@ static const char *DrawFn_Background_Name  = "Background";
 static const char *DrawFn_Liquid_Name      = "Liquid";
 static const char *DrawFn_Solid_Name       = "Solid";
 
+static C4MapScriptHost *ActiveMapScriptHost = nullptr;
+
 bool TexColSingle(const char *mattex, uint8_t& col)
 {
 	if (SEqual(mattex, DrawFn_Transparent_Name)) { col = 0; return true; }
 	if (SEqual(mattex, DrawFn_Sky_Name)) { col = C4M_MaxTexIndex; return true; }
 
-	col = ::MapScript.pTexMap->GetIndexMatTex(mattex);
+	col = ActiveMapScriptHost->pTexMap->GetIndexMatTex(mattex);
 	if (col == 0) return false;
 
 	return true;
@@ -66,7 +68,7 @@ bool FnParTexCol(C4String *mattex, uint8_t& fg, uint8_t& bg)
 
 		fg = col;
 		if (ift)
-			bg = ::MapScript.pTexMap->DefaultBkgMatTex(fg);
+			bg = ActiveMapScriptHost->pTexMap->DefaultBkgMatTex(fg);
 		else
 			bg = C4M_MaxTexIndex; // sky
 
@@ -159,19 +161,19 @@ void C4MapScriptMatTexMask::UnmaskSpec(C4String *spec)
 		if (SCharCount('-', cspec))
 		{
 			// Material+Texture
-			int32_t col = ::MapScript.pTexMap->GetIndexMatTex(cspec, nullptr, false);
+			int32_t col = ActiveMapScriptHost->pTexMap->GetIndexMatTex(cspec, nullptr, false);
 			if (col) mat_mask[col] = true;
 		}
 		else
 		{
 			// Only material: Mask all textures of this material
-			int32_t mat = ::MapScript.pMatMap->Get(cspec);
+			int32_t mat = ActiveMapScriptHost->pMatMap->Get(cspec);
 			if (mat!=MNone)
 			{
 				const char *tex_name;
 				int32_t col;
-				for (int32_t itex=0; (tex_name=::MapScript.pTexMap->GetTexture(itex)); itex++)
-					if ((col = ::MapScript.pTexMap->GetIndex(cspec,tex_name,false)))
+				for (int32_t itex=0; (tex_name=ActiveMapScriptHost->pTexMap->GetTexture(itex)); itex++)
+					if ((col = ActiveMapScriptHost->pTexMap->GetIndex(cspec,tex_name,false)))
 						mat_mask[col] = true;
 			}
 		}
@@ -324,7 +326,7 @@ static int32_t FnLayerGetDefaultBackgroundIndex(C4PropList * _this, const C4Valu
 		fg = value.getInt();
 	}
 
-	return ::MapScript.pTexMap->DefaultBkgMatTex(fg);
+	return ActiveMapScriptHost->pTexMap->DefaultBkgMatTex(fg);
 }
 
 static int32_t FnLayerGetPixel(C4PropList * _this, int32_t x, int32_t y)
@@ -665,7 +667,7 @@ void C4MapScriptMap::Clear()
 C4MapScriptLayer *C4MapScriptMap::CreateLayer(int32_t wdt, int32_t hgt)
 {
 	// Create layer and register to map. Layer's created by a map are freed when the map is freed.
-	layers.push_back(std::make_unique<C4MapScriptLayer>(MapScript.GetLayerPrototype(), this)); // push before CreateSurface for exception safety
+	layers.push_back(std::make_unique<C4MapScriptLayer>(host->GetLayerPrototype(), this)); // push before CreateSurface for exception safety
 	C4MapScriptLayer *new_layer = layers.back().get();
 	if (!new_layer->CreateSurface(wdt, hgt))
 	{
@@ -756,7 +758,7 @@ C4PropListStatic * C4MapScriptHost::GetPropList()
 
 std::unique_ptr<C4MapScriptMap> C4MapScriptHost::CreateMap()
 {
-	return std::make_unique<C4MapScriptMap>(MapPrototype.get());
+	return std::make_unique<C4MapScriptMap>(MapPrototype.get(), this);
 }
 
 bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTexMap, C4MaterialMap *pMatMap, uint32_t iPlayerCount, std::unique_ptr<CSurface8> *pmap_fg_surface, std::unique_ptr <CSurface8>* pmap_bg_surface)
@@ -764,6 +766,13 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 	// Init scripted map by calling InitializeMap in the proper scripts. If *pmap_surface is given, it will pass the existing map to be modified by script.
 	assert(pmap_fg_surface);
 	assert(pmap_bg_surface);
+
+	struct ScopedActiveHost
+	{
+		C4MapScriptHost *prev;
+		explicit ScopedActiveHost(C4MapScriptHost *cur) : prev(ActiveMapScriptHost) { ActiveMapScriptHost = cur; }
+		~ScopedActiveHost() { ActiveMapScriptHost = prev; }
+	} active_host_guard(this);
 
 	this->pTexMap = pTexMap;
 	this->pMatMap = pMatMap;
@@ -801,5 +810,3 @@ bool C4MapScriptHost::InitializeMap(C4SLandscape *pLandscape, C4TextureMap *pTex
 	std::tie(*pmap_fg_surface, *pmap_bg_surface) = map->ReleaseSurfaces();
 	return !!result;
 }
-
-C4MapScriptHost MapScript;

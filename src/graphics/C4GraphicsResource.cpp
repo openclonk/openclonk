@@ -177,7 +177,7 @@ bool C4GraphicsResource::InitFonts(bool fReportProgress)
 	if (!FontLoader.InitFont(&FontTooltip, szFont, C4FontLoader::C4FT_Main, Config.General.RXFontSize, &Files, false, fZoom)) return false;
 	progress();
 	// assign def list as custom image source
-	FontRegular.SetCustomImages(&::Definitions);
+	FontRegular.SetCustomImages(&Game.Definitions);
 	return true;
 }
 

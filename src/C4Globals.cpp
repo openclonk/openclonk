@@ -21,7 +21,6 @@
 #include "game/C4Application.h"
 #include "script/C4Aul.h"
 #include "editor/C4Console.h"
-#include "object/C4DefList.h"
 #include "game/C4FullScreen.h"
 #include "game/C4Game.h"
 #include "object/C4GameObjects.h"
@@ -49,7 +48,6 @@ C4Console      Console;
 C4FullScreen   FullScreen;
 C4MouseControl MouseControl;
 C4GameObjects  Objects;
-C4DefList      Definitions;
 // C4Game::Default, run by Game's constructor, uses these, so they must be
 // constructed before Game. Globals in other files may not be constructed yet
 // at that point: the order across files is unspecified.
