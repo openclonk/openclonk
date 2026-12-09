@@ -22,6 +22,8 @@ let activeStorage;
 let state = "loading";
 let editing = false;
 let skippedMusic = false;
+let startRequested = false;
+let readyMessage = "";
 let graphicsContextLost = false;
 let linkedScenarioName = new URL(location.href).searchParams.get("scenario");
 
@@ -58,10 +60,19 @@ function replaceOptions(select, entries, emptyLabel) {
   if (entries.some(([path]) => path === current)) select.value = current;
 }
 
+function canEdit() {
+  const inMenu = !startRequested && byId("game").hidden && byId("reload").hidden;
+  return Boolean(module) && !editing && (inMenu || state === "exited");
+}
+
+function canStart() {
+  return canEdit() && (state === "downloading" || state === "ready") && Boolean(player.value);
+}
+
 function updateControls() {
-  byId("start").disabled = state !== "ready" || editing || !player.value;
-  byId("create").disabled = editing;
-  importFile.disabled = editing || (state !== "ready" && state !== "exited");
+  byId("start").disabled = !canStart();
+  byId("create").disabled = !canEdit();
+  importFile.disabled = !canEdit();
   byId("export").disabled = !exportFile.value;
 }
 
@@ -94,23 +105,25 @@ function checkBrowser() {
   probe.getExtension("WEBGL_lose_context")?.loseContext();
 }
 
+function showMenu() {
+  startRequested = false;
+  byId("launcher").hidden = false;
+  byId("files").hidden = !module;
+  byId("cancel").textContent = "Cancel loading";
+  updateControls();
+}
+
+// The menu only needs the engine's file system. The game files load behind it.
 async function boot() {
   if (loading) return;
   graphicsContextLost = false;
-  loading = new AbortController();
-  const { signal } = loading;
-  let preparedStorage;
-  byId("cancel").hidden = false;
-  byId("retry").hidden = true;
-  progress.hidden = false;
-  progress.removeAttribute("value");
-  setStatus("loading", "Checking game files…");
-  try {
+  byId("files").hidden = true;
+  byId("launcher").hidden = linkedScenarioName !== null;
+  replaceOptions(scenario, bundled);
+  replaceOptions(player, [], "Loading players…");
+  updateControls();
+  await load("loading", "Loading the game engine…", async (signal) => {
     checkBrowser();
-    const manifest = await loadManifest(baseURL, signal);
-    status.dataset.buildId = manifest.buildId;
-    signal.throwIfAborted();
-    setStatus("loading", "Loading the game engine…");
     const { default: createModule } = await waitForStartup(import("./openclonk.mjs"), signal);
     const instance = await waitForStartup(createModule({
       canvas,
@@ -127,21 +140,12 @@ async function boot() {
     if (!instance.FS || typeof instance.callMain !== "function") {
       throw new Error("The engine must export FS and callMain.");
     }
-
-    const skipped = await stageAssets(instance.FS, manifest, baseURL, signal, (path, received, total) => {
-      status.textContent = `Loading ${path}…`;
-      progress.max = total;
-      progress.value = received;
-    });
-    signal.throwIfAborted();
-    progress.removeAttribute("value");
-    setStatus("loading", "Opening browser storage…");
-    preparedStorage = await prepareStorage(instance, navigator.locks);
+    const preparedStorage = await prepareStorage(instance, navigator.locks);
+    if (signal.aborted) preparedStorage.close();
     signal.throwIfAborted();
 
     module = instance;
     activeStorage = preparedStorage;
-    skippedMusic = skipped.length > 0;
     flush = createFlushQueue(preparedStorage.sync, (next, error) => {
       if (next === "saving") setStorageStatus(next, "Saving to browser storage…");
       if (next === "saved") setStorageStatus(next, "Saved to browser storage.");
@@ -154,15 +158,59 @@ async function boot() {
     }
     byId("sync").disabled = !preparedStorage.sync;
     wireEngine(instance);
-    refreshFiles();
-    byId("launcher").hidden = false;
     byId("reload").hidden = true;
-    byId("files").hidden = false;
-    setStatus("ready", skippedMusic ? "Ready to play. The optional music pack could not be loaded." : "Ready to play.");
-    updateControls();
+    refreshFiles();
+  });
+  if (!module) {
+    byId("launcher").hidden = true;
+    return;
+  }
+
+  const linkedPath = linkedScenarioPath(linkedScenarioName);
+  readyMessage = linkedScenarioName !== null && !linkedPath
+    ? "Unknown scenario in this link. Choose a scenario to start." : "Ready to play.";
+  linkedScenarioName = null;
+  const downloaded = loadGameFiles();
+  if (linkedPath) {
+    scenario.value = linkedPath;
+    if (!player.value) {
+      await addArchive(async () => ({ kind: "player", ...await createProfile("Player") }));
+    }
+  }
+  showMenu();
+  if (linkedPath) startGame();
+  await downloaded;
+}
+
+async function loadGameFiles() {
+  await load("downloading", "Loading game files…", async (signal) => {
+    const manifest = await loadManifest(baseURL, signal);
+    status.dataset.buildId = manifest.buildId;
+    const skipped = await stageAssets(module.FS, manifest, baseURL, signal, (path, received, total) => {
+      progress.max = total;
+      progress.value = received;
+    });
+    skippedMusic = skipped.length > 0;
+    setStatus("ready", skippedMusic ? `${readyMessage} The optional music pack could not be loaded.` : readyMessage);
+  });
+  if (!startRequested) updateControls();
+  else if (state === "ready") launch();
+  else showMenu();
+}
+
+async function load(next, message, work) {
+  if (loading) return;
+  loading = new AbortController();
+  const { signal } = loading;
+  byId("cancel").hidden = false;
+  byId("retry").hidden = true;
+  progress.hidden = false;
+  progress.removeAttribute("value");
+  setStatus(next, message);
+  updateControls();
+  try {
+    await work(signal);
   } catch (error) {
-    preparedStorage?.close();
-    module = undefined;
     if (signal.aborted) setStatus("cancelled", "Loading cancelled.");
     else {
       console.error(error);
@@ -173,19 +221,6 @@ async function boot() {
     loading = undefined;
     byId("cancel").hidden = true;
     progress.hidden = true;
-  }
-  if (state === "ready" && linkedScenarioName !== null) {
-    const linkedPath = linkedScenarioPath(linkedScenarioName);
-    linkedScenarioName = null;
-    if (!linkedPath) {
-      setStatus("ready", "Unknown scenario in this link. Choose a scenario to start.");
-      return;
-    }
-    scenario.value = linkedPath;
-    if (!player.value) {
-      await addArchive(async () => ({ kind: "player", ...await createProfile("Player") }));
-    }
-    startGame();
   }
 }
 
@@ -245,7 +280,7 @@ function resumeAudio(reportUnavailable = false) {
 }
 
 async function addArchive(work) {
-  if (editing || (state !== "ready" && state !== "exited")) return;
+  if (!canEdit()) return;
   editing = true;
   updateControls();
   setFileStatus("");
@@ -282,15 +317,29 @@ function downloadSelected() {
 }
 
 function startGame() {
-  if (state !== "ready" || editing || !player.value) return;
+  if (!canStart()) return;
+  if (state === "ready") {
+    launch();
+    return;
+  }
+  startRequested = true;
+  byId("launcher").hidden = true;
+  byId("files").hidden = true;
+  byId("cancel").textContent = "Back to menu";
+  setStatus(state, "Loading game files. The game starts when they are ready…");
+}
+
+function launch() {
   try {
+    startRequested = false;
     const argv = launchArguments(scenario.value, player.value);
     setStatus("starting", "Starting the game…");
     byId("launcher").hidden = true;
+    byId("files").hidden = false;
     byId("game").hidden = false;
     updateControls();
     canvas.focus({ preventScroll: true });
-    // Keep callMain in the Start gesture so SDL can open its AudioContext there.
+    // Without a wait for game files, this is still the Start gesture that lets SDL open its AudioContext.
     const code = module.callMain(argv);
     if (typeof code === "number" && code !== 0) module.onOpenClonkExit(code);
   } catch (error) {
@@ -343,13 +392,15 @@ byId("fullscreen").addEventListener("click", () => {
   void canvas.requestFullscreen().catch((error) => setStatus(state, `Fullscreen failed. ${error.message}`));
 });
 byId("cancel").addEventListener("click", () => {
-  setStatus("loading", "Cancelling…");
-  byId("cancel").disabled = true;
-  loading?.abort();
+  if (startRequested) {
+    setStatus(state, "Loading game files…");
+    showMenu();
+  } else {
+    loading?.abort();
+  }
 });
 byId("retry").addEventListener("click", () => {
-  byId("cancel").disabled = false;
-  void boot();
+  void (module ? loadGameFiles() : boot());
 });
 byId("save-game").addEventListener("click", async () => {
   if (state !== "running") return;

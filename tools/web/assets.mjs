@@ -1,4 +1,5 @@
 export const ASSET_ROOT = "/oc/assets";
+const CACHE_NAME = "openclonk-packs-v1";
 export const MANIFEST_NAME = "asset-manifest.json";
 export const REQUIRED_GROUPS = Object.freeze([
   "System.ocg", "Graphics.ocg", "Material.ocg", "Objects.ocd", "Decoration.ocd",
@@ -104,41 +105,95 @@ export async function loadManifest(baseURL, signal) {
   return manifest;
 }
 
+// Packs are kept by content hash, so a new release only downloads what changed.
+// The cache is an optimization: browsers may deny, fill up or clear it.
+async function openPackCache() {
+  let cache;
+  try {
+    cache = await globalThis.caches?.open(CACHE_NAME);
+  } catch (error) {
+    console.warn("Game files cannot be cached", error);
+  }
+  const key = (entry) => new URL(`/${CACHE_NAME}/${entry.sha256}`, globalThis.location?.href ?? "https://localhost").href;
+  const writes = [];
+  return {
+    async read(entry) {
+      try {
+        const response = await cache?.match(key(entry));
+        if (!response) return null;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return bytes.length === entry.size && await sha256Hex(bytes) === entry.sha256 ? bytes : null;
+      } catch {
+        return null;
+      }
+    },
+    write(entry, bytes) {
+      if (cache) writes.push(cache.put(key(entry), new Response(bytes)));
+    },
+    async finish(entries) {
+      const failed = (await Promise.allSettled(writes)).find(({ status }) => status === "rejected");
+      if (failed) console.warn("Some game files were not cached", failed.reason);
+      if (!cache) return;
+      const current = new Set(entries.map(key));
+      for (const request of await cache.keys()) {
+        if (!current.has(request.url)) await cache.delete(request);
+      }
+    },
+  };
+}
+
+// Loads all packs at once. Resolves to the optional packs that were unavailable.
 export async function stageAssets(fs, manifest, baseURL, signal, onProgress = () => {}) {
   fs.mkdirTree(ASSET_ROOT);
+  const cache = await openPackCache();
+  const failure = new AbortController();
+  const stop = AbortSignal.any([signal, failure.signal]);
   const staged = [];
   const skipped = [];
-  let completed = 0;
-  try {
-    for (const entry of manifest.entries) {
+  const received = new Map();
+
+  async function download(entry, progress) {
+    const url = new URL(`assets/${manifest.buildId}/${entry.path}`, baseURL);
+    const stream = await fetchResource(url, { signal: stop });
+    const bytes = await readBytes(stream, entry.size, { expected: entry.size, onBytes: progress });
+    if (await sha256Hex(bytes) !== entry.sha256) throw new Error("SHA-256 mismatch.");
+    cache.write(entry, bytes);
+    return bytes;
+  }
+
+  async function stage(entry) {
+    const progress = (size) => {
+      received.set(entry.path, size);
+      onProgress(entry.path, [...received.values()].reduce((sum, value) => sum + value, 0), manifest.totalBytes);
+    };
+    progress(0);
+    try {
+      stop.throwIfAborted();
+      const bytes = await cache.read(entry) ?? await download(entry, progress);
+      stop.throwIfAborted();
       const target = `${ASSET_ROOT}/${entry.path}`;
-      const progress = (size) => onProgress(entry.path, completed + size, manifest.totalBytes);
-      progress(0);
-      signal.throwIfAborted();
-      let bytes;
-      try {
-        const url = new URL(`assets/${manifest.buildId}/${entry.path}`, baseURL);
-        const stream = await fetchResource(url, { signal });
-        bytes = await readBytes(stream, entry.size, { expected: entry.size, onBytes: progress });
-        if (await sha256Hex(bytes) !== entry.sha256) throw new Error("SHA-256 mismatch.");
-      } catch (error) {
-        signal.throwIfAborted();
-        if (entry.required) throw new Error(`${entry.path}: ${error.message}`, { cause: error });
-        skipped.push(entry.path);
+      staged.push(target);
+      fs.writeFile(target, bytes);
+      fs.chmod(target, 0o444);
+    } catch (error) {
+      stop.throwIfAborted();
+      if (entry.required) {
+        failure.abort(new Error(`${entry.path}: ${error.message}`, { cause: error }));
+        throw failure.signal.reason;
       }
-      signal.throwIfAborted();
-      if (bytes && !skipped.includes(entry.path)) {
-        staged.push(target);
-        fs.writeFile(target, bytes);
-        fs.chmod(target, 0o444);
-      }
-      completed += entry.size;
+      skipped.push(entry.path);
     }
-    return skipped;
-  } catch (error) {
+    progress(entry.size);
+  }
+
+  // Wait for every pack to settle, so that none is written after the rollback.
+  await Promise.allSettled(manifest.entries.map(stage));
+  if (stop.aborted) {
     for (const path of staged) {
       if (fs.analyzePath(path).exists) fs.unlink(path);
     }
-    throw error;
+    throw stop.reason;
   }
+  void cache.finish(manifest.entries).catch((error) => console.warn("Old game files were not removed", error));
+  return skipped;
 }

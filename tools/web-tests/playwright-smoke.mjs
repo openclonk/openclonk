@@ -103,7 +103,7 @@ try {
   await page.locator("#retry").waitFor({ state: "visible", timeout: 25_000 });
   await page.unroute(badManifest, interruptManifest);
   await page.locator("#retry").click();
-  await page.locator("#launcher").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator('#status[data-state="ready"]').waitFor({ timeout: 60_000 });
 
   // Use a real origin-scoped profile. A reload must load it from IndexedDB.
   await page.locator("#player-name").fill("Web Smoke Player");
@@ -120,8 +120,36 @@ try {
   assert.ok(download.suggestedFilename().endsWith(".ocp"));
   await download.saveAs(join(evidence, basename(download.suggestedFilename())));
   await page.reload();
-  await page.locator("#launcher").waitFor({ state: "visible", timeout: 60_000 });
+  await page.locator('#status[data-state="ready"]').waitFor({ timeout: 60_000 });
   await page.locator("#player").selectOption(profile);
+
+  // The menu works while a pack is still loading. Start then waits for it.
+  const slow = await browser.newContext({ ignoreHTTPSErrors: !!tls });
+  const slowPage = await slow.newPage();
+  await slowPage.addInitScript(watchEngine);
+  const held = Promise.withResolvers();
+  const packs = [];
+  slowPage.on("request", (request) => { if (request.url().includes("/assets/")) packs.push(request.url()); });
+  await slowPage.route("**/Objects.ocd", async (route) => { await held.promise; await route.continue(); });
+  await slowPage.goto(address);
+  await slowPage.locator("#player-name").fill("Early Player");
+  await slowPage.locator("#create").click();
+  await slowPage.locator("#start").click();
+  await slowPage.locator("#launcher").waitFor({ state: "hidden" });
+  assert.ok(await slowPage.locator("#progress").isVisible());
+  await slowPage.locator("#cancel").click();
+  await slowPage.locator("#launcher").waitFor({ state: "visible" });
+  assert.equal(await slowPage.locator("#status").getAttribute("data-state"), "downloading");
+  await slowPage.locator("#start").click();
+  held.resolve();
+  await slowPage.waitForFunction(() => window.ocSmoke.ready === 1, undefined, { timeout: 120_000 });
+  assert.ok(packs.length > 0);
+  packs.length = 0;
+  await slowPage.reload();
+  await slowPage.locator('#status[data-state="ready"]').waitFor({ timeout: 60_000 });
+  assert.deepEqual(packs, [], "A second visit must use the cached packs");
+  await slow.close();
+  trace.push("LOADING menu during download, deferred start and cached second visit passed");
 
   const scenarioArchive = process.env.OC_SMOKE_SCENARIO_ARCHIVE;
   const requestedScenario = scenarioArchive ? basename(scenarioArchive) :
@@ -182,7 +210,7 @@ try {
   assert.equal(await page.locator("#status").getAttribute("data-state"), "exited",
     await page.locator("#status").textContent());
   await page.locator("#reload").click();
-  await page.locator("#launcher").waitFor({ state: "visible", timeout: 90_000 });
+  await page.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
   await page.locator("#scenario").selectOption(save);
   await page.locator("#start").click({ timeout: 120_000 });
   await page.waitForFunction(() => window.ocSmoke.ready === 2 || window.ocSmoke.exits.length > 1,
@@ -198,13 +226,13 @@ try {
   assert.deepEqual(failures, []);
   trace.push(...state.logs.map((line) => line.trimEnd()));
   await page.reload();
-  await page.locator("#launcher").waitFor({ state: "visible", timeout: 90_000 });
+  await page.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
   await page.locator("#scenario").selectOption(save);
   await page.locator("#player").selectOption(profile);
   if (process.env.OC_TEST_STORAGE_ERRORS === "1") {
     const secondTab = await context.newPage();
     await secondTab.goto(address);
-    await secondTab.locator("#launcher").waitFor({ state: "visible", timeout: 90_000 });
+    await secondTab.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
     assert.equal(await secondTab.locator("#storage-status").getAttribute("data-state"), "temporary");
     assert.match(await secondTab.locator("#storage-status").textContent(), /Another tab/);
     assert.equal(await secondTab.locator("#player").inputValue(), "");
@@ -217,7 +245,7 @@ try {
     });
     await limitedPage.route("**/Music.ocg", (route) => route.abort("failed"));
     await limitedPage.goto(address);
-    await limitedPage.locator("#launcher").waitFor({ state: "visible", timeout: 90_000 });
+    await limitedPage.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
     assert.match(await limitedPage.locator("#status").textContent(), /optional music pack could not be loaded/);
     assert.equal(await limitedPage.locator("#storage-status").getAttribute("data-state"), "temporary");
     assert.match(await limitedPage.locator("#storage-status").textContent(), /Test storage denial/);
@@ -264,7 +292,7 @@ try {
     }));
     // The main tab holds the persistent mount, so this page gets temporary storage.
     await capturePage.goto(address);
-    await capturePage.locator("#launcher").waitFor({ state: "visible", timeout: 90_000 });
+    await capturePage.locator('#status[data-state="ready"]').waitFor({ timeout: 90_000 });
     await capturePage.locator("#player-name").fill("Capture Player");
     await capturePage.locator("#create").click();
     await capturePage.locator("#player").locator("option[value$='.ocp']").waitFor({ state: "attached" });

@@ -98,7 +98,45 @@ test("staging validates bytes before publishing, rolls back on failure and skips
   }), { name: "AbortError" });
   assert.deepEqual([...fs.files], []);
   assert.deepEqual(await stageAssets(fs, validated, url, new AbortController().signal), ["Music.ocg"]);
-  assert.deepEqual([...fs.files.keys()], REQUIRED_GROUPS.map((path) => `${ASSET_ROOT}/${path}`));
+  assert.deepEqual([...fs.files.keys()].sort(), REQUIRED_GROUPS.map((path) => `${ASSET_ROOT}/${path}`).sort());
+});
+
+test("packs download together, then come from the cache until their content changes", async (t) => {
+  const { data, manifest } = sampleRelease();
+  const validated = validateManifest(manifest);
+  const stored = new Map([["https://localhost/openclonk-packs-v1/old", new Response("old")]]);
+  globalThis.caches = { open: async () => ({
+    match: async (key) => stored.get(key)?.clone(),
+    put: async (key, response) => { stored.set(key, response); },
+    keys: async () => [...stored.keys()].map((url) => ({ url })),
+    delete: async ({ url }) => stored.delete(url),
+  }) };
+  t.after(() => { delete globalThis.caches; });
+  let requests = [];
+  const gate = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", async (request) => {
+    requests.push(request.pathname.split("/").at(-1));
+    if (requests.length === data.size) gate.resolve();
+    await gate.promise;
+    return new Response(data.get(request.pathname.split("/").at(-1)));
+  });
+  const stage = async () => {
+    requests = [];
+    const fs = memoryFiles();
+    let last;
+    assert.deepEqual(await stageAssets(fs, validated, url, new AbortController().signal,
+      (path, received) => { last = received; }), []);
+    assert.equal(last, validated.totalBytes);
+    for (const [path, bytes] of data) assert.deepEqual(fs.files.get(`${ASSET_ROOT}/${path}`), bytes);
+    await setImmediate();
+    return requests;
+  };
+  assert.equal((await stage()).length, data.size);
+  assert.equal(stored.size, data.size);
+  assert.deepEqual(await stage(), []);
+  // A damaged cache entry is downloaded again.
+  stored.set(`https://localhost/openclonk-packs-v1/${hash(data.get("Sound.ocg"))}`, new Response("x"));
+  assert.deepEqual(await stage(), ["Sound.ocg"]);
 });
 
 test("the shell produces a native packed profile and imports it byte for byte", async () => {
