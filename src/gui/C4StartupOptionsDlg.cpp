@@ -798,24 +798,7 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 	int32_t iButtonHeight = C4GUI_ButtonHgt;
 	C4Application::Instance().GraphicsResource.CaptionFont.GetTextExtent("<< BACK", iButtonWidth, iCaptionFontHgt, true);
 	iButtonWidth *= 3;
-	int iIndentX1, iIndentY1, iIndentY2;
-	if (fSmall)
-	{
-		iIndentX1=20;
-	}
-	else
-	{
-		iIndentX1 = GetClientRect().Wdt/40;
-	}
-	if (fSmall)
-	{
-		iIndentY1=1; iIndentY2=1;
-	}
-	else
-	{
-		iIndentY1 = GetClientRect().Hgt/200;
-		iIndentY2 = std::max<int32_t>(1, iIndentY1/2);
-	}
+	const int iIndentY1 = fSmall ? 1 : GetClientRect().Hgt / 200;
 	C4GUI::ComponentAligner caMain(GetClientRect(), 0,0, true);
 	C4GUI::ComponentAligner caButtonArea(caMain.GetFromBottom(caMain.GetHeight()/(fSmall ? 20 : 7)),0,0);
 	C4GUI::ComponentAligner caButtons(caButtonArea.GetCentered(caMain.GetWidth()*7/8, iButtonHeight),0,0);

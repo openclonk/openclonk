@@ -1890,6 +1890,8 @@ bool C4DebugControl::Start()
 		LogF("OCDEBUG_CONTROL: listening on %s", endpoint.c_str());
 		return true;
 	}
+#else
+	return false;
 #endif
 #endif
 }

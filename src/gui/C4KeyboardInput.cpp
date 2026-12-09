@@ -196,7 +196,7 @@ C4KeyCodeEx C4KeyCodeEx::FromC4MC(int8_t mouse_id, int32_t iButton, uint32_t dwK
 	if (!is_down)
 		is_down = &dummy;
 	*is_down = true;
-	C4KeyCode mouseevent_code;
+	C4KeyCode mouseevent_code = KEY_MOUSE_Move;
 	int wheel_dir = 0;
 	if (iButton == C4MC_Button_Wheel) wheel_dir = (short)(dwKeyParam >> 16);
 	switch (iButton)

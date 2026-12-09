@@ -1935,7 +1935,7 @@ void C4StartupModsDlg::UpdateList(bool fGotReference, bool onlyWithLocalFiles)
 		modsDiscovery.WaitForDiscoveryFinished();
 
 		// Load XML from mod files.
-		auto lock = std::move(modsDiscovery.Lock());
+		auto lock = modsDiscovery.Lock();
 		auto installedMods = modsDiscovery.GetAllModInformation();
 
 		std::vector<XMLElementLoaderInfo> elements;
@@ -2137,7 +2137,7 @@ void C4StartupModsDlg::CheckUpdateAll()
 {
 	// Wait for the discovery (in the same thread here).
 	modsDiscovery.WaitForDiscoveryFinished();
-	auto lock = std::move(modsDiscovery.Lock());
+	auto lock = modsDiscovery.Lock();
 
 	const auto & allInstalledMods = modsDiscovery.GetAllModInformation();
 

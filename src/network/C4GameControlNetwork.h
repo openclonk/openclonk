@@ -23,6 +23,8 @@
 #include "network/C4Network2.h"
 #include "network/C4PacketBase.h"
 
+#include <atomic>
+
 // constants
 const int32_t C4ControlBacklog = 100, // (ctrl ticks)
               C4ClientIDAll = C4ClientIDUnknown,
@@ -60,7 +62,7 @@ protected:
 	int32_t iTargetTick;
 
 	// options
-	volatile int32_t iControlPreSend;
+	std::atomic<int32_t> iControlPreSend{0};
 
 	// statistics
 
@@ -74,7 +76,7 @@ protected:
 	int32_t iTargetFPS; // used for PreSend-calculation
 
 	// control send / recv status
-	volatile int32_t iControlSent, iControlReady;
+	std::atomic<int32_t> iControlSent{0}, iControlReady{0};
 
 	// control list
 	C4GameControlPacket *pCtrlStack{nullptr};

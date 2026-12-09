@@ -1638,7 +1638,7 @@ bool C4Group::Add(const char *filename, const char *entry_name)
 
 	if (p->LogToStdOutput)
 	{
-		printf("%s %s as %s...\n", move ? "Moving" : "Adding", GetFilename(filename), entry_name);
+		printf("%s %s as %s...\n", move ? "Moving" : "Adding", GetFilename(filename), entry_name ? entry_name : GetFilename(filename));
 	}
 
 	return AddEntryOnDisk(filename, entry_name, move);
@@ -1650,7 +1650,7 @@ bool C4Group::Move(const char *filename, const char *entry_name)
 
 	if (p->LogToStdOutput)
 	{
-		printf("%s %s as %s...\n", move ? "Moving" : "Adding", GetFilename(filename), entry_name);
+		printf("%s %s as %s...\n", move ? "Moving" : "Adding", GetFilename(filename), entry_name ? entry_name : GetFilename(filename));
 	}
 
 	return AddEntryOnDisk(filename, entry_name, move);

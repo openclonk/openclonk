@@ -569,7 +569,7 @@ std::list<C4FoWBeamTriangle> C4FoWLightSection::CalculateTriangles(C4FoWRegion *
 				}
 
 				// Move right point of left beam to the left (the original point is partly shadowed)
-				float b;
+				float b = 0.0f;
 				bool f = find_cross(lightRX, lightRY, nextTri.fanLX, nextTri.fanLY,
 									tri.fanLX, tri.fanLY, fanRXp, tri.fanRY,
 									&crossX, &crossY, &b);
@@ -656,7 +656,7 @@ std::list<C4FoWBeamTriangle> C4FoWLightSection::CalculateTriangles(C4FoWRegion *
 				if (nextTri.fanRX == nextTri.fanLX && nextTri.fanRY == nextTri.fanLY)
 					fanRXp += 1.0;
 
-				float b;
+				float b = 0.0f;
 				bool f = find_cross(lightLX, lightLY, tri.fanRX, tri.fanRY,
 									nextTri.fanLX, nextTri.fanLY, fanRXp, nextTri.fanRY,
 									&crossX, &crossY, &b);

@@ -3618,6 +3618,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 					return CreateObjectConstruction(PropList, nullptr, NO_OWNER, iTx, iTy, growth);
 				}
 		}
+		[[fallthrough]];
 
 		// Under- or aboveground
 	case C4D_Place_BothSurface:

@@ -138,8 +138,8 @@ void C4Network2UPnPP::AddPortMapping(const PortMapping& mapping)
 {
 	if (!initialized) return; // Catches the case that UPnP initialization failed
 
-	auto eport = std::to_string(mapping.external_port);
-	auto iport = std::to_string(mapping.internal_port);
+	auto eport = std::to_string(static_cast<unsigned int>(mapping.external_port));
+	auto iport = std::to_string(static_cast<unsigned int>(mapping.internal_port));
 
 	int r = UPNP_AddPortMapping(upnp_urls.controlURL, igd_data.first.servicetype,
 			eport.c_str(), iport.c_str(), lanaddr, description,
@@ -154,7 +154,7 @@ void C4Network2UPnPP::RemovePortMapping(const PortMapping& mapping)
 {
 	if(!initialized) return; // Catches the case that UPnP initialization failed
 
-	auto eport = std::to_string(mapping.external_port);
+	auto eport = std::to_string(static_cast<unsigned int>(mapping.external_port));
 
 	int r = UPNP_DeletePortMapping(upnp_urls.controlURL, igd_data.first.servicetype,
 			eport.c_str(), mapping.protocol.c_str(), 0);

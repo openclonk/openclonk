@@ -156,6 +156,6 @@ TEST(StdUniquePtrAdaptTest, NullFlagInBinaryFormat)
 		std::unique_ptr<Item> loaded(MakeItem(1, "old"));
 		CompileFromBuf<StdCompilerBinRead>(mkUniquePtrAdapt(loaded), bin);
 		EXPECT_EQ(with_single, !!loaded);
-		if (loaded) EXPECT_EQ("single", loaded->Name);
+		if (loaded) { EXPECT_EQ("single", loaded->Name); }
 	}
 }

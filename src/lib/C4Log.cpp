@@ -79,7 +79,7 @@ bool OpenLog()
 		sLogFileName = FormatString(C4CFN_LogEx, iLog++);
 	}
 #if !defined(_WIN32) && defined(HAVE_SYS_FILE_H) && !defined(OC_PLATFORM_WEB)
-	ftruncate(fd, 0);
+	if (ftruncate(fd, 0) != 0) {}
 	C4LogFile = fdopen(fd, "wb");
 #endif
 	// save start time

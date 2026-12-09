@@ -229,30 +229,39 @@ static void crash_handler(int signo, siginfo_t * si, void *)
 		if (signal_count < 2) {
 			C4AbstractApp::RequestQuit();
 			break;
-		} // else/fallthrough
+		}
+		[[fallthrough]];
 	default:
+		auto write_best_effort = [](int fd, const char *buf, size_t len) {
+			while (len > 0) {
+				ssize_t n = write(fd, buf, len);
+				if (n <= 0) break;
+				buf += n;
+				len -= static_cast<size_t>(n);
+			}
+		};
 		int logfd = STDERR_FILENO;
 		for (;;)
 		{
 			// Print out the signal
-			write(logfd, C4VERSION ": Caught signal ", sizeof (C4VERSION ": Caught signal ") - 1);
+			write_best_effort(logfd, C4VERSION ": Caught signal ", sizeof (C4VERSION ": Caught signal ") - 1);
 			switch (signo)
 			{
-			case SIGBUS:  write(logfd, "SIGBUS", sizeof ("SIGBUS") - 1); break;
-			case SIGILL:  write(logfd, "SIGILL", sizeof ("SIGILL") - 1); break;
-			case SIGSEGV: write(logfd, "SIGSEGV", sizeof ("SIGSEGV") - 1); break;
-			case SIGABRT: write(logfd, "SIGABRT", sizeof ("SIGABRT") - 1); break;
-			case SIGINT:  write(logfd, "SIGINT", sizeof ("SIGINT") - 1); break;
-			case SIGHUP:  write(logfd, "SIGHUP", sizeof ("SIGHUP") - 1); break;
-			case SIGFPE:  write(logfd, "SIGFPE", sizeof ("SIGFPE") - 1); break;
-			case SIGTERM: write(logfd, "SIGTERM", sizeof ("SIGTERM") - 1); break;
+			case SIGBUS:  write_best_effort(logfd, "SIGBUS", sizeof ("SIGBUS") - 1); break;
+			case SIGILL:  write_best_effort(logfd, "SIGILL", sizeof ("SIGILL") - 1); break;
+			case SIGSEGV: write_best_effort(logfd, "SIGSEGV", sizeof ("SIGSEGV") - 1); break;
+			case SIGABRT: write_best_effort(logfd, "SIGABRT", sizeof ("SIGABRT") - 1); break;
+			case SIGINT:  write_best_effort(logfd, "SIGINT", sizeof ("SIGINT") - 1); break;
+			case SIGHUP:  write_best_effort(logfd, "SIGHUP", sizeof ("SIGHUP") - 1); break;
+			case SIGFPE:  write_best_effort(logfd, "SIGFPE", sizeof ("SIGFPE") - 1); break;
+			case SIGTERM: write_best_effort(logfd, "SIGTERM", sizeof ("SIGTERM") - 1); break;
 			}
 			char hex[sizeof(void *) * 2];
 			intptr_t x = reinterpret_cast<intptr_t>(si->si_addr);
 			switch (signo)
 			{
 			case SIGILL: case SIGFPE: case SIGSEGV: case SIGBUS: case SIGTRAP:
-				write(logfd, " (0x", sizeof (" (0x") - 1);
+				write_best_effort(logfd, " (0x", sizeof (" (0x") - 1);
 				for (int i = sizeof(void *) * 2 - 1; i >= 0; --i)
 				{
 					if ((x & 0xf) > 9)
@@ -261,11 +270,11 @@ static void crash_handler(int signo, siginfo_t * si, void *)
 						hex[i] = '0' + (x & 0xf);
 					x >>= 4;
 				}
-				write(logfd, hex, sizeof (hex));
-				write(logfd, ")", sizeof (")") - 1);
+				write_best_effort(logfd, hex, sizeof (hex));
+				write_best_effort(logfd, ")", sizeof (")") - 1);
 				break;
 			}
-			write(logfd, "\n", sizeof ("\n") - 1);
+			write_best_effort(logfd, "\n", sizeof ("\n") - 1);
 			if (logfd == STDERR_FILENO) logfd = GetLogFD();
 			else break;
 			if (logfd < 0) break;

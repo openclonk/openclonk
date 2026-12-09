@@ -50,7 +50,9 @@ bool C4GameControlNetwork::Init(int32_t inClientID, bool fnHost, int32_t iStartT
 	// init
 	iClientID = inClientID; fHost = fnHost;
 	C4Application::Instance().Control.ControlTick = iStartTick;
-	iControlSent = iControlReady = C4Application::Instance().Control.getNextControlTick() - 1;
+	const int32_t prev_tick = C4Application::Instance().Control.getNextControlTick() - 1;
+	iControlSent = prev_tick;
+	iControlReady = prev_tick;
 	fActivated = fnActivated;
 	pNetwork = pnNetwork;
 	// check

@@ -688,10 +688,13 @@ void StdMeshMaterialShaderParameter::CopyShallow(const StdMeshMaterialShaderPara
 		break;
 	case FLOAT4:
 		f[3] = other.f[3];
+		[[fallthrough]];
 	case FLOAT3:
 		f[2] = other.f[2];
+		[[fallthrough]];
 	case FLOAT2:
 		f[1] = other.f[1];
+		[[fallthrough]];
 	case FLOAT:
 		f[0] = other.f[0];
 		break;

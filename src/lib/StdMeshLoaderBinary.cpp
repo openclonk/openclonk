@@ -64,10 +64,13 @@ namespace
 			// All VDET_Float* fall through.
 		case Ogre::Mesh::ChunkGeometryVertexDeclElement::VDET_Float4:
 			dest[3] = *reinterpret_cast<const float*>(source + sizeof(float) * 3);
+			[[fallthrough]];
 		case Ogre::Mesh::ChunkGeometryVertexDeclElement::VDET_Float3:
 			dest[2] = *reinterpret_cast<const float*>(source + sizeof(float) * 2);
+			[[fallthrough]];
 		case Ogre::Mesh::ChunkGeometryVertexDeclElement::VDET_Float2:
 			dest[1] = *reinterpret_cast<const float*>(source + sizeof(float) * 1);
+			[[fallthrough]];
 		case Ogre::Mesh::ChunkGeometryVertexDeclElement::VDET_Float1:
 			dest[0] = *reinterpret_cast<const float*>(source + sizeof(float) * 0);
 			break;

@@ -409,7 +409,8 @@ void C4SoundInstance::Execute()
 	// Object deleted?
 	if (pObj && !pObj->Status) ClearPointers(pObj);
 	// initial values
-	int32_t iVol = iVolume * 256 * C4Config::Active().Sound.SoundVolume / 100, iPan = C4SoundInstance::iPan;
+	int32_t iVol = iVolume * 256 * C4Config::Active().Sound.SoundVolume / 100;
+	[[maybe_unused]] int32_t iPan = C4SoundInstance::iPan;
 	// bound to an object?
 	if (pObj)
 	{

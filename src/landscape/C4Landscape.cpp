@@ -3717,7 +3717,6 @@ uint8_t C4Landscape::_GetPix(int32_t x, int32_t y) const
 
 uint8_t C4Landscape::GetPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
 {
-	extern uint8_t MCVehic;
 	// Border checks
 	if (x < 0)
 	{

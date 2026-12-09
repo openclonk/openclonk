@@ -56,12 +56,14 @@ namespace C4InVal
 			if (ReplaceChar(rsString, '\\', '_')) fValid = false;
 
 			// fallthrough to general file name validation
+			[[fallthrough]];
 		case VAL_SubPathFilename: // filenames and optional subpath
 			// do not traverse upwards in file hierarchy
 			if (ReplaceAll(rsString, "..", "__")) fValid = false;
 			if (!rsString.empty() && (rsString[0] == '/' || rsString[0] == '\\')) { rsString[0] = '_'; fValid = false; }
 
 			// fallthrough to general file name validation
+			[[fallthrough]];
 		case VAL_FullPath:        // full filename paths
 			// some characters are prohibited in filenames in general
 			if (ReplaceChar(rsString, '*', '_')) fValid = false;

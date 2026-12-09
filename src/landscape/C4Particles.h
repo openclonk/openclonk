@@ -440,7 +440,7 @@ class C4ParticleSystem
 #ifndef OC_PLATFORM_WEB
 	class CalculationThread : public StdThread
 	{
-		C4ParticleSystem &owner;
+		[[maybe_unused]] C4ParticleSystem &owner;
 	protected:
 		void Execute() override;
 	public:

@@ -1094,7 +1094,7 @@ C4PropertyDelegateEnum::C4PropertyDelegateEnum(const C4PropertyDelegateFactory *
 {
 	// Build enum options from C4Value definitions in script
 	if (!poptions && props) poptions = props->GetPropertyArray(P_Options);
-	C4String *default_option_key, *default_value_key = nullptr;
+	C4String *default_option_key = nullptr, *default_value_key = nullptr;
 	if (props)
 	{
 		default_option_key = props->GetPropertyStr(P_OptionKey);

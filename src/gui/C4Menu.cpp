@@ -820,7 +820,7 @@ void C4Menu::DrawElement(C4TargetFacet &cgo)
 //  Application.pDraw->GetPrimaryClipper(iX1,iY1,iX2,iY2);
 //  Application.pDraw->SubPrimaryClipper(rcBounds.x, rcBounds.y, rcBounds.x+rcBounds.Wdt-1, rcBounds.y+rcBounds.Hgt-1);
 
-	C4Facet cgoExtra(cgo.Surface, cgo.TargetX+rcBounds.x+1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-C4MN_SymbolSize-1, rcBounds.Wdt-2, C4MN_SymbolSize);
+	C4Facet cgoExtra(cgo.Surface, cgo.TargetX+rcBounds.x+1, cgo.TargetY+rcBounds.y+rcBounds.Hgt-static_cast<float>(C4MN_SymbolSize)-1, rcBounds.Wdt-2, C4MN_SymbolSize);
 
 	// Draw bar divider
 	if (Extra)

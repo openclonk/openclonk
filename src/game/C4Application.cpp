@@ -1794,7 +1794,7 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		}
 	}
 
-	bool overloaded = false;
+	[[maybe_unused]] bool overloaded = false;
 	if (simAccumulator >= simInterval)
 	{
 		// Simulation fell behind real time; drop excess accumulated time to prevent spiral of death
@@ -1807,19 +1807,19 @@ bool C4ApplicationGameTimer::Execute(int iTimeout, pollfd *)
 		lastSimAdvanced = simAdvanced;
 	}
 
-	// When paused or waiting for network, hold exact simulation state with no forward interpolation
-	const bool canInterpolate = C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && !C4Game::Active().IsPaused()
-		&& lastSimAdvanced && iGameTickDelay > 0 && !bForceNextTick.load(std::memory_order_acquire);
 	if (C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && C4Game::Active().IsPaused())
 	{
 		simAccumulator = Duration::zero();
 	}
 
+#ifndef USE_CONSOLE
+	// When paused or waiting for network, hold exact simulation state with no forward interpolation
+	const bool canInterpolate = C4Application::Instance().IsInGameState() && C4Game::Active().IsRunning && !C4Game::Active().IsPaused()
+		&& lastSimAdvanced && iGameTickDelay > 0 && !bForceNextTick.load(std::memory_order_acquire);
 	const float alpha = canInterpolate
 		? Clamp(static_cast<float>(simAccumulator.count()) / static_cast<float>(simInterval.count()), 0.0f, 1.0f)
 		: 1.0f;
 
-#ifndef USE_CONSOLE
 	const Duration renderInterval = GetTargetRenderInterval();
 	const bool renderDue = (renderInterval == Duration::zero()) || (now + Duration(500) >= nextRenderTime);
 

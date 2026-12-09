@@ -318,7 +318,7 @@ void C4Scoreboard::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(iRows,     "Rows",     0));
 	pComp->Value(mkNamingAdapt(iCols,     "Cols",     0));
 	pComp->Value(mkNamingAdapt(iDlgShow,  "DlgShow",  0));
-	if (iRows * iCols)
+	if (iRows && iCols)
 	{
 		if (deserializing) pEntries = std::make_unique<Entry[]>(iRows * iCols);
 		for (int32_t iRow = 0; iRow < iRows; ++iRow)

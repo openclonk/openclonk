@@ -151,6 +151,7 @@ void C4InteractiveThread::ProcessEvents() // by main thread
 			std::unique_ptr<std::function<void ()> > func(static_cast<std::function<void()>*>(pEventData));
 			(*func)();
 		}
+		break;
 
 		// Other events: check for a registered handler
 		default:

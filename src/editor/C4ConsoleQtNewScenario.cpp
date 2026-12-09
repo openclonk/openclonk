@@ -247,7 +247,7 @@ QVariant C4ConsoleQtDefinitionFileListModel::data(const QModelIndex & index, int
 	}
 	else if (role == Qt::CheckStateRole)
 	{
-		return def->IsSelected() ? Qt::Checked : Qt::Unchecked;
+		return static_cast<int>(def->IsSelected() ? Qt::Checked : Qt::Unchecked);
 	}
 	// Nothing to show
 	return QVariant();
