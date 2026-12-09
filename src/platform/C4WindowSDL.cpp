@@ -119,6 +119,10 @@ C4Window * C4Window::Init(WindowKind windowKind, C4AbstractApp * pApp, const cha
 	// background without stealing focus and use identical pixel sizes across displays.
 	extern bool g_oc_hidden_window;
 	SDL_WindowFlags flags = SDL_WINDOW_OPENGL | (g_oc_hidden_window ? SDL_WINDOW_HIDDEN : SDL_WINDOW_HIGH_PIXEL_DENSITY);
+#ifdef OC_PLATFORM_WEB
+	// Follow the size the page gives the canvas, including browser fullscreen.
+	flags |= SDL_WINDOW_RESIZABLE;
+#endif
 	int width = size->Wdt, height = size->Hgt;
 	// Fullscreen windows start borderless at desktop resolution; SetVideoMode
 	// switches to an exclusive mode if a specific resolution is configured.

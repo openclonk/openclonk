@@ -400,7 +400,14 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") void flush();
 });
 window.addEventListener("pagehide", () => { void flush(); });
+// SDL only checks the canvas size on window resizes, but fullscreen and layout changes affect it too.
+const canvasSize = new ResizeObserver(() => {
+  if (canvas.clientWidth && canvas.clientHeight) window.dispatchEvent(new UIEvent("resize"));
+});
+
 function bindCanvas() {
+  canvasSize.disconnect();
+  canvasSize.observe(canvas);
   for (const event of ["pointerup", "keydown"])
     canvas.addEventListener(event, () => resumeAudio(), { capture: true });
   canvas.addEventListener("webglcontextlost", (event) => {

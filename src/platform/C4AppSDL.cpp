@@ -534,6 +534,10 @@ bool C4AbstractApp::SetVideoMode(int iXRes, int iYRes, unsigned int RefreshRate,
 			iYRes = desktop_mode->h;
 		}
 		if (!SDL_SetWindowFullscreen(pWindow->window, false)) return fail("SDL_SetWindowFullscreen");
+#ifdef OC_PLATFORM_WEB
+		// The page's style sheet decides the canvas size; any other size would be stretched to it.
+		SDL_GetWindowSize(pWindow->window, &iXRes, &iYRes);
+#endif
 		pWindow->SetSize(iXRes, iYRes);
 		// window sizes are in points, the game works in pixels
 		const float density = pWindow->GetPixelDensity();
