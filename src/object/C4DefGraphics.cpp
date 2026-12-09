@@ -727,6 +727,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 		for (C4Object *pObj : C4Game::Active().Objects)
 			if (pObj && pObj->Status)
 				{
+#ifndef NDEBUG
 					if (pObj->GetGraphics() == pGraphicsPtr)
 					{
 						if (StdMeshInstance *mesh = pObj->GetMeshInstance())
@@ -734,6 +735,7 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 							assert(&mesh->GetMesh() == &pMeshUpdate->GetOldMesh());
 						}
 					}
+#endif
 					pObj->OnGraphicsDestroyed(pGraphicsPtr, true);
 					// remove menu frame decorations
 					C4GUI::FrameDecoration *pDeco;
