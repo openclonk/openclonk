@@ -26,8 +26,8 @@ option(OC_FETCH_GTEST "Download GoogleTest for the unit tests" ON)
 if(OC_FETCH_GTEST)
 	include(FetchContent)
 	FetchContent_Declare(googletest
-		URL https://github.com/google/googletest/releases/download/v1.15.2/googletest-1.15.2.tar.gz
-		URL_HASH SHA256=7b42b4d6ed48810c5362c265a17faebe90dc2373c885e5216439d37927f02926
+		URL https://github.com/google/googletest/releases/download/v1.18.0/googletest-1.18.0.tar.gz
+		URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
 		DOWNLOAD_EXTRACT_TIMESTAMP ON
 	)
 	# Link the C runtime the same way as the rest of the project on MSVC

@@ -278,7 +278,7 @@ jobs:
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     env:
-      EMSDK_VERSION: "7.0.3"
+      EMSDK_VERSION: "7.0.4"
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies

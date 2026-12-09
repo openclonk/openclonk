@@ -129,7 +129,7 @@ jobs:
   web:
     runs-on: ubuntu-latest
     env:
-      EMSDK_VERSION: "7.0.3"
+      EMSDK_VERSION: "7.0.4"
       PLAYWRIGHT_VERSION: "1.65.2"
     steps:
       - uses: actions/checkout@v7
