@@ -21,7 +21,9 @@
 #include "graphics/C4Surface.h"
 #include "landscape/fow/C4FoWAmbient.h"
 #include "lib/C4Rect.h"
-#include "object/C4Object.h"
+
+class C4Object;
+class C4Player;
 
 /** Simple transformation class which allows translation and scales in x and y.
  * This is typically used to initialize shader uniforms to transform fragment

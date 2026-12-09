@@ -16,6 +16,7 @@
 // graphics used by object definitions (object and portraits)
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "game/C4GraphicsSystem.h"
 #include "c4group/C4Language.h"
 #include "object/C4DefGraphics.h"

@@ -18,6 +18,7 @@
 /* Object motion, collision, friction */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "game/C4Game.h"
 
 #include "game/C4Physics.h"

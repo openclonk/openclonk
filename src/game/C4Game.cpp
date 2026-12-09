@@ -18,6 +18,7 @@
 /* Main class to run the game */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "config/C4Config.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"

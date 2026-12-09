@@ -18,6 +18,7 @@
 /* Functions mapped by C4Script */
 
 #include "C4Include.h"
+#include "object/C4Object.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"

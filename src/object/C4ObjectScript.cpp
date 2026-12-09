@@ -16,6 +16,8 @@
  */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
+#include "object/C4Object.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"

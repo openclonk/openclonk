@@ -18,6 +18,7 @@
 /* Logic for C4Object: Contents, containers, collection */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"

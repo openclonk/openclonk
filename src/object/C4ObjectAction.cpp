@@ -18,6 +18,7 @@
 /* Logic for C4Object: Actions */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "object/C4Object.h"
 

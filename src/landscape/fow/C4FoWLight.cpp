@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "object/C4Object.h"
 #include "C4ForbidLibraryCompilation.h"
 
 #ifndef USE_CONSOLE

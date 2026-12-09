@@ -24,7 +24,9 @@
 #include "landscape/fow/C4FoWDrawStrategy.h"
 #include "landscape/fow/C4FoWLightSection.h"
 #include "lib/C4Rect.h"
-#include "object/C4Object.h"
+
+class C4Object;
+class C4Player;
 
 /** This class represents one light source. A light source has an associated object with which the light source moves
     and one light section that handles the light beams for each direction (up, down, left, right).

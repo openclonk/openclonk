@@ -18,6 +18,7 @@
 /* Dynamic list to hold runtime player data */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"

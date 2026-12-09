@@ -20,7 +20,6 @@
 #ifndef INC_C4Object
 #define INC_C4Object
 
-#include "game/C4GameScript.h"
 #include "graphics/C4Facet.h"
 #include "object/C4Id.h"
 #include "object/C4ObjectPtr.h"

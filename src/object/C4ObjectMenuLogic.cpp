@@ -18,6 +18,7 @@
 /* Logic for C4Object: Menus */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "game/C4Application.h"
 #include "c4group/C4Language.h"

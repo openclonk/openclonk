@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "object/C4Object.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/fow/C4FoW.h"
 #ifndef USE_CONSOLE

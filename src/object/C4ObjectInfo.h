@@ -23,7 +23,6 @@
 #include "graphics/C4FacetEx.h"
 #include "graphics/C4Surface.h"
 #include "object/C4InfoCore.h"
-#include "object/C4Object.h"
 
 class C4ObjectInfo: public C4ObjectInfoCore
 {

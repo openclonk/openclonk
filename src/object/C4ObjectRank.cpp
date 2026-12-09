@@ -18,6 +18,7 @@
 /* Logic for C4Object: Rank system */
 
 #include "C4Include.h"
+#include "game/C4GameScript.h"
 #include "c4group/C4Language.h"
 #include "object/C4Object.h"
 
