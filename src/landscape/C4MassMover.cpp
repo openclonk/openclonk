@@ -228,8 +228,8 @@ bool C4MassMoverSet::Load(C4Group &hGroup)
 void C4MassMoverSet::Consolidate()
 {
 	// Consolidate set
-	int32_t iSpot,iPtr,iConsolidated;
-	for (iSpot=-1,iPtr=0,iConsolidated=0; iPtr<C4MassMoverChunk; iPtr++)
+	int32_t iSpot, iPtr;
+	for (iSpot = -1, iPtr = 0; iPtr < C4MassMoverChunk; iPtr++)
 	{
 		// Empty: set new spot if needed
 		if (Set[iPtr].Mat==MNone)
@@ -242,7 +242,6 @@ void C4MassMoverSet::Consolidate()
 			// Move to spot
 			Set[iSpot]=Set[iPtr];
 			Set[iPtr].Mat=MNone;
-			iConsolidated++;
 			// Advance empty spot (as far as ptr)
 			for (; iSpot<iPtr; iSpot++)
 				if (Set[iSpot].Mat==MNone)
