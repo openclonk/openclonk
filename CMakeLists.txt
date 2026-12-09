@@ -274,6 +274,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 
 	target_link_libraries(openclonk PRIVATE
 		$<$<TARGET_EXISTS:Freetype::Freetype>:Freetype::Freetype>
+		${HARFBUZZ_LIBRARIES}
 		$<$<TARGET_EXISTS:PNG::PNG>:PNG::PNG>
 		$<$<TARGET_EXISTS:JPEG::JPEG>:JPEG::JPEG>
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
@@ -285,6 +286,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${OPENGL_LIBRARIES}
 		${OC_ENGINE_LIBS}
 	)
+	target_include_directories(openclonk SYSTEM PRIVATE ${HARFBUZZ_INCLUDE_DIRS})
 	if(NOT OC_PLATFORM_WEB)
 		target_link_libraries(openclonk PRIVATE
 			SDL3::SDL3

@@ -18,6 +18,7 @@ if(NOT OC_PLATFORM_WEB)
 	set(JPEG_NAMES ${JPEG_NAMES} libjpeg jpeg-static)
 	if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		find_package(Freetype REQUIRED)
+		find_package(HarfBuzz REQUIRED)
 	endif()
 
 	# Needed for c4group (and StdBuf.h included via C4Include.h)

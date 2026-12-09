@@ -16,6 +16,7 @@
       "description": "Graphical OpenClonk client dependencies (SDL3, OpenGL/Epoxy, FreeType, OpenAL)",
       "dependencies": [
         "freetype",
+        "harfbuzz",
         "libepoxy",
         "libogg",
         "libvorbis",

@@ -77,6 +77,20 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         "math/StdMeshQuaternionTest.cpp"
         )
 
+    if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB AND HARFBUZZ_FOUND)
+        create_test(TextShapingTest
+            SOURCES
+            "graphics/TextShapingTest.cpp"
+            "../src/graphics/C4TextShaping.h"
+            LIBRARIES
+            libmisc
+            ${HARFBUZZ_LIBRARIES}
+            )
+        target_compile_definitions(TextShapingTest PRIVATE
+            OC_TEST_FONT_PATH="${CMAKE_SOURCE_DIR}/planet/Graphics.ocg/Endeavour.ttf"
+            )
+    endif()
+
     set(TESTS_SOURCES
         Blake2Test.cpp
         C4ControlPreSendTest.cpp

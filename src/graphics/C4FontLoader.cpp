@@ -28,15 +28,24 @@
 #include "lib/StdColors.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4Surface.h"
+#include "graphics/C4TextShaping.h"
 
 #ifdef _WIN32
 #include "platform/C4windowswrapper.h"
 #endif
 
 #include <cmath>
+#include <algorithm>
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_SYNTHESIS_H
+#include <hb.h>
+#if defined(__has_include)
+#if __has_include(<hb-ft.h>)
+#include <hb-ft.h>
+#define OC_HAVE_HB_FT 1
+#endif
+#endif
 #endif
 
 /* Initialization */
@@ -186,9 +195,29 @@ void C4FontLoader::Clear()
 #ifndef USE_CONSOLE
 class CStdVectorFont
 {
-	FT_Library library;
-	FT_Face face;
+	FT_Library library{nullptr};
+	FT_Face face{nullptr};
 	StdBuf Data;
+	hb_face_t *hbFace{nullptr};
+
+	void InitHarfBuzzFaceFromMemory()
+	{
+		hb_blob_t *blob = hb_blob_create(
+			static_cast<const char *>(Data.getData()),
+			static_cast<unsigned int>(Data.getSize()),
+			HB_MEMORY_MODE_READONLY,
+			nullptr,
+			nullptr);
+		hbFace = hb_face_create(blob, 0);
+		hb_blob_destroy(blob);
+		// Non-OpenType bitmap fonts (e.g. .fon/.fnt/.fot) produce an empty HarfBuzz face
+		// with 0 glyphs; leave hbFace null so CStdFont falls back to hb-ft.
+		if (hbFace && hb_face_get_glyph_count(hbFace) == 0 && face && face->num_glyphs > 0)
+		{
+			hb_face_destroy(hbFace);
+			hbFace = nullptr;
+		}
+	}
 public:
 	CStdVectorFont(const char * FontFaceName): RefCnt(1)
 	{
@@ -229,7 +258,11 @@ public:
 	// Load the font
 	FT_Error e;
 	if ((e=FT_New_Memory_Face(library, static_cast<const FT_Byte *>(Data.getData()), Data.getSize(), 0, &face)))
+	{
+		FT_Done_FreeType(library);
 		throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).c_str());
+	}
+	InitHarfBuzzFaceFromMemory();
 #else
 		//FIXME: get path name from OS
 		// Initialize Freetype
@@ -238,7 +271,18 @@ public:
 		// Load the font
 		FT_Error e;
 		if ((e=FT_New_Face(library, FontFaceName, 0, &face)))
+		{
+			FT_Done_FreeType(library);
 			throw std::runtime_error(std::string("Cannot load ") + FontFaceName + ": " + FormatString("%d",e).c_str());
+		}
+		hb_blob_t *blob = hb_blob_create_from_file(FontFaceName);
+		hbFace = hb_face_create(blob, 0);
+		hb_blob_destroy(blob);
+		if (hbFace && hb_face_get_glyph_count(hbFace) == 0 && face && face->num_glyphs > 0)
+		{
+			hb_face_destroy(hbFace);
+			hbFace = nullptr;
+		}
 #endif
 	}
 	CStdVectorFont(const StdBuf & FontData) : Data(FontData), RefCnt(1)
@@ -248,16 +292,22 @@ public:
 			throw std::runtime_error("Cannot init Freetype");
 		// Load the font from our own copy: FreeType keeps reading the buffer as long as the face exists
 		FT_Error e;
-		if ((e=FT_New_Memory_Face(library, static_cast<const FT_Byte *>(Data.getData()), Data.getSize(), 0, &face)))
+		if ((e=FT_New_Memory_Face(library, static_cast<const FT_Byte *>(this->Data.getData()), this->Data.getSize(), 0, &face)))
+		{
+			FT_Done_FreeType(library);
 			throw std::runtime_error(std::string("Cannot load font: ") + FormatString("%d",e).c_str());
+		}
+		InitHarfBuzzFaceFromMemory();
 	}
 	~CStdVectorFont()
 	{
-		FT_Done_Face(face);
-		FT_Done_FreeType(library);
+		if (hbFace) hb_face_destroy(hbFace);
+		if (face) FT_Done_Face(face);
+		if (library) FT_Done_FreeType(library);
 	}
 	operator FT_Face () { return face; }
 	FT_Face operator -> () { return face; }
+	hb_face_t *GetHBFace() const { return hbFace; }
 	int RefCnt;
 };
 
@@ -297,7 +347,6 @@ CStdFont::CStdFont()
 	iGfxLineHgt = iLineHgt + 1;
 	dwWeight = FW_NORMAL;
 	fDoShadow = false;
-	fHasKerning = false;
 	// font not yet initialized
 	FontName.clear();
 	id = 0;
@@ -333,6 +382,65 @@ bool CStdFont::IsSameAs(const char *szCFontName, uint32_t iCHeight, uint32_t dwC
 }
 
 #ifndef USE_CONSOLE
+struct C4ShapedRunCache
+{
+	struct Entry
+	{
+		std::vector<C4ShapedGlyph> glyphs;
+		bool isRtl{false};
+	};
+
+	static constexpr size_t MAX_ENTRIES = 512;
+	static constexpr size_t MAX_CACHED_BYTES = 256;
+
+	std::unordered_map<std::string, Entry> entries;
+	std::string lookupKey;
+	Entry scratchRun;
+	std::vector<C4ShapedCluster> scratchClusters;
+
+	const Entry &ShapeOrLookup(hb_font_t *hbFont, hb_buffer_t *hbBuffer, CStdVectorFont *pVectorFont, int iRasterHgt, bool fUsingFtFont, float fEmboldenAdvance, const char *text, size_t byteLen)
+	{
+		if (byteLen == 0 || !text || !hbFont || !hbBuffer)
+		{
+			scratchRun.glyphs.clear();
+			scratchRun.isRtl = false;
+			return scratchRun;
+		}
+		if (byteLen <= MAX_CACHED_BYTES)
+		{
+			lookupKey.assign(text, byteLen);
+			auto it = entries.find(lookupKey);
+			if (it != entries.end())
+				return it->second;
+			if (entries.size() >= MAX_ENTRIES)
+				entries.clear();
+#ifdef OC_HAVE_HB_FT
+			if (fUsingFtFont && pVectorFont)
+			{
+				FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
+				hb_ft_font_changed(hbFont);
+			}
+#else
+			(void)pVectorFont; (void)iRasterHgt; (void)fUsingFtFont;
+#endif
+			Entry &entry = entries[lookupKey];
+			C4TextShaping::ShapeRun(hbFont, hbBuffer, text, byteLen, fEmboldenAdvance, entry.glyphs, entry.isRtl);
+			return entry;
+		}
+#ifdef OC_HAVE_HB_FT
+		if (fUsingFtFont && pVectorFont)
+		{
+			FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
+			hb_ft_font_changed(hbFont);
+		}
+#else
+		(void)pVectorFont; (void)iRasterHgt; (void)fUsingFtFont;
+#endif
+		C4TextShaping::ShapeRun(hbFont, hbBuffer, text, byteLen, fEmboldenAdvance, scratchRun.glyphs, scratchRun.isRtl);
+		return scratchRun;
+	}
+};
+
 namespace
 {
 	constexpr int32_t GLYPH_ATLAS_PAD = 1;
@@ -394,7 +502,7 @@ bool CStdFont::CheckRenderedCharSpace(uint32_t iCharWdt, uint32_t iCharHgt)
 	return true;
 }
 
-bool CStdFont::AddRenderedChar(uint32_t dwChar, GlyphData &rTarget)
+bool CStdFont::AddRenderedGlyph(uint32_t glyphIndex, GlyphData &rTarget)
 {
 	if (!pVectorFont) return false;
 	rTarget.Default();
@@ -402,9 +510,6 @@ bool CStdFont::AddRenderedChar(uint32_t dwChar, GlyphData &rTarget)
 	// Freetype character rendering
 	FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
 	FT_Set_Transform(*pVectorFont, nullptr, nullptr);
-
-	const FT_UInt glyphIndex = FT_Get_Char_Index(*pVectorFont, dwChar);
-	rTarget.glyphIndex = glyphIndex;
 
 	// Use light auto-hinting: aligns horizontal stems/baselines to pixel rows
 	// while preserving horizontal glyph proportions and advance widths.
@@ -427,11 +532,6 @@ bool CStdFont::AddRenderedChar(uint32_t dwChar, GlyphData &rTarget)
 		if (FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL))
 			return true;
 	}
-	// Record accurate typographic metrics independent of bitmap bounding box
-	if (!doEmbolden && slot->linearHoriAdvance)
-		rTarget.advanceX = static_cast<float>(slot->linearHoriAdvance) / 65536.0f;
-	else
-		rTarget.advanceX = static_cast<float>(slot->advance.x) / 64.0f;
 	rTarget.bearingX = slot->bitmap_left;
 	rTarget.bearingY = slot->bitmap_top;
 
@@ -495,30 +595,14 @@ bool CStdFont::AddRenderedChar(uint32_t dwChar, GlyphData &rTarget)
 	return true;
 }
 
-const CStdFont::GlyphData &CStdFont::GetUnicodeGlyphData(uint32_t c)
+const CStdFont::GlyphData &CStdFont::GetGlyphByIndex(uint32_t glyphIndex)
 {
-	// find/add glyph in map
-	GlyphData &rGlyph = unicodeGlyphs[c];
-	// create character on the fly if necessary and possible
-	if (!rGlyph.rendered) AddRenderedChar(c, rGlyph);
+	GlyphData &rGlyph = (glyphIndex < FAST_GLYPH_CACHE_SIZE)
+		? fastGlyphs[glyphIndex]
+		: extraGlyphs[glyphIndex];
+	if (!rGlyph.rendered)
+		AddRenderedGlyph(glyphIndex, rGlyph);
 	return rGlyph;
-}
-
-float CStdFont::GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex)
-{
-	if (!fHasKerning || !prevGlyphIndex || !curGlyphIndex || !pVectorFont)
-		return 0.0f;
-	const uint64_t key = (static_cast<uint64_t>(prevGlyphIndex) << 32) | static_cast<uint64_t>(curGlyphIndex);
-	auto it = kerningCache.find(key);
-	if (it != kerningCache.end())
-		return it->second;
-	FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
-	FT_Vector delta{};
-	float kern = 0.0f;
-	if (FT_Get_Kerning(*pVectorFont, prevGlyphIndex, curGlyphIndex, FT_KERNING_UNFITTED, &delta) == 0)
-		kern = static_cast<float>(delta.x) / 64.0f;
-	kerningCache.emplace(key, kern);
-	return kern;
 }
 #endif
 
@@ -556,7 +640,42 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 	// Store vector font
 	pVectorFont = &VectorFont;
 	++(pVectorFont->RefCnt);
-	fHasKerning = (FT_HAS_KERNING(*pVectorFont) != 0);
+
+	// Initialize HarfBuzz font & reusable shaping buffer sized to iRasterHgt.
+	// OpenType fonts (.ttf/.otf/.ttc) use HarfBuzz's native hb-ot face so multiple
+	// CStdFont sizes sharing one FT_Face never contend on FT_Size. Non-OpenType
+	// bitmap fonts (.fon/.fnt/.fot) fall back to hb-ft.
+	if (pVectorFont->GetHBFace())
+	{
+		hbFont = hb_font_create(pVectorFont->GetHBFace());
+		hb_font_set_scale(hbFont, iRasterHgt * 64, iRasterHgt * 64);
+		hb_font_set_ppem(hbFont, iRasterHgt, iRasterHgt);
+		fUsingFtFont = false;
+	}
+	else
+	{
+#ifdef OC_HAVE_HB_FT
+		FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
+		hbFont = hb_ft_font_create_referenced(*pVectorFont);
+		fUsingFtFont = true;
+#else
+		Clear();
+		throw std::runtime_error(std::string("Unsupported non-OpenType font without hb-ft (") + FontName + ")");
+#endif
+	}
+	hbBuffer = hb_buffer_create();
+	pShapedCache = new C4ShapedRunCache();
+	if (dwWeight > FW_NORMAL)
+	{
+		FT_Set_Pixel_Sizes(*pVectorFont, iRasterHgt, iRasterHgt);
+		const FT_Pos xstr = FT_MulFix((*pVectorFont)->units_per_EM, (*pVectorFont)->size->metrics.y_scale) / 24;
+		fEmboldenAdvance = static_cast<float>(xstr) / 64.0f;
+	}
+	else
+	{
+		fEmboldenAdvance = 0.0f;
+	}
+
 	// Get vertical metrics: separate glyph height (iFontHgt) from multi-line advance (iLineHgt)
 	// with comfortable ~1.35x line spacing. Line 0 occupies [0, iFontHgt] so single-line 1em
 	// controls never clip or trigger scrollbars, while consecutive lines advance by iLineHgt.
@@ -567,12 +686,16 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 	iBaseline = (VectorFont->ascender * iRasterHgt + VectorFont->units_per_EM / 2) / VectorFont->units_per_EM;
 	iGfxLineHgt = iTexFontHgt + iShadowOffset; // vertical shadow
 
-	// loop through all ASCII printable characters and prepare them
-	// Non-ASCII Unicode characters will be created on the fly
+	// Pre-rasterize glyphs for printable ASCII characters while the atlas is bulk-locked.
+	// Ligatures and non-ASCII glyphs are rasterized on the fly by glyph index.
 	int cMax = 127;
 	for (int c = ' '; c <= cMax; ++c)
 	{
-		if (!AddRenderedChar(c, asciiGlyphs[c - ' ']))
+		const uint32_t glyphIndex = FT_Get_Char_Index(*pVectorFont, static_cast<FT_ULong>(c));
+		GlyphData &target = (glyphIndex < FAST_GLYPH_CACHE_SIZE)
+			? fastGlyphs[glyphIndex]
+			: extraGlyphs[glyphIndex];
+		if (!target.rendered && !AddRenderedGlyph(glyphIndex, target))
 		{
 			sfcCurrent->Unlock();
 			Clear();
@@ -583,7 +706,8 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 	// Optically center capital height within [0, iFontHgt] for fonts whose ascender
 	// has little or no internal leading above cap height (such as Endeavour), so
 	// button labels and top-aligned dialogue boxes look visually balanced.
-	const int32_t capHgt = asciiGlyphs['H' - ' '].bearingY;
+	const uint32_t hGlyphIdx = FT_Get_Char_Index(*pVectorFont, 'H');
+	const int32_t capHgt = GetGlyphByIndex(hGlyphIdx).bearingY;
 	if (capHgt > 0 && capHgt < iTexFontHgt)
 	{
 		const int32_t opticalBaseline = (iTexFontHgt + capHgt + 1) / 2;
@@ -596,15 +720,29 @@ void CStdFont::Init(CStdVectorFont & VectorFont, const char *font_face_name, uin
 void CStdFont::Clear()
 {
 #ifndef USE_CONSOLE
+	delete pShapedCache;
+	pShapedCache = nullptr;
+	if (hbBuffer)
+	{
+		hb_buffer_destroy(hbBuffer);
+		hbBuffer = nullptr;
+	}
+	if (hbFont)
+	{
+		hb_font_destroy(hbFont);
+		hbFont = nullptr;
+	}
+	fEmboldenAdvance = 0.0f;
+	fUsingFtFont = false;
+
 	C4FontLoader::DestroyFont(pVectorFont);
 	pVectorFont = nullptr;
 
 	// clear font sfcs
 	sfcCurrent = nullptr;
 	psfcFontData.clear();
-	for (auto &glyph : asciiGlyphs) glyph.Default();
-	unicodeGlyphs.clear();
-	kerningCache.clear();
+	for (auto &glyph : fastGlyphs) glyph.Default();
+	extraGlyphs.clear();
 	// set default values
 	iCurrentSfcX = iCurrentSfcY = iCurrentRowHgt = 0;
 	dwDefFontHeight = iLineHgt = iFontHgt = iRasterHgt = 10;
@@ -615,7 +753,6 @@ void CStdFont::Clear()
 	iGfxLineHgt = iLineHgt + 1;
 	dwWeight = FW_NORMAL;
 	fDoShadow = false;
-	fHasKerning = false;
 	// font not yet initialized
 	FontName.clear();
 	id = 0;
@@ -634,58 +771,63 @@ bool CStdFont::GetTextExtent(const char *szText, int32_t &rsx, int32_t &rsy, boo
 	// keep track of each row's size (single line = iFontHgt, each additional line adds iLineHgt)
 	float fRowWdt = 0.0f, fRowInkWdt = 0.0f, fMaxWdt = 0.0f;
 	int iHgt = iFontHgt;
-	uint32_t prevGlyph = 0;
 	// ignore any markup
 	C4Markup MarkupChecker(false);
+	std::string imgTag;
 	// go through all text
 	while (*szText)
 	{
 		// ignore markup
 		if (fCheckMarkup) MarkupChecker.SkipTags(&szText);
-		// done? (must check before GetNextCharacter, which advances past '\0')
 		if (!*szText) break;
-		// get current char
-		uint32_t c = GetNextCharacter(&szText);
+
 		// line break?
-		if (c == '\n' || (fCheckMarkup && c == '|'))
+		if (*szText == '\n' || (fCheckMarkup && *szText == '|'))
 		{
+			++szText;
 			fMaxWdt = std::max(fMaxWdt, std::max(fRowWdt, fRowInkWdt));
 			fRowWdt = fRowInkWdt = 0.0f;
-			prevGlyph = 0;
 			iHgt += iLineHgt;
 			continue;
 		}
-		// ignore system characters
-		if (c < ' ') continue;
-		// image?
-		int iImgLgt;
-		if (fCheckMarkup && c == '{' && szText[0] == '{' && szText[1] != '{' && (iImgLgt = SCharPos('}', szText + 1)) > 0 && szText[iImgLgt + 2] == '}')
+		// ignore other control characters
+		if (static_cast<unsigned char>(*szText) < ' ')
 		{
-			std::string imgbuf(szText + 1, iImgLgt);
-
+			++szText;
+			continue;
+		}
+		// inline image?
+		size_t imgConsumed = 0;
+		if (fCheckMarkup && C4TextShaping::TryParseInlineImage(szText, imgTag, imgConsumed))
+		{
 			int w2, h2;
-			if (!GetFontImageSize(imgbuf.c_str(), w2, h2))
+			if (!GetFontImageSize(imgTag.c_str(), w2, h2))
 				{ w2 = 0; h2 = 0; }
 
 			fRowWdt += static_cast<float>(w2);
 			fRowInkWdt = std::max(fRowInkWdt, fRowWdt);
-			prevGlyph = 0;
-			// skip image tag
-			szText += iImgLgt + 3;
+			szText += imgConsumed;
+			fMaxWdt = std::max(fMaxWdt, std::max(fRowWdt, fRowInkWdt));
+			continue;
 		}
-		else
+
+		// shape maximal plain-text run (markup tags and inline images split runs)
+		const char *runStart = szText;
+		const char *runEnd = C4TextShaping::ScanPlainTextRun(szText, fCheckMarkup, true);
+		szText = runEnd;
+		if (!pShapedCache) continue;
+		const auto &shapedRun = pShapedCache->ShapeOrLookup(hbFont, hbBuffer, pVectorFont, iRasterHgt, fUsingFtFont, fEmboldenAdvance, runStart, static_cast<size_t>(runEnd - runStart));
+		for (const auto &sg : shapedRun.glyphs)
 		{
-			// regular char
-			const GlyphData &g = GetGlyphData(c);
-			fRowWdt += GetKerning(prevGlyph, g.glyphIndex) / fFontZoom;
+			const GlyphData &g = GetGlyphByIndex(sg.glyphIndex);
 			if (g.facet.Surface)
 			{
-				const float snappedX = std::floor(fRowWdt + 0.5f);
+				const float glyphX = fRowWdt + sg.xOffset / fFontZoom;
+				const float snappedX = std::floor(glyphX + 0.5f);
 				const float inkRight = snappedX + (static_cast<float>(g.bearingX + g.facet.Wdt) + static_cast<float>(iShadowOffset)) / fFontZoom;
 				fRowInkWdt = std::max(fRowInkWdt, inkRight);
 			}
-			fRowWdt += g.advanceX / fFontZoom;
-			prevGlyph = g.glyphIndex;
+			fRowWdt += sg.xAdvance / fFontZoom;
 		}
 		// adjust max row size
 		fMaxWdt = std::max(fMaxWdt, std::max(fRowWdt, fRowInkWdt));
@@ -739,147 +881,159 @@ std::tuple<std::string, int> CStdFont::BreakMessage(const char *szMsg, int iWdt,
 #else
 	if (!szMsg) return std::make_tuple("", 0);
 	std::string out;
-	uint32_t c;
-	const char *szPos = szMsg,   // current parse position in the text
-	           *szLastBreakPos = szMsg, // points to the char after at (whitespace) or after ('-') which text can be broken
-	           *szLastEmergenyBreakPos = nullptr, // same, but at last char in case no suitable linebreak could be found
-	           *szLastPos;              // last position until which buffer has been transferred to output
+	const char *szPos = szMsg,
+	           *szLineStart = szMsg,
+	           *szLastBreakPos = szMsg, // points to the char at (whitespace) or after ('-') which text can be broken
+	           *szLastEmergencyBreakPos = nullptr; // same, but at last cluster in case no suitable linebreak could be found
 	size_t iLastBreakOutLen = 0, iLastEmergencyBreakOutLen = 0; // size of output string at break positions
 	const int scaledFontHgt = std::max<int>(1, static_cast<int>(fZoom * iFontHgt));
 	const int scaledLineHgt = std::max<int>(1, static_cast<int>(fZoom * iLineHgt));
 	float fX = 0.0f,            // current text width at parse pos
 	      fXBreak = 0.0f,       // text width as it was at last break pos
-	      fXEmergencyBreak = 0.0f; // same, but at last char in case no suitable linebreak could be found
+	      fXEmergencyBreak = 0.0f; // same, but at last cluster in case no suitable linebreak could be found
 	int iHgt = scaledFontHgt;   // total height of output text (1 line = scaledFontHgt, +scaledLineHgt per break)
-	uint32_t prevGlyph = 0;
 	bool fIsFirstLineChar = true;
-	// ignore any markup
 	C4Markup MarkupChecker(false);
-	// go through all text
-	while (*(szLastPos = szPos))
+	std::string imgTag;
+
+	auto consumeToken = [&](const char *tokStart, const char *tokEnd, float fTokWdt, float fTokOverhang, bool isSpace, bool isHyphen)
 	{
-		// ignore markup
-		if (fCheckMarkup) MarkupChecker.SkipTags(&szPos);
-		// done? (must check before GetNextCharacter, which advances past '\0')
-		if (!*szPos) break;
-		// get current char
-		c = GetNextCharacter(&szPos);
-		// manual break?
-		float fCharWdt = 0.0f;
-		float fCharOverhang = 0.0f;
-		if (c != '\n' && (!fCheckMarkup || c != '|'))
+		out.append(tokStart, tokEnd - tokStart);
+		fX += fTokWdt;
+		if (fX + fTokOverhang <= static_cast<float>(iWdt) || fIsFirstLineChar)
 		{
-			// image?
-			int iImgLgt;
-			if (fCheckMarkup && c == '{' && szPos[0] == '{' && szPos[1] != '{' && (iImgLgt = SCharPos('}', szPos + 1)) > 0 && szPos[iImgLgt + 2] == '}')
+			if (isSpace || isHyphen)
 			{
-				std::string imgbuf(szPos + 1, iImgLgt);
-
-				int iImgWdt, iImgHgt;
-				if (!GetFontImageSize(imgbuf.c_str(), iImgWdt, iImgHgt))
-					iImgWdt = 0;
-				fCharWdt = fZoom * static_cast<float>(iImgWdt);
-				prevGlyph = 0;
-
-				// skip image tag
-				szPos += iImgLgt + 3;
-			}
-			else
-			{
-				// regular char
-				if (c >= ' ')
-				{
-					const GlyphData &g = GetGlyphData(c);
-					const float kern = GetKerning(prevGlyph, g.glyphIndex);
-					fCharWdt = fZoom * (kern + g.advanceX) / fFontZoom;
-					if (g.facet.Surface)
-					{
-						const float rightExtent = fZoom * (kern + static_cast<float>(g.bearingX + g.facet.Wdt) + static_cast<float>(iShadowOffset)) / fFontZoom;
-						fCharOverhang = std::max(0.0f, rightExtent - fCharWdt);
-					}
-					prevGlyph = g.glyphIndex;
-				}
-				else
-				{
-					fCharWdt = 0.0f; // ctrl char
-					prevGlyph = 0;
-				}
-			}
-			// add chars to output
-			out.append(szLastPos, szPos - szLastPos);
-			// add to line; always add one char at minimum
-			fX += fCharWdt;
-			if (fX + fCharOverhang <= static_cast<float>(iWdt) || fIsFirstLineChar)
-			{
-				// check whether linebreak possibility shall be marked here
-				if (c < 256 && (isspace(static_cast<unsigned char>(c)) || c == '-'))
-				{
-					szLastBreakPos = szPos;
-					iLastBreakOutLen = out.size();
-					// space: Break directly at space if it isn't the first char here
-					// first char spaces must remain, in case the output area is just one char width
-					if (c != '-' && !fIsFirstLineChar) --szLastBreakPos; // because c<256, the character length can be safely assumed to be 1 here
-					fXBreak = fX;
-				}
-				// always mark emergency break after char that fitted the line
-				szLastEmergenyBreakPos = szPos;
-				fXEmergencyBreak = fX;
-				iLastEmergencyBreakOutLen = out.size();
-				// line OK; continue filling it
-				fIsFirstLineChar = false;
-				continue;
-			}
-			// line must be broken now
-			// check if a linebreak is possible directly here, because it's a space
-			// only check for space and not for other breakable characters (such as '-'), because the break would happen after those characters instead of at them
-			if (c < 128 && isspace(static_cast<unsigned char>(c)))
-			{
-				szLastBreakPos = szPos - 1;
+				szLastBreakPos = (isSpace && !fIsFirstLineChar) ? tokStart : tokEnd;
 				iLastBreakOutLen = out.size();
 				fXBreak = fX;
 			}
-			// if there was no linebreak, do it at emergency pos
-			else if (szLastBreakPos == szMsg)
-			{
-				szLastBreakPos = szLastEmergenyBreakPos;
-				iLastBreakOutLen = iLastEmergencyBreakOutLen;
-				fXBreak = fXEmergencyBreak;
-			}
-			// insert linebreak at linebreak pos
-			// was it a space? Then just overwrite space with a linebreak
-			if (static_cast<uint8_t>(*szLastBreakPos) < 128 && isspace(static_cast<unsigned char>(*szLastBreakPos)))
-				out.at(iLastBreakOutLen - 1) = '\n';
-			else
-			{
-				// otherwise, insert line break
-				out.insert(iLastBreakOutLen, 1, '\n');
-			}
-			// calc next line usage
-			fX -= fXBreak;
-			prevGlyph = 0;
+			szLastEmergencyBreakPos = tokEnd;
+			fXEmergencyBreak = fX;
+			iLastEmergencyBreakOutLen = out.size();
+			fIsFirstLineChar = false;
+			return;
 		}
-		else
+		// line must be broken now
+		if (isSpace)
 		{
-			// a static linebreak: Everything's well; this just resets the line width
-			fX = 0.0f;
-			prevGlyph = 0;
-			// add to output
-			out.append(szLastPos, szPos - szLastPos);
+			szLastBreakPos = tokStart;
+			iLastBreakOutLen = out.size();
+			fXBreak = fX;
 		}
-		// forced or manual line break: set new line beginning to char after line break
-		szLastBreakPos = szMsg = szPos;
-		// manual line break or line width overflow: add char to next line
+		else if (szLastBreakPos == szLineStart)
+		{
+			szLastBreakPos = szLastEmergencyBreakPos;
+			iLastBreakOutLen = iLastEmergencyBreakOutLen;
+			fXBreak = fXEmergencyBreak;
+		}
+		// insert linebreak at linebreak pos
+		if (szLastBreakPos && static_cast<uint8_t>(*szLastBreakPos) < 128 && isspace(static_cast<unsigned char>(*szLastBreakPos)))
+			out.at(iLastBreakOutLen - 1) = '\n';
+		else
+			out.insert(iLastBreakOutLen, 1, '\n');
+		fX -= fXBreak;
+		szLastBreakPos = szLineStart = tokEnd;
 		iHgt += scaledLineHgt;
 		fIsFirstLineChar = true;
+	};
+
+	while (*szPos)
+	{
+		const char *szTagStart = szPos;
+		if (fCheckMarkup) MarkupChecker.SkipTags(&szPos);
+		if (szPos > szTagStart)
+			out.append(szTagStart, szPos - szTagStart);
+		if (!*szPos) break;
+
+		// manual line break?
+		if (*szPos == '\n' || (fCheckMarkup && *szPos == '|'))
+		{
+			out.push_back(*szPos);
+			++szPos;
+			fX = 0.0f;
+			szLastBreakPos = szLineStart = szPos;
+			iHgt += scaledLineHgt;
+			fIsFirstLineChar = true;
+			continue;
+		}
+
+		// other control character?
+		if (static_cast<unsigned char>(*szPos) < ' ')
+		{
+			const char *ctrlStart = szPos;
+			++szPos;
+			consumeToken(ctrlStart, szPos, 0.0f, 0.0f, false, false);
+			continue;
+		}
+
+		// inline image?
+		size_t imgConsumed = 0;
+		if (fCheckMarkup && C4TextShaping::TryParseInlineImage(szPos, imgTag, imgConsumed))
+		{
+			int iImgWdt, iImgHgt;
+			if (!GetFontImageSize(imgTag.c_str(), iImgWdt, iImgHgt))
+				iImgWdt = 0;
+			const char *imgStart = szPos;
+			szPos += imgConsumed;
+			consumeToken(imgStart, szPos, fZoom * static_cast<float>(iImgWdt), 0.0f, false, false);
+			continue;
+		}
+
+		// shape maximal plain-text run and step through HarfBuzz clusters
+		// (note: line breaking measures clusters in the unbroken run context; each wrapped line is shaped fresh on draw)
+		const char *runStart = szPos;
+		const char *runEnd = C4TextShaping::ScanPlainTextRun(szPos, fCheckMarkup, true);
+		szPos = runEnd;
+		const size_t runLen = static_cast<size_t>(runEnd - runStart);
+		if (!pShapedCache)
+		{
+			consumeToken(runStart, runEnd, 0.0f, 0.0f, false, false);
+			continue;
+		}
+		const auto &shapedRun = pShapedCache->ShapeOrLookup(hbFont, hbBuffer, pVectorFont, iRasterHgt, fUsingFtFont, fEmboldenAdvance, runStart, runLen);
+		auto &clusters = pShapedCache->scratchClusters;
+		C4TextShaping::BuildClusters(shapedRun.glyphs, runLen, shapedRun.isRtl, clusters);
+
+		if (clusters.empty())
+		{
+			// fallback if shaper produced no glyphs for non-empty run
+			consumeToken(runStart, runEnd, 0.0f, 0.0f, false, false);
+			continue;
+		}
+
+		for (const auto &cl : clusters)
+		{
+			float adv = 0.0f;
+			float maxRight = 0.0f;
+			float localPen = 0.0f;
+			for (size_t gi = cl.glyphBegin; gi < cl.glyphEnd; ++gi)
+			{
+				const C4ShapedGlyph &sg = shapedRun.glyphs[gi];
+				const GlyphData &g = GetGlyphByIndex(sg.glyphIndex);
+				if (g.facet.Surface)
+				{
+					const float right = localPen + sg.xOffset + static_cast<float>(g.bearingX + g.facet.Wdt + iShadowOffset);
+					maxRight = std::max(maxRight, right);
+				}
+				localPen += sg.xAdvance;
+				adv += sg.xAdvance;
+			}
+			const float fClWdt = fZoom * adv / fFontZoom;
+			const float fClOverhang = std::max(0.0f, fZoom * maxRight / fFontZoom - fClWdt);
+			const size_t clLen = cl.byteEnd - cl.byteStart;
+			const unsigned char firstByte = (clLen == 1) ? static_cast<unsigned char>(runStart[cl.byteStart]) : 0;
+			const bool isSpace = (clLen == 1 && firstByte < 128 && isspace(firstByte) != 0);
+			const bool isHyphen = (clLen == 1 && firstByte == '-');
+			consumeToken(runStart + cl.byteStart, runStart + cl.byteEnd, fClWdt, fClOverhang, isSpace, isHyphen);
+		}
 	}
-	// transfer final data to buffer (any missing markup)
-	out.append(szLastPos, szPos - szLastPos);
 	// return text height
 	return std::make_tuple(out, iHgt);
 #endif
 }
 
-// get message break and pos after message break (UTF-8, markup, inline image, and kerning aware)
+// get message break and pos after message break (UTF-8, markup, inline image, and HarfBuzz shaping aware)
 int CStdFont::GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBreakWidth, float fZoom, bool fCheckMarkup)
 {
 #ifdef USE_CONSOLE
@@ -893,9 +1047,9 @@ int CStdFont::GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBre
 	const char *szLastBreakEnd = nullptr;  // byte end of line at last breakable char
 	const char *szLastBreakNext = nullptr; // start of next line after last breakable char
 	float fWdt = 0.0f;
-	uint32_t prevGlyph = 0;
 	bool hasChar = false;
 	C4Markup MarkupChecker(false);
+	std::string imgTag;
 
 	while (*szPos)
 	{
@@ -907,71 +1061,119 @@ int CStdFont::GetMessageBreak(const char *szMsg, const char **ppNewPos, int iBre
 			*ppNewPos = szPos;
 			return static_cast<int>(szPos - szMsg);
 		}
-		const char *szCharStart = szPos;
-		uint32_t c = GetNextCharacter(&szPos);
 
-		float fCharWdt = 0.0f;
-		float fCharOverhang = 0.0f;
-		int iImgLgt;
-		if (fCheckMarkup && c == '{' && szPos[0] == '{' && szPos[1] != '{' && (iImgLgt = SCharPos('}', szPos + 1)) > 0 && szPos[iImgLgt + 2] == '}')
+		// control character?
+		if (static_cast<unsigned char>(*szPos) < ' ')
 		{
-			std::string imgbuf(szPos + 1, iImgLgt);
+			++szPos;
+			hasChar = true;
+			continue;
+		}
+
+		// inline image?
+		size_t imgConsumed = 0;
+		if (fCheckMarkup && C4TextShaping::TryParseInlineImage(szPos, imgTag, imgConsumed))
+		{
 			int iImgWdt, iImgHgt;
-			if (!GetFontImageSize(imgbuf.c_str(), iImgWdt, iImgHgt))
+			if (!GetFontImageSize(imgTag.c_str(), iImgWdt, iImgHgt))
 				iImgWdt = 0;
-			fCharWdt = fZoom * static_cast<float>(iImgWdt);
-			prevGlyph = 0;
-			szPos += iImgLgt + 3;
-		}
-		else if (c >= ' ')
-		{
-			const GlyphData &g = GetGlyphData(c);
-			const float kern = GetKerning(prevGlyph, g.glyphIndex);
-			fCharWdt = fZoom * (kern + g.advanceX) / fFontZoom;
-			if (g.facet.Surface)
+			const float fImgWdt = fZoom * static_cast<float>(iImgWdt);
+			szPos += imgConsumed;
+			if (hasChar && fWdt + fImgWdt > static_cast<float>(iBreakWidth))
 			{
-				const float rightExtent = fZoom * (kern + static_cast<float>(g.bearingX + g.facet.Wdt) + static_cast<float>(iShadowOffset)) / fFontZoom;
-				fCharOverhang = std::max(0.0f, rightExtent - fCharWdt);
+				if (szLastBreakEnd)
+				{
+					*ppNewPos = szLastBreakNext;
+					return static_cast<int>(szLastBreakEnd - szMsg);
+				}
+				*ppNewPos = szTokenStart;
+				return static_cast<int>(szTokenStart - szMsg);
 			}
-			prevGlyph = g.glyphIndex;
-		}
-		else
-		{
-			prevGlyph = 0;
+			fWdt += fImgWdt;
+			hasChar = true;
+			continue;
 		}
 
-		if (hasChar && fWdt + fCharWdt + fCharOverhang > static_cast<float>(iBreakWidth))
+		// shape maximal plain-text run (note: GetMessageBreak does not regard manual line breaks)
+		const char *runStart = szPos;
+		const char *runEnd = C4TextShaping::ScanPlainTextRun(szPos, fCheckMarkup, false);
+		szPos = runEnd;
+		const size_t runLen = static_cast<size_t>(runEnd - runStart);
+		if (!pShapedCache)
 		{
-			// Line overflowed: break at current space, previous break opportunity, or emergency before this char
-			if (c < 128 && isspace(static_cast<unsigned char>(c)))
-			{
-				*ppNewPos = szPos;
-				return static_cast<int>(szCharStart - szMsg);
-			}
-			if (szLastBreakEnd)
-			{
-				*ppNewPos = szLastBreakNext;
-				return static_cast<int>(szLastBreakEnd - szMsg);
-			}
-			*ppNewPos = szTokenStart;
-			return static_cast<int>(szTokenStart - szMsg);
+			hasChar = true;
+			continue;
+		}
+		const auto &shapedRun = pShapedCache->ShapeOrLookup(hbFont, hbBuffer, pVectorFont, iRasterHgt, fUsingFtFont, fEmboldenAdvance, runStart, runLen);
+		auto &clusters = pShapedCache->scratchClusters;
+		C4TextShaping::BuildClusters(shapedRun.glyphs, runLen, shapedRun.isRtl, clusters);
+
+		if (clusters.empty())
+		{
+			hasChar = true;
+			continue;
 		}
 
-		fWdt += fCharWdt;
-		if (c < 128 && isspace(static_cast<unsigned char>(c)))
+		for (size_t ci = 0; ci < clusters.size(); ++ci)
 		{
-			if (hasChar)
+			const auto &cl = clusters[ci];
+			float adv = 0.0f;
+			float maxRight = 0.0f;
+			float localPen = 0.0f;
+			for (size_t gi = cl.glyphBegin; gi < cl.glyphEnd; ++gi)
 			{
-				szLastBreakEnd = szCharStart;
-				szLastBreakNext = szPos;
+				const C4ShapedGlyph &sg = shapedRun.glyphs[gi];
+				const GlyphData &g = GetGlyphByIndex(sg.glyphIndex);
+				if (g.facet.Surface)
+				{
+					const float right = localPen + sg.xOffset + static_cast<float>(g.bearingX + g.facet.Wdt + iShadowOffset);
+					maxRight = std::max(maxRight, right);
+				}
+				localPen += sg.xAdvance;
+				adv += sg.xAdvance;
 			}
+			const float fClWdt = fZoom * adv / fFontZoom;
+			const float fClOverhang = std::max(0.0f, fZoom * maxRight / fFontZoom - fClWdt);
+			const char *clStart = runStart + cl.byteStart;
+			const char *clEnd = runStart + cl.byteEnd;
+			const char *clTokenStart = (ci == 0) ? szTokenStart : clStart;
+			const size_t clLen = cl.byteEnd - cl.byteStart;
+			const unsigned char firstByte = (clLen == 1) ? static_cast<unsigned char>(*clStart) : 0;
+			const bool isSpace = (clLen == 1 && firstByte < 128 && isspace(firstByte) != 0);
+			const bool isHyphen = (clLen == 1 && firstByte == '-');
+
+			if (hasChar && fWdt + fClWdt + fClOverhang > static_cast<float>(iBreakWidth))
+			{
+				if (isSpace)
+				{
+					*ppNewPos = clEnd;
+					return static_cast<int>(clStart - szMsg);
+				}
+				if (szLastBreakEnd)
+				{
+					*ppNewPos = szLastBreakNext;
+					return static_cast<int>(szLastBreakEnd - szMsg);
+				}
+				*ppNewPos = clTokenStart;
+				return static_cast<int>(clTokenStart - szMsg);
+			}
+
+			fWdt += fClWdt;
+			if (isSpace)
+			{
+				if (hasChar)
+				{
+					szLastBreakEnd = clStart;
+					szLastBreakNext = clEnd;
+				}
+			}
+			else if (isHyphen)
+			{
+				szLastBreakEnd = clEnd;
+				szLastBreakNext = clEnd;
+			}
+			hasChar = true;
 		}
-		else if (c == '-')
-		{
-			szLastBreakEnd = szPos;
-			szLastBreakNext = szPos;
-		}
-		hasChar = true;
 	}
 
 	// Entire string fits on one line
@@ -1041,36 +1243,38 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 	// Consistent vertical pivot for italic shear across the whole line so baseline stays level
 	const float fItalicPivotY = fBaseY + static_cast<float>(iBaseline) * fZoom - static_cast<float>(iFontHgt) * 0.25f * fUIZoom;
 
+	const bool fCheckMarkup = (~dwFlags & STDFONT_NOMARKUP) != 0;
 	float penX = iX;
-	uint32_t prevGlyph = 0;
-	uint32_t c;
-	while ((c = GetNextCharacter(&szText)))
+	std::string imgTag;
+	while (*szText)
 	{
 		// ignore system characters
-		if (c < ' ') continue;
-		// apply markup
-		if (c == '<' && (~dwFlags & STDFONT_NOMARKUP))
+		if (static_cast<unsigned char>(*szText) < ' ')
 		{
-			if (Markup.Read(&--szText))
+			++szText;
+			continue;
+		}
+		// apply markup
+		if (fCheckMarkup && *szText == '<')
+		{
+			if (Markup.Read(&szText))
 			{
 				fUseMarkupTransform = true;
 				continue;
 			}
-			++szText;
 		}
 
 		// custom image?
-		int iImgLgt;
-		if (c == '{' && szText[0] == '{' && szText[1] != '{' && (iImgLgt = SCharPos('}', szText + 1)) > 0 && szText[iImgLgt + 2] == '}' && !(dwFlags & STDFONT_NOMARKUP))
+		size_t imgConsumed = 0;
+		if (fCheckMarkup && C4TextShaping::TryParseInlineImage(szText, imgTag, imgConsumed))
 		{
-			std::string imgbuf(szText + 1, iImgLgt);
-			szText += iImgLgt + 3;
+			szText += imgConsumed;
 			int imgW, imgH;
-			if (!GetFontImageSize(imgbuf.c_str(), imgW, imgH))
+			if (!GetFontImageSize(imgTag.c_str(), imgW, imgH))
 				continue;
 
 			PendingItem item;
-			item.imgTag = std::move(imgbuf);
+			item.imgTag = imgTag;
 			item.w = static_cast<float>(imgW) * fUIZoom;
 			item.h = static_cast<float>(imgH) * fUIZoom;
 			item.x = fSnapToPixels ? snapX(penX) : penX;
@@ -1101,41 +1305,45 @@ void CStdFont::DrawText(C4Surface * sfcDest, float iX, float iY, uint32_t dwColo
 			}
 			items.push_back(std::move(item));
 			penX += static_cast<float>(imgW) * fUIZoom;
-			prevGlyph = 0;
 			continue;
 		}
 
-		// regular char
-		const GlyphData &g = GetGlyphData(c);
-		penX += GetKerning(prevGlyph, g.glyphIndex) * fZoom;
-		prevGlyph = g.glyphIndex;
-
-		if (g.facet.Surface)
+		// shape maximal plain-text run (DrawText is single-line; '|' is not a break here)
+		const char *runStart = szText;
+		const char *runEnd = C4TextShaping::ScanPlainTextRun(szText, fCheckMarkup, false);
+		szText = runEnd;
+		if (!pShapedCache) continue;
+		const auto &shapedRun = pShapedCache->ShapeOrLookup(hbFont, hbBuffer, pVectorFont, iRasterHgt, fUsingFtFont, fEmboldenAdvance, runStart, static_cast<size_t>(runEnd - runStart));
+		for (const auto &sg : shapedRun.glyphs)
 		{
-			PendingItem item;
-			item.facet = g.facet;
-			item.w = static_cast<float>(g.facet.Wdt) * fZoom;
-			item.h = static_cast<float>(g.facet.Hgt) * fZoom;
-			item.x = (fSnapToPixels ? snapX(penX) : penX) + static_cast<float>(g.bearingX) * fZoom;
-			item.y = fBaseY + static_cast<float>(iBaseline - g.bearingY) * fZoom;
-			item.color = dwColor;
-			if (fUseMarkupTransform)
+			const GlyphData &g = GetGlyphByIndex(sg.glyphIndex);
+			if (g.facet.Surface)
 			{
-				uint32_t dwBlitClr = dwColor;
-				item.transform.Set(1, 0, 0, 0, 1, 0, 0, 0, 1);
-				Markup.Apply(item.transform, dwBlitClr);
-				if (dwBlitClr != dwColor) ModulateClrA(dwBlitClr, dwAlphaMod);
-				item.color = dwBlitClr;
-				item.hasTransform = true;
-				const float fOffX = item.x + item.w * 0.5f;
-				const float fOffY = fItalicPivotY;
-				item.transform.mat[2] += fOffX - fOffX * item.transform.mat[0] - fOffY * item.transform.mat[1];
-				item.transform.mat[5] += fOffY - fOffX * item.transform.mat[3] - fOffY * item.transform.mat[4];
+				PendingItem item;
+				item.facet = g.facet;
+				item.w = static_cast<float>(g.facet.Wdt) * fZoom;
+				item.h = static_cast<float>(g.facet.Hgt) * fZoom;
+				const float glyphX = penX + sg.xOffset * fZoom;
+				item.x = (fSnapToPixels ? snapX(glyphX) : glyphX) + static_cast<float>(g.bearingX) * fZoom;
+				item.y = fBaseY + (static_cast<float>(iBaseline - g.bearingY) - sg.yOffset) * fZoom;
+				item.color = dwColor;
+				if (fUseMarkupTransform)
+				{
+					uint32_t dwBlitClr = dwColor;
+					item.transform.Set(1, 0, 0, 0, 1, 0, 0, 0, 1);
+					Markup.Apply(item.transform, dwBlitClr);
+					if (dwBlitClr != dwColor) ModulateClrA(dwBlitClr, dwAlphaMod);
+					item.color = dwBlitClr;
+					item.hasTransform = true;
+					const float fOffX = item.x + item.w * 0.5f;
+					const float fOffY = fItalicPivotY;
+					item.transform.mat[2] += fOffX - fOffX * item.transform.mat[0] - fOffY * item.transform.mat[1];
+					item.transform.mat[5] += fOffY - fOffX * item.transform.mat[3] - fOffY * item.transform.mat[4];
+				}
+				items.push_back(std::move(item));
 			}
-			items.push_back(std::move(item));
+			penX += sg.xAdvance * fZoom;
 		}
-
-		penX += g.advanceX * fZoom;
 	}
 
 	// Pass 1: draw crisp drop shadows behind the entire line so neighboring

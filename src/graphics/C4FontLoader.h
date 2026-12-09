@@ -42,6 +42,9 @@
 
 class C4Markup;
 class CStdVectorFont;
+struct C4ShapedRunCache;
+struct hb_font_t;
+struct hb_buffer_t;
 
 // font loader
 class C4FontLoader
@@ -95,14 +98,11 @@ protected:
 	int iShadowOffset; // shadow offset (in texture pixels); 0 if not shadowed
 	uint32_t dwWeight; // font weight (usually FW_NORMAL or FW_BOLD)
 	bool fDoShadow; // if the font is shadowed
-	bool fHasKerning; // whether the underlying vector font provides kerning pairs
 
 	struct GlyphData
 	{
 		C4Facet facet;         // tight glyph rect in atlas surface; Surface == nullptr for empty glyphs
-		bool rendered{false};  // whether AddRenderedChar has been attempted
-		uint32_t glyphIndex{0};// FreeType glyph index (for kerning)
-		float advanceX{0.0f};  // horizontal pen advance in pixels
+		bool rendered{false};  // whether AddRenderedGlyph has been attempted
 		int32_t bearingX{0};   // signed horizontal offset from pen X to left edge of facet
 		int32_t bearingY{0};   // signed vertical offset from baseline to top edge of facet
 
@@ -110,32 +110,29 @@ protected:
 		{
 			facet.Default();
 			rendered = false;
-			glyphIndex = 0;
-			advanceX = 0.0f;
 			bearingX = 0;
 			bearingY = 0;
 		}
 	};
 
-	GlyphData asciiGlyphs[128 - ' ']; // cached metrics and texture coordinates of ASCII letters
-	std::unordered_map<uint32_t, GlyphData> unicodeGlyphs; // cached metrics and texture coordinates of Unicode letters
-	std::unordered_map<uint64_t, float> kerningCache; // cached kerning deltas keyed by (prevGlyph << 32) | curGlyph
+	static constexpr uint32_t FAST_GLYPH_CACHE_SIZE = 256;
+	GlyphData fastGlyphs[FAST_GLYPH_CACHE_SIZE]; // cached metrics and texture coordinates for low glyph indices
+	std::unordered_map<uint32_t, GlyphData> extraGlyphs; // cached metrics and texture coordinates for higher glyph indices
 
 	CustomImages *pCustomImages; // callback class for custom images
 
 	CStdVectorFont *pVectorFont; // class assumed to be held externally!
+	hb_font_t *hbFont{nullptr};  // HarfBuzz font sized to iRasterHgt
+	hb_buffer_t *hbBuffer{nullptr}; // reusable HarfBuzz shaping buffer
+	C4ShapedRunCache *pShapedCache{nullptr}; // bounded shaped-run cache and scratch storage
+	float fEmboldenAdvance{0.0f}; // extra horizontal advance (in texture pixels) for synthetic bold
+	bool fUsingFtFont{false}; // true when using hb-ft fallback for non-OpenType bitmap fonts
 
 	bool AddSurface(bool fKeepLocked = false);
 	bool CheckRenderedCharSpace(uint32_t iCharWdt, uint32_t iCharHgt);
-	bool AddRenderedChar(uint32_t dwChar, GlyphData &rTarget);
+	bool AddRenderedGlyph(uint32_t glyphIndex, GlyphData &rTarget);
 
-	const GlyphData &GetGlyphData(uint32_t c)
-	{
-		if (c >= ' ' && c < 128) return asciiGlyphs[c - ' '];
-		return GetUnicodeGlyphData(c);
-	}
-	const GlyphData &GetUnicodeGlyphData(uint32_t c);
-	float GetKerning(uint32_t prevGlyphIndex, uint32_t curGlyphIndex);
+	const GlyphData &GetGlyphByIndex(uint32_t glyphIndex);
 
 	int iLineHgt;        // height of one line of font including line spacing (in UI pixels)
 	int iFontHgt;        // height of the font glyphs without extra line spacing (in UI pixels)

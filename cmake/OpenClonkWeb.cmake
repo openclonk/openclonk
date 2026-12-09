@@ -1,6 +1,6 @@
 # Emscripten-only ports. The main build imports native executable tools.
 add_library(openclonk-web-dependencies INTERFACE)
-set(oc_web_ports -sUSE_ZLIB=1 -sUSE_LIBPNG=1 -sUSE_LIBJPEG=1 -sUSE_FREETYPE=1 -sUSE_SDL=3)
+set(oc_web_ports -sUSE_ZLIB=1 -sUSE_LIBPNG=1 -sUSE_LIBJPEG=1 -sUSE_FREETYPE=1 -sUSE_HARFBUZZ=1 -sUSE_SDL=3)
 set(oc_web_link_libs)
 if(Audio_TK STREQUAL "OpenAL")
 	list(APPEND oc_web_ports -sUSE_OGG=1 -sUSE_VORBIS=1)
