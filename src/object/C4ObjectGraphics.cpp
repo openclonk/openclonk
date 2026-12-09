@@ -462,10 +462,10 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				for (cnt=0; cnt<Shape.VtxNum; cnt++)
 				{
 					DrawVertex(cgo,
-					           offX+Shape.VtxX[cnt],
-					           offY+Shape.VtxY[cnt],
-					           (Shape.VtxCNAT[cnt] & CNAT_NoCollision) ? C4RGB(0, 0, 0xff) : (Mobile ? C4RGB(0xff, 0, 0) : C4RGB(0xef, 0xef, 0)),
-					           Shape.VtxContactCNAT[cnt]);
+					           offX+Shape.VtxX(cnt),
+					           offY+Shape.VtxY(cnt),
+					           (Shape.VtxCNAT(cnt) & CNAT_NoCollision) ? C4RGB(0, 0, 0xff) : (Mobile ? C4RGB(0xff, 0, 0) : C4RGB(0xef, 0xef, 0)),
+					           Shape.VtxContactCNAT(cnt));
 				}
 		}
 
@@ -583,8 +583,8 @@ void C4Object::DrawLine(C4TargetFacet &cgo, int32_t at_player)
 		return;
 #ifndef USE_CONSOLE
 	// Audibility
-	SetAudibilityAt(cgo, Shape.VtxX[0], Shape.VtxY[0], at_player);
-	SetAudibilityAt(cgo, Shape.VtxX[Shape.VtxNum - 1], Shape.VtxY[Shape.VtxNum - 1], at_player);
+	SetAudibilityAt(cgo, Shape.VtxX(0), Shape.VtxY(0), at_player);
+	SetAudibilityAt(cgo, Shape.VtxX(Shape.VtxNum - 1), Shape.VtxY(Shape.VtxNum - 1), at_player);
 	// additive mode?
 	PrepareDrawing();
 	// Draw line segments
@@ -604,10 +604,10 @@ void C4Object::DrawLine(C4TargetFacet &cgo, int32_t at_player)
 		DwTo4UB(color0, vertices[2*vtx].color);
 		DwTo4UB(color0, vertices[2*vtx+1].color);
 
-		vertices[2*vtx].ftx = Shape.VtxX[vtx] + cgo.X - cgo.TargetX;
-		vertices[2*vtx].fty = Shape.VtxY[vtx] + cgo.Y - cgo.TargetY;
-		vertices[2*vtx+1].ftx = Shape.VtxX[vtx+1] + cgo.X - cgo.TargetX;
-		vertices[2*vtx+1].fty = Shape.VtxY[vtx+1] + cgo.Y - cgo.TargetY;
+		vertices[2*vtx].ftx = Shape.VtxX(vtx) + cgo.X - cgo.TargetX;
+		vertices[2*vtx].fty = Shape.VtxY(vtx) + cgo.Y - cgo.TargetY;
+		vertices[2*vtx+1].ftx = Shape.VtxX(vtx+1) + cgo.X - cgo.TargetX;
+		vertices[2*vtx+1].fty = Shape.VtxY(vtx+1) + cgo.Y - cgo.TargetY;
 	}
 
 	C4Application::Instance().pDraw->PerformMultiLines(cgo.Surface, &vertices[0], vertices.size(), 1.0f, nullptr);

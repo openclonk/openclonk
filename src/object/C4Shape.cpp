@@ -27,14 +27,75 @@
 #include "landscape/C4Landscape.h"
 #include "landscape/C4Material.h"
 
+#include <algorithm>
+
+C4Shape::C4Shape(const C4Shape &other)
+	: C4Rect(other),
+	  VtxNum(other.VtxNum),
+	  ContactDensity(other.ContactDensity),
+	  ContactCNAT(other.ContactCNAT),
+	  ContactCount(other.ContactCount),
+	  AttachMat(other.AttachMat),
+	  iAttachX(other.iAttachX),
+	  iAttachY(other.iAttachY),
+	  iAttachVtx(other.iAttachVtx)
+{
+	if (other.spill_vertices)
+	{
+		spill_vertices = std::make_unique<C4Vertex[]>(C4D_MaxVertex);
+		std::copy_n(other.spill_vertices.get(), C4D_MaxVertex, spill_vertices.get());
+	}
+	else
+	{
+		std::copy_n(other.inline_vertices, InlineVertexCapacity, inline_vertices);
+	}
+}
+
+C4Shape &C4Shape::operator=(const C4Shape &other)
+{
+	if (this == &other) return *this;
+	C4Rect::operator=(other);
+	VtxNum = other.VtxNum;
+	ContactDensity = other.ContactDensity;
+	ContactCNAT = other.ContactCNAT;
+	ContactCount = other.ContactCount;
+	AttachMat = other.AttachMat;
+	iAttachX = other.iAttachX;
+	iAttachY = other.iAttachY;
+	iAttachVtx = other.iAttachVtx;
+	if (other.spill_vertices)
+	{
+		if (!spill_vertices)
+		{
+			spill_vertices = std::make_unique<C4Vertex[]>(C4D_MaxVertex);
+		}
+		std::copy_n(other.spill_vertices.get(), C4D_MaxVertex, spill_vertices.get());
+	}
+	else
+	{
+		spill_vertices.reset();
+		std::copy_n(other.inline_vertices, InlineVertexCapacity, inline_vertices);
+	}
+	return *this;
+}
+
+void C4Shape::EnsureCapacity(int32_t needed)
+{
+	assert(needed >= 0 && needed <= C4D_MaxVertex);
+	if (needed > InlineVertexCapacity && !spill_vertices)
+	{
+		spill_vertices = std::make_unique<C4Vertex[]>(C4D_MaxVertex);
+		std::copy_n(inline_vertices, InlineVertexCapacity, spill_vertices.get());
+	}
+}
+
 bool C4Shape::AddVertex(int32_t iX, int32_t iY)
 {
 	if (VtxNum >= C4D_MaxVertex)
 	{
 		return false;
 	}
-	VtxX[VtxNum] = iX;
-	VtxY[VtxNum] = iY;
+	SetVertexPos(VtxNum, iX, iY);
 	VtxNum++;
 	return true;
 }
@@ -56,8 +117,8 @@ void C4Shape::Rotate(C4Real angle, bool update_vertices)
 		rc.r = fixtoi(angle);
 		for (int32_t i = 0; i < 4; ++i)
 		{
-			rc.VtxX[i] = VtxX[i];
-			rc.VtxY[i] = VtxY[i];
+			rc.VtxX[i] = VtxX(i);
+			rc.VtxY[i] = VtxY(i);
 		}
 		AddDbgRec(RCT_RotVtx1, &rc, sizeof(rc));
 	}
@@ -69,13 +130,15 @@ void C4Shape::Rotate(C4Real angle, bool update_vertices)
 
 	if (update_vertices)
 	{
+		EnsureCapacity(VtxNum);
+		C4Vertex *verts = VertexData();
 		// Rotate vertices
 		for (int32_t cnt = 0; cnt < VtxNum; cnt++)
 		{
-			int32_t old_x = VtxX[cnt];
-			int32_t old_y = VtxY[cnt];
-			VtxX[cnt] = fixtoi(rot_matrix[0] * old_x + rot_matrix[1] * old_y);
-			VtxY[cnt] = fixtoi(rot_matrix[2] * old_x + rot_matrix[3] * old_y);
+			int32_t old_x = verts[cnt].x;
+			int32_t old_y = verts[cnt].y;
+			verts[cnt].x = fixtoi(rot_matrix[0] * old_x + rot_matrix[1] * old_y);
+			verts[cnt].y = fixtoi(rot_matrix[2] * old_x + rot_matrix[3] * old_y);
 		}
 	}
 
@@ -129,8 +192,8 @@ void C4Shape::Rotate(C4Real angle, bool update_vertices)
 		rc.hgt = Hgt;
 		for (int32_t i = 0; i < 4; ++i)
 		{
-			rc.VtxX[i] = VtxX[i];
-			rc.VtxY[i] = VtxY[i];
+			rc.VtxX[i] = VtxX(i);
+			rc.VtxY[i] = VtxY(i);
 		}
 		AddDbgRec(RCT_RotVtx2, &rc, sizeof(rc));
 	}
@@ -149,10 +212,12 @@ void C4Shape::Stretch(int32_t iCon, bool update_vertices)
 	Hgt = ScaledByCon(Hgt, iCon);
 	if (update_vertices)
 	{
+		EnsureCapacity(VtxNum);
+		C4Vertex *verts = VertexData();
 		for (int32_t i = 0; i < VtxNum; i++)
 		{
-			VtxX[i] = ScaledByCon(VtxX[i], iCon);
-			VtxY[i] = ScaledByCon(VtxY[i], iCon);
+			verts[i].x = ScaledByCon(verts[i].x, iCon);
+			verts[i].y = ScaledByCon(verts[i].y, iCon);
 		}
 	}
 }
@@ -163,9 +228,11 @@ void C4Shape::Jolt(int32_t iCon, bool update_vertices)
 	Hgt = ScaledByCon(Hgt, iCon);
 	if (update_vertices)
 	{
+		EnsureCapacity(VtxNum);
+		C4Vertex *verts = VertexData();
 		for (int32_t i = 0; i < VtxNum; i++)
 		{
-			VtxY[i] = ScaledByCon(VtxY[i], iCon);
+			verts[i].y = ScaledByCon(verts[i].y, iCon);
 		}
 	}
 }
@@ -178,27 +245,28 @@ void C4Shape::GetVertexOutline(C4Rect &rRect)
 	rRect.Hgt = 0;
 	for (int32_t i = 0; i < VtxNum; i++)
 	{
+		const C4Vertex &v = GetVertex(i);
 		// Extend left
-		if (VtxX[i] < rRect.x)
+		if (v.x < rRect.x)
 		{
-			rRect.Wdt += rRect.x - VtxX[i];
-			rRect.x = VtxX[i];
+			rRect.Wdt += rRect.x - v.x;
+			rRect.x = v.x;
 		}
 		// Extend right
-		else if (VtxX[i] > rRect.x + rRect.Wdt)
+		else if (v.x > rRect.x + rRect.Wdt)
 		{
-			rRect.Wdt = VtxX[i] - rRect.x;
+			rRect.Wdt = v.x - rRect.x;
 		}
 		// Extend up
-		if (VtxY[i] < rRect.y)
+		if (v.y < rRect.y)
 		{
-			rRect.Hgt += rRect.y - VtxY[i];
-			rRect.y = VtxY[i];
+			rRect.Hgt += rRect.y - v.y;
+			rRect.y = v.y;
 		}
 		// Extend down
-		else if (VtxY[i] > rRect.y + rRect.Hgt)
+		else if (v.y > rRect.y + rRect.Hgt)
 		{
-			rRect.Hgt = VtxY[i] - rRect.y;
+			rRect.Hgt = v.y - rRect.y;
 		}
 	}
 
@@ -209,7 +277,7 @@ void C4Shape::GetVertexOutline(C4Rect &rRect)
 inline bool C4Shape::CheckTouchableMaterial(int32_t x, int32_t y, int32_t vtx_i, int32_t ydir, const C4DensityProvider &rDensityProvider)
 {
 	return rDensityProvider.GetDensity(x, y) >= ContactDensity
-		&& ((ydir > 0 && !(CNAT_PhaseHalfVehicle & VtxCNAT[vtx_i])) || !IsMCHalfVehicle(C4Game::Active().Landscape.GetPix(x, y)));
+		&& ((ydir > 0 && !(CNAT_PhaseHalfVehicle & VtxCNAT(vtx_i))) || !IsMCHalfVehicle(C4Game::Active().Landscape.GetPix(x, y)));
 }
 
 // Adjust given position to one pixel before contact
@@ -250,11 +318,12 @@ bool C4Shape::Attach(int32_t &cx, int32_t &cy, uint8_t cnat_pos)
 		bool found = false;
 		for (int i = 0; i < VtxNum; ++i)
 		{
-			if (VtxCNAT[i] & cnat_pos)
+			const C4Vertex &v = GetVertex(i);
+			if (v.cnat & cnat_pos)
 			{
 				// Get new vertex pos
-				int32_t ax = testx + VtxX[i];
-				int32_t ay = testy + VtxY[i];
+				int32_t ax = testx + v.x;
+				int32_t ay = testy + v.y;
 				if (CheckTouchableMaterial(ax, ay, i))
 				{
 					found = false;
@@ -303,7 +372,7 @@ bool C4Shape::LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int3
 	}
 
 	// No modification
-	if ((VtxX[cvtx] == tx) && (VtxY[cvtx] == ty))
+	if ((VtxX(cvtx) == tx) && (VtxY(cvtx) == ty))
 	{
 		return true;
 	}
@@ -311,11 +380,10 @@ bool C4Shape::LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int3
 	// Check new path
 	int32_t ix;
 	int32_t iy;
-	if (PathFree(tx, ty, VtxX[cvtx + ld], VtxY[cvtx + ld], &ix, &iy))
+	if (PathFree(tx, ty, VtxX(cvtx + ld), VtxY(cvtx + ld), &ix, &iy))
 	{
 		// Okay, set vertex
-		VtxX[cvtx] = tx;
-		VtxY[cvtx] = ty;
+		SetVertexPos(cvtx, tx, ty);
 		return true;
 	}
 	else
@@ -330,7 +398,7 @@ bool C4Shape::LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int3
 			{
 				for (ciy = iy - irange / 2; ciy <= iy + irange; ciy += irange)
 				{
-					if (PathFree(cix, ciy, tx, ty) && PathFree(cix, ciy, VtxX[cvtx + ld], VtxY[cvtx + ld]))
+					if (PathFree(cix, ciy, tx, ty) && PathFree(cix, ciy, VtxX(cvtx + ld), VtxY(cvtx + ld)))
 					{
 						found = true;
 						goto out;
@@ -345,7 +413,7 @@ out:
 			// Allow going through vehicle in this case to allow lines through castles and elevator shafts
 			cix = oldx;
 			ciy = oldy;
-			if (!PathFreeIgnoreVehicle(cix, ciy, tx, ty) || !PathFreeIgnoreVehicle(cix, ciy, VtxX[cvtx + ld], VtxY[cvtx + ld]))
+			if (!PathFreeIgnoreVehicle(cix, ciy, tx, ty) || !PathFreeIgnoreVehicle(cix, ciy, VtxX(cvtx + ld), VtxY(cvtx + ld)))
 			{
 				return false; // Found no bend vertex
 			}
@@ -367,8 +435,7 @@ out:
 			cvtx++;
 		}
 		// Okay, set vertex
-		VtxX[cvtx] = tx;
-		VtxY[cvtx] = ty;
+		SetVertexPos(cvtx, tx, ty);
 		return true;
 	}
 
@@ -385,14 +452,16 @@ bool C4Shape::InsertVertex(int32_t index_position, int32_t tx, int32_t ty)
 	{
 		return false;
 	}
+	EnsureCapacity(VtxNum + 1);
+	C4Vertex *verts = VertexData();
 	// Insert vertex before iPos
 	for (int32_t i = VtxNum; i > index_position; i--)
 	{
-		VtxX[i] = VtxX[i - 1];
-		VtxY[i] = VtxY[i - 1];
+		verts[i].x = verts[i - 1].x;
+		verts[i].y = verts[i - 1].y;
 	}
-	VtxX[index_position] = tx;
-	VtxY[index_position] = ty;
+	verts[index_position].x = tx;
+	verts[index_position].y = ty;
 	VtxNum++;
 	return true;
 }
@@ -403,10 +472,12 @@ bool C4Shape::RemoveVertex(int32_t index_position)
 	{
 		return false;
 	}
+	EnsureCapacity(VtxNum);
+	C4Vertex *verts = VertexData();
 	for (int32_t i = index_position; i + 1 < VtxNum; i++)
 	{
-		VtxX[i] = VtxX[i + 1];
-		VtxY[i] = VtxY[i + 1];
+		verts[i].x = verts[i + 1].x;
+		verts[i].y = verts[i + 1].y;
 	}
 	VtxNum--;
 	return true;
@@ -419,9 +490,10 @@ bool C4Shape::CheckContact(int32_t at_x, int32_t at_y)
 
 	for (int32_t i = 0; i < VtxNum; i++)
 	{
-		if (!(VtxCNAT[i] & CNAT_NoCollision))
+		const C4Vertex &v = GetVertex(i);
+		if (!(v.cnat & CNAT_NoCollision))
 		{
-			if (CheckTouchableMaterial(at_x + VtxX[i], at_y + VtxY[i], i))
+			if (CheckTouchableMaterial(at_x + v.x, at_y + v.y, i))
 			{
 				return true;
 			}
@@ -440,28 +512,31 @@ bool C4Shape::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_con
 
 	ContactCNAT = CNAT_None;
 	ContactCount = 0;
+	EnsureCapacity(VtxNum);
+	C4Vertex *verts = VertexData();
 
 	for (int32_t vertex = 0; vertex < VtxNum; vertex++)
 	{
+		C4Vertex &v = verts[vertex];
 		// Ignore vertex if collision has been flagged out
-		if (!(VtxCNAT[vertex] & CNAT_NoCollision))
+		if (!(v.cnat & CNAT_NoCollision))
 		{
-			VtxContactCNAT[vertex] = CNAT_None;
-			int32_t x = at_x + VtxX[vertex];
-			int32_t y = at_y + VtxY[vertex];
-			VtxContactMat[vertex] = GBackMat(x, y);
+			v.contact_cnat = CNAT_None;
+			int32_t x = at_x + v.x;
+			int32_t y = at_y + v.y;
+			v.contact_mat = static_cast<int16_t>(GBackMat(x, y));
 
 			if (CheckTouchableMaterial(x, y, vertex, collide_halfvehic? 1:0))
 			{
-				ContactCNAT |= VtxCNAT[vertex];
-				VtxContactCNAT[vertex] |= CNAT_Center;
+				ContactCNAT |= v.cnat;
+				v.contact_cnat |= CNAT_Center;
 				ContactCount++;
 				// Vertex center contact, now check top, bottom, left, right
 				// Not using our style guideline here, is more readable in "table" format
-				if (CheckTouchableMaterial(x, y - 1, vertex, collide_halfvehic ? 1 : 0)) VtxContactCNAT[vertex] |= CNAT_Top;
-				if (CheckTouchableMaterial(x, y + 1, vertex, collide_halfvehic ? 1 : 0)) VtxContactCNAT[vertex] |= CNAT_Bottom;
-				if (CheckTouchableMaterial(x - 1, y, vertex, collide_halfvehic ? 1 : 0)) VtxContactCNAT[vertex] |= CNAT_Left;
-				if (CheckTouchableMaterial(x + 1, y, vertex, collide_halfvehic ? 1 : 0)) VtxContactCNAT[vertex] |= CNAT_Right;
+				if (CheckTouchableMaterial(x, y - 1, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Top;
+				if (CheckTouchableMaterial(x, y + 1, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Bottom;
+				if (CheckTouchableMaterial(x - 1, y, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Left;
+				if (CheckTouchableMaterial(x + 1, y, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Right;
 			}
 			if (border_hack_contacts)
 			{
@@ -485,14 +560,15 @@ bool C4Shape::CheckScaleToWalk(int x, int y)
 {
 	for (int32_t i = 0; i < VtxNum; i++)
 	{
-		if (VtxCNAT[i] & CNAT_NoCollision)
+		const C4Vertex &v = GetVertex(i);
+		if (v.cnat & CNAT_NoCollision)
 		{
 			continue;
 		}
-		if (VtxCNAT[i] & CNAT_Bottom)
+		if (v.cnat & CNAT_Bottom)
 		{
 			// No ground under the feet?
-			if (CheckTouchableMaterial(x + VtxX[i], y + VtxY[i] + 1, i))
+			if (CheckTouchableMaterial(x + v.x, y + v.y + 1, i))
 			{
 				return false;
 			}
@@ -500,11 +576,11 @@ bool C4Shape::CheckScaleToWalk(int x, int y)
 		else
 		{
 			// Can climb with hands?
-			if (CheckTouchableMaterial(x + VtxX[i] - 1, y + VtxY[i], i))
+			if (CheckTouchableMaterial(x + v.x - 1, y + v.y, i))
 			{
 				return false;
 			}
-			if (CheckTouchableMaterial(x + VtxX[i] + 1, y + VtxY[i], i))
+			if (CheckTouchableMaterial(x + v.x + 1, y + v.y, i))
 			{
 				return false;
 			}
@@ -519,7 +595,7 @@ int32_t C4Shape::GetVertexX(int32_t iVertex)
 	{
 		return 0;
 	}
-	return VtxX[iVertex];
+	return VtxX(iVertex);
 }
 
 int32_t C4Shape::GetVertexY(int32_t iVertex)
@@ -528,30 +604,39 @@ int32_t C4Shape::GetVertexY(int32_t iVertex)
 	{
 		return 0;
 	}
-	return VtxY[iVertex];
+	return VtxY(iVertex);
 }
 
-void C4Shape::CopyFrom(C4Shape source, bool copy_vertices, bool copy_vertices_from_self)
+void C4Shape::CopyFrom(const C4Shape &source, bool copy_vertices, bool copy_vertices_from_self)
 {
 	if (copy_vertices)
 	{
-		// Truncate / copy vertex count
-		VtxNum = (copy_vertices_from_self ? std::min<int32_t>(VtxNum, C4D_VertexCpyPos) : source.VtxNum);
-
-		// Restore vertices from back of own buffer (retaining count)
-		int32_t iCopyPos = (copy_vertices_from_self ? C4D_VertexCpyPos : 0);
-		C4Shape &vertices_from = (copy_vertices_from_self ? *this : source);
-
-		memcpy(VtxX,           vertices_from.VtxX + iCopyPos,           VtxNum * sizeof(*VtxX));
-		memcpy(VtxY,           vertices_from.VtxY + iCopyPos,           VtxNum * sizeof(*VtxY));
-		memcpy(VtxCNAT,        vertices_from.VtxCNAT + iCopyPos,        VtxNum * sizeof(*VtxCNAT));
-		memcpy(VtxFriction,    vertices_from.VtxFriction + iCopyPos,    VtxNum * sizeof(*VtxFriction));
-		memcpy(VtxContactCNAT, vertices_from.VtxContactCNAT + iCopyPos, VtxNum * sizeof(*VtxContactCNAT));
-		memcpy(VtxContactMat,  vertices_from.VtxContactMat + iCopyPos,  VtxNum * sizeof(*VtxContactMat));
+		if (copy_vertices_from_self)
+		{
+			// Restore vertices from back of own buffer (retaining count)
+			VtxNum = std::min<int32_t>(VtxNum, C4D_VertexCpyPos);
+			EnsureCapacity(C4D_VertexCpyPos + VtxNum);
+			C4Vertex *verts = VertexData();
+			std::copy_n(verts + C4D_VertexCpyPos, VtxNum, verts);
+		}
+		else
+		{
+			VtxNum = source.VtxNum;
+			EnsureCapacity(VtxNum);
+			C4Vertex *dst = VertexData();
+			const int32_t src_cap = source.Capacity();
+			const C4Vertex *src = source.VertexData();
+			const int32_t copy_count = std::min<int32_t>(VtxNum, src_cap);
+			std::copy_n(src, copy_count, dst);
+			for (int32_t i = copy_count; i < VtxNum; ++i)
+			{
+				dst[i] = C4Vertex{};
+			}
+		}
 	}
 
 	// Copies other members
-	*((C4Rect *) this) = source;
+	C4Rect::operator=(source);
 	AttachMat = source.AttachMat;
 	ContactCNAT = source.ContactCNAT;
 	ContactCount = source.ContactCount;
@@ -563,9 +648,9 @@ int32_t C4Shape::GetBottomVertex()
 	int32_t iMax = -1;
 	for (int32_t i = 0; i < VtxNum; i++)
 	{
-		if (VtxCNAT[i] & CNAT_Bottom)
+		if (VtxCNAT(i) & CNAT_Bottom)
 		{
-			if (iMax == -1 || VtxY[i] < VtxY[iMax])
+			if (iMax == -1 || VtxY(i) < VtxY(iMax))
 			{
 				iMax = i;
 			}
@@ -579,11 +664,12 @@ int C4Shape::GetBottom()
 	int b = INT_MIN;
 	for (int32_t i = 0; i < VtxNum; i++)
 	{
-		if (~VtxCNAT[i] & CNAT_NoCollision)
+		const C4Vertex &v = GetVertex(i);
+		if (~v.cnat & CNAT_NoCollision)
 		{
-			if (VtxY[i] > b)
+			if (v.y > b)
 			{
-				b = VtxY[i];
+				b = v.y;
 			}
 		}
 	}
@@ -612,18 +698,20 @@ int32_t C4Shape::GetVertexContact(int32_t iVertex, uint32_t dwCheckMask, int32_t
 		return contact_bits;
 	}
 
+	const C4Vertex &v = GetVertex(iVertex);
+
 	// Default check mask
 	if (!dwCheckMask)
 	{
-		dwCheckMask = VtxCNAT[iVertex];
+		dwCheckMask = v.cnat;
 	}
 
 	// Check vertex positions
-	tx += VtxX[iVertex];
-	ty += VtxY[iVertex];
+	tx += v.x;
+	ty += v.y;
 
 	// Check all directions for solid material
-	if (~VtxCNAT[iVertex] & CNAT_NoCollision)
+	if (~v.cnat & CNAT_NoCollision)
 	{
 		// Not using our style guideline here, is more readable in "table" format
 		if (dwCheckMask & CNAT_Center) if (CheckTouchableMaterial(tx, ty  , iVertex, 0, rDensityProvider)) contact_bits |= CNAT_Center;
@@ -636,16 +724,18 @@ int32_t C4Shape::GetVertexContact(int32_t iVertex, uint32_t dwCheckMask, int32_t
 	return contact_bits;
 }
 
-void C4Shape::CreateOwnOriginalCopy(C4Shape &source)
+void C4Shape::CreateOwnOriginalCopy(const C4Shape &source)
 {
-	// Copy vertices from original buffer, including count
+	// Copy vertices from original buffer into back half of own spill buffer, including count
 	VtxNum = std::min<int32_t>(source.VtxNum, C4D_VertexCpyPos);
-	memcpy(VtxX + C4D_VertexCpyPos,           source.VtxX,           VtxNum * sizeof(*VtxX));
-	memcpy(VtxY + C4D_VertexCpyPos,           source.VtxY,           VtxNum * sizeof(*VtxY));
-	memcpy(VtxCNAT + C4D_VertexCpyPos,        source.VtxCNAT,        VtxNum * sizeof(*VtxCNAT));
-	memcpy(VtxFriction + C4D_VertexCpyPos,    source.VtxFriction,    VtxNum * sizeof(*VtxFriction));
-	memcpy(VtxContactCNAT + C4D_VertexCpyPos, source.VtxContactCNAT, VtxNum * sizeof(*VtxContactCNAT));
-	memcpy(VtxContactMat + C4D_VertexCpyPos,  source.VtxContactMat,  VtxNum * sizeof(*VtxContactMat));
+	EnsureCapacity(C4D_MaxVertex);
+	C4Vertex *dst = VertexData() + C4D_VertexCpyPos;
+	const int32_t copy_count = std::min<int32_t>(VtxNum, source.Capacity());
+	std::copy_n(source.VertexData(), copy_count, dst);
+	for (int32_t i = copy_count; i < VtxNum; ++i)
+	{
+		dst[i] = C4Vertex{};
+	}
 }
 
 void C4Shape::CompileFunc(StdCompiler *pComp, const C4Shape *default_shape)
@@ -673,21 +763,88 @@ void C4Shape::CompileFunc(StdCompiler *pComp, const C4Shape *default_shape)
 	{
 		default_shape = &default_def_shape;
 	}
+
+	int32_t vtx_x[C4D_MaxVertex] = { 0 };
+	int32_t vtx_y[C4D_MaxVertex] = { 0 };
+	int32_t vtx_cnat[C4D_MaxVertex] = { 0 };
+	int32_t vtx_friction[C4D_MaxVertex] = { 0 };
+	int32_t def_x[C4D_MaxVertex] = { 0 };
+	int32_t def_y[C4D_MaxVertex] = { 0 };
+	int32_t def_cnat[C4D_MaxVertex] = { 0 };
+	int32_t def_friction[C4D_MaxVertex] = { 0 };
+
+	const int32_t def_cap = default_shape->Capacity();
+	const C4Vertex *def_verts = default_shape->VertexData();
+	for (int32_t i = 0; i < def_cap; ++i)
+	{
+		def_x[i] = def_verts[i].x;
+		def_y[i] = def_verts[i].y;
+		def_cnat[i] = def_verts[i].cnat;
+		def_friction[i] = def_verts[i].friction;
+	}
+	if (!pComp->isDeserializer())
+	{
+		const int32_t cap = Capacity();
+		const C4Vertex *verts = VertexData();
+		for (int32_t i = 0; i < cap; ++i)
+		{
+			vtx_x[i] = verts[i].x;
+			vtx_y[i] = verts[i].y;
+			vtx_cnat[i] = verts[i].cnat;
+			vtx_friction[i] = verts[i].friction;
+		}
+	}
+
 	// Note: Compiled directly into "Object" and "DefCore"-categories, so beware of name clashes
 	// (see C4Object::CompileFunc and C4Def::CompileFunc)
 	pComp->Value(mkNamingAdapt( Wdt,                        "Width",              default_shape->Wdt));
 	pComp->Value(mkNamingAdapt( Hgt,                        "Height",             default_shape->Hgt));
 	pComp->Value(mkNamingAdapt( mkArrayAdaptDefArr(&x,2,&default_shape->x),               "Offset",             &default_shape->x));
 	pComp->Value(mkNamingAdapt( VtxNum,                                                   "Vertices",           default_shape->VtxNum));
-	pComp->Value(mkNamingAdapt( mkArrayAdaptDMA(VtxX, default_shape->VtxX),               "VertexX",            default_shape->VtxX));
-	pComp->Value(mkNamingAdapt( mkArrayAdaptDMA(VtxY, default_shape->VtxY),               "VertexY",            default_shape->VtxY));
-	pComp->Value(mkNamingAdapt( mkArrayAdaptDMAM(VtxCNAT, default_shape->VtxCNAT, [&](decltype(*VtxCNAT) &elem){ return mkBitfieldAdapt<int32_t>(elem, ContactDirections); }), "VertexCNAT", default_shape->VtxCNAT));
-	pComp->Value(mkNamingAdapt( mkArrayAdaptDMA(VtxFriction, default_shape->VtxFriction), "VertexFriction",     default_shape->VtxFriction));
+	pComp->Value(mkNamingAdapt( mkArrayAdaptDMA(vtx_x, def_x),                            "VertexX",            def_x));
+	pComp->Value(mkNamingAdapt( mkArrayAdaptDMA(vtx_y, def_y),                            "VertexY",            def_y));
+	pComp->Value(mkNamingAdapt( mkArrayAdaptDMAM(vtx_cnat, def_cnat, [&](decltype(*vtx_cnat) &elem){ return mkBitfieldAdapt<int32_t>(elem, ContactDirections); }), "VertexCNAT", def_cnat));
+	pComp->Value(mkNamingAdapt( mkArrayAdaptDMA(vtx_friction, def_friction),              "VertexFriction",     def_friction));
 	pComp->Value(mkNamingAdapt( ContactDensity,             "ContactDensity",     default_shape->ContactDensity));
 	if (fRuntime)
 	{
 		pComp->Value(mkNamingAdapt( iAttachX,                   "AttachX",            0                 ));
 		pComp->Value(mkNamingAdapt( iAttachY,                   "AttachY",            0                 ));
 		pComp->Value(mkNamingAdapt( iAttachVtx,                 "AttachVtx",          0                 ));
+	}
+
+	if (pComp->isDeserializer())
+	{
+		bool need_spill = VtxNum > InlineVertexCapacity;
+		if (!need_spill)
+		{
+			for (int32_t i = InlineVertexCapacity; i < C4D_MaxVertex; ++i)
+			{
+				if (vtx_x[i] || vtx_y[i] || vtx_cnat[i] || vtx_friction[i])
+				{
+					need_spill = true;
+					break;
+				}
+			}
+		}
+		if (need_spill)
+		{
+			EnsureCapacity(C4D_MaxVertex);
+		}
+		else
+		{
+			spill_vertices.reset();
+		}
+		const int32_t cap = Capacity();
+		C4Vertex *verts = VertexData();
+		for (int32_t i = 0; i < cap; ++i)
+		{
+			verts[i].x = vtx_x[i];
+			verts[i].y = vtx_y[i];
+			verts[i].cnat = vtx_cnat[i];
+			verts[i].friction = vtx_friction[i];
+			verts[i].contact_cnat = 0;
+			verts[i].contact_mat = 0;
+		}
 	}
 }

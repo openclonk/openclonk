@@ -75,7 +75,7 @@ bool ContactVtxCNAT(C4Object *object, uint8_t cnat_dir)
 {
 	for (int32_t index = 0; index < object->Shape.VtxNum; index++)
 	{
-		if (object->Shape.VtxContactCNAT[index] & cnat_dir)
+		if (object->Shape.VtxContactCNAT(index) & cnat_dir)
 		{
 			return true;
 		}
@@ -90,13 +90,14 @@ int32_t ContactVtxWeight(C4Object *object)
 {
 	for (int32_t index = 0; index < object->Shape.VtxNum; index++)
 	{
-		if (object->Shape.VtxContactCNAT[index])
+		const C4Vertex &v = object->Shape.GetVertex(index);
+		if (v.contact_cnat)
 		{
-			if (object->Shape.VtxX[index] < 0)
+			if (v.x < 0)
 			{
 				return -1;
 			}
-			if (object->Shape.VtxX[index] > 0)
+			if (v.x > 0)
 			{
 				return +1;
 			}
@@ -112,9 +113,10 @@ int32_t ContactVtxFriction(C4Object *object)
 {
 	for (int32_t index = 0; index < object->Shape.VtxNum; index++)
 	{
-		if (object->Shape.VtxContactCNAT[index])
+		const C4Vertex &v = object->Shape.GetVertex(index);
+		if (v.contact_cnat)
 		{
-			return object->Shape.VtxFriction[index];
+			return v.friction;
 		}
 	}
 	return 0;
@@ -171,9 +173,10 @@ int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack
 		const int32_t direction = horizontal | vertical;
 		for (int32_t vertex = 0; vertex < Shape.VtxNum; ++vertex)
 		{
-			if ((Shape.VtxCNAT[vertex] & CNAT_NoCollision) || !(Shape.VtxContactCNAT[vertex] & CNAT_Center))
+			const C4Vertex &v = Shape.GetVertex(vertex);
+			if ((v.cnat & CNAT_NoCollision) || !(v.contact_cnat & CNAT_Center))
 				continue;
-			const int32_t material = Shape.VtxContactMat[vertex];
+			const int32_t material = v.contact_mat;
 			if (!MatValid(material) || !C4Game::Active().MaterialMap.Map[material].ObjectHitFunc)
 				continue;
 			const auto repeated_contact = [=](const MaterialContact &contact)
@@ -181,7 +184,7 @@ int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack
 				return contact.vertex == vertex && contact.material == material && contact.direction == direction;
 			};
 			if (std::none_of(material_contacts->begin(), material_contacts->end(), repeated_contact))
-				material_contacts->push_back({material, vertex, at_x + Shape.VtxX[vertex], at_y + Shape.VtxY[vertex], direction});
+				material_contacts->push_back({material, vertex, at_x + v.x, at_y + v.y, direction});
 		}
 	}
 

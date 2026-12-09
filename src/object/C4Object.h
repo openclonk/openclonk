@@ -157,7 +157,7 @@ private:
 	int32_t old_x, old_y;
 	C4LArea Area;
 
-	// --- Collision shape (~764B; leading 16B C4Rect stays near the hot header) ---
+	// --- Collision shape (leading 16B C4Rect stays near the hot header; inline up to 12 vertices) ---
 public:
 	C4Shape Shape;
 	bool fOwnVertices; // if set, vertices aren't restored from def but from end of own vtx list

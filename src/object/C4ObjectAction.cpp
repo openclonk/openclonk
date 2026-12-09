@@ -77,8 +77,8 @@ bool ReduceLineSegments(C4Shape &rShape, bool fAlternate)
 {
 	// try if line could go by a path directly when skipping on evertex. If fAlternate is true, try by skipping two vertices
 	for (int32_t cnt=0; cnt+2+fAlternate<rShape.VtxNum; cnt++)
-		if (PathFree(rShape.VtxX[cnt],rShape.VtxY[cnt],
-		             rShape.VtxX[cnt+2+fAlternate],rShape.VtxY[cnt+2+fAlternate]))
+		if (PathFree(rShape.VtxX(cnt),rShape.VtxY(cnt),
+		             rShape.VtxX(cnt+2+fAlternate),rShape.VtxY(cnt+2+fAlternate)))
 		{
 			if (fAlternate) rShape.RemoveVertex(cnt+2);
 			rShape.RemoveVertex(cnt+1);
@@ -750,7 +750,7 @@ void C4Object::ExecAction()
 
 		Mobile=true;
 		// object is rotateable? adjust to ground, if in horizontal movement or not attached to the center vertex
-		if (Def->Rotateable && Shape.AttachMat != MNone && (!!xdir || Def->Shape.VtxX[Shape.iAttachVtx]))
+		if (Def->Rotateable && Shape.AttachMat != MNone && (!!xdir || Def->Shape.VtxX(Shape.iAttachVtx)))
 			AdjustWalkRotation(20, 20, 100);
 		else
 			rdir=0;
@@ -1181,10 +1181,10 @@ void C4Object::ExecAction()
 		if (!Action.Target) break;
 
 		// Move position (so objects on solidmask move)
-		MovePosition(Action.Target->fix_x + Action.Target->Shape.VtxX[Action.Data&255]
-		              -Shape.VtxX[Action.Data>>8] - fix_x,
-		              Action.Target->fix_y + Action.Target->Shape.VtxY[Action.Data&255]
-		              -Shape.VtxY[Action.Data>>8] - fix_y);
+		MovePosition(Action.Target->fix_x + Action.Target->Shape.VtxX(Action.Data&255)
+		              -Shape.VtxX(Action.Data>>8) - fix_x,
+		              Action.Target->fix_y + Action.Target->Shape.VtxY(Action.Data&255)
+		              -Shape.VtxY(Action.Data>>8) - fix_y);
 		// must zero motion...
 		xdir=ydir=0;
 
@@ -1218,15 +1218,15 @@ void C4Object::ExecAction()
 				iConnectX1 += lineAttach->GetItem(0).getInt();
 				iConnectY1 += lineAttach->GetItem(1).getInt();
 			}
-			if ((iConnectX1!=Shape.VtxX[0]) || (iConnectY1!=Shape.VtxY[0]))
+			if ((iConnectX1!=Shape.VtxX(0)) || (iConnectY1!=Shape.VtxY(0)))
 			{
 				// Regular wrapping line
 				if (Def->LineIntersect == 0)
 					if (!Shape.LineConnect(iConnectX1,iConnectY1,0,+1,
-											Shape.VtxX[0],Shape.VtxY[0])) fBroke=true;
+											Shape.VtxX(0),Shape.VtxY(0))) fBroke=true;
 				// No-intersection line
 				if (Def->LineIntersect == 1)
-					{ Shape.VtxX[0]=iConnectX1; Shape.VtxY[0]=iConnectY1; }
+					{ Shape.SetVertexPos(0, iConnectX1, iConnectY1); }
 					
 				fLineChange = true;
 			}
@@ -1243,15 +1243,15 @@ void C4Object::ExecAction()
 				iConnectX2 += lineAttach->GetItem(0).getInt();
 				iConnectY2 += lineAttach->GetItem(1).getInt();
 			}
-			if ((iConnectX2!=Shape.VtxX[Shape.VtxNum-1]) || (iConnectY2!=Shape.VtxY[Shape.VtxNum-1]))
+			if ((iConnectX2!=Shape.VtxX(Shape.VtxNum-1)) || (iConnectY2!=Shape.VtxY(Shape.VtxNum-1)))
 			{
 				// Regular wrapping line
 				if (Def->LineIntersect == 0)
 					if (!Shape.LineConnect(iConnectX2,iConnectY2,Shape.VtxNum-1,-1,
-											Shape.VtxX[Shape.VtxNum-1],Shape.VtxY[Shape.VtxNum-1])) fBroke=true;
+											Shape.VtxX(Shape.VtxNum-1),Shape.VtxY(Shape.VtxNum-1))) fBroke=true;
 				// No-intersection line
 				if (Def->LineIntersect == 1)
-					{ Shape.VtxX[Shape.VtxNum-1]=iConnectX2; Shape.VtxY[Shape.VtxNum-1]=iConnectY2; }
+					{ Shape.SetVertexPos(Shape.VtxNum-1, iConnectX2, iConnectY2); }
 					
 				fLineChange = true;
 			}

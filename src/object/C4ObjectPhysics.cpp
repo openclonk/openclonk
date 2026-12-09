@@ -381,7 +381,7 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 {
 	int32_t dest_angle;
 	// Attachment at middle (bottom) vertex?
-	if (Shape.iAttachVtx < 0 || !Def->Shape.VtxX[Shape.iAttachVtx])
+	if (Shape.iAttachVtx < 0 || !Def->Shape.VtxX(Shape.iAttachVtx))
 	{
 		// Evaluate floor around attachment pos
 		int32_t y_solid_left = 0;
@@ -447,7 +447,7 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 		// Attachment at other than horizontal middle vertex: get your feet to the ground!
 		// Rotate target to large angle is OK, because rotation will stop once the real
 		// bottom vertex hits solid ground
-		if (Shape.VtxX[Shape.iAttachVtx] > 0)
+		if (Shape.VtxX(Shape.iAttachVtx) > 0)
 		{
 			dest_angle = -50;
 		}

@@ -826,13 +826,13 @@ static Nillable<long> FnGetVertex(C4Object *Obj, long iIndex, long iValueToGet)
 	switch (static_cast<VertexDataIndex>(iValueToGet))
 	{
 	case VTX_X:
-		return Obj->Shape.VtxX[iIndex];
+		return Obj->Shape.VtxX(iIndex);
 	case VTX_Y:
-		return Obj->Shape.VtxY[iIndex];
+		return Obj->Shape.VtxY(iIndex);
 	case VTX_CNAT:
-		return Obj->Shape.VtxCNAT[iIndex];
+		return Obj->Shape.VtxCNAT(iIndex);
 	case VTX_Friction:
-		return Obj->Shape.VtxFriction[iIndex];
+		return Obj->Shape.VtxFriction(iIndex);
 	default:
 		DebugLog(FormatString("GetVertex: Unknown vertex attribute: %ld", iValueToGet).c_str());
 		return C4Void();
@@ -862,16 +862,16 @@ static bool FnSetVertex(C4Object *Obj, long iIndex, long iValueToSet, long iValu
 	switch (static_cast<VertexDataIndex>(iValueToSet))
 	{
 	case VTX_X:
-		Obj->Shape.VtxX[iIndex] = iValue;
+		Obj->Shape.SetVertexX(iIndex, iValue);
 		break;
 	case VTX_Y:
-		Obj->Shape.VtxY[iIndex] = iValue;
+		Obj->Shape.SetVertexY(iIndex, iValue);
 		break;
 	case VTX_CNAT:
-		Obj->Shape.VtxCNAT[iIndex] = iValue;
+		Obj->Shape.SetVertexCNAT(iIndex, iValue);
 		break;
 	case VTX_Friction:
-		Obj->Shape.VtxFriction[iIndex] = iValue;
+		Obj->Shape.SetVertexFriction(iIndex, iValue);
 		break;
 	default:
 		DebugLogF("SetVertex: Unknown vertex attribute: %ld", iValueToSet);
