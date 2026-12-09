@@ -112,7 +112,7 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 		{
 			uint32_t Marker = GetNextMarker();
 			C4LSector *sector;
-			for (C4ObjectList *in_goal_area = goal->Area.FirstObjects(&sector); in_goal_area; in_goal_area = goal->Area.NextObjects(in_goal_area, &sector))
+			for (C4ObjectList *in_goal_area = goal->GetArea().FirstObjects(&sector); in_goal_area; in_goal_area = goal->GetArea().NextObjects(in_goal_area, &sector))
 			{
 				for (C4Object* ball : *in_goal_area)
 				{

@@ -567,7 +567,7 @@ void C4DefGraphics::Draw(C4Facet &cgo, uint32_t iColor, C4Object *pObj, int32_t 
 		C4Value value;
 		if (pObj)
 		{
-			instance = pObj->pMeshInstance.get();
+			instance = pObj->GetMeshInstance();
 			pObj->GetProperty(P_PictureTransformation, &value);
 		}
 		else
@@ -592,8 +592,8 @@ void C4DefGraphics::Draw(C4Facet &cgo, uint32_t iColor, C4Object *pObj, int32_t 
 	if (pObj) pObj->FinishedDrawing();
 
 	// draw overlays
-	if (pObj && pObj->pGfxOverlay)
-		for (C4GraphicsOverlay *pGfxOvrl = pObj->pGfxOverlay; pGfxOvrl; pGfxOvrl = pGfxOvrl->GetNext())
+	if (pObj)
+		for (C4GraphicsOverlay *pGfxOvrl = pObj->GetGraphicsOverlayList(); pGfxOvrl; pGfxOvrl = pGfxOvrl->GetNext())
 			if (pGfxOvrl->IsPicture())
 				pGfxOvrl->DrawPicture(cgo, pObj, trans);
 }
@@ -675,18 +675,19 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 		{
 			if (pObj && pObj->Status)
 				{
-					if (pObj->pGraphics == pGraphicsPtr)
+					if (pObj->GetGraphics() == pGraphicsPtr)
 					{
 						// same graphics found. Update mesh graphics if any.
 						if(pMeshUpdate)
 						{
-							assert(pObj->pMeshInstance != nullptr); // object had mesh graphics, so mesh instance should be present
-							assert(&pObj->pMeshInstance->GetMesh() == &pMeshUpdate->GetOldMesh()); // mesh instance of correct type even
+							StdMeshInstance *mesh = pObj->GetMeshInstance();
+							assert(mesh != nullptr); // object had mesh graphics, so mesh instance should be present
+							assert(&mesh->GetMesh() == &pMeshUpdate->GetOldMesh()); // mesh instance of correct type even
 
 							// Get new mesh from reloaded graphics
 							C4DefGraphics *pGrp = pDef->Graphics.Get(Name.c_str());
 							if(pGrp && pGrp->Type == C4DefGraphics::TYPE_Mesh)
-								pMeshUpdate->Update(pObj->pMeshInstance.get(), *pGrp->Mesh);
+								pMeshUpdate->Update(mesh, *pGrp->Mesh);
 						}
 
 						// try to set new graphics
@@ -694,24 +695,12 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 							if (!pObj->SetGraphics(Name.c_str(), pObj->Def))
 							{
 								// shouldn't happen
-								pObj->AssignRemoval(); pObj->pGraphics=nullptr;
+								pObj->OnGraphicsDestroyed(pGraphicsPtr, false);
 							}
 					}
 
 					// remove any overlay graphics
-					for (;;)
-					{
-						C4GraphicsOverlay *pGfxOverlay;
-						for (pGfxOverlay = pObj->pGfxOverlay; pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
-							if (pGfxOverlay->GetGfx() == pGraphicsPtr)
-							{
-								// then remove this overlay and redo the loop, because iterator has become invalid
-								pObj->RemoveGraphicsOverlay(pGfxOverlay->GetID());
-								break;
-							}
-						// looped through w/o removal?
-						if (!pGfxOverlay) break;
-					}
+					pObj->RemoveGraphicsOverlaysFor(pGraphicsPtr);
 					// update menu frame decorations - may do multiple updates to the same deco if multiple menus share it...
 					C4GUI::FrameDecoration *pDeco;
 					if (pDef && pObj->Menu && (pDeco = pObj->Menu->GetFrameDecoration()))
@@ -737,35 +726,14 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 		for (C4Object *pObj : C4Game::Active().Objects)
 			if (pObj && pObj->Status)
 				{
-					if (pObj->pGraphics == pGraphicsPtr)
+					if (pObj->GetGraphics() == pGraphicsPtr)
 					{
-						// same graphics found. If these are mesh graphics then remove
-						// the object because the StdMesh has already been unloaded.
-						if(pObj->pMeshInstance)
+						if (StdMeshInstance *mesh = pObj->GetMeshInstance())
 						{
-							assert(&pObj->pMeshInstance->GetMesh() == &pMeshUpdate->GetOldMesh());
-
-							pObj->AssignRemoval();
-							pObj->pMeshInstance.reset();
-							pObj->pGraphics = nullptr;
+							assert(&mesh->GetMesh() == &pMeshUpdate->GetOldMesh());
 						}
-						// sprite graphics; reset them
-						else if (!pObj->SetGraphics()) { pObj->AssignRemoval(); pObj->pGraphics=nullptr; }
 					}
-					// remove any overlay graphics
-					for (;;)
-					{
-						C4GraphicsOverlay *pGfxOverlay;
-						for (pGfxOverlay = pObj->pGfxOverlay; pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
-							if (pGfxOverlay->GetGfx() == pGraphicsPtr)
-							{
-								// then remove this overlay and redo the loop, because iterator has become invalid
-								pObj->RemoveGraphicsOverlay(pGfxOverlay->GetID());
-								break;
-							}
-						// looped through w/o removal?
-						if (!pGfxOverlay) break;
-					}
+					pObj->OnGraphicsDestroyed(pGraphicsPtr, true);
 					// remove menu frame decorations
 					C4GUI::FrameDecoration *pDeco;
 					if (pDef && pObj->Menu && (pDeco = pObj->Menu->GetFrameDecoration()))
@@ -783,9 +751,9 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMeshes()
 	{
 		if (pObj && pObj->Status)
 		{
-			if(pObj->pMeshInstance)
-				UpdateAttachedMesh(pObj->pMeshInstance.get());
-			for (C4GraphicsOverlay* pGfxOverlay = pObj->pGfxOverlay; pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
+			if (StdMeshInstance *mesh = pObj->GetMeshInstance())
+				UpdateAttachedMesh(mesh);
+			for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
 				if(pGfxOverlay->pMeshInstance)
 					UpdateAttachedMesh(pGfxOverlay->pMeshInstance.get());
 		}
@@ -883,9 +851,9 @@ void C4DefGraphicsPtrBackup::AssignUpdate()
 	{
 		if (pObj && pObj->Status)
 		{
-			if(pObj->pMeshInstance)
-				UpdateMesh(pObj->pMeshInstance.get());
-			for (C4GraphicsOverlay* pGfxOverlay = pObj->pGfxOverlay; pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
+			if (StdMeshInstance *mesh = pObj->GetMeshInstance())
+				UpdateMesh(mesh);
+			for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
 				if(pGfxOverlay->pMeshInstance)
 					UpdateMesh(pGfxOverlay->pMeshInstance.get());
 		}

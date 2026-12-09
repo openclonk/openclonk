@@ -80,14 +80,18 @@ public:
 	C4Action();
 	~C4Action();
 public:
+	// Synced simulation state
 	int32_t Dir;
-	int32_t DrawDir; // NoSave // - needs to be calculated for old-style objects.txt anyway
 	int32_t ComDir;
 	int32_t Time;
 	int32_t Data;
 	int32_t Phase,PhaseDelay;
 	int32_t t_attach; // SyncClearance-NoSave //
 	C4ObjectPtr Target,Target2;
+
+	// Client-only render/animation cache (NoSave; must never affect simulation).
+	// Recomputed by C4Object::UpdateFace(), UpdateGraphics(), and UpdateActionFace().
+	int32_t DrawDir; // NoSave // - needs to be calculated for old-style objects.txt anyway
 	C4Facet Facet; // NoSave //
 	int32_t FacetX,FacetY; // NoSave //
 	StdMeshInstanceAnimationNode* Animation; // NoSave //
@@ -98,6 +102,34 @@ public:
 
 class C4Object: public C4PropListNumbered
 {
+	friend class C4LSectors;  // owns sector bookkeeping: old_x, old_y, Area
+	friend class C4SolidMask; // reads SolidMask, HalfVehicleSolidMask; updates iLastAttachMovementFrame
+public:
+	// Client-only previous-tick snapshot for sub-tick render interpolation (NoSave).
+	// Must never be read from Execute() or any deterministic simulation/sync path.
+	struct RenderInterp
+	{
+		float prev_x{0.0f};
+		float prev_y{0.0f};
+		float prev_r{0.0f};
+		bool valid{false};
+
+		void Snapshot(C4Real x, C4Real y, C4Real r)
+		{
+			prev_x = fixtof(x);
+			prev_y = fixtof(y);
+			prev_r = fixtof(r);
+			valid = true;
+		}
+		void Reset(C4Real x, C4Real y, C4Real r)
+		{
+			prev_x = fixtof(x);
+			prev_y = fixtof(y);
+			prev_r = fixtof(r);
+			valid = false;
+		}
+		void SnapRotation(float r) { prev_r = r; }
+	};
 private:
 	void UpdateInMat();
 	void Splash();
@@ -106,79 +138,99 @@ private:
 public:
 	C4Object();
 	~C4Object() override;
+
+	// --- Hot simulation header (read in CrossCheck / FindObjects / Execute loops) ---
+	uint32_t OCF;
+	int32_t Category;
+	C4ObjectPtr Contained;
+	uint32_t Marker; // Rebuilt/transient search marker used by Objects::CrossCheck and C4FindObject - NoSave
+
+	// --- Position, velocity & adjacent render interpolation ---
+private:
+	C4Real fix_x, fix_y, fix_r; // SyncClearance-Fix; private so external callers use ForcePosition()/MovePosition()
+public:
+	C4Real xdir, ydir, rdir;
+private:
+	RenderInterp interp; // Client-only (NoSave); kept adjacent to fix_* for per-tick snapshot locality
+
+	// --- Sector bookkeeping (rebuilt cache, NoSave; owned by C4LSectors via UpdatePos) ---
+	int32_t old_x, old_y;
+	C4LArea Area;
+
+	// --- Collision shape (~764B; leading 16B C4Rect stays near the hot header) ---
+public:
+	C4Shape Shape;
+	bool fOwnVertices; // if set, vertices aren't restored from def but from end of own vtx list
+
+	// --- Core synced simulation & gameplay state ---
 	C4ID id;
-	int32_t RemovalDelay; // NoSave //
+	C4Def *Def;
 	int32_t Owner;
 	int32_t Controller;
 	int32_t LastEnergyLossCausePlayer; // last player that caused an energy loss to this Clonk (used to trace kills when player tumbles off a cliff, etc.)
-	int32_t Category;
-	int32_t old_x, old_y; C4LArea Area; // position as currently seen by Game.Objecets.Sectors. UpdatePos to sync.
 	int32_t Mass, OwnMass;
 	int32_t Damage;
 	int32_t Energy;
 	int32_t Breath;
-	int32_t InMat; // SyncClearance-NoSave //
-	uint32_t Color;
-	int32_t Audible, AudiblePan, AudiblePlayer; // NoSave //
-	int32_t lightRange;
-	int32_t lightFadeoutRange;
-	uint32_t lightColor;
-	C4Real fix_x,fix_y,fix_r; // SyncClearance-Fix //
-	C4Real xdir,ydir,rdir;
-	// Render-only previous tick state for sub-tick interpolation (NoSave)
-	float prev_x{0.0f}, prev_y{0.0f}, prev_r{0.0f};
-	bool interp_valid{false};
-	int32_t iLastAttachMovementFrame; // last frame in which Attach-movement by a SolidMask was done
 	bool Mobile;
-	bool Unsorted; // NoSave //
-	bool Initializing; // NoSave //
 	bool InLiquid;
 	bool EntranceStatus;
-	uint32_t t_contact; // SyncClearance-NoSave //
-	uint32_t OCF;
-	uint32_t Marker; // state var used by Objects::CrossCheck and C4FindObject - NoSave
+	bool CrewDisabled; // CrewMember-functionality currently disabled
 	C4ObjectPtr Layer;
-	std::unique_ptr<C4DrawTransform> pDrawTransform; // assigned drawing transformation
-
-	// Menu
-	std::unique_ptr<class C4ObjectMenu> Menu; // SyncClearance-NoSave //
-
-	C4Facet TopFace; // NoSave //
-	C4Def *Def;
-	C4ObjectPtr Contained;
-	C4ObjectInfo *Info;
-
 	C4Action Action;
-	C4Shape Shape;
-	bool fOwnVertices; // if set, vertices aren't restored from def but from end of own vtx list
-	C4TargetRect SolidMask;
-	bool HalfVehicleSolidMask;
-	C4Rect PictureRect;
 	C4NotifyingObjectList Contents;
-	std::unique_ptr<C4MaterialList> MaterialContents; // SyncClearance-NoSave //
-	C4DefGraphics *pGraphics; // currently set object graphics
-	std::unique_ptr<StdMeshInstance> pMeshInstance; // Instance for mesh-type objects
 	C4Effect *pEffects; // linked list of effects
-	// particle lists that are bound to this object (either in front of behind it)
-	class C4ParticleList *FrontParticles, *BackParticles;
-	void ClearParticleLists();
-
-	uint32_t ColorMod; // color by which the object-drawing is modulated
-	uint32_t BlitMode; // extra blitting flags (like additive, ClrMod2, etc.)
-	bool CrewDisabled;  // CrewMember-functionality currently disabled
-
-	// Commands
 	C4Command *Command;
-
+	C4ObjectInfo *Info;
 	std::string nInfo;
-
-	class C4GraphicsOverlay *pGfxOverlay;  // singly linked list of overlay graphics
 protected:
 	bool OnFire;
 	int32_t Con;
 	int32_t Plane;
 	bool Alive;
-	std::unique_ptr<C4SolidMask> pSolidMaskData; // NoSave //
+
+	// --- SolidMask configuration (synced) & rebuilt landscape cache (NoSave) ---
+private:
+	C4TargetRect SolidMask;
+	bool HalfVehicleSolidMask;
+	int32_t iLastAttachMovementFrame; // last frame in which Attach-movement by a SolidMask was done
+protected:
+	std::unique_ptr<C4SolidMask> pSolidMaskData; // Rebuilt cache - NoSave
+
+	// --- Synced visual & lighting state (saved in CompileFunc, script-accessible) ---
+private:
+	// Private to maintain the pGraphics <-> pMeshInstance invariant and overlay lifetime
+	// (especially across def hot-reload via OnGraphicsDestroyed()).
+	C4DefGraphics *pGraphics; // currently set object graphics
+	std::unique_ptr<StdMeshInstance> pMeshInstance; // Instance for mesh-type objects
+	class C4GraphicsOverlay *pGfxOverlay; // singly linked list of overlay graphics
+public:
+	uint32_t Color;
+	uint32_t ColorMod; // color by which the object-drawing is modulated
+	uint32_t BlitMode; // extra blitting flags (like additive, ClrMod2, etc.)
+	C4Rect PictureRect;
+	std::unique_ptr<C4DrawTransform> pDrawTransform; // assigned drawing transformation
+	int32_t lightRange;
+	int32_t lightFadeoutRange;
+	uint32_t lightColor;
+
+	// --- NoSave: sync-cleared state (reset at save/join points by SyncClearance) ---
+	int32_t InMat; // SyncClearance-NoSave //
+	uint32_t t_contact; // SyncClearance-NoSave //
+	std::unique_ptr<class C4ObjectMenu> Menu; // SyncClearance-NoSave //
+	std::unique_ptr<C4MaterialList> MaterialContents; // SyncClearance-NoSave //
+
+	// --- NoSave: transient engine lifecycle flags ---
+	int32_t RemovalDelay; // NoSave //
+	bool Unsorted; // NoSave //
+	bool Initializing; // NoSave //
+
+	// --- NoSave: client-only presentation state (must never affect simulation or sync) ---
+	C4Facet TopFace; // NoSave //
+	int32_t Audible, AudiblePan, AudiblePlayer; // NoSave //
+	// particle lists that are bound to this object (either in front of or behind it)
+	class C4ParticleList *FrontParticles, *BackParticles;
+	void ClearParticleLists();
 public:
 	void Resort();
 	void SetPlane(int32_t z) { if (z) Plane = z; Resort(); }
@@ -299,20 +351,11 @@ public:
 	inline C4Real GetFixedX() const { return fix_x; }
 	inline C4Real GetFixedY() const { return fix_y; }
 	inline C4Real GetFixedR() const { return fix_r; }
-	void SaveRenderInterpolationState()
-	{
-		prev_x = fixtof(fix_x);
-		prev_y = fixtof(fix_y);
-		prev_r = fixtof(fix_r);
-		interp_valid = true;
-	}
-	void ResetRenderInterpolation()
-	{
-		prev_x = fixtof(fix_x);
-		prev_y = fixtof(fix_y);
-		prev_r = fixtof(fix_r);
-		interp_valid = false;
-	}
+	const C4LArea &GetArea() const { return Area; }
+	const C4TargetRect &GetSolidMask() const { return SolidMask; }
+	bool HasHalfVehicleSolidMask() const { return HalfVehicleSolidMask; }
+	void SaveRenderInterpolationState() { interp.Snapshot(fix_x, fix_y, fix_r); }
+	void ResetRenderInterpolation() { interp.Reset(fix_x, fix_y, fix_r); }
 	float GetRenderX() const;
 	float GetRenderY() const;
 	float GetRenderR() const;
@@ -365,8 +408,12 @@ public:
 	bool PutAwayUnusedObject(C4Object *pToMakeRoomForObject); // either directly put the least-needed object away, or add a command to do it - return whether successful
 
 	C4DefGraphics *GetGraphics() const { return pGraphics; } // return current object graphics
+	StdMeshInstance *GetMeshInstance() const { return pMeshInstance.get(); }
+	class C4GraphicsOverlay *GetGraphicsOverlayList() const { return pGfxOverlay; }
 	bool SetGraphics(const char *szGraphicsName=nullptr, C4Def *pSourceDef=nullptr);      // set used graphics for object; if szGraphicsName or *szGraphicsName are nullptr, the default graphics of the given def are used; pSourceDef defaults to own def
 	bool SetGraphics(C4DefGraphics *pNewGfx, bool fUpdateData);      // set used graphics for object
+	void OnGraphicsDestroyed(const C4DefGraphics *pDestroyedGfx, bool fAllowDefaultFallback);
+	void RemoveGraphicsOverlaysFor(const C4DefGraphics *pGfx);
 
 	class C4GraphicsOverlay *GetGraphicsOverlay(int32_t iForID) const;  // get specified gfx overlay
 	class C4GraphicsOverlay *GetGraphicsOverlay(int32_t iForID, bool fCreate);  // get specified gfx overlay; create if not existant and specified

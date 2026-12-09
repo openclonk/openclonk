@@ -778,7 +778,7 @@ int32_t C4ControlSyncCheck::GetAllCrewPosX()
 	int32_t cpx=0;
 	for (C4Player *pPlr=C4Game::Active().Players.First; pPlr; pPlr=pPlr->Next)
 		for (C4Object *member : pPlr->Crew)
-			cpx += fixtoi(member->fix_x, 100);
+			cpx += fixtoi(member->GetFixedX(), 100);
 	return cpx;
 }
 
@@ -1263,7 +1263,7 @@ void C4ControlEMMoveObject::MoveObject(C4Object *moved_object, bool move_forced)
 	int32_t old_x = moved_object->GetX(), old_y = moved_object->GetY();
 	C4Real tx = this->tx;
 	if (moved_object->Def->NoHorizontalMove && !move_forced) tx = Fix0;
-	moved_object->ForcePosition(moved_object->fix_x + tx, moved_object->fix_y + ty);
+	moved_object->ForcePosition(moved_object->GetFixedX() + tx, moved_object->GetFixedY() + ty);
 	moved_object->xdir = moved_object->ydir = 0;
 	moved_object->Mobile = false;
 	C4AulParSet pars(C4VInt(old_x), C4VInt(old_y), C4VBool(drag_finished));

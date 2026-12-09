@@ -313,7 +313,7 @@ bool C4ValueProviderR::Execute()
 	// Object might have been removed
 	if(!Object) return false;
 
-	C4Real r = Object->fix_r;
+	C4Real r = Object->GetFixedR();
 	if(r < 0) r += 360;
 
 	Value = Begin + (End - Begin) * r / 360;
@@ -576,7 +576,7 @@ bool C4ValueProviderCosR::Execute()
 	// Object might have been removed
 	if(!Object) return false;
 
-	Value = Begin + (End - Begin) * Cos(Object->fix_r + Offset);
+	Value = Begin + (End - Begin) * Cos(Object->GetFixedR() + Offset);
 	return true;
 }
 
@@ -604,7 +604,7 @@ bool C4ValueProviderSinR::Execute()
 	// Object might have been removed
 	if(!Object) return false;
 
-	Value = Begin + (End - Begin) * Sin(Object->fix_r + Offset);
+	Value = Begin + (End - Begin) * Sin(Object->GetFixedR() + Offset);
 	return true;
 }
 

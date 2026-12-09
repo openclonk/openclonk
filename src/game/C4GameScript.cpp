@@ -158,7 +158,7 @@ static Nillable<long> FnGetX(C4PropList * _this, long precision)
 	{
 		precision = 1;
 	}
-	return fixtoi(Object(_this)->fix_x, precision);
+	return fixtoi(Object(_this)->GetFixedX(), precision);
 }
 
 static Nillable<long> FnGetY(C4PropList * _this, long precision)
@@ -171,7 +171,7 @@ static Nillable<long> FnGetY(C4PropList * _this, long precision)
 	{
 		precision = 1;
 	}
-	return fixtoi(Object(_this)->fix_y, precision);
+	return fixtoi(Object(_this)->GetFixedY(), precision);
 }
 
 long GetValidOwner(C4PropList * _this, Nillable<long> owner)

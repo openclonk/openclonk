@@ -765,14 +765,14 @@ void C4EditCursor::DrawObject(C4TargetFacet &cgo, C4Object *cobj, uint32_t selec
 		cobj->ColorMod = 0xffffffff;
 		cobj->BlitMode = C4GFXBLIT_CLRSFC_MOD2 | C4GFXBLIT_ADDITIVE;
 
-		if (cobj->pMeshInstance)
-			cobj->pMeshInstance->SetFaceOrdering(StdSubMeshInstance::FO_NearestToFarthest);
+		if (StdMeshInstance *mesh = cobj->GetMeshInstance())
+			mesh->SetFaceOrdering(StdSubMeshInstance::FO_NearestToFarthest);
 
 		cobj->Draw(cgo, -1);
 		cobj->DrawTopFace(cgo, -1);
 
-		if (cobj->pMeshInstance)
-			cobj->pMeshInstance->SetFaceOrderingForClrModulation(cobj->ColorMod);
+		if (StdMeshInstance *mesh = cobj->GetMeshInstance())
+			mesh->SetFaceOrderingForClrModulation(cobj->ColorMod);
 
 		cobj->ColorMod = dwOldMod;
 		cobj->BlitMode = dwOldBlitMode;

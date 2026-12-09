@@ -1694,9 +1694,9 @@ static bool FnSetClrModulation(C4Object *Obj, Nillable<long> dwClr, long iOverla
 	{
 		// set it
 		Obj->ColorMod=clr;
-		if (Obj->pMeshInstance)
+		if (Obj->GetMeshInstance())
 		{
-			Obj->pMeshInstance->SetFaceOrderingForClrModulation(clr);
+			Obj->GetMeshInstance()->SetFaceOrderingForClrModulation(clr);
 		}
 	}
 	// success
@@ -2192,7 +2192,7 @@ static Nillable<int> FnPlayAnimation(C4Object *Obj, C4String *szAnimation, int i
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
@@ -2212,7 +2212,7 @@ static Nillable<int> FnPlayAnimation(C4Object *Obj, C4String *szAnimation, int i
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2270,7 +2270,7 @@ static Nillable<int> FnTransformBone(C4Object *Obj, C4String *szBoneName, C4Valu
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
@@ -2287,7 +2287,7 @@ static Nillable<int> FnTransformBone(C4Object *Obj, C4String *szBoneName, C4Valu
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2352,7 +2352,7 @@ static bool FnStopAnimation(C4Object *Obj, Nillable<int> iAnimationNumber, Nilla
 	{
 		return false;
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return false;
 	}
@@ -2361,7 +2361,7 @@ static bool FnStopAnimation(C4Object *Obj, Nillable<int> iAnimationNumber, Nilla
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2389,12 +2389,12 @@ static Nillable<int> FnGetRootAnimation(C4Object *Obj, int iSlot, Nillable<int> 
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2438,12 +2438,12 @@ static Nillable<C4ValueArray*> FnGetAnimationList(C4PropList* _this, Nillable<in
 		{
 			return C4Void();
 		}
-		if (!Obj->pMeshInstance)
+		if (!Obj->GetMeshInstance())
 		{
 			return C4Void();
 		}
 
-		StdMeshInstance* Instance = Obj->pMeshInstance.get();
+		StdMeshInstance* Instance = Obj->GetMeshInstance();
 		if (!iAttachNumber.IsNil())
 		{
 			const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2474,12 +2474,12 @@ static Nillable<int> FnGetAnimationLength(C4Object *Obj, C4String *szAnimation, 
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2505,7 +2505,7 @@ static Nillable<C4String*> FnGetAnimationName(C4Object *Obj, Nillable<int> iAnim
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
@@ -2514,7 +2514,7 @@ static Nillable<C4String*> FnGetAnimationName(C4Object *Obj, Nillable<int> iAnim
 		return C4Void(); // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2540,7 +2540,7 @@ static Nillable<int> FnGetAnimationPosition(C4Object *Obj, Nillable<int> iAnimat
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
@@ -2549,7 +2549,7 @@ static Nillable<int> FnGetAnimationPosition(C4Object *Obj, Nillable<int> iAnimat
 		return C4Void(); // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2575,7 +2575,7 @@ static Nillable<int> FnGetAnimationWeight(C4Object *Obj, Nillable<int> iAnimatio
 	{
 		return C4Void();
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
@@ -2584,7 +2584,7 @@ static Nillable<int> FnGetAnimationWeight(C4Object *Obj, Nillable<int> iAnimatio
 		return C4Void(); // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2610,7 +2610,7 @@ static bool FnSetAnimationPosition(C4Object *Obj, Nillable<int> iAnimationNumber
 	{
 		return false;
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return false;
 	}
@@ -2619,7 +2619,7 @@ static bool FnSetAnimationPosition(C4Object *Obj, Nillable<int> iAnimationNumber
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2652,7 +2652,7 @@ static bool FnSetAnimationBoneTransform(C4Object *Obj, Nillable<int> iAnimationN
 	{
 		return false;
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return false;
 	}
@@ -2661,7 +2661,7 @@ static bool FnSetAnimationBoneTransform(C4Object *Obj, Nillable<int> iAnimationN
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2698,7 +2698,7 @@ static bool FnSetAnimationWeight(C4Object *Obj, Nillable<int> iAnimationNumber, 
 	{
 		return false;
 	}
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return false;
 	}
@@ -2707,7 +2707,7 @@ static bool FnSetAnimationWeight(C4Object *Obj, Nillable<int> iAnimationNumber, 
 		return false; // distinguish nil from 0
 	}
 
-	StdMeshInstance* Instance = Obj->pMeshInstance.get();
+	StdMeshInstance* Instance = Obj->GetMeshInstance();
 	if (!iAttachNumber.IsNil())
 	{
 		const StdMeshInstance::AttachedMesh* Attached = Instance->GetAttachedMeshByNumber(iAttachNumber);
@@ -2736,7 +2736,7 @@ static bool FnSetAnimationWeight(C4Object *Obj, Nillable<int> iAnimationNumber, 
 
 static Nillable<int> FnAttachMesh(C4Object *Obj, C4PropList* Mesh, C4String * szParentBone, C4String * szChildBone, C4ValueArray * Transformation, int Flags, int AttachNumber)
 {
-	if (!Obj->pMeshInstance)
+	if (!Obj->GetMeshInstance())
 	{
 		return C4Void();
 	}
@@ -2755,11 +2755,11 @@ static Nillable<int> FnAttachMesh(C4Object *Obj, C4PropList* Mesh, C4String * sz
 	C4Object* pObj = Mesh->GetObject();
 	if (pObj)
 	{
-		if (!pObj->pMeshInstance)
+		if (!pObj->GetMeshInstance())
 		{
 			return C4Void();
 		}
-		attach = Obj->pMeshInstance->AttachMesh(*pObj->pMeshInstance, std::make_unique<C4MeshDenumerator>(pObj), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, false, AttachNumber);
+		attach = Obj->GetMeshInstance()->AttachMesh(*pObj->GetMeshInstance(), std::make_unique<C4MeshDenumerator>(pObj), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, false, AttachNumber);
 	}
 	else
 	{
@@ -2772,7 +2772,7 @@ static Nillable<int> FnAttachMesh(C4Object *Obj, C4PropList* Mesh, C4String * sz
 		{
 			return C4Void();
 		}
-		attach = Obj->pMeshInstance->AttachMesh(*pDef->Graphics.Mesh, std::make_unique<C4MeshDenumerator>(pDef), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, AttachNumber);
+		attach = Obj->GetMeshInstance()->AttachMesh(*pDef->Graphics.Mesh, std::make_unique<C4MeshDenumerator>(pDef), szParentBone->GetData(), szChildBone->GetData(), trans, Flags, AttachNumber);
 		if (attach)
 		{
 			attach->Child->SetFaceOrderingForClrModulation(Obj->ColorMod);
@@ -2788,20 +2788,20 @@ static Nillable<int> FnAttachMesh(C4Object *Obj, C4PropList* Mesh, C4String * sz
 
 static bool FnDetachMesh(C4Object *Obj, long iAttachNumber)
 {
-	if (!Obj || !Obj->pMeshInstance)
+	if (!Obj || !Obj->GetMeshInstance())
 	{
 		return false;
 	}
-	return Obj->pMeshInstance->DetachMesh(iAttachNumber);
+	return Obj->GetMeshInstance()->DetachMesh(iAttachNumber);
 }
 
 static bool FnSetAttachBones(C4Object *Obj, long iAttachNumber, Nillable<C4String*> szParentBone, Nillable<C4String*> szChildBone)
 {
-	if (!Obj || !Obj->pMeshInstance)
+	if (!Obj || !Obj->GetMeshInstance())
 	{
 		return false;
 	}
-	StdMeshInstance::AttachedMesh* attach = Obj->pMeshInstance->GetAttachedMeshByNumber(iAttachNumber);
+	StdMeshInstance::AttachedMesh* attach = Obj->GetMeshInstance()->GetAttachedMeshByNumber(iAttachNumber);
 	if (!attach)
 	{
 		return false;
@@ -2830,7 +2830,7 @@ static bool FnSetAttachBones(C4Object *Obj, long iAttachNumber, Nillable<C4Strin
 
 static bool FnSetAttachTransform(C4Object *Obj, long iAttachNumber, C4ValueArray* Transformation)
 {
-	if (!Obj || !Obj->pMeshInstance)
+	if (!Obj || !Obj->GetMeshInstance())
 	{
 		return false;
 	}
@@ -2838,7 +2838,7 @@ static bool FnSetAttachTransform(C4Object *Obj, long iAttachNumber, C4ValueArray
 	{
 		return false;
 	}
-	StdMeshInstance::AttachedMesh* attach = Obj->pMeshInstance->GetAttachedMeshByNumber(iAttachNumber);
+	StdMeshInstance::AttachedMesh* attach = Obj->GetMeshInstance()->GetAttachedMeshByNumber(iAttachNumber);
 	if (!attach)
 	{
 		return false;
@@ -2884,11 +2884,11 @@ static Nillable<C4ValueArray*> FnGetBoneNames(C4PropList * _this) {
 	else
 	{
 		// Called in object context: Use current object mesh
-		if (!obj->pMeshInstance)
+		if (!obj->GetMeshInstance())
 		{
 			return C4Void();
 		}
-		const StdMeshSkeleton & skeleton = obj->pMeshInstance->GetMesh().GetSkeleton();
+		const StdMeshSkeleton & skeleton = obj->GetMeshInstance()->GetMesh().GetSkeleton();
 		const std::function<C4Value(size_t i)> fnGetBoneName = [&skeleton](size_t i = 0) { return C4VString(skeleton.GetBone(i).Name); };
 		return fnMakeC4ValueArray(skeleton.GetNumBones(), fnGetBoneName);;
 	}
@@ -2920,26 +2920,26 @@ static Nillable<C4String*> FnGetMeshMaterial(C4PropList * _this, int iSubMesh)
 	else
 	{
 		// Called in object context: Get material of mesh instance
-		if (!Obj->pMeshInstance)
+		if (!Obj->GetMeshInstance())
 		{
 			return C4Void();
 		}
-		if (iSubMesh < 0 || (unsigned int)iSubMesh >= Obj->pMeshInstance->GetNumSubMeshes())
+		if (iSubMesh < 0 || (unsigned int)iSubMesh >= Obj->GetMeshInstance()->GetNumSubMeshes())
 		{
 			return C4Void();
 		}
-		StdSubMeshInstance& submesh = Obj->pMeshInstance->GetSubMesh(iSubMesh);
+		StdSubMeshInstance& submesh = Obj->GetMeshInstance()->GetSubMesh(iSubMesh);
 		return String(submesh.GetMaterial().Name.c_str());
 	}
 }
 
 static bool FnSetMeshMaterial(C4Object *Obj, C4String* Material, int iSubMesh)
 {
-	if (!Obj || !Obj->pMeshInstance)
+	if (!Obj || !Obj->GetMeshInstance())
 	{
 		return false;
 	}
-	if (iSubMesh < 0 || (unsigned int)iSubMesh >= Obj->pMeshInstance->GetNumSubMeshes())
+	if (iSubMesh < 0 || (unsigned int)iSubMesh >= Obj->GetMeshInstance()->GetNumSubMeshes())
 	{
 		return false;
 	}
@@ -2954,7 +2954,7 @@ static bool FnSetMeshMaterial(C4Object *Obj, C4String* Material, int iSubMesh)
 		return false;
 	}
 
-	Obj->pMeshInstance->SetMaterial(iSubMesh, *material);
+	Obj->GetMeshInstance()->SetMaterial(iSubMesh, *material);
 	return true;
 }
 
@@ -2967,11 +2967,11 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 		return false;
 	}
 	// Get bone
-	if(!Obj->pMeshInstance)
+	if(!Obj->GetMeshInstance())
 	{
 		return false;
 	}
-	const StdMesh& mesh = Obj->pMeshInstance->GetMesh();
+	const StdMesh& mesh = Obj->GetMeshInstance()->GetMesh();
 	const StdMeshBone* bone = mesh.GetSkeleton().GetBoneByName(szBoneName->GetData());
 	if (!bone)
 	{
@@ -2985,8 +2985,8 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 	}
 #ifndef USE_CONSOLE
 	// Get transform
-	Obj->pMeshInstance->UpdateBoneTransforms();
-	const StdMeshMatrix transform = Obj->pMeshInstance->GetBoneTransform(bone->Index) * StdMeshMatrix::Transform(bone->Transformation);
+	Obj->GetMeshInstance()->UpdateBoneTransforms();
+	const StdMeshMatrix transform = Obj->GetMeshInstance()->GetBoneTransform(bone->Index) * StdMeshMatrix::Transform(bone->Transformation);
 	// Get offset and direction
 	StdMeshVector x, dir;
 	if (Pos)
@@ -3054,8 +3054,8 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 	v2.x = box.x2;
 	v2.y = box.y2;
 	v2.z = box.z2;
-	const float tx = fixtof(Obj->fix_x) + Obj->Def->Shape.GetX();
-	const float ty = fixtof(Obj->fix_y) + Obj->Def->Shape.GetY();
+	const float tx = fixtof(Obj->GetFixedX()) + Obj->Def->Shape.GetX();
+	const float ty = fixtof(Obj->GetFixedY()) + Obj->Def->Shape.GetY();
 	const float twdt = Obj->Def->Shape.Wdt;
 	const float thgt = Obj->Def->Shape.Hgt;
 	const float rx = -std::min(v1.x,v2.x) / fabs(v2.x - v1.x);
@@ -3066,19 +3066,19 @@ static bool FnCreateParticleAtBone(C4Object* Obj, C4String* szName, C4String* sz
 	x.y += dy;
 	// This was added in the block before and could also just be removed from tx/ty.
 	// However, the block would no longer be equal to where it came from.
-	x.x -= fixtof(Obj->fix_x);
-	x.y -= fixtof(Obj->fix_y);
+	x.x -= fixtof(Obj->GetFixedX());
+	x.y -= fixtof(Obj->GetFixedY());
 	// Finally, apply DrawTransform to the world coordinates,
 	// and incorporate object rotation into the transformation
 	C4DrawTransform draw_transform;
 	if (Obj->pDrawTransform)
 	{
-		draw_transform.SetTransformAt(*Obj->pDrawTransform, fixtof(Obj->fix_x), fixtof(Obj->fix_y));
-		draw_transform.Rotate(fixtof(Obj->fix_r), 0.0f, 0.0f);
+		draw_transform.SetTransformAt(*Obj->pDrawTransform, fixtof(Obj->GetFixedX()), fixtof(Obj->GetFixedY()));
+		draw_transform.Rotate(fixtof(Obj->GetFixedR()), 0.0f, 0.0f);
 	}
 	else
 	{
-		draw_transform.SetRotate(fixtof(Obj->fix_r), 0.0f, 0.0f);
+		draw_transform.SetRotate(fixtof(Obj->GetFixedR()), 0.0f, 0.0f);
 	}
 
 	StdMeshMatrix DrawTransform;

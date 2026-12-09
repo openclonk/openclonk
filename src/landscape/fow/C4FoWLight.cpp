@@ -27,8 +27,8 @@
 #include "player/C4Player.h"
 
 C4FoWLight::C4FoWLight(C4Object *pObj)
-	: iX(fixtoi(pObj->fix_x)),
-	  iY(fixtoi(pObj->fix_y)),
+	: iX(pObj->GetX()),
+	  iY(pObj->GetY()),
 	  iReach(pObj->lightRange),
 	  iFadeout(pObj->lightFadeoutRange),
 	  iSize(20), gBright(0.5), colorR(1.0), colorG(1.0), colorB(1.0),
@@ -97,7 +97,7 @@ void C4FoWLight::SetColor(uint32_t iValue)
 void C4FoWLight::Update(C4Rect Rec)
 {
 	// Update position from object.
-	int32_t iNX = fixtoi(pObj->fix_x), iNY = fixtoi(pObj->fix_y);
+	int32_t iNX = pObj->GetX(), iNY = pObj->GetY();
 	// position may be affected by LightOffset property
 	C4ValueArray *light_offset = pObj->GetPropertyArray(P_LightOffset);
 	if (light_offset)

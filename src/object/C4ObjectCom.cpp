@@ -223,15 +223,8 @@ bool ObjectActionCornerScale(C4Object *cObj)
 	}
 	cObj->xdir = 0;
 	cObj->ydir = 0;
-	if (cObj->Action.Dir == DIR_Left)
-	{
-		cObj->fix_x -= itofix(iRangeX);
-	}
-	else
-	{
-		cObj->fix_x += itofix(iRangeX);
-	}
-	cObj->fix_y -= itofix(iRangeY);
+	const C4Real dx = (cObj->Action.Dir == DIR_Left) ? -itofix(iRangeX) : itofix(iRangeX);
+	cObj->ForcePosition(cObj->GetFixedX() + dx, cObj->GetFixedY() - itofix(iRangeY));
 	return true;
 }
 
@@ -312,8 +305,8 @@ bool ObjectComJump(C4Object *cObj) // by ObjectComUp, ExecCMDFMoveTo, FnJump
 	{
 		TXDir = +iPhysicalWalk;
 	}
-	C4Real x = cObj->fix_x;
-	C4Real y = cObj->fix_y;
+	C4Real x = cObj->GetFixedX();
+	C4Real y = cObj->GetFixedY();
 	// Find bottom-most vertex, correct starting position for simulation
 	int32_t iBtmVtx = cObj->Shape.GetBottomVertex();
 	if (iBtmVtx != -1)

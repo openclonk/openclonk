@@ -734,31 +734,31 @@ void C4Object::GetViewPos(float & riX, float & riY, float tx, float ty, const C4
 float C4Object::GetRenderX() const
 {
 	const float curr = fixtof(fix_x);
-	if (!interp_valid) return curr;
+	if (!interp.valid) return curr;
 	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
-	return prev_x + (curr - prev_x) * alpha;
+	return interp.prev_x + (curr - interp.prev_x) * alpha;
 }
 
 float C4Object::GetRenderY() const
 {
 	const float curr = fixtof(fix_y);
-	if (!interp_valid) return curr;
+	if (!interp.valid) return curr;
 	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
-	return prev_y + (curr - prev_y) * alpha;
+	return interp.prev_y + (curr - interp.prev_y) * alpha;
 }
 
 float C4Object::GetRenderR() const
 {
 	const float curr = fixtof(fix_r);
-	if (!interp_valid) return curr;
+	if (!interp.valid) return curr;
 	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
-	float delta = std::fmod(curr - prev_r + 180.0f, 360.0f);
+	float delta = std::fmod(curr - interp.prev_r + 180.0f, 360.0f);
 	if (delta < 0.0f) delta += 360.0f;
 	delta -= 180.0f;
-	return prev_r + delta * alpha;
+	return interp.prev_r + delta * alpha;
 }
 
 bool C4Object::GetDrawPosition(const C4TargetFacet & cgo,
@@ -908,6 +908,43 @@ bool C4Object::RemoveGraphicsOverlay(int32_t iOverlayID)
 	}
 	// no match found
 	return false;
+}
+
+void C4Object::RemoveGraphicsOverlaysFor(const C4DefGraphics *pGfx)
+{
+	if (!pGfx) return;
+	for (;;)
+	{
+		C4GraphicsOverlay *pOverlay;
+		for (pOverlay = pGfxOverlay; pOverlay; pOverlay = pOverlay->GetNext())
+			if (pOverlay->GetGfx() == pGfx)
+			{
+				RemoveGraphicsOverlay(pOverlay->GetID());
+				break;
+			}
+		if (!pOverlay) break;
+	}
+}
+
+void C4Object::OnGraphicsDestroyed(const C4DefGraphics *pDestroyedGfx, bool fAllowDefaultFallback)
+{
+	if (!pDestroyedGfx) return;
+	if (pGraphics == pDestroyedGfx)
+	{
+		if (pMeshInstance)
+		{
+			// Mesh has already been unloaded; remove the object and clear both fields together.
+			AssignRemoval();
+			pMeshInstance.reset();
+			pGraphics = nullptr;
+		}
+		else if (!fAllowDefaultFallback || !SetGraphics())
+		{
+			AssignRemoval();
+			pGraphics = nullptr;
+		}
+	}
+	RemoveGraphicsOverlaysFor(pDestroyedGfx);
 }
 
 bool C4Object::HasGraphicsOverlayRecursion(const C4Object *pCheckObj) const

@@ -422,7 +422,7 @@ void C4Command::MoveTo()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_FLOAT:
 	{
-		C4Real dx = itofix(Tx._getInt()) - cObj->fix_x, dy = itofix(Ty) - cObj->fix_y;
+		C4Real dx = itofix(Tx._getInt()) - cObj->GetFixedX(), dy = itofix(Ty) - cObj->GetFixedY();
 		// normalize
 		C4Real dScale = C4REAL100(cObj->GetAction()->GetPropertyInt(P_Speed)) / std::max(Abs(dx), Abs(dy));
 		dx *= dScale; dy *= dScale;

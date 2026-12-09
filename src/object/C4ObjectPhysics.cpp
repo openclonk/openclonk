@@ -323,7 +323,7 @@ void C4Object::SetRotation(int32_t new_rotation)
 	delta -= 180.0f;
 	if (std::abs(delta) > 90.0f)
 	{
-		prev_r = static_cast<float>(new_rotation);
+		interp.SnapRotation(static_cast<float>(new_rotation));
 	}
 	// Update face
 	UpdateFace(true);
