@@ -97,6 +97,7 @@ void PrintGroupInternals(C4Group &grp, int indent_level = 0)
 	const C4GroupHeader &head = grp.GetHeader();
 	int indent = indent_level * 4;
 
+	printf("%*sFormat: %s\n", indent, "", grp.IsZip() ? "ZIP" : "C4Group");
 	printf("%*sHead.id: '%s'\n", indent, "", head.Id);
 	printf("%*sHead.Ver1: %d\n", indent, "", head.Ver1);
 	printf("%*sHead.Ver2: %d\n", indent, "", head.Ver2);
@@ -182,16 +183,18 @@ bool ProcessGroup(const char *FilenamePar)
 							iArg++;
 						}
 						break;
-						// Pack
+						// Pack (-p for legacy C4Group, -pz for canonical ZIP)
 					case 'p':
-						Log("Packing...");
+					{
+						const bool pack_zip = (argv[iArg][2] == 'z');
+						Log(pack_zip ? "Packing (ZIP)..." : "Packing...");
 						// Close
 						if (!hGroup.Close())
 						{
 							fprintf(stderr, "Closing failed: %s\n", hGroup.GetError());
 						}
 						// Pack
-						else if (!C4Group_PackDirectory(szFilename))
+						else if (!(pack_zip ? C4Group_PackDirectoryZip(szFilename) : C4Group_PackDirectory(szFilename)))
 						{
 							fprintf(stderr, "Pack failed\n");
 						}
@@ -201,15 +204,18 @@ bool ProcessGroup(const char *FilenamePar)
 							fprintf(stderr, "Reopen failed: %s\n", hGroup.GetError());
 						}
 						break;
-						// Pack To
+					}
+						// Pack To (-t for legacy C4Group, -tz for canonical ZIP)
 					case 't':
+					{
+						const bool pack_zip = (argv[iArg][2] == 'z');
 						if ((iArg + 1 >= argc))
 						{
 							fprintf(stderr, "Pack failed: too few arguments\n");
 							break;
 						}
 						++iArg;
-						Log("Packing...");
+						Log(pack_zip ? "Packing (ZIP)..." : "Packing...");
 						// Close
 						if (!hGroup.Close())
 						{
@@ -221,7 +227,7 @@ bool ProcessGroup(const char *FilenamePar)
 							break;
 						}
 						// Pack
-						else if (!C4Group_PackDirectoryTo(szFilename, argv[iArg]))
+						else if (!(pack_zip ? C4Group_PackDirectoryToZip(szFilename, argv[iArg]) : C4Group_PackDirectoryTo(szFilename, argv[iArg])))
 						{
 							fprintf(stderr, "Pack failed\n");
 							break;
@@ -234,6 +240,7 @@ bool ProcessGroup(const char *FilenamePar)
 							fprintf(stderr, "Reopen failed: %s\n", hGroup.GetError());
 						}
 						break;
+					}
 						// Unpack
 					case 'u':
 						LogF("Unpacking...");
@@ -548,8 +555,8 @@ int main(int argc, char *argv[])
 		printf("Commands: -l List\n");
 		printf("          -x Explode\n");
 		printf("          -u Unpack\n");
-		printf("          -p Pack\n");
-		printf("          -t [filename] Pack To\n");
+		printf("          -p Pack (-pz Pack as canonical ZIP)\n");
+		printf("          -t [filename] Pack To (-tz [filename] Pack To canonical ZIP)\n");
 		printf("          -y [ppid] Apply update (waiting for ppid to terminate first)\n");
 		printf("          -g [source] [target] [title] Make update\n");
 		printf("          -s Sort\n");

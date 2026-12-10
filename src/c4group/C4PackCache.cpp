@@ -9,6 +9,7 @@
 
 #include "C4Include.h"
 #include "c4group/C4PackCache.h"
+#include "c4group/C4ZipArchive.h"
 
 #include <algorithm>
 #include <atomic>
@@ -465,4 +466,5 @@ void C4PackCache::Shutdown()
 		st.started_roots.clear();
 	}
 	st.total_bytes.store(0, std::memory_order_relaxed);
+	C4ZipArchive::ClearCache();
 }

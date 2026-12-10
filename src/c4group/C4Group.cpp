@@ -22,10 +22,77 @@
 #include "C4Include.h"
 #include "c4group/C4Group.h"
 #include "c4group/C4PackCache.h"
+#include "c4group/C4ZipArchive.h"
 
 #include "c4group/C4Components.h"
 #include "lib/C4InputValidation.h"
 #include <zlib.h>
+
+#ifdef _WIN32
+#include "platform/C4windowswrapper.h"
+#endif
+
+namespace
+{
+	bool HasC4GroupExtension(const std::string &name)
+	{
+		const char *ext = GetExtension(name.c_str());
+		if (!ext || !*ext) return false;
+		return SEqualNoCase(ext, "ocs") || SEqualNoCase(ext, "ocd") || SEqualNoCase(ext, "ocf")
+			|| SEqualNoCase(ext, "ocg") || SEqualNoCase(ext, "ocp") || SEqualNoCase(ext, "ocr")
+			|| SEqualNoCase(ext, "ocu");
+	}
+
+	bool IsLegacyC4GroupMagic(const uint8_t *data, size_t size)
+	{
+		return data && size >= 2 &&
+		       ((data[0] == 0x1eu && data[1] == 0x8cu) || (data[0] == 0x1fu && data[1] == 0x8bu));
+	}
+
+	bool GunzipC4GroupBlob(const std::vector<uint8_t> &src, std::vector<uint8_t> &dst)
+	{
+		if (!IsLegacyC4GroupMagic(src.data(), src.size())) return false;
+		std::vector<uint8_t> gz = src;
+		gz[0] = 0x1fu;
+		gz[1] = 0x8bu;
+
+		z_stream zs{};
+		if (inflateInit2(&zs, 16 + MAX_WBITS) != Z_OK) return false;
+		zs.next_in = gz.data();
+		zs.avail_in = static_cast<uInt>(gz.size());
+		dst.clear();
+		constexpr size_t kChunk = 65536;
+		constexpr size_t kMaxOut = 256u * 1024u * 1024u;
+		int ret = Z_OK;
+		while (ret != Z_STREAM_END)
+		{
+			const size_t prev = dst.size();
+			if (prev >= kMaxOut) { inflateEnd(&zs); dst.clear(); return false; }
+			dst.resize(prev + kChunk);
+			zs.next_out = dst.data() + prev;
+			zs.avail_out = static_cast<uInt>(kChunk);
+			ret = inflate(&zs, Z_NO_FLUSH);
+			dst.resize(prev + (kChunk - zs.avail_out));
+			if (ret != Z_OK && ret != Z_STREAM_END)
+			{
+				inflateEnd(&zs);
+				dst.clear();
+				return false;
+			}
+		}
+		inflateEnd(&zs);
+		return true;
+	}
+
+	bool AtomicReplaceFile(const char *src_temp, const char *dst_target)
+	{
+#ifdef _WIN32
+		return MoveFileExW(GetWideChar(src_temp), GetWideChar(dst_target), MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+		return std::rename(src_temp, dst_target) == 0;
+#endif
+	}
+}
 
 
 //------------------------------ File Sort Lists -------------------------------------------
@@ -239,6 +306,8 @@ bool C4Group_MoveItem(const char *source, const char *target, bool no_sorting)
 	// Source and target are simple items
 	if (ItemExists(source) && CreateItem(target_path.c_str()))
 	{
+		C4ZipArchive::InvalidateCache(source);
+		C4ZipArchive::InvalidateCache(target_path.c_str());
 		// erase test file, because it may block moving a directory
 		EraseItem(target_path.c_str());
 		return MoveItem(source, target_path.c_str());
@@ -293,6 +362,7 @@ bool C4Group_DeleteItem(const char *item_name, bool do_recycle)
 	// simple item?
 	if (ItemExists(item_name))
 	{
+		C4ZipArchive::InvalidateCache(item_name);
 		if (do_recycle)
 		{
 			return EraseItemSafe(item_name);
@@ -420,6 +490,37 @@ bool C4Group_PackDirectory(const char *filename)
 	return EraseDirectory(temp_filename2.c_str());
 }
 
+bool C4Group_PackDirectoryToZip(const char *filename, const char *to_filename)
+{
+	return C4Zip_PackDirectoryTo(filename, to_filename, C4Group_ProcessCallback);
+}
+
+bool C4Group_PackDirectoryZip(const char *filename)
+{
+	std::string temp_filename(filename);
+	MakeTempFilename(&temp_filename);
+
+	if (!C4Group_PackDirectoryToZip(filename, temp_filename.c_str()))
+	{
+		return false;
+	}
+
+	std::string temp_filename2(filename);
+	MakeTempFilename(&temp_filename2);
+	if (!RenameFile(filename, temp_filename2.c_str()))
+	{
+		EraseFile(temp_filename.c_str());
+		return false;
+	}
+	if (!RenameFile(temp_filename.c_str(), filename))
+	{
+		RenameFile(temp_filename2.c_str(), filename);
+		EraseFile(temp_filename.c_str());
+		return false;
+	}
+	return EraseDirectory(temp_filename2.c_str());
+}
+
 bool C4Group_UnpackDirectory(const char *filename)
 {
 	// Already unpacked: success
@@ -468,6 +569,7 @@ bool C4Group_UnpackDirectory(const char *filename)
 
 	// Close group
 	group.Close();
+	C4ZipArchive::InvalidateCache(filename);
 
 	// Rename group file
 	std::string temp_filename(filename);
@@ -593,6 +695,12 @@ struct C4Group::P
 	uint8_t *pInMemEntry = nullptr;
 	size_t iInMemEntrySize = 0; // for reading from entries prefetched into memory
 	std::shared_ptr<const std::vector<uint8_t>> CachedEntryBuf;
+	// ZIP archive backing (when SourceType == ST_Packed && IsZip)
+	std::shared_ptr<C4ZipArchive> ZipArchive;
+	std::string ZipPrefix; // "" for archive root, or "SubDir/" for prefix child view
+	bool IsZip = false;
+	// Gunzipped legacy C4Group blob when a legacy group is nested as a file inside a ZIP
+	std::shared_ptr<const std::vector<uint8_t>> LegacyMemBlob;
 #ifdef _DEBUG
 	std::string sPrevAccessedEntry;
 #endif
@@ -781,6 +889,20 @@ bool C4Group::OpenReal(const char *filename)
 
 bool C4Group::OpenRealGrpFile()
 {
+	// Auto-detect ZIP archive format by magic bytes
+	if (C4ZipArchive::IsZipFile(GetName()))
+	{
+		std::string zip_err;
+		auto zip = C4ZipArchive::OpenCached(GetName(), &zip_err);
+		if (!zip)
+		{
+			return Error(zip_err.empty() ? "OpenRealGrpFile: Invalid ZIP archive" : zip_err.c_str());
+		}
+		p->ZipArchive = std::move(zip);
+		p->ZipPrefix.clear();
+		p->IsZip = true;
+		return PopulateEntriesFromZip();
+	}
 
 	// Open StdFile
 	if (!p->StdFile.Open(GetName(), true))
@@ -835,6 +957,65 @@ bool C4Group::OpenRealGrpFile()
 		}
 	}
 
+	return true;
+}
+
+bool C4Group::PopulateEntriesFromZip()
+{
+	if (!p->ZipArchive)
+	{
+		return Error("PopulateEntriesFromZip: No ZIP archive");
+	}
+	Head.Entries = 0;
+	const auto &children = p->ZipArchive->ListChildren(p->ZipPrefix);
+	C4GroupEntry *tail = p->FirstEntry;
+	while (tail && tail->Next) tail = tail->Next;
+
+	for (const C4ZipArchive::ChildEntry &child : children)
+	{
+		std::string entryname = child.name;
+		EnsureUnicode(entryname);
+		C4InVal::ValidateFilename(&entryname[0], entryname.size());
+		entryname.resize(std::strlen(entryname.c_str()));
+
+		// Mark nested packed group files (.ocs/.ocd/.ocf/.ocg/...) inside a ZIP as ChildGroup
+		bool is_child_group = child.is_dir;
+		if (!is_child_group && child.entry_index >= 0 && child.uncompressed_size >= 4 && HasC4GroupExtension(child.name))
+		{
+			uint8_t hdr[4] = {};
+			size_t got = 0;
+			if (p->ZipArchive->PeekEntryHeaderBytes(child.entry_index, hdr, sizeof(hdr), got))
+			{
+				if (C4ZipArchive::IsZipMagic(hdr, got) || IsLegacyC4GroupMagic(hdr, got))
+				{
+					is_child_group = true;
+				}
+			}
+		}
+
+		if (!AddEntry(C4GroupEntry::C4GRES_InGroup,
+		              is_child_group,
+		              child.name.c_str(),
+		              static_cast<long>(child.uncompressed_size),
+		              entryname.c_str(),
+		              nullptr,
+		              false,
+		              false,
+		              child.is_executable))
+		{
+			return Error("PopulateEntriesFromZip: Cannot add entry");
+		}
+		if (!tail) tail = p->FirstEntry;
+		while (tail && tail->Next) tail = tail->Next;
+		if (tail)
+		{
+			tail->ZipEntryIndex = child.entry_index;
+			if (child.is_dir)
+			{
+				tail->ZipSourcePrefix = p->ZipPrefix + child.name + "/";
+			}
+		}
+	}
 	return true;
 }
 
@@ -1042,6 +1223,11 @@ bool C4Group::Close()
 
 bool C4Group::Save(bool reopen)
 {
+	if (p->IsZip)
+	{
+		return SaveZip(reopen);
+	}
+
 	std::string temp_filename;
 	std::string group_filename;
 
@@ -1180,6 +1366,221 @@ bool C4Group::Save(bool reopen)
 	return true;
 }
 
+bool C4Group::SaveZip(bool reopen)
+{
+	// A ZIP child of an unpacked folder is a real file on disk at GetFullName(),
+	// so save it atomically on disk instead of passing it through Mother->Add() (which gzips child groups).
+	const bool save_to_disk = (!p->Mother || p->Mother->p->SourceType == P::ST_Unpacked);
+	std::string group_filename = save_to_disk ? GetFullName() : GetName();
+	std::string unpacked_mother_dir = (p->Mother && p->Mother->p->SourceType == P::ST_Unpacked) ? p->Mother->GetName() : "";
+	std::string temp_filename;
+	std::vector<std::string> disk_files_to_delete;
+
+	{
+		C4ZipWriter writer;
+
+		auto add_zip_subtree = [&](const std::shared_ptr<C4ZipArchive> &src_zip,
+		                           const std::string &src_prefix,
+		                           const std::string &dst_prefix) -> bool
+		{
+			bool added_any = false;
+			const auto &entries = src_zip->Entries();
+			for (int i = 0; i < static_cast<int>(entries.size()); ++i)
+			{
+				const auto &e = entries[static_cast<size_t>(i)];
+				if (src_prefix.empty() ||
+				    (e.path.size() > src_prefix.size() &&
+				     StartsWithNoCase(e.path, src_prefix)))
+				{
+					std::string rel = e.path.substr(src_prefix.size());
+					if (!writer.AddArchiveEntry(dst_prefix + rel, src_zip, i, e.is_executable))
+					{
+						return false;
+					}
+					added_any = true;
+				}
+			}
+			for (const std::string &dir : src_zip->EmptyDirs())
+			{
+				if (src_prefix.empty() ||
+				    (dir.size() > src_prefix.size() &&
+				     StartsWithNoCase(dir, src_prefix)))
+				{
+					std::string rel = dir.substr(src_prefix.size());
+					writer.AddEmptyDir(dst_prefix + rel);
+					added_any = true;
+				}
+			}
+			if (!added_any && !dst_prefix.empty())
+			{
+				writer.AddEmptyDir(dst_prefix);
+			}
+			return true;
+		};
+
+		for (C4GroupEntry *entry = p->FirstEntry; entry; entry = entry->Next)
+		{
+			if (entry->Status == C4GroupEntry::C4GRES_Deleted)
+			{
+				continue;
+			}
+			switch (entry->Status)
+			{
+			case C4GroupEntry::C4GRES_InGroup:
+				if (!p->ZipArchive)
+				{
+					return Error("SaveZip: Missing backing ZIP archive");
+				}
+				if (entry->ChildGroup && entry->ZipEntryIndex < 0)
+				{
+					std::string src_prefix = !entry->ZipSourcePrefix.empty()
+						? entry->ZipSourcePrefix
+						: (p->ZipPrefix + entry->FileName + "/");
+					std::string dst_prefix = std::string(entry->FileName) + "/";
+					if (!add_zip_subtree(p->ZipArchive, src_prefix, dst_prefix))
+					{
+						return Error("SaveZip: Cannot copy child prefix");
+					}
+				}
+				else if (entry->ZipEntryIndex >= 0)
+				{
+					if (!writer.AddArchiveEntry(entry->FileName, p->ZipArchive, entry->ZipEntryIndex, !!entry->Executable))
+					{
+						return Error("SaveZip: Cannot add existing entry");
+					}
+				}
+				break;
+
+			case C4GroupEntry::C4GRES_OnDisk:
+				if (DirectoryExists(entry->DiskPath.c_str()))
+				{
+					if (!writer.AddDirectoryTree(entry->DiskPath.c_str(), entry->FileName))
+					{
+						return Error("SaveZip: Cannot add directory tree");
+					}
+				}
+				else if (entry->ChildGroup && C4ZipArchive::IsZipFile(entry->DiskPath.c_str()))
+				{
+					auto child_zip = C4ZipArchive::Open(entry->DiskPath.c_str());
+					if (!child_zip || !add_zip_subtree(child_zip, "", std::string(entry->FileName) + "/"))
+					{
+						return Error("SaveZip: Cannot flatten child ZIP");
+					}
+				}
+				else
+				{
+					if (!writer.AddDiskFile(entry->FileName, entry->DiskPath, !!entry->Executable))
+					{
+						return Error("SaveZip: Cannot add disk file");
+					}
+				}
+				if (entry->DeleteOnDisk)
+				{
+					disk_files_to_delete.push_back(entry->DiskPath);
+				}
+				break;
+
+			case C4GroupEntry::C4GRES_InMemory:
+				if (entry->ChildGroup && entry->MemoryBuffer && C4ZipArchive::IsZipMagic(entry->MemoryBuffer, static_cast<size_t>(entry->Size)))
+				{
+					std::vector<uint8_t> child_bytes(entry->MemoryBuffer, entry->MemoryBuffer + entry->Size);
+					auto child_zip = C4ZipArchive::OpenFromMemory(std::move(child_bytes));
+					if (!child_zip || !add_zip_subtree(child_zip, "", std::string(entry->FileName) + "/"))
+					{
+						return Error("SaveZip: Cannot flatten in-memory child ZIP");
+					}
+				}
+				else
+				{
+					std::vector<uint8_t> data;
+					if (entry->Size > 0 && entry->MemoryBuffer)
+					{
+						data.assign(entry->MemoryBuffer, entry->MemoryBuffer + entry->Size);
+					}
+					if (!writer.AddMemoryEntry(entry->FileName, std::move(data), !!entry->Executable))
+					{
+						return Error("SaveZip: Cannot add in-memory entry");
+					}
+				}
+				break;
+
+			default:
+				return Error("SaveZip: Unknown entry status");
+			}
+		}
+
+		std::function<bool(const char *, int)> progress_cb;
+		if (p->ProcessCallback)
+		{
+			auto cb = p->ProcessCallback;
+			progress_cb = [cb](const char *name, int pct) { return cb(name, pct); };
+		}
+
+		std::string zip_err;
+		if (!save_to_disk)
+		{
+			std::vector<uint8_t> mem_zip;
+			if (!writer.WriteToMemory(mem_zip, progress_cb, &zip_err))
+			{
+				return Error(zip_err.empty() ? "SaveZip: Failed writing child ZIP" : zip_err.c_str());
+			}
+			for (const std::string &del_path : disk_files_to_delete)
+			{
+				EraseItem(del_path.c_str());
+			}
+			StdBuf buffer;
+			buffer.Copy(mem_zip.data(), mem_zip.size());
+			if (!p->Mother->Add(GetFilename(GetName()), buffer, true, true))
+			{
+				CloseExclusiveMother();
+				Clear();
+				return Error("SaveZip: Cannot move rewritten child data to mother");
+			}
+			Clear();
+			return true;
+		}
+
+		// Write temp file in the same directory as group_filename so AtomicReplaceFile stays on the same filesystem
+		temp_filename = group_filename;
+		MakeTempFilename(&temp_filename);
+		if (temp_filename == group_filename)
+		{
+			temp_filename += ".tmp";
+			MakeTempFilename(&temp_filename);
+		}
+
+		if (!writer.WriteToFile(temp_filename.c_str(), progress_cb, &zip_err))
+		{
+			return Error(zip_err.empty() ? "SaveZip: Failed writing ZIP file" : zip_err.c_str());
+		}
+	} // Destroy writer before Clear() so all shared_ptr<C4ZipArchive> handles are released!
+
+	for (const std::string &del_path : disk_files_to_delete)
+	{
+		EraseItem(del_path.c_str());
+	}
+
+	// Close backing archive handle & evict from cache before replacing file on disk (required on Windows)
+	Clear();
+	C4ZipArchive::InvalidateCache(group_filename.c_str());
+	if (!unpacked_mother_dir.empty())
+	{
+		C4PackCache::InvalidatePath(unpacked_mother_dir.c_str());
+	}
+
+	if (!AtomicReplaceFile(temp_filename.c_str(), group_filename.c_str()))
+	{
+		// Keep temp_filename intact on failure so data is not lost
+		return Error("SaveZip: Cannot replace group file");
+	}
+
+	if (reopen)
+	{
+		return OpenReal(group_filename.c_str());
+	}
+	return true;
+}
+
 void C4Group::Clear()
 {
 	if (p)
@@ -1240,9 +1641,11 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 		}
 
 		// Resort group if neccessary
-		// (The group might be renamed by adding, forcing a resort)
+		// (The group might be renamed by adding, forcing a resort; skip for ZIP children which are canonically sorted)
+		const bool is_zip_child = entry->ChildGroup && C4ZipArchive::IsZipFile(file_source.c_str());
 		bool has_temp_file = false;
 		if (entry->ChildGroup
+		&& !is_zip_child
 		&& !entry->NoSort
 		&& !SEqual(GetFilename(file_source.c_str()), entry->FileName))
 		{
@@ -1267,8 +1670,8 @@ bool C4Group::AppendEntry2StdFile(C4GroupEntry *entry, CStdFile &target)
 			SortGrp.Close();
 		}
 
-		// Append disk source to target file
-		if (!source.Open(file_source.c_str(), !!entry->ChildGroup))
+		// Append disk source to target file (open ZIP children raw; only legacy C4Group children are gzip-unwrapped)
+		if (!source.Open(file_source.c_str(), entry->ChildGroup && !is_zip_child))
 		{
 			return Error("AE2S: Cannot open on-disk file");
 		}
@@ -1594,6 +1997,27 @@ bool C4Group::AddEntryOnDisk(const char *filename,
 	{
 		// Ignore
 		if (C4Group_TestIgnore(filename)) return true;
+		if (p->IsZip)
+		{
+			if (!entry_name) entry_name = GetFilename(filename);
+			if (move)
+			{
+				if (!C4Group_TempPath.empty()) { temp_filename = C4Group_TempPath; temp_filename += GetFilename(filename); }
+				else temp_filename = filename;
+				MakeTempFilename(&temp_filename);
+				if (!MoveItem(filename, temp_filename.c_str())) return Error("AddEntryOnDisk: Move failure");
+				filename = temp_filename.c_str();
+			}
+			return AddEntry(C4GroupEntry::C4GRES_OnDisk,
+			                true,
+			                filename,
+			                0,
+			                entry_name,
+			                nullptr,
+			                move,
+			                false,
+			                false);
+		}
 		// Temp filename
 		if (!C4Group_TempPath.empty()) { temp_filename = C4Group_TempPath; temp_filename += GetFilename(filename); }
 		else temp_filename = filename;
@@ -1610,8 +2034,9 @@ bool C4Group::AddEntryOnDisk(const char *filename,
 	}
 
 	// Determine size
-	bool fIsGroup = !!C4Group_IsGroup(filename);
-	int size = fIsGroup ? UncompressedFileSize(filename) : FileSize(filename);
+	bool fIsZip = C4ZipArchive::IsZipFile(filename);
+	bool fIsGroup = fIsZip || !!C4Group_IsGroup(filename);
+	int size = (fIsGroup && !fIsZip) ? UncompressedFileSize(filename) : FileSize(filename);
 
 	// Determine executable bit (linux only)
 	bool is_executable = false;
@@ -1918,6 +2343,62 @@ bool C4Group::ExtractEntry(const char *filename, const char *destination)
 			return Error("Extract: Entry not found");
 		}
 
+		// ZIP-backed prefix directory: extract recursively as a directory on disk
+		if (p->IsZip && entry->ChildGroup && entry->Status == C4GroupEntry::C4GRES_InGroup && entry->ZipEntryIndex < 0)
+		{
+			if (!CreatePath(target_file_name.c_str()))
+			{
+				return Error("Extract: Cannot create target directory");
+			}
+			C4Group child;
+			if (!child.OpenAsChild(this, entry->FileName))
+			{
+				return Error("Extract: Cannot open child prefix");
+			}
+			child.SetStdOutput(p->LogToStdOutput);
+			bool ok = child.Extract("*", target_file_name.c_str());
+			child.Close();
+			if (!ok)
+			{
+				return Error("Extract: Failed extracting child directory");
+			}
+			break;
+		}
+
+		// ZIP-backed regular file: read directly from archive and write atomically
+		if (p->IsZip && entry->Status == C4GroupEntry::C4GRES_InGroup && entry->ZipEntryIndex >= 0)
+		{
+			std::vector<uint8_t> data;
+			std::string zip_err;
+			if (!p->ZipArchive || !p->ZipArchive->ReadEntry(entry->ZipEntryIndex, data, &zip_err))
+			{
+				return Error(zip_err.empty() ? "Extract: Cannot read ZIP entry" : zip_err.c_str());
+			}
+			temp_file_name = target_file_name;
+			MakeTempFilename(&temp_file_name);
+			if (!temp_file.Create(temp_file_name.c_str(), false, !!entry->Executable))
+			{
+				return Error("Extract: Cannot create target file");
+			}
+			if (!data.empty() && !temp_file.Write(data.data(), data.size()))
+			{
+				temp_file.Close();
+				EraseItem(temp_file_name.c_str());
+				return Error("Extract: Cannot write target file");
+			}
+			temp_file.Close();
+			if (FileExists(target_file_name.c_str()))
+			{
+				EraseItem(target_file_name.c_str());
+			}
+			if (!RenameItem(temp_file_name.c_str(), target_file_name.c_str()))
+			{
+				EraseItem(temp_file_name.c_str());
+				return Error("Extract: Cannot rename temporary file");
+			}
+			break;
+		}
+
 		// Create dummy file to reserve target file name
 		dummy.Create(target_file_name.c_str(), false);
 		dummy.Write("Dummy",5);
@@ -2013,6 +2494,159 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 		return true;
 	}
 
+	// Unpacked mother containing a ZIP file on disk: open directly with random access
+	if (p->Mother->p->SourceType == P::ST_Unpacked && C4ZipArchive::IsZipFile(path.c_str()))
+	{
+		std::string zip_err;
+		auto zip = C4ZipArchive::OpenCached(path.c_str(), &zip_err);
+		if (!zip)
+		{
+			CloseExclusiveMother();
+			Clear();
+			return Error(zip_err.empty() ? "OpenAsChild: Invalid ZIP file" : zip_err.c_str());
+		}
+		p->ZipArchive = std::move(zip);
+		p->ZipPrefix.clear();
+		p->IsZip = true;
+		p->SourceType = P::ST_Packed;
+		if (!PopulateEntriesFromZip())
+		{
+			CloseExclusiveMother();
+			Clear();
+			return false;
+		}
+		ResetSearch();
+		return true;
+	}
+
+	// ZIP-backed mother: O(1) prefix child view (no I/O, no decompression)
+	if (p->Mother->p->IsZip)
+	{
+		C4GroupEntry *zentry = p->Mother->GetEntry(GetName());
+		if (!zentry)
+		{
+			if (!do_create)
+			{
+				CloseExclusiveMother();
+				Clear();
+				return Error("OpenAsChild: Entry not in mother group");
+			}
+			p->SourceType = P::ST_Packed;
+			p->IsZip = true;
+			p->Modified = true;
+			return true;
+		}
+		p->FileName = zentry->FileName;
+		if (!zentry->ChildGroup)
+		{
+			CloseExclusiveMother();
+			Clear();
+			return Error("OpenAsChild: Is not a child group");
+		}
+		if (zentry->Status == C4GroupEntry::C4GRES_InGroup && zentry->ZipEntryIndex < 0)
+		{
+			p->ZipArchive = p->Mother->p->ZipArchive;
+			p->ZipPrefix = !zentry->ZipSourcePrefix.empty()
+				? zentry->ZipSourcePrefix
+				: (p->Mother->p->ZipPrefix + zentry->FileName + "/");
+			p->IsZip = true;
+			p->SourceType = P::ST_Packed;
+			if (!PopulateEntriesFromZip())
+			{
+				CloseExclusiveMother();
+				Clear();
+				return false;
+			}
+			ResetSearch();
+			return true;
+		}
+		if (zentry->Status == C4GroupEntry::C4GRES_InGroup && zentry->ZipEntryIndex >= 0 && p->Mother->p->ZipArchive)
+		{
+			std::vector<uint8_t> blob;
+			std::string zip_err;
+			if (!p->Mother->p->ZipArchive->ReadEntry(zentry->ZipEntryIndex, blob, &zip_err))
+			{
+				CloseExclusiveMother();
+				Clear();
+				return Error("OpenAsChild: Cannot read nested entry");
+			}
+			if (C4ZipArchive::IsZipMagic(blob.data(), blob.size()))
+			{
+				auto nested_zip = C4ZipArchive::OpenFromMemory(std::move(blob), &zip_err);
+				if (!nested_zip)
+				{
+					CloseExclusiveMother();
+					Clear();
+					return Error(zip_err.empty() ? "OpenAsChild: Invalid nested ZIP" : zip_err.c_str());
+				}
+				p->ZipArchive = std::move(nested_zip);
+				p->ZipPrefix.clear();
+				p->IsZip = true;
+				p->SourceType = P::ST_Packed;
+				if (!PopulateEntriesFromZip())
+				{
+					CloseExclusiveMother();
+					Clear();
+					return false;
+				}
+				ResetSearch();
+				return true;
+			}
+			// Nested gzipped legacy C4Group file stored inside a ZIP archive
+			if (IsLegacyC4GroupMagic(blob.data(), blob.size()))
+			{
+				auto raw = std::make_shared<std::vector<uint8_t>>();
+				if (!GunzipC4GroupBlob(blob, *raw) || raw->size() < sizeof(C4GroupHeader))
+				{
+					CloseExclusiveMother();
+					Clear();
+					return Error("OpenAsChild: Invalid nested legacy group");
+				}
+				std::memcpy(&Head, raw->data(), sizeof(C4GroupHeader));
+				MemScramble(reinterpret_cast<uint8_t *>(&Head), sizeof(C4GroupHeader));
+				if (!SEqual(Head.Id, C4GroupFileID) || Head.Ver1 != C4GroupFileVer1 || Head.Ver2 > C4GroupFileVer2 || Head.Entries < 0)
+				{
+					CloseExclusiveMother();
+					Clear();
+					return Error("OpenAsChild: Invalid nested legacy header");
+				}
+				const size_t file_entries = static_cast<size_t>(Head.Entries);
+				const size_t dir_end = sizeof(C4GroupHeader) + file_entries * sizeof(C4GroupEntryCore);
+				if (dir_end > raw->size())
+				{
+					CloseExclusiveMother();
+					Clear();
+					return Error("OpenAsChild: Truncated nested legacy directory");
+				}
+				Head.Entries = 0;
+				p->EntryOffset = static_cast<int>(dir_end);
+				for (size_t cnt = 0; cnt < file_entries; ++cnt)
+				{
+					C4GroupEntryCore corebuf;
+					std::memcpy(&corebuf, raw->data() + sizeof(C4GroupHeader) + cnt * sizeof(C4GroupEntryCore), sizeof(C4GroupEntryCore));
+					if (!AddEntry(C4GroupEntry::C4GRES_InGroup,
+					              !!corebuf.ChildGroup,
+					              corebuf.FileName,
+					              corebuf.Size,
+					              nullptr,
+					              nullptr,
+					              false,
+					              false,
+					              !!corebuf.Executable))
+					{
+						CloseExclusiveMother();
+						Clear();
+						return Error("OpenAsChild: Insufficient memory");
+					}
+				}
+				p->LegacyMemBlob = std::move(raw);
+				p->SourceType = P::ST_Packed;
+				ResetSearch();
+				return true;
+			}
+		}
+	}
+
 	// Get original entry name
 	C4GroupEntry *centry;
 	if ((centry = p->Mother->GetEntry(GetName())))
@@ -2047,7 +2681,50 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 		return Error("OpenAsChild: Is not a child group");
 	}
 
-	// Read header
+	// Read first 4 bytes to auto-detect nested ZIP archives inside legacy packed groups
+	uint8_t magic[4] = {};
+	if (size >= 4 && p->Mother->Read(magic, sizeof(magic)))
+	{
+		if (C4ZipArchive::IsZipMagic(magic, sizeof(magic)))
+		{
+			std::vector<uint8_t> blob(size);
+			std::memcpy(blob.data(), magic, sizeof(magic));
+			if (size > sizeof(magic) && !p->Mother->Read(blob.data() + sizeof(magic), size - sizeof(magic)))
+			{
+				CloseExclusiveMother();
+				Clear();
+				return Error("OpenAsChild: Entry reading error");
+			}
+			std::string zip_err;
+			auto nested_zip = C4ZipArchive::OpenFromMemory(std::move(blob), &zip_err);
+			if (!nested_zip)
+			{
+				CloseExclusiveMother();
+				Clear();
+				return Error(zip_err.empty() ? "OpenAsChild: Invalid nested ZIP" : zip_err.c_str());
+			}
+			p->ZipArchive = std::move(nested_zip);
+			p->ZipPrefix.clear();
+			p->IsZip = true;
+			p->SourceType = P::ST_Packed;
+			if (!PopulateEntriesFromZip())
+			{
+				CloseExclusiveMother();
+				Clear();
+				return false;
+			}
+			ResetSearch();
+			return true;
+		}
+	}
+	else
+	{
+		CloseExclusiveMother();
+		Clear();
+		return Error("OpenAsChild: Entry reading error");
+	}
+
+	// Read remaining legacy C4Group header
 	// Do not do size checks for packed subgroups of unpacked groups (there will be no entry),
 	//  because that would be the PACKED size which can actually be smaller than sizeof(C4GroupHeader)!
 	if (size < sizeof(C4GroupHeader) && centry)
@@ -2056,7 +2733,8 @@ bool C4Group::OpenAsChild(C4Group *mother, const char *entry_name, bool is_exclu
 		Clear();
 		return Error("OpenAsChild: Entry too small");
 	}
-	if (!p->Mother->Read(&Head, sizeof(C4GroupHeader)))
+	std::memcpy(&Head, magic, sizeof(magic));
+	if (!p->Mother->Read(reinterpret_cast<uint8_t *>(&Head) + sizeof(magic), sizeof(C4GroupHeader) - sizeof(magic)))
 	{
 		CloseExclusiveMother();
 		Clear();
@@ -2214,6 +2892,50 @@ bool C4Group::SetFilePtr2Entry(const char *entry_name, bool needs_to_be_a_group)
 		if ((!entry) || (entry->Status != C4GroupEntry::C4GRES_InGroup))
 		{
 			return false;
+		}
+		if (p->IsZip)
+		{
+			if (!p->ZipArchive || entry->ZipEntryIndex < 0)
+			{
+				return false;
+			}
+			static uint8_t kEmptyZipByte = 0;
+			// Zero-copy fast path for STORE entries in memory-mapped or in-memory ZIP archives
+			size_t view_size = 0;
+			if (const uint8_t *view = p->ZipArchive->GetStoredEntryView(entry->ZipEntryIndex, view_size))
+			{
+				p->CachedEntryBuf.reset();
+				p->pInMemEntry = view_size == 0 ? &kEmptyZipByte : const_cast<uint8_t *>(view);
+				p->iInMemEntrySize = view_size;
+				p->iCurrFileSize = view_size;
+				return true;
+			}
+			auto buf = std::make_shared<std::vector<uint8_t>>();
+			std::string zip_err;
+			if (!p->ZipArchive->ReadEntry(entry->ZipEntryIndex, *buf, &zip_err, /*verify_stored_crc=*/false))
+			{
+				return false;
+			}
+			p->CachedEntryBuf = std::move(buf);
+			p->pInMemEntry = p->CachedEntryBuf->empty() ? &kEmptyZipByte : const_cast<uint8_t *>(p->CachedEntryBuf->data());
+			p->iInMemEntrySize = p->CachedEntryBuf->size();
+			p->iCurrFileSize = p->iInMemEntrySize;
+			return true;
+		}
+		if (p->LegacyMemBlob)
+		{
+			const size_t start = static_cast<size_t>(p->EntryOffset) + static_cast<size_t>(entry->Offset);
+			const size_t len = static_cast<size_t>(entry->Size);
+			if (start > p->LegacyMemBlob->size() || len > p->LegacyMemBlob->size() - start)
+			{
+				return false;
+			}
+			static uint8_t kEmptyLegacyByte = 0;
+			p->CachedEntryBuf = p->LegacyMemBlob;
+			p->pInMemEntry = len == 0 ? &kEmptyLegacyByte : const_cast<uint8_t *>(p->LegacyMemBlob->data() + start);
+			p->iInMemEntrySize = len;
+			p->iCurrFileSize = len;
+			return true;
 		}
 		return SetFilePtr(entry->Offset);
 
@@ -2460,6 +3182,12 @@ int SortRank(const char *element, const char *sort_list)
 
 bool C4Group::Sort(const char *list)
 {
+	// ZIP archives are canonically sorted on write; avoid marking unmodified ZIPs dirty.
+	if (p->IsZip)
+	{
+		return true;
+	}
+
 	bool bubble;
 	C4GroupEntry *current;
 	C4GroupEntry *prev;
@@ -2530,6 +3258,8 @@ C4Group* C4Group::GetMother()
 }
 
 bool C4Group::IsPacked() const { return p->SourceType == P::ST_Packed; }
+
+bool C4Group::IsZip() const { return p->IsZip; }
 
 bool C4Group::HasPackedMother() const
 {
@@ -2681,6 +3411,16 @@ uint32_t C4Group::CalcCRC32(C4GroupEntry *entry)
 	}
 	else
 	{
+		// Fast path for ZIP-backed file entries: combine stored Central Directory CRC32 with filename
+		if (p->IsZip && entry->Status == C4GroupEntry::C4GRES_InGroup && entry->ZipEntryIndex >= 0 && p->ZipArchive)
+		{
+			const auto &entries = p->ZipArchive->Entries();
+			if (static_cast<size_t>(entry->ZipEntryIndex) < entries.size())
+			{
+				uint32_t data_crc = entries[static_cast<size_t>(entry->ZipEntryIndex)].crc32;
+				return static_cast<uint32_t>(crc32(data_crc, reinterpret_cast<uint8_t *>(entry->FileName), SLen(entry->FileName)));
+			}
+		}
 		uint8_t *data = nullptr;
 		std::unique_ptr<uint8_t[]> owned_data;
 		CStdFile file;
@@ -2806,9 +3546,9 @@ bool C4Group::OpenMother()
 int C4Group::PreCacheEntries(const char *search_pattern, bool cache_previous)
 {
 	assert(search_pattern);
-	// Pre-caching only exists to avoid gzip rewinds on packed archives;
-	// unpacked directories already have O(1) random file access.
-	if (p->SourceType != P::ST_Packed)
+	// Pre-caching only exists to avoid gzip rewinds on legacy packed archives;
+	// unpacked directories and ZIP archives already have O(1) random file access.
+	if (p->SourceType != P::ST_Packed || p->IsZip)
 	{
 		return 0;
 	}

@@ -99,6 +99,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4NetIOTest.cpp
         C4StringTableTest.cpp
         C4ValueTest.cpp
+        C4ZipArchiveTest.cpp
         DirectExecTest.cpp
         StdFileTest.cpp
         StdStringTest.cpp

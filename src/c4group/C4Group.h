@@ -74,6 +74,8 @@ bool C4Group_MoveItem(const char *source, const char *target, bool no_sorting = 
 bool C4Group_DeleteItem(const char *item_name, bool do_recycle = false);
 bool C4Group_PackDirectoryTo(const char *filename, const char *to_filename);
 bool C4Group_PackDirectory(const char *filename);
+bool C4Group_PackDirectoryToZip(const char *filename, const char *to_filename);
+bool C4Group_PackDirectoryZip(const char *filename);
 bool C4Group_UnpackDirectory(const char *filename);
 bool C4Group_ExplodeDirectory(const char *filename);
 bool C4Group_ReadFile(const char *filename, StdBuf *data);
@@ -133,6 +135,8 @@ public:
 	bool NoSort = false;
 	uint8_t *MemoryBuffer = nullptr;
 	C4GroupEntry *Next = nullptr;
+	int ZipEntryIndex = -1;
+	std::string ZipSourcePrefix;
 public:
 	void Set(const DirectoryIterator & directories, const char * path);
 };
@@ -209,6 +213,7 @@ public:
 	bool IsOpen() const;
 	C4Group *GetMother();
 	bool IsPacked() const;
+	bool IsZip() const;
 	bool HasPackedMother() const;
 	bool SetNoSort(bool no_sorting);
 	int PreCacheEntries(const char *search_pattern, bool cache_previous = false); // pre-load entries to memory. return number of loaded entries.
@@ -223,6 +228,8 @@ private:
 	bool Error(const char *status_message);
 	bool OpenReal(const char *group_name);
 	bool OpenRealGrpFile();
+	bool PopulateEntriesFromZip();
+	bool SaveZip(bool reopen);
 	bool SetFilePtr(int offset);
 	bool RewindFilePtr();
 	bool AdvanceFilePtr(int offset);

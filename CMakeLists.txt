@@ -95,6 +95,8 @@ add_library(libmisc STATIC
 	src/c4group/C4PackCache.h
 	src/c4group/C4Update.cpp
 	src/c4group/C4Update.h
+	src/c4group/C4ZipArchive.cpp
+	src/c4group/C4ZipArchive.h
 	src/c4group/C4GzFile.cpp
 	src/c4group/C4GzFile.h
 	src/c4group/CStdFile.cpp
