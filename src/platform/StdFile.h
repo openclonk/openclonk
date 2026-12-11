@@ -37,6 +37,7 @@ const char *GetC4Filename(const char *szPath); // returns path to file starting 
 int GetTrailingNumber(const char *strString);
 char *GetExtension(char *fname);
 const char *GetFilename(const char *path);
+bool C4Group_TestIgnore(const char *filename); // hidden, temporary and version-control files that groups leave out
 const char *GetFilenameWeb(const char *path);
 const char *GetExtension(const char *fname);
 void DefaultExtension(std::string *filename, const char *extension);

@@ -81,6 +81,18 @@ const char *GetFilename(const char *szPath)
 	return pFilename;
 }
 
+bool C4Group_TestIgnore(const char *filename)
+{
+	if (!*filename)
+	{
+		return true; //poke out empty strings
+	}
+	const char* name = GetFilename(filename);
+	return *name == '.' //no hidden files and the directory itself
+		 || (*name && name[strlen(name) - 1] == '~') //no temp files (name is empty for paths ending with a separator)
+		 || IsModule("cvs;CVS;Thumbs.db;.orig;.svn", name); //not on Blacklist
+}
+
 const char* GetFilenameOnly(const char *strFilename)
 {
 	// Get filename to static buffer

@@ -125,7 +125,6 @@ int iC4GroupRewindFilePtrNoWarn = 0;
 //---------------------------- Global C4Group_Functions -------------------------------------------
 
 static std::string C4Group_TempPath;
-static const char *const C4Group_Ignore = "cvs;CVS;Thumbs.db;.orig;.svn";
 const char **C4Group_SortList = nullptr;
 bool (*C4Group_ProcessCallback)(const char *, int) = nullptr;
 
@@ -196,18 +195,6 @@ static std::string C4Group_MakeTempFilename(const char *filename)
 	std::string temp_filename = C4Group_TempPath + filename;
 	MakeTempFilename(&temp_filename);
 	return temp_filename;
-}
-
-bool C4Group_TestIgnore(const char *filename)
-{
-	if (!*filename)
-	{
-		return true; //poke out empty strings
-	}
-	const char* name = GetFilename(filename);
-	return *name == '.' //no hidden files and the directory itself
-		 || (*name && name[strlen(name) - 1] == '~') //no temp files (name is empty for paths ending with a separator)
-		 || IsModule(C4Group_Ignore, name); //not on Blacklist
 }
 
 bool C4Group_IsGroup(const char *filename)

@@ -63,7 +63,6 @@ const int32_t C4GroupSwapThreshold = 10 * 1024 * 1024;
 
 #define C4GroupFileID "RedWolf Design GrpFolder"
 
-bool C4Group_TestIgnore(const char *filename);
 void C4Group_SetTempPath(const char *path);
 const char* C4Group_GetTempPath();
 void C4Group_SetSortList(const char **sort_list);
