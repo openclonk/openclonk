@@ -1438,7 +1438,19 @@ bool C4PlayerControl::DoMouseInput(uint8_t mouse_id, int32_t mouseevent, float g
 	C4Game::Active().KeyboardInput.SetLastKeyExtraData(mouseevent_data); // ProcessKeyDown/Up queries it from there...
 	bool result;
 	if (is_down)
+	{
 		result = ProcessKeyDown(mouseevent_keycode, mouseevent_keycode);
+		// Another local player holding Shift (PickUp) leaks into global modifiers on
+		// mouse packets too. Strip Shift (keeping Ctrl/Alt, e.g. Ctrl+Wheel zoom)
+		// and retry without duplicating DownKeys/RecentKeys.
+		if (!result && (mouseevent_keycode.dwShift & KEYS_Shift) && C4Game::Active().HasSharedKeyboard())
+		{
+			mouseevent_keycode.dwShift &= ~KEYS_Shift;
+			bool clear_recent_keys = false;
+			result = ProcessKeyEvent(mouseevent_keycode, mouseevent_keycode, CONS_Down, mouseevent_data, false, &clear_recent_keys);
+			if (clear_recent_keys) RecentKeys.clear();
+		}
+	}
 	else
 		result = ProcessKeyUp(mouseevent_keycode, mouseevent_keycode);
 	return result;

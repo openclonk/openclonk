@@ -961,12 +961,17 @@ namespace C4GUI
 
 	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP)
 	{
-		if (C4Game::Active().MultiMouse.UsesRawInput()) return;
+		const auto &multi_mouse = C4Game::Active().MultiMouse;
+		if (multi_mouse.UsesRawInput()) return;
 		// Special: Pass to MouseControl if dragging and button is not upped
 		if (IsActive() && !C4Game::Active().MouseControl.IsDragging())
 		{
 			bool fResult = MouseInput(iButton, iX, iY, dwKeyParam, nullptr, pVP);
-			if (HasMouseFocus()) { SetMouseInGUI(true, true); return; }
+			if (HasMouseFocus() || (multi_mouse.OwnsGameplay() && BlocksGameplayMouse()))
+			{
+				SetMouseInGUI(true, true);
+				return;
+			}
 			// non-exclusive GUI: inform mouse-control about GUI-result
 			SetMouseInGUI(fResult, true);
 			// abort if GUI processed it

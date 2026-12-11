@@ -189,11 +189,11 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 	}
 }
 
-int32_t C4MenuItem::GetMousePlayer() const
+int32_t C4Menu::GetMousePlayer()
 {
 	auto &game = C4Game::Active();
 	if (game.MultiMouse.OwnsGameplay())
-		if (auto *viewport = pMenu->GetViewport()) return viewport->GetPlayer();
+		if (auto *viewport = GetViewport()) return viewport->GetPlayer();
 	return game.MouseControl.GetPlayer();
 }
 
@@ -209,13 +209,13 @@ void C4MenuItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, 
 	else if (iButton == C4MC_Button_LeftUp)
 	{
 		// left-click performed
-		pMenu->UserEnter(GetMousePlayer(), this, false);
+		pMenu->UserEnter(pMenu->GetMousePlayer(), this, false);
 		return;
 	}
 	else if (iButton == C4MC_Button_RightUp)
 	{
 		// right-up: Alternative enter command
-		pMenu->UserEnter(GetMousePlayer(), this, true);
+		pMenu->UserEnter(pMenu->GetMousePlayer(), this, true);
 		return;
 	}
 	// inherited; this is just setting some vars
@@ -226,7 +226,7 @@ void C4MenuItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, 
 void C4MenuItem::MouseEnter(C4GUI::CMouse &rMouse)
 {
 	// callback to menu: Select item
-	pMenu->UserSelectItem(GetMousePlayer(), this);
+	pMenu->UserSelectItem(pMenu->GetMousePlayer(), this);
 	typedef C4GUI::Element ParentClass;
 	ParentClass::MouseEnter(rMouse);
 }

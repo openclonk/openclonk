@@ -1326,6 +1326,16 @@ C4MouseControl *C4Game::GetPlayerMouseControl(int32_t player)
 	return nullptr;
 }
 
+bool C4Game::HasSharedKeyboard() const
+{
+	int32_t keyboard_players = 0;
+	for (auto *player = Players.First; player; player = player->Next)
+		if (player->LocalControl && player->ControlSet && player->ControlSet->HasKeyboard()
+		    && ++keyboard_players == 2)
+			return true;
+	return false;
+}
+
 
 C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
                              int32_t owner, C4ObjectInfo *info,
@@ -2492,16 +2502,10 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 	// A player holding their pickup key (Shift on the WASD layout) also
 	// changes the modifier reported for the other player's physical keys.
 	// Prefer explicitly shifted bindings, then try plain gameplay keys.
-	if (key.dwShift == KEYS_Shift && (InScope & KEYSCOPE_Control))
+	if (key.dwShift == KEYS_Shift && (InScope & KEYSCOPE_Control) && HasSharedKeyboard())
 	{
-		int32_t keyboard_players = 0;
-		for (auto *player = Players.First; player; player = player->Next)
-			if (player->LocalControl && player->ControlSet && player->ControlSet->HasKeyboard()
-			    && ++keyboard_players == 2)
-			{
-				key.dwShift = KEYS_None;
-				return KeyboardInput.DoInput(key, event_type, KEYSCOPE_Control, strength);
-			}
+		key.dwShift = KEYS_None;
+		return KeyboardInput.DoInput(key, event_type, KEYSCOPE_Control, strength);
 	}
 
 	// unprocessed key

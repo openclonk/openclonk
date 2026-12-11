@@ -90,7 +90,6 @@ protected:
 
 private:
 	bool IsDragElement();
-	int32_t GetMousePlayer() const;
 	int32_t GetSymbolWidth(int32_t iForHeight);
 
 protected:
@@ -246,6 +245,7 @@ protected:
 protected:
 	// C4GUI
 	C4Viewport *GetViewport() override;              // return associated viewport
+	int32_t GetMousePlayer();
 	bool IsExternalDrawDialog() override { return true; } // drawn by viewport drawing proc
 	bool IsMouseControlled() override { return false; }
 	void UpdateOwnPos() override;

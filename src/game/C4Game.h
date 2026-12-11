@@ -167,6 +167,7 @@ public:
 	C4MouseControl      &MouseControl;
 	C4MultiMouse        MultiMouse;
 	C4MouseControl *GetPlayerMouseControl(int32_t player);
+	bool HasSharedKeyboard() const;
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;
 	std::unique_ptr<C4FileMonitor> pFileMonitor;
