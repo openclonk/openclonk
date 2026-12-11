@@ -16,7 +16,7 @@
 #ifndef INC_C4Network2IO
 #define INC_C4Network2IO
 
-#include "netpuncher/C4PuncherPacket.h"
+#include "network/C4PuncherPacket.h"
 #include "network/C4Client.h"
 #include "network/C4InteractiveThread.h"
 #include "network/C4NetIO.h"

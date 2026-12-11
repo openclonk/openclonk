@@ -174,7 +174,7 @@ enum C4PacketType
 	CID_DebugRec      = CID_First | 0x40,
 	CID_MenuCommand   = CID_First | 0x41,
 
-	// Note: There are some more packet types in src/netpuncher/C4PuncherPacket.h
+	// Note: There are some more packet types in src/network/C4PuncherPacket.h
 	// They have been picked to be distinct from these for safety, not for necessary.
 };
 

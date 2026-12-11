@@ -120,12 +120,12 @@ add_library(libmisc STATIC
 	src/lib/StdString.h
 	src/lib/StdCompiler.h
 	src/lib/StdResStr2.cpp
-	src/netpuncher/C4PuncherPacket.cpp
-	src/netpuncher/C4PuncherPacket.h
 	src/network/C4NetIO.cpp
 	src/network/C4NetIO.h
 	src/network/C4Network2Address.cpp
 	src/network/C4Network2Address.h
+	src/network/C4PuncherPacket.cpp
+	src/network/C4PuncherPacket.h
 	src/platform/StdFile.cpp
 	src/platform/StdFile.h
 	src/platform/StdRegistry.cpp
@@ -380,13 +380,6 @@ if(NOT OC_PLATFORM_WEB)
 	target_link_libraries(c4group PRIVATE libmisc)
 
 	if(NOT C4GROUP_TOOL_ONLY)
-		add_executable(netpuncher EXCLUDE_FROM_ALL
-			src/netpuncher/C4PuncherHash.h
-			src/netpuncher/main.cpp
-		)
-		target_compile_definitions(netpuncher PRIVATE "USE_CONSOLE")
-		target_link_libraries(netpuncher PRIVATE libmisc)
-
 		if(WIN32)
 			target_link_libraries(libmisc PUBLIC iphlpapi ws2_32)
 		endif()

@@ -5,7 +5,6 @@ deps
 *.o
 /openclonk
 /openclonk-server
-/netpuncher
 /c4group
 /c4script
 *.a
@@ -93,7 +92,6 @@ libc4script_autogen/
 libmisc_autogen/
 libopenclonk_autogen/
 mape_autogen/
-netpuncher_autogen/
 openclonk-server_autogen/
 openclonk_autogen/
 tests/aul_test

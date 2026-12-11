@@ -14,7 +14,7 @@
  */
 
 #include "C4Include.h"
-#include "netpuncher/C4PuncherPacket.h"
+#include "network/C4PuncherPacket.h"
 
 #include "network/C4Network2Address.h"
 
