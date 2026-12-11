@@ -203,7 +203,12 @@ jobs:
           retention-days: 14
 
   macos:
-    runs-on: macos-15-intel
+    # Apple Silicon, like the nightly. Homebrew no longer has packages for
+    # Intel Macs and builds everything from source there, which takes hours.
+    runs-on: macos-26
+    # A normal run takes about 10 minutes; stop one that hangs well before
+    # GitHub's 6-hour limit.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
