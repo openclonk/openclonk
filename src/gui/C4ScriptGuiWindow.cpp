@@ -700,6 +700,7 @@ void C4ScriptGuiWindow::Init()
 	wasRemovedFromParent = false;
 	wasClosed = false;
 	currentMouseState = MouseState::None;
+	localMouseStates.clear();
 	target = nullptr;
 	pScrollBar->fAutoHide = true;
 
@@ -2066,7 +2067,7 @@ bool C4ScriptGuiWindow::Draw(C4TargetFacet &cgo, int32_t player, C4Rect *current
 	if (C4Application::Instance().GraphicsSystem.ShowMenuInfo) // print helpful debug info
 	{
 		uint32_t frameColor = C4RGB(100, 150, 100);
-		if (currentMouseState & MouseState::Focus) frameColor = C4RGB(0, 255, 0);
+		if (HasMouseFocus(player)) frameColor = C4RGB(0, 255, 0);
 
 		C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface, outDrawX, outDrawY, outDrawRight, outDrawBottom, frameColor);
 		if (target || id)
@@ -2121,22 +2122,40 @@ void C4ScriptGuiWindow::SetTag(C4String *tag)
 		(static_cast<C4ScriptGuiWindow*>(element))->SetTag(tag);
 }
 
-void C4ScriptGuiWindow::MouseEnter(C4GUI::CMouse &)
+int32_t C4ScriptGuiWindow::GetMouseState(int32_t player) const
 {
-	assert(C4Game::Active().MouseControl.GetPlayer() != NO_OWNER);
+	if (!C4Game::Active().MultiMouse.IsActive()) return currentMouseState;
+	auto it = localMouseStates.find(player);
+	return it == localMouseStates.end() ? MouseState::None : it->second;
+}
+
+void C4ScriptGuiWindow::SetMouseState(int32_t player, int32_t state)
+{
+	if (!C4Game::Active().MultiMouse.IsActive()) currentMouseState = state;
+	else if (state == MouseState::None) localMouseStates.erase(player);
+	else localMouseStates[player] = state;
+}
+
+void C4ScriptGuiWindow::CancelMousePress(int32_t player)
+{
+	if (auto state = GetMouseState(player); state & MouseState::MouseDown)
+		SetMouseState(player, state & ~MouseState::MouseDown);
+	for (auto *element : *this)
+		static_cast<C4ScriptGuiWindow *>(element)->CancelMousePress(player);
 }
 
 void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t parentOffsetY)
 {
-	assert(!HasMouseFocus() && "custom menu window properly loaded incorrectly!");
-	currentMouseState = MouseState::Focus;
+	assert(!HasMouseFocus(player) && "custom menu window properly loaded incorrectly!");
+	SetMouseState(player, MouseState::Focus);
 
 	// no need to notify children, this is done in MouseInput
 
 	// update tooltip info if applicable
 	std::string *strBuf = props[C4ScriptGuiWindowPropertyName::tooltip].GetStrBuf();
 
-	if (strBuf)
+	auto *mouse = C4Game::Active().GetPlayerMouseControl(player);
+	if (strBuf && mouse)
 	{
 		C4Viewport * viewport = C4Application::Instance().Viewports.GetViewport(player);
 		if (viewport)
@@ -2146,8 +2165,8 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 			const int32_t y = int32_t((parentOffsetY + rcBounds.y) / guiZoom);
 			const int32_t wdt = int32_t(rcBounds.Wdt / guiZoom);
 			const int32_t hgt = int32_t(rcBounds.Hgt / guiZoom);
-			C4Game::Active().MouseControl.SetTooltipRectangle(C4Rect(x, y, wdt, hgt));
-			C4Game::Active().MouseControl.SetTooltipText(*strBuf);
+			mouse->SetTooltipRectangle(C4Rect(x, y, wdt, hgt));
+			mouse->SetTooltipText(*strBuf);
 		}
 	}
 	// execute action
@@ -2157,21 +2176,16 @@ void C4ScriptGuiWindow::OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t
 	action->Execute(this, player, actionType);
 }
 
-void C4ScriptGuiWindow::MouseLeave(C4GUI::CMouse &)
-{
-	assert(C4Game::Active().MouseControl.GetPlayer() != NO_OWNER);
-
-}
 void C4ScriptGuiWindow::OnMouseOut(int32_t player)
 {
-	assert(HasMouseFocus() && "custom menu window probably loaded incorrectly!");
-	currentMouseState = MouseState::None;
+	assert(HasMouseFocus(player) && "custom menu window probably loaded incorrectly!");
+	SetMouseState(player, MouseState::None);
 
 	// needs to notify children
 	for (C4GUI::Element *iter : *this)
 	{
 		C4ScriptGuiWindow *child = static_cast<C4ScriptGuiWindow*>(iter);
-		if (child->HasMouseFocus())
+		if (child->HasMouseFocus(player))
 			child->OnMouseOut(player);
 	}
 
@@ -2182,12 +2196,10 @@ void C4ScriptGuiWindow::OnMouseOut(int32_t player)
 	action->Execute(this, player, actionType);
 }
 
-bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam)
+bool C4ScriptGuiWindow::MouseInput(int32_t player, int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam)
 {
 	// only called on root
 	assert(IsRoot());
-	// This is only called during a mouse move event, where the MouseControl's player is available.
-	const int32_t &player = C4Game::Active().MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
 
 	// C4MouseControl::Execute() calls Move(C4MC_Button_None, VpX, VpY) every 5 ticks even when
@@ -2243,7 +2255,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 
 			if (!inArea) // notify child if it had mouse focus before
 			{
-				if (child->HasMouseFocus())
+				if (child->HasMouseFocus(player))
 					child->OnMouseOut(player);
 				continue;
 			}
@@ -2252,7 +2264,7 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 
 			
 			// keep the mouse coordinates relative to the child's bounds
-			if (child->ProcessMouseInput(button, adjustedMouseX - childLeft, adjustedMouseY - childTop - iScrollY, dwKeyParam, childLeft - offsetX, childTop + iScrollY - offsetY))
+			if (child->ProcessMouseInput(player, button, adjustedMouseX - childLeft, adjustedMouseY - childTop - iScrollY, dwKeyParam, childLeft - offsetX, childTop + iScrollY - offsetY))
 			{
 				oneActionAlreadyExecuted = true;
 			}
@@ -2270,9 +2282,8 @@ bool C4ScriptGuiWindow::MouseInput(int32_t button, int32_t mouseX, int32_t mouse
 	return oneActionAlreadyExecuted;
 }
 
-bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY)
+bool C4ScriptGuiWindow::ProcessMouseInput(int32_t player, int32_t button, int32_t mouseX, int32_t mouseY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY)
 {
-	const int32_t &player = C4Game::Active().MouseControl.GetPlayer();
 	assert(player != NO_OWNER);
 
 	// completely ignore mouse if the appropriate flag is set
@@ -2281,7 +2292,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 		return false;
 	
 	// we have mouse focus! Is this new?
-	if (!HasMouseFocus())
+	if (!HasMouseFocus(player))
 		OnMouseIn(player, parentOffsetX, parentOffsetY);
 
 	// Make sure the UI does not catch release events without matching key-down events.
@@ -2289,7 +2300,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 	if (button == C4MC_Button_LeftUp)
 	{
 		// Do not catch up-events without prior down-events!
-		if (!(currentMouseState & MouseState::MouseDown)) return false;
+		if (!(GetMouseState(player) & MouseState::MouseDown)) return false;
 	}
 
 	// do not simply break the loop since some OnMouseOut might go missing
@@ -2318,7 +2329,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 
 		if (!inArea) // notify child if it had mouse focus before
 		{
-			if (child->HasMouseFocus())
+			if (child->HasMouseFocus(player))
 				child->OnMouseOut(player);
 			continue;
 		}
@@ -2327,7 +2338,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 
 		overChild = true;
 		// keep coordinates relative to children
-		if (child->ProcessMouseInput(button, mouseX - childLeft, scrollAdjustedMouseY - childTop, dwKeyParam, parentOffsetX + rcBounds.x, parentOffsetY + rcBounds.y - iScrollY))
+		if (child->ProcessMouseInput(player, button, mouseX - childLeft, scrollAdjustedMouseY - childTop, dwKeyParam, parentOffsetX + rcBounds.x, parentOffsetY + rcBounds.y - iScrollY))
 		{
 			oneActionAlreadyExecuted = true;
 		}
@@ -2340,11 +2351,11 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 	// remember button-down events. The action will only be executed on button-up
 	// The sequence for double-clicks is LeftDown-LeftUp-LeftDouble-LeftUp, so treat double as down
 	if (button == C4MC_Button_LeftDown || button == C4MC_Button_LeftDouble)
-		currentMouseState |= MouseState::MouseDown;
+		SetMouseState(player, GetMouseState(player) | MouseState::MouseDown);
 	// trigger!
 	if (button == C4MC_Button_LeftUp)
 	{
-		currentMouseState = currentMouseState & ~MouseState::MouseDown;
+		SetMouseState(player, GetMouseState(player) & ~MouseState::MouseDown);
 		C4ScriptGuiWindowAction *action = props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction();
 		if (action)
 		{
@@ -2371,7 +2382,7 @@ bool C4ScriptGuiWindow::ProcessMouseInput(int32_t button, int32_t mouseX, int32_
 			&& (mouseY > pScrollBar->rcBounds.y && mouseY < pScrollBar->rcBounds.y + pScrollBar->rcBounds.Hgt))
 		{
 			C4GUI::CMouse mouse(mouseX, mouseY);
-			if (C4Game::Active().MouseControl.IsLeftDown()) mouse.LDown = true;
+			if (auto *control = C4Game::Active().GetPlayerMouseControl(player)) mouse.LDown = control->IsLeftDown();
 			pScrollBar->MouseInput(mouse, button, mouseX - pScrollBar->rcBounds.x, mouseY - pScrollBar->rcBounds.y, dwKeyParam);
 		}
 	}
@@ -2722,13 +2733,13 @@ void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, int32_t mainWindowID
 
 	for (size_t i = common; i < oldChain.size(); ++i)
 	{
-		if (oldChain[i]->HasMouseFocus())
+		if (oldChain[i]->HasMouseFocus(player))
 		{
 			oldChain[i]->OnMouseOut(player);
 			break;
 		}
 	}
-	if (!oldFocus && targetWin && !newChain.empty() && newChain[0]->HasMouseFocus())
+	if (!oldFocus && targetWin && !newChain.empty() && newChain[0]->HasMouseFocus(player))
 		newChain[0]->OnMouseOut(player);
 
 	if (targetWin)
@@ -2742,7 +2753,7 @@ void C4ScriptGuiWindow::SetFocusedSubwindow(int32_t player, int32_t mainWindowID
 		}
 		for (C4ScriptGuiWindow *w : newChain)
 		{
-			if (!w->HasMouseFocus())
+			if (!w->HasMouseFocus(player))
 				w->OnMouseIn(player, offX, offY);
 			offX += w->rcBounds.x;
 			offY += w->rcBounds.y - w->GetScrollY();

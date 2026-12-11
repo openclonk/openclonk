@@ -372,16 +372,12 @@ public:
 	// attention: calls to this need to be synchronized!
 	bool ExecuteCommand(int32_t actionID, int32_t player, int32_t subwindowID, int32_t actionType, C4Object *target);
 	
-	// virtual bool MouseInput(int32_t player, int32_t button, int32_t mouseX, int32_t mouseY, DWORD dwKeyParam);
 	// this is called only on the root menu
 	using C4GUI::ScrollWindow::MouseInput;
-	virtual bool MouseInput(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam);
+	bool MouseInput(int32_t player, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam);
+	void CancelMousePress(int32_t player);
 	// this is then called on the child windows, note the return value
-	virtual bool ProcessMouseInput(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY);
-	// called when mouse cursor enters element region
-	void MouseEnter(C4GUI::CMouse &rMouse) override;
-	// called when mouse cursor leaves element region
-	void MouseLeave(C4GUI::CMouse &rMouse) override;
+	bool ProcessMouseInput(int32_t player, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, int32_t parentOffsetX, int32_t parentOffsetY);
 	// This remembers whether the window currently has mouse focus and whether it has been mouse-down-ed.
 	// All windows with mouse focus set are remembered by their parents and notified when the mouse left.
 	// The state is also used to make sure that button-up events without button-downs are not caught by the UI.
@@ -391,13 +387,16 @@ public:
 		Focus = 1,
 		MouseDown = 2
 	};
-	int32_t currentMouseState; // this needs to be saved in savegames!!!
+	int32_t currentMouseState; // legacy single-cursor state stored in savegames
+	std::map<int32_t, int32_t> localMouseStates; // one per player during a multi-mouse session
+	int32_t GetMouseState(int32_t player) const;
+	void SetMouseState(int32_t player, int32_t state);
 	// OnMouseOut() called by this window, unsets the mouse focus
 	// must notify children, too!
 	void OnMouseOut(int32_t player);
 	// called by this window, sets the mouse focus; the offset is used to set the correct tooltip rectangle for ::MouseControl
 	void OnMouseIn(int32_t player, int32_t parentOffsetX, int32_t parentOffsetY);
-	bool HasMouseFocus() { return currentMouseState & MouseState::Focus; }
+	bool HasMouseFocus(int32_t player) const { return GetMouseState(player) & MouseState::Focus; }
 	// Returns whether the menu can be seen (and interacted with) by a player. This includes checking the target's visibility.
 	bool IsVisibleTo(int32_t player);
 

@@ -2796,6 +2796,7 @@ namespace C4GUI
 		}
 		bool HasMouseFocus() // return whether mouse controls GUI only
 		{ return HasKeyboardFocus(); }
+		bool BlocksGameplayMouse();
 		int32_t GetMouseControlledDialogCount(); // count dlgs with that flag set
 		void UpdateMouseFocus(); // when exclusive mode has changed: Make sure mouse clip is correct
 

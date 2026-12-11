@@ -72,10 +72,14 @@ void C4MouseControl::Default()
 	ButtonDownOnSelection=false;
 	Visible=true;
 	InitCentered=false;
+	Independent=false;
 	FogOfWar=false;
 	DragID=C4ID::None;
 	DragObject=nullptr;
 	KeepCaption=0;
+	TimeInTooltipRectangle=0;
+	ToolTipRectangle=C4Rect();
+	TooltipText.clear();
 	Drag=C4MC_Drag_None;
 	Selection.Default();
 	TargetObject=DownTarget=nullptr;
@@ -113,15 +117,29 @@ void C4MouseControl::Execute()
 	}
 }
 
-bool C4MouseControl::Init(int32_t iPlayer)
+bool C4MouseControl::Init(int32_t iPlayer, bool independent)
 {
 	Clear();
 	Default();
 	Active = true;
 	Player = iPlayer;
+	Independent = independent;
 	InitCentered = false;
 	UpdateClip();
 	return true;
+}
+
+void C4MouseControl::CancelButtons(const std::array<int32_t, 5> &buttons, const std::array<std::optional<uint32_t>, 5> &held_buttons)
+{
+	if (auto *player = C4Game::Active().Players.Get(Player))
+		for (size_t i = 0; i < buttons.size(); ++i)
+			if (held_buttons[i])
+				player->Control.DoMouseInput(0, buttons[i], GameX, GameY, GuiX, GuiY, *held_buttons[i]);
+	LeftButtonDown = RightButtonDown = LeftDoubleIgnoreUp = ButtonDownOnSelection = false;
+	Scrolling = false;
+	Drag = C4MC_Drag_None;
+	DownTarget = DragObject = DragImageObject = nullptr;
+	DragImageDef = nullptr;
 }
 
 void C4MouseControl::ClearPointers(C4Object *pObj)
@@ -179,12 +197,12 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	fctViewportGame = Viewport->last_game_draw_cgo;
 	fctViewportGUI = Viewport->last_gui_draw_cgo;
 	// First time viewport attachment: center mouse
-	if (!InitCentered || fCenter)
+	if ((!InitCentered && !Independent) || fCenter)
 	{
 		iX = Viewport->ViewWdt/2;
 		iY = Viewport->ViewHgt/2;
-		InitCentered = true;
 	}
+	InitCentered = true;
 	// passive mode: scrolling and player buttons only
 	if (IsPassive())
 	{
@@ -261,7 +279,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	bool menuProcessed = false;
 	if (pPlayer)
 		// adjust by viewport X/Y because the GUI windows calculate their positions (and thus check input) based on that
-		menuProcessed = C4Game::Active().ScriptGuiRoot->MouseInput(iButton, iX, iY, dwKeyFlags);
+		menuProcessed = C4Game::Active().ScriptGuiRoot->MouseInput(Player, iButton, iX, iY, dwKeyFlags);
 
 	if (menuProcessed)
 		Cursor = C4MC_Cursor_Select;
@@ -275,7 +293,8 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 				// safety (can't really happen in !IsPassive, but w/e
 				if (pPlayer && pPlayer->ControlSet)
 					if (!menuProcessed && pPlayer->ControlSet->IsMouseControlAssigned(iButton))
-						pPlayer->Control.DoMouseInput(0 /* only 1 mouse supported so far */, iButton, GameX, GameY, GuiX, GuiY, dwKeyFlags);
+						// The assigned physical mouse is mouse 0 in this player's keyset.
+						pPlayer->Control.DoMouseInput(0, iButton, GameX, GameY, GuiX, GuiY, dwKeyFlags);
 }
 
 void C4MouseControl::DoMoveInput()
@@ -286,7 +305,8 @@ void C4MouseControl::DoMoveInput()
 	if (!(pPlayer=C4Game::Active().Players.Get(Player))) return;
 	if (!pPlayer->ControlSet) return;
 	if (!pPlayer->ControlSet->IsMouseControlAssigned(C4MC_Button_None)) return;
-	pPlayer->Control.DoMouseInput(0 /* only 1 mouse supported so far */, C4MC_Button_None, GameX, GameY, GuiX, GuiY, (ControlDown && MK_CONTROL) | (ShiftDown && MK_SHIFT) | (AltDown && MK_ALT));
+	pPlayer->Control.DoMouseInput(0, C4MC_Button_None, GameX, GameY, GuiX, GuiY,
+	                             (ControlDown ? MK_CONTROL : 0) | (ShiftDown ? MK_SHIFT : 0) | (AltDown ? MK_ALT : 0));
 }
 
 void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
@@ -417,7 +437,11 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 		// Cursor
 		if ( (!DragImageDef && !DragImageObject) || (Drag == C4MC_Drag_Script))
 		{
-			C4Application::Instance().GraphicsResource.fctMouseCursor.DrawX(cgo.Surface, cgo.X+GuiX-iOffsetX, cgo.Y+GuiY-iOffsetY, wdt, hgt,  Cursor);
+			auto &app = C4Application::Instance();
+			const auto &cursor = Independent ? app.GraphicsResource.fctPlayerMouseCursor : app.GraphicsResource.fctMouseCursor;
+			if (Independent && pPlayer) app.pDraw->ActivateBlitModulation(0xff000000u | pPlayer->ColorDw);
+			cursor.DrawX(cgo.Surface, cgo.X+GuiX-iOffsetX, cgo.Y+GuiY-iOffsetY, wdt, hgt, Cursor);
+			if (Independent && pPlayer) app.pDraw->DeactivateBlitModulation();
 		}
 		break;
 		//------------------------------------------------------------------------------------------

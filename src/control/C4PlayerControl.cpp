@@ -1107,8 +1107,7 @@ bool C4PlayerControl::ProcessKeyUp(const C4KeyCodeEx &pressed_key, const C4KeyCo
 	// except for some mouse events for which a down state does not make sense
 	if (!Key_IsMouse(pressed_key.Key) || Inside<uint8_t>(Key_GetMouseEvent(pressed_key.Key), KEY_MOUSE_Button1, KEY_MOUSE_ButtonMax))
 	{
-		C4PlayerControlRecentKeyList::iterator i = find(DownKeys.begin(), DownKeys.end(), pressed_key);
-		if (i != DownKeys.end()) DownKeys.erase(i);
+		DownKeys.remove_if([&](const auto &down) { return down.pressed_key.Key == pressed_key.Key; });
 	}
 	// process!
 	return ProcessKeyEvent(pressed_key, matched_key, CONS_Up, C4Game::Active().KeyboardInput.GetLastKeyExtraData());
@@ -1416,7 +1415,7 @@ void C4PlayerControl::RegisterKeyset(int32_t iPlr, C4PlayerControlAssignmentSet 
 void C4PlayerControl::AddKeyBinding(const C4KeyCodeEx &key, bool fHoldKey, int32_t idx)
 {
 	KeyBindings.push_back(std::make_unique<C4KeyBinding>(
-	                        key, FormatString("PlrKey%02d", idx).c_str(), KEYSCOPE_Control,
+	                        key, FormatString("Plr%dKey%02d", iPlr, idx).c_str(), KEYSCOPE_Control,
 	                        new C4KeyCBExPassKey<C4PlayerControl, C4KeyCodeEx>(*this, key, &C4PlayerControl::ProcessKeyDown, fHoldKey ? &C4PlayerControl::ProcessKeyUp : nullptr, nullptr, fHoldKey ? &C4PlayerControl::ProcessKeyMoved : nullptr),
 	                        C4CustomKey::PRIO_PlrControl));
 }
@@ -1450,7 +1449,8 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 	// prefer mouse position if this is a mouse control
 	if (pControlSet && pControlSet->HasMouse())
 	{
-		if (C4Game::Active().MouseControl.GetLastCursorPos(x_out, y_out, game_x_out, game_y_out))
+		auto *mouse = C4Game::Active().GetPlayerMouseControl(iPlr);
+		if (mouse && mouse->GetLastCursorPos(x_out, y_out, game_x_out, game_y_out))
 		{
 			return true;
 		}

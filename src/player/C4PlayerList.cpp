@@ -254,6 +254,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	while (pPrev && pPrev->Next!=pPlr) pPrev=pPrev->Next;
 	if (pPrev) pPrev->Next=pPlr->Next;
 	else First=pPlr->Next;
+	C4Game::Active().MultiMouse.PlayerRemoved(pPlr->ID);
 
 	// Remove eliminated crew
 	if (!fNoCalls) pPlr->RemoveCrewObjects();

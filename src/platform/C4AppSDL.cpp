@@ -190,6 +190,7 @@ bool C4AbstractApp::FlushMessages()
 		HandleSDLEvent(event);
 		UpdateTextInput();
 	}
+	if (C4Game::HasActive()) C4Game::Active().MultiMouse.Poll();
 	return true;
 }
 

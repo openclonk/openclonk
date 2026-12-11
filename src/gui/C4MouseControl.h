@@ -23,6 +23,8 @@
 #include "graphics/C4Facet.h"
 #include "lib/C4Rect.h"
 #include "object/C4ObjectList.h"
+#include <array>
+#include <optional>
 struct ZoomData; // #include "graphics/C4Draw.h"
 
 const int32_t C4MC_Button_None        = 0,
@@ -96,6 +98,7 @@ protected:
 	bool AltDown;
 	bool Scrolling;
 	bool InitCentered;
+	bool Independent;
 	bool FogOfWar;
 	bool Visible;
 
@@ -123,7 +126,9 @@ protected:
 public:
 	void Default();
 	void Clear();
-	bool Init(int32_t iPlayer);
+	bool Init(int32_t iPlayer, bool independent = false);
+	bool HasPosition() const { return InitCentered; }
+	void CancelButtons(const std::array<int32_t, 5> &buttons, const std::array<std::optional<uint32_t>, 5> &held_buttons);
 	void Execute();
 	void HideCursor();
 	void ShowCursor();

@@ -573,8 +573,6 @@
 	Mouse=1
 	Gamepad=0
 
-		# Contents Menu
-
 		[Assignment]
 		Key=E
 		Control=Contents
@@ -589,46 +587,6 @@
 		Key=LeftShift
 		Control=PickUp
 		GUIGroup=50
-
-		[Assignment]
-		Key=CON_PickUp,CON_Left
-		Control=PickUpNext_Left
-
-		[Assignment]
-		Key=CON_PickUp,CON_Right
-		Control=PickUpNext_Right
-
-		[Assignment]
-		Key=CON_PickUp,CON_Up
-		Control=PickUpNext_All
-		Priority=75
-
-		[Assignment]
-		Key=CON_PickUp,CON_Down
-		Control=PickUpNext_Stop
-		Priority=75
-
-		[Assignment]
-		Key=CON_PickUp,CON_Throw
-		Control=Drop
-		Priority=75
-
-		[Assignment]
-		Key=Mouse0Wheel1Up
-		GUIGroup=50
-		Control=InventoryShiftBackward
-
-		[Assignment]
-		Key=Mouse0Wheel1Down
-		GUIGroup=50
-		Control=InventoryShiftForward
-
-		# Menu
-
-		[Assignment]
-		Key=CON_PickUp
-		Control=ModifierMenu1
-		Priority=100
 
 		[Assignment]
 		Key=F
@@ -676,8 +634,6 @@
 		Priority=100
 		Control=MenuCancel
 		GUIGroup=50
-
-		# Movement
 
 		[Assignment]
 		Key=A
@@ -729,12 +685,196 @@
 		GUIGroup=10
 		Control=FallThrough
 
-		# Object interaction
-
 		[Assignment]
 		Key=Space
 		GUIGroup=40
 		Control=Interact
+
+		[Assignment]
+		Key=T
+		GUIGroup=70
+		Control=PreviousCrew
+
+		[Assignment]
+		Key=R
+		GUIGroup=70
+		Control=NextCrew
+
+	[ControlSet]
+	Name=Keypad_IntQueue_MouseCon_
+	GUIName=$SET_KEYPAD_MOUSE$
+	Keyboard=1
+	Mouse=1
+	Gamepad=0
+
+		[Assignment]
+		Key=Num9
+		Control=Contents
+		GUIGroup=1
+
+		[Assignment]
+		Key=Num7
+		Control=QuickSwitch
+		GUIGroup=50
+
+		[Assignment]
+		Key=RightShift
+		Control=PickUp
+		GUIGroup=50
+
+		[Assignment]
+		Key=Num3
+		Control=PlayerMenu
+		GUIGroup=50
+
+		[Assignment]
+		Key=Num0
+		Priority=100
+		Control=MenuOK
+		GUIGroup=50
+
+		[Assignment]
+		Key=NumReturn
+		GUIName=None
+		Priority=100
+		Control=MenuOK
+
+		[Assignment]
+		Key=Num4
+		GUIName=None
+		Priority=100
+		Control=MenuLeft
+
+		[Assignment]
+		Key=Num6
+		GUIName=None
+		Priority=100
+		Control=MenuRight
+
+		[Assignment]
+		Key=Num8
+		GUIName=None
+		Priority=100
+		Control=MenuUp
+
+		[Assignment]
+		Key=Num5
+		GUIName=None
+		Priority=100
+		Control=MenuDown
+
+		[Assignment]
+		Key=Delete
+		Priority=100
+		Control=MenuCancel
+		GUIGroup=50
+
+		[Assignment]
+		Key=Num4
+		Priority=50
+		GUIName=$KEY_Left$
+		GUIDesc=$KEY_Left_Desc$
+		GUIGroup=10
+		Control=Left
+
+		[Assignment]
+		Key=Num6
+		Priority=50
+		GUIName=$KEY_Right$
+		GUIDesc=$KEY_Right_Desc$
+		GUIGroup=10
+		Control=Right
+
+		[Assignment]
+		Key=Num5
+		Priority=50
+		GUIName=$KEY_Down$
+		GUIDesc=$KEY_Down_Desc$
+		GUIGroup=10
+		Control=Down
+
+		[Assignment]
+		Key=Num5
+		Priority=10
+		GUIGroup=10
+		Control=Roll
+
+		[Assignment]
+		Key=Num8
+		Priority=50
+		GUIName=$KEY_Up$
+		GUIDesc=$KEY_Up_Desc$
+		GUIGroup=10
+		Control=Up
+
+		[Assignment]
+		Key=Num8
+		Priority=10
+		GUIGroup=10
+		Control=Jump
+
+		[Assignment]
+		Key=Decimal
+		Priority=10
+		GUIGroup=10
+		Control=FallThrough
+
+		[Assignment]
+		Key=Num0
+		GUIGroup=40
+		Control=Interact
+
+		[Assignment]
+		Key=PageUp
+		GUIGroup=70
+		Control=PreviousCrew
+
+		[Assignment]
+		Key=PageDown
+		GUIGroup=70
+		Control=NextCrew
+
+	# Controls shared by the two keyboard and mouse sets.
+	[ControlSet]
+	Name=*_IntQueue_MouseCon_
+
+		[Assignment]
+		Key=CON_PickUp,CON_Left
+		Control=PickUpNext_Left
+
+		[Assignment]
+		Key=CON_PickUp,CON_Right
+		Control=PickUpNext_Right
+
+		[Assignment]
+		Key=CON_PickUp,CON_Up
+		Control=PickUpNext_All
+		Priority=75
+
+		[Assignment]
+		Key=CON_PickUp,CON_Down
+		Control=PickUpNext_Stop
+		Priority=75
+
+		[Assignment]
+		Key=CON_PickUp,CON_Throw
+		Control=Drop
+		Priority=75
+
+		[Assignment]
+		Key=Mouse0Wheel1Up
+		GUIGroup=50
+		Control=InventoryShiftBackward
+
+		[Assignment]
+		Key=Mouse0Wheel1Down
+		GUIGroup=50
+		Control=InventoryShiftForward
+
+		[Assignment]
+		Key=CON_PickUp
+		Control=ModifierMenu1
+		Priority=100
 
 		[Assignment]
 		Key=CON_Interact,CON_Left
@@ -755,20 +895,6 @@
 		Key=CON_Interact,CON_Down
 		Control=InteractNext_Stop
 		Priority=75
-
-		# Crew
-
-		[Assignment]
-		Key=T
-		GUIGroup=70
-		Control=PreviousCrew
-
-		[Assignment]
-		Key=R
-		GUIGroup=70
-		Control=NextCrew
-
-		# Use
 
 		[Assignment]
 		Key=Mouse0Left
@@ -796,8 +922,6 @@
 		GUIDisabled=1
 		GUIGroup=20
 		Control=UseAlt
-
-		# Zoom
 
 		[Assignment]
 		Key=Ctrl+Mouse0Wheel1Up

@@ -204,7 +204,7 @@ void C4GraphicsSystem::Execute()
 
 	// some hack to ensure the mouse is drawn after a dialog close and before any
 	// movement messages
-	if (!C4GUI::IsActive())
+	if (!C4GUI::IsActive() || C4Game::Active().MultiMouse.UsesRawInput())
 	{
 		C4Application::Instance().pGUI->SetMouseInGUI(false, false);
 	}
@@ -238,6 +238,7 @@ void C4GraphicsSystem::Execute()
 	{
 		C4Application::Instance().pGUI->Render(false);
 	}
+	C4Game::Active().MultiMouse.Draw(C4Application::Instance().FullScreen.pSurface.get());
 
 	// done
 	FinishDrawing();

@@ -64,6 +64,7 @@ void C4GraphicsResource::Default()
 	fctBackground.Default();
 	fctCaptain.Default();
 	fctMouseCursor.Default();
+	fctPlayerMouseCursor.Default();
 	fctSelectMark.Default();
 	fctMenu.Default();
 	fctUpperBoard.Default();
@@ -115,6 +116,7 @@ void C4GraphicsResource::Clear()
 	fctBackground.Clear();
 	fctCaptain.Clear();
 	fctMouseCursor.Clear();
+	fctPlayerMouseCursor.Clear();
 	fctSelectMark.Clear();
 	fctMenu.Clear();
 	fctUpperBoard.Clear();
@@ -336,6 +338,27 @@ bool C4GraphicsResource::LoadCursorGfx()
 	szCursorFilename = "Cursor";
 	if (!LoadFile(fctMouseCursor, szCursorFilename, Files, C4FCT_Height, C4FCT_Full, false, 0))
 		return false;
+	if (!fctPlayerMouseCursor.Surface || fctPlayerMouseCursor.idSourceGroup != fctMouseCursor.idSourceGroup)
+	{
+		// Keep the conventional cursor sheet for menus and single-mouse games.
+		// In the tintable copy, use the brightest channel to preserve white
+		// highlights and turn the saturated red parts into white.
+		fctPlayerMouseCursor.Set(fctMouseCursor);
+		auto &face = fctPlayerMouseCursor.GetFace();
+		if (face.Copy(*fctMouseCursor.Surface) && face.Lock())
+		{
+			for (int y = 0; y < face.Hgt; ++y)
+				for (int x = 0; x < face.Wdt; ++x)
+				{
+					const auto pixel = face.GetPixDw(x, y, false);
+					const auto bright = std::max({GetRedValue(pixel), GetGreenValue(pixel), GetBlueValue(pixel)});
+					face.SetPixDw(x, y, RGBA(bright, bright, bright, pixel >> 24));
+				}
+			face.Unlock();
+			fctPlayerMouseCursor.Set(&face, fctMouseCursor.X, fctMouseCursor.Y, fctMouseCursor.Wdt, fctMouseCursor.Hgt);
+			fctPlayerMouseCursor.idSourceGroup = fctMouseCursor.idSourceGroup;
+		}
+	}
 	return true;
 }
 

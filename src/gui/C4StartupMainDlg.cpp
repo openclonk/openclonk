@@ -158,8 +158,7 @@ C4GUI::ContextMenu *C4StartupMainDlg::OnPlayerSelContextRemove(C4GUI::Element *p
 
 void C4StartupMainDlg::OnPlayerSelContextAddPlr(C4GUI::Element *pTarget, const std::string &rsFilename)
 {
-	// De-select all other players for now (see #1529)
-	C4Config::Active().General.Participants = rsFilename;
+	AddModule(C4Config::Active().General.Participants, rsFilename);
 	UpdateParticipants();
 }
 
@@ -182,9 +181,7 @@ void C4StartupMainDlg::UpdateParticipants()
 		if (!SEqualNoCase(GetExtension(player->c_str()), "ocp")) continue; // additional sanity check to clear strange exe-path-only entries in player list?
 		AddModule(C4Config::Active().General.Participants, *player);
 	}
-	// Draw selected players - we are currently displaying the players stored in Config.General.Participants.
-	// Existence of the player files is not validated and player filenames are displayed directly
-	// (names are not loaded from the player core).
+	// Display the selected profiles by filename.
 	strPlayers = LoadResStr("IDS_DESC_PLRS");
 	if (C4Config::Active().General.Participants.empty())
 		strPlayers.append(LoadResStr("IDS_DLG_NOPLAYERSSELECTED"));

@@ -165,10 +165,13 @@ void C4Viewport::DrawOverlay(C4TargetFacet &cgo, const ZoomData &GameZoom)
 	if (!C4Game::Active().C4S.Head.Film || !C4Game::Active().C4S.Head.Replay)
 	{
 		// Mouse control
-		if (C4Game::Active().MouseControl.IsViewport(this))
+		auto &game = C4Game::Active();
+		auto *mouse = game.GetPlayerMouseControl(Player);
+		if (mouse && mouse->IsViewport(this) && !game.MultiMouse.IsSelecting()
+		    && (!game.MultiMouse.OwnsGameplay() || game.MultiMouse.UsesRawInput()))
 		{
 			C4ST_STARTNEW(MouseStat, "C4Viewport::DrawOverlay: Mouse")
-			C4Game::Active().MouseControl.Draw(cgo, GameZoom);
+			mouse->Draw(cgo, GameZoom);
 			// Draw GUI-mouse in EM if active
 			if (pWindow)
 			{
@@ -215,7 +218,8 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 		}
 		// if mouse is dragging, make it transparent to easy construction site drag+drop
 		bool mouse_dragging = false;
-		if (C4Game::Active().MouseControl.IsDragging() && C4Game::Active().MouseControl.IsViewport(this))
+		auto *mouse = C4Game::Active().GetPlayerMouseControl(Player);
+		if (mouse && mouse->IsDragging() && mouse->IsViewport(this))
 		{
 			mouse_dragging = true;
 			C4Application::Instance().pDraw->ActivateBlitModulation(0x4fffffff);
@@ -743,11 +747,12 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 		extraBoundsY = std::max(extraBoundsY, (ViewHgt/Zoom - C4Game::Active().Landscape.GetHeight())/2 + 1);
 
 		// add mouse auto scroll
-		if (player->MouseControl && C4Game::Active().MouseControl.InitCentered && C4Config::Active().Controls.MouseAutoScroll)
+		auto *mouse = C4Game::Active().GetPlayerMouseControl(Player);
+		if (mouse && mouse->InitCentered && C4Config::Active().Controls.MouseAutoScroll)
 		{
 			float strength = C4Config::Active().Controls.MouseAutoScroll/100.0f;
-			targetCenterViewX += strength*(C4Game::Active().MouseControl.VpX - ViewWdt/2.0f)/Zoom;
-			targetCenterViewY += strength*(C4Game::Active().MouseControl.VpY - ViewHgt/2.0f)/Zoom;
+			targetCenterViewX += strength*(mouse->VpX - ViewWdt/2.0f)/Zoom;
+			targetCenterViewY += strength*(mouse->VpY - ViewHgt/2.0f)/Zoom;
 		}
 		
 		// scroll range
@@ -1493,6 +1498,7 @@ bool C4ViewportList::ViewportZoomIn()
 
 void C4ViewportList::MouseMoveToViewport(int32_t button, int32_t x, int32_t y, uint32_t key_param)
 {
+	if (C4Game::Active().MultiMouse.OwnsGameplay()) return;
 	// Pass on to mouse controlled viewport
 	for (C4Viewport *viewport = FirstViewport; viewport; viewport = viewport->Next)
 	{

@@ -961,6 +961,7 @@ namespace C4GUI
 
 	void Screen::MouseMove(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam, class C4Viewport *pVP)
 	{
+		if (C4Game::Active().MultiMouse.UsesRawInput()) return;
 		// Special: Pass to MouseControl if dragging and button is not upped
 		if (IsActive() && !C4Game::Active().MouseControl.IsDragging())
 		{
@@ -1161,6 +1162,16 @@ namespace C4GUI
 		}
 		// open new
 		(pContext = pNewCtx)->Open(pAtElement, iX, iY);
+	}
+
+	bool Screen::BlocksGameplayMouse()
+	{
+		if (IsExclusive() || pContext) return true;
+		for (auto *element = pLast; element; element = element->GetPrev())
+			if (auto *dialog = element->GetDlg(); dialog && dialog->IsShown()
+			    && (dialog->IsExclusiveDialog() || dialog->IsMouseControlled() || dialog->IsExternalDrawDialog()))
+				return true;
+		return false;
 	}
 
 	int32_t Screen::GetMouseControlledDialogCount()

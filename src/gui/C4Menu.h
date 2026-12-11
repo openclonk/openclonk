@@ -90,6 +90,7 @@ protected:
 
 private:
 	bool IsDragElement();
+	int32_t GetMousePlayer() const;
 	int32_t GetSymbolWidth(int32_t iForHeight);
 
 protected:
