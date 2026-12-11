@@ -317,7 +317,7 @@ private:
 	bool fStopSignaled{false};
 
 #ifdef HAVE_WINTHREAD
-	uintptr_t iThread;
+	HANDLE hThread{nullptr};
 #elif defined(HAVE_PTHREAD)
 	pthread_t Thread;
 #endif
@@ -341,7 +341,7 @@ protected:
 private:
 	// thread func
 #ifdef HAVE_WINTHREAD
-	static void __cdecl _ThreadFunc(void *);
+	static unsigned int __stdcall _ThreadFunc(void *);
 #elif defined(HAVE_PTHREAD)
 	static void *_ThreadFunc(void *);
 #endif
