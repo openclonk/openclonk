@@ -248,10 +248,10 @@ void __cdecl StdSchedulerThread::_ThreadFunc(void *pPar)
 	StdSchedulerThread *pThread = reinterpret_cast<StdSchedulerThread *>(pPar);
 	_endthreadex(pThread->ThreadFunc());
 }
-void __cdecl StdThread::_ThreadFunc(void *pPar)
+unsigned int __stdcall StdThread::_ThreadFunc(void *pPar)
 {
 	StdThread *pThread = reinterpret_cast<StdThread *>(pPar);
-	_endthreadex(pThread->ThreadFunc());
+	return pThread->ThreadFunc();
 }
 #elif defined(HAVE_PTHREAD)
 void *StdSchedulerThread::_ThreadFunc(void *pPar)
@@ -286,8 +286,17 @@ bool StdThread::Start()
 	// begin thread
 	fStopSignaled = false;
 #ifdef HAVE_WINTHREAD
-	iThread = _beginthread(_ThreadFunc, 0, this);
-	fStarted = (iThread != -1);
+	// The owner must be able to wait even if the worker has already exited.
+	// _beginthreadex keeps the handle open, unlike _beginthread.
+	hThread = reinterpret_cast<HANDLE>(_beginthreadex(nullptr, 0, _ThreadFunc, this, CREATE_SUSPENDED, nullptr));
+	if (!hThread) return false;
+	fStarted = true;
+	// Publish the handle and started flag before a self-deleting worker can run.
+	if (ResumeThread(hThread) != DWORD(-1)) return true;
+	TerminateThread(hThread, -1);
+	CloseHandle(hThread);
+	hThread = nullptr;
+	fStarted = false;
 #elif defined(HAVE_PTHREAD)
 	fStarted = !pthread_create(&Thread, nullptr, _ThreadFunc, this);
 #endif
@@ -311,10 +320,11 @@ void StdThread::Stop()
 	fStopSignaled = true;
 #ifdef HAVE_WINTHREAD
 	// Wait for thread to terminate itself
-	HANDLE hThread = reinterpret_cast<HANDLE>(iThread);
 	if (WaitForSingleObject(hThread, 10000) == WAIT_TIMEOUT)
 		// ... or kill it in case it refuses to do so
 		TerminateThread(hThread, -1);
+	CloseHandle(hThread);
+	hThread = nullptr;
 #elif defined(HAVE_PTHREAD)
 	// wait for thread to terminate itself
 	// (whithout security - let's trust these unwashed hackers for once)
@@ -334,6 +344,9 @@ unsigned int StdThread::ThreadFunc()
 	if (IsSelfDestruct())
 	{
 		fStarted = false; // reset start flag to avoid Stop() call
+#ifdef HAVE_WINTHREAD
+		CloseHandle(hThread);
+#endif
 		delete this;
 	}
 	return(0);

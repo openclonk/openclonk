@@ -94,6 +94,7 @@ public:
 	std::string LeagueName; // at most C4MaxName characters
 	// Preferences
 	std::string PrefControl; // name of control set from definition file
+	std::string PrefMouseDevice; // platform-specific ID of the last assigned mouse
 	int32_t PrefMouse;
 	int32_t PrefColor;
 	uint32_t PrefColorDw, PrefColor2Dw;

@@ -20,6 +20,8 @@
 #ifndef INC_C4Game
 #define INC_C4Game
 
+#include "game/C4MultiMouse.h"
+
 #include "c4group/C4Extra.h"
 #include "c4group/C4GroupSet.h"
 #include "control/C4PlayerControl.h"
@@ -163,6 +165,8 @@ public:
 	C4GameObjects       &Objects;
 	C4PlayerList        &Players;
 	C4MouseControl      &MouseControl;
+	C4MultiMouse        MultiMouse;
+	C4MouseControl *GetPlayerMouseControl(int32_t player);
 	std::unique_ptr<C4Network2Stats> pNetworkStatistics; // may be nullptr if no statistics are recorded
 	C4KeyboardInput &KeyboardInput;
 	std::unique_ptr<C4FileMonitor> pFileMonitor;

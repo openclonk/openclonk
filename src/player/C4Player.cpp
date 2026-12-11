@@ -481,6 +481,21 @@ bool C4Player::Save()
 	return true;
 }
 
+void C4Player::RememberMouse(const std::string &device)
+{
+	if (PrefMouseDevice == device) return;
+	PrefMouseDevice = device;
+	// Save just the preference, even if the player exits before the round is evaluated.
+	C4Group group;
+	C4PlayerInfoCore core;
+	if (group.Open(Filename.c_str()) && core.Load(group))
+	{
+		core.PrefMouseDevice = device;
+		if (core.Save(group) && group.Close()) return;
+	}
+	LogF("Could not save mouse preference for %s", GetName());
+}
+
 bool C4Player::Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny)
 {
 	// Save core
@@ -721,7 +736,7 @@ bool C4Player::FinalInit(bool fInitialScore, bool fResumed)
 
 	// Init player's mouse control
 	if (LocalControl)
-		if (MouseControl)
+		if (MouseControl && !C4Game::Active().MultiMouse.OwnsGameplay())
 			C4Game::Active().MouseControl.Init(Number);
 
 	// Set initial score
@@ -1491,8 +1506,23 @@ void C4Player::InitControl()
 		{
 			ControlSet = C4Game::Active().PlayerControlUserAssignmentSets.GetDefaultSet();
 		}
-		// Choose next while control taken
-		// TODO
+		// Two local profiles with the same built-in keyboard layout can start
+		// together without having to edit either profile first.
+		auto &game = C4Game::Active();
+		auto *wasd = game.PlayerControlUserAssignmentSets.GetSetByName("WASD_Hotkeys_IntQueue_MouseCon_");
+		auto *keypad = game.PlayerControlUserAssignmentSets.GetSetByName("Keypad_IntQueue_MouseCon_");
+		if (wasd && keypad && (ControlSet == wasd || ControlSet == keypad))
+		{
+			auto is_used = [&](const C4PlayerControlAssignmentSet *set)
+			{
+				for (auto *player = game.Players.First; player; player = player->Next)
+					if (player != this && player->LocalControl && player->ControlSet == set) return true;
+				return false;
+			};
+			auto *alternate = ControlSet == wasd ? keypad : wasd;
+			if (is_used(ControlSet) && !is_used(alternate)) ControlSet = alternate;
+		}
+		if (ControlSet) ControlSetName = ControlSet->GetName();
 		// init gamepad
 		if (ControlSet && ControlSet->HasGamepad())
 		{
@@ -1504,7 +1534,7 @@ void C4Player::InitControl()
 		}
 		// Mouse
 		if (ControlSet && ControlSet->HasMouse() && PrefMouse)
-			if (!C4Game::Active().Players.MouseControlTaken())
+			if (!game.MultiMouse.OwnsGameplay() && !game.Players.MouseControlTaken())
 				MouseControl=true;
 		// Some controls such as gamepad control need special synced GUI elements
 		// Do a script callback for selected control
@@ -1820,6 +1850,7 @@ bool C4Player::IsInvisible() const
 
 void C4Player::ToggleMouseControl()
 {
+	if (C4Game::Active().MultiMouse.IsActive()) return;
 	// Activate mouse control if it's available
 	if (!MouseControl && !C4Game::Active().Players.MouseControlTaken())
 	{
@@ -1836,6 +1867,11 @@ void C4Player::ToggleMouseControl()
 		if (ViewMode == C4PVM_Scrolling)
 			SetViewMode(C4PVM_Cursor);
 	}
+}
+
+bool C4Player::WantsIndependentMouse() const
+{
+	return PrefMouse && ControlSet && ControlSet->HasKeyboard() && ControlSet->HasMouse() && !ControlSet->HasGamepad();
 }
 
 bool C4Player::ActivateMenuMain()

@@ -73,6 +73,7 @@ void C4PlayerInfoCore::Default(C4RankSystem *pRanks)
 	PrefColor2Dw = 0;
 	OldPrefControl = 0;
 	PrefMouse = 1;
+	PrefMouseDevice.clear();
 	OldPrefControlStyle = 0;
 	OldPrefAutoContextMenu = 0;
 	PrefControl.clear();
@@ -196,12 +197,14 @@ void C4PlayerInfoCore::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(PrefColorDw,              "ColorDw",          0xffu));
 	pComp->Value(mkNamingAdapt(PrefColor2Dw,             "AlternateColorDw", 0u));
 	pComp->Value(mkNamingAdapt(PrefMouse,                "Mouse",            1));
+	pComp->Value(mkNamingAdapt(PrefMouseDevice,          "MouseDevice",      std::string()));
 	pComp->Value(mkNamingAdapt(OldPrefControl,           "Control",          1));
 	pComp->Value(mkNamingAdapt(OldPrefControlStyle,      "AutoStopControl",  0));
 	pComp->Value(mkNamingAdapt(OldPrefAutoContextMenu,   "AutoContextMenu",  -1)); // Compiling default is -1  (if this is detected, AutoContextMenus will be defaulted by control style)
 	pComp->Value(mkNamingAdapt(PrefControl,              "ControlSet",       std::string()));
 	pComp->Value(mkNamingAdapt(PrefClonkSkin,            "ClonkSkin",        0));
 	pComp->NameEnd();
+	if (pComp->isDeserializer()) LimitLength(PrefMouseDevice, 128);
 
 	pComp->Value(mkNamingAdapt(LastRound,                "LastRound"));
 	pComp->Value(mkNamingAdapt(Achievements,             "Achievements"));

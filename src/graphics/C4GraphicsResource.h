@@ -56,6 +56,7 @@ public:
 	C4FacetID fctBackground;
 	C4FacetID fctCaptain;
 	C4FacetID fctMouseCursor;
+	C4FacetID fctPlayerMouseCursor;
 	C4FacetID fctSelectMark;
 	C4FacetID fctOptions;
 	C4FacetID fctMenu;

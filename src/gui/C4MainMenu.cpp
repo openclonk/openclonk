@@ -607,6 +607,9 @@ bool C4MainMenu::ActivateMain(int32_t iPlayer)
 	}
 	// Options
 	AddRefSym(LoadResStr("IDS_MNU_OPTIONS"), C4Application::Instance().GraphicsResource.fctOptions.GetPhase(0), "ActivateMenu:Options",C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MNU_OPTIONSINFO"));
+	if (pPlr && pPlr->LocalControl && C4Game::Active().MultiMouse.CanReassign())
+		AddRefSym(LoadResStr("IDS_MNU_REASSIGNMICE"), C4Application::Instance().GraphicsResource.fctMouse,
+		          "ReassignMice", C4MN_Item_NoCount, nullptr, LoadResStr("IDS_MNU_REASSIGNMICEINFO"));
 	// Disconnect
 	if (C4Application::Instance().Network.isEnabled())
 	{
@@ -680,6 +683,8 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		C4Game::Active().Players.JoinNew(szCommand+11);
 		return true;
 	}
+	if (SEqual(szCommand, "ReassignMice"))
+		return pPlr && pPlr->LocalControl && C4Game::Active().MultiMouse.Reassign();
 	// SetHostility
 	if (SEqual2(szCommand,"SetHostility:"))
 	{

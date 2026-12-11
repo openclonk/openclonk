@@ -140,6 +140,7 @@ C4Game::C4Game():
 		Objects(*pObjects),
 		Players(*pPlayers),
 		MouseControl(*pMouseControl),
+		MultiMouse(*this),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(*pGlobalSoundModifier)
@@ -697,6 +698,7 @@ bool C4Game::Init()
 
 	// set non-exclusive GUI
 	C4Application::Instance().pGUI->SetExclusive(false);
+	MultiMouse.PrepareStartup();
 
 	// after GUI is made non-exclusive, recheck the scoreboard
 	Scoreboard.DoDlgShow(0, false);
@@ -757,6 +759,7 @@ void C4Game::Clear()
 	NextMissionDesc.clear();
 
 	// Clear control
+	MultiMouse.Clear();
 	C4Application::Instance().Network.Clear();
 	C4Application::Instance().Control.Clear();
 	MouseControl.Clear();
@@ -944,7 +947,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	}
 
 	// Halt
-	if (HaltCount)
+	if (HaltCount || MultiMouse.PausesGame())
 	{
 		return false;
 	}
@@ -963,6 +966,8 @@ bool C4Game::Execute() // Returns true if the game is over
 	{
 		return false;
 	}
+	MultiMouse.TryStart();
+	if (MultiMouse.PausesGame()) return false;
 
 	// Ticks
 	EXEC_DR(    Ticks();                                                , "Ticks")
@@ -989,7 +994,7 @@ bool C4Game::Execute() // Returns true if the game is over
 	EXEC_S_DR(  Players.Execute();                , PlayersStat         , "PlrEx")
 	EXEC_S_DR(  Messages.Execute();             , MessagesStat        , "MsgEx")
 
-	EXEC_DR(    MouseControl.Execute();                                 , "Input")
+	EXEC_DR(    if (MultiMouse.OwnsGameplay()) MultiMouse.Execute(); else MouseControl.Execute(); , "Input")
 
 	EXEC_DR(    GameOverCheck();                                        , "Misc\0")
 
@@ -1205,6 +1210,7 @@ void C4Game::ClearPointers(C4Object * obj)
 	MessageInput.ClearPointers(obj);
 	C4Application::Instance().Console.ClearPointers(obj);
 	MouseControl.ClearPointers(obj);
+	MultiMouse.ClearPointers(obj);
 	if (ScriptGuiRoot)
 	{
 		ScriptGuiRoot->ClearPointers(obj);
@@ -1310,7 +1316,14 @@ bool C4Game::IsPaused()
 	{
 		return !C4Application::Instance().Network.isRunning();
 	}
-	return !!HaltCount;
+	return HaltCount || MultiMouse.PausesGame();
+}
+
+C4MouseControl *C4Game::GetPlayerMouseControl(int32_t player)
+{
+	if (MultiMouse.OwnsGameplay()) return MultiMouse.GetControl(player);
+	if (MouseControl.IsActive() && MouseControl.GetPlayer() == player) return &MouseControl;
+	return nullptr;
 }
 
 
@@ -2449,8 +2462,9 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 				{
 					// regular player viewport controls
 					InScope |= KEYSCOPE_FullSView;
-					// player controls disabled during round over dlg
-					if (!C4GameOverDlg::IsShown())
+					// Keep gamepad players in control while a network round is running.
+					if (!C4GameOverDlg::IsShown() && (!MultiMouse.IsSelecting()
+					    || (Key_IsGamepad(key.Key) && !MultiMouse.PausesGame())))
 					{
 						InScope |= KEYSCOPE_Control;
 					}
@@ -2473,6 +2487,21 @@ bool C4Game::DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C
 	if (KeyboardInput.DoInput(key, event_type, InScope, strength))
 	{
 		return true;
+	}
+
+	// A player holding their pickup key (Shift on the WASD layout) also
+	// changes the modifier reported for the other player's physical keys.
+	// Prefer explicitly shifted bindings, then try plain gameplay keys.
+	if (key.dwShift == KEYS_Shift && (InScope & KEYSCOPE_Control))
+	{
+		int32_t keyboard_players = 0;
+		for (auto *player = Players.First; player; player = player->Next)
+			if (player->LocalControl && player->ControlSet && player->ControlSet->HasKeyboard()
+			    && ++keyboard_players == 2)
+			{
+				key.dwShift = KEYS_None;
+				return KeyboardInput.DoInput(key, event_type, KEYSCOPE_Control, strength);
+			}
 	}
 
 	// unprocessed key

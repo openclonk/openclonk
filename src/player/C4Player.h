@@ -256,6 +256,8 @@ private:
 	void ExecMsgBoardQueries();
 public:
 	void ToggleMouseControl();
+	bool WantsIndependentMouse() const;
+	void RememberMouse(const std::string &device);
 	void CallMessageBoard(C4Object *pForObj, std::string_view sQueryString, bool fUppercase);
 	bool RemoveMessageBoardQuery(C4Object *pForObj);
 	bool MarkMessageBoardQueryAnswered(C4Object *pForObj);

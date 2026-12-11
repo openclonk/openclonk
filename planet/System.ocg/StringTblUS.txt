@@ -1,6 +1,7 @@
 TooltipGUIClose=Close
 
 SET_WASD_QWERTZ=Keyboard and mouse
+SET_KEYPAD_MOUSE=Keyboard and mouse (numpad)
 SET_Gamepad=Gamepad
 
 CON_Roll=Roll

@@ -372,6 +372,8 @@ set(OC_CLONK_SOURCES
 	src/game/C4Game.cpp
 	src/game/C4GameScript.cpp
 	src/game/C4GraphicsSystem.cpp
+	src/game/C4MultiMouse.cpp
+	src/game/C4MultiMouse.h
 	src/game/C4Viewport.cpp
 	src/graphics/C4Draw.cpp
 	src/graphics/C4FontLoader.cpp
@@ -402,6 +404,8 @@ set(OC_CLONK_SOURCES
 	src/platform/C4GamePadCon.cpp
 	src/platform/C4MusicFile.cpp
 	src/platform/C4MusicSystem.cpp
+	src/platform/C4RawMouse.cpp
+	src/platform/C4RawMouse.h
 	src/platform/C4SoundLoaders.cpp
 	src/platform/C4SoundInstance.cpp
 	src/platform/C4SoundModifiers.cpp
