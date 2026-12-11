@@ -36,7 +36,6 @@ private:
 	C4Rect Region, OldRegion;
 	FLOAT_RECT ViewportRegion; // Region covered by visible viewport
 
-	unsigned int hFrameBufDraw{0}, hFrameBufRead{0};
 	unsigned int hVBO{0};
 	unsigned int vaoid{0};
 

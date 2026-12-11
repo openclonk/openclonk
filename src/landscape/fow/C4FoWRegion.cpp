@@ -23,7 +23,7 @@ C4FoWRegion::C4FoWRegion(C4FoW *pFoW, C4Player *pPlayer)
 	: pFoW(pFoW)
 #ifndef USE_CONSOLE
 	, pPlayer(pPlayer)
-	, hFrameBufDraw(0), hFrameBufRead(0), hVBO(0), vaoid(0)
+	, hVBO(0), vaoid(0)
 #endif
 	, Region(0,0,0,0), OldRegion(0,0,0,0)
 	, pSurface(std::make_unique<C4Surface>()), pBackSurface(std::make_unique<C4Surface>())
@@ -34,11 +34,6 @@ C4FoWRegion::C4FoWRegion(C4FoW *pFoW, C4Player *pPlayer)
 C4FoWRegion::~C4FoWRegion()
 {
 #ifndef USE_CONSOLE
-	if (hFrameBufDraw) {
-		glDeleteFramebuffers(1, &hFrameBufDraw);
-		glDeleteFramebuffers(1, &hFrameBufRead);
-	}
-
 	if (hVBO) {
 		glDeleteBuffers(1, &hVBO);
 	}
@@ -94,14 +89,13 @@ bool CopyFogHistory(GLuint readFbo, GLuint drawFbo, const C4Surface &source, con
 
 bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 {
+	GLuint draw_fbo = 0, read_fbo = 0;
+	auto *const gl = C4Application::Instance().pGL;
+	if (!gl || !gl->GetFoWFramebuffers(draw_fbo, read_fbo))
+		return false;
+
 	// Flip texture
 	pSurface.swap(pBackSurface);
-
-	if (!hFrameBufDraw)
-	{
-		glGenFramebuffers(1, &hFrameBufDraw);
-		glGenFramebuffers(1, &hFrameBufRead);
-	}
 
 	// Can simply reuse old texture?
 	if (pSurface->Wdt < Region.Wdt || (pSurface->Hgt / 2) < Region.Hgt)
@@ -129,8 +123,8 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 		}
 		const bool scissor = glIsEnabled(GL_SCISSOR_TEST);
 		if (scissor) glDisable(GL_SCISSOR_TEST);
-		const bool copied = CopyFogHistory(hFrameBufRead, hFrameBufDraw, *pSurface, *pNewSurface) &&
-		                    CopyFogHistory(hFrameBufRead, hFrameBufDraw, *pBackSurface, *pNewBackSurface);
+		const bool copied = CopyFogHistory(read_fbo, draw_fbo, *pSurface, *pNewSurface) &&
+		                    CopyFogHistory(read_fbo, draw_fbo, *pBackSurface, *pNewBackSurface);
 		if (scissor) glEnable(GL_SCISSOR_TEST);
 		if (!copied)
 		{
@@ -145,16 +139,9 @@ bool C4FoWRegion::BindFramebuf(GLuint prev_fb)
 	// Cannot bind empty surface
 	if (!pSurface->iTexSize) return false;
 
-	// Generate frame buffer object
-	if (!hFrameBufDraw)
-	{
-		glGenFramebuffers(1, &hFrameBufDraw);
-		glGenFramebuffers(1, &hFrameBufRead);
-	}
-
 	// Bind current texture to frame buffer
-	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, hFrameBufDraw);
-	glBindFramebuffer(GL_READ_FRAMEBUFFER, hFrameBufRead);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fbo);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
 	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,
 		GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
 		pSurface->texture->texName, 0);
@@ -234,8 +221,8 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 		C4Application::Instance().pDraw->RestorePrimaryClipper();
 		return false;
 	}
-	assert(pSurface && hFrameBufDraw);
-	if (!pSurface || !hFrameBufDraw)
+	assert(pSurface);
+	if (!pSurface)
 		return false;
 
 	// Set up a clean context
@@ -351,7 +338,9 @@ bool C4FoWRegion::Render(const C4TargetFacet *pOnScreen)
 		Call.Finish();
 	}
 
-	// Done!
+	// Done! Detach textures so destroyed regions do not stay pinned on the context's FBOs.
+	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+	glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
 	glBindFramebuffer(GL_FRAMEBUFFER, prev_fb);
 	C4Application::Instance().pDraw->RestorePrimaryClipper();
 

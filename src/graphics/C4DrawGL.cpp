@@ -1078,4 +1078,16 @@ bool CStdGL::GetVAO(unsigned int vaoid, GLuint& vao)
 	return true;
 }
 
+bool CStdGL::GetFoWFramebuffers(GLuint &draw_fbo, GLuint &read_fbo)
+{
+	if (!pCurrCtx) return false;
+	if (!pCurrCtx->FoWFrameBufDraw)
+		glGenFramebuffers(1, &pCurrCtx->FoWFrameBufDraw);
+	if (!pCurrCtx->FoWFrameBufRead)
+		glGenFramebuffers(1, &pCurrCtx->FoWFrameBufRead);
+	draw_fbo = pCurrCtx->FoWFrameBufDraw;
+	read_fbo = pCurrCtx->FoWFrameBufRead;
+	return draw_fbo != 0 && read_fbo != 0;
+}
+
 #endif // USE_CONSOLE
