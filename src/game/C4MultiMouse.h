@@ -70,6 +70,7 @@ private:
 	};
 
 	C4Game &game;
+	enum class StartupDevices { Unchecked, Sufficient, Insufficient };
 	std::unique_ptr<C4RawMouse> backend;
 	std::vector<int32_t> startup_players;
 	std::map<DeviceHandle, Device> devices;
@@ -77,8 +78,10 @@ private:
 	bool reassigning{false};
 	bool routing_input{false};
 	bool has_mouse_players{false};
+	StartupDevices startup_devices{StartupDevices::Unchecked};
+	bool waiting_for_arrival_click{false};
 
-	void UpdateAssignments();
+	void UpdateAssignments(bool devices_arrived = false);
 	void Assign(Device &device, C4Player &player);
 	void ReleaseButtons(Device &device);
 	void PositionInViewport(Device &device);

@@ -82,6 +82,8 @@ void C4MultiMouse::Clear()
 	devices.clear();
 	startup_players.clear();
 	selecting = reassigning = routing_input = has_mouse_players = false;
+	startup_devices = StartupDevices::Unchecked;
+	waiting_for_arrival_click = false;
 }
 
 void C4MultiMouse::PlayerRemoved(int32_t id)
@@ -149,15 +151,20 @@ void C4MultiMouse::UpdateDevices(const DeviceList &attached)
 		ReleaseButtons(it->second);
 		it = devices.erase(it);
 	}
+	bool devices_arrived = false;
 	for (const auto &[handle, id] : attached)
 	{
 		auto [it, added] = devices.try_emplace(handle);
-		if (added) it->second.id = id;
+		if (added)
+		{
+			it->second.id = id;
+			devices_arrived = true;
+		}
 	}
-	UpdateAssignments();
+	UpdateAssignments(devices_arrived);
 }
 
-void C4MultiMouse::UpdateAssignments()
+void C4MultiMouse::UpdateAssignments(bool devices_arrived)
 {
 	auto &viewports = C4Application::Instance().Viewports;
 	std::vector<C4Player *> unassigned_players;
@@ -172,9 +179,13 @@ void C4MultiMouse::UpdateAssignments()
 		}
 	}
 	has_mouse_players = !unassigned_players.empty();
+	const bool first_assignment = startup_devices == StartupDevices::Unchecked;
+	if (first_assignment)
+		startup_devices = devices.size() < unassigned_players.size()
+		                  ? StartupDevices::Insufficient : StartupDevices::Sufficient;
 	if (devices.empty())
 	{
-		selecting = reassigning = false;
+		selecting = reassigning = waiting_for_arrival_click = false;
 		if (!unassigned_players.empty())
 		{
 			auto *player = unassigned_players.front();
@@ -221,12 +232,16 @@ void C4MultiMouse::UpdateAssignments()
 
 	const bool was_selecting = selecting;
 	selecting = !unassigned_players.empty() && !unassigned_devices.empty();
-	if (unassigned_players.size() == 1 && unassigned_devices.size() == 1)
+	// Give a newly connected mouse its own selection step when a player
+	// started without one. A saved pairing has already been restored above.
+	if (selecting && devices_arrived && !first_assignment && startup_devices == StartupDevices::Insufficient)
+		waiting_for_arrival_click = true;
+	if (!waiting_for_arrival_click && unassigned_players.size() == 1 && unassigned_devices.size() == 1)
 	{
 		Assign(*unassigned_devices.front(), *unassigned_players.front());
 		selecting = false;
 	}
-	if (!selecting) reassigning = false;
+	if (!selecting) reassigning = waiting_for_arrival_click = false;
 
 	if (selecting && !was_selecting)
 		for (auto &[handle, device] : devices) ReleaseButtons(device);
@@ -303,6 +318,7 @@ void C4MultiMouse::Input(DeviceHandle handle, int32_t x, int32_t y, bool absolut
 			{
 				Assign(device, *player);
 				StartSoundEffect("Objects::Connect");
+				waiting_for_arrival_click = false;
 				UpdateAssignments();
 			}
 			break;
