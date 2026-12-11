@@ -282,7 +282,6 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
 		$<$<TARGET_EXISTS:OpenClonk::Audio>:OpenClonk::Audio>
 		$<$<TARGET_EXISTS:DbgHelp::DbgHelp>:DbgHelp::DbgHelp>
-		$<$<TARGET_EXISTS:Upnp::Upnp>:Upnp::Upnp>
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
 		${OPENGL_LIBRARIES}
@@ -342,7 +341,6 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		$<$<TARGET_EXISTS:SDL3::Headers>:SDL3::Headers>
 		$<$<TARGET_EXISTS:Readline::Readline>:Readline::Readline>
 		$<$<TARGET_EXISTS:DbgHelp::DbgHelp>:DbgHelp::DbgHelp>
-		$<$<TARGET_EXISTS:Upnp::Upnp>:Upnp::Upnp>
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
 		${OC_ENGINE_LIBS}

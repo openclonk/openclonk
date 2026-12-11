@@ -66,7 +66,7 @@ jobs:
         timeout-minutes: 10
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
+          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev
       - name: Restore compiler cache
         uses: actions/cache@v6
         with:

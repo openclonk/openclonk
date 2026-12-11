@@ -154,7 +154,6 @@ public:
 	int32_t LeagueServerSignUp;
 	int32_t UseAlternateServer;
 	int32_t PortTCP,PortUDP,PortDiscovery,PortRefServer;
-	int32_t EnableUPnP;
 	int32_t LoopbackOnly; // announce only 127.0.0.1 as own address (for tests on one machine)
 	int32_t ControlMode;
 	ValidatedString<C4InVal::VAL_NameAllowEmpty> Nick;

@@ -31,7 +31,6 @@ pkgs.stdenv.mkDerivation {
     libepoxy
     curl
     readline
-    miniupnpc
   ] ++ pkgs.lib.optional withEditor qt5.full;
 
   cmakeFlags = [ "-DCMAKE_AR=${pkgs.gcc-unwrapped}/bin/gcc-ar" "-DCMAKE_RANLIB=${pkgs.gcc-unwrapped}/bin/gcc-ranlib" ];

@@ -36,7 +36,6 @@ enum C4InteractiveEventType
 	Ev_FileChange,
 
 	Ev_HTTP_Response,
-	Ev_UPNP_Response,
 
 	Ev_IRC_Message,
 

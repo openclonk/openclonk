@@ -283,7 +283,6 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/network/C4Network2Res.h
 	src/network/C4Network2Stats.cpp
 	src/network/C4Network2Stats.h
-	src/network/C4Network2UPnP.h
 	src/network/C4Packet2.cpp
 	src/network/C4PacketBase.h
 	src/object/C4Command.cpp
@@ -546,14 +545,6 @@ if(WIN32)
 		src/res/resource.h
 	)
 	configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/res/openclonk.manifest" "${CMAKE_CURRENT_BINARY_DIR}/openclonk.manifest" COPYONLY)
-endif()
-
-if(NOT UPNP_FOUND)
-	list(APPEND OC_SYSTEM_SOURCES src/network/C4Network2UPnPDummy.cpp)
-elseif(UPNP_STYLE STREQUAL "Win32")
-	list(APPEND OC_SYSTEM_SOURCES src/network/C4Network2UPnPWin32.cpp)
-elseif(UPNP_STYLE STREQUAL "miniupnpc")
-	list(APPEND OC_SYSTEM_SOURCES src/network/C4Network2UPnPLinux.cpp)
 endif()
 
 if(WITH_AUTOMATIC_UPDATE)

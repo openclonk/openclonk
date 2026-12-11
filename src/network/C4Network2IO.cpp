@@ -21,7 +21,6 @@
 #include "game/C4Application.h"
 #include "network/C4Network2Discover.h"
 #include "network/C4Network2Reference.h"
-#include "network/C4Network2UPnP.h"
 
 #ifndef HAVE_WINSOCK
 #include <sys/socket.h>
@@ -51,7 +50,7 @@ C4Network2IO::~C4Network2IO()
 	Clear();
 }
 
-bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscover, int16_t iPortRefServer, bool fBroadcast, bool enable_upnp) // by main thread
+bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscover, int16_t iPortRefServer, bool fBroadcast) // by main thread
 {
 	// Already initialized? Clear first
 	if (pNetIO_TCP || pNetIO_UDP) Clear();
@@ -66,13 +65,6 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 	Thread.SetCallback(Ev_Net_Conn, this);
 	Thread.SetCallback(Ev_Net_Disconn, this);
 	Thread.SetCallback(Ev_Net_Packet, this);
-
-	// initialize UPnP manager
-	if (enable_upnp && (iPortTCP > 0 || iPortUDP > 0))
-	{
-		assert(!UPnPMgr);
-		UPnPMgr = std::make_unique<C4Network2UPnP>();
-	}
 
 	// initialize net i/o classes: TCP first
 	if (iPortTCP > 0)
@@ -93,7 +85,6 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 		{
 			Thread.AddProc(pNetIO_TCP);
 			pNetIO_TCP->SetCallback(this);
-			if (UPnPMgr) UPnPMgr->AddMapping(P_TCP, iPortTCP, iPortTCP);
 		}
 
 	}
@@ -116,7 +107,6 @@ bool C4Network2IO::Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscove
 		{
 			Thread.AddProc(pNetIO_UDP);
 			pNetIO_UDP->SetCallback(this);
-			if (UPnPMgr) UPnPMgr->AddMapping(P_UDP, iPortUDP, iPortUDP);
 		}
 	}
 
@@ -204,7 +194,6 @@ void C4Network2IO::Clear() // by main thread
 	delete pNetIO_TCP; pNetIO_TCP = nullptr;
 	delete pNetIO_UDP; pNetIO_UDP = nullptr;
 	pRefServer.reset();
-	UPnPMgr.reset();
 	// Closing the connections queued disconnection events, and the network
 	// thread may have queued packets until it stopped. These events hold
 	// references to the connections, which would never be deleted: release

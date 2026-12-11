@@ -110,8 +110,6 @@ if(WIN32)
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
-	find_package(Upnp)
-
 	find_package(Readline)
 	set(HAVE_LIBREADLINE ${READLINE_FOUND} CACHE INTERNAL "libreadline available")
 

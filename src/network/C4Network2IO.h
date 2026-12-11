@@ -26,7 +26,6 @@
 class C4Network2IOConnection;
 class C4Network2IODiscover;
 class C4Network2RefServer;
-class C4Network2UPnP;
 
 // enums & constants
 enum C4Network2IOProtocol
@@ -62,9 +61,6 @@ protected:
 
 	// reference server
 	std::unique_ptr<C4Network2RefServer> pRefServer;
-
-	// UPnP port mapping manager
-	std::unique_ptr<C4Network2UPnP> UPnPMgr;
 
 	// local client core
 	C4ClientCore LCCore;
@@ -113,7 +109,7 @@ public:
 	bool hasUDP() const { return !! pNetIO_UDP; }
 
 	// initialization
-	bool Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscovery = -1, int16_t iPortRefServer = -1, bool fBroadcast = false, bool enable_upnp = true); // by main thread
+	bool Init(int16_t iPortTCP, int16_t iPortUDP, int16_t iPortDiscovery = -1, int16_t iPortRefServer = -1, bool fBroadcast = false); // by main thread
 	void Clear(); // by main thread
 	void SetLocalCCore(const C4ClientCore &CCore); // by main thread
 

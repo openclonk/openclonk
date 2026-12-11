@@ -25,11 +25,9 @@ OS X Specific
 OpenClonk supports OS X versions 10.8 "Mountain Lion" and later.
 If you are using brew (https://github.com/mxcl/homebrew) or MacPorts
 (http://www.macports.org/), the packages you'll have to install are:
-    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft, sdl3,
-    miniupnpc
+    libjpeg, libpng, freetype, epoxy, libogg, libvorbis, openal-soft, sdl3
 (Without openal-soft, the deprecated OpenAL framework of macOS is used and
-sound effects such as reverb are disabled. SDL 3 is used for gamepad support.
-Without miniupnpc, a hosting game cannot open its ports on the router.)
+sound effects such as reverb are disabled. SDL 3 is used for gamepad support.)
 
 On current macOS (including Apple Silicon), install the dependencies with
 Homebrew and build the native Cocoa application:
@@ -55,7 +53,6 @@ to the ones listed above:
   - SDL 3 (https://www.libsdl.org/)
   - libGL (http://www.mesa3d.org/)
   - OpenAL Soft >= 1.13 (https://github.com/kcat/openal-soft)
-  - miniupnpc (http://miniupnp.free.fr/)
   - libxrandr
 Most distributions should provide these dependencies via their packaging
 system. At least gcc-4.9 is required.

@@ -94,7 +94,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install dependencies
         # qtbase for the editor
-        run: brew install ninja libpng jpeg-turbo freetype harfbuzz libepoxy openal-soft libogg libvorbis sdl3 miniupnpc qtbase
+        run: brew install ninja libpng jpeg-turbo freetype harfbuzz libepoxy openal-soft libogg libvorbis sdl3 qtbase
       - name: Build
         # Building the app bundles the Homebrew libraries and packs the game
         # data into it (tools/osx_bundle_libs, tools/osx_pack_gamedata.sh).
@@ -193,7 +193,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev \
             libfreetype-dev libharfbuzz-dev libepoxy-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
-            libminiupnpc-dev libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
+            libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
             libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
             qt6-base-dev libqt6opengl6-dev qmake6 qt6-wayland
       # Ubuntu 24.04 has no SDL 3

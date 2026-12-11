@@ -1022,11 +1022,6 @@ C4StartupOptionsDlg::C4StartupOptionsDlg() : C4StartupDlg(LoadResStrNoAmp("IDS_D
 		pCheck->SetFormStyle();
 		pSheetNetwork->AddElement(pCheck);
 #endif
-		pCheck = new BoolConfig(form.CheckRow(false), LoadResStr("IDS_CTL_UPNP"), nullptr, &C4Config::Active().Network.EnableUPnP, false);
-		pCheck->SetToolTip(LoadResStr("IDS_DESC_UPNP"));
-		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);
-		pCheck->SetFormStyle();
-		pSheetNetwork->AddElement(pCheck);
 		pCheck = new BoolConfig(form.CheckRow(false), LoadResStr("IDS_CTL_PACKETLOGGING"), nullptr, &C4Config::Active().Network.PacketLogging, false);
 		pCheck->SetToolTip(LoadResStr("IDS_DESC_PACKETLOGGING"));
 		pCheck->SetFont(pUseFont, C4StartupFontClr, C4StartupFontClrDisabled);

@@ -33,7 +33,7 @@ and the other clients quit at a fixed frame, so the scenario runs its last
 phase slowly until the joiner's player has joined (--scenpar=WaitForJoin).
 
 The test must not use the internet: no masterserver or league signup, no
-netpuncher, no UPnP, no LAN discovery. All ports are picked at random among
+netpuncher, no LAN discovery. All ports are picked at random among
 the free ones.
 
 Every process tells the others only its loopback address
@@ -112,11 +112,11 @@ class Process:
 		with open(self.config, 'w') as f:
 			f.write('[General]\nUserDataPath="%s"\nParticipants=""\n' % path)
 			# Stay off the internet and the local network: no signup,
-			# netpuncher, UPnP or LAN discovery. Every process tells the
+			# netpuncher or LAN discovery. Every process tells the
 			# others only its loopback address: the network interfaces of
 			# CI runners (Docker bridges and the like) must not matter.
 			f.write('[Network]\nNick="%s"\nMasterServerSignUp=0\nLeagueServerSignUp=0\n'
-			        'PuncherAddress=""\nEnableUPnP=0\nPortDiscovery=-1\nPortRefServer=%d\n'
+			        'PuncherAddress=""\nPortDiscovery=-1\nPortRefServer=%d\n'
 			        'LoopbackOnly=%d\n' % (name, refserver, loopback_only))
 		self.args = [server, '--config=' + self.config, '--language=US', '--nosignup',
 		             '--tcpport=%d' % tcp, '--udpport=%d' % udp]

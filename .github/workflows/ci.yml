@@ -38,7 +38,7 @@ jobs:
         timeout-minutes: 10
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev libminiupnpc-dev
+          sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev libreadline-dev
       - name: Restore compiler cache
         uses: actions/cache@v6
         with:
@@ -94,7 +94,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache libcurl4-openssl-dev libpng-dev libjpeg-dev zlib1g-dev \
             libfreetype-dev libharfbuzz-dev libepoxy-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
-            libminiupnpc-dev libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
+            libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
             libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
             qt6-base-dev
       # Ubuntu 24.04 has no SDL 3
@@ -207,7 +207,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: brew install ninja ccache libpng jpeg-turbo miniupnpc
+        run: brew install ninja ccache libpng jpeg-turbo
       - name: Restore compiler cache
         uses: actions/cache@v6
         with:
