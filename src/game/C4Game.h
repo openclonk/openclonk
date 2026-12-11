@@ -180,7 +180,7 @@ public:
 	std::string PlayerFilenames;
 	std::string DefinitionFilenames;
 	std::string DirectJoinAddress;
-	std::unique_ptr<C4Network2Reference> pJoinReference;
+	std::shared_ptr<C4Network2Reference> pJoinReference;
 	int32_t StartupPlayerCount;
 	int32_t StartupTeamCount;
 	int32_t FPS,cFPS;
@@ -217,6 +217,8 @@ public:
 	size_t StartupLogPos{0}, QuitLogPos{0}; // current log positions when game was last started and cleared
 	bool fQuitWithError{false}; // if set, game shut down irregularly
 	bool LobbyUserAbort{false}; // if set, lobby was aborted by user
+	bool PreLobbyInit{false}; // true during pre-InitGame network/lobby phase launched from C4Startup
+	bool PreLobbyChangedLoader{false}; // true if PreLobbyInit replaced the startup loader image
 	// Show errors and allow debug commands?
 	bool DebugMode;
 	// next mission to be played after this one
@@ -226,6 +228,9 @@ public:
 
 	// Init and execution
 	void Clear();
+	void ClearPreLobbyInit();
+	void CloseStartupForGame();
+	bool IsPreLobbyInit() const { return PreLobbyInit; }
 	void Abort(bool fApproved = false); // hard-quit on Esc+Y (/J/O)
 	void Evaluate();
 	void ShowGameOverDlg();

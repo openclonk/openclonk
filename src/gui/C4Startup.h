@@ -126,6 +126,7 @@ private:
 protected:
 	void DoStartup(); // create main dlg
 	void DontStartup(); // close main dlg
+	void ShowPendingError(); // display fatal error or log dialog if a game start failed
 	class C4StartupDlg *SwitchDialog(DialogID eToDlg, bool fFade=true, const char *szSubDialog=nullptr); // do transition to another dialog
 
 	friend class C4StartupMainDlg;
@@ -141,7 +142,9 @@ public:
 	static C4Startup *EnsureLoaded(); // create and load startup data if not done yet
 	static void Unload(); // make sure startup data is destroyed
 	static void InitStartup();
+	static void ResumeStartup(); // return directly to startup menu without unloading/reloading
 	static void CloseStartup();
+	static bool IsOpen() { return pInstance && pInstance->fInStartup; }
 	static bool SetStartScreen(const char *szScreen, const char *szSubDialog=nullptr); // set screen that is shown first by case insensitive identifier
 	static void SetLastPlayedScenario(const std::string &filename) { sLastPlayedScenario = filename; }
 	static std::string TakeLastPlayedScenario();

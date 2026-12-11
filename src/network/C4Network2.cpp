@@ -466,6 +466,21 @@ bool C4Network2::DoLobby()
 	{
 		// fullscreen lobby
 
+		// Transition directly from startup menu to lobby without flashing a loading screen
+		C4Game::Active().CloseStartupForGame();
+
+		// Load scenario's lobby/loader background now that we're entering the lobby
+		if (isHost() && !C4Application::Instance().isEditor && C4Game::Active().IsPreLobbyInit() && !C4Game::Active().PreLobbyChangedLoader)
+		{
+			if (!C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4Game::Active().C4S.Head.Loader.c_str()))
+			{
+				LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
+				Clear();
+				return false;
+			}
+			C4Game::Active().PreLobbyChangedLoader = true;
+		}
+
 		// init lobby dialog
 		pLobby = std::make_unique<C4GameLobby::MainDlg>(isHost());
 		if (!pLobby->FadeIn(C4Application::Instance().pGUI)) { pLobby.reset(); Clear(); return false; }

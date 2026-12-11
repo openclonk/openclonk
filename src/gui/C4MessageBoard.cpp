@@ -144,11 +144,11 @@ void C4MessageBoard::Draw(C4Facet &cgo)
 	{
 		if (C4Application::Instance().GraphicsSystem.pLoaderScreen)
 		{
-			// Application startup into the main menu takes only a fraction of a second: show just the
-			// menu background instead of a loading screen, so the menu appears seamlessly on top of it.
-			// (Scenario loading happens in a later application state and keeps the full loading screen.)
-			const bool app_startup = C4Application::Instance().IsInStartupState();
-			C4Application::Instance().GraphicsSystem.pLoaderScreen->Draw(cgo, app_startup ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, C4Game::Active().InitProgress, &LogBuffer);
+			// Application startup into the main menu and pre-lobby transitions show just the
+			// background instead of a loading screen, so menus and the lobby appear seamlessly on top of it.
+			// (Scenario loading happens after leaving the lobby and keeps the full loading screen.)
+			const bool background_only = C4Application::Instance().IsInStartupState() || C4Game::Active().IsPreLobbyInit();
+			C4Application::Instance().GraphicsSystem.pLoaderScreen->Draw(cgo, background_only ? C4LoaderScreen::Flag::BACKGROUND : C4LoaderScreen::Flag::ALL, C4Game::Active().InitProgress, &LogBuffer);
 		}
 		else
 			// loader not yet loaded: black BG
@@ -225,8 +225,8 @@ void C4MessageBoard::ClearLog()
 
 void C4MessageBoard::LogNotify()
 {
-	// do not show startup board if GUI is active, or while shutting down (keep the last frame)
-	if (C4Application::Instance().pGUI->IsActive() || C4Application::Instance().fQuitMsgReceived) return;
+	// do not show startup board if GUI is active, during pre-lobby startup transition, or while shutting down (keep the last frame)
+	if (C4Application::Instance().pGUI->IsActive() || C4Game::Active().IsPreLobbyInit() || C4Application::Instance().fQuitMsgReceived) return;
 	// Reset
 	iBackScroll=0;
 	// Draw
@@ -257,7 +257,7 @@ void C4MessageBoard::LogNotify()
 
 void C4MessageBoard::FlushStartup()
 {
-	if (!Startup || !bStartupDirty || C4Application::Instance().pGUI->IsActive() || !C4Application::Instance().pDraw || C4Application::Instance().fQuitMsgReceived) return;
+	if (!Startup || !bStartupDirty || C4Application::Instance().pGUI->IsActive() || C4Game::Active().IsPreLobbyInit() || !C4Application::Instance().pDraw || C4Application::Instance().fQuitMsgReceived) return;
 	tLastStartupFlip = C4TimeMilliseconds::Now();
 	bHadLoaderScreen = C4Application::Instance().GraphicsSystem.pLoaderScreen != nullptr;
 	bStartupDirty = false;

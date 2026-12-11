@@ -582,9 +582,9 @@ const char *C4StartupNetListEntry::GetJoinAddress()
 	return pRefClient->getServerName();
 }
 
-std::unique_ptr<C4Network2Reference> C4StartupNetListEntry::GrabReference()
+std::shared_ptr<C4Network2Reference> C4StartupNetListEntry::GrabReference()
 {
-	return std::move(pRef);
+	return pRef;
 }
 
 
@@ -1154,7 +1154,7 @@ bool C4StartupNetDlg::DoOK()
 	{
 		// Player mode join
 		// Take over reference
-		std::unique_ptr<C4Network2Reference> pJoinRef = pRefEntry->GrabReference();
+		std::shared_ptr<C4Network2Reference> pJoinRef = pRefEntry->GrabReference();
 		// Set join parameters
 		C4Game::Active().ScenarioFilename.clear();
 		if (szDirectJoinAddress) C4Game::Active().DirectJoinAddress = szDirectJoinAddress; else C4Game::Active().DirectJoinAddress.clear();

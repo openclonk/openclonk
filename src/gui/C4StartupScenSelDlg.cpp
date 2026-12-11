@@ -1835,6 +1835,7 @@ bool C4StartupScenSelDlg::StartScenario(C4ScenarioListLoader::Scenario *pStartSc
 		// for no user change, just set default objects. Custom settings will override later anyway
 		C4Game::Active().DefinitionFilenames = "Objects.ocd";
 	// set other default startup parameters
+	C4Game::Active().NetworkActive = fStartNetworkGame;
 	C4Game::Active().fLobby = !!C4Game::Active().NetworkActive; // always lobby in network
 	C4Game::Active().fObserve = false;
 	C4ScenarioParameters *custom_params = pStartScen->GetParameters();

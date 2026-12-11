@@ -839,6 +839,8 @@ void C4Application::Quit()
 
 void C4Application::OpenGame(const char * scenario)
 {
+	if (AppState == C4AS_Game && C4Game::Active().IsPreLobbyInit())
+		return;
 	if (AppState == C4AS_Startup)
 	{
 		if (scenario) C4Game::Active().SetScenarioFilename(scenario);
@@ -889,8 +891,16 @@ bool C4Application::GameTick()
 		// wait for the user to start a game
 		break;
 	case C4AS_StartGame:
+	{
+		// Keep startup menu open during pre-lobby network setup / client connect so
+		// transitioning to the lobby (and aborting back) avoids flashing a loading screen.
+		const bool defer_close_startup =
+			!isEditor && !QuitAfterGame && C4Startup::IsOpen() &&
+			(C4Game::Active().pJoinReference || !C4Game::Active().DirectJoinAddress.empty() ||
+			 (C4Game::Active().NetworkActive && C4Game::Active().fLobby));
 		// immediate progress to next state; OpenGame will enter HandleMessage-loops in startup and lobby!
-		C4Startup::CloseStartup();
+		if (!defer_close_startup)
+			C4Startup::CloseStartup();
 		AppState = C4AS_Game;
 #ifdef WITH_QT_EDITOR
 		// Notify console
@@ -902,6 +912,18 @@ bool C4Application::GameTick()
 			// set error flag (unless this was a lobby user abort)
 			if (!C4Game::Active().LobbyUserAbort)
 				C4Game::Active().fQuitWithError = true;
+			// If we aborted/failed before InitGame() while launched from C4Startup,
+			// return directly to the menu without tearing down & reloading the engine.
+			if (C4Game::Active().IsPreLobbyInit() && AppState != C4AS_Quit && !fQuitMsgReceived &&
+			    !QuitAfterGame && !isEditor && C4Startup::GetIfLoaded())
+			{
+				if (!C4Startup::IsOpen() && NextMission.empty() && !C4Game::Active().ScenarioFilename.empty())
+					C4Startup::SetLastPlayedScenario(C4Game::Active().ScenarioFilename);
+				C4Game::Active().ClearPreLobbyInit();
+				AppState = C4AS_Startup;
+				C4Startup::ResumeStartup();
+				break;
+			}
 			// no start: Regular QuitGame; this may reset the engine to startup mode if desired
 			QuitGame();
 			break;
@@ -920,6 +942,7 @@ bool C4Application::GameTick()
 		// joining.
 		if (pGamePadControl) pGamePadControl->Execute();
 		break;
+	}
 	case C4AS_AfterGame:
 		// remember played scenario so scenario selection can re-select it on return
 		if (NextMission.empty() && !C4Game::Active().ScenarioFilename.empty())
@@ -1443,7 +1466,7 @@ void C4Application::OnKeyboardLayoutChanged()
 {
 	// re-resolve all keys
 	C4Game::Active().OnKeyboardLayoutChanged();
-	if (AppState == C4AS_Startup) C4Startup::Get()->OnKeyboardLayoutChanged();
+	if (AppState == C4AS_Startup || C4Startup::IsOpen()) C4Startup::Get()->OnKeyboardLayoutChanged();
 }
 
 bool C4Application::SetGameFont(const char *szFontFace, int32_t iFontSize)

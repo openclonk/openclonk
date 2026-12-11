@@ -60,7 +60,7 @@ private:
 	C4GUI::ListBox *pList;
 	std::string sRefClientAddress;    // set during reference retrieval: reference server address
 	std::unique_ptr<C4Network2RefClient> pRefClient; // set during reference retrieval: reference request client
-	std::unique_ptr<C4Network2Reference> pRef;       // set for retrieved references
+	std::shared_ptr<C4Network2Reference> pRef;       // set for retrieved references
 	
 	bool fError;                     // if set, the label was changed to an error message and no more updates are done
 	std::string sError;
@@ -113,7 +113,7 @@ public:
 
 	const char *GetError() { return (fError && !sError.empty()) ? sError.c_str() : nullptr; } // return error message, if any is set
 
-	std::unique_ptr<C4Network2Reference> GrabReference(); // grab the reference so it won't be deleted when this item is removed
+	std::shared_ptr<C4Network2Reference> GrabReference(); // share the reference so it stays valid if join aborts and won't be deleted when this item is removed
 	C4Network2Reference *GetReference() const { return pRef.get(); } // have a look at the reference
 	bool IsSameHost(const C4Network2Reference *pRef2); // check whether the reference was created by the same host as this one
 	bool IsSameAddress(const C4Network2Reference *pRef2); // check whether there is at least one matching address (address and port)

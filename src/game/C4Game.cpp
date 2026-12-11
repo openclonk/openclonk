@@ -460,11 +460,14 @@ bool C4Game::Init()
 
 	InitProgress = 0;
 	LastInitProgress = 0;
+	PreLobbyInit = C4Startup::IsOpen();
+	PreLobbyChangedLoader = false;
 	SetInitProgress(0);
 
 	// reinit keyboard to reflect any config changes that might have been done
-	// this is a good time to do it, because no GUI dialogs are opened
-	if (!InitKeyboard())
+	// this is a good time to do it, because no GUI dialogs are opened (when startup is deferred,
+	// InitKeyboard() runs right after C4Startup::CloseStartup()).
+	if (!C4Startup::IsOpen() && !InitKeyboard())
 	{
 		LogFatal(LoadResStr("IDS_ERR_NOKEYBOARD"));
 	}
@@ -552,6 +555,10 @@ bool C4Game::Init()
 			}
 		}
 
+		// Lobby finished (or runtime join into running game): now commit to loading the game
+		PreLobbyInit = false;
+		CloseStartupForGame();
+
 		// get scenario
 		std::string scenario_filename;
 		SetInitProgress(6);
@@ -602,8 +609,9 @@ bool C4Game::Init()
 			return false;
 		}
 
-		// init loader
-		if (!C4Application::Instance().isEditor && !C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
+		// init loader (deferred until lobby entry when launching from startup menu,
+		// so the menu background doesn't swap behind pre-lobby dialogs like league signup)
+		if (!PreLobbyInit && !C4Application::Instance().isEditor && !C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
 		{
 			LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
 			return false;
@@ -614,6 +622,17 @@ bool C4Game::Init()
 		{
 			return false;
 		}
+		if (PreLobbyInit && !PreLobbyChangedLoader && !C4Application::Instance().isEditor)
+		{
+			if (!C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4S.Head.Loader.c_str()))
+			{
+				LogFatal(LoadResStr("IDS_PRC_ERRLOADER"));
+				return false;
+			}
+			PreLobbyChangedLoader = true;
+		}
+		PreLobbyInit = false;
+		CloseStartupForGame();
 		SetInitProgress(7);
 	}
 
@@ -875,10 +894,60 @@ void C4Game::Clear()
 	QuitLogPos = GetLogPos();
 
 	fPreinited = false;
+	PreLobbyInit = false;
+	PreLobbyChangedLoader = false;
 	C4PropListNumbered::ResetEnumerationIndex();
 
 	// FIXME: remove this
 	Default();
+}
+
+void C4Game::ClearPreLobbyInit()
+{
+	pFileMonitor.reset();
+	C4Application::Instance().Network.Clear();
+	C4Application::Instance().Control.Clear();
+	Parameters.Clear();
+	C4S.Clear();
+	ScenarioParameterDefs.Clear();
+	StartupScenarioParameters.Clear();
+	Title.Clear();
+	ScenarioLangStringTable.Clear();
+	CloseScenario();
+	GroupSet.Clear();
+
+	DefinitionFilenames.clear();
+	DirectJoinAddress.clear();
+	ScenarioFilename.clear();
+	ScenarioTitle.clear();
+	PlayerFilenames.clear();
+	pJoinReference.reset();
+	fLobby = false;
+	fObserve = false;
+	NetworkActive = false;
+	LobbyUserAbort = false;
+	InitProgress = 0;
+	LastInitProgress = 0;
+	QuitLogPos = GetLogPos();
+
+	if (PreLobbyChangedLoader)
+	{
+		C4Application::Instance().GraphicsSystem.InitLoaderScreen(C4CFN_StartupBackgroundMain);
+		PreLobbyChangedLoader = false;
+	}
+	PreLobbyInit = false;
+}
+
+void C4Game::CloseStartupForGame()
+{
+	if (C4Startup::IsOpen())
+	{
+		C4Startup::CloseStartup();
+		if (!InitKeyboard())
+		{
+			LogFatal(LoadResStr("IDS_ERR_NOKEYBOARD"));
+		}
+	}
 }
 
 bool C4Game::GameOverCheck()
@@ -4453,8 +4522,9 @@ void C4Game::SetInitProgress(float to_progress)
 		C4Application::Instance().GraphicsSystem.MessageBoard->LogNotify();
 	}
 	// Cheap hack to get the Console window updated while loading
-	// (unless game is running, i.e. section change - section change would be quick and timer execution can mess with things unpredictably)
-	if (!IsRunning)
+	// (unless game is running, i.e. section change - section change would be quick and timer execution can mess with things unpredictably,
+	//  or during pre-lobby init where the startup menu is still open and must not receive re-entrant input)
+	if (!IsRunning && !PreLobbyInit)
 	{
 		C4Application::Instance().FlushMessages();
 #ifdef WITH_QT_EDITOR

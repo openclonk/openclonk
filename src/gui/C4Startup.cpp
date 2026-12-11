@@ -149,6 +149,8 @@ C4StartupDlg *C4Startup::SwitchDialog(DialogID eToDlg, bool fFade, const char *s
 #ifdef USE_CONSOLE
 	return nullptr;
 #else
+	// Don't switch startup screens while pre-lobby game init is running on top of the menu
+	if (C4Game::Active().IsPreLobbyInit()) return nullptr;
 	// can't go back twice, because dialog is not remembered: Always go back to main in this case
 	if (eToDlg == SDID_Back && (fLastDlgWasBack || !pLastDlg)) eToDlg = SDID_Main;
 	fLastDlgWasBack = false;
@@ -276,6 +278,11 @@ void C4Startup::DoStartup()
 	}
 
 	// show error dlg if restart
+	ShowPendingError();
+}
+
+void C4Startup::ShowPendingError()
+{
 	if (C4Game::Active().fQuitWithError || GetFatalError())
 	{
 		C4Game::Active().fQuitWithError = false;
@@ -355,6 +362,19 @@ void C4Startup::InitStartup()
 	}
 	// exec it
 	pStartup->DoStartup();
+}
+
+void C4Startup::ResumeStartup()
+{
+	if (!pInstance)
+	{
+		InitStartup();
+		return;
+	}
+	if (pInstance->fInStartup)
+		pInstance->ShowPendingError();
+	else
+		pInstance->DoStartup();
 }
 
 bool C4Startup::SetStartScreen(const char *szScreen, const char *szSubDialog)
