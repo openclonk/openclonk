@@ -1,0 +1,15 @@
+# AppVeyor CI is retired in favor of GitHub Actions (.github/workflows/ci.yml),
+# but the external AppVeyor webhook on openclonk/openclonk is still active.
+# Skip all branch, PR, and tag builds until a repo admin removes the webhook.
+branches:
+  except:
+    - /.*/
+
+skip_tags: true
+
+skip_commits:
+  message: /.*/
+
+# Fallback in case a build is triggered manually: succeed without doing anything.
+build: off
+test: off
