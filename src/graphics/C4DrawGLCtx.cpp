@@ -114,6 +114,20 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 		return C4Application::Instance().pGL->Error(FormatString("SDL_GL_SetAttribute: %s", SDL_GetError()).c_str());
 	C4Application::Instance().pGL->Workarounds.ForceSoftwareTransform = true;
 #endif
+	// Share textures, buffers, and shaders with the main GL context for secondary windows (e.g. editor viewports)
+	auto *const gl = C4Application::Instance().pGL;
+	const bool share_with_main = gl->pMainCtx && gl->pMainCtx != this && gl->pMainCtx->ctx && gl->pMainCtx->pWindow && gl->pMainCtx->pWindow->window;
+	if (share_with_main)
+	{
+		if (!SDL_GL_MakeCurrent(gl->pMainCtx->pWindow->window, static_cast<SDL_GLContext>(gl->pMainCtx->ctx)))
+			return gl->Error(FormatString("SDL_GL_MakeCurrent (share): %s", SDL_GetError()).c_str());
+		gl->pCurrCtx = nullptr;
+		SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
+	}
+	else
+	{
+		SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 0);
+	}
 	ctx = SDL_GL_CreateContext(pWindow->window);
 #ifndef OC_PLATFORM_WEB
 	if (!ctx)
@@ -140,6 +154,8 @@ bool CStdGLCtx::Init(C4Window * pWindow, C4AbstractApp *)
 		ctx = SDL_GL_CreateContext(pWindow->window);
 	}
 #endif
+	if (share_with_main)
+		SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 0);
 	if (!ctx)
 	{
 		return C4Application::Instance().pGL->Error(FormatString("SDL_GL_CreateContext: %s", SDL_GetError()).c_str());
