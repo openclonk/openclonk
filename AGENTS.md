@@ -21,6 +21,7 @@
   ```sh
   /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/mesh/ogre_to_blend.py -- --ocd planet/Objects.ocd/Structures.ocd/Windmill.ocd --out /tmp/windmill.blend
   python3 tools/mesh/export_asset.py /tmp/windmill.blend --out-dir planet/Objects.ocd/Structures.ocd/Windmill.ocd --skeleton-name Windmill.skeleton
+  python3 tools/mesh/bake_and_export.py /tmp/cabin.blend --out-dir planet/Objects.ocd/Structures.ocd/WoodenCabin.ocd --collection 01_Remodel_Work --skeleton-name WoodenCabin.skeleton  # multi-object Diffuse+AO bake -> export_asset.py
   ```
 - **CI regression suites**: `python3 tools/ci_scenarios.py build`, `python3 tools/ci_savegame.py build`, `python3 tools/ci_replay.py build`, `python3 tools/ci_network.py build`, and `ctest --test-dir build --output-on-failure`.
 
