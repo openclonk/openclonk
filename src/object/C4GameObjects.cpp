@@ -17,6 +17,7 @@
 // game object lists
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "object/C4GameObjects.h"
@@ -123,8 +124,8 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 					&& (ball->OCF & ball_required_ocf) // it must have either of the required OFCs,
 					&& (goal->Layer == ball->Layer)    // and must be in the correct layer
 					// TODO: Instead of a custom check, use C4Rect::Contains with the correct coordinates
-					&&  Inside<int32_t>(ball->GetX() - (goal->GetX() + goal->Shape.x), 0, goal->Shape.Wdt - 1)
-					&&  Inside<int32_t>(ball->GetY() - (goal->GetY() + goal->Shape.y), 0, goal->Shape.Hgt - 1))
+					&&  Inside<int32_t>(C4Landscape::Active().XAxis.Delta(goal->GetX(), ball->GetX()) - goal->Shape.x, 0, goal->Shape.Wdt - 1)
+					&&  Inside<int32_t>(C4Landscape::Active().YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Shape.y, 0, goal->Shape.Hgt - 1))
 					{
 						// Handle cross check only once
 						if (ball->Marker == Marker)
@@ -192,8 +193,8 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 						if ((goal->OCF & OCF_Collection) // <goal> has a collection area?
 						&&  (ball->OCF & OCF_Carryable)  // <ball> can be collected?
 						// TODO: Instead of a custom check, use C4Rect::Contains with the correct coordinates
-						&&  Inside<int32_t>(ball->GetX() - (goal->GetX() + goal->Def->Collection.x), 0, goal->Def->Collection.Wdt - 1)
-						&&  Inside<int32_t>(ball->GetY() - (goal->GetY() + goal->Def->Collection.y), 0, goal->Def->Collection.Hgt - 1))
+						&&  Inside<int32_t>(C4Landscape::Active().XAxis.Delta(goal->GetX(), ball->GetX()) - goal->Def->Collection.x, 0, goal->Def->Collection.Wdt - 1)
+						&&  Inside<int32_t>(C4Landscape::Active().YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Def->Collection.y, 0, goal->Def->Collection.Hgt - 1))
 						{
 							goal->Collect(ball);
 							// <goal> might have been tampered with

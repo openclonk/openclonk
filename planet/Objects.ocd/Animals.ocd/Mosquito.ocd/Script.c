@@ -92,14 +92,14 @@ private func GetAttraction(proplist coordinates)
 	if (lovely_place[0])
 	{
 		// Too far away from lovely place. Maybe I can't reach it?
-		if (Distance(GetX(), GetY(), lovely_place[1], lovely_place[2]) > 50)
+		if (WorldDistance(GetX(), GetY(), lovely_place[1], lovely_place[2]) > 50)
 			lovely_tries++;
 		coordinates.x = lovely_place[1] + Random(60) - 30;
 		// This might fail with *very* high plants in respect of the next distance check. That's okay, I guess.
 		coordinates.y = lovely_place[2] + Random(50) - 25;
 	} else { // Lovely place is water: Fly around a bit
 		// Too far away from lovely place. Maybe I can't reach it?
-		if (Distance(GetX(), GetY(), lovely_place[1], lovely_place[2]) > 250)
+		if (WorldDistance(GetX(), GetY(), lovely_place[1], lovely_place[2]) > 250)
 			lovely_tries++;
 		coordinates.x = lovely_place[1] + Random(300) - 150;
 		coordinates.y = GetHorizonHeight(coordinates.x);
@@ -167,7 +167,7 @@ private func CheckLovelyPlace()
 			if (lovely_place[0]->ObjectCount(Find_Distance(200), Find_NoContainer(), Find_Func("IsPlant"), Find_Exclude(lovely_place[0])) < 5)
 				return RemoveLovelyPlace();
 		// Place has moved?
-		if (Distance(lovely_place[0]->GetX(), lovely_place[0]->GetY(), lovely_place[1], lovely_place[2]) > 100)
+		if (WorldDistance(lovely_place[0]->GetX(), lovely_place[0]->GetY(), lovely_place[1], lovely_place[2]) > 100)
 			return RemoveLovelyPlace();
 	} else {
 		// Water is gone?

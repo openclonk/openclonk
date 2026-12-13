@@ -143,7 +143,7 @@ public func ExecuteThrow(effect fx)
 		return false;
 	}
 	// Path to target free?
-	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = fx.target->GetX(), ty = fx.target->GetY();
+	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = x + WorldDeltaX(x, fx.target->GetX()), ty = y + WorldDeltaY(y, fx.target->GetY());
 	if (PathFree(x, y, tx, ty))
 	{
 		var throw_speed = fx.Target.ThrowSpeed;

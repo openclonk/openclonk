@@ -14,6 +14,8 @@
  */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
+#include "landscape/fow/C4FoWRegion.h"
 #include "object/C4Object.h"
 #include "C4ForbidLibraryCompilation.h"
 
@@ -52,8 +54,13 @@ C4FoWLight::~C4FoWLight()
 
 void C4FoWLight::Invalidate(C4Rect r)
 {
-	for(auto & section : sections)
-		section->Invalidate(r);
+	const int reach = getTotalReach();
+	C4Landscape::Active().ForEachImage(iX - reach, iY - reach, 2 * reach, 2 * reach,
+	                                  r.x, r.y, r.x + r.Wdt, r.y + r.Hgt, [&](int dx, int dy)
+	{
+		for (auto &section : sections)
+			section->Invalidate(C4Rect(r.x + dx, r.y + dy, r.Wdt, r.Hgt));
+	});
 }
 
 void C4FoWLight::SetReach(int32_t iReach2, int32_t iFadeout2)
@@ -114,11 +121,31 @@ void C4FoWLight::Update(C4Rect Rec)
 		iX = iNX; iY = iNY;
 	}
 
+	// Reuse the same visibility beams for every translated image.
+	if (C4Landscape::Active().Wraps())
+	{
+		const int r = getTotalReach();
+		Rec = C4Rect(iX - r, iY - r, 2 * r + 1, 2 * r + 1);
+	}
 	for(auto & section : sections)
 		section->Update(Rec);
 }
 
 void C4FoWLight::Render(C4FoWRegion *region, const C4TargetFacet *onScreen, C4ShaderCall& call)
+{
+	const auto &land = C4Landscape::Active();
+	if (!land.Wraps()) return RenderImage(region, onScreen, call);
+	const auto &view = region->getRegion();
+	const int r = getTotalReach(), x = iX, y = iY;
+	land.ForEachImage(view.x, view.y, view.Wdt, view.Hgt, x - r, y - r, x + r, y + r, [&](int dx, int dy)
+	{
+		iX = x + dx; iY = y + dy;
+		RenderImage(region, onScreen, call);
+	});
+	iX = x; iY = y;
+}
+
+void C4FoWLight::RenderImage(C4FoWRegion *region, const C4TargetFacet *onScreen, C4ShaderCall& call)
 {
 	TriangleList triangles;
 

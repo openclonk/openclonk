@@ -254,7 +254,7 @@ private func CreateArrowForPlayers(int x, int y)
 		if (!arrow) 
 			continue;
 		arrow->SetAction("Show", cursor);
-		arrow->SetR(Angle(cursor->GetX(), cursor->GetY(), x, y));
+		arrow->SetR(WorldAngle(cursor->GetX(), cursor->GetY(), x, y));
 		arrow->SetClrModulation(RGBa(255, 50, 0, 128));
 		Schedule(arrow, "RemoveObject()", 8 * 36);
 	}

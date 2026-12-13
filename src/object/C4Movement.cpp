@@ -231,6 +231,7 @@ void C4Object::SideBounds(C4Real &target_x)
 		}
 	}
 	// Landscape bounds
+	if (C4Landscape::Active().XAxis.period) return;
 	C4Real lbound = itofix(0 - Shape.GetX());
 	C4Real rbound = itofix(C4Game::Active().Landscape.GetWidth() - (Shape.GetX() + Shape.Wdt));
 	if (target_x < lbound && (GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
@@ -264,6 +265,7 @@ void C4Object::VerticalBounds(C4Real &target_y)
 		}
 	}
 	// Landscape bounds
+	if (C4Landscape::Active().YAxis.period) return;
 	C4Real tbound = itofix(0 - Shape.GetY());
 	C4Real bbound = itofix(C4Game::Active().Landscape.GetHeight() - (Shape.GetY() + Shape.Hgt));
 	if (target_y < tbound && (GetPropertyInt(P_BorderBound) & C4D_Border_Top))
@@ -576,6 +578,8 @@ void C4Object::DoMovement()
 		}
 		fix_r = target_r;
 	}
+	// Keep the entire contact sweep in one continuous coordinate frame.
+	NormalizePosition();
 	// Reput solid mask if moved by motion
 	if (has_moved || has_turned)
 	{
@@ -711,8 +715,8 @@ void C4Object::CopyMotion(C4Object *from_object)
 
 void C4Object::ForcePosition(C4Real target_x, C4Real target_y)
 {
-	const float dx = fixtof(target_x) - fixtof(fix_x);
-	const float dy = fixtof(target_y) - fixtof(fix_y);
+	const float dx = C4Landscape::Active().XAxis.DeltaF(fixtof(fix_x), fixtof(target_x));
+	const float dy = C4Landscape::Active().YAxis.DeltaF(fixtof(fix_y), fixtof(target_y));
 	fix_x = target_x;
 	fix_y = target_y;
 	// Suppress interpolation on teleports/warps (> 32px jump) while preserving small adjustments
@@ -795,8 +799,8 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 	}
 
 	// Out of bounds check
-	if ((!Inside<int32_t>(GetX() + Shape.GetX(), -Shape.Wdt, C4Game::Active().Landscape.GetWidth()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
-	    || ((GetY() + Shape.GetY() > C4Game::Active().Landscape.GetHeight()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Bottom)))
+	if ((!C4Landscape::Active().XAxis.period && !Inside<int32_t>(GetX() + Shape.GetX(), -Shape.Wdt, C4Game::Active().Landscape.GetWidth()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
+	    || (!C4Landscape::Active().YAxis.period && (GetY() + Shape.GetY() > C4Game::Active().Landscape.GetHeight()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Bottom)))
 	{
 		C4PropList* current_action = GetAction();
 		// Never remove attached objects: If they are truly outside landscape, their target will be removed,
@@ -867,6 +871,9 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 	int32_t current_x = fixtoi(x);
 	int32_t current_y = fixtoi(y);
 	int32_t index = iterations;
+	// Periodic flight may never collide, even with gravity.
+	if (index <= 0 && C4Landscape::Active().Wraps()) index = 10000;
+	const int32_t initial_index = index;
 	do
 	{
 		if (!--index)
@@ -880,7 +887,7 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 			return false;
 		}
 		// If the object is above the landscape flying upwards in no/negative gravity, abort
-		if (ydir <= 0 && GravAccel <= 0 && current_y < 0)
+		if (!C4Landscape::Active().YAxis.period && ydir <= 0 && GravAccel <= 0 && current_y < 0)
 		{
 			return false;
 		}
@@ -891,7 +898,9 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 		target_x = fixtoi(x);
 		target_y = fixtoi(y);
 		// Is the target position outside of the landscape?
-		if (!Inside<int32_t>(target_x, 0, C4Game::Active().Landscape.GetWidth()) || (target_y >= C4Game::Active().Landscape.GetHeight()))
+		const auto &land = C4Landscape::Active();
+		if ((!land.XAxis.period && !Inside<int32_t>(target_x, 0, land.GetWidth())) ||
+		    (!land.YAxis.period && target_y >= land.GetHeight()))
 		{
 			return false;
 		}
@@ -909,16 +918,23 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 			}
 		}
 		while ((current_x != target_x) || (current_y != target_y));
+		if (!break_main_loop && land.Wraps())
+		{
+			land.XAxis.NormalizeFixed(x);
+			land.YAxis.NormalizeFixed(y);
+			land.Normalize(current_x, current_y);
+		}
 		// Adjust GravAccel once per frame
 		ydir += GravAccel;
 	}
 	while (!break_main_loop);
 	// Write position back
+	C4Landscape::Active().Normalize(current_x, current_y);
 	x = itofix(current_x);
 	y = itofix(current_y);
 
 	// How many steps did it take to get here?
-	iterations -= index;
+	iterations = initial_index - index;
 
 	return hit_on_time;
 }

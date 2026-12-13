@@ -161,8 +161,8 @@ public func CalculateForce(int x, int y)
 		}
 		
 		var type = emitter.type ^ ForceField.inversed; // this is an exclusive OR
-		var x_dir = emitter->GetX() - x;
-		var y_dir = emitter->GetY() - y;
+		var x_dir = WorldDeltaX(x, emitter->GetX());
+		var y_dir = WorldDeltaY(y, emitter->GetY());
 		var distance = Sqrt(x_dir * x_dir + y_dir * y_dir);
 		distance = Max(1, distance);
 		// normalize further
@@ -207,10 +207,10 @@ public func DebugShowForceField(int amount)
 		 var speed = force / 60;
 		 if (emitter.type == Library_ForceField_Repulsor)
 		 {
-		 	CreateParticle("SphereSpark", emitter->GetX() - GetX() + RandomX(-2, 2), emitter->GetY() - GetY() + RandomX(-2, 2), PV_Random(-speed, speed), PV_Random(-speed, speed), 60, {Prototype = Particles_Flash(), Size = PV_Linear(5, 0), R = 255, G = 0, B = 0}, force / 20);
+			CreateParticle("SphereSpark", WorldDeltaX(GetX(), emitter->GetX()) + RandomX(-2, 2), WorldDeltaY(GetY(), emitter->GetY()) + RandomX(-2, 2), PV_Random(-speed, speed), PV_Random(-speed, speed), 60, {Prototype = Particles_Flash(), Size = PV_Linear(5, 0), R = 255, G = 0, B = 0}, force / 20);
 		 }
 		 else
-		 	CreateParticle("SphereSpark", emitter->GetX() - GetX() + RandomX(-2, 2), emitter->GetY() - GetY() + RandomX(-2, 2), PV_Random(-speed, speed), PV_Random(-speed, speed), 60, {Prototype = Particles_Flash(), Size = PV_Linear(5, 0), R = 0, G = 0, B = 255}, force / 20);
+			CreateParticle("SphereSpark", WorldDeltaX(GetX(), emitter->GetX()) + RandomX(-2, 2), WorldDeltaY(GetY(), emitter->GetY()) + RandomX(-2, 2), PV_Random(-speed, speed), PV_Random(-speed, speed), 60, {Prototype = Particles_Flash(), Size = PV_Linear(5, 0), R = 0, G = 0, B = 255}, force / 20);
 	}
 	
 	if (amount > 0)

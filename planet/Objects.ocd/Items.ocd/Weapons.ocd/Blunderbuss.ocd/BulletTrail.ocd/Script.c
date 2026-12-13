@@ -94,7 +94,7 @@ private func Remove()
 public func DrawTransform()
 {
 	// Determine length, width and position of the trail.
-	var distance = Distance(orig_x, orig_y, GetX(), GetY());
+	var distance = WorldDistance(orig_x, orig_y, GetX(), GetY());
 	var relative_length = 1000 * distance / ActMap.Travel.Hgt;
 
 	var h = Min(length, relative_length);

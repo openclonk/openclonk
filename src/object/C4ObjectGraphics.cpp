@@ -18,6 +18,7 @@
 /* Logic for C4Object: Graphics and drawing */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
@@ -321,21 +322,28 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 		int32_t iMoveTos=0;
 		for (pCom=Command; pCom; pCom=pCom->Next)
 		{
+			int goalX = 0, goalY = 0;
+			if (pCom->Command == C4CMD_MoveTo || pCom->Command == C4CMD_Transfer)
+			{
+				goalX = pCom->Tx._getInt();
+				goalY = pCom->Ty;
+				C4Landscape::Active().Nearest(ccx, ccy, goalX, goalY);
+			}
 			switch (pCom->Command)
 			{
 			case C4CMD_MoveTo:
 				// Angle
-				int32_t iAngle; iAngle=Angle(ccx,ccy,pCom->Tx._getInt(),pCom->Ty); while (iAngle>180) iAngle-=360;
+				int32_t iAngle; iAngle=Angle(ccx,ccy,goalX,goalY); while (iAngle>180) iAngle-=360;
 				// Path
 				if(GetDrawPosition(cgo, ccx, ccy, cgo.Zoom, offX1, offY1, newzoom) &&
-				   GetDrawPosition(cgo, pCom->Tx._getInt(), pCom->Ty, cgo.Zoom, offX2, offY2, newzoom))
+				   GetDrawPosition(cgo, goalX, goalY, cgo.Zoom, offX2, offY2, newzoom))
 				{
 					ZoomDataStackItem zdsi(newzoom);
 					C4Application::Instance().pDraw->DrawLineDw(cgo.Surface,offX1,offY1,offX2,offY2,C4RGB(0xca,0,0));
 					C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,offX2-1,offY2-1,offX2+1,offY2+1,C4RGB(0xca,0,0));
 				}
 
-				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
+				ccx=goalX; ccy=goalY;
 				// Message
 				iMoveTos++; szCommand.clear();
 				break;
@@ -357,14 +365,14 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 			case C4CMD_Transfer:
 				// Path
 				if(GetDrawPosition(cgo, ccx, ccy, cgo.Zoom, offX1, offY1, newzoom) &&
-				   GetDrawPosition(cgo, pCom->Tx._getInt(), pCom->Ty, cgo.Zoom, offX2, offY2, newzoom))
+				   GetDrawPosition(cgo, goalX, goalY, cgo.Zoom, offX2, offY2, newzoom))
 				{
 					ZoomDataStackItem zdsi(newzoom);
 					C4Application::Instance().pDraw->DrawLineDw(cgo.Surface,offX1,offY1,offX2,offY2,C4RGB(0,0xca,0));
 					C4Application::Instance().pDraw->DrawFrameDw(cgo.Surface,offX2-1,offY2-1,offX2+1,offY2+1,C4RGB(0,0xca,0));
 				}
 
-				ccx=pCom->Tx._getInt(); ccy=pCom->Ty;
+				ccx=goalX; ccy=goalY;
 				// Message
 				szCommand = FormatString("%s %s",CommandName(pCom->Command),pCom->Target ? pCom->Target->GetName() : "");
 				break;
@@ -432,7 +440,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				              float(Action.Facet.X),float(Action.Facet.Y),float(Action.Facet.Wdt),float(Action.Facet.Hgt),
 				              cgo.Surface,
 				              offX + Shape.GetX() + Action.FacetX, offY + Shape.GetY() + Action.FacetY,Action.Facet.Wdt,
-				              (Action.Target->GetRenderY() + Action.Target->Shape.GetY()) - (GetRenderY() + Shape.GetY() + Action.FacetY),
+				              C4Landscape::Active().YAxis.DeltaF(GetRenderY(), Action.Target->GetRenderY()) + Action.Target->Shape.GetY() - Shape.GetY() - Action.FacetY,
 				              true);
 		}
 		else if (Action.Facet.Surface)
@@ -936,7 +944,7 @@ float C4Object::GetRenderX() const
 	if (!interp.valid) return curr;
 	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
-	return interp.prev_x + (curr - interp.prev_x) * alpha;
+	return interp.prev_x + C4Landscape::Active().XAxis.DeltaF(interp.prev_x, curr) * alpha;
 }
 
 float C4Object::GetRenderY() const
@@ -945,7 +953,7 @@ float C4Object::GetRenderY() const
 	if (!interp.valid) return curr;
 	const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 	if (alpha >= 1.0f) return curr;
-	return interp.prev_y + (curr - interp.prev_y) * alpha;
+	return interp.prev_y + C4Landscape::Active().YAxis.DeltaF(interp.prev_y, curr) * alpha;
 }
 
 float C4Object::GetRenderR() const

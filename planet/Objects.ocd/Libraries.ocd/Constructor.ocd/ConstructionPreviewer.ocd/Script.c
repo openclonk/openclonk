@@ -129,7 +129,7 @@ func Reposition(int x, int y)
 			//var find_rect = Find_InRect(AbsX(clonk->GetX() + x - dimension_x/2 - 10), AbsY(clonk->GetY() + y - dimension_y/2 - 10), dimension_x + 20, dimension_y + 20);
 			//if ((stick_dir & CONSTRUCTION_STICK_Bottom))
 
-			var find_rect = Find_AtPoint(clonk->GetX() - GetX() + x, clonk->GetY() - GetY() + y);
+			var find_rect = Find_AtPoint(WorldDeltaX(GetX(), clonk->GetX()) + x, WorldDeltaY(GetY(), clonk->GetY()) + y);
 
 			var other = FindObject(Find_Func(structure->ConstructionCombineWith(), this),
 										  find_rect,
@@ -236,8 +236,8 @@ func Reposition(int x, int y)
 	{
 		SetGraphics(nil, ConstructionPreviewer_IconCombine, GFX_CombineIconOverlay, GFXOV_MODE_Base);
 		var x_dir = 1, y_dir = 1;
-		if (stick_to->GetX() < GetX()) x_dir = -1;
-		if (stick_to->GetY() < GetY()) y_dir = -1;
+		if (WorldDeltaX(GetX(), stick_to->GetX()) < 0) x_dir = -1;
+		if (WorldDeltaY(GetY(), stick_to->GetY()) < 0) y_dir = -1;
 		if (single_stick_to == CONSTRUCTION_STICK_Bottom || single_stick_to == CONSTRUCTION_STICK_Top)
 			x_dir = 0;
 		if (single_stick_to == CONSTRUCTION_STICK_Left || single_stick_to == CONSTRUCTION_STICK_Right)

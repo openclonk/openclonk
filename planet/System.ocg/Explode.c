@@ -430,7 +430,7 @@ global func FxShakeViewportTimer(object target, effect e, int time)
 			var shakerTime = time - shaker.time;
 
 			// shake strength lowers as a function of the distance
-			var distance = Distance(cursor->GetX(), cursor->GetY(), shaker.x, shaker.y);
+			var distance = WorldDistance(cursor->GetX(), cursor->GetY(), shaker.x, shaker.y);
 			var maxDistance = shaker.range;
 			var level = shaker.strength * BoundBy(100-100*distance/maxDistance, 0, 100)/100;
 

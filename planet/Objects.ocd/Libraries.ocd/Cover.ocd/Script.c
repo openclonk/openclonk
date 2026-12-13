@@ -25,7 +25,7 @@ private func CheckCoverage()
 		this.Visibility[GetPlayerByIndex(i) + 1] = true;
 		var cursor = GetCursor(GetPlayerByIndex(i));
 		if (cursor)
-			if (cover_area->IsPointContained(cursor->GetX()-GetX(), cursor->GetY()-GetY()))
+			if (cover_area->IsPointContained(WorldDeltaX(GetX(), cursor->GetX()), WorldDeltaY(GetY(), cursor->GetY())))
 				// Except when the cursor is inside the cover area
 				this.Visibility[GetPlayerByIndex(i) + 1] = false;
 	}

@@ -102,7 +102,7 @@ public func ExecuteBomber(effect fx)
 		return true;
 	}
 	// Are we in range?
-	if (fx.Target->ObjectDistance(fx.target) < 16 || Distance(fx.Target->GetX(), fx.Target->GetY(), fx.target->GetX(), fx.target->GetY() + fx.target->GetBottom()) < 16)
+	if (fx.Target->ObjectDistance(fx.target) < 16 || WorldDistance(fx.Target->GetX(), fx.Target->GetY(), fx.target->GetX(), fx.target->GetY() + fx.target->GetBottom()) < 16)
 	{
 		// Suicide!
 		fx.weapon->Explode(fx.weapon->GetExplosionStrength());

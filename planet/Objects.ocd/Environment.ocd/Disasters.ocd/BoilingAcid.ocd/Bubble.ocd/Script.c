@@ -37,8 +37,8 @@ private func FxMoveTimer(object target, effect fx, int time)
 	var nearby_bubble = FindObject(Find_Distance(GetCon() / 15), Find_ID(GetID()));
 	if (nearby_bubble)
 	{
-		SetXDir(-(nearby_bubble->GetX() - GetX()) / 2);
-		SetYDir(-(nearby_bubble->GetY() - GetY()) / 2);
+		SetXDir(-(WorldDeltaX(GetX(), nearby_bubble->GetX())) / 2);
+		SetYDir(-(WorldDeltaY(GetY(), nearby_bubble->GetY())) / 2);
 	}
 	// Deep green bubbles explode when near a living thing.
 	if (fx.is_explosive)

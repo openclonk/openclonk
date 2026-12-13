@@ -311,7 +311,7 @@ private func EnvCheck_Lava(object cursor, int x, int y, bool is_current)
 	if (is_current)
 	{
 		if (this.mat_mask[GetMaterial(this.last_x, this.last_y)+1])
-			if (Distance(this.last_x, this.last_y, x, y) < 140)
+			if (WorldDistance(this.last_x, this.last_y, x, y) < 140)
 				return true;
 		search_range = 140;
 	}

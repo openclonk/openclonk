@@ -19,8 +19,8 @@ private func Boiling()
 	{
 		// Checks if there is a deep enough pool of acid at a random location of the map, then creates spawner at a random depth into the pool
 		area->GetRandomPoint(last_boilpos);
-		var x_rand = last_boilpos.x - GetX();
-		var y_rand = last_boilpos.y - GetY();
+		var x_rand = WorldDeltaX(GetX(), last_boilpos.x);
+		var y_rand = WorldDeltaY(GetY(), last_boilpos.y);
 		var mat = MaterialName(GetMaterial(x_rand, y_rand));
 		var random_depth = RandomX(30, 100);
 		var depth_check_mat = MaterialName(GetMaterial(x_rand, y_rand + random_depth));

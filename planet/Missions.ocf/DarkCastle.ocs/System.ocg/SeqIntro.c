@@ -82,8 +82,8 @@ func Intro_4()
 func Intro_5()
 {
 	// Wait until placed diagonally above cannon
-	var dx = this.plane->GetX() - g_cannon->GetX();
-	var dy = this.plane->GetY() - g_cannon->GetY();
+	var dx = WorldDeltaX(g_cannon->GetX(), this.plane->GetX());
+	var dy = WorldDeltaY(g_cannon->GetY(), this.plane->GetY());
 	var r = Angle(0, 0, dx + 30, dy, g_cannon.angPrec); // aim a bit ahead
 	if (dx < dy)
 	{
@@ -103,7 +103,7 @@ func Intro_PlaneDeath() { return true; }
 func Intro_6()
 {
 	// Wait for hit
-	if (this.projectile->GetX() > this.plane->GetX()) return ScheduleSame(1);
+	if (WorldDeltaX(this.plane->GetX(), this.projectile->GetX()) > 0) return ScheduleSame(1);
 	// Booom!
 	this.intro_closed = true;
 	this.projectile->DoExplode();

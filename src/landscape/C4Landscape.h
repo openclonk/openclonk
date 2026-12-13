@@ -34,6 +34,51 @@ enum class LandscapeMode
 	Exact = 3
 };
 
+// A zero period is an ordinary, bounded axis. Keep vector math independent
+// of this type: only positions in the landscape have periodic images.
+class C4WorldAxis
+{
+public:
+	int32_t period = 0;
+
+	int32_t Normalize(int32_t pos) const
+	{
+		if (!period || static_cast<uint32_t>(pos) < static_cast<uint32_t>(period)) return pos;
+		pos %= period;
+		return pos < 0 ? pos + period : pos;
+	}
+
+	// Preserve the direction of the input on exact half-period ties.
+	int32_t Delta(int32_t from, int32_t to) const
+	{
+		int64_t d = static_cast<int64_t>(to) - from;
+		if (!period) return static_cast<int32_t>(d);
+		if (d >= period || d <= -period) d %= period;
+		return static_cast<int32_t>(d > period / 2 ? d - period : d < -period / 2 ? d + period : d);
+	}
+
+	float DeltaF(float from, float to) const
+	{
+		float d = to - from;
+		if (!period) return d;
+		if (d >= period || d <= -period) d = std::fmod(d, float(period));
+		return d > period * .5f ? d - period : d < -period * .5f ? d + period : d;
+	}
+
+	int32_t Nearest(int32_t from, int32_t to) const
+	{
+		return period ? from + Delta(from, to) : to;
+	}
+
+	void NormalizeFixed(C4Real &pos) const
+	{
+		if (!period) return;
+		// Keep subpixel motion intact and make GetX()/GetY() canonical.
+		const int32_t pixel = fixtoi(pos);
+		pos += itofix(Normalize(pixel) - pixel);
+	}
+};
+
 class C4Landscape
 {
 	inline static C4Landscape *ActiveLandscape = nullptr;
@@ -119,6 +164,35 @@ public:
 	bool DrawPolygon(int *vtcs, int length, const char *szMaterial, const char *szBackMaterial, bool fDrawBridge);
 	CStdPalette *GetPal() const;
 	
+	C4WorldAxis XAxis, YAxis;
+	bool Wraps() const { return XAxis.period || YAxis.period; }
+	void Normalize(int32_t &x, int32_t &y) const
+	{
+		x = XAxis.Normalize(x);
+		y = YAxis.Normalize(y);
+	}
+	void Nearest(int32_t fromX, int32_t fromY, int32_t &x, int32_t &y) const
+	{
+		x = XAxis.Nearest(fromX, x);
+		y = YAxis.Nearest(fromY, y);
+	}
+	// Enumerate only images whose bounds touch the view. A disabled axis
+	// always gives one pass, leaving the usual clipping to the renderer.
+	template<typename Draw>
+	void ForEachImage(float vx, float vy, float vw, float vh,
+	                  float left, float top, float right, float bottom, Draw draw) const
+	{
+		const int w = XAxis.period, h = YAxis.period;
+		const int x0 = w ? static_cast<int>(std::ceil((vx - right) / w)) : 0;
+		const int x1 = w ? static_cast<int>(std::floor((vx + vw - left) / w)) : 0;
+		const int y0 = h ? static_cast<int>(std::ceil((vy - bottom) / h)) : 0;
+		const int y1 = h ? static_cast<int>(std::floor((vy + vh - top) / h)) : 0;
+		for (int y = y0; y <= y1; ++y)
+			for (int x = x0; x <= x1; ++x)
+				draw(x * w, y * h);
+	}
+
+	int32_t WorldDistance(int32_t x, int32_t y, int32_t x2, int32_t y2) const;
 	int32_t GetWidth() const;
 	int32_t GetHeight() const;
 	int32_t GetMapZoom() const;

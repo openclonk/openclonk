@@ -145,17 +145,21 @@ bool FreeMoveTo(C4Object *cObj)
 void AdjustMoveToTarget(int32_t &rX, int32_t &rY, bool fFreeMove, int32_t iShapeHgt)
 {
 	// Above solid (always)
-	int32_t iY=std::min(rY, C4Game::Active().Landscape.GetHeight());
-	while ((iY>=0) && GBackSolid(rX,iY)) iY--;
-	if (iY>=0) rY=iY;
+	const auto &land = C4Landscape::Active();
+	land.Normalize(rX, rY);
+	const int top = land.YAxis.period ? rY - land.GetHeight() : 0;
+	int32_t iY = std::min(rY, land.GetHeight());
+	while (iY >= top && GBackSolid(rX, iY)) --iY;
+	if (iY >= top) rY = iY;
 	// No-free-move adjustments (i.e. if walking)
 	if (!fFreeMove)
 	{
 		// Drop down to bottom of free space
 		if (!GBackSemiSolid(rX,rY))
 		{
-			for (iY=rY; (iY<C4Game::Active().Landscape.GetHeight()) && !GBackSemiSolid(rX,iY+1); iY++) {}
-			if (iY<C4Game::Active().Landscape.GetHeight()) rY=iY;
+			const int bottom = land.YAxis.period ? rY + land.GetHeight() : land.GetHeight();
+			for (iY = rY; iY < bottom && !GBackSemiSolid(rX, iY + 1); ++iY) {}
+			if (iY < bottom) rY = iY;
 		}
 		// Vertical shape offset above solid
 		if (GBackSolid(rX,rY+1) || GBackSolid(rX,rY+5))
@@ -265,6 +269,13 @@ void C4Command::MoveTo()
 
 	// Current object position
 	int32_t cx,cy; cx=cObj->GetX(); cy=cObj->GetY();
+	// Re-evaluate the nearest image after each crossing, including waypoints.
+	const auto &land = C4Landscape::Active();
+	if (land.Wraps())
+	{
+		Tx.SetInt(land.XAxis.Nearest(cx, Tx._getInt()));
+		Ty = land.YAxis.Nearest(cy, Ty);
+	}
 	bool fWaypoint=false;
 	if (Next && (Next->Command==C4CMD_MoveTo)) fWaypoint=true;
 
@@ -276,7 +287,7 @@ void C4Command::MoveTo()
 	if ((cObj->OCF & OCF_CrewMember) || cObj->Def->Pathfinder)
 		if (!PathChecked)
 			// Not too far
-			if (Distance(cx,cy,Tx._getInt(),Ty)<MaxPathRange)
+			if (C4Landscape::Active().WorldDistance(cx,cy,Tx._getInt(),Ty)<MaxPathRange)
 				// Not too close
 				if (!(Inside(cx-Tx._getInt(),-PathRange,+PathRange) && Inside(cy-Ty,-PathRange,+PathRange)))
 				{
@@ -460,6 +471,7 @@ void C4Command::Dig()
 	int32_t cx,cy,tx,ty;
 	cx=cObj->GetX(); cy=cObj->GetY();
 	tx=Tx._getInt(); ty=Ty+cObj->Shape.GetY() + 3; // Target coordinates are bottom center
+	C4Landscape::Active().Nearest(cx, cy, tx, ty);
 	bool fDigOutMaterial=Data.getBool();
 
 	// Grabbing: let go
@@ -551,8 +563,8 @@ void C4Command::Follow()
 	}
 
 	// If in following range
-	if (Inside<int32_t>(cObj->GetX()-Target->GetX(),-FollowRange,+FollowRange)
-	    && Inside<int32_t>(cObj->GetY()-Target->GetY(),-FollowRange,+FollowRange))
+	if (Inside<int32_t>(C4Landscape::Active().XAxis.Delta(Target->GetX(), cObj->GetX()),-FollowRange,+FollowRange)
+	    && Inside<int32_t>(C4Landscape::Active().YAxis.Delta(Target->GetY(), cObj->GetY()),-FollowRange,+FollowRange))
 	{
 		// Copy target's Action.ComDir
 		cObj->Action.ComDir=Target->Action.ComDir;
@@ -719,8 +731,8 @@ void C4Command::PushTo()
 	else
 	{
 		// Object at target position: success
-		if (Inside(Target->GetX()-Tx._getInt(),-PushToRange,+PushToRange))
-			if (Inside(Target->GetY()-Ty,-PushToRange,+PushToRange))
+		if (Inside(C4Landscape::Active().XAxis.Delta(Tx._getInt(), Target->GetX()),-PushToRange,+PushToRange))
+			if (Inside(C4Landscape::Active().YAxis.Delta(Ty, Target->GetY()),-PushToRange,+PushToRange))
 			{
 				cObj->Action.ComDir=COMD_Stop;
 				cObj->AddCommand(C4CMD_UnGrab);
@@ -782,7 +794,7 @@ void C4Command::Throw()
 			{ cObj->AddCommand(C4CMD_UnGrab,nullptr,0,0,50); return; }
 
 		// Preferred throwing direction
-		int32_t iDir=+1; if (cObj->GetX() > Tx._getInt()) iDir=-1;
+		int32_t iDir=+1; if (C4Landscape::Active().XAxis.Delta(cObj->GetX(), Tx._getInt()) < 0) iDir=-1;
 
 		// Find throwing position
 		int32_t iTx,iTy;
@@ -793,10 +805,11 @@ void C4Command::Throw()
 				// No throwing position: fail
 				{ Finish(); return; }
 
+		C4Landscape::Active().Nearest(cObj->GetX(), cObj->GetY(), iTx, iTy);
 		// At throwing position: face target and throw
 		if (Inside<int32_t>(cObj->GetX() - iTx, -iMoveToRange, +iMoveToRange) && Inside<int32_t>(cObj->GetY()-iTy,-15,+15))
 		{
-			if (cObj->GetX() < Tx._getInt()) cObj->SetDir(DIR_Right); else cObj->SetDir(DIR_Left);
+			if (C4Landscape::Active().XAxis.Delta(cObj->GetX(), Tx._getInt()) > 0) cObj->SetDir(DIR_Right); else cObj->SetDir(DIR_Left);
 			cObj->Action.ComDir=COMD_Stop;
 			if (ObjectComThrow(cObj,Target))
 				Finish(true); // Throw successfull: done, else continue
@@ -866,7 +879,7 @@ void C4Command::Drop()
 		if (cObj->GetProcedure()==DFA_PUSH)
 			{ cObj->AddCommand(C4CMD_UnGrab,nullptr,0,0,50); return; }
 		// At target position: drop
-		if (Inside<int32_t>(cObj->GetX() - Tx._getInt(), -iMoveToRange, +iMoveToRange) && Inside<int32_t>(cObj->GetY()-Ty,-15,+15))
+		if (Inside<int32_t>(C4Landscape::Active().XAxis.Delta(Tx._getInt(), cObj->GetX()), -iMoveToRange, +iMoveToRange) && Inside<int32_t>(C4Landscape::Active().YAxis.Delta(Ty, cObj->GetY()),-15,+15))
 		{
 			cObj->Action.ComDir=COMD_Stop;
 			ObjectComDrop(cObj,Target);
@@ -1006,11 +1019,11 @@ void C4Command::Get()
 		int32_t iX2=Target->GetX(),iY2=Target->GetY();
 		if (FindClosestFree(iX2,iY2,-140,+140,-40,+40))
 			// Use good-angle position if it's not way worse
-			if ( Distance(Target->GetX(),Target->GetY(),iX2,iY2) < 10*Distance(Target->GetX(),Target->GetY(),iX,iY) )
+			if ( C4Landscape::Active().WorldDistance(Target->GetX(),Target->GetY(),iX2,iY2) < 10*C4Landscape::Active().WorldDistance(Target->GetX(),Target->GetY(),iX,iY) )
 				{ iX=iX2; iY=iY2; }
 		// Move to closest free position (if not in dig-direct range)
-		if (!Inside(cObj->GetX()-iX,-DigOutPositionRange,+DigOutPositionRange)
-		    || !Inside(cObj->GetY()-iY,-DigOutPositionRange,+DigOutPositionRange))
+		if (!Inside(C4Landscape::Active().XAxis.Delta(iX, cObj->GetX()),-DigOutPositionRange,+DigOutPositionRange)
+		    || !Inside(C4Landscape::Active().YAxis.Delta(iY, cObj->GetY()),-DigOutPositionRange,+DigOutPositionRange))
 			{ cObj->AddCommand(C4CMD_MoveTo,nullptr,iX,iY,50); return; }
 		// DigTo
 		cObj->AddCommand(C4CMD_Dig,nullptr,Target->GetX(),Target->GetY()+4,50); return;
@@ -1083,11 +1096,11 @@ void C4Command::Get()
 		else
 		{
 			// Target in jumping range above clonk: try side-move jump
-			if (Inside<int32_t>(cObj->GetX()-Target->GetX(),-10,+10))
-				if (Inside<int32_t>(cObj->GetY()-Target->GetY(),30,50))
+			if (Inside<int32_t>(C4Landscape::Active().XAxis.Delta(Target->GetX(), cObj->GetX()),-10,+10))
+				if (Inside<int32_t>(C4Landscape::Active().YAxis.Delta(Target->GetY(), cObj->GetY()),30,50))
 				{
 					int32_t iSideX=1; if (Random(2)) iSideX=-1;
-					iSideX=cObj->GetX()+iSideX*(cObj->GetY()-Target->GetY());
+					iSideX=cObj->GetX()+iSideX*(C4Landscape::Active().YAxis.Delta(Target->GetY(), cObj->GetY()));
 					if (PathFree(iSideX,cObj->GetY(),Target->GetX(),Target->GetY()))
 					{
 						// Side-move jump
@@ -1208,7 +1221,7 @@ void C4Command::Put() // Notice: Put command is currently using Ty as an interna
 	{
 		// Object is nearby and traveling: wait
 		if (!Target2->Contained)
-			if (Distance(cObj->GetX(),cObj->GetY(),Target2->GetX(),Target2->GetY())<80)
+			if (C4Landscape::Active().WorldDistance(cObj->GetX(),cObj->GetY(),Target2->GetX(),Target2->GetY())<80)
 				if (Target2->OCF & OCF_HitSpeed1)
 					return;
 		// Go get it
@@ -1252,9 +1265,9 @@ void C4Command::Put() // Notice: Put command is currently using Ty as an interna
 				C4Real pthrow=C4REAL100(cObj->GetPropertyInt(P_ThrowSpeed));
 				int32_t iHeight = cObj->Shape.Hgt;
 				int32_t iPosX,iPosY;
-				int32_t iObjDist = Distance(cObj->GetX(),cObj->GetY(),Target->GetX(),Target->GetY());
-				if ( (FindThrowingPosition(iTx,iTy,pthrow,-pthrow,iHeight,iPosX,iPosY) && (Distance(iPosX,iPosY,cObj->GetX(),cObj->GetY()) < iObjDist))
-				     || (FindThrowingPosition(iTx,iTy,pthrow*-1,-pthrow,iHeight,iPosX,iPosY) && (Distance(iPosX,iPosY,cObj->GetX(),cObj->GetY()) < iObjDist)) )
+				int32_t iObjDist = C4Landscape::Active().WorldDistance(cObj->GetX(),cObj->GetY(),Target->GetX(),Target->GetY());
+				if ( (FindThrowingPosition(iTx,iTy,pthrow,-pthrow,iHeight,iPosX,iPosY) && (C4Landscape::Active().WorldDistance(iPosX,iPosY,cObj->GetX(),cObj->GetY()) < iObjDist))
+				     || (FindThrowingPosition(iTx,iTy,pthrow*-1,-pthrow,iHeight,iPosX,iPosY) && (C4Landscape::Active().WorldDistance(iPosX,iPosY,cObj->GetX(),cObj->GetY()) < iObjDist)) )
 				{
 					// Throw
 					cObj->AddCommand(C4CMD_Throw,Target2,iTx,iTy,5);
@@ -1490,7 +1503,7 @@ bool C4Command::FlightControl() // Called by DFA_WALK, DFA_FLIGHT
 	// Target in flight angle (sector +/- from straight up), beyond minimum distance, and top free
 	if (Inside(iAngle, -FlightAngleRange, +FlightAngleRange)
 	    || Inside(iAngle, -FlightAngleRange, +FlightAngleRange))
-		if (Distance(cx,cy,Tx._getInt(),Ty) > 30)
+		if (C4Landscape::Active().WorldDistance(cx,cy,Tx._getInt(),Ty) > 30)
 		{
 			int32_t iTopFree;
 			for (iTopFree=0; (iTopFree<50) && !GBackSolid(cx,cy+cObj->Shape.GetY()-iTopFree); ++iTopFree) {}
@@ -1519,7 +1532,7 @@ bool C4Command::JumpControl() // Called by DFA_WALK
 	if (Inside(iAngle-JumpAngle,-JumpAngleRange,+JumpAngleRange)
 	    || Inside(iAngle+JumpAngle,-JumpAngleRange,+JumpAngleRange))
 		if (PathFree(cx,cy,Tx._getInt(),Ty))
-			if (Distance(cx,cy,Tx._getInt(),Ty)>30)
+			if (C4Landscape::Active().WorldDistance(cx,cy,Tx._getInt(),Ty)>30)
 			{
 				int32_t iTopFree;
 				for (iTopFree=0; (iTopFree<50) && !GBackSolid(cx,cy+cObj->Shape.GetY()-iTopFree); ++iTopFree) {}
@@ -1683,8 +1696,8 @@ void C4Command::Acquire()
 		// Object is not in container to be ignored
 		if (!Target2 || pMaterial->Contained!=Target2)
 			// Object is near enough
-			if (Inside(cObj->GetX()-pMaterial->GetX(),-Tx._getInt(),+Tx._getInt()))
-				if (Inside(cObj->GetY()-pMaterial->GetY(),-Ty,+Ty))
+			if (Inside(C4Landscape::Active().XAxis.Delta(pMaterial->GetX(), cObj->GetX()),-Tx._getInt(),+Tx._getInt()))
+				if (Inside(C4Landscape::Active().YAxis.Delta(pMaterial->GetY(), cObj->GetY()),-Ty,+Ty))
 					// Must be complete
 					if (pMaterial->OCF & OCF_FullCon)
 						// Doesn't burn

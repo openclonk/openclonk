@@ -291,7 +291,7 @@ private func Flee(object from)
 	// Find a point that's somewhere up and away from the object
 	var x, y;
 	y = GetY() - 50 + Random(20);
-	if (GetX() < from->GetX())
+	if (WorldDeltaX(from->GetX(), GetX()) < 0)
 		x = GetX() + 50 - Random(20);
 	else
 		x = GetX() - 50 + Random(20);

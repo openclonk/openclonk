@@ -44,6 +44,7 @@
 */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Application.h"
 #include "landscape/C4TransferZone.h"
 #include "landscape/C4PathFinder.h"
@@ -632,6 +633,8 @@ bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iT
 	if (!fnSetWaypoint) return false;
 	SetWaypoint=fnSetWaypoint;
 
+	// Trace rays in continuous space. PointFree samples periodic landscape pixels.
+	if (C4Landscape::HasActive()) C4Landscape::Active().Nearest(iFromX, iFromY, iToX, iToY);
 	// Start & target coordinates must be free
 	if (!PointFree(iFromX,iFromY) || !PointFree(iToX,iToY)) return false;
 

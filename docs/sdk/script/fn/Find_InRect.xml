@@ -33,7 +33,7 @@
         </param>
       </params>
     </syntax>
-    <desc>Search criterion: finds all objects within the specified rectangle.</desc>
+    <desc>Search criterion: finds all objects within the specified rectangle. The rectangle can cross a wrapped edge. A width or height spanning the corresponding period covers that axis once, regardless of the number of periods included.</desc>
     <remark>For additional information on the use of this function see <funclink>FindObjects</funclink>.</remark>
     <related><funclink>FindObjects</funclink></related>
   </func>

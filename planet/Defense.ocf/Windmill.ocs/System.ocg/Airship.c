@@ -18,8 +18,8 @@ public func IsInsideGondola(object clonk)
 {
 	if (!clonk) return false;
 
-	if (Inside(clonk->GetX() - GetX(), this.gondola[0], this.gondola[2]))
-		if (Inside(clonk->GetY() - GetY(), this.gondola[1], this.gondola[3]))
+	if (Inside(WorldDeltaX(GetX(), clonk->GetX()), this.gondola[0], this.gondola[2]))
+		if (Inside(WorldDeltaY(GetY(), clonk->GetY()), this.gondola[1], this.gondola[3]))
 			return true;
 	return false;
 }

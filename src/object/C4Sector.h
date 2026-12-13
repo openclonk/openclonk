@@ -89,6 +89,15 @@ class C4LArea
 {
 public:
 	C4LSector *pFirst;
+	// A seam-crossing interval occupies both ends of a row/column.
+	// Skip the gap so even world-sized searches visit each sector once.
+	struct Gap
+	{
+		int first = 0, end = 0;
+		bool Contains(int i) const { return i >= first && i < end; }
+		bool operator==(const Gap &other) const { return first == other.first && end == other.end; }
+	};
+	Gap gapX, gapY;
 	int xL, yL, dpitch; // bounds / delta-pitch
 	C4LSector *pOut; // outside?
 

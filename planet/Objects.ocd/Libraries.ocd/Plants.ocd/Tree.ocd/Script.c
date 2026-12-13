@@ -81,7 +81,7 @@ public func CreateObjectInTreetop(id to_create, int tries, bool no_overlap_check
 
 			width = object->GetObjWidth();
 			height = object->GetObjHeight();
-			area = Shape->Rectangle(object->GetX()-GetX()-width/2, object->GetY()-GetY()-height/2, width, height);
+			area = Shape->Rectangle(WorldDeltaX(GetX(), object->GetX())-width/2, WorldDeltaY(GetY(), object->GetY())-height/2, width, height);
 			if (area->IsPointContained(pos.x, pos.y))
 			{
 				overlap = true;

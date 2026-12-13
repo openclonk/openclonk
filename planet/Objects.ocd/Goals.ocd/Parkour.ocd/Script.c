@@ -567,7 +567,7 @@ protected func FxIntDirNextCPTimer(object target, effect fx)
 	var arrow = fx.arrow;
 	// Find nearest CP.
 	var nextcp;
-	for (var cp in FindObjects(Find_ID(ParkourCheckpoint), Find_Func("FindCPMode", PARKOUR_CP_Check | PARKOUR_CP_Finish), Sort_Distance(target->GetX() - GetX(), target->GetY() - GetY())))
+	for (var cp in FindObjects(Find_ID(ParkourCheckpoint), Find_Func("FindCPMode", PARKOUR_CP_Check | PARKOUR_CP_Finish), Sort_Distance(WorldDeltaX(GetX(), target->GetX()), WorldDeltaY(GetY(), target->GetY()))))
 		if (!cp->ClearedByPlayer(plr) && (cp->IsActiveForPlayer(plr) || cp->IsActiveForTeam(team)))
 		{
 			nextcp = cp;
@@ -576,7 +576,7 @@ protected func FxIntDirNextCPTimer(object target, effect fx)
 	if (!nextcp)
 		return arrow->SetClrModulation(RGBa(0, 0, 0, 0));
 	// Calculate parameters.
-	var angle = Angle(target->GetX(), target->GetY(), nextcp->GetX(), nextcp->GetY());
+	var angle = WorldAngle(target->GetX(), target->GetY(), nextcp->GetX(), nextcp->GetY());
 	var dist = Min(510 * ObjectDistance(GetCrew(plr), nextcp) / 400, 510);
 	var red = BoundBy(dist, 0, 255);
 	var green = BoundBy(510 - dist, 0, 255);

@@ -132,8 +132,8 @@ private func VirtualCursorAiming()
 // store pos of virtual cursor into mlastx, mlasty
 public func UpdateVirtualCursorPos()
 {
-	this.control.mlastx = VirtualCursor()->GetX() - GetX();
-	this.control.mlasty = VirtualCursor()->GetY() - GetY();
+	this.control.mlastx = WorldDeltaX(GetX(), VirtualCursor()->GetX());
+	this.control.mlasty = WorldDeltaY(GetY(), VirtualCursor()->GetY());
 }
 
 public func TriggerHoldingControl()

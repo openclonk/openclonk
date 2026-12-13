@@ -18,6 +18,7 @@
 /* Dynamic object list */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
@@ -497,6 +498,54 @@ int C4ObjectList::ClearPointers(C4Object *obj)
 
 void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane)
 {
+	const auto &land = C4Landscape::Active();
+	auto images = [&](C4Object *obj, auto draw)
+	{
+		if (!land.Wraps() || (obj->Category & C4D_Foreground)) { draw(cgo); return; }
+		if (!obj->Status || !obj->Def) return;
+		// Keep object order even if the viewport contains several worlds.
+		// Lines and particle lists can extend beyond the object's own shape.
+		float x = obj->GetRenderX(), y = obj->GetRenderY();
+		float width = std::max(32, obj->Shape.Wdt + Abs(obj->Shape.x));
+		float height = std::max(32, obj->Shape.Hgt + Abs(obj->Shape.y));
+		if (obj->Category & C4D_Parallax)
+		{
+			int px, py;
+			obj->GetParallaxity(&px, &py);
+			if (!px && !py) { draw(cgo); return; }
+			float sx, sy, zoom;
+			if (!obj->GetDrawPosition(cgo, sx, sy, zoom)) return;
+			x = cgo.TargetX + (sx - cgo.X) * zoom / cgo.Zoom;
+			y = cgo.TargetY + (sy - cgo.Y) * zoom / cgo.Zoom;
+		}
+		float left = x - width, right = x + width, top = y - height, bottom = y + height;
+		if (obj->Def->Line && obj->Shape.VtxNum)
+		{
+			left = right = obj->Shape.VtxX(0);
+			top = bottom = obj->Shape.VtxY(0);
+			for (int i = 1; i < obj->Shape.VtxNum; ++i)
+			{
+				left = std::min<float>(left, obj->Shape.VtxX(i));
+				right = std::max<float>(right, obj->Shape.VtxX(i));
+				top = std::min<float>(top, obj->Shape.VtxY(i));
+				bottom = std::max<float>(bottom, obj->Shape.VtxY(i));
+			}
+			left -= 32; right += 32; top -= 32; bottom += 32;
+		}
+		else if (obj->FrontParticles || obj->BackParticles)
+		{
+			left -= 128; right += 128; top -= 128; bottom += 128;
+		}
+		land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt,
+		                  left, top, right, bottom, [&](int dx, int dy)
+		{
+			C4TargetFacet image;
+			image.Set(cgo);
+			image.TargetX -= dx;
+			image.TargetY -= dy;
+			draw(image);
+		});
+	};
 	C4ObjectLink *link;
 	C4ObjectLink *first;
 	for (first = Last; first; first = first->Prev)
@@ -517,7 +566,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			continue;
 		}
-		link->Obj->Draw(cgo, player);
+		images(link->Obj, [&](C4TargetFacet &image) { link->Obj->Draw(image, player); });
 	}
 	// Draw objects (top face)
 	for (link = first; link; link = link->Prev)
@@ -530,7 +579,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			continue;
 		}
-		link->Obj->DrawTopFace(cgo, player);
+		images(link->Obj, [&](C4TargetFacet &image) { link->Obj->DrawTopFace(image, player); });
 	}
 }
 

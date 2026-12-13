@@ -38,7 +38,10 @@ public func FindEmergencyTarget(effect fx)
 public func CheckTargetInGuardRange(effect fx)
 {
 	// If target is not in guard range, reset it and return false.
-	if (!Inside(fx.target->GetX() - fx.guard_range.x, -10, fx.guard_range.wdt + 9) || !Inside(fx.target->GetY() - fx.guard_range.y, -10, fx.guard_range.hgt + 9)) 
+	var range = fx.guard_range;
+	var x = NormalizeX(fx.target->GetX() - range.x + 10);
+	var y = NormalizeY(fx.target->GetY() - range.y + 10);
+	if (!Inside(x, 0, range.wdt + 19) || !Inside(y, 0, range.hgt + 19))
 	{
 		if (ObjectDistance(fx.target) > 250)
 		{

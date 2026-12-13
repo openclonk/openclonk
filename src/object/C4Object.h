@@ -289,6 +289,7 @@ public:
 	void SetOCF();
 	void UpdateOCF(); // Update fluctuant OCF
 	void UpdateShape(bool bUpdateVertices=true);
+	void NormalizePosition();
 	void UpdatePos(); // pos/shape changed
 	void UpdateSolidMask(bool fRestoreAttachedObjects);
 	void UpdateMass();

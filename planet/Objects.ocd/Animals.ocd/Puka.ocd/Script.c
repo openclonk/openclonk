@@ -331,7 +331,7 @@ private func FxIntDreamTimer(object target, effect fx, int time)
 	if (time > RandomX(30, 200)) return -1;
 	fx.x += RandomX(-1, 1);
 	fx.y += RandomX(-1, 1);
-	CreateParticle("ElectroSpark", fx.x - GetX(), fx.y - GetY(), 0, 0, PV_Random(5, 20), fx.particles, 2);
+	CreateParticle("ElectroSpark", WorldDeltaX(GetX(), fx.x), WorldDeltaY(GetY(), fx.y), 0, 0, PV_Random(5, 20), fx.particles, 2);
 }
 
 private func ExecuteActivity()
@@ -379,8 +379,8 @@ private func DoElectroCircle()
 	// Punish all close enemies (not allied animals, though).
 	for (var obj in FindObjects(Find_Distance(30), Find_OCF(OCF_Alive), Find_AnimalHostile(GetOwner()), Find_Exclude(this)))
 	{
-		var delta_x = 3 * (obj->GetX() - GetX());
-		var delta_y = 3 * (obj->GetY() - GetY());
+		var delta_x = 3 * (WorldDeltaX(GetX(), obj->GetX()));
+		var delta_y = 3 * (WorldDeltaY(GetY(), obj->GetY()));
 		
 		obj->DoEnergy(-15, false, FX_Call_EngGetPunched, GetOwner());
 		
@@ -477,8 +477,8 @@ private func FxIntTeleportStop(object target, effect fx, int reason, temp)
 	var xdir, ydir;
 	if (current_high_x != nil)
 	{
-		xdir = GetX() - current_high_x;
-		ydir = GetY() - current_high_y;
+		xdir = WorldDeltaX(current_high_x, GetX());
+		ydir = WorldDeltaY(current_high_y, GetY());
 	}
 	else
 	{
@@ -511,7 +511,7 @@ public func TryStartTeleport()
 		{
 			if (GBackSolid(AbsX(position[0]), AbsY(position[1]))) continue;
 			
-			var distance = Distance(x, y, position[0], position[1]);
+			var distance = WorldDistance(x, y, position[0], position[1]);
 			if (best_position == nil || distance > best_distance)
 			{
 				best_position = position;
@@ -594,7 +594,7 @@ private func GetTeleportPosition()
 		if (!point) continue;
 		
 		// Don't stay at the same position..
-		if (Distance(GetX(), GetY(), point[0], point[1]) < 50) continue;
+		if (WorldDistance(GetX(), GetY(), point[0], point[1]) < 50) continue;
 		
 		current_high_x = high_x;
 		current_high_y = high_y;
@@ -648,7 +648,7 @@ private func EndShockWater()
 	for (var obj in FindObjects(Find_Distance(120), Find_OCF(OCF_Alive), Find_AnimalHostile(this->GetOwner())))
 	{
 		if (!obj->GBackLiquid()) continue;
-		var angle = Angle(GetX(), GetY(), obj->GetX(), obj->GetY());
+		var angle = WorldAngle(GetX(), GetY(), obj->GetX(), obj->GetY());
 		var xdir = +Sin(angle, 5);
 		var ydir = -Cos(angle, 5);
 		LaunchLightning(GetX() + x, GetY() + y, RandomX(50, 70), xdir, ydir, 10, 10, true);

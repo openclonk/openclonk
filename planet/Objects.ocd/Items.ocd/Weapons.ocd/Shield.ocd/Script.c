@@ -30,7 +30,7 @@ func Entrance(object container)
 
 public func HitByWeapon(by, iDamage)
 {
-	var object_angle = Angle(GetX(), GetY(), by->GetX(), by->GetY());
+	var object_angle = WorldAngle(GetX(), GetY(), by->GetX(), by->GetY());
 	var shield_angle = iAngle;
 	// angle difference: 0..180
 	var angle_diff = Abs(Normalize(shield_angle - object_angle, -180));
@@ -238,7 +238,7 @@ func FxShieldStopControlQueryCatchBlow(object target, effect, object obj)
 	if (obj->GetXDir() || obj->GetYDir())
 		object_angle = Angle(obj->GetXDir(), obj->GetYDir(), 0, 0);
 	else
-		object_angle = Angle(GetX(), GetY(), obj->GetX(), obj->GetY());
+		object_angle = WorldAngle(GetX(), GetY(), obj->GetX(), obj->GetY());
 	
 	// angle difference: 0..180
 	var angle_diff = Abs(Normalize(shield_angle - object_angle, -180));

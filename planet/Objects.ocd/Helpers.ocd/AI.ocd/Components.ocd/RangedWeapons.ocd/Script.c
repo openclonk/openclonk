@@ -40,7 +40,7 @@ private func ExecuteRanged(effect fx)
 		if (!this->CheckHandsAction(fx)) return true;
 		// Start aiming.
 		this->SelectItem(fx, fx.weapon);
-		if (!fx.weapon->ControlUseStart(fx.Target, fx.target->GetX() - fx.Target->GetX(), fx.target->GetY() - fx.Target->GetY()))
+		if (!fx.weapon->ControlUseStart(fx.Target, WorldDeltaX(fx.Target->GetX(), fx.target->GetX()), WorldDeltaY(fx.Target->GetY(), fx.target->GetY())))
 			return false;
 		fx.aim_weapon = fx.weapon;
 		fx.aim_time = fx.time;
@@ -52,7 +52,7 @@ private func ExecuteRanged(effect fx)
 	if (GetEffect("IntAimCheckProcedure", fx.Target) && !fx.Target->ReadyToAction()) 
 		return this->ExecuteStand(fx);
 	// Calculate offset to target. Take movement into account.
-	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = fx.target->GetX(), ty = fx.target->GetY();
+	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = x + WorldDeltaX(x, fx.target->GetX()), ty = y + WorldDeltaY(y, fx.target->GetY());
 	// Aim for the head of crew members (y-4) so it's harder to evade by jumping.
 	if (fx.target->GetOCF() & OCF_CrewMember)
 		ty = ty - 4;

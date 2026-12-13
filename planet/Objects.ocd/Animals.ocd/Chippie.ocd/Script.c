@@ -163,7 +163,7 @@ private func ClawTo(object obj)
 	if (!obj || !obj->GetAlive()) return;
 	
 	SetAction("Claw", obj);
-	SetVertexXY(0, obj->GetX() - GetX(), obj->GetY() - GetY());
+	SetVertexXY(0, WorldDeltaX(GetX(), obj->GetX()), WorldDeltaY(GetY(), obj->GetY()));
 	
 	// Special handling for the Clonk - attach directly to a random bone.
 	if (obj->~IsClonk())
@@ -233,14 +233,14 @@ private func FxActivityTimer(target, effect, time)
 		{
 			if (!PathFree(GetX(), GetY(), enemy->GetX(), enemy->GetY())) continue;
 			
-			if (enemy->GetX() < GetX())
+			if (WorldDeltaX(GetX(), enemy->GetX()) < 0)
 				SetComDir(COMD_Left);
 			else SetComDir(COMD_Right);
 			
 			if (ObjectDistance(this, enemy) < 20)
 			{
 				SetAction("Jump");
-				var a = Angle(GetX(), GetY(), enemy->GetX(), enemy->GetY());
+				var a = WorldAngle(GetX(), GetY(), enemy->GetX(), enemy->GetY());
 				SetSpeed(Sin(a, 20), -Cos(a, 20) - 2);
 			}
 			

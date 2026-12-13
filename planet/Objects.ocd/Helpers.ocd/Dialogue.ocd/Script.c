@@ -500,8 +500,8 @@ public func SetSpeakerDirs(object speaker1, object speaker2)
 {
 	// Force direction of two clonks to ace each other for dialogue
 	if (!speaker1 || !speaker2) return false;
-	speaker1->SetDir(speaker1->GetX() < speaker2->GetX());
-	speaker2->SetDir(speaker1->GetX() > speaker2->GetX());
+	speaker1->SetDir(WorldDeltaX(speaker2->GetX(), speaker1->GetX()) < 0);
+	speaker2->SetDir(WorldDeltaX(speaker2->GetX(), speaker1->GetX()) > 0);
 	return true;
 }
 

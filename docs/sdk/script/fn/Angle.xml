@@ -46,7 +46,7 @@
         <text>The object rotates so it points from the clonk of player 1 to the clonk of player 2.</text>
       </example>
     </examples>
-    <related>
+    <related><funclink>WorldAngle</funclink>
       <funclink>Cos</funclink>
       <funclink>Sin</funclink>
     </related>

@@ -39,7 +39,7 @@
         <text>Displays the distance of the clonk from point 1000/200.</text>
       </example>
     </examples>
-    <related><funclink>ObjectDistance</funclink></related>
+    <related><funclink>WorldDistance</funclink><funclink>ObjectDistance</funclink></related>
   </func>
   <author>Sven2</author><date>2001-11</date>
 </funcs>

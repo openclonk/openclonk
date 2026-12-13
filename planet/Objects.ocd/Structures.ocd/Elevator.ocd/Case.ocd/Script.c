@@ -28,13 +28,13 @@ public func Ready(object clonk)
 	if (GetCasePusher()) return false;
 	if (GetEffect("MoveTo", this)) return false;
 	// Clonk is out of reach
-	if (clonk->GetY() < elevator->GetY()) return false;
+	if (WorldDeltaY(elevator->GetY(), clonk->GetY()) < 0) return false;
 	// No need to call?
-	if (Inside(clonk->GetY(), GetY()-10, GetY()+10)) return false;
+	if (Inside(WorldDeltaY(GetY(), clonk->GetY()), -10, 10)) return false;
 	// Enemy
 	if (Hostile(elevator->GetOwner(), clonk->GetOwner())) return false;
 	// PathFree
-	if (clonk->GetY() < GetY())
+	if (WorldDeltaY(GetY(), clonk->GetY()) < 0)
 	{
 		if (!PathFree(GetX(), GetY(), GetX(), clonk->GetY())) return false;
 	} else if (!PathFree(GetX(), GetY()+14, GetX(), clonk->GetY()))
@@ -53,7 +53,7 @@ public func DrawCustomInteractionSelector(object dummy, object clonk, int intera
 {
 	if (extra_data && extra_data.Fn == "CallCase")
 	{
-		var max_y = clonk->GetY() - GetY();
+		var max_y = WorldDeltaY(GetY(), clonk->GetY());
 		// Relocate the dummy to the Clonk.
 		dummy->SetVertex(0, VTX_Y, -max_y);
 		
@@ -160,7 +160,7 @@ public func ExecuteSync()
 	ForceSync();
 
 	// Let the master take over all the vertices.
-	OvertakePartnerVertices(partner->GetX() - GetX(), partner->GetY() - GetY());
+	OvertakePartnerVertices(WorldDeltaX(GetX(), partner->GetX()), WorldDeltaY(GetY(), partner->GetY()));
 	partner->MakeSlaveVertices();
 
 	// Reset power usage.
@@ -168,7 +168,7 @@ public func ExecuteSync()
 	partner->ResetPowerUsage();
 
 	// Update solidmasks.
-	if (partner->GetX() > GetX())
+	if (WorldDeltaX(GetX(), partner->GetX()) > 0)
 		SetSolidMask(0, 3, 48, 3, 0, 23);
 	else
 		SetSolidMask(0, 3, 48, 3, -24, 23);
@@ -204,7 +204,7 @@ public func IsSlave() { return partner && !is_master && partner_was_synced; }
 
 private func FxTryToSyncTimer(object target, effect, int time)
 {
-	var diff = Abs(partner->GetY() - GetY());
+	var diff = Abs(WorldDeltaY(GetY(), partner->GetY()));
 	if (diff > 5) return 1;
 	ExecuteSync();
 	return -1;
@@ -243,7 +243,7 @@ private func FxElevatorUpperLimitCheckTimer(target, effect, time)
 	if (!elevator || IsSlave()) 
 		return FX_Execute_Kill;
 
-	var d = GetY() - (elevator->GetY() + 20);
+	var d = WorldDeltaY(elevator->GetY() + 20, GetY());
 
 	// HOW COULD THIS HAPPEN :C
 	if (d <= 0)
@@ -275,7 +275,7 @@ private func GetCasePusher()
 	var in_rect = Find_InRect(-13, -13, 26, 26);
 	if (IsMaster())
 	{
-		if (partner->GetX() < GetX())
+		if (WorldDeltaX(GetX(), partner->GetX()) < 0)
 			in_rect = Find_InRect(-39, -13, 52, 26);
 		else
 			in_rect = Find_InRect(-13, -13, 52, 26);
@@ -302,20 +302,12 @@ private func GetCasePusher()
 
 public func OutOfRange(object vehicle)
 {
-	if (Abs(GetY() - vehicle->GetY()) > 10) return true;
+	if (Abs(WorldDeltaY(vehicle->GetY(), GetY())) > 10) return true;
 
 	var dist = vehicle->GetObjWidth();
-	var min_x = GetX() - dist;
-	var max_x = GetX() + dist;
-	if (IsMaster())
-	{
-		min_x = Min(min_x, partner->GetX() - dist);
-		max_x = Max(max_x, partner->GetX() + dist);
-	}
-
-	if (vehicle->GetX() < min_x) return true;
-	if (vehicle->GetX() > max_x) return true;
-	return false;
+	var other_x = 0;
+	if (IsMaster()) other_x = WorldDeltaX(GetX(), partner->GetX());
+	return !Inside(WorldDeltaX(GetX(), vehicle->GetX()), Min(0, other_x) - dist, Max(0, other_x) + dist);
 }
 
 private func FxFetchVehiclesTimer(object target, proplist effect, int time)
@@ -334,8 +326,9 @@ private func FxFetchVehiclesTimer(object target, proplist effect, int time)
 
 	if (IsMaster())
 	{
-		x = Min(x, partner->GetX() - 12 - additional);
-		w = Max(w, partner->GetX() + 12 + additional);
+		var partner_x = GetX() + WorldDeltaX(GetX(), partner->GetX());
+		x = Min(x, partner_x - 12 - additional);
+		w = Max(w, partner_x + 12 + additional);
 	}
 
 	// Fetch vehicles
@@ -357,7 +350,7 @@ private func FxFetchVehiclesTimer(object target, proplist effect, int time)
 			if (vehicle->FitsInDoubleElevator())
 			{
 				x = GetX() + 12;
-				if (partner->GetX() < GetX())
+				if (WorldDeltaX(GetX(), partner->GetX()) < 0)
 					x -= 24;
 			} else if (ObjectDistance(vehicle) > ObjectDistance(vehicle, partner))
 				x = partner->GetX();
@@ -576,21 +569,22 @@ private func FxMoveToTimer(object target, proplist effect, int time)
 
 	// Target moves away from elevator shaft, finish movement but stop following
 	if (effect.target)
-		if (Abs(GetX() - effect.target->GetX()) > 100)
+		if (Abs(WorldDeltaX(effect.target->GetX(), GetX())) > 100)
 		{
 			effect.move_to_y = effect.target->GetY();
 			effect.target = nil;
 		}
 
 	// Destination reached? Stop effect and movement.
-	if (Abs(GetY() - y) < 5)
+	var dy = WorldDeltaY(GetY(), y);
+	if (Abs(dy) < 5)
 	{
 		Halt();
 		return -1;
 	}
 
 	var dir = COMD_Up;
-	if (y > GetY())
+	if (dy > 0)
 		dir = COMD_Down;
 	SetMoveDirection(dir, effect.user_requested, false);
 	return 1;
@@ -669,7 +663,7 @@ public func ControlUp(object clonk)
 		return Control2Master("ControlUp", clonk);
 	
 	// what is that player even doing
-	if (GetY() <= elevator->GetY() + 20)
+	if (WorldDeltaY(elevator->GetY(), GetY()) <= 20)
 	{
 		Sound("UI::Click", {player = clonk->GetOwner()});
 		return true;

@@ -167,6 +167,7 @@ public:
 	C4IDList Vegetation;
 	C4SVal InEarthLevel;
 	C4IDList InEarth;
+	bool WrapX, WrapY;
 	int32_t BottomOpen,TopOpen;
 	int32_t LeftOpen,RightOpen;
 	int32_t AutoScanSideOpen;

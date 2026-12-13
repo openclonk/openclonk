@@ -16,6 +16,7 @@
  */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "object/C4Object.h"
 #include "game/C4GraphicsSystem.h"
@@ -1590,7 +1591,7 @@ static long FnObjectDistance(C4PropList * _this, C4Object *pObj2, C4Object *pObj
 	{
 		return 0;
 	}
-	return Distance(pObj->GetX(), pObj->GetY(), pObj2->GetX(), pObj2->GetY());
+	return C4Landscape::Active().WorldDistance(pObj->GetX(), pObj->GetY(), pObj2->GetX(), pObj2->GetY());
 }
 
 static long FnObjectNumber(C4Object *Obj)

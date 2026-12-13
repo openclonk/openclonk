@@ -91,8 +91,8 @@ func FxSophieTeleUseStart(object c, proplist fx, int temp, object glove, object 
 	if (temp) return FX_OK;
 	fx.glove = glove;
 	fx.bone = bone;
-	fx.x = fx.bone->GetX()-GetX();
-	fx.y = fx.bone->GetY()-GetY() - 5;
+	fx.x = WorldDeltaX(GetX(), fx.bone->GetX());
+	fx.y = WorldDeltaY(GetY(), fx.bone->GetY()) - 5;
 	fx.tx = fx.x;
 	fx.ty = fx.y;
 	fx.glove->ControlUseStart(c, fx.x, fx.y);
@@ -102,7 +102,7 @@ func FxSophieTeleUseStart(object c, proplist fx, int temp, object glove, object 
 func FxSophieTeleUseTimer(object c, proplist fx, int time)
 {
 	if (!fx.glove || !fx.bone) return FX_Execute_Kill;
-	if (Distance(GetX()+fx.x, GetY()+fx.y, fx.bone->GetX(), fx.bone->GetY()) > 30) return FX_Execute_Kill; // oops - bone dropped
+	if (WorldDistance(GetX()+fx.x, GetY()+fx.y, fx.bone->GetX(), fx.bone->GetY()) > 30) return FX_Execute_Kill; // oops - bone dropped
 	if (fx.x>0) c->SetDir(DIR_Right); else c->SetDir(DIR_Left);
 	var fc = FrameCounter();
 	if (fx.bored)

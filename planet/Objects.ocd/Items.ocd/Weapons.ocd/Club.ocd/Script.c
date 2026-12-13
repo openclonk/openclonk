@@ -183,9 +183,9 @@ func DoStrike(clonk, angle)
 		// don't hit objects behind the Clonk
 		if (x < 0)
 		{
-			if (obj->GetX() > GetX()) continue;
+			if (WorldDeltaX(GetX(), obj->GetX()) > 0) continue;
 		}
-		else if (obj->GetX() < GetX()) continue;
+		else if (WorldDeltaX(GetX(), obj->GetX()) < 0) continue;
 		
 		if (GetEffect(already_hit_effect_name, obj)) continue;
 		
@@ -202,7 +202,7 @@ func DoStrike(clonk, angle)
 			if (obj->GetContact(-1)) div*=10;
 			
 			// the better you hit, the more power you have
-			var precision = BoundBy(Distance(obj->GetX(), obj->GetY(), GetX() + x, GetY() + y), 1, 15);
+			var precision = BoundBy(WorldDistance(obj->GetX(), obj->GetY(), GetX() + x, GetY() + y), 1, 15);
 			
 			// mass/size factor
 			var fac1 = 10000 / Max(5, obj->GetMass());

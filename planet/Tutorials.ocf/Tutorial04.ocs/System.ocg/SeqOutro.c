@@ -335,13 +335,13 @@ public func FxAimBlunderbussAtStart(object target, proplist effect, int temp, ob
 	effect.aim_length = length;
 	effect.blunderbuss = FindObject(Find_ID(Blunderbuss), Find_Container(target));
 	effect.blunderbuss.loaded = true;
-	effect.blunderbuss->ControlUseStart(target, effect.aim_target->GetX() - target->GetX(), effect.aim_target->GetY() - target->GetY());
+	effect.blunderbuss->ControlUseStart(target, WorldDeltaX(target->GetX(), effect.aim_target->GetX()), WorldDeltaY(target->GetY(), effect.aim_target->GetY()));
 	return FX_OK;
 }
 
 public func FxAimBlunderbussAtTimer(object target, proplist effect, int time)
 {
-	effect.blunderbuss->ControlUseHolding(target, effect.aim_target->GetX() - target->GetX(), effect.aim_target->GetY() - target->GetY());
+	effect.blunderbuss->ControlUseHolding(target, WorldDeltaX(target->GetX(), effect.aim_target->GetX()), WorldDeltaY(target->GetY(), effect.aim_target->GetY()));
 	if (effect.aim_length != nil && time >= effect.aim_length)
 		return FX_Execute_Kill;	
 	return FX_OK;
@@ -351,7 +351,7 @@ public func FxAimBlunderbussAtStop(object target, proplist effect, int reason, b
 {
 	if (temp)
 		return FX_OK;
-	effect.blunderbuss->ControlUseCancel(target, effect.aim_target->GetX() - target->GetX(), effect.aim_target->GetY() - target->GetY());
+	effect.blunderbuss->ControlUseCancel(target, WorldDeltaX(target->GetX(), effect.aim_target->GetX()), WorldDeltaY(target->GetY(), effect.aim_target->GetY()));
 	return FX_OK;
 }
 
@@ -418,7 +418,7 @@ public func FxMoveAirshipToWipfTimer(object target, proplist effect, int time)
 	var right_wipf = FindObject(Find_ID(Wipf), Find_NoContainer(), Find_InRect(AbsX(616), AbsY(0), 248, 280), Find_Property("tied_up"), Sort_Reverse(Sort_Func("GetX")));
 	if (!right_wipf)
 		return FX_Execute_Kill;
-	if (Abs(this.airship->GetX() - right_wipf->GetX()) < 8)
+	if (Abs(WorldDeltaX(right_wipf->GetX(), this.airship->GetX())) < 8)
 	{
 		this.airship->ControlStop(this.kidnapper);
 		// Shoot blunderbuss.
@@ -428,14 +428,14 @@ public func FxMoveAirshipToWipfTimer(object target, proplist effect, int time)
 			blunderbuss.BulletsPerShot = 1;
 			blunderbuss.BulletSpread = 0;
 			blunderbuss.loaded = true;
-			blunderbuss->ControlUseStart(target, right_wipf->GetX() - this.henchman3->GetX(), right_wipf->GetY() - this.henchman3->GetY() - 24);
-			blunderbuss->ControlUseHolding(target, right_wipf->GetX() - this.henchman3->GetX(), right_wipf->GetY() - this.henchman3->GetY() - 24);
-			blunderbuss->ControlUseStop(target, right_wipf->GetX() - this.henchman3->GetX(), right_wipf->GetY() - this.henchman3->GetY() - 24);
+			blunderbuss->ControlUseStart(target, WorldDeltaX(this.henchman3->GetX(), right_wipf->GetX()), WorldDeltaY(this.henchman3->GetY(), right_wipf->GetY()) - 24);
+			blunderbuss->ControlUseHolding(target, WorldDeltaX(this.henchman3->GetX(), right_wipf->GetX()), WorldDeltaY(this.henchman3->GetY(), right_wipf->GetY()) - 24);
+			blunderbuss->ControlUseStop(target, WorldDeltaX(this.henchman3->GetX(), right_wipf->GetX()), WorldDeltaY(this.henchman3->GetY(), right_wipf->GetY()) - 24);
 			right_wipf.shot = true;
 		}
 		return FX_OK;
 	}
-	if (this.airship->GetX() > right_wipf->GetX())
+	if (WorldDeltaX(right_wipf->GetX(), this.airship->GetX()) > 0)
 		this.airship->ControlLeft(this.kidnapper);
 	else
 		this.airship->ControlRight(this.kidnapper);

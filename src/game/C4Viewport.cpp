@@ -296,6 +296,26 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 	last_game_draw_cgo = cgo;
 
+	// Preserve plane order across images. Sky, light map, terrain and the
+	// screen-space overlay each have a single pass for the whole viewport.
+	const auto &land = C4Landscape::Active();
+	auto drawImages = [&](auto draw)
+	{
+		if (!land.Wraps()) { draw(cgo); return; }
+		// Include particle extents and text anchored just outside the view.
+		constexpr int margin = 128;
+		land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt,
+		                  -margin, -margin, land.GetWidth() + margin, land.GetHeight() + margin,
+		                  [&](int dx, int dy)
+		{
+			C4TargetFacet image;
+			image.Set(cgo);
+			image.TargetX -= dx;
+			image.TargetY -= dy;
+			draw(image);
+		});
+	};
+
 	if (draw_game)
 	{
 		// --- activate FoW here ---
@@ -348,7 +368,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		// draw PXS (unclipped!)
 		C4ST_STARTNEW(PXSStat, "C4Viewport::Draw: PXS")
-			C4Game::Active().PXS.Draw(cgo);
+			drawImages([&](C4TargetFacet &image) { C4Game::Active().PXS.Draw(image); });
 		C4ST_STOP(PXSStat)
 
 		// Draw objects which are behind the particle plane.
@@ -360,7 +380,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// Draw global dynamic particles on a specific Plane
 		// to enable scripters to put objects both behind and in front of particles.
 		C4ST_STARTNEW(PartStat, "C4Viewport::Draw: Dynamic Particles")
-			C4Game::Active().Particles.DrawGlobalParticles(cgo);
+			drawImages([&](C4TargetFacet &image) { C4Game::Active().Particles.DrawGlobalParticles(image); });
 		C4ST_STOP(PartStat)
 
 		// Now the remaining objects in front of the particles (e.g. GUI elements)
@@ -379,13 +399,13 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	// Draw PathFinder
 	if (C4Application::Instance().GraphicsSystem.ShowPathfinder)
 	{
-		C4Game::Active().PathFinder.Draw(cgo);
+		drawImages([&](C4TargetFacet &image) { C4Game::Active().PathFinder.Draw(image); });
 	}
 
 	// Draw overlay
 	if (!C4Game::Active().C4S.Head.Film || !C4Game::Active().C4S.Head.Replay)
 	{
-		C4Game::Active().DrawCrewOverheadText(cgo, Player);
+		drawImages([&](C4TargetFacet &image) { C4Game::Active().DrawCrewOverheadText(image, Player); });
 	}
 
 	// Lights overlay
@@ -762,11 +782,17 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 			targetCenterViewY = Clamp(targetCenterViewY, targetCenterViewY - scrollRange, targetCenterViewY + scrollRange);
 		}
 		// bounds
-		targetCenterViewX = Clamp(targetCenterViewX, ViewWdt/Zoom/2 - extraBoundsX, C4Game::Active().Landscape.GetWidth() - ViewWdt/Zoom/2 + extraBoundsX);
-		targetCenterViewY = Clamp(targetCenterViewY, ViewHgt/Zoom/2 - extraBoundsY, C4Game::Active().Landscape.GetHeight() - ViewHgt/Zoom/2 + extraBoundsY);
+		if (!C4Landscape::Active().XAxis.period)
+			targetCenterViewX = Clamp(targetCenterViewX, ViewWdt/Zoom/2 - extraBoundsX, C4Game::Active().Landscape.GetWidth() - ViewWdt/Zoom/2 + extraBoundsX);
+		if (!C4Landscape::Active().YAxis.period)
+			targetCenterViewY = Clamp(targetCenterViewY, ViewHgt/Zoom/2 - extraBoundsY, C4Game::Active().Landscape.GetHeight() - ViewHgt/Zoom/2 + extraBoundsY);
 
 		targetViewX = targetCenterViewX - ViewWdt/Zoom/2 + viewOffsX;
+		if (C4Landscape::Active().XAxis.period)
+			targetViewX = viewX + C4Landscape::Active().XAxis.DeltaF(viewX, targetViewX);
 		targetViewY = targetCenterViewY - ViewHgt/Zoom/2 + viewOffsY;
+		if (C4Landscape::Active().YAxis.period)
+			targetViewY = viewY + C4Landscape::Active().YAxis.DeltaF(viewY, targetViewY);
 		
 		if (immediate)
 		{
@@ -804,12 +830,14 @@ void C4Viewport::CenterPosition()
 
 void C4Viewport::UpdateBordersX()
 {
+	if (C4Landscape::Active().XAxis.period) { BorderLeft = BorderRight = 0; return; }
 	BorderLeft = std::max(-GetViewX() * Zoom, 0.0f);
 	BorderRight = std::max(ViewWdt - C4Game::Active().Landscape.GetWidth() * Zoom + GetViewX() * Zoom, 0.0f);
 }
 
 void C4Viewport::UpdateBordersY()
 {
+	if (C4Landscape::Active().YAxis.period) { BorderTop = BorderBottom = 0; return; }
 	BorderTop = std::max(-GetViewY() * Zoom, 0.0f);
 	BorderBottom = std::max(ViewHgt - C4Game::Active().Landscape.GetHeight() * Zoom + GetViewY() * Zoom, 0.0f);
 }
@@ -931,7 +959,7 @@ void C4Viewport::SetViewX(float x)
 {
 	viewX = x;
 
-	if (fIsNoOwnerViewport)
+	if (fIsNoOwnerViewport && !C4Landscape::Active().XAxis.period)
 	{
 		if(C4Game::Active().Landscape.GetWidth() < ViewWdt / Zoom)
 		{
@@ -950,7 +978,7 @@ void C4Viewport::SetViewY(float y)
 {
 	viewY = y;
 
-	if (fIsNoOwnerViewport)
+	if (fIsNoOwnerViewport && !C4Landscape::Active().YAxis.period)
 	{
 		if(C4Game::Active().Landscape.GetHeight() < ViewHgt / Zoom)
 		{
@@ -1385,7 +1413,7 @@ int32_t C4ViewportList::GetAudibility(int32_t x, int32_t y, int32_t *pan, int32_
 	*pan = 0;
 	for (C4Viewport *viewport = FirstViewport; viewport; viewport = viewport->Next)
 	{
-		float distanceToCenterOfViewport = Distance(viewport->GetViewCenterX(), viewport->GetViewCenterY(), x, y);
+		float distanceToCenterOfViewport = C4Landscape::Active().WorldDistance(viewport->GetViewCenterX(), viewport->GetViewCenterY(), x, y);
 		int32_t audibility = Clamp<int32_t>(100 - 100 * distanceToCenterOfViewport / C4AudibilityRadius, 0, 100);
 		if (audibility > audible)
 		{
@@ -1395,7 +1423,7 @@ int32_t C4ViewportList::GetAudibility(int32_t x, int32_t y, int32_t *pan, int32_
 				*out_player = viewport->Player;
 			}
 		}
-		*pan += (x-(viewport->GetViewCenterX())) / 5;
+		*pan += C4Landscape::Active().XAxis.DeltaF(viewport->GetViewCenterX(), x) / 5;
 	}
 	*pan = Clamp<int32_t>(*pan, -100, 100);
 	return audible;

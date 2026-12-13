@@ -18,6 +18,7 @@
 /* Logic for C4Object: Actions */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "object/C4Object.h"
@@ -956,6 +957,7 @@ void C4Object::ExecAction()
 		iPushRange = iPushDistance + 10;
 		int32_t sax,say,sawdt,sahgt;
 		Action.Target->GetArea(sax,say,sawdt,sahgt);
+		C4Landscape::Active().Nearest(GetX(), GetY(), sax, say);
 		// Object lost
 		if (!Inside(GetX()-sax,-iPushRange,sawdt-1+iPushRange)
 		    || !Inside(GetY()-say,-iPushRange,sahgt-1+iPushRange))
@@ -1020,7 +1022,7 @@ void C4Object::ExecAction()
 		if (Action.ComDir==COMD_Right) fMove = +fWalk;
 		if (Action.ComDir==COMD_Left) fMove = -fWalk;
 
-		iTXDir = fMove + fWalk * Clamp<int32_t>(iPullX-Action.Target->GetX(),-10,+10) / 10;
+		iTXDir = fMove + fWalk * Clamp<int32_t>(C4Landscape::Active().XAxis.Delta(Action.Target->GetX(), iPullX),-10,+10) / 10;
 
 		// Push object
 		if (!Action.Target->Push(iTXDir,accel,false))
@@ -1041,6 +1043,7 @@ void C4Object::ExecAction()
 		iPushDistance = std::max(Shape.Wdt/2-8,0);
 		iPushRange = iPushDistance + 20;
 		Action.Target->GetArea(sax,say,sawdt,sahgt);
+		C4Landscape::Active().Nearest(GetX(), GetY(), sax, say);
 		// Object lost
 		if (!Inside(GetX()-sax,-iPushRange,sawdt-1+iPushRange)
 		    || !Inside(GetY()-say,-iPushRange,sahgt-1+iPushRange))
@@ -1058,7 +1061,7 @@ void C4Object::ExecAction()
 		}
 
 		// Move to pulling position
-		xdir = fMove + fWalk * Clamp<int32_t>(iTargetX-GetX(),-10,+10) / 10;
+		xdir = fMove + fWalk * Clamp<int32_t>(C4Landscape::Active().XAxis.Delta(GetX(), iTargetX),-10,+10) / 10;
 
 		// Phase by XDir
 		iPhaseAdvance=0;
@@ -1219,6 +1222,18 @@ void C4Object::ExecAction()
 				iConnectX1 += lineAttach->GetItem(0).getInt();
 				iConnectY1 += lineAttach->GetItem(1).getInt();
 			}
+			// Keep line vertices in one continuous image for drawing and length.
+			const auto &land = C4Landscape::Active();
+			if (land.Wraps())
+			{
+				for (int i = 1; i < Shape.VtxNum; ++i)
+				{
+					int x = Shape.VtxX(i), y = Shape.VtxY(i);
+					land.Nearest(Shape.VtxX(i - 1), Shape.VtxY(i - 1), x, y);
+					Shape.SetVertexPos(i, x, y);
+				}
+				land.Nearest(Shape.VtxX(0), Shape.VtxY(0), iConnectX1, iConnectY1);
+			}
 			if ((iConnectX1!=Shape.VtxX(0)) || (iConnectY1!=Shape.VtxY(0)))
 			{
 				// Regular wrapping line
@@ -1244,6 +1259,8 @@ void C4Object::ExecAction()
 				iConnectX2 += lineAttach->GetItem(0).getInt();
 				iConnectY2 += lineAttach->GetItem(1).getInt();
 			}
+			if (Shape.VtxNum >= 2)
+				land.Nearest(Shape.VtxX(Shape.VtxNum-2), Shape.VtxY(Shape.VtxNum-2), iConnectX2, iConnectY2);
 			if ((iConnectX2!=Shape.VtxX(Shape.VtxNum-1)) || (iConnectY2!=Shape.VtxY(Shape.VtxNum-1)))
 			{
 				// Regular wrapping line

@@ -94,7 +94,7 @@ func FxPyritHammeringTimer(object c, proplist fx, int time)
 	if ((!Random(20)) || this.was_walk_interrupted)
 	{
 		// Move between two places (only if players are joined so Pyrit stays in place for object saving)
-		var new_pos = [fx.plane->GetX()-24, fx.plane->GetX()+26][c->GetX() < fx.plane->GetX()];
+		var new_pos = [fx.plane->GetX()-24, fx.plane->GetX()+26][WorldDeltaX(fx.plane->GetX(), c->GetX()) < 0];
 		c->SetCommand("MoveTo", nil, new_pos, fx.plane->GetY());
 		this.anim_continue_frame = FrameCounter() + 50;
 		this.was_walk_interrupted = false;
@@ -102,7 +102,7 @@ func FxPyritHammeringTimer(object c, proplist fx, int time)
 	else
 	{
 		// Ensure proper direction
-		if ((c->GetDir()==DIR_Right) != (c->GetX() < fx.plane->GetX())) { c->SetDir(!c->GetDir()); return FX_OK; }
+		if ((c->GetDir()==DIR_Right) != (WorldDeltaX(fx.plane->GetX(), c->GetX()) < 0)) { c->SetDir(!c->GetDir()); return FX_OK; }
 		// No movement: Swing hammer
 		var anim_idx = Random(4);
 		var anim_name = ["SwordSlash1.L", "SwordSlash1.R", "SwordSlash2.L", "SwordSlash2.R"][anim_idx];

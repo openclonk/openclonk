@@ -433,7 +433,7 @@ private func FxIntInkBlobTimer(object target, effect fx, int time)
 	for (var clonk in FindObjects(Find_Distance(max_distance, fx.x, fx.y), Find_OCF(OCF_Alive), Find_Func("IsClonk")))
 	{
 		if (!PathFree(fx.x, fx.y, clonk->GetX(), clonk->GetY())) continue;
-		var distance = Distance(fx.x, fx.y, clonk->GetX(), clonk->GetY());
+		var distance = WorldDistance(fx.x, fx.y, clonk->GetX(), clonk->GetY());
 		var breath_penalty = 2 * (max_distance - distance);
 		clonk->DoBreath(-breath_penalty);
 	}

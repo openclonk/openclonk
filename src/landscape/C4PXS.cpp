@@ -49,8 +49,11 @@ bool C4PXS::Execute()
 	if (!MatValid(Mat))
 		{ Deactivate(); return false; }
 
+	const auto &land = C4Landscape::Active();
+	land.XAxis.NormalizeFixed(x);
+	land.YAxis.NormalizeFixed(y);
 	// Out of bounds
-	if ((x<0) || (x>=C4Game::Active().Landscape.GetWidth()) || (y<-10) || (y>=C4Game::Active().Landscape.GetHeight()))
+	if ((!land.XAxis.period && ((x<0) || (x>=C4Game::Active().Landscape.GetWidth()))) || (!land.YAxis.period && ((y<-10) || (y>=land.GetHeight()))))
 		{ Deactivate(); return false; }
 
 	// Material conversion
@@ -82,7 +85,7 @@ bool C4PXS::Execute()
 	int32_t iToX = fixtoi(ctcox), iToY = fixtoi(ctcoy);
 
 	// In bounds?
-	if (Inside<int32_t>(iToX, 0, C4Game::Active().Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, C4Game::Active().Landscape.GetHeight()-1))
+	if (Inside(iX, 0, land.GetWidth()-1) && Inside(iY, 0, land.GetHeight()-1) && Inside<int32_t>(iToX, 0, C4Game::Active().Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, C4Game::Active().Landscape.GetHeight()-1))
 		// Check path
 		if (C4Game::Active().Landscape._PathFree(iX, iY, iToX, iToY))
 		{

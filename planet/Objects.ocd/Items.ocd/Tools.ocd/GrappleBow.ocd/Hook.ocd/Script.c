@@ -141,7 +141,7 @@ public func FxInFlightTimer(object target, proplist effect, int time)
 		effect.countdown = 0;
 
 	// Rotate hook according to speed
-	var anglediff = Normalize(Angle(oldx, oldy ,newx, newy) - GetR(), -180);
+	var anglediff = Normalize(WorldAngle(oldx, oldy ,newx, newy) - GetR(), -180);
 	SetRDir(anglediff / 2);
 	effect.x = newx;
 	effect.y = newy;

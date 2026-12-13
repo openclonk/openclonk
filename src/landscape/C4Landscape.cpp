@@ -394,6 +394,23 @@ void C4Landscape::Draw(C4TargetFacet &cgo, C4FoWRegion *pLight)
 	if (p->Modulation) C4Application::Instance().pDraw->DeactivateBlitModulation();
 }
 
+template<typename Fn>
+static void ForLandscapeRect(const C4Landscape &land, C4Rect rect, Fn fn)
+{
+	if (!land.Wraps()) { fn(rect); return; }
+	land.Normalize(rect.x, rect.y);
+	if (land.XAxis.period) rect.Wdt = std::min(rect.Wdt, land.GetWidth());
+	if (land.YAxis.period) rect.Hgt = std::min(rect.Hgt, land.GetHeight());
+	const C4Rect bounds(0, 0, land.GetWidth(), land.GetHeight());
+	land.ForEachImage(0, 0, bounds.Wdt, bounds.Hgt, rect.x, rect.y, rect.x + rect.Wdt, rect.y + rect.Hgt,
+	                  [&](int dx, int dy)
+	{
+		C4Rect part(rect.x + dx, rect.y + dy, rect.Wdt, rect.Hgt);
+		part.Intersect(bounds);
+		if (part.Wdt && part.Hgt) fn(part);
+	});
+}
+
 bool C4Landscape::DoRelights()
 {
 	if (!p->pLandscapeRender) return true;
@@ -407,8 +424,11 @@ bool C4Landscape::DoRelights()
 		for (pSolid = C4SolidMask::Last; pSolid; pSolid = pSolid->Prev)
 			pSolid->RemoveTemporary(SolidMaskRect);
 		// Perform the update
-		p->pLandscapeRender->Update(p->Relights[i], this);
-		if (p->pFoW) p->pFoW->Ambient.UpdateFromLandscape(*this, p->Relights[i]);
+		ForLandscapeRect(*this, p->Relights[i], [&](const C4Rect &part)
+		{
+			p->pLandscapeRender->Update(part, this);
+			if (p->pFoW) p->pFoW->Ambient.UpdateFromLandscape(*this, part);
+		});
 		// Restore Solidmasks
 		for (pSolid = C4SolidMask::First; pSolid; pSolid = pSolid->Next)
 			pSolid->PutTemporary(SolidMaskRect);
@@ -784,6 +804,7 @@ bool C4Landscape::P::ShakeFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 
 bool C4Landscape::ClearPix(int32_t tx, int32_t ty)
 {
+	Normalize(tx, ty);
 	// Replace pixel with background pixel
 	uint8_t bkgPix = p->Surface8Bkg->GetPix(tx, ty);
 	return SetPix2(tx, ty, bkgPix, bkgPix);
@@ -796,6 +817,7 @@ void C4Landscape::ClearPointers(C4Object * pObj)
 
 bool C4Landscape::SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 {
+	Normalize(x, y);
 	// check bounds
 	if (x < 0 || y < 0 || x >= GetWidth() || y >= GetHeight())
 		return false;
@@ -945,7 +967,7 @@ void C4Landscape::DrawMaterialRect(int32_t mat, int32_t tx, int32_t ty, int32_t 
 	for (cy = ty; cy < ty + hgt; cy++)
 		for (cx = tx; cx < tx + wdt; cx++)
 			if ((MatDensity(mat) >= GetDensity(cx, cy)))
-				SetPix2(cx, cy, Mat2PixColDefault(mat), p->Surface8Bkg->GetPix(cx, cy));
+				SetPix2(cx, cy, Mat2PixColDefault(mat), GetBackPix(cx, cy));
 }
 
 void C4Landscape::RaiseTerrain(int32_t tx, int32_t ty, int32_t wdt)
@@ -991,6 +1013,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 	mdens = std::min(MatDensity(mat), C4M_Solid);
 	if (!mdens) return true;
 
+	Normalize(*tx, *ty);
 	// Bounds
 	if (!Inside<int32_t>(*tx, 0, GetWidth() - 1) || !Inside<int32_t>(*ty, 0, GetHeight())) return InsertMaterialOutsideLandscape(*tx, *ty, mdens);
 
@@ -1008,7 +1031,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 		// Move up above same density
 		while (mdens == std::min(GetDensity(*tx, *ty), C4M_Solid))
 		{
-			(*ty)--; if (*ty < 0) return false;
+			(*ty)--; if (*ty < -YAxis.period) return false;
 			// Primitive slide (1)
 			if (GetDensity(*tx - 1, *ty) < mdens) (*tx)--;
 			if (GetDensity(*tx + 1, *ty) < mdens) (*tx)++;
@@ -1026,6 +1049,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 			return true;
 		}
 
+	Normalize(*tx, *ty);
 	if (query_only)
 	{
 		// since tx and ty changed, we need to re-check the bounds here
@@ -1057,6 +1081,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 
 bool C4Landscape::InsertDeadMaterial(int32_t mat, int32_t tx, int32_t ty)
 {
+	Normalize(tx, ty);
 	// Check bounds
 	if (tx < 0 || ty < 0 || tx >= GetWidth() || ty >= GetHeight())
 		return InsertMaterialOutsideLandscape(tx, ty, std::min(MatDensity(mat), C4M_Solid));
@@ -1315,14 +1340,18 @@ int32_t C4Landscape::P::ForPolygon(C4Landscape *d, int *vtcs, int length, const 
 				for (int xcnt = x2 - x1 - 1; xcnt >= 0; xcnt--)
 				{
 					const uint8_t pix = conversion_table[uint8_t(d->GetPix(x1 + xcnt, y))];
-					Surface8->SetPix(x1 + xcnt, y, pix);
-					if (colBkg != Transparent) Surface8Bkg->SetPix(x1 + xcnt, y, colBkg);
+					int px = x1 + xcnt, py = y;
+					d->Normalize(px, py);
+					Surface8->SetPix(px, py, pix);
+					if (colBkg != Transparent) Surface8Bkg->SetPix(px, py, colBkg);
 				}
 			else
 				for (int xcnt = x2 - x1 - 1; xcnt >= 0; xcnt--)
 				{
-					if (col != Transparent) Surface8->SetPix(x1 + xcnt, y, col);
-					if (colBkg != Transparent) Surface8Bkg->SetPix(x1 + xcnt, y, colBkg);
+					int px = x1 + xcnt, py = y;
+					d->Normalize(px, py);
+					if (col != Transparent) Surface8->SetPix(px, py, col);
+					if (colBkg != Transparent) Surface8Bkg->SetPix(px, py, colBkg);
 				}
 			edge = edge->next->next;
 		}
@@ -1369,6 +1398,7 @@ void C4Landscape::ScenarioInit()
 
 void C4Landscape::Clear(bool fClearMapCreator, bool fClearSky, bool fClearRenderer)
 {
+	XAxis = YAxis = {};
 	if (fClearMapCreator) { p->pMapCreator.reset(); }
 	// clear sky
 	if (fClearSky) p->Sky.Clear();
@@ -1582,6 +1612,10 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 	// progress
 	C4Game::Active().SetInitProgress(86);
+
+	const auto &settings = C4Game::Active().C4S.Landscape;
+	XAxis.period = settings.WrapX ? GetWidth() : 0;
+	YAxis.period = settings.WrapY ? GetHeight() : 0;
 
 	// copy noscan-var
 	p->NoScan = C4Game::Active().C4S.Landscape.NoScan != 0;
@@ -1936,6 +1970,7 @@ void C4Landscape::Default()
 	// C4Game::Default() calls this from Game's constructor. That is safe because
 	// C4Globals.cpp constructs Landscape before Game.
 	p = std::make_unique<P>();
+	XAxis = YAxis = {};
 }
 
 void C4Landscape::P::ClearMatCount()
@@ -2492,16 +2527,19 @@ bool AboveSemiSolid(int32_t &rx, int32_t &ry)
 	int32_t cy1 = ry, cy2 = ry;
 	bool UseUpwardsNextFree = false, UseDownwardsNextSolid = false;
 
-	while ((cy1 >= 0) || (cy2 < C4Game::Active().Landscape.GetHeight()))
+	const auto &land = C4Landscape::Active();
+	const int top = land.YAxis.period ? ry - land.GetHeight() : 0;
+	const int bottom = land.YAxis.period ? ry + land.GetHeight() : land.GetHeight();
+	while (cy1 >= top || cy2 < bottom)
 	{
 		// Check upwards
-		if (cy1 >= 0)
+		if (cy1 >= top)
 		{
 			if (GBackSemiSolid(rx, cy1)) UseUpwardsNextFree = true;
 			else if (UseUpwardsNextFree) { ry = cy1; return true; }
 		}
 		// Check downwards
-		if (cy2 < C4Game::Active().Landscape.GetHeight())
+		if (cy2 < bottom)
 		{
 			if (!GBackSemiSolid(rx, cy2)) UseDownwardsNextSolid = true;
 			else if (UseDownwardsNextSolid) { ry = cy2; return true; }
@@ -2518,17 +2556,20 @@ bool AboveSolid(int32_t &rx, int32_t &ry)
 {
 	int32_t cy1 = ry, cy2 = ry;
 
-	while ((cy1 >= 0) || (cy2 < C4Game::Active().Landscape.GetHeight()))
+	const auto &land = C4Landscape::Active();
+	const int top = land.YAxis.period ? ry - land.GetHeight() : 0;
+	const int bottom = land.YAxis.period ? ry + land.GetHeight() : land.GetHeight();
+	while (cy1 >= top || cy2 < bottom)
 	{
 		// Check upwards
-		if (cy1 >= 0)
+		if (cy1 >= top)
 			if (!GBackSemiSolid(rx, cy1))
 				if (GBackSolid(rx, cy1 + 1))
 				{
 					ry = cy1; return true;
 				}
 		// Check downwards
-		if (cy2 + 1 < C4Game::Active().Landscape.GetHeight())
+		if (cy2 + 1 < bottom)
 			if (!GBackSemiSolid(rx, cy2))
 				if (GBackSolid(rx, cy2 + 1))
 				{
@@ -2546,17 +2587,20 @@ bool SemiAboveSolid(int32_t &rx, int32_t &ry)
 {
 	int32_t cy1 = ry, cy2 = ry;
 
-	while ((cy1 >= 0) || (cy2 < C4Game::Active().Landscape.GetHeight()))
+	const auto &land = C4Landscape::Active();
+	const int top = land.YAxis.period ? ry - land.GetHeight() : 0;
+	const int bottom = land.YAxis.period ? ry + land.GetHeight() : land.GetHeight();
+	while (cy1 >= top || cy2 < bottom)
 	{
 		// Check upwards
-		if (cy1 >= 0)
+		if (cy1 >= top)
 			if (!GBackSolid(rx, cy1))
 				if (GBackSolid(rx, cy1 + 1))
 				{
 					ry = cy1; return true;
 				}
 		// Check downwards
-		if (cy2 + 1 < C4Game::Active().Landscape.GetHeight())
+		if (cy2 + 1 < bottom)
 			if (!GBackSolid(rx, cy2))
 				if (GBackSolid(rx, cy2 + 1))
 				{
@@ -2573,10 +2617,13 @@ bool FindLiquidHeight(int32_t cx, int32_t &ry, int32_t hgt)
 {
 	int32_t cy1 = ry, cy2 = ry, rl1 = 0, rl2 = 0;
 
-	while ((cy1 >= 0) || (cy2 < C4Game::Active().Landscape.GetHeight()))
+	const auto &land = C4Landscape::Active();
+	const int top = land.YAxis.period ? ry - land.GetHeight() : 0;
+	const int bottom = land.YAxis.period ? ry + land.GetHeight() : land.GetHeight();
+	while (cy1 >= top || cy2 < bottom)
 	{
 		// Check upwards
-		if (cy1 >= 0)
+		if (cy1 >= top)
 		{
 			if (GBackLiquid(cx, cy1))
 			{
@@ -2585,7 +2632,7 @@ bool FindLiquidHeight(int32_t cx, int32_t &ry, int32_t hgt)
 			else rl1 = 0;
 		}
 		// Check downwards
-		if (cy2 + 1 < C4Game::Active().Landscape.GetHeight())
+		if (cy2 + 1 < bottom)
 		{
 			if (GBackLiquid(cx, cy2))
 			{
@@ -2604,10 +2651,13 @@ bool FindTunnelHeight(int32_t cx, int32_t &ry, int32_t hgt)
 {
 	int32_t cy1 = ry, cy2 = ry, rl1 = 0, rl2 = 0;
 
-	while ((cy1 >= 0) || (cy2 < C4Game::Active().Landscape.GetHeight()))
+	const auto &land = C4Landscape::Active();
+	const int top = land.YAxis.period ? ry - land.GetHeight() : 0;
+	const int bottom = land.YAxis.period ? ry + land.GetHeight() : land.GetHeight();
+	while (cy1 >= top || cy2 < bottom)
 	{
 		// Check upwards
-		if (cy1 >= 0)
+		if (cy1 >= top)
 		{
 			if (C4Game::Active().Landscape.GetBackPix(cx, cy1) != 0 && MatDensity(GBackMat(cx, cy1)) < C4M_Liquid)
 			{
@@ -2616,7 +2666,7 @@ bool FindTunnelHeight(int32_t cx, int32_t &ry, int32_t hgt)
 			else rl1 = 0;
 		}
 		// Check downwards
-		if (cy2 + 1 < C4Game::Active().Landscape.GetHeight())
+		if (cy2 + 1 < bottom)
 		{
 			if (C4Game::Active().Landscape.GetBackPix(cx, cy2) != 0 && MatDensity(GBackMat(cx, cy2)) < C4M_Liquid)
 			{
@@ -2893,11 +2943,13 @@ bool PathFreePix(int32_t x, int32_t y)
 
 bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
+	C4Landscape::Active().Nearest(x1, y1, x2, y2);
 	return ForLine(x1, y1, x2, y2, &PathFreePix);
 }
 
 bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
 {
+	C4Landscape::Active().Nearest(x1, y1, x2, y2);
 	// use the standard Bresenham algorithm and just adjust it to behave correctly in the inversed case
 	bool reverse = false;
 	bool steep = Abs(y2 - y1) > Abs(x2 - x1);
@@ -2999,20 +3051,27 @@ bool PathFreeIgnoreVehiclePix(int32_t x, int32_t y)
 
 bool PathFreeIgnoreVehicle(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
 {
+	C4Landscape::Active().Nearest(x1, y1, x2, y2);
 	return ForLine(x1, y1, x2, y2, &PathFreeIgnoreVehiclePix, ix, iy);
 }
 
 int32_t TrajectoryDistance(int32_t iFx, int32_t iFy, C4Real iXDir, C4Real iYDir, int32_t iTx, int32_t iTy)
 {
-	int32_t iClosest = Distance(iFx, iFy, iTx, iTy);
+	const auto &land = C4Landscape::Active();
+	int32_t iClosest = land.WorldDistance(iFx, iFy, iTx, iTy);
 	// Follow free trajectory, take closest point distance
 	C4Real cx = itofix(iFx), cy = itofix(iFy);
 	int32_t cdis;
-	while (Inside(fixtoi(cx), 0, C4Game::Active().Landscape.GetWidth() - 1) && Inside(fixtoi(cy), 0, C4Game::Active().Landscape.GetHeight() - 1) && !GBackSolid(fixtoi(cx), fixtoi(cy)))
+	int remaining = 1000;
+	while ((!land.Wraps() || --remaining) &&
+	       (land.XAxis.period || Inside(fixtoi(cx), 0, land.GetWidth() - 1)) &&
+	       (land.YAxis.period || Inside(fixtoi(cy), 0, land.GetHeight() - 1)) && !GBackSolid(fixtoi(cx), fixtoi(cy)))
 	{
-		cdis = Distance(fixtoi(cx), fixtoi(cy), iTx, iTy);
+		cdis = land.WorldDistance(fixtoi(cx), fixtoi(cy), iTx, iTy);
 		if (cdis < iClosest) iClosest = cdis;
 		cx += iXDir; cy += iYDir; iYDir += GravAccel;
+		land.XAxis.NormalizeFixed(cx);
+		land.YAxis.NormalizeFixed(cy);
 	}
 	return iClosest;
 }
@@ -3035,7 +3094,7 @@ bool FindThrowingPosition(int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, 
 	int32_t iDir = +1; if (fXDir > 0) iDir = -1;
 
 	// Move along surface
-	for (int32_t cnt = 0; Inside<int32_t>(rX, 0, C4Game::Active().Landscape.GetWidth() - 1) && (cnt <= Throwing_MaxHorizontal); rX += iDir, cnt++)
+	for (int32_t cnt = 0; (C4Landscape::Active().XAxis.period || Inside<int32_t>(rX, 0, C4Game::Active().Landscape.GetWidth() - 1)) && (cnt <= Throwing_MaxHorizontal); rX += iDir, cnt++)
 	{
 		// Adjust to surface
 		if (!SemiAboveSolid(rX, rY)) return false;
@@ -3066,6 +3125,7 @@ bool FindClosestFree(int32_t &rX, int32_t &rY, int32_t iAngle1, int32_t iAngle2,
 			{
 				iX = rX + fixtoi(Sin(itofix(iAngle))*iR);
 				iY = rY - fixtoi(Cos(itofix(iAngle))*iR);
+				C4Landscape::Active().Normalize(iX, iY);
 				if (Inside<int32_t>(iX, 0, C4Game::Active().Landscape.GetWidth() - 1))
 					if (Inside<int32_t>(iY, 0, C4Game::Active().Landscape.GetHeight() - 1))
 						if (!GBackSemiSolid(iX, iY))
@@ -3215,6 +3275,8 @@ bool C4Landscape::FindMatPathPush(int32_t &fx, int32_t &fy, int32_t mdens, int32
 	const int32_t iPushRange = 500;
 	int32_t left = std::max<int32_t>(0, fx - iPushRange), right = std::min<int32_t>(GetWidth() - 1, fx + iPushRange),
 		top = std::max<int32_t>(0, fy - iPushRange), bottom = std::min<int32_t>(GetHeight() - 1, fy + iPushRange);
+	if (XAxis.period) { left = fx - iPushRange; right = fx + iPushRange; }
+	if (YAxis.period) { top = fy - iPushRange; bottom = fy + iPushRange; }
 	// Direction constants
 	const int8_t R = 0, D = 1, L = 2, U = 3;
 	int8_t dir = 0;
@@ -3364,10 +3426,16 @@ void C4Landscape::FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_f
 	if (!MatValid(mat)) return;
 	mslide = C4Game::Active().MaterialMap.Map[mat].MaxSlide;
 
+	const int32_t startY = y;
 	do
 	{
 		// Catch most common case: Walk upwards until material changes
-		while (GetMat(x, y - 1) == mat) --y;
+		while (GetMat(x, y - 1) == mat)
+		{
+			if (YAxis.period && startY - y >= YAxis.period) return;
+			--y;
+		}
+		if (YAxis.period && startY - y >= YAxis.period) return;
 
 		// Find upwards slide
 		fLeft = true; fRight = true; tslide = 0; distant_x = x;
@@ -3684,6 +3752,11 @@ CStdPalette * C4Landscape::GetPal() const
 	return p->Surface8 ? p->Surface8->pPal.get() : nullptr;
 }
 
+int32_t C4Landscape::WorldDistance(int32_t x, int32_t y, int32_t x2, int32_t y2) const
+{
+	return Distance(0, 0, XAxis.Delta(x, x2), YAxis.Delta(y, y2));
+}
+
 int32_t C4Landscape::GetWidth() const
 {
 	return p->Width;
@@ -3719,6 +3792,7 @@ uint8_t C4Landscape::_GetPix(int32_t x, int32_t y) const
 
 uint8_t C4Landscape::GetPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
 {
+	Normalize(x, y);
 	// Border checks
 	if (x < 0)
 	{
@@ -3766,6 +3840,7 @@ int32_t C4Landscape::GetDensity(int32_t x, int32_t y) const // get landscape den
 
 bool C4Landscape::IsInsideAndNotSolid(int32_t x, int32_t y) const
 {
+	Normalize(x, y);
 	if (static_cast<uint32_t>(x) >= static_cast<uint32_t>(p->Width) || static_cast<uint32_t>(y) >= static_cast<uint32_t>(p->Height))
 		return false;
 	return !DensitySolid(p->Pix2Dens[p->Surface8->_GetPix(x, y)]);
@@ -3786,6 +3861,7 @@ uint8_t C4Landscape::_GetBackPix(int32_t x, int32_t y) const // get landscape pi
 
 uint8_t C4Landscape::GetBackPix(int32_t x, int32_t y) const // get landscape pixel (bounds checked)
 {
+	Normalize(x, y);
 	// Border checks
 	if (x < 0)
 	{
@@ -3948,18 +4024,25 @@ void C4Landscape::P::PrepareChange(const C4Landscape *d, const C4Rect &BoundingB
 	{
 		pSolid->RemoveTemporary(SolidMaskRect);
 	}
-	if (updateMatCnt) UpdateMatCnt(d, BoundingBox, false);
+	if (updateMatCnt)
+		ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part) { UpdateMatCnt(d, part, false); });
 }
 
 void C4Landscape::P::FinishChange(C4Landscape *d, C4Rect BoundingBox, const bool updateMatAndPixCnt)
 {
-	// Intersect bounding box with landscape
-	BoundingBox.Intersect(C4Rect(0, 0, Width, Height));
-	if (!BoundingBox.Wdt || !BoundingBox.Hgt) return;
-	// update render
+	if (!d->Wraps())
+	{
+		BoundingBox.Intersect(C4Rect(0, 0, Width, Height));
+		if (!BoundingBox.Wdt || !BoundingBox.Hgt) return;
+	}
 	if (pLandscapeRender)
-		pLandscapeRender->Update(BoundingBox, d);
-	if (updateMatAndPixCnt) UpdateMatCnt(d, BoundingBox, true);
+	{
+		// Include the material bias on the opposite side of each seam.
+		const auto dirty = d->Wraps() ? pLandscapeRender->GetAffectedRect(BoundingBox) : BoundingBox;
+		ForLandscapeRect(*d, dirty, [&](const C4Rect &part) { pLandscapeRender->Update(part, d); });
+	}
+	if (updateMatAndPixCnt)
+		ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part) { UpdateMatCnt(d, part, true); });
 	// Restore Solidmasks
 	C4Rect SolidMaskRect = BoundingBox;
 	if (pLandscapeRender)
@@ -3969,13 +4052,15 @@ void C4Landscape::P::FinishChange(C4Landscape *d, C4Rect BoundingBox, const bool
 		pSolid->Repair(SolidMaskRect);
 	}
 	C4SolidMask::CheckConsistency();
-	if (updateMatAndPixCnt) UpdatePixCnt(d, BoundingBox);
-	// update FoW
-	if (pFoW)
+	ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part)
 	{
-		pFoW->Invalidate(BoundingBox);
-		pFoW->Ambient.UpdateFromLandscape(*d, BoundingBox);
-	}
+		if (updateMatAndPixCnt) UpdatePixCnt(d, part);
+		if (pFoW)
+		{
+			pFoW->Invalidate(part);
+			pFoW->Ambient.UpdateFromLandscape(*d, part);
+		}
+	});
 }
 
 

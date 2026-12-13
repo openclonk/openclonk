@@ -16,6 +16,7 @@
 // Input to player control mapping
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
@@ -1479,6 +1480,8 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 	if (!vp) return false;
 	int32_t game_x = cursor_obj->GetX(), game_y=cursor_obj->GetY();
 	*game_x_out = game_x; *game_y_out = game_y;
+	// Use the copy nearest the viewport center for the fallback cursor.
+	C4Landscape::Active().Nearest(vp->GetViewCenterX(), vp->GetViewCenterY(), game_x, game_y);
 	// game coordinate to screen coordinates...
 	float screen_x = (float(game_x) - vp->last_game_draw_cgo.TargetX - vp->last_game_draw_cgo.X) * vp->GetZoom();
 	float screen_y = (float(game_y) - vp->last_game_draw_cgo.TargetY - vp->last_game_draw_cgo.Y) * vp->GetZoom();

@@ -780,7 +780,8 @@ void C4MouseControl::UpdateFogOfWar()
 	// Check for fog of war
 	// TODO: Check C4FoWRegion... should maybe be passed as a parameter?
 	// Application.pDraw->GetFoW() might not be current at this time.
-	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */GameX<0 || GameY<0 || int32_t(GameX)>=C4Game::Active().Landscape.GetWidth() || int32_t(GameY)>=C4Game::Active().Landscape.GetHeight())
+	if (/*(pPlayer->fFogOfWar && !pPlayer->FoWIsVisible(int32_t(GameX),int32_t(GameY))) || */(!C4Landscape::Active().XAxis.period && (GameX < 0 || GameX >= C4Landscape::Active().GetWidth())) ||
+	    (!C4Landscape::Active().YAxis.period && (GameY < 0 || GameY >= C4Landscape::Active().GetHeight())))
 	{
 		FogOfWar=true;
 		// allow dragging, scrolling, region selection and manipulations of objects not affected by FoW

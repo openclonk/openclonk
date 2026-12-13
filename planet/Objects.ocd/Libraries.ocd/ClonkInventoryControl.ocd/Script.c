@@ -275,7 +275,7 @@ private func FxIntHighlightItemStart(object target, proplist fx, temp, object it
 	if (temp) return;
 	fx.item = item;
 	
-	fx.dummy = CreateObject(Dummy, item->GetX() - GetX(), item->GetY() - GetY(), GetOwner());
+	fx.dummy = CreateObject(Dummy, WorldDeltaX(GetX(), item->GetX()), WorldDeltaY(GetY(), item->GetY()), GetOwner());
 	fx.dummy.ActMap = 
 	{
 		Attach = 

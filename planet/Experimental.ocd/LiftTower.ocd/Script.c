@@ -129,7 +129,7 @@ protected func FxSpinWheelTimer()
 		direction = 100;
 		new_direction = true;
 	}
-	if (Distance(GetX(),GetY(), hook->GetX(), hook->GetY()) < Distance(GetX(),GetY(), hook_pos[0], hook_pos[1]))
+	if (WorldDistance(GetX(), GetY(), hook->GetX(), hook->GetY()) < WorldDistance(GetX(), GetY(), hook_pos[0], hook_pos[1]))
 	{
 		if (direction > 0)
 		{

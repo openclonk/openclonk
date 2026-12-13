@@ -18,7 +18,7 @@ global func GetBoardingPoint(object target)
 	if (!IslandRectangle) IslandRectangle = Shape->Rectangle(780, 780, 430, 310);
 
 	// Below the target
-	if (this->GetY() > target->GetY())
+	if (WorldDeltaY(target->GetY(), this->GetY()) > 0)
 	{
 		// Below the islands
 		if (Inside(this->GetX(), 780, 1110))
@@ -39,8 +39,8 @@ global func GetBoardingPoint(object target)
 	{
 		// Draw a straight line towards the target and pick a point 30 pixels away
 		var dist = ObjectDistance(target);
-		var xdist = target->GetX() - GetX();
-		var ydist = target->GetY() - GetY();
+		var xdist = WorldDeltaX(GetX(), target->GetX());
+		var ydist = WorldDeltaY(GetY(), target->GetY());
 		x = target->GetX() - (xdist * 30) / dist;
 		y = target->GetY() - (ydist * 30) / dist;
 	}
