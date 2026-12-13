@@ -1,0 +1,3 @@
+NoInput=No Input
+DisconnectOutlet=Disconnect Outlet
+ReconnectOutlet=Reconnect Outlet

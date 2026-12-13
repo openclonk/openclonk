@@ -61,6 +61,21 @@ Stand = {
           <col>An array of two integers. The first denotes the color of the line and the second the color of the endpoints if the object is drawn as a line.</col>
         </row>
         <row>
+          <col><code>LineTexture</code></col>
+          <col>string</col>
+          <col>Enables a textured line using the named bitmap graphics of the line's definition. An empty string uses Graphics.png. The bitmap repeats along the line and is tinted by the first entry in <code>LineColors</code> when supplied. Set <code>LineWidth</code> in landscape pixels. A pair <code>[base_width, section_width]</code> tapers the textured sections to the base width where they meet the base texture.</col>
+        </row>
+        <row>
+          <col><code>LineSections</code></col>
+          <col>array</col>
+          <col>Replaces the base texture over selected spans of a textured line. Supply sections ordered by start distance as <code>[start, end, graphics, color, texture_origin]</code>. Distances are in landscape pixels along the vertices. An optional ARGB color tints the named graphics. An optional texture origin controls where the bitmap begins repeating and defaults to the section start.</col>
+        </row>
+        <row>
+          <col><code>LineReverse</code></col>
+          <col>bool</col>
+          <col>Measure textured line distances and orient textures from the last vertex toward the first.</col>
+        </row>
+        <row>
           <col><code>LineAttach</code></col>
           <col>array</col>
           <col>An array of two integers. Denotes the position of where the endpoint of the line is located relative to the object center.</col>

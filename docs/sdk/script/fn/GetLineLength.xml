@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GetLineLength</title>
+    <category>Objects</category>
+    <subcat>Vertices</subcat>
+    <syntax><rtype>int</rtype></syntax>
+    <desc>Returns the length of a line object in landscape pixels. The distance between each pair of consecutive vertices is rounded down before summing. Other objects return zero.</desc>
+    <related><funclink>GetVertexNum</funclink><funclink>Distance</funclink></related>
+  </func>
+</funcs>

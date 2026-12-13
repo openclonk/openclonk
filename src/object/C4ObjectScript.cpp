@@ -800,6 +800,16 @@ static long FnGetVertexNum(C4Object *Obj)
 	return Obj->Shape.VtxNum;
 }
 
+static long FnGetLineLength(C4Object *obj)
+{
+	if (!obj->Def->Line) return 0;
+	const auto &shape = obj->Shape;
+	int64_t length = 0;
+	for (int i = 1; i < shape.VtxNum; ++i)
+		length += Distance(shape.VtxX(i - 1), shape.VtxY(i - 1), shape.VtxX(i), shape.VtxY(i));
+	return std::min<int64_t>(length, INT32_MAX);
+}
+
 enum VertexDataIndex
 {
 	VTX_X,
@@ -3366,6 +3376,7 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetBreath);
 	F(GetMenu);
 	F(GetVertexNum);
+	F(GetLineLength);
 	F(GetVertex);
 	F(SetVertex);
 	F(AddVertex);

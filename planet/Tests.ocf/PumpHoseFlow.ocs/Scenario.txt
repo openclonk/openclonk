@@ -1,0 +1,15 @@
+[Head]
+Title=Pump Hose Flow
+Version=8,0
+NoInitialize=true
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Player1]
+Crew=Clonk=1
+
+[Landscape]
+Sky=Clouds2
+MapZoom=2
+FlatChunkShapes=1

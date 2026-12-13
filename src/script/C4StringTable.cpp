@@ -145,6 +145,9 @@ C4StringTable::C4StringTable()
 	P[P_Visibility] = "Visibility";
 	P[P_Parallaxity] = "Parallaxity";
 	P[P_LineColors] = "LineColors";
+	P[P_LineTexture] = "LineTexture";
+	P[P_LineSections] = "LineSections";
+	P[P_LineReverse] = "LineReverse";
 	P[P_LineAttach] = "LineAttach";
 	P[P_MouseDrag] = "MouseDrag";
 	P[P_MouseDragImage] = "MouseDragImage";

@@ -6,6 +6,7 @@
 
 local pipe_kit;
 local is_air_pipe = false;
+local flow_material, flow_style, displaced_liquid;
 
 private func Initialize()
 {
@@ -20,6 +21,7 @@ public func SetNeutral()
 {
 	this.LineColors = [RGB(80, 80, 120), RGB(80, 80, 120)];
 	is_air_pipe = false;
+	ClearLiquidFlow();
 }
 
 // Reddish colour.
@@ -43,6 +45,7 @@ public func SetAir()
 {
 	this.LineColors = [RGB(0, 153, 255), RGB(0, 153, 255)];
 	is_air_pipe = true;
+	ClearLiquidFlow();
 }
 
 // Returns true if this object is a functioning pipe.
@@ -127,10 +130,20 @@ private func OnLineChange()
 	if (act1) act1->~OnPipeLengthChange(this);
 	if (act2) act2->~OnPipeLengthChange(this);
 	// Break line if it is too long.
-	if (GetPipeLength() > this.PipeMaxLength)
+	var length = GetPipeLength();
+	if (length > this.PipeMaxLength)
 	{
 		OnLineBreak();
 		RemoveObject();
+	}
+	else if (this.LineSections && GetLength(this.LineSections) && this.LineSections[-1][1] > length)
+	{
+		var shortened = ShiftLiquidSections(0, length);
+		for (var i = GetLength(shortened) - 1; i >= 0; --i)
+		{
+			if (!displaced_liquid) displaced_liquid = [];
+			PushFront(displaced_liquid, shortened[i]);
+		}
 	}
 	return;
 }
@@ -138,14 +151,156 @@ private func OnLineChange()
 // Returns the length between all the vertices.
 public func GetPipeLength()
 {
-	var current_length = 0;
-	for (var index = 0; index < GetVertexNum() - 1; index++)
-		current_length += Distance(GetVertex(index, VTX_X), GetVertex(index, VTX_Y), GetVertex(index + 1, VTX_X), GetVertex(index + 1, VTX_Y));
-	return current_length;
+	return GetLineLength();
+}
+
+// A section is [start, end, graphics, tint, texture origin, material].
+// One pixel of its length carries one unit of liquid.
+private func ClearLiquidFlow()
+{
+	if (this.LineSections)
+		for (var section in this.LineSections)
+			SpillLiquidSection(section);
+	if (displaced_liquid)
+		for (var section in displaced_liquid)
+			SpillLiquidSection(section);
+	this.LineSections = nil;
+	displaced_liquid = nil;
+	this.LineReverse = false;
+	flow_material = nil;
+	flow_style = nil;
+}
+
+private func SpillLiquidSection(array section)
+{
+	var material = section[5];
+	if (!material) return;
+	if (Material(material) < 0)
+	{
+		var liquid = GetDefinition(material);
+		if (!liquid) return;
+		material = liquid->GetLiquidMaterial();
+	}
+	if (Material(material) >= 0)
+		CastPXS(material, section[1] - section[0], 6);
+}
+
+public func HasLiquidFlow()
+{
+	return !!this.LineSections || !!displaced_liquid;
+}
+
+// Advance the line by step pixels. Return the portions that cross the
+// far end, in the order in which they occupy the next line.
+public func TransportLiquidFlow(object from, int step, array incoming)
+{
+	if (is_air_pipe || !from || !IsConnectedTo(from, true)) return incoming;
+	var reverse = from == GetActionTarget(1);
+	var length = GetPipeLength();
+	if (reverse != this.LineReverse)
+	{
+		if (this.LineSections)
+		{
+			var reversed = [];
+			for (var i = GetLength(this.LineSections) - 1; i >= 0; --i)
+			{
+				var section = this.LineSections[i];
+				PushBack(reversed, [length - section[1], length - section[0], section[2], section[3], length - section[4], section[5]]);
+			}
+			this.LineSections = reversed;
+		}
+		this.LineReverse = reverse;
+	}
+
+	var outgoing = ShiftLiquidSections(step, length);
+	if (incoming)
+		for (var i = GetLength(incoming) - 1; i >= 0; --i)
+		{
+			var section = incoming[i];
+			if (section[1] > length)
+				PushFront(outgoing, [Max(0, section[0] - length), section[1] - length, nil, nil, section[4] - length, section[5]]);
+			if (section[0] < length)
+			{
+				section[1] = Min(section[1], length);
+				PrependLiquidSection(section);
+			}
+		}
+	return outgoing;
+}
+
+public func TakeDisplacedLiquid()
+{
+	var displaced = displaced_liquid;
+	displaced_liquid = nil;
+	return displaced;
+}
+
+private func PrependLiquidSection(array section)
+{
+	var material = section[5];
+	if (!material) return;
+	var sections = this.LineSections ?? [];
+	var first = sections[0];
+	if (first && first[0] == section[1] && first[5] == material)
+		first[0] = section[0];
+	else
+	{
+		if (flow_material != material)
+		{
+			flow_material = material;
+			flow_style = GetLiquidHoseStyle(material);
+		}
+		section[2] = flow_style[0];
+		section[3] = flow_style[1];
+		PushFront(sections, section);
+	}
+	this.LineSections = sections;
+}
+
+private func ShiftLiquidSections(int shift, int length)
+{
+	var outgoing = [];
+	var sections = this.LineSections;
+	if (!sections) return outgoing;
+	var count = 0;
+	for (var section in sections)
+	{
+		// Visual-only sections from older saves carry no liquid.
+		if (!section[5]) continue;
+		var start = section[0] + shift, end = section[1] + shift, origin = section[4] + shift;
+		if (end > length)
+			PushBack(outgoing, [Max(0, start - length), end - length, nil, nil, origin - length, section[5]]);
+		if (start >= length) continue;
+		section[0] = start;
+		section[1] = Min(end, length);
+		section[4] = origin;
+		sections[count++] = section;
+	}
+	SetLength(sections, count);
+	if (!count) this.LineSections = nil;
+	return outgoing;
+}
+
+private func GetLiquidHoseStyle(string material)
+{
+	var style = this.LiquidHoseStyles && this.LiquidHoseStyles[material];
+	if (style) return style;
+	var index = Material(material);
+	if (index < 0)
+	{
+		var liquid = GetDefinition(material);
+		if (liquid) index = Material(liquid->~GetLiquidMaterial());
+	}
+	var color;
+	if (index >= 0)
+		color = GetAverageTextureColor(GetMaterialVal("TextureOverlay", "Material", index));
+	color = color ?? GetAverageTextureColor(material) ?? RGB(235, 235, 235);
+	return ["Liquid", color | 0xff000000];
 }
 
 private func Destruction()
 {
+	ClearLiquidFlow();
 	if (GetActionTarget(0)) GetActionTarget(0)->~OnPipeLineRemoval();
 	if (GetActionTarget(1)) GetActionTarget(1)->~OnPipeLineRemoval();
 	return;
@@ -176,6 +331,18 @@ public func SaveScenarioObject(props)
 local Name = "$Name$";
 local PipeMaxLength = 1200;
 local BlockPipeCutting = false;
+local LineTexture = "";
+local LineWidth = [3, 6];
+local LineReverse = false;
+local LineSections;
+
+// The optional second entry tints the named graphics.
+local LiquidHoseStyles = {
+	Water = ["Water"],
+	Oil = ["Oil"],
+	Lava = ["Lava"],
+	DuroLava = ["Lava"]
+};
 
 local ActMap = {
 	Connect = {

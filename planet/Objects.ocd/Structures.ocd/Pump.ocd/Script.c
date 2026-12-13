@@ -35,6 +35,7 @@ local accepted_mat; // currently accepted material.
 
 local stored_material_name; //contained liquid
 local stored_material_amount;
+local flushing_hoses, pending_hose_output;
 
 /** This object is a liquid pump, thus pipes can be connected. */
 public func IsLiquidPump() { return true; }
@@ -406,64 +407,121 @@ protected func Pumping()
 		return;
 	}
 
-	var pump_ok = true;
-	
-	// is empty? -> try to get liquid
-	if (!stored_material_name)
+	if (flushing_hoses && GetLiquidSourceMaterial())
 	{
-		// get new materials
-		var source_obj = GetSourceObject();
-		var mat = this->ExtractMaterialFromSource(source_obj, this.PumpSpeed / 10);
+		CheckState();
+		return;
+	}
 
-		// no material to pump?
-		if (mat)
-		{
-			stored_material_name = mat[0];
-			stored_material_amount = mat[1];
-		}
+	if (!DeliverHoseOutput(drain_obj))
+		return HandlePumpClog(drain_obj);
+
+	var step = this.PumpSpeed / 10;
+	if (step <= 0) return;
+	var source_obj = GetSourceObject();
+	var intake = GetLiquidHose(GetSourcePipe());
+	var outlet = GetLiquidHose(GetDrainPipe());
+	var incoming = [];
+	if (!flushing_hoses)
+	{
+		var extracted = this->ExtractMaterialFromSource(source_obj, step);
+		if (extracted && extracted[1] > 0)
+			PushBack(incoming, [step - extracted[1], step, nil, nil, 0, extracted[0]]);
 		else
-		{
-			source_obj->~CycleApertureOffset(this); // try different offsets, so we don't stop pumping just because 1px of earth was dropped on the source pipe
-			pump_ok = false;
-		}
+			source_obj->~CycleApertureOffset(this);
 	}
-	if (pump_ok)
+
+	if (!GetLength(incoming) && !(intake && intake->HasLiquidFlow()) && !(outlet && outlet->HasLiquidFlow()))
 	{
-		var i = stored_material_amount;
-		while (i > 0)
-		{
-			if (this->InsertMaterialAtDrain(drain_obj, stored_material_name, 1))
+		if (flushing_hoses)
+			return CheckState();
+		return HandlePumpClog(drain_obj);
+	}
+
+	if (intake)
+	{
+		incoming = intake->TransportLiquidFlow(source_obj, step, incoming);
+		var displaced = intake->TakeDisplacedLiquid();
+		if (displaced)
+			for (var section in displaced)
 			{
-				i--;
+				var amount = section[1] - section[0];
+				PushBack(incoming, [step, step + amount, nil, nil, 0, section[5]]);
+				step += amount;
 			}
-			// Drain is stuck.
-			else
-			{
-				drain_obj->~CycleApertureOffset(this); // try different offsets, so we don't stop pumping just because 1px of earth was dropped on the drain pipe
-				pump_ok = false;
-				break;
-			}
-		}
-		stored_material_amount = i;
-		if (stored_material_amount <= 0)
-			stored_material_name = nil;
 	}
-	
-	if (pump_ok)
+	if (outlet)
 	{
-		clog_count = 0;
+		incoming = outlet->TransportLiquidFlow(this, step, incoming);
+		var displaced = outlet->TakeDisplacedLiquid();
+		if (displaced)
+			for (var section in displaced)
+				PushBack(incoming, section);
 	}
-	else
-	{
-		// Put into wait state if no liquid could be pumped for a while or if the drain has no aperture, i.e. is a liquid tank.
-		if (++clog_count >= max_clog_count || !drain_obj->~HasAperture())
-		{
-			SetState("WaitForLiquid");
-		}
-	}
-	return;
+	pending_hose_output = incoming;
+	if (!DeliverHoseOutput(drain_obj))
+		return HandlePumpClog(drain_obj);
+	clog_count = 0;
 }
 
+private func HandlePumpClog(object drain_obj)
+{
+	if (++clog_count >= max_clog_count || !drain_obj->~HasAperture())
+		SetState("WaitForLiquid");
+}
+
+private func GetLiquidHose(object pipe)
+{
+	var line = pipe && pipe->GetConnectedLine();
+	if (line && line->IsConnectedTo(this, true) && line->GetConnectedObject(this))
+		return line;
+}
+
+private func HasLiquidHoseContents()
+{
+	var source = GetLiquidHose(GetSourcePipe()), drain = GetLiquidHose(GetDrainPipe());
+	return (source && source->HasLiquidFlow()) || (drain && drain->HasLiquidFlow());
+}
+
+// The receiver sees the material at the end of the outlet first.
+public func GetPendingDrainMaterial()
+{
+	if (stored_material_amount > 0) return stored_material_name;
+	if (pending_hose_output && GetLength(pending_hose_output)) return pending_hose_output[-1][5];
+}
+
+private func DeliverHoseOutput(object drain_obj)
+{
+	// Finish any liquid buffered by an older save before handling the hose.
+	while (stored_material_amount > 0)
+	{
+		if (!this->InsertMaterialAtDrain(drain_obj, stored_material_name, 1))
+		{
+			drain_obj->~CycleApertureOffset(this);
+			return false;
+		}
+		--stored_material_amount;
+	}
+	stored_material_name = nil;
+
+	if (pending_hose_output)
+		while (GetLength(pending_hose_output))
+		{
+			var section = pending_hose_output[-1];
+			while (section[1] > section[0])
+			{
+				if (!this->InsertMaterialAtDrain(drain_obj, section[5], 1))
+				{
+					drain_obj->~CycleApertureOffset(this);
+					return false;
+				}
+				--section[1];
+			}
+			PopBack(pending_hose_output);
+		}
+	pending_hose_output = nil;
+	return true;
+}
 
 // interface for the extraction logic
 func ExtractMaterialFromSource(object source_obj, int amount)
@@ -508,6 +566,7 @@ public func InsertMaterialAtDrain(object drain_obj, string material_name, int am
 /** Re check state and change the state if needed */
 public func CheckState()
 {
+	flushing_hoses = false;
 	var is_fullcon = GetCon() >= 100;
 	// The pump can work without source if it needs to supply air.
 	var can_pump = (GetSourcePipe() || IsAirPipeConnected()) && is_fullcon && switched_on;
@@ -553,7 +612,10 @@ public func CheckState()
 		// Can pump but has no liquid or can't dispense liquid -> wait.
 		var source_mat = GetLiquidSourceMaterial();
 		var source_ok = IsInResourceSelection(source_mat);
-		var drain_ok = GetLiquidDrainOk(source_mat);
+		var pending_material = GetPendingDrainMaterial();
+		flushing_hoses = !source_mat && (pending_material || (this.PumpSpeed >= 10 && HasLiquidHoseContents()));
+		var drain_ok = !pending_material || GetLiquidDrainOk(pending_material);
+		source_ok = source_ok || flushing_hoses;
 		if (!source_ok || !drain_ok)
 		{
 			accepted_mat = nil;
