@@ -288,7 +288,7 @@ public func CutLineConnection(object target, object possible_container)
 	// Connected only to the kit and a structure
 	if (line->IsConnectedTo(this, true)) 
 	{
-		target->OnPipeDisconnect(this);
+		target->~OnPipeDisconnect(this);
 		line->RemoveObject();
 		// Collection by container, should be near enough or else you'd be able to 
 		// retrieve a line where the line kit is down a well, but you simply detach it from the pump...
@@ -298,7 +298,7 @@ public func CutLineConnection(object target, object possible_container)
 	// Connected to the target and another structure
 	else if (line->IsConnectedTo(target, true))
 	{
-		target->OnPipeDisconnect(this);
+		target->~OnPipeDisconnect(this);
 		Exit(); // The kit was inside the line at this point.
 		SetPosition(target->GetX(), target->GetY() + target->GetBottom() - this->GetBottom());
 		line->SwitchConnection(target, this);

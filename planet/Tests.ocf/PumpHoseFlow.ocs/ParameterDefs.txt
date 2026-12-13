@@ -1,0 +1,21 @@
+[ParameterDef]
+Name=Starting feed material
+Description=Choose the liquid supplied before using the material buttons.
+ID=FlowMaterial
+Default=1
+	[Options]
+		[Option]
+		Name=Water
+		Value=1
+		[Option]
+		Name=Oil
+		Value=2
+		[Option]
+		Name=Lava
+		Value=3
+		[Option]
+		Name=Acid
+		Value=4
+		[Option]
+		Name=$NoInput$
+		Value=5

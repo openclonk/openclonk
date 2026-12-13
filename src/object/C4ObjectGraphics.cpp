@@ -577,6 +577,195 @@ void C4Object::DrawTopFace(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDraw
 #endif
 }
 
+#ifndef USE_CONSOLE
+namespace
+{
+struct LinePoint
+{
+	float x, y;
+	float distance = 0;
+	float offset_x = 0, offset_y = 0;
+};
+
+struct LineSegment
+{
+	float normal_x, normal_y, length;
+};
+
+void SetLineJoins(std::vector<LinePoint> &points, const std::vector<LineSegment> &segments, float half_width)
+{
+	points.front().offset_x = segments.front().normal_x * half_width;
+	points.front().offset_y = segments.front().normal_y * half_width;
+	points.back().offset_x = segments.back().normal_x * half_width;
+	points.back().offset_y = segments.back().normal_y * half_width;
+	for (size_t i = 1; i < segments.size(); ++i)
+	{
+		const auto &before = segments[i - 1], &after = segments[i];
+		const float x = before.normal_x + after.normal_x;
+		const float y = before.normal_y + after.normal_y;
+		const float length = std::hypot(x, y);
+		// Share a capped miter across both legs. Short legs need a tighter cap
+		// so consecutive joins do not fold over each other.
+		if (length < 0.001f) continue;
+		const float tangent = std::abs(x * before.normal_y - y * before.normal_x) / length;
+		const float cap = std::min(half_width * 1.5f,
+			std::min(before.length, after.length) * 0.45f / std::max(tangent, 0.001f));
+		const float scale = std::min(half_width * 2.0f / length, cap) / length;
+		points[i].offset_x = x * scale;
+		points[i].offset_y = y * scale;
+	}
+}
+
+C4BltVertex LineVertex(const LinePoint &a, const LinePoint &b, float distance, float width_scale, float u, float v, uint32_t color)
+{
+	const float t = (distance - a.distance) / (b.distance - a.distance);
+	const float side = (1.0f - 2.0f * v) * width_scale;
+	C4BltVertex vertex{};
+	vertex.ftx = a.x + t * (b.x - a.x) + side * (a.offset_x + t * (b.offset_x - a.offset_x));
+	vertex.fty = a.y + t * (b.y - a.y) + side * (a.offset_y + t * (b.offset_y - a.offset_y));
+	vertex.tx = u;
+	vertex.ty = v;
+	DwTo4UB(color, vertex.color);
+	return vertex;
+}
+
+struct LineBatch
+{
+	C4Surface *surface;
+	std::vector<C4BltVertex> vertices;
+};
+
+struct TexturedLineSection
+{
+	float start, end;
+	double texture_origin;
+	C4Surface *surface;
+	uint32_t color;
+};
+
+void DrawTexturedLine(C4Object &line, C4TargetFacet &cgo, C4Surface &base, uint32_t base_color)
+{
+	const auto &shape = line.Shape;
+	const bool reverse = line.GetPropertyBool(P_LineReverse);
+	C4Value width_value;
+	line.GetProperty(P_LineWidth, &width_value);
+	const auto *widths = width_value.getArray();
+	const float width = std::clamp(widths ? widths->GetItem(1).getInt() : width_value.getInt(), 1, 64);
+	const float base_width = widths ? std::clamp<float>(widths->GetItem(0).getInt(), 1, width) : width;
+	const float base_scale = base_width / width;
+	const float origin_x = cgo.X - cgo.TargetX, origin_y = cgo.Y - cgo.TargetY;
+	std::vector<LinePoint> points;
+	std::vector<LineSegment> segments;
+	points.reserve(shape.VtxNum);
+	segments.reserve(shape.VtxNum - 1);
+	for (int i = 0; i < shape.VtxNum; ++i)
+	{
+		const int v = reverse ? shape.VtxNum - 1 - i : i;
+		LinePoint point{origin_x + shape.VtxX(v), origin_y + shape.VtxY(v)};
+		if (!points.empty())
+		{
+			const int previous = v + (reverse ? 1 : -1);
+			const float dx = shape.VtxX(v) - shape.VtxX(previous);
+			const float dy = shape.VtxY(v) - shape.VtxY(previous);
+			if (dx == 0 && dy == 0) continue;
+			const float length = std::hypot(dx, dy);
+			segments.push_back({-dy / length, dx / length, length});
+			point.distance = points.back().distance +
+				Distance(shape.VtxX(previous), shape.VtxY(previous), shape.VtxX(v), shape.VtxY(v));
+		}
+		points.push_back(point);
+	}
+	if (segments.empty()) return;
+	SetLineJoins(points, segments, width / 2.0f);
+
+	std::vector<LineBatch> batches;
+	size_t seg = 0;
+	float cursor = 0;
+	const float total = points.back().distance;
+	const auto draw_until = [&](float end, double texture_origin, C4Surface &surface, uint32_t color,
+	                            float texture_width, float start_scale, float end_scale)
+	{
+		if (cursor >= end) return;
+		auto batch = std::find_if(batches.begin(), batches.end(), [&](const LineBatch &b) { return b.surface == &surface; });
+		if (batch == batches.end())
+			batch = batches.insert(batches.end(), LineBatch{&surface, {}});
+		auto &vertices = batch->vertices;
+		const float repeat = std::max(1.0f, texture_width * surface.Wdt / surface.Hgt);
+		const float start = cursor;
+		const float scale_per_pixel = (end_scale - start_scale) / (end - start);
+		const double offset = std::fmod(cursor - texture_origin, repeat);
+		float tile = cursor - (offset < 0 ? offset + repeat : offset);
+		while (cursor < end)
+		{
+			const auto &a = points[seg], &b = points[seg + 1];
+			const float next = std::min({b.distance, tile + repeat, end});
+			const float u0 = (cursor - tile) / repeat;
+			const float u1 = (next - tile) / repeat;
+			const float scale0 = start_scale + (cursor - start) * scale_per_pixel;
+			const float scale1 = next == end ? end_scale : start_scale + (next - start) * scale_per_pixel;
+			const auto tl = LineVertex(a, b, cursor, scale0, u0, 0, color);
+			const auto tr = LineVertex(a, b, next, scale1, u1, 0, color);
+			const auto br = LineVertex(a, b, next, scale1, u1, 1, color);
+			const auto bl = LineVertex(a, b, cursor, scale0, u0, 1, color);
+			vertices.insert(vertices.end(), {tl, tr, br, bl, tl, br});
+			cursor = next;
+			if (cursor >= b.distance) ++seg;
+			if (cursor >= tile + repeat) tile += repeat;
+		}
+	};
+
+	C4Value sections_value;
+	line.GetProperty(P_LineSections, &sections_value);
+	std::vector<TexturedLineSection> filled;
+	if (const auto *sections = sections_value.getArray())
+		for (int i = 0; i < sections->GetSize(); ++i)
+		{
+			const auto *section = sections->GetItem(i).getArray();
+			if (!section || section->GetSize() < 3) continue;
+			const float requested_start = section->GetItem(0).getInt();
+			const float start = std::max(requested_start, filled.empty() ? 0.0f : filled.back().end);
+			if (start >= total) break;
+			const float end = std::min<float>(section->GetItem(1).getInt(), total);
+			const auto *name = section->GetItem(2).getStr();
+			if (!name || end <= start) continue;
+			auto *graphics = line.Def->Graphics.Get(name->GetCStr());
+			auto *surface = graphics ? graphics->GetBitmap() : nullptr;
+			if (!surface || !surface->texture) continue;
+			const auto &modulation = section->GetItem(3);
+			const uint32_t color = modulation.GetType() == C4V_Nil ? 0xffffffff : modulation.getInt();
+			const auto &phase = section->GetItem(4);
+			const double texture_origin = phase.GetType() == C4V_Nil ? static_cast<double>(requested_start) : phase.getInt();
+			filled.push_back({start, end, texture_origin, surface, color});
+		}
+	const auto draw_empty_until = [&](float end)
+	{
+		draw_until(end, 0, base, base_color, base_width, base_scale, base_scale);
+	};
+	for (size_t i = 0; i < filled.size(); ++i)
+	{
+		const auto &section = filled[i];
+		const bool taper_in = base_width < width && section.start > cursor;
+		const bool taper_out = base_width < width &&
+			section.end < (i + 1 < filled.size() ? filled[i + 1].start : total);
+		const float taper = std::min(width / 2.0f, (section.end - section.start) / (taper_in && taper_out ? 2 : 1));
+		const auto draw_filled_until = [&](float end, float from, float to)
+		{
+			draw_until(end, section.texture_origin, *section.surface, section.color, width, from, to);
+		};
+		draw_empty_until(section.start);
+		if (taper_in) draw_filled_until(section.start + taper, base_scale, 1.0f);
+		draw_filled_until(section.end - (taper_out ? taper : 0), 1.0f, 1.0f);
+		if (taper_out) draw_filled_until(section.end, 1.0f, base_scale);
+	}
+	draw_empty_until(total);
+	auto *draw = C4Application::Instance().pDraw;
+	for (const auto &batch : batches)
+		draw->PerformMultiTris(cgo.Surface, batch.vertices.data(), batch.vertices.size(), nullptr,
+			batch.surface->texture.get(), nullptr, nullptr, 0, nullptr);
+}
+}
+#endif
+
 void C4Object::DrawLine(C4TargetFacet &cgo, int32_t at_player)
 {
 	// Nothing to draw if the object has less than two vertices
@@ -597,6 +786,15 @@ void C4Object::DrawLine(C4TargetFacet &cgo, int32_t at_player)
 	{
 		color0 = colors->GetItem(0).getInt();
 	}
+
+	if (const auto *texture = GetPropertyStr(P_LineTexture))
+		if (auto *graphics = Def->Graphics.Get(texture->GetCStr()))
+			if (auto *surface = graphics->GetBitmap(); surface && surface->texture)
+			{
+				DrawTexturedLine(*this, cgo, *surface, colors ? color0 : 0xffffffff);
+				FinishedDrawing();
+				return;
+			}
 
 	std::vector<C4BltVertex> vertices;
 	vertices.resize( (Shape.VtxNum - 1) * 2);
