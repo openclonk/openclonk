@@ -2070,15 +2070,15 @@ bool C4NetIOSimpleUDP::InitBroadcast(addr_t *pBroadcastAddr)
 #endif
 	interfaces.push_back(0);
 	MCInterfaces.clear();
-	for (unsigned int interface : interfaces)
+	for (unsigned int interface_index : interfaces)
 	{
-		if (interface == 0 && !MCInterfaces.empty()) break;
+		if (interface_index == 0 && !MCInterfaces.empty()) break;
 		ipv6_mreq group;
 		group.ipv6mr_multiaddr = static_cast<sockaddr_in6>(MCAddr).sin6_addr;
-		group.ipv6mr_interface = interface;
+		group.ipv6mr_interface = interface_index;
 		if (setsockopt(sock, IPPROTO_IPV6, IPV6_ADD_MEMBERSHIP,
 		               reinterpret_cast<const char *>(&group), sizeof(group)) != SOCKET_ERROR)
-			MCInterfaces.push_back(interface);
+			MCInterfaces.push_back(interface_index);
 	}
 	if (MCInterfaces.empty())
 	{
@@ -2142,11 +2142,11 @@ bool C4NetIOSimpleUDP::CloseBroadcast()
 
 	// leave multicast group
 	bool success = true;
-	for (unsigned int interface : MCInterfaces)
+	for (unsigned int interface_index : MCInterfaces)
 	{
 		ipv6_mreq group;
 		group.ipv6mr_multiaddr = static_cast<sockaddr_in6>(MCAddr).sin6_addr;
-		group.ipv6mr_interface = interface;
+		group.ipv6mr_interface = interface_index;
 		if (setsockopt(sock, IPPROTO_IPV6, IPV6_DROP_MEMBERSHIP,
 		               reinterpret_cast<const char *>(&group), sizeof(group)) == SOCKET_ERROR)
 		{
