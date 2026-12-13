@@ -492,6 +492,7 @@ void C4PlayerControlAssignmentSet::InitEmptyFromTemplate(const C4PlayerControlAs
 	has_keyboard = template_set.has_keyboard;
 	has_mouse = template_set.has_mouse;
 	has_gamepad = template_set.has_gamepad;
+	layout_order = template_set.layout_order;
 }
 
 void C4PlayerControlAssignmentSet::CompileFunc(StdCompiler *pComp)
@@ -503,6 +504,7 @@ void C4PlayerControlAssignmentSet::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(has_keyboard, "Keyboard", true));
 	pComp->Value(mkNamingAdapt(has_mouse, "Mouse", true));
 	pComp->Value(mkNamingAdapt(has_gamepad, "Gamepad", false));
+	pComp->Value(mkNamingAdapt(layout_order, "LayoutOrder", 0));
 	pComp->Value(mkSTLContainerAdapt(Assignments, StdCompiler::SEP_NONE));
 	pComp->NameEnd();
 }

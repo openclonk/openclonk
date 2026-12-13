@@ -237,6 +237,7 @@ private:
 	bool has_keyboard{true};
 	bool has_mouse{true};
 	bool has_gamepad{false};
+	int32_t layout_order{0}; // Lower values get the leftmost split-screen viewports.
 
 public:
 	C4PlayerControlAssignmentSet() = default;
@@ -266,11 +267,10 @@ public:
 	bool operator ==(const C4PlayerControlAssignmentSet &cmp) const;
 
 	C4Facet GetPicture() const; // get image to be drawn to represent this control set
-	// todo
 	bool HasKeyboard() const { return has_keyboard; }
 	bool HasMouse() const { return has_mouse; }
 	bool HasGamepad() const { return has_gamepad; }
-	int32_t GetLayoutOrder() const { return 0; } // returns position on keyboard (increasing from left to right) for viewport sorting
+	int32_t GetLayoutOrder() const { return layout_order; }
 	bool IsMouseControlAssigned(int32_t mouseevent) const;
 };
 
