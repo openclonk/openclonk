@@ -228,9 +228,10 @@ if(NOT C4GROUP_TOOL_ONLY)
 	# libopenclonk, libc4script, and libmisc have mutual symbol references
 	# (e.g. libmisc/C4Random -> libc4script/C4RandomRecord, libc4script -> libopenclonk/C4AulDebug).
 	# Keep libopenclonk first so C4Log beats libmisc's C4SimpleLog, and rescan the group on single-pass linkers.
-	if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
+	if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND
+	   (CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED))
 		set(OC_ENGINE_LIBS "$<LINK_GROUP:RESCAN,libopenclonk,libc4script,libmisc>")
-	elseif(UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB)
+	elseif(MINGW OR (UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB))
 		set(OC_ENGINE_LIBS libopenclonk libmisc libc4script libopenclonk libmisc)
 	else()
 		set(OC_ENGINE_LIBS libopenclonk libc4script libmisc)
