@@ -1370,69 +1370,6 @@ void C4Player::RemoveCrewObjects()
 	while ((pCrew = Crew.GetObject())) pCrew->AssignRemoval(true);
 }
 
-int32_t C4Player::FindNewOwner() const
-{
-	int32_t iNewOwner = NO_OWNER;
-	C4Team *pTeam;
-	if (Team) if ((pTeam = C4Game::Active().Teams.GetTeamByID(Team)))
-	{
-		for (int32_t i=0; i<pTeam->GetPlayerCount(); ++i)
-		{
-			int32_t iPlrID = pTeam->GetIndexedPlayer(i);
-			if (iPlrID && iPlrID != ID)
-			{
-				C4PlayerInfo *pPlrInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(iPlrID);
-				if (pPlrInfo) if (pPlrInfo->IsJoined())
-				{
-					// this looks like a good new owner
-					iNewOwner = pPlrInfo->GetInGameNumber();
-					break;
-				}
-			}
-		}
-	}
-	// if noone from the same team was found, try to find another non-hostile player
-	// (necessary for cooperative rounds without teams)
-	if (iNewOwner == NO_OWNER)
-		for (C4Player *pOtherPlr = C4Game::Active().Players.First; pOtherPlr; pOtherPlr = pOtherPlr->Next)
-			if (pOtherPlr != this) if (!pOtherPlr->Eliminated)
-					if (!C4Game::Active().Players.Hostile(pOtherPlr->Number, Number))
-						iNewOwner = pOtherPlr->Number;
-
-	return iNewOwner;
-}
-
-void C4Player::NotifyOwnedObjects()
-{
-	int32_t iNewOwner = FindNewOwner();
-	// notify objects in all object lists
-	for (C4ObjectList *pList = &C4Game::Active().Objects; pList; pList = ((pList == &C4Game::Active().Objects) ? &C4Game::Active().Objects.InactiveObjects : nullptr))
-	{
-		for (C4Object *cobj : *pList)
-		{
-			if (cobj->Status && cobj->Owner == Number)
-			{
-				C4AulFunc *pFn = cobj->GetFunc(PSF_OnOwnerRemoved);
-				if (pFn)
-				{
-					C4AulParSet pars(iNewOwner);
-					pFn->Exec(cobj, &pars);
-				}
-				else
-				{
-					// crew members: Those are removed later (AFTER the player has been removed, for backwards compatiblity with relaunch scripting)
-					if (Crew.IsContained(cobj))
-						continue;
-					// Regular objects: Try to find a new, suitable owner from the same team
-					// Ignore StaticBack, because this would not be compatible with many internal objects such as team account
-					if ((cobj->Category & C4D_StaticBack) == 0)
-						cobj->SetOwner(iNewOwner);
-				}
-			}
-		}
-	}
-}
-
 bool C4Player::DoScore(int32_t iChange)
 {
 	CurrentScore = Clamp<int32_t>( CurrentScore+iChange, -100000, 100000 );

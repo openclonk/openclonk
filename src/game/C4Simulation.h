@@ -15,11 +15,14 @@
 #include <functional>
 
 class C4SWeather;
+class C4ObjectPresentation;
+class C4TransferZones;
 
 class C4Simulation
 {
 public:
-	C4Simulation();
+	explicit C4Simulation(C4GameParameters &parameters, C4PlayerHost &host,
+	             C4GameObjects::ClearPointersCallback clear_pointers);
 	C4Simulation(const C4Simulation &) = delete;
 	C4Simulation &operator=(const C4Simulation &) = delete;
 
@@ -45,10 +48,12 @@ public:
 		void (*recordBlock)(const char (&)[6]) = nullptr;
 	};
 
+	void ClearPointers(C4Object &object, C4AulScriptEngine &scripts, C4TransferZones &zones,
+	                   C4ObjectPresentation &presentation);
+
 	// Controls have already been applied. Always advance one frame.
 	void Step(C4AulScriptEngine &scripts, const C4SWeather &weather, const Hooks &hooks);
 
 private:
 	void ExecuteObjects(const Hooks &hooks);
-	void RemoveDeletedObjects();
 };

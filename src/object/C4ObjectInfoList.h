@@ -35,7 +35,7 @@ public:
 	void Default();
 	void Clear();
 	void Evaluate();
-	void DetachFromObjects();
+	void DetachFromObjects(C4ObjectList &objects);
 	int32_t Load(C4Group &hGroup);
 	bool Add(C4ObjectInfo *pInfo);
 	bool Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny, C4DefList *pDefs);

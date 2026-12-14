@@ -37,6 +37,9 @@ func Initialize()
 	var expected = Distance(0, 0, w - 3 - px, h - 4 - py);
 	Check(a->ObjectDistance(b) == expected, "object distance");
 	Check(WorldDistance(2, 2, w - 1, h - 2) == expected, "world distance");
+	// The opposite corner lies within this narrow cone only with both axes wrapped.
+	var corner = Find_And(Find_ID(Rock), Find_Cone(5, Angle(0, 0, -3, -4), 1));
+	Check((a->FindObject(Find_Exclude(a), corner) == b) == (wx && wy), "nested cone");
 	if (wx && wy)
 	{
 		Check(a->FindObject(Find_Exclude(a), Find_Distance(5), Find_ID(Rock)) == b, "corner search");
@@ -53,7 +56,18 @@ func Initialize()
 	visits = 0;
 	Check(ObjectCount(Find_ID(Rock), huge, visit) == 2 && visits == 2, "large rectangle");
 	visits = 0;
-	Check(GetLength(FindObjects(Find_ID(Rock), shapes, visit)) == 2 && visits == 2, "large shape query");
+	Check(ObjectCount(Find_ID(Rock), shapes, visit) == 2 && visits == 2, "shape count");
+	visits = 0;
+	var matches = FindObjects(Find_ID(Rock), shapes, visit);
+	Check(GetLength(matches) == 2 && visits == 2, "large shape query");
+	visits = 0;
+	Check(FindObject(Find_ID(Rock), shapes, visit) == matches[0] && visits == 1, "first shape stops early");
+	visits = 0;
+	var centers = FindObjects(Find_ID(Rock), huge, visit);
+	Check(GetLength(centers) == 2 && visits == 2, "center list");
+	visits = 0;
+	Check(FindObject(Find_ID(Rock), huge, visit) == centers[0] && visits == 1, "first center stops early");
+	Check(FindObject(Find_ID(Rock), huge, Sort_Distance(2, 2)) == a, "sorted center query");
 	visits = 0;
 	Check(FindObject(Find_ID(Rock), shapes, visit, Sort_Distance(2, 2)) == a && visits == 2, "large sorted query");
 	Check(ObjectCount(Find_ID(Rock), Find_Distance(1000000)) == 2, "large radius");
@@ -65,6 +79,12 @@ func Initialize()
 		b->SetPosition(w - 2, 2);
 		var c = CreateObject(Rock, 20, 2);
 		Check(a->FindObject(Find_Exclude(a), Find_ID(Rock), Sort_Distance()) == b, "nearest");
+		var farthest = Sort_Reverse(Sort_Multiple(Sort_Distance(), Sort_Distance(1, 0)));
+		Check(a->FindObject(Find_Exclude(a), Find_ID(Rock), farthest) == c, "nested distance sort");
+		// The short line across the seam hits b and misses c on the longer route.
+		var line = Find_OnLine(2, 2, w - 2, 2);
+		var hits = FindObjects(Find_ID(Rock), Find_Exclude(a), line);
+		Check(GetLength(hits) == 1 && hits[0] == b, "wrapped line");
 		Check(ObjectCount(Find_ID(Rock), Find_Distance(7, 2, 2), Find_InRect(w - 4, 0, 8, 5)) == 2, "intersection");
 		c->RemoveObject();
 	}

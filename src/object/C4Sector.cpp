@@ -17,7 +17,6 @@
 
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
-#include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "object/C4Sector.h"
 
@@ -58,13 +57,13 @@ void C4LSector::ClearObjects()
 
 /* sector map */
 
-void C4LSectors::Init(int iWdt, int iHgt)
+void C4LSectors::Init()
 {
 	// clear any previous initialization
 	Clear();
 	// store class members, calc size
-	Wdt = ((PxWdt=iWdt)-1)/C4LSectorWdt+1;
-	Hgt = ((PxHgt=iHgt)-1)/C4LSectorHgt+1;
+	Wdt = ((PxWdt=Landscape.GetWidth())-1)/C4LSectorWdt+1;
+	Hgt = ((PxHgt=Landscape.GetHeight())-1)/C4LSectorHgt+1;
 	// create sectors
 	Sectors = std::make_unique<C4LSector[]>(Size=Wdt*Hgt);
 	// init sectors
@@ -216,12 +215,12 @@ void C4LSectors::Dump()
 	              "Sector")).c_str());
 }
 
-bool C4LSectors::CheckSort()
+bool C4LSectors::CheckSort(C4ObjectList &objects)
 {
 	for (int cnt=0; cnt<Size; cnt++)
-		if (!Sectors[cnt].Objects.CheckSort(&C4Game::Active().Objects))
+		if (!Sectors[cnt].Objects.CheckSort(&objects))
 			return false;
-	if (!SectorOut.Objects.CheckSort(&C4Game::Active().Objects)) return false;
+	if (!SectorOut.Objects.CheckSort(&objects)) return false;
 	return true;
 }
 
@@ -253,7 +252,8 @@ void C4LArea::Set(C4LSectors *pSectors, const C4Rect &Rect)
 	Bounds(0, 0, pSectors->PxWdt, pSectors->PxHgt);
 	ClippedRect.Normalize();
 	gapX = gapY = {};
-	if (C4Landscape::HasActive() && C4Landscape::Active().Wraps())
+	const auto &land = pSectors->Landscape;
+	if (land.Wraps())
 	{
 		const auto span = [](C4WorldAxis axis, int &pos, int &size, int sector, Gap &gap)
 		{
@@ -273,7 +273,6 @@ void C4LArea::Set(C4LSectors *pSectors, const C4Rect &Rect)
 			pos = 0;
 			size = axis.period;
 		};
-		const auto &land = C4Landscape::Active();
 		span(land.XAxis, ClippedRect.x, ClippedRect.Wdt, C4LSectorWdt, gapX);
 		span(land.YAxis, ClippedRect.y, ClippedRect.Hgt, C4LSectorHgt, gapY);
 	}

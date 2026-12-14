@@ -744,20 +744,20 @@ std::string C4ObjectList::GetNameList(C4DefList &defs) const
 	return Buf;
 }
 
-bool C4ObjectList::ValidateOwners()
+bool C4ObjectList::ValidateOwners(const C4PlayerList &players)
 {
 	C4ObjectLink *link;
 	for (link = First; link; link = link->Next)
 	{
 		if (link->Obj->Status)
 		{
-			link->Obj->ValidateOwner();
+			link->Obj->ValidateOwner(players);
 		}
 	}
 	return true;
 }
 
-bool C4ObjectList::AssignInfo()
+bool C4ObjectList::AssignInfo(const C4PlayerList &players)
 {
 	// the list seems to be traced backwards here, to ensure crew objects are added in correct order
 	// (or semi-correct, because this will work only if the crew order matches the main object list order)
@@ -767,7 +767,7 @@ bool C4ObjectList::AssignInfo()
 	{
 		if (link->Obj->Status)
 		{
-			link->Obj->AssignInfo();
+			link->Obj->AssignInfo(players);
 		}
 	}
 	return true;
@@ -1010,25 +1010,6 @@ bool C4ObjectList::ShiftContents(C4Object *new_first_obj)
 	// Done, success
 	return true;
 }
-
-void C4ObjectList::DeleteObjects()
-{
-	// Delete links and objects
-	while (First)
-	{
-		C4Object *obj = First->Obj;
-		if (obj->Status)
-		{
-			C4Game::Active().ClearPointers(obj); // Clear pointers to removed objects that weren't deleted (game end or section change)
-		}
-		obj->Status = C4OS_DELETED;
-		Remove(obj);
-		delete obj;
-	}
-	// Reset mass
-	Mass = 0;
-}
-
 
 // -------------------------------------------------
 // C4ObjectListIterator

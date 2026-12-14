@@ -297,7 +297,7 @@ static bool FnCheckConstructionSite(C4PropList * _this, C4PropList * PropList, i
 	return ConstructionCheck(PropList, x, y);
 }
 
-std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool allow_sort, const C4Object *context)
+static std::unique_ptr<C4FindObject> CreateCriterionsFromPars(const C4Landscape &land, const C4PlayerList &players, C4Value *parameters, bool allow_sort, const C4Object *context)
 {
 	std::vector<std::unique_ptr<C4FindObject>> pFOs;
 	std::vector<std::unique_ptr<C4SortObject>> pSOs;
@@ -313,7 +313,7 @@ std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool
 		}
 		// Construct
 		std::unique_ptr<C4SortObject> pSO;
-		std::unique_ptr<C4FindObject> pFO = C4FindObject::CreateByValue(Data, allow_sort ? &pSO : nullptr, context, &has_layer_check);
+		std::unique_ptr<C4FindObject> pFO = C4FindObject::CreateByValue(land, players, Data, allow_sort ? &pSO : nullptr, context, &has_layer_check);
 		// Add FindObject
 		if (pFO)
 		{
@@ -356,7 +356,7 @@ std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool
 	}
 	else
 	{
-		pFO = std::make_unique<C4FindObjectAnd>(std::move(pFOs));
+		pFO = std::make_unique<C4FindObjectAnd>(land, std::move(pFOs));
 	}
 	if (pSO)
 	{
@@ -368,14 +368,16 @@ std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool
 static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
 {
 	// Create FindObject-structure
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, false, Object(_this));
+	auto &game = C4Game::Active();
+	auto &objects = game.Objects;
+	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(game.Landscape, game.Players, parameters, false, Object(_this));
 	// Error?
 	if (!pFO)
 	{
 		throw C4AulExecError("ObjectCount: No valid search criterions supplied");
 	}
 	// Search
-	int32_t count = pFO->Count(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
+	int32_t count = pFO->Count(objects);
 	// Free
 	pFO.reset();
 	// Return
@@ -385,14 +387,16 @@ static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
 static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
 {
 	// Create FindObject-structure
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, true, Object(_this));
+	auto &game = C4Game::Active();
+	auto &objects = game.Objects;
+	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(game.Landscape, game.Players, parameters, true, Object(_this));
 	// Error?
 	if (!pFO)
 	{
 		throw C4AulExecError("FindObject: No valid search criterions supplied");
 	}
 	// Search
-	C4Object *obj = pFO->Find(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
+	C4Object *obj = pFO->Find(objects);
 	// Free
 	pFO.reset();
 	// Return
@@ -402,14 +406,16 @@ static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
 static C4Value FnFindObjects(C4PropList * _this, C4Value *parameters)
 {
 	// Create FindObject-structure
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, true, Object(_this));
+	auto &game = C4Game::Active();
+	auto &objects = game.Objects;
+	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(game.Landscape, game.Players, parameters, true, Object(_this));
 	// Error?
 	if (!pFO)
 	{
 		throw C4AulExecError("FindObjects: No valid search criterions supplied");
 	}
 	// Search
-	C4ValueArray *results = pFO->FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
+	C4ValueArray *results = pFO->FindMany(objects);
 	// Free
 	pFO.reset();
 	// Return

@@ -550,12 +550,14 @@ void C4Landscape::ShakeFree(int32_t tx, int32_t ty, int32_t rad)
 C4ValueArray *C4Landscape::P::PrepareFreeShape(C4Rect &BoundingBox, C4Object *by_object)
 {
 	// Remember any in-earth objects in area
-	C4FindObjectInRect fo_inrect(BoundingBox);
+	auto &objects = C4Game::Active().Objects;
+	const auto &land = objects.Sectors.Landscape;
+	C4FindObjectInRect fo_inrect(land, BoundingBox);
 	C4FindObjectOCF fo_insolid(OCF_InSolid);
 	C4FindObjectLayer fo_layer(by_object ? by_object->Layer : nullptr);
 	C4FindObject *fo_list[] = { &fo_inrect, &fo_insolid, &fo_layer };
-	C4FindObjectAndStatic fo_srch(3, fo_list);
-	return fo_srch.FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
+	C4FindObjectAndStatic fo_srch(land, 3, fo_list);
+	return fo_srch.FindMany(objects);
 }
 
 void C4Landscape::P::PostFreeShape(C4ValueArray *dig_objects, C4Object *by_object)

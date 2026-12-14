@@ -38,7 +38,7 @@ The first observer creates a generation token. Copies observe the same token
 through weak references. A new generation cannot revive an old handle, even
 when the object is reactivated at the same address.
 
-`C4Game::ClearPointers` invalidates that generation after removing attached
+`C4Simulation::ClearPointers` invalidates that generation after removing attached
 messages, so their script values are released synchronously. Deactivation
 without pointer clearing preserves handles. Object teardown and deserialization
 also invalidate the token. The drag image and the drag source may be different
@@ -81,6 +81,96 @@ out of serialization, synchronization and replay data.
   or pass a null registry for standalone execution.
 - The caller of RegisterParentFolders supplies the operation for opening the
   outer group. Only the game needs to know about application search paths.
+
+## Definition loading
+
+The game creates a short-lived C4DefLoader for scenario startup, editor file
+drops and definition reloads. It supplies resource lookup, language, sound,
+scenario exclusions, file monitoring, progress reporting and a callback for
+additional system groups. The scenario root already has its system scripts
+loaded. Nested definition groups still load theirs after their children.
+
+C4DefLoadContext supplies the language, sound, mesh materials, shader files,
+configuration, script engine, string table and optional file monitor and image
+preloader for one synchronous operation. The map editor registers the map
+library with its own script engine and loads only its script. It does not need
+mesh resources or a substitute implementation of the game loader.
+
+C4DefList owns definitions, localized folder names and skeletons. A missing
+pack fails the current load, while a pack containing no definitions is valid.
+C4DefLoader rebuilds lookup tables and resolves skeletons after startup or
+a successful in-place reload. C4Game coordinates synchronization, live object
+updates, script relinking and recovery if a reload fails.
+
+Run `python3 tools/ci_script_inspection.py build` to check nested definitions,
+scenario exclusions, callback replacement, scenario reload, mesh materials
+and target window cleanup. Pass `build/client --mode hidden` to exercise
+attached particles in the graphical client.
+
+## Spatial queries
+
+C4Simulation constructs its landscape before its object collection. The
+sector index borrows that landscape for its lifetime and reads the dimensions
+when initialized. A scenario reload can change the wrapping periods without
+leaving cached values in the index.
+
+Build spatial predicates and distance sorts with the landscape from the
+object collection being searched. Nested conditions and sorts use that same
+reference. Sector selection, shape tests, and distance comparisons therefore
+agree on which edges wrap. The WorldWrap scenario exercises seam crossings,
+nested filters and sorts, and duplicate visits for multi-sector shapes.
+
+## Object removal
+
+C4GameObjects owns the active and inactive lists. Explicit activation and
+removal of an inactive object both restore membership in the main list.
+Only explicit activation refreshes graphics and calls OnSynchronized.
+
+AssignRemoval guards against reentry before running script callbacks. It
+clears references immediately and leaves the object in the main list until
+the simulation reaches a removal tick and the delay has elapsed. The
+collection then unlinks and deletes it without running cleanup callbacks again.
+
+During shutdown or a section change, live objects still need cleanup. The
+game supplies a synchronous callback when constructing the simulation.
+The collection invokes it before changing a live object's status. Section
+changes can retain the inactive list.
+
+C4Simulation coordinates script, player, transfer zone and object reference
+cleanup. C4ObjectPresentation supplies synchronous notifications to the host.
+Targeted messages must release script values before handles are invalidated.
+Sound cleanup precedes player cleanup, input and GUI cleanup follows it, and
+light removal runs after effects. The game adapter also handles initial
+audibility, attached particles and birthday notifications.
+
+Run `python3 tools/ci_savegame.py build` to exercise activation, inactive
+removal, and both deletion and ejection of contents before and after reload.
+
+## Player ownership and session services
+
+C4Simulation constructs its player list with the same object collection used
+for spatial queries. C4Game supplies the session parameters and a C4PlayerHost
+that outlive the simulation. Pass the roster explicitly to ownership changes,
+savegame repair and nested owner or controller filters. An unchanged owner
+can refresh the object's color while preserving its controller.
+
+On departure, broadcast RemovePlayer before selecting a successor. Prefer
+the first joined teammate. Otherwise the last eligible non-hostile player
+in roster order wins. Visit active objects before inactive objects.
+OnOwnerRemoved takes precedence over automatic transfer. Crew removal waits
+until the player is unlinked so relaunch scripts see the updated roster.
+Validate both object lists after deletion and before refreshing menus.
+
+C4GamePlayerHost handles local join requests, queued removals, round results,
+input, viewports, menus and temporary paths. Scenario replay status controls
+bulk saving. Control replay status governs retirement. Keep these checks
+separate. ValidPlr and Hostile still use the active game for legacy callers,
+and individual C4Player methods still rely on session services.
+
+Run `python3 tools/ci_savegame.py build` for controller persistence and
+ownership transfer on both sides of a reload. Run
+`python3 tools/ci_network.py build` for client departure and joining a
+running game.
 
 ## Verify the archive order
 

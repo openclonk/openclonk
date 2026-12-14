@@ -97,9 +97,9 @@ public:
 
 	bool LoadBitmap(C4Group &hGroup, const char *szFilenamePNG, const char *szOverlayPNG, const char *szNormal, bool fColorByOwner); // load specified graphics from group
 	bool LoadBitmaps(C4Group &hGroup, bool fColorByOwner); // load graphics from group
-	bool LoadMesh(C4Group &hGroup, const char* szFilename, StdMeshSkeletonLoader& loader);
+	bool LoadMesh(C4Group &hGroup, const char* szFilename, StdMeshSkeletonLoader& loader, class StdMeshMatManager &materials);
 	bool LoadSkeleton(C4Group &hGroup, const char* szFilename, StdMeshSkeletonLoader& loader);
-	bool Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fColorByOwner); // load graphics from group
+	bool Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, StdMeshMatManager &materials, bool fColorByOwner); // load graphics from group
 	C4DefGraphics *Get(const char *szGrpName); // get graphics by name
 	void Clear(); // clear fields; delete additional graphics
 	bool IsMesh() const { return Type == TYPE_Mesh; }
@@ -156,7 +156,7 @@ private:
 class C4DefGraphicsPtrBackup
 {
 public:
-	C4DefGraphicsPtrBackup();
+	C4DefGraphicsPtrBackup(StdMeshMatManager &materials, StdMeshSkeletonLoader &skeletons);
 	~C4DefGraphicsPtrBackup();
 
 	// Add a def graphics to the list of graphics to be updated.
@@ -171,6 +171,7 @@ public:
 private:
 	void UpdateMesh(StdMeshInstance* instance);
 
+	StdMeshMatManager &materials;
 	StdMeshMaterialUpdate MeshMaterialUpdate; // Backup of dead mesh materials
 	StdMeshAnimationUpdate MeshAnimationUpdate; // Backup of animation names in the animation tree
 

@@ -103,10 +103,10 @@ IMPLEMENT_LOGF(LogSilentF)
 
 /* Minimal C4Def / C4DefList implementation for Library_Map */
 
-C4Def::C4Def() : Script(), C4PropListStatic(C4AulScriptEngine::Active().GetPropList(), nullptr, nullptr)
+C4Def::C4Def(C4AulScriptEngine &engine) : C4PropListStatic(engine.GetPropList(), nullptr, nullptr)
 {
 	Script.SetDef(this);
-	assert(C4AulScriptEngine::Active().GetPropList());
+	assert(engine.GetPropList());
 	Graphics.pDef = this;
 	Next = nullptr;
 	Script.Clear();
@@ -176,14 +176,6 @@ bool C4DefList::Add(C4Def *def, bool /*fOverload*/)
 	def->Next = FirstDef;
 	FirstDef = def;
 	return true;
-}
-
-bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader & /*loader*/, uint32_t /*dwLoadWhat*/, const char * /*szLanguage*/, C4SoundSystem * /*pSoundSystem*/, C4DefGraphicsPtrBackup *)
-{
-	C4AulScriptEngine::Active().RegisterGlobalConstant(id.ToString(), C4VPropList(this));
-	ParentKeyName = C4StringTable::Active().RegString(id.ToString());
-	Script.Reg2List(&C4AulScriptEngine::Active());
-	return Script.Load(hGroup, "Script.c", nullptr, nullptr);
 }
 
 /* Minimal C4Landscape implementation for mape */

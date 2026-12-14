@@ -209,7 +209,46 @@ def check_object_references(server):
 		          'f44:script:var parent = CreateObject(Clonk, 100, 100), child = CreateObject(Clonk, 110, 110); '
 		          'var id = parent->AttachMesh(child, "Master", "Master"); if (id == nil) return; '
 		          'child->RemoveObject(); if (!parent->DetachMesh(id)) Log("Mesh detached")\n')
-		args = ['--seed=42', '--quit-after-frames=45', '--debug-actions=@' + actions]
+		# Explicit activation calls OnSynchronized. Removing an inactive object
+		# rejoins the main list only for delayed deletion and clears contents now.
+		check += ('f45:script:var item = CreateObject(Rock, 100, 100); item.lifecycle_probe = true; '
+		          'item->SetObjectStatus(C4OS_INACTIVE); '
+		          'if (FindObject(Find_Property("lifecycle_probe"))) return; '
+		          'item->SetObjectStatus(C4OS_NORMAL); '
+		          'if (FindObject(Find_Property("lifecycle_probe")) != item) return; '
+		          'item->SetObjectStatus(C4OS_INACTIVE); item->RemoveObject(); '
+		          'if (!item && !FindObject(Find_Property("lifecycle_probe"))) Log("Inactive removal verified")\n'
+		          'f46:script:var box = CreateObject(Lorry, 100, 100), child = box->CreateContents(Rock); '
+		          'if (!child) return; box->SetObjectStatus(C4OS_INACTIVE); box->RemoveObject(); '
+		          'if (box || child) return; box = CreateObject(Lorry, 100, 100); '
+		          'child = box->CreateContents(Rock); box->RemoveObject(true); '
+		          'if (!box && child && !child->Contained()) Log("Removal contents verified")\n')
+		# Save an explicit controller override. Reassigning the same owner
+		# must preserve it, while a genuine ownership change resets it.
+		setup += ('f11:script:var p = GetPlayerByIndex(0, C4PT_Script); '
+		          'var item = CreateObject(Rock, 100, 100, p); item.owner_probe = true; '
+		          'item->SetController(NO_OWNER)\n')
+		check += ('f47:script:var p = GetPlayerByIndex(0, C4PT_Script); '
+		          'var item = FindObject(Find_Property("owner_probe"), Find_And(Find_Owner(p), Find_Controller(NO_OWNER))); '
+		          'if (!item || !item->SetOwner(p) || item->GetController() != NO_OWNER) return; '
+		          'if (item->SetOwner(99999) || item->SetController(99999) || item->GetOwner() != p) return; '
+		          'if (!item->SetOwner(NO_OWNER) || !item->SetOwner(p) || item->GetController() != p) return; '
+		          'Log("Ownership verified")\n')
+		# ProfileSlice already has a script player. Add an ally and a departing
+		# player, then let the normal control queue handle joins and removal.
+		check += ('f48:script:CreateScriptPlayer("Ally", 0xabcdef, nil, CSPF_NoEliminationCheck); '
+		          'CreateScriptPlayer("Leaving", 0x123456, nil, CSPF_NoEliminationCheck)\n'
+		          'f60:script:var p = GetPlayerByIndex(2, C4PT_Script); if (p == NO_OWNER) return; '
+		          'for (var i = 0; i < GetPlayerCount(); ++i) { var other = GetPlayerByIndex(i); '
+		          'if (other != p) { SetHostility(p, other, false, true); SetHostility(other, p, false, true); } } '
+		          'var item = CreateObject(Rock, 100, 100, p); item.transfer_probe = true; '
+		          'item.sleeping = CreateObject(Rock, 120, 100, p); item.sleeping->SetObjectStatus(C4OS_INACTIVE, false); '
+		          'EliminatePlayer(p, true)\n'
+		          'f72:script:var item = FindObject(Find_Property("transfer_probe")), ally = GetPlayerByIndex(1, C4PT_Script); '
+		          'if (!item || GetPlayerCount(C4PT_Script) != 2 || item->GetOwner() != ally || item->GetController() != ally) return; '
+		          'item.sleeping->SetObjectStatus(C4OS_NORMAL); '
+		          'if (item.sleeping->GetOwner() == ally && item.sleeping->GetController() == ally) Log("Owner transfer verified")\n')
+		args = ['--seed=42', '--quit-after-frames=74', '--debug-actions=@' + actions]
 		for name, script, extra in [
 			('commands-saving', setup + check, ['--save-at-frame=30:' + save, SCENARIO]),
 			('commands-resumed', check, [save]),
@@ -221,13 +260,14 @@ def check_object_references(server):
 			lines = {re.sub(r'^\[[\d:]+\] ', '', line) for line in text.splitlines()}
 			expected = {'Command references verified', 'Command callbacks verified',
 			            'Mesh source removed', 'Direct references cleared', 'Mesh animation stopped',
-			            'Overlay removed', 'Mesh detached'}
+			            'Overlay removed', 'Mesh detached', 'Inactive removal verified', 'Removal contents verified',
+			            'Ownership verified', 'Owner transfer verified'}
 			missing = expected - lines
 			if marker not in text:
 				missing.add(marker)
 			if missing or ERROR_LINE.search(text):
 				raise SystemExit(f'{name} failed, missing {sorted(missing)}\n' + text[-2000:])
-		print('Command, action, layer and mesh references across save/load - ok')
+		print('Object removal, ownership transfer and command, action, layer and mesh references across save/load - ok')
 	finally:
 		shutil.rmtree(userdata, ignore_errors=True)
 

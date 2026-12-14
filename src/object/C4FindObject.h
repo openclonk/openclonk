@@ -22,6 +22,9 @@
 #include <memory>
 #include <vector>
 
+class C4GameObjects;
+class C4Landscape;
+
 // Condition map
 enum C4FindObjectCondID
 {
@@ -80,15 +83,11 @@ public:
 	C4FindObject() = default;
 	virtual ~C4FindObject();
 
-	static std::unique_ptr<C4FindObject> CreateByValue(const C4Value &Data, std::unique_ptr<C4SortObject> *ppSortObj=nullptr, const C4Object *context=nullptr, bool *has_layer_check=nullptr); // createFindObject or SortObject - if ppSortObj==nullptr, SortObject is not allowed
+	static std::unique_ptr<C4FindObject> CreateByValue(const C4Landscape &land, const C4PlayerList &players, const C4Value &Data, std::unique_ptr<C4SortObject> *ppSortObj=nullptr, const C4Object *context=nullptr, bool *has_layer_check=nullptr); // createFindObject or SortObject - if ppSortObj==nullptr, SortObject is not allowed
 
-	int32_t Count(const C4ObjectList &Objs); // Counts objects for which the condition is true
-	C4Object *Find(const C4ObjectList &Objs); // Returns first object for which the condition is true
-	C4ValueArray *FindMany(const C4ObjectList &Objs); // Returns all objects for which the condition is true
-
-	int32_t Count(const C4ObjectList &Objs, const C4LSectors &Sct); // Counts objects for which the condition is true
-	C4Object *Find(const C4ObjectList &Objs, const C4LSectors &Sct);  // Returns first object for which the condition is true
-	C4ValueArray *FindMany(const C4ObjectList &Objs, const C4LSectors &Sct); // Returns all objects for which the condition is true
+	int32_t Count(C4GameObjects &objects);
+	C4Object *Find(C4GameObjects &objects);
+	C4ValueArray *FindMany(C4GameObjects &objects); // Caller owns the result.
 
 	void SetSort(std::unique_ptr<C4SortObject> pToSort);
 
@@ -101,6 +100,8 @@ protected:
 	virtual bool IsEnsured() { return false; }
 
 private:
+	template<typename Visitor> void VisitLists(C4GameObjects &objects, Visitor visit);
+	bool Matches(C4Object *obj, uint32_t marker);
 	void CheckObjectStatus(C4ValueArray *pArray);
 };
 
@@ -121,7 +122,7 @@ protected:
 class C4FindObjectAnd : public C4FindObject
 {
 public:
-	C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> conds);
+	C4FindObjectAnd(const C4Landscape &land, std::vector<std::unique_ptr<C4FindObject>> conds);
 private:
 	int32_t iCnt;
 	std::vector<std::unique_ptr<C4FindObject>> ppConds; bool fUseShapes;
@@ -139,8 +140,8 @@ protected:
 class C4FindObjectAndStatic : public C4FindObjectAnd
 {
 public:
-	C4FindObjectAndStatic(int32_t iCnt, C4FindObject **ppConds)
-		: C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>>(ppConds, ppConds + iCnt)) {}
+	C4FindObjectAndStatic(const C4Landscape &land, int32_t iCnt, C4FindObject **ppConds)
+		: C4FindObjectAnd(land, std::vector<std::unique_ptr<C4FindObject>>(ppConds, ppConds + iCnt)) {}
 	~C4FindObjectAndStatic() override {ForgetConditions(); }
 };
 
@@ -187,9 +188,10 @@ protected:
 class C4FindObjectInRect : public C4FindObject
 {
 public:
-	C4FindObjectInRect(const C4Rect &rect)
-			: rect(rect) { }
+	C4FindObjectInRect(const C4Landscape &land, const C4Rect &rect)
+			: land(land), rect(rect) { }
 private:
+	const C4Landscape &land;
 	C4Rect rect;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -200,9 +202,10 @@ protected:
 class C4FindObjectAtPoint : public C4FindObject
 {
 public:
-	C4FindObjectAtPoint(int32_t x, int32_t y)
-			: bounds(x, y, 1, 1) { }
+	C4FindObjectAtPoint(const C4Landscape &land, int32_t x, int32_t y)
+			: land(land), bounds(x, y, 1, 1) { }
 private:
+	const C4Landscape &land;
 	C4Rect bounds;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -213,9 +216,10 @@ protected:
 class C4FindObjectAtRect : public C4FindObject
 {
 public:
-	C4FindObjectAtRect(int32_t x, int32_t y, int32_t wdt, int32_t hgt)
-			: bounds(x, y, wdt, hgt) { }
+	C4FindObjectAtRect(const C4Landscape &land, int32_t x, int32_t y, int32_t wdt, int32_t hgt)
+			: land(land), bounds(x, y, wdt, hgt) { }
 private:
+	const C4Landscape &land;
 	C4Rect bounds;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -226,9 +230,10 @@ protected:
 class C4FindObjectOnLine : public C4FindObject
 {
 public:
-	C4FindObjectOnLine(int32_t x, int32_t y, int32_t x2, int32_t y2)
-			: x(x), y(y), x2(x2), y2(y2), bounds(x, y, 1, 1) { bounds.Add(C4Rect(x2, y2, 1,1)); }
+	C4FindObjectOnLine(const C4Landscape &land, int32_t x, int32_t y, int32_t x2, int32_t y2)
+			: land(land), x(x), y(y), x2(x2), y2(y2), bounds(x, y, 1, 1) { bounds.Add(C4Rect(x2, y2, 1,1)); }
 private:
+	const C4Landscape &land;
 	int32_t x, y, x2, y2;
 	C4Rect bounds;
 protected:
@@ -240,9 +245,10 @@ protected:
 class C4FindObjectDistance : public C4FindObject
 {
 public:
-	C4FindObjectDistance(int32_t x, int32_t y, int32_t r)
-			: x(x), y(y), r2(int64_t(r) * r), bounds(x-r, y-r, 2*r+1, 2*r+1) { }
+	C4FindObjectDistance(const C4Landscape &land, int32_t x, int32_t y, int32_t r)
+			: land(land), x(x), y(y), r2(int64_t(r) * r), bounds(x-r, y-r, 2*r+1, 2*r+1) { }
 private:
+	const C4Landscape &land;
 	int32_t x, y;
 	int64_t r2;
 	C4Rect bounds;
@@ -254,9 +260,10 @@ protected:
 class C4FindObjectCone : public C4FindObject
 {
 public:
-	C4FindObjectCone(int32_t x, int32_t y, int32_t r, int32_t angle, int32_t width, int32_t prec = 1)
-			: x(x), y(y), r2(int64_t(r) * r), cone_angle(angle % (360 * prec)), cone_width(width), prec_angle(prec), bounds(x - r, y - r, 2 * r + 1, 2 * r + 1) { }
+	C4FindObjectCone(const C4Landscape &land, int32_t x, int32_t y, int32_t r, int32_t angle, int32_t width, int32_t prec = 1)
+			: land(land), x(x), y(y), r2(int64_t(r) * r), cone_angle(angle % (360 * prec)), cone_width(width), prec_angle(prec), bounds(x - r, y - r, 2 * r + 1, 2 * r + 1) { }
 private:
+	const C4Landscape &land;
 	int32_t x, y;
 	int64_t r2;
 	int32_t cone_angle, cone_width, prec_angle;
@@ -347,9 +354,10 @@ protected:
 class C4FindObjectOwner : public C4FindObject
 {
 public:
-	C4FindObjectOwner(int32_t iOwner)
-			: iOwner(iOwner) { }
+	C4FindObjectOwner(const C4PlayerList &players, int32_t iOwner)
+			: players(players), iOwner(iOwner) { }
 private:
+	const C4PlayerList &players;
 	int32_t iOwner;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -359,9 +367,10 @@ protected:
 class C4FindObjectController : public C4FindObject
 {
 public:
-	C4FindObjectController(int32_t controller)
-			: controller(controller) { }
+	C4FindObjectController(const C4PlayerList &players, int32_t controller)
+			: players(players), controller(controller) { }
 private:
+	const C4PlayerList &players;
 	int32_t controller;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -433,8 +442,8 @@ public:
 	virtual int32_t CompareCache(int32_t iObj1, int32_t iObj2, C4Object *pObj1, C4Object *pObj2) { return Compare(pObj1, pObj2); }
 
 public:
-	static std::unique_ptr<C4SortObject> CreateByValue(const C4Value &Data, const C4Object *context=nullptr);
-	static std::unique_ptr<C4SortObject> CreateByValue(int32_t iType, const C4ValueArray &Data, const C4Object *context=nullptr);
+	static std::unique_ptr<C4SortObject> CreateByValue(const C4Landscape &land, const C4Value &Data, const C4Object *context=nullptr);
+	static std::unique_ptr<C4SortObject> CreateByValue(const C4Landscape &land, int32_t iType, const C4ValueArray &Data, const C4Object *context=nullptr);
 
 	void SortObjects(C4ValueArray *pArray);
 };
@@ -492,9 +501,10 @@ protected:
 class C4SortObjectDistance : public C4SortObjectByValue // sort by distance from point x/y
 {
 public:
-	C4SortObjectDistance(int iX, int iY)
-			: C4SortObjectByValue(), iX(iX), iY(iY) {}
+	C4SortObjectDistance(const C4Landscape &land, int iX, int iY)
+			: land(land), iX(iX), iY(iY) {}
 private:
+	const C4Landscape &land;
 	int iX, iY;
 
 protected:

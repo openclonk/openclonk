@@ -259,13 +259,13 @@ public:
 
 	void Clear();
 	void ClearInfo(C4ObjectInfo *pInfo);
-	bool AssignInfo();
-	bool ValidateOwner();
+	bool AssignInfo(const C4PlayerList &players);
+	bool ValidateOwner(const C4PlayerList &players);
 	bool AssignLightRange();
 	void DrawPicture(C4Facet &cgo, bool fSelected=false, C4DrawTransform* transform=nullptr);
 	void Picture2Facet(C4FacetSurface &cgo); // set picture to facet, or create facet in current size and draw if specific states are being needed
 	void Default();
-	bool Init(C4PropList *ndef, C4Object *pCreator,
+	bool Init(class C4ObjectPresentation &presentation, const C4PlayerList &players, C4PropList *ndef, C4Object *pCreator,
 	          int32_t owner, C4ObjectInfo *info,
 	          int32_t nx, int32_t ny, int32_t nr,
 	          C4Real nxdir, C4Real nydir, C4Real nrdir, int32_t iController);
@@ -370,7 +370,7 @@ public:
 	std::string GetDataString();
 	void SetName (const char *NewName = nullptr) override;
 	int32_t GetValue(C4Object *pInBase, int32_t iForPlayer);
-	bool SetOwner(int32_t iOwner);
+	bool SetOwner(int32_t iOwner, const C4PlayerList &players);
 	bool SetLightRange(int32_t iToRange, int32_t iToFadeoutRange);
 	uint32_t GetLightColor() const { return lightColor; }
 	bool SetLightColor(uint32_t iValue);
@@ -459,7 +459,8 @@ public:
 	C4ObjectHandle GetHandle() { return Status ? handles.Bind(*this) : C4ObjectHandle{}; }
 
 private:
-	friend class C4Game;
+	friend class C4Simulation;
+	friend class C4GameObjects;
 	C4ObjectHandle::Source handles; // NoSave, allocated lazily for observed objects
 };
 

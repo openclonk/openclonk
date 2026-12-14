@@ -19,7 +19,6 @@
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
-#include "game/C4Game.h"
 #include "object/C4GameObjects.h"
 
 #include "control/C4Record.h"
@@ -32,7 +31,8 @@
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
 
-C4GameObjects::C4GameObjects()
+C4GameObjects::C4GameObjects(const C4Landscape &landscape, ClearPointersCallback clear_pointers)
+	: clear_pointers(std::move(clear_pointers)), Sectors(landscape)
 {
 	Default();
 }
@@ -49,10 +49,10 @@ void C4GameObjects::Default()
 	ForeObjects.Default();
 }
 
-void C4GameObjects::Init(int32_t width, int32_t height)
+void C4GameObjects::Init()
 {
 	// Init sectors
-	Sectors.Init(width, height);
+	Sectors.Init();
 }
 
 bool C4GameObjects::Add(C4Object *object)
@@ -91,7 +91,28 @@ bool C4GameObjects::Remove(C4Object *object)
 	return C4ObjectList::Remove(object);
 }
 
-void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
+// Shared by explicit activation and removal of an inactive object. Removal
+// must rejoin the main list without invoking OnSynchronized or updating graphics.
+void C4GameObjects::Reactivate(C4Object *object)
+{
+	InactiveObjects.Remove(object);
+	object->Status = C4OS_NORMAL;
+	Add(object);
+}
+
+void C4GameObjects::ClearObjectReferences(C4Object *target)
+{
+	// AssignRemoval already cleared script values and object handles. Live
+	// objects, direct references and outstanding containment still need a sweep.
+	if (!target->Status && !target->mayHaveDirectReferences && !target->Contained && !target->Contents.First)
+		return;
+
+	// C4ObjectList::ClearPointers would also unlink the target prematurely.
+	for (C4Object *object : *this) object->ClearPointers(target);
+	for (C4Object *object : InactiveObjects) object->ClearPointers(target);
+}
+
+void C4GameObjects::CrossCheck(bool collection_tick) // Every Tick1 by ExecObjects
 {
 	// Reverse area check: Checks for all <ball> at <goal>
 	// Using a sports metaphor here, because that is easier to visualize when reading the code
@@ -103,7 +124,7 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 	// Only those objects that have one of the required OCFs can cause a collision/collection
 	uint32_t ball_required_ocf = OCF_None | OCF_HitSpeed2;
 	// Fewer checks for collection
-	if (!C4Game::Active().iTick3)
+	if (collection_tick)
 	{
 		ball_required_ocf |= OCF_Carryable;
 	}
@@ -124,8 +145,8 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 					&& (ball->OCF & ball_required_ocf) // it must have either of the required OFCs,
 					&& (goal->Layer == ball->Layer)    // and must be in the correct layer
 					// TODO: Instead of a custom check, use C4Rect::Contains with the correct coordinates
-					&&  Inside<int32_t>(C4Landscape::Active().XAxis.Delta(goal->GetX(), ball->GetX()) - goal->Shape.x, 0, goal->Shape.Wdt - 1)
-					&&  Inside<int32_t>(C4Landscape::Active().YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Shape.y, 0, goal->Shape.Hgt - 1))
+					&&  Inside<int32_t>(Sectors.Landscape.XAxis.Delta(goal->GetX(), ball->GetX()) - goal->Shape.x, 0, goal->Shape.Wdt - 1)
+					&&  Inside<int32_t>(Sectors.Landscape.YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Shape.y, 0, goal->Shape.Hgt - 1))
 					{
 						// Handle cross check only once
 						if (ball->Marker == Marker)
@@ -166,7 +187,7 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 								int min_mass = 50;
 								int goal_mass = std::max<int32_t>(goal->Mass, min_mass);
 								C4PropList* pActionDef = goal->GetAction();
-								if (!C4Game::Active().iTick3 || (pActionDef && pActionDef->GetPropertyP(P_Procedure) != DFA_FLIGHT))
+								if (collection_tick || (pActionDef && pActionDef->GetPropertyP(P_Procedure) != DFA_FLIGHT))
 								{
 									goal->Fling(ball->xdir * min_mass / goal_mass, -Abs(ball->ydir / 2) * min_mass / goal_mass, false);
 								}
@@ -193,8 +214,8 @@ void C4GameObjects::CrossCheck() // Every Tick1 by ExecObjects
 						if ((goal->OCF & OCF_Collection) // <goal> has a collection area?
 						&&  (ball->OCF & OCF_Carryable)  // <ball> can be collected?
 						// TODO: Instead of a custom check, use C4Rect::Contains with the correct coordinates
-						&&  Inside<int32_t>(C4Landscape::Active().XAxis.Delta(goal->GetX(), ball->GetX()) - goal->Def->Collection.x, 0, goal->Def->Collection.Wdt - 1)
-						&&  Inside<int32_t>(C4Landscape::Active().YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Def->Collection.y, 0, goal->Def->Collection.Hgt - 1))
+						&&  Inside<int32_t>(Sectors.Landscape.XAxis.Delta(goal->GetX(), ball->GetX()) - goal->Def->Collection.x, 0, goal->Def->Collection.Wdt - 1)
+						&&  Inside<int32_t>(Sectors.Landscape.YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Def->Collection.y, 0, goal->Def->Collection.Hgt - 1))
 						{
 							goal->Collect(ball);
 							// <goal> might have been tampered with
@@ -252,14 +273,42 @@ void C4GameObjects::UpdateSolidMasks()
 	}
 }
 
+// AssignRemoval has already cleared references to the deleted objects.
+void C4GameObjects::RemoveDeletedObjects()
+{
+	for (C4Object *obj : *this)
+	{
+		if (!obj->Status && (obj->RemovalDelay == 0))
+		{
+			Remove(obj);
+			delete obj;
+		}
+	}
+}
+
+// Section changes and shutdown also dispose of live objects. Clear their
+// external references before changing status, then unlink before destruction.
+void C4GameObjects::DeleteList(C4ObjectList &list)
+{
+	while (list.First)
+	{
+		auto *object = list.First->Obj;
+		if (object->Status) clear_pointers(object);
+		object->Status = C4OS_DELETED;
+		list.Remove(object);
+		delete object;
+	}
+	list.Mass = 0;
+}
+
 void C4GameObjects::DeleteObjects(bool delete_inactive_objects)
 {
-	C4ObjectList::DeleteObjects();
+	DeleteList(*this);
 	Sectors.ClearObjects();
 	ForeObjects.Clear();
 	if (delete_inactive_objects)
 	{
-		InactiveObjects.DeleteObjects();
+		DeleteList(InactiveObjects);
 	}
 }
 
@@ -545,32 +594,32 @@ void C4GameObjects::ResortUnsorted()
 			if (!Add(object))
 			{
 				// readd failed: Better kill object to prevent leaking...
-				C4Game::Active().ClearPointers(object);
+				clear_pointers(object);
 				delete object;
 			}
 		}
 	}
 }
 
-bool C4GameObjects::ValidateOwners()
+bool C4GameObjects::ValidateOwners(const C4PlayerList &players)
 {
 	// Validate in sublists
 	// Note: Both functions need to be called,
 	// before the evaluation. Do not call foo() && bar()
 	// because then only foo() will be evaluated.
-	bool object_list_valid = C4ObjectList::ValidateOwners();
-	bool inactive_objects_valid = InactiveObjects.ValidateOwners();
+	bool object_list_valid = C4ObjectList::ValidateOwners(players);
+	bool inactive_objects_valid = InactiveObjects.ValidateOwners(players);
 	return object_list_valid && inactive_objects_valid;
 }
 
-bool C4GameObjects::AssignInfo()
+bool C4GameObjects::AssignInfo(const C4PlayerList &players)
 {
 	// Assign in sublists
 	// Note: Both functions need to be called,
 	// before the evaluation. Do not call foo() && bar()
 	// because then only foo() will be evaluated.
-	bool object_list_assigned = C4ObjectList::AssignInfo();
-	bool inactive_objects_assigned = InactiveObjects.AssignInfo();
+	bool object_list_assigned = C4ObjectList::AssignInfo(players);
+	bool inactive_objects_assigned = InactiveObjects.AssignInfo(players);
 	return object_list_assigned && inactive_objects_assigned;
 }
 

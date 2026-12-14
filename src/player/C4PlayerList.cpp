@@ -19,25 +19,22 @@
 
 #include "C4Include.h"
 #include "game/C4GameScript.h"
-#include "game/C4Application.h"
-#include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4PlayerHost.h"
+#include "control/C4GameParameters.h"
 #include "c4group/C4Language.h"
 #include "player/C4PlayerList.h"
 
 #include "c4group/C4Components.h"
-#include "control/C4GameControl.h"
-#include "control/C4RoundResults.h"
-#include "editor/C4Console.h"
-#include "game/C4FullScreen.h"
-#include "game/C4Viewport.h"
 #include "lib/StdColors.h"
 #include "network/C4League.h"
+#include "object/C4Def.h"
 #include "object/C4GameObjects.h"
 #include "object/C4Object.h"
 #include "player/C4Player.h"
 
-C4PlayerList::C4PlayerList()
+C4PlayerList::C4PlayerList(C4GameObjects &objects, C4GameParameters &parameters, C4PlayerHost &host)
+	: objects(objects), parameters(parameters), host(host)
 {
 	Default();
 }
@@ -80,10 +77,7 @@ void C4PlayerList::ClearPointers(C4Object *pObj)
 
 bool C4PlayerList::Valid(int iPlayer) const
 {
-	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->Number==iPlayer)
-			return true;
-	return false;
+	return Get(iPlayer) != nullptr;
 }
 
 bool C4PlayerList::Hostile(int iPlayer1, int iPlayer2) const
@@ -210,6 +204,51 @@ int C4PlayerList::GetFreeNumber() const
 	return iNumber;
 }
 
+int32_t C4PlayerList::FindNewOwner(const C4Player &leaving) const
+{
+	if (leaving.Team)
+	{
+		if (auto *team = parameters.Teams.GetTeamByID(leaving.Team))
+			for (int32_t i = 0; i < team->GetPlayerCount(); ++i)
+			{
+				const auto id = team->GetIndexedPlayer(i);
+				if (!id || id == leaving.ID) continue;
+				auto *info = parameters.PlayerInfos.GetPlayerInfoByID(id);
+				if (!info || !info->IsJoined()) continue;
+				if (info->GetInGameNumber() != NO_OWNER) return info->GetInGameNumber();
+				break;
+			}
+	}
+
+	// Without a teammate, the last eligible ally in roster order wins.
+	int32_t owner = NO_OWNER;
+	for (C4Player *other = First; other; other = other->Next)
+		if (other != &leaving && !other->Eliminated && !Hostile(other->Number, leaving.Number))
+			owner = other->Number;
+	return owner;
+}
+
+void C4PlayerList::NotifyOwnedObjects(C4Player &leaving)
+{
+	const int32_t owner = FindNewOwner(leaving);
+	for (C4ObjectList *list : {static_cast<C4ObjectList *>(&objects), &objects.InactiveObjects})
+	{
+		for (C4Object *obj : *list)
+		{
+			if (!obj->Status || obj->Owner != leaving.Number) continue;
+			if (auto *callback = obj->GetFunc(PSF_OnOwnerRemoved))
+			{
+				C4AulParSet pars(owner);
+				callback->Exec(obj, &pars);
+			}
+			// Crew removal happens after unlinking for relaunch scripts.
+			// StaticBack includes internal objects such as team accounts.
+			else if (!leaving.Crew.IsContained(obj) && !(obj->Category & C4D_StaticBack))
+				obj->SetOwner(owner, *this);
+		}
+	}
+}
+
 bool C4PlayerList::Remove(int iPlayer, bool fDisconnect, bool fNoCalls)
 {
 	return Remove(Get(iPlayer), fDisconnect, fNoCalls);
@@ -218,7 +257,7 @@ bool C4PlayerList::Remove(int iPlayer, bool fDisconnect, bool fNoCalls)
 bool C4PlayerList::RemoveUnjoined(int32_t iPlayer)
 {
 	// Savegame resume missing player: Remove player objects only
-	for (C4Object *pObj : C4Game::Active().Objects)
+	for (C4Object *pObj : objects)
 		if (pObj->Status)
 			if (pObj->IsPlayerObject(iPlayer))
 				pObj->AssignRemoval(true);
@@ -231,15 +270,15 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 
 	// inform script
 	if (!fNoCalls)
-		C4Game::Active().GRBroadcast(PSF_RemovePlayer, &C4AulParSet(pPlr->Number, pPlr->Team));
+		host.BroadcastRemoval(pPlr->Number, pPlr->Team);
 
 	// Transfer ownership of other objects to team members
-	if (!fNoCalls) pPlr->NotifyOwnedObjects();
+	if (!fNoCalls) NotifyOwnedObjects(*pPlr);
 
 	// NET2: update player info list
 	if (pPlr->ID)
 	{
-		C4PlayerInfo *pInfo = C4Game::Active().PlayerInfos.GetPlayerInfoByID(pPlr->ID);
+		C4PlayerInfo *pInfo = parameters.PlayerInfos.GetPlayerInfoByID(pPlr->ID);
 		if (pInfo)
 		{
 			pInfo->SetRemoved();
@@ -247,34 +286,32 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 				pInfo->SetDisconnected();
 		}
 		// if player wasn't evaluated, store round results anyway
-		if (!pPlr->Evaluated) C4Game::Active().RoundResults.EvaluatePlayer(pPlr);
+		if (!pPlr->Evaluated) host.EvaluatePlayer(*pPlr);
 	}
 
 	C4Player *pPrev=First;
 	while (pPrev && pPrev->Next!=pPlr) pPrev=pPrev->Next;
 	if (pPrev) pPrev->Next=pPlr->Next;
 	else First=pPlr->Next;
-	C4Game::Active().MultiMouse.PlayerRemoved(pPlr->ID);
+	host.PlayerUnlinked(pPlr->ID);
 
 	// Remove eliminated crew
 	if (!fNoCalls) pPlr->RemoveCrewObjects();
 
 	// Clear object info pointers
-	pPlr->CrewInfoList.DetachFromObjects();
+	pPlr->CrewInfoList.DetachFromObjects(objects);
 
 	// Clear viewports
-	C4Application::Instance().Viewports.CloseViewport(pPlr->Number, fNoCalls);
-	// Check fullscreen viewports
-	C4Application::Instance().FullScreen.ViewportCheck();
+	host.CloseViewports(pPlr->Number, fNoCalls);
 
 	// Remove player
 	delete pPlr;
 
 	// Validate object owners
-	C4Game::Active().Objects.ValidateOwners();
+	objects.ValidateOwners(*this);
 
 	// Update console
-	C4Application::Instance().Console.UpdateMenus();
+	host.RefreshMenus();
 	return true;
 }
 
@@ -291,9 +328,9 @@ C4Player* C4PlayerList::Join(const char *szFilename, bool fScenarioInit, int iAt
 
 	// Too many players
 	if (true) // replay needs to check, too!
-		if (GetCount()+1>C4Game::Active().Parameters.MaxPlayers)
+		if (GetCount()+1>parameters.MaxPlayers)
 		{
-			LogF(LoadResStr("IDS_PRC_TOOMANYPLRS"),C4Game::Active().Parameters.MaxPlayers);
+			LogF(LoadResStr("IDS_PRC_TOOMANYPLRS"),parameters.MaxPlayers);
 			return nullptr;
 		}
 
@@ -320,15 +357,7 @@ C4Player* C4PlayerList::Join(const char *szFilename, bool fScenarioInit, int iAt
 // Join players (via network/ctrl queue)
 void C4PlayerList::JoinNew(const char *szFilename)
 {
-	if (C4Application::Instance().Network.isEnabled())
-	{
-		C4Application::Instance().Network.Players.JoinLocalPlayer(szFilename);
-		return;
-	}
-	// security
-	if (!ItemExists(szFilename)) return;
-	// join via player info
-	C4Game::Active().PlayerInfos.DoLocalNonNetworkPlayerJoin(szFilename);
+	host.JoinLocalPlayer(szFilename);
 }
 
 void SetClientPrefix(std::string &sFilename, const char *szClient)
@@ -357,7 +386,7 @@ bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList
 		// save over original file?
 		bool fStoreOnOriginal = (!fStoreTiny && pNfo->GetType() == C4PT_User);
 		// Create temporary file
-		sTempFilename = C4Config::Active().AtTempPath(pNfo->GetFilename());
+		sTempFilename = host.TempPath(pNfo->GetFilename());
 		if (fStoreOnOriginal)
 			if (!C4Group_CopyItem(pPlr->Filename.c_str(), sTempFilename.c_str()))
 				return false;
@@ -377,7 +406,7 @@ bool C4PlayerList::Save(C4Group &hGroup, bool fStoreTiny, const C4PlayerInfoList
 bool C4PlayerList::Save(bool fSaveLocalOnly)
 {
 	// do not save in replays
-	if (C4Game::Active().C4S.Head.Replay) return true;
+	if (host.IsScenarioReplay()) return true;
 	// Save to external player files
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
 		if (pPlr->GetType() != C4PT_Script)
@@ -401,7 +430,7 @@ bool C4PlayerList::Retire(C4Player *pPlr)
 	if (!pPlr->Evaluated)
 	{
 		pPlr->Evaluate();
-		if (!C4Application::Instance().Control.isReplay() && pPlr->GetType() != C4PT_Script) pPlr->Save();
+		if (!host.IsControlReplay() && pPlr->GetType() != C4PT_Script) pPlr->Save();
 	}
 	Remove(pPlr, false, false);
 
@@ -437,10 +466,10 @@ bool C4PlayerList::FileInUse(const char *szFilename) const
 		if (ItemIdentical(cPlr->Filename.c_str(),szFilename))
 			return true;
 	// Compare to any network path player files with prefix (hack)
-	if (C4Application::Instance().Network.isEnabled())
+	if (host.NetworkEnabled())
 	{
 		std::string szWithPrefix(GetFilename(szFilename));
-		SetClientPrefix(szWithPrefix, C4Game::Active().Clients.getLocalName());
+		SetClientPrefix(szWithPrefix, parameters.Clients.getLocalName());
 		for (cPlr=First; cPlr; cPlr=cPlr->Next)
 			if (EqualsNoCase(GetFilename(cPlr->Filename.c_str()),szWithPrefix))
 				return true;
@@ -492,7 +521,7 @@ bool C4PlayerList::RemoveAtClient(const char *szName, bool fDisconnect)
 bool C4PlayerList::CtrlRemove(int iPlayer, bool fDisconnect)
 {
 	// Add packet to input
-	C4Game::Active().Input.Add(CID_RemovePlr, std::make_unique<C4ControlRemovePlr>(iPlayer, fDisconnect));
+	host.QueueRemoval(iPlayer, fDisconnect);
 	return true;
 }
 
@@ -558,7 +587,7 @@ C4Player* C4PlayerList::GetAtRemoteClient(int iIndex) const
 {
 	int cindex=0;
 	for (C4Player *pPlr=First; pPlr; pPlr=pPlr->Next)
-		if (pPlr->AtClient != C4Application::Instance().Control.ClientID())
+		if (pPlr->AtClient != host.LocalClientID())
 		{
 			if (cindex==iIndex) return pPlr;
 			cindex++;

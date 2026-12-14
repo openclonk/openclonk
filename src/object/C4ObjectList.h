@@ -122,8 +122,8 @@ public:
 	bool AddSortCustom(C4Object *new_obj, SortProc &pSortProc);
 	virtual bool Remove(C4Object *obj);
 
-	virtual bool AssignInfo();
-	virtual bool ValidateOwners();
+	virtual bool AssignInfo(const C4PlayerList &players);
+	virtual bool ValidateOwners(const C4PlayerList &players);
 	std::string GetNameList(C4DefList &defs) const;
 	bool IsClear() const;
 	bool DenumeratePointers();
@@ -150,8 +150,6 @@ public:
 	C4ID GetListID(int32_t dwCategory, int index) const;
 
 	bool ShiftContents(C4Object *new_first); // cycle list so new_first is at front
-
-	void DeleteObjects(); // delete all objects and links
 
 	void UpdateScriptPointers(); // update pointers to C4AulScript *
 

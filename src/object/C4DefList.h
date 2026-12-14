@@ -30,7 +30,6 @@ public:
 	C4DefList();
 	~C4DefList() override;
 public:
-	bool LoadFailure;
 	typedef std::map<C4ID, C4Def*> Table;
 	Table table;
 protected:
@@ -41,15 +40,6 @@ protected:
 public:
 	void Default();
 	void Clear();
-	int32_t Load(C4Group &hGroup,
-	             uint32_t dwLoadWhat, const char *szLanguage,
-	             C4SoundSystem *pSoundSystem = nullptr,
-	             bool fOverload = false,
-	             bool fSearchMessage = false, float fMinProgress=0.0f, float fMaxProgress=0.0f, bool fLoadSysGroups = true);
-	int32_t Load(const char *szFilename,
-	             uint32_t dwLoadWhat, const char *szLanguage,
-	             C4SoundSystem *pSoundSystem = nullptr,
-	             bool fOverload = false, float fMinProgress=0.0f, float fMaxProgress=0.0f);
 	C4Def *ID2Def(C4ID id);
 	C4Def *GetDef(int32_t Index) override;
 	std::vector<C4Def*> GetAllDefs(C4String *filter_property=nullptr) const;
@@ -63,7 +53,6 @@ public:
 	void Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor);
 	void Remove(C4Def *def);
 	bool Remove(C4ID id);
-	bool Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem = nullptr);
 	bool Add(C4Def *ndef, bool fOverload);
 	void BuildTable();
 	void ResetIncludeDependencies() override; // resets all pointers into foreign definitions caused by include chains
@@ -72,6 +61,7 @@ public:
 	void Synchronize();
 	void AppendAndIncludeSkeletons();
 	StdMeshSkeletonLoader& GetSkeletonLoader();
+	void SetLocalizedGroupFolderName(const std::string &path, std::string name);
 	const char *GetLocalizedGroupFolderName(const char *folder_path) const;
 
 	// callback from font renderer: get ID image

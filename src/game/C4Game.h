@@ -21,6 +21,8 @@
 #define INC_C4Game
 
 #include "game/C4MultiMouse.h"
+#include "game/C4ObjectPresentation.h"
+#include "game/C4PlayerHost.h"
 
 #include "c4group/C4Extra.h"
 #include "c4group/C4GroupSet.h"
@@ -138,6 +140,8 @@ public:
 	C4Scoreboard        Scoreboard;
 	C4RankSystem        DefaultRanks;
 	C4GameMessageList   Messages;
+	C4GameObjectPresentation Presentation;
+	C4GamePlayerHost PlayerHost;
 private:
 	std::unique_ptr<C4MessageInput> pMessageInput;
 	std::unique_ptr<C4ParticleSystem> pParticles;
@@ -354,7 +358,6 @@ protected:
 	                     int32_t x, int32_t y, int32_t r,
 	                     C4Real xdir, C4Real ydir, C4Real rdir,
 						 int32_t con, int32_t controller, bool grow_from_center);
-	void ClearObjectPtrs(C4Object *to_obj);
 
 	bool ToggleDebugMode(); // dbg modeon/off if allowed
 	bool ActivateMenu(const char *command); // exec given menu command for first local player

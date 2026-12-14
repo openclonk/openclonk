@@ -247,12 +247,12 @@ C4ObjectInfo* C4ObjectInfoList::GetIdle(const char *szByName)
 	return nullptr;
 }
 
-void C4ObjectInfoList::DetachFromObjects()
+void C4ObjectInfoList::DetachFromObjects(C4ObjectList &objects)
 {
 	C4ObjectInfo *cinf;
 	for (cinf = First; cinf; cinf = cinf->Next)
 	{
-		C4Game::Active().Objects.ClearInfo(cinf);
+		objects.ClearInfo(cinf);
 	}
 }
 

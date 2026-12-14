@@ -40,6 +40,7 @@
 #include "control/C4RoundResults.h"
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
+#include "game/C4DefLoader.h"
 #include "game/C4FullScreen.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Viewport.h"
@@ -115,9 +116,11 @@ C4Game::C4Game():
 		RoundResults(*pRoundResults),
 		ScenarioParameterDefs(*pScenarioParameterDefs),
 		Input(C4Application::Instance().Control.Input),
+		Presentation(*this, C4Application::Instance()),
+		PlayerHost(*this, C4Application::Instance()),
 		pMessageInput(std::make_unique<C4MessageInput>()),
 		pParticles(std::make_unique<C4ParticleSystem>()),
-		pSimulation(std::make_unique<C4Simulation>()),
+		pSimulation(std::make_unique<C4Simulation>(Parameters, PlayerHost, [this](C4Object *obj) { ClearPointers(obj); })),
 		pMouseControl(std::make_unique<C4MouseControl>()),
 		MessageInput(*pMessageInput),
 		Simulation(*pSimulation),
@@ -156,80 +159,22 @@ C4Game::~C4Game()
 	C4Startup::Unload();
 }
 
+static C4DefLoader MakeDefLoader(C4Game &game)
+{
+	auto &app = C4Application::Instance();
+	auto &config = C4Config::Active();
+	C4DefLoadContext context{app.Languages, config.General.LanguageEx, app.SoundSystem,
+	                         app.GraphicsSystem.MeshMaterialManager, app.GraphicsResource.Files,
+	                         config, app.ScriptEngine, app.Strings, game.C4S.Definitions.SkipDefs,
+	                         game.pFileMonitor.get(), C4ImagePreloader::GetActive()};
+	return {game.Definitions, {app.Reloc, std::move(context),
+	        [&game](C4Group &group) { game.LoadAdditionalSystemGroup(group); },
+	        [&game](float progress) { game.SetInitProgress(progress); }}};
+}
+
 bool C4Game::InitDefs()
 {
-	int32_t def_count = 0;
-	Log(LoadResStr("IDS_PRC_INITDEFS"));
-	// Weight progress across definition packs by their top-level .ocd entry count
-	// (e.g. Objects.ocd gets ~44% instead of the same slice as a 1-def overload).
-	struct WeightedDefRes
-	{
-		C4GameRes *res;
-		int weight;
-	};
-	std::vector<WeightedDefRes> def_packs;
-	int total_weight = 0;
-	for (C4GameRes *def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
-	{
-		int w = 1;
-		C4Group probe;
-		if (C4Application::Instance().Reloc.Open(probe, def->getFile()))
-		{
-			w = std::max<int>(1, static_cast<int>(probe.EntryCount(C4CFN_DefFiles)));
-		}
-		def_packs.push_back({def, w});
-		total_weight += w;
-	}
-	int scen_weight = std::max<int>(1, static_cast<int>(ScenarioFile.EntryCount(C4CFN_DefFiles)));
-	total_weight += scen_weight;
-
-	constexpr float kDefsStart = 12.0f;
-	constexpr float kDefsSpan = 46.0f; // 12% -> 58%
-	int acc_weight = 0;
-	// Load specified defs
-	for (const auto &pack : def_packs)
-	{
-		float min_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		acc_weight += pack.weight;
-		float max_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem, true, min_progress, max_progress);
-
-		// Def load failure
-		if (Definitions.LoadFailure)
-		{
-			return false;
-		}
-	}
-
-	// Load for scenario file - ignore sys group here, because it has been loaded already
-	float scen_min = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
-
-	// Absolutely no defs: we don't like that
-	if (!def_count)
-	{
-		LogFatal(LoadResStr("IDS_PRC_NODEFS"));
-		return false;
-	}
-
-	// Check def engine version (should be done immediately on def load)
-	def_count = Definitions.CheckEngineVersion(C4XVER1, C4XVER2);
-	if (def_count > 0)
-	{
-		LogF(LoadResStr("IDS_PRC_DEFSINVC4X"),def_count);
-	}
-
-	// Check for unmet requirements
-	Definitions.CheckRequireDef();
-
-	// build quick access table
-	Definitions.BuildTable();
-
-	// handle skeleton appends and includes
-	Definitions.AppendAndIncludeSkeletons();
-
-	// Done
-	return true;
+	return MakeDefLoader(*this).LoadScenario(Parameters.GameRes, ScenarioFile);
 }
 
 
@@ -1098,62 +1043,9 @@ bool C4Game::InitMaterialTexture()
 	return true;
 }
 
-void C4Game::ClearObjectPtrs(C4Object *to_obj)
+void C4Game::ClearPointers(C4Object *obj)
 {
-	// May not call Objects.ClearPointers() because that would
-	// remove pObj from primary list and pObj is to be kept
-	// until CheckObjectRemoval().
-	for (C4Object *obj : Objects)
-	{
-		obj->ClearPointers(to_obj);
-	}
-	// check in inactive objects as well
-	for (C4Object *obj : Objects.InactiveObjects)
-	{
-		obj->ClearPointers(to_obj);
-	}
-}
-
-void C4Game::ClearPointers(C4Object * obj)
-{
-	C4AulScriptEngine::Active().AulExec.ClearPointers(obj);
-	Objects.ForeObjects.ClearPointers(obj);
-	// Keep message destruction synchronous, including the release of script values.
-	if (obj->handles.HasGeneration())
-	{
-		Messages.ClearPointers(obj);
-		obj->handles.Invalidate();
-	}
-	// Command ownership is local, independent of other objects' references.
-	for (C4Command *command = obj->Command; command; command = command->Next)
-		command->cObj = nullptr;
-
-	// AssignRemoval clears all C4Values (including effect command targets)
-	// before reaching here. Direct targets in actions, layers, meshes and
-	// overlays are C4ObjectPtrs. Keep the full sweep for live objects, e.g.
-	// deactivation and section cleanup, and for outstanding containment.
-	if (obj->Status || obj->mayHaveDirectReferences || obj->Contained || obj->Contents.First)
-		ClearObjectPtrs(obj);
-	C4Application::Instance().SoundSystem.ClearPointers(obj);
-	Players.ClearPointers(obj);
-	MessageInput.ClearPointers(obj);
-	C4Application::Instance().Console.ClearPointers(obj);
-	MouseControl.ClearPointers(obj);
-	MultiMouse.ClearPointers(obj);
-	if (ScriptGuiRoot)
-	{
-		ScriptGuiRoot->ClearPointers(obj);
-	}
-	TransferZones.ClearPointers(obj);
-	if (C4AulScriptEngine::Active().pGlobalEffects)
-	{
-		C4AulScriptEngine::Active().pGlobalEffects->ClearPointers(obj);
-	}
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
-	{
-		C4AulScriptEngine::Active().GameScript.pScenarioEffects->ClearPointers(obj);
-	}
-	Landscape.ClearPointers(obj);
+	Simulation.ClearPointers(*obj, C4Application::Instance().ScriptEngine, TransferZones, Presentation);
 }
 
 bool C4Game::TogglePause()
@@ -1297,7 +1189,7 @@ C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
 	}
 
 	// Initialize object
-	obj->Init( def, creator, owner, info, x, y, r, xdir, ydir, rdir, controller );
+	obj->Init(Presentation, Players, def, creator, owner, info, x, y, r, xdir, ydir, rdir, controller);
 
 	// Add to object list
 	if (!Objects.Add(obj))
@@ -1657,14 +1549,14 @@ int32_t C4Game::ObjectCount(C4ID id)
 	return count;
 }
 
-C4ID DefFileGetID(const char *filename)
+static C4ID DefFileGetID(const char *filename, C4AulScriptEngine &engine)
 {
 	C4Group group;
 	if (!group.Open(filename))
 	{
 		return C4ID::None;
 	}
-	C4Def DefCore;
+	C4Def DefCore(engine);
 	if (!DefCore.LoadDefCore(group))
 	{
 		group.Close();
@@ -1682,11 +1574,11 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 	if (SEqualNoCase(GetExtension(filename), "ocd"))
 	{
 		// Get id from file
-		if ((id = DefFileGetID(filename)))
+		if ((id = DefFileGetID(filename, C4Application::Instance().ScriptEngine)))
 		{
 			// Get loaded def or try to load def from file
 			if ((def = C4Id2Def(id))
-			 || (Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&C4Application::Instance().SoundSystem) && (def = C4Id2Def(id))) )
+			 || (MakeDefLoader(*this).LoadDropped(filename) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
@@ -2476,7 +2368,7 @@ bool C4Game::ReloadDef(C4ID id)
 
 	// Reload def
 	bool reload_succeeded;
-	if (Definitions.Reload(def, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem))
+	if (MakeDefLoader(*this).Reload(*def))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
@@ -2819,7 +2711,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	}
 	SetInitProgress(89);
 	// Init main object list
-	Objects.Init(Landscape.GetWidth(), Landscape.GetHeight());
+	Objects.Init();
 
 	// Pathfinder
 	if (init_mode == IM_Normal)
@@ -2964,8 +2856,8 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 bool C4Game::InitGameFinal(InitMode init_mode)
 {
 	// Validate object owners & assign loaded info objects
-	Objects.ValidateOwners();
-	Objects.AssignInfo();
+	Objects.ValidateOwners(Players);
+	Objects.AssignInfo(Players);
 	Objects.AssignLightRange(); // update FoW-repellers
 
 	// Ambience init (before scenario construction, so the scenario can easily modify ambience in Initialize)

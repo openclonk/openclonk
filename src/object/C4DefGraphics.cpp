@@ -389,7 +389,7 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 	return true;
 }
 
-bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSkeletonLoader& loader)
+bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSkeletonLoader& loader, StdMeshMatManager &materials)
 {
 	try
 	{
@@ -398,11 +398,11 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), C4Application::Instance().GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), materials, loader, hGroup.GetName()));
 		}
 		else
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), C4Application::Instance().GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), materials, loader, hGroup.GetName()));
 		}
 
 		Mesh->SetLabel(pDef->id.ToString());
@@ -449,7 +449,7 @@ bool C4DefGraphics::LoadSkeleton(C4Group &hGroup, const char* szFileName, StdMes
 	return true;
 }
 
-bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fColorByOwner)
+bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, StdMeshMatManager &materials, bool fColorByOwner)
 {
 	std::string Filename;
 
@@ -462,8 +462,8 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 	}
 
 	// Try from Mesh first
-	if (!LoadMesh(hGroup, C4CFN_DefMesh, loader))
-		if(!LoadMesh(hGroup, C4CFN_DefMeshXml, loader))
+	if (!LoadMesh(hGroup, C4CFN_DefMesh, loader, materials))
+		if(!LoadMesh(hGroup, C4CFN_DefMeshXml, loader, materials))
 			LoadBitmap(hGroup, C4CFN_DefGraphics, C4CFN_ClrByOwner, C4CFN_NormalMap, fColorByOwner);
 
 	// load additional graphics
@@ -519,7 +519,7 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 			}
 			else
 			{
-				if (!pLastGraphics->LoadMesh(hGroup, Filename.c_str(), loader))
+				if (!pLastGraphics->LoadMesh(hGroup, Filename.c_str(), loader, materials))
 					return false;
 			}
 		}
@@ -797,9 +797,8 @@ void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 		UpdateAttachedMesh(attached_mesh->Child);
 }
 
-C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup():
-	MeshMaterialUpdate(C4Application::Instance().GraphicsSystem.MeshMaterialManager),
-	MeshAnimationUpdate(C4Game::Active().Definitions.GetSkeletonLoader())
+C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup(StdMeshMatManager &materials, StdMeshSkeletonLoader &skeletons):
+	materials(materials), MeshMaterialUpdate(materials), MeshAnimationUpdate(skeletons)
 {
 }
 
@@ -815,13 +814,13 @@ void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 
 	// Remove all mesh materials that were loaded from this definition
 	C4Def* pDef = pGfx->pDef;
-	for(StdMeshMatManager::Iterator iter = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Begin(); iter != C4Application::Instance().GraphicsSystem.MeshMaterialManager.End(); )
+	for(StdMeshMatManager::Iterator iter = materials.Begin(); iter != materials.End(); )
 	{
 		std::string Filename = pDef->Filename;
 		Filename += "/"; Filename += GetFilename(iter->FileName.c_str());
 
 		if(Filename == std::string_view(iter->FileName))
-			iter = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
+			iter = materials.Remove(iter, &MeshMaterialUpdate);
 		else
 			++iter;
 	}

@@ -19,20 +19,15 @@
 
 #include "C4Include.h"
 #include "game/C4GameScript.h"
-#include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "object/C4Object.h"
 
 #include "control/C4Record.h"
-#include "game/C4Viewport.h"
-#include "gui/C4GameMessage.h"
 #include "landscape/C4MaterialList.h"
 #include "landscape/C4PXS.h"
-#include "landscape/C4Particles.h"
 #include "landscape/C4SolidMask.h"
-#include "landscape/fow/C4FoW.h"
 #include "object/C4Command.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -40,7 +35,6 @@
 #include "object/C4MeshDenumerator.h"
 #include "object/C4ObjectInfo.h"
 #include "object/C4ObjectMenu.h"
-#include "platform/C4SoundSystem.h"
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
@@ -114,7 +108,7 @@ void C4Object::Default()
 	ClearParticleLists();
 }
 
-bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
+bool C4Object::Init(C4ObjectPresentation &presentation, const C4PlayerList &players, C4PropList *pDef, C4Object *pCreator,
                     int32_t iOwner, C4ObjectInfo *pInfo,
                     int32_t nx, int32_t ny, int32_t nr,
                     C4Real nxdir, C4Real nydir, C4Real nrdir, int32_t iController)
@@ -174,8 +168,8 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	// Color
 	if (Def->ColorByOwner)
 	{
-		if (ValidPlr(Owner))
-			Color=C4Game::Active().Players.Get(Owner)->ColorDw;
+		if (const auto *owner_player = players.Get(Owner))
+			Color = owner_player->ColorDw;
 		else
 			Color=0xff; // no-owner color: blue
 	}
@@ -188,7 +182,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	UpdateFace(true);
 
 	// Initial audibility
-	Audible=C4Application::Instance().Viewports.GetAudibility(GetX(), GetY(), &AudiblePan, 0, &AudiblePlayer);
+	presentation.InitAudibility(*this);
 
 	// Initial OCF
 	SetOCF();
@@ -211,11 +205,7 @@ C4Object::~C4Object()
 
 void C4Object::ClearParticleLists()
 {
-	if (FrontParticles != nullptr)
-		C4Game::Active().Particles.ReleaseParticleList(FrontParticles);
-	if (BackParticles != nullptr)
-		C4Game::Active().Particles.ReleaseParticleList(BackParticles);
-	FrontParticles = BackParticles = nullptr;
+	if (FrontParticles || BackParticles) C4Game::Active().Presentation.ReleaseParticles(*this);
 }
 
 // Start removing the object and do all the callbacks; See also FinishRemoval
@@ -282,9 +272,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	if (Status == C4OS_INACTIVE)
 	{
 		// Object was inactive: activate first, then delete
-		C4Game::Active().Objects.InactiveObjects.Remove(this);
-		Status = C4OS_NORMAL;
-		C4Game::Active().Objects.Add(this);
+		C4Game::Active().Objects.Reactivate(this);
 	}
 
 	Status = C4OS_DELETED;
@@ -416,9 +404,7 @@ bool C4Object::ExecLife()
 
 				if (Info->Age != iNewAge && Info->Age)
 				{
-					// message
-					GameMsgObject(FormatString(LoadResStr("IDS_OBJ_BIRTHDAY"),GetName (), Info->TotalPlayingTime / 3600 / 5).c_str(),this);
-					StartSoundEffect("UI::Trumpet",false,100,this);
+					C4Game::Active().Presentation.ShowBirthday(*this, Info->TotalPlayingTime / 3600 / 5);
 				}
 
 				Info->Age = iNewAge;
@@ -1033,25 +1019,26 @@ void C4Object::Denumerate(C4ValueNumbers * numbers)
 	if (pMeshInstance) pMeshInstance->DenumeratePointers();
 }
 
-bool C4Object::ValidateOwner()
+bool C4Object::ValidateOwner(const C4PlayerList &players)
 {
 	// Check owner and controller
-	if (!ValidPlr(Owner)) Owner=NO_OWNER;
-	if (!ValidPlr(Controller)) Controller=NO_OWNER;
+	if (!players.Valid(Owner)) Owner=NO_OWNER;
+	if (!players.Valid(Controller)) Controller=NO_OWNER;
 	// Color is not reset any more, because many scripts change colors to non-owner-colors these days
 	// Additionally, player colors are now guarantueed to remain the same in savegame resumes
 	return true;
 }
 
-bool C4Object::AssignInfo()
+bool C4Object::AssignInfo(const C4PlayerList &players)
 {
-	if (Info || !ValidPlr(Owner)) return false;
+	if (Info) return false;
+	C4Player *pPlr = players.Get(Owner);
+	if (!pPlr) return false;
 	// In crew list?
-	C4Player *pPlr = C4Game::Active().Players.Get(Owner);
 	if (pPlr->Crew.GetLink(this))
 	{
 		// Register with player
-		if (!C4Game::Active().Players.Get(Owner)->MakeCrewMember(this, true, false))
+		if (!pPlr->MakeCrewMember(this, true, false))
 			pPlr->Crew.Remove(this);
 		return true;
 	}
@@ -1061,12 +1048,12 @@ bool C4Object::AssignInfo()
 	// or c) The clonk belongs to a script player that's restored without Game.txt
 	else if (!nInfo.empty())
 	{
-		if (!C4Game::Active().Players.Get(Owner)->MakeCrewMember(this, true, false))
+		if (!pPlr->MakeCrewMember(this, true, false))
 			return false;
 		// Dead and gone (info flags, remove from crew/cursor)
 		if (!Alive)
 		{
-			if (ValidPlr(Owner)) C4Game::Active().Players.Get(Owner)->ClearPointers(this, true);
+			if (auto *owner = players.Get(Owner)) owner->ClearPointers(this, true);
 		}
 		return true;
 	}
@@ -1128,17 +1115,17 @@ void C4Object::Resort()
 	// Must not immediately resort - link change/removal would crash Game::ExecObjects
 }
 
-bool C4Object::SetOwner(int32_t iOwner)
+bool C4Object::SetOwner(int32_t iOwner, const C4PlayerList &players)
 {
 	// Check valid owner
-	if (!(ValidPlr(iOwner) || iOwner == NO_OWNER)) return false;
-	// always set color, even if no owner-change is done
-	if (iOwner != NO_OWNER)
-		if (GetGraphics()->IsColorByOwner())
-		{
-			Color=C4Game::Active().Players.Get(iOwner)->ColorDw;
-			UpdateFace(false);
-		}
+	const auto *player = players.Get(iOwner);
+	if (iOwner != NO_OWNER && !player) return false;
+	// Refresh color even if ownership stays the same.
+	if (player && GetGraphics()->IsColorByOwner())
+	{
+		Color = player->ColorDw;
+		UpdateFace(false);
+	}
 	// no change?
 	if (Owner == iOwner) return true;
 	// set new owner
@@ -1204,9 +1191,7 @@ void C4Object::UnSelect()
 bool C4Object::StatusActivate()
 {
 	// readd to main list
-	C4Game::Active().Objects.InactiveObjects.Remove(this);
-	Status = C4OS_NORMAL;
-	C4Game::Active().Objects.Add(this);
+	C4Game::Active().Objects.Reactivate(this);
 	// update some values
 	UpdateGraphics(false);
 	UpdateFace(true);
@@ -1225,7 +1210,7 @@ bool C4Object::StatusDeactivate(bool fClearPointers)
 	// put into inactive list
 	C4Game::Active().Objects.Remove(this);
 	Status = C4OS_INACTIVE;
-	if (C4Game::Active().Landscape.HasFoW()) C4Game::Active().Landscape.GetFoW()->Remove(this);
+	C4Game::Active().Presentation.RemoveLight(*this);
 	C4Game::Active().Objects.InactiveObjects.Add(this, C4ObjectList::stMain);
 	// if desired, clear game pointers
 	if (fClearPointers)

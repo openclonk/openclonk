@@ -22,10 +22,19 @@
 
 #include "control/C4PlayerInfo.h"
 
+class C4GameObjects;
+class C4PlayerHost;
+
 class C4PlayerList
 {
+	C4GameObjects &objects;
+	C4GameParameters &parameters;
+	C4PlayerHost &host;
+
+	int32_t FindNewOwner(const C4Player &leaving) const;
+	void NotifyOwnedObjects(C4Player &leaving);
 public:
-	C4PlayerList();
+	C4PlayerList(C4GameObjects &objects, C4GameParameters &parameters, C4PlayerHost &host);
 	~C4PlayerList();
 public:
 	C4Player *First;

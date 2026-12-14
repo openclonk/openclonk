@@ -379,8 +379,14 @@ set(OC_CLONK_SOURCES
 	src/game/C4DebugControl.cpp
 	src/game/C4ScriptInspection.cpp
 	src/game/C4StateDigest.cpp
+	src/game/C4DefLoader.cpp
+	src/game/C4DefLoader.h
 	src/game/C4Game.cpp
 	src/game/C4GameTick.cpp
+	src/game/C4ObjectPresentation.cpp
+	src/game/C4ObjectPresentation.h
+	src/game/C4PlayerHost.cpp
+	src/game/C4PlayerHost.h
 	src/game/C4Simulation.cpp
 	src/game/C4Simulation.h
 	src/game/C4SimulationClock.h
@@ -412,6 +418,8 @@ set(OC_CLONK_SOURCES
 	src/lib/StdMeshUpdate.cpp
 	src/network/C4Network2.cpp
 	src/object/C4Def.cpp
+	src/object/C4DefLoadContext.h
+	src/object/C4DefScript.cpp
 	src/object/C4ObjectGraphics.cpp
 	src/object/C4ObjectScript.cpp
 	src/platform/C4App.cpp
@@ -538,6 +546,7 @@ set(MAPE_SOURCES
 	src/mape/MapePreviewWidget.cpp
 	src/mape/MapePreviewWidget.h
 	src/mape/MapeStubs.cpp
+	src/object/C4DefScript.cpp
 	src/mape/MapeWindow.cpp
 	src/mape/MapeWindow.h
 	src/mape/main.cpp

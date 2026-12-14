@@ -528,7 +528,7 @@ static void FnSetAlive(C4Object *Obj, bool nalv)
 static bool FnSetOwner(C4Object *Obj, long iOwner)
 {
 	// Set owner
-	return !!Obj->SetOwner(iOwner);
+	return !!Obj->SetOwner(iOwner, C4Game::Active().Players);
 }
 
 static bool FnSetPhase(C4Object *Obj, long iVal)
@@ -936,7 +936,7 @@ static long FnGetController(C4Object *Obj)
 static bool FnSetController(C4Object *Obj, long iNewController)
 {
 	// validate player
-	if (iNewController != NO_OWNER && !ValidPlr(iNewController))
+	if (iNewController != NO_OWNER && !C4Game::Active().Players.Valid(iNewController))
 	{
 		return false;
 	}

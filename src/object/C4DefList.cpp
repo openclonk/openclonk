@@ -19,9 +19,7 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
-#include "game/C4Application.h"
 #include "game/C4Game.h"
-#include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "object/C4DefList.h"
 
@@ -31,7 +29,6 @@
 #include "game/C4GameVersion.h"
 #include "lib/StdMeshLoader.h"
 #include "object/C4Def.h"
-#include "platform/C4FileMonitor.h"
 
 namespace
 {
@@ -75,107 +72,6 @@ C4DefList::C4DefList() : SkeletonLoader(std::make_unique<C4SkeletonManager>(*thi
 C4DefList::~C4DefList()
 {
 	Clear();
-}
-
-int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
-                        const char *szLanguage,
-                        C4SoundSystem *pSoundSystem,
-                        bool fOverload,
-                        bool fSearchMessage, float fMinProgress, float fMaxProgress, bool fLoadSysGroups)
-{
-	int32_t iResult=0;
-	C4Def *nDef = nullptr;
-	std::string szEntryname;
-	C4Group hChild;
-	bool fThisSearchMessage=false;
-	bool can_be_primary_def = SEqualNoCase(GetExtension(hGroup.GetName()), "ocd");
-
-	// This search message
-	if (fSearchMessage)
-		if (can_be_primary_def
-		    || SEqualNoCase(GetExtension(hGroup.GetName()),"ocs")
-		    || SEqualNoCase(GetExtension(hGroup.GetName()),"ocf"))
-		{
-			fThisSearchMessage=true;
-			fSearchMessage=false;
-		}
-
-	if (fThisSearchMessage) { LogF("%s...",GetFilename(hGroup.GetName())); }
-
-	// Load primary definition
-	if (can_be_primary_def)
-	{
-		auto def = std::make_unique<C4Def>();
-		if (def->Load(hGroup, *SkeletonLoader, dwLoadWhat, szLanguage, pSoundSystem) && Add(def.get(), fOverload))
-		{
-			// the definition list owns it now
-			nDef = def.release();
-			iResult++;
-		}
-	}
-
-	// Remember localized name for pure definition groups
-	if (!nDef)
-	{
-		C4ComponentHost title_file;
-		C4Application::Instance().Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
-		if (std::optional<std::string> title = title_file.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
-		{
-			std::string group_path = hGroup.GetFullName();
-			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);
-			localized_group_folder_names[group_path] = std::move(*title);
-		}
-	}
-
-	// Load sub definitions (collect names from already-loaded C4Group entry list so progress distributes evenly)
-	std::vector<std::string> sub_entries;
-	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry(C4CFN_DefFiles, &szEntryname))
-		sub_entries.push_back(szEntryname);
-	const size_t sub_count = sub_entries.size();
-	for (size_t i = 0; i < sub_count; ++i)
-	{
-		if (hChild.OpenAsChild(&hGroup, sub_entries[i].c_str()))
-		{
-			float fSubMinProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i)) / static_cast<float>(sub_count);
-			float fSubMaxProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i + 1)) / static_cast<float>(sub_count);
-			iResult += Load(hChild, dwLoadWhat, szLanguage, pSoundSystem, fOverload, fSearchMessage, fSubMinProgress, fSubMaxProgress);
-			hChild.Close();
-		}
-	}
-
-	// Load additional system scripts: Def groups (primary def), as well as real definitions
-	if (fLoadSysGroups) C4Game::Active().LoadAdditionalSystemGroup(hGroup);
-
-	if (fThisSearchMessage) { LogF(LoadResStr("IDS_PRC_DEFSLOADED"),iResult); }
-
-	// progress
-	if (fMaxProgress > fMinProgress) C4Game::Active().SetInitProgress(fMaxProgress);
-
-	return iResult;
-}
-
-int32_t C4DefList::Load(const char *szFilename,
-                        uint32_t dwLoadWhat, const char *szLanguage,
-                        C4SoundSystem *pSoundSystem,
-                        bool fOverload, float fMinProgress, float fMaxProgress)
-{
-	// Load from specified file
-	C4Group hGroup;
-	if (!C4Application::Instance().Reloc.Open(hGroup, szFilename))
-	{
-		// Specified file not found (failure)
-		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), szFilename).c_str());
-		LoadFailure=true;
-		return 0; // 0 definitions loaded
-	}
-	int32_t nDefs = Load(hGroup,dwLoadWhat,szLanguage,pSoundSystem,fOverload,true,fMinProgress,fMaxProgress);
-	hGroup.Close();
-
-	// progress
-	if (fMaxProgress > fMinProgress) C4Game::Active().SetInitProgress(fMaxProgress);
-
-	return nDefs;
 }
 
 bool C4DefList::Add(C4Def *pDef, bool fOverload)
@@ -418,36 +314,7 @@ void C4DefList::Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor)
 void C4DefList::Default()
 {
 	FirstDef=nullptr;
-	LoadFailure=false;
 	table.clear();
-}
-
-bool C4DefList::Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem)
-{
-	// Safety
-	if (!pDef) return false;
-	// backup graphics names and pointers
-	// GfxBackup-dtor will ensure that upon loading-failure all graphics are reset to default
-	C4DefGraphicsPtrBackup GfxBackup;
-	GfxBackup.Add(&pDef->Graphics);
-	// Clear def
-	pDef->Clear(); // Assume filename is being kept
-	// Reload def
-	C4Group hGroup;
-	if (!hGroup.Open(pDef->Filename.c_str())) return false;
-	// clear all skeletons in that group, so that deleted skeletons are also deleted in the engine
-	SkeletonLoader->RemoveSkeletonsInGroup(hGroup.GetName());
-	// load the definition
-	if (!pDef->Load(hGroup, *SkeletonLoader, dwLoadWhat, szLanguage, pSoundSystem, &GfxBackup)) return false;
-	hGroup.Close();
-	// rebuild quick access table
-	BuildTable();
-	// handle skeleton appends and includes
-	AppendAndIncludeSkeletons();
-	// restore graphics
-	GfxBackup.AssignUpdate();
-	// Success
-	return true;
 }
 
 bool C4DefList::DrawFontImage(const char* szImageTag, C4Facet& cgo, C4DrawTransform* pTransform)
@@ -532,6 +399,11 @@ void C4DefList::AppendAndIncludeSkeletons()
 StdMeshSkeletonLoader& C4DefList::GetSkeletonLoader()
 {
 	return *SkeletonLoader;
+}
+
+void C4DefList::SetLocalizedGroupFolderName(const std::string &path, std::string name)
+{
+	localized_group_folder_names[path] = std::move(name);
 }
 
 const char *C4DefList::GetLocalizedGroupFolderName(const char *folder_path) const

@@ -22,20 +22,25 @@
 #include "object/C4ObjectList.h"
 #include "object/C4Sector.h"
 
+#include <functional>
+
 // Main object list class
 class C4GameObjects : public C4NotifyingObjectList
 {
 public:
-	C4GameObjects(); // constructor
+	using ClearPointersCallback = std::function<void(C4Object *)>;
+	C4GameObjects(const C4Landscape &landscape, ClearPointersCallback clear_pointers);
 	~C4GameObjects() override; // destructor
 	void Default() override;
-	void Init(int32_t width, int32_t height);
+	void Init();
 	void Clear(bool fClearInactive); // clear objects
 	// Don't use default parameters so we get a correct vtbl entry
 	// Don't clear internal objects, because they should not be cleared on section load
 	void Clear() override { Clear(false); }
 
 private:
+	ClearPointersCallback clear_pointers;
+	void DeleteList(C4ObjectList &list);
 	uint32_t LastUsedMarker; // Last used value for C4Object::Marker
 
 public:
@@ -47,7 +52,10 @@ public:
 	bool Add(C4Object *game_object); // Add object
 	bool Remove(C4Object *game_object) override; // Clear pointers to object
 
-	void CrossCheck(); // Various collision-checks
+	void Reactivate(C4Object *object);
+	void ClearObjectReferences(C4Object *target);
+	void RemoveDeletedObjects();
+	void CrossCheck(bool collection_tick); // Various collision-checks
 	void Synchronize(); // Network synchronization
 	void UpdateSolidMasks();
 
@@ -68,8 +76,8 @@ public:
 
 	void DeleteObjects(bool delete_inactive_objects); // Delete all objects and links
 
-	bool ValidateOwners() override;
-	bool AssignInfo() override;
+	bool ValidateOwners(const C4PlayerList &players) override;
+	bool AssignInfo(const C4PlayerList &players) override;
 	void AssignLightRange();
 	void SyncClearance();
 	void ResetAudibility();

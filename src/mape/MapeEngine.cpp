@@ -25,7 +25,6 @@
 #include "landscape/C4Scenario.h"
 #include "landscape/C4Texture.h"
 #include "lib/C4Random.h"
-#include "lib/StdMeshLoader.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
 #include "script/C4Aul.h"
@@ -64,12 +63,6 @@ namespace
 			return true;
 		return false;
 	}
-
-	class FakeSkeletonLoader : public StdMeshSkeletonLoader
-	{
-	public:
-		StdMeshSkeleton *GetSkeletonByDefinition(const char * /*definition*/) const override { return nullptr; }
-	};
 
 	QRgb ComputeAverageColor(const QImage &img)
 	{
@@ -166,19 +159,14 @@ void MapeEngine::loadMapLibraryLocked(C4Group &rootGroup)
 	if (!mapLib.OpenAsChild(&libraries, "Map.ocd"))
 		return;
 
-	auto *libmap = new C4Def;
+	auto libmap = std::make_unique<C4Def>(impl_->scriptEngine);
 	libmap->id = C4ID(std::string("Library_Map"));
 	libmap->SetName(libmap->id.ToString());
 	libmap->Category = C4D_StaticBack;
-	FakeSkeletonLoader loader;
-	if (!libmap->Load(mapLib, loader, C4D_Load_Script, nullptr, nullptr))
-	{
-		delete libmap;
-	}
-	else
-	{
-		impl_->definitions.Add(libmap, false);
-	}
+	libmap->RegisterId(impl_->scriptEngine, impl_->strings);
+	libmap->Script.Reg2List(&impl_->scriptEngine);
+	if (libmap->Script.Load(mapLib, "Script.c", nullptr, nullptr) && impl_->definitions.Add(libmap.get(), false))
+		libmap.release();
 }
 
 bool MapeEngine::loadTexturesFromGroupLocked(C4Group &group, QString *errorOut)
