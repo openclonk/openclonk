@@ -56,6 +56,8 @@ jobs:
         run: python3 tools/ci_checksum.py build $CHECKSUMS
       - name: State digest sensitivity
         run: python3 tools/ci_state_digest.py build
+      - name: Linked script inspection
+        run: python3 tools/ci_script_inspection.py build
       - name: Test scenarios
         run: python3 tools/ci_scenarios.py --digest-interval=1000 --write-values=sync-values-linux.txt build
       - name: Upload sync values

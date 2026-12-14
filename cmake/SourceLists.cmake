@@ -140,11 +140,13 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/editor/C4ConsoleGUI.h
 	src/editor/C4Console.h
 	src/editor/C4EditCursor.h
+	src/editor/C4EditorDefinitionTree.h
 	src/editor/C4ObjectListDlg.h
 	src/editor/C4ToolsDlg.h
 	src/editor/C4ViewportWindow.h
 	src/game/C4Application.h
 	src/game/C4DebugControl.h
+	src/game/C4ScriptInspection.h
 	src/game/C4StateDigest.h
 	src/game/C4FullScreen.cpp
 	src/game/C4FullScreen.h
@@ -369,11 +371,13 @@ set(OC_CLONK_SOURCES
 	src/control/C4PlayerControl.cpp
 	src/editor/C4Console.cpp
 	src/editor/C4EditCursor.cpp
+	src/editor/C4EditorDefinitionTree.cpp
 	src/editor/C4ObjectListDlg.cpp
 	src/editor/C4ToolsDlg.cpp
 	src/editor/C4ViewportWindow.cpp
 	src/game/C4Application.cpp
 	src/game/C4DebugControl.cpp
+	src/game/C4ScriptInspection.cpp
 	src/game/C4StateDigest.cpp
 	src/game/C4Game.cpp
 	src/game/C4GameTick.cpp

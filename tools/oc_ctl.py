@@ -510,10 +510,18 @@ def main() -> int:
     st_ctx = sub.add_parser("context", parents=[common], help="One-call snapshot: status, landscape, selection, viewports, living objects")
     st_ctx.add_argument("--limit", type=int, default=20, help="Max living objects to return (default: 20)")
 
+    st_info = sub.add_parser("script-info", parents=[common], help="Show linked sources, dependents and callback implementations")
+    st_info.add_argument("definition")
+    st_info.add_argument("--callback", default="", help="Show the active function followed by inherited implementations")
+    st_actions = sub.add_parser("check-actions", parents=[common], help="Check required ActMap callbacks on loaded definitions")
+    st_actions.add_argument("definition", nargs="?", default="", help="Limit validation to one definition ID")
+
     st_defs = sub.add_parser("defs", parents=[common], help="List loaded placeable object definitions (IDs, names, sizes)")
     st_defs.add_argument("filter", nargs="?", default="", help="Optional case-insensitive substring filter")
     st_defs.add_argument("--category", type=parse_category, help="Filter by category name (living, structure, vehicle, object, rule, ...) or bitmask")
-    st_defs.add_argument("--all", action="store_true", help="Include 0x0 library/rule/AI definitions")
+    visibility = st_defs.add_mutually_exclusive_group()
+    visibility.add_argument("--creator", action="store_true", help="List visible definitions in editor order with localized group paths")
+    visibility.add_argument("--all", action="store_true", help="Include 0x0 library/rule/AI definitions")
     st_defs.add_argument("--limit", type=int, default=50, help="Max definitions to return (default: 50)")
 
     st_mats = sub.add_parser("materials", parents=[common], help="List loaded landscape materials")
@@ -649,12 +657,18 @@ def main() -> int:
             return cmd_rpc(args, {"cmd": "selection"})
         if args.subcmd == "context":
             return cmd_rpc(args, {"cmd": "context", "limit": args.limit})
+        if args.subcmd == "script-info":
+            return cmd_rpc(args, {"cmd": "script_info", "definition": args.definition, "callback": args.callback})
+        if args.subcmd == "check-actions":
+            return cmd_rpc(args, {"cmd": "check_actions", "definition": args.definition})
         if args.subcmd == "defs":
             payload = {"cmd": "defs", "limit": args.limit}
             if args.filter:
                 payload["filter"] = args.filter
             if args.category is not None:
                 payload["category"] = args.category
+            if args.creator:
+                payload["creator"] = True
             if args.all:
                 payload["all"] = True
             return cmd_rpc(args, payload)

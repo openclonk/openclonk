@@ -24,30 +24,20 @@
 #include "editor/C4ConsoleGUI.h" // for OpenGL
 #include "script/C4Value.h"
 #include "editor/C4ConsoleQt.h"
+#include "editor/C4EditorDefinitionTree.h"
 
 // Prop list view implemented as a model view
 class C4ConsoleQtDefinitionListModel : public QAbstractItemModel
 {
 	Q_OBJECT
 
-	mutable int32_t last_row_count{0};
-
-	// Tree structure of definition list
-	struct DefListNode
-	{
-		std::vector<std::unique_ptr<DefListNode> > items;
-		C4Def *def{nullptr};
-		std::string name, filename;
-		int32_t idx{0};
-		DefListNode *parent{nullptr};
-
-		DefListNode() = default;
-		void SortByName(); // sort self and children
-	};
+	using DefListNode = C4EditorDefinitionNode;
+	const C4DefList &definitions;
 	std::unique_ptr<DefListNode> root;
 
 public:
-	C4ConsoleQtDefinitionListModel();
+	explicit C4ConsoleQtDefinitionListModel(const C4DefList &definitions);
+	std::vector<C4Def *> FilterDefinitions(C4String *property) const;
 	~C4ConsoleQtDefinitionListModel() override;
 
 	// Refresh definition list (on initialization or e.g. after ReloadDef)
@@ -59,7 +49,7 @@ public:
 	void SetSelection(C4Def *new_selection);
 	
 	class C4Def *GetDefByModelIndex(const QModelIndex &idx);
-	const char *GetNameByModelIndex(const QModelIndex &idx);
+	const C4EditorDefinitionNode &GetRoot() const { return *root; }
 	QModelIndex GetModelIndexByItem(class C4Def *def) const;
 
 public:

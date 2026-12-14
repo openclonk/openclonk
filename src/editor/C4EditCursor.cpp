@@ -1093,8 +1093,9 @@ bool C4EditCursor::DoContextMenu(uint32_t dwKeyState)
 
 	// Add selection and custom command entries for any objects at the cursor
 	ObjselectDelItems(); // clear previous entries
-	C4FindObjectAtPoint pFO(X,Y);
-	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors)); // needs freeing (single object ptr)
+	auto &objects = C4Game::Active().Objects;
+	C4FindObjectAtPoint pFO(objects.Sectors.Landscape, X, Y);
+	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(objects)); // needs freeing (single object ptr)
 	int itemcount = atcursor->GetSize();
 	if(itemcount > 0)
 	{
