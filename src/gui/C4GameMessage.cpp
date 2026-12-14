@@ -46,20 +46,20 @@ void C4GameMessage::Init(int32_t iType, std::string_view sText, C4Object *pTarge
 	if (pTarget && !pTarget->Status) pTarget = nullptr;
 	// Set data
 	Text = sText;
-	Target=pTarget;
+	if (pTarget) target = pTarget->GetHandle();
 	X=iX; Y=iY; Wdt=width; Hgt=0;
 	Player=iPlayer;
 	ColorDw=dwClr;
 	Type=iType;
-	Delay=std::max<int32_t>(C4GM_MinDelay, Text.size() * (Target ? ObjectMsgDelayFactor : GlobalMsgDelayFactor));
+	Delay=std::max<int32_t>(C4GM_MinDelay, Text.size() * (pTarget ? ObjectMsgDelayFactor : GlobalMsgDelayFactor));
 	DecoID=idDecoID;
 	this->dwFlags=dwFlags;
-	PictureDef=nullptr;
+	pictureSource = nullptr;
 	PictureDefVal.Set0();
 	if (pSrc)
 	{
 		// retain special width/height properties when using a message box on an object-local message
-		if (Target)
+		if (pTarget)
 		{
 			C4Value val;
 			if (pSrc->GetProperty(P_Wdt, &val))
@@ -69,11 +69,13 @@ void C4GameMessage::Init(int32_t iType, std::string_view sText, C4Object *pTarge
 		}
 
 		// retain object or definition from the proplist
-		PictureDef = pSrc->GetObject();
-		if (!PictureDef) PictureDef = pSrc->GetDef();
-		if (!PictureDef && pSrc->GetPropertyPropList(P_Source))
+		if (auto *object = pSrc->GetObject())
+			pictureObject = object->GetHandle();
+		else if (auto *def = pSrc->GetDef())
+			pictureSource = def;
+		else if (pSrc->GetPropertyPropList(P_Source))
 		{
-			PictureDef = pSrc;
+			pictureSource = pSrc;
 			PictureDefVal.SetPropList(pSrc);
 		}
 	}
@@ -105,11 +107,12 @@ void C4GameMessage::Append(const char *szText, bool fNoDuplicates)
 				return;
 	// Append new line
 	Text += FormatString("|%s", szText);
-	Delay += SLen(szText) * (Target ? ObjectMsgDelayFactor : GlobalMsgDelayFactor);
+	Delay += SLen(szText) * (target.Get() ? ObjectMsgDelayFactor : GlobalMsgDelayFactor);
 }
 
 bool C4GameMessage::Execute()
 {
+	if ((Type == C4GM_Target || Type == C4GM_TargetPlayer) && !target.Get()) return false;
 	// Delay / removal
 	if (Delay>0) Delay--;
 	if (Delay==0) return false;
@@ -125,6 +128,8 @@ int32_t PictureIndent = 10;
 
 void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 {
+	C4PropList *PictureDef = pictureObject.Get();
+	if (!PictureDef) PictureDef = pictureSource;
 	// Globals or player
 	if (Type == C4GM_Global || ((Type == C4GM_GlobalPlayer) && (iPlayer == Player)))
 	{
@@ -231,11 +236,13 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 	// Positioned
 	else if (Type == C4GM_Target || ((Type == C4GM_TargetPlayer) && (iPlayer == Player)))
 	{
+		C4Object *object = target.Get();
+		if (!object) return;
 		// adjust position by object; care about parallaxity
 		float iMsgX, iMsgY, newzoom;
-		Target->GetDrawPosition(cgo, iMsgX, iMsgY, newzoom);
+		object->GetDrawPosition(cgo, iMsgX, iMsgY, newzoom);
 		if(~dwFlags & C4GM_YRel)
-			iMsgY -= Target->Def->Shape.Hgt/2+5;
+			iMsgY -= object->Def->Shape.Hgt/2+5;
 		iMsgX+=X; iMsgY+=Y;
 		// check output bounds
 		if (Inside<float>((iMsgX - cgo.X) * newzoom, 0, cgo.Wdt * cgo.Zoom - 1) || (dwFlags & C4GM_XRel))
@@ -244,7 +251,7 @@ void C4GameMessage::Draw(C4TargetFacet &cgo, int32_t iPlayer)
 				// if the message is attached to an object and the object
 				// is invisible for that player, the message won't be drawn
 				if (Type == C4GM_Target)
-					if (!Target->IsVisible(iPlayer, false))
+					if (!object->IsVisible(iPlayer, false))
 						return;
 				// Word wrap to cgo width
 				std::string sText;
@@ -356,7 +363,7 @@ void C4GameMessageList::ClearPointers(C4Object *pObj)
 	for (cmsg=First; cmsg; cmsg=next)
 	{
 		next=cmsg->Next;
-		if (cmsg->Target==pObj)
+		if (cmsg->target.Get()==pObj)
 			{ delete cmsg; if (prev) prev->Next=next; else First=next; }
 		else
 			prev=cmsg;
@@ -425,7 +432,7 @@ bool C4GameMessageList::Append(int32_t iType, const char *szText, C4Object *pTar
 	if (iType == C4GM_Target)
 	{
 		for (cmsg=First; cmsg; cmsg=cmsg->Next)
-			if (pTarget == cmsg->Target)
+			if (pTarget == cmsg->target.Get())
 				break;
 	}
 	if (iType == C4GM_Global || iType == C4GM_GlobalPlayer)
@@ -434,7 +441,7 @@ bool C4GameMessageList::Append(int32_t iType, const char *szText, C4Object *pTar
 			if (iPlayer == cmsg->Player)
 				break;
 	}
-	if (!cmsg || pTarget!=cmsg->Target)
+	if (!cmsg || pTarget!=cmsg->target.Get())
 	{
 		New(iType, szText, pTarget, iPlayer, iX, iY, bCol);
 	}
@@ -469,15 +476,16 @@ void C4GameMessageList::Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t
 	C4GameMessage *cmsg;
 	for (cmsg=First; cmsg; cmsg=cmsg->Next)
 	{
-		if ((cmsg->Target && (cmsg->Target->Category & C4D_Foreground)) || cmsg->Type == C4GM_Global || cmsg->Type == C4GM_GlobalPlayer)
+		C4Object *object = cmsg->target.Get();
+		if ((object && (object->Category & C4D_Foreground)) || cmsg->Type == C4GM_Global || cmsg->Type == C4GM_GlobalPlayer)
 			cmsg->Draw(gui_cgo,iPlayer);
 		else
 			{
 			const auto &land = C4Landscape::Active();
-			if (!land.Wraps() || !cmsg->Target) cmsg->Draw(cgo, iPlayer);
+			if (!land.Wraps() || !object) cmsg->Draw(cgo, iPlayer);
 			else
 			{
-				const float x = cmsg->Target->GetRenderX(), y = cmsg->Target->GetRenderY();
+				const float x = object->GetRenderX(), y = object->GetRenderY();
 				land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt, x, y, x, y, [&](int dx, int dy)
 				{
 					C4TargetFacet image;

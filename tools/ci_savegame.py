@@ -152,6 +152,52 @@ def run(server, seed, length, frame, end=None):
 		shutil.rmtree(userdata, ignore_errors=True)
 
 
+def check_command_targets(server):
+	"""Both targets must survive loading and expire independently of each other."""
+	userdata = make_userdata()
+	try:
+		player = make_player(userdata)
+		save = os.path.join(userdata, 'Commands.ocs')
+		actions = os.path.join(userdata, 'commands.txt')
+		setup = ('f10:script:var owner = CreateObject(Rock, 100, 100); owner.command_probe = true; '
+		         'var a = CreateObject(Rock, 110, 100), b = CreateObject(Rock, 120, 100); '
+		         'a.first_probe = true; b.second_probe = true; owner->SetCommand("Wait", a, 300, 0, b)\n')
+		check = ('f35:script:var owner = FindObject(Find_Property("command_probe")); '
+		         'var a = owner->GetCommand(1), b = owner->GetCommand(4); '
+		         'if (!a || !b || !a.first_probe || !b.second_probe) return; '
+		         'a->SetObjectStatus(C4OS_INACTIVE, false); a->SetObjectStatus(C4OS_NORMAL); '
+		         'if (owner->GetCommand(1) != a) return; '
+		         'a->SetObjectStatus(C4OS_INACTIVE, true); a->SetObjectStatus(C4OS_NORMAL); '
+		         'if (owner->GetCommand(1) || owner->GetCommand(4) != b) return; '
+		         'b->RemoveObject(); if (b || owner->GetCommand(4)) return; '
+		         'Log("Command references verified")\n')
+		# Exercise command callbacks that synchronously delete the actor or target.
+		# Acquire uses its first ExecuteCommand to initialize the search range.
+		check += ('f36:script:var actor = CreateObject(Rock, 100, 100); '
+		          'actor.ControlCommandAcquire = actor.RemoveObject; '
+		          'actor->SetCommand("Acquire", nil, 0, 0, nil, Rock); '
+		          'actor->ExecuteCommand(); actor->ExecuteCommand(); if (actor) return; '
+		          'var box = CreateObject(Chest, 130, 100), owner = box->CreateContents(Rock), '
+		          'item = box->CreateContents(Rock); box.RejectContents = box.RemoveObject; '
+		          'owner->SetCommand("Get", item); owner->ExecuteCommand(); '
+		          'if (box || owner || item) return; Log("Command callbacks verified")\n')
+		args = ['--seed=42', '--quit-after-frames=45', '--debug-actions=@' + actions]
+		for name, script, extra in [
+			('commands-saving', setup + check, ['--save-at-frame=30:' + save, SCENARIO]),
+			('commands-resumed', check, [save]),
+		]:
+			with open(actions, 'w') as f:
+				f.write(script)
+			text = run_server(server, userdata, args + extra + [player], name)
+			marker = 'Saved game at frame 30' if name == 'commands-saving' else 'Game resumed'
+			verified = re.findall(r'^(?:\[[\d:]+\] )?Command (references|callbacks) verified$', text, re.M)
+			if marker not in text or ERROR_LINE.search(text) or verified != ['references', 'callbacks']:
+				raise SystemExit(name + ' failed\n' + text[-2000:])
+		print('Command targets survived save/load and expired independently - ok')
+	finally:
+		shutil.rmtree(userdata, ignore_errors=True)
+
+
 def main():
 	build_dir = os.path.abspath(sys.argv[1])
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
@@ -172,6 +218,8 @@ def main():
 			failed = True
 			for label, text in logs:
 				print('\n===== %s: end of log =====\n%s' % (label, text[-3000:]))
+	if not any(not arg.startswith('--') for arg in args):
+		check_command_targets(server)
 	print('%.0fs' % (time.time() - start))
 	sys.exit(1 if failed else 0)
 

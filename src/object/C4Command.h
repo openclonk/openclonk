@@ -20,6 +20,7 @@
 #ifndef INC_C4Command
 #define INC_C4Command
 
+#include "object/C4ObjectHandle.h"
 #include "object/C4ObjectPtr.h"
 #include "script/C4Value.h"
 
@@ -71,6 +72,21 @@ const char *CommandName(int32_t iCommand);
 const char* CommandNameID(int32_t iCommand);
 int32_t CommandByName(const char *szCommand);
 
+// Commands can outlive either target. Keep the numbered representation only
+// while loading, until the object list is available for denumeration.
+class C4CommandTarget
+{
+	C4ObjectHandle handle;
+	C4ObjectPtr pending;
+
+public:
+	C4CommandTarget &operator=(C4Object *object);
+	C4Object *operator->() const { return handle.Get(); }
+	operator C4Object *() const { return handle.Get(); }
+	void CompileFunc(StdCompiler *compiler);
+	void DenumeratePointers();
+};
+
 class C4Command
 {
 public:
@@ -81,7 +97,7 @@ public:
 	int32_t Command;
 	C4Value Tx;
 	int32_t Ty;
-	C4ObjectPtr Target,Target2;
+	C4CommandTarget Target, Target2;
 	C4Value Data;
 	int32_t UpdateInterval;
 	int32_t Evaluated,PathChecked,Finished;
@@ -94,7 +110,6 @@ public:
 	void Set(int32_t iCommand, C4Object *pObj, C4Object *pTarget, C4Value iTx, int32_t iTy, C4Object *pTarget2, C4Value iData, int32_t iUpdateInterval, bool fEvaluated, int32_t iRetries, C4String *szText, int32_t iBaseMode);
 	void Clear();
 	void Execute();
-	void ClearPointers(C4Object *pObj);
 	void Default();
 	void Denumerate(C4ValueNumbers *);
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers *);

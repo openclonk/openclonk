@@ -1118,11 +1118,15 @@ void C4Game::ClearPointers(C4Object * obj)
 {
 	C4AulScriptEngine::Active().AulExec.ClearPointers(obj);
 	Objects.ForeObjects.ClearPointers(obj);
-	Messages.ClearPointers(obj);
+	// Keep message destruction synchronous, including the release of script values.
+	if (obj->handles.HasGeneration())
+	{
+		Messages.ClearPointers(obj);
+		obj->handles.Invalidate();
+	}
 	ClearObjectPtrs(obj);
 	C4Application::Instance().SoundSystem.ClearPointers(obj);
 	Players.ClearPointers(obj);
-	C4Application::Instance().Viewports.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);
 	C4Application::Instance().Console.ClearPointers(obj);
 	MouseControl.ClearPointers(obj);

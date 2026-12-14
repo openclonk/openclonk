@@ -154,7 +154,7 @@ bool C4Object::ExecuteCommand()
 	if (Command) Command->Execute();
 	// Command finished: engine call
 	if (Command && Command->Finished)
-		Call(PSF_ControlCommandFinished,&C4AulParSet(CommandName(Command->Command), Command->Target, Command->Tx, Command->Ty, Command->Target2, Command->Data));
+		Call(PSF_ControlCommandFinished,&C4AulParSet(CommandName(Command->Command), C4VObj(Command->Target), Command->Tx, Command->Ty, C4VObj(Command->Target2), Command->Data));
 	// Clear finished commands
 	while (Command && Command->Finished) ClearCommand(Command);
 	// Done

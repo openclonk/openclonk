@@ -46,7 +46,7 @@ void C4ObjectMenu::Default()
 {
 	C4Menu::Default();
 	eCallbackType = CB_None;
-	Object = ParentObject = RefillObject = nullptr;
+	callbackObject = parentObject = refillObject = {};
 	RefillObjectContentsCount=0;
 	UserMenu = false;
 	CloseQuerying = false;
@@ -59,10 +59,10 @@ bool C4ObjectMenu::IsCloseDenied()
 	{
 		CloseQuerying = true;
 		bool fResult = false;
-		C4AulParSet pars(Selection, ParentObject);
+		C4AulParSet pars(Selection, parentObject.Get());
 		if (eCallbackType == CB_Object)
 		{
-			if (Object) fResult = !!Object->Call(PSF_MenuQueryCancel, &pars);
+			if (auto *obj = callbackObject.Get()) fResult = !!obj->Call(PSF_MenuQueryCancel, &pars);
 		}
 		else if (eCallbackType == CB_Scenario)
 			fResult = !!C4AulScriptEngine::Active().GameScript.Call(PSF_MenuQueryCancel, &pars);
@@ -75,9 +75,10 @@ bool C4ObjectMenu::IsCloseDenied()
 
 void C4ObjectMenu::LocalInit(C4Object *pObject, bool fUserMenu)
 {
-	Object=pObject;
+	callbackObject = pObject ? pObject->GetHandle() : C4ObjectHandle{};
 	UserMenu=fUserMenu;
-	ParentObject=GetParentObject();
+	auto *parent = GetParentObject();
+	parentObject = parent ? parent->GetHandle() : C4ObjectHandle{};
 	if (pObject) eCallbackType = CB_Object; else eCallbackType = CB_Scenario;
 }
 
@@ -100,20 +101,14 @@ void C4ObjectMenu::OnSelectionChanged(int32_t iNewSelection)
 	// do selection callback
 	if (UserMenu)
 	{
-		C4AulParSet pars(iNewSelection, ParentObject);
-		if (eCallbackType == CB_Object && Object)
-			Object->Call(PSF_MenuSelection, &pars);
+		C4AulParSet pars(iNewSelection, parentObject.Get());
+		if (eCallbackType == CB_Object)
+		{
+			if (auto *obj = callbackObject.Get()) obj->Call(PSF_MenuSelection, &pars);
+		}
 		else if (eCallbackType == CB_Scenario)
 			C4AulScriptEngine::Active().GameScript.Call(PSF_MenuSelection, &pars);
 	}
-}
-
-void C4ObjectMenu::ClearPointers(C4Object *pObj)
-{
-	if (Object==pObj) { Object=nullptr; }
-	if (ParentObject==pObj) ParentObject=nullptr; // Reason for menu close anyway.
-	if (RefillObject==pObj) RefillObject=nullptr;
-	C4Menu::ClearPointers(pObj);
 }
 
 C4Object* C4ObjectMenu::GetParentObject()
@@ -126,7 +121,7 @@ C4Object* C4ObjectMenu::GetParentObject()
 
 void C4ObjectMenu::SetRefillObject(C4Object *pObj)
 {
-	RefillObject=pObj;
+	refillObject = pObj ? pObj->GetHandle() : C4ObjectHandle{};
 	NeedRefill=true;
 	Refill();
 }
@@ -151,7 +146,7 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 		// Clear items
 		ClearItems();
 		// Refill target
-		if (!(pTarget=RefillObject)) return false;
+		if (!(pTarget = refillObject.Get())) return false;
 		{
 			// Add target contents items
 			C4ObjectListIterator iter(pTarget->Contents);
@@ -188,7 +183,7 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 		// Clear items
 		ClearItems();
 		// Refill target
-		if (!(pTarget = RefillObject)) return false;
+		if (!(pTarget = refillObject.Get())) return false;
 		{
 			// Add target contents items
 			C4ObjectListIterator iter(pTarget->Contents);
@@ -209,7 +204,14 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 				if (!(pObj->OCF & OCF_Carryable)) fGet = false; // not a carryable item
 				if (Identification == C4MN_Contents)
 				{
-					if (Object && !!Object->Call(PSF_RejectCollection, &C4AulParSet(pObj->Def, pObj))) fGet = false; // collection rejected
+					if (auto *obj = callbackObject.Get())
+					{
+						const auto target = refillObject;
+						const auto item = pObj->GetHandle();
+						if (obj->Call(PSF_RejectCollection, &C4AulParSet(pObj->Def, pObj))) fGet = false;
+						if (!target.Get()) return false;
+						if (!item.Get()) continue;
+					}
 				}
 				if (!(pTarget->OCF & OCF_Entrance)) fGet = true; // target object has no entrance: cannot activate - force get
 				// Caption
@@ -244,10 +246,15 @@ bool C4ObjectMenu::DoRefillInternal(bool &rfRefilled)
 void C4ObjectMenu::Execute()
 {
 	if (!IsActive()) return;
-	// Immediate refill check by RefillObject contents count check
-	if (RefillObject)
-		if (RefillObject->Contents.ObjectCount()!=RefillObjectContentsCount)
-			{ NeedRefill=true; RefillObjectContentsCount=RefillObject->Contents.ObjectCount(); }
+	if (auto *target = refillObject.Get())
+	{
+		const auto count = target->Contents.ObjectCount();
+		if (count != RefillObjectContentsCount)
+		{
+			NeedRefill = true;
+			RefillObjectContentsCount = count;
+		}
+	}
 	// inherited
 	C4Menu::Execute();
 }
@@ -294,7 +301,8 @@ bool C4ObjectMenu::IsReadOnly()
 int32_t C4ObjectMenu::GetControllingPlayer()
 {
 	// menu controlled by object controller
-	return Object ? Object->Controller : NO_OWNER;
+	auto *obj = callbackObject.Get();
+	return obj ? obj->Controller : NO_OWNER;
 }
 
 bool C4ObjectMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
@@ -303,7 +311,7 @@ bool C4ObjectMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 	{
 	case CB_Object:
 		// Object menu
-		if (Object) Object->MenuCommand(szCommand);
+		if (auto *obj = callbackObject.Get()) obj->MenuCommand(szCommand);
 		break;
 
 	case CB_Scenario:

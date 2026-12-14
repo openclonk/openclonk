@@ -58,9 +58,18 @@ TEST(WeatherSimulation, SeasonalWrapAndWindDrawOrder)
 		clock.Advance();
 		const bool changed = weather.Execute(clock, settings);
 		ASSERT_EQ(changed, frame % 70 == 0);
-		if (frame == 69) EXPECT_EQ(weather.Season, 10);
-		if (frame == 70) EXPECT_EQ(weather.Season, 0);
-		if (frame == 35) EXPECT_EQ(weather.Temperature, -1);
+		if (frame == 69)
+		{
+			EXPECT_EQ(weather.Season, 10);
+		}
+		if (frame == 70)
+		{
+			EXPECT_EQ(weather.Season, 0);
+		}
+		if (frame == 35)
+		{
+			EXPECT_EQ(weather.Temperature, -1);
+		}
 		if (frame == 999)
 		{
 			EXPECT_EQ(RandomCount, 4);

@@ -22,6 +22,7 @@
 
 #include "graphics/C4Facet.h"
 #include "object/C4Id.h"
+#include "object/C4ObjectHandle.h"
 #include "object/C4ObjectPtr.h"
 #include "object/C4Sector.h"
 #include "object/C4Shape.h"
@@ -450,6 +451,12 @@ public:
 	void ResetProperty(C4String * k) override;
 	bool GetPropertyByS(const C4String *k, C4Value *pResult) const override;
 	C4ValueArray * GetProperties() const override;
+
+	C4ObjectHandle GetHandle() { return Status ? handles.Bind(*this) : C4ObjectHandle{}; }
+
+private:
+	friend class C4Game;
+	C4ObjectHandle::Source handles; // NoSave, allocated lazily for observed objects
 };
 
 #endif

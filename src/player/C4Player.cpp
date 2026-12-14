@@ -117,8 +117,6 @@ void C4Player::ClearPointers(C4Object *pObj, bool fDeath)
 		// object is to be deleted; do NOT do script calls (like in Cursor->UnSelect(true))
 		Cursor = nullptr; AdjustCursorCommand(); // also selects and eventually does a script call!
 	}
-	// Menu
-	Menu.ClearPointers(pObj);
 	// messageboard-queries
 	RemoveMessageBoardQuery(pObj);
 }

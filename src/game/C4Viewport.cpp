@@ -1031,11 +1031,6 @@ void C4Viewport::SetOutputSize(int32_t draw_x, int32_t draw_y, int32_t out_x, in
 	}
 }
 
-void C4Viewport::ClearPointers(C4Object *obj)
-{
-
-}
-
 void C4Viewport::NextPlayer()
 {
 	C4Player *player;
@@ -1235,14 +1230,6 @@ void C4ViewportList::EnableFoW()
 	for (C4Viewport *viewport = FirstViewport; viewport; viewport = viewport->Next)
 	{
 		viewport->EnableFoW();
-	}
-}
-
-void C4ViewportList::ClearPointers(C4Object *obj)
-{
-	for (C4Viewport *viewport = FirstViewport; viewport; viewport = viewport->Next)
-	{
-		viewport->ClearPointers(obj);
 	}
 }
 

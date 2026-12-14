@@ -942,12 +942,20 @@ void C4Command::Wait()
 bool C4Command::GetTryEnter()
 {
 	// Target contained and container has RejectContents: fail
-	if (Target->Contained && !!Target->Contained->Call(PSF_RejectContents)) { Finish(); return false; }
+	if (Target->Contained)
+	{
+		const bool rejected = !!Target->Contained->Call(PSF_RejectContents);
+		// Script may remove the actor, replace this command or consume its target.
+		if (!cObj || iExec > 1) return false;
+		if (rejected) { Finish(); return false; }
+		if (!Target) { Finish(true); return true; }
+	}
 	// FIXME: Drop stuff if full here
 	bool fWasContained = !!Target->Contained;
 	// Grab target object
 	bool fRejectCollect = false;
 	bool fSuccess = !!Target->Enter(cObj, true, true, &fRejectCollect);
+	if (!cObj || iExec > 1) return false;
 	// target is void?
 	// well...most likely the new container has done something with it
 	// so count it as success
@@ -963,7 +971,7 @@ bool C4Command::GetTryEnter()
 	// if not successfully entered for any other reason, fail
 	if (!fSuccess) { Finish(); return false; }
 	// get-callback for getting out of containers
-	if (fWasContained) cObj->Call(PSF_Get, &C4AulParSet(Target));
+	if (fWasContained) cObj->Call(PSF_Get, &C4AulParSet(C4VObj(Target)));
 	// entered
 	return true;
 }
@@ -1301,11 +1309,31 @@ void C4Command::Put() // Notice: Put command is currently using Ty as an interna
 
 }
 
-void C4Command::ClearPointers(C4Object *pObj)
+C4CommandTarget &C4CommandTarget::operator=(C4Object *object)
 {
-	if (cObj==pObj) cObj=nullptr;
-	if (Target==pObj) Target=nullptr;
-	if (Target2==pObj) Target2=nullptr;
+	handle = object ? object->GetHandle() : C4ObjectHandle{};
+	return *this;
+}
+
+void C4CommandTarget::CompileFunc(StdCompiler *compiler)
+{
+	if (compiler->isDeserializer())
+	{
+		handle = {};
+		pending.CompileFunc(compiler);
+	}
+	else
+	{
+		C4ObjectPtr target(handle.Get());
+		target.CompileFunc(compiler);
+	}
+}
+
+void C4CommandTarget::DenumeratePointers()
+{
+	pending.DenumeratePointers();
+	*this = static_cast<C4Object *>(pending);
+	pending = nullptr;
 }
 
 void C4Command::Execute()
@@ -1679,10 +1707,10 @@ void C4Command::Acquire()
 		{ Finish(true); return; }
 
 	// script overload
-	int32_t scriptresult = cObj->Call(PSF_ControlCommandAcquire, &C4AulParSet(Target, Tx, Ty, Target2, Data)).getInt ();
+	int32_t scriptresult = cObj->Call(PSF_ControlCommandAcquire, &C4AulParSet(C4VObj(Target), Tx, Ty, C4VObj(Target2), Data)).getInt ();
 
-	// script call might have deleted object
-	if (!cObj->Status) return;
+	// The callback can invalidate the owner or replace its command stack.
+	if (!cObj || !cObj->Status || iExec > 1) return;
 	if (1 == scriptresult) return;
 	if (2 == scriptresult)
 		{ Finish(true); return; }
@@ -1855,7 +1883,7 @@ void C4Command::Call()
 	// Done: success
 	Finish(true);
 	// Object call FIXME:use c4string-api
-	Target->Call(Text->GetCStr(),&C4AulParSet(cObj, Tx, Ty, Target2));
+	Target->Call(Text->GetCStr(),&C4AulParSet(cObj, Tx, Ty, C4VObj(Target2)));
 	// Extreme caution notice: the script call might do just about anything
 	// including clearing all commands (including this) i.e. through a call
 	// to SetCommand. Thus, we must not do anything in this command anymore
@@ -1938,7 +1966,7 @@ int32_t C4Command::CallFailed()
 	// Compose fail-function name
 	std::string szFunctionFailed = FormatString("~%sFailed",Text->GetCStr());
 	// Call failed-function
-	return Target->Call(szFunctionFailed.c_str(),&C4AulParSet(cObj, Tx, Ty, Target2))._getInt();
+	return Target->Call(szFunctionFailed.c_str(),&C4AulParSet(cObj, Tx, Ty, C4VObj(Target2)))._getInt();
 	// Extreme caution notice: the script call might do just about anything
 	// including clearing all commands (including this) i.e. through a call
 	// to SetCommand. Thus, we must not do anything in this command anymore

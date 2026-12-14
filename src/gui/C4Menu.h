@@ -23,6 +23,7 @@
 #include "graphics/C4FacetEx.h"
 #include "gui/C4Gui.h"
 #include "object/C4Id.h"
+#include "object/C4ObjectHandle.h"
 #include "object/C4IDList.h"
 
 enum
@@ -74,9 +75,8 @@ protected:
 	std::string InfoCaption;
 	int32_t Count;
 	C4ID id;
-	C4Object *Object;
 	C4FacetSurface Symbol;
-	C4Object* pSymbolObj; // drawn instead of symbol, if non-null
+	C4ObjectHandle symbolObject; // drawn instead of symbol, if non-null
 	C4DefGraphics* pSymbolGraphics; // drawn instead of symbol, if non-null
 	uint32_t dwSymbolClr;
 	bool fOwnValue;   // if set, a specific value is to be shown
@@ -97,10 +97,10 @@ protected:
 
 	// ctor
 	C4MenuItem(C4Menu *pMenu, int32_t iIndex, const char *szCaption, const char *szCommand,
-	           int32_t iCount, C4Object *pObject, const char *szInfoCaption,
+	           int32_t iCount, const char *szInfoCaption,
 	           C4ID idID, const char *szCommand2, bool fOwnValue, int32_t iValue, int32_t iStyle, bool fIsSelectable);
 	void GrabSymbol(C4FacetSurface &fctSymbol) { Symbol.GrabFrom(fctSymbol); if (Symbol.Surface) dwSymbolClr=Symbol.Surface->GetClr(); }
-	void SetGraphics(C4Object* pObj) { pSymbolObj = pObj; }
+	void SetGraphics(C4Object *obj);
 	void SetGraphics(C4DefGraphics* pGfx) { pSymbolGraphics = pGfx; }
 	void RefSymbol(const C4Facet &fctSymbol) { Symbol.Set(fctSymbol); if (Symbol.Surface) dwSymbolClr=Symbol.Surface->GetClr(); }
 	void SetSelected(bool fToVal) { fSelected = fToVal; }
@@ -109,10 +109,7 @@ protected:
 public:
 	C4ID GetC4ID() const { return id; }
 	int32_t GetValue() const { return iValue; }
-	C4Object *GetObject() const { return Object; }
 	const char *GetCommand() const { return Command.c_str(); }
-
-	void ClearPointers(C4Object* pObj) { if(pObj == Object) Object = nullptr; if(pObj == pSymbolObj) pSymbolObj = nullptr; }
 
 	// GUI calls
 	void MouseInput(class C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam) override; // input: mouse movement or buttons
@@ -153,7 +150,6 @@ protected:
 	bool fEqualIconItemHeight; // for dialog menus only: If set, all options with an icon are forced to have the same height
 	bool fActive; // set if menu is shown - independant of GUI to keep synchronized when there's no GUI
 public:
-	void ClearPointers(C4Object *pObj);
 	bool Refill();
 	void Execute();
 	void SetPermanent(bool fPermanent);

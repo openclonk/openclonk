@@ -49,9 +49,9 @@ const int32_t C4MN_InfoCaption_Delay = 90;
 // C4MenuItem
 
 C4MenuItem::C4MenuItem(C4Menu *pMenu, int32_t iIndex, const char *szCaption,
-                       const char *szCommand, int32_t iCount, C4Object *pObject, const char *szInfoCaption,
+                       const char *szCommand, int32_t iCount, const char *szInfoCaption,
                        C4ID idID, const char *szCommand2, bool fOwnValue, int32_t iValue, int32_t iStyle, bool fIsSelectable)
-		: C4GUI::Element(), Count(iCount), id(idID), Object(pObject), pSymbolObj(nullptr), pSymbolGraphics(nullptr), dwSymbolClr(0u),
+		: C4GUI::Element(), Count(iCount), id(idID), pSymbolGraphics(nullptr), dwSymbolClr(0u),
 		fOwnValue(fOwnValue), iValue(iValue), fSelected(false), iStyle(iStyle), pMenu(pMenu),
 		iIndex(iIndex), IsSelectable(fIsSelectable), TextDisplayProgress(-1)
 {
@@ -120,6 +120,11 @@ int32_t C4MenuItem::GetSymbolWidth(int32_t iForHeight)
 	return 0;
 }
 
+void C4MenuItem::SetGraphics(C4Object *obj)
+{
+	symbolObject = obj ? obj->GetHandle() : C4ObjectHandle{};
+}
+
 void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 {
 	// get target pos
@@ -144,9 +149,9 @@ void C4MenuItem::DrawElement(C4TargetFacet &cgo)
 
 	// Draw item symbol:
 	// Draw if there is no text progression at all (TextDisplayProgress==-1, or if it's progressed far enough already (TextDisplayProgress>0)
-	if(pSymbolObj && TextDisplayProgress)
+	if (auto *symbol = symbolObject.Get(); symbol && TextDisplayProgress)
 	{
-		pSymbolObj->DrawPicture(cgoSymbolOut, false, nullptr);
+		symbol->DrawPicture(cgoSymbolOut, false, nullptr);
 	}
 	else if (pSymbolGraphics && TextDisplayProgress)
 	{
@@ -340,7 +345,7 @@ bool C4Menu::AddRefSym(const char *szCaption, const C4Facet &fctSymbol, const ch
 {
 	if (!IsActive()) return false;
 	// Create new menu item
-	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,pObject,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
+	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
 	// Ref Symbol
 	pNew->RefSymbol(fctSymbol);
 	// Add
@@ -353,7 +358,7 @@ bool C4Menu::Add(const char *szCaption, C4FacetSurface &fctSymbol, const char *s
 {
 	if (!IsActive()) return false;
 	// Create new menu item
-	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,pObject,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
+	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
 	// Set Symbol
 	pNew->GrabSymbol(fctSymbol);
 	// Add
@@ -366,7 +371,7 @@ bool C4Menu::Add(const char *szCaption, C4Object* pGfxObj, const char *szCommand
 {
 	if (!IsActive()) return false;
 	// Create new menu item
-	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,pObject,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
+	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
 	// Set Symbol
 	pNew->SetGraphics(pGfxObj);
 	// Add
@@ -379,7 +384,7 @@ bool C4Menu::Add(const char *szCaption, C4DefGraphics* pGfx, const char *szComma
 {
 	if (!IsActive()) return false;
 	// Create new menu item
-	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,pObject,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
+	C4MenuItem *pNew = new C4MenuItem(this, ItemCount, szCaption,szCommand,iCount,szInfoCaption,idID,szCommand2,fOwnValue,iValue,Style,fIsSelectable);
 	// Set Symbol
 	pNew->SetGraphics(pGfx);
 	// Add
@@ -1152,13 +1157,6 @@ bool C4Menu::HasMouse()
 	C4Player *pPlr = C4Game::Active().Players.Get(iPlayer);
 	if (pPlr && pPlr->MouseControl) return true;
 	return false;
-}
-
-void C4Menu::ClearPointers(C4Object *pObj)
-{
-	C4MenuItem *pItem;
-	for (int32_t i=0; (pItem = GetItem(i)); ++i)
-		pItem->ClearPointers(pObj);
 }
 
 #ifdef _DEBUG

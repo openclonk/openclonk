@@ -832,16 +832,15 @@ void C4Object::ClearPointers(C4Object *pObj)
 		Contained->Contents.Remove(this);
 		Contained = nullptr;
 	}
-	Contents.Remove(pObj);
+	if (Contents.First) Contents.Remove(pObj);
 	// Action targets
 	if (Action.Target==pObj) Action.Target=nullptr;
 	if (Action.Target2==pObj) Action.Target2=nullptr;
-	// Commands
-	C4Command *cCom;
-	for (cCom=Command; cCom; cCom=cCom->Next)
-		cCom->ClearPointers(pObj);
-	// Menu
-	if (Menu) Menu->ClearPointers(pObj);
+	// Only the owner can occur as cObj. Other commands observe their targets
+	// through handles, including commands currently executing script callbacks.
+	if (this == pObj)
+		for (C4Command *command = Command; command; command = command->Next)
+			command->cObj = nullptr;
 	// Layer
 	if (Layer==pObj) Layer=nullptr;
 	// gfx overlays
@@ -1089,6 +1088,7 @@ void C4Object::ClearInfo(C4ObjectInfo *pInfo)
 
 void C4Object::Clear()
 {
+	handles.Invalidate();
 	ClearParticleLists();
 
 	delete pEffects; pEffects = nullptr;

@@ -29,6 +29,32 @@ application. Weather still consumes the shared synchronized random stream.
 Object execution, script callbacks and material reactions can still reach the
 active game, so independent worlds in one process are not yet supported.
 
+## Object references across frames
+
+Use `C4Object::GetHandle()` for transient, main-thread observers that can
+accept a missing object. Resolve with `Get()` at the point of use and again
+after a callback that can invalidate the object. A handle owns no game object.
+The first observer creates a generation token. Copies observe the same token
+through weak references. A new generation cannot revive an old handle, even
+when the object is reactivated at the same address.
+
+`C4Game::ClearPointers` invalidates that generation after removing attached
+messages, so their script values are released synchronously. Deactivation
+without pointer clearing preserves handles. Object teardown and deserialization
+also invalidate the token. The drag image and the drag source may be different
+objects. Losing the image alone leaves the drag in progress.
+
+Commands bind both targets to handles. The command owner is still a direct
+pointer because the object owns its stack. Clearing that object detaches its
+own commands. Other stacks and menu items need no visit. During loading,
+`C4CommandTarget` holds the existing numbered reference until all objects
+are available. The savegame test exercises both targets across this transition.
+
+Keep explicit cleanup when removal has side effects such as cancelling a drag.
+Use the existing numbered references for savegames and the existing script
+values for C4Script. Generation tokens are local to the process and must stay
+out of serialization, synchronization and replay data.
+
 ## Where integrations belong
 
 - Select a logger in each executable. The client and server compile C4Log,
