@@ -49,6 +49,23 @@ def run(build, root, mode):
     loaded = probes / "InspectionLoaded.ocd" / "Script.c"
     probe = system / "Probe.c"
     probe.write_text(PROBE, encoding="utf-8")
+    (system / "Search.c").write_text("""
+        global func RemoveEarlierMatch(array seen)
+        {
+            if (seen[0]) seen[0]->RemoveObject();
+            else seen[0] = this;
+            return true;
+        }
+
+        global func EqualSearchKey() { return 1; }
+
+        global func RemoveOtherMatch(array pair)
+        {
+            for (var item in pair)
+                if (item && item != this) item->RemoveObject();
+            return 1;
+        }
+    """, encoding="utf-8")
     try:
         ctl("start", "--mode", mode, "--paused", "--build", build, "--seed", "1", scenario)
         assert not ctl("script-info", "InspectionSkipped", expected=1)["ok"]
@@ -87,6 +104,25 @@ def run(build, root, mode):
         assert ctl("script-info", "InspectionLoaded", "--callback", "AfterReload")["implementations"]
         visible = ctl("defs", "--creator", "Inspection", "--limit", "1")
         assert visible["total"] == 2 and len(visible["defs"]) == 1, visible
+        # A later predicate or sort callback can invalidate a previous match,
+        # or a match whose sort key has not yet been evaluated.
+        for query in (
+            'FindObject(in_pair, Find_Func("RemoveEarlierMatch", []), Sort_Func("EqualSearchKey"))',
+            'FindObject(in_pair, Sort_Func("RemoveOtherMatch", pair))',
+            'FindObjects(in_pair, Find_Func("RemoveEarlierMatch", []))',
+            'FindObjects(in_pair, Sort_Multiple(Sort_Func("RemoveOtherMatch", pair), Sort_Mass()))',
+        ):
+            code = """
+                var pair = [CreateObject(Rock, 50, 50), CreateObject(Rock, 60, 50)];
+                var in_pair = Find_InArray(pair);
+                var result = QUERY;
+                var live = FindObjects(in_pair);
+                if (GetLength(live) != 1) return false;
+                if (GetType(result) == C4V_Array)
+                    return GetLength(result) == 1 && result[0] == live[0];
+                return result == live[0];
+            """.replace("QUERY", query)
+            assert ctl("eval", code)["value"], query
         # A live mesh must keep its material when its definition is replaced in place.
         number = ctl("eval", "CreateObject(Lorry, 100, 100)->ObjectNumber()")["value"]
         material_query = f"Object({number})->GetMeshMaterial(0)"

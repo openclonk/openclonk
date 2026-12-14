@@ -9,6 +9,12 @@ global func CountWrapVisit()
 	return true;
 }
 
+global func CountNestedWrapVisit()
+{
+	++visits;
+	return ObjectCount(Find_ID(Rock), Find_AtRect(-500, -500, 1000, 1000)) == 2;
+}
+
 func Check(bool condition, string test)
 {
 	if (!condition) FatalError(Format("WorldWrap failed at %s", test));
@@ -62,6 +68,11 @@ func Initialize()
 	Check(GetLength(matches) == 2 && visits == 2, "large shape query");
 	visits = 0;
 	Check(FindObject(Find_ID(Rock), shapes, visit) == matches[0] && visits == 1, "first shape stops early");
+	visits = 0;
+	var nested = Find_Func("CountNestedWrapVisit");
+	Check(GetLength(FindObjects(Find_ID(Rock), shapes, nested)) == 2 && visits == 2, "nested shape visits");
+	visits = 0;
+	Check(ObjectCount(Find_ID(Rock), shapes, nested) == 2 && visits == 2, "nested shape count");
 	visits = 0;
 	var centers = FindObjects(Find_ID(Rock), huge, visit);
 	Check(GetLength(centers) == 2 && visits == 2, "center list");

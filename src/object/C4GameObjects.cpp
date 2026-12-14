@@ -133,7 +133,7 @@ void C4GameObjects::CrossCheck(bool collection_tick) // Every Tick1 by ExecObjec
 	{
 		if (goal->Status && !goal->Contained && (goal->OCF & goal_required_ocf))
 		{
-			uint32_t Marker = GetNextMarker();
+			C4ObjectVisit visited(*this);
 			C4LSector *sector;
 			for (C4ObjectList *in_goal_area = goal->GetArea().FirstObjects(&sector); in_goal_area; in_goal_area = goal->GetArea().NextObjects(in_goal_area, &sector))
 			{
@@ -149,11 +149,7 @@ void C4GameObjects::CrossCheck(bool collection_tick) // Every Tick1 by ExecObjec
 					&&  Inside<int32_t>(Sectors.Landscape.YAxis.Delta(goal->GetY(), ball->GetY()) - goal->Shape.y, 0, goal->Shape.Hgt - 1))
 					{
 						// Handle cross check only once
-						if (ball->Marker == Marker)
-						{
-							continue;
-						}
-						ball->Marker = Marker;
+						if (!visited.FirstVisit(ball)) continue;
 
 						// Collision check
 
@@ -677,6 +673,30 @@ void C4GameObjects::SetOCF()
 			object->SetOCF();
 		}
 	}
+}
+
+C4ObjectVisit::C4ObjectVisit(C4GameObjects &objects) : objects(objects)
+{
+	if (objects.marker_in_use)
+		nested = std::make_unique<std::unordered_set<C4Object *>>();
+	else
+	{
+		marker = objects.GetNextMarker();
+		objects.marker_in_use = true;
+	}
+}
+
+C4ObjectVisit::~C4ObjectVisit()
+{
+	if (marker) objects.marker_in_use = false;
+}
+
+bool C4ObjectVisit::FirstVisit(C4Object *object)
+{
+	if (nested) return nested->insert(object).second;
+	if (object->Marker == marker) return false;
+	object->Marker = marker;
+	return true;
 }
 
 uint32_t C4GameObjects::GetNextMarker()

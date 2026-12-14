@@ -23,6 +23,7 @@
 #include "object/C4Sector.h"
 
 #include <functional>
+#include <unordered_set>
 
 // Main object list class
 class C4GameObjects : public C4NotifyingObjectList
@@ -41,6 +42,9 @@ public:
 private:
 	ClearPointersCallback clear_pointers;
 	void DeleteList(C4ObjectList &list);
+	friend class C4ObjectVisit;
+	bool marker_in_use{false};
+	uint32_t GetNextMarker();
 	uint32_t LastUsedMarker; // Last used value for C4Object::Marker
 
 public:
@@ -83,8 +87,20 @@ public:
 	void ResetAudibility();
 	void OnSynchronized();
 	void SetOCF();
+};
 
-	uint32_t GetNextMarker(); // Get a new marker. If all markers are exceeded (LastUsedMarker is 0xffffffff), restart marker at 1 and reset all object markers to zero.
+// A script callback can start another scan before the current one finishes.
+// Only nested scans need private storage. Never iterate the set for game order.
+class C4ObjectVisit
+{
+	C4GameObjects &objects;
+	uint32_t marker = 0;
+	std::unique_ptr<std::unordered_set<C4Object *>> nested;
+public:
+	explicit C4ObjectVisit(C4GameObjects &objects);
+	~C4ObjectVisit();
+	C4ObjectVisit(const C4ObjectVisit &) = delete;
+	bool FirstVisit(C4Object *object);
 };
 
 #endif

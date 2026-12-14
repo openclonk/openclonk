@@ -101,7 +101,7 @@ protected:
 
 private:
 	template<typename Visitor> void VisitLists(C4GameObjects &objects, Visitor visit);
-	bool Matches(C4Object *obj, uint32_t marker);
+	bool Matches(C4Object *obj, class C4ObjectVisit *marker);
 	void CheckObjectStatus(C4ValueArray *pArray);
 };
 

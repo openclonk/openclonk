@@ -17,6 +17,8 @@
 #include "landscape/C4Landscape.h"
 #include "object/C4FindObject.h"
 
+#include <optional>
+
 #include "lib/C4Random.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -258,7 +260,7 @@ void C4FindObject::VisitLists(C4GameObjects &objects, Visitor visit)
 	const auto *bounds = GetBounds();
 	if (!bounds)
 	{
-		visit(objects, 0, false);
+		visit(objects, nullptr, false);
 		return;
 	}
 
@@ -266,19 +268,16 @@ void C4FindObject::VisitLists(C4GameObjects &objects, Visitor visit)
 	auto *sector = area.First();
 	if (!sector) return;
 	const bool shapes = UseShapes();
-	const uint32_t marker = shapes && area.Next(sector) ? objects.GetNextMarker() : 0;
+	std::optional<C4ObjectVisit> visited;
+	if (shapes && area.Next(sector)) visited.emplace(objects);
 	for (; sector; sector = area.Next(sector))
-		if (!visit(shapes ? sector->ObjectShapes : sector->Objects, marker, !shapes)) return;
+		if (!visit(shapes ? sector->ObjectShapes : sector->Objects, visited ? &*visited : nullptr, !shapes)) return;
 }
 
-bool C4FindObject::Matches(C4Object *obj, uint32_t marker)
+bool C4FindObject::Matches(C4Object *obj, C4ObjectVisit *marker)
 {
 	if (!obj->Status) return false;
-	if (marker)
-	{
-		if (obj->Marker == marker) return false;
-		obj->Marker = marker;
-	}
+	if (marker && !marker->FirstVisit(obj)) return false;
 	return Check(obj);
 }
 
@@ -288,7 +287,7 @@ int32_t C4FindObject::Count(C4GameObjects &objects)
 	if (IsEnsured()) return objects.ObjectCount();
 
 	int32_t count = 0;
-	VisitLists(objects, [&](const C4ObjectList &list, uint32_t marker, bool)
+	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool)
 	{
 		// Script predicates in earlier sectors can change later conditions.
 		if (!marker && IsImpossible()) return true;
@@ -306,8 +305,17 @@ C4Object *C4FindObject::Find(C4GameObjects &objects)
 {
 	if (IsImpossible()) return nullptr;
 
+	// Comparisons may run script that removes either operand. Keep the
+	// surviving object even if the script gave the deleted one a better rank.
+	auto prefer = [this](C4Object *current, C4Object *next)
+	{
+		if (!next || !next->Status) return current;
+		if (!current || !current->Status) return next;
+		const bool better = pSort->Compare(next, current) > 0;
+		return (better || !current->Status) && next->Status ? next : current;
+	};
 	C4Object *best = nullptr;
-	VisitLists(objects, [&](const C4ObjectList &list, uint32_t marker, bool center_sector)
+	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool center_sector)
 	{
 		if (!marker && IsImpossible()) return true;
 		// Preserve the comparison order for script sorts. Center searches pick
@@ -322,16 +330,12 @@ C4Object *C4FindObject::Find(C4GameObjects &objects)
 				best = obj;
 				return false;
 			}
-			if ((!candidate || pSort->Compare(obj, candidate) > 0) && obj->Status)
-				candidate = obj;
+			candidate = prefer(candidate, obj);
 		}
-		if (!center_sector)
-			best = candidate;
-		else if (candidate && (!best || pSort->Compare(candidate, best) > 0) && candidate->Status)
-			best = candidate;
+		best = center_sector ? prefer(best, candidate) : candidate;
 		return true;
 	});
-	return best;
+	return best && best->Status ? best : nullptr;
 }
 
 C4ValueArray *C4FindObject::FindMany(C4GameObjects &objects)
@@ -340,11 +344,11 @@ C4ValueArray *C4FindObject::FindMany(C4GameObjects &objects)
 
 	auto results = std::make_unique<C4ValueArray>(32);
 	int32_t size = 0;
-	VisitLists(objects, [&](const C4ObjectList &list, uint32_t marker, bool)
+	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool)
 	{
 		for (auto *obj : list)
 		{
-			if (!Matches(obj, marker)) continue;
+			if (!Matches(obj, marker) || !obj->Status) continue;
 			if (size >= results->GetSize()) results->SetSize(size * 2);
 			(*results)[size++] = C4VObj(obj);
 		}
@@ -352,25 +356,26 @@ C4ValueArray *C4FindObject::FindMany(C4GameObjects &objects)
 	});
 	results->SetSize(size);
 	CheckObjectStatus(results.get());
-	if (pSort) pSort->SortObjects(results.get());
+	if (pSort)
+	{
+		pSort->SortObjects(results.get());
+		CheckObjectStatus(results.get());
+	}
 	return results.release();
 }
 
 void C4FindObject::CheckObjectStatus(C4ValueArray *pArray)
 {
-	// Recheck object status
-	for (int32_t i = 0; i < pArray->GetSize(); i++)
-		if (!pArray->GetItem(i).getObj()->Status)
-		{
-			// This shouldn't happen really, so this is done as a separate loop.
-			int32_t j = i; i++;
-			for (; i < pArray->GetSize(); i++)
-				if (pArray->GetItem(i).getObj()->Status)
-					(*pArray)[j++] = pArray->GetItem(i);
-			// Set new size
-			pArray->SetSize(j);
-			break;
-		}
+	// ClearRefs turns an earlier match into nil when a callback removes it.
+	int32_t kept = 0;
+	for (int32_t i = 0; i < pArray->GetSize(); ++i)
+	{
+		auto *obj = pArray->GetItem(i).getObj();
+		if (!obj || !obj->Status) continue;
+		if (kept != i) (*pArray)[kept] = pArray->GetItem(i);
+		++kept;
+	}
+	if (kept != pArray->GetSize()) pArray->SetSize(kept);
 }
 
 void C4FindObject::SetSort(std::unique_ptr<C4SortObject> pToSort)
@@ -812,7 +817,11 @@ bool C4SortObjectByValue::PrepareCache(const C4ValueArray *pObjs)
 	// Create new cache
 	iSize = pObjs->GetSize(); pVals.resize(iSize);
 	for (int32_t i = 0; i < iSize; i++)
-		pVals[i] = CompareGetValue(pObjs->GetItem(i)._getObj());
+	{
+		// An earlier key callback may already have removed this entry.
+		auto *obj = pObjs->GetItem(i).getObj();
+		pVals[i] = obj && obj->Status ? CompareGetValue(obj) : 0;
+	}
 	// Okay
 	return true;
 }
@@ -823,6 +832,7 @@ int32_t C4SortObjectByValue::Compare(C4Object *pObj1, C4Object *pObj2)
 
 	// make sure to hardcode the call order, as it might lead to desyncs otherwise [Icewing]
 	int32_t iValue1 = CompareGetValue(pObj1);
+	if (!pObj1->Status || !pObj2->Status) return 0;
 	int32_t iValue2 = CompareGetValue(pObj2);
 	return iValue2 - iValue1;
 }
@@ -854,7 +864,7 @@ int32_t C4SortObjectMultiple::Compare(C4Object *pObj1, C4Object *pObj2)
 	// return first comparison that's nonzero
 	int32_t iCmp;
 	for (int32_t i=0; i<iCnt; ++i)
-		if ((iCmp = ppSorts[i]->Compare(pObj1, pObj2)))
+		if ((iCmp = ppSorts[i]->Compare(pObj1, pObj2)) || !pObj1->Status || !pObj2->Status)
 			return iCmp;
 	// all comparisons equal
 	return 0;
