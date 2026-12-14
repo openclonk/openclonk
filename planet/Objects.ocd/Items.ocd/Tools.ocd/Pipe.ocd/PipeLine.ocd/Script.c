@@ -160,10 +160,10 @@ private func ClearLiquidFlow()
 {
 	if (this.LineSections)
 		for (var section in this.LineSections)
-			SpillLiquidSection(section);
+			SpillLiquidSection(section, (section[0] + section[1]) / 2);
 	if (displaced_liquid)
 		for (var section in displaced_liquid)
-			SpillLiquidSection(section);
+			SpillLiquidSection(section, GetPipeLength());
 	this.LineSections = nil;
 	displaced_liquid = nil;
 	this.LineReverse = false;
@@ -171,7 +171,7 @@ private func ClearLiquidFlow()
 	flow_style = nil;
 }
 
-private func SpillLiquidSection(array section)
+private func SpillLiquidSection(array section, int distance)
 {
 	var material = section[5];
 	if (!material) return;
@@ -181,8 +181,27 @@ private func SpillLiquidSection(array section)
 		if (!liquid) return;
 		material = liquid->GetLiquidMaterial();
 	}
-	if (Material(material) >= 0)
-		CastPXS(material, section[1] - section[0], 6);
+	if (Material(material) < 0) return;
+
+	// Vertices are world coordinates. The line object stays where it was created.
+	var dir = 1, i = 0;
+	if (this.LineReverse) { dir = -1; i = GetVertexNum() - 1; }
+	var x = GetVertex(i, VTX_X), y = GetVertex(i, VTX_Y);
+	for (i += dir; i >= 0 && i < GetVertexNum(); i += dir)
+	{
+		var nx = GetVertex(i, VTX_X), ny = GetVertex(i, VTX_Y);
+		var length = Distance(x, y, nx, ny);
+		if (distance < length)
+		{
+			x += (nx - x) * distance / length;
+			y += (ny - y) * distance / length;
+			break;
+		}
+		distance -= length;
+		x = nx;
+		y = ny;
+	}
+	CastPXS(material, section[1] - section[0], 6, x - GetX(), y - GetY());
 }
 
 public func HasLiquidFlow()
@@ -210,8 +229,27 @@ public func TransportLiquidFlow(object from, int step, array incoming)
 			this.LineSections = reversed;
 		}
 		this.LineReverse = reverse;
+		// The old outlet is now the inlet. Push its backlog through the hose
+		// before new input, so only liquid at the new outlet can leave first.
+		if (displaced_liquid)
+		{
+			var backlog = [], amount = 0;
+			for (var i = GetLength(displaced_liquid) - 1; i >= 0; --i)
+			{
+				var section = displaced_liquid[i];
+				var size = section[1] - section[0];
+				PushBack(backlog, [amount, amount + size, nil, nil, 0, section[5]]);
+				amount += size;
+			}
+			displaced_liquid = AdvanceLiquidSections(amount, length, backlog);
+			if (!GetLength(displaced_liquid)) displaced_liquid = nil;
+		}
 	}
+	return AdvanceLiquidSections(step, length, incoming);
+}
 
+private func AdvanceLiquidSections(int step, int length, array incoming)
+{
 	var outgoing = ShiftLiquidSections(step, length);
 	if (incoming)
 		for (var i = GetLength(incoming) - 1; i >= 0; --i)

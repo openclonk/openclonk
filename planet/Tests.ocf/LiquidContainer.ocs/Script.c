@@ -600,6 +600,34 @@ global func Test6_Execute()
 	return passed;
 }
 
+global func Test7_OnStart(int plr) { return true; }
+global func Test7_Execute()
+{
+	Log("Reversing a shortened hose preserves liquid order and spills at its current position");
+	var kit = CreateObject(Pipe, 25, 30);
+	var other = CreateObject(Pipe, 200, 30);
+	var line = kit->CreateLine(other);
+	line->SetVertexXY(0, 100, 30);
+	line->SetVertexXY(1, 200, 30);
+	line->TransportLiquidFlow(kit, 100, [[0, 80, nil, nil, 0, "Water"], [80, 100, nil, nil, 0, "Oil"]]);
+	line->SetVertexXY(1, 170, 30);
+	line->OnLineChange();
+	var output = line->TransportLiquidFlow(other, 5, []);
+	var displaced = line->TakeDisplacedLiquid();
+	var passed = doTest("First displaced material is %v, expected %v.", displaced[-1][5], "Water");
+	passed &= doTest("Displaced amount is %d, expected %d.", displaced[-1][1] - displaced[-1][0], 30);
+	passed &= doTest("Next material is %v, expected %v.", output[-1][5], "Water");
+	passed &= doTest("Oil remains at the inlet, got %v, expected %v.", line.LineSections[0][5], "Oil");
+	passed &= doTest("Oil amount is %d, expected %d.", line.LineSections[0][1] - line.LineSections[0][0], 20);
+	var before = GetPXSCount(Material("Oil"), 150, 25, 11, 11);
+	line->RemoveObject();
+	passed &= doTest("Oil spilled at the section midpoint, got %d, expected %d.", GetPXSCount(Material("Oil"), 150, 25, 11, 11) - before, 20);
+	kit->RemoveObject();
+	other->RemoveObject();
+	if (!passed) FatalError("Hose reversal or spill regression");
+	return passed;
+}
+
 // Deactivated: for some reason the (inherited) stacking function returns false
 global func Test6_deactivated_OnStart(int plr){ return true;}
 global func Test6_deactivated_OnFinished(){ return; }
