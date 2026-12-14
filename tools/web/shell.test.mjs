@@ -101,6 +101,42 @@ test("staging validates bytes before publishing, rolls back on failure and skips
   assert.deepEqual([...fs.files.keys()].sort(), REQUIRED_GROUPS.map((path) => `${ASSET_ROOT}/${path}`).sort());
 });
 
+test("interleaved chunks keep independent pack percentages and one byte total", async (t) => {
+  const entries = ["Objects.ocd", "Sound.ocg", "Music.ocg"].map((path, i) => ({
+    path, size: 4, sha256: hash(Uint8Array.of(1, 2, 3, 4)), required: i < 2,
+  }));
+  const streams = new Map();
+  t.mock.method(globalThis, "fetch", async (request) => {
+    const path = request.pathname.split("/").at(-1);
+    if (path === "Music.ocg") return new Response(null, { status: 404 });
+    return new Response(new ReadableStream({ start(controller) { streams.set(path, controller); } }));
+  });
+  const latest = new Map();
+  let total;
+  const loading = stageAssets(memoryFiles(), { entries, buildId: "test", totalBytes: 12 }, url,
+    new AbortController().signal, (path, received, size, percent) => {
+      latest.set(path, percent);
+      total = received;
+    });
+  await setImmediate();
+  const objects = streams.get("Objects.ocd");
+  const sound = streams.get("Sound.ocg");
+  objects.enqueue(Uint8Array.of(1));
+  sound.enqueue(Uint8Array.of(1, 2, 3));
+  await setImmediate();
+  assert.deepEqual([...latest.values()], [25, 75, null]);
+  assert.equal(total, 8);
+  objects.enqueue(Uint8Array.of(2, 3, 4));
+  await setImmediate();
+  assert.deepEqual([...latest.values()], [99, 75, null]);
+  objects.close();
+  sound.enqueue(Uint8Array.of(4));
+  sound.close();
+  assert.deepEqual(await loading, ["Music.ocg"]);
+  assert.deepEqual([...latest.values()], [100, 100, null]);
+  assert.equal(total, 12);
+});
+
 test("packs download together, then come from the cache until their content changes", async (t) => {
   const { data, manifest } = sampleRelease();
   const validated = validateManifest(manifest);
@@ -124,8 +160,13 @@ test("packs download together, then come from the cache until their content chan
     requests = [];
     const fs = memoryFiles();
     let last;
+    const completed = new Set();
     assert.deepEqual(await stageAssets(fs, validated, url, new AbortController().signal,
-      (path, received) => { last = received; }), []);
+      (path, received, total, percent) => {
+        last = received;
+        if (percent === 100) completed.add(path);
+      }), []);
+    assert.equal(completed.size, data.size);
     assert.equal(last, validated.totalBytes);
     for (const [path, bytes] of data) assert.deepEqual(fs.files.get(`${ASSET_ROOT}/${path}`), bytes);
     await setImmediate();

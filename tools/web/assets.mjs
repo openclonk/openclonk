@@ -150,7 +150,7 @@ export async function stageAssets(fs, manifest, baseURL, signal, onProgress = ()
   const stop = AbortSignal.any([signal, failure.signal]);
   const staged = [];
   const skipped = [];
-  const received = new Map();
+  let received = 0;
 
   async function download(entry, progress) {
     const url = new URL(`assets/${manifest.buildId}/${entry.path}`, baseURL);
@@ -162,9 +162,11 @@ export async function stageAssets(fs, manifest, baseURL, signal, onProgress = ()
   }
 
   async function stage(entry) {
-    const progress = (size) => {
-      received.set(entry.path, size);
-      onProgress(entry.path, [...received.values()].reduce((sum, value) => sum + value, 0), manifest.totalBytes);
+    let previous = 0;
+    const progress = (size, percent = Math.min(99, Math.floor(100 * size / entry.size))) => {
+      received += size - previous;
+      previous = size;
+      onProgress(entry.path, received, manifest.totalBytes, percent);
     };
     progress(0);
     try {
@@ -182,8 +184,11 @@ export async function stageAssets(fs, manifest, baseURL, signal, onProgress = ()
         throw failure.signal.reason;
       }
       skipped.push(entry.path);
+      progress(entry.size, null);
+      return;
     }
-    progress(entry.size);
+    // Only mark a pack complete after verification and staging.
+    progress(entry.size, 100);
   }
 
   // Wait for every pack to settle, so that none is written after the rollback.
