@@ -19,6 +19,8 @@
 #ifndef INC_C4GroupSet
 #define INC_C4GroupSet
 
+#include <functional>
+
 // group set priorities
 #define C4GSPrio_Base         0 // lowest priority for global system files
 #define C4GSPrio_Pack         1 // overloads by object packs
@@ -72,8 +74,6 @@ public:
 	friend class C4GroupSet;
 };
 
-class C4Reloc;
-
 // a group set manages file overloading within several groups
 class C4GroupSet
 {
@@ -101,7 +101,7 @@ public:
 	C4Group *GetGroup(int32_t iIndex);
 	std::optional<std::string> LoadEntryString(const char *szEntryName);
 	std::optional<std::string> LoadEntryString(const std::string &name) { return LoadEntryString(name.c_str()); }
-	C4Group *RegisterParentFolders(const char *szScenFilename, const C4Reloc &reloc); // register all parent .ocf groups to the given scenario filename and return an open group file of the innermost parent ocf
+	C4Group *RegisterParentFolders(const char *szScenFilename, const std::function<bool(C4Group &, const char *)> &openGroup); // register all parent .ocf groups to the given scenario filename and return an open group file of the innermost parent ocf
 	int32_t PreCacheEntries(const char *szEntryMask); // pre-cache all entries matching mask for packed files in all groups.
 
 	static int32_t CheckGroupContents(C4Group &rGroup, int32_t Contents);

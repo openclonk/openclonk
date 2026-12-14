@@ -16,16 +16,13 @@
 // executes script functions
 
 #include "C4Include.h"
-#include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "script/C4AulExec.h"
 
-#include "control/C4Record.h"
 #include "object/C4Def.h"
 #include "object/C4Object.h"
 #include "script/C4Aul.h"
 #include "script/C4AulScriptFunc.h"
-#include "script/C4AulDebug.h"
 #include "script/C4ScriptHost.h"
 
 C4AulExecError::C4AulExecError(const char *szError)
@@ -795,8 +792,8 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 
 			case AB_DEBUG:
 #ifndef NOAULDEBUG
-				if (C4AulDebug *pDebug = C4AulDebug::GetDebugger())
-					pDebug->DebugStep(pCPos, pCurVal);
+				if (debugger)
+					debugger->DebugStep(pCPos, pCurVal);
 #endif
 				break;
 			}
@@ -850,7 +847,7 @@ C4AulBCC *C4AulExec::Call(C4AulFunc *pFunc, C4Value *pReturn, C4Value *pPars, C4
 		if (pContext && !pContext->Status)
 			throw C4AulExecError("using removed object");
 
-		if (DEBUGREC_SCRIPT && C4Config::HasActive() && C4Config::Active().General.DebugRec)
+		if (traceCall)
 		{
 			std::string sCallText;
 			if (pContext && pContext->GetObject())
@@ -878,7 +875,7 @@ C4AulBCC *C4AulExec::Call(C4AulFunc *pFunc, C4Value *pReturn, C4Value *pPars, C4
 			}
 			sCallText += ')';
 			sCallText += ';';
-			AddDbgRec(RCT_AulFunc, sCallText.c_str(), sCallText.size()+1);
+			traceCall(sCallText);
 		}
 
 		// Execute
@@ -1011,11 +1008,10 @@ void C4AulProfiler::Show()
 
 C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *szContext, bool fPassErrors, C4AulScriptContext* context, bool parse_function)
 {
-	if (DEBUGREC_SCRIPT && C4Config::HasActive() && C4Config::Active().General.DebugRec)
+	if (traceDirectExec)
 	{
-		AddDbgRec(RCT_DirectExec, szScript, strlen(szScript)+1);
 		int32_t iObjNumber = p && p->GetPropListNumbered() ? p->GetPropListNumbered()->Number : -1;
-		AddDbgRec(RCT_DirectExec, &iObjNumber, sizeof(int32_t));
+		traceDirectExec(szScript, iObjNumber);
 	}
 	// profiler
 	StartDirectExec();

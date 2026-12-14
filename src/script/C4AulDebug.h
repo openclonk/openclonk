@@ -19,9 +19,10 @@
 #ifndef NOAULDEBUG
 
 #include "network/C4NetIO.h"
+#include "script/C4AulExec.h"
 
 // manages a debugging interface
-class C4AulDebug : public C4NetIOTCP, private C4NetIO::CBClass
+class C4AulDebug : public C4NetIOTCP, private C4NetIO::CBClass, public C4AulExec::Debugger
 {
 public:
 	C4AulDebug();
@@ -79,7 +80,7 @@ public:
 	void ControlScriptEvaluated(const char* script, const char* result);
 
 	void OnLog(const char *szLine);
-	void DebugStep(C4AulBCC *pCPos, C4Value* stackTop);
+	void DebugStep(C4AulBCC *pCPos, C4Value* stackTop) override;
 
 private:
 	struct ProcessLineResult

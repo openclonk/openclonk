@@ -28,10 +28,12 @@
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Application.h"
 #include "game/C4DebugControl.h"
+#include "game/C4StateDigest.h"
 
 #include "C4Version.h"
 #include "c4group/C4PackCache.h"
 #include "control/C4Control.h"
+#include "control/C4Record.h"
 #include "control/C4GameControl.h"
 #include "control/C4GameSave.h"
 #include "editor/C4Console.h"
@@ -66,6 +68,7 @@
 
 namespace {
 int g_quit_on_gameover = 0;
+int32_t digest_interval = 0;
 int g_start_paused = 0;
 std::vector<std::string> g_pending_screen_captures;
 std::vector<std::string> g_pending_world_captures;
@@ -117,6 +120,7 @@ C4Application::C4Application():
 
 C4Application::~C4Application()
 {
+	ConfigureDebugRecording(ScriptEngine.AulExec, false);
 	pGame.reset();
 	pNetwork.reset();
 	pIRCClient.reset();
@@ -216,6 +220,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	}
 	// Parse command line
 	ParseCommandLine(argc, argv);
+	ConfigureDebugRecording(ScriptEngine.AulExec, C4Config::Active().General.DebugRec);
 #ifdef OC_PLATFORM_WEB
 	isEditor = false;
 	C4Game::Active().NetworkActive = false;
@@ -338,6 +343,7 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 			{"capture-at-frames", required_argument, nullptr, 0},
 			{"debug-actions", required_argument, nullptr, 0},
 			{"control-socket", required_argument, nullptr, 0},
+			{"state-digest", required_argument, nullptr, 0},
 			{"quit-after-frames", required_argument, nullptr, 0},
 			{"quit-on-gameover", no_argument, &g_quit_on_gameover, 1},
 			{"start-paused", no_argument, &g_start_paused, 1},
@@ -443,6 +449,8 @@ void C4Application::ParseCommandLine(int argc, char * argv[])
 				ParseDebugActions(optarg);
 			if (SEqualNoCase(long_options[option_index].name, "control-socket"))
 				C4DebugControl::Get().SetEndpoint(optarg);
+			if (SEqualNoCase(long_options[option_index].name, "state-digest"))
+				digest_interval = std::max<int32_t>(0, strtol(optarg, nullptr, 10));
 			if (SEqualNoCase(long_options[option_index].name, "quit-after-frames"))
 				QuitAfterFrames = std::max<int32_t>(0, strtol(optarg, nullptr, 10));
 			if (SEqualNoCase(long_options[option_index].name, "save-at-frame"))
@@ -907,6 +915,7 @@ bool C4Application::GameTick()
 		if (isEditor) Console.OnStartGame();
 #endif
 		// first-time game initialization
+		const auto init_start = std::chrono::steady_clock::now();
 		if (!C4Game::Active().Init())
 		{
 			// set error flag (unless this was a lobby user abort)
@@ -927,6 +936,11 @@ bool C4Application::GameTick()
 			// no start: Regular QuitGame; this may reset the engine to startup mode if desired
 			QuitGame();
 			break;
+		}
+		if (QuitAfterFrames)
+		{
+			const auto elapsed = std::chrono::steady_clock::now() - init_start;
+			LogF("Game initialization ms=%d", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
 		}
 		if (g_start_paused)
 			C4Game::Active().Pause();
@@ -971,6 +985,14 @@ bool C4Application::GameTick()
 		// Game
 		if (C4Game::Active().IsRunning)
 			sim_advanced = C4Game::Active().Execute();
+		if (digest_interval && sim_advanced)
+		{
+			const auto &game = C4Game::Active();
+			if (game.FrameCounter % digest_interval == 0 ||
+			    (QuitAfterFrames && game.FrameCounter >= QuitAfterFrames) ||
+			    (g_quit_on_gameover && game.GameOver))
+				LogStateDigest(game);
+		}
 		C4DebugControl::Get().OnAfterGameTick();
 		if (C4Game::Active().IsRunning)
 			ProcessGameFrameDebugActions();

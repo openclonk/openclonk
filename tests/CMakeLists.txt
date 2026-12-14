@@ -11,6 +11,21 @@
 # To redistribute this file separately, substitute the full license texts
 # for the above references.
 
+# IPO archives may contain compiler IR instead of a native symbol table.
+if(NOT ENABLE_LTO)
+	find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
+	if(MSVC)
+		set(symbol_reader --msvc "${CMAKE_LINKER}")
+	elseif(CMAKE_NM)
+		set(symbol_reader "${CMAKE_NM}")
+	endif()
+	if(Python3_Interpreter_FOUND AND symbol_reader)
+		add_test(NAME library_dependencies
+			COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/check_library_dependencies.py"
+				${symbol_reader} $<TARGET_FILE:libmisc> $<TARGET_FILE:libc4script> $<TARGET_FILE:libopenclonk>)
+	endif()
+endif()
+
 # used by c4script and by the unit tests
 set(C4SCRIPT_SOURCES
 	../include/c4script/c4script.h
@@ -97,6 +112,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4GroupStringTest.cpp
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
+        C4RandomTest.cpp
         C4StringTableTest.cpp
         C4ValueTest.cpp
         C4ZipArchiveTest.cpp
@@ -112,7 +128,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     )
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})
     set_property(TARGET "tests" PROPERTY FOLDER "Testing")
-    target_link_libraries(tests PRIVATE openclonk-common gtest gmock libmisc libc4script)
+    target_link_libraries(tests PRIVATE openclonk-common gtest gmock libc4script)
     if(UNIX AND NOT APPLE)
 	    target_link_libraries(tests PRIVATE rt)
     endif()
@@ -135,7 +151,6 @@ if (GTEST_FOUND AND GMOCK_FOUND)
             ../src/script/C4ScriptStandaloneStubs.cpp
             ../src/script/C4ScriptStandalone.cpp
         LIBRARIES
-            libmisc
             libc4script)
 else()
 	message(STATUS "Could NOT find GoogleTest; unit tests are disabled")

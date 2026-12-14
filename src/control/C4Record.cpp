@@ -27,6 +27,8 @@
 #include "control/C4PlayerInfo.h"
 #include "editor/C4Console.h"
 #include "player/C4Player.h"
+#include "lib/C4Random.h"
+#include "script/C4AulExec.h"
 
 #define IMMEDIATEREC
 
@@ -36,6 +38,30 @@ int DoNoDebugRec=0; // debugrec disable counter
 void AddDbgRec(C4RecordChunkType eType, const void *pData, int iSize)
 {
 	C4Application::Instance().Control.DbgRec(eType, (const uint8_t *) pData, iSize);
+}
+
+static void RecordRandom(int count, uint32_t range, uint32_t value)
+{
+	const C4RCRandom rc{count, range, value};
+	AddDbgRec(RCT_Random, &rc, sizeof(rc));
+}
+
+static void RecordScriptCall(const std::string &call)
+{
+	AddDbgRec(RCT_AulFunc, call.c_str(), call.size() + 1);
+}
+
+static void RecordDirectExec(const char *script, int32_t number)
+{
+	AddDbgRec(RCT_DirectExec, script, strlen(script) + 1);
+	AddDbgRec(RCT_DirectExec, &number, sizeof(number));
+}
+
+void ConfigureDebugRecording(C4AulExec &exec, bool enabled)
+{
+	SetRandomRecorder(enabled ? RecordRandom : nullptr);
+	exec.traceCall = enabled && DEBUGREC_SCRIPT ? RecordScriptCall : nullptr;
+	exec.traceDirectExec = enabled && DEBUGREC_SCRIPT ? RecordDirectExec : nullptr;
 }
 
 C4DebugRecOff::C4DebugRecOff()

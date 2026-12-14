@@ -20,7 +20,6 @@
 
 #include "game/C4GameScript.h"
 #include "object/C4Def.h"
-#include "object/C4DefList.h"
 #include "object/C4GameObjects.h"
 #include "object/C4Object.h"
 #include "script/C4AulExec.h"

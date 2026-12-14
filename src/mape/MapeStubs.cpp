@@ -25,8 +25,8 @@
 
 #include "control/C4GameControl.h"
 #include "control/C4GameParameters.h"
-#include "control/C4Record.h"
 #include "control/C4RoundResults.h"
+#include "control/C4Record.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4Facet.h"
 #include "graphics/C4GraphicsResource.h"
@@ -44,7 +44,9 @@
 #include "object/C4DefList.h"
 #include "object/C4GameObjects.h"
 #include "script/C4Aul.h"
-#include "script/C4AulDebug.h"
+
+// C4MapCreatorS2 can emit game recording chunks. The map editor has no recorder.
+void AddDbgRec(C4RecordChunkType, const void *, int) {}
 
 namespace MapeLog
 {

@@ -19,7 +19,6 @@
 #include "script/C4AulParse.h"
 
 #include "object/C4Def.h"
-#include "script/C4AulDebug.h"
 #include "script/C4AulExec.h"
 
 #ifndef DEBUG_BYTECODE_DUMP

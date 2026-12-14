@@ -11,6 +11,9 @@ a sync value, a hash of the values that network games compare to detect a
 desync; both runs must end with the same sync value, otherwise the
 simulation is not deterministic.
 
+--digest-interval=N also compares subsystem fingerprints every N frames and
+on the final frame. Re-run a failure with N=1 to locate the first differing tick.
+
 --once runs every scenario only once, for slow builds such as the sanitizer
 build in CI, where the comparison is not the point.
 
@@ -59,6 +62,20 @@ ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*fa
 QUIT_LINE = 'Quitting after'
 # "Quitting after 5000 frames, sync value 1a2b3c4d (Frm 5000 Ctrl ... Sct 12)"
 SYNC_LINE = re.compile(r'Quitting after \d+ frames, sync value ([0-9a-f]+) \((.*)\)')
+DIGEST_LINE = re.compile(r'StateDigest frame=(\d+) ((?:[a-z]+=[0-9a-f]{16} ?)+)$', re.M)
+
+
+def checkpoints(text):
+	return [(int(frame), dict(pair.split('=') for pair in fields.split()))
+	        for frame, fields in DIGEST_LINE.findall(text)]
+
+
+def first_difference(left, right):
+	for (frame, a), (_, b) in zip(left, right):
+		if a != b:
+			return 'frame %d: %s' % (frame, ', '.join(
+				'%s %s != %s' % (key, a[key], b[key]) for key in a if a[key] != b[key]))
+	return None
 
 
 def make_userdata():
@@ -77,7 +94,7 @@ def make_userdata():
 	return userdata, player
 
 
-def run(server, name, settings):
+def run(server, name, settings, interval=0):
 	"""Run one scenario, return (ok, message, seconds, log, sync value, sync details)."""
 	frames = settings.get('frames', FRAMES)
 	timeout = settings.get('timeout', TIMEOUT) * TIMEOUT_SCALE
@@ -87,6 +104,8 @@ def run(server, name, settings):
 	        '--language=US', '--seed=1', '--quit-after-frames=%d' % frames,
 	        os.path.join(TESTS, name)]
 	# Most test scenarios only start their tests once a player joins.
+	if interval:
+		args.insert(1, '--state-digest=%d' % interval)
 	args.append(player)
 	start = time.time()
 	with open(log_path, 'w') as log:
@@ -103,7 +122,7 @@ def run(server, name, settings):
 	seconds = time.time() - start
 	with open(log_path, errors='replace') as f:
 		text = f.read()
-	keep_log(log_path, 'scenario-' + name)
+	keep_log(log_path, 'scenario-' + os.path.basename(name))
 	shutil.rmtree(userdata, ignore_errors=True)
 
 	expected = [re.compile(p) for p in settings.get('expect', [])]
@@ -125,6 +144,14 @@ def run(server, name, settings):
 		problems.append('expected error not logged: %s' % missing[0])
 	sync = SYNC_LINE.search(text)
 	value, details = (sync.group(1), sync.group(2)) if sync else (None, None)
+	if not value:
+		problems.append('missing final sync value')
+	if interval:
+		trace = checkpoints(text)
+		if [frame for frame, _ in trace] != [*range(interval, frames, interval), frames]:
+			problems.append('missing or out-of-order state digest checkpoints')
+		elif any(set(fields) != {'objects', 'motion', 'players', 'terrain', 'rng'} for _, fields in trace):
+			problems.append('incomplete state digest')
 	if problems:
 		return False, '; '.join(problems), seconds, text, value, details
 	note = '%d frames' % frames
@@ -136,11 +163,15 @@ def run(server, name, settings):
 def main():
 	parser = argparse.ArgumentParser(description='Run every test scenario twice and compare the sync values.')
 	parser.add_argument('--write-values', metavar='FILE', help='write "scenario sync value" lines to FILE')
+	parser.add_argument('--digest-interval', type=int, default=0, metavar='N',
+	                    help='compare subsystem digests every N frames and at the final frame')
 	parser.add_argument('--once', action='store_true', help='run every scenario only once, without comparing sync values (for slow builds)')
 	parser.add_argument('--jobs', type=int, default=os.cpu_count() or 2, help='number of servers to run at the same time')
 	parser.add_argument('build_dir')
 	parser.add_argument('scenarios', nargs='*')
 	options = parser.parse_args()
+	if options.digest_interval < 0:
+		parser.error('--digest-interval must be non-negative')
 	build_dir = os.path.abspath(options.build_dir)
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
 	provide_data(build_dir)
@@ -161,7 +192,7 @@ def main():
 	with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
 		futures = {}
 		for name, settings in todo:
-			runs = [pool.submit(run, server, name, settings) for _ in range(1 if options.once else 2)]
+			runs = [pool.submit(run, server, name, settings, options.digest_interval) for _ in range(1 if options.once else 2)]
 			for future in runs:
 				futures[future] = (name, settings, runs)
 		done = set()
@@ -179,6 +210,13 @@ def main():
 				failed.append((name, text))
 				values[name] = 'failed'
 				continue
+			trace = checkpoints(text1) if options.digest_interval else []
+			difference = first_difference(trace, checkpoints(text2)) if trace else None
+			if difference:
+				print('%-28s FAILED (%.1fs): first differing checkpoint at %s' % (name, seconds, difference), flush=True)
+				failed.append((name, None))
+				values[name] = 'unstable'
+				continue
 			if value1 != value2:
 				comparison = 'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2)
 				if 'unstable' in settings:
@@ -190,6 +228,9 @@ def main():
 					values[name] = 'unstable'
 				continue
 			values[name] = value1
+			for frame, fields in trace:
+				for key, digest in fields.items():
+					values['%s@%d/%s' % (name, frame, key)] = digest
 			print('%-28s ok (%.1fs): %s, sync value %s (%s)' % (name, seconds, message1, value1, details1), flush=True)
 	for name, text in failed:
 		if text is not None:

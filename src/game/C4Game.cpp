@@ -256,7 +256,8 @@ bool C4Game::OpenScenario()
 	LogF(LoadResStr("IDS_PRC_LOADC4S"),ScenarioFilename.c_str());
 
 	// get parent folder, if it's ocf
-	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), C4Application::Instance().Reloc);
+	const auto openGroup = [](C4Group &group, const char *path) { return C4Application::Instance().Reloc.Open(group, path); };
+	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), openGroup);
 
 	// open scenario
 	if (pParentGroup)
@@ -301,7 +302,7 @@ bool C4Game::OpenScenario()
 	// Add scenario origin to group set
 	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
-		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), C4Application::Instance().Reloc);
+		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), openGroup);
 	}
 
 	// Scenario definition preset

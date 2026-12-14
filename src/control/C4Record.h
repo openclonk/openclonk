@@ -90,6 +90,7 @@ enum C4RecordChunkType // record file chunk type
 	RCT_Undefined = 0xff
 };
 
+void ConfigureDebugRecording(C4AulExec &exec, bool enabled);
 void AddDbgRec(C4RecordChunkType eType, const void *pData=nullptr, int iSize=0); // record debug stuff
 
 #pragma pack(1)

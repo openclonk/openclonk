@@ -17,7 +17,6 @@
 // manages system file overwriting by scearios or folders
 
 #include "C4Include.h"
-#include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "c4group/C4GroupSet.h"
 
@@ -301,7 +300,7 @@ bool C4GroupSet::UnregisterGroup(int32_t iIndex)
 
 }
 
-C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename, const C4Reloc &reloc)
+C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename, const std::function<bool(C4Group &, const char *)> &openGroup)
 {
 	// the scenario filename may be a scenario or directly a group folder
 	C4Group *pParentGroup=nullptr; bool fParentC4F;
@@ -363,7 +362,7 @@ C4Group *C4GroupSet::RegisterParentFolders(const char *szScenFilename, const C4R
 					return nullptr;
 				}
 			}
-			else if (!reloc.Open(*pGroup, szParentfolder+iPos))
+			else if (!openGroup(*pGroup, szParentfolder+iPos))
 			{
 				LogFatal(FormatString("%s: %s", LoadResStr("IDS_PRC_FILENOTFOUND"), szParentfolder+iPos).c_str());
 				return nullptr;

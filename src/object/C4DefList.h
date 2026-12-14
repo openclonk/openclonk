@@ -22,8 +22,9 @@
 
 #include "graphics/C4FontLoaderCustomImages.h"
 #include "object/C4Id.h"
+#include "script/C4ScriptDefinitions.h"
 
-class C4DefList: public CStdFontCustomImages
+class C4DefList: public CStdFontCustomImages, public C4ScriptDefinitions
 {
 public:
 	C4DefList();
@@ -50,11 +51,11 @@ public:
 	             C4SoundSystem *pSoundSystem = nullptr,
 	             bool fOverload = false, float fMinProgress=0.0f, float fMaxProgress=0.0f);
 	C4Def *ID2Def(C4ID id);
-	C4Def *GetDef(int32_t Index);
+	C4Def *GetDef(int32_t Index) override;
 	std::vector<C4Def*> GetAllDefs(C4String *filter_property=nullptr) const;
 	C4Def *GetByPath(const char *szPath);
-	C4Def *GetByName(const std::string &);
-	int32_t GetDefCount();
+	C4Def *GetByName(const std::string &) override;
+	int32_t GetDefCount() override;
 	int32_t GetIndex(C4ID id);
 	int32_t RemoveTemporary();
 	int32_t CheckEngineVersion(int32_t ver1, int32_t ver2);
@@ -65,9 +66,9 @@ public:
 	bool Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem = nullptr);
 	bool Add(C4Def *ndef, bool fOverload);
 	void BuildTable();
-	void ResetIncludeDependencies(); // resets all pointers into foreign definitions caused by include chains
-	void CallEveryDefinition();
-	void SortByPriority();
+	void ResetIncludeDependencies() override; // resets all pointers into foreign definitions caused by include chains
+	void CallEveryDefinition() override;
+	void SortByPriority() override;
 	void Synchronize();
 	void AppendAndIncludeSkeletons();
 	StdMeshSkeletonLoader& GetSkeletonLoader();

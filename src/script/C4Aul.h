@@ -109,6 +109,7 @@ public:
 	virtual void OnWarning(const char *msg) = 0;
 };
 
+class C4ScriptDefinitions;
 class C4AulExec;
 class C4GameScriptHost;
 
@@ -176,8 +177,8 @@ public:
 	static C4AulScriptEngine &Active() { assert(ActiveEngine); return *ActiveEngine; }
 	static bool HasActive() { return ActiveEngine != nullptr; }
 	void Clear(); // clear data
-	void Link(C4DefList *rDefs); // link and parse all scripts
-	void ReLink(C4DefList *rDefs); // unlink, link and parse all scripts
+	void Link(C4ScriptDefinitions *rDefs); // link and parse all scripts
+	void ReLink(C4ScriptDefinitions *rDefs); // unlink, link and parse all scripts
 	C4PropListStatic * GetPropList() { return this; }
 	bool ReloadScript(const char *szScript, const char *szLanguage); // search script and reload, if found
 

@@ -28,6 +28,27 @@ TEST(DirectExecTest, SanityTests)
 	EXPECT_EQ(rVal, C4Value(5*8));
 }
 
+#ifndef NOAULDEBUG
+TEST(DirectExecTest, DebuggerLifetime)
+{
+	struct TestDebugger final : C4AulExec::Debugger
+	{
+		int steps = 0;
+		void DebugStep(C4AulBCC *, C4Value *) override { ++steps; }
+	};
+	C4StringTable strings;
+	C4AulScriptEngine engine;
+	auto &exec = engine.AulExec;
+	auto debugger = std::make_unique<TestDebugger>();
+	auto *observer = debugger.get();
+	exec.debugger = std::move(debugger);
+	exec.DirectExec(nullptr, "__debugbreak()", "unit test script");
+	EXPECT_EQ(1, observer->steps);
+	engine.Clear();
+	EXPECT_FALSE(exec.debugger);
+}
+#endif
+
 template<typename T>
 bool operator==(const C4Set<T>& lhs, const C4Set<T>& rhs)
 {

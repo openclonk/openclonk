@@ -21,7 +21,6 @@
 
 #include "c4group/C4Components.h"
 #include "c4group/C4LangStringTable.h"
-#include "script/C4AulDebug.h"
 #include "script/C4AulExec.h"
 #include "script/C4Effect.h"
 #include "script/C4ScriptHost.h"
@@ -91,10 +90,7 @@ C4AulScriptEngine::~C4AulScriptEngine()
 
 void C4AulScriptEngine::Clear()
 {
-#ifndef NOAULDEBUG
-	// stop debugger
-	delete C4AulDebug::GetDebugger();
-#endif
+	AulExec.debugger.reset();
 	while (Child0)
 		if (Child0->Delete()) delete Child0;
 		else Child0->Unreg();

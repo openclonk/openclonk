@@ -25,6 +25,18 @@
 #include <pcg/pcg_random.hpp>
 
 int RandomCount = 0;
+static RandomRecorder recorder = nullptr;
+
+void SetRandomRecorder(RandomRecorder callback)
+{
+	recorder = callback;
+}
+
+static void CountRandomDraw(uint32_t range, uint32_t value)
+{
+	++RandomCount;
+	if (recorder) recorder(RandomCount, range, value);
+}
 
 static pcg32 SeededRng()
 {
@@ -33,6 +45,13 @@ static pcg32 SeededRng()
 }
 
 static pcg32 RandomRng, UnsyncedRandomRng = SeededRng();
+
+uint64_t RandomFingerprint()
+{
+	auto copy = RandomRng;
+	const uint64_t high = copy();
+	return (high << 32) | copy();
+}
 
 void FixedRandom(uint64_t seed)
 {
@@ -43,7 +62,7 @@ void FixedRandom(uint64_t seed)
 uint32_t Random()
 {
 	uint32_t result = RandomRng();
-	RecordRandom(UINT32_MAX, result);
+	CountRandomDraw(UINT32_MAX, result);
 	return result;
 }
 
@@ -51,7 +70,7 @@ uint32_t Random(uint32_t iRange)
 {
 	if (!iRange) return 0u;
 	uint32_t result = RandomRng(iRange);
-	RecordRandom(iRange, result);
+	CountRandomDraw(iRange, result);
 	return result;
 }
 

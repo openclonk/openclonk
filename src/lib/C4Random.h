@@ -24,7 +24,7 @@
 
 extern int RandomCount;
 
-// Seeds both the synchronized and the unsynchronized RNGs.
+// Resets the synchronized generator and its draw count.
 void FixedRandom(uint64_t dwSeed);
 // Synchronized RNG.
 uint32_t Random(uint32_t iRange);
@@ -34,7 +34,11 @@ uint32_t UnsyncedRandom(uint32_t range);
 // Generates a single random value from a seed.
 uint32_t SeededRandom(uint64_t iSeed, uint32_t iRange);
 
-// Internal
-void RecordRandom(uint32_t range, uint32_t val);
+// Read the next two synchronized outputs without advancing the generator.
+uint64_t RandomFingerprint();
+
+// Optional observer of synchronized draws, installed alongside the game recorder.
+using RandomRecorder = void (*)(int count, uint32_t range, uint32_t value);
+void SetRandomRecorder(RandomRecorder recorder);
 
 #endif // INC_C4Random

@@ -53,8 +53,19 @@ struct C4AulScriptContext
 
 class C4AulExec
 {
-
 public:
+	class Debugger
+	{
+	public:
+		virtual ~Debugger() = default;
+		virtual void DebugStep(C4AulBCC *position, C4Value *stackTop) = 0;
+	};
+	std::unique_ptr<Debugger> debugger;
+
+	// Optional tracing hooks. Formatting calls is expensive, so skip it when detached.
+	void (*traceCall)(const std::string &call) = nullptr;
+	void (*traceDirectExec)(const char *script, int32_t objectNumber) = nullptr;
+
 	C4AulExec()
 			: pCurCtx(ContextStack), pCurVal(ValueStack)
 	{ }

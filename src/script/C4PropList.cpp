@@ -19,7 +19,6 @@
 #include "script/C4PropList.h"
 #include <unordered_map>
 
-#include "control/C4Record.h"
 #include "object/C4GameObjects.h"
 #include "script/C4Aul.h"
 

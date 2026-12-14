@@ -144,6 +144,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/editor/C4ViewportWindow.h
 	src/game/C4Application.h
 	src/game/C4DebugControl.h
+	src/game/C4StateDigest.h
 	src/game/C4FullScreen.cpp
 	src/game/C4FullScreen.h
 	src/game/C4Game.h
@@ -350,11 +351,12 @@ set(OC_LIBOPENCLONK_SOURCES
 	thirdparty/timsort/sort.h
 	src/lib/C4LogBuf.cpp
 	src/lib/C4LogBuf.h
-	src/lib/C4Log.cpp
+	src/lib/StdResStr2.cpp
 	src/lib/C4Log.h
 )
 
 set(OC_CLONK_SOURCES
+	src/lib/C4Log.cpp
 	src/C4Include.cpp
 	src/C4Include.h
 	src/C4Prototypes.h
@@ -369,6 +371,7 @@ set(OC_CLONK_SOURCES
 	src/editor/C4ViewportWindow.cpp
 	src/game/C4Application.cpp
 	src/game/C4DebugControl.cpp
+	src/game/C4StateDigest.cpp
 	src/game/C4Game.cpp
 	src/game/C4GameScript.cpp
 	src/game/C4GraphicsSystem.cpp

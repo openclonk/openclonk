@@ -25,11 +25,8 @@
 #include <numeric>
 #include <thread>
 
-#include "game/C4Game.h"
-#include "landscape/C4Material.h"
 #include "object/C4Def.h"
-#include "object/C4DefList.h"
-#include "object/C4GameObjects.h"
+#include "script/C4ScriptDefinitions.h"
 #include "script/C4Effect.h"
 
 void C4ScriptHost::DoAppend(C4Def *def)
@@ -50,7 +47,7 @@ void C4ScriptHost::DoAppend(C4Def *def)
 
 // ResolveAppends and ResolveIncludes must be called both
 // for each script. ResolveAppends has to be called first!
-bool C4ScriptHost::ResolveAppends(C4DefList *rDefs)
+bool C4ScriptHost::ResolveAppends(C4ScriptDefinitions *rDefs)
 {
 	// resolve local appends
 	if (State != ASS_PREPARSED) return false;
@@ -87,7 +84,7 @@ bool C4ScriptHost::ResolveAppends(C4DefList *rDefs)
 	return true;
 }
 
-bool C4ScriptHost::ResolveIncludes(C4DefList *rDefs)
+bool C4ScriptHost::ResolveIncludes(C4ScriptDefinitions *rDefs)
 {
 	// Had been preparsed?
 	if (State != ASS_PREPARSED) return false;
@@ -293,7 +290,7 @@ void C4AulScriptEngine::FlushDeferredPreparse()
 	}
 }
 
-void C4AulScriptEngine::Link(C4DefList *rDefs)
+void C4AulScriptEngine::Link(C4ScriptDefinitions *rDefs)
 {
 	FlushDeferredPreparse();
 	try
@@ -333,7 +330,7 @@ void C4AulScriptEngine::Link(C4DefList *rDefs)
 }
 
 
-void C4AulScriptEngine::ReLink(C4DefList *rDefs)
+void C4AulScriptEngine::ReLink(C4ScriptDefinitions *rDefs)
 {
 	// unlink scripts
 	UnLink();

@@ -1,0 +1,12 @@
+[Head]
+Title=Engine microbenchmarks
+Version=8,0
+NoInitialize=true
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Landscape]
+MapWidth=64
+MapHeight=40
+MapZoom=6
