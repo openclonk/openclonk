@@ -8,6 +8,7 @@ const status = byId("status");
 const storageStatus = byId("storage-status");
 const fileStatus = byId("file-status");
 const progress = byId("progress");
+const packProgress = byId("pack-progress");
 const scenario = byId("scenario");
 const player = byId("player");
 const exportFile = byId("export-file");
@@ -184,14 +185,31 @@ async function boot() {
   await downloaded;
 }
 
+function showPackProgress(entries) {
+  const labels = new Map();
+  packProgress.replaceChildren(...entries.map(({ path }) => {
+    const row = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = "0%";
+    row.append(path, label);
+    labels.set(path, label);
+    return row;
+  }));
+  packProgress.hidden = false;
+  return (path, received, total, percent) => {
+    progress.max = total;
+    progress.value = received;
+    const label = labels.get(path);
+    const text = percent === null ? "Skipped" : `${percent}%`;
+    if (label.textContent !== text) label.textContent = text;
+  };
+}
+
 async function loadGameFiles() {
   await load("downloading", "Loading game files…", async (signal) => {
     const manifest = await loadManifest(baseURL, signal);
     status.dataset.buildId = manifest.buildId;
-    const skipped = await stageAssets(module.FS, manifest, baseURL, signal, (path, received, total) => {
-      progress.max = total;
-      progress.value = received;
-    });
+    const skipped = await stageAssets(module.FS, manifest, baseURL, signal, showPackProgress(manifest.entries));
     skippedMusic = skipped.length > 0;
     setStatus("ready", skippedMusic ? `${readyMessage} The optional music pack could not be loaded.` : readyMessage);
   });
@@ -223,6 +241,7 @@ async function load(next, message, work) {
     loading = undefined;
     byId("cancel").hidden = true;
     progress.hidden = true;
+    packProgress.hidden = true;
   }
 }
 

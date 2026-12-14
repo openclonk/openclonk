@@ -21,6 +21,18 @@ p { margin: .5rem 0; overflow-wrap: anywhere; }
 #file-status:empty { display: none; }
 #status[data-error], #file-status[data-error], #storage-status[data-error] { color: #ffbbb1; }
 progress { width: min(100%, 28rem); accent-color: var(--accent); }
+#pack-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .35rem 1.5rem;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+#pack-progress li { display: flex; justify-content: space-between; }
+#pack-progress span { color: var(--accent); }
 
 .panel {
   padding: clamp(.85rem, 3vw, 1.35rem);
