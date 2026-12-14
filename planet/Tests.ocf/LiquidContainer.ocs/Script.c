@@ -661,6 +661,43 @@ global func Test8_Execute()
 	return passed;
 }
 
+global func Test9_OnStart(int plr) { return true; }
+global func Test9_Execute()
+{
+	Log("A filtered intake still flushes oil and a blocked pump spills only its undelivered output");
+	var pump = CreateObject(Pump, 150, 40);
+	var source = CreateObject(Pipe, 50, 40);
+	var drain = CreateObject(Pipe, 250, 40);
+	var barrel = CreateObject(MetalBarrel, 250, 40);
+	pump->SetResourceSelection([Oil]);
+	source->ConnectPipeTo(pump, PIPE_STATE_Source);
+	source->GetConnectedLine()->SetVertexXY(1, 150, 40);
+	drain->ConnectPipeTo(pump, PIPE_STATE_Drain);
+	var line = drain->AddLineConnectionTo(barrel);
+	line->SetVertexXY(0, 250, 40);
+	line->SetVertexXY(1, 150, 40);
+	line->TransportLiquidFlow(pump, 100, [[90, 100, nil, nil, 90, "Oil"]]);
+	DrawMaterialQuad("Water", 30, 20, 70, 20, 70, 60, 30, 60, true);
+	pump->CheckState();
+	var passed = doTest("Flushing with excluded water is %v, expected %v.", !!pump.flushing_hoses, true);
+	pump->Pumping();
+	passed &= doTest("Delivered oil is %d, expected %d.", barrel->GetLiquidAmount("Oil"), 5);
+	passed &= doTest("Intake contains liquid: %v, expected %v.", source->GetConnectedLine()->HasLiquidFlow(), false);
+	// Leave room for only two of the five remaining units.
+	barrel->PutLiquid("Oil");
+	barrel->RemoveLiquid("Oil", 2);
+	pump->Pumping();
+	var before = GetPXSCount(Material("Oil"), 140, 30, 21, 21);
+	pump->RemoveObject();
+	passed &= doTest("Oil released at the pump is %d, expected %d.", GetPXSCount(Material("Oil"), 140, 30, 21, 21) - before, 3);
+	ClearFreeRect(30, 20, 41, 41);
+	source->RemoveObject();
+	drain->RemoveObject();
+	barrel->RemoveObject();
+	if (!passed) FatalError("Pump flush or spill regression");
+	return passed;
+}
+
 // Deactivated: for some reason the (inherited) stacking function returns false
 global func Test6_deactivated_OnStart(int plr){ return true;}
 global func Test6_deactivated_OnFinished(){ return; }

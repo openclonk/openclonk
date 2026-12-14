@@ -71,6 +71,30 @@ public func Initialize()
 }
 
 
+protected func Destruction()
+{
+	// The hoses spill their own contents. Only undelivered output is held here.
+	if (pending_hose_output)
+		for (var section in pending_hose_output)
+			SpillPumpOutput(section[5], section[1] - section[0]);
+	if (stored_material_amount > 0)
+		SpillPumpOutput(stored_material_name, stored_material_amount);
+	return _inherited(...);
+}
+
+private func SpillPumpOutput(string material, int amount)
+{
+	if (!material || amount <= 0) return;
+	if (Material(material) < 0)
+	{
+		var liquid = GetDefinition(material);
+		if (!liquid) return;
+		material = liquid->~GetLiquidMaterial();
+	}
+	if (material && Material(material) >= 0)
+		CastPXS(material, amount, 6);
+}
+
 /*-- Interaction --*/
 
 public func HasInteractionMenu() { return true; }
@@ -611,7 +635,7 @@ public func CheckState()
 	{
 		// Can pump but has no liquid or can't dispense liquid -> wait.
 		var source_mat = GetLiquidSourceMaterial();
-		var source_ok = IsInResourceSelection(source_mat);
+		var source_ok = !!source_mat;
 		var pending_material = GetPendingDrainMaterial();
 		flushing_hoses = !source_mat && (pending_material || (this.PumpSpeed >= 10 && HasLiquidHoseContents()));
 		var drain_ok = !pending_material || GetLiquidDrainOk(pending_material);
@@ -770,7 +794,9 @@ private func GetLiquidSourceMaterial()
 		source_obj->~CycleApertureOffset(this); 
 		return;
 	}
-	return liquid;
+	// As with containers, an excluded liquid means no usable input. The pump
+	// can still flush what is already in its hoses.
+	if (IsInResourceSelection(liquid)) return liquid;
 }
 
 // Returns whether the drain pipe is free or the liquid container accepts the given material.
