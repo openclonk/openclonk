@@ -198,6 +198,7 @@ void C4Object::UpdateOCF()
 
 void C4Object::GetOCFForPos(int32_t ctx, int32_t cty, uint32_t &ocf) const
 {
+	C4Landscape::Active().Nearest(GetX(), GetY(), ctx, cty);
 	uint32_t rocf=OCF;
 	// Verify entrance area OCF return
 	if (rocf & OCF_Entrance)

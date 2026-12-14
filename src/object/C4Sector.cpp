@@ -16,6 +16,7 @@
 // landscape sector base class
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "object/C4Sector.h"
@@ -237,7 +238,7 @@ void C4LSectors::ClearObjects()
 
 bool C4LArea::operator == (const C4LArea &Area) const
 {
-	return pFirst == Area.pFirst &&
+	return pFirst == Area.pFirst && gapX == Area.gapX && gapY == Area.gapY &&
 	       xL == Area.xL &&
 	       yL == Area.yL &&
 	       pOut == Area.pOut;
@@ -251,6 +252,31 @@ void C4LArea::Set(C4LSectors *pSectors, const C4Rect &Rect)
 	C4Rect ClippedRect(Rect),
 	Bounds(0, 0, pSectors->PxWdt, pSectors->PxHgt);
 	ClippedRect.Normalize();
+	gapX = gapY = {};
+	if (C4Landscape::HasActive() && C4Landscape::Active().Wraps())
+	{
+		const auto span = [](C4WorldAxis axis, int &pos, int &size, int sector, Gap &gap)
+		{
+			if (!axis.period) return;
+			// Each axis is at most one world wide. Even a query spanning
+			// millions of pixels visits every covered sector exactly once.
+			if (size >= axis.period)
+			{
+				pos = 0;
+				size = axis.period;
+				return;
+			}
+			pos = axis.Normalize(pos);
+			if (size <= axis.period - pos) return;
+			const int last = (size - (axis.period - pos) - 1) / sector;
+			if (last + 1 < pos / sector) gap = {last + 1, pos / sector};
+			pos = 0;
+			size = axis.period;
+		};
+		const auto &land = C4Landscape::Active();
+		span(land.XAxis, ClippedRect.x, ClippedRect.Wdt, C4LSectorWdt, gapX);
+		span(land.YAxis, ClippedRect.y, ClippedRect.Hgt, C4LSectorHgt, gapY);
+	}
 	if (!Bounds.Contains(ClippedRect))
 	{
 		ClippedRect.Intersect(Bounds);
@@ -282,10 +308,13 @@ C4LSector *C4LArea::Next(C4LSector *pPrev) const
 		return nullptr;
 	// within one line?
 	if (pPrev->x<xL)
-		return pPrev+1;
+		return pPrev + (gapX.Contains(pPrev->x + 1) ? gapX.end - pPrev->x : 1);
 	// within the area?
 	if (pPrev->y<yL)
-		return pPrev+dpitch;
+	{
+		const int pitch = dpitch + xL - pFirst->x;
+		return pPrev + dpitch + (gapY.Contains(pPrev->y + 1) ? (gapY.end - pPrev->y - 1) * pitch : 0);
+	}
 	// end reached - return outside-sector if applicable
 	return pOut;
 }
@@ -299,7 +328,7 @@ bool C4LArea::Contains(C4LSector *pSct) const
 	if (pSct == pOut) return true;
 	if (pFirst == pOut) return false;
 	// check bounds
-	return (pSct->x>=pFirst->x && pSct->y>=pFirst->y && pSct->x<=xL && pSct->y<=yL);
+	return !gapX.Contains(pSct->x) && !gapY.Contains(pSct->y) && (pSct->x>=pFirst->x && pSct->y>=pFirst->y && pSct->x<=xL && pSct->y<=yL);
 }
 
 C4ObjectList *C4LArea::NextObjects(C4ObjectList *pPrev, C4LSector **ppSct) const

@@ -169,7 +169,7 @@ public func RedrawFlagRadius()
 // The coordinates x and y are global.
 public func HasCoordinatesInControlArea(int x, int y)
 {
-	return Distance(x, y, GetX(), GetY()) <= GetFlagRadius();
+	return WorldDistance(x, y, GetX(), GetY()) <= GetFlagRadius();
 }
 
 // Removes all the ownership markers for this flag.
@@ -420,7 +420,7 @@ protected func OnTeamSwitch(int player, int new_team, int old_team)
 public func CreateConstructionPreview(object constructing_clonk)
 {
 	// Return the specific previewer for the flag.
-	return CreateObjectAbove(Library_Flag_ConstructionPreviewer, constructing_clonk->GetX() - GetX(), constructing_clonk->GetY() - GetY(), constructing_clonk->GetOwner());
+	return CreateObjectAbove(Library_Flag_ConstructionPreviewer, WorldDeltaX(GetX(), constructing_clonk->GetX()), WorldDeltaY(GetY(), constructing_clonk->GetY()), constructing_clonk->GetOwner());
 }
 
 

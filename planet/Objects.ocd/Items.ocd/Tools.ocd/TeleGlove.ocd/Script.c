@@ -111,8 +111,8 @@ public func ControlUseHolding(object clonk, ix, iy)
 	var target;
 	if (target_object)
 	{
-		if (Distance(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy) > radius ||
-		Distance(target_object->GetX(), target_object->GetY(), clonk->GetX(), clonk->GetY()) > GetTeleGloveReach() ||
+		if (WorldDistance(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy) > radius ||
+		WorldDistance(target_object->GetX(), target_object->GetY(), clonk->GetX(), clonk->GetY()) > GetTeleGloveReach() ||
 		target_object->~RejectTeleGloveControl(this))
 		{
 			LostTargetObject(target);
@@ -144,8 +144,8 @@ public func ControlUseHolding(object clonk, ix, iy)
 		&& !target_object->Stuck()
 		&& (!e || old_controller == Contained()->GetOwner()))
 	{
-		var angle = Angle(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy);
-		var dist = Distance(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy);
+		var angle = WorldAngle(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy);
+		var dist = WorldDistance(target_object->GetX(), target_object->GetY(), clonk->GetX() + ix, clonk->GetY() + iy);
 		var speed = dist;
 
 		//Set speed

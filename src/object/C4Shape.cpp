@@ -538,7 +538,7 @@ bool C4Shape::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_con
 				if (CheckTouchableMaterial(x - 1, y, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Left;
 				if (CheckTouchableMaterial(x + 1, y, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Right;
 			}
-			if (border_hack_contacts)
+			if (border_hack_contacts && !C4Landscape::Active().XAxis.period)
 			{
 				if (x == 0 && CheckTouchableMaterial(x - 1, y, vertex))
 				{

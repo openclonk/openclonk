@@ -49,8 +49,8 @@ func Set(int i)
 
 func Init(to)
 {
-	var x = GetX() - to->GetX();
-	var y = GetY() - to->GetY();
+	var x = WorldDeltaX(to->GetX(), GetX());
+	var y = WorldDeltaY(to->GetY(), GetY());
 	SetVertexXY(0, -x, -y);
 	SetAction("Turn", to);
 	SetPhase(Random(5));

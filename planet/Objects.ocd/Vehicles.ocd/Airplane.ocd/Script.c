@@ -558,7 +558,7 @@ public func FxIntControlRocketTimer(object target, effect fx, int time)
 	// Remove gravity on rocket.
 	target->SetYDir(target->GetYDir(100) - GetGravity(), 100);
 	// Adjust angle to target.
-	var angle_to_target = Angle(target->GetX(), target->GetY(), fx.x, fx.y);
+	var angle_to_target = WorldAngle(target->GetX(), target->GetY(), fx.x, fx.y);
 	var angle_rocket = target->GetR();
 	if (angle_rocket < 0)
 		angle_rocket += 360;

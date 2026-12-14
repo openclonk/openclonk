@@ -154,6 +154,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	if (!Def->Rotateable) { nr=0; nrdir=0; }
 	fix_x=itofix(nx);
 	fix_y=itofix(ny);
+	NormalizePosition();
 	fix_r=itofix(nr);
 	xdir=nxdir; ydir=nydir; rdir=nrdir;
 	ResetRenderInterpolation();

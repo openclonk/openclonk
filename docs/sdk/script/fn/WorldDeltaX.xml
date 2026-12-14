@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>WorldDeltaX</title>
+    <category>Landscape</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>from</name>
+          <desc>Starting coordinate in landscape pixels.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>to</name>
+          <desc>Destination coordinate in landscape pixels.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Returns the shortest signed horizontal offset from the first coordinate to the second. At exactly half a period, the sign of to minus from is preserved. Without wrapping this returns to minus from.</desc>
+    <examples>
+      <example>
+        <code>var delta = WorldDeltaX(GetX(), target-&gt;GetX());</code>
+      </example>
+    </examples>
+    <related><funclink>WorldDeltaY</funclink><funclink>WorldDistance</funclink><funclink>WorldAngle</funclink><funclink>NormalizeX</funclink></related>
+  </func>
+  <author>OpenClonk contributors</author><date>2026-12</date>
+</funcs>

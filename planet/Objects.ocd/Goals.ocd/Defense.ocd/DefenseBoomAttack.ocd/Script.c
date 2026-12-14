@@ -60,7 +60,7 @@ local FxFlight = new Effect
 		this.attack_on_way_point_flight = false;
 		if (this.target)
 		{
-			var dx = this.target->GetX() - Target->GetX();
+			var dx = WorldDeltaX(Target->GetX(), this.target->GetX());
 			var dy = this.target->GetY() + this.target->GetBottom() - Target->GetY();
 			Target->SetR(Angle(0, 0, dx, dy));
 		}
@@ -87,7 +87,7 @@ local FxFlight = new Effect
 		}
 		
 		// Check if reached current waypoint.
-		if (this.current_waypoint && Distance(this.current_waypoint.X, this.current_waypoint.Y, Target->GetX(), Target->GetY()) < 8)
+		if (this.current_waypoint && WorldDistance(this.current_waypoint.X, this.current_waypoint.Y, Target->GetX(), Target->GetY()) < 8)
 		{
 			DefenseAI->LogAI_Info(this.fx_ai, Format("BoomAttack reached waypoint (%d, %d).", this.current_waypoint.X, this.current_waypoint.Y));
 			this.current_waypoint = nil;
@@ -102,8 +102,8 @@ local FxFlight = new Effect
 			if (!this.current_waypoint)
 				this.current_waypoint = PopFront(this.waypoints);
 			// Set relative coordinates to new waypoint.
-			dx = this.current_waypoint.X - Target->GetX();
-			dy = this.current_waypoint.Y - Target->GetY();		
+			dx = WorldDeltaX(Target->GetX(), this.current_waypoint.X);
+			dy = WorldDeltaY(Target->GetY(), this.current_waypoint.Y);
 		}
 		
 		if (this.target)
@@ -130,7 +130,7 @@ local FxFlight = new Effect
 			// Get relative coordinates to target.
 			if (!this.current_waypoint)
 			{
-				dx = this.target->GetX() - Target->GetX();
+				dx = WorldDeltaX(Target->GetX(), this.target->GetX());
 				dy = this.target->GetY() + this.target->GetBottom() - Target->GetY();
 				// Check if path is free to target, if not try to find a way around using waypoints.
 				if (!PathFree(this.target->GetX(), this.target->GetY(), Target->GetX(), Target->GetY())/* && !Target->GBackSolid(dx, dy)*/)

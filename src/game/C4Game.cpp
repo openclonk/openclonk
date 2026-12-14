@@ -1605,6 +1605,8 @@ C4Object* C4Game::FindConstuctionSiteBlock(int32_t x, int32_t y, int32_t wdt, in
 					C4Rect blocking_area = obj->Shape;
 					blocking_area.x += obj->GetX();
 					blocking_area.y += obj->GetY();
+					Landscape.Nearest(x + (wdt - blocking_area.Wdt) / 2, y + (hgt - blocking_area.Hgt) / 2,
+					                  blocking_area.x, blocking_area.y);
 					if (search_area.Overlap(blocking_area))
 					{
 						return obj;
@@ -1636,8 +1638,8 @@ C4Object* C4Game::FindObject(C4Def * def,
 	// Finding next closest: find closest but further away than last closest
 	if (find_next && (wdt == -1) && (hgt == -1))
 	{
-		int32_t dx = find_next->GetX() - x;
-		int32_t dy = find_next->GetY() - y;
+		int32_t dx = Landscape.XAxis.Delta(x, find_next->GetX());
+		int32_t dy = Landscape.YAxis.Delta(y, find_next->GetY());
 		min_distance = dx * dx + dy * dy;
 		find_next = nullptr;
 	}
@@ -1658,17 +1660,17 @@ C4Object* C4Game::FindObject(C4Def * def,
 							// Point
 							if ((wdt == 0) && (hgt == 0))
 							{
-								if (Inside<int32_t>(x-(obj->GetX()+obj->Shape.x), 0, obj->Shape.Wdt-1))
-									if (Inside<int32_t>(y-(obj->GetY()+obj->Shape.y), 0, obj->Shape.Hgt-1))
+								if (Inside<int32_t>(Landscape.XAxis.Normalize(x - obj->GetX() - obj->Shape.x), 0, obj->Shape.Wdt-1))
+									if (Inside<int32_t>(Landscape.YAxis.Normalize(y - obj->GetY() - obj->Shape.y), 0, obj->Shape.Hgt-1))
 										return obj;
 								continue;
 							}
 							// Closest
 							if ((wdt == -1) && (hgt == -1))
 							{
-								int32_t dx = obj->GetX() - x;
-								int32_t dy = obj->GetY() - y;
-								int32_t distance = dx * dy + dy * dy;
+								int32_t dx = Landscape.XAxis.Delta(x, obj->GetX());
+								int32_t dy = Landscape.YAxis.Delta(y, obj->GetY());
+								int32_t distance = dx * dx + dy * dy;
 								// same distance?
 								if ((distance == min_distance) && !find_next_copy)
 									return obj;
@@ -1681,7 +1683,7 @@ C4Object* C4Game::FindObject(C4Def * def,
 									}
 							}
 							// Range
-							else if (Inside<int32_t>(obj->GetX()-x, 0, wdt-1) && Inside<int32_t>(obj->GetY()-y, 0, hgt-1))
+							else if (Inside<int32_t>(Landscape.XAxis.Normalize(obj->GetX() - x), 0, wdt-1) && Inside<int32_t>(Landscape.YAxis.Normalize(obj->GetY() - y), 0, hgt-1))
 								return obj;
 						}
 
@@ -1747,6 +1749,8 @@ C4Object *C4Game::FindVisObject(float x, float y, int32_t player_nr, const C4Fac
 										// object position for game object
 										check_x = game_x; check_y = game_y;
 										obj->GetViewPos(obj_x, obj_y, x, y, viewport_game);
+										if (Landscape.XAxis.period) obj_x = check_x + Landscape.XAxis.DeltaF(check_x, obj_x);
+										if (Landscape.YAxis.period) obj_y = check_y + Landscape.YAxis.DeltaF(check_y, obj_y);
 									}
 									// Point search
 									if (Inside<float>(check_x-(obj_x+obj->Shape.x),0, float(obj->Shape.Wdt)-1))

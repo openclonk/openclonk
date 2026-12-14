@@ -30,7 +30,7 @@ public func ExecuteProtection(effect fx)
 	var projectiles = fx.Target->FindObjects(Find_InRect(-150, -50, 300, 80), Find_Or(Find_Category(C4D_Object), Find_Func("IsDangerous4AI"), Find_Func("IsArrow"), enemy_search), Find_OCF(OCF_HitSpeed2), Find_NoContainer(), Sort_Distance());
 	for (var obj in projectiles)
 	{
-		var dx = obj->GetX() - fx.Target->GetX(), dy = obj->GetY() - fx.Target->GetY();
+		var dx = WorldDeltaX(fx.Target->GetX(), obj->GetX()), dy = WorldDeltaY(fx.Target->GetY(), obj->GetY());
 		var vx = obj->GetXDir(), vy = obj->GetYDir();
 		if (Abs(dx) > 40 && vx)
 			dy += (Abs(10 * dx / vx)**2) * GetGravity() / 200;
@@ -116,8 +116,8 @@ public func ExecuteClubProtection(effect fx, object projectile, int time_to_impa
 	// Assume we are using it so just wait.
 	if (club->RejectUse(fx.Target) || time_to_impact > 8)
 		return true;	
-	var dx = projectile->GetX() - fx.Target->GetX();
-	var dy = projectile->GetY() - fx.Target->GetY();
+	var dx = WorldDeltaX(fx.Target->GetX(), projectile->GetX());
+	var dy = WorldDeltaY(fx.Target->GetY(), projectile->GetY());
 	// Execute all control commands in a few frames.
 	this->SelectItem(fx, club);
 	if (club->~ControlUseStart(fx.Target, dx, dy))

@@ -100,6 +100,7 @@ void C4MassMoverSet::Draw()
 
 bool C4MassMover::Init(C4MassMoverSet &set, int32_t tx, int32_t ty)
 {
+	C4Landscape::Active().Normalize(tx, ty);
 	// Out of bounds check
 	if (!Inside<int32_t>(tx,0,C4Landscape::Active().GetWidth()-1) || !Inside<int32_t>(ty,0,C4Landscape::Active().GetHeight()-1))
 		return false;

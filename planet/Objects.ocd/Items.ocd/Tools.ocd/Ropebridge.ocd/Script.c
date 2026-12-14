@@ -42,7 +42,7 @@ public func MakeBridge(object post1, object post2)
 	this.Collectible = false;
 	SetCategory(C4D_StaticBack);
 	// Swap the posts if they have inverted x-coordinates.
-	if (post1->GetX() > post2->GetX())
+	if (WorldDeltaX(post2->GetX(), post1->GetX()) > 0)
 	{
 		var swap = post1;
 		post1 = post2;
@@ -90,8 +90,8 @@ public func ControlUse(object clonk, int x, int y)
 	var from_y = bridge_post1->GetY() + clonk->GetBottom();
 	var to_x = clonk->GetX();
 	var to_y = clonk->GetY() + clonk->GetBottom();
-	var distance = Distance(from_x, from_y, to_x, to_y);
-	var angle = Angle(from_x, from_y, to_x, to_y);
+	var distance = WorldDistance(from_x, from_y, to_x, to_y);
+	var angle = WorldAngle(from_x, from_y, to_x, to_y);
 	if (distance > 120)
 	{
 		clonk->Message("$MsgBridgeLong$");	

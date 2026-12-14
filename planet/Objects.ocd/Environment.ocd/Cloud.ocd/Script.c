@@ -296,13 +296,13 @@ private func MoveCloud()
 		
 	var x = GetX(), y = GetY();
 	// Loop clouds around the map.
-	if (x >= LandscapeWidth() + wdt/2 - 10) 
+	if (!LandscapeWrapX() && x >= LandscapeWidth() + wdt/2 - 10)
 		x = 12 - wdt/2;
-	else if (x <= 10 - wdt/2) 
+	else if (!LandscapeWrapX() && x <= 10 - wdt/2)
 		x = LandscapeWidth() + wdt/2 - 12;
 		
 	// Some other safety.
-	if (y <= 5) 
+	if (!LandscapeWrapY() && y <= 5)
 		y = 6;
 	if (GetYDir() != 0) 
 		SetYDir(0);
@@ -438,7 +438,7 @@ private func DropHit(string material_name, int color, int x_orig, int y_orig)
 	}
 	
 	// Sound?
-	if (rain_sound_dummy && Distance(x_orig, y_orig, rain_sound_dummy->GetX(), rain_sound_dummy->GetY()) > CLOUD_RainFallOffDistance)
+	if (rain_sound_dummy && WorldDistance(x_orig, y_orig, rain_sound_dummy->GetX(), rain_sound_dummy->GetY()) > CLOUD_RainFallOffDistance)
 	{
 		rain_sound_dummy->SetPosition(x_orig, y_orig);
 	}

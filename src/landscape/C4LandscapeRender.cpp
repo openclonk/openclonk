@@ -581,6 +581,12 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 		}
 	}
 
+	const bool wrapX = pSource->XAxis.period != 0, wrapY = pSource->YAxis.period != 0;
+	auto sample = [pSource](int x, int y)
+	{
+		pSource->Normalize(x, y);
+		return pSource->_GetPlacement(x, y);
+	};
 	const int placementSumsWidth = C4LR_BiasDistanceX * 2 + To.Wdt;
 	C4MapParallelForRows(0, To.Hgt, To.Wdt, [&](int32_t y_start, int32_t y_end) {
 		// Initialize up & down placement arrays for this stripe's starting row y_start.
@@ -593,20 +599,20 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 			placementSumsUp[x] = 0;
 			placementSumsDown[x] = 0;
 			const int sx = To.x + x - C4LR_BiasDistanceX;
-			if (sx < 0 || sx >= iWidth) continue;
-			for (int dy = 1; dy <= std::min(C4LR_BiasDistanceY, baseY); dy++)
-				placementSumsUp[x] += pSource->_GetPlacement(sx, baseY - dy);
-			for (int dy = 1; dy <= std::min(C4LR_BiasDistanceY, iHeight - 1 - baseY); dy++)
-				placementSumsDown[x] += pSource->_GetPlacement(sx, baseY + dy);
+			if (!wrapX && (sx < 0 || sx >= iWidth)) continue;
+			for (int dy = 1; dy <= (wrapY ? C4LR_BiasDistanceY : std::min(C4LR_BiasDistanceY, baseY)); dy++)
+				placementSumsUp[x] += sample(sx, baseY - dy);
+			for (int dy = 1; dy <= (wrapY ? C4LR_BiasDistanceY : std::min(C4LR_BiasDistanceY, iHeight - 1 - baseY)); dy++)
+				placementSumsDown[x] += sample(sx, baseY + dy);
 		}
 
 		for (int y = y_start; y < y_end; y++)
 		{
 			int sumLeft = 0, sumRight = 0;
-			for (int x = 1; x <= std::min(C4LR_BiasDistanceX, To.x); x++)
-				sumLeft += pSource->_GetPlacement(To.x - x, To.y + y);
-			for (int x = 1; x <= std::min(C4LR_BiasDistanceX, iWidth - 1 - To.x); x++)
-				sumRight += pSource->_GetPlacement(To.x + x, To.y + y);
+			for (int x = 1; x <= (wrapX ? C4LR_BiasDistanceX : std::min(C4LR_BiasDistanceX, To.x)); x++)
+				sumLeft += sample(To.x - x, To.y + y);
+			for (int x = 1; x <= (wrapX ? C4LR_BiasDistanceX : std::min(C4LR_BiasDistanceX, iWidth - 1 - To.x)); x++)
+				sumRight += sample(To.x + x, To.y + y);
 			for (int i = 1; i <= C4LR_BiasDistanceX; i++)
 			{
 				sumLeft += placementSumsUp[C4LR_BiasDistanceX - i];
@@ -662,37 +668,37 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 					sumDown += placementSumsDown[x + 2 * C4LR_BiasDistanceX + 1];
 				}
 
-				if (x + To.x + 1 < iWidth)
-					sumRight -= pSource->_GetPlacement(To.x + x + 1, To.y + y);
-				if (To.x + x + C4LR_BiasDistanceX + 1 < iWidth)
-					sumRight += pSource->_GetPlacement(To.x + x + C4LR_BiasDistanceX + 1, To.y + y);
+				if (wrapX || x + To.x + 1 < iWidth)
+					sumRight -= sample(To.x + x + 1, To.y + y);
+				if (wrapX || To.x + x + C4LR_BiasDistanceX + 1 < iWidth)
+					sumRight += sample(To.x + x + C4LR_BiasDistanceX + 1, To.y + y);
 				sumLeft += placement;
-				if (To.x + x - C4LR_BiasDistanceX >= 0)
-					sumLeft -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+				if (wrapX || To.x + x - C4LR_BiasDistanceX >= 0)
+					sumLeft -= sample(To.x + x - C4LR_BiasDistanceX, To.y + y);
 
-				if (To.x + x >= C4LR_BiasDistanceX)
+				if (wrapX || To.x + x >= C4LR_BiasDistanceX)
 				{
-					if (To.y + y + 1 < iHeight)
-						placementSumsDown[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
-					if (To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
-						placementSumsDown[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
-					if (To.y + y - C4LR_BiasDistanceY >= 0)
-						placementSumsUp[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
-					placementSumsUp[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+					if (wrapY || To.y + y + 1 < iHeight)
+						placementSumsDown[x] -= sample(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
+					if (wrapY || To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
+						placementSumsDown[x] += sample(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
+					if (wrapY || To.y + y - C4LR_BiasDistanceY >= 0)
+						placementSumsUp[x] -= sample(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
+					placementSumsUp[x] += sample(To.x + x - C4LR_BiasDistanceX, To.y + y);
 				}
 			}
 
-			if (To.x + x >= C4LR_BiasDistanceX)
+			if (wrapX || To.x + x >= C4LR_BiasDistanceX)
 			{
-				for (; x < std::min(placementSumsWidth, iWidth - To.x + C4LR_BiasDistanceX); x++)
+				for (; x < (wrapX ? placementSumsWidth : std::min(placementSumsWidth, iWidth - To.x + C4LR_BiasDistanceX)); x++)
 				{
-					if (To.y + y + 1 < iHeight)
-						placementSumsDown[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
-					if (To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
-						placementSumsDown[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
-					if (To.y + y - C4LR_BiasDistanceY >= 0)
-						placementSumsUp[x] -= pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
-					placementSumsUp[x] += pSource->_GetPlacement(To.x + x - C4LR_BiasDistanceX, To.y + y);
+					if (wrapY || To.y + y + 1 < iHeight)
+						placementSumsDown[x] -= sample(To.x + x - C4LR_BiasDistanceX, To.y + y + 1);
+					if (wrapY || To.y + y + C4LR_BiasDistanceY + 1 < iHeight)
+						placementSumsDown[x] += sample(To.x + x - C4LR_BiasDistanceX, To.y + y + C4LR_BiasDistanceY + 1);
+					if (wrapY || To.y + y - C4LR_BiasDistanceY >= 0)
+						placementSumsUp[x] -= sample(To.x + x - C4LR_BiasDistanceX, To.y + y - C4LR_BiasDistanceY);
+					placementSumsUp[x] += sample(To.x + x - C4LR_BiasDistanceX, To.y + y);
 				}
 			}
 		}
@@ -712,29 +718,29 @@ bool C4LandscapeRenderGL::UpdateMetadata(C4Rect To, C4Landscape *pSource,
 	*/
 int C4LandscapeRenderGL::CalculateScalerBitmask(int x, int y, C4Rect To, C4Landscape *pSource)
 {
-	int pixel = pSource->_GetPix(To.x+x, To.y+y);
-	int placement = pSource->_GetPlacement(To.x+x, To.y+y);
+	const int cx = To.x + x, cy = To.y + y;
+	const int pixel = pSource->_GetPix(cx, cy);
+	const int placement = pSource->_GetPlacement(cx, cy);
+	// Only the immediate neighbours can be outside the landscape.
+	const int left = cx ? cx - 1 : pSource->XAxis.period - 1;
+	const int right = cx + 1 == iWidth && pSource->XAxis.period ? 0 : cx + 1;
+	const int up = cy ? cy - 1 : pSource->YAxis.period - 1;
+	const int down = cy + 1 == iHeight && pSource->YAxis.period ? 0 : cy + 1;
 
-	int neighbours[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-	if(To.y+y > 0)
+	int neighbours[8] = {};
+	if (up >= 0)
 	{
-		if(To.x+x > 0)
-			neighbours[0] = pSource->_GetPix(To.x+x-1, To.y+y-1);
-		neighbours[1] = pSource->_GetPix(To.x+x, To.y+y-1);
-		if(To.x+x < iWidth-1)
-			neighbours[2] = pSource->_GetPix(To.x+x+1, To.y+y-1);
+		if (left >= 0) neighbours[0] = pSource->_GetPix(left, up);
+		neighbours[1] = pSource->_GetPix(cx, up);
+		if (right < iWidth) neighbours[2] = pSource->_GetPix(right, up);
 	}
-	if(To.x+x > 0)
-		neighbours[3] = pSource->_GetPix(To.x+x-1, To.y+y);
-	if(To.x+x < iWidth-1)
-		neighbours[4] = pSource->_GetPix(To.x+x+1, To.y+y);
-	if(To.y+y < iHeight-1)
+	if (left >= 0) neighbours[3] = pSource->_GetPix(left, cy);
+	if (right < iWidth) neighbours[4] = pSource->_GetPix(right, cy);
+	if (down < iHeight)
 	{
-		if(To.x+x > 0)
-			neighbours[5] = pSource->_GetPix(To.x+x-1, To.y+y+1);
-		neighbours[6] = pSource->_GetPix(To.x+x, To.y+y+1);
-		if(To.x+x < iWidth-1)
-			neighbours[7] = pSource->_GetPix(To.x+x+1, To.y+y+1);
+		if (left >= 0) neighbours[5] = pSource->_GetPix(left, down);
+		neighbours[6] = pSource->_GetPix(cx, down);
+		if (right < iWidth) neighbours[7] = pSource->_GetPix(right, down);
 	}
 
 	// Look for highest-placement material in our surroundings
@@ -1227,7 +1233,15 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 #ifdef OC_PLATFORM_WEB
-	DrawMetadataTiles(cgo, Light, metadataUnits, ShaderCall);
+	const auto &land = C4Landscape::Active();
+	land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt, 0, 0, iWidth, iHeight, [&](int dx, int dy)
+	{
+		C4TargetFacet image;
+		image.Set(cgo);
+		image.TargetX -= dx;
+		image.TargetY -= dy;
+		DrawMetadataTiles(image, Light, metadataUnits, ShaderCall);
+	});
 #else
 	const FLOAT_RECT worldRect{cgo.TargetX, cgo.TargetX + cgo.Wdt, cgo.TargetY, cgo.TargetY + cgo.Hgt};
 	DrawMetadata(cgo, Light, worldRect, surfaces, metadataUnits, ShaderCall);
@@ -1241,7 +1255,13 @@ void C4LandscapeRenderGL::DrawMetadataTiles(const C4TargetFacet &cgo, const C4Fo
 {
 	if (!metadataSource || cgo.Wdt <= 0 || cgo.Hgt <= 0) return;
 
-	const FLOAT_RECT view{cgo.TargetX, cgo.TargetX + cgo.Wdt, cgo.TargetY, cgo.TargetY + cgo.Hgt};
+	const auto &land = C4Landscape::Active();
+	const FLOAT_RECT view{
+		land.XAxis.period ? std::max(0.f, cgo.TargetX) : cgo.TargetX,
+		land.XAxis.period ? std::min(float(iWidth), cgo.TargetX + cgo.Wdt) : cgo.TargetX + cgo.Wdt,
+		land.YAxis.period ? std::max(0.f, cgo.TargetY) : cgo.TargetY,
+		land.YAxis.period ? std::min(float(iHeight), cgo.TargetY + cgo.Hgt) : cgo.TargetY + cgo.Hgt};
+	if (view.right <= view.left || view.bottom <= view.top) return;
 	const auto tileOrigin = [&](float position, int worldSize)
 	{
 		return Clamp(static_cast<int>(position), 0, worldSize - 1) / metadataTileSize * metadataTileSize;
@@ -1280,6 +1300,12 @@ void C4LandscapeRenderGL::DrawMetadata(const C4TargetFacet &cgo, const C4FoWRegi
 	{
 		glActiveTexture(GL_TEXTURE0 + units[i]);
 		glBindTexture(GL_TEXTURE_2D, target[i]->texture->texName);
+#ifndef OC_PLATFORM_WEB
+		// The native metadata texture covers exactly one landscape.
+		const auto &land = C4Landscape::Active();
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, land.XAxis.period ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, land.YAxis.period ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+#endif
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
 	}

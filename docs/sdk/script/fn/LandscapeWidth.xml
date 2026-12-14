@@ -9,7 +9,7 @@
     <version>1.0 OC</version>
     <syntax><rtype>int</rtype></syntax>
     <desc>Returns the width of the landscape in pixels.</desc>
-    <related><funclink>LandscapeHeight</funclink></related>
+    <related><funclink>LandscapeWrapX</funclink><funclink>LandscapeHeight</funclink></related>
   </func>
   <author>PeterW</author><date>2001-11</date>
 </funcs>

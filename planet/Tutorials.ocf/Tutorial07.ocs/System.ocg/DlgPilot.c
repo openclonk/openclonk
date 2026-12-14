@@ -112,9 +112,9 @@ public func FxIntControlGemStart(object target, proplist effect, int temp, objec
 	effect.starty = gem->GetY();
 	// Determine time it takes to move the gem.
 	var lorry = target->FindObject(Find_ID(Lorry), Find_AnyLayer(), Find_Distance(100));
-	effect.move_time = 2 * Distance(effect.startx, effect.starty, lorry->GetX(), lorry->GetY()) / 3;
+	effect.move_time = 2 * WorldDistance(effect.startx, effect.starty, lorry->GetX(), lorry->GetY()) / 3;
 	// Start using the teleglove.
-	effect.glove->ControlUseStart(target, effect.gem->GetX() - target->GetX(), effect.gem->GetY() - target->GetY());
+	effect.glove->ControlUseStart(target, WorldDeltaX(target->GetX(), effect.gem->GetX()), WorldDeltaY(target->GetY(), effect.gem->GetY()));
 	// Play a confirm sound and show a short message.
 	target->PlaySoundConfirm();
 	target->Message(Translate(Format("DlgPilotGem%d", Random(3))));

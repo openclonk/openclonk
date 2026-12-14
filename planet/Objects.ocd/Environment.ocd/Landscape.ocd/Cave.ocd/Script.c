@@ -97,5 +97,5 @@ func IsGoodCaveSpot(int x, int y)
 	var cave = FindObjects(Find_ID(Landscape_Cave), Sort_Distance(x, y));
 	if (GetLength(cave) == 0) return true;
 	cave = cave[0];
-	return Distance(x, y, cave->GetX(), cave->GetY()) > 100;
+	return WorldDistance(x, y, cave->GetX(), cave->GetY()) > 100;
 }

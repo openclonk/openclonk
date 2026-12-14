@@ -161,7 +161,7 @@ private func Seed()
 			x = point[0];
 			y = point[1];
 			
-			if (Distance(GetX(), GetY(), x, y) < size/4) continue;
+			if (WorldDistance(GetX(), GetY(), x, y) < size/4) continue;
 			x -= GetX();
 			y -= GetY();
 			if (!GBackSolid(x, y + 2)) continue;
@@ -172,7 +172,7 @@ private func Seed()
 			var neighbour = FindObjects(Find_Distance(size, x,  y), Find_ID(GetID()), Find_Exclude(this), Sort_Distance(x, y));
 			if (GetLength(neighbour) > 0)
 			{
-				var distance = Distance(GetX() + x, GetY() + y, neighbour[0]->GetX(), neighbour[0]->GetY());
+				var distance = WorldDistance(GetX() + x, GetY() + y, neighbour[0]->GetX(), neighbour[0]->GetY());
 				var len = GetLength(neighbour);
 				var amount = SeedAmount();
 				var c = (size * distance * amount) / (len * len * len);

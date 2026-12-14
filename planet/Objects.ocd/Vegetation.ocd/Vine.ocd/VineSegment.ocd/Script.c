@@ -15,7 +15,7 @@ public func SetMaster(object new_master, int new_index, ...)
 	_inherited(new_master, new_index, ...);
 	// Then set index and attach to master object.
 	index = new_index;
-	AddVertex(0, new_master->GetY() - GetY() + new_master->GetTop());
+	AddVertex(0, WorldDeltaY(GetY(), new_master->GetY()) + new_master->GetTop());
 	SetAction("Attach", master);
 	return;
 }

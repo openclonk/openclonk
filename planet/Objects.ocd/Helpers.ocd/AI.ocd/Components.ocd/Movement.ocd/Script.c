@@ -75,7 +75,7 @@ public func ExecuteStand(effect fx)
 	{
 		var tx;
 		if (fx.target)
-			tx = fx.target->GetX() - fx.Target->GetX();
+			tx = WorldDeltaX(fx.Target->GetX(), fx.target->GetX());
 		// Scale: Either scale up if target is beyond this obstacle or let go if it's not.
 		if (fx.Target->GetDir() == DIR_Left)
 		{
@@ -194,7 +194,7 @@ public func ExecuteAttackPath(effect fx)
 	// Check if we need to move/push to a target
 	if (fx.vehicle)
 	{
-		if (!Inside(fx.vehicle->GetX() - fx.home_x, -15, 15) || !Inside(fx.vehicle->GetY() - fx.home_y, -20, 20))
+		if (!Inside(WorldDeltaX(fx.home_x, fx.vehicle->GetX()), -15, 15) || !Inside(WorldDeltaY(fx.home_y, fx.vehicle->GetY()), -20, 20))
 		{
 			if (fx.vehicle->~IsAirship())
 			{
@@ -213,7 +213,7 @@ public func ExecuteAttackPath(effect fx)
 	}
 	else
 	{
-		if (!Inside(fx.Target->GetX() - fx.home_x, -5, 5) || !Inside(fx.Target->GetY() - fx.home_y, -15, 15))
+		if (!Inside(WorldDeltaX(fx.home_x, fx.Target->GetX()), -5, 5) || !Inside(WorldDeltaY(fx.home_y, fx.Target->GetY()), -15, 15))
 		{
 			return fx.Target->SetCommand("MoveTo", nil, fx.home_x, fx.home_y);
 		}
@@ -245,7 +245,7 @@ public func AdvanceAttackPath(effect fx)
 public func ExecuteLookAtTarget(effect fx)
 {
 	// Set direction to look at target, we can assume this is instantaneous.
-	if (fx.target->GetX() > fx.Target->GetX())
+	if (WorldDeltaX(fx.Target->GetX(), fx.target->GetX()) > 0)
 		fx.Target->SetDir(DIR_Right);
 	else
 		fx.Target->SetDir(DIR_Left);

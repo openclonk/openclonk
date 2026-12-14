@@ -124,7 +124,7 @@ public func FxInFlightTimer(object target, proplist effect, int time)
 		effect.var2 = 0;
 
 	// Rotate arrow according to speed.
-	var anglediff = Normalize(Angle(oldx, oldy, newx, newy) - GetR(), -180);
+	var anglediff = Normalize(WorldAngle(oldx, oldy, newx, newy) - GetR(), -180);
 	SetRDir(anglediff / 2);
 	effect.x = newx;
 	effect.y = newy;

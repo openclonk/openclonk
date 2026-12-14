@@ -55,7 +55,7 @@ func Outro_4()
 func Outro_5()
 {
 	// Wait for plane to arrive
-	if (this.plane->GetX() < this.communicator->GetX() - 200) return ScheduleSame(5);
+	if (WorldDeltaX(this.communicator->GetX(), this.plane->GetX()) < -200) return ScheduleSame(5);
 	// Plane in range! Ensure players see it.
 	SetPlayerZoomByViewRange(NO_OWNER, 500, 350, PLRZOOM_Direct | PLRZOOM_LimitMax);
 	MessageBoxAll("$Outro4$", this.pilot, true); // hey, our friends!

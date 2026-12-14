@@ -75,11 +75,11 @@ protected func FxRestoreTimer(object target, effect, int time)
 	}
 
 	// Move to the object with a weighed sin-wave centered around the halfway point.
-	var length = Distance(init_x, init_y, to_x, to_y);
+	var length = WorldDistance(init_x, init_y, to_x, to_y);
 	// Remove effect if animation is done.
 	if (2 * time > length || length == 0)
 		return -1;
-	var angle = Angle(init_x, init_y, to_x, to_y);
+	var angle = WorldAngle(init_x, init_y, to_x, to_y);
 	var std_dev = Min(length / 16, 40);
 	var dev;
 	if (time < length / 4)

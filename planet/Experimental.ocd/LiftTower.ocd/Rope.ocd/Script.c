@@ -190,7 +190,7 @@ func ForcesOnObjects()
 		if (!obj->GetContact(-1))
 			ydir = BoundBy(ydir, -120, 120);
 
-		if (pull_position && pull_frame != FrameCounter() && !Distance(pull_position[0], pull_position[1], obj->GetX(), obj->GetY()))
+		if (pull_position && pull_frame != FrameCounter() && !WorldDistance(pull_position[0], pull_position[1], obj->GetX(), obj->GetY()))
 		{
 			if (!pull_faults)
 			{

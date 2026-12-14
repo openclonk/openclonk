@@ -1462,8 +1462,18 @@ void C4Player::ScrollView(float iX, float iY, float ViewWdt, float ViewHgt)
 	if (ViewLock) return;
 	SetViewMode(C4PVM_Scrolling);
 	float ViewportScrollBorder = C4Application::Instance().isEditor ? 0 : C4ViewportScrollBorder;
-	ViewX = Clamp<C4Real>( ViewX+ftofix(iX), ftofix(ViewWdt/2.0f-ViewportScrollBorder), ftofix(C4Game::Active().Landscape.GetWidth()+ViewportScrollBorder-ViewWdt/2.0f) );
-	ViewY = Clamp<C4Real>( ViewY+ftofix(iY), ftofix(ViewHgt/2.0f-ViewportScrollBorder), ftofix(C4Game::Active().Landscape.GetHeight()+ViewportScrollBorder-ViewHgt/2.0f) );
+	if (C4Landscape::Active().XAxis.period)
+	{
+		ViewX += ftofix(iX);
+		C4Landscape::Active().XAxis.NormalizeFixed(ViewX);
+	}
+	else ViewX = Clamp<C4Real>( ViewX+ftofix(iX), ftofix(ViewWdt/2.0f-ViewportScrollBorder), ftofix(C4Game::Active().Landscape.GetWidth()+ViewportScrollBorder-ViewWdt/2.0f) );
+	if (C4Landscape::Active().YAxis.period)
+	{
+		ViewY += ftofix(iY);
+		C4Landscape::Active().YAxis.NormalizeFixed(ViewY);
+	}
+	else ViewY = Clamp<C4Real>( ViewY+ftofix(iY), ftofix(ViewHgt/2.0f-ViewportScrollBorder), ftofix(C4Game::Active().Landscape.GetHeight()+ViewportScrollBorder-ViewHgt/2.0f) );
 }
 
 void C4Player::ClearControl()

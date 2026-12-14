@@ -136,7 +136,12 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 {
 	// Transform rectangle into our coordinate system
 	C4Rect Rect = rtransRect(RectIn);
-	C4Rect Bounds = rtransRect(C4Rect(0,0,C4Game::Active().Landscape.GetWidth(),C4Game::Active().Landscape.GetHeight()));
+	const auto &land = C4Landscape::Active();
+	const int reach = pLight->getTotalReach() + 1;
+	C4Rect Bounds = rtransRect(C4Rect(land.XAxis.period ? pLight->getX() - reach : 0,
+	                                  land.YAxis.period ? pLight->getY() - reach : 0,
+	                                  land.XAxis.period ? 2 * reach : land.GetWidth(),
+	                                  land.YAxis.period ? 2 * reach : land.GetHeight()));
 
 #ifdef LIGHT_DEBUG
 	if (!C4Game::Active().iTick255) {
@@ -251,7 +256,7 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 					continue;
 
 				// Fast free?
-				if (!C4Game::Active().Landscape._FastSolidCheck(transX(x,y), transY(x,y)))
+				if (!land.Wraps() && !land._FastSolidCheck(transX(x,y), transY(x,y)))
 				{
 					if (a == 1)
 						x = rtransX(C4Game::Active().Landscape.FastSolidCheckNextX(transX(x,y)) - 1, 0);

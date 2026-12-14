@@ -59,6 +59,18 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 	}
 	// Get mask surface
 	CSurface8 *pSolidMask = pForObject->Def->pSolidMask.get();
+	// Keep the mask contiguous across seams. A pixel can have only one
+	// backup in this mask, so never cover more than a period on either axis.
+	auto setBounds = [&](int x, int y, int w, int h)
+	{
+		const auto &land = C4Landscape::Active();
+		MaskPutRect.x = land.XAxis.period ? x : std::max(0, x);
+		MaskPutRect.y = land.YAxis.period ? y : std::max(0, y);
+		MaskPutRect.tx = MaskPutRect.x - x;
+		MaskPutRect.ty = MaskPutRect.y - y;
+		MaskPutRect.Wdt = land.XAxis.period ? std::min(w, land.GetWidth()) : std::min(x + w, land.GetWidth()) - MaskPutRect.x;
+		MaskPutRect.Hgt = land.YAxis.period ? std::min(h, land.GetHeight()) : std::min(y + h, land.GetHeight()) - MaskPutRect.y;
+	};
 	// Put mask pixels
 	int xcnt,ycnt,iTx,iTy;
 	uint8_t byPixel;
@@ -71,14 +83,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 			int ox, oy;
 			ox = pForObject->GetX() + pForObject->Def->Shape.x + pForObject->SolidMask.tx;
 			oy = pForObject->GetY() + pForObject->Def->Shape.y + pForObject->SolidMask.ty;
-			MaskPutRect.x = ox;
-			if (MaskPutRect.x < 0) { MaskPutRect.tx = -MaskPutRect.x; MaskPutRect.x = 0; }
-			else MaskPutRect.tx = 0;
-			MaskPutRect.y = oy;
-			if (MaskPutRect.y < 0) { MaskPutRect.ty = -MaskPutRect.y; MaskPutRect.y = 0; }
-			else MaskPutRect.ty = 0;
-			MaskPutRect.Wdt = std::min<int32_t>(ox + pForObject->SolidMask.Wdt, C4Game::Active().Landscape.GetWidth()) - MaskPutRect.x;
-			MaskPutRect.Hgt = std::min<int32_t>(oy + pForObject->SolidMask.Hgt, C4Game::Active().Landscape.GetHeight()) - MaskPutRect.y;
+			setBounds(ox, oy, pForObject->SolidMask.Wdt, pForObject->SolidMask.Hgt);
 		}
 		// fill rect with mask
 		for (ycnt=0; ycnt<pClipRect->Hgt; ++ycnt)
@@ -124,14 +129,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 		// store put rect
 		if (RegularPut)
 		{
-			MaskPutRect.x = xstart;
-			if (MaskPutRect.x < 0) { MaskPutRect.tx = -MaskPutRect.x; MaskPutRect.Wdt = MaskPutRect.x; MaskPutRect.x = 0; }
-			else { MaskPutRect.tx = 0; MaskPutRect.Wdt = 0; }
-			MaskPutRect.y = ystart;
-			if (MaskPutRect.y < 0) { MaskPutRect.ty = -MaskPutRect.y; MaskPutRect.Hgt = MaskPutRect.y; MaskPutRect.y = 0; }
-			else { MaskPutRect.ty = 0; MaskPutRect.Hgt = 0; }
-			MaskPutRect.Wdt = std::min<int32_t>(xstart + MatBuffPitch, C4Game::Active().Landscape.GetWidth()) - MaskPutRect.x;
-			MaskPutRect.Hgt = std::min<int32_t>(ystart + MatBuffPitch, C4Game::Active().Landscape.GetHeight()) - MaskPutRect.y;
+			setBounds(xstart, ystart, MatBuffPitch, MatBuffPitch);
 		}
 		// go through clipping rect
 		const C4Real y0 = itofix(pClipRect->ty - MatBuffPitch/2);
@@ -161,7 +159,7 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 					if (!MaskPut)
 					{
 						// get background pixel
-						byPixel=C4Game::Active().Landscape._GetPix(iTx,iTy);
+						byPixel=C4Game::Active().Landscape.GetPix(iTx,iTy);
 						// store it. If MCVehic, also store in initial put, but won't be used in restore
 						// do not overwrite current value in re-put issued by SolidMask-remover
 						if (!IsSomeVehicle(byPixel) || RegularPut)
@@ -186,7 +184,9 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 	if (fRestoreAttachment && iAttachingObjectsCount)
 	{
 		C4Real dx = pForObject->GetFixedX() - MaskRemovalX;
-		int32_t dy = pForObject->GetY() - MaskRemovalY;
+		const auto &land = C4Landscape::Active();
+		if (land.XAxis.period) dx += itofix(land.XAxis.Delta(0, fixtoi(dx)) - fixtoi(dx));
+		int32_t dy = land.YAxis.Delta(MaskRemovalY, pForObject->GetY());
 		if (dx != Fix0 || dy != 0)
 			for (int i = 0; i < iAttachingObjectsCount; ++i)
 			{
@@ -208,8 +208,8 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 int32_t C4SolidMask::DensityProvider::GetDensity(int32_t x, int32_t y) const
 {
 	// outside SolidMask: free
-	x -= rSolidMaskData.MaskPutRect.x;
-	y -= rSolidMaskData.MaskPutRect.y;
+	x = C4Landscape::Active().XAxis.Nearest(rSolidMaskData.MaskPutRect.x + rSolidMaskData.MaskPutRect.Wdt / 2, x) - rSolidMaskData.MaskPutRect.x;
+	y = C4Landscape::Active().YAxis.Nearest(rSolidMaskData.MaskPutRect.y + rSolidMaskData.MaskPutRect.Hgt / 2, y) - rSolidMaskData.MaskPutRect.y;
 	if (!Inside<int32_t>(x, 0, rSolidMaskData.MaskPutRect.Wdt-1)
 	    || !Inside<int32_t>(y, 0, rSolidMaskData.MaskPutRect.Hgt-1))
 		return 0;
@@ -238,6 +238,21 @@ int32_t C4SolidMask::DensityProvider::GetDensity(int32_t x, int32_t y) const
 	}
 }
 
+// Mask buffers use local, contiguous coordinates even across world seams.
+template<typename Fn>
+static void ForMaskOverlap(C4Rect mask, C4Rect area, Fn fn)
+{
+	const auto &land = C4Landscape::Active();
+	if (land.XAxis.period) area.Wdt = std::min(area.Wdt, land.XAxis.period);
+	if (land.YAxis.period) area.Hgt = std::min(area.Hgt, land.YAxis.period);
+	land.ForEachImage(mask.x, mask.y, mask.Wdt, mask.Hgt, area.x, area.y,
+	                  area.x + area.Wdt, area.y + area.Hgt, [&](int dx, int dy)
+	{
+		C4Rect clip(area.x + dx, area.y + dy, area.Wdt, area.Hgt);
+		if (clip.Overlap(mask)) fn(clip);
+	});
+}
+
 void C4SolidMask::Remove(bool fBackupAttachment)
 {
 	// If put, restore background pixels from buffer
@@ -257,6 +272,7 @@ void C4SolidMask::Remove(bool fBackupAttachment)
 			{
 				// calc position in landscape
 				int iTx=MaskPutRect.x+xcnt; int iTy=MaskPutRect.y+ycnt;
+				C4Landscape::Active().Normalize(iTx, iTy);
 				// restore pixel here
 				// The pPix-check ensures that only pixels that hads been overwritten by this SolidMask are restored
 				// Non-SolidMask-pixels should not happen here, because all relevant landscape change routines should
@@ -273,15 +289,15 @@ void C4SolidMask::Remove(bool fBackupAttachment)
 	// update surrounding masks in that range
 	C4TargetRect ClipRect;
 	for (C4SolidMask *pSolid = C4SolidMask::Last; pSolid; pSolid = pSolid->Prev)
-		if (pSolid->MaskPut) if (pSolid->MaskPutRect.Overlap(MaskPutRect))
+		if (pSolid->MaskPut) ForMaskOverlap(pSolid->MaskPutRect, MaskPutRect, [&](const C4Rect &area)
 			{
 				// set clipping rect for all calls, since they may modify it
-				ClipRect.Set(MaskPutRect.x, MaskPutRect.y, MaskPutRect.Wdt, MaskPutRect.Hgt, 0, 0);
+				ClipRect.Set(area.x, area.y, area.Wdt, area.Hgt, 0, 0);
 				// doubled solidmask-pixels have just been removed in the clipped area!
 				pSolid->MaskPut = false;
 				// re-put the solidmask
 				pSolid->Put(false, &ClipRect, false);
-			}
+			});
 
 	// backup attachment if desired: Backup old pos and all objects that attach to or lie on the SolidMask
 	if (fBackupAttachment)
@@ -343,65 +359,74 @@ void C4SolidMask::Draw(C4TargetFacet &cgo)
 void C4SolidMask::RemoveTemporary(C4Rect where)
 {
 	if (!MaskPut || !pSolidMaskMatBuff) return;
-	where.Intersect(MaskPutRect);
-	// reput background pixels
-	for (int y = where.y; y < where.y + where.Hgt; ++y)
+	ForMaskOverlap(MaskPutRect, where, [&](C4Rect clip)
 	{
-		for (int x = where.x; x < where.x + where.Wdt; ++x)
+		clip.Intersect(MaskPutRect);
+		// reput background pixels
+		for (int y = clip.y; y < clip.y + clip.Hgt; ++y)
 		{
-			uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
-			// only if mask was used here
-			if (!IsSomeVehicle(*pPix)) //
+			for (int x = clip.x; x < clip.x + clip.Wdt; ++x)
 			{
-				// restore
-				assert(IsSomeVehicle(C4Game::Active().Landscape.GetPix(x,y)));
-				C4Game::Active().Landscape._SetPix2Tmp(x, y, *pPix, C4Game::Active().Landscape.Transparent);
+				uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+				// only if mask was used here
+				if (!IsSomeVehicle(*pPix)) //
+				{
+					// restore
+					assert(IsSomeVehicle(C4Game::Active().Landscape.GetPix(x,y)));
+					C4Game::Active().Landscape._SetPix2Tmp(C4Landscape::Active().XAxis.Normalize(x), C4Landscape::Active().YAxis.Normalize(y), *pPix, C4Game::Active().Landscape.Transparent);
+				}
 			}
 		}
-	}
+	});
 }
 
 void C4SolidMask::PutTemporary(C4Rect where)
 {
 	if (!MaskPut || !pSolidMaskMatBuff) return;
-	where.Intersect(MaskPutRect);
-	// reput vehicle pixels
-	for (int y = where.y; y < where.y + where.Hgt; ++y)
+	ForMaskOverlap(MaskPutRect, where, [&](C4Rect clip)
 	{
-		for (int x = where.x; x < where.x + where.Wdt; ++x)
+		clip.Intersect(MaskPutRect);
+		// reput vehicle pixels
+		for (int y = clip.y; y < clip.y + clip.Hgt; ++y)
 		{
-			uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
-			// only if mask was used here
-			if (!IsSomeVehicle(*pPix))
+			for (int x = clip.x; x < clip.x + clip.Wdt; ++x)
 			{
-				// put
-				assert(C4Game::Active().Landscape.GetPix(x,y)==*pPix);
-				C4Game::Active().Landscape._SetPix2Tmp(x, y, MaskMaterial, C4Game::Active().Landscape.Transparent);
+				uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+				// only if mask was used here
+				if (!IsSomeVehicle(*pPix))
+				{
+					// put
+					assert(C4Game::Active().Landscape.GetPix(x,y)==*pPix);
+					C4Game::Active().Landscape._SetPix2Tmp(C4Landscape::Active().XAxis.Normalize(x), C4Landscape::Active().YAxis.Normalize(y), MaskMaterial, C4Game::Active().Landscape.Transparent);
+				}
 			}
 		}
-	}
+	});
 }
 
 void C4SolidMask::Repair(C4Rect where)
 {
 	if (!MaskPut || !pSolidMaskMatBuff) return;
-	where.Intersect(MaskPutRect);
-	// reput vehicle pixels
-	for (int y = where.y; y < where.y + where.Hgt; ++y)
+	ForMaskOverlap(MaskPutRect, where, [&](C4Rect clip)
 	{
-		for (int x = where.x; x < where.x + where.Wdt; ++x)
+		clip.Intersect(MaskPutRect);
+		// reput vehicle pixels
+		for (int y = clip.y; y < clip.y + clip.Hgt; ++y)
 		{
-			uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
-			// only if mask was used here
-			if (!IsSomeVehicle(*pPix))
+			for (int x = clip.x; x < clip.x + clip.Wdt; ++x)
 			{
-				// record changed landscape in MatBuff
-				*pPix = C4Game::Active().Landscape.GetPix(x,y);
-				// put
-				C4Game::Active().Landscape.SetPix2(x, y, MaskMaterial, C4Game::Active().Landscape.Transparent);
+				uint8_t *pPix = pSolidMaskMatBuff.get() + (y - MaskPutRect.y + MaskPutRect.ty) * MatBuffPitch + x - MaskPutRect.x + MaskPutRect.tx;
+				// only if mask was used here
+				if (!IsSomeVehicle(*pPix))
+				{
+					// record changed landscape in MatBuff
+					*pPix = C4Game::Active().Landscape.GetPix(x,y);
+					// put
+					C4Game::Active().Landscape.SetPix2(x, y, MaskMaterial, C4Game::Active().Landscape.Transparent);
+				}
 			}
 		}
-	}
+	});
 }
 
 C4SolidMask::C4SolidMask(C4Object *pForObject) : pForObject(pForObject)

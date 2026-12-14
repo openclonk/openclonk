@@ -18,6 +18,7 @@
 /* Small member of the landscape class to handle the sky background */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "landscape/C4Sky.h"
@@ -240,8 +241,11 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 	else
 	{
 		// no sky surface: blit sky fade
-		uint32_t dwClr1=GetSkyFadeClr(cgo.TargetY);
-		uint32_t dwClr2=GetSkyFadeClr(cgo.TargetY+cgo.Hgt);
+		// A periodic vertical axis has no absolute sky altitude. Anchor the
+		// gradient to the viewport so successive laps cannot overflow its colors.
+		const auto &land = C4Landscape::Active();
+		uint32_t dwClr1 = GetSkyFadeClr(land.YAxis.period ? 0 : cgo.TargetY);
+		uint32_t dwClr2 = GetSkyFadeClr(land.YAxis.period ? land.GetHeight() : cgo.TargetY + cgo.Hgt);
 		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
 	}
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->DeactivateBlitModulation();

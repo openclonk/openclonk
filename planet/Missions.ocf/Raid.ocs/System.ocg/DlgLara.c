@@ -107,7 +107,7 @@ func FxLaraWalkingTimer(object c, proplist fx, int time)
 		if (fx.carry_obj->Contained() != c)
 		{
 			// need to walk there?
-			var dist = Abs(fx.carry_obj->GetX() - c->GetX());
+			var dist = Abs(WorldDeltaX(c->GetX(), fx.carry_obj->GetX()));
 			if (dist < 10)
 			{
 				// pick up!

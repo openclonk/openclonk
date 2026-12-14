@@ -20,7 +20,7 @@ private func ExecuteMelee(effect fx)
 		return false;
 	}
 	// Are we in range?
-	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = fx.target->GetX(), ty = fx.target->GetY();
+	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = x + WorldDeltaX(x, fx.target->GetX()), ty = y + WorldDeltaY(y, fx.target->GetY());
 	var dx = tx - x, dy = ty - y;
 	if (Abs(dx) <= 10 && PathFree(x, y, tx, ty))
 	{
@@ -78,7 +78,7 @@ private func ExecuteClub(effect fx)
 		return false;
 	}
 	// Are we in range?
-	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = fx.target->GetX(), ty = fx.target->GetY();
+	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = x + WorldDeltaX(x, fx.target->GetX()), ty = y + WorldDeltaY(y, fx.target->GetY());
 	var dx = tx-x, dy = ty-y;
 	if (Abs(dx) <= 10 && PathFree(x, y, tx, ty))
 	{

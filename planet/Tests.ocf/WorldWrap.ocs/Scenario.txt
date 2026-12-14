@@ -1,0 +1,17 @@
+[Head]
+Title=World wrapping
+Version=8,0
+NoInitialize=true
+
+[Definitions]
+Definition1=Objects.ocd
+
+[Player1]
+Crew=Clonk=1
+
+[Landscape]
+MapWidth=64
+MapHeight=40
+MapZoom=6
+WrapX=1
+WrapY=1

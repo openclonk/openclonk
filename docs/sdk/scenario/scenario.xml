@@ -231,6 +231,16 @@
         <col>Sky color gradient (RGB to RGB). Values 0-255. With all values 0, the default blue background will be used.</col>
       </row>
       <row>
+        <literal_col>WrapX</literal_col>
+        <col>Boolean</col>
+        <col>Join the left and right edges. Overrides LeftOpen, RightOpen, AutoScanSideOpen and object side bounds. Defaults to 0.</col>
+      </row>
+      <row>
+        <literal_col>WrapY</literal_col>
+        <col>Boolean</col>
+        <col>Join the top and bottom edges. Overrides TopOpen, BottomOpen and object top and bottom bounds. Defaults to 0. Enable both axes for a toroidal world.</col>
+      </row>
+      <row>
         <literal_col>BottomOpen</literal_col>
         <col>Integer</col>
         <col>0, 1 or 2. Determines wether the bottom of the game world should be open. 0=Bottom is closed, 1=Bottom is open, 2=Bottom is closed if the corresponding map pixel in the bottom row has tunnel background and open otherwise.</col>

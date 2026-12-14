@@ -1577,6 +1577,46 @@ static long FnGetClimate(C4PropList * _this)
 	return C4Game::Active().Weather.GetClimate();
 }
 
+static bool FnLandscapeWrapX(C4PropList *)
+{
+	return C4Landscape::Active().XAxis.period != 0;
+}
+
+static long FnNormalizeX(C4PropList *, int32_t pos)
+{
+	return C4Landscape::Active().XAxis.Normalize(pos);
+}
+
+static long FnWorldDeltaX(C4PropList *, int32_t from, int32_t to)
+{
+	return C4Landscape::Active().XAxis.Delta(from, to);
+}
+
+static bool FnLandscapeWrapY(C4PropList *)
+{
+	return C4Landscape::Active().YAxis.period != 0;
+}
+
+static long FnNormalizeY(C4PropList *, int32_t pos)
+{
+	return C4Landscape::Active().YAxis.Normalize(pos);
+}
+
+static long FnWorldDeltaY(C4PropList *, int32_t from, int32_t to)
+{
+	return C4Landscape::Active().YAxis.Delta(from, to);
+}
+
+static long FnWorldDistance(C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2)
+{
+	return C4Landscape::Active().WorldDistance(x, y, x2, y2);
+}
+
+static long FnWorldAngle(C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t prec)
+{
+	return Angle(0, 0, C4Landscape::Active().XAxis.Delta(x, x2), C4Landscape::Active().YAxis.Delta(y, y2), prec ? prec : 1);
+}
+
 static long FnLandscapeWidth(C4PropList * _this)
 {
 	return C4Game::Active().Landscape.GetWidth();
@@ -2420,7 +2460,7 @@ struct SumPathLength
 	explicit SumPathLength(PathInfo *info) : pPathInfo(info) {}
 	bool operator()(int32_t iX, int32_t iY, C4Object *TransferTarget)
 	{
-		pPathInfo->ilen += Distance(pPathInfo->ilx, pPathInfo->ily, iX, iY);
+		pPathInfo->ilen += C4Landscape::Active().WorldDistance(pPathInfo->ilx, pPathInfo->ily, iX, iY);
 		pPathInfo->ilx = iX;
 		pPathInfo->ily = iY;
 		return true;
@@ -2441,7 +2481,7 @@ static Nillable<long> FnGetPathLength(C4PropList * _this, long iFromX, long iFro
 	C4Game::Active().PathFinder.SetLevel(iLevel);
 	if (!C4Game::Active().PathFinder.Find(iFromX, iFromY, iToX, iToY, SumPathLength(&PathInfo)))
 		return C4Void();
-	return PathInfo.ilen + Distance(PathInfo.ilx, PathInfo.ily, iToX, iToY);
+	return PathInfo.ilen + C4Landscape::Active().WorldDistance(PathInfo.ilx, PathInfo.ily, iToX, iToY);
 }
 
 // undocumented!
@@ -3192,6 +3232,14 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(InsertMaterial);
 	F(CanInsertMaterial);
 	F(ExecutePXS);
+	F(LandscapeWrapX);
+	F(NormalizeX);
+	F(WorldDeltaX);
+	F(LandscapeWrapY);
+	F(NormalizeY);
+	F(WorldDeltaY);
+	F(WorldDistance);
+	F(WorldAngle);
 	F(LandscapeWidth);
 	F(LandscapeHeight);
 	F(SetAmbientBrightness);

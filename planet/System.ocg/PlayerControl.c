@@ -77,8 +77,8 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 		var cursorX = x, cursorY = y;
 		if (x != nil || y != nil)
 		{
-			cursorX -= cursor->GetX();
-			cursorY -= cursor->GetY();
+			cursorX = WorldDeltaX(cursor->GetX(), cursorX);
+			cursorY = WorldDeltaY(cursor->GetY(), cursorY);
 		}
 		
 		// Overload by effect?
@@ -255,8 +255,8 @@ global func GetEntranceObject()
 	var hgt = obj->GetDefCoreVal("Entrance","DefCore",3);
 		
 	// entrance is on the vehicle?
-	if (!Inside(GetX(), x, x + wdt)) return nil;
-	if (!Inside(GetY(), y, y + hgt)) return nil;
+	if (!Inside(WorldDeltaX(x + wdt / 2, GetX()) + wdt / 2, 0, wdt)) return nil;
+	if (!Inside(WorldDeltaY(y + hgt / 2, GetY()) + hgt / 2, 0, hgt)) return nil;
 	
 	return obj;
 }
@@ -549,7 +549,7 @@ This function returns the priority of an object when selecting an object to pick
 global func Library_ClonkInventoryControl_Sort_Priority(int x_position)
 {
 	// Objects are sorted by position, preferring the direction of the key press.
-	var priority_x = GetX() - x_position;
+	var priority_x = WorldDeltaX(x_position, GetX());
 	if (priority_x < 0) priority_x += 1000;
 	return priority_x; 
 }

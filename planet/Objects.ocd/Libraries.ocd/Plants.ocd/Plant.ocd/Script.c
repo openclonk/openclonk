@@ -187,7 +187,7 @@ private func Seed()
 		if (plant)
 		{
 			var neighbours = FindObjects(Find_Func("IsPlant"), Find_Exclude(plant),
-			                           Sort_Multiple(Sort_Distance(plant->GetX() - GetX(), plant->GetY() - GetY()), Sort_Reverse(Sort_Func("SeedOffset"))));
+			                           Sort_Multiple(Sort_Distance(WorldDeltaX(GetX(), plant->GetX()), WorldDeltaY(GetY(), plant->GetY())), Sort_Reverse(Sort_Func("SeedOffset"))));
 			// Only check the nearest 3 plants
 			var too_close = false;
 			for (var i = 0; i < GetLength(neighbours) && i < 3; i++)
@@ -197,8 +197,8 @@ private func Seed()
 				var y_distance = 151;
 				if (neighbour)
 				{
-					x_distance = Abs(neighbour->GetX() - plant->GetX());
-					y_distance = Abs(neighbour->GetY() - plant->GetY());
+					x_distance = Abs(WorldDeltaX(plant->GetX(), neighbour->GetX()));
+					y_distance = Abs(WorldDeltaY(plant->GetY(), neighbour->GetY()));
 				}
 				if ((x_distance < plant->SeedOffset() || x_distance < neighbour->~SeedOffset()) && y_distance < 151)
 				{

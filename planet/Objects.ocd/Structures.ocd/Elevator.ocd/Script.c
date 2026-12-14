@@ -245,11 +245,11 @@ public func CanCombineElevator(object previewer)
 
 	if (GetDir() == DIR_Left)
 	{
-		if (previewer.direction == DIR_Right && previewer->GetX() > GetX()) return true;
+		if (previewer.direction == DIR_Right && WorldDeltaX(GetX(), previewer->GetX()) > 0) return true;
 	}
 	else
 	{
-		if (previewer.direction == DIR_Left && previewer->GetX() < GetX()) return true;
+		if (previewer.direction == DIR_Left && WorldDeltaX(GetX(), previewer->GetX()) < 0) return true;
 	}
 	return false;
 }
@@ -306,9 +306,9 @@ public func SaveScenarioObject(props)
 	{
 		props->AddCall("Friends", partner, "LetsBecomeFriends", this);
 	}
-	if (case && case->GetY() > GetY() + 20)
+	if (case && WorldDeltaY(GetY(), case->GetY()) > 20)
 	{
-		props->AddCall("Shaft", this, "CreateShaft", case->GetY() - GetY() - 20);
+		props->AddCall("Shaft", this, "CreateShaft", WorldDeltaY(GetY(), case->GetY()) - 20);
 		props->AddCall("Shaft", this, "SetCasePosition", case->GetY());
 	}
 	return true;

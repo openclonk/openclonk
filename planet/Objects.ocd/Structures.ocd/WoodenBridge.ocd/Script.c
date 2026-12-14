@@ -43,9 +43,9 @@ public func ConnectWoodenBridge(object previewer)
 {
 	if (!previewer) 
 		return true;
-	if (previewer-> GetX() > GetX() && !connection_right)
+	if (WorldDeltaX(GetX(), previewer->GetX()) > 0 && !connection_right)
 		return true;
-	if (previewer-> GetX() < GetX() && !connection_left)
+	if (WorldDeltaX(GetX(), previewer->GetX()) < 0 && !connection_left)
 		return true;
 	return false;
 }
@@ -69,7 +69,7 @@ public func CombineWith(object other_bridge)
 
 public func SetConnectedBridge(object other_bridge)
 {
-	if (other_bridge->GetX() > GetX())
+	if (WorldDeltaX(GetX(), other_bridge->GetX()) > 0)
 		connection_right = other_bridge;
 	else
 		connection_left = other_bridge;

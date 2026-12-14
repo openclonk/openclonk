@@ -33,10 +33,10 @@ private func Attack(object target, int x, int y)
 		SetAction("Swim");
 		return 1;
 	}
-	var dis = Distance(GetX(), GetY(), target->GetX(), target->GetY());
+	var dis = WorldDistance(GetX(), GetY(), target->GetX(), target->GetY());
 	if (dis > 30)
 	{
-		var current_angle = Angle(GetX(), GetY(), target->GetX(), target->GetY());
+		var current_angle = WorldAngle(GetX(), GetY(), target->GetX(), target->GetY());
 		if (current_angle < 0) current_angle = 360 + current_angle;
 		var t = current_angle - 270;
 		var t2 = Cos(t, 90) - 90; // Expand the areas around 0deg and 180deg a bit so you see fish from the side more

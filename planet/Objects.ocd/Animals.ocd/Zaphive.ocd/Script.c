@@ -41,8 +41,8 @@ public func AttachToTree(object to_attach)
 	// Constant offset. The old comment didn't say why this was necessary.
 	var additional_y_offset = 4;
 	// Calculate the offset from the tree, taking into account the target vertex' offset.
-	var offset_x = GetX() - to_attach->GetX() - to_attach->GetVertex(0, VTX_X);
-	var offset_y = GetY() - to_attach->GetY() - to_attach->GetVertex(0, VTX_Y) + additional_y_offset;
+	var offset_x = WorldDeltaX(to_attach->GetX(), GetX()) - to_attach->GetVertex(0, VTX_X);
+	var offset_y = WorldDeltaY(to_attach->GetY(), GetY()) - to_attach->GetVertex(0, VTX_Y) + additional_y_offset;
 	SetAction("Attach", to_attach);
 	// And specify/set the vertex to attach.
 	SetActionData(4 << 8);

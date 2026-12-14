@@ -18,6 +18,7 @@
 /* Text messages drawn inside the viewport */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Game.h"
 #include "gui/C4GameMessage.h"
 
@@ -471,7 +472,22 @@ void C4GameMessageList::Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t
 		if ((cmsg->Target && (cmsg->Target->Category & C4D_Foreground)) || cmsg->Type == C4GM_Global || cmsg->Type == C4GM_GlobalPlayer)
 			cmsg->Draw(gui_cgo,iPlayer);
 		else
-			cmsg->Draw(cgo,iPlayer);
+			{
+			const auto &land = C4Landscape::Active();
+			if (!land.Wraps() || !cmsg->Target) cmsg->Draw(cgo, iPlayer);
+			else
+			{
+				const float x = cmsg->Target->GetRenderX(), y = cmsg->Target->GetRenderY();
+				land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt, x, y, x, y, [&](int dx, int dy)
+				{
+					C4TargetFacet image;
+					image.Set(cgo);
+					image.TargetX -= dx;
+					image.TargetY -= dy;
+					cmsg->Draw(image, iPlayer);
+				});
+			}
+		}
 	}
 }
 

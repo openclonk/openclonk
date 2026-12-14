@@ -67,8 +67,8 @@ protected func FxLightningMoveTimer(object target, effect fx, int time)
 	if (attractor)
 	{
 		// Move to lightning attractor.
-		newx = attractor->GetX() - GetX();
-		newy = attractor->GetY() - GetY();
+		newx = WorldDeltaX(GetX(), attractor->GetX());
+		newy = WorldDeltaY(GetY(), attractor->GetY());
 	}
 	
 	// Check if lightning hits landscape, and adapt new coordinates.

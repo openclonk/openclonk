@@ -32,7 +32,7 @@
         </param>
       </params>
     </syntax>
-    <desc>Determines whether the path from the start point to the end point is free, meaning that no solid material is intersected by a directly line between those points.</desc>
+    <desc>Determines whether the path from the start point to the end point is free, meaning that no solid material is intersected by a straight line between those points. On wrapping landscapes the line ends at the nearest copy of the destination.</desc>
     <remark>All coordinates are global, even in local calls.</remark>
     <examples>
       <example>

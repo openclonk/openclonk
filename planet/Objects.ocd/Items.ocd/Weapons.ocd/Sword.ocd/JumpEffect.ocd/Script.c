@@ -20,10 +20,11 @@ func Point(from, to)
 	else last_from = from;
 	
 	var my_size = 10;
-	var dis = Distance(from.x, from.y, to.x, to.y);
-	var angle = Angle(from.x, from.y, to.x, to.y);
-	var midpoint_x = (from.x + to.x)/2;
-	var midpoint_y = (from.y + to.y)/2;
+	var dx = WorldDeltaX(from.x, to.x), dy = WorldDeltaY(from.y, to.y);
+	var dis = Distance(dx, dy);
+	var angle = Angle(0, 0, dx, dy);
+	var midpoint_x = (2 * from.x + dx) / 2;
+	var midpoint_y = (2 * from.y + dy) / 2;
 	var s = (dis * 100) / my_size;
 	var stretch = (1100 * s) / 100;
 	

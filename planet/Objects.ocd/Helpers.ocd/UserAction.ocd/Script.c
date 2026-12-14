@@ -1496,7 +1496,7 @@ private func EvalInt_Distance(proplist props, proplist context)
 {
 	var pA = EvaluatePosition(props.PositionA, context);
 	var pB = EvaluatePosition(props.PositionB, context);
-	return Distance(pA[0], pA[1], pB[0], pB[1]);
+	return WorldDistance(pA[0], pA[1], pB[0], pB[1]);
 }
 
 private func EvalInt_Wealth(proplist props, proplist context) { return GetWealth(EvaluatePlayer(props.Player, context)); }

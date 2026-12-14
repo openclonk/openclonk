@@ -221,7 +221,7 @@ public func GetPowerNetwork(object for_obj)
 		for_obj = actual;
 	}
 	// Get the flag corresponding to the object.	
-	var flag = GetFlagpoleForPosition(for_obj->GetX() - GetX(), for_obj->GetY() - GetY());
+	var flag = GetFlagpoleForPosition(WorldDeltaX(GetX(), for_obj->GetX()), WorldDeltaY(GetY(), for_obj->GetY()));
 	
 	// Find the network helper object for this flag.
 	var helper = nil;

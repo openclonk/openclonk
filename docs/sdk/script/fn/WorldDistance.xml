@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>WorldDistance</title>
+    <category>Landscape</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>x1</name>
+          <desc>Starting X coordinate.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>y1</name>
+          <desc>Starting Y coordinate.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>x2</name>
+          <desc>Destination X coordinate.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>y2</name>
+          <desc>Destination Y coordinate.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Returns the direct distance in landscape pixels to the closest periodic image of the destination. Use Distance for vectors and screen coordinates.</desc>
+    <related><funclink>Distance</funclink><funclink>ObjectDistance</funclink><funclink>WorldAngle</funclink><funclink>WorldDeltaX</funclink><funclink>WorldDeltaY</funclink></related>
+  </func>
+  <author>OpenClonk contributors</author><date>2026-12</date>
+</funcs>

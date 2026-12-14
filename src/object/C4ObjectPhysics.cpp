@@ -18,6 +18,7 @@
 /* Logic for C4Object: Physics and landscape interaction */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -36,8 +37,25 @@
 #include "platform/C4SoundSystem.h"
 
 
+void C4Object::NormalizePosition()
+{
+	const auto &land = C4Landscape::Active();
+	if (!land.Wraps() || (Category & C4D_Foreground)) return;
+	if (Category & C4D_Parallax)
+	{
+		int px, py;
+		GetParallaxity(&px, &py);
+		if (px) land.XAxis.NormalizeFixed(fix_x);
+		if (py) land.YAxis.NormalizeFixed(fix_y);
+		return;
+	}
+	land.XAxis.NormalizeFixed(fix_x);
+	land.YAxis.NormalizeFixed(fix_y);
+}
+
 void C4Object::UpdatePos()
 {
+	NormalizePosition();
 	// Get new area covered:
 	// Do *NOT* do this while initializing, because object cannot be sorted by main list
 	if (!Initializing && Status == C4OS_NORMAL)
@@ -87,8 +105,8 @@ bool C4Object::At(int32_t ctx, int32_t cty) const
 		&& !Contained
 		&& Def
 		// TODO: Do a separate check in C4Shape
-		&& Inside<int32_t>(cty - (GetY() + Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
-		&& Inside<int32_t>(ctx - (GetX() + Shape.GetX()), 0, Shape.Wdt - 1);
+		&& Inside<int32_t>(C4Landscape::Active().YAxis.Delta(GetY(), cty) - (Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
+		&& Inside<int32_t>(C4Landscape::Active().XAxis.Delta(GetX(), ctx) - Shape.GetX(), 0, Shape.Wdt - 1);
 }
 
 bool C4Object::At(int32_t ctx, int32_t cty, uint32_t &ocf) const
@@ -98,8 +116,8 @@ bool C4Object::At(int32_t ctx, int32_t cty, uint32_t &ocf) const
 	&& Def
 	&& (OCF & ocf)
 	// TODO: Do a separate check in C4Shape
-	&& Inside<int32_t>(cty - (GetY() + Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
-	&& Inside<int32_t>(ctx - (GetX() + Shape.GetX()), 0, Shape.Wdt - 1))
+	&& Inside<int32_t>(C4Landscape::Active().YAxis.Delta(GetY(), cty) - (Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
+	&& Inside<int32_t>(C4Landscape::Active().XAxis.Delta(GetX(), ctx) - Shape.GetX(), 0, Shape.Wdt - 1))
 	{
 		// Set ocf return value
 		GetOCFForPos(ctx, cty, ocf);

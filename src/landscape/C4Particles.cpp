@@ -937,6 +937,13 @@ bool C4Particle::Exec(C4Object *obj, float timeDelta, C4ParticleDef *sourceDef)
 		{
 			positionX += timeDelta * currentSpeedX;
 			positionY += timeDelta * currentSpeedY;
+			const auto &land = C4Landscape::Active();
+			if (land.Wraps() && !(properties.attachment & C4ATTACH_MoveRelative))
+			{
+				const int x = static_cast<int>(std::floor(positionX)), y = static_cast<int>(std::floor(positionY));
+				positionX += land.XAxis.Normalize(x) - x;
+				positionY += land.YAxis.Normalize(y) - y;
+			}
 		}
 		drawingData.SetPosition(positionX, positionY, size, properties.rotation.GetValue(this), properties.stretch.GetValue(this));
 

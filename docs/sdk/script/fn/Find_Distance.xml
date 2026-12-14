@@ -30,9 +30,9 @@
         </param>
       </params>
     </syntax>
-    <desc>Search criterion: finds all objects within the specified maximum distance from the specified coordinates. If no coordinates are specified, the position of the calling object is used.</desc>
+    <desc>Search criterion: finds all objects within the specified maximum distance from the specified coordinates. If no coordinates are specified, the position of the calling object is used. On a wrapping landscape this uses the shortest distance across the enabled axes.</desc>
     <remark>For additional information on the use of this function see <funclink>FindObjects</funclink>.</remark>
-    <related><funclink>FindObjects</funclink></related>
+    <related><funclink>WorldDistance</funclink><funclink>FindObjects</funclink></related>
   </func>
   <author>PeterW</author><date>2006-10</date>
 </funcs>

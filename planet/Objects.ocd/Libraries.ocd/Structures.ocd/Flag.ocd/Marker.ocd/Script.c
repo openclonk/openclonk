@@ -53,9 +53,9 @@ protected func FxMoveToStart(object target, proplist effect, int temp, int x, in
 	effect.r = r;
 	
 	// Determine distance and x and y stepping.
-	effect.distance = Distance(GetX(), GetY(), x, y);
-	effect.x_step = (effect.x - GetX());
-	effect.y_step = (effect.y - GetY());
+	effect.distance = WorldDistance(GetX(), GetY(), x, y);
+	effect.x_step = (WorldDeltaX(GetX(), effect.x));
+	effect.y_step = (WorldDeltaY(GetY(), effect.y));
 	SetXDir(effect.x_step, 100);
 	SetYDir(effect.y_step, 100);
 	
@@ -74,7 +74,7 @@ protected func FxMoveToStart(object target, proplist effect, int temp, int x, in
 
 protected func FxMoveToTimer(object target, proplist effect, int time)
 {
-	if ((Abs(GetX() - effect.x) < 2) && (Abs(GetY() - effect.y) < 2))
+	if ((Abs(WorldDeltaX(effect.x, GetX())) < 2) && (Abs(WorldDeltaY(effect.y, GetY())) < 2))
 	{
 		SetPosition(effect.x, effect.y);
 		SetR(effect.r);

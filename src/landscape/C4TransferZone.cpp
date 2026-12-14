@@ -111,9 +111,7 @@ void C4TransferZones::Synchronize()
 C4TransferZone* C4TransferZones::Find(int32_t iX, int32_t iY)
 {
 	for (C4TransferZone *pZone=First; pZone; pZone=pZone->Next)
-		if (Inside<int32_t>(iX-pZone->X,0,pZone->Wdt-1))
-			if (Inside<int32_t>(iY-pZone->Y,0,pZone->Hgt-1))
-				return pZone;
+		if (pZone->At(iX, iY)) return pZone;
 	return nullptr;
 }
 
@@ -134,7 +132,8 @@ void C4TransferZone::Draw(C4TargetFacet &cgo, bool fHighlight)
 
 bool C4TransferZone::At(int32_t iX, int32_t iY)
 {
-	return (Inside<int32_t>(iX-X,0,Wdt-1) && Inside<int32_t>(iY-Y,0,Hgt-1));
+	const auto &land = C4Landscape::Active();
+	return Inside(land.XAxis.Normalize(iX - X), 0, Wdt - 1) && Inside(land.YAxis.Normalize(iY - Y), 0, Hgt - 1);
 }
 
 int32_t C4TransferZones::RemoveNullZones()
@@ -161,6 +160,7 @@ void AdjustMoveToTarget(int32_t &rX, int32_t &rY, bool fFreeMove, int32_t iShape
 
 bool C4TransferZone::GetEntryPoint(int32_t &rX, int32_t &rY, int32_t iToX, int32_t iToY)
 {
+	C4Landscape::Active().Nearest(X + Wdt / 2, Y + Hgt / 2, iToX, iToY);
 	// Target inside zone: move outside horizontally
 	if (Inside<int32_t>(iToX-X,0,Wdt-1) && Inside<int32_t>(iToY-Y,0,Hgt-1))
 	{

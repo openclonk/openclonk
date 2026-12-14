@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Game.h"
 #include "object/C4FindObject.h"
 
@@ -141,6 +142,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			y1 += context->GetY();
 			y2 += context->GetY();
 		}
+		C4Landscape::Active().Nearest(x1, y1, x2, y2);
 		return std::make_unique<C4FindObjectOnLine>(x1, y1, x2, y2);
 	}
 
@@ -339,7 +341,7 @@ int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
 		uint32_t iMarker = C4Game::Active().Objects.GetNextMarker();
 		int32_t iCount = 0;
 		for (; pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
-			for (C4Object *obj : Objs)
+			for (C4Object *obj : *pLst)
 				if (obj->Status)
 					if (obj->Marker != iMarker)
 					{
@@ -374,15 +376,20 @@ C4Object *C4FindObject::Find(const C4ObjectList &Objs, const C4LSectors &Sct)
 	else if (UseShapes())
 	{
 		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		C4Object *pObj;
-		for (C4ObjectList *pLst=Area.FirstObjectShapes(&pSct); pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
-			if ((pObj = Find(*pLst)))
+		auto *list = Area.FirstObjectShapes(&pSct);
+		if (!Area.Next(pSct)) return Find(*list);
+		// A shape can occupy several sectors, including opposite corners.
+		// Evaluate script predicates and sorting only once per candidate.
+		const auto marker = C4Game::Active().Objects.GetNextMarker();
+		for (; list; list = Area.NextObjectShapes(list, &pSct))
+			for (C4Object *obj : *list)
 			{
-				if (!pSort)
-					return pObj;
-				else if (!pBestResult || pSort->Compare(pObj, pBestResult) > 0)
-					if (pObj->Status)
-						pBestResult = pObj;
+				if (!obj->Status || obj->Marker == marker) continue;
+				obj->Marker = marker;
+				if (!Check(obj) || !obj->Status) continue;
+				if (!pSort) return obj;
+				if ((!pBestResult || pSort->Compare(obj, pBestResult) > 0) && obj->Status)
+					pBestResult = obj;
 			}
 	}
 	else
@@ -530,7 +537,7 @@ C4FindObjectAnd::C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> cond
 			}
 			// some objects might be in an rect and at a point not in that rect
 			// so do not intersect shapes bounds with rects bound
-			else if (fUseShapes == ppConds[i]->UseShapes())
+			else if (!C4Landscape::Active().Wraps() && fUseShapes == ppConds[i]->UseShapes())
 				Bounds.Intersect(*pChildBounds);
 			// simply use a larger rect than strictly necessary,
 			// the objects will be filtered out later
@@ -624,7 +631,10 @@ bool C4FindObjectDef::IsImpossible()
 
 bool C4FindObjectInRect::Check(C4Object *pObj)
 {
-	return rect.Contains(pObj->GetX(), pObj->GetY());
+	const auto &land = C4Landscape::Active();
+	if (!land.Wraps()) return rect.Contains(pObj->GetX(), pObj->GetY());
+	return Inside(land.XAxis.Normalize(pObj->GetX() - rect.x), 0, rect.Wdt - 1) &&
+	       Inside(land.YAxis.Normalize(pObj->GetY() - rect.y), 0, rect.Hgt - 1);
 }
 
 bool C4FindObjectInRect::IsImpossible()
@@ -634,30 +644,40 @@ bool C4FindObjectInRect::IsImpossible()
 
 bool C4FindObjectAtPoint::Check(C4Object *pObj)
 {
-	return pObj->Shape.Contains(bounds.x - pObj->GetX(), bounds.y - pObj->GetY());
+	const auto &land = C4Landscape::Active();
+	return pObj->Shape.Contains(land.XAxis.Delta(pObj->GetX(), bounds.x), land.YAxis.Delta(pObj->GetY(), bounds.y));
 }
 
 bool C4FindObjectAtRect::Check(C4Object *pObj)
 {
 	C4Rect rcShapeBounds = pObj->Shape;
 	rcShapeBounds.x += pObj->GetX(); rcShapeBounds.y += pObj->GetY();
+	const auto &land = C4Landscape::Active();
+	land.Nearest(bounds.x + (bounds.Wdt - rcShapeBounds.Wdt) / 2,
+	             bounds.y + (bounds.Hgt - rcShapeBounds.Hgt) / 2, rcShapeBounds.x, rcShapeBounds.y);
 	return !!rcShapeBounds.Overlap(bounds);
 }
 
 bool C4FindObjectOnLine::Check(C4Object *pObj)
 {
-	return pObj->Shape.IntersectsLine(x - pObj->GetX(), y - pObj->GetY(), x2 - pObj->GetX(), y2 - pObj->GetY());
+	int32_t ox = pObj->GetX(), oy = pObj->GetY();
+	C4Landscape::Active().Nearest((x + x2) / 2, (y + y2) / 2, ox, oy);
+	return pObj->Shape.IntersectsLine(x - ox, y - oy, x2 - ox, y2 - oy);
 }
 
 bool C4FindObjectDistance::Check(C4Object *pObj)
 {
-	return (pObj->GetX() - x) * (pObj->GetX() - x) + (pObj->GetY() - y) * (pObj->GetY() - y) <= r2;
+	const auto &land = C4Landscape::Active();
+	const int dx = land.XAxis.Delta(x, pObj->GetX()), dy = land.YAxis.Delta(y, pObj->GetY());
+	return int64_t(dx) * dx + int64_t(dy) * dy <= r2;
 }
 
 bool C4FindObjectCone::Check(C4Object *pObj)
 {
-	bool in_circle = (pObj->GetX() - x) * (pObj->GetX() - x) + (pObj->GetY() - y) * (pObj->GetY() - y) <= r2;
-	int32_t obj_angle = Angle(x, y, pObj->GetX(), pObj->GetY(), prec_angle);
+	const auto &land = C4Landscape::Active();
+	const int dx = land.XAxis.Delta(x, pObj->GetX()), dy = land.YAxis.Delta(y, pObj->GetY());
+	bool in_circle = int64_t(dx) * dx + int64_t(dy) * dy <= r2;
+	int32_t obj_angle = Angle(0, 0, dx, dy, prec_angle);
 	bool in_cone = Inside(obj_angle, cone_angle - cone_width, cone_angle + cone_width) ||
 		Inside(obj_angle - 360 * prec_angle, cone_angle - cone_width, cone_angle + cone_width) ||
 		Inside(obj_angle + 360 * prec_angle, cone_angle - cone_width, cone_angle + cone_width);
@@ -989,7 +1009,8 @@ int32_t C4SortObjectMultiple::CompareCache(int32_t iObj1, int32_t iObj2, C4Objec
 
 int32_t C4SortObjectDistance::CompareGetValue(C4Object *pFor)
 {
-	int32_t dx=pFor->GetX()-iX, dy=pFor->GetY()-iY;
+	const auto &land = C4Landscape::Active();
+	int32_t dx = land.XAxis.Delta(iX, pFor->GetX()), dy = land.YAxis.Delta(iY, pFor->GetY());
 	return dx*dx+dy*dy;
 }
 

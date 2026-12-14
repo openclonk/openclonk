@@ -142,7 +142,7 @@ private func FindStartCave(int plr, bool is_relaunch)
 		else
 		{
 			for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Not(Find_Owner(plr))))
-				dist = Min(dist, Distance(cave[0], cave[1], clonk->GetX(), clonk->GetY()));
+				dist = Min(dist, WorldDistance(cave[0], cave[1], clonk->GetX(), clonk->GetY()));
 		}
 		if (dist > max_dist)
 		{

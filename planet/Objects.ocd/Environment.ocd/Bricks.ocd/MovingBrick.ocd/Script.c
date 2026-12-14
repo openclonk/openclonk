@@ -85,6 +85,7 @@ public func MoveHorizontal(int left, int right, int speed)
 	var effect = AddEffect("MoveHorizontal", this, 100, 1, this);
 	effect.Left = left;
 	effect.Right = right;
+	if (LandscapeWrapX() && effect.Right < effect.Left) effect.Right += LandscapeWidth();
 	if (speed != nil)
 		SetMoveSpeed(10 * speed);
 	if (GetComDir() != COMD_Right) SetComDir(COMD_Left);
@@ -95,11 +96,13 @@ public func MoveHorizontal(int left, int right, int speed)
 
 private func FxMoveHorizontalTimer(object target, proplist effect)
 {
-	if (target->GetX() > effect.Right - 23 + 10*(4 - size))
+	var center = (effect.Left + effect.Right) / 2;
+	var pos = center + WorldDeltaX(center, target->GetX());
+	if (pos > effect.Right - 23 + 10*(4 - size))
 		if (target->GetComDir() == COMD_Right)
 			SetComDir(COMD_Left);
 			
-	if (target->GetX() < effect.Left + 23)
+	if (pos < effect.Left + 23)
 		if (target->GetComDir() == COMD_Left)
 			SetComDir(COMD_Right);	
 
@@ -114,6 +117,7 @@ public func MoveVertical(int top, int bottom, int speed)
 	var effect = AddEffect("MoveVertical", this, 100, 1, this);
 	effect.Top = top;
 	effect.Bottom = bottom;
+	if (LandscapeWrapY() && effect.Bottom < effect.Top) effect.Bottom += LandscapeHeight();
 	if (speed != nil)
 		SetMoveSpeed(10 * speed);
 	if (GetComDir() != COMD_Down) SetComDir(COMD_Up);
@@ -124,11 +128,13 @@ public func MoveVertical(int top, int bottom, int speed)
 
 private func FxMoveVerticalTimer(object target, proplist effect)
 {
-	if (target->GetY() > effect.Bottom - 7)
+	var center = (effect.Top + effect.Bottom) / 2;
+	var pos = center + WorldDeltaY(center, target->GetY());
+	if (pos > effect.Bottom - 7)
 		if (target->GetComDir() == COMD_Down)
 			SetComDir(COMD_Up);
 			
-	if (target->GetY() < effect.Top + 7)
+	if (pos < effect.Top + 7)
 		if (target->GetComDir() == COMD_Up)
 			SetComDir(COMD_Down);
 
@@ -160,8 +166,8 @@ private func FxMoveOnGraphTimer(object target, proplist effect)
 		return;
 	}
 	// Check if the target vertex has been reached
-	var dx = target_pos_x - GetX();
-	var dy = target_pos_y - GetY();
+	var dx = WorldDeltaX(GetX(), target_pos_x);
+	var dy = WorldDeltaY(GetY(), target_pos_y);
 	if (dx * last_vx + dy * last_vy <= 0)
 	{
 		OnVertexReached(target_vertex_index);
@@ -188,8 +194,8 @@ private func StartEdgeMovement(int edge_index, int edge_direction)
 	}
 	else
 	{
-		var dx = target_pos_x - GetX();
-		var dy = target_pos_y - GetY();
+		var dx = WorldDeltaX(GetX(), target_pos_x);
+		var dy = WorldDeltaY(GetY(), target_pos_y);
 		var d = Max(1, Distance(dx, dy));
 		SetXDir((last_vx = speed * dx / d), 100);
 		SetYDir((last_vy = speed * dy / d), 100);
@@ -418,7 +424,7 @@ private func OnGraphUpdate(proplist graph)
 			{
 				var connected_vertex = graph.Vertices[edge.Vertices[1 - evtxidx]];
 				vertex._edges[n++] = edge;
-				edge._angle = Angle(vertex.X, vertex.Y, connected_vertex.X, connected_vertex.Y);
+				edge._angle = WorldAngle(vertex.X, vertex.Y, connected_vertex.X, connected_vertex.Y);
 			}
 		}
 		// Order them by angle to allow clockwise/counter-clockwise graph traversal
@@ -438,7 +444,7 @@ private func SetPositionToNearestEdge()
 	if (current_vertex_index >= 0 && current_vertex_index < GetLength(movement.Graph.Vertices))
 	{
 		var current_vertex = movement.Graph.Vertices[current_vertex_index];
-		if (Distance(current_vertex.X, current_vertex.Y, x, y) < 8)
+		if (WorldDistance(current_vertex.X, current_vertex.Y, x, y) < 8)
 		{
 			// no reset necessery. But do restart edge movement if e.g. stuck on an unconnected vertex that just got connected.
 			if (!vertex_wait_time) OnVertexReached(current_vertex_index, true);
@@ -452,9 +458,10 @@ private func SetPositionToNearestEdge()
 	for (var edge in movement.Graph.Edges)
 	{
 		var v0 = movement.Graph.Vertices[edge.Vertices[0]], v1 = movement.Graph.Vertices[edge.Vertices[1]];
-		var dx0 = x - v0.X, dy0 = y - v0.Y;
-		var dx1 = v1.X - v0.X, dy1 = v1.Y - v0.Y;
+		var dx0 = WorldDeltaX(v0.X, x), dy0 = WorldDeltaY(v0.Y, y);
+		var dx1 = WorldDeltaX(v0.X, v1.X), dy1 = WorldDeltaY(v0.Y, v1.Y);
 		var d = dx1*dx1 + dy1*dy1;
+		if (!d) { ++edge_index; continue; }
 		// Perpendicular distance
 		var dp = Abs(dx0 * dy1 - dx1 * dy0);
 		// Penalty if outside edge along the edge axis
@@ -463,7 +470,7 @@ private func SetPositionToNearestEdge()
 		var distance = dp + Max(-da) + Max(da - d);
 		//Log("%d (%v, %v) dist = %d", edge_index, {X = v0.X, Y = v0.Y, idx = v0._index}, {X = v1.X, Y = v1.Y, idx = v1._index}, distance);
 		//Log("dx0=%d, dx1=%d, dy0=%d, dy1=%d, d=%d, dp=%d, da=%d, distance=%d", dx0, dx1, dy0, dy1, d, dp, da, distance);
-		if (!edge_index || distance < best_distance)
+		if (best_edge == nil || distance < best_distance)
 		{
 			best_edge = edge_index;
 			best_distance = distance;
@@ -481,7 +488,7 @@ private func SetPositionToNearestEdge()
 		++edge_index;
 	}
 	current_edge_index = -1;
-	if (!edge_index) return; // No edges. Nothing to do.
+	if (best_edge == nil) return; // No nonzero edges.
 	//Log("Snap to edge %d", best_edge);
 	// Project position onto closest edge
 	SetPosition(proj_x, proj_y);

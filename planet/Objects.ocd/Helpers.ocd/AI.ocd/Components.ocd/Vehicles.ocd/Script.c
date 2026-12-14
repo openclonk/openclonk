@@ -106,7 +106,7 @@ public func ExecuteCatapult(effect fx)
 	if (!this->CheckTargetInGuardRange(fx))
 		return false;
 	// Turn in correct direction.
-	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = fx.target->GetX(), ty = fx.target->GetY() - 4;
+	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = x + WorldDeltaX(x, fx.target->GetX()), ty = y + WorldDeltaY(y, fx.target->GetY()) - 4;
 	if (tx > x && !fx.vehicle.dir)
 	{
 		fx.vehicle->ControlRight(fx.Target);
@@ -199,8 +199,8 @@ public func ExecuteAirship(effect fx)
 				tx = fx.home_x;
 				ty = fx.home_y;
 			}
-			if (Distance(fx.vehicle->GetX(), fx.vehicle->GetY(), tx, ty) < fx->GetControl().AirshipBoardDistance
-		   && Inside(fx.vehicle->GetY() - ty, -fx->GetControl().AirshipBoardDistance / 2, 0))
+			if (WorldDistance(fx.vehicle->GetX(), fx.vehicle->GetY(), tx, ty) < fx->GetControl().AirshipBoardDistance
+		   && Inside(WorldDeltaY(ty, fx.vehicle->GetY()), -fx->GetControl().AirshipBoardDistance / 2, 0))
 			{
 				// Unboard the crew and let go of airship.
 				for (var clonk in this->GetCommanderCrew(fx))
@@ -266,6 +266,8 @@ public func GetAirshipBoardingPoint(effect fx)
 		tx = fx.home_x;
 		ty = fx.home_y;
 	}
+	tx = vx + WorldDeltaX(vx, tx);
+	ty = vy + WorldDeltaY(vy, ty);
 	// Approach from above or the side if possible, so move airship up if below target.
 	if (vy > ty)
 	{

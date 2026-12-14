@@ -81,7 +81,7 @@ private func FxIntHighlightInteractionStart(object target, proplist fx, temp, pr
 	fx.interaction = interaction;
 	fx.interaction_help = target.control.interaction_hud_controller->GetInteractionHelp(interaction, target);
 	
-	fx.dummy = CreateObject(Dummy, fx.obj->GetX() - GetX(), fx.obj->GetY() - GetY(), GetOwner());
+	fx.dummy = CreateObject(Dummy, WorldDeltaX(GetX(), fx.obj->GetX()), WorldDeltaY(GetY(), fx.obj->GetY()), GetOwner());
 	fx.dummy.ActMap = 
 	{
 		Attach = 
@@ -443,8 +443,8 @@ func GetInteractableObjects(array sort)
 		{
 			var entrance = interactable->GetEntranceRectangle();
 			var shape = GetShape();
-			entrance = Rectangle(interactable->GetX() + entrance[0], interactable->GetY() + entrance[1], entrance[2], entrance[3]);
-			shape = Rectangle(GetX() + shape[0], GetY() + shape[1], shape[2], shape[3]);
+			entrance = Rectangle(WorldDeltaX(GetX(), interactable->GetX()) + entrance[0], WorldDeltaY(GetY(), interactable->GetY()) + entrance[1], entrance[2], entrance[3]);
+			shape = Rectangle(shape[0], shape[1], shape[2], shape[3]);
 			var overlap = Shape->Intersect(entrance, shape);
 			// Interactable can be entered if the area of overlap is bigger than zero.
 			can_be_entered = overlap->GetArea() > 0;

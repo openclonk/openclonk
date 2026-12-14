@@ -10,7 +10,7 @@ func Init(o, n)
 {	
 	origin = o;
 	number = n;
-	SetR(Angle(origin->GetX(), origin->GetY(), this->GetX(), this->GetY()) + 45);
+	SetR(WorldAngle(origin->GetX(), origin->GetY(), this->GetX(), this->GetY()) + 45);
 	
 	AddEffect("Timer", this, 1, 1 + Random(3), this);
 }

@@ -218,7 +218,7 @@ func UpdateVisionFor(string set, string range_set, array objects, bool is_food)
 	for (var obj in objects)
 	{
 		if (!PathFree(GetX(), GetY(), obj->GetX(), obj->GetY())) continue;
-		var angle = Angle(GetX(), GetY(), obj->GetX(), obj->GetY());
+		var angle = WorldAngle(GetX(), GetY(), obj->GetX(), obj->GetY());
 		var d = GetTurnDirection(current_angle, angle);
 		if (!Inside(d, -VisionMaxAngle, VisionMaxAngle) || d == 0) continue;
 		
@@ -325,8 +325,8 @@ func UpdateSwim()
 func DoEat(object obj)
 {
 	// fishes can nom on food not only once - they will eat it piece for piece
-	var x = obj->GetX() - GetX();
-	var y = obj->GetY() - GetY();
+	var x = WorldDeltaX(GetX(), obj->GetX());
+	var y = WorldDeltaY(GetY(), obj->GetY());
 	Bubble(1, 0, 0);
 	Bubble(1, x, y);
 	//CreateParticle("MaterialParticle", x, y, RandomX(-5, 5), RandomX(-5, 5), 20, RGB(50, 25, 0));

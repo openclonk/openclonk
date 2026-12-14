@@ -151,8 +151,8 @@ func FxIntBridgeTimer(object clonk, effect fx, int time)
 	fx.last_rectangle_points = new_rectangle_points;
 	
 	// Some dust to hide the otherwise ugly construction.
-	var local_x = fx.LastX - clonk->GetX();
-	var local_y = fx.LastY - clonk->GetY();
+	var local_x = WorldDeltaX(clonk->GetX(), fx.LastX);
+	var local_y = WorldDeltaY(clonk->GetY(), fx.LastY);
 	clonk->CreateParticle("SmokeDirty", PV_Random(local_x - 5, local_x + 5), PV_Random(local_y - 5, local_y + 5), PV_Random(-5, 5), PV_Random(-5, 5), PV_Random(5, 10), fx.particles, 40); 
 	
 	// Clonk faces bridge direction.

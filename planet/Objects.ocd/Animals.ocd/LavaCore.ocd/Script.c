@@ -159,7 +159,7 @@ local FxCoreBehavior = new Effect
 		
 		var angle = Random(360);
 		if (prey)
-			angle = Angle(Target->GetX(), Target->GetY(), prey->GetX(), prey->GetY());
+			angle = WorldAngle(Target->GetX(), Target->GetY(), prey->GetX(), prey->GetY());
 		// Test if shot is not blocked by the shell.
 		if (Target.shell)
 		{
@@ -222,8 +222,8 @@ local FxCoreBehavior = new Effect
 		else if (other_core && this.evading_move <= 0)
 		{
 			//Log("[%d]other core", FrameCounter());
-			this.move_vector[0] = Sign(Target->GetX() - other_core->GetX());
-			this.move_vector[1] = Sign(Target->GetY() - other_core->GetY());
+			this.move_vector[0] = Sign(WorldDeltaX(other_core->GetX(), Target->GetX()));
+			this.move_vector[1] = Sign(WorldDeltaY(other_core->GetY(), Target->GetY()));
 			this.evading_move = 16;
 			forced = true;
 		}

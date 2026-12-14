@@ -217,7 +217,7 @@ func FxFlightTimer(object target, effect fx, int time)
 	var newx = GetX();
 	var newy = GetY();
 
-	var anglediff = Normalize(Angle(oldx, oldy, newx, newy)-GetR(),-180);
+	var anglediff = Normalize(WorldAngle(oldx, oldy, newx, newy)-GetR(),-180);
 	target->SetRDir(anglediff/2);
 	fx.x = newx;
 	fx.y = newy;

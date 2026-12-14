@@ -285,7 +285,7 @@ public func IsInsideGondola(object clonk)
 {
 	if (!clonk)
 		return false;
-	return Inside(clonk->GetX() - GetX(), this.gondola[0], this.gondola[2]) && Inside(clonk->GetY() - GetY(), this.gondola[1], this.gondola[3]);
+	return Inside(WorldDeltaX(GetX(), clonk->GetX()), this.gondola[0], this.gondola[2]) && Inside(WorldDeltaY(GetY(), clonk->GetY()), this.gondola[1], this.gondola[3]);
 }
 
 public func GetCrewMembers()
@@ -303,8 +303,8 @@ public func IsProjectileTarget(object projectile, object shooter)
 	if (!projectile)
 		return true;
 	// Ensure the hitbox overlaps roughly with the balloon part.
-	var dx = GetX() - projectile->GetX();
-	var dy = GetY() - projectile->GetY();
+	var dx = WorldDeltaX(projectile->GetX(), GetX());
+	var dy = WorldDeltaY(projectile->GetY(), GetY());
 	return Abs(dx) <= 21 && dy > 0;
 }
 

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>NormalizeY</title>
+    <category>Landscape</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>position</name>
+          <desc>Absolute coordinate in landscape pixels.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Returns the equivalent coordinate between 0 and LandscapeHeight() - 1 when vertical wrapping is enabled. Otherwise returns position unchanged.</desc>
+    <related><funclink>NormalizeX</funclink><funclink>LandscapeWrapY</funclink><funclink>WorldDeltaY</funclink></related>
+  </func>
+  <author>OpenClonk contributors</author><date>2026-12</date>
+</funcs>

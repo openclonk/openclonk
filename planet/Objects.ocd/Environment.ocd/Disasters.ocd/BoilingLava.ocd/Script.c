@@ -55,8 +55,8 @@ private func Boiling()
 	{
 		// Checks if there is a deep enough pool of lava at a random location of the map, then creates spawner on the surface
 		area->GetRandomPoint(last_boilpos);
-		var x_rand = last_boilpos.x - GetX();
-		var y_rand = last_boilpos.y - GetY();
+		var x_rand = WorldDeltaX(GetX(), last_boilpos.x);
+		var y_rand = WorldDeltaY(GetY(), last_boilpos.y);
 		var mat = MaterialName(GetMaterial(x_rand, y_rand)), above_mat;
 		if (mat == "DuroLava" || mat == "Lava")
 		{

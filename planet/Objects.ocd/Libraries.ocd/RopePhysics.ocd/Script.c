@@ -83,8 +83,8 @@ public func StartRopeConnect(object obj1, object obj2)
 	var x, y;
 	for (var i = 0; i < lib_rope_particle_count; i++)
 	{
-		x = obj1->GetX(LIB_ROPE_Precision) * (lib_rope_particle_count - i) / lib_rope_particle_count + obj2->GetX(LIB_ROPE_Precision) * i / lib_rope_particle_count;
-		y = obj1->GetY(LIB_ROPE_Precision) * (lib_rope_particle_count - i) / lib_rope_particle_count + obj2->GetY(LIB_ROPE_Precision) * i / lib_rope_particle_count;
+		x = obj1->GetX(LIB_ROPE_Precision) * (lib_rope_particle_count - i) / lib_rope_particle_count + RopeEndX(obj1->GetX(), obj2) * i / lib_rope_particle_count;
+		y = obj1->GetY(LIB_ROPE_Precision) * (lib_rope_particle_count - i) / lib_rope_particle_count + RopeEndY(obj1->GetY(), obj2) * i / lib_rope_particle_count;
 		y += yoff * i;
 		// Pos, Oldpos, acceleration (gravity), mass.
 		lib_rope_particles[i] = {x = x, y = y, oldx = x, oldy = y, accx = 0, accy = GetRopeGravity(), mass = 1}; 
@@ -399,8 +399,10 @@ public func SetParticleToObject(int index, int obj_index)
 
 	if (obj->Contained()) 
 		obj = obj->Contained();
-	lib_rope_particles[index].x = obj->GetX(LIB_ROPE_Precision);
-	lib_rope_particles[index].y = obj->GetY(LIB_ROPE_Precision);
+	var prev_x = lib_rope_particles[index].x / LIB_ROPE_Precision;
+	lib_rope_particles[index].x = RopeEndX(prev_x, obj);
+	var prev_y = lib_rope_particles[index].y / LIB_ROPE_Precision;
+	lib_rope_particles[index].y = RopeEndY(prev_y, obj);
 	return;
 }
 
@@ -643,4 +645,17 @@ func LogSpeed()
 	for (var i = 0; i < lib_rope_particle_count; i++)
 		PushBack(speed_array, Distance(lib_rope_particles[i].x - lib_rope_particles[i].oldx, lib_rope_particles[i].y - lib_rope_particles[i].oldy));
 	return Log("%v", speed_array);
+}
+
+// Choose the image nearest the previous endpoint without rounding off subpixels.
+private func RopeEndX(int reference, object obj)
+{
+	var shift = reference + WorldDeltaX(reference, obj->GetX()) - obj->GetX();
+	return obj->GetX(LIB_ROPE_Precision) + shift * LIB_ROPE_Precision;
+}
+
+private func RopeEndY(int reference, object obj)
+{
+	var shift = reference + WorldDeltaY(reference, obj->GetY()) - obj->GetY();
+	return obj->GetY(LIB_ROPE_Precision) + shift * LIB_ROPE_Precision;
 }

@@ -241,9 +241,10 @@ class C4FindObjectDistance : public C4FindObject
 {
 public:
 	C4FindObjectDistance(int32_t x, int32_t y, int32_t r)
-			: x(x), y(y), r2(r*r), bounds(x-r, y-r, 2*r+1, 2*r+1) { }
+			: x(x), y(y), r2(int64_t(r) * r), bounds(x-r, y-r, 2*r+1, 2*r+1) { }
 private:
-	int32_t x, y, r2;
+	int32_t x, y;
+	int64_t r2;
 	C4Rect bounds;
 protected:
 	bool Check(C4Object *pObj) override;
@@ -254,9 +255,11 @@ class C4FindObjectCone : public C4FindObject
 {
 public:
 	C4FindObjectCone(int32_t x, int32_t y, int32_t r, int32_t angle, int32_t width, int32_t prec = 1)
-			: x(x), y(y), r2(r * r), cone_angle(angle % (360 * prec)), cone_width(width), prec_angle(prec), bounds(x - r, y - r, 2 * r + 1, 2 * r + 1) { }
+			: x(x), y(y), r2(int64_t(r) * r), cone_angle(angle % (360 * prec)), cone_width(width), prec_angle(prec), bounds(x - r, y - r, 2 * r + 1, 2 * r + 1) { }
 private:
-	int32_t x, y, r2, cone_angle, cone_width, prec_angle;
+	int32_t x, y;
+	int64_t r2;
+	int32_t cone_angle, cone_width, prec_angle;
 	C4Rect bounds;
 protected:
 	bool Check(C4Object *pObj) override;

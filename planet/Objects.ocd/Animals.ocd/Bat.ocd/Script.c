@@ -96,7 +96,7 @@ private func FxCoreBehaviorTimer(object target, proplist effect, int time)
 	// Remember direction we need to fly in to get back into the home cave.
 	if (GetMaterial(0, 0) == Material("Tunnel"))
 		effect.last_cave = [GetX(), GetY()];
-	if (!PathFree(GetX(), GetY(), effect.last_cave[0], effect.last_cave[1]) || Distance(GetX(), GetY(), effect.last_cave[0], effect.last_cave[1]) > 30)
+	if (!PathFree(GetX(), GetY(), effect.last_cave[0], effect.last_cave[1]) || WorldDistance(GetX(), GetY(), effect.last_cave[0], effect.last_cave[1]) > 30)
 		effect.last_cave = [nil, nil];
 		
 	// Move the bat and update its in-flight appearance.
@@ -133,8 +133,8 @@ private func FxCoreBehaviorTimer(object target, proplist effect, int time)
 			continue;
 		if ((danger->GetOCF() & OCF_CrewMember) && WillAttackPrey())
 			continue;
-		var x = -Sign(danger->GetX() - GetX() + RandomX(-20, 20));
-		var y = -Sign(danger->GetY() - GetY() + RandomX(-20, 20));
+		var x = -Sign(WorldDeltaX(GetX(), danger->GetX()) + RandomX(-20, 20));
+		var y = -Sign(WorldDeltaY(GetY(), danger->GetY()) + RandomX(-20, 20));
 		effect.move_direction = [x, y];
 		DoSonarWave();
 		// Loose the attack target, because safety is more important.
@@ -146,16 +146,16 @@ private func FxCoreBehaviorTimer(object target, proplist effect, int time)
 	if (effect.attack_target)
 	{
 		// Give up chase after a while.
-		if (Distance(GetX(), GetY(), effect.attack_target->GetX(), effect.attack_target->GetY()) > 200 || !PathFree(GetX(), GetY(), effect.attack_target->GetX(), effect.attack_target->GetY()))
+		if (WorldDistance(GetX(), GetY(), effect.attack_target->GetX(), effect.attack_target->GetY()) > 200 || !PathFree(GetX(), GetY(), effect.attack_target->GetX(), effect.attack_target->GetY()))
 		{
 			effect.attack_target = nil;
 			return FX_OK;
 		}
-		var x = Sign(effect.attack_target->GetX() - GetX());
-		var y = Sign(effect.attack_target->GetY() - GetY());
+		var x = Sign(WorldDeltaX(GetX(), effect.attack_target->GetX()));
+		var y = Sign(WorldDeltaY(GetY(), effect.attack_target->GetY()));
 		effect.move_direction = [x, y];
 
-		if (Distance(GetX(), GetY(), effect.attack_target->GetX(), effect.attack_target->GetY()) < 10)
+		if (WorldDistance(GetX(), GetY(), effect.attack_target->GetX(), effect.attack_target->GetY()) < 10)
 		{
 			if (!effect.attack_target->Contained())	
 				BitePrey(effect.attack_target);
@@ -184,8 +184,8 @@ private func FxCoreBehaviorTimer(object target, proplist effect, int time)
 		var fellow = FindObject(Find_ID(Bat), Find_OCF(OCF_Alive), Find_Distance(200), Find_Exclude(this));
 		if (fellow != nil)
 		{
-			var x = Sign(fellow->GetX() - GetX());
-			var y = Sign(fellow->GetY() - GetY());
+			var x = Sign(WorldDeltaX(GetX(), fellow->GetX()));
+			var y = Sign(WorldDeltaY(GetY(), fellow->GetY()));
 			effect.move_direction = [x, y];
 		}
 		return FX_OK;

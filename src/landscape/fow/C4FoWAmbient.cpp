@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Application.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/fow/C4FoWAmbient.h"
@@ -76,8 +77,8 @@ struct LightMapZoom {
 	bool operator()(int x, int y) const
 	{
 		// Landscape coordinates
-		const int lx = Clamp(static_cast<int>((x + 0.5) * sx), 0, Landscape.GetWidth() - 1);
-		const int ly = Clamp(static_cast<int>((y + 0.5) * sy), 0, Landscape.GetHeight() - 1);
+		const int lx = Clamp(Landscape.XAxis.Normalize(static_cast<int>(std::floor((x + 0.5) * sx))), 0, Landscape.GetWidth() - 1);
+		const int ly = Clamp(Landscape.YAxis.Normalize(static_cast<int>(std::floor((y + 0.5) * sy))), 0, Landscape.GetHeight() - 1);
 		// LightMap check
 		return C4Landscape::Active()._GetLight(lx, ly);
 	}
@@ -132,8 +133,8 @@ void C4FoWAmbient::CreateFromLandscape(const C4Landscape& landscape, double reso
 	glBindTexture(GL_TEXTURE_2D, Tex);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, C4Landscape::Active().XAxis.period ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, C4Landscape::Active().YAxis.period ? GL_REPEAT : GL_CLAMP_TO_EDGE);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, SizeX, SizeY, 0, GL_RED, GL_FLOAT, nullptr);
 
 	const C4TimeMilliseconds begin = C4TimeMilliseconds::Now();
@@ -154,13 +155,6 @@ void C4FoWAmbient::UpdateFromLandscape(const C4Landscape& landscape, const C4Rec
 	// Factor to go from zoomed to landscape coordinates
 	const double zoom_x = static_cast<double>(landscape.GetWidth()) / SizeX;
 	const double zoom_y = static_cast<double>(landscape.GetHeight()) / SizeY;
-	// Update region in zoomed coordinates
-	const unsigned int left = std::max(static_cast<int>( (update.x - Radius) / zoom_x), 0);
-	const unsigned int right = std::min(static_cast<unsigned int>( (update.x + update.Wdt + Radius) / zoom_x), SizeX - 1) + 1;
-	const unsigned int top = std::max(static_cast<int>( (update.y - Radius) / zoom_y), 0);
-	const unsigned int bottom = std::min(static_cast<unsigned int>( (update.y + update.Hgt + Radius) / zoom_y), SizeY - 1) + 1;
-	assert(right > left);
-	assert(bottom > top);
 	// Zoomed radius
 	const double R = Radius / sqrt(zoom_x * zoom_y);
 	// Normalization factor with the full circle
@@ -168,34 +162,50 @@ void C4FoWAmbient::UpdateFromLandscape(const C4Landscape& landscape, const C4Rec
 	const double norm = AmbientForPix(0, 0, R, LightMapFull()) * FullCoverage;
 	// Create the ambient map
 	LightMapZoom light_mapZoom(landscape, zoom_x, zoom_y);
-	std::unique_ptr<float[]> ambient(new float[(right - left) * (bottom - top)]);
-	for(unsigned int y = top; y < bottom; ++y)
+	// Expand before splitting: changing a pixel can affect ambient light
+	// on the other side of a seam. Cover each axis at most once.
+	double x = update.x - Radius, y = update.y - Radius;
+	double w = update.Wdt + 2 * Radius, h = update.Hgt + 2 * Radius;
+	if (landscape.XAxis.period && w >= landscape.GetWidth()) { x = 0; w = landscape.GetWidth(); }
+	if (landscape.YAxis.period && h >= landscape.GetHeight()) { y = 0; h = landscape.GetHeight(); }
+	landscape.ForEachImage(0, 0, landscape.GetWidth(), landscape.GetHeight(), x, y, x + w, y + h,
+	                       [&](int dx, int dy)
 	{
-		for(unsigned int x = left; x < right; ++x)
+		if (x + dx >= landscape.GetWidth() || y + dy >= landscape.GetHeight() ||
+		    x + dx + w <= 0 || y + dy + h <= 0) return;
+		const unsigned left = std::max(static_cast<int>((x + dx) / zoom_x), 0);
+		const unsigned top = std::max(static_cast<int>((y + dy) / zoom_y), 0);
+		const unsigned right = std::min(static_cast<unsigned>((x + dx + w) / zoom_x) + 1, SizeX);
+		const unsigned bottom = std::min(static_cast<unsigned>((y + dy + h) / zoom_y) + 1, SizeY);
+		std::unique_ptr<float[]> ambient(new float[(right - left) * (bottom - top)]);
+		for(unsigned int y = top; y < bottom; ++y)
 		{
-			ambient[(y - top) * (right - left) + (x - left)] = std::min(AmbientForPix(x, y, R, light_mapZoom) / norm, 1.0);
+			for(unsigned int x = left; x < right; ++x)
+			{
+				ambient[(y - top) * (right - left) + (x - left)] = std::min(AmbientForPix(x, y, R, light_mapZoom) / norm, 1.0);
+			}
 		}
-	}
 
 #if 0
-	CSurface8 debug(SizeX, SizeY);
-	for(unsigned int y = 0; y < SizeY; ++y)
-	{
-		for(unsigned int x = 0; x < SizeX; ++x)
+		CSurface8 debug(SizeX, SizeY);
+		for(unsigned int y = 0; y < SizeY; ++y)
 		{
-			debug.SetPix(x, y, int(ambient[y * SizeX + x] * 255. + 0.5));
+			for(unsigned int x = 0; x < SizeX; ++x)
+			{
+				debug.SetPix(x, y, int(ambient[y * SizeX + x] * 255. + 0.5));
+			}
 		}
-	}
 
-	CStdPalette pal;
-	for(int i = 0; i < 256; ++i)
-		pal.Colors[i] = i + (i << 8) + (i << 16);
-	debug.Save("Ambient.bmp", &pal);
+		CStdPalette pal;
+		for(int i = 0; i < 256; ++i)
+			pal.Colors[i] = i + (i << 8) + (i << 16);
+		debug.Save("Ambient.bmp", &pal);
 #endif
 
-	// Update the texture
-	glBindTexture(GL_TEXTURE_2D, Tex);
-	glTexSubImage2D(GL_TEXTURE_2D, 0, left, top, (right - left), (bottom - top), GL_RED, GL_FLOAT, ambient.get());
+		// Update the texture
+		glBindTexture(GL_TEXTURE_2D, Tex);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, left, top, (right - left), (bottom - top), GL_RED, GL_FLOAT, ambient.get());
+	});
 #endif
 }
 
