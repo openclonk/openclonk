@@ -1,0 +1,17 @@
+Prepare=Wave %d of %d in %ds
+Wave=Wave %d of %d
+Status=<c ffcd6c>%s</c>|West %d%%   Santa %d%%   East %d%%
+Won=All five waves cleared! Santa is safe.
+Lost=The Santa statue has fallen!
+Hint=Press P for the shop. Intercept meteors before green Wipfs hatch!
+Courtyard=Castle emplacements
+Supplies=Personal equipment
+CannonDesc=Install a cannon on the nearest free cannon pad. Holds ten shots and recharges automatically.
+CatapultDesc=Install a catapult on the nearest free catapult pad. Holds ten rocks and recharges automatically.
+Reload=Refill all
+ReloadDesc=Immediately refill all castle vehicles, bows and blunderbusses.
+Repair=Repair the castle
+RepairDesc=Restore up to 60 points to each standing gate and the statue.
+HealDesc=Immediately restore 45 health.
+Faster=Fast hands
+FasterDesc=Shorten the time it takes to reload your personal equipment.

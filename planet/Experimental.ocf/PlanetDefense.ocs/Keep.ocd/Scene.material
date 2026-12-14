@@ -1,0 +1,13 @@
+material SantaMarble
+{
+	technique
+	{
+		pass
+		{
+			ambient 0.88 0.94 1.0 1.0
+			diffuse 0.96 0.98 1.0 1.0
+			specular 1 1 1 1 24
+			emissive 0.19 0.22 0.25 1
+		}
+	}
+}

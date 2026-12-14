@@ -1,0 +1,8 @@
+[DefCore]
+id=PlanetKeep
+Version=8,0
+Category=C4D_StaticBack
+Width=288
+Height=120
+Offset=-144,-60
+HideInCreator=true

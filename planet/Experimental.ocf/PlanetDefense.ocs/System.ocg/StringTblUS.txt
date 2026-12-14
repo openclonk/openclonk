@@ -1,0 +1,1 @@
+Unavailable=Cannot buy this now. Check your gold, free pads and current supplies.

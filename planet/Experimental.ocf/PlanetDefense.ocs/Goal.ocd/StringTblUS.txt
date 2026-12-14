@@ -1,0 +1,2 @@
+Name=Defend Santa
+Description=Protect the statue for five waves. Intercept falling meteors and boompacks. Stop the green Wipfs before they break the gates.

@@ -1,0 +1,15 @@
+[DefCore]
+id=PlanetMeteor
+Version=8,0
+Category=C4D_Vehicle
+Width=24
+Height=24
+Offset=-12,-12
+HideInCreator=true
+Vertices=5
+VertexX=0,-10,10,-7,7
+VertexY=10,0,0,-8,-8
+VertexCNAT=8,1,2,4,4
+Rotate=1
+NoStabilize=1
+Mass=40
