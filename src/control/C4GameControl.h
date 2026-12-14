@@ -128,7 +128,8 @@ public:
 	// execution
 	bool Prepare();
 	void Execute();
-	void Ticks();
+	enum class Pacing { Normal, CatchUp, CatchUpSkipFrame };
+	Pacing Ticks(int32_t frame);
 
 	// public helpers
 	bool CtrlTickReached(int32_t iTick);

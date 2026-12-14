@@ -48,6 +48,7 @@ class C4PXSSystem;
 class C4ScriptGuiWindow;
 class C4TextureMap;
 class C4Weather;
+class C4Simulation;
 
 class C4Game
 {
@@ -139,20 +140,13 @@ public:
 	C4GameMessageList   Messages;
 private:
 	std::unique_ptr<C4MessageInput> pMessageInput;
-	std::unique_ptr<C4Weather> pWeather;
-	std::unique_ptr<C4MassMoverSet> pMassMover;
-	std::unique_ptr<C4PXSSystem> pPXS;
 	std::unique_ptr<C4ParticleSystem> pParticles;
-	std::unique_ptr<C4DefList> pDefinitions;
-	std::unique_ptr<C4MapScriptHost> pMapScript;
-	std::unique_ptr<C4MaterialMap> pMaterialMap;
-	std::unique_ptr<C4TextureMap> pTextureMap;
-	std::unique_ptr<C4Landscape> pLandscape;
-	std::unique_ptr<C4GameObjects> pObjects;
-	std::unique_ptr<C4PlayerList> pPlayers;
+	std::unique_ptr<C4Simulation> pSimulation;
 	std::unique_ptr<C4MouseControl> pMouseControl;
 public:
 	C4MessageInput      &MessageInput;
+	C4Simulation        &Simulation;
+	// Compatibility references into the simulation for existing engine callers.
 	C4Weather           &Weather;
 	C4MassMoverSet      &MassMover;
 	C4PXSSystem         &PXS;
@@ -201,8 +195,8 @@ public:
 	std::string RecordStream;
 	std::string TempScenarioFile;
 	bool fPreinited{false}; // set after PreInit has been called; unset by Clear and Default
-	int32_t FrameCounter;
-	int32_t iTick2, iTick3, iTick5, iTick10, iTick35, iTick255, iTick1000;
+	const int32_t &FrameCounter;
+	const int32_t &iTick2, &iTick3, &iTick5, &iTick10, &iTick35, &iTick255, &iTick1000;
 	bool TimeGo;
 	int32_t Time;
 	int32_t StartTime;
@@ -211,7 +205,7 @@ public:
 	bool GameGo;
 	bool FullSpeed;
 	int32_t FrameSkip; bool DoSkipFrame;
-	bool fResortAnyObject; // if set, object list will be checked for unsorted objects next frame
+	bool &fResortAnyObject; // if set, object list will be checked for unsorted objects next frame
 	bool IsRunning;        // (NoSave) if set, the game is running; if not, just the startup message board is painted
 	bool PointersDenumerated; // (NoSave) set after object pointers have been denumerated
 	size_t StartupLogPos{0}, QuitLogPos{0}; // current log positions when game was last started and cleared
@@ -242,7 +236,6 @@ public:
 	bool PreInit();
 	void SetScenarioFilename(const char*);
 	bool HasScenario() { return !DirectJoinAddress.empty() || !ScenarioFilename.empty() || !RecordStream.empty(); }
-	bool Execute();
 	C4Player *JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info);
 	void OnPlayerJoinFinished();
 	bool DoGameOver();
@@ -328,9 +321,6 @@ protected:
 	void InitEnvironment();
 	void CloseScenario();
 	void DeleteObjects(bool delete_inactive);
-	void PrepareRenderInterpolation();
-	void ExecObjects();
-	void Ticks();
 	bool CheckObjectEnumeration();
 	bool LoadScenarioComponents();
 public:
@@ -351,7 +341,6 @@ protected:
 	bool OpenScenario();
 	bool InitDefs();
 	bool InitMaterialTexture();
-	bool GameOverCheck();
 	bool PlaceInEarth(C4ID id);
 public:
 	void CompileFunc(StdCompiler *compiler, CompileSettings settings, C4ValueNumbers *);
@@ -366,7 +355,6 @@ protected:
 	                     C4Real xdir, C4Real ydir, C4Real rdir,
 						 int32_t con, int32_t controller, bool grow_from_center);
 	void ClearObjectPtrs(C4Object *to_obj);
-	void ObjectRemovalCheck();
 
 	bool ToggleDebugMode(); // dbg modeon/off if allowed
 	bool ActivateMenu(const char *command); // exec given menu command for first local player

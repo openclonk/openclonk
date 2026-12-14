@@ -25,22 +25,20 @@ class C4Weather
 {
 public:
 	C4Weather();
-	~C4Weather();
-public:
 	int32_t Season,YearSpeed,SeasonDelay;
 	int32_t Wind,TargetWind;
 	int32_t Temperature,TemperatureRange,Climate;
 	int32_t NoGamma;
 public:
 	void Default();
-	void Clear();
-	void Execute();
+	// Returns true when the host needs to update the season colours.
+	bool Execute(const struct C4SimulationClock &clock, const class C4SWeather &settings);
 	void SetClimate(int32_t iClimate);
 	void SetSeason(int32_t iSeason);
 	void SetTemperature(int32_t iTemperature);
-	void Init(bool fScenario);
+	void Init(const C4SWeather &settings);
 	void SetWind(int32_t iWind);
-	int32_t GetWind(int32_t x, int32_t y);
+	int32_t GetWind(const C4Landscape &landscape, int32_t x, int32_t y) const;
 	int32_t GetTemperature();
 	int32_t GetSeason();
 	int32_t GetClimate();

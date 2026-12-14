@@ -113,6 +113,9 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
         C4RandomTest.cpp
+        C4SimulationTest.cpp
+        ../src/landscape/C4ScenarioValue.cpp
+        ../src/landscape/C4WeatherSimulation.cpp
         C4StringTableTest.cpp
         C4ValueTest.cpp
         C4ZipArchiveTest.cpp

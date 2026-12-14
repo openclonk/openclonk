@@ -27,6 +27,7 @@
 #endif
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 
 #include "C4Version.h"
 #include "c4group/C4PackCache.h"
@@ -115,37 +116,37 @@ C4Game::C4Game():
 		ScenarioParameterDefs(*pScenarioParameterDefs),
 		Input(C4Application::Instance().Control.Input),
 		pMessageInput(std::make_unique<C4MessageInput>()),
-		pWeather(std::make_unique<C4Weather>()),
-		pMassMover(std::make_unique<C4MassMoverSet>()),
-		pPXS(std::make_unique<C4PXSSystem>()),
 		pParticles(std::make_unique<C4ParticleSystem>()),
-		pDefinitions(std::make_unique<C4DefList>()),
-		pMapScript(std::make_unique<C4MapScriptHost>()),
-		pMaterialMap(std::make_unique<C4MaterialMap>()),
-		pTextureMap(std::make_unique<C4TextureMap>()),
-		pLandscape(std::make_unique<C4Landscape>()),
-		pObjects(std::make_unique<C4GameObjects>()),
-		pPlayers(std::make_unique<C4PlayerList>()),
+		pSimulation(std::make_unique<C4Simulation>()),
 		pMouseControl(std::make_unique<C4MouseControl>()),
 		MessageInput(*pMessageInput),
-		Weather(*pWeather),
-		MassMover(*pMassMover),
-		PXS(*pPXS),
+		Simulation(*pSimulation),
+		Weather(Simulation.Weather),
+		MassMover(Simulation.MassMover),
+		PXS(Simulation.PXS),
 		Particles(*pParticles),
-		Definitions(*pDefinitions),
-		MapScript(*pMapScript),
-		MaterialMap(*pMaterialMap),
-		TextureMap(*pTextureMap),
-		Landscape(*pLandscape),
-		Objects(*pObjects),
-		Players(*pPlayers),
+		Definitions(Simulation.Definitions),
+		MapScript(Simulation.MapScript),
+		MaterialMap(Simulation.MaterialMap),
+		TextureMap(Simulation.TextureMap),
+		Landscape(Simulation.Landscape),
+		Objects(Simulation.Objects),
+		Players(Simulation.Players),
 		MouseControl(*pMouseControl),
 		MultiMouse(*this),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
-		GlobalSoundModifier(*pGlobalSoundModifier)
+		GlobalSoundModifier(*pGlobalSoundModifier),
+		FrameCounter(Simulation.Clock.FrameCounter),
+		iTick2(Simulation.Clock.iTick2),
+		iTick3(Simulation.Clock.iTick3),
+		iTick5(Simulation.Clock.iTick5),
+		iTick10(Simulation.Clock.iTick10),
+		iTick35(Simulation.Clock.iTick35),
+		iTick255(Simulation.Clock.iTick255),
+		iTick1000(Simulation.Clock.iTick1000),
+		fResortAnyObject(Simulation.ResortAnyObject)
 {
-	MaterialMap.pPXS = &PXS;
 	Default();
 }
 
@@ -824,7 +825,6 @@ void C4Game::Clear()
 	C4Application::Instance().pGUI->Clear();
 
 	// Clear landscape
-	Weather.Clear();
 	Landscape.Clear();
 	PXS.Clear();
 	MaterialMap.Clear();
@@ -949,160 +949,6 @@ void C4Game::CloseStartupForGame()
 			LogFatal(LoadResStr("IDS_ERR_NOKEYBOARD"));
 		}
 	}
-}
-
-bool C4Game::GameOverCheck()
-{
-	// Only every 35 ticks
-	if (C4Game::Active().iTick35)
-	{
-		return false;
-	}
-
-	// do not GameOver in replay
-	if (C4Application::Instance().Control.isReplay())
-	{
-		return false;
-	}
-
-	// All players eliminated: game over
-	bool all_players_eliminated = false;
-	if (!Players.GetCountNotEliminated())
-	{
-		all_players_eliminated = true;
-	}
-
-	// Message
-	if (all_players_eliminated)
-	{
-		DoGameOver();
-	}
-
-	return GameOver;
-}
-
-C4ST_NEW(ControlRcvStat,    "C4Game::Execute ReceiveControl")
-C4ST_NEW(ControlStat,       "C4Game::Execute ExecuteControl")
-C4ST_NEW(ExecObjectsStat,   "C4Game::Execute ExecObjects")
-C4ST_NEW(GEStats,           "C4Game::Execute pGlobalEffects->Execute")
-C4ST_NEW(PXSStat,           "C4Game::Execute PXS.Execute")
-C4ST_NEW(DynPartStat,       "C4Game::Execute Particles.Execute")
-C4ST_NEW(MassMoverStat,     "C4Game::Execute MassMover.Execute")
-C4ST_NEW(WeatherStat,       "C4Game::Execute Weather.Execute")
-C4ST_NEW(PlayersStat,       "C4Game::Execute Players.Execute")
-C4ST_NEW(LandscapeStat,     "C4Game::Execute Landscape.Execute")
-C4ST_NEW(MusicSystemStat,   "C4Game::Execute MusicSystem.Execute")
-C4ST_NEW(MessagesStat,      "C4Game::Execute Messages.Execute")
-
-#define EXEC_S(Expressions, Stat) \
-  { C4ST_START(Stat) Expressions C4ST_STOP(Stat) }
-
-#define EXEC_S_DR(Expressions, Stat, DebugRecName) { if (C4Config::Active().General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); EXEC_S(Expressions, Stat) }
-#define EXEC_DR(Expressions, DebugRecName) { if (C4Config::Active().General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); Expressions }
-
-bool C4Game::Execute() // Returns true if the game is over
-{
-	// Let's go
-	GameGo = true;
-
-	// Network
-	C4Application::Instance().Network.Execute();
-
-	// Prepare control
-	bool control_prepared;
-	EXEC_S(     control_prepared = C4Application::Instance().Control.Prepare();     , ControlStat )
-	if (!control_prepared)
-	{
-		return false; // not ready yet: wait
-	}
-
-	// Halt
-	if (HaltCount || MultiMouse.PausesGame())
-	{
-		return false;
-	}
-
-	// Snapshot render-only previous tick positions before any simulation mutations this tick
-	PrepareRenderInterpolation();
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		Landscape.DoRelights();
-	}
-
-	// Execute the control
-	C4Application::Instance().Control.Execute();
-	if (!IsRunning)
-	{
-		return false;
-	}
-	MultiMouse.TryStart();
-	if (MultiMouse.PausesGame()) return false;
-
-	// Ticks
-	EXEC_DR(    Ticks();                                                , "Ticks")
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		// debugrec
-		AddDbgRec(RCT_DbgFrame, &FrameCounter, sizeof(int32_t));
-	}
-
-	// allow the particle system to execute the next frame BEFORE the other game stuff is calculated since it will run in parallel to the main thread
-	Particles.CalculateNextStep();
-
-	// Game
-
-	EXEC_S(     ExecObjects();                    , ExecObjectsStat )
-	EXEC_S_DR(  C4Effect::Execute(&C4AulScriptEngine::Active().pGlobalEffects);
-	            C4Effect::Execute(&C4AulScriptEngine::Active().GameScript.pScenarioEffects);
-	                                              , GEStats             , "GEEx\0");
-	EXEC_S_DR(  PXS.Execute();                    , PXSStat             , "PXSEx")
-	EXEC_S_DR(  MassMover.Execute();              , MassMoverStat       , "MMvEx")
-	EXEC_S_DR(  Weather.Execute();                , WeatherStat         , "WtrEx")
-	EXEC_S_DR(  Landscape.Execute();              , LandscapeStat       , "LdsEx")
-	EXEC_S_DR(  Players.Execute();                , PlayersStat         , "PlrEx")
-	EXEC_S_DR(  Messages.Execute();             , MessagesStat        , "MsgEx")
-
-	EXEC_DR(    if (MultiMouse.OwnsGameplay()) MultiMouse.Execute(); else MouseControl.Execute(); , "Input")
-
-	EXEC_DR(    GameOverCheck();                                        , "Misc\0")
-
-	C4Application::Instance().Control.DoSyncCheck();
-
-	// Evaluation; Game over dlg
-	if (GameOver)
-	{
-		if (!Evaluated)
-		{
-			Evaluate();
-		}
-		if (!GameOverDlgShown)
-		{
-			ShowGameOverDlg();
-		}
-	}
-
-	// show stat each 1000 ticks
-	if (!(FrameCounter % 1000))
-	{
-		C4ST_SHOWPARTSTAT(FrameCounter)
-		C4ST_RESETPART
-	}
-
-	// Periodically reclaim unreachable circular references among script proplists and arrays
-	if (!(FrameCounter % 1024))
-	{
-		C4PropListScript::CollectCycles();
-	}
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "eGame", 6);
-		Landscape.DoRelights();
-	}
-
-	return true;
 }
 
 void C4Game::InitFullscreenComponents(bool is_running)
@@ -1798,94 +1644,6 @@ int32_t C4Game::ObjectCount(C4ID id)
 	return count;
 }
 
-// Deletes removal-assigned data from list.
-// Pointer clearance is done by AssignRemoval.
-
-void C4Game::ObjectRemovalCheck() // Every ::Game.iTick255 by ExecObjects
-{
-	for (C4Object *obj : Objects)
-	{
-		if (!obj->Status && (obj->RemovalDelay == 0))
-		{
-			Objects.Remove(obj);
-			delete obj;
-		}
-	}
-}
-
-void C4Game::PrepareRenderInterpolation()
-{
-	// Render-only snapshot; never affects simulation state, serialization, or network sync.
-	for (C4Object *obj : Objects)
-	{
-		if (obj && obj->Status)
-		{
-			obj->SaveRenderInterpolationState();
-		}
-	}
-	for (C4Player *plr = Players.First; plr; plr = plr->Next)
-	{
-		plr->SaveRenderInterpolationState();
-	}
-}
-
-void C4Game::ExecObjects() // Every Tick1 by Execute
-{
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjEx", 6);
-	}
-
-	// Execute objects - reverse order to ensure
-	for (C4Object *obj : Objects.reverse())
-	{
-		if (obj)
-		{
-			if (obj->Status)
-			{
-				// Execute object
-				obj->Execute();
-			}
-			// Status reset: process removal delay
-			else if (obj->RemovalDelay > 0)
-			{
-				obj->RemovalDelay--;
-			}
-		}
-	}
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjCC", 6);
-	}
-
-	// Cross check objects
-	Objects.CrossCheck();
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjRs", 6);
-	}
-
-	// Resort
-	if (fResortAnyObject)
-	{
-		fResortAnyObject = false;
-		Objects.ResortUnsorted();
-	}
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjRm", 6);
-	}
-
-	// Removal
-	if (!C4Game::Active().iTick255)
-	{
-		ObjectRemovalCheck();
-	}
-}
-
 C4ID DefFileGetID(const char *filename)
 {
 	C4Group group;
@@ -1990,7 +1748,7 @@ void C4Game::Default()
 {
 	PointersDenumerated = false;
 	IsRunning = false;
-	FrameCounter = 0;
+	Simulation.Clock = {};
 	GameOver = GameOverDlgShown = InitialPlayersJoined = false;
 	ScenarioFilename.clear();
 	PlayerFilenames.clear();
@@ -2012,7 +1770,6 @@ void C4Game::Default()
 	fScriptCreatedObjects = false;
 	fLobby = fObserve = false;
 	iLobbyTimeout = 0;
-	iTick2 = iTick3 = iTick5 = iTick10 = iTick35 = iTick255 = iTick1000 = 0;
 	FullSpeed = false;
 	FrameSkip = 1; DoSkipFrame = false;
 	Definitions.Default();
@@ -2223,63 +1980,26 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 	C4Application::Instance().pDraw->SetZoom(r);
 }
 
-void C4Game::Ticks()
-{
-	// Frames
-	FrameCounter++; GameGo = FullSpeed;
-	// Ticks
-	if (++iTick2 == 2)       iTick2 = 0;
-	if (++iTick3 == 3)       iTick3 = 0;
-	if (++iTick5 == 5)       iTick5 = 0;
-	if (++iTick10 == 10)     iTick10 = 0;
-	if (++iTick35 == 35)     iTick35 = 0;
-	if (++iTick255 == 255)   iTick255 = 0;
-	if (++iTick1000 == 1000) iTick1000 = 0;
-
-	// FPS / time
-	cFPS++;
-	TimeGo = true;
-
-	// Frame skip
-	if (FrameCounter % FrameSkip)
-	{
-		DoSkipFrame = true;
-	}
-
-	// Control
-	C4Application::Instance().Control.Ticks();
-
-	// Full speed
-	if (GameGo)
-	{
-		C4Application::Instance().NextTick(); // short-circuit the timer
-	}
-	// statistics
-	if (pNetworkStatistics)
-	{
-		pNetworkStatistics->ExecuteFrame();
-	}
-}
-
 void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4ValueNumbers * numbers)
 {
 	if (settings.init_mode == IM_Normal && settings.fExact)
 	{
 		compiler->Name("Game");
+		auto &clock = Simulation.Clock;
 		compiler->Value(mkNamingAdapt(Time,                  "Time",                  0));
-		compiler->Value(mkNamingAdapt(FrameCounter,          "Frame",                 0));
+		compiler->Value(mkNamingAdapt(clock.FrameCounter,    "Frame",                 0));
 		if (settings.fSync)
 		{
 			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.ControlTick,   "ControlTick",           0));
 			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
 		}
-		compiler->Value(mkNamingAdapt(iTick2,                "Tick2",                 0));
-		compiler->Value(mkNamingAdapt(iTick3,                "Tick3",                 0));
-		compiler->Value(mkNamingAdapt(iTick5,                "Tick5",                 0));
-		compiler->Value(mkNamingAdapt(iTick10,               "Tick10",                0));
-		compiler->Value(mkNamingAdapt(iTick35,               "Tick35",                0));
-		compiler->Value(mkNamingAdapt(iTick255,              "Tick255",               0));
-		compiler->Value(mkNamingAdapt(iTick1000,             "Tick1000",              0));
+		compiler->Value(mkNamingAdapt(clock.iTick2,          "Tick2",                 0));
+		compiler->Value(mkNamingAdapt(clock.iTick3,          "Tick3",                 0));
+		compiler->Value(mkNamingAdapt(clock.iTick5,          "Tick5",                 0));
+		compiler->Value(mkNamingAdapt(clock.iTick10,         "Tick10",                0));
+		compiler->Value(mkNamingAdapt(clock.iTick35,         "Tick35",                0));
+		compiler->Value(mkNamingAdapt(clock.iTick255,        "Tick255",               0));
+		compiler->Value(mkNamingAdapt(clock.iTick1000,       "Tick1000",              0));
 		compiler->Value(mkNamingAdapt(InitialPlayersJoined,  "InitialPlayersJoined", false));
 		compiler->Value(mkNamingAdapt(StartupPlayerCount,    "StartupPlayerCount",    0));
 		compiler->Value(mkNamingAdapt(StartupTeamCount,      "StartupTeamCount",      0));
@@ -3198,7 +2918,8 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// Weather
 	if (landscape_loaded)
 	{
-		Weather.Init(!C4S.Head.SaveGame);
+		if (!C4S.Head.SaveGame) Weather.Init(C4S.Weather);
+		Weather.SetSeasonGamma();
 	}
 	SetInitProgress(96);
 

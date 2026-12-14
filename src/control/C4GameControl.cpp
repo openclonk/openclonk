@@ -336,24 +336,19 @@ void C4GameControl::Execute()
 
 }
 
-void C4GameControl::Ticks()
+C4GameControl::Pacing C4GameControl::Ticks(int32_t frame)
 {
 	assert(fInitComplete);
+	if (!(frame % ControlRate)) ++ControlTick;
+	if (!(frame % SyncRate)) DoSync = true;
 
-	if (!(C4Game::Active().FrameCounter % ControlRate))
-		ControlTick++;
-	if (!(C4Game::Active().FrameCounter % SyncRate))
-		DoSync = true;
+	if (eMode != CM_Network || !Network.CtrlOverflow(ControlTick))
+		return Pacing::Normal;
 
-	// calc next tick without waiting for timer? (catchup cases)
-	if (eMode == CM_Network)
-		if (Network.CtrlOverflow(ControlTick))
-		{
-			C4Game::Active().GameGo = true;
-			if (Network.GetBehind(ControlTick) >= 25)
-				if (C4Game::Active().FrameCounter % ((Network.GetBehind(ControlTick) + 15) / 20))
-					C4Game::Active().DoSkipFrame = true;
-		}
+	const auto behind = Network.GetBehind(ControlTick);
+	if (behind >= 25 && frame % ((behind + 15) / 20))
+		return Pacing::CatchUpSkipFrame;
+	return Pacing::CatchUp;
 }
 
 bool C4GameControl::CtrlTickReached(int32_t iTick)

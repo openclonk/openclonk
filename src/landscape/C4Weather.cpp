@@ -19,98 +19,20 @@
 
 #include "C4Include.h"
 #include "game/C4Application.h"
-#include "game/C4Game.h"
 #include "landscape/C4Weather.h"
 
 #include "game/C4GraphicsSystem.h"
 #include "graphics/C4Draw.h"
-#include "lib/C4Random.h"
-#include "object/C4Object.h"
-#include "platform/C4SoundSystem.h"
 
-C4Weather::C4Weather()
+int32_t C4Weather::GetWind(const C4Landscape &landscape, int32_t x, int32_t y) const
 {
-	Default();
-}
-
-C4Weather::~C4Weather()
-{
-	Clear();
-}
-
-void C4Weather::Init(bool fScenario)
-{
-	if (fScenario)
-	{
-		// Season
-		Season=C4Game::Active().C4S.Weather.StartSeason.Evaluate();
-		YearSpeed=C4Game::Active().C4S.Weather.YearSpeed.Evaluate();
-		// Temperature
-		Climate=100-C4Game::Active().C4S.Weather.Climate.Evaluate()-50;
-		Temperature=Climate;
-		// Wind
-		Wind=TargetWind=C4Game::Active().C4S.Weather.Wind.Evaluate();
-		// gamma?
-		NoGamma=C4Game::Active().C4S.Weather.NoGamma;
-	}
-	// set gamma
-	SetSeasonGamma();
-}
-
-void C4Weather::Execute()
-{
-	// Season
-	if (!C4Game::Active().iTick35)
-	{
-		SeasonDelay+=YearSpeed;
-		if (SeasonDelay>=200)
-		{
-			SeasonDelay=0;
-			Season++;
-			if (Season>C4Game::Active().C4S.Weather.StartSeason.Max)
-				Season=C4Game::Active().C4S.Weather.StartSeason.Min;
-			SetSeasonGamma();
-		}
-	}
-	// Temperature
-	if (!C4Game::Active().iTick35)
-	{
-		int32_t iTemperature = Climate - fixtoi(Cos(itofix(36 * Season, 10)), TemperatureRange);
-		if (Temperature<iTemperature) Temperature++;
-		else if (Temperature>iTemperature) Temperature--;
-	}
-	// Wind
-	if (!C4Game::Active().iTick1000)
-		TargetWind=C4Game::Active().C4S.Weather.Wind.Evaluate();
-	if (!C4Game::Active().iTick10)
-		Wind=Clamp<int32_t>(Wind+Sign(TargetWind-Wind),
-		                      C4Game::Active().C4S.Weather.Wind.Min,
-		                      C4Game::Active().C4S.Weather.Wind.Max);
-}
-
-void C4Weather::Clear()
-{
-
-}
-
-int32_t C4Weather::GetWind(int32_t x, int32_t y)
-{
-	if (C4Game::Active().Landscape.GetBackPix(x,y) != 0) return 0;
+	if (landscape.GetBackPix(x, y) != 0) return 0;
 	return Wind;
 }
 
 int32_t C4Weather::GetTemperature()
 {
 	return Temperature;
-}
-
-void C4Weather::Default()
-{
-	Season=0; YearSpeed=0; SeasonDelay=0;
-	Wind=TargetWind=0;
-	Temperature=Climate=0;
-	TemperatureRange=30;
-	NoGamma=true;
 }
 
 void C4Weather::SetWind(int32_t iWind)

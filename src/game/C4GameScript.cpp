@@ -458,7 +458,8 @@ static bool FnExecutePXS(C4PropList * _this, long frames, C4PropList *callback)
 {
 	for (long i = 0; i < frames; i++)
 	{
-		C4Game::Active().PXS.Execute();
+		auto &game = C4Game::Active();
+		game.PXS.Execute(game.Landscape, game.MaterialMap, game.Weather);
 		if (callback)
 		{
 			callback->Call(P_Timer, &C4AulParSet(i));
@@ -1522,7 +1523,8 @@ static long FnGetWind(C4PropList * _this, long x, long y, bool global)
 	}
 	// local wind
 	MakeAbsCoordinates(_this, x, y);
-	return C4Game::Active().Weather.GetWind(x, y);
+	auto &game = C4Game::Active();
+	return game.Weather.GetWind(game.Landscape, x, y);
 }
 
 static void FnSetWind(C4PropList * _this, long wind)

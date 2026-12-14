@@ -220,6 +220,7 @@ protected:
 	// set by ParseCommandLine, for installing registration keys
 	std::string IncomingKeyfile;
 private:
+	bool AdvanceGame();
 	float UIScale{1.0f};
 	float HUDScale{1.0f};
 	void UpdateUIScale(unsigned int iXRes, unsigned int iYRes);

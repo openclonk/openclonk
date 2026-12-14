@@ -86,6 +86,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/landscape/C4MassMover.h
 	src/landscape/C4MaterialList.cpp
 	src/landscape/C4MaterialList.h
+	src/landscape/C4ScenarioValue.cpp
 	src/landscape/C4Scenario.cpp
 	src/landscape/C4Scenario.h
 	src/landscape/C4ScenarioSection.cpp
@@ -239,6 +240,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/landscape/C4TransferZone.cpp
 	src/landscape/C4TransferZone.h
 	src/landscape/C4Weather.cpp
+	src/landscape/C4WeatherSimulation.cpp
 	src/landscape/C4Weather.h
 	src/lib/C4Rect.cpp
 	src/lib/C4Rect.h
@@ -373,6 +375,10 @@ set(OC_CLONK_SOURCES
 	src/game/C4DebugControl.cpp
 	src/game/C4StateDigest.cpp
 	src/game/C4Game.cpp
+	src/game/C4GameTick.cpp
+	src/game/C4Simulation.cpp
+	src/game/C4Simulation.h
+	src/game/C4SimulationClock.h
 	src/game/C4GameScript.cpp
 	src/game/C4GraphicsSystem.cpp
 	src/game/C4MultiMouse.cpp
@@ -485,6 +491,7 @@ if(WITH_QT_EDITOR)
 endif()
 
 set(MAPE_BASE_SOURCES
+	src/landscape/C4ScenarioValue.cpp
 	src/C4Include.cpp
 	src/landscape/C4MapCreatorS2.cpp
 	src/landscape/C4MapCreatorS2.h

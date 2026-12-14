@@ -2,7 +2,7 @@
 #include "C4Include.h"
 #include "game/C4StateDigest.h"
 
-#include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "landscape/C4Landscape.h"
 #include "lib/C4Random.h"
 #include "object/C4GameObjects.h"
@@ -28,10 +28,10 @@ struct Digest
 }
 
 // Expensive, opt-in diagnostics only. Preserve execution order within lists.
-void LogStateDigest(const C4Game &game)
+void LogStateDigest(const C4Simulation &simulation)
 {
 	Digest objects, motion, players, terrain;
-	for (const auto *obj : game.Objects)
+	for (const auto *obj : simulation.Objects)
 	{
 		if (!obj->Status) continue;
 		objects.Object(obj);
@@ -52,7 +52,7 @@ void LogStateDigest(const C4Game &game)
 		for (auto v : {obj->GetFixedX(), obj->GetFixedY(), obj->GetFixedR(), obj->xdir, obj->ydir, obj->rdir})
 			motion.Int(fixtoi(v, 65536));
 	}
-	for (auto *player = game.Players.First; player; player = player->Next)
+	for (auto *player = simulation.Players.First; player; player = player->Next)
 	{
 		players.Int(player->Number);
 		players.Int(player->Wealth);
@@ -62,7 +62,7 @@ void LogStateDigest(const C4Game &game)
 		players.Int(-1);
 	}
 
-	const auto &land = game.Landscape;
+	const auto &land = simulation.Landscape;
 	const int width = land.GetWidth(), height = land.GetHeight();
 	terrain.Int(width);
 	terrain.Int(height);
@@ -75,5 +75,5 @@ void LogStateDigest(const C4Game &game)
 
 	LogF("StateDigest frame=%d objects=%016" PRIx64 " motion=%016" PRIx64
 	     " players=%016" PRIx64 " terrain=%016" PRIx64 " rng=%016" PRIx64,
-	     game.FrameCounter, objects.value, motion.value, players.value, terrain.value, RandomFingerprint());
+	     simulation.Clock.FrameCounter, objects.value, motion.value, players.value, terrain.value, RandomFingerprint());
 }

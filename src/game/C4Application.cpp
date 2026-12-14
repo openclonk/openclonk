@@ -904,8 +904,8 @@ bool C4Application::GameTick()
 		// transitioning to the lobby (and aborting back) avoids flashing a loading screen.
 		const bool defer_close_startup =
 			!isEditor && !QuitAfterGame && C4Startup::IsOpen() &&
-			(C4Game::Active().pJoinReference || !C4Game::Active().DirectJoinAddress.empty() ||
-			 (C4Game::Active().NetworkActive && C4Game::Active().fLobby));
+			(Game.pJoinReference || !Game.DirectJoinAddress.empty() ||
+			 (Game.NetworkActive && Game.fLobby));
 		// immediate progress to next state; OpenGame will enter HandleMessage-loops in startup and lobby!
 		if (!defer_close_startup)
 			C4Startup::CloseStartup();
@@ -916,19 +916,19 @@ bool C4Application::GameTick()
 #endif
 		// first-time game initialization
 		const auto init_start = std::chrono::steady_clock::now();
-		if (!C4Game::Active().Init())
+		if (!Game.Init())
 		{
 			// set error flag (unless this was a lobby user abort)
-			if (!C4Game::Active().LobbyUserAbort)
-				C4Game::Active().fQuitWithError = true;
+			if (!Game.LobbyUserAbort)
+				Game.fQuitWithError = true;
 			// If we aborted/failed before InitGame() while launched from C4Startup,
 			// return directly to the menu without tearing down & reloading the engine.
-			if (C4Game::Active().IsPreLobbyInit() && AppState != C4AS_Quit && !fQuitMsgReceived &&
+			if (Game.IsPreLobbyInit() && AppState != C4AS_Quit && !fQuitMsgReceived &&
 			    !QuitAfterGame && !isEditor && C4Startup::GetIfLoaded())
 			{
-				if (!C4Startup::IsOpen() && NextMission.empty() && !C4Game::Active().ScenarioFilename.empty())
-					C4Startup::SetLastPlayedScenario(C4Game::Active().ScenarioFilename);
-				C4Game::Active().ClearPreLobbyInit();
+				if (!C4Startup::IsOpen() && NextMission.empty() && !Game.ScenarioFilename.empty())
+					C4Startup::SetLastPlayedScenario(Game.ScenarioFilename);
+				Game.ClearPreLobbyInit();
 				AppState = C4AS_Startup;
 				C4Startup::ResumeStartup();
 				break;
@@ -943,10 +943,10 @@ bool C4Application::GameTick()
 			LogF("Game initialization ms=%d", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
 		}
 		if (g_start_paused)
-			C4Game::Active().Pause();
+			Game.Pause();
 		if(C4Config::Active().Graphics.Windowed == 2 && FullScreenMode())
 		{
-			C4Application::Instance().SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, true);
+			SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, true);
 			SyncVideoMode();
 		}
 		if (!isEditor)
@@ -959,13 +959,13 @@ bool C4Application::GameTick()
 	}
 	case C4AS_AfterGame:
 		// remember played scenario so scenario selection can re-select it on return
-		if (NextMission.empty() && !C4Game::Active().ScenarioFilename.empty())
-			C4Startup::SetLastPlayedScenario(C4Game::Active().ScenarioFilename);
+		if (NextMission.empty() && !Game.ScenarioFilename.empty())
+			C4Startup::SetLastPlayedScenario(Game.ScenarioFilename);
 		// stop game
-		C4Game::Active().Clear();
+		Game.Clear();
 		if(C4Config::Active().Graphics.Windowed == 2 && NextMission.empty() && !isEditor)
 		{
-			C4Application::Instance().SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
+			SetVideoMode(GetConfigWidth(), GetConfigHeight(), C4Config::Active().Graphics.RefreshRate, C4Config::Active().Graphics.Monitor, false);
 			// apply the final window size before PreInit draws the startup screen
 			SyncVideoMode();
 		}
@@ -975,47 +975,46 @@ bool C4Application::GameTick()
 		// if a next mission is desired, set to start it
 		if (!NextMission.empty())
 		{
-			C4Game::Active().SetScenarioFilename(NextMission.c_str());
-			C4Game::Active().fLobby = C4Game::Active().NetworkActive;
-			C4Game::Active().fObserve = false;
+			Game.SetScenarioFilename(NextMission.c_str());
+			Game.fLobby = Game.NetworkActive;
+			Game.fObserve = false;
 			NextMission.clear();
 		}
 		break;
 	case C4AS_Game:
 		// Game
-		if (C4Game::Active().IsRunning)
-			sim_advanced = C4Game::Active().Execute();
+		if (Game.IsRunning)
+			sim_advanced = AdvanceGame();
 		if (digest_interval && sim_advanced)
 		{
-			const auto &game = C4Game::Active();
-			if (game.FrameCounter % digest_interval == 0 ||
-			    (QuitAfterFrames && game.FrameCounter >= QuitAfterFrames) ||
-			    (g_quit_on_gameover && game.GameOver))
-				LogStateDigest(game);
+			if (Game.FrameCounter % digest_interval == 0 ||
+			    (QuitAfterFrames && Game.FrameCounter >= QuitAfterFrames) ||
+			    (g_quit_on_gameover && Game.GameOver))
+				LogStateDigest(Game.Simulation);
 		}
 		C4DebugControl::Get().OnAfterGameTick();
-		if (C4Game::Active().IsRunning)
+		if (Game.IsRunning)
 			ProcessGameFrameDebugActions();
-		if (SaveAtFrame && C4Game::Active().IsRunning && C4Game::Active().FrameCounter >= SaveAtFrame)
+		if (SaveAtFrame && Game.IsRunning && Game.FrameCounter >= SaveAtFrame)
 		{
 			SaveAtFrame = 0;
 			SaveGameAtSyncPoint();
 		}
-		if (g_quit_on_gameover && C4Game::Active().GameOver)
+		if (g_quit_on_gameover && Game.GameOver)
 		{
 			C4ControlSyncCheck sync_check;
 			sync_check.Set();
-			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(C4Game::Active().FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}
-		if (QuitAfterFrames && C4Game::Active().IsRunning && C4Game::Active().FrameCounter >= QuitAfterFrames)
+		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
 		{
 			// Log the values the network compares to detect desyncs, so that
 			// tests can compare runs. Reading them does not change the game.
 			C4ControlSyncCheck sync_check;
 			sync_check.Set();
-			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(C4Game::Active().FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}

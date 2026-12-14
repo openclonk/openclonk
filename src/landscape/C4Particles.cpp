@@ -494,7 +494,8 @@ float C4ParticleValueProvider::Speed(C4Particle *forParticle)
 
 float C4ParticleValueProvider::Wind(C4Particle *forParticle)
 {
-	return startValue + (0.01f * speedFactor * C4Game::Active().Weather.GetWind((int)forParticle->positionX, (int)forParticle->positionY));
+	auto &game = C4Game::Active();
+	return startValue + (0.01f * speedFactor * game.Weather.GetWind(game.Landscape, (int)forParticle->positionX, (int)forParticle->positionY));
 }
 
 float C4ParticleValueProvider::Gravity(C4Particle *forParticle)
