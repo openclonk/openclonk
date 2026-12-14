@@ -313,8 +313,11 @@ try {
     trace.push("GRAPHICS engine GL readback wrote a 480 × 320 PNG");
   }
   if (process.env.OC_TEST_SCENARIO_LINKS === "1") {
-    async function startLink(target, requested, joinedPlayer) {
-      await target.goto(new URL(`?scenario=${encodeURIComponent(requested)}`, address).href);
+    async function startLink(target, requested, joinedPlayer, testPlayer = false) {
+      const link = new URL(address);
+      link.searchParams.set("scenario", requested);
+      if (testPlayer) link.searchParams.set("player", "test");
+      await target.goto(link.href);
       await target.waitForFunction(() => window.ocSmoke.ready || window.ocSmoke.exits.length ||
         document.querySelector("#status").dataset.state === "error", undefined, { timeout: 120_000 });
       const linked = await target.evaluate(() => window.ocSmoke);
@@ -340,6 +343,12 @@ try {
     assert.match(await freshTab.locator("#player").inputValue(), /\/Player\.ocp$/);
     assert.equal(await freshTab.evaluate(() => window.ocSmoke.ready), 1);
     await fresh.close();
+
+    await startLink(page, "Sandbox", "Test Player", true);
+    assert.equal(await page.locator("#storage-status").getAttribute("data-state"), "temporary");
+    assert.equal(await page.locator("#player option").count(), 1);
+    await page.locator("#end-game").click();
+    await page.locator('#status[data-state="exited"]').waitFor({ timeout: 45_000 });
 
     await startLink(page, "Tutorial01.ocs", "Web Smoke Player");
     assert.match(await page.locator("#scenario").inputValue(), /Tutorials\.ocf\/Tutorial01\.ocs$/);

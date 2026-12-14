@@ -13,12 +13,13 @@
   const connect = AudioNode.prototype.connect;
   const observed = new WeakSet();
 
-  // Observe SDL's filled buffer on its native Web Audio path to the destination.
+  // OpenAL connects a gain node to the destination. Only ScriptProcessorNode exposes PCM buffers.
   AudioNode.prototype.connect = function (destination, ...options) {
     const result = connect.call(this, destination, ...options);
-    if (this instanceof ScriptProcessorNode && destination === this.context.destination && !observed.has(this)) {
+    if (destination !== this.context.destination) return result;
+    if (!contexts.includes(this.context)) contexts.push(this.context);
+    if (this instanceof ScriptProcessorNode && !observed.has(this)) {
       observed.add(this);
-      contexts.push(this.context);
       this.addEventListener("audioprocess", ({ outputBuffer }) => {
         if (!capture || capture.frames >= outputBuffer.sampleRate * capture.seconds) return;
         const channels = outputBuffer.numberOfChannels;

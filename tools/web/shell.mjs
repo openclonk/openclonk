@@ -25,7 +25,8 @@ let skippedMusic = false;
 let startRequested = false;
 let readyMessage = "";
 let graphicsContextLost = false;
-let linkedScenarioName = new URL(location.href).searchParams.get("scenario");
+const launchParams = new URL(location.href).searchParams;
+let linkedScenarioName = launchParams.get("scenario");
 
 function setStatus(next, message) {
   state = next;
@@ -116,6 +117,8 @@ function showMenu() {
 // The menu only needs the engine's file system. The game files load behind it.
 async function boot() {
   if (loading) return;
+  const linkedPath = linkedScenarioPath(linkedScenarioName);
+  const testPlayer = Boolean(linkedPath) && launchParams.get("player") === "test";
   graphicsContextLost = false;
   byId("files").hidden = true;
   byId("launcher").hidden = linkedScenarioName !== null;
@@ -140,7 +143,7 @@ async function boot() {
     if (!instance.FS || typeof instance.callMain !== "function") {
       throw new Error("The engine must export FS and callMain.");
     }
-    const preparedStorage = await prepareStorage(instance, navigator.locks);
+    const preparedStorage = await prepareStorage(instance, navigator.locks, { temporary: testPlayer });
     if (signal.aborted) preparedStorage.close();
     signal.throwIfAborted();
 
@@ -166,7 +169,6 @@ async function boot() {
     return;
   }
 
-  const linkedPath = linkedScenarioPath(linkedScenarioName);
   readyMessage = linkedScenarioName !== null && !linkedPath
     ? "Unknown scenario in this link. Choose a scenario to start." : "Ready to play.";
   linkedScenarioName = null;
@@ -174,7 +176,7 @@ async function boot() {
   if (linkedPath) {
     scenario.value = linkedPath;
     if (!player.value) {
-      await addArchive(async () => ({ kind: "player", ...await createProfile("Player") }));
+      await addArchive(async () => ({ kind: "player", ...await createProfile(testPlayer ? "Test Player" : "Player") }));
     }
   }
   showMenu();

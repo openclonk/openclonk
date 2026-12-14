@@ -22,10 +22,15 @@ async function claimUserMount(locks) {
   });
 }
 
-export async function prepareStorage(module, locks) {
+export async function prepareStorage(module, locks, { temporary = false } = {}) {
   const fs = module.FS;
   fs.mkdirTree(USER_ROOT);
   fs.mkdirTree(TMP_ROOT);
+  if (temporary) {
+    // Keep the entire test session in memory, including crew, settings and saves.
+    fs.mkdirTree(SAVE_ROOT);
+    return { temporaryReason: "This link starts a fresh test player.", sync: null, close() {} };
+  }
   const backend = module.IDBFS ?? fs.filesystems?.IDBFS;
   let release;
   let mounted = false;
