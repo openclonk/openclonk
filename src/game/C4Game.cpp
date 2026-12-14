@@ -2340,9 +2340,6 @@ bool C4Game::ReloadDef(C4ID id)
 	// no need to sync back player files, though
 	Synchronize(false);
 
-	// SolidMasks might be updated
-	C4SolidMask::RemoveSolidMasks();
-
 	// reload def
 	C4Def *def = Definitions.ID2Def(id);
 	if (!def)
@@ -2366,7 +2363,9 @@ bool C4Game::ReloadDef(C4ID id)
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 
-	// Reload def
+	// Early failures above must leave collision masks in the landscape.
+	// Both outcomes of Reload restore them after the graphics update.
+	C4SolidMask::RemoveSolidMasks();
 	bool reload_succeeded;
 	if (MakeDefLoader(*this).Reload(*def))
 	{

@@ -123,6 +123,16 @@ def run(build, root, mode):
                 return result == live[0];
             """.replace("QUERY", query)
             assert ctl("eval", code)["value"], query
+        # Missing definitions must leave existing landscape collision masks intact.
+        mask = """
+            ClearFreeRect(70, 70, 60, 60);
+            if (GBackSolid(97, 98)) return false;
+            CreateObject(MovingBrick, 100, 100);
+            return GBackSolid(97, 98);
+        """
+        assert ctl("eval", mask)["value"]
+        assert not ctl("reload", "MissingInspectionDef", "--kind", "def", expected=1)["ok"]
+        assert ctl("eval", "GBackSolid(97, 98)")["value"], "failed reload removed a live mask"
         # A live mesh must keep its material when its definition is replaced in place.
         number = ctl("eval", "CreateObject(Lorry, 100, 100)->ObjectNumber()")["value"]
         material_query = f"Object({number})->GetMeshMaterial(0)"
