@@ -1053,26 +1053,6 @@ void StdMeshInstanceAnimationNode::DenumeratePointers()
 	if(value_provider) value_provider->DenumeratePointers();
 }
 
-void StdMeshInstanceAnimationNode::ClearPointers(class C4Object* pObj)
-{
-	StdMeshInstance::SerializableValueProvider* value_provider = nullptr;
-	switch(Type)
-	{
-	case LeafNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(Leaf.Position.get());
-		break;
-	case CustomNode:
-		value_provider = nullptr;
-		break;
-	case LinearInterpolationNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(LinearInterpolation.Weight.get());
-		// non-recursive, StdMeshInstance::ClearPointers walks over all nodes
-		break;
-	}
-
-	if(value_provider) value_provider->ClearPointers(pObj);
-}
-
 StdMeshInstance::AttachedMesh::AttachedMesh() = default;
 
 StdMeshInstance::AttachedMesh::AttachedMesh(unsigned int number, StdMeshInstance* parent, StdMeshInstance* child, bool own_child, std::unique_ptr<Denumerator> denumerator,
@@ -1846,10 +1826,6 @@ void StdMeshInstance::DenumeratePointers()
 
 void StdMeshInstance::ClearPointers(class C4Object* pObj)
 {
-	for(auto & AnimationNode : AnimationNodes)
-		if(AnimationNode)
-			AnimationNode->ClearPointers(pObj);
-
 	std::vector<unsigned int> Removal;
 	for(auto & i : AttachChildren)
 		if(!i->ClearPointers(pObj))

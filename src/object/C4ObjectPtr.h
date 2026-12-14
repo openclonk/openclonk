@@ -18,6 +18,8 @@
 #ifndef INC_C4ObjectPtr
 #define INC_C4ObjectPtr
 
+#include "object/C4ObjectHandle.h"
+
 // An enumerable C4Object pointer
 class C4ObjectPtr
 {
@@ -29,13 +31,7 @@ public:
 
 	C4ObjectPtr() = default;
 
-	C4ObjectPtr(C4Object* pObj)
-#ifndef NDEBUG
-			: fDenumerated(true)
-#endif
-	{
-		data.ptr = pObj;
-	}
+	C4ObjectPtr(C4Object *object) { Set(object); }
 
 	void CompileFunc(StdCompiler* pComp);
 	void DenumeratePointers();
@@ -51,7 +47,7 @@ public:
 #ifndef NDEBUG
 		fDenumerated = true;
 #endif
-		data.ptr = object;
+		Set(object);
 		return *this;
 	}
 
@@ -59,7 +55,8 @@ public:
 	C4Object* operator->() const { assert(fDenumerated); return data.ptr; }
 	operator C4Object*() const { assert(fDenumerated); return data.ptr; }
 
-protected:
+private:
+	void Set(C4Object *object);
 #ifndef NDEBUG
 	bool fDenumerated{true};
 #endif
@@ -69,6 +66,24 @@ protected:
 		C4Object* ptr{nullptr};
 		intptr_t nptr; // needs to have same size as ptr for operator== to work when enumerated
 	} data;
+};
+
+// A non-owning runtime handle with the same numbered savegame representation
+// as C4ObjectPtr. Resolve only after the object list has been loaded.
+class C4ObjectRef
+{
+	C4ObjectHandle handle;
+	int32_t pendingNumber{0};
+
+public:
+	C4ObjectRef() = default;
+	explicit C4ObjectRef(C4Object *object) { *this = object; }
+	C4ObjectRef &operator=(C4Object *object);
+	C4Object *Get() const { return handle.Get(); }
+	C4Object *operator->() const { return Get(); }
+	operator C4Object *() const { return Get(); }
+	void CompileFunc(StdCompiler *compiler);
+	void DenumeratePointers();
 };
 
 #endif

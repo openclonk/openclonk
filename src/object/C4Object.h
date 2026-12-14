@@ -224,6 +224,10 @@ public:
 	int32_t RemovalDelay; // NoSave //
 	bool Unsorted; // NoSave //
 	bool Initializing; // NoSave //
+private:
+	friend class C4ObjectPtr;
+	bool mayHaveDirectReferences{false}; // NoSave, conservative for the entire lifetime
+public:
 
 	// --- NoSave: client-only presentation state (must never affect simulation or sync) ---
 	C4Facet TopFace; // NoSave //

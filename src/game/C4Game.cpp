@@ -1124,7 +1124,16 @@ void C4Game::ClearPointers(C4Object * obj)
 		Messages.ClearPointers(obj);
 		obj->handles.Invalidate();
 	}
-	ClearObjectPtrs(obj);
+	// Command ownership is local, independent of other objects' references.
+	for (C4Command *command = obj->Command; command; command = command->Next)
+		command->cObj = nullptr;
+
+	// AssignRemoval clears all C4Values (including effect command targets)
+	// before reaching here. Direct targets in actions, layers, meshes and
+	// overlays are C4ObjectPtrs. Keep the full sweep for live objects, e.g.
+	// deactivation and section cleanup, and for outstanding containment.
+	if (obj->Status || obj->mayHaveDirectReferences || obj->Contained || obj->Contents.First)
+		ClearObjectPtrs(obj);
 	C4Application::Instance().SoundSystem.ClearPointers(obj);
 	Players.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);

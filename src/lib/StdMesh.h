@@ -362,7 +362,6 @@ public:
 
 	void CompileFunc(StdCompiler* pComp, const StdMesh *Mesh);
 	void DenumeratePointers();
-	void ClearPointers(class C4Object* pObj);
 
 protected:
 	int Slot;
@@ -479,7 +478,6 @@ public:
 
 		virtual void CompileFunc(StdCompiler* pComp);
 		virtual void DenumeratePointers() {}
-		virtual void ClearPointers(class C4Object* pObj) {}
 	};
 
 	class AttachedMesh

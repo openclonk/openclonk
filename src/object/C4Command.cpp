@@ -1309,33 +1309,6 @@ void C4Command::Put() // Notice: Put command is currently using Ty as an interna
 
 }
 
-C4CommandTarget &C4CommandTarget::operator=(C4Object *object)
-{
-	handle = object ? object->GetHandle() : C4ObjectHandle{};
-	return *this;
-}
-
-void C4CommandTarget::CompileFunc(StdCompiler *compiler)
-{
-	if (compiler->isDeserializer())
-	{
-		handle = {};
-		pending.CompileFunc(compiler);
-	}
-	else
-	{
-		C4ObjectPtr target(handle.Get());
-		target.CompileFunc(compiler);
-	}
-}
-
-void C4CommandTarget::DenumeratePointers()
-{
-	pending.DenumeratePointers();
-	*this = static_cast<C4Object *>(pending);
-	pending = nullptr;
-}
-
 void C4Command::Execute()
 {
 

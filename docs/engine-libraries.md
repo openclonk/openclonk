@@ -44,11 +44,22 @@ without pointer clearing preserves handles. Object teardown and deserialization
 also invalidate the token. The drag image and the drag source may be different
 objects. Losing the image alone leaves the drag in progress.
 
-Commands bind both targets to handles. The command owner is still a direct
-pointer because the object owns its stack. Clearing that object detaches its
-own commands. Other stacks and menu items need no visit. During loading,
-`C4CommandTarget` holds the existing numbered reference until all objects
-are available. The savegame test exercises both targets across this transition.
+Commands and mesh animation providers use `C4ObjectRef`. During loading it
+holds the saved object number until all objects are available, then binds a
+handle. Each animation update resolves its source once. The command owner is
+still a direct pointer because the object owns its stack. Clearing that object
+detaches its own commands. Other stacks and animation nodes need no visit.
+
+Direct references that still require a sweep use `C4ObjectPtr`. Assigning or
+restoring one marks the target for its entire lifetime. Copies share the same
+already marked target. Clearing the mark on reassignment would be unsafe
+because another pointer could still refer to that object.
+
+After `AssignRemoval` clears script references, including effect command
+targets, an unmarked object with no containment links can skip the sweep of
+active and inactive objects. Live objects, including those being deactivated,
+keep the full cleanup path. When adding a new reference, use a handle or ensure
+the target is marked before relying on the sweep. The marker is never saved.
 
 Keep explicit cleanup when removal has side effects such as cancelling a drag.
 Use the existing numbered references for savegames and the existing script

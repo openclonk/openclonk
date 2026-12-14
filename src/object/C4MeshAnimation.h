@@ -86,9 +86,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	int32_t Length{0};
@@ -103,9 +102,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	int32_t Length{0};
@@ -120,9 +118,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 };
@@ -136,9 +133,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	int32_t Length{0};
@@ -153,9 +149,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	int32_t Length{0};
@@ -170,9 +165,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	int32_t Length{0};
@@ -187,9 +181,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real MaxXDir;
@@ -204,9 +197,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real MaxYDir;
@@ -221,9 +213,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real MinRDir;
@@ -239,9 +230,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real MinRDir;
@@ -257,9 +247,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real Offset;
@@ -274,9 +263,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real Offset;
@@ -291,9 +279,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real Offset;
@@ -308,9 +295,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 	C4Real Begin;
 	C4Real End;
 	C4Real Offset;
@@ -325,9 +311,8 @@ public:
 
 	void CompileFunc(StdCompiler* pComp) override;
 	void DenumeratePointers() override { Object.DenumeratePointers(); }
-	void ClearPointers(C4Object* pObj) override { if(Object == pObj) Object = nullptr; }
 private:
-	C4ObjectPtr Object;
+	C4ObjectRef Object;
 };
 
 // Reference another value (which is convertible to C4Real), and optionally scale it

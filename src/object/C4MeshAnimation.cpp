@@ -223,9 +223,10 @@ C4ValueProviderX::C4ValueProviderX(C4Object* object, C4Real pos, C4Real begin, C
 bool C4ValueProviderX::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value += (End - Begin) * (Object->xdir) / Length;
+	Value += (End - Begin) * (object->xdir) / Length;
 
 	if (End > Begin)
 	{
@@ -267,9 +268,10 @@ C4ValueProviderY::C4ValueProviderY(C4Object* object, C4Real pos, C4Real begin, C
 bool C4ValueProviderY::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value += (End - Begin) * (Object->ydir) / Length;
+	Value += (End - Begin) * (object->ydir) / Length;
 
 	if (End > Begin)
 	{
@@ -311,9 +313,10 @@ C4ValueProviderR::C4ValueProviderR(C4Object* object, C4Real begin, C4Real end):
 bool C4ValueProviderR::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	C4Real r = Object->GetFixedR();
+	C4Real r = object->GetFixedR();
 	if(r < 0) r += 360;
 
 	Value = Begin + (End - Begin) * r / 360;
@@ -340,17 +343,18 @@ C4ValueProviderAbsX::C4ValueProviderAbsX(C4Object* object, C4Real pos, C4Real be
 bool C4ValueProviderAbsX::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
 	C4Real dist;
-	if(Object->xdir > itofix(100) || Object->ydir > itofix(100))
-		dist = itofix(Distance(0, 0, fixtoi(Object->xdir), fixtoi(Object->ydir)));
-	else if(Object->xdir > itofix(1) || Object->ydir > itofix(1))
-		dist = itofix(Distance(0, 0, fixtoi(Object->xdir, 256), fixtoi(Object->ydir, 256)), 16);
+	if(object->xdir > itofix(100) || object->ydir > itofix(100))
+		dist = itofix(Distance(0, 0, fixtoi(object->xdir), fixtoi(object->ydir)));
+	else if(object->xdir > itofix(1) || object->ydir > itofix(1))
+		dist = itofix(Distance(0, 0, fixtoi(object->xdir, 256), fixtoi(object->ydir, 256)), 16);
 	else
-		dist = itofix(Distance(0, 0, fixtoi(Object->xdir, 16384), fixtoi(Object->ydir, 16384)), 128);
+		dist = itofix(Distance(0, 0, fixtoi(object->xdir, 16384), fixtoi(object->ydir, 16384)), 128);
 
-	Value += (End - Begin) * Abs(Object->xdir) / Length;
+	Value += (End - Begin) * Abs(object->xdir) / Length;
 
 	assert( (End >= Begin && Value >= Begin) || (End <= Begin && Value <= Begin));
 	while ( (End > Begin && Value > End) || (End < Begin && Value < End))
@@ -381,9 +385,10 @@ C4ValueProviderAbsY::C4ValueProviderAbsY(C4Object* object, C4Real pos, C4Real be
 bool C4ValueProviderAbsY::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value += (End - Begin) * Abs(Object->ydir) / Length;
+	Value += (End - Begin) * Abs(object->ydir) / Length;
 
 	assert( (End >= Begin && Value >= Begin) || (End <= Begin && Value <= Begin));
 	while ( (End > Begin && Value > End) || (End < Begin && Value < End))
@@ -414,18 +419,19 @@ C4ValueProviderDist::C4ValueProviderDist(C4Object* object, C4Real pos, C4Real be
 bool C4ValueProviderDist::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
 	// The following computes sqrt(xdir**2 + ydir**2), and it attempts to
 	// do so without involving floating point numbers, and at the same
 	// time cover a large range of xdir and ydir.
 	C4Real dist;
-	if(Object->xdir > itofix(256) || Object->ydir > itofix(256))
-		dist = itofix(Distance(0, 0, fixtoi(Object->xdir), fixtoi(Object->ydir)));
-	else if(Object->xdir > itofix(1) || Object->ydir > itofix(1))
-		dist = itofix(Distance(0, 0, fixtoi(Object->xdir, 256), fixtoi(Object->ydir, 256)), 256);
+	if(object->xdir > itofix(256) || object->ydir > itofix(256))
+		dist = itofix(Distance(0, 0, fixtoi(object->xdir), fixtoi(object->ydir)));
+	else if(object->xdir > itofix(1) || object->ydir > itofix(1))
+		dist = itofix(Distance(0, 0, fixtoi(object->xdir, 256), fixtoi(object->ydir, 256)), 256);
 	else
-		dist = itofix(Distance(0, 0, fixtoi(Object->xdir, 65536), fixtoi(Object->ydir, 65536)), 65536);
+		dist = itofix(Distance(0, 0, fixtoi(object->xdir, 65536), fixtoi(object->ydir, 65536)), 65536);
 
 	Value += (End - Begin) * dist / Length;
 
@@ -458,9 +464,10 @@ C4ValueProviderXDir::C4ValueProviderXDir(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderXDir::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value = Begin + (End - Begin) * std::min<C4Real>(Abs(Object->xdir/MaxXDir), itofix(1));
+	Value = Begin + (End - Begin) * std::min<C4Real>(Abs(object->xdir/MaxXDir), itofix(1));
 	return true;
 }
 
@@ -486,9 +493,10 @@ C4ValueProviderYDir::C4ValueProviderYDir(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderYDir::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value = Begin + (End - Begin) * std::min<C4Real>(Abs(Object->ydir/MaxYDir), itofix(1));
+	Value = Begin + (End - Begin) * std::min<C4Real>(Abs(object->ydir/MaxYDir), itofix(1));
 	return true;
 }
 
@@ -514,9 +522,10 @@ C4ValueProviderRDir::C4ValueProviderRDir(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderRDir::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	C4Real val = (Object->rdir - MinRDir) / (MaxRDir - MinRDir);
+	C4Real val = (object->rdir - MinRDir) / (MaxRDir - MinRDir);
 
 	Value = Begin + (End - Begin) * Clamp<C4Real>(val, itofix(0), itofix(1));
 	return true;
@@ -544,9 +553,10 @@ C4ValueProviderAbsRDir::C4ValueProviderAbsRDir(C4Object* object, C4Real begin, C
 bool C4ValueProviderAbsRDir::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	C4Real val = (Abs(Object->rdir) - MinRDir) / (MaxRDir - MinRDir);
+	C4Real val = (Abs(object->rdir) - MinRDir) / (MaxRDir - MinRDir);
 
 	Value = Begin + (End - Begin) * Clamp<C4Real>(val, itofix(0), itofix(1));
 	return true;
@@ -574,9 +584,10 @@ C4ValueProviderCosR::C4ValueProviderCosR(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderCosR::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value = Begin + (End - Begin) * Cos(Object->GetFixedR() + Offset);
+	Value = Begin + (End - Begin) * Cos(object->GetFixedR() + Offset);
 	return true;
 }
 
@@ -602,9 +613,10 @@ C4ValueProviderSinR::C4ValueProviderSinR(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderSinR::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	Value = Begin + (End - Begin) * Sin(Object->GetFixedR() + Offset);
+	Value = Begin + (End - Begin) * Sin(object->GetFixedR() + Offset);
 	return true;
 }
 
@@ -630,12 +642,13 @@ C4ValueProviderCosV::C4ValueProviderCosV(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderCosV::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
 	// TODO: Maybe we can optimize this by using cos(r) = x/sqrt(x*x+y*y), sin(r)=y/sqrt(x*x+y*y)
 	// plus addition theorems for sin or cos.
 
-	int angle = Angle(0, 0, fixtoi(Object->xdir, 256), fixtoi(Object->ydir, 256));
+	int angle = Angle(0, 0, fixtoi(object->xdir, 256), fixtoi(object->ydir, 256));
 	Value = Begin + (End - Begin) * Cos(itofix(angle) + Offset);
 	return true;
 }
@@ -662,12 +675,13 @@ C4ValueProviderSinV::C4ValueProviderSinV(C4Object* object, C4Real begin, C4Real 
 bool C4ValueProviderSinV::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
 	// TODO: Maybe we can optimize this by using cos(r) = x/sqrt(x*x+y*y), sin(r)=y/sqrt(x*x+y*y),
 	// plus addition theorems for sin or cos.
 
-	int angle = Angle(0, 0, fixtoi(Object->xdir, 256), fixtoi(Object->ydir, 256));
+	int angle = Angle(0, 0, fixtoi(object->xdir, 256), fixtoi(object->ydir, 256));
 	Value = Begin + (End - Begin) * Sin(itofix(angle) + Offset);
 	return true;
 }
@@ -693,10 +707,11 @@ C4ValueProviderAction::C4ValueProviderAction(C4Object* object):
 bool C4ValueProviderAction::Execute()
 {
 	// Object might have been removed
-	if(!Object) return false;
+	auto *object = Object.Get();
+	if (!object) return false;
 
-	const C4Action& Action = Object->Action;
-	C4PropList* pActionDef = Object->GetAction();
+	const C4Action& Action = object->Action;
+	C4PropList* pActionDef = object->GetAction();
 
 	// TODO: We could cache these...
 	const StdMeshAnimation* animation = Action.Animation->GetAnimation();

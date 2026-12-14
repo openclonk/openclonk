@@ -836,11 +836,6 @@ void C4Object::ClearPointers(C4Object *pObj)
 	// Action targets
 	if (Action.Target==pObj) Action.Target=nullptr;
 	if (Action.Target2==pObj) Action.Target2=nullptr;
-	// Only the owner can occur as cObj. Other commands observe their targets
-	// through handles, including commands currently executing script callbacks.
-	if (this == pObj)
-		for (C4Command *command = Command; command; command = command->Next)
-			command->cObj = nullptr;
 	// Layer
 	if (Layer==pObj) Layer=nullptr;
 	// gfx overlays

@@ -152,8 +152,8 @@ def run(server, seed, length, frame, end=None):
 		shutil.rmtree(userdata, ignore_errors=True)
 
 
-def check_command_targets(server):
-	"""Both targets must survive loading and expire independently of each other."""
+def check_object_references(server):
+	"""Exercise both handle-backed and direct references across a save/load."""
 	userdata = make_userdata()
 	try:
 		player = make_player(userdata)
@@ -181,6 +181,34 @@ def check_command_targets(server):
 		          'item = box->CreateContents(Rock); box.RejectContents = box.RemoveObject; '
 		          'owner->SetCommand("Get", item); owner->ExecuteCommand(); '
 		          'if (box || owner || item) return; Log("Command callbacks verified")\n')
+		# Use different objects for the mesh and the rotation source, so the mesh
+		# must stop its animation when only the source is removed.
+		setup += ('f12:script:var mesh = CreateObject(Clonk, 100, 100), source = CreateObject(Rock, 120, 100); '
+		          'mesh.mesh_probe = true; source.source_probe = true; '
+		          'mesh->PlayAnimation("CloseEyes", 99, source->Anim_R(0, 100), Anim_Const(1000))\n'
+		          'f13:script:var obj = CreateObject(Rock, 100, 100); obj.direct_probe = true; '
+		          'obj->SetActionTargets(CreateObject(Rock, 110, 110), CreateObject(Rock, 120, 110)); '
+		          'obj->SetObjectLayer(CreateObject(Rock, 90, 90))\n')
+		check += ('f37:script:var mesh = FindObject(Find_Property("mesh_probe")); '
+		          'if (mesh->GetRootAnimation(99) == nil) return; '
+		          'FindObject(Find_Property("source_probe"))->RemoveObject(); Log("Mesh source removed")\n'
+		          'f38:script:var obj = FindObject(Find_Property("direct_probe")); '
+		          'var a = obj->GetActionTarget(0), b = obj->GetActionTarget(1), layer = obj->GetObjectLayer(); '
+		          'if (!a || !b || !layer) return; a->RemoveObject(); '
+		          'if (obj->GetActionTarget(0) || obj->GetActionTarget(1) != b) return; '
+		          'b->RemoveObject(); layer->RemoveObject(); '
+		          'if (!obj->GetActionTarget(1) && !obj->GetObjectLayer()) Log("Direct references cleared")\n'
+		          'f42:script:var mesh = FindObject(Find_Property("mesh_probe")); '
+		          'if (mesh->GetRootAnimation(99) == nil) Log("Mesh animation stopped")\n')
+		# Attachments and graphics overlays require immediate cleanup on the
+		# observing object even when the removed object has no references left.
+		check += ('f43:script:var owner = CreateObject(Rock, 100, 100), source = CreateObject(Rock, 120, 110); '
+		          'if (!owner->SetGraphics(nil, nil, 7, GFXOV_MODE_Object, nil, 0, source)) return; '
+		          'if (owner->GetUnusedOverlayID(7) == 7) return; source->RemoveObject(); '
+		          'if (owner->GetUnusedOverlayID(7) == 7) Log("Overlay removed")\n'
+		          'f44:script:var parent = CreateObject(Clonk, 100, 100), child = CreateObject(Clonk, 110, 110); '
+		          'var id = parent->AttachMesh(child, "Master", "Master"); if (id == nil) return; '
+		          'child->RemoveObject(); if (!parent->DetachMesh(id)) Log("Mesh detached")\n')
 		args = ['--seed=42', '--quit-after-frames=45', '--debug-actions=@' + actions]
 		for name, script, extra in [
 			('commands-saving', setup + check, ['--save-at-frame=30:' + save, SCENARIO]),
@@ -190,10 +218,16 @@ def check_command_targets(server):
 				f.write(script)
 			text = run_server(server, userdata, args + extra + [player], name)
 			marker = 'Saved game at frame 30' if name == 'commands-saving' else 'Game resumed'
-			verified = re.findall(r'^(?:\[[\d:]+\] )?Command (references|callbacks) verified$', text, re.M)
-			if marker not in text or ERROR_LINE.search(text) or verified != ['references', 'callbacks']:
-				raise SystemExit(name + ' failed\n' + text[-2000:])
-		print('Command targets survived save/load and expired independently - ok')
+			lines = {re.sub(r'^\[[\d:]+\] ', '', line) for line in text.splitlines()}
+			expected = {'Command references verified', 'Command callbacks verified',
+			            'Mesh source removed', 'Direct references cleared', 'Mesh animation stopped',
+			            'Overlay removed', 'Mesh detached'}
+			missing = expected - lines
+			if marker not in text:
+				missing.add(marker)
+			if missing or ERROR_LINE.search(text):
+				raise SystemExit(f'{name} failed, missing {sorted(missing)}\n' + text[-2000:])
+		print('Command, action, layer and mesh references across save/load - ok')
 	finally:
 		shutil.rmtree(userdata, ignore_errors=True)
 
@@ -219,7 +253,7 @@ def main():
 			for label, text in logs:
 				print('\n===== %s: end of log =====\n%s' % (label, text[-3000:]))
 	if not any(not arg.startswith('--') for arg in args):
-		check_command_targets(server)
+		check_object_references(server)
 	print('%.0fs' % (time.time() - start))
 	sys.exit(1 if failed else 0)
 
