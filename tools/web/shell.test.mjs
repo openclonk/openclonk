@@ -190,6 +190,18 @@ test("launch passes an absolute scenario or save and profile as separate CLI arg
   assert.throws(() => launchArguments(scenario, "/oc/user/other/Invalid.ocp"));
 });
 
+test("test sessions create only in-memory directories without locking or mounting browser data", async () => {
+  const directories = [];
+  const FS = { mkdirTree: (path) => directories.push(path) };
+  const storage = await prepareStorage({ FS, IDBFS: {} }, {
+    request: () => assert.fail("test session requested a storage lock"),
+  }, { temporary: true });
+  assert.deepEqual(directories, ["/oc/user", "/oc/tmp", "/oc/user/Savegames.ocf"]);
+  assert.match(storage.temporaryReason, /test player/);
+  assert.equal(storage.sync, null);
+  storage.close();
+});
+
 test("persistent storage populates before launch and falls back on denied access", async () => {
   const calls = [];
   const fs = {

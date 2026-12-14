@@ -20,6 +20,8 @@ For a local run, serve the staged directory and open `http://127.0.0.1:8000/`. L
 
 Add `?scenario=Tutorial01` or `?scenario=Sandbox` to open a fresh game directly. Use the bundled scenario filename with or without `.ocs`. The launcher uses the first available player profile or creates `Player` if none exists. If the browser holds audio until a user gesture, click **Enable sound** or the game canvas.
 
+Use `?scenario=Sandbox&player=test` to start with a fresh **Test Player** every time. The session runs in memory without reading or changing saved profiles, settings or games. Download anything you want to keep before reloading. The player option only applies to valid bundled scenario links.
+
 ```powershell
 python -m http.server 8000 --bind 127.0.0.1 --directory out/wasm/web
 ```
