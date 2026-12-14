@@ -136,7 +136,7 @@ private func OnLineChange()
 		OnLineBreak();
 		RemoveObject();
 	}
-	else if (this.LineSections && GetLength(this.LineSections) && this.LineSections[-1][1] > length)
+	else if (this.LineSections && GetLength(this.LineSections) && this.LineSections[-1][1] + LineSectionOffset > length)
 	{
 		var shortened = ShiftLiquidSections(0, length);
 		for (var i = GetLength(shortened) - 1; i >= 0; --i)
@@ -160,11 +160,12 @@ private func ClearLiquidFlow()
 {
 	if (this.LineSections)
 		for (var section in this.LineSections)
-			SpillLiquidSection(section, (section[0] + section[1]) / 2);
+			SpillLiquidSection(section, section[0] + LineSectionOffset + (section[1] - section[0]) / 2);
 	if (displaced_liquid)
 		for (var section in displaced_liquid)
 			SpillLiquidSection(section, GetPipeLength());
 	this.LineSections = nil;
+	LineSectionOffset = 0;
 	displaced_liquid = nil;
 	this.LineReverse = false;
 	flow_material = nil;
@@ -220,13 +221,14 @@ public func TransportLiquidFlow(object from, int step, array incoming)
 	{
 		if (this.LineSections)
 		{
-			var reversed = [];
+			var reversed = [], end = length - LineSectionOffset;
 			for (var i = GetLength(this.LineSections) - 1; i >= 0; --i)
 			{
 				var section = this.LineSections[i];
-				PushBack(reversed, [length - section[1], length - section[0], section[2], section[3], length - section[4], section[5]]);
+				PushBack(reversed, [end - section[1], end - section[0], section[2], section[3], end - section[4], section[5]]);
 			}
 			this.LineSections = reversed;
+			LineSectionOffset = 0;
 		}
 		this.LineReverse = reverse;
 		// The old outlet is now the inlet. Push its backlog through the hose
@@ -277,6 +279,10 @@ private func PrependLiquidSection(array section)
 {
 	var material = section[5];
 	if (!material) return;
+	// Incoming coordinates are absolute. Store runs relative to the moving origin.
+	section[0] -= LineSectionOffset;
+	section[1] -= LineSectionOffset;
+	section[4] -= LineSectionOffset;
 	var sections = this.LineSections ?? [];
 	var first = sections[0];
 	if (first && first[0] == section[1] && first[5] == material)
@@ -300,22 +306,46 @@ private func ShiftLiquidSections(int shift, int length)
 	var outgoing = [];
 	var sections = this.LineSections;
 	if (!sections) return outgoing;
-	var count = 0;
-	for (var section in sections)
+	// Only the ordered suffix crossing the outlet needs to be touched.
+	LineSectionOffset += shift;
+	var limit = length - LineSectionOffset;
+	var count = GetLength(sections);
+	while (count)
 	{
+		var section = sections[count - 1];
 		// Visual-only sections from older saves carry no liquid.
-		if (!section[5]) continue;
-		var start = section[0] + shift, end = section[1] + shift, origin = section[4] + shift;
-		if (end > length)
-			PushBack(outgoing, [Max(0, start - length), end - length, nil, nil, origin - length, section[5]]);
-		if (start >= length) continue;
-		section[0] = start;
-		section[1] = Min(end, length);
-		section[4] = origin;
-		sections[count++] = section;
+		if (!section[5]) { --count; continue; }
+		if (section[1] <= limit) break;
+		var excess = [Max(0, section[0] - limit), section[1] - limit, nil, nil, section[4] - limit, section[5]];
+		if (!GetLength(outgoing)) outgoing[0] = excess;
+		else PushFront(outgoing, excess);
+		if (section[0] < limit)
+		{
+			section[1] = limit;
+			break;
+		}
+		--count;
 	}
-	SetLength(sections, count);
-	if (!count) this.LineSections = nil;
+	if (!count)
+	{
+		this.LineSections = nil;
+		LineSectionOffset = 0;
+	}
+	else
+	{
+		if (count < GetLength(sections)) SetLength(sections, count);
+		// Bound relative coordinates even if the pump runs indefinitely.
+		if (LineSectionOffset >= 1000000)
+		{
+			for (var section in sections)
+			{
+				section[0] += LineSectionOffset;
+				section[1] += LineSectionOffset;
+				section[4] += LineSectionOffset;
+			}
+			LineSectionOffset = 0;
+		}
+	}
 	return outgoing;
 }
 
@@ -373,6 +403,7 @@ local LineTexture = "";
 local LineWidth = [3, 6];
 local LineReverse = false;
 local LineSections;
+local LineSectionOffset = 0;
 
 // The optional second entry tints the named graphics.
 local LiquidHoseStyles = {

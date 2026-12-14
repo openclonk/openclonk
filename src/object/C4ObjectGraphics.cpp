@@ -724,16 +724,17 @@ void DrawTexturedLine(C4Object &line, C4TargetFacet &cgo, C4Surface &base, uint3
 
 	C4Value sections_value;
 	line.GetProperty(P_LineSections, &sections_value);
+	const double offset = line.GetPropertyInt(P_LineSectionOffset);
 	std::vector<TexturedLineSection> filled;
 	if (const auto *sections = sections_value.getArray())
 		for (int i = 0; i < sections->GetSize(); ++i)
 		{
 			const auto *section = sections->GetItem(i).getArray();
 			if (!section || section->GetSize() < 3) continue;
-			const float requested_start = section->GetItem(0).getInt();
+			const float requested_start = offset + section->GetItem(0).getInt();
 			const float start = std::max(requested_start, filled.empty() ? 0.0f : filled.back().end);
 			if (start >= total) break;
-			const float end = std::min<float>(section->GetItem(1).getInt(), total);
+			const float end = std::min<float>(offset + section->GetItem(1).getInt(), total);
 			const auto *name = section->GetItem(2).getStr();
 			if (!name || end <= start) continue;
 			auto *graphics = line.Def->Graphics.Get(name->GetCStr());
@@ -742,7 +743,7 @@ void DrawTexturedLine(C4Object &line, C4TargetFacet &cgo, C4Surface &base, uint3
 			const auto &modulation = section->GetItem(3);
 			const uint32_t color = modulation.GetType() == C4V_Nil ? 0xffffffff : modulation.getInt();
 			const auto &phase = section->GetItem(4);
-			const double texture_origin = phase.GetType() == C4V_Nil ? static_cast<double>(requested_start) : phase.getInt();
+			const double texture_origin = phase.GetType() == C4V_Nil ? static_cast<double>(requested_start) : offset + phase.getInt();
 			filled.push_back({start, end, texture_origin, surface, color});
 		}
 	const auto draw_empty_until = [&](float end)

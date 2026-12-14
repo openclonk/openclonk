@@ -628,6 +628,39 @@ global func Test7_Execute()
 	return passed;
 }
 
+global func Test8_OnStart(int plr) { return true; }
+global func Test8_Execute()
+{
+	Log("Rebasing a long-running hose preserves gaps, texture origins and overflow");
+	var kit = CreateObject(Pipe, 25, 30);
+	var other = CreateObject(Pipe, 125, 30);
+	var line = kit->CreateLine(other);
+	line->SetVertexXY(0, 25, 30);
+	line->SetVertexXY(1, 125, 30);
+	// Start one pump step before rebasing, with a gap between the liquids.
+	line->TransportLiquidFlow(kit, 100, [[0, 30, nil, nil, 0, "Oil"], [40, 100, nil, nil, 40, "Water"]]);
+	line.LineSectionOffset = 999995;
+	for (var section in line.LineSections)
+	{
+		section[0] -= line.LineSectionOffset;
+		section[1] -= line.LineSectionOffset;
+		section[4] -= line.LineSectionOffset;
+	}
+	var output = line->TransportLiquidFlow(kit, 5, [[0, 5, nil, nil, 0, "Oil"]]);
+	var passed = doTest("Offset after rebasing is %d, expected %d.", line.LineSectionOffset, 0);
+	passed &= doTest("Merged oil ends at %d, expected %d.", line.LineSections[0][1], 35);
+	passed &= doTest("Water starts at %d, expected %d.", line.LineSections[1][0], 45);
+	passed &= doTest("Water texture starts at %d, expected %d.", line.LineSections[1][4], 45);
+	passed &= doTest("Outgoing water amount is %d, expected %d.", output[0][1] - output[0][0], 5);
+	line->TransportLiquidFlow(kit, 100, []);
+	passed &= doTest("Empty hose offset is %d, expected %d.", line.LineSectionOffset, 0);
+	line->RemoveObject();
+	kit->RemoveObject();
+	other->RemoveObject();
+	if (!passed) FatalError("Hose offset regression");
+	return passed;
+}
+
 // Deactivated: for some reason the (inherited) stacking function returns false
 global func Test6_deactivated_OnStart(int plr){ return true;}
 global func Test6_deactivated_OnFinished(){ return; }

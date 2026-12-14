@@ -321,6 +321,7 @@ enum C4PropertyName
 	P_LineColors,
 	P_LineTexture,
 	P_LineSections,
+	P_LineSectionOffset,
 	P_LineReverse,
 	P_LineAttach,
 	P_PictureTransformation,
