@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -23,9 +24,9 @@ local ActMap = {
 def run(build, root, mode):
     session = str(root / "session")
 
-    def ctl(*args, expected=0):
+    def ctl(*args, expected=0, stdin=None):
         result = subprocess.run([sys.executable, CTL, "--session", session, *args],
-                                capture_output=True, text=True, timeout=60)
+                                stdin=stdin, capture_output=True, text=True, timeout=60)
         if result.returncode != expected:
             raise RuntimeError(f"{args} returned {result.returncode}\n{result.stdout}\n{result.stderr}")
         return json.loads(result.stdout)
@@ -66,8 +67,11 @@ def run(build, root, mode):
             return 1;
         }
     """, encoding="utf-8")
+    # POSIX servers quit on stdin EOF. Keep the writer alive until the socket
+    # session ends even when the CI runner itself reads from /dev/null.
+    reader, writer = os.pipe()
     try:
-        ctl("start", "--mode", mode, "--paused", "--build", build, "--seed", "1", scenario)
+        ctl("start", "--mode", mode, "--paused", "--build", build, "--seed", "1", scenario, stdin=reader)
         assert not ctl("script-info", "InspectionSkipped", expected=1)["ok"]
         raw = ctl("defs", "--all", "Inspection")
         assert {d["id"] for d in raw["defs"]} == {"InspectionLoaded", "InspectionHidden"}, raw
@@ -170,7 +174,11 @@ def run(build, root, mode):
         assert clean["checked"] == report["checked"] and not clean["missing"], clean
         print(f"Script inspection and object cleanup passed with {clean['checked']} linked action callbacks after reload.")
     finally:
-        ctl("stop")
+        try:
+            ctl("stop")
+        finally:
+            os.close(reader)
+            os.close(writer)
 
 
 if __name__ == "__main__":
