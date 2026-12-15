@@ -337,7 +337,7 @@ void C4PlayerInfo::SetJoined(int32_t iNumber)
 {
 	// mark as joined in current frame
 	iInGameNumber = iNumber;
-	iInGameJoinFrame = C4Game::Active().FrameCounter;
+	iInGameJoinFrame = C4Game::Active().Clock.FrameCounter;
 	dwFlags |= PIF_Joined;
 }
 
@@ -346,7 +346,7 @@ void C4PlayerInfo::SetRemoved()
 	// mark as removed - always marks as previously joined, too
 	dwFlags |= PIF_Joined | PIF_Removed;
 	// remember removal frame
-	iInGamePartFrame = C4Game::Active().FrameCounter;
+	iInGamePartFrame = C4Game::Active().Clock.FrameCounter;
 }
 
 bool C4PlayerInfo::LoadBigIcon(C4FacetSurface &fctTarget)
@@ -638,14 +638,14 @@ void C4PlayerInfoList::Clear()
 	iLastPlayerID = 0;
 }
 
-bool C4PlayerInfoList::DoLocalNonNetworkPlayerJoin(const char *szPlayerFile)
+bool C4PlayerInfoList::JoinLocalPlayer(const char *filename)
 {
-	// construct joining information
-	C4ClientPlayerInfos NewJoin(szPlayerFile, true);
-	// handle it
-	bool fSuccess = DoLocalNonNetworkPlayerInfoUpdate(&NewJoin);
-	// done
-	return fSuccess;
+	auto &network = C4Application::Instance().Network;
+	if (network.isEnabled()) return network.Players.JoinLocalPlayer(filename);
+	if (!ItemExists(filename)) return false;
+
+	C4ClientPlayerInfos join(filename, true);
+	return DoLocalNonNetworkPlayerInfoUpdate(&join);
 }
 
 bool C4PlayerInfoList::DoPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate)

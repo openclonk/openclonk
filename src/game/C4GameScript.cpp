@@ -21,6 +21,7 @@
 #include "object/C4Object.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4GameScript.h"
@@ -464,8 +465,8 @@ static bool FnExecutePXS(C4PropList * _this, long frames, C4PropList *callback)
 {
 	for (long i = 0; i < frames; i++)
 	{
-		auto &game = C4Game::Active();
-		game.PXS.Execute(game.Landscape, game.MaterialMap, game.Weather);
+		auto &sim = C4Game::Active().Simulation;
+		sim.PXS.Execute(sim.Landscape, sim.MaterialMap, sim.Weather);
 		if (callback)
 		{
 			callback->Call(P_Timer, &C4AulParSet(i));
@@ -1391,7 +1392,7 @@ static long FnEliminatePlayer(C4PropList * _this, long player_nr, bool remove_di
 		// do direct removal (no fate)
 		if (C4Application::Instance().Control.isCtrlHost())
 		{
-			C4Game::Active().Players.CtrlRemove(player_nr, false);
+			C4Game::Active().Input.Add(CID_RemovePlr, std::make_unique<C4ControlRemovePlr>(player_nr, false));
 		}
 		return true;
 		}
@@ -1525,27 +1526,27 @@ static long FnGetWind(C4PropList * _this, long x, long y, bool global)
 	// global wind
 	if (global)
 	{
-		return C4Game::Active().Weather.Wind;
+		return C4Game::Active().Simulation.Weather.Wind;
 	}
 	// local wind
 	MakeAbsCoordinates(_this, x, y);
-	auto &game = C4Game::Active();
-	return game.Weather.GetWind(game.Landscape, x, y);
+	auto &sim = C4Game::Active().Simulation;
+	return sim.Weather.GetWind(sim.Landscape, x, y);
 }
 
 static void FnSetWind(C4PropList * _this, long wind)
 {
-	C4Game::Active().Weather.SetWind(wind);
+	C4Game::Active().Simulation.Weather.SetWind(wind);
 }
 
 static void FnSetTemperature(C4PropList * _this, long temperature)
 {
-	C4Game::Active().Weather.SetTemperature(temperature);
+	C4Game::Active().Simulation.Weather.SetTemperature(temperature);
 }
 
 static long FnGetTemperature(C4PropList * _this)
 {
-	return C4Game::Active().Weather.GetTemperature();
+	return C4Game::Active().Simulation.Weather.GetTemperature();
 }
 
 static void FnSetAmbientBrightness(C4PropList * _this, long brightness)
@@ -1567,22 +1568,22 @@ static long FnGetAmbientBrightness(C4PropList * _this)
 
 static void FnSetSeason(C4PropList * _this, long season)
 {
-	C4Game::Active().Weather.SetSeason(season);
+	C4Game::Active().Simulation.Weather.SetSeason(season);
 }
 
 static long FnGetSeason(C4PropList * _this)
 {
-	return C4Game::Active().Weather.GetSeason();
+	return C4Game::Active().Simulation.Weather.GetSeason();
 }
 
 static void FnSetClimate(C4PropList * _this, long climate)
 {
-	C4Game::Active().Weather.SetClimate(climate);
+	C4Game::Active().Simulation.Weather.SetClimate(climate);
 }
 
 static long FnGetClimate(C4PropList * _this)
 {
-	return C4Game::Active().Weather.GetClimate();
+	return C4Game::Active().Simulation.Weather.GetClimate();
 }
 
 static bool FnLandscapeWrapX(C4PropList *)
@@ -2402,24 +2403,13 @@ static bool FnSetSkyParallax(C4PropList * _this, Nillable<long> iMode, Nillable<
 	return true;
 }
 
-static long FnReloadDef(C4PropList * _this, C4ID idDef, long iReloadWhat)
+// Keep the legacy flags argument for scripts. Reload always replaces the full definition.
+static long FnReloadDef(C4PropList *_this, C4ID id, long)
 {
-	// get def
-	C4Def *pDef=nullptr;
-	if (!idDef)
-	{
-		// no def given: local def
-		if (Object(_this)) pDef=Object(_this)->Def;
-	}
-	else
-		// def by ID
-		pDef=C4Game::Active().Definitions.ID2Def(idDef);
-	// safety
-	if (!pDef) return false;
-	// reload everything if nothing has been specified
-	if (!iReloadWhat) iReloadWhat=C4D_Load_RX;
-	// perform reload
-	return C4Game::Active().ReloadDef(pDef->id);
+	auto &game = C4Game::Active();
+	auto *obj = Object(_this);
+	auto *def = id ? game.Definitions.ID2Def(id) : obj ? obj->Def : nullptr;
+	return def && game.ReloadDef(def->id);
 }
 
 static long FnReloadParticle(C4PropList * _this, C4String *szParticleName)
@@ -2455,7 +2445,7 @@ static bool FnRemoveShader(C4PropList * _this, long id)
 }
 
 // undocumented!
-static long FnFrameCounter(C4PropList * _this) { return C4Game::Active().FrameCounter; }
+static long FnFrameCounter(C4PropList * _this) { return C4Game::Active().Clock.FrameCounter; }
 
 struct PathInfo
 {
@@ -3131,16 +3121,16 @@ static long FnGetPXSCount(C4PropList * _this, Nillable<long> iMaterial, Nillable
 	{
 		// Search everywhere
 		// All materials everywhere
-		if (iMaterial.IsNil() || iMaterial == MNone) return C4Game::Active().PXS.GetCount();
+		if (iMaterial.IsNil() || iMaterial == MNone) return C4Game::Active().Simulation.PXS.GetCount();
 		// Specific material everywhere
-		return C4Game::Active().PXS.GetCount(iMaterial);
+		return C4Game::Active().Simulation.PXS.GetCount(iMaterial);
 	}
 	else
 	{
 		// Material in area; offset by caller
 		int32_t x = iX0, y = iY0;
 		MakeAbsCoordinates(_this, x, y);
-		return C4Game::Active().PXS.GetCount(iMaterial.IsNil() ? MNone : static_cast<int32_t>(iMaterial), x, y, iWdt, iHgt);
+		return C4Game::Active().Simulation.PXS.GetCount(iMaterial.IsNil() ? MNone : static_cast<int32_t>(iMaterial), x, y, iWdt, iHgt);
 	}
 }
 

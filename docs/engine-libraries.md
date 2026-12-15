@@ -12,12 +12,14 @@ run. It services the network, checks control readiness and pause state, snapshot
 render interpolation, then applies controls. Controls can end the session or
 start a paused multi-mouse setup. Neither case advances the simulation clock.
 
-`C4Game` owns one `C4Simulation`. Its existing world and counter references
-alias that instance. `C4Simulation::Step` advances the clock once, then runs
-objects in reverse order, object maintenance, effects, terrain particles, mass
-movers, weather, landscape and players. Preserve this order and the independent
-tick counters when changing savegame or replay code. A restored counter can
-have a different phase from the frame number modulo its period.
+`C4Game` owns one `C4Simulation`. Its read-only `Clock` reference exposes
+the frame number and tick counters together. Access weather, terrain particles,
+mass movers and map scripts through the simulation. `C4Simulation::Step`
+advances the clock once, then runs objects in reverse order, object maintenance,
+effects, terrain particles, mass movers, weather, landscape and players.
+Preserve this order and the independent tick counters when changing savegame
+or replay code. A restored counter can have a different phase from the frame
+number modulo its period.
 
 The application supplies synchronous hooks for frame scheduling and render
 particles, seasonal colour changes and DebugRec markers. Once the step returns,
@@ -38,7 +40,7 @@ The first observer creates a generation token. Copies observe the same token
 through weak references. A new generation cannot revive an old handle, even
 when the object is reactivated at the same address.
 
-`C4Simulation::ClearPointers` invalidates that generation after removing attached
+`C4Game::ClearPointers` invalidates that generation after removing attached
 messages, so their script values are released synchronously. Deactivation
 without pointer clearing preserves handles. Object teardown and deserialization
 also invalidate the token. The drag image and the drag source may be different
@@ -85,10 +87,11 @@ out of serialization, synchronization and replay data.
 ## Definition loading
 
 The game creates a short-lived C4DefLoader for scenario startup, editor file
-drops and definition reloads. It supplies resource lookup, language, sound,
-scenario exclusions, file monitoring, progress reporting and a callback for
-additional system groups. The scenario root already has its system scripts
-loaded. Nested definition groups still load theirs after their children.
+drops and definition reloads. The loader uses the game directly for the definition
+registry, scenario exclusions, progress and additional system groups. Each
+load replaces the full definition. The script function `ReloadDef` still
+accepts its legacy flags argument and ignores it. The scenario root already
+has its system scripts loaded. Nested groups load theirs after their children.
 
 C4DefLoadContext supplies the language, sound, mesh materials, shader files,
 configuration, script engine, string table and optional file monitor and image
@@ -100,7 +103,9 @@ C4DefList owns definitions, localized folder names and skeletons. A missing
 pack fails the current load, while a pack containing no definitions is valid.
 C4DefLoader rebuilds lookup tables and resolves skeletons after startup or
 a successful in-place reload. C4Game coordinates synchronization, live object
-updates, script relinking and recovery if a reload fails.
+updates, script relinking and recovery if a reload fails. StdMeshMaterialUpdate
+keeps the original materials alive until meshes and instances have been updated.
+This prevents a new material from reusing an address still held by a live mesh.
 
 Run `python3 tools/ci_script_inspection.py build` to check nested definitions,
 scenario exclusions, callback replacement, scenario reload, mesh materials
@@ -136,12 +141,13 @@ game supplies a synchronous callback when constructing the simulation.
 The collection invokes it before changing a live object's status. Section
 changes can retain the inactive list.
 
-C4Simulation coordinates script, player, transfer zone and object reference
-cleanup. C4ObjectPresentation supplies synchronous notifications to the host.
+C4Game::ClearPointers coordinates script, player, transfer zone and object
+reference cleanup alongside sound, input and GUI cleanup.
 Targeted messages must release script values before handles are invalidated.
 Sound cleanup precedes player cleanup, input and GUI cleanup follows it, and
-light removal runs after effects. The game adapter also handles initial
-audibility, attached particles and birthday notifications.
+light removal runs after effects. C4ObjectPresentation lets shared object code
+request light removal, initial audibility, particle cleanup and birthday
+notifications from the game.
 
 Run `python3 tools/ci_savegame.py build` to exercise activation, inactive
 removal, and both deletion and ejection of contents before and after reload.
@@ -161,11 +167,13 @@ OnOwnerRemoved takes precedence over automatic transfer. Crew removal waits
 until the player is unlinked so relaunch scripts see the updated roster.
 Validate both object lists after deletion and before refreshing menus.
 
-C4GamePlayerHost handles local join requests, queued removals, round results,
-input, viewports, menus and temporary paths. Scenario replay status controls
-bulk saving. Control replay status governs retirement. Keep these checks
-separate. ValidPlr and Hostile still use the active game for legacy callers,
-and individual C4Player methods still rely on session services.
+The menu and editor request local joins through C4PlayerInfoList. Scripted
+removal goes through the control queue. C4GameSave packages player files.
+C4Game checks scenario replay status before saving local profiles.
+
+C4PlayerHost supplies removal notifications, the network state for filename
+checks and the control replay state for retirement. ValidPlr and Hostile
+still use the active game for legacy callers.
 
 Run `python3 tools/ci_savegame.py build` for controller persistence and
 ownership transfer on both sides of a reload. Run

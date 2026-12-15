@@ -140,10 +140,13 @@ def run(build, root, mode):
         # A live mesh must keep its material when its definition is replaced in place.
         number = ctl("eval", "CreateObject(Lorry, 100, 100)->ObjectNumber()")["value"]
         material_query = f"Object({number})->GetMeshMaterial(0)"
-        material = ctl("eval", material_query)["value"]
-        assert material
-        ctl("reload", "Lorry", "--kind", "def")
-        assert ctl("eval", material_query)["value"] == material
+        # Check the initial scenario reload too. Reusing an old material address
+        # could silently swap Lorry and Lorry_Damaged on any reload.
+        for attempt in range(6):
+            if attempt:
+                ctl("reload", "Lorry", "--kind", "def")
+            material = ctl("eval", material_query)["value"]
+            assert material == "Lorry", (attempt, material)
         # A target window survives passive deactivation. Clearing references or
         # removing the target closes only that window, before the next frame.
         lifecycle = """

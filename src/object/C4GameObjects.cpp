@@ -45,6 +45,7 @@ C4GameObjects::~C4GameObjects()
 void C4GameObjects::Default()
 {
 	Sectors.Clear();
+	ResortPending = false;
 	LastUsedMarker = 0;
 	ForeObjects.Default();
 }

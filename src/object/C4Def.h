@@ -83,20 +83,6 @@ const int32_t C4D_VehicleControl_None     = 0,
 C4D_VehicleControl_Outside  = 1,
 C4D_VehicleControl_Inside   = 2;
 
-const uint32_t C4D_Load_None      =  0,
-C4D_Load_Picture   =  1,
-C4D_Load_Bitmap    =  2,
-C4D_Load_Script    =  4,
-
-C4D_Load_Image     = 32,
-C4D_Load_Sounds    = 64,
-C4D_Load_ClonkNames= 128,
-C4D_Load_RankNames = 256,
-C4D_Load_RankFaces = 512,
-C4D_Load_FE        = C4D_Load_Image,
-C4D_Load_RX        = C4D_Load_Bitmap | C4D_Load_Script | C4D_Load_ClonkNames | C4D_Load_Sounds | C4D_Load_RankNames | C4D_Load_RankFaces,
-C4D_Load_Temporary = 1024;
-
 #define C4D_Blit_Normal     0
 #define C4D_Blit_Additive   1
 #define C4D_Blit_ModAdd     2
@@ -168,7 +154,6 @@ private:
 	void LoadClonkNames(C4Group &hGroup, C4Language &languages, const char* szLanguage);
 	void LoadRankNames(C4Group &hGroup, const char* szLanguage);
 	void LoadRankFaces(C4Group &hGroup);
-	void LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem);
 
 	std::set<std::string> mesh_materials;
 
@@ -201,11 +186,10 @@ protected:
 
 protected:
 	C4Def *Next;
-	bool Temporary;
 public:
 	void Clear();
 	void Default();
-	bool Load(C4Group &group, StdMeshSkeletonLoader &skeletons, uint32_t flags,
+	bool Load(C4Group &group, StdMeshSkeletonLoader &skeletons,
 	          const C4DefLoadContext &context, C4DefGraphicsPtrBackup *backup = nullptr);
 	void RegisterId(C4AulScriptEngine &engine, C4StringTable &strings);
 	void Draw(C4Facet &cgo, bool fSelected=false, uint32_t iColor=0, C4Object *pObj=nullptr, int32_t iPhaseX=0, int32_t iPhaseY=0, C4DrawTransform* trans=nullptr, const char * graphicsName=nullptr);

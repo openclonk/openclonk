@@ -319,7 +319,7 @@ public:
 	bool DoPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate);
 
 	// performs a local player join for the given player file(s)
-	bool DoLocalNonNetworkPlayerJoin(const char *szPlayerFile);
+	bool JoinLocalPlayer(const char *szPlayerFile);
 	bool DoLocalNonNetworkPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate);
 
 	// sets any unset IDs (host/standalone only); also removes players that would exceed the maximum player limit

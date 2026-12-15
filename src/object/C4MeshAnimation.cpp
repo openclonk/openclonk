@@ -150,15 +150,15 @@ bool C4ValueProviderConst::Execute()
 }
 
 C4ValueProviderLinear::C4ValueProviderLinear(C4Real pos, C4Real begin, C4Real end, int32_t length, C4AnimationEnding ending):
-		Begin(begin), End(end), Length(length), Ending(ending), LastTick(C4Game::Active().FrameCounter)
+		Begin(begin), End(end), Length(length), Ending(ending), LastTick(C4Game::Active().Clock.FrameCounter)
 {
 	Value = pos;
 }
 
 bool C4ValueProviderLinear::Execute()
 {
-	Value += (End - Begin) * itofix(C4Game::Active().FrameCounter - LastTick) / Length;
-	LastTick = C4Game::Active().FrameCounter;
+	Value += (End - Begin) * itofix(C4Game::Active().Clock.FrameCounter - LastTick) / Length;
+	LastTick = C4Game::Active().Clock.FrameCounter;
 
 	assert( (End >= Begin && Value >= Begin) || (End <= Begin && Value <= Begin));
 	while ( (End > Begin && Value > End) || (End < Begin && Value < End))
@@ -206,11 +206,11 @@ void C4ValueProviderLinear::CompileFunc(StdCompiler* pComp)
 	// When a scenario is saved as scenario the FrameCounter will be reset
 	// upon scenario start. The LastTick variable is fixed here.
 	// TODO: A nicer solution would be to always set LastTick to
-	// Game.FrameCounter and to make sure that the Value is always up to
+	// Game.Clock.FrameCounter and to make sure that the Value is always up to
 	// date (current frame) when saving by running Execute(). This could
 	// even be done in the base class.
 	if(pComp->isDeserializer())
-		if(LastTick > C4Game::Active().FrameCounter)
+		if(LastTick > C4Game::Active().Clock.FrameCounter)
 			LastTick = 0;
 }
 

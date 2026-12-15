@@ -4,7 +4,6 @@
 #include "game/C4PlayerHost.h"
 #include "game/C4GameScript.h"
 #include "game/C4Application.h"
-#include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "control/C4GameControl.h"
 #include "control/C4RoundResults.h"
@@ -39,45 +38,12 @@ void C4GamePlayerHost::RefreshMenus()
 	app.Console.UpdateMenus();
 }
 
-void C4GamePlayerHost::JoinLocalPlayer(const char *szFilename)
-{
-	if (app.Network.isEnabled())
-	{
-		app.Network.Players.JoinLocalPlayer(szFilename);
-		return;
-	}
-	// security
-	if (!ItemExists(szFilename)) return;
-	// join via player info
-	game.PlayerInfos.DoLocalNonNetworkPlayerJoin(szFilename);
-}
-
-void C4GamePlayerHost::QueueRemoval(int number, bool disconnect)
-{
-	game.Input.Add(CID_RemovePlr, std::make_unique<C4ControlRemovePlr>(number, disconnect));
-}
-
 bool C4GamePlayerHost::NetworkEnabled() const
 {
 	return app.Network.isEnabled();
 }
 
-int C4GamePlayerHost::LocalClientID() const
-{
-	return app.Control.ClientID();
-}
-
-bool C4GamePlayerHost::IsScenarioReplay() const
-{
-	return game.C4S.Head.Replay;
-}
-
 bool C4GamePlayerHost::IsControlReplay() const
 {
 	return app.Control.isReplay();
-}
-
-std::string C4GamePlayerHost::TempPath(const char *filename) const
-{
-	return C4Config::Active().AtTempPath(filename);
 }

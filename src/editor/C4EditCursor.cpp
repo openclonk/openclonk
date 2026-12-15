@@ -167,7 +167,7 @@ void C4EditCursor::Execute()
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
-	if (!C4Game::Active().iTick35 || C4Application::Instance().Console.EditCursor.IsSelectionInvalidated())
+	if (!C4Game::Active().Clock.iTick35 || C4Application::Instance().Console.EditCursor.IsSelectionInvalidated())
 	{
 		selection.ConsolidateEmpty();
 		C4Application::Instance().Console.PropertyDlgUpdate(selection, false);

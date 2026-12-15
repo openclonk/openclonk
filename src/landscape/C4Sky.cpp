@@ -21,6 +21,7 @@
 #include "landscape/C4Landscape.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "landscape/C4Sky.h"
 
 #include "c4group/C4Components.h"
@@ -184,7 +185,7 @@ void C4Sky::Execute()
 	if (x>=itofix(Width)) x-=itofix(Width);
 	if (y>=itofix(Height)) y-=itofix(Height);
 	// update speed
-	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(C4Game::Active().Weather.Wind);
+	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(C4Game::Active().Simulation.Weather.Wind);
 }
 
 void C4Sky::Draw(C4TargetFacet &cgo)

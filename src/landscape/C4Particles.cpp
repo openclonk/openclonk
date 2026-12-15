@@ -16,6 +16,7 @@
 #include "C4Include.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/C4Particles.h"
@@ -494,8 +495,8 @@ float C4ParticleValueProvider::Speed(C4Particle *forParticle)
 
 float C4ParticleValueProvider::Wind(C4Particle *forParticle)
 {
-	auto &game = C4Game::Active();
-	return startValue + (0.01f * speedFactor * game.Weather.GetWind(game.Landscape, (int)forParticle->positionX, (int)forParticle->positionY));
+	auto &sim = C4Game::Active().Simulation;
+	return startValue + (0.01f * speedFactor * sim.Weather.GetWind(sim.Landscape, (int)forParticle->positionX, (int)forParticle->positionY));
 }
 
 float C4ParticleValueProvider::Gravity(C4Particle *forParticle)
@@ -1339,17 +1340,6 @@ C4ParticleSystem::C4ParticleSystem()
 #endif
 }
 
-C4ParticleSystem::~C4ParticleSystem()
-{
-#ifndef OC_PLATFORM_WEB
-	calculationThread.SignalStop();
-	CalculateNextStep();
-	calculationThread.Stop();
-#endif
-
-	Clear();
-}
-
 void C4ParticleSystem::ExecuteCalculation()
 {
 #ifndef OC_PLATFORM_WEB
@@ -1358,7 +1348,7 @@ void C4ParticleSystem::ExecuteCalculation()
 #endif
 
 	if (!C4Game::HasActive()) return;
-	int gameTime = C4Game::Active().FrameCounter;
+	int gameTime = C4Game::Active().Clock.FrameCounter;
 	if (currentSimulationTime < gameTime)
 	{
 		float timeDelta = 1.f;
@@ -1574,11 +1564,23 @@ C4ParticleSystem::C4ParticleSystem()
 	ibo_size = 0;
 }
 
+#endif
+
 C4ParticleSystem::~C4ParticleSystem()
 {
+	StopCalculation();
 	Clear();
 }
+
+void C4ParticleSystem::StopCalculation()
+{
+#if !defined(USE_CONSOLE) && !defined(OC_PLATFORM_WEB)
+	if (!calculationThread.IsStarted()) return;
+	calculationThread.SignalStop();
+	CalculateNextStep();
+	calculationThread.Stop();
 #endif
+}
 
 void C4ParticleSystem::CalculateNextStep()
 {

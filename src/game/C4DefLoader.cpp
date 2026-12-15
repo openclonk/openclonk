@@ -24,6 +24,7 @@
 #include "c4group/C4Language.h"
 #include "config/C4Reloc.h"
 #include "control/C4GameParameters.h"
+#include "game/C4Game.h"
 #include "lib/StdMeshLoader.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -31,8 +32,10 @@
 #include <algorithm>
 #include <vector>
 
-bool C4DefLoader::LoadScenario(C4GameResList &resources, C4Group &scenario)
+bool C4DefLoader::LoadScenario()
 {
+	auto &resources = game.Parameters.GameRes;
+	auto &scenario = game.ScenarioFile;
 	int32_t def_count = 0;
 	Log(LoadResStr("IDS_PRC_INITDEFS"));
 	// Weight progress across definition packs by their top-level .ocd entry count
@@ -48,7 +51,7 @@ bool C4DefLoader::LoadScenario(C4GameResList &resources, C4Group &scenario)
 	{
 		int w = 1;
 		C4Group probe;
-		if (services.reloc.Open(probe, def->getFile()))
+		if (reloc.Open(probe, def->getFile()))
 		{
 			w = std::max<int>(1, static_cast<int>(probe.EntryCount(C4CFN_DefFiles)));
 		}
@@ -82,20 +85,20 @@ bool C4DefLoader::LoadScenario(C4GameResList &resources, C4Group &scenario)
 		return false;
 	}
 
-	const auto incompatible = definitions.CheckEngineVersion(C4XVER1, C4XVER2);
+	const auto incompatible = game.Definitions.CheckEngineVersion(C4XVER1, C4XVER2);
 	if (incompatible > 0)
 	{
 		LogF(LoadResStr("IDS_PRC_DEFSINVC4X"), incompatible);
 	}
 
 	// Check for unmet requirements
-	definitions.CheckRequireDef();
+	game.Definitions.CheckRequireDef();
 
 	// build quick access table
-	definitions.BuildTable();
+	game.Definitions.BuildTable();
 
 	// handle skeleton appends and includes
-	definitions.AppendAndIncludeSkeletons();
+	game.Definitions.AppendAndIncludeSkeletons();
 
 	// Done
 	return true;
@@ -104,14 +107,14 @@ bool C4DefLoader::LoadScenario(C4GameResList &resources, C4Group &scenario)
 std::optional<int32_t> C4DefLoader::LoadPack(const char *filename, bool overload, float from, float to)
 {
 	C4Group group;
-	if (!services.reloc.Open(group, filename))
+	if (!reloc.Open(group, filename))
 	{
 		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), filename).c_str());
 		return std::nullopt;
 	}
 	const auto count = LoadGroup(group, overload, true, from, to);
 	group.Close();
-	if (to > from) services.progress(to);
+	if (to > from) game.SetInitProgress(to);
 	return count;
 }
 
@@ -127,26 +130,16 @@ int32_t C4DefLoader::LoadGroup(C4Group &hGroup, bool fOverload, bool fSearchMess
 	bool loaded_primary = false;
 	std::string szEntryname;
 	C4Group hChild;
-	bool fThisSearchMessage=false;
-	bool can_be_primary_def = SEqualNoCase(GetExtension(hGroup.GetName()), "ocd");
-
-	// This search message
-	if (fSearchMessage)
-		if (can_be_primary_def
-		    || SEqualNoCase(GetExtension(hGroup.GetName()),"ocs")
-		    || SEqualNoCase(GetExtension(hGroup.GetName()),"ocf"))
-		{
-			fThisSearchMessage=true;
-			fSearchMessage=false;
-		}
-
-	if (fThisSearchMessage) { LogF("%s...",GetFilename(hGroup.GetName())); }
+	const char *extension = GetExtension(hGroup.GetName());
+	const bool can_be_primary_def = SEqualNoCase(extension, "ocd");
+	const bool log_group = fSearchMessage && (can_be_primary_def || SEqualNoCase(extension, "ocs") || SEqualNoCase(extension, "ocf"));
+	if (log_group) LogF("%s...", GetFilename(hGroup.GetName()));
 
 	// Load primary definition
 	if (can_be_primary_def)
 	{
-		auto def = std::make_unique<C4Def>(services.context.scripts);
-		if (def->Load(hGroup, definitions.GetSkeletonLoader(), C4D_Load_RX, services.context) && definitions.Add(def.get(), fOverload))
+		auto def = std::make_unique<C4Def>(context.scripts);
+		if (def->Load(hGroup, game.Definitions.GetSkeletonLoader(), context) && game.Definitions.Add(def.get(), fOverload))
 		{
 			// the definition list owns it now
 			def.release();
@@ -159,12 +152,12 @@ int32_t C4DefLoader::LoadGroup(C4Group &hGroup, bool fOverload, bool fSearchMess
 	if (!loaded_primary)
 	{
 		C4ComponentHost title_file;
-		services.context.languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, services.context.language.c_str());
-		if (std::optional<std::string> title = title_file.GetLanguageString(services.context.language.c_str()))
+		context.languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, context.language.c_str());
+		if (std::optional<std::string> title = title_file.GetLanguageString(context.language.c_str()))
 		{
 			std::string group_path = hGroup.GetFullName();
 			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);
-			definitions.SetLocalizedGroupFolderName(group_path, std::move(*title));
+			game.Definitions.SetLocalizedGroupFolderName(group_path, std::move(*title));
 		}
 	}
 
@@ -180,18 +173,18 @@ int32_t C4DefLoader::LoadGroup(C4Group &hGroup, bool fOverload, bool fSearchMess
 		{
 			float fSubMinProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i)) / static_cast<float>(sub_count);
 			float fSubMaxProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i + 1)) / static_cast<float>(sub_count);
-			iResult += LoadGroup(hChild, fOverload, fSearchMessage, fSubMinProgress, fSubMaxProgress);
+			iResult += LoadGroup(hChild, fOverload, fSearchMessage && !log_group, fSubMinProgress, fSubMaxProgress);
 			hChild.Close();
 		}
 	}
 
 	// Load additional system scripts: Def groups (primary def), as well as real definitions
-	if (fLoadSysGroups) services.load_system(hGroup);
+	if (fLoadSysGroups) game.LoadAdditionalSystemGroup(hGroup);
 
-	if (fThisSearchMessage) { LogF(LoadResStr("IDS_PRC_DEFSLOADED"),iResult); }
+	if (log_group) { LogF(LoadResStr("IDS_PRC_DEFSLOADED"),iResult); }
 
 	// progress
-	if (fMaxProgress > fMinProgress) services.progress(fMaxProgress);
+	if (fMaxProgress > fMinProgress) game.SetInitProgress(fMaxProgress);
 
 	return iResult;
 }
@@ -200,7 +193,7 @@ bool C4DefLoader::Reload(C4Def &def)
 {
 	// backup graphics names and pointers
 	// GfxBackup-dtor will ensure that upon loading-failure all graphics are reset to default
-	C4DefGraphicsPtrBackup GfxBackup(services.context.materials, definitions.GetSkeletonLoader());
+	C4DefGraphicsPtrBackup GfxBackup(context.materials, game.Definitions.GetSkeletonLoader());
 	GfxBackup.Add(&def.Graphics);
 	// Clear def
 	def.Clear(); // Assume filename is being kept
@@ -208,14 +201,14 @@ bool C4DefLoader::Reload(C4Def &def)
 	C4Group hGroup;
 	if (!hGroup.Open(def.Filename.c_str())) return false;
 	// clear all skeletons in that group, so that deleted skeletons are also deleted in the engine
-	definitions.GetSkeletonLoader().RemoveSkeletonsInGroup(hGroup.GetName());
+	game.Definitions.GetSkeletonLoader().RemoveSkeletonsInGroup(hGroup.GetName());
 	// load the definition
-	if (!def.Load(hGroup, definitions.GetSkeletonLoader(), C4D_Load_RX, services.context, &GfxBackup)) return false;
+	if (!def.Load(hGroup, game.Definitions.GetSkeletonLoader(), context, &GfxBackup)) return false;
 	hGroup.Close();
 	// rebuild quick access table
-	definitions.BuildTable();
+	game.Definitions.BuildTable();
 	// handle skeleton appends and includes
-	definitions.AppendAndIncludeSkeletons();
+	game.Definitions.AppendAndIncludeSkeletons();
 	// restore graphics
 	GfxBackup.AssignUpdate();
 	// Success

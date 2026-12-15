@@ -63,7 +63,7 @@ void C4Network2Reference::InitLocal()
 	GameMode = C4Game::Active().C4S.Game.Mode;
 	GameStatus = C4Application::Instance().Network.Status;
 	Time = C4Game::Active().Time;
-	Frame = C4Game::Active().FrameCounter;
+	Frame = C4Game::Active().Clock.FrameCounter;
 	StartTime = C4Game::Active().StartTime;
 	LeaguePerformance = C4Game::Active().RoundResults.GetLeaguePerformance();
 	Comment = C4Config::Active().Network.Comment;

@@ -193,9 +193,9 @@ void C4SolidMask::Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRes
 				C4Object *pObj = ppAttachingObjects[i];
 				if (pObj->IsMoveableBySolidMask(pForObject->GetSolidMaskPlane()))
 					if (!pObj->Shape.ContactCheck(fixtoi(pObj->GetFixedX()+dx), fixtoi(pObj->GetFixedY()+dy)))
-						if (pObj->iLastAttachMovementFrame != C4Game::Active().FrameCounter)
+						if (pObj->iLastAttachMovementFrame != C4Game::Active().Clock.FrameCounter)
 						{
-							pObj->iLastAttachMovementFrame = C4Game::Active().FrameCounter;
+							pObj->iLastAttachMovementFrame = C4Game::Active().Clock.FrameCounter;
 							pObj->MovePosition(dx, itofix(dy));
 						}
 			}

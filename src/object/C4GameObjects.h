@@ -48,6 +48,7 @@ private:
 	uint32_t LastUsedMarker; // Last used value for C4Object::Marker
 
 public:
+	bool ResortPending = false; // Saved as ResortAnyObj. Defer list changes until after object execution.
 	C4LSectors Sectors; // Section object lists
 	C4ObjectList InactiveObjects; // Inactive objects (Status=2)
 	C4ObjectList ForeObjects; // Objects in foreground (C4D_Foreground)

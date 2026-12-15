@@ -108,7 +108,7 @@ void C4MouseControl::Execute()
 	if (!Active || !fMouseOwned) return;
 
 	// Scrolling/continuous update
-	if (Scrolling || !C4Game::Active().iTick5)
+	if (Scrolling || !C4Game::Active().Clock.iTick5)
 	{
 		uint16_t wKeyState=0;
 		if (ControlDown) wKeyState|=MK_CONTROL;

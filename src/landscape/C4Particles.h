@@ -472,6 +472,7 @@ private:
 public:
 	C4ParticleSystem();
 	~C4ParticleSystem();
+	void StopCalculation();
 	// called to allow the particle system the simulation of another step
 	void CalculateNextStep();
 	// resets the internal state of the particle system and unloads all definitions

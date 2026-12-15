@@ -19,6 +19,7 @@
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "control/C4GameSave.h"
 
@@ -30,6 +31,7 @@
 #include "landscape/C4Landscape.h"
 #include "landscape/C4MassMover.h"
 #include "landscape/C4PXS.h"
+#include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 #include "network/C4Network2.h"
 #include "script/C4Value.h"
@@ -159,10 +161,10 @@ bool C4GameSave::SaveLandscape()
 		if (!fSuccess) return false;
 		DBGRECOFF.Clear();
 		// PXS
-		if (!C4Game::Active().PXS.Save(*pSaveGroup)) return false;
+		if (!C4Game::Active().Simulation.PXS.Save(*pSaveGroup)) return false;
 		// MassMover (create copy, may not modify running data)
 		C4MassMoverSet MassMoverSet;
-		MassMoverSet.Copy(C4Game::Active().MassMover);
+		MassMoverSet.Copy(C4Game::Active().Simulation.MassMover);
 		if (!MassMoverSet.Save(*pSaveGroup)) return false;
 		// Material enumeration
 		if (!C4Game::Active().MaterialMap.SaveEnumeration(*pSaveGroup)) return false;
@@ -191,6 +193,27 @@ bool C4GameSave::SaveLandscape()
 	return true;
 }
 
+// RestoreInfos supplies the filenames inside the savegame. Only full user
+// saves need the original player file as a starting point.
+static bool SavePlayerFiles(C4Group &group, const C4PlayerList &players, const C4PlayerInfoList &restoreInfos, bool small)
+{
+	for (auto *player = players.First; player; player = player->Next)
+	{
+		const auto *info = restoreInfos.GetPlayerInfoByID(player->ID);
+		if (!info || !info->GetFilename() || !*info->GetFilename()) continue;
+
+		const bool copyOriginal = !small && info->GetType() == C4PT_User;
+		const std::string path = C4Config::Active().AtTempPath(info->GetFilename());
+		if (copyOriginal && !C4Group_CopyItem(player->Filename.c_str(), path.c_str())) return false;
+		C4Group file;
+		if (!file.Open(path.c_str(), !copyOriginal)) return false;
+		if (!player->Save(file, true, copyOriginal)) return false;
+		file.Close();
+		if (!group.Move(path.c_str(), info->GetFilename())) return false;
+	}
+	return true;
+}
+
 bool C4GameSave::SaveRuntimeData()
 {
 	// Game.txt data (general runtime data and objects)
@@ -210,21 +233,15 @@ bool C4GameSave::SaveRuntimeData()
 		{ Log(LoadResStr(LoadResStr("IDS_ERR_ERRORSAVINGTEAMS"))); return false; }
 	if (GetSaveUserPlayers() || GetSaveScriptPlayers())
 	{
-		// player infos
-		// the stored player info filenames will point into the scenario file, and no resource information
-		// will be saved. PlayerInfo must be saved first, because those will generate the storage filenames to be used by
-		// C4PlayerList
+		// Save the restore list first to generate the filenames inside the group.
 		C4PlayerInfoList RestoreInfos;
 		RestoreInfos.SetAsRestoreInfos(C4Game::Active().PlayerInfos, GetSaveUserPlayers(), GetSaveScriptPlayers(), GetSaveUserPlayerFiles(), GetSaveScriptPlayerFiles());
 		if (!RestoreInfos.Save(*pSaveGroup, C4CFN_SavePlayerInfos))
 			{ Log(LoadResStr("IDS_ERR_SAVE_RESTOREPLAYERINFOS")); return false; }
-		// Players
-		// this will save the player files to the savegame scenario group only
-		// synchronization to the original player files will be done in global game
-		// synchronization (via control queue)
+		// The control queue handles synchronization to the original player files.
 		if (GetSaveUserPlayerFiles() || GetSaveScriptPlayerFiles())
 		{
-			if (!C4Game::Active().Players.Save((*pSaveGroup), GetCreateSmallFile(), RestoreInfos))
+			if (!SavePlayerFiles(*pSaveGroup, C4Game::Active().Players, RestoreInfos, GetCreateSmallFile()))
 				{ Log(LoadResStr("IDS_ERR_SAVE_PLAYERS")); return false; }
 		}
 	}

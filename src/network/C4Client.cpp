@@ -123,7 +123,7 @@ void C4Client::SetActivated(bool fnActivated)
 	Core.SetActivated(fnActivated);
 	// activity
 	if (fnActivated && pNetClient)
-		pNetClient->SetLastActivity(C4Game::Active().FrameCounter);
+		pNetClient->SetLastActivity(C4Game::Active().Clock.FrameCounter);
 }
 
 void C4Client::SetLobbyReady(bool fnLobbyReady, time_t *time_since_last_change)

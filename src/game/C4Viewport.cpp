@@ -21,6 +21,7 @@
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Viewport.h"
@@ -368,7 +369,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		// draw PXS (unclipped!)
 		C4ST_STARTNEW(PXSStat, "C4Viewport::Draw: PXS")
-			drawImages([&](C4TargetFacet &image) { C4Game::Active().PXS.Draw(image); });
+			drawImages([&](C4TargetFacet &image) { C4Game::Active().Simulation.PXS.Draw(image); });
 		C4ST_STOP(PXSStat)
 
 		// Draw objects which are behind the particle plane.
@@ -531,7 +532,7 @@ void C4Viewport::CalculateZoom()
 	// However, viewports may change multiple times during startup (because of NO_OWNER viewport being deleted
 	// and possible other player joins). So check by frame counter. Zoom changes done in paused mode on the
 	// player init frame will be lost, but that should not be a problem.
-	if(ViewportOpenFrame >= C4Game::Active().FrameCounter)
+	if(ViewportOpenFrame >= C4Game::Active().Clock.FrameCounter)
 	{
 		InitZoom();
 	}
@@ -862,7 +863,7 @@ bool C4Viewport::Init(int32_t for_player, bool set_temporary_only)
 		for_player = NO_OWNER;
 	}
 	Player = for_player;
-	ViewportOpenFrame = C4Game::Active().FrameCounter;
+	ViewportOpenFrame = C4Game::Active().Clock.FrameCounter;
 	if (!set_temporary_only) fIsNoOwnerViewport = (for_player == NO_OWNER);
 	if (C4Application::Instance().isEditor)
 	{
@@ -1012,7 +1013,7 @@ void C4Viewport::SetOutputSize(int32_t draw_x, int32_t draw_y, int32_t out_x, in
 	// Viewports may be resized on their creation frame (e.g. when NO_OWNER viewport is closed
 	// immediately after JoinPlayer, or when multiple local players join). Re-snap position
 	// so the camera starts directly on the player instead of scrolling from the old offset.
-	if (ViewportOpenFrame >= C4Game::Active().FrameCounter && ValidPlr(Player))
+	if (ViewportOpenFrame >= C4Game::Active().Clock.FrameCounter && ValidPlr(Player))
 	{
 		AdjustPosition(true);
 	}
@@ -1487,14 +1488,14 @@ bool C4ViewportList::FreeScroll(C4Vec2D scroll_by)
 	static int32_t vp_vf = 0;
 	int32_t dx = scroll_by.x;
 	int32_t dy = scroll_by.y;
-	if (C4Game::Active().FrameCounter-vp_vf < 5)
+	if (C4Game::Active().Clock.FrameCounter-vp_vf < 5)
 	{
 		dx += vp_vx;
 		dy += vp_vy;
 	}
 	vp_vx = dx;
 	vp_vy = dy;
-	vp_vf = C4Game::Active().FrameCounter;
+	vp_vf = C4Game::Active().Clock.FrameCounter;
 	viewport->ScrollView(dx, dy);
 	return true;
 }

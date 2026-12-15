@@ -459,7 +459,7 @@ public:
 	C4ObjectHandle GetHandle() { return Status ? handles.Bind(*this) : C4ObjectHandle{}; }
 
 private:
-	friend class C4Simulation;
+	friend class C4Game;
 	friend class C4GameObjects;
 	C4ObjectHandle::Source handles; // NoSave, allocated lazily for observed objects
 };

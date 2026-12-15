@@ -181,7 +181,7 @@ void C4GraphicsSystem::Execute()
 
 	// While initial local user players are still queued to join on the first tick,
 	// keep the screen black instead of flashing the temporary NO_OWNER viewport.
-	if (!C4Application::Instance().isEditor && C4Game::Active().IsRunning && C4Game::Active().FrameCounter <= 1
+	if (!C4Application::Instance().isEditor && C4Game::Active().IsRunning && C4Game::Active().Clock.FrameCounter <= 1
 	    && C4Application::Instance().Viewports.GetViewportCount() == 1 && C4Application::Instance().Viewports.GetViewport(NO_OWNER))
 	{
 		if (C4ClientPlayerInfos *local_infos = C4Game::Active().PlayerInfos.GetInfoByClientID(C4Application::Instance().Control.ClientID()))

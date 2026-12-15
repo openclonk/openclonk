@@ -1542,7 +1542,7 @@ void C4Network2::HandleActivateReq(int32_t iTick, C4Network2Client *pByClient)
 	{
 		// make a guess how much the client lags.
 		int32_t iLagFrames = Clamp(pByClient->getMsgConn()->getPingTime() * C4Game::Active().FPS / 500, 0, 100);
-		if (iTick < C4Game::Active().FrameCounter - iLagFrames - C4NetMaxBehind4Activation)
+		if (iTick < C4Game::Active().Clock.FrameCounter - iLagFrames - C4NetMaxBehind4Activation)
 			return;
 	}
 	// activate him
@@ -2005,7 +2005,7 @@ void C4Network2::RequestActivate()
 		return;
 	}
 	// request
-	Clients.SendMsgToHost(MkC4NetIOPacket(PID_ClientActReq, C4PacketActivateReq(C4Game::Active().FrameCounter)));
+	Clients.SendMsgToHost(MkC4NetIOPacket(PID_ClientActReq, C4PacketActivateReq(C4Game::Active().Clock.FrameCounter)));
 	// store time
 	tLastActivateRequest = C4TimeMilliseconds::Now();
 }
@@ -2019,7 +2019,7 @@ void C4Network2::DeactivateInactiveClients()
 	// find clients to deactivate
 	for (C4Network2Client *pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 		if (!pClient->isLocal() && pClient->isActivated())
-			if (pClient->getLastActivity() + C4NetDeactivationDelay < C4Game::Active().FrameCounter)
+			if (pClient->getLastActivity() + C4NetDeactivationDelay < C4Game::Active().Clock.FrameCounter)
 				C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false), CDT_Sync);
 }
 

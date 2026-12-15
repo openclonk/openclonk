@@ -2505,7 +2505,7 @@ void C4ScriptGuiWindow::OnWindowRemoved(C4ScriptGuiWindow *removed)
 			// Keep lastCx/lastCy for this frame in case the menu immediately reopens itself
 			// (e.g. ObjectInteractionMenu::ReopenWithSetting on settings buttons).
 			it->second.window = nullptr;
-			it->second.removedFrame = C4Game::Active().FrameCounter;
+			it->second.removedFrame = C4Game::Active().Clock.FrameCounter;
 			++it;
 		}
 		else
@@ -2781,8 +2781,8 @@ void C4ScriptGuiWindow::RestoreFocusIfNeeded(int32_t player)
 	bool reopenedSameFrame = false;
 	if (it != focusedSubwindows.end() && it->second.mainWindowID != mainWin->GetID())
 	{
-		const bool recentlyRemoved = it->second.removedFrame >= 0 && (C4Game::Active().FrameCounter - it->second.removedFrame) <= 2;
-		const bool recentlyClicked = it->second.lastClickFrame >= 0 && (C4Game::Active().FrameCounter - it->second.lastClickFrame) <= 10;
+		const bool recentlyRemoved = it->second.removedFrame >= 0 && (C4Game::Active().Clock.FrameCounter - it->second.removedFrame) <= 2;
+		const bool recentlyClicked = it->second.lastClickFrame >= 0 && (C4Game::Active().Clock.FrameCounter - it->second.lastClickFrame) <= 10;
 		if (it->second.hasLastPos && (recentlyRemoved || recentlyClicked))
 		{
 			reopenedSameFrame = true;
@@ -2901,7 +2901,7 @@ bool C4ScriptGuiWindow::ProcessControl(int32_t player, MenuControl control)
 		auto &state = focusedSubwindows[player];
 		state.lastCx = current->x + current->w / 2;
 		state.lastCy = current->y + current->h / 2;
-		state.lastClickFrame = C4Game::Active().FrameCounter;
+		state.lastClickFrame = C4Game::Active().Clock.FrameCounter;
 		state.hasLastPos = true;
 		C4ScriptGuiWindowAction *action = current->window->props[C4ScriptGuiWindowPropertyName::onClickAction].GetAction();
 		if (action)

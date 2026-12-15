@@ -907,7 +907,7 @@ void C4Menu::Execute()
 {
 	if (!IsActive()) return;
 	// Refill (timer or flag)
-	if (!C4Game::Active().iTick35 || NeedRefill)
+	if (!C4Game::Active().Clock.iTick35 || NeedRefill)
 		if (!RefillInternal())
 			Close(false);
 	// text progress

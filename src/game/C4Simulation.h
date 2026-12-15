@@ -15,8 +15,6 @@
 #include <functional>
 
 class C4SWeather;
-class C4ObjectPresentation;
-class C4TransferZones;
 
 class C4Simulation
 {
@@ -27,7 +25,6 @@ public:
 	C4Simulation &operator=(const C4Simulation &) = delete;
 
 	C4SimulationClock Clock;
-	bool ResortAnyObject = false;
 	C4Weather Weather;
 	C4MassMoverSet MassMover;
 	C4PXSSystem PXS;
@@ -47,9 +44,6 @@ public:
 		void (*seasonChanged)(C4Weather &) = nullptr;
 		void (*recordBlock)(const char (&)[6]) = nullptr;
 	};
-
-	void ClearPointers(C4Object &object, C4AulScriptEngine &scripts, C4TransferZones &zones,
-	                   C4ObjectPresentation &presentation);
 
 	// Controls have already been applied. Always advance one frame.
 	void Step(C4AulScriptEngine &scripts, const C4SWeather &weather, const Hooks &hooks);

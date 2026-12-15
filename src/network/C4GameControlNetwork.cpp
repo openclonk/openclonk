@@ -91,7 +91,7 @@ void C4GameControlNetwork::Clear() // by main thread
 void C4GameControlNetwork::Execute() // by main thread
 {
 	// Control ticks only
-	if (C4Game::Active().FrameCounter % C4Application::Instance().Control.ControlRate)
+	if (C4Game::Active().Clock.FrameCounter % C4Application::Instance().Control.ControlRate)
 		return;
 
 	// Save time the control tick was reached

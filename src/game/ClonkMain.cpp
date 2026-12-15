@@ -76,7 +76,7 @@ static void RunWebFrame(void *)
 	WebApp->ScheduleProcs(0);
 	if (!WebApp->fQuitMsgReceived)
 	{
-		if (!web_ready && WebApp->Game.IsRunning && WebApp->Game.FrameCounter > 0)
+		if (!web_ready && WebApp->Game.IsRunning && WebApp->Game.Clock.FrameCounter > 0)
 		{
 			web_ready = true;
 			NotifyWebReady();

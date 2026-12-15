@@ -21,6 +21,7 @@
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "object/C4Object.h"
 
@@ -208,7 +209,7 @@ bool C4Object::Push(C4Real txdir, C4Real dforce, bool fStraighten)
 	}
 
 	// Stuck check
-	if (!C4Game::Active().iTick35
+	if (!C4Game::Active().Clock.iTick35
 	&&  txdir
 	&& !Def->NoHorizontalMove
 	&&  ContactCheck(GetX(), GetY())) // Resets t_contact
@@ -537,7 +538,7 @@ void C4Object::Splash()
 			{
 				C4Real xdir = C4REAL100(Random(151) - 75);
 				C4Real ydir = C4REAL100(-int32_t(Random(200)));
-				C4Game::Active().PXS.Create(C4Game::Active().Landscape.ExtractMaterial(tx, ty, false),
+				C4Game::Active().Simulation.PXS.Create(C4Game::Active().Landscape.ExtractMaterial(tx, ty, false),
 							 itofix(tx), itofix(sy),
 							 xdir,
 							 ydir);

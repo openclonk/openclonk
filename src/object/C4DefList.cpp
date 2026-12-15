@@ -241,28 +241,6 @@ C4Def *C4DefList::GetByPath(const char *szPath)
 	return nullptr;
 }
 
-int32_t C4DefList::RemoveTemporary()
-{
-	C4Def *cdef,*prev,*next;
-	int32_t removed=0;
-	for (cdef=FirstDef,prev=nullptr; cdef; cdef=next)
-	{
-		next=cdef->Next;
-		if (cdef->Temporary)
-		{
-			if (prev) prev->Next=next;
-			else FirstDef=next;
-			delete cdef;
-			removed++;
-		}
-		else
-			prev=cdef;
-	}
-	// rebuild quick access table
-	BuildTable();
-	return removed;
-}
-
 int32_t C4DefList::CheckEngineVersion(int32_t ver1, int32_t ver2)
 {
 	int32_t rcount=0;

@@ -837,7 +837,7 @@ struct ServerState
 			   << ",\"is_running\":" << (C4Game::Active().IsRunning ? "true" : "false")
 			   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
 			   << ",\"game_over\":" << (C4Game::Active().GameOver ? "true" : "false")
-			   << ",\"frame\":" << C4Game::Active().FrameCounter
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter
 			   << ",\"render_frame\":" << render_frame
 			   << ",\"scenario\":" << JsonEscape(C4Game::Active().ScenarioFilename)
 			   << ",\"players\":" << C4Game::Active().Players.GetCount()
@@ -855,7 +855,7 @@ struct ServerState
 			C4Game::Active().Pause();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true,\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
-			   << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "resume")
@@ -874,7 +874,7 @@ struct ServerState
 			C4Game::Active().Unpause();
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true,\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
-			   << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "step")
@@ -898,7 +898,7 @@ struct ServerState
 			pending_step.active = true;
 			pending_step.fd = fd;
 			pending_step.id_prefix = id_prefix;
-			pending_step.target_frame = C4Game::Active().FrameCounter + static_cast<int32_t>(frames);
+			pending_step.target_frame = C4Game::Active().Clock.FrameCounter + static_cast<int32_t>(frames);
 			if (C4Game::Active().IsPaused())
 				C4Game::Active().Unpause();
 			C4Application::Instance().NextTick();
@@ -956,7 +956,7 @@ struct ServerState
 			if (!delta.errors.empty()) os << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty()) os << ",\"warnings\":" << JsonStringArray(delta.warnings);
 			if (!delta.logs.empty()) os << ",\"logs\":" << JsonStringArray(delta.logs);
-			os << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
+			os << ",\"frame\":" << C4Game::Active().Clock.FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "console")
@@ -982,7 +982,7 @@ struct ServerState
 			}
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
-			   << ",\"frame\":" << C4Game::Active().FrameCounter << "}";
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter << "}";
 			SendLine(fd, os.str());
 		}
 		else if (cmd == "reload")
@@ -1072,7 +1072,7 @@ struct ServerState
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
 			   << ",\"kind\":" << JsonEscape(kind)
 			   << ",\"target\":" << JsonEscape(target)
-			   << ",\"frame\":" << C4Game::Active().FrameCounter;
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter;
 			if (!delta.errors.empty())
 				os << ",\"error\":" << JsonEscape(delta.errors.front()) << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty())
@@ -1419,7 +1419,7 @@ struct ServerState
 			}
 
 			std::ostringstream os;
-			os << "{" << id_prefix << "\"ok\":true,\"frame\":" << C4Game::Active().FrameCounter
+			os << "{" << id_prefix << "\"ok\":true,\"frame\":" << C4Game::Active().Clock.FrameCounter
 			   << ",\"total\":" << total << ",\"objects\":[";
 			for (size_t i = 0; i < matched.size(); ++i)
 			{
@@ -1434,7 +1434,7 @@ struct ServerState
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":true"
 			   << ",\"is_editor\":" << (C4Application::Instance().isEditor ? "true" : "false")
-			   << ",\"frame\":" << C4Game::Active().FrameCounter;
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter;
 			SerializeEditorSelectionFields(os);
 			SerializeViewportsField(os);
 			os << "}";
@@ -1450,7 +1450,7 @@ struct ServerState
 			   << ",\"is_running\":" << (C4Game::Active().IsRunning ? "true" : "false")
 			   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
 			   << ",\"game_over\":" << (C4Game::Active().GameOver ? "true" : "false")
-			   << ",\"frame\":" << C4Game::Active().FrameCounter
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter
 			   << ",\"render_frame\":" << render_frame
 			   << ",\"scenario\":" << JsonEscape(C4Game::Active().ScenarioFilename)
 			   << ",\"players\":" << C4Game::Active().Players.GetCount()
@@ -1654,7 +1654,7 @@ struct ServerState
 			std::ostringstream os;
 			os << "{" << id_prefix << "\"ok\":" << (ok ? "true" : "false")
 			   << ",\"path\":" << JsonEscape(path.empty() ? C4Game::Active().ScenarioFilename : path)
-			   << ",\"frame\":" << C4Game::Active().FrameCounter;
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter;
 			if (!delta.errors.empty()) os << ",\"errors\":" << JsonStringArray(delta.errors);
 			if (!delta.warnings.empty()) os << ",\"warnings\":" << JsonStringArray(delta.warnings);
 			os << "}";
@@ -2048,7 +2048,7 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 			os << "{" << st.pending_reload.id_prefix
 			   << "\"ok\":true,\"kind\":\"scenario\""
 			   << ",\"target\":" << JsonEscape(C4Game::Active().ScenarioFilename)
-			   << ",\"frame\":" << C4Game::Active().FrameCounter
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter
 			   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
 			   << ",\"players\":" << C4Game::Active().Players.GetCount()
 			   << ",\"objects\":" << C4Game::Active().Objects.ObjectCount();
@@ -2151,12 +2151,9 @@ void C4DebugControl::Poll(const char *app_state_name, int32_t render_frame)
 				if (!line.empty())
 				{
 					st.HandleCommand(cfd, line);
-					// Client vector might have changed if Shutdown() was called
+					// Quit can call Shutdown(), which already closed and removed every client.
 					if (i >= st.clients.size() || st.clients[i].fd != cfd)
-					{
-						alive = false;
-						break;
-					}
+						return;
 				}
 			}
 		}
@@ -2197,13 +2194,13 @@ void C4DebugControl::OnAfterGameTick()
 		return;
 	}
 
-	if (C4Game::Active().FrameCounter >= st.pending_step.target_frame || C4Game::Active().GameOver)
+	if (C4Game::Active().Clock.FrameCounter >= st.pending_step.target_frame || C4Game::Active().GameOver)
 	{
 		C4Game::Active().Pause();
 		std::ostringstream os;
 		os << "{" << st.pending_step.id_prefix
 		   << "\"ok\":true"
-		   << ",\"frame\":" << C4Game::Active().FrameCounter
+		   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter
 		   << ",\"paused\":" << (C4Game::Active().IsPaused() ? "true" : "false")
 		   << ",\"game_over\":" << (C4Game::Active().GameOver ? "true" : "false")
 		   << "}";
@@ -2243,7 +2240,7 @@ void C4DebugControl::OnBeforePageFlip(C4Surface *surface, int32_t render_frame)
 			   << ",\"path\":" << JsonEscape(req.path)
 			   << ",\"width\":" << surface->Wdt
 			   << ",\"height\":" << surface->Hgt
-			   << ",\"frame\":" << C4Game::Active().FrameCounter
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter
 			   << ",\"render_frame\":" << render_frame
 			   << "}";
 			st.SendLine(req.fd, os.str());
@@ -2280,7 +2277,7 @@ void C4DebugControl::OnAfterDraw()
 			   << "\"ok\":true"
 			   << ",\"path\":" << JsonEscape(req.path)
 			   << ",\"zoom\":" << req.zoom
-			   << ",\"frame\":" << C4Game::Active().FrameCounter
+			   << ",\"frame\":" << C4Game::Active().Clock.FrameCounter
 			   << "}";
 			st.SendLine(req.fd, os.str());
 		}

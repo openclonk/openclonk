@@ -249,8 +249,8 @@ void C4Player::Execute()
 	ExecuteControl();
 	Menu.Execute();
 
-	// ::Game.iTick35
-	if (!C4Game::Active().iTick35 && Status==PS_Normal)
+	// ::Game.Clock.iTick35
+	if (!C4Game::Active().Clock.iTick35 && Status==PS_Normal)
 	{
 		ExecBaseProduction();
 		CheckElimination();
@@ -885,7 +885,7 @@ bool C4Player::SetHostility(int32_t iOpponent, int32_t hostile, bool fSilent)
 	else
 		Hostility.erase(opponent);
 	// no announce in first frame, or if specified
-	if (!C4Game::Active().FrameCounter || fSilent) return true;
+	if (!C4Game::Active().Clock.FrameCounter || fSilent) return true;
 	// Announce
 	StartSoundEffect("UI::Trumpet");
 	Log(FormatString(LoadResStr(hostile ? "IDS_PLR_HOSTILITY" : "IDS_PLR_NOHOSTILITY"),

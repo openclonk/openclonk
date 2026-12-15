@@ -839,7 +839,7 @@ void C4Object::ExecAction()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_FLIGHT:
 		// Contained: fall out (one try only)
-		if (!C4Game::Active().iTick10)
+		if (!C4Game::Active().Clock.iTick10)
 			if (Contained)
 			{
 				StopActionDelayCommand(this);
@@ -1283,8 +1283,8 @@ void C4Object::ExecAction()
 			}
 
 			// Reduce line segments
-			if (!C4Game::Active().iTick35)
-				if (ReduceLineSegments(Shape, !C4Game::Active().iTick2))
+			if (!C4Game::Active().Clock.iTick35)
+				if (ReduceLineSegments(Shape, !C4Game::Active().Clock.iTick2))
 					fLineChange = true;
 					
 			// Line change callback

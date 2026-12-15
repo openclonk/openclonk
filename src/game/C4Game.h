@@ -23,6 +23,7 @@
 #include "game/C4MultiMouse.h"
 #include "game/C4ObjectPresentation.h"
 #include "game/C4PlayerHost.h"
+#include "game/C4SimulationClock.h"
 
 #include "c4group/C4Extra.h"
 #include "c4group/C4GroupSet.h"
@@ -39,17 +40,13 @@
 class C4DefList;
 class C4GameObjects;
 class C4Landscape;
-class C4MapScriptHost;
-class C4MassMoverSet;
 class C4MaterialMap;
 class C4MessageInput;
 class C4MouseControl;
 class C4ParticleSystem;
 class C4PlayerList;
-class C4PXSSystem;
 class C4ScriptGuiWindow;
 class C4TextureMap;
-class C4Weather;
 class C4Simulation;
 
 class C4Game
@@ -149,14 +146,10 @@ private:
 	std::unique_ptr<C4MouseControl> pMouseControl;
 public:
 	C4MessageInput      &MessageInput;
-	C4Simulation        &Simulation;
-	// Compatibility references into the simulation for existing engine callers.
-	C4Weather           &Weather;
-	C4MassMoverSet      &MassMover;
-	C4PXSSystem         &PXS;
 	C4ParticleSystem    &Particles;
+	C4Simulation        &Simulation;
+	const C4SimulationClock &Clock;
 	C4DefList           &Definitions;
-	C4MapScriptHost     &MapScript;
 	C4MaterialMap       &MaterialMap;
 	C4TextureMap        &TextureMap;
 	C4Landscape         &Landscape;
@@ -199,8 +192,6 @@ public:
 	std::string RecordStream;
 	std::string TempScenarioFile;
 	bool fPreinited{false}; // set after PreInit has been called; unset by Clear and Default
-	const int32_t &FrameCounter;
-	const int32_t &iTick2, &iTick3, &iTick5, &iTick10, &iTick35, &iTick255, &iTick1000;
 	bool TimeGo;
 	int32_t Time;
 	int32_t StartTime;
@@ -209,7 +200,6 @@ public:
 	bool GameGo;
 	bool FullSpeed;
 	int32_t FrameSkip; bool DoSkipFrame;
-	bool &fResortAnyObject; // if set, object list will be checked for unsorted objects next frame
 	bool IsRunning;        // (NoSave) if set, the game is running; if not, just the startup message board is painted
 	bool PointersDenumerated; // (NoSave) set after object pointers have been denumerated
 	size_t StartupLogPos{0}, QuitLogPos{0}; // current log positions when game was last started and cleared
@@ -343,7 +333,6 @@ protected:
 	bool ReLinkScriptEngine();
 	bool InitPlayers(C4ValueNumbers *);
 	bool OpenScenario();
-	bool InitDefs();
 	bool InitMaterialTexture();
 	bool PlaceInEarth(C4ID id);
 public:

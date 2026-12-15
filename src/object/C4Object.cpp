@@ -347,7 +347,7 @@ void C4Object::UpdateShape(bool bUpdateVertices)
 bool C4Object::ExecLife()
 {
 	// Breathing
-	if (!C4Game::Active().iTick5)
+	if (!C4Game::Active().Clock.iTick5)
 		if (Alive && !Def->NoBreath)
 		{
 			// Supply check
@@ -377,7 +377,7 @@ bool C4Object::ExecLife()
 		}
 
 	// Corrosion energy loss
-	if (!C4Game::Active().iTick10)
+	if (!C4Game::Active().Clock.iTick10)
 		if (Alive)
 			if (InMat!=MNone)
 				if (C4Game::Active().MaterialMap.Map[InMat].Corrosive)
@@ -385,7 +385,7 @@ bool C4Object::ExecLife()
 						DoEnergy(-C4Game::Active().MaterialMap.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
 
 	// InMat incineration
-	if (!C4Game::Active().iTick10)
+	if (!C4Game::Active().Clock.iTick10)
 		if (InMat!=MNone)
 			if (C4Game::Active().MaterialMap.Map[InMat].Incendiary)
 				if (GetPropertyInt(P_ContactIncinerate) > 0 || GetPropertyBool(P_MaterialIncinerate) > 0)
@@ -394,7 +394,7 @@ bool C4Object::ExecLife()
 				}
 
 	// birthday
-	if (!C4Game::Active().iTick255)
+	if (!C4Game::Active().Clock.iTick255)
 		if (Alive)
 			if (Info)
 			{
@@ -984,7 +984,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if (!BlitMode) BlitMode = Def->BlitMode;
 
 		// object needs to be resorted? May happen if there's unsorted objects in savegame
-		if (Unsorted) C4Game::Active().fResortAnyObject = true;
+		if (Unsorted) C4Game::Active().Objects.ResortPending = true;
 
 		ResetRenderInterpolation();
 	}
@@ -1111,7 +1111,7 @@ void C4Object::Resort()
 {
 	// Flag resort
 	Unsorted=true;
-	C4Game::Active().fResortAnyObject = true;
+	C4Game::Active().Objects.ResortPending = true;
 	// Must not immediately resort - link change/removal would crash Game::ExecObjects
 }
 

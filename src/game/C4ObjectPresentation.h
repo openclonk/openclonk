@@ -22,9 +22,6 @@ public:
 	virtual void InitAudibility(C4Object &object) = 0;
 	virtual void ReleaseParticles(C4Object &object) = 0;
 	virtual void ShowBirthday(C4Object &object, int age) = 0;
-	virtual void ClearMessages(C4Object &object) = 0;
-	virtual void ClearSound(C4Object &object) = 0;
-	virtual void ClearInputAndUI(C4Object &object) = 0;
 	virtual void RemoveLight(C4Object &object) = 0;
 };
 
@@ -36,9 +33,6 @@ public:
 	void InitAudibility(C4Object &object) override;
 	void ReleaseParticles(C4Object &object) override;
 	void ShowBirthday(C4Object &object, int age) override;
-	void ClearMessages(C4Object &object) override;
-	void ClearSound(C4Object &object) override;
-	void ClearInputAndUI(C4Object &object) override;
 	void RemoveLight(C4Object &object) override;
 
 private:

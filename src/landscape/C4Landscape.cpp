@@ -23,6 +23,7 @@
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/C4Landscape.h"
@@ -219,7 +220,7 @@ void C4Landscape::Execute()
 	// Queued Relights -- note that normally we process them before drawing every frame;
 	// this just makes sure relights don't accumulate over a long period of time if no
 	// viewport is open (developer mode).
-	if (!C4Game::Active().iTick35)
+	if (!C4Game::Active().Clock.iTick35)
 		DoRelights();
 }
 
@@ -229,7 +230,7 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 	int32_t cy, mat;
 
 	// Check: Scan needed?
-	const int32_t iTemperature = C4Game::Active().Weather.GetTemperature();
+	const int32_t iTemperature = C4Game::Active().Simulation.Weather.GetTemperature();
 	for (mat = 0; mat < C4Game::Active().MaterialMap.Num; mat++)
 		if (MatCount[mat])
 		{
@@ -281,7 +282,7 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t mat, int32_t dir)
 {
 	int32_t conv_to_tex = 0;
-	int32_t iTemperature = C4Game::Active().Weather.GetTemperature();
+	int32_t iTemperature = C4Game::Active().Simulation.Weather.GetTemperature();
 	// Check below conv
 	if (C4Game::Active().MaterialMap.Map[mat].BelowTempConvertDir == dir)
 		if (C4Game::Active().MaterialMap.Map[mat].BelowTempConvertTo)
@@ -610,7 +611,7 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 		amount = p->ForPolygon(this, vtcs, length / 2, callback, nullptr);
 
 	// create objects from the material
-	if (!C4Game::Active().iTick5)
+	if (!C4Game::Active().Clock.iTick5)
 	{
 		if (!no_dig2objects)
 			if (by_object)
@@ -683,7 +684,7 @@ void C4Landscape::P::BlastMaterial2Objects(int32_t tx, int32_t ty, C4MaterialLis
 			if (C4Game::Active().MaterialMap.Map[mat].Blast2PXSRatio != 0)
 			{
 				pxsamount = mat_list->Amount[mat] / C4Game::Active().MaterialMap.Map[mat].Blast2PXSRatio;
-				C4Game::Active().PXS.Cast(mat, pxsamount, tx, ty, cast_strength * 2);
+				C4Game::Active().Simulation.PXS.Cast(mat, pxsamount, tx, ty, cast_strength * 2);
 			}
 
 			if (C4Game::Active().MaterialMap.Map[mat].Blast2Object != C4ID::None)
@@ -795,7 +796,7 @@ bool C4Landscape::P::ShakeFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 		if (C4Game::Active().MaterialMap.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
-			C4Game::Active().PXS.Create(mat, itofix(tx), itofix(ty));
+			C4Game::Active().Simulation.PXS.Create(mat, itofix(tx), itofix(ty));
 			// check for instable materials to start moving by the cleared space
 			d->CheckInstabilityRange(tx, ty);
 			return true;
@@ -932,14 +933,14 @@ bool C4Landscape::CheckInstability(int32_t tx, int32_t ty, int32_t recursion_cou
 	if (MatValid(mat)) {
 		const C4Material &material = C4Game::Active().MaterialMap.Map[mat];
 		if (material.Instable)
-			return C4Game::Active().MassMover.Create(tx, ty);
+			return C4Game::Active().Simulation.MassMover.Create(tx, ty);
 		// Get rid of single pixels
 		else if (DensitySolid(material.Density) && !material.KeepSinglePixels && recursion_count < 10)
 			if ((!::GBackSolid(tx, ty + 1)) + (!::GBackSolid(tx, ty - 1)) + (!::GBackSolid(tx + 1, ty)) + (!::GBackSolid(tx - 1, ty)) >= 3)
 			{
 				if (!ClearPix(tx, ty)) return false;
 				// Diggable material drops; other material just gets removed
-				if (material.DigFree) C4Game::Active().PXS.Create(mat, itofix(tx), itofix(ty));
+				if (material.DigFree) C4Game::Active().Simulation.PXS.Create(mat, itofix(tx), itofix(ty));
 				// check other pixels around this
 				// Note this cannot lead to an endless recursion (unless you do funny stuff like e.g. set DigFree=1 in material Tunnel).
 				// Check recursion anyway, because very large strips of single pixel width might cause sufficient recursion to crash
@@ -1047,7 +1048,7 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 		if (GetDensity(*tx, *ty + 1) < mdens)
 		{
 			if (!query_only)
-				return C4Game::Active().PXS.Create(mat, itofix(*tx), itofix(*ty), C4REAL10(vx), C4REAL10(vy));
+				return C4Game::Active().Simulation.PXS.Create(mat, itofix(*tx), itofix(*ty), C4REAL10(vx), C4REAL10(vy));
 			return true;
 		}
 
@@ -1537,7 +1538,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		}
 
 		// script may create or edit map
-		if (C4Game::Active().MapScript.InitializeMap(&C4Game::Active().C4S.Landscape, &C4Game::Active().TextureMap, &C4Game::Active().MaterialMap, C4Game::Active().StartupPlayerCount, &sfcMap, &sfcMapBkg))
+		if (C4Game::Active().Simulation.MapScript.InitializeMap(&C4Game::Active().C4S.Landscape, &C4Game::Active().TextureMap, &C4Game::Active().MaterialMap, C4Game::Active().StartupPlayerCount, &sfcMap, &sfcMapBkg))
 		{
 			if (!fLandscapeModeSet) p->mode = LandscapeMode::Dynamic;
 		}

@@ -160,7 +160,7 @@ bool C4Record::Start(bool fInitial)
 
 	// log
 	std::string sLog = FormatString(LoadResStr("IDS_PRC_RECORDINGTO"), sFilename.c_str());
-	if (C4Game::Active().FrameCounter) sLog += FormatString(" (Frame %d)", C4Game::Active().FrameCounter);
+	if (C4Game::Active().Clock.FrameCounter) sLog += FormatString(" (Frame %d)", C4Game::Active().Clock.FrameCounter);
 	Log(sLog.c_str());
 
 	// save game - this also saves player info list
@@ -1016,7 +1016,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 {
 	// only if enabled
 	if (DoNoDebugRec>0) return;
-	if (C4Game::Active().FrameCounter < DEBUGREC_START_FRAME) return;
+	if (C4Game::Active().Clock.FrameCounter < DEBUGREC_START_FRAME) return;
 
 	C4PktDebugRec PktInReplay;
 	bool fHasPacketFromHead = false;

@@ -2,11 +2,7 @@
 #include "C4Include.h"
 #include "game/C4Simulation.h"
 
-#include "game/C4ObjectPresentation.h"
-#include "landscape/C4TransferZone.h"
 #include "lib/C4Stat.h"
-#include "object/C4Command.h"
-#include "script/C4AulExec.h"
 #include "object/C4Object.h"
 #include "script/C4Effect.h"
 
@@ -15,30 +11,6 @@ C4Simulation::C4Simulation(C4GameParameters &parameters, C4PlayerHost &host,
 	: Objects(Landscape, std::move(clear_pointers)), Players(Objects, parameters, host)
 {
 	MaterialMap.pPXS = &PXS;
-}
-
-void C4Simulation::ClearPointers(C4Object &object, C4AulScriptEngine &scripts, C4TransferZones &zones,
-                                 C4ObjectPresentation &presentation)
-{
-	scripts.AulExec.ClearPointers(&object);
-	Objects.ForeObjects.ClearPointers(&object);
-	if (object.handles.HasGeneration())
-	{
-		// Targeted messages release script values while the handle still resolves.
-		presentation.ClearMessages(object);
-		object.handles.Invalidate();
-	}
-	for (auto *command = object.Command; command; command = command->Next)
-		command->cObj = nullptr;
-
-	Objects.ClearObjectReferences(&object);
-	presentation.ClearSound(object);
-	Players.ClearPointers(&object);
-	presentation.ClearInputAndUI(object);
-	zones.ClearPointers(&object);
-	if (scripts.pGlobalEffects) scripts.pGlobalEffects->ClearPointers(&object);
-	if (scripts.GameScript.pScenarioEffects) scripts.GameScript.pScenarioEffects->ClearPointers(&object);
-	presentation.RemoveLight(object);
 }
 
 void C4Simulation::Step(C4AulScriptEngine &scripts, const C4SWeather &weather, const Hooks &hooks)
@@ -107,9 +79,9 @@ void C4Simulation::ExecuteObjects(const Hooks &hooks)
 	if (hooks.recordBlock) hooks.recordBlock("ObjRs");
 
 	// Resort
-	if (ResortAnyObject)
+	if (Objects.ResortPending)
 	{
-		ResortAnyObject = false;
+		Objects.ResortPending = false;
 		Objects.ResortUnsorted();
 	}
 

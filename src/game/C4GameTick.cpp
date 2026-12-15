@@ -68,13 +68,13 @@ bool C4Application::AdvanceGame()
 		Game.GameGo = Game.FullSpeed;
 		++Game.cFPS;
 		Game.TimeGo = true;
-		if (Game.FrameCounter % Game.FrameSkip) Game.DoSkipFrame = true;
-		const auto pacing = Control.Ticks(Game.FrameCounter);
+		if (Game.Clock.FrameCounter % Game.FrameSkip) Game.DoSkipFrame = true;
+		const auto pacing = Control.Ticks(Game.Clock.FrameCounter);
 		if (pacing != C4GameControl::Pacing::Normal) Game.GameGo = true;
 		if (pacing == C4GameControl::Pacing::CatchUpSkipFrame) Game.DoSkipFrame = true;
 		if (Game.GameGo) NextTick();
 		if (Game.pNetworkStatistics) Game.pNetworkStatistics->ExecuteFrame();
-		if (recording) AddDbgRec(RCT_DbgFrame, &Game.FrameCounter, sizeof(int32_t));
+		if (recording) AddDbgRec(RCT_DbgFrame, &Game.Clock.FrameCounter, sizeof(int32_t));
 
 		// Start render particles before object execution so they can run in parallel.
 		Game.Particles.CalculateNextStep();
@@ -91,7 +91,7 @@ bool C4Application::AdvanceGame()
 	else Game.MouseControl.Execute();
 
 	if (recording) RecordBlock("Misc\0");
-	if (!Game.iTick35 && !Control.isReplay() && !Game.Players.GetCountNotEliminated())
+	if (!Game.Clock.iTick35 && !Control.isReplay() && !Game.Players.GetCountNotEliminated())
 		Game.DoGameOver();
 	Control.DoSyncCheck();
 
@@ -100,12 +100,12 @@ bool C4Application::AdvanceGame()
 		if (!Game.Evaluated) Game.Evaluate();
 		if (!Game.GameOverDlgShown) Game.ShowGameOverDlg();
 	}
-	if (!(Game.FrameCounter % 1000))
+	if (!(Game.Clock.FrameCounter % 1000))
 	{
-		C4ST_SHOWPARTSTAT(Game.FrameCounter)
+		C4ST_SHOWPARTSTAT(Game.Clock.FrameCounter)
 		C4ST_RESETPART
 	}
-	if (!(Game.FrameCounter % 1024)) C4PropListScript::CollectCycles();
+	if (!(Game.Clock.FrameCounter % 1024)) C4PropListScript::CollectCycles();
 	if (recording)
 	{
 		RecordBlock("eGame");

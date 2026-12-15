@@ -987,15 +987,15 @@ bool C4Application::GameTick()
 			sim_advanced = AdvanceGame();
 		if (digest_interval && sim_advanced)
 		{
-			if (Game.FrameCounter % digest_interval == 0 ||
-			    (QuitAfterFrames && Game.FrameCounter >= QuitAfterFrames) ||
+			if (Game.Clock.FrameCounter % digest_interval == 0 ||
+			    (QuitAfterFrames && Game.Clock.FrameCounter >= QuitAfterFrames) ||
 			    (g_quit_on_gameover && Game.GameOver))
 				LogStateDigest(Game.Simulation);
 		}
 		C4DebugControl::Get().OnAfterGameTick();
 		if (Game.IsRunning)
 			ProcessGameFrameDebugActions();
-		if (SaveAtFrame && Game.IsRunning && Game.FrameCounter >= SaveAtFrame)
+		if (SaveAtFrame && Game.IsRunning && Game.Clock.FrameCounter >= SaveAtFrame)
 		{
 			SaveAtFrame = 0;
 			SaveGameAtSyncPoint();
@@ -1004,17 +1004,17 @@ bool C4Application::GameTick()
 		{
 			C4ControlSyncCheck sync_check;
 			sync_check.Set();
-			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			LogF("Quitting on game over at frame %d, sync value %08x (%s)", static_cast<int>(Game.Clock.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}
-		if (QuitAfterFrames && Game.IsRunning && Game.FrameCounter >= QuitAfterFrames)
+		if (QuitAfterFrames && Game.IsRunning && Game.Clock.FrameCounter >= QuitAfterFrames)
 		{
 			// Log the values the network compares to detect desyncs, so that
 			// tests can compare runs. Reading them does not change the game.
 			C4ControlSyncCheck sync_check;
 			sync_check.Set();
-			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(Game.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
+			LogF("Quitting after %d frames, sync value %08x (%s)", static_cast<int>(Game.Clock.FrameCounter), static_cast<unsigned>(sync_check.GetHash()), sync_check.GetDescription().c_str());
 			Quit();
 			break;
 		}
@@ -1052,9 +1052,9 @@ void C4Application::SaveGameAtSyncPoint()
 	{
 		C4GameSaveSavegame save;
 		if (save.Save(SaveAtFramePath.c_str()))
-			LogF("Saved game at frame %d to %s", static_cast<int>(C4Game::Active().FrameCounter), SaveAtFramePath.c_str());
+			LogF("Saved game at frame %d to %s", static_cast<int>(C4Game::Active().Clock.FrameCounter), SaveAtFramePath.c_str());
 		else
-			LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(C4Game::Active().FrameCounter), SaveAtFramePath.c_str());
+			LogF("ERROR: Saving game at frame %d to %s failed", static_cast<int>(C4Game::Active().Clock.FrameCounter), SaveAtFramePath.c_str());
 	});
 }
 
@@ -1084,7 +1084,7 @@ void C4Application::Draw()
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=world ok=%d render=%d game=%d state=%s path=%s",
 			     (captured && FileExists(path.c_str())) ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().Clock.FrameCounter),
 			     GetAppStateName(), path.c_str());
 		}
 	}
@@ -1213,7 +1213,7 @@ void C4Application::ParseDebugActions(const char *spec)
 void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *surface)
 {
 	const char *timeline = action.on_render ? "r" : "f";
-	const int32_t cur = action.on_render ? RenderFrameCounter : C4Game::Active().FrameCounter;
+	const int32_t cur = action.on_render ? RenderFrameCounter : C4Game::Active().Clock.FrameCounter;
 	if (SEqualNoCase(action.verb.c_str(), "screen"))
 	{
 		if (action.arg.empty())
@@ -1232,7 +1232,7 @@ void C4Application::ExecuteDebugAction(const DebugAction &action, C4Surface *sur
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
 			     (ok && FileExists(action.arg.c_str())) ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().Clock.FrameCounter),
 			     GetAppStateName(), surface->Wdt, surface->Hgt, action.arg.c_str());
 		}
 		else
@@ -1325,7 +1325,7 @@ void C4Application::ProcessGameFrameDebugActions()
 	if (DebugActions.empty() || !C4Game::Active().IsRunning) return;
 	for (auto &act : DebugActions)
 	{
-		if (!act.on_render && !act.done && C4Game::Active().FrameCounter >= act.frame)
+		if (!act.on_render && !act.done && C4Game::Active().Clock.FrameCounter >= act.frame)
 		{
 			act.done = true;
 			ExecuteDebugAction(act, nullptr);
@@ -1353,7 +1353,7 @@ void C4Application::OnBeforePageFlip(C4Surface *surface)
 			CPNGFile::WaitForSaves();
 			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
 			     (ok && FileExists(path.c_str())) ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().Clock.FrameCounter),
 			     GetAppStateName(), surface->Wdt, surface->Hgt, path.c_str());
 		}
 	}
@@ -1370,7 +1370,7 @@ void C4Application::OnBeforePageFlip(C4Surface *surface)
 			bool ok = surface->SavePNG(filename.c_str(), false, false, true);
 			LogF("OCDEBUG_CAPTURE: mode=screen ok=%d render=%d game=%d state=%s size=%dx%d path=%s",
 			     ok ? 1 : 0,
-			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().FrameCounter),
+			     static_cast<int>(RenderFrameCounter), static_cast<int>(C4Game::Active().Clock.FrameCounter),
 			     GetAppStateName(), surface->Wdt, surface->Hgt, filename.c_str());
 		}
 	}
@@ -1393,7 +1393,7 @@ void C4Application::CaptureFrameIfDue()
 {
 	if (CaptureFramesDir.empty() || CaptureMode != FrameCaptureMode::World || !C4Game::Active().IsRunning) return;
 	static int32_t last_frame = -1;
-	int32_t frame = C4Game::Active().FrameCounter;
+	int32_t frame = C4Game::Active().Clock.FrameCounter;
 	if (frame == last_frame) return;
 	bool due = CaptureAtFrames.empty()
 		? (frame % CaptureInterval == 0)

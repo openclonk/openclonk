@@ -106,9 +106,9 @@ void C4Console::UpdateStatusBars()
 {
 	if (!Active) return;
 	// Frame counter
-	if (C4Game::Active().FrameCounter!=FrameCounter)
+	if (C4Game::Active().Clock.FrameCounter!=FrameCounter)
 	{
-		FrameCounter=C4Game::Active().FrameCounter;
+		FrameCounter=C4Game::Active().Clock.FrameCounter;
 		std::string str = FormatString("Frame: %i",FrameCounter);
 		C4ConsoleGUI::DisplayInfoText(CONSOLE_FrameCounter, str);
 	}
@@ -525,13 +525,13 @@ void C4Console::PlayerJoin()
 			std::string f(c4pfile.c_str());
 			AppendBackslash(f); f += cptr;
 			cptr += std::strlen(cptr)+1;
-			C4Game::Active().Players.JoinNew(f.c_str());
+			C4Game::Active().PlayerInfos.JoinLocalPlayer(f.c_str());
 		}
 	}
 	// Single player
 	else
 	{
-		C4Game::Active().Players.JoinNew(c4pfile.c_str());
+		C4Game::Active().PlayerInfos.JoinLocalPlayer(c4pfile.c_str());
 	}
 }
 

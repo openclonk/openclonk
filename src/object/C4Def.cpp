@@ -368,7 +368,6 @@ void C4Def::Default()
 {
 	DefaultDefCore();
 	Next=nullptr;
-	Temporary=false;
 	Filename.clear();
 	Creation=0;
 	Count=0;
@@ -413,24 +412,17 @@ void C4Def::Clear()
 	pSolidMask.reset();
 }
 
-bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, uint32_t dwLoadWhat,
+bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader,
                  const C4DefLoadContext &context, C4DefGraphicsPtrBackup *gfx_backup)
 {
 	const char *szLanguage = context.language.c_str();
-	bool AddFileMonitoring = false;
-	if (context.monitor && hGroup.GetFullName() != Filename && !hGroup.IsPacked())
-		AddFileMonitoring = true;
+	const auto path = hGroup.GetFullName();
+	const bool monitor = context.monitor && path != Filename && !hGroup.IsPacked();
+	Filename = path;
+	if (context.config.Graphics.VerboseObjectLoading >= 3) Log(Filename.c_str());
+	if (monitor) context.monitor->AddDirectory(Filename.c_str());
 
-	// Store filename
-	Filename = hGroup.GetFullName();
-
-	// Verbose log filename
-	if (context.config.Graphics.VerboseObjectLoading>=3)
-		Log(hGroup.GetFullName().c_str());
-
-	if (AddFileMonitoring) context.monitor->AddDirectory(Filename.c_str());
-
-	// Pre-read all images and shader stuff because they ar eaccessed in unpredictable order during loading
+	// Images and shaders are accessed in unpredictable order.
 	hGroup.PreCacheEntries(C4CFN_ShaderFiles);
 	hGroup.PreCacheEntries(C4CFN_ImageFiles);
 
@@ -444,7 +436,7 @@ bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, uint32_t dwLoad
 	if (fSuccess && context.skip.GetIDCount(id, 1)) return false;
 
 	// Read sounds, even if not a valid def (for pure ocd sound folders)
-	if (dwLoadWhat & C4D_Load_Sounds) LoadSounds(hGroup, &context.sound);
+	context.sound.LoadEffects(hGroup, id == C4ID::None ? nullptr : id.ToString(), true);
 
 	// cancel if not a valid definition
 	if (!fSuccess) return false;
@@ -453,30 +445,17 @@ bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, uint32_t dwLoad
 	if (!LoadSolidMask(hGroup)) return false;
 
 	// Read surface bitmap, meshes, skeletons
-	if ((dwLoadWhat & C4D_Load_Bitmap) && !LoadGraphics(hGroup, loader, context.materials)) return false;
+	if (!LoadGraphics(hGroup, loader, context.materials)) return false;
 
 	// Read string table
 	context.languages.LoadComponentHost(&StringTable, hGroup, C4CFN_ScriptStringTbl, szLanguage);
 
 	RegisterId(context.scripts, context.strings);
-	if (dwLoadWhat & C4D_Load_Script)
-	{
-		Script.Reg2List(&context.scripts);
-		Script.Load(hGroup, C4CFN_Script, szLanguage, &StringTable);
-	}
-
-	// Read clonknames
-	if (dwLoadWhat & C4D_Load_ClonkNames) LoadClonkNames(hGroup, context.languages, szLanguage);
-
-	// Read clonkranks
-	if (dwLoadWhat & C4D_Load_RankNames) LoadRankNames(hGroup, szLanguage);
-
-	// Read rankfaces
-	if (dwLoadWhat & C4D_Load_RankFaces) LoadRankFaces(hGroup);
-
-	// Temporary flag
-	if (dwLoadWhat & C4D_Load_Temporary) Temporary=true;
-
+	Script.Reg2List(&context.scripts);
+	Script.Load(hGroup, C4CFN_Script, szLanguage, &StringTable);
+	LoadClonkNames(hGroup, context.languages, szLanguage);
+	LoadRankNames(hGroup, szLanguage);
+	LoadRankFaces(hGroup);
 	return true;
 }
 
@@ -660,12 +639,6 @@ void C4Def::LoadRankFaces(C4Group &hGroup)
 			fRankSymbolsOwned = true;
 		}
 	}
-}
-
-void C4Def::LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem)
-{
-	if (pSoundSystem)
-		pSoundSystem->LoadEffects(hGroup, (id == C4ID::None) ? nullptr : id.ToString(), true);
 }
 
 void C4Def::Draw(C4Facet &cgo, bool fSelected, uint32_t iColor, C4Object *pObj, int32_t iPhaseX, int32_t iPhaseY, C4DrawTransform* trans, const char *graphicsName)

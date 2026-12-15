@@ -307,7 +307,7 @@ void C4Command::MoveTo()
 						PathChecked=true;
 				}
 	// Path recheck
-	if (!C4Game::Active().iTick35) PathChecked=false;
+	if (!C4Game::Active().Clock.iTick35) PathChecked=false;
 
 	// Pushing grab only or not desired: let go (pulling, too?)
 	if (cObj->GetProcedure()==DFA_PUSH)
@@ -411,7 +411,7 @@ void C4Command::MoveTo()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_SWIM:
 		// Head to target
-		if (C4Game::Active().iTick2)
+		if (C4Game::Active().Clock.iTick2)
 		{
 			if (cx<Tx._getInt()-iTargetRange) cObj->Action.ComDir=COMD_Right;
 			if (cx>Tx._getInt()+iTargetRange) cObj->Action.ComDir=COMD_Left;
@@ -1605,7 +1605,7 @@ void C4Command::Transfer()
 	}
 
 	// Call target transfer script
-	if (!C4Game::Active().iTick5)
+	if (!C4Game::Active().Clock.iTick5)
 	{
 		if (!Target->Call(PSF_ControlTransfer, &C4AulParSet(cObj, Tx, Ty)).getBool())
 			// Transfer not handled by target: done

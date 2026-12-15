@@ -1181,7 +1181,7 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 	}
 
 	// time information
-	ShaderCall.SetUniform1i(C4LRU_FrameCounter, C4Game::Active().FrameCounter);
+	ShaderCall.SetUniform1i(C4LRU_FrameCounter, C4Game::Active().Clock.FrameCounter);
 	const auto now = std::chrono::steady_clock::now();
 	const int epoch = std::chrono::duration_cast<std::chrono::milliseconds>(now - TimerStart).count();
 	ShaderCall.SetUniform1i(C4LRU_Time, epoch);
