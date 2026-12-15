@@ -76,7 +76,6 @@ bool C4Application::AdvanceGame()
 		if (Game.pNetworkStatistics) Game.pNetworkStatistics->ExecuteFrame();
 		if (recording) AddDbgRec(RCT_DbgFrame, &Game.Clock.FrameCounter, sizeof(int32_t));
 
-		// Start render particles before object execution so they can run in parallel.
 		Game.Particles.CalculateNextStep();
 	};
 	Game.Simulation.Step(ScriptEngine, Game.C4S.Weather, hooks);

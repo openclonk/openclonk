@@ -144,8 +144,6 @@ C4Game::C4Game():
 
 C4Game::~C4Game()
 {
-	// The worker reads the simulation clock, but objects still need particle storage during teardown.
-	Particles.StopCalculation();
 	// make sure no startup gfx remain loaded
 	C4Startup::Unload();
 }
