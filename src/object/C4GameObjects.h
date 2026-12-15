@@ -22,6 +22,7 @@
 #include "object/C4ObjectList.h"
 #include "object/C4Sector.h"
 
+#include <array>
 #include <functional>
 #include <unordered_set>
 
@@ -52,6 +53,9 @@ public:
 	C4LSectors Sectors; // Section object lists
 	C4ObjectList InactiveObjects; // Inactive objects (Status=2)
 	C4ObjectList ForeObjects; // Objects in foreground (C4D_Foreground)
+
+	// Inactive objects retain their definitions, graphics and ownership.
+	std::array<C4ObjectList *, 2> AllLists() { return {this, &InactiveObjects}; }
 
 	using C4ObjectList::Add;
 	bool Add(C4Object *game_object); // Add object

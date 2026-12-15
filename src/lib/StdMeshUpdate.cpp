@@ -73,8 +73,8 @@ void StdMeshMaterialUpdate::Cancel()
 	MaterialManager.Materials.merge(Removed);
 }
 
-StdMeshUpdate::StdMeshUpdate(const StdMesh& old_mesh):
-	OldMesh(&old_mesh), BoneNamesByIndex(OldMesh->GetSkeleton().GetNumBones())
+StdMeshUpdate::StdMeshUpdate(std::unique_ptr<StdMesh> old_mesh):
+	OldMesh(std::move(old_mesh)), BoneNamesByIndex(OldMesh->GetSkeleton().GetNumBones())
 {
 	for (unsigned int i = 0; i < OldMesh->GetSkeleton().GetNumBones(); ++i)
 		BoneNamesByIndex[i] = OldMesh->GetSkeleton().GetBone(i).Name;
@@ -82,7 +82,7 @@ StdMeshUpdate::StdMeshUpdate(const StdMesh& old_mesh):
 
 void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) const
 {
-	assert(&instance->GetMesh() == OldMesh);
+	assert(&instance->GetMesh() == OldMesh.get());
 
 	// Update instance to represent new mesh
 	instance->Mesh = &new_mesh;

@@ -82,6 +82,7 @@ public:
 	void OnStartGame();
 	void ClearGamePointers();
 	void EnsureDefinitionListInitialized();
+	void RefreshDefinitions();
 	void CloseConsoleWindow();
 	void ClearPointers(class C4Object *obj);
 	void EditGraphControl(const class C4ControlEditGraph *control);

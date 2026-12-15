@@ -28,6 +28,8 @@
 #include "lib/StdMeshLoader.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
+#include "object/C4GameObjects.h"
+#include "script/C4Effect.h"
 
 #include <algorithm>
 #include <vector>
@@ -196,7 +198,12 @@ bool C4DefLoader::Reload(C4Def &def)
 	C4DefGraphicsPtrBackup GfxBackup(context.materials, game.Definitions.GetSkeletonLoader());
 	GfxBackup.Add(&def.Graphics);
 	// Clear def
-	def.Clear(); // Assume filename is being kept
+	def.Clear(); // Keeps the filename, but releases script functions.
+	// Even the graphics backup can trigger removal callbacks before Reload
+	// returns. Discard bindings into the old script before any failure path.
+	game.Objects.UpdateScriptPointers();
+	if (context.scripts.pGlobalEffects) context.scripts.pGlobalEffects->ReAssignAllCallbackFunctions();
+	if (context.scripts.GameScript.pScenarioEffects) context.scripts.GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
 	// Reload def
 	C4Group hGroup;
 	if (!hGroup.Open(def.Filename.c_str())) return false;

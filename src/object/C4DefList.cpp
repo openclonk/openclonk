@@ -95,38 +95,26 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 		}
 
 	// Remove old def
-	Remove(pDef->id);
+	const bool indexed = !table.empty();
+	if (pLastDef) Remove(pLastDef);
 
 	// Add new def
 	pDef->Next=FirstDef;
 	FirstDef=pDef;
+	if (indexed) table[pDef->id] = pDef;
 
 	return true;
 }
 
-bool C4DefList::Remove(C4ID id)
-{
-	C4Def *cdef,*prev;
-	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
-		if (cdef->id==id)
-		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
-			return true;
-		}
-	return false;
-}
-
 void C4DefList::Remove(C4Def *def)
 {
-	C4Def *cdef,*prev;
-	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
-		if (cdef==def)
+	for (auto **link = &FirstDef; *link; link = &(*link)->Next)
+		if (*link == def)
 		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
+			*link = def->Next;
+			// A failed reload may already have changed the definition's ID.
+			if (!table.empty()) BuildTable();
+			delete def;
 			return;
 		}
 }
@@ -171,15 +159,6 @@ C4Def* C4DefList::ID2Def(C4ID id)
 C4Def * C4DefList::GetByName(const std::string & name)
 {
 	return ID2Def(C4ID(name));
-}
-
-int32_t C4DefList::GetIndex(C4ID id)
-{
-	C4Def *cdef;
-	int32_t cindex;
-	for (cdef=FirstDef,cindex=0; cdef; cdef=cdef->Next,cindex++)
-		if (cdef->id==id) return cindex;
-	return -1;
 }
 
 int32_t C4DefList::GetDefCount()
@@ -243,44 +222,40 @@ C4Def *C4DefList::GetByPath(const char *szPath)
 
 int32_t C4DefList::CheckEngineVersion(int32_t ver1, int32_t ver2)
 {
-	int32_t rcount=0;
-	C4Def *cdef,*prev,*next;
-	for (cdef=FirstDef,prev=nullptr; cdef; cdef=next)
+	int32_t removed = 0;
+	for (auto *def = FirstDef; def; )
 	{
-		next=cdef->Next;
-		if (CompareVersion(cdef->rC4XVer[0],cdef->rC4XVer[1],ver1,ver2) > 0)
+		auto *next = def->Next;
+		if (CompareVersion(def->rC4XVer[0], def->rC4XVer[1], ver1, ver2) > 0)
 		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
-			rcount++;
+			Remove(def);
+			++removed;
 		}
-		else prev=cdef;
+		def = next;
 	}
-	return rcount;
+	return removed;
 }
 
 int32_t C4DefList::CheckRequireDef()
 {
-	int32_t rcount=0, rcount2;
-	C4Def *cdef,*prev,*next;
+	int32_t removed = 0, before;
 	do
 	{
-		rcount2 = rcount;
-		for (cdef=FirstDef,prev=nullptr; cdef; cdef=next)
+		before = removed;
+		for (auto *def = FirstDef; def; )
 		{
-			next=cdef->Next;
-			for (int32_t i = 0; i < cdef->RequireDef.GetNumberOfIDs(); i++)
-				if (GetIndex(cdef->RequireDef.GetID(i)) < 0)
+			auto *next = def->Next;
+			for (int32_t i = 0; i < def->RequireDef.GetNumberOfIDs(); ++i)
+				if (!ID2Def(def->RequireDef.GetID(i)))
 				{
-					(prev ? prev->Next : FirstDef) = cdef->Next;
-					delete cdef;
-					rcount++;
+					Remove(def);
+					++removed;
+					break;
 				}
+			def = next;
 		}
-	}
-	while (rcount != rcount2);
-	return rcount;
+	} while (removed != before);
+	return removed;
 }
 
 void C4DefList::Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor)

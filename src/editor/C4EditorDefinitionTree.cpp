@@ -40,6 +40,7 @@ void C4EditorDefinitionNode::SortAndIndex(const std::string &path)
 
 C4EditorDefinitionNode *C4EditorDefinitionNode::Find(const C4Def *definition)
 {
+	if (!definition) return nullptr;
 	if (def == definition) return this;
 	for (const auto &child : items)
 		if (auto *match = child->Find(definition)) return match;

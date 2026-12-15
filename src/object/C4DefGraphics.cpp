@@ -654,7 +654,7 @@ C4DefGraphicsPtrBackupEntry::C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceG
 
 	// assign mesh update
 	if(pSourceGraphics->Type == C4DefGraphics::TYPE_Mesh)
-		pMeshUpdate = std::make_unique<StdMeshUpdate>(*pSourceGraphics->Mesh);
+		pMeshUpdate = std::make_unique<StdMeshUpdate>(std::move(pSourceGraphics->Mesh));
 }
 
 C4DefGraphicsPtrBackupEntry::~C4DefGraphicsPtrBackupEntry()
@@ -672,9 +672,10 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : C4Game::Active().Objects)
-		{
-			if (pObj && pObj->Status)
+		for (auto *list : C4Game::Active().Objects.AllLists())
+			for (C4Object *pObj : *list)
+			{
+				if (pObj && pObj->Status)
 				{
 					if (pObj->GetGraphics() == pGraphicsPtr)
 					{
@@ -709,7 +710,7 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 							if (!pDeco->UpdateGfx())
 								pObj->Menu->SetFrameDeco(nullptr);
 				}
-		}
+			}
 		// done; reset field to indicate finished update
 		pGraphicsPtr = nullptr;
 	}
@@ -724,8 +725,9 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : C4Game::Active().Objects)
-			if (pObj && pObj->Status)
+		for (auto *list : C4Game::Active().Objects.AllLists())
+			for (C4Object *pObj : *list)
+				if (pObj && pObj->Status)
 				{
 #ifndef NDEBUG
 					if (pObj->GetGraphics() == pGraphicsPtr)
@@ -750,51 +752,37 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 
 void C4DefGraphicsPtrBackupEntry::UpdateAttachedMeshes()
 {
-	for (C4Object *pObj : C4Game::Active().Objects)
-	{
-		if (pObj && pObj->Status)
+	for (auto *list : C4Game::Active().Objects.AllLists())
+		for (C4Object *pObj : *list)
 		{
-			if (StdMeshInstance *mesh = pObj->GetMeshInstance())
-				UpdateAttachedMesh(mesh);
-			for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
-				if(pGfxOverlay->pMeshInstance)
-					UpdateAttachedMesh(pGfxOverlay->pMeshInstance.get());
+			if (pObj && pObj->Status)
+			{
+				if (StdMeshInstance *mesh = pObj->GetMeshInstance())
+					UpdateAttachedMesh(mesh);
+				for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
+					if(pGfxOverlay->pMeshInstance)
+						UpdateAttachedMesh(pGfxOverlay->pMeshInstance.get());
+			}
 		}
-	}
 }
 
 void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 {
-	// Update if instance is an owned attached mesh
-	if(pMeshUpdate &&
-	   &instance->GetMesh() == &pMeshUpdate->GetOldMesh() &&
-	   instance->GetAttachParent() &&
-	   instance->GetAttachParent()->OwnChild)
-	{
-		C4DefGraphics *pGrp = pDef->Graphics.Get(Name.c_str()); // null for failed def. reload
-		if(pGrp && pGrp->Type == C4DefGraphics::TYPE_Mesh)
-		{
-			pMeshUpdate->Update(instance, *pGrp->Mesh); // might detach from parent
-		}
-		else
-		{
-			instance->GetAttachParent()->Parent->DetachMesh(instance->GetAttachParent()->Number);
-		}
-	}
-	// Non-attached meshes and unowned attached meshes are updated in
-	// AssignUpdate or AssignRemoval, respectively, since they are
-	// contained in the object list.
+	// Only owned attachments lack their own object-list entry. Visit children
+	// first because updating a missing bone or detaching can delete instance.
+	std::vector<StdMeshInstance *> children;
+	for (auto it = instance->AttachedMeshesBegin(); it != instance->AttachedMeshesEnd(); ++it)
+		if ((*it)->OwnChild) children.push_back((*it)->Child);
+	for (auto *child : children) UpdateAttachedMesh(child);
 
-	// Copy the attached mesh list before recursion because the recursive
-	// call might detach meshes, altering the list and invalidating
-	// iterators.
-	std::vector<StdMeshInstance::AttachedMesh*> attached_meshes;
-	for(StdMeshInstance::AttachedMeshIter iter = instance->AttachedMeshesBegin(); iter != instance->AttachedMeshesEnd(); ++iter)
-		attached_meshes.push_back(*iter);
-
-	for(auto & attached_mesh : attached_meshes)
-		// TODO: Check that this mesh is still attached?
-		UpdateAttachedMesh(attached_mesh->Child);
+	auto *attachment = instance->GetAttachParent();
+	if (!attachment || !attachment->OwnChild || !pMeshUpdate || &instance->GetMesh() != &pMeshUpdate->GetOldMesh())
+		return;
+	auto *graphics = pDef->Graphics.Get(Name.c_str());
+	if (graphics && graphics->IsMesh())
+		pMeshUpdate->Update(instance, *graphics->Mesh);
+	else
+		attachment->Parent->DetachMesh(attachment->Number);
 }
 
 C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup(StdMeshMatManager &materials, StdMeshSkeletonLoader &skeletons):
@@ -840,26 +828,28 @@ void C4DefGraphicsPtrBackup::AssignRemoval()
 void C4DefGraphicsPtrBackup::AssignUpdate()
 {
 	// Update mesh materials for all meshes
-	for(auto & iter : C4Game::Active().Definitions.table)
-		if(iter.second->Graphics.Type == C4DefGraphics::TYPE_Mesh)
-			MeshMaterialUpdate.Update(iter.second->Graphics.Mesh.get());
+	for (const auto &entry : C4Game::Active().Definitions.table)
+		for (auto *gfx = &entry.second->Graphics; gfx; gfx = gfx->pNext.get())
+			if (gfx->Type == C4DefGraphics::TYPE_Mesh)
+				MeshMaterialUpdate.Update(gfx->Mesh.get());
 
 	// Then, update mesh references in instances, attach bones by name, and update sprite gfx
 	for(auto & Entry : Entries)
 		Entry->AssignUpdate();
 
 	// Update mesh materials and animations for all mesh instances.
-	for (C4Object *pObj : C4Game::Active().Objects)
-	{
-		if (pObj && pObj->Status)
+	for (auto *list : C4Game::Active().Objects.AllLists())
+		for (C4Object *pObj : *list)
 		{
-			if (StdMeshInstance *mesh = pObj->GetMeshInstance())
-				UpdateMesh(mesh);
-			for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
-				if(pGfxOverlay->pMeshInstance)
-					UpdateMesh(pGfxOverlay->pMeshInstance.get());
+			if (pObj && pObj->Status)
+			{
+				if (StdMeshInstance *mesh = pObj->GetMeshInstance())
+					UpdateMesh(mesh);
+				for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
+					if(pGfxOverlay->pMeshInstance)
+						UpdateMesh(pGfxOverlay->pMeshInstance.get());
+			}
 		}
-	}
 
 	fApplied = true;
 }

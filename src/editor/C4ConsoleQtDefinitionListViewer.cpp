@@ -53,11 +53,6 @@ void C4ConsoleQtDefinitionListModel::ReInit()
 	endResetModel();
 }
 
-void C4ConsoleQtDefinitionListModel::OnItemRemoved(C4Def *)
-{
-	ReInit();
-}
-
 class C4Def *C4ConsoleQtDefinitionListModel::GetDefByModelIndex(const QModelIndex &idx)
 {
 	DefListNode *node = static_cast<DefListNode *>(idx.internalPointer());

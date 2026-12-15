@@ -736,6 +736,13 @@ void C4Game::Clear()
 #endif
 	// notify editor
 	C4Application::Instance().Console.CloseGame();
+#ifdef WITH_QT_EDITOR
+	// Qt can release the viewport context after painting. The landscape and
+	// other game resources still need a current context to delete GL objects.
+	auto &app = C4Application::Instance();
+	if (app.isEditor && app.pDraw && app.pDraw->Active)
+		app.pDraw->EnsureMainContextSelected();
+#endif
 
 	// Clear the particles before cleaning up the objects.
 	Particles.Clear();
@@ -2364,40 +2371,37 @@ bool C4Game::ReloadDef(C4ID id)
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 
-	// Early failures above must leave collision masks in the landscape.
-	// Both outcomes of Reload restore them after the graphics update.
-	C4SolidMask::RemoveSolidMasks();
+	// Remove affected masks while their original bitmap is still available.
+	// Graphics updates may rebuild them or remove the objects during Reload.
+	for (auto *list : Objects.AllLists())
+		for (C4Object *obj : *list)
+			if (obj->Def == def) obj->pSolidMaskData.reset();
+
+	auto &console = C4Application::Instance().Console;
+	// Drop the editor preview before replacing the graphics it uses.
+	const bool wasCreator = console.EditCursor.GetCreatorDef() == def;
+	if (wasCreator) console.EditCursor.SetCreatorDef(nullptr);
 	bool reload_succeeded;
 	if (MakeDefLoader(*this).Reload(*def))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
-		// Success, update all concerned object faces
-		// may have been done by graphics-update already - but not for objects using graphics of another def
-		// better update everything :)
-		for (C4Object *obj : Objects)
-		{
-			if (obj->id == id)
-			{
-				obj->UpdateFace(true);
-			}
-		}
+		for (auto *list : Objects.AllLists())
+			for (C4Object *obj : *list)
+				if (obj->Status && obj->Def == def) obj->UpdateFace(true);
 		reload_succeeded = true;
 	}
 	else
 	{
-		// Failure, remove all objects of this type
-		for (C4Object *obj : Objects)
-		{
-			if (obj->id == id)
-			{
-				obj->AssignRemoval();
-			}
-		}
+		for (auto *list : Objects.AllLists())
+			for (C4Object *obj : *list)
+				if (obj->Status && obj->Def == def) obj->AssignRemoval();
 		// safety: If a removed def is being profiled, profiling must stop
 		C4AulProfiler::Abort();
 		// Kill def
 		Definitions.Remove(def);
+		// Recompile definition constants and includes after unregistering the script.
+		ReLinkScriptEngine();
 		// Log
 		Log("Reloading failure. All objects of this type removed.");
 		reload_succeeded = false;
@@ -2407,8 +2411,9 @@ bool C4Game::ReloadDef(C4ID id)
 	C4Application::Instance().GraphicsResource.CloseFiles();
 	// update game messages
 	Messages.UpdateDef(id);
-	// re-put removed SolidMasks
-	C4SolidMask::PutSolidMasks();
+	// The definition browser caches pointers and group paths across reloads.
+	console.RefreshDefinitions();
+	if (wasCreator && reload_succeeded) console.EditCursor.SetCreatorDef(def);
 	// done
 	return reload_succeeded;
 }

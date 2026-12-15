@@ -468,6 +468,7 @@ void C4Def::LoadMeshMaterials(C4Group &hGroup, const C4DefLoadContext &context, 
 	
 	for (const auto &mat : mesh_materials)
 	{
+		assert(gfx_backup); // Only in-place reloads have previous materials.
 		context.materials.Remove(mat, &gfx_backup->GetUpdater());
 	}
 	mesh_materials.clear();

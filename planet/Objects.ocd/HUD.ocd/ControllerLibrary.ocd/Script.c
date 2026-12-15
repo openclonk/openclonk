@@ -73,7 +73,8 @@ public func RemovePlayer(int plr, int team)
 /* When loading a savegame, make sure the GUI still works */
 public func OnSynchronized()
 {
-	ScheduleCall(this, this.Reset, 1);
+	// Synchronization precedes definition reload. Resolve the new HUD code on the next frame.
+	ScheduleCall(this, "Reset", 1);
 }
 
 public func Reset()

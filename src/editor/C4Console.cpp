@@ -655,6 +655,7 @@ bool C4ConsoleGUI::CreateNewScenario(std::string *, bool *) { return false; }
 void C4ConsoleGUI::OnStartGame() {}
 void C4ConsoleGUI::ClearGamePointers() {}
 void C4ConsoleGUI::EnsureDefinitionListInitialized() {}
+void C4ConsoleGUI::RefreshDefinitions() {}
 void C4ConsoleGUI::CloseConsoleWindow() {}
 void C4ConsoleGUI::ClearPointers(class C4Object *) {}
 void C4ConsoleGUI::EditGraphControl(const class C4ControlEditGraph *) {}

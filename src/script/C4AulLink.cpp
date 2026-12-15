@@ -143,7 +143,8 @@ void C4ScriptHost::UnLink()
 	// Delete cyclic references of owned proplists
 	DeleteOwnedPropLists();
 
-	// includes will have to be re-resolved now
+	// Rebuild includes and appends from live hosts only. A source may have been removed.
+	SourceScripts.assign(1, this);
 	IncludesResolved = false;
 
 	if (State > ASS_PREPARSED) State = ASS_PREPARSED;

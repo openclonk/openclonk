@@ -376,11 +376,13 @@ void C4Object::UpdateSolidMask(bool fRestoreAttachedObjects)
 	}
 	// Determine necessity, update cSolidMask, put or remove mask
 	// Mask if enabled, fullcon, not contained
-	if (SolidMask.Wdt > 0 && Con >= FullCon && !Contained)
+	if (Status == C4OS_NORMAL && SolidMask.Wdt > 0 && Con >= FullCon && !Contained)
 	{
 		// Recheck and put mask
 		if (!pSolidMaskData)
 		{
+			// A reloaded definition can have a smaller bitmap or none at all.
+			if (!CheckSolidMaskRect()) return;
 			pSolidMaskData = std::make_unique<C4SolidMask>(this);
 		}
 		else

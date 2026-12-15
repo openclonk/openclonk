@@ -208,7 +208,7 @@ int32_t C4PlayerList::FindNewOwner(const C4Player &leaving) const
 void C4PlayerList::NotifyOwnedObjects(C4Player &leaving)
 {
 	const int32_t owner = FindNewOwner(leaving);
-	for (C4ObjectList *list : {static_cast<C4ObjectList *>(&objects), &objects.InactiveObjects})
+	for (C4ObjectList *list : objects.AllLists())
 	{
 		for (C4Object *obj : *list)
 		{

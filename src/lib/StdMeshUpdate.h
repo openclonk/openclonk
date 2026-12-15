@@ -43,7 +43,7 @@ private:
 class StdMeshUpdate
 {
 public:
-	StdMeshUpdate(const StdMesh& old_mesh);
+	explicit StdMeshUpdate(std::unique_ptr<StdMesh> old_mesh);
 
 	// Not recursive for attached meshes
 	void Update(StdMeshInstance* instance, const StdMesh& new_mesh) const;
@@ -53,7 +53,8 @@ public:
 private:
 	bool UpdateAnimationNode(StdMeshInstance* instance, StdMeshInstanceAnimationNode* node) const;
 
-	const StdMesh* OldMesh;
+	// Attached meshes can still read their parent skeleton during rebinding.
+	std::unique_ptr<StdMesh> OldMesh;
 
 	std::vector<std::string> BoneNamesByIndex;
 };

@@ -1209,6 +1209,7 @@ bool C4Object::StatusDeactivate(bool fClearPointers)
 
 	// put into inactive list
 	C4Game::Active().Objects.Remove(this);
+	pSolidMaskData.reset();
 	Status = C4OS_INACTIVE;
 	C4Game::Active().Presentation.RemoveLight(*this);
 	C4Game::Active().Objects.InactiveObjects.Add(this, C4ObjectList::stMain);

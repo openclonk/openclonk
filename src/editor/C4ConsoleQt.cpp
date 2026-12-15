@@ -382,6 +382,11 @@ void C4ConsoleGUI::EnsureDefinitionListInitialized()
 	state->definition_list_model->EnsureInit();
 }
 
+void C4ConsoleGUI::RefreshDefinitions()
+{
+	if (state) state->ReInitDefinitions();
+}
+
 void C4ConsoleGUI::CloseConsoleWindow()
 {
 	if (state && state->window) state->window->close();
