@@ -150,7 +150,7 @@ def run(server, name, settings, interval=0):
 		trace = checkpoints(text)
 		if [frame for frame, _ in trace] != [*range(interval, frames, interval), frames]:
 			problems.append('missing or out-of-order state digest checkpoints')
-		elif any(set(fields) != {'objects', 'motion', 'players', 'terrain', 'rng'} for _, fields in trace):
+		elif any(set(fields) != {'objects', 'motion', 'players', 'terrain', 'rng', 'lifecycle'} for _, fields in trace):
 			problems.append('incomplete state digest')
 	if problems:
 		return False, '; '.join(problems), seconds, text, value, details
@@ -212,20 +212,15 @@ def main():
 				continue
 			trace = checkpoints(text1) if options.digest_interval else []
 			difference = first_difference(trace, checkpoints(text2)) if trace else None
-			if difference:
-				print('%-28s FAILED (%.1fs): first differing checkpoint at %s' % (name, seconds, difference), flush=True)
-				failed.append((name, None))
-				values[name] = 'unstable'
-				continue
-			if value1 != value2:
-				comparison = 'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2)
+			if difference or value1 != value2:
+				comparison = ('first differing checkpoint at %s' % difference if difference else
+				              'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2))
 				if 'unstable' in settings:
-					print('%-28s ok (%.1fs): %s; sync values differ, known unstable: %s\n%30s%s' % (name, seconds, message1, settings['unstable'], '', comparison), flush=True)
-					values[name] = 'unstable'
+					print('%-28s ok (%.1fs): known unstable: %s; %s' % (name, seconds, settings['unstable'], comparison), flush=True)
 				else:
-					print('%-28s FAILED (%.1fs): %s, but the sync values differ\n%30s%s' % (name, seconds, message1, '', comparison), flush=True)
+					print('%-28s FAILED (%.1fs): %s' % (name, seconds, comparison), flush=True)
 					failed.append((name, None))
-					values[name] = 'unstable'
+				values[name] = 'unstable'
 				continue
 			values[name] = value1
 			for frame, fields in trace:

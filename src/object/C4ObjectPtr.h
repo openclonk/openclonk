@@ -79,7 +79,7 @@ public:
 	C4ObjectRef() = default;
 	explicit C4ObjectRef(C4Object *object) { *this = object; }
 	C4ObjectRef &operator=(C4Object *object);
-	C4Object *Get() const { return handle.Get(); }
+	C4Object *Get() const { assert(!pendingNumber); return handle.Get(); }
 	C4Object *operator->() const { return Get(); }
 	operator C4Object *() const { return Get(); }
 	void CompileFunc(StdCompiler *compiler);

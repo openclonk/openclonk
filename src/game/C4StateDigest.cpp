@@ -5,7 +5,9 @@
 #include "game/C4Simulation.h"
 #include "landscape/C4Landscape.h"
 #include "lib/C4Random.h"
+#include "object/C4Command.h"
 #include "object/C4GameObjects.h"
+#include "script/C4Effect.h"
 #include "object/C4Object.h"
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
@@ -24,16 +26,41 @@ struct Digest
 			Byte(static_cast<uint8_t>(n >> shift));
 	}
 	void Object(const C4Object *obj) { Int(obj ? obj->Number : -1); }
+
+	void Lifecycle(const C4Object &obj)
+	{
+		Object(&obj);
+		Object(obj.Layer);
+		for (auto *cmd = obj.Command; cmd; cmd = cmd->Next)
+		{
+			Byte(1);
+			Int(cmd->Command);
+			Object(cmd->Target.Get());
+			Object(cmd->Target2.Get());
+			Int(cmd->Finished);
+		}
+		Byte(0);
+		for (auto *effect = obj.pEffects; effect; effect = effect->pNext)
+		{
+			Byte(1);
+			Int(effect->Number);
+			Int(effect->iPriority);
+			Int(effect->iTime);
+			Int(effect->iInterval);
+		}
+		Byte(0);
+	}
 };
 }
 
 // Expensive, opt-in diagnostics only. Preserve execution order within lists.
 void LogStateDigest(const C4Simulation &simulation)
 {
-	Digest objects, motion, players, terrain;
+	Digest objects, motion, players, terrain, lifecycle;
 	for (const auto *obj : simulation.Objects)
 	{
 		if (!obj->Status) continue;
+		lifecycle.Lifecycle(*obj);
 		objects.Object(obj);
 		for (const char *id = obj->id.ToString(); *id; ++id) objects.Byte(*id);
 		objects.Byte(0);
@@ -51,6 +78,17 @@ void LogStateDigest(const C4Simulation &simulation)
 		motion.Object(obj);
 		for (auto v : {obj->GetFixedX(), obj->GetFixedY(), obj->GetFixedR(), obj->xdir, obj->ydir, obj->rdir})
 			motion.Int(fixtoi(v, 65536));
+	}
+	lifecycle.Object(nullptr);
+	for (const auto *obj : simulation.Objects.InactiveObjects)
+	{
+		lifecycle.Lifecycle(*obj);
+		for (const char *id = obj->id.ToString(); *id; ++id) lifecycle.Byte(*id);
+		lifecycle.Byte(0);
+		lifecycle.Int(obj->Owner);
+		lifecycle.Int(obj->GetX());
+		lifecycle.Int(obj->GetY());
+		lifecycle.Object(obj->Contained);
 	}
 	for (auto *player = simulation.Players.First; player; player = player->Next)
 	{
@@ -74,6 +112,6 @@ void LogStateDigest(const C4Simulation &simulation)
 		}
 
 	LogF("StateDigest frame=%d objects=%016" PRIx64 " motion=%016" PRIx64
-	     " players=%016" PRIx64 " terrain=%016" PRIx64 " rng=%016" PRIx64,
-	     simulation.Clock.FrameCounter, objects.value, motion.value, players.value, terrain.value, RandomFingerprint());
+	     " players=%016" PRIx64 " terrain=%016" PRIx64 " rng=%016" PRIx64 " lifecycle=%016" PRIx64,
+	     simulation.Clock.FrameCounter, objects.value, motion.value, players.value, terrain.value, RandomFingerprint(), lifecycle.value);
 }

@@ -28,9 +28,9 @@ const C4ObjectPtr C4ObjectPtr::Null(nullptr);
 
 namespace
 {
-int32_t CompileObjectNumber(StdCompiler *compiler, C4Object *object)
+int32_t CompileObjectNumber(StdCompiler *compiler, C4Object *object, int32_t pending = 0)
 {
-	int32_t number = object ? object->Number : 0;
+	int32_t number = object ? object->Number : pending;
 	compiler->Value(number);
 	return number;
 }
@@ -86,7 +86,8 @@ C4ObjectRef &C4ObjectRef::operator=(C4Object *object)
 
 void C4ObjectRef::CompileFunc(StdCompiler *compiler)
 {
-	const auto number = CompileObjectNumber(compiler, compiler->isDeserializer() ? nullptr : Get());
+	// Preserve the saved number even if the object list is still loading.
+	const auto number = CompileObjectNumber(compiler, compiler->isDeserializer() ? nullptr : handle.Get(), pendingNumber);
 	if (compiler->isDeserializer())
 	{
 		handle = {};
@@ -96,5 +97,5 @@ void C4ObjectRef::CompileFunc(StdCompiler *compiler)
 
 void C4ObjectRef::DenumeratePointers()
 {
-	*this = ResolveObjectNumber(pendingNumber);
+	if (pendingNumber) *this = ResolveObjectNumber(pendingNumber);
 }
