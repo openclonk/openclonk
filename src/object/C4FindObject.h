@@ -92,6 +92,7 @@ public:
 	void SetSort(std::unique_ptr<C4SortObject> pToSort);
 
 protected:
+	bool callsScript = false;
 	// Overridables
 	virtual bool Check(C4Object *pObj) = 0;
 	virtual C4Rect *GetBounds() { return nullptr; }
@@ -110,7 +111,7 @@ class C4FindObjectNot : public C4FindObject
 {
 public:
 	C4FindObjectNot(std::unique_ptr<C4FindObject> cond)
-			: pCond(std::move(cond)) { }
+			: pCond(std::move(cond)) { callsScript = pCond->callsScript; }
 private:
 	std::unique_ptr<C4FindObject> pCond;
 protected:
@@ -380,7 +381,7 @@ protected:
 class C4FindObjectFunc : public C4FindObject
 {
 public:
-	C4FindObjectFunc(C4String * Name): Name(Name) { }
+	C4FindObjectFunc(C4String * Name): Name(Name) { callsScript = true; }
 	void SetPar(int i, const C4Value &val);
 private:
 	C4String * Name;
@@ -430,7 +431,10 @@ protected:
 // result sorting
 class C4SortObject
 {
+protected:
+	bool callsScript = false;
 public:
+	bool CallsScript() const { return callsScript; }
 	C4SortObject() = default;
 	virtual ~C4SortObject() = default;
 
@@ -471,7 +475,7 @@ class C4SortObjectReverse : public C4SortObject // reverse sort
 {
 public:
 	C4SortObjectReverse(std::unique_ptr<C4SortObject> sort)
-			: C4SortObject(), pSort(std::move(sort)) {}
+			: C4SortObject(), pSort(std::move(sort)) { callsScript = pSort->CallsScript(); }
 private:
 	std::unique_ptr<C4SortObject> pSort;
 
@@ -486,7 +490,10 @@ class C4SortObjectMultiple : public C4SortObject // apply next sort if previous 
 {
 public:
 	C4SortObjectMultiple(std::vector<std::unique_ptr<C4SortObject>> sorts)
-			: C4SortObject(), iCnt(sorts.size()), ppSorts(std::move(sorts)) {}
+			: C4SortObject(), iCnt(sorts.size()), ppSorts(std::move(sorts))
+	{
+		for (const auto &sort : ppSorts) callsScript |= sort->CallsScript();
+	}
 private:
 	int32_t iCnt;
 	std::vector<std::unique_ptr<C4SortObject>> ppSorts;
@@ -541,7 +548,7 @@ protected:
 class C4SortObjectValue : public C4SortObjectByValue // sort by value
 {
 public:
-	C4SortObjectValue() : C4SortObjectByValue() {}
+	C4SortObjectValue() { callsScript = true; }
 
 protected:
 	int32_t CompareGetValue(C4Object *pFor) override;
@@ -550,7 +557,7 @@ protected:
 class C4SortObjectFunc : public C4SortObjectByValue // sort by script function
 {
 public:
-	C4SortObjectFunc(C4String * Name): Name(Name) { }
+	C4SortObjectFunc(C4String * Name): Name(Name) { callsScript = true; }
 	void SetPar(int i, const C4Value &val);
 private:
 	C4String * Name;

@@ -286,6 +286,14 @@ int32_t C4FindObject::Count(C4GameObjects &objects)
 	if (IsImpossible()) return 0;
 	if (IsEnsured()) return objects.ObjectCount();
 
+	// Script predicates can remove earlier matches. Count the same survivors
+	// as FindObjects without running any predicate twice.
+	if (callsScript)
+	{
+		std::unique_ptr<C4ValueArray> matches(FindMany(objects));
+		return matches->GetSize();
+	}
+
 	int32_t count = 0;
 	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool)
 	{
@@ -307,11 +315,16 @@ C4Object *C4FindObject::Find(C4GameObjects &objects)
 
 	// Comparisons may run script that removes either operand. Keep the
 	// surviving object even if the script gave the deleted one a better rank.
-	auto prefer = [this](C4Object *current, C4Object *next)
+	const bool track = pSort && (callsScript || pSort->CallsScript());
+	std::vector<C4Object *> matches;
+	bool lostWinner = false;
+	auto prefer = [&](C4Object *current, C4Object *next, bool centerComparison = false)
 	{
+		if ((current && !current->Status) || (next && !next->Status)) lostWinner = true;
 		if (!next || !next->Status) return current;
 		if (!current || !current->Status) return next;
 		const bool better = pSort->Compare(next, current) > 0;
+		if (!current->Status || (centerComparison && !next->Status)) lostWinner = true;
 		return (better || !current->Status) && next->Status ? next : current;
 	};
 	C4Object *best = nullptr;
@@ -330,11 +343,27 @@ C4Object *C4FindObject::Find(C4GameObjects &objects)
 				best = obj;
 				return false;
 			}
+			if (track) matches.push_back(obj);
 			candidate = prefer(candidate, obj);
 		}
-		best = center_sector ? prefer(best, candidate) : candidate;
+		best = center_sector ? prefer(best, candidate, true) : candidate;
 		return true;
 	});
+	// Only a deleted winner invalidates earlier comparisons. In that case
+	// rank the survivors once using the same cached keys as FindObjects.
+	if (track && (lostWinner || (best && !best->Status)))
+	{
+		C4ValueArray survivors(static_cast<int32_t>(matches.size()));
+		int32_t size = 0;
+		for (auto *obj : matches)
+			if (obj->Status) survivors[size++] = C4VObj(obj);
+		if (!size) return nullptr;
+		if (size == 1) return survivors[0].getObj();
+		survivors.SetSize(size);
+		pSort->SortObjects(&survivors);
+		CheckObjectStatus(&survivors);
+		return survivors.GetSize() ? survivors[0].getObj() : nullptr;
+	}
 	return best && best->Status ? best : nullptr;
 }
 
@@ -396,6 +425,7 @@ bool C4FindObjectNot::Check(C4Object *pObj)
 C4FindObjectAnd::C4FindObjectAnd(const C4Landscape &land, std::vector<std::unique_ptr<C4FindObject>> conds)
 		: iCnt(conds.size()), ppConds(std::move(conds)), fUseShapes(false), fHasBounds(false)
 {
+	for (const auto &cond : ppConds) callsScript |= cond->callsScript;
 	// Filter ensured entries
 	int32_t i;
 	for (i = 0; i < iCnt; )
@@ -449,6 +479,7 @@ bool C4FindObjectAnd::IsImpossible()
 C4FindObjectOr::C4FindObjectOr(std::vector<std::unique_ptr<C4FindObject>> conds)
 		: iCnt(conds.size()), ppConds(std::move(conds)), fHasBounds(false)
 {
+	for (const auto &cond : ppConds) callsScript |= cond->callsScript;
 	// Filter impossible entries
 	int32_t i;
 	for (i = 0; i < iCnt; )
@@ -489,6 +520,9 @@ bool C4FindObjectOr::Check(C4Object *pObj)
 
 bool C4FindObjectOr::IsEnsured()
 {
+	// An always-true alternative must not suppress earlier script callbacks,
+	// including when an enclosing AND filters redundant conditions.
+	if (callsScript) return false;
 	for (int32_t i = 0; i < iCnt; i++)
 		if (ppConds[i]->IsEnsured())
 			return true;
@@ -834,14 +868,13 @@ int32_t C4SortObjectByValue::Compare(C4Object *pObj1, C4Object *pObj2)
 	int32_t iValue1 = CompareGetValue(pObj1);
 	if (!pObj1->Status || !pObj2->Status) return 0;
 	int32_t iValue2 = CompareGetValue(pObj2);
-	return iValue2 - iValue1;
+	return (iValue2 > iValue1) - (iValue2 < iValue1);
 }
 
 int32_t C4SortObjectByValue::CompareCache(int32_t iObj1, int32_t iObj2, C4Object *pObj1, C4Object *pObj2)
 {
 	assert(!pVals.empty()); assert(iObj1 >= 0 && iObj1 < iSize); assert(iObj2 >= 0 && iObj2 < iSize);
-	// Might overflow for large values...!
-	return pVals[iObj2] - pVals[iObj1];
+	return (pVals[iObj2] > pVals[iObj1]) - (pVals[iObj2] < pVals[iObj1]);
 }
 
 int32_t C4SortObjectReverse::Compare(C4Object *pObj1, C4Object *pObj2)
