@@ -192,7 +192,7 @@ def _terminate_session(sdir: Path, meta: dict, keep_dir: bool = False) -> tuple[
     return pid, quit_resp
 
 
-def cmd_start(args: argparse.Namespace) -> int:
+def start_session(args: argparse.Namespace, *, stdin=None) -> tuple[subprocess.Popen, dict]:
     sdir = session_dir_for(args.session)
     meta_path = sdir / "session.json"
     if meta_path.is_file():
@@ -304,7 +304,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     }
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True
-    proc = subprocess.Popen(cmd, **popen_kwargs)
+    proc = subprocess.Popen(cmd, stdin=stdin, **popen_kwargs)
     log_file.close()
 
     meta = {
@@ -327,6 +327,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     while time.monotonic() < deadline:
         rc = proc.poll()
         if rc is not None:
+            if proc.stdin:
+                proc.stdin.close()
             tail = log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
             raise RuntimeError(f"Engine exited early (rc={rc}) before control socket became ready.\n{tail}")
         try:
@@ -345,8 +347,17 @@ def cmd_start(args: argparse.Namespace) -> int:
             last_err = str(e)
         time.sleep(0.05)
 
-    if status_resp is None:
+    else:
+        # A responsive socket alone does not mean the requested game is ready.
         proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        finally:
+            if proc.stdin:
+                proc.stdin.close()
         raise TimeoutError(f"Timed out waiting for control socket {endpoint} ({last_err})")
 
     out = {
@@ -358,6 +369,11 @@ def cmd_start(args: argparse.Namespace) -> int:
         "log": str(log_path),
         "status": status_resp,
     }
+    return proc, out
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    _, out = start_session(args)
     print(json.dumps(out, indent=2))
     return 0
 
@@ -427,7 +443,7 @@ def cmd_rpc(args: argparse.Namespace, payload: dict) -> int:
     return 0 if resp.get("ok") else 1
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--session", default=argparse.SUPPRESS, help="Session name or directory (default: default)")
     common.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="RPC timeout in seconds (default: 30)")
@@ -566,7 +582,11 @@ def main() -> int:
     st_log.add_argument("--source", choices=["all", "openclonk", "engine"], default="all")
     st_log.add_argument("--errors", action="store_true", help="Filter to ERROR/WARNING lines only")
 
-    args = p.parse_args()
+    return p
+
+
+def main() -> int:
+    args = build_parser().parse_args()
     try:
         if args.subcmd == "start":
             return cmd_start(args)

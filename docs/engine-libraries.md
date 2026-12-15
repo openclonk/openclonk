@@ -26,6 +26,15 @@ particles, seasonal colour changes and DebugRec markers. Once the step returns,
 the application handles messages, input, game-over checks and synchronization.
 Keep new presentation and pacing decisions on the application side.
 
+Render particles advance once at frame start, before objects change the world.
+Their value providers read live wind, terrain and attachment data. Running
+the update on the game thread also keeps it out of section changes and shutdown.
+The headless build skips visual particles entirely.
+
+The opt-in state digest includes a separate lifecycle field for object layers,
+command targets, effect timing and inactive objects. It supplements the original
+five fields and leaves the multiplayer sync value unchanged.
+
 The clock and weather tests in `tests/C4SimulationTest.cpp` run without an
 application. Weather still consumes the shared synchronized random stream.
 Object execution, script callbacks and material reactions can still reach the
@@ -48,7 +57,8 @@ objects. Losing the image alone leaves the drag in progress.
 
 Commands and mesh animation providers use `C4ObjectRef`. During loading it
 holds the saved object number until all objects are available, then binds a
-handle. Each animation update resolves its source once. The command owner is
+handle. Repeating resolution preserves an existing handle. Saving before
+resolution preserves the pending number. Each animation update resolves its source once. The command owner is
 still a direct pointer because the object owns its stack. Clearing that object
 detaches its own commands. Other stacks and animation nodes need no visit.
 
@@ -106,11 +116,18 @@ a successful in-place reload. C4Game coordinates synchronization, live object
 updates, script relinking and recovery if a reload fails. StdMeshMaterialUpdate
 keeps the original materials alive until meshes and instances have been updated.
 This prevents a new material from reusing an address still held by a live mesh.
+Reload walks both object lists and every additional graphic. On failure,
+removing a definition rebuilds the lookup table before freeing the definition,
+even if the failed load changed its ID. Relinking rebuilds each script's
+include and append list from the remaining scripts. Reload removes only the
+affected objects' collision masks before replacing their bitmap. Inactive
+objects regain their masks when reactivated.
 
 Run `python3 tools/ci_script_inspection.py build` to check nested definitions,
 scenario exclusions, callback replacement, scenario reload, mesh materials
 and target window cleanup. Pass `build/client --mode hidden` to exercise
-attached particles in the graphical client.
+attached particles in the graphical client. The runner owns the child process
+and verifies the exit status after the control socket acknowledges quit.
 
 ## Spatial queries
 
@@ -124,6 +141,11 @@ object collection being searched. Nested conditions and sorts use that same
 reference. Sector selection, shape tests, and distance comparisons therefore
 agree on which edges wrap. The WorldWrap scenario exercises seam crossings,
 nested filters and sorts, and duplicate visits for multi-sector shapes.
+
+When a script predicate removes an earlier match, ObjectCount counts surviving
+matches. Sorted FindObject retains candidates for script queries. If a winner
+disappears, it ranks the survivors with the cached sort used by FindObjects.
+Predicates run once. A sort callback may run again during recovery.
 
 ## Object removal
 

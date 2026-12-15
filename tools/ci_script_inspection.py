@@ -3,12 +3,15 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+
+import oc_ctl
+from ci_checksum import TIMEOUT_SCALE, keep_log
 
 CTL = Path(__file__).with_name("oc_ctl.py")
 PROBE = """#appendto Rock
@@ -24,9 +27,10 @@ local ActMap = {
 def run(build, root, mode):
     session = str(root / "session")
 
-    def ctl(*args, expected=0, stdin=None):
-        result = subprocess.run([sys.executable, CTL, "--session", session, *args],
-                                stdin=stdin, capture_output=True, text=True, timeout=60)
+    def ctl(*args, expected=0):
+        result = subprocess.run([sys.executable, CTL, "--session", session,
+                                 "--timeout", str(30 * TIMEOUT_SCALE), *args],
+                                capture_output=True, text=True, timeout=60 * TIMEOUT_SCALE)
         if result.returncode != expected:
             raise RuntimeError(f"{args} returned {result.returncode}\n{result.stdout}\n{result.stderr}")
         return json.loads(result.stdout)
@@ -47,15 +51,55 @@ def run(build, root, mode):
         (directory / "DefCore.txt").write_text(
             f"[DefCore]\nid={name}\nVersion=8,0\nCategory=C4D_StaticBack\n{visibility}", encoding="utf-8")
         (directory / "Script.c").write_text("func BeforeReload() {}\n", encoding="utf-8")
+    # Invalid definitions must not unlink their neighbors when filtered.
+    for name, required in (("MissingDeps", "NoSuchDef;AlsoMissing"), ("NeedsMissing", "MissingDeps")):
+        folder = probes / (name + ".ocd")
+        folder.mkdir()
+        (folder / "DefCore.txt").write_text(
+            f"[DefCore]\nid={name}\nVersion=8,0\nCategory=C4D_StaticBack\nRequireDef={required}\n",
+            encoding="utf-8")
     loaded = probes / "InspectionLoaded.ocd" / "Script.c"
+    # A surviving script must lose the removed definition's included functions.
+    (probes / "InspectionHidden.ocd" / "Script.c").write_text("#include InspectionLoaded\n", encoding="utf-8")
+    brick = CTL.parents[1] / "planet/Objects.ocd/Environment.ocd/Bricks.ocd/MovingBrick.ocd"
+    shutil.copyfile(brick / "SolidMask.png", loaded.parent / "SolidMask.png")
+    with (loaded.parent / "DefCore.txt").open("a", encoding="utf-8") as core:
+        core.write("Width=40\nHeight=8\nOffset=-20,-4\nSolidMask=0,24,40,8,0,0\n")
+    # A second definition uses materials owned by Lorry in its alternate mesh.
+    lorry = CTL.parents[1] / "planet/Objects.ocd/Vehicles.ocd/Lorry.ocd"
+    for mesh in ("Graphics.mesh", "GraphicsVariant.mesh"):
+        shutil.copyfile(lorry / "Graphics.mesh", loaded.parent / mesh)
+    shutil.copyfile(lorry / "lorry.skeleton", loaded.parent / "lorry.skeleton")
     probe = system / "Probe.c"
     probe.write_text(PROBE, encoding="utf-8")
     (system / "Search.c").write_text("""
+        global func ProbeDefinition() { return InspectionLoaded; }
+
+        global func RemoveSectorLeader(array trio)
+        {
+            if (this == trio[2] && trio[0]) trio[0]->RemoveObject();
+            return GetX();
+        }
+
         global func RemoveEarlierMatch(array seen)
         {
             if (seen[0]) seen[0]->RemoveObject();
             else seen[0] = this;
             return true;
+        }
+
+        global func RemoveLeader(array seen)
+        {
+            PushBack(seen, this);
+            if (GetLength(seen) == 3) seen[0]->RemoveObject();
+            return true;
+        }
+
+        global func VisitRank(array seen)
+        {
+            if (this == seen[0]) return 0;
+            if (this == seen[1]) return 1;
+            return 2;
         }
 
         global func EqualSearchKey() { return 1; }
@@ -67,19 +111,26 @@ def run(build, root, mode):
             return 1;
         }
     """, encoding="utf-8")
-    # POSIX servers quit on stdin EOF. Keep the writer alive until the socket
-    # session ends even when the CI runner itself reads from /dev/null.
-    reader, writer = os.pipe()
+    # Keep stdin open on POSIX and retain the actual child so a crash after
+    # acknowledging quit cannot be mistaken for successful shutdown.
+    args = oc_ctl.build_parser().parse_args([
+        "--session", session, "start", "--mode", mode, "--paused", "--build", str(build),
+        "--wait-ready", str(15 * TIMEOUT_SCALE), "--seed", "1", str(scenario)])
+    proc, started = oc_ctl.start_session(args, stdin=subprocess.PIPE)
     try:
-        ctl("start", "--mode", mode, "--paused", "--build", build, "--seed", "1", scenario, stdin=reader)
         assert not ctl("script-info", "InspectionSkipped", expected=1)["ok"]
+        assert not ctl("defs", "--all", "MissingDeps")["total"]
+        assert not ctl("defs", "--all", "NeedsMissing")["total"]
         raw = ctl("defs", "--all", "Inspection")
         assert {d["id"] for d in raw["defs"]} == {"InspectionLoaded", "InspectionHidden"}, raw
         assert all("group" not in d for d in raw["defs"])
         visible = ctl("defs", "--creator", "Inspection")
         assert [(d["id"], d["group"]) for d in visible["defs"]] == [("InspectionLoaded", "Probe Group")], visible
         assert ctl("script-info", "InspectionLoaded", "--callback", "BeforeReload")["implementations"]
-        loaded.write_text("func AfterReload() {}\n", encoding="utf-8")
+        loaded.write_text("""
+            func AfterReload() {}
+            func FxLifetimeStop(object target, proplist effect, int reason, bool temp) { return FX_OK; }
+        """, encoding="utf-8")
         ctl("reload", "InspectionLoaded", "--kind", "def")
         assert not ctl("script-info", "InspectionLoaded", "--callback", "BeforeReload")["implementations"]
         assert ctl("script-info", "InspectionLoaded", "--callback", "AfterReload")["implementations"]
@@ -127,6 +178,33 @@ def run(build, root, mode):
                 return result == live[0];
             """.replace("QUERY", query)
             assert ctl("eval", code)["value"], query
+        # The runner-up still outranks the third match after the leader dies.
+        for query in (
+            'FindObject(criteria, Sort_Func("VisitRank", seen)) == seen[1]',
+            'FindObjects(criteria, Sort_Func("VisitRank", seen))[0] == seen[1]',
+            'ObjectCount(criteria) == 2',
+        ):
+            code = """
+                var trio = [CreateObject(Rock, 10, 10), CreateObject(Rock, 20, 20), CreateObject(Rock, 30, 30)];
+                var seen = [], criteria = Find_And(Find_InArray(trio), Find_Func("RemoveLeader", seen));
+                return (QUERY) && GetLength(seen) == 3;
+            """.replace("QUERY", query)
+            assert ctl("eval", code)["value"], query
+        # An always-true fallback still has to evaluate the first alternative.
+        count_query = """
+            var seen = [], pair = [CreateObject(Rock, 10, 10), CreateObject(Rock, 20, 20)];
+            var either = Find_Or(Find_Func("RemoveEarlierMatch", seen), Find_Not(Find_InArray([])));
+            return ObjectCount(Find_InArray(pair), either) == 1;
+        """
+        assert ctl("eval", count_query)["value"]
+        # Two matches in one sector, then a different sector removes its winner.
+        sector_query = """
+            var trio = [CreateObject(Rock, 10, 10), CreateObject(Rock, 20, 10), CreateObject(Rock, 80, 10)];
+            var match = FindObject(Find_InRect(0, 0, 100, 40), Find_InArray(trio),
+                                   Sort_Func("RemoveSectorLeader", trio));
+            return !trio[0] && match == trio[1];
+        """
+        assert ctl("eval", " ".join(sector_query.split()))["value"]
         # Missing definitions must leave existing landscape collision masks intact.
         mask = """
             ClearFreeRect(70, 70, 60, 60);
@@ -140,6 +218,10 @@ def run(build, root, mode):
         # A live mesh must keep its material when its definition is replaced in place.
         number = ctl("eval", "CreateObject(Lorry, 100, 100)->ObjectNumber()")["value"]
         material_query = f"Object({number})->GetMeshMaterial(0)"
+        # Both ends share the skeleton being replaced. The second attachment
+        # must detach safely when its definition fails to reload below.
+        for child in ("Lorry", "InspectionLoaded"):
+            assert ctl("eval", f'Object({number})->AttachMesh({child}, "Main", "Main")')["value"]
         # Check the initial scenario reload too. Reusing an old material address
         # could silently swap Lorry and Lorry_Damaged on any reload.
         for attempt in range(6):
@@ -147,6 +229,17 @@ def run(build, root, mode):
                 ctl("reload", "Lorry", "--kind", "def")
             material = ctl("eval", material_query)["value"]
             assert material == "Lorry", (attempt, material)
+        # Inactive objects retain mesh instances, including across successive reloads.
+        assert ctl("eval", f"Object({number})->SetObjectStatus(C4OS_INACTIVE, false)")["value"]
+        for _ in range(2):
+            ctl("reload", "Lorry", "--kind", "def")
+        assert ctl("eval", f"Object({number})->SetObjectStatus(C4OS_NORMAL)")["value"]
+        assert ctl("eval", material_query)["value"] == "Lorry"
+        variant = """
+            var obj = CreateObject(InspectionLoaded, 60, 60);
+            return obj->SetGraphics("Variant") && obj->GetMeshMaterial(0) == "Lorry";
+        """
+        assert ctl("eval", " ".join(variant.split()))["value"]
         # A target window survives passive deactivation. Clearing references or
         # removing the target closes only that window, before the next frame.
         lifecycle = """
@@ -175,13 +268,63 @@ def run(build, root, mode):
         assert result["value"] is True, result
         clean = ctl("check-actions")
         assert clean["checked"] == report["checked"] and not clean["missing"], clean
-        print(f"Script inspection and object cleanup passed with {clean['checked']} linked action callbacks after reload.")
+        if mode == "hidden":
+            assert ctl("eval", 'CreateParticle("Smoke", 50, 50, 0, 0, 100, {ForceX=PV_Wind(50)}, 500)')["value"]
+            ctl("step", "5")
+        # Exercise removal after a real load failure, not just an unknown ID.
+        assert ctl("eval", "ProbeDefinition() == InspectionLoaded")["value"]
+        assert ctl("script-info", "InspectionHidden", "--callback", "AfterReload")["implementations"]
+        ctl("eval", "ClearFreeRect(0, 0, 130, 40)")
+        setup = """
+            var obj = CreateObject(InspectionLoaded, POS, 20);
+            if (!AddEffect("Lifetime", obj, 1, 0, obj)) return nil;
+            return obj->ObjectNumber();
+        """
+        active = ctl("eval", setup.replace("POS", "30"))["value"]
+        number = ctl("eval", setup.replace("POS", "90"))["value"]
+        assert active and number
+        assert ctl("eval", f"Object({number})->SetObjectStatus(C4OS_INACTIVE, false)")["value"]
+        assert ctl("eval", "GBackSolid(27, 18) && !GBackSolid(87, 18)")["value"]
+        ctl("reload", "InspectionLoaded", "--kind", "def")
+        assert ctl("eval", "GBackSolid(27, 18) && !GBackSolid(87, 18)")["value"]
+        loaded.parent.rename(probes / "Renamed.ocd")
+        assert not ctl("reload", "InspectionLoaded", "--kind", "def", expected=1)["ok"]
+        assert not ctl("defs", "--all", "InspectionLoaded")["total"]
+        assert not ctl("script-info", "InspectionHidden", "--callback", "AfterReload")["implementations"]
+        assert ctl("eval", "!GBackSolid(27, 18) && !GBackSolid(87, 18) && GBackSolid(97, 98)")["value"]
+        assert ctl("eval", f"!Object({number}) && !Object({active}) && !ProbeDefinition()")["value"]
+        if mode == "hidden":
+            # Synchronization queued a reset before each reload. A captured
+            # function would still call the previous HUD's Construction.
+            check_reset = """
+                var hud = FindObject(Find_ID(GUI_Controller));
+                if (!hud) return false;
+                var found = false;
+                for (var i = 0; i < GetEffectCount("IntScheduleCall", hud); ++i)
+                {
+                    var fn = GetEffect("IntScheduleCall", hud, i).Function;
+                    if (fn == "Reset") found = true;
+                    if (GetType(fn) == C4V_Function && GetFunctionName(fn) == "Reset") return false;
+                }
+                return found;
+            """
+            assert ctl("eval", check_reset)["value"], "HUD reset must resolve the current script"
+        ctl("step", "3")
     finally:
         try:
-            ctl("stop")
+            if proc.poll() is None:
+                reply = oc_ctl.send_command(started["socket"], {"cmd": "quit"}, timeout=10 * TIMEOUT_SCALE)
+                assert reply.get("quitting"), reply
+            code = proc.wait(timeout=15 * TIMEOUT_SCALE)
+            if code != 2:  # C4XRV_Aborted, intentional quit before game over
+                tail = Path(started["log"]).read_text(encoding="utf-8", errors="replace")[-2000:]
+                raise RuntimeError(f"Unexpected engine exit {code} during inspection.\n{tail}")
         finally:
-            os.close(reader)
-            os.close(writer)
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            proc.stdin.close()
+    print(f"Script inspection, object cleanup and shutdown passed with {clean['checked']} linked action callbacks after reload.")
 
 
 if __name__ == "__main__":
@@ -193,6 +336,7 @@ if __name__ == "__main__":
     try:
         run(args.build.resolve(), Path(directory.name), args.mode)
     finally:
+        keep_log(Path(directory.name, "session", "engine.log"), f"inspection-{args.mode}")
         # Windows can briefly retain file handles after the graphical client exits.
         deadline = time.monotonic() + 5
         while True:

@@ -100,7 +100,7 @@ jobs:
             libfreetype-dev libharfbuzz-dev libepoxy-dev libopenal-dev libogg-dev libvorbis-dev libreadline-dev \
             libxrandr-dev libgl-dev libegl-dev libx11-dev libxext-dev libxcursor-dev \
             libxi-dev libxss-dev libxtst-dev libxfixes-dev libdrm-dev libgbm-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev \
-            qt6-base-dev
+            qt6-base-dev xvfb xauth libgl1-mesa-dri
       # Ubuntu 24.04 has no SDL 3
       - name: Cache SDL 3
         id: sdl3
@@ -128,6 +128,11 @@ jobs:
       - name: Check that the editor was built
         # Without Qt 6, CMake quietly builds the game without the editor
         run: ldd build/openclonk | grep libQt6Widgets
+      - name: Graphical reload and shutdown
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          ALSOFT_DRIVERS: "null"
+        run: xvfb-run -a python3 tools/ci_script_inspection.py build --mode hidden
 
   # Browser client (Emscripten / WebAssembly + WebGL 2)
   web:
@@ -232,6 +237,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Linked script inspection and shutdown
+        run: python3 tools/ci_script_inspection.py build
       - name: Test scenarios
         run: python3 tools/ci_scenarios.py --digest-interval=1000 --write-values=sync-values-macos.txt build
       - name: Upload sync values
@@ -286,6 +293,8 @@ jobs:
         run: ctest --test-dir build -C RelWithDebInfo --output-on-failure
       - name: Determinism check
         run: python tools/ci_checksum.py build $env:CHECKSUMS.Split(' ')
+      - name: Linked script inspection and shutdown
+        run: python tools/ci_script_inspection.py build
       - name: Test scenarios
         run: python tools/ci_scenarios.py --digest-interval=1000 --write-values=sync-values-windows.txt build
       - name: Upload sync values
