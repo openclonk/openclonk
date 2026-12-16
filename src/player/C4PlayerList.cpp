@@ -85,6 +85,14 @@ bool C4PlayerList::Valid(int iPlayer) const
 	return Get(iPlayer) != nullptr;
 }
 
+int C4PlayerList::GetPlayerTeam(int number) const
+{
+	auto *player = Get(number);
+	if (!player) return 0;
+	if (auto *team = parameters.Teams.GetTeamByPlayerID(player->ID)) return team->GetID();
+	return player->IsChosingTeam() ? -1 : 0;
+}
+
 bool C4PlayerList::Hostile(int iPlayer1, int iPlayer2) const
 {
 	C4Player *pPlr1=Get(iPlayer1);

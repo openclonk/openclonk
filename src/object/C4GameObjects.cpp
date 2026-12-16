@@ -37,9 +37,11 @@
 #include "script/C4ScriptHost.h"
 
 C4GameObjects::C4GameObjects(C4Landscape &landscape, const class C4MaterialMap &materials, class C4PXSSystem &particles,
-	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, C4DefList &definitions, Lifecycle lifecycle)
+	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, C4DefList &definitions,
+	              Lifecycle lifecycle, ContentFactory createContent)
 	: C4NotifyingObjectList(lifecycle.presentation), landscape(landscape), materials(materials), particles(particles), clock(clock),
-	  scripts(scripts), definitions(definitions), lifecycle(std::move(lifecycle)), Sectors(landscape)
+	  scripts(scripts), definitions(definitions), lifecycle(std::move(lifecycle)),
+	  createContent(std::move(createContent)), Sectors(landscape)
 {
 	Default();
 }

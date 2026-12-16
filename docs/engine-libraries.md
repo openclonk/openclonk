@@ -130,7 +130,7 @@ the load even if the handler does not maintain the engine error count.
 Scripts can use core functions, game constants, random draws, effects,
 landscape dimensions and wrapping, gravity, wind and material names,
 indices and counts. Use the application for the full default `Objects.ocd`
-pack, `System.ocg`, authored maps, `Objects.c`, local
+pack, the full `System.ocg` library, authored maps, `Objects.c`, local
 material groups, environment placement, crew setup and savegames.
 The implicit `Objects.ocd` entry remains skipped.
 
@@ -173,7 +173,39 @@ the child to `NO_OWNER` in both worlds and compares 20 ticks. It also checks
 that removing an object in `Construction` blocks checkpoint capture until
 the removal sweep. See `World::JoinBot` in the same test for player setup.
 
-Further work includes object lookup, contents, save points during deferred
+### Phase 13 object searches and inventories
+
+`FindObject`, `FindObjects` and `ObjectCount` use the calling simulation's
+object list, sectors, landscape and players. They retain the game's search
+criteria, layer rules and relative coordinates. Standalone startup loads
+`FindObject.c` from the `System.ocg` beside the material group when present.
+This supplies the standard `Find_*` and `Sort_*` helpers. A content root
+without that file can still use criterion arrays and engine constants.
+
+For example, an object can find the nearest loose item of a given type
+within 80 pixels of its own position.
+
+```c
+var item = FindObject(Find_ID(item_type), Find_Exclude(this),
+                      Find_NoContainer(), Find_Distance(80), Sort_Distance());
+```
+
+Standalone scripts can inspect objects with `GetID` and `GetMass`, create
+items with `CreateContents`, inspect membership with `Contained`, `Contents`,
+`ContentsCount` and `FindContents`, and move items with `Enter`, `Exit` and
+`Collect`. Collection checks the target's `RejectCollect` callback. Direct
+entry checks `RejectEntrance` and containment cycles. The presentation
+host receives container changes after membership and mass updates, before
+script callbacks can move the item again.
+
+`SimulationStep.ScenarioSearchesAndTransfersContents` checks relative
+searches, distance ordering, team and owner filters, and cycle rejection.
+It restores a checkpoint before a timed transfer. Both worlds check
+rejected and successful collection, ownership, controller, mass and callback
+order. Restoring membership emits no extra entry event. State digests match
+for the next 20 ticks.
+
+Further work includes save points during deferred
 object removal and broader coverage of player controls. Shared script container
 cleanup, rendering and network sessions still need review before concurrent
 games can be supported.

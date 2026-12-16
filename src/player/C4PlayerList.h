@@ -80,6 +80,7 @@ public:
 	bool MouseControlTaken() const;
 	bool RemoveAtClient(int iClient, bool fDisconnect);
 	bool Valid(int iPlayer) const;
+	int GetPlayerTeam(int number) const;
 	bool Hostile(int iPlayer1, int iPlayer2) const;
 	bool HostilityDeclared(int iPlayer1, int iPlayer2) const; // check whether iPlayer1 treats iPlayer2 as hostile, but not vice versa!
 	bool PositionTaken(int iPosition) const;

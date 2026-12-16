@@ -33,6 +33,11 @@ void C4GameObjectPresentation::ObjectRemoved(C4ObjectList &list, C4ObjectLink &l
 	app.Console.ObjectListDlg.OnObjectRemove(&list, &link);
 }
 
+void C4GameObjectPresentation::ContainerChanged(C4Object &item, C4Object *previous, C4Object *current)
+{
+	app.Console.ObjectListDlg.OnObjectContainerChanged(&item, previous, current);
+}
+
 void C4GameObjectPresentation::InitAudibility(C4Object &object)
 {
 	object.Audible = app.Viewports.GetAudibility(object.GetX(), object.GetY(), &object.AudiblePan, 0, &object.AudiblePlayer);

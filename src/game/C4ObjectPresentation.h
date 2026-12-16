@@ -23,6 +23,7 @@ public:
 	virtual ~C4ObjectPresentation() = default;
 	virtual void ObjectAdded(C4ObjectList &list, C4ObjectLink &link) = 0;
 	virtual void ObjectRemoved(C4ObjectList &list, C4ObjectLink &link) = 0;
+	virtual void ContainerChanged(C4Object &item, C4Object *previous, C4Object *current) = 0;
 	virtual void InitAudibility(C4Object &object) = 0;
 	virtual void ReleaseParticles(C4Object &object) = 0;
 	virtual void PlaySplash(C4Object &object, bool large) = 0;
@@ -39,6 +40,7 @@ public:
 
 	void ObjectAdded(C4ObjectList &list, C4ObjectLink &link) override;
 	void ObjectRemoved(C4ObjectList &list, C4ObjectLink &link) override;
+	void ContainerChanged(C4Object &item, C4Object *previous, C4Object *current) override;
 	void InitAudibility(C4Object &object) override;
 	void ReleaseParticles(C4Object &object) override;
 	void PlaySplash(C4Object &object, bool large) override;

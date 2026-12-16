@@ -39,8 +39,10 @@ public:
 		std::function<void(C4Object *)> clearPointers;
 		std::function<void(int32_t, int32_t)> createBubble;
 	};
+	using ContentFactory = std::function<C4Object *(C4PropList *, C4Object *)>;
 	C4GameObjects(C4Landscape &landscape, const class C4MaterialMap &materials, class C4PXSSystem &particles,
-	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, C4DefList &definitions, Lifecycle lifecycle);
+	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, C4DefList &definitions,
+	              Lifecycle lifecycle, ContentFactory createContent);
 	~C4GameObjects() override; // destructor
 	void Default() override;
 	void Init();
@@ -59,6 +61,7 @@ private:
 	C4AulScriptEngine &scripts;
 	C4DefList &definitions;
 	Lifecycle lifecycle;
+	ContentFactory createContent;
 	void DeleteList(C4ObjectList &list);
 	friend class C4ObjectVisit;
 	bool marker_in_use{false};

@@ -73,6 +73,13 @@ struct Host final : C4PlayerHost, C4ObjectPresentation
 	int added = 0, removed = 0;
 	void ObjectAdded(C4ObjectList &, C4ObjectLink &) override { ++added; }
 	void ObjectRemoved(C4ObjectList &, C4ObjectLink &) override { ++removed; }
+	int entries = 0, exits = 0;
+	void ContainerChanged(C4Object &item, C4Object *previous, C4Object *current) override
+	{
+		EXPECT_EQ(current, item.Contained);
+		if (previous) ++exits;
+		if (current) ++entries;
+	}
 	void InitAudibility(C4Object &) override {}
 	void ReleaseParticles(C4Object &) override { ADD_FAILURE(); }
 	std::vector<bool> splashes;
@@ -335,6 +342,103 @@ Offset=-4,-4
 	for (int i = 0; i < 255; ++i) removed->simulation.Step(removed->scenario.Weather, {});
 	EXPECT_EQ(nullptr, removed->simulation.Objects.First);
 	EXPECT_TRUE(removed->simulation.SaveCheckpoint());
+}
+
+TEST(SimulationStep, ScenarioSearchesAndTransfersContents)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	ScenarioFiles files;
+	std::ofstream(files.path / "Scenario.txt") << R"([Head]
+NoInitialize=true
+[Definitions]
+LocalOnly=1
+)";
+	std::ofstream(files.local / "DefCore.txt") << R"([DefCore]
+id=Probe
+Category=C4D_StaticBack
+Width=8
+Height=8
+Mass=10
+Offset=-4,-4
+)";
+	std::ofstream(files.local / "Script.c") << R"(
+		local events;
+		func Initialize() { events = 0; }
+		func RejectCollect(id type, object item) { return GetOwner() == 0; }
+		func Collection2(object item) { events = 10 * events + 1; }
+		func Entrance(object box) { events = 10 * events + 2; }
+		func Ejection(object item) { events = 10 * events + 3; }
+		func Departure(object box) { events = 10 * events + 4; }
+		func Nearest()
+		{
+			return FindObject(Find_ID(Probe), Find_Exclude(this), Find_NoContainer(), Find_Distance(80), Sort_Distance());
+		}
+	)";
+	std::ofstream(files.path / "Script.c") << R"(
+		local box, other, item, moved;
+		func Initialize()
+		{
+			box = CreateObject(Probe, 40, 30, 0);
+			other = CreateObject(Probe, 90, 30);
+			item = box->CreateContents(Probe);
+			if (box->Enter(item) || item->Enter(item)) FatalError("Container cycle");
+			AddEffect("Move", this, 1, 1, this);
+		}
+		func Check()
+		{
+			var list = FindObjects(Find_ID(Probe), Find_NoContainer(), Sort_Distance(100, 30));
+			return GetLength(list) == 2 && list[0] == other && list[1] == box && box->Nearest() == other
+			    && ObjectCount(Find_ID(Probe), Find_Owner(0)) == 2 && ObjectCount(Find_Team(0)) == 3
+			    && FindObject(Find_Container(box)) == item && box->ContentsCount(Probe) == 1
+			    && box->Contents(0) == item && box->FindContents(Probe) == item && item->Contained() == box
+			    && item->GetID() == Probe && box->GetMass() == 20 && other->GetMass() == 10
+			    && item.events == 2 && box.events == 1;
+		}
+		func FxMoveTimer(target, effect, int time)
+		{
+			if (time != 3) return FX_OK;
+			moved = item->Exit() && !box->Collect(item, true) && other->Collect(item, true);
+			return FX_Execute_Kill;
+		}
+		func Moved()
+		{
+			return moved && !box->ContentsCount() && other->Contents() == item && item->Contained() == other
+			    && item->GetController() == NO_OWNER && item->GetOwner() == 0
+			    && box->GetMass() == 10 && other->GetMass() == 20
+			    && item.events == 242 && box.events == 13 && other.events == 1
+			    && ObjectCount(Find_AnyContainer()) == 1 && FindObject(Find_Container(other)) == item;
+		}
+	)";
+	auto first = std::make_unique<World>();
+	ASSERT_NO_FATAL_FAILURE(first->JoinBot());
+	ASSERT_TRUE(files.Load(*first));
+	ASSERT_TRUE(first->scripts.GameScript.Call("Check", nullptr, true).getBool());
+	EXPECT_EQ(1, first->host.entries);
+	first->simulation.Step(first->scenario.Weather, {});
+	auto checkpoint = first->simulation.SaveCheckpoint();
+	ASSERT_TRUE(checkpoint);
+	auto copy = std::make_unique<World>();
+	ASSERT_NO_FATAL_FAILURE(copy->JoinBot());
+	copy->host.expectLightChanges = true;
+	ASSERT_TRUE(files.Load(*copy, checkpoint.get()));
+	ASSERT_TRUE(copy->scripts.GameScript.Call("Check", nullptr, true).getBool());
+	EXPECT_EQ(0, copy->host.entries);
+	for (int i = 0; i < 20; ++i)
+	{
+		first->simulation.Step(first->scenario.Weather, {});
+		copy->simulation.Step(copy->scenario.Weather, {});
+		EXPECT_EQ(StateDigest(first->simulation), StateDigest(copy->simulation));
+	}
+	for (auto *world : {first.get(), copy.get()})
+	{
+		auto scope = world->scripts.Activate();
+		EXPECT_TRUE(world->scripts.GameScript.Call("Moved", nullptr, true).getBool());
+		EXPECT_EQ(1, world->host.exits);
+	}
+	EXPECT_EQ(2, first->host.entries);
+	EXPECT_EQ(1, copy->host.entries);
 }
 
 TEST(SimulationStep, ScriptedScenarioWithSharedDefinitions)

@@ -3351,6 +3351,16 @@ C4ScriptConstDef C4ScriptObjectConstMap[]=
 void InitSimulationObjectFunctions(C4Simulation &simulation)
 {
 	auto *p = simulation.Scripts.GetPropList();
+	AddFunc(p, "GetID", FnGetID);
+	AddFunc(p, "GetMass", FnGetMass);
+	AddFunc(p, "Collect", FnCollect);
+	AddFunc(p, "Contained", FnContained);
+	AddFunc(p, "Contents", FnContents);
+	AddFunc(p, "ContentsCount", FnContentsCount);
+	AddFunc(p, "FindContents", FnFindContents, false);
+	AddFunc(p, "CreateContents", FnCreateContents);
+	AddFunc(p, "Enter", FnEnter);
+	AddFunc(p, "Exit", FnExit);
 	AddFunc(p, "GetOwner", FnGetOwner);
 	AddFunc(p, "GetController", FnGetController);
 	AddFunc(p, "GetCon", FnGetCon);

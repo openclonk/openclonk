@@ -23,7 +23,12 @@ C4Simulation::C4Simulation(C4GameParameters &parameters, C4PlayerHost &host, C4S
 	             C4AulScriptEngine &scripts,
 	             C4GameObjects::Lifecycle lifecycle)
 	: Scenario(scenario), Scripts(scripts), MaterialMap(scripts, &PXS), Landscape({MaterialMap, TextureMap, MassMover, PXS, scenario.Game.Realism, scenario.Landscape, RandomStream, Trace}),
-	  Objects(Landscape, MaterialMap, PXS, Clock, scripts, Definitions, std::move(lifecycle)),
+	  Objects(Landscape, MaterialMap, PXS, Clock, scripts, Definitions, std::move(lifecycle),
+	          [this](C4PropList *type, C4Object *container)
+	          {
+		          return NewObject(type, container, container->Owner, nullptr, 50, 50, 0,
+		                           Fix0, Fix0, Fix0, FullCon, NO_OWNER, false);
+	          }),
 	  Players({Objects, Definitions, Landscape, scenario, Clock}, parameters, host)
 {
 }
@@ -217,12 +222,22 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	StartupDiagnostics diagnostics(Scripts);
 	InitCoreFunctionMap(&Scripts, &RandomStream);
 	InitSimulationFunctionMap(*this);
+	// Use the same criteria builders as the game when the content root
+	// supplies them. A materials-only distribution can still use raw arrays.
+	auto root = GetParentPath(materials.GetFullName().c_str());
+	C4Group systemScripts;
+	if (root && systemScripts.Open((*root + DirectorySeparator + C4CFN_System).c_str()) && systemScripts.FindEntry("FindObject.c"))
+	{
+		auto source = systemScripts.LoadEntryString("FindObject.c");
+		auto *helpers = new C4ExtraScriptHost();
+		helpers->Reg2List(&Scripts);
+		if (!source || !helpers->LoadData("FindObject.c", source->c_str(), nullptr)) return false;
+	}
 	// Resolve explicitly selected modules relative to the content root.
 	// Objects.ocd is the implicit default even in scenarios without a pack.
 	for (std::string module : Scenario.Definitions.GetModulesAsList())
 	{
 		if (module == C4CFN_Objects) continue;
-		auto root = GetParentPath(materials.GetFullName().c_str());
 		if (!root || module.find_first_of(":*?") != std::string::npos) return false;
 		for (auto &ch : module)
 			if (ch == '/' || ch == '\\') ch = DirectorySeparator;

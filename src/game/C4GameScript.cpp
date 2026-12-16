@@ -358,61 +358,41 @@ static std::unique_ptr<C4FindObject> CreateCriterionsFromPars(const C4Landscape 
 	return pFO;
 }
 
-static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
+// FindObject, FindObjects and ObjectCount share a variable-length list of
+// criteria. Keep the script signature while binding each call to its world.
+class ObjectSearchFunction final : public C4AulFunc
 {
-	// Create FindObject-structure
-	auto &game = C4Game::Active();
-	auto &objects = game.Objects;
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(game.Landscape, game.Players, parameters, false, Object(_this));
-	// Error?
-	if (!pFO)
-	{
-		throw C4AulExecError("ObjectCount: No valid search criterions supplied");
-	}
-	// Search
-	int32_t count = pFO->Count(objects);
-	// Free
-	pFO.reset();
-	// Return
-	return C4VInt(count);
-}
+	C4Simulation &sim;
+	C4V_Type result;
+	std::array<C4V_Type, C4AUL_MAX_Par> types;
 
-static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
-{
-	// Create FindObject-structure
-	auto &game = C4Game::Active();
-	auto &objects = game.Objects;
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(game.Landscape, game.Players, parameters, true, Object(_this));
-	// Error?
-	if (!pFO)
+public:
+	ObjectSearchFunction(C4Simulation &sim, const char *name, C4V_Type result)
+		: C4AulFunc(sim.Scripts.GetPropList(), name), sim(sim), result(result)
 	{
-		throw C4AulExecError("FindObject: No valid search criterions supplied");
+		types.fill(C4V_Any);
+		types[0] = C4V_Array;
+		sim.Scripts.GetPropList()->SetPropertyByS(Name, C4VFunction(this));
 	}
-	// Search
-	C4Object *obj = pFO->Find(objects);
-	// Free
-	pFO.reset();
-	// Return
-	return C4VObj(obj);
-}
 
-static C4Value FnFindObjects(C4PropList * _this, C4Value *parameters)
-{
-	// Create FindObject-structure
-	auto &game = C4Game::Active();
-	auto &objects = game.Objects;
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(game.Landscape, game.Players, parameters, true, Object(_this));
-	// Error?
-	if (!pFO)
+	bool GetPublic() const override { return true; }
+	const C4V_Type *GetParType() const override { return types.data(); }
+	C4V_Type GetRetType() const override { return result; }
+	C4Value Exec(C4PropList *self, C4Value *parameters, bool) override
 	{
-		throw C4AulExecError("FindObjects: No valid search criterions supplied");
+		auto query = CreateCriterionsFromPars(sim.Landscape, sim.Players, parameters, result != C4V_Int, Object(self));
+		if (!query) throw C4AulExecError(FormatString("%s: No valid search criterions supplied", GetName()).c_str());
+		if (result == C4V_Int) return C4VInt(query->Count(sim.Objects));
+		if (result == C4V_Object) return C4VObj(query->Find(sim.Objects));
+		return C4VArray(query->FindMany(sim.Objects));
 	}
-	// Search
-	C4ValueArray *results = pFO->FindMany(objects);
-	// Free
-	pFO.reset();
-	// Return
-	return C4VArray(results);
+};
+
+static void RegisterObjectSearch(C4Simulation &simulation)
+{
+	new ObjectSearchFunction(simulation, "FindObject", C4V_Object);
+	new ObjectSearchFunction(simulation, "FindObjects", C4V_Array);
+	new ObjectSearchFunction(simulation, "ObjectCount", C4V_Int);
 }
 
 static bool FnInsertMaterial(C4PropList * _this, long mat, long x, long y, long vx, long vy, C4PropList *insert_position)
@@ -949,16 +929,9 @@ C4Object* FnPlaceAnimal(C4PropList * _this, C4PropList * Def)
 	return C4Game::Active().PlaceAnimal(Def? Def : _this);
 }
 
-static bool FnHostile(C4PropList * _this, long player_nr1, long player_nr2, bool check_one_way_only)
+static bool FnHostile(C4PlayerList &players, C4PropList *, long first, long second, bool one_way)
 {
-	if (check_one_way_only)
-	{
-		return C4Game::Active().Players.HostilityDeclared(player_nr1, player_nr2);
-	}
-	else
-	{
-		return !!Hostile(player_nr1, player_nr2);
-	}
+	return one_way ? players.HostilityDeclared(first, second) : players.Hostile(first, second);
 }
 
 static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2, bool hostile, bool silent, bool no_calls)
@@ -2585,18 +2558,9 @@ static long FnGetPlayerID(C4PlayerList &players, C4PropList * _this, long player
 	return player ? player->ID : 0;
 }
 
-static long FnGetPlayerTeam(C4PropList * _this, long player_nr)
+static long FnGetPlayerTeam(C4PlayerList &players, C4PropList *, long number)
 {
-	// get player
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
-	if (!player) return 0;
-	// search team containing this player
-	C4Team *pTeam = C4Game::Active().Teams.GetTeamByPlayerID(player->ID);
-	if (pTeam) return pTeam->GetID();
-	// special value of -1 indicating that the team is still to be chosen
-	if (player->IsChosingTeam()) return -1;
-	// No team.
-	return 0;
+	return players.GetPlayerTeam(number);
 }
 
 static bool FnSetPlayerTeam(C4PropList * _this, long player_nr, long idNewTeam, bool fNoCalls)
@@ -3113,6 +3077,12 @@ void InitSimulationFunctionMap(C4Simulation &simulation)
 	RegisterGameConstants(&simulation.Scripts);
 	auto *p = simulation.Scripts.GetPropList();
 	InitSimulationObjectFunctions(simulation);
+	RegisterObjectSearch(simulation);
+	AddBoundFunc(p, "GetPlayerCount", simulation.Players, FnGetPlayerCount);
+	AddBoundFunc(p, "GetPlayerByIndex", simulation.Players, FnGetPlayerByIndex);
+	AddBoundFunc(p, "GetPlayerTeam", simulation.Players, FnGetPlayerTeam);
+	AddBoundFunc(p, "Hostile", simulation.Players, FnHostile);
+	AddBoundFunc(p, "PathFree", simulation.Landscape, FnPathFree);
 	AddFunc(p, "GetX", FnGetX);
 	AddFunc(p, "GetY", FnGetY);
 	AddBoundFunc(p, "CreateObject", simulation, FnCreateObject<true, true>);
@@ -3135,6 +3105,7 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	auto scope = pEngine->Activate();
 	RegisterGameConstants(pEngine);
 	C4PropListStatic * p = pEngine->GetPropList();
+	RegisterObjectSearch(simulation);
 	// add all def script funcs
 	for (C4ScriptFnDef *pDef = &C4ScriptGameFnMap[0]; pDef->Identifier; pDef++)
 		new C4AulDefFunc(p, pDef);
@@ -3175,7 +3146,7 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	F(DigFree);
 	F(DigFreeRect);
 	F(ClearFreeRect);
-	F(Hostile);
+	AddBoundFunc(p, "Hostile", simulation.Players, FnHostile);
 	F(SetHostility);
 	F(PlaceVegetation);
 	F(PlaceAnimal);
@@ -3271,7 +3242,7 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	F(SetViewOffset);
 	::AddFunc(p, "SetPreSend", FnSetPreSend, false);
 	AddBoundFunc(p, "GetPlayerID", simulation.Players, FnGetPlayerID);
-	F(GetPlayerTeam);
+	AddBoundFunc(p, "GetPlayerTeam", simulation.Players, FnGetPlayerTeam);
 	F(SetPlayerTeam);
 	F(GetScriptPlayerExtraID);
 	F(GetTeamConfig);
@@ -3480,9 +3451,6 @@ C4ScriptConstDef C4ScriptGameConstMap[]=
 
 C4ScriptFnDef C4ScriptGameFnMap[]=
 {
-	{ "FindObject",    true, C4V_Object, { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnFindObject    },
-	{ "FindObjects",   true, C4V_Array,  { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnFindObjects   },
-	{ "ObjectCount",   true, C4V_Int,    { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnObjectCount   },
 	{ "GameCallEx",    true, C4V_Any,    { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnGameCallEx    },
 	{ "PlayerMessage", true, C4V_Int,    { C4V_Int     ,C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnPlayerMessage },
 	{ "Message",       true, C4V_Bool,   { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnMessage       },
