@@ -38,6 +38,12 @@ public func ContentsCount(id definition)
 	}
 }
 
+// Menu transfers can change nearby items several times in one frame.
+public func InvalidateContents()
+{
+	last_search_frame = -1;
+}
+
 private func RefreshIfNecessary()
 {
 	if (last_search_frame != FrameCounter())
@@ -115,6 +121,7 @@ public func Collect(object obj)
 
 private func OnDropped(object clonk, object obj)
 {
+	InvalidateContents();
 	// Make the Clonk not directly re-collect the object;
 	clonk->~OnDropped(obj);
 }

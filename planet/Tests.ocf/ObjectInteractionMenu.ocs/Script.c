@@ -617,6 +617,9 @@ global func Test5_Transfer(object menu, tested_function, object source)
 	var passed = true;
 	
 	var destination = CreateObject(ConstructionSite, 50, 50);
+	// This fixture has no foundation. Force construction so the site does not
+	// cancel and eject its materials back into the surrounding area.
+	destination->MakeUncancellable();
 	destination->Set(Sawmill, 0);
 	destination->CreateContents(Rock, 4); // this leaves 1 wood remaining
 	
@@ -625,7 +628,7 @@ global func Test5_Transfer(object menu, tested_function, object source)
 	                   source->CreateContents(Wood),
 	                   source->CreateContents(Metal)];
 
-	Test5_ForceRefresh(source);
+	source->~InvalidateContents();
 
 	passed &= doTest("The source has the initial wood count. Got %d, expected %d.", source->ContentsCount(Wood), 3);
 	passed &= doTest("The source has the initial metal count. Got %d, expected %d.", source->ContentsCount(Metal), 1);
@@ -634,11 +637,10 @@ global func Test5_Transfer(object menu, tested_function, object source)
 
 	menu->Call(tested_function, to_transfer, source, destination);
 
-	//Test5_ForceRefresh(source); This can be done, however it may hide an error
-
 	passed &= doTest("The source has wood remaining. Got %d, expected %d.", source->ContentsCount(Wood), 2);
 	passed &= doTest("The source has metal remaining. Got %d, expected %d.", source->ContentsCount(Metal), 1);
 	
+	passed &= doTest("Construction site retained its materials: %v, expected %v", !!destination, true);
 	if (destination)
 	{
 		passed &= doTest("The construction site received wood. Got %d, expected %d.", destination->ContentsCount(Wood), 1);
@@ -646,27 +648,14 @@ global func Test5_Transfer(object menu, tested_function, object source)
 	}
 
 	if (destination) destination->RemoveObject();
-	
+	RemoveAll(Find_ID(Sawmill));
+
 	for (var item in to_transfer) if (item) item->RemoveObject();
 
 	RemoveAll(Find_Or(Find_ID(Wood), Find_ID(Metal), Find_ID(Rock)));
 
 	return passed;
 }
-
-global func Test5_ForceRefresh(object source)
-{
-	if (source->GetID() == Helper_Surrounding)
-	{
-		Log("... contents of surrounding: %v", source.current_objects);
-	}
-	if (source->GetID() == Helper_Surrounding)
-	{
-		source.last_search_frame = -1;
-		source->~RefreshIfNecessary();	
-	}
-}
-
 
 global func Test6_OnStart(int plr){ return true;}
 global func Test6_OnFinished(){ return; }
@@ -725,14 +714,11 @@ global func Test6_Transfer(object menu, tested_function, object source)
 					   source->CreateContents(Arrow),
 					   source->CreateContents(Arrow)];
 					   
-	for (var i = 0; i < source->ContentsCount(); ++i)
-	{
-		var item = source->Contents(i);
-		
+	// Use the items just created, even if the surrounding list was cached earlier this frame.
+	for (var item in to_transfer)
 		if (item && item->GetID() == Arrow) item->SetStackCount(1);
-	}
 
-	Test5_ForceRefresh(source);
+	source->~InvalidateContents();
 
 	passed &= doTest("The source has the initial wood count. Got %d, expected %d.", source->ContentsCount(Wood), 2);
 	passed &= doTest("The source has the initial arrow count. Got %d, expected %d.", source->ContentsCount(Arrow), 3);
@@ -740,8 +726,6 @@ global func Test6_Transfer(object menu, tested_function, object source)
 	Log("Transferring from source %v (%s) to destination itself", source, source->GetName(), source);
 
 	menu->Call(tested_function, to_transfer, source, source);
-
-	//Test5_ForceRefresh(source); This can be done, however it may hide an error
 
 	passed &= doTest("The source has wood remaining. Got %d, expected %d.", source->ContentsCount(Wood), 2);
 	passed &= doTest("The arrows were merged. Got %d, expected %d.", source->ContentsCount(Arrow), 1);
@@ -816,6 +800,18 @@ global func Test7_Execute()
 		Log("*** Function TransferObjectsFromTo()");
 		passed &= Test7_Transfer(menu, menu.TransferObjectsFromTo, source, container_surrounding);
 
+	// A refused item must not leave indirectly when another stack is filled.
+	var moving = source->CreateContents(Arrow);
+	var locked = source->CreateContents(Arrow);
+	moving->SetStackCount(1);
+	locked->SetStackCount(1);
+	locked.QueryRejectDeparture = Global.doReturnTrue;
+	menu->TransferObjectsFromToSimple([moving, locked], source, container_surrounding);
+	passed &= doTest("Only the permitted arrow dropped: %v, expected %v", moving && !moving->Contained() && moving->GetStackCount() == 1, true);
+	passed &= doTest("Rejected stack is intact: %v, expected %v", !!locked && locked->Contained() == source && locked->GetStackCount() == 1, true);
+	if (moving) moving->RemoveObject();
+	if (locked) locked->RemoveObject();
+
 	if (container_structure) container_structure->RemoveObject();
 	if (container_living) container_living->RemoveObject();
 	if (container_vehicle) container_vehicle->RemoveObject();
@@ -838,8 +834,6 @@ global func Test7_Transfer(object menu, tested_function, object source, object d
 	passed &= doTest("The source contains wood. Got %d, expected %d.", source->ContentsCount(Wood), 1);
 
 	menu->Call(tested_function, to_transfer, source, destination);
-
-	Test5_ForceRefresh(source);
 
 	passed &= doTest("The source has wood remaining. Got %d, expected %d.", source->ContentsCount(Wood), 1);
 	
@@ -926,8 +920,6 @@ global func Test8_Transfer(object menu, tested_function, object source, object d
 	passed &= doTest("The source contains wood. Got %d, expected %d.", source->ContentsCount(Wood), 1);
 
 	menu->Call(tested_function, to_transfer, source, destination);
-
-	Test5_ForceRefresh(source);
 
 	passed &= doTest("The source has no wood remaining. Got %d, expected %d.", source->ContentsCount(Wood), 0);
 	passed &= doTest("The destination has wood remaining. Got %d, expected %d.", destination->ContentsCount(Wood), 1);
