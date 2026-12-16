@@ -32,6 +32,7 @@ public:
 	C4RandomStream();
 	~C4RandomStream();
 	void Seed(uint64_t seed);
+	void CopyStateFrom(const C4RandomStream &source);
 	uint32_t Draw(uint32_t range);
 	int Count() const { return count; }
 	// Peek at the next two outputs without advancing the stream or recording.

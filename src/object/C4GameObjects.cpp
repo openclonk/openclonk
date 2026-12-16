@@ -37,9 +37,9 @@
 #include "script/C4ScriptHost.h"
 
 C4GameObjects::C4GameObjects(C4Landscape &landscape, const class C4MaterialMap &materials, class C4PXSSystem &particles,
-	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, Lifecycle lifecycle)
+	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, C4DefList &definitions, Lifecycle lifecycle)
 	: C4NotifyingObjectList(lifecycle.presentation), landscape(landscape), materials(materials), particles(particles), clock(clock),
-	  scripts(scripts), lifecycle(std::move(lifecycle)), Sectors(landscape)
+	  scripts(scripts), definitions(definitions), lifecycle(std::move(lifecycle)), Sectors(landscape)
 {
 	Default();
 }
@@ -59,6 +59,7 @@ void C4GameObjects::Default()
 
 void C4GameObjects::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4ValueNumbers * numbers)
 {
+	auto scope = scripts.Activate();
 	// "Object" section count
 	int32_t object_count = ObjectCount();
 	pComp->Value(mkNamingCountAdapt(object_count, "Object"));

@@ -22,6 +22,7 @@
 #include "lib/StdMeshMath.h"
 
 class C4GameObjects;
+class C4DefList;
 
 class StdMeshBone
 {
@@ -493,7 +494,7 @@ public:
 		public:
 			virtual ~Denumerator() = default;
 
-			virtual void CompileFunc(StdCompiler* pComp, AttachedMesh* attach) = 0;
+			virtual void CompileFunc(StdCompiler* pComp, AttachedMesh* attach, C4DefList &definitions) = 0;
 			virtual void DenumeratePointers(AttachedMesh* attach, const C4GameObjects &) {}
 			virtual bool ClearPointers(class C4Object* pObj) { return true; }
 			virtual bool GetRenderProperties(uint32_t& mod_clr, uint32_t& blit_mode, uint32_t& player_clr) const { return false; }
@@ -521,7 +522,7 @@ public:
 		const StdMeshMatrix& GetFinalTransformation() const { return FinalTrans; }
 		uint32_t GetFlags() const { return Flags; }
 
-		void CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory);
+		void CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory, C4DefList &definitions);
 		void DenumeratePointers(const C4GameObjects &objects);
 		bool ClearPointers(class C4Object* pObj);
 
@@ -623,7 +624,12 @@ public:
 	// TODO: Should maybe introduce a FaceOrderingDirty flag
 	void ReorderFaces(const StdMeshMatrix* global_trans);
 
-	void CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorFactoryFunc Factory);
+	struct LoadContext
+	{
+		AttachedMesh::DenumeratorFactoryFunc factory;
+		C4DefList &definitions;
+	};
+	void CompileFunc(StdCompiler* pComp, const LoadContext &context);
 	void DenumeratePointers(const C4GameObjects &objects);
 	void ClearPointers(class C4Object* pObj);
 

@@ -51,6 +51,12 @@ public:
 		std::function<void(const char (&)[6])> recordBlock;
 	};
 
+	// Between ticks only. Restore into a fresh simulation with matching
+	// definitions, textures, linked scripts and joined player identities.
+	struct Checkpoint;
+	std::shared_ptr<const Checkpoint> SaveCheckpoint();
+	bool RestoreCheckpoint(const Checkpoint &checkpoint);
+
 	// Controls have already been applied. Always advance one frame.
 	void Step(const C4SWeather &weather, const Hooks &hooks);
 

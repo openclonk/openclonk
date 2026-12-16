@@ -850,7 +850,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(id,                  "id",                 C4ID::None          ));
 	if (deserializing)
 	{
-		Def = C4Game::Active().Definitions.ID2Def(id);
+		Def = gameObjects.definitions.ID2Def(id);
 		if (!Def)
 			{ pComp->excNotFound(LoadResStr("IDS_PRC_UNDEFINEDOBJECT"),id.ToString()); return; }
 	}
@@ -902,10 +902,10 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt( BlitMode,                         "BlitMode",           0u                ));
 	pComp->Value(mkNamingAdapt( CrewDisabled,                     "CrewDisabled",       false             ));
 	pComp->Value(mkNamingAdapt( Layer,                            "Layer",              C4ObjectPtr::Null ));
-	pComp->Value(mkNamingAdapt( C4DefGraphicsAdapt(pGraphics),    "Graphics",           &Def->Graphics    ));
+	pComp->Value(mkNamingAdapt( C4DefGraphicsAdapt(pGraphics, gameObjects.definitions),    "Graphics",           &Def->Graphics    ));
 	pComp->Value(mkNamingUniquePtrAdapt( pDrawTransform,          "DrawTransform"                         ));
 	pComp->Value(mkParAdapt(mkNamingPtrAdapt( pEffects,           "Effects"                               ), this, numbers));
-	pComp->Value(mkNamingAdapt( C4GraphicsOverlayListAdapt(pGfxOverlay),"GfxOverlay",   (C4GraphicsOverlay *)nullptr));
+	pComp->Value(mkNamingAdapt( C4GraphicsOverlayListAdapt(pGfxOverlay, gameObjects.definitions),"GfxOverlay",   (C4GraphicsOverlay *)nullptr));
 
 	// Serialize mesh instance if we have a mesh graphics
 	if(pGraphics->Type == C4DefGraphics::TYPE_Mesh)
@@ -916,7 +916,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			pMeshInstance = std::make_unique<StdMeshInstance>(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
 		}
 
-		pComp->Value(mkNamingAdapt(mkParAdapt(*pMeshInstance, C4MeshDenumeratorFactory), "Mesh"));
+		pComp->Value(mkNamingAdapt(mkParAdapt(*pMeshInstance, StdMeshInstance::LoadContext{C4MeshDenumeratorFactory, gameObjects.definitions}), "Mesh"));
 
 		// Does not work because unanimated meshes without attached meshes
 		// do not even write a [Mesh] header so this does not create a mesh instance in that case

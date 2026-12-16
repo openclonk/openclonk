@@ -1106,7 +1106,7 @@ void StdMeshInstance::AttachedMesh::UpdateMiddleTrans()
 	FinalTransformDirty = true;
 }
 
-void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory)
+void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory, C4DefList &definitions)
 {
 	if(pComp->isDeserializer())
 	{
@@ -1130,7 +1130,7 @@ void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorF
 	pComp->Value(mkNamingAdapt(mkBitfieldAdapt(dwSyncFlags, AM_Entries), "Flags", 0u));
 	if(pComp->isDeserializer()) Flags = dwSyncFlags;
 
-	pComp->Value(mkParAdapt(*ChildDenumerator, this));
+	pComp->Value(mkParAdapt(*ChildDenumerator, this, definitions));
 }
 
 void StdMeshInstance::AttachedMesh::DenumeratePointers(const C4GameObjects &objects)
@@ -1713,7 +1713,7 @@ void StdMeshInstance::ReorderFaces(const StdMeshMatrix* global_trans)
 #endif
 }
 
-void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorFactoryFunc Factory)
+void StdMeshInstance::CompileFunc(StdCompiler* pComp, const LoadContext &context)
 {
 	if(pComp->isDeserializer())
 	{
@@ -1781,7 +1781,7 @@ void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorF
 			AttachedMesh* attach = AttachChildren.back();
 
 			attach->Parent = this;
-			pComp->Value(mkNamingAdapt(mkParAdapt(*attach, Factory), "Attached"));
+			pComp->Value(mkNamingAdapt(mkParAdapt(*attach, context.factory, context.definitions), "Attached"));
 		}
 	}
 	else
@@ -1808,7 +1808,7 @@ void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorF
 		pComp->Value(mkNamingCountAdapt(iAttachedCnt, "Attached"));
 		
 		for(auto & i : AttachChildren)
-			pComp->Value(mkNamingAdapt(mkParAdapt(*i, Factory), "Attached"));
+			pComp->Value(mkNamingAdapt(mkParAdapt(*i, context.factory, context.definitions), "Attached"));
 	}
 }
 

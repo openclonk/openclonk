@@ -26,6 +26,8 @@
 #include <functional>
 #include <unordered_set>
 
+class C4DefList;
+
 // Main object list class
 class C4GameObjects : public C4NotifyingObjectList
 {
@@ -38,7 +40,7 @@ public:
 		std::function<void(int32_t, int32_t)> createBubble;
 	};
 	C4GameObjects(C4Landscape &landscape, const class C4MaterialMap &materials, class C4PXSSystem &particles,
-	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, Lifecycle lifecycle);
+	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, C4DefList &definitions, Lifecycle lifecycle);
 	~C4GameObjects() override; // destructor
 	void Default() override;
 	void Init();
@@ -55,6 +57,7 @@ private:
 	C4PXSSystem &particles;
 	const struct C4SimulationClock &clock;
 	C4AulScriptEngine &scripts;
+	C4DefList &definitions;
 	Lifecycle lifecycle;
 	void DeleteList(C4ObjectList &list);
 	friend class C4ObjectVisit;

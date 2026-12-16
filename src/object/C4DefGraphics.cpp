@@ -627,7 +627,7 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 	if (deserializing)
 	{
 		// search definition, throw expection if not found
-		C4Def *pDef = C4Game::Active().Definitions.ID2Def(id);
+		C4Def *pDef = definitions.ID2Def(id);
 		// search def-graphics
 		if (!pDef || !( pDefGraphics = pDef->Graphics.Get(Name.c_str()) ))
 			pComp->excCorrupt(R"(DefGraphics: could not find graphics "%s" in %s(%s)!)", Name.c_str(), id.ToString(), pDef ? pDef->GetName() : "def not found");
@@ -1022,12 +1022,12 @@ bool C4GraphicsOverlay::IsValid(const C4Object *pForObj) const
 	}
 }
 
-void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp)
+void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp, C4DefList &definitions)
 {
 	// read ID
 	pComp->Value(iID); pComp->Separator();
 	// read def-graphics
-	pComp->Value(mkDefaultAdapt(C4DefGraphicsAdapt(pSourceGfx), (C4DefGraphics *)nullptr));
+	pComp->Value(mkDefaultAdapt(C4DefGraphicsAdapt(pSourceGfx, definitions), (C4DefGraphics *)nullptr));
 	pComp->Separator();
 	// read mode
 	pComp->Value(mkIntAdapt(eMode)); pComp->Separator();
@@ -1316,7 +1316,7 @@ void C4GraphicsOverlayListAdapt::CompileFunc(StdCompiler *pComp)
 			try
 			{
 				// read an overlay
-				pComp->Value(*pNext);
+				pComp->Value(mkParAdapt(*pNext, definitions));
 			}
 			catch (const StdCompiler::NotFoundException &)
 			{
@@ -1357,7 +1357,7 @@ void C4GraphicsOverlayListAdapt::CompileFunc(StdCompiler *pComp)
 					pComp->Value(fContinue);
 			}
 			// write
-			pComp->Value(*pPos);
+			pComp->Value(mkParAdapt(*pPos, definitions));
 		}
 		// terminate
 		if (!fNaming)

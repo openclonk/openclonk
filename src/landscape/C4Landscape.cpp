@@ -1429,6 +1429,50 @@ bool C4Landscape::P::CreateSurfaces()
 	return Mat2Pal();
 }
 
+C4Landscape::Snapshot C4Landscape::Capture()
+{
+	Snapshot result{p->Width, p->Height, p->ScanX, XAxis.period, YAxis.period, p->NoScan, p->Gravity,
+	                {}, {}, p->TopRowPix, p->BottomRowPix, p->LeftColPix, p->RightColPix};
+	result.foreground.resize(size_t(p->Width) * p->Height);
+	result.background.resize(result.foreground.size());
+	const C4Rect bounds(0, 0, p->Width, p->Height);
+	RemoveSolidMasks(bounds);
+	for (int y = 0; y < p->Height; ++y)
+		for (int x = 0; x < p->Width; ++x)
+		{
+			const size_t i = size_t(y) * p->Width + x;
+			result.foreground[i] = _GetPix(x, y);
+			result.background[i] = _GetBackPix(x, y);
+		}
+	PutSolidMasks(bounds);
+	return result;
+}
+
+bool C4Landscape::Restore(const Snapshot &s)
+{
+	if (s.width <= 0 || s.height <= 0 || s.width > INT32_MAX / s.height ||
+	    s.foreground.size() != size_t(s.width) * s.height || s.background.size() != s.foreground.size() ||
+	    s.top.size() != size_t(s.width) || s.bottom.size() != size_t(s.width) ||
+	    s.left.size() != size_t(s.height) || s.right.size() != size_t(s.height) ||
+	    !InitEmpty(s.width, s.height)) return false;
+	XAxis.period = s.wrapX;
+	YAxis.period = s.wrapY;
+	p->ScanX = s.scanX;
+	p->NoScan = s.noScan;
+	p->Gravity = s.gravity;
+	p->TopRowPix = s.top;
+	p->BottomRowPix = s.bottom;
+	p->LeftColPix = s.left;
+	p->RightColPix = s.right;
+	for (int y = 0; y < s.height; ++y)
+		for (int x = 0; x < s.width; ++x)
+		{
+			const size_t i = size_t(y) * s.width + x;
+			_SetPix2(x, y, s.foreground[i], s.background[i]);
+		}
+	return true;
+}
+
 bool C4Landscape::InitEmpty(int32_t width, int32_t height)
 {
 	if (p->Surface8 || p->Surface8Bkg || width <= 0 || height <= 0 || width > INT32_MAX / height) return false;

@@ -54,7 +54,7 @@ struct Digest
 }
 
 // Expensive, opt-in diagnostics only. Preserve execution order within lists.
-void LogStateDigest(const C4Simulation &simulation)
+std::string StateDigest(const C4Simulation &simulation)
 {
 	Digest objects, motion, players, terrain, lifecycle;
 	for (const auto *obj : simulation.Objects)
@@ -111,7 +111,12 @@ void LogStateDigest(const C4Simulation &simulation)
 			terrain.Byte(land._GetBackPix(x, y));
 		}
 
-	LogF("StateDigest frame=%d objects=%016" PRIx64 " motion=%016" PRIx64
+	return FormatString("StateDigest frame=%d objects=%016" PRIx64 " motion=%016" PRIx64
 	     " players=%016" PRIx64 " terrain=%016" PRIx64 " rng=%016" PRIx64 " lifecycle=%016" PRIx64,
 	     simulation.Clock.FrameCounter, objects.value, motion.value, players.value, terrain.value, simulation.RandomStream.Fingerprint(), lifecycle.value);
+}
+
+void LogStateDigest(const C4Simulation &simulation)
+{
+	LogF("%s", StateDigest(simulation).c_str());
 }

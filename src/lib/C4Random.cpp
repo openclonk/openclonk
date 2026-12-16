@@ -32,6 +32,12 @@ struct C4RandomStream::State
 C4RandomStream::C4RandomStream() : state(std::make_unique<State>()) {}
 C4RandomStream::~C4RandomStream() = default;
 
+void C4RandomStream::CopyStateFrom(const C4RandomStream &source)
+{
+	*state = *source.state;
+	count = source.count;
+}
+
 void C4RandomStream::Seed(uint64_t seed)
 {
 	state->generator.seed(seed);

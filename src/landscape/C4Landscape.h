@@ -161,6 +161,15 @@ public:
 	bool SaveInitial();
 	bool SaveTextures(C4Group &hGroup) const;
 	// Blank, open terrain for simulation without scenario files or a renderer.
+	struct Snapshot
+	{
+		int width, height, scanX, wrapX, wrapY;
+		bool noScan;
+		C4Real gravity;
+		std::vector<uint8_t> foreground, background, top, bottom, left, right;
+	};
+	Snapshot Capture();
+	bool Restore(const Snapshot &snapshot);
 	bool InitEmpty(int32_t width, int32_t height);
 	bool Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame, int32_t randomSeed);
 	bool HasMap() const;
