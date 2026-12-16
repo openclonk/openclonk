@@ -6,6 +6,22 @@ protected func Initialize()
 	return;
 }
 
+// Wave markers stay up for several seconds while the player moves.
+public func ShowWave(object cursor, int x, int y, int duration)
+{
+	SetAction("Show", cursor);
+	SetVisualTarget(x, y);
+	SetClrModulation(RGBa(255, 50, 0, 128));
+	AddTimer("UpdateWaveDirection", 3);
+	ScheduleCall(this, "RemoveObject", duration);
+}
+
+private func UpdateWaveDirection()
+{
+	if (!SetVisualTarget(this.VisualTarget[0], this.VisualTarget[1]))
+		RemoveObject();
+}
+
 public func SaveScenarioObject() { return false; }
 
 /*-- Proplist --*/

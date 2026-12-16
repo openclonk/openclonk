@@ -253,10 +253,7 @@ private func CreateArrowForPlayers(int x, int y)
 		var arrow = CreateObject(GUI_GoalArrow, cursor->GetX(), cursor->GetY(), plr);
 		if (!arrow) 
 			continue;
-		arrow->SetAction("Show", cursor);
-		arrow->SetR(WorldAngle(cursor->GetX(), cursor->GetY(), x, y));
-		arrow->SetClrModulation(RGBa(255, 50, 0, 128));
-		Schedule(arrow, "RemoveObject()", 8 * 36);
+		arrow->ShowWave(cursor, x, y, 8 * 36);
 	}
 	return;
 }

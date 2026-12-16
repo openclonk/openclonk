@@ -1614,8 +1614,8 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	C4Game::Active().SetInitProgress(86);
 
 	const auto &settings = C4Game::Active().C4S.Landscape;
-	XAxis.period = settings.WrapX ? GetWidth() : 0;
-	YAxis.period = settings.WrapY ? GetHeight() : 0;
+	XAxis.period = (settings.WrapX || settings.Planet) ? GetWidth() : 0;
+	YAxis.period = (settings.WrapY && !settings.Planet) ? GetHeight() : 0;
 
 	// copy noscan-var
 	p->NoScan = C4Game::Active().C4S.Landscape.NoScan != 0;
@@ -1935,7 +1935,7 @@ bool C4Landscape::Load(C4Group &hGroup, bool fLoadSky, bool fSavegame)
 	if (fLoadSky)
 	{
 		C4Game::Active().SetInitProgress(84);
-		if (p->Sky.Init(fSavegame)) return false;
+		if (!p->Sky.Init(fSavegame)) return false;
 	}
 	// Success
 	return true;
@@ -2119,7 +2119,8 @@ bool C4Landscape::P::InitBorderPix()
 	default: BottomRowPix.assign(Width, 0); break;
 	}
 
-	if (C4Game::Active().C4S.Landscape.AutoScanSideOpen)
+	// Exact landscapes have no source map or map zoom. Use the explicit side bounds.
+	if (Map && C4Game::Active().C4S.Landscape.AutoScanSideOpen)
 	{
 		// Compatibility: check both foreground and background material per
 		// default, Top/BottomOpen=2-like behavior with AutoScanSideOpen=2.

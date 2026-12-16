@@ -1,0 +1,129 @@
+/*
+ * OpenClonk, http://www.openclonk.org
+ *
+ * Copyright (c) 2026, The OpenClonk Team and contributors
+ *
+ * Distributed under the terms of the ISC license; see accompanying file
+ * "COPYING" for details.
+ *
+ * "Clonk" is a registered trademark of Matthes Bender, used with permission.
+ * See accompanying file "TRADEMARK" for details.
+ *
+ * To redistribute this file separately, substitute the full license texts
+ * for the above references.
+ */
+
+#include "C4Include.h"
+#include "game/C4Planet.h"
+
+#include "game/C4Application.h"
+#include "game/C4Game.h"
+#include "graphics/C4Facet.h"
+#include "graphics/C4GraphicsResource.h"
+#include "graphics/C4Surface.h"
+#include "graphics/C4DrawGL.h"
+#include "landscape/C4Landscape.h"
+
+namespace
+{
+// Estimate the typical surface once per view. A few floating islands,
+// shafts or later landscape edits must not change the camera's scale.
+float FindSurfaceY(const C4Landscape &land)
+{
+	constexpr int count = 31;
+	int heights[count];
+	for (int i = 0; i < count; ++i)
+	{
+		const int x = (2 * i + 1) * land.GetWidth() / (2 * count);
+		int y = 0;
+		while (y < land.GetHeight() && !GBackSolid(x, y)) ++y;
+		heights[i] = y;
+	}
+	std::nth_element(heights, heights + count / 2, heights + count);
+	const int median = heights[count / 2];
+	return median < land.GetHeight() ? float(median) : land.GetHeight() * .5f;
+}
+
+float InnerRadius()
+{
+	const int offset = C4Game::Active().C4S.Landscape.PlanetOffset;
+	return offset < 0 ? C4Landscape::Active().GetWidth() * .5f : float(offset);
+}
+}
+
+float C4Planet::DefaultMinZoom(float limit, int width, int height) const
+{
+	const float diameter = 2 * (InnerRadius() + C4Landscape::Active().GetHeight());
+	return diameter > 0 ? std::min(limit, .8f * std::min(width, height) / diameter) : limit;
+}
+
+void C4Planet::WindowToGame(float x, float y, float &gameX, float &gameY) const
+{
+	geometry.Unproject(x, y, gameX, gameY);
+	// Script and editor coordinates belong to the original landscape.
+	const float period = C4Landscape::Active().GetWidth();
+	gameX = std::fmod(gameX + longitude, period);
+	if (gameX < 0) gameX += period;
+}
+
+void C4Planet::GameToWindow(float x, float y, float &windowX, float &windowY) const
+{
+	geometry.Project(C4Landscape::Active().XAxis.DeltaF(longitude, x), y, windowX, windowY);
+}
+
+void C4Planet::Configure(const C4TargetFacet &output, C4TargetFacet &source)
+{
+	const auto &land = C4Landscape::Active();
+	if (surfaceY < 0) surfaceY = FindSurfaceY(land);
+	longitude = output.TargetX + output.Wdt * .5f;
+	geometry.Configure(land.GetWidth(), land.GetHeight(), InnerRadius(), surfaceY,
+	                   output.TargetY + output.Hgt * .5f, output.Wdt, output.Hgt, output.Zoom);
+	source.Set(nullptr, 0, 0, 2 * geometry.halfWidth, geometry.bottom - geometry.top,
+	           longitude - geometry.halfWidth, geometry.top, geometry.sampling, output.ParRefX, output.ParRefY);
+}
+
+#ifndef USE_CONSOLE
+
+bool C4Planet::InitShader(C4Shader &shader)
+{
+	auto &resources = C4Application::Instance().GraphicsResource.Files;
+	const auto &file = C4Game::Active().C4S.Landscape.PlanetStars;
+	if (!file.empty())
+	{
+		stars = std::make_unique<C4Surface>();
+		if (!stars->LoadAny(C4Game::Active().ScenarioFile, file.c_str(), true, true, C4SF_MipMap) &&
+		    !stars->LoadAny(resources, file.c_str(), true, true, C4SF_MipMap))
+		{
+			LogF("WARNING: Could not load PlanetStars '%s'", file.c_str());
+			stars.reset();
+		}
+	}
+	const char *uniforms[] = {"scene", "camera", "mapping", "crop", "fades", "stars", "starScale", nullptr};
+	return shader.LoadFragmentSlices(&resources, "PlanetShader.glsl") &&
+	       shader.Init("Planet", uniforms, nullptr);
+}
+
+void C4Planet::Bind(C4ShaderCall &call, const C4TargetFacet &source) const
+{
+	const auto &land = C4Landscape::Active();
+	const auto &settings = C4Game::Active().C4S.Landscape;
+	const auto &g = geometry;
+	call.SetUniform4f(1, g.width, g.height, g.centerY, 1 / g.zoom);
+	call.SetUniform4f(2, g.outer, g.units, g.stretch, land.GetHeight());
+	call.SetUniform4f(3, longitude - source.TargetX, -source.TargetY,
+	                  source.Zoom / source.Surface->Wdt, source.Zoom / source.Surface->Hgt);
+	call.SetUniform2f(4, std::max(0, settings.PlanetOuterFade), std::max(0, settings.PlanetInnerFade));
+	if (stars)
+	{
+		call.AllocTexUnit(5);
+		glBindTexture(GL_TEXTURE_2D, stars->texture->texName);
+		const float scale = std::max(g.width / stars->Wdt, g.height / stars->Hgt);
+		call.SetUniform2f(6, g.width / (stars->Wdt * scale), g.height / (stars->Hgt * scale));
+	}
+	else
+	{
+		call.SetUniform1i(5, 0);
+		call.SetUniform2f(6, 0, 0);
+	}
+}
+#endif

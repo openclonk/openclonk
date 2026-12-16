@@ -576,7 +576,6 @@ protected func FxIntDirNextCPTimer(object target, effect fx)
 	if (!nextcp)
 		return arrow->SetClrModulation(RGBa(0, 0, 0, 0));
 	// Calculate parameters.
-	var angle = WorldAngle(target->GetX(), target->GetY(), nextcp->GetX(), nextcp->GetY());
 	var dist = Min(510 * ObjectDistance(GetCrew(plr), nextcp) / 400, 510);
 	var red = BoundBy(dist, 0, 255);
 	var green = BoundBy(510 - dist, 0, 255);
@@ -586,7 +585,6 @@ protected func FxIntDirNextCPTimer(object target, effect fx)
 		blue = 128;
 	var color = RGBa(red, green, blue, 128);
 	// Draw arrow.
-	arrow->SetR(angle);
 	arrow->SetClrModulation(color);
 	// Check if clonk is contained in a vehicle, if so attach arrow to vehicle.
 	var container = target->Contained();
@@ -606,6 +604,7 @@ protected func FxIntDirNextCPTimer(object target, effect fx)
 			arrow->SetCategory(C4D_StaticBack);
 		}
 	}
+	arrow->SetVisualTarget(nextcp->GetX(), nextcp->GetY());
 	return FX_OK;
 }
 
