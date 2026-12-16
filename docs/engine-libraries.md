@@ -5,6 +5,127 @@ which links `libmisc`. Each target inherits its lower layers through CMake.
 The standalone script runner and map editor start at `libc4script`. The group
 utility starts at `libmisc`.
 
+## Simulation dependency audit
+
+The Phase 7 baseline (commit `cf05e080d`) has the following direct lookups.
+Count each match in the immediate directory's C++ implementation files with
+`rg -o --no-filename '\bC4\w+::(Active|Instance)\(\)' -g '*.cpp' --max-depth 1 src/object | sort | uniq -c`
+and repeat for the other directories. These are textual counts. They include
+rendering and setup code, omit calls through helpers and headers, and do not
+measure how often a lookup runs.
+
+| Directory | Game | Application | Landscape | Other active services | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| src/object | 116 | 88 | 56 | 39 | 299 |
+| src/landscape | 275 | 70 | 56 | 112 | 513 |
+| src/player | 134 | 28 | 4 | 7 | 173 |
+| src/game | 568 | 523 | 24 | 215 | 1330 |
+| src/script | 8 | 5 | 0 | 144 | 157 |
+
+The Phase 8 checkpoint uses the same search. Direct lookups across these
+five directories fell from 2,472 to 1,921. The standalone tests below
+measure which operations can run without an application.
+
+| Directory | Game | Application | Landscape | Other active services | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| src/object | 64 | 85 | 5 | 28 | 182 |
+| src/landscape | 157 | 70 | 14 | 67 | 308 |
+| src/player | 24 | 24 | 0 | 7 | 55 |
+| src/game | 521 | 524 | 15 | 177 | 1237 |
+| src/script | 8 | 5 | 0 | 126 | 139 |
+
+### Phase 9 roadmap
+
+The goal is to create, advance, save, restore and destroy a simulation
+without constructing a game or application. Work in this order.
+
+1. Pass the destination definition list through object, graphics, overlay
+   and attached mesh loading. Restore complete records in two worlds with
+   matching IDs and distinct definitions. Verify each restored pointer.
+2. Round-trip a world with terrain, players, scripts, effects, objects and
+   pending commands. Restore the clock and random stream before the next
+   tick. Keep the existing savegame format readable.
+3. Compare a restored world with an uninterrupted run at every tick.
+   Alternate it with a second world, destroy one and keep advancing the
+   survivor. Check object identity, state digests, timer order and random
+   draws. Repeat with the destruction order reversed.
+4. Run the existing scenario, replay, DebugRec, savegame and inspection
+   suites. Verify Linux and Qt when available. Run multiplayer separately
+   when simultaneous engine processes are permitted.
+
+This milestone covers sequential execution on one thread. Shared string
+storage, script container cleanup, rendering and network sessions need
+separate review before concurrent games can be supported.
+
+### Remaining dependencies during a tick
+
+`C4Simulation.cpp` and `C4GameObjects.cpp` have no direct matches. The
+[standalone tick test](#standalone-tick-test) runs `Step` without a game
+or application. The following paths limit which worlds it can simulate.
+
+1. **Terrain.** `C4Simulation` binds the landscape to its material and
+   texture maps, movers, particles and the scenario's realism settings.
+   These references survive `C4Landscape::Default` so edits and reactions
+   between ticks use the same world. Each tick passes the clock and weather
+   to the landscape. The scan reads live temperature at material boundaries,
+   then the sky reads wind and relights use the 35-tick phase.
+   Movers receive the landscape and materials on each call because savegames
+   store mover records as raw bytes. Keep both reverse passes, the reaction
+   order (below, left, right) and the two transfer draws in order.
+   Particles, movers and terrain insertions enter `C4MaterialMap::React`
+   with the landscape and a `C4MaterialContact`. The moving pixel's position,
+   velocity and material are references. Target coordinates and material are
+   snapshots. Custom reactions check their event mask before any slide or
+   splash. Smoke runs synchronously through the map's script engine. Sound
+   delivery is optional, but the synchronized draw that selects it must
+   still run. The standalone map editor supplies its own script engine.
+   `tests/C4SimulationTest.cpp` exercises conversion, script velocity
+   precision and instability propagation without a game. Terrain draws and
+   trace events use the simulation's stream and recorder. Script execution
+   internals and renderer invalidation still depend on shared state.
+   Each material map resolves its own system materials during
+   `CrossMapMaterials`. Its texture map uses that same map for entry
+   initialization, default textures and tunnel backgrounds. Adding a
+   texture refreshes only landscapes bound to that texture map.
+2. **Object lifetime.** `C4Object::Execute` runs actions, movement, effects,
+   life, animation and menus. Earlier callbacks can remove the object.
+   New and restored objects use their owning collection for removal,
+   deactivation, reactivation and cleanup. The inspection probe removes an
+   object during activation and repeats the request during destruction.
+   The owning collection supplies the clock for life updates. Object list
+   notifications go through the presentation interface, and sector and
+   object flag changes use the landscape's trace recorder.
+   Gravity, motion bounds, terrain flags and impact callbacks use the
+   object's own landscape, clock and material map. Moving masks search
+   the owner's sectors for passengers. Shape attachment and flight
+   queries use the owning landscape. Menus and some pathfinding commands
+   still reach shared services.
+3. **Players and scripts.** Each player uses its roster for team membership,
+   hostility, scenario settings, definitions and the simulation clock.
+   A crewless script player can join, execute and leave without a game.
+   Terrain searches, scenario object creation and local controls still
+   reach shared services. Some native functions still use the active game,
+   and script engines share a string table.
+
+Leave drawing calls in the renderer. For example, 29 application lookups
+in `C4ObjectGraphics.cpp` access the draw device. Moving these behind a new
+interface would still require a graphics context. Keep the tick free of
+rendering work and preserve the current ordering of script-visible changes.
+
+### Running regression checks on a shared machine
+
+Set `OC_TEST_JOBS=1` to serialize independent engine runs in the scenario,
+checksum, replay and savegame runners. This cap also applies when a higher
+`--jobs` value is requested. Run CTest with `-j1`. Multiplayer still requires
+a host and clients at the same time. Run it separately.
+
+The scenario runner checks explicit script failures as well as engine exits,
+expected errors and deterministic values. For suites that report a final
+result, require the success message so a short or interrupted run cannot
+silently skip assertions. Run `tools/ci_script_inspection.py build --mode editor`
+under Xvfb on Linux with a Qt-enabled client to exercise cached definition
+paths and GL cleanup on shutdown.
+
 ## Simulation ticks
 
 Within `libopenclonk`, `C4Application::AdvanceGame` decides whether a frame can
@@ -35,10 +156,25 @@ The opt-in state digest includes a separate lifecycle field for object layers,
 command targets, effect timing and inactive objects. It supplements the original
 five fields and leaves the multiplayer sync value unchanged.
 
-The clock and weather tests in `tests/C4SimulationTest.cpp` run without an
-application. Weather still consumes the shared synchronized random stream.
-Object execution, script callbacks and material reactions can still reach the
-active game, so independent worlds in one process are not yet supported.
+### Synchronized randomness and recording
+
+Each simulation owns a `C4RandomStream`. Terrain, material reactions and
+weather consume that stream in execution order. A zero range consumes no draw.
+A range of one still advances the generator, including when evaluating a
+constant scenario value. Reseeding resets the count and leaves the observer
+attached. Sync checks read the count and state digests peek at the next two
+outputs without advancing or recording.
+
+`C4Game` binds legacy `Random` and `FixedRandom` calls to its stream for the
+game's lifetime, including startup and section changes. Nested scopes restore
+the previous binding. Standalone tools use the fallback stream. The binding
+is process-wide, so concurrent games still need explicit inputs in remaining
+object and script paths. Unsynchronized visual randomness stays separate.
+
+The clock and weather tests in `tests/C4SimulationTest.cpp` use a local stream
+without an application. `tests/C4RandomTest.cpp` covers nested bindings,
+observer isolation and reseeding. For a compatibility check, record a DebugRec
+before changing draw or event order and play it with the rebuilt server.
 
 ## Object references across frames
 
@@ -62,6 +198,19 @@ resolution preserves the pending number. Each animation update resolves its sour
 still a direct pointer because the object owns its stack. Clearing that object
 detaches its own commands. Other stacks and animation nodes need no visit.
 
+After loading, pass the destination `C4GameObjects` to `DenumeratePointers`.
+Objects supply their own collection for containment, action and layer
+references, commands, graphics overlays and mesh instances. The player
+roster supplies it for crew, cursors and message callbacks. Mesh traversal
+forwards the collection to animation providers and attached meshes. Only
+the engine callbacks look up objects. Command script values use the same
+destination world's `C4ValueNumbers`.
+
+`C4ObjectList` keeps the saved numbers until resolution. Saving again in
+that interval preserves the numbers. Resolution appends the available
+objects in saved order and discards the pending list. Missing numbers
+leave individual references empty and are skipped in lists.
+
 Direct references that still require a sweep use `C4ObjectPtr`. Assigning or
 restoring one marks the target for its entire lifetime. Copies share the same
 already marked target. Clearing the mark on reassignment would be unsafe
@@ -83,16 +232,173 @@ out of serialization, synchronization and replay data.
 - Select a logger in each executable. The client and server compile C4Log,
   the command-line utilities and web transport smoke test compile C4SimpleLog,
   and the map editor and unit tests supply their own implementations.
-- Keep synchronized draw counting in C4Random. The application installs the
-  random observer and the interpreter's tracing callbacks after command-line
-  parsing. C4Record owns the DebugRec packet format. The random observer has
-  the same process-wide scope as the synchronized generator.
+- After command-line parsing, `ConfigureDebugRecording` connects the
+  simulation trace to the game's control object. Random draws, script calls,
+  frame markers and terrain events reach that receiver synchronously.
+  `C4DebugRecOff` scopes nest on one trace, and reaching the end of playback
+  silences only that trace until its receiver is reconfigured. Disconnect
+  producers before destroying the game. C4Record owns the packet format.
+  Legacy object and control paths still use `AddDbgRec` on the active game.
 - The interpreter owns its optional debugger and releases it on script engine
   clear. The engine provides the TCP implementation. A script host can supply
   a C4ScriptDefinitions registry for includes, appends and definition callbacks,
   or pass a null registry for standalone execution.
 - The caller of RegisterParentFolders supplies the operation for opening the
   outer group. Only the game needs to know about application search paths.
+
+## Script execution and callbacks
+
+The application owns the script engine. C4Simulation borrows that engine
+for the lifetime of the world. The material map, object collection and
+global and scenario effects all use the same engine. A tick cannot supply
+a different engine. Player joins, departures, wealth changes and relaunches
+broadcast through the object collection. Call goals, rules and environment
+objects in list order before the scenario. A rejection stops both the
+remaining object calls and the scenario callback.
+
+A script function uses the engine that registered it for lookup, execution
+and removal. Its interpreter reads that engine's globals and call stack.
+Legacy compiler helpers and native callbacks still use Active(). A scoped
+activation restores the previous engine after nested calls and exceptions.
+This supports nested execution on one thread. It does not isolate parallel
+games or replace the shared string table. The nested engine tests in
+`tests/DirectExecTest.cpp` also check that error handlers detach from their
+original engine.
+
+### Numbered property lists
+
+Each script engine owns a `C4NumberedPropLists` registry for its simulation.
+Objects take the registry from their object collection. Effects and map layers
+capture the executing script engine's registry at construction. Each entry
+keeps its registry until destruction, even when another world is active.
+The engine must outlive the objects, effects and map layers registered with it.
+
+The savegame field `ObjectEnumerationIndex` and the binary format for
+numbered references are unchanged. `C4ValueNumbers` retains the registry
+for the load so deferred references resolve in the correct world. Section
+loads temporarily remove surviving entries from that registry, then give
+them fresh numbers above the loaded range. The synchronization check and
+DebugRec read the same counter used to allocate objects.
+
+### Native simulation functions
+
+`AddBoundFunc` stores a callable with the registered script function.
+The bound C++ state stays out of the script parameter list. Use references
+to stable components and clear the script engine before destroying those
+components. Player queries and score changes use the roster. Coordinate
+wrapping, dimensions, gravity, pixel queries, path checks and flight prediction
+use the owning landscape. Texture and material queries use its simulation's
+maps. These bindings also apply to calls made between ticks. Local wind
+needs the calling object's position and a landscape lookup.
+
+During a tick, `Step` selects the simulation's script engine, material map,
+texture map, landscape and synchronized random stream for legacy callbacks.
+Scope exit restores the previous selection. Texture updates visit each
+landscape's permanent registration once, even during nested activation.
+
+The game registers `Random` with its simulation stream. Tools that omit the
+stream keep the existing random scope behavior. The game and standalone
+test share `InitSimulationFunctions` for the frame counter and weather.
+Temperature, season and climate changes notify the host immediately after
+clamping. The graphical host updates the season colours.
+
+Run `tests --gtest_filter=SimulationScript.*` from the directory containing
+the test executable. The fixture links C4Script, advances the production
+clock and weather, and checks a callback while another engine and random
+stream are active. It needs no game, application or renderer.
+
+### Standalone tick test
+
+Build and run the test from the repository root with GoogleTest enabled.
+
+```sh
+cmake --build build --target simulation_step_test --parallel 2
+ctest --test-dir build -R '^simulation_step$' --output-on-failure
+```
+
+`tests/C4SimulationStepTest.cpp` links the console engine's compiled objects
+without its entry point. It creates a 128 by 96 pixel landscape in memory
+with `C4Landscape::InitEmpty`, initializes the object sectors and adds one
+static object. It runs 1,000 calls to `C4Simulation::Step` without creating
+a game or application. Object, global and scenario timers check their order
+relative to each other and the weather update. Removal invalidates the
+object handle immediately at frame 70. The collection unlinks the object
+at frame 255.
+
+The fixture joins a script player with scenario setup and automatic
+elimination disabled. A second join at capacity must leave the roster
+unchanged. Scenario effects award points twice. The test checks
+the player's identity and score from script, verifies 28 production ticks,
+then removes the player without broadcasting gameplay callbacks. It checks
+the host notification order and verifies that script queries see an empty
+roster after removal.
+
+`FallsThroughRemovedPlatform` creates a material with a
+script impact callback and two platforms one pixel thick. A fully constructed
+object falls far enough in one tick to pass through the upper platform if
+collision checks skip intermediate pixels. Both bottom vertices must hit
+the platform and the object must stop above it. After the test clears those
+pixels, the object resumes falling on the next mobility cycle and lands on
+the lower platform. An empty landscape with zero gravity is active
+between ticks during both falls.
+
+The two `LiquidStep` tests use a pool of unstable liquid with no conversion
+reactions. A light object falls through the surface, slows, rises and loses
+upward speed near the surface. Draining its column tests the next material
+sample and the transition out of liquid. The heavier object enters the pool
+through `UpdateInLiquid`. Rechecking it while submerged must not splash
+again. Two surface pixels become airborne particles, and the next tick
+processes their drift and the neighboring material movers.
+
+Liquid probes, buoyancy and extraction use the object's own landscape.
+Bubble placement and particle velocities draw from its random stream.
+Bubble creation runs synchronously through the lifecycle callback because
+it can invoke scripts before the next liquid check. The presentation host
+receives the sound request after the splash. The fixture records both
+requests without loading bubble definitions or audio.
+
+Each landscape tracks its own solid masks in creation order. Temporary
+removal for saves and terrain updates walks the list backwards. Restore
+in forward order so overlapping masks cover the same pixels as before.
+Moving a platform checks the destination against the owning landscape
+and uses the simulation frame to avoid carrying a passenger twice.
+
+`MovingPlatformCarriesPassengersAndRestoresTerrain` checks a free passenger,
+a blocked passenger, scripted contact queries, overlapping masks and terrain
+restoration with a second landscape active between ticks. The two landscapes use
+different material and texture maps. Pixel 1 is a solid vehicle in the
+first and a one-way vehicle in the second. The test also adds pixel 6
+at runtime as rock in one landscape and water in the other, then checks
+both density tables.
+
+`AlternatingWorldsMatchIsolatedTicks` runs two worlds separately for 40
+frames each, then recreates them and alternates their ticks. Their floor
+heights, gravity and random seeds differ. Every frame compares the clock,
+falling object's position and speed, a script timer's running total, and
+the random stream's draw count and fingerprint against the isolated run.
+The script also checks flight, path and material queries between ticks
+while the other landscape is active. A line must bend only over the higher
+floor, and a transfer zone must choose an entry point above its own floor.
+The two simulations also reuse the same object and effect numbers. The
+test checks script lookup, binary reference loading and removal in one
+world while the other retains its entries. Each frame compares both IDs and
+the enumeration counter with the isolated run. The string table remains
+shared. These tests cover sequential execution on one thread.
+
+`RestoresNativeReferencesInTheDestinationWorld` reads one binary list,
+command, action target, handle and animation provider into two simulations
+without a game. The second world lacks the third object and moves the first
+at a different speed. The test checks list order, missing references, the
+bytes written before resolution, command targets and the animation update.
+This exercises reference restoration after object creation. Loading full
+object definitions and graphics still uses the active game.
+
+`SectionLoadRestoresOnlySurvivingEntries` shelves 32 entries, destroys one
+and inserts an entry for the loaded section. It verifies that the surviving
+entries regain distinct numbers above the new section's range.
+
+The fixtures report script diagnostics through GoogleTest. They do not
+exercise starting crew placement, local input or rendering.
 
 ## Definition loading
 
@@ -149,8 +455,14 @@ Predicates run once. A sort callback may run again during recovery.
 
 ## Object removal
 
-C4GameObjects owns the active and inactive lists. Explicit activation and
-removal of an inactive object both restore membership in the main list.
+C4GameObjects owns the active and inactive lists. Each object receives its
+collection before initialization or deserialization. The collection binds
+presentation, transfer zones and the game's full cleanup callback. Passive
+deactivation clears only transfer zones after removing particles, the solid
+mask and light. Full deactivation also breaks containment and clears references.
+
+Explicit activation and removal of an inactive object both restore
+membership in the main list.
 Only explicit activation refreshes graphics and calls OnSynchronized.
 
 AssignRemoval guards against reentry before running script callbacks. It
@@ -165,7 +477,9 @@ changes can retain the inactive list.
 
 C4Game::ClearPointers coordinates script, player, transfer zone and object
 reference cleanup alongside sound, input and GUI cleanup.
-Targeted messages must release script values before handles are invalidated.
+After the script stack is cleared, C4GameObjects removes foreground links,
+releases targeted messages while handles still resolve, invalidates the
+handles and detaches command owners before sweeping both lists.
 Sound cleanup precedes player cleanup, input and GUI cleanup follows it, and
 light removal runs after effects. C4ObjectPresentation lets shared object code
 request light removal, initial audibility, particle cleanup and birthday
@@ -176,9 +490,27 @@ removal, and both deletion and ejection of contents before and after reload.
 
 ## Player ownership and session services
 
-C4Simulation constructs its player list with the same object collection used
-for spatial queries. C4Game supplies the session parameters and a C4PlayerHost
-that outlive the simulation. Pass the roster explicitly to ownership changes,
+C4Simulation binds the player list to its objects, definitions, landscape
+and clock. The game supplies the live scenario, session parameters and
+C4PlayerHost. These references survive a scenario section change. Each
+player receives its roster before initialization, including when restoring
+hostile player numbers from a savegame.
+
+The session assigns player IDs and prepares teams before passing the packet
+to `C4PlayerInfoList::MergeInfo`. A standalone caller can supply a prepared
+packet directly. The roster records join and departure frames from its own
+clock. The host supplies control definitions for the player's lifetime and
+can omit the menu and network statistics. The game host still constructs a
+menu for every player and forwards sound modifier changes to the mixer.
+
+Starting wealth, coordinates and placement use the simulation's random
+stream. Evaluate zoom once per explicit axis, X before Y, then draw missing
+coordinates after checking team slots. Search occupied slots cyclically
+without changing the player's stored position during the search. If every
+slot is taken, keep the preferred slot. The PlayerStart tests in
+`tests/C4SimulationTest.cpp` exercise these rules without a running game.
+
+Pass the roster explicitly to ownership changes,
 savegame repair and nested owner or controller filters. An unchanged owner
 can refresh the object's color while preserving its controller.
 
@@ -193,8 +525,9 @@ The menu and editor request local joins through C4PlayerInfoList. Scripted
 removal goes through the control queue. C4GameSave packages player files.
 C4Game checks scenario replay status before saving local profiles.
 
-C4PlayerHost supplies removal notifications, the network state for filename
-checks and the control replay state for retirement. ValidPlr and Hostile
+C4PlayerHost supplies the startup player count, elapsed game time, pause
+requests, join completion, viewport cleanup, network state for filename checks
+and replay state for control selection and retirement. ValidPlr and Hostile
 still use the active game for legacy callers.
 
 Run `python3 tools/ci_savegame.py build` for controller persistence and
