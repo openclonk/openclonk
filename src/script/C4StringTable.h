@@ -352,6 +352,7 @@ enum C4PropertyName
 	P_FacetBase,
 	P_FacetTopFace,
 	P_FacetTargetStretch,
+	P_VisualTarget,
 	P_NextAction,
 	P_Hold,
 	P_Idle,

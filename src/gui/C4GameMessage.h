@@ -90,7 +90,7 @@ public:
 	void Default();
 	void Clear();
 	void Execute();
-	void Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t iPlayer);
+	void Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t iPlayer, const class C4ViewProjection *projection = nullptr);
 	void ClearPlayers(int32_t iPlayer, int32_t dwPositioningFlags);
 	void ClearPointers(C4Object *pObj);
 	void UpdateDef(C4ID idUpdDef); // called after reloaddef

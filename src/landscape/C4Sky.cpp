@@ -31,6 +31,61 @@
 #include "lib/C4Random.h"
 #include "lib/StdColors.h"
 
+#include <charconv>
+#include <sstream>
+
+bool C4Sky::ParseGradient(const std::string &definition)
+{
+	// Comma-separated percentage:RRGGBBAA stops, measured from the top.
+	std::istringstream input(definition);
+	input.imbue(std::locale::classic());
+	for (;;)
+	{
+		float position;
+		char separator, hex[8];
+		if (!(input >> position >> separator) || separator != ':' || !input.read(hex, sizeof(hex)) ||
+		    !(position >= 0 && position <= 100) || (!gradient.empty() && position <= gradient.back().position))
+			return false;
+
+		uint32_t rgba;
+		auto color = std::from_chars(std::begin(hex), std::end(hex), rgba, 16);
+		if (color.ec != std::errc{} || color.ptr != std::end(hex)) return false;
+		// Vertex colors use AARRGGBB.
+		gradient.push_back({position, (rgba >> 8) | (rgba << 24)});
+		input >> std::ws;
+		if (input.eof()) return gradient.size() >= 2;
+		if (input.get() != ',') return false;
+	}
+}
+
+void C4Sky::DrawGradient(const C4TargetFacet &cgo, const C4Shader *shader)
+{
+	// Match SkyFade's viewport anchoring when the vertical axis wraps.
+	const auto &land = C4Landscape::Active();
+	const float top = land.YAxis.period ? 0.f : -cgo.TargetY;
+	const float scale = (land.YAxis.period ? cgo.Hgt : land.GetHeight()) / 100.f;
+	float y = std::min(0.f, top + gradient.front().position * scale);
+	uint32_t color = gradient.front().color;
+	// Let the viewport clip the end bands so interpolation stays in world space.
+	auto draw_band = [&](float bottom, uint32_t next)
+	{
+		if (bottom > y && bottom > 0 && ((color | next) >> 24))
+		{
+			C4ShaderCall call(shader);
+			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y + y, cgo.Wdt, bottom - y,
+			                                             color, color, next, next, &call);
+		}
+		color = next;
+		y = bottom;
+	};
+	for (const auto &stop : gradient)
+	{
+		draw_band(top + stop.position * scale, stop.color);
+		if (y >= cgo.Hgt) return;
+	}
+	draw_band(cgo.Hgt, color);
+}
+
 void C4Sky::SetFadePalette(int32_t *ipColors)
 {
 	// If colors all zero, use game palette default blue
@@ -57,16 +112,26 @@ bool C4Sky::Init(bool fSavegame, std::string names)
 	}
 	prev_x = fixtof(x); prev_y = fixtof(y); interp_valid = false;
 
+	// Explicit SetSky calls can still replace a scenario gradient.
+	gradient.clear();
+	const auto &definition = C4Game::Active().C4S.Landscape.SkyGradient;
+	if (names.empty() && !definition.empty() && !ParseGradient(definition))
+	{
+		LogFatal("Invalid SkyGradient: provide at least two increasing percentage:RRGGBBAA stops from 0 to 100, separated by commas");
+		return false;
+	}
+
 	// Check for sky bitmap in scenario file
-	Surface = std::make_unique<C4Surface>();
+	Surface.reset();
+	if (gradient.empty()) Surface = std::make_unique<C4Surface>();
 	bool loaded = false;
-	if (names.empty())
+	if (Surface && names.empty())
 	{
 		loaded = !!Surface->LoadAny(C4Game::Active().ScenarioFile,C4CFN_Sky,true,true, C4SF_Tileable | C4SF_MipMap);
 	}
 
 	// Else, evaluate scenario core landscape sky default list
-	if (!loaded)
+	if (Surface && !loaded)
 	{
 		if (names.empty()) names = C4Game::Active().C4S.Landscape.SkyDef;
 		static std::regex separator(R"([,;\s]+)");
@@ -167,6 +232,7 @@ void C4Sky::Clear()
 	Shader.Clear();
 	ShaderLight.Clear();
 	Surface.reset();
+	gradient.clear();
 	Modulation=0xffffffff;
 }
 
@@ -193,9 +259,10 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 	if (BackClrEnabled) C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
 	// sky surface?
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->ActivateBlitModulation(Modulation);
-	C4ShaderCall call(C4Application::Instance().pDraw->GetFoW() ? &ShaderLight : &Shader); // call is started in C4Draw
+	const auto *shader = C4Application::Instance().pDraw->GetFoW() ? &ShaderLight : &Shader;
 	if (Surface)
 	{
+		C4ShaderCall call(shader);
 		// blit parallax sky
 		float zoom = cgo.Zoom;
 		float targetx = cgo.TargetX; float targety = cgo.TargetY;
@@ -238,8 +305,13 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 
 		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
 	}
+	else if (!gradient.empty())
+	{
+		DrawGradient(cgo, shader);
+	}
 	else
 	{
+		C4ShaderCall call(shader);
 		// no sky surface: blit sky fade
 		// A periodic vertical axis has no absolute sky altitude. Anchor the
 		// gradient to the viewport so successive laps cannot overflow its colors.

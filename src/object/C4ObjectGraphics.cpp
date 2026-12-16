@@ -181,7 +181,7 @@ void C4Object::DrawFace(C4TargetFacet &cgo, float offX, float offY, int32_t iPha
 	DrawFaceImpl(cgo, false, fx, fy, fwdt, fhgt, tx, ty, twdt, thgt, transform_active ? &transform : nullptr);
 }
 
-void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY) const
+void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY, float render_r) const
 {
 	// This should not be called for meshes since Facet has no meaning
 	// for them. Only use DrawFace() with meshes!
@@ -233,7 +233,6 @@ void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY) const
 	}
 
 	// Meshes aren't rotated via DrawTransform to ensure lighting is applied correctly.
-	const float render_r = GetRenderR();
 	if (GetGraphics()->Type != C4DefGraphics::TYPE_Mesh && Def->Rotateable && render_r != 0.0f)
 	{
 		if (pDrawTransform)
@@ -444,7 +443,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				              true);
 		}
 		else if (Action.Facet.Surface)
-			DrawActionFace(cgo, offX, offY);
+			DrawActionFace(cgo, offX, offY, GetRenderR());
 	}
 
 	// end of color modulation

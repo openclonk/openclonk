@@ -43,6 +43,16 @@ public:
 	uint32_t GetModulation(bool fBackClr)
 	{ return fBackClr ? BackClr : Modulation; }
 	void CompileFunc(StdCompiler *pComp);
+private:
+	struct GradientStop
+	{
+		float position;
+		uint32_t color;
+	};
+	std::vector<GradientStop> gradient;
+	bool ParseGradient(const std::string &definition);
+	void DrawGradient(const C4TargetFacet &cgo, const C4Shader *shader);
+
 protected:
 	int32_t Width, Height;
 	uint32_t Modulation;

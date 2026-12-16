@@ -286,11 +286,16 @@ void C4SPlrStart::CompileFunc(StdCompiler *pComp)
 
 void C4SLandscape::Default()
 {
-	WrapX = WrapY = false;
+	WrapX = WrapY = Planet = false;
+	PlanetOffset = -1;
+	PlanetInnerFade = 40;
+	PlanetOuterFade = 64;
+	PlanetStars.clear();
 	BottomOpen=0; TopOpen=1;
 	LeftOpen=0; RightOpen=0;
 	AutoScanSideOpen=1;
 	SkyDef[0]=0;
+	SkyGradient.clear();
 	for (int & cnt : SkyDefFade) cnt=0;
 	VegLevel.Set(50,30,0,100);
 	Vegetation.Default();
@@ -335,9 +340,15 @@ void C4SLandscape::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(InEarth,                 "InEarth",               C4IDList()));
 	pComp->Value(mkNamingAdapt(InEarthLevel,            "InEarthLevel",          C4SVal(50,0,0,100), true));
 	pComp->Value(mkNamingAdapt(mkStringAdaptA(SkyDef),  "Sky",                   ""));
+	pComp->Value(mkNamingAdapt(mkStringAdaptA(SkyGradient), "SkyGradient",       ""));
 	pComp->Value(mkNamingAdapt(mkArrayAdaptDM(SkyDefFade,0),"SkyFade"            ));
 	pComp->Value(mkNamingAdapt(WrapX,                   "WrapX",                 false));
 	pComp->Value(mkNamingAdapt(WrapY,                   "WrapY",                 false));
+	pComp->Value(mkNamingAdapt(Planet,                  "Planet",                false));
+	pComp->Value(mkNamingAdapt(PlanetOffset,            "PlanetOffset",          -1));
+	pComp->Value(mkNamingAdapt(PlanetInnerFade,         "PlanetInnerFade",       40));
+	pComp->Value(mkNamingAdapt(PlanetOuterFade,         "PlanetOuterFade",       64));
+	pComp->Value(mkNamingAdapt(mkStringAdaptA(PlanetStars), "PlanetStars",       ""));
 	pComp->Value(mkNamingAdapt(BottomOpen,              "BottomOpen",            0));
 	pComp->Value(mkNamingAdapt(TopOpen,                 "TopOpen",               1));
 	pComp->Value(mkNamingAdapt(LeftOpen,                "LeftOpen",              0));

@@ -18,6 +18,7 @@
 /* Main class to run the game */
 
 #include "C4Include.h"
+#include "game/C4ViewProjection.h"
 #include "game/C4GameScript.h"
 #include "config/C4Config.h"
 #include "config/C4Reloc.h"
@@ -2099,7 +2100,7 @@ static void WordWrap(std::string &text, char space, char separator, int32_t max_
 	}
 }
 
-void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
+void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr, const C4ViewProjection *projection)
 {
 	// All drawing in this function must not be affected by zoom; but remember zoom and reset later.
 	ZoomData r;
@@ -2136,6 +2137,13 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr)
 		float drawX, drawY, drawZoom;
 		auto calculateObjectTextPosition = [&](C4Object *obj)
 		{
+			if (projection)
+			{
+				projection->GameToWindow(obj->GetRenderX(), obj->GetRenderY(), drawX, drawY);
+				drawX += cgo.X;
+				drawY += cgo.Y - 10.0f * cgo.Zoom - obj->Def->Shape.Hgt * 0.5f;
+				return;
+			}
 			obj->GetDrawPosition(cgo, obj->GetRenderX(), obj->GetRenderY(), 1.0, drawX, drawY, drawZoom);
 			drawX = drawX * cgo.Zoom + fixedOffsetX;
 			drawY = drawY * cgo.Zoom - static_cast<float>(obj->Def->Shape.Hgt) / 2.0 + fixedOffsetY;

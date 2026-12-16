@@ -783,17 +783,17 @@ namespace
 			if (!(dwBlitMode & C4GFXBLIT_ADDITIVE))
 			{
 				if (((dwModClr >> 24) & 0xff) < 0xff) // && (!(dwBlitMode & C4GFXBLIT_MOD2)) )
-					glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+					C4GLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 				else
-					glBlendFunc(OgreBlendTypeToGL(pass.SceneBlendFactors[0]),
+					C4GLBlendFunc(OgreBlendTypeToGL(pass.SceneBlendFactors[0]),
 						OgreBlendTypeToGL(pass.SceneBlendFactors[1]));
 			}
 			else
 			{
 				if (((dwModClr >> 24) & 0xff) < 0xff) // && (!(dwBlitMode & C4GFXBLIT_MOD2)) )
-					glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+					C4GLBlendFunc(GL_SRC_ALPHA, GL_ONE);
 				else
-					glBlendFunc(OgreBlendTypeToGL(pass.SceneBlendFactors[0]), GL_ONE);
+					C4GLBlendFunc(OgreBlendTypeToGL(pass.SceneBlendFactors[0]), GL_ONE);
 			}
 
 			assert(pass.Program.get() != nullptr);

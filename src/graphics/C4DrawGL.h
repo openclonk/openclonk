@@ -118,7 +118,7 @@ public:
 
 protected:
 	void SelectCommon();
-	void DeleteFoWFramebuffers();
+	void DeleteFramebuffers();
 	// this handles are declared as pointers to structs
 	C4Window * pWindow{nullptr}; // window to draw in
 	void * ctx;
@@ -132,9 +132,10 @@ protected:
 	// VAOs to be deleted the next time this context is being made current.
 	std::vector<unsigned int> VAOsToBeDeleted;
 
-	// Per-context framebuffer objects for FoW rendering (FBOs are not shared across GL contexts)
+	// Per-context framebuffer objects (FBOs are not shared across GL contexts)
 	GLuint FoWFrameBufDraw{0};
 	GLuint FoWFrameBufRead{0};
+	GLuint ProjectionFrameBuf{0};
 
 	// Depth buffer Z-slicing state to avoid clearing the depth buffer after every mesh
 	int DepthSliceCount{0};
@@ -256,6 +257,7 @@ public:
 
 	// Return the current context's FoW draw/read framebuffer objects, creating them lazily.
 	bool GetFoWFramebuffers(GLuint &draw_fbo, GLuint &read_fbo);
+	GLuint GetProjectionFramebuffer();
 
 	void UseProgram(GLuint prog) { if (pCurrCtx) pCurrCtx->UseProgram(prog); else glUseProgram(prog); }
 	void InvalidateProgram(GLuint prog) { if (pCurrCtx) pCurrCtx->InvalidateProgram(prog); }

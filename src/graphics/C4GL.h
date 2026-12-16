@@ -22,6 +22,19 @@ constexpr GLenum GL_VERTEX_ARRAY = 0x8074;
 #include <epoxy/gl.h>
 #endif
 
+// Colour is accumulated premultiplied over transparent render targets.
+// Source-over needs the source alpha once, not alpha squared. Additive
+// light contributes colour without occluding the background.
+inline void C4GLBlendFunc(GLenum src, GLenum dst)
+{
+	if (dst == GL_ONE_MINUS_SRC_ALPHA && src == GL_SRC_ALPHA)
+		glBlendFuncSeparate(src, dst, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	else if (dst == GL_ONE)
+		glBlendFuncSeparate(src, dst, GL_ZERO, GL_ONE);
+	else
+		glBlendFunc(src, dst);
+}
+
 inline void C4GLWriteRGBA8(unsigned char *dest, uint32_t argb)
 {
 	dest[0] = static_cast<unsigned char>(argb >> 16);
