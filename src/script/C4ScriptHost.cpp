@@ -393,7 +393,9 @@ C4PropListStatic * C4GameScriptHost::GetPropList()
 
 void C4GameScriptHost::Denumerate(C4ValueNumbers * numbers)
 {
-	ScenPropList.Denumerate(numbers);
+	// Scenario is a static script root with mutable saved properties.
+	// C4Value::Denumerate deliberately skips references to static roots.
+	if (auto *scenario = ScenPropList.getPropList()) scenario->Denumerate(numbers);
 	if (pScenarioEffects) pScenarioEffects->Denumerate(numbers);
 }
 

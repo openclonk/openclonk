@@ -121,11 +121,27 @@ class C4AulScriptEngine: public C4PropListStaticMember
 	static C4AulScriptEngine *ActiveEngine;
 	struct ActiveGuard
 	{
-		C4AulScriptEngine *Prev;
-		explicit ActiveGuard(C4AulScriptEngine *self) : Prev(ActiveEngine) { ActiveEngine = self; }
+		inline static ActiveGuard *head = nullptr;
+		C4AulScriptEngine *engine;
+		ActiveGuard *prev = head, *next = nullptr;
+		explicit ActiveGuard(C4AulScriptEngine *self) : engine(self)
+		{
+			if (prev) prev->next = this;
+			head = this;
+			ActiveEngine = self;
+		}
 		ActiveGuard(const ActiveGuard &) = delete;
 		ActiveGuard &operator=(const ActiveGuard &) = delete;
-		~ActiveGuard() { ActiveEngine = Prev; }
+		~ActiveGuard()
+		{
+			if (prev) prev->next = next;
+			if (next) next->prev = prev;
+			else
+			{
+				head = prev;
+				ActiveEngine = prev ? prev->engine : nullptr;
+			}
+		}
 	};
 	ActiveGuard Guard{this};
 protected:
