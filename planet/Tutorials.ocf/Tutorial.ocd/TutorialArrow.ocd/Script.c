@@ -51,11 +51,9 @@ global func TutArrowShowPos(int x, int y, int angle, int dist)
 	angle = angle ?? ARROW_DEFAULT_ANGLE;
 	dist = dist ?? ARROW_DEFAULT_DIST;
 	dist += ARROW_INCREASE_DIST;
-	x -= Sin(angle, dist);
-	y += Cos(angle, dist);
 	arrow->SetAction("Show");
-	arrow->SetPosition(x, y);
-	arrow->SetR(angle);
+	arrow->SetPosition(x - Sin(angle, dist), y + Cos(angle, dist));
+	arrow->SetVisualMarker(x, y, angle, dist);
 	return arrow;
 }
 
@@ -81,7 +79,7 @@ global func TutArrowShowTarget(object target, int angle, int dist)
 	dist = dist ?? ARROW_DEFAULT_DIST;
 	dist += ARROW_INCREASE_DIST;
 	arrow->SetAction("Attach", target);
-	arrow->SetR(angle);
+	arrow->SetVisualMarker(target->GetX(), target->GetY(), angle, dist);
 	arrow->SetVertex(0, VTX_Y, -dist, VTX_SetPermanentUpd);
 	return arrow;
 }

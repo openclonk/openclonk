@@ -1482,14 +1482,11 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 	*game_x_out = game_x; *game_y_out = game_y;
 	// Use the copy nearest the viewport center for the fallback cursor.
 	C4Landscape::Active().Nearest(vp->GetViewCenterX(), vp->GetViewCenterY(), game_x, game_y);
-	// game coordinate to screen coordinates...
-	float screen_x = (float(game_x) - vp->last_game_draw_cgo.TargetX - vp->last_game_draw_cgo.X) * vp->GetZoom();
-	float screen_y = (float(game_y) - vp->last_game_draw_cgo.TargetY - vp->last_game_draw_cgo.Y) * vp->GetZoom();
-	// ...and screen coordinates to GUI coordinates (might push this into a helper function of C4Viewport?)
-	// (the same conversion as for the mouse in C4MouseControl)
-	float gui_x = (screen_x - vp->last_game_draw_cgo.X) / vp->GetGUIZoom() + vp->last_game_draw_cgo.X;
-	float gui_y = (screen_y - vp->last_game_draw_cgo.Y) / vp->GetGUIZoom() + vp->last_game_draw_cgo.Y;
-	*x_out = int32_t(gui_x); *y_out = int32_t(gui_y);
+	// Both the projection and the GUI use viewport-local coordinates.
+	float screen_x, screen_y;
+	vp->GameToWindow(game_x, game_y, screen_x, screen_y);
+	*x_out = int32_t(screen_x / vp->GetGUIZoom());
+	*y_out = int32_t(screen_y / vp->GetGUIZoom());
 	return true;
 }
 

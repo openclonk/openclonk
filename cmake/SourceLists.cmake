@@ -151,6 +151,9 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/game/C4GameVersion.h
 	src/game/C4GraphicsSystem.h
 	src/game/C4Physics.h
+	src/game/C4Planet.h
+	src/game/C4PlanetGeometry.h
+	src/game/C4ViewProjection.h
 	src/game/C4Viewport.h
 	src/graphics/C4DrawT.cpp
 	src/graphics/C4DrawT.h
@@ -374,6 +377,8 @@ set(OC_CLONK_SOURCES
 	src/game/C4GraphicsSystem.cpp
 	src/game/C4MultiMouse.cpp
 	src/game/C4MultiMouse.h
+	src/game/C4Planet.cpp
+	src/game/C4ViewProjection.cpp
 	src/game/C4Viewport.cpp
 	src/graphics/C4Draw.cpp
 	src/graphics/C4FontLoader.cpp

@@ -73,6 +73,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         SOURCES
         "../src/lib/StdMeshMath.cpp"
         "../src/lib/StdMeshMath.h"
+        "math/PlanetGeometryTest.cpp"
         "math/StdMeshVectorTest.cpp"
         "math/StdMeshQuaternionTest.cpp"
         )

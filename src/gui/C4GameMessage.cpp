@@ -18,6 +18,7 @@
 /* Text messages drawn inside the viewport */
 
 #include "C4Include.h"
+#include "game/C4ViewProjection.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4Game.h"
 #include "gui/C4GameMessage.h"
@@ -464,15 +465,27 @@ void C4GameMessageList::UpdateDef(C4ID idUpdDef)
 	for (cmsg=First; cmsg; cmsg=cmsg->Next) cmsg->UpdateDef(idUpdDef);
 }
 
-void C4GameMessageList::Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t iPlayer)
+void C4GameMessageList::Draw(C4TargetFacet &gui_cgo, C4TargetFacet &cgo, int32_t iPlayer, const C4ViewProjection *projection)
 {
 	C4GameMessage *cmsg;
 	for (cmsg=First; cmsg; cmsg=cmsg->Next)
 	{
 		if ((cmsg->Target && (cmsg->Target->Category & C4D_Foreground)) || cmsg->Type == C4GM_Global || cmsg->Type == C4GM_GlobalPlayer)
 			cmsg->Draw(gui_cgo,iPlayer);
+		else if (projection && cmsg->Target)
+		{
+			// Project the anchor, keeping the text itself upright.
+			const float x = cmsg->Target->GetRenderX(), y = cmsg->Target->GetRenderY();
+			float wx, wy;
+			projection->GameToWindow(x, y, wx, wy);
+			C4TargetFacet image;
+			image.Set(cgo);
+			image.TargetX = x - wx / cgo.Zoom;
+			image.TargetY = y - wy / cgo.Zoom;
+			cmsg->Draw(image, iPlayer);
+		}
 		else
-			{
+		{
 			const auto &land = C4Landscape::Active();
 			if (!land.Wraps() || !cmsg->Target) cmsg->Draw(cgo, iPlayer);
 			else

@@ -37,6 +37,13 @@ func Initialize()
 	var expected = Distance(0, 0, w - 3 - px, h - 4 - py);
 	Check(a->ObjectDistance(b) == expected, "object distance");
 	Check(WorldDistance(2, 2, w - 1, h - 2) == expected, "world distance");
+	// The synchronized rotation follows the nearest image on each enabled
+	// axis, even though a projected viewport may draw a different angle.
+	var pointer = CreateObject(GUI_GoalArrow, 2, 2);
+	pointer->SetAction("Show", a);
+	Check(pointer->SetVisualTarget(b->GetX(), b->GetY()), "set visual target");
+	Check(Normalize(pointer->GetR(), 0) == Normalize(WorldAngle(2, 2, w - 1, h - 2), 0), "indicator angle");
+	pointer->RemoveObject();
 	if (wx && wy)
 	{
 		Check(a->FindObject(Find_Exclude(a), Find_Distance(5), Find_ID(Rock)) == b, "corner search");

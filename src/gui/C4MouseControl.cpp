@@ -210,7 +210,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 		{
 			VpX=iX; VpY=iY;
 			// Zoom is 0 for empty viewports (e.g. on servers)
-			GameX=ViewX+(Viewport->Zoom ? VpX/Viewport->Zoom : 0); GameY=ViewY+(Viewport->Zoom ? VpY/Viewport->Zoom : 0);
+			Viewport->WindowToGame(VpX, VpY, GameX, GameY);
 			GuiX=float(VpX)/Viewport->GetGUIZoom(); GuiY=float(VpY)/Viewport->GetGUIZoom();
 		}
 		UpdateScrolling();
@@ -224,7 +224,7 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	{
 		// Position
 		VpX=iX; VpY=iY;
-		GameX=ViewX+(Viewport->Zoom ? VpX/Viewport->Zoom : 0); GameY=ViewY+(Viewport->Zoom ? VpY/Viewport->Zoom : 0);
+		Viewport->WindowToGame(VpX, VpY, GameX, GameY);
 		GuiX=float(VpX)/Viewport->GetGUIZoom(); GuiY=float(VpY)/Viewport->GetGUIZoom();
 		// Scrolling
 		UpdateScrolling();
@@ -389,6 +389,11 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			{
 				C4Application::Instance().pDraw->SetZoom(GameZoom);
 				XDraw = GameX; YDraw = GameY;
+				if (Viewport->GetProjection())
+				{
+					XDraw = VpX / GameZoom.Zoom;
+					YDraw = VpY / GameZoom.Zoom;
+				}
 				ZoomDraw = 1.0f;
 			}
 			else
@@ -591,7 +596,8 @@ void C4MouseControl::LeftDown()
 	// Set flag
 	LeftButtonDown=true;
 	// Store down values (same MoveRightDown -> use StoreDown)
-	DownX=GameX; DownY=GameY;
+	DownX = Viewport->GetProjection() ? VpX : GameX;
+	DownY = Viewport->GetProjection() ? VpY : GameY;
 	DownTarget=TargetObject;
 }
 
@@ -628,8 +634,12 @@ void C4MouseControl::DragNone()
 	UpdateSingleSelection();
 
 	// Button down: begin drag
-	if ( (LeftButtonDown || RightButtonDown)
-	     && ((Abs(GameX-DownX)>C4MC_DragSensitivity) || (Abs(GameY-DownY)>C4MC_DragSensitivity)) )
+	// Projected views can have wildly different local scales. Use display
+	// pixels for their drag threshold, including across the longitude seam.
+	const bool projected = Viewport->GetProjection() != nullptr;
+	if ((LeftButtonDown || RightButtonDown)
+	    && (Abs((projected ? VpX : GameX) - DownX) > C4MC_DragSensitivity
+	        || Abs((projected ? VpY : GameY) - DownY) > C4MC_DragSensitivity))
 	{
 		bool fAllowDrag = true;
 		// check if target object allows scripted dragging
@@ -680,7 +690,8 @@ void C4MouseControl::RightDown()
 	// Update status flag
 	RightButtonDown=true;
 	// Store down values (same MoveLeftDown -> use StoreDown)
-	DownX=GameX; DownY=GameY;
+	DownX = Viewport->GetProjection() ? VpX : GameX;
+	DownY = Viewport->GetProjection() ? VpY : GameY;
 	DownTarget=TargetObject;
 }
 

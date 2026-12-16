@@ -22,6 +22,7 @@
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
+#include "game/C4ViewProjection.h"
 #include "object/C4ObjectList.h"
 
 #include "game/C4Application.h"
@@ -496,7 +497,7 @@ int C4ObjectList::ClearPointers(C4Object *obj)
 	return removed_amount;
 }
 
-void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane)
+void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane, C4ViewProjection *mapping)
 {
 	const auto &land = C4Landscape::Active();
 	auto images = [&](C4Object *obj, auto draw)
@@ -566,6 +567,8 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			continue;
 		}
+		// Queue once per object, before enumerating repeated landscape images.
+		if (mapping && mapping->QueueIndicator(*link->Obj, player)) continue;
 		images(link->Obj, [&](C4TargetFacet &image) { link->Obj->Draw(image, player); });
 	}
 	// Draw objects (top face)

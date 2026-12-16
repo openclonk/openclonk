@@ -405,7 +405,7 @@ void CStdGL::SetupMultiBlt(C4ShaderCall& call, const C4BltTransform* pTransform,
 {
 	// Initialize multi blit shader.
 	int iAdditive = dwBlitMode & C4GFXBLIT_ADDITIVE;
-	glBlendFunc(GL_SRC_ALPHA, iAdditive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+	C4GLBlendFunc(GL_SRC_ALPHA, iAdditive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 
 	call.Start();
 
@@ -1076,6 +1076,14 @@ bool CStdGL::GetVAO(unsigned int vaoid, GLuint& vao)
 
 	vao = pCurrCtx->hVAOs[vaoid];
 	return true;
+}
+
+// Framebuffers belong to the context, even when textures are shared.
+GLuint CStdGL::GetProjectionFramebuffer()
+{
+	if (!pCurrCtx) return 0;
+	if (!pCurrCtx->ProjectionFrameBuf) glGenFramebuffers(1, &pCurrCtx->ProjectionFrameBuf);
+	return pCurrCtx->ProjectionFrameBuf;
 }
 
 bool CStdGL::GetFoWFramebuffers(GLuint &draw_fbo, GLuint &read_fbo)

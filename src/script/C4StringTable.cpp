@@ -125,6 +125,7 @@ C4StringTable::C4StringTable()
 	P[P_FacetBase] = "FacetBase";
 	P[P_FacetTopFace] = "FacetTopFace";
 	P[P_FacetTargetStretch] = "FacetTargetStretch";
+	P[P_VisualTarget] = "VisualTarget";
 	P[P_NextAction] = "NextAction";
 	P[P_Hold] = "Hold";
 	P[P_Idle] = "Idle";
