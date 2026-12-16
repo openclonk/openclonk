@@ -253,13 +253,17 @@ extern const C4Value C4VNull;
 class C4ValueNumbers
 {
 public:
-	C4ValueNumbers() = default;
+	C4ValueNumbers();
+	explicit C4ValueNumbers(const class C4NumberedPropLists &registry) : registry(&registry) {}
+	C4PropList *GetNumberedPropList(int32_t number) const;
 	uint32_t GetNumberForValue(const C4Value &value);
 	const C4Value & GetValue(uint32_t);
 	void Denumerate();
 	void CompileFunc(StdCompiler *);
 	void CompileValue(StdCompiler *, C4Value *);
 private:
+	// Resolve delayed object references against the world that started loading.
+	const class C4NumberedPropLists *registry;
 	// Keep each numbered value alive until its contents have been serialized.
 	std::list<C4Value> ValuesToSave;
 	std::vector<C4Value> LoadedValues;

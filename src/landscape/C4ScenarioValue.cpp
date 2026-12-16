@@ -24,7 +24,12 @@ void C4SVal::SetConstant(int32_t val)
 
 int32_t C4SVal::Evaluate() const
 {
-	return Clamp<int32_t>(Std+Random(2*Rnd+1)-Rnd,Min,Max);
+	return Evaluate(SynchronizedRandom());
+}
+
+int32_t C4SVal::Evaluate(C4RandomStream &stream) const
+{
+	return Clamp<int32_t>(Std + stream.Draw(2 * Rnd + 1) - Rnd, Min, Max);
 }
 
 void C4SVal::Default()

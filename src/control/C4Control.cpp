@@ -675,7 +675,7 @@ void C4ControlPlayerAction::Execute() const
 
 	case CPA_ActivateGoalMenu:
 		// open menu
-		source_player->Menu.ActivateGoals(source_player->Number, source_player->LocalControl && !C4Application::Instance().Control.isReplay());
+		if (source_player->Menu) source_player->Menu->ActivateGoals(source_player->Number, source_player->LocalControl && !C4Application::Instance().Control.isReplay());
 		break;
 
 	case CPA_SetHostility:
@@ -765,12 +765,12 @@ void C4ControlSyncCheck::Set()
 {
 	Frame = C4Game::Active().Clock.FrameCounter;
 	ControlTick = C4Application::Instance().Control.ControlTick;
-	RandomCount = ::RandomCount;
+	RandomCount = C4Game::Active().Simulation.RandomStream.Count();
 	AllCrewPosX = GetAllCrewPosX();
 	PXSCount = C4Game::Active().Simulation.PXS.Count;
 	MassMoverIndex = C4Game::Active().Simulation.MassMover.CreatePtr;
 	ObjectCount = C4Game::Active().Objects.ObjectCount();
-	ObjectEnumerationIndex = C4PropListNumbered::GetEnumerationIndex();
+	ObjectEnumerationIndex = C4Game::Active().Simulation.Scripts.NumberedPropLists.GetEnumerationIndex();
 	SectShapeSum = C4Game::Active().Objects.Sectors.getShapeSum();
 }
 

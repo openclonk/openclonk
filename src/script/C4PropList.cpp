@@ -25,10 +25,7 @@
 #ifdef _DEBUG
 C4Set<C4PropList *> C4PropList::PropLists;
 #endif
-C4Set<C4PropListNumbered *> C4PropListNumbered::PropLists;
 C4Set<C4PropListScript *> C4PropListScript::PropLists;
-std::vector<C4PropListNumbered *> C4PropListNumbered::ShelvedPropLists;
-int32_t C4PropListNumbered::EnumerationIndex = 0;
 
 void C4PropList::AddRef(C4Value *pRef)
 {
@@ -56,12 +53,12 @@ C4PropListStatic * C4PropList::NewStatic(C4PropList * prototype, const C4PropLis
 	return new C4PropListStatic(prototype, parent, key);
 }
 
-C4PropList *C4PropListNumbered::GetByNumber(int32_t iNumber)
+C4PropList *C4NumberedPropLists::GetByNumber(int32_t iNumber) const
 {
 	return PropLists.Get(iNumber);
 }
 
-bool C4PropListNumbered::CheckPropList(C4PropList *pObj)
+bool C4NumberedPropLists::CheckPropList(C4PropList *pObj) const
 {
 	if (!pObj) return false;
 	C4PropListNumbered * const * p = PropLists.First();
@@ -74,37 +71,30 @@ bool C4PropListNumbered::CheckPropList(C4PropList *pObj)
 	return false;
 }
 
-void C4PropListNumbered::SetEnumerationIndex(int32_t iMaxObjectNumber)
+void C4NumberedPropLists::SetEnumerationIndex(int32_t iMaxObjectNumber)
 {
 	// update object enumeration index now, because calls like OnSynchronized might create objects
 	EnumerationIndex = std::max(EnumerationIndex, iMaxObjectNumber);
 }
 
-void C4PropListNumbered::ResetEnumerationIndex()
+void C4NumberedPropLists::ResetEnumerationIndex()
 {
 	assert(!PropLists.GetSize());
 	EnumerationIndex = 0;
 }
 
-void C4PropListNumbered::ShelveNumberedPropLists()
+void C4NumberedPropLists::ShelveNumberedPropLists()
 {
-	// unnumber all proplists and put them on the shelve. To be used on remaining objects before a savegame load.
+	// Collect in table order before removal can move colliding entries.
 	assert(ShelvedPropLists.empty());
 	ShelvedPropLists.reserve(PropLists.GetSize());
-	C4PropListNumbered *const* p_next = PropLists.First(), *const* p;
-	while ((p = p_next))
-	{
-		p_next = PropLists.Next(p);
-		C4PropListNumbered *pl = *p;
-		if (pl->Number != -1)
-		{
-			pl->ClearNumber();
-			ShelvedPropLists.push_back(pl);
-		}
-	}
+	for (auto *entry = PropLists.First(); entry; entry = PropLists.Next(entry))
+		ShelvedPropLists.push_back(*entry);
+	for (auto *entry : ShelvedPropLists)
+		entry->ClearNumber();
 }
 
-void C4PropListNumbered::UnshelveNumberedPropLists()
+void C4NumberedPropLists::UnshelveNumberedPropLists()
 {
 	// re-insert shelved proplists into main list and give them a number
 	for (auto & ShelvedPropList : ShelvedPropLists)
@@ -112,13 +102,13 @@ void C4PropListNumbered::UnshelveNumberedPropLists()
 	ShelvedPropLists.clear();
 }
 
-void C4PropListNumbered::ClearShelve()
+void C4NumberedPropLists::ClearShelve()
 {
-	// cleanup shelve - used in game clear, un unsuccessful section load, etc.
+	// Discard pending entries after an unsuccessful section load.
 	ShelvedPropLists.clear();
 }
 
-void C4PropListNumbered::ClearNumberedPropLists()
+void C4NumberedPropLists::ClearNumberedPropLists()
 {
 	// empty all proplists to ensure safe deletion of proplists with circular references
 	// note that this the call to Clear() might delete some prop lists. So it is assumed that
@@ -132,7 +122,13 @@ void C4PropListNumbered::ClearNumberedPropLists()
 	}
 }
 
-C4PropListNumbered::C4PropListNumbered(C4PropList * prototype): C4PropList(prototype)
+C4PropListNumbered::C4PropListNumbered(C4PropList *prototype)
+	: C4PropListNumbered(C4AulScriptEngine::Active().NumberedPropLists, prototype)
+{
+}
+
+C4PropListNumbered::C4PropListNumbered(C4NumberedPropLists &registry, C4PropList *prototype)
+	: C4PropList(prototype), registry(registry)
 {
 }
 
@@ -140,10 +136,10 @@ void C4PropListNumbered::AcquireNumber()
 {
 	// Enumerate object
 	do
-		Number = ++EnumerationIndex;
-	while (PropLists.Get(Number));
+		Number = ++registry.EnumerationIndex;
+	while (registry.PropLists.Get(Number));
 	// Add to list
-	PropLists.Add(this);
+	registry.PropLists.Add(this);
 }
 
 void C4PropListNumbered::ClearNumber()
@@ -151,7 +147,7 @@ void C4PropListNumbered::ClearNumber()
 	// Make proplist invisible during denumeration process
 	if (Number != -1)
 	{
-		PropLists.Remove(this);
+		registry.PropLists.Remove(this);
 		Number = -1;
 	}
 }
@@ -169,23 +165,25 @@ void C4PropListNumbered::CompileFunc(StdCompiler *pComp, C4ValueNumbers * number
 	C4PropList::CompileFunc(pComp, numbers);
 	if (pComp->isDeserializer())
 	{
-		if (PropLists.Get(n))
+		if (registry.PropLists.Get(n))
 		{
 			pComp->excCorrupt("multiple PropLists with Number %d", n);
 			return;
 		}
 		// Once this proplist has a Number, it has to be in PropLists. See the destructor below.
 		Number = n;
-		PropLists.Add(this);
+		registry.PropLists.Add(this);
 	}
 }
 
 C4PropListNumbered::~C4PropListNumbered()
 {
 	if (Number != -1)
-		PropLists.Remove(this);
+		registry.PropLists.Remove(this);
 	else
-		Log("removing numbered proplist without number");
+		// A section load may destroy an entry before the others regain their numbers.
+		std::erase(registry.ShelvedPropLists, this);
+	assert(!registry.CheckPropList(this));
 }
 
 void C4PropListScript::ClearScriptPropLists()
@@ -490,7 +488,6 @@ C4PropList::~C4PropList()
 	assert(PropLists.Has(this));
 	PropLists.Remove(this);
 #endif
-	assert(!C4PropListNumbered::CheckPropList(this));
 }
 
 bool C4PropList::operator==(const C4PropList &b) const

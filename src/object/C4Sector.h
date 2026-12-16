@@ -139,7 +139,7 @@ public:
 	{ *ppSct=nullptr; return NextObjectShapes(nullptr, ppSct); }
 	C4ObjectList *NextObjectShapes(C4ObjectList *pPrev, C4LSector **ppSct) const; // get next object shapes list of this area
 
-	void DebugRec(class C4Object *pObj, char cMarker);
+	void DebugRec(class C4SimulationTrace &trace, C4Object *pObj, char cMarker);
 };
 
 #endif

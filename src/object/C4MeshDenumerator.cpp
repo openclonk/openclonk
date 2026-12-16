@@ -78,9 +78,9 @@ void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::Attache
 	}
 }
 
-void C4MeshDenumerator::DenumeratePointers(StdMeshInstance::AttachedMesh* attach)
+void C4MeshDenumerator::DenumeratePointers(StdMeshInstance::AttachedMesh* attach, const C4GameObjects &objects)
 {
-	Object.DenumeratePointers();
+	Object.DenumeratePointers(objects);
 
 	// Set child instance of attach after denumeration
 	if (Object)

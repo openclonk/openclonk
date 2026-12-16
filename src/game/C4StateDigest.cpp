@@ -113,5 +113,5 @@ void LogStateDigest(const C4Simulation &simulation)
 
 	LogF("StateDigest frame=%d objects=%016" PRIx64 " motion=%016" PRIx64
 	     " players=%016" PRIx64 " terrain=%016" PRIx64 " rng=%016" PRIx64 " lifecycle=%016" PRIx64,
-	     simulation.Clock.FrameCounter, objects.value, motion.value, players.value, terrain.value, RandomFingerprint(), lifecycle.value);
+	     simulation.Clock.FrameCounter, objects.value, motion.value, players.value, terrain.value, simulation.RandomStream.Fingerprint(), lifecycle.value);
 }

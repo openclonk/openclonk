@@ -21,24 +21,50 @@
 #define INC_C4Random
 
 #include <cinttypes>
+#include <functional>
+#include <memory>
+#include <utility>
 
-extern int RandomCount;
+class C4RandomStream
+{
+public:
+	using Recorder = std::function<void(int count, uint32_t range, uint32_t value)>;
+	C4RandomStream();
+	~C4RandomStream();
+	void Seed(uint64_t seed);
+	uint32_t Draw(uint32_t range);
+	int Count() const { return count; }
+	// Peek at the next two outputs without advancing the stream or recording.
+	uint64_t Fingerprint() const;
+	void SetRecorder(Recorder callback) { recorder = std::move(callback); }
 
-// Resets the synchronized generator and its draw count.
-void FixedRandom(uint64_t dwSeed);
-// Synchronized RNG.
-uint32_t Random(uint32_t iRange);
+private:
+	struct State;
+	std::unique_ptr<State> state;
+	int count = 0;
+	Recorder recorder = nullptr;
+};
+
+// Legacy script and object calls share the owning game's stream. Tools
+// without a game use a separate default stream.
+C4RandomStream &SynchronizedRandom();
+class C4RandomScope
+{
+public:
+	explicit C4RandomScope(C4RandomStream &stream);
+	~C4RandomScope();
+	C4RandomScope(const C4RandomScope &) = delete;
+	C4RandomScope &operator=(const C4RandomScope &) = delete;
+private:
+	C4RandomStream *previous;
+};
+
+void FixedRandom(uint64_t seed);
+uint32_t Random(uint32_t range);
 // Unsynchronized RNG.
 uint32_t UnsyncedRandom();
 uint32_t UnsyncedRandom(uint32_t range);
 // Generates a single random value from a seed.
 uint32_t SeededRandom(uint64_t iSeed, uint32_t iRange);
-
-// Read the next two synchronized outputs without advancing the generator.
-uint64_t RandomFingerprint();
-
-// Optional observer of synchronized draws, installed alongside the game recorder.
-using RandomRecorder = void (*)(int count, uint32_t range, uint32_t value);
-void SetRandomRecorder(RandomRecorder recorder);
 
 #endif // INC_C4Random

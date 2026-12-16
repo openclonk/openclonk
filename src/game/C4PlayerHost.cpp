@@ -2,7 +2,6 @@
 
 #include "C4Include.h"
 #include "game/C4PlayerHost.h"
-#include "game/C4GameScript.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "control/C4GameControl.h"
@@ -12,9 +11,60 @@
 #include "game/C4Viewport.h"
 #include "player/C4Player.h"
 
-void C4GamePlayerHost::BroadcastRemoval(int number, int team)
+std::unique_ptr<C4MainMenu> C4GamePlayerHost::CreateMenu()
 {
-	game.GRBroadcast(PSF_RemovePlayer, &C4AulParSet(number, team));
+	return std::make_unique<C4MainMenu>();
+}
+
+C4PlayerControlDefs &C4GamePlayerHost::ControlDefs()
+{
+	return game.PlayerControlDefs;
+}
+
+C4Network2Stats *C4GamePlayerHost::Statistics() const
+{
+	return game.pNetworkStatistics.get();
+}
+
+void C4GamePlayerHost::SetSoundModifier(int number, C4PropList *modifier)
+{
+	auto &modifiers = app.SoundSystem.Modifiers;
+	modifiers.SetGlobalModifier(modifier ? modifiers.Get(modifier, true) : nullptr, number);
+}
+
+void C4GamePlayerHost::LogJoinFailure(JoinFailure reason, int max_players)
+{
+	switch (reason)
+	{
+	case JoinFailure::Full: LogF(LoadResStr("IDS_PRC_TOOMANYPLRS"), max_players); break;
+	case JoinFailure::FileInUse: Log(LoadResStr("IDS_PRC_PLRFILEINUSE")); break;
+	case JoinFailure::Initialization: Log(LoadResStr("IDS_PRC_JOINFAIL")); break;
+	}
+}
+
+void C4GamePlayerHost::LogJoin(const char *name, bool scenario_init)
+{
+	LogF(LoadResStr(scenario_init ? "IDS_PRC_JOINPLR" : "IDS_PRC_RECREATE"), name);
+}
+
+void C4GamePlayerHost::Pause()
+{
+	game.Pause();
+}
+
+void C4GamePlayerHost::PlayerJoinFinished()
+{
+	game.OnPlayerJoinFinished();
+}
+
+int C4GamePlayerHost::StartupPlayerCount() const
+{
+	return game.StartupPlayerCount;
+}
+
+int C4GamePlayerHost::GameTime() const
+{
+	return game.Time;
 }
 
 void C4GamePlayerHost::EvaluatePlayer(C4Player &player)

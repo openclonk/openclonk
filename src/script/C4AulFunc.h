@@ -57,6 +57,7 @@ public:
 	virtual std::string GetFullName() const; // get a fully classified name (C4ID::Name) for debug output
 
 protected:
+	C4AulScriptEngine &scriptEngine; // owns the function lookup table and execution stack
 	C4RefCntPointer<C4String> Name; // function name
 	C4AulFunc *MapNext; // map member
 	~C4AulFunc() override;

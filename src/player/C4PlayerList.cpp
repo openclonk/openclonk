@@ -30,8 +30,8 @@
 #include "object/C4Object.h"
 #include "player/C4Player.h"
 
-C4PlayerList::C4PlayerList(C4GameObjects &objects, C4GameParameters &parameters, C4PlayerHost &host)
-	: objects(objects), parameters(parameters), host(host)
+C4PlayerList::C4PlayerList(World world, C4GameParameters &parameters, C4PlayerHost &host)
+	: world(world), parameters(parameters), host(host)
 {
 	Default();
 }
@@ -208,7 +208,7 @@ int32_t C4PlayerList::FindNewOwner(const C4Player &leaving) const
 void C4PlayerList::NotifyOwnedObjects(C4Player &leaving)
 {
 	const int32_t owner = FindNewOwner(leaving);
-	for (C4ObjectList *list : objects.AllLists())
+	for (C4ObjectList *list : world.objects.AllLists())
 	{
 		for (C4Object *obj : *list)
 		{
@@ -234,7 +234,7 @@ bool C4PlayerList::Remove(int iPlayer, bool fDisconnect, bool fNoCalls)
 bool C4PlayerList::RemoveUnjoined(int32_t iPlayer)
 {
 	// Savegame resume missing player: Remove player objects only
-	for (C4Object *pObj : objects)
+	for (C4Object *pObj : world.objects)
 		if (pObj->Status)
 			if (pObj->IsPlayerObject(iPlayer))
 				pObj->AssignRemoval(true);
@@ -247,7 +247,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 
 	// inform script
 	if (!fNoCalls)
-		host.BroadcastRemoval(pPlr->Number, pPlr->Team);
+		world.objects.GRBroadcast(PSF_RemovePlayer, &C4AulParSet(pPlr->Number, pPlr->Team));
 
 	// Transfer ownership of other objects to team members
 	if (!fNoCalls) NotifyOwnedObjects(*pPlr);
@@ -258,7 +258,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 		C4PlayerInfo *pInfo = parameters.PlayerInfos.GetPlayerInfoByID(pPlr->ID);
 		if (pInfo)
 		{
-			pInfo->SetRemoved();
+			pInfo->SetRemoved(world.clock.FrameCounter);
 			if (fDisconnect)
 				pInfo->SetDisconnected();
 		}
@@ -276,7 +276,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	if (!fNoCalls) pPlr->RemoveCrewObjects();
 
 	// Clear object info pointers
-	pPlr->CrewInfoList.DetachFromObjects(objects);
+	pPlr->CrewInfoList.DetachFromObjects(world.objects);
 
 	// Clear viewports
 	host.CloseViewports(pPlr->Number, fNoCalls);
@@ -285,7 +285,7 @@ bool C4PlayerList::Remove(C4Player *pPlr, bool fDisconnect, bool fNoCalls)
 	delete pPlr;
 
 	// Validate object owners
-	objects.ValidateOwners(*this);
+	world.objects.ValidateOwners(*this);
 
 	// Update console
 	host.RefreshMenus();
@@ -301,22 +301,22 @@ C4Player* C4PlayerList::Join(const char *szFilename, bool fScenarioInit, int iAt
 	if (szFilename && !*szFilename) szFilename = nullptr;
 
 	// Log
-	LogF(LoadResStr(fScenarioInit ? "IDS_PRC_JOINPLR" : "IDS_PRC_RECREATE"),pInfo->GetName());
+	host.LogJoin(pInfo->GetName(), fScenarioInit);
 
 	// The player limit also applies to replays.
 	if (GetCount() + 1 > parameters.MaxPlayers)
 	{
-		LogF(LoadResStr("IDS_PRC_TOOMANYPLRS"), parameters.MaxPlayers);
+		host.LogJoinFailure(C4PlayerHost::JoinFailure::Full, parameters.MaxPlayers);
 		return nullptr;
 	}
 	if (szFilename && FileInUse(szFilename))
 	{
-		Log(LoadResStr("IDS_PRC_PLRFILEINUSE"));
+		host.LogJoinFailure(C4PlayerHost::JoinFailure::FileInUse, parameters.MaxPlayers);
 		return nullptr;
 	}
 
 	// Create
-	C4Player *pPlr = new C4Player;
+	C4Player *pPlr = new C4Player(*this);
 
 	// Append to player list
 	C4Player *pLast=First;
@@ -325,7 +325,11 @@ C4Player* C4PlayerList::Join(const char *szFilename, bool fScenarioInit, int iAt
 
 	// Init
 	if (!pPlr->Init(GetFreeNumber(),iAtClient,szAtClientName,szFilename,fScenarioInit,pInfo, numbers))
-		{ Remove(pPlr, false, false); Log(LoadResStr("IDS_PRC_JOINFAIL")); return nullptr; }
+	{
+		Remove(pPlr, false, false);
+		host.LogJoinFailure(C4PlayerHost::JoinFailure::Initialization, parameters.MaxPlayers);
+		return nullptr;
+	}
 
 	// Done
 	return pPlr;

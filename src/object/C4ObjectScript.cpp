@@ -1502,7 +1502,7 @@ static bool FnActIdle(C4Object *Obj)
 
 static bool FnStuck(C4Object *Obj, long off_x, long off_y)
 {
-	return !!Obj->Shape.CheckContact(Obj->GetX() + off_x, Obj->GetY() + off_y);
+	return !!Obj->Shape.CheckContact(Obj->GetLandscape(), Obj->GetX() + off_x, Obj->GetY() + off_y);
 }
 
 static bool FnInLiquid(C4Object *Obj)
@@ -1591,7 +1591,7 @@ static long FnObjectDistance(C4PropList * _this, C4Object *pObj2, C4Object *pObj
 	{
 		return 0;
 	}
-	return C4Landscape::Active().WorldDistance(pObj->GetX(), pObj->GetY(), pObj2->GetX(), pObj2->GetY());
+	return pObj->GetLandscape().WorldDistance(pObj->GetX(), pObj->GetY(), pObj2->GetX(), pObj2->GetY());
 }
 
 static long FnObjectNumber(C4Object *Obj)
@@ -2123,7 +2123,7 @@ static long FnGetContact(C4Object *Obj, long iVertex, long dwCheck)
 		long iResult = 0;
 		for (int i=0; i<Obj->Shape.VtxNum; ++i)
 		{
-			iResult |= Obj->Shape.GetVertexContact(i, dwCheck, Obj->GetX(), Obj->GetY());
+			iResult |= Obj->Shape.GetVertexContact(Obj->GetLandscape(), i, dwCheck, Obj->GetX(), Obj->GetY());
 		}
 		return iResult;
 	}
@@ -2132,7 +2132,7 @@ static long FnGetContact(C4Object *Obj, long iVertex, long dwCheck)
 	{
 		return 0;
 	}
-	return Obj->Shape.GetVertexContact(iVertex, dwCheck, Obj->GetX(), Obj->GetY());
+	return Obj->Shape.GetVertexContact(Obj->GetLandscape(), iVertex, dwCheck, Obj->GetX(), Obj->GetY());
 }
 
 static long FnSetObjectBlitMode(C4Object *Obj, long dwNewBlitMode, long iOverlayID)

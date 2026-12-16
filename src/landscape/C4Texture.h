@@ -75,7 +75,7 @@ public:
 	const C4Pattern &GetPattern() const { return MatPattern; }
 	void Clear();
 	bool Create(const char *szMaterial, const char *szTexture);
-	bool Init();
+	bool Init(C4MaterialMap &materials, C4TextureMap &textures);
 };
 
 class C4TextureMap
@@ -104,11 +104,13 @@ class C4TextureMap
 	};
 	ActiveGuard Guard{this};
 public:
-	C4TextureMap();
+	explicit C4TextureMap(C4MaterialMap &materials);
 	~C4TextureMap();
 	static C4TextureMap &Active() { assert(ActiveMap); return *ActiveMap; }
+	[[nodiscard]] auto Activate() { return ActiveGuard(this); }
 	static bool HasActive() { return ActiveMap != nullptr; }
 protected:
+	C4MaterialMap &materials;
 	C4TexMapEntry Entry[C4M_MaxTexIndex];
 	std::vector<int32_t> Order; // drawing order in map2landscape. Reflects order in MatMap.txt file.
 	C4Texture *FirstTexture{nullptr};

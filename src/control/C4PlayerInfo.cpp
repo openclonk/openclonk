@@ -333,20 +333,20 @@ bool C4PlayerInfo::SetSavegameResume(C4PlayerInfo *pSavegameInfo)
 	return true;
 }
 
-void C4PlayerInfo::SetJoined(int32_t iNumber)
+void C4PlayerInfo::SetJoined(int32_t iNumber, int32_t frame)
 {
 	// mark as joined in current frame
 	iInGameNumber = iNumber;
-	iInGameJoinFrame = C4Game::Active().Clock.FrameCounter;
+	iInGameJoinFrame = frame;
 	dwFlags |= PIF_Joined;
 }
 
-void C4PlayerInfo::SetRemoved()
+void C4PlayerInfo::SetRemoved(int32_t frame)
 {
 	// mark as removed - always marks as previously joined, too
 	dwFlags |= PIF_Joined | PIF_Removed;
 	// remember removal frame
-	iInGamePartFrame = C4Game::Active().Clock.FrameCounter;
+	iInGamePartFrame = frame;
 }
 
 bool C4PlayerInfo::LoadBigIcon(C4FacetSurface &fctTarget)
@@ -804,6 +804,11 @@ C4ClientPlayerInfos *C4PlayerInfoList::AddInfo(std::unique_ptr<C4ClientPlayerInf
 		int32_t idTeam = pInfo->GetTeam();
 		if (idTeam) C4Game::Active().Teams.GetGenerateTeamByID(idTeam);
 	}
+	return MergeInfo(std::move(pNewClientInfo));
+}
+
+C4ClientPlayerInfos *C4PlayerInfoList::MergeInfo(std::unique_ptr<C4ClientPlayerInfos> pNewClientInfo)
+{
 	// add info for client; overwriting or appending to existing info if necessary
 	// try to find existing data of same client
 	int32_t iExistingIndex = GetInfoIndexByClientID(pNewClientInfo->GetClientID());
@@ -1533,7 +1538,7 @@ void C4PlayerInfoList::RemoveUnassociatedPlayers(C4PlayerInfoList &rSavegamePlay
 					LogF(LoadResStr("IDS_PRC_REMOVEPLR"), pInfo->GetName());
 				}
 			}
-			pInfo->SetRemoved();
+			pInfo->SetRemoved(C4Game::Active().Clock.FrameCounter);
 		}
 	}
 }

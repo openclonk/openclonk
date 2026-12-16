@@ -9,6 +9,12 @@
 
 #pragma once
 
+#include <memory>
+
+class C4MainMenu;
+class C4Network2Stats;
+class C4PlayerControlDefs;
+class C4PropList;
 class C4Application;
 class C4Game;
 class C4Player;
@@ -19,7 +25,17 @@ class C4PlayerHost
 {
 public:
 	virtual ~C4PlayerHost() = default;
-	virtual void BroadcastRemoval(int number, int team) = 0;
+	virtual std::unique_ptr<C4MainMenu> CreateMenu() = 0;
+	virtual C4PlayerControlDefs &ControlDefs() = 0;
+	virtual C4Network2Stats *Statistics() const = 0;
+	virtual void SetSoundModifier(int number, C4PropList *modifier) = 0;
+	enum class JoinFailure { Full, FileInUse, Initialization };
+	virtual void LogJoinFailure(JoinFailure reason, int max_players) = 0;
+	virtual void LogJoin(const char *name, bool scenario_init) = 0;
+	virtual void Pause() = 0;
+	virtual void PlayerJoinFinished() = 0;
+	virtual int StartupPlayerCount() const = 0;
+	virtual int GameTime() const = 0;
 	virtual void EvaluatePlayer(C4Player &player) = 0;
 	virtual void PlayerUnlinked(int id) = 0;
 	virtual void CloseViewports(int number, bool no_calls) = 0;
@@ -35,7 +51,16 @@ class C4GamePlayerHost final : public C4PlayerHost
 public:
 	C4GamePlayerHost(C4Game &game, C4Application &app) : game(game), app(app) {}
 
-	void BroadcastRemoval(int number, int team) override;
+	std::unique_ptr<C4MainMenu> CreateMenu() override;
+	C4PlayerControlDefs &ControlDefs() override;
+	C4Network2Stats *Statistics() const override;
+	void SetSoundModifier(int number, C4PropList *modifier) override;
+	void LogJoinFailure(JoinFailure reason, int max_players) override;
+	void LogJoin(const char *name, bool scenario_init) override;
+	void Pause() override;
+	void PlayerJoinFinished() override;
+	int StartupPlayerCount() const override;
+	int GameTime() const override;
 	void EvaluatePlayer(C4Player &player) override;
 	void PlayerUnlinked(int id) override;
 	void CloseViewports(int number, bool no_calls) override;

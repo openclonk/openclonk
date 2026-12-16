@@ -1059,9 +1059,9 @@ void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp)
 	if (pComp->isDeserializer()) UpdateFacet();
 }
 
-void C4GraphicsOverlay::DenumeratePointers()
+void C4GraphicsOverlay::DenumeratePointers(const C4GameObjects &objects)
 {
-	OverlayObj.DenumeratePointers();
+	OverlayObj.DenumeratePointers(objects);
 }
 
 void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByPlayer)

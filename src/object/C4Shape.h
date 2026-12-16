@@ -31,11 +31,9 @@
 class C4DensityProvider
 {
 public:
-	virtual int32_t GetDensity(int32_t x, int32_t y) const;
+	virtual int32_t GetDensity(int32_t x, int32_t y) const = 0;
 	virtual ~C4DensityProvider() = default;
 };
-
-extern C4DensityProvider DefaultDensityProvider;
 
 struct C4Vertex
 {
@@ -115,21 +113,21 @@ public:
 	int32_t GetX() const { return x; }
 	int32_t GetY() const { return y; }
 	bool AddVertex(int32_t iX, int32_t iY);
-	bool CheckContact(int32_t cx, int32_t cy);
-	bool ContactCheck(int32_t cx, int32_t cy, uint32_t *border_hack_contacts=nullptr, bool collide_halfvehic=false);
-	bool Attach(int32_t &cx, int32_t &cy, uint8_t cnat_pos);
-	bool LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int32_t oldx, int32_t oldy);
+	bool CheckContact(const class C4Landscape &landscape, int32_t cx, int32_t cy);
+	bool ContactCheck(const class C4Landscape &landscape, int32_t cx, int32_t cy, uint32_t *border_hack_contacts=nullptr, bool collide_halfvehic=false);
+	bool Attach(const C4Landscape &landscape, int32_t &cx, int32_t &cy, uint8_t cnat_pos);
+	bool LineConnect(const C4Landscape &land, int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int32_t oldx, int32_t oldy);
 	bool InsertVertex(int32_t iPos, int32_t tx, int32_t ty);
 	bool RemoveVertex(int32_t iPos);
 	void CopyFrom(const C4Shape &rFrom, bool bCpyVertices, bool fCopyVerticesFromSelf);
 	int32_t GetBottomVertex();
 	int GetBottom(); // return lowest vertex Y
-	int32_t GetVertexContact(int32_t iVtx, uint32_t dwCheckMask, int32_t tx, int32_t ty, const C4DensityProvider &rDensityProvider = DefaultDensityProvider); // get CNAT-mask for given vertex - does not check range for iVtx!
-	bool CheckScaleToWalk(int x, int y);
+	int32_t GetVertexContact(const C4Landscape &landscape, int32_t iVtx, uint32_t dwCheckMask, int32_t tx, int32_t ty, const C4DensityProvider *provider = nullptr); // get CNAT-mask for given vertex - does not check range for iVtx!
+	bool CheckScaleToWalk(const C4Landscape &landscape, int x, int y);
 	void CreateOwnOriginalCopy(const C4Shape &rFrom); // create copy of all vertex members in back area of own buffers
 	void CompileFunc(StdCompiler *pComp, const C4Shape *default_shape);
 private:
-	bool CheckTouchableMaterial(int32_t x, int32_t y, int32_t vtx_i, int32_t y_dir = 0, const C4DensityProvider &rDensityProvider = DefaultDensityProvider);
+	bool CheckTouchableMaterial(const C4Landscape &landscape, int32_t x, int32_t y, int32_t vtx_i, int32_t y_dir = 0);
 };
 
 #endif // INC_C4Shape

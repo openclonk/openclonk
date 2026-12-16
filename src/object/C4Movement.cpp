@@ -19,7 +19,8 @@
 
 #include "C4Include.h"
 #include "game/C4GameScript.h"
-#include "game/C4Game.h"
+#include "object/C4GameObjects.h"
+#include "game/C4SimulationClock.h"
 
 #include "game/C4Physics.h"
 #include "landscape/C4Landscape.h"
@@ -160,11 +161,16 @@ void C4Object::StopAndContact(C4Real &contact_coordinate, C4Real limit, C4Real &
 	Contact(cnat);
 }
 
+const C4Landscape &C4Object::GetLandscape() const
+{
+	return gameObjects.landscape;
+}
+
 int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_contacts,
                                bool collide_halfvehic, std::vector<MaterialContact> *material_contacts)
 {
 	// Check shape contact at given position
-	Shape.ContactCheck(at_x, at_y, border_hack_contacts, collide_halfvehic);
+	Shape.ContactCheck(gameObjects.landscape, at_x, at_y, border_hack_contacts, collide_halfvehic);
 
 	// Record the actual blocked vertex pixels before another probe or contact script can change the shape.
 	if (material_contacts && Shape.ContactCount)
@@ -178,7 +184,7 @@ int32_t C4Object::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack
 			if ((v.cnat & CNAT_NoCollision) || !(v.contact_cnat & CNAT_Center))
 				continue;
 			const int32_t material = v.contact_mat;
-			if (!MatValid(material) || !C4Game::Active().MaterialMap.Map[material].ObjectHitFunc)
+			if (!Inside<int32_t>(material, 0, gameObjects.materials.Num - 1) || !gameObjects.materials.Map[material].ObjectHitFunc)
 				continue;
 			const auto repeated_contact = [=](const MaterialContact &contact)
 			{
@@ -231,9 +237,9 @@ void C4Object::SideBounds(C4Real &target_x)
 		}
 	}
 	// Landscape bounds
-	if (C4Landscape::Active().XAxis.period) return;
+	if (gameObjects.landscape.XAxis.period) return;
 	C4Real lbound = itofix(0 - Shape.GetX());
-	C4Real rbound = itofix(C4Game::Active().Landscape.GetWidth() - (Shape.GetX() + Shape.Wdt));
+	C4Real rbound = itofix(gameObjects.landscape.GetWidth() - (Shape.GetX() + Shape.Wdt));
 	if (target_x < lbound && (GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
 	{
 		StopAndContact(target_x, lbound, xdir, CNAT_Left);
@@ -265,9 +271,9 @@ void C4Object::VerticalBounds(C4Real &target_y)
 		}
 	}
 	// Landscape bounds
-	if (C4Landscape::Active().YAxis.period) return;
+	if (gameObjects.landscape.YAxis.period) return;
 	C4Real tbound = itofix(0 - Shape.GetY());
-	C4Real bbound = itofix(C4Game::Active().Landscape.GetHeight() - (Shape.GetY() + Shape.Hgt));
+	C4Real bbound = itofix(gameObjects.landscape.GetHeight() - (Shape.GetY() + Shape.Hgt));
 	if (target_y < tbound && (GetPropertyInt(P_BorderBound) & C4D_Border_Top))
 	{
 		StopAndContact(target_y, tbound, ydir, CNAT_Top);
@@ -300,7 +306,7 @@ void C4Object::DoMovement()
 	C4Real old_ydir(ydir);
 	uint32_t old_ocf = OCF;
 	std::vector<MaterialContact> material_contacts;
-	auto *record_material_contacts = C4Game::Active().MaterialMap.HasObjectHitCallbacks ? &material_contacts : nullptr;
+	auto *record_material_contacts = gameObjects.materials.HasObjectHitCallbacks ? &material_contacts : nullptr;
 
 	// Store new target x and y
 	C4Real new_x = fix_x + xdir;
@@ -377,7 +383,7 @@ void C4Object::DoMovement()
 			int32_t step_target_x = GetX() + step_x;
 			int32_t step_target_y = GetY() + step_y;
 			// Attachment check
-			if (!Shape.Attach(step_target_x, step_target_y, Action.t_attach))
+			if (!Shape.Attach(GetLandscape(), step_target_x, step_target_y, Action.t_attach))
 			{
 				lost_attachment = true;
 			}
@@ -536,7 +542,7 @@ void C4Object::DoMovement()
 				current_y = GetY();
 				// Evaluate attachment, but do not bother about attachment loss
 				// that will then be done in next execution cycle
-				Shape.Attach(current_x, current_y, Action.t_attach);
+				Shape.Attach(GetLandscape(), current_x, current_y, Action.t_attach);
 			}
 			// Check for contact
 			int32_t current_contacts = ContactCheck(current_x, current_y, nullptr, false, record_material_contacts);
@@ -586,27 +592,9 @@ void C4Object::DoMovement()
 		UpdateSolidMask(true);
 	}
 	// Misc checks ===========================================================================================
-	// InLiquid check
-	// this equals C4Object::UpdateLiquid, but the "fNoAttach = false;"-line
-	if (IsInLiquidCheck()) // In Liquid
-	{
-		if (!InLiquid) // Enter liquid
-		{
-			if ((OCF & OCF_HitSpeed2) && (Mass > 3))
-			{
-				Splash();
-			}
-			lost_attachment = false;
-			InLiquid = true;
-		}
-	}
-	else // Out of liquid
-	{
-		if (InLiquid) // Leave liquid
-		{
-			InLiquid = false;
-		}
-	}
+	const bool was_in_liquid = InLiquid;
+	UpdateInLiquid();
+	if (!was_in_liquid && InLiquid) lost_attachment = false;
 	// Contact Action
 	if (has_contact)
 	{
@@ -638,8 +626,8 @@ void C4Object::DoMovement()
 		{
 			// An earlier impact callback may have destroyed or collected the object.
 			if (Status != C4OS_NORMAL || Contained) break;
-			if (!MatValid(contact.material)) continue;
-			if (auto *callback = C4Game::Active().MaterialMap.Map[contact.material].ObjectHitFunc)
+			if (!Inside<int32_t>(contact.material, 0, gameObjects.materials.Num - 1)) continue;
+			if (auto *callback = gameObjects.materials.Map[contact.material].ObjectHitFunc)
 			{
 				C4AulParSet impact(C4VObj(this), contact.material, contact.vertex, contact.x, contact.y,
 				                   contact.direction, fixtoi(old_xdir, 100), fixtoi(old_ydir, 100));
@@ -715,8 +703,8 @@ void C4Object::CopyMotion(C4Object *from_object)
 
 void C4Object::ForcePosition(C4Real target_x, C4Real target_y)
 {
-	const float dx = C4Landscape::Active().XAxis.DeltaF(fixtof(fix_x), fixtof(target_x));
-	const float dy = C4Landscape::Active().YAxis.DeltaF(fixtof(fix_y), fixtof(target_y));
+	const float dx = gameObjects.landscape.XAxis.DeltaF(fixtof(fix_x), fixtof(target_x));
+	const float dy = gameObjects.landscape.YAxis.DeltaF(fixtof(fix_y), fixtof(target_y));
 	fix_x = target_x;
 	fix_y = target_y;
 	// Suppress interpolation on teleports/warps (> 32px jump) while preserving small adjustments
@@ -784,7 +772,7 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 		// Check for stabilization
 		Stabilize();
 		// Check for mobilization
-		if (!C4Game::Active().Clock.iTick10)
+		if (!gameObjects.clock.iTick10)
 		{
 			// Gravity mobilization
 			xdir = ydir = rdir = 0;
@@ -799,8 +787,8 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 	}
 
 	// Out of bounds check
-	if ((!C4Landscape::Active().XAxis.period && !Inside<int32_t>(GetX() + Shape.GetX(), -Shape.Wdt, C4Game::Active().Landscape.GetWidth()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
-	    || (!C4Landscape::Active().YAxis.period && (GetY() + Shape.GetY() > C4Game::Active().Landscape.GetHeight()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Bottom)))
+	if ((!gameObjects.landscape.XAxis.period && !Inside<int32_t>(GetX() + Shape.GetX(), -Shape.Wdt, gameObjects.landscape.GetWidth()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Sides))
+	    || (!gameObjects.landscape.YAxis.period && (GetY() + Shape.GetY() > gameObjects.landscape.GetHeight()) && !(GetPropertyInt(P_BorderBound) & C4D_Border_Bottom)))
 	{
 		C4PropList* current_action = GetAction();
 		// Never remove attached objects: If they are truly outside landscape, their target will be removed,
@@ -815,7 +803,7 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 				GetParallaxity(&parallaxity_x, &parallaxity_y);
 
 				should_remove = false;
-				if (GetX() > C4Game::Active().Landscape.GetWidth() || GetY() > C4Game::Active().Landscape.GetHeight())
+				if (GetX() > gameObjects.landscape.GetWidth() || GetY() > gameObjects.landscape.GetHeight())
 				{
 					should_remove = true; // except if they are really out of the viewport to the right...
 				}
@@ -823,7 +811,7 @@ bool C4Object::ExecMovement() // Every Tick1 by Execute
 				{
 					should_remove = true; // ...or it's not HUD horizontally and it's out to the left
 				}
-				else if (!parallaxity_x && GetX() < -C4Game::Active().Landscape.GetWidth())
+				else if (!parallaxity_x && GetX() < -gameObjects.landscape.GetWidth())
 				{
 					should_remove = true; // ...or it's HUD horizontally and it's out to the left
 				}
@@ -848,7 +836,7 @@ void C4Object::MovementDigFreeTargetArea()
 		// Shape size square
 		if (current_action->GetPropertyInt(P_DigFree) == 1)
 		{
-			C4Game::Active().Landscape.DigFreeRect(target_x + Shape.GetX(), target_y + Shape.GetY(), Shape.Wdt, Shape.Hgt, this);
+			gameObjects.landscape.DigFreeRect(target_x + Shape.GetX(), target_y + Shape.GetY(), Shape.Wdt, Shape.Hgt, this);
 		}
 		// Free size round (variable size)
 		else
@@ -858,12 +846,12 @@ void C4Object::MovementDigFreeTargetArea()
 			{
 				rad = rad * 6 * Con / 5 / FullCon;
 			}
-			C4Game::Active().Landscape.DigFree(target_x, target_y - 1, rad, this);
+			gameObjects.landscape.DigFree(target_x, target_y - 1, rad, this);
 		}
 	}
 }
 
-bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_density, int32_t max_density, int32_t &iterations)
+bool SimFlight(const C4Landscape &land, C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_density, int32_t max_density, int32_t &iterations)
 {
 	bool hit_on_time = true;
 	bool break_main_loop = false;
@@ -872,7 +860,7 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 	int32_t current_y = fixtoi(y);
 	int32_t index = iterations;
 	// Periodic flight may never collide, even with gravity.
-	if (index <= 0 && C4Landscape::Active().Wraps()) index = 10000;
+	if (index <= 0 && land.Wraps()) index = 10000;
 	const int32_t initial_index = index;
 	do
 	{
@@ -882,12 +870,12 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 			break;
 		}
 		// If the object isn't moving and there is no gravity either, abort
-		if (xdir == 0 && ydir == 0 && GravAccel == 0)
+		if (xdir == 0 && ydir == 0 && land.GetGravity() == 0)
 		{
 			return false;
 		}
 		// If the object is above the landscape flying upwards in no/negative gravity, abort
-		if (!C4Landscape::Active().YAxis.period && ydir <= 0 && GravAccel <= 0 && current_y < 0)
+		if (!land.YAxis.period && ydir <= 0 && land.GetGravity() <= 0 && current_y < 0)
 		{
 			return false;
 		}
@@ -898,7 +886,6 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 		target_x = fixtoi(x);
 		target_y = fixtoi(y);
 		// Is the target position outside of the landscape?
-		const auto &land = C4Landscape::Active();
 		if ((!land.XAxis.period && !Inside<int32_t>(target_x, 0, land.GetWidth())) ||
 		    (!land.YAxis.period && target_y >= land.GetHeight()))
 		{
@@ -911,7 +898,7 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 			current_x += Sign(target_x - current_x);
 			current_y += Sign(target_y - current_y);
 			// Contact check
-			if (Inside(GBackDensity(current_x, current_y), min_density, max_density))
+			if (Inside(land.GetDensity(current_x, current_y), min_density, max_density))
 			{
 				break_main_loop = true;
 				break;
@@ -924,12 +911,12 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 			land.YAxis.NormalizeFixed(y);
 			land.Normalize(current_x, current_y);
 		}
-		// Adjust GravAccel once per frame
-		ydir += GravAccel;
+		// Apply gravity once per frame
+		ydir += land.GetGravity();
 	}
 	while (!break_main_loop);
 	// Write position back
-	C4Landscape::Active().Normalize(current_x, current_y);
+	land.Normalize(current_x, current_y);
 	x = itofix(current_x);
 	y = itofix(current_y);
 
@@ -939,24 +926,25 @@ bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t min_den
 	return hit_on_time;
 }
 
-bool SimFlightHitsLiquid(C4Real start_x, C4Real start_y, C4Real xdir, C4Real ydir)
+bool SimFlightHitsLiquid(const C4Landscape &land, C4Real start_x, C4Real start_y, C4Real xdir, C4Real ydir)
 {
 	// Start in water?
-	if (DensityLiquid(GBackDensity(fixtoi(start_x), fixtoi(start_y))))
+	if (DensityLiquid(land.GetDensity(fixtoi(start_x), fixtoi(start_y))))
 	{
 		int temp = 10;
-		if (!SimFlight(start_x, start_y, xdir, ydir, 0, C4M_Liquid - 1, temp))
+		if (!SimFlight(land, start_x, start_y, xdir, ydir, 0, C4M_Liquid - 1, temp))
 		{
 			return false;
 		}
 	}
 	// Hits liquid?
 	int temp = -1;
-	if (!SimFlight(start_x, start_y, xdir, ydir, C4M_Liquid, C4M_Vehicle, temp))
+	if (!SimFlight(land, start_x, start_y, xdir, ydir, C4M_Liquid, C4M_Vehicle, temp))
 	{
 		return false;
 	}
 	// Liquid & deep enough?
-	return GBackLiquid(fixtoi(start_x), fixtoi(start_y)) && GBackLiquid(fixtoi(start_x), fixtoi(start_y) + 9);
+	const int x = fixtoi(start_x), y = fixtoi(start_y);
+	return DensityLiquid(land.GetDensity(x, y)) && DensityLiquid(land.GetDensity(x, y + 9));
 }
 

@@ -16,7 +16,6 @@
 /* A convenient way to (de)serialize object pointers */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
 #include "object/C4ObjectPtr.h"
 
 #include "object/C4GameObjects.h"
@@ -35,10 +34,10 @@ int32_t CompileObjectNumber(StdCompiler *compiler, C4Object *object, int32_t pen
 	return number;
 }
 
-C4Object *ResolveObjectNumber(int32_t number)
+C4Object *ResolveObjectNumber(const C4GameObjects &objects, int32_t number)
 {
 	assert(number < std::numeric_limits<int32_t>::max());
-	return C4Game::Active().Objects.ObjectPointer(number);
+	return objects.ObjectPointer(number);
 }
 }
 
@@ -66,11 +65,11 @@ void C4ObjectPtr::CompileFunc(StdCompiler* pComp)
 	}
 }
 
-void C4ObjectPtr::DenumeratePointers()
+void C4ObjectPtr::DenumeratePointers(const C4GameObjects &objects)
 {
 	assert(!fDenumerated || !data.ptr);
 
-	Set(ResolveObjectNumber(static_cast<int32_t>(data.nptr)));
+	Set(ResolveObjectNumber(objects, static_cast<int32_t>(data.nptr)));
 
 #ifndef NDEBUG
 	fDenumerated = true;
@@ -95,7 +94,7 @@ void C4ObjectRef::CompileFunc(StdCompiler *compiler)
 	}
 }
 
-void C4ObjectRef::DenumeratePointers()
+void C4ObjectRef::DenumeratePointers(const C4GameObjects &objects)
 {
-	if (pendingNumber) *this = ResolveObjectNumber(pendingNumber);
+	if (pendingNumber) *this = ResolveObjectNumber(objects, pendingNumber);
 }

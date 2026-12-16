@@ -19,12 +19,9 @@
 
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
-#include "editor/C4Console.h"
-#include "game/C4Application.h"
-#include "game/C4Game.h"
+#include "game/C4ObjectPresentation.h"
 #include "object/C4ObjectList.h"
 
-#include "game/C4Application.h"
 #include "graphics/C4GraphicsResource.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -622,18 +619,16 @@ bool C4ObjectList::IsClear() const
 	return ObjectCount() == 0;
 }
 
-bool C4ObjectList::DenumeratePointers()
+bool C4ObjectList::DenumeratePointers(const C4GameObjects &objects)
 {
 	if (!pEnumerated)
 	{
 		return false;
 	}
-	// Denumerate all object pointers
-	for (std::list<int32_t>::const_iterator pNum = pEnumerated->begin(); pNum != pEnumerated->end(); ++pNum)
-	{
-		Add(C4Game::Active().Objects.ObjectPointer(*pNum), stNone); // Add to tail, unsorted
-	}
-	// Delete old list
+	// Append in saved order. A missing object is absent from this world.
+	for (int32_t number : *pEnumerated)
+		if (auto *object = objects.ObjectPointer(number))
+			Add(object, stNone);
 	pEnumerated.reset();
 	return true;
 }
@@ -650,78 +645,23 @@ void C4ObjectList::Denumerate(C4ValueNumbers * numbers)
 	}
 }
 
-void C4ObjectList::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4ValueNumbers * numbers)
+void C4ObjectList::CompileFunc(StdCompiler *pComp, C4ValueNumbers *)
 {
-	// "Object" section count
-	int32_t object_count = ObjectCount();
-	pComp->Value(mkNamingCountAdapt(object_count, "Object"));
-	if (pComp->isSerializer())
-	{
-		// skipping player objects would screw object counting in non-naming compilers
-		assert(!skip_player_objects || pComp->hasNaming());
-		// Decompile all objects in reverse order
-		for (C4ObjectLink *link = Last; link; link = link->Prev)
-		{
-			if (link->Obj->Status && (!skip_player_objects || !link->Obj->IsUserPlayerObject()))
-			{
-				pComp->Value(mkNamingAdapt(mkParAdapt(*link->Obj, numbers), "Object"));
-			}
-		}
-	}
-	else
-	{
-		// FIXME: Check that no PlayerObjects are loaded when skip_player_objects is true
-		// i.e. that loading and saving was done with the same flag.
-		// Remove previous data
-		Clear();
-		// Load objects, add them to the list.
-		for (int i = 0; i < object_count; i++)
-		{
-			C4Object *obj = nullptr;
-			try
-			{
-				pComp->Value(mkNamingAdapt(mkParAdapt(mkPtrAdaptNoNull(obj), numbers), "Object"));
-				Add(obj, stReverse);
-			}
-			catch (const StdCompiler::Exception &exception)
-			{
-				// Failsafe object loading: If an error occurs during object loading, just skip that object and load the next one
-				if (exception.Pos.empty())
-				{
-					LogF("ERROR: Object loading: %s", exception.Msg.c_str());
-				}
-				else
-				{
-					LogF("ERROR: Object loading(%s): %s", exception.Pos.c_str(), exception.Msg.c_str());
-				}
-			}
-		}
-	}
-}
+	if (pComp->isDeserializer())
+		pEnumerated = std::make_unique<std::list<int32_t>>();
 
-void C4ObjectList::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
-{
-	// (Re)create list
-	pEnumerated = std::make_unique<std::list<int32_t>>();
-	// Decompiling: Build list
-	if (!pComp->isDeserializer())
+	// Saving a list before resolution must preserve its pending references.
+	if (pEnumerated)
 	{
-		for (C4ObjectLink *link = First; link; link = link->Next)
-		{
-			if (link->Obj->Status)
-			{
-				pEnumerated->push_back(link->Obj->Number);
-			}
-		}
+		pComp->Value(mkSTLContainerAdapt(*pEnumerated, StdCompiler::SEP_SEP2));
+		return;
 	}
-	// Compile list
-	pComp->Value(mkSTLContainerAdapt(*pEnumerated, StdCompiler::SEP_SEP2));
-	// Decompiling: Delete list
-	if (!pComp->isDeserializer())
-	{
-		pEnumerated.reset();
-	}
-	// Compiling: Nothing to do - list will be denumerated later
+
+	std::list<int32_t> numbers;
+	for (C4ObjectLink *link = First; link; link = link->Next)
+		if (link->Obj->Status)
+			numbers.push_back(link->Obj->Number);
+	pComp->Value(mkSTLContainerAdapt(numbers, StdCompiler::SEP_SEP2));
 }
 
 std::string C4ObjectList::GetNameList(C4DefList &defs) const
@@ -910,19 +850,19 @@ void C4ObjectList::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_lin
 void C4NotifyingObjectList::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_link)
 {
 	C4ObjectList::InsertLinkBefore(link, before_link);
-	C4Application::Instance().Console.ObjectListDlg.OnObjectAdded(this, link);
+	presentation.ObjectAdded(*this, *link);
 }
 
 void C4NotifyingObjectList::InsertLink(C4ObjectLink *link, C4ObjectLink *after_link)
 {
 	C4ObjectList::InsertLink(link, after_link);
-	C4Application::Instance().Console.ObjectListDlg.OnObjectAdded(this, link);
+	presentation.ObjectAdded(*this, *link);
 }
 
 void C4NotifyingObjectList::RemoveLink(C4ObjectLink *link)
 {
 	C4ObjectList::RemoveLink(link);
-	C4Application::Instance().Console.ObjectListDlg.OnObjectRemove(this, link);
+	presentation.ObjectRemoved(*this, *link);
 }
 
 void C4ObjectList::UpdateGraphics(bool graphics_changed)

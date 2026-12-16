@@ -198,16 +198,17 @@ size_t MetadataBytes(const C4Rect &rect)
 
 class ScopedTerrainMaskRemoval
 {
+	const C4Landscape &land;
 	const C4Rect rect;
 
 public:
-	explicit ScopedTerrainMaskRemoval(const C4Rect &rect) : rect(rect)
+	ScopedTerrainMaskRemoval(const C4Landscape &land, const C4Rect &rect) : land(land), rect(rect)
 	{
-		C4SolidMask::RemoveSolidMasks(rect);
+		land.RemoveSolidMasks(rect);
 	}
 	~ScopedTerrainMaskRemoval()
 	{
-		C4SolidMask::PutSolidMasks(rect);
+		land.PutSolidMasks(rect);
 	}
 };
 }
@@ -292,7 +293,7 @@ C4LandscapeRenderGL::MetadataTile *C4LandscapeRenderGL::GetMetadataTile(int x, i
 	{
 		// The live landscape contains vehicle collision masks. Read the real
 		// terrain throughout the metadata region and its bias neighborhood.
-		ScopedTerrainMaskRemoval masks(GetAffectedRect(tile.dirty));
+		ScopedTerrainMaskRemoval masks(*metadataSource, GetAffectedRect(tile.dirty));
 		if (!UpdateMetadata(tile.dirty, metadataSource, tile.surfaces, tile.textureRect))
 			return nullptr;
 		tile.dirty.Default();

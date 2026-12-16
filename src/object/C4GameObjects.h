@@ -30,8 +30,15 @@
 class C4GameObjects : public C4NotifyingObjectList
 {
 public:
-	using ClearPointersCallback = std::function<void(C4Object *)>;
-	C4GameObjects(const C4Landscape &landscape, ClearPointersCallback clear_pointers);
+	struct Lifecycle
+	{
+		class C4ObjectPresentation &presentation;
+		C4TransferZones &transferZones;
+		std::function<void(C4Object *)> clearPointers;
+		std::function<void(int32_t, int32_t)> createBubble;
+	};
+	C4GameObjects(C4Landscape &landscape, const class C4MaterialMap &materials, class C4PXSSystem &particles,
+	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, Lifecycle lifecycle);
 	~C4GameObjects() override; // destructor
 	void Default() override;
 	void Init();
@@ -41,7 +48,14 @@ public:
 	void Clear() override { Clear(false); }
 
 private:
-	ClearPointersCallback clear_pointers;
+	friend class C4Object;
+	friend class C4SolidMask;
+	C4Landscape &landscape;
+	const C4MaterialMap &materials;
+	C4PXSSystem &particles;
+	const struct C4SimulationClock &clock;
+	C4AulScriptEngine &scripts;
+	Lifecycle lifecycle;
 	void DeleteList(C4ObjectList &list);
 	friend class C4ObjectVisit;
 	bool marker_in_use{false};
@@ -61,6 +75,9 @@ public:
 	bool Add(C4Object *game_object); // Add object
 	bool Remove(C4Object *game_object) override; // Clear pointers to object
 
+	using C4ObjectList::CompileFunc;
+	void CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4ValueNumbers *);
+	void Deactivate(C4Object *object, bool clearPointers);
 	void Reactivate(C4Object *object);
 	void ClearObjectReferences(C4Object *target);
 	void RemoveDeletedObjects();
@@ -68,14 +85,14 @@ public:
 	void Synchronize(); // Network synchronization
 	void UpdateSolidMasks();
 
-	C4Object *ObjectPointer(int32_t object_number); // Object pointer by number
-	C4Object* SafeObjectPointer(int32_t object_number);
+	C4Object *ObjectPointer(int32_t object_number) const; // Object pointer by number
+	C4Object* SafeObjectPointer(int32_t object_number) const;
 
 	int PostLoad(bool keep_inactive_objects, C4ValueNumbers *);
 	void Denumerate(C4ValueNumbers *);
 
 	void UpdateScriptPointers(); // Update pointers to C4AulScript *
-	C4Value GRBroadcast(const char *function_name, C4AulParSet *parameters, bool pass_error, bool reject_test);  // Call function in all goals/rules/environment objects
+	C4Value GRBroadcast(const char *function_name, C4AulParSet *parameters = nullptr, bool pass_error = false, bool reject_test = false);
 
 	void UpdatePos(C4Object *game_object);
 	void UpdatePosResort(C4Object *game_object);

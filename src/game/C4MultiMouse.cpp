@@ -113,7 +113,7 @@ bool C4MultiMouse::Reassign()
 {
 	if (!CanReassign()) return false;
 	for (auto *player = game.Players.First; player; player = player->Next)
-		if (player->LocalControl && player->Menu.IsActive()) player->Menu.Close(true);
+		if (player->LocalControl && player->HasActiveMenu()) player->Menu->Close(true);
 	for (auto &[handle, device] : devices)
 	{
 		ReleaseButtons(device);

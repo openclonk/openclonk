@@ -36,8 +36,6 @@
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
 
-bool SimFlightHitsLiquid(C4Real fcx, C4Real fcy, C4Real xdir, C4Real ydir);
-
 bool ObjectActionWalk(C4Object *cObj)
 {
 	return cObj->SetActionByName("Walk");
@@ -317,7 +315,7 @@ bool ObjectComJump(C4Object *cObj) // by ObjectComUp, ExecCMDFMoveTo, FnJump
 	}
 	// Try dive
 	if ((cObj->Shape.ContactDensity > C4M_Liquid)
-	&&   SimFlightHitsLiquid(x, y, TXDir, -iPhysicalJump)
+	&&   SimFlightHitsLiquid(cObj->GetLandscape(), x, y, TXDir, -iPhysicalJump)
 	&&  ObjectActionDive(cObj, TXDir, -iPhysicalJump))
 	{
 		return true;

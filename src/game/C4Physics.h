@@ -24,7 +24,10 @@ const int StableRange=10;
 const int AttachRange=5;
 const int CornerRange=AttachRange+2;
 
-#define GravAccel C4Landscape::Active().GetGravity()
+class C4Landscape;
+bool SimFlight(const C4Landscape &land, C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir,
+               int32_t min_density, int32_t max_density, int32_t &iterations);
+bool SimFlightHitsLiquid(const C4Landscape &land, C4Real start_x, C4Real start_y, C4Real xdir, C4Real ydir);
 
 extern const C4Real HitSpeed1,HitSpeed2,HitSpeed3,HitSpeed4;
 extern const C4Real FloatFriction;

@@ -1033,7 +1033,7 @@ void StdMeshInstanceAnimationNode::CompileFunc(StdCompiler* pComp, const StdMesh
 	}
 }
 
-void StdMeshInstanceAnimationNode::DenumeratePointers()
+void StdMeshInstanceAnimationNode::DenumeratePointers(const C4GameObjects &objects)
 {
 	StdMeshInstance::SerializableValueProvider* value_provider = nullptr;
 	switch(Type)
@@ -1050,7 +1050,7 @@ void StdMeshInstanceAnimationNode::DenumeratePointers()
 		break;
 	}
 
-	if(value_provider) value_provider->DenumeratePointers();
+	if(value_provider) value_provider->DenumeratePointers(objects);
 }
 
 StdMeshInstance::AttachedMesh::AttachedMesh() = default;
@@ -1133,9 +1133,9 @@ void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorF
 	pComp->Value(mkParAdapt(*ChildDenumerator, this));
 }
 
-void StdMeshInstance::AttachedMesh::DenumeratePointers()
+void StdMeshInstance::AttachedMesh::DenumeratePointers(const C4GameObjects &objects)
 {
-	ChildDenumerator->DenumeratePointers(this);
+	ChildDenumerator->DenumeratePointers(this, objects);
 
 	assert(Child != nullptr);
 	Child->AttachParent = this;
@@ -1144,7 +1144,7 @@ void StdMeshInstance::AttachedMesh::DenumeratePointers()
 	UpdateMiddleTrans();
 
 	if(OwnChild)
-		Child->DenumeratePointers();
+		Child->DenumeratePointers(objects);
 }
 
 bool StdMeshInstance::AttachedMesh::ClearPointers(class C4Object* pObj)
@@ -1812,15 +1812,15 @@ void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorF
 	}
 }
 
-void StdMeshInstance::DenumeratePointers()
+void StdMeshInstance::DenumeratePointers(const C4GameObjects &objects)
 {
 	for(auto & AnimationNode : AnimationNodes)
 		if(AnimationNode)
-			AnimationNode->DenumeratePointers();
+			AnimationNode->DenumeratePointers(objects);
 
 	for(auto & i : AttachChildren)
 	{
-		i->DenumeratePointers();
+		i->DenumeratePointers(objects);
 	}
 }
 

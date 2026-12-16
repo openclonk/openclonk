@@ -2,6 +2,8 @@
 #pragma once
 
 #include "game/C4SimulationClock.h"
+#include "game/C4SimulationTrace.h"
+#include "lib/C4Random.h"
 #include "landscape/C4MapScript.h"
 #include "landscape/C4MassMover.h"
 #include "landscape/C4Material.h"
@@ -19,11 +21,15 @@ class C4SWeather;
 class C4Simulation
 {
 public:
-	explicit C4Simulation(C4GameParameters &parameters, C4PlayerHost &host,
-	             C4GameObjects::ClearPointersCallback clear_pointers);
+	explicit C4Simulation(C4GameParameters &parameters, C4PlayerHost &host, C4Scenario &scenario,
+	             C4AulScriptEngine &scripts,
+	             C4GameObjects::Lifecycle lifecycle);
 	C4Simulation(const C4Simulation &) = delete;
 	C4Simulation &operator=(const C4Simulation &) = delete;
 
+	C4AulScriptEngine &Scripts;
+	C4RandomStream RandomStream;
+	C4SimulationTrace Trace;
 	C4SimulationClock Clock;
 	C4Weather Weather;
 	C4MassMoverSet MassMover;
@@ -31,7 +37,7 @@ public:
 	C4DefList Definitions;
 	C4MapScriptHost MapScript;
 	C4MaterialMap MaterialMap;
-	C4TextureMap TextureMap;
+	C4TextureMap TextureMap{MaterialMap};
 	C4Landscape Landscape;
 	C4GameObjects Objects;
 	C4PlayerList Players;
@@ -42,11 +48,11 @@ public:
 	{
 		std::function<void()> frameStarted;
 		void (*seasonChanged)(C4Weather &) = nullptr;
-		void (*recordBlock)(const char (&)[6]) = nullptr;
+		std::function<void(const char (&)[6])> recordBlock;
 	};
 
 	// Controls have already been applied. Always advance one frame.
-	void Step(C4AulScriptEngine &scripts, const C4SWeather &weather, const Hooks &hooks);
+	void Step(const C4SWeather &weather, const Hooks &hooks);
 
 private:
 	void ExecuteObjects(const Hooks &hooks);

@@ -22,7 +22,8 @@
 #include "object/C4Object.h"
 
 #include "game/C4Application.h"
-#include "landscape/fow/C4FoW.h"
+#include "game/C4ObjectPresentation.h"
+#include "object/C4GameObjects.h"
 #include "player/C4PlayerList.h"
 
 
@@ -57,7 +58,7 @@ bool C4Object::SetLightColor(uint32_t iValue)
 
 void C4Object::UpdateLight()
 {
-	if (C4Game::Active().Landscape.HasFoW()) C4Game::Active().Landscape.GetFoW()->Add(this);
+	gameObjects.lifecycle.presentation.UpdateLight(*this);
 }
 
 void C4Object::SetAudibilityAt(C4TargetFacet &cgo, int32_t iX, int32_t iY, int32_t player)

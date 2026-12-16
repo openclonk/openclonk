@@ -24,6 +24,7 @@
 #include "game/C4ObjectPresentation.h"
 #include "game/C4PlayerHost.h"
 #include "game/C4SimulationClock.h"
+#include "lib/C4Random.h"
 
 #include "c4group/C4Extra.h"
 #include "c4group/C4GroupSet.h"
@@ -143,6 +144,7 @@ private:
 	std::unique_ptr<C4MessageInput> pMessageInput;
 	std::unique_ptr<C4ParticleSystem> pParticles;
 	std::unique_ptr<C4Simulation> pSimulation;
+	C4RandomScope randomScope;
 	std::unique_ptr<C4MouseControl> pMouseControl;
 public:
 	C4MessageInput      &MessageInput;

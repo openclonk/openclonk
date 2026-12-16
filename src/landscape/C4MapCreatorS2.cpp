@@ -464,7 +464,7 @@ void C4MCOverlay::Evaluate()
 		if(MatClr == 0 || !Sub)
 			MatClrBkg = 0;
 		else
-			MatClrBkg = Mat2PixColDefault(MTunnel);
+			MatClrBkg = MapCreator->MatMap->System.tunnelPixel;
 	}
 	else
 	{

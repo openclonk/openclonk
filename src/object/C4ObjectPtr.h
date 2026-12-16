@@ -18,6 +18,8 @@
 #ifndef INC_C4ObjectPtr
 #define INC_C4ObjectPtr
 
+class C4GameObjects;
+
 #include "object/C4ObjectHandle.h"
 
 // An enumerable C4Object pointer
@@ -34,7 +36,7 @@ public:
 	C4ObjectPtr(C4Object *object) { Set(object); }
 
 	void CompileFunc(StdCompiler* pComp);
-	void DenumeratePointers();
+	void DenumeratePointers(const C4GameObjects &objects);
 
 	bool operator!() const { assert(fDenumerated); return !data.ptr; }
 	bool operator==(C4Object* other) const { assert(fDenumerated); return data.ptr == other; }
@@ -83,7 +85,7 @@ public:
 	C4Object *operator->() const { return Get(); }
 	operator C4Object *() const { return Get(); }
 	void CompileFunc(StdCompiler *compiler);
-	void DenumeratePointers();
+	void DenumeratePointers(const C4GameObjects &objects);
 };
 
 #endif

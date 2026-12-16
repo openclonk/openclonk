@@ -151,7 +151,7 @@ bool C4GameSave::SaveLandscape()
 	// exact?
 	if (C4Game::Active().Landscape.GetMode() ==  LandscapeMode::Exact || GetForceExactLandscape())
 	{
-		C4DebugRecOff DBGRECOFF;
+		C4DebugRecOff DBGRECOFF(C4Game::Active().Simulation.Trace);
 		// Landscape
 		bool fSuccess;
 		if (C4Game::Active().Landscape.GetMode() ==  LandscapeMode::Exact)
@@ -217,7 +217,7 @@ static bool SavePlayerFiles(C4Group &group, const C4PlayerList &players, const C
 bool C4GameSave::SaveRuntimeData()
 {
 	// Game.txt data (general runtime data and objects)
-	C4ValueNumbers numbers;
+	C4ValueNumbers numbers(C4Game::Active().Simulation.Scripts.NumberedPropLists);
 	if (!C4Game::Active().SaveData(*pSaveGroup, false, IsExact(), IsSynced(), &numbers))
 		{ Log(LoadResStr("IDS_ERR_SAVE_RUNTIMEDATA")); return false; }
 	// scenario sections (exact only)

@@ -21,14 +21,12 @@
 #include "landscape/C4Landscape.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
-#include "game/C4Simulation.h"
 #include "landscape/C4Sky.h"
 
 #include "c4group/C4Components.h"
 #include "game/C4GraphicsSystem.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"
-#include "landscape/C4Weather.h"
 #include "lib/C4Random.h"
 #include "lib/StdColors.h"
 
@@ -171,7 +169,7 @@ void C4Sky::Clear()
 	Modulation=0xffffffff;
 }
 
-void C4Sky::Execute()
+void C4Sky::Execute(int32_t wind)
 {
 	// surface exists?
 	if (!Surface) return;
@@ -185,7 +183,7 @@ void C4Sky::Execute()
 	if (x>=itofix(Width)) x-=itofix(Width);
 	if (y>=itofix(Height)) y-=itofix(Height);
 	// update speed
-	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(C4Game::Active().Simulation.Weather.Wind);
+	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(wind);
 }
 
 void C4Sky::Draw(C4TargetFacet &cgo)

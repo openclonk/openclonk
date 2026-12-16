@@ -18,6 +18,8 @@
 #ifndef INC_C4DefGraphics
 #define INC_C4DefGraphics
 
+class C4GameObjects;
+
 #include "graphics/C4Facet.h"
 #include "lib/C4InputValidation.h"
 #include "lib/StdMeshUpdate.h"
@@ -239,7 +241,7 @@ public:
 	void CompileFunc(StdCompiler *pComp);
 
 	// object pointer management
-	void DenumeratePointers();
+	void DenumeratePointers(const C4GameObjects &objects);
 
 	void SetAsBase(C4DefGraphics *pBaseGfx, uint32_t dwBMode) // set in MODE_Base
 	{ Set(MODE_Base, pBaseGfx, nullptr, dwBMode, nullptr); }

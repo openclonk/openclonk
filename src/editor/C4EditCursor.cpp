@@ -621,7 +621,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 {
 	if (!object_count) return;
 	// Remember last OEI so duplicated objects can be determined
-	int32_t prev_oei = C4PropListNumbered::GetEnumerationIndex();
+	int32_t prev_oei = C4AulScriptEngine::Active().NumberedPropLists.GetEnumerationIndex();
 	// Get serialized objects
 	C4RefCntPointer<C4ValueArray> object_numbers_c4v = new C4ValueArray();
 	object_numbers_c4v->SetSize(object_count);

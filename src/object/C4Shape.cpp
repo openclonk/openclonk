@@ -18,7 +18,6 @@
 /* Basic classes for rectangles and vertex outlines */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
 #include "config/C4Config.h"
 #include "object/C4Shape.h"
 
@@ -274,15 +273,20 @@ void C4Shape::GetVertexOutline(C4Rect &rRect)
 	rRect.y = y;
 }
 
-inline bool C4Shape::CheckTouchableMaterial(int32_t x, int32_t y, int32_t vtx_i, int32_t ydir, const C4DensityProvider &rDensityProvider)
+static bool IsTouchable(const C4Landscape &landscape, const C4Vertex &v, int32_t x, int32_t y, int32_t ydir)
 {
-	return rDensityProvider.GetDensity(x, y) >= ContactDensity
-		&& ((ydir > 0 && !(CNAT_PhaseHalfVehicle & VtxCNAT(vtx_i))) || !IsMCHalfVehicle(C4Game::Active().Landscape.GetPix(x, y)));
+	return (ydir > 0 && !(CNAT_PhaseHalfVehicle & v.cnat)) || landscape.GetPix(x, y) != landscape.GetSystemMaterials().halfVehiclePixel;
+}
+
+inline bool C4Shape::CheckTouchableMaterial(const C4Landscape &landscape, int32_t x, int32_t y, int32_t vtx_i, int32_t ydir)
+{
+	return landscape.GetDensity(x, y) >= ContactDensity
+		&& IsTouchable(landscape, GetVertex(vtx_i), x, y, ydir);
 }
 
 // Adjust given position to one pixel before contact
 // at vertices matching CNAT request.
-bool C4Shape::Attach(int32_t &cx, int32_t &cy, uint8_t cnat_pos)
+bool C4Shape::Attach(const C4Landscape &landscape, int32_t &cx, int32_t &cy, uint8_t cnat_pos)
 {
 	// Reset attached material
 	AttachMat = MNone;
@@ -324,18 +328,18 @@ bool C4Shape::Attach(int32_t &cx, int32_t &cy, uint8_t cnat_pos)
 				// Get new vertex pos
 				int32_t ax = testx + v.x;
 				int32_t ay = testy + v.y;
-				if (CheckTouchableMaterial(ax, ay, i))
+				if (CheckTouchableMaterial(landscape, ax, ay, i))
 				{
 					found = false;
 					break;
 				}
 				// Can attach here?
-				if (CheckTouchableMaterial(ax + xcd, ay + ycd, i, ycd))
+				if (CheckTouchableMaterial(landscape, ax + xcd, ay + ycd, i, ycd))
 				{
 					found = true;
 					any_contact = true;
 					// Store attachment material
-					AttachMat = GBackMat(ax + xcd, ay + ycd);
+					AttachMat = landscape.GetMat(ax + xcd, ay + ycd);
 					// Store absolute attachment position
 					iAttachX = ax + xcd;
 					iAttachY = ay + ycd;
@@ -363,7 +367,7 @@ bool C4Shape::Attach(int32_t &cx, int32_t &cy, uint8_t cnat_pos)
 	return any_contact;
 }
 
-bool C4Shape::LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int32_t oldx, int32_t oldy)
+bool C4Shape::LineConnect(const C4Landscape &land, int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int32_t oldx, int32_t oldy)
 {
 	// Lines require at least 2 vertices
 	if (VtxNum < 2)
@@ -380,7 +384,7 @@ bool C4Shape::LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int3
 	// Check new path
 	int32_t ix;
 	int32_t iy;
-	if (PathFree(tx, ty, VtxX(cvtx + ld), VtxY(cvtx + ld), &ix, &iy))
+	if (PathFree(land, tx, ty, VtxX(cvtx + ld), VtxY(cvtx + ld), &ix, &iy))
 	{
 		// Okay, set vertex
 		SetVertexPos(cvtx, tx, ty);
@@ -398,7 +402,7 @@ bool C4Shape::LineConnect(int32_t tx, int32_t ty, int32_t cvtx, int32_t ld, int3
 			{
 				for (ciy = iy - irange / 2; ciy <= iy + irange; ciy += irange)
 				{
-					if (PathFree(cix, ciy, tx, ty) && PathFree(cix, ciy, VtxX(cvtx + ld), VtxY(cvtx + ld)))
+					if (PathFree(land, cix, ciy, tx, ty) && PathFree(land, cix, ciy, VtxX(cvtx + ld), VtxY(cvtx + ld)))
 					{
 						found = true;
 						goto out;
@@ -413,7 +417,7 @@ out:
 			// Allow going through vehicle in this case to allow lines through castles and elevator shafts
 			cix = oldx;
 			ciy = oldy;
-			if (!PathFreeIgnoreVehicle(cix, ciy, tx, ty) || !PathFreeIgnoreVehicle(cix, ciy, VtxX(cvtx + ld), VtxY(cvtx + ld)))
+			if (!PathFreeIgnoreVehicle(land, cix, ciy, tx, ty) || !PathFreeIgnoreVehicle(land, cix, ciy, VtxX(cvtx + ld), VtxY(cvtx + ld)))
 			{
 				return false; // Found no bend vertex
 			}
@@ -483,7 +487,7 @@ bool C4Shape::RemoveVertex(int32_t index_position)
 	return true;
 }
 
-bool C4Shape::CheckContact(int32_t at_x, int32_t at_y)
+bool C4Shape::CheckContact(const C4Landscape &landscape, int32_t at_x, int32_t at_y)
 {
 	// Check all vertices at given object position.
 	// Return true on any contact.
@@ -493,7 +497,7 @@ bool C4Shape::CheckContact(int32_t at_x, int32_t at_y)
 		const C4Vertex &v = GetVertex(i);
 		if (!(v.cnat & CNAT_NoCollision))
 		{
-			if (CheckTouchableMaterial(at_x + v.x, at_y + v.y, i))
+			if (landscape.GetDensity(at_x + v.x, at_y + v.y) >= ContactDensity && IsTouchable(landscape, v, at_x + v.x, at_y + v.y, 0))
 			{
 				return true;
 			}
@@ -503,7 +507,7 @@ bool C4Shape::CheckContact(int32_t at_x, int32_t at_y)
 	return false;
 }
 
-bool C4Shape::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_contacts, bool collide_halfvehic)
+bool C4Shape::ContactCheck(const C4Landscape &landscape, int32_t at_x, int32_t at_y, uint32_t *border_hack_contacts, bool collide_halfvehic)
 {
 	// Check all vertices at given object position.
 	// Set ContactCNAT and ContactCount.
@@ -524,27 +528,31 @@ bool C4Shape::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_con
 			v.contact_cnat = CNAT_None;
 			int32_t x = at_x + v.x;
 			int32_t y = at_y + v.y;
-			v.contact_mat = static_cast<int16_t>(GBackMat(x, y));
+			v.contact_mat = static_cast<int16_t>(landscape.GetMat(x, y));
 
-			if (CheckTouchableMaterial(x, y, vertex, collide_halfvehic? 1:0))
+			auto touches = [&](int32_t px, int32_t py, bool downward)
+			{
+				return landscape.GetDensity(px, py) >= ContactDensity && IsTouchable(landscape, v, px, py, downward);
+			};
+			if (touches(x, y, collide_halfvehic))
 			{
 				ContactCNAT |= v.cnat;
 				v.contact_cnat |= CNAT_Center;
 				ContactCount++;
 				// Vertex center contact, now check top, bottom, left, right
 				// Not using our style guideline here, is more readable in "table" format
-				if (CheckTouchableMaterial(x, y - 1, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Top;
-				if (CheckTouchableMaterial(x, y + 1, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Bottom;
-				if (CheckTouchableMaterial(x - 1, y, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Left;
-				if (CheckTouchableMaterial(x + 1, y, vertex, collide_halfvehic ? 1 : 0)) v.contact_cnat |= CNAT_Right;
+				if (touches(x, y - 1, collide_halfvehic)) v.contact_cnat |= CNAT_Top;
+				if (touches(x, y + 1, collide_halfvehic)) v.contact_cnat |= CNAT_Bottom;
+				if (touches(x - 1, y, collide_halfvehic)) v.contact_cnat |= CNAT_Left;
+				if (touches(x + 1, y, collide_halfvehic)) v.contact_cnat |= CNAT_Right;
 			}
-			if (border_hack_contacts && !C4Landscape::Active().XAxis.period)
+			if (border_hack_contacts && !landscape.XAxis.period)
 			{
-				if (x == 0 && CheckTouchableMaterial(x - 1, y, vertex))
+				if (x == 0 && touches(x - 1, y, false))
 				{
 					*border_hack_contacts |= CNAT_Left;
 				}
-				else if (x == C4Game::Active().Landscape.GetWidth() && CheckTouchableMaterial(x + 1, y, vertex))
+				else if (x == landscape.GetWidth() && touches(x + 1, y, false))
 				{
 					*border_hack_contacts |= CNAT_Right;
 				}
@@ -556,7 +564,7 @@ bool C4Shape::ContactCheck(int32_t at_x, int32_t at_y, uint32_t *border_hack_con
 	return !!ContactCount;
 }
 
-bool C4Shape::CheckScaleToWalk(int x, int y)
+bool C4Shape::CheckScaleToWalk(const C4Landscape &landscape, int x, int y)
 {
 	for (int32_t i = 0; i < VtxNum; i++)
 	{
@@ -568,7 +576,7 @@ bool C4Shape::CheckScaleToWalk(int x, int y)
 		if (v.cnat & CNAT_Bottom)
 		{
 			// No ground under the feet?
-			if (CheckTouchableMaterial(x + v.x, y + v.y + 1, i))
+			if (CheckTouchableMaterial(landscape, x + v.x, y + v.y + 1, i))
 			{
 				return false;
 			}
@@ -576,11 +584,11 @@ bool C4Shape::CheckScaleToWalk(int x, int y)
 		else
 		{
 			// Can climb with hands?
-			if (CheckTouchableMaterial(x + v.x - 1, y + v.y, i))
+			if (CheckTouchableMaterial(landscape, x + v.x - 1, y + v.y, i))
 			{
 				return false;
 			}
-			if (CheckTouchableMaterial(x + v.x + 1, y + v.y, i))
+			if (CheckTouchableMaterial(landscape, x + v.x + 1, y + v.y, i))
 			{
 				return false;
 			}
@@ -680,15 +688,7 @@ int C4Shape::GetBottom()
 	return b;
 }
 
-C4DensityProvider DefaultDensityProvider;
-
-int32_t C4DensityProvider::GetDensity(int32_t x, int32_t y) const
-{
-	// Default density provider checks the landscape
-	return GBackDensity(x, y);
-}
-
-int32_t C4Shape::GetVertexContact(int32_t iVertex, uint32_t dwCheckMask, int32_t tx, int32_t ty, const C4DensityProvider &rDensityProvider)
+int32_t C4Shape::GetVertexContact(const C4Landscape &landscape, int32_t iVertex, uint32_t dwCheckMask, int32_t tx, int32_t ty, const C4DensityProvider *provider)
 {
 	int32_t contact_bits = 0;
 
@@ -710,15 +710,20 @@ int32_t C4Shape::GetVertexContact(int32_t iVertex, uint32_t dwCheckMask, int32_t
 	tx += v.x;
 	ty += v.y;
 
-	// Check all directions for solid material
-	if (~v.cnat & CNAT_NoCollision)
+	if (!(v.cnat & CNAT_NoCollision))
 	{
-		// Not using our style guideline here, is more readable in "table" format
-		if (dwCheckMask & CNAT_Center) if (CheckTouchableMaterial(tx, ty  , iVertex, 0, rDensityProvider)) contact_bits |= CNAT_Center;
-		if (dwCheckMask & CNAT_Left)   if (CheckTouchableMaterial(tx-1, ty, iVertex, 0, rDensityProvider)) contact_bits |= CNAT_Left;
-		if (dwCheckMask & CNAT_Right)  if (CheckTouchableMaterial(tx+1, ty, iVertex, 0, rDensityProvider)) contact_bits |= CNAT_Right;
-		if (dwCheckMask & CNAT_Top)    if (CheckTouchableMaterial(tx, ty-1, iVertex, 0, rDensityProvider)) contact_bits |= CNAT_Top;
-		if (dwCheckMask & CNAT_Bottom) if (CheckTouchableMaterial(tx, ty+1, iVertex, 1, rDensityProvider)) contact_bits |= CNAT_Bottom;
+		auto check = [&](int32_t dir, int32_t x, int32_t y)
+		{
+			if (!(dwCheckMask & dir)) return;
+			const auto density = provider ? provider->GetDensity(x, y) : landscape.GetDensity(x, y);
+			if (density >= ContactDensity && IsTouchable(landscape, v, x, y, dir == CNAT_Bottom))
+				contact_bits |= dir;
+		};
+		check(CNAT_Center, tx, ty);
+		check(CNAT_Left, tx - 1, ty);
+		check(CNAT_Right, tx + 1, ty);
+		check(CNAT_Top, tx, ty - 1);
+		check(CNAT_Bottom, tx, ty + 1);
 	}
 	// Return resulting bitmask
 	return contact_bits;

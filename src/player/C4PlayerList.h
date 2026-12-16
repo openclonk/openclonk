@@ -24,17 +24,31 @@
 
 class C4GameObjects;
 class C4PlayerHost;
+class C4Landscape;
+struct C4SimulationClock;
 
 class C4PlayerList
 {
-	C4GameObjects &objects;
+public:
+	struct World
+	{
+		C4GameObjects &objects;
+		C4DefList &definitions;
+		C4Landscape &landscape;
+		C4Scenario &scenario;
+		const C4SimulationClock &clock;
+	};
+
+private:
+	friend class C4Player;
+	World world;
 	C4GameParameters &parameters;
 	C4PlayerHost &host;
 
 	int32_t FindNewOwner(const C4Player &leaving) const;
 	void NotifyOwnedObjects(C4Player &leaving);
 public:
-	C4PlayerList(C4GameObjects &objects, C4GameParameters &parameters, C4PlayerHost &host);
+	C4PlayerList(World world, C4GameParameters &parameters, C4PlayerHost &host);
 	~C4PlayerList();
 
 	C4Player *First;

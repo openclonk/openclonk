@@ -20,8 +20,8 @@
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
-#include "game/C4Game.h"
-#include "game/C4Simulation.h"
+#include "game/C4ObjectPresentation.h"
+#include "game/C4SimulationClock.h"
 #include "c4group/C4Language.h"
 #include "object/C4Object.h"
 
@@ -35,12 +35,12 @@
 #include "object/C4Def.h"
 #include "object/C4GameObjects.h"
 #include "object/C4ObjectCom.h"
-#include "platform/C4SoundSystem.h"
+#include "landscape/C4Material.h"
 
 
 void C4Object::NormalizePosition()
 {
-	const auto &land = C4Landscape::Active();
+	const auto &land = gameObjects.landscape;
 	if (!land.Wraps() || (Category & C4D_Foreground)) return;
 	if (Category & C4D_Parallax)
 	{
@@ -61,7 +61,7 @@ void C4Object::UpdatePos()
 	// Do *NOT* do this while initializing, because object cannot be sorted by main list
 	if (!Initializing && Status == C4OS_NORMAL)
 	{
-		C4Game::Active().Objects.UpdatePos(this);
+		gameObjects.UpdatePos(this);
 	}
 }
 
@@ -89,7 +89,7 @@ void C4Object::UpdateInMat()
 	}
 	else
 	{
-		newmat = GBackMat(GetX(), GetY());
+		newmat = gameObjects.landscape.GetMat(GetX(), GetY());
 	}
 
 	// Has the material changed?
@@ -106,8 +106,8 @@ bool C4Object::At(int32_t ctx, int32_t cty) const
 		&& !Contained
 		&& Def
 		// TODO: Do a separate check in C4Shape
-		&& Inside<int32_t>(C4Landscape::Active().YAxis.Delta(GetY(), cty) - (Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
-		&& Inside<int32_t>(C4Landscape::Active().XAxis.Delta(GetX(), ctx) - Shape.GetX(), 0, Shape.Wdt - 1);
+		&& Inside<int32_t>(gameObjects.landscape.YAxis.Delta(GetY(), cty) - (Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
+		&& Inside<int32_t>(gameObjects.landscape.XAxis.Delta(GetX(), ctx) - Shape.GetX(), 0, Shape.Wdt - 1);
 }
 
 bool C4Object::At(int32_t ctx, int32_t cty, uint32_t &ocf) const
@@ -117,8 +117,8 @@ bool C4Object::At(int32_t ctx, int32_t cty, uint32_t &ocf) const
 	&& Def
 	&& (OCF & ocf)
 	// TODO: Do a separate check in C4Shape
-	&& Inside<int32_t>(C4Landscape::Active().YAxis.Delta(GetY(), cty) - (Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
-	&& Inside<int32_t>(C4Landscape::Active().XAxis.Delta(GetX(), ctx) - Shape.GetX(), 0, Shape.Wdt - 1))
+	&& Inside<int32_t>(gameObjects.landscape.YAxis.Delta(GetY(), cty) - (Shape.GetY() - addtop()), 0, Shape.Hgt - 1 + addtop())
+	&& Inside<int32_t>(gameObjects.landscape.XAxis.Delta(GetX(), ctx) - Shape.GetX(), 0, Shape.Wdt - 1))
 	{
 		// Set ocf return value
 		GetOCFForPos(ctx, cty, ocf);
@@ -209,7 +209,7 @@ bool C4Object::Push(C4Real txdir, C4Real dforce, bool fStraighten)
 	}
 
 	// Stuck check
-	if (!C4Game::Active().Clock.iTick35
+	if (!gameObjects.clock.iTick35
 	&&  txdir
 	&& !Def->NoHorizontalMove
 	&&  ContactCheck(GetX(), GetY())) // Resets t_contact
@@ -247,7 +247,7 @@ bool C4Object::Lift(C4Real tydir, C4Real dforce)
 		if (ydir>tydir) ydir-=dforce;
 	}
 	// Stuck check
-	if (tydir != -GravAccel
+	if (tydir != -gameObjects.landscape.GetGravity()
 	&& ContactCheck(GetX(), GetY())) // Resets t_contact
 	{
 		GameMsgObjectError(FormatString(LoadResStr("IDS_OBJ_STUCK"), GetName()).c_str(), this);
@@ -323,7 +323,7 @@ bool C4Object::CheckSolidMaskRect()
 
 bool C4Object::IsInLiquidCheck() const
 {
-	return GBackLiquid(GetX(), GetY() + Def->Float * Con / FullCon - 1);
+	return DensityLiquid(gameObjects.landscape.GetDensity(GetX(), GetY() + Def->Float * Con / FullCon - 1));
 }
 
 void C4Object::SetRotation(int32_t new_rotation)
@@ -410,12 +410,12 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 		int32_t y_solid_right = 0;
 		// Left
 		int32_t check_x = Shape.iAttachX - range_x;
-		if (GBackSolid(check_x, Shape.iAttachY))
+		if (gameObjects.landscape.IsSolid(check_x, Shape.iAttachY))
 		{
 			// Up
 			while (--y_solid_left > -range_y)
 			{
-				if (GBackSolid(check_x, Shape.iAttachY + y_solid_left))
+				if (gameObjects.landscape.IsSolid(check_x, Shape.iAttachY + y_solid_left))
 				{
 					++y_solid_left;
 					break;
@@ -427,7 +427,7 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 			// Down
 			while (++y_solid_left < range_y)
 			{
-				if (GBackSolid(check_x, Shape.iAttachY + y_solid_left))
+				if (gameObjects.landscape.IsSolid(check_x, Shape.iAttachY + y_solid_left))
 				{
 					--y_solid_left;
 					break;
@@ -436,12 +436,12 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 		}
 		// Right
 		check_x += 2 * range_x;
-		if (GBackSolid(check_x, Shape.iAttachY))
+		if (gameObjects.landscape.IsSolid(check_x, Shape.iAttachY))
 		{
 			// Up
 			while (--y_solid_right > -range_y)
 			{
-				if (GBackSolid(check_x, Shape.iAttachY + y_solid_right))
+				if (gameObjects.landscape.IsSolid(check_x, Shape.iAttachY + y_solid_right))
 				{
 					++y_solid_right;
 					break;
@@ -453,7 +453,7 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 			// Down
 			while (++y_solid_right < range_y)
 			{
-				if (GBackSolid(check_x, Shape.iAttachY + y_solid_right))
+				if (gameObjects.landscape.IsSolid(check_x, Shape.iAttachY + y_solid_right))
 				{
 					--y_solid_right;
 					break;
@@ -492,70 +492,39 @@ bool C4Object::AdjustWalkRotation(int32_t range_x, int32_t range_y, int32_t spee
 	return true;
 }
 
-static void BubbleOut(int32_t tx, int32_t ty)
-{
-	// No bubbles from nowhere
-	if (!GBackSemiSolid(tx, ty))
-	{
-		return;
-	}
-	// Enough bubbles out there already
-	if (C4Game::Active().Objects.ObjectCount(C4ID::Bubble) >= 150)
-	{
-		return;
-	}
-	// Create bubble
-	C4Game::Active().CreateObject(C4ID::Bubble, nullptr, NO_OWNER, tx, ty);
-}
-
 void C4Object::Splash()
 {
-	int32_t tx = GetX();
-	int32_t ty = GetY() + 1;
-	int32_t amt = std::min(Shape.Wdt * Shape.Hgt / 10, 20);
-	// Splash only if there is free space above
-	if (GBackSemiSolid(tx, ty - 15))
-	{
-		return;
-	}
-	// Get back material
-	int32_t iMat = GBackMat(tx, ty);
-	// Check liquid
-	if (MatValid(iMat)
-	&&  DensityLiquid(C4Game::Active().MaterialMap.Map[iMat].Density)
-	&& C4Game::Active().MaterialMap.Map[iMat].Instable)
+	auto &land = gameObjects.landscape;
+	const int32_t tx = GetX(), ty = GetY() + 1;
+	const int32_t amt = std::min(Shape.Wdt * Shape.Hgt / 10, 20);
+	if (land.IsSemiSolid(tx, ty - 15)) return;
+
+	const int32_t mat = land.GetMat(tx, ty);
+	const auto &materials = gameObjects.materials;
+	if (Inside<int32_t>(mat, 0, materials.Num - 1) && DensityLiquid(materials.Map[mat].Density) && materials.Map[mat].Instable)
 	{
 		int32_t sy = ty;
-		while (GBackLiquid(tx, sy) && sy > ty - 20 && sy >= 0)
+		while (DensityLiquid(land.GetDensity(tx, sy)) && sy > ty - 20 && sy >= 0)
+			--sy;
+
+		// Bubble creation can run scripts. Recheck the liquid before drawing particle velocities.
+		auto &random = land.GetRandomStream();
+		for (int32_t cnt = 0; cnt < amt; ++cnt)
 		{
-			sy--;
-		}
-		// Splash bubbles and liquid
-		for (int32_t cnt = 0; cnt < amt; cnt++)
-		{
-			int32_t bubble_x = tx + Random(16) - 8;
-			int32_t bubble_y = ty + Random(16) - 6;
-			BubbleOut(bubble_x, bubble_y);
-			if (GBackLiquid(tx, ty) && !GBackSemiSolid(tx, sy))
+			const int32_t bubble_x = tx + random.Draw(16) - 8;
+			const int32_t bubble_y = ty + random.Draw(16) - 6;
+			if (land.IsSemiSolid(bubble_x, bubble_y) && gameObjects.ObjectCount(C4ID::Bubble) < 150)
+				gameObjects.lifecycle.createBubble(bubble_x, bubble_y);
+			if (DensityLiquid(land.GetDensity(tx, ty)) && !land.IsSemiSolid(tx, sy))
 			{
-				C4Real xdir = C4REAL100(Random(151) - 75);
-				C4Real ydir = C4REAL100(-int32_t(Random(200)));
-				C4Game::Active().Simulation.PXS.Create(C4Game::Active().Landscape.ExtractMaterial(tx, ty, false),
-							 itofix(tx), itofix(sy),
-							 xdir,
-							 ydir);
+				const C4Real vx = C4REAL100(random.Draw(151) - 75);
+				const C4Real vy = C4REAL100(-int32_t(random.Draw(200)));
+				const int32_t material = land.ExtractMaterial(tx, ty, false);
+				gameObjects.particles.Create(materials, material, itofix(tx), itofix(sy), vx, vy);
 			}
 		}
 	}
-	// Splash sound
-	if (amt >= 20)
-	{
-		StartSoundEffect("Liquids::Splash2", false, 50, this);
-	}
-	else if (amt > 1)
-	{
-		StartSoundEffect("Liquids::Splash1", false, 50, this);
-	}
+	if (amt > 1) gameObjects.lifecycle.presentation.PlaySplash(*this, amt >= 20);
 }
 
 void C4Object::UpdateInLiquid()

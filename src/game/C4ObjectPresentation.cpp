@@ -13,13 +13,25 @@
 
 #include "c4group/C4Language.h"
 #include "game/C4Application.h"
+#include "editor/C4Console.h"
 #include "game/C4Game.h"
 #include "game/C4Viewport.h"
 #include "gui/C4GameMessage.h"
 #include "landscape/C4Landscape.h"
+#include "landscape/fow/C4FoW.h"
 #include "landscape/C4Particles.h"
 #include "object/C4Object.h"
 #include "platform/C4SoundSystem.h"
+
+void C4GameObjectPresentation::ObjectAdded(C4ObjectList &list, C4ObjectLink &link)
+{
+	app.Console.ObjectListDlg.OnObjectAdded(&list, &link);
+}
+
+void C4GameObjectPresentation::ObjectRemoved(C4ObjectList &list, C4ObjectLink &link)
+{
+	app.Console.ObjectListDlg.OnObjectRemove(&list, &link);
+}
 
 void C4GameObjectPresentation::InitAudibility(C4Object &object)
 {
@@ -32,10 +44,25 @@ void C4GameObjectPresentation::ReleaseParticles(C4Object &object)
 	object.FrontParticles = object.BackParticles = nullptr;
 }
 
+void C4GameObjectPresentation::PlaySplash(C4Object &object, bool large)
+{
+	StartSoundEffect(large ? "Liquids::Splash2" : "Liquids::Splash1", false, 50, &object);
+}
+
 void C4GameObjectPresentation::ShowBirthday(C4Object &object, int age)
 {
 	GameMsgObject(FormatString(LoadResStr("IDS_OBJ_BIRTHDAY"), object.GetName(), age).c_str(), &object);
 	StartSoundEffect("UI::Trumpet", false, 100, &object);
+}
+
+void C4GameObjectPresentation::ClearMessages(C4Object &object)
+{
+	game.Messages.ClearPointers(&object);
+}
+
+void C4GameObjectPresentation::UpdateLight(C4Object &object)
+{
+	if (game.Landscape.HasFoW()) game.Landscape.GetFoW()->Add(&object);
 }
 
 void C4GameObjectPresentation::RemoveLight(C4Object &object)

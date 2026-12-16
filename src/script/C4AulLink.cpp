@@ -152,6 +152,7 @@ void C4ScriptHost::UnLink()
 
 void C4AulScriptEngine::UnLink()
 {
+	auto scope = Activate();
 	warnCnt = errCnt = lineCnt = 0;
 
 	// Make everything writeable
@@ -182,6 +183,7 @@ void C4AulScriptEngine::RemoveDeferredPreparse(C4ScriptHost *host)
 
 void C4AulScriptEngine::FlushDeferredPreparse()
 {
+	auto scope = Activate();
 	std::vector<C4ScriptHost *> queued;
 	queued.swap(DeferredPreparseOrder);
 
@@ -293,6 +295,7 @@ void C4AulScriptEngine::FlushDeferredPreparse()
 
 void C4AulScriptEngine::Link(C4ScriptDefinitions *rDefs)
 {
+	auto scope = Activate();
 	FlushDeferredPreparse();
 	try
 	{
@@ -327,12 +330,13 @@ void C4AulScriptEngine::Link(C4ScriptDefinitions *rDefs)
 	}
 
 	// Set name list for globals (FIXME: is this necessary?)
-	C4AulScriptEngine::Active().GlobalNamed.SetNameList(&C4AulScriptEngine::Active().GlobalNamedNames);
+	GlobalNamed.SetNameList(&GlobalNamedNames);
 }
 
 
 void C4AulScriptEngine::ReLink(C4ScriptDefinitions *rDefs)
 {
+	auto scope = Activate();
 	// unlink scripts
 	UnLink();
 
@@ -348,11 +352,12 @@ void C4AulScriptEngine::ReLink(C4ScriptDefinitions *rDefs)
 
 	// adjust global effects
 	if (pGlobalEffects) pGlobalEffects->ReAssignAllCallbackFunctions();
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects) C4AulScriptEngine::Active().GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
+	if (GameScript.pScenarioEffects) GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
 }
 
 bool C4AulScriptEngine::ReloadScript(const char *szScript, const char *szLanguage)
 {
+	auto scope = Activate();
 	C4ScriptHost * s;
 	for (s = Child0; s; s = s->Next)
 		if (s->ReloadScript(szScript, szLanguage))

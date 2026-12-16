@@ -18,6 +18,10 @@
 
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
+#include "landscape/C4SolidMask.h"
+#include "landscape/C4TransferZone.h"
+#include "game/C4ObjectPresentation.h"
+#include "object/C4Command.h"
 #include "game/C4GameScript.h"
 #include "object/C4GameObjects.h"
 
@@ -30,9 +34,12 @@
 #include "object/C4ObjectCom.h"
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
+#include "script/C4ScriptHost.h"
 
-C4GameObjects::C4GameObjects(const C4Landscape &landscape, ClearPointersCallback clear_pointers)
-	: clear_pointers(std::move(clear_pointers)), Sectors(landscape)
+C4GameObjects::C4GameObjects(C4Landscape &landscape, const class C4MaterialMap &materials, class C4PXSSystem &particles,
+	              const struct C4SimulationClock &clock, C4AulScriptEngine &scripts, Lifecycle lifecycle)
+	: C4NotifyingObjectList(lifecycle.presentation), landscape(landscape), materials(materials), particles(particles), clock(clock),
+	  scripts(scripts), lifecycle(std::move(lifecycle)), Sectors(landscape)
 {
 	Default();
 }
@@ -48,6 +55,55 @@ void C4GameObjects::Default()
 	ResortPending = false;
 	LastUsedMarker = 0;
 	ForeObjects.Default();
+}
+
+void C4GameObjects::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4ValueNumbers * numbers)
+{
+	// "Object" section count
+	int32_t object_count = ObjectCount();
+	pComp->Value(mkNamingCountAdapt(object_count, "Object"));
+	if (pComp->isSerializer())
+	{
+		// skipping player objects would screw object counting in non-naming compilers
+		assert(!skip_player_objects || pComp->hasNaming());
+		// Decompile all objects in reverse order
+		for (C4ObjectLink *link = Last; link; link = link->Prev)
+		{
+			if (link->Obj->Status && (!skip_player_objects || !link->Obj->IsUserPlayerObject()))
+			{
+				pComp->Value(mkNamingAdapt(mkParAdapt(*link->Obj, numbers), "Object"));
+			}
+		}
+	}
+	else
+	{
+		// FIXME: Check that no PlayerObjects are loaded when skip_player_objects is true
+		// i.e. that loading and saving was done with the same flag.
+		// Remove previous data
+		Clear();
+		// Load objects, add them to the list.
+		for (int i = 0; i < object_count; i++)
+		{
+			try
+			{
+				auto obj = std::make_unique<C4Object>(*this);
+				pComp->Value(mkNamingAdapt(mkParAdapt(*obj, numbers), "Object"));
+				if (Add(obj.get(), stReverse)) obj.release();
+			}
+			catch (const StdCompiler::Exception &exception)
+			{
+				// Failsafe object loading: If an error occurs during object loading, just skip that object and load the next one
+				if (exception.Pos.empty())
+				{
+					LogF("ERROR: Object loading: %s", exception.Msg.c_str());
+				}
+				else
+				{
+					LogF("ERROR: Object loading(%s): %s", exception.Pos.c_str(), exception.Msg.c_str());
+				}
+			}
+		}
+	}
 }
 
 void C4GameObjects::Init()
@@ -92,6 +148,26 @@ bool C4GameObjects::Remove(C4Object *object)
 	return C4ObjectList::Remove(object);
 }
 
+void C4GameObjects::Deactivate(C4Object *object, bool clearPointers)
+{
+	object->ClearParticleLists();
+	Remove(object);
+	object->pSolidMaskData.reset();
+	object->Status = C4OS_INACTIVE;
+	lifecycle.presentation.RemoveLight(*object);
+	InactiveObjects.Add(object, stMain);
+
+	if (clearPointers)
+	{
+		object->ClearContentsAndContained();
+		lifecycle.clearPointers(object);
+	}
+	else
+	{
+		lifecycle.transferZones.ClearPointers(object);
+	}
+}
+
 // Shared by explicit activation and removal of an inactive object. Removal
 // must rejoin the main list without invoking OnSynchronized or updating graphics.
 void C4GameObjects::Reactivate(C4Object *object)
@@ -103,7 +179,17 @@ void C4GameObjects::Reactivate(C4Object *object)
 
 void C4GameObjects::ClearObjectReferences(C4Object *target)
 {
-	// AssignRemoval already cleared script values and object handles. Live
+	ForeObjects.ClearPointers(target);
+	if (target->handles.HasGeneration())
+	{
+		// Targeted messages release script values while the handle still resolves.
+		lifecycle.presentation.ClearMessages(*target);
+		target->handles.Invalidate();
+	}
+	for (auto *command = target->Command; command; command = command->Next)
+		command->cObj = nullptr;
+
+	// Removed objects have already released their script values and handles. Live
 	// objects, direct references and outstanding containment still need a sweep.
 	if (!target->Status && !target->mayHaveDirectReferences && !target->Contained && !target->Contents.First)
 		return;
@@ -238,10 +324,10 @@ void C4GameObjects::Synchronize()
 	UpdateSolidMasks();
 }
 
-C4Object *C4GameObjects::ObjectPointer(int32_t object_number)
+C4Object *C4GameObjects::ObjectPointer(int32_t object_number) const
 {
 	// Search own list
-	C4PropList *object = C4PropListNumbered::GetByNumber(object_number);
+	C4PropList *object = scripts.NumberedPropLists.GetByNumber(object_number);
 	if (object)
 	{
 		return object->GetObject();
@@ -249,7 +335,7 @@ C4Object *C4GameObjects::ObjectPointer(int32_t object_number)
 	return nullptr;
 }
 
-C4Object *C4GameObjects::SafeObjectPointer(int32_t object_number)
+C4Object *C4GameObjects::SafeObjectPointer(int32_t object_number) const
 {
 	C4Object *object = ObjectPointer(object_number);
 	if (object && !object->Status)
@@ -290,7 +376,7 @@ void C4GameObjects::DeleteList(C4ObjectList &list)
 	while (list.First)
 	{
 		auto *object = list.First->Obj;
-		if (object->Status) clear_pointers(object);
+		if (object->Status) lifecycle.clearPointers(object);
 		object->Status = C4OS_DELETED;
 		list.Remove(object);
 		delete object;
@@ -349,13 +435,13 @@ int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 	// Denumerate pointers
 	Denumerate(numbers);
 	// Update object enumeration index now, because calls like OnSynchronized might create objects
-	C4PropListNumbered::SetEnumerationIndex(max_object_number);
+	scripts.NumberedPropLists.SetEnumerationIndex(max_object_number);
 	// end faking and adjust object numbers
 	if (keep_inactive_objects)
 	{
 		InactiveObjects.Copy(inactiveObjectsCopy);
 		inactiveObjectsCopy.Clear();
-		C4PropListNumbered::UnshelveNumberedPropLists();
+		scripts.NumberedPropLists.UnshelveNumberedPropLists();
 	}
 
 	// Special checks:
@@ -415,7 +501,7 @@ int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 	}
 
 	{
-		C4DebugRecOff DBGRECOFF; // - script callbacks that would kill DebugRec-sync for runtime start
+		C4DebugRecOff DBGRECOFF(Sectors.Landscape.GetTrace()); // - script callbacks that would kill DebugRec-sync for runtime start
 		// Update graphics
 		UpdateGraphics(false);
 		// Update faces
@@ -460,12 +546,16 @@ void C4GameObjects::UpdateScriptPointers()
 
 C4Value C4GameObjects::GRBroadcast(const char *function_name, C4AulParSet *parameters, bool pass_error, bool reject_test)
 {
+	auto scope = scripts.Activate();
+	std::string function{function_name};
+	if (function.empty() || function.front() != '~') function.insert(0, 1, '~');
+
 	// Call objects first - scenario script might overwrite hostility, etc...
 	for (C4Object *object : *this)
 	{
 		if (object && (object->Category & (C4D_Goal | C4D_Rule | C4D_Environment)) && object->Status)
 		{
-			C4Value vResult = object->Call(function_name, parameters, pass_error);
+			C4Value vResult = object->Call(function.c_str(), parameters, pass_error);
 			// Rejection tests abort on first nonzero result
 			if (reject_test && !!vResult)
 			{
@@ -473,7 +563,7 @@ C4Value C4GameObjects::GRBroadcast(const char *function_name, C4AulParSet *param
 			}
 		}
 	}
-	return C4Value();
+	return scripts.GameScript.Call(function.c_str(), parameters, pass_error);
 }
 
 void C4GameObjects::UpdatePos(C4Object *object)
@@ -591,7 +681,7 @@ void C4GameObjects::ResortUnsorted()
 			if (!Add(object))
 			{
 				// readd failed: Better kill object to prevent leaking...
-				clear_pointers(object);
+				lifecycle.clearPointers(object);
 				delete object;
 			}
 		}

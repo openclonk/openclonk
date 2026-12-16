@@ -17,7 +17,7 @@
 
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
-#include "config/C4Config.h"
+#include "game/C4SimulationTrace.h"
 #include "object/C4Sector.h"
 
 #include "control/C4Record.h"
@@ -104,8 +104,8 @@ void C4LSectors::Add(C4Object *pObj, C4ObjectList *pMainList)
 	{
 		pSct->ObjectShapes.Add(pObj, C4ObjectList::stMain, pMainList);
 	}
-	if (C4Config::Active().General.DebugRec)
-		pObj->Area.DebugRec(pObj, 'A');
+	if (auto &trace = Landscape.GetTrace())
+		pObj->Area.DebugRec(trace, pObj, 'A');
 }
 
 void C4LSectors::Update(C4Object *pObj, C4ObjectList *pMainList)
@@ -146,8 +146,8 @@ void C4LSectors::Update(C4Object *pObj, C4ObjectList *pMainList)
 		}
 	// Update area
 	pObj->Area = NewArea;
-	if (C4Config::Active().General.DebugRec)
-		pObj->Area.DebugRec(pObj, 'U');
+	if (auto &trace = Landscape.GetTrace())
+		pObj->Area.DebugRec(trace, pObj, 'U');
 }
 
 void C4LSectors::Remove(C4Object *pObj)
@@ -180,8 +180,8 @@ void C4LSectors::Remove(C4Object *pObj)
 	// Remove from all sectors in shape area
 	for (pSct = pObj->Area.First(); pSct; pSct = pObj->Area.Next(pSct))
 		pSct->ObjectShapes.Remove(pObj);
-	if (C4Config::Active().General.DebugRec)
-		pObj->Area.DebugRec(pObj, 'R');
+	if (auto &trace = Landscape.GetTrace())
+		pObj->Area.DebugRec(trace, pObj, 'R');
 }
 
 void C4LSectors::AssertObjectNotInList(C4Object *pObj)
@@ -358,7 +358,7 @@ C4ObjectList *C4LArea::NextObjectShapes(C4ObjectList *pPrev, C4LSector **ppSct) 
 	return &(*ppSct)->ObjectShapes;
 }
 
-void C4LArea::DebugRec(class C4Object *pObj, char cMarker)
+void C4LArea::DebugRec(class C4SimulationTrace &trace, C4Object *pObj, char cMarker)
 {
 	C4RCArea rc;
 	rc.op = cMarker;
@@ -369,5 +369,5 @@ void C4LArea::DebugRec(class C4Object *pObj, char cMarker)
 	rc.yL = yL;
 	rc.dpitch = dpitch;
 	rc.out = !!pOut;
-	AddDbgRec(RCT_Area, &rc, sizeof(C4RCArea));
+	trace(RCT_Area, &rc, sizeof(C4RCArea));
 }

@@ -19,7 +19,8 @@
 
 #include "C4Include.h"
 #include "game/C4GameScript.h"
-#include "config/C4Config.h"
+#include "game/C4ObjectPresentation.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "object/C4Object.h"
@@ -39,7 +40,8 @@
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
 
-C4Object::C4Object()
+C4Object::C4Object(C4GameObjects &objects)
+	: C4PropListNumbered(objects.scripts.NumberedPropLists), gameObjects(objects), Contents(objects.lifecycle.presentation)
 {
 	FrontParticles = BackParticles = nullptr;
 	Default();
@@ -108,7 +110,7 @@ void C4Object::Default()
 	ClearParticleLists();
 }
 
-bool C4Object::Init(C4ObjectPresentation &presentation, const C4PlayerList &players, C4PropList *pDef, C4Object *pCreator,
+bool C4Object::Init(const C4PlayerList &players, C4PropList *pDef, C4Object *pCreator,
                     int32_t iOwner, C4ObjectInfo *pInfo,
                     int32_t nx, int32_t ny, int32_t nr,
                     C4Real nxdir, C4Real nydir, C4Real nrdir, int32_t iController)
@@ -182,7 +184,7 @@ bool C4Object::Init(C4ObjectPresentation &presentation, const C4PlayerList &play
 	UpdateFace(true);
 
 	// Initial audibility
-	presentation.InitAudibility(*this);
+	gameObjects.lifecycle.presentation.InitAudibility(*this);
 
 	// Initial OCF
 	SetOCF();
@@ -199,13 +201,13 @@ C4Object::~C4Object()
 
 #if defined(_DEBUG)
 	// debug: mustn't be listed in any list now
-	C4Game::Active().Objects.Sectors.AssertObjectNotInList(this);
+	gameObjects.Sectors.AssertObjectNotInList(this);
 #endif
 }
 
 void C4Object::ClearParticleLists()
 {
-	if (FrontParticles || BackParticles) C4Game::Active().Presentation.ReleaseParticles(*this);
+	if (FrontParticles || BackParticles) gameObjects.lifecycle.presentation.ReleaseParticles(*this);
 }
 
 // Start removing the object and do all the callbacks; See also FinishRemoval
@@ -229,7 +231,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	RemovalDelay = 2;
 
 	// Debugging
-	if (C4Config::Active().General.DebugRec)
+	if (auto &trace = gameObjects.landscape.GetTrace())
 	{
 		C4RCCreateObj rc;
 		memset(&rc, '\0', sizeof(rc));
@@ -243,7 +245,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 		rc.x = GetX();
 		rc.y = GetY();
 		rc.ownr = Owner;
-		AddDbgRec(RCT_DsObj, &rc, sizeof(rc));
+		trace(RCT_DsObj, &rc, sizeof(rc));
 	}
 
 	// Destruction call notification for container
@@ -272,7 +274,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	if (Status == C4OS_INACTIVE)
 	{
 		// Object was inactive: activate first, then delete
-		C4Game::Active().Objects.Reactivate(this);
+		gameObjects.Reactivate(this);
 	}
 
 	Status = C4OS_DELETED;
@@ -311,7 +313,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	Info = nullptr;
 	// Object system operation
 	ClearRefs();
-	C4Game::Active().ClearPointers(this);
+	gameObjects.lifecycle.clearPointers(this);
 	ClearCommands();
 	pSolidMaskData.reset();
 	SolidMask.Wdt = 0;
@@ -347,18 +349,18 @@ void C4Object::UpdateShape(bool bUpdateVertices)
 bool C4Object::ExecLife()
 {
 	// Breathing
-	if (!C4Game::Active().Clock.iTick5)
+	if (!gameObjects.clock.iTick5)
 		if (Alive && !Def->NoBreath)
 		{
 			// Supply check
 			bool Breathe=false;
 			// Forcefields are breathable.
-			if (GBackMat(GetX(), GetY()+Shape.GetY()/2)==MVehic)
+			if (gameObjects.landscape.GetMat(GetX(), GetY()+Shape.GetY()/2) == gameObjects.materials.System.vehicle)
 				{ Breathe=true; }
 			else if (GetPropertyInt(P_BreatheWater))
-				{ if (GBackMat(GetX(), GetY())==MWater) Breathe=true; }
+				{ if (gameObjects.landscape.GetMat(GetX(), GetY()) == gameObjects.materials.System.water) Breathe=true; }
 			else
-				{ if (!GBackSemiSolid(GetX(), GetY()+Shape.GetY()/2)) Breathe=true; }
+				{ if (!DensitySemiSolid(gameObjects.landscape.GetDensity(GetX(), GetY()+Shape.GetY()/2))) Breathe=true; }
 			if (Contained) Breathe=true;
 			// No supply
 			if (!Breathe)
@@ -377,24 +379,24 @@ bool C4Object::ExecLife()
 		}
 
 	// Corrosion energy loss
-	if (!C4Game::Active().Clock.iTick10)
+	if (!gameObjects.clock.iTick10)
 		if (Alive)
 			if (InMat!=MNone)
-				if (C4Game::Active().MaterialMap.Map[InMat].Corrosive)
+				if (gameObjects.materials.Map[InMat].Corrosive)
 					if (!GetPropertyInt(P_CorrosionResist))
-						DoEnergy(-C4Game::Active().MaterialMap.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
+						DoEnergy(-gameObjects.materials.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
 
 	// InMat incineration
-	if (!C4Game::Active().Clock.iTick10)
+	if (!gameObjects.clock.iTick10)
 		if (InMat!=MNone)
-			if (C4Game::Active().MaterialMap.Map[InMat].Incendiary)
+			if (gameObjects.materials.Map[InMat].Incendiary)
 				if (GetPropertyInt(P_ContactIncinerate) > 0 || GetPropertyBool(P_MaterialIncinerate) > 0)
 				{
 					Call(PSF_OnInIncendiaryMaterial, &C4AulParSet());
 				}
 
 	// birthday
-	if (!C4Game::Active().Clock.iTick255)
+	if (!gameObjects.clock.iTick255)
 		if (Alive)
 			if (Info)
 			{
@@ -404,7 +406,7 @@ bool C4Object::ExecLife()
 
 				if (Info->Age != iNewAge && Info->Age)
 				{
-					C4Game::Active().Presentation.ShowBirthday(*this, Info->TotalPlayingTime / 3600 / 5);
+					gameObjects.lifecycle.presentation.ShowBirthday(*this, Info->TotalPlayingTime / 3600 / 5);
 				}
 
 				Info->Age = iNewAge;
@@ -417,7 +419,7 @@ bool C4Object::ExecLife()
 
 void C4Object::Execute()
 {
-	if (C4Config::Active().General.DebugRec)
+	if (auto &trace = gameObjects.landscape.GetTrace())
 	{
 		// record debug
 		C4RCExecObj rc;
@@ -425,7 +427,7 @@ void C4Object::Execute()
 		rc.fx=fix_x;
 		rc.fy=fix_y;
 		rc.fr=fix_r;
-		AddDbgRec(RCT_ExecObj, &rc, sizeof(rc));
+		trace(RCT_ExecObj, &rc, sizeof(rc));
 	}
 	// OCF
 	UpdateOCF();
@@ -500,7 +502,7 @@ void C4Object::AssignDeath(bool fForced)
 	// Now, it is done for every crew member)
 	if(pPlr)
 		if(!pPlr->Crew.ObjectCount())
-			C4Game::Active().GRBroadcast(PSF_RelaunchPlayer,
+			gameObjects.GRBroadcast(PSF_RelaunchPlayer,
 			                   &C4AulParSet(Owner, iDeathCausingPlayer, Status ? this : nullptr));
 	if (pInfo)
 		pInfo->HasDied = false;
@@ -547,11 +549,11 @@ bool C4Object::ChangeDef(C4ID idNew)
 	SetOCF();
 	// Any effect callbacks to this object might need to reinitialize their target functions
 	// This is ugly, because every effect there is must be updated...
-	if (C4AulScriptEngine::Active().pGlobalEffects)
-		C4AulScriptEngine::Active().pGlobalEffects->OnObjectChangedDef(this);
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
-		C4AulScriptEngine::Active().GameScript.pScenarioEffects->OnObjectChangedDef(this);
-	for (C4Object *obj : C4Game::Active().Objects)
+	if (gameObjects.scripts.pGlobalEffects)
+		gameObjects.scripts.pGlobalEffects->OnObjectChangedDef(this);
+	if (gameObjects.scripts.GameScript.pScenarioEffects)
+		gameObjects.scripts.GameScript.pScenarioEffects->OnObjectChangedDef(this);
+	for (C4Object *obj : gameObjects)
 		if (obj->pEffects) obj->pEffects->OnObjectChangedDef(this);
 	// Containment (no Entrance)
 	if (pContainer) Enter(pContainer,false);
@@ -984,7 +986,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if (!BlitMode) BlitMode = Def->BlitMode;
 
 		// object needs to be resorted? May happen if there's unsorted objects in savegame
-		if (Unsorted) C4Game::Active().Objects.ResortPending = true;
+		if (Unsorted) gameObjects.ResortPending = true;
 
 		ResetRenderInterpolation();
 	}
@@ -995,17 +997,17 @@ void C4Object::Denumerate(C4ValueNumbers * numbers)
 {
 	C4PropList::Denumerate(numbers);
 	// Standard enumerated pointers
-	Contained.DenumeratePointers();
-	Action.Target.DenumeratePointers();
-	Action.Target2.DenumeratePointers();
-	Layer.DenumeratePointers();
+	Contained.DenumeratePointers(gameObjects);
+	Action.Target.DenumeratePointers(gameObjects);
+	Action.Target2.DenumeratePointers(gameObjects);
+	Layer.DenumeratePointers(gameObjects);
 
 	// Post-compile object list
-	Contents.DenumeratePointers();
+	Contents.DenumeratePointers(gameObjects);
 
 	// Commands
 	for (C4Command *pCom=Command; pCom; pCom=pCom->Next)
-		pCom->Denumerate(numbers);
+		pCom->Denumerate(numbers, gameObjects);
 
 	// effects
 	if (pEffects) pEffects->Denumerate(numbers);
@@ -1013,10 +1015,10 @@ void C4Object::Denumerate(C4ValueNumbers * numbers)
 	// gfx overlays
 	if (pGfxOverlay)
 		for (C4GraphicsOverlay *pGfxOvrl = pGfxOverlay; pGfxOvrl; pGfxOvrl = pGfxOvrl->GetNext())
-			pGfxOvrl->DenumeratePointers();
+			pGfxOvrl->DenumeratePointers(gameObjects);
 
 	// mesh instance
-	if (pMeshInstance) pMeshInstance->DenumeratePointers();
+	if (pMeshInstance) pMeshInstance->DenumeratePointers(gameObjects);
 }
 
 bool C4Object::ValidateOwner(const C4PlayerList &players)
@@ -1111,7 +1113,7 @@ void C4Object::Resort()
 {
 	// Flag resort
 	Unsorted=true;
-	C4Game::Active().Objects.ResortPending = true;
+	gameObjects.ResortPending = true;
 	// Must not immediately resort - link change/removal would crash Game::ExecObjects
 }
 
@@ -1191,7 +1193,7 @@ void C4Object::UnSelect()
 bool C4Object::StatusActivate()
 {
 	// readd to main list
-	C4Game::Active().Objects.Reactivate(this);
+	gameObjects.Reactivate(this);
 	// update some values
 	UpdateGraphics(false);
 	UpdateFace(true);
@@ -1204,28 +1206,7 @@ bool C4Object::StatusActivate()
 
 bool C4Object::StatusDeactivate(bool fClearPointers)
 {
-	// clear particles
-	ClearParticleLists();
-
-	// put into inactive list
-	C4Game::Active().Objects.Remove(this);
-	pSolidMaskData.reset();
-	Status = C4OS_INACTIVE;
-	C4Game::Active().Presentation.RemoveLight(*this);
-	C4Game::Active().Objects.InactiveObjects.Add(this, C4ObjectList::stMain);
-	// if desired, clear game pointers
-	if (fClearPointers)
-	{
-		// in this case, the object must also exit any container, and any contained objects must be exited
-		ClearContentsAndContained();
-		C4Game::Active().ClearPointers(this);
-	}
-	else
-	{
-		// always clear transfer
-		C4Game::Active().TransferZones.ClearPointers(this);
-	}
-	// done, success
+	gameObjects.Deactivate(this, fClearPointers);
 	return true;
 }
 

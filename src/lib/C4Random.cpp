@@ -24,18 +24,63 @@
 
 #include <pcg/pcg_random.hpp>
 
-int RandomCount = 0;
-static RandomRecorder recorder = nullptr;
-
-void SetRandomRecorder(RandomRecorder callback)
+struct C4RandomStream::State
 {
-	recorder = callback;
+	pcg32 generator;
+};
+
+C4RandomStream::C4RandomStream() : state(std::make_unique<State>()) {}
+C4RandomStream::~C4RandomStream() = default;
+
+void C4RandomStream::Seed(uint64_t seed)
+{
+	state->generator.seed(seed);
+	count = 0;
 }
 
-static void CountRandomDraw(uint32_t range, uint32_t value)
+uint32_t C4RandomStream::Draw(uint32_t range)
 {
-	++RandomCount;
-	if (recorder) recorder(RandomCount, range, value);
+	if (!range) return 0;
+	const uint32_t value = state->generator(range);
+	++count;
+	if (recorder) recorder(count, range, value);
+	return value;
+}
+
+uint64_t C4RandomStream::Fingerprint() const
+{
+	auto copy = state->generator;
+	const uint64_t high = copy();
+	return (high << 32) | copy();
+}
+
+static C4RandomStream *gameStream = nullptr;
+
+C4RandomStream &SynchronizedRandom()
+{
+	if (gameStream) return *gameStream;
+	static C4RandomStream fallback;
+	return fallback;
+}
+
+C4RandomScope::C4RandomScope(C4RandomStream &stream) : previous(gameStream)
+{
+	gameStream = &stream;
+}
+
+C4RandomScope::~C4RandomScope()
+{
+	gameStream = previous;
+}
+
+void FixedRandom(uint64_t seed)
+{
+	SynchronizedRandom().Seed(seed);
+}
+
+uint32_t Random(uint32_t range)
+{
+	return SynchronizedRandom().Draw(range);
 }
 
 static pcg32 SeededRng()
@@ -44,35 +89,7 @@ static pcg32 SeededRng()
 	return pcg32(seed_source);
 }
 
-static pcg32 RandomRng, UnsyncedRandomRng = SeededRng();
-
-uint64_t RandomFingerprint()
-{
-	auto copy = RandomRng;
-	const uint64_t high = copy();
-	return (high << 32) | copy();
-}
-
-void FixedRandom(uint64_t seed)
-{
-	RandomRng.seed(seed);
-	RandomCount = 0;
-}
-
-uint32_t Random()
-{
-	uint32_t result = RandomRng();
-	CountRandomDraw(UINT32_MAX, result);
-	return result;
-}
-
-uint32_t Random(uint32_t iRange)
-{
-	if (!iRange) return 0u;
-	uint32_t result = RandomRng(iRange);
-	CountRandomDraw(iRange, result);
-	return result;
-}
+static pcg32 UnsyncedRandomRng = SeededRng();
 
 uint32_t UnsyncedRandom()
 {

@@ -3,18 +3,27 @@
 #include "game/C4Simulation.h"
 
 #include "lib/C4Stat.h"
+#include "landscape/C4Scenario.h"
 #include "object/C4Object.h"
 #include "script/C4Effect.h"
 
-C4Simulation::C4Simulation(C4GameParameters &parameters, C4PlayerHost &host,
-	             C4GameObjects::ClearPointersCallback clear_pointers)
-	: Objects(Landscape, std::move(clear_pointers)), Players(Objects, parameters, host)
+C4Simulation::C4Simulation(C4GameParameters &parameters, C4PlayerHost &host, C4Scenario &scenario,
+	             C4AulScriptEngine &scripts,
+	             C4GameObjects::Lifecycle lifecycle)
+	: Scripts(scripts), MaterialMap(scripts, &PXS), Landscape({MaterialMap, TextureMap, MassMover, PXS, scenario.Game.Realism, RandomStream, Trace}),
+	  Objects(Landscape, MaterialMap, PXS, Clock, scripts, std::move(lifecycle)),
+	  Players({Objects, Definitions, Landscape, scenario, Clock}, parameters, host)
 {
-	MaterialMap.pPXS = &PXS;
 }
 
-void C4Simulation::Step(C4AulScriptEngine &scripts, const C4SWeather &weather, const Hooks &hooks)
+void C4Simulation::Step(const C4SWeather &weather, const Hooks &hooks)
 {
+	// Legacy callbacks must see this world even when another was constructed last.
+	auto scope = Scripts.Activate();
+	auto materials = MaterialMap.Activate();
+	auto textures = TextureMap.Activate();
+	auto terrain = Landscape.Activate();
+	C4RandomScope randomScope(RandomStream);
 	if (hooks.recordBlock) hooks.recordBlock("Ticks");
 	Clock.Advance();
 	if (hooks.frameStarted) hooks.frameStarted();
@@ -26,8 +35,8 @@ void C4Simulation::Step(C4AulScriptEngine &scripts, const C4SWeather &weather, c
 
 	if (hooks.recordBlock) hooks.recordBlock("GEEx\0");
 	C4ST_STARTNEW(effects, "C4Game::Execute pGlobalEffects->Execute")
-	C4Effect::Execute(&scripts.pGlobalEffects);
-	C4Effect::Execute(&scripts.GameScript.pScenarioEffects);
+	C4Effect::Execute(&Scripts.pGlobalEffects);
+	C4Effect::Execute(&Scripts.GameScript.pScenarioEffects);
 	C4ST_STOP(effects)
 
 	if (hooks.recordBlock) hooks.recordBlock("PXSEx");
@@ -37,18 +46,18 @@ void C4Simulation::Step(C4AulScriptEngine &scripts, const C4SWeather &weather, c
 
 	if (hooks.recordBlock) hooks.recordBlock("MMvEx");
 	C4ST_STARTNEW(movers, "C4Game::Execute MassMover.Execute")
-	MassMover.Execute();
+	MassMover.Execute(Landscape, MaterialMap);
 	C4ST_STOP(movers)
 
 	if (hooks.recordBlock) hooks.recordBlock("WtrEx");
 	C4ST_STARTNEW(weatherStat, "C4Game::Execute Weather.Execute")
-	if (Weather.Execute(Clock, weather) && hooks.seasonChanged)
+	if (Weather.Execute(Clock, weather, RandomStream) && hooks.seasonChanged)
 		hooks.seasonChanged(Weather);
 	C4ST_STOP(weatherStat)
 
 	if (hooks.recordBlock) hooks.recordBlock("LdsEx");
 	C4ST_STARTNEW(landscape, "C4Game::Execute Landscape.Execute")
-	Landscape.Execute();
+	Landscape.Execute(Clock, Weather);
 	C4ST_STOP(landscape)
 
 	if (hooks.recordBlock) hooks.recordBlock("PlrEx");

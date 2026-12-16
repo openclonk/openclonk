@@ -36,7 +36,7 @@ public:
 	C4Object* GetObject() { return Object; }
 
 	void CompileFunc(StdCompiler* pComp, StdMeshInstance::AttachedMesh* attach) override;
-	void DenumeratePointers(StdMeshInstance::AttachedMesh* attach) override;
+	void DenumeratePointers(StdMeshInstance::AttachedMesh* attach, const C4GameObjects &objects) override;
 	bool ClearPointers(C4Object* pObj) override;
 	bool GetRenderProperties(uint32_t& mod_clr, uint32_t& blit_mode, uint32_t& player_clr) const override;
 };

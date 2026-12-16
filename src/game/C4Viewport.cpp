@@ -234,13 +234,13 @@ void C4Viewport::DrawMenu(C4TargetFacet &cgo0)
 		}
 	}
 	// Player menu
-	if (player && player->Menu.IsActive())
+	if (player && player->HasActiveMenu())
 	{
 		if (ResetMenuPositions)
 		{
-			player->Menu.ResetLocation();
+			player->Menu->ResetLocation();
 		}
-		player->Menu.Draw(cgo);
+		player->Menu->Draw(cgo);
 	}
 	// Fullscreen menu
 	if (C4Application::Instance().FullScreen.MainMenu && C4Application::Instance().FullScreen.MainMenu->IsActive())
@@ -1080,7 +1080,7 @@ bool C4Viewport::IsViewportMenu(class C4Menu *menu)
 		return true;
 	}
 	// Player menu
-	if (player && player->Menu.IsActive() && &(player->Menu) == menu)
+	if (player && player->HasActiveMenu() && player->Menu.get() == menu)
 	{
 		return true;
 	}

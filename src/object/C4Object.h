@@ -131,12 +131,13 @@ public:
 		void SnapRotation(float r) { prev_r = r; }
 	};
 private:
+	class C4GameObjects &gameObjects;
 	void UpdateInMat();
 	void Splash();
 	void RemoveSolidMask(bool fBackupAttachment); // Remove solid mask data, if existing
 	void MovementDigFreeTargetArea(); // Dig the area free, according to action data
 public:
-	C4Object();
+	explicit C4Object(class C4GameObjects &objects);
 	~C4Object() override;
 
 	// --- Hot simulation header (read in CrossCheck / FindObjects / Execute loops) ---
@@ -265,7 +266,7 @@ public:
 	void DrawPicture(C4Facet &cgo, bool fSelected=false, C4DrawTransform* transform=nullptr);
 	void Picture2Facet(C4FacetSurface &cgo); // set picture to facet, or create facet in current size and draw if specific states are being needed
 	void Default();
-	bool Init(class C4ObjectPresentation &presentation, const C4PlayerList &players, C4PropList *ndef, C4Object *pCreator,
+	bool Init(const C4PlayerList &players, C4PropList *ndef, C4Object *pCreator,
 	          int32_t owner, C4ObjectInfo *info,
 	          int32_t nx, int32_t ny, int32_t nr,
 	          C4Real nxdir, C4Real nydir, C4Real nrdir, int32_t iController);
@@ -350,6 +351,7 @@ public:
 	inline int32_t Top() const { return GetY()+Shape.y-addtop(); } // top border of shape (+build-top)
 	inline int32_t Width() const { return Shape.Wdt; } // width of shape
 	inline int32_t Height() const { return Shape.Hgt+addtop(); } // height of shape (+build-top)
+	const class C4Landscape &GetLandscape() const;
 	inline int32_t GetX() const { return fixtoi(fix_x); }
 	inline int32_t GetY() const { return fixtoi(fix_y); }
 	inline int32_t GetR() const { return fixtoi(fix_r); }

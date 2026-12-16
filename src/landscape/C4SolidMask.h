@@ -39,9 +39,9 @@ protected:
 
 	C4TargetRect MaskPutRect; // absolute bounding screen rect at which the mask is put - tx and ty are offsets within pSolidMask (for rects outside the landscape)
 
-	std::unique_ptr<uint8_t[]> pSolidMaskMatBuff; // material replaced by this solidmask. MCVehic if no solid mask data at this position OR another solidmask was already present during put (independent of MaskMaterial)
+	std::unique_ptr<uint8_t[]> pSolidMaskMatBuff; // material replaced by this solidmask. Vehicle pixel if no solid mask data at this position OR another solidmask was already present during put (independent of MaskMaterial)
 
-	uint8_t MaskMaterial; // Either MCVehicle or MCHalfVehicle
+	uint8_t MaskMaterial; // Full or one-way vehicle pixel
 
 	C4Object *pForObject;
 
@@ -66,13 +66,11 @@ protected:
 	friend class C4Landscape;
 	friend class DensityProvider;
 
-public:
-	// Linked list of all solidmasks
-	static C4SolidMask * First;
-	static C4SolidMask * Last;
-	C4SolidMask * Prev;
-	C4SolidMask * Next;
+	class C4Landscape &land;
+	const struct C4SystemMaterials &systemMaterials;
+	C4SolidMask *Prev, *Next;
 
+public:
 	void Put(bool fCauseInstability, C4TargetRect *pClipRect, bool fRestoreAttachment);    // put mask to landscape
 	void Remove(bool fBackupAttachment); // remove mask from landscape
 	void Draw(C4TargetFacet &cgo);           // draw the solidmask (dbg display)
@@ -80,14 +78,6 @@ public:
 	bool IsPut() { return MaskPut; }
 	C4SolidMask(C4Object *pForObject);  // ctor
 	~C4SolidMask(); // dtor
-
-	static bool CheckConsistency();
-	static void RemoveSolidMasks();
-	static void PutSolidMasks();
-#ifdef OC_PLATFORM_WEB
-	static void RemoveSolidMasks(const C4Rect &where);
-	static void PutSolidMasks(const C4Rect &where);
-#endif
 
 	static std::unique_ptr<CSurface8> LoadMaskFromFile(class C4Group &hGroup, const char *szFilename);
 

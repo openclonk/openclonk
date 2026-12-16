@@ -20,7 +20,8 @@
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
-#include "game/C4Game.h"
+#include "object/C4GameObjects.h"
+#include "game/C4SimulationClock.h"
 #include "object/C4Object.h"
 
 #include "game/C4Physics.h"
@@ -46,12 +47,12 @@ void GrabLost(C4Object *cObj, C4Object *prev_target)
 		}
 }
 
-static void DoGravity(C4Object *cobj)
+static void DoGravity(C4Object *cobj, const C4Landscape &landscape)
 {
 	// Floatation in liquids
 	if (cobj->InLiquid && cobj->Def->Float)
 	{
-		cobj->ydir-=GravAccel * C4REAL100(80);
+		cobj->ydir-=landscape.GetGravity() * C4REAL100(80);
 		if (cobj->ydir<C4REAL100(-160)) cobj->ydir=C4REAL100(-160);
 		if (cobj->xdir<-FloatFriction) cobj->xdir+=FloatFriction;
 		if (cobj->xdir>+FloatFriction) cobj->xdir-=FloatFriction;
@@ -61,7 +62,8 @@ static void DoGravity(C4Object *cobj)
 		// Check both for no liquid one and two pixels above the surface, because the object could
 		// skip one pixel as its speed can be more than 100.
 		int32_t y_float = cobj->GetY() - 1 + cobj->Def->Float * cobj->GetCon() / FullCon;
-		if (!GBackLiquid(cobj->GetX(), y_float - 1) || !GBackLiquid(cobj->GetX(), y_float - 2))
+		if (!DensityLiquid(landscape.GetDensity(cobj->GetX(), y_float - 1)) ||
+		    !DensityLiquid(landscape.GetDensity(cobj->GetX(), y_float - 2)))
 			if (cobj->ydir < 0)
 			{
 				// Reduce the upwards speed and set to zero for small values to prevent fluctuations.
@@ -72,14 +74,14 @@ static void DoGravity(C4Object *cobj)
 	}
 	// Free fall gravity
 	else if (~cobj->Category & C4D_StaticBack)
-		cobj->ydir+=GravAccel;
+		cobj->ydir+=landscape.GetGravity();
 }
 
-bool ReduceLineSegments(C4Shape &rShape, bool fAlternate)
+static bool ReduceLineSegments(const C4Landscape &land, C4Shape &rShape, bool fAlternate)
 {
 	// try if line could go by a path directly when skipping on evertex. If fAlternate is true, try by skipping two vertices
 	for (int32_t cnt=0; cnt+2+fAlternate<rShape.VtxNum; cnt++)
-		if (PathFree(rShape.VtxX(cnt),rShape.VtxY(cnt),
+		if (PathFree(land, rShape.VtxX(cnt),rShape.VtxY(cnt),
 		             rShape.VtxX(cnt+2+fAlternate),rShape.VtxY(cnt+2+fAlternate)))
 		{
 			if (fAlternate) rShape.RemoveVertex(cnt+2);
@@ -397,7 +399,7 @@ void C4Object::NoAttachAction()
 	// Inactive objects, simple mobile natural gravity
 	else
 	{
-		DoGravity(this);
+		DoGravity(this, gameObjects.landscape);
 		Mobile=true;
 	}
 }
@@ -439,7 +441,7 @@ void C4Object::ContactAction()
 			break;
 		case DFA_SWIM:
 			// Try corner scale out
-			if (!GBackSemiSolid(GetX(),GetY()-1+Def->Float*Con/FullCon-1))
+			if (!DensitySemiSolid(gameObjects.landscape.GetDensity(GetX(), GetY()-1+Def->Float*Con/FullCon-1)))
 				if (ObjectActionCornerScale(this)) return;
 			break;
 		}
@@ -509,7 +511,7 @@ void C4Object::ContactAction()
 			return;
 		case DFA_SWIM:
 			// Only scale if swimming at the surface
-			if (!GBackSemiSolid(GetX(),GetY()-1+Def->Float*Con/FullCon-1))
+			if (!DensitySemiSolid(gameObjects.landscape.GetDensity(GetX(), GetY()-1+Def->Float*Con/FullCon-1)))
 			{
 				// Try scale, only if swimming at the surface.
 				if (ComDirLike(Action.ComDir, COMD_Left))
@@ -563,7 +565,7 @@ void C4Object::ContactAction()
 			return;
 		case DFA_SWIM:
 			// Only scale if swimming at the surface
-			if (!GBackSemiSolid(GetX(),GetY()-1+Def->Float*Con/FullCon-1))
+			if (!DensitySemiSolid(gameObjects.landscape.GetDensity(GetX(), GetY()-1+Def->Float*Con/FullCon-1)))
 			{
 				// Try scale
 				if (ComDirLike(Action.ComDir, COMD_Right))
@@ -656,7 +658,7 @@ void C4Object::ExecAction()
 	if (!pActionDef)
 	{
 		Action.t_attach = CNAT_None;
-		if (Mobile) DoGravity(this);
+		if (Mobile) DoGravity(this, gameObjects.landscape);
 		return;
 	}
 
@@ -766,7 +768,7 @@ void C4Object::ExecAction()
 	case DFA_SCALE:
 	{
 		int ComDir = Action.ComDir;
-		if (Shape.CheckScaleToWalk(GetX(), GetY()))
+		if (Shape.CheckScaleToWalk(GetLandscape(), GetX(), GetY()))
 		{
 			ObjectActionWalk(this);
 			return;
@@ -839,7 +841,7 @@ void C4Object::ExecAction()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_FLIGHT:
 		// Contained: fall out (one try only)
-		if (!C4Game::Active().Clock.iTick10)
+		if (!gameObjects.clock.iTick10)
 			if (Contained)
 			{
 				StopActionDelayCommand(this);
@@ -857,7 +859,7 @@ void C4Object::ExecAction()
 		}
 
 		// Gravity/mobile
-		DoGravity(this);
+		DoGravity(this, gameObjects.landscape);
 		Mobile=true;
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -865,10 +867,10 @@ void C4Object::ExecAction()
 	{
 		int32_t smpx = GetX(), smpy = GetY();
 		bool fAttachOK = false;
-		if (Action.t_attach & CNAT_Bottom && Shape.Attach(smpx,smpy,CNAT_Bottom)) fAttachOK = true;
-		else if (Action.t_attach & CNAT_Left && Shape.Attach(smpx,smpy,CNAT_Left)) { fAttachOK = true; }
-		else if (Action.t_attach & CNAT_Right && Shape.Attach(smpx,smpy,CNAT_Right)) { fAttachOK = true; }
-		else if (Action.t_attach & CNAT_Top && Shape.Attach(smpx,smpy,CNAT_Top)) fAttachOK = true;
+		if (Action.t_attach & CNAT_Bottom && Shape.Attach(GetLandscape(), smpx,smpy,CNAT_Bottom)) fAttachOK = true;
+		else if (Action.t_attach & CNAT_Left && Shape.Attach(GetLandscape(), smpx,smpy,CNAT_Left)) { fAttachOK = true; }
+		else if (Action.t_attach & CNAT_Right && Shape.Attach(GetLandscape(), smpx,smpy,CNAT_Right)) { fAttachOK = true; }
+		else if (Action.t_attach & CNAT_Top && Shape.Attach(GetLandscape(), smpx,smpy,CNAT_Top)) fAttachOK = true;
 		if (!fAttachOK)
 			{ ObjectComStopDig(this); return; }
 		iPhaseAdvance=fixtoi(itofix(40)*limit);
@@ -905,7 +907,7 @@ void C4Object::ExecAction()
 		if (!InLiquid)
 		{
 			// Just above liquid: move down
-			if (GBackLiquid(GetX(),GetY()+1+Def->Float*Con/FullCon-1)) ydir=+accel;
+			if (DensityLiquid(gameObjects.landscape.GetDensity(GetX(), GetY()+1+Def->Float*Con/FullCon-1))) ydir=+accel;
 			// Free fall: walk
 			else { ObjectActionWalk(this); return; }
 		}
@@ -917,7 +919,7 @@ void C4Object::ExecAction()
 			xdir = Clamp(xdir, -limit, limit);
 		}
 		// Surface dir bound
-		if (!GBackLiquid(GetX(),GetY()-1+Def->Float*Con/FullCon-1)) if (ydir<0) ydir=0;
+		if (!DensityLiquid(gameObjects.landscape.GetDensity(GetX(), GetY()-1+Def->Float*Con/FullCon-1))) if (ydir<0) ydir=0;
 		// Dir, Phase, Attach
 		if (xdir<0) SetDir(DIR_Left);
 		if (xdir>0) SetDir(DIR_Right);
@@ -957,7 +959,7 @@ void C4Object::ExecAction()
 		iPushRange = iPushDistance + 10;
 		int32_t sax,say,sawdt,sahgt;
 		Action.Target->GetArea(sax,say,sawdt,sahgt);
-		C4Landscape::Active().Nearest(GetX(), GetY(), sax, say);
+		gameObjects.landscape.Nearest(GetX(), GetY(), sax, say);
 		// Object lost
 		if (!Inside(GetX()-sax,-iPushRange,sawdt-1+iPushRange)
 		    || !Inside(GetY()-say,-iPushRange,sahgt-1+iPushRange))
@@ -1022,7 +1024,7 @@ void C4Object::ExecAction()
 		if (Action.ComDir==COMD_Right) fMove = +fWalk;
 		if (Action.ComDir==COMD_Left) fMove = -fWalk;
 
-		iTXDir = fMove + fWalk * Clamp<int32_t>(C4Landscape::Active().XAxis.Delta(Action.Target->GetX(), iPullX),-10,+10) / 10;
+		iTXDir = fMove + fWalk * Clamp<int32_t>(gameObjects.landscape.XAxis.Delta(Action.Target->GetX(), iPullX),-10,+10) / 10;
 
 		// Push object
 		if (!Action.Target->Push(iTXDir,accel,false))
@@ -1043,7 +1045,7 @@ void C4Object::ExecAction()
 		iPushDistance = std::max(Shape.Wdt/2-8,0);
 		iPushRange = iPushDistance + 20;
 		Action.Target->GetArea(sax,say,sawdt,sahgt);
-		C4Landscape::Active().Nearest(GetX(), GetY(), sax, say);
+		gameObjects.landscape.Nearest(GetX(), GetY(), sax, say);
 		// Object lost
 		if (!Inside(GetX()-sax,-iPushRange,sawdt-1+iPushRange)
 		    || !Inside(GetY()-say,-iPushRange,sahgt-1+iPushRange))
@@ -1061,7 +1063,7 @@ void C4Object::ExecAction()
 		}
 
 		// Move to pulling position
-		xdir = fMove + fWalk * Clamp<int32_t>(C4Landscape::Active().XAxis.Delta(GetX(), iTargetX),-10,+10) / 10;
+		xdir = fMove + fWalk * Clamp<int32_t>(gameObjects.landscape.XAxis.Delta(GetX(), iTargetX),-10,+10) / 10;
 
 		// Phase by XDir
 		iPhaseAdvance=0;
@@ -1081,7 +1083,7 @@ void C4Object::ExecAction()
 		switch (Action.ComDir)
 		{
 		case COMD_Up:   tydir=-lftspeed; break;
-		case COMD_Stop: tydir=-GravAccel; break;
+		case COMD_Stop: tydir=-gameObjects.landscape.GetGravity(); break;
 		case COMD_Down: tydir=+lftspeed; break;
 		}
 		// Lift object
@@ -1093,7 +1095,7 @@ void C4Object::ExecAction()
 				if (Action.ComDir==COMD_Up)
 					Call(PSF_LiftTop);
 		// General
-		DoGravity(this);
+		DoGravity(this, gameObjects.landscape);
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_FLOAT:
@@ -1223,7 +1225,7 @@ void C4Object::ExecAction()
 				iConnectY1 += lineAttach->GetItem(1).getInt();
 			}
 			// Keep line vertices in one continuous image for drawing and length.
-			const auto &land = C4Landscape::Active();
+			const auto &land = gameObjects.landscape;
 			if (land.Wraps())
 			{
 				for (int i = 1; i < Shape.VtxNum; ++i)
@@ -1238,7 +1240,7 @@ void C4Object::ExecAction()
 			{
 				// Regular wrapping line
 				if (Def->LineIntersect == 0)
-					if (!Shape.LineConnect(iConnectX1,iConnectY1,0,+1,
+					if (!Shape.LineConnect(GetLandscape(), iConnectX1,iConnectY1,0,+1,
 											Shape.VtxX(0),Shape.VtxY(0))) fBroke=true;
 				// No-intersection line
 				if (Def->LineIntersect == 1)
@@ -1265,7 +1267,7 @@ void C4Object::ExecAction()
 			{
 				// Regular wrapping line
 				if (Def->LineIntersect == 0)
-					if (!Shape.LineConnect(iConnectX2,iConnectY2,Shape.VtxNum-1,-1,
+					if (!Shape.LineConnect(GetLandscape(), iConnectX2,iConnectY2,Shape.VtxNum-1,-1,
 											Shape.VtxX(Shape.VtxNum-1),Shape.VtxY(Shape.VtxNum-1))) fBroke=true;
 				// No-intersection line
 				if (Def->LineIntersect == 1)
@@ -1283,8 +1285,8 @@ void C4Object::ExecAction()
 			}
 
 			// Reduce line segments
-			if (!C4Game::Active().Clock.iTick35)
-				if (ReduceLineSegments(Shape, !C4Game::Active().Clock.iTick2))
+			if (!gameObjects.clock.iTick35)
+				if (ReduceLineSegments(GetLandscape(), Shape, !gameObjects.clock.iTick2))
 					fLineChange = true;
 					
 			// Line change callback
@@ -1302,7 +1304,7 @@ void C4Object::ExecAction()
 		}
 		// Free gravity
 		else
-			DoGravity(this);
+			DoGravity(this, gameObjects.landscape);
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}

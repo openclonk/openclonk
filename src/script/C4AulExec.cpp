@@ -71,8 +71,11 @@ std::string C4AulScriptContext::ReturnDump(std::string Dump)
 		}
 		Dump += ')';
 	}
-	else
+	else if (Func->Parent)
 		Dump += Func->Parent->GetDataString();
+	else
+		// Standalone execution can fail before a scenario script exists.
+		Dump += "(direct exec)";
 	// Script
 	if (!fDirectExec && Func->pOrgScript)
 		Dump += FormatString(" (%s:%d)",
@@ -141,6 +144,7 @@ void C4AulExec::ClearPointers(C4Object * obj)
 
 C4Value C4AulExec::Exec(C4AulScriptFunc *pSFunc, C4PropList * p, C4Value *pnPars, bool fPassErrors)
 {
+	auto scope = engine.Activate();
 	// Save start context
 	C4AulScriptContext *pOldCtx = pCurCtx;
 	C4Value *pPars = pCurVal + 1;
@@ -167,7 +171,7 @@ C4Value C4AulExec::Exec(C4AulScriptFunc *pSFunc, C4PropList * p, C4Value *pnPars
 	catch (C4AulError &e)
 	{
 		if (!fPassErrors)
-			C4AulScriptEngine::Active().GetErrorHandler()->OnError(e.what());
+			engine.GetErrorHandler()->OnError(e.what());
 		// Unwind stack
 		// TODO: The stack dump should be passed to the error handler somehow
 		while (pCurCtx > pOldCtx)
@@ -247,7 +251,7 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 					throw C4AulExecError("syntax error: see above for details");
 
 			case AB_DUP_CONTEXT:
-				PushValue(C4AulScriptEngine::Active().AulExec.GetContext(C4AulScriptEngine::Active().AulExec.GetContextDepth()-2)->Pars[pCPos->Par.i]);
+				PushValue(GetContext(GetContextDepth()-2)->Pars[pCPos->Par.i]);
 				break;
 
 			case AB_LOCALN:
@@ -284,10 +288,10 @@ C4Value C4AulExec::Exec(C4AulBCC *pCPos)
 			}
 
 			case AB_GLOBALN:
-				PushValue(*C4AulScriptEngine::Active().GlobalNamed.GetItem(pCPos->Par.i));
+				PushValue(*engine.GlobalNamed.GetItem(pCPos->Par.i));
 				break;
 			case AB_GLOBALN_SET:
-				C4AulScriptEngine::Active().GlobalNamed.GetItem(pCPos->Par.i)->Set(pCurVal[0]);
+				engine.GlobalNamed.GetItem(pCPos->Par.i)->Set(pCurVal[0]);
 				break;
 				
 			// prefix
@@ -1008,6 +1012,7 @@ void C4AulProfiler::Show()
 
 C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *szContext, bool fPassErrors, C4AulScriptContext* context, bool parse_function)
 {
+	auto scope = engine.Activate();
 	if (traceDirectExec)
 	{
 		int32_t iObjNumber = p && p->GetPropListNumbered() ? p->GetPropListNumbered()->Number : -1;
@@ -1015,7 +1020,7 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 	}
 	// profiler
 	StartDirectExec();
-	C4PropListStatic * script = C4AulScriptEngine::Active().GameScript.GetPropList();
+	C4PropListStatic * script = engine.GameScript.GetPropList();
 	if (p && p->IsStatic())
 		script = p->IsStatic();
 	else if (p && p->GetDef())
@@ -1028,12 +1033,12 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 		if (parse_function)
 		{
 			// Expect a full function (e.g. "func foo() { return bar(); }")
-			pFunc->ParseDirectExecFunc(&C4AulScriptEngine::Active(), context);
+			pFunc->ParseDirectExecFunc(&engine, context);
 		}
 		else
 		{
 			// Expect a single statement (e.g. "bar()")
-			pFunc->ParseDirectExecStatement(&C4AulScriptEngine::Active(), context);
+			pFunc->ParseDirectExecStatement(&engine, context);
 		}
 		C4AulParSet Pars;
 		C4Value vRetVal(Exec(pFunc.get(), p, Pars.Par, fPassErrors));
@@ -1045,7 +1050,7 @@ C4Value C4AulExec::DirectExec(C4PropList *p, const char *szScript, const char *s
 	{
 		if(fPassErrors)
 			throw;
-		C4AulScriptEngine::Active().GetErrorHandler()->OnError(ex.what());
+		engine.GetErrorHandler()->OnError(ex.what());
 		LogCallStack();
 		StopDirectExec();
 		return C4VNull;

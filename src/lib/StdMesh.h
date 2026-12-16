@@ -21,6 +21,8 @@
 #include "lib/StdMeshMaterial.h"
 #include "lib/StdMeshMath.h"
 
+class C4GameObjects;
+
 class StdMeshBone
 {
 	friend class StdMeshSkeleton;
@@ -361,7 +363,7 @@ public:
 	C4Real GetWeight() const { assert(Type == LinearInterpolationNode); return LinearInterpolation.Weight->Value; }
 
 	void CompileFunc(StdCompiler* pComp, const StdMesh *Mesh);
-	void DenumeratePointers();
+	void DenumeratePointers(const C4GameObjects &objects);
 
 protected:
 	int Slot;
@@ -477,7 +479,7 @@ public:
 		}
 
 		virtual void CompileFunc(StdCompiler* pComp);
-		virtual void DenumeratePointers() {}
+		virtual void DenumeratePointers(const C4GameObjects &) {}
 	};
 
 	class AttachedMesh
@@ -492,7 +494,7 @@ public:
 			virtual ~Denumerator() = default;
 
 			virtual void CompileFunc(StdCompiler* pComp, AttachedMesh* attach) = 0;
-			virtual void DenumeratePointers(AttachedMesh* attach) {}
+			virtual void DenumeratePointers(AttachedMesh* attach, const C4GameObjects &) {}
 			virtual bool ClearPointers(class C4Object* pObj) { return true; }
 			virtual bool GetRenderProperties(uint32_t& mod_clr, uint32_t& blit_mode, uint32_t& player_clr) const { return false; }
 		};
@@ -520,7 +522,7 @@ public:
 		uint32_t GetFlags() const { return Flags; }
 
 		void CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory);
-		void DenumeratePointers();
+		void DenumeratePointers(const C4GameObjects &objects);
 		bool ClearPointers(class C4Object* pObj);
 
 		unsigned int GetParentBone() const { return ParentBone; }
@@ -622,7 +624,7 @@ public:
 	void ReorderFaces(const StdMeshMatrix* global_trans);
 
 	void CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorFactoryFunc Factory);
-	void DenumeratePointers();
+	void DenumeratePointers(const C4GameObjects &objects);
 	void ClearPointers(class C4Object* pObj);
 
 	const StdMesh& GetMesh() const { return *Mesh; }

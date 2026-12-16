@@ -47,10 +47,11 @@ static const int C4FOW_DefLightRangeX = 300,
 
 class C4Player: public C4PlayerInfoCore
 {
+	C4PlayerList &roster;
 	class HostilitySet : public std::set<const C4Player*>
 	{
 	public:
-		void CompileFunc(StdCompiler *pComp);
+		void CompileFunc(StdCompiler *pComp, const C4PlayerList &players);
 	};
 
 public:
@@ -74,7 +75,7 @@ public:
 	friend class C4PlayerList;
 
 public:
-	C4Player();
+	explicit C4Player(C4PlayerList &roster);
 	~C4Player();
 public:
 	std::string Filename;
@@ -100,7 +101,7 @@ public:
 	bool LeagueEvaluated; // Local-NoSave //
 	bool NoEliminationCheck; // Local-NoSave. Always set in init and restore by info //
 	// Menu
-	C4MainMenu Menu; // Local-NoSave //
+	std::unique_ptr<C4MainMenu> Menu; // Local-NoSave //
 	// View
 	int32_t ViewMode;
 	C4Real ViewX,ViewY; // FIXED because this is saved/synchronized
@@ -179,7 +180,7 @@ public:
 	bool Save(C4Group &hGroup, bool fSavegame, bool fStoreTiny);
 	bool MakeCrewMember(C4Object *pObj, bool fForceInfo=true, bool fDoCalls=true);
 	bool Load(const char *szFilename, bool fSavegame);
-	static bool Strip(const char *szFilename, bool fAggressive);
+	static bool Strip(const char *szFilename, bool fAggressive, C4DefList &definitions);
 	bool Message(const char *szMsg);
 	bool ObjectInCrew(C4Object *tobj);
 	bool DoWealth(int32_t change);
@@ -190,6 +191,7 @@ public:
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers *);
 	void DenumeratePointers();
 	bool LoadRuntimeData(C4Group &hGroup, C4ValueNumbers *);
+	bool HasActiveMenu() const { return Menu && Menu->IsActive(); }
 	bool ActivateMenuMain();
 	bool ActivateMenuTeamSelection(bool fFromMain);
 	void DoTeamSelection(int32_t idTeam);

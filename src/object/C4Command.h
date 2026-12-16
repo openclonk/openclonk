@@ -20,6 +20,8 @@
 #ifndef INC_C4Command
 #define INC_C4Command
 
+class C4GameObjects;
+
 #include "object/C4ObjectPtr.h"
 #include "script/C4Value.h"
 
@@ -95,7 +97,7 @@ public:
 	void Clear();
 	void Execute();
 	void Default();
-	void Denumerate(C4ValueNumbers *);
+	void Denumerate(C4ValueNumbers *, const C4GameObjects &objects);
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers *);
 protected:
 	void Call();

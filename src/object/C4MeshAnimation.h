@@ -85,7 +85,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -101,7 +101,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -117,7 +117,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -132,7 +132,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -148,7 +148,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -164,7 +164,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -180,7 +180,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -196,7 +196,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -212,7 +212,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -229,7 +229,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -246,7 +246,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -262,7 +262,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -278,7 +278,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -294,7 +294,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 	C4Real Begin;
@@ -310,7 +310,7 @@ public:
 	bool Execute() override;
 
 	void CompileFunc(StdCompiler* pComp) override;
-	void DenumeratePointers() override { Object.DenumeratePointers(); }
+	void DenumeratePointers(const C4GameObjects &objects) override { Object.DenumeratePointers(objects); }
 private:
 	C4ObjectRef Object;
 };

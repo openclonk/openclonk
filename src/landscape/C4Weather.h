@@ -32,11 +32,11 @@ public:
 public:
 	void Default();
 	// Returns true when the host needs to update the season colours.
-	bool Execute(const struct C4SimulationClock &clock, const class C4SWeather &settings);
+	bool Execute(const struct C4SimulationClock &clock, const class C4SWeather &settings, class C4RandomStream &stream);
 	void SetClimate(int32_t iClimate);
 	void SetSeason(int32_t iSeason);
 	void SetTemperature(int32_t iTemperature);
-	void Init(const C4SWeather &settings);
+	void Init(const C4SWeather &settings, class C4RandomStream &stream);
 	void SetWind(int32_t iWind);
 	int32_t GetWind(const C4Landscape &landscape, int32_t x, int32_t y) const;
 	int32_t GetTemperature();

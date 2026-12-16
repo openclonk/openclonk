@@ -18,7 +18,7 @@
 /* Object Character Flag logic */
 
 #include "C4Include.h"
-#include "config/C4Config.h"
+#include "object/C4GameObjects.h"
 #include "object/C4Object.h"
 
 #include "control/C4Record.h"
@@ -27,6 +27,24 @@
 #include "object/C4Def.h"
 
 
+static uint32_t TerrainFlags(const C4Object &obj, const C4Landscape &landscape)
+{
+	if (obj.Contained && !(obj.Contained->Def->GrabPutGet & C4D_Grab_Get) && !(obj.Contained->OCF & OCF_Entrance))
+		return 0;
+
+	uint32_t flags = 0;
+	const int x = obj.GetX(), y = obj.GetY();
+	const auto above = landscape.GetDensity(x, y - 1);
+	if (!obj.Contained)
+	{
+		if (DensitySolid(landscape.GetDensity(x, y))) flags |= OCF_InSolid;
+		if (!DensitySemiSolid(above)) flags |= OCF_InFree;
+	}
+	if (!DensitySemiSolid(above) || (!DensitySolid(above) && !DensitySemiSolid(landscape.GetDensity(x, y - 8))))
+		flags |= OCF_Available;
+	return flags;
+}
+
 void C4Object::SetOCF()
 {
 	C4PropList* pActionDef = GetAction();
@@ -34,7 +52,7 @@ void C4Object::SetOCF()
 	// Update the object character flag according to the object's current situation
 	C4Real cspeed=GetSpeed();
 #ifdef _DEBUG
-	if (Contained && !C4PropListNumbered::CheckPropList(Contained))
+	if (Contained && !gameObjects.scripts.NumberedPropLists.CheckPropList(Contained))
 		{ LogF("Warning: contained in wild object %p!", static_cast<void*>(Contained)); }
 	else if (Contained && !Contained->Status)
 		{ LogF("Warning: contained in deleted object (#%d) (%s)!", Contained->Number, Contained->GetName()); }
@@ -95,25 +113,14 @@ void C4Object::SetOCF()
 	if (InLiquid)
 		if (!Contained)
 			OCF|=OCF_InLiquid;
-	// OCF_InSolid
-	if (!Contained)
-		if (GBackSolid(GetX(), GetY()))
-			OCF|=OCF_InSolid;
-	// OCF_InFree
-	if (!Contained)
-		if (!GBackSemiSolid(GetX(), GetY()-1))
-			OCF|=OCF_InFree;
-	// OCF_Available
-	if (!Contained || (Contained->Def->GrabPutGet & C4D_Grab_Get) || (Contained->OCF & OCF_Entrance))
-		if (!GBackSemiSolid(GetX(), GetY()-1) || (!GBackSolid(GetX(), GetY()-1) && !GBackSemiSolid(GetX(), GetY()-8)))
-			OCF|=OCF_Available;
+	OCF |= TerrainFlags(*this, gameObjects.landscape);
 	// OCF_Container
 	if ((Def->GrabPutGet & C4D_Grab_Put) || (Def->GrabPutGet & C4D_Grab_Get) || (OCF & OCF_Entrance))
 		OCF|=OCF_Container;
-	if (DEBUGREC_OCF && C4Config::Active().General.DebugRec)
+	if (DEBUGREC_OCF && gameObjects.landscape.GetTrace())
 	{
 		C4RCOCF rc = { dwOCFOld, OCF, false };
-		AddDbgRec(RCT_OCF, &rc, sizeof(rc));
+		gameObjects.landscape.GetTrace()(RCT_OCF, &rc, sizeof(rc));
 	}
 }
 
@@ -125,7 +132,7 @@ void C4Object::UpdateOCF()
 	// Update the object character flag according to the object's current situation
 	C4Real cspeed=GetSpeed();
 #ifdef _DEBUG
-	if (Contained && !C4PropListNumbered::CheckPropList(Contained))
+	if (Contained && !gameObjects.scripts.NumberedPropLists.CheckPropList(Contained))
 		{ LogF("Warning: contained in wild object %p!", static_cast<void*>(Contained)); }
 	else if (Contained && !Contained->Status)
 		{ LogF("Warning: contained in deleted object %p (%s)!", static_cast<void*>(Contained), Contained->GetName()); }
@@ -167,38 +174,26 @@ void C4Object::UpdateOCF()
 	if (InLiquid)
 		if (!Contained)
 			OCF|=OCF_InLiquid;
-	// OCF_InSolid
-	if (!Contained)
-		if (GBackSolid(GetX(), GetY()))
-			OCF|=OCF_InSolid;
-	// OCF_InFree
-	if (!Contained)
-		if (!GBackSemiSolid(GetX(), GetY()-1))
-			OCF|=OCF_InFree;
-	// OCF_Available
-	if (!Contained || (Contained->Def->GrabPutGet & C4D_Grab_Get) || (Contained->OCF & OCF_Entrance))
-		if (!GBackSemiSolid(GetX(), GetY()-1) || (!GBackSolid(GetX(), GetY()-1) && !GBackSemiSolid(GetX(), GetY()-8)))
-			OCF|=OCF_Available;
+	OCF |= TerrainFlags(*this, gameObjects.landscape);
 	// OCF_Container
 	if ((Def->GrabPutGet & C4D_Grab_Put) || (Def->GrabPutGet & C4D_Grab_Get) || (OCF & OCF_Entrance))
 		OCF|=OCF_Container;
-	if (DEBUGREC_OCF && C4Config::Active().General.DebugRec)
+	if (DEBUGREC_OCF && gameObjects.landscape.GetTrace())
 	{
 		C4RCOCF rc = { dwOCFOld, OCF, true };
-		AddDbgRec(RCT_OCF, &rc, sizeof(rc));
+		gameObjects.landscape.GetTrace()(RCT_OCF, &rc, sizeof(rc));
 	}
 #ifdef _DEBUG
-	DEBUGREC_OFF
+	C4DebugRecOff pause(gameObjects.landscape.GetTrace());
 	uint32_t updateOCF = OCF;
 	SetOCF();
 	assert (updateOCF == OCF);
-	DEBUGREC_ON
 #endif
 }
 
 void C4Object::GetOCFForPos(int32_t ctx, int32_t cty, uint32_t &ocf) const
 {
-	C4Landscape::Active().Nearest(GetX(), GetY(), ctx, cty);
+	gameObjects.landscape.Nearest(GetX(), GetY(), ctx, cty);
 	uint32_t rocf=OCF;
 	// Verify entrance area OCF return
 	if (rocf & OCF_Entrance)

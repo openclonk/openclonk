@@ -38,7 +38,7 @@ public:
 	void SetFadePalette(int32_t *ipColors);
 	void Draw(C4TargetFacet &cgo); // draw sky
 	uint32_t GetSkyFadeClr(int32_t iY); // get sky color at iY
-	void Execute();   // move sky
+	void Execute(int32_t wind);   // move sky
 	bool SetModulation(uint32_t dwWithClr, uint32_t dwBackClr); // adjust the way the sky is blitted
 	uint32_t GetModulation(bool fBackClr)
 	{ return fBackClr ? BackClr : Modulation; }

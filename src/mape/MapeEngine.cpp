@@ -109,9 +109,9 @@ struct MapeEngine::Impl
 	C4AulScriptEngine scriptEngine;
 	C4MapScriptHost mapScript;
 	C4DefList definitions;
-	C4MaterialMap materialMap;
-	C4TextureMap textureMap;
-	C4Landscape landscape;
+	C4MaterialMap materialMap{scriptEngine};
+	C4TextureMap textureMap{materialMap};
+	C4Landscape landscape{materialMap, textureMap};
 };
 
 MapeEngine::MapeEngine()

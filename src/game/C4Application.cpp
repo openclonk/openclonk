@@ -120,7 +120,7 @@ C4Application::C4Application():
 
 C4Application::~C4Application()
 {
-	ConfigureDebugRecording(ScriptEngine.AulExec, false);
+	ConfigureDebugRecording(ScriptEngine.AulExec, Game.Simulation, Control, false);
 	pGame.reset();
 	pNetwork.reset();
 	pIRCClient.reset();
@@ -220,7 +220,7 @@ bool C4Application::DoInit(int argc, char * argv[])
 	}
 	// Parse command line
 	ParseCommandLine(argc, argv);
-	ConfigureDebugRecording(ScriptEngine.AulExec, C4Config::Active().General.DebugRec);
+	ConfigureDebugRecording(ScriptEngine.AulExec, Game.Simulation, Control, C4Config::Active().General.DebugRec);
 #ifdef OC_PLATFORM_WEB
 	isEditor = false;
 	C4Game::Active().NetworkActive = false;

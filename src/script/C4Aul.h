@@ -103,6 +103,8 @@ public:
 
 class C4AulErrorHandler
 {
+	friend class C4AulScriptEngine;
+	C4AulScriptEngine *registeredEngine{nullptr};
 public:
 	virtual ~C4AulErrorHandler();
 	virtual void OnError(const char *msg) = 0;
@@ -121,6 +123,8 @@ class C4AulScriptEngine: public C4PropListStaticMember
 	{
 		C4AulScriptEngine *Prev;
 		explicit ActiveGuard(C4AulScriptEngine *self) : Prev(ActiveEngine) { ActiveEngine = self; }
+		ActiveGuard(const ActiveGuard &) = delete;
+		ActiveGuard &operator=(const ActiveGuard &) = delete;
 		~ActiveGuard() { ActiveEngine = Prev; }
 	};
 	ActiveGuard Guard{this};
@@ -137,11 +141,20 @@ protected:
 	std::list<C4AulUserFile> UserFiles;
 	std::vector<C4Value> OwnedPropLists;
 
-	C4AulErrorHandler *ErrorHandler;
+	class DefaultHandler final : public C4AulErrorHandler
+	{
+		C4AulScriptEngine &engine;
+	public:
+		explicit DefaultHandler(C4AulScriptEngine &engine) : engine(engine) {}
+		void OnError(const char *msg) override;
+		void OnWarning(const char *msg) override;
+	} defaultHandler{*this};
+	C4AulErrorHandler *ErrorHandler{&defaultHandler};
 	bool BulkLoading{false};
 	std::vector<C4ScriptHost *> DeferredPreparseOrder;
 
 public:
+	C4NumberedPropLists NumberedPropLists;
 	int warnCnt{0}, errCnt{0}; // number of warnings/errors
 	int lineCnt{0}; // line count parsed
 
@@ -175,6 +188,9 @@ public:
 	C4AulScriptEngine(); // constructor
 	~C4AulScriptEngine() override; // destructor
 	static C4AulScriptEngine &Active() { assert(ActiveEngine); return *ActiveEngine; }
+	// Native functions and compiler helpers still use Active(). Restore the
+	// previous engine on return, including nested calls and exceptions.
+	[[nodiscard]] ActiveGuard Activate() { return ActiveGuard(this); }
 	static bool HasActive() { return ActiveEngine != nullptr; }
 	void Clear(); // clear data
 	void Link(C4ScriptDefinitions *rDefs); // link and parse all scripts
@@ -214,6 +230,6 @@ public:
 	friend class C4AulDebug;
 };
 
-void InitCoreFunctionMap(C4AulScriptEngine *pEngine);
+void InitCoreFunctionMap(C4AulScriptEngine *pEngine, class C4RandomStream *random = nullptr);
 
 #endif

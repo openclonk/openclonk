@@ -30,45 +30,6 @@ int32_t C4Weather::GetWind(const C4Landscape &landscape, int32_t x, int32_t y) c
 	return Wind;
 }
 
-int32_t C4Weather::GetTemperature()
-{
-	return Temperature;
-}
-
-void C4Weather::SetWind(int32_t iWind)
-{
-	Wind=Clamp<int32_t>(iWind,-100,+100);
-	TargetWind=Clamp<int32_t>(iWind,-100,+100);
-}
-
-void C4Weather::SetTemperature(int32_t iTemperature)
-{
-	Temperature = Clamp<int32_t>(iTemperature,-100,100);
-	SetSeasonGamma();
-}
-
-void C4Weather::SetSeason(int32_t iSeason)
-{
-	Season = Clamp<int32_t>(iSeason,0,100);
-	SetSeasonGamma();
-}
-
-int32_t C4Weather::GetSeason()
-{
-	return Season;
-}
-
-void C4Weather::SetClimate(int32_t iClimate)
-{
-	Climate = Clamp<int32_t>(iClimate,-50,+50);
-	SetSeasonGamma();
-}
-
-int32_t C4Weather::GetClimate()
-{
-	return Climate;
-}
-
 static float SeasonColors[4][3] =
 {
 	{ 0.90f, 0.90f, 1.00f }, // winter: slightly blue; blued out by temperature

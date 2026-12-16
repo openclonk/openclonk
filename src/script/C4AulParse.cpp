@@ -868,6 +868,8 @@ void C4AulParse::Parse_WarningPragma()
 
 void C4AulScriptFunc::ParseDirectExecFunc(C4AulScriptEngine *Engine, C4AulScriptContext* context)
 {
+	assert(Engine == &scriptEngine);
+	auto scope = scriptEngine.Activate();
 	ClearCode();
 	// parse
 	C4AulParse state(this, context, Engine);
@@ -877,6 +879,8 @@ void C4AulScriptFunc::ParseDirectExecFunc(C4AulScriptEngine *Engine, C4AulScript
 
 void C4AulScriptFunc::ParseDirectExecStatement(C4AulScriptEngine *Engine, C4AulScriptContext* context)
 {
+	assert(Engine == &scriptEngine);
+	auto scope = scriptEngine.Activate();
 	ClearCode();
 	// parse
 	C4AulParse state(this, context, Engine);
@@ -991,7 +995,7 @@ std::unique_ptr<::aul::ast::Script> C4AulParse::Parse_Script(C4ScriptHost * scri
 			else
 			{
 				++Engine->errCnt;
-				C4AulScriptEngine::Active().ErrorHandler->OnError(err.what());
+				Engine->ErrorHandler->OnError(err.what());
 			}
 		}
 		first_error = false;

@@ -18,7 +18,6 @@
 /* Move liquids in the landscape using individual transport spots */
 
 #include "C4Include.h"
-#include "config/C4Config.h"
 #include "landscape/C4MassMover.h"
 
 #include "c4group/C4Components.h"
@@ -53,29 +52,27 @@ void C4MassMoverSet::Clear()
 
 }
 
-void C4MassMoverSet::Execute()
+void C4MassMoverSet::Execute(C4Landscape &landscape, C4MaterialMap &materials)
 {
-	C4MassMover *cmm;
-	// Init counts
-	Count=0;
-	// Execute & count
-	for (int32_t speed = 2; speed>0; speed--)
-	{
-		cmm = &(Set[C4MassMoverChunk-1]);
-		for (int32_t cnt = 0; cnt<C4MassMoverChunk; cnt++,cmm--)
-			if (cmm->Mat!=MNone)
-				{ Count++; cmm->Execute(*this); }
-	}
+	// New movers use advancing slots. Visit live slots in reverse order on both passes.
+	Count = 0;
+	for (int pass = 0; pass < 2; ++pass)
+		for (int32_t i = C4MassMoverChunk - 1; i >= 0; --i)
+			if (Set[i].Mat != MNone)
+			{
+				++Count;
+				Set[i].Execute(*this, landscape, materials);
+			}
 }
 
-bool C4MassMoverSet::Create(int32_t x, int32_t y, bool fExecute)
+bool C4MassMoverSet::Create(C4Landscape &landscape, C4MaterialMap &materials, int32_t x, int32_t y, bool fExecute)
 {
 	if (Count == C4MassMoverChunk) return false;
-	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
+	if (const auto &trace = landscape.GetTrace())
 	{
 		C4RCMassMover rc;
 		rc.x=x; rc.y=y;
-		AddDbgRec(RCT_MMC, &rc, sizeof(rc));
+		trace(RCT_MMC, &rc, sizeof(rc));
 	}
 	int32_t cptr=CreatePtr;
 	do
@@ -84,9 +81,9 @@ bool C4MassMoverSet::Create(int32_t x, int32_t y, bool fExecute)
 		if (cptr>=C4MassMoverChunk) cptr=0;
 		if (Set[cptr].Mat==MNone)
 		{
-			if (!Set[cptr].Init(*this, x, y)) return false;
+			if (!Set[cptr].Init(*this, landscape, x, y)) return false;
 			CreatePtr=cptr;
-			if (fExecute) Set[cptr].Execute(*this);
+			if (fExecute) Set[cptr].Execute(*this, landscape, materials);
 			return true;
 		}
 	}
@@ -98,88 +95,75 @@ void C4MassMoverSet::Draw()
 {
 }
 
-bool C4MassMover::Init(C4MassMoverSet &set, int32_t tx, int32_t ty)
+bool C4MassMover::Init(C4MassMoverSet &set, C4Landscape &landscape, int32_t tx, int32_t ty)
 {
-	C4Landscape::Active().Normalize(tx, ty);
+	landscape.Normalize(tx, ty);
 	// Out of bounds check
-	if (!Inside<int32_t>(tx,0,C4Landscape::Active().GetWidth()-1) || !Inside<int32_t>(ty,0,C4Landscape::Active().GetHeight()-1))
+	if (!Inside<int32_t>(tx,0,landscape.GetWidth()-1) || !Inside<int32_t>(ty,0,landscape.GetHeight()-1))
 		return false;
 	// Check mat
-	Mat=GBackMat(tx,ty);
+	Mat=landscape.GetMat(tx,ty);
 	x=tx; y=ty;
 	set.Count++;
 	return (Mat!=MNone);
 }
 
-void C4MassMover::Cease(C4MassMoverSet &set)
+void C4MassMover::Cease(C4MassMoverSet &set, const C4Landscape &landscape)
 {
-	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
+	if (const auto &trace = landscape.GetTrace())
 	{
 		C4RCMassMover rc;
 		rc.x=x; rc.y=y;
-		AddDbgRec(RCT_MMD, &rc, sizeof(rc));
+		trace(RCT_MMD, &rc, sizeof(rc));
 	}
 	set.Count--;
 	Mat=MNone;
 }
 
-bool C4MassMover::Execute(C4MassMoverSet &set)
+bool C4MassMover::Execute(C4MassMoverSet &set, C4Landscape &landscape, C4MaterialMap &materials)
 {
 	int32_t tx,ty;
 
 	// Lost target material
-	if (GBackMat(x,y)!=Mat) { Cease(set); return false; }
+	if (landscape.GetMat(x,y)!=Mat) { Cease(set, landscape); return false; }
 
 	// Check for transfer target space
-	C4Material *pMat = C4MaterialMap::Active().Map.get()+Mat;
+	C4Material *pMat = materials.Map.get()+Mat;
 	tx=x; ty=y;
-	if (!C4Landscape::Active().FindMatPath(tx,ty,+1,pMat->Density,pMat->MaxSlide))
+	if (!landscape.FindMatPath(tx,ty,+1,pMat->Density,pMat->MaxSlide))
 	{
 		// Contact material reaction check: corrosion/evaporation/inflammation/etc.
-		if (Corrosion(+0,+1) || Corrosion(-1,+0) || Corrosion(+1,+0))
+		if (Corrosion(landscape, materials, 0, 1) ||
+		    Corrosion(landscape, materials, -1, 0) ||
+		    Corrosion(landscape, materials, 1, 0))
 		{
 			// material has been used up
-			C4Landscape::Active().ExtractMaterial(x,y,false);
+			landscape.ExtractMaterial(x,y,false);
 			return true;
 		}
 
 		// No space, die
-		Cease(set); return false;
+		Cease(set, landscape); return false;
 	}
 
-	// do check at this pos for conversion check
-	/*  if (Corrosion(0,0))
-	    {
-	    // material has been used up by conversion
-	    C4Landscape::Active().ExtractMaterial(x,y);
-	    return true;
-	    }*/
-
 	// Transfer mass
-	int32_t mat = C4Landscape::Active().ExtractMaterial(x,y,false);
-	if (Random(10))
-		C4Landscape::Active().InsertDeadMaterial(mat, tx, ty);
+	int32_t mat = landscape.ExtractMaterial(x,y,false);
+	if (landscape.GetRandomStream().Draw(10))
+		landscape.InsertDeadMaterial(mat, tx, ty);
 	else
-		C4Landscape::Active().InsertMaterial(mat, &tx, &ty, 0, 1); // modifies tx/ty to actual insertion position
+		landscape.InsertMaterial(mat, &tx, &ty, 0, 1); // modifies tx/ty to actual insertion position
 
 	// Create new mover at target
-	set.Create(tx,ty,!Random(3));
+	set.Create(landscape, materials, tx, ty, !landscape.GetRandomStream().Draw(3));
 
 	return true;
 }
 
-bool C4MassMover::Corrosion(int32_t dx, int32_t dy)
+bool C4MassMover::Corrosion(C4Landscape &landscape, C4MaterialMap &materials, int32_t dx, int32_t dy)
 {
-	// check reaction map of massmover-mat to target mat
-	int32_t tmat=GBackMat(x+dx,y+dy);
-	C4MaterialReaction *pReact = C4MaterialMap::Active().GetReactionUnsafe(Mat, tmat);
-	if (pReact)
-	{
-		C4Real xdir=Fix0, ydir=Fix0;
-		if ((*pReact->pFunc)(pReact, x,y, x+dx,y+dy, xdir,ydir, Mat,tmat, meeMassMove, nullptr))
-			return true;
-	}
-	return false;
+	const int32_t target = landscape.GetMat(x + dx, y + dy);
+	C4Real xdir = Fix0, ydir = Fix0;
+	return materials.React(landscape, {x, y, x + dx, y + dy, xdir, ydir, Mat, target, meeMassMove});
 }
 
 void C4MassMoverSet::Default()

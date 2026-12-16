@@ -425,7 +425,6 @@ void C4GameControl::DbgRec(C4RecordChunkType eType, const uint8_t *pData, size_t
 {
 	if (C4Config::Active().General.DebugRec)
 	{
-		if (DoNoDebugRec>0) return;
 		// record data
 		if (pRecord)
 		{

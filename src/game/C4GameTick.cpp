@@ -2,7 +2,6 @@
 #include "C4Include.h"
 #include "game/C4Application.h"
 
-#include "config/C4Config.h"
 #include "control/C4GameControl.h"
 #include "control/C4Record.h"
 #include "game/C4Game.h"
@@ -32,11 +31,6 @@ void PrepareRenderInterpolation(C4Simulation &simulation)
 		plr->SaveRenderInterpolationState();
 	}
 }
-
-void RecordBlock(const char (&name)[6])
-{
-	AddDbgRec(RCT_Block, name, sizeof(name));
-}
 }
 
 // Returns true only if a simulation frame advanced. Control processing can
@@ -52,7 +46,8 @@ bool C4Application::AdvanceGame()
 	if (!ready || Game.HaltCount || Game.MultiMouse.PausesGame()) return false;
 
 	PrepareRenderInterpolation(Game.Simulation);
-	const bool recording = C4Config::Active().General.DebugRec;
+	const auto &trace = Game.Simulation.Trace;
+	const bool recording = static_cast<bool>(trace);
 	if (recording) Game.Landscape.DoRelights();
 
 	Control.Execute();
@@ -61,7 +56,10 @@ bool C4Application::AdvanceGame()
 	if (Game.MultiMouse.PausesGame()) return false;
 
 	C4Simulation::Hooks hooks;
-	if (recording) hooks.recordBlock = RecordBlock;
+	if (recording) hooks.recordBlock = [&trace](const char (&name)[6])
+	{
+		trace(RCT_Block, name, sizeof(name));
+	};
 	hooks.seasonChanged = [](C4Weather &weather) { weather.SetSeasonGamma(); };
 	hooks.frameStarted = [this, recording]
 	{
@@ -74,22 +72,22 @@ bool C4Application::AdvanceGame()
 		if (pacing == C4GameControl::Pacing::CatchUpSkipFrame) Game.DoSkipFrame = true;
 		if (Game.GameGo) NextTick();
 		if (Game.pNetworkStatistics) Game.pNetworkStatistics->ExecuteFrame();
-		if (recording) AddDbgRec(RCT_DbgFrame, &Game.Clock.FrameCounter, sizeof(int32_t));
+		if (recording) Game.Simulation.Trace(RCT_DbgFrame, &Game.Clock.FrameCounter, sizeof(int32_t));
 
 		Game.Particles.CalculateNextStep();
 	};
-	Game.Simulation.Step(ScriptEngine, Game.C4S.Weather, hooks);
+	Game.Simulation.Step(Game.C4S.Weather, hooks);
 
-	if (recording) RecordBlock("MsgEx");
+	if (recording) hooks.recordBlock("MsgEx");
 	C4ST_STARTNEW(messages, "C4Game::Execute Messages.Execute")
 	Game.Messages.Execute();
 	C4ST_STOP(messages)
 
-	if (recording) RecordBlock("Input");
+	if (recording) hooks.recordBlock("Input");
 	if (Game.MultiMouse.OwnsGameplay()) Game.MultiMouse.Execute();
 	else Game.MouseControl.Execute();
 
-	if (recording) RecordBlock("Misc\0");
+	if (recording) hooks.recordBlock("Misc\0");
 	if (!Game.Clock.iTick35 && !Control.isReplay() && !Game.Players.GetCountNotEliminated())
 		Game.DoGameOver();
 	Control.DoSyncCheck();
@@ -107,7 +105,7 @@ bool C4Application::AdvanceGame()
 	if (!(Game.Clock.FrameCounter % 1024)) C4PropListScript::CollectCycles();
 	if (recording)
 	{
-		RecordBlock("eGame");
+		hooks.recordBlock("eGame");
 		Game.Landscape.DoRelights();
 	}
 	return true;

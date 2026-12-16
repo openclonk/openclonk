@@ -12,6 +12,8 @@
 class C4Application;
 class C4Game;
 class C4Object;
+class C4ObjectList;
+class C4ObjectLink;
 
 // Synchronous lifecycle notifications. Callers may invalidate handles or
 // destroy the object immediately after a notification returns.
@@ -19,9 +21,14 @@ class C4ObjectPresentation
 {
 public:
 	virtual ~C4ObjectPresentation() = default;
+	virtual void ObjectAdded(C4ObjectList &list, C4ObjectLink &link) = 0;
+	virtual void ObjectRemoved(C4ObjectList &list, C4ObjectLink &link) = 0;
 	virtual void InitAudibility(C4Object &object) = 0;
 	virtual void ReleaseParticles(C4Object &object) = 0;
+	virtual void PlaySplash(C4Object &object, bool large) = 0;
 	virtual void ShowBirthday(C4Object &object, int age) = 0;
+	virtual void ClearMessages(C4Object &object) = 0;
+	virtual void UpdateLight(C4Object &object) = 0;
 	virtual void RemoveLight(C4Object &object) = 0;
 };
 
@@ -30,9 +37,14 @@ class C4GameObjectPresentation final : public C4ObjectPresentation
 public:
 	C4GameObjectPresentation(C4Game &game, C4Application &app) : game(game), app(app) {}
 
+	void ObjectAdded(C4ObjectList &list, C4ObjectLink &link) override;
+	void ObjectRemoved(C4ObjectList &list, C4ObjectLink &link) override;
 	void InitAudibility(C4Object &object) override;
 	void ReleaseParticles(C4Object &object) override;
+	void PlaySplash(C4Object &object, bool large) override;
 	void ShowBirthday(C4Object &object, int age) override;
+	void ClearMessages(C4Object &object) override;
+	void UpdateLight(C4Object &object) override;
 	void RemoveLight(C4Object &object) override;
 
 private:
