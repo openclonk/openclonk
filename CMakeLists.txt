@@ -315,16 +315,19 @@ if(OC_PLATFORM_WEB)
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
-	add_executable(openclonk-server
-		${OC_SYSTEM_SOURCES}
+	# Share the console engine with the simulation test, excluding the entry point.
+	set(OC_SERVER_SYSTEM_SOURCES ${OC_SYSTEM_SOURCES})
+	list(REMOVE_ITEM OC_SERVER_SYSTEM_SOURCES src/game/ClonkMain.cpp)
+	add_library(openclonk-server-objects OBJECT
+		${OC_SERVER_SYSTEM_SOURCES}
 		${OC_CLONK_SOURCES}
 		src/platform/C4AppT.cpp
 		src/platform/C4StdInProc.cpp
 		src/platform/C4StdInProc.h
 	)
-	target_compile_definitions(openclonk-server PRIVATE "USE_CONSOLE")
+	target_compile_definitions(openclonk-server-objects PUBLIC "USE_CONSOLE")
 
-	target_link_libraries(openclonk-server PRIVATE
+	target_link_libraries(openclonk-server-objects PUBLIC
 		$<$<TARGET_EXISTS:PNG::PNG>:PNG::PNG>
 		$<$<TARGET_EXISTS:JPEG::JPEG>:JPEG::JPEG>
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
@@ -336,11 +339,13 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		libopenclonk
 	)
 	if(APPLE)
-		target_link_libraries(openclonk-server PRIVATE "-framework Cocoa -framework CoreServices")
+		target_link_libraries(openclonk-server-objects PUBLIC "-framework Cocoa -framework CoreServices")
 	endif()
 	if(HAVE_BACKWARD)
-		target_link_libraries(openclonk-server PRIVATE Backward::Backward)
+		target_link_libraries(openclonk-server-objects PUBLIC Backward::Backward)
 	endif()
+	add_executable(openclonk-server src/game/ClonkMain.cpp)
+	target_link_libraries(openclonk-server PRIVATE openclonk-server-objects)
 	install(TARGETS openclonk-server DESTINATION bin)
 endif()
 
@@ -421,7 +426,7 @@ if(HAVE_PRECOMPILED_HEADERS)
 	# Each target gets its own precompiled C4Include.h, which CMake builds
 	# before the target's other sources (the hand-made /Yc /Yu setup let all
 	# targets write the same .pch file, which broke parallel Ninja builds).
-	foreach(_pch_target libmisc libc4script libopenclonk openclonk openclonk-server c4script c4group mape)
+	foreach(_pch_target libmisc libc4script libopenclonk openclonk openclonk-server-objects c4script c4group mape)
 		if(TARGET ${_pch_target})
 			target_precompile_headers(${_pch_target} PRIVATE
 				"$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h>")

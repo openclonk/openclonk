@@ -33,7 +33,7 @@ import sys
 import tempfile
 import time
 
-from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
+from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data, test_jobs
 
 SCENARIO = os.path.join(SRC, 'planet', 'Tests.ocf', 'ProfileSlice.ocs')
 TIMEOUT = 300 * TIMEOUT_SCALE
@@ -281,7 +281,7 @@ def main():
 	cases = [tuple(int(x) for x in spec.split(':')) for spec in args if not spec.startswith('--')] or CASES
 	start = time.time()
 	# The cases are independent, so run them side by side.
-	with concurrent.futures.ThreadPoolExecutor(jobs[-1] if jobs else len(cases)) as pool:
+	with concurrent.futures.ThreadPoolExecutor(test_jobs(jobs[-1] if jobs else len(cases))) as pool:
 		results = list(pool.map(lambda case: run(server, *case), cases))
 	failed = False
 	for case, (ok, message, logs) in zip(cases, results):

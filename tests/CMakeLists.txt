@@ -141,6 +141,13 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     endif()
     add_test(NAME tests COMMAND tests)
 
+    # Use the console engine's real symbols instead of the standalone script stubs.
+    add_executable(simulation_step_test EXCLUDE_FROM_ALL C4SimulationStepTest.cpp main.cpp)
+    target_link_libraries(simulation_step_test PRIVATE openclonk-server-objects gtest)
+    set_property(TARGET simulation_step_test PROPERTY FOLDER "Testing")
+    add_dependencies(tests simulation_step_test)
+    add_test(NAME simulation_step COMMAND simulation_step_test)
+
     create_test(aul_test
         SOURCES
             aul/AulTest.cpp

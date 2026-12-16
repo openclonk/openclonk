@@ -28,6 +28,61 @@ TEST(DirectExecTest, SanityTests)
 	EXPECT_EQ(rVal, C4Value(5*8));
 }
 
+TEST(DirectExecTest, NestedEnginesKeepGlobalsAndRestoreTheCaller)
+{
+	C4StringTable strings;
+	C4AulScriptEngine first;
+	first.GlobalNamedNames.AddName("counter");
+	first.GlobalNamed["counter"] = C4Value(10);
+	first.RegisterGlobalConstant("Increment", C4Value(2));
+	C4AulScriptFunc callback(first.GetPropList(), nullptr, "Bump", "counter += Increment");
+	callback.ParseDirectExecStatement(&first);
+
+	C4AulScriptEngine second;
+	second.GlobalNamedNames.AddName("counter");
+	second.GlobalNamed["counter"] = C4Value(100);
+	second.RegisterGlobalConstant("Increment", C4Value(7));
+	first.AulExec.traceDirectExec = [&](const char *, int32_t)
+	{
+		EXPECT_EQ(&first, &C4AulScriptEngine::Active());
+		EXPECT_EQ(C4Value(107), second.AulExec.DirectExec(nullptr, "counter += Increment", "nested"));
+		EXPECT_EQ(&first, &C4AulScriptEngine::Active());
+	};
+	EXPECT_EQ(C4Value(12), first.AulExec.DirectExec(nullptr, "counter += Increment", "outer"));
+	EXPECT_EQ(&second, &C4AulScriptEngine::Active());
+	C4AulParSet args;
+	EXPECT_EQ(C4Value(14), callback.Exec(nullptr, args.Par, true));
+	EXPECT_EQ(C4Value(14), first.GlobalNamed["counter"]);
+	EXPECT_EQ(C4Value(107), second.GlobalNamed["counter"]);
+	EXPECT_EQ(&second, &C4AulScriptEngine::Active());
+	EXPECT_EQ(0, first.AulExec.GetContextDepth());
+	EXPECT_EQ(0, second.AulExec.GetContextDepth());
+}
+
+TEST(DirectExecTest, ErrorHandlersDetachFromTheirOwnEngine)
+{
+	struct Handler final : C4AulErrorHandler
+	{
+		int errors = 0;
+		void OnError(const char *) override { ++errors; }
+		void OnWarning(const char *) override {}
+	};
+	C4StringTable strings;
+	C4AulScriptEngine first;
+	auto handler = std::make_unique<Handler>();
+	first.RegisterErrorHandler(handler.get());
+	C4AulScriptEngine second;
+	first.AulExec.DirectExec(nullptr, "1 / 0", "handled");
+	EXPECT_EQ(1, handler->errors);
+	handler.reset();
+	first.AulExec.DirectExec(nullptr, "1 / 0", "default");
+	EXPECT_EQ(1, first.errCnt);
+	EXPECT_EQ(0, second.errCnt);
+	EXPECT_THROW(first.AulExec.DirectExec(nullptr, "1 / 0", "throw", true), C4AulError);
+	EXPECT_EQ(&second, &C4AulScriptEngine::Active());
+	EXPECT_EQ(C4Value(42), first.AulExec.DirectExec(nullptr, "6 * 7", "recovered"));
+}
+
 #ifndef NOAULDEBUG
 TEST(DirectExecTest, DebuggerLifetime)
 {

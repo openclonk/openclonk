@@ -126,9 +126,38 @@ def run(build, root, mode):
         assert all("group" not in d for d in raw["defs"])
         visible = ctl("defs", "--creator", "Inspection")
         assert [(d["id"], d["group"]) for d in visible["defs"]] == [("InspectionLoaded", "Probe Group")], visible
+        if mode == "editor":
+            # The creator query builds a fresh tree. Only the Qt model populates
+            # GetDefinitionGroupPath, so check the cached path independently.
+            path = "InspectionHidden->GetDefinitionGroupPath()"
+            assert ctl("eval", 'InspectionLoaded->GetDefinitionGroupPath() == "Probe Group"')["value"]
+            assert ctl("eval", f"{path} == nil")["value"]
+            core = probes / "InspectionHidden.ocd" / "DefCore.txt"
+            core.write_text(core.read_text(encoding="utf-8").replace("HideInCreator=true", "HideInCreator=false"),
+                            encoding="utf-8")
+            ctl("reload", "InspectionHidden", "--kind", "def")
+            assert ctl("eval", f'{path} == "Probe Group"')["value"]
+            loaded.parent.rename(probes / "Renamed.ocd")
+            assert not ctl("reload", "InspectionLoaded", "--kind", "def", expected=1)["ok"]
+            assert not ctl("defs", "--all", "InspectionLoaded")["total"]
+            assert ctl("eval", f'{path} == "Probe Group"')["value"]
+            ctl("step", "3")
+            return
         assert ctl("script-info", "InspectionLoaded", "--callback", "BeforeReload")["implementations"]
         loaded.write_text("""
             func AfterReload() {}
+            local removal_probe;
+            func OnSynchronized()
+            {
+                if (!removal_probe) return;
+                removal_probe.mask = GBackSolid(-3, -2);
+                RemoveObject();
+            }
+            func Destruction()
+            {
+                if (!removal_probe) return;
+                if (++removal_probe.calls == 1) RemoveObject();
+            }
             func FxLifetimeStop(object target, proplist effect, int reason, bool temp) { return FX_OK; }
         """, encoding="utf-8")
         ctl("reload", "InspectionLoaded", "--kind", "def")
@@ -280,6 +309,19 @@ def run(build, root, mode):
             if (!AddEffect("Lifetime", obj, 1, 0, obj)) return nil;
             return obj->ObjectNumber();
         """
+        # Activation restores the mask before OnSynchronized. Removing the
+        # object there must tolerate a second removal request in Destruction.
+        reentry = """
+            var obj = CreateObject(InspectionLoaded, 30, 20);
+            var state = {calls = 0};
+            obj.removal_probe = state;
+            obj->SetObjectStatus(C4OS_INACTIVE, false);
+            if (GBackSolid(27, 18)) return false;
+            obj->SetObjectStatus(C4OS_NORMAL);
+            return !obj && state.mask && state.calls == 1 && !GBackSolid(27, 18);
+        """
+        result = ctl("eval", " ".join(reentry.split()))
+        assert result["value"] is True, result
         active = ctl("eval", setup.replace("POS", "30"))["value"]
         number = ctl("eval", setup.replace("POS", "90"))["value"]
         assert active and number
@@ -330,7 +372,7 @@ def run(build, root, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
-    parser.add_argument("--mode", choices=("headless", "hidden"), default="headless")
+    parser.add_argument("--mode", choices=("headless", "hidden", "editor"), default="headless")
     args = parser.parse_args()
     directory = tempfile.TemporaryDirectory(prefix="oc-inspect-")
     try:

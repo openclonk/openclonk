@@ -4,7 +4,8 @@
 Each scenario runs in the headless server with a local player for a fixed
 number of frames (--quit-after-frames). A scenario fails if the server
 crashes, hangs, exits before reaching the frame limit, or logs a script
-error the scenario does not expect.
+error the scenario does not expect. Script assertions also fail the run.
+Suites with an explicit summary must reach their success message.
 
 Every scenario runs twice with the same seed. When the server quits it logs
 a sync value, a hash of the values that network games compare to detect a
@@ -32,7 +33,7 @@ import sys
 import tempfile
 import time
 
-from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
+from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data, test_jobs
 
 TESTS = os.path.join(SRC, 'planet', 'Tests.ocf')
 FRAMES = 5000
@@ -46,6 +47,11 @@ TIMEOUT = 180
 #   unstable: reason why the sync value may differ between two runs; the
 #            values are still printed, but a difference does not fail
 SCENARIOS = {
+	'Movement.ocs': {'success': 'All tests passed!'},
+	'FileSystem.ocs': {'success': 'All tests passed!'},
+	'LiquidContainer.ocs': {'success': 'All tests have passed!'},
+	'ObjectInteractionMenu.ocs': {'success': 'All tests have passed!'},
+	'Stackable.ocs': {'success': 'All tests have passed!'},
 	# Benchmark rounds double the object count each time: stop after the
 	# first rounds, later ones take minutes.
 	'Benchmarks.ocs': {'frames': 700},
@@ -59,6 +65,8 @@ SCENARIOS = {
 # as "ERROR: ..." and "FATAL ERROR: ...". Assertion messages and sanitizer
 # errors ("==pid==ERROR: AddressSanitizer: ...") go to stderr.
 ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
+ASSERTION_LINE = re.compile(
+	r'^(?:\[[\d:]+\] )?(\[Fail\].*|>> Test \d+ failed\.|At least one test (?:has failed|failed or was skipped)!)$', re.M)
 QUIT_LINE = 'Quitting after'
 # "Quitting after 5000 frames, sync value 1a2b3c4d (Frm 5000 Ctrl ... Sct 12)"
 SYNC_LINE = re.compile(r'Quitting after \d+ frames, sync value ([0-9a-f]+) \((.*)\)')
@@ -138,6 +146,11 @@ def run(server, name, settings, interval=0):
 		problems.append('exit code %d' % code)
 	elif QUIT_LINE not in text:
 		problems.append('exited before frame %d' % frames)
+	assertion = ASSERTION_LINE.search(text)
+	if assertion:
+		problems.append(assertion.group(1))
+	elif settings.get('success') and settings['success'] not in text:
+		problems.append('missing test summary: ' + settings['success'])
 	if unexpected:
 		problems.append('%d unexpected error(s): %s' % (len(unexpected), unexpected[0]))
 	if missing:
@@ -170,6 +183,8 @@ def main():
 	parser.add_argument('build_dir')
 	parser.add_argument('scenarios', nargs='*')
 	options = parser.parse_args()
+	if options.jobs < 1:
+		parser.error('--jobs must be positive')
 	if options.digest_interval < 0:
 		parser.error('--digest-interval must be non-negative')
 	build_dir = os.path.abspath(options.build_dir)
@@ -189,7 +204,7 @@ def main():
 	# The runs are independent, so run them side by side. Both runs of a
 	# scenario are submitted one after the other, so that they finish at
 	# about the same time and the result can be printed right away.
-	with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
+	with concurrent.futures.ThreadPoolExecutor(test_jobs(options.jobs)) as pool:
 		futures = {}
 		for name, settings in todo:
 			runs = [pool.submit(run, server, name, settings, options.digest_interval) for _ in range(1 if options.once else 2)]
