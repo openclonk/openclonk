@@ -34,28 +34,50 @@ measure which operations can run without an application.
 | src/game | 521 | 524 | 15 | 177 | 1237 |
 | src/script | 8 | 5 | 0 | 126 | 139 |
 
-### Phase 9 roadmap
+### Phase 9 simulation checkpoints
 
-The goal is to create, advance, save, restore and destroy a simulation
-without constructing a game or application. Work in this order.
+`C4Simulation::SaveCheckpoint()` captures an in-memory checkpoint between
+ticks. Keep the returned shared pointer for as many restores as needed.
+The source simulation can be destroyed before the next restore. The
+checkpoint has no disk encoding. Existing game saves continue to use
+the game archive format.
 
-1. Pass the destination definition list through object, graphics, overlay
-   and attached mesh loading. Restore complete records in two worlds with
-   matching IDs and distinct definitions. Verify each restored pointer.
-2. Round-trip a world with terrain, players, scripts, effects, objects and
-   pending commands. Restore the clock and random stream before the next
-   tick. Keep the existing savegame format readable.
-3. Compare a restored world with an uninterrupted run at every tick.
-   Alternate it with a second world, destroy one and keep advancing the
-   survivor. Check object identity, state digests, timer order and random
-   draws. Repeat with the destruction order reversed.
-4. Run the existing scenario, replay, DebugRec, savegame and inspection
-   suites. Verify Linux and Qt when available. Run multiplayer separately
-   when simultaneous engine processes are permitted.
+Prepare a fresh simulation with the same scenario settings, definitions,
+materials, textures, linked scripts and joined player identities. Leave
+its landscape and object list empty and do not start effects. Call
+`RestoreCheckpoint(*checkpoint)` before advancing the first tick. Use a
+separate script engine per simulation. A shared string table must outlive
+the simulations. Execution is sequential on one thread.
 
-This milestone covers sequential execution on one thread. Shared string
-storage, script container cleanup, rendering and network sessions need
-separate review before concurrent games can be supported.
+- Save returns an empty pointer for an uninitialized world or while deleted
+  objects await their removal sweep. Wait for the sweep before saving.
+- Restore checks the destination, object and graphics IDs, occupied texture
+  slots and player identities before allocating terrain. The caller must
+  supply matching content. IDs alone cannot detect changed scripts or
+  material properties. Discard a destination if loading fails or a compiler
+  exception interrupts the restore.
+- The checkpoint owns both terrain layers, the scan position, wrapping,
+  gravity, borders, weather, particles, mass movers, tick phases and random
+  generator state. Solid masks are lifted for capture and rebuilt by the
+  object load path. The destination keeps its own host and trace recorder.
+- Player and inactive object records register their references before the
+  script engine writes the shared value table. Restore creates all objects
+  before resolving references. Graphics, overlays and attached meshes use
+  the destination definition list. Scenario properties resolve saved object
+  numbers even though the scenario itself is a static script root.
+
+`SimulationStep.CheckpointContinuesWithoutApplication` saves during a fall
+with a pending command, an inactive target, a script player and two timers.
+It checks a missing graphics definition before loading, then compares the
+restored and original worlds for 40 ticks using the same state digest as
+the scenario runner. It checks timer order, scores and random draw counts
+separately. Each world takes a turn surviving the other. The test restores
+the same checkpoint again after both worlds have been destroyed.
+
+Further work includes independent scenario bootstrapping, save points
+during deferred object removal, and broader coverage of authored scenarios
+and player controls. Shared script container cleanup, rendering and network
+sessions still need review before concurrent games can be supported.
 
 ### Remaining dependencies during a tick
 
@@ -390,8 +412,9 @@ command, action target, handle and animation provider into two simulations
 without a game. The second world lacks the third object and moves the first
 at a different speed. The test checks list order, missing references, the
 bytes written before resolution, command targets and the animation update.
-This exercises reference restoration after object creation. Loading full
-object definitions and graphics still uses the active game.
+This exercises reference restoration after object creation. The
+[checkpoint test](#phase-9-simulation-checkpoints) also loads complete
+object records using the destination definitions.
 
 `SectionLoadRestoresOnlySurvivingEntries` shelves 32 entries, destroys one
 and inserts an entry for the loaded section. It verifies that the surviving

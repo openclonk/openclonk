@@ -1,6 +1,7 @@
 // Distributed under the ISC license. See COPYING.
 #include "C4Include.h"
 #include "game/C4Simulation.h"
+#include "game/C4StateDigest.h"
 #include "control/C4GameParameters.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
@@ -76,8 +77,9 @@ struct Host final : C4PlayerHost, C4ObjectPresentation
 	void PlaySplash(C4Object &, bool large) override { splashes.push_back(large); }
 	void ShowBirthday(C4Object &, int) override { ADD_FAILURE(); }
 	void ClearMessages(C4Object &) override {}
-	void UpdateLight(C4Object &) override { ADD_FAILURE(); }
-	void RemoveLight(C4Object &) override { ADD_FAILURE(); }
+	bool expectLightChanges = false;
+	void UpdateLight(C4Object &) override { EXPECT_TRUE(expectLightChanges); }
+	void RemoveLight(C4Object &) override { EXPECT_TRUE(expectLightChanges); }
 };
 
 struct ScriptDiagnostics final : C4AulErrorHandler
@@ -131,6 +133,173 @@ struct World
 		scripts.Clear();
 	}
 };
+}
+
+TEST(SimulationStep, CheckpointContinuesWithoutApplication)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	struct Scene : World
+	{
+		void Prepare()
+		{
+			host.expectLightChanges = true;
+			auto &sim = simulation;
+			auto &materials = sim.MaterialMap;
+			materials.Map = std::make_unique<C4Material[]>(1);
+			materials.Num = 1;
+			materials.Map[0].Name = "Rock";
+			materials.Map[0].Density = C4M_Solid;
+			materials.Map[0].KeepSinglePixels = true;
+			ASSERT_TRUE(sim.TextureMap.AddTexture("Plain", nullptr));
+			ASSERT_TRUE(sim.TextureMap.AddEntry(1, "Rock", "Plain"));
+			ASSERT_EQ(0, sim.TextureMap.Init());
+			InitCoreFunctionMap(&scripts, &sim.RandomStream);
+			InitGameFunctionMap(sim);
+			definition.id = C4ID(std::string("CheckpointItem"));
+			definition.Category = C4D_Object;
+			definition.SetProperty(P_Plane, C4VInt(1));
+			definition.Shape.Set(-1, -1, 3, 3);
+			ASSERT_TRUE(definition.Shape.AddVertex(0, 1));
+			definition.Shape.SetVertexCNAT(0, CNAT_Bottom);
+			passenger.id = C4ID(std::string("CheckpointGraphics"));
+			passenger.RegisterId(scripts, C4StringTable::Active());
+			sim.Definitions.table.emplace(passenger.id, &passenger);
+			definition.RegisterId(scripts, C4StringTable::Active());
+			sim.Definitions.table.emplace(definition.id, &definition);
+			ASSERT_TRUE(scripts.GameScript.LoadData("Checkpoint", R"(
+				local total, item, last_object_tick;
+				func Start(object obj)
+				{
+					item = obj;
+					total = 0;
+					AddEffect("BeforeCount", obj, 1, 2, this);
+					AddEffect("Count", this, 1, 2, this);
+				}
+				func FxBeforeCountTimer(object target, effect, int time)
+				{
+					last_object_tick = time;
+					return FX_OK;
+				}
+				func FxCountTimer(target, effect, int time)
+				{
+					if (time != last_object_tick) return FX_Execute_Kill;
+					total += time + Random(100) + FrameCounter();
+					DoPlayerScore(0, 1);
+					return FX_OK;
+				}
+				func Total() { return total; }
+				func Item() { return item; }
+			)", nullptr));
+			scripts.Link(nullptr);
+			ASSERT_EQ(0, scripts.errCnt);
+			parameters.MaxPlayers = 1;
+			auto packet = std::make_unique<C4ClientPlayerInfos>();
+			auto info = std::make_unique<C4PlayerInfo>();
+			ASSERT_TRUE(info->SetAsScriptPlayer("StepBot", 0x112233,
+				C4PlayerInfo::PIF_NoScenarioInit | C4PlayerInfo::PIF_NoEliminationCheck, C4ID::None));
+			info->SetID(1);
+			packet->AddInfo(std::move(info));
+			parameters.PlayerInfos.MergeInfo(std::move(packet));
+			ASSERT_NE(nullptr, sim.Players.Join(nullptr, true, 0, nullptr, parameters.PlayerInfos.GetPlayerInfoByID(1), nullptr));
+		}
+
+		void Start()
+		{
+			auto &sim = simulation;
+			ASSERT_TRUE(sim.Landscape.InitEmpty(128, 96));
+			sim.Landscape.SetGravity(itofix(1));
+			for (int x = 20; x < 60; ++x) ASSERT_TRUE(sim.Landscape.SetPix2(x, 60, 1, 1));
+			sim.Objects.Init();
+			sim.RandomStream.Seed(101);
+			sim.Weather.Wind = 7;
+			sim.Clock.iTick35 = 9;
+			auto obj = std::make_unique<C4Object>(sim.Objects);
+			ASSERT_TRUE(obj->Init(sim.Players, &definition, nullptr, NO_OWNER, nullptr, 40, 20, 0, Fix0, itofix(1), Fix0, NO_OWNER));
+			ASSERT_TRUE(sim.Objects.Add(obj.get()));
+			auto *item = obj.release();
+			item->DoCon(FullCon, true);
+			ASSERT_TRUE(item->SetGraphics(nullptr, &passenger));
+			auto inactive = std::make_unique<C4Object>(sim.Objects);
+			ASSERT_TRUE(inactive->Init(sim.Players, &definition, nullptr, NO_OWNER, nullptr, 50, 20, 0, Fix0, Fix0, Fix0, NO_OWNER));
+			ASSERT_TRUE(sim.Objects.Add(inactive.get()));
+			sim.Objects.Deactivate(inactive.release(), false);
+			item->Command = new C4Command();
+			item->Command->Command = C4CMD_Wait;
+			item->Command->cObj = item;
+			item->Command->Target = item;
+			item->Command->Target2 = sim.Objects.InactiveObjects.First->Obj;
+			item->Command->Evaluated = true;
+			item->Command->UpdateInterval = 17;
+			scripts.GameScript.Call("Start", &C4AulParSet(item), true);
+			for (int i = 0; i < 5; ++i) sim.Step(scenario.Weather, {});
+		}
+
+		auto Observe()
+		{
+			auto &sim = simulation;
+			auto *item = sim.Objects.First->Obj;
+			return std::make_tuple(StateDigest(sim), sim.Clock.FrameCounter, sim.Clock.iTick35, sim.Weather.Wind,
+			                       item->Number, item->GetY(), item->ydir, item->Command ? item->Command->UpdateInterval : -1,
+			                       sim.Players.Get(0)->CurrentScore, scripts.GameScript.Call("Total", nullptr, true).getInt(),
+			                       sim.RandomStream.Count(), sim.RandomStream.Fingerprint(), sim.Landscape.GetMatCount(0));
+		}
+	};
+	for (bool destroy_source : {true, false})
+	{
+		auto source = std::make_unique<Scene>();
+		ASSERT_NO_FATAL_FAILURE(source->Prepare());
+		ASSERT_NO_FATAL_FAILURE(source->Start());
+		auto state = source->simulation.SaveCheckpoint();
+		ASSERT_TRUE(state);
+		auto copy = std::make_unique<Scene>();
+		ASSERT_NO_FATAL_FAILURE(copy->Prepare());
+		// Incompatible definitions must fail before changing the destination.
+		copy->simulation.Definitions.table.erase(copy->passenger.id);
+		ASSERT_FALSE(copy->simulation.RestoreCheckpoint(*state));
+		EXPECT_EQ(0, copy->simulation.Landscape.GetWidth());
+		copy->simulation.Definitions.table.emplace(copy->passenger.id, &copy->passenger);
+		ASSERT_TRUE(copy->simulation.RestoreCheckpoint(*state));
+		ASSERT_FALSE(copy->simulation.RestoreCheckpoint(*state));
+		ASSERT_NE(nullptr, copy->simulation.Objects.First);
+		auto *item = copy->simulation.Objects.First->Obj;
+		EXPECT_EQ(&copy->definition, item->Def);
+		EXPECT_EQ(&copy->passenger.Graphics, item->GetGraphics());
+		EXPECT_EQ(item, copy->scripts.GameScript.Call("Item", nullptr, true).getObj());
+		ASSERT_NE(nullptr, item->Command);
+		EXPECT_EQ(item, item->Command->Target.Get());
+		ASSERT_NE(nullptr, copy->simulation.Objects.InactiveObjects.First);
+		EXPECT_EQ(copy->simulation.Objects.InactiveObjects.First->Obj, item->Command->Target2.Get());
+		EXPECT_EQ(1, copy->simulation.Landscape.GetBackPix(40, 60));
+		ASSERT_NE(nullptr, item->pEffects);
+		EXPECT_EQ(5, item->pEffects->iTime);
+		EXPECT_EQ(source->Observe(), copy->Observe());
+		for (int i = 0; i < 40; ++i)
+		{
+			SCOPED_TRACE(i);
+			source->simulation.Step(source->scenario.Weather, {});
+			copy->simulation.Step(copy->scenario.Weather, {});
+			ASSERT_EQ(source->Observe(), copy->Observe());
+		}
+		EXPECT_EQ(58, item->GetY());
+		EXPECT_EQ(nullptr, item->Command);
+		EXPECT_EQ(22, copy->simulation.Players.Get(0)->CurrentScore);
+		auto &survivor = destroy_source ? copy : source;
+		(destroy_source ? source : copy).reset();
+		ASSERT_EQ(&survivor->scripts, &C4AulScriptEngine::Active());
+		survivor->simulation.Step(survivor->scenario.Weather, {});
+		EXPECT_EQ(23, survivor->simulation.Players.Get(0)->CurrentScore);
+		survivor.reset();
+		EXPECT_FALSE(C4AulScriptEngine::HasActive());
+		auto replay = std::make_unique<Scene>();
+		ASSERT_NO_FATAL_FAILURE(replay->Prepare());
+		ASSERT_TRUE(replay->simulation.RestoreCheckpoint(*state));
+		EXPECT_EQ(5, replay->simulation.Clock.FrameCounter);
+		EXPECT_EQ(2, replay->simulation.Players.Get(0)->CurrentScore);
+		EXPECT_EQ(replay->simulation.Objects.First->Obj, replay->scripts.GameScript.Call("Item", nullptr, true).getObj());
+	}
+	EXPECT_FALSE(C4AulScriptEngine::HasActive());
 }
 
 TEST(SimulationStep, RestoresNativeReferencesInTheDestinationWorld)
