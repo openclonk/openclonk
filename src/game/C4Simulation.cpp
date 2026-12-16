@@ -2,6 +2,9 @@
 #include "C4Include.h"
 #include "game/C4Simulation.h"
 
+#include "c4group/C4Components.h"
+#include "c4group/C4Group.h"
+#include "game/C4GameScript.h"
 #include "lib/C4Stat.h"
 #include "lib/StdAdaptors.h"
 #include "landscape/C4Scenario.h"
@@ -16,7 +19,7 @@
 C4Simulation::C4Simulation(C4GameParameters &parameters, C4PlayerHost &host, C4Scenario &scenario,
 	             C4AulScriptEngine &scripts,
 	             C4GameObjects::Lifecycle lifecycle)
-	: Scripts(scripts), MaterialMap(scripts, &PXS), Landscape({MaterialMap, TextureMap, MassMover, PXS, scenario.Game.Realism, RandomStream, Trace}),
+	: Scenario(scenario), Scripts(scripts), MaterialMap(scripts, &PXS), Landscape({MaterialMap, TextureMap, MassMover, PXS, scenario.Game.Realism, scenario.Landscape, RandomStream, Trace}),
 	  Objects(Landscape, MaterialMap, PXS, Clock, scripts, Definitions, std::move(lifecycle)),
 	  Players({Objects, Definitions, Landscape, scenario, Clock}, parameters, host)
 {
@@ -60,6 +63,25 @@ struct SimulationScope
 		  textures(sim.TextureMap.Activate()), landscape(sim.Landscape.Activate()), random(sim.RandomStream) {}
 };
 
+// Resolve includes and appends without invoking game-only Definition callbacks.
+struct LocalDefinitions final : C4ScriptDefinitions
+{
+	explicit LocalDefinitions(C4DefList &defs) : defs(defs) {}
+	C4DefList &defs;
+	bool needsGame = false;
+
+	C4Def *GetByName(const std::string &name) override { return defs.GetByName(name); }
+	C4Def *GetDef(int32_t index) override { return defs.GetDef(index); }
+	int32_t GetDefCount() override { return defs.GetDefCount(); }
+	void SortByPriority() override { defs.SortByPriority(); }
+	void ResetIncludeDependencies() override { defs.ResetIncludeDependencies(); }
+	void CallEveryDefinition() override
+	{
+		for (auto *def : defs.GetAllDefs())
+			if (def->GetFunc("Definition")) needsGame = true;
+	}
+};
+
 struct RuntimeRecords
 {
 	C4Simulation &sim;
@@ -70,6 +92,80 @@ struct RuntimeRecords
 		compiler->Value(mkNamingAdapt(mkParAdapt(sim.Scripts, false, &numbers), "Script"));
 	}
 };
+}
+
+bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPath, uint32_t seed,
+                                const Checkpoint *resume)
+{
+	if (Landscape.GetWidth() || MaterialMap.Num || Definitions.GetDefCount() ||
+	    Scripts.GameScript.ScenPropList.getPropList() || Players.GetCount()) return false;
+	SimulationScope scope(*this);
+	RandomStream.Seed(seed);
+	C4Group scenario, materials;
+	if (!scenario.Open(scenarioPath) || !materials.Open(materialPath) ||
+	    !Scenario.Load(scenario, false, true) || Scenario.Head.SaveGame || Scenario.Landscape.ExactLandscape)
+		return false;
+
+	if (!Scenario.Definitions.SkipDefs.IsClear() || !Scenario.Game.Realism.ValueOverloads.IsClear()) return false;
+	if (!Scenario.Head.NoInitialize &&
+	    (!Scenario.Game.Goals.IsClear() || !Scenario.Game.Rules.IsClear() || !Scenario.Environment.Objects.IsClear() ||
+	     !Scenario.Animals.FreeLife.IsClear() || !Scenario.Animals.EarthNest.IsClear() ||
+	     !Scenario.Landscape.Vegetation.IsClear() || !Scenario.Landscape.InEarth.IsClear())) return false;
+
+	// Never silently substitute generated terrain for a supplied map or saved world.
+	for (const char *entry : {C4CFN_Map, C4CFN_MapFg, C4CFN_MapBg, C4CFN_DynLandscape,
+	                          C4CFN_Landscape, C4CFN_LandscapeFg, C4CFN_LandscapeBg, C4CFN_Game,
+	                          C4CFN_Material, C4CFN_System, C4CFN_ScenarioObjects, C4CFN_ScriptFiles})
+		if (scenario.FindEntry(entry)) return false;
+	for (const std::string_view module : Scenario.Definitions.GetModulesAsList())
+		if (!module.empty() && module != C4CFN_Objects) return false;
+
+	if (!TextureMap.LoadMap(materials, C4CFN_TexMap, nullptr, nullptr) || MaterialMap.Load(materials) <= 0)
+		return false;
+	// Texture names participate in material selection even without graphics.
+	std::string name;
+	for (const char *pattern : {"*.png", "*.jpg", "*.jpeg"})
+	{
+		materials.ResetSearch();
+		while (materials.FindNextEntry(pattern, &name))
+		{
+			name.resize(name.rfind('.'));
+			if (!TextureMap.GetTexture(name.c_str()) && !TextureMap.AddTexture(name.c_str(), nullptr)) return false;
+		}
+	}
+	if (TextureMap.Init() || !MaterialMap.CrossMapMaterials(TextureMap, Scenario.Landscape.Material.c_str()))
+		return false;
+
+	InitCoreFunctionMap(&Scripts, &RandomStream);
+	InitGameFunctionMap(*this);
+	scenario.ResetSearch();
+	while (scenario.FindNextEntry(C4CFN_DefFiles, &name))
+	{
+		C4Group group;
+		auto def = std::make_unique<C4Def>(Scripts);
+		if (!group.OpenAsChild(&scenario, name.c_str()) || group.FindEntry(C4CFN_DefFiles) || group.FindEntry(C4CFN_System) ||
+		    !def->LoadDefCore(group) || def->id == C4ID::None || !Definitions.Add(def.get(), false)) return false;
+		auto *loaded = def.release();
+		loaded->RegisterId(Scripts, C4StringTable::Active());
+		loaded->Script.Reg2List(&Scripts);
+		if (group.FindEntry("Script.c"))
+		{
+			auto source = group.LoadEntryString("Script.c");
+			if (!source || !loaded->Script.LoadData(name.c_str(), source->c_str(), nullptr)) return false;
+		}
+	}
+	Definitions.BuildTable();
+	if (!Scripts.GameScript.LoadData(scenarioPath, "", nullptr)) return false;
+	LocalDefinitions local(Definitions);
+	Scripts.Link(&local);
+	if (Scripts.errCnt || local.needsGame) return false;
+	if (resume) return RestoreCheckpoint(*resume);
+	if (!Landscape.InitGenerated(1)) return false;
+	RandomStream.Seed(seed);
+	Landscape.ScenarioInit();
+	Objects.Init();
+	Weather.Init(Scenario.Weather, RandomStream);
+	return true;
 }
 
 std::shared_ptr<const C4Simulation::Checkpoint> C4Simulation::SaveCheckpoint()

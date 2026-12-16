@@ -83,7 +83,7 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 	if (pLastDef && !fOverload) return false;
 
 	// Log overloaded def
-	if (C4Config::Active().Graphics.VerboseObjectLoading>=1)
+	if (C4Config::HasActive() && C4Config::Active().Graphics.VerboseObjectLoading>=1)
 		if (pLastDef)
 		{
 			LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),pDef->GetName(),pLastDef->id.ToString());

@@ -116,7 +116,7 @@ struct C4Landscape::P
 	bool InitBorderPix(); // init out-of-landscape pixels for ALL sides
 	bool GetMapColorIndex(const char *szMaterial, const char *szTexture, uint8_t &rbyCol) const;
 	//bool SkyToLandscape(int32_t iToX, int32_t iToY, int32_t iToWdt, int32_t iToHgt, int32_t iOffX, int32_t iOffY);
-	bool CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by landscape attributes
+	bool CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg, int32_t playerCount); // create map by landscape attributes
 	bool CreateMapS2(C4Group &ScenFile, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by def file
 	bool Mat2Pal(); // assign material colors to landscape palette
 	void UpdatePixCnt(const C4Landscape *, const C4Rect &Rect, bool fCheck = false);
@@ -1338,7 +1338,7 @@ int32_t C4Landscape::P::ForPolygon(C4Landscape *d, int *vtcs, int length, const 
 void C4Landscape::ScenarioInit()
 {
 	// Gravity
-	p->Gravity = C4REAL100(C4Game::Active().C4S.Landscape.Gravity.Evaluate()) * DefaultGravAccel;
+	p->Gravity = C4REAL100(p->inputs.settings.Gravity.Evaluate()) * DefaultGravAccel;
 }
 
 void C4Landscape::Clear(bool fClearMapCreator, bool fClearSky, bool fClearRenderer)
@@ -1490,6 +1490,46 @@ bool C4Landscape::InitEmpty(int32_t width, int32_t height)
 	return p->CreateSurfaces();
 }
 
+void C4Landscape::InitMapSettings()
+{
+	const auto &settings = p->inputs.settings;
+	XAxis.period = settings.WrapX ? GetWidth() : 0;
+	YAxis.period = settings.WrapY ? GetHeight() : 0;
+	p->NoScan = settings.NoScan;
+}
+
+void C4Landscape::RecountPixels()
+{
+	// Pixel count tracking from landscape zoom is incomplete.
+	const C4Rect bounds(0, 0, GetWidth(), GetHeight());
+	p->UpdatePixCnt(this, bounds);
+	p->ClearMatCount();
+	p->UpdateMatCnt(this, bounds, true);
+}
+
+bool C4Landscape::InitGenerated(int32_t playerCount)
+{
+	const auto seed = p->inputs.random.Draw(3133700);
+	p->inputs.settings.MapWdt.Max = 10000;
+	p->inputs.settings.MapHgt.Max = 10000;
+	std::unique_ptr<CSurface8> map, background;
+	if (!p->CreateMap(map, background, playerCount)) return false;
+	const int zoom = p->inputs.settings.MapZoom.Evaluate();
+	if (zoom <= 0 || map->Wdt > INT32_MAX / zoom || map->Hgt > INT32_MAX / zoom ||
+	    !InitEmpty(std::max(100, map->Wdt * zoom), std::max(100, map->Hgt * zoom))) return false;
+	p->MapSeed = seed;
+	p->MapZoom = zoom;
+	p->MapWidth = map->Wdt;
+	p->MapHeight = map->Hgt;
+	p->Map = std::move(map);
+	p->MapBkg = std::move(background);
+	p->mode = LandscapeMode::Dynamic;
+	InitMapSettings();
+	if (!MapToLandscape() || !p->InitBorderPix()) return false;
+	RecountPixels();
+	return true;
+}
+
 bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame, int32_t randomSeed)
 {
 	// set map seed, if not pre-assigned
@@ -1567,7 +1607,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		// Dynamic map by scenario
 		if (!sfcMap && !fOverloadCurrent)
 		{
-			if (p->CreateMap(sfcMap, sfcMapBkg))
+			if (p->CreateMap(sfcMap, sfcMapBkg, C4Game::Active().StartupPlayerCount))
 			{
 				// Although this is a dynamic map, it's probably just the empty default map.
 				// Set the mode to static so people can start drawing directly in the editor.
@@ -1637,13 +1677,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// progress
 	C4Game::Active().SetInitProgress(86);
 
-	const auto &settings = C4Game::Active().C4S.Landscape;
-	XAxis.period = settings.WrapX ? GetWidth() : 0;
-	YAxis.period = settings.WrapY ? GetHeight() : 0;
-
-	// copy noscan-var
-	p->NoScan = C4Game::Active().C4S.Landscape.NoScan != 0;
-
+	InitMapSettings();
 	p->InitScan();
 
 	// map to big surface and sectionize it
@@ -1712,10 +1746,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// Load diff, if existant
 	ApplyDiff(hGroup);
 
-	// Pixel count tracking from landscape zoom is incomplete, so recalculate it.
-	p->UpdatePixCnt(this, C4Rect(0, 0, GetWidth(), GetHeight()));
-	p->ClearMatCount();
-	p->UpdateMatCnt(this, C4Rect(0, 0, GetWidth(), GetHeight()), true);
+	RecountPixels();
 
 	// Create initial landscape render data (after applying diff so landscape is complete)
 	if (p->pLandscapeRender) p->pLandscapeRender->Update(C4Rect(0, 0, GetWidth(), GetHeight()), this);
@@ -2082,10 +2113,8 @@ bool C4Landscape::P::InitBorderPix()
 	BottomRowPix.clear();
 	LeftColPix.clear();
 	RightColPix.clear();
-	// must access Game.C4S here because Game.Landscape.TopOpen / Game.Landscape.BottomOpen may not be initialized yet
-	// why is there a local copy of that static variable anyway?
-	int32_t top_open_flag = C4Game::Active().C4S.Landscape.TopOpen;
-	int32_t bottom_open_flag = C4Game::Active().C4S.Landscape.BottomOpen;
+	int32_t top_open_flag = inputs.settings.TopOpen;
+	int32_t bottom_open_flag = inputs.settings.BottomOpen;
 	if (top_open_flag == 2 && !Map) top_open_flag = 1;
 	if (bottom_open_flag == 2 && !Map) bottom_open_flag = 1;
 
@@ -2125,11 +2154,11 @@ bool C4Landscape::P::InitBorderPix()
 	default: BottomRowPix.assign(Width, 0); break;
 	}
 
-	if (C4Game::Active().C4S.Landscape.AutoScanSideOpen)
+	if (inputs.settings.AutoScanSideOpen)
 	{
 		// Compatibility: check both foreground and background material per
 		// default, Top/BottomOpen=2-like behavior with AutoScanSideOpen=2.
-		bool only_bg = C4Game::Active().C4S.Landscape.AutoScanSideOpen == 2;
+		bool only_bg = inputs.settings.AutoScanSideOpen == 2;
 		LeftColPix.resize(Height);
 		RightColPix.resize(Height);
 		uint8_t map_pix;
@@ -2145,8 +2174,8 @@ bool C4Landscape::P::InitBorderPix()
 	}
 	else
 	{
-		int32_t LeftOpen = std::min(Height, C4Game::Active().C4S.Landscape.LeftOpen);
-		int32_t RightOpen = std::min(Height, C4Game::Active().C4S.Landscape.RightOpen);
+		int32_t LeftOpen = std::min(Height, inputs.settings.LeftOpen);
+		int32_t RightOpen = std::min(Height, inputs.settings.RightOpen);
 		LeftColPix.assign(Height, inputs.materials.System.vehiclePixel);
 		RightColPix.assign(Height, inputs.materials.System.vehiclePixel);
 		for (int32_t cy = 0; cy < LeftOpen; cy++)
@@ -2237,14 +2266,14 @@ void C4Landscape::P::DrawSmoothOChunk(C4Landscape *d, int32_t tx, int32_t ty, in
 
 void C4Landscape::P::ChunkOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint8_t iTexture, int32_t iOffX, int32_t iOffY)
 {
-	const C4TexMapEntry *entry = C4Game::Active().TextureMap.GetEntry(iTexture);
+	const C4TexMapEntry *entry = inputs.textures.GetEntry(iTexture);
 	C4Material *pMaterial = entry->GetMaterial();
 	if (!pMaterial) return;
 	const char *texture_name = entry->GetTextureName();
-	C4Texture *texture = C4Game::Active().TextureMap.GetTexture(texture_name);
+	C4Texture *texture = inputs.textures.GetTexture(texture_name);
 	C4TextureShape *shape = texture ? texture->GetMaterialShape() : nullptr;
 	// Chunk type by material
-	C4MaterialCoreShape iChunkType = C4Game::Active().C4S.Landscape.FlatChunkShapes ? C4M_Flat : pMaterial->MapChunkType;
+	C4MaterialCoreShape iChunkType = inputs.settings.FlatChunkShapes ? C4M_Flat : pMaterial->MapChunkType;
 	// Get map & landscape size
 	int iMapWidth, iMapHeight;
 	sfcMap.GetSurfaceSize(iMapWidth, iMapHeight);
@@ -2324,10 +2353,10 @@ void C4Landscape::P::ChunkOZoom(C4Landscape *d, const CSurface8 &sfcMap, const C
 		}
 	}
 	// Draw custom shapes on top of regular materials
-	if (shape && !C4Game::Active().C4S.Landscape.FlatChunkShapes) shape->Draw(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, iTexture, iOffX, iOffY, MapZoom, pMaterial->MinShapeOverlap);
+	if (shape && !inputs.settings.FlatChunkShapes) shape->Draw(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, iTexture, iOffX, iOffY, MapZoom, pMaterial->MinShapeOverlap);
 }
 
-static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage)
+static bool GetTexUsage(const C4TextureMap &textures, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage)
 {
 	int iX, iY;
 	// No good parameters
@@ -2348,7 +2377,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 			if (!dwpTextureUsage[tex]++) if (tex)
 			{
 				// Check if texture actually exists
-				if (!C4Game::Active().TextureMap.GetEntry(tex)->GetMaterial())
+				if (!textures.GetEntry(tex)->GetMaterial())
 					LogF("Map2Landscape error: Texture index %d at (%d/%d) in map not defined in texture map!", (int)tex, (int)iX, (int)iY);
 				// No error. Landscape is usually fine but might contain some holes where material should be
 			}
@@ -2376,7 +2405,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 bool C4Landscape::P::TexOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage, int32_t iToX, int32_t iToY)
 {
 	// ChunkOZoom all used textures
-	for (auto iIndex : C4Game::Active().TextureMap.Order)
+	for (auto iIndex : inputs.textures.Order)
 	{
 		if (dwpTextureUsage[iIndex] > 0)
 		{
@@ -2395,17 +2424,18 @@ bool C4Landscape::P::MapToSurface(C4Landscape *d, const CSurface8 &sfcMap, const
 	// assign clipper
 	Surface8->Clip(iToX, iToY, iToX + iToWdt - 1, iToY + iToHgt - 1);
 	Surface8Bkg->Clip(iToX, iToY, iToX + iToWdt - 1, iToY + iToHgt - 1);
-	C4Application::Instance().pDraw->NoPrimaryClipper();
+	if (C4Application::HasInstance() && C4Application::Instance().pDraw)
+		C4Application::Instance().pDraw->NoPrimaryClipper();
 
 	// Enlarge map segment for chunky rim
-	iMapX -= 2 + C4Game::Active().MaterialMap.max_shape_width / MapZoom;
-	iMapY -= 2 + C4Game::Active().MaterialMap.max_shape_height / MapZoom;
-	iMapWdt += 4 + C4Game::Active().MaterialMap.max_shape_width / MapZoom * 2;
-	iMapHgt += 4 + C4Game::Active().MaterialMap.max_shape_height / MapZoom * 2;
+	iMapX -= 2 + inputs.materials.max_shape_width / MapZoom;
+	iMapY -= 2 + inputs.materials.max_shape_height / MapZoom;
+	iMapWdt += 4 + inputs.materials.max_shape_width / MapZoom * 2;
+	iMapHgt += 4 + inputs.materials.max_shape_height / MapZoom * 2;
 
 	// Determine texture usage in map segment
 	uint32_t dwTexUsage[C4M_MaxTexIndex];
-	if (!GetTexUsage(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage)) return false;
+	if (!GetTexUsage(inputs.textures, sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage)) return false;
 	// Texture zoom map to landscape
 	if (!TexOZoom(d, sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage, iOffX, iOffY)) return false;
 
@@ -2452,19 +2482,18 @@ bool C4Landscape::P::MapToLandscape(C4Landscape *d, const CSurface8 &sfcMap, con
 	return true;
 }
 
-bool C4Landscape::P::CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg)
+bool C4Landscape::P::CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg, int32_t playerCount)
 {
 	int32_t iWidth = 0, iHeight = 0;
 
 	// Create map surface
-	C4Game::Active().C4S.Landscape.GetMapSize(iWidth, iHeight, C4Game::Active().StartupPlayerCount);
+	inputs.settings.GetMapSize(iWidth, iHeight, playerCount);
+	if (iWidth <= 0 || iHeight <= 0 || iWidth > INT32_MAX / iHeight) return false;
 	auto fg_map = std::make_unique<CSurface8>(iWidth, iHeight);
 
 	// Fill sfcMap
 	C4MapCreator MapCreator;
-	MapCreator.Create(fg_map.get(),
-		C4Game::Active().C4S.Landscape, C4Game::Active().TextureMap,
-		C4Game::Active().StartupPlayerCount);
+	MapCreator.Create(fg_map.get(), inputs.settings, inputs.textures, playerCount);
 
 	auto bg_map = CreateDefaultBkgSurface(*fg_map, false);
 	if (!bg_map)
@@ -4401,7 +4430,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 					// Normal material counting
 					MatCount[iMat] += iMul * (iHgt + 1);
 					// Effective material counting enabled?
-					if (int32_t iMinHgt = C4Game::Active().MaterialMap.Map[iMat].MinHeightCount)
+					if (int32_t iMinHgt = inputs.materials.Map[iMat].MinHeightCount)
 					{
 						// First chunk? Add any material above when checking chunk height
 						int iAddedHeight = 0;
@@ -4427,7 +4456,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 			// Normal material counting
 			MatCount[iMat] += iMul * (iHgt + 1);
 			// Minimum height counting?
-			if (int32_t iMinHgt = C4Game::Active().MaterialMap.Map[iMat].MinHeightCount)
+			if (int32_t iMinHgt = inputs.materials.Map[iMat].MinHeightCount)
 			{
 				int iAddedHeight1 = 0, iAddedHeight2 = 0;
 				// Add any material above for chunk size check
@@ -4437,7 +4466,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 				if (Rect.y + y < Height)
 					iAddedHeight2 = d->GetMatHeight(Rect.x + x, Rect.y + Rect.Hgt, 1, iMat, iMinHgt);
 				// Chunk tall enough?
-				if (iHgt + 1 + iAddedHeight1 + iAddedHeight2 >= C4Game::Active().MaterialMap.Map[iMat].MinHeightCount)
+				if (iHgt + 1 + iAddedHeight1 + iAddedHeight2 >= iMinHgt)
 				{
 					EffectiveMatCount[iMat] += iMul * (iHgt + 1);
 					if (iAddedHeight1 < iMinHgt)

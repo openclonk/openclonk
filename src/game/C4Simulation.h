@@ -27,6 +27,7 @@ public:
 	C4Simulation(const C4Simulation &) = delete;
 	C4Simulation &operator=(const C4Simulation &) = delete;
 
+	C4Scenario &Scenario;
 	C4AulScriptEngine &Scripts;
 	C4RandomStream RandomStream;
 	C4SimulationTrace Trace;
@@ -51,9 +52,15 @@ public:
 		std::function<void(const char (&)[6])> recordBlock;
 	};
 
+	struct Checkpoint;
+
+	// Generated terrain and local definitions only. Pass a fresh world and
+	// discard it on failure. Resume requires the same scenario and materials.
+	bool LoadScenario(const char *scenarioPath, const char *materialPath, uint32_t seed,
+	                  const Checkpoint *resume = nullptr);
+
 	// Between ticks only. Restore into a fresh simulation with matching
 	// definitions, textures, linked scripts and joined player identities.
-	struct Checkpoint;
 	std::shared_ptr<const Checkpoint> SaveCheckpoint();
 	bool RestoreCheckpoint(const Checkpoint &checkpoint);
 

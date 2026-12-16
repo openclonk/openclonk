@@ -116,10 +116,11 @@ public:
 	struct SimulationInputs
 	{
 		class C4MaterialMap &materials;
-		const class C4TextureMap &textures;
+		class C4TextureMap &textures;
 		class C4MassMoverSet &movers;
 		class C4PXSSystem &particles;
 		const class C4SRealism &realism;
+		class C4SLandscape &settings;
 		class C4RandomStream &random;
 		C4SimulationTrace &trace;
 	};
@@ -171,6 +172,11 @@ public:
 	Snapshot Capture();
 	bool Restore(const Snapshot &snapshot);
 	bool InitEmpty(int32_t width, int32_t height);
+	bool InitGenerated(int32_t playerCount);
+private:
+	void InitMapSettings();
+	void RecountPixels();
+public:
 	bool Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame, int32_t randomSeed);
 	bool HasMap() const;
 	bool MapToLandscape();

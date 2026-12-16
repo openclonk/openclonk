@@ -74,10 +74,53 @@ the scenario runner. It checks timer order, scores and random draw counts
 separately. Each world takes a turn surviving the other. The test restores
 the same checkpoint again after both worlds have been destroyed.
 
-Further work includes independent scenario bootstrapping, save points
-during deferred object removal, and broader coverage of authored scenarios
-and player controls. Shared script container cleanup, rendering and network
-sessions still need review before concurrent games can be supported.
+### Phase 10 standalone scenario startup
+
+Create a fresh simulation with its own script engine, scenario settings
+and host. Keep a string table active for the lifetime of those objects.
+With the standalone test host and the repository root as the working
+directory, load and advance a simulation as follows.
+
+```cpp
+if (!sim.LoadScenario("planet/Tests.ocf/Minimal.ocs", "planet/Material.ocg", 42))
+    return false;
+sim.Step(sim.Scenario.Weather, {});
+auto checkpoint = sim.SaveCheckpoint();
+```
+
+The loader reads `Scenario.txt`, the texture list and material definitions,
+registers local DefCore IDs and links their `Script.c` files. The engine's
+procedural map generator uses a startup player count of one. No player
+joins automatically. The simulation expands the map, sets its borders,
+gravity and scan settings, initializes object sectors and starts weather.
+Texture names are available without decoding image or shape data. Terrain
+using custom texture shapes can differ from the full game.
+
+To resume, pass `checkpoint.get()` as the fourth argument on a fresh world
+with the same content. This loads the definitions and materials again and
+uses the checkpoint's terrain and random stream. The saved pixel layers
+support simulation ticks. The original editable map is absent after restore.
+The caller must check for an empty checkpoint first. Discard a world if
+loading fails.
+
+Use this entry point for self-contained, generated maps. It omits the
+default `Objects.ocd` pack and global `System.ocg` scripts. It rejects custom
+external packs, nested definitions, Definition callbacks, scenario scripts,
+authored maps, local material groups, initial environment object lists and
+savegames. Use the application for scenarios requiring these features,
+graphics, player setup or game-dependent native calls.
+
+`SimulationStep.LoadScenarioWithoutApplication` exercises three unmodified
+scenarios from Tests.ocf. Minimal checks seed repeatability, terrain changes
+with a different seed and 20 ticks of checkpoint continuation. LocalDefsOnly
+loads a Clonk definition. IncludeTest checks that DummyChild inherits its
+parent's action map. Missing scenarios and Random's scripted map fail to
+load. Run these checks with the [standalone tick test](#standalone-tick-test).
+
+Further work includes scripted scenario startup, save points during deferred
+object removal and broader coverage of player controls. Shared script container
+cleanup, rendering and network sessions still need review before concurrent
+games can be supported.
 
 ### Remaining dependencies during a tick
 

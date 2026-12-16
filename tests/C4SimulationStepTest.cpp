@@ -19,6 +19,7 @@
 #include "script/C4ScriptHost.h"
 #include "script/C4AulExec.h"
 
+#include <filesystem>
 #include <gtest/gtest.h>
 
 namespace
@@ -133,6 +134,64 @@ struct World
 		scripts.Clear();
 	}
 };
+}
+
+TEST(SimulationStep, LoadScenarioWithoutApplication)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	const auto planet = std::filesystem::path(__FILE__).parent_path().parent_path() / "planet";
+	const auto materials = (planet / "Material.ocg").string();
+	auto load = [&](World &world, const char *name, uint32_t seed, const C4Simulation::Checkpoint *resume = nullptr)
+	{
+		auto path = (planet / "Tests.ocf" / name).string();
+		return world.simulation.LoadScenario(path.c_str(), materials.c_str(), seed, resume);
+	};
+	auto original = std::make_unique<World>();
+	ASSERT_TRUE(load(*original, "Minimal.ocs", 42));
+	auto &sim = original->simulation;
+	EXPECT_EQ(800, sim.Landscape.GetWidth());
+	EXPECT_EQ(400, sim.Landscape.GetHeight());
+	ASSERT_NE(MNone, sim.MaterialMap.System.earth);
+	EXPECT_GT(sim.Landscape.GetMatCount(sim.MaterialMap.System.earth), 0);
+	EXPECT_FALSE(load(*original, "Minimal.ocs", 42));
+	auto copy = std::make_unique<World>();
+	ASSERT_TRUE(load(*copy, "Minimal.ocs", 42));
+	EXPECT_EQ(StateDigest(sim), StateDigest(copy->simulation));
+	copy = std::make_unique<World>();
+	ASSERT_TRUE(load(*copy, "Minimal.ocs", 43));
+	EXPECT_NE(sim.Landscape.Capture().foreground, copy->simulation.Landscape.Capture().foreground);
+	copy.reset();
+	for (int i = 0; i < 10; ++i) sim.Step(original->scenario.Weather, {});
+	auto checkpoint = sim.SaveCheckpoint();
+	ASSERT_TRUE(checkpoint);
+	copy = std::make_unique<World>();
+	ASSERT_TRUE(load(*copy, "Minimal.ocs", 7, checkpoint.get()));
+	for (int i = 0; i < 20; ++i)
+	{
+		sim.Step(original->scenario.Weather, {});
+		copy->simulation.Step(copy->scenario.Weather, {});
+		EXPECT_EQ(StateDigest(sim), StateDigest(copy->simulation));
+	}
+	copy.reset();
+	original.reset();
+	auto local = std::make_unique<World>();
+	ASSERT_TRUE(load(*local, "LocalDefsOnly.ocs", 11));
+	auto *clonk = local->simulation.Definitions.ID2Def(C4ID(std::string("Clonk")));
+	ASSERT_NE(nullptr, clonk);
+	EXPECT_EQ(8, clonk->Shape.Wdt);
+	local.reset();
+	auto included = std::make_unique<World>();
+	ASSERT_TRUE(load(*included, "IncludeTest.ocs", 11));
+	auto *child = included->simulation.Definitions.ID2Def(C4ID(std::string("DummyChild")));
+	ASSERT_NE(nullptr, child);
+	EXPECT_NE(nullptr, child->GetPropertyPropList(P_ActMap));
+	included.reset();
+	EXPECT_FALSE(load(*std::make_unique<World>(), "Random.ocs", 11));
+	EXPECT_FALSE(load(*std::make_unique<World>(), "Missing.ocs", 11));
+	EXPECT_FALSE(C4Game::HasActive());
+	EXPECT_FALSE(C4Application::HasInstance());
 }
 
 TEST(SimulationStep, CheckpointContinuesWithoutApplication)
@@ -805,7 +864,7 @@ TEST(SimulationStep, FallsThroughRemovedPlatform)
 	C4Object *falling = nullptr;
 	ASSERT_NO_FATAL_FAILURE(world->AddFallingObject(falling));
 	// A different active landscape must not supply gravity or collision pixels.
-	C4Landscape other({materials, sim.TextureMap, sim.MassMover, sim.PXS, world->scenario.Game.Realism,
+	C4Landscape other({materials, sim.TextureMap, sim.MassMover, sim.PXS, world->scenario.Game.Realism, world->scenario.Landscape,
 	                   sim.RandomStream, sim.Trace});
 	ASSERT_TRUE(other.InitEmpty(128, 96));
 	other.SetGravity(Fix0);
@@ -890,7 +949,7 @@ protected:
 TEST_F(LiquidStep, BuoyancyAndSurfaceDamping)
 {
 	auto &sim = world->simulation;
-	C4Landscape dry({sim.MaterialMap, sim.TextureMap, sim.MassMover, sim.PXS, world->scenario.Game.Realism,
+	C4Landscape dry({sim.MaterialMap, sim.TextureMap, sim.MassMover, sim.PXS, world->scenario.Game.Realism, world->scenario.Landscape,
 	                 sim.RandomStream, sim.Trace});
 	ASSERT_TRUE(dry.InitEmpty(128, 96));
 	auto step = [&] { sim.Step(world->scenario.Weather, {}); };
@@ -932,7 +991,7 @@ TEST_F(LiquidStep, SplashUsesOwningWorldOncePerEntry)
 	body->ForcePosition(itofix(40), itofix(48));
 	C4RandomStream unrelated;
 	C4RandomScope scope(unrelated);
-	C4Landscape dry({sim.MaterialMap, sim.TextureMap, sim.MassMover, sim.PXS, world->scenario.Game.Realism,
+	C4Landscape dry({sim.MaterialMap, sim.TextureMap, sim.MassMover, sim.PXS, world->scenario.Game.Realism, world->scenario.Landscape,
 	                 unrelated, sim.Trace});
 	ASSERT_TRUE(dry.InitEmpty(128, 96));
 	ASSERT_TRUE(body->OCF & OCF_HitSpeed2);
@@ -1050,7 +1109,7 @@ TEST(SimulationStep, MovingPlatformCarriesPassengersAndRestoresTerrain)
 	ASSERT_NE(nullptr, blocked);
 	ASSERT_EQ(16, land.GetMatCount(materials.System.vehicle));
 
-	C4Landscape other({alternate, textures, sim.MassMover, sim.PXS, world->scenario.Game.Realism,
+	C4Landscape other({alternate, textures, sim.MassMover, sim.PXS, world->scenario.Game.Realism, world->scenario.Landscape,
 	                   sim.RandomStream, sim.Trace});
 	ASSERT_TRUE(other.InitEmpty(128, 96));
 	// A late texture entry must update only the landscape using its map.

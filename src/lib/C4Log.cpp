@@ -132,7 +132,7 @@ int GetLogFD()
 
 bool LogSilent(const char *szMessage, bool fConsole)
 {
-	if (!C4Application::Instance().AssertMainThread()) return false;
+	if (!C4Application::HasInstance() || !C4Application::Instance().AssertMainThread()) return false;
 	// security
 	if (!szMessage) return false;
 
@@ -212,7 +212,7 @@ int iDisableLog = 0;
 
 bool Log(const char *szMessage)
 {
-	if (!C4Application::Instance().AssertMainThread()) return false;
+	if (!C4Application::HasInstance() || !C4Application::Instance().AssertMainThread()) return false;
 	if (iDisableLog) return true;
 	// security
 	if (!szMessage) return false;
