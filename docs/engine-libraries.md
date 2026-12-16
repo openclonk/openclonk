@@ -103,12 +103,43 @@ support simulation ticks. The original editable map is absent after restore.
 The caller must check for an empty checkpoint first. Discard a world if
 loading fails.
 
-Use this entry point for self-contained, generated maps. It omits the
-default `Objects.ocd` pack and global `System.ocg` scripts. It rejects custom
-external packs, nested definitions, Definition callbacks, scenario scripts,
-authored maps, local material groups, initial environment object lists and
-savegames. Use the application for scenarios requiring these features,
-graphics, player setup or game-dependent native calls.
+### Phase 11 scripted startup and shared definitions
+
+Use `[Definitions]` in `Scenario.txt` to select shared definition groups
+relative to the directory containing the supplied material group. For
+example, with `planet/Material.ocg`, this loads the shared icon definitions.
+
+```ini
+[Definitions]
+Definition1=Objects.ocd/Icons.ocd
+```
+
+Each path component must name an `.ocd` group. Both slash styles work.
+`LocalOnly=1` skips shared groups. The loader visits selected groups and
+their children before local definitions. Duplicate IDs fail the load.
+Each world owns its definitions and scripts even when the files are shared.
+
+The linker resolves includes and appends and runs `Definition` callbacks
+before generating terrain. On fresh startup the scenario's `Script.c`
+receives `Initialize()` after the landscape, object sectors and weather
+are ready. On checkpoint restore the loader relinks definitions, then
+restores the saved script state and effects without repeating `Initialize()`.
+Link and startup errors reach the caller's script error handler and fail
+the load even if the handler does not maintain the engine error count.
+
+Scripts can use core functions, game constants, random draws, effects,
+landscape dimensions and wrapping, gravity, wind and material names,
+indices and counts. Use the application for the full default `Objects.ocd`
+pack, `System.ocg`, object creation, authored maps, `Objects.c`, local
+material groups, environment placement, player setup and savegames.
+The implicit `Objects.ocd` entry remains skipped.
+
+`SimulationStep.ScriptedScenarioWithSharedDefinitions` creates a temporary
+scenario whose nested definition references a shared icon. Startup reads
+terrain dimensions and material counts, sets gravity and starts a timer.
+The test compares script values and state digests over 20 ticks after
+restore. It also checks missing modules, local-only loading, unavailable
+functions, startup exceptions and restoration of both diagnostic handlers.
 
 `SimulationStep.LoadScenarioWithoutApplication` exercises three unmodified
 scenarios from Tests.ocf. Minimal checks seed repeatability, terrain changes
@@ -117,7 +148,7 @@ loads a Clonk definition. IncludeTest checks that DummyChild inherits its
 parent's action map. Missing scenarios and Random's scripted map fail to
 load. Run these checks with the [standalone tick test](#standalone-tick-test).
 
-Further work includes scripted scenario startup, save points during deferred
+Further work includes scripted object creation, save points during deferred
 object removal and broader coverage of player controls. Shared script container
 cleanup, rendering and network sessions still need review before concurrent
 games can be supported.

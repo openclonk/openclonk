@@ -11,6 +11,7 @@
 #include "object/C4Def.h"
 #include "object/C4Object.h"
 #include "player/C4Player.h"
+#include "platform/StdFile.h"
 #include "script/C4Effect.h"
 #include "script/C4ScriptHost.h"
 
@@ -63,24 +64,61 @@ struct SimulationScope
 		  textures(sim.TextureMap.Activate()), landscape(sim.Landscape.Activate()), random(sim.RandomStream) {}
 };
 
-// Resolve includes and appends without invoking game-only Definition callbacks.
-struct LocalDefinitions final : C4ScriptDefinitions
+// Custom handlers need not increment errCnt. Keep forwarding diagnostics
+// while tracking errors from deferred parsing, linking and startup.
+struct StartupDiagnostics final : C4AulErrorHandler
 {
-	explicit LocalDefinitions(C4DefList &defs) : defs(defs) {}
-	C4DefList &defs;
-	bool needsGame = false;
+	C4AulScriptEngine &scripts;
+	C4AulErrorHandler *previous;
+	bool failed = false;
 
-	C4Def *GetByName(const std::string &name) override { return defs.GetByName(name); }
-	C4Def *GetDef(int32_t index) override { return defs.GetDef(index); }
-	int32_t GetDefCount() override { return defs.GetDefCount(); }
-	void SortByPriority() override { defs.SortByPriority(); }
-	void ResetIncludeDependencies() override { defs.ResetIncludeDependencies(); }
-	void CallEveryDefinition() override
+	explicit StartupDiagnostics(C4AulScriptEngine &scripts) : scripts(scripts), previous(scripts.GetErrorHandler())
 	{
-		for (auto *def : defs.GetAllDefs())
-			if (def->GetFunc("Definition")) needsGame = true;
+		scripts.UnregisterErrorHandler(previous);
+		scripts.RegisterErrorHandler(this);
 	}
+	~StartupDiagnostics() override
+	{
+		scripts.UnregisterErrorHandler(this);
+		if (scripts.GetErrorHandler() != previous) scripts.RegisterErrorHandler(previous);
+	}
+	void OnError(const char *msg) override { failed = true; previous->OnError(msg); }
+	void OnWarning(const char *msg) override { previous->OnWarning(msg); }
 };
+
+bool LoadChildren(C4Simulation &sim, C4Group &parent);
+
+bool LoadDefinition(C4Simulation &sim, C4Group &group)
+{
+	if (group.FindEntry(C4CFN_System)) return false;
+	if (group.FindEntry(C4CFN_DefCore))
+	{
+		auto def = std::make_unique<C4Def>(sim.Scripts);
+		if (!def->LoadDefCore(group) || def->id == C4ID::None || !sim.Definitions.Add(def.get(), false)) return false;
+		auto *loaded = def.release();
+		loaded->RegisterId(sim.Scripts, C4StringTable::Active());
+		loaded->Script.Reg2List(&sim.Scripts);
+		if (group.FindEntry("Script.c"))
+		{
+			auto source = group.LoadEntryString("Script.c");
+			if (!source || !loaded->Script.LoadData(group.GetFullName().c_str(), source->c_str(), nullptr)) return false;
+		}
+	}
+	else if (group.FindEntry(C4CFN_ScriptFiles) || !group.FindEntry(C4CFN_DefFiles)) return false;
+	return LoadChildren(sim, group);
+}
+
+bool LoadChildren(C4Simulation &sim, C4Group &parent)
+{
+	parent.ResetSearch();
+	std::string name;
+	while (parent.FindNextEntry(C4CFN_DefFiles, &name))
+	{
+		C4Group child;
+		if (!child.OpenAsChild(&parent, name.c_str()) || !LoadDefinition(sim, child)) return false;
+	}
+	return true;
+}
 
 struct RuntimeRecords
 {
@@ -115,10 +153,12 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	// Never silently substitute generated terrain for a supplied map or saved world.
 	for (const char *entry : {C4CFN_Map, C4CFN_MapFg, C4CFN_MapBg, C4CFN_DynLandscape,
 	                          C4CFN_Landscape, C4CFN_LandscapeFg, C4CFN_LandscapeBg, C4CFN_Game,
-	                          C4CFN_Material, C4CFN_System, C4CFN_ScenarioObjects, C4CFN_ScriptFiles})
+	                          C4CFN_Material, C4CFN_System, C4CFN_ScenarioObjects, C4CFN_ScenarioObjectsScript, C4CFN_MapScript})
 		if (scenario.FindEntry(entry)) return false;
-	for (const std::string_view module : Scenario.Definitions.GetModulesAsList())
-		if (!module.empty() && module != C4CFN_Objects) return false;
+	scenario.ResetSearch();
+	std::string scriptName;
+	while (scenario.FindNextEntry(C4CFN_ScriptFiles, &scriptName))
+		if (scriptName != "Script.c") return false;
 
 	if (!TextureMap.LoadMap(materials, C4CFN_TexMap, nullptr, nullptr) || MaterialMap.Load(materials) <= 0)
 		return false;
@@ -136,36 +176,53 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	if (TextureMap.Init() || !MaterialMap.CrossMapMaterials(TextureMap, Scenario.Landscape.Material.c_str()))
 		return false;
 
+	StartupDiagnostics diagnostics(Scripts);
 	InitCoreFunctionMap(&Scripts, &RandomStream);
-	InitGameFunctionMap(*this);
-	scenario.ResetSearch();
-	while (scenario.FindNextEntry(C4CFN_DefFiles, &name))
+	InitSimulationFunctionMap(*this);
+	// Resolve explicitly selected modules relative to the content root.
+	// Objects.ocd is the implicit default even in scenarios without a pack.
+	for (std::string module : Scenario.Definitions.GetModulesAsList())
 	{
-		C4Group group;
-		auto def = std::make_unique<C4Def>(Scripts);
-		if (!group.OpenAsChild(&scenario, name.c_str()) || group.FindEntry(C4CFN_DefFiles) || group.FindEntry(C4CFN_System) ||
-		    !def->LoadDefCore(group) || def->id == C4ID::None || !Definitions.Add(def.get(), false)) return false;
-		auto *loaded = def.release();
-		loaded->RegisterId(Scripts, C4StringTable::Active());
-		loaded->Script.Reg2List(&Scripts);
-		if (group.FindEntry("Script.c"))
+		if (module == C4CFN_Objects) continue;
+		auto root = GetParentPath(materials.GetFullName().c_str());
+		if (!root || module.find_first_of(":*?") != std::string::npos) return false;
+		for (auto &ch : module)
+			if (ch == '/' || ch == '\\') ch = DirectorySeparator;
+		size_t start = 0;
+		while (true)
 		{
-			auto source = group.LoadEntryString("Script.c");
-			if (!source || !loaded->Script.LoadData(name.c_str(), source->c_str(), nullptr)) return false;
+			const auto end = module.find(DirectorySeparator, start);
+			const auto part = module.substr(start, end - start);
+			if (part.size() <= 4 || !part.ends_with(".ocd")) return false;
+			if (end == std::string::npos) break;
+			start = end + 1;
 		}
+		C4Group pack;
+		if (!pack.Open((*root + DirectorySeparator + module).c_str()) || !LoadDefinition(*this, pack)) return false;
 	}
+	if (!LoadChildren(*this, scenario)) return false;
 	Definitions.BuildTable();
-	if (!Scripts.GameScript.LoadData(scenarioPath, "", nullptr)) return false;
-	LocalDefinitions local(Definitions);
-	Scripts.Link(&local);
-	if (Scripts.errCnt || local.needsGame) return false;
-	if (resume) return RestoreCheckpoint(*resume);
+	std::optional<std::string> source{""};
+	if (scenario.FindEntry("Script.c")) source = scenario.LoadEntryString("Script.c");
+	if (!source || !Scripts.GameScript.LoadData(scenarioPath, source->c_str(), nullptr)) return false;
+	Scripts.Link(&Definitions);
+	if (diagnostics.failed || Scripts.errCnt) return false;
+	if (resume) return RestoreCheckpoint(*resume) && !diagnostics.failed;
 	if (!Landscape.InitGenerated(1)) return false;
 	RandomStream.Seed(seed);
 	Landscape.ScenarioInit();
 	Objects.Init();
 	Weather.Init(Scenario.Weather, RandomStream);
-	return true;
+	try
+	{
+		Scripts.GameScript.Call(PSF_Initialize, nullptr, true);
+	}
+	catch (const C4AulError &error)
+	{
+		diagnostics.OnError(error.what());
+		return false;
+	}
+	return !diagnostics.failed && !Scripts.errCnt;
 }
 
 std::shared_ptr<const C4Simulation::Checkpoint> C4Simulation::SaveCheckpoint()

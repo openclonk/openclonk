@@ -24,6 +24,7 @@
 
 // add functions to engine
 void InitGameFunctionMap(class C4Simulation &simulation);
+void InitSimulationFunctionMap(C4Simulation &simulation);
 void InitObjectFunctionMap(C4AulScriptEngine *pEngine);
 
 bool C4ValueToMatrix(C4Value& value, StdMeshMatrix* matrix);

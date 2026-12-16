@@ -323,7 +323,7 @@ void C4DefList::CallEveryDefinition()
 {
 	for (C4Def *def = FirstDef; def; def = def->Next)
 	{
-		if (C4Config::Active().General.DebugRec)
+		if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 		{
 			// TODO: Might not be synchronous on runtime join since is run by joining
 			// client but not by host. Might need to go to Synchronize().

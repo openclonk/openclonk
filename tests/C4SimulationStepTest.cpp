@@ -19,7 +19,9 @@
 #include "script/C4ScriptHost.h"
 #include "script/C4AulExec.h"
 
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 
 namespace
@@ -85,7 +87,12 @@ struct Host final : C4PlayerHost, C4ObjectPresentation
 
 struct ScriptDiagnostics final : C4AulErrorHandler
 {
-	void OnError(const char *msg) override { ADD_FAILURE() << msg; }
+	std::vector<std::string> *expectedErrors = nullptr;
+	void OnError(const char *msg) override
+	{
+		if (expectedErrors) expectedErrors->emplace_back(msg);
+		else ADD_FAILURE() << msg;
+	}
 	void OnWarning(const char *msg) override { ADD_FAILURE() << msg; }
 };
 
@@ -191,6 +198,109 @@ TEST(SimulationStep, LoadScenarioWithoutApplication)
 	EXPECT_FALSE(load(*std::make_unique<World>(), "Random.ocs", 11));
 	EXPECT_FALSE(load(*std::make_unique<World>(), "Missing.ocs", 11));
 	EXPECT_FALSE(C4Game::HasActive());
+	EXPECT_FALSE(C4Application::HasInstance());
+}
+
+TEST(SimulationStep, ScriptedScenarioWithSharedDefinitions)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	namespace fs = std::filesystem;
+	const auto planet = fs::path(__FILE__).parent_path().parent_path() / "planet";
+	const auto materials = (planet / "Material.ocg").string();
+	const auto path = fs::temp_directory_path() /
+		("oc-simulation-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".ocs");
+	ASSERT_TRUE(fs::create_directory(path));
+	struct Cleanup
+	{
+		fs::path path;
+		~Cleanup() { std::error_code ec; fs::remove_all(path, ec); }
+	} cleanup{path};
+
+	const auto local = path / "Local.ocd" / "Probe.ocd";
+	ASSERT_TRUE(fs::create_directories(local));
+	std::ofstream(local / "DefCore.txt") << "[DefCore]\nid=Probe\nCategory=C4D_StaticBack\nWidth=8\nHeight=8\n";
+	std::ofstream(local / "Script.c") << "func Definition(proplist def) { def.TestIcon = Icon_Arrow; }";
+	std::ofstream(path / "Scenario.txt") << R"([Head]
+NoInitialize=true
+[Definitions]
+Definition1=Objects.ocd/Icons.ocd
+[Landscape]
+MapWidth=100,0,64,10000
+MapHeight=50,0,40,10000
+)";
+	std::ofstream(path / "Script.c") << R"(
+		local total;
+		func Initialize()
+		{
+			if (GetMaterialCount(Material("Earth"), true) <= 0) FatalError("Missing earth");
+			total = LandscapeWidth() + LandscapeHeight();
+			SetGravity(37);
+			AddEffect("Count", this, 1, 1, this);
+		}
+		func FxCountTimer(target, effect, int time)
+		{
+			total += GetGravity() + Random(100);
+			return FX_OK;
+		}
+		func Total() { return total; }
+		func Arrow() { return Probe.TestIcon; }
+	)";
+	auto load = [&](World &w, const C4Simulation::Checkpoint *resume = nullptr)
+	{
+		return w.simulation.LoadScenario(path.string().c_str(), materials.c_str(), 42, resume);
+	};
+	auto total = [](World &w)
+	{
+		auto scope = w.scripts.Activate();
+		return w.scripts.GameScript.Call("Total", nullptr, true).getInt();
+	};
+	auto first = std::make_unique<World>();
+	ASSERT_TRUE(load(*first));
+	EXPECT_EQ(1200, total(*first));
+	auto *arrow = first->simulation.Definitions.GetByName("Icon_Arrow");
+	ASSERT_NE(nullptr, arrow);
+	EXPECT_NE(nullptr, first->simulation.Definitions.GetByName("Icon_Bubbles"));
+	EXPECT_EQ(arrow, first->scripts.GameScript.Call("Arrow", nullptr, true).getPropList());
+	for (int i = 0; i < 4; ++i) first->simulation.Step(first->scenario.Weather, {});
+	EXPECT_GT(total(*first), 1200);
+	auto checkpoint = first->simulation.SaveCheckpoint();
+	ASSERT_TRUE(checkpoint);
+	auto second = std::make_unique<World>();
+	ASSERT_TRUE(load(*second, checkpoint.get()));
+	EXPECT_NE(arrow, second->simulation.Definitions.GetByName("Icon_Arrow"));
+	EXPECT_EQ(total(*first), total(*second));
+	for (int i = 0; i < 20; ++i)
+	{
+		first->simulation.Step(first->scenario.Weather, {});
+		second->simulation.Step(second->scenario.Weather, {});
+		EXPECT_EQ(total(*first), total(*second));
+		EXPECT_EQ(StateDigest(first->simulation), StateDigest(second->simulation));
+	}
+	second.reset();
+	first.reset();
+	auto reject = [&](const char *source)
+	{
+		std::ofstream(path / "Script.c") << source;
+		std::vector<std::string> errors;
+		auto world = std::make_unique<World>();
+		world->diagnostics.expectedErrors = &errors;
+		EXPECT_FALSE(load(*world));
+		EXPECT_FALSE(errors.empty());
+		EXPECT_EQ(&world->diagnostics, world->scripts.GetErrorHandler());
+	};
+	reject(R"(func Unused() { Sound("test"); })");
+	reject(R"(func Initialize() { FatalError("stop"); })");
+	std::ofstream(path / "Scenario.txt") << "[Definitions]\nDefinition1=Missing.ocd\n";
+	std::ofstream(path / "Script.c") << "func Initialize() {}";
+	EXPECT_FALSE(load(*std::make_unique<World>()));
+	std::ofstream(path / "Scenario.txt") << "[Definitions]\nLocalOnly=1\n";
+	auto missing = std::make_unique<World>();
+	missing->scripts.UnregisterErrorHandler(&missing->diagnostics);
+	auto *handler = missing->scripts.GetErrorHandler();
+	EXPECT_FALSE(load(*missing));
+	EXPECT_EQ(handler, missing->scripts.GetErrorHandler());
 	EXPECT_FALSE(C4Application::HasInstance());
 }
 

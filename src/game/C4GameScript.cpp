@@ -3106,16 +3106,39 @@ static C4String *FnGetTranslatedString(C4PropList * _this, const C4Value & strin
 extern C4ScriptConstDef C4ScriptGameConstMap[];
 extern C4ScriptFnDef C4ScriptGameFnMap[];
 
-void InitGameFunctionMap(C4Simulation &simulation)
+static void RegisterGameConstants(C4AulScriptEngine *pEngine)
 {
-	auto *pEngine = &simulation.Scripts;
-	auto scope = pEngine->Activate();
 	// add all def constants (all Int)
 	for (C4ScriptConstDef *pCDef = &C4ScriptGameConstMap[0]; pCDef->Identifier; pCDef++)
 	{
 		assert(pCDef->ValType == C4V_Int); // only int supported currently
 		pEngine->RegisterGlobalConstant(pCDef->Identifier, C4VInt(pCDef->Data));
 	}
+}
+
+// Only expose natives that can run with no game or application.
+void InitSimulationFunctionMap(C4Simulation &simulation)
+{
+	auto scope = simulation.Scripts.Activate();
+	RegisterGameConstants(&simulation.Scripts);
+	auto *p = simulation.Scripts.GetPropList();
+	AddBoundFunc(p, "LandscapeWidth", simulation.Landscape, FnLandscapeWidth);
+	AddBoundFunc(p, "LandscapeHeight", simulation.Landscape, FnLandscapeHeight);
+	AddBoundFunc(p, "LandscapeWrapX", simulation.Landscape, FnLandscapeWrapX);
+	AddBoundFunc(p, "LandscapeWrapY", simulation.Landscape, FnLandscapeWrapY);
+	AddBoundFunc(p, "GetGravity", simulation.Landscape, FnGetGravity);
+	AddBoundFunc(p, "SetGravity", simulation.Landscape, FnSetGravity);
+	AddBoundFunc(p, "GetWind", simulation, FnGetWind);
+	AddBoundFunc(p, "Material", simulation.MaterialMap, FnMaterial);
+	AddBoundFunc(p, "GetMaterialCount", simulation, FnGetMaterialCount);
+	AddBoundFunc(p, "MaterialName", simulation.MaterialMap, FnMaterialName);
+}
+
+void InitGameFunctionMap(C4Simulation &simulation)
+{
+	auto *pEngine = &simulation.Scripts;
+	auto scope = pEngine->Activate();
+	RegisterGameConstants(pEngine);
 	C4PropListStatic * p = pEngine->GetPropList();
 	// add all def script funcs
 	for (C4ScriptFnDef *pDef = &C4ScriptGameFnMap[0]; pDef->Identifier; pDef++)
