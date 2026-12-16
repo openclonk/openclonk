@@ -1166,67 +1166,6 @@ bool C4Game::HasSharedKeyboard() const
 }
 
 
-C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
-                             int32_t owner, C4ObjectInfo *info,
-                             int32_t x, int32_t y, int32_t r,
-                             C4Real xdir, C4Real ydir, C4Real rdir,
-                             int32_t con, int32_t controller, bool grow_from_center)
-{
-	// Safety
-	if (!def)
-	{
-		return nullptr;
-	}
-	if (Simulation.Trace)
-	{
-		C4RCCreateObj rect;
-		memset(&rect, '\0', sizeof(rect));
-		std::string_view(def->GetName()).copy(rect.id, sizeof(rect.id)); // binary record: keep the char array
-		rect.oei = Simulation.Scripts.NumberedPropLists.GetEnumerationIndex() + 1;
-		rect.x = x;
-		rect.y = y;
-		rect.ownr = owner;
-		Simulation.Trace(RCT_CrObj, &rect, sizeof(rect));
-	}
-
-	// Create object
-	C4Object *obj;
-	if (!(obj = new C4Object(Objects)))
-	{
-		return nullptr;
-	}
-
-	// Initialize object
-	obj->Init(Players, def, creator, owner, info, x, y, r, xdir, ydir, rdir, controller);
-
-	// Add to object list
-	if (!Objects.Add(obj))
-	{
-		delete obj;
-		return nullptr;
-	}
-
-	// ---- From now on, object is ready to be used in scripts!
-	// Construction callback
-	C4AulParSet pars(creator);
-	obj->Call(PSF_Construction, &pars);
-
-	// AssignRemoval called? (Con 0)
-	if (!obj->Status)
-	{
-		return nullptr;
-	}
-	// Do initial con (grow)
-	obj->DoCon(con, grow_from_center);
-	// AssignRemoval called? (Con 0)
-	if (!obj->Status)
-	{
-		return nullptr;
-	}
-	// Success
-	return obj;
-}
-
 void C4Game::DeleteObjects(bool delete_inactive)
 {
 	Objects.DeleteObjects(delete_inactive);
@@ -1246,7 +1185,7 @@ C4Object* C4Game::CreateObject(C4ID id, C4Object *creator, int32_t owner,
 		return nullptr;
 	}
 	// Create object
-	return NewObject(def, creator,
+	return Simulation.NewObject(def, creator,
 	                 owner, nullptr,
 	                 x, y, r,
 	                 xdir, ydir, rdir,
@@ -1257,13 +1196,7 @@ C4Object* C4Game::CreateObject(C4PropList * proplist, C4Object *creator, int32_t
                                int32_t x, int32_t y, int32_t r, bool grow_from_center, 
 							   C4Real xdir, C4Real ydir, C4Real rdir, int32_t controller)
 {
-	// check Definition
-	if (!proplist || !proplist->GetDef())
-	{
-		return nullptr;
-	}
-	// Create object
-	return NewObject(proplist, creator,
+	return Simulation.NewObject(proplist, creator,
 	                 owner, nullptr,
 	                 x, y,r,
 	                 xdir, ydir, rdir,
@@ -1285,7 +1218,7 @@ C4Object* C4Game::CreateInfoObject(C4ObjectInfo *info, int32_t owner,
 		return nullptr;
 	}
 	// Create object
-	return NewObject( def, nullptr,
+	return Simulation.NewObject( def, nullptr,
 	                  owner, info,
 	                  x, y, 0,
 	                  Fix0, Fix0, Fix0,
@@ -1329,7 +1262,7 @@ C4Object* C4Game::CreateObjectConstruction(C4PropList * proplist,
 
 	// Create object
 	C4Object *obj;
-	if (!(obj = NewObject(proplist, creator,
+	if (!(obj = Simulation.NewObject(proplist, creator,
 	                     owner, nullptr,
 	                     center_x, bottom_y, 0,
 	                     Fix0, Fix0, Fix0,

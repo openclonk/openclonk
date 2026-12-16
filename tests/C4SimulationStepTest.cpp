@@ -115,6 +115,19 @@ struct World
 		simulation.Objects.ClearObjectReferences(obj);
 	}, [this](int x, int y) { host.bubbles.emplace_back(x, y); }}};
 
+	void JoinBot()
+	{
+		parameters.MaxPlayers = 1;
+		auto packet = std::make_unique<C4ClientPlayerInfos>();
+		auto info = std::make_unique<C4PlayerInfo>();
+		ASSERT_TRUE(info->SetAsScriptPlayer("StepBot", 0x112233,
+			C4PlayerInfo::PIF_NoScenarioInit | C4PlayerInfo::PIF_NoEliminationCheck, C4ID::None));
+		info->SetID(1);
+		packet->AddInfo(std::move(info));
+		parameters.PlayerInfos.MergeInfo(std::move(packet));
+		ASSERT_NE(nullptr, simulation.Players.Join(nullptr, true, 0, nullptr, parameters.PlayerInfos.GetPlayerInfoByID(1), nullptr));
+	}
+
 	void AddFallingObject(C4Object *&falling)
 	{
 		auto &sim = simulation;
@@ -201,25 +214,136 @@ TEST(SimulationStep, LoadScenarioWithoutApplication)
 	EXPECT_FALSE(C4Application::HasInstance());
 }
 
+namespace
+{
+namespace fs = std::filesystem;
+struct ScenarioFiles
+{
+	const fs::path path = fs::temp_directory_path() /
+		("oc-simulation-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".ocs");
+	const fs::path local = path / "Local.ocd" / "Probe.ocd";
+	ScenarioFiles()
+	{
+		if (!fs::create_directory(path)) throw std::runtime_error("Temporary scenario already exists");
+		fs::create_directories(local);
+	}
+	~ScenarioFiles() { std::error_code ec; fs::remove_all(path, ec); }
+
+	bool Load(World &w, const C4Simulation::Checkpoint *resume = nullptr) const
+	{
+		const auto planet = fs::path(__FILE__).parent_path().parent_path() / "planet";
+		const auto materials = (planet / "Material.ocg").string();
+		return w.simulation.LoadScenario(path.string().c_str(), materials.c_str(), 42, resume);
+	}
+};
+}
+
+TEST(SimulationStep, ScenarioCreatesOwnedObjects)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	ScenarioFiles files;
+	std::ofstream(files.path / "Scenario.txt") << R"([Head]
+NoInitialize=true
+[Definitions]
+LocalOnly=1
+)";
+	std::ofstream(files.local / "DefCore.txt") << R"([DefCore]
+id=Probe
+Category=C4D_StaticBack
+Width=8
+Height=8
+Offset=-4,-4
+)";
+	std::ofstream(files.local / "Script.c") << R"(
+		local parent, child, phase, changes;
+		func Construction(object creator)
+		{
+			if (GetCon() != 0) FatalError("Already complete");
+			phase = 1;
+			parent = creator;
+			if (!creator) child = CreateObjectAbove(Probe, 10, 12);
+		}
+		func Initialize()
+		{
+			if (phase != 1 || GetCon() != 100) FatalError("Wrong construction order");
+			phase = 2;
+			changes = 0;
+		}
+		func OnOwnerChanged(int current, int old)
+		{
+			if (GetOwner() != current || GetController() != current || old == current) FatalError("Bad transfer");
+			++changes;
+		}
+	)";
+	std::ofstream(files.path / "Script.c") << R"(
+		local root;
+		func Initialize()
+		{
+			if (CreateObject(Probe, 10, 10, 99)) FatalError("Invalid owner accepted");
+			root = CreateObject(Probe, 40, 30, 0);
+		}
+		func Root() { return root; }
+		func Check()
+		{
+			return root.phase == 2 && root.child.phase == 2 && root.child.parent == root
+			    && root->GetX() == 40 && root->GetY() == 30 && root.child->GetX() == 50 && root.child->GetY() == 38
+			    && root->GetOwner() == 0 && root.child->GetOwner() == 0 && root.child->GetController() == 0;
+		}
+		func Transfer()
+		{
+			return !root.child->SetOwner(99) && root.child->SetOwner(NO_OWNER)
+			    && root.child->SetOwner(NO_OWNER) && root.child.changes == 1;
+		}
+	)";
+	auto first = std::make_unique<World>();
+	ASSERT_NO_FATAL_FAILURE(first->JoinBot());
+	ASSERT_TRUE(files.Load(*first));
+	auto &sim = first->simulation;
+	ASSERT_EQ(2, sim.Objects.ObjectCount());
+	ASSERT_TRUE(first->scripts.GameScript.Call("Check", nullptr, true).getBool());
+	auto *root = first->scripts.GameScript.Call("Root", nullptr, true).getObj();
+	ASSERT_NE(nullptr, root);
+	auto checkpoint = sim.SaveCheckpoint();
+	ASSERT_TRUE(checkpoint);
+	auto copy = std::make_unique<World>();
+	ASSERT_NO_FATAL_FAILURE(copy->JoinBot());
+	copy->host.expectLightChanges = true;
+	ASSERT_TRUE(files.Load(*copy, checkpoint.get()));
+	copy->host.expectLightChanges = false;
+	EXPECT_TRUE(copy->scripts.GameScript.Call("Check", nullptr, true).getBool());
+	EXPECT_NE(root, copy->scripts.GameScript.Call("Root", nullptr, true).getObj());
+	for (auto *world : {first.get(), copy.get()})
+	{
+		auto scope = world->scripts.Activate();
+		EXPECT_TRUE(world->scripts.GameScript.Call("Transfer", nullptr, true).getBool());
+	}
+	for (int i = 0; i < 20; ++i)
+	{
+		sim.Step(sim.Scenario.Weather, {});
+		copy->simulation.Step(copy->scenario.Weather, {});
+		EXPECT_EQ(StateDigest(sim), StateDigest(copy->simulation));
+	}
+	copy.reset();
+	first.reset();
+	std::ofstream(files.local / "Script.c") << "func Construction() { RemoveObject(); }";
+	std::ofstream(files.path / "Script.c") << "func Initialize() { if (CreateObject(Probe)) FatalError(\"Deleted object returned\"); }";
+	auto removed = std::make_unique<World>();
+	ASSERT_TRUE(files.Load(*removed));
+	EXPECT_FALSE(removed->simulation.SaveCheckpoint());
+	for (int i = 0; i < 255; ++i) removed->simulation.Step(removed->scenario.Weather, {});
+	EXPECT_EQ(nullptr, removed->simulation.Objects.First);
+	EXPECT_TRUE(removed->simulation.SaveCheckpoint());
+}
+
 TEST(SimulationStep, ScriptedScenarioWithSharedDefinitions)
 {
 	ASSERT_FALSE(C4Game::HasActive());
 	ASSERT_FALSE(C4Application::HasInstance());
 	C4StringTable strings;
-	namespace fs = std::filesystem;
-	const auto planet = fs::path(__FILE__).parent_path().parent_path() / "planet";
-	const auto materials = (planet / "Material.ocg").string();
-	const auto path = fs::temp_directory_path() /
-		("oc-simulation-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".ocs");
-	ASSERT_TRUE(fs::create_directory(path));
-	struct Cleanup
-	{
-		fs::path path;
-		~Cleanup() { std::error_code ec; fs::remove_all(path, ec); }
-	} cleanup{path};
-
-	const auto local = path / "Local.ocd" / "Probe.ocd";
-	ASSERT_TRUE(fs::create_directories(local));
+	ScenarioFiles files;
+	const auto &path = files.path, &local = files.local;
 	std::ofstream(local / "DefCore.txt") << "[DefCore]\nid=Probe\nCategory=C4D_StaticBack\nWidth=8\nHeight=8\n";
 	std::ofstream(local / "Script.c") << "func Definition(proplist def) { def.TestIcon = Icon_Arrow; }";
 	std::ofstream(path / "Scenario.txt") << R"([Head]
@@ -247,10 +371,7 @@ MapHeight=50,0,40,10000
 		func Total() { return total; }
 		func Arrow() { return Probe.TestIcon; }
 	)";
-	auto load = [&](World &w, const C4Simulation::Checkpoint *resume = nullptr)
-	{
-		return w.simulation.LoadScenario(path.string().c_str(), materials.c_str(), 42, resume);
-	};
+	auto load = [&](World &w, const C4Simulation::Checkpoint *resume = nullptr) { return files.Load(w, resume); };
 	auto total = [](World &w)
 	{
 		auto scope = w.scripts.Activate();
@@ -363,15 +484,7 @@ TEST(SimulationStep, CheckpointContinuesWithoutApplication)
 			)", nullptr));
 			scripts.Link(nullptr);
 			ASSERT_EQ(0, scripts.errCnt);
-			parameters.MaxPlayers = 1;
-			auto packet = std::make_unique<C4ClientPlayerInfos>();
-			auto info = std::make_unique<C4PlayerInfo>();
-			ASSERT_TRUE(info->SetAsScriptPlayer("StepBot", 0x112233,
-				C4PlayerInfo::PIF_NoScenarioInit | C4PlayerInfo::PIF_NoEliminationCheck, C4ID::None));
-			info->SetID(1);
-			packet->AddInfo(std::move(info));
-			parameters.PlayerInfos.MergeInfo(std::move(packet));
-			ASSERT_NE(nullptr, sim.Players.Join(nullptr, true, 0, nullptr, parameters.PlayerInfos.GetPlayerInfoByID(1), nullptr));
+			JoinBot();
 		}
 
 		void Start()

@@ -4,6 +4,8 @@
 
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
+#include "control/C4PlayerInfo.h"
+#include "control/C4Record.h"
 #include "game/C4GameScript.h"
 #include "lib/C4Stat.h"
 #include "lib/StdAdaptors.h"
@@ -132,11 +134,47 @@ struct RuntimeRecords
 };
 }
 
+C4Object *C4Simulation::NewObject(C4PropList *def, C4Object *creator, int32_t owner, C4ObjectInfo *info,
+                                  int32_t x, int32_t y, int32_t r, C4Real xdir, C4Real ydir, C4Real rdir,
+                                  int32_t con, int32_t controller, bool grow_from_center)
+{
+	if (!def || !def->GetDef()) return nullptr;
+	if (Trace)
+	{
+		C4RCCreateObj rect;
+		memset(&rect, '\0', sizeof(rect));
+		std::string_view(def->GetName()).copy(rect.id, sizeof(rect.id)); // binary record: keep the char array
+		rect.oei = Scripts.NumberedPropLists.GetEnumerationIndex() + 1;
+		rect.x = x;
+		rect.y = y;
+		rect.ownr = owner;
+		Trace(RCT_CrObj, &rect, sizeof(rect));
+	}
+
+	auto pending = std::make_unique<C4Object>(Objects);
+	if (!pending->Init(Players, def, creator, owner, info, x, y, r, xdir, ydir, rdir, controller) ||
+	    !Objects.Add(pending.get())) return nullptr;
+
+	// Construction can create other objects or remove this one.
+	auto *obj = pending.release();
+	C4AulParSet pars(creator);
+	obj->Call(PSF_Construction, &pars);
+	if (!obj->Status) return nullptr;
+	obj->DoCon(con, grow_from_center);
+	return obj->Status ? obj : nullptr;
+}
+
 bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPath, uint32_t seed,
                                 const Checkpoint *resume)
 {
 	if (Landscape.GetWidth() || MaterialMap.Num || Definitions.GetDefCount() ||
-	    Scripts.GameScript.ScenPropList.getPropList() || Players.GetCount()) return false;
+	    Scripts.GameScript.ScenPropList.getPropList() || Objects.First || Objects.InactiveObjects.First) return false;
+	// Crewless script players may be joined before startup to supply owners.
+	for (auto *player = Players.First; player; player = player->Next)
+	{
+		auto *info = player->GetInfo();
+		if (!info || info->GetType() != C4PT_Script || info->IsScenarioInitDesired()) return false;
+	}
 	SimulationScope scope(*this);
 	RandomStream.Seed(seed);
 	C4Group scenario, materials;
@@ -208,7 +246,7 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	Scripts.Link(&Definitions);
 	if (diagnostics.failed || Scripts.errCnt) return false;
 	if (resume) return RestoreCheckpoint(*resume) && !diagnostics.failed;
-	if (!Landscape.InitGenerated(1)) return false;
+	if (!Landscape.InitGenerated(std::max(1, Players.GetCount()))) return false;
 	RandomStream.Seed(seed);
 	Landscape.ScenarioInit();
 	Objects.Init();

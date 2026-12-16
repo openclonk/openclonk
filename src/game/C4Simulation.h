@@ -52,6 +52,10 @@ public:
 		std::function<void(const char (&)[6])> recordBlock;
 	};
 
+	C4Object *NewObject(C4PropList *def, C4Object *creator, int32_t owner, C4ObjectInfo *info,
+	                    int32_t x, int32_t y, int32_t r, C4Real xdir, C4Real ydir, C4Real rdir,
+	                    int32_t con, int32_t controller, bool grow_from_center);
+
 	struct Checkpoint;
 
 	// Generated terrain, standalone scripts and selected definition packs.

@@ -18,6 +18,7 @@
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
+#include "game/C4Simulation.h"
 #include "object/C4Object.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Application.h"
@@ -3346,6 +3347,20 @@ C4ScriptConstDef C4ScriptObjectConstMap[]=
 	{ nullptr, C4V_Nil, 0}
 };
 
+
+void InitSimulationObjectFunctions(C4Simulation &simulation)
+{
+	auto *p = simulation.Scripts.GetPropList();
+	AddFunc(p, "GetOwner", FnGetOwner);
+	AddFunc(p, "GetController", FnGetController);
+	AddFunc(p, "GetCon", FnGetCon);
+	AddFunc(p, "RemoveObject", FnRemoveObject);
+	AddBoundFunc<long>(p, "SetOwner", [&simulation](C4PropList *self, long owner)
+	{
+		auto *obj = Object(self);
+		return obj && obj->SetOwner(owner, simulation.Players);
+	});
+}
 
 void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 {

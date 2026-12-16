@@ -203,32 +203,22 @@ void AssignController(C4PropList * _this, C4Object * obj)
 	}
 }
 
-static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
+template<bool centered, bool standalone>
+static C4Object *FnCreateObject(C4Simulation &sim, C4PropList *self, C4PropList *type,
+                                long x, long y, Nillable<long> owner)
 {
-	MakeAbsCoordinates(_this, x, y);
-	long set_owner = GetValidOwner(_this, owner);
-
-	C4Object *obj = C4Game::Active().CreateObject(PropList, Object(_this), set_owner, x, y);
-
-	// Set initial controller to creating controller, so more complicated cause-effect-chains can be traced back to the causing player
-	AssignController(_this, obj);
-
+	MakeAbsCoordinates(self, x, y);
+	const long player = GetValidOwner(self, owner);
+	if constexpr (standalone)
+	{
+		// Definition callbacks run before terrain and object sectors exist.
+		if (!sim.Landscape.GetWidth() || (player != NO_OWNER && !sim.Players.Get(player))) return nullptr;
+	}
+	auto *obj = sim.NewObject(type, Object(self), player, nullptr, x, y, 0,
+	                          Fix0, Fix0, Fix0, FullCon, NO_OWNER, centered);
+	AssignController(self, obj);
 	return obj;
 }
-
-static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
-{
-	MakeAbsCoordinates(_this, x, y);
-	long set_owner = GetValidOwner(_this, owner);
-
-	C4Object *obj = C4Game::Active().CreateObject(PropList, Object(_this), set_owner, x, y, 0, true);
-
-	// Set initial controller to creating controller, so more complicated cause-effect-chains can be traced back to the causing player
-	AssignController(_this, obj);
-
-	return obj;
-}
-
 
 static C4Object *FnCreateConstruction(C4PropList * _this,
                                       C4PropList * PropList, long x, long y, Nillable<long> owner,
@@ -3122,6 +3112,11 @@ void InitSimulationFunctionMap(C4Simulation &simulation)
 	auto scope = simulation.Scripts.Activate();
 	RegisterGameConstants(&simulation.Scripts);
 	auto *p = simulation.Scripts.GetPropList();
+	InitSimulationObjectFunctions(simulation);
+	AddFunc(p, "GetX", FnGetX);
+	AddFunc(p, "GetY", FnGetY);
+	AddBoundFunc(p, "CreateObject", simulation, FnCreateObject<true, true>);
+	AddBoundFunc(p, "CreateObjectAbove", simulation, FnCreateObject<false, true>);
 	AddBoundFunc(p, "LandscapeWidth", simulation.Landscape, FnLandscapeWidth);
 	AddBoundFunc(p, "LandscapeHeight", simulation.Landscape, FnLandscapeHeight);
 	AddBoundFunc(p, "LandscapeWrapX", simulation.Landscape, FnLandscapeWrapX);
@@ -3152,8 +3147,8 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	AddBoundFunc(p, "GetPlayerType", simulation.Players, FnGetPlayerType);
 	AddBoundFunc(p, "GetPlayerColor", simulation.Players, FnGetPlayerColor);
 	F(GetPlrClonkSkin);
-	F(CreateObject);
-	F(CreateObjectAbove);
+	AddBoundFunc(p, "CreateObject", simulation, FnCreateObject<true, false>);
+	AddBoundFunc(p, "CreateObjectAbove", simulation, FnCreateObject<false, false>);
 	F(CreateConstruction);
 	F(FindConstructionSite);
 	F(CheckConstructionSite);

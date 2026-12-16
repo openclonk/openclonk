@@ -90,8 +90,8 @@ auto checkpoint = sim.SaveCheckpoint();
 
 The loader reads `Scenario.txt`, the texture list and material definitions,
 registers local DefCore IDs and links their `Script.c` files. The engine's
-procedural map generator uses a startup player count of one. No player
-joins automatically. The simulation expands the map, sets its borders,
+procedural map generator uses the number of joined players, with a minimum
+of one. No player joins automatically. The simulation expands the map, sets its borders,
 gravity and scan settings, initializes object sectors and starts weather.
 Texture names are available without decoding image or shape data. Terrain
 using custom texture shapes can differ from the full game.
@@ -130,8 +130,8 @@ the load even if the handler does not maintain the engine error count.
 Scripts can use core functions, game constants, random draws, effects,
 landscape dimensions and wrapping, gravity, wind and material names,
 indices and counts. Use the application for the full default `Objects.ocd`
-pack, `System.ocg`, object creation, authored maps, `Objects.c`, local
-material groups, environment placement, player setup and savegames.
+pack, `System.ocg`, authored maps, `Objects.c`, local
+material groups, environment placement, crew setup and savegames.
 The implicit `Objects.ocd` entry remains skipped.
 
 `SimulationStep.ScriptedScenarioWithSharedDefinitions` creates a temporary
@@ -148,7 +148,32 @@ loads a Clonk definition. IncludeTest checks that DummyChild inherits its
 parent's action map. Missing scenarios and Random's scripted map fail to
 load. Run these checks with the [standalone tick test](#standalone-tick-test).
 
-Further work includes scripted object creation, save points during deferred
+### Phase 12 object creation and ownership
+
+Both the game and standalone scripts use `C4Simulation::NewObject`.
+`CreateObject` centers the completed object at the requested position.
+`CreateObjectAbove` keeps its bottom at that position. Coordinates are
+relative to the calling object. The object enters its world's lists
+before `Construction(creator)`, so construction can create more objects.
+Reaching full completion calls `Initialize()`. Removal in either callback
+makes the creation call return nil. Standalone creation also returns nil
+during definition linking, before the landscape is ready.
+
+An omitted owner defaults to the creator's controller, or `NO_OWNER` for
+a scenario call. Standalone scripts can use `GetX`, `GetY`, `GetCon`,
+`GetOwner`, `GetController`, `SetOwner` and `RemoveObject`. Unknown player
+numbers fail creation and ownership changes. To use player-owned objects,
+join crewless script players with `PIF_NoScenarioInit` before `LoadScenario`.
+Supply the same identities before restoring. Player joining and crew
+placement through scenario scripts still require the application.
+
+`SimulationStep.ScenarioCreatesOwnedObjects` creates a parent and child
+from script, checks their positions and references after restore, transfers
+the child to `NO_OWNER` in both worlds and compares 20 ticks. It also checks
+that removing an object in `Construction` blocks checkpoint capture until
+the removal sweep. See `World::JoinBot` in the same test for player setup.
+
+Further work includes object lookup, contents, save points during deferred
 object removal and broader coverage of player controls. Shared script container
 cleanup, rendering and network sessions still need review before concurrent
 games can be supported.
@@ -199,7 +224,7 @@ or application. The following paths limit which worlds it can simulate.
 3. **Players and scripts.** Each player uses its roster for team membership,
    hostility, scenario settings, definitions and the simulation clock.
    A crewless script player can join, execute and leave without a game.
-   Terrain searches, scenario object creation and local controls still
+   Terrain searches, crew placement and local controls still
    reach shared services. Some native functions still use the active game,
    and script engines share a string table.
 
