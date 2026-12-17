@@ -1,6 +1,7 @@
 // Distributed under the ISC license. See COPYING.
 #include "C4Include.h"
 #include "game/C4Simulation.h"
+#include "game/C4SimulationScope.h"
 
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
@@ -56,21 +57,6 @@ struct C4Simulation::Checkpoint
 
 namespace
 {
-// Keep legacy callbacks bound to the same world during a tick and while
-// serializing or rebuilding objects. Nested operations restore their caller.
-struct SimulationScope
-{
-	decltype(std::declval<C4AulScriptEngine &>().Activate()) scripts;
-	decltype(std::declval<C4MaterialMap &>().Activate()) materials;
-	decltype(std::declval<C4TextureMap &>().Activate()) textures;
-	decltype(std::declval<C4Landscape &>().Activate()) landscape;
-	C4RandomScope random;
-
-	explicit SimulationScope(C4Simulation &sim)
-		: scripts(sim.Scripts.Activate()), materials(sim.MaterialMap.Activate()),
-		  textures(sim.TextureMap.Activate()), landscape(sim.Landscape.Activate()), random(sim.RandomStream) {}
-};
-
 // Custom handlers need not increment errCnt. Keep forwarding diagnostics
 // while tracking errors from deferred parsing, linking and startup.
 struct StartupDiagnostics final : C4AulErrorHandler
