@@ -1897,7 +1897,7 @@ void C4Player::ZoomLimitsToViewport(C4Viewport* vp)
 {
 	float zoom_max = ZoomLimitMaxVal ? fixtof(ZoomLimitMaxVal) : vp->GetZoomByViewRange((ZoomLimitMinWdt || ZoomLimitMinHgt) ? ZoomLimitMinWdt : C4VP_DefMinViewRangeX,ZoomLimitMinHgt);
 	float zoom_min = ZoomLimitMinVal ? fixtof(ZoomLimitMinVal) : vp->GetZoomByViewRange((ZoomLimitMaxWdt || ZoomLimitMaxHgt) ? ZoomLimitMaxWdt : C4VP_DefMaxViewRangeX,ZoomLimitMaxHgt);
-	vp->SetZoomLimits(zoom_min, zoom_max);
+	vp->SetZoomLimits(zoom_min, zoom_max, !ZoomLimitMinVal && !ZoomLimitMaxWdt && !ZoomLimitMaxHgt);
 }
 
 bool C4Player::AdjustZoomParameter(int32_t *range_par, int32_t new_val, bool no_increase, bool no_decrease)

@@ -25,12 +25,14 @@
 #include <chrono>
 
 class C4ViewportWindow;
+class C4ViewProjection;
 class C4FoWRegion;
 struct ZoomData;
 
 class C4Viewport
 {
 	friend class C4MouseControl;
+	friend class C4ViewProjection;
 public:
 	C4Viewport();
 	~C4Viewport();
@@ -55,7 +57,7 @@ public:
 	void CalculateZoom();
 	void ChangeZoom(float by_factor);
 	void SetZoom(float to_zoom, bool direct = false);
-	void SetZoomLimits(float to_min_zoom, float to_max_zoom);
+	void SetZoomLimits(float to_min_zoom, float to_max_zoom, bool default_min = true);
 	float GetZoomByViewRange(int32_t size_x, int32_t size_y) const; // set zoom such that the supplied size is visible in the viewport
 	float GetZoomLimitMin() const { return ZoomLimitMin; }
 	float GetZoomLimitMax() const { return ZoomLimitMax; }
@@ -83,8 +85,10 @@ public:
 	float GetViewCenterY() { return viewY + (Zoom ? ViewHgt/Zoom/2 : 0); }
 
 	// Convert window coordinates to game coordinates
-	float WindowToGameX(int32_t win_x) { return GetViewX() + float(win_x) / Zoom; }
-	float WindowToGameY(int32_t win_y) { return GetViewY() + float(win_y) / Zoom; }
+	void WindowToGame(float x, float y, float &gameX, float &gameY) const;
+	const C4ViewProjection *GetProjection() const;
+	float VisualAngle(float x, float y, float targetX, float targetY) const;
+	void GameToWindow(float x, float y, float &windowX, float &windowY) const;
 
 	/** Scroll the viewport by x,y */
 	void ScrollView(float by_x, float by_y);
@@ -115,6 +119,8 @@ protected:
 	C4Viewport *Next;
 	std::unique_ptr<C4ViewportWindow> pWindow;
 	std::unique_ptr<C4FoWRegion> pFoW;
+	std::unique_ptr<C4ViewProjection> projection;
+	void DrawWorld(C4TargetFacet &cgo, bool draw_game, C4ViewProjection *mapping = nullptr);
 	void DrawPlayerStartup(C4TargetFacet &cgo);
 	void Draw(C4TargetFacet &cgo, bool draw_game, bool draw_overlay);
 	void DrawOverlay(C4TargetFacet &cgo, const ZoomData &GameZoom);

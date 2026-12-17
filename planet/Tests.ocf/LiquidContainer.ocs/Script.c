@@ -600,6 +600,104 @@ global func Test6_Execute()
 	return passed;
 }
 
+global func Test7_OnStart(int plr) { return true; }
+global func Test7_Execute()
+{
+	Log("Reversing a shortened hose preserves liquid order and spills at its current position");
+	var kit = CreateObject(Pipe, 25, 30);
+	var other = CreateObject(Pipe, 200, 30);
+	var line = kit->CreateLine(other);
+	line->SetVertexXY(0, 100, 30);
+	line->SetVertexXY(1, 200, 30);
+	line->TransportLiquidFlow(kit, 100, [[0, 80, nil, nil, 0, "Water"], [80, 100, nil, nil, 0, "Oil"]]);
+	line->SetVertexXY(1, 170, 30);
+	line->OnLineChange();
+	var output = line->TransportLiquidFlow(other, 5, []);
+	var displaced = line->TakeDisplacedLiquid();
+	var passed = doTest("First displaced material is %v, expected %v.", displaced[-1][5], "Water");
+	passed &= doTest("Displaced amount is %d, expected %d.", displaced[-1][1] - displaced[-1][0], 30);
+	passed &= doTest("Next material is %v, expected %v.", output[-1][5], "Water");
+	passed &= doTest("Oil remains at the inlet, got %v, expected %v.", line.LineSections[0][5], "Oil");
+	passed &= doTest("Oil amount is %d, expected %d.", line.LineSections[0][1] - line.LineSections[0][0], 20);
+	var before = GetPXSCount(Material("Oil"), 150, 25, 11, 11);
+	line->RemoveObject();
+	passed &= doTest("Oil spilled at the section midpoint, got %d, expected %d.", GetPXSCount(Material("Oil"), 150, 25, 11, 11) - before, 20);
+	kit->RemoveObject();
+	other->RemoveObject();
+	if (!passed) FatalError("Hose reversal or spill regression");
+	return passed;
+}
+
+global func Test8_OnStart(int plr) { return true; }
+global func Test8_Execute()
+{
+	Log("Rebasing a long-running hose preserves gaps, texture origins and overflow");
+	var kit = CreateObject(Pipe, 25, 30);
+	var other = CreateObject(Pipe, 125, 30);
+	var line = kit->CreateLine(other);
+	line->SetVertexXY(0, 25, 30);
+	line->SetVertexXY(1, 125, 30);
+	// Start one pump step before rebasing, with a gap between the liquids.
+	line->TransportLiquidFlow(kit, 100, [[0, 30, nil, nil, 0, "Oil"], [40, 100, nil, nil, 40, "Water"]]);
+	line.LineSectionOffset = 999995;
+	for (var section in line.LineSections)
+	{
+		section[0] -= line.LineSectionOffset;
+		section[1] -= line.LineSectionOffset;
+		section[4] -= line.LineSectionOffset;
+	}
+	var output = line->TransportLiquidFlow(kit, 5, [[0, 5, nil, nil, 0, "Oil"]]);
+	var passed = doTest("Offset after rebasing is %d, expected %d.", line.LineSectionOffset, 0);
+	passed &= doTest("Merged oil ends at %d, expected %d.", line.LineSections[0][1], 35);
+	passed &= doTest("Water starts at %d, expected %d.", line.LineSections[1][0], 45);
+	passed &= doTest("Water texture starts at %d, expected %d.", line.LineSections[1][4], 45);
+	passed &= doTest("Outgoing water amount is %d, expected %d.", output[0][1] - output[0][0], 5);
+	line->TransportLiquidFlow(kit, 100, []);
+	passed &= doTest("Empty hose offset is %d, expected %d.", line.LineSectionOffset, 0);
+	line->RemoveObject();
+	kit->RemoveObject();
+	other->RemoveObject();
+	if (!passed) FatalError("Hose offset regression");
+	return passed;
+}
+
+global func Test9_OnStart(int plr) { return true; }
+global func Test9_Execute()
+{
+	Log("A filtered intake still flushes oil and a blocked pump spills only its undelivered output");
+	var pump = CreateObject(Pump, 150, 40);
+	var source = CreateObject(Pipe, 50, 40);
+	var drain = CreateObject(Pipe, 250, 40);
+	var barrel = CreateObject(MetalBarrel, 250, 40);
+	pump->SetResourceSelection([Oil]);
+	source->ConnectPipeTo(pump, PIPE_STATE_Source);
+	source->GetConnectedLine()->SetVertexXY(1, 150, 40);
+	drain->ConnectPipeTo(pump, PIPE_STATE_Drain);
+	var line = drain->AddLineConnectionTo(barrel);
+	line->SetVertexXY(0, 250, 40);
+	line->SetVertexXY(1, 150, 40);
+	line->TransportLiquidFlow(pump, 100, [[90, 100, nil, nil, 90, "Oil"]]);
+	DrawMaterialQuad("Water", 30, 20, 70, 20, 70, 60, 30, 60, true);
+	pump->CheckState();
+	var passed = doTest("Flushing with excluded water is %v, expected %v.", !!pump.flushing_hoses, true);
+	pump->Pumping();
+	passed &= doTest("Delivered oil is %d, expected %d.", barrel->GetLiquidAmount("Oil"), 5);
+	passed &= doTest("Intake contains liquid: %v, expected %v.", source->GetConnectedLine()->HasLiquidFlow(), false);
+	// Leave room for only two of the five remaining units.
+	barrel->PutLiquid("Oil");
+	barrel->RemoveLiquid("Oil", 2);
+	pump->Pumping();
+	var before = GetPXSCount(Material("Oil"), 140, 30, 21, 21);
+	pump->RemoveObject();
+	passed &= doTest("Oil released at the pump is %d, expected %d.", GetPXSCount(Material("Oil"), 140, 30, 21, 21) - before, 3);
+	ClearFreeRect(30, 20, 41, 41);
+	source->RemoveObject();
+	drain->RemoveObject();
+	barrel->RemoveObject();
+	if (!passed) FatalError("Pump flush or spill regression");
+	return passed;
+}
+
 // Deactivated: for some reason the (inherited) stacking function returns false
 global func Test6_deactivated_OnStart(int plr){ return true;}
 global func Test6_deactivated_OnFinished(){ return; }

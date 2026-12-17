@@ -105,8 +105,14 @@ bool C4MultiMouse::UsesRawInput() const
 
 bool C4MultiMouse::CanReassign() const
 {
-	return game.IsRunning && !selecting
-	       && std::ranges::count_if(devices, [](const auto &entry) { return entry.second.control != nullptr; }) >= 2;
+	if (!game.IsRunning || selecting || devices.empty()) return false;
+	// Even a single mouse can be handed to another local player.
+	return std::ranges::count_if(startup_players, [&](int32_t id)
+	{
+		auto *player = game.Players.GetByInfoID(id);
+		return player && player->LocalControl && player->WantsIndependentMouse()
+		       && C4Application::Instance().Viewports.GetViewport(player->Number);
+	}) >= 2;
 }
 
 bool C4MultiMouse::Reassign()
@@ -316,6 +322,13 @@ void C4MultiMouse::Input(DeviceHandle handle, int32_t x, int32_t y, bool absolut
 			if (player && !player->MouseControl && player->WantsIndependentMouse()
 			    && std::ranges::find(startup_players, player->ID) != startup_players.end())
 			{
+				// A manual handoff must survive a restart, regardless of join order.
+				for (auto id : startup_players)
+				{
+					auto *previous = game.Players.GetByInfoID(id);
+					if (previous && previous != player && previous->LocalControl && previous->PrefMouseDevice == device.id)
+						previous->RememberMouse({});
+				}
 				Assign(device, *player);
 				StartSoundEffect("Objects::Connect");
 				waiting_for_arrival_click = false;

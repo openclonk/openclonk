@@ -1232,7 +1232,7 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2 * 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, lookup);
 	}
 
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	C4GLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 #ifdef OC_PLATFORM_WEB
 	const auto &land = C4Landscape::Active();
 	land.ForEachImage(cgo.TargetX, cgo.TargetY, cgo.Wdt, cgo.Hgt, 0, 0, iWidth, iHeight, [&](int dx, int dy)

@@ -1014,6 +1014,17 @@ bool C4PlayerControl::MatchesGamepadDevice(const C4KeyCodeEx &pressed_key) const
 	return plr && plr->pGamepad && plr->pGamepad->GetID() == pressed_key.deviceId;
 }
 
+// Capture the sender's view only when building input. Looking up a local
+// viewport during synchronized control execution would desync remote players.
+static void CaptureWrapCenter(int32_t player, C4KeyEventData &data)
+{
+	if (player < 0 || !C4Landscape::Active().Wraps()) return;
+	auto *viewport = C4Application::Instance().Viewports.GetViewport(player);
+	if (!viewport || viewport->GetProjection()) return;
+	data.center_x = int32_t(viewport->GetViewCenterX());
+	data.center_y = int32_t(viewport->GetViewCenterY());
+}
+
 bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4KeyCodeEx &matched_key, ControlState state, const C4KeyEventData &rKeyExtraData, bool reset_down_states_only, bool *clear_recent_keys)
 {
 	if (!MatchesGamepadDevice(pressed_key))
@@ -1063,6 +1074,7 @@ bool C4PlayerControl::ProcessKeyEvent(const C4KeyCodeEx &pressed_key, const C4Ke
 						C4KeyEventData cursor_key_data(rKeyExtraData);
 						cursor_key_data.vp_x = x; cursor_key_data.vp_y = y;
 						cursor_key_data.game_x = game_x; cursor_key_data.game_y = game_y;
+						CaptureWrapCenter(iPlr, cursor_key_data);
 						pControlPacket->SetExtraData(cursor_key_data);
 					}
 					// Will also send a CON_CursorPos packet separately
@@ -1331,6 +1343,7 @@ bool C4PlayerControl::ExecuteControlScript(int32_t iControl, C4ID idControlExtra
 	}
 	// get coordinates
 	int32_t x,y;
+	C4Value centerX, centerY;
 	const C4PlayerControlDef *def = ControlDefs.GetControlByIndex(iControl);
 	if (def && def->GetCoordinateSpace() == C4PlayerControlDef::COS_Viewport)
 	{
@@ -1339,11 +1352,16 @@ bool C4PlayerControl::ExecuteControlScript(int32_t iControl, C4ID idControlExtra
 	else
 	{
 		x = rKeyExtraData.game_x; y = rKeyExtraData.game_y;
+		if (rKeyExtraData.center_x != C4KeyEventData::KeyPos_None)
+		{
+			centerX = C4VInt(rKeyExtraData.center_x);
+			centerY = C4VInt(rKeyExtraData.center_y);
+		}
 	}
 	C4Value vx = (x == C4KeyEventData::KeyPos_None) ? C4VNull : C4VInt(x);
 	C4Value vy = (y == C4KeyEventData::KeyPos_None) ? C4VNull : C4VInt(y);
 	// exec control function
-	C4AulParSet Pars(iPlr, iControl, C4Id2Def(idControlExtraData), vx, vy, rKeyExtraData.iStrength, fRepeated, C4VInt(state));
+	C4AulParSet Pars(iPlr, iControl, C4Id2Def(idControlExtraData), vx, vy, rKeyExtraData.iStrength, fRepeated, C4VInt(state), centerX, centerY);
 	return C4AulScriptEngine::Active().GetPropList()->Call(PSF_PlayerControl, &Pars).getBool();
 }
 
@@ -1436,6 +1454,7 @@ bool C4PlayerControl::DoMouseInput(uint8_t mouse_id, int32_t mouseevent, float g
 	mouseevent_data.vp_y = int32_t(gui_y);
 	mouseevent_data.game_x = int32_t(game_x);
 	mouseevent_data.game_y = int32_t(game_y);
+	CaptureWrapCenter(iPlr, mouseevent_data);
 	C4Game::Active().KeyboardInput.SetLastKeyExtraData(mouseevent_data); // ProcessKeyDown/Up queries it from there...
 	bool result;
 	if (is_down)
@@ -1480,14 +1499,11 @@ bool C4PlayerControl::GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, 
 	*game_x_out = game_x; *game_y_out = game_y;
 	// Use the copy nearest the viewport center for the fallback cursor.
 	C4Landscape::Active().Nearest(vp->GetViewCenterX(), vp->GetViewCenterY(), game_x, game_y);
-	// game coordinate to screen coordinates...
-	float screen_x = (float(game_x) - vp->last_game_draw_cgo.TargetX - vp->last_game_draw_cgo.X) * vp->GetZoom();
-	float screen_y = (float(game_y) - vp->last_game_draw_cgo.TargetY - vp->last_game_draw_cgo.Y) * vp->GetZoom();
-	// ...and screen coordinates to GUI coordinates (might push this into a helper function of C4Viewport?)
-	// (the same conversion as for the mouse in C4MouseControl)
-	float gui_x = (screen_x - vp->last_game_draw_cgo.X) / vp->GetGUIZoom() + vp->last_game_draw_cgo.X;
-	float gui_y = (screen_y - vp->last_game_draw_cgo.Y) / vp->GetGUIZoom() + vp->last_game_draw_cgo.Y;
-	*x_out = int32_t(gui_x); *y_out = int32_t(gui_y);
+	// Both the projection and the GUI use viewport-local coordinates.
+	float screen_x, screen_y;
+	vp->GameToWindow(game_x, game_y, screen_x, screen_y);
+	*x_out = int32_t(screen_x / vp->GetGUIZoom());
+	*y_out = int32_t(screen_y / vp->GetGUIZoom());
 	return true;
 }
 
@@ -1506,6 +1522,7 @@ void C4PlayerControl::PrepareInput()
 				ev.iStrength = 0;
 				ev.vp_x = x; ev.vp_y = y;
 				ev.game_x = game_x; ev.game_y = game_y;
+				CaptureWrapCenter(iPlr, ev);
 				auto pControlPacket = std::make_unique<C4ControlPlayerControl>(iPlr, CONS_Down, ev);
 				pControlPacket->AddControl(ControlDefs.InternalCons.CON_CursorPos, C4PlayerControlAssignment::CTM_Default);
 				// make sure it's added at head, because controls that have SendCursorPos=1 set will follow, which will rely

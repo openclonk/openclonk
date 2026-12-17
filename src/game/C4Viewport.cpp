@@ -25,6 +25,7 @@
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Viewport.h"
+#include "game/C4ViewProjection.h"
 
 #include "editor/C4Console.h"
 #include "editor/C4ViewportWindow.h"
@@ -49,9 +50,53 @@
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 
+void C4Viewport::WindowToGame(float x, float y, float &gameX, float &gameY) const
+{
+	if (GetProjection()) return projection->WindowToGame(x, y, gameX, gameY);
+	gameX = viewX + (Zoom ? x / Zoom : 0);
+	gameY = viewY + (Zoom ? y / Zoom : 0);
+}
+
+const C4ViewProjection *C4Viewport::GetProjection() const
+{
+	return projection && projection->Active() ? projection.get() : nullptr;
+}
+
+void C4Viewport::GameToWindow(float x, float y, float &windowX, float &windowY) const
+{
+	if (GetProjection()) return projection->GameToWindow(x, y, windowX, windowY);
+	windowX = (x - viewX) * Zoom;
+	windowY = (y - viewY) * Zoom;
+}
+
+// Display angles belong to a specific camera, never to synchronized game state.
+float C4Viewport::VisualAngle(float x, float y, float targetX, float targetY) const
+{
+	float dx, dy;
+	if (const auto *mapping = GetProjection())
+	{
+		float sx, sy, tx, ty;
+		mapping->GameToWindow(x, y, sx, sy);
+		mapping->GameToWindow(targetX, targetY, tx, ty);
+		dx = tx - sx;
+		dy = ty - sy;
+	}
+	else
+	{
+		const auto &land = C4Landscape::Active();
+		dx = land.XAxis.DeltaF(x, targetX);
+		dy = land.YAxis.DeltaF(y, targetY);
+	}
+	if (dx == 0 && dy == 0) return 0;
+	const float angle = std::atan2(dx, -dy) * (180.f / float(M_PI));
+	return angle < 0 ? angle + 360.f : angle;
+}
+
 void C4Viewport::DropFile(const char* filename, float x, float y)
 {
-	C4Game::Active().DropFile(filename, GetViewX()+x/Zoom, GetViewY()+y/Zoom);
+	float gx, gy;
+	WindowToGame(x, y, gx, gy);
+	C4Game::Active().DropFile(filename, gx, gy);
 }
 
 bool C4Viewport::UpdateOutputSize(int32_t new_width, int32_t new_height)
@@ -126,6 +171,7 @@ C4Viewport::C4Viewport()
 
 C4Viewport::~C4Viewport()
 {
+	projection.reset();
 	DisableFoW();
 	if (pWindow)
 	{
@@ -297,6 +343,77 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 	last_game_draw_cgo = cgo;
 
+	// Full-map exports stay rectangular. Project the scene before drawing
+	// screen-space overlays, including labels anchored to world objects.
+	const bool projected = draw_game && draw_overlay && projection && projection->Draw(*this, cgo);
+	if (!projected)
+		DrawWorld(cgo, draw_game);
+	else if (!C4Game::Active().C4S.Head.Film || !C4Game::Active().C4S.Head.Replay)
+		C4Game::Active().DrawCrewOverheadText(cgo, Player, projection.get());
+
+	if (draw_overlay)
+	{
+		// Determine zoom of overlay
+		float gui_zoom = GetGUIZoom();
+		// now restore complete cgo range for overlay drawing
+		C4Application::Instance().pDraw->SetZoom(DrawX, DrawY, gui_zoom);
+		C4Application::Instance().pDraw->SetPrimaryClipper(DrawX, DrawY, DrawX+(ViewWdt-1), DrawY+(ViewHgt-1));
+		C4TargetFacet gui_cgo;
+		gui_cgo.Set(cgo0);
+
+		gui_cgo.X = DrawX;
+		gui_cgo.Y = DrawY;
+		gui_cgo.Zoom = gui_zoom;
+		gui_cgo.Wdt = int(float(ViewWdt)/gui_zoom);
+		gui_cgo.Hgt = int(float(ViewHgt)/gui_zoom);
+		gui_cgo.TargetX = GetViewX();
+		gui_cgo.TargetY = GetViewY();
+
+		last_gui_draw_cgo = gui_cgo;
+
+		// draw custom GUI objects
+		C4Game::Active().Objects.ForeObjects.DrawIfCategory(gui_cgo, Player, C4D_Foreground, false);
+
+		// Draw overlay
+		C4ST_STARTNEW(OvrStat, "C4Viewport::Draw: Overlay")
+
+		if (!projected && C4Application::Instance().isEditor)
+		{
+			C4Application::Instance().Console.EditCursor.Draw(cgo);
+		}
+
+		// Game messages
+		C4ST_STARTNEW(MsgStat, "C4Viewport::DrawOverlay: Messages")
+		C4Application::Instance().pDraw->SetZoom(0, 0, 1.0);
+		C4Game::Active().Messages.Draw(gui_cgo, cgo, Player, projected ? projection.get() : nullptr);
+		C4ST_STOP(MsgStat)
+
+		// ingame menus
+		C4ST_STARTNEW(GuiWindowStat, "C4Viewport::DrawOverlay: Menus")
+		C4Application::Instance().pDraw->SetZoom(0, 0, 1.0);
+		C4Game::Active().ScriptGuiRoot->DrawAll(gui_cgo, Player);
+		C4ST_STOP(GuiWindowStat)
+
+		DrawOverlay(gui_cgo, GameZoom);
+
+		// Netstats
+		if (C4Application::Instance().GraphicsSystem.ShowNetstatus)
+		{
+			C4Application::Instance().Network.DrawStatus(gui_cgo);
+		}
+
+		C4ST_STOP(OvrStat)
+
+	}
+
+	// Remove zoom n clippers
+	C4Application::Instance().pDraw->SetZoom(0, 0, 1.0);
+	C4Application::Instance().pDraw->NoPrimaryClipper();
+
+}
+
+void C4Viewport::DrawWorld(C4TargetFacet &cgo, bool draw_game, C4ViewProjection *mapping)
+{
 	// Preserve plane order across images. Sky, light map, terrain and the
 	// screen-space overlay each have a single pass for the whole viewport.
 	const auto &land = C4Landscape::Active();
@@ -360,7 +477,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 			C4Game::Active().Landscape.GetSky().Draw(cgo);
 		C4ST_STOP(SkyStat)
 
-			C4Game::Active().Objects.Draw(cgo, Player, -2147483647 - 1 /* INT32_MIN */, 0);
+			C4Game::Active().Objects.Draw(cgo, Player, -2147483647 - 1 /* INT32_MIN */, 0, mapping);
 
 		// Draw Landscape
 		C4ST_STARTNEW(LandStat, "C4Viewport::Draw: Landscape")
@@ -375,7 +492,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		// Draw objects which are behind the particle plane.
 		const int particlePlane = 900;
 		C4ST_STARTNEW(ObjStat, "C4Viewport::Draw: Objects (1)")
-			C4Game::Active().Objects.Draw(cgo, Player, 1, particlePlane);
+			C4Game::Active().Objects.Draw(cgo, Player, 1, particlePlane, mapping);
 		C4ST_STOP(ObjStat)
 
 		// Draw global dynamic particles on a specific Plane
@@ -386,7 +503,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 
 		// Now the remaining objects in front of the particles (e.g. GUI elements)
 		C4ST_STARTNEW(Obj2Stat, "C4Viewport::Draw: Objects (2)")
-			C4Game::Active().Objects.Draw(cgo, Player, particlePlane + 1, 2147483647 /* INT32_MAX */);
+			C4Game::Active().Objects.Draw(cgo, Player, particlePlane + 1, 2147483647 /* INT32_MAX */, mapping);
 		C4ST_STOP(Obj2Stat)
 
 		// Draw everything else without FoW
@@ -403,8 +520,8 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		drawImages([&](C4TargetFacet &image) { C4Game::Active().Objects.PathFinder.Draw(image); });
 	}
 
-	// Draw overlay
-	if (!C4Game::Active().C4S.Head.Film || !C4Game::Active().C4S.Head.Replay)
+	// Projected views draw these labels after compositing.
+	if (!mapping && (!C4Game::Active().C4S.Head.Film || !C4Game::Active().C4S.Head.Replay))
 	{
 		drawImages([&](C4TargetFacet &image) { C4Game::Active().DrawCrewOverheadText(image, Player); });
 	}
@@ -415,65 +532,9 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 		pFoW->Render(&cgo);
 	}
 
-	if (draw_overlay)
-	{
-		// Determine zoom of overlay
-		float gui_zoom = GetGUIZoom();
-		// now restore complete cgo range for overlay drawing
-		C4Application::Instance().pDraw->SetZoom(DrawX, DrawY, gui_zoom);
-		C4Application::Instance().pDraw->SetPrimaryClipper(DrawX, DrawY, DrawX+(ViewWdt-1), DrawY+(ViewHgt-1));
-		C4TargetFacet gui_cgo;
-		gui_cgo.Set(cgo0);
-
-		gui_cgo.X = DrawX;
-		gui_cgo.Y = DrawY;
-		gui_cgo.Zoom = gui_zoom;
-		gui_cgo.Wdt = int(float(ViewWdt)/gui_zoom);
-		gui_cgo.Hgt = int(float(ViewHgt)/gui_zoom);
-		gui_cgo.TargetX = GetViewX();
-		gui_cgo.TargetY = GetViewY();
-
-		last_gui_draw_cgo = gui_cgo;
-
-		// draw custom GUI objects
-		C4Game::Active().Objects.ForeObjects.DrawIfCategory(gui_cgo, Player, C4D_Foreground, false);
-
-		// Draw overlay
-		C4ST_STARTNEW(OvrStat, "C4Viewport::Draw: Overlay")
-
-		if (C4Application::Instance().isEditor)
-		{
-			C4Application::Instance().Console.EditCursor.Draw(cgo);
-		}
-
-		// Game messages
-		C4ST_STARTNEW(MsgStat, "C4Viewport::DrawOverlay: Messages")
-		C4Application::Instance().pDraw->SetZoom(0, 0, 1.0);
-		C4Game::Active().Messages.Draw(gui_cgo, cgo, Player);
-		C4ST_STOP(MsgStat)
-
-		// ingame menus
-		C4ST_STARTNEW(GuiWindowStat, "C4Viewport::DrawOverlay: Menus")
-		C4Application::Instance().pDraw->SetZoom(0, 0, 1.0);
-		C4Game::Active().ScriptGuiRoot->DrawAll(gui_cgo, Player);
-		C4ST_STOP(GuiWindowStat)
-
-		DrawOverlay(gui_cgo, GameZoom);
-
-		// Netstats
-		if (C4Application::Instance().GraphicsSystem.ShowNetstatus)
-		{
-			C4Application::Instance().Network.DrawStatus(gui_cgo);
-		}
-
-		C4ST_STOP(OvrStat)
-
-	}
-
-	// Remove zoom n clippers
-	C4Application::Instance().pDraw->SetZoom(0, 0, 1.0);
-	C4Application::Instance().pDraw->NoPrimaryClipper();
-
+	// Project editor handles with the world, including copies across the seam.
+	if (mapping && C4Application::Instance().isEditor)
+		drawImages([&](C4TargetFacet &image) { C4Application::Instance().Console.EditCursor.Draw(image); });
 }
 
 void C4Viewport::BlitOutput()
@@ -591,8 +652,10 @@ void C4Viewport::SetZoom(float to_value, bool direct)
 	}
 }
 
-void C4Viewport::SetZoomLimits(float to_min_zoom, float to_max_zoom)
+void C4Viewport::SetZoomLimits(float to_min_zoom, float to_max_zoom, bool default_min)
 {
+	if (projection && default_min)
+		to_min_zoom = projection->DefaultMinZoom(to_min_zoom, ViewWdt, ViewHgt);
 	ZoomLimitMin = to_min_zoom;
 	ZoomLimitMax = to_max_zoom;
 	if (ZoomLimitMax && ZoomLimitMax < ZoomLimitMin)
@@ -785,7 +848,7 @@ void C4Viewport::AdjustPosition(bool immediate, float dt_ticks)
 		// bounds
 		if (!C4Landscape::Active().XAxis.period)
 			targetCenterViewX = Clamp(targetCenterViewX, ViewWdt/Zoom/2 - extraBoundsX, C4Game::Active().Landscape.GetWidth() - ViewWdt/Zoom/2 + extraBoundsX);
-		if (!C4Landscape::Active().YAxis.period)
+		if (!C4Landscape::Active().YAxis.period && !projection)
 			targetCenterViewY = Clamp(targetCenterViewY, ViewHgt/Zoom/2 - extraBoundsY, C4Game::Active().Landscape.GetHeight() - ViewHgt/Zoom/2 + extraBoundsY);
 
 		targetViewX = targetCenterViewX - ViewWdt/Zoom/2 + viewOffsX;
@@ -838,7 +901,7 @@ void C4Viewport::UpdateBordersX()
 
 void C4Viewport::UpdateBordersY()
 {
-	if (C4Landscape::Active().YAxis.period) { BorderTop = BorderBottom = 0; return; }
+	if (C4Landscape::Active().YAxis.period || projection) { BorderTop = BorderBottom = 0; return; }
 	BorderTop = std::max(-GetViewY() * Zoom, 0.0f);
 	BorderBottom = std::max(ViewHgt - C4Game::Active().Landscape.GetHeight() * Zoom + GetViewY() * Zoom, 0.0f);
 }
@@ -863,6 +926,7 @@ bool C4Viewport::Init(int32_t for_player, bool set_temporary_only)
 		for_player = NO_OWNER;
 	}
 	Player = for_player;
+	projection = C4ViewProjection::Create();
 	ViewportOpenFrame = C4Game::Active().Clock.FrameCounter;
 	if (!set_temporary_only) fIsNoOwnerViewport = (for_player == NO_OWNER);
 	if (C4Application::Instance().isEditor)

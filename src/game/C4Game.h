@@ -224,7 +224,7 @@ public:
 	void ShowGameOverDlg();
 	bool DoKeyboardInput(C4KeyCode vk_code, C4KeyEventType event_type, bool alt, bool ctrl, bool shift, bool repeated, class C4GUI::Dialog *for_dialog = nullptr, bool fPlrCtrlOnly = false, int32_t strength = -1);
 	bool DoKeyboardInput(C4KeyCodeEx key, C4KeyEventType event_type, class C4GUI::Dialog *for_dialog = nullptr, bool fPlrCtrlOnly = false, int32_t strength = -1);
-	void DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr);
+	void DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr, const class C4ViewProjection *projection = nullptr);
 	void FixRandom(uint64_t seed);
 	bool Init();
 	bool PreInit();

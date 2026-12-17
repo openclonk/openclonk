@@ -71,6 +71,11 @@ Stand = {
           <col>Replaces the base texture over selected spans of a textured line. Supply sections ordered by start distance as <code>[start, end, graphics, color, texture_origin]</code>. Distances are in landscape pixels along the vertices. An optional ARGB color tints the named graphics. An optional texture origin controls where the bitmap begins repeating and defaults to the section start.</col>
         </row>
         <row>
+          <col><code>LineSectionOffset</code></col>
+          <col>int</col>
+          <col>Added to the start, end and texture origin of every <code>LineSections</code> entry in landscape pixels. Defaults to zero. Positive values move sections toward the end of the line in the direction set by <code>LineReverse</code>.</col>
+        </row>
+        <row>
           <col><code>LineReverse</code></col>
           <col>bool</col>
           <col>Measure textured line distances and orient textures from the last vertex toward the first.</col>

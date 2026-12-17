@@ -70,6 +70,16 @@
             </table>
           </desc>
         </param>
+        <param>
+          <type>int</type>
+          <name>centerX</name>
+          <desc>Optional horizontal viewport center in landscape coordinates for flat wrapped mouse input. Use the crew copy nearest this center when interpreting the clicked position.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>centerY</name>
+          <desc>Optional vertical viewport center, supplied together with centerX. Forward both values when overriding this callback.</desc>
+        </param>
 	</params>
     </syntax>
     <desc>Called globally for each control command by players. See <emlink href="script/playercontrols.html">Player Controls</emlink>.</desc>

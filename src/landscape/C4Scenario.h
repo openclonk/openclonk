@@ -169,10 +169,14 @@ public:
 	C4SVal InEarthLevel;
 	C4IDList InEarth;
 	bool WrapX, WrapY;
+	bool Planet;
+	int32_t PlanetOffset, PlanetInnerFade, PlanetOuterFade;
+	std::string PlanetStars;
 	int32_t BottomOpen,TopOpen;
 	int32_t LeftOpen,RightOpen;
 	int32_t AutoScanSideOpen;
 	std::string SkyDef;
+	std::string SkyGradient;
 	int32_t SkyDefFade[6];
 	bool NoScan;
 	C4SVal Gravity;

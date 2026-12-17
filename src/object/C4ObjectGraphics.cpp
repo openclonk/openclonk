@@ -181,7 +181,7 @@ void C4Object::DrawFace(C4TargetFacet &cgo, float offX, float offY, int32_t iPha
 	DrawFaceImpl(cgo, false, fx, fy, fwdt, fhgt, tx, ty, twdt, thgt, transform_active ? &transform : nullptr);
 }
 
-void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY) const
+void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY, float render_r) const
 {
 	// This should not be called for meshes since Facet has no meaning
 	// for them. Only use DrawFace() with meshes!
@@ -233,7 +233,6 @@ void C4Object::DrawActionFace(C4TargetFacet &cgo, float offX, float offY) const
 	}
 
 	// Meshes aren't rotated via DrawTransform to ensure lighting is applied correctly.
-	const float render_r = GetRenderR();
 	if (GetGraphics()->Type != C4DefGraphics::TYPE_Mesh && Def->Rotateable && render_r != 0.0f)
 	{
 		if (pDrawTransform)
@@ -444,7 +443,7 @@ void C4Object::Draw(C4TargetFacet &cgo, int32_t iByPlayer, DrawMode eDrawMode, f
 				              true);
 		}
 		else if (Action.Facet.Surface)
-			DrawActionFace(cgo, offX, offY);
+			DrawActionFace(cgo, offX, offY, GetRenderR());
 	}
 
 	// end of color modulation
@@ -724,16 +723,17 @@ void DrawTexturedLine(C4Object &line, C4TargetFacet &cgo, C4Surface &base, uint3
 
 	C4Value sections_value;
 	line.GetProperty(P_LineSections, &sections_value);
+	const double offset = line.GetPropertyInt(P_LineSectionOffset);
 	std::vector<TexturedLineSection> filled;
 	if (const auto *sections = sections_value.getArray())
 		for (int i = 0; i < sections->GetSize(); ++i)
 		{
 			const auto *section = sections->GetItem(i).getArray();
 			if (!section || section->GetSize() < 3) continue;
-			const float requested_start = section->GetItem(0).getInt();
+			const float requested_start = offset + section->GetItem(0).getInt();
 			const float start = std::max(requested_start, filled.empty() ? 0.0f : filled.back().end);
 			if (start >= total) break;
-			const float end = std::min<float>(section->GetItem(1).getInt(), total);
+			const float end = std::min<float>(offset + section->GetItem(1).getInt(), total);
 			const auto *name = section->GetItem(2).getStr();
 			if (!name || end <= start) continue;
 			auto *graphics = line.Def->Graphics.Get(name->GetCStr());
@@ -742,7 +742,7 @@ void DrawTexturedLine(C4Object &line, C4TargetFacet &cgo, C4Surface &base, uint3
 			const auto &modulation = section->GetItem(3);
 			const uint32_t color = modulation.GetType() == C4V_Nil ? 0xffffffff : modulation.getInt();
 			const auto &phase = section->GetItem(4);
-			const double texture_origin = phase.GetType() == C4V_Nil ? static_cast<double>(requested_start) : phase.getInt();
+			const double texture_origin = phase.GetType() == C4V_Nil ? static_cast<double>(requested_start) : offset + phase.getInt();
 			filled.push_back({start, end, texture_origin, surface, color});
 		}
 	const auto draw_empty_until = [&](float end)

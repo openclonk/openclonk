@@ -111,7 +111,7 @@ public:
 	void Sort();
 	void Copy(const C4ObjectList &list);
 	void DrawIfCategory(C4TargetFacet &cgo, int player, uint32_t dwCategory, bool invert); // draw all objects that match dwCategory (or don't match if invert)
-	void Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane); // draw all objects
+	void Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane, class C4ViewProjection *mapping = nullptr);
 	void DrawSelectMark(C4TargetFacet &cgo) const;
 	void CloseMenus();
 	void UpdateGraphics(bool graphics_changed);

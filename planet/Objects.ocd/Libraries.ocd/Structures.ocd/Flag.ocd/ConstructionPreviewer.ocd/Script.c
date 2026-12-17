@@ -51,7 +51,7 @@ public func AdjustPreview(bool below_surface, bool look_up, bool no_call)
 			}
 			arrow->SetAction("Show", this);
 		}
-		arrow->SetR(WorldAngle(GetX(), GetY(), flag->GetX(), flag->GetY()));
+		arrow->SetVisualTarget(flag->GetX(), flag->GetY());
 		++index;
 	}
 	// Kill any leftover arrows.

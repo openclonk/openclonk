@@ -14,6 +14,27 @@ global func SetSpeed(int x_dir, int y_dir, int prec)
 	return;
 }
 
+// Point an attached indicator at absolute landscape coordinates. Keep the
+// map rotation for ordinary views, physics and exports. Each projected view
+// resolves the two endpoints independently when drawing the indicator.
+global func SetVisualTarget(int x, int y)
+{
+	var anchor = GetActionTarget();
+	if (!anchor) return false;
+	if (!this.VisualTarget || this.VisualTarget[0] != x || this.VisualTarget[1] != y || GetLength(this.VisualTarget) != 2)
+		this.VisualTarget = [x, y];
+	SetR(WorldAngle(anchor->GetX(), anchor->GetY(), x, y));
+	return true;
+}
+
+// A marker with a prescribed angle is placed behind the target instead.
+// If attached, the marker follows its action target as it moves.
+global func SetVisualMarker(int x, int y, int angle, int distance)
+{
+	this.VisualTarget = [x, y, distance];
+	SetR(angle);
+}
+
 // Returns the speed of an object.
 global func GetSpeed(int prec)
 {

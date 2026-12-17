@@ -208,7 +208,8 @@ bool C4EditCursor::Move(float iX, float iY, float iZoom, uint32_t dwKeyState)
 		fShiftWasDown = fShiftIsDown;
 
 	// Offset movement
-	float xoff = iX-X; float yoff = iY-Y;
+	const auto &land = C4Landscape::Active();
+	float xoff = land.XAxis.DeltaF(X, iX), yoff = land.YAxis.DeltaF(Y, iY);
 	X = iX; Y = iY; Zoom = iZoom;
 
 	// Drag rotation/scale of object
@@ -217,7 +218,7 @@ bool C4EditCursor::Move(float iX, float iY, float iZoom, uint32_t dwKeyState)
 		C4Object *obj = selection.GetObject();
 		if (obj)
 		{
-			int32_t new_rot = (DragRot0 + int32_t(float(X - X2)*Zoom)) % 360;
+			int32_t new_rot = (DragRot0 + int32_t(land.XAxis.DeltaF(X2, X)*Zoom)) % 360;
 			if (new_rot < 0) new_rot += 360;
 			if (fShiftIsDown) new_rot = (new_rot + 23) / 45 * 45;
 			int32_t new_con = DragCon0 + int32_t(float(Y2 - Y)*Zoom*(FullCon / 200));
@@ -1381,7 +1382,7 @@ bool C4EditCursor::IsHoveringTransformMarker() const
 	if (HasTransformMarker(&trf_marker_x, &trf_marker_y, Zoom))
 	{
 		C4Object *obj = selection.GetObject();
-		float dx = (float(X - obj->GetX()) - trf_marker_x) * Zoom;
+		float dx = (C4Landscape::Active().XAxis.DeltaF(obj->GetX(), X) - trf_marker_x) * Zoom;
 		float dy = (float(Y - obj->GetY()) - trf_marker_y) * Zoom;
 		if (dx*dx + dy*dy <= C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt * C4Application::Instance().GraphicsResource.fctTransformKnob.Hgt / 4)
 			return true;

@@ -63,16 +63,18 @@ void CStdGLCtx::SelectCommon()
 	}
 }
 
-void CStdGLCtx::DeleteFoWFramebuffers()
+void CStdGLCtx::DeleteFramebuffers()
 {
 	auto *const gl = C4Application::Instance().pGL;
 	if (gl && gl->pCurrCtx == this)
 	{
 		if (FoWFrameBufDraw) glDeleteFramebuffers(1, &FoWFrameBufDraw);
 		if (FoWFrameBufRead) glDeleteFramebuffers(1, &FoWFrameBufRead);
+		if (ProjectionFrameBuf) glDeleteFramebuffers(1, &ProjectionFrameBuf);
 	}
 	FoWFrameBufDraw = 0;
 	FoWFrameBufRead = 0;
+	ProjectionFrameBuf = 0;
 }
 
 void CStdGLCtx::UseProgram(GLuint prog)
@@ -97,7 +99,7 @@ CStdGLCtx::CStdGLCtx(): pWindow(0), this_context(contexts.end()) { ctx = nullptr
 
 void CStdGLCtx::Clear(bool multisample_change)
 {
-	DeleteFoWFramebuffers();
+	DeleteFramebuffers();
 	Deselect();
 	DepthSliceCount = 0;
 	DepthSliceIndex = 0;
@@ -252,7 +254,7 @@ CStdGLCtxQt::~CStdGLCtxQt() { Clear(); }
 
 void CStdGLCtxQt::Clear(bool multisample_change)
 {
-	DeleteFoWFramebuffers();
+	DeleteFramebuffers();
 	Deselect();
 	// Only delete a context we created ourselves; a Qt GL widget's context belongs
 	// to the widget.

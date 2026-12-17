@@ -131,8 +131,9 @@ void C4ConsoleQtViewportView::ShowContextMenu(const QPoint &pos)
 		ui.actionEjectContents->setText(QString("%1 (%2)").arg(LoadResStr("IDS_MNU_CONTENTS")).arg((int)contents_count));
 		// Object selection section for overlapping objects
 		auto pr = GetDevicePixelRatio();
-		int32_t x = cvp->WindowToGameX(pr * pos.x()),
-		        y = cvp->WindowToGameY(pr * pos.y());
+		float gx, gy;
+		cvp->WindowToGame(pr * pos.x(), pr * pos.y(), gx, gy);
+		int32_t x = gx, y = gy;
 		auto &objects = C4Game::Active().Objects;
 		const auto &land = objects.Sectors.Landscape;
 		std::vector<std::unique_ptr<C4FindObject>> pFO_conds;
