@@ -16,6 +16,9 @@
 #include "C4Include.h"
 
 #include "control/C4GameControl.h"
+#include "game/C4Application.h"
+#include "game/C4Game.h"
+#include "game/C4GameScript.h"
 #include "object/C4Object.h"
 #include "script/C4Aul.h"
 #include "script/C4AulDefFunc.h"
@@ -30,9 +33,9 @@ static long FnEliminate(C4Player *player, bool remove_direct)
 	if (remove_direct)
 	{
 		// do direct removal (no fate)
-		if (::Control.isCtrlHost())
+		if (C4Application::Instance().Control.isCtrlHost())
 		{
-			::Players.CtrlRemove(player->ID, false);
+			C4Game::Active().Players.CtrlRemove(player->ID, false);
 		}
 		return true;
 	}
@@ -84,7 +87,7 @@ static C4String *FnGetControlAssignment(C4Player *player, long control, bool hum
 	C4PlayerControlAssignment *assignment = player->ControlSet->GetAssignmentByControl(control);
 	if (!assignment) return String("");
 	// get assignment as readable string
-	return String(assignment->GetKeysAsString(human_readable, short_name).getData());
+	return String(assignment->GetKeysAsString(human_readable, short_name).c_str());
 }
 
 // undocumented!
@@ -141,7 +144,7 @@ static C4Object *FnGetHiRank(C4Player *player)
 static long FnGetTeam(C4Player *player)
 {
 	// search team containing this player
-	C4Team *pTeam = Game.Teams.GetTeamByPlayerID(player->ID);
+	C4Team *pTeam = C4Game::Active().Teams.GetTeamByPlayerID(player->ID);
 	if (pTeam) return pTeam->GetID();
 	// special value of -1 indicating that the team is still to be chosen
 	if (player->IsChosingTeam()) return -1;
@@ -156,7 +159,7 @@ static C4Object *FnGetViewCursor(C4Player *player)
 
 static long FnGetViewMode(C4Player *player)
 {
-	if (::Control.SyncMode())
+	if (C4Application::Instance().Control.SyncMode())
 	{
 		return -1;
 	}
@@ -185,7 +188,7 @@ static bool FnSetControlEnabled(C4Player *player, long ctrl, bool is_enabled)
 	if (plrctrl)
 	{
 		// invalid control
-		if (ctrl >= int32_t(Game.PlayerControlDefs.GetCount())) return false;
+		if (ctrl >= int32_t(C4Game::Active().PlayerControlDefs.GetCount())) return false;
 		// query
 		return plrctrl->SetControlDisabled(ctrl, !is_enabled);
 	}
@@ -242,21 +245,21 @@ static void FnSetFoW(C4Player *player, bool enabled)
 static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 {
 	// no team changing in league games
-	if (Game.Parameters.isLeague()) return false;
+	if (C4Game::Active().Parameters.isLeague()) return false;
 	C4PlayerInfo *playerinfo = player->GetInfo();
 	if (!playerinfo) return false;
 	// already in that team?
 	if (player->Team == idNewTeam) return true;
 	// ask team setting if it's allowed (also checks for valid team)
-	if (!Game.Teams.IsJoin2TeamAllowed(idNewTeam, playerinfo->GetType())) return false;
+	if (!C4Game::Active().Teams.IsJoin2TeamAllowed(idNewTeam, playerinfo->GetType())) return false;
 	// ask script if it's allowed
 	if (!no_calls)
 	{
-		if (!!::Game.GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(player->ID, idNewTeam), true, true))
+		if (!!C4Game::Active().GRBroadcast(PSF_RejectTeamSwitch, &C4AulParSet(player->Number, idNewTeam), true, true))
 			return false;
 	}
 	// exit previous team
-	C4Team *pOldTeam = Game.Teams.GetTeamByPlayerID(player->ID);
+	C4Team *pOldTeam = C4Game::Active().Teams.GetTeamByPlayerID(player->ID);
 	int32_t idOldTeam = 0;
 	if (pOldTeam)
 	{
@@ -266,7 +269,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	// enter new team
 	if (idNewTeam)
 	{
-		C4Team *pNewTeam = Game.Teams.GetGenerateTeamByID(idNewTeam);
+		C4Team *pNewTeam = C4Game::Active().Teams.GetGenerateTeamByID(idNewTeam);
 		if (pNewTeam)
 		{
 			pNewTeam->AddPlayer(*playerinfo, true);
@@ -283,7 +286,7 @@ static bool FnSetTeam(C4Player *player, long idNewTeam, bool no_calls)
 	    // update hositlities if this is not a "silent" change
 		player->SetTeamHostility();
 	    // do callback to reflect change in scenario
-		::Game.GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(player->ID, idNewTeam, idOldTeam), true);
+		C4Game::Active().GRBroadcast(PSF_OnTeamSwitch, &C4AulParSet(player->Number, idNewTeam, idOldTeam), true);
 	}
 	return true;
 }
@@ -318,7 +321,7 @@ static bool FnSurrender(C4Player *player)
 
 void C4PlayerScript::RegisterWithEngine(C4AulScriptEngine *engine)
 {
-    C4PropListStatic* prototype = new C4PropListStatic(nullptr, nullptr, ::Strings.RegString(PROTOTYPE_NAME_ENGINE));
+    C4PropListStatic* prototype = new C4PropListStatic(nullptr, nullptr, C4StringTable::Active().RegString(PROTOTYPE_NAME_ENGINE));
 	engine->RegisterGlobalConstant(PROTOTYPE_NAME_ENGINE, C4VPropList(prototype));
 #define F(f) ::AddFunc(prototype, #f, Fn##f)
 	F(Eliminate);

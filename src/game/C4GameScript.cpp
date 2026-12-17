@@ -115,11 +115,7 @@ static long FnGetGravity(C4PropList * _this)
 
 static C4PropList *FnGetPlayer(C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr))
-	{
-		return nullptr;
-	}
-	return ::Players.Get(player_nr);
+	return C4Game::Active().Players.Get(player_nr);
 }
 
 static Nillable<long> FnGetX(C4PropList * _this, long precision)

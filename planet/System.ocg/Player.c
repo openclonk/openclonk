@@ -132,6 +132,7 @@ global func GetPlayers(int player_type, int team)
 			PushBack(player_list, player);
 		}
 	}
+	return player_list;
 }
 
 // Returns the player number corresponding to the specified player ID.
@@ -153,17 +154,14 @@ global func DoWealth(int player, int value)
 	return SetWealth(player, value + GetWealth(player));
 }
 
-global func GetWealth(int player_nr, int value)
+global func GetWealth(int player_nr)
 {
 	var player = GetPlayer(player_nr);
 	if (player)
 	{
-		return player.Data.Wealth;
+		return player.Data.Wealth ?? 0;
 	}
-	else
-	{
-		return nil;
-	}
+	return 0;
 }
 
 global func SetWealth(int player_nr, int value)
@@ -171,14 +169,16 @@ global func SetWealth(int player_nr, int value)
 	var player = GetPlayer(player_nr);
 	if (player)
 	{
-		player.Data.Wealth = BoundBy(value, 0, 1000000000);
+		var new_wealth = BoundBy(value, 0, 1000000000);
+		if (new_wealth == (player.Data.Wealth ?? 0))
+		{
+			return true;
+		}
+		player.Data.Wealth = new_wealth;
 		GameCallEx("OnWealthChanged", player_nr);
 		return true;
 	}
-	else
-	{
-		return false;
-	}
+	return false;
 }
 
 // checks whether two players are allied - that means they are not hostile and neither of them is NO_OWNER

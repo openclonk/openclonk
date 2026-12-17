@@ -90,7 +90,7 @@ public:
 class NeedPlayerContext : public C4AulExecError
 {
 public:
-	NeedPlayerContext(const char *function) : C4AulExecError(FormatString("%s: must be called from player context", function).getData()) {}
+	NeedPlayerContext(const char *function) : C4AulExecError(FormatString("%s: must be called from player context", function).c_str()) {}
 };
 
 // Then there's functions that don't care, but need either defn or object context.

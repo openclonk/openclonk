@@ -151,7 +151,7 @@ public:
 	ControlType LastControlType; int32_t LastControlID; // last control to capture perma-pressers in stats
 
 public:
-	const char *GetName() const { return Name.c_str(); }
+	const char *GetName() const override { return Name.c_str(); }
 	C4PlayerType GetType() const;
 
 public:
