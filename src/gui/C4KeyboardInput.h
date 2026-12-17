@@ -245,6 +245,9 @@ struct C4KeyEventData
 	enum { KeyPos_None = 0x7fffff }; // value used to denote invalid/none key positions
 	int32_t iStrength{0}; // pressure between 0 and 100 (100 for nomal keypress)
 	int32_t game_x{KeyPos_None},game_y{KeyPos_None}, vp_x{KeyPos_None},vp_y{KeyPos_None};       // position for mouse event, landscape+viewport coordinates
+	// Flat wrapped views may show multiple copies. Synchronize the reference
+	// point so every peer picks the same copy of the controlled object.
+	int32_t center_x{KeyPos_None}, center_y{KeyPos_None};
 	C4KeyEventData() = default;
 	C4KeyEventData(int32_t iStrength, int32_t game_x, int32_t game_y, int32_t vp_x, int32_t vp_y) : iStrength(iStrength), game_x(game_x), game_y(game_y),vp_x(vp_x),vp_y(vp_y) {}
 	void CompileFunc(StdCompiler *pComp);

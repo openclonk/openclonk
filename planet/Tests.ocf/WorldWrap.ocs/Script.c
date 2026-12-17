@@ -126,11 +126,47 @@ func CheckMovement()
 	Log("WorldWrap OK x=%v y=%v", LandscapeWrapX(), LandscapeWrapY());
 }
 
+// Intercept the same local coordinates that would reach a held bow.
+global func FxWrapAimControlControl(object crew, proplist fx, int ctrl, int x, int y)
+{
+	fx.x = x;
+	fx.y = y;
+	return true;
+}
+
+func CheckAim(int plr, object crew)
+{
+	var fx = AddEffect("WrapAimControl", crew, 1, 0);
+	var w = LandscapeWidth(), h = LandscapeHeight();
+	var x = crew->GetX(), y = crew->GetY();
+	if (LandscapeWrapX())
+	{
+		// Without a flat view reference (e.g. planet), use the nearest target.
+		PlayerControl(plr, CON_Aim, nil, w - 16, y, 100, false, CONS_Moved);
+		Check(fx.x == -16 - x, "aim across seam");
+		// The camera is one period ahead of the crew, looking at repeated copies.
+		for (var dx in [-3 * w / 4, 3 * w / 4])
+		{
+			PlayerControl(plr, CON_Aim, nil, x + w + dx, y, 100, false, CONS_Moved, x + w, y);
+			Check(fx.x == dx && fx.y == 0, "aim at selected horizontal copy");
+		}
+	}
+	if (LandscapeWrapY())
+	{
+		PlayerControl(plr, CON_Aim, nil, x, y - h / 4, 100, false, CONS_Moved, x, y - h);
+		Check(fx.x == 0 && fx.y == 3 * h / 4, "aim at selected vertical copy");
+	}
+	RemoveEffect(nil, crew, fx);
+	Log("WorldWrap aim OK");
+}
+
 func InitializePlayer(int plr)
 {
 	var crew = GetCrew(plr);
 	if (!crew) return;
 	crew->SetPosition(24, LandscapeHeight() / 2 - 20);
 	crew->SetLightRange(65, 30);
+	// The cursor is assigned after InitializePlayer returns.
+	ScheduleCall(nil, "GameCall", 1, 1, "CheckAim", plr, crew);
 	SetPlayerZoomByViewRange(plr, LandscapeWidth() * 2, LandscapeHeight() * 2, PLRZOOM_Direct | PLRZOOM_Set);
 }
