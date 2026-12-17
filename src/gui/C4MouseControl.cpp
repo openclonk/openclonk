@@ -288,8 +288,8 @@ void C4MouseControl::Move(int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKe
 	if (!menuProcessed)
 		// script handling of mouse control for everything but regular movement (which is sent at control frame intervals only)
 		if (iButton != C4MC_Button_None)
-			// not if blocked by selection object
-			if (!TargetObject)
+			// Selectable objects handle clicks but leave the wheel to player controls.
+			if (!TargetObject || iButton == C4MC_Button_Wheel)
 				// safety (can't really happen in !IsPassive, but w/e
 				if (pPlayer && pPlayer->ControlSet)
 					if (!menuProcessed && pPlayer->ControlSet->IsMouseControlAssigned(iButton))
