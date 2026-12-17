@@ -1,8 +1,8 @@
 # Simulation SDK v1
 
-Starting point is Phase 14 at fec12d1ad. Work stays on the local
-engine/simulation-sdk-v1 branch. Windows builds use at most two jobs and
-tests run serially. Stop on an unexpected engine crash. Linux remains paused.
+This is the historical Windows verification record for the v1 milestone,
+starting at Phase 14 (`fec12d1ad`). See the [integration review](simulation-sdk-review.md)
+for the current scope and checks.
 
 ## Acceptance checklist
 

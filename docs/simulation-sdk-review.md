@@ -1,4 +1,4 @@
-# Simulation SDK v2.9 architecture review
+# Simulation SDK integration review
 
 ## Decision
 
@@ -79,19 +79,32 @@ ctest --test-dir build -j1 --stop-on-failure --output-on-failure -R "^simulation
   `simulation_combat_example` retains the application-specific comparisons.
   Timing is diagnostic and has no pass threshold.
 
-## Upstream handoff
+## Comparing the integration with master
 
-On Windows, the v2.9 build target completed with two jobs, all 11 CTest
-groups passed serially, and the separately configured C++ consumer matched
-checkpoint digests through frame 30. Both Python guide examples ran
-successfully. This consolidation changed test organization and documentation
-only. It did not rerun the 999-value server comparison.
+The Windows integration combines SDK commit `861dad251` with master
+`486a7f093`. Review the shared step and lifetime rules first, then the
+[C++ interface](simulation-sdk.md) and [Python interfaces](simulation-sdk-v2.md).
+The [combat example](simulation-sword-example.md) is an optional workload.
+The [engine guide](engine-libraries.md) covers header dependencies and
+the [diagnostics guide](simulation-diagnostics.md) describes state digests.
 
-Linux and Qt verification
-of this branch is still pending. Before merging, review the final diff
-against the intended upstream base, run the native consumer and serial
-tests on the supported build configurations, and refresh the full server
-regression, replay and savegame evidence against the proposed merge commit.
-Keep the [historical verification record](simulation-sdk-progress.md)
-separate from that final result. No further example features are needed
-for the experimental SDK review.
+The Windows client and server built with two jobs. The independent CMake
+consumer restored a frame 10 checkpoint and matched the original through
+frame 30. All 11 CTest groups passed serially. The server ran 34 scenarios twice
+with a digest interval of 1,000 frames. All 1,030 sync and checkpoint
+values repeated. Replay, DebugRec and save/load checks passed.
+
+For a separate compatibility check, build both servers and use the same
+unpacked game data, scenario, seed and frame limit for each pair. The
+Windows comparison used the integration data and the integration tests
+except for WorldWrap, where both ran the master script. The extended
+WorldWrap test also ran twice on the integrated engine. All 34 final sync
+values matched across engines. Master lacks the detailed checkpoint
+output, so the cross-engine comparison covers final sync values only.
+
+The old 999-value corpus predates Planet and the updated hose and wrap
+tests. Planet adds 31 values. The previous SDK binary with updated content
+reproduced all 124 values for LiquidContainer, LiquidSystem, PowerSystem
+and Producers. WorldWrap gained a visual target check that creates and
+removes a goal arrow. Keep these content changes in mind when comparing
+the older results with this baseline.
