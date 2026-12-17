@@ -1452,6 +1452,27 @@ TEST_F(LiquidStep, BuoyancyAndSurfaceDamping)
 	EXPECT_GT(body->ydir, Fix0);
 }
 
+TEST_F(LiquidStep, MassMoversResumeAfterIdleFrames)
+{
+	auto &sim = world->simulation;
+	auto &movers = sim.MassMover;
+	auto &land = sim.Landscape;
+	SimulationScope scope(sim);
+	for (int x : {30, 31})
+	{
+		ASSERT_EQ(0, movers.Count);
+		const auto cursor = movers.CreatePtr;
+		movers.Execute(land, sim.MaterialMap);
+		EXPECT_EQ(cursor, movers.CreatePtr);
+		ASSERT_TRUE(movers.Create(land, sim.MaterialMap, x, 50));
+		ASSERT_EQ(1, movers.Count);
+		// Removing the target makes the next visit retire this mover.
+		ASSERT_TRUE(land.SetPix2(x, 50, 0, 0));
+		movers.Execute(land, sim.MaterialMap);
+		EXPECT_EQ(0, movers.Count);
+	}
+}
+
 TEST_F(LiquidStep, SplashUsesOwningWorldOncePerEntry)
 {
 	auto &sim = world->simulation;

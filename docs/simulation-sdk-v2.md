@@ -70,6 +70,25 @@ Median milliseconds over three runs of 300 frames on Windows RelWithDebInfo
 | LocalDefsOnly | 30.8 | 1.5 | 34.7 | 214.8 |
 | PXSAndSmoke | 35.8 | 357.4 | 401.2 | 1004.3 |
 
+## Idle material movement
+
+The shared engine skips the two 10,000-slot passes when the material
+mover count is zero. Positive counts can overestimate occupancy because
+both passes count visits. The active loop and its execution order are
+unchanged. The regression test exercises two idle-to-active transitions.
+
+On Windows, all nine CTest groups passed. The full server ran 33 scenarios
+twice and matched all 999 Phase 14 values. Replay, DebugRec and savegame
+checks passed. Movement creates a standard Clonk on the server. The SDK
+loader still skips the implicit Objects.ocd pack and uses OCTier for crew
+tests. The server comparison does not establish standalone Clonk support.
+
+For 5,000 SDK frames, median native stepping time over three runs fell
+from 23.15 to 0.35 ms for LocalDefsOnly and from 101.96 to 75.08 ms for
+OCTier with 20 actors and a movement command every 100 frames. Final
+digests matched the original measurements. These local timings exclude
+startup and are not performance guarantees for other scenarios.
+
 ## Remaining v2 scope
 
 The standard GoldBar test uses the existing explicit module loader.

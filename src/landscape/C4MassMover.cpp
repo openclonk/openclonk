@@ -54,6 +54,10 @@ void C4MassMoverSet::Clear()
 
 void C4MassMoverSet::Execute(C4Landscape &landscape, C4MaterialMap &materials)
 {
+	// Count can overestimate occupancy because both passes count visits.
+	// Every live mover was visited or created, so zero still means empty.
+	if (!Count) return;
+
 	// New movers use advancing slots. Visit live slots in reverse order on both passes.
 	Count = 0;
 	for (int pass = 0; pass < 2; ++pass)
