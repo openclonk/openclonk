@@ -19,6 +19,13 @@
     </syntax>
     <desc>Returns the gain of player score since the beginning of the round.</desc>
     <remark>In 9.0 OC this function was deprecated, because it can be retrieved directly from <funclink>GetPlayer</funclink>.</remark>
+    <examples>
+      <example>
+        <code>var plr = <funclink>GetPlayer</funclink>(player);
+var gain = plr.Score - plr.InitialScore;</code>
+        <text>Determines a player's score gain using the player proplist instead of the deprecated function.</text>
+      </example>
+    </examples>
     <related>
       <funclink>DoPlayerScore</funclink>
       <funclink>GetPlayerScore</funclink>
