@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 

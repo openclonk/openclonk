@@ -21,6 +21,7 @@
 #define INC_C4GameMessage
 
 #include "lib/StdColors.h"
+#include "object/C4Id.h"
 #include "object/C4ObjectHandle.h"
 #include "script/C4Value.h"
 

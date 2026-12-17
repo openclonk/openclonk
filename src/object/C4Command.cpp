@@ -18,6 +18,7 @@
 /* The command stack controls an object's complex and independent behavior */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"

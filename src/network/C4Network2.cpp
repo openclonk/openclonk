@@ -15,8 +15,10 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "gui/C4Gui.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "network/C4Network2.h"
@@ -51,6 +53,28 @@
 #ifdef _MSC_VER
 #pragma warning (disable: 4355)
 #endif
+
+class C4VoteDialog : public C4GUI::MessageDialog
+{
+public:
+	C4VoteDialog(const char *szText, C4ControlVoteType eVoteType, int32_t iVoteData, bool fSurrender);
+
+private:
+	C4ControlVoteType eVoteType;
+	int32_t iVoteData;
+	bool fSurrender;
+
+public:
+	C4ControlVoteType getVoteType() const { return eVoteType; }
+	int32_t getVoteData() const { return iVoteData; }
+
+private:
+	bool OnEnter() override { UserClose(false); return true; } // the vote dialog defaults to "No" [MarkFra]
+	void OnClosed(bool fOK) override;
+
+	// true for dialogs that receive full keyboard and mouse input even in shared mode
+	bool IsExclusiveDialog() override { return true; }
+};
 
 // *** C4Network2Status
 

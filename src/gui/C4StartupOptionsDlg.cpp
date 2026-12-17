@@ -16,6 +16,8 @@
 // Startup screen for non-parameterized engine start: Options dialog
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "platform/C4Window.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"

@@ -18,6 +18,7 @@
 /* That which fills the world with life */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4GameScript.h"
 #include "game/C4ObjectPresentation.h"
 #include "landscape/C4Landscape.h"

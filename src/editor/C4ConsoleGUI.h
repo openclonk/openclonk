@@ -19,6 +19,7 @@
 
 #include "control/C4GameControl.h"
 #include "game/C4Application.h"
+#include "platform/C4Window.h"
 #include "player/C4Player.h"
 
 namespace OpenFileFlags

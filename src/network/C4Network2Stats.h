@@ -18,7 +18,7 @@
 #ifndef INC_C4Network2Stats
 #define INC_C4Network2Stats
 
-#include "game/C4Application.h"
+#include "platform/StdScheduler.h"
 
 // (int) value by time function
 class C4Graph

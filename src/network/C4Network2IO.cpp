@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "network/C4Network2IO.h"
 

@@ -21,6 +21,7 @@
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"
 #include "gui/C4Gui.h"
+#include "gui/C4GuiDialogWindow.h"
 
 #include "game/C4Application.h"
 #include "game/C4FullScreen.h"

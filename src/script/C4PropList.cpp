@@ -16,6 +16,7 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "script/C4PropList.h"
 #include <unordered_map>
 

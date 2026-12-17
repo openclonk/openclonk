@@ -8,6 +8,7 @@
  */
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
 #include "platform/C4RawMouse.h"
 
 #if defined(_WIN32) && !defined(USE_CONSOLE)

@@ -18,6 +18,7 @@
 /* Control packets contain all player input in the message queue */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"

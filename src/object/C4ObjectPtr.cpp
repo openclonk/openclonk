@@ -16,6 +16,7 @@
 /* A convenient way to (de)serialize object pointers */
 
 #include "C4Include.h"
+#include "lib/StdCompiler.h"
 #include "object/C4ObjectPtr.h"
 
 #include "object/C4GameObjects.h"

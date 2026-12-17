@@ -18,6 +18,7 @@
 /* Player data at runtime */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4GameScript.h"
 #include "game/C4PlayerHost.h"
 #include "control/C4GameParameters.h"

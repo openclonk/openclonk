@@ -18,6 +18,7 @@
 /* Small member of the landscape class to handle the sky background */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"

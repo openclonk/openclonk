@@ -1,5 +1,6 @@
 // Distributed under the ISC license. See COPYING.
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Scenario.h"
 #include "lib/C4Random.h"
 

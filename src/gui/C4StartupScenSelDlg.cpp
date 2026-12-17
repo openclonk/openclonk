@@ -16,6 +16,8 @@
 // Startup screen for non-parameterized engine start: Scenario selection dialog
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "config/C4Reloc.h"

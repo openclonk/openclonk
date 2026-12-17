@@ -18,7 +18,6 @@
 /* Logic for C4Object: Light, audibility, visibility */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
 #include "object/C4Object.h"
 
 #include "game/C4Application.h"

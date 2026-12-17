@@ -16,6 +16,7 @@
 // landscape sector base class
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4SimulationTrace.h"
 #include "object/C4Sector.h"

@@ -18,6 +18,7 @@
 /* A dynamic list of C4IDs */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "object/C4IDList.h"
 

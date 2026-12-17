@@ -18,7 +18,7 @@
 /* Core component of a scenario file */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Scenario.h"
 
 #include "c4group/C4Components.h"
@@ -161,10 +161,11 @@ void C4SHead::CompileFunc(StdCompiler *pComp, bool fSection)
 		pComp->Value(mkNamingAdapt(Secret,                    "Secret",               false));
 		pComp->Value(mkNamingAdapt(NetworkGame,               "NetworkGame",          false));
 		pComp->Value(mkNamingAdapt(NetworkRuntimeJoin,        "NetworkRuntimeJoin",   false));
-		pComp->Value(mkNamingAdapt(mkStrValAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), C4InVal::VAL_SubPathFilename),  "Origin",  std::string()));
+		pComp->Value(mkNamingAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), "Origin", std::string()));
 		// windows needs backslashes in Origin; other systems use forward slashes
 		if (pComp->isDeserializer())
 		{
+			C4InVal::ValidateString(Origin, C4InVal::VAL_SubPathFilename);
 			ReplaceChar(Origin, AltDirectorySeparator, DirectorySeparator);
 		}
 	}

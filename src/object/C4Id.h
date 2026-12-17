@@ -20,8 +20,6 @@
 #ifndef INC_C4Id
 #define INC_C4Id
 
-#include "lib/StdAdaptors.h"
-
 class C4ID
 {
 public:

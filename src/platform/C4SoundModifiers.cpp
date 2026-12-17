@@ -195,7 +195,7 @@ void C4SoundModifierEqualizer::Update()
 
 C4SoundModifierList::C4SoundModifierList()
 {
-	for (int32_t i = 0; i <= C4SoundModifier::C4SMT_Max; ++i)
+	for (int32_t i = 0; i <= C4SMT_Max; ++i)
 		is_effect_available[i] = false;
 }
 
@@ -306,13 +306,13 @@ C4SoundModifier *C4SoundModifierList::Get(class C4PropList *props, bool create_i
 	if (!is_effect_available[effect_type]) return nullptr; // Not supported D:
 	switch (effect_type)
 	{
-	case C4SoundModifier::C4SMT_Reverb:
+	case C4SMT_Reverb:
 		modifier = new C4SoundModifierReverb(props);
 		break;
-	case C4SoundModifier::C4SMT_Echo:
+	case C4SMT_Echo:
 		modifier = new C4SoundModifierEcho(props);
 		break;
-	case C4SoundModifier::C4SMT_Equalizer:
+	case C4SMT_Equalizer:
 		modifier = new C4SoundModifierEqualizer(props);
 		break;
 	default:

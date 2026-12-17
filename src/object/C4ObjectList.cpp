@@ -18,6 +18,7 @@
 /* Dynamic object list */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4ObjectPresentation.h"
 #include "object/C4ObjectList.h"

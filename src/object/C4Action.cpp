@@ -18,6 +18,7 @@
 /* The C4Action class is merely a simple data structure */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "object/C4Object.h"
 
 C4Action::C4Action()

@@ -16,6 +16,8 @@
 // Input to player control mapping
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Application.h"

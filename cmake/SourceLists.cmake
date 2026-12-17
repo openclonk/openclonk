@@ -191,6 +191,8 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/gui/C4Gui.cpp
 	src/gui/C4GuiEdit.cpp
 	src/gui/C4Gui.h
+	src/gui/C4GuiDialogWindow.h
+	src/gui/C4GuiFacets.h
 	src/gui/C4GuiLabels.cpp
 	src/gui/C4GuiListBox.cpp
 	src/gui/C4GuiMenu.cpp
@@ -337,6 +339,7 @@ set(OC_LIBOPENCLONK_SOURCES
 	src/platform/C4SoundInstance.h
 	src/platform/C4SoundModifiers.h
 	src/platform/C4SoundSystem.h
+	src/platform/C4KeyCodes.h
 	src/platform/C4Window.h
 	src/platform/C4windowswrapper.h
 	src/platform/PlatformAbstraction.h

@@ -18,7 +18,6 @@
 #ifndef INC_C4Network2Res
 #define INC_C4Network2Res
 
-#include "lib/StdAdaptors.h"
 #include "platform/StdSync.h"
 
 #include "lib/SHA1.h"
@@ -46,16 +45,6 @@ enum C4Network2ResType
 	NRT_Definitions,
 	NRT_System,
 	NRT_Material
-};
-
-const StdEnumEntry<C4Network2ResType> C4Network2ResType_EnumMap[] =
-{
-	{ "Scenario", NRT_Scenario },
-	{ "Dynamic", NRT_Dynamic },
-	{ "Player", NRT_Player },
-	{ "Definitions", NRT_Definitions },
-	{ "System", NRT_System },
-	{ "Material", NRT_Material },
 };
 
 // damn circular dependencies

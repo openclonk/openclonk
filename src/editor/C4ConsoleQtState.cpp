@@ -17,6 +17,8 @@
 /* Editor windows using Qt*/
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "lib/StdCompiler.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"

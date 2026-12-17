@@ -19,6 +19,7 @@
 /* Also contains some helper functions for various landscape effects */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "script/C4Effect.h"
 
 #include "game/C4GameScript.h"

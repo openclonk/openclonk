@@ -18,6 +18,7 @@
 /* Controls temperature, wind, and natural disasters */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "landscape/C4Weather.h"
 

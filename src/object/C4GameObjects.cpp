@@ -17,6 +17,7 @@
 // game object lists
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Landscape.h"
 #include "landscape/C4SolidMask.h"
 #include "landscape/C4TransferZone.h"

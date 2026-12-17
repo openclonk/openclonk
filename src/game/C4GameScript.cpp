@@ -18,6 +18,8 @@
 /* Functions mapped by C4Script */
 
 #include "C4Include.h"
+#include "platform/C4SoundModifiers.h"
+#include "lib/StdAdaptors.h"
 #include "object/C4Object.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
@@ -3436,9 +3438,9 @@ C4ScriptConstDef C4ScriptGameConstMap[]=
 	{ "ATTACH_MoveRelative"       ,C4V_Int,      C4ATTACH_MoveRelative },
 
 	// sound modifier type
-	{ "C4SMT_Reverb"              ,C4V_Int,      C4SoundModifier::C4SMT_Reverb },
-	{ "C4SMT_Echo"                ,C4V_Int,      C4SoundModifier::C4SMT_Echo },
-	{ "C4SMT_Equalizer"           ,C4V_Int,      C4SoundModifier::C4SMT_Equalizer },
+	{ "C4SMT_Reverb"              ,C4V_Int,      C4SoundModifierList::C4SMT_Reverb },
+	{ "C4SMT_Echo"                ,C4V_Int,      C4SoundModifierList::C4SMT_Echo },
+	{ "C4SMT_Equalizer"           ,C4V_Int,      C4SoundModifierList::C4SMT_Equalizer },
 
 	{ "GUI_SetTag"               ,C4V_Int,      C4ScriptGuiWindowActionID::SetTag },
 	{ "GUI_Call"                 ,C4V_Int,      C4ScriptGuiWindowActionID::Call },

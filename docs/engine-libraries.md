@@ -7,6 +7,29 @@ which links `libmisc`. Each target inherits its lower layers through CMake.
 The standalone script runner and map editor start at `libc4script`. The group
 utility starts at `libmisc`.
 
+## Header dependencies and incremental builds
+
+Keep serialization adapters in the implementation file when only
+`CompileFunc` needs them. Code that uses key constants can include
+`platform/C4KeyCodes.h` without the window class. Graphics resources use
+`gui/C4GuiFacets.h` for the scroll bar and caption pieces. The sound system
+holds a list of modifier pointers, so only code that operates on the
+modifiers needs their script-backed definitions.
+
+To check the effect of a header change with Ninja, build `openclonk-server`
+and inspect `ninja -C build -t deps`. Restrict the count to object files
+reachable from `ninja -C build -t graph openclonk-server`. For changes to
+several files, count each affected object once, including directly edited
+sources. When moving declarations, account for edits to their new headers.
+
+On Windows, the same 234 engine source files recorded 12,517 project header
+dependencies at `87d9c69db` and 11,769 after the split. Of the last 500
+non-merge commits affecting `src` through `03b2aaa1f`, 298 touched a header
+in the baseline dependency graph. Applying those file changes to both graphs
+estimated 27,978 and 25,065 object compilations respectively. This estimate
+weights every object equally and excludes linking. Measure elapsed build
+time separately with the same compiler, configuration and job limit.
+
 ## Simulation dependency audit
 
 The Phase 7 baseline (commit `cf05e080d`) has the following direct lookups.
