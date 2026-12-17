@@ -75,7 +75,7 @@ global func GetCrewCount(int player_nr)
 	}
 	else
 	{
-		return nil;
+		return 0;
 	}
 }
 
@@ -265,7 +265,7 @@ global func GetPlrView(int player_nr)
 	}
 	else
 	{
-		return -1;
+		return nil;
 	}
 }
 

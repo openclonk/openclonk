@@ -673,6 +673,8 @@ bool C4Player::ScenarioInit()
 	Status = PS_Normal;
 
 	// Wealth, home base materials, abilities
+	// Preserve RNG sequence after removing Scenario.txt Wealth; safe to drop on next sync-breaking release.
+	Random(1);
 	BaseMaterial=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseMaterial;
 	BaseMaterial.ConsolidateValids(C4Game::Active().Definitions);
 	BaseProduction=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseProduction;
