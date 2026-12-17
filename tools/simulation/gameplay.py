@@ -2,6 +2,7 @@
 """Frame-controlled standard gameplay using the local OpenClonk server."""
 from contextlib import contextmanager
 from pathlib import Path
+import json
 import os
 import re
 import subprocess
@@ -109,6 +110,30 @@ class _Gameplay:
         """Evaluate trusted global C4Script. Complex values use engine display text."""
         return self._request('eval', code=code)['value']
 
+    def scripts(self, *codes):
+        """Send ordered same-frame evaluations together. Errors do not roll back later calls."""
+        if self._socket is None:
+            raise RuntimeError('Simulation is closed')
+        if not codes or any(not isinstance(code, str) or not code.strip() for code in codes):
+            raise ValueError('Expected non-empty C4Script strings')
+        payload = b''.join(json.dumps(dict(cmd='eval', code=code)).encode() + b'\n'
+                           for code in codes)
+        if len(payload) > 1024 * 1024:
+            raise ValueError('Group exceeds the control socket input limit')
+        with oc_ctl._connect_socket(self._socket, self._timeout) as sock:
+            sock.sendall(payload)
+            with sock.makefile('rb') as stream:
+                replies = []
+                for index in range(len(codes)):
+                    line = stream.readline()
+                    if not line:
+                        raise RuntimeError(f'Connection closed before script {index + 1} replied')
+                    replies.append(json.loads(line))
+        for index, reply in enumerate(replies, 1):
+            if not reply.get('ok') or reply.get('frame') != self.frame:
+                raise RuntimeError(f'Script {index} failed at frame {self.frame}: {reply}')
+        return tuple(reply['value'] for reply in replies)
+
     def _number(self, expression):
         result = self.script(expression)
         if type(result) is not int:
@@ -143,7 +168,10 @@ class _Gameplay:
         return self._number(f'GetCrew({_int(player)}, {_int(index)})->ObjectNumber()')
 
     def position(self, obj):
-        return tuple(self._number(f'Object({_int(obj)})->Get{axis}()') for axis in 'XY')
+        coords = self.scripts(f'Object({_int(obj)})->GetX()', f'Object({obj})->GetY()')
+        if any(type(value) is not int for value in coords):
+            raise RuntimeError(f'Invalid position for object {obj}: {coords}')
+        return coords
 
     def is_alive(self, obj):
         return bool(self.script(f'Object({_int(obj)}) && Object({obj})->GetAlive()'))

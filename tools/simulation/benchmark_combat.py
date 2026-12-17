@@ -7,28 +7,44 @@ from statistics import median
 from time import perf_counter_ns
 
 from combat import SCENARIO, SWING_FRAMES, run_swing
-from gameplay import gameplay, oc_ctl
+from gameplay import gameplay
 from openclonk import ROOT
 
 
-def measure_swing(world, distance):
+def measure_swing(world, distance, grouped):
     times = {'step': [], 'eval': []}
     request = world._request
+    scripts = world.scripts
+    evaluations = 0
+
+    def send_group(*codes):
+        nonlocal evaluations
+        if not grouped:
+            return tuple(world.script(code) for code in codes)
+        evaluations += len(codes)
+        start = perf_counter_ns()
+        values = scripts(*codes)
+        times['eval'].append(perf_counter_ns() - start)
+        return values
 
     def timed(cmd, **args):
+        nonlocal evaluations
+        if cmd == 'eval':
+            evaluations += 1
         start = perf_counter_ns()
         reply = request(cmd, **args)
         times[cmd].append(perf_counter_ns() - start)
         return reply
 
     # Instrument only the experiment. Keep probes out of the elapsed times.
+    world.scripts = send_group
     world._request = timed
     try:
         start = perf_counter_ns()
         outcome = run_swing(world, distance)
         elapsed = perf_counter_ns() - start
     finally:
-        del world._request
+        del world._request, world.scripts
     outcome['rng_probe'] = world.script('Random(1000000)')
     if outcome['frame'] != SWING_FRAMES or outcome['attack'][0] <= outcome['start'][0]:
         raise RuntimeError(f'Unexpected movement: {outcome}')
@@ -36,54 +52,52 @@ def measure_swing(world, distance):
         raise RuntimeError(f'Unexpected combat result: {outcome}')
     return dict(outcome=outcome, swing_ms=elapsed / 1e6,
                 step_ms=sum(times['step']) / 1e6, step_calls=len(times['step']),
-                eval_ms=sum(times['eval']) / 1e6, eval_calls=len(times['eval']),
+                eval_ms=sum(times['eval']) / 1e6, eval_calls=evaluations,
+                eval_round_trips=len(times['eval']),
                 python_ms=(elapsed - sum(times['step']) - sum(times['eval'])) / 1e6)
 
 
-def status_probe(world, count=10):
-    """Compare sequential round trips with independent reads sent together."""
+def measure_pair(build, distance, seed, grouped):
     start = perf_counter_ns()
-    for _ in range(count):
-        world._request('status')
-    sequential = perf_counter_ns() - start
-    start = perf_counter_ns()
-    with oc_ctl._connect_socket(world._socket, world._timeout) as sock:
-        sock.sendall(b'{"cmd":"status"}\n' * count)
-        with sock.makefile('rb') as stream:
-            for _ in range(count):
-                reply = json.loads(stream.readline())
-                if not reply.get('ok') or reply['frame'] != world.frame:
-                    raise RuntimeError(f'Unexpected status: {reply}')
-    return sequential / 1e6, (perf_counter_ns() - start) / 1e6
-
-
-def measure(build, distance, seed, trials):
-    samples = []
-    for trial in range(trials):
+    with gameplay(SCENARIO, seed, build=build, frames=2 * SWING_FRAMES) as world:
+        startup = perf_counter_ns() - start
+        fresh = measure_swing(world, distance, grouped)
         start = perf_counter_ns()
-        with gameplay(SCENARIO, seed, build=build, frames=2 * SWING_FRAMES) as world:
-            startup = perf_counter_ns() - start
-            fresh = measure_swing(world, distance)
-            start = perf_counter_ns()
-            world.reload()
-            reload_time = perf_counter_ns() - start
-            reused = measure_swing(world, distance)
-            expected = samples[0]['fresh']['outcome'] if samples else fresh['outcome']
-            if fresh['outcome'] != expected or reused['outcome'] != expected:
-                raise RuntimeError(f'Combat diverged in trial {trial + 1}: {fresh}, {reused}')
-            sequential, grouped = status_probe(world)
-            start = perf_counter_ns()
-        shutdown = perf_counter_ns() - start
-        samples.append(dict(fresh=fresh, reused=reused, startup_ms=startup / 1e6,
-                            reload_ms=reload_time / 1e6, shutdown_ms=shutdown / 1e6,
-                            ten_status_ms=sequential, ten_grouped_ms=grouped,
-                            fresh_ms=(startup + shutdown) / 1e6 + fresh['swing_ms'],
-                            reused_ms=reload_time / 1e6 + reused['swing_ms']))
+        world.reload()
+        reload_time = perf_counter_ns() - start
+        reused = measure_swing(world, distance, grouped)
+        start = perf_counter_ns()
+    shutdown = perf_counter_ns() - start
+    return dict(fresh=fresh, reused=reused, startup_ms=startup / 1e6,
+                reload_ms=reload_time / 1e6, shutdown_ms=shutdown / 1e6,
+                fresh_ms=(startup + shutdown) / 1e6 + fresh['swing_ms'],
+                reused_ms=reload_time / 1e6 + reused['swing_ms'])
+
+
+def summarize(samples):
     medians = {k: median(s[k] for s in samples) for k in samples[0] if k.endswith('_ms')}
     for mode in ('fresh', 'reused'):
         medians[mode] = {k: median(s[mode][k] for s in samples)
                          for k in samples[0][mode] if k.endswith('_ms')}
-    return dict(requested_distance=distance, seed=seed, trials=trials, medians=medians, samples=samples)
+    return dict(medians=medians, samples=samples)
+
+
+def measure(build, distance, seed, trials):
+    samples = {'sequential': [], 'grouped': []}
+    expected = None
+    for trial in range(trials):
+        for mode in (list(samples) if trial % 2 == 0 else reversed(samples)):
+            pair = measure_pair(build, distance, seed, mode == 'grouped')
+            for phase in ('fresh', 'reused'):
+                result = pair[phase]
+                signature = (result['outcome'], result['eval_calls'], result['step_calls'])
+                if expected is None:
+                    expected = signature
+                if signature != expected:
+                    raise RuntimeError(f'{mode} {phase} trial {trial + 1}: {signature} != {expected}')
+            samples[mode].append(pair)
+    return dict(requested_distance=distance, seed=seed, trials=trials,
+                sequential=summarize(samples['sequential']), grouped=summarize(samples['grouped']))
 
 
 if __name__ == '__main__':

@@ -3,7 +3,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from combat import SCENARIO, SWING_FRAMES, prepare_floor, run_swing, swing
+from benchmark_combat import measure_swing
+from combat import SCENARIO, SWING_FRAMES, prepare_floor, swing
 from gameplay import gameplay
 from openclonk import ROOT, Simulation
 
@@ -25,15 +26,30 @@ class GameplayTest(unittest.TestCase):
 
     def test_reload(self):
         with gameplay(SCENARIO, 42, build=BUILD, frames=2 * SWING_FRAMES) as world:
-            first = run_swing(world, 12)
-            probe = world.script('Random(1000000)')
+            first = measure_swing(world, 12, grouped=False)
             world.reload()
             self.assertEqual(world.frame, 0)
             self.assertEqual(world.remaining, SWING_FRAMES)
-            self.assertEqual(run_swing(world, 12), first)
-            self.assertEqual(world.script('Random(1000000)'), probe)
+            second = measure_swing(world, 12, grouped=True)
+            self.assertEqual(second['outcome'], first['outcome'])
+            self.assertEqual(second['eval_calls'], first['eval_calls'])
+            self.assertEqual(second['step_calls'], first['step_calls'])
+            self.assertLess(second['eval_round_trips'], first['eval_round_trips'])
             with self.assertRaises(ValueError):
                 world.step()
+
+    def test_grouped_scripts(self):
+        with gameplay(SCENARIO, build=BUILD, frames=1) as world:
+            self.assertEqual(world.scripts('1', 'true', 'nil', '"hello"'), (1, True, None, 'hello'))
+            self.assertEqual(world.frame, 0)
+            with self.assertRaises(ValueError):
+                world.scripts('1', '')
+            with self.assertRaisesRegex(RuntimeError, 'Script 2'):
+                world.scripts('1', 'MissingCombatProbe()', '3')
+            world.step()
+            self.assertEqual(world.scripts('2', '1'), (2, 1))
+        with self.assertRaises(RuntimeError):
+            world.scripts('1')
 
     def test_inventory_and_limits(self):
         with gameplay('Tests.ocf/Minimal.ocs', build=BUILD, frames=44) as world:

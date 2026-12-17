@@ -9,11 +9,13 @@ from openclonk import ROOT
 
 SWING_FRAMES = 104
 SCENARIO = 'Tests.ocf/Minimal.ocs'
+FLOOR = ('ClearFreeRect(50, 10, 300, 150)',
+         'DrawMaterialQuad("Earth", 50,120, 350,120, 350,150, 50,150)')
 
 
 def prepare_floor(world):
-    world.script('ClearFreeRect(50, 10, 300, 150)')
-    if not world.script('DrawMaterialQuad("Earth", 50,120, 350,120, 350,150, 50,150)'):
+    _, drawn = world.scripts(*FLOOR)
+    if not drawn:
         raise RuntimeError('Could not draw the arena floor')
 
 
@@ -29,30 +31,35 @@ def run_swing(world, distance):
     world.step()  # Let the server's Tester join.
     player = world.user()
     enemy = world.join('Enemy', 0xff0000)
-    attacker, target = world.crew(player), world.crew(enemy)
-    if not world.script(f'SetHostility({player}, {enemy}, true, true)'):
+    attacker, target, hostile = world.scripts(
+        f'GetCrew({player}, 0)->ObjectNumber()', f'GetCrew({enemy}, 0)->ObjectNumber()',
+        f'SetHostility({player}, {enemy}, true, true)')
+    if not hostile:
         raise RuntimeError('Could not establish hostility')
     prepare_floor(world)
-    for obj, x in [(attacker, 100), (target, 180)]:
-        world.script(f'Object({obj})->SetPosition({x}, 105)')
-    sword = world.give(attacker, 'Sword')
+    _, _, sword = world.scripts(
+        f'Object({attacker})->SetPosition(100, 105)',
+        f'Object({target})->SetPosition(180, 105)',
+        f'Object({attacker})->CreateContents(Sword)->ObjectNumber()')
     world.step(20)
     start = world.position(attacker)
     if not world.move_to(attacker, 180 - distance, 110):
         raise RuntimeError('Movement rejected')
     world.step(60)
-    x, y = world.position(attacker)
-    tx, ty = world.position(target)
-    before = world.energy(target)
+    x, y, tx, ty, before = world.scripts(
+        f'Object({attacker})->GetX()', f'Object({attacker})->GetY()',
+        f'Object({target})->GetX()', f'Object({target})->GetY()',
+        f'Object({target})->GetEnergy()')
     if not world.use(attacker, sword, tx - x, ty - y):
         raise RuntimeError('Sword use rejected')
     world.step(20)
-    after = world.energy(target)
+    after, alive = world.scripts(f'Object({target})->GetEnergy()',
+                                 f'Object({target}) && Object({target})->GetAlive()')
     if 'ERROR:' in world.log:
         raise RuntimeError(world.log[-2000:])
     return dict(seed=world.seed, frame=world.frame, start=start, attack=(x, y),
                 target=(tx, ty), distance=tx - x, before=before, after=after,
-                damage=before - after, alive=world.is_alive(target))
+                damage=before - after, alive=alive)
 
 
 if __name__ == '__main__':

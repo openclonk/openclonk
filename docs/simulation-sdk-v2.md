@@ -189,6 +189,42 @@ in real combat before changing simulation logic or adding more workers.
 Dependent commands must still wait for step completion. The status
 probe alone does not measure a speedup for a complete swing.
 
+## V2.6 grouped gameplay requests
+
+Use `world.scripts(*codes)` for trusted evaluations that can run in order
+at the same paused frame. The tuple contains one result per input.
+
+```python
+x, y, energy = world.scripts(
+    f"Object({actor})->GetX()",
+    f"Object({actor})->GetY()",
+    f"Object({actor})->GetEnergy()")
+```
+
+All commands go out before Python reads any reply. A failed evaluation
+raises an error with its one-based index. Later commands can still execute
+and earlier changes remain in effect. Keep commands separate when the next
+action depends on success or on a previous result. Each step still waits
+for the server to pause. The input limit is 1 MiB of encoded JSON per group.
+
+The V2.5 benchmark command now alternates sequential and grouped delivery
+of the same 23 evaluations. It reports both modes instead of the standalone
+status probe. Five Windows trials per distance and mode each ran a fresh
+swing and a second swing after reload. The results and next random draw
+matched across modes and trials for each distance.
+
+| Median elapsed time (ms) | Sequential | Grouped |
+| --- | ---: | ---: |
+| 12 px, fresh session including startup and shutdown | 1497 | 1196 |
+| 12 px, reload and swing | 1380 | 1060 |
+| 48 px, fresh session including startup and shutdown | 1458 | 1209 |
+| 48 px, reload and swing | 1352 | 1074 |
+
+Script round trips fell from 23 to 12 with five unchanged step requests.
+The 12 px swing itself fell from 758 to 493 ms in fresh sessions. Startup
+and scenario reload still cost roughly 600 ms each. These local medians
+are observations, not timing requirements for the tests.
+
 ## Remaining v2 scope
 
 Loading the full standard library inside the standalone worker remains
