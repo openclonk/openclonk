@@ -225,6 +225,42 @@ The 12 px swing itself fell from 758 to 493 ms in fresh sessions. Startup
 and scenario reload still cost roughly 600 ms each. These local medians
 are observations, not timing requirements for the tests.
 
+## V2.7 continuous Sword experiments
+
+Run a sequence in one loaded Minimal.ocs arena, or compare it against
+reloading before each subsequent swing.
+
+```sh
+python tools/simulation/combat.py --series 12 48 12 48 --seed 42
+python tools/simulation/benchmark_series.py --pairs 5 --trials 3 --seed 42
+```
+
+From Python, call `combat.swing_series([12, 48, 12, 48], seed=42)`.
+The result contains ordered rounds with cumulative frames, requested
+distance, measured horizontal distance and energy changes. Each round
+costs 104 frames, allowing 1 to 961 rounds per session. The final
+`rng_probe` samples the next random draw only after all rounds finish.
+
+The players stay in the world. Each subsequent round replaces both
+crew members, explicitly removes the old Sword before it can drop,
+redraws the floor and equips a new Sword. After each swing the series
+checks for two Clonks and one Sword and verifies the target started the
+swing at 50 energy. The world clock and random stream continue advancing.
+
+Replay the entire ordered schedule with the same seed to reproduce it.
+Use separate sessions to vary seeds and reloads to repeat the same seed
+or to isolate a case near the edge of weapon range. A continuous round
+can reach a different position even with identical movement orders.
+
+On Windows, ten alternating 12 and 48 pixel requests took a median
+4.12 seconds continuously versus 10.78 seconds with reloads over three
+trials per mode, including startup and shutdown. Recorded rounds and
+the final random probe repeated within each mode. The continuous run
+stopped one pixel farther away in five rounds and produced a different
+final random draw. Both modes gave nine damage on every close swing
+and zero on every distant swing. The comparison covers this experiment
+only and does not establish full simulation state equivalence.
+
 ## Remaining v2 scope
 
 Loading the full standard library inside the standalone worker remains
