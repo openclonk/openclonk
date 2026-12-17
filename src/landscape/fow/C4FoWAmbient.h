@@ -16,6 +16,9 @@
 #ifndef C4FOWAMBIENT_H
 #define C4FOWAMBIENT_H
 
+#include <array>
+#include <cstdint>
+
 #include "landscape/C4Landscape.h"
 
 /**
@@ -42,20 +45,16 @@ private:
 	unsigned int SizeY{0};
 	// Brightness (not premultiplied)
 	double Brightness{1.};
-	long Color = 0xffffffff; // Return value for GetColor and object script
-	float colorR = 1.0; // red color component of the light source. 1.0 is maximum.
-	float colorG = 1.0; // green color component of the light source. 1.0 is maximum.
-	float colorB = 1.0; // blue color component of the light source. 1.0 is maximum.
-	float colorV = 1.0; // color value. 1.0 is maximum.
-	float colorL = 1.0; // color lightness. 1.0 is maximum.
+	uint32_t Color{0xffffffffu};
+	std::array<float, 3> ColorRGB{1.0f, 1.0f, 1.0f};
 public:
 	void Clear();
 
 	void SetBrightness(double brightness) { Brightness = brightness; }
 	double GetBrightness() const { return Brightness; }
-	void SetColor(long color);
-	long GetColor() const { return Color; }
-	float *GetColorRGB() const { return new float[3] {colorR, colorG, colorB}; }
+	void SetColor(uint32_t color);
+	uint32_t GetColor() const { return Color; }
+	const float *GetColorRGB() const { return ColorRGB.data(); }
 
 	// High resolution will make the map coarser, but speed up the generation process
 	// and save video memory.

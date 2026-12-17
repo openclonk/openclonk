@@ -512,6 +512,7 @@ namespace
 		GLuint lightTex{0};
 		GLuint ambientTex{0};
 		float ambientBrightness{1.0f};
+		const float* ambientColor{nullptr};
 		float lightTransform[6]{};
 		float ambientTransform[6]{};
 
@@ -524,6 +525,7 @@ namespace
 				pFoW->GetFragTransform(clipRect, outRect, lightTransform);
 				ambientTex = pFoW->getFoW()->Ambient.Tex;
 				ambientBrightness = pFoW->getFoW()->Ambient.GetBrightness();
+				ambientColor = pFoW->getFoW()->Ambient.GetColorRGB();
 				pFoW->getFoW()->Ambient.GetFragTransform(pFoW->getViewportRegion(), clipRect, outRect, ambientTransform);
 			}
 		}
@@ -563,7 +565,7 @@ namespace
 			call.AllocTexUnit(C4SSU_AmbientTex);
 			glBindTexture(GL_TEXTURE_2D, ctx.ambientTex);
 			call.SetUniform1f(C4SSU_AmbientBrightness, ctx.ambientBrightness);
-			call.SetUniform3fv(C4SSU_AmbientColor, 1, ctx.pFoW->getFoW()->Ambient.GetColorRGB());
+			call.SetUniform3fv(C4SSU_AmbientColor, 1, ctx.ambientColor);
 			call.SetUniformMatrix2x3fv(C4SSU_AmbientTransform, 1, ctx.ambientTransform);
 		}
 

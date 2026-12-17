@@ -108,6 +108,8 @@ void C4FoWAmbient::Clear()
 	SizeX = SizeY = 0;
 	LandscapeX = LandscapeY = 0;
 	Brightness = 1.;
+	Color = 0xffffffffu;
+	ColorRGB = {1.0f, 1.0f, 1.0f};
 }
 
 void C4FoWAmbient::CreateFromLandscape(const C4Landscape& landscape, double resolution, double radius, double full_coverage)
@@ -231,19 +233,21 @@ void C4FoWAmbient::GetFragTransform(const FLOAT_RECT& vpRect, const C4Rect& clip
 	trans.Get2x3(ambientTransform);
 }
 
-void C4FoWAmbient::SetColor(long color)
+void C4FoWAmbient::SetColor(uint32_t color)
 {
 	Color = color;
-	colorR = GetRedValue(color) / 255.0f;
-	colorG = GetGreenValue(color) / 255.0f;
-	colorB = GetBlueValue(color) / 255.0f;
-
-	float min = std::min(colorR, std::min(colorG, colorB));
-	colorV = std::max(std::max(colorR, std::max(colorG, colorB)), 1e-3f); // Prevent division by 0
-	colorL = (min + colorV) / 2.0f;
+	const float r = GetRedValue(color) / 255.0f;
+	const float g = GetGreenValue(color) / 255.0f;
+	const float b = GetBlueValue(color) / 255.0f;
 
 	// Maximize color, so that dark colors will not be desaturated after normalization
-	colorR = std::min(colorR / colorV, 1.0f);
-	colorG = std::min(colorG / colorV, 1.0f);
-	colorB = std::min(colorB / colorV, 1.0f);
+	const float max_c = std::max(r, std::max(g, b));
+	if (max_c > 0.0f)
+	{
+		ColorRGB = {r / max_c, g / max_c, b / max_c};
+	}
+	else
+	{
+		ColorRGB = {1.0f, 1.0f, 1.0f};
+	}
 }
