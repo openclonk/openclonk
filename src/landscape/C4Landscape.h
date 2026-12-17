@@ -172,7 +172,7 @@ public:
 	Snapshot Capture();
 	bool Restore(const Snapshot &snapshot);
 	bool InitEmpty(int32_t width, int32_t height);
-	bool InitGenerated(int32_t playerCount);
+	bool InitScenarioMap(C4Group &group, int32_t playerCount);
 private:
 	void InitMapSettings();
 	void RecountPixels();

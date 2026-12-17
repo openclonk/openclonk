@@ -485,7 +485,7 @@ void C4Object::AssignDeath(bool fForced)
 		Info->Retire();
 	}
 	// Remove from crew/cursor/view
-	C4Player *pPlr = C4Game::Active().Players.Get(Owner);
+	C4Player *pPlr = gameObjects.findPlayer(Owner);
 	if (pPlr) pPlr->ClearPointers(this, true);
 	// Remove from light sources
 	SetLightRange(0,0);
@@ -1248,14 +1248,14 @@ bool C4Object::IsPlayerObject(int32_t iPlayerNumber) const
 {
 	bool fAnyPlr = (iPlayerNumber == NO_OWNER);
 	// if an owner is specified: only owned objects
-	if (fAnyPlr && !ValidPlr(Owner)) return false;
+	auto *pOwner = gameObjects.findPlayer(Owner);
+	if (fAnyPlr && !pOwner) return false;
 	// and crew objects
 	if (fAnyPlr || Owner == iPlayerNumber)
 	{
-		C4Player *pOwner = C4Game::Active().Players.Get(Owner);
 		if (pOwner)
 		{
-			if (pOwner && pOwner->Crew.IsContained(this)) return true;
+			if (pOwner->Crew.IsContained(this)) return true;
 		}
 		else
 		{
@@ -1273,7 +1273,7 @@ bool C4Object::IsUserPlayerObject()
 	// must be a player object at all
 	if (!IsPlayerObject()) return false;
 	// and the owner must not be a script player
-	C4Player *pOwner = C4Game::Active().Players.Get(Owner);
+	C4Player *pOwner = gameObjects.findPlayer(Owner);
 	if (!pOwner || pOwner->GetType() != C4PT_User) return false;
 	// otherwise, it's a user playeer object
 	return true;

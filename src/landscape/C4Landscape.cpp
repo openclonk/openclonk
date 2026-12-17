@@ -1507,13 +1507,26 @@ void C4Landscape::RecountPixels()
 	p->UpdateMatCnt(this, bounds, true);
 }
 
-bool C4Landscape::InitGenerated(int32_t playerCount)
+bool C4Landscape::InitScenarioMap(C4Group &group, int32_t playerCount)
 {
 	const auto seed = p->inputs.random.Draw(3133700);
 	p->inputs.settings.MapWdt.Max = 10000;
 	p->inputs.settings.MapHgt.Max = 10000;
 	std::unique_ptr<CSurface8> map, background;
-	if (!p->CreateMap(map, background, playerCount)) return false;
+	const bool legacy = group.FindEntry(C4CFN_Map);
+	const bool authored = legacy || group.FindEntry(C4CFN_MapFg);
+	if (authored)
+	{
+		UpdatePixMaps();
+		map = GroupReadSurface8(group, legacy ? C4CFN_Map : C4CFN_MapFg);
+		if (!map) return false;
+		if (!legacy && group.FindEntry(C4CFN_MapBg))
+			background = GroupReadSurface8(group, C4CFN_MapBg);
+		else
+			background = p->CreateDefaultBkgSurface(*map, legacy);
+		if (!background || background->Wdt != map->Wdt || background->Hgt != map->Hgt) return false;
+	}
+	else if (group.FindEntry(C4CFN_MapBg) || !p->CreateMap(map, background, playerCount)) return false;
 	const int zoom = p->inputs.settings.MapZoom.Evaluate();
 	if (zoom <= 0 || map->Wdt > INT32_MAX / zoom || map->Hgt > INT32_MAX / zoom ||
 	    !InitEmpty(std::max(100, map->Wdt * zoom), std::max(100, map->Hgt * zoom))) return false;
@@ -1523,7 +1536,7 @@ bool C4Landscape::InitGenerated(int32_t playerCount)
 	p->MapHeight = map->Hgt;
 	p->Map = std::move(map);
 	p->MapBkg = std::move(background);
-	p->mode = LandscapeMode::Dynamic;
+	p->mode = authored ? LandscapeMode::Static : LandscapeMode::Dynamic;
 	InitMapSettings();
 	if (!MapToLandscape() || !p->InitBorderPix()) return false;
 	RecountPixels();

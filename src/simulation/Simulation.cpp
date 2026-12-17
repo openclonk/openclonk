@@ -1,25 +1,23 @@
 // Distributed under the ISC license. See COPYING.
 #include "C4Include.h"
-#include "game/C4Simulation.h"
-#include "game/C4StateDigest.h"
 #include "control/C4GameParameters.h"
-#include "game/C4Application.h"
-#include "game/C4Game.h"
+#include "control/C4PlayerControl.h"
+#include "control/C4PlayerInfo.h"
 #include "game/C4GameScript.h"
-#include "graphics/CSurface8.h"
+#include "game/C4ObjectPresentation.h"
+#include "game/C4PlayerHost.h"
+#include "game/C4SimulationScope.h"
+#include "game/C4StateDigest.h"
+#include "gui/C4MainMenu.h"
+#include "landscape/C4Scenario.h"
 #include "landscape/C4TransferZone.h"
 #include "object/C4Command.h"
 #include "object/C4Def.h"
-#include "object/C4MeshAnimation.h"
 #include "object/C4Object.h"
 #include "player/C4Player.h"
-#include "lib/StdAdaptors.h"
-#include "lib/StdCompiler.h"
-#include "script/C4Effect.h"
-#include "script/C4ScriptHost.h"
 #include "script/C4AulExec.h"
+#include "script/C4ScriptHost.h"
 
-#include "game/C4SimulationScope.h"
 #include <openclonk/Simulation.h>
 
 #include <stdexcept>
@@ -40,7 +38,7 @@ struct Host final : C4PlayerHost, C4ObjectPresentation, C4AulErrorHandler
 {
 	C4PlayerControlDefs controls;
 	std::string error;
-	void OnError(const char *msg) override { error = msg; }
+	void OnError(const char *msg) override { error += std::string(msg) + "\n"; }
 	void OnWarning(const char *) override {}
 	std::unique_ptr<C4MainMenu> CreateMenu() override { return nullptr; }
 	C4PlayerControlDefs &ControlDefs() override { return controls; }
@@ -101,10 +99,26 @@ struct Simulation::World
 		sim.Objects.ClearObjectReferences(obj);
 	}, [](int, int) {}}};
 
-	World(Content input, const C4Simulation::Checkpoint *resume) : content(std::move(input))
+	explicit World(Content input) : content(std::move(input))
 	{
 		scripts.RegisterErrorHandler(&host);
 		parameters.MaxPlayers = C4MaxPlayer;
+	}
+
+	~World()
+	{
+		// List destruction only frees the links. Release objects while their
+		// players, definitions and script callbacks still belong to this world.
+		SimulationScope scope(sim);
+		sim.Objects.DeleteObjects(true);
+		sim.Players.Clear();
+		scripts.GameScript.Clear();
+		scripts.Clear();
+	}
+
+	// Run after construction so failed loads also use the full teardown.
+	void load(const C4Simulation::Checkpoint *resume)
+	{
 		auto players = std::move(content.players);
 		content.players.clear();
 		for (const auto &[name, color] : players) join(name, color);
@@ -133,12 +147,16 @@ struct Simulation::World
 };
 
 Simulation::Simulation(const std::string &scenario, const std::string &materials, std::uint32_t seed)
-	: world(std::make_unique<World>(Content{strings(), scenario, materials, seed, {}}, nullptr)) {}
+	: world(std::make_unique<World>(Content{strings(), scenario, materials, seed, {}}))
+{
+	world->load(nullptr);
+}
 
 Simulation::Simulation(const Checkpoint &checkpoint)
 {
 	if (!checkpoint) throw std::invalid_argument("Empty checkpoint");
-	world = std::make_unique<World>(checkpoint->content, checkpoint->state.get());
+	world = std::make_unique<World>(checkpoint->content);
+	world->load(checkpoint->state.get());
 }
 
 Simulation::~Simulation() = default;
@@ -158,7 +176,18 @@ Simulation::Checkpoint Simulation::save() const
 	return std::make_shared<Snapshot>(Snapshot{world->content, std::move(state)});
 }
 
-int Simulation::join(const std::string &name, std::uint32_t color) { return world->join(name, color); }
+int Simulation::join(const std::string &name, std::uint32_t color)
+{
+	auto &sim = world->sim;
+	SimulationScope scope(sim);
+	const int player = world->join(name, color);
+	// Only a new join runs scenario callbacks. Restore rebuilds the player
+	// identities before deserializing their existing objects and crew.
+	C4AulParSet args(player, sim.Landscape.GetWidth() / 2, sim.Landscape.GetHeight() / 2);
+	sim.Objects.GRBroadcast(PSF_InitializePlayer, &args);
+	if (!world->host.error.empty()) throw std::runtime_error(world->host.error);
+	return player;
+}
 
 int Simulation::spawn(const std::string &definition, int x, int y, int owner)
 {
@@ -180,6 +209,29 @@ bool Simulation::recruit(int player, int object)
 	return owner && obj && obj->Owner == player && owner->SetObjectCrewStatus(obj, true);
 }
 
+int Simulation::crew(int player, int index) const
+{
+	auto *owner = world->sim.Players.Get(player);
+	auto *member = owner && index >= 0 ? owner->Crew.GetObject(index) : nullptr;
+	return member ? member->Number : 0;
+}
+
+bool Simulation::enter(int object, int container)
+{
+	auto &sim = world->sim;
+	SimulationScope scope(sim);
+	auto *item = sim.Objects.SafeObjectPointer(object);
+	auto *target = sim.Objects.SafeObjectPointer(container);
+	return item && target && item != target && item->Enter(target);
+}
+
+int Simulation::container(int object) const
+{
+	auto *obj = world->sim.Objects.SafeObjectPointer(object);
+	if (!obj) throw std::invalid_argument("Unknown object");
+	return obj->Contained ? obj->Contained->Number : 0;
+}
+
 bool Simulation::moveTo(int object, int x, int y)
 {
 	auto &sim = world->sim;
@@ -197,6 +249,8 @@ Simulation::Position Simulation::position(int object) const
 	return {obj->GetX(), obj->GetY()};
 }
 
+int Simulation::particles() const { return world->sim.PXS.GetCount(); }
+int Simulation::objectCount() const { return world->sim.Objects.ObjectCount(); }
 int Simulation::width() const { return world->sim.Landscape.GetWidth(); }
 int Simulation::height() const { return world->sim.Landscape.GetHeight(); }
 

@@ -29,7 +29,7 @@ C4Simulation::C4Simulation(C4GameParameters &parameters, C4PlayerHost &host, C4S
 	          {
 		          return NewObject(type, container, container->Owner, nullptr, 50, 50, 0,
 		                           Fix0, Fix0, Fix0, FullCon, NO_OWNER, false);
-	          }),
+	          }, [this](int32_t number) { return Players.Get(number); }),
 	  Players({Objects, Definitions, Landscape, scenario, Clock}, parameters, host)
 {
 }
@@ -180,7 +180,7 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	     !Scenario.Landscape.Vegetation.IsClear() || !Scenario.Landscape.InEarth.IsClear())) return false;
 
 	// Never silently substitute generated terrain for a supplied map or saved world.
-	for (const char *entry : {C4CFN_Map, C4CFN_MapFg, C4CFN_MapBg, C4CFN_DynLandscape,
+	for (const char *entry : {C4CFN_DynLandscape,
 	                          C4CFN_Landscape, C4CFN_LandscapeFg, C4CFN_LandscapeBg, C4CFN_Game,
 	                          C4CFN_Material, C4CFN_System, C4CFN_ScenarioObjects, C4CFN_ScenarioObjectsScript, C4CFN_MapScript})
 		if (scenario.FindEntry(entry)) return false;
@@ -208,12 +208,13 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	StartupDiagnostics diagnostics(Scripts);
 	InitCoreFunctionMap(&Scripts, &RandomStream);
 	InitSimulationFunctionMap(*this);
-	// Load the standard action prototypes and search helpers when available.
+	// Load shared helpers supported by the standalone bindings.
 	auto root = GetParentPath(materials.GetFullName().c_str());
 	C4Group systemScripts;
 	if (root && systemScripts.Open((*root + DirectorySeparator + C4CFN_System).c_str()))
 	{
-		for (const char *name : {"Action.c", "FindObject.c"})
+		for (const char *name : {"Action.c", "FindObject.c", "Math.c", "Schedule.c", "Creation.c",
+		                         "MeshAnimation.c", "Colors.c", "Particles.c"})
 		{
 			if (!systemScripts.FindEntry(name)) continue;
 			auto source = systemScripts.LoadEntryString(name);
@@ -250,7 +251,7 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	Scripts.Link(&Definitions);
 	if (diagnostics.failed || Scripts.errCnt) return false;
 	if (resume) return RestoreCheckpoint(*resume) && !diagnostics.failed;
-	if (!Landscape.InitGenerated(std::max(1, Players.GetCount()))) return false;
+	if (!Landscape.InitScenarioMap(scenario, std::max(1, Players.GetCount()))) return false;
 	RandomStream.Seed(seed);
 	Landscape.ScenarioInit();
 	Objects.Init();

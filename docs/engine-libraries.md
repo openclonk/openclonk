@@ -1,5 +1,7 @@
 # Engine library dependencies
 
+For the public C++ target and example, see [Embedding a simulation](simulation-sdk.md).
+
 The client and headless server link `libopenclonk`, which links `libc4script`,
 which links `libmisc`. Each target inherits its lower layers through CMake.
 The standalone script runner and map editor start at `libc4script`. The group

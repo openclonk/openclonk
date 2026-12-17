@@ -1,6 +1,7 @@
 // Distributed under the ISC license. See COPYING.
 #include "C4Include.h"
 #include "game/C4Simulation.h"
+#include "game/C4SimulationScope.h"
 #include "game/C4StateDigest.h"
 #include "control/C4GameParameters.h"
 #include "game/C4Application.h"
@@ -163,6 +164,37 @@ struct World
 		scripts.Clear();
 	}
 };
+}
+
+TEST(SimulationStep, CrewDeathUsesOwnWorld)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	auto world = std::make_unique<World>();
+	auto &sim = world->simulation;
+	SimulationScope scope(sim);
+	world->host.expectLightChanges = true;
+	ASSERT_NO_FATAL_FAILURE(world->JoinBot());
+	const auto planet = std::filesystem::path(__FILE__).parent_path().parent_path() / "planet";
+	ASSERT_TRUE(sim.LoadScenario((planet / "Tests.ocf/Minimal.ocs").string().c_str(),
+	                             (planet / "Material.ocg").string().c_str(), 42));
+	auto &def = world->definition;
+	def.Category = C4D_Living;
+	def.CrewMember = true;
+	def.SetProperty(P_Plane, C4VInt(1));
+	def.Shape.Set(-1, -1, 3, 3);
+	auto *member = sim.NewObject(&def, nullptr, 0, nullptr, 30, 30, 0, Fix0, Fix0, Fix0, FullCon, 0, false);
+	ASSERT_NE(nullptr, member);
+	auto *player = sim.Players.Get(0);
+	ASSERT_NE(nullptr, player);
+	ASSERT_TRUE(player->SetObjectCrewStatus(member, true));
+	EXPECT_TRUE(member->IsPlayerObject());
+	EXPECT_FALSE(member->IsUserPlayerObject());
+	member->AssignDeath(true);
+	EXPECT_FALSE(member->GetAlive());
+	EXPECT_FALSE(member->IsPlayerObject());
+	EXPECT_EQ(0, player->Crew.ObjectCount());
 }
 
 TEST(SimulationStep, LoadScenarioWithoutApplication)
@@ -625,7 +657,7 @@ MapHeight=50,0,40,10000
 		EXPECT_FALSE(errors.empty());
 		EXPECT_EQ(&world->diagnostics, world->scripts.GetErrorHandler());
 	};
-	reject(R"(func Unused() { Sound("test"); })");
+	reject(R"(func Unused() { Music("test"); })");
 	reject(R"(func Initialize() { FatalError("stop"); })");
 	std::ofstream(path / "Scenario.txt") << "[Definitions]\nDefinition1=Missing.ocd\n";
 	std::ofstream(path / "Script.c") << "func Initialize() {}";

@@ -58,7 +58,7 @@ public:
 
 	struct Checkpoint;
 
-	// Generated terrain, standalone scripts and selected definition packs.
+	// Generated or bitmap terrain, standalone scripts and selected definition packs.
 	// Resolve packs beside materialPath. Pass a fresh world and
 	// discard it on failure. Resume requires the same scenario and materials.
 	bool LoadScenario(const char *scenarioPath, const char *materialPath, uint32_t seed,

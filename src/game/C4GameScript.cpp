@@ -395,12 +395,12 @@ static void RegisterObjectSearch(C4Simulation &simulation)
 	new ObjectSearchFunction(simulation, "ObjectCount", C4V_Int);
 }
 
-static bool FnInsertMaterial(C4PropList * _this, long mat, long x, long y, long vx, long vy, C4PropList *insert_position)
+static bool FnInsertMaterial(C4Landscape &land, C4PropList * _this, long mat, long x, long y, long vx, long vy, C4PropList *insert_position)
 {
 	MakeAbsCoordinates(_this, x, y);
 	int32_t insert_x = x;
 	int32_t insert_y = y;
-	if (!C4Game::Active().Landscape.InsertMaterial(mat, &insert_x, &insert_y, vx, vy))
+	if (!land.InsertMaterial(mat, &insert_x, &insert_y, vx, vy))
 	{
 		return false;
 	}
@@ -3051,6 +3051,24 @@ static void RegisterGameConstants(C4AulScriptEngine *pEngine)
 	}
 }
 
+static void RegisterParticleProviders(C4PropListStatic *p)
+{
+#define F(f) ::AddFunc(p, #f, Fn##f)
+	F(PV_Linear);
+	F(PV_Random);
+	F(PV_Direction);
+	F(PV_Step);
+	F(PV_Speed);
+	F(PV_Wind);
+	F(PV_Gravity);
+	F(PV_Sin);
+	F(PV_Cos);
+	F(PC_Die);
+	F(PC_Bounce);
+	F(PC_Stop);
+#undef F
+}
+
 // Only expose natives that can run with no game or application.
 void InitSimulationFunctionMap(C4Simulation &simulation)
 {
@@ -3058,6 +3076,32 @@ void InitSimulationFunctionMap(C4Simulation &simulation)
 	RegisterGameConstants(&simulation.Scripts);
 	auto *p = simulation.Scripts.GetPropList();
 	InitSimulationObjectFunctions(simulation);
+	AddBoundFunc(p, "GetCrew", simulation.Players, FnGetCrew);
+	AddBoundFunc(p, "GetCrewCount", simulation.Players, FnGetCrewCount);
+	AddBoundFunc(p, "GetMaterialVal", simulation.MaterialMap, FnGetMaterialVal);
+	AddBoundFunc(p, "GetTexture", simulation, FnGetTexture);
+	AddBoundFunc(p, "GetAverageTextureColor", simulation.TextureMap, FnGetAverageTextureColor);
+	RegisterParticleProviders(p);
+	for (auto *def = C4ScriptGameFnMap; def->Identifier; ++def)
+		if (std::string_view(def->Identifier) == "PV_KeyFrames") new C4AulDefFunc(p, def);
+
+	// There are no viewports or audio devices in a standalone world.
+	AddFunc(p, "Sound", +[](C4PropList *, C4String *, bool, Nillable<long>, Nillable<long>, long, long, long, C4PropList *)
+	{
+		return true;
+	});
+	static C4ScriptFnDef message{"Message", true, C4V_Bool, {C4V_String, C4V_Any, C4V_Any, C4V_Any,
+		C4V_Any, C4V_Any, C4V_Any, C4V_Any, C4V_Any, C4V_Any},
+		[](C4PropList *self, C4Value *args) { return C4VBool(Object(self) && args[0].getStr()); }};
+	new C4AulDefFunc(p, &message);
+	AddBoundFunc(p, "InsertMaterial", simulation.Landscape, FnInsertMaterial);
+	AddBoundFunc(p, "GBackSemiSolid", simulation.Landscape, FnGBackSemiSolid);
+	AddBoundFunc(p, "GBackLiquid", simulation.Landscape, FnGBackLiquid);
+	AddBoundFunc(p, "GBackSky", simulation.Landscape, FnGBackSky);
+	AddFunc(p, "GetDefCoreVal", FnGetDefCoreVal);
+#ifdef USE_CONSOLE
+	AddFunc(p, "CreateParticle", FnCreateParticle);
+#endif
 	AddBoundFunc(p, "GetPathLength", simulation, FnGetPathLength);
 	RegisterObjectSearch(simulation);
 	AddBoundFunc(p, "GetPlayerCount", simulation.Players, FnGetPlayerCount);
@@ -3164,7 +3208,7 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	AddBoundFunc(p, "GBackSky", simulation.Landscape, FnGBackSky);
 	AddBoundFunc(p, "Material", simulation.MaterialMap, FnMaterial);
 	F(BlastFree);
-	F(InsertMaterial);
+	AddBoundFunc(p, "InsertMaterial", simulation.Landscape, FnInsertMaterial);
 	F(CanInsertMaterial);
 	F(ExecutePXS);
 	AddBoundFunc(p, "LandscapeWrapX", simulation.Landscape, FnLandscapeWrapX);
@@ -3276,19 +3320,7 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	AddBoundFunc(p, "GetMaterialVal", simulation.MaterialMap, FnGetMaterialVal);
 	F(SetPlrExtraData);
 	F(GetPlrExtraData);
-	F(PV_Linear);
-	F(PV_Random);
-	F(PV_Direction);
-	F(PV_Step);
-	F(PV_Speed);
-	F(PV_Wind);
-	F(PV_Gravity);
-	// F(PV_KeyFrames); added below
-	F(PV_Sin);
-	F(PV_Cos);
-	F(PC_Die);
-	F(PC_Bounce);
-	F(PC_Stop);
+	RegisterParticleProviders(p);
 	F(IncinerateLandscape);
 	AddBoundFunc(p, "GetGravity", simulation.Landscape, FnGetGravity);
 	AddBoundFunc(p, "SetGravity", simulation.Landscape, FnSetGravity);

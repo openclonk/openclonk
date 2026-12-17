@@ -3373,6 +3373,31 @@ void InitSimulationObjectFunctions(C4Simulation &simulation)
 {
 	RegisterObjectConstants(&simulation.Scripts);
 	auto *p = simulation.Scripts.GetPropList();
+	AddFunc(p, "GetAlive", FnGetAlive);
+	AddFunc(p, "GetOCF", FnGetOCF);
+	AddFunc(p, "DoEnergy", FnDoEnergy);
+	AddFunc(p, "SetObjDrawTransform", FnSetObjDrawTransform);
+	AddFunc(p, "PlayAnimation", FnPlayAnimation);
+	AddFunc(p, "StopAnimation", FnStopAnimation);
+	AddFunc(p, "GetAnimationLength", FnGetAnimationLength);
+	AddFunc(p, "AttachMesh", FnAttachMesh);
+	AddFunc(p, "DetachMesh", FnDetachMesh);
+	AddBoundFunc<long>(p, "MakeCrewMember", [&simulation](C4PropList *self, long number)
+	{
+		auto *player = simulation.Players.Get(number);
+		return player && player->SetObjectCrewStatus(Object(self), true);
+	});
+	AddFunc(p, "Stuck", FnStuck);
+	AddFunc(p, "GetDefWidth", FnGetDefWidth);
+	AddFunc(p, "SetSpeed", +[](C4Object *obj, long x, long y, long precision)
+	{
+		FnSetXDir(obj, x, precision);
+		FnSetYDir(obj, y, precision);
+	});
+	AddFunc(p, "SetCon", +[](C4Object *obj, long value, long precision, bool grow)
+	{
+		FnDoCon(obj, value - FnGetCon(obj, 0), precision, grow);
+	});
 	AddFunc(p, "SetPosition", FnSetPosition);
 	AddFunc(p, "SetXDir", FnSetXDir);
 	AddFunc(p, "SetYDir", FnSetYDir);
