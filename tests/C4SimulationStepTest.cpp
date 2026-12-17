@@ -84,6 +84,8 @@ struct Host final : C4PlayerHost, C4ObjectPresentation
 	void ReleaseParticles(C4Object &) override { ADD_FAILURE(); }
 	std::vector<bool> splashes;
 	std::vector<std::pair<int, int>> bubbles;
+	std::vector<bool> actionSounds;
+	void ActionSound(C4Object &, const char *, bool start) override { actionSounds.push_back(start); }
 	void PlaySplash(C4Object &, bool large) override { splashes.push_back(large); }
 	void ShowBirthday(C4Object &, int) override { ADD_FAILURE(); }
 	void ClearMessages(C4Object &) override {}
@@ -342,6 +344,114 @@ Offset=-4,-4
 	for (int i = 0; i < 255; ++i) removed->simulation.Step(removed->scenario.Weather, {});
 	EXPECT_EQ(nullptr, removed->simulation.Objects.First);
 	EXPECT_TRUE(removed->simulation.SaveCheckpoint());
+}
+
+TEST(SimulationStep, ScenarioMovesAndResumesCommands)
+{
+	ASSERT_FALSE(C4Game::HasActive());
+	ASSERT_FALSE(C4Application::HasInstance());
+	C4StringTable strings;
+	ScenarioFiles files;
+	std::ofstream(files.path / "Scenario.txt") << R"([Head]
+NoInitialize=true
+[Definitions]
+LocalOnly=1
+)";
+	std::ofstream(files.local / "DefCore.txt") << R"([DefCore]
+id=Probe
+Category=C4D_Object
+Width=3
+Height=3
+Offset=-1,-1
+Vertices=2
+VertexX=-1,1
+VertexY=1,1
+VertexCNAT=8,8
+VertexFriction=100,100
+Mass=10
+Pathfinder=1
+)";
+	std::ofstream(files.local / "Script.c") << R"(
+		local ActMap = {
+			Travel = { Prototype = Action, Name = "Travel", Procedure = DFA_FLOAT,
+				Speed = 200, Accel = 50, Decel = 50, Length = 4, Delay = 2,
+				StartCall = "Started", PhaseCall = "Advance", Sound = "Travel" }
+		};
+		local starts, phases, arrived, landed;
+		func Started() { ++starts; }
+		func Advance() { ++phases; }
+		func Launch()
+		{
+			starts = phases = arrived = landed = 0;
+			SetPosition(30, 20);
+			if (!SetAction("Travel")) FatalError("Missing action");
+			SetXDir(10);
+			SetYDir(0);
+			if (!SetCommand("MoveTo", nil, 110, 20, nil, C4CMD_MoveTo_NoPosAdjust)) FatalError("Move");
+			if (!AppendCommand("Wait", nil, 4)) FatalError("Wait");
+			if (!AppendCommand("Call", this, 42, 0, nil, 0, "Arrive")) FatalError("Call");
+			if (AddCommand("Acquire")) FatalError("Unsupported command");
+		}
+		func Arrive(object sender, int value)
+		{
+			if (sender != this || value != 42 || Abs(GetX() - 110) > 10) FatalError("Bad arrival");
+			++arrived;
+			SetAction("Idle");
+			SetXDir(0);
+			SetYDir(20);
+		}
+		func Hit() { ++landed; }
+	)";
+	std::ofstream(files.path / "Script.c") << R"(
+		local probe;
+		func Initialize()
+		{
+			probe = CreateObject(Probe, 10, 10);
+			probe->Launch();
+		}
+		func Travelling()
+		{
+			return probe->GetAction() == "Travel" && probe->GetProcedure() == DFA_FLOAT
+			    && probe->GetCommand() == "MoveTo" && probe->GetCommand(0, 1) == "Wait"
+			    && probe->GetCommand(1, 2) == probe && probe->GetX() > 30 && probe->GetXDir() > 0
+			    && probe.starts == 1 && probe.phases > 0;
+		}
+		func Detour() { return !PathFree(20, 90, 120, 90) && GetPathLength(20, 90, 120, 90) > 100; }
+		func Done()
+		{
+			return probe.arrived == 1 && probe.landed > 0 && !probe->GetCommand()
+			    && probe->GetAction() == "Idle" && probe->GetY() == 58
+			    && probe->GBackSolid(0, 2) && (probe->GetContact(-1, CNAT_Bottom) & CNAT_Bottom);
+		}
+	)";
+	auto first = std::make_unique<World>();
+	ASSERT_TRUE(files.Load(*first));
+	auto &sim = first->simulation;
+	const auto earth = MatTex2PixCol(sim.MaterialMap.Map[sim.MaterialMap.System.earth].DefaultMatTex);
+	for (int x = 70; x < 150; ++x) ASSERT_TRUE(sim.Landscape.SetPix2(x, 60, earth, 0));
+	for (int y = 75; y <= 105; ++y) ASSERT_TRUE(sim.Landscape.SetPix2(60, y, earth, 0));
+	ASSERT_TRUE(first->scripts.GameScript.Call("Detour", nullptr, true).getBool());
+	for (int i = 0; i < 10; ++i) sim.Step(sim.Scenario.Weather, {});
+	ASSERT_TRUE(first->scripts.GameScript.Call("Travelling", nullptr, true).getBool());
+	auto checkpoint = sim.SaveCheckpoint();
+	ASSERT_TRUE(checkpoint);
+	auto copy = std::make_unique<World>();
+	copy->host.expectLightChanges = true;
+	ASSERT_TRUE(files.Load(*copy, checkpoint.get()));
+	ASSERT_TRUE(copy->scripts.GameScript.Call("Travelling", nullptr, true).getBool());
+	EXPECT_TRUE(copy->scripts.GameScript.Call("Detour", nullptr, true).getBool());
+	for (int i = 0; i < 90; ++i)
+	{
+		sim.Step(sim.Scenario.Weather, {});
+		copy->simulation.Step(copy->scenario.Weather, {});
+		ASSERT_EQ(StateDigest(sim), StateDigest(copy->simulation)) << i;
+	}
+	for (auto *world : {first.get(), copy.get()})
+	{
+		auto scope = world->scripts.Activate();
+		EXPECT_TRUE(world->scripts.GameScript.Call("Done", nullptr, true).getBool());
+	}
+	EXPECT_EQ((std::vector<bool>{true, false}), first->host.actionSounds);
 }
 
 TEST(SimulationStep, ScenarioSearchesAndTransfersContents)

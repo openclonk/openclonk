@@ -111,6 +111,7 @@ void C4GameObjects::CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4
 
 void C4GameObjects::Init()
 {
+	PathFinder.Init(landscape, &lifecycle.transferZones);
 	// Init sectors
 	Sectors.Init();
 }

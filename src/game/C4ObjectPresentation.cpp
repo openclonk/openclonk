@@ -49,6 +49,12 @@ void C4GameObjectPresentation::ReleaseParticles(C4Object &object)
 	object.FrontParticles = object.BackParticles = nullptr;
 }
 
+void C4GameObjectPresentation::ActionSound(C4Object &object, const char *name, bool start)
+{
+	if (start) StartSoundEffect(name, +1, 100, &object);
+	else StopSoundEffect(name, &object);
+}
+
 void C4GameObjectPresentation::PlaySplash(C4Object &object, bool large)
 {
 	StartSoundEffect(large ? "Liquids::Splash2" : "Liquids::Splash1", false, 50, &object);

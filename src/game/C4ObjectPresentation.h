@@ -26,6 +26,7 @@ public:
 	virtual void ContainerChanged(C4Object &item, C4Object *previous, C4Object *current) = 0;
 	virtual void InitAudibility(C4Object &object) = 0;
 	virtual void ReleaseParticles(C4Object &object) = 0;
+	virtual void ActionSound(C4Object &object, const char *name, bool start) = 0;
 	virtual void PlaySplash(C4Object &object, bool large) = 0;
 	virtual void ShowBirthday(C4Object &object, int age) = 0;
 	virtual void ClearMessages(C4Object &object) = 0;
@@ -43,6 +44,7 @@ public:
 	void ContainerChanged(C4Object &item, C4Object *previous, C4Object *current) override;
 	void InitAudibility(C4Object &object) override;
 	void ReleaseParticles(C4Object &object) override;
+	void ActionSound(C4Object &object, const char *name, bool start) override;
 	void PlaySplash(C4Object &object, bool large) override;
 	void ShowBirthday(C4Object &object, int age) override;
 	void ClearMessages(C4Object &object) override;

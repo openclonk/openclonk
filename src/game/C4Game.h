@@ -31,7 +31,6 @@
 #include "control/C4PlayerControl.h"
 #include "gui/C4GameMessage.h"
 #include "gui/C4Scoreboard.h"
-#include "landscape/C4PathFinder.h"
 #include "landscape/C4Scenario.h"
 #include "landscape/C4TransferZone.h"
 #include "player/C4RankSystem.h"
@@ -124,7 +123,6 @@ public:
 	std::string         PlayerNames;
 	C4Control          &Input; // shortcut
 
-	C4PathFinder        PathFinder;
 	C4TransferZones     TransferZones;
 	C4Group             ScenarioFile;
 	C4GroupSet          GroupSet;

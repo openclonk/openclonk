@@ -462,6 +462,7 @@ public:
 
 private:
 	friend class C4Game;
+	friend class C4Command;
 	friend class C4GameObjects;
 	C4ObjectHandle::Source handles; // NoSave, allocated lazily for observed objects
 };

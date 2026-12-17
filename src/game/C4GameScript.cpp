@@ -2375,39 +2375,20 @@ static bool FnRemoveShader(C4PropList * _this, long id)
 
 // undocumented!
 
-struct PathInfo
+static Nillable<long> FnGetPathLength(C4Simulation &sim, C4PropList *, long x, long y, long toX, long toY, long level)
 {
-	long ilx, ily;
-	long ilen;
-};
-
-struct SumPathLength
-{
-	explicit SumPathLength(PathInfo *info) : pPathInfo(info) {}
-	bool operator()(int32_t iX, int32_t iY, C4Object *TransferTarget)
+	long length = 0;
+	auto waypoint = [&](int32_t nextX, int32_t nextY, C4Object *)
 	{
-		pPathInfo->ilen += C4Landscape::Active().WorldDistance(pPathInfo->ilx, pPathInfo->ily, iX, iY);
-		pPathInfo->ilx = iX;
-		pPathInfo->ily = iY;
+		length += sim.Landscape.WorldDistance(x, y, nextX, nextY);
+		x = nextX;
+		y = nextY;
 		return true;
-	}
-
-private:
-	PathInfo *pPathInfo;
-};
-
-static Nillable<long> FnGetPathLength(C4PropList * _this, long iFromX, long iFromY, long iToX, long iToY, long iLevel)
-{
-	PathInfo PathInfo;
-	PathInfo.ilx = iFromX;
-	PathInfo.ily = iFromY;
-	PathInfo.ilen = 0;
-	if (!iLevel)
-		iLevel = 1;
-	C4Game::Active().PathFinder.SetLevel(iLevel);
-	if (!C4Game::Active().PathFinder.Find(iFromX, iFromY, iToX, iToY, SumPathLength(&PathInfo)))
-		return C4Void();
-	return PathInfo.ilen + C4Landscape::Active().WorldDistance(PathInfo.ilx, PathInfo.ily, iToX, iToY);
+	};
+	auto &finder = sim.Objects.PathFinder;
+	finder.SetLevel(level ? level : 1);
+	if (!finder.Find(x, y, toX, toY, waypoint)) return C4Void();
+	return length + sim.Landscape.WorldDistance(x, y, toX, toY);
 }
 
 // undocumented!
@@ -3077,11 +3058,15 @@ void InitSimulationFunctionMap(C4Simulation &simulation)
 	RegisterGameConstants(&simulation.Scripts);
 	auto *p = simulation.Scripts.GetPropList();
 	InitSimulationObjectFunctions(simulation);
+	AddBoundFunc(p, "GetPathLength", simulation, FnGetPathLength);
 	RegisterObjectSearch(simulation);
 	AddBoundFunc(p, "GetPlayerCount", simulation.Players, FnGetPlayerCount);
 	AddBoundFunc(p, "GetPlayerByIndex", simulation.Players, FnGetPlayerByIndex);
 	AddBoundFunc(p, "GetPlayerTeam", simulation.Players, FnGetPlayerTeam);
 	AddBoundFunc(p, "Hostile", simulation.Players, FnHostile);
+	AddBoundFunc(p, "GBackSolid", simulation.Landscape, FnGBackSolid);
+	AddBoundFunc(p, "GetMaterial", simulation.Landscape, FnGetMaterial);
+	AddBoundFunc(p, "PathFree2", simulation.Landscape, FnPathFree2);
 	AddBoundFunc(p, "PathFree", simulation.Landscape, FnPathFree);
 	AddFunc(p, "GetX", FnGetX);
 	AddFunc(p, "GetY", FnGetY);
@@ -3234,7 +3219,7 @@ void InitGameFunctionMap(C4Simulation &simulation)
 	F(AddMsgBoardCmd);
 	::AddFunc(p, "SetGameSpeed", FnSetGameSpeed, false);
 	::AddFunc(p, "DrawMatChunks", FnDrawMatChunks, false);
-	F(GetPathLength);
+	AddBoundFunc(p, "GetPathLength", simulation, FnGetPathLength);
 	F(SetTextureIndex);
 	F(RemoveUnusedTexMapEntries);
 	AddBoundFunc(p, "SimFlight", simulation.Landscape, FnSimFlight);

@@ -768,7 +768,7 @@ void C4Game::Clear()
 	Simulation.PXS.Clear();
 	MaterialMap.Clear();
 	TextureMap.Clear(); // texture map *MUST* be cleared after the materials, because of the patterns!
-	PathFinder.Clear();
+	Objects.PathFinder.Clear();
 	TransferZones.Clear();
 
 	Messages.Clear();
@@ -1631,7 +1631,7 @@ void C4Game::Default()
 	Messages.Default();
 	MessageInput.Default();
 	MouseControl.Default();
-	PathFinder.Default();
+	Objects.PathFinder.Default();
 	TransferZones.Default();
 	GroupSet.Default();
 	pParentGroup = nullptr;
@@ -2231,11 +2231,6 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	return true;
 }
 
-bool LandscapeFree(int32_t x, int32_t y)
-{
-	return C4Game::Active().Landscape.IsInsideAndNotSolid(x, y);
-}
-
 static void FileMonitorCallback(const char * file, const char * extrafile)
 {
 	C4Game::Active().ReloadFile(file);
@@ -2649,11 +2644,6 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// Init main object list
 	Objects.Init();
 
-	// Pathfinder
-	if (init_mode == IM_Normal)
-	{
-		PathFinder.Init( &LandscapeFree, &TransferZones );
-	}
 	SetInitProgress(90);
 
 	// PXS

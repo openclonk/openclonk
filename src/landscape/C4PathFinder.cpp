@@ -549,7 +549,7 @@ C4PathFinder::~C4PathFinder()
 
 void C4PathFinder::Default()
 {
-	PointFree=nullptr;
+	landscape = nullptr;
 	SetWaypoint=nullptr;
 	FirstRay=nullptr;
 	Success=false;
@@ -565,10 +565,15 @@ void C4PathFinder::Clear()
 	FirstRay=nullptr;
 }
 
-void C4PathFinder::Init(PointFreeFn fnPointFree, C4TransferZones* pTransferZones)
+bool C4PathFinder::PointFree(int32_t x, int32_t y) const
+{
+	return landscape->IsInsideAndNotSolid(x, y);
+}
+
+void C4PathFinder::Init(const C4Landscape &landscape, C4TransferZones* pTransferZones)
 {
 	// Set data
-	PointFree = fnPointFree;
+	this->landscape = &landscape;
 	TransferZones = pTransferZones;
 }
 
@@ -610,7 +615,7 @@ bool C4PathFinder::Execute()
 	if (iRays>=C4PF_MaxRay) return false;
 
 	// Draw
-	if (C4Application::Instance().GraphicsSystem.ShowPathfinder)
+	if (C4Application::HasInstance() && C4Application::Instance().GraphicsSystem.ShowPathfinder)
 	{
 		static int32_t iDelay=0;
 		iDelay++; if (iDelay>C4PF_Draw_Rate)
@@ -631,10 +636,10 @@ bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iT
 
 	// Parameter safety
 	if (!fnSetWaypoint) return false;
-	SetWaypoint=fnSetWaypoint;
 
 	// Trace rays in continuous space. PointFree samples periodic landscape pixels.
-	if (C4Landscape::HasActive()) C4Landscape::Active().Nearest(iFromX, iFromY, iToX, iToY);
+	if (!landscape) return false;
+	landscape->Nearest(iFromX, iFromY, iToX, iToY);
 	// Start & target coordinates must be free
 	if (!PointFree(iFromX,iFromY) || !PointFree(iToX,iToY)) return false;
 
@@ -642,8 +647,10 @@ bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iT
 	if (!AddRay(iFromX,iFromY,iToX,iToY,0,C4PF_Direction_Left,nullptr)) return false;
 	if (!AddRay(iFromX,iFromY,iToX,iToY,0,C4PF_Direction_Right,nullptr)) return false;
 
-	// Run
+	// The waypoint callback may borrow state from the caller.
+	SetWaypoint = std::move(fnSetWaypoint);
 	Run();
+	SetWaypoint = nullptr;
 
 	// Success
 	return Success;

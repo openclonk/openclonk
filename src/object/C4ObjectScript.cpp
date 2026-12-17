@@ -542,6 +542,12 @@ static bool FnExecuteCommand(C4Object *Obj)
 	return !!Obj->ExecuteCommand();
 }
 
+static bool SimulationCommand(int command)
+{
+	return command == C4CMD_MoveTo || command == C4CMD_Wait || command == C4CMD_Call;
+}
+
+template<bool standalone>
 static bool FnSetCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget,
                          const C4Value & Tx, int iTy, C4Object * pTarget2,
                          const C4Value & Data, int iRetries)
@@ -552,6 +558,7 @@ static bool FnSetCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 		return false;
 	}
 	long iCommand = CommandByName(FnStringPar(szCommand));
+	if (standalone && iCommand && !SimulationCommand(iCommand)) return false;
 	if (!iCommand)
 	{
 		Obj->ClearCommands();
@@ -570,6 +577,7 @@ static bool FnSetCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 	return true;
 }
 
+template<bool standalone>
 static bool FnAddCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget,
                             const C4Value & Tx, int iTy, C4Object * pTarget2,
                             int iUpdateInterval, const C4Value & Data, int iRetries, int iBaseMode)
@@ -580,6 +588,7 @@ static bool FnAddCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 		return false;
 	}
 	long iCommand = CommandByName(FnStringPar(szCommand));
+	if (standalone && iCommand && !SimulationCommand(iCommand)) return false;
 	if (!iCommand)
 	{
 		return false;
@@ -594,6 +603,7 @@ static bool FnAddCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 	return Obj->AddCommand(iCommand,pTarget,Tx,iTy,iUpdateInterval,pTarget2,true,Data,false,iRetries,szText,iBaseMode);
 }
 
+template<bool standalone>
 static bool FnAppendCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget,
                                const C4Value & Tx, int iTy, C4Object * pTarget2,
                                int iUpdateInterval, const C4Value & Data, int iRetries, int iBaseMode)
@@ -604,6 +614,7 @@ static bool FnAppendCommand(C4Object *Obj, C4String * szCommand, C4Object * pTar
 		return false;
 	}
 	long iCommand = CommandByName(FnStringPar(szCommand));
+	if (standalone && iCommand && !SimulationCommand(iCommand)) return false;
 	if (!iCommand)
 	{
 		return false;
@@ -3348,9 +3359,47 @@ C4ScriptConstDef C4ScriptObjectConstMap[]=
 };
 
 
+static void RegisterObjectConstants(C4AulScriptEngine *pEngine)
+{
+	// add all def constants (all Int)
+	for (C4ScriptConstDef *pCDef = &C4ScriptObjectConstMap[0]; pCDef->Identifier; pCDef++)
+	{
+		assert(pCDef->ValType == C4V_Int); // only int supported currently
+		pEngine->RegisterGlobalConstant(pCDef->Identifier, C4VInt(pCDef->Data));
+	}
+}
+
 void InitSimulationObjectFunctions(C4Simulation &simulation)
 {
+	RegisterObjectConstants(&simulation.Scripts);
 	auto *p = simulation.Scripts.GetPropList();
+	AddFunc(p, "SetPosition", FnSetPosition);
+	AddFunc(p, "SetXDir", FnSetXDir);
+	AddFunc(p, "SetYDir", FnSetYDir);
+	AddFunc(p, "SetRDir", FnSetRDir);
+	AddFunc(p, "SetR", FnSetR);
+	AddFunc(p, "GetXDir", FnGetXDir);
+	AddFunc(p, "GetYDir", FnGetYDir);
+	AddFunc(p, "GetRDir", FnGetRDir);
+	AddFunc(p, "GetR", FnGetR);
+	AddFunc(p, "SetAction", FnSetAction);
+	AddFunc(p, "GetAction", FnGetAction);
+	AddFunc(p, "GetActionTarget", FnGetActionTarget);
+	AddFunc(p, "SetActionTargets", FnSetActionTargets);
+	AddFunc(p, "GetProcedure", FnGetProcedure);
+	AddFunc(p, "GetActTime", FnGetActTime);
+	AddFunc(p, "SetPhase", FnSetPhase);
+	AddFunc(p, "GetPhase", FnGetPhase);
+	AddFunc(p, "SetDir", FnSetDir);
+	AddFunc(p, "GetDir", FnGetDir);
+	AddFunc(p, "SetComDir", FnSetComDir);
+	AddFunc(p, "GetComDir", FnGetComDir);
+	AddFunc(p, "GetContact", FnGetContact);
+	AddFunc(p, "GetCommand", FnGetCommand);
+	AddFunc(p, "FinishCommand", FnFinishCommand);
+	AddFunc(p, "SetCommand", FnSetCommand<true>);
+	AddFunc(p, "AddCommand", FnAddCommand<true>);
+	AddFunc(p, "AppendCommand", FnAppendCommand<true>);
 	AddFunc(p, "GetID", FnGetID);
 	AddFunc(p, "GetMass", FnGetMass);
 	AddFunc(p, "Collect", FnCollect);
@@ -3374,12 +3423,7 @@ void InitSimulationObjectFunctions(C4Simulation &simulation)
 
 void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 {
-	// add all def constants (all Int)
-	for (C4ScriptConstDef *pCDef = &C4ScriptObjectConstMap[0]; pCDef->Identifier; pCDef++)
-	{
-		assert(pCDef->ValType == C4V_Int); // only int supported currently
-		pEngine->RegisterGlobalConstant(pCDef->Identifier, C4VInt(pCDef->Data));
-	}
+	RegisterObjectConstants(pEngine);
 	C4PropListStatic * p = pEngine->GetPropList();
 #define F(f) ::AddFunc(p, #f, Fn##f)
 
@@ -3534,9 +3578,9 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(Exit);
 	F(Collect);
 
-	F(SetCommand);
-	F(AddCommand);
-	F(AppendCommand);
+	AddFunc(p, "SetCommand", FnSetCommand<false>);
+	AddFunc(p, "AddCommand", FnAddCommand<false>);
+	AddFunc(p, "AppendCommand", FnAppendCommand<false>);
 	F(GetCommand);
 	F(SetCrewExtraData);
 	F(GetCrewExtraData);

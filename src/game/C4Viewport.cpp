@@ -400,7 +400,7 @@ void C4Viewport::Draw(C4TargetFacet &cgo0, bool draw_game, bool draw_overlay)
 	// Draw PathFinder
 	if (C4Application::Instance().GraphicsSystem.ShowPathfinder)
 	{
-		drawImages([&](C4TargetFacet &image) { C4Game::Active().PathFinder.Draw(image); });
+		drawImages([&](C4TargetFacet &image) { C4Game::Active().Objects.PathFinder.Draw(image); });
 	}
 
 	// Draw overlay

@@ -31,7 +31,7 @@
 #include "object/C4Def.h"
 #include "object/C4MeshAnimation.h"
 #include "object/C4ObjectCom.h"
-#include "platform/C4SoundSystem.h"
+#include "game/C4ObjectPresentation.h"
 
 
 void GrabLost(C4Object *cObj, C4Object *prev_target)
@@ -204,7 +204,7 @@ bool C4Object::SetAction(C4PropList * Act, C4Object *pTarget, C4Object *pTarget2
 	if (LastAction)
 		if (Act != LastAction)
 			if (LastAction->GetPropertyStr(P_Sound))
-				StopSoundEffect(LastAction->GetPropertyStr(P_Sound)->GetCStr(),this);
+				gameObjects.lifecycle.presentation.ActionSound(*this, LastAction->GetPropertyStr(P_Sound)->GetCStr(), false);
 	// Unfullcon objects no action
 	if (Con<FullCon)
 		if (!Def->IncompleteActivity)
@@ -237,7 +237,7 @@ bool C4Object::SetAction(C4PropList * Act, C4Object *pTarget, C4Object *pTarget2
 	if (Act)
 		if (Act != LastAction)
 			if (Act->GetPropertyStr(P_Sound))
-				StartSoundEffect(Act->GetPropertyStr(P_Sound)->GetCStr(),+1,100,this);
+				gameObjects.lifecycle.presentation.ActionSound(*this, Act->GetPropertyStr(P_Sound)->GetCStr(), true);
 	// Reset OCF
 	SetOCF();
 	// issue calls

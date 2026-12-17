@@ -205,8 +205,36 @@ rejected and successful collection, ownership, controller, mass and callback
 order. Restoring membership emits no extra entry event. State digests match
 for the next 20 ticks.
 
-Further work includes save points during deferred
-object removal and broader coverage of player controls. Shared script container
+### Phase 14 scripted movement and commands
+
+Standalone startup loads `Action.c` from the same system group when present.
+Definitions can use the standard `Action` prototype and procedure constants
+in their action maps. Scripts can set position, linear and angular velocity,
+rotation, direction, action, phase and targets. Action sound changes go to
+the presentation host. The game host starts and stops the sound, while the
+test host records the transitions.
+
+Standalone scripts can queue `MoveTo`, `Wait` and `Call` through `SetCommand`,
+`AddCommand` and `AppendCommand`. They can inspect and finish commands
+with `GetCommand` and `FinishCommand`. Other named engine commands such as
+`Acquire` return false in standalone mode. The game keeps its complete
+command set. A movement command still needs an appropriate action procedure.
+
+The object collection owns the pathfinder. Initializing sectors binds it to
+that world's landscape and transfer zones, including after a checkpoint
+restore. Command timing uses the collection's simulation clock. Scripts
+can query `GetPathLength`, `PathFree`, `PathFree2`, `GetContact`, `GBackSolid`
+and `GetMaterial`. The pathfinder rebuilds its search rays on each request.
+
+`SimulationStep.ScenarioMovesAndResumesCommands` checks a path around an
+obstacle and saves during a floating action with three queued commands.
+It verifies that the restored call targets the restored object. Both
+objects reach the destination, wait, switch to idle and land on a platform.
+The test checks the impact callback and bottom contact and compares state
+digests for 90 ticks after restore.
+
+Further work includes save points during deferred object removal and
+broader coverage of player controls. Shared script container
 cleanup, rendering and network sessions still need review before concurrent
 games can be supported.
 
@@ -251,7 +279,7 @@ or application. The following paths limit which worlds it can simulate.
    Gravity, motion bounds, terrain flags and impact callbacks use the
    object's own landscape, clock and material map. Moving masks search
    the owner's sectors for passengers. Shape attachment and flight
-   queries use the owning landscape. Menus and some pathfinding commands
+   queries use the owning landscape. Menus and the acquisition command
    still reach shared services.
 3. **Players and scripts.** Each player uses its roster for team membership,
    hostility, scenario settings, definitions and the simulation clock.

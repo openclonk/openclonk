@@ -18,6 +18,7 @@
 #ifndef INC_C4GameObjects
 #define INC_C4GameObjects
 
+#include "landscape/C4PathFinder.h"
 #include "object/C4FindObject.h"
 #include "object/C4ObjectList.h"
 #include "object/C4Sector.h"
@@ -52,6 +53,7 @@ public:
 	void Clear() override { Clear(false); }
 
 private:
+	friend class C4Command;
 	friend class C4Object;
 	friend class C4SolidMask;
 	C4Landscape &landscape;
@@ -70,6 +72,7 @@ private:
 
 public:
 	bool ResortPending = false; // Saved as ResortAnyObj. Defer list changes until after object execution.
+	C4PathFinder PathFinder;
 	C4LSectors Sectors; // Section object lists
 	C4ObjectList InactiveObjects; // Inactive objects (Status=2)
 	C4ObjectList ForeObjects; // Objects in foreground (C4D_Foreground)

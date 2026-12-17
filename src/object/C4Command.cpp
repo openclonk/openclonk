@@ -293,9 +293,9 @@ void C4Command::MoveTo()
 					// Path not free: find path
 					if (!PathFree(land, cx,cy,Tx._getInt(),Ty))
 					{
-						C4Game::Active().PathFinder.EnableTransferZones(!cObj->Def->NoTransferZones);
-						C4Game::Active().PathFinder.SetLevel(cObj->Def->Pathfinder);
-						if (!C4Game::Active().PathFinder.Find( cObj->GetX(),cObj->GetY(),
+						cObj->gameObjects.PathFinder.EnableTransferZones(!cObj->Def->NoTransferZones);
+						cObj->gameObjects.PathFinder.SetLevel(cObj->Def->Pathfinder);
+						if (!cObj->gameObjects.PathFinder.Find( cObj->GetX(),cObj->GetY(),
 						                           Tx._getInt(),Ty,
 												   ObjectAddWaypoint(cObj)))
 							{ /* Path not found: react? */ PathChecked=true; /* recheck delay */ }
@@ -306,7 +306,7 @@ void C4Command::MoveTo()
 						PathChecked=true;
 				}
 	// Path recheck
-	if (!C4Game::Active().Clock.iTick35) PathChecked=false;
+	if (!cObj->gameObjects.clock.iTick35) PathChecked=false;
 
 	// Pushing grab only or not desired: let go (pulling, too?)
 	if (cObj->GetProcedure()==DFA_PUSH)
@@ -410,7 +410,7 @@ void C4Command::MoveTo()
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	case DFA_SWIM:
 		// Head to target
-		if (C4Game::Active().Clock.iTick2)
+		if (cObj->gameObjects.clock.iTick2)
 		{
 			if (cx<Tx._getInt()-iTargetRange) cObj->Action.ComDir=COMD_Right;
 			if (cx>Tx._getInt()+iTargetRange) cObj->Action.ComDir=COMD_Left;
@@ -1593,7 +1593,7 @@ void C4Command::Transfer()
 	// Find transfer zone
 	C4TransferZone *pZone;
 	int32_t iEntryX,iEntryY;
-	if (!(pZone=C4Game::Active().TransferZones.Find(Target))) { Finish(); return; }
+	if (!(pZone=cObj->gameObjects.lifecycle.transferZones.Find(Target))) { Finish(); return; }
 
 	// Not at or in transfer zone: move to entry point
 	if (!Inside<int32_t>(cObj->GetX()-pZone->X,-5,pZone->Wdt-1+5))
@@ -1604,7 +1604,7 @@ void C4Command::Transfer()
 	}
 
 	// Call target transfer script
-	if (!C4Game::Active().Clock.iTick5)
+	if (!cObj->gameObjects.clock.iTick5)
 	{
 		if (!Target->Call(PSF_ControlTransfer, &C4AulParSet(cObj, Tx, Ty)).getBool())
 			// Transfer not handled by target: done
@@ -1800,7 +1800,7 @@ void C4Command::Fail(const char *szFailMessage)
 		if (l_Obj) if (l_Obj->Status && !l_Obj->Def->SilentCommands)
 			{
 				// Message (if not empty)
-				if (!str.empty())
+				if (!str.empty() && C4Game::HasActive())
 				{
 					C4Game::Active().Messages.Append(C4GM_Target, str.c_str(), l_Obj, NO_OWNER, 0, 0, C4RGB(0xff, 0xff, 0xff), true);
 				}

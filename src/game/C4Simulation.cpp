@@ -222,16 +222,19 @@ bool C4Simulation::LoadScenario(const char *scenarioPath, const char *materialPa
 	StartupDiagnostics diagnostics(Scripts);
 	InitCoreFunctionMap(&Scripts, &RandomStream);
 	InitSimulationFunctionMap(*this);
-	// Use the same criteria builders as the game when the content root
-	// supplies them. A materials-only distribution can still use raw arrays.
+	// Load the standard action prototypes and search helpers when available.
 	auto root = GetParentPath(materials.GetFullName().c_str());
 	C4Group systemScripts;
-	if (root && systemScripts.Open((*root + DirectorySeparator + C4CFN_System).c_str()) && systemScripts.FindEntry("FindObject.c"))
+	if (root && systemScripts.Open((*root + DirectorySeparator + C4CFN_System).c_str()))
 	{
-		auto source = systemScripts.LoadEntryString("FindObject.c");
-		auto *helpers = new C4ExtraScriptHost();
-		helpers->Reg2List(&Scripts);
-		if (!source || !helpers->LoadData("FindObject.c", source->c_str(), nullptr)) return false;
+		for (const char *name : {"Action.c", "FindObject.c"})
+		{
+			if (!systemScripts.FindEntry(name)) continue;
+			auto source = systemScripts.LoadEntryString(name);
+			auto *helpers = new C4ExtraScriptHost();
+			helpers->Reg2List(&Scripts);
+			if (!source || !helpers->LoadData(name, source->c_str(), nullptr)) return false;
+		}
 	}
 	// Resolve explicitly selected modules relative to the content root.
 	// Objects.ocd is the implicit default even in scenarios without a pack.
