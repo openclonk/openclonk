@@ -162,8 +162,8 @@ void C4SHead::CompileFunc(StdCompiler *pComp, bool fSection)
 		pComp->Value(mkNamingAdapt(NetworkGame,               "NetworkGame",          false));
 		pComp->Value(mkNamingAdapt(NetworkRuntimeJoin,        "NetworkRuntimeJoin",   false));
 		pComp->Value(mkNamingAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), "Origin", std::string()));
-		// windows needs backslashes in Origin; other systems use forward slashes
-		if (pComp->isDeserializer())
+		// An omitted Origin means to search the actual parent folders.
+		if (pComp->isDeserializer() && !Origin.empty())
 		{
 			C4InVal::ValidateString(Origin, C4InVal::VAL_SubPathFilename);
 			ReplaceChar(Origin, AltDirectorySeparator, DirectorySeparator);

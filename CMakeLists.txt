@@ -325,9 +325,10 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		src/platform/C4StdInProc.cpp
 		src/platform/C4StdInProc.h
 	)
-	target_compile_definitions(openclonk-server-objects PUBLIC "USE_CONSOLE")
+	add_library(openclonk-server-dependencies INTERFACE)
+	target_compile_definitions(openclonk-server-dependencies INTERFACE "USE_CONSOLE")
 
-	target_link_libraries(openclonk-server-objects PUBLIC
+	target_link_libraries(openclonk-server-dependencies INTERFACE
 		$<$<TARGET_EXISTS:PNG::PNG>:PNG::PNG>
 		$<$<TARGET_EXISTS:JPEG::JPEG>:JPEG::JPEG>
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
@@ -339,14 +340,19 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		libopenclonk
 	)
 	if(APPLE)
-		target_link_libraries(openclonk-server-objects PUBLIC "-framework Cocoa -framework CoreServices")
+		target_link_libraries(openclonk-server-dependencies INTERFACE "-framework Cocoa -framework CoreServices")
 	endif()
 	if(HAVE_BACKWARD)
-		target_link_libraries(openclonk-server-objects PUBLIC Backward::Backward)
+		target_link_libraries(openclonk-server-dependencies INTERFACE Backward::Backward)
 	endif()
 	add_library(openclonk-simulation STATIC src/simulation/Simulation.cpp)
 	target_include_directories(openclonk-simulation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-	target_link_libraries(openclonk-simulation PRIVATE openclonk-server-objects)
+	target_link_libraries(openclonk-server-objects PUBLIC openclonk-server-dependencies)
+	target_link_libraries(openclonk-simulation PRIVATE openclonk-server-dependencies)
+	# Pass console objects directly to the final link, as for openclonk-server.
+	# In an SDK archive a one-pass linker skips objects (e.g. StdMeshUpdate)
+	# first referenced by the following libopenclonk archive.
+	target_sources(openclonk-simulation INTERFACE $<TARGET_OBJECTS:openclonk-server-objects>)
 	add_library(OpenClonk::Simulation ALIAS openclonk-simulation)
 	if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 		add_executable(simulation-worker tools/simulation/worker.cpp)

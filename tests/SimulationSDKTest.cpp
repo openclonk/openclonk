@@ -7,7 +7,7 @@
 namespace
 {
 using openclonk::Simulation;
-const auto root = std::filesystem::path(__FILE__).parent_path().parent_path() / "planet";
+const auto root = std::filesystem::path(OC_TEST_PLANET);
 const auto materials = (root / "Material.ocg").string();
 
 TEST(SimulationSDK, IndependentWorlds)

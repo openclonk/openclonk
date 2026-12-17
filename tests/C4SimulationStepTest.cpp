@@ -27,6 +27,20 @@
 
 namespace
 {
+TEST(ScenarioHeader, MissingOriginKeepsParentFolderLookup)
+{
+	C4SHead head{};
+	auto read = [&](const std::string &ini)
+	{
+		CompileFromBuf<StdCompilerINIRead>(mkNamingAdapt(mkParAdapt(head, false), "Head"), ini);
+	};
+	read("[Head]\nOrigin=../Test.ocs\n");
+	EXPECT_EQ(std::string::npos, head.Origin.find(".."));
+	EXPECT_FALSE(head.Origin.empty());
+	read("[Head]\nTitle=Tutorial01\n");
+	EXPECT_TRUE(head.Origin.empty());
+}
+
 // The simulation has no local input, renderer, sound or network session.
 struct Host final : C4PlayerHost, C4ObjectPresentation
 {
@@ -176,7 +190,7 @@ TEST(SimulationStep, CrewDeathUsesOwnWorld)
 	SimulationScope scope(sim);
 	world->host.expectLightChanges = true;
 	ASSERT_NO_FATAL_FAILURE(world->JoinBot());
-	const auto planet = std::filesystem::path(__FILE__).parent_path().parent_path() / "planet";
+	const auto planet = std::filesystem::path(OC_TEST_PLANET);
 	ASSERT_TRUE(sim.LoadScenario((planet / "Tests.ocf/Minimal.ocs").string().c_str(),
 	                             (planet / "Material.ocg").string().c_str(), 42));
 	auto &def = world->definition;
@@ -202,7 +216,7 @@ TEST(SimulationStep, LoadScenarioWithoutApplication)
 	ASSERT_FALSE(C4Game::HasActive());
 	ASSERT_FALSE(C4Application::HasInstance());
 	C4StringTable strings;
-	const auto planet = std::filesystem::path(__FILE__).parent_path().parent_path() / "planet";
+	const auto planet = std::filesystem::path(OC_TEST_PLANET);
 	const auto materials = (planet / "Material.ocg").string();
 	auto load = [&](World &world, const char *name, uint32_t seed, const C4Simulation::Checkpoint *resume = nullptr)
 	{
@@ -272,7 +286,7 @@ struct ScenarioFiles
 
 	bool Load(World &w, const C4Simulation::Checkpoint *resume = nullptr) const
 	{
-		const auto planet = fs::path(__FILE__).parent_path().parent_path() / "planet";
+		const auto planet = fs::path(OC_TEST_PLANET);
 		const auto materials = (planet / "Material.ocg").string();
 		return w.simulation.LoadScenario(path.string().c_str(), materials.c_str(), 42, resume);
 	}
