@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from benchmark_combat import measure_swing
-from combat import SCENARIO, SWING_FRAMES, prepare_floor, swing, swing_series
+from combat import SCENARIO, SWING_FRAMES, engine_series, prepare_floor, swing, swing_series
 from gameplay import gameplay
 from openclonk import ROOT, Simulation
 
@@ -28,6 +28,7 @@ class GameplayTest(unittest.TestCase):
         schedule = [12, 48, 12, 48]
         first = swing_series(schedule, seed=7, build=BUILD)
         self.assertEqual(first, swing_series(schedule, seed=7, build=BUILD))
+        self.assertEqual(first, engine_series(schedule, seed=7, build=BUILD))
         for index, result in enumerate(first['rounds'], 1):
             self.assertEqual(result['frame'], index * SWING_FRAMES)
             self.assertEqual(result['requested_distance'], schedule[index - 1])
@@ -39,8 +40,9 @@ class GameplayTest(unittest.TestCase):
 
     def test_series_limits(self):
         for schedule in ([], [12, 61], [12] * (100000 // SWING_FRAMES + 1)):
-            with self.assertRaises(ValueError):
-                swing_series(schedule, build=BUILD)
+            for run in (swing_series, engine_series):
+                with self.assertRaises(ValueError):
+                    run(schedule, build=BUILD)
 
     def test_reload(self):
         with gameplay(SCENARIO, 42, build=BUILD, frames=2 * SWING_FRAMES) as world:

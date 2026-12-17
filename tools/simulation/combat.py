@@ -61,12 +61,43 @@ def _replace_crew(world, players):
     return crew
 
 
-def swing_series(distances, seed=42, build=ROOT / 'build'):
-    """One continuous random stream. Reproduce by replaying the entire sequence."""
+def _validate_series(distances):
     if not 1 <= len(distances) <= 100000 // SWING_FRAMES:
         raise ValueError('Series must fit in the 100000-frame session budget')
     for distance in distances:
         _validate_distance(distance)
+
+
+def engine_series(distances, seed=42, build=ROOT / 'build'):
+    """Submit one schedule and collect all observations after the final frame."""
+    _validate_series(distances)
+    frames = len(distances) * SWING_FRAMES
+    scenario = Path(__file__).resolve().with_name('SwordBatch.ocs')
+    with gameplay(scenario, seed, build=build, frames=frames) as world:
+        if not world.script(f'GameCall("BeginSeries", {json.dumps(list(distances))})'):
+            raise RuntimeError('Could not start Sword series')
+        world.step(frames)
+        queries = [f'GameCall("SeriesResult", {i})' for i in range(len(distances))]
+        *rows, probe = world.scripts(*queries, 'Random(1000000)')
+        if 'ERROR:' in world.log:
+            raise RuntimeError(world.log[-2000:])
+        rounds = []
+        for index, (distance, row) in enumerate(zip(distances, rows), 1):
+            if row is None:
+                raise RuntimeError(f'Sword series stopped in round {index}')
+            frame, sx, sy, x, y, tx, ty, before, after, alive = json.loads(row)
+            if frame != index * SWING_FRAMES:
+                raise RuntimeError(f'Unexpected frame {frame} for round {index}')
+            rounds.append(dict(requested_distance=distance, seed=seed, frame=frame,
+                               start=(sx, sy), attack=(x, y), target=(tx, ty),
+                               distance=tx - x, before=before, after=after,
+                               damage=before - after, alive=alive))
+        return dict(rounds=rounds, rng_probe=probe)
+
+
+def swing_series(distances, seed=42, build=ROOT / 'build'):
+    """One continuous random stream. Reproduce by replaying the entire sequence."""
+    _validate_series(distances)
     rounds = []
     with gameplay(SCENARIO, seed, build=build, frames=len(distances) * SWING_FRAMES) as world:
         players, crew = _join(world)
@@ -116,8 +147,11 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--distance', type=int, default=12)
     mode.add_argument('--series', type=int, nargs='+', metavar='DISTANCE')
+    mode.add_argument('--batch', type=int, nargs='+', metavar='DISTANCE')
     args = parser.parse_args()
-    if args.series:
+    if args.batch:
+        print(json.dumps(engine_series(args.batch, args.seed, args.build)))
+    elif args.series:
         print(json.dumps(swing_series(args.series, args.seed, args.build)))
     else:
         print(json.dumps(swing(args.distance, args.seed, args.build)))

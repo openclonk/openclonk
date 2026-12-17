@@ -261,6 +261,46 @@ final random draw. Both modes gave nine damage on every close swing
 and zero on every distant swing. The comparison covers this experiment
 only and does not establish full simulation state equivalence.
 
+## V2.8 engine-driven Sword batches
+
+Use `--batch` to submit the full distance schedule, advance all frames in
+one step and read the results together. The original `--series` option
+keeps Python in control of each phase for interactive experiments.
+
+```sh
+python tools/simulation/combat.py --batch 12 48 12 48 --seed 42
+python tools/simulation/benchmark_series.py --pairs 5 --trials 3
+```
+
+With tools/simulation on PYTHONPATH, run a thousand swings in two serial
+batches with distinct starting seeds.
+
+```python
+from combat import engine_series
+
+batches = [engine_series([12, 48] * 250, seed=seed) for seed in (42, 43)]
+hits = sum(row["damage"] > 0 for batch in batches for row in batch["rounds"])
+```
+
+The [SwordBatch scenario](../tools/simulation/SwordBatch.ocs/Script.c)
+uses the same generated landscape settings as Minimal.ocs. A global effect
+places standard Clonks at frame 4, requests movement at 24, aims and uses
+the Sword at 84, and records the outcome at 104. It replaces the crew and
+repeats for the next distance. The server still runs normal simulation
+frames. The script handles this specific experiment and does not provide
+a general checkpoint or independently reseed each round. The 961-round
+session limit and continuous random stream from V2.7 still apply.
+
+The benchmark now checks every recorded field and the final random probe
+against Python control. On Windows, ten alternating 12 and 48 pixel
+requests took a median 0.87 seconds with the engine schedule, 4.14 seconds
+with Python control and 10.72 seconds with reloads over three trials per
+mode. A 50-round comparison also matched exactly. A separate 961-round
+batch completed all 99,944 frames. The two 500-round batches above took
+8.10 seconds total in one local run including server startup and shutdown.
+All 500 close swings dealt nine damage and all 500 distant swings missed.
+These measurements describe this arena and workload only.
+
 ## Remaining v2 scope
 
 Loading the full standard library inside the standalone worker remains

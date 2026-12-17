@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-from combat import SCENARIO, SWING_FRAMES, run_swing, swing_series
+from combat import SCENARIO, SWING_FRAMES, engine_series, run_swing, swing_series
 from gameplay import gameplay
 from openclonk import ROOT
 
@@ -23,7 +23,7 @@ def reload_series(distances, seed, build):
 
 def measure(build, seed, pairs, trials):
     distances = [12, 48] * pairs
-    methods = {'reload': reload_series, 'continuous': swing_series}
+    methods = {'reload': reload_series, 'continuous': swing_series, 'engine': engine_series}
     times = {name: [] for name in methods}
     results = {}
     for trial in range(trials):
@@ -33,6 +33,8 @@ def measure(build, seed, pairs, trials):
             times[name].append(perf_counter() - start)
             if result != results.setdefault(name, result):
                 raise RuntimeError(f'{name} diverged on trial {trial + 1}')
+    if results['engine'] != results['continuous']:
+        raise RuntimeError('Engine schedule diverged from Python schedule')
     for index, (baseline, current) in enumerate(zip(results['reload']['rounds'],
                                                     results['continuous']['rounds']), 1):
         for key in ('start', 'target', 'before', 'after', 'alive'):
