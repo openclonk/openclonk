@@ -104,44 +104,10 @@ protected func GetBaseMaterialManager(int player)
 
 protected func Initialize()
 {
-	// Gather base materials based on Scenario.txt player entries.
-	// TODO: Check teams and get the fitting player section
-	var player = GetOwner() % 4 + 1;
-	var section = Format("Player%d", player); 
-	
 	// Initialize arrays for material and production.
 	base_material = [];
 	base_production = [];
-	
-	// Load materials from Scenario.txt
-	var index;
-	var material, count;	
-	while (true)
-	{
-		material = GetScenarioVal("BaseMaterial", section, index * 2);
-		count = GetScenarioVal("BaseMaterial", section, index * 2 + 1);
-		if (!material && !count) break;
-		if (material)
-		{
-			PushBack(base_material, [material, count]);
-		}
-		index++;
-	}
-	
-	// Load production from Scenario.txt
-	index = 0;
-	while (true)
-	{
-		material = GetScenarioVal("BaseProduction", section, index * 2);
-		count = GetScenarioVal("BaseProduction", section, index * 2 + 1);
-		if (!material && !count) break;
-		if (material)
-		{
-			PushBack(base_production, [material, count]);
-		}
-		index++;
-	}
-	
+
 	// Add a timer for executing base production.
 	AddTimer("ExecBaseProduction", BASEMATERIAL_ProductionRate);
 	return;
