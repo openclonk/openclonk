@@ -12,6 +12,15 @@ ROOT = Path(__file__).resolve().parents[2]
 _slot = Lock()
 
 
+def _validate_limits(seed, timeout, frames):
+    if not math.isfinite(timeout) or not 0 < timeout <= 300:
+        raise ValueError('timeout must be in (0, 300] seconds')
+    if type(frames) is not int or not 0 < frames <= 100000:
+        raise ValueError('frame budget must be in [1, 100000]')
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError('invalid seed')
+
+
 def _read(stream, replies):
     try:
         for line in stream:
@@ -25,12 +34,7 @@ class Simulation:
 
     def __init__(self, scenario, seed=1, *, build=ROOT / 'build', planet=ROOT / 'planet',
                  timeout=30, frames=100000):
-        if not math.isfinite(timeout) or not 0 < timeout <= 300:
-            raise ValueError('timeout must be in (0, 300] seconds')
-        if type(frames) is not int or not 0 < frames <= 100000:
-            raise ValueError('frame budget must be in [1, 100000]')
-        if type(seed) is not int or not 0 <= seed < 2**32:
-            raise ValueError('invalid seed')
+        _validate_limits(seed, timeout, frames)
         self.timeout = timeout
         self.remaining = frames
         self._proc = None

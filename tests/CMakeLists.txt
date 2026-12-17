@@ -153,10 +153,12 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     add_test(NAME simulation_step COMMAND simulation_step_test)
     find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
-        add_dependencies(tests simulation-worker)
+        add_dependencies(tests simulation-worker openclonk-server)
         add_test(NAME simulation_python COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tools/simulation/test_simulation.py" "$<TARGET_FILE_DIR:simulation-worker>")
-        set_tests_properties(simulation_python PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+        add_test(NAME simulation_gameplay COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tools/simulation/test_gameplay.py" "$<TARGET_FILE_DIR:openclonk-server>")
+        set_tests_properties(simulation_python simulation_gameplay PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
     endif()
 
     create_test(aul_test

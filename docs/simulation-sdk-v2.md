@@ -89,12 +89,69 @@ OCTier with 20 actors and a movement command every 100 frames. Final
 digests matched the original measurements. These local timings exclude
 startup and are not performance guarantees for other scenarios.
 
+## Standard gameplay from Python
+
+Use `gameplay` for standard Clonks and their original scripts. It launches
+one local `openclonk-server` with an isolated Tester profile, loads the
+scenario's normal definitions and pauses at frame zero. This includes the
+server's startup cost. The standalone `Simulation` worker remains the
+smaller option for its supported definitions and checkpoints.
+
+Run these from the checkout after building the server.
+
+```sh
+python tools/simulation/combat.py --seed 42 --distance 12
+python tools/simulation/combat.py --seed 42 --distance 48
+python tools/simulation/test_gameplay.py build
+```
+
+The example clears a strip of terrain in Minimal.ocs and draws an Earth
+floor. The attacker walks from x=100 toward a stationary enemy at x=180.
+At frame 84 Python aims the Sword at the enemy and requests one swing.
+The JSON result includes the actual separation at attack time and the
+target's energy before and 20 frames after the swing. With seed 42 the
+12-pixel swing took energy from 50 to 41. The 48-pixel swing missed.
+The example calls the item's native script directly. It does not emulate
+mouse input, run a defending AI or assign damage.
+
+For a custom experiment, put tools/simulation on PYTHONPATH.
+
+```python
+from gameplay import gameplay
+from combat import prepare_floor
+
+with gameplay("Tests.ocf/Minimal.ocs", seed=42, frames=81) as world:
+    world.step()  # Allow the initial profile to join.
+    actor = world.crew(world.user())
+    prepare_floor(world)
+    world.script(f"Object({actor})->SetPosition(100, 105)")
+    world.step(20)
+    accepted = world.move_to(actor, 168, 110)
+    assert accepted
+    world.step(60)
+    print(world.position(actor), world.is_alive(actor))
+```
+
+- `join("Enemy")` queues a script player and advances three frames.
+  Scenarios can customize crew creation. Use `crew(player, index)` to
+  obtain a session-local object number.
+- `give(actor, "Sword")` creates an item in inventory and returns its
+  object number. Check possession with `has_item(actor, "Sword")`.
+  `use(actor, item, dx, dy)` takes relative aim. For continuous tools
+  such as the Shovel, pass `phase="start"`, then step, update aim with
+  `phase="hold"` as needed, and finish with `phase="stop"`.
+- `script(code)` runs trusted global C4Script via the local control
+  socket. Use only on a trusted host with trusted scripts. Complex
+  results are display strings. Check `world.log` inside the context
+  for script diagnostics and scenario test summaries.
+- Both Python modes share a single slot per interpreter. Each session
+  allows up to 100,000 frames. A gameplay step must advance exactly the
+  requested positive frame count. An early game end raises an error.
+  The server session has no SDK save/restore or standalone digest API.
+
 ## Remaining v2 scope
 
-The standard GoldBar test uses the existing explicit module loader.
-The full Objects.ocd dependency tree, standard Clonk, tools, buildings
-and complete missions remain unverified. Next, exercise a standard
-resource and tool together in a scripted scenario, preserve their state
-across a checkpoint, and expand the loader based on actual missing
-dependencies. Keep the one-engine limit and two-job build limit. Linux
-verification remains paused.
+Loading the full standard library inside the standalone worker remains
+open. Server-backed gameplay tests do not establish standalone parity.
+Measure standard gameplay costs before adding more loader support or
+parallel workers. Linux verification remains paused.
