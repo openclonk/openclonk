@@ -347,8 +347,11 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	add_library(openclonk-simulation STATIC src/simulation/Simulation.cpp)
 	target_include_directories(openclonk-simulation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 	target_link_libraries(openclonk-simulation PRIVATE openclonk-server-objects)
-	add_executable(simulation-example examples/simulation.cpp)
-	target_link_libraries(simulation-example PRIVATE openclonk-simulation)
+	add_library(OpenClonk::Simulation ALIAS openclonk-simulation)
+	if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+		add_executable(simulation-example examples/simulation.cpp)
+		target_link_libraries(simulation-example PRIVATE OpenClonk::Simulation)
+	endif()
 
 	add_executable(openclonk-server src/game/ClonkMain.cpp)
 	target_link_libraries(openclonk-server PRIVATE openclonk-server-objects)
@@ -493,11 +496,13 @@ endif()
 ############################################################################
 # Tests, config.h, and packaging
 ############################################################################
-if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	enable_testing()
 	add_subdirectory(tests)
 endif()
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/config.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
-include(Packaging)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+	include(Packaging)
+endif()
