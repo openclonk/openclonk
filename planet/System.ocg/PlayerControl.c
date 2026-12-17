@@ -14,7 +14,7 @@ static g_player_cursor_pos; // array of [x, y] pos arrays; indexed by player. la
 // Forwards control to special handler or cursor
 // Return whether handled
 // documented in /docs/sdk/script/fn
-global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int strength, bool repeat, int status)
+global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int strength, bool repeat, int status, int centerX, int centerY)
 {
 	var release = status == CONS_Up;
 	//Log("%d, %s, %i, %d, %d, %d, %v, %v", plr, GetPlayerControlName(ctrl), spec_id, x, y, strength, repeat, status);
@@ -75,7 +75,14 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 		
 		// local coordinates
 		var cursorX = x, cursorY = y;
-		if (x != nil || y != nil)
+		// A flat viewport can show several copies of the same target. Keep
+		// the clicked point and choose the crew copy nearest the view center.
+		if (centerX != nil)
+		{
+			cursorX = x - centerX - WorldDeltaX(centerX, cursor->GetX());
+			cursorY = y - centerY - WorldDeltaY(centerY, cursor->GetY());
+		}
+		else if (x != nil || y != nil)
 		{
 			cursorX = WorldDeltaX(cursor->GetX(), cursorX);
 			cursorY = WorldDeltaY(cursor->GetY(), cursorY);
