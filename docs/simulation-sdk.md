@@ -11,6 +11,10 @@ The [verification record](simulation-sdk-progress.md) lists the Windows
 checks and the scope of each result. The SDK runs a subset of native
 content. Check the content boundary below before selecting a scenario.
 
+See the [Python guide](simulation-sdk-v2.md) for process-based control
+and the [architecture review](simulation-sdk-review.md) for the scope of
+the experimental SDK and its remaining dependencies.
+
 ## Build and link
 
 Configure a native OpenClonk build with the usual dependencies. The target
@@ -117,10 +121,13 @@ loading to fail. Rendering and sound have no visible or audible output.
 
 ## Verification
 
-With GoogleTest enabled, build the test targets and run serially.
+In the main checkout with GoogleTest and GoogleMock enabled, build all
+registered simulation checks and run serially. CMake also registers the
+worker, gameplay and optional example tests when it finds Python 3.8+.
+Use `ctest --test-dir build -N -R "^simulation_"` to check discovery.
 
 ```sh
-cmake --build build --parallel 2 --target simulation-example simulation_sdk_test simulation_step_test
+cmake --build build --parallel 2 --target simulation-tests
 ctest --test-dir build -j1 --stop-on-failure --output-on-failure -R "^simulation_"
 ```
 

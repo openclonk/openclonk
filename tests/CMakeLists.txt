@@ -148,17 +148,22 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     add_executable(simulation_sdk_test EXCLUDE_FROM_ALL SimulationSDKTest.cpp main.cpp)
     target_link_libraries(simulation_sdk_test PRIVATE openclonk-simulation gtest)
     add_test(NAME simulation_sdk COMMAND simulation_sdk_test --gtest_fail_fast)
-    add_dependencies(tests simulation_step_test simulation-example simulation_sdk_test)
+    add_custom_target(simulation-tests)
+    add_dependencies(simulation-tests simulation_step_test simulation-example simulation_sdk_test)
+    add_dependencies(tests simulation-tests)
     add_test(NAME simulation_example COMMAND simulation-example "${PROJECT_SOURCE_DIR}/planet")
     add_test(NAME simulation_step COMMAND simulation_step_test)
     find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
-        add_dependencies(tests simulation-worker openclonk-server)
+        add_dependencies(simulation-tests simulation-worker openclonk-server)
         add_test(NAME simulation_python COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tools/simulation/test_simulation.py" "$<TARGET_FILE_DIR:simulation-worker>")
         add_test(NAME simulation_gameplay COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tools/simulation/test_gameplay.py" "$<TARGET_FILE_DIR:openclonk-server>")
-        set_tests_properties(simulation_python simulation_gameplay PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+        add_test(NAME simulation_combat_example COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tools/simulation/test_combat.py" "$<TARGET_FILE_DIR:openclonk-server>")
+        set_tests_properties(simulation_python simulation_gameplay simulation_combat_example
+            PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
     endif()
 
     create_test(aul_test
