@@ -151,6 +151,13 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     add_dependencies(tests simulation_step_test simulation-example simulation_sdk_test)
     add_test(NAME simulation_example COMMAND simulation-example "${PROJECT_SOURCE_DIR}/planet")
     add_test(NAME simulation_step COMMAND simulation_step_test)
+    find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_dependencies(tests simulation-worker)
+        add_test(NAME simulation_python COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tools/simulation/test_simulation.py" "$<TARGET_FILE_DIR:simulation-worker>")
+        set_tests_properties(simulation_python PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    endif()
 
     create_test(aul_test
         SOURCES
