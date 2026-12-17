@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from combat import prepare_floor, swing
+from combat import SCENARIO, SWING_FRAMES, prepare_floor, run_swing, swing
 from gameplay import gameplay
 from openclonk import ROOT, Simulation
 
@@ -22,6 +22,18 @@ class GameplayTest(unittest.TestCase):
         miss = swing(48, build=BUILD)
         self.assertEqual(miss['distance'], 48)
         self.assertEqual(miss['damage'], 0)
+
+    def test_reload(self):
+        with gameplay(SCENARIO, 42, build=BUILD, frames=2 * SWING_FRAMES) as world:
+            first = run_swing(world, 12)
+            probe = world.script('Random(1000000)')
+            world.reload()
+            self.assertEqual(world.frame, 0)
+            self.assertEqual(world.remaining, SWING_FRAMES)
+            self.assertEqual(run_swing(world, 12), first)
+            self.assertEqual(world.script('Random(1000000)'), probe)
+            with self.assertRaises(ValueError):
+                world.step()
 
     def test_inventory_and_limits(self):
         with gameplay('Tests.ocf/Minimal.ocs', build=BUILD, frames=44) as world:

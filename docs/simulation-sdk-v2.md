@@ -149,9 +149,48 @@ with gameplay("Tests.ocf/Minimal.ocs", seed=42, frames=81) as world:
   requested positive frame count. An early game end raises an error.
   The server session has no SDK save/restore or standalone digest API.
 
+## V2.5 combat timings
+
+Run `python tools/simulation/benchmark_combat.py --trials 5 --seed 42`.
+The JSON includes each observation and medians. Each pair starts a server,
+runs one swing, calls `world.reload()` and repeats the swing in the same
+process. Reload requires a paused frame-zero response and preserves the
+remaining frame budget. Discard old player and object numbers after reload.
+The benchmark compares movement, energy, survival and the next random
+draw across all runs for each distance. This checks observable results,
+not a complete state digest. Requested and actual distances can differ
+because the native movement command may stop a pixel short.
+
+Windows medians in milliseconds over five pairs per distance, one server
+at a time, with 104 frames per swing.
+
+| Measurement | 12 px | 48 px |
+| --- | ---: | ---: |
+| Fresh session total | 1535 | 1540 |
+| Startup through paused frame zero | 661 | 670 |
+| 23 script requests | 626 | 626 |
+| 5 step requests | 143 | 143 |
+| Other Python work including log reads | 7 | 7 |
+| Shutdown and cleanup | 95 | 95 |
+| Reload plus another swing | 1335 | 1353 |
+| Scenario reload alone | 577 | 582 |
+
+Fresh totals combine startup, first swing and the pair's final shutdown.
+Reload totals describe an additional experiment in a running process.
+Probes are excluded. Independently computed medians need not sum exactly.
+Step and script times include transport, waiting and execution. They
+cannot isolate native simulation CPU time.
+
+A separate probe took 263 ms for ten sequential status requests and
+26 ms for ten status requests sent together on one connection. The
+[paused unthrottled scheduler](../src/game/C4Application.cpp#L1711)
+uses a 26 ms interval. Grouping independent requests is worth measuring
+in real combat before changing simulation logic or adding more workers.
+Dependent commands must still wait for step completion. The status
+probe alone does not measure a speedup for a complete swing.
+
 ## Remaining v2 scope
 
 Loading the full standard library inside the standalone worker remains
 open. Server-backed gameplay tests do not establish standalone parity.
-Measure standard gameplay costs before adding more loader support or
-parallel workers. Linux verification remains paused.
+Linux verification remains paused.

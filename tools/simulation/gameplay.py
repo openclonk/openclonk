@@ -31,7 +31,7 @@ def gameplay(scenario, seed=1, *, build=ROOT / 'build', timeout=30, frames=10000
                 '--engine', str(engine), '--wait-ready', str(timeout),
                 '--seed', str(signed_seed), str(ROOT / 'planet' / scenario)])
             proc, info = oc_ctl.start_session(args, stdin=subprocess.PIPE)
-            world = _Gameplay(info, timeout, frames)
+            world = _Gameplay(info, timeout, frames, seed)
             try:
                 if not info['status']['paused'] or info['status']['frame'] != 0:
                     raise RuntimeError('Server did not start paused at frame zero')
@@ -55,7 +55,8 @@ def _definition(name):
 
 
 class _Gameplay:
-    def __init__(self, info, timeout, frames):
+    def __init__(self, info, timeout, frames, seed):
+        self.seed = seed
         self._socket = info['socket']
         self._log = Path(info['log'])
         self._timeout = timeout
@@ -96,6 +97,13 @@ class _Gameplay:
         if not reply['paused'] or reply['frame'] != self.frame + count:
             raise RuntimeError(f'Incomplete step: {reply}')
         self.frame = reply['frame']
+
+    def reload(self):
+        """Restart this scenario at frame zero without replenishing the frame budget."""
+        reply = self._request('reload', kind='scenario', paused=True)
+        if reply.get('errors') or not reply['paused'] or reply['frame'] != 0:
+            raise RuntimeError(f'Could not reset scenario: {reply}')
+        self.frame = 0
 
     def script(self, code):
         """Evaluate trusted global C4Script. Complex values use engine display text."""
