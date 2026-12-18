@@ -24,7 +24,7 @@
     </syntax>
     <desc>This commands retrieves extra data stored in the player file by <funclink>SetPlrExtraData</funclink>.</desc>
     <remark>For details see <funclink>SetPlrExtraData</funclink>.</remark>
-    <remark>This function was deprecated in 9.0 OC, replace it by calling <code><funclink>GetPlayer</funclink>()-gt;GetExtraData(data_name);</code>.</remark>
+    <remark>This function was deprecated in 9.0 OC, replace it by calling <code><funclink>GetPlayer</funclink>(player)-&gt;GetExtraData(data_name);</code>.</remark>
     <related>
       <funclink>SetPlrExtraData</funclink>
       <funclink>GetCrewExtraData</funclink>

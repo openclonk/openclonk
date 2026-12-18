@@ -18,11 +18,15 @@
       </params>
     </syntax>
     <desc>Determines the player color. The player color is used to identify various owned objects such as flags or clonks as well as his text messages.</desc>
-    <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <funclink>GetPlayer</funclink> and <funclink>GetColor</funclink>.</remark>
+    <remark>In 9.0 OC this function was deprecated, because it can be called on a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;<funclink>GetColor</funclink>()</code>, see example below.</remark>
     <examples>
       <example>
         <code><funclink>Log</funclink>(&quot;&lt;c %x&gt;%s&lt;/c&gt; has a score of %d.&quot;, GetPlayerColor(0), <funclink>GetPlayerName</funclink>(0), <funclink>GetScore</funclink>(0));</code>
         <text>Returns status information about the first player, highlighting the player's name in the player color.</text>
+      </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player)-&gt;GetColor();</code>
+        <text>Code snippet: Gets the player color.</text>
       </example>
     </examples>
     <related>

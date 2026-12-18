@@ -39,7 +39,7 @@
 
     </desc>
     <remark>If the specified player number is invalid, the return value is 0.</remark>
-    <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <funclink>GetPlayer</funclink> by accessing the proplist property "Type".</remark>
+    <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <code><funclink>GetPlayer</funclink>(player).Type</code>, see examples below.</remark>
     <examples>
       <example>
         <code>protected func InitializePlayer(int player)
@@ -51,6 +51,10 @@
 	return true;
   }</code>
         <text>Scenario script: when a script player joins, an object of definition SomeAIController is created (owned by the joining script player). This object might now control all clonks owned by this player.</text>
+      </example>
+      <example>
+        <code>id (<funclink>GetPlayer</funclink>(player).Type == C4PT_User);</code>
+        <text>Code snippet: Check if player is user-controlled.</text>
       </example>
     </examples>
     <related>

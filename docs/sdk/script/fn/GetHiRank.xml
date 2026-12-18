@@ -15,8 +15,12 @@
     <remark>Prior to 9.0 OC this function was available from global context with an additional parameter <code>int player</code>.</remark>
     <examples>
       <example>
-        <code><funclink>GetPlayer</funclink>(2)->GetHiRank()-><funclink>Kill</funclink>();</code>
+        <code><funclink>GetPlayer</funclink>(2)-&gt;GetHiRank()-&gt;<funclink>Kill</funclink>();</code>
         <text>Kills the highest ranking crew of the third player.</text>
+      </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player)-&gt;GetHiRank();</code>
+        <text>Code snippet: Gets the highest ranking active crew of a player.</text>
       </example>
     </examples>
   </func>

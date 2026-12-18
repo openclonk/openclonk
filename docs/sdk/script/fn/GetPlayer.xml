@@ -44,7 +44,7 @@
         <row>
           <col><code>Data</code></col>
           <col>proplist</col>
-          <col>Storage space for all the player specific data for this scenario.</col>
+          <col>Storage space for all the player specific data for this scenario. Is not saved to the player file, use <code>GetExtraData()</code> and <code>SetExtraData()</code> for that purpose.</col>
         </row>
         <row>
           <col><code>ExtraID</code></col>

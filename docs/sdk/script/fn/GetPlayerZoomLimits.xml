@@ -51,7 +51,7 @@
       </table>
     </desc>
     <remark>It is currently not possible to query the current zoom because these values are not synchronized.</remark>
-    <remark>In 9.0 this function was deprecated, because the properties can be retrieved from <funclink>GetPlayer</funclink> directly.</remark>
+    <remark>In 9.0 this function was deprecated, because the properties can be retrieved from <funclink>GetPlayer</funclink> directly, see examples below.</remark>
     <examples>
       <example>
         <code>func ReduceSight(int player)
@@ -62,6 +62,10 @@
 }
 </code>
         <text>Halves the view range of a player.</text>
+      </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player).ZoomLimit_MaxValue;</code>
+        <text>Code snippet: Gets the maximum zoom value for a player.</text>
       </example>
     </examples>
     <related>

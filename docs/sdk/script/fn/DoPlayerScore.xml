@@ -23,12 +23,16 @@
       </params>
     </syntax>
     <desc>Changes the player score of a player.</desc>
-    <remark>In 9.0 OC this function was deprecated, because it can be retrieved directly from <funclink>GetPlayer</funclink>.</remark>
+    <remark>In 9.0 OC this function was deprecated, because it can be retrieved directly from <code><funclink>GetPlayer</funclink>(player).Score</code>, see example below.</remark>
     <examples>
       <example>
         <code>DoPlayerScore(0, -100);</code>
         <code><funclink>GetPlayer</funclink>(0).Score -= 100;</code>
         <text>Deducts 100 points from this player, old and new implementation.</text>
+      </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player).Score += amount;</code>
+        <text>Code snippet: Add to the player score.</text>
       </example>
     </examples>
     <related>

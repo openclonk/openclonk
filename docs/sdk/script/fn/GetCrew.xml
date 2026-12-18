@@ -22,10 +22,16 @@
     <remark>Prior to 9.0 OC this function existed as a global function with the player number as an additional first parameter.</remark>
     <examples>
       <example>
-        <code><funclink>GetPlayer</funclink>(0)-&gt;GetCrew()-&gt;<funclink>CreateContents</funclink>(Shovel)</code>
-        <text>Gives a shovel to the first clonk of the first player.</text>
         <code>var i=<funclink>GetCrewCount</funclink>(0); <funclink>while</funclink> (i--) <funclink>Kill</funclink>(GetCrew(0, i));</code>
-        <text>Kills all crew members of the first player.</text>
+        <text>Kills all crew members of the first player. Old implementation.</text>
+      </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(0)-&gt;GetCrew()-&gt;<funclink>CreateContents</funclink>(Shovel)</code>
+        <text>Gives a shovel to the first clonk of the first player. New implementation.</text>
+      </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player)-&gt;GetCrew(i);</code>
+        <text>Code snippet: Get the i-th crew member.</text>
       </example>
     </examples>
     <related>

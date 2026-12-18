@@ -18,7 +18,13 @@
       </params>
     </syntax>
     <desc>Returns a player's score.</desc>
-    <remark>In 9.0 OC this function was deprecated, because it can be retrieved directly from <funclink>GetPlayer</funclink>.</remark>
+    <remark>In 9.0 OC this function was deprecated, because it can be retrieved directly from the player with <code><funclink>GetPlayer</funclink>(player).Score</code>, see example below.</remark>
+    <examples>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player).Score;</code>
+        <text>Code snippet: Access the player score.</text>
+      </example>
+    </examples>
     <related>
       <funclink>GetWealth</funclink>
       <funclink>DoPlayerScore</funclink>

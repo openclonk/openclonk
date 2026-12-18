@@ -18,7 +18,13 @@
       </params>
     </syntax>
     <desc>Returns the team number of a player. If the player is not in a team, 0 is returned.</desc>
-    <remark>This function was deprecated in 9.0 OC, because it can be retrieved from <funclink>GetPlayer</funclink> by calling <code>GetTeam</code>.</funclink>
+    <remark>This function was deprecated in 9.0 OC, because it can called on the player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;GetTeam()</code>, see example below.</remark>
+    <examples>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player)-&gt;GetTeam();</code>
+        <text>Code snippet: Get the player team.</text>
+      </example>
+    </examples>
     <related>
       <emlink href="scenario/Teams.html">Teams</emlink>
       <funclink>SetPlayerTeam</funclink>

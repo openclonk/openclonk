@@ -18,7 +18,13 @@
       </params>
     </syntax>
     <desc>Returns the name of a player. If the specified player number is invalid, <code>nil</code> is returned. Thus this function can also be used to determine whether a player of a given number exists.</desc>
-    <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <funclink>GetPlayer</funclink> and <funclink>GetName</funclink> or via the proplist property "Name".</remark>
+    <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;<funclink>GetName</funclink>()</code> or via the property <code><funclink>GetPlayer</funclink>(player).Name</code>, see example below.</remark>
+    <examples>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player).Name;</code>
+        <text>Code snippet: Access the player name.</text>
+      </example>
+    </examples>
     <related>
       <funclink>GetTaggedPlayerName</funclink>
       <funclink>GetPlayerByName</funclink>

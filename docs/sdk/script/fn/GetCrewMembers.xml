@@ -16,6 +16,10 @@
       <example>
         <code>for (var clonk in <funclink>GetPlayer</funclink>(0)-&gt;GetCrewMembers()) crew-&gt;<funclink>Kill</funclink>();</code>
         <text>Kills all crew members of the first player.</text>
+      </example> 
+      <example>
+        <code><funclink>GetPlayer</funclink>(player)-&gt;GetCrewMembers();</code>
+        <text>Code snippet: Gets all crew members of a player.</text>
       </example>
     </examples>
     <related>
