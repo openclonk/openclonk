@@ -2,6 +2,8 @@
 
 [Task router](../AGENTS.md)
 
+Always read [Wrapping](wrapping.md) when creating or editing objects.
+
 Read when adding a tool, collectible, creature, building, goal or helper. Prerequisites: [scripting](scripting.md), [callbacks](callbacks.md). For a diggable substance also read [materials](materials.md); for ongoing behavior read [effects](effects.md).
 
 - Start from the smallest existing definition with the needed behavior. Use a scenario-local `MyObject.ocd/` until reuse across scenarios is established. Nested `.ocd` folders can organize definitions; folder names do not substitute for `DefCore.txt` IDs.
