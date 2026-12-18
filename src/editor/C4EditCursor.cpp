@@ -18,6 +18,7 @@
 /* Handles viewport editing in console mode */
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
 #include "game/C4GameScript.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -167,7 +168,7 @@ void C4EditCursor::Execute()
 		break;
 		// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	}
-	if (!C4Game::Active().iTick35 || C4Application::Instance().Console.EditCursor.IsSelectionInvalidated())
+	if (!C4Game::Active().Clock.iTick35 || C4Application::Instance().Console.EditCursor.IsSelectionInvalidated())
 	{
 		selection.ConsolidateEmpty();
 		C4Application::Instance().Console.PropertyDlgUpdate(selection, false);
@@ -622,7 +623,7 @@ void C4EditCursor::PerformDuplication(int32_t *object_numbers, int32_t object_co
 {
 	if (!object_count) return;
 	// Remember last OEI so duplicated objects can be determined
-	int32_t prev_oei = C4PropListNumbered::GetEnumerationIndex();
+	int32_t prev_oei = C4AulScriptEngine::Active().NumberedPropLists.GetEnumerationIndex();
 	// Get serialized objects
 	C4RefCntPointer<C4ValueArray> object_numbers_c4v = new C4ValueArray();
 	object_numbers_c4v->SetSize(object_count);
@@ -1094,8 +1095,9 @@ bool C4EditCursor::DoContextMenu(uint32_t dwKeyState)
 
 	// Add selection and custom command entries for any objects at the cursor
 	ObjselectDelItems(); // clear previous entries
-	C4FindObjectAtPoint pFO(X,Y);
-	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors)); // needs freeing (single object ptr)
+	auto &objects = C4Game::Active().Objects;
+	C4FindObjectAtPoint pFO(objects.Sectors.Landscape, X, Y);
+	std::unique_ptr<C4ValueArray> atcursor(pFO.FindMany(objects)); // needs freeing (single object ptr)
 	int itemcount = atcursor->GetSize();
 	if(itemcount > 0)
 	{

@@ -15,8 +15,9 @@
  */
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
-#include "game/C4Game.h"
 #include "object/C4FindObject.h"
+
+#include <optional>
 
 #include "lib/C4Random.h"
 #include "object/C4Def.h"
@@ -29,7 +30,7 @@
 
 C4FindObject::~C4FindObject() = default;
 
-std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal, std::unique_ptr<C4SortObject> *ppSortObj, const C4Object *context, bool *has_layer_check)
+std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Landscape &land, const C4PlayerList &players, const C4Value &DataVal, std::unique_ptr<C4SortObject> *ppSortObj, const C4Object *context, bool *has_layer_check)
 {
 	// Must be an array
 	C4ValueArray *pArray = C4Value(DataVal).getArray();
@@ -43,7 +44,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 		// sort condition not desired here?
 		if (!ppSortObj) return nullptr;
 		// otherwise, create it!
-		*ppSortObj = C4SortObject::CreateByValue(iType, Data, context);
+		*ppSortObj = C4SortObject::CreateByValue(land, iType, Data, context);
 		// done
 		return nullptr;
 	}
@@ -53,7 +54,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 	case C4FO_Not:
 	{
 		// Create child condition
-		std::unique_ptr<C4FindObject> pCond = C4FindObject::CreateByValue(Data[1], nullptr, context, has_layer_check);
+		std::unique_ptr<C4FindObject> pCond = C4FindObject::CreateByValue(land, players, Data[1], nullptr, context, has_layer_check);
 		if (!pCond) return nullptr;
 		// wrap
 		return std::make_unique<C4FindObjectNot>(std::move(pCond));
@@ -63,15 +64,15 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 	{
 		// Trivial case (one condition)
 		if (Data.GetSize() == 2)
-			return C4FindObject::CreateByValue(Data[1], nullptr, context, has_layer_check);
+			return C4FindObject::CreateByValue(land, players, Data[1], nullptr, context, has_layer_check);
 		// Create all childs, keeping only real entries
 		std::vector<std::unique_ptr<C4FindObject>> ppConds;
 		for (int32_t i = 0; i < Data.GetSize() - 1; i++)
-			if (std::unique_ptr<C4FindObject> pCond = C4FindObject::CreateByValue(Data[i + 1], nullptr, context, has_layer_check))
+			if (std::unique_ptr<C4FindObject> pCond = C4FindObject::CreateByValue(land, players, Data[i + 1], nullptr, context, has_layer_check))
 				ppConds.push_back(std::move(pCond));
 		// Create
 		if (iType == C4FO_And)
-			return std::make_unique<C4FindObjectAnd>(std::move(ppConds));
+			return std::make_unique<C4FindObjectAnd>(land, std::move(ppConds));
 		else
 			return std::make_unique<C4FindObjectOr>(std::move(ppConds));
 	}
@@ -100,7 +101,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return std::make_unique<C4FindObjectInRect>(C4Rect(x, y, w, h));
+		return std::make_unique<C4FindObjectInRect>(land, C4Rect(x, y, w, h));
 	}
 
 	case C4FO_AtPoint:
@@ -112,7 +113,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return std::make_unique<C4FindObjectAtPoint>(x, y);
+		return std::make_unique<C4FindObjectAtPoint>(land, x, y);
 	}
 
 	case C4FO_AtRect:
@@ -126,7 +127,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return std::make_unique<C4FindObjectAtRect>(x, y, w, h);
+		return std::make_unique<C4FindObjectAtRect>(land, x, y, w, h);
 	}
 
 	case C4FO_OnLine:
@@ -142,8 +143,8 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			y1 += context->GetY();
 			y2 += context->GetY();
 		}
-		C4Landscape::Active().Nearest(x1, y1, x2, y2);
-		return std::make_unique<C4FindObjectOnLine>(x1, y1, x2, y2);
+		land.Nearest(x1, y1, x2, y2);
+		return std::make_unique<C4FindObjectOnLine>(land, x1, y1, x2, y2);
 	}
 
 	case C4FO_Distance:
@@ -155,7 +156,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return std::make_unique<C4FindObjectDistance>(x, y, Data[3].getInt());
+		return std::make_unique<C4FindObjectDistance>(land, x, y, Data[3].getInt());
 	}
 	
 	case C4FO_Cone:
@@ -167,7 +168,7 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return std::make_unique<C4FindObjectCone>(x, y, Data[3].getInt(), Data[4].getInt(), Data[5].getInt(), Data[6].getInt());
+		return std::make_unique<C4FindObjectCone>(land, x, y, Data[3].getInt(), Data[4].getInt(), Data[5].getInt(), Data[6].getInt());
 	}
 
 	case C4FO_OCF:
@@ -216,10 +217,10 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 		return std::make_unique<C4FindObjectAnyContainer>();
 
 	case C4FO_Owner:
-		return std::make_unique<C4FindObjectOwner>(Data[1].getInt());
+		return std::make_unique<C4FindObjectOwner>(players, Data[1].getInt());
 
 	case C4FO_Controller:
-		return std::make_unique<C4FindObjectController>(Data[1].getInt());
+		return std::make_unique<C4FindObjectController>(players, Data[1].getInt());
 
 	case C4FO_Layer:
 		// explicit layer check given. do not add implicit layer check
@@ -251,248 +252,159 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 	return nullptr;
 }
 
-int32_t C4FindObject::Count(const C4ObjectList &Objs)
+// Visit lists in sector order until the visitor returns false. Only multi-sector
+// shape searches need a marker, since each object has exactly one center.
+template<typename Visitor>
+void C4FindObject::VisitLists(C4GameObjects &objects, Visitor visit)
 {
-	// Trivial cases
-	if (IsImpossible())
-		return 0;
-	if (IsEnsured())
-		return Objs.ObjectCount();
-	// Count
-	int32_t iCount = 0;
-	for (C4Object *obj : Objs)
-		if (obj->Status && Check(obj))
-			iCount++;
-	return iCount;
-}
-
-C4Object *C4FindObject::Find(const C4ObjectList &Objs)
-{
-	// Trivial case
-	if (IsImpossible())
-		return nullptr;
-	// Search
-	// Double-check object status, as object might be deleted after Check()!
-	C4Object *pBestResult = nullptr;
-	for (C4Object *obj : Objs)
-		if (obj->Status)
-			if (Check(obj))
-				if (obj->Status)
-				{
-					// no sorting: Use first object found
-					if (!pSort) return obj;
-					// Sorting: Check if found object is better
-					if (!pBestResult || pSort->Compare(obj, pBestResult) > 0)
-						if (obj->Status)
-							pBestResult = obj;
-				}
-	return pBestResult;
-}
-
-// return is to be freed by the caller
-C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs)
-{
-	// Trivial case
-	if (IsImpossible())
-		return new C4ValueArray();
-	// Set up array
-	C4ValueArray *pArray = new C4ValueArray(32);
-	int32_t iSize = 0;
-	// Search
-	for (C4Object *obj : Objs)
-		if (obj->Status)
-			if (Check(obj))
-			{
-				// Grow the array, if neccessary
-				if (iSize >= pArray->GetSize())
-					pArray->SetSize(iSize * 2);
-				// Add object
-				(*pArray)[iSize++] = C4VObj(obj);
-			}
-	// Shrink array
-	pArray->SetSize(iSize);
-	// Recheck object status (may shrink array again)
-	CheckObjectStatus(pArray);
-	// Apply sorting
-	if (pSort) pSort->SortObjects(pArray);
-	return pArray;
-}
-
-int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
-{
-	// Trivial cases
-	if (IsImpossible())
-		return 0;
-	if (IsEnsured())
-		return Objs.ObjectCount();
-	// Check bounds
-	C4Rect *pBounds = GetBounds();
-	if (!pBounds)
-		return Count(Objs);
-	else if (UseShapes())
+	const auto *bounds = GetBounds();
+	if (!bounds)
 	{
-		// Get area
-		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		C4ObjectList *pLst = Area.FirstObjectShapes(&pSct);
-		// Check if a single-sector check is enough
-		if (!Area.Next(pSct))
-			return Count(pSct->ObjectShapes);
-		// Create marker, count over all areas
-		uint32_t iMarker = C4Game::Active().Objects.GetNextMarker();
-		int32_t iCount = 0;
-		for (; pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
-			for (C4Object *obj : *pLst)
-				if (obj->Status)
-					if (obj->Marker != iMarker)
-					{
-						obj->Marker = iMarker;
-						if (Check(obj))
-							iCount++;
-					}
-		return iCount;
+		visit(objects, nullptr, false);
+		return;
 	}
-	else
-	{
-		// Count objects per area
-		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		int32_t iCount = 0;
-		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
-			iCount += Count(*pLst);
-		return iCount;
-	}
+
+	const C4LArea area(&objects.Sectors, *bounds);
+	auto *sector = area.First();
+	if (!sector) return;
+	const bool shapes = UseShapes();
+	std::optional<C4ObjectVisit> visited;
+	if (shapes && area.Next(sector)) visited.emplace(objects);
+	for (; sector; sector = area.Next(sector))
+		if (!visit(shapes ? sector->ObjectShapes : sector->Objects, visited ? &*visited : nullptr, !shapes)) return;
 }
 
-C4Object *C4FindObject::Find(const C4ObjectList &Objs, const C4LSectors &Sct)
+bool C4FindObject::Matches(C4Object *obj, C4ObjectVisit *marker)
 {
-	// Trivial case
-	if (IsImpossible())
-		return nullptr;
-	C4Object *pBestResult = nullptr;
-	// Check bounds
-	C4Rect *pBounds = GetBounds();
-	if (!pBounds)
-		return Find(Objs);
-	// Traverse areas, return first matching object w/o sort or best with sort
-	else if (UseShapes())
+	if (!obj->Status) return false;
+	if (marker && !marker->FirstVisit(obj)) return false;
+	return Check(obj);
+}
+
+int32_t C4FindObject::Count(C4GameObjects &objects)
+{
+	if (IsImpossible()) return 0;
+	if (IsEnsured()) return objects.ObjectCount();
+
+	// Script predicates can remove earlier matches. Count the same survivors
+	// as FindObjects without running any predicate twice.
+	if (callsScript)
 	{
-		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		auto *list = Area.FirstObjectShapes(&pSct);
-		if (!Area.Next(pSct)) return Find(*list);
-		// A shape can occupy several sectors, including opposite corners.
-		// Evaluate script predicates and sorting only once per candidate.
-		const auto marker = C4Game::Active().Objects.GetNextMarker();
-		for (; list; list = Area.NextObjectShapes(list, &pSct))
-			for (C4Object *obj : *list)
-			{
-				if (!obj->Status || obj->Marker == marker) continue;
-				obj->Marker = marker;
-				if (!Check(obj) || !obj->Status) continue;
-				if (!pSort) return obj;
-				if ((!pBestResult || pSort->Compare(obj, pBestResult) > 0) && obj->Status)
-					pBestResult = obj;
-			}
+		std::unique_ptr<C4ValueArray> matches(FindMany(objects));
+		return matches->GetSize();
 	}
-	else
+
+	int32_t count = 0;
+	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool)
 	{
-		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		C4Object *pObj;
-		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
+		// Script predicates in earlier sectors can change later conditions.
+		if (!marker && IsImpossible()) return true;
+		if (!marker && IsEnsured())
+			count += list.ObjectCount();
+		else
+			for (auto *obj : list)
+				if (Matches(obj, marker)) ++count;
+		return true;
+	});
+	return count;
+}
+
+C4Object *C4FindObject::Find(C4GameObjects &objects)
+{
+	if (IsImpossible()) return nullptr;
+
+	// Comparisons may run script that removes either operand. Keep the
+	// surviving object even if the script gave the deleted one a better rank.
+	const bool track = pSort && (callsScript || pSort->CallsScript());
+	std::vector<C4Object *> matches;
+	bool lostWinner = false;
+	auto prefer = [&](C4Object *current, C4Object *next, bool centerComparison = false)
+	{
+		if ((current && !current->Status) || (next && !next->Status)) lostWinner = true;
+		if (!next || !next->Status) return current;
+		if (!current || !current->Status) return next;
+		const bool better = pSort->Compare(next, current) > 0;
+		if (!current->Status || (centerComparison && !next->Status)) lostWinner = true;
+		return (better || !current->Status) && next->Status ? next : current;
+	};
+	C4Object *best = nullptr;
+	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool center_sector)
+	{
+		if (!marker && IsImpossible()) return true;
+		// Preserve the comparison order for script sorts. Center searches pick
+		// a winner per sector. Overlapping shape lists share one running best.
+		C4Object *candidate = center_sector ? nullptr : best;
+		for (auto *obj : list)
 		{
-			if ((pObj = Find(*pLst)))
+			// Both predicates and comparisons can remove the object.
+			if (!Matches(obj, marker) || !obj->Status) continue;
+			if (!pSort)
 			{
-				if (!pSort)
-					return pObj;
-				else if (!pBestResult || pSort->Compare(pObj, pBestResult) > 0)
-					if (pObj->Status)
-						pBestResult = pObj;
+				best = obj;
+				return false;
 			}
+			if (track) matches.push_back(obj);
+			candidate = prefer(candidate, obj);
 		}
+		best = center_sector ? prefer(best, candidate, true) : candidate;
+		return true;
+	});
+	// Only a deleted winner invalidates earlier comparisons. In that case
+	// rank the survivors once using the same cached keys as FindObjects.
+	if (track && (lostWinner || (best && !best->Status)))
+	{
+		C4ValueArray survivors(static_cast<int32_t>(matches.size()));
+		int32_t size = 0;
+		for (auto *obj : matches)
+			if (obj->Status) survivors[size++] = C4VObj(obj);
+		if (!size) return nullptr;
+		if (size == 1) return survivors[0].getObj();
+		survivors.SetSize(size);
+		pSort->SortObjects(&survivors);
+		CheckObjectStatus(&survivors);
+		return survivors.GetSize() ? survivors[0].getObj() : nullptr;
 	}
-	return pBestResult;
+	return best && best->Status ? best : nullptr;
 }
 
-// return is to be freed by the caller
-C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs, const C4LSectors &Sct)
+C4ValueArray *C4FindObject::FindMany(C4GameObjects &objects)
 {
-	// Trivial case
-	if (IsImpossible())
-		return new C4ValueArray();
-	C4Rect *pBounds = GetBounds();
-	if (!pBounds)
-		return FindMany(Objs);
-	// Prepare for array that may be generated
-	C4ValueArray *pArray; int32_t iSize;
-	// Check shape lists?
-	if (UseShapes())
+	if (IsImpossible()) return new C4ValueArray();
+
+	auto results = std::make_unique<C4ValueArray>(32);
+	int32_t size = 0;
+	VisitLists(objects, [&](const C4ObjectList &list, C4ObjectVisit *marker, bool)
 	{
-		// Get area
-		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		C4ObjectList *pLst = Area.FirstObjectShapes(&pSct);
-		// Check if a single-sector check is enough
-		if (!Area.Next(pSct))
-			return FindMany(pSct->ObjectShapes);
-		// Set up array
-		pArray = new C4ValueArray(32); iSize = 0;
-		// Create marker, search all areas
-		uint32_t iMarker = C4Game::Active().Objects.GetNextMarker();
-		for (; pLst; pLst=Area.NextObjectShapes(pLst, &pSct))
-			for (C4Object *obj : *pLst)
-				if (obj->Status)
-					if (obj->Marker != iMarker)
-					{
-						obj->Marker = iMarker;
-						if (Check(obj))
-						{
-							// Grow the array, if neccessary
-							if (iSize >= pArray->GetSize())
-								pArray->SetSize(iSize * 2);
-							// Add object
-							(*pArray)[iSize++] = C4VObj(obj);
-						}
-					}
-	}
-	else
+		for (auto *obj : list)
+		{
+			if (!Matches(obj, marker) || !obj->Status) continue;
+			if (size >= results->GetSize()) results->SetSize(size * 2);
+			(*results)[size++] = C4VObj(obj);
+		}
+		return true;
+	});
+	results->SetSize(size);
+	CheckObjectStatus(results.get());
+	if (pSort)
 	{
-		// Set up array
-		pArray = new C4ValueArray(32); iSize = 0;
-		// Search
-		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
-			for (C4Object *obj : *pLst)
-				if (obj->Status)
-					if (Check(obj))
-					{
-						// Grow the array, if neccessary
-						if (iSize >= pArray->GetSize())
-							pArray->SetSize(iSize * 2);
-						// Add object
-						(*pArray)[iSize++] = C4VObj(obj);
-					}
+		pSort->SortObjects(results.get());
+		CheckObjectStatus(results.get());
 	}
-	// Shrink array
-	pArray->SetSize(iSize);
-	// Recheck object status (may shrink array again)
-	CheckObjectStatus(pArray);
-	// Apply sorting
-	if (pSort) pSort->SortObjects(pArray);
-	return pArray;
+	return results.release();
 }
 
 void C4FindObject::CheckObjectStatus(C4ValueArray *pArray)
 {
-	// Recheck object status
-	for (int32_t i = 0; i < pArray->GetSize(); i++)
-		if (!pArray->GetItem(i).getObj()->Status)
-		{
-			// This shouldn't happen really, so this is done as a separate loop.
-			int32_t j = i; i++;
-			for (; i < pArray->GetSize(); i++)
-				if (pArray->GetItem(i).getObj()->Status)
-					(*pArray)[j++] = pArray->GetItem(i);
-			// Set new size
-			pArray->SetSize(j);
-			break;
-		}
+	// ClearRefs turns an earlier match into nil when a callback removes it.
+	int32_t kept = 0;
+	for (int32_t i = 0; i < pArray->GetSize(); ++i)
+	{
+		auto *obj = pArray->GetItem(i).getObj();
+		if (!obj || !obj->Status) continue;
+		if (kept != i) (*pArray)[kept] = pArray->GetItem(i);
+		++kept;
+	}
+	if (kept != pArray->GetSize()) pArray->SetSize(kept);
 }
 
 void C4FindObject::SetSort(std::unique_ptr<C4SortObject> pToSort)
@@ -510,9 +422,10 @@ bool C4FindObjectNot::Check(C4Object *pObj)
 
 // *** C4FindObjectAnd
 
-C4FindObjectAnd::C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> conds)
+C4FindObjectAnd::C4FindObjectAnd(const C4Landscape &land, std::vector<std::unique_ptr<C4FindObject>> conds)
 		: iCnt(conds.size()), ppConds(std::move(conds)), fUseShapes(false), fHasBounds(false)
 {
+	for (const auto &cond : ppConds) callsScript |= cond->callsScript;
 	// Filter ensured entries
 	int32_t i;
 	for (i = 0; i < iCnt; )
@@ -537,7 +450,7 @@ C4FindObjectAnd::C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> cond
 			}
 			// some objects might be in an rect and at a point not in that rect
 			// so do not intersect shapes bounds with rects bound
-			else if (!C4Landscape::Active().Wraps() && fUseShapes == ppConds[i]->UseShapes())
+			else if (!land.Wraps() && fUseShapes == ppConds[i]->UseShapes())
 				Bounds.Intersect(*pChildBounds);
 			// simply use a larger rect than strictly necessary,
 			// the objects will be filtered out later
@@ -566,6 +479,7 @@ bool C4FindObjectAnd::IsImpossible()
 C4FindObjectOr::C4FindObjectOr(std::vector<std::unique_ptr<C4FindObject>> conds)
 		: iCnt(conds.size()), ppConds(std::move(conds)), fHasBounds(false)
 {
+	for (const auto &cond : ppConds) callsScript |= cond->callsScript;
 	// Filter impossible entries
 	int32_t i;
 	for (i = 0; i < iCnt; )
@@ -606,6 +520,9 @@ bool C4FindObjectOr::Check(C4Object *pObj)
 
 bool C4FindObjectOr::IsEnsured()
 {
+	// An always-true alternative must not suppress earlier script callbacks,
+	// including when an enclosing AND filters redundant conditions.
+	if (callsScript) return false;
 	for (int32_t i = 0; i < iCnt; i++)
 		if (ppConds[i]->IsEnsured())
 			return true;
@@ -631,7 +548,6 @@ bool C4FindObjectDef::IsImpossible()
 
 bool C4FindObjectInRect::Check(C4Object *pObj)
 {
-	const auto &land = C4Landscape::Active();
 	if (!land.Wraps()) return rect.Contains(pObj->GetX(), pObj->GetY());
 	return Inside(land.XAxis.Normalize(pObj->GetX() - rect.x), 0, rect.Wdt - 1) &&
 	       Inside(land.YAxis.Normalize(pObj->GetY() - rect.y), 0, rect.Hgt - 1);
@@ -644,7 +560,6 @@ bool C4FindObjectInRect::IsImpossible()
 
 bool C4FindObjectAtPoint::Check(C4Object *pObj)
 {
-	const auto &land = C4Landscape::Active();
 	return pObj->Shape.Contains(land.XAxis.Delta(pObj->GetX(), bounds.x), land.YAxis.Delta(pObj->GetY(), bounds.y));
 }
 
@@ -652,7 +567,6 @@ bool C4FindObjectAtRect::Check(C4Object *pObj)
 {
 	C4Rect rcShapeBounds = pObj->Shape;
 	rcShapeBounds.x += pObj->GetX(); rcShapeBounds.y += pObj->GetY();
-	const auto &land = C4Landscape::Active();
 	land.Nearest(bounds.x + (bounds.Wdt - rcShapeBounds.Wdt) / 2,
 	             bounds.y + (bounds.Hgt - rcShapeBounds.Hgt) / 2, rcShapeBounds.x, rcShapeBounds.y);
 	return !!rcShapeBounds.Overlap(bounds);
@@ -661,20 +575,18 @@ bool C4FindObjectAtRect::Check(C4Object *pObj)
 bool C4FindObjectOnLine::Check(C4Object *pObj)
 {
 	int32_t ox = pObj->GetX(), oy = pObj->GetY();
-	C4Landscape::Active().Nearest((x + x2) / 2, (y + y2) / 2, ox, oy);
+	land.Nearest((x + x2) / 2, (y + y2) / 2, ox, oy);
 	return pObj->Shape.IntersectsLine(x - ox, y - oy, x2 - ox, y2 - oy);
 }
 
 bool C4FindObjectDistance::Check(C4Object *pObj)
 {
-	const auto &land = C4Landscape::Active();
 	const int dx = land.XAxis.Delta(x, pObj->GetX()), dy = land.YAxis.Delta(y, pObj->GetY());
 	return int64_t(dx) * dx + int64_t(dy) * dy <= r2;
 }
 
 bool C4FindObjectCone::Check(C4Object *pObj)
 {
-	const auto &land = C4Landscape::Active();
 	const int dx = land.XAxis.Delta(x, pObj->GetX()), dy = land.YAxis.Delta(y, pObj->GetY());
 	bool in_circle = int64_t(dx) * dx + int64_t(dy) * dy <= r2;
 	int32_t obj_angle = Angle(0, 0, dx, dy, prec_angle);
@@ -755,7 +667,7 @@ bool C4FindObjectOwner::Check(C4Object *pObj)
 
 bool C4FindObjectOwner::IsImpossible()
 {
-	return iOwner != NO_OWNER && !ValidPlr(iOwner);
+	return iOwner != NO_OWNER && !players.Valid(iOwner);
 }
 
 bool C4FindObjectController::Check(C4Object *pObj)
@@ -765,7 +677,7 @@ bool C4FindObjectController::Check(C4Object *pObj)
 
 bool C4FindObjectController::IsImpossible()
 {
-	return controller != NO_OWNER && !ValidPlr(controller);
+	return controller != NO_OWNER && !players.Valid(controller);
 }
 
 // *** C4FindObjectFunc
@@ -837,24 +749,24 @@ bool C4FindObjectProperty::IsImpossible()
 
 // *** C4SortObject
 
-std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(const C4Value &DataVal, const C4Object *context)
+std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(const C4Landscape &land, const C4Value &DataVal, const C4Object *context)
 {
 	// Must be an array
 	const C4ValueArray *pArray = C4Value(DataVal).getArray();
 	if (!pArray) return nullptr;
 	const C4ValueArray &Data = *pArray;
 	int32_t iType = Data[0].getInt();
-	return CreateByValue(iType, Data, context);
+	return CreateByValue(land, iType, Data, context);
 }
 
-std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(int32_t iType, const C4ValueArray &Data, const C4Object *context)
+std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(const C4Landscape &land, int32_t iType, const C4ValueArray &Data, const C4Object *context)
 {
 	switch (iType)
 	{
 	case  C4SO_Reverse:
 	{
 		// create child sort
-		std::unique_ptr<C4SortObject> pChildSort = C4SortObject::CreateByValue(Data[1], context);
+		std::unique_ptr<C4SortObject> pChildSort = C4SortObject::CreateByValue(land, Data[1], context);
 		if (!pChildSort) return nullptr;
 		// wrap
 		return std::make_unique<C4SortObjectReverse>(std::move(pChildSort));
@@ -865,13 +777,13 @@ std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(int32_t iType, const C
 		// Trivial case (one sort)
 		if (Data.GetSize() == 2)
 		{
-			return C4SortObject::CreateByValue(Data[1], context);
+			return C4SortObject::CreateByValue(land, Data[1], context);
 		}
 		// Create all children, keeping only real entries
 		std::vector<std::unique_ptr<C4SortObject>> ppSorts;
 		for (int32_t i = 0; i < Data.GetSize() - 1; i++)
 		{
-			if (std::unique_ptr<C4SortObject> pSort = C4SortObject::CreateByValue(Data[i+1], context))
+			if (std::unique_ptr<C4SortObject> pSort = C4SortObject::CreateByValue(land, Data[i+1], context))
 				ppSorts.push_back(std::move(pSort));
 		}
 		// Create
@@ -887,7 +799,7 @@ std::unique_ptr<C4SortObject> C4SortObject::CreateByValue(int32_t iType, const C
 			x += context->GetX();
 			y += context->GetY();
 		}
-		return std::make_unique<C4SortObjectDistance>(x, y);
+		return std::make_unique<C4SortObjectDistance>(land, x, y);
 	}
 
 	case C4SO_Random:
@@ -939,7 +851,11 @@ bool C4SortObjectByValue::PrepareCache(const C4ValueArray *pObjs)
 	// Create new cache
 	iSize = pObjs->GetSize(); pVals.resize(iSize);
 	for (int32_t i = 0; i < iSize; i++)
-		pVals[i] = CompareGetValue(pObjs->GetItem(i)._getObj());
+	{
+		// An earlier key callback may already have removed this entry.
+		auto *obj = pObjs->GetItem(i).getObj();
+		pVals[i] = obj && obj->Status ? CompareGetValue(obj) : 0;
+	}
 	// Okay
 	return true;
 }
@@ -950,15 +866,15 @@ int32_t C4SortObjectByValue::Compare(C4Object *pObj1, C4Object *pObj2)
 
 	// make sure to hardcode the call order, as it might lead to desyncs otherwise [Icewing]
 	int32_t iValue1 = CompareGetValue(pObj1);
+	if (!pObj1->Status || !pObj2->Status) return 0;
 	int32_t iValue2 = CompareGetValue(pObj2);
-	return iValue2 - iValue1;
+	return (iValue2 > iValue1) - (iValue2 < iValue1);
 }
 
 int32_t C4SortObjectByValue::CompareCache(int32_t iObj1, int32_t iObj2, C4Object *pObj1, C4Object *pObj2)
 {
 	assert(!pVals.empty()); assert(iObj1 >= 0 && iObj1 < iSize); assert(iObj2 >= 0 && iObj2 < iSize);
-	// Might overflow for large values...!
-	return pVals[iObj2] - pVals[iObj1];
+	return (pVals[iObj2] > pVals[iObj1]) - (pVals[iObj2] < pVals[iObj1]);
 }
 
 int32_t C4SortObjectReverse::Compare(C4Object *pObj1, C4Object *pObj2)
@@ -981,7 +897,7 @@ int32_t C4SortObjectMultiple::Compare(C4Object *pObj1, C4Object *pObj2)
 	// return first comparison that's nonzero
 	int32_t iCmp;
 	for (int32_t i=0; i<iCnt; ++i)
-		if ((iCmp = ppSorts[i]->Compare(pObj1, pObj2)))
+		if ((iCmp = ppSorts[i]->Compare(pObj1, pObj2)) || !pObj1->Status || !pObj2->Status)
 			return iCmp;
 	// all comparisons equal
 	return 0;
@@ -1009,7 +925,6 @@ int32_t C4SortObjectMultiple::CompareCache(int32_t iObj1, int32_t iObj2, C4Objec
 
 int32_t C4SortObjectDistance::CompareGetValue(C4Object *pFor)
 {
-	const auto &land = C4Landscape::Active();
 	int32_t dx = land.XAxis.Delta(iX, pFor->GetX()), dy = land.YAxis.Delta(iY, pFor->GetY());
 	return dx*dx+dy*dy;
 }

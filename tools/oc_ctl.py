@@ -192,7 +192,7 @@ def _terminate_session(sdir: Path, meta: dict, keep_dir: bool = False) -> tuple[
     return pid, quit_resp
 
 
-def cmd_start(args: argparse.Namespace) -> int:
+def start_session(args: argparse.Namespace, *, stdin=None) -> tuple[subprocess.Popen, dict]:
     sdir = session_dir_for(args.session)
     meta_path = sdir / "session.json"
     if meta_path.is_file():
@@ -304,7 +304,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     }
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True
-    proc = subprocess.Popen(cmd, **popen_kwargs)
+    proc = subprocess.Popen(cmd, stdin=stdin, **popen_kwargs)
     log_file.close()
 
     meta = {
@@ -327,6 +327,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     while time.monotonic() < deadline:
         rc = proc.poll()
         if rc is not None:
+            if proc.stdin:
+                proc.stdin.close()
             tail = log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
             raise RuntimeError(f"Engine exited early (rc={rc}) before control socket became ready.\n{tail}")
         try:
@@ -345,8 +347,17 @@ def cmd_start(args: argparse.Namespace) -> int:
             last_err = str(e)
         time.sleep(0.05)
 
-    if status_resp is None:
+    else:
+        # A responsive socket alone does not mean the requested game is ready.
         proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        finally:
+            if proc.stdin:
+                proc.stdin.close()
         raise TimeoutError(f"Timed out waiting for control socket {endpoint} ({last_err})")
 
     out = {
@@ -358,6 +369,11 @@ def cmd_start(args: argparse.Namespace) -> int:
         "log": str(log_path),
         "status": status_resp,
     }
+    return proc, out
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    _, out = start_session(args)
     print(json.dumps(out, indent=2))
     return 0
 
@@ -427,7 +443,7 @@ def cmd_rpc(args: argparse.Namespace, payload: dict) -> int:
     return 0 if resp.get("ok") else 1
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--session", default=argparse.SUPPRESS, help="Session name or directory (default: default)")
     common.add_argument("--timeout", type=float, default=argparse.SUPPRESS, help="RPC timeout in seconds (default: 30)")
@@ -510,10 +526,18 @@ def main() -> int:
     st_ctx = sub.add_parser("context", parents=[common], help="One-call snapshot: status, landscape, selection, viewports, living objects")
     st_ctx.add_argument("--limit", type=int, default=20, help="Max living objects to return (default: 20)")
 
+    st_info = sub.add_parser("script-info", parents=[common], help="Show linked sources, dependents and callback implementations")
+    st_info.add_argument("definition")
+    st_info.add_argument("--callback", default="", help="Show the active function followed by inherited implementations")
+    st_actions = sub.add_parser("check-actions", parents=[common], help="Check required ActMap callbacks on loaded definitions")
+    st_actions.add_argument("definition", nargs="?", default="", help="Limit validation to one definition ID")
+
     st_defs = sub.add_parser("defs", parents=[common], help="List loaded placeable object definitions (IDs, names, sizes)")
     st_defs.add_argument("filter", nargs="?", default="", help="Optional case-insensitive substring filter")
     st_defs.add_argument("--category", type=parse_category, help="Filter by category name (living, structure, vehicle, object, rule, ...) or bitmask")
-    st_defs.add_argument("--all", action="store_true", help="Include 0x0 library/rule/AI definitions")
+    visibility = st_defs.add_mutually_exclusive_group()
+    visibility.add_argument("--creator", action="store_true", help="List visible definitions in editor order with localized group paths")
+    visibility.add_argument("--all", action="store_true", help="Include 0x0 library/rule/AI definitions")
     st_defs.add_argument("--limit", type=int, default=50, help="Max definitions to return (default: 50)")
 
     st_mats = sub.add_parser("materials", parents=[common], help="List loaded landscape materials")
@@ -558,7 +582,11 @@ def main() -> int:
     st_log.add_argument("--source", choices=["all", "openclonk", "engine"], default="all")
     st_log.add_argument("--errors", action="store_true", help="Filter to ERROR/WARNING lines only")
 
-    args = p.parse_args()
+    return p
+
+
+def main() -> int:
+    args = build_parser().parse_args()
     try:
         if args.subcmd == "start":
             return cmd_start(args)
@@ -649,12 +677,18 @@ def main() -> int:
             return cmd_rpc(args, {"cmd": "selection"})
         if args.subcmd == "context":
             return cmd_rpc(args, {"cmd": "context", "limit": args.limit})
+        if args.subcmd == "script-info":
+            return cmd_rpc(args, {"cmd": "script_info", "definition": args.definition, "callback": args.callback})
+        if args.subcmd == "check-actions":
+            return cmd_rpc(args, {"cmd": "check_actions", "definition": args.definition})
         if args.subcmd == "defs":
             payload = {"cmd": "defs", "limit": args.limit}
             if args.filter:
                 payload["filter"] = args.filter
             if args.category is not None:
                 payload["category"] = args.category
+            if args.creator:
+                payload["creator"] = True
             if args.all:
                 payload["all"] = True
             return cmd_rpc(args, payload)

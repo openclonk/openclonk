@@ -22,14 +22,14 @@
 
 #include "graphics/C4FontLoaderCustomImages.h"
 #include "object/C4Id.h"
+#include "script/C4ScriptDefinitions.h"
 
-class C4DefList: public CStdFontCustomImages
+class C4DefList: public CStdFontCustomImages, public C4ScriptDefinitions
 {
 public:
 	C4DefList();
 	~C4DefList() override;
 public:
-	bool LoadFailure;
 	typedef std::map<C4ID, C4Def*> Table;
 	Table table;
 protected:
@@ -40,37 +40,25 @@ protected:
 public:
 	void Default();
 	void Clear();
-	int32_t Load(C4Group &hGroup,
-	             uint32_t dwLoadWhat, const char *szLanguage,
-	             C4SoundSystem *pSoundSystem = nullptr,
-	             bool fOverload = false,
-	             bool fSearchMessage = false, float fMinProgress=0.0f, float fMaxProgress=0.0f, bool fLoadSysGroups = true);
-	int32_t Load(const char *szFilename,
-	             uint32_t dwLoadWhat, const char *szLanguage,
-	             C4SoundSystem *pSoundSystem = nullptr,
-	             bool fOverload = false, float fMinProgress=0.0f, float fMaxProgress=0.0f);
 	C4Def *ID2Def(C4ID id);
-	C4Def *GetDef(int32_t Index);
+	C4Def *GetDef(int32_t Index) override;
 	std::vector<C4Def*> GetAllDefs(C4String *filter_property=nullptr) const;
 	C4Def *GetByPath(const char *szPath);
-	C4Def *GetByName(const std::string &);
-	int32_t GetDefCount();
-	int32_t GetIndex(C4ID id);
-	int32_t RemoveTemporary();
+	C4Def *GetByName(const std::string &) override;
+	int32_t GetDefCount() override;
 	int32_t CheckEngineVersion(int32_t ver1, int32_t ver2);
 	int32_t CheckRequireDef();
 	void Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor);
 	void Remove(C4Def *def);
-	bool Remove(C4ID id);
-	bool Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem = nullptr);
 	bool Add(C4Def *ndef, bool fOverload);
 	void BuildTable();
-	void ResetIncludeDependencies(); // resets all pointers into foreign definitions caused by include chains
-	void CallEveryDefinition();
-	void SortByPriority();
+	void ResetIncludeDependencies() override; // resets all pointers into foreign definitions caused by include chains
+	void CallEveryDefinition() override;
+	void SortByPriority() override;
 	void Synchronize();
 	void AppendAndIncludeSkeletons();
 	StdMeshSkeletonLoader& GetSkeletonLoader();
+	void SetLocalizedGroupFolderName(const std::string &path, std::string name);
 	const char *GetLocalizedGroupFolderName(const char *folder_path) const;
 
 	// callback from font renderer: get ID image

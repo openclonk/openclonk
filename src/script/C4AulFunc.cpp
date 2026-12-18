@@ -21,18 +21,19 @@
 
 C4AulFunc::C4AulFunc(C4PropListStatic * Parent, const char *pName):
 		Parent(Parent),
+		scriptEngine(C4AulScriptEngine::Active()),
 		Name(pName ? C4StringTable::Active().RegString(pName) : nullptr),
 		MapNext(nullptr)
 {
 	// add to global lookuptable with this name
 	if (GetName())
-		C4AulScriptEngine::Active().FuncLookUp.Add(this);
+		scriptEngine.FuncLookUp.Add(this);
 }
 
 C4AulFunc::~C4AulFunc()
 {
 	if (GetName())
-		C4AulScriptEngine::Active().FuncLookUp.Remove(this);
+		scriptEngine.FuncLookUp.Remove(this);
 }
 
 std::string C4AulFunc::GetFullName() const
@@ -69,7 +70,7 @@ bool C4AulFunc::CheckParTypes(const C4Value pPars[], bool fPassErrors) const {
 				throw e;
 			else
 			{
-				C4AulScriptEngine::Active().GetErrorHandler()->OnError(e.what());
+				scriptEngine.GetErrorHandler()->OnError(e.what());
 				return false;
 			}
 		}

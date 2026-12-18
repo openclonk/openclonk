@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "network/C4PuncherPacket.h"
 
 #include "network/C4Network2Address.h"

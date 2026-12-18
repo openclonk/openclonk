@@ -18,6 +18,9 @@
 #ifndef INC_C4DefGraphics
 #define INC_C4DefGraphics
 
+class C4GameObjects;
+class C4DefList;
+
 #include "graphics/C4Facet.h"
 #include "lib/C4InputValidation.h"
 #include "lib/StdMeshUpdate.h"
@@ -97,9 +100,9 @@ public:
 
 	bool LoadBitmap(C4Group &hGroup, const char *szFilenamePNG, const char *szOverlayPNG, const char *szNormal, bool fColorByOwner); // load specified graphics from group
 	bool LoadBitmaps(C4Group &hGroup, bool fColorByOwner); // load graphics from group
-	bool LoadMesh(C4Group &hGroup, const char* szFilename, StdMeshSkeletonLoader& loader);
+	bool LoadMesh(C4Group &hGroup, const char* szFilename, StdMeshSkeletonLoader& loader, class StdMeshMatManager &materials);
 	bool LoadSkeleton(C4Group &hGroup, const char* szFilename, StdMeshSkeletonLoader& loader);
-	bool Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fColorByOwner); // load graphics from group
+	bool Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, StdMeshMatManager &materials, bool fColorByOwner); // load graphics from group
 	C4DefGraphics *Get(const char *szGrpName); // get graphics by name
 	void Clear(); // clear fields; delete additional graphics
 	bool IsMesh() const { return Type == TYPE_Mesh; }
@@ -156,7 +159,7 @@ private:
 class C4DefGraphicsPtrBackup
 {
 public:
-	C4DefGraphicsPtrBackup();
+	C4DefGraphicsPtrBackup(StdMeshMatManager &materials, StdMeshSkeletonLoader &skeletons);
 	~C4DefGraphicsPtrBackup();
 
 	// Add a def graphics to the list of graphics to be updated.
@@ -171,6 +174,7 @@ public:
 private:
 	void UpdateMesh(StdMeshInstance* instance);
 
+	StdMeshMatManager &materials;
 	StdMeshMaterialUpdate MeshMaterialUpdate; // Backup of dead mesh materials
 	StdMeshAnimationUpdate MeshAnimationUpdate; // Backup of animation names in the animation tree
 
@@ -184,8 +188,9 @@ class C4DefGraphicsAdapt
 {
 protected:
 	C4DefGraphics *&pDefGraphics;
+	C4DefList &definitions;
 public:
-	C4DefGraphicsAdapt(C4DefGraphics *&pDefGraphics) : pDefGraphics(pDefGraphics) { }
+	C4DefGraphicsAdapt(C4DefGraphics *&pDefGraphics, C4DefList &definitions) : pDefGraphics(pDefGraphics), definitions(definitions) { }
 	void CompileFunc(StdCompiler *pComp);
 	// Default checking / setting
 	bool operator == (C4DefGraphics *pDef2) const { return pDefGraphics == pDef2; }
@@ -235,10 +240,10 @@ public:
 	C4GraphicsOverlay(); // std ctor
 	~C4GraphicsOverlay(); // dtor
 
-	void CompileFunc(StdCompiler *pComp);
+	void CompileFunc(StdCompiler *pComp, C4DefList &definitions);
 
 	// object pointer management
-	void DenumeratePointers();
+	void DenumeratePointers(const C4GameObjects &objects);
 
 	void SetAsBase(C4DefGraphics *pBaseGfx, uint32_t dwBMode) // set in MODE_Base
 	{ Set(MODE_Base, pBaseGfx, nullptr, dwBMode, nullptr); }
@@ -288,8 +293,9 @@ class C4GraphicsOverlayListAdapt
 {
 protected:
 	C4GraphicsOverlay *&pOverlay;
+	C4DefList &definitions;
 public:
-	C4GraphicsOverlayListAdapt(C4GraphicsOverlay *&pOverlay) : pOverlay(pOverlay) { }
+	C4GraphicsOverlayListAdapt(C4GraphicsOverlay *&pOverlay, C4DefList &definitions) : pOverlay(pOverlay), definitions(definitions) { }
 	void CompileFunc(StdCompiler *pComp);
 	// Default checking / setting
 	bool operator == (C4GraphicsOverlay *pDefault) const { return pOverlay == pDefault; }

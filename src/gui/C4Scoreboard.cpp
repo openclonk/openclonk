@@ -16,6 +16,7 @@
 // script-controlled InGame dialog to show player infos
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "gui/C4Scoreboard.h"
 

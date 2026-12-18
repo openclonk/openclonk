@@ -17,8 +17,10 @@
 // grouping elements and control base classes
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
 #include "game/C4Application.h"
 #include "gui/C4Gui.h"
+#include "gui/C4GuiDialogWindow.h"
 
 #include "graphics/C4Draw.h"
 #include "graphics/C4GraphicsResource.h"

@@ -18,6 +18,7 @@
 // see header for some additional information
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
@@ -333,20 +334,20 @@ bool C4PlayerInfo::SetSavegameResume(C4PlayerInfo *pSavegameInfo)
 	return true;
 }
 
-void C4PlayerInfo::SetJoined(int32_t iNumber)
+void C4PlayerInfo::SetJoined(int32_t iNumber, int32_t frame)
 {
 	// mark as joined in current frame
 	iInGameNumber = iNumber;
-	iInGameJoinFrame = C4Game::Active().FrameCounter;
+	iInGameJoinFrame = frame;
 	dwFlags |= PIF_Joined;
 }
 
-void C4PlayerInfo::SetRemoved()
+void C4PlayerInfo::SetRemoved(int32_t frame)
 {
 	// mark as removed - always marks as previously joined, too
 	dwFlags |= PIF_Joined | PIF_Removed;
 	// remember removal frame
-	iInGamePartFrame = C4Game::Active().FrameCounter;
+	iInGamePartFrame = frame;
 }
 
 bool C4PlayerInfo::LoadBigIcon(C4FacetSurface &fctTarget)
@@ -638,14 +639,14 @@ void C4PlayerInfoList::Clear()
 	iLastPlayerID = 0;
 }
 
-bool C4PlayerInfoList::DoLocalNonNetworkPlayerJoin(const char *szPlayerFile)
+bool C4PlayerInfoList::JoinLocalPlayer(const char *filename)
 {
-	// construct joining information
-	C4ClientPlayerInfos NewJoin(szPlayerFile, true);
-	// handle it
-	bool fSuccess = DoLocalNonNetworkPlayerInfoUpdate(&NewJoin);
-	// done
-	return fSuccess;
+	auto &network = C4Application::Instance().Network;
+	if (network.isEnabled()) return network.Players.JoinLocalPlayer(filename);
+	if (!ItemExists(filename)) return false;
+
+	C4ClientPlayerInfos join(filename, true);
+	return DoLocalNonNetworkPlayerInfoUpdate(&join);
 }
 
 bool C4PlayerInfoList::DoPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate)
@@ -804,6 +805,11 @@ C4ClientPlayerInfos *C4PlayerInfoList::AddInfo(std::unique_ptr<C4ClientPlayerInf
 		int32_t idTeam = pInfo->GetTeam();
 		if (idTeam) C4Game::Active().Teams.GetGenerateTeamByID(idTeam);
 	}
+	return MergeInfo(std::move(pNewClientInfo));
+}
+
+C4ClientPlayerInfos *C4PlayerInfoList::MergeInfo(std::unique_ptr<C4ClientPlayerInfos> pNewClientInfo)
+{
 	// add info for client; overwriting or appending to existing info if necessary
 	// try to find existing data of same client
 	int32_t iExistingIndex = GetInfoIndexByClientID(pNewClientInfo->GetClientID());
@@ -1533,7 +1539,7 @@ void C4PlayerInfoList::RemoveUnassociatedPlayers(C4PlayerInfoList &rSavegamePlay
 					LogF(LoadResStr("IDS_PRC_REMOVEPLR"), pInfo->GetName());
 				}
 			}
-			pInfo->SetRemoved();
+			pInfo->SetRemoved(C4Game::Active().Clock.FrameCounter);
 		}
 	}
 }

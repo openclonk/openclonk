@@ -15,8 +15,10 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "gui/C4Gui.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "network/C4Network2.h"
@@ -51,6 +53,28 @@
 #ifdef _MSC_VER
 #pragma warning (disable: 4355)
 #endif
+
+class C4VoteDialog : public C4GUI::MessageDialog
+{
+public:
+	C4VoteDialog(const char *szText, C4ControlVoteType eVoteType, int32_t iVoteData, bool fSurrender);
+
+private:
+	C4ControlVoteType eVoteType;
+	int32_t iVoteData;
+	bool fSurrender;
+
+public:
+	C4ControlVoteType getVoteType() const { return eVoteType; }
+	int32_t getVoteData() const { return iVoteData; }
+
+private:
+	bool OnEnter() override { UserClose(false); return true; } // the vote dialog defaults to "No" [MarkFra]
+	void OnClosed(bool fOK) override;
+
+	// true for dialogs that receive full keyboard and mouse input even in shared mode
+	bool IsExclusiveDialog() override { return true; }
+};
 
 // *** C4Network2Status
 
@@ -1542,7 +1566,7 @@ void C4Network2::HandleActivateReq(int32_t iTick, C4Network2Client *pByClient)
 	{
 		// make a guess how much the client lags.
 		int32_t iLagFrames = Clamp(pByClient->getMsgConn()->getPingTime() * C4Game::Active().FPS / 500, 0, 100);
-		if (iTick < C4Game::Active().FrameCounter - iLagFrames - C4NetMaxBehind4Activation)
+		if (iTick < C4Game::Active().Clock.FrameCounter - iLagFrames - C4NetMaxBehind4Activation)
 			return;
 	}
 	// activate him
@@ -2005,7 +2029,7 @@ void C4Network2::RequestActivate()
 		return;
 	}
 	// request
-	Clients.SendMsgToHost(MkC4NetIOPacket(PID_ClientActReq, C4PacketActivateReq(C4Game::Active().FrameCounter)));
+	Clients.SendMsgToHost(MkC4NetIOPacket(PID_ClientActReq, C4PacketActivateReq(C4Game::Active().Clock.FrameCounter)));
 	// store time
 	tLastActivateRequest = C4TimeMilliseconds::Now();
 }
@@ -2019,7 +2043,7 @@ void C4Network2::DeactivateInactiveClients()
 	// find clients to deactivate
 	for (C4Network2Client *pClient = Clients.GetNextClient(nullptr); pClient; pClient = Clients.GetNextClient(pClient))
 		if (!pClient->isLocal() && pClient->isActivated())
-			if (pClient->getLastActivity() + C4NetDeactivationDelay < C4Game::Active().FrameCounter)
+			if (pClient->getLastActivity() + C4NetDeactivationDelay < C4Game::Active().Clock.FrameCounter)
 				C4Application::Instance().Control.DoInput(CID_ClientUpdate, std::make_unique<C4ControlClientUpdate>(pClient->getID(), CUT_Activate, false), CDT_Sync);
 }
 

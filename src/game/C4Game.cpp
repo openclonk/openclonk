@@ -18,6 +18,8 @@
 /* Main class to run the game */
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4ViewProjection.h"
 #include "game/C4GameScript.h"
 #include "config/C4Config.h"
@@ -28,6 +30,7 @@
 #endif
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 
 #include "C4Version.h"
 #include "c4group/C4PackCache.h"
@@ -40,6 +43,7 @@
 #include "control/C4RoundResults.h"
 #include "editor/C4Console.h"
 #include "game/C4Application.h"
+#include "game/C4DefLoader.h"
 #include "game/C4FullScreen.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Viewport.h"
@@ -87,6 +91,7 @@
 #include "player/C4PlayerList.h"
 #include "player/C4RankSystem.h"
 #include "script/C4AulDebug.h"
+#include "platform/C4SoundSystem.h"
 #include "script/C4AulExec.h"
 #include "script/C4Effect.h"
 
@@ -115,38 +120,35 @@ C4Game::C4Game():
 		RoundResults(*pRoundResults),
 		ScenarioParameterDefs(*pScenarioParameterDefs),
 		Input(C4Application::Instance().Control.Input),
+		Presentation(*this, C4Application::Instance()),
+		PlayerHost(*this, C4Application::Instance()),
 		pMessageInput(std::make_unique<C4MessageInput>()),
-		pWeather(std::make_unique<C4Weather>()),
-		pMassMover(std::make_unique<C4MassMoverSet>()),
-		pPXS(std::make_unique<C4PXSSystem>()),
 		pParticles(std::make_unique<C4ParticleSystem>()),
-		pDefinitions(std::make_unique<C4DefList>()),
-		pMapScript(std::make_unique<C4MapScriptHost>()),
-		pMaterialMap(std::make_unique<C4MaterialMap>()),
-		pTextureMap(std::make_unique<C4TextureMap>()),
-		pLandscape(std::make_unique<C4Landscape>()),
-		pObjects(std::make_unique<C4GameObjects>()),
-		pPlayers(std::make_unique<C4PlayerList>()),
+		pSimulation(std::make_unique<C4Simulation>(Parameters, PlayerHost, C4S,
+		                                            C4Application::Instance().ScriptEngine,
+		                                            C4GameObjects::Lifecycle{
+		                                                Presentation, TransferZones,
+		                                                [this](C4Object *obj) { ClearPointers(obj); },
+		                                                [this](int x, int y) { CreateObject(C4ID::Bubble, nullptr, NO_OWNER, x, y); }})),
+		randomScope(pSimulation->RandomStream),
 		pMouseControl(std::make_unique<C4MouseControl>()),
 		MessageInput(*pMessageInput),
-		Weather(*pWeather),
-		MassMover(*pMassMover),
-		PXS(*pPXS),
 		Particles(*pParticles),
-		Definitions(*pDefinitions),
-		MapScript(*pMapScript),
-		MaterialMap(*pMaterialMap),
-		TextureMap(*pTextureMap),
-		Landscape(*pLandscape),
-		Objects(*pObjects),
-		Players(*pPlayers),
+		Simulation(*pSimulation),
+		Clock(Simulation.Clock),
+		Definitions(Simulation.Definitions),
+		MaterialMap(Simulation.MaterialMap),
+		TextureMap(Simulation.TextureMap),
+		Landscape(Simulation.Landscape),
+		Objects(Simulation.Objects),
+		Players(Simulation.Players),
 		MouseControl(*pMouseControl),
 		MultiMouse(*this),
 		KeyboardInput(C4KeyboardInput_Init()),
 		pSec1Timer(std::make_unique<C4GameSec1Timer>()),
 		GlobalSoundModifier(*pGlobalSoundModifier)
 {
-	MaterialMap.pPXS = &PXS;
+	MaterialMap.PlaySound = [](const char *name, int32_t x, int32_t y) { StartSoundEffectAt(name, x, y); };
 	Default();
 }
 
@@ -156,82 +158,15 @@ C4Game::~C4Game()
 	C4Startup::Unload();
 }
 
-bool C4Game::InitDefs()
+static C4DefLoader MakeDefLoader(C4Game &game)
 {
-	int32_t def_count = 0;
-	Log(LoadResStr("IDS_PRC_INITDEFS"));
-	// Weight progress across definition packs by their top-level .ocd entry count
-	// (e.g. Objects.ocd gets ~44% instead of the same slice as a 1-def overload).
-	struct WeightedDefRes
-	{
-		C4GameRes *res;
-		int weight;
-	};
-	std::vector<WeightedDefRes> def_packs;
-	int total_weight = 0;
-	for (C4GameRes *def = Parameters.GameRes.iterRes(nullptr, NRT_Definitions); def; def = Parameters.GameRes.iterRes(def, NRT_Definitions))
-	{
-		int w = 1;
-		C4Group probe;
-		if (C4Application::Instance().Reloc.Open(probe, def->getFile()))
-		{
-			w = std::max<int>(1, static_cast<int>(probe.EntryCount(C4CFN_DefFiles)));
-		}
-		def_packs.push_back({def, w});
-		total_weight += w;
-	}
-	int scen_weight = std::max<int>(1, static_cast<int>(ScenarioFile.EntryCount(C4CFN_DefFiles)));
-	total_weight += scen_weight;
-
-	constexpr float kDefsStart = 12.0f;
-	constexpr float kDefsSpan = 46.0f; // 12% -> 58%
-	int acc_weight = 0;
-	// Load specified defs
-	for (const auto &pack : def_packs)
-	{
-		float min_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		acc_weight += pack.weight;
-		float max_progress = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-		def_count += Definitions.Load(pack.res->getFile(), C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem, true, min_progress, max_progress);
-
-		// Def load failure
-		if (Definitions.LoadFailure)
-		{
-			return false;
-		}
-	}
-
-	// Load for scenario file - ignore sys group here, because it has been loaded already
-	float scen_min = kDefsStart + (kDefsSpan * static_cast<float>(acc_weight)) / static_cast<float>(total_weight);
-	def_count += Definitions.Load(ScenarioFile, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem, true, true, scen_min, kDefsStart + kDefsSpan, false);
-
-	// Absolutely no defs: we don't like that
-	if (!def_count)
-	{
-		LogFatal(LoadResStr("IDS_PRC_NODEFS"));
-		return false;
-	}
-
-	// Check def engine version (should be done immediately on def load)
-	def_count = Definitions.CheckEngineVersion(C4XVER1, C4XVER2);
-	if (def_count > 0)
-	{
-		LogF(LoadResStr("IDS_PRC_DEFSINVC4X"),def_count);
-	}
-
-	// Check for unmet requirements
-	Definitions.CheckRequireDef();
-
-	// build quick access table
-	Definitions.BuildTable();
-
-	// handle skeleton appends and includes
-	Definitions.AppendAndIncludeSkeletons();
-
-	// Done
-	return true;
+	auto &app = C4Application::Instance();
+	auto &config = C4Config::Active();
+	return {game, app.Reloc, {app.Languages, config.General.LanguageEx, app.SoundSystem,
+	                         app.GraphicsSystem.MeshMaterialManager, app.GraphicsResource.Files,
+	                         config, app.ScriptEngine, app.Strings, game.C4S.Definitions.SkipDefs,
+	                         game.pFileMonitor.get(), C4ImagePreloader::GetActive()}};
 }
-
 
 bool C4Game::OpenScenario()
 {
@@ -257,7 +192,8 @@ bool C4Game::OpenScenario()
 	LogF(LoadResStr("IDS_PRC_LOADC4S"),ScenarioFilename.c_str());
 
 	// get parent folder, if it's ocf
-	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), C4Application::Instance().Reloc);
+	const auto openGroup = [](C4Group &group, const char *path) { return C4Application::Instance().Reloc.Open(group, path); };
+	pParentGroup = GroupSet.RegisterParentFolders(ScenarioFilename.c_str(), openGroup);
 
 	// open scenario
 	if (pParentGroup)
@@ -302,7 +238,7 @@ bool C4Game::OpenScenario()
 	// Add scenario origin to group set
 	if (!C4S.Head.Origin.empty() && !ItemIdentical(C4S.Head.Origin.c_str(), ScenarioFilename.c_str()))
 	{
-		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), C4Application::Instance().Reloc);
+		GroupSet.RegisterParentFolders(C4S.Head.Origin.c_str(), openGroup);
 	}
 
 	// Scenario definition preset
@@ -456,7 +392,7 @@ bool C4Game::PreInit()
 
 bool C4Game::Init()
 {
-	C4ValueNumbers numbers;
+	C4ValueNumbers numbers(Simulation.Scripts.NumberedPropLists);
 	IsRunning = false;
 
 	InitProgress = 0;
@@ -670,7 +606,7 @@ bool C4Game::Init()
 	else
 	{
 		// - would kill DebugRec-sync for runtime debugrec starts
-		C4DebugRecOff DBGRECOFF(!!C4S.Head.SaveGame);
+		C4DebugRecOff DBGRECOFF(Simulation.Trace, !!C4S.Head.SaveGame);
 		SyncClearance();
 		Synchronize(false);
 	}
@@ -810,6 +746,13 @@ void C4Game::Clear()
 #endif
 	// notify editor
 	C4Application::Instance().Console.CloseGame();
+#ifdef WITH_QT_EDITOR
+	// Qt can release the viewport context after painting. The landscape and
+	// other game resources still need a current context to delete GL objects.
+	auto &app = C4Application::Instance();
+	if (app.isEditor && app.pDraw && app.pDraw->Active)
+		app.pDraw->EnsureMainContextSelected();
+#endif
 
 	// Clear the particles before cleaning up the objects.
 	Particles.Clear();
@@ -824,12 +767,11 @@ void C4Game::Clear()
 	C4Application::Instance().pGUI->Clear();
 
 	// Clear landscape
-	Weather.Clear();
 	Landscape.Clear();
-	PXS.Clear();
+	Simulation.PXS.Clear();
 	MaterialMap.Clear();
 	TextureMap.Clear(); // texture map *MUST* be cleared after the materials, because of the patterns!
-	PathFinder.Clear();
+	Objects.PathFinder.Clear();
 	TransferZones.Clear();
 
 	Messages.Clear();
@@ -838,15 +780,15 @@ void C4Game::Clear()
 	C4Application::Instance().SoundSystem.Modifiers.Clear(); // free some prop list pointers
 
 	// Clear script engine
-	MapScript.Clear();
+	Simulation.MapScript.Clear();
 	Definitions.Clear();
-	C4AulScriptEngine::Active().GameScript.Clear();
-	C4PropListNumbered::ClearShelve(); // may be nonempty if there was a fatal error during section load
-	C4AulScriptEngine::Active().Clear();
+	Simulation.Scripts.GameScript.Clear();
+	Simulation.Scripts.NumberedPropLists.ClearShelve(); // may be nonempty if there was a fatal error during section load
+	Simulation.Scripts.Clear();
 	pScenarioObjectsScript = nullptr;
 
 	// delete any remaining prop lists and cyclic arrays from circular chains
-	C4PropListNumbered::ClearNumberedPropLists(); 
+	Simulation.Scripts.NumberedPropLists.ClearNumberedPropLists();
 	C4PropListScript::ClearScriptPropLists();
 	C4PropListScript::CollectCycles();
 
@@ -897,7 +839,7 @@ void C4Game::Clear()
 	fPreinited = false;
 	PreLobbyInit = false;
 	PreLobbyChangedLoader = false;
-	C4PropListNumbered::ResetEnumerationIndex();
+	Simulation.Scripts.NumberedPropLists.ResetEnumerationIndex();
 
 	// FIXME: remove this
 	Default();
@@ -949,160 +891,6 @@ void C4Game::CloseStartupForGame()
 			LogFatal(LoadResStr("IDS_ERR_NOKEYBOARD"));
 		}
 	}
-}
-
-bool C4Game::GameOverCheck()
-{
-	// Only every 35 ticks
-	if (C4Game::Active().iTick35)
-	{
-		return false;
-	}
-
-	// do not GameOver in replay
-	if (C4Application::Instance().Control.isReplay())
-	{
-		return false;
-	}
-
-	// All players eliminated: game over
-	bool all_players_eliminated = false;
-	if (!Players.GetCountNotEliminated())
-	{
-		all_players_eliminated = true;
-	}
-
-	// Message
-	if (all_players_eliminated)
-	{
-		DoGameOver();
-	}
-
-	return GameOver;
-}
-
-C4ST_NEW(ControlRcvStat,    "C4Game::Execute ReceiveControl")
-C4ST_NEW(ControlStat,       "C4Game::Execute ExecuteControl")
-C4ST_NEW(ExecObjectsStat,   "C4Game::Execute ExecObjects")
-C4ST_NEW(GEStats,           "C4Game::Execute pGlobalEffects->Execute")
-C4ST_NEW(PXSStat,           "C4Game::Execute PXS.Execute")
-C4ST_NEW(DynPartStat,       "C4Game::Execute Particles.Execute")
-C4ST_NEW(MassMoverStat,     "C4Game::Execute MassMover.Execute")
-C4ST_NEW(WeatherStat,       "C4Game::Execute Weather.Execute")
-C4ST_NEW(PlayersStat,       "C4Game::Execute Players.Execute")
-C4ST_NEW(LandscapeStat,     "C4Game::Execute Landscape.Execute")
-C4ST_NEW(MusicSystemStat,   "C4Game::Execute MusicSystem.Execute")
-C4ST_NEW(MessagesStat,      "C4Game::Execute Messages.Execute")
-
-#define EXEC_S(Expressions, Stat) \
-  { C4ST_START(Stat) Expressions C4ST_STOP(Stat) }
-
-#define EXEC_S_DR(Expressions, Stat, DebugRecName) { if (C4Config::Active().General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); EXEC_S(Expressions, Stat) }
-#define EXEC_DR(Expressions, DebugRecName) { if (C4Config::Active().General.DebugRec) AddDbgRec(RCT_Block, DebugRecName, 6); Expressions }
-
-bool C4Game::Execute() // Returns true if the game is over
-{
-	// Let's go
-	GameGo = true;
-
-	// Network
-	C4Application::Instance().Network.Execute();
-
-	// Prepare control
-	bool control_prepared;
-	EXEC_S(     control_prepared = C4Application::Instance().Control.Prepare();     , ControlStat )
-	if (!control_prepared)
-	{
-		return false; // not ready yet: wait
-	}
-
-	// Halt
-	if (HaltCount || MultiMouse.PausesGame())
-	{
-		return false;
-	}
-
-	// Snapshot render-only previous tick positions before any simulation mutations this tick
-	PrepareRenderInterpolation();
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		Landscape.DoRelights();
-	}
-
-	// Execute the control
-	C4Application::Instance().Control.Execute();
-	if (!IsRunning)
-	{
-		return false;
-	}
-	MultiMouse.TryStart();
-	if (MultiMouse.PausesGame()) return false;
-
-	// Ticks
-	EXEC_DR(    Ticks();                                                , "Ticks")
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		// debugrec
-		AddDbgRec(RCT_DbgFrame, &FrameCounter, sizeof(int32_t));
-	}
-
-	// allow the particle system to execute the next frame BEFORE the other game stuff is calculated since it will run in parallel to the main thread
-	Particles.CalculateNextStep();
-
-	// Game
-
-	EXEC_S(     ExecObjects();                    , ExecObjectsStat )
-	EXEC_S_DR(  C4Effect::Execute(&C4AulScriptEngine::Active().pGlobalEffects);
-	            C4Effect::Execute(&C4AulScriptEngine::Active().GameScript.pScenarioEffects);
-	                                              , GEStats             , "GEEx\0");
-	EXEC_S_DR(  PXS.Execute();                    , PXSStat             , "PXSEx")
-	EXEC_S_DR(  MassMover.Execute();              , MassMoverStat       , "MMvEx")
-	EXEC_S_DR(  Weather.Execute();                , WeatherStat         , "WtrEx")
-	EXEC_S_DR(  Landscape.Execute();              , LandscapeStat       , "LdsEx")
-	EXEC_S_DR(  Players.Execute();                , PlayersStat         , "PlrEx")
-	EXEC_S_DR(  Messages.Execute();             , MessagesStat        , "MsgEx")
-
-	EXEC_DR(    if (MultiMouse.OwnsGameplay()) MultiMouse.Execute(); else MouseControl.Execute(); , "Input")
-
-	EXEC_DR(    GameOverCheck();                                        , "Misc\0")
-
-	C4Application::Instance().Control.DoSyncCheck();
-
-	// Evaluation; Game over dlg
-	if (GameOver)
-	{
-		if (!Evaluated)
-		{
-			Evaluate();
-		}
-		if (!GameOverDlgShown)
-		{
-			ShowGameOverDlg();
-		}
-	}
-
-	// show stat each 1000 ticks
-	if (!(FrameCounter % 1000))
-	{
-		C4ST_SHOWPARTSTAT(FrameCounter)
-		C4ST_RESETPART
-	}
-
-	// Periodically reclaim unreachable circular references among script proplists and arrays
-	if (!(FrameCounter % 1024))
-	{
-		C4PropListScript::CollectCycles();
-	}
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "eGame", 6);
-		Landscape.DoRelights();
-	}
-
-	return true;
 }
 
 void C4Game::InitFullscreenComponents(bool is_running)
@@ -1241,7 +1029,7 @@ bool C4Game::InitMaterialTexture()
 	TextureMap.Init();
 
 	// Cross map mats (after texture init, because Material-Texture-combinations are used)
-	if (!MaterialMap.CrossMapMaterials(C4S.Landscape.Material.c_str()))
+	if (!MaterialMap.CrossMapMaterials(TextureMap, C4S.Landscape.Material.c_str()))
 	{
 		return false;
 	}
@@ -1252,48 +1040,22 @@ bool C4Game::InitMaterialTexture()
 	return true;
 }
 
-void C4Game::ClearObjectPtrs(C4Object *to_obj)
+void C4Game::ClearPointers(C4Object *obj)
 {
-	// May not call Objects.ClearPointers() because that would
-	// remove pObj from primary list and pObj is to be kept
-	// until CheckObjectRemoval().
-	for (C4Object *obj : Objects)
-	{
-		obj->ClearPointers(to_obj);
-	}
-	// check in inactive objects as well
-	for (C4Object *obj : Objects.InactiveObjects)
-	{
-		obj->ClearPointers(to_obj);
-	}
-}
-
-void C4Game::ClearPointers(C4Object * obj)
-{
-	C4AulScriptEngine::Active().AulExec.ClearPointers(obj);
-	Objects.ForeObjects.ClearPointers(obj);
-	Messages.ClearPointers(obj);
-	ClearObjectPtrs(obj);
-	C4Application::Instance().SoundSystem.ClearPointers(obj);
+	auto &app = C4Application::Instance();
+	auto &scripts = Simulation.Scripts;
+	scripts.AulExec.ClearPointers(obj);
+	Objects.ClearObjectReferences(obj);
+	app.SoundSystem.ClearPointers(obj);
 	Players.ClearPointers(obj);
-	C4Application::Instance().Viewports.ClearPointers(obj);
 	MessageInput.ClearPointers(obj);
-	C4Application::Instance().Console.ClearPointers(obj);
+	app.Console.ClearPointers(obj);
 	MouseControl.ClearPointers(obj);
 	MultiMouse.ClearPointers(obj);
-	if (ScriptGuiRoot)
-	{
-		ScriptGuiRoot->ClearPointers(obj);
-	}
+	if (ScriptGuiRoot) ScriptGuiRoot->ClearPointers(obj);
 	TransferZones.ClearPointers(obj);
-	if (C4AulScriptEngine::Active().pGlobalEffects)
-	{
-		C4AulScriptEngine::Active().pGlobalEffects->ClearPointers(obj);
-	}
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
-	{
-		C4AulScriptEngine::Active().GameScript.pScenarioEffects->ClearPointers(obj);
-	}
+	if (scripts.pGlobalEffects) scripts.pGlobalEffects->ClearPointers(obj);
+	if (scripts.GameScript.pScenarioEffects) scripts.GameScript.pScenarioEffects->ClearPointers(obj);
 	Landscape.ClearPointers(obj);
 }
 
@@ -1407,73 +1169,11 @@ bool C4Game::HasSharedKeyboard() const
 }
 
 
-C4Object* C4Game::NewObject( C4PropList *def, C4Object *creator,
-                             int32_t owner, C4ObjectInfo *info,
-                             int32_t x, int32_t y, int32_t r,
-                             C4Real xdir, C4Real ydir, C4Real rdir,
-                             int32_t con, int32_t controller, bool grow_from_center)
-{
-	// Safety
-	if (!def)
-	{
-		return nullptr;
-	}
-	if (C4Config::Active().General.DebugRec)
-	{
-		C4RCCreateObj rect;
-		memset(&rect, '\0', sizeof(rect));
-		std::string_view(def->GetName()).copy(rect.id, sizeof(rect.id)); // binary record: keep the char array
-		rect.oei = C4PropListNumbered::GetEnumerationIndex() + 1;
-		rect.x = x;
-		rect.y = y;
-		rect.ownr = owner;
-		AddDbgRec(RCT_CrObj, &rect, sizeof(rect));
-	}
-
-	// Create object
-	C4Object *obj;
-	if (!(obj = new C4Object))
-	{
-		return nullptr;
-	}
-
-	// Initialize object
-	obj->Init( def, creator, owner, info, x, y, r, xdir, ydir, rdir, controller );
-
-	// Add to object list
-	if (!Objects.Add(obj))
-	{
-		delete obj;
-		return nullptr;
-	}
-
-	// ---- From now on, object is ready to be used in scripts!
-	// Construction callback
-	C4AulParSet pars(creator);
-	obj->Call(PSF_Construction, &pars);
-
-	// AssignRemoval called? (Con 0)
-	if (!obj->Status)
-	{
-		return nullptr;
-	}
-	// Do initial con (grow)
-	obj->DoCon(con, grow_from_center);
-	// AssignRemoval called? (Con 0)
-	if (!obj->Status)
-	{
-		return nullptr;
-	}
-	// Success
-	return obj;
-}
-
 void C4Game::DeleteObjects(bool delete_inactive)
 {
-	// del any objects
 	Objects.DeleteObjects(delete_inactive);
-	// reset resort flag
-	fResortAnyObject = false;
+	// Only reset on teardown. Loading clears the lists after reading ResortAnyObj.
+	Objects.ResortPending = false;
 }
 
 C4Object* C4Game::CreateObject(C4ID id, C4Object *creator, int32_t owner,
@@ -1488,7 +1188,7 @@ C4Object* C4Game::CreateObject(C4ID id, C4Object *creator, int32_t owner,
 		return nullptr;
 	}
 	// Create object
-	return NewObject(def, creator,
+	return Simulation.NewObject(def, creator,
 	                 owner, nullptr,
 	                 x, y, r,
 	                 xdir, ydir, rdir,
@@ -1499,13 +1199,7 @@ C4Object* C4Game::CreateObject(C4PropList * proplist, C4Object *creator, int32_t
                                int32_t x, int32_t y, int32_t r, bool grow_from_center, 
 							   C4Real xdir, C4Real ydir, C4Real rdir, int32_t controller)
 {
-	// check Definition
-	if (!proplist || !proplist->GetDef())
-	{
-		return nullptr;
-	}
-	// Create object
-	return NewObject(proplist, creator,
+	return Simulation.NewObject(proplist, creator,
 	                 owner, nullptr,
 	                 x, y,r,
 	                 xdir, ydir, rdir,
@@ -1527,7 +1221,7 @@ C4Object* C4Game::CreateInfoObject(C4ObjectInfo *info, int32_t owner,
 		return nullptr;
 	}
 	// Create object
-	return NewObject( def, nullptr,
+	return Simulation.NewObject( def, nullptr,
 	                  owner, info,
 	                  x, y, 0,
 	                  Fix0, Fix0, Fix0,
@@ -1571,7 +1265,7 @@ C4Object* C4Game::CreateObjectConstruction(C4PropList * proplist,
 
 	// Create object
 	C4Object *obj;
-	if (!(obj = NewObject(proplist, creator,
+	if (!(obj = Simulation.NewObject(proplist, creator,
 	                     owner, nullptr,
 	                     center_x, bottom_y, 0,
 	                     Fix0, Fix0, Fix0,
@@ -1798,102 +1492,14 @@ int32_t C4Game::ObjectCount(C4ID id)
 	return count;
 }
 
-// Deletes removal-assigned data from list.
-// Pointer clearance is done by AssignRemoval.
-
-void C4Game::ObjectRemovalCheck() // Every ::Game.iTick255 by ExecObjects
-{
-	for (C4Object *obj : Objects)
-	{
-		if (!obj->Status && (obj->RemovalDelay == 0))
-		{
-			Objects.Remove(obj);
-			delete obj;
-		}
-	}
-}
-
-void C4Game::PrepareRenderInterpolation()
-{
-	// Render-only snapshot; never affects simulation state, serialization, or network sync.
-	for (C4Object *obj : Objects)
-	{
-		if (obj && obj->Status)
-		{
-			obj->SaveRenderInterpolationState();
-		}
-	}
-	for (C4Player *plr = Players.First; plr; plr = plr->Next)
-	{
-		plr->SaveRenderInterpolationState();
-	}
-}
-
-void C4Game::ExecObjects() // Every Tick1 by Execute
-{
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjEx", 6);
-	}
-
-	// Execute objects - reverse order to ensure
-	for (C4Object *obj : Objects.reverse())
-	{
-		if (obj)
-		{
-			if (obj->Status)
-			{
-				// Execute object
-				obj->Execute();
-			}
-			// Status reset: process removal delay
-			else if (obj->RemovalDelay > 0)
-			{
-				obj->RemovalDelay--;
-			}
-		}
-	}
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjCC", 6);
-	}
-
-	// Cross check objects
-	Objects.CrossCheck();
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjRs", 6);
-	}
-
-	// Resort
-	if (fResortAnyObject)
-	{
-		fResortAnyObject = false;
-		Objects.ResortUnsorted();
-	}
-
-	if (C4Config::Active().General.DebugRec)
-	{
-		AddDbgRec(RCT_Block, "ObjRm", 6);
-	}
-
-	// Removal
-	if (!C4Game::Active().iTick255)
-	{
-		ObjectRemovalCheck();
-	}
-}
-
-C4ID DefFileGetID(const char *filename)
+static C4ID DefFileGetID(const char *filename, C4AulScriptEngine &engine)
 {
 	C4Group group;
 	if (!group.Open(filename))
 	{
 		return C4ID::None;
 	}
-	C4Def DefCore;
+	C4Def DefCore(engine);
 	if (!DefCore.LoadDefCore(group))
 	{
 		group.Close();
@@ -1911,11 +1517,11 @@ bool C4Game::DropFile(const char *filename, float x, float y)
 	if (SEqualNoCase(GetExtension(filename), "ocd"))
 	{
 		// Get id from file
-		if ((id = DefFileGetID(filename)))
+		if ((id = DefFileGetID(filename, C4Application::Instance().ScriptEngine)))
 		{
 			// Get loaded def or try to load def from file
 			if ((def = C4Id2Def(id))
-			 || (Definitions.Load(filename, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(),&C4Application::Instance().SoundSystem) && (def = C4Id2Def(id))) )
+			 || (MakeDefLoader(*this).LoadDropped(filename) && (def = C4Id2Def(id))) )
 			{
 				return DropDef(id, x, y);
 			}
@@ -1990,7 +1596,7 @@ void C4Game::Default()
 {
 	PointersDenumerated = false;
 	IsRunning = false;
-	FrameCounter = 0;
+	Simulation.Clock = {};
 	GameOver = GameOverDlgShown = InitialPlayersJoined = false;
 	ScenarioFilename.clear();
 	PlayerFilenames.clear();
@@ -2012,31 +1618,29 @@ void C4Game::Default()
 	fScriptCreatedObjects = false;
 	fLobby = fObserve = false;
 	iLobbyTimeout = 0;
-	iTick2 = iTick3 = iTick5 = iTick10 = iTick35 = iTick255 = iTick1000 = 0;
 	FullSpeed = false;
 	FrameSkip = 1; DoSkipFrame = false;
 	Definitions.Default();
 	MaterialMap.Default();
 	Objects.Default();
 	Players.Default();
-	Weather.Default();
+	Simulation.Weather.Default();
 	Landscape.Default();
 	DefaultRanks.Default();
-	MassMover.Default();
-	PXS.Default();
+	Simulation.MassMover.Default();
+	Simulation.PXS.Default();
 	C4Application::Instance().GraphicsSystem.Default();
 	C4S.Default();
 	Messages.Default();
 	MessageInput.Default();
 	MouseControl.Default();
-	PathFinder.Default();
+	Objects.PathFinder.Default();
 	TransferZones.Default();
 	GroupSet.Default();
 	pParentGroup = nullptr;
 	ScenarioSections.clear();
 	pCurrentScenarioSection = nullptr;
 	CurrentScenarioSection.clear();
-	fResortAnyObject = false;
 	pNetworkStatistics.reset();
 	C4Application::Instance().MusicSystem.ClearGame();
 	DebugPort = 0;
@@ -2067,10 +1671,9 @@ void C4Game::Evaluate()
 		C4Application::Instance().Network.LeagueGameEvaluate(RecordName.c_str(), RecordSHA);
 	}
 
-	// Players
-	// saving local players only, because remote players will probably not rejoin after evaluation anyway)
+	// Evaluate everyone before writing local profiles.
 	Players.Evaluate();
-	Players.Save(true);
+	if (!C4S.Head.Replay) Players.SaveLocalPlayers();
 
 	// Round results
 	RoundResults.EvaluateGame();
@@ -2230,69 +1833,32 @@ void C4Game::DrawCrewOverheadText(C4TargetFacet &cgo, int32_t player_nr, const C
 	C4Application::Instance().pDraw->SetZoom(r);
 }
 
-void C4Game::Ticks()
-{
-	// Frames
-	FrameCounter++; GameGo = FullSpeed;
-	// Ticks
-	if (++iTick2 == 2)       iTick2 = 0;
-	if (++iTick3 == 3)       iTick3 = 0;
-	if (++iTick5 == 5)       iTick5 = 0;
-	if (++iTick10 == 10)     iTick10 = 0;
-	if (++iTick35 == 35)     iTick35 = 0;
-	if (++iTick255 == 255)   iTick255 = 0;
-	if (++iTick1000 == 1000) iTick1000 = 0;
-
-	// FPS / time
-	cFPS++;
-	TimeGo = true;
-
-	// Frame skip
-	if (FrameCounter % FrameSkip)
-	{
-		DoSkipFrame = true;
-	}
-
-	// Control
-	C4Application::Instance().Control.Ticks();
-
-	// Full speed
-	if (GameGo)
-	{
-		C4Application::Instance().NextTick(); // short-circuit the timer
-	}
-	// statistics
-	if (pNetworkStatistics)
-	{
-		pNetworkStatistics->ExecuteFrame();
-	}
-}
-
 void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4ValueNumbers * numbers)
 {
 	if (settings.init_mode == IM_Normal && settings.fExact)
 	{
 		compiler->Name("Game");
+		auto &clock = Simulation.Clock;
 		compiler->Value(mkNamingAdapt(Time,                  "Time",                  0));
-		compiler->Value(mkNamingAdapt(FrameCounter,          "Frame",                 0));
+		compiler->Value(mkNamingAdapt(clock.FrameCounter,    "Frame",                 0));
 		if (settings.fSync)
 		{
 			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.ControlTick,   "ControlTick",           0));
 			compiler->Value(mkNamingAdapt(C4Application::Instance().Control.SyncRate,      "SyncRate",              C4SyncCheckRate));
 		}
-		compiler->Value(mkNamingAdapt(iTick2,                "Tick2",                 0));
-		compiler->Value(mkNamingAdapt(iTick3,                "Tick3",                 0));
-		compiler->Value(mkNamingAdapt(iTick5,                "Tick5",                 0));
-		compiler->Value(mkNamingAdapt(iTick10,               "Tick10",                0));
-		compiler->Value(mkNamingAdapt(iTick35,               "Tick35",                0));
-		compiler->Value(mkNamingAdapt(iTick255,              "Tick255",               0));
-		compiler->Value(mkNamingAdapt(iTick1000,             "Tick1000",              0));
+		compiler->Value(mkNamingAdapt(clock.iTick2,          "Tick2",                 0));
+		compiler->Value(mkNamingAdapt(clock.iTick3,          "Tick3",                 0));
+		compiler->Value(mkNamingAdapt(clock.iTick5,          "Tick5",                 0));
+		compiler->Value(mkNamingAdapt(clock.iTick10,         "Tick10",                0));
+		compiler->Value(mkNamingAdapt(clock.iTick35,         "Tick35",                0));
+		compiler->Value(mkNamingAdapt(clock.iTick255,        "Tick255",               0));
+		compiler->Value(mkNamingAdapt(clock.iTick1000,       "Tick1000",              0));
 		compiler->Value(mkNamingAdapt(InitialPlayersJoined,  "InitialPlayersJoined", false));
 		compiler->Value(mkNamingAdapt(StartupPlayerCount,    "StartupPlayerCount",    0));
 		compiler->Value(mkNamingAdapt(StartupTeamCount,      "StartupTeamCount",      0));
-		compiler->Value(mkNamingAdapt(C4PropListNumbered::EnumerationIndex,"ObjectEnumerationIndex",0));
+		compiler->Value(mkNamingAdapt(Simulation.Scripts.NumberedPropLists.EnumerationIndex,"ObjectEnumerationIndex",0));
 		compiler->Value(mkNamingAdapt(mkParAdapt(CurrentScenarioSection, StdCompiler::RCT_All), "CurrentScenarioSection", ""));
-		compiler->Value(mkNamingAdapt(fResortAnyObject,      "ResortAnyObj",          false));
+		compiler->Value(mkNamingAdapt(Objects.ResortPending, "ResortAnyObj",          false));
 		compiler->Value(mkNamingAdapt(mkParAdapt(GlobalSoundModifier, numbers),   "GlobalSoundModifier", C4Value()));
 		compiler->Value(mkNamingAdapt(NextMission,           "NextMission",           std::string()));
 		compiler->Value(mkNamingAdapt(NextMissionText,       "NextMissionText",       std::string()));
@@ -2310,7 +1876,7 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 
 	if (settings.fExact)
 	{
-		compiler->Value(mkNamingAdapt(Weather, "Weather"));
+		compiler->Value(mkNamingAdapt(Simulation.Weather, "Weather"));
 		compiler->Value(mkNamingAdapt(Landscape, "Landscape"));
 		compiler->Value(mkNamingAdapt(Landscape.GetSky(), "Sky"));
 
@@ -2359,12 +1925,12 @@ void C4Game::CompileFunc(StdCompiler *compiler, CompileSettings settings, C4Valu
 	// Numbers will be re-acquired in C4GameObjects::PostLoad
 	if (settings.init_mode == IM_Section)
 	{
-		C4PropListNumbered::ShelveNumberedPropLists();
+		Simulation.Scripts.NumberedPropLists.ShelveNumberedPropLists();
 	}
 
 	compiler->Value(mkParAdapt(Objects, !settings.fExact, numbers));
 
-	compiler->Value(mkNamingAdapt(mkParAdapt(C4AulScriptEngine::Active(), settings.init_mode == IM_Section, numbers), "Script"));
+	compiler->Value(mkNamingAdapt(mkParAdapt(Simulation.Scripts, settings.init_mode == IM_Section, numbers), "Script"));
 }
 
 bool C4Game::CompileRuntimeData(C4Group &group, InitMode init_mode, bool exact, bool sync, C4ValueNumbers * numbers)
@@ -2417,9 +1983,9 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 		group.Delete(C4CFN_Game);
 
 		// Save objects to file using system scripts
-		int32_t objects_file_handle = C4AulScriptEngine::Active().CreateUserFile();
+		int32_t objects_file_handle = Simulation.Scripts.CreateUserFile();
 		C4AulParSet pars(objects_file_handle);
-		C4Value result_c4v(C4AulScriptEngine::Active().GetPropList()->Call(PSF_SaveScenarioObjects, &pars));
+		C4Value result_c4v(Simulation.Scripts.GetPropList()->Call(PSF_SaveScenarioObjects, &pars));
 		bool result = !!result_c4v;
 		if (result_c4v.GetType() == C4V_Nil)
 		{
@@ -2431,7 +1997,7 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 		else
 		{
 			// Function completed successfully (returning true or false)
-			C4AulUserFile *file = C4AulScriptEngine::Active().GetUserFile(objects_file_handle);
+			C4AulUserFile *file = Simulation.Scripts.GetUserFile(objects_file_handle);
 			if (!result || !file || !file->GetFileLength())
 			{
 				// Nothing written? Then we don't have objects.
@@ -2446,7 +2012,7 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 				result = group.Add(C4CFN_ScenarioObjectsScript, data, false, true);
 			}
 		}
-		C4AulScriptEngine::Active().CloseUserFile(objects_file_handle);
+		Simulation.Scripts.CloseUserFile(objects_file_handle);
 		return result;
 	}
 }
@@ -2454,7 +2020,7 @@ bool C4Game::SaveData(C4Group &group, bool save_section, bool save_exact, bool s
 bool C4Game::SaveGameTitle(C4Group &group)
 {
 	// Game not running
-	if (!FrameCounter)
+	if (!Clock.FrameCounter)
 	{
 		StdBuf bytes;
 		size_t size;
@@ -2675,11 +2241,6 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	return true;
 }
 
-bool LandscapeFree(int32_t x, int32_t y)
-{
-	return C4Game::Active().Landscape.IsInsideAndNotSolid(x, y);
-}
-
 static void FileMonitorCallback(const char * file, const char * extrafile)
 {
 	C4Game::Active().ReloadFile(file);
@@ -2703,7 +2264,7 @@ bool C4Game::ReloadFile(const char *filepath)
 		return ReloadDef(def->id);
 	}
 	// script?
-	if (C4AulScriptEngine::Active().ReloadScript(relative_path, C4Config::Active().General.LanguageEx.c_str()))
+	if (Simulation.Scripts.ReloadScript(relative_path, C4Config::Active().General.LanguageEx.c_str()))
 	{
 		ReLinkScriptEngine();
 	}
@@ -2721,9 +2282,6 @@ bool C4Game::ReloadDef(C4ID id)
 	// syncronize (close menus with dead surfaces, etc.)
 	// no need to sync back player files, though
 	Synchronize(false);
-
-	// SolidMasks might be updated
-	C4SolidMask::RemoveSolidMasks();
 
 	// reload def
 	C4Def *def = Definitions.ID2Def(id);
@@ -2748,38 +2306,37 @@ bool C4Game::ReloadDef(C4ID id)
 			C4PackCache::InvalidatePath(probe.GetFullName().c_str());
 	}
 
-	// Reload def
+	// Remove affected masks while their original bitmap is still available.
+	// Graphics updates may rebuild them or remove the objects during Reload.
+	for (auto *list : Objects.AllLists())
+		for (C4Object *obj : *list)
+			if (obj->Def == def) obj->pSolidMaskData.reset();
+
+	auto &console = C4Application::Instance().Console;
+	// Drop the editor preview before replacing the graphics it uses.
+	const bool wasCreator = console.EditCursor.GetCreatorDef() == def;
+	if (wasCreator) console.EditCursor.SetCreatorDef(nullptr);
 	bool reload_succeeded;
-	if (Definitions.Reload(def, C4D_Load_RX, C4Config::Active().General.LanguageEx.c_str(), &C4Application::Instance().SoundSystem))
+	if (MakeDefLoader(*this).Reload(*def))
 	{
 		// update script engine - this will also do include callbacks and Freeze() def
 		ReLinkScriptEngine();
-		// Success, update all concerned object faces
-		// may have been done by graphics-update already - but not for objects using graphics of another def
-		// better update everything :)
-		for (C4Object *obj : Objects)
-		{
-			if (obj->id == id)
-			{
-				obj->UpdateFace(true);
-			}
-		}
+		for (auto *list : Objects.AllLists())
+			for (C4Object *obj : *list)
+				if (obj->Status && obj->Def == def) obj->UpdateFace(true);
 		reload_succeeded = true;
 	}
 	else
 	{
-		// Failure, remove all objects of this type
-		for (C4Object *obj : Objects)
-		{
-			if (obj->id == id)
-			{
-				obj->AssignRemoval();
-			}
-		}
+		for (auto *list : Objects.AllLists())
+			for (C4Object *obj : *list)
+				if (obj->Status && obj->Def == def) obj->AssignRemoval();
 		// safety: If a removed def is being profiled, profiling must stop
 		C4AulProfiler::Abort();
 		// Kill def
 		Definitions.Remove(def);
+		// Recompile definition constants and includes after unregistering the script.
+		ReLinkScriptEngine();
 		// Log
 		Log("Reloading failure. All objects of this type removed.");
 		reload_succeeded = false;
@@ -2789,8 +2346,9 @@ bool C4Game::ReloadDef(C4ID id)
 	C4Application::Instance().GraphicsResource.CloseFiles();
 	// update game messages
 	Messages.UpdateDef(id);
-	// re-put removed SolidMasks
-	C4SolidMask::PutSolidMasks();
+	// The definition browser caches pointers and group paths across reloads.
+	console.RefreshDefinitions();
+	if (wasCreator && reload_succeeded) console.EditCursor.SetCreatorDef(def);
 	// done
 	return reload_succeeded;
 }
@@ -2913,21 +2471,22 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 		struct BulkScriptLoadGuard
 		{
 			bool active{true};
-			BulkScriptLoadGuard() { C4AulScriptEngine::Active().BeginBulkLoad(); }
+			C4AulScriptEngine &scripts;
+			explicit BulkScriptLoadGuard(C4AulScriptEngine &scripts) : scripts(scripts) { scripts.BeginBulkLoad(); }
 			void Finish()
 			{
 				if (active)
 				{
 					active = false;
-					C4AulScriptEngine::Active().EndBulkLoad();
+					scripts.EndBulkLoad();
 				}
 			}
 			~BulkScriptLoadGuard()
 			{
 				if (active)
-					C4AulScriptEngine::Active().CancelBulkLoad();
+					scripts.CancelBulkLoad();
 			}
-		} bulk_script_guard;
+		} bulk_script_guard{Simulation.Scripts};
 
 		// system scripts
 		if (!InitScriptEngine())
@@ -2982,16 +2541,16 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 
 		// Definitions
 		C4Application::Instance().GraphicsSystem.MessageBoard->FlushStartup();
-		if (!InitDefs())
+		if (!MakeDefLoader(*this).LoadScenario())
 		{
 			return false;
 		}
 		SetInitProgress(58);
 
 		// Scenario scripts (and local system.ocg)
-		C4AulScriptEngine::Active().GameScript.Load(ScenarioFile, C4CFN_Script, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		Simulation.Scripts.GameScript.Load(ScenarioFile, C4CFN_Script, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Map scripts
-		MapScript.Load(ScenarioFile, C4CFN_MapScript, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
+		Simulation.MapScript.Load(ScenarioFile, C4CFN_MapScript, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// Scenario objects
 		pScenarioObjectsScript->Load(ScenarioFile, C4CFN_ScenarioObjectsScript, C4Config::Active().General.LanguageEx.c_str(), &ScenarioLangStringTable);
 		// After defs to get overloading priority
@@ -3056,7 +2615,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	C4Application::Instance().SoundSystem.LoadEffects(group, nullptr, true);
 
 	// determine startup player and team count, which may be used for initial map generation
-	if (!FrameCounter)
+	if (!Clock.FrameCounter)
 	{
 		StartupPlayerCount = PlayerInfos.GetStartupCount();
 		StartupTeamCount = Teams.GetStartupTeamCount(StartupPlayerCount);
@@ -3071,7 +2630,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	Log(LoadResStr("IDS_PRC_LANDSCAPE"));
 	C4Application::Instance().GraphicsSystem.MessageBoard->FlushStartup();
 	bool landscape_loaded = false;
-	if (!Landscape.Init(group, init_mode != IM_Normal, load_sky, landscape_loaded, !!C4S.Head.SaveGame))
+	if (!Landscape.Init(group, init_mode != IM_Normal, load_sky, landscape_loaded, !!C4S.Head.SaveGame, RandomSeed))
 	{
 		TextureMap.ClearCachedPixels();
 		LogFatal(LoadResStr("IDS_ERR_GBACK"));
@@ -3088,24 +2647,19 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// clear old landscape data
 	if (init_mode != IM_Normal && landscape_loaded)
 	{
-		PXS.Clear();
-		MassMover.Clear();
+		Simulation.PXS.Clear();
+		Simulation.MassMover.Clear();
 	}
 	SetInitProgress(89);
 	// Init main object list
-	Objects.Init(Landscape.GetWidth(), Landscape.GetHeight());
+	Objects.Init();
 
-	// Pathfinder
-	if (init_mode == IM_Normal)
-	{
-		PathFinder.Init( &LandscapeFree, &TransferZones );
-	}
 	SetInitProgress(90);
 
 	// PXS
 	if (group.FindEntry(C4CFN_PXS))
 	{
-		if (!PXS.Load(group))
+		if (!Simulation.PXS.Load(group))
 		{
 			LogFatal(LoadResStr("IDS_ERR_PXS"));
 			return false;
@@ -3116,7 +2670,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// MassMover
 	if (group.FindEntry(C4CFN_MassMover))
 	{
-		if (!MassMover.Load(group))
+		if (!Simulation.MassMover.Load(group))
 		{
 			LogFatal(LoadResStr("IDS_ERR_MOVER"));
 			return false;
@@ -3160,7 +2714,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	}
 
 	// Denumerate game data pointers
-	if (init_mode == IM_Normal) C4AulScriptEngine::Active().Denumerate(numbers);
+	if (init_mode == IM_Normal) Simulation.Scripts.Denumerate(numbers);
 	if (init_mode == IM_Normal) GlobalSoundModifier.Denumerate(numbers);
 
 	numbers->Denumerate();
@@ -3205,7 +2759,8 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// Weather
 	if (landscape_loaded)
 	{
-		Weather.Init(!C4S.Head.SaveGame);
+		if (!C4S.Head.SaveGame) Simulation.Weather.Init(C4S.Weather, Simulation.RandomStream);
+		Simulation.Weather.SetSeasonGamma();
 	}
 	SetInitProgress(96);
 
@@ -3237,21 +2792,21 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 bool C4Game::InitGameFinal(InitMode init_mode)
 {
 	// Validate object owners & assign loaded info objects
-	Objects.ValidateOwners();
-	Objects.AssignInfo();
+	Objects.ValidateOwners(Players);
+	Objects.AssignInfo(Players);
 	Objects.AssignLightRange(); // update FoW-repellers
 
 	// Ambience init (before scenario construction, so the scenario can easily modify ambience in Initialize)
 	if (!C4S.Head.SaveGame)
 	{
-		C4AulScriptEngine::Active().GameScript.Call(PSF_InitializeAmbience);
+		Simulation.Scripts.GameScript.Call(PSF_InitializeAmbience);
 	}
 
 	// Script constructor call
 	int32_t object_count = Objects.ObjectCount();
 	if (!C4S.Head.SaveGame)
 	{
-		C4AulScriptEngine::Active().GameScript.Call(PSF_Initialize);
+		Simulation.Scripts.GameScript.Call(PSF_Initialize);
 	}
 	if (Objects.ObjectCount() != object_count)
 	{
@@ -3308,10 +2863,10 @@ bool C4Game::InitGameFinal(InitMode init_mode)
 bool C4Game::InitScriptEngine()
 {
 	// engine functions
-	InitCoreFunctionMap(&C4AulScriptEngine::Active());
-	InitObjectFunctionMap(&C4AulScriptEngine::Active());
-	InitGameFunctionMap(&C4AulScriptEngine::Active());
-	MapScript.InitFunctionMap(&C4AulScriptEngine::Active());
+	InitCoreFunctionMap(&Simulation.Scripts, &Simulation.RandomStream);
+	InitObjectFunctionMap(&Simulation.Scripts);
+	InitGameFunctionMap(Simulation);
+	Simulation.MapScript.InitFunctionMap(&Simulation.Scripts);
 
 	// system functions: check if system group is open
 	if (!C4Application::Instance().OpenSystemGroup())
@@ -3328,7 +2883,7 @@ bool C4Game::InitScriptEngine()
 	{
 		// host will be destroyed by script engine, so drop the references
 		C4ScriptHost *script_host = new C4ExtraScriptHost();
-		script_host->Reg2List(&C4AulScriptEngine::Active());
+		script_host->Reg2List(&Simulation.Scripts);
 		script_host->Load(File, filename.c_str(), C4Config::Active().General.LanguageEx.c_str(), &MainSysLangStringTable);
 	}
 
@@ -3340,11 +2895,11 @@ bool C4Game::InitScriptEngine()
 
 	// Prepare host for Objects.c script
 	pScenarioObjectsScript = new C4ScenarioObjectsScriptHost();
-	pScenarioObjectsScript->Reg2List(&C4AulScriptEngine::Active());
+	pScenarioObjectsScript->Reg2List(&Simulation.Scripts);
 
 	C4Value scen_obj_script_val;
 	scen_obj_script_val.SetPropList(pScenarioObjectsScript->GetPropList());
-	C4AulScriptEngine::Active().RegisterGlobalConstant("ScenarioObjects", scen_obj_script_val);
+	Simulation.Scripts.RegisterGlobalConstant("ScenarioObjects", scen_obj_script_val);
 
 	// load standard clonk names
 	Names.Load(File, C4CFN_Names);
@@ -3355,13 +2910,13 @@ bool C4Game::InitScriptEngine()
 bool C4Game::LinkScriptEngine()
 {
 	// Link script engine (resolve includes/appends, generate code)
-	C4AulScriptEngine::Active().Link(&Definitions);
+	Simulation.Scripts.Link(&Definitions);
 
 	// display errors
 	LogF("C4AulScriptEngine linked - %d line%s, %d warning%s, %d error%s",
-		C4AulScriptEngine::Active().lineCnt, (C4AulScriptEngine::Active().lineCnt != 1 ? "s" : ""),
-		C4AulScriptEngine::Active().warnCnt, (C4AulScriptEngine::Active().warnCnt != 1 ? "s" : ""),
-		C4AulScriptEngine::Active().errCnt, (C4AulScriptEngine::Active().errCnt != 1 ? "s" : ""));
+		Simulation.Scripts.lineCnt, (Simulation.Scripts.lineCnt != 1 ? "s" : ""),
+		Simulation.Scripts.warnCnt, (Simulation.Scripts.warnCnt != 1 ? "s" : ""),
+		Simulation.Scripts.errCnt, (Simulation.Scripts.errCnt != 1 ? "s" : ""));
 
 	// update material pointers
 	MaterialMap.UpdateScriptPointers();
@@ -3379,7 +2934,7 @@ bool C4Game::LinkScriptEngine()
 
 bool C4Game::ReLinkScriptEngine()
 {
-	C4AulScriptEngine::Active().ReLink(&Definitions);
+	Simulation.Scripts.ReLink(&Definitions);
 
 	// update effect pointers
 	Objects.UpdateScriptPointers();
@@ -3600,7 +3155,7 @@ bool C4Game::PlaceInEarth(C4ID id)
 	{
 		tx = Random(Landscape.GetWidth());
 		ty = Random(Landscape.GetHeight());
-		if (GBackMat(tx, ty) == MEarth)
+		if (Landscape.GetMat(tx, ty) == MaterialMap.System.earth)
 		{
 			if (CreateObject(id, nullptr, NO_OWNER, tx, ty, Random(360)))
 			{
@@ -3702,7 +3257,7 @@ C4Object* C4Game::PlaceVegetation(C4PropList * PropList, int32_t x, int32_t y, i
 			if (!FindLiquid(iTx, iTy, pDef->Shape.Wdt, pDef->Shape.Hgt))
 				return nullptr;
 		// Liquid bottom
-		if (!SemiAboveSolid(iTx, iTy)) return nullptr;
+		if (!SemiAboveSolid(Landscape, iTx, iTy)) return nullptr;
 		iTy += 3;
 		// Still inside bounds?
 		if (!PlaceVegetation_IsPosInBounds(iTx, iTy, x, y, wdt, hgt, shape_proplist)) return nullptr;
@@ -3933,7 +3488,7 @@ bool C4Game::LoadAdditionalSystemGroup(C4Group &parent_group)
 		{
 			// host will be destroyed by script engine, so drop the references
 			C4ScriptHost *script_host = new C4ExtraScriptHost();
-			script_host->Reg2List(&C4AulScriptEngine::Active());
+			script_host->Reg2List(&Simulation.Scripts);
 			script_host->Load(SysGroup, filename.c_str(), C4Config::Active().General.LanguageEx.c_str(), local_strings);
 		}
 		// if it's a physical group: watch out for changes
@@ -4126,7 +3681,7 @@ void C4Game::OnPlayerJoinFinished()
 
 void C4Game::FixRandom(uint64_t seed)
 {
-	FixedRandom(seed);
+	Simulation.RandomStream.Seed(seed);
 }
 
 bool C4Game::DoGameOver()
@@ -4185,7 +3740,7 @@ void C4Game::SyncClearance()
 void C4Game::Synchronize(bool save_player_files, const std::function<void()> &save_game)
 {
 	// Log
-	LogSilentF("Network: Synchronization (Frame %i) [PlrSave: %d]",FrameCounter, save_player_files);
+	LogSilentF("Network: Synchronization (Frame %i) [PlrSave: %d]",Clock.FrameCounter, save_player_files);
 	// callback to control (to start record)
 	C4Application::Instance().Control.OnGameSynchronizing();
 	// Fix random
@@ -4193,7 +3748,7 @@ void C4Game::Synchronize(bool save_player_files, const std::function<void()> &sa
 	// Synchronize members
 	Definitions.Synchronize();
 	Landscape.Synchronize();
-	MassMover.Synchronize();
+	Simulation.MassMover.Synchronize();
 	Objects.Synchronize();
 	// synchronize local player files if desired
 	// this will reset any InActionTimes!
@@ -4462,7 +4017,7 @@ bool C4Game::CheckObjectEnumeration()
 	}
 
 	// Adjust enumeration index
-	C4PropListNumbered::SetEnumerationIndex(check.maxNumber);
+	Simulation.Scripts.NumberedPropLists.SetEnumerationIndex(check.maxNumber);
 	// Done
 	return true;
 }
@@ -4669,7 +4224,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 			}
 			// landscape
 			{
-				C4DebugRecOff DBGRECOFF;
+				C4DebugRecOff DBGRECOFF(Simulation.Trace);
 				if (!Landscape.Save(*section_group))
 				{
 					DebugLog("LoadScenarioSection: Error saving Landscape");
@@ -4677,14 +4232,14 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 				}
 			}
 			// PXS
-			if (!PXS.Save(*section_group))
+			if (!Simulation.PXS.Save(*section_group))
 			{
 				DebugLog("LoadScenarioSection: Error saving PXS");
 				return false;
 			}
 			// MassMover (create copy, may not modify running data)
 			C4MassMoverSet MassMoverSet;
-			MassMoverSet.Copy(MassMover);
+			MassMoverSet.Copy(Simulation.MassMover);
 			if (!MassMoverSet.Save(*section_group))
 			{
 				DebugLog("LoadScenarioSection: Error saving MassMover");
@@ -4694,7 +4249,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		// store objects
 		if (flags & C4S_SAVE_OBJECTS)
 		{
-			C4ValueNumbers numbers;
+			C4ValueNumbers numbers(Simulation.Scripts.NumberedPropLists);
 			// objects: do not save info objects or inactive objects
 			if (!SaveData(*section_group, true, false, false, &numbers))
 			{
@@ -4734,15 +4289,15 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	// Also kill inactive objects if scenario is reinitialized
 	DeleteObjects(!!(flags & C4S_REINIT_SCENARIO));
 	// remove global effects
-	if (C4AulScriptEngine::Active().pGlobalEffects && !(flags & C4S_KEEP_EFFECTS))
+	if (Simulation.Scripts.pGlobalEffects && !(flags & C4S_KEEP_EFFECTS))
 	{
-		C4AulScriptEngine::Active().pGlobalEffects->ClearAll(C4FxCall_RemoveClear);
+		Simulation.Scripts.pGlobalEffects->ClearAll(C4FxCall_RemoveClear);
 		// scenario section call might have been done from a global effect
 		// rely on dead effect removal for actually removing the effects; do not clear the array here!
 	}
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects && !(flags & C4S_KEEP_EFFECTS))
+	if (Simulation.Scripts.GameScript.pScenarioEffects && !(flags & C4S_KEEP_EFFECTS))
 	{
-		C4AulScriptEngine::Active().GameScript.pScenarioEffects->ClearAll(C4FxCall_RemoveClear);
+		Simulation.Scripts.GameScript.pScenarioEffects->ClearAll(C4FxCall_RemoveClear);
 	}
 	// del particles as well
 	Particles.ClearAllParticles();
@@ -4768,7 +4323,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 	RandomSeed = Random(2147483647);
 	FixRandom(RandomSeed);
 	// re-init game in new section
-	C4ValueNumbers numbers;
+	C4ValueNumbers numbers(Simulation.Scripts.NumberedPropLists);
 	if (!InitGame(*section_group, (flags & C4S_REINIT_SCENARIO) ? IM_ReInit : IM_Section, should_load_new_sky, &numbers))
 	{
 		DebugLog("LoadScenarioSection: Error reiniting game");
@@ -4776,7 +4331,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		return false;
 	}
 	// restore shelved proplists in case loading failed
-	C4PropListNumbered::UnshelveNumberedPropLists();
+	Simulation.Scripts.NumberedPropLists.UnshelveNumberedPropLists();
 	// set new current section
 	pCurrentScenarioSection = section_to_load;
 	CurrentScenarioSection = pCurrentScenarioSection->name;
@@ -4788,7 +4343,7 @@ bool C4Game::LoadScenarioSection(const char *section_name, uint32_t flags)
 		// (unless the call is still pending - can happen if section is loaded during player join)
 		if (C4Game::Active().InitialPlayersJoined && Players.GetCount())
 		{
-			C4Game::Active().GRBroadcast(PSF_InitializePlayers);
+			GRBroadcast(PSF_InitializePlayers);
 		}
 	}
 	// resize viewports, and enable lighting again
@@ -4828,7 +4383,8 @@ bool C4Game::ActivateMenu(const char *command)
 	{
 		return false;
 	}
-	player->Menu.ActivateCommand(player->Number, command);
+	if (!player->Menu) return false;
+	player->Menu->ActivateCommand(player->Number, command);
 	return true;
 }
 
@@ -4840,17 +4396,18 @@ bool C4Game::ToggleChart()
 
 void C4Game::Abort(bool approval_given)
 {
+	auto &app = C4Application::Instance();
 	// league needs approval
-	if (C4Application::Instance().Network.isEnabled() && Parameters.isLeague() && !approval_given)
+	if (app.Network.isEnabled() && Parameters.isLeague() && !approval_given)
 	{
-		if (C4Application::Instance().Control.isCtrlHost() && !C4Game::Active().GameOver)
+		if (app.Control.isCtrlHost() && !GameOver)
 		{
-			C4Application::Instance().Network.Vote(VT_Cancel);
+			app.Network.Vote(VT_Cancel);
 			return;
 		}
-		if (!C4Application::Instance().Control.isCtrlHost() && !C4Game::Active().GameOver && Players.GetLocalByIndex(0))
+		if (!app.Control.isCtrlHost() && !GameOver && Players.GetLocalByIndex(0))
 		{
-			C4Application::Instance().Network.Vote(VT_Kick, true, C4Application::Instance().Control.ClientID());
+			app.Network.Vote(VT_Kick, true, app.Control.ClientID());
 			return;
 		}
 	}
@@ -4860,12 +4417,8 @@ void C4Game::Abort(bool approval_given)
 		// always save progress in the players, such as Tower of Despair.
 		Evaluate();
 	}
-	// hard-abort: eval league and quit
-	// manually evaluate league
-	Players.RemoveLocal(true, true);
-	Players.RemoveAtRemoteClient(true, true);
-	// normal quit
-	C4Application::Instance().QuitGame();
+	Players.RemoveForAbort(app.Control.ClientID());
+	app.QuitGame();
 }
 
 static const std::unordered_map<std::string, C4GUI::Icons> str_to_icon =
@@ -5055,21 +4608,7 @@ bool C4Game::ToggleChat()
 
 C4Value C4Game::GRBroadcast(const char *function, C4AulParSet *pars, bool pass_error, bool reject_test)
 {
-	std::string func{ function };
-	if (func[0] != '~')
-	{
-		func.insert(0, 1, '~');
-	}
-
-	// call objects first - scenario script might overwrite hostility, etc...
-	C4Value result = Objects.GRBroadcast(func.c_str(), pars, pass_error, reject_test);
-	// rejection tests abort on first nonzero result
-	if (reject_test && !!result)
-	{
-		return result;
-	}
-	// scenario script call
-	return C4AulScriptEngine::Active().GameScript.Call(func.c_str(), pars, pass_error);
+	return Objects.GRBroadcast(function, pars, pass_error, reject_test);
 }
 
 void C4Game::SetDefaultGamma()

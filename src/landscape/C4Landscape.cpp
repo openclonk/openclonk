@@ -18,11 +18,13 @@
  /* Handles landscape and sky */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "object/C4Object.h"
 #include "game/C4GameScript.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/C4Landscape.h"
@@ -34,7 +36,10 @@
 #include "game/C4Physics.h"
 #include "graphics/C4GraphicsResource.h"
 #include "gui/C4GameMessage.h"
+#include "game/C4SimulationClock.h"
+#include "landscape/C4Instability.h"
 #include "landscape/C4LandscapeRender.h"
+#include "landscape/C4TemperatureScan.h"
 #include "landscape/C4Map.h"
 #include "landscape/C4MapCreatorS2.h"
 #include "landscape/C4MapScript.h"
@@ -58,18 +63,24 @@
 
 struct C4Landscape::P
 {
+	explicit P(SimulationInputs inputs) : inputs(inputs) {}
+	const SimulationInputs inputs;
+
+	bool ValidMaterial(int32_t mat) const { return mat >= 0 && mat < inputs.materials.Num; }
+	int32_t MaterialDensity(int32_t mat) const { return ValidMaterial(mat) ? inputs.materials.Map[mat].Density : 0; }
+
 	std::unique_ptr<CSurface8> Surface8;
 	std::unique_ptr<CSurface8> Surface8Bkg; // Background material
 	std::unique_ptr<CSurface8> Map;
 	std::unique_ptr<CSurface8> MapBkg;
 	std::unique_ptr<C4LandscapeRender> pLandscapeRender;
-	// array size of landscape width/height: Filled with 0s for border pixels that are open and MCVehic for pixels that are closed
+	// array size of landscape width/height: Filled with 0s for border pixels that are open and the vehicle pixel for pixels that are closed
 	std::vector<uint8_t> TopRowPix, BottomRowPix, LeftColPix, RightColPix;
-	int32_t Pix2Mat[C4M_MaxTexIndex], Pix2Dens[C4M_MaxTexIndex], Pix2Place[C4M_MaxTexIndex];
-	bool Pix2Light[C4M_MaxTexIndex];
+	int32_t Pix2Mat[C4M_MaxTexIndex]{}, Pix2Dens[C4M_MaxTexIndex]{}, Pix2Place[C4M_MaxTexIndex]{};
+	bool Pix2Light[C4M_MaxTexIndex]{};
 	int32_t PixCntPitch = 0;
 	std::vector<uint8_t> PixCnt;
-	std::array<C4Rect, C4LS_MaxRelights> Relights;
+	std::array<C4Rect, C4LS_MaxRelights> Relights{};
 	mutable std::array<std::unique_ptr<uint8_t[]>, C4M_MaxTexIndex> BridgeMatConversion; // NoSave //
 
 	LandscapeMode mode = LandscapeMode::Undefined;
@@ -92,8 +103,8 @@ struct C4Landscape::P
 
 	void ClearMatCount();
 
-	void ExecuteScan(C4Landscape *);
-	int32_t DoScan(C4Landscape *, int32_t x, int32_t y, int32_t mat, int32_t dir);
+	void ExecuteScan(C4Landscape *, const C4Weather &weather);
+	int32_t DoScan(C4Landscape *, const C4Weather &weather, int32_t x, int32_t y, int32_t mat, int32_t dir);
 	uint32_t ChunkyRandom(uint32_t &iOffset, uint32_t iRange) const; // return static random value, according to offset and MapSeed
 	void DrawChunk(C4Landscape *, int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, uint8_t mcol, uint8_t mcolBkg, C4MaterialCoreShape Shape, uint32_t cro);
 	void DrawSmoothOChunk(C4Landscape *, int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, uint8_t mcol, uint8_t mcolBkg, int flip, uint32_t cro);
@@ -101,10 +112,12 @@ struct C4Landscape::P
 	bool TexOZoom(C4Landscape *, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage, int32_t iToX = 0, int32_t iToY = 0);
 	bool MapToSurface(C4Landscape *, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, int32_t iToX, int32_t iToY, int32_t iToWdt, int32_t iToHgt, int32_t iOffX, int32_t iOffY);
 	bool MapToLandscape(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, int32_t iOffsX = 0, int32_t iOffsY = 0, bool noClear = false); // zoom map segment to surface (or sector surfaces)
+	void InitScan();
+	bool CreateSurfaces();
 	bool InitBorderPix(); // init out-of-landscape pixels for ALL sides
 	bool GetMapColorIndex(const char *szMaterial, const char *szTexture, uint8_t &rbyCol) const;
 	//bool SkyToLandscape(int32_t iToX, int32_t iToY, int32_t iToWdt, int32_t iToHgt, int32_t iOffX, int32_t iOffY);
-	bool CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by landscape attributes
+	bool CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg, int32_t playerCount); // create map by landscape attributes
 	bool CreateMapS2(C4Group &ScenFile, std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg); // create map by def file
 	bool Mat2Pal(); // assign material colors to landscape palette
 	void UpdatePixCnt(const C4Landscape *, const C4Rect &Rect, bool fCheck = false);
@@ -193,10 +206,24 @@ namespace
 	}
 }
 
-C4Landscape::C4Landscape()
-	: p(std::make_unique<P>())
+C4Landscape::C4Landscape(SimulationInputs inputs)
+	: p(std::make_unique<P>(inputs))
 {
-	Default();
+}
+
+C4RandomStream &C4Landscape::GetRandomStream()
+{
+	return p->inputs.random;
+}
+
+const C4SystemMaterials &C4Landscape::GetSystemMaterials() const
+{
+	return p->inputs.materials.System;
+}
+
+C4SimulationTrace &C4Landscape::GetTrace() const
+{
+	return p->inputs.trace;
 }
 
 C4Landscape::~C4Landscape()
@@ -208,43 +235,43 @@ C4Landscape::~C4Landscape()
 /* +++++++++++++++++++++++++ Execute and display +++++++++++++++++++++++++++ */
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
-void C4Landscape::Execute()
+void C4Landscape::Execute(const C4SimulationClock &clock, const C4Weather &weather)
 {
 	// Landscape scan
 	if (!p->NoScan)
-		p->ExecuteScan(this);
+		p->ExecuteScan(this, weather);
 	// move sky
-	p->Sky.Execute();
+	p->Sky.Execute(weather.Wind);
 
 	// Queued Relights -- note that normally we process them before drawing every frame;
 	// this just makes sure relights don't accumulate over a long period of time if no
 	// viewport is open (developer mode).
-	if (!C4Game::Active().iTick35)
+	if (!clock.iTick35)
 		DoRelights();
 }
 
 
-void C4Landscape::P::ExecuteScan(C4Landscape *d)
+void C4Landscape::P::ExecuteScan(C4Landscape *d, const C4Weather &weather)
 {
 	int32_t cy, mat;
 
 	// Check: Scan needed?
-	const int32_t iTemperature = C4Game::Active().Weather.GetTemperature();
-	for (mat = 0; mat < C4Game::Active().MaterialMap.Num; mat++)
+	const int32_t iTemperature = weather.Temperature;
+	for (mat = 0; mat < inputs.materials.Num; mat++)
 		if (MatCount[mat])
 		{
-			if (C4Game::Active().MaterialMap.Map[mat].BelowTempConvertTo &&
-				iTemperature < C4Game::Active().MaterialMap.Map[mat].BelowTempConvert)
+			if (inputs.materials.Map[mat].BelowTempConvertTo &&
+				iTemperature < inputs.materials.Map[mat].BelowTempConvert)
 				break;
-			else if (C4Game::Active().MaterialMap.Map[mat].AboveTempConvertTo &&
-				iTemperature > C4Game::Active().MaterialMap.Map[mat].AboveTempConvert)
+			else if (inputs.materials.Map[mat].AboveTempConvertTo &&
+				iTemperature > inputs.materials.Map[mat].AboveTempConvert)
 				break;
 		}
-	if (mat >= C4Game::Active().MaterialMap.Num)
+	if (mat >= inputs.materials.Num)
 		return;
 
-	if (DEBUGREC_MATSCAN && C4Config::Active().General.DebugRec)
-		AddDbgRec(RCT_MatScan, &ScanX, sizeof(ScanX));
+	if (DEBUGREC_MATSCAN && inputs.trace)
+		inputs.trace(RCT_MatScan, &ScanX, sizeof(ScanX));
 
 	for (int32_t cnt = 0; cnt < ScanSpeed; cnt++)
 	{
@@ -259,10 +286,10 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 			{
 				// upwards
 				if (last_mat != -1)
-					DoScan(d, ScanX, cy - 1, last_mat, 1);
+					DoScan(d, weather, ScanX, cy - 1, last_mat, 1);
 				// downwards
 				if (mat != -1)
-					cy += DoScan(d, ScanX, cy, mat, 0);
+					cy += DoScan(d, weather, ScanX, cy, mat, 0);
 			}
 			last_mat = mat;
 		}
@@ -276,101 +303,32 @@ void C4Landscape::P::ExecuteScan(C4Landscape *d)
 
 }
 
-#define PRETTY_TEMP_CONV
-
-int32_t C4Landscape::P::DoScan(C4Landscape *d, int32_t cx, int32_t cy, int32_t mat, int32_t dir)
+int32_t C4Landscape::P::DoScan(C4Landscape *d, const C4Weather &weather, int32_t cx, int32_t cy, int32_t mat, int32_t dir)
 {
+	const auto &source = inputs.materials.Map[mat];
+	const int32_t temperature = weather.Temperature;
 	int32_t conv_to_tex = 0;
-	int32_t iTemperature = C4Game::Active().Weather.GetTemperature();
-	// Check below conv
-	if (C4Game::Active().MaterialMap.Map[mat].BelowTempConvertDir == dir)
-		if (C4Game::Active().MaterialMap.Map[mat].BelowTempConvertTo)
-			if (iTemperature< C4Game::Active().MaterialMap.Map[mat].BelowTempConvert)
-				conv_to_tex = C4Game::Active().MaterialMap.Map[mat].BelowTempConvertTo;
-	// Check above conv
-	if (C4Game::Active().MaterialMap.Map[mat].AboveTempConvertDir == dir)
-		if (C4Game::Active().MaterialMap.Map[mat].AboveTempConvertTo)
-			if (iTemperature>C4Game::Active().MaterialMap.Map[mat].AboveTempConvert)
-				conv_to_tex = C4Game::Active().MaterialMap.Map[mat].AboveTempConvertTo;
-	// nothing to do?
+	if (source.BelowTempConvertDir == dir && temperature < source.BelowTempConvert)
+		conv_to_tex = source.BelowTempConvertTo;
+	if (source.AboveTempConvertDir == dir && source.AboveTempConvertTo && temperature > source.AboveTempConvert)
+		conv_to_tex = source.AboveTempConvertTo;
 	if (!conv_to_tex) return 0;
-	// find material
-	int32_t conv_to = C4Game::Active().TextureMap.GetEntry(conv_to_tex)->GetMaterialIndex();
-	// find mat top
-	int32_t mconv = C4Game::Active().MaterialMap.Map[mat].TempConvStrength,
-		mconvs = mconv;
-	if (DEBUGREC_MATSCAN && C4Config::Active().General.DebugRec)
+
+	const int32_t conv_to = inputs.textures.GetEntry(conv_to_tex)->GetMaterialIndex();
+	const int32_t strength = source.TempConvStrength;
+	if (DEBUGREC_MATSCAN && inputs.trace)
 	{
-		C4RCMatScan rc = { cx, cy, mat, conv_to, dir, mconvs };
-		AddDbgRec(RCT_MatScanDo, &rc, sizeof(C4RCMatScan));
+		C4RCMatScan rc = { cx, cy, mat, conv_to, dir, strength };
+		inputs.trace(RCT_MatScanDo, &rc, sizeof(C4RCMatScan));
 	}
-	int32_t ydir = (dir == 0 ? +1 : -1), cy2;
-#ifdef PRETTY_TEMP_CONV
-	// get left pixel
-	int32_t lmat = (cx > 0 ? d->_GetMat(cx - 1, cy) : -1);
-	// left pixel not converted? do nothing
-	if (lmat == mat) return 0;
-	// left pixel converted? suppose it was done by a prior scan and skip check
-	if (lmat != conv_to)
-	{
-		int32_t iSearchRange = std::max<int32_t>(5, mconvs);
-		// search upper/lower bound
-		int32_t cys = cy, cxs = cx;
-		while (cxs < C4Game::Active().Landscape.GetWidth() - 1)
+	const bool solid = conv_to > -1 && DensitySolid(inputs.materials.Map[conv_to].Density);
+	return ConvertTemperatureColumn(Width, Height, cx, cy, mat, conv_to, dir, strength,
+		[d](int32_t x, int32_t y) { return d->_GetMat(x, y); },
+		[&](int32_t y)
 		{
-			// one step right
-			cxs++;
-			if (d->_GetMat(cxs, cys) == mat)
-			{
-				// search surface
-				cys -= ydir;
-				while (Inside<int32_t>(cys, 0, C4Game::Active().Landscape.GetHeight() - 1) && d->_GetMat(cxs, cys) == mat)
-				{
-					cys -= ydir;
-					if ((mconvs = std::min(mconv - Abs(cys - cy), mconvs)) < 0)
-						return 0;
-				}
-				// out of bounds?
-				if (!Inside<int32_t>(cys, 0, C4Game::Active().Landscape.GetHeight() - 1)) break;
-				// back one step
-				cys += ydir;
-			}
-			else
-			{
-				// search surface
-				cys += ydir;
-				while (Inside<int32_t>(cys, 0, C4Game::Active().Landscape.GetHeight() - 1) && d->_GetMat(cxs, cys) != mat)
-				{
-					cys += ydir;
-					if (Abs(cys - cy) > iSearchRange)
-						break;
-				}
-				// out of bounds?
-				if (!Inside<int32_t>(cys, 0, C4Game::Active().Landscape.GetHeight() - 1)) break;
-				if (Abs(cys - cy) > iSearchRange) break;
-			}
-		}
-	}
-#endif
-	// Conversion
-	bool conv_to_is_solid = (conv_to > -1) && DensitySolid(C4Game::Active().MaterialMap.Map[conv_to].Density);
-	for (cy2 = cy; mconvs >= 0 && Inside<int32_t>(cy2, 0, C4Game::Active().Landscape.GetHeight() - 1); cy2 += ydir, mconvs--)
-	{
-		// material changed?
-		int32_t pix = d->_GetPix(cx, cy2);
-		if (PixCol2Mat(pix) != mat) break;
-#ifdef PRETTY_TEMP_CONV
-		// get left pixel
-		int32_t lmat = (cx > 0 ? d->_GetMat(cx - 1, cy2) : -1);
-		// left pixel not converted? break
-		if (lmat == mat) break;
-#endif
-		// set mat (and keep background material)
-		d->SetPix2(cx, cy2, MatTex2PixCol(conv_to_tex), Transparent);
-		if (!conv_to_is_solid) d->CheckInstabilityRange(cx, cy2);
-	}
-	// return pixel converted
-	return Abs(cy2 - cy);
+			d->SetPix2(cx, y, MatTex2PixCol(conv_to_tex), Transparent);
+			if (!solid) d->CheckInstabilityRange(cx, y);
+		});
 }
 
 void C4Landscape::Draw(C4TargetFacet &cgo, C4FoWRegion *pLight)
@@ -420,9 +378,7 @@ bool C4Landscape::DoRelights()
 			break;
 		// Remove all solid masks in the (twice!) extended region around the change
 		C4Rect SolidMaskRect = p->pLandscapeRender->GetAffectedRect(p->Relights[i]);
-		C4SolidMask * pSolid;
-		for (pSolid = C4SolidMask::Last; pSolid; pSolid = pSolid->Prev)
-			pSolid->RemoveTemporary(SolidMaskRect);
+		RemoveSolidMasks(SolidMaskRect);
 		// Perform the update
 		ForLandscapeRect(*this, p->Relights[i], [&](const C4Rect &part)
 		{
@@ -430,9 +386,8 @@ bool C4Landscape::DoRelights()
 			if (p->pFoW) p->pFoW->Ambient.UpdateFromLandscape(*this, part);
 		});
 		// Restore Solidmasks
-		for (pSolid = C4SolidMask::First; pSolid; pSolid = pSolid->Next)
-			pSolid->PutTemporary(SolidMaskRect);
-		C4SolidMask::CheckConsistency();
+		PutSolidMasks(SolidMaskRect);
+		CheckSolidMasks();
 		// Clear slot
 		p->Relights[i].Default();
 	}
@@ -443,7 +398,7 @@ bool C4Landscape::DoRelights()
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 /* +++++++++++++++++++++++ Add and destroy landscape++++++++++++++++++++++++ */
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
-static std::vector<int32_t> GetRoundPolygon(int32_t x, int32_t y, int32_t size, int32_t smoothness)
+static std::vector<int32_t> GetRoundPolygon(C4RandomStream &stream, int32_t x, int32_t y, int32_t size, int32_t smoothness)
 {
 	/*
 	So what is this? It's basically a circle with the radius 'size'. The radius
@@ -467,8 +422,8 @@ static std::vector<int32_t> GetRoundPolygon(int32_t x, int32_t y, int32_t size, 
 	// and compilers disagree on the result (MSVC wraps, clang/gcc compute it
 	// exactly), which desynced Windows from macOS/Linux. itofix(360 * n, prec)
 	// gives the exact value without overflow.
-	C4Real begin = itofix(360 * (int32_t)Random(100), 100);
-	C4Real begin2 = itofix(360 * (int32_t)Random(100), 100);
+	C4Real begin = itofix(360 * (int32_t)stream.Draw(100), 100);
+	C4Real begin2 = itofix(360 * (int32_t)stream.Draw(100), 100);
 
 	// parameters:
 	// the bigger the factor, the smaller the divergence from a circle
@@ -481,8 +436,8 @@ static std::vector<int32_t> GetRoundPolygon(int32_t x, int32_t y, int32_t size, 
 		C4Real angle = itofix(360 * i, count);
 
 		C4Real currsize = itofix(size);
-		currsize += Sin(angle * 3 + begin + itofix(Random(random)) / 100) * size / anticircle;		// +sin
-		currsize += Cos(angle * 5 + begin2 + itofix(Random(random)) / 100) * size / anticircle / 2;	// +cos
+		currsize += Sin(angle * 3 + begin + itofix(stream.Draw(random)) / 100) * size / anticircle;		// +sin
+		currsize += Cos(angle * 5 + begin2 + itofix(stream.Draw(random)) / 100) * size / anticircle / 2;	// +cos
 
 		vertices.push_back(x + fixtoi(Sin(angle)*currsize));
 		vertices.push_back(y - fixtoi(Cos(angle)*currsize));
@@ -531,31 +486,33 @@ int32_t C4Landscape::DigFreeRect(int32_t tx, int32_t ty, int32_t wdt, int32_t hg
 
 int32_t C4Landscape::DigFree(int32_t tx, int32_t ty, int32_t rad, C4Object *by_object, bool no_dig2objects, bool no_instability_check)
 {
-	std::vector<int32_t> vertices(GetRoundPolygon(tx, ty, rad, 80));
+	std::vector<int32_t> vertices(GetRoundPolygon(p->inputs.random, tx, ty, rad, 80));
 	return DigFreeShape(&vertices[0], vertices.size(), by_object, no_dig2objects, no_instability_check);
 }
 
 void C4Landscape::BlastFree(int32_t tx, int32_t ty, int32_t rad, int32_t caused_by, C4Object *by_object, int32_t iMaxDensity)
 {
-	std::vector<int32_t> vertices(GetRoundPolygon(tx, ty, rad, 30));
+	std::vector<int32_t> vertices(GetRoundPolygon(p->inputs.random, tx, ty, rad, 30));
 	BlastFreeShape(&vertices[0], vertices.size(), by_object, caused_by, iMaxDensity);
 }
 
 void C4Landscape::ShakeFree(int32_t tx, int32_t ty, int32_t rad)
 {
-	std::vector<int32_t> vertices(GetRoundPolygon(tx, ty, rad, 50));
+	std::vector<int32_t> vertices(GetRoundPolygon(p->inputs.random, tx, ty, rad, 50));
 	p->ForPolygon(this, &vertices[0], vertices.size() / 2, [this](int32_t x, int32_t y) { return p->ShakeFreePix(this, x, y); });
 }
 
 C4ValueArray *C4Landscape::P::PrepareFreeShape(C4Rect &BoundingBox, C4Object *by_object)
 {
 	// Remember any in-earth objects in area
-	C4FindObjectInRect fo_inrect(BoundingBox);
+	auto &objects = C4Game::Active().Objects;
+	const auto &land = objects.Sectors.Landscape;
+	C4FindObjectInRect fo_inrect(land, BoundingBox);
 	C4FindObjectOCF fo_insolid(OCF_InSolid);
 	C4FindObjectLayer fo_layer(by_object ? by_object->Layer : nullptr);
 	C4FindObject *fo_list[] = { &fo_inrect, &fo_insolid, &fo_layer };
-	C4FindObjectAndStatic fo_srch(3, fo_list);
-	return fo_srch.FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
+	C4FindObjectAndStatic fo_srch(land, 3, fo_list);
+	return fo_srch.FindMany(objects);
 }
 
 void C4Landscape::P::PostFreeShape(C4ValueArray *dig_objects, C4Object *by_object)
@@ -608,7 +565,7 @@ int32_t C4Landscape::DigFreeShape(int *vtcs, int length, C4Object *by_object, bo
 		amount = p->ForPolygon(this, vtcs, length / 2, callback, nullptr);
 
 	// create objects from the material
-	if (!C4Game::Active().iTick5)
+	if (!C4Game::Active().Clock.iTick5)
 	{
 		if (!no_dig2objects)
 			if (by_object)
@@ -671,30 +628,30 @@ void C4Landscape::BlastFreeShape(int *vtcs, int length, C4Object *by_object, int
 
 void C4Landscape::P::BlastMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList *mat_list, int32_t caused_by, int32_t str, C4ValueArray *out_objects)
 {
-	for (int32_t mat = 0; mat < C4Game::Active().MaterialMap.Num; mat++)
+	for (int32_t mat = 0; mat < inputs.materials.Num; mat++)
 	{
 		if (mat_list->Amount[mat])
 		{
 			int32_t cast_strength = str;
 			int32_t pxsamount = 0, blastamount = 0;
 
-			if (C4Game::Active().MaterialMap.Map[mat].Blast2PXSRatio != 0)
+			if (inputs.materials.Map[mat].Blast2PXSRatio != 0)
 			{
-				pxsamount = mat_list->Amount[mat] / C4Game::Active().MaterialMap.Map[mat].Blast2PXSRatio;
-				C4Game::Active().PXS.Cast(mat, pxsamount, tx, ty, cast_strength * 2);
+				pxsamount = mat_list->Amount[mat] / inputs.materials.Map[mat].Blast2PXSRatio;
+				inputs.particles.Cast(inputs.materials, inputs.random, mat, pxsamount, tx, ty, cast_strength * 2);
 			}
 
-			if (C4Game::Active().MaterialMap.Map[mat].Blast2Object != C4ID::None)
+			if (inputs.materials.Map[mat].Blast2Object != C4ID::None)
 			{
-				if (C4Game::Active().MaterialMap.Map[mat].Blast2ObjectRatio != 0)
+				if (inputs.materials.Map[mat].Blast2ObjectRatio != 0)
 				{
-					blastamount = mat_list->Amount[mat] / C4Game::Active().MaterialMap.Map[mat].Blast2ObjectRatio;
-					C4Game::Active().CastObjects(C4Game::Active().MaterialMap.Map[mat].Blast2Object, nullptr, blastamount, cast_strength, tx, ty, NO_OWNER, caused_by, out_objects);
+					blastamount = mat_list->Amount[mat] / inputs.materials.Map[mat].Blast2ObjectRatio;
+					C4Game::Active().CastObjects(inputs.materials.Map[mat].Blast2Object, nullptr, blastamount, cast_strength, tx, ty, NO_OWNER, caused_by, out_objects);
 				}
 			}
 
-			mat_list->Amount[mat] -= std::max(blastamount * C4Game::Active().MaterialMap.Map[mat].Blast2ObjectRatio,
-				pxsamount * C4Game::Active().MaterialMap.Map[mat].Blast2PXSRatio);
+			mat_list->Amount[mat] -= std::max(blastamount * inputs.materials.Map[mat].Blast2ObjectRatio,
+				pxsamount * inputs.materials.Map[mat].Blast2PXSRatio);
 		}
 	}
 }
@@ -702,16 +659,16 @@ void C4Landscape::P::BlastMaterial2Objects(int32_t tx, int32_t ty, C4MaterialLis
 void C4Landscape::P::DigMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList *mat_list, C4Object *pCollect)
 {
 	C4AulParSet pars(pCollect);
-	for (int32_t mat = 0; mat < C4Game::Active().MaterialMap.Num; mat++)
+	for (int32_t mat = 0; mat < inputs.materials.Num; mat++)
 	{
 		if (mat_list->Amount[mat])
 		{
-			if (C4Game::Active().MaterialMap.Map[mat].Dig2Object != C4ID::None)
-				if (C4Game::Active().MaterialMap.Map[mat].Dig2ObjectRatio != 0)
-					while (mat_list->Amount[mat] >= C4Game::Active().MaterialMap.Map[mat].Dig2ObjectRatio)
+			if (inputs.materials.Map[mat].Dig2Object != C4ID::None)
+				if (inputs.materials.Map[mat].Dig2ObjectRatio != 0)
+					while (mat_list->Amount[mat] >= inputs.materials.Map[mat].Dig2ObjectRatio)
 					{
-						mat_list->Amount[mat] -= C4Game::Active().MaterialMap.Map[mat].Dig2ObjectRatio;
-						C4Object *pObj = C4Game::Active().CreateObject(C4Game::Active().MaterialMap.Map[mat].Dig2Object, nullptr, NO_OWNER, tx, ty);
+						mat_list->Amount[mat] -= inputs.materials.Map[mat].Dig2ObjectRatio;
+						C4Object *pObj = C4Game::Active().CreateObject(inputs.materials.Map[mat].Dig2Object, nullptr, NO_OWNER, tx, ty);
 						if (!pObj || !pObj->Status) continue;
 						// Set controller to the controller of the object responsible for digging out
 						if (pCollect && pCollect->Status)
@@ -723,15 +680,15 @@ void C4Landscape::P::DigMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList 
 						pCollect->Call(PSF_DigOutObject, &pars);
 						if (!pObj->Status || !pCollect->Status || pObj->Contained) continue;
 						// Try to collect object
-						if (C4Game::Active().MaterialMap.Map[mat].Dig2ObjectCollect)
+						if (inputs.materials.Map[mat].Dig2ObjectCollect)
 							if (pCollect && pCollect->Status && pObj && pObj->Status)
 								if (!pCollect->Collect(pObj))
 									// Collection forced? Don't generate objects
-									if (C4Game::Active().MaterialMap.Map[mat].Dig2ObjectCollect == 2)
+									if (inputs.materials.Map[mat].Dig2ObjectCollect == 2)
 									{
 										pObj->AssignRemoval();
 										// Cap so we never have more than one object worth of material in the store
-										mat_list->Amount[mat] = C4Game::Active().MaterialMap.Map[mat].Dig2ObjectRatio;
+										mat_list->Amount[mat] = inputs.materials.Map[mat].Dig2ObjectRatio;
 										break;
 									}
 					}
@@ -742,8 +699,8 @@ void C4Landscape::P::DigMaterial2Objects(int32_t tx, int32_t ty, C4MaterialList 
 bool C4Landscape::P::DigFreePixNoInstability(C4Landscape *d, int32_t tx, int32_t ty)
 {
 	int32_t mat = d->GetMat(tx, ty);
-	if (MatValid(mat))
-		if (C4Game::Active().MaterialMap.Map[mat].DigFree)
+	if (ValidMaterial(mat))
+		if (inputs.materials.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
 			return true;
@@ -754,8 +711,8 @@ bool C4Landscape::P::DigFreePixNoInstability(C4Landscape *d, int32_t tx, int32_t
 bool C4Landscape::P::DigFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 {
 	int32_t mat = d->GetMat(tx, ty);
-	if (MatValid(mat))
-		if (C4Game::Active().MaterialMap.Map[mat].DigFree)
+	if (ValidMaterial(mat))
+		if (inputs.materials.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
 			// check for instable materials to start moving by the cleared space
@@ -768,10 +725,10 @@ bool C4Landscape::P::DigFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 bool C4Landscape::P::BlastFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 {
 	int32_t mat = d->GetMat(tx, ty);
-	if (MatValid(mat))
+	if (ValidMaterial(mat))
 	{
 		// for blast, either shift to different material or blast free
-		if (C4Game::Active().MaterialMap.Map[mat].BlastFree)
+		if (inputs.materials.Map[mat].BlastFree)
 		{
 			d->ClearPix(tx, ty);
 			// check for instable materials to start moving by the cleared space
@@ -779,8 +736,8 @@ bool C4Landscape::P::BlastFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 			return true;
 		}
 		else
-			if (C4Game::Active().MaterialMap.Map[mat].BlastShiftTo)
-				d->SetPix2(tx, ty, MatTex2PixCol(C4Game::Active().MaterialMap.Map[mat].BlastShiftTo), Transparent);
+			if (inputs.materials.Map[mat].BlastShiftTo)
+				d->SetPix2(tx, ty, MatTex2PixCol(inputs.materials.Map[mat].BlastShiftTo), Transparent);
 	}
 	return false;
 }
@@ -788,12 +745,12 @@ bool C4Landscape::P::BlastFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 bool C4Landscape::P::ShakeFreePix(C4Landscape *d, int32_t tx, int32_t ty)
 {
 	int32_t mat = d->GetMat(tx, ty);
-	if (MatValid(mat))
+	if (ValidMaterial(mat))
 	{
-		if (C4Game::Active().MaterialMap.Map[mat].DigFree)
+		if (inputs.materials.Map[mat].DigFree)
 		{
 			d->ClearPix(tx, ty);
-			C4Game::Active().PXS.Create(mat, itofix(tx), itofix(ty));
+			inputs.particles.Create(inputs.materials, mat, itofix(tx), itofix(ty));
 			// check for instable materials to start moving by the cleared space
 			d->CheckInstabilityRange(tx, ty);
 			return true;
@@ -830,11 +787,11 @@ bool C4Landscape::SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 
 bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 {
-	if (C4Config::Active().General.DebugRec)
+	if (p->inputs.trace)
 	{
 		C4RCSetPix rc;
 		rc.x = x; rc.y = y; rc.clr = fgPix; rc.bgClr = fgPix;
-		AddDbgRec(RCT_SetPix, &rc, sizeof(rc));
+		p->inputs.trace(RCT_SetPix, &rc, sizeof(rc));
 	}
 	assert(x >= 0 && y >= 0 && x < GetWidth() && y < GetHeight());
 	// get pixel and resolve transparency to already existing pixel
@@ -853,17 +810,17 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 		if (p->Pix2Dens[opix]) p->PixCnt[(y / 15) + (x / 17) * p->PixCntPitch]--;
 	}
 	// count material
-	assert(!fgPix || MatValid(p->Pix2Mat[fgPix]));
+	assert(!fgPix || p->ValidMaterial(p->Pix2Mat[fgPix]));
 	int32_t omat = p->Pix2Mat[opix], nmat = p->Pix2Mat[fgPix];
 	if (opix) p->MatCount[omat]--;
 	if (fgPix) p->MatCount[nmat]++;
 	// count effective material
 	if (omat != nmat)
 	{
-		if (fgPix && C4Game::Active().MaterialMap.Map[nmat].MinHeightCount)
+		if (fgPix && p->inputs.materials.Map[nmat].MinHeightCount)
 		{
 			// Check for material above & below
-			int iMinHeight = C4Game::Active().MaterialMap.Map[nmat].MinHeightCount,
+			int iMinHeight = p->inputs.materials.Map[nmat].MinHeightCount,
 				iBelow = GetMatHeight(x, y + 1, +1, nmat, iMinHeight),
 				iAbove = GetMatHeight(x, y - 1, -1, nmat, iMinHeight);
 			// Will be above treshold?
@@ -877,10 +834,10 @@ bool C4Landscape::_SetPix2(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix)
 				p->EffectiveMatCount[nmat] += iChange;
 			}
 		}
-		if (opix && C4Game::Active().MaterialMap.Map[omat].MinHeightCount)
+		if (opix && p->inputs.materials.Map[omat].MinHeightCount)
 		{
 			// Check for material above & below
-			int iMinHeight = C4Game::Active().MaterialMap.Map[omat].MinHeightCount,
+			int iMinHeight = p->inputs.materials.Map[omat].MinHeightCount,
 				iBelow = GetMatHeight(x, y + 1, +1, omat, iMinHeight),
 				iAbove = GetMatHeight(x, y - 1, -1, omat, iMinHeight);
 			// Not already below threshold?
@@ -926,29 +883,24 @@ void C4Landscape::_SetPix2Tmp(int32_t x, int32_t y, uint8_t fgPix, uint8_t bgPix
 
 bool C4Landscape::CheckInstability(int32_t tx, int32_t ty, int32_t recursion_count)
 {
-	int32_t mat = GetMat(tx, ty);
-	if (MatValid(mat)) {
-		const C4Material &material = C4Game::Active().MaterialMap.Map[mat];
+	using C4Instability::Result;
+	return C4Instability::Propagate(tx, ty, recursion_count, [this](int32_t x, int32_t y, bool allow_removal)
+	{
+		const int32_t mat = GetMat(x, y);
+		if (!p->ValidMaterial(mat)) return Result::Unchanged;
+		const C4Material &material = p->inputs.materials.Map[mat];
 		if (material.Instable)
-			return C4Game::Active().MassMover.Create(tx, ty);
-		// Get rid of single pixels
-		else if (DensitySolid(material.Density) && !material.KeepSinglePixels && recursion_count < 10)
-			if ((!::GBackSolid(tx, ty + 1)) + (!::GBackSolid(tx, ty - 1)) + (!::GBackSolid(tx + 1, ty)) + (!::GBackSolid(tx - 1, ty)) >= 3)
-			{
-				if (!ClearPix(tx, ty)) return false;
-				// Diggable material drops; other material just gets removed
-				if (material.DigFree) C4Game::Active().PXS.Create(mat, itofix(tx), itofix(ty));
-				// check other pixels around this
-				// Note this cannot lead to an endless recursion (unless you do funny stuff like e.g. set DigFree=1 in material Tunnel).
-				// Check recursion anyway, because very large strips of single pixel width might cause sufficient recursion to crash
-				CheckInstability(tx + 1, ty, ++recursion_count);
-				CheckInstability(tx - 1, ty, recursion_count);
-				CheckInstability(tx, ty - 1, recursion_count);
-				CheckInstability(tx, ty + 1, recursion_count);
-				return true;
-			}
-	}
-	return false;
+			return p->inputs.movers.Create(*this, p->inputs.materials, x, y) ? Result::MoverCreated : Result::Unchanged;
+
+		if (!allow_removal || !DensitySolid(material.Density) || material.KeepSinglePixels)
+			return Result::Unchanged;
+		const auto solid = [this](int32_t sx, int32_t sy) { return DensitySolid(GetDensity(sx, sy)); };
+		if (solid(x, y + 1) + solid(x, y - 1) + solid(x + 1, y) + solid(x - 1, y) > 1)
+			return Result::Unchanged;
+		if (!ClearPix(x, y)) return Result::Unchanged;
+		if (material.DigFree) p->inputs.particles.Create(p->inputs.materials, mat, itofix(x), itofix(y));
+		return Result::PixelRemoved;
+	});
 }
 
 void C4Landscape::CheckInstabilityRange(int32_t tx, int32_t ty)
@@ -976,11 +928,11 @@ void C4Landscape::RaiseTerrain(int32_t tx, int32_t ty, int32_t wdt)
 	uint8_t cpix;
 	for (cx = tx; cx < tx + wdt; cx++)
 	{
-		for (cy = ty; (cy + 1 < C4Game::Active().Landscape.GetHeight()) && !GBackSolid(cx, cy + 1); cy++) {}
-		if (cy + 1 < C4Game::Active().Landscape.GetHeight()) if (cy - ty < 20)
+		for (cy = ty; (cy + 1 < GetHeight()) && !DensitySolid(GetDensity(cx, cy + 1)); cy++) {}
+		if (cy + 1 < GetHeight()) if (cy - ty < 20)
 		{
 			cpix = GetPix(cx, cy + 1);
-			if (!MatVehicle(PixCol2Mat(cpix)))
+			if (GetPixMat(cpix) != GetSystemMaterials().vehicle)
 				while (cy >= ty) { SetPix2(cx, cy, cpix, GetBackPix(cx, cy + 1)); cy--; }
 		}
 	}
@@ -1009,20 +961,20 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 {
 	assert(tx); assert(ty);
 	int32_t mdens;
-	if (!MatValid(mat)) return false;
-	mdens = std::min(MatDensity(mat), C4M_Solid);
+	if (!p->ValidMaterial(mat)) return false;
+	mdens = std::min(p->MaterialDensity(mat), C4M_Solid);
 	if (!mdens) return true;
 
 	Normalize(*tx, *ty);
 	// Bounds
 	if (!Inside<int32_t>(*tx, 0, GetWidth() - 1) || !Inside<int32_t>(*ty, 0, GetHeight())) return InsertMaterialOutsideLandscape(*tx, *ty, mdens);
 
-	if (C4Game::Active().C4S.Game.Realism.LandscapePushPull)
+	if (p->inputs.realism.LandscapePushPull)
 	{
 		// Same or higher density?
 		if (GetDensity(*tx, *ty) >= mdens)
 			// Push
-			if (!FindMatPathPush(*tx, *ty, mdens, C4Game::Active().MaterialMap.Map[mat].MaxSlide, !!C4Game::Active().MaterialMap.Map[mat].Instable))
+			if (!FindMatPathPush(*tx, *ty, mdens, p->inputs.materials.Map[mat].MaxSlide, !!p->inputs.materials.Map[mat].Instable))
 				// Or die
 				return false;
 	}
@@ -1041,11 +993,11 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 	}
 
 	// Try slide
-	while (FindMatSlide(*tx, *ty, +1, mdens, C4Game::Active().MaterialMap.Map[mat].MaxSlide))
+	while (FindMatSlide(*tx, *ty, +1, mdens, p->inputs.materials.Map[mat].MaxSlide))
 		if (GetDensity(*tx, *ty + 1) < mdens)
 		{
 			if (!query_only)
-				return C4Game::Active().PXS.Create(mat, itofix(*tx), itofix(*ty), C4REAL10(vx), C4REAL10(vy));
+				return p->inputs.particles.Create(p->inputs.materials, mat, itofix(*tx), itofix(*ty), C4REAL10(vx), C4REAL10(vy));
 			return true;
 		}
 
@@ -1059,20 +1011,14 @@ bool C4Landscape::InsertMaterial(int32_t mat, int32_t *tx, int32_t *ty, int32_t 
 	}
 
 	// Try reaction with material below and at insertion position
-	C4MaterialReaction *pReact; int32_t tmat;
 	int32_t check_dir = 0;
 	for (int32_t i = 0; i < 2; ++i)
 	{
-		if ((pReact = C4Game::Active().MaterialMap.GetReactionUnsafe(mat, tmat = GetMat(*tx, *ty + check_dir))))
-		{
-			C4Real fvx = C4REAL10(vx), fvy = C4REAL10(vy);
-			if ((*pReact->pFunc)(pReact, *tx, *ty, *tx, *ty + check_dir, fvx, fvy, mat, tmat, meePXSPos, nullptr))
-			{
-				// the material to be inserted killed itself in some material reaction below
-				return true;
-			}
-		}
-		if (!(check_dir = Sign(GravAccel))) break;
+		const int32_t target = GetMat(*tx, *ty + check_dir);
+		C4Real fvx = C4REAL10(vx), fvy = C4REAL10(vy);
+		if (p->inputs.materials.React(*this, {*tx, *ty, *tx, *ty + check_dir, fvx, fvy, mat, target, meePXSPos}))
+			return true;
+		if (!(check_dir = Sign(GetGravity()))) break;
 	}
 
 	// Insert as dead material
@@ -1084,31 +1030,31 @@ bool C4Landscape::InsertDeadMaterial(int32_t mat, int32_t tx, int32_t ty)
 	Normalize(tx, ty);
 	// Check bounds
 	if (tx < 0 || ty < 0 || tx >= GetWidth() || ty >= GetHeight())
-		return InsertMaterialOutsideLandscape(tx, ty, std::min(MatDensity(mat), C4M_Solid));
+		return InsertMaterialOutsideLandscape(tx, ty, std::min(p->MaterialDensity(mat), C4M_Solid));
 
 	// Save back original material so we can insert it later
 	int omat = 0;
-	if (C4Game::Active().C4S.Game.Realism.LandscapeInsertThrust)
+	if (p->inputs.realism.LandscapeInsertThrust)
 		omat = GetMat(tx, ty);
 
 	// Check surroundings for inspiration for texture to use
 	int n = 0; int pix = -1;
 	if (tx > 0 && _GetMat(tx - 1, ty) == mat)
-		if (!Random(++n)) pix = _GetPix(tx - 1, ty);
+		if (!p->inputs.random.Draw(++n)) pix = _GetPix(tx - 1, ty);
 	if (ty > 0 && _GetMat(tx, ty - 1) == mat)
-		if (!Random(++n)) pix = _GetPix(tx, ty - 1);
+		if (!p->inputs.random.Draw(++n)) pix = _GetPix(tx, ty - 1);
 	if (tx + 1 < GetWidth() && _GetMat(tx + 1, ty) == mat)
-		if (!Random(++n)) pix = _GetPix(tx + 1, ty);
+		if (!p->inputs.random.Draw(++n)) pix = _GetPix(tx + 1, ty);
 	if (ty + 1 < GetHeight() && _GetMat(tx, ty + 1) == mat)
-		if (!Random(++n)) pix = _GetPix(tx, ty + 1);
+		if (!p->inputs.random.Draw(++n)) pix = _GetPix(tx, ty + 1);
 	if (pix < 0)
-		pix = Mat2PixColDefault(mat);
+		pix = p->inputs.materials.Map[mat].DefaultMatTex;
 
 	// Insert dead material
 	SetPix2(tx, ty, pix, Transparent);
 
 	// Search a position for the old material pixel
-	if (C4Game::Active().C4S.Game.Realism.LandscapeInsertThrust && MatValid(omat))
+	if (p->inputs.realism.LandscapeInsertThrust && p->ValidMaterial(omat))
 	{
 		int32_t tyo = ty - 1;
 		InsertMaterial(omat, &tx, &tyo);
@@ -1120,18 +1066,18 @@ bool C4Landscape::InsertDeadMaterial(int32_t mat, int32_t tx, int32_t ty)
 bool C4Landscape::Incinerate(int32_t x, int32_t y, int32_t cause_player)
 {
 	int32_t mat = GetMat(x, y);
-	if (MatValid(mat))
-		if (C4Game::Active().MaterialMap.Map[mat].Inflammable)
+	if (p->ValidMaterial(mat))
+		if (p->inputs.materials.Map[mat].Inflammable)
 		{
 			C4AulParSet pars(C4VInt(x), C4VInt(y), C4VInt(cause_player));
-			C4AulScriptEngine::Active().GetPropList()->Call(P_InflameLandscape, &pars);
+			p->inputs.materials.Scripts.GetPropList()->Call(P_InflameLandscape, &pars);
 		}
 	return false;
 }
 
 uint8_t C4Landscape::P::DefaultBkgMat(uint8_t fg) const
 {
-	return C4Game::Active().TextureMap.DefaultBkgMatTex(fg);
+	return inputs.textures.DefaultBkgMatTex(fg);
 }
 
 std::unique_ptr<CSurface8> C4Landscape::P::CreateDefaultBkgSurface(CSurface8& sfcFg, bool msbAsIft) const
@@ -1393,7 +1339,7 @@ int32_t C4Landscape::P::ForPolygon(C4Landscape *d, int *vtcs, int length, const 
 void C4Landscape::ScenarioInit()
 {
 	// Gravity
-	p->Gravity = C4REAL100(C4Game::Active().C4S.Landscape.Gravity.Evaluate()) * DefaultGravAccel;
+	p->Gravity = C4REAL100(p->inputs.settings.Gravity.Evaluate()) * DefaultGravAccel;
 }
 
 void C4Landscape::Clear(bool fClearMapCreator, bool fClearSky, bool fClearRenderer)
@@ -1466,10 +1412,142 @@ static std::unique_ptr<CSurface8> GroupReadSurface8(C4Group &hGroup, const char 
 	return pSfc;
 }
 
-bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame)
+void C4Landscape::P::InitScan()
+{
+	ScanSpeed = Clamp(Width / 500, 2, 15);
+	// At most 255 pixels per counter. Allocate before the first SetPix.
+	PixCntPitch = 1 + (Height - 1) / 15;
+	PixCnt.resize((1 + (Width - 1) / 17) * PixCntPitch);
+}
+
+bool C4Landscape::P::CreateSurfaces()
+{
+	auto foreground = std::make_unique<CSurface8>();
+	auto background = std::make_unique<CSurface8>();
+	if (!foreground->Create(Width, Height) || !background->Create(Width, Height)) return false;
+	Surface8 = std::move(foreground);
+	Surface8Bkg = std::move(background);
+	return Mat2Pal();
+}
+
+C4Landscape::Snapshot C4Landscape::Capture()
+{
+	Snapshot result{p->Width, p->Height, p->ScanX, XAxis.period, YAxis.period, p->NoScan, p->Gravity,
+	                {}, {}, p->TopRowPix, p->BottomRowPix, p->LeftColPix, p->RightColPix};
+	result.foreground.resize(size_t(p->Width) * p->Height);
+	result.background.resize(result.foreground.size());
+	const C4Rect bounds(0, 0, p->Width, p->Height);
+	RemoveSolidMasks(bounds);
+	for (int y = 0; y < p->Height; ++y)
+		for (int x = 0; x < p->Width; ++x)
+		{
+			const size_t i = size_t(y) * p->Width + x;
+			result.foreground[i] = _GetPix(x, y);
+			result.background[i] = _GetBackPix(x, y);
+		}
+	PutSolidMasks(bounds);
+	return result;
+}
+
+bool C4Landscape::Restore(const Snapshot &s)
+{
+	if (s.width <= 0 || s.height <= 0 || s.width > INT32_MAX / s.height ||
+	    s.foreground.size() != size_t(s.width) * s.height || s.background.size() != s.foreground.size() ||
+	    s.top.size() != size_t(s.width) || s.bottom.size() != size_t(s.width) ||
+	    s.left.size() != size_t(s.height) || s.right.size() != size_t(s.height) ||
+	    !InitEmpty(s.width, s.height)) return false;
+	XAxis.period = s.wrapX;
+	YAxis.period = s.wrapY;
+	p->ScanX = s.scanX;
+	p->NoScan = s.noScan;
+	p->Gravity = s.gravity;
+	p->TopRowPix = s.top;
+	p->BottomRowPix = s.bottom;
+	p->LeftColPix = s.left;
+	p->RightColPix = s.right;
+	for (int y = 0; y < s.height; ++y)
+		for (int x = 0; x < s.width; ++x)
+		{
+			const size_t i = size_t(y) * s.width + x;
+			_SetPix2(x, y, s.foreground[i], s.background[i]);
+		}
+	return true;
+}
+
+bool C4Landscape::InitEmpty(int32_t width, int32_t height)
+{
+	if (p->Surface8 || p->Surface8Bkg || width <= 0 || height <= 0 || width > INT32_MAX / height) return false;
+	Default();
+	p->Width = width;
+	p->Height = height;
+	p->mode = LandscapeMode::Exact;
+	p->MapZoom = 1;
+	UpdatePixMaps();
+	p->InitScan();
+	p->TopRowPix.assign(width, 0);
+	p->BottomRowPix.assign(width, 0);
+	p->LeftColPix.assign(height, 0);
+	p->RightColPix.assign(height, 0);
+	return p->CreateSurfaces();
+}
+
+void C4Landscape::InitMapSettings()
+{
+	const auto &settings = p->inputs.settings;
+	XAxis.period = (settings.WrapX || settings.Planet) ? GetWidth() : 0;
+	YAxis.period = (settings.WrapY && !settings.Planet) ? GetHeight() : 0;
+	p->NoScan = settings.NoScan;
+}
+
+void C4Landscape::RecountPixels()
+{
+	// Pixel count tracking from landscape zoom is incomplete.
+	const C4Rect bounds(0, 0, GetWidth(), GetHeight());
+	p->UpdatePixCnt(this, bounds);
+	p->ClearMatCount();
+	p->UpdateMatCnt(this, bounds, true);
+}
+
+bool C4Landscape::InitScenarioMap(C4Group &group, int32_t playerCount)
+{
+	const auto seed = p->inputs.random.Draw(3133700);
+	p->inputs.settings.MapWdt.Max = 10000;
+	p->inputs.settings.MapHgt.Max = 10000;
+	std::unique_ptr<CSurface8> map, background;
+	const bool legacy = group.FindEntry(C4CFN_Map);
+	const bool authored = legacy || group.FindEntry(C4CFN_MapFg);
+	if (authored)
+	{
+		UpdatePixMaps();
+		map = GroupReadSurface8(group, legacy ? C4CFN_Map : C4CFN_MapFg);
+		if (!map) return false;
+		if (!legacy && group.FindEntry(C4CFN_MapBg))
+			background = GroupReadSurface8(group, C4CFN_MapBg);
+		else
+			background = p->CreateDefaultBkgSurface(*map, legacy);
+		if (!background || background->Wdt != map->Wdt || background->Hgt != map->Hgt) return false;
+	}
+	else if (group.FindEntry(C4CFN_MapBg) || !p->CreateMap(map, background, playerCount)) return false;
+	const int zoom = p->inputs.settings.MapZoom.Evaluate();
+	if (zoom <= 0 || map->Wdt > INT32_MAX / zoom || map->Hgt > INT32_MAX / zoom ||
+	    !InitEmpty(std::max(100, map->Wdt * zoom), std::max(100, map->Hgt * zoom))) return false;
+	p->MapSeed = seed;
+	p->MapZoom = zoom;
+	p->MapWidth = map->Wdt;
+	p->MapHeight = map->Hgt;
+	p->Map = std::move(map);
+	p->MapBkg = std::move(background);
+	p->mode = authored ? LandscapeMode::Static : LandscapeMode::Dynamic;
+	InitMapSettings();
+	if (!MapToLandscape() || !p->InitBorderPix()) return false;
+	RecountPixels();
+	return true;
+}
+
+bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame, int32_t randomSeed)
 {
 	// set map seed, if not pre-assigned
-	if (!p->MapSeed) p->MapSeed = Random(3133700);
+	if (!p->MapSeed) p->MapSeed = p->inputs.random.Draw(3133700);
 
 	// increase max map size, since developers might set a greater one here
 	C4Game::Active().C4S.Landscape.MapWdt.Max = 10000;
@@ -1480,9 +1558,9 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// after map/landscape creation, the seed must be fixed again, so there's no difference between clients creating
 	// and not creating the map
 	// this, however, would cause syncloss to DebugRecs
-	C4DebugRecOff DBGRECOFF(!!C4Game::Active().C4S.Landscape.ExactLandscape);
+	C4DebugRecOff DBGRECOFF(p->inputs.trace, !!C4Game::Active().C4S.Landscape.ExactLandscape);
 
-	C4Game::Active().FixRandom(C4Game::Active().RandomSeed);
+	p->inputs.random.Seed(randomSeed);
 
 	// map is like it's loaded for regular gamestart
 	// but it's changed and would have to be saved if a new section is loaded
@@ -1535,7 +1613,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		}
 
 		// script may create or edit map
-		if (C4Game::Active().MapScript.InitializeMap(&C4Game::Active().C4S.Landscape, &C4Game::Active().TextureMap, &C4Game::Active().MaterialMap, C4Game::Active().StartupPlayerCount, &sfcMap, &sfcMapBkg))
+		if (C4Game::Active().Simulation.MapScript.InitializeMap(&C4Game::Active().C4S.Landscape, &C4Game::Active().TextureMap, &C4Game::Active().MaterialMap, C4Game::Active().StartupPlayerCount, &sfcMap, &sfcMapBkg))
 		{
 			if (!fLandscapeModeSet) p->mode = LandscapeMode::Dynamic;
 		}
@@ -1543,7 +1621,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		// Dynamic map by scenario
 		if (!sfcMap && !fOverloadCurrent)
 		{
-			if (p->CreateMap(sfcMap, sfcMapBkg))
+			if (p->CreateMap(sfcMap, sfcMapBkg, C4Game::Active().StartupPlayerCount))
 			{
 				// Although this is a dynamic map, it's probably just the empty default map.
 				// Set the mode to static so people can start drawing directly in the editor.
@@ -1562,10 +1640,10 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 		assert(sfcMapBkg != nullptr);
 
-		if (C4Config::Active().General.DebugRec)
+		if (p->inputs.trace)
 		{
-			AddDbgRec(RCT_Block, "|---MAP---|", 12);
-			AddDbgRec(RCT_Map, sfcMap->Bits.get(), sfcMap->Pitch*sfcMap->Hgt);
+			p->inputs.trace(RCT_Block, "|---MAP---|", 12);
+			p->inputs.trace(RCT_Map, sfcMap->Bits.get(), sfcMap->Pitch*sfcMap->Hgt);
 		}
 
 		// Store map size and calculate map zoom
@@ -1601,7 +1679,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// Exact landscape from scenario (no map or exact recreation)
 	else /* if (Game.C4S.Landscape.ExactLandscape) */
 	{
-		C4DebugRecOff DBGRECOFF;
+		C4DebugRecOff DBGRECOFF(p->inputs.trace);
 		// if overloading, clear current
 		if (fOverloadCurrent) Clear(!C4Game::Active().C4S.Landscape.KeepMapCreator, fLoadSky, false);
 		// load it
@@ -1613,22 +1691,8 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// progress
 	C4Game::Active().SetInitProgress(86);
 
-	const auto &settings = C4Game::Active().C4S.Landscape;
-	XAxis.period = (settings.WrapX || settings.Planet) ? GetWidth() : 0;
-	YAxis.period = (settings.WrapY && !settings.Planet) ? GetHeight() : 0;
-
-	// copy noscan-var
-	p->NoScan = C4Game::Active().C4S.Landscape.NoScan != 0;
-
-	// Scan settings
-	p->ScanSpeed = Clamp(GetWidth() / 500, 2, 15);
-
-	// Create pixel count array before any SetPix operations may take place
-	// Proper pixel counts will be done later, but needs to have the arrays redy to avoid dead pointer access.
-	// We will use 15x17 blocks so the pixel count can't get over 255.
-	int32_t PixCntWidth = (GetWidth() + 16) / 17;
-	p->PixCntPitch = (GetHeight() + 14) / 15;
-	p->PixCnt.resize(PixCntWidth * p->PixCntPitch);
+	InitMapSettings();
+	p->InitScan();
 
 	// map to big surface and sectionize it
 	// (not for shaders though - they require continous textures)
@@ -1637,17 +1701,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 		assert(p->Surface8 == nullptr);
 		assert(p->Surface8Bkg == nullptr);
 
-		// Create landscape surfaces
-		{
-			auto sf8 = std::make_unique<CSurface8>();
-			auto sfb8 = std::make_unique<CSurface8>();
-			if (!sf8->Create(GetWidth(), GetHeight()) || !sfb8->Create(GetWidth(), GetHeight()))
-				return false;
-			p->Surface8 = std::move(sf8);
-			p->Surface8Bkg = std::move(sfb8);
-			if (!p->Mat2Pal())
-				return false;
-		}
+		if (!p->CreateSurfaces()) return false;
 
 		// Map to landscape
 		// Landscape render disabled during initial landscape zoom (will be updated later)
@@ -1663,13 +1717,13 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 	C4Game::Active().SetInitProgress(90);
 
-	if (C4Config::Active().General.DebugRec)
+	if (p->inputs.trace)
 	{
-		AddDbgRec(RCT_Block, "|---LANDSCAPE---|", 18);
-		AddDbgRec(RCT_Map, p->Surface8->Bits.get(), p->Surface8->Pitch * p->Surface8->Hgt);
+		p->inputs.trace(RCT_Block, "|---LANDSCAPE---|", 18);
+		p->inputs.trace(RCT_Map, p->Surface8->Bits.get(), p->Surface8->Pitch * p->Surface8->Hgt);
 
-		AddDbgRec(RCT_Block, "|---LANDSCAPE BKG---|", 22);
-		AddDbgRec(RCT_Map, p->Surface8Bkg->Bits.get(), p->Surface8Bkg->Pitch * p->Surface8Bkg->Hgt);
+		p->inputs.trace(RCT_Block, "|---LANDSCAPE BKG---|", 22);
+		p->inputs.trace(RCT_Map, p->Surface8Bkg->Bits.get(), p->Surface8Bkg->Pitch * p->Surface8Bkg->Hgt);
 	}
 
 	// Create FoW
@@ -1706,10 +1760,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 	// Load diff, if existant
 	ApplyDiff(hGroup);
 
-	// Pixel count tracking from landscape zoom is incomplete, so recalculate it.
-	p->UpdatePixCnt(this, C4Rect(0, 0, GetWidth(), GetHeight()));
-	p->ClearMatCount();
-	p->UpdateMatCnt(this, C4Rect(0, 0, GetWidth(), GetHeight()), true);
+	RecountPixels();
 
 	// Create initial landscape render data (after applying diff so landscape is complete)
 	if (p->pLandscapeRender) p->pLandscapeRender->Update(C4Rect(0, 0, GetWidth(), GetHeight()), this);
@@ -1717,7 +1768,7 @@ bool C4Landscape::Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bo
 
 	// after map/landscape creation, the seed must be fixed again, so there's no difference between clients creating
 	// and not creating the map
-	C4Game::Active().FixRandom(C4Game::Active().RandomSeed);
+	p->inputs.random.Seed(randomSeed);
 
 	// Create ambient light map after landscape creation
 	if (p->pFoW) p->pFoW->Ambient.CreateFromLandscape(*this, 10., 50., 0.25);
@@ -1735,9 +1786,10 @@ bool C4Landscape::HasMap() const
 
 bool C4Landscape::Save(C4Group &hGroup) const
 {
-	C4SolidMask::RemoveSolidMasks();
+	const C4Rect bounds(0, 0, GetWidth(), GetHeight());
+	RemoveSolidMasks(bounds);
 	bool r = p->SaveInternal(this, hGroup);
-	C4SolidMask::PutSolidMasks();
+	PutSolidMasks(bounds);
 	return r;
 }
 
@@ -1775,9 +1827,10 @@ bool C4Landscape::P::SaveInternal(const C4Landscape *d, C4Group &hGroup) const
 
 bool C4Landscape::SaveDiff(C4Group &hGroup, bool fSyncSave) const
 {
-	C4SolidMask::RemoveSolidMasks();
+	const C4Rect bounds(0, 0, GetWidth(), GetHeight());
+	RemoveSolidMasks(bounds);
 	bool r = p->SaveDiffInternal(this, hGroup, fSyncSave);
-	C4SolidMask::PutSolidMasks();
+	PutSolidMasks(bounds);
 	return r;
 }
 
@@ -1967,9 +2020,7 @@ bool C4Landscape::ApplyDiff(C4Group &hGroup)
 
 void C4Landscape::Default()
 {
-	// C4Game::Default() calls this from Game's constructor. That is safe because
-	// C4Globals.cpp constructs Landscape before Game.
-	p = std::make_unique<P>();
+	p = std::make_unique<P>(p->inputs);
 	XAxis = YAxis = {};
 }
 
@@ -2076,10 +2127,8 @@ bool C4Landscape::P::InitBorderPix()
 	BottomRowPix.clear();
 	LeftColPix.clear();
 	RightColPix.clear();
-	// must access Game.C4S here because Game.Landscape.TopOpen / Game.Landscape.BottomOpen may not be initialized yet
-	// why is there a local copy of that static variable anyway?
-	int32_t top_open_flag = C4Game::Active().C4S.Landscape.TopOpen;
-	int32_t bottom_open_flag = C4Game::Active().C4S.Landscape.BottomOpen;
+	int32_t top_open_flag = inputs.settings.TopOpen;
+	int32_t bottom_open_flag = inputs.settings.BottomOpen;
 	if (top_open_flag == 2 && !Map) top_open_flag = 1;
 	if (bottom_open_flag == 2 && !Map) bottom_open_flag = 1;
 
@@ -2087,14 +2136,14 @@ bool C4Landscape::P::InitBorderPix()
 	switch (top_open_flag)
 	{
 		// TopOpen=0: Top is closed
-	case 0: TopRowPix.assign(Width, MCVehic); break;
+	case 0: TopRowPix.assign(Width, inputs.materials.System.vehiclePixel); break;
 		// TopOpen=2: Top is open when pixel below has sky background
 	case 2:
 		TopRowPix.resize(Width);
 		for (int32_t x = 0; x < Width; ++x)
 		{
 			uint8_t map_pix = MapBkg->GetPix(x / MapZoom, 0);
-			TopRowPix[x] = ((map_pix != 0) ? MCVehic : 0);
+			TopRowPix[x] = ((map_pix != 0) ? inputs.materials.System.vehiclePixel : 0);
 		}
 		break;
 		// TopOpen=1: Top is open
@@ -2105,14 +2154,14 @@ bool C4Landscape::P::InitBorderPix()
 	switch (bottom_open_flag)
 	{
 		// BottomOpen=0: Bottom is closed
-	case 0: BottomRowPix.assign(Width, MCVehic); break;
+	case 0: BottomRowPix.assign(Width, inputs.materials.System.vehiclePixel); break;
 		// BottomOpen=2: Bottom is open when pixel above has sky background
 	case 2:
 		BottomRowPix.resize(Width);
 		for (int32_t x = 0; x < Width; ++x)
 		{
 			uint8_t map_pix = MapBkg->GetPix(x / MapZoom, Map->Hgt - 1);
-			BottomRowPix[x] = ((map_pix != 0) ? MCVehic : 0);
+			BottomRowPix[x] = ((map_pix != 0) ? inputs.materials.System.vehiclePixel : 0);
 		}
 		break;
 		// BottomOpen=1: Bottom is open
@@ -2120,11 +2169,11 @@ bool C4Landscape::P::InitBorderPix()
 	}
 
 	// Exact landscapes have no source map or map zoom. Use the explicit side bounds.
-	if (Map && C4Game::Active().C4S.Landscape.AutoScanSideOpen)
+	if (Map && inputs.settings.AutoScanSideOpen)
 	{
 		// Compatibility: check both foreground and background material per
 		// default, Top/BottomOpen=2-like behavior with AutoScanSideOpen=2.
-		bool only_bg = C4Game::Active().C4S.Landscape.AutoScanSideOpen == 2;
+		bool only_bg = inputs.settings.AutoScanSideOpen == 2;
 		LeftColPix.resize(Height);
 		RightColPix.resize(Height);
 		uint8_t map_pix;
@@ -2132,18 +2181,18 @@ bool C4Landscape::P::InitBorderPix()
 		{
 			map_pix = MapBkg->GetPix(0, y / MapZoom);
 			if (!only_bg) map_pix += Map->GetPix(0, y / MapZoom);
-			LeftColPix[y] = ((map_pix != 0) ? MCVehic : 0);
+			LeftColPix[y] = ((map_pix != 0) ? inputs.materials.System.vehiclePixel : 0);
 			map_pix = MapBkg->GetPix(Map->Wdt - 1, y / MapZoom);
 			if (!only_bg) map_pix += Map->GetPix(Map->Wdt - 1, y / MapZoom);
-			RightColPix[y] = ((map_pix != 0) ? MCVehic : 0);
+			RightColPix[y] = ((map_pix != 0) ? inputs.materials.System.vehiclePixel : 0);
 		}
 	}
 	else
 	{
-		int32_t LeftOpen = std::min(Height, C4Game::Active().C4S.Landscape.LeftOpen);
-		int32_t RightOpen = std::min(Height, C4Game::Active().C4S.Landscape.RightOpen);
-		LeftColPix.assign(Height, MCVehic);
-		RightColPix.assign(Height, MCVehic);
+		int32_t LeftOpen = std::min(Height, inputs.settings.LeftOpen);
+		int32_t RightOpen = std::min(Height, inputs.settings.RightOpen);
+		LeftColPix.assign(Height, inputs.materials.System.vehiclePixel);
+		RightColPix.assign(Height, inputs.materials.System.vehiclePixel);
 		for (int32_t cy = 0; cy < LeftOpen; cy++)
 			LeftColPix[cy] = 0;
 		for (int32_t cy = 0; cy < RightOpen; cy++)
@@ -2232,14 +2281,14 @@ void C4Landscape::P::DrawSmoothOChunk(C4Landscape *d, int32_t tx, int32_t ty, in
 
 void C4Landscape::P::ChunkOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint8_t iTexture, int32_t iOffX, int32_t iOffY)
 {
-	const C4TexMapEntry *entry = C4Game::Active().TextureMap.GetEntry(iTexture);
+	const C4TexMapEntry *entry = inputs.textures.GetEntry(iTexture);
 	C4Material *pMaterial = entry->GetMaterial();
 	if (!pMaterial) return;
 	const char *texture_name = entry->GetTextureName();
-	C4Texture *texture = C4Game::Active().TextureMap.GetTexture(texture_name);
+	C4Texture *texture = inputs.textures.GetTexture(texture_name);
 	C4TextureShape *shape = texture ? texture->GetMaterialShape() : nullptr;
 	// Chunk type by material
-	C4MaterialCoreShape iChunkType = C4Game::Active().C4S.Landscape.FlatChunkShapes ? C4M_Flat : pMaterial->MapChunkType;
+	C4MaterialCoreShape iChunkType = inputs.settings.FlatChunkShapes ? C4M_Flat : pMaterial->MapChunkType;
 	// Get map & landscape size
 	int iMapWidth, iMapHeight;
 	sfcMap.GetSurfaceSize(iMapWidth, iMapHeight);
@@ -2319,10 +2368,10 @@ void C4Landscape::P::ChunkOZoom(C4Landscape *d, const CSurface8 &sfcMap, const C
 		}
 	}
 	// Draw custom shapes on top of regular materials
-	if (shape && !C4Game::Active().C4S.Landscape.FlatChunkShapes) shape->Draw(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, iTexture, iOffX, iOffY, MapZoom, pMaterial->MinShapeOverlap);
+	if (shape && !inputs.settings.FlatChunkShapes) shape->Draw(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, iTexture, iOffX, iOffY, MapZoom, pMaterial->MinShapeOverlap);
 }
 
-static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage)
+static bool GetTexUsage(const C4TextureMap &textures, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage)
 {
 	int iX, iY;
 	// No good parameters
@@ -2343,7 +2392,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 			if (!dwpTextureUsage[tex]++) if (tex)
 			{
 				// Check if texture actually exists
-				if (!C4Game::Active().TextureMap.GetEntry(tex)->GetMaterial())
+				if (!textures.GetEntry(tex)->GetMaterial())
 					LogF("Map2Landscape error: Texture index %d at (%d/%d) in map not defined in texture map!", (int)tex, (int)iX, (int)iY);
 				// No error. Landscape is usually fine but might contain some holes where material should be
 			}
@@ -2371,7 +2420,7 @@ static bool GetTexUsage(const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int
 bool C4Landscape::P::TexOZoom(C4Landscape *d, const CSurface8 &sfcMap, const CSurface8 &sfcMapBkg, int32_t iMapX, int32_t iMapY, int32_t iMapWdt, int32_t iMapHgt, uint32_t *dwpTextureUsage, int32_t iToX, int32_t iToY)
 {
 	// ChunkOZoom all used textures
-	for (auto iIndex : C4Game::Active().TextureMap.Order)
+	for (auto iIndex : inputs.textures.Order)
 	{
 		if (dwpTextureUsage[iIndex] > 0)
 		{
@@ -2390,17 +2439,18 @@ bool C4Landscape::P::MapToSurface(C4Landscape *d, const CSurface8 &sfcMap, const
 	// assign clipper
 	Surface8->Clip(iToX, iToY, iToX + iToWdt - 1, iToY + iToHgt - 1);
 	Surface8Bkg->Clip(iToX, iToY, iToX + iToWdt - 1, iToY + iToHgt - 1);
-	C4Application::Instance().pDraw->NoPrimaryClipper();
+	if (C4Application::HasInstance() && C4Application::Instance().pDraw)
+		C4Application::Instance().pDraw->NoPrimaryClipper();
 
 	// Enlarge map segment for chunky rim
-	iMapX -= 2 + C4Game::Active().MaterialMap.max_shape_width / MapZoom;
-	iMapY -= 2 + C4Game::Active().MaterialMap.max_shape_height / MapZoom;
-	iMapWdt += 4 + C4Game::Active().MaterialMap.max_shape_width / MapZoom * 2;
-	iMapHgt += 4 + C4Game::Active().MaterialMap.max_shape_height / MapZoom * 2;
+	iMapX -= 2 + inputs.materials.max_shape_width / MapZoom;
+	iMapY -= 2 + inputs.materials.max_shape_height / MapZoom;
+	iMapWdt += 4 + inputs.materials.max_shape_width / MapZoom * 2;
+	iMapHgt += 4 + inputs.materials.max_shape_height / MapZoom * 2;
 
 	// Determine texture usage in map segment
 	uint32_t dwTexUsage[C4M_MaxTexIndex];
-	if (!GetTexUsage(sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage)) return false;
+	if (!GetTexUsage(inputs.textures, sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage)) return false;
 	// Texture zoom map to landscape
 	if (!TexOZoom(d, sfcMap, sfcMapBkg, iMapX, iMapY, iMapWdt, iMapHgt, dwTexUsage, iOffX, iOffY)) return false;
 
@@ -2447,19 +2497,18 @@ bool C4Landscape::P::MapToLandscape(C4Landscape *d, const CSurface8 &sfcMap, con
 	return true;
 }
 
-bool C4Landscape::P::CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg)
+bool C4Landscape::P::CreateMap(std::unique_ptr<CSurface8>& sfcMap, std::unique_ptr<CSurface8>& sfcMapBkg, int32_t playerCount)
 {
 	int32_t iWidth = 0, iHeight = 0;
 
 	// Create map surface
-	C4Game::Active().C4S.Landscape.GetMapSize(iWidth, iHeight, C4Game::Active().StartupPlayerCount);
+	inputs.settings.GetMapSize(iWidth, iHeight, playerCount);
+	if (iWidth <= 0 || iHeight <= 0 || iWidth > INT32_MAX / iHeight) return false;
 	auto fg_map = std::make_unique<CSurface8>(iWidth, iHeight);
 
 	// Fill sfcMap
 	C4MapCreator MapCreator;
-	MapCreator.Create(fg_map.get(),
-		C4Game::Active().C4S.Landscape, C4Game::Active().TextureMap,
-		C4Game::Active().StartupPlayerCount);
+	MapCreator.Create(fg_map.get(), inputs.settings, inputs.textures, playerCount);
 
 	auto bg_map = CreateDefaultBkgSurface(*fg_map, false);
 	if (!bg_map)
@@ -2584,26 +2633,25 @@ bool AboveSolid(int32_t &rx, int32_t &ry)
 }
 
 // Nearest free/semi above solid
-bool SemiAboveSolid(int32_t &rx, int32_t &ry)
+bool SemiAboveSolid(const C4Landscape &land, int32_t &rx, int32_t &ry)
 {
 	int32_t cy1 = ry, cy2 = ry;
 
-	const auto &land = C4Landscape::Active();
 	const int top = land.YAxis.period ? ry - land.GetHeight() : 0;
 	const int bottom = land.YAxis.period ? ry + land.GetHeight() : land.GetHeight();
 	while (cy1 >= top || cy2 < bottom)
 	{
 		// Check upwards
 		if (cy1 >= top)
-			if (!GBackSolid(rx, cy1))
-				if (GBackSolid(rx, cy1 + 1))
+			if (!land.IsSolid(rx, cy1))
+				if (land.IsSolid(rx, cy1 + 1))
 				{
 					ry = cy1; return true;
 				}
 		// Check downwards
 		if (cy2 + 1 < bottom)
-			if (!GBackSolid(rx, cy2))
-				if (GBackSolid(rx, cy2 + 1))
+			if (!land.IsSolid(rx, cy2))
+				if (land.IsSolid(rx, cy2 + 1))
 				{
 					ry = cy2; return true;
 				}
@@ -2937,20 +2985,15 @@ bool FindConSiteSpot(int32_t &rx, int32_t &ry, int32_t wdt, int32_t hgt, int32_t
 }
 
 // Returns false on any solid pix in path.
-bool PathFreePix(int32_t x, int32_t y)
+bool PathFree(const C4Landscape &land, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
-	return !GBackSolid(x, y);
+	land.Nearest(x1, y1, x2, y2);
+	return ForLine(x1, y1, x2, y2, [&land](int x, int y) { return !land.IsSolid(x, y); });
 }
 
-bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+bool PathFree(const C4Landscape &land, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
 {
-	C4Landscape::Active().Nearest(x1, y1, x2, y2);
-	return ForLine(x1, y1, x2, y2, &PathFreePix);
-}
-
-bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
-{
-	C4Landscape::Active().Nearest(x1, y1, x2, y2);
+	land.Nearest(x1, y1, x2, y2);
 	// use the standard Bresenham algorithm and just adjust it to behave correctly in the inversed case
 	bool reverse = false;
 	bool steep = Abs(y2 - y1) > Abs(x2 - x1);
@@ -2980,7 +3023,7 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 		{
 			if (steep)
 			{
-				if (GBackSolid(y, x))
+				if (land.IsSolid(y, x))
 				{
 					if (ix) { *ix = y; *iy = x; }
 					return false;
@@ -2988,7 +3031,7 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 			}
 			else
 			{
-				if (GBackSolid(x, y))
+				if (land.IsSolid(x, y))
 				{
 					if (ix) { *ix = x; *iy = y; }
 					return false;
@@ -3016,7 +3059,7 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 		{
 			if (steep)
 			{
-				if (GBackSolid(y, x))
+				if (land.IsSolid(y, x))
 				{
 					if (ix) { *ix = y; *iy = x; }
 					return false;
@@ -3024,7 +3067,7 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 			}
 			else
 			{
-				if (GBackSolid(x, y))
+				if (land.IsSolid(x, y))
 				{
 					if (ix) { *ix = x; *iy = y; }
 					return false;
@@ -3044,21 +3087,18 @@ bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32
 	return true;
 }
 
-bool PathFreeIgnoreVehiclePix(int32_t x, int32_t y)
+bool PathFreeIgnoreVehicle(const C4Landscape &land, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
 {
-	uint8_t byPix = C4Game::Active().Landscape.GetPix(x, y);
-	return !byPix || !DensitySolid(C4Game::Active().Landscape.GetPixMat(byPix)) || C4Game::Active().Landscape.GetPixMat(byPix) == MVehic;
+	land.Nearest(x1, y1, x2, y2);
+	return ForLine(x1, y1, x2, y2, [&land](int x, int y)
+	{
+		const auto pixel = land.GetPix(x, y);
+		return !pixel || !DensitySolid(land.GetPixMat(pixel)) || land.GetPixMat(pixel) == land.GetSystemMaterials().vehicle;
+	}, ix, iy);
 }
 
-bool PathFreeIgnoreVehicle(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy)
+static int32_t TrajectoryDistance(const C4Landscape &land, int32_t iFx, int32_t iFy, C4Real iXDir, C4Real iYDir, int32_t iTx, int32_t iTy)
 {
-	C4Landscape::Active().Nearest(x1, y1, x2, y2);
-	return ForLine(x1, y1, x2, y2, &PathFreeIgnoreVehiclePix, ix, iy);
-}
-
-int32_t TrajectoryDistance(int32_t iFx, int32_t iFy, C4Real iXDir, C4Real iYDir, int32_t iTx, int32_t iTy)
-{
-	const auto &land = C4Landscape::Active();
 	int32_t iClosest = land.WorldDistance(iFx, iFy, iTx, iTy);
 	// Follow free trajectory, take closest point distance
 	C4Real cx = itofix(iFx), cy = itofix(iFy);
@@ -3066,11 +3106,11 @@ int32_t TrajectoryDistance(int32_t iFx, int32_t iFy, C4Real iXDir, C4Real iYDir,
 	int remaining = 1000;
 	while ((!land.Wraps() || --remaining) &&
 	       (land.XAxis.period || Inside(fixtoi(cx), 0, land.GetWidth() - 1)) &&
-	       (land.YAxis.period || Inside(fixtoi(cy), 0, land.GetHeight() - 1)) && !GBackSolid(fixtoi(cx), fixtoi(cy)))
+	       (land.YAxis.period || Inside(fixtoi(cy), 0, land.GetHeight() - 1)) && !land.IsSolid(fixtoi(cx), fixtoi(cy)))
 	{
 		cdis = land.WorldDistance(fixtoi(cx), fixtoi(cy), iTx, iTy);
 		if (cdis < iClosest) iClosest = cdis;
-		cx += iXDir; cy += iYDir; iYDir += GravAccel;
+		cx += iXDir; cy += iYDir; iYDir += land.GetGravity();
 		land.XAxis.NormalizeFixed(cx);
 		land.YAxis.NormalizeFixed(cy);
 	}
@@ -3081,12 +3121,12 @@ static constexpr int32_t
 Throwing_MaxVertical = 50,
 Throwing_MaxHorizontal = 60;
 
-bool FindThrowingPosition(int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, int32_t iHeight, int32_t &rX, int32_t &rY)
+bool FindThrowingPosition(const C4Landscape &land, int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, int32_t iHeight, int32_t &rX, int32_t &rY)
 {
 
 	// Start underneath throwing target
 	rX = iTx; rY = iTy;                             // improve: check from overhanging cliff
-	if (!SemiAboveSolid(rX, rY)) return false;
+	if (!SemiAboveSolid(land, rX, rY)) return false;
 
 	// Target too far above surface
 	if (!Inside(rY - iTy, -Throwing_MaxVertical, +Throwing_MaxVertical)) return false;
@@ -3095,13 +3135,13 @@ bool FindThrowingPosition(int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, 
 	int32_t iDir = +1; if (fXDir > 0) iDir = -1;
 
 	// Move along surface
-	for (int32_t cnt = 0; (C4Landscape::Active().XAxis.period || Inside<int32_t>(rX, 0, C4Game::Active().Landscape.GetWidth() - 1)) && (cnt <= Throwing_MaxHorizontal); rX += iDir, cnt++)
+	for (int32_t cnt = 0; (land.XAxis.period || Inside<int32_t>(rX, 0, land.GetWidth() - 1)) && (cnt <= Throwing_MaxHorizontal); rX += iDir, cnt++)
 	{
 		// Adjust to surface
-		if (!SemiAboveSolid(rX, rY)) return false;
+		if (!SemiAboveSolid(land, rX, rY)) return false;
 
 		// Check trajectory distance
-		int32_t itjd = TrajectoryDistance(rX, rY - iHeight, fXDir, fYDir, iTx, iTy);
+		int32_t itjd = TrajectoryDistance(land, rX, rY - iHeight, fXDir, fYDir, iTx, iTy);
 
 		// Hitting range: success
 		if (itjd <= 2) return true;
@@ -3218,7 +3258,7 @@ bool C4Landscape::FindMatPath(int32_t &fx, int32_t &fy, int32_t ydir, int32_t md
 // Finds the closest immediate slide position.
 bool C4Landscape::FindMatSlide(int32_t &fx, int32_t &fy, int32_t ydir, int32_t mdens, int32_t mslide) const
 {
-	assert(mdens <= C4M_Solid); // mdens normalized in InsertMaterial and mrfInsertCheck
+	assert(mdens <= C4M_Solid); // mdens normalized in InsertMaterial and CheckInsertion
 	int32_t cslide;
 	bool fLeft = true, fRight = true;
 
@@ -3424,8 +3464,8 @@ void C4Landscape::FindMatTop(int32_t mat, int32_t &x, int32_t &y, bool distant_f
 	int32_t mslide, cslide, tslide, distant_x = 0;
 	bool fLeft, fRight;
 
-	if (!MatValid(mat)) return;
-	mslide = C4Game::Active().MaterialMap.Map[mat].MaxSlide;
+	if (!p->ValidMaterial(mat)) return;
+	mslide = p->inputs.materials.Map[mat].MaxSlide;
 
 	const int32_t startY = y;
 	do
@@ -3704,7 +3744,7 @@ bool C4Landscape::DrawChunks(int32_t tx, int32_t ty, int32_t wdt, int32_t hgt, i
 	int32_t x, y;
 	for (x = 0; x < icntx; x++)
 		for (y = 0; y < icnty; y++)
-			p->DrawChunk(this, tx + wdt*x / icntx, ty + hgt*y / icnty, wdt / icntx, hgt / icnty, byColor, bIFT ? p->DefaultBkgMat(byColor) : 0, shape, Random(1000));
+			p->DrawChunk(this, tx + wdt*x / icntx, ty + hgt*y / icnty, wdt / icntx, hgt / icnty, byColor, bIFT ? p->DefaultBkgMat(byColor) : 0, shape, p->inputs.random.Draw(1000));
 
 	// remove clipper
 	p->Surface8->NoClip();
@@ -4021,10 +4061,7 @@ void C4Landscape::P::PrepareChange(const C4Landscape *d, const C4Rect &BoundingB
 	C4Rect SolidMaskRect = BoundingBox;
 	if (pLandscapeRender)
 		SolidMaskRect = pLandscapeRender->GetAffectedRect(pLandscapeRender->GetAffectedRect(SolidMaskRect));
-	for (C4SolidMask * pSolid = C4SolidMask::Last; pSolid; pSolid = pSolid->Prev)
-	{
-		pSolid->RemoveTemporary(SolidMaskRect);
-	}
+	d->RemoveSolidMasks(SolidMaskRect);
 	if (updateMatCnt)
 		ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part) { UpdateMatCnt(d, part, false); });
 }
@@ -4048,11 +4085,11 @@ void C4Landscape::P::FinishChange(C4Landscape *d, C4Rect BoundingBox, const bool
 	C4Rect SolidMaskRect = BoundingBox;
 	if (pLandscapeRender)
 		SolidMaskRect = pLandscapeRender->GetAffectedRect(pLandscapeRender->GetAffectedRect(SolidMaskRect));
-	for (C4SolidMask * pSolid = C4SolidMask::First; pSolid; pSolid = pSolid->Next)
+	for (C4SolidMask * pSolid = d->firstMask; pSolid; pSolid = pSolid->Next)
 	{
 		pSolid->Repair(SolidMaskRect);
 	}
-	C4SolidMask::CheckConsistency();
+	d->CheckSolidMasks();
 	ForLandscapeRect(*d, BoundingBox, [&](const C4Rect &part)
 	{
 		if (updateMatAndPixCnt) UpdatePixCnt(d, part);
@@ -4318,22 +4355,31 @@ int32_t C4Landscape::GetEffectiveMatCount(int material) const
 /* +++++++++++++++++++++++++++ Update functions ++++++++++++++++++++++++++++ */
 /* +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
-void C4Landscape::HandleTexMapUpdate()
+void C4Landscape::HandleTexMapUpdate(const C4TextureMap &textures)
 {
-	// Pixel maps must be update
-	UpdatePixMaps();
-	// Update landscape palette
-	p->Mat2Pal();
+	// Multiple landscapes may share one texture map, including inactive ones.
+	for (auto *guard = ActiveGuard::Head; guard; guard = guard->Prev)
+	{
+		auto &land = *guard->Self;
+		if (guard != &land.Guard || &land.p->inputs.textures != &textures) continue;
+		land.UpdatePixMaps();
+		land.p->Mat2Pal();
+	}
 }
 
 void C4Landscape::UpdatePixMaps()
 {
-	int32_t i;
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Mat[i] = PixCol2Mat(i);
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Dens[i] = MatDensity(p->Pix2Mat[i]);
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? C4Game::Active().MaterialMap.Map[p->Pix2Mat[i]].Placement : 0;
-	for (i = 0; i < C4M_MaxTexIndex; i++) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (C4Game::Active().MaterialMap.Map[p->Pix2Mat[i]].Light>0);
-	p->Pix2Place[0] = 0;
+	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i)
+	{
+		const auto texture = PixCol2Tex(i);
+		const auto *entry = texture ? p->inputs.textures.GetEntry(texture) : nullptr;
+		const int32_t mat = entry ? entry->GetMaterialIndex() : MNone;
+		const auto *material = p->ValidMaterial(mat) ? &p->inputs.materials.Map[mat] : nullptr;
+		p->Pix2Mat[i] = mat;
+		p->Pix2Dens[i] = material ? material->Density : 0;
+		p->Pix2Place[i] = material ? material->Placement : 0;
+		p->Pix2Light[i] = material && material->Light > 0;
+	}
 	// clear bridge mat conversion buffers
 	std::fill(p->BridgeMatConversion.begin(), p->BridgeMatConversion.end(), nullptr);
 }
@@ -4345,7 +4391,7 @@ bool C4Landscape::P::Mat2Pal()
 	int32_t tex;
 	for (tex = 0; tex < C4M_MaxTexIndex; tex++)
 	{
-		const C4TexMapEntry *pTex = C4Game::Active().TextureMap.GetEntry(tex);
+		const C4TexMapEntry *pTex = inputs.textures.GetEntry(tex);
 		if (!pTex || pTex->isNull())
 			continue;
 		// colors
@@ -4399,7 +4445,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 					// Normal material counting
 					MatCount[iMat] += iMul * (iHgt + 1);
 					// Effective material counting enabled?
-					if (int32_t iMinHgt = C4Game::Active().MaterialMap.Map[iMat].MinHeightCount)
+					if (int32_t iMinHgt = inputs.materials.Map[iMat].MinHeightCount)
 					{
 						// First chunk? Add any material above when checking chunk height
 						int iAddedHeight = 0;
@@ -4425,7 +4471,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 			// Normal material counting
 			MatCount[iMat] += iMul * (iHgt + 1);
 			// Minimum height counting?
-			if (int32_t iMinHgt = C4Game::Active().MaterialMap.Map[iMat].MinHeightCount)
+			if (int32_t iMinHgt = inputs.materials.Map[iMat].MinHeightCount)
 			{
 				int iAddedHeight1 = 0, iAddedHeight2 = 0;
 				// Add any material above for chunk size check
@@ -4435,7 +4481,7 @@ void C4Landscape::P::UpdateMatCnt(const C4Landscape *d, C4Rect Rect, bool fPlus)
 				if (Rect.y + y < Height)
 					iAddedHeight2 = d->GetMatHeight(Rect.x + x, Rect.y + Rect.Hgt, 1, iMat, iMinHgt);
 				// Chunk tall enough?
-				if (iHgt + 1 + iAddedHeight1 + iAddedHeight2 >= C4Game::Active().MaterialMap.Map[iMat].MinHeightCount)
+				if (iHgt + 1 + iAddedHeight1 + iAddedHeight2 >= iMinHgt)
 				{
 					EffectiveMatCount[iMat] += iMul * (iHgt + 1);
 					if (iAddedHeight1 < iMinHgt)

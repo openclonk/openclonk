@@ -158,9 +158,9 @@ bool C4FullScreen::KeyEscape()
 	for (C4Player *pPlr = C4Game::Active().Players.First; pPlr; pPlr = pPlr->Next)
 	{
 		if (!pPlr->LocalControl) continue;
-		if (pPlr->Menu.IsActive())
+		if (pPlr->HasActiveMenu())
 		{
-			pPlr->Menu.Control(COM_MenuClose, 0);
+			pPlr->Menu->Control(COM_MenuClose, 0);
 			closedMenu = true;
 		}
 		else if (pPlr->Cursor && pPlr->Cursor->Menu && pPlr->Cursor->Menu->IsActive())

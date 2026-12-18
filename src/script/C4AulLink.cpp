@@ -25,11 +25,8 @@
 #include <numeric>
 #include <thread>
 
-#include "game/C4Game.h"
-#include "landscape/C4Material.h"
 #include "object/C4Def.h"
-#include "object/C4DefList.h"
-#include "object/C4GameObjects.h"
+#include "script/C4ScriptDefinitions.h"
 #include "script/C4Effect.h"
 
 void C4ScriptHost::DoAppend(C4Def *def)
@@ -50,7 +47,7 @@ void C4ScriptHost::DoAppend(C4Def *def)
 
 // ResolveAppends and ResolveIncludes must be called both
 // for each script. ResolveAppends has to be called first!
-bool C4ScriptHost::ResolveAppends(C4DefList *rDefs)
+bool C4ScriptHost::ResolveAppends(C4ScriptDefinitions *rDefs)
 {
 	// resolve local appends
 	if (State != ASS_PREPARSED) return false;
@@ -87,7 +84,7 @@ bool C4ScriptHost::ResolveAppends(C4DefList *rDefs)
 	return true;
 }
 
-bool C4ScriptHost::ResolveIncludes(C4DefList *rDefs)
+bool C4ScriptHost::ResolveIncludes(C4ScriptDefinitions *rDefs)
 {
 	// Had been preparsed?
 	if (State != ASS_PREPARSED) return false;
@@ -146,7 +143,8 @@ void C4ScriptHost::UnLink()
 	// Delete cyclic references of owned proplists
 	DeleteOwnedPropLists();
 
-	// includes will have to be re-resolved now
+	// Rebuild includes and appends from live hosts only. A source may have been removed.
+	SourceScripts.assign(1, this);
 	IncludesResolved = false;
 
 	if (State > ASS_PREPARSED) State = ASS_PREPARSED;
@@ -154,6 +152,7 @@ void C4ScriptHost::UnLink()
 
 void C4AulScriptEngine::UnLink()
 {
+	auto scope = Activate();
 	warnCnt = errCnt = lineCnt = 0;
 
 	// Make everything writeable
@@ -184,6 +183,7 @@ void C4AulScriptEngine::RemoveDeferredPreparse(C4ScriptHost *host)
 
 void C4AulScriptEngine::FlushDeferredPreparse()
 {
+	auto scope = Activate();
 	std::vector<C4ScriptHost *> queued;
 	queued.swap(DeferredPreparseOrder);
 
@@ -293,8 +293,9 @@ void C4AulScriptEngine::FlushDeferredPreparse()
 	}
 }
 
-void C4AulScriptEngine::Link(C4DefList *rDefs)
+void C4AulScriptEngine::Link(C4ScriptDefinitions *rDefs)
 {
+	auto scope = Activate();
 	FlushDeferredPreparse();
 	try
 	{
@@ -329,12 +330,13 @@ void C4AulScriptEngine::Link(C4DefList *rDefs)
 	}
 
 	// Set name list for globals (FIXME: is this necessary?)
-	C4AulScriptEngine::Active().GlobalNamed.SetNameList(&C4AulScriptEngine::Active().GlobalNamedNames);
+	GlobalNamed.SetNameList(&GlobalNamedNames);
 }
 
 
-void C4AulScriptEngine::ReLink(C4DefList *rDefs)
+void C4AulScriptEngine::ReLink(C4ScriptDefinitions *rDefs)
 {
+	auto scope = Activate();
 	// unlink scripts
 	UnLink();
 
@@ -350,11 +352,12 @@ void C4AulScriptEngine::ReLink(C4DefList *rDefs)
 
 	// adjust global effects
 	if (pGlobalEffects) pGlobalEffects->ReAssignAllCallbackFunctions();
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects) C4AulScriptEngine::Active().GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
+	if (GameScript.pScenarioEffects) GameScript.pScenarioEffects->ReAssignAllCallbackFunctions();
 }
 
 bool C4AulScriptEngine::ReloadScript(const char *szScript, const char *szLanguage)
 {
+	auto scope = Activate();
 	C4ScriptHost * s;
 	for (s = Child0; s; s = s->Next)
 		if (s->ReloadScript(szScript, szLanguage))

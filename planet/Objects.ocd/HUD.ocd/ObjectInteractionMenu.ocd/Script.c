@@ -778,21 +778,11 @@ private func OnContentsSelection(symbol, extra_data)
 
 func TransferObjectsFromToSimple(array to_transfer, object source, object destination)
 {
-	// Now try transferring each item once.
-	var successful_transfers = 0;
-	for (var obj in to_transfer)
-	{
-		// Sanity, can actually happen if an item merges with others during the transfer etc.
-		if (!obj || !destination) continue;
-		
-		var handled = destination->Collect(obj, true);
-		if (handled)
-			++successful_transfers;
-	}
-	return successful_transfers;
+	// Bulk transfer already has the full selection. Do not pull in other items.
+	return TransferObjectsFromTo(to_transfer, source, destination, true);
 }
 
-func TransferObjectsFromTo(array to_transfer, object source, object destination)
+func TransferObjectsFromTo(array to_transfer, object source, object destination, bool bulk)
 {
 	var successful_transfers = 0;
 	
@@ -804,35 +794,34 @@ func TransferObjectsFromTo(array to_transfer, object source, object destination)
 		if (!destination) break;
 		
 		// Does the object not want to leave the other container anyway?
-		if (!obj->Contained() || !obj->~QueryRejectDeparture(source))
+		if (obj->Contained() && obj->~QueryRejectDeparture(source)) continue;
+
+		// Containers merge incoming stacks on entry. Ground drops bypass entry,
+		// so consolidate the selected items before dropping them.
+		var drop = destination->GetID() == Helper_Surrounding;
+		if (source && (drop || !bulk) && obj->~IsStackable() && !obj->IsFullStack())
 		{
-			var handled = false;
-
-			// If stackable, always try to grab a full stack.
-			// Imagine armory with 200 arrows, but not 10 stacks with 20 each but 200 stacks with 1 each.
-			// TODO: 200 stacks of 1 arrow would each merge into the stacks that are already in the target
-			//       when they enter the target. For this reason that special case is, imo, not needed here.    
-			if (obj->~IsStackable())
+			var others = to_transfer;
+			// Single-item transfers fill the stack from the physical source.
+			if (!bulk && obj->Contained())
+				others = FindObjects(Find_Container(source), Find_ID(obj->GetID()), Find_Exclude(obj));
+			for (var other in others)
 			{
-				var others = FindObjects(Find_Container(source), Find_ID(obj->GetID()), Find_Exclude(obj));
-				for (var other in others) 
-				{
-					if (obj->IsFullStack()) break;
-					other->TryAddToStack(obj);
-				}
+				if (obj->IsFullStack()) break;
+				if (!other || other == obj || other->GetID() != obj->GetID()) continue;
+				if (other->Contained() != obj->Contained()) continue;
+				if (other->Contained() && other->~QueryRejectDeparture(source)) continue;
+				other->TryAddToStack(obj);
 			}
-			
-			// More special handling for Stackable items..
-			handled = obj->~MergeWithStacksIn(destination);
-			// Try to normally collect the object otherwise.
-			if (!handled && destination && obj)
-				handled = destination->Collect(obj, true);
-
-			if (handled)
-				successful_transfers += 1;
 		}
+
+		var handled = !bulk && obj->~MergeWithStacksIn(destination);
+		if (!handled && destination && obj)
+			handled = destination->Collect(obj, true);
+		if (handled) ++successful_transfers;
 	}
 
+	if (source) source->~InvalidateContents();
 	return successful_transfers;
 }
 

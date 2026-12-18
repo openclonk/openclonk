@@ -680,7 +680,7 @@ bool C4MainMenu::MenuCommand(const char *szCommand, bool fIsCloseCommand)
 		if (C4Game::Active().Parameters.isLeague() || C4Game::Active().C4S.Head.Replay) return false;
 		// join player
 		// 2do: not for observers and such?
-		C4Game::Active().Players.JoinNew(szCommand+11);
+		C4Game::Active().PlayerInfos.JoinLocalPlayer(szCommand+11);
 		return true;
 	}
 	if (SEqual(szCommand, "ReassignMice"))

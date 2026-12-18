@@ -16,7 +16,6 @@
 #include "graphics/C4FacetEx.h"
 #include "lib/C4Random.h"
 
-#include "platform/StdScheduler.h"
 
 #include <pcg/pcg_random.hpp>
 #include "graphics/C4Shader.h"
@@ -381,7 +380,6 @@ public:
 	friend class C4ParticleList;
 };
 
-// this class must not be copied, because deleting the contained CStdCSec twice would be fatal
 // a particle list belongs to a game-world entity (objects or global particles) and contains the chunks associated with that entity
 class C4ParticleList
 {
@@ -392,9 +390,6 @@ private:
 
 	// caching..
 	C4ParticleChunk *lastAccessedChunk;
-
-	// for making sure that the list is not drawn and calculated at the same time
-	CStdCSec accessMutex;
 
 public:
 	C4ParticleList(C4Object *obj = nullptr) : targetObject(obj), lastAccessedChunk(nullptr)
@@ -407,17 +402,12 @@ public:
 	
 	~C4ParticleList() { Clear(); }
 
-	// this enables third-parties to lock the particle list (for example because a particle in the list is modified from outside)
-	void Lock() { accessMutex.Enter(); }
-	void Unlock() { accessMutex.Leave(); }
-
 	// deletes all the particles
 	void Clear();
 
 	void Exec(float timeDelta = 1.f);
 	void Draw(C4TargetFacet cgo, C4Object *obj);
-	C4ParticleChunk *GetFittingParticleChunk(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment, bool alreadyLocked);
-	C4Particle *AddNewParticle(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment, bool alreadyLocked, int remaining = 0);
+	C4ParticleChunk *GetFittingParticleChunk(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment);
 };
 
 // cares for the management of particle definitions
@@ -437,42 +427,16 @@ public:
 // the global particle system interface class
 class C4ParticleSystem
 {
-#ifndef OC_PLATFORM_WEB
-	class CalculationThread : public StdThread
-	{
-		[[maybe_unused]] C4ParticleSystem &owner;
-	protected:
-		void Execute() override;
-	public:
-		explicit CalculationThread(C4ParticleSystem &owner) : owner(owner) {}
-	};
-	friend class CalculationThread;
-#endif
-
-private:
 	// contains an array with indices for vertices, separated by a primitive restart index
-	unsigned int ibo;
-	size_t ibo_size;
+	unsigned int ibo{0};
+	size_t ibo_size{0};
 	std::list<C4ParticleList> particleLists;
 	void PreparePrimitiveRestartIndices(uint32_t forSize);
 
-	CStdCSec particleListAccessMutex;
-#ifndef OC_PLATFORM_WEB
-	CStdEvent frameCounterAdvancedEvent;
-	CalculationThread calculationThread;
-#endif
-
-	int currentSimulationTime; // in game time
-
-	// calculates the physics in all of the existing particle lists
-	void ExecuteCalculation();
-
-	C4ParticleList *globalParticles;
+	C4ParticleList *globalParticles{nullptr};
 
 public:
-	C4ParticleSystem();
 	~C4ParticleSystem();
-	// called to allow the particle system the simulation of another step
 	void CalculateNextStep();
 	// resets the internal state of the particle system and unloads all definitions
 	void Clear();

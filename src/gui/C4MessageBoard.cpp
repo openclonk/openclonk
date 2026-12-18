@@ -18,6 +18,7 @@
 /* Fullscreen startup log and chat type-in */
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
 #include "game/C4Game.h"
 #include "gui/C4MessageBoard.h"
 

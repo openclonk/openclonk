@@ -22,6 +22,7 @@
 
 #include "graphics/C4Facet.h"
 #include "object/C4Id.h"
+#include "object/C4ObjectHandle.h"
 #include "object/C4ObjectPtr.h"
 #include "object/C4Sector.h"
 #include "object/C4Shape.h"
@@ -130,12 +131,13 @@ public:
 		void SnapRotation(float r) { prev_r = r; }
 	};
 private:
+	class C4GameObjects &gameObjects;
 	void UpdateInMat();
 	void Splash();
 	void RemoveSolidMask(bool fBackupAttachment); // Remove solid mask data, if existing
 	void MovementDigFreeTargetArea(); // Dig the area free, according to action data
 public:
-	C4Object();
+	explicit C4Object(class C4GameObjects &objects);
 	~C4Object() override;
 
 	// --- Hot simulation header (read in CrossCheck / FindObjects / Execute loops) ---
@@ -223,6 +225,10 @@ public:
 	int32_t RemovalDelay; // NoSave //
 	bool Unsorted; // NoSave //
 	bool Initializing; // NoSave //
+private:
+	friend class C4ObjectPtr;
+	bool mayHaveDirectReferences{false}; // NoSave, conservative for the entire lifetime
+public:
 
 	// --- NoSave: client-only presentation state (must never affect simulation or sync) ---
 	C4Facet TopFace; // NoSave //
@@ -254,13 +260,13 @@ public:
 
 	void Clear();
 	void ClearInfo(C4ObjectInfo *pInfo);
-	bool AssignInfo();
-	bool ValidateOwner();
+	bool AssignInfo(const C4PlayerList &players);
+	bool ValidateOwner(const C4PlayerList &players);
 	bool AssignLightRange();
 	void DrawPicture(C4Facet &cgo, bool fSelected=false, C4DrawTransform* transform=nullptr);
 	void Picture2Facet(C4FacetSurface &cgo); // set picture to facet, or create facet in current size and draw if specific states are being needed
 	void Default();
-	bool Init(C4PropList *ndef, C4Object *pCreator,
+	bool Init(const C4PlayerList &players, C4PropList *ndef, C4Object *pCreator,
 	          int32_t owner, C4ObjectInfo *info,
 	          int32_t nx, int32_t ny, int32_t nr,
 	          C4Real nxdir, C4Real nydir, C4Real nrdir, int32_t iController);
@@ -345,6 +351,7 @@ public:
 	inline int32_t Top() const { return GetY()+Shape.y-addtop(); } // top border of shape (+build-top)
 	inline int32_t Width() const { return Shape.Wdt; } // width of shape
 	inline int32_t Height() const { return Shape.Hgt+addtop(); } // height of shape (+build-top)
+	const class C4Landscape &GetLandscape() const;
 	inline int32_t GetX() const { return fixtoi(fix_x); }
 	inline int32_t GetY() const { return fixtoi(fix_y); }
 	inline int32_t GetR() const { return fixtoi(fix_r); }
@@ -365,7 +372,7 @@ public:
 	std::string GetDataString();
 	void SetName (const char *NewName = nullptr) override;
 	int32_t GetValue(C4Object *pInBase, int32_t iForPlayer);
-	bool SetOwner(int32_t iOwner);
+	bool SetOwner(int32_t iOwner, const C4PlayerList &players);
 	bool SetLightRange(int32_t iToRange, int32_t iToFadeoutRange);
 	uint32_t GetLightColor() const { return lightColor; }
 	bool SetLightColor(uint32_t iValue);
@@ -450,6 +457,14 @@ public:
 	void ResetProperty(C4String * k) override;
 	bool GetPropertyByS(const C4String *k, C4Value *pResult) const override;
 	C4ValueArray * GetProperties() const override;
+
+	C4ObjectHandle GetHandle() { return Status ? handles.Bind(*this) : C4ObjectHandle{}; }
+
+private:
+	friend class C4Game;
+	friend class C4Command;
+	friend class C4GameObjects;
+	C4ObjectHandle::Source handles; // NoSave, allocated lazily for observed objects
 };
 
 #endif

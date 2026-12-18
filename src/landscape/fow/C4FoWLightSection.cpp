@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Game.h"
 #include "C4ForbidLibraryCompilation.h"
 
@@ -144,7 +145,7 @@ void C4FoWLightSection::Update(C4Rect RectIn)
 	                                  land.YAxis.period ? 2 * reach : land.GetHeight()));
 
 #ifdef LIGHT_DEBUG
-	if (!C4Game::Active().iTick255) {
+	if (!C4Game::Active().Clock.iTick255) {
 		LogSilentF("Full beam list:");
 		std::string beamsString;
 		for(C4FoWBeam *beam = pBeams; beam; beam = beam->getNext()) {

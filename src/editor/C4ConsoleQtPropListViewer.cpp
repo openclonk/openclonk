@@ -1692,7 +1692,7 @@ C4PropertyDelegateDef::C4PropertyDelegateDef(const C4PropertyDelegateFactory *fa
 	if (filter_property)
 	{
 		// With filter just create a flat list
-		std::vector<C4Def *> defs = C4Game::Active().Definitions.GetAllDefs(filter_property);
+		std::vector<C4Def *> defs = factory->GetDefinitionListModel()->FilterDefinitions(filter_property);
 		std::sort(defs.begin(), defs.end(), [](C4Def *a, C4Def *b) -> bool {
 			return strcmp(a->GetName(), b->GetName()) < 0;
 		});
@@ -1705,26 +1705,13 @@ C4PropertyDelegateDef::C4PropertyDelegateDef(const C4PropertyDelegateFactory *fa
 	}
 	else
 	{
-		// Without filter copy tree from definition list model
-		C4ConsoleQtDefinitionListModel *def_list_model = factory->GetDefinitionListModel();
-		// Recursively add all defs from model
-		AddDefinitions(def_list_model, QModelIndex(), nullptr);
-	}
-}
-
-void C4PropertyDelegateDef::AddDefinitions(C4ConsoleQtDefinitionListModel *def_list_model, QModelIndex parent, C4String *group)
-{
-	int32_t count = def_list_model->rowCount(parent);
-	for (int32_t i = 0; i < count; ++i)
-	{
-		QModelIndex index = def_list_model->index(i, 0, parent);
-		C4Def *def = def_list_model->GetDefByModelIndex(index);
-		C4RefCntPointer<C4String> name = C4StringTable::Active().RegString(def_list_model->GetNameByModelIndex(index));
-		if (def) AddConstOption(name.Get(), C4Value(def), group);
-		if (def_list_model->rowCount(index))
+		factory->GetDefinitionListModel()->GetRoot().ForEachDefinition([this](const C4EditorDefinitionNode &node)
 		{
-			AddDefinitions(def_list_model, index, group ? C4StringTable::Active().RegString(FormatString("%s/%s", group->GetCStr(), name->GetCStr()).c_str()) : name.Get());
-		}
+			auto &strings = C4StringTable::Active();
+			C4RefCntPointer<C4String> name = strings.RegString(node.name);
+			C4RefCntPointer<C4String> group = node.group_path.empty() ? nullptr : strings.RegString(node.group_path);
+			AddConstOption(name.Get(), C4Value(node.def), group.Get());
+		});
 	}
 }
 

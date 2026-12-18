@@ -23,6 +23,9 @@
 #include <functional>
 
 class C4Object;
+class C4Landscape;
+class C4TransferZone;
+class C4TransferZones;
 class C4PathFinderRay;
 class C4PathFinder
 {
@@ -31,14 +34,12 @@ public:
 	C4PathFinder();
 	~C4PathFinder();
 
-	// Called for every pixel a ray passes, so a plain function rather than a std::function
-	typedef bool (*PointFreeFn)(int32_t x, int32_t y);
 	typedef std::function<bool(int32_t x, int32_t y, C4Object *transfer_object)> SetWaypointFn;
 
 	void Draw(C4TargetFacet &cgo);
 	void Clear();
 	void Default();
-	void Init(PointFreeFn fnPointFree, C4TransferZones* pTransferZones=nullptr);
+	void Init(const C4Landscape &landscape, C4TransferZones* pTransferZones=nullptr);
 	bool Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iToY, SetWaypointFn fnSetWaypoint);
 	void EnableTransferZones(bool fEnabled);
 	void SetLevel(int iLevel);
@@ -49,7 +50,8 @@ private:
 	bool SplitRay(C4PathFinderRay *pRay, int32_t iAtX, int32_t iAtY);
 	bool Execute();
 
-	PointFreeFn PointFree;
+	const C4Landscape *landscape;
+	bool PointFree(int32_t x, int32_t y) const;
 	SetWaypointFn SetWaypoint;
 	C4PathFinderRay *FirstRay;
 	bool Success;

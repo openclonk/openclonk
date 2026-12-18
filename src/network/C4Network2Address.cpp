@@ -15,6 +15,7 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "network/C4Network2Address.h"
 
 #ifndef _WIN32

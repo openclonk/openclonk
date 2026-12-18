@@ -29,29 +29,22 @@ StdMeshMaterialUpdate::StdMeshMaterialUpdate(StdMeshMatManager& manager):
 {
 }
 
+bool StdMeshMaterialUpdate::WasRemoved(const StdMeshMaterial* material) const
+{
+	if (!material) return false;
+	auto it = Removed.find(material->Name);
+	return it != Removed.end() && &it->second == material;
+}
+
 void StdMeshMaterialUpdate::Update(StdMesh* mesh) const
 {
-	for(auto & SubMesh : mesh->SubMeshes)
+	for (auto &submesh : mesh->SubMeshes)
 	{
-		auto mat_iter = Materials.find(SubMesh.Material);
-		if(mat_iter != Materials.end())
-		{
-			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(mat_iter->second.Name.c_str());
-
-			if(new_material)
-			{
-				SubMesh.Material = new_material;
-			}
-			else
-			{
-				// If no replacement material is available, then re-insert the previous
-				// material into the material map. This is mainly just to keep things
-				// going - next time the scenario will be started the mesh will fail
-				// to load because the material cannot be found.
-				MaterialManager.Materials[mat_iter->second.Name] = mat_iter->second; // TODO: could be moved
-				SubMesh.Material = MaterialManager.GetMaterial(mat_iter->second.Name.c_str());
-			}
-		}
+		if (!WasRemoved(submesh.Material)) continue;
+		// Keep the previous material if the replacement file omitted it.
+		const auto &old = *submesh.Material;
+		auto it = MaterialManager.Materials.try_emplace(old.Name, old).first;
+		submesh.Material = &it->second;
 	}
 }
 
@@ -60,11 +53,10 @@ void StdMeshMaterialUpdate::Update(StdMeshInstance* instance) const
 	for(unsigned int i = 0; i < instance->SubMeshInstances.size(); ++i)
 	{
 		StdSubMeshInstance* sub_instance = instance->SubMeshInstances[i].get();
-		std::map<const StdMeshMaterial*, StdMeshMaterial>::const_iterator mat_iter = Materials.find(sub_instance->Material);
-		if(mat_iter != Materials.end())
+		if (WasRemoved(sub_instance->Material))
 		{
 			// Material needs to be updated
-			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(mat_iter->second.Name.c_str());
+			const StdMeshMaterial* new_material = MaterialManager.GetMaterial(sub_instance->Material->Name.c_str());
 			// If new material is not available, fall back to StdMesh (definition) material
 			if(!new_material) new_material = instance->GetMesh().GetSubMesh(i).Material;
 			sub_instance->SetMaterial(*new_material);
@@ -74,21 +66,15 @@ void StdMeshMaterialUpdate::Update(StdMeshInstance* instance) const
 	}
 }
 
-void StdMeshMaterialUpdate::Cancel() const
+void StdMeshMaterialUpdate::Cancel()
 {
-	// Reset all materials in manager
-	for(const auto & Material : Materials)
-		MaterialManager.Materials[Material.second.Name] = Material.second; // TODO: could be moved
+	// Restore the original nodes so existing references remain valid.
+	for (const auto &entry : Removed) MaterialManager.Materials.erase(entry.first);
+	MaterialManager.Materials.merge(Removed);
 }
 
-void StdMeshMaterialUpdate::Add(const StdMeshMaterial* material)
-{
-	assert(Materials.find(material) == Materials.end());
-	Materials[material] = *material; // TODO: could be moved
-}
-
-StdMeshUpdate::StdMeshUpdate(const StdMesh& old_mesh):
-	OldMesh(&old_mesh), BoneNamesByIndex(OldMesh->GetSkeleton().GetNumBones())
+StdMeshUpdate::StdMeshUpdate(std::unique_ptr<StdMesh> old_mesh):
+	OldMesh(std::move(old_mesh)), BoneNamesByIndex(OldMesh->GetSkeleton().GetNumBones())
 {
 	for (unsigned int i = 0; i < OldMesh->GetSkeleton().GetNumBones(); ++i)
 		BoneNamesByIndex[i] = OldMesh->GetSkeleton().GetBone(i).Name;
@@ -96,7 +82,7 @@ StdMeshUpdate::StdMeshUpdate(const StdMesh& old_mesh):
 
 void StdMeshUpdate::Update(StdMeshInstance* instance, const StdMesh& new_mesh) const
 {
-	assert(&instance->GetMesh() == OldMesh);
+	assert(&instance->GetMesh() == OldMesh.get());
 
 	// Update instance to represent new mesh
 	instance->Mesh = &new_mesh;

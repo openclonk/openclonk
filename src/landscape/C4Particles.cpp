@@ -14,8 +14,10 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "landscape/C4Particles.h"
@@ -494,7 +496,8 @@ float C4ParticleValueProvider::Speed(C4Particle *forParticle)
 
 float C4ParticleValueProvider::Wind(C4Particle *forParticle)
 {
-	return startValue + (0.01f * speedFactor * C4Game::Active().Weather.GetWind((int)forParticle->positionX, (int)forParticle->positionY));
+	auto &sim = C4Game::Active().Simulation;
+	return startValue + (0.01f * speedFactor * sim.Weather.GetWind(sim.Landscape, (int)forParticle->positionX, (int)forParticle->positionY));
 }
 
 float C4ParticleValueProvider::Gravity(C4Particle *forParticle)
@@ -834,7 +837,6 @@ void C4ParticleProperties::Set(C4PropList *dataSource)
 			SetCollisionFunc(property);
 		}
 	}
-
 }
 
 void C4ParticleProperties::SetCollisionFunc(const C4Value &source)
@@ -915,8 +917,6 @@ bool C4Particle::Exec(C4Object *obj, float timeDelta, C4ParticleDef *sourceDef)
 		currentSpeedY *= currentDampingY;
 
 		// move & collision check
-		// note: accessing Game.Landscape.GetDensity here is not protected by locks
-		// it is assumed that the particle system is cleaned up before, f.e., the landscape memory is freed
 		bool collided = false;
 		if (properties.hasCollisionVertex)
 		{
@@ -1187,16 +1187,7 @@ C4Particle *C4ParticleChunk::AddNewParticle()
 
 void C4ParticleList::Exec(float timeDelta)
 {
-	if (particleChunks.empty()) return;
-
-	accessMutex.Enter();
-
-	for (auto &chunk : particleChunks)
-	{
-		chunk->Exec(targetObject, timeDelta);
-	}
-
-	accessMutex.Leave();
+	for (auto &chunk : particleChunks) chunk->Exec(targetObject, timeDelta);
 }
 
 void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
@@ -1231,8 +1222,6 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 	// their texture to this unit.
 	const GLint texUnit = call.AllocTexUnit(C4SSU_BaseTex);
 
-	accessMutex.Enter();
-
 	for (auto iter = particleChunks.begin(); iter != particleChunks.end(); )
 	{
 		if ((*iter)->IsEmpty())
@@ -1247,8 +1236,6 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 		}
 	}
 
-	accessMutex.Leave();
-
 #ifndef OC_PLATFORM_WEB
 	if (C4Application::Instance().pGL->IsGLES)
 		glDisable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
@@ -1259,11 +1246,8 @@ void C4ParticleList::Draw(C4TargetFacet cgo, C4Object *obj)
 
 void C4ParticleList::Clear()
 {
-	accessMutex.Enter();
-
-	for (auto &chunk : particleChunks)
-		chunk.reset();
 	particleChunks.clear();
+	lastAccessedChunk = nullptr;
 
 	if (targetObject)
 	{
@@ -1272,15 +1256,10 @@ void C4ParticleList::Clear()
 	}
 	else
 		if(this == C4Game::Active().Particles.globalParticles) C4Game::Active().Particles.globalParticles = nullptr;
-
-	accessMutex.Leave();
 }
 
-C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment, bool alreadyLocked)
+C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uint32_t blitMode, uint32_t attachment)
 {
-	if (!alreadyLocked)
-		accessMutex.Enter();
-
 	// if not cached, find correct chunk in list
 	C4ParticleChunk *chunk = 0;
 	if (lastAccessedChunk && lastAccessedChunk->IsOfType(def, blitMode, attachment))
@@ -1309,109 +1288,24 @@ C4ParticleChunk *C4ParticleList::GetFittingParticleChunk(C4ParticleDef *def, uin
 	assert(chunk && "No suitable particle chunk could be found or created.");
 	lastAccessedChunk = chunk;
 
-	if (!alreadyLocked)
-		accessMutex.Leave();
-	
 	return chunk;
 }
 
-#ifndef OC_PLATFORM_WEB
-void C4ParticleSystem::CalculationThread::Execute()
-{
-	owner.ExecuteCalculation();
-}
-
-#endif
-
-C4ParticleSystem::C4ParticleSystem()
-#ifndef OC_PLATFORM_WEB
-	: frameCounterAdvancedEvent(false)
-	, calculationThread(*this)
-#endif
-{
-	currentSimulationTime = 0;
-	globalParticles = 0;
-	ibo = 0;
-	ibo_size = 0;
-#ifndef OC_PLATFORM_WEB
-	calculationThread.Start();
-#endif
-}
-
-C4ParticleSystem::~C4ParticleSystem()
-{
-#ifndef OC_PLATFORM_WEB
-	calculationThread.SignalStop();
-	CalculateNextStep();
-	calculationThread.Stop();
-#endif
-
-	Clear();
-}
-
-void C4ParticleSystem::ExecuteCalculation()
-{
-#ifndef OC_PLATFORM_WEB
-	frameCounterAdvancedEvent.WaitFor(INFINITE);
-	frameCounterAdvancedEvent.Reset();
-#endif
-
-	if (!C4Game::HasActive()) return;
-	int gameTime = C4Game::Active().FrameCounter;
-	if (currentSimulationTime < gameTime)
-	{
-		float timeDelta = 1.f;
-		if (currentSimulationTime != 0)
-			timeDelta = (float)(gameTime - currentSimulationTime);
-		currentSimulationTime = gameTime;
-
-		particleListAccessMutex.Enter();
-
-		for (std::list<C4ParticleList>::iterator iter = particleLists.begin(); iter != particleLists.end(); ++iter)
-		{
-			iter->Exec(timeDelta);
-		}
-
-		particleListAccessMutex.Leave();
-	}
-}
 #endif
 
 C4ParticleList *C4ParticleSystem::GetNewParticleList(C4Object *forObject)
 {
 #ifdef USE_CONSOLE
-	return 0;
+	return nullptr;
 #else
-	C4ParticleList *newList = 0;
-
-	particleListAccessMutex.Enter();
-	particleLists.emplace_back(forObject);
-	newList = &particleLists.back();
-	particleListAccessMutex.Leave();
-
-	return newList;
+	return &particleLists.emplace_back(forObject);
 #endif
 }
 
 void C4ParticleSystem::ReleaseParticleList(C4ParticleList *first, C4ParticleList *second)
 {
 #ifndef USE_CONSOLE
-	particleListAccessMutex.Enter();
-
-	for(std::list<C4ParticleList>::iterator iter = particleLists.begin(); iter != particleLists.end();)
-	{
-		C4ParticleList *list = &(*iter);
-		if (list == first || list == second)
-		{
-			iter = particleLists.erase(iter);
-		}
-		else
-		{
-			++iter;
-		}
-	}
-
-	particleListAccessMutex.Leave();
+	particleLists.remove_if([=](const C4ParticleList &list) { return &list == first || &list == second; });
 #endif
 }
 
@@ -1474,20 +1368,14 @@ void C4ParticleSystem::Create(C4ParticleDef *of_def, C4ParticleValueProvider &x,
 		pxList = globalParticles;
 	}
 
-	// It is necessary to lock the particle list, because we will have it create a particle first that we are going to modify.
-	// Inbetween creation of the particle and modification, the particle list's calculations should not be executed
-	// (this could f.e. lead to the particle being removed before it was fully instantiated).
-	pxList->Lock();
-
-	// retrieve the fitting chunk for the particle (note that we tell the particle list, we already locked it)
-	C4ParticleChunk *chunk = pxList->GetFittingParticleChunk(of_def, particleProperties.blitMode, particleProperties.attachment, true);
+	C4ParticleChunk *chunk = pxList->GetFittingParticleChunk(of_def, particleProperties.blitMode, particleProperties.attachment);
 	
 	// set up chunk to be able to contain enough particles
 	chunk->ReserveSpace(static_cast<uint32_t>(amount));
 
 	while (amount--)
 	{	
-		// create a particle in the fitting chunk (note that we tell the particle list, we already locked it)
+		// create a particle in the fitting chunk
 		C4Particle *particle = chunk->AddNewParticle();
 
 		// initialize some more properties
@@ -1513,8 +1401,6 @@ void C4ParticleSystem::Create(C4ParticleDef *of_def, C4ParticleValueProvider &x,
 		particle->drawingData.SetPhase((int)(particle->properties.phase.GetValue(particle) + 0.5f), of_def);
 		chunk->InitLastParticleInterpolation();
 	}
-
-	pxList->Unlock();
 }
 
 GLuint C4ParticleSystem::GetIBO(size_t forParticleAmount)
@@ -1557,36 +1443,19 @@ void C4ParticleSystem::PreparePrimitiveRestartIndices(uint32_t forAmount)
 void C4ParticleChunk::Clear() {}
 void C4ParticleList::Clear() {}
 
-#ifndef OC_PLATFORM_WEB
-void C4ParticleSystem::CalculationThread::Execute() {}
 #endif
-
-C4ParticleSystem::C4ParticleSystem()
-#ifndef OC_PLATFORM_WEB
-	: frameCounterAdvancedEvent(false)
-	, calculationThread(*this)
-#endif
-{
-	currentSimulationTime = 0;
-	globalParticles = nullptr;
-	ibo = 0;
-	ibo_size = 0;
-}
 
 C4ParticleSystem::~C4ParticleSystem()
 {
 	Clear();
 }
-#endif
 
 void C4ParticleSystem::CalculateNextStep()
 {
 #ifndef USE_CONSOLE
-#ifdef OC_PLATFORM_WEB
-	ExecuteCalculation();
-#else
-	frameCounterAdvancedEvent.Set();
-#endif
+	// Wind, collision and attachment providers read live world state. Advance
+	// before objects mutate it and before a section can replace the landscape.
+	for (auto &list : particleLists) list.Exec();
 #endif
 }
 
@@ -1612,7 +1481,6 @@ void C4ParticleSystem::Clear()
 	if (ibo != 0) glDeleteBuffers(1, &ibo);
 	ibo = 0; ibo_size = 0;
 
-	currentSimulationTime = 0;
 	ClearAllParticles();
 #endif
 	// clear definitions even in console mode
@@ -1622,9 +1490,7 @@ void C4ParticleSystem::Clear()
 void C4ParticleSystem::ClearAllParticles()
 {
 #ifndef USE_CONSOLE
-	particleListAccessMutex.Enter();
 	particleLists.clear();
-	particleListAccessMutex.Leave();
 #endif
 }
 

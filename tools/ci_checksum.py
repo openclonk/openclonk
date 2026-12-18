@@ -25,6 +25,14 @@ TIMEOUT_SCALE = float(os.environ.get('OC_TEST_TIMEOUT_SCALE', '1'))
 LOG_DIR = os.environ.get('OC_TEST_LOG_DIR')
 
 
+def test_jobs(default):
+	"""Limit parallel engine processes across CI runners on shared machines."""
+	limit = int(os.environ.get('OC_TEST_JOBS', default))
+	if limit < 1:
+		raise ValueError('OC_TEST_JOBS must be positive')
+	return min(default, limit)
+
+
 def keep_log(path, label):
 	"""Copy a server log to OC_TEST_LOG_DIR, if set."""
 	if not LOG_DIR or not os.path.exists(path):
@@ -102,7 +110,7 @@ def main():
 	provide_data(build_dir)
 	specs = [tuple(int(x) for x in spec.split(':')) for spec in sys.argv[2:]]
 	# The runs are independent, so run them side by side.
-	with concurrent.futures.ThreadPoolExecutor(len(specs)) as pool:
+	with concurrent.futures.ThreadPoolExecutor(test_jobs(len(specs))) as pool:
 		checksums = list(pool.map(lambda spec: run(server, spec[0], spec[1]), specs))
 	failed = False
 	for (seed, length, expected), checksum in zip(specs, checksums):

@@ -16,6 +16,8 @@
 // Input to player control mapping
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
 #include "game/C4Application.h"
@@ -1196,7 +1198,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 			if (iTriggerMode & C4PlayerControlAssignment::CTM_Release)
 			{
 				KeyExtraData.iStrength = 0;
-				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, false);
+				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().Clock.FrameCounter, false);
 				// now process as a regular "Up" event
 				state = CONS_Up;
 				fRepeated = false;
@@ -1206,7 +1208,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 				assert(iTriggerMode & C4PlayerControlAssignment::CTM_Hold);
 				// control is down but trigger key is pressed again: Refresh down state
 				// (this will restart the KeyRepeat time)
-				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, false);
+				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().Clock.FrameCounter, false);
 				// now process as a regular, repeated "down" event
 				fRepeated = true;
 			}
@@ -1216,7 +1218,7 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 			// control is currently up. Put into hold-down-state if this is a hold key
 			if (iTriggerMode & C4PlayerControlAssignment::CTM_Hold)
 			{
-				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, false);
+				Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().Clock.FrameCounter, false);
 				// now process as a regular "down" event
 				fRepeated = false;
 			}
@@ -1231,19 +1233,19 @@ bool C4PlayerControl::ExecuteControl(int32_t iControl, ControlState state, const
 	{
 		// regular ControlUp: Only valid if that control was down
 		if (!fWasDown) return false;
-		Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, true);
+		Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().Clock.FrameCounter, true);
 	}
 	else if (pControlDef->IsHoldKey())
 	{
 		if (state == CONS_Moved)
 		{
-			Sync.SetControlMovedState(iControl, KeyExtraData, C4Game::Active().FrameCounter);
+			Sync.SetControlMovedState(iControl, KeyExtraData, C4Game::Active().Clock.FrameCounter);
 			fRepeated = true;
 		}
 		else
 		{
 			// regular ControlDown on Hold Key: Set in down list
-			Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().FrameCounter, true);
+			Sync.SetControlDownState(iControl, KeyExtraData, C4Game::Active().Clock.FrameCounter, true);
 			fRepeated = fWasDown;
 		}
 	}
@@ -1283,27 +1285,27 @@ bool C4PlayerControl::ExecuteControlAction(int32_t iControl, C4PlayerControlDef:
 		return ExecuteControlScript(iControl, idControlExtraData, state, rKeyExtraData, fRepeated);
 
 		// menu controls
-	case C4PlayerControlDef::CDA_Menu: if (!pPlr || fUp) return false; if (pPlr->Menu.IsActive()) pPlr->Menu.TryClose(false, true); else pPlr->ActivateMenuMain(); return true; // toggle
+	case C4PlayerControlDef::CDA_Menu: if (!pPlr || fUp) return false; if (pPlr->HasActiveMenu()) pPlr->Menu->TryClose(false, true); else pPlr->ActivateMenuMain(); return true; // toggle
 	case C4PlayerControlDef::CDA_MenuOK:
 		if (!pPlr || fUp) return false;
-		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuEnter, 0); return true; }
+		if (pPlr->HasActiveMenu()) { pPlr->Menu->Control(COM_MenuEnter, 0); return true; }
 		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::OK);
-	case C4PlayerControlDef::CDA_MenuCancel: if (!pPlr || !pPlr->Menu.IsActive() || fUp) return false; pPlr->Menu.Control(COM_MenuClose,0); return true; // close menu
+	case C4PlayerControlDef::CDA_MenuCancel: if (!pPlr || !pPlr->HasActiveMenu() || fUp) return false; pPlr->Menu->Control(COM_MenuClose,0); return true; // close menu
 	case C4PlayerControlDef::CDA_MenuLeft:
 		if (!pPlr || fUp) return false;
-		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuLeft, 0); return true; }
+		if (pPlr->HasActiveMenu()) { pPlr->Menu->Control(COM_MenuLeft, 0); return true; }
 		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Left);
 	case C4PlayerControlDef::CDA_MenuUp:
 		if (!pPlr || fUp) return false;
-		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuUp, 0); return true; }
+		if (pPlr->HasActiveMenu()) { pPlr->Menu->Control(COM_MenuUp, 0); return true; }
 		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Up);
 	case C4PlayerControlDef::CDA_MenuRight:
 		if (!pPlr || fUp) return false;
-		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuRight, 0); return true; }
+		if (pPlr->HasActiveMenu()) { pPlr->Menu->Control(COM_MenuRight, 0); return true; }
 		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Right);
 	case C4PlayerControlDef::CDA_MenuDown:
 		if (!pPlr || fUp) return false;
-		if (pPlr->Menu.IsActive()) { pPlr->Menu.Control(COM_MenuDown, 0); return true; }
+		if (pPlr->HasActiveMenu()) { pPlr->Menu->Control(COM_MenuDown, 0); return true; }
 		return C4Game::Active().ScriptGuiRoot && C4Game::Active().ScriptGuiRoot->ProcessControl(iPlr, C4ScriptGuiWindow::MenuControl::Down);
 	case C4PlayerControlDef::CDA_ObjectMenuTextComplete:   if (!pCursorMenu || fUp || !pCursorMenu->IsTextProgressing()) return false; pCursorMenu->Control(COM_MenuShowText,0); return true; // fast-foward text display
 	case C4PlayerControlDef::CDA_ObjectMenuOK:     if (!pCursorMenu || fUp) return false; pCursorMenu->Control(COM_MenuEnter,0); return true; // ok on item
@@ -1377,7 +1379,7 @@ void C4PlayerControl::Execute()
 			int32_t iCtrlRepeatDelay = pCtrlDef->GetRepeatDelay();
 			if (iCtrlRepeatDelay)
 			{
-				int32_t iFrameDiff = C4Game::Active().FrameCounter - pControlDownState->iDownFrame;
+				int32_t iFrameDiff = C4Game::Active().Clock.FrameCounter - pControlDownState->iDownFrame;
 				int32_t iCtrlInitialRepeatDelay = pCtrlDef->GetInitialRepeatDelay();
 				if (iFrameDiff && iFrameDiff >= iCtrlInitialRepeatDelay)
 				{
@@ -1399,10 +1401,6 @@ void C4PlayerControl::Execute()
 		if (rk.tTime + MaxRecentKeyLookback > tNow) break;
 	}
 	if (irk != RecentKeys.begin()) RecentKeys.erase(RecentKeys.begin(), irk);
-}
-
-C4PlayerControl::C4PlayerControl() : ControlDefs(C4Game::Active().PlayerControlDefs)
-{
 }
 
 void C4PlayerControl::Clear()

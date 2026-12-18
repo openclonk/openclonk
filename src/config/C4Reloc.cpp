@@ -14,11 +14,10 @@
  */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
+#include "c4group/C4Components.h"
+#include "c4group/C4Group.h"
 #include "config/C4Config.h"
 #include "config/C4Reloc.h"
-
-#include "game/C4Application.h"
 
 void C4Reloc::Init()
 {

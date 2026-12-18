@@ -16,7 +16,7 @@
 /* A convenient way to (de)serialize object pointers */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
+#include "lib/StdCompiler.h"
 #include "object/C4ObjectPtr.h"
 
 #include "object/C4GameObjects.h"
@@ -26,17 +26,36 @@
 
 const C4ObjectPtr C4ObjectPtr::Null(nullptr);
 
+namespace
+{
+int32_t CompileObjectNumber(StdCompiler *compiler, C4Object *object, int32_t pending = 0)
+{
+	int32_t number = object ? object->Number : pending;
+	compiler->Value(number);
+	return number;
+}
+
+C4Object *ResolveObjectNumber(const C4GameObjects &objects, int32_t number)
+{
+	assert(number < std::numeric_limits<int32_t>::max());
+	return objects.ObjectPointer(number);
+}
+}
+
+void C4ObjectPtr::Set(C4Object *object)
+{
+	data.ptr = object;
+	// Copies already point to a marked object. Never clear this hint on
+	// reassignment, since other references may still exist.
+	if (object) object->mayHaveDirectReferences = true;
+}
+
 void C4ObjectPtr::CompileFunc(StdCompiler* pComp)
 {
 	// Pointer needs to be denumerated when decompiling
 	assert(fDenumerated);
 
-	int32_t nptr = 0;
-	if (!pComp->isDeserializer() && data.ptr)
-	{
-		nptr = data.ptr->Number;
-	}
-	pComp->Value(nptr);
+	const auto nptr = CompileObjectNumber(pComp, pComp->isDeserializer() ? nullptr : data.ptr);
 	if (pComp->isDeserializer())
 	{
 		data.nptr = nptr;
@@ -47,15 +66,36 @@ void C4ObjectPtr::CompileFunc(StdCompiler* pComp)
 	}
 }
 
-void C4ObjectPtr::DenumeratePointers()
+void C4ObjectPtr::DenumeratePointers(const C4GameObjects &objects)
 {
 	assert(!fDenumerated || !data.ptr);
 
-	assert(data.nptr < std::numeric_limits<int32_t>::max());
-	data.ptr = C4Game::Active().Objects.ObjectPointer(static_cast<int32_t>(data.nptr));
+	Set(ResolveObjectNumber(objects, static_cast<int32_t>(data.nptr)));
 
 #ifndef NDEBUG
 	fDenumerated = true;
 #endif
 }
 
+C4ObjectRef &C4ObjectRef::operator=(C4Object *object)
+{
+	handle = object ? object->GetHandle() : C4ObjectHandle{};
+	pendingNumber = 0;
+	return *this;
+}
+
+void C4ObjectRef::CompileFunc(StdCompiler *compiler)
+{
+	// Preserve the saved number even if the object list is still loading.
+	const auto number = CompileObjectNumber(compiler, compiler->isDeserializer() ? nullptr : handle.Get(), pendingNumber);
+	if (compiler->isDeserializer())
+	{
+		handle = {};
+		pendingNumber = number;
+	}
+}
+
+void C4ObjectRef::DenumeratePointers(const C4GameObjects &objects)
+{
+	if (pendingNumber) *this = ResolveObjectNumber(objects, pendingNumber);
+}

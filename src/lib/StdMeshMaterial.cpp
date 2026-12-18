@@ -1802,20 +1802,16 @@ const StdMeshMaterial* StdMeshMatManager::GetMaterial(const char* material_name)
 
 StdMeshMatManager::Iterator StdMeshMatManager::Remove(const Iterator& iter, StdMeshMaterialUpdate* update)
 {
-	if(update) update->Add(&*iter);
-	Iterator next_iter = iter;
-	++next_iter;
-	Materials.erase(iter.iter_);
-	return next_iter;
+	auto next = std::next(iter.iter_);
+	if (update) update->Removed.insert(Materials.extract(iter.iter_));
+	else Materials.erase(iter.iter_);
+	return next;
 }
 
 void StdMeshMatManager::Remove(std::string_view name, StdMeshMaterialUpdate *update)
 {
-	auto it = Materials.find(std::string(name));
-	if (it == Materials.end())
-		return;
-	if (update) update->Add(&it->second);
-	Materials.erase(it);
+	auto it = Materials.find(name);
+	if (it != Materials.end()) Remove(Iterator(it), update);
 }
 
 const StdMeshMaterialShader* StdMeshMatManager::GetFragmentShader(const char* name) const

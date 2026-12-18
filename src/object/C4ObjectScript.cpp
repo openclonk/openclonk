@@ -18,6 +18,7 @@
 #include "C4Include.h"
 #include "landscape/C4Landscape.h"
 #include "game/C4GameScript.h"
+#include "game/C4Simulation.h"
 #include "object/C4Object.h"
 #include "game/C4GraphicsSystem.h"
 #include "game/C4Application.h"
@@ -528,7 +529,7 @@ static void FnSetAlive(C4Object *Obj, bool nalv)
 static bool FnSetOwner(C4Object *Obj, long iOwner)
 {
 	// Set owner
-	return !!Obj->SetOwner(iOwner);
+	return !!Obj->SetOwner(iOwner, C4Game::Active().Players);
 }
 
 static bool FnSetPhase(C4Object *Obj, long iVal)
@@ -541,6 +542,12 @@ static bool FnExecuteCommand(C4Object *Obj)
 	return !!Obj->ExecuteCommand();
 }
 
+static bool SimulationCommand(int command)
+{
+	return command == C4CMD_MoveTo || command == C4CMD_Wait || command == C4CMD_Call;
+}
+
+template<bool standalone>
 static bool FnSetCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget,
                          const C4Value & Tx, int iTy, C4Object * pTarget2,
                          const C4Value & Data, int iRetries)
@@ -551,6 +558,7 @@ static bool FnSetCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 		return false;
 	}
 	long iCommand = CommandByName(FnStringPar(szCommand));
+	if (standalone && iCommand && !SimulationCommand(iCommand)) return false;
 	if (!iCommand)
 	{
 		Obj->ClearCommands();
@@ -569,6 +577,7 @@ static bool FnSetCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 	return true;
 }
 
+template<bool standalone>
 static bool FnAddCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget,
                             const C4Value & Tx, int iTy, C4Object * pTarget2,
                             int iUpdateInterval, const C4Value & Data, int iRetries, int iBaseMode)
@@ -579,6 +588,7 @@ static bool FnAddCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 		return false;
 	}
 	long iCommand = CommandByName(FnStringPar(szCommand));
+	if (standalone && iCommand && !SimulationCommand(iCommand)) return false;
 	if (!iCommand)
 	{
 		return false;
@@ -593,6 +603,7 @@ static bool FnAddCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget
 	return Obj->AddCommand(iCommand,pTarget,Tx,iTy,iUpdateInterval,pTarget2,true,Data,false,iRetries,szText,iBaseMode);
 }
 
+template<bool standalone>
 static bool FnAppendCommand(C4Object *Obj, C4String * szCommand, C4Object * pTarget,
                                const C4Value & Tx, int iTy, C4Object * pTarget2,
                                int iUpdateInterval, const C4Value & Data, int iRetries, int iBaseMode)
@@ -603,6 +614,7 @@ static bool FnAppendCommand(C4Object *Obj, C4String * szCommand, C4Object * pTar
 		return false;
 	}
 	long iCommand = CommandByName(FnStringPar(szCommand));
+	if (standalone && iCommand && !SimulationCommand(iCommand)) return false;
 	if (!iCommand)
 	{
 		return false;
@@ -936,7 +948,7 @@ static long FnGetController(C4Object *Obj)
 static bool FnSetController(C4Object *Obj, long iNewController)
 {
 	// validate player
-	if (iNewController != NO_OWNER && !ValidPlr(iNewController))
+	if (iNewController != NO_OWNER && !C4Game::Active().Players.Valid(iNewController))
 	{
 		return false;
 	}
@@ -1502,7 +1514,7 @@ static bool FnActIdle(C4Object *Obj)
 
 static bool FnStuck(C4Object *Obj, long off_x, long off_y)
 {
-	return !!Obj->Shape.CheckContact(Obj->GetX() + off_x, Obj->GetY() + off_y);
+	return !!Obj->Shape.CheckContact(Obj->GetLandscape(), Obj->GetX() + off_x, Obj->GetY() + off_y);
 }
 
 static bool FnInLiquid(C4Object *Obj)
@@ -1591,7 +1603,7 @@ static long FnObjectDistance(C4PropList * _this, C4Object *pObj2, C4Object *pObj
 	{
 		return 0;
 	}
-	return C4Landscape::Active().WorldDistance(pObj->GetX(), pObj->GetY(), pObj2->GetX(), pObj2->GetY());
+	return pObj->GetLandscape().WorldDistance(pObj->GetX(), pObj->GetY(), pObj2->GetX(), pObj2->GetY());
 }
 
 static long FnObjectNumber(C4Object *Obj)
@@ -2123,7 +2135,7 @@ static long FnGetContact(C4Object *Obj, long iVertex, long dwCheck)
 		long iResult = 0;
 		for (int i=0; i<Obj->Shape.VtxNum; ++i)
 		{
-			iResult |= Obj->Shape.GetVertexContact(i, dwCheck, Obj->GetX(), Obj->GetY());
+			iResult |= Obj->Shape.GetVertexContact(Obj->GetLandscape(), i, dwCheck, Obj->GetX(), Obj->GetY());
 		}
 		return iResult;
 	}
@@ -2132,7 +2144,7 @@ static long FnGetContact(C4Object *Obj, long iVertex, long dwCheck)
 	{
 		return 0;
 	}
-	return Obj->Shape.GetVertexContact(iVertex, dwCheck, Obj->GetX(), Obj->GetY());
+	return Obj->Shape.GetVertexContact(Obj->GetLandscape(), iVertex, dwCheck, Obj->GetX(), Obj->GetY());
 }
 
 static long FnSetObjectBlitMode(C4Object *Obj, long dwNewBlitMode, long iOverlayID)
@@ -3347,7 +3359,7 @@ C4ScriptConstDef C4ScriptObjectConstMap[]=
 };
 
 
-void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
+static void RegisterObjectConstants(C4AulScriptEngine *pEngine)
 {
 	// add all def constants (all Int)
 	for (C4ScriptConstDef *pCDef = &C4ScriptObjectConstMap[0]; pCDef->Identifier; pCDef++)
@@ -3355,6 +3367,88 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 		assert(pCDef->ValType == C4V_Int); // only int supported currently
 		pEngine->RegisterGlobalConstant(pCDef->Identifier, C4VInt(pCDef->Data));
 	}
+}
+
+void InitSimulationObjectFunctions(C4Simulation &simulation)
+{
+	RegisterObjectConstants(&simulation.Scripts);
+	auto *p = simulation.Scripts.GetPropList();
+	AddFunc(p, "GetAlive", FnGetAlive);
+	AddFunc(p, "GetOCF", FnGetOCF);
+	AddFunc(p, "DoEnergy", FnDoEnergy);
+	AddFunc(p, "SetObjDrawTransform", FnSetObjDrawTransform);
+	AddFunc(p, "PlayAnimation", FnPlayAnimation);
+	AddFunc(p, "StopAnimation", FnStopAnimation);
+	AddFunc(p, "GetAnimationLength", FnGetAnimationLength);
+	AddFunc(p, "AttachMesh", FnAttachMesh);
+	AddFunc(p, "DetachMesh", FnDetachMesh);
+	AddBoundFunc<long>(p, "MakeCrewMember", [&simulation](C4PropList *self, long number)
+	{
+		auto *player = simulation.Players.Get(number);
+		return player && player->SetObjectCrewStatus(Object(self), true);
+	});
+	AddFunc(p, "Stuck", FnStuck);
+	AddFunc(p, "GetDefWidth", FnGetDefWidth);
+	AddFunc(p, "SetSpeed", +[](C4Object *obj, long x, long y, long precision)
+	{
+		FnSetXDir(obj, x, precision);
+		FnSetYDir(obj, y, precision);
+	});
+	AddFunc(p, "SetCon", +[](C4Object *obj, long value, long precision, bool grow)
+	{
+		FnDoCon(obj, value - FnGetCon(obj, 0), precision, grow);
+	});
+	AddFunc(p, "SetPosition", FnSetPosition);
+	AddFunc(p, "SetXDir", FnSetXDir);
+	AddFunc(p, "SetYDir", FnSetYDir);
+	AddFunc(p, "SetRDir", FnSetRDir);
+	AddFunc(p, "SetR", FnSetR);
+	AddFunc(p, "GetXDir", FnGetXDir);
+	AddFunc(p, "GetYDir", FnGetYDir);
+	AddFunc(p, "GetRDir", FnGetRDir);
+	AddFunc(p, "GetR", FnGetR);
+	AddFunc(p, "SetAction", FnSetAction);
+	AddFunc(p, "GetAction", FnGetAction);
+	AddFunc(p, "GetActionTarget", FnGetActionTarget);
+	AddFunc(p, "SetActionTargets", FnSetActionTargets);
+	AddFunc(p, "GetProcedure", FnGetProcedure);
+	AddFunc(p, "GetActTime", FnGetActTime);
+	AddFunc(p, "SetPhase", FnSetPhase);
+	AddFunc(p, "GetPhase", FnGetPhase);
+	AddFunc(p, "SetDir", FnSetDir);
+	AddFunc(p, "GetDir", FnGetDir);
+	AddFunc(p, "SetComDir", FnSetComDir);
+	AddFunc(p, "GetComDir", FnGetComDir);
+	AddFunc(p, "GetContact", FnGetContact);
+	AddFunc(p, "GetCommand", FnGetCommand);
+	AddFunc(p, "FinishCommand", FnFinishCommand);
+	AddFunc(p, "SetCommand", FnSetCommand<true>);
+	AddFunc(p, "AddCommand", FnAddCommand<true>);
+	AddFunc(p, "AppendCommand", FnAppendCommand<true>);
+	AddFunc(p, "GetID", FnGetID);
+	AddFunc(p, "GetMass", FnGetMass);
+	AddFunc(p, "Collect", FnCollect);
+	AddFunc(p, "Contained", FnContained);
+	AddFunc(p, "Contents", FnContents);
+	AddFunc(p, "ContentsCount", FnContentsCount);
+	AddFunc(p, "FindContents", FnFindContents, false);
+	AddFunc(p, "CreateContents", FnCreateContents);
+	AddFunc(p, "Enter", FnEnter);
+	AddFunc(p, "Exit", FnExit);
+	AddFunc(p, "GetOwner", FnGetOwner);
+	AddFunc(p, "GetController", FnGetController);
+	AddFunc(p, "GetCon", FnGetCon);
+	AddFunc(p, "RemoveObject", FnRemoveObject);
+	AddBoundFunc<long>(p, "SetOwner", [&simulation](C4PropList *self, long owner)
+	{
+		auto *obj = Object(self);
+		return obj && obj->SetOwner(owner, simulation.Players);
+	});
+}
+
+void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
+{
+	RegisterObjectConstants(pEngine);
 	C4PropListStatic * p = pEngine->GetPropList();
 #define F(f) ::AddFunc(p, #f, Fn##f)
 
@@ -3509,9 +3603,9 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(Exit);
 	F(Collect);
 
-	F(SetCommand);
-	F(AddCommand);
-	F(AppendCommand);
+	AddFunc(p, "SetCommand", FnSetCommand<false>);
+	AddFunc(p, "AddCommand", FnAddCommand<false>);
+	AddFunc(p, "AppendCommand", FnAppendCommand<false>);
 	F(GetCommand);
 	F(SetCrewExtraData);
 	F(GetCrewExtraData);

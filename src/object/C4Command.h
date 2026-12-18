@@ -20,6 +20,8 @@
 #ifndef INC_C4Command
 #define INC_C4Command
 
+class C4GameObjects;
+
 #include "object/C4ObjectPtr.h"
 #include "script/C4Value.h"
 
@@ -81,7 +83,7 @@ public:
 	int32_t Command;
 	C4Value Tx;
 	int32_t Ty;
-	C4ObjectPtr Target,Target2;
+	C4ObjectRef Target, Target2;
 	C4Value Data;
 	int32_t UpdateInterval;
 	int32_t Evaluated,PathChecked,Finished;
@@ -94,9 +96,8 @@ public:
 	void Set(int32_t iCommand, C4Object *pObj, C4Object *pTarget, C4Value iTx, int32_t iTy, C4Object *pTarget2, C4Value iData, int32_t iUpdateInterval, bool fEvaluated, int32_t iRetries, C4String *szText, int32_t iBaseMode);
 	void Clear();
 	void Execute();
-	void ClearPointers(C4Object *pObj);
 	void Default();
-	void Denumerate(C4ValueNumbers *);
+	void Denumerate(C4ValueNumbers *, const C4GameObjects &objects);
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers *);
 protected:
 	void Call();

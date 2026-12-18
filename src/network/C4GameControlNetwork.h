@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "control/C4GameControl.h"
+#include "lib/StdAdaptors.h"
 
 #ifndef INC_C4GameControlNetwork
 #define INC_C4GameControlNetwork

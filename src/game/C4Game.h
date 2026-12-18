@@ -21,13 +21,16 @@
 #define INC_C4Game
 
 #include "game/C4MultiMouse.h"
+#include "game/C4ObjectPresentation.h"
+#include "game/C4PlayerHost.h"
+#include "game/C4SimulationClock.h"
+#include "lib/C4Random.h"
 
 #include "c4group/C4Extra.h"
 #include "c4group/C4GroupSet.h"
 #include "control/C4PlayerControl.h"
 #include "gui/C4GameMessage.h"
 #include "gui/C4Scoreboard.h"
-#include "landscape/C4PathFinder.h"
 #include "landscape/C4Scenario.h"
 #include "landscape/C4TransferZone.h"
 #include "player/C4RankSystem.h"
@@ -37,17 +40,14 @@
 class C4DefList;
 class C4GameObjects;
 class C4Landscape;
-class C4MapScriptHost;
-class C4MassMoverSet;
 class C4MaterialMap;
 class C4MessageInput;
 class C4MouseControl;
 class C4ParticleSystem;
 class C4PlayerList;
-class C4PXSSystem;
 class C4ScriptGuiWindow;
 class C4TextureMap;
-class C4Weather;
+class C4Simulation;
 
 class C4Game
 {
@@ -123,7 +123,6 @@ public:
 	std::string         PlayerNames;
 	C4Control          &Input; // shortcut
 
-	C4PathFinder        PathFinder;
 	C4TransferZones     TransferZones;
 	C4Group             ScenarioFile;
 	C4GroupSet          GroupSet;
@@ -137,28 +136,20 @@ public:
 	C4Scoreboard        Scoreboard;
 	C4RankSystem        DefaultRanks;
 	C4GameMessageList   Messages;
+	C4GameObjectPresentation Presentation;
+	C4GamePlayerHost PlayerHost;
 private:
 	std::unique_ptr<C4MessageInput> pMessageInput;
-	std::unique_ptr<C4Weather> pWeather;
-	std::unique_ptr<C4MassMoverSet> pMassMover;
-	std::unique_ptr<C4PXSSystem> pPXS;
 	std::unique_ptr<C4ParticleSystem> pParticles;
-	std::unique_ptr<C4DefList> pDefinitions;
-	std::unique_ptr<C4MapScriptHost> pMapScript;
-	std::unique_ptr<C4MaterialMap> pMaterialMap;
-	std::unique_ptr<C4TextureMap> pTextureMap;
-	std::unique_ptr<C4Landscape> pLandscape;
-	std::unique_ptr<C4GameObjects> pObjects;
-	std::unique_ptr<C4PlayerList> pPlayers;
+	std::unique_ptr<C4Simulation> pSimulation;
+	C4RandomScope randomScope;
 	std::unique_ptr<C4MouseControl> pMouseControl;
 public:
 	C4MessageInput      &MessageInput;
-	C4Weather           &Weather;
-	C4MassMoverSet      &MassMover;
-	C4PXSSystem         &PXS;
 	C4ParticleSystem    &Particles;
+	C4Simulation        &Simulation;
+	const C4SimulationClock &Clock;
 	C4DefList           &Definitions;
-	C4MapScriptHost     &MapScript;
 	C4MaterialMap       &MaterialMap;
 	C4TextureMap        &TextureMap;
 	C4Landscape         &Landscape;
@@ -201,8 +192,6 @@ public:
 	std::string RecordStream;
 	std::string TempScenarioFile;
 	bool fPreinited{false}; // set after PreInit has been called; unset by Clear and Default
-	int32_t FrameCounter;
-	int32_t iTick2, iTick3, iTick5, iTick10, iTick35, iTick255, iTick1000;
 	bool TimeGo;
 	int32_t Time;
 	int32_t StartTime;
@@ -211,7 +200,6 @@ public:
 	bool GameGo;
 	bool FullSpeed;
 	int32_t FrameSkip; bool DoSkipFrame;
-	bool fResortAnyObject; // if set, object list will be checked for unsorted objects next frame
 	bool IsRunning;        // (NoSave) if set, the game is running; if not, just the startup message board is painted
 	bool PointersDenumerated; // (NoSave) set after object pointers have been denumerated
 	size_t StartupLogPos{0}, QuitLogPos{0}; // current log positions when game was last started and cleared
@@ -242,7 +230,6 @@ public:
 	bool PreInit();
 	void SetScenarioFilename(const char*);
 	bool HasScenario() { return !DirectJoinAddress.empty() || !ScenarioFilename.empty() || !RecordStream.empty(); }
-	bool Execute();
 	C4Player *JoinPlayer(const char *filename, int32_t at_client, const char *at_client_name, C4PlayerInfo *info);
 	void OnPlayerJoinFinished();
 	bool DoGameOver();
@@ -328,9 +315,6 @@ protected:
 	void InitEnvironment();
 	void CloseScenario();
 	void DeleteObjects(bool delete_inactive);
-	void PrepareRenderInterpolation();
-	void ExecObjects();
-	void Ticks();
 	bool CheckObjectEnumeration();
 	bool LoadScenarioComponents();
 public:
@@ -349,24 +333,13 @@ protected:
 	bool ReLinkScriptEngine();
 	bool InitPlayers(C4ValueNumbers *);
 	bool OpenScenario();
-	bool InitDefs();
 	bool InitMaterialTexture();
-	bool GameOverCheck();
 	bool PlaceInEarth(C4ID id);
 public:
 	void CompileFunc(StdCompiler *compiler, CompileSettings settings, C4ValueNumbers *);
 	bool SaveData(C4Group &group, bool save_section, bool save_exact, bool save_sync, C4ValueNumbers *);
 protected:
 	bool CompileRuntimeData(C4Group &group, InitMode init_mode, bool exact, bool sync, C4ValueNumbers *);
-
-	// Object function internals
-	C4Object *NewObject( C4PropList *def, C4Object *creator,
-	                     int32_t owner, C4ObjectInfo *info,
-	                     int32_t x, int32_t y, int32_t r,
-	                     C4Real xdir, C4Real ydir, C4Real rdir,
-						 int32_t con, int32_t controller, bool grow_from_center);
-	void ClearObjectPtrs(C4Object *to_obj);
-	void ObjectRemovalCheck();
 
 	bool ToggleDebugMode(); // dbg modeon/off if allowed
 	bool ActivateMenu(const char *command); // exec given menu command for first local player

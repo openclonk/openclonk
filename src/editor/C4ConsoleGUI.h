@@ -19,6 +19,7 @@
 
 #include "control/C4GameControl.h"
 #include "game/C4Application.h"
+#include "platform/C4Window.h"
 #include "player/C4Player.h"
 
 namespace OpenFileFlags
@@ -82,6 +83,7 @@ public:
 	void OnStartGame();
 	void ClearGamePointers();
 	void EnsureDefinitionListInitialized();
+	void RefreshDefinitions();
 	void CloseConsoleWindow();
 	void ClearPointers(class C4Object *obj);
 	void EditGraphControl(const class C4ControlEditGraph *control);

@@ -53,7 +53,6 @@ public:
 	void SetZoom(float zoom_value);
 	float GetGUIZoom() const; // screen pixels per pixel of the HUD and script GUIs
 	void Execute();
-	void ClearPointers(C4Object *obj);
 	void SetOutputSize(int32_t draw_x, int32_t draw_y, int32_t out_x, int32_t out_y, int32_t out_wdt, int32_t out_hgt);
 	void CalculateZoom();
 	void ChangeZoom(float by_factor);
@@ -153,7 +152,6 @@ public:
 	C4ViewportList();
 	~C4ViewportList();
 	void Clear();
-	void ClearPointers(C4Object *obj);
 	void Execute(bool DrawBackground);
 	void SortViewportsByPlayerControl();
 	void RecalculateViewports();

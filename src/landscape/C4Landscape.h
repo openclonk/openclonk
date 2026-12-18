@@ -21,6 +21,7 @@
 #define INC_C4Landscape
 
 #include "config/C4Constants.h"
+#include "game/C4SimulationTrace.h"
 
 const int32_t C4MaxMaterial = 125;
 
@@ -104,13 +105,35 @@ class C4Landscape
 		ActiveGuard &operator=(const ActiveGuard &) = delete;
 	};
 	ActiveGuard Guard{this};
+	friend class C4SolidMask;
+	class C4SolidMask *firstMask = nullptr, *lastMask = nullptr;
+	void CheckSolidMasks() const;
 	struct P;
 	std::unique_ptr<P> p;
 
 public:
-	C4Landscape();
+	// These services outlive the landscape and are also needed between ticks.
+	struct SimulationInputs
+	{
+		class C4MaterialMap &materials;
+		class C4TextureMap &textures;
+		class C4MassMoverSet &movers;
+		class C4PXSSystem &particles;
+		const class C4SRealism &realism;
+		class C4SLandscape &settings;
+		class C4RandomStream &random;
+		C4SimulationTrace &trace;
+	};
+	explicit C4Landscape(SimulationInputs inputs);
+	C4Landscape(const C4MaterialMap &materials, const C4TextureMap &textures); // Only implemented by the standalone map editor stubs.
 	~C4Landscape();
+	C4RandomStream &GetRandomStream();
+	C4SimulationTrace &GetTrace() const;
+	const struct C4SystemMaterials &GetSystemMaterials() const;
+	void RemoveSolidMasks(const C4Rect &where) const;
+	void PutSolidMasks(const C4Rect &where) const;
 	static C4Landscape &Active() { assert(ActiveLandscape); return *ActiveLandscape; }
+	[[nodiscard]] auto Activate() { return ActiveGuard(this); }
 	static bool HasActive() { return ActiveLandscape != nullptr; }
 
 	// Use this with the various drawing functions to keep current material for
@@ -121,7 +144,7 @@ public:
 
 	void Default();
 	void Clear(bool fClearMapCreator=true, bool fClearSky=true, bool fClearRenderer=true);
-	void Execute();
+	void Execute(const struct C4SimulationClock &clock, const class C4Weather &weather);
 	void Synchronize();
 	void Draw(C4TargetFacet &cgo, class C4FoWRegion *pLight = nullptr);
 	void ScenarioInit();
@@ -138,7 +161,23 @@ public:
 	bool SaveMap(C4Group &hGroup) const;
 	bool SaveInitial();
 	bool SaveTextures(C4Group &hGroup) const;
-	bool Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame);
+	// Blank, open terrain for simulation without scenario files or a renderer.
+	struct Snapshot
+	{
+		int width, height, scanX, wrapX, wrapY;
+		bool noScan;
+		C4Real gravity;
+		std::vector<uint8_t> foreground, background, top, bottom, left, right;
+	};
+	Snapshot Capture();
+	bool Restore(const Snapshot &snapshot);
+	bool InitEmpty(int32_t width, int32_t height);
+	bool InitScenarioMap(C4Group &group, int32_t playerCount);
+private:
+	void InitMapSettings();
+	void RecountPixels();
+public:
+	bool Init(C4Group &hGroup, bool fOverloadCurrent, bool fLoadSky, bool &rfLoaded, bool fSavegame, int32_t randomSeed);
 	bool HasMap() const;
 	bool MapToLandscape();
 	bool ApplyDiff(C4Group &hGroup);
@@ -207,6 +246,8 @@ public:
 	int32_t _GetPlacement(int32_t x, int32_t y) const;
 	int32_t GetMat(int32_t x, int32_t y) const;
 	int32_t GetDensity(int32_t x, int32_t y) const;
+	bool IsSolid(int32_t x, int32_t y) const;
+	bool IsSemiSolid(int32_t x, int32_t y) const;
 	bool IsInsideAndNotSolid(int32_t x, int32_t y) const; // for the path finder
 	int32_t GetPlacement(int32_t x, int32_t y) const;
 
@@ -240,7 +281,7 @@ public:
 	bool ReplaceMapColor(uint8_t iOldIndex, uint8_t iNewIndex); // find every occurance of iOldIndex in map; replace it by new index
 	bool SetTextureIndex(const char *szMatTex, uint8_t iNewIndex, bool fInsert); // change color index of map texture, or insert a new one
 	void SetMapChanged();
-	void HandleTexMapUpdate();
+	static void HandleTexMapUpdate(const C4TextureMap &textures);
 	void UpdatePixMaps();
 	bool DoRelights();
 	void RemoveUnusedTexMapEntries();
@@ -276,17 +317,17 @@ public:
 
 bool AboveSolid(int32_t &rx, int32_t &ry);
 bool AboveSemiSolid(int32_t &rx, int32_t &ry);
-bool SemiAboveSolid(int32_t &rx, int32_t &ry);
+bool SemiAboveSolid(const C4Landscape &land, int32_t &rx, int32_t &ry);
 bool FindSolidGround(int32_t &rx, int32_t &ry, int32_t width);
 bool FindLiquid(int32_t &rx, int32_t &ry, int32_t width, int32_t height);
 bool FindTunnel(int32_t &rx, int32_t &ry, int32_t width, int32_t height);
 bool FindSurfaceLiquid(int32_t &rx, int32_t &ry, int32_t width, int32_t height);
 bool FindLevelGround(int32_t &rx, int32_t &ry, int32_t width, int32_t hrange);
 bool FindConSiteSpot(int32_t &rx, int32_t &ry, int32_t wdt, int32_t hgt, int32_t hrange=-1);
-bool FindThrowingPosition(int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, int32_t iHeight, int32_t &rX, int32_t &rY);
-bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
-bool PathFree(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy);
-bool PathFreeIgnoreVehicle(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix=nullptr, int32_t *iy=nullptr);
+bool FindThrowingPosition(const C4Landscape &land, int32_t iTx, int32_t iTy, C4Real fXDir, C4Real fYDir, int32_t iHeight, int32_t &rX, int32_t &rY);
+bool PathFree(const C4Landscape &land, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+bool PathFree(const C4Landscape &land, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix, int32_t *iy);
+bool PathFreeIgnoreVehicle(const C4Landscape &land, int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t *ix=nullptr, int32_t *iy=nullptr);
 bool FindClosestFree(int32_t &rX, int32_t &rY, int32_t iAngle1, int32_t iAngle2, int32_t iExcludeAngle1, int32_t iExcludeAngle2);
 bool ConstructionCheck(C4PropList *, int32_t iX, int32_t iY, C4Object *pByObj=nullptr);
 int32_t PixCol2Mat(uint8_t pixc);
@@ -312,6 +353,16 @@ inline int32_t PixCol2Tex(uint8_t pixc)
 	if (pixc >= C4M_MaxTexIndex) return 0;
 	// Done
 	return pixc;
+}
+
+inline bool C4Landscape::IsSolid(int32_t x, int32_t y) const
+{
+	return DensitySolid(GetDensity(x, y));
+}
+
+inline bool C4Landscape::IsSemiSolid(int32_t x, int32_t y) const
+{
+	return DensitySemiSolid(GetDensity(x, y));
 }
 
 inline int32_t GBackMat(int32_t x, int32_t y)

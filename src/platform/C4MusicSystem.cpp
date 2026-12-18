@@ -18,6 +18,7 @@
 /* Handles Music.ocg and randomly plays songs */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include <format>
 #include "config/C4Config.h"
 #include "game/C4Game.h"
@@ -365,7 +366,7 @@ void C4MusicSystem::Execute(bool force_song_execution)
 		}
 	}
 	// Ensure a piece is played
-	if (!C4Game::Active().iTick35 || !C4Game::Active().IsRunning || force_song_execution || C4Game::Active().IsPaused())
+	if (!C4Game::Active().Clock.iTick35 || !C4Game::Active().IsRunning || force_song_execution || C4Game::Active().IsPaused())
 	{
 		if (!PlayMusicFile)
 		{

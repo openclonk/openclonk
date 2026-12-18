@@ -26,11 +26,11 @@
 #include "c4group/C4Language.h"
 #include "graphics/C4FacetEx.h"
 #include "graphics/C4FontLoader.h"
+#include "gui/C4GuiFacets.h"
 #include "gui/C4KeyboardInput.h"
 #include "lib/C4Rect.h"
 #include "lib/C4LogBuf.h"
 #include "object/C4Id.h"
-#include "platform/C4Window.h"
 #include "platform/StdScheduler.h"
 
 class C4ScriptGuiWindow;
@@ -394,26 +394,6 @@ namespace C4GUI
 		void DoCall(ParType par) override { ((pCBClass)->*CBFunc)(par); }
 
 		ParCallbackHandler(CB *pTarget, Func rFunc) : pCBClass(pTarget), CBFunc(rFunc) {}
-	};
-
-	// three facets for left/top, middle and right/bottom of an auto-sized bar
-	struct DynBarFacet
-	{
-		C4Facet fctBegin, fctMiddle, fctEnd;
-
-		void SetHorizontal(C4Surface &rBySfc, int iHeight=0, int iBorderWidth=0);
-		void SetHorizontal(C4Facet &rByFct, int32_t iBorderWidth=0);
-		void Clear() { fctBegin.Default(); fctMiddle.Default(); fctEnd.Default(); }
-	};
-
-	// facets used to draw a scroll bar
-	struct ScrollBarFacets
-	{
-		DynBarFacet barScroll;
-		C4Facet fctScrollDTop, fctScrollPin, fctScrollDBottom;
-
-		void Set(const C4Facet &rByFct, int32_t iPinIndex=0);
-		void Clear() { barScroll.Clear(); fctScrollDTop.Default(); fctScrollPin.Default(); fctScrollDBottom.Default(); }
 	};
 
 	// a generic gui-element
@@ -2138,18 +2118,6 @@ namespace C4GUI
 	};
 
 	class Dialog;
-
-	// EM window class
-	class DialogWindow : public C4Window
-	{
-	public:
-		Dialog* pDialog{nullptr};
-		DialogWindow(): C4Window() {}
-		using C4Window::Init;
-		C4Window * Init(C4AbstractApp * pApp, const char * Title, const C4Rect &rcBounds, const char *szID);
-		void Close() override;
-		void PerformUpdate() override;
-	};
 
 	// information on how to draw dialog borders and face
 	class FrameDecoration

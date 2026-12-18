@@ -16,9 +16,11 @@
 // scenario record functionality
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "c4group/C4Language.h"
 #include "control/C4Record.h"
 
@@ -27,36 +29,48 @@
 #include "control/C4PlayerInfo.h"
 #include "editor/C4Console.h"
 #include "player/C4Player.h"
+#include "lib/C4Random.h"
+#include "script/C4AulExec.h"
 
 #define IMMEDIATEREC
 
 CStdFile DbgRecFile;
-int DoNoDebugRec=0; // debugrec disable counter
 
 void AddDbgRec(C4RecordChunkType eType, const void *pData, int iSize)
 {
-	C4Application::Instance().Control.DbgRec(eType, (const uint8_t *) pData, iSize);
+	if (C4Game::HasActive()) C4Game::Active().Simulation.Trace(eType, pData, iSize);
 }
 
-C4DebugRecOff::C4DebugRecOff()
+void ConfigureDebugRecording(C4AulExec &exec, C4Simulation &simulation, C4GameControl &control, bool enabled)
 {
-	DEBUGREC_OFF;
-}
+	// Detach producers before releasing the receiver during shutdown.
+	exec.traceCall = nullptr;
+	exec.traceDirectExec = nullptr;
+	simulation.RandomStream.SetRecorder(nullptr);
+	simulation.Trace.SetReceiver(nullptr);
+	if (!enabled) return;
 
-C4DebugRecOff::C4DebugRecOff(bool fDoOff) : fDoOff(fDoOff)
-{
-	if (fDoOff) { DEBUGREC_OFF; }
-}
-
-C4DebugRecOff::~C4DebugRecOff()
-{
-	if (fDoOff) { DEBUGREC_ON; }
-}
-
-void C4DebugRecOff::Clear()
-{
-	DEBUGREC_ON;
-	fDoOff = false;
+	simulation.Trace.SetReceiver([&control](C4RecordChunkType type, const void *data, int size)
+	{
+		control.DbgRec(type, static_cast<const uint8_t *>(data), size);
+	});
+	simulation.RandomStream.SetRecorder([&simulation](int count, uint32_t range, uint32_t value)
+	{
+		const C4RCRandom rc{count, range, value};
+		simulation.Trace(RCT_Random, &rc, sizeof(rc));
+	});
+	if (DEBUGREC_SCRIPT)
+	{
+		exec.traceCall = [&simulation](const std::string &call)
+		{
+			simulation.Trace(RCT_AulFunc, call.c_str(), static_cast<int>(call.size() + 1));
+		};
+		exec.traceDirectExec = [&simulation](const char *script, int32_t number)
+		{
+			simulation.Trace(RCT_DirectExec, script, static_cast<int>(strlen(script) + 1));
+			simulation.Trace(RCT_DirectExec, &number, sizeof(number));
+		};
+	}
 }
 
 void C4PktDebugRec::CompileFunc(StdCompiler *pComp)
@@ -134,7 +148,7 @@ bool C4Record::Start(bool fInitial)
 
 	// log
 	std::string sLog = FormatString(LoadResStr("IDS_PRC_RECORDINGTO"), sFilename.c_str());
-	if (C4Game::Active().FrameCounter) sLog += FormatString(" (Frame %d)", C4Game::Active().FrameCounter);
+	if (C4Game::Active().Clock.FrameCounter) sLog += FormatString(" (Frame %d)", C4Game::Active().Clock.FrameCounter);
 	Log(sLog.c_str());
 
 	// save game - this also saves player info list
@@ -282,7 +296,7 @@ bool C4Record::AddFile(const char *szLocalFilename, const char *szAddAs, bool fD
 			if (!CopyItem(szLocalFilename, szFile.c_str()))
 				return false;
 			// Strip it
-			if (!C4Player::Strip(szFile.c_str(), true))
+			if (!C4Player::Strip(szFile.c_str(), true, C4Game::Active().Definitions))
 				return false;
 		}
 
@@ -988,9 +1002,7 @@ std::string GetDbgRecPktData(C4RecordChunkType eType, const StdBuf & RawData)
 
 void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 {
-	// only if enabled
-	if (DoNoDebugRec>0) return;
-	if (C4Game::Active().FrameCounter < DEBUGREC_START_FRAME) return;
+	if (C4Game::Active().Clock.FrameCounter < DEBUGREC_START_FRAME) return;
 
 	C4PktDebugRec PktInReplay;
 	bool fHasPacketFromHead = false;
@@ -1045,7 +1057,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 			if (currChunk == chunks.end() || currChunk->Type == RCT_End || Finished)
 			{
 				Log("DebugRec end: All in sync!");
-				++DoNoDebugRec;
+				C4Game::Active().Simulation.Trace.Finish();
 				return;
 			}
 			// unpack directly from head
@@ -1064,7 +1076,7 @@ void C4Playback::Check(C4RecordChunkType eType, const uint8_t *pData, int iSize)
 	if (PktInReplay.getType() == RCT_End)
 	{
 		Log("DebugRec end: All in sync (2)!");
-		++DoNoDebugRec;
+		C4Game::Active().Simulation.Trace.Finish();
 		return;
 	}
 	// replay packet is unpacked to PktInReplay now; check it

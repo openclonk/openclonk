@@ -20,6 +20,8 @@
 #ifndef INC_C4ObjectList
 #define INC_C4ObjectList
 
+class C4GameObjects;
+
 #include "object/C4Id.h"
 
 #include <list>
@@ -122,13 +124,12 @@ public:
 	bool AddSortCustom(C4Object *new_obj, SortProc &pSortProc);
 	virtual bool Remove(C4Object *obj);
 
-	virtual bool AssignInfo();
-	virtual bool ValidateOwners();
+	virtual bool AssignInfo(const C4PlayerList &players);
+	virtual bool ValidateOwners(const C4PlayerList &players);
 	std::string GetNameList(C4DefList &defs) const;
 	bool IsClear() const;
-	bool DenumeratePointers();
+	bool DenumeratePointers(const C4GameObjects &objects);
 	void CompileFunc(StdCompiler *pComp, C4ValueNumbers * = nullptr);
-	void CompileFunc(StdCompiler *pComp, bool skip_player_objects, C4ValueNumbers *);
 	void Denumerate(C4ValueNumbers *);
 
 	bool IsContained(const C4Object *obj) const;
@@ -151,8 +152,6 @@ public:
 
 	bool ShiftContents(C4Object *new_first); // cycle list so new_first is at front
 
-	void DeleteObjects(); // delete all objects and links
-
 	void UpdateScriptPointers(); // update pointers to C4AulScript *
 
 	bool CheckSort(C4ObjectList *list); // check that all objects of this list appear in the other list in the same order
@@ -171,10 +170,9 @@ protected:
 
 class C4NotifyingObjectList: public C4ObjectList
 {
+	class C4ObjectPresentation &presentation;
 public:
-	C4NotifyingObjectList() = default;
-	C4NotifyingObjectList(const C4NotifyingObjectList &list) = default;
-	C4NotifyingObjectList(const C4ObjectList &list): C4ObjectList(list) { }
+	explicit C4NotifyingObjectList(C4ObjectPresentation &presentation) : presentation(presentation) {}
 	~C4NotifyingObjectList() override = default;
 protected:
 	void InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before_link) override;

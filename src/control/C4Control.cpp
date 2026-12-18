@@ -18,9 +18,11 @@
 /* Control packets contain all player input in the message queue */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "control/C4Control.h"
@@ -181,7 +183,7 @@ void C4ControlSet::Execute() const
 		if (C4Application::Instance().Control.isCtrlHost() && !C4Application::Instance().Control.isReplay() && C4Application::Instance().Control.isNetwork())
 			C4Config::Active().Network.ControlRate = C4Application::Instance().Control.ControlRate;
 		// always show msg
-		C4Application::Instance().GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),C4Application::Instance().Control.ControlRate,C4Game::Active().FrameCounter).c_str());
+		C4Application::Instance().GraphicsSystem.FlashMessage(FormatString(LoadResStr("IDS_NET_CONTROLRATE"),C4Application::Instance().Control.ControlRate,C4Game::Active().Clock.FrameCounter).c_str());
 		break;
 
 	case C4CVT_DisableDebug: // force debug mode disabled
@@ -674,7 +676,7 @@ void C4ControlPlayerAction::Execute() const
 
 	case CPA_ActivateGoalMenu:
 		// open menu
-		source_player->Menu.ActivateGoals(source_player->Number, source_player->LocalControl && !C4Application::Instance().Control.isReplay());
+		if (source_player->Menu) source_player->Menu->ActivateGoals(source_player->Number, source_player->LocalControl && !C4Application::Instance().Control.isReplay());
 		break;
 
 	case CPA_SetHostility:
@@ -762,14 +764,14 @@ C4ControlSyncCheck::C4ControlSyncCheck() = default;
 
 void C4ControlSyncCheck::Set()
 {
-	Frame = C4Game::Active().FrameCounter;
+	Frame = C4Game::Active().Clock.FrameCounter;
 	ControlTick = C4Application::Instance().Control.ControlTick;
-	RandomCount = ::RandomCount;
+	RandomCount = C4Game::Active().Simulation.RandomStream.Count();
 	AllCrewPosX = GetAllCrewPosX();
-	PXSCount = C4Game::Active().PXS.Count;
-	MassMoverIndex = C4Game::Active().MassMover.CreatePtr;
+	PXSCount = C4Game::Active().Simulation.PXS.Count;
+	MassMoverIndex = C4Game::Active().Simulation.MassMover.CreatePtr;
 	ObjectCount = C4Game::Active().Objects.ObjectCount();
-	ObjectEnumerationIndex = C4PropListNumbered::GetEnumerationIndex();
+	ObjectEnumerationIndex = C4Game::Active().Simulation.Scripts.NumberedPropLists.GetEnumerationIndex();
 	SectShapeSum = C4Game::Active().Objects.Sectors.getShapeSum();
 }
 

@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "network/C4Client.h"
@@ -123,7 +124,7 @@ void C4Client::SetActivated(bool fnActivated)
 	Core.SetActivated(fnActivated);
 	// activity
 	if (fnActivated && pNetClient)
-		pNetClient->SetLastActivity(C4Game::Active().FrameCounter);
+		pNetClient->SetLastActivity(C4Game::Active().Clock.FrameCounter);
 }
 
 void C4Client::SetLobbyReady(bool fnLobbyReady, time_t *time_since_last_change)

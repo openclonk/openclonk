@@ -16,6 +16,7 @@
 /* control management */
 
 #include "C4Include.h"
+#include "lib/StdCompiler.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -159,7 +160,7 @@ bool C4GameControl::StartRecord(bool fInitial, bool fStreaming)
 	}
 	// runtime records executed through queue: Must record initial control
 	if (pExecutingControl)
-		pRecord->Rec(*pExecutingControl, C4Game::Active().FrameCounter);
+		pRecord->Rec(*pExecutingControl, C4Game::Active().Clock.FrameCounter);
 	// ok
 	return true;
 }
@@ -251,7 +252,7 @@ bool C4GameControl::Prepare()
 			C4Application::Instance().Network.RequestActivate();
 
 		// needs input?
-		while (Network.CtrlNeeded(C4Game::Active().FrameCounter))
+		while (Network.CtrlNeeded(C4Game::Active().Clock.FrameCounter))
 		{
 			if (!is_input_prepared && C4Game::Active().Clients.getLocal()->isActivated())
 			{
@@ -264,7 +265,7 @@ bool C4GameControl::Prepare()
 		}
 
 		// control tick?
-		if (C4Game::Active().FrameCounter % ControlRate)
+		if (C4Game::Active().Clock.FrameCounter % ControlRate)
 			return true;
 
 		// Handle the packets that are waiting for the main thread first. The
@@ -291,7 +292,7 @@ void C4GameControl::Execute()
 	assert(fInitComplete);
 
 	// control tick? replay must always be executed.
-	if (!isReplay() && C4Game::Active().FrameCounter % ControlRate)
+	if (!isReplay() && C4Game::Active().Clock.FrameCounter % ControlRate)
 		return;
 
 	// Get control
@@ -315,12 +316,12 @@ void C4GameControl::Execute()
 	{
 		if (!pPlayback) { ChangeToLocal(); return; }
 		// control = replay data
-		pPlayback->ExecuteControl(&Control, C4Game::Active().FrameCounter);
+		pPlayback->ExecuteControl(&Control, C4Game::Active().Clock.FrameCounter);
 	}
 
 	// Record: Save ctrl
 	if (pRecord)
-		pRecord->Rec(Control, C4Game::Active().FrameCounter);
+		pRecord->Rec(Control, C4Game::Active().Clock.FrameCounter);
 
 	// debug: recheck PreExecute
 	assert(Control.PreExecute());
@@ -336,24 +337,19 @@ void C4GameControl::Execute()
 
 }
 
-void C4GameControl::Ticks()
+C4GameControl::Pacing C4GameControl::Ticks(int32_t frame)
 {
 	assert(fInitComplete);
+	if (!(frame % ControlRate)) ++ControlTick;
+	if (!(frame % SyncRate)) DoSync = true;
 
-	if (!(C4Game::Active().FrameCounter % ControlRate))
-		ControlTick++;
-	if (!(C4Game::Active().FrameCounter % SyncRate))
-		DoSync = true;
+	if (eMode != CM_Network || !Network.CtrlOverflow(ControlTick))
+		return Pacing::Normal;
 
-	// calc next tick without waiting for timer? (catchup cases)
-	if (eMode == CM_Network)
-		if (Network.CtrlOverflow(ControlTick))
-		{
-			C4Game::Active().GameGo = true;
-			if (Network.GetBehind(ControlTick) >= 25)
-				if (C4Game::Active().FrameCounter % ((Network.GetBehind(ControlTick) + 15) / 20))
-					C4Game::Active().DoSkipFrame = true;
-		}
+	const auto behind = Network.GetBehind(ControlTick);
+	if (behind >= 25 && frame % ((behind + 15) / 20))
+		return Pacing::CatchUpSkipFrame;
+	return Pacing::CatchUp;
 }
 
 bool C4GameControl::CtrlTickReached(int32_t iTick)
@@ -361,7 +357,7 @@ bool C4GameControl::CtrlTickReached(int32_t iTick)
 	// 1. control tick reached?
 	if (ControlTick < iTick) return false;
 	// 2. control tick?
-	if (C4Game::Active().FrameCounter % ControlRate) return false;
+	if (C4Game::Active().Clock.FrameCounter % ControlRate) return false;
 	// ok then
 	return true;
 }
@@ -371,12 +367,12 @@ int32_t C4GameControl::getCtrlTick(int32_t iFrame) const
 	// returns control tick by frame. Note this is a guess, as the control rate
 	// can always change, so don't rely on the return value too much.
 
-	return iFrame / ControlRate + ControlTick - C4Game::Active().FrameCounter / ControlRate;
+	return iFrame / ControlRate + ControlTick - C4Game::Active().Clock.FrameCounter / ControlRate;
 }
 
 int32_t C4GameControl::getNextControlTick() const
 {
-	return ControlTick + (C4Game::Active().FrameCounter % ControlRate ? 1 : 0);
+	return ControlTick + (C4Game::Active().Clock.FrameCounter % ControlRate ? 1 : 0);
 }
 
 void C4GameControl::AdjustControlRate(int32_t iBy)
@@ -430,12 +426,11 @@ void C4GameControl::DbgRec(C4RecordChunkType eType, const uint8_t *pData, size_t
 {
 	if (C4Config::Active().General.DebugRec)
 	{
-		if (DoNoDebugRec>0) return;
 		// record data
 		if (pRecord)
 		{
 			C4PktDebugRec dr(eType, StdBuf(pData, iSize));
-			pRecord->Rec(C4Game::Active().FrameCounter, DecompileToBuf<StdCompilerBinWrite>(dr), eType);
+			pRecord->Rec(C4Game::Active().Clock.FrameCounter, DecompileToBuf<StdCompilerBinWrite>(dr), eType);
 		}
 		// check against playback
 		if (pPlayback)
@@ -467,7 +462,7 @@ void C4GameControl::DoSyncCheck()
 	else
 	{
 		// already have sync check?
-		C4ControlSyncCheck* pSyncCheck2 = GetSyncCheck(C4Game::Active().FrameCounter);
+		C4ControlSyncCheck* pSyncCheck2 = GetSyncCheck(C4Game::Active().Clock.FrameCounter);
 		if (!pSyncCheck2)
 			// add to sync check array
 			SyncChecks.Add(CID_SyncCheck, std::move(pSyncCheck));
@@ -490,7 +485,7 @@ void C4GameControl::ExecControl(const C4Control &rCtrl)
 	rCtrl.Execute();
 	// record
 	if (pRecord)
-		pRecord->Rec(rCtrl, C4Game::Active().FrameCounter);
+		pRecord->Rec(rCtrl, C4Game::Active().Clock.FrameCounter);
 }
 
 void C4GameControl::ExecControlPacket(C4PacketType eCtrlType, C4ControlPacket *pPkt)
@@ -500,7 +495,7 @@ void C4GameControl::ExecControlPacket(C4PacketType eCtrlType, C4ControlPacket *p
 	pPkt->Execute();
 	// record it
 	if (pRecord)
-		pRecord->Rec(eCtrlType, pPkt, C4Game::Active().FrameCounter);
+		pRecord->Rec(eCtrlType, pPkt, C4Game::Active().Clock.FrameCounter);
 }
 
 C4ControlSyncCheck *C4GameControl::GetSyncCheck(int32_t iTick)
@@ -528,7 +523,7 @@ void C4GameControl::RemoveOldSyncChecks()
 		if (pPkt->getPktType() != CID_SyncCheck) continue;
 		// remove?
 		C4ControlSyncCheck *pCheck = static_cast<C4ControlSyncCheck *>(pPkt->getPkt());
-		if (pCheck->getFrame() < C4Game::Active().FrameCounter - C4SyncCheckMaxKeep)
+		if (pCheck->getFrame() < C4Game::Active().Clock.FrameCounter - C4SyncCheckMaxKeep)
 			SyncChecks.Delete(pPkt);
 	}
 }

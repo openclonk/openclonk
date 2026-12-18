@@ -18,8 +18,6 @@
 #ifndef INC_C4InputValidation
 #define INC_C4InputValidation
 
-#include "lib/StdAdaptors.h"
-
 const unsigned int C4MaxName = 30; // player names, etc.
 const unsigned int C4MaxLongName = 120; // scenario titles, etc. - may include markup
 const unsigned int C4MaxComment = 256; // network game and player comments
@@ -50,21 +48,6 @@ namespace C4InVal
 	inline bool ValidateFilename(char *szFilename, size_t iMaxSize=_MAX_PATH) { return ValidateString(szFilename, VAL_Filename, iMaxSize); }
 }
 
-// Validation adapter: Call ValidateString on string after compiling it
-template <class T> struct C4StrValAdapt
-{
-	T &rValue; C4InVal::ValidationOption eValType;
-	explicit C4StrValAdapt(T &rValue, C4InVal::ValidationOption eValType) : rValue(rValue), eValType(eValType) { }
-	inline void CompileFunc(StdCompiler *pComp)
-	{
-		pComp->Value(rValue);
-		if (pComp->isDeserializer()) C4InVal::ValidateString(rValue.GetObj(), eValType); // works on Par adapt only :(
-	}
-	template <class D> inline bool operator == (const D &nValue) const { return rValue == nValue; }
-	template <class D> inline C4StrValAdapt<T> &operator = (const D &nValue) { rValue = nValue; return *this; }
-};
-template <class T> inline C4StrValAdapt<T> mkStrValAdapt(T &&rValue, C4InVal::ValidationOption eValType) { return C4StrValAdapt<T>(rValue, eValType); }
-
 // A string that validates itself when it is compiled
 struct ValidatedStringBase : public std::string
 {
@@ -75,11 +58,7 @@ struct ValidatedStringBase : public std::string
 	ValidatedStringBase &operator=(const ValidatedStringBase &) = default;
 	virtual ~ValidatedStringBase() = default;
 
-	inline void CompileFunc(StdCompiler *pComp, int iRawType = 0)
-	{
-		pComp->String(*this, StdCompiler::RawCompileType(iRawType));
-		if (pComp->isDeserializer()) Validate();
-	}
+	void CompileFunc(StdCompiler *pComp, int iRawType = 0);
 
 	virtual bool Validate() = 0;
 

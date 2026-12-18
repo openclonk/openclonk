@@ -43,11 +43,17 @@ C4AulDebug::~C4AulDebug()
 bool C4AulDebug::InitDebug(const char *szPassword, const char *szHost)
 {
 	// Create debug object
-	if (!pDebug) pDebug = new C4AulDebug();
+	auto &exec = C4AulScriptEngine::Active().AulExec;
+	if (!pDebug)
+	{
+		auto debugger = std::make_unique<C4AulDebug>();
+		pDebug = debugger.get();
+		exec.debugger = std::move(debugger);
+	}
 	// Initialize
 	pDebug->SetPassword(szPassword);
 	pDebug->SetAllowed(szHost);
-	pDebug->SetEngine(&C4AulScriptEngine::Active().AulExec);
+	pDebug->SetEngine(&exec);
 	return true;
 }
 

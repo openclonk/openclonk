@@ -34,7 +34,7 @@ public:
 	// Poll socket for incoming connections and JSON-line commands (main thread, safe while paused).
 	void Poll(const char *app_state_name, int32_t render_frame);
 
-	// Called from C4Application::GameTick() right after Game.Execute() to advance step requests.
+	// Called from C4Application::GameTick() right after AdvanceGame() to advance step requests.
 	void OnAfterGameTick();
 
 	// Called from C4Application::OnBeforePageFlip() to fulfill pending screen capture requests.

@@ -15,12 +15,11 @@
  */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
+#include "lib/StdAdaptors.h"
 #include "script/C4Value.h"
 
 #include "game/C4GameScript.h"
 #include "object/C4Def.h"
-#include "object/C4DefList.h"
 #include "object/C4GameObjects.h"
 #include "object/C4Object.h"
 #include "script/C4AulExec.h"
@@ -240,6 +239,16 @@ std::string C4Value::ToJSON(int depth, const C4PropListStatic *ignore_reference_
 	}
 }
 
+C4ValueNumbers::C4ValueNumbers()
+	: registry(C4AulScriptEngine::HasActive() ? &C4AulScriptEngine::Active().NumberedPropLists : nullptr)
+{
+}
+
+C4PropList *C4ValueNumbers::GetNumberedPropList(int32_t number) const
+{
+	return registry ? registry->GetByNumber(number) : nullptr;
+}
+
 const C4Value & C4ValueNumbers::GetValue(uint32_t n)
 {
 	if (n <= LoadedValues.size())
@@ -263,7 +272,7 @@ void C4Value::Denumerate(class C4ValueNumbers * numbers)
 		break;
 	case C4V_C4ObjectEnum:
 		{
-			C4PropList *pObj = C4PropListNumbered::GetByNumber(Data.Int);
+			C4PropList *pObj = numbers->GetNumberedPropList(Data.Int);
 			if (pObj)
 				// set
 				SetPropList(pObj);

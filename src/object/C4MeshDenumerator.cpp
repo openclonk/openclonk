@@ -16,6 +16,7 @@
  */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "object/C4MeshDenumerator.h"
 
 #include "object/C4Def.h"
@@ -23,7 +24,7 @@
 
 const StdMeshInstance::AttachedMesh::DenumeratorFactoryFunc C4MeshDenumeratorFactory = StdMeshInstance::AttachedMesh::DenumeratorFactory<C4MeshDenumerator>;
 
-void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::AttachedMesh* attach)
+void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::AttachedMesh* attach, C4DefList &definitions)
 {
 	if (pComp->isDeserializer())
 	{
@@ -33,7 +34,7 @@ void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::Attache
 		if (def)
 		{
 			C4DefGraphics* pGfx = nullptr;
-			pComp->Value(mkNamingAdapt(C4DefGraphicsAdapt(pGfx), "ChildMesh"));
+			pComp->Value(mkNamingAdapt(C4DefGraphicsAdapt(pGfx, definitions), "ChildMesh"));
 			Def = pGfx->pDef;
 
 			if (pGfx->Type != C4DefGraphics::TYPE_Mesh)
@@ -41,7 +42,7 @@ void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::Attache
 				pComp->excCorrupt("ChildMesh points to non-mesh graphics");
 			}
 			assert(!attach->Child);
-			pComp->Value(mkParAdapt(mkNamingContextPtrAdapt(attach->Child, *pGfx->Mesh, "ChildInstance"), C4MeshDenumeratorFactory));
+			pComp->Value(mkParAdapt(mkNamingContextPtrAdapt(attach->Child, *pGfx->Mesh, "ChildInstance"), StdMeshInstance::LoadContext{C4MeshDenumeratorFactory, definitions}));
 			assert(attach->Child != nullptr);
 			attach->OwnChild = true; // Delete the newly allocated child instance when the parent instance is gone
 
@@ -67,8 +68,8 @@ void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::Attache
 			assert(attach->OwnChild);
 			C4DefGraphics* pGfx = &Def->Graphics;
 			assert(pGfx->Type == C4DefGraphics::TYPE_Mesh);
-			pComp->Value(mkNamingAdapt(C4DefGraphicsAdapt(pGfx), "ChildMesh"));
-			pComp->Value(mkParAdapt(mkNamingContextPtrAdapt(attach->Child, *pGfx->Mesh, "ChildInstance"), C4MeshDenumeratorFactory));
+			pComp->Value(mkNamingAdapt(C4DefGraphicsAdapt(pGfx, definitions), "ChildMesh"));
+			pComp->Value(mkParAdapt(mkNamingContextPtrAdapt(attach->Child, *pGfx->Mesh, "ChildInstance"), StdMeshInstance::LoadContext{C4MeshDenumeratorFactory, definitions}));
 		}
 		else
 		{
@@ -78,9 +79,9 @@ void C4MeshDenumerator::CompileFunc(StdCompiler* pComp, StdMeshInstance::Attache
 	}
 }
 
-void C4MeshDenumerator::DenumeratePointers(StdMeshInstance::AttachedMesh* attach)
+void C4MeshDenumerator::DenumeratePointers(StdMeshInstance::AttachedMesh* attach, const C4GameObjects &objects)
 {
-	Object.DenumeratePointers();
+	Object.DenumeratePointers(objects);
 
 	// Set child instance of attach after denumeration
 	if (Object)

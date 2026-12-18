@@ -35,6 +35,11 @@
 #include <functional>
 #include <memory>
 
+struct C4DefLoadContext;
+class C4Language;
+class C4StringTable;
+class StdMeshMatManager;
+
 const int32_t
 C4D_None           =     0,
 C4D_All            =    ~0,
@@ -77,20 +82,6 @@ C4D_Place_BothSurface = 4;
 const int32_t C4D_VehicleControl_None     = 0,
 C4D_VehicleControl_Outside  = 1,
 C4D_VehicleControl_Inside   = 2;
-
-const uint32_t C4D_Load_None      =  0,
-C4D_Load_Picture   =  1,
-C4D_Load_Bitmap    =  2,
-C4D_Load_Script    =  4,
-
-C4D_Load_Image     = 32,
-C4D_Load_Sounds    = 64,
-C4D_Load_ClonkNames= 128,
-C4D_Load_RankNames = 256,
-C4D_Load_RankFaces = 512,
-C4D_Load_FE        = C4D_Load_Image,
-C4D_Load_RX        = C4D_Load_Bitmap | C4D_Load_Script | C4D_Load_ClonkNames | C4D_Load_Sounds | C4D_Load_RankNames | C4D_Load_RankFaces,
-C4D_Load_Temporary = 1024;
 
 #define C4D_Blit_Normal     0
 #define C4D_Blit_Additive   1
@@ -156,22 +147,20 @@ protected:
 	bool Compile(const char *szSource, const char *szName);
 	bool Decompile(std::string *pOut, const char *szName);
 private:
-	void LoadMeshMaterials(C4Group &hGroup, C4DefGraphicsPtrBackup *gfx_backup);
+	void LoadMeshMaterials(C4Group &hGroup, const C4DefLoadContext &context, C4DefGraphicsPtrBackup *gfx_backup);
 	bool LoadParticleDef(C4Group &hGroup);
 	bool LoadSolidMask(C4Group &hGroup);
-	bool LoadGraphics(C4Group &hGroup, StdMeshSkeletonLoader &loader);
-	void LoadScript(C4Group &hGroup, const char* szLanguage);
-	void LoadClonkNames(C4Group &hGroup, const char* szLanguage);
+	bool LoadGraphics(C4Group &hGroup, StdMeshSkeletonLoader &loader, StdMeshMatManager &materials);
+	void LoadClonkNames(C4Group &hGroup, C4Language &languages, const char* szLanguage);
 	void LoadRankNames(C4Group &hGroup, const char* szLanguage);
 	void LoadRankFaces(C4Group &hGroup);
-	void LoadSounds(C4Group &hGroup, C4SoundSystem* pSoundSystem);
 
 	std::set<std::string> mesh_materials;
 
 // Here begins the C4Def
 	friend class C4DefList;
 public:
-	C4Def();
+	explicit C4Def(C4AulScriptEngine &engine);
 	~C4Def() override;
 public:
 	std::string Filename;
@@ -197,15 +186,12 @@ protected:
 
 protected:
 	C4Def *Next;
-	bool Temporary;
 public:
 	void Clear();
 	void Default();
-	bool Load(C4Group &hGroup,
-		StdMeshSkeletonLoader &loader,
-		uint32_t dwLoadWhat, const char *szLanguage,
-		class C4SoundSystem *pSoundSystem = nullptr,
-		C4DefGraphicsPtrBackup *gfx_backup = nullptr);
+	bool Load(C4Group &group, StdMeshSkeletonLoader &skeletons,
+	          const C4DefLoadContext &context, C4DefGraphicsPtrBackup *backup = nullptr);
+	void RegisterId(C4AulScriptEngine &engine, C4StringTable &strings);
 	void Draw(C4Facet &cgo, bool fSelected=false, uint32_t iColor=0, C4Object *pObj=nullptr, int32_t iPhaseX=0, int32_t iPhaseY=0, C4DrawTransform* trans=nullptr, const char * graphicsName=nullptr);
 
 	inline C4Facet &GetMainFace(C4DefGraphics *pGraphics, uint32_t dwClr=0) { MainFace.Surface=pGraphics->GetBitmap(dwClr); return MainFace; }

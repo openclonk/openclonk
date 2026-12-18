@@ -109,7 +109,6 @@ add_library(libmisc STATIC
 	src/lib/C4Markup.h
 	src/lib/C4Random.cpp
 	src/lib/C4Random.h
-	src/lib/C4SimpleLog.cpp
 	src/lib/SHA1.h
 	src/lib/Standard.cpp
 	src/lib/Standard.h
@@ -119,7 +118,6 @@ add_library(libmisc STATIC
 	src/lib/StdString.cpp
 	src/lib/StdString.h
 	src/lib/StdCompiler.h
-	src/lib/StdResStr2.cpp
 	src/network/C4NetIO.cpp
 	src/network/C4NetIO.h
 	src/network/C4Network2Address.cpp
@@ -163,7 +161,6 @@ add_library(libc4script STATIC
 	src/c4group/C4GroupSet.h
 	src/c4group/C4LangStringTable.cpp
 	src/c4group/C4LangStringTable.h
-	src/lib/C4RandomRecord.cpp
 	src/lib/C4Real.cpp
 	src/lib/C4Real.h
 	src/script/C4Aul.cpp
@@ -186,6 +183,7 @@ add_library(libc4script STATIC
 	src/script/C4Effect.h
 	src/script/C4PropList.cpp
 	src/script/C4PropList.h
+	src/script/C4ScriptDefinitions.h
 	src/script/C4Script.cpp
 	src/script/C4ScriptHost.cpp
 	src/script/C4ScriptHost.h
@@ -214,7 +212,6 @@ if(NOT C4GROUP_TOOL_ONLY)
 	target_link_libraries(libopenclonk PUBLIC
 		openclonk-common
 		libc4script
-		libmisc
 		tinyxml2::tinyxml2
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
 		$<$<TARGET_EXISTS:SDL3::Headers>:SDL3::Headers>
@@ -225,17 +222,6 @@ if(NOT C4GROUP_TOOL_ONLY)
 		target_link_libraries(libopenclonk PUBLIC ${PNG_LIBRARIES})
 	endif()
 	target_compile_definitions(libopenclonk PRIVATE "COMPILED_AS_C4LIBRARY")
-	# libopenclonk, libc4script, and libmisc have mutual symbol references
-	# (e.g. libmisc/C4Random -> libc4script/C4RandomRecord, libc4script -> libopenclonk/C4AulDebug).
-	# Keep libopenclonk first so C4Log beats libmisc's C4SimpleLog, and rescan the group on single-pass linkers.
-	if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24 AND
-	   (CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED))
-		set(OC_ENGINE_LIBS "$<LINK_GROUP:RESCAN,libopenclonk,libc4script,libmisc>")
-	elseif(MINGW OR (UNIX AND NOT APPLE AND NOT OC_PLATFORM_WEB))
-		set(OC_ENGINE_LIBS libopenclonk libmisc libc4script libopenclonk libmisc)
-	else()
-		set(OC_ENGINE_LIBS libopenclonk libc4script libmisc)
-	endif()
 endif()
 
 if(OC_PLATFORM_WEB)
@@ -255,6 +241,7 @@ target_compile_definitions(libc4script PRIVATE "COMPILED_AS_C4LIBRARY")
 if(NOT OC_PLATFORM_WEB)
 	add_executable(c4script
 		include/c4script/c4script.h
+		src/lib/C4SimpleLog.cpp
 		src/script/C4ScriptMain.cpp
 		src/script/C4ScriptStandalone.cpp
 		src/script/C4ScriptStandaloneStubs.cpp
@@ -262,7 +249,6 @@ if(NOT OC_PLATFORM_WEB)
 	set_property(TARGET c4script PROPERTY FOLDER "Utilities")
 	target_compile_definitions(c4script PRIVATE "USE_CONSOLE")
 	target_link_libraries(c4script PRIVATE
-		libmisc
 		libc4script
 		${GETOPT_LIBRARIES}
 	)
@@ -286,7 +272,7 @@ if(NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY)
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
 		${OPENGL_LIBRARIES}
-		${OC_ENGINE_LIBS}
+		libopenclonk
 	)
 	target_include_directories(openclonk SYSTEM PRIVATE ${HARFBUZZ_INCLUDE_DIRS})
 	if(NOT OC_PLATFORM_WEB)
@@ -329,16 +315,20 @@ if(OC_PLATFORM_WEB)
 endif()
 
 if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
-	add_executable(openclonk-server
-		${OC_SYSTEM_SOURCES}
+	# Share the console engine with the simulation test, excluding the entry point.
+	set(OC_SERVER_SYSTEM_SOURCES ${OC_SYSTEM_SOURCES})
+	list(REMOVE_ITEM OC_SERVER_SYSTEM_SOURCES src/game/ClonkMain.cpp)
+	add_library(openclonk-server-objects OBJECT
+		${OC_SERVER_SYSTEM_SOURCES}
 		${OC_CLONK_SOURCES}
 		src/platform/C4AppT.cpp
 		src/platform/C4StdInProc.cpp
 		src/platform/C4StdInProc.h
 	)
-	target_compile_definitions(openclonk-server PRIVATE "USE_CONSOLE")
+	add_library(openclonk-server-dependencies INTERFACE)
+	target_compile_definitions(openclonk-server-dependencies INTERFACE "USE_CONSOLE")
 
-	target_link_libraries(openclonk-server PRIVATE
+	target_link_libraries(openclonk-server-dependencies INTERFACE
 		$<$<TARGET_EXISTS:PNG::PNG>:PNG::PNG>
 		$<$<TARGET_EXISTS:JPEG::JPEG>:JPEG::JPEG>
 		$<$<TARGET_EXISTS:CURL::libcurl>:CURL::libcurl>
@@ -347,14 +337,32 @@ if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 		$<$<TARGET_EXISTS:DbgHelp::DbgHelp>:DbgHelp::DbgHelp>
 		${EXECINFO_LIBRARY}
 		${GETOPT_LIBRARIES}
-		${OC_ENGINE_LIBS}
+		libopenclonk
 	)
 	if(APPLE)
-		target_link_libraries(openclonk-server PRIVATE "-framework Cocoa -framework CoreServices")
+		target_link_libraries(openclonk-server-dependencies INTERFACE "-framework Cocoa -framework CoreServices")
 	endif()
 	if(HAVE_BACKWARD)
-		target_link_libraries(openclonk-server PRIVATE Backward::Backward)
+		target_link_libraries(openclonk-server-dependencies INTERFACE Backward::Backward)
 	endif()
+	add_library(openclonk-simulation STATIC src/simulation/Simulation.cpp)
+	target_include_directories(openclonk-simulation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+	target_link_libraries(openclonk-server-objects PUBLIC openclonk-server-dependencies)
+	target_link_libraries(openclonk-simulation PRIVATE openclonk-server-dependencies)
+	# Pass console objects directly to the final link, as for openclonk-server.
+	# In an SDK archive a one-pass linker skips objects (e.g. StdMeshUpdate)
+	# first referenced by the following libopenclonk archive.
+	target_sources(openclonk-simulation INTERFACE $<TARGET_OBJECTS:openclonk-server-objects>)
+	add_library(OpenClonk::Simulation ALIAS openclonk-simulation)
+	if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+		add_executable(simulation-worker tools/simulation/worker.cpp)
+		target_link_libraries(simulation-worker PRIVATE OpenClonk::Simulation)
+		add_executable(simulation-example examples/simulation.cpp)
+		target_link_libraries(simulation-example PRIVATE OpenClonk::Simulation)
+	endif()
+
+	add_executable(openclonk-server src/game/ClonkMain.cpp)
+	target_link_libraries(openclonk-server PRIVATE openclonk-server-objects)
 	install(TARGETS openclonk-server DESTINATION bin)
 endif()
 
@@ -365,7 +373,6 @@ if(TARGET Qt6::Widgets AND NOT HEADLESS_ONLY AND NOT C4GROUP_TOOL_ONLY AND NOT O
 	target_link_libraries(mape PRIVATE
 		Qt6::Widgets
 		$<$<TARGET_EXISTS:OpenClonk::AudioHeaders>:OpenClonk::AudioHeaders>
-		libmisc
 		libc4script
 	)
 	if(MSVC)
@@ -379,6 +386,7 @@ endif()
 if(NOT OC_PLATFORM_WEB)
 	add_executable(c4group
 		src/c4group/C4GroupMain.cpp
+		src/lib/C4SimpleLog.cpp
 	)
 	set_property(TARGET c4group PROPERTY FOLDER "Utilities")
 	target_link_libraries(c4group PRIVATE libmisc)
@@ -435,7 +443,7 @@ if(HAVE_PRECOMPILED_HEADERS)
 	# Each target gets its own precompiled C4Include.h, which CMake builds
 	# before the target's other sources (the hand-made /Yc /Yu setup let all
 	# targets write the same .pch file, which broke parallel Ninja builds).
-	foreach(_pch_target libmisc libc4script libopenclonk openclonk openclonk-server c4script c4group mape)
+	foreach(_pch_target libmisc libc4script libopenclonk openclonk openclonk-server-objects c4script c4group mape)
 		if(TARGET ${_pch_target})
 			target_precompile_headers(${_pch_target} PRIVATE
 				"$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/C4Include.h>")
@@ -496,11 +504,13 @@ endif()
 ############################################################################
 # Tests, config.h, and packaging
 ############################################################################
-if(NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND NOT C4GROUP_TOOL_ONLY AND NOT OC_PLATFORM_WEB)
 	enable_testing()
 	add_subdirectory(tests)
 endif()
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/config.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
-include(Packaging)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+	include(Packaging)
+endif()

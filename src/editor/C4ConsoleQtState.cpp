@@ -17,6 +17,8 @@
 /* Editor windows using Qt*/
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
+#include "lib/StdCompiler.h"
 #include "game/C4Application.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
@@ -730,6 +732,8 @@ bool C4ConsoleGUIState::CreateConsoleWindow(C4AbstractApp *app)
 	ui.propertyTable->setMouseTracking(true);
 
 	// View models
+	definition_list_model = std::make_unique<C4ConsoleQtDefinitionListModel>(C4Game::Active().Definitions);
+	property_delegate_factory->SetDefinitionListModel(definition_list_model.get());
 	property_model = std::make_unique<C4ConsoleQtPropListModel>(property_delegate_factory.get());
 	property_delegate_factory->SetPropertyModel(property_model.get());
 	property_name_delegate->SetPropertyModel(property_model.get());
@@ -742,8 +746,6 @@ bool C4ConsoleGUIState::CreateConsoleWindow(C4AbstractApp *app)
 	ui.objectListView->setModel(object_list_model.get());
 	delete m;
 	window->connect(ui.objectListView->selectionModel(), &QItemSelectionModel::selectionChanged, window.get(), &C4ConsoleQtMainWindow::OnObjectListSelectionChanged);
-	definition_list_model = std::make_unique<C4ConsoleQtDefinitionListModel>();
-	property_delegate_factory->SetDefinitionListModel(definition_list_model.get());
 	m = ui.creatorTreeView->selectionModel();
 	ui.creatorTreeView->setModel(definition_list_model.get());
 	delete m;

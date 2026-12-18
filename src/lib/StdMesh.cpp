@@ -1033,7 +1033,7 @@ void StdMeshInstanceAnimationNode::CompileFunc(StdCompiler* pComp, const StdMesh
 	}
 }
 
-void StdMeshInstanceAnimationNode::DenumeratePointers()
+void StdMeshInstanceAnimationNode::DenumeratePointers(const C4GameObjects &objects)
 {
 	StdMeshInstance::SerializableValueProvider* value_provider = nullptr;
 	switch(Type)
@@ -1050,27 +1050,7 @@ void StdMeshInstanceAnimationNode::DenumeratePointers()
 		break;
 	}
 
-	if(value_provider) value_provider->DenumeratePointers();
-}
-
-void StdMeshInstanceAnimationNode::ClearPointers(class C4Object* pObj)
-{
-	StdMeshInstance::SerializableValueProvider* value_provider = nullptr;
-	switch(Type)
-	{
-	case LeafNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(Leaf.Position.get());
-		break;
-	case CustomNode:
-		value_provider = nullptr;
-		break;
-	case LinearInterpolationNode:
-		value_provider = dynamic_cast<StdMeshInstance::SerializableValueProvider*>(LinearInterpolation.Weight.get());
-		// non-recursive, StdMeshInstance::ClearPointers walks over all nodes
-		break;
-	}
-
-	if(value_provider) value_provider->ClearPointers(pObj);
+	if(value_provider) value_provider->DenumeratePointers(objects);
 }
 
 StdMeshInstance::AttachedMesh::AttachedMesh() = default;
@@ -1126,7 +1106,7 @@ void StdMeshInstance::AttachedMesh::UpdateMiddleTrans()
 	FinalTransformDirty = true;
 }
 
-void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory)
+void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory, C4DefList &definitions)
 {
 	if(pComp->isDeserializer())
 	{
@@ -1150,12 +1130,12 @@ void StdMeshInstance::AttachedMesh::CompileFunc(StdCompiler* pComp, DenumeratorF
 	pComp->Value(mkNamingAdapt(mkBitfieldAdapt(dwSyncFlags, AM_Entries), "Flags", 0u));
 	if(pComp->isDeserializer()) Flags = dwSyncFlags;
 
-	pComp->Value(mkParAdapt(*ChildDenumerator, this));
+	pComp->Value(mkParAdapt(*ChildDenumerator, this, definitions));
 }
 
-void StdMeshInstance::AttachedMesh::DenumeratePointers()
+void StdMeshInstance::AttachedMesh::DenumeratePointers(const C4GameObjects &objects)
 {
-	ChildDenumerator->DenumeratePointers(this);
+	ChildDenumerator->DenumeratePointers(this, objects);
 
 	assert(Child != nullptr);
 	Child->AttachParent = this;
@@ -1164,7 +1144,7 @@ void StdMeshInstance::AttachedMesh::DenumeratePointers()
 	UpdateMiddleTrans();
 
 	if(OwnChild)
-		Child->DenumeratePointers();
+		Child->DenumeratePointers(objects);
 }
 
 bool StdMeshInstance::AttachedMesh::ClearPointers(class C4Object* pObj)
@@ -1733,7 +1713,7 @@ void StdMeshInstance::ReorderFaces(const StdMeshMatrix* global_trans)
 #endif
 }
 
-void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorFactoryFunc Factory)
+void StdMeshInstance::CompileFunc(StdCompiler* pComp, const LoadContext &context)
 {
 	if(pComp->isDeserializer())
 	{
@@ -1801,7 +1781,7 @@ void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorF
 			AttachedMesh* attach = AttachChildren.back();
 
 			attach->Parent = this;
-			pComp->Value(mkNamingAdapt(mkParAdapt(*attach, Factory), "Attached"));
+			pComp->Value(mkNamingAdapt(mkParAdapt(*attach, context.factory, context.definitions), "Attached"));
 		}
 	}
 	else
@@ -1828,28 +1808,24 @@ void StdMeshInstance::CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorF
 		pComp->Value(mkNamingCountAdapt(iAttachedCnt, "Attached"));
 		
 		for(auto & i : AttachChildren)
-			pComp->Value(mkNamingAdapt(mkParAdapt(*i, Factory), "Attached"));
+			pComp->Value(mkNamingAdapt(mkParAdapt(*i, context.factory, context.definitions), "Attached"));
 	}
 }
 
-void StdMeshInstance::DenumeratePointers()
+void StdMeshInstance::DenumeratePointers(const C4GameObjects &objects)
 {
 	for(auto & AnimationNode : AnimationNodes)
 		if(AnimationNode)
-			AnimationNode->DenumeratePointers();
+			AnimationNode->DenumeratePointers(objects);
 
 	for(auto & i : AttachChildren)
 	{
-		i->DenumeratePointers();
+		i->DenumeratePointers(objects);
 	}
 }
 
 void StdMeshInstance::ClearPointers(class C4Object* pObj)
 {
-	for(auto & AnimationNode : AnimationNodes)
-		if(AnimationNode)
-			AnimationNode->ClearPointers(pObj);
-
 	std::vector<unsigned int> Removal;
 	for(auto & i : AttachChildren)
 		if(!i->ClearPointers(pObj))

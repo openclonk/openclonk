@@ -53,9 +53,9 @@ public:
 
 	enum CallbackType { CB_None=0, CB_Object, CB_Scenario };
 protected:
-	C4Object *Object;
-	C4Object *ParentObject;
-	C4Object *RefillObject;
+	C4ObjectHandle callbackObject;
+	C4ObjectHandle parentObject;
+	C4ObjectHandle refillObject;
 	int32_t RefillObjectContentsCount;
 	CallbackType eCallbackType;
 	bool UserMenu; // set for script created menus; user menus do CloseQuery and MenuSelection callbacks
@@ -65,7 +65,6 @@ protected:
 
 public:
 	void SetRefillObject(C4Object *pObj);
-	void ClearPointers(C4Object *pObj);
 	bool Init(C4FacetSurface &fctSymbol, const char *szEmpty, C4Object *pObject, int32_t iExtra=C4MN_Extra_None, int32_t iExtraData=0, int32_t iId=0, int32_t iStyle=C4MN_Style_Normal, bool fUserMenu=false);
 	bool InitRefSym(const C4TargetFacet &fctSymbol, const char *szEmpty, C4Object *pObject, int32_t iExtra=C4MN_Extra_None, int32_t iExtraData=0, int32_t iId=0, int32_t iStyle=C4MN_Style_Normal, bool fUserMenu=false);
 	void Execute();

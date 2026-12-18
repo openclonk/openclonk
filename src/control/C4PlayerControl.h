@@ -405,7 +405,7 @@ private:
 	bool GetCurrentPlayerCursorPos(int32_t *x_out, int32_t *y_out, int32_t *game_x_out, int32_t *game_y_out);
 
 public:
-	C4PlayerControl();
+	explicit C4PlayerControl(C4PlayerControlDefs &defs) : ControlDefs(defs) {}
 	~C4PlayerControl() { Clear(); }
 	void Clear();
 

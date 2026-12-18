@@ -22,6 +22,7 @@
 
 #include "graphics/C4Facet.h"
 #include "lib/C4Rect.h"
+#include "object/C4ObjectHandle.h"
 #include "object/C4ObjectList.h"
 #include <array>
 #include <optional>
@@ -107,7 +108,7 @@ protected:
 	C4Object *DragObject;
 	C4ID DragID;
 	C4Def* DragImageDef;
-	C4Object* DragImageObject;
+	C4ObjectHandle dragImage;
 	
 	// Tooltip management
 
@@ -122,7 +123,7 @@ protected:
 
 	// Target object
 	C4Object *TargetObject; // valid during Move()
-	C4Object *DownTarget;
+	C4ObjectHandle downTarget;
 public:
 	void Default();
 	void Clear();

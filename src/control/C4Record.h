@@ -22,26 +22,9 @@ class C4Record;
 
 #include "c4group/C4Group.h"
 #include "control/C4Control.h"
+#include "game/C4SimulationTrace.h"
 
-extern int DoNoDebugRec; // debugrec disable counter in C4Record.cpp
-
-#define DEBUGREC_OFF ++DoNoDebugRec;
-#define DEBUGREC_ON --DoNoDebugRec;
-
-// turn off debugrecs in current block
-class C4DebugRecOff
-{
-	bool fDoOff{true};
-
-public:
-	C4DebugRecOff();
-	C4DebugRecOff(bool fDoOff);
-	~C4DebugRecOff();
-
-	void Clear();
-};
-
-enum C4RecordChunkType // record file chunk type
+enum C4RecordChunkType : int // record file chunk type
 {
 	RCT_Ctrl   = 0x00,  // control
 	RCT_CtrlPkt= 0x01,  // control packet
@@ -90,6 +73,7 @@ enum C4RecordChunkType // record file chunk type
 	RCT_Undefined = 0xff
 };
 
+void ConfigureDebugRecording(C4AulExec &exec, class C4Simulation &simulation, class C4GameControl &control, bool enabled);
 void AddDbgRec(C4RecordChunkType eType, const void *pData=nullptr, int iSize=0); // record debug stuff
 
 #pragma pack(1)

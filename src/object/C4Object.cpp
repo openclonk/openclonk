@@ -18,21 +18,18 @@
 /* That which fills the world with life */
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4GameScript.h"
-#include "game/C4Application.h"
-#include "config/C4Config.h"
+#include "game/C4ObjectPresentation.h"
+#include "landscape/C4Landscape.h"
 #include "game/C4Game.h"
 #include "c4group/C4Language.h"
 #include "object/C4Object.h"
 
 #include "control/C4Record.h"
-#include "game/C4Viewport.h"
-#include "gui/C4GameMessage.h"
 #include "landscape/C4MaterialList.h"
 #include "landscape/C4PXS.h"
-#include "landscape/C4Particles.h"
 #include "landscape/C4SolidMask.h"
-#include "landscape/fow/C4FoW.h"
 #include "object/C4Command.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
@@ -40,12 +37,12 @@
 #include "object/C4MeshDenumerator.h"
 #include "object/C4ObjectInfo.h"
 #include "object/C4ObjectMenu.h"
-#include "platform/C4SoundSystem.h"
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
 
-C4Object::C4Object()
+C4Object::C4Object(C4GameObjects &objects)
+	: C4PropListNumbered(objects.scripts.NumberedPropLists), gameObjects(objects), Contents(objects.lifecycle.presentation)
 {
 	FrontParticles = BackParticles = nullptr;
 	Default();
@@ -114,7 +111,7 @@ void C4Object::Default()
 	ClearParticleLists();
 }
 
-bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
+bool C4Object::Init(const C4PlayerList &players, C4PropList *pDef, C4Object *pCreator,
                     int32_t iOwner, C4ObjectInfo *pInfo,
                     int32_t nx, int32_t ny, int32_t nr,
                     C4Real nxdir, C4Real nydir, C4Real nrdir, int32_t iController)
@@ -174,8 +171,8 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	// Color
 	if (Def->ColorByOwner)
 	{
-		if (ValidPlr(Owner))
-			Color=C4Game::Active().Players.Get(Owner)->ColorDw;
+		if (const auto *owner_player = players.Get(Owner))
+			Color = owner_player->ColorDw;
 		else
 			Color=0xff; // no-owner color: blue
 	}
@@ -188,7 +185,7 @@ bool C4Object::Init(C4PropList *pDef, C4Object *pCreator,
 	UpdateFace(true);
 
 	// Initial audibility
-	Audible=C4Application::Instance().Viewports.GetAudibility(GetX(), GetY(), &AudiblePan, 0, &AudiblePlayer);
+	gameObjects.lifecycle.presentation.InitAudibility(*this);
 
 	// Initial OCF
 	SetOCF();
@@ -205,17 +202,13 @@ C4Object::~C4Object()
 
 #if defined(_DEBUG)
 	// debug: mustn't be listed in any list now
-	C4Game::Active().Objects.Sectors.AssertObjectNotInList(this);
+	gameObjects.Sectors.AssertObjectNotInList(this);
 #endif
 }
 
 void C4Object::ClearParticleLists()
 {
-	if (FrontParticles != nullptr)
-		C4Game::Active().Particles.ReleaseParticleList(FrontParticles);
-	if (BackParticles != nullptr)
-		C4Game::Active().Particles.ReleaseParticleList(BackParticles);
-	FrontParticles = BackParticles = nullptr;
+	if (FrontParticles || BackParticles) gameObjects.lifecycle.presentation.ReleaseParticles(*this);
 }
 
 // Start removing the object and do all the callbacks; See also FinishRemoval
@@ -239,7 +232,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	RemovalDelay = 2;
 
 	// Debugging
-	if (C4Config::Active().General.DebugRec)
+	if (auto &trace = gameObjects.landscape.GetTrace())
 	{
 		C4RCCreateObj rc;
 		memset(&rc, '\0', sizeof(rc));
@@ -253,7 +246,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 		rc.x = GetX();
 		rc.y = GetY();
 		rc.ownr = Owner;
-		AddDbgRec(RCT_DsObj, &rc, sizeof(rc));
+		trace(RCT_DsObj, &rc, sizeof(rc));
 	}
 
 	// Destruction call notification for container
@@ -282,9 +275,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	if (Status == C4OS_INACTIVE)
 	{
 		// Object was inactive: activate first, then delete
-		C4Game::Active().Objects.InactiveObjects.Remove(this);
-		Status = C4OS_NORMAL;
-		C4Game::Active().Objects.Add(this);
+		gameObjects.Reactivate(this);
 	}
 
 	Status = C4OS_DELETED;
@@ -323,7 +314,7 @@ void C4Object::AssignRemoval(bool exit_contents)
 	Info = nullptr;
 	// Object system operation
 	ClearRefs();
-	C4Game::Active().ClearPointers(this);
+	gameObjects.lifecycle.clearPointers(this);
 	ClearCommands();
 	pSolidMaskData.reset();
 	SolidMask.Wdt = 0;
@@ -359,18 +350,18 @@ void C4Object::UpdateShape(bool bUpdateVertices)
 bool C4Object::ExecLife()
 {
 	// Breathing
-	if (!C4Game::Active().iTick5)
+	if (!gameObjects.clock.iTick5)
 		if (Alive && !Def->NoBreath)
 		{
 			// Supply check
 			bool Breathe=false;
 			// Forcefields are breathable.
-			if (GBackMat(GetX(), GetY()+Shape.GetY()/2)==MVehic)
+			if (gameObjects.landscape.GetMat(GetX(), GetY()+Shape.GetY()/2) == gameObjects.materials.System.vehicle)
 				{ Breathe=true; }
 			else if (GetPropertyInt(P_BreatheWater))
-				{ if (GBackMat(GetX(), GetY())==MWater) Breathe=true; }
+				{ if (gameObjects.landscape.GetMat(GetX(), GetY()) == gameObjects.materials.System.water) Breathe=true; }
 			else
-				{ if (!GBackSemiSolid(GetX(), GetY()+Shape.GetY()/2)) Breathe=true; }
+				{ if (!DensitySemiSolid(gameObjects.landscape.GetDensity(GetX(), GetY()+Shape.GetY()/2))) Breathe=true; }
 			if (Contained) Breathe=true;
 			// No supply
 			if (!Breathe)
@@ -389,24 +380,24 @@ bool C4Object::ExecLife()
 		}
 
 	// Corrosion energy loss
-	if (!C4Game::Active().iTick10)
+	if (!gameObjects.clock.iTick10)
 		if (Alive)
 			if (InMat!=MNone)
-				if (C4Game::Active().MaterialMap.Map[InMat].Corrosive)
+				if (gameObjects.materials.Map[InMat].Corrosive)
 					if (!GetPropertyInt(P_CorrosionResist))
-						DoEnergy(-C4Game::Active().MaterialMap.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
+						DoEnergy(-gameObjects.materials.Map[InMat].Corrosive/15,false,C4FxCall_EngCorrosion, NO_OWNER);
 
 	// InMat incineration
-	if (!C4Game::Active().iTick10)
+	if (!gameObjects.clock.iTick10)
 		if (InMat!=MNone)
-			if (C4Game::Active().MaterialMap.Map[InMat].Incendiary)
+			if (gameObjects.materials.Map[InMat].Incendiary)
 				if (GetPropertyInt(P_ContactIncinerate) > 0 || GetPropertyBool(P_MaterialIncinerate) > 0)
 				{
 					Call(PSF_OnInIncendiaryMaterial, &C4AulParSet());
 				}
 
 	// birthday
-	if (!C4Game::Active().iTick255)
+	if (!gameObjects.clock.iTick255)
 		if (Alive)
 			if (Info)
 			{
@@ -416,9 +407,7 @@ bool C4Object::ExecLife()
 
 				if (Info->Age != iNewAge && Info->Age)
 				{
-					// message
-					GameMsgObject(FormatString(LoadResStr("IDS_OBJ_BIRTHDAY"),GetName (), Info->TotalPlayingTime / 3600 / 5).c_str(),this);
-					StartSoundEffect("UI::Trumpet",false,100,this);
+					gameObjects.lifecycle.presentation.ShowBirthday(*this, Info->TotalPlayingTime / 3600 / 5);
 				}
 
 				Info->Age = iNewAge;
@@ -431,7 +420,7 @@ bool C4Object::ExecLife()
 
 void C4Object::Execute()
 {
-	if (C4Config::Active().General.DebugRec)
+	if (auto &trace = gameObjects.landscape.GetTrace())
 	{
 		// record debug
 		C4RCExecObj rc;
@@ -439,7 +428,7 @@ void C4Object::Execute()
 		rc.fx=fix_x;
 		rc.fy=fix_y;
 		rc.fr=fix_r;
-		AddDbgRec(RCT_ExecObj, &rc, sizeof(rc));
+		trace(RCT_ExecObj, &rc, sizeof(rc));
 	}
 	// OCF
 	UpdateOCF();
@@ -497,7 +486,7 @@ void C4Object::AssignDeath(bool fForced)
 		Info->Retire();
 	}
 	// Remove from crew/cursor/view
-	C4Player *pPlr = C4Game::Active().Players.Get(Owner);
+	C4Player *pPlr = gameObjects.findPlayer(Owner);
 	if (pPlr) pPlr->ClearPointers(this, true);
 	// Remove from light sources
 	SetLightRange(0,0);
@@ -514,7 +503,7 @@ void C4Object::AssignDeath(bool fForced)
 	// Now, it is done for every crew member)
 	if(pPlr)
 		if(!pPlr->Crew.ObjectCount())
-			C4Game::Active().GRBroadcast(PSF_RelaunchPlayer,
+			gameObjects.GRBroadcast(PSF_RelaunchPlayer,
 			                   &C4AulParSet(Owner, iDeathCausingPlayer, Status ? this : nullptr));
 	if (pInfo)
 		pInfo->HasDied = false;
@@ -561,11 +550,11 @@ bool C4Object::ChangeDef(C4ID idNew)
 	SetOCF();
 	// Any effect callbacks to this object might need to reinitialize their target functions
 	// This is ugly, because every effect there is must be updated...
-	if (C4AulScriptEngine::Active().pGlobalEffects)
-		C4AulScriptEngine::Active().pGlobalEffects->OnObjectChangedDef(this);
-	if (C4AulScriptEngine::Active().GameScript.pScenarioEffects)
-		C4AulScriptEngine::Active().GameScript.pScenarioEffects->OnObjectChangedDef(this);
-	for (C4Object *obj : C4Game::Active().Objects)
+	if (gameObjects.scripts.pGlobalEffects)
+		gameObjects.scripts.pGlobalEffects->OnObjectChangedDef(this);
+	if (gameObjects.scripts.GameScript.pScenarioEffects)
+		gameObjects.scripts.GameScript.pScenarioEffects->OnObjectChangedDef(this);
+	for (C4Object *obj : gameObjects)
 		if (obj->pEffects) obj->pEffects->OnObjectChangedDef(this);
 	// Containment (no Entrance)
 	if (pContainer) Enter(pContainer,false);
@@ -832,16 +821,10 @@ void C4Object::ClearPointers(C4Object *pObj)
 		Contained->Contents.Remove(this);
 		Contained = nullptr;
 	}
-	Contents.Remove(pObj);
+	if (Contents.First) Contents.Remove(pObj);
 	// Action targets
 	if (Action.Target==pObj) Action.Target=nullptr;
 	if (Action.Target2==pObj) Action.Target2=nullptr;
-	// Commands
-	C4Command *cCom;
-	for (cCom=Command; cCom; cCom=cCom->Next)
-		cCom->ClearPointers(pObj);
-	// Menu
-	if (Menu) Menu->ClearPointers(pObj);
 	// Layer
 	if (Layer==pObj) Layer=nullptr;
 	// gfx overlays
@@ -868,7 +851,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(id,                  "id",                 C4ID::None          ));
 	if (deserializing)
 	{
-		Def = C4Game::Active().Definitions.ID2Def(id);
+		Def = gameObjects.definitions.ID2Def(id);
 		if (!Def)
 			{ pComp->excNotFound(LoadResStr("IDS_PRC_UNDEFINEDOBJECT"),id.ToString()); return; }
 	}
@@ -920,10 +903,10 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt( BlitMode,                         "BlitMode",           0u                ));
 	pComp->Value(mkNamingAdapt( CrewDisabled,                     "CrewDisabled",       false             ));
 	pComp->Value(mkNamingAdapt( Layer,                            "Layer",              C4ObjectPtr::Null ));
-	pComp->Value(mkNamingAdapt( C4DefGraphicsAdapt(pGraphics),    "Graphics",           &Def->Graphics    ));
+	pComp->Value(mkNamingAdapt( C4DefGraphicsAdapt(pGraphics, gameObjects.definitions),    "Graphics",           &Def->Graphics    ));
 	pComp->Value(mkNamingUniquePtrAdapt( pDrawTransform,          "DrawTransform"                         ));
 	pComp->Value(mkParAdapt(mkNamingPtrAdapt( pEffects,           "Effects"                               ), this, numbers));
-	pComp->Value(mkNamingAdapt( C4GraphicsOverlayListAdapt(pGfxOverlay),"GfxOverlay",   (C4GraphicsOverlay *)nullptr));
+	pComp->Value(mkNamingAdapt( C4GraphicsOverlayListAdapt(pGfxOverlay, gameObjects.definitions),"GfxOverlay",   (C4GraphicsOverlay *)nullptr));
 
 	// Serialize mesh instance if we have a mesh graphics
 	if(pGraphics->Type == C4DefGraphics::TYPE_Mesh)
@@ -934,7 +917,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 			pMeshInstance = std::make_unique<StdMeshInstance>(*pGraphics->Mesh, Def->GrowthType ? 1.0f : static_cast<float>(Con)/static_cast<float>(FullCon));
 		}
 
-		pComp->Value(mkNamingAdapt(mkParAdapt(*pMeshInstance, C4MeshDenumeratorFactory), "Mesh"));
+		pComp->Value(mkNamingAdapt(mkParAdapt(*pMeshInstance, StdMeshInstance::LoadContext{C4MeshDenumeratorFactory, gameObjects.definitions}), "Mesh"));
 
 		// Does not work because unanimated meshes without attached meshes
 		// do not even write a [Mesh] header so this does not create a mesh instance in that case
@@ -1004,7 +987,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 		if (!BlitMode) BlitMode = Def->BlitMode;
 
 		// object needs to be resorted? May happen if there's unsorted objects in savegame
-		if (Unsorted) C4Game::Active().fResortAnyObject = true;
+		if (Unsorted) gameObjects.ResortPending = true;
 
 		ResetRenderInterpolation();
 	}
@@ -1015,17 +998,17 @@ void C4Object::Denumerate(C4ValueNumbers * numbers)
 {
 	C4PropList::Denumerate(numbers);
 	// Standard enumerated pointers
-	Contained.DenumeratePointers();
-	Action.Target.DenumeratePointers();
-	Action.Target2.DenumeratePointers();
-	Layer.DenumeratePointers();
+	Contained.DenumeratePointers(gameObjects);
+	Action.Target.DenumeratePointers(gameObjects);
+	Action.Target2.DenumeratePointers(gameObjects);
+	Layer.DenumeratePointers(gameObjects);
 
 	// Post-compile object list
-	Contents.DenumeratePointers();
+	Contents.DenumeratePointers(gameObjects);
 
 	// Commands
 	for (C4Command *pCom=Command; pCom; pCom=pCom->Next)
-		pCom->Denumerate(numbers);
+		pCom->Denumerate(numbers, gameObjects);
 
 	// effects
 	if (pEffects) pEffects->Denumerate(numbers);
@@ -1033,31 +1016,32 @@ void C4Object::Denumerate(C4ValueNumbers * numbers)
 	// gfx overlays
 	if (pGfxOverlay)
 		for (C4GraphicsOverlay *pGfxOvrl = pGfxOverlay; pGfxOvrl; pGfxOvrl = pGfxOvrl->GetNext())
-			pGfxOvrl->DenumeratePointers();
+			pGfxOvrl->DenumeratePointers(gameObjects);
 
 	// mesh instance
-	if (pMeshInstance) pMeshInstance->DenumeratePointers();
+	if (pMeshInstance) pMeshInstance->DenumeratePointers(gameObjects);
 }
 
-bool C4Object::ValidateOwner()
+bool C4Object::ValidateOwner(const C4PlayerList &players)
 {
 	// Check owner and controller
-	if (!ValidPlr(Owner)) Owner=NO_OWNER;
-	if (!ValidPlr(Controller)) Controller=NO_OWNER;
+	if (!players.Valid(Owner)) Owner=NO_OWNER;
+	if (!players.Valid(Controller)) Controller=NO_OWNER;
 	// Color is not reset any more, because many scripts change colors to non-owner-colors these days
 	// Additionally, player colors are now guarantueed to remain the same in savegame resumes
 	return true;
 }
 
-bool C4Object::AssignInfo()
+bool C4Object::AssignInfo(const C4PlayerList &players)
 {
-	if (Info || !ValidPlr(Owner)) return false;
+	if (Info) return false;
+	C4Player *pPlr = players.Get(Owner);
+	if (!pPlr) return false;
 	// In crew list?
-	C4Player *pPlr = C4Game::Active().Players.Get(Owner);
 	if (pPlr->Crew.GetLink(this))
 	{
 		// Register with player
-		if (!C4Game::Active().Players.Get(Owner)->MakeCrewMember(this, true, false))
+		if (!pPlr->MakeCrewMember(this, true, false))
 			pPlr->Crew.Remove(this);
 		return true;
 	}
@@ -1067,12 +1051,12 @@ bool C4Object::AssignInfo()
 	// or c) The clonk belongs to a script player that's restored without Game.txt
 	else if (!nInfo.empty())
 	{
-		if (!C4Game::Active().Players.Get(Owner)->MakeCrewMember(this, true, false))
+		if (!pPlr->MakeCrewMember(this, true, false))
 			return false;
 		// Dead and gone (info flags, remove from crew/cursor)
 		if (!Alive)
 		{
-			if (ValidPlr(Owner)) C4Game::Active().Players.Get(Owner)->ClearPointers(this, true);
+			if (auto *owner = players.Get(Owner)) owner->ClearPointers(this, true);
 		}
 		return true;
 	}
@@ -1089,6 +1073,7 @@ void C4Object::ClearInfo(C4ObjectInfo *pInfo)
 
 void C4Object::Clear()
 {
+	handles.Invalidate();
 	ClearParticleLists();
 
 	delete pEffects; pEffects = nullptr;
@@ -1129,21 +1114,21 @@ void C4Object::Resort()
 {
 	// Flag resort
 	Unsorted=true;
-	C4Game::Active().fResortAnyObject = true;
+	gameObjects.ResortPending = true;
 	// Must not immediately resort - link change/removal would crash Game::ExecObjects
 }
 
-bool C4Object::SetOwner(int32_t iOwner)
+bool C4Object::SetOwner(int32_t iOwner, const C4PlayerList &players)
 {
 	// Check valid owner
-	if (!(ValidPlr(iOwner) || iOwner == NO_OWNER)) return false;
-	// always set color, even if no owner-change is done
-	if (iOwner != NO_OWNER)
-		if (GetGraphics()->IsColorByOwner())
-		{
-			Color=C4Game::Active().Players.Get(iOwner)->ColorDw;
-			UpdateFace(false);
-		}
+	const auto *player = players.Get(iOwner);
+	if (iOwner != NO_OWNER && !player) return false;
+	// Refresh color even if ownership stays the same.
+	if (player && GetGraphics()->IsColorByOwner())
+	{
+		Color = player->ColorDw;
+		UpdateFace(false);
+	}
 	// no change?
 	if (Owner == iOwner) return true;
 	// set new owner
@@ -1209,9 +1194,7 @@ void C4Object::UnSelect()
 bool C4Object::StatusActivate()
 {
 	// readd to main list
-	C4Game::Active().Objects.InactiveObjects.Remove(this);
-	Status = C4OS_NORMAL;
-	C4Game::Active().Objects.Add(this);
+	gameObjects.Reactivate(this);
 	// update some values
 	UpdateGraphics(false);
 	UpdateFace(true);
@@ -1224,27 +1207,7 @@ bool C4Object::StatusActivate()
 
 bool C4Object::StatusDeactivate(bool fClearPointers)
 {
-	// clear particles
-	ClearParticleLists();
-
-	// put into inactive list
-	C4Game::Active().Objects.Remove(this);
-	Status = C4OS_INACTIVE;
-	if (C4Game::Active().Landscape.HasFoW()) C4Game::Active().Landscape.GetFoW()->Remove(this);
-	C4Game::Active().Objects.InactiveObjects.Add(this, C4ObjectList::stMain);
-	// if desired, clear game pointers
-	if (fClearPointers)
-	{
-		// in this case, the object must also exit any container, and any contained objects must be exited
-		ClearContentsAndContained();
-		C4Game::Active().ClearPointers(this);
-	}
-	else
-	{
-		// always clear transfer
-		C4Game::Active().TransferZones.ClearPointers(this);
-	}
-	// done, success
+	gameObjects.Deactivate(this, fClearPointers);
 	return true;
 }
 
@@ -1286,14 +1249,14 @@ bool C4Object::IsPlayerObject(int32_t iPlayerNumber) const
 {
 	bool fAnyPlr = (iPlayerNumber == NO_OWNER);
 	// if an owner is specified: only owned objects
-	if (fAnyPlr && !ValidPlr(Owner)) return false;
+	auto *pOwner = gameObjects.findPlayer(Owner);
+	if (fAnyPlr && !pOwner) return false;
 	// and crew objects
 	if (fAnyPlr || Owner == iPlayerNumber)
 	{
-		C4Player *pOwner = C4Game::Active().Players.Get(Owner);
 		if (pOwner)
 		{
-			if (pOwner && pOwner->Crew.IsContained(this)) return true;
+			if (pOwner->Crew.IsContained(this)) return true;
 		}
 		else
 		{
@@ -1311,7 +1274,7 @@ bool C4Object::IsUserPlayerObject()
 	// must be a player object at all
 	if (!IsPlayerObject()) return false;
 	// and the owner must not be a script player
-	C4Player *pOwner = C4Game::Active().Players.Get(Owner);
+	C4Player *pOwner = gameObjects.findPlayer(Owner);
 	if (!pOwner || pOwner->GetType() != C4PT_User) return false;
 	// otherwise, it's a user playeer object
 	return true;

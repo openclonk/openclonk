@@ -18,6 +18,7 @@
 /* Mouse input */
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
 #include "gui/C4MouseControl.h"
@@ -82,14 +83,15 @@ void C4MouseControl::Default()
 	TooltipText.clear();
 	Drag=C4MC_Drag_None;
 	Selection.Default();
-	TargetObject=DownTarget=nullptr;
+	TargetObject=nullptr;
+	downTarget = {};
 	ControlDown=false;
 	ShiftDown=false;
 	AltDown=false;
 	Scrolling=false;
 	ScrollSpeed=10;
 	DragImageDef=nullptr;
-	DragImageObject=nullptr;
+	dragImage = {};
 	fMouseOwned = true; // default mouse owned
 	fctViewport.Default();
 }
@@ -107,7 +109,7 @@ void C4MouseControl::Execute()
 	if (!Active || !fMouseOwned) return;
 
 	// Scrolling/continuous update
-	if (Scrolling || !C4Game::Active().iTick5)
+	if (Scrolling || !C4Game::Active().Clock.iTick5)
 	{
 		uint16_t wKeyState=0;
 		if (ControlDown) wKeyState|=MK_CONTROL;
@@ -138,20 +140,21 @@ void C4MouseControl::CancelButtons(const std::array<int32_t, 5> &buttons, const 
 	LeftButtonDown = RightButtonDown = LeftDoubleIgnoreUp = ButtonDownOnSelection = false;
 	Scrolling = false;
 	Drag = C4MC_Drag_None;
-	DownTarget = DragObject = DragImageObject = nullptr;
+	downTarget = {};
+	DragObject = nullptr;
+	dragImage = {};
 	DragImageDef = nullptr;
 }
 
 void C4MouseControl::ClearPointers(C4Object *pObj)
 {
 	if (TargetObject==pObj) TargetObject=nullptr;
-	if (DownTarget==pObj) DownTarget=nullptr;
 	if (DragObject==pObj)
 	{
 		DragObject=nullptr;
 		Drag=C4MC_Drag_None;
 		DragImageDef=nullptr;
-		DragImageObject=nullptr;
+		dragImage = {};
 	}
 	Selection.ClearPointers(pObj);
 }
@@ -330,6 +333,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 		Selection.DrawSelectMark(cgo);
 	}
 
+	C4Object *imageObject = dragImage.Get();
 	// Draw control
 	switch (Drag)
 	{
@@ -351,11 +355,11 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 		case C4MC_Cursor_DownRight: iOffsetX += +wdt/2; iOffsetY += +hgt/2; break;
 		}
 		// Drag image
-		if (DragImageObject || DragImageDef)
+		if (imageObject || DragImageDef)
 		{
 			C4DefGraphics* pGfx;
-			if(DragImageObject)
-				pGfx = DragImageObject->GetGraphics();
+			if(imageObject)
+				pGfx = imageObject->GetGraphics();
 			else
 				pGfx = &DragImageDef->Graphics;
 
@@ -364,7 +368,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			float ImageHgt;
 			if (pGfx->Type == C4DefGraphics::TYPE_Bitmap)
 			{
-				C4Def* Def = (DragImageObject ? DragImageObject->Def : DragImageDef);
+				C4Def* Def = (imageObject ? imageObject->Def : DragImageDef);
 				ImageWdt = Def->PictureRect.Wdt;
 				ImageHgt = Def->PictureRect.Hgt;
 			}
@@ -408,17 +412,17 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			C4TargetFacet ccgo;
 			ccgo.Set(cgo.Surface, XDraw + cgo.X - iOffsetX, YDraw + cgo.Y - iOffsetY, float(ImageWdt)*ZoomDraw, float(ImageHgt)*ZoomDraw);
 
-			if (DragImageObject)
+			if (imageObject)
 			{
-				uint32_t ColorMod = DragImageObject->ColorMod;
-				uint32_t BlitMode = DragImageObject->BlitMode;
-				DragImageObject->ColorMod = (Drag == C4MC_Drag_Script) ? 0x7fffffff : (/*DragImagePhase*/false ? 0x8f7f0000 : 0x1f007f00);
-				DragImageObject->BlitMode = C4GFXBLIT_MOD2;
+				uint32_t ColorMod = imageObject->ColorMod;
+				uint32_t BlitMode = imageObject->BlitMode;
+				imageObject->ColorMod = (Drag == C4MC_Drag_Script) ? 0x7fffffff : (/*DragImagePhase*/false ? 0x8f7f0000 : 0x1f007f00);
+				imageObject->BlitMode = C4GFXBLIT_MOD2;
 
-				DragImageObject->DrawPicture(ccgo, false, nullptr);
+				imageObject->DrawPicture(ccgo, false, nullptr);
 
-				DragImageObject->ColorMod = ColorMod;
-				DragImageObject->BlitMode = BlitMode;
+				imageObject->ColorMod = ColorMod;
+				imageObject->BlitMode = BlitMode;
 			}
 			else
 			{
@@ -440,7 +444,7 @@ void C4MouseControl::Draw(C4TargetFacet &cgo, const ZoomData &GameZoom)
 			iOffsetY = hgt/2;
 		}
 		// Cursor
-		if ( (!DragImageDef && !DragImageObject) || (Drag == C4MC_Drag_Script))
+		if ( (!DragImageDef && !imageObject) || (Drag == C4MC_Drag_Script))
 		{
 			auto &app = C4Application::Instance();
 			const auto &cursor = Independent ? app.GraphicsResource.fctPlayerMouseCursor : app.GraphicsResource.fctMouseCursor;
@@ -598,7 +602,7 @@ void C4MouseControl::LeftDown()
 	// Store down values (same MoveRightDown -> use StoreDown)
 	DownX = Viewport->GetProjection() ? VpX : GameX;
 	DownY = Viewport->GetProjection() ? VpY : GameY;
-	DownTarget=TargetObject;
+	downTarget = TargetObject ? TargetObject->GetHandle() : C4ObjectHandle{};
 }
 
 void C4MouseControl::LeftUp()
@@ -623,7 +627,7 @@ void C4MouseControl::LeftUp()
 	}
 	// Update status flag
 	LeftButtonDown=false;
-	if(!RightButtonDown) DownTarget = nullptr;
+	if(!RightButtonDown) downTarget = {};
 }
 
 void C4MouseControl::DragNone()
@@ -641,22 +645,22 @@ void C4MouseControl::DragNone()
 	    && (Abs((projected ? VpX : GameX) - DownX) > C4MC_DragSensitivity
 	        || Abs((projected ? VpY : GameY) - DownY) > C4MC_DragSensitivity))
 	{
-		bool fAllowDrag = true;
+		C4Object *pressed = downTarget.Get();
 		// check if target object allows scripted dragging
-		if (fAllowDrag && DownTarget && (!FogOfWar || (DownTarget->Category & C4D_IgnoreFoW)))
+		if (pressed && (!FogOfWar || (pressed->Category & C4D_IgnoreFoW)))
 		{
 			C4Object *drag_image_obj; C4Def * drag_image_def;
 
 			// Drag only if MD_SOURCE is set and drag image is present
-			if ( (DownTarget->GetPropertyInt(P_MouseDrag) & C4MC_MD_DragSource) &&
-			      DownTarget->GetDragImage(&drag_image_obj, &drag_image_def))
+			if ( (pressed->GetPropertyInt(P_MouseDrag) & C4MC_MD_DragSource) &&
+			      pressed->GetDragImage(&drag_image_obj, &drag_image_def))
 			{
 				Drag=C4MC_Drag_Script;
 
-				if(drag_image_obj) DragImageObject = drag_image_obj;
+				if (drag_image_obj) dragImage = drag_image_obj->GetHandle();
 				else DragImageDef = drag_image_def;
 
-				DragObject = DownTarget;
+				DragObject = pressed;
 			}
 		}
 
@@ -692,7 +696,7 @@ void C4MouseControl::RightDown()
 	// Store down values (same MoveLeftDown -> use StoreDown)
 	DownX = Viewport->GetProjection() ? VpX : GameX;
 	DownY = Viewport->GetProjection() ? VpY : GameY;
-	DownTarget=TargetObject;
+	downTarget = TargetObject ? TargetObject->GetHandle() : C4ObjectHandle{};
 }
 
 void C4MouseControl::RightUp()
@@ -709,7 +713,7 @@ void C4MouseControl::RightUp()
 	}
 	// Update status flag
 	RightButtonDown=false;
-	if(!LeftButtonDown) DownTarget = nullptr;
+	if(!LeftButtonDown) downTarget = {};
 }
 
 void C4MouseControl::Wheel(uint32_t dwFlags)
@@ -735,7 +739,7 @@ void C4MouseControl::LeftUpDragNone()
 	{
 	case C4MC_Cursor_Select:
 		// Object selection to control queue
-		if (!IsPassive() && Selection.GetObject() == DownTarget)
+		if (!IsPassive() && Selection.GetObject() == downTarget.Get())
 			C4Game::Active().Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,false));
 		break;
 	default:
@@ -753,7 +757,7 @@ void C4MouseControl::ButtonUpDragScript()
 	// Finish drag
 	Drag=C4MC_Drag_None;
 	DragID=C4ID::None;
-	DragImageObject = nullptr;
+	dragImage = {};
 	DragImageDef = nullptr;
 	C4Object *DragObject = this->DragObject;
 	this->DragObject = nullptr;
@@ -777,7 +781,7 @@ void C4MouseControl::RightUpDragNone()
 	Drag = C4MC_Drag_None;
 
 	// Alternative object selection
-	if (Cursor==C4MC_Cursor_Select && !IsPassive() && Selection.GetObject() == DownTarget)
+	if (Cursor==C4MC_Cursor_Select && !IsPassive() && Selection.GetObject() == downTarget.Get())
 		{ C4Game::Active().Input.Add(CID_PlrSelect, std::make_unique<C4ControlPlayerSelect>(Player,Selection,true)); }
 
 	// TODO: Evaluate right click

@@ -18,56 +18,13 @@
 /* Core component of a scenario file */
 
 #include "C4Include.h"
-#include "game/C4Game.h"
+#include "lib/StdAdaptors.h"
 #include "landscape/C4Scenario.h"
 
 #include "c4group/C4Components.h"
 #include "c4group/C4Group.h"
 #include "lib/C4InputValidation.h"
-#include "lib/C4Random.h"
 #include "lib/StdColors.h"
-
-//==================================== C4SVal ==============================================
-
-C4SVal::C4SVal(int32_t std, int32_t rnd, int32_t min, int32_t max)
-		: Std(std), Rnd(rnd), Min(min), Max(max)
-{
-}
-
-void C4SVal::Set(int32_t std, int32_t rnd, int32_t min, int32_t max)
-{
-	Std=std; Rnd=rnd; Min=min; Max=max;
-}
-
-void C4SVal::SetConstant(int32_t val)
-{
-	// Set to constant value and ensure limits allow it
-	Std = val;
-	Rnd = 0;
-	Min = std::min<int32_t>(Min, val);
-	Max = std::max<int32_t>(Max, val);
-}
-
-int32_t C4SVal::Evaluate()
-{
-	return Clamp<int32_t>(Std+Random(2*Rnd+1)-Rnd,Min,Max);
-}
-
-void C4SVal::Default()
-{
-	Set();
-}
-
-void C4SVal::CompileFunc(StdCompiler *pComp)
-{
-	pComp->Value(mkDefaultAdapt(Std, 0));
-	if (!pComp->Separator()) return;
-	pComp->Value(mkDefaultAdapt(Rnd, 0));
-	if (!pComp->Separator()) return;
-	pComp->Value(mkDefaultAdapt(Min, 0));
-	if (!pComp->Separator()) return;
-	pComp->Value(mkDefaultAdapt(Max, 100));
-}
 
 //================================ C4Scenario ==========================================
 
@@ -204,10 +161,11 @@ void C4SHead::CompileFunc(StdCompiler *pComp, bool fSection)
 		pComp->Value(mkNamingAdapt(Secret,                    "Secret",               false));
 		pComp->Value(mkNamingAdapt(NetworkGame,               "NetworkGame",          false));
 		pComp->Value(mkNamingAdapt(NetworkRuntimeJoin,        "NetworkRuntimeJoin",   false));
-		pComp->Value(mkNamingAdapt(mkStrValAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), C4InVal::VAL_SubPathFilename),  "Origin",  std::string()));
-		// windows needs backslashes in Origin; other systems use forward slashes
-		if (pComp->isDeserializer())
+		pComp->Value(mkNamingAdapt(mkParAdapt(Origin, StdCompiler::RCT_All), "Origin", std::string()));
+		// An omitted Origin means to search the actual parent folders.
+		if (pComp->isDeserializer() && !Origin.empty())
 		{
+			C4InVal::ValidateString(Origin, C4InVal::VAL_SubPathFilename);
 			ReplaceChar(Origin, AltDirectorySeparator, DirectorySeparator);
 		}
 	}

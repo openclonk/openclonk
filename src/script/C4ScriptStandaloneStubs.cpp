@@ -15,14 +15,11 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
-#include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 
-#include "control/C4Record.h"
 #include "object/C4Def.h"
 #include "object/C4ObjectList.h"
 #include "script/C4Aul.h"
-#include "script/C4AulDebug.h"
 #include "script/C4PropList.h"
 
 /* Avoid a C4Object dependency */
@@ -40,11 +37,5 @@ C4Effect ** FnGetEffectsFor(C4PropList * pTarget)
 /* Stubs */
 const char * C4Config::AtRelativePath(char const*s) {return s;}
 
-C4AulDebug *C4AulDebug::pDebug;
-void C4AulDebug::DebugStep(C4AulBCC*,C4Value*) {}
-
-bool C4Reloc::Open(C4Group&, char const*) const { return false; }
-
 void C4Def::IncludeDefinition(C4Def*) {}
 bool EraseItemSafe(const char *szFilename) {return false;}
-void AddDbgRec(C4RecordChunkType, const void *, int) {}

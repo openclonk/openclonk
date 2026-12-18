@@ -567,7 +567,7 @@ namespace
 		}
 
 		// Current frame counter
-		call.SetUniform1i(C4SSU_FrameCounter, C4Game::Active().FrameCounter);
+		call.SetUniform1i(C4SSU_FrameCounter, C4Game::Active().Clock.FrameCounter);
 	}
 
 	bool ResolveAutoParameter(C4ShaderCall& call, StdMeshMaterialShaderParameter& parameter, StdMeshMaterialShaderParameter::Auto value, uint32_t dwModClr, uint32_t dwPlayerColor, uint32_t dwBlitMode, const C4FoWRegion* pFoW, const C4Rect& clipRect)

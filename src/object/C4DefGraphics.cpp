@@ -16,6 +16,7 @@
 // graphics used by object definitions (object and portraits)
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4GameScript.h"
 #include "game/C4GraphicsSystem.h"
 #include "c4group/C4Language.h"
@@ -389,7 +390,7 @@ bool C4DefGraphics::LoadBitmap(C4Group &hGroup, const char *szFilename, const ch
 	return true;
 }
 
-bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSkeletonLoader& loader)
+bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSkeletonLoader& loader, StdMeshMatManager &materials)
 {
 	try
 	{
@@ -398,11 +399,11 @@ bool C4DefGraphics::LoadMesh(C4Group &hGroup, const char* szFileName, StdMeshSke
 
 		if (SEqualNoCase(GetExtension(szFileName), "xml"))
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), C4Application::Instance().GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshXml(buf->c_str(), buf->size(), materials, loader, hGroup.GetName()));
 		}
 		else
 		{
-			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), C4Application::Instance().GraphicsSystem.MeshMaterialManager, loader, hGroup.GetName()));
+			Mesh.reset(StdMeshLoader::LoadMeshBinary(buf->c_str(), buf->size(), materials, loader, hGroup.GetName()));
 		}
 
 		Mesh->SetLabel(pDef->id.ToString());
@@ -449,7 +450,7 @@ bool C4DefGraphics::LoadSkeleton(C4Group &hGroup, const char* szFileName, StdMes
 	return true;
 }
 
-bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fColorByOwner)
+bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, StdMeshMatManager &materials, bool fColorByOwner)
 {
 	std::string Filename;
 
@@ -462,8 +463,8 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 	}
 
 	// Try from Mesh first
-	if (!LoadMesh(hGroup, C4CFN_DefMesh, loader))
-		if(!LoadMesh(hGroup, C4CFN_DefMeshXml, loader))
+	if (!LoadMesh(hGroup, C4CFN_DefMesh, loader, materials))
+		if(!LoadMesh(hGroup, C4CFN_DefMeshXml, loader, materials))
 			LoadBitmap(hGroup, C4CFN_DefGraphics, C4CFN_ClrByOwner, C4CFN_NormalMap, fColorByOwner);
 
 	// load additional graphics
@@ -519,7 +520,7 @@ bool C4DefGraphics::Load(C4Group &hGroup, StdMeshSkeletonLoader &loader, bool fC
 			}
 			else
 			{
-				if (!pLastGraphics->LoadMesh(hGroup, Filename.c_str(), loader))
+				if (!pLastGraphics->LoadMesh(hGroup, Filename.c_str(), loader, materials))
 					return false;
 			}
 		}
@@ -627,7 +628,7 @@ void C4DefGraphicsAdapt::CompileFunc(StdCompiler *pComp)
 	if (deserializing)
 	{
 		// search definition, throw expection if not found
-		C4Def *pDef = C4Game::Active().Definitions.ID2Def(id);
+		C4Def *pDef = definitions.ID2Def(id);
 		// search def-graphics
 		if (!pDef || !( pDefGraphics = pDef->Graphics.Get(Name.c_str()) ))
 			pComp->excCorrupt(R"(DefGraphics: could not find graphics "%s" in %s(%s)!)", Name.c_str(), id.ToString(), pDef ? pDef->GetName() : "def not found");
@@ -654,7 +655,7 @@ C4DefGraphicsPtrBackupEntry::C4DefGraphicsPtrBackupEntry(C4DefGraphics *pSourceG
 
 	// assign mesh update
 	if(pSourceGraphics->Type == C4DefGraphics::TYPE_Mesh)
-		pMeshUpdate = std::make_unique<StdMeshUpdate>(*pSourceGraphics->Mesh);
+		pMeshUpdate = std::make_unique<StdMeshUpdate>(std::move(pSourceGraphics->Mesh));
 }
 
 C4DefGraphicsPtrBackupEntry::~C4DefGraphicsPtrBackupEntry()
@@ -672,9 +673,10 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : C4Game::Active().Objects)
-		{
-			if (pObj && pObj->Status)
+		for (auto *list : C4Game::Active().Objects.AllLists())
+			for (C4Object *pObj : *list)
+			{
+				if (pObj && pObj->Status)
 				{
 					if (pObj->GetGraphics() == pGraphicsPtr)
 					{
@@ -709,7 +711,7 @@ void C4DefGraphicsPtrBackupEntry::AssignUpdate()
 							if (!pDeco->UpdateGfx())
 								pObj->Menu->SetFrameDeco(nullptr);
 				}
-		}
+			}
 		// done; reset field to indicate finished update
 		pGraphicsPtr = nullptr;
 	}
@@ -724,8 +726,9 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 	if (pGraphicsPtr)
 	{
 		// check all objects
-		for (C4Object *pObj : C4Game::Active().Objects)
-			if (pObj && pObj->Status)
+		for (auto *list : C4Game::Active().Objects.AllLists())
+			for (C4Object *pObj : *list)
+				if (pObj && pObj->Status)
 				{
 #ifndef NDEBUG
 					if (pObj->GetGraphics() == pGraphicsPtr)
@@ -750,56 +753,41 @@ void C4DefGraphicsPtrBackupEntry::AssignRemoval()
 
 void C4DefGraphicsPtrBackupEntry::UpdateAttachedMeshes()
 {
-	for (C4Object *pObj : C4Game::Active().Objects)
-	{
-		if (pObj && pObj->Status)
+	for (auto *list : C4Game::Active().Objects.AllLists())
+		for (C4Object *pObj : *list)
 		{
-			if (StdMeshInstance *mesh = pObj->GetMeshInstance())
-				UpdateAttachedMesh(mesh);
-			for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
-				if(pGfxOverlay->pMeshInstance)
-					UpdateAttachedMesh(pGfxOverlay->pMeshInstance.get());
+			if (pObj && pObj->Status)
+			{
+				if (StdMeshInstance *mesh = pObj->GetMeshInstance())
+					UpdateAttachedMesh(mesh);
+				for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
+					if(pGfxOverlay->pMeshInstance)
+						UpdateAttachedMesh(pGfxOverlay->pMeshInstance.get());
+			}
 		}
-	}
 }
 
 void C4DefGraphicsPtrBackupEntry::UpdateAttachedMesh(StdMeshInstance* instance)
 {
-	// Update if instance is an owned attached mesh
-	if(pMeshUpdate &&
-	   &instance->GetMesh() == &pMeshUpdate->GetOldMesh() &&
-	   instance->GetAttachParent() &&
-	   instance->GetAttachParent()->OwnChild)
-	{
-		C4DefGraphics *pGrp = pDef->Graphics.Get(Name.c_str()); // null for failed def. reload
-		if(pGrp && pGrp->Type == C4DefGraphics::TYPE_Mesh)
-		{
-			pMeshUpdate->Update(instance, *pGrp->Mesh); // might detach from parent
-		}
-		else
-		{
-			instance->GetAttachParent()->Parent->DetachMesh(instance->GetAttachParent()->Number);
-		}
-	}
-	// Non-attached meshes and unowned attached meshes are updated in
-	// AssignUpdate or AssignRemoval, respectively, since they are
-	// contained in the object list.
+	// Only owned attachments lack their own object-list entry. Visit children
+	// first because updating a missing bone or detaching can delete instance.
+	std::vector<StdMeshInstance *> children;
+	for (auto it = instance->AttachedMeshesBegin(); it != instance->AttachedMeshesEnd(); ++it)
+		if ((*it)->OwnChild) children.push_back((*it)->Child);
+	for (auto *child : children) UpdateAttachedMesh(child);
 
-	// Copy the attached mesh list before recursion because the recursive
-	// call might detach meshes, altering the list and invalidating
-	// iterators.
-	std::vector<StdMeshInstance::AttachedMesh*> attached_meshes;
-	for(StdMeshInstance::AttachedMeshIter iter = instance->AttachedMeshesBegin(); iter != instance->AttachedMeshesEnd(); ++iter)
-		attached_meshes.push_back(*iter);
-
-	for(auto & attached_mesh : attached_meshes)
-		// TODO: Check that this mesh is still attached?
-		UpdateAttachedMesh(attached_mesh->Child);
+	auto *attachment = instance->GetAttachParent();
+	if (!attachment || !attachment->OwnChild || !pMeshUpdate || &instance->GetMesh() != &pMeshUpdate->GetOldMesh())
+		return;
+	auto *graphics = pDef->Graphics.Get(Name.c_str());
+	if (graphics && graphics->IsMesh())
+		pMeshUpdate->Update(instance, *graphics->Mesh);
+	else
+		attachment->Parent->DetachMesh(attachment->Number);
 }
 
-C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup():
-	MeshMaterialUpdate(C4Application::Instance().GraphicsSystem.MeshMaterialManager),
-	MeshAnimationUpdate(C4Game::Active().Definitions.GetSkeletonLoader())
+C4DefGraphicsPtrBackup::C4DefGraphicsPtrBackup(StdMeshMatManager &materials, StdMeshSkeletonLoader &skeletons):
+	materials(materials), MeshMaterialUpdate(materials), MeshAnimationUpdate(skeletons)
 {
 }
 
@@ -815,13 +803,13 @@ void C4DefGraphicsPtrBackup::Add(C4DefGraphics* pGfx)
 
 	// Remove all mesh materials that were loaded from this definition
 	C4Def* pDef = pGfx->pDef;
-	for(StdMeshMatManager::Iterator iter = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Begin(); iter != C4Application::Instance().GraphicsSystem.MeshMaterialManager.End(); )
+	for(StdMeshMatManager::Iterator iter = materials.Begin(); iter != materials.End(); )
 	{
 		std::string Filename = pDef->Filename;
 		Filename += "/"; Filename += GetFilename(iter->FileName.c_str());
 
 		if(Filename == std::string_view(iter->FileName))
-			iter = C4Application::Instance().GraphicsSystem.MeshMaterialManager.Remove(iter, &MeshMaterialUpdate);
+			iter = materials.Remove(iter, &MeshMaterialUpdate);
 		else
 			++iter;
 	}
@@ -841,26 +829,28 @@ void C4DefGraphicsPtrBackup::AssignRemoval()
 void C4DefGraphicsPtrBackup::AssignUpdate()
 {
 	// Update mesh materials for all meshes
-	for(auto & iter : C4Game::Active().Definitions.table)
-		if(iter.second->Graphics.Type == C4DefGraphics::TYPE_Mesh)
-			MeshMaterialUpdate.Update(iter.second->Graphics.Mesh.get());
+	for (const auto &entry : C4Game::Active().Definitions.table)
+		for (auto *gfx = &entry.second->Graphics; gfx; gfx = gfx->pNext.get())
+			if (gfx->Type == C4DefGraphics::TYPE_Mesh)
+				MeshMaterialUpdate.Update(gfx->Mesh.get());
 
 	// Then, update mesh references in instances, attach bones by name, and update sprite gfx
 	for(auto & Entry : Entries)
 		Entry->AssignUpdate();
 
 	// Update mesh materials and animations for all mesh instances.
-	for (C4Object *pObj : C4Game::Active().Objects)
-	{
-		if (pObj && pObj->Status)
+	for (auto *list : C4Game::Active().Objects.AllLists())
+		for (C4Object *pObj : *list)
 		{
-			if (StdMeshInstance *mesh = pObj->GetMeshInstance())
-				UpdateMesh(mesh);
-			for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
-				if(pGfxOverlay->pMeshInstance)
-					UpdateMesh(pGfxOverlay->pMeshInstance.get());
+			if (pObj && pObj->Status)
+			{
+				if (StdMeshInstance *mesh = pObj->GetMeshInstance())
+					UpdateMesh(mesh);
+				for (C4GraphicsOverlay* pGfxOverlay = pObj->GetGraphicsOverlayList(); pGfxOverlay; pGfxOverlay = pGfxOverlay->GetNext())
+					if(pGfxOverlay->pMeshInstance)
+						UpdateMesh(pGfxOverlay->pMeshInstance.get());
+			}
 		}
-	}
 
 	fApplied = true;
 }
@@ -1033,12 +1023,12 @@ bool C4GraphicsOverlay::IsValid(const C4Object *pForObj) const
 	}
 }
 
-void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp)
+void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp, C4DefList &definitions)
 {
 	// read ID
 	pComp->Value(iID); pComp->Separator();
 	// read def-graphics
-	pComp->Value(mkDefaultAdapt(C4DefGraphicsAdapt(pSourceGfx), (C4DefGraphics *)nullptr));
+	pComp->Value(mkDefaultAdapt(C4DefGraphicsAdapt(pSourceGfx, definitions), (C4DefGraphics *)nullptr));
 	pComp->Separator();
 	// read mode
 	pComp->Value(mkIntAdapt(eMode)); pComp->Separator();
@@ -1070,9 +1060,9 @@ void C4GraphicsOverlay::CompileFunc(StdCompiler *pComp)
 	if (pComp->isDeserializer()) UpdateFacet();
 }
 
-void C4GraphicsOverlay::DenumeratePointers()
+void C4GraphicsOverlay::DenumeratePointers(const C4GameObjects &objects)
 {
-	OverlayObj.DenumeratePointers();
+	OverlayObj.DenumeratePointers(objects);
 }
 
 void C4GraphicsOverlay::Draw(C4TargetFacet &cgo, C4Object *pForObj, int32_t iByPlayer)
@@ -1327,7 +1317,7 @@ void C4GraphicsOverlayListAdapt::CompileFunc(StdCompiler *pComp)
 			try
 			{
 				// read an overlay
-				pComp->Value(*pNext);
+				pComp->Value(mkParAdapt(*pNext, definitions));
 			}
 			catch (const StdCompiler::NotFoundException &)
 			{
@@ -1368,7 +1358,7 @@ void C4GraphicsOverlayListAdapt::CompileFunc(StdCompiler *pComp)
 					pComp->Value(fContinue);
 			}
 			// write
-			pComp->Value(*pPos);
+			pComp->Value(mkParAdapt(*pPos, definitions));
 		}
 		// terminate
 		if (!fNaming)

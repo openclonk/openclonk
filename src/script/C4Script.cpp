@@ -1140,8 +1140,9 @@ C4ScriptFnDef C4ScriptFnMap[]=
 	{ nullptr,            false, C4V_Nil,    { C4V_Nil     ,C4V_Nil     ,C4V_Nil     ,C4V_Nil     ,C4V_Nil     ,C4V_Nil     ,C4V_Nil    ,C4V_Nil    ,C4V_Nil    ,C4V_Nil}, nullptr          }
 };
 
-void InitCoreFunctionMap(C4AulScriptEngine *pEngine)
+void InitCoreFunctionMap(C4AulScriptEngine *pEngine, C4RandomStream *random)
 {
+	auto scope = pEngine->Activate();
 	C4ScriptLibrary::InstantiateAllLibraries(pEngine);
 	// add all def constants (all Int)
 	for (C4ScriptConstDef *pCDef = &C4ScriptConstMap[0]; pCDef->Identifier; pCDef++)
@@ -1166,7 +1167,10 @@ void InitCoreFunctionMap(C4AulScriptEngine *pEngine)
 	F(ArcCos);
 	F(BoundBy);
 	F(Inside);
-	F(Random);
+	if (random)
+		AddBoundFunc<long>(p, "Random", [random](C4PropList *, long range) -> long { return random->Draw(range); });
+	else
+		F(Random);
 
 	F(CreateArray);
 	F(CreatePropList);

@@ -23,6 +23,8 @@
 #include "object/C4DefList.h"
 #include "script/C4Effect.h"
 
+#include <type_traits>
+
 inline const static char *FnStringPar(C4String *pString)
 {
 	return pString ? pString->GetCStr() : "";
@@ -114,26 +116,20 @@ template <> struct ThisImpl<C4PropList>
 	}
 };
 
-// Extracts the parameters from C4Values and wraps the return value in a C4Value
+// Extract parameters for both ordinary functions and functions bound to a world.
 template <typename RType, typename ThisType, typename ...ParTypes>
 struct ExecImpl
 {
-	template <std::size_t... Is>
-	static C4Value Exec(RType (*pFunc)(ThisType *, ParTypes...), ThisType * _this, C4Value pPars[], std::index_sequence<Is...>)
+	template <typename Func, std::size_t... Is>
+	static C4Value Exec(const Func &func, ThisType *self, C4Value *pars, std::index_sequence<Is...>)
 	{
-		return C4Value(pFunc(_this, C4ValueConv<ParTypes>::_FromC4V(pPars[Is])...));
-		(void) pPars;
-	}
-};
-template <typename ThisType, typename ...ParTypes>
-struct ExecImpl<void, ThisType, ParTypes...>
-{
-	template <std::size_t... Is>
-	static C4Value Exec(void (*pFunc)(ThisType *, ParTypes...), ThisType * _this, C4Value pPars[], std::index_sequence<Is...>)
-	{
-		pFunc(_this, C4ValueConv<ParTypes>::_FromC4V(pPars[Is])...);
-		return C4Value();
-		(void) pPars;
+		if constexpr (std::is_void_v<RType>)
+		{
+			func(self, C4ValueConv<ParTypes>::_FromC4V(pars[Is])...);
+			return C4Value();
+		}
+		else
+			return C4Value(func(self, C4ValueConv<ParTypes>::_FromC4V(pars[Is])...));
 	}
 };
 
@@ -211,13 +207,10 @@ template <> struct C4ValueConv<C4Value>
 };
 
 // Wrapper around an ordinary C++ function callable from C4Script
-template <typename RType, typename ThisType, typename ...ParTypes>
+template <typename Func, typename RType, typename ThisType, typename ...ParTypes>
 class C4AulEngineFunc: public C4AulFunc
 {
 public:
-	/* A pointer to the function which this class wraps */
-	typedef RType (*Func)(ThisType *, ParTypes...);
-
 	C4AulEngineFunc(C4PropListStatic * Parent, const char *pName, Func pFunc, bool Public):
 		C4AulFunc(Parent, pName),
 		pFunc(pFunc), ParType {C4ValueConv<ParTypes>::Type...}, Public(Public)
@@ -261,7 +254,26 @@ protected:
 template <typename RType, typename ThisType, typename ...ParTypes>
 inline void AddFunc(C4PropListStatic * Parent, const char * Name, RType (*pFunc)(ThisType *, ParTypes...), bool Public=true)
 {
-	new C4AulEngineFunc<RType, ThisType, ParTypes...>(Parent, Name, pFunc, Public);
+	new C4AulEngineFunc<decltype(pFunc), RType, ThisType, ParTypes...>(Parent, Name, pFunc, Public);
+}
+
+// Captured references must outlive the script function map. Only ParTypes
+// are visible in script signatures, type checks and debugger inspection.
+template<typename ...ParTypes, typename Func>
+inline void AddBoundFunc(C4PropListStatic *parent, const char *name, Func func)
+{
+	using Result = std::invoke_result_t<Func, C4PropList *, ParTypes...>;
+	new C4AulEngineFunc<Func, Result, C4PropList, ParTypes...>(parent, name, func, true);
+}
+
+template<typename Context, typename Result, typename ...ParTypes>
+inline void AddBoundFunc(C4PropListStatic *parent, const char *name, Context &context,
+                         Result (*func)(Context &, C4PropList *, ParTypes...))
+{
+	AddBoundFunc<ParTypes...>(parent, name, [&context, func](C4PropList *self, ParTypes... args)
+	{
+		return func(context, self, args...);
+	});
 }
 
 // a definition of a script constant

@@ -25,6 +25,7 @@
 #include <memory>
 
 // class predefs
+class C4Landscape;
 class C4LSector;
 class C4LSectors;
 class C4LArea;
@@ -60,6 +61,10 @@ public:
 class C4LSectors
 {
 public:
+	// The simulation owns the landscape for the entire lifetime of this index.
+	explicit C4LSectors(const C4Landscape &landscape) : Landscape(landscape) {}
+	const C4Landscape &Landscape;
+
 	std::unique_ptr<C4LSector[]> Sectors; // mem holding the sector array
 	int PxWdt, PxHgt; // size in px
 	int Wdt, Hgt, Size; // sector count
@@ -67,7 +72,7 @@ public:
 	C4LSector SectorOut; // the sector "outside"
 
 public:
-	void Init(int Wdt, int Hgt); // init map sectors
+	void Init(); // init map sectors
 	void Clear(); // free map sectors
 	C4LSector *SectorAt(int ix, int iy); // get sector at pos
 
@@ -81,7 +86,7 @@ public:
 	int getShapeSum() const;
 
 	void Dump();
-	bool CheckSort();
+	bool CheckSort(C4ObjectList &objects);
 };
 
 // a defined sector-area within the map
@@ -134,7 +139,7 @@ public:
 	{ *ppSct=nullptr; return NextObjectShapes(nullptr, ppSct); }
 	C4ObjectList *NextObjectShapes(C4ObjectList *pPrev, C4LSector **ppSct) const; // get next object shapes list of this area
 
-	void DebugRec(class C4Object *pObj, char cMarker);
+	void DebugRec(class C4SimulationTrace &trace, C4Object *pObj, char cMarker);
 };
 
 #endif

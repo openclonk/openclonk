@@ -178,7 +178,7 @@ static const IntTestControl = new Effect
 			// Call the test on finished function.
 			this->CleanupTest();
 			// Log result and increase test number.
-			Log("Test %d successfully completed.", this.testnr);
+			Log("Test %d completed.", this.testnr);
 			this.testnr++;
 		}
 		return FX_OK;
@@ -374,10 +374,19 @@ global func Test3_OnStart(int player)
 global func Test3_Execute()
 {
 	var rock = CurrentTest().target;
-	if (rock.was_launched && rock->GetSpeed() <= 1)
+	// Sample the first movement frame after launch. The rock can roll back
+	// along the floor before it comes to rest.
+	if (!rock.was_launched) return Wait(10);
+	if (!rock.checked_flight)
+	{
+		rock.checked_flight = true;
+		doTest("Check X coordinate > 380 during flight, got %v, expected %v", rock->GetX() > 380, true);
+		doTest("Diagonal displacement differs by at most one pixel: %v, expected %v", Abs((rock->GetX() - 320) - (rock->GetY() - 60)) <= 1, true);
+		return Wait(100 - 11); // Keep the original settling check at frame 101.
+	}
+	if (rock->GetSpeed() <= 1)
 	{
 		Log("Rock position is %v", rock->GetPosition());
-		doTest("Check X coordinate > 380, got %v, expected %v", rock->GetX() > 380, true); // Rock moves upward as redirected movement
 		doTest("Check Y coordinate inside [140, 160], got %v, expected %v", Inside(rock->GetY(), 140, 160), true);
 		return Evaluate();
 	}

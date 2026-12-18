@@ -14,7 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
-#include "game/C4Game.h"
+#include "lib/StdAdaptors.h"
 
 #include "C4Version.h"
 #include "control/C4RoundResults.h"

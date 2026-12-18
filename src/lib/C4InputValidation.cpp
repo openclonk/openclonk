@@ -19,6 +19,13 @@
 #include "lib/C4InputValidation.h"
 
 #include "lib/C4Markup.h"
+#include "lib/StdCompiler.h"
+
+void ValidatedStringBase::CompileFunc(StdCompiler *pComp, int iRawType)
+{
+	pComp->String(*this, StdCompiler::RawCompileType(iRawType));
+	if (pComp->isDeserializer()) Validate();
+}
 
 namespace C4InVal
 {

@@ -19,9 +19,8 @@
 
 #include "C4Include.h"
 #include "game/C4GameScript.h"
-#include "editor/C4Console.h"
-#include "game/C4Application.h"
-#include "game/C4Game.h"
+#include "game/C4ObjectPresentation.h"
+#include "object/C4GameObjects.h"
 #include "object/C4Object.h"
 
 #include "game/C4Physics.h"
@@ -61,7 +60,7 @@ bool C4Object::Exit(int32_t iX, int32_t iY, int32_t iR, C4Real iXDir, C4Real iYD
 	UpdateFace(true);
 	SetOCF();
 	// Object list callback (before script callbacks, because script callbacks may enter again)
-	C4Application::Instance().Console.ObjectListDlg.OnObjectContainerChanged(this, pContainer, nullptr);
+	gameObjects.lifecycle.presentation.ContainerChanged(*this, pContainer, nullptr);
 	// Engine calls
 	if (fCalls) pContainer->Call(PSF_Ejection,&C4AulParSet(this));
 	if (fCalls) Call(PSF_Departure,&C4AulParSet(pContainer));
@@ -134,7 +133,7 @@ bool C4Object::Enter(C4Object *pTarget, bool fCalls, bool fCopyMotion, bool *pfR
 	Contained->UpdateMass();
 	Contained->SetOCF();
 	// Object list callback (before script callbacks, because script callbacks may exit again)
-	C4Application::Instance().Console.ObjectListDlg.OnObjectContainerChanged(this, nullptr, Contained);
+	gameObjects.lifecycle.presentation.ContainerChanged(*this, nullptr, Contained);
 	// Collection call
 	if (fCalls) pTarget->Call(PSF_Collection2,&C4AulParSet(this));
 	if (!Contained || !Contained->Status || !pTarget->Status) return true;
@@ -148,7 +147,7 @@ bool C4Object::Enter(C4Object *pTarget, bool fCalls, bool fCopyMotion, bool *pfR
 C4Object* C4Object::CreateContents(C4PropList * PropList)
 {
 	C4Object *nobj;
-	if (!(nobj=C4Game::Active().CreateObject(PropList,this,Owner))) return nullptr;
+	if (!(nobj=gameObjects.createContent(PropList, this))) return nullptr;
 	if (!nobj->Enter(this)) { nobj->AssignRemoval(); return nullptr; }
 	return nobj;
 }
@@ -158,7 +157,7 @@ bool C4Object::CreateContentsByList(C4IDList &idlist)
 	int32_t cnt,cnt2;
 	for (cnt=0; idlist.GetID(cnt); cnt++)
 		for (cnt2=0; cnt2<idlist.GetCount(cnt); cnt2++)
-			if (!CreateContents(C4Id2Def(idlist.GetID(cnt))))
+			if (!CreateContents(gameObjects.definitions.ID2Def(idlist.GetID(cnt))))
 				return false;
 	return true;
 }

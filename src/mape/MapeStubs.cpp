@@ -25,8 +25,8 @@
 
 #include "control/C4GameControl.h"
 #include "control/C4GameParameters.h"
-#include "control/C4Record.h"
 #include "control/C4RoundResults.h"
+#include "control/C4Record.h"
 #include "graphics/C4Draw.h"
 #include "graphics/C4Facet.h"
 #include "graphics/C4GraphicsResource.h"
@@ -38,13 +38,16 @@
 #include "landscape/C4Texture.h"
 #include "landscape/C4TextureShape.h"
 #include "lib/C4Log.h"
+#include "lib/C4Random.h"
 #include "lib/StdMesh.h"
 #include "lib/StdMeshLoader.h"
 #include "object/C4Def.h"
 #include "object/C4DefList.h"
 #include "object/C4GameObjects.h"
 #include "script/C4Aul.h"
-#include "script/C4AulDebug.h"
+
+// C4MapCreatorS2 can emit game recording chunks. The map editor has no recorder.
+void AddDbgRec(C4RecordChunkType, const void *, int) {}
 
 namespace MapeLog
 {
@@ -101,10 +104,10 @@ IMPLEMENT_LOGF(LogSilentF)
 
 /* Minimal C4Def / C4DefList implementation for Library_Map */
 
-C4Def::C4Def() : Script(), C4PropListStatic(C4AulScriptEngine::Active().GetPropList(), nullptr, nullptr)
+C4Def::C4Def(C4AulScriptEngine &engine) : C4PropListStatic(engine.GetPropList(), nullptr, nullptr)
 {
 	Script.SetDef(this);
-	assert(C4AulScriptEngine::Active().GetPropList());
+	assert(engine.GetPropList());
 	Graphics.pDef = this;
 	Next = nullptr;
 	Script.Clear();
@@ -176,18 +179,12 @@ bool C4DefList::Add(C4Def *def, bool /*fOverload*/)
 	return true;
 }
 
-bool C4Def::Load(C4Group &hGroup, StdMeshSkeletonLoader & /*loader*/, uint32_t /*dwLoadWhat*/, const char * /*szLanguage*/, C4SoundSystem * /*pSoundSystem*/, C4DefGraphicsPtrBackup *)
-{
-	C4AulScriptEngine::Active().RegisterGlobalConstant(id.ToString(), C4VPropList(this));
-	ParentKeyName = C4StringTable::Active().RegString(id.ToString());
-	Script.Reg2List(&C4AulScriptEngine::Active());
-	return Script.Load(hGroup, "Script.c", nullptr, nullptr);
-}
-
 /* Minimal C4Landscape implementation for mape */
 
 struct C4Landscape::P
 {
+	const C4MaterialMap &materials;
+	const C4TextureMap &textures;
 	int32_t Pix2Mat[C4M_MaxTexIndex]{}, Pix2Dens[C4M_MaxTexIndex]{}, Pix2Place[C4M_MaxTexIndex]{};
 	bool Pix2Light[C4M_MaxTexIndex]{};
 	mutable std::array<std::unique_ptr<uint8_t[]>, C4M_MaxTexIndex> BridgeMatConversion;
@@ -195,8 +192,11 @@ struct C4Landscape::P
 	std::unique_ptr<CSurface8> Surface8;
 };
 
-C4Landscape::C4Landscape() : p(new P) {}
+C4Landscape::C4Landscape(const C4MaterialMap &materials, const C4TextureMap &textures)
+	: p(new P{materials, textures}) {}
+const C4SystemMaterials &C4Landscape::GetSystemMaterials() const { return p->materials.System; }
 C4Landscape::~C4Landscape() {}
+C4RandomStream &C4Landscape::GetRandomStream() { return SynchronizedRandom(); }
 bool C4Landscape::FindMatSlide(int &, int &, int, int, int) const { return false; }
 int32_t C4Landscape::ExtractMaterial(int32_t, int32_t, bool) { return 0; }
 bool C4Landscape::InsertMaterial(int32_t, int32_t *, int32_t *, int32_t, int32_t, bool) { return false; }
@@ -211,9 +211,9 @@ int32_t C4Landscape::GetMat(int32_t x, int32_t y) const { return p->Pix2Mat[GetP
 
 uint8_t C4Landscape::GetPix(int32_t x, int32_t y) const
 {
-	extern uint8_t MCVehic;
-	if (x < 0 || x >= p->Width) return MCVehic;
-	if (y < 0 || y >= p->Height) return MCVehic;
+	const auto vehicle = GetSystemMaterials().vehiclePixel;
+	if (x < 0 || x >= p->Width) return vehicle;
+	if (y < 0 || y >= p->Height) return vehicle;
 	return p->Surface8->_GetPix(x, y);
 }
 
@@ -225,17 +225,24 @@ int32_t PixCol2Mat(uint8_t pixc)
 	return pTex ? pTex->GetMaterialIndex() : MNone;
 }
 
-void C4Landscape::HandleTexMapUpdate()
+void C4Landscape::HandleTexMapUpdate(const C4TextureMap &textures)
 {
-	UpdatePixMaps();
+	for (auto *guard = ActiveGuard::Head; guard; guard = guard->Prev)
+		if (guard == &guard->Self->Guard && &guard->Self->p->textures == &textures) guard->Self->UpdatePixMaps();
 }
 
 void C4Landscape::UpdatePixMaps()
 {
-	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Mat[i] = PixCol2Mat(i);
-	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Dens[i] = MatDensity(p->Pix2Mat[i]);
-	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Place[i] = MatValid(p->Pix2Mat[i]) ? C4MaterialMap::Active().Map[p->Pix2Mat[i]].Placement : 0;
-	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i) p->Pix2Light[i] = MatValid(p->Pix2Mat[i]) && (C4MaterialMap::Active().Map[p->Pix2Mat[i]].Light > 0);
+	for (int32_t i = 0; i < C4M_MaxTexIndex; ++i)
+	{
+		const auto texture = PixCol2Tex(i);
+		const auto *entry = texture ? p->textures.GetEntry(texture) : nullptr;
+		const auto *material = entry ? entry->GetMaterial() : nullptr;
+		p->Pix2Mat[i] = entry ? entry->GetMaterialIndex() : MNone;
+		p->Pix2Dens[i] = material ? material->Density : 0;
+		p->Pix2Place[i] = material ? material->Placement : 0;
+		p->Pix2Light[i] = material && material->Light > 0;
+	}
 	p->Pix2Place[0] = 0;
 	std::fill(p->BridgeMatConversion.begin(), p->BridgeMatConversion.end(), nullptr);
 }
@@ -316,7 +323,7 @@ C4Sky::~C4Sky() {}
 
 C4PXSSystem::C4PXSSystem() {}
 C4PXSSystem::~C4PXSSystem() {}
-bool C4PXSSystem::Create(int, C4Real, C4Real, C4Real, C4Real) { return false; }
+bool C4PXSSystem::Create(const C4MaterialMap &, int, C4Real, C4Real, C4Real, C4Real) { return false; }
 
 bool C4TextureShape::Load(C4Group &, const char *, int32_t, int32_t) { return true; }
 

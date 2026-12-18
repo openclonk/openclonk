@@ -33,7 +33,8 @@ public:
 	void Default();
 	void Set(int32_t std=0, int32_t rnd=0, int32_t min=0, int32_t max=100);
 	void SetConstant(int32_t val);
-	int32_t Evaluate();
+	int32_t Evaluate() const;
+	int32_t Evaluate(class C4RandomStream &stream) const;
 	void CompileFunc(StdCompiler *pComp);
 public:
 	inline bool operator==(const C4SVal &rhs) const

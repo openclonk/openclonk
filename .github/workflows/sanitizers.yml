@@ -88,6 +88,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Determinism check
         run: python3 tools/ci_checksum.py build $CHECKSUMS
+      - name: Inspect object lifetime and definition reloads
+        run: python3 tools/ci_script_inspection.py build
       - name: Test scenarios
         # Once each: comparing two runs is done by the other jobs
         run: python3 tools/ci_scenarios.py --once build

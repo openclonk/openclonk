@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "script/C4ValueArray.h"
 
 #include "object/C4FindObject.h"

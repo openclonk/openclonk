@@ -18,7 +18,7 @@
 
 #include "control/C4Control.h"
 #include "control/C4GameParameters.h"
-#include "gui/C4Gui.h"
+#include "platform/StdScheduler.h"
 #include "network/C4NetIO.h"
 #include "network/C4Network2Client.h"
 #include "network/C4Network2IO.h"
@@ -383,28 +383,6 @@ protected:
 		~InitialConnect() override;
 		bool Execute(int, pollfd *) override;
 	};
-};
-
-class C4VoteDialog : public C4GUI::MessageDialog
-{
-public:
-	C4VoteDialog(const char *szText, C4ControlVoteType eVoteType, int32_t iVoteData, bool fSurrender);
-
-private:
-	C4ControlVoteType eVoteType;
-	int32_t iVoteData;
-	bool fSurrender;
-
-public:
-	C4ControlVoteType getVoteType() const { return eVoteType; }
-	int32_t getVoteData() const { return iVoteData; }
-
-private:
-	bool OnEnter() override { UserClose(false); return true; } // the vote dialog defaults to "No" [MarkFra]
-	void OnClosed(bool fOK) override;
-
-	// true for dialogs that receive full keyboard and mouse input even in shared mode
-	bool IsExclusiveDialog() override { return true; }
 };
 
 // * Packets *

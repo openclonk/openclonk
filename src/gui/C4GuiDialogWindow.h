@@ -1,7 +1,6 @@
 /*
  * OpenClonk, http://www.openclonk.org
  *
- * Copyright (c) 1998-2000, Matthes Bender
  * Copyright (c) 2001-2009, RedWolf Design GmbH, http://www.clonk.de/
  * Copyright (c) 2009-2016, The OpenClonk Team and contributors
  *
@@ -14,22 +13,23 @@
  * To redistribute this file separately, substitute the full license texts
  * for the above references.
  */
+#pragma once
 
-#include "C4Include.h"
-#include "config/C4Config.h"
-#include "lib/C4Random.h"
-#include "control/C4Record.h"
+#include "platform/C4Window.h"
 
-void RecordRandom(uint32_t range, uint32_t val)
+namespace C4GUI
 {
-	RandomCount++;
-	if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
+	class Dialog;
+
+	// EM window class
+	class DialogWindow : public C4Window
 	{
-		// next pseudorandom value
-		C4RCRandom rc;
-		rc.Cnt=RandomCount;
-		rc.Range=range;
-		rc.Val=val;
-		AddDbgRec(RCT_Random, &rc, sizeof(rc));
-	}
+	public:
+		Dialog* pDialog{nullptr};
+		DialogWindow(): C4Window() {}
+		using C4Window::Init;
+		C4Window * Init(C4AbstractApp * pApp, const char * Title, const C4Rect &rcBounds, const char *szID);
+		void Close() override;
+		void PerformUpdate() override;
+	};
 }

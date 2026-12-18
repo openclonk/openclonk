@@ -2,8 +2,8 @@
 """Compare the scenario sync values of several platforms.
 
 Each file is written by ci_scenarios.py --write-values and holds lines of
-"<scenario> <sync value>". The platform name is the file name without
-directory, "sync-values-" prefix and extension. Fails if a scenario has
+"<scenario> <sync value>" and optionally "<scenario>@<frame>/<subsystem> <digest>".
+The platform name is the file name without directory, "sync-values-" prefix and extension. Fails if a scenario has
 different sync values on two platforms or is missing on one of them.
 Scenarios that failed or were not reproducible on a platform (values
 "failed" and "unstable") are listed but not compared; the platform's own job
@@ -40,7 +40,12 @@ def main():
 		sys.exit('No sync values: %s' % ', '.join(missing))
 	platforms = [platform_name(p) for p in paths]
 	values = [read(p) for p in paths]
-	scenarios = sorted(set().union(*values))
+
+	def order(key):
+		name, _, checkpoint = key.partition('@')
+		return name, int(checkpoint.partition('/')[0] or 0), checkpoint
+
+	scenarios = sorted(set().union(*values), key=order)
 	width = max([len('scenario')] + [len(s) for s in scenarios])
 	columns = [max(len(p), 10) for p in platforms]
 	print('%-*s  %s' % (width, 'scenario', '  '.join('%-*s' % (c, p) for c, p in zip(columns, platforms))))
@@ -55,12 +60,14 @@ def main():
 			status = 'not compared'
 		else:
 			status = ''
+		if '@' in scenario and not status:
+			continue
 		print('%-*s  %s  %s' % (width, scenario, '  '.join('%-*s' % (c, r) for c, r in zip(columns, row)), status))
 	print()
 	if differ:
-		print('%d of %d scenarios differ between platforms: %s' % (len(differ), len(scenarios), ', '.join(differ)))
+		print('%d of %d checks differ between platforms: %s' % (len(differ), len(scenarios), ', '.join(differ)))
 		sys.exit(1)
-	print('All %d scenarios have the same sync values on %s' % (len(scenarios), ', '.join(platforms)))
+	print('All %d checks have the same values on %s' % (len(scenarios), ', '.join(platforms)))
 
 
 if __name__ == '__main__':

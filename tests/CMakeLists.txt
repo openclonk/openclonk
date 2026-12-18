@@ -11,6 +11,21 @@
 # To redistribute this file separately, substitute the full license texts
 # for the above references.
 
+# IPO archives may contain compiler IR instead of a native symbol table.
+if(NOT ENABLE_LTO)
+	find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
+	if(MSVC)
+		set(symbol_reader --msvc "${CMAKE_LINKER}")
+	elseif(CMAKE_NM)
+		set(symbol_reader "${CMAKE_NM}")
+	endif()
+	if(Python3_Interpreter_FOUND AND symbol_reader)
+		add_test(NAME library_dependencies
+			COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/check_library_dependencies.py"
+				${symbol_reader} $<TARGET_FILE:libmisc> $<TARGET_FILE:libc4script> $<TARGET_FILE:libopenclonk>)
+	endif()
+endif()
+
 # used by c4script and by the unit tests
 set(C4SCRIPT_SOURCES
 	../include/c4script/c4script.h
@@ -98,6 +113,11 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         C4GroupStringTest.cpp
         C4InputValidationTest.cpp
         C4NetIOTest.cpp
+        C4RandomTest.cpp
+        C4SimulationTest.cpp
+        C4ObjectHandleTest.cpp
+        ../src/landscape/C4ScenarioValue.cpp
+        ../src/landscape/C4WeatherSimulation.cpp
         C4StringTableTest.cpp
         C4ValueTest.cpp
         C4ZipArchiveTest.cpp
@@ -113,7 +133,7 @@ if (GTEST_FOUND AND GMOCK_FOUND)
     )
     add_executable(tests EXCLUDE_FROM_ALL ${TESTS_SOURCES} ${C4SCRIPT_SOURCES})
     set_property(TARGET "tests" PROPERTY FOLDER "Testing")
-    target_link_libraries(tests PRIVATE openclonk-common gtest gmock libmisc libc4script)
+    target_link_libraries(tests PRIVATE openclonk-common gtest gmock libc4script)
     if(UNIX AND NOT APPLE)
 	    target_link_libraries(tests PRIVATE rt)
     endif()
@@ -121,6 +141,35 @@ if (GTEST_FOUND AND GMOCK_FOUND)
         target_link_libraries(tests PRIVATE winmm)
     endif()
     add_test(NAME tests COMMAND tests)
+
+    # Use the console engine's real symbols instead of the standalone script stubs.
+    add_executable(simulation_step_test EXCLUDE_FROM_ALL C4SimulationStepTest.cpp main.cpp)
+    target_link_libraries(simulation_step_test PRIVATE openclonk-server-objects gtest)
+    set_property(TARGET simulation_step_test PROPERTY FOLDER "Testing")
+    add_executable(simulation_sdk_test EXCLUDE_FROM_ALL SimulationSDKTest.cpp main.cpp)
+    target_link_libraries(simulation_sdk_test PRIVATE openclonk-simulation gtest)
+    # Reproducible builds can remap __FILE__ to a relative path.
+    foreach(target simulation_step_test simulation_sdk_test)
+        target_compile_definitions(${target} PRIVATE OC_TEST_PLANET="${PROJECT_SOURCE_DIR}/planet")
+    endforeach()
+    add_test(NAME simulation_sdk COMMAND simulation_sdk_test --gtest_fail_fast)
+    add_custom_target(simulation-tests)
+    add_dependencies(simulation-tests simulation_step_test simulation-example simulation_sdk_test)
+    add_dependencies(tests simulation-tests)
+    add_test(NAME simulation_example COMMAND simulation-example "${PROJECT_SOURCE_DIR}/planet")
+    add_test(NAME simulation_step COMMAND simulation_step_test)
+    find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_dependencies(simulation-tests simulation-worker openclonk-server)
+        add_test(NAME simulation_python COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tools/simulation/test_simulation.py" "$<TARGET_FILE_DIR:simulation-worker>")
+        add_test(NAME simulation_gameplay COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tools/simulation/test_gameplay.py" "$<TARGET_FILE_DIR:openclonk-server>")
+        add_test(NAME simulation_combat_example COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tools/simulation/test_combat.py" "$<TARGET_FILE_DIR:openclonk-server>")
+        set_tests_properties(simulation_python simulation_gameplay simulation_combat_example
+            PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    endif()
 
     create_test(aul_test
         SOURCES
@@ -136,7 +185,6 @@ if (GTEST_FOUND AND GMOCK_FOUND)
             ../src/script/C4ScriptStandaloneStubs.cpp
             ../src/script/C4ScriptStandalone.cpp
         LIBRARIES
-            libmisc
             libc4script)
 else()
 	message(STATUS "Could NOT find GoogleTest; unit tests are disabled")

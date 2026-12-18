@@ -21,6 +21,8 @@
 #define INC_C4GameMessage
 
 #include "lib/StdColors.h"
+#include "object/C4Id.h"
+#include "object/C4ObjectHandle.h"
 #include "script/C4Value.h"
 
 const int32_t C4GM_MaxText = 256,
@@ -60,11 +62,12 @@ protected:
 	uint32_t ColorDw;
 	int32_t Player;
 	int32_t Type;
-	C4Object *Target;
+	C4ObjectHandle target;
+	C4ObjectHandle pictureObject;
 	std::string Text;
 	C4GameMessage *Next;
 	C4ID DecoID;
-	C4PropList *PictureDef; // can be definition, object or prop list with Source and Name properties
+	C4PropList *pictureSource; // definition or prop list with Source and Name properties
 	C4Value PictureDefVal; // C4Value holding PictureDef to prevent deletion
 	C4GUI::FrameDecoration *pFrameDeco{nullptr};
 	uint32_t dwFlags;

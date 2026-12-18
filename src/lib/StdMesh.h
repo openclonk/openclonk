@@ -21,6 +21,9 @@
 #include "lib/StdMeshMaterial.h"
 #include "lib/StdMeshMath.h"
 
+class C4GameObjects;
+class C4DefList;
+
 class StdMeshBone
 {
 	friend class StdMeshSkeleton;
@@ -361,8 +364,7 @@ public:
 	C4Real GetWeight() const { assert(Type == LinearInterpolationNode); return LinearInterpolation.Weight->Value; }
 
 	void CompileFunc(StdCompiler* pComp, const StdMesh *Mesh);
-	void DenumeratePointers();
-	void ClearPointers(class C4Object* pObj);
+	void DenumeratePointers(const C4GameObjects &objects);
 
 protected:
 	int Slot;
@@ -478,8 +480,7 @@ public:
 		}
 
 		virtual void CompileFunc(StdCompiler* pComp);
-		virtual void DenumeratePointers() {}
-		virtual void ClearPointers(class C4Object* pObj) {}
+		virtual void DenumeratePointers(const C4GameObjects &) {}
 	};
 
 	class AttachedMesh
@@ -493,8 +494,8 @@ public:
 		public:
 			virtual ~Denumerator() = default;
 
-			virtual void CompileFunc(StdCompiler* pComp, AttachedMesh* attach) = 0;
-			virtual void DenumeratePointers(AttachedMesh* attach) {}
+			virtual void CompileFunc(StdCompiler* pComp, AttachedMesh* attach, C4DefList &definitions) = 0;
+			virtual void DenumeratePointers(AttachedMesh* attach, const C4GameObjects &) {}
 			virtual bool ClearPointers(class C4Object* pObj) { return true; }
 			virtual bool GetRenderProperties(uint32_t& mod_clr, uint32_t& blit_mode, uint32_t& player_clr) const { return false; }
 		};
@@ -521,8 +522,8 @@ public:
 		const StdMeshMatrix& GetFinalTransformation() const { return FinalTrans; }
 		uint32_t GetFlags() const { return Flags; }
 
-		void CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory);
-		void DenumeratePointers();
+		void CompileFunc(StdCompiler* pComp, DenumeratorFactoryFunc Factory, C4DefList &definitions);
+		void DenumeratePointers(const C4GameObjects &objects);
 		bool ClearPointers(class C4Object* pObj);
 
 		unsigned int GetParentBone() const { return ParentBone; }
@@ -623,8 +624,13 @@ public:
 	// TODO: Should maybe introduce a FaceOrderingDirty flag
 	void ReorderFaces(const StdMeshMatrix* global_trans);
 
-	void CompileFunc(StdCompiler* pComp, AttachedMesh::DenumeratorFactoryFunc Factory);
-	void DenumeratePointers();
+	struct LoadContext
+	{
+		AttachedMesh::DenumeratorFactoryFunc factory;
+		C4DefList &definitions;
+	};
+	void CompileFunc(StdCompiler* pComp, const LoadContext &context);
+	void DenumeratePointers(const C4GameObjects &objects);
 	void ClearPointers(class C4Object* pObj);
 
 	const StdMesh& GetMesh() const { return *Mesh; }

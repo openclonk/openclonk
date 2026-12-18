@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "config/C4Config.h"
 #include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
@@ -107,6 +108,16 @@ void C4Network2ResCore::Clear()
 }
 
 // C4PacketBase virtuals
+
+const StdEnumEntry<C4Network2ResType> C4Network2ResType_EnumMap[] =
+{
+	{ "Scenario", NRT_Scenario },
+	{ "Dynamic", NRT_Dynamic },
+	{ "Player", NRT_Player },
+	{ "Definitions", NRT_Definitions },
+	{ "System", NRT_System },
+	{ "Material", NRT_Material },
+};
 
 void C4Network2ResCore::CompileFunc(StdCompiler *pComp)
 {

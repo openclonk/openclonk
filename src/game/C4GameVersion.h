@@ -18,6 +18,7 @@
 #define C4GAMEVERSION_H
 
 #include "C4Version.h"
+#include "lib/StdAdaptors.h"
 #include "lib/C4InputValidation.h"
 #include <utility>
 

@@ -62,19 +62,19 @@ bool C4TexMapEntry::Create(const char *szMaterial, const char *szTexture)
 	return true;
 }
 
-bool C4TexMapEntry::Init()
+bool C4TexMapEntry::Init(C4MaterialMap &materials, C4TextureMap &textures)
 {
 	// Find material
-	iMaterialIndex = C4MaterialMap::Active().Get(Material.c_str());
-	if (!MatValid(iMaterialIndex))
+	iMaterialIndex = materials.Get(Material.c_str());
+	if (iMaterialIndex == MNone)
 	{
 		DebugLogF("Error initializing material %s-%s: Invalid material!", Material.c_str(), Texture.c_str());
 		return false;
 	}
-	pMaterial = &C4MaterialMap::Active().Map[iMaterialIndex];
+	pMaterial = &materials.Map[iMaterialIndex];
 	// Find texture
 	std::string FirstTexture(TextUntil(Texture, '-'));
-	C4Texture * sfcTexture = C4TextureMap::Active().GetTexture(FirstTexture.c_str());
+	C4Texture * sfcTexture = textures.GetTexture(FirstTexture.c_str());
 	if (!sfcTexture)
 	{
 		DebugLogF("Error initializing material %s-%s: Invalid texture!", Material.c_str(), FirstTexture.c_str());
@@ -99,7 +99,7 @@ bool C4TexMapEntry::Init()
 	return true;
 }
 
-C4TextureMap::C4TextureMap()
+C4TextureMap::C4TextureMap(C4MaterialMap &materials) : materials(materials)
 {
 	Order.reserve(C4M_MaxTexIndex);
 }
@@ -118,14 +118,14 @@ bool C4TextureMap::AddEntry(uint8_t byIndex, const char *szMaterial, const char 
 	Entry[byIndex].Create(szMaterial, szTexture);
 	if (fInitialized)
 	{
-		if (!Entry[byIndex].Init())
+		if (!Entry[byIndex].Init(materials, *this))
 		{
 			// Clear entry if it could not be initialized
 			Entry[byIndex].Clear();
 			return false;
 		}
 		// Landscape must be notified (new valid pixel clr)
-		if (C4Landscape::HasActive()) C4Landscape::Active().HandleTexMapUpdate();
+		C4Landscape::HandleTexMapUpdate(*this);
 	}
 	// Add last in order list
 	Order.push_back(byIndex);
@@ -322,7 +322,7 @@ int32_t C4TextureMap::Init()
 	int32_t i;
 	for (i = 0; i < C4M_MaxTexIndex; i++)
 		if (!Entry[i].isNull())
-			if (!Entry[i].Init())
+			if (!Entry[i].Init(materials, *this))
 			{
 				LogF("Error in TextureMap initialization at entry %d", (int) i);
 				Entry[i].Clear();
@@ -651,14 +651,14 @@ int32_t C4TextureMap::GetIndexMatTex(const char *szMaterialTexture, const char *
 		if ((iMatTex = GetIndex(Material.c_str(), szDefaultTexture, fAddIfNotExist)))
 			return iMatTex;
 	// search material
-	long iMaterial = C4MaterialMap::Active().Get(szMaterialTexture);
-	if (!MatValid(iMaterial))
+	long iMaterial = materials.Get(szMaterialTexture);
+	if (iMaterial == MNone)
 	{
 		if (szErrorIfFailed) DebugLogF("Error getting MatTex for %s: Invalid material", szErrorIfFailed);
 		return 0;
 	}
 	// return default map entry
-	return C4MaterialMap::Active().Map[iMaterial].DefaultMatTex;
+	return materials.Map[iMaterial].DefaultMatTex;
 }
 
 C4Texture * C4TextureMap::GetTexture(const char *szTexture)
@@ -714,7 +714,7 @@ uint8_t C4TextureMap::DefaultBkgMatTex(uint8_t fg) const
 	if(!pTex || !pTex->GetMaterial()) return fg;
 
 	if(DensitySemiSolid(pTex->GetMaterial()->Density))
-		return Mat2PixColDefault(MTunnel);
+		return materials.System.tunnelPixel;
 
 	return fg;
 

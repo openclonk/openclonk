@@ -4,12 +4,16 @@
 Each scenario runs in the headless server with a local player for a fixed
 number of frames (--quit-after-frames). A scenario fails if the server
 crashes, hangs, exits before reaching the frame limit, or logs a script
-error the scenario does not expect.
+error the scenario does not expect. Script assertions also fail the run.
+Suites with an explicit summary must reach their success message.
 
 Every scenario runs twice with the same seed. When the server quits it logs
 a sync value, a hash of the values that network games compare to detect a
 desync; both runs must end with the same sync value, otherwise the
 simulation is not deterministic.
+
+--digest-interval=N also compares subsystem fingerprints every N frames and
+on the final frame. Re-run a failure with N=1 to locate the first differing tick.
 
 --once runs every scenario only once, for slow builds such as the sanitizer
 build in CI, where the comparison is not the point.
@@ -29,7 +33,7 @@ import sys
 import tempfile
 import time
 
-from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data
+from ci_checksum import SRC, TIMEOUT_SCALE, WINDOWS, keep_log, provide_data, test_jobs
 
 TESTS = os.path.join(SRC, 'planet', 'Tests.ocf')
 FRAMES = 5000
@@ -43,6 +47,11 @@ TIMEOUT = 180
 #   unstable: reason why the sync value may differ between two runs; the
 #            values are still printed, but a difference does not fail
 SCENARIOS = {
+	'Movement.ocs': {'success': 'All tests passed!'},
+	'FileSystem.ocs': {'success': 'All tests passed!'},
+	'LiquidContainer.ocs': {'success': 'All tests have passed!'},
+	'ObjectInteractionMenu.ocs': {'success': 'All tests have passed!'},
+	'Stackable.ocs': {'success': 'All tests have passed!'},
 	# Benchmark rounds double the object count each time: stop after the
 	# first rounds, later ones take minutes.
 	'Benchmarks.ocs': {'frames': 700},
@@ -56,9 +65,25 @@ SCENARIOS = {
 # as "ERROR: ..." and "FATAL ERROR: ...". Assertion messages and sanitizer
 # errors ("==pid==ERROR: AddressSanitizer: ...") go to stderr.
 ERROR_LINE = re.compile(r'^(?:\[[\d:]+\] )?((?:FATAL )?ERROR: .*|.*Assertion.*failed.*|==\d+==ERROR: \w+Sanitizer.*)$', re.M)
+ASSERTION_LINE = re.compile(
+	r'^(?:\[[\d:]+\] )?(\[Fail\].*|>> Test \d+ failed\.|At least one test (?:has failed|failed or was skipped)!)$', re.M)
 QUIT_LINE = 'Quitting after'
 # "Quitting after 5000 frames, sync value 1a2b3c4d (Frm 5000 Ctrl ... Sct 12)"
 SYNC_LINE = re.compile(r'Quitting after \d+ frames, sync value ([0-9a-f]+) \((.*)\)')
+DIGEST_LINE = re.compile(r'StateDigest frame=(\d+) ((?:[a-z]+=[0-9a-f]{16} ?)+)$', re.M)
+
+
+def checkpoints(text):
+	return [(int(frame), dict(pair.split('=') for pair in fields.split()))
+	        for frame, fields in DIGEST_LINE.findall(text)]
+
+
+def first_difference(left, right):
+	for (frame, a), (_, b) in zip(left, right):
+		if a != b:
+			return 'frame %d: %s' % (frame, ', '.join(
+				'%s %s != %s' % (key, a[key], b[key]) for key in a if a[key] != b[key]))
+	return None
 
 
 def make_userdata():
@@ -77,7 +102,7 @@ def make_userdata():
 	return userdata, player
 
 
-def run(server, name, settings):
+def run(server, name, settings, interval=0):
 	"""Run one scenario, return (ok, message, seconds, log, sync value, sync details)."""
 	frames = settings.get('frames', FRAMES)
 	timeout = settings.get('timeout', TIMEOUT) * TIMEOUT_SCALE
@@ -87,6 +112,8 @@ def run(server, name, settings):
 	        '--language=US', '--seed=1', '--quit-after-frames=%d' % frames,
 	        os.path.join(TESTS, name)]
 	# Most test scenarios only start their tests once a player joins.
+	if interval:
+		args.insert(1, '--state-digest=%d' % interval)
 	args.append(player)
 	start = time.time()
 	with open(log_path, 'w') as log:
@@ -103,7 +130,7 @@ def run(server, name, settings):
 	seconds = time.time() - start
 	with open(log_path, errors='replace') as f:
 		text = f.read()
-	keep_log(log_path, 'scenario-' + name)
+	keep_log(log_path, 'scenario-' + os.path.basename(name))
 	shutil.rmtree(userdata, ignore_errors=True)
 
 	expected = [re.compile(p) for p in settings.get('expect', [])]
@@ -119,12 +146,25 @@ def run(server, name, settings):
 		problems.append('exit code %d' % code)
 	elif QUIT_LINE not in text:
 		problems.append('exited before frame %d' % frames)
+	assertion = ASSERTION_LINE.search(text)
+	if assertion:
+		problems.append(assertion.group(1))
+	elif settings.get('success') and settings['success'] not in text:
+		problems.append('missing test summary: ' + settings['success'])
 	if unexpected:
 		problems.append('%d unexpected error(s): %s' % (len(unexpected), unexpected[0]))
 	if missing:
 		problems.append('expected error not logged: %s' % missing[0])
 	sync = SYNC_LINE.search(text)
 	value, details = (sync.group(1), sync.group(2)) if sync else (None, None)
+	if not value:
+		problems.append('missing final sync value')
+	if interval:
+		trace = checkpoints(text)
+		if [frame for frame, _ in trace] != [*range(interval, frames, interval), frames]:
+			problems.append('missing or out-of-order state digest checkpoints')
+		elif any(set(fields) != {'objects', 'motion', 'players', 'terrain', 'rng', 'lifecycle'} for _, fields in trace):
+			problems.append('incomplete state digest')
 	if problems:
 		return False, '; '.join(problems), seconds, text, value, details
 	note = '%d frames' % frames
@@ -136,11 +176,17 @@ def run(server, name, settings):
 def main():
 	parser = argparse.ArgumentParser(description='Run every test scenario twice and compare the sync values.')
 	parser.add_argument('--write-values', metavar='FILE', help='write "scenario sync value" lines to FILE')
+	parser.add_argument('--digest-interval', type=int, default=0, metavar='N',
+	                    help='compare subsystem digests every N frames and at the final frame')
 	parser.add_argument('--once', action='store_true', help='run every scenario only once, without comparing sync values (for slow builds)')
 	parser.add_argument('--jobs', type=int, default=os.cpu_count() or 2, help='number of servers to run at the same time')
 	parser.add_argument('build_dir')
 	parser.add_argument('scenarios', nargs='*')
 	options = parser.parse_args()
+	if options.jobs < 1:
+		parser.error('--jobs must be positive')
+	if options.digest_interval < 0:
+		parser.error('--digest-interval must be non-negative')
 	build_dir = os.path.abspath(options.build_dir)
 	server = os.path.join(build_dir, 'openclonk-server' + ('.exe' if WINDOWS else ''))
 	provide_data(build_dir)
@@ -158,10 +204,10 @@ def main():
 	# The runs are independent, so run them side by side. Both runs of a
 	# scenario are submitted one after the other, so that they finish at
 	# about the same time and the result can be printed right away.
-	with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
+	with concurrent.futures.ThreadPoolExecutor(test_jobs(options.jobs)) as pool:
 		futures = {}
 		for name, settings in todo:
-			runs = [pool.submit(run, server, name, settings) for _ in range(1 if options.once else 2)]
+			runs = [pool.submit(run, server, name, settings, options.digest_interval) for _ in range(1 if options.once else 2)]
 			for future in runs:
 				futures[future] = (name, settings, runs)
 		done = set()
@@ -179,17 +225,22 @@ def main():
 				failed.append((name, text))
 				values[name] = 'failed'
 				continue
-			if value1 != value2:
-				comparison = 'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2)
+			trace = checkpoints(text1) if options.digest_interval else []
+			difference = first_difference(trace, checkpoints(text2)) if trace else None
+			if difference or value1 != value2:
+				comparison = ('first differing checkpoint at %s' % difference if difference else
+				              'run 1: %s (%s)\n%30srun 2: %s (%s)' % (value1, details1, '', value2, details2))
 				if 'unstable' in settings:
-					print('%-28s ok (%.1fs): %s; sync values differ, known unstable: %s\n%30s%s' % (name, seconds, message1, settings['unstable'], '', comparison), flush=True)
-					values[name] = 'unstable'
+					print('%-28s ok (%.1fs): known unstable: %s; %s' % (name, seconds, settings['unstable'], comparison), flush=True)
 				else:
-					print('%-28s FAILED (%.1fs): %s, but the sync values differ\n%30s%s' % (name, seconds, message1, '', comparison), flush=True)
+					print('%-28s FAILED (%.1fs): %s' % (name, seconds, comparison), flush=True)
 					failed.append((name, None))
-					values[name] = 'unstable'
+				values[name] = 'unstable'
 				continue
 			values[name] = value1
+			for frame, fields in trace:
+				for key, digest in fields.items():
+					values['%s@%d/%s' % (name, frame, key)] = digest
 			print('%-28s ok (%.1fs): %s, sync value %s (%s)' % (name, seconds, message1, value1, details1), flush=True)
 	for name, text in failed:
 		if text is not None:

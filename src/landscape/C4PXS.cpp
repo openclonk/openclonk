@@ -34,47 +34,45 @@
 
 static const C4Real WindDrift_Factor = itofix(1, 800);
 
-bool C4PXS::Execute()
+bool C4PXS::Execute(C4Landscape &land, C4MaterialMap &materials, const C4Weather &weather)
 {
-	if (DEBUGREC_PXS && C4Config::Active().General.DebugRec)
+	if (DEBUGREC_PXS && land.GetTrace())
 	{
 		C4RCExecPXS rc;
 		rc.x=x; rc.y=y; rc.iMat=Mat;
 		rc.pos = 0;
-		AddDbgRec(RCT_ExecPXS, &rc, sizeof(rc));
+		land.GetTrace()(RCT_ExecPXS, &rc, sizeof(rc));
 	}
 	int32_t inmat;
 
 	// Safety
-	if (!MatValid(Mat))
-		{ Deactivate(); return false; }
+	if (Mat < 0 || Mat >= materials.Num)
+		{ Deactivate(land); return false; }
 
-	const auto &land = C4Landscape::Active();
 	land.XAxis.NormalizeFixed(x);
 	land.YAxis.NormalizeFixed(y);
 	// Out of bounds
-	if ((!land.XAxis.period && ((x<0) || (x>=C4Game::Active().Landscape.GetWidth()))) || (!land.YAxis.period && ((y<-10) || (y>=land.GetHeight()))))
-		{ Deactivate(); return false; }
+	if ((!land.XAxis.period && ((x<0) || (x>=land.GetWidth()))) || (!land.YAxis.period && ((y<-10) || (y>=land.GetHeight()))))
+		{ Deactivate(land); return false; }
 
 	// Material conversion
 	int32_t iX = fixtoi(x), iY = fixtoi(y);
-	inmat=GBackMat(iX,iY);
-	C4MaterialReaction *pReact = C4Game::Active().MaterialMap.GetReactionUnsafe(Mat, inmat);
-	if (pReact && (*pReact->pFunc)(pReact, iX,iY, iX,iY, xdir,ydir, Mat,inmat, meePXSPos, nullptr))
-		{ Deactivate(); return false; }
+	inmat=land.GetMat(iX,iY);
+	if (materials.React(land, {iX, iY, iX, iY, xdir, ydir, Mat, inmat, meePXSPos}))
+		{ Deactivate(land); return false; }
 
 	// Gravity
-	ydir+=GravAccel;
+	ydir += land.GetGravity();
 
-	if (GBackDensity(iX, iY + 1) < C4Game::Active().MaterialMap.Map[Mat].Density)
+	if (land.GetDensity(iX, iY + 1) < materials.Map[Mat].Density)
 	{
 		// Air speed: Wind plus some random
-		int32_t iWind = C4Game::Active().Weather.GetWind(iX, iY);
-		C4Real txdir = itofix(iWind, 15) + C4REAL256(Random(1200) - 600);
-		C4Real tydir = C4REAL256(Random(1200) - 600);
+		int32_t iWind = weather.GetWind(land, iX, iY);
+		C4Real txdir = itofix(iWind, 15) + C4REAL256(land.GetRandomStream().Draw(1200) - 600);
+		C4Real tydir = C4REAL256(land.GetRandomStream().Draw(1200) - 600);
 
 		// Air friction, based on WindDrift. MaxSpeed is ignored.
-		int32_t iWindDrift = std::max(C4Game::Active().MaterialMap.Map[Mat].WindDrift - 20, 0);
+		int32_t iWindDrift = std::max(materials.Map[Mat].WindDrift - 20, 0);
 		xdir += ((txdir - xdir) * iWindDrift) * WindDrift_Factor;
 		ydir += ((tydir - ydir) * iWindDrift) * WindDrift_Factor;
 	}
@@ -85,9 +83,9 @@ bool C4PXS::Execute()
 	int32_t iToX = fixtoi(ctcox), iToY = fixtoi(ctcoy);
 
 	// In bounds?
-	if (Inside(iX, 0, land.GetWidth()-1) && Inside(iY, 0, land.GetHeight()-1) && Inside<int32_t>(iToX, 0, C4Game::Active().Landscape.GetWidth()-1) && Inside<int32_t>(iToY, 0, C4Game::Active().Landscape.GetHeight()-1))
+	if (Inside(iX, 0, land.GetWidth()-1) && Inside(iY, 0, land.GetHeight()-1) && Inside<int32_t>(iToX, 0, land.GetWidth()-1) && Inside<int32_t>(iToY, 0, land.GetHeight()-1))
 		// Check path
-		if (C4Game::Active().Landscape._PathFree(iX, iY, iToX, iToY))
+		if (land._PathFree(iX, iY, iToX, iToY))
 		{
 			x=ctcox; y=ctcoy;
 			return true;
@@ -101,28 +99,18 @@ bool C4PXS::Execute()
 		// Step
 		int32_t inX = iX + Sign(iToX - iX), inY = iY + Sign(iToY - iY);
 		// Contact?
-		inmat = GBackMat(inX, inY);
-		C4MaterialReaction *pReact = C4Game::Active().MaterialMap.GetReactionUnsafe(Mat, inmat);
-		if (pReact)
+		inmat = land.GetMat(inX, inY);
+		if (materials.React(land, {iX, iY, inX, inY, xdir, ydir, Mat, inmat, meePXSMove, &fStopMovement}))
 		{
-			if ((*pReact->pFunc)(pReact, iX,iY, inX,inY, xdir,ydir, Mat,inmat, meePXSMove, &fStopMovement))
-			{
-				// destructive contact
-				Deactivate();
-				return false;
-			}
-			else
-			{
-				// no destructive contact, but speed or position changed: Stop moving for now
-				if (fStopMovement)
-				{
-					// But keep fractional positions to allow proper movement on moving ground
-					if (iX != iX0) x = itofix(iX);
-					if (iY != iY0) y = itofix(iY);
-					return true;
-				}
-				// there was a reaction func, but it didn't do anything - continue movement
-			}
+			Deactivate(land);
+			return false;
+		}
+		if (fStopMovement)
+		{
+			// Keep fractional positions on moving ground.
+			if (iX != iX0) x = itofix(iX);
+			if (iY != iY0) y = itofix(iY);
+			return true;
 		}
 		iX = inX; iY = inY;
 	}
@@ -130,24 +118,24 @@ bool C4PXS::Execute()
 
 	// No contact? Free movement
 	x=ctcox; y=ctcoy;
-	if (DEBUGREC_PXS && C4Config::Active().General.DebugRec)
+	if (DEBUGREC_PXS && land.GetTrace())
 	{
 		C4RCExecPXS rc;
 		rc.x=x; rc.y=y; rc.iMat=Mat;
 		rc.pos = 1;
-		AddDbgRec(RCT_ExecPXS, &rc, sizeof(rc));
+		land.GetTrace()(RCT_ExecPXS, &rc, sizeof(rc));
 	}
 	return true;
 }
 
-void C4PXS::Deactivate()
+void C4PXS::Deactivate(const C4Landscape &land)
 {
-	if (DEBUGREC_PXS && C4Config::Active().General.DebugRec)
+	if (DEBUGREC_PXS && land.GetTrace())
 	{
 		C4RCExecPXS rc;
 		rc.x=x; rc.y=y; rc.iMat=Mat;
 		rc.pos = 2;
-		AddDbgRec(RCT_ExecPXS, &rc, sizeof(rc));
+		land.GetTrace()(RCT_ExecPXS, &rc, sizeof(rc));
 	}
 	Mat=MNone;
 }
@@ -179,10 +167,10 @@ C4PXS* C4PXSSystem::New()
 	return nullptr;
 }
 
-bool C4PXSSystem::Create(int32_t mat, C4Real ix, C4Real iy, C4Real ixdir, C4Real iydir)
+bool C4PXSSystem::Create(const C4MaterialMap &materials, int32_t mat, C4Real ix, C4Real iy, C4Real ixdir, C4Real iydir)
 {
 	C4PXS *pxp;
-	if (!MatValid(mat)) return false;
+	if (mat < 0 || mat >= materials.Num) return false;
 	if (!(pxp=New())) return false;
 	pxp->Mat=mat;
 	pxp->x=ix; pxp->y=iy;
@@ -192,12 +180,12 @@ bool C4PXSSystem::Create(int32_t mat, C4Real ix, C4Real iy, C4Real ixdir, C4Real
 	return true;
 }
 
-void C4PXSSystem::Execute()
+void C4PXSSystem::Execute(C4Landscape &land, C4MaterialMap &materials, const C4Weather &weather)
 {
 	for (size_t i = 0; i < Count; i++)
 	{
 		PrevPXS[i] = { fixtof(PXS[i].x), fixtof(PXS[i].y), true };
-		if (!PXS[i].Execute())
+		if (!PXS[i].Execute(land, materials, weather))
 		{
 			assert(PXS[i].Mat == MNone);
 			const size_t last = --Count;
@@ -327,16 +315,15 @@ void C4PXSSystem::Draw(C4TargetFacet &cgo)
 	}
 }
 
-void C4PXSSystem::Cast(int32_t mat, int32_t num, int32_t tx, int32_t ty, int32_t level)
+void C4PXSSystem::Cast(const C4MaterialMap &materials, C4RandomStream &stream, int32_t mat, int32_t num, int32_t tx, int32_t ty, int32_t level)
 {
 	int32_t cnt;
 	for (cnt=0; cnt<num; cnt++)
 	{
-		// Must do these calculation steps separately, because the order of
-		// invokations of Random() is not defined if they're used as parameters
-		C4Real xdir = itofix(Random(level+1)-level/2); xdir/=10;
-		C4Real ydir = itofix(Random(level+1)-level); ydir/=10;
-		Create(mat,
+		// Draw x before y. Argument evaluation order would be unspecified.
+		C4Real xdir = itofix(stream.Draw(level+1)-level/2); xdir/=10;
+		C4Real ydir = itofix(stream.Draw(level+1)-level); ydir/=10;
+		Create(materials, mat,
 		       itofix(tx),itofix(ty),
 		       xdir,
 		       ydir);

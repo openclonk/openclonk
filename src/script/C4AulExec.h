@@ -23,6 +23,8 @@
 #include "script/C4Aul.h"
 #include "script/C4AulScriptFunc.h"
 
+#include <functional>
+
 const int MAX_CONTEXT_STACK = 512;
 const int MAX_VALUE_STACK = 1024;
 
@@ -53,15 +55,27 @@ struct C4AulScriptContext
 
 class C4AulExec
 {
-
 public:
-	C4AulExec()
-			: pCurCtx(ContextStack), pCurVal(ValueStack)
+	class Debugger
+	{
+	public:
+		virtual ~Debugger() = default;
+		virtual void DebugStep(C4AulBCC *position, C4Value *stackTop) = 0;
+	};
+	std::unique_ptr<Debugger> debugger;
+
+	// Optional tracing hooks. Formatting calls is expensive, so skip it when detached.
+	std::function<void(const std::string &)> traceCall;
+	std::function<void(const char *, int32_t)> traceDirectExec;
+
+	explicit C4AulExec(C4AulScriptEngine &engine)
+			: engine(engine), pCurCtx(ContextStack), pCurVal(ValueStack)
 	{ }
 	C4AulExec(const C4AulExec &) = delete;
 	C4AulExec &operator=(const C4AulExec &) = delete;
 
 private:
+	C4AulScriptEngine &engine;
 	C4AulScriptContext *pCurCtx;
 	C4Value *pCurVal;
 

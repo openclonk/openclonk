@@ -14,6 +14,7 @@
  */
 
 #include "C4Include.h"
+#include "script/C4Value.h"
 #include "game/C4GraphicsSystem.h"
 #include "c4group/C4GroupSet.h"
 #include "config/C4Config.h"

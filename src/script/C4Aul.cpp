@@ -16,12 +16,12 @@
 // Miscellaneous script engine bits
 
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "c4group/C4Language.h"
 #include "script/C4Aul.h"
 
 #include "c4group/C4Components.h"
 #include "c4group/C4LangStringTable.h"
-#include "script/C4AulDebug.h"
 #include "script/C4AulExec.h"
 #include "script/C4Effect.h"
 #include "script/C4ScriptHost.h"
@@ -42,20 +42,17 @@ const char *C4AulWarningIDs[] = {
 static_assert(std::extent<decltype(C4AulWarningMessages), 0>::value - 1 == static_cast<size_t>(C4AulWarningId::WarningCount), "Warning message count doesn't match warning count");
 static_assert(std::extent<decltype(C4AulWarningIDs), 0>::value - 1 == static_cast<size_t>(C4AulWarningId::WarningCount), "Warning ID count doesn't match warning count");
 
-static class DefaultErrorHandler : public C4AulErrorHandler
+void C4AulScriptEngine::DefaultHandler::OnError(const char *msg)
 {
-public:
-	void OnError(const char *msg) override
-	{
-		DebugLogF("ERROR: %s", msg);
-		++C4AulScriptEngine::Active().errCnt;
-	}
-	void OnWarning(const char *msg) override
-	{
-		DebugLogF("WARNING: %s", msg);
-		++C4AulScriptEngine::Active().warnCnt;
-	}
-} DefaultErrorHandler;
+	DebugLogF("ERROR: %s", msg);
+	++engine.errCnt;
+}
+
+void C4AulScriptEngine::DefaultHandler::OnWarning(const char *msg)
+{
+	DebugLogF("WARNING: %s", msg);
+	++engine.warnCnt;
+}
 
 const char *C4AulError::what() const noexcept
 {
@@ -68,8 +65,7 @@ C4AulScriptEngine *C4AulScriptEngine::ActiveEngine = nullptr;
 
 C4AulScriptEngine::C4AulScriptEngine():
 	C4PropListStaticMember(nullptr, nullptr, C4StringTable::Active().RegString("Global")),
-	ErrorHandler(&DefaultErrorHandler),
-	pAulExec(std::make_unique<C4AulExec>()),
+	pAulExec(std::make_unique<C4AulExec>(*this)),
 	pGameScript(std::make_unique<C4GameScriptHost>()),
 	AulExec(*pAulExec),
 	GameScript(*pGameScript)
@@ -87,14 +83,13 @@ C4AulScriptEngine::C4AulScriptEngine():
 C4AulScriptEngine::~C4AulScriptEngine()
 {
 	Clear();
+	if (ErrorHandler != &defaultHandler) UnregisterErrorHandler(ErrorHandler);
 }
 
 void C4AulScriptEngine::Clear()
 {
-#ifndef NOAULDEBUG
-	// stop debugger
-	delete C4AulDebug::GetDebugger();
-#endif
+	auto scope = Activate();
+	AulExec.debugger.reset();
 	while (Child0)
 		if (Child0->Delete()) delete Child0;
 		else Child0->Unreg();
@@ -272,14 +267,16 @@ C4AulUserFile *C4AulScriptEngine::GetUserFile(int32_t handle)
 
 void C4AulScriptEngine::RegisterErrorHandler(C4AulErrorHandler *handler)
 {
-	assert(ErrorHandler == &DefaultErrorHandler);
+	assert(ErrorHandler == &defaultHandler && handler && !handler->registeredEngine);
+	handler->registeredEngine = this;
 	ErrorHandler = handler;
 }
 
 void C4AulScriptEngine::UnregisterErrorHandler(C4AulErrorHandler *handler)
 {
 	assert(ErrorHandler == handler);
-	ErrorHandler = &DefaultErrorHandler;
+	handler->registeredEngine = nullptr;
+	ErrorHandler = &defaultHandler;
 }
 
 /*--- C4AulFuncMap ---*/
@@ -345,6 +342,5 @@ void C4AulFuncMap::Remove(C4AulFunc * func)
 
 C4AulErrorHandler::~C4AulErrorHandler()
 {
-	if (C4AulScriptEngine::HasActive())
-		C4AulScriptEngine::Active().UnregisterErrorHandler(this);
+	if (registeredEngine) registeredEngine->UnregisterErrorHandler(this);
 }

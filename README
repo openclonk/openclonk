@@ -70,3 +70,8 @@ Packaging Notes for OpenClonk 9.0
 In OpenClonk 9.0, the following dependencies changed:
   - Epoxy replaces GLEW. This should resolve issues with Wayland.
   - curl is a new dependency.
+
+Simulation SDK
+==============
+See docs/simulation-sdk.md for C++ embedding and docs/simulation-sdk-v2.md
+for Python control of the standalone worker or the full headless server.

@@ -20,7 +20,7 @@ import shutil
 import sys
 import time
 
-from ci_checksum import WINDOWS, provide_data
+from ci_checksum import WINDOWS, provide_data, test_jobs
 from ci_savegame import ERROR_LINE, SCENARIO, checksum, end_frame, make_userdata, run_server
 
 SEED = 42
@@ -87,7 +87,7 @@ def main():
 	]
 	start = time.time()
 	# The cases are independent, so run them side by side.
-	with concurrent.futures.ThreadPoolExecutor(len(cases)) as pool:
+	with concurrent.futures.ThreadPoolExecutor(test_jobs(len(cases))) as pool:
 		results = list(pool.map(lambda case: record_and_play(server, *case[1:]), cases))
 	failed = False
 	for (name, *_), (ok, message, logs) in zip(cases, results):

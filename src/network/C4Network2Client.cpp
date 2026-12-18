@@ -14,6 +14,7 @@
  * for the above references.
  */
 #include "C4Include.h"
+#include "lib/StdAdaptors.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
@@ -670,7 +671,7 @@ void C4Network2ClientList::UpdateClientActivity()
 	for (C4Network2Client *pClient = pFirst; pClient; pClient = pClient->getNext())
 		if (pClient->isActivated())
 			if (C4Game::Active().Players.GetAtClient(pClient->getID()))
-				pClient->SetLastActivity(C4Game::Active().FrameCounter);
+				pClient->SetLastActivity(C4Game::Active().Clock.FrameCounter);
 }
 
 // *** C4PacketAddr

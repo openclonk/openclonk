@@ -16,6 +16,7 @@
 // file selection dialogs
 
 #include "C4Include.h"
+#include "platform/C4KeyCodes.h"
 #include "game/C4Application.h"
 #include "config/C4Config.h"
 #include "c4group/C4Language.h"

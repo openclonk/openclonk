@@ -19,9 +19,7 @@
 
 #include "C4Include.h"
 #include "config/C4Config.h"
-#include "game/C4Application.h"
 #include "game/C4Game.h"
-#include "config/C4Reloc.h"
 #include "c4group/C4Language.h"
 #include "object/C4DefList.h"
 
@@ -31,7 +29,6 @@
 #include "game/C4GameVersion.h"
 #include "lib/StdMeshLoader.h"
 #include "object/C4Def.h"
-#include "platform/C4FileMonitor.h"
 
 namespace
 {
@@ -77,107 +74,6 @@ C4DefList::~C4DefList()
 	Clear();
 }
 
-int32_t C4DefList::Load(C4Group &hGroup, uint32_t dwLoadWhat,
-                        const char *szLanguage,
-                        C4SoundSystem *pSoundSystem,
-                        bool fOverload,
-                        bool fSearchMessage, float fMinProgress, float fMaxProgress, bool fLoadSysGroups)
-{
-	int32_t iResult=0;
-	C4Def *nDef = nullptr;
-	std::string szEntryname;
-	C4Group hChild;
-	bool fThisSearchMessage=false;
-	bool can_be_primary_def = SEqualNoCase(GetExtension(hGroup.GetName()), "ocd");
-
-	// This search message
-	if (fSearchMessage)
-		if (can_be_primary_def
-		    || SEqualNoCase(GetExtension(hGroup.GetName()),"ocs")
-		    || SEqualNoCase(GetExtension(hGroup.GetName()),"ocf"))
-		{
-			fThisSearchMessage=true;
-			fSearchMessage=false;
-		}
-
-	if (fThisSearchMessage) { LogF("%s...",GetFilename(hGroup.GetName())); }
-
-	// Load primary definition
-	if (can_be_primary_def)
-	{
-		auto def = std::make_unique<C4Def>();
-		if (def->Load(hGroup, *SkeletonLoader, dwLoadWhat, szLanguage, pSoundSystem) && Add(def.get(), fOverload))
-		{
-			// the definition list owns it now
-			nDef = def.release();
-			iResult++;
-		}
-	}
-
-	// Remember localized name for pure definition groups
-	if (!nDef)
-	{
-		C4ComponentHost title_file;
-		C4Application::Instance().Languages.LoadComponentHost(&title_file, hGroup, C4CFN_Title, C4Config::Active().General.LanguageEx.c_str());
-		if (std::optional<std::string> title = title_file.GetLanguageString(C4Config::Active().General.LanguageEx.c_str()))
-		{
-			std::string group_path = hGroup.GetFullName();
-			ReplaceChar(group_path, AltDirectorySeparator, DirectorySeparator);
-			localized_group_folder_names[group_path] = std::move(*title);
-		}
-	}
-
-	// Load sub definitions (collect names from already-loaded C4Group entry list so progress distributes evenly)
-	std::vector<std::string> sub_entries;
-	hGroup.ResetSearch();
-	while (hGroup.FindNextEntry(C4CFN_DefFiles, &szEntryname))
-		sub_entries.push_back(szEntryname);
-	const size_t sub_count = sub_entries.size();
-	for (size_t i = 0; i < sub_count; ++i)
-	{
-		if (hChild.OpenAsChild(&hGroup, sub_entries[i].c_str()))
-		{
-			float fSubMinProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i)) / static_cast<float>(sub_count);
-			float fSubMaxProgress = fMinProgress + ((fMaxProgress - fMinProgress) * static_cast<float>(i + 1)) / static_cast<float>(sub_count);
-			iResult += Load(hChild, dwLoadWhat, szLanguage, pSoundSystem, fOverload, fSearchMessage, fSubMinProgress, fSubMaxProgress);
-			hChild.Close();
-		}
-	}
-
-	// Load additional system scripts: Def groups (primary def), as well as real definitions
-	if (fLoadSysGroups) C4Game::Active().LoadAdditionalSystemGroup(hGroup);
-
-	if (fThisSearchMessage) { LogF(LoadResStr("IDS_PRC_DEFSLOADED"),iResult); }
-
-	// progress
-	if (fMaxProgress > fMinProgress) C4Game::Active().SetInitProgress(fMaxProgress);
-
-	return iResult;
-}
-
-int32_t C4DefList::Load(const char *szFilename,
-                        uint32_t dwLoadWhat, const char *szLanguage,
-                        C4SoundSystem *pSoundSystem,
-                        bool fOverload, float fMinProgress, float fMaxProgress)
-{
-	// Load from specified file
-	C4Group hGroup;
-	if (!C4Application::Instance().Reloc.Open(hGroup, szFilename))
-	{
-		// Specified file not found (failure)
-		LogFatal(FormatString(LoadResStr("IDS_PRC_DEFNOTFOUND"), szFilename).c_str());
-		LoadFailure=true;
-		return 0; // 0 definitions loaded
-	}
-	int32_t nDefs = Load(hGroup,dwLoadWhat,szLanguage,pSoundSystem,fOverload,true,fMinProgress,fMaxProgress);
-	hGroup.Close();
-
-	// progress
-	if (fMaxProgress > fMinProgress) C4Game::Active().SetInitProgress(fMaxProgress);
-
-	return nDefs;
-}
-
 bool C4DefList::Add(C4Def *pDef, bool fOverload)
 {
 	if (!pDef) return false;
@@ -187,7 +83,7 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 	if (pLastDef && !fOverload) return false;
 
 	// Log overloaded def
-	if (C4Config::Active().Graphics.VerboseObjectLoading>=1)
+	if (C4Config::HasActive() && C4Config::Active().Graphics.VerboseObjectLoading>=1)
 		if (pLastDef)
 		{
 			LogF(LoadResStr("IDS_PRC_DEFOVERLOAD"),pDef->GetName(),pLastDef->id.ToString());
@@ -199,38 +95,26 @@ bool C4DefList::Add(C4Def *pDef, bool fOverload)
 		}
 
 	// Remove old def
-	Remove(pDef->id);
+	const bool indexed = !table.empty();
+	if (pLastDef) Remove(pLastDef);
 
 	// Add new def
 	pDef->Next=FirstDef;
 	FirstDef=pDef;
+	if (indexed) table[pDef->id] = pDef;
 
 	return true;
 }
 
-bool C4DefList::Remove(C4ID id)
-{
-	C4Def *cdef,*prev;
-	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
-		if (cdef->id==id)
-		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
-			return true;
-		}
-	return false;
-}
-
 void C4DefList::Remove(C4Def *def)
 {
-	C4Def *cdef,*prev;
-	for (cdef=FirstDef,prev=nullptr; cdef; prev=cdef,cdef=cdef->Next)
-		if (cdef==def)
+	for (auto **link = &FirstDef; *link; link = &(*link)->Next)
+		if (*link == def)
 		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
+			*link = def->Next;
+			// A failed reload may already have changed the definition's ID.
+			if (!table.empty()) BuildTable();
+			delete def;
 			return;
 		}
 }
@@ -275,15 +159,6 @@ C4Def* C4DefList::ID2Def(C4ID id)
 C4Def * C4DefList::GetByName(const std::string & name)
 {
 	return ID2Def(C4ID(name));
-}
-
-int32_t C4DefList::GetIndex(C4ID id)
-{
-	C4Def *cdef;
-	int32_t cindex;
-	for (cdef=FirstDef,cindex=0; cdef; cdef=cdef->Next,cindex++)
-		if (cdef->id==id) return cindex;
-	return -1;
 }
 
 int32_t C4DefList::GetDefCount()
@@ -345,68 +220,42 @@ C4Def *C4DefList::GetByPath(const char *szPath)
 	return nullptr;
 }
 
-int32_t C4DefList::RemoveTemporary()
-{
-	C4Def *cdef,*prev,*next;
-	int32_t removed=0;
-	for (cdef=FirstDef,prev=nullptr; cdef; cdef=next)
-	{
-		next=cdef->Next;
-		if (cdef->Temporary)
-		{
-			if (prev) prev->Next=next;
-			else FirstDef=next;
-			delete cdef;
-			removed++;
-		}
-		else
-			prev=cdef;
-	}
-	// rebuild quick access table
-	BuildTable();
-	return removed;
-}
-
 int32_t C4DefList::CheckEngineVersion(int32_t ver1, int32_t ver2)
 {
-	int32_t rcount=0;
-	C4Def *cdef,*prev,*next;
-	for (cdef=FirstDef,prev=nullptr; cdef; cdef=next)
+	int32_t removed = 0;
+	for (auto *def = FirstDef; def; )
 	{
-		next=cdef->Next;
-		if (CompareVersion(cdef->rC4XVer[0],cdef->rC4XVer[1],ver1,ver2) > 0)
+		auto *next = def->Next;
+		if (CompareVersion(def->rC4XVer[0], def->rC4XVer[1], ver1, ver2) > 0)
 		{
-			if (prev) prev->Next=cdef->Next;
-			else FirstDef=cdef->Next;
-			delete cdef;
-			rcount++;
+			Remove(def);
+			++removed;
 		}
-		else prev=cdef;
+		def = next;
 	}
-	return rcount;
+	return removed;
 }
 
 int32_t C4DefList::CheckRequireDef()
 {
-	int32_t rcount=0, rcount2;
-	C4Def *cdef,*prev,*next;
+	int32_t removed = 0, before;
 	do
 	{
-		rcount2 = rcount;
-		for (cdef=FirstDef,prev=nullptr; cdef; cdef=next)
+		before = removed;
+		for (auto *def = FirstDef; def; )
 		{
-			next=cdef->Next;
-			for (int32_t i = 0; i < cdef->RequireDef.GetNumberOfIDs(); i++)
-				if (GetIndex(cdef->RequireDef.GetID(i)) < 0)
+			auto *next = def->Next;
+			for (int32_t i = 0; i < def->RequireDef.GetNumberOfIDs(); ++i)
+				if (!ID2Def(def->RequireDef.GetID(i)))
 				{
-					(prev ? prev->Next : FirstDef) = cdef->Next;
-					delete cdef;
-					rcount++;
+					Remove(def);
+					++removed;
+					break;
 				}
+			def = next;
 		}
-	}
-	while (rcount != rcount2);
-	return rcount;
+	} while (removed != before);
+	return removed;
 }
 
 void C4DefList::Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor)
@@ -418,36 +267,7 @@ void C4DefList::Draw(C4ID id, C4Facet &cgo, bool fSelected, int32_t iColor)
 void C4DefList::Default()
 {
 	FirstDef=nullptr;
-	LoadFailure=false;
 	table.clear();
-}
-
-bool C4DefList::Reload(C4Def *pDef, uint32_t dwLoadWhat, const char *szLanguage, C4SoundSystem *pSoundSystem)
-{
-	// Safety
-	if (!pDef) return false;
-	// backup graphics names and pointers
-	// GfxBackup-dtor will ensure that upon loading-failure all graphics are reset to default
-	C4DefGraphicsPtrBackup GfxBackup;
-	GfxBackup.Add(&pDef->Graphics);
-	// Clear def
-	pDef->Clear(); // Assume filename is being kept
-	// Reload def
-	C4Group hGroup;
-	if (!hGroup.Open(pDef->Filename.c_str())) return false;
-	// clear all skeletons in that group, so that deleted skeletons are also deleted in the engine
-	SkeletonLoader->RemoveSkeletonsInGroup(hGroup.GetName());
-	// load the definition
-	if (!pDef->Load(hGroup, *SkeletonLoader, dwLoadWhat, szLanguage, pSoundSystem, &GfxBackup)) return false;
-	hGroup.Close();
-	// rebuild quick access table
-	BuildTable();
-	// handle skeleton appends and includes
-	AppendAndIncludeSkeletons();
-	// restore graphics
-	GfxBackup.AssignUpdate();
-	// Success
-	return true;
 }
 
 bool C4DefList::DrawFontImage(const char* szImageTag, C4Facet& cgo, C4DrawTransform* pTransform)
@@ -503,7 +323,7 @@ void C4DefList::CallEveryDefinition()
 {
 	for (C4Def *def = FirstDef; def; def = def->Next)
 	{
-		if (C4Config::Active().General.DebugRec)
+		if (C4Config::HasActive() && C4Config::Active().General.DebugRec)
 		{
 			// TODO: Might not be synchronous on runtime join since is run by joining
 			// client but not by host. Might need to go to Synchronize().
@@ -532,6 +352,11 @@ void C4DefList::AppendAndIncludeSkeletons()
 StdMeshSkeletonLoader& C4DefList::GetSkeletonLoader()
 {
 	return *SkeletonLoader;
+}
+
+void C4DefList::SetLocalizedGroupFolderName(const std::string &path, std::string name)
+{
+	localized_group_folder_names[path] = std::move(name);
 }
 
 const char *C4DefList::GetLocalizedGroupFolderName(const char *folder_path) const

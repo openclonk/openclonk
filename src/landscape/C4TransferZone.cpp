@@ -27,6 +27,7 @@
 #include "landscape/C4Landscape.h"
 #include "lib/StdColors.h"
 #include "object/C4GameObjects.h"
+#include "object/C4Object.h"
 
 C4TransferZone::C4TransferZone()
 {
@@ -132,7 +133,8 @@ void C4TransferZone::Draw(C4TargetFacet &cgo, bool fHighlight)
 
 bool C4TransferZone::At(int32_t iX, int32_t iY)
 {
-	const auto &land = C4Landscape::Active();
+	if (!Object) return false;
+	const auto &land = Object->GetLandscape();
 	return Inside(land.XAxis.Normalize(iX - X), 0, Wdt - 1) && Inside(land.YAxis.Normalize(iY - Y), 0, Hgt - 1);
 }
 
@@ -156,11 +158,13 @@ int32_t C4TransferZones::RemoveNullZones()
 	return iResult;
 }
 
-void AdjustMoveToTarget(int32_t &rX, int32_t &rY, bool fFreeMove, int32_t iShapeHgt);
+void AdjustMoveToTarget(const C4Landscape &land, int32_t &rX, int32_t &rY, bool fFreeMove, int32_t iShapeHgt);
 
 bool C4TransferZone::GetEntryPoint(int32_t &rX, int32_t &rY, int32_t iToX, int32_t iToY)
 {
-	C4Landscape::Active().Nearest(X + Wdt / 2, Y + Hgt / 2, iToX, iToY);
+	if (!Object) return false;
+	const auto &land = Object->GetLandscape();
+	land.Nearest(X + Wdt / 2, Y + Hgt / 2, iToX, iToY);
 	// Target inside zone: move outside horizontally
 	if (Inside<int32_t>(iToX-X,0,Wdt-1) && Inside<int32_t>(iToY-Y,0,Hgt-1))
 	{
@@ -177,8 +181,8 @@ bool C4TransferZone::GetEntryPoint(int32_t &rX, int32_t &rY, int32_t iToX, int32
 	for (cnt=0; cnt<2*Wdt+2*Hgt; cnt++)
 	{
 		// Found free
-		if (!GBackSolid(iX1,iY1)) { rX=iX1; rY=iY1; break; }
-		if (!GBackSolid(iX2,iY2)) { rX=iX2; rY=iY2; break; }
+		if (!land.IsSolid(iX1,iY1)) { rX=iX1; rY=iY1; break; }
+		if (!land.IsSolid(iX2,iY2)) { rX=iX2; rY=iY2; break; }
 		// Advance
 		iX1+=iXIncr1; iY1+=iYIncr1;
 		iX2+=iXIncr2; iY2+=iYIncr2;
@@ -196,7 +200,7 @@ bool C4TransferZone::GetEntryPoint(int32_t &rX, int32_t &rY, int32_t iToX, int32
 	if (cnt>=2*Wdt+2*Hgt) return false;
 	// Vertical walk-to adjust (only if at the side of zone)
 	if (!Inside<int32_t>(rX-X,0,Wdt-1))
-		AdjustMoveToTarget(rX,rY,false,20);
+		AdjustMoveToTarget(land, rX,rY,false,20);
 	// Success
 	return true;
 }

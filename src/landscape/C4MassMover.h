@@ -22,6 +22,8 @@
 
 const int32_t C4MassMoverChunk = 10000;
 
+class C4Landscape;
+class C4MaterialMap;
 class C4MassMoverSet;
 
 class C4MassMover
@@ -30,10 +32,10 @@ class C4MassMover
 protected:
 	int32_t Mat,x,y;
 protected:
-	void Cease(C4MassMoverSet &set);
-	bool Execute(C4MassMoverSet &set);
-	bool Init(C4MassMoverSet &set, int32_t tx, int32_t ty);
-	bool Corrosion(int32_t dx, int32_t dy);
+	void Cease(C4MassMoverSet &set, const C4Landscape &landscape);
+	bool Execute(C4MassMoverSet &set, C4Landscape &landscape, C4MaterialMap &materials);
+	bool Init(C4MassMoverSet &set, C4Landscape &landscape, int32_t tx, int32_t ty);
+	bool Corrosion(C4Landscape &landscape, C4MaterialMap &materials, int32_t dx, int32_t dy);
 };
 
 class C4MassMoverSet
@@ -52,8 +54,8 @@ public:
 	void Default();
 	void Clear();
 	void Draw();
-	void Execute();
-	bool Create(int32_t x, int32_t y, bool fExecute=false);
+	void Execute(C4Landscape &landscape, C4MaterialMap &materials);
+	bool Create(C4Landscape &landscape, C4MaterialMap &materials, int32_t x, int32_t y, bool fExecute=false);
 	bool Load(C4Group &hGroup);
 	bool Save(C4Group &hGroup);
 protected:

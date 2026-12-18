@@ -18,12 +18,17 @@
 /* Functions mapped by C4Script */
 
 #include "C4Include.h"
+#include "platform/C4SoundModifiers.h"
+#include "lib/StdAdaptors.h"
 #include "object/C4Object.h"
 #include "config/C4Config.h"
 #include "game/C4Game.h"
+#include "game/C4Simulation.h"
+#include "game/C4SimulationScript.h"
 #include "c4group/C4Language.h"
 #include "C4ForbidLibraryCompilation.h"
 #include "game/C4GameScript.h"
+#include "game/C4Physics.h"
 
 #include "control/C4GameControl.h"
 #include "control/C4RoundResults.h"
@@ -102,29 +107,29 @@ static bool FnIncinerateLandscape(C4PropList * _this, long x, long y, long cause
 	return !!C4Game::Active().Landscape.Incinerate(x, y, caused_by_plr);
 }
 
-static void FnSetGravity(C4PropList * _this, long gravity)
+static void FnSetGravity(C4Landscape &landscape, C4PropList * _this, long gravity)
 {
 	// Gravity in 1/100 pixel/tick^2
-	C4Game::Active().Landscape.SetGravity(C4REAL100(Clamp<long>(gravity, -1000, 1000)));
+	landscape.SetGravity(C4REAL100(Clamp<long>(gravity, -1000, 1000)));
 }
 
-static long FnGetGravity(C4PropList * _this)
+static long FnGetGravity(C4Landscape &landscape, C4PropList * _this)
 {
-	return fixtoi(C4Game::Active().Landscape.GetGravity() * 100);
+	return fixtoi(landscape.GetGravity() * 100);
 }
 
-static C4String *FnGetPlayerName(C4PropList * _this, long player_nr)
+static C4String *FnGetPlayerName(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr))
+	if (!players.Valid(player_nr))
 	{
 		return nullptr;
 	}
-	return String(C4Game::Active().Players.Get(player_nr)->GetName());
+	return String(players.Get(player_nr)->GetName());
 }
 
-static long FnGetPlayerType(C4PropList * _this, long player_nr)
+static long FnGetPlayerType(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	C4Player *player = players.Get(player_nr);
 	if (!player)
 	{
 		return 0;
@@ -132,9 +137,9 @@ static long FnGetPlayerType(C4PropList * _this, long player_nr)
 	return player->GetType();
 }
 
-static long FnGetPlayerColor(C4PropList * _this, long player_nr)
+static long FnGetPlayerColor(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	C4Player *player = players.Get(player_nr);
 	return player ? player->ColorDw : 0;
 }
 
@@ -200,32 +205,22 @@ void AssignController(C4PropList * _this, C4Object * obj)
 	}
 }
 
-static C4Object *FnCreateObjectAbove(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
+template<bool centered, bool standalone>
+static C4Object *FnCreateObject(C4Simulation &sim, C4PropList *self, C4PropList *type,
+                                long x, long y, Nillable<long> owner)
 {
-	MakeAbsCoordinates(_this, x, y);
-	long set_owner = GetValidOwner(_this, owner);
-
-	C4Object *obj = C4Game::Active().CreateObject(PropList, Object(_this), set_owner, x, y);
-
-	// Set initial controller to creating controller, so more complicated cause-effect-chains can be traced back to the causing player
-	AssignController(_this, obj);
-
+	MakeAbsCoordinates(self, x, y);
+	const long player = GetValidOwner(self, owner);
+	if constexpr (standalone)
+	{
+		// Definition callbacks run before terrain and object sectors exist.
+		if (!sim.Landscape.GetWidth() || (player != NO_OWNER && !sim.Players.Get(player))) return nullptr;
+	}
+	auto *obj = sim.NewObject(type, Object(self), player, nullptr, x, y, 0,
+	                          Fix0, Fix0, Fix0, FullCon, NO_OWNER, centered);
+	AssignController(self, obj);
 	return obj;
 }
-
-static C4Object *FnCreateObject(C4PropList * _this, C4PropList * PropList, long x, long y, Nillable<long> owner)
-{
-	MakeAbsCoordinates(_this, x, y);
-	long set_owner = GetValidOwner(_this, owner);
-
-	C4Object *obj = C4Game::Active().CreateObject(PropList, Object(_this), set_owner, x, y, 0, true);
-
-	// Set initial controller to creating controller, so more complicated cause-effect-chains can be traced back to the causing player
-	AssignController(_this, obj);
-
-	return obj;
-}
-
 
 static C4Object *FnCreateConstruction(C4PropList * _this,
                                       C4PropList * PropList, long x, long y, Nillable<long> owner,
@@ -297,7 +292,7 @@ static bool FnCheckConstructionSite(C4PropList * _this, C4PropList * PropList, i
 	return ConstructionCheck(PropList, x, y);
 }
 
-std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool allow_sort, const C4Object *context)
+static std::unique_ptr<C4FindObject> CreateCriterionsFromPars(const C4Landscape &land, const C4PlayerList &players, C4Value *parameters, bool allow_sort, const C4Object *context)
 {
 	std::vector<std::unique_ptr<C4FindObject>> pFOs;
 	std::vector<std::unique_ptr<C4SortObject>> pSOs;
@@ -313,7 +308,7 @@ std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool
 		}
 		// Construct
 		std::unique_ptr<C4SortObject> pSO;
-		std::unique_ptr<C4FindObject> pFO = C4FindObject::CreateByValue(Data, allow_sort ? &pSO : nullptr, context, &has_layer_check);
+		std::unique_ptr<C4FindObject> pFO = C4FindObject::CreateByValue(land, players, Data, allow_sort ? &pSO : nullptr, context, &has_layer_check);
 		// Add FindObject
 		if (pFO)
 		{
@@ -356,7 +351,7 @@ std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool
 	}
 	else
 	{
-		pFO = std::make_unique<C4FindObjectAnd>(std::move(pFOs));
+		pFO = std::make_unique<C4FindObjectAnd>(land, std::move(pFOs));
 	}
 	if (pSO)
 	{
@@ -365,63 +360,49 @@ std::unique_ptr<C4FindObject> CreateCriterionsFromPars(C4Value *parameters, bool
 	return pFO;
 }
 
-static C4Value FnObjectCount(C4PropList * _this, C4Value *parameters)
+// FindObject, FindObjects and ObjectCount share a variable-length list of
+// criteria. Keep the script signature while binding each call to its world.
+class ObjectSearchFunction final : public C4AulFunc
 {
-	// Create FindObject-structure
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, false, Object(_this));
-	// Error?
-	if (!pFO)
+	C4Simulation &sim;
+	C4V_Type result;
+	std::array<C4V_Type, C4AUL_MAX_Par> types;
+
+public:
+	ObjectSearchFunction(C4Simulation &sim, const char *name, C4V_Type result)
+		: C4AulFunc(sim.Scripts.GetPropList(), name), sim(sim), result(result)
 	{
-		throw C4AulExecError("ObjectCount: No valid search criterions supplied");
+		types.fill(C4V_Any);
+		types[0] = C4V_Array;
+		sim.Scripts.GetPropList()->SetPropertyByS(Name, C4VFunction(this));
 	}
-	// Search
-	int32_t count = pFO->Count(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
-	// Free
-	pFO.reset();
-	// Return
-	return C4VInt(count);
+
+	bool GetPublic() const override { return true; }
+	const C4V_Type *GetParType() const override { return types.data(); }
+	C4V_Type GetRetType() const override { return result; }
+	C4Value Exec(C4PropList *self, C4Value *parameters, bool) override
+	{
+		auto query = CreateCriterionsFromPars(sim.Landscape, sim.Players, parameters, result != C4V_Int, Object(self));
+		if (!query) throw C4AulExecError(FormatString("%s: No valid search criterions supplied", GetName()).c_str());
+		if (result == C4V_Int) return C4VInt(query->Count(sim.Objects));
+		if (result == C4V_Object) return C4VObj(query->Find(sim.Objects));
+		return C4VArray(query->FindMany(sim.Objects));
+	}
+};
+
+static void RegisterObjectSearch(C4Simulation &simulation)
+{
+	new ObjectSearchFunction(simulation, "FindObject", C4V_Object);
+	new ObjectSearchFunction(simulation, "FindObjects", C4V_Array);
+	new ObjectSearchFunction(simulation, "ObjectCount", C4V_Int);
 }
 
-static C4Value FnFindObject(C4PropList * _this, C4Value *parameters)
-{
-	// Create FindObject-structure
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, true, Object(_this));
-	// Error?
-	if (!pFO)
-	{
-		throw C4AulExecError("FindObject: No valid search criterions supplied");
-	}
-	// Search
-	C4Object *obj = pFO->Find(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
-	// Free
-	pFO.reset();
-	// Return
-	return C4VObj(obj);
-}
-
-static C4Value FnFindObjects(C4PropList * _this, C4Value *parameters)
-{
-	// Create FindObject-structure
-	std::unique_ptr<C4FindObject> pFO = CreateCriterionsFromPars(parameters, true, Object(_this));
-	// Error?
-	if (!pFO)
-	{
-		throw C4AulExecError("FindObjects: No valid search criterions supplied");
-	}
-	// Search
-	C4ValueArray *results = pFO->FindMany(C4Game::Active().Objects, C4Game::Active().Objects.Sectors);
-	// Free
-	pFO.reset();
-	// Return
-	return C4VArray(results);
-}
-
-static bool FnInsertMaterial(C4PropList * _this, long mat, long x, long y, long vx, long vy, C4PropList *insert_position)
+static bool FnInsertMaterial(C4Landscape &land, C4PropList * _this, long mat, long x, long y, long vx, long vy, C4PropList *insert_position)
 {
 	MakeAbsCoordinates(_this, x, y);
 	int32_t insert_x = x;
 	int32_t insert_y = y;
-	if (!C4Game::Active().Landscape.InsertMaterial(mat, &insert_x, &insert_y, vx, vy))
+	if (!land.InsertMaterial(mat, &insert_x, &insert_y, vx, vy))
 	{
 		return false;
 	}
@@ -458,7 +439,8 @@ static bool FnExecutePXS(C4PropList * _this, long frames, C4PropList *callback)
 {
 	for (long i = 0; i < frames; i++)
 	{
-		C4Game::Active().PXS.Execute();
+		auto &sim = C4Game::Active().Simulation;
+		sim.PXS.Execute(sim.Landscape, sim.MaterialMap, sim.Weather);
 		if (callback)
 		{
 			callback->Call(P_Timer, &C4AulParSet(i));
@@ -467,42 +449,42 @@ static bool FnExecutePXS(C4PropList * _this, long frames, C4PropList *callback)
 	return true;
 }
 
-static long FnGetMaterialCount(C4PropList * _this, long material_nr, bool real)
+static long FnGetMaterialCount(C4Simulation &sim, C4PropList * _this, long material_nr, bool real)
 {
-	if (!MatValid(material_nr))
+	if (material_nr < 0 || material_nr >= sim.MaterialMap.Num)
 	{
 		return -1;
 	}
-	if (real || !C4Game::Active().MaterialMap.Map[material_nr].MinHeightCount)
+	if (real || !sim.MaterialMap.Map[material_nr].MinHeightCount)
 	{
-		return C4Game::Active().Landscape.GetMatCount(material_nr);
+		return sim.Landscape.GetMatCount(material_nr);
 	}
 	else
 	{
-		return C4Game::Active().Landscape.GetEffectiveMatCount(material_nr);
+		return sim.Landscape.GetEffectiveMatCount(material_nr);
 	}
 }
 
-static long FnGetMaterial(C4PropList * _this, long x, long y)
+static long FnGetMaterial(C4Landscape &land, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return GBackMat(x, y);
+	return land.GetMat(x, y);
 }
 
-static long FnGetBackMaterial(C4PropList * _this, long x, long y)
+static long FnGetBackMaterial(C4Landscape &land, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return C4Game::Active().Landscape.GetBackMat(x, y);
+	return land.GetBackMat(x, y);
 }
 
-C4String *GetTextureName(int32_t texture_nr)
+static C4String *GetTextureName(C4TextureMap &textures, int32_t texture_nr)
 {
 	if (!texture_nr)
 	{
 		return nullptr;
 	}
 	// Get material-texture mapping
-	const C4TexMapEntry *texture = C4Game::Active().TextureMap.GetEntry(texture_nr);
+	const C4TexMapEntry *texture = textures.GetEntry(texture_nr);
 	if (!texture)
 	{
 		return nullptr;
@@ -511,20 +493,20 @@ C4String *GetTextureName(int32_t texture_nr)
 	return String(texture->GetTextureName());
 }
 
-static C4String *FnGetTexture(C4PropList * _this, long x, long y)
+static C4String *FnGetTexture(C4Simulation &sim, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return GetTextureName(PixCol2Tex(C4Game::Active().Landscape.GetPix(x, y)));
+	return GetTextureName(sim.TextureMap, PixCol2Tex(sim.Landscape.GetPix(x, y)));
 }
 
-static C4String *FnGetBackTexture(C4PropList * _this, long x, long y)
+static C4String *FnGetBackTexture(C4Simulation &sim, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return GetTextureName(PixCol2Tex(C4Game::Active().Landscape.GetBackPix(x, y)));
+	return GetTextureName(sim.TextureMap, PixCol2Tex(sim.Landscape.GetBackPix(x, y)));
 }
 
 // Note: Might be async in case of 16<->32 bit textures!
-static Nillable<long> FnGetAverageTextureColor(C4PropList * _this, C4String* texture)
+static Nillable<long> FnGetAverageTextureColor(C4TextureMap &textures, C4PropList * _this, C4String* texture)
 {
 	// Safety
 	if (!texture)
@@ -533,7 +515,7 @@ static Nillable<long> FnGetAverageTextureColor(C4PropList * _this, C4String* tex
 	}
 	// Check texture
 	std::string texture_name(TextUntil(texture->GetCStr(), '-'));
-	C4Texture* Tex = C4Game::Active().TextureMap.GetTexture(texture_name.c_str());
+	C4Texture* Tex = textures.GetTexture(texture_name.c_str());
 	if (!Tex)
 	{
 		return C4Void();
@@ -541,41 +523,41 @@ static Nillable<long> FnGetAverageTextureColor(C4PropList * _this, C4String* tex
 	return Tex->GetAverageColor();
 }
 
-static bool FnGBackSolid(C4PropList * _this, long x, long y)
+static bool FnGBackSolid(C4Landscape &land, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return GBackSolid(x, y);
+	return land.IsSolid(x, y);
 }
 
-static bool FnGBackSemiSolid(C4PropList * _this, long x, long y)
+static bool FnGBackSemiSolid(C4Landscape &land, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return GBackSemiSolid(x, y);
+	return land.IsSemiSolid(x, y);
 }
 
-static bool FnGBackLiquid(C4PropList * _this, long x, long y)
+static bool FnGBackLiquid(C4Landscape &land, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return GBackLiquid(x, y);
+	return DensityLiquid(land.GetDensity(x, y));
 }
 
-static bool FnGBackSky(C4PropList * _this, long x, long y)
+static bool FnGBackSky(C4Landscape &land, C4PropList * _this, long x, long y)
 {
 	MakeAbsCoordinates(_this, x, y);
-	return C4Game::Active().Landscape.GetBackPix(x, y) == 0;
+	return land.GetBackPix(x, y) == 0;
 }
 
-static long FnExtractMaterialAmount(C4PropList * _this, long x, long y, long mat, long amount, bool distant_first)
+static long FnExtractMaterialAmount(C4Landscape &land, C4PropList * _this, long x, long y, long mat, long amount, bool distant_first)
 {
 	MakeAbsCoordinates(_this, x, y);
 	long extracted = 0;
 	for (; extracted<amount; extracted++)
 	{
-		if (GBackMat(x, y) != mat)
+		if (land.GetMat(x, y) != mat)
 		{
 			return extracted;
 		}
-		if (C4Game::Active().Landscape.ExtractMaterial(x, y,distant_first) != mat)
+		if (land.ExtractMaterial(x, y, distant_first) != mat)
 		{
 			return extracted;
 		}
@@ -920,9 +902,9 @@ static C4Value FnAddMessage(C4PropList * _this, C4Value * parameters)
 	return C4VBool(true);
 }
 
-static long FnMaterial(C4PropList * _this, C4String *mat_name)
+static long FnMaterial(C4MaterialMap &materials, C4PropList * _this, C4String *mat_name)
 {
-	return C4Game::Active().MaterialMap.Get(FnStringPar(mat_name));
+	return materials.Get(FnStringPar(mat_name));
 }
 
 C4Object* FnPlaceVegetation(C4PropList * _this, C4PropList * Def, long x, long y, long wdt, long hgt, long growth, C4PropList * shape)
@@ -949,16 +931,9 @@ C4Object* FnPlaceAnimal(C4PropList * _this, C4PropList * Def)
 	return C4Game::Active().PlaceAnimal(Def? Def : _this);
 }
 
-static bool FnHostile(C4PropList * _this, long player_nr1, long player_nr2, bool check_one_way_only)
+static bool FnHostile(C4PlayerList &players, C4PropList *, long first, long second, bool one_way)
 {
-	if (check_one_way_only)
-	{
-		return C4Game::Active().Players.HostilityDeclared(player_nr1, player_nr2);
-	}
-	else
-	{
-		return !!Hostile(player_nr1, player_nr2);
-	}
+	return one_way ? players.HostilityDeclared(first, second) : players.Hostile(first, second);
 }
 
 static bool FnSetHostility(C4PropList * _this, long player_nr1, long player_nr2, bool hostile, bool silent, bool no_calls)
@@ -1295,77 +1270,77 @@ static C4Value FnGetBaseProduction(C4PropList * _this, int player_nr, C4ID id, i
 	return C4VPropList(C4Id2Def(C4Game::Active().Players.Get(player_nr)->BaseProduction.GetID( C4Game::Active().Definitions, category, index )));
 }
 
-static long FnGetWealth(C4PropList * _this, long player_nr)
+static long FnGetWealth(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr)) return 0;
-	return C4Game::Active().Players.Get(player_nr)->Wealth;
+	if (!players.Valid(player_nr)) return 0;
+	return players.Get(player_nr)->Wealth;
 }
 
-static bool FnSetWealth(C4PropList * _this, long player_nr, long value)
+static bool FnSetWealth(C4PlayerList &players, C4PropList * _this, long player_nr, long value)
 {
-	if (!ValidPlr(player_nr)) return false;
-	C4Game::Active().Players.Get(player_nr)->SetWealth(value);
+	if (!players.Valid(player_nr)) return false;
+	players.Get(player_nr)->SetWealth(value);
 	return true;
 }
 
-static long FnDoPlayerScore(C4PropList * _this, long player_nr, long change)
+static long FnDoPlayerScore(C4PlayerList &players, C4PropList * _this, long player_nr, long change)
 {
-	if (!ValidPlr(player_nr)) return false;
-	return C4Game::Active().Players.Get(player_nr)->DoScore(change);
+	if (!players.Valid(player_nr)) return false;
+	return players.Get(player_nr)->DoScore(change);
 }
 
-static long FnGetPlayerScore(C4PropList * _this, long player_nr)
+static long FnGetPlayerScore(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr)) return 0;
-	return C4Game::Active().Players.Get(player_nr)->CurrentScore;
+	if (!players.Valid(player_nr)) return 0;
+	return players.Get(player_nr)->CurrentScore;
 }
 
-static long FnGetPlayerScoreGain(C4PropList * _this, long player_nr)
+static long FnGetPlayerScoreGain(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr)) return 0;
-	return C4Game::Active().Players.Get(player_nr)->CurrentScore - C4Game::Active().Players.Get(player_nr)->InitialScore;
+	if (!players.Valid(player_nr)) return 0;
+	return players.Get(player_nr)->CurrentScore - players.Get(player_nr)->InitialScore;
 }
 
-static C4Object *FnGetHiRank(C4PropList * _this, long player_nr)
+static C4Object *FnGetHiRank(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr)) return nullptr;
-	return C4Game::Active().Players.Get(player_nr)->GetHiRankActiveCrew();
+	if (!players.Valid(player_nr)) return nullptr;
+	return players.Get(player_nr)->GetHiRankActiveCrew();
 }
 
-static C4Object *FnGetCrew(C4PropList * _this, long player_nr, long index)
+static C4Object *FnGetCrew(C4PlayerList &players, C4PropList * _this, long player_nr, long index)
 {
-	if (!ValidPlr(player_nr)) return nullptr;
-	return C4Game::Active().Players.Get(player_nr)->Crew.GetObject(index);
+	if (!players.Valid(player_nr)) return nullptr;
+	return players.Get(player_nr)->Crew.GetObject(index);
 }
 
-static long FnGetCrewCount(C4PropList * _this, long player_nr)
+static long FnGetCrewCount(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	if (!ValidPlr(player_nr)) return 0;
-	return C4Game::Active().Players.Get(player_nr)->Crew.ObjectCount();
+	if (!players.Valid(player_nr)) return 0;
+	return players.Get(player_nr)->Crew.ObjectCount();
 }
 
-static long FnGetPlayerCount(C4PropList * _this, long type)
+static long FnGetPlayerCount(C4PlayerList &players, C4PropList * _this, long type)
 {
 	if (!type)
 	{
-		return C4Game::Active().Players.GetCount();
+		return players.GetCount();
 	}
 	else
 	{
-		return C4Game::Active().Players.GetCount((C4PlayerType) type);
+		return players.GetCount((C4PlayerType) type);
 	}
 }
 
-static long FnGetPlayerByIndex(C4PropList * _this, long index, long type)
+static long FnGetPlayerByIndex(C4PlayerList &players, C4PropList * _this, long index, long type)
 {
 	C4Player *player;
 	if (type)
 	{
-		player = C4Game::Active().Players.GetByIndex(index, (C4PlayerType) type);
+		player = players.GetByIndex(index, (C4PlayerType) type);
 	}
 	else
 	{
-		player = C4Game::Active().Players.GetByIndex(index);
+		player = players.GetByIndex(index);
 	}
 	if (!player) return NO_OWNER;
 	return player->Number;
@@ -1384,7 +1359,7 @@ static long FnEliminatePlayer(C4PropList * _this, long player_nr, bool remove_di
 		// do direct removal (no fate)
 		if (C4Application::Instance().Control.isCtrlHost())
 		{
-			C4Game::Active().Players.CtrlRemove(player_nr, false);
+			C4Game::Active().Input.Add(CID_RemovePlr, std::make_unique<C4ControlRemovePlr>(player_nr, false));
 		}
 		return true;
 		}
@@ -1513,31 +1488,16 @@ static bool FnSetViewCursor(C4PropList * _this, long player_nr, C4Object *obj)
 	return true;
 }
 
-static long FnGetWind(C4PropList * _this, long x, long y, bool global)
+static long FnGetWind(C4Simulation &sim, C4PropList * _this, long x, long y, bool global)
 {
 	// global wind
 	if (global)
 	{
-		return C4Game::Active().Weather.Wind;
+		return sim.Weather.Wind;
 	}
 	// local wind
 	MakeAbsCoordinates(_this, x, y);
-	return C4Game::Active().Weather.GetWind(x, y);
-}
-
-static void FnSetWind(C4PropList * _this, long wind)
-{
-	C4Game::Active().Weather.SetWind(wind);
-}
-
-static void FnSetTemperature(C4PropList * _this, long temperature)
-{
-	C4Game::Active().Weather.SetTemperature(temperature);
-}
-
-static long FnGetTemperature(C4PropList * _this)
-{
-	return C4Game::Active().Weather.GetTemperature();
+	return sim.Weather.GetWind(sim.Landscape, x, y);
 }
 
 static void FnSetAmbientBrightness(C4PropList * _this, long brightness)
@@ -1557,74 +1517,54 @@ static long FnGetAmbientBrightness(C4PropList * _this)
 	return static_cast<long>(C4Game::Active().Landscape.GetFoW()->Ambient.GetBrightness() * 100. + 0.5);
 }
 
-static void FnSetSeason(C4PropList * _this, long season)
+static bool FnLandscapeWrapX(C4Landscape &landscape, C4PropList *)
 {
-	C4Game::Active().Weather.SetSeason(season);
+	return landscape.XAxis.period != 0;
 }
 
-static long FnGetSeason(C4PropList * _this)
+static long FnNormalizeX(C4Landscape &landscape, C4PropList *, int32_t pos)
 {
-	return C4Game::Active().Weather.GetSeason();
+	return landscape.XAxis.Normalize(pos);
 }
 
-static void FnSetClimate(C4PropList * _this, long climate)
+static long FnWorldDeltaX(C4Landscape &landscape, C4PropList *, int32_t from, int32_t to)
 {
-	C4Game::Active().Weather.SetClimate(climate);
+	return landscape.XAxis.Delta(from, to);
 }
 
-static long FnGetClimate(C4PropList * _this)
+static bool FnLandscapeWrapY(C4Landscape &landscape, C4PropList *)
 {
-	return C4Game::Active().Weather.GetClimate();
+	return landscape.YAxis.period != 0;
 }
 
-static bool FnLandscapeWrapX(C4PropList *)
+static long FnNormalizeY(C4Landscape &landscape, C4PropList *, int32_t pos)
 {
-	return C4Landscape::Active().XAxis.period != 0;
+	return landscape.YAxis.Normalize(pos);
 }
 
-static long FnNormalizeX(C4PropList *, int32_t pos)
+static long FnWorldDeltaY(C4Landscape &landscape, C4PropList *, int32_t from, int32_t to)
 {
-	return C4Landscape::Active().XAxis.Normalize(pos);
+	return landscape.YAxis.Delta(from, to);
 }
 
-static long FnWorldDeltaX(C4PropList *, int32_t from, int32_t to)
+static long FnWorldDistance(C4Landscape &landscape, C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2)
 {
-	return C4Landscape::Active().XAxis.Delta(from, to);
+	return landscape.WorldDistance(x, y, x2, y2);
 }
 
-static bool FnLandscapeWrapY(C4PropList *)
+static long FnWorldAngle(C4Landscape &landscape, C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t prec)
 {
-	return C4Landscape::Active().YAxis.period != 0;
+	return Angle(0, 0, landscape.XAxis.Delta(x, x2), landscape.YAxis.Delta(y, y2), prec ? prec : 1);
 }
 
-static long FnNormalizeY(C4PropList *, int32_t pos)
+static long FnLandscapeWidth(C4Landscape &landscape, C4PropList * _this)
 {
-	return C4Landscape::Active().YAxis.Normalize(pos);
+	return landscape.GetWidth();
 }
 
-static long FnWorldDeltaY(C4PropList *, int32_t from, int32_t to)
+static long FnLandscapeHeight(C4Landscape &landscape, C4PropList * _this)
 {
-	return C4Landscape::Active().YAxis.Delta(from, to);
-}
-
-static long FnWorldDistance(C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2)
-{
-	return C4Landscape::Active().WorldDistance(x, y, x2, y2);
-}
-
-static long FnWorldAngle(C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t prec)
-{
-	return Angle(0, 0, C4Landscape::Active().XAxis.Delta(x, x2), C4Landscape::Active().YAxis.Delta(y, y2), prec ? prec : 1);
-}
-
-static long FnLandscapeWidth(C4PropList * _this)
-{
-	return C4Game::Active().Landscape.GetWidth();
-}
-
-static long FnLandscapeHeight(C4PropList * _this)
-{
-	return C4Game::Active().Landscape.GetHeight();
+	return landscape.GetHeight();
 }
 
 static void FnShakeFree(C4PropList * _this, long x, long y, long radius)
@@ -1647,16 +1587,16 @@ static void FnClearFreeRect(C4PropList * _this, long x, long y, long wdt, long h
 	C4Game::Active().Landscape.ClearFreeRect(x, y, wdt, hgt);
 }
 
-static bool FnPathFree(C4PropList * _this, long x1, long y1, long x2, long y2)
+static bool FnPathFree(C4Landscape &land, C4PropList * _this, long x1, long y1, long x2, long y2)
 {
-	return !!PathFree(x1, y1, x2, y2);
+	return PathFree(land, x1, y1, x2, y2);
 }
 
 // undocumented!
-static C4ValueArray* FnPathFree2(C4PropList * _this, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+static C4ValueArray* FnPathFree2(C4Landscape &land, C4PropList * _this, int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
 	int32_t x = -1, y = -1;
-	if (!PathFree(x1, y1, x2, y2, &x, &y))
+	if (!PathFree(land, x1, y1, x2, y2, &x, &y))
 	{
 		C4ValueArray *array = new C4ValueArray(2);
 		array->SetItem(0, C4VInt(x));
@@ -1666,9 +1606,9 @@ static C4ValueArray* FnPathFree2(C4PropList * _this, int32_t x1, int32_t y1, int
 	return nullptr;
 }
 
-C4Object* FnObject(C4PropList * _this, long iNumber)
+static C4Object* FnObject(C4GameObjects &objects, C4PropList * _this, long iNumber)
 {
-	return C4Game::Active().Objects.SafeObjectPointer(iNumber);
+	return objects.SafeObjectPointer(iNumber);
 	// See FnObjectNumber
 }
 
@@ -2066,12 +2006,12 @@ static C4Value FnGetPlayerInfoCoreVal(C4PropList * _this, C4String * strEntry, C
 			iEntryNr, *pPlayerInfoCore);
 }
 
-static C4Value FnGetMaterialVal(C4PropList * _this, C4String * strEntry,  C4String* strSection, int iMat, int iEntryNr)
+static C4Value FnGetMaterialVal(C4MaterialMap &materials, C4PropList * _this, C4String * strEntry,  C4String* strSection, int iMat, int iEntryNr)
 {
-	if (iMat < 0 || iMat >= C4Game::Active().MaterialMap.Num) return C4Value();
+	if (iMat < 0 || iMat >= materials.Num) return C4Value();
 
 	// get material
-	C4Material *pMaterial = &C4Game::Active().MaterialMap.Map[iMat];
+	C4Material *pMaterial = &materials.Map[iMat];
 
 	// get plr info core
 	C4MaterialCore* pMaterialCore = static_cast<C4MaterialCore*>(pMaterial);
@@ -2080,12 +2020,12 @@ static C4Value FnGetMaterialVal(C4PropList * _this, C4String * strEntry,  C4Stri
 	return GetValByStdCompiler(FnStringPar(strEntry), strSection ? strSection->GetCStr() : nullptr, iEntryNr, *pMaterialCore);
 }
 
-static C4String *FnMaterialName(C4PropList * _this, long iMat)
+static C4String *FnMaterialName(C4MaterialMap &materials, C4PropList * _this, long iMat)
 {
 	// mat valid?
-	if (!MatValid(iMat)) return nullptr;
+	if (iMat < 0 || iMat >= materials.Num) return nullptr;
 	// return mat name
-	return String(C4Game::Active().MaterialMap.Map[iMat].Name.c_str());
+	return String(materials.Map[iMat].Name.c_str());
 }
 
 static bool FnSetSky(C4PropList * _this, C4String * name)
@@ -2394,24 +2334,13 @@ static bool FnSetSkyParallax(C4PropList * _this, Nillable<long> iMode, Nillable<
 	return true;
 }
 
-static long FnReloadDef(C4PropList * _this, C4ID idDef, long iReloadWhat)
+// Keep the legacy flags argument for scripts. Reload always replaces the full definition.
+static long FnReloadDef(C4PropList *_this, C4ID id, long)
 {
-	// get def
-	C4Def *pDef=nullptr;
-	if (!idDef)
-	{
-		// no def given: local def
-		if (Object(_this)) pDef=Object(_this)->Def;
-	}
-	else
-		// def by ID
-		pDef=C4Game::Active().Definitions.ID2Def(idDef);
-	// safety
-	if (!pDef) return false;
-	// reload everything if nothing has been specified
-	if (!iReloadWhat) iReloadWhat=C4D_Load_RX;
-	// perform reload
-	return C4Game::Active().ReloadDef(pDef->id);
+	auto &game = C4Game::Active();
+	auto *obj = Object(_this);
+	auto *def = id ? game.Definitions.ID2Def(id) : obj ? obj->Def : nullptr;
+	return def && game.ReloadDef(def->id);
 }
 
 static long FnReloadParticle(C4PropList * _this, C4String *szParticleName)
@@ -2447,41 +2376,21 @@ static bool FnRemoveShader(C4PropList * _this, long id)
 }
 
 // undocumented!
-static long FnFrameCounter(C4PropList * _this) { return C4Game::Active().FrameCounter; }
 
-struct PathInfo
+static Nillable<long> FnGetPathLength(C4Simulation &sim, C4PropList *, long x, long y, long toX, long toY, long level)
 {
-	long ilx, ily;
-	long ilen;
-};
-
-struct SumPathLength
-{
-	explicit SumPathLength(PathInfo *info) : pPathInfo(info) {}
-	bool operator()(int32_t iX, int32_t iY, C4Object *TransferTarget)
+	long length = 0;
+	auto waypoint = [&](int32_t nextX, int32_t nextY, C4Object *)
 	{
-		pPathInfo->ilen += C4Landscape::Active().WorldDistance(pPathInfo->ilx, pPathInfo->ily, iX, iY);
-		pPathInfo->ilx = iX;
-		pPathInfo->ily = iY;
+		length += sim.Landscape.WorldDistance(x, y, nextX, nextY);
+		x = nextX;
+		y = nextY;
 		return true;
-	}
-
-private:
-	PathInfo *pPathInfo;
-};
-
-static Nillable<long> FnGetPathLength(C4PropList * _this, long iFromX, long iFromY, long iToX, long iToY, long iLevel)
-{
-	PathInfo PathInfo;
-	PathInfo.ilx = iFromX;
-	PathInfo.ily = iFromY;
-	PathInfo.ilen = 0;
-	if (!iLevel)
-		iLevel = 1;
-	C4Game::Active().PathFinder.SetLevel(iLevel);
-	if (!C4Game::Active().PathFinder.Find(iFromX, iFromY, iToX, iToY, SumPathLength(&PathInfo)))
-		return C4Void();
-	return PathInfo.ilen + C4Landscape::Active().WorldDistance(PathInfo.ilx, PathInfo.ily, iToX, iToY);
+	};
+	auto &finder = sim.Objects.PathFinder;
+	finder.SetLevel(level ? level : 1);
+	if (!finder.Find(x, y, toX, toY, waypoint)) return C4Void();
+	return length + sim.Landscape.WorldDistance(x, y, toX, toY);
 }
 
 // undocumented!
@@ -2558,9 +2467,7 @@ static bool FnSetGameSpeed(C4PropList * _this, long iSpeed)
 	return true;
 }
 
-bool SimFlight(C4Real &x, C4Real &y, C4Real &xdir, C4Real &ydir, int32_t iDensityMin, int32_t iDensityMax, int32_t &iIter);
-
-static C4ValueArray* FnSimFlight(C4PropList * _this, int X, int Y, Nillable<int> pvrXDir, Nillable<int> pvrYDir, Nillable<int> pviDensityMin, Nillable<int> pviDensityMax, Nillable<int> pviIter, int precision)
+static C4ValueArray* FnSimFlight(C4Landscape &land, C4PropList * _this, int X, int Y, Nillable<int> pvrXDir, Nillable<int> pvrYDir, Nillable<int> pviDensityMin, Nillable<int> pviDensityMax, Nillable<int> pviIter, int precision)
 {
 	if (!precision) precision = 10;
 	// check and set parameters
@@ -2577,7 +2484,7 @@ static C4ValueArray* FnSimFlight(C4PropList * _this, int X, int Y, Nillable<int>
 		xdir = itofix(XDir, precision), ydir = itofix(YDir, precision);
 
 	// simulate
-	if (!SimFlight(x, y, xdir, ydir, iDensityMin, iDensityMax, iIter))
+	if (!SimFlight(land, x, y, xdir, ydir, iDensityMin, iDensityMax, iIter))
 	{
 		iIter *= -1;
 	}
@@ -2628,24 +2535,15 @@ static bool FnSetPreSend(C4PropList * _this, long iToVal, C4String *pNewName)
 	return true;
 }
 
-static long FnGetPlayerID(C4PropList * _this, long player_nr)
+static long FnGetPlayerID(C4PlayerList &players, C4PropList * _this, long player_nr)
 {
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
+	C4Player *player = players.Get(player_nr);
 	return player ? player->ID : 0;
 }
 
-static long FnGetPlayerTeam(C4PropList * _this, long player_nr)
+static long FnGetPlayerTeam(C4PlayerList &players, C4PropList *, long number)
 {
-	// get player
-	C4Player *player = C4Game::Active().Players.Get(player_nr);
-	if (!player) return 0;
-	// search team containing this player
-	C4Team *pTeam = C4Game::Active().Teams.GetTeamByPlayerID(player->ID);
-	if (pTeam) return pTeam->GetID();
-	// special value of -1 indicating that the team is still to be chosen
-	if (player->IsChosingTeam()) return -1;
-	// No team.
-	return 0;
+	return players.GetPlayerTeam(number);
 }
 
 static bool FnSetPlayerTeam(C4PropList * _this, long player_nr, long idNewTeam, bool fNoCalls)
@@ -3123,16 +3021,16 @@ static long FnGetPXSCount(C4PropList * _this, Nillable<long> iMaterial, Nillable
 	{
 		// Search everywhere
 		// All materials everywhere
-		if (iMaterial.IsNil() || iMaterial == MNone) return C4Game::Active().PXS.GetCount();
+		if (iMaterial.IsNil() || iMaterial == MNone) return C4Game::Active().Simulation.PXS.GetCount();
 		// Specific material everywhere
-		return C4Game::Active().PXS.GetCount(iMaterial);
+		return C4Game::Active().Simulation.PXS.GetCount(iMaterial);
 	}
 	else
 	{
 		// Material in area; offset by caller
 		int32_t x = iX0, y = iY0;
 		MakeAbsCoordinates(_this, x, y);
-		return C4Game::Active().PXS.GetCount(iMaterial.IsNil() ? MNone : static_cast<int32_t>(iMaterial), x, y, iWdt, iHgt);
+		return C4Game::Active().Simulation.PXS.GetCount(iMaterial.IsNil() ? MNone : static_cast<int32_t>(iMaterial), x, y, iWdt, iHgt);
 	}
 }
 
@@ -3145,7 +3043,7 @@ static C4String *FnGetTranslatedString(C4PropList * _this, const C4Value & strin
 extern C4ScriptConstDef C4ScriptGameConstMap[];
 extern C4ScriptFnDef C4ScriptGameFnMap[];
 
-void InitGameFunctionMap(C4AulScriptEngine *pEngine)
+static void RegisterGameConstants(C4AulScriptEngine *pEngine)
 {
 	// add all def constants (all Int)
 	for (C4ScriptConstDef *pCDef = &C4ScriptGameConstMap[0]; pCDef->Identifier; pCDef++)
@@ -3153,7 +3051,92 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 		assert(pCDef->ValType == C4V_Int); // only int supported currently
 		pEngine->RegisterGlobalConstant(pCDef->Identifier, C4VInt(pCDef->Data));
 	}
+}
+
+static void RegisterParticleProviders(C4PropListStatic *p)
+{
+#define F(f) ::AddFunc(p, #f, Fn##f)
+	F(PV_Linear);
+	F(PV_Random);
+	F(PV_Direction);
+	F(PV_Step);
+	F(PV_Speed);
+	F(PV_Wind);
+	F(PV_Gravity);
+	F(PV_Sin);
+	F(PV_Cos);
+	F(PC_Die);
+	F(PC_Bounce);
+	F(PC_Stop);
+#undef F
+}
+
+// Only expose natives that can run with no game or application.
+void InitSimulationFunctionMap(C4Simulation &simulation)
+{
+	auto scope = simulation.Scripts.Activate();
+	RegisterGameConstants(&simulation.Scripts);
+	auto *p = simulation.Scripts.GetPropList();
+	InitSimulationObjectFunctions(simulation);
+	AddBoundFunc(p, "GetCrew", simulation.Players, FnGetCrew);
+	AddBoundFunc(p, "GetCrewCount", simulation.Players, FnGetCrewCount);
+	AddBoundFunc(p, "GetMaterialVal", simulation.MaterialMap, FnGetMaterialVal);
+	AddBoundFunc(p, "GetTexture", simulation, FnGetTexture);
+	AddBoundFunc(p, "GetAverageTextureColor", simulation.TextureMap, FnGetAverageTextureColor);
+	RegisterParticleProviders(p);
+	for (auto *def = C4ScriptGameFnMap; def->Identifier; ++def)
+		if (std::string_view(def->Identifier) == "PV_KeyFrames") new C4AulDefFunc(p, def);
+
+	// There are no viewports or audio devices in a standalone world.
+	AddFunc(p, "Sound", +[](C4PropList *, C4String *, bool, Nillable<long>, Nillable<long>, long, long, long, C4PropList *)
+	{
+		return true;
+	});
+	static C4ScriptFnDef message{"Message", true, C4V_Bool, {C4V_String, C4V_Any, C4V_Any, C4V_Any,
+		C4V_Any, C4V_Any, C4V_Any, C4V_Any, C4V_Any, C4V_Any},
+		[](C4PropList *self, C4Value *args) { return C4VBool(Object(self) && args[0].getStr()); }};
+	new C4AulDefFunc(p, &message);
+	AddBoundFunc(p, "InsertMaterial", simulation.Landscape, FnInsertMaterial);
+	AddBoundFunc(p, "GBackSemiSolid", simulation.Landscape, FnGBackSemiSolid);
+	AddBoundFunc(p, "GBackLiquid", simulation.Landscape, FnGBackLiquid);
+	AddBoundFunc(p, "GBackSky", simulation.Landscape, FnGBackSky);
+	AddFunc(p, "GetDefCoreVal", FnGetDefCoreVal);
+#ifdef USE_CONSOLE
+	AddFunc(p, "CreateParticle", FnCreateParticle);
+#endif
+	AddBoundFunc(p, "GetPathLength", simulation, FnGetPathLength);
+	RegisterObjectSearch(simulation);
+	AddBoundFunc(p, "GetPlayerCount", simulation.Players, FnGetPlayerCount);
+	AddBoundFunc(p, "GetPlayerByIndex", simulation.Players, FnGetPlayerByIndex);
+	AddBoundFunc(p, "GetPlayerTeam", simulation.Players, FnGetPlayerTeam);
+	AddBoundFunc(p, "Hostile", simulation.Players, FnHostile);
+	AddBoundFunc(p, "GBackSolid", simulation.Landscape, FnGBackSolid);
+	AddBoundFunc(p, "GetMaterial", simulation.Landscape, FnGetMaterial);
+	AddBoundFunc(p, "PathFree2", simulation.Landscape, FnPathFree2);
+	AddBoundFunc(p, "PathFree", simulation.Landscape, FnPathFree);
+	AddFunc(p, "GetX", FnGetX);
+	AddFunc(p, "GetY", FnGetY);
+	AddBoundFunc(p, "CreateObject", simulation, FnCreateObject<true, true>);
+	AddBoundFunc(p, "CreateObjectAbove", simulation, FnCreateObject<false, true>);
+	AddBoundFunc(p, "LandscapeWidth", simulation.Landscape, FnLandscapeWidth);
+	AddBoundFunc(p, "LandscapeHeight", simulation.Landscape, FnLandscapeHeight);
+	AddBoundFunc(p, "LandscapeWrapX", simulation.Landscape, FnLandscapeWrapX);
+	AddBoundFunc(p, "LandscapeWrapY", simulation.Landscape, FnLandscapeWrapY);
+	AddBoundFunc(p, "GetGravity", simulation.Landscape, FnGetGravity);
+	AddBoundFunc(p, "SetGravity", simulation.Landscape, FnSetGravity);
+	AddBoundFunc(p, "GetWind", simulation, FnGetWind);
+	AddBoundFunc(p, "Material", simulation.MaterialMap, FnMaterial);
+	AddBoundFunc(p, "GetMaterialCount", simulation, FnGetMaterialCount);
+	AddBoundFunc(p, "MaterialName", simulation.MaterialMap, FnMaterialName);
+}
+
+void InitGameFunctionMap(C4Simulation &simulation)
+{
+	auto *pEngine = &simulation.Scripts;
+	auto scope = pEngine->Activate();
+	RegisterGameConstants(pEngine);
 	C4PropListStatic * p = pEngine->GetPropList();
+	RegisterObjectSearch(simulation);
 	// add all def script funcs
 	for (C4ScriptFnDef *pDef = &C4ScriptGameFnMap[0]; pDef->Identifier; pDef++)
 		new C4AulDefFunc(p, pDef);
@@ -3162,12 +3145,12 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetY);
 	F(GetDefinition);
 	F(GetDefinitionGroupPath);
-	F(GetPlayerName);
-	F(GetPlayerType);
-	F(GetPlayerColor);
+	AddBoundFunc(p, "GetPlayerName", simulation.Players, FnGetPlayerName);
+	AddBoundFunc(p, "GetPlayerType", simulation.Players, FnGetPlayerType);
+	AddBoundFunc(p, "GetPlayerColor", simulation.Players, FnGetPlayerColor);
 	F(GetPlrClonkSkin);
-	F(CreateObject);
-	F(CreateObjectAbove);
+	AddBoundFunc(p, "CreateObject", simulation, FnCreateObject<true, false>);
+	AddBoundFunc(p, "CreateObjectAbove", simulation, FnCreateObject<false, false>);
 	F(CreateConstruction);
 	F(FindConstructionSite);
 	F(CheckConstructionSite);
@@ -3183,29 +3166,27 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetPlrViewMode);
 	F(ResetCursorView);
 	F(GetPlrView);
-	F(GetWealth);
-	F(SetWealth);
-	F(DoPlayerScore);
-	F(GetPlayerScore);
-	F(GetPlayerScoreGain);
-	F(GetWind);
-	F(SetWind);
-	F(GetTemperature);
-	F(SetTemperature);
+	AddBoundFunc(p, "GetWealth", simulation.Players, FnGetWealth);
+	AddBoundFunc(p, "SetWealth", simulation.Players, FnSetWealth);
+	AddBoundFunc(p, "DoPlayerScore", simulation.Players, FnDoPlayerScore);
+	AddBoundFunc(p, "GetPlayerScore", simulation.Players, FnGetPlayerScore);
+	AddBoundFunc(p, "GetPlayerScoreGain", simulation.Players, FnGetPlayerScoreGain);
+	AddBoundFunc(p, "GetWind", simulation, FnGetWind);
+	InitSimulationFunctions(*pEngine, simulation.Clock, simulation.Weather, [](C4Weather &weather) { weather.SetSeasonGamma(); });
 	F(ShakeFree);
 	F(DigFree);
 	F(DigFreeRect);
 	F(ClearFreeRect);
-	F(Hostile);
+	AddBoundFunc(p, "Hostile", simulation.Players, FnHostile);
 	F(SetHostility);
 	F(PlaceVegetation);
 	F(PlaceAnimal);
 	F(GameOver);
-	F(GetHiRank);
-	F(GetCrew);
-	F(GetCrewCount);
-	F(GetPlayerCount);
-	F(GetPlayerByIndex);
+	AddBoundFunc(p, "GetHiRank", simulation.Players, FnGetHiRank);
+	AddBoundFunc(p, "GetCrew", simulation.Players, FnGetCrew);
+	AddBoundFunc(p, "GetCrewCount", simulation.Players, FnGetCrewCount);
+	AddBoundFunc(p, "GetPlayerCount", simulation.Players, FnGetPlayerCount);
+	AddBoundFunc(p, "GetPlayerByIndex", simulation.Players, FnGetPlayerByIndex);
 	F(EliminatePlayer);
 	F(SurrenderPlayer);
 	F(GetLeagueScore);
@@ -3217,37 +3198,33 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetViewCursor);
 	F(SetCursor);
 	F(SetViewCursor);
-	F(GetMaterial);
-	F(GetBackMaterial);
-	F(GetTexture);
-	F(GetBackTexture);
-	F(GetAverageTextureColor);
-	F(GetMaterialCount);
-	F(GBackSolid);
-	F(GBackSemiSolid);
-	F(GBackLiquid);
-	F(GBackSky);
-	F(Material);
+	AddBoundFunc(p, "GetMaterial", simulation.Landscape, FnGetMaterial);
+	AddBoundFunc(p, "GetBackMaterial", simulation.Landscape, FnGetBackMaterial);
+	AddBoundFunc(p, "GetTexture", simulation, FnGetTexture);
+	AddBoundFunc(p, "GetBackTexture", simulation, FnGetBackTexture);
+	AddBoundFunc(p, "GetAverageTextureColor", simulation.TextureMap, FnGetAverageTextureColor);
+	AddBoundFunc(p, "GetMaterialCount", simulation, FnGetMaterialCount);
+	AddBoundFunc(p, "GBackSolid", simulation.Landscape, FnGBackSolid);
+	AddBoundFunc(p, "GBackSemiSolid", simulation.Landscape, FnGBackSemiSolid);
+	AddBoundFunc(p, "GBackLiquid", simulation.Landscape, FnGBackLiquid);
+	AddBoundFunc(p, "GBackSky", simulation.Landscape, FnGBackSky);
+	AddBoundFunc(p, "Material", simulation.MaterialMap, FnMaterial);
 	F(BlastFree);
-	F(InsertMaterial);
+	AddBoundFunc(p, "InsertMaterial", simulation.Landscape, FnInsertMaterial);
 	F(CanInsertMaterial);
 	F(ExecutePXS);
-	F(LandscapeWrapX);
-	F(NormalizeX);
-	F(WorldDeltaX);
-	F(LandscapeWrapY);
-	F(NormalizeY);
-	F(WorldDeltaY);
-	F(WorldDistance);
-	F(WorldAngle);
-	F(LandscapeWidth);
-	F(LandscapeHeight);
+	AddBoundFunc(p, "LandscapeWrapX", simulation.Landscape, FnLandscapeWrapX);
+	AddBoundFunc(p, "NormalizeX", simulation.Landscape, FnNormalizeX);
+	AddBoundFunc(p, "WorldDeltaX", simulation.Landscape, FnWorldDeltaX);
+	AddBoundFunc(p, "LandscapeWrapY", simulation.Landscape, FnLandscapeWrapY);
+	AddBoundFunc(p, "NormalizeY", simulation.Landscape, FnNormalizeY);
+	AddBoundFunc(p, "WorldDeltaY", simulation.Landscape, FnWorldDeltaY);
+	AddBoundFunc(p, "WorldDistance", simulation.Landscape, FnWorldDistance);
+	AddBoundFunc(p, "WorldAngle", simulation.Landscape, FnWorldAngle);
+	AddBoundFunc(p, "LandscapeWidth", simulation.Landscape, FnLandscapeWidth);
+	AddBoundFunc(p, "LandscapeHeight", simulation.Landscape, FnLandscapeHeight);
 	F(SetAmbientBrightness);
 	F(GetAmbientBrightness);
-	F(SetSeason);
-	F(GetSeason);
-	F(SetClimate);
-	F(GetClimate);
 	F(SetPlayerZoomByViewRange);
 	F(GetPlayerZoomLimits);
 	F(SetPlayerZoom);
@@ -3263,10 +3240,10 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	::AddFunc(p, "AbortMessageBoard", FnAbortMessageBoard, false);
 	F(SetFoW);
 	F(SetMaxPlayer);
-	F(Object);
+	AddBoundFunc(p, "Object", simulation.Objects, FnObject);
 	F(GetTime);
 	F(GetScenarioAccess);
-	F(MaterialName);
+	AddBoundFunc(p, "MaterialName", simulation.MaterialMap, FnMaterialName);
 	F(DrawMap);
 	F(DrawDefMap);
 	F(CreateParticle);
@@ -3283,21 +3260,20 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(ResetGamma);
 	F(AddFragmentShader);
 	F(RemoveShader);
-	F(FrameCounter);
 	F(DrawMaterialQuad);
 	F(SetFilmView);
 	F(AddMsgBoardCmd);
 	::AddFunc(p, "SetGameSpeed", FnSetGameSpeed, false);
 	::AddFunc(p, "DrawMatChunks", FnDrawMatChunks, false);
-	F(GetPathLength);
+	AddBoundFunc(p, "GetPathLength", simulation, FnGetPathLength);
 	F(SetTextureIndex);
 	F(RemoveUnusedTexMapEntries);
-	F(SimFlight);
+	AddBoundFunc(p, "SimFlight", simulation.Landscape, FnSimFlight);
 	F(LoadScenarioSection);
 	F(SetViewOffset);
 	::AddFunc(p, "SetPreSend", FnSetPreSend, false);
-	F(GetPlayerID);
-	F(GetPlayerTeam);
+	AddBoundFunc(p, "GetPlayerID", simulation.Players, FnGetPlayerID);
+	AddBoundFunc(p, "GetPlayerTeam", simulation.Players, FnGetPlayerTeam);
 	F(SetPlayerTeam);
 	F(GetScriptPlayerExtraID);
 	F(GetTeamConfig);
@@ -3313,15 +3289,15 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(SortScoreboard);
 	F(AddEvaluationData);
 	F(HideSettlementScoreInEvaluation);
-	F(ExtractMaterialAmount);
+	AddBoundFunc(p, "ExtractMaterialAmount", simulation.Landscape, FnExtractMaterialAmount);
 	F(CustomMessage);
 	F(GuiOpen);
 	F(GuiUpdateTag);
 	F(GuiClose);
 	F(GuiUpdate);
 	::AddFunc(p, "PauseGame", FnPauseGame, false);
-	F(PathFree);
-	F(PathFree2);
+	AddBoundFunc(p, "PathFree", simulation.Landscape, FnPathFree);
+	AddBoundFunc(p, "PathFree2", simulation.Landscape, FnPathFree2);
 	F(SetNextScenario);
 	F(GetPlayerControlState);
 	F(SetPlayerControlEnabled);
@@ -3343,25 +3319,13 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetScenarioVal);
 	F(GetPlayerVal);
 	F(GetPlayerInfoCoreVal);
-	F(GetMaterialVal);
+	AddBoundFunc(p, "GetMaterialVal", simulation.MaterialMap, FnGetMaterialVal);
 	F(SetPlrExtraData);
 	F(GetPlrExtraData);
-	F(PV_Linear);
-	F(PV_Random);
-	F(PV_Direction);
-	F(PV_Step);
-	F(PV_Speed);
-	F(PV_Wind);
-	F(PV_Gravity);
-	// F(PV_KeyFrames); added below
-	F(PV_Sin);
-	F(PV_Cos);
-	F(PC_Die);
-	F(PC_Bounce);
-	F(PC_Stop);
+	RegisterParticleProviders(p);
 	F(IncinerateLandscape);
-	F(GetGravity);
-	F(SetGravity);
+	AddBoundFunc(p, "GetGravity", simulation.Landscape, FnGetGravity);
+	AddBoundFunc(p, "SetGravity", simulation.Landscape, FnSetGravity);
 	F(GetTranslatedString);
 #undef F
 }
@@ -3474,9 +3438,9 @@ C4ScriptConstDef C4ScriptGameConstMap[]=
 	{ "ATTACH_MoveRelative"       ,C4V_Int,      C4ATTACH_MoveRelative },
 
 	// sound modifier type
-	{ "C4SMT_Reverb"              ,C4V_Int,      C4SoundModifier::C4SMT_Reverb },
-	{ "C4SMT_Echo"                ,C4V_Int,      C4SoundModifier::C4SMT_Echo },
-	{ "C4SMT_Equalizer"           ,C4V_Int,      C4SoundModifier::C4SMT_Equalizer },
+	{ "C4SMT_Reverb"              ,C4V_Int,      C4SoundModifierList::C4SMT_Reverb },
+	{ "C4SMT_Echo"                ,C4V_Int,      C4SoundModifierList::C4SMT_Echo },
+	{ "C4SMT_Equalizer"           ,C4V_Int,      C4SoundModifierList::C4SMT_Equalizer },
 
 	{ "GUI_SetTag"               ,C4V_Int,      C4ScriptGuiWindowActionID::SetTag },
 	{ "GUI_Call"                 ,C4V_Int,      C4ScriptGuiWindowActionID::Call },
@@ -3506,9 +3470,6 @@ C4ScriptConstDef C4ScriptGameConstMap[]=
 
 C4ScriptFnDef C4ScriptGameFnMap[]=
 {
-	{ "FindObject",    true, C4V_Object, { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnFindObject    },
-	{ "FindObjects",   true, C4V_Array,  { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnFindObjects   },
-	{ "ObjectCount",   true, C4V_Int,    { C4V_Array   ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnObjectCount   },
 	{ "GameCallEx",    true, C4V_Any,    { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnGameCallEx    },
 	{ "PlayerMessage", true, C4V_Int,    { C4V_Int     ,C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnPlayerMessage },
 	{ "Message",       true, C4V_Bool,   { C4V_String  ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any     ,C4V_Any    ,C4V_Any    ,C4V_Any    ,C4V_Any}, FnMessage       },

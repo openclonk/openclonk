@@ -108,9 +108,9 @@ public:
 	bool LoadFromLocalFile(const char *szFilename); // load data from local file
 	bool SetAsScriptPlayer(const char *szName, uint32_t dwColor, uint32_t dwFlags, C4ID idExtra); // set as a script (AI) player
 
-	void SetJoined(int32_t iNumber); // mark as joined in current game frame
+	void SetJoined(int32_t iNumber, int32_t frame); // mark as joined in current game frame
 	void SetJoinIssued() { dwFlags |= PIF_JoinIssued; }        // mark as joined
-	void SetRemoved();              // mark as removed in current game frame - always marks as previously joined, too
+	void SetRemoved(int32_t frame);              // mark as removed in current game frame - always marks as previously joined, too
 	void SetID(int32_t iToID) { iID = iToID; }              // set player info ID
 	void SetColor(uint32_t dwUseClr) { dwColor = dwUseClr; } // set color to be used
 	void SetOriginalColor(uint32_t dwUseClr) { dwOriginalColor = dwUseClr; } // set color the player wishes to have
@@ -319,7 +319,7 @@ public:
 	bool DoPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate);
 
 	// performs a local player join for the given player file(s)
-	bool DoLocalNonNetworkPlayerJoin(const char *szPlayerFile);
+	bool JoinLocalPlayer(const char *szPlayerFile);
 	bool DoLocalNonNetworkPlayerInfoUpdate(C4ClientPlayerInfos *pUpdate);
 
 	// sets any unset IDs (host/standalone only); also removes players that would exceed the maximum player limit
@@ -338,6 +338,8 @@ public:
 	// the pointer to the info structure as it is valid in the list is returned
 	// when infos are added, unset IDs will automatically be assigned (should happen for host only!)
 	C4ClientPlayerInfos *AddInfo(std::unique_ptr<C4ClientPlayerInfos> pNewClientInfo);
+	// Merge a prepared packet after player IDs and teams have been assigned.
+	C4ClientPlayerInfos *MergeInfo(std::unique_ptr<C4ClientPlayerInfos> pNewClientInfo);
 
 	// resolve any color conflicts in self AND given (optional) packet. Sets Updated-flags.
 	void ResolvePlayerAttributeConflicts(C4ClientPlayerInfos *pSecPacket);

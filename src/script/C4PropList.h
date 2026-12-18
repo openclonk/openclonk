@@ -321,6 +321,33 @@ public:
 
 void CompileNewFunc(C4PropList *&pStruct, StdCompiler *pComp, C4ValueNumbers *rPar);
 
+// One number space per script engine, shared by objects, effects and map layers.
+// The registry outlives its entries and does not own them.
+class C4NumberedPropLists
+{
+public:
+	C4NumberedPropLists() = default;
+	C4NumberedPropLists(const C4NumberedPropLists &) = delete;
+	C4NumberedPropLists &operator=(const C4NumberedPropLists &) = delete;
+
+	C4PropList *GetByNumber(int32_t number) const;
+	bool CheckPropList(C4PropList *entry) const;
+	void SetEnumerationIndex(int32_t maxNumber);
+	int32_t GetEnumerationIndex() const { return EnumerationIndex; }
+	void ResetEnumerationIndex();
+	void ShelveNumberedPropLists();
+	void UnshelveNumberedPropLists();
+	void ClearShelve();
+	void ClearNumberedPropLists();
+
+private:
+	friend class C4PropListNumbered;
+	friend class C4Game; // serialize ObjectEnumerationIndex
+	C4Set<C4PropListNumbered *> PropLists;
+	std::vector<C4PropListNumbered *> ShelvedPropLists;
+	int32_t EnumerationIndex = 0;
+};
+
 // Proplists that are created during a game and get saved in a savegame
 // Examples: Objects, Effects
 class C4PropListNumbered: public C4PropList
@@ -332,25 +359,15 @@ public:
 	C4PropListNumbered * GetPropListNumbered() override;
 	bool IsNumbered() const override { return true; }
 
-	static C4PropList * GetByNumber(int32_t iNumber); // pointer by number
-	static bool CheckPropList(C4PropList *); // sanity check: true when the proplist is in the list and not a stale pointer
-	static void SetEnumerationIndex(int32_t iMaxObjectNumber);
-	static int32_t GetEnumerationIndex() { return EnumerationIndex; }
-	static void ResetEnumerationIndex();
-	static void ShelveNumberedPropLists(); // unnumber all proplists and put them on the shelve. To be used on remaining objects before a savegame load.
-	static void UnshelveNumberedPropLists(); // re-insert shelved proplists into main list
-	static void ClearShelve();
-	static void ClearNumberedPropLists(); // empty all properties in numbered prop lists. Used on game clear to ensure prop lists with circular references get cleared.
 protected:
-	C4PropListNumbered(C4PropList * prototype = nullptr);
-	void AcquireNumber(); // acquire a number and add to internal list
-	void ClearNumber(); // clear number and remove from internal list
+	explicit C4PropListNumbered(C4PropList *prototype = nullptr);
+	explicit C4PropListNumbered(C4NumberedPropLists &registry, C4PropList *prototype = nullptr);
+	void AcquireNumber();
 
-	static C4Set<C4PropListNumbered *> PropLists;
-	static std::vector<C4PropListNumbered *> ShelvedPropLists; // temporary storage for existing proplists while a new section loaded
-	static int32_t EnumerationIndex;
-	friend class C4Game;
-	friend class C4GameObjects;
+private:
+	friend class C4NumberedPropLists;
+	void ClearNumber();
+	C4NumberedPropLists &registry;
 };
 
 // Proplists created by script at runtime

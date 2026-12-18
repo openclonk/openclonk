@@ -401,9 +401,6 @@ private:
 public:
 	C4PropertyDelegateDef(const C4PropertyDelegateFactory *factory, C4PropList *props);
 	bool IsPasteValid(const C4Value &val) const override;
-
-private:
-	void AddDefinitions(class C4ConsoleQtDefinitionListModel *def_list_model, QModelIndex parent, C4String *group);
 };
 
 // Select an object

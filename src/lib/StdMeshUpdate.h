@@ -16,29 +16,24 @@
 #ifndef INC_StdMeshUpdate
 #define INC_StdMeshUpdate
 
-// This is a helper class to fix pointers after an update of StdMeshMaterials.
-// To update one or more materials, remove them from the MaterialManager with
-// erase(), then add new materials, then run Update() on all StdMeshes.
-// Afterwards, run Update on all StdMeshInstances.
-// If Cancel() is called before any Update() call then the Update() calls
-// will reset all materials to what they have been before they were removed
-// from the material manager.
+// Keep removed materials alive until meshes and then instances have been
+// updated. Otherwise a new material can reuse an old material's address.
 class StdMeshMaterialUpdate
 {
-	friend class StdMeshMatManager; // calls Add() for each removed material
+	friend class StdMeshMatManager;
 public:
 	StdMeshMaterialUpdate(StdMeshMatManager& manager);
 
 	void Update(StdMesh* mesh) const;
 	void Update(StdMeshInstance* instance) const; // note this is NOT recursive
 
-	void Cancel() const;
+	void Cancel();
 
 private:
-	void Add(const StdMeshMaterial* material);
+	bool WasRemoved(const StdMeshMaterial* material) const;
 
 	StdMeshMatManager& MaterialManager;
-	std::map<const StdMeshMaterial*, StdMeshMaterial> Materials;
+	std::map<std::string, StdMeshMaterial, std::less<>> Removed;
 };
 
 // This is a helper class to update the underlying StdMesh of certain mesh
@@ -48,7 +43,7 @@ private:
 class StdMeshUpdate
 {
 public:
-	StdMeshUpdate(const StdMesh& old_mesh);
+	explicit StdMeshUpdate(std::unique_ptr<StdMesh> old_mesh);
 
 	// Not recursive for attached meshes
 	void Update(StdMeshInstance* instance, const StdMesh& new_mesh) const;
@@ -58,7 +53,8 @@ public:
 private:
 	bool UpdateAnimationNode(StdMeshInstance* instance, StdMeshInstanceAnimationNode* node) const;
 
-	const StdMesh* OldMesh;
+	// Attached meshes can still read their parent skeleton during rebinding.
+	std::unique_ptr<StdMesh> OldMesh;
 
 	std::vector<std::string> BoneNamesByIndex;
 };

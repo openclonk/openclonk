@@ -26,15 +26,6 @@
 class C4SoundModifier
 {
 public:
-	enum Type
-	{
-		C4SMT_None = 0x0,
-		C4SMT_Reverb = 0x1,
-		C4SMT_Echo = 0x4,
-		C4SMT_Equalizer = 0xc,
-		C4SMT_Max = 0xc // value of largest type
-	};
-
 	C4SoundModifier(C4PropList *in_props);
 	virtual ~C4SoundModifier();
 
@@ -102,26 +93,6 @@ public:
 
 public:
 	void Update() override;
-};
-
-// member of C4SoundSystem: Handles modifier management and EFX initialization
-class C4SoundModifierList
-{
-private:
-	bool is_initialized;
-	bool is_effect_available[C4SoundModifier::C4SMT_Max+1];
-	std::list<C4SoundModifier *> sound_modifiers;
-	std::vector<C4SoundModifier *> global_modifiers; // global modifiers indexed by player number+1. Global modifier for all players in index 0.
-public:
-	C4SoundModifierList();
-	void Init();
-	void Add(C4SoundModifier *new_modifier) { sound_modifiers.push_back(new_modifier);  }
-	void Remove(C4SoundModifier *prev_modifier) { sound_modifiers.remove(prev_modifier); }
-	C4SoundModifier *Get(class C4PropList *props, bool create_if_not_found);
-	void Clear();
-	void SetGlobalModifier(C4SoundModifier *new_modifier, int32_t player_index);
-	C4SoundModifier *GetGlobalModifier(int32_t player_index) const;
-	
 };
 
 #endif

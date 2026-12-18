@@ -68,6 +68,7 @@ function(oc_configure_web_client target)
 	set_target_properties(web-transport-smoke PROPERTIES
 		SUFFIX ".mjs" OUTPUT_NAME transport RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/web-transport-test")
 	target_compile_definitions(web-transport-smoke PRIVATE COMPILED_AS_C4LIBRARY OC_WEB_PRIVATE_ROOMS)
+	target_sources(web-transport-smoke PRIVATE src/lib/C4SimpleLog.cpp)
 	target_link_libraries(web-transport-smoke PRIVATE libmisc openclonk-web-dependencies)
 	target_link_options(web-transport-smoke PRIVATE
 		--no-entry -lwebsocket.js -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=ccall)
