@@ -24,7 +24,16 @@
       </params>
     </syntax>
     <desc>Returns the signed horizontal offset from this object to the nearest copy of the target. With a viewport center, keeps the selected target coordinate and uses the copy of this object nearest that center. When handling PlayerControl, forward centerX unchanged. The engine passes nil for planet views. AI scripts aiming directly at a world position should call this function with just the target coordinate. ControlUse callbacks already receive local offsets.</desc>
-    <examples><example><code>var dx = shooter-&gt;GetAimX(x, centerX);</code></example></examples>
+    <examples>
+      <example>
+        <code>var dx = shooter-&gt;GetAimX(mouseX, centerX);</code>
+        <text>Player aiming at a mouse position.</text>
+      </example>
+      <example>
+        <code>var dx = shooter-&gt;GetAimX(target-$gt;GetX());</code>
+        <text>AI aiming at an object.</text>
+      </example>
+    </examples>
     <related><funclink>GetAimY</funclink><funclink>AimAngle</funclink><funclink>WorldDeltaX</funclink><funclink>PlayerControl</funclink></related>
   </func>
   <author>OpenClonk contributors</author><date>2026-12</date>
