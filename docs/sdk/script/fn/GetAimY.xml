@@ -30,7 +30,7 @@
         <text>Player aiming at a mouse position.</text>
       </example>
       <example>
-        <code>var dy = shooter-&gt;GetAimY(target-$gt;GetY());</code>
+        <code>var dy = shooter-&gt;GetAimY(target-&gt;GetY());</code>
         <text>AI aiming at an object.</text>
       </example>
     </examples>
