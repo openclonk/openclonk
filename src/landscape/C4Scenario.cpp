@@ -247,8 +247,6 @@ void C4SPlrStart::Default()
 	ReadyVehic.Default();
 	ReadyMaterial.Default();
 	BuildKnowledge.Default();
-	BaseMaterial.Default();
-	BaseProduction.Default();
 }
 
 bool C4SPlrStart::EquipmentEqual(C4SPlrStart &rhs)
@@ -263,9 +261,7 @@ bool C4SPlrStart::operator==(const C4SPlrStart& rhs) const
 	       && (ReadyBase == rhs.ReadyBase)
 	       && (ReadyVehic == rhs.ReadyVehic)
 	       && (ReadyMaterial == rhs.ReadyMaterial)
-	       && (BuildKnowledge == rhs.BuildKnowledge)
-	       && (BaseMaterial == rhs.BaseMaterial)
-	       && (BaseProduction == rhs.BaseProduction);
+	       && (BuildKnowledge == rhs.BuildKnowledge);
 }
 
 void C4SPlrStart::CompileFunc(StdCompiler *pComp)
@@ -280,8 +276,6 @@ void C4SPlrStart::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(ReadyVehic,              "Vehicles",              C4IDList()));
 	pComp->Value(mkNamingAdapt(ReadyMaterial,           "Material",              C4IDList()));
 	pComp->Value(mkNamingAdapt(BuildKnowledge,          "Knowledge",             C4IDList()));
-	pComp->Value(mkNamingAdapt(BaseMaterial,        "BaseMaterial",      C4IDList()));
-	pComp->Value(mkNamingAdapt(BaseProduction,      "BaseProduction",    C4IDList()));
 }
 
 void C4SLandscape::Default()
