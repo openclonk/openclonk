@@ -4,18 +4,20 @@ Read only the task routes you need. Use this checkout's SDK, engine and working 
 
 | Task | Read |
 | --- | --- |
-| Create/edit a scenario; spawn players; add goals | [Scenario structure](rules/scenario-structure.md) → [gameplay](rules/gameplay.md) |
+| Create/edit a scenario; spawn players; add goals | [Scenario structure](rules/scenario-structure.md) â†’ [gameplay](rules/gameplay.md) |
 | Scripted, bitmap or declarative terrain | [Maps](rules/maps.md) |
 | Materials, textures, digging products, local material packs | [Materials](rules/materials.md) |
 | Populate a landscape | [Landscape objects](rules/landscape-objects.md) |
-| Write or debug C4Script | [Scripting](rules/scripting.md) → [callbacks](rules/callbacks.md) |
-| Create a custom item, creature or building | [Custom objects](rules/custom-objects.md) → [scripting](rules/scripting.md) |
+| Write or debug C4Script | [Scripting](rules/scripting.md) â†’ [callbacks](rules/callbacks.md) |
+| Create a custom item, creature or building | [Custom objects](rules/custom-objects.md) â†’ [scripting](rules/scripting.md) |
 | Timed behavior, effects and cleanup | [Effects](rules/effects.md) |
 | Save/load and editor serialization | [Saving](rules/saving.md) |
 | NPC interaction and dialogue | [Dialogue](rules/dialogue.md) |
 | Sounds and music | [Audio](rules/audio.md) |
 | Check files or script syntax without starting a game | [Validation](rules/validation.md) |
 | Test behavior, capture screenshots, launch for a player | [Testing](rules/testing.md) |
+
+Read [Wrapping](rules/wrapping.md) for every object change and for scenarios using wrapping or planet mode.
 
 ## Always
 
