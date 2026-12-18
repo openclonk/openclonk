@@ -106,7 +106,9 @@ public func ExecuteCatapult(effect fx)
 	if (!this->CheckTargetInGuardRange(fx))
 		return false;
 	// Turn in correct direction.
-	var x = fx.Target->GetX(), y = fx.Target->GetY(), tx = x + WorldDeltaX(x, fx.target->GetX()), ty = y + WorldDeltaY(y, fx.target->GetY()) - 4;
+	var x = fx.vehicle->GetX(), y = fx.vehicle->GetY();
+	var tx = x + fx.vehicle->GetAimX(fx.target->GetX());
+	var ty = y + fx.vehicle->GetAimY(fx.target->GetY()) - 4;
 	if (tx > x && !fx.vehicle.dir)
 	{
 		fx.vehicle->ControlRight(fx.Target);

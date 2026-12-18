@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>AimAngle</title>
+    <category>Landscape</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>dx</name>
+          <desc>Horizontal aim offset.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <name>dy</name>
+          <desc>Vertical aim offset.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <optional/>
+          <name>precision</name>
+          <desc>Units per degree, default 1.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Returns the clockwise angle from up in the range [-180, 180) degrees, multiplied by precision. Pass the local vector from ControlUseHolding directly, even when it spans more than half the map. For absolute landscape points use WorldAngle.</desc>
+    <examples><example><code>clonk-&gt;SetAimPosition(AimAngle(x, y));</code></example></examples>
+    <related><funclink>GetAimX</funclink><funclink>GetAimY</funclink><funclink>Angle</funclink><funclink>WorldAngle</funclink></related>
+  </func>
+  <author>OpenClonk contributors</author><date>2026-12</date>
+</funcs>

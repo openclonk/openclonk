@@ -210,6 +210,29 @@ static void FnRemoveObject(C4Object *Obj, bool fEjectContents)
 	Obj->AssignRemoval(fEjectContents);
 }
 
+// A view can show several copies of the same point. Preserve the selected
+// target and pick the shooter nearest the synchronized view center. Without
+// a reference (AI or projected view), aim at the nearest target instead.
+static int32_t AimOffset(const C4WorldAxis &axis, int32_t origin, int32_t target, Nillable<long> center)
+{
+	if (center.IsNil()) return axis.Delta(origin, target);
+	// Express both points relative to the view center. WrappingSub uses
+	// script integer overflow semantics. Only Delta wraps at map edges.
+	const auto target_offset = WrappingSub(target, center);
+	const auto shooter_offset = axis.Delta(center, origin);
+	return WrappingSub(target_offset, shooter_offset);
+}
+
+static long FnGetAimX(C4Object *obj, int32_t x, Nillable<long> center)
+{
+	return AimOffset(C4Landscape::Active().XAxis, obj->GetX(), x, center);
+}
+
+static long FnGetAimY(C4Object *obj, int32_t y, Nillable<long> center)
+{
+	return AimOffset(C4Landscape::Active().YAxis, obj->GetY(), y, center);
+}
+
 static void FnSetPosition(C4Object *Obj, long iX, long iY, bool fCheckBounds, long iPrec)
 {
 	if (!iPrec)
@@ -3429,6 +3452,8 @@ void InitObjectFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetActionTarget);
 	F(SetActionTargets);
 	::AddFunc(p, "SetCrewStatus", FnSetCrewStatus, false);
+	F(GetAimX);
+	F(GetAimY);
 	F(SetPosition);
 	F(CreateMenu);
 	F(AddMenuItem);

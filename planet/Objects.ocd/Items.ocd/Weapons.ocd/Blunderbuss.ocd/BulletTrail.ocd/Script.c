@@ -17,7 +17,7 @@
 local for_bullet;
 local width, length;
 local speed, rotation;
-local orig_x, orig_y;
+local last_x, last_y, distance;
 
 public func Set(object bullet, int wdt, int lgt)
 {
@@ -32,28 +32,48 @@ public func Set(object bullet, int wdt, int lgt)
 	length = 1000 * lgt / ActMap.Travel.Hgt;
 	var xdir = for_bullet->GetXDir(1000);
 	var ydir = for_bullet->GetYDir(1000);
-	speed = Distance(0, 0, xdir, ydir) / Sqrt(1000);
+	speed = Max(1, Distance(0, 0, xdir, ydir) / ActMap.Travel.Hgt);
 	rotation = Angle(0, 0, xdir, ydir);
-	orig_x = for_bullet->GetX();
-	orig_y = for_bullet->GetY();
+	last_x = for_bullet->GetX();
+	last_y = for_bullet->GetY();
+	distance = 0;
 
 	// Copy bullet's motion.
-	SetAction("Travel");
-	SetComDir(COMD_None);
-	SetPosition(orig_x, orig_y);
+	SetPosition(last_x, last_y);
 	SetXDir(xdir, 1000);
 	SetYDir(ydir, 1000);
+	SetAction("Travel");
+	SetComDir(COMD_None);
 	return;
+}
+
+// Fraction of the next frame before reaching an open edge, in thousandths.
+// A fast trail can cross the engine removal boundary in a single step.
+private func EdgeTime(int pos, int velocity, int extent)
+{
+	if (!velocity) return 1000;
+	var remaining = pos;
+	if (velocity > 0) remaining = extent * 1000 - pos;
+	if (remaining >= Abs(velocity)) return 1000;
+	return Max(0, remaining) * 1000 / Abs(velocity);
 }
 
 private func UpdateTrail()
 {
-	// Remove trail if the bullet is gone or the trail is out of the landscape borders.
-	if (!for_bullet)
+	if (!for_bullet) return Remove();
+
+	var dx = GetXDir(1000), dy = GetYDir(1000), time = 1000;
+	if (!LandscapeWrapX()) time = EdgeTime(GetX(1000), dx, LandscapeWidth());
+	if (!LandscapeWrapY()) time = Min(time, EdgeTime(GetY(1000), dy, LandscapeHeight()));
+	if (time < 1000)
+	{
+		// Hold the tip at the border while the visible tail catches up.
+		SetPosition(GetX(1000) + dx * time / 1000, GetY(1000) + dy * time / 1000, false, 1000);
+		DrawTransform();
+		length = Min(length, 1000 * distance / ActMap.Travel.Hgt);
 		return Remove();
-	if ((GetX() <= 0 && GetXDir() < 0) || (GetX() >= LandscapeWidth() && GetXDir() > 0) || (GetY() <= 0 && GetYDir() < 0) || (GetY() >= LandscapeHeight() && GetYDir() > 0))
-		return Remove();
-	
+	}
+
 	// Display.
 	DrawTransform();
 	// Adjust trail color as specified in bullet.
@@ -94,7 +114,10 @@ private func Remove()
 public func DrawTransform()
 {
 	// Determine length, width and position of the trail.
-	var distance = WorldDistance(orig_x, orig_y, GetX(), GetY());
+	// Accumulate short steps so a full lap cannot collapse the trail.
+	distance += WorldDistance(last_x, last_y, GetX(), GetY());
+	last_x = GetX();
+	last_y = GetY();
 	var relative_length = 1000 * distance / ActMap.Travel.Hgt;
 
 	var h = Min(length, relative_length);

@@ -83,7 +83,7 @@
 	</params>
     </syntax>
     <desc>Called globally for each control command by players. See <emlink href="script/playercontrols.html">Player Controls</emlink>.</desc>
-    <related><funclink>GetPlayerControlState</funclink></related>
+    <related><funclink>GetPlayerControlState</funclink><funclink>GetAimX</funclink><funclink>GetAimY</funclink></related>
     <related><emlink href="playercontrols.html">Player Controls</emlink></related>
   </func>
   <author>Luchs</author><date>2016-02</date>

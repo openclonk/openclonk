@@ -75,19 +75,12 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 		
 		// local coordinates
 		var cursorX = x, cursorY = y;
-		// A flat viewport can show several copies of the same target. Keep
-		// the clicked point and choose the crew copy nearest the view center.
-		if (centerX != nil)
+		if (x != nil || y != nil)
 		{
-			cursorX = x - centerX - WorldDeltaX(centerX, cursor->GetX());
-			cursorY = y - centerY - WorldDeltaY(centerY, cursor->GetY());
+			cursorX = cursor->GetAimX(x, centerX);
+			cursorY = cursor->GetAimY(y, centerY);
 		}
-		else if (x != nil || y != nil)
-		{
-			cursorX = WorldDeltaX(cursor->GetX(), cursorX);
-			cursorY = WorldDeltaY(cursor->GetY(), cursorY);
-		}
-		
+
 		// Overload by effect?
 		if (cursor->Control2Effect(plr, ctrl, cursorX, cursorY, strength, repeat, status)) return true;
 

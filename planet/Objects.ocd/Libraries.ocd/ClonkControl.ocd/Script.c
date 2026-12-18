@@ -247,6 +247,13 @@ public func ObjectControl(int plr, int ctrl, int x, int y, int strength, bool re
 		// control to grabbed vehicle
 		else if (vehicle && proc == "PUSH")
 		{
+			// Shift the origin to the launcher without folding the selected
+			// target back to the nearest copy of the landscape.
+			if (vehicle.AimFromVehicle)
+			{
+				x += vehicle->GetAimX(GetX());
+				y += vehicle->GetAimY(GetY());
+			}
 			return ControlUse2Script(ctrl, x, y, strength, repeat, status, vehicle);
 		}
 		else if (vehicle && proc == "ATTACH")

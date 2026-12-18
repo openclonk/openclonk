@@ -1612,6 +1612,15 @@ static long FnWorldDistance(C4PropList *, int32_t x, int32_t y, int32_t x2, int3
 	return C4Landscape::Active().WorldDistance(x, y, x2, y2);
 }
 
+// Weapon callbacks receive local vectors. Folding them again would reverse
+// shots aimed beyond half a map in zoomed-out views.
+static long FnAimAngle(C4PropList *, int32_t dx, int32_t dy, int32_t prec)
+{
+	if (prec <= 0 || prec > INT32_MAX / 360) prec = 1;
+	const auto angle = Angle(0, 0, dx, dy, prec);
+	return angle >= 180 * prec ? angle - 360 * prec : angle;
+}
+
 static long FnWorldAngle(C4PropList *, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t prec)
 {
 	return Angle(0, 0, C4Landscape::Active().XAxis.Delta(x, x2), C4Landscape::Active().YAxis.Delta(y, y2), prec ? prec : 1);
@@ -3240,6 +3249,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(WorldDeltaY);
 	F(WorldDistance);
 	F(WorldAngle);
+	F(AimAngle);
 	F(LandscapeWidth);
 	F(LandscapeHeight);
 	F(SetAmbientBrightness);

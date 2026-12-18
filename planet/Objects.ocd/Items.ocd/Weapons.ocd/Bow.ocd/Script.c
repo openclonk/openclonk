@@ -151,8 +151,7 @@ public func ControlUseStart(object clonk, int x, int y)
 public func ControlUseHolding(object clonk, int x, int y)
 {
 	// Save new angle
-	var angle = Angle(0, 0, x, y);
-	angle = Normalize(angle,-180);
+	var angle = AimAngle(x, y);
 
 	if (angle >  160) angle =  160;
 	if (angle < -160) angle = -160;

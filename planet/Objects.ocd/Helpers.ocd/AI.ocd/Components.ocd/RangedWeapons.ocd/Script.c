@@ -40,7 +40,7 @@ private func ExecuteRanged(effect fx)
 		if (!this->CheckHandsAction(fx)) return true;
 		// Start aiming.
 		this->SelectItem(fx, fx.weapon);
-		if (!fx.weapon->ControlUseStart(fx.Target, WorldDeltaX(fx.Target->GetX(), fx.target->GetX()), WorldDeltaY(fx.Target->GetY(), fx.target->GetY())))
+		if (!fx.weapon->ControlUseStart(fx.Target, fx.Target->GetAimX(fx.target->GetX()), fx.Target->GetAimY(fx.target->GetY())))
 			return false;
 		fx.aim_weapon = fx.weapon;
 		fx.aim_time = fx.time;
