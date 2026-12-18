@@ -767,6 +767,7 @@ static int FnGetType(C4PropList * _this, const C4Value & Value)
 	// dynamic types
 	if (Value.CheckConversion(C4V_Object)) return C4V_Object;
 	if (Value.CheckConversion(C4V_Def)) return C4V_Def;
+	if (Value.CheckConversion(C4V_Player)) return C4V_Player;
 	if (Value.CheckConversion(C4V_Effect)) return C4V_Effect;
 	// static types
 	return Value.GetType();
@@ -1115,6 +1116,7 @@ C4ScriptConstDef C4ScriptConstMap[]=
 	{ "C4V_Bool",        C4V_Int, C4V_Bool},
 	{ "C4V_C4Object",    C4V_Int, C4V_Object},
 	{ "C4V_Effect",      C4V_Int, C4V_Effect},
+	{ "C4V_Player",      C4V_Int, C4V_Player},
 	{ "C4V_Def",         C4V_Int, C4V_Def},
 	{ "C4V_String",      C4V_Int, C4V_String},
 	{ "C4V_Array",       C4V_Int, C4V_Array},

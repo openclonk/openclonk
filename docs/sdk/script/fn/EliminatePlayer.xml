@@ -6,7 +6,7 @@
   <func>
     <title>EliminatePlayer</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>bool</rtype>
       <params>
@@ -22,15 +22,22 @@
         </param>
       </params>
     </syntax>
+    <remark>In 9.0 OC the global function was deprecated, because it can be called on a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;Eliminate()</code>, see example below.</remark>
     <desc>Eliminates a player. The round counts as 'lost' for all eliminated players.</desc>
     <examples>
       <example>
         <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(0))) EliminatePlayer(0);</code>
-        <text>The first player is eliminated if he has no more flags.</text>
+        <code>if (!<funclink>FindObject</funclink>(Find_ID(Flag), Find_Owner(0))) <funclink>GetPlayer</funclink>(0)-&gt;Eliminate();</code>
+        <text>The first player is eliminated if he has no more flags. Old and new implementation.</text>
       </example>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player)-&gt;Eliminate();</code>
+        <text>Code snippet: Eliminate a player.</text>
+      </example
     </examples>
     <related><funclink>GameOver</funclink></related>
   </func>
   <author>Sven2</author><date>2001-11</date>
   <author>Clonkonaut</author><date>2015-11</date>
+  <author>Marky</author><date>2020-06</date>
 </funcs>
