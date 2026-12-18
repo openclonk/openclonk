@@ -1557,6 +1557,23 @@ static long FnGetAmbientBrightness(C4PropList * _this)
 	return static_cast<long>(C4Game::Active().Landscape.GetFoW()->Ambient.GetBrightness() * 100. + 0.5);
 }
 
+static void FnSetAmbientColor(C4PropList * _this, long iValue)
+{
+	if (C4Game::Active().Landscape.HasFoW())
+	{
+		C4Game::Active().Landscape.GetFoW()->Ambient.SetColor(iValue);
+	}
+}
+
+static long FnGetAmbientColor(C4PropList * _this)
+{
+	if (C4Game::Active().Landscape.HasFoW())
+	{
+		return C4Game::Active().Landscape.GetFoW()->Ambient.GetColor();
+	}
+	return 0xffffffff;
+}
+
 static void FnSetSeason(C4PropList * _this, long season)
 {
 	C4Game::Active().Weather.SetSeason(season);
@@ -3244,6 +3261,8 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(LandscapeHeight);
 	F(SetAmbientBrightness);
 	F(GetAmbientBrightness);
+	F(SetAmbientColor);
+	F(GetAmbientColor);
 	F(SetSeason);
 	F(GetSeason);
 	F(SetClimate);

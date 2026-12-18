@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GetAmbientColor</title>
+    <category>Landscape</category>
+    <subcat>View</subcat>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+    </syntax>
+    <desc>Queries the ambient light color set with <funclink>SetAmbientColor</funclink>. The initial color is white (0xffffffff).</desc>
+    <examples>
+      <example>
+        <code>var color = GetAmbientColor();</code>
+        <text>Queries the current ambient light color.</text>
+      </example>
+    </examples>
+    <related>
+      <funclink>SetAmbientColor</funclink>
+      <funclink>SetAmbientBrightness</funclink>
+      <funclink>GetAmbientBrightness</funclink>
+    </related>
+  </func>
+  <author>Marky</author><date>2019-04</date>
+</funcs>
