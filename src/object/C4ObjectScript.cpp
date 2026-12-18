@@ -216,7 +216,11 @@ static void FnRemoveObject(C4Object *Obj, bool fEjectContents)
 static int32_t AimOffset(const C4WorldAxis &axis, int32_t origin, int32_t target, Nillable<long> center)
 {
 	if (center.IsNil()) return axis.Delta(origin, target);
-	return WrappingSub(WrappingSub(target, center), axis.Delta(center, origin));
+	// Express both points relative to the view center. WrappingSub uses
+	// script integer overflow semantics. Only Delta wraps at map edges.
+	const auto target_offset = WrappingSub(target, center);
+	const auto shooter_offset = axis.Delta(center, origin);
+	return WrappingSub(target_offset, shooter_offset);
 }
 
 static long FnGetAimX(C4Object *obj, int32_t x, Nillable<long> center)

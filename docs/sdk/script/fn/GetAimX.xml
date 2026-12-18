@@ -23,7 +23,7 @@
         </param>
       </params>
     </syntax>
-    <desc>Returns the signed horizontal offset from this object to the nearest copy of the target. With a viewport center, keeps the selected target coordinate and uses the copy of this object nearest that center. Omit the center for AI and planet views. ControlUse callbacks already receive local offsets.</desc>
+    <desc>Returns the signed horizontal offset from this object to the nearest copy of the target. With a viewport center, keeps the selected target coordinate and uses the copy of this object nearest that center. When handling PlayerControl, forward centerX unchanged. The engine passes nil for planet views. AI scripts aiming directly at a world position should call this function with just the target coordinate. ControlUse callbacks already receive local offsets.</desc>
     <examples><example><code>var dx = shooter-&gt;GetAimX(x, centerX);</code></example></examples>
     <related><funclink>GetAimY</funclink><funclink>AimAngle</funclink><funclink>WorldDeltaX</funclink><funclink>PlayerControl</funclink></related>
   </func>
