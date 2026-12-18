@@ -17,7 +17,7 @@
 local for_bullet;
 local width, length;
 local speed, rotation;
-local orig_x, orig_y;
+local last_x, last_y, distance;
 
 public func Set(object bullet, int wdt, int lgt)
 {
@@ -34,13 +34,14 @@ public func Set(object bullet, int wdt, int lgt)
 	var ydir = for_bullet->GetYDir(1000);
 	speed = Distance(0, 0, xdir, ydir) / Sqrt(1000);
 	rotation = Angle(0, 0, xdir, ydir);
-	orig_x = for_bullet->GetX();
-	orig_y = for_bullet->GetY();
+	last_x = for_bullet->GetX();
+	last_y = for_bullet->GetY();
+	distance = 0;
 
 	// Copy bullet's motion.
+	SetPosition(last_x, last_y);
 	SetAction("Travel");
 	SetComDir(COMD_None);
-	SetPosition(orig_x, orig_y);
 	SetXDir(xdir, 1000);
 	SetYDir(ydir, 1000);
 	return;
@@ -51,7 +52,9 @@ private func UpdateTrail()
 	// Remove trail if the bullet is gone or the trail is out of the landscape borders.
 	if (!for_bullet)
 		return Remove();
-	if ((GetX() <= 0 && GetXDir() < 0) || (GetX() >= LandscapeWidth() && GetXDir() > 0) || (GetY() <= 0 && GetYDir() < 0) || (GetY() >= LandscapeHeight() && GetYDir() > 0))
+	if (!LandscapeWrapX() && ((GetX() <= 0 && GetXDir() < 0) || (GetX() >= LandscapeWidth() && GetXDir() > 0)))
+		return Remove();
+	if (!LandscapeWrapY() && ((GetY() <= 0 && GetYDir() < 0) || (GetY() >= LandscapeHeight() && GetYDir() > 0)))
 		return Remove();
 	
 	// Display.
@@ -94,7 +97,10 @@ private func Remove()
 public func DrawTransform()
 {
 	// Determine length, width and position of the trail.
-	var distance = WorldDistance(orig_x, orig_y, GetX(), GetY());
+	// Accumulate short steps so a full lap cannot collapse the trail.
+	distance += WorldDistance(last_x, last_y, GetX(), GetY());
+	last_x = GetX();
+	last_y = GetY();
 	var relative_length = 1000 * distance / ActMap.Travel.Hgt;
 
 	var h = Min(length, relative_length);

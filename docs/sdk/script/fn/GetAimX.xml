@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GetAimX</title>
+    <category>Landscape</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>x</name>
+          <desc>Absolute landscape coordinate of the target.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <optional/>
+          <name>centerX</name>
+          <desc>Synchronized flat viewport center from PlayerControl, in landscape pixels.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Returns the signed horizontal offset from this object to the nearest copy of the target. With a viewport center, keeps the selected target coordinate and uses the copy of this object nearest that center. Omit the center for AI and planet views. ControlUse callbacks already receive local offsets.</desc>
+    <examples><example><code>var dx = shooter-&gt;GetAimX(x, centerX);</code></example></examples>
+    <related><funclink>GetAimY</funclink><funclink>AimAngle</funclink><funclink>WorldDeltaX</funclink><funclink>PlayerControl</funclink></related>
+  </func>
+  <author>OpenClonk contributors</author><date>2026-12</date>
+</funcs>

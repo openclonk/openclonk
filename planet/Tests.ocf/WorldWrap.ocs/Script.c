@@ -2,6 +2,7 @@
    viewports showing several copies of the same object. */
 
 static runner, visits;
+static const FullAimStrength = 100;
 
 global func CountWrapVisit()
 {
@@ -134,30 +135,58 @@ global func FxWrapAimControlControl(object crew, proplist fx, int ctrl, int x, i
 	return true;
 }
 
+// Operator and launcher straddle the seam. A quick click must also work
+// without a mouse move between pressing and releasing the button.
+func CheckLauncher(int plr, object crew, id launcher, int direction)
+{
+	var offset = 8 * direction, y = crew->GetY(), w = LandscapeWidth();
+	var v = CreateObject(launcher, offset, y, plr);
+	var rock = crew->CreateContents(Rock);
+	if (launcher == Cannon) v->CreateContents(PowderKeg);
+	crew->SetPosition(-offset, y);
+	crew->SetAction("Push", v);
+	var x = crew->GetX() + direction * 3 * w / 4;
+	PlayerControl(plr, CON_Use, nil, x, y - 40, FullAimStrength, false, CONS_Down, crew->GetX(), y);
+	PlayerControl(plr, CON_Use, nil, x, y - 40, 0, false, CONS_Up, crew->GetX(), y);
+	Check(rock && !rock->Contained() && Sign(rock->GetXDir()) == direction, "launcher across seam");
+	crew->SetAction("Walk");
+	rock->RemoveObject();
+	v->RemoveObject();
+}
+
 func CheckAim(int plr, object crew)
 {
+	var seam_offset = 16;
 	var fx = AddEffect("WrapAimControl", crew, 1, 0);
 	var w = LandscapeWidth(), h = LandscapeHeight();
 	var x = crew->GetX(), y = crew->GetY();
 	if (LandscapeWrapX())
 	{
 		// Without a flat view reference (e.g. planet), use the nearest target.
-		PlayerControl(plr, CON_Aim, nil, w - 16, y, 100, false, CONS_Moved);
-		Check(fx.x == -16 - x, "aim across seam");
+		PlayerControl(plr, CON_Aim, nil, w - seam_offset, y, FullAimStrength, false, CONS_Moved);
+		Check(fx.x == -seam_offset - x, "aim across seam");
 		// The camera is one period ahead of the crew, looking at repeated copies.
 		for (var dx in [-3 * w / 4, 3 * w / 4])
 		{
-			PlayerControl(plr, CON_Aim, nil, x + w + dx, y, 100, false, CONS_Moved, x + w, y);
+			PlayerControl(plr, CON_Aim, nil, x + w + dx, y, FullAimStrength, false, CONS_Moved, x + w, y);
 			Check(fx.x == dx && fx.y == 0, "aim at selected horizontal copy");
+			Check(AimAngle(fx.x, fx.y) == Sign(dx) * 90, "weapon direction");
+			Check(AimAngle(fx.x, fx.y, 1000) == Sign(dx) * 90000, "precise cannon direction");
 		}
 	}
 	if (LandscapeWrapY())
 	{
-		PlayerControl(plr, CON_Aim, nil, x, y - h / 4, 100, false, CONS_Moved, x, y - h);
+		PlayerControl(plr, CON_Aim, nil, x, y - h / 4, FullAimStrength, false, CONS_Moved, x, y - h);
 		Check(fx.x == 0 && fx.y == 3 * h / 4, "aim at selected vertical copy");
 	}
 	RemoveEffect(nil, crew, fx);
-	Log("WorldWrap aim OK");
+	if (LandscapeWrapX())
+	{
+		for (var launcher in [Cannon, Catapult])
+			for (var direction in [-1, 1])
+				CheckLauncher(plr, crew, launcher, direction);
+		crew->SetPosition(x, y);
+	}
 }
 
 func InitializePlayer(int plr)

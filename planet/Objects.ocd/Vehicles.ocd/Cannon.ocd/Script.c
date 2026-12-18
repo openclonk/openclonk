@@ -16,6 +16,9 @@ local turnDir;
 
 local Fire_Velocity = 175;
 
+local AimFromVehicle = true;
+local MuzzleDistance = 17;
+
 public func IsArmoryProduct() { return true; }
 public func IsVehicle() { return true; }
 
@@ -70,9 +73,7 @@ public func ControlUseStart(object clonk, int ix, int iy)
 			
 	if (clonk->GetOwner() != GetOwner()) SetOwner(clonk->GetOwner());
 
-	//Animation
-	var r = ConvertAngle(Angle(0, 0, ix, iy));
-	SetAnimationPosition(animAim, Anim_Const(AnimAngle(r)*3954444/100000)); //conversion. Apparently 90 blender frames is 3559 ogre frames.
+	SetCannonAngle(ConvertAngle(AimAngle(ix, iy, angPrec)));
 	return true;
 }
 
@@ -106,12 +107,10 @@ public func ControlUseHolding(object clonk, int ix, int iy)
 {
 	if (!clonk) return true;
 	
-	var r = ConvertAngle(Angle(0, 0, ix, iy, angPrec));
+	var r = ConvertAngle(AimAngle(ix, iy, angPrec));
 
-	var iColor = RGB(255, 255, 255);
-	if (!Contents(0) || GetEffect("IntCooldown",this))
-		iColor = RGB(255, 0, 0);
-	Trajectory->Create(this, GetX() + 5, GetY() + 2, Cos(r - 90 * angPrec, Fire_Velocity, angPrec), Sin(r - 90 * angPrec, Fire_Velocity, angPrec));
+	Trajectory->Create(this, GetX() + Sin(r, MuzzleDistance, angPrec), GetY() - Cos(r, MuzzleDistance, angPrec),
+	                   Sin(r, Fire_Velocity, angPrec), -Cos(r, Fire_Velocity, angPrec));
 
 	SetCannonAngle(r);
 	
@@ -166,23 +165,19 @@ public func ControlUseStop(object clonk, int ix, int iy)
 	//Can't fire if cannon is cooling down or turning
 	if (GetEffect("IntCooldown",this) || GetEffect("IntTurning",this))	return true;
 	
-	if (projectile)
+	var powder = Contents(0)->GetPowderCount();
+	if (powder >= 1 || projectile->~IsSelfPropellent())
 	{
-		DoFire(projectile, clonk, Angle(0, 0, ix, iy, angPrec));
-		var powder = Contents(0)->GetPowderCount();
-		if (powder >= 1 || projectile->~IsSelfPropellent())
+		var powderkeg = Contents(0);
+		//If there is a powder keg, take powder from it
+		powderkeg->DoPowderCount(-1);
+
+		DoFire(projectile, clonk, AimAngle(ix, iy, angPrec));
+		AddEffect("IntCooldown",this, 1, 1, this);
+		if (powderkeg->GetPowderCount() == 0)
 		{
-			var powderkeg = Contents(0);
-			//If there is a powder keg, take powder from it
-			powderkeg->DoPowderCount(-1);
-			
-			DoFire(projectile, clonk, Angle(0, 0, ix, iy, angPrec));
-			AddEffect("IntCooldown",this, 1, 1, this);
-			if (powderkeg->GetPowderCount() == 0)
-			{
-				powderkeg->RemoveObject();
-				CreateObjectAbove(Barrel);
-			}
+			powderkeg->RemoveObject();
+			CreateObjectAbove(Barrel);
 		}
 	}
 	return true;
@@ -259,7 +254,9 @@ protected func DoFire(object iammo, object clonk, int angle)
 	//Send ammo flying
 	iammo->SetR(r / angPrec);
 	iammo->SetRDir(-4 + Random(9));
-	iammo->LaunchProjectile(r, 17, Fire_Velocity, 0, 0, angPrec);
+	if (iammo->Contained()) iammo->Exit();
+	iammo->SetPosition(GetX(), GetY());
+	iammo->LaunchProjectile(r, MuzzleDistance, Fire_Velocity, nil, nil, angPrec);
 	if (clonk)
 		iammo->SetController(clonk->GetController());
 	iammo->~OnCannonShot(this);

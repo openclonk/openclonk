@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>GetAimY</title>
+    <category>Landscape</category>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>int</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>y</name>
+          <desc>Absolute landscape coordinate of the target.</desc>
+        </param>
+        <param>
+          <type>int</type>
+          <optional/>
+          <name>centerY</name>
+          <desc>Synchronized flat viewport center from PlayerControl, in landscape pixels.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Returns the signed vertical offset from this object to the nearest copy of the target. With a viewport center, keeps the selected target coordinate and uses the copy of this object nearest that center. Omit the center for AI and planet views. ControlUse callbacks already receive local offsets.</desc>
+    <examples><example><code>var dy = shooter-&gt;GetAimY(y, centerY);</code></example></examples>
+    <related><funclink>GetAimX</funclink><funclink>AimAngle</funclink><funclink>WorldDeltaY</funclink><funclink>PlayerControl</funclink></related>
+  </func>
+  <author>OpenClonk contributors</author><date>2026-12</date>
+</funcs>
