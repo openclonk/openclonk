@@ -1,5 +1,5 @@
 [Head]
-Title=World Wrap - Weapon Playground
+Title=World Wrap - Settlement and Weapons
 Version=9
 MaxPlayer=1
 NoInitialize=true
@@ -22,4 +22,7 @@ WrapY=1
 Sky=Clouds1
 
 [Weather]
-Wind=12,0,-100,100
+Climate=40,0,0,100
+StartSeason=50,0,0,100
+YearSpeed=0,0,0,100
+Wind=55,0,-100,100

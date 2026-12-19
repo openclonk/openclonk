@@ -1,1 +1,1 @@
-Cross the cyan line to wrap horizontally or fall through the amber line to wrap vertically. Test the bow and blunderbuss, fire a rock from the cannon, or use the loaded catapult. The chest beside the cannon holds spare ammo, weapons and tools. Zoom out to see repeated islands.
+The cyan and amber lines mark the wrapping edges. Dig into the islands for water. The chest beside the pump holds pipes, tools and supplies for building more flags. The chest beside the catapult holds ammunition and weapons. Zoom out to see the islands repeat.
