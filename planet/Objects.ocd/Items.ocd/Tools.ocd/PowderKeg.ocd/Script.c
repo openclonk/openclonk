@@ -50,6 +50,7 @@ private func CheckEmpty()
 {
 	if (count == 0)
 	{
+		if (Contained()) Contained()->~OnPowderKegEmpty(this);
 		ChangeDef(Barrel);
 		this.Description = this.Prototype.Description;
 		this->~Initialize();
