@@ -119,6 +119,29 @@ TEST_F(C4NetIOTest, TCPBind)
 	NetIO.Close();
 }
 
+// A callback can close the same address again before the network thread
+// releases the peer list and removes the cancelled attempt.
+TEST_F(C4NetIOTest, TCPClosePendingConnectionOnce)
+{
+	struct TestTCP : C4NetIOTCP
+	{
+		void CheckClose()
+		{
+			const addr_t addr(std::string_view("127.0.0.1:12345"));
+			SOCKET sock = CreateSocket(addr.GetFamily());
+			ASSERT_NE(sock, INVALID_SOCKET);
+			CStdShareLock lock(&PeerListCSec);
+			AddConnectWait(sock, addr);
+			EXPECT_TRUE(Close(addr));
+			EXPECT_FALSE(Close(addr));
+		}
+	};
+
+	TestTCP tcp;
+	ASSERT_TRUE(tcp.Init());
+	tcp.CheckClose();
+}
+
 namespace
 {
 	// Records what a C4NetIO reports.

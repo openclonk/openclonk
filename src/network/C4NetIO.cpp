@@ -1021,27 +1021,33 @@ bool C4NetIOTCP::Execute(int iMaxTime, pollfd *fds) // (mt-safe)
 		pNext = pWait->Next;
 
 		// not closed?
-		if (pWait->sock)
+		if (SOCKET pending = pWait->sock.load(); pending != INVALID_SOCKET)
 		{
 #ifdef STDSCHEDULER_USE_EVENTS
 			// get event list
-			if (::WSAEnumNetworkEvents(pWait->sock, nullptr, &wsaEvents) == SOCKET_ERROR)
+			if (::WSAEnumNetworkEvents(pending, nullptr, &wsaEvents) == SOCKET_ERROR)
+			{
+				// A concurrent cancellation can close the socket after the load.
+				if (pWait->sock.load() == INVALID_SOCKET) continue;
 				return false;
+			}
 
 			if (wsaEvents.lNetworkEvents & FD_CONNECT)
 #else
 			// got connection?
-			cur_fd = fdmap.find(pWait->sock);
+			cur_fd = fdmap.find(pending);
 			if (cur_fd != fdmap.end() && (cur_fd->second->events & cur_fd->second->revents))
 #endif
 			{
-				// remove from list
-				SOCKET sock = pWait->sock; pWait->sock = 0;
+				// Cancellation may have claimed it while we checked readiness.
+				SOCKET sock = pWait->sock.exchange(INVALID_SOCKET);
+				if (sock == INVALID_SOCKET) continue;
 
 #ifdef STDSCHEDULER_USE_EVENTS
 				// error?
 				if (wsaEvents.iErrorCode[FD_CONNECT_BIT])
 				{
+					closesocket(sock);
 					// disconnect-callback
 					if (pCB) pCB->OnDisconn(pWait->addr, this, GetSocketErrorMsg(wsaEvents.iErrorCode[FD_CONNECT_BIT]));
 				}
@@ -1289,12 +1295,12 @@ bool C4NetIOTCP::Close(const addr_t &addr) // (mt-safe)
 {
 	CStdShareLock PeerListLock(&PeerListCSec);
 	// find connect wait
-	ConnectWait *pWait = GetConnectWait(addr);
-	if (pWait)
+	SOCKET sock = TakeConnectSocket(addr);
+	if (sock != INVALID_SOCKET)
 	{
 		// close socket, do callback
-		closesocket(pWait->sock); pWait->sock = 0;
-		if (pCB) pCB->OnDisconn(pWait->addr, this, "closed");
+		closesocket(sock);
+		if (pCB) pCB->OnDisconn(addr, this, "closed");
 	}
 	else
 	{
@@ -1638,7 +1644,7 @@ void C4NetIOTCP::OnShareFree(CStdCSecEx *pCSec)
 		while (pWait)
 		{
 			// delete?
-			if (!pWait->sock)
+			if (pWait->sock == INVALID_SOCKET)
 			{
 				// unlink
 				ConnectWait *pDelete = pWait;
@@ -1673,25 +1679,22 @@ void C4NetIOTCP::AddConnectWait(SOCKET sock, const addr_t &addr) // (mt-safe)
 	Changed();
 }
 
-C4NetIOTCP::ConnectWait *C4NetIOTCP::GetConnectWait(const addr_t &addr) // (mt-safe)
+SOCKET C4NetIOTCP::TakeConnectSocket(const addr_t &addr) // (mt-safe)
 {
 	CStdShareLock PeerListLock(&PeerListCSec);
-	// search
 	for (ConnectWait *pWait = pConnectWaits; pWait; pWait = pWait->Next)
 		if (pWait->addr == addr)
-			return pWait;
-	return nullptr;
+			if (SOCKET sock = pWait->sock.exchange(INVALID_SOCKET); sock != INVALID_SOCKET)
+				return sock;
+	return INVALID_SOCKET;
 }
 
 void C4NetIOTCP::ClearConnectWaits() // (mt-safe)
 {
 	CStdShareLock PeerListLock(&PeerListCSec);
 	for (ConnectWait *pWait = pConnectWaits; pWait; pWait = pWait->Next)
-		if (pWait->sock)
-		{
-			closesocket(pWait->sock);
-			pWait->sock = 0;
-		}
+		if (SOCKET sock = pWait->sock.exchange(INVALID_SOCKET); sock != INVALID_SOCKET)
+			closesocket(sock);
 }
 
 void C4NetIOTCP::PackPacket(const C4NetIOPacket &rPacket, StdBuf &rOutBuf)

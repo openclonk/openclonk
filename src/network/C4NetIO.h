@@ -463,7 +463,9 @@ protected:
 	// small list for waited-for connections
 	struct ConnectWait
 	{
-		SOCKET sock;
+		// Completion and cancellation may race while both hold a shared
+		// peer list lock. Only the first to take the socket owns it.
+		std::atomic<SOCKET> sock{INVALID_SOCKET};
 		addr_t addr;
 
 		ConnectWait *Next;
@@ -500,7 +502,7 @@ protected:
 	void OnShareFree(CStdCSecEx *pCSec) override;
 
 	void AddConnectWait(SOCKET sock, const addr_t &addr);
-	ConnectWait *GetConnectWait(const addr_t &addr);
+	SOCKET TakeConnectSocket(const addr_t &addr);
 	void ClearConnectWaits();
 
 	// *** callbacks
