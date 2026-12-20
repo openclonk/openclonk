@@ -13,6 +13,8 @@ protected func InitializeMap(proplist map)
 		Draw("Rock", {Algo = MAPALGO_Polygon,
 			X = [x-21,x-7,x+6,x+16,x+23,x+9,x+1,x-13],
 			Y = [39,36,38,36,40,47,49,44]});
+		// This reservoir crosses the horizontal seam under the base.
+		Draw("Water", {Algo = MAPALGO_Ellipse, X = x, Y = 34, Wdt = 19, Hgt = 3});
 		Draw("Gold", {Algo = MAPALGO_Ellipse, X = x, Y = 41, Wdt = 5, Hgt = 2});
 	}
 
@@ -27,5 +29,6 @@ protected func InitializeMap(proplist map)
 		Draw("Amethyst", {Algo = MAPALGO_Ellipse, X = 61, Y = y, Wdt = 5, Hgt = 4});
 		Draw("Ruby", {Algo = MAPALGO_Ellipse, X = 70, Y = y-2, Wdt = 3, Hgt = 4});
 	}
+	Draw("Water", {Algo = MAPALGO_Ellipse, X = 62, Y = 60, Wdt = 21, Hgt = 3});
 	return true;
 }

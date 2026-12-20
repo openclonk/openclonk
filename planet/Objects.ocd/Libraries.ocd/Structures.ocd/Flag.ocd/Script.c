@@ -95,9 +95,9 @@ public func RedrawFlagRadius()
 	}
 		
 	// Draw the flag border.
-	var count = Max(5, lib_flag.radius / 10);
+	var step = GetFlagMarkerAngleStep();
 	var marker_index = -1;
-	for (var i = 0; i < 360; i += 360 / count)
+	for (var i = 0; i < 360; i += step)
 	{
 		++marker_index;
 
@@ -446,6 +446,8 @@ public func GetFlagRadius()
 }
 
 public func GetFlagConstructionTime() { return lib_flag.construction_time; }
+
+public func GetFlagMarkerAngleStep() { return Max(1, 360 / Max(5, lib_flag.radius / 10)); }
 
 public func GetFlagMarkerID() { return Library_Flag_Marker; }
 

@@ -31,7 +31,6 @@ func Initialize()
 	for (var x = 110; x <= 400; x += 10)
 		CreateObjectAbove(Grass, x, Ground(x, 200));
 
-	CreateObjectAbove(Tree_Coniferous, w-102, Ground(w-102, 90));
 	CreateObjectAbove(Tree_Coniferous, w-132, Ground(w-132, 90))->SetCon(65);
 	CreateObjectAbove(Windmill, 255, Ground(255, 190));
 	CreateObjectAbove(Wipf, 325, Ground(325, 200));
@@ -41,7 +40,7 @@ func Initialize()
 	var catapult = CreateObjectAbove(Catapult, 72, Ground(72, 90));
 	catapult->CreateContents(Rock, 5);
 
-	var chest = CreateObjectAbove(Chest, w-65, Ground(w-65, 90));
+	var chest = CreateObjectAbove(Chest, 105, Ground(105, 90));
 	chest->CreateContents(Rock, 16);
 	chest->CreateContents(PowderKeg, 2);
 	chest->CreateContents(Arrow, 2);
@@ -49,9 +48,15 @@ func Initialize()
 	chest->CreateContents(GrenadeLauncher)->CreateContents(IronBomb);
 	chest->CreateContents(IronBomb, 4);
 	chest->CreateContents(Javelin, 3);
-	for (var tool in [Shovel, Pickaxe, Loam]) chest->CreateContents(tool);
+	// A second chest keeps building supplies within the 50-item limit.
+	var supplies = CreateObjectAbove(Chest, w-65, Ground(w-65, 90));
+	for (var tool in [Hammer, Shovel, Pickaxe, Loam]) supplies->CreateContents(tool);
+	supplies->CreateContents(Pipe, 6);
+	supplies->CreateContents(Dynamite, 5);
+	supplies->CreateContents(Wood, 24);
+	supplies->CreateContents(Metal, 10);
 	CreateObjectAbove(Rock, 4, Ground(4, 90));
-	CreateObjectAbove(Rock, 105, Ground(105, 90));
+	CreateObjectAbove(Rock, 89, Ground(89, 90));
 
 	// Both endpoints are in the same continuous coordinate frame.
 	var lift = CreateObject(MovingBrick, 0, 236);
@@ -64,6 +69,15 @@ func InitializePlayer(int plr)
 	if (!crew) return;
 	crew->SetPosition(32, Ground(32, 90) - 13);
 	crew->MakeInvincible();
+
+	// Power crosses the seam from the generator to the pump.
+	var pump_x = LandscapeWidth() - 100;
+	CreateObjectAbove(Flagpole, 12, Ground(12, 90), plr);
+	CreateObjectAbove(Pump, pump_x, Ground(pump_x, 90), plr);
+	CreateObjectAbove(WindGenerator, 136, Ground(136, 90), plr);
+	for (var plan in [Flagpole, Pump, WindGenerator, SteamEngine, Compensator, Chest, Sawmill, ToolsWorkshop, Foundry, Basement])
+		SetPlrKnowledge(plr, plan);
+
 	crew->CreateContents(Bow)->CreateContents(Arrow);
 	var gun = crew->CreateContents(Blunderbuss);
 	gun->CreateContents(LeadBullet);
