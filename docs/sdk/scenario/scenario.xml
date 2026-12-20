@@ -266,6 +266,21 @@
         <col>Depth in landscape pixels of the fade to black, measured upward from the bottom edge. Defaults to 40. Set to 0 for a sharp edge.</col>
       </row>
       <row>
+        <literal_col>SkyTransform</literal_col>
+        <col>6 integers</col>
+        <col>Affine transform of the tiled sky or gradient, relative to its origin. The two rows are a,b,tx,c,d,ty in thousandths. The default is 1000,0,0,0,1000,0. See <funclink>SetSkyTransform</funclink>.</col>
+      </row>
+      <row>
+        <literal_col>PlanetStarsTransform</literal_col>
+        <col>6 integers</col>
+        <col>Independent transform of the tiled star image around the viewport centre after fitting the image to cover the view. Same format as SkyTransform.</col>
+      </row>
+      <row>
+        <literal_col>PlanetStarsRotate</literal_col>
+        <col>Boolean</col>
+        <col>Rotate the stars with camera longitude about the projected planet centre after applying PlanetStarsTransform. Defaults to 1. Background objects draw above the stars and behind the projected sky and terrain.</col>
+      </row>
+      <row>
         <literal_col>PlanetStars</literal_col>
         <col>String</col>
         <col>Optional background image in the scenario or Graphics.ocg, for example Stars.png. It covers the viewport while preserving its aspect ratio and shows through transparent areas of the sky. Defaults to black space.</col>

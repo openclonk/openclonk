@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>SetSkyTransform</title>
+    <category>Sky</category>
+    <syntax>
+      <rtype>bool</rtype>
+      <params>
+        <param>
+          <type>array</type>
+          <name>matrix</name>
+          <desc>Two rows [a, b, tx, c, d, ty] or a Trans_* matrix restricted to the XY plane. Pass nil to restore the identity.</desc>
+        </param>
+        <param>
+          <type>bool</type>
+          <name>stars</name>
+          <optional />
+          <desc>Set to true to transform the planet star image independently of the sky.</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Transforms the sky about its origin or the fitted star image about the viewport centre. For each input point (x, y) the result is ((a*x + b*y + tx)/1000, (c*x + d*y + ty)/1000). Bitmaps repeat in both directions. Gradients retain their end colors. PlanetStarsRotate applies camera rotation last. Changes persist in saved scenarios and games. Returns false for a malformed or singular matrix and keeps the previous setting.</desc>
+    <examples>
+      <example>
+        <code>SetSkyTransform([1500, 250, 0, 0, 1500, 0]);</code>
+        <text>Enlarge the sky and shear it horizontally.</text>
+      </example>
+      <example>
+        <code>SetSkyTransform(Trans_Rotate(30, 0, 0, 1), true);</code>
+        <text>Rotate only the star image by 30 degrees.</text>
+      </example>
+    </examples>
+  </func>
+</funcs>

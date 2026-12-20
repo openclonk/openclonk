@@ -47,6 +47,7 @@ protected:
 #ifndef USE_CONSOLE
 	// The shared pass supplies a fullscreen triangle, the world texture
 	// (uniform 0) and viewport-local coordinates in the range [0,1].
+	virtual void DrawBackground(C4TargetFacet &output) const = 0;
 	virtual bool InitShader(C4Shader &shader) = 0;
 	virtual void Bind(C4ShaderCall &call, const C4TargetFacet &source) const = 0;
 #endif

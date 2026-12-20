@@ -9,8 +9,9 @@ private func Ground(int x)
 func Initialize()
 {
 	if (!LandscapeWrapX() || LandscapeWrapY()) FatalError("Planet requires horizontal wrapping only.");
+	// Grass follows the terrain, unlike the flat celestial background.
 	for (var x = 0; x < LandscapeWidth(); x += 9)
-		CreateObjectAbove(Grass, x, Ground(x));
+		CreateObjectAbove(Grass, x, Ground(x))->SetCategory(C4D_StaticBack);
 	for (var x = 160; x < LandscapeWidth() - 145; x += RandomX(32, 72))
 	{
 		var tree = [Tree_Deciduous, Tree_Coniferous][Random(2)];

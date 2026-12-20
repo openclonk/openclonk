@@ -608,7 +608,7 @@ bool C4Draw::BlitSurface(C4Surface * sfcSurface, C4Surface * sfcTarget, int tx, 
 	}
 }
 
-bool C4Draw::BlitSurfaceTile(C4Surface * sfcSurface, C4Surface * sfcTarget, float iToX, float iToY, float iToWdt, float iToHgt, float iOffsetX, float iOffsetY, C4ShaderCall* shader_call)
+bool C4Draw::BlitSurfaceTile(C4Surface * sfcSurface, C4Surface * sfcTarget, float iToX, float iToY, float iToWdt, float iToHgt, float iOffsetX, float iOffsetY, C4ShaderCall* shader_call, const C4BltTransform *sampling)
 {
 	// Only direct rendering from single, tileable, texture
 	if (!sfcTarget->IsRenderTarget()) return false;
@@ -618,20 +618,25 @@ bool C4Draw::BlitSurfaceTile(C4Surface * sfcSurface, C4Surface * sfcTarget, floa
 	const float sourceWdt = sfcSurface->Wdt;
 	const float sourceHgt = sfcSurface->Hgt;
 
-	// vertex positions
+	// Transform only the sampling coordinates. The destination always
+	// covers the same rectangle, regardless of rotation or shear.
 	C4BltVertex vertices[6];
-	vertices[0].ftx = iToX; vertices[0].fty = iToY; vertices[0].ftz = 0.0f;
-	vertices[0].tx = (0.0f + iOffsetX) / sourceWdt; vertices[0].ty = (0.0f + iOffsetY) / sourceHgt;
-	DwTo4UB(0xffffffff, vertices[0].color);
-	vertices[1].ftx = iToX + iToWdt; vertices[1].fty = iToY; vertices[1].ftz = 0.0f;
-	vertices[1].tx = (iToWdt + iOffsetX) / sourceWdt; vertices[1].ty = (0.0f + iOffsetY) / sourceHgt;
-	DwTo4UB(0xffffffff, vertices[1].color);
-	vertices[2].ftx = iToX + iToWdt; vertices[2].fty = iToY + iToHgt; vertices[2].ftz = 0.0f;
-	vertices[2].tx = (iToWdt + iOffsetX) / sourceWdt; vertices[2].ty = (iToHgt + iOffsetY) / sourceHgt;
-	DwTo4UB(0xffffffff, vertices[2].color);
-	vertices[3].ftx = iToX; vertices[3].fty = iToY + iToHgt; vertices[3].ftz = 0.0f;
-	vertices[3].tx = (0.0f + iOffsetX) / sourceWdt; vertices[3].ty = (iToHgt + iOffsetY) / sourceHgt;
-	DwTo4UB(0xffffffff, vertices[3].color);
+	auto corner = [&](C4BltVertex &v, float x, float y)
+	{
+		v.ftx = iToX + x;
+		v.fty = iToY + y;
+		v.ftz = 0;
+		x += iOffsetX;
+		y += iOffsetY;
+		if (sampling) sampling->TransformPoint(x, y);
+		v.tx = x / sourceWdt;
+		v.ty = y / sourceHgt;
+		DwTo4UB(0xffffffff, v.color);
+	};
+	corner(vertices[0], 0, 0);
+	corner(vertices[1], iToWdt, 0);
+	corner(vertices[2], iToWdt, iToHgt);
+	corner(vertices[3], 0, iToHgt);
 	// duplicate vertices
 	vertices[4] = vertices[0]; vertices[5] = vertices[2];
 

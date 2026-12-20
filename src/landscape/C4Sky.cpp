@@ -58,32 +58,75 @@ bool C4Sky::ParseGradient(const std::string &definition)
 	}
 }
 
+bool C4Sky::GetTransform(const int32_t *m, C4BltTransform &transform)
+{
+	if (std::equal(m, m + 6, C4SLandscape::IdentityTransform)) return false;
+	// Invalid matrices in hand-edited scenarios fall back to the identity.
+	if (int64_t(m[0]) * m[4] == int64_t(m[1]) * m[3]) return false;
+	transform.Set(m[0] / 1000.f, m[1] / 1000.f, m[2] / 1000.f,
+	              m[3] / 1000.f, m[4] / 1000.f, m[5] / 1000.f, 0, 0, 1);
+	return true;
+}
+
 void C4Sky::DrawGradient(const C4TargetFacet &cgo, const C4Shader *shader)
 {
 	// Match SkyFade's viewport anchoring when the vertical axis wraps.
 	const auto &land = C4Landscape::Active();
 	const float top = land.YAxis.period ? 0.f : -cgo.TargetY;
 	const float scale = (land.YAxis.period ? cgo.Hgt : land.GetHeight()) / 100.f;
-	float y = std::min(0.f, top + gradient.front().position * scale);
-	uint32_t color = gradient.front().color;
+	// Map the four visible corners back into gradient space to determine
+	// how far to extend the first and last bands under rotation or shear.
+	C4BltTransform transform, inverse;
+	float left = 0, right = cgo.Wdt, start = 0, end = cgo.Hgt;
+	const float originX = -cgo.TargetX;
+	const bool transformed = GetTransform(C4Game::Active().C4S.Landscape.SkyTransform, transform);
+	if (transformed)
+	{
+		C4BltTransform local;
+		local.SetMoveScale(-originX, -top, 1, 1);
+		local *= transform;
+		local.MoveScale(originX, top, 1, 1);
+		transform = local;
+		inverse.SetAsInv(transform);
+		for (int i = 0; i < 4; ++i)
+		{
+			float x = (i & 1) ? cgo.Wdt : 0, y = (i & 2) ? cgo.Hgt : 0;
+			inverse.TransformPoint(x, y);
+			left = std::min(left, x); right = std::max(right, x);
+			start = std::min(start, y); end = std::max(end, y);
+		}
+	}
+	float y = std::min(start, top + (gradient.empty() ? 0.f : gradient.front().position * scale));
+	uint32_t color = gradient.empty() ? FadeClr1 : gradient.front().color;
 	// Let the viewport clip the end bands so interpolation stays in world space.
 	auto draw_band = [&](float bottom, uint32_t next)
 	{
-		if (bottom > y && bottom > 0 && ((color | next) >> 24))
+		if (bottom > y && bottom > start && ((color | next) >> 24))
 		{
 			C4ShaderCall call(shader);
-			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y + y, cgo.Wdt, bottom - y,
-			                                             color, color, next, next, &call);
+			float corners[] = {left, y, left, bottom, right, bottom, right, y};
+			for (int i = 0; i < 8; i += 2)
+			{
+				if (transformed) transform.TransformPoint(corners[i], corners[i+1]);
+				corners[i] += cgo.X;
+				corners[i+1] += cgo.Y;
+			}
+			C4Application::Instance().pDraw->DrawQuadDw(cgo.Surface, corners, color, next, next, color, &call);
 		}
 		color = next;
 		y = bottom;
 	};
+	if (gradient.empty())
+	{
+		draw_band(top, FadeClr1);
+		draw_band(top + 100 * scale, FadeClr2);
+	}
 	for (const auto &stop : gradient)
 	{
 		draw_band(top + stop.position * scale, stop.color);
-		if (y >= cgo.Hgt) return;
+		if (y >= end) return;
 	}
-	draw_band(cgo.Hgt, color);
+	draw_band(end, color);
 }
 
 void C4Sky::SetFadePalette(int32_t *ipColors)
@@ -260,6 +303,8 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 	// sky surface?
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->ActivateBlitModulation(Modulation);
 	const auto *shader = C4Application::Instance().pDraw->GetFoW() ? &ShaderLight : &Shader;
+	C4BltTransform transform, sampling;
+	const bool transformed = GetTransform(C4Game::Active().C4S.Landscape.SkyTransform, transform);
 	if (Surface)
 	{
 		C4ShaderCall call(shader);
@@ -294,18 +339,31 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 			sky_y = prev_y + dy * alpha;
 		}
 
-		float rx = ((1 - parx) * targetx) * resultzoom + sky_x / (parx + zoom - parx * zoom);
-		float ry = ((1 - pary) * targety) * resultzoom + sky_y / (pary + zoom - pary * zoom);
-
 		// Step 2: convert to screen coordinates
-		float resultx = (rx - targetx) * zoom / resultzoom;
-		float resulty = (ry - targety) * zoom / resultzoom;
+		const float ratio = zoom / resultzoom;
+		float resultx = ((1 - parx) * resultzoom - 1) * targetx * ratio;
+		float resulty = ((1 - pary) * resultzoom - 1) * targety * ratio;
+		sky_y *= ratio / (pary + zoom - pary * zoom);
 
 		ZoomDataStackItem zdsi(resultzoom);
+		if (transformed)
+		{
+			// Scroll in texture space so a wind offset wrapping by a full
+			// texture period stays seamless even after a scale or shear.
+			transform.MoveScale(resultx, resulty, 1, 1);
+			sampling.SetAsInv(transform);
+			sampling.MoveScale(-sky_x, -sky_y, 1, 1);
+			resultx = resulty = 0;
+		}
+		else
+		{
+			resultx += sky_x;
+			resulty += sky_y;
+		}
 
-		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
+		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call, transformed ? &sampling : nullptr);
 	}
-	else if (!gradient.empty())
+	else if (!gradient.empty() || transformed)
 	{
 		DrawGradient(cgo, shader);
 	}

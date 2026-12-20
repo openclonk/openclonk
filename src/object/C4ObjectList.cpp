@@ -497,7 +497,7 @@ int C4ObjectList::ClearPointers(C4Object *obj)
 	return removed_amount;
 }
 
-void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane, C4ViewProjection *mapping)
+void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane, C4ViewProjection *mapping, bool background)
 {
 	const auto &land = C4Landscape::Active();
 	auto images = [&](C4Object *obj, auto draw)
@@ -549,6 +549,11 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 	};
 	C4ObjectLink *link;
 	C4ObjectLink *first;
+	auto skip = [&](C4Object *obj)
+	{
+		if (obj->Category & C4D_Foreground) return true;
+		return (mapping || background) && bool(obj->Category & C4D_Background) != background;
+	};
 	for (first = Last; first; first = first->Prev)
 	{
 		if (first->Obj->GetPlane() >= MinPlane)
@@ -563,7 +568,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			break;
 		}
-		if (link->Obj->Category & C4D_Foreground)
+		if (skip(link->Obj))
 		{
 			continue;
 		}
@@ -578,7 +583,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			break;
 		}
-		if (link->Obj->Category & C4D_Foreground)
+		if (skip(link->Obj))
 		{
 			continue;
 		}

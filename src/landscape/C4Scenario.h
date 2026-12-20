@@ -171,6 +171,9 @@ public:
 	bool Planet;
 	int32_t PlanetOffset, PlanetInnerFade, PlanetOuterFade;
 	std::string PlanetStars;
+	bool PlanetStarsRotate;
+	static constexpr int32_t IdentityTransform[6] = {1000, 0, 0, 0, 1000, 0};
+	int32_t SkyTransform[6], PlanetStarsTransform[6];
 	int32_t BottomOpen,TopOpen;
 	int32_t LeftOpen,RightOpen;
 	int32_t AutoScanSideOpen;

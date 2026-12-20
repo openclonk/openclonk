@@ -2388,6 +2388,32 @@ static C4ValueArray* FnPC_Stop(C4PropList * _this)
 	return array;
 }
 
+// Store the current values in the scenario core shared by editor saves,
+// savegames and network snapshots. Never store per-viewport rotation here.
+static bool FnSetSkyTransform(C4PropList *, C4ValueArray *matrix, bool stars)
+{
+	auto &land = C4Game::Active().C4S.Landscape;
+	auto *dest = stars ? land.PlanetStarsTransform : land.SkyTransform;
+	if (!matrix)
+	{
+		std::copy_n(C4SLandscape::IdentityTransform, 6, dest);
+		return true;
+	}
+	// Accept a 2x3 affine transform or the XY plane of a Trans_* matrix.
+	if (matrix->GetSize() != 6 && matrix->GetSize() != 12) return false;
+	constexpr int xy[] = {0, 1, 3, 4, 5, 7};
+	int32_t values[6];
+	for (int i = 0; i < 6; ++i)
+	{
+		const auto &v = (*matrix)[matrix->GetSize() == 6 ? i : xy[i]];
+		if (v.GetType() != C4V_Int) return false;
+		values[i] = v.getInt();
+	}
+	if (int64_t(values[0]) * values[4] == int64_t(values[1]) * values[3]) return false;
+	std::copy_n(values, 6, dest);
+	return true;
+}
+
 static bool FnSetSkyParallax(C4PropList * _this, Nillable<long> iMode, Nillable<long> iParX, Nillable<long> iParY, Nillable<long> iXDir, Nillable<long> iYDir, Nillable<long> iX, Nillable<long> iY)
 {
 	// set all parameters that aren't nil
@@ -3287,6 +3313,7 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetSkyAdjust);
 	F(GetMatAdjust);
 	F(SetSkyParallax);
+	F(SetSkyTransform);
 	F(ReloadDef);
 	F(ReloadParticle);
 	F(SetGamma);

@@ -21,6 +21,7 @@
 #include "game/C4Planet.h"
 #include "game/C4Viewport.h"
 #include "object/C4Object.h"
+#include "object/C4GameObjects.h"
 #include "object/C4Def.h"
 #include "script/C4ValueArray.h"
 #include "graphics/C4Surface.h"
@@ -222,6 +223,10 @@ bool C4ViewProjection::Draw(C4Viewport &viewport, C4TargetFacet &output)
 	draw.SetPrimaryClipper(viewport.DrawX, viewport.DrawY, viewport.DrawX + viewport.ViewWdt - 1,
 	                       viewport.DrawY + viewport.ViewHgt - 1);
 
+	// Background objects belong to the flat output, behind the transparent world.
+	DrawBackground(output);
+	C4Game::Active().Objects.Draw(output, viewport.GetPlayer(), INT_MIN, INT_MAX, nullptr, true);
+
 	C4ShaderCall call(&renderer->shader);
 	call.Start();
 	call.AllocTexUnit(0);
@@ -230,9 +235,11 @@ bool C4ViewProjection::Draw(C4Viewport &viewport, C4TargetFacet &output)
 	GLuint vao;
 	app.pGL->GetVAO(renderer->vao, vao);
 	glBindVertexArray(vao);
-	glDisable(GL_BLEND);
-	glDrawArrays(GL_TRIANGLES, 0, 3);
+	// The offscreen scene already contains premultiplied RGB.
 	glEnable(GL_BLEND);
+	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
+	C4GLBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	glBindVertexArray(0);
 	call.Finish();
 	active = true;
