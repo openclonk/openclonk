@@ -96,12 +96,19 @@ struct C4ViewProjection::Renderer
 C4ViewProjection::C4ViewProjection() = default;
 C4ViewProjection::~C4ViewProjection() = default;
 
+bool C4ViewProjection::IsFlatBackground(const C4Object &obj)
+{
+	// Grass and clouds use Background for draw order but still follow the terrain.
+	constexpr auto flags = C4D_Background | C4D_Parallax;
+	return (obj.Category & flags) == flags;
+}
+
 // Collect flat layers in plane order before enumerating wrapped copies.
 bool C4ViewProjection::QueueFlatObject(C4Object &obj, int player)
 {
 #ifndef USE_CONSOLE
 	if (!obj.Status || !obj.Def) return false;
-	if (obj.Category & C4D_Background)
+	if (IsFlatBackground(obj))
 	{
 		if (!obj.Contained) renderer->backgrounds.push_back(&obj);
 		return true;

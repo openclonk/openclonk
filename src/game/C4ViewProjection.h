@@ -33,6 +33,7 @@ public:
 	C4ViewProjection();
 	virtual ~C4ViewProjection();
 	bool Draw(C4Viewport &viewport, C4TargetFacet &output);
+	static bool IsFlatBackground(const C4Object &object);
 	bool QueueFlatObject(C4Object &object, int player);
 	bool Active() const { return active; }
 	// A projection may allow zooming out further to fit the whole world.

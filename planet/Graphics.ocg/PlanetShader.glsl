@@ -45,8 +45,9 @@ slice(color)
 		: (p.x < 0.0 ? -1.0 : 1.0) * atan(stretch * (radius - p.y), max(abs(p.x), 1e-6));
 	vec2 world = vec2(2.0 * mapping.y * halfAngle, y);
 	vec2 uv = (world + crop.xy) * crop.zw;
-	// Only unoccluded sky shows stars. The optional outer fade affects
-	// the whole world, including objects above the atmosphere.
+	// Stars and flat backgrounds are already drawn. Fade premultiplied RGB
+	// and alpha together to reveal them at the outer edge. The inner edge
+	// fades to opaque black so the background cannot show through the core.
 	vec4 layer = textureLod(scene, vec2(uv.x, 1.0 - uv.y), 0.0);
 	if (fades.x > 0.0) layer *= smoothstep(0.0, fades.x, y);
 	if (fades.y > 0.0) layer = mix(vec4(0, 0, 0, 1), layer, smoothstep(0.0, fades.y, mapping.w - y));

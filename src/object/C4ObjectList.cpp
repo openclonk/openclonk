@@ -578,7 +578,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			break;
 		}
-		if ((link->Obj->Category & C4D_Foreground) || (mapping && (link->Obj->Category & C4D_Background)))
+		if ((link->Obj->Category & C4D_Foreground) || (mapping && mapping->IsFlatBackground(*link->Obj)))
 		{
 			continue;
 		}

@@ -63,8 +63,9 @@ bool C4Sky::GetTransform(const int32_t *m, C4BltTransform &transform)
 	if (std::equal(m, m + 6, C4SLandscape::IdentityTransform)) return false;
 	// Invalid matrices in hand-edited scenarios fall back to the identity.
 	if (int64_t(m[0]) * m[4] == int64_t(m[1]) * m[3]) return false;
-	transform.Set(m[0] / 1000.f, m[1] / 1000.f, m[2] / 1000.f,
-	              m[3] / 1000.f, m[4] / 1000.f, m[5] / 1000.f, 0, 0, 1);
+	constexpr float precision = 1000.f;
+	transform.Set(m[0] / precision, m[1] / precision, m[2] / precision,
+	              m[3] / precision, m[4] / precision, m[5] / precision, 0, 0, 1);
 	return true;
 }
 
@@ -296,33 +297,47 @@ void C4Sky::Execute()
 	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(C4Game::Active().Weather.Wind);
 }
 
+// Map the visible landscape rectangle to the part of the sky behind it.
+// For a bitmap, each point in the viewport samples the repeating sky texture.
 void C4Sky::Draw(C4TargetFacet &cgo)
 {
-	// background color?
+	// Fill behind transparent parts of the sky before applying the sky tint.
 	if (BackClrEnabled) C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
-	// sky surface?
+	// Apply the tint only to the sky and select the fog-of-war shader if needed.
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->ActivateBlitModulation(Modulation);
 	const auto *shader = C4Application::Instance().pDraw->GetFoW() ? &ShaderLight : &Shader;
+	// The scripted transform maps texture pixels to the sky. Sampling goes the other way.
 	C4BltTransform transform, sampling;
 	const bool transformed = GetTransform(C4Game::Active().C4S.Landscape.SkyTransform, transform);
 	if (Surface)
 	{
 		C4ShaderCall call(shader);
-		// blit parallax sky
+		// The camera starts at (targetx, targety) in landscape pixels.
+		// zoom tells us how many screen pixels each landscape pixel covers.
 		float zoom = cgo.Zoom;
 		float targetx = cgo.TargetX; float targety = cgo.TargetY;
 
+		// At unit zoom these factors give the fraction of camera motion seen
+		// in the sky. ParX = 10 follows the landscape, 20 scrolls half as far.
 		float parx = 10.0f / ParX; float pary = 10.0f / ParY;
-		float par = parx; //todo: pary?
 
-		// Step 1: project to landscape coordinates
+		// Use one zoom for both axes to keep the bitmap's proportions.
+		// Historically X sets it. Blend the sky pixels per screen pixel
+		// from 1 (fixed size) to 1/zoom (landscape size), then invert.
+		float par = parx;
 		float resultzoom = 1.0 / (1.0 - (par - par/zoom));
 
+		// Wind and scripts shift the tile origin independently of the camera.
+		// These offsets are in sky pixels, positive to the right and down.
 		float sky_x = fixtof(x);
 		float sky_y = fixtof(y);
+
+		// Interpolate between simulation ticks for the current render frame.
 		const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 		if (interp_valid && alpha < 1.0f)
 		{
+			// Take the shortest step on each axis. Crossing a tile edge
+			// must not scroll the whole texture backwards for one frame.
 			float dx = sky_x - prev_x;
 			if (Width > 0)
 			{
@@ -339,38 +354,54 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 			sky_y = prev_y + dy * alpha;
 		}
 
-		// Step 2: convert to screen coordinates
+		// Convert landscape distances to sky pixels at the current zoom.
 		const float ratio = zoom / resultzoom;
+
+		// Position the unscrolled tile origin relative to the viewport.
+		// At unit zoom, moving the camera right by X shifts the sky left by parx * X.
 		float resultx = ((1 - parx) * resultzoom - 1) * targetx * ratio;
 		float resulty = ((1 - pary) * resultzoom - 1) * targety * ratio;
+
+		// Convert each scroll offset to the shared sky zoom. Since X sets
+		// that zoom, ratio = parx + zoom - parx * zoom, so the X multiplier
+		// is exactly 1. Y needs a correction when pary differs from parx.
 		sky_y *= ratio / (pary + zoom - pary * zoom);
 
+		// Draw in sky pixels and restore the landscape zoom when leaving this block.
 		ZoomDataStackItem zdsi(resultzoom);
 		if (transformed)
 		{
-			// Scroll in texture space so a wind offset wrapping by a full
-			// texture period stays seamless even after a scale or shear.
+			// Place the transformed tile, then invert to map viewport positions
+			// back to the texture pixels we need to sample.
 			transform.MoveScale(resultx, resulty, 1, 1);
 			sampling.SetAsInv(transform);
+
+			// Subtract scroll in texture space so a full tile still repeats
+			// seamlessly after rotation, scaling or shear.
 			sampling.MoveScale(-sky_x, -sky_y, 1, 1);
+			// The sampling matrix already includes the camera offset.
 			resultx = resulty = 0;
 		}
 		else
 		{
+			// Without a transform, camera and scroll offsets simply add.
 			resultx += sky_x;
 			resulty += sky_y;
 		}
 
+		// Cover the viewport in sky pixels. The texture coordinate at the
+		// top left is the negative tile origin unless the matrix handles it.
 		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call, transformed ? &sampling : nullptr);
 	}
 	else if (!gradient.empty() || transformed)
 	{
+		// Draw individual color bands for multiple stops or a transformed gradient.
 		DrawGradient(cgo, shader);
 	}
 	else
 	{
 		C4ShaderCall call(shader);
-		// no sky surface: blit sky fade
+		// A simple fade only needs the colors at the top and bottom of the view.
 		// A periodic vertical axis has no absolute sky altitude. Anchor the
 		// gradient to the viewport so successive laps cannot overflow its colors.
 		const auto &land = C4Landscape::Active();
@@ -378,8 +409,8 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 		uint32_t dwClr2 = GetSkyFadeClr(land.YAxis.period ? land.GetHeight() : cgo.TargetY + cgo.Hgt);
 		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
 	}
+	// Leave subsequent landscape and object draws untinted.
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->DeactivateBlitModulation();
-	// done
 }
 
 uint32_t C4Sky::GetSkyFadeClr(int32_t iY)

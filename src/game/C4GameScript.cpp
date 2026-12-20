@@ -2409,6 +2409,8 @@ static bool FnSetSkyTransform(C4PropList *, C4ValueArray *matrix, bool stars)
 		if (v.GetType() != C4V_Int) return false;
 		values[i] = v.getInt();
 	}
+	// A zero determinant collapses the sky to a line or point, so the
+	// renderer cannot invert the transform to sample the sky.
 	if (int64_t(values[0]) * values[4] == int64_t(values[1]) * values[3]) return false;
 	std::copy_n(values, 6, dest);
 	return true;
