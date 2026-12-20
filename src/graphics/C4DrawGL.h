@@ -269,6 +269,17 @@ public:
 	// Clipper
 	bool UpdateClipper() override; // set current clipper to render target
 	const StdProjectionMatrix& GetProjectionMatrix() const { return ProjectionMatrix; }
+
+	// Apply an output-space transform to all parts of a draw, including meshes.
+	class ScopedProjection
+	{
+		CStdGL &gl;
+		StdProjectionMatrix previous;
+	public:
+		ScopedProjection(CStdGL &gl, const StdProjectionMatrix &transform)
+			: gl(gl), previous(gl.ProjectionMatrix) { gl.ProjectionMatrix = previous * transform; }
+		~ScopedProjection() { gl.ProjectionMatrix = previous; }
+	};
 	bool PrepareMaterial(StdMeshMatManager& mat_manager, StdMeshMaterialLoader& loader, StdMeshMaterial& mat) override;
 	// Surface
 	bool PrepareRendering(C4Surface * sfcToSurface) override; // check if/make rendering possible to given surface

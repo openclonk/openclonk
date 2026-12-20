@@ -21,7 +21,6 @@
 #include "game/C4Planet.h"
 #include "game/C4Viewport.h"
 #include "object/C4Object.h"
-#include "object/C4GameObjects.h"
 #include "object/C4Def.h"
 #include "script/C4ValueArray.h"
 #include "graphics/C4Surface.h"
@@ -58,7 +57,7 @@ struct C4ViewProjection::Renderer
 			return true;
 		}
 	} target;
-	std::vector<C4Object *> indicators;
+	std::vector<C4Object *> backgrounds, indicators;
 	C4Shader shader;
 	unsigned int vao{};
 	GLuint depth{};
@@ -97,18 +96,72 @@ struct C4ViewProjection::Renderer
 C4ViewProjection::C4ViewProjection() = default;
 C4ViewProjection::~C4ViewProjection() = default;
 
-// Direction indicators must stay straight. Draw their artwork after the
-// projection, in viewport pixels at game zoom, before the HUD and labels.
-bool C4ViewProjection::QueueIndicator(C4Object &obj, int player)
+// Collect flat layers in plane order before enumerating wrapped copies.
+bool C4ViewProjection::QueueFlatObject(C4Object &obj, int player)
 {
 #ifndef USE_CONSOLE
-	if (!obj.Status || !obj.Def || !obj.Def->Rotateable) return false;
+	if (!obj.Status || !obj.Def) return false;
+	if (obj.Category & C4D_Background)
+	{
+		if (!obj.Contained) renderer->backgrounds.push_back(&obj);
+		return true;
+	}
+	// Direction indicators must stay straight on top of the projection.
+	if (!obj.Def->Rotateable) return false;
 	const auto *target = obj.GetPropertyArray(P_VisualTarget);
 	if (!target || target->GetSize() < 2 || !obj.GetAction()) return false;
 	if (!obj.Contained && obj.IsVisible(player, false)) renderer->indicators.push_back(&obj);
 	return true;
 #else
 	return false;
+#endif
+}
+
+void C4ViewProjection::DrawBackgroundObject(C4TargetFacet &output, C4Object &obj, int player, bool topFace) const
+{
+#ifndef USE_CONSOLE
+	if (topFace && !obj.TopFace.Surface && !(obj.OCF & OCF_Construct)) return;
+	const float width = std::round(output.Wdt * output.Zoom), height = std::round(output.Hgt * output.Zoom);
+	const float x = obj.GetRenderX(), y = obj.GetRenderY();
+	int px, py;
+	obj.GetParallaxity(&px, &py);
+
+	// Draw exactly one rigid object. The two endpoints are an authored
+	// screen pixel on the star layer and the projected landscape anchor.
+	const float angle = BackgroundRotation();
+	C4BltTransform rotation;
+	rotation.SetRotate(angle, width * .5f, height * .5f);
+	float sx = x < 0 ? x + width : x, sy = y < 0 ? y + height : y;
+	rotation.TransformPoint(sx, sy);
+	float zoom = 1;
+	if (px || py)
+	{
+		float wx, wy;
+		GameToWindow(x, y, wx, wy);
+		// Same reciprocal zoom as GetDrawPosition. In a flat view this
+		// blend reduces to zoom * (position - parallax * camera).
+		const float p = px * .01f, q = py * .01f;
+		const auto scale = [&](float factor) { return 1 / (1 - factor + factor / output.Zoom); };
+		zoom = scale(p); // As in flat views, the horizontal factor controls object size.
+		const float vertical = scale(q);
+		if (!(zoom > 0 && zoom <= 100 && vertical > 0 && vertical <= 100)) return;
+		sx += (wx - sx) * (p * zoom / output.Zoom);
+		sy += (wy - sy) * (q * vertical / output.Zoom);
+	}
+
+	// Centre a unit-zoom facet on the object so ordinary world clipping and
+	// wrapping do not discard it before the final screen-space transform.
+	C4TargetFacet local;
+	local.Set(output.Surface, 0, 0, width, height, x - width * .5f, y - height * .5f, 1, 0, 0);
+	float ox, oy, localZoom;
+	if (!obj.GetDrawPosition(local, ox, oy, localZoom)) return;
+	using Matrix = StdProjectionMatrix;
+	const auto transform = Matrix::Translate(output.X + sx, output.Y + sy, 0)
+	                     * Matrix::Rotate(angle * (float(M_PI) / 180.f), 0, 0, 1)
+	                     * Matrix::Scale(zoom, zoom, 1) * Matrix::Translate(-ox, -oy, 0);
+	CStdGL::ScopedProjection scope(*C4Application::Instance().pGL, transform);
+	if (topFace) obj.DrawTopFace(local, player);
+	else obj.Draw(local, player);
 #endif
 }
 
@@ -225,7 +278,10 @@ bool C4ViewProjection::Draw(C4Viewport &viewport, C4TargetFacet &output)
 
 	// Background objects belong to the flat output, behind the transparent world.
 	DrawBackground(output);
-	C4Game::Active().Objects.Draw(output, viewport.GetPlayer(), INT_MIN, INT_MAX, nullptr, true);
+	for (bool topFace : {false, true})
+		for (auto *obj : renderer->backgrounds)
+			DrawBackgroundObject(output, *obj, viewport.GetPlayer(), topFace);
+	renderer->backgrounds.clear();
 
 	C4ShaderCall call(&renderer->shader);
 	call.Start();

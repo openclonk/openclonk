@@ -497,7 +497,7 @@ int C4ObjectList::ClearPointers(C4Object *obj)
 	return removed_amount;
 }
 
-void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane, C4ViewProjection *mapping, bool background)
+void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPlane, C4ViewProjection *mapping)
 {
 	const auto &land = C4Landscape::Active();
 	auto images = [&](C4Object *obj, auto draw)
@@ -549,11 +549,6 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 	};
 	C4ObjectLink *link;
 	C4ObjectLink *first;
-	auto skip = [&](C4Object *obj)
-	{
-		if (obj->Category & C4D_Foreground) return true;
-		return (mapping || background) && bool(obj->Category & C4D_Background) != background;
-	};
 	for (first = Last; first; first = first->Prev)
 	{
 		if (first->Obj->GetPlane() >= MinPlane)
@@ -568,12 +563,12 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			break;
 		}
-		if (skip(link->Obj))
+		if (link->Obj->Category & C4D_Foreground)
 		{
 			continue;
 		}
 		// Queue once per object, before enumerating repeated landscape images.
-		if (mapping && mapping->QueueIndicator(*link->Obj, player)) continue;
+		if (mapping && mapping->QueueFlatObject(*link->Obj, player)) continue;
 		images(link->Obj, [&](C4TargetFacet &image) { link->Obj->Draw(image, player); });
 	}
 	// Draw objects (top face)
@@ -583,7 +578,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			break;
 		}
-		if (skip(link->Obj))
+		if ((link->Obj->Category & C4D_Foreground) || (mapping && (link->Obj->Category & C4D_Background)))
 		{
 			continue;
 		}

@@ -278,7 +278,7 @@
       <row>
         <literal_col>PlanetStarsRotate</literal_col>
         <col>Boolean</col>
-        <col>Rotate the stars with camera longitude about the projected planet centre after applying PlanetStarsTransform. Defaults to 1. Background objects draw above the stars and behind the projected sky and terrain.</col>
+        <col>Rotate the star layer with camera longitude about the viewport centre after applying PlanetStarsTransform. Defaults to 1. Jumping and zooming leave this layer fixed. <funclink>C4D_Background</funclink> objects with <funclink>C4D_Parallax</funclink> and Parallaxity = [0, 0] share this rotation.</col>
       </row>
       <row>
         <literal_col>PlanetStars</literal_col>

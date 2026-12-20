@@ -116,30 +116,34 @@ void C4Planet::Bind(C4ShaderCall &call, const C4TargetFacet &source) const
 	call.SetUniform2f(4, std::max(0, settings.PlanetOuterFade), std::max(0, settings.PlanetInnerFade));
 }
 
+float C4Planet::BackgroundRotation() const
+{
+	if (!C4Game::Active().C4S.Landscape.PlanetStarsRotate) return 0;
+	const float period = C4Landscape::Active().GetWidth();
+	return -360.f * std::remainder(longitude, period) / period;
+}
+
 void C4Planet::DrawBackground(C4TargetFacet &output) const
 {
 	auto &draw = *C4Application::Instance().pDraw;
-	const auto &g = geometry;
+	// Recover integral viewport dimensions after the world/zoom round trip.
+	const float width = std::round(geometry.width), height = std::round(geometry.height);
 	const auto &settings = C4Game::Active().C4S.Landscape;
 	draw.SetZoom(output.X, output.Y, 1);
-	draw.DrawBoxDw(output.Surface, output.X, output.Y, output.X + g.width, output.Y + g.height, 0xff000000);
+	draw.DrawBoxDw(output.Surface, output.X, output.Y, output.X + width, output.Y + height, 0xff000000);
 	if (stars)
 	{
 		// Start with the original centre crop, then apply the authored transform
 		// in display pixels about the viewport centre, then follow longitude.
-		const float scale = std::max(g.width / stars->Wdt, g.height / stars->Hgt);
+		const float scale = std::max(width / stars->Wdt, height / stars->Hgt);
 		C4BltTransform transform, script, sampling;
 		transform.SetMoveScale(-stars->Wdt * scale * .5f, -stars->Hgt * scale * .5f, scale, scale);
 		if (C4Sky::GetTransform(settings.PlanetStarsTransform, script)) transform *= script;
-		transform.MoveScale(g.width * .5f, g.height * .5f, 1, 1);
-		if (settings.PlanetStarsRotate)
-		{
-			const float period = C4Landscape::Active().GetWidth();
-			const float angle = -360.f * std::remainder(longitude, period) / period;
-			transform.Rotate(angle, g.width * .5f, g.centerY);
-		}
+		transform.MoveScale(width * .5f, height * .5f, 1, 1);
+		// The projected planet centre moves on jumps and zooms. The sky must not.
+		transform.Rotate(BackgroundRotation(), width * .5f, height * .5f);
 		sampling.SetAsInv(transform);
-		draw.BlitSurfaceTile(stars.get(), output.Surface, output.X, output.Y, g.width, g.height, 0, 0, nullptr, &sampling);
+		draw.BlitSurfaceTile(stars.get(), output.Surface, output.X, output.Y, width, height, 0, 0, nullptr, &sampling);
 	}
 	draw.SetZoom(output.X, output.Y, output.Zoom);
 }

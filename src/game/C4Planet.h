@@ -29,6 +29,7 @@ public:
 private:
 	void Configure(const C4TargetFacet &output, C4TargetFacet &source) override;
 #ifndef USE_CONSOLE
+	float BackgroundRotation() const override;
 	void DrawBackground(C4TargetFacet &output) const override;
 	bool InitShader(C4Shader &shader) override;
 	void Bind(C4ShaderCall &call, const C4TargetFacet &source) const override;

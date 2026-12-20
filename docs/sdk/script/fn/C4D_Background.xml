@@ -9,7 +9,7 @@
     <subcat>Category</subcat>
     <version>1.0 OC</version>
     <syntax><rtype>int </rtype></syntax>
-    <desc>Object category: object is drawn behind the landscape. Useful for effects like clouds or celestial bodies.</desc>
+    <desc>Object category: object is drawn behind the landscape. Useful for effects like clouds or celestial bodies. In planet mode the object draws as a rigid image between the stars and the projected landscape. Its centre follows the projected world position and its size follows the camera zoom. Add <funclink>C4D_Parallax</funclink> and set Parallaxity to [0, 0] to place it in viewport pixels on the rotating star layer. Intermediate values blend these positions separately for each axis. PlanetStarsRotate controls rotation about the viewport centre.</desc>
     <remark>This category does not work in the old 8 bit graphics system.</remark>
     <examples>
       <example>
