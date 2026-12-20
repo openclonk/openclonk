@@ -1441,7 +1441,13 @@ void C4Landscape::CompileFunc(StdCompiler *pComp)
 	{
 		int32_t ambient_brightness;
 		pComp->Value(mkNamingAdapt(ambient_brightness, "AmbientBrightness", 255));
-		if (p->pFoW) p->pFoW->Ambient.SetBrightness(ambient_brightness / static_cast<double>(255));
+		uint32_t ambient_color;
+		pComp->Value(mkNamingAdapt(ambient_color, "AmbientColor", 0xffffffffu));
+		if (p->pFoW)
+		{
+			p->pFoW->Ambient.SetBrightness(ambient_brightness / static_cast<double>(255));
+			p->pFoW->Ambient.SetColor(ambient_color);
+		}
 	}
 	else
 	{
@@ -1449,6 +1455,8 @@ void C4Landscape::CompileFunc(StdCompiler *pComp)
 		{
 			int32_t ambient_brightness = static_cast<int32_t>(p->pFoW->Ambient.GetBrightness() * 255 + 0.5);
 			pComp->Value(mkNamingAdapt(ambient_brightness, "AmbientBrightness", 255));
+			uint32_t ambient_color = p->pFoW->Ambient.GetColor();
+			pComp->Value(mkNamingAdapt(ambient_color, "AmbientColor", 0xffffffffu));
 		}
 	}
 }

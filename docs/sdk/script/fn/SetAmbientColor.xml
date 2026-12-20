@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!DOCTYPE funcs
+  SYSTEM '../../../clonk.dtd'>
+<?xml-stylesheet type="text/xsl" href="../../../clonk.xsl"?>
+<funcs>
+  <func>
+    <title>SetAmbientColor</title>
+    <category>Landscape</category>
+    <subcat>View</subcat>
+    <version>9.0 OC</version>
+    <syntax>
+      <rtype>void</rtype>
+      <params>
+        <param>
+          <type>int</type>
+          <name>color</name>
+          <desc>New ambient light color as an RGB value (e.g. via <funclink>RGB</funclink>).</desc>
+        </param>
+      </params>
+    </syntax>
+    <desc>Changes the color of the ambient light. The color is normalized to its brightest channel; use <funclink>SetAmbientBrightness</funclink> to control ambient light intensity. The initial ambient light color is white (0xffffffff).</desc>
+    <examples>
+      <example>
+        <code>SetAmbientColor(RGB(255, 160, 100));</code>
+        <text>Gives the ambient light a warm sunset tint.</text>
+      </example>
+    </examples>
+    <related>
+      <funclink>GetAmbientColor</funclink>
+      <funclink>SetAmbientBrightness</funclink>
+      <funclink>GetAmbientBrightness</funclink>
+    </related>
+  </func>
+  <author>Marky</author><date>2019-04</date>
+</funcs>
