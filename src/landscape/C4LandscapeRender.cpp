@@ -832,6 +832,7 @@ bool C4LandscapeRenderGL::LoadShaders(C4GroupSet *pGroups)
 	UniformNames[C4LRU_MaterialDepth]     = "materialDepth";
 	UniformNames[C4LRU_MaterialSize]      = "materialSize";
 	UniformNames[C4LRU_AmbientBrightness] = "ambientBrightness";
+	UniformNames[C4LRU_AmbientColor]      = "ambientColor";
 	UniformNames[C4LRU_AmbientTransform]  = "ambientTransform";
 	UniformNames[C4LRU_Modulation]        = "clrMod";
 	UniformNames[C4LRU_FrameCounter]      = "frameCounter";
@@ -1178,6 +1179,7 @@ void C4LandscapeRenderGL::Draw(const C4TargetFacet &cgo, const C4FoWRegion *Ligh
 		Light->getFoW()->Ambient.GetFragTransform(ViewportRect, ClipRect, OutRect, ambientTransform);
 		ShaderCall.SetUniformMatrix2x3fv(C4LRU_AmbientTransform, 1, ambientTransform);
 		ShaderCall.SetUniform1f(C4LRU_AmbientBrightness, Light->getFoW()->Ambient.GetBrightness());
+		ShaderCall.SetUniform3fv(C4LRU_AmbientColor, 1, Light->getFoW()->Ambient.GetColorRGB());
 	}
 
 	// time information

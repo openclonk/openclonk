@@ -27,6 +27,8 @@
     </examples>
     <related>
       <funclink>GetAmbientBrightness</funclink>
+      <funclink>SetAmbientColor</funclink>
+      <funclink>GetAmbientColor</funclink>
     </related>
   </func>
   <author>Clonk-Karl</author><date>2014-11</date>

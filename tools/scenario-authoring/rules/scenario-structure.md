@@ -2,6 +2,8 @@
 
 [Routes](../AGENTS.md) · [Maps](maps.md) · [Gameplay](gameplay.md) · [Testing](testing.md)
 
+For wrapping or planet scenarios, read [Wrapping](wrapping.md).
+
 ## Start from a compatible example
 
 - Small deterministic experiment: [Behavior.ocs](../examples/Behavior.ocs/) and its local custom object/test cases.

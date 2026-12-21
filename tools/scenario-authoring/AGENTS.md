@@ -17,6 +17,8 @@ Read only the task routes you need. Use this checkout's SDK, engine and working 
 | Check files or script syntax without starting a game | [Validation](rules/validation.md) |
 | Test behavior, capture screenshots, launch for a player | [Testing](rules/testing.md) |
 
+Read [Wrapping](rules/wrapping.md) for every object change and for scenarios using wrapping or planet mode.
+
 ## Always
 
 - Keep authoring scenarios unpacked (`.ocs` directories); pack only when requested.

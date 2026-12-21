@@ -11,11 +11,13 @@
 // uncomment the following lines to set the light color to pink for all lights for debugging:
 //#define LIGHT_DEBUG_PINK
 
+
 #ifdef OC_DYNAMIC_LIGHT
 uniform sampler2D ambientTex;
 
 uniform mat3x2 ambientTransform;
 uniform float ambientBrightness;
+uniform vec3 ambientColor;
 
 uniform sampler2D lightTex;
 #endif
@@ -106,6 +108,7 @@ slice(texture+5)
 	vec3  lightDir = vec3(0.0, 0.0, 1.0);
 	vec3  lightColor = vec3(1.0, 1.0, 1.0);
 	float ambient = 1.0;
+	vec3 ambientColor = vec3(1.0, 1.0, 1.0);
 #endif
 }
 
@@ -132,13 +135,14 @@ slice(light)
 #ifdef OC_LANDSCAPE
 	light2 = mix(light2, ambientMul * (ambientAmbience + lightDot(normal2, ambientDir)), ambient);
 #endif
-	lightColor = mix(lightColor, vec3(1.0,1.0,1.0), ambient);
+	lightColor = mix(lightColor, ambientColor, ambient);
 }
 
 slice(color+5)
 {
 	// Normalize light colour
-	vec3 lightColorNorm = sqrt(3.0) * normalize(lightColor);
+	float lightColorLen = length(lightColor);
+	vec3 lightColorNorm = lightColorLen > 0.0 ? sqrt(3.0) * (lightColor / lightColorLen) : vec3(0.0);
 
 	// Add light. Depending on material properties, we make it more
 	// "spotty" and allow the material to self-illuminate. The light

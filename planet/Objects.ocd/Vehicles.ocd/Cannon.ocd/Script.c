@@ -16,6 +16,9 @@ local turnDir;
 
 local Fire_Velocity = 175;
 
+local AimFromVehicle = true;
+local MuzzleDistance = 17;
+
 public func IsArmoryProduct() { return true; }
 public func IsVehicle() { return true; }
 
@@ -54,25 +57,18 @@ protected func RejectCollect(id def, object obj)
 
 public func ControlUseStart(object clonk, int ix, int iy)
 {
-	var result = CheckForKeg(clonk);
-	if (!result)
+	var projectile = clonk->GetHandItem(0);
+	if (!projectile)
+		PlayerMessage(clonk->GetOwner(), "$TxtNeedsAmmo$");
+	if (!projectile || (!projectile->~IsSelfPropellent() && !CheckForKeg(clonk)))
 	{
 		clonk->CancelUse();
 		return true;
 	}
-		
-	if (!clonk->GetHandItem(0))
-	{
-		PlayerMessage(clonk->GetOwner(),"$TxtNeedsAmmo$");
-		clonk->CancelUse();
-		return true;
-	}
-			
+
 	if (clonk->GetOwner() != GetOwner()) SetOwner(clonk->GetOwner());
 
-	//Animation
-	var r = ConvertAngle(Angle(0, 0, ix, iy));
-	SetAnimationPosition(animAim, Anim_Const(AnimAngle(r)*3954444/100000)); //conversion. Apparently 90 blender frames is 3559 ogre frames.
+	SetCannonAngle(ConvertAngle(AimAngle(ix, iy, angPrec)));
 	return true;
 }
 
@@ -95,8 +91,17 @@ private func CheckForKeg(object clonk)
 			return false;
 		}
 	}
-	return true;
+	return Contents(0) && Contents(0)->GetPowderCount() > 0;
 }
+
+// PowderKeg converts itself to a barrel after notifying its container.
+public func OnPowderKegEmpty(object keg)
+{
+	keg->Exit();
+}
+
+private func MuzzleX(int r) { return Sin(r, MuzzleDistance, angPrec); }
+private func MuzzleY(int r) { return -Cos(r, MuzzleDistance, angPrec); }
 
 public func HoldingEnabled() { return true; }
 
@@ -106,12 +111,12 @@ public func ControlUseHolding(object clonk, int ix, int iy)
 {
 	if (!clonk) return true;
 	
-	var r = ConvertAngle(Angle(0, 0, ix, iy, angPrec));
+	var r = ConvertAngle(AimAngle(ix, iy, angPrec));
 
-	var iColor = RGB(255, 255, 255);
-	if (!Contents(0) || GetEffect("IntCooldown",this))
-		iColor = RGB(255, 0, 0);
-	Trajectory->Create(this, GetX() + 5, GetY() + 2, Cos(r - 90 * angPrec, Fire_Velocity, angPrec), Sin(r - 90 * angPrec, Fire_Velocity, angPrec));
+	var color;
+	if (GetEffect("IntCooldown", this)) color = RGB(255, 0, 0);
+	Trajectory->Create(this, GetX() + MuzzleX(r), GetY() + MuzzleY(r),
+	                   Sin(r, Fire_Velocity, angPrec), -Cos(r, Fire_Velocity, angPrec), color);
 
 	SetCannonAngle(r);
 	
@@ -153,9 +158,6 @@ public func ControlUseStop(object clonk, int ix, int iy)
 {
 	Trajectory->Remove(this);
 
-	if (!CheckForKeg(clonk))
-		return true;
-
 	var projectile = clonk->GetHandItem(0);
 	if (!projectile) // Needs a projectile
 	{
@@ -166,25 +168,14 @@ public func ControlUseStop(object clonk, int ix, int iy)
 	//Can't fire if cannon is cooling down or turning
 	if (GetEffect("IntCooldown",this) || GetEffect("IntTurning",this))	return true;
 	
-	if (projectile)
+	if (!projectile->~IsSelfPropellent())
 	{
-		DoFire(projectile, clonk, Angle(0, 0, ix, iy, angPrec));
-		var powder = Contents(0)->GetPowderCount();
-		if (powder >= 1 || projectile->~IsSelfPropellent())
-		{
-			var powderkeg = Contents(0);
-			//If there is a powder keg, take powder from it
-			powderkeg->DoPowderCount(-1);
-			
-			DoFire(projectile, clonk, Angle(0, 0, ix, iy, angPrec));
-			AddEffect("IntCooldown",this, 1, 1, this);
-			if (powderkeg->GetPowderCount() == 0)
-			{
-				powderkeg->RemoveObject();
-				CreateObjectAbove(Barrel);
-			}
-		}
+		if (!CheckForKeg(clonk)) return true;
+		Contents(0)->DoPowderCount(-1);
 	}
+
+	DoFire(projectile, clonk, AimAngle(ix, iy, angPrec));
+	AddEffect("IntCooldown", this, 1, 1, this);
 	return true;
 }
 
@@ -259,7 +250,9 @@ protected func DoFire(object iammo, object clonk, int angle)
 	//Send ammo flying
 	iammo->SetR(r / angPrec);
 	iammo->SetRDir(-4 + Random(9));
-	iammo->LaunchProjectile(r, 17, Fire_Velocity, 0, 0, angPrec);
+	if (iammo->Contained()) iammo->Exit();
+	iammo->SetPosition(GetX(), GetY());
+	iammo->LaunchProjectile(r, 0, Fire_Velocity, MuzzleX(r), MuzzleY(r), angPrec);
 	if (clonk)
 		iammo->SetController(clonk->GetController());
 	iammo->~OnCannonShot(this);

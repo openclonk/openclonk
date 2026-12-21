@@ -172,8 +172,7 @@ public func ControlUseStart(object clonk, int x, int y)
 public func ControlUseHolding(object clonk, int x, int y)
 {
 	// Update the aiming angle on mouse movement.
-	var angle = Angle(0, 0, x, y);
-	angle = Normalize(angle, -180);
+	var angle = AimAngle(x, y);
 	angle = BoundBy(angle, -160, 160);
 	clonk->SetAimPosition(angle);
 	return true;

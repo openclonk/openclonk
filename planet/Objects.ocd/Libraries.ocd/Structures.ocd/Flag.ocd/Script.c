@@ -85,6 +85,11 @@ public func RedrawFlagRadius()
 		return;
 	}
 	
+	// Beyond half a wrapped axis, a nearer copy of this flag covers the marker.
+	var half_width, half_height;
+	if (LandscapeWrapX()) half_width = LandscapeWidth() / 2;
+	if (LandscapeWrapY()) half_height = LandscapeHeight() / 2;
+
 	// Make a list of all other flags.
 	var other_flags = [];
 	for (var flag in LIB_FLAG_FlagList) 
@@ -95,9 +100,9 @@ public func RedrawFlagRadius()
 	}
 		
 	// Draw the flag border.
-	var count = Max(5, lib_flag.radius / 10);
+	var step = GetFlagMarkerAngleStep();
 	var marker_index = -1;
-	for (var i = 0; i < 360; i += 360 / count)
+	for (var i = 0; i < 360; i += step)
 	{
 		++marker_index;
 
@@ -106,7 +111,7 @@ public func RedrawFlagRadius()
 		var y = -Cos(i, lib_flag.radius);	
 		
 		// Check for other flags which were constructed earlier and determine whether to draw the marker.
-		var draw = true;
+		var draw = (!half_width || Abs(x) <= half_width) && (!half_height || Abs(y) <= half_height);
 		for (var other_flag in other_flags)
 		{
 			if (other_flag)
@@ -157,7 +162,7 @@ public func RedrawFlagRadius()
 		while (++marker_index < GetLength(lib_flag.range_markers))
 		{
 			var marker = lib_flag.range_markers[marker_index];
-			marker->RemoveObject();
+			if (marker) marker->RemoveObject();
 			lib_flag.range_markers[marker_index] = nil;
 		}
 		SetLength(lib_flag.range_markers, old + 1);
@@ -446,6 +451,8 @@ public func GetFlagRadius()
 }
 
 public func GetFlagConstructionTime() { return lib_flag.construction_time; }
+
+public func GetFlagMarkerAngleStep() { return Max(1, 360 / Max(5, lib_flag.radius / 10)); }
 
 public func GetFlagMarkerID() { return Library_Flag_Marker; }
 

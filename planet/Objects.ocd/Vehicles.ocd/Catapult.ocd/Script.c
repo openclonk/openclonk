@@ -18,6 +18,8 @@ local clonkmesh;
 static const CATAPULT_MaxPower = 100;
 static const CATAPULT_MaxPower_SelfLaunch = 75;
 
+local AimFromVehicle = true;
+
 public func IsVehicle() { return true; }
 public func IsArmoryProduct() { return true; }
 public func FitsInDoubleElevator() { return true; }
@@ -55,6 +57,7 @@ public func SetDir(int to_dir)
 		turn_anim = PlayAnimation("TurnRight", 5, Anim_Const(GetAnimationLength("TurnRight")));
 		dir = DIR_Right;
 	}
+	olddir = dir;
 	return inherited(dir, ...);
 }
 
@@ -104,13 +107,23 @@ public func TurnLeft()
 
 public func HoldingEnabled() { return true; }
 
-public func ControlUseStart(object clonk)
+// A quick click may never get a holding callback. Use the same direction
+// for the arm preview and the shot, even while rolling or turning.
+private func FaceAim(int x)
 {
+	if (x < 0 && dir != DIR_Left) this->SetDir(DIR_Left);
+	if (x > 0 && dir != DIR_Right) this->SetDir(DIR_Right);
+}
+
+public func ControlUseStart(object clonk, int x, int y)
+{
+	FaceAim(x);
 	return true;
 }
 
 public func ControlUseHolding(object clonk, int x, int y)
 {
+	FaceAim(x);
 	var power = DefinePower(x, y);
 	DoArmAnimation(power);
 	ShowTrajectory(power);
@@ -119,6 +132,7 @@ public func ControlUseHolding(object clonk, int x, int y)
 
 public func ControlUseStop(object clonk, int x, int y)
 {
+	FaceAim(x);
 	DoFire(clonk, DefinePower(x, y));
 	return true;
 }
@@ -269,7 +283,7 @@ protected func DoFire(object clonk, int power)
 	}
 
 	// Set the speed of the projectile.
-	projectile->SetVelocity(angle + GetR(), power);
+	projectile->SetVelocity(angle, power);
 	return;
 }
 

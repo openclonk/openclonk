@@ -109,11 +109,14 @@ private func UpdatePosition()
 	var x = +Sin(angle, CURSOR_Radius, 10);
 	var y = -Cos(angle, CURSOR_Radius, 10);
 	
-	if (menu)
-		SetPosition(menu->GetX()+x, menu->GetY()+y);
-	else
-		SetPosition(crew->GetX()+x, crew->GetY()+y);
-		
+	var origin = menu ?? crew;
+	if (!menu && crew->GetProcedure() == "PUSH")
+	{
+		var vehicle = crew->GetActionTarget();
+		if (vehicle && vehicle.AimFromVehicle) origin = vehicle;
+	}
+	SetPosition(origin->GetX() + x, origin->GetY() + y);
+
 	crew->UpdateVirtualCursorPos();
 }
 
