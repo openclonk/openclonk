@@ -85,6 +85,7 @@
 #include "platform/C4FileMonitor.h"
 #include "player/C4Player.h"
 #include "player/C4PlayerList.h"
+#include "player/C4PlayerScript.h"
 #include "player/C4RankSystem.h"
 #include "script/C4AulDebug.h"
 #include "script/C4AulExec.h"
@@ -3312,6 +3313,7 @@ bool C4Game::InitScriptEngine()
 	InitObjectFunctionMap(&C4AulScriptEngine::Active());
 	InitGameFunctionMap(&C4AulScriptEngine::Active());
 	MapScript.InitFunctionMap(&C4AulScriptEngine::Active());
+	C4PlayerScript::RegisterWithEngine(&C4AulScriptEngine::Active());
 
 	// system functions: check if system group is open
 	if (!C4Application::Instance().OpenSystemGroup())

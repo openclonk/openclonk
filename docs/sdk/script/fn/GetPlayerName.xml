@@ -6,7 +6,7 @@
   <func>
     <title>GetPlayerName</title>
     <category>Player</category>
-    <version>1.0 OC</version>
+    <version>1.0 OC<extversion>9.0 OC</extversion></version>
     <syntax>
       <rtype>string</rtype>
       <params>
@@ -18,6 +18,13 @@
       </params>
     </syntax>
     <desc>Returns the name of a player. If the specified player number is invalid, <code>nil</code> is returned. Thus this function can also be used to determine whether a player of a given number exists.</desc>
+    <remark>In 9.0 OC this function was deprecated, because it can be retrieved from a player directly with <code><funclink>GetPlayer</funclink>(player)-&gt;<funclink>GetName</funclink>()</code> or via the property <code><funclink>GetPlayer</funclink>(player).Name</code>, see example below.</remark>
+    <examples>
+      <example>
+        <code><funclink>GetPlayer</funclink>(player).Name;</code>
+        <text>Code snippet: Access the player name.</text>
+      </example>
+    </examples>
     <related>
       <funclink>GetTaggedPlayerName</funclink>
       <funclink>GetPlayerByName</funclink>
@@ -27,4 +34,5 @@
     </related>
   </func>
   <author>Sven2</author><date>2002-08</date>
+  <author>Marky</author><date>2020-06</date>
 </funcs>

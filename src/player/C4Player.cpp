@@ -51,8 +51,10 @@
 #include "object/C4ObjectMenu.h"
 #include "platform/C4GamePadCon.h"
 #include "player/C4PlayerList.h"
+#include "player/C4PlayerScript.h"
+#include "script/C4AulDefFunc.h"
 
-C4Player::C4Player() : C4PlayerInfoCore()
+C4Player::C4Player() : C4PlayerInfoCore(), C4PropList(GetPropListPrototype(C4PlayerScript::PROTOTYPE_NAME_SCRIPT))
 {
 	Filename.clear();
 	Number = C4P_Number_None;
@@ -79,6 +81,7 @@ C4Player::C4Player() : C4PlayerInfoCore()
 	ZoomLimitMinVal = ZoomLimitMaxVal = ZoomVal = Fix0;
 	ViewLock = true;
 	SoundModifier.Set0();
+	SetPropertyByS(C4StringTable::Active().RegString("Data"), C4VPropList(C4PropList::New()));
 }
 
 C4Player::~C4Player()
@@ -93,6 +96,24 @@ C4Player::~C4Player()
 		pMsgBoardQuery = pNext;
 	}
 	ClearControl();
+	ClearRefs();
+	Clear();
+}
+
+C4PropList* C4Player::GetPropListPrototype(const char *name)
+{
+	C4Value temp;
+	if (C4AulScriptEngine::Active().GetGlobalConstant(name, &temp))
+	{
+		if (C4PropList * p = temp.getPropList())
+			return p;
+	}
+	if (C4AulScriptEngine::Active().GetGlobalConstant(C4PlayerScript::PROTOTYPE_NAME_ENGINE, &temp))
+	{
+		if (C4PropList * p = temp.getPropList())
+			return p;
+	}
+	return nullptr;
 }
 
 bool C4Player::ObjectInCrew(C4Object *tobj)
@@ -652,7 +673,8 @@ bool C4Player::ScenarioInit()
 	Status = PS_Normal;
 
 	// Wealth, home base materials, abilities
-	Wealth=C4Game::Active().C4S.PlrStart[PlrStartIndex].Wealth.Evaluate();
+	// Preserve RNG sequence after removing Scenario.txt Wealth; safe to drop on next sync-breaking release.
+	Random(1);
 	BaseMaterial=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseMaterial;
 	BaseMaterial.ConsolidateValids(C4Game::Active().Definitions);
 	BaseProduction=C4Game::Active().C4S.PlrStart[PlrStartIndex].BaseProduction;
@@ -763,29 +785,6 @@ void C4Player::SetFoW(bool fEnable)
 {
 	// set flag
 	fFogOfWar = fEnable;
-}
-
-bool C4Player::DoWealth(int32_t iChange)
-{
-	if (LocalControl)
-	{
-		if (iChange>0) StartSoundEffect("UI::Cash");
-		if (iChange<0) StartSoundEffect("UI::UnCash");
-	}
-	SetWealth(Wealth+iChange);
-
-	return true;
-}
-
-bool C4Player::SetWealth(int32_t iVal)
-{
-	if (iVal == Wealth) return true;
-
-	Wealth=Clamp<int32_t>(iVal,0,1000000000);
-
-	C4Game::Active().GRBroadcast(PSF_OnWealthChanged,&C4AulParSet(Number));
-
-	return true;
 }
 
 bool C4Player::SetKnowledge(C4ID id, bool fRemove)
@@ -1140,7 +1139,6 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(ZoomVal,             "ZoomVal",              Fix0));
 	pComp->Value(mkNamingAdapt(fFogOfWar,           "FogOfWar",             false));
 	pComp->Value(mkNamingAdapt(ShowStartup,         "ShowStartup",          false));
-	pComp->Value(mkNamingAdapt(Wealth,              "Wealth",               0));
 	pComp->Value(mkNamingAdapt(CurrentScore,        "Score",                0));
 	pComp->Value(mkNamingAdapt(InitialScore,        "InitialScore",         0));
 	pComp->Value(mkNamingAdapt(ObjectsOwned,        "ObjectsOwned",         0));
@@ -1159,10 +1157,23 @@ void C4Player::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 	pComp->Value(mkNamingAdapt(CrewInfoList.iNumCreated, "CrewCreated",     0));
 	pComp->Value(mkNamingPtrAdapt( pMsgBoardQuery,  "MsgBoardQueries"        ));
 	pComp->Value(mkNamingAdapt(mkParAdapt(SoundModifier, numbers), "SoundModifier", C4Value()));
+	try
+	{
+		pComp->Value(mkNamingAdapt(mkParAdapt(static_cast<C4PropList&>(*this), numbers), "Properties"));
+	}
+	catch (const StdCompiler::NotFoundException &)
+	{
+		// Backwards compatibility with savegames created before player proplists
+	}
 	
 	if (pComp->isDeserializer())
 	{
 		SoundModifier.Denumerate(numbers);
+		C4PropList::Denumerate(numbers);
+		C4String *data_key = C4StringTable::Active().RegString("Data");
+		C4Value data_val;
+		if (!GetPropertyByS(data_key, &data_val) || !data_val.getPropList())
+			SetPropertyByS(data_key, C4VPropList(C4PropList::New()));
 		ResetRenderInterpolation();
 	}
 
@@ -1316,7 +1327,6 @@ void C4Player::DefaultRuntimeData()
 	ResetRenderInterpolation();
 	ViewTarget=nullptr;
 	ShowStartup=true;
-	Wealth=0;
 	CurrentScore=InitialScore=0;
 	ObjectsOwned=0;
 	ProductionDelay=ProductionUnit=0;
@@ -2063,4 +2073,108 @@ void C4Player::SetSoundModifier(C4PropList *new_modifier)
 	}
 	// update in sound system
 	C4Application::Instance().SoundSystem.Modifiers.SetGlobalModifier(mod, Number);
+}
+
+static void ProtectReadonlyProperty(C4String *k)
+{
+	auto &P = C4StringTable::Active().P;
+	if (k >= &P[0] && k < &P[P_LAST])
+	{
+		switch(k - &P[0])
+		{
+			case P_ID:                  throw C4AulExecError("player: ID is read-only");
+			case P_Name:                throw C4AulExecError("player: Name is read-only");
+			case P_Type:                throw C4AulExecError("player: Type is read-only");
+			case P_CrewSkin:            throw C4AulExecError("player: CrewSkin is read-only");
+			case P_ExtraID:             throw C4AulExecError("player: ExtraID is read-only");
+			case P_InitialScore:        throw C4AulExecError("player: InitialScore is read-only");
+			case P_ZoomLimit_MaxHeight: throw C4AulExecError("player: ZoomLimit is read-only");
+			case P_ZoomLimit_MaxValue:  throw C4AulExecError("player: ZoomLimit is read-only");
+			case P_ZoomLimit_MaxWidth:  throw C4AulExecError("player: ZoomLimit is read-only");
+			case P_ZoomLimit_MinHeight: throw C4AulExecError("player: ZoomLimit is read-only");
+			case P_ZoomLimit_MinValue:  throw C4AulExecError("player: ZoomLimit is read-only");
+			case P_ZoomLimit_MinWidth:  throw C4AulExecError("player: ZoomLimit is read-only");
+		}
+	}
+}
+
+void C4Player::SetPropertyByS(C4String * k, const C4Value & to)
+{
+	ProtectReadonlyProperty(k);
+	auto &P = C4StringTable::Active().P;
+	if (k >= &P[0] && k < &P[P_LAST])
+	{
+		switch(k - &P[0])
+		{
+			case P_Score: CurrentScore = to.getInt(); return;
+		}
+	}
+	C4PropList::SetPropertyByS(k, to);
+}
+
+void C4Player::ResetProperty(C4String * k)
+{
+	ProtectReadonlyProperty(k);
+	auto &P = C4StringTable::Active().P;
+	if (k >= &P[0] && k < &P[P_LAST])
+	{
+		switch(k - &P[0])
+		{
+			case P_Score: CurrentScore = InitialScore; return;
+		}
+	}
+	C4PropList::ResetProperty(k);
+}
+
+bool C4Player::GetPropertyByS(const C4String *k, C4Value *pResult) const
+{
+	auto &P = C4StringTable::Active().P;
+	if (k >= &P[0] && k < &P[P_LAST])
+	{
+		switch(k - &P[0])
+		{
+			case P_ID:           *pResult = C4VInt(ID);               return true;
+			case P_Name:         *pResult = C4VString(Name.c_str());  return true;
+			case P_Type:         *pResult = C4VInt(GetType());        return true;
+			case P_CrewSkin:     *pResult = C4VInt(PrefClonkSkin);    return true;
+			case P_InitialScore: *pResult = C4VInt(InitialScore);     return true;
+			case P_Score:        *pResult = C4VInt(CurrentScore);     return true;
+			case P_ZoomLimit_MaxWidth:  *pResult = C4VInt((ZoomLimitMaxWdt || ZoomLimitMaxHgt) ? ZoomLimitMaxWdt : C4VP_DefMaxViewRangeX); return true;
+			case P_ZoomLimit_MaxHeight: *pResult = C4VInt(ZoomLimitMaxHgt); return true;
+			case P_ZoomLimit_MaxValue:  *pResult = C4VInt(fixtoi(ZoomLimitMaxVal, 100)); return true;
+			case P_ZoomLimit_MinWidth:  *pResult = C4VInt((ZoomLimitMinWdt || ZoomLimitMinHgt) ? ZoomLimitMinWdt : C4VP_DefMinViewRangeX); return true;
+			case P_ZoomLimit_MinHeight: *pResult = C4VInt(ZoomLimitMinHgt); return true;
+			case P_ZoomLimit_MinValue:  *pResult = C4VInt(fixtoi(ZoomLimitMinVal, 100)); return true;
+			case P_ExtraID:
+			{
+				C4PlayerInfo *info = C4Game::Active().PlayerInfos.GetPlayerInfoByID(ID);
+				*pResult = info ? C4VPropList(C4Id2Def(info->GetScriptPlayerExtraID())) : C4VNull;
+				return true;
+			}
+		}
+	}
+	return C4PropList::GetPropertyByS(k, pResult);
+}
+
+C4ValueArray * C4Player::GetProperties() const
+{
+	auto &P = C4StringTable::Active().P;
+	C4ValueArray * a = C4PropList::GetProperties();
+	int i;
+	i = a->GetSize();
+	a->SetSize(i + 13);
+	(*a)[i++] = C4VString(&P[P_ID]);
+	(*a)[i++] = C4VString(&P[P_Name]);
+	(*a)[i++] = C4VString(&P[P_Type]);
+	(*a)[i++] = C4VString(&P[P_CrewSkin]);
+	(*a)[i++] = C4VString(&P[P_ExtraID]);
+	(*a)[i++] = C4VString(&P[P_InitialScore]);
+	(*a)[i++] = C4VString(&P[P_Score]);
+	(*a)[i++] = C4VString(&P[P_ZoomLimit_MaxHeight]);
+	(*a)[i++] = C4VString(&P[P_ZoomLimit_MaxValue]);
+	(*a)[i++] = C4VString(&P[P_ZoomLimit_MaxWidth]);
+	(*a)[i++] = C4VString(&P[P_ZoomLimit_MinHeight]);
+	(*a)[i++] = C4VString(&P[P_ZoomLimit_MinValue]);
+	(*a)[i++] = C4VString(&P[P_ZoomLimit_MinWidth]);
+	return a;
 }
