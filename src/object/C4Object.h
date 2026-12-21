@@ -213,9 +213,10 @@ public:
 	int32_t lightFadeoutRange;
 	uint32_t lightColor;
 
-	// --- NoSave: sync-cleared state (reset at save/join points by SyncClearance) ---
+	// --- NoSave: transient simulation state ---
 	int32_t InMat; // SyncClearance-NoSave //
 	uint32_t t_contact; // SyncClearance-NoSave //
+	uint32_t ObjectListOrder{0}; // Valid after C4GameObjects::EnsureObjectOrder()
 	std::unique_ptr<class C4ObjectMenu> Menu; // SyncClearance-NoSave //
 	std::unique_ptr<C4MaterialList> MaterialContents; // SyncClearance-NoSave //
 

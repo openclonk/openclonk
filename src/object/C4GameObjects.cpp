@@ -46,6 +46,7 @@ void C4GameObjects::Default()
 {
 	Sectors.Clear();
 	LastUsedMarker = 0;
+	ObjectOrderValid = false;
 	ForeObjects.Default();
 }
 
@@ -53,6 +54,18 @@ void C4GameObjects::Init(int32_t width, int32_t height)
 {
 	// Init sectors
 	Sectors.Init(width, height);
+}
+
+void C4GameObjects::InsertLink(C4ObjectLink *link, C4ObjectLink *after)
+{
+	ObjectOrderValid = false;
+	C4NotifyingObjectList::InsertLink(link, after);
+}
+
+void C4GameObjects::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before)
+{
+	ObjectOrderValid = false;
+	C4NotifyingObjectList::InsertLinkBefore(link, before);
 }
 
 bool C4GameObjects::Add(C4Object *object)
@@ -266,6 +279,7 @@ void C4GameObjects::DeleteObjects(bool delete_inactive_objects)
 void C4GameObjects::Clear(bool clear_inactive_objects)
 {
 	DeleteObjects(clear_inactive_objects);
+	ObjectOrderValid = false;
 	if (clear_inactive_objects)
 	{
 		InactiveObjects.Clear();
@@ -275,6 +289,7 @@ void C4GameObjects::Clear(bool clear_inactive_objects)
 
 int C4GameObjects::PostLoad(bool keep_inactive_objects, C4ValueNumbers *numbers)
 {
+	ObjectOrderValid = false;
 	// Process objects
 	int32_t max_object_number = 0;
 	for (C4Object *object : reverse())
@@ -443,8 +458,21 @@ void C4GameObjects::UpdatePosResort(C4Object *object)
 	Sectors.Add(object, this);
 }
 
+// Inventory order can change independently of the main list. Share one lazy
+// numbering across container searches. Removal preserves relative order,
+// while inserts (including re-sorts) and post-load repairs invalidate it.
+void C4GameObjects::EnsureObjectOrder()
+{
+	if (ObjectOrderValid) return;
+	uint32_t order = 0;
+	for (C4Object *obj : *this)
+		obj->ObjectListOrder = order++;
+	ObjectOrderValid = true;
+}
+
 void C4GameObjects::FixObjectOrder()
 {
+	ObjectOrderValid = false;
 	// Fixes the object order so it matches the global object order sorting constraints
 	C4ObjectLink *pLnk0 = First;
 	C4ObjectLink *pLnkL = Last;

@@ -25,6 +25,8 @@
 #include "object/C4Object.h"
 #include "player/C4PlayerList.h"
 
+#include <algorithm>
+
 // *** C4FindObject
 
 C4FindObject::~C4FindObject() = default;
@@ -251,71 +253,109 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 	return nullptr;
 }
 
+// Only narrow a global scan. Sector searches have their own traversal order.
+// Returning false from visit stops the search at the first accepted match.
+template<typename Visit>
+void C4FindObject::ForEachMatch(const C4ObjectList &objs, bool ordered, Visit visit)
+{
+	auto *container = GetContainer();
+	if (!container || &objs != &C4Game::Active().Objects)
+	{
+		for (C4Object *obj : objs)
+			if (obj->Status && Check(obj) && !visit(obj))
+				break;
+		return;
+	}
+
+	// Pure counts don't depend on order. Otherwise restore main-list order
+	// before running callbacks, comparing matches or breaking on a first hit.
+	if (!ordered && !CallsScript())
+	{
+		for (C4Object *obj : container->Contents)
+			if (obj->Status == C4OS_NORMAL && Check(obj))
+				visit(obj);
+		return;
+	}
+
+	// Snapshot the candidates, since a predicate can reorder the inventory.
+	// Recheck membership through Check() before calling any script predicate.
+	// Objects entering during the search are not part of this snapshot.
+	std::vector<C4Object *> candidates;
+	for (C4Object *obj : container->Contents)
+		if (obj->Status == C4OS_NORMAL)
+			candidates.push_back(obj);
+	if (candidates.size() > 1)
+	{
+		C4Game::Active().Objects.EnsureObjectOrder();
+		std::sort(candidates.begin(), candidates.end(), [](C4Object *a, C4Object *b)
+		{
+			return a->ObjectListOrder < b->ObjectListOrder;
+		});
+	}
+	// A script can load a new scenario section and synchronously delete every
+	// candidate. C4Value references are cleared automatically on removal.
+	if (CallsScript() || pSort)
+	{
+		std::vector<C4Value> refs(candidates.begin(), candidates.end());
+		for (const auto &ref : refs)
+		{
+			auto *obj = ref.getObj();
+			if (obj && obj->Status == C4OS_NORMAL && Check(obj) && ref.getObj() && !visit(obj))
+				break;
+		}
+		return;
+	}
+	for (C4Object *obj : candidates)
+		if (Check(obj) && !visit(obj))
+			break;
+}
+
 int32_t C4FindObject::Count(const C4ObjectList &Objs)
 {
-	// Trivial cases
-	if (IsImpossible())
-		return 0;
-	if (IsEnsured())
-		return Objs.ObjectCount();
-	// Count
-	int32_t iCount = 0;
-	for (C4Object *obj : Objs)
-		if (obj->Status && Check(obj))
-			iCount++;
-	return iCount;
+	if (IsImpossible()) return 0;
+	if (IsEnsured()) return Objs.ObjectCount();
+	int32_t count = 0;
+	ForEachMatch(Objs, false, [&](C4Object *) { ++count; return true; });
+	return count;
 }
 
 C4Object *C4FindObject::Find(const C4ObjectList &Objs)
 {
-	// Trivial case
-	if (IsImpossible())
-		return nullptr;
-	// Search
-	// Double-check object status, as object might be deleted after Check()!
-	C4Object *pBestResult = nullptr;
-	for (C4Object *obj : Objs)
-		if (obj->Status)
-			if (Check(obj))
-				if (obj->Status)
-				{
-					// no sorting: Use first object found
-					if (!pSort) return obj;
-					// Sorting: Check if found object is better
-					if (!pBestResult || pSort->Compare(obj, pBestResult) > 0)
-						if (obj->Status)
-							pBestResult = obj;
-				}
-	return pBestResult;
+	if (IsImpossible()) return nullptr;
+	C4Value best;
+	ForEachMatch(Objs, true, [&](C4Object *obj)
+	{
+		// Both Check and Compare can remove the object.
+		if (!obj->Status) return true;
+		if (!pSort)
+		{
+			best = C4VObj(obj);
+			return false;
+		}
+		C4Value current(obj);
+		if ((!best.getObj() || pSort->Compare(obj, best.getObj()) > 0) && current.getObj() && obj->Status)
+			best = current;
+		return true;
+	});
+	return best.getObj();
 }
 
-// return is to be freed by the caller
 C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs)
 {
-	// Trivial case
-	if (IsImpossible())
-		return new C4ValueArray();
-	// Set up array
-	C4ValueArray *pArray = new C4ValueArray(32);
-	int32_t iSize = 0;
-	// Search
-	for (C4Object *obj : Objs)
-		if (obj->Status)
-			if (Check(obj))
-			{
-				// Grow the array, if neccessary
-				if (iSize >= pArray->GetSize())
-					pArray->SetSize(iSize * 2);
-				// Add object
-				(*pArray)[iSize++] = C4VObj(obj);
-			}
-	// Shrink array
-	pArray->SetSize(iSize);
-	// Recheck object status (may shrink array again)
-	CheckObjectStatus(pArray);
-	// Apply sorting
-	if (pSort) pSort->SortObjects(pArray);
-	return pArray;
+	if (IsImpossible()) return new C4ValueArray();
+	auto result = std::make_unique<C4ValueArray>(32);
+	int32_t size = 0;
+	ForEachMatch(Objs, true, [&](C4Object *obj)
+	{
+		if (size >= result->GetSize())
+			result->SetSize(size * 2);
+		(*result)[size++] = C4VObj(obj);
+		return true;
+	});
+	result->SetSize(size);
+	CheckObjectStatus(result.get());
+	if (pSort) pSort->SortObjects(result.get());
+	return result.release();
 }
 
 int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
@@ -480,19 +520,16 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs, const C4LSectors 
 
 void C4FindObject::CheckObjectStatus(C4ValueArray *pArray)
 {
-	// Recheck object status
-	for (int32_t i = 0; i < pArray->GetSize(); i++)
-		if (!pArray->GetItem(i).getObj()->Status)
-		{
-			// This shouldn't happen really, so this is done as a separate loop.
-			int32_t j = i; i++;
-			for (; i < pArray->GetSize(); i++)
-				if (pArray->GetItem(i).getObj()->Status)
-					(*pArray)[j++] = pArray->GetItem(i);
-			// Set new size
-			pArray->SetSize(j);
-			break;
-		}
+	// A later predicate can remove an earlier match, clearing its reference.
+	int32_t kept = 0;
+	for (int32_t i = 0; i < pArray->GetSize(); ++i)
+	{
+		auto *obj = pArray->GetItem(i).getObj();
+		if (!obj || !obj->Status) continue;
+		if (kept != i) (*pArray)[kept] = pArray->GetItem(i);
+		++kept;
+	}
+	if (kept != pArray->GetSize()) pArray->SetSize(kept);
 }
 
 void C4FindObject::SetSort(std::unique_ptr<C4SortObject> pToSort)
@@ -545,6 +582,23 @@ C4FindObjectAnd::C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> cond
 	}
 }
 
+C4Object *C4FindObjectAnd::GetContainer() const
+{
+	for (const auto &cond : ppConds)
+	{
+		if (auto *container = cond->GetContainer())
+			return container;
+		// A preceding script filter must still see objects outside the container.
+		if (cond->CallsScript()) break;
+	}
+	return nullptr;
+}
+
+bool C4FindObjectAnd::CallsScript() const
+{
+	return std::any_of(ppConds.begin(), ppConds.end(), [](const auto &cond) { return cond->CallsScript(); });
+}
+
 bool C4FindObjectAnd::Check(C4Object *pObj)
 {
 	for (int32_t i = 0; i < iCnt; i++)
@@ -594,6 +648,11 @@ C4FindObjectOr::C4FindObjectOr(std::vector<std::unique_ptr<C4FindObject>> conds)
 			fHasBounds = true;
 		}
 	}
+}
+
+bool C4FindObjectOr::CallsScript() const
+{
+	return std::any_of(ppConds.begin(), ppConds.end(), [](const auto &cond) { return cond->CallsScript(); });
 }
 
 bool C4FindObjectOr::Check(C4Object *pObj)

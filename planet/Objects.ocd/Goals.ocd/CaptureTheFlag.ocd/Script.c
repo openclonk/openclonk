@@ -175,7 +175,7 @@ public func GetShortDescription(int plr)
 		return "$MsgShortCaptured$";
 	
 	var cursor = GetCursor(plr);
-	flag = FindObject(Find_ID(Goal_Flag), Find_Not(Find_Func("FindTeam", team)), Find_Container(cursor));
+	flag = FindObject(Find_ID(Goal_Flag), Find_Container(cursor), Find_Not(Find_Func("FindTeam", team)));
 	if (flag)
 		return "$MsgShortReturn$";
 	

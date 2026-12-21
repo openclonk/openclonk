@@ -99,8 +99,11 @@ protected:
 	virtual bool UseShapes() { return false; }
 	virtual bool IsImpossible() { return false; }
 	virtual bool IsEnsured() { return false; }
+	virtual C4Object *GetContainer() const { return nullptr; }
+	virtual bool CallsScript() const { return false; }
 
 private:
+	template<typename Visit> void ForEachMatch(const C4ObjectList &objs, bool ordered, Visit visit);
 	void CheckObjectStatus(C4ValueArray *pArray);
 };
 
@@ -113,6 +116,7 @@ public:
 private:
 	std::unique_ptr<C4FindObject> pCond;
 protected:
+	bool CallsScript() const override { return pCond->CallsScript(); }
 	bool Check(C4Object *pObj) override;
 	bool IsImpossible() override { return pCond->IsEnsured(); }
 	bool IsEnsured() override { return pCond->IsImpossible(); }
@@ -127,6 +131,8 @@ private:
 	std::vector<std::unique_ptr<C4FindObject>> ppConds; bool fUseShapes;
 	C4Rect Bounds; bool fHasBounds;
 protected:
+	C4Object *GetContainer() const override;
+	bool CallsScript() const override;
 	bool Check(C4Object *pObj) override;
 	C4Rect *GetBounds() override { return fHasBounds ? &Bounds : nullptr; }
 	bool UseShapes() override { return fUseShapes; }
@@ -153,6 +159,7 @@ private:
 	std::vector<std::unique_ptr<C4FindObject>> ppConds; bool fUseShapes;
 	C4Rect Bounds; bool fHasBounds;
 protected:
+	bool CallsScript() const override;
 	bool Check(C4Object *pObj) override;
 	C4Rect *GetBounds() override { return fHasBounds ? &Bounds : nullptr; }
 	bool UseShapes() override { return fUseShapes; }
@@ -333,6 +340,7 @@ public:
 private:
 	C4Object *pContainer;
 protected:
+	C4Object *GetContainer() const override { return pContainer; }
 	bool Check(C4Object *pObj) override;
 };
 
@@ -377,6 +385,7 @@ private:
 	C4String * Name;
 	C4AulParSet Pars;
 protected:
+	bool CallsScript() const override { return true; }
 	bool Check(C4Object *pObj) override;
 	bool IsImpossible() override;
 };

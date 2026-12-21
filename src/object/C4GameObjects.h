@@ -36,6 +36,9 @@ public:
 	void Clear() override { Clear(false); }
 
 private:
+	void InsertLink(C4ObjectLink *link, C4ObjectLink *after) override;
+	void InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before) override;
+	bool ObjectOrderValid{false};
 	uint32_t LastUsedMarker; // Last used value for C4Object::Marker
 
 public:
@@ -63,6 +66,7 @@ public:
 	void UpdatePos(C4Object *game_object);
 	void UpdatePosResort(C4Object *game_object);
 
+	void EnsureObjectOrder();
 	void FixObjectOrder(); // Called after loading: Resort any objects that are out of order
 	void ResortUnsorted(); // Resort any objects with unsorted-flag set into lists
 

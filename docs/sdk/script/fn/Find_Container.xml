@@ -19,6 +19,7 @@
       </params>
     </syntax>
     <desc>Search criterion: finds all objects within the specified container.</desc>
+    <remark>Place this condition before <funclink>Find_Func</funclink> to allow the engine to search the inventory directly. The search retains global object order. Objects entering the container during a filter callback are not included in the inventory snapshot.</remark>
     <remark>For additional information on the use of this function see <funclink>FindObjects</funclink>.</remark>
     <related><funclink>FindObjects</funclink></related>
   </func>
