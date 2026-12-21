@@ -568,7 +568,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 			continue;
 		}
 		// Queue once per object, before enumerating repeated landscape images.
-		if (mapping && mapping->QueueIndicator(*link->Obj, player)) continue;
+		if (mapping && mapping->QueueFlatObject(*link->Obj, player)) continue;
 		images(link->Obj, [&](C4TargetFacet &image) { link->Obj->Draw(image, player); });
 	}
 	// Draw objects (top face)
@@ -578,7 +578,7 @@ void C4ObjectList::Draw(C4TargetFacet &cgo, int player, int MinPlane, int MaxPla
 		{
 			break;
 		}
-		if (link->Obj->Category & C4D_Foreground)
+		if ((link->Obj->Category & C4D_Foreground) || (mapping && mapping->IsFlatBackground(*link->Obj)))
 		{
 			continue;
 		}

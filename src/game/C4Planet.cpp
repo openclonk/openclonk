@@ -23,6 +23,7 @@
 #include "graphics/C4Surface.h"
 #include "graphics/C4DrawGL.h"
 #include "landscape/C4Landscape.h"
+#include "landscape/C4Sky.h"
 
 namespace
 {
@@ -91,14 +92,14 @@ bool C4Planet::InitShader(C4Shader &shader)
 	if (!file.empty())
 	{
 		stars = std::make_unique<C4Surface>();
-		if (!stars->LoadAny(C4Game::Active().ScenarioFile, file.c_str(), true, true, C4SF_MipMap) &&
-		    !stars->LoadAny(resources, file.c_str(), true, true, C4SF_MipMap))
+		if (!stars->LoadAny(C4Game::Active().ScenarioFile, file.c_str(), true, true, C4SF_MipMap | C4SF_Tileable) &&
+		    !stars->LoadAny(resources, file.c_str(), true, true, C4SF_MipMap | C4SF_Tileable))
 		{
 			LogF("WARNING: Could not load PlanetStars '%s'", file.c_str());
 			stars.reset();
 		}
 	}
-	const char *uniforms[] = {"scene", "camera", "mapping", "crop", "fades", "stars", "starScale", nullptr};
+	const char *uniforms[] = {"scene", "camera", "mapping", "crop", "fades", nullptr};
 	return shader.LoadFragmentSlices(&resources, "PlanetShader.glsl") &&
 	       shader.Init("Planet", uniforms, nullptr);
 }
@@ -113,17 +114,37 @@ void C4Planet::Bind(C4ShaderCall &call, const C4TargetFacet &source) const
 	call.SetUniform4f(3, longitude - source.TargetX, -source.TargetY,
 	                  source.Zoom / source.Surface->Wdt, source.Zoom / source.Surface->Hgt);
 	call.SetUniform2f(4, std::max(0, settings.PlanetOuterFade), std::max(0, settings.PlanetInnerFade));
+}
+
+float C4Planet::BackgroundRotation() const
+{
+	if (!C4Game::Active().C4S.Landscape.PlanetStarsRotate) return 0;
+	const float period = C4Landscape::Active().GetWidth();
+	return -360.f * std::remainder(longitude, period) / period;
+}
+
+void C4Planet::DrawBackground(C4TargetFacet &output) const
+{
+	auto &draw = *C4Application::Instance().pDraw;
+	// Recover integral viewport dimensions after the world/zoom round trip.
+	const float width = std::round(geometry.width), height = std::round(geometry.height);
+	const auto &settings = C4Game::Active().C4S.Landscape;
+	draw.SetZoom(output.X, output.Y, 1);
+	draw.DrawBoxDw(output.Surface, output.X, output.Y, output.X + width, output.Y + height, 0xff000000);
 	if (stars)
 	{
-		call.AllocTexUnit(5);
-		glBindTexture(GL_TEXTURE_2D, stars->texture->texName);
-		const float scale = std::max(g.width / stars->Wdt, g.height / stars->Hgt);
-		call.SetUniform2f(6, g.width / (stars->Wdt * scale), g.height / (stars->Hgt * scale));
+		// Start with the original centre crop, then apply the authored transform
+		// in display pixels about the viewport centre, then follow longitude.
+		const float scale = std::max(width / stars->Wdt, height / stars->Hgt);
+		C4BltTransform transform, script, sampling;
+		transform.SetMoveScale(-stars->Wdt * scale * .5f, -stars->Hgt * scale * .5f, scale, scale);
+		if (C4Sky::GetTransform(settings.PlanetStarsTransform, script)) transform *= script;
+		transform.MoveScale(width * .5f, height * .5f, 1, 1);
+		// The projected planet centre moves on jumps and zooms. The sky must not.
+		transform.Rotate(BackgroundRotation(), width * .5f, height * .5f);
+		sampling.SetAsInv(transform);
+		draw.BlitSurfaceTile(stars.get(), output.Surface, output.X, output.Y, width, height, 0, 0, nullptr, &sampling);
 	}
-	else
-	{
-		call.SetUniform1i(5, 0);
-		call.SetUniform2f(6, 0, 0);
-	}
+	draw.SetZoom(output.X, output.Y, output.Zoom);
 }
 #endif

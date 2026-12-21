@@ -36,6 +36,7 @@ public:
 	void Clear();
 	void SetColor(int32_t iIndex, int32_t iRed, int32_t iGreen, int32_t iBlue);
 	void SetFadePalette(int32_t *ipColors);
+	static bool GetTransform(const int32_t *matrix, class C4BltTransform &transform);
 	void Draw(C4TargetFacet &cgo); // draw sky
 	uint32_t GetSkyFadeClr(int32_t iY); // get sky color at iY
 	void Execute();   // move sky

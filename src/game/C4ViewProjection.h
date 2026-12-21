@@ -33,7 +33,8 @@ public:
 	C4ViewProjection();
 	virtual ~C4ViewProjection();
 	bool Draw(C4Viewport &viewport, C4TargetFacet &output);
-	bool QueueIndicator(C4Object &object, int player);
+	static bool IsFlatBackground(const C4Object &object);
+	bool QueueFlatObject(C4Object &object, int player);
 	bool Active() const { return active; }
 	// A projection may allow zooming out further to fit the whole world.
 	// Explicit scenario/player limits always take precedence.
@@ -45,6 +46,9 @@ protected:
 	// Choose a rectangular world region and its desired sampling scale.
 	virtual void Configure(const C4TargetFacet &output, C4TargetFacet &source) = 0;
 #ifndef USE_CONSOLE
+	// Clockwise degrees about the viewport centre, independent of camera height.
+	virtual float BackgroundRotation() const { return 0; }
+	virtual void DrawBackground(C4TargetFacet &output) const = 0;
 	// The shared pass supplies a fullscreen triangle, the world texture
 	// (uniform 0) and viewport-local coordinates in the range [0,1].
 	virtual bool InitShader(C4Shader &shader) = 0;
@@ -52,6 +56,7 @@ protected:
 #endif
 
 private:
+	void DrawBackgroundObject(C4TargetFacet &output, C4Object &obj, int player, bool topFace) const;
 	void DrawIndicators(C4Viewport &viewport, C4TargetFacet &output);
 	struct Renderer;
 	std::unique_ptr<Renderer> renderer;

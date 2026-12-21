@@ -288,6 +288,9 @@ void C4SLandscape::Default()
 	PlanetInnerFade = 40;
 	PlanetOuterFade = 64;
 	PlanetStars.clear();
+	PlanetStarsRotate = true;
+	std::copy_n(IdentityTransform, 6, SkyTransform);
+	std::copy_n(IdentityTransform, 6, PlanetStarsTransform);
 	BottomOpen=0; TopOpen=1;
 	LeftOpen=0; RightOpen=0;
 	AutoScanSideOpen=1;
@@ -345,6 +348,9 @@ void C4SLandscape::CompileFunc(StdCompiler *pComp)
 	pComp->Value(mkNamingAdapt(PlanetOffset,            "PlanetOffset",          -1));
 	pComp->Value(mkNamingAdapt(PlanetInnerFade,         "PlanetInnerFade",       40));
 	pComp->Value(mkNamingAdapt(PlanetOuterFade,         "PlanetOuterFade",       64));
+	pComp->Value(mkNamingAdapt(PlanetStarsRotate, "PlanetStarsRotate", true));
+	pComp->Value(mkNamingAdapt(mkArrayAdaptDMA(SkyTransform, IdentityTransform), "SkyTransform", IdentityTransform));
+	pComp->Value(mkNamingAdapt(mkArrayAdaptDMA(PlanetStarsTransform, IdentityTransform), "PlanetStarsTransform", IdentityTransform));
 	pComp->Value(mkNamingAdapt(mkStringAdaptA(PlanetStars), "PlanetStars",       ""));
 	pComp->Value(mkNamingAdapt(BottomOpen,              "BottomOpen",            0));
 	pComp->Value(mkNamingAdapt(TopOpen,                 "TopOpen",               1));

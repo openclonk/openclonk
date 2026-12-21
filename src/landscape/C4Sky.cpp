@@ -58,32 +58,76 @@ bool C4Sky::ParseGradient(const std::string &definition)
 	}
 }
 
+bool C4Sky::GetTransform(const int32_t *m, C4BltTransform &transform)
+{
+	if (std::equal(m, m + 6, C4SLandscape::IdentityTransform)) return false;
+	// Invalid matrices in hand-edited scenarios fall back to the identity.
+	if (int64_t(m[0]) * m[4] == int64_t(m[1]) * m[3]) return false;
+	constexpr float precision = 1000.f;
+	transform.Set(m[0] / precision, m[1] / precision, m[2] / precision,
+	              m[3] / precision, m[4] / precision, m[5] / precision, 0, 0, 1);
+	return true;
+}
+
 void C4Sky::DrawGradient(const C4TargetFacet &cgo, const C4Shader *shader)
 {
 	// Match SkyFade's viewport anchoring when the vertical axis wraps.
 	const auto &land = C4Landscape::Active();
 	const float top = land.YAxis.period ? 0.f : -cgo.TargetY;
 	const float scale = (land.YAxis.period ? cgo.Hgt : land.GetHeight()) / 100.f;
-	float y = std::min(0.f, top + gradient.front().position * scale);
-	uint32_t color = gradient.front().color;
+	// Map the four visible corners back into gradient space to determine
+	// how far to extend the first and last bands under rotation or shear.
+	C4BltTransform transform, inverse;
+	float left = 0, right = cgo.Wdt, start = 0, end = cgo.Hgt;
+	const float originX = -cgo.TargetX;
+	const bool transformed = GetTransform(C4Game::Active().C4S.Landscape.SkyTransform, transform);
+	if (transformed)
+	{
+		C4BltTransform local;
+		local.SetMoveScale(-originX, -top, 1, 1);
+		local *= transform;
+		local.MoveScale(originX, top, 1, 1);
+		transform = local;
+		inverse.SetAsInv(transform);
+		for (int i = 0; i < 4; ++i)
+		{
+			float x = (i & 1) ? cgo.Wdt : 0, y = (i & 2) ? cgo.Hgt : 0;
+			inverse.TransformPoint(x, y);
+			left = std::min(left, x); right = std::max(right, x);
+			start = std::min(start, y); end = std::max(end, y);
+		}
+	}
+	float y = std::min(start, top + (gradient.empty() ? 0.f : gradient.front().position * scale));
+	uint32_t color = gradient.empty() ? FadeClr1 : gradient.front().color;
 	// Let the viewport clip the end bands so interpolation stays in world space.
 	auto draw_band = [&](float bottom, uint32_t next)
 	{
-		if (bottom > y && bottom > 0 && ((color | next) >> 24))
+		if (bottom > y && bottom > start && ((color | next) >> 24))
 		{
 			C4ShaderCall call(shader);
-			C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y + y, cgo.Wdt, bottom - y,
-			                                             color, color, next, next, &call);
+			float corners[] = {left, y, left, bottom, right, bottom, right, y};
+			for (int i = 0; i < 8; i += 2)
+			{
+				if (transformed) transform.TransformPoint(corners[i], corners[i+1]);
+				corners[i] += cgo.X;
+				corners[i+1] += cgo.Y;
+			}
+			C4Application::Instance().pDraw->DrawQuadDw(cgo.Surface, corners, color, next, next, color, &call);
 		}
 		color = next;
 		y = bottom;
 	};
+	if (gradient.empty())
+	{
+		draw_band(top, FadeClr1);
+		draw_band(top + 100 * scale, FadeClr2);
+	}
 	for (const auto &stop : gradient)
 	{
 		draw_band(top + stop.position * scale, stop.color);
-		if (y >= cgo.Hgt) return;
+		if (y >= end) return;
 	}
-	draw_band(cgo.Hgt, color);
+	draw_band(end, color);
 }
 
 void C4Sky::SetFadePalette(int32_t *ipColors)
@@ -253,31 +297,47 @@ void C4Sky::Execute()
 	if (ParallaxMode == C4SkyPM_Wind) xdir=C4REAL100(C4Game::Active().Weather.Wind);
 }
 
+// Map the visible landscape rectangle to the part of the sky behind it.
+// For a bitmap, each point in the viewport samples the repeating sky texture.
 void C4Sky::Draw(C4TargetFacet &cgo)
 {
-	// background color?
+	// Fill behind transparent parts of the sky before applying the sky tint.
 	if (BackClrEnabled) C4Application::Instance().pDraw->DrawBoxDw(cgo.Surface, cgo.X, cgo.Y, cgo.X+cgo.Wdt, cgo.Y+cgo.Hgt, BackClr);
-	// sky surface?
+	// Apply the tint only to the sky and select the fog-of-war shader if needed.
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->ActivateBlitModulation(Modulation);
 	const auto *shader = C4Application::Instance().pDraw->GetFoW() ? &ShaderLight : &Shader;
+	// The scripted transform maps texture pixels to the sky. Sampling goes the other way.
+	C4BltTransform transform, sampling;
+	const bool transformed = GetTransform(C4Game::Active().C4S.Landscape.SkyTransform, transform);
 	if (Surface)
 	{
 		C4ShaderCall call(shader);
-		// blit parallax sky
+		// The camera starts at (targetx, targety) in landscape pixels.
+		// zoom tells us how many screen pixels each landscape pixel covers.
 		float zoom = cgo.Zoom;
 		float targetx = cgo.TargetX; float targety = cgo.TargetY;
 
+		// At unit zoom these factors give the fraction of camera motion seen
+		// in the sky. ParX = 10 follows the landscape, 20 scrolls half as far.
 		float parx = 10.0f / ParX; float pary = 10.0f / ParY;
-		float par = parx; //todo: pary?
 
-		// Step 1: project to landscape coordinates
+		// Use one zoom for both axes to keep the bitmap's proportions.
+		// Historically X sets it. Blend the sky pixels per screen pixel
+		// from 1 (fixed size) to 1/zoom (landscape size), then invert.
+		float par = parx;
 		float resultzoom = 1.0 / (1.0 - (par - par/zoom));
 
+		// Wind and scripts shift the tile origin independently of the camera.
+		// These offsets are in sky pixels, positive to the right and down.
 		float sky_x = fixtof(x);
 		float sky_y = fixtof(y);
+
+		// Interpolate between simulation ticks for the current render frame.
 		const float alpha = C4Application::Instance().GraphicsSystem.GetRenderAlpha();
 		if (interp_valid && alpha < 1.0f)
 		{
+			// Take the shortest step on each axis. Crossing a tile edge
+			// must not scroll the whole texture backwards for one frame.
 			float dx = sky_x - prev_x;
 			if (Width > 0)
 			{
@@ -294,25 +354,54 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 			sky_y = prev_y + dy * alpha;
 		}
 
-		float rx = ((1 - parx) * targetx) * resultzoom + sky_x / (parx + zoom - parx * zoom);
-		float ry = ((1 - pary) * targety) * resultzoom + sky_y / (pary + zoom - pary * zoom);
+		// Convert landscape distances to sky pixels at the current zoom.
+		const float ratio = zoom / resultzoom;
 
-		// Step 2: convert to screen coordinates
-		float resultx = (rx - targetx) * zoom / resultzoom;
-		float resulty = (ry - targety) * zoom / resultzoom;
+		// Position the unscrolled tile origin relative to the viewport.
+		// At unit zoom, moving the camera right by X shifts the sky left by parx * X.
+		float resultx = ((1 - parx) * resultzoom - 1) * targetx * ratio;
+		float resulty = ((1 - pary) * resultzoom - 1) * targety * ratio;
 
+		// Convert each scroll offset to the shared sky zoom. Since X sets
+		// that zoom, ratio = parx + zoom - parx * zoom, so the X multiplier
+		// is exactly 1. Y needs a correction when pary differs from parx.
+		sky_y *= ratio / (pary + zoom - pary * zoom);
+
+		// Draw in sky pixels and restore the landscape zoom when leaving this block.
 		ZoomDataStackItem zdsi(resultzoom);
+		if (transformed)
+		{
+			// Place the transformed tile, then invert to map viewport positions
+			// back to the texture pixels we need to sample.
+			transform.MoveScale(resultx, resulty, 1, 1);
+			sampling.SetAsInv(transform);
 
-		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call);
+			// Subtract scroll in texture space so a full tile still repeats
+			// seamlessly after rotation, scaling or shear.
+			sampling.MoveScale(-sky_x, -sky_y, 1, 1);
+			// The sampling matrix already includes the camera offset.
+			resultx = resulty = 0;
+		}
+		else
+		{
+			// Without a transform, camera and scroll offsets simply add.
+			resultx += sky_x;
+			resulty += sky_y;
+		}
+
+		// Cover the viewport in sky pixels. The texture coordinate at the
+		// top left is the negative tile origin unless the matrix handles it.
+		C4Application::Instance().pDraw->BlitSurfaceTile(Surface.get(), cgo.Surface, cgo.X, cgo.Y, cgo.Wdt * zoom / resultzoom, cgo.Hgt * zoom / resultzoom, -resultx, -resulty, &call, transformed ? &sampling : nullptr);
 	}
-	else if (!gradient.empty())
+	else if (!gradient.empty() || transformed)
 	{
+		// Draw individual color bands for multiple stops or a transformed gradient.
 		DrawGradient(cgo, shader);
 	}
 	else
 	{
 		C4ShaderCall call(shader);
-		// no sky surface: blit sky fade
+		// A simple fade only needs the colors at the top and bottom of the view.
 		// A periodic vertical axis has no absolute sky altitude. Anchor the
 		// gradient to the viewport so successive laps cannot overflow its colors.
 		const auto &land = C4Landscape::Active();
@@ -320,8 +409,8 @@ void C4Sky::Draw(C4TargetFacet &cgo)
 		uint32_t dwClr2 = GetSkyFadeClr(land.YAxis.period ? land.GetHeight() : cgo.TargetY + cgo.Hgt);
 		C4Application::Instance().pDraw->DrawBoxFade(cgo.Surface, cgo.X, cgo.Y, cgo.Wdt, cgo.Hgt, dwClr1, dwClr1, dwClr2, dwClr2, &call);
 	}
+	// Leave subsequent landscape and object draws untinted.
 	if (Modulation != 0xffffffff) C4Application::Instance().pDraw->DeactivateBlitModulation();
-	// done
 }
 
 uint32_t C4Sky::GetSkyFadeClr(int32_t iY)

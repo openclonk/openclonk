@@ -16,8 +16,7 @@
 // Inverse of C4Planet::GameToWindow. viewUV has its origin at the top left.
 in vec2 viewUV;
 out vec4 fragColor;
-uniform sampler2D scene, stars;
-uniform vec2 starScale;
+uniform sampler2D scene;
 uniform vec4 camera;  // viewport size, centre Y, inverse zoom
 uniform vec4 mapping; // outer radius, pixels per radian, angular scale, landscape height
 uniform vec4 crop;    // world offset, world-to-texture scale
@@ -34,12 +33,9 @@ slice(color)
 		fragColor = vec4(0, 0, 0, 1);
 		return;
 	}
-	vec3 space = vec3(0.0);
-	if (starScale.x > 0.0)
-		space = textureLod(stars, 0.5 + (viewUV - 0.5) * starScale, 0.0).rgb;
 	if (y <= 0.0)
 	{
-		fragColor = vec4(space, 1.0);
+		fragColor = vec4(0.0);
 		return;
 	}
 	float stretch = mapping.z;
@@ -49,11 +45,11 @@ slice(color)
 		: (p.x < 0.0 ? -1.0 : 1.0) * atan(stretch * (radius - p.y), max(abs(p.x), 1e-6));
 	vec2 world = vec2(2.0 * mapping.y * halfAngle, y);
 	vec2 uv = (world + crop.xy) * crop.zw;
-	// Only unoccluded sky shows stars. The optional outer fade affects
-	// the whole world, including objects above the atmosphere.
+	// Stars and flat backgrounds are already drawn. Fade premultiplied RGB
+	// and alpha together to reveal them at the outer edge. The inner edge
+	// fades to opaque black so the background cannot show through the core.
 	vec4 layer = textureLod(scene, vec2(uv.x, 1.0 - uv.y), 0.0);
-	vec3 color = layer.rgb + (1.0 - layer.a) * space;
-	if (fades.x > 0.0) color = mix(space, color, smoothstep(0.0, fades.x, y));
-	if (fades.y > 0.0) color *= smoothstep(0.0, fades.y, mapping.w - y);
-	fragColor = vec4(color, 1.0);
+	if (fades.x > 0.0) layer *= smoothstep(0.0, fades.x, y);
+	if (fades.y > 0.0) layer = mix(vec4(0, 0, 0, 1), layer, smoothstep(0.0, fades.y, mapping.w - y));
+	fragColor = layer;
 }
