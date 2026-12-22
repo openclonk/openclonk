@@ -91,6 +91,8 @@ protected:
 	C4TransferZone *UseZone;
 	C4PathFinderRay *From;
 	C4PathFinderRay *Next;
+	C4PathFinderRay *NextActive;
+	int32_t RayCount;
 	C4PathFinder *pPathFinder;
 protected:
 	void SetCompletePath();
@@ -317,52 +319,38 @@ void C4PathFinderRay::Draw(C4TargetFacet &cgo)
 
 bool C4PathFinderRay::PathFree(int32_t &rX, int32_t &rY, int32_t iToX, int32_t iToY, C4TransferZone **ppZone)
 {
-	int32_t d,dx,dy,aincr,bincr,xincr,yincr,x,y;
-	// Y based
-	if (Abs(iToX-rX)<Abs(iToY-rY))
+	const auto &land = *pPathFinder->Landscape;
+	auto *zones = ppZone && pPathFinder->TransferZonesEnabled ? pPathFinder->TransferZones : nullptr;
+	// A line stays inside the rectangle spanned by its endpoints. Only
+	// boundary crossings and transfer zones need the full coordinate checks.
+	const auto inside = [&](int32_t x, int32_t y)
 	{
-		xincr=(iToX>rX) ? +1 : -1; yincr=(iToY>rY) ? +1 : -1;
-		dy=Abs(iToY-rY); dx=Abs(iToX-rX);
-		d=2*dx-dy; aincr=2*(dx-dy); bincr=2*dx; x=rX; y=rY;
-		for (y=rY; y!=iToY; y+=yincr)
-		{
-			// Check point free
-			if (PointFree(x,y)) { rY=y; rX=x; }
-			else return false;
-			// Check transfer zone intersection
-			if (ppZone)
-				if (pPathFinder->TransferZonesEnabled)
-					if (pPathFinder->TransferZones)
-						if ((*ppZone = pPathFinder->TransferZones->Find(rX,rY)))
-							return false;
-			// Advance
-			if (d>=0) { x+=xincr; d+=aincr; }
-			else d+=bincr;
-		}
-	}
-	// X based
-	else
-	{
-		yincr=(iToY>rY) ? +1 : -1; xincr=(iToX>rX) ? +1 : -1;
-		dx=Abs(iToX-rX); dy=Abs(iToY-rY);
-		d=2*dy-dx; aincr=2*(dy-dx); bincr=2*dy; x=rX; y=rY;
-		for (x=rX; x!=iToX; x+=xincr)
-		{
-			// Check point free
-			if (PointFree(x,y)) { rY=y; rX=x; }
-			else return false;
-			// Check transfer zone intersection
-			if (ppZone)
-				if (pPathFinder->TransferZonesEnabled)
-					if (pPathFinder->TransferZones)
-						if ((*ppZone = pPathFinder->TransferZones->Find(rX,rY)))
-							return false;
-			// Advance
-			if (d>=0) { y+=yincr; d+=aincr; }
-			else d+=bincr;
-		}
-	}
+		return x >= 0 && y >= 0 && x < land.GetWidth() && y < land.GetHeight();
+	};
+	if (!zones && inside(rX, rY) && inside(iToX, iToY))
+		return land._TracePath(rX, rY, iToX, iToY);
 
+	const int32_t dx = Abs(iToX - rX), dy = Abs(iToY - rY);
+	const int32_t sx = iToX > rX ? 1 : -1, sy = iToY > rY ? 1 : -1;
+	const int32_t major = std::max(dx, dy), minor = std::min(dx, dy);
+	const int32_t stepX = dx >= dy ? sx : 0, stepY = dx >= dy ? 0 : sy;
+	int32_t x = rX, y = rY, error = 2 * minor - major;
+	for (int32_t i = 0; i < major; ++i)
+	{
+		if (!land.IsInsideAndNotSolid(x, y)) return false;
+		rX = x; rY = y;
+		if (zones && (*ppZone = zones->Find(x, y))) return false;
+		if (error >= 0)
+		{
+			x += sx; y += sy;
+			error -= 2 * major;
+		}
+		else
+		{
+			x += stepX; y += stepY;
+		}
+		error += 2 * minor;
+	}
 	return true;
 }
 
@@ -426,7 +414,7 @@ void C4PathFinderRay::SetCompletePath()
 
 bool C4PathFinderRay::PointFree(int32_t iX, int32_t iY)
 {
-	return pPathFinder->PointFree(iX,iY);
+	return pPathFinder->Landscape->IsInsideAndNotSolid(iX,iY);
 }
 
 bool C4PathFinderRay::CrawlTargetFree(int32_t iX, int32_t iY, int32_t iAttach, int32_t iDirection)
@@ -549,7 +537,7 @@ C4PathFinder::~C4PathFinder()
 
 void C4PathFinder::Default()
 {
-	PointFree=nullptr;
+	Landscape=nullptr;
 	SetWaypoint=nullptr;
 	FirstRay=nullptr;
 	Success=false;
@@ -565,10 +553,10 @@ void C4PathFinder::Clear()
 	FirstRay=nullptr;
 }
 
-void C4PathFinder::Init(PointFreeFn fnPointFree, C4TransferZones* pTransferZones)
+void C4PathFinder::Init(const C4Landscape &landscape, C4TransferZones* pTransferZones)
 {
 	// Set data
-	PointFree = fnPointFree;
+	Landscape = &landscape;
 	TransferZones = pTransferZones;
 }
 
@@ -601,17 +589,20 @@ void C4PathFinder::Run(int32_t maxRaySteps)
 bool C4PathFinder::Execute(int32_t &raySteps)
 {
 
-	// Execute & count rays
-	bool fContinue=false;
-	int32_t iRays=0;
-	for (C4PathFinderRay *pRay=FirstRay; pRay && !Success; pRay=pRay->Next,iRays++)
-		if (pRay->Execute())
-			fContinue=true;
-
-	raySteps += iRays;
-
-	// Max ray limit
-	if (iRays>=C4PF_MaxRay) return false;
+	// Keep the full list for path reconstruction and the original search
+	// limits. Newly prepended rays start on the next pass, as before.
+	const int32_t count = FirstRay->RayCount;
+	bool fContinue = false;
+	for (C4PathFinderRay *ray = FirstRay; ray && !Success; ray = ray->NextActive)
+	{
+		if (ray->Execute()) fContinue = true;
+		// A finished ray never becomes active again.
+		while (ray->NextActive && ray->NextActive->Status != C4PF_Ray_Launch &&
+		       ray->NextActive->Status != C4PF_Ray_Crawl)
+			ray->NextActive = ray->NextActive->NextActive;
+	}
+	raySteps += count;
+	if (count >= C4PF_MaxRay) return false;
 
 	// Draw
 	if (C4Application::Instance().GraphicsSystem.ShowPathfinder)
@@ -638,9 +629,9 @@ bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iT
 	SetWaypoint=fnSetWaypoint;
 
 	// Trace rays in continuous space. PointFree samples periodic landscape pixels.
-	if (C4Landscape::HasActive()) C4Landscape::Active().Nearest(iFromX, iFromY, iToX, iToY);
+	Landscape->Nearest(iFromX, iFromY, iToX, iToY);
 	// Start & target coordinates must be free
-	if (!PointFree(iFromX,iFromY) || !PointFree(iToX,iToY)) return false;
+	if (!Landscape->IsInsideAndNotSolid(iFromX,iFromY) || !Landscape->IsInsideAndNotSolid(iToX,iToY)) return false;
 
 	// Add the first two rays
 	if (!AddRay(iFromX,iFromY,iToX,iToY,0,C4PF_Direction_Left,nullptr)) return false;
@@ -668,7 +659,8 @@ bool C4PathFinder::AddRay(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t 
 	pRay->Direction=iDirection;
 	pRay->From=pFrom;
 	pRay->pPathFinder=this;
-	pRay->Next=FirstRay;
+	pRay->Next = pRay->NextActive = FirstRay;
+	pRay->RayCount = FirstRay ? FirstRay->RayCount + 1 : 1;
 	pRay->UseZone=pUseZone;
 	FirstRay=pRay;
 	return true;
@@ -689,7 +681,8 @@ bool C4PathFinder::SplitRay(C4PathFinderRay *pRay, int32_t iAtX, int32_t iAtY)
 	pNewRay->Direction=pRay->Direction;
 	pNewRay->From=pRay->From;
 	pNewRay->pPathFinder=this;
-	pNewRay->Next=FirstRay;
+	pNewRay->Next = pNewRay->NextActive = FirstRay;
+	pNewRay->RayCount = FirstRay->RayCount + 1;
 	FirstRay=pNewRay;
 	// Adjust split ray
 	pRay->From=pNewRay;

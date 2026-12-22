@@ -2676,11 +2676,6 @@ bool C4Game::QuickSave(const char *filename, const char *title, bool force_save)
 	return true;
 }
 
-bool LandscapeFree(int32_t x, int32_t y)
-{
-	return C4Game::Active().Landscape.IsInsideAndNotSolid(x, y);
-}
-
 static void FileMonitorCallback(const char * file, const char * extrafile)
 {
 	C4Game::Active().ReloadFile(file);
@@ -3099,7 +3094,7 @@ bool C4Game::InitGame(C4Group &group, InitMode init_mode, bool load_sky, C4Value
 	// Pathfinder
 	if (init_mode == IM_Normal)
 	{
-		PathFinder.Init( &LandscapeFree, &TransferZones );
+		PathFinder.Init(Landscape, &TransferZones);
 	}
 	SetInitProgress(90);
 

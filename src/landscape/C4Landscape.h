@@ -207,6 +207,8 @@ public:
 	int32_t _GetPlacement(int32_t x, int32_t y) const;
 	int32_t GetMat(int32_t x, int32_t y) const;
 	int32_t GetDensity(int32_t x, int32_t y) const;
+	// Trace an in-bounds pathfinder ray up to (but excluding) its destination.
+	bool _TracePath(int32_t &x, int32_t &y, int32_t tx, int32_t ty) const;
 	bool IsInsideAndNotSolid(int32_t x, int32_t y) const; // for the path finder
 	int32_t GetPlacement(int32_t x, int32_t y) const;
 

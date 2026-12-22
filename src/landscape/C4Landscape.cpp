@@ -3847,6 +3847,36 @@ int32_t C4Landscape::GetDensity(int32_t x, int32_t y) const // get landscape den
 	return p->Pix2Dens[GetPix(x, y)];
 }
 
+bool C4Landscape::_TracePath(int32_t &x, int32_t &y, int32_t tx, int32_t ty) const
+{
+	assert(x >= 0 && x < p->Width && y >= 0 && y < p->Height);
+	assert(tx >= 0 && tx < p->Width && ty >= 0 && ty < p->Height);
+	const int32_t dx = Abs(tx - x), dy = Abs(ty - y);
+	const int32_t major = std::max(dx, dy), minor = std::min(dx, dy);
+	const auto *surface = p->Surface8.get();
+	const auto *pixels = surface->Bits.get();
+	const auto *density = p->Pix2Dens;
+	const int32_t pitch = surface->Pitch;
+	const int32_t sx = tx > x ? 1 : -1, sy = ty > y ? pitch : -pitch;
+	const int32_t straight = dx >= dy ? sx : sy;
+	const int32_t diagonal = sx + sy;
+
+	// Walk the pixel buffer directly. Only the last free position is needed.
+	int32_t pos = y * pitch + x, last = pos, error = 2 * minor - major;
+	int32_t i = 0;
+	for (; i < major; ++i)
+	{
+		if (DensitySolid(density[pixels[pos]])) break;
+		last = pos;
+		const bool turn = error >= 0;
+		pos += turn ? diagonal : straight;
+		error += 2 * minor - (turn ? 2 * major : 0);
+	}
+	y = last / pitch;
+	x = last % pitch;
+	return i == major;
+}
+
 bool C4Landscape::IsInsideAndNotSolid(int32_t x, int32_t y) const
 {
 	Normalize(x, y);

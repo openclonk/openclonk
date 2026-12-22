@@ -3,6 +3,14 @@ func Initialize()
 	SetGravity(0);
 	ClearFreeRect(0, 0, LandscapeWidth(), LandscapeHeight());
 
+	// Shallow and steep rays hit half-pixel ties. Reversing the ray can
+	// change the side of the obstacle the pathfinder chooses.
+	DrawMaterialQuad("Rock", 110, 105, 120, 105, 120, 115, 110, 115);
+	if (GetPathLength(90, 100, 150, 130) != 76 || GetPathLength(150, 130, 90, 100) != 67 ||
+	    GetPathLength(100, 90, 130, 150) != 72 || GetPathLength(130, 150, 100, 90) != 79)
+		FatalError("Path changed at a half-pixel tie");
+	ClearFreeRect(100, 100, 30, 25);
+
 	// The detour around either end of this wall exceeds the default crawl limit.
 	DrawMaterialQuad("Rock", 290, 100, 310, 100, 310, 2000, 290, 2000);
 	if (GetPathLength(100, 1050, 500, 1050, 1) != nil || GetPathLength(100, 1050, 500, 1050, 2) == nil)
