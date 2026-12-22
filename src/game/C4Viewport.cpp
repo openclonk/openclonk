@@ -986,7 +986,7 @@ void C4Viewport::DrawPlayerStartup(C4TargetFacet &cgo)
 	{
 		return;
 	}
-	if (!player->LocalControl || !player->ShowStartup)
+	if (!C4Config::Active().Graphics.ShowStartupMessages || !player->LocalControl || !player->ShowStartup)
 	{
 		return;
 	}

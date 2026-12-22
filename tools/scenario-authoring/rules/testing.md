@@ -11,6 +11,8 @@
 
 Never report a syntax or headless pass as visual/interactive verification.
 
+Use `oc_ctl.py` or `oc_run.py` for screenshots as both set `ShowStartupMessages=0` to hide the player's initial control overlay.
+
 ## Building binaries
 
 Configure once with `python3 tools/worktree_setup.py`, then build `ninja -C build openclonk openclonk-server c4script`.
