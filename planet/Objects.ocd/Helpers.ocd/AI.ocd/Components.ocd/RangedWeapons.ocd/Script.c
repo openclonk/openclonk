@@ -113,11 +113,29 @@ private func ExecuteRanged(effect fx)
 	// Path not free or out of range. Just wait for enemy to come or move to it if in agressive mode.
 	fx.aim_weapon->ControlUseHolding(fx.Target, tx - x, ty - y);
 	if (fx.is_aggressive && d > 40)
-		fx.Target->SetCommand("MoveTo", nil, fx.target->GetX(), fx.target->GetY());
+		this->ApproachRangedTarget(fx);
 	// Might also change target if current is unreachable.
 	if (!Random(3))
 		fx.target = this->FindTarget(fx) ?? fx.target;
 	return true;
+}
+
+private func ApproachRangedTarget(effect fx)
+{
+	// Replacing MoveTo also discards all its waypoints. Remember the requested
+	// destination since the current command may point at an intermediate one.
+	var x = fx.target->GetX(), y = fx.target->GetY();
+	if (fx.move_target == fx.target && fx.Target->GetCommand() == "MoveTo")
+	{
+		// Retry after a second even for stationary targets in case the terrain changed.
+		if (fx.time - fx.move_time < 36 && WorldDistance(fx.move_x, fx.move_y, x, y) < 10)
+			return;
+	}
+	fx.Target->SetCommand("MoveTo", nil, x, y);
+	fx.move_target = fx.target;
+	fx.move_x = x;
+	fx.move_y = y;
+	fx.move_time = fx.time;
 }
 
 private func IsAimingOrLoading(effect fx)
