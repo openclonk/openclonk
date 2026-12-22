@@ -21,9 +21,9 @@ protected func InitializePlayer(int plr)
 {
 	// Set zoom and move player to the middle of the scenario.
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
-	SetFoW(false, plr);
-	GetCrew(plr)->SetPosition(120, 190);
-	GetCrew(plr)->MakeInvincible();
+	GetPlayer(plr)->SetFoW(false);
+	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 190);
+	GetPlayer(plr)->GetCrew(0)->MakeInvincible();
 	
 	// Add test control effect.
 	var effect = AddEffect("IntTestControl", nil, 100, 2);

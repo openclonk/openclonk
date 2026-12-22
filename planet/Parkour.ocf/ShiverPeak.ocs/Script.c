@@ -88,14 +88,14 @@ private func MapBottomFix()
 
 protected func InitializePlayer(int player)
 {
-	SetPlayerTeam(player, 1);
+	GetPlayer(player)->SetTeam(1);
 	return;
 }
 
 // Callback from parkour goal: give the player useful tools on respawn.
 protected func OnPlayerRespawn(int plr, object cp)
 {
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->CreateContents(Shovel);
 	clonk->CreateContents(Loam);
 	clonk->CreateContents(Dynamite);

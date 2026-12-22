@@ -79,7 +79,7 @@ protected func InitializePlayer(int plr)
 	SetPlayerZoomByViewRange(plr, LandscapeWidth() / 2, nil, PLRZOOM_LimitMin);
 	// Set player zoom to be standard the landscape width.
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	return;
 }
 

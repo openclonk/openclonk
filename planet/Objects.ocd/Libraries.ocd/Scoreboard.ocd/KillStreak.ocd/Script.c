@@ -44,10 +44,13 @@ protected func OnClonkDeath(object clonk, int killer)
 	score_killstreak_list[plrid] = 0;
 	Scoreboard->SetPlayerData(plr, "killstreaks", nil);
 	// Only if killer exists and has not committed suicide.
-	if (plr == killer || !GetPlayerName(killer))
+	var killer_player = GetPlayer(killer);
+	if (plr == killer || !killer_player || !killer_player->GetName())
 		return _inherited(clonk, killer, ...);
 	// Only if killer and victim are on different teams.
-	if (GetPlayerTeam(killer) && GetPlayerTeam(killer) == GetPlayerTeam(plr))
+	var victim = GetPlayer(plr);
+	var killer_team = killer_player->GetTeam();
+	if (killer_team && victim && killer_team == victim->GetTeam())
 		return _inherited(clonk, killer, ...);
 	// Modify scoreboard kill streak count entry for killer.
 	score_killstreak_list[killerid]++;

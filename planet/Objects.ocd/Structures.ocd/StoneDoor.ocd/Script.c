@@ -99,8 +99,8 @@ protected func FxAutoControlTimer(object target, effect, int time)
 	if (team != nil)
 		for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_InRect(-50, d - 30, 100, 60)))
 		{
-			var plr = clonk->GetOwner();
-			var plr_team = GetPlayerTeam(plr);
+			var player = GetPlayer(clonk->GetOwner());
+			var plr_team = (player && player->GetTeam()) ?? 0;
 			if (team == 0 || plr_team == team)
 				open_door = true;			
 		}

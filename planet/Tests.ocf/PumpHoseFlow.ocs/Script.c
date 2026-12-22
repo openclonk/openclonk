@@ -17,9 +17,9 @@ protected func Initialize()
 
 protected func InitializePlayer(int player)
 {
-	SetFoW(false, player);
+	GetPlayer(player)->SetFoW(false);
 	SetPlayerZoomByViewRange(player, LandscapeWidth(), LandscapeHeight(), PLRZOOM_Direct);
-	var crew = GetCrew(player);
+	var crew = GetPlayer(player)->GetCrew(0);
 	crew->SetPosition(210, 108);
 	crew->MakeInvincible();
 }

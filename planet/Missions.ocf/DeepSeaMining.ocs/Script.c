@@ -64,7 +64,7 @@ protected func PostIntroInitialize()
 func DoInit(int first_player)
 {
 	if (!SCEN_TEST)
-		StartSequence("Intro", 0, GetCrew(first_player));
+		StartSequence("Intro", 0, GetPlayer(first_player)->GetCrew(0));
 	else
 	{
 		PostIntroInitialize();
@@ -81,7 +81,7 @@ protected func InitializePlayer(int plr)
 	// Harsh zoom range
 	SetPlayerZoomByViewRange(plr, 500, 350, PLRZOOM_LimitMax);
 	SetPlayerZoomByViewRange(plr, 500, 350, PLRZOOM_Direct);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 
 	// Intro
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
@@ -91,7 +91,7 @@ protected func InitializePlayer(int plr)
 	
 	// Position and materials
 	var i, crew;
-	for (i = 0; crew = GetCrew(plr, i); ++i)
+	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
 	{
 		var pos = FindMainIslandPosition();
 		crew->SetPosition(pos[0], pos[1] - 11);

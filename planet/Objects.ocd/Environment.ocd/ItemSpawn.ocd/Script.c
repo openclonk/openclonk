@@ -87,7 +87,8 @@ private func UpdateVisibility(int plr)
 {
 	// Spawn is visible if the item is currently not collected by the player
 	// In case a team is set, it also needs to match
-	Visibility[plr + 1] = !spawn_list[plr] && (!team || team == GetPlayerTeam(plr));
+	var player = GetPlayer(plr);
+	Visibility[plr + 1] = !spawn_list[plr] && (!team || team == ((player && player->GetTeam()) ?? 0));
 	return true;
 }
 

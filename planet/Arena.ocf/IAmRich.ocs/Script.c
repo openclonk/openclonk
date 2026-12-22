@@ -60,7 +60,7 @@ func Initialize()
 
 func InitializePlayer(int plr)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	crew->CreateContents(Shovel);
 	crew->CreateContents(Hammer);
 	crew->CreateContents(Axe);

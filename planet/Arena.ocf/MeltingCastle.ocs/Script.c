@@ -95,11 +95,11 @@ func OnFlagDestruction()
 func InitializePlayer(int plr)
 {
 	// Everything freely visible (to allow aiming with the cannon)
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeHeight(),PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, false);
+	GetPlayer(plr)->SetViewLocked(false);
 	// Acquire base
-	var team = GetPlayerTeam(plr);
+	var team = GetPlayer(plr)->GetTeam();
 	var flag = g_respawn_flags[team];
 	if (flag && flag->GetOwner() == NO_OWNER) AcquireBase(plr, team);
 	// Intro message. Delayed to be visible to all players.
@@ -141,8 +141,8 @@ func LaunchPlayer(object clonk, int plr)
 
 public func OnPlayerRelaunch(int plr)
 {
-	if (!g_respawn_flags[GetPlayerTeam(plr)])
-		return EliminatePlayer(plr);
+	if (!g_respawn_flags[GetPlayer(plr)->GetTeam()])
+		return GetPlayer(plr)->Eliminate();
 }
 
 public func RelaunchPosition(int iPlr, int iTeam)
@@ -154,8 +154,8 @@ public func RelaunchPosition(int iPlr, int iTeam)
 public func OnClonkLeftRelaunch(object clonk, int plr)
 {
 	// Find flag for respawn
-	var flagpole = g_respawn_flags[GetPlayerTeam(plr)];
-	if (!flagpole) return EliminatePlayer(plr); // Flag lost and clonk died? Game over!
+	var flagpole = g_respawn_flags[GetPlayer(plr)->GetTeam()];
+	if (!flagpole) return GetPlayer(plr)->Eliminate(); // Flag lost and clonk died? Game over!
 	
 	// Reset available items in spawns
 	for (var item_spawn in FindObjects(Find_ID(ItemSpawn))) item_spawn->Reset(plr);
@@ -179,7 +179,7 @@ func AcquireBase(int plr, int team)
 		if (GetIndexOf(base_ids, idobj))
 		{
 			obj->SetOwner(plr);
-			if (idobj == Goal_Flag) obj->SetClrModulation(0xff000000 | GetPlayerColor(plr));
+			if (idobj == Goal_Flag) obj->SetClrModulation(0xff000000 | GetPlayer(plr)->GetColor());
 		}
 	}
 	return true;

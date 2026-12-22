@@ -64,7 +64,8 @@ public func Construction()
 public func InitializePlayer(int plr)
 {
 	// The enemy script player is initialized in the function below.
-	if (GetPlayerType(plr) == C4PT_Script)
+	var player = GetPlayer(plr);
+	if (!player || player.Type == C4PT_Script)
 		return;
 	// Init the normal players
 	var plrid = GetPlayerID(plr);
@@ -98,11 +99,12 @@ public func RelaunchPlayer(int plr)
 {
 	// The player has not been relaunched by external scripts and is eliminated.
 	// Move the player into the observer container and let the player spectate.
-	if (GetPlayerType(plr) == C4PT_User)
+	var player = GetPlayer(plr);
+	if (player && player.Type == C4PT_User)
 	{
 		var crew = CreateObject(Clonk, 0, 0, plr);
 		crew->MakeCrewMember(plr);
-		SetCursor(plr, crew);
+		player->SetCursor(crew);
 		crew->Enter(observer_container);
 		RemoveArrayValue(plrs_active, GetPlayerID(plr));
 		if (GetLength(plrs_active) == 0)
@@ -116,7 +118,7 @@ public func RelaunchPlayer(int plr)
 public func RemovePlayer(int plr)
 {
 	// Check completion if a player is removed, the player could have been the last active one.
-	if (GetPlayerType(plr) == C4PT_User)
+	if (GetPlayer(plr).Type == C4PT_User)
 		if (RemoveArrayValue(plrs_active, GetPlayerID(plr)))
 			if (GetLength(plrs_active) == 0)
 				return EndRound();
@@ -135,7 +137,7 @@ public func EndRound()
 		fx->Remove();
 	// Eliminate attacker.
 	for (var plr in GetPlayers(C4PT_Script))
-		EliminatePlayer(plr);	
+		GetPlayer(plr)->Eliminate();
 	is_fulfilled = true;
 	return;
 }
@@ -146,8 +148,8 @@ public func UpdateOberserverContainer()
 	var view_cursor;
 	if (GetLength(plrs_active) > 0)
 	{
-		var active_plr = GetPlayerByID(plrs_active[0]);
-		view_cursor = GetCursor(active_plr);
+		var active_player = GetPlayer(GetPlayerByID(plrs_active[0]));
+		view_cursor = active_player && active_player->GetCursor();
 	}
 	if (view_cursor)
 	{
@@ -155,8 +157,8 @@ public func UpdateOberserverContainer()
 		// Set view for existing observers.
 		for (var observer in FindObjects(Find_OCF(OCF_CrewMember), Find_Container(observer_container)))
 		{
-			var observer_plr = observer->GetOwner();
-			SetPlrView(observer_plr, view_cursor);
+			var player = GetPlayer(observer->GetOwner());
+			if (player) player->SetViewTarget(view_cursor);
 		}
 	}
 	return;
@@ -213,7 +215,7 @@ private func SetBestScore(int plr, int new_score)
 	var plrid = GetPlayerID(plr);
 	// Only set if it increases the player's best score.
 	if (new_score > GetBestScore(plr))
-		SetPlrExtraData(plr, GetScoreString(), new_score);
+		GetPlayer(plr)->SetExtraData(GetScoreString(), new_score);
 	// Also set league score if an improvement is made.
 	//if (new_score > GetLeaguePerformance(plrid)) TODO uncomment once available.
 	SetLeaguePerformance(new_score, plrid);
@@ -222,7 +224,7 @@ private func SetBestScore(int plr, int new_score)
 
 private func GetBestScore(int plr)
 {
-	return GetPlrExtraData(plr, GetScoreString());
+	return GetPlayer(plr)->GetExtraData(GetScoreString());
 }
 
 private func GetScoreString() { return Format("Defense_%s_BestScore", GetScenTitle()); }
@@ -239,13 +241,13 @@ private func SetBestWave(int plr, int new_best_wave)
 {
 	// Only set if it increases the player's best wave.
 	if (new_best_wave > GetBestWave(plr))
-		SetPlrExtraData(plr, GetWaveString(), new_best_wave);
+		GetPlayer(plr)->SetExtraData(GetWaveString(), new_best_wave);
 	return;
 }
 
 private func GetBestWave(int plr)
 {
-	return GetPlrExtraData(plr, GetWaveString());
+	return GetPlayer(plr)->GetExtraData(GetWaveString());
 }
 
 private func GetWaveString() { return Format("Defense_%s_BestWave", GetScenTitle()); }

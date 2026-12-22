@@ -17,10 +17,10 @@ global func IntroAddPlayer(int plr)
 	if (effect.Time > 30) return false;
 
 	var crew;
-	for (var index = 0; crew = GetCrew(plr, index); ++index)
+	for (var index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
 	{
 	        var skin = crew->GetCrewExtraData("Skin");
-        	if (skin == nil) skin = GetPlrClonkSkin(plr);
+	if (skin == nil) skin = GetPlayer(plr).CrewSkin;
 
 		var container = effect.Cabin->CreateContents(Clonk);
 		container->SetOwner(plr);
@@ -34,8 +34,8 @@ global func IntroAddPlayer(int plr)
 		container.ActMap.Jump = { Prototype = Clonk.ActMap.Jump, Speed = 0, Accel = 0 };
 		container.JumpSpeed = 0;
 
-		SetPlrView(plr, crew);
-		SetPlayerViewLock(plr, true);
+		GetPlayer(plr)->SetViewTarget(crew);
+		GetPlayer(plr)->SetViewLocked(true);
 		SetPlayerZoomByViewRange(plr, 320, 240);
 
 		container->SetCommand("None", container);
@@ -84,6 +84,12 @@ global func FxIntIntroStart(object target, proplist effect)
 	effect.Players = [];
 }
 
+global func IntroRandomCrew()
+{
+	var player = GetPlayer(GetPlayerByIndex(Random(GetPlayerCount())));
+	return player && player->GetCrew(0);
+}
+
 global func FxIntIntroTimer(object target, proplist effect, int time)
 {
 	if (effect.Time == 40)
@@ -106,7 +112,7 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 	}
 
 	if (effect.Time == 200)
-		effect.Dialog->MessageBoxAll("$MsgIntro2$", GetCrew(GetPlayerByIndex(Random(GetPlayerCount())), 0));
+		effect.Dialog->MessageBoxAll("$MsgIntro2$", IntroRandomCrew());
 
 	if (effect.Time == 270)
 	{
@@ -132,7 +138,7 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 		effect.Sister->SetCommand("MoveTo", effect.Sister, 214 - effect.Sister->GetX(), 540 - effect.Sister->GetY());
 		for (var crew in effect.Players)
 			crew->Contained()->SetDir(DIR_Left);
-		effect.Dialog->MessageBoxAll("$MsgIntro4$", GetCrew(GetPlayerByIndex(Random(GetPlayerCount())), 0));
+		effect.Dialog->MessageBoxAll("$MsgIntro4$", IntroRandomCrew());
 	}
 
 	if (effect.Time == 520)
@@ -142,7 +148,7 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 	{
 		effect.Sister->ObjectCommand("Throw", effect.Rock, 500, 100);
 		for (var i = 0; i < GetPlayerCount(); ++i)
-			SetPlrView(GetPlayerByIndex(i), effect.Sister);
+			GetPlayer(GetPlayerByIndex(i))->SetViewTarget(effect.Sister);
 	}
 	
 	if (effect.Time == 556)
@@ -161,7 +167,7 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 
 	if (effect.Time == 620)
 	{
-		effect.Dialog->MessageBoxAll("$MsgIntro6$", GetCrew(GetPlayerByIndex(Random(GetPlayerCount())), 0));
+		effect.Dialog->MessageBoxAll("$MsgIntro6$", IntroRandomCrew());
 	}
 
 	if (effect.Time == 700)
@@ -182,22 +188,26 @@ global func FxIntIntroTimer(object target, proplist effect, int time)
 	if (effect.Time == 920)
 	{
 		for (var i = 0; i < GetPlayerCount(); ++i)
-			GetCursor(GetPlayerByIndex(i))->CloseMenu();
+			GetPlayer(GetPlayerByIndex(i))->GetCursor()->CloseMenu();
 	}
 
 	if (effect.Time == 950)
 	{
 		for (var crew in effect.Players)
 		{
-			SetPlrView(crew->GetOwner(), crew);
-			SetPlayerViewLock(crew->GetOwner(), true);
+			var control_player = GetPlayer(crew->GetOwner());
+			if (control_player)
+			{
+				control_player->SetViewTarget(crew);
+				control_player->SetViewLocked(true);
+			}
 			var container = crew->Contained();
 			crew->Exit(0, 10);
 			container->RemoveObject();
 		}
 
 		for (var i = 0; i < GetPlayerCount(); ++i)
-			GetCursor(GetPlayerByIndex(i))->CloseMenu();
+			GetPlayer(GetPlayerByIndex(i))->GetCursor()->CloseMenu();
 	}
 
 	if (effect.Time >= 1000)

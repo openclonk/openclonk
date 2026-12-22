@@ -131,7 +131,8 @@ public func ToggleBackground(object menu) // Change transparency of background
 			value = 0;
 	}
 
-	SetPlrExtraData(owner, ExtraData_Settings_Transparency, value);
+	var control_player = GetPlayer(owner);
+	if (control_player) control_player->SetExtraData(ExtraData_Settings_Transparency, value);
 	menu->ReopenWithSetting("BackgroundTransparency", value);
 }
 
@@ -152,7 +153,8 @@ public func ToggleText(object menu) // Hide text captions
 			value = 0;
 	}
 
-	SetPlrExtraData(owner, ExtraData_Settings_HideText, value);
+	var control_player = GetPlayer(owner);
+	if (control_player) control_player->SetExtraData(ExtraData_Settings_HideText, value);
 	menu->ReopenWithSetting("TextHidden", value);
 }
 
@@ -173,7 +175,8 @@ public func ToggleSaturation(object menu) // Desaturate the menu
 			value = 0;
 	}
 
-	SetPlrExtraData(owner, ExtraData_Settings_Saturation, value);
+	var control_player = GetPlayer(owner);
+	if (control_player) control_player->SetExtraData(ExtraData_Settings_Saturation, value);
 	menu->ReopenWithSetting("Saturation", value);
 }
 
@@ -186,32 +189,13 @@ public func Init(object menu)
 	if (owner == NO_OWNER)
 		return; // NO_OWNER opened a menu?
 
-	// Set background transparency setting
+	var player = GetPlayer(owner);
 	if (menu.BackgroundTransparency == nil)
-	{
-		if (GetPlrExtraData(owner, ExtraData_Settings_Transparency) != nil)
-			menu.BackgroundTransparency = GetPlrExtraData(owner, ExtraData_Settings_Transparency);
-		else
-			menu.BackgroundTransparency = 0;
-	}
-
-	// Set caption display setting
+		menu.BackgroundTransparency = (player && player->GetExtraData(ExtraData_Settings_Transparency)) ?? 0;
 	if (menu.TextHidden == nil)
-	{
-		if (GetPlrExtraData(owner, ExtraData_Settings_HideText) != nil)
-			menu.TextHidden = GetPlrExtraData(owner, ExtraData_Settings_HideText);
-		else
-			menu.TextHidden = 0;
-	}
-
-	// Set saturation setting
+		menu.TextHidden = (player && player->GetExtraData(ExtraData_Settings_HideText)) ?? 0;
 	if (menu.Saturation == nil)
-	{
-		if (GetPlrExtraData(owner, ExtraData_Settings_Saturation) != nil)
-			menu.Saturation = GetPlrExtraData(owner, ExtraData_Settings_Saturation);
-		else
-			menu.Saturation = 0;
-	}
+		menu.Saturation = (player && player->GetExtraData(ExtraData_Settings_Saturation)) ?? 0;
 }
 
 // Root menu is the overall surrounding structure of the menu

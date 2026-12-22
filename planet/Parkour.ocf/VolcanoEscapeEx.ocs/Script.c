@@ -68,7 +68,7 @@ func VolcanoTimer()
 	var y_plr, n_crew;
 	for (var i = 0; i<GetPlayerCount(C4PT_User); ++i)
 	{
-		var crew = GetCursor(GetPlayerByIndex(i, C4PT_User));
+		var crew = GetPlayer(GetPlayerByIndex(i, C4PT_User))->GetCursor();
 		if (crew)
 		{
 			y_plr += crew->GetY();
@@ -91,18 +91,18 @@ func VolcanoTimer()
 func InitializePlayer(int plr)
 {
 	// Players only
-	if (GetPlayerType(plr)!=C4PT_User) return;
+	if (GetPlayer(plr).Type!=C4PT_User) return;
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
 		SetPlayerZoomByViewRange(plr, 400, 250, flag);
-	SetPlayerViewLock(plr, false); // no view lock so you can see the volcano!
+	GetPlayer(plr)->SetViewLocked(false); // no view lock so you can see the volcano!
 	return true;
 }
 
 // Gamecall from parkour goal, on respawning.
 protected func OnPlayerRespawn(int plr, object cp)
 {
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	RecoverItem(clonk, Shovel);
 	RecoverItem(clonk, Pickaxe);
 	RecoverItem(clonk, Loam);

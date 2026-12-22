@@ -39,15 +39,15 @@ func DoInit(int first_player)
 func InitializePlayer(int plr)
 {
 	// Players only
-	if (GetPlayerType(plr)!=C4PT_User) return;
+	if (GetPlayer(plr).Type!=C4PT_User) return;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
 		SetPlayerZoomByViewRange(plr, 400, 250, flag);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	// Initial join
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	crew->SetPosition(35 + Random(10) , 1140);
 	crew->SetDir(DIR_Right);
 	crew->CreateContents(Shovel);

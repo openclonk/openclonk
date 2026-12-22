@@ -190,7 +190,7 @@ private func InitAI()
 protected func InitializePlayer(int plr)
 {
 	// Position player's clonk.
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->SetPosition(10, 374);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -198,7 +198,7 @@ protected func InitializePlayer(int plr)
 	effect.to_y = 374;
 
 	// Standard player zoom for tutorials.
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
 	
 	// Start the intro sequence.
@@ -238,7 +238,7 @@ global func FxTutorialTalkedToVillageHeadStop(object target, proplist effect, in
 {
 	if (temp)
 		return FX_OK;
-	var use = GetPlayerControlAssignment(effect.plr, CON_Use, true, true);
+	var use = GetPlayer(effect.plr)->GetControlAssignment(CON_Use, true, true);
 	guide->AddGuideMessage(Format("$MsgTutorialNotHelpful$", use));
 	guide->ShowGuideMessage();
 	var new_effect = AddEffect("TutorialDestroyedStrawMen", nil, 100, 5);
@@ -291,7 +291,7 @@ global func FxTutorialKilledSecondRobberTimer(object target, proplist effect)
 {
 	if (!FindObject(Find_OCF(OCF_CrewMember), Find_Property("second_robber")))
 	{
-		var use = GetPlayerControlAssignment(effect.plr, CON_Use, true, true);
+		var use = GetPlayer(effect.plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialKilledSecond$", use));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialKilledLastRobbers", nil, 100, 5);
@@ -377,7 +377,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);
-		SetCursor(plr, clonk);
+		GetPlayer(plr)->SetCursor(clonk);
 		clonk->DoEnergy(100000);
 		restorer->SetRestoreObject(clonk, nil, to_x, to_y, 0, "ClonkRestore");
 		GameCall("OnClonkRestore", clonk);

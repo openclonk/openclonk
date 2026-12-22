@@ -34,6 +34,7 @@ func AssembleActionBar()
 	                  GUI_Controller_CrewBar_IconMargin;
 	var icon_size = icon_margin + GUI_Controller_CrewBar_IconSize;
 
+	var player = GetPlayer(GetOwner());
 	return
 	{
 		Target = this,
@@ -53,7 +54,7 @@ func AssembleActionBar()
 			Right = "150%",
 			Top = ToEmString(-6),
 			Bottom = ToEmString(4),
-			Text = Format("<c dddd00>[%s]</c>", GetPlayerControlAssignment(GetOwner(), CON_Interact, true)),
+			Text = Format("<c dddd00>[%s]</c>", player && player->GetControlAssignment(CON_Interact, true)),
 			Priority = 2
 		},
 		symbol =// the object to interact with
@@ -134,7 +135,8 @@ public func SetCurrentInteraction(proplist interaction)
 	current_interaction = interaction;
 	actionbar_gui_menu.Player = GetOwner();
 	// We can assert that we have a cursor here.
-	var cursor = GetCursor(GetOwner());
+	var player = GetPlayer(GetOwner());
+	var cursor = player && player->GetCursor();
 	var help = GetInteractionHelp(current_interaction, cursor);
 	
 	var update = {
@@ -180,7 +182,8 @@ public func EnableInteractionUpdating(bool enable)
 */
 public func UpdateInteractionObject()
 {
-	var cursor = GetCursor(GetOwner());
+	var player = GetPlayer(GetOwner());
+	var cursor = player && player->GetCursor();
 	if (!cursor || !cursor->GetCrewEnabled())
 	{
 		HideInteraction();

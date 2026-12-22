@@ -41,11 +41,11 @@ protected func InitializePlayer(int plr)
 {
 	// Harsh zoom range.
 	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 
 	// Position crew and give them materials.
 	var index = 0, crew;
-	while (crew = GetCrew(plr, index))
+	while (crew = GetPlayer(plr)->GetCrew(index))
 	{
 		var pos = FindTopSpot();
 		crew->SetPosition(pos.x, pos.y - 10);

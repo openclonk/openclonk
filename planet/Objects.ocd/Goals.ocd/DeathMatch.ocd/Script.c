@@ -54,7 +54,7 @@ public func IsFulfilled()
 			continue;
 		if (!CheckTeamHostile(winner, plr))
 			continue;
-		EliminatePlayer(plr);
+		GetPlayer(plr)->Eliminate();
 	}
 	return true;
 }
@@ -69,14 +69,16 @@ public func GetDescription(int plr)
 	else 
 	{
 		var score = GetRelativeScore(plr);
+		var best = GetPlayer(score.best);
+		var best_name = best && best->GetName();
 		if (score.kills > 0)
-			return Format("$MsgAhead$",	 score.kills,  GetPlayerName(score.best));
+			return Format("$MsgAhead$",	 score.kills,  best_name);
 		else if (score.kills < 0)
-			return Format("$MsgBehind$", -score.kills, GetPlayerName(score.best));
+			return Format("$MsgBehind$", -score.kills, best_name);
 		else if (score.best == plr) 
 			return Format("$MsgYouAreBest$", score.kills);
 		else 
-			return Format("$MsgEqual$", GetPlayerName(score.best));
+			return Format("$MsgEqual$", best_name);
 	}
 }
 
@@ -89,10 +91,12 @@ public func Activate(int byplr)
 	else 
 	{
 		var score = GetRelativeScore(byplr);
-		if (score.kills > 0)		 MessageWindow(Format("$MsgAhead$",	 score.kills,  GetPlayerName(score.best)), byplr);
-		else if (score.kills < 0) MessageWindow(Format("$MsgBehind$", -score.kills, GetPlayerName(score.best)), byplr);
+		var best = GetPlayer(score.best);
+		var best_name = best && best->GetName();
+		if (score.kills > 0)		 MessageWindow(Format("$MsgAhead$",	 score.kills,  best_name), byplr);
+		else if (score.kills < 0) MessageWindow(Format("$MsgBehind$", -score.kills, best_name), byplr);
 		else if (score.best == byplr) MessageWindow(Format("$MsgYouAreBest$", score.kills), byplr);
-		else MessageWindow(Format("$MsgEqual$", GetPlayerName(score.best)), byplr);
+		else MessageWindow(Format("$MsgEqual$", best_name), byplr);
 	}
 }
 
@@ -120,8 +124,8 @@ private func GetRelativeScore(int player)
 
 private func GetPlayerTeamScore(int player)
 {
-	if (GetPlayerTeam(player) < 1) return GetKillCount(player);
-	return GetTeamScore(GetPlayerTeam(player));
+	if (GetPlayer(player)->GetTeam() < 1) return GetKillCount(player);
+	return GetTeamScore(GetPlayer(player)->GetTeam());
 }
 
 private func GetTeamScore(int team) 
@@ -131,7 +135,7 @@ private func GetTeamScore(int team)
 	for (var i = 0; i < GetPlayerCount(); ++i)
 	{
 		var plr = GetPlayerByIndex(i);
-		var team2 = GetPlayerTeam(plr);
+		var team2 = GetPlayer(plr)->GetTeam();
 		if (team == team2)
 			score += GetKillCount(plr);
 	}

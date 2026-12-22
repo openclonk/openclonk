@@ -102,7 +102,7 @@ private func Execute()
 
 private func ExecutePlayer(int plr)
 {
-	var cursor = GetCursor(plr);
+	var cursor = GetPlayer(plr)->GetCursor();
 	// Determine environment the player is currently in
 	var environment = nil;
 	if (cursor)
@@ -126,7 +126,7 @@ private func ExecutePlayer(int plr)
 					}
 					// New environment and change delay has passed.
 					environment.no_change_delay = environment.min_initial_change_delay;
-					Log("%s environment: %s", GetPlayerName(plr), environment.music);
+					Log("%s environment: %s", (GetPlayer(plr) && GetPlayer(plr)->GetName()), environment.music);
 				}
 				else
 				{

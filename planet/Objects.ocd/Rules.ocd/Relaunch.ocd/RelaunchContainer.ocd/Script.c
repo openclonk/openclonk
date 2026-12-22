@@ -120,8 +120,12 @@ private func RelaunchClonk()
 	if (!clonk->GetCrewEnabled())
 	{
 		clonk->SetCrewEnabled(true);
-		SetCursor(clonk->GetOwner(), clonk);
-		SetPlrView(clonk->GetOwner(), clonk);
+		var control_player = GetPlayer(clonk->GetOwner());
+		if (control_player)
+		{
+			control_player->SetCursor(clonk);
+			control_player->SetViewTarget(clonk);
+		}
 	}
 	clonk->Exit();
 	GameCall("OnClonkLeftRelaunch", clonk, clonk->GetOwner());

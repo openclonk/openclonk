@@ -45,13 +45,13 @@ func DoInit(int first_player)
 func InitializePlayer(int plr)
 {
 	// Players only
-	if (GetPlayerType(plr)!=C4PT_User) return;
+	if (GetPlayer(plr).Type!=C4PT_User) return;
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
 	// Harsh zoom range
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
 		SetPlayerZoomByViewRange(plr, 400, 250, flag);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	// Create per-player-counted tools
 	if (g_max_player_num < GetPlayerCount(C4PT_User))
 	{
@@ -62,7 +62,7 @@ func InitializePlayer(int plr)
 	}
 	// Initial join
 	JoinPlayer(plr);
-	GetCrew(plr)->CreateContents(Shovel);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Shovel);
 	return true;
 }
 
@@ -70,7 +70,7 @@ func JoinPlayer(int plr)
 {
 	// Place in village
 	var crew;
-	for (var index = 0; crew = GetCrew(plr, index); ++index)
+	for (var index = 0; crew = GetPlayer(plr)->GetCrew(index); ++index)
 	{
 		var x = 190 + Random(20);
 		var y = 1175;

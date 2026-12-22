@@ -43,7 +43,10 @@ protected func OnClonkDeath(object clonk, int killer)
 	if (killer == plr || killer == NO_OWNER)
 		return _inherited(clonk, killer, ...);
 	// Only if killer and victim are on different teams.
-	if (GetPlayerTeam(killer) && GetPlayerTeam(killer) == GetPlayerTeam(plr))
+	var killer_player = GetPlayer(killer);
+	var victim = GetPlayer(plr);
+	var killer_team = killer_player && killer_player->GetTeam();
+	if (killer_team && victim && killer_team == victim->GetTeam())
 		return _inherited(clonk, killer, ...);
 	// Modify scoreboard kill count entry for killer.
 	score_kill_list[plrid]++;

@@ -22,10 +22,10 @@ func InitializePlayer(int player)
 	SetPlayerZoomByViewRange(player, LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	SetFoW(false, player);
+	GetPlayer(player)->SetFoW(false);
 		
 	// Initialize script player.
-	if (GetPlayerType(player) == C4PT_Script)
+	if (GetPlayer(player).Type == C4PT_Script)
 	{
 		// Store the player number.
 		if (script_player == nil)
@@ -33,13 +33,13 @@ func InitializePlayer(int player)
 			script_player = player;
 		}
 		// No crew needed.
-		GetCrew(player)->RemoveObject();
+		GetPlayer(player)->GetCrew(0)->RemoveObject();
 		return;
 	}
 	else
 	{
 		// Move player to the start of the scenario.
-		GetCrew(player)->SetPosition(265, 180);
+		GetPlayer(player)->GetCrew(0)->SetPosition(265, 180);
 		LaunchTest(1);
 	}
 }
@@ -47,7 +47,7 @@ func InitializePlayer(int player)
 func RemovePlayer(int player)
 {
 	// Remove script player.
-	if ((GetPlayerType(player) == C4PT_Script) && (player == script_player))
+	if ((GetPlayer(player).Type == C4PT_Script) && (player == script_player))
 	{
 		script_player = nil;
 	}

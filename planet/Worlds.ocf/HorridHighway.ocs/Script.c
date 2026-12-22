@@ -58,11 +58,11 @@ protected func InitializePlayer(int plr)
 	// Zoom range.
 	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
 	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_Set);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	
 	// Position and materials.
 	var i, crew;
-	for (i = 0; crew = GetCrew(plr, i); ++i)
+	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
 	{
 		crew->SetPosition(100, LandscapeHeight() / 2 - 10);
 		crew->CreateContents(Shovel);

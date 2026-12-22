@@ -171,7 +171,7 @@ public func Activate(int plr)
 	if (GameCall("OnPlayerActivatedRestart", plr))
 		return;
 	// Remove the player's clonk, including contents.
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	if (clonk && clonk->GetCrewEnabled())
 	{
 		clonk->Kill(clonk, true);
@@ -231,14 +231,15 @@ public func OnClonkDeath(object clonk, int killer)
 	if (!clonk || !perform_restart)
 		return;
 	var plr = clonk->GetOwner();
-	if (plr == NO_OWNER || (!respawn_script_players && GetPlayerType(plr) == C4PT_Script)) return;
+	var player = GetPlayer(plr);
+	if (!player || (!respawn_script_players && player.Type == C4PT_Script)) return;
 	
 	if (default_relaunch_count != nil)
 	{
 		relaunches[plr]--;
 		if (relaunches[plr] < 0)
 		{
-			EliminatePlayer(plr);
+			player->Eliminate();
 			return;
 		}
 	}
@@ -300,14 +301,15 @@ private func GetRelaunchBase(int plr, object clonk)
 
 public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 {
-	if (!GetPlayerName(plr))
+	var player = GetPlayer(plr);
+	if (!player || !player->GetName())
 		return;
-	if (respawn_last_clonk && GetCrewCount(plr) >= 1)
+	if (respawn_last_clonk && player->GetCrewCount() >= 1)
 		return;
 	
 	if (respawn_at_base)
 		position = RespawnAtBase(plr, clonk);
-	position = position ?? GameCall("RelaunchPosition", plr, GetPlayerTeam(plr));
+	position = position ?? GameCall("RelaunchPosition", plr, player->GetTeam());
 	position = position ?? this->FindRelaunchPos(plr);
 	
 	var spawn;
@@ -350,7 +352,7 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 	}
 	else
 	{
-		new_clonk = GetCrew(plr);
+		new_clonk = player->GetCrew(0);
 		if (!new_clonk)
 			return;
 	}
@@ -360,8 +362,9 @@ public func DoRelaunch(int plr, object clonk, array position, bool no_creation)
 	
 	new_clonk->SetPosition(spawn[0], spawn[1] - new_clonk->GetBottom(), plr);
 	
-	if (!GetCursor(plr) || GetCursor(plr) == clonk)
-		SetCursor(plr, new_clonk);
+	var cursor = player->GetCursor();
+	if (!cursor || cursor == clonk)
+		player->SetCursor(new_clonk);
 	new_clonk->DoEnergy(new_clonk.MaxEnergy ?? 100000);
 	
 	if (relaunch_time)

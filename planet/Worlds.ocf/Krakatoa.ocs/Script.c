@@ -54,7 +54,7 @@ protected func InitializePlayer(int plr)
 {
 	// Set zoom range.
 	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	
 	// Give the player its knowledge and base materials.
 	GivePlayerBasicKnowledge(plr);
@@ -72,7 +72,7 @@ protected func InitializePlayer(int plr)
 	
 	// Give crew some equipment.
 	var index = 0, crew;
-	while (crew = GetCrew(plr, index++))
+	while (crew = GetPlayer(plr)->GetCrew(index++))
 	{
 		if (index == 1)
 			crew->CreateContents(Hammer);

@@ -55,7 +55,7 @@ func Initialize()
 
 func InitializePlayer(int player)
 {
-	if (GetPlayerType(player) != C4PT_Script)
+	if (GetPlayer(player).Type != C4PT_Script)
 	{
 		// A player of a client that joined the running game: stop waiting.
 		if (FrameCounter() > 0 && !ps_runtime_join)
@@ -65,8 +65,8 @@ func InitializePlayer(int player)
 			SetGameSpeed(SCENPAR_Speed);
 		}
 		// Human players (e.g. auto-joined local profiles) only watch.
-		for (var i = GetCrewCount(player) - 1; i >= 0; i--)
-			GetCrew(player, i)->RemoveObject();
+		for (var i = GetPlayer(player)->GetCrewCount() - 1; i >= 0; i--)
+			GetPlayer(player)->GetCrew(i)->RemoveObject();
 		return;
 	}
 	if (ps_player != nil) return;
@@ -112,7 +112,7 @@ func PS_Tick()
 	var now = GetTime();
 	var ms = now - ps_phase_start_time;
 	var objects = ObjectCount(Find_Not(Find_Category(C4D_Rule | C4D_Goal | C4D_Environment)));
-	Log("ProfileSlice: phase=%s frames=%d ms=%d us_per_frame=%d objects=%d crew=%d", phase[0], ps_phase_frames, ms, ms * 1000 / ps_phase_frames, objects, GetCrewCount(ps_player));
+	Log("ProfileSlice: phase=%s frames=%d ms=%d us_per_frame=%d objects=%d crew=%d", phase[0], ps_phase_frames, ms, ms * 1000 / ps_phase_frames, objects, GetPlayer(ps_player)->GetCrewCount());
 	PushBack(ps_results, [phase[0], ms]);
 	ps_phase_start_time = now;
 	ps_phase_frame = 0;
@@ -195,9 +195,9 @@ func PS_PhaseSettle(int frame) {}
 func PS_CommandCrew()
 {
 	if (ps_phase_frame % 90) return;
-	for (var i = 0; i < GetCrewCount(ps_player); i++)
+	for (var i = 0; i < GetPlayer(ps_player)->GetCrewCount(); i++)
 	{
-		var clonk = GetCrew(ps_player, i);
+		var clonk = GetPlayer(ps_player)->GetCrew(i);
 		var x = 40 + Random(LandscapeWidth() - 80);
 		clonk->SetCommand("MoveTo", nil, x, PS_SurfaceY(x) - 10);
 	}

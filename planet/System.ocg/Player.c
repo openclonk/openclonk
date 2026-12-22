@@ -26,7 +26,7 @@ global func GetPlayerByName(string player_name)
 	{
 		var player = GetPlayerByIndex(i);
 		// Does the player's name match the one searched for?
-		if (WildcardMatch(GetPlayerName(player), player_name))
+		if (WildcardMatch(GetPlayer(player)->GetName(), player_name))
 		{
 			// It does -> return player number.
 			return player;
@@ -59,12 +59,13 @@ global func GetTeamByName(string team_name)
 // documented in /docs/sdk/script/fn
 global func GetTaggedPlayerName(int player)
 {
-	var player_name = GetPlayerName(player);
+	var plr = GetPlayer(player);
+	var player_name = plr && plr->GetName();
 	if (!player_name)
 	{
 		return;
 	}
-	var player_color = MakeColorReadable(GetPlayerColor(player));
+	var player_color = MakeColorReadable(plr->GetColor());
 	var tagged_player_name = Format("<c %x>%s</c>", player_color, player_name);
 	return tagged_player_name;
 }
@@ -111,7 +112,7 @@ global func GetPlayerInTeamCount(int team)
 	var count = 0;
 	for (var index = 0; index < GetPlayerCount(); index++)
 	{
-		if (GetPlayerTeam(GetPlayerByIndex(index)) == team)
+		if (GetPlayer(GetPlayerByIndex(index))->GetTeam() == team)
 		{
 			count++;
 		}
@@ -127,7 +128,7 @@ global func GetPlayers(int player_type, int team)
 	for (var index = 0; index < GetPlayerCount(player_type); index++)
 	{
 		var player = GetPlayerByIndex(index, player_type);
-		if (team == nil || GetPlayerTeam(player) == team)
+		if (team == nil || GetPlayer(player)->GetTeam() == team)
 		{
 			PushBack(player_list, player);
 		}

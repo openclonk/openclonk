@@ -30,25 +30,25 @@ protected func InitializePlayer(int plr)
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 	
 	// All players belong to the first team.
 	// The second team only exists for testing.
-	SetPlayerTeam(plr, 1);
+	GetPlayer(plr)->SetTeam(1);
 		
 	// Initialize script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 	{
 		// Store the player number.
 		if (script_plr == nil)
 			script_plr = plr;
 		// No crew needed.
-		GetCrew(plr)->RemoveObject();
+		GetPlayer(plr)->GetCrew(0)->RemoveObject();
 		return;
 	}	
 	
 	// Move player to the start of the scenario.
-	GetCrew(plr)->SetPosition(120, 150);
+	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 150);
 	
 	// Give all knowledge.
 	var index = 0, def;
@@ -66,7 +66,7 @@ protected func InitializePlayer(int plr)
 protected func RemovePlayer(int plr)
 {
 	// Remove script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 	{
 		if (plr == script_plr)
 			script_plr = nil;

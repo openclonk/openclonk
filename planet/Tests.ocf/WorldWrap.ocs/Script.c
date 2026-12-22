@@ -191,7 +191,7 @@ func CheckAim(int plr, object crew)
 
 func InitializePlayer(int plr)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	if (!crew) return;
 	crew->SetPosition(24, LandscapeHeight() / 2 - 20);
 	crew->SetLightRange(65, 30);

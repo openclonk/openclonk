@@ -14,6 +14,6 @@ func Initialize()
 
 func InitializePlayer(plr)
 {
-	var c = GetCrew(plr);
+	var c = GetPlayer(plr)->GetCrew(0);
 	c->SetPosition(LandscapeWidth()/2, 20);
 }

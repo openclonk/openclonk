@@ -128,13 +128,13 @@ func InitializeRound()
 func InitPlayerRound(int plr, object crew)
 {
 	// everything visible
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 	// Player positioning.
 	var ls_wdt = LandscapeWidth(), ls_hgt = LandscapeHeight();
 	var start_pos = nil;
 	if (SCENPAR_TeamsTogether == 1)
 	{
-		start_pos = GetTeamSpawnPosition(GetPlayerTeam(plr));
+		start_pos = GetTeamSpawnPosition(GetPlayer(plr)->GetTeam());
 	}
 	if (start_pos == nil)
 	{

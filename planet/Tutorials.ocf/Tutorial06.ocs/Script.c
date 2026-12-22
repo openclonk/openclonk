@@ -167,7 +167,7 @@ private func InitAI()
 protected func InitializePlayer(int plr)
 {
 	// Position player's clonk.
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->SetPosition(220, 558);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -175,7 +175,7 @@ protected func InitializePlayer(int plr)
 	effect.to_y = 558;
 
 	// Standard player zoom for tutorials.
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_LimitMax);
 	
@@ -232,7 +232,7 @@ public func ShowLastGuideMessage()
 
 public func OnIntroSequenceFinished()
 {
-	var interact = GetPlayerControlAssignment(guide->GetOwner(), CON_Interact, true, true);
+	var interact = (GetPlayer(guide->GetOwner()) && GetPlayer(guide->GetOwner())->GetControlAssignment(CON_Interact, true, true));
 	guide->AddGuideMessage(Format("$MsgTutorialTakeElevator$", interact));
 	guide->ShowGuide();
 	guide->ShowGuideMessage();
@@ -241,7 +241,7 @@ public func OnIntroSequenceFinished()
 
 global func FxTutorialReachedSkyIslandTimer(object target, proplist effect)
 {
-	var crew = GetCrew(effect.plr);
+	var crew = GetPlayer(effect.plr)->GetCrew(0);
 	if (crew && FindObject(Find_ID(Hammer), Find_Container(crew)))
 	{
 		guide->AddGuideMessage("$MsgTutorialBuildCompensator$");
@@ -259,7 +259,7 @@ global func FxTutorialPlacedCompensatorSiteTimer(object target, proplist effect)
 	var compensator = FindObject(Find_ID(Compensator), Find_AtRect(160, 260, 80, 40));
 	if ((site && site.definition == Compensator) || compensator)
 	{
-		var interaction_menu = GetPlayerControlAssignment(effect.plr, CON_Contents, true, true);
+		var interaction_menu = GetPlayer(effect.plr)->GetControlAssignment(CON_Contents, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialBuyMetal$", interaction_menu));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialFinishedCompensator", nil, 100, 5);
@@ -287,8 +287,8 @@ global func FxTutorialLookedAtPowerOverviewTimer(object target, proplist effect)
 	// TODO: fix me (should be triggered when the E menu is opened).
 	if (effect.looked_at || true)
 	{
-		var interact = GetPlayerControlAssignment(effect.plr, CON_Interact, true, true);
-		var interact_cycle = GetPlayerControlAssignment(effect.plr, CON_InteractNext_CycleObject, true, true);
+		var interact = GetPlayer(effect.plr)->GetControlAssignment(CON_Interact, true, true);
+		var interact_cycle = GetPlayer(effect.plr)->GetControlAssignment(CON_InteractNext_CycleObject, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialEnterCatapult$", interact, interact_cycle, interact));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialEnteredCatapult", nil, 100, 5);
@@ -301,11 +301,11 @@ global func FxTutorialLookedAtPowerOverviewTimer(object target, proplist effect)
 global func FxTutorialEnteredCatapultTimer(object target, proplist effect)
 {
 	var catapult = FindObject(Find_ID(Catapult), Find_Distance(80, 432, 248));
-	if (catapult && GetCrew(effect.plr) == FindObject(Find_OCF(OCF_CrewMember), Find_Container(catapult)))
+	if (catapult && GetPlayer(effect.plr)->GetCrew(0) == FindObject(Find_OCF(OCF_CrewMember), Find_Container(catapult)))
 	{
-		var zoom_in = GetPlayerControlAssignment(effect.plr, CON_WheelZoomIn, true, true);
-		var zoom_out = GetPlayerControlAssignment(effect.plr, CON_WheelZoomOut, true, true);
-		var use = GetPlayerControlAssignment(effect.plr, CON_Use, true, true);
+		var zoom_in = GetPlayer(effect.plr)->GetControlAssignment(CON_WheelZoomIn, true, true);
+		var zoom_out = GetPlayer(effect.plr)->GetControlAssignment(CON_WheelZoomOut, true, true);
+		var use = GetPlayer(effect.plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialLaunchCatapult$", zoom_in, zoom_out, use));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialReachedMiddleIsland", nil, 100, 5);
@@ -346,7 +346,7 @@ global func FxTutorialReachedTopIslandTimer(object target, proplist effect)
 {
 	if (FindObject(Find_OCF(OCF_CrewMember), Find_Owner(effect.plr), Find_InRect(200, 200, 200, 40)))
 	{
-		var interact = GetPlayerControlAssignment(effect.plr, CON_Interact, true, true);
+		var interact = GetPlayer(effect.plr)->GetControlAssignment(CON_Interact, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialShootCoalAndMetal$", interact));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialReachedMiddleIslandSecond", nil, 100, 5);
@@ -426,7 +426,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);
-		SetCursor(plr, clonk);
+		GetPlayer(plr)->SetCursor(clonk);
 		clonk->DoEnergy(100000);
 		restorer->SetRestoreObject(clonk, nil, to_x, to_y, 0, "ClonkRestore");
 		GameCall("OnClonkRestore", clonk);

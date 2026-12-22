@@ -52,7 +52,7 @@ protected func InitializePlayer(int plr)
 { 
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetCrew(plr, index))
+	while (crew = GetPlayer(plr)->GetCrew(index))
 	{
 		var x = 80 + Random(40);
 		crew->SetPosition(x, FindHeight(x) - 20);
@@ -67,7 +67,7 @@ protected func InitializePlayer(int plr)
 	
 	// Harsh zoom range.
 	SetPlayerZoomByViewRange(plr, 500, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	
 	// Give the player basic knowledge.
 	GivePlayerBasicKnowledge(plr);

@@ -155,7 +155,8 @@ public func PlayerReachedFinishCP(int plr, object cp, bool is_first_clear)
 	if (finished)
 		return;
 	var plrid = GetPlayerID(plr);
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	plr_list[plrid]++;
 	if (team)
 		team_list[team]++;
@@ -221,16 +222,18 @@ private func ResetAllClearedCP()
 // Eliminates all players apart from the winner and his team.
 private func EliminatePlayers(int winner)
 {
-	var winteam = GetPlayerTeam(winner);
+	var winner_player = GetPlayer(winner);
+	var winteam = (winner_player && winner_player->GetTeam()) ?? 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var plr = GetPlayerByIndex(i);
-		var team = GetPlayerTeam(plr);
+		var player = GetPlayer(plr);
+		var team = (player && player->GetTeam()) ?? 0;
 		if (plr == winner) // The winner self.
 			continue;
 		if (team && team == winteam) // In the same team as the winner.
 			continue;
-		EliminatePlayer(plr);
+		GetPlayer(plr)->Eliminate();
 	}
 	return;
 }
@@ -242,7 +245,8 @@ public func IsFulfilled()
 
 public func GetDescription(int plr)
 {
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	var msg;
 	if (finished)
 	{
@@ -269,7 +273,8 @@ public func GetDescription(int plr)
 
 public func Activate(int plr)
 {
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	var msg;
 	if (finished)
 	{
@@ -297,7 +302,8 @@ public func Activate(int plr)
 
 public func GetShortDescription(int plr)
 {
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	var parkour_length = GetParkourLength();
 	if (parkour_length == 0)
 		return "";
@@ -327,7 +333,9 @@ private func GetPlayerPosition(int plr)
 	if (cleared < cp_count)
 	{
 		var path_length = ObjectDistance(cp_list[cleared], cp_list[cleared + 1]);
-		add_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], GetCursor(plr)), 0);
+		var player = GetPlayer(plr);
+		var cursor = player && player->GetCursor();
+		add_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], cursor), 0);
 	}
 	return length + add_length;
 }
@@ -347,10 +355,10 @@ private func GetTeamPosition(int team)
 		for (var i = 0; i < GetPlayerCount(); i++)
 		{
 			var plr = GetPlayerByIndex(i);
-			if (GetPlayerTeam(plr) == team)
+			if (GetPlayer(plr)->GetTeam() == team)
 			{
 				var path_length = ObjectDistance(cp_list[cleared], cp_list[cleared + 1]);
-				var test_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], GetCursor(plr)), 0);
+				var test_length = Max(path_length - ObjectDistance(cp_list[cleared + 1], GetPlayer(plr)->GetCursor()), 0);
 				if (test_length > add_length)
 					add_length = test_length;
 			}			
@@ -382,7 +390,8 @@ public func GetLeaderClearedCheckpoints()
 
 private func IsWinner(int plr)
 {
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	var finish = cp_list[cp_count];
 	if (!finish)
 		return false;
@@ -405,7 +414,7 @@ protected func InitializePlayer(int plr, int x, int y, object base, int team)
 {
 	// If the parkour is already finished, then immediately eliminate player.
 	if (finished)
-		return EliminatePlayer(plr);
+		return GetPlayer(plr)->Eliminate();
 	// Remove all hostilities.
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
@@ -433,11 +442,12 @@ protected func OnClonkDeath(object clonk, int killed_by)
 {
 	var plr = clonk->GetOwner();
 	// Only respawn if required and if the player still exists.
-	if (no_respawn_handling || !GetPlayerName(plr) || GetCrewCount(plr)) 
+	var player = GetPlayer(plr);
+	if (no_respawn_handling || !player || !player->GetName() || player->GetCrewCount())
 		return;
 	var new_clonk = CreateObjectAbove(Clonk, 0, 0, plr);
 	new_clonk->MakeCrewMember(plr);
-	SetCursor(plr, new_clonk);
+	player->SetCursor(new_clonk);
 	JoinPlayer(plr);
 	// Transfer contents if active.
 	if (transfer_contents)
@@ -445,7 +455,7 @@ protected func OnClonkDeath(object clonk, int killed_by)
 	// Scenario script callback.
 	GameCall("OnPlayerRespawn", plr, FindRespawnCP(plr));
 	// Log message.
-	Log(RndRespawnMsg(), GetPlayerName(plr));
+	Log(RndRespawnMsg(), (GetPlayer(plr) && GetPlayer(plr)->GetName()));
 	// Respawn actions
 	var cp = FindRespawnCP(plr);
 	UserAction->EvaluateAction(on_respawn, this, clonk, plr);
@@ -461,7 +471,7 @@ private func RndRespawnMsg()
 
 protected func JoinPlayer(int plr)
 {
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->DoEnergy(clonk.MaxEnergy / 1000);
 	var pos = FindRespawnPos(plr);
 	clonk->SetPosition(pos[0], pos[1]);
@@ -543,7 +553,7 @@ private func UpdateScoreboard(int plr)
 		return;
 	var plrid = GetPlayerID(plr);
 	Scoreboard->SetPlayerData(plr, "checkpoints", plr_list[plrid]);
-	var bt = GetPlrExtraData(plr, time_store);
+	var bt = GetPlayer(plr)->GetExtraData(time_store);
 	Scoreboard->SetPlayerData(plr, "besttime", TimeToString(bt), bt);
 	return;
 }
@@ -563,7 +573,8 @@ protected func FxIntDirNextCPStart(object target, effect fx)
 protected func FxIntDirNextCPTimer(object target, effect fx)
 {
 	var plr = target->GetOwner();
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	var arrow = fx.arrow;
 	// Find nearest CP.
 	var nextcp;
@@ -576,7 +587,8 @@ protected func FxIntDirNextCPTimer(object target, effect fx)
 	if (!nextcp)
 		return arrow->SetClrModulation(RGBa(0, 0, 0, 0));
 	// Calculate parameters.
-	var dist = Min(510 * ObjectDistance(GetCrew(plr), nextcp) / 400, 510);
+	var crew = player && player->GetCrew(0);
+	var dist = Min(510 * ObjectDistance(crew, nextcp) / 400, 510);
 	var red = BoundBy(dist, 0, 255);
 	var green = BoundBy(510 - dist, 0, 255);
 	var blue = 0;
@@ -622,20 +634,21 @@ private func DoBestTime(int plr)
 {
 	var effect = GetEffect("IntBestTime", this);
 	var time = effect.besttime;
-	var winteam = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var winteam = (player && player->GetTeam()) ?? 0;
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var check_plr = GetPlayerByIndex(i);
 		if (winteam == 0 && check_plr != plr)
 			continue;
-		if (winteam != GetPlayerTeam(check_plr))
+		if (winteam != GetPlayer(check_plr)->GetTeam())
 			continue;
 		// Store best time for all players in the winning team.
-		var rectime = GetPlrExtraData(check_plr, time_store);
+		var rectime = GetPlayer(check_plr)->GetExtraData(time_store);
 		if (time != 0 && (!rectime || time < rectime))
 		{
-			SetPlrExtraData(check_plr, time_store, time);
-			Log(Format("$MsgBestTime$", GetPlayerName(check_plr), TimeToString(time)));
+			GetPlayer(check_plr)->SetExtraData(time_store, time);
+			Log(Format("$MsgBestTime$", GetPlayer(check_plr)->GetName(), TimeToString(time)));
 		}
 	}
 	return;
@@ -664,7 +677,8 @@ private func TimeToString(int time)
 // Resets the personal best (call from message board).
 public func ResetPersonalBest(int plr)
 {
-	if (!GetPlayerName(plr))
+	var player = GetPlayer(plr);
+	if (!player || !player->GetName())
 		return;
 	// Forward call to actual goal.
 	if (this == Goal_Parkour)
@@ -673,7 +687,7 @@ public func ResetPersonalBest(int plr)
 		if (goal)
 			goal->ResetPersonalBest(plr);
 	}
-	SetPlrExtraData(plr, time_store, nil);
+	player->SetExtraData(time_store, nil);
 	// Also update the scoreboard.
 	UpdateScoreboard(plr);
 	return;
@@ -684,7 +698,8 @@ public func ResetPersonalBest(int plr)
 
 private func SetEvalData(int winner)
 {
-	var winteam = GetPlayerTeam(winner);
+	var winner_player = GetPlayer(winner);
+	var winteam = (winner_player && winner_player->GetTeam()) ?? 0;
 	var effect = GetEffect("IntBestTime", this);
 	var time = effect.besttime;
 	var msg;
@@ -692,7 +707,7 @@ private func SetEvalData(int winner)
 	if (winteam)
 		msg = Format("$MsgEvalTeamWon$", GetTeamName(winteam), TimeToString(time));
 	else
-		msg = Format("$MsgEvalPlrWon$", GetPlayerName(winner), TimeToString(time));
+		msg = Format("$MsgEvalPlrWon$", (winner_player && winner_player->GetName()), TimeToString(time));
 	AddEvaluationData(msg, 0);
 	// Individual data.
 	for (var i = 0; i < GetPlayerCount(); i++)

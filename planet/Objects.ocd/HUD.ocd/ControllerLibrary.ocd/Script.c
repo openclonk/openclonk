@@ -23,7 +23,8 @@ private func Construction()
 {
 	SetPosition(0, 0);
 	// Ensure existing clonks are registered into HUD
-	for (var i = 0, crew; crew = GetCrew(GetOwner(), i); ++i)
+	var player = GetPlayer(GetOwner());
+	for (var i = 0, crew; player && (crew = player->GetCrew(i)); ++i)
 		if (crew->~IsHUDAdapter())
 			crew->SetHUDController(this);
 	return _inherited(...);
@@ -85,8 +86,9 @@ public func Reset()
 		this->~Destruction();
 		Construction();
 		
-		if (GetCursor(GetOwner()))
-			this->~OnCrewSelection(GetCursor(GetOwner()));
+		var player = GetPlayer(GetOwner());
+		var cursor = player && player->GetCursor();
+		if (cursor) this->~OnCrewSelection(cursor);
 	}
 	else
 	{
@@ -96,7 +98,7 @@ public func Reset()
 		{
 			var plr = GetPlayerByIndex(i, C4PT_User);
 			var controller = CreateObject(GetGUIControllerID(), 0, 0, plr);
-			var cursor = GetCursor(plr); 
+			var cursor = GetPlayer(plr)->GetCursor();
 			if (cursor)
 				controller->~OnCrewSelection(cursor);
 		}

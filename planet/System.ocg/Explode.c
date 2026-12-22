@@ -414,7 +414,10 @@ global func FxShakeViewportTimer(object target, effect e, int time)
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var plr = GetPlayerByIndex(i);
-		var cursor = GetCursor(plr);
+		var player = GetPlayer(plr);
+		if (!player)
+			continue;
+		var cursor = player->GetCursor();
 		if (!cursor)
 			continue;
 

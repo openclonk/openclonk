@@ -64,7 +64,7 @@ private func PlaceOnGround(id def, int x, int approx_y)
 
 protected func InitializePlayer(int plr)
 {
-	var clonk = GetCrew(plr, 0);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	if (clonk)
 	{
 		clonk->SetPosition(280, 285);

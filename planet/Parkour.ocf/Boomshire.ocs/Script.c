@@ -52,13 +52,13 @@ private func Initialize()
 
 private func InitializePlayer(int plr)
 {
-	SetPlayerTeam(plr, 1);
+	GetPlayer(plr)->SetTeam(1);
 }
 
 // Gamecall from Race-goal, on respawning.
 public func OnPlayerRespawn(int iPlr, object cp)
 {
-	var clonk = GetCrew(iPlr);
+	var clonk = GetPlayer(iPlr)->GetCrew(0);
 	clonk->CreateContents(WindBag);
 }
 

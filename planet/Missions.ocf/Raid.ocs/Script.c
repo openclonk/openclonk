@@ -47,7 +47,7 @@ func Initialize()
 
 func DoInit(int first_player)
 {
-	StartSequence("Intro", 0, GetCrew(first_player));
+	StartSequence("Intro", 0, GetPlayer(first_player)->GetCrew(0));
 	//g_goal = CreateObject(Goal_Raid);
 	// Prepare trigger for attack sequence
 	for (var tree in FindObjects(Find_Func("IsTree")))
@@ -82,7 +82,7 @@ func InitializePlayer(int plr)
 	// Late join stuff
 	if (g_pyrit_spoken) SetPlrKnowledge(plr, Airplane);
 	// Join intro listening or regular scenario
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	JoinPlayer(plr);
 	// Scenario init
 	if (!g_is_initialized) g_is_initialized = DoInit(plr);
@@ -91,7 +91,7 @@ func InitializePlayer(int plr)
 
 func JoinPlayer(int plr, object crew, bool no_placement)
 {
-	if (!crew) crew = GetCrew(plr);
+	if (!crew) crew = GetPlayer(plr)->GetCrew(0);
 	if (!crew) return false;
 	if (!no_placement) crew->SetPosition(471, 338);
 	var tools;
@@ -99,7 +99,8 @@ func JoinPlayer(int plr, object crew, bool no_placement)
 	for (var tool in tools)
 		if (!crew->ContentsCount(tool)) crew->CreateContents(tool);
 	SetPlayerZoomByViewRange(NO_OWNER, 400, 300, PLRZOOM_Set | PLRZOOM_LimitMax);
-	SetCursor(crew->GetOwner(), crew);
+	var control_player = GetPlayer(crew->GetOwner());
+	if (control_player) control_player->SetCursor(crew);
 	return true;
 }
 
@@ -109,7 +110,7 @@ func JoinPlayer(int plr, object crew, bool no_placement)
 
 func StartAttackSequence(object chopping_clonk)
 {
-	if (!chopping_clonk) chopping_clonk = GetCursor(GetPlayerByIndex());
+	if (!chopping_clonk) chopping_clonk = (GetPlayer(GetPlayerByIndex()) && GetPlayer(GetPlayerByIndex())->GetCursor());
 	return StartSequence("Attack", 0, chopping_clonk);
 }
 

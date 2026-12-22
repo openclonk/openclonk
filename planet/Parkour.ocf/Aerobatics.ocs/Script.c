@@ -194,7 +194,7 @@ private func InitAnimals(int amount)
 protected func InitializePlayer(int plr)
 {
 	// Make the player enemy to all other players.
-	Goal_Melee->MakeHostileToAll(plr, GetPlayerTeam(plr));
+	Goal_Melee->MakeHostileToAll(plr, GetPlayer(plr)->GetTeam());
 	// Set large zoom ranges for the player.
 	SetPlayerZoomByViewRange(plr, 1200, nil, PLRZOOM_LimitMax);
 	// Give the player knowledge for items in the inventor's lab.
@@ -206,7 +206,7 @@ protected func InitializePlayer(int plr)
 
 public func OnPlayerRespawn(int plr, object cp)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	if (!crew)
 		return;
 	// Ensure at least a shovel, loam and dynamite on respawn when items not present and there is space in inventory.
@@ -225,7 +225,7 @@ public func OnPlayerRespawn(int plr, object cp)
 // Give the player a bonus when he reaches a new checkpoint for the first time and is behind the leader.
 public func GivePlrBonus(int plr, object cp)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	if (!crew)
 		return;
 	var goal = cp->GetCPController();

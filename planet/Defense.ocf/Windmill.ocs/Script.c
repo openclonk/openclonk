@@ -38,9 +38,9 @@ func Initialize()
 
 func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
 {
-	if (GetPlayerType(plr) != C4PT_User) return;
+	if (GetPlayer(plr).Type != C4PT_User) return;
 
-	if (g_lost) { EliminatePlayer(plr); return; } // no post-elimination join
+	if (g_lost) { GetPlayer(plr)->Eliminate(); return; } // no post-elimination join
 	SetWealth(plr, 50);
 	if (!g_relaunchs)
 	{
@@ -88,7 +88,7 @@ private func TransferInventory(object from, object to)
 func JoinPlayer(plr, prev_clonk)
 {
 	var x = 991, y = 970;
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	if (clonk)
 	{
 		clonk->SetPosition(x, y-10);
@@ -98,7 +98,7 @@ func JoinPlayer(plr, prev_clonk)
 		clonk = CreateObjectAbove(Clonk, x, y, plr);
 		clonk->MakeCrewMember(plr);
 	}
-	SetCursor(plr, clonk);
+	GetPlayer(plr)->SetCursor(clonk);
 	clonk->DoEnergy(1000);
 	// contents
 	clonk.MaxContentsCount = 1;
@@ -152,14 +152,15 @@ func OnClonkDeath(clonk, killed_by)
 	// Player died?
 	if (!clonk) return;
 	var plr = clonk->GetOwner();
-	if (GetPlayerType(plr) == C4PT_User)
+	var player = GetPlayer(plr);
+	if (player && player.Type == C4PT_User)
 	{
 		// Relaunch count
 		if (!g_relaunchs[plr])
 		{
 			Log("$MsgOutOfRelaunchs$", GetTaggedPlayerName(plr));
 			Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
-			EliminatePlayer(plr);
+			GetPlayer(plr)->Eliminate();
 			return false;
 		}
 		// Relaunch count
@@ -236,7 +237,7 @@ public func WindmillDown(object windmill)
 	{
 		// Fail!
 		var i = GetPlayerCount(C4PT_User);
-		while (i--) EliminatePlayer(GetPlayerByIndex(i, C4PT_User));
+		while (i--) GetPlayer(GetPlayerByIndex(i, C4PT_User))->Eliminate();
 		g_lost = true;
 		ScheduleCall(nil, Global.GameOver, 50, 1);
 	}
@@ -316,7 +317,7 @@ func CreateArrowForPlayers(int x, int y)
 	for (var i = 0; i < GetPlayerCount(C4PT_User); i++)
 	{
 		var plr = GetPlayerByIndex(i, C4PT_User);
-		var cursor = GetCursor(plr);
+		var cursor = GetPlayer(plr)->GetCursor();
 		if (!cursor) continue;
 		var arrow = CreateObject(GUI_GoalArrow, cursor->GetX(), cursor->GetY(), plr);
 		if (!arrow) continue;
@@ -408,7 +409,8 @@ func OnAllWavesCleared()
 {
 	// Success!
 	if (g_goal) g_goal.is_fulfilled = true;
-	if (GetPlayerType(ENEMY) == C4PT_Script) EliminatePlayer(ENEMY);
+	var enemy = GetPlayer(ENEMY);
+	if (enemy && enemy.Type == C4PT_Script) enemy->Eliminate();
 	GainScenarioAchievement("Done");
 	GameOver();
 	return true;

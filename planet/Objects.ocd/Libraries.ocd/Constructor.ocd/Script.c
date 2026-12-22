@@ -70,7 +70,8 @@ public func ShowConstructionPreview(object clonk, id structure_id)
 	if (PlayerHasVirtualCursor(clonk->GetOwner()))
 		interval = 1;
 	AddEffect("ControlConstructionPreview", clonk, 1, interval, this, nil, structure_id, clonk);
-	SetPlayerControlEnabled(clonk->GetOwner(), CON_Aim, true);
+	var control_player = GetPlayer(clonk->GetOwner());
+	if (control_player) control_player->SetControlEnabled(CON_Aim, true);
 	return true;
 }
 
@@ -164,7 +165,8 @@ public func FxControlConstructionPreviewStop(object clonk, effect, int reason, b
 {
 	if (temp) return;
 	effect.preview->RemoveObject();
-	SetPlayerControlEnabled(clonk->GetOwner(), CON_Aim, false);
+	var control_player = GetPlayer(clonk->GetOwner());
+	if (control_player) control_player->SetControlEnabled(CON_Aim, false);
 }
 
 

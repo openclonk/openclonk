@@ -14,7 +14,7 @@ func Initialize()
 
 func InitializePlayer(plr)
 {
-	GetCrew(plr)->CreateContents(Shovel);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Shovel);
 }
 
 func GotNugget()

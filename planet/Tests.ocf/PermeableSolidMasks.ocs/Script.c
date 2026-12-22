@@ -1,7 +1,7 @@
 
 func InitializePlayer(int plr)
 {
-	GetCrew(plr)->CreateContents(Shovel);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Shovel);
 	for (var elev in FindObjects(Find_ID(Elevator)))
 		elev->CreateShaft(400);
 }

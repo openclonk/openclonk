@@ -1208,7 +1208,11 @@ private func EvalAct_PlrView(proplist props, proplist context)
 	var target = EvaluateValue("Object", props.Target, context);
 	var immediate = props.Immediate;
 	if (!target) return;
-	for (var plr in players) SetPlrView(plr, target, immediate);
+	for (var plr in players)
+	{
+		var player = GetPlayer(plr);
+		if (player) player->SetViewTarget(target, immediate);
+	}
 }
 
 private func EvalAct_ObjectCallInt(proplist props, proplist context, func call_fn)
@@ -1503,7 +1507,11 @@ private func EvalInt_Wealth(proplist props, proplist context) { return GetWealth
 
 private func EvalInt_PosCoord(proplist props, proplist context, int idx) { return EvaluatePosition(props.Position, context)[idx]; }
 
-private func EvalClr_PlayerColor(proplist props, proplist context) { return GetPlayerColor(EvaluatePlayer(props.Player, context)); }
+private func EvalClr_PlayerColor(proplist props, proplist context) {
+	var player = GetPlayer(EvaluatePlayer(props.Player, context));
+	if (!player) return 0;
+	return player->GetColor();
+}
 
 private func EvalClr_RGB(proplist props, proplist context)
 {
@@ -1585,8 +1593,8 @@ public func InitContext(object action_object, int triggering_player, object trig
 	// Triggering clonk is the selected clonk of the triggering player
 	if (GetType(triggering_player))
 	{
-		triggering_clonk = GetCursor(triggering_player);;
-		if (!triggering_clonk) triggering_clonk = GetCrew(triggering_player);
+		var player = GetPlayer(triggering_player);
+		if (player) triggering_clonk = player->GetCursor() ?? player->GetCrew(0);
 	}
 	// Triggering object / Triggering player clonk fallbacks
 	if (!triggering_object)

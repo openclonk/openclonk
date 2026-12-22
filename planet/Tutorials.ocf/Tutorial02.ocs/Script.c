@@ -168,7 +168,7 @@ private func InitAnimals()
 protected func InitializePlayer(int plr)
 {
 	// Position player's clonk.
-	var clonk = GetCrew(plr, 0);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->SetPosition(40, 318);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
 	effect.to_x = 40;
@@ -179,7 +179,7 @@ protected func InitializePlayer(int plr)
 	track_goal.plr = plr;
 
 	// Standard player zoom for tutorials.
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set);
 
 	// Create tutorial guide, add messages, show first.
@@ -194,7 +194,7 @@ protected func InitializePlayer(int plr)
 
 global func FxTrackGoalTimer(object target, proplist effect, int time)
 {
-	var crew = GetCrew(effect.plr);
+	var crew = GetPlayer(effect.plr)->GetCrew(0);
 	if (Inside(crew->GetX(), 982, 1002) && Inside(crew->GetY(), 504, 528))
 	{
 		if (FindObject(Find_ID(Wipf), Find_Distance(15, crew->GetX(), crew->GetY())))
@@ -248,7 +248,7 @@ global func FxTutorialShovelTimer()
 	if (clonk)
 	{
 		var plr = clonk->GetOwner();
-		var pick_up = GetPlayerControlAssignment(plr, CON_PickUp, true, true);
+		var pick_up = GetPlayer(plr)->GetControlAssignment(CON_PickUp, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialShovel$", pick_up));
 		guide->ShowGuideMessage();
 		AddEffect("TutorialInventory", nil, 100, 5);
@@ -269,9 +269,9 @@ global func FxTutorialInventoryTimer()
 			var inv_hotkey_ids = [CON_Hotkey1, CON_Hotkey2, CON_Hotkey3, CON_Hotkey4, CON_Hotkey5];
 			var inv_hotkeys = "";
 			for (var inv_hotkey in inv_hotkey_ids)
-				inv_hotkeys = Format("%s[%s]", inv_hotkeys,  GetPlayerControlAssignment(plr, inv_hotkey, true, true));
-			var inv_inv_scroll_up = GetPlayerControlAssignment(plr, CON_InventoryShiftForward, true, true);
-			var inv_inv_scroll_down = GetPlayerControlAssignment(plr, CON_InventoryShiftBackward, true, true);
+				inv_hotkeys = Format("%s[%s]", inv_hotkeys,  GetPlayer(plr)->GetControlAssignment(inv_hotkey, true, true));
+			var inv_inv_scroll_up = GetPlayer(plr)->GetControlAssignment(CON_InventoryShiftForward, true, true);
+			var inv_inv_scroll_down = GetPlayer(plr)->GetControlAssignment(CON_InventoryShiftBackward, true, true);
 			var inv_scroll = Format("[%s][%s]", inv_inv_scroll_up, inv_inv_scroll_down);
 			guide->AddGuideMessage(Format("$MsgTutorialInventory$", inv_hotkeys, inv_scroll));
 			guide->ShowGuideMessage();
@@ -291,7 +291,7 @@ global func FxTutorialDiggingTimer()
 		var shovel = FindObject(Find_ID(Shovel), Find_Container(clonk));
 		if (shovel)
 		{
-			var use = GetPlayerControlAssignment(plr, CON_Use, true, true);
+			var use = GetPlayer(plr)->GetControlAssignment(CON_Use, true, true);
 			guide->AddGuideMessage(Format("$MsgTutorialDigging$", use));
 			guide->ShowGuideMessage();
 			AddEffect("TutorialFirestones", nil, 100, 5);
@@ -319,7 +319,7 @@ global func FxTutorialWipfHoleTimer()
 	if (clonk)
 	{
 		var plr = clonk->GetOwner();
-		var throw = GetPlayerControlAssignment(plr, CON_Throw, true, true);
+		var throw = GetPlayer(plr)->GetControlAssignment(CON_Throw, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialFoundWipf$", throw));
 		guide->ShowGuideMessage();
 		AddEffect("TutorialBlastedRock", nil, 100, 5);
@@ -334,7 +334,7 @@ global func FxTutorialBlastedRockTimer()
 	if (clonk)
 	{
 		var plr = clonk->GetOwner();
-		var drop = GetPlayerControlAssignment(plr, CON_DropHotkey1, true, true);
+		var drop = GetPlayer(plr)->GetControlAssignment(CON_DropHotkey1, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialBlastedRock$", drop));
 		guide->ShowGuideMessage();
 		AddEffect("TutorialFedWipf", nil, 100, 5);
@@ -362,7 +362,7 @@ global func FxTutorialDigOutLoamTimer()
 	if (clonk)
 	{
 		var plr = clonk->GetOwner();
-		var use = GetPlayerControlAssignment(plr, CON_Use, true, true);
+		var use = GetPlayer(plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialDigOutLoam$", use));
 		guide->ShowGuideMessage();
 		AddEffect("TutorialFragileBridge", nil, 100, 5);
@@ -394,7 +394,7 @@ global func FxTutorialWaitForBridgeTimer(object target, proplist effect, int tim
 {
 	if (time > 2 * 36)
 	{
-		var use = GetPlayerControlAssignment(effect.plr, CON_Use, true, true);
+		var use = GetPlayer(effect.plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialMakeLoamBridge$", use));
 		guide->ShowGuideMessage();
 		// Start the controls of the clonk again.
@@ -486,7 +486,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);
-		SetCursor(plr, clonk);
+		GetPlayer(plr)->SetCursor(clonk);
 		clonk->DoEnergy(100000);
 		restorer->SetRestoreObject(clonk, nil, to_x, to_y, 0, "ClonkRestore");
 	}

@@ -39,7 +39,7 @@ func Initialize()
 
 func InitializePlayer(int plr)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	if (!crew) return;
 	// Start within sight of one another across the wrap seam.
 	var x = 20;

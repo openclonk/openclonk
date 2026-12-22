@@ -42,7 +42,7 @@ func Initialize()
 
 func InitializePlayer(int plr)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	crew->SetPosition(280, 196);
 	crew->SetLightRange(80, 40);
 	crew->SetLightColor(RGB(255, 220, 160));

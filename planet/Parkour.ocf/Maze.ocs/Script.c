@@ -13,7 +13,7 @@ func InitializePlayer(int plr)
 	for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
 		SetPlayerZoomByViewRange(plr, 240, 160, flag);
 		//SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeHeight(),flag);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	// Position and materials
 	LaunchPlayer(plr);
 	return true;
@@ -24,7 +24,7 @@ func LaunchPlayer(int plr)
 	// Position and materials
 	var starting_cave = g_caves[0];
 	var i, crew;
-	for (i = 0; crew = GetCrew(plr, i); ++i)
+	for (i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
 	{
 		crew->SetPosition(starting_cave.X/2, starting_cave.Y-18);
 		for (var tool in [Pickaxe, GrappleBow, SprayCan])
@@ -43,7 +43,7 @@ func RelaunchPlayer(int plr)
 	var clonk = CreateObjectAbove(Clonk, 0, 0, plr);
 	if (!clonk) return false;
 	clonk->MakeCrewMember(plr);
-	SetCursor(plr, clonk);
+	GetPlayer(plr)->SetCursor(clonk);
 	return LaunchPlayer(plr);
 }
 

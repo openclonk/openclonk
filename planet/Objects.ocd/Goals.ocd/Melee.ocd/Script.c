@@ -26,8 +26,8 @@ protected func InitializePlayer(int newplr, int x, int y, object base, int team)
 
 private func CheckTeamHostile(int plr1, int plr2)
 {
-	var team1 = GetPlayerTeam(plr1);
-	if (team1 != GetPlayerTeam(plr2))
+	var team1 = ((GetPlayer(plr1) && GetPlayer(plr1)->GetTeam()) ?? 0);
+	if (team1 != ((GetPlayer(plr2) && GetPlayer(plr2)->GetTeam()) ?? 0))
 		return true;
 	if (team1)
 		return false;
@@ -37,7 +37,7 @@ private func CheckTeamHostile(int plr1, int plr2)
 public func IsFulfilled()
 {
 	// If Teams.txt-Teams still need to be chosen, the goal cannot be fulfilled.
-	if (GetPlayerTeam(GetPlayerByIndex()) == -1) return;
+	if (((GetPlayer(GetPlayerByIndex()) && GetPlayer(GetPlayerByIndex())->GetTeam()) ?? 0) == -1) return;
 
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{

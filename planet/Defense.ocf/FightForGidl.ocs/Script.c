@@ -39,10 +39,10 @@ func Initialize()
 
 func InitializePlayer(int plr, int iX, int iY, object pBase, int iTeam)
 {
-	if (GetPlayerType(plr) != C4PT_User) return;
+	if (GetPlayer(plr).Type != C4PT_User) return;
 	SetWealth(plr, 50);
 	//DoWealth(plr, 10000);
-	if (!g_statue) { EliminatePlayer(plr); return; } // no post-elimination join
+	if (!g_statue) { GetPlayer(plr)->Eliminate(); return; } // no post-elimination join
 	if (!g_relaunchs)
 	{
 		g_relaunchs = [];
@@ -90,7 +90,7 @@ func JoinPlayer(plr, prev_clonk)
 	var spawn_idx = Random(2);
 	if (prev_clonk && g_statue) spawn_idx = (prev_clonk->GetX() > g_statue->GetX());
 	var x=[494, 763][spawn_idx],y = 360;
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	if (clonk)
 	{
 		clonk->SetPosition(x, y-10);
@@ -100,7 +100,7 @@ func JoinPlayer(plr, prev_clonk)
 		clonk = CreateObjectAbove(Clonk, x, y, plr);
 		clonk->MakeCrewMember(plr);
 	}
-	SetCursor(plr, clonk);
+	GetPlayer(plr)->SetCursor(clonk);
 	clonk->DoEnergy(1000);
 	// contents
 	clonk.MaxContentsCount = 1;
@@ -284,14 +284,15 @@ func OnClonkDeath(clonk, killed_by)
 	// Player died?
 	if (!clonk) return;
 	var plr = clonk->GetOwner();
-	if (GetPlayerType(plr) == C4PT_User)
+	var player = GetPlayer(plr);
+	if (player && player.Type == C4PT_User)
 	{
 		// Relaunch count
 		if (!g_relaunchs[plr])
 		{
 			Log("$MsgOutOfRelaunchs$", GetTaggedPlayerName(plr));
 			Scoreboard->SetPlayerData(plr, "relaunchs", Icon_Cancel);
-			EliminatePlayer(plr);
+			GetPlayer(plr)->Eliminate();
 			return false;
 		}
 		// Relaunch count
@@ -368,7 +369,8 @@ func OnAllWavesCleared()
 {
 	// Success!
 	if (g_goal) g_goal.is_fulfilled = true;
-	if (GetPlayerType(ENEMY) == C4PT_Script) EliminatePlayer(ENEMY);
+	var enemy = GetPlayer(ENEMY);
+	if (enemy && enemy.Type == C4PT_Script) enemy->Eliminate();
 	GainScenarioAchievement("Done");
 	GameOver();
 	return true;
@@ -379,7 +381,7 @@ func Statue_Death()
 	// Fail :(
 	// Elminiate all players
 	var i = GetPlayerCount(C4PT_User);
-	while (i--) EliminatePlayer(GetPlayerByIndex(i, C4PT_User));
+	while (i--) GetPlayer(GetPlayerByIndex(i, C4PT_User))->Eliminate();
 	// Statue down :(
 	CastObjects(Nugget, 5, 10);
 	ScheduleCall(nil, Global.GameOver, 50, 1);

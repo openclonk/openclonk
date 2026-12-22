@@ -107,7 +107,7 @@ public func OnClonkLeftRelaunch(object clonk, int plr)
 	// such that light sources a bit further away can be spotted.
 	SetPlayerZoomByViewRange(plr, 300, nil, PLRZOOM_Direct);
 	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	return;
 }
 

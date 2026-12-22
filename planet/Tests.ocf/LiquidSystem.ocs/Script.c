@@ -32,28 +32,28 @@ protected func InitializePlayer(int plr)
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 	
 	// All players belong to the first team.
 	// The second team only exists for testing.
-	SetPlayerTeam(plr, 1);
+	GetPlayer(plr)->SetTeam(1);
 		
 	// Initialize script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 	{
 		// Store the player number.
 		if (script_plr == nil)
 			script_plr = plr;
 		// No crew needed.
-		GetCrew(plr)->RemoveObject();
+		GetPlayer(plr)->GetCrew(0)->RemoveObject();
 		return;
 	}	
 	
 	// Move player to the start of the scenario.
-	GetCrew(plr)->SetPosition(120, 150);
+	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 150);
 	
 	// Some knowledge to construct a flagpole.
-	GetCrew(plr)->CreateContents(Hammer);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Hammer);
 	SetPlrKnowledge(plr, Flagpole);
 	
 	// Add test control effect.
@@ -67,7 +67,7 @@ protected func InitializePlayer(int plr)
 protected func RemovePlayer(int plr)
 {
 	// Remove script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 	{
 		if (plr == script_plr)
 			script_plr = nil;
@@ -331,15 +331,17 @@ global func Test5_OnStart(int plr)
 	engine->CreateContents(Coal, 10);
 	
 	var pump = CreateObjectAbove(Pump, 84, 160, plr);
-	var helmet = GetHiRank(plr)->CreateContents(DivingHelmet);
+	var diver = GetPlayer(plr)->GetHiRank();
+	var helmet = diver->CreateContents(DivingHelmet);
 	var drain = CreateObjectAbove(Pipe, 240, 100, plr);
 	drain->ConnectPipeTo(helmet);
 	drain->ConnectPipeTo(pump, drain->GetPipeState());
 	
 	// Move player character over the basin
-	GetHiRank()->SetPosition(175, 150);
-	GetHiRank()->SetComDir(COMD_Down);
-	helmet->ControlUse(GetHiRank(plr));
+	var leader = GetPlayer(0)->GetHiRank();
+	leader->SetPosition(175, 150);
+	leader->SetComDir(COMD_Down);
+	helmet->ControlUse(diver);
 
 	// Log what the test is about.
 	Log("Test air supply to diving helmet - dive down towards the ground");
@@ -348,13 +350,14 @@ global func Test5_OnStart(int plr)
 
 global func Test5_Completed()
 {
-	var is_down = GetHiRank()->GetY() > 280;
+	var diver = GetPlayer(0)->GetHiRank();
+	var is_down = diver->GetY() > 280;
 	if (is_down)
 	{
-		GetHiRank()->SetComDir(COMD_Up);
-		var breath_before = GetHiRank()->GetBreath();
-		GetHiRank()->DoBreath(1000);
-		var breath_used = GetHiRank().MaxBreath - breath_before;
+		diver->SetComDir(COMD_Up);
+		var breath_before = diver->GetBreath();
+		diver->DoBreath(1000);
+		var breath_used = diver.MaxBreath - breath_before;
 
 		var pump = FindObject(Find_ID(Pump));
 		var is_pumping = pump->GetAction() == "Pump";

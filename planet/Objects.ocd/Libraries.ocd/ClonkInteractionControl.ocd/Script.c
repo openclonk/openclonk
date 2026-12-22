@@ -102,12 +102,13 @@ private func FxIntHighlightInteractionStart(object target, proplist fx, temp, pr
 	{
 		fx.dummy.Plane = 1000;
 	}
+	var player = GetPlayer(GetOwner());
 	var multiple_interactions_hint = "";
 	if (fx.interaction.has_multiple_interactions)
-		multiple_interactions_hint = Format("|<c 999999>[%s] $More$..</c>", GetPlayerControlAssignment(GetOwner(), CON_Up, true, false));
+		multiple_interactions_hint = Format("|<c 999999>[%s] $More$..</c>", (player && player->GetControlAssignment(CON_Up, true, false)));
 	var cycle_interactions_hint = "";
 	if (nr_interactions > 1)
-		cycle_interactions_hint = Format("|<c 999999>[%s/%s] $Cycle$..</c>", GetPlayerControlAssignment(GetOwner(), CON_Left, true, false), GetPlayerControlAssignment(GetOwner(), CON_Right, true, false));
+		cycle_interactions_hint = Format("|<c 999999>[%s/%s] $Cycle$..</c>", (player && player->GetControlAssignment(CON_Left, true, false)), (player && player->GetControlAssignment(CON_Right, true, false)));
 	fx.dummy->Message("@<c eeffee>%s</c>%s%s|", fx.interaction_help.help_text, multiple_interactions_hint, cycle_interactions_hint);
 
 	// Center dummy!
@@ -150,7 +151,7 @@ private func FxIntHighlightInteractionCreateSelectorParticle(object target, effe
 		Alpha = 200
 	};
 
-	fx.dummy->CreateParticle("Selector", 0, 0, 0, 0, 0, Particles_Colored(selector, GetPlayerColor(GetOwner())), 1);
+	fx.dummy->CreateParticle("Selector", 0, 0, 0, 0, 0, Particles_Colored(selector, ((GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetColor()) ?? 0)), 1);
 }
 
 private func FxIntHighlightInteractionTimer(object target, proplist fx, int time)

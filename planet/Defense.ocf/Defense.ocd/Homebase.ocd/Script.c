@@ -91,7 +91,7 @@ public func AddHomebaseItem(proplist entry)
 	var idx = GetLength(base_material);
 	base_material[idx] = entry;
 	var quickbuy_idx = GetIndexOf(g_quickbuy_items, entry.item);
-	if (quickbuy_idx >= 0) entry.hotkey = GetPlayerControlAssignment(GetOwner(), CON_QuickBuy0 + quickbuy_idx, true);
+	if (quickbuy_idx >= 0) entry.hotkey = (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetControlAssignment(CON_QuickBuy0 + quickbuy_idx, true));
 	UpdateIndexedItem(idx);
 	return entry;
 }
@@ -174,7 +174,8 @@ public func OnBuySelection(int callback_idx)
 {
 	// Buy directly into cursor
 	var plr = GetOwner();
-	var cursor = GetCursor(plr);
+	var player = GetPlayer(plr);
+	var cursor = player && player->GetCursor();
 	if (!cursor) return false;
 	// Safety
 	var entry = base_material[callback_idx];

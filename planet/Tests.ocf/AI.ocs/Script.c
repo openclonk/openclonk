@@ -32,14 +32,14 @@ protected func InitializePlayer(int plr)
 			}
 			
 	// Initialize script players differently.	
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 		return InitializeScriptPlayer(plr);
 	
 	// Everything visible to the observer.
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), LandscapeHeight(), PLRZOOM_Direct | PLRZOOM_Set | PLRZOOM_LimitMax);
 	var container = CreateObject(RelaunchContainer, LandscapeWidth() / 2, LandscapeHeight() / 2);
-	GetCrew(plr)->Enter(container);
+	GetPlayer(plr)->GetCrew(0)->Enter(container);
 	
 	// Add test control effect.
 	var fx = AddEffect("IntTestControl", nil, 100, 2);
@@ -53,9 +53,9 @@ protected func InitializeScriptPlayer(int plr)
 {
 	// Remove old crew.
 	var index = 0;
-	while (GetCrew(plr, index))
+	while (GetPlayer(plr)->GetCrew(index))
 	{
-		GetCrew(plr, index)->RemoveObject();
+		GetPlayer(plr)->GetCrew(index)->RemoveObject();
 		index++;
 	}
 	

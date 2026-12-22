@@ -387,7 +387,8 @@ public func OnCrewDeath(object clonk, int killer)
 	UpdateCrewDisplay();
 
 	var next_index = GetNextCrewIndex(GetCursorIndex());
-	if (GetCursor(GetOwner()) != clonk && GetCrew(GetOwner(), next_index) != clonk)
+	var player = GetPlayer(GetOwner());
+	if (!player || (player->GetCursor() != clonk && player->GetCrew(next_index) != clonk))
 		IssueWarning(this, CrewDeathIcon(), "", clonk->GetName()); // this for target because Clonk might get deleted
 
 	return _inherited(clonk, killer, ...);
@@ -441,7 +442,8 @@ public func OnCrewHealthChange(object clonk, int change, int cause, int caused_b
 	if (health_phys && change != 0) // no false positives where change is zero
 	{
 		var health_val = clonk->GetEnergy();
-		if (GetCursor(GetOwner()) == clonk)
+		var player = GetPlayer(GetOwner());
+		if (player && player->GetCursor() == clonk)
 		{
 			// Show current health
 			SetCrewBarValue(crew_health_bar, 1000 * health_val / health_phys, clonk->GetEnergy());
@@ -457,7 +459,7 @@ public func OnCrewHealthChange(object clonk, int change, int cause, int caused_b
 		{
 			// Clonk is next in line, show health changes
 			var next_index = GetNextCrewIndex(GetCursorIndex());
-			if (GetCrew(GetOwner(), next_index) == clonk)
+			if (player && player->GetCrew(next_index) == clonk)
 			{
 				SetNextHealthValue(1000 * health_val / health_phys, clonk->GetEnergy());
 				var graphics = "";
@@ -488,7 +490,8 @@ public func OnCrewBreathChange(object clonk, int change)
 	if (breath_phys)
 	{
 		var breath_val = clonk->GetBreath();
-		if (GetCursor(GetOwner()) == clonk)
+		var player = GetPlayer(GetOwner());
+		if (player && player->GetCursor() == clonk)
 		{
 			// Hide bar if full breath
 			if (breath_val == breath_phys)
@@ -504,7 +507,7 @@ public func OnCrewBreathChange(object clonk, int change)
 		{
 			// Clonk is next in line, show breath changes
 			var next_index = GetNextCrewIndex(GetCursorIndex());
-			if (GetCrew(GetOwner(), next_index) == clonk)
+			if (player && player->GetCrew(next_index) == clonk)
 			{
 				SetNextBreathValue(1000 * breath_val / breath_phys);
 			}
@@ -524,7 +527,8 @@ public func OnCrewMagicChange(object clonk, int change)
 	if (magic_phys)
 	{
 		var magic_val = clonk->GetMagicEnergy();
-		if (GetCursor(GetOwner()) == clonk) // Only displayed for cursor
+		var player = GetPlayer(GetOwner());
+		if (player && player->GetCursor() == clonk) // Only displayed for cursor
 		{
 			// Hide bar if no magic
 			if (magic_val == 0)
@@ -621,7 +625,8 @@ private func AddCrewDisplay(object clonk)
 // Update everything
 private func UpdateCrewDisplay()
 {
-	var cursor = GetCursor(GetOwner());
+	var player = GetPlayer(GetOwner());
+	var cursor = player && player->GetCursor();
 	var cursor_index = GetCursorIndex();
 
 	// No cursor: Don't display cursor information
@@ -700,7 +705,7 @@ private func UpdateCrewDisplay()
 	if (next_index != cursor_index)
 	{
 		crew_gui_menu.next_clonk.Player = GetOwner();
-		var next_clonk = GetCrew(GetOwner(), next_index);
+		var next_clonk = player->GetCrew(next_index);
 
 		var health_visible = NO_OWNER;
 		var health_phys = next_clonk->~GetMaxEnergy();
@@ -773,7 +778,7 @@ private func UpdateCrewDisplay()
 	}
 
 	// More crew members? Show plus sign
-	if (GetCrewCount(GetOwner()) > 2)
+	if (player && player->GetCrewCount() > 2)
 	{
 		if (!crew_plus_id)
 			crew_plus_id = GuiOpen(crew_plus_menu);
@@ -972,16 +977,17 @@ private func HideCrewBar(int bar)
 // Returns the crew index of the cursor
 private func GetCursorIndex()
 {
-	var cursor = GetCursor(GetOwner());
+	var player = GetPlayer(GetOwner());
+	var cursor = player && player->GetCursor();
 	if (!cursor) return;
 	var cursor_index;
-	for (var i = 0; i < GetCrewCount(GetOwner()); i++)
-		if (GetCrew(GetOwner(), i) == cursor)
+	for (var i = 0; i < player->GetCrewCount(); i++)
+		if (player->GetCrew(i) == cursor)
 		{
 			cursor_index = i;
 			break;
 		}
-	if (!GetCrew(GetOwner(), cursor_index)) return;
+	if (!player->GetCrew(cursor_index)) return;
 	return cursor_index;
 }
 
@@ -990,17 +996,17 @@ private func GetCursorIndex()
 private func GetNextCrewIndex(int start)
 {
 	// Endless loop protection
-	if (!GetCrew(GetOwner(), start)) return;
-	if (!GetCrew(GetOwner(), start)->GetAlive()) return;
-	if (!GetCrew(GetOwner(), start)->GetCrewEnabled()) return;
+	var player = GetPlayer(GetOwner());
+	var first = player && player->GetCrew(start);
+	if (!first || !first->GetAlive() || !first->GetCrewEnabled()) return;
 
 	var index = start;
 	do {
 		index++;
-		var crew = GetCrew(GetOwner(), index);
+		var crew = player->GetCrew(index);
 		if (crew && crew->GetAlive() && crew->GetCrewEnabled())
 			break;
-		if (index >= GetCrewCount(GetOwner()))
+		if (index >= player->GetCrewCount())
 			index = -1;
 	} while (true);
 	return index;
@@ -1167,9 +1173,10 @@ private func OpenCrewInfo()
 	crew_info_id = GuiOpen(crew_info_menu);
 
 	var y = 0;
-	for (var i = 0; i < GetCrewCount(GetOwner()); i++)
+	var player = GetPlayer(GetOwner());
+	for (var i = 0; player && i < player->GetCrewCount(); i++)
 	{
-		var crew = GetCrew(GetOwner(), i);
+		var crew = player->GetCrew(i);
 		if (!crew) continue;
 		var portrait = crew->~GetPortrait();
 		var portraitgraphics = "";
@@ -1234,10 +1241,11 @@ private func OpenCrewInfo()
 
 private func SelectClonk(int index)
 {
-	var clonk = GetCrew(GetOwner(), index);
+	var player = GetPlayer(GetOwner());
+	var clonk = player && player->GetCrew(index);
 	// Change allowed?
 	if (clonk && clonk->GetCrewEnabled())
-		SetCursor(GetOwner(), clonk);
+		player->SetCursor(clonk);
 
 	CloseCrewInfo();
 }

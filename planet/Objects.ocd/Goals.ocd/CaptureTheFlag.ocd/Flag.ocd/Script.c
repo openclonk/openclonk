@@ -55,12 +55,13 @@ protected func FxFlagAutoPickupTimer(object target, effect)
 	// Find a near clonk which can grab the flag.
 	for (var clonk in FindObjects(Find_OCF(OCF_CrewMember), Find_Distance(20), Sort_Distance()))
 	{
-		var plr = clonk->GetOwner();	
-		if (GetPlayerTeam(plr) != team)
+		var player = GetPlayer(clonk->GetOwner());
+		var carrier_team = (player && player->GetTeam()) ?? 0;
+		if (carrier_team != team)
 		{
 			// Fiendly team, grab flag.
 			SetAction("AttachCarrier", clonk);
-			Log("$MsgFlagStolen$", GetTaggedTeamName(GetPlayerTeam(plr)), GetTaggedTeamName(team));
+			Log("$MsgFlagStolen$", GetTaggedTeamName(carrier_team), GetTaggedTeamName(team));
 			AddEffect("FlagCarried", clonk, 100, 5, this);
 			return 1;
 		}
@@ -110,7 +111,7 @@ protected func FxFlagCarriedStart(object target, effect, int temp)
 protected func FxFlagCarriedTimer(object target, effect)
 {
 	var controller = target->GetController();
-	var ctrl_team = GetPlayerTeam(controller);
+	var ctrl_team = ((GetPlayer(controller) && GetPlayer(controller)->GetTeam()) ?? 0);
 	var x = effect.x;
 	var y = effect.y;
 	var newx = target->GetX();
@@ -146,7 +147,7 @@ protected func FxFlagCarriedStop(object target, effect, int reason, bool temp)
 	if (reason == 4)
 	{
 		SetAction("Idle");
-		Log("$MsgFlagDropped$", GetTaggedTeamName(GetPlayerTeam(target->GetOwner())), GetTaggedTeamName(team));
+		Log("$MsgFlagDropped$", GetTaggedTeamName(((GetPlayer(target->GetOwner()) && GetPlayer(target->GetOwner())->GetTeam()) ?? 0)), GetTaggedTeamName(team));
 	}
 	if (target)
 	{	

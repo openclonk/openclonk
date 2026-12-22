@@ -179,7 +179,7 @@ private func InitAI()
 protected func InitializePlayer(int plr)
 {
 	// Position player's clonk.
-	var clonk = GetCrew(plr, 0);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->SetPosition(40, 182);
 	clonk->SetDir(DIR_Right);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -198,7 +198,7 @@ protected func InitializePlayer(int plr)
 	SetPlrKnowledge(plr, WallKit);
 	
 	// Standard player zoom for tutorials, player is not allowed to zoom in/out.
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
 	
 	// Create tutorial guide, add messages, show first.
@@ -311,7 +311,7 @@ global func FxTutorialShovedMetalLorryTimer(object target, proplist effect)
 {
 	if (FindObject(Find_ID(Lorry), Find_AtRect(360, 840, 20, 20)))
 	{
-		var interact = GetPlayerControlAssignment(effect.plr, CON_Interact, true, true);
+		var interact = GetPlayer(effect.plr)->GetControlAssignment(CON_Interact, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialCallElevator$", interact));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialTalkedToExplosiveExpert", nil, 100, 5);
@@ -480,7 +480,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);
-		SetCursor(plr, clonk);
+		GetPlayer(plr)->SetCursor(clonk);
 		clonk->DoEnergy(100000);
 		restorer->SetRestoreObject(clonk, nil, to_x, to_y, 0, "ClonkRestore");
 	}

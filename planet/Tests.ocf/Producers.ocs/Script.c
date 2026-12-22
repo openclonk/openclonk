@@ -28,17 +28,17 @@ protected func InitializePlayer(int plr)
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
 
 	// No FoW to see everything happening.
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 
 	// All players belong to the first team.
 	// The second team only exists for testing.
-	SetPlayerTeam(plr, 1);
+	GetPlayer(plr)->SetTeam(1);
 	
 	// Move player to the start of the scenario.
-	GetCrew(plr)->SetPosition(120, 150);
+	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 150);
 
 	// Some knowledge to construct a flagpole.
-	GetCrew(plr)->CreateContents(Hammer);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Hammer);
 	SetPlrKnowledge(plr, Flagpole);
 
 	// Add test control effect.

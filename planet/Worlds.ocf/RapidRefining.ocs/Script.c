@@ -51,8 +51,8 @@ protected func InitializePlayer(int plr)
 {
 	// Harsh zoom range.
 	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, true);
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetViewLocked(true);
+	GetPlayer(plr)->SetFoW(false);
 	
 	// First player inits the base.
 	if (!first_plr_init)
@@ -65,7 +65,7 @@ protected func InitializePlayer(int plr)
 	
 	// Position and materials for the crew.
 	var crew;
-	for (var i = 0; crew = GetCrew(plr, i); ++i)
+	for (var i = 0; crew = GetPlayer(plr)->GetCrew(i); ++i)
 	{
 		crew->SetPosition(20 + Random(32), 160 - 10);
 		crew->CreateContents(Shovel);

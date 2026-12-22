@@ -39,28 +39,28 @@ protected func InitializePlayer(int plr)
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	SetFoW(false, plr);
+	GetPlayer(plr)->SetFoW(false);
 	
 	// All players belong to the first team.
 	// The second team only exists for testing.
-	SetPlayerTeam(plr, 1);
+	GetPlayer(plr)->SetTeam(1);
 		
 	// Initialize script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 	{
 		// Store the player number.
 		if (script_plr == nil)
 			script_plr = plr;
 		// No crew needed.
-		GetCrew(plr)->RemoveObject();
+		GetPlayer(plr)->GetCrew(0)->RemoveObject();
 		return;
 	}	
 	
 	// Move player to the start of the scenario.
-	GetCrew(plr)->SetPosition(120, 150);
+	GetPlayer(plr)->GetCrew(0)->SetPosition(120, 150);
 	
 	// Some knowledge to construct a flagpole.
-	GetCrew(plr)->CreateContents(Hammer);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Hammer);
 	SetPlrKnowledge(plr, Flagpole);
 	
 	// Add test control effect.
@@ -74,7 +74,7 @@ protected func InitializePlayer(int plr)
 protected func RemovePlayer(int plr)
 {
 	// Remove script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	if (GetPlayer(plr).Type == C4PT_Script)
 	{
 		if (plr == script_plr)
 			script_plr = nil;
@@ -220,7 +220,7 @@ global func Test1_OnStart(int plr)
 
 global func Test1_Completed()
 {
-	GetCursor(test.plr)->Message("Test %d / %d", test.test1_index + 1, test.test1_length);
+	GetPlayer(test.plr)->GetCursor()->Message("Test %d / %d", test.test1_index + 1, test.test1_length);
 
 	if (IsWaiting()) return false;
 
@@ -245,7 +245,7 @@ global func Test1_OnFinished()
 
 global func Test1_Run()
 {
-	var cursor = GetCursor(test.plr);
+	var cursor = GetPlayer(test.plr)->GetCursor();
 	var index = test.test1_index;
 	var corpse = test.test1_corpse[index];
 	var item = test.test1_item[index];

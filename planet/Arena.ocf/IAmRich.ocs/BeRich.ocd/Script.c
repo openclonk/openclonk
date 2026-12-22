@@ -29,7 +29,7 @@ public func OnlyRichSurvives()
 		if (pwealth > mostwealth)
 		{
 			mostwealth = pwealth;
-			teamwithmostwealth = GetPlayerTeam(GetPlayerByIndex(i));
+			teamwithmostwealth = GetPlayer(GetPlayerByIndex(i))->GetTeam();
 		}
 	}
 	
@@ -41,7 +41,7 @@ public func OnlyRichSurvives()
 		var pwealth = GetWealth(GetPlayerByIndex(i));
 		if (pwealth == mostwealth)
 		{
-			if (GetPlayerTeam(GetPlayerByIndex(i)) != teamwithmostwealth)
+			if (GetPlayer(GetPlayerByIndex(i))->GetTeam() != teamwithmostwealth)
 			{
 				// Stalemate detected
 				stalematecheck_ok = false;
@@ -57,7 +57,7 @@ public func OnlyRichSurvives()
 		var pwealth = GetWealth(GetPlayerByIndex(i));
 		if (pwealth < mostwealth)
 		{
-			EliminatePlayer(GetPlayerByIndex(i));
+			GetPlayer(GetPlayerByIndex(i))->Eliminate();
 		}
 	}
 	

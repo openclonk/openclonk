@@ -229,6 +229,12 @@ func ReIssueCommand(proplist data)
 		return StartUseControl(data.ctrl, this.control.mlastx, this.control.mlasty, data.obj);
 }
 
+private func SetAimControlEnabled(bool enabled)
+{
+	var player = GetPlayer(GetOwner());
+	if (player) player->SetControlEnabled(CON_Aim, enabled);
+}
+
 func StartUseControl(int ctrl, int x, int y, object obj)
 {
 	this.control.started_use = false;
@@ -264,7 +270,7 @@ func StartUseControl(int ctrl, int x, int y, object obj)
 	var hold_enabled = obj->Call("~HoldingEnabled");
 
 	if (hold_enabled)
-		SetPlayerControlEnabled(GetOwner(), CON_Aim, true);
+		SetAimControlEnabled(true);
 
 	// first call UseStart. If unhandled, call Use (mousecontrol)
 	var handled = obj->Call(GetUseCallString("Start"), this, x, y);
@@ -284,7 +290,7 @@ func StartUseControl(int ctrl, int x, int y, object obj)
 		this.control.current_object = nil;
 		this.control.using_type = nil;
 		if (hold_enabled)
-			SetPlayerControlEnabled(GetOwner(), CON_Aim, false);
+			SetAimControlEnabled(false);
 		return false;
 	}
 	else
@@ -356,7 +362,7 @@ func StopUseControl(int x, int y, object obj, bool cancel)
 		}
 		this.control.noholdingcallbacks = false;
 		
-		SetPlayerControlEnabled(GetOwner(), CON_Aim, false);
+		SetAimControlEnabled(false);
 
 		if (this->~HasVirtualCursor())
 			this->~VirtualCursor()->StopAim();

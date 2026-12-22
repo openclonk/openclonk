@@ -33,10 +33,10 @@ public func Initialize()
 
 public func InitializePlayer(int plr)
 {
-	GetCrew(plr)->CreateContents(GrappleBow, 2);
-	GetCrew(plr)->CreateContents(Ropeladder);
-	GetCrew(plr)->CreateContents(Shovel);
-	GetCrew(plr)->CreateContents(Ropebridge);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(GrappleBow, 2);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Ropeladder);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Shovel);
+	GetPlayer(plr)->GetCrew(0)->CreateContents(Ropebridge);
 	return;
 }
 

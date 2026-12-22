@@ -13,10 +13,10 @@ func InitializePlayer(int player)
 	SetPlayerZoomByViewRange(player, LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	SetFoW(false, player);
+	GetPlayer(player)->SetFoW(false);
 		
 	// Move player to the start of the scenario.
-	GetCrew(player)->SetPosition(265, 180);
+	GetPlayer(player)->GetCrew(0)->SetPosition(265, 180);
 	LaunchTest(1);
 }
 

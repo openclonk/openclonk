@@ -104,9 +104,9 @@ func FxKOTHKingStop(target, effect, reason, temp)
 		this->SetKing(nil);
 	else
 	{
-		var crew = GetCursor(killer);
+		var crew = (GetPlayer(killer) && GetPlayer(killer)->GetCursor());
 		if (!(crew->GetOCF() & OCF_CrewMember))
-			crew = GetCrew(killer);
+			crew = (GetPlayer(killer) && GetPlayer(killer)->GetCrew(0));
 		if (!crew) this->SetKing(nil);
 		else
 			this->SetKing(crew);

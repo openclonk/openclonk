@@ -53,7 +53,7 @@ public func InitializePlayer(plr)
 {
 	// Move clonks to location and give them a shovel.
 	var index = 0, crew;
-	while (crew = GetCrew(plr, index))
+	while (crew = GetPlayer(plr)->GetCrew(index))
 	{
 		var x = 60;
 		var y = FindHeight(x);
@@ -89,7 +89,7 @@ public func InitializePlayer(plr)
 
 	// Set zoom range.
 	SetPlayerZoomByViewRange(plr, 600, nil, PLRZOOM_Direct | PLRZOOM_LimitMax);
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	
 	// Initialize the intro sequence if not yet started.
 	if (!intro_init)

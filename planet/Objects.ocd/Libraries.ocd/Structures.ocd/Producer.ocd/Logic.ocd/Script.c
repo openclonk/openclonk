@@ -143,7 +143,7 @@ public func GetProductionMenuEntries(object clonk)
 		Style = GUI_TextBottom | GUI_FitChildren | GUI_IgnoreMouse,
 		Bottom = "1em", BackgroundColor = RGBa(0, 0, 0, 100),
 		Priority = 999999,
-		Text = Format("<c 666666>%s + $Click$: $InfiniteProduction$</c>", GetPlayerControlAssignment(clonk->GetOwner(), CON_ModifierMenu1, true))
+		Text = Format("<c 666666>%s + $Click$: $InfiniteProduction$</c>", (GetPlayer(clonk->GetOwner()) && GetPlayer(clonk->GetOwner())->GetControlAssignment(CON_ModifierMenu1, true)))
 	};
 
 	PushBack(menu_entries, {symbol = nil, extra_data = nil, custom = entry});
@@ -536,7 +536,7 @@ func ModifyProduction(proplist info, int player)
 	if (Hostile(GetOwner(), player)) return;
 
 	var product = info.Product;
-	var infinite = GetPlayerControlState(player, CON_ModifierMenu1) != 0;
+	var infinite = GetPlayer(player)->GetControlState(CON_ModifierMenu1) != 0;
 	var amount = info.Amount;
 	var index = GetQueueIndex(product);
 

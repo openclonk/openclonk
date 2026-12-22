@@ -9,7 +9,9 @@ func Fall(int from)
 	for (var i = 0; i < 10; i++ ) 
 	{
 			var arrow = TakeObject();
-			arrow->Launch(Random(200)+80, Random(20)+10, GetCrew(from));
+			var player = GetPlayer(from);
+			var crew = player && player->GetCrew(0);
+			arrow->Launch(Random(200)+80, Random(20)+10, crew);
 	}
 	if (this) RemoveObject();
 }

@@ -115,11 +115,14 @@ func SetMenu(new_menu, bool unclosable)
 			}
 			else
 			{
-				if (GetType(new_menu) == C4V_C4Object && new_menu->~CursorUpdatesEnabled())
-					SetPlayerControlEnabled(GetOwner(), CON_GUICursor, true);
-
-				SetPlayerControlEnabled(GetOwner(), CON_GUIClick1, true);
-				SetPlayerControlEnabled(GetOwner(), CON_GUIClick2, true);
+				var owner = GetPlayer(GetOwner());
+				if (owner)
+				{
+					if (GetType(new_menu) == C4V_C4Object && new_menu->~CursorUpdatesEnabled())
+						owner->SetControlEnabled(CON_GUICursor, true);
+					owner->SetControlEnabled(CON_GUIClick1, true);
+					owner->SetControlEnabled(CON_GUIClick2, true);
+				}
 			}
 		}
 	}
@@ -154,9 +157,13 @@ func SetMenu(new_menu, bool unclosable)
 		{
 			this->~RemoveVirtualCursor(); // for gamepads
 		}
-		SetPlayerControlEnabled(GetOwner(), CON_GUICursor, false);
-		SetPlayerControlEnabled(GetOwner(), CON_GUIClick1, false);
-		SetPlayerControlEnabled(GetOwner(), CON_GUIClick2, false);
+		var player = GetPlayer(GetOwner());
+		if (player)
+		{
+			player->SetControlEnabled(CON_GUICursor, false);
+			player->SetControlEnabled(CON_GUIClick1, false);
+			player->SetControlEnabled(CON_GUIClick2, false);
+		}
 
 		this.control.menu = nil;
 	}

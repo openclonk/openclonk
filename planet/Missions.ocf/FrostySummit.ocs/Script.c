@@ -37,7 +37,7 @@ func InitializePlayer(int plr)
 		g_was_player_init = true;
 	}
 	// Position.
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	var pos = RelaunchPosition();
 	clonk->SetPosition(pos[0], pos[1]);
 	return true;
@@ -63,7 +63,7 @@ public func RelaunchPlayer(int plr)
 {
 	var clonk = CreateObjectAbove(Clonk, 50, 1000, plr);
 	clonk->MakeCrewMember(plr);
-	SetCursor(plr, clonk);
+	GetPlayer(plr)->SetCursor(clonk);
 	return true;
 }
 
@@ -71,7 +71,7 @@ public func OnPlayerRelaunch(int plr, bool is_relaunch)
 {
 	if (!is_relaunch)
 	{
-		var clonk = GetCrew(plr);
+		var clonk = GetPlayer(plr)->GetCrew(0);
 		clonk->CreateContents(GrappleBow, 2);
 		clonk->CreateContents(WindBag);
 		clonk->CreateContents(TeleGlove);

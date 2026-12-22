@@ -170,8 +170,8 @@ private func Execute()
 
 private func ExecutePlayer(int plr, array environments)
 {
-	var cursor = GetCursor(plr);
-	if (!cursor) cursor = GetPlrView(plr);
+	var player = GetPlayer(plr);
+	var cursor = player && (player->GetCursor() ?? player->GetViewTarget());
 	// Update active state of all player environments
 	if (cursor)
 	{
@@ -230,7 +230,8 @@ private func ExecutePlayer(int plr, array environments)
 
 func InitializePlayer(int plr)
 {
-	if (GetPlayerType(plr) == C4PT_User)
+	var player = GetPlayer(plr);
+	if (player && player.Type == C4PT_User)
 	{
 		// Every player keeps a copy of the environment list to maintain delays
 		// Start with a large change delay to ensure first execution does set a proper environment

@@ -51,7 +51,8 @@ public func SetInputSignal(object operator, object sender, bool value)
 	// Show the object being operated
 	if (operator && lib_mechanism.set_plr_view)
 	{
-		SetPlrView(operator->GetController(), this);
+		var control_player = GetPlayer(operator->GetController());
+		if (control_player) control_player->SetViewTarget(this);
 		if (lib_mechanism.temp_light)
 		{
 			lib_mechanism.temp_light->RemoveObject();

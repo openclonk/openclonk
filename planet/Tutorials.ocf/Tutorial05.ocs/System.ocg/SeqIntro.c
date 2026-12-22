@@ -7,7 +7,7 @@ public func Intro_Init(int for_plr)
 	this.plr = for_plr;
 	this.head = Dialogue->FindByName("VillageHead")->GetDialogueTarget();
 	this.homeless = Dialogue->FindByName("Homeless")->GetDialogueTarget();
-	this.plr_clonk = GetCrew(for_plr);
+	this.plr_clonk = GetPlayer(for_plr)->GetCrew(0);
 	
 	this.head->PushActionSpeed("Walk", 190, "Intro");
 	this.plr_clonk->PushActionSpeed("Walk", 190, "Intro");

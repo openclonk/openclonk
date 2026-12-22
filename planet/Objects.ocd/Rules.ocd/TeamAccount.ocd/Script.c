@@ -22,7 +22,8 @@ global func SetWealth(int plr, int wealth)
 		return _inherited(plr, wealth, ...);
 		
 	// Only for valid players.
-	if (plr == NO_OWNER || !GetPlayerName(plr))
+	var player = GetPlayer(plr);
+	if (!player || !player->GetName())
 		return _inherited(plr, wealth, ...);
 		
 	// Also set wealth of all allies.

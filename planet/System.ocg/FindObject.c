@@ -190,8 +190,13 @@ global func Find_Team(int team)
 {
 	var p = [C4FO_Or];
 	for (var i = -1; i < GetPlayerCount(); i++)
-		if (GetPlayerTeam(GetPlayerByIndex(i)) == team)
-			p[GetLength(p)] = Find_Owner(GetPlayerByIndex(i));
+	{
+		var plr = GetPlayerByIndex(i);
+		var player = GetPlayer(plr);
+		// Unowned objects belong to team zero.
+		if (((player && player->GetTeam()) ?? 0) == team)
+			p[GetLength(p)] = Find_Owner(plr);
+	}
 	return p;
 }
 

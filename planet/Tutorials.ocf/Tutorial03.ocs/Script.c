@@ -250,7 +250,7 @@ private func InitAI()
 protected func InitializePlayer(int plr)
 {
 	// Position player's clonk.
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->SetPosition(48, 374);
 	clonk->CreateContents(Shovel);
 	var effect = AddEffect("ClonkRestore", clonk, 100, 10);
@@ -265,7 +265,7 @@ protected func InitializePlayer(int plr)
 	AddEffect("TrackGoal", nil, 100, 2);
 
 	// Standard player zoom for tutorials.
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_Set);
 	
 	// Take ownership of the sawmill construction site.
@@ -277,7 +277,7 @@ protected func InitializePlayer(int plr)
 
 	// Create tutorial guide, add messages, show first.
 	guide = CreateObject(TutorialGuide, 0, 0, plr);
-	var interact = GetPlayerControlAssignment(plr, CON_Interact, true, true);
+	var interact = GetPlayer(plr)->GetControlAssignment(CON_Interact, true, true);
 	guide->AddGuideMessage(Format("$MsgTutorialWipfville$", interact));
 	guide->ShowGuideMessage();
 	var effect = AddEffect("TutorialTalkedToLumberjack", nil, 100, 5);
@@ -354,7 +354,7 @@ global func FxTutorialFoundLorryTimer(object target, proplist effect)
 {
 	if (FindObject(Find_OCF(OCF_CrewMember), Find_Owner(effect.plr), Find_InRect(168, 576, 104, 72)))
 	{
-		var interaction_menu = GetPlayerControlAssignment(effect.plr, CON_Contents, true, true);
+		var interaction_menu = GetPlayer(effect.plr)->GetControlAssignment(CON_Contents, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialDynamiteLorry$", interaction_menu));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialObtainedDynamite", nil, 100, 5);
@@ -369,7 +369,7 @@ global func FxTutorialObtainedDynamiteTimer(object target, proplist effect)
 	var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_Owner(effect.plr));
 	if (clonk && FindObject(Find_ID(Dynamite), Find_Container(clonk)))
 	{
-		var use = GetPlayerControlAssignment(effect.plr, CON_Use, true, true);
+		var use = GetPlayer(effect.plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialBlastRock$", use));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialBlastedRock", nil, 100, 5);
@@ -400,7 +400,7 @@ global func FxTutorialObtainedRockTimer(object target, proplist effect)
 	// Also progress if the sawmill has been finished without the three rocks at the same time.
 	if (has_three_rocks || finished_sawmill)
 	{
-		var interaction_menu = GetPlayerControlAssignment(effect.plr, CON_Contents, true, true);
+		var interaction_menu = GetPlayer(effect.plr)->GetControlAssignment(CON_Contents, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialSawmill$", interaction_menu));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialSawmillFinished", nil, 100, 5);
@@ -455,7 +455,7 @@ global func FxTutorialTalkedForFlagpoleTimer(object target, proplist effect)
 {
 	if (effect.talked_to_fireman && effect.talked_to_builder)
 	{
-		var use = GetPlayerControlAssignment(effect.plr, CON_Use, true, true);
+		var use = GetPlayer(effect.plr)->GetControlAssignment(CON_Use, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialConstructFlagpole$", use));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialPlacedFlagpole", nil, 100, 5);
@@ -517,7 +517,7 @@ global func FxTutorialHasOreCoalTimer(object target, proplist effect)
 	var clonk = FindObject(Find_OCF(OCF_CrewMember), Find_Owner(effect.plr));
 	if (FindObject(Find_ID(Ore), Find_Container(clonk)) && FindObject(Find_ID(Coal), Find_Container(clonk)))
 	{
-		var interaction_menu = GetPlayerControlAssignment(effect.plr, CON_Contents, true, true);
+		var interaction_menu = GetPlayer(effect.plr)->GetControlAssignment(CON_Contents, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialProduceMetal$", interaction_menu));
 		guide->ShowGuideMessage();
 		var new_effect = AddEffect("TutorialMetalFinished", nil, 100, 5);
@@ -640,7 +640,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);
-		SetCursor(plr, clonk);
+		GetPlayer(plr)->SetCursor(clonk);
 		clonk->DoEnergy(100000);
 		restorer->SetRestoreObject(clonk, nil, to_x, to_y, 0, "ClonkRestore");
 	}

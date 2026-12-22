@@ -141,10 +141,11 @@ func OnClonkDeath(object clonk, int killer)
 	_inherited(clonk, killer, ...);
 	if (clonk->GetAlive()) return;
 		
-	if (GetPlayerName(clonk->GetOwner()))
+	var victim = GetPlayer(clonk->GetOwner());
+	if (victim && victim->GetName())
 		++player_deaths[clonk->GetOwner()];
 	 
-	if (GetPlayerName(clonk->GetOwner()))
+	if (victim && victim->GetName())
 	if (killer == clonk->GetOwner() || killer == NO_OWNER)
 	{
 		// shame on the king who kills himself
@@ -172,10 +173,12 @@ func OnClonkDeath(object clonk, int killer)
 		else if (location->GetKing() == clonk)
 		{
 			DoPoint(killer);
-			location->SetKing(GetCursor(killer));
+			var player = GetPlayer(killer);
+			var cursor = player && player->GetCursor();
+			location->SetKing(cursor);
 			
 			// for the kill logs
-			AddEffect("NewKing", GetCursor(killer), 1, 3, nil);
+			AddEffect("NewKing", cursor, 1, 3, nil);
 		}
 	}
 	CheckForWinner();
@@ -187,7 +190,8 @@ public func GetAdditionalPlayerRelaunchString(object clonk, int plr, int killed_
 	if (!Hostile(killed_by, plr)) return;
 	if (!location->GetKing()) return;
 	if (location->GetKing()->GetOwner() != killed_by) return;
-	if (!GetEffect("NewKing", GetCursor(killed_by))) return;
+	var player = GetPlayer(killed_by);
+	if (!player || !GetEffect("NewKing", player->GetCursor())) return;
 	var msg = Format("$IsNowKing$", GetTaggedPlayerName(killed_by));
 	return msg;
 }
@@ -204,9 +208,9 @@ private func CheckForWinner()
 				var check_plr = GetPlayerByIndex(j);
 				if (check_plr == plr)
 					continue;
-				if (GetPlayerTeam(check_plr) != 0 && GetPlayerTeam(check_plr) == GetPlayerTeam(plr))
+				if (GetPlayer(check_plr)->GetTeam() != 0 && GetPlayer(check_plr)->GetTeam() == GetPlayer(plr)->GetTeam())
 					continue;
-				EliminatePlayer(check_plr);
+				GetPlayer(check_plr)->Eliminate();
 			}
 			break;
 		}
@@ -253,7 +257,7 @@ private func GetTeamList()
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var p = GetPlayerByIndex(i);
-		var t = GetPlayerTeam(p);
+		var t = GetPlayer(p)->GetTeam();
 		
 		var found = false;
 		for (var x = 0;x<GetLength(teams);++x)
@@ -278,7 +282,7 @@ private func GetTeamPoints()
 		for (var d = 0;d<GetPlayerCount();++d)
 		{
 			var p = GetPlayerByIndex(d);
-			if (GetPlayerTeam(p) != t) continue;
+			if (GetPlayer(p)->GetTeam() != t) continue;
 			
 			p += player_points[p];
 

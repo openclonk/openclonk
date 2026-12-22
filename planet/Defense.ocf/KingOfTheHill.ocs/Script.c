@@ -31,15 +31,16 @@ protected func Initialize()
 
 protected func InitializePlayer(int plr)
 {
-	if (GetPlayerType(plr) == C4PT_Script)
+	var player = GetPlayer(plr);
+	if (!player || player.Type == C4PT_Script)
 		return;
 	
 	// Move players to defenders team.
-	if (GetPlayerTeam(plr) != 1)
-		SetPlayerTeam(plr, 1);
+	if (player->GetTeam() != 1)
+		player->SetTeam(1);
 	
 	// Move crew to the initial position.
-	var crew = GetCrew(plr);
+	var crew = player->GetCrew(0);
 	crew->SetPosition(120 + Random(16), 440);
 	
 	// Set zoom ranges.

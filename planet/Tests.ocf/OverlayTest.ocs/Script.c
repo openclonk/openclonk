@@ -5,7 +5,7 @@ func Initialize()
 
 public func InitializePlayer(int player)
 {
-	var crew = GetCrew(player);
+	var crew = GetPlayer(player)->GetCrew(0);
 	crew->SetPosition(50, 200);
 }
 

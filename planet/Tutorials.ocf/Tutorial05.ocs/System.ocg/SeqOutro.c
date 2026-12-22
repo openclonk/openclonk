@@ -6,7 +6,7 @@ public func Outro_Init(int for_plr)
 {
 	this.plr = for_plr;
 	this.head = Dialogue->FindByName("VillageHead")->GetDialogueTarget();
-	this.plr_clonk = GetCrew(for_plr);
+	this.plr_clonk = GetPlayer(for_plr)->GetCrew(0);
 	return true;
 }
 

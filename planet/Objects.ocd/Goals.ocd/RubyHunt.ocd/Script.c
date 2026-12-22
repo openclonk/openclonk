@@ -55,7 +55,7 @@ public func IsFulfilled()
 		if (winner == NO_OWNER) winner = ruby->GetController();
 		if (winner == NO_OWNER) continue;
 		if (!winners) winners = [winner]; else winners[GetLength(winners)] = winner;
-		var team = GetPlayerTeam(winner);
+		var team = ((GetPlayer(winner) && GetPlayer(winner)->GetTeam()) ?? 0);
 		if (team) if (!winner_teams) winner_teams = [team]; else winner_teams[GetLength(winner_teams)] = team;
 	}
 	if (!winners) return false;
@@ -67,13 +67,13 @@ public func IsFulfilled()
 		// Free view when game is over
 		for (var flag in [PLRZOOM_LimitMax, PLRZOOM_Direct])
 			SetPlayerZoomByViewRange(plr, LandscapeWidth(),LandscapeWidth(),flag);
-		SetPlayerViewLock(plr, false);
-		SetFoW(false, plr);
+		GetPlayer(plr)->SetViewLocked(false);
+		GetPlayer(plr)->SetFoW(false);
 		// Eliminate non-winning players
 		if (is_cooperative) continue; // in coop mode, everyone wins
 		if (GetIndexOf(winners, plr) >= 0) continue;
-		if (winner_teams) if (GetIndexOf(winner_teams, GetPlayerTeam(plr)) >= 0) continue;
-		EliminatePlayer(plr);
+		if (winner_teams) if (GetIndexOf(winner_teams, GetPlayer(plr)->GetTeam()) >= 0) continue;
+		GetPlayer(plr)->Eliminate();
 	}
 	return true;
 }

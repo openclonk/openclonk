@@ -35,25 +35,26 @@ protected func Initialize()
 protected func InitializePlayer(int plr)
 {
 	// Initialize script player.
-	if (GetPlayerType(plr) == C4PT_Script)
+	var player = GetPlayer(plr);
+	if (player.Type == C4PT_Script)
 	{
 		// Store the player numbers.
-		if (GetPlayerName(plr) == "Victim")
+		if (player->GetName() == "Victim")
 			plr_victim = plr;
-		else if (GetPlayerName(plr) == "Killer")
+		else if (player->GetName() == "Killer")
 			plr_killer = plr;
-	 	else if (GetPlayerName(plr) == "KillerFake")
+		else if (player->GetName() == "KillerFake")
 			plr_killer_fake = plr;
 		// Make crew of killers invincible and set position.	
 		if (plr == plr_killer)
 		{
-			GetCrew(plr)->MakeInvincible(true);
-			GetCrew(plr)->SetPosition(50, 150);
+			player->GetCrew(0)->MakeInvincible(true);
+			player->GetCrew(0)->SetPosition(50, 150);
 		}
 		else if (plr == plr_killer_fake)
 		{
-			GetCrew(plr)->MakeInvincible(true);
-			GetCrew(plr)->SetPosition(20, 150);
+			player->GetCrew(0)->MakeInvincible(true);
+			player->GetCrew(0)->SetPosition(20, 150);
 		}
 		return;
 	}
@@ -62,11 +63,11 @@ protected func InitializePlayer(int plr)
 	SetPlayerZoomByViewRange(plr, LandscapeWidth(), nil, PLRZOOM_Direct);
 	
 	// No FoW to see everything happening.
-	SetFoW(false, plr);
+	player->SetFoW(false);
 	
 	// Move normal players into a relaunch container.
 	var relaunch = CreateObject(RelaunchContainer, LandscapeWidth() / 2, LandscapeHeight() / 2);
-	GetCrew(plr)->Enter(relaunch);
+	player->GetCrew(0)->Enter(relaunch);
 	
 	// Add test control effect.
 	var effect = AddEffect("IntTestControl", nil, 100, 2);
@@ -138,7 +139,7 @@ global func FxIntTestControlTimer(object target, proplist effect)
 		InitTest();
 		// Start the test if available, otherwise finish test sequence.
 		// Call Test*_OnStart(object victim, object killer, object fake_killer).
-		if (!Call(Format("~Test%d_OnStart", effect.testnr), GetCrew(plr_victim), GetCrew(plr_killer), GetCrew(plr_killer_fake)))
+		if (!Call(Format("~Test%d_OnStart", effect.testnr), GetPlayer(plr_victim)->GetCrew(0), GetPlayer(plr_killer)->GetCrew(0), GetPlayer(plr_killer_fake)->GetCrew(0)))
 		{
 			Log("=====================================");
 			Log("All tests have been completed!");
@@ -160,7 +161,10 @@ global func FxIntTestControlStop(object target, proplist effect, int reason, boo
 global func FxIntTestControlOnDeath(object target, proplist effect, int killer, object clonk)
 {
 	// Log the result.
-	Log("Test %d [%s]: %v, killer = %s", effect.testnr, Call(Format("~Test%d_Log", effect.testnr)), plr_killer == killer, GetPlayerName(killer));
+	var player = GetPlayer(killer);
+	var killer_name = player && player->GetName();
+	if (killer == NO_OWNER) killer_name = "NO_OWNER";
+	Log("Test %d [%s]: %v, killer = %s", effect.testnr, Call(Format("~Test%d_Log", effect.testnr)), plr_killer == killer, killer_name);
 	// Store the result.
 	effect.results[effect.testnr - 1] = (plr_killer == killer);
 	effect.launched = false;
@@ -172,7 +176,7 @@ global func InitTest()
 {
 	// Remove all objects except the player crew members and relaunch container they are in.
 	for (var obj in FindObjects(Find_Not(Find_Or(Find_ID(RelaunchContainer), Find_Category(C4D_Rule)))))
-		if (!((obj->GetOCF() & OCF_CrewMember) && (GetPlayerType(obj->GetOwner()) == C4PT_User || obj->GetOwner() == plr_victim)))
+		if (!((obj->GetOCF() & OCF_CrewMember) && (((GetPlayer(obj->GetOwner()) && GetPlayer(obj->GetOwner()).Type) ?? 0) == C4PT_User || obj->GetOwner() == plr_victim)))
 			obj->RemoveObject();
 
 	// Remove all landscape changes.
@@ -180,7 +184,7 @@ global func InitTest()
 	ClearFreeRect(0, 0, LandscapeWidth(), 160);
 	
 	// Give script players new crew.
-	var victim_crew = GetCrew(plr_victim);
+	var victim_crew = GetPlayer(plr_victim)->GetCrew(0);
 	if (victim_crew)
 	{
 		victim_crew.no_kill_tracing = true;
@@ -188,26 +192,19 @@ global func InitTest()
 	}
 	for (var plr in [plr_victim, plr_killer, plr_killer_fake])
 	{	
-		if (!GetCrew(plr))
+		if (!GetPlayer(plr)->GetCrew(0))
 		{
 			var clonk = CreateObjectAbove(Clonk, 100, 150, plr);
 			clonk->MakeCrewMember(plr);
 			clonk->SetDir(DIR_Right);
-			SetCursor(plr, clonk);
+			GetPlayer(plr)->SetCursor(clonk);
 			clonk->DoEnergy(clonk.MaxEnergy / 1000);
 		}
 	}
-	GetCrew(plr_victim)->SetPosition(100, 150);
-	GetCrew(plr_killer)->SetPosition(50, 150);
-	GetCrew(plr_killer_fake)->SetPosition(20, 150);
+	GetPlayer(plr_victim)->GetCrew(0)->SetPosition(100, 150);
+	GetPlayer(plr_killer)->GetCrew(0)->SetPosition(50, 150);
+	GetPlayer(plr_killer_fake)->GetCrew(0)->SetPosition(20, 150);
 	return;
-}
-
-global func GetPlayerName(int plr)
-{
-	if (plr == NO_OWNER)
-		return "NO_OWNER";
-	return _inherited(plr, ...);
 }
 
 public func OnClonkDeath(object clonk, int killer)

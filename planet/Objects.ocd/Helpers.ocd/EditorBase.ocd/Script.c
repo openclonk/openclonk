@@ -136,7 +136,11 @@ public func EvaluatePlayerMask(proplist mask, int player)
 	var option = mask.Option;
 	if (option == "all") return true;
 	if (option == "number") return player == mask.Data;
-	if (option == "team") return GetPlayerTeam(player) == mask.Data;
+	if (option == "team")
+	{
+		var plr = GetPlayer(player);
+		return ((plr && plr->GetTeam()) ?? 0) == mask.Data;
+	}
 	// Unknown player mask option
 	return false;
 }

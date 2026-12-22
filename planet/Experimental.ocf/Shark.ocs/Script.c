@@ -13,9 +13,9 @@ func Initialize()
 
 private func InitializePlayer(iPlr)
 {
-	SetFoW(0, iPlr);
+	GetPlayer(iPlr)->SetFoW(0);
 	SetWealth(10, iPlr);
-	var crew = GetCrew(iPlr);
+	var crew = GetPlayer(iPlr)->GetCrew(0);
 	crew->SetPosition(10, 300);
 	crew->CreateContents(Shovel);
 	crew->CreateContents(Hammer);
@@ -26,6 +26,6 @@ func RelaunchPlayer(int iPlr)
 {
 	var pclonk = CreateObject(Clonk, 10, 300, iPlr);
 	pclonk->MakeCrewMember(iPlr);
-	SetCursor(iPlr, pclonk);
+	GetPlayer(iPlr)->SetCursor(pclonk);
 	pclonk->CreateContents(Shovel);
 }

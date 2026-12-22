@@ -16,7 +16,7 @@ public func Death(int killed_by)
 
 public func ShowSandboxUI()
 {
-	var object_spawn_key = GetPlayerControlAssignment(GetOwner(), CON_TutorialGuide, true, true);
+	var object_spawn_key = (GetPlayer(GetOwner()) && GetPlayer(GetOwner())->GetControlAssignment(CON_TutorialGuide, true, true));
 
 	var SandboxUI = 
 	{
@@ -542,7 +542,7 @@ public func ObjectSpawnSelectCat(data, int player, int ID, int subwindowID, obje
 
 public func ObjectSpawnSelectObject(data, int player, int ID, int subwindowID, object target)
 {
-	var clonk = GetCursor(player);
+	var clonk = GetPlayer(player)->GetCursor();
 	var obj = data[0];
 	
 	if (ObjectSpawnTarget == 1)
@@ -2011,7 +2011,8 @@ public func MakeNewMap()
 	for (var clonk in clonks)
 	{
 		clonk->SetObjectStatus(C4OS_NORMAL);
-		SetCursor(clonk->GetOwner(), clonk);
+		var control_player = GetPlayer(clonk->GetOwner());
+		if (control_player) control_player->SetCursor(clonk);
 		clonk->SetPosition(LandscapeWidth() / 2, LandscapeHeight() / 2);
 		clonk->Unstick(20);
 	}

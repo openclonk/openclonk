@@ -71,9 +71,9 @@ private func EliminateOthers(int win_team)
 	for (var i = 0; i < GetPlayerCount(); i++)
 	{
 		var plr = GetPlayerByIndex(i);
-		var team = GetPlayerTeam(plr);
+		var team = GetPlayer(plr)->GetTeam();
 		if (team != win_team)
-			EliminatePlayer(plr);	
+			GetPlayer(plr)->Eliminate();
 	}
 	return;
 }
@@ -90,7 +90,7 @@ protected func InitializePlayer(int plr, int x, int y, object base, int team)
 
 public func FindRelaunchPos(int plr)
 {
-	var team = GetPlayerTeam(plr);
+	var team = GetPlayer(plr)->GetTeam();
 	var base = FindObject(Find_ID(Goal_FlagBase), Find_Func("FindTeam", team));
 	if (base)
 		return [base->GetX(), base->GetY() - 10];
@@ -114,7 +114,7 @@ public func IsFulfilled()
 {
 	// If Teams.txt-Teams still need to be chosen, the goal cannot be fulfilled.
 	for (var i = 0; i < GetPlayerCount(); i++)
-		if (GetPlayerTeam(GetPlayerByIndex(i)) == -1) 
+		if (GetPlayer(GetPlayerByIndex(i))->GetTeam() == -1)
 			return false;
 	// If only one team is left, the goal is fulfilled.
 	var teamcnt = 0;
@@ -135,7 +135,8 @@ public func IsFulfilled()
 
 public func GetDescription(int plr)
 {
-	var flags = GetScoreGoal() - score_list[GetPlayerTeam(plr)];
+	var player = GetPlayer(plr);
+	var flags = GetScoreGoal() - score_list[(player && player->GetTeam()) ?? 0];
 	if (IsFulfilled())
 		return "$MsgGoalFulfilled$";
 	else
@@ -150,7 +151,7 @@ public func GetDescription(int plr)
 
 public func Activate(int byplr)
 {
-	var flags = GetScoreGoal() - score_list[GetPlayerTeam(byplr)];
+	var flags = GetScoreGoal() - score_list[((GetPlayer(byplr) && GetPlayer(byplr)->GetTeam()) ?? 0)];
 	if (IsFulfilled())
 		MessageWindow("$MsgGoalFulfilled$", byplr);
 	else
@@ -168,13 +169,15 @@ public func Activate(int byplr)
 
 public func GetShortDescription(int plr)
 {
-	var team = GetPlayerTeam(plr);
+	var player = GetPlayer(plr);
+	var team = (player && player->GetTeam()) ?? 0;
 	var flag = FindObject(Find_ID(Goal_Flag), Find_Func("FindTeam", team));
+	if (!flag) return;
 	var at_base = flag->IsAtBase();
 	if (!at_base)
 		return "$MsgShortCaptured$";
 	
-	var cursor = GetCursor(plr);
+	var cursor = player && player->GetCursor();
 	flag = FindObject(Find_ID(Goal_Flag), Find_Container(cursor), Find_Not(Find_Func("FindTeam", team)));
 	if (flag)
 		return "$MsgShortReturn$";

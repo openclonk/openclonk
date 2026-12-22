@@ -98,8 +98,10 @@ public func JoinPlayer(int plr)
 
 public func DeactivatePlayerControls(int plr, bool make_invincible)
 {
+	var player = GetPlayer(plr);
+	if (!player) return true;
 	var j = 0, crew;
-	while (crew = GetCrew(plr, j++))
+	while (crew = player->GetCrew(j++))
 	{
 		//if (crew == GetCursor(plr)) crew.Sequence_was_cursor = true; else crew.Sequence_was_cursor = nil;
 		crew->SetCrewEnabled(false);
@@ -121,8 +123,10 @@ public func DeactivatePlayerControls(int plr, bool make_invincible)
 
 public func ReactivatePlayerControls(int plr)
 {
+	var player = GetPlayer(plr);
+	if (!player) return true;
 	var j = 0, crew;
-	while (crew = GetCrew(plr, j++))
+	while (crew = player->GetCrew(j++))
 	{
 		crew->SetCrewEnabled(true);
 		if (crew.Sequence_made_invincible)
@@ -136,11 +140,11 @@ public func ReactivatePlayerControls(int plr)
 		}
 	}
 	// Ensure proper cursor.
-	if (!GetCursor(plr)) 
-		SetCursor(plr, GetCrew(plr));
-	crew = GetCursor(plr);
+	if (!player->GetCursor())
+		player->SetCursor(player->GetCrew(0));
+	crew = player->GetCursor();
 	if (crew)
-		SetPlrView(plr, crew);
+		player->SetViewTarget(crew);
 	return true;
 }
 
@@ -217,7 +221,7 @@ public func SetViewTarget(object view_target)
 		for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 		{
 			var plr = GetPlayerByIndex(i, C4PT_User);
-			SetPlrView(plr, GetCursor(plr));
+			GetPlayer(plr)->SetViewTarget(GetPlayer(plr)->GetCursor());
 		}
 	}
 	return true;
@@ -231,7 +235,7 @@ private func UpdateViewTarget(object view_target)
 	for (var i = 0; i < GetPlayerCount(C4PT_User); ++i)
 	{
 		var plr = GetPlayerByIndex(i, C4PT_User);
-		SetPlrView(plr, view_target);
+		GetPlayer(plr)->SetViewTarget(view_target);
 	}
 	return;
 }
@@ -280,10 +284,11 @@ public func LoadScenarioSection(name, ...)
 	AddSectSaveObj(this);
 	for (var iplr = 0; iplr < GetPlayerCount(C4PT_User); ++iplr)
 	{
-		var plr = GetPlayerByIndex(iplr, C4PT_User);
-		for (var icrew = 0; icrew < GetCrewCount(iplr); ++icrew)
+		var player = GetPlayer(GetPlayerByIndex(iplr, C4PT_User));
+		var indexed_player = GetPlayer(iplr);
+		for (var icrew = 0; indexed_player && icrew < indexed_player->GetCrewCount(); ++icrew)
 		{
-			var crew = GetCrew(plr, icrew);
+			var crew = player->GetCrew(icrew);
 			if (crew)
 				AddSectSaveObj(crew);
 		}

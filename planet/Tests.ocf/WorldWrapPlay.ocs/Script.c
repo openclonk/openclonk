@@ -65,7 +65,7 @@ func Initialize()
 
 func InitializePlayer(int plr)
 {
-	var crew = GetCrew(plr);
+	var crew = GetPlayer(plr)->GetCrew(0);
 	if (!crew) return;
 	crew->SetPosition(32, Ground(32, 90) - 13);
 	crew->MakeInvincible();

@@ -27,7 +27,8 @@ protected func Initialize()
 public func ResetColor()
 {
 	// Set color and alpha.
-	SetClrModulation(GetPlayerColor(GetOwner()));
+	var player = GetPlayer(GetOwner());
+	SetClrModulation((player && player->GetColor()) ?? 0);
 	SetObjAlpha(fade);
 	return;
 }

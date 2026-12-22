@@ -71,7 +71,7 @@ public func Initialize()
 		for (var iplr = 0; iplr < GetPlayerCount(C4PT_Script); ++iplr)
 		{
 			var plr = GetPlayerByIndex(iplr, C4PT_Script);
-			if (GetScriptPlayerExtraID(plr) == GetID())
+			if (GetPlayer(plr).ExtraID == GetID())
 			{
 				g_enemyspawn_player = plr;
 				break;
@@ -116,7 +116,7 @@ public func InitializeScriptPlayer(int plr, int team)
 
 public func InitializePlayer(int plr, int x, int y, object base, int team, extra_id)
 {
-	if (GetPlayerType(plr) == C4PT_User && IsEnemySpawnPlayerJoined())
+	if (GetPlayer(plr).Type == C4PT_User && IsEnemySpawnPlayerJoined())
 	{
 		// Make sure new enemy players are hostile
 		SetHostility(g_enemyspawn_player, plr, true, true, true);

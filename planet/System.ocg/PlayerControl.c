@@ -25,7 +25,8 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 	if (Control2Player(plr, ctrl, x, y, strength, repeat, status)) return true;
 
 	// Forward control to cursor
-	var cursor = GetCursor(plr);
+	var player = GetPlayer(plr);
+	var cursor = player && player->GetCursor();
 	if (cursor && cursor->GetCrewEnabled())
 	{
 		// Object controlled by plr
@@ -89,7 +90,7 @@ global func PlayerControl(int plr, int ctrl, id spec_id, int x, int y, int stren
 			if (cursor && status == CONS_Down && !repeat)
 			{
 				// non-mouse controls reset view
-				if (!x && !y) ResetCursorView(plr);
+				if (!x && !y && player) player->ResetCursorView();
 			}
 			return true;
 		}
@@ -150,13 +151,14 @@ global func Control2Player(int plr, int ctrl, int x, int y, int strength, bool r
 	if (hotkey > 0)
 	{
 		// valid crew number?
-		var crew = GetCrew(plr, hotkey-1);
+		var player = GetPlayer(plr);
+		var crew = player && player->GetCrew(hotkey-1);
 		if (!crew) return false;
 		// stop previously selected crew
 		StopSelected();
 		
 		// set cursor if not disabled etc.
-		return SetCursor(plr, crew);
+		return player && player->SetCursor(crew);
 	}
 	
 	// Modifier keys - do not handle the key. The GetPlayerControlState will still return the correct value when the key is held down.
@@ -188,7 +190,8 @@ global func GetPlayerCursorPos(int plr)
 
 global func StopSelected(int plr)
 {
-	var cursor = GetCursor(plr);
+	var player = GetPlayer(plr);
+	var cursor = player && player->GetCursor();
 	if (cursor)
 	{
 		cursor->SetCommand("None");
@@ -394,18 +397,20 @@ global func ObjectControlUpdateComdir(int plr)
 // selects the next/previous crew member (that is not disabled)
 global func ShiftCursor(int plr, bool back, bool force)
 {
+	var player = GetPlayer(plr);
+	if (!player) return false;
 	// Is the selected Clonk busy at the moment? E.g. uncloseable menu open..
 	if (!force)
 	{
-		var cursor = GetCursor(plr);
+		var cursor = player->GetCursor();
 		if (cursor && cursor->~RejectShiftCursor()) return false;
 	}
 	
 	// get index of currently selected crew
 	var index = 0;
-	while (index < GetCrewCount(plr))
+	while (index < player->GetCrewCount())
 	{
-		if (GetCursor(plr) == GetCrew(plr, index)) break;
+		if (player->GetCursor() == player->GetCrew(index)) break;
 		index++;
 	}
 	
@@ -416,34 +421,34 @@ global func ShiftCursor(int plr, bool back, bool force)
 	// after the next. Also, we need to stop this skipping after all crew
 	// members have been checked in the special case that all crew members
 	// are disabled
-	var maxcycle = GetCrewCount(plr);
+	var maxcycle = player->GetCrewCount();
 	var cycle = 0;
 
 	do {
 		if (back)
 		{
 			--index;
-			if (index < 0) index = GetCrewCount(plr)-1;
+			if (index < 0) index = player->GetCrewCount()-1;
 		}
 		else
 		{
 			++index;
-			if (index >= GetCrewCount(plr)) index = 0;
+			if (index >= player->GetCrewCount()) index = 0;
 		}
 		++cycle;
-	} while (cycle < maxcycle && !(GetCrew(plr, index)->GetCrewEnabled()));
+	} while (cycle < maxcycle && !(player->GetCrew(index)->GetCrewEnabled()));
 	
 	// Changing the cursor closes all menus that are associated with the old cursor.
 	// However, if a menu is not closable, then it requires the attention of the player and switching the cursor is disabled..
-	var current_cursor = GetCursor(plr);
-	var new_cursor = GetCrew(plr, index);
+	var current_cursor = player->GetCursor();
+	var new_cursor = player->GetCrew(index);
 	if (current_cursor == new_cursor) return false;
 	
 	StopSelected(plr);
 	if (current_cursor)
 		current_cursor->~OnShiftCursor(new_cursor);
 		
-	return SetCursor(plr, new_cursor);
+	return player->SetCursor(new_cursor);
 }
 
 // Temporarily used for Debugging!
@@ -458,11 +463,13 @@ global func GetPlayerControlName(int ctrl)
 // Return COMD_*-constant corresponding to current state of passed directional controls
 global func GetPlayerConDir(int plr, int con_left, int con_up, int con_right, int con_down)
 {
+	var player = GetPlayer(plr);
+	if (!player) return COMD_Stop;
 	var x, y;
-	if (GetPlayerControlState(plr, con_left))	--x;
-	if (GetPlayerControlState(plr, con_up))		--y;
-	if (GetPlayerControlState(plr, con_right)) ++x;
-	if (GetPlayerControlState(plr, con_down))	++y;
+	if (player->GetControlState(con_left))	--x;
+	if (player->GetControlState(con_up))		--y;
+	if (player->GetControlState(con_right)) ++x;
+	if (player->GetControlState(con_down))	++y;
 	// Creating an array here for every keypress/release
 	// Would be so cool to have this static const. Guenther?
 	var dir_coms = [COMD_UpLeft, COMD_Up, COMD_UpRight, COMD_Left, COMD_Stop, COMD_Right, COMD_DownLeft, COMD_Down, COMD_DownRight];

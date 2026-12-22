@@ -252,7 +252,7 @@ private func InitAnimals()
 protected func InitializePlayer(int plr)
 {
 	// Position player's clonk.
-	var clonk = GetCrew(plr, 0);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->SetPosition(60, 606);
 	var fx = AddEffect("ClonkRestore", clonk, 100, 10);
 	fx.to_x = 60;
@@ -269,15 +269,15 @@ protected func InitializePlayer(int plr)
 	track_goal.plr = plr;
 
 	// Standard player zoom for tutorials, player is not allowed to zoom in/out.
-	SetPlayerViewLock(plr, true);
+	GetPlayer(plr)->SetViewLocked(true);
 	SetPlayerZoomByViewRange(plr, 400, nil, PLRZOOM_Direct | PLRZOOM_LimitMin | PLRZOOM_LimitMax);
 	
 	// Determine player movement keys.
-	var left = GetPlayerControlAssignment(plr, CON_Left, true, true);
-	var right = GetPlayerControlAssignment(plr, CON_Right, true, true);
-	var up = GetPlayerControlAssignment(plr, CON_Up, true, true);
-	var down = GetPlayerControlAssignment(plr, CON_Down, true, true);
-	var jump = GetPlayerControlAssignment(plr, CON_Jump, true, true);
+	var left = GetPlayer(plr)->GetControlAssignment(CON_Left, true, true);
+	var right = GetPlayer(plr)->GetControlAssignment(CON_Right, true, true);
+	var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
+	var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
+	var jump = GetPlayer(plr)->GetControlAssignment(CON_Jump, true, true);
 	var control_keys = Format("[%s] [%s] [%s] [%s]", up, left, down, right);
 	
 	// Create tutorial guide, add messages, show first.
@@ -303,7 +303,7 @@ private func OnFinishedTutorialIntro(int plr)
 
 global func FxTrackGoalTimer(object target, proplist effect, int time)
 {
-	var crew = GetCrew(effect.plr);
+	var crew = GetPlayer(effect.plr)->GetCrew(0);
 	if (Inside(crew->GetX(), 980, 996) && Inside(crew->GetY(), 314, 324))
 	{
 		if (FindObject(Find_ID(Wipf), Find_Distance(15, crew->GetX(), crew->GetY())))
@@ -372,8 +372,8 @@ global func FxTutorialScaleTimer(object target, proplist effect, int timer)
 		var plr = clonk->GetOwner();
 		while (GetEffect("TutorialIntro*"))
 			RemoveEffect("TutorialIntro*");
-		var up = GetPlayerControlAssignment(plr, CON_Up, true, true);
-		var down = GetPlayerControlAssignment(plr, CON_Down, true, true);
+		var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
+		var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialScaleWall$", up, down));
 		guide->ShowGuideMessage();
 		AddEffect("TutorialHangle", nil, 100, 2);
@@ -388,7 +388,7 @@ global func FxTutorialHangleTimer(object target, proplist effect, int timer)
 	if (clonk)
 	{
 		var plr = clonk->GetOwner();
-		var down = GetPlayerControlAssignment(plr, CON_Down, true, true);
+		var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
 		guide->AddGuideMessage(Format("$MsgTutorialHangle$", down));
 		guide->ShowGuideMessage();
 		AddEffect("TutorialJump", nil, 100, 2);
@@ -415,10 +415,10 @@ global func FxTutorialSwimmingTimer(object target, proplist effect, int timer)
 	if (clonk)
 	{
 		var plr = clonk->GetOwner();
-		var left = GetPlayerControlAssignment(plr, CON_Left, true, true);
-		var right = GetPlayerControlAssignment(plr, CON_Right, true, true);
-		var up = GetPlayerControlAssignment(plr, CON_Up, true, true);
-		var down = GetPlayerControlAssignment(plr, CON_Down, true, true);
+		var left = GetPlayer(plr)->GetControlAssignment(CON_Left, true, true);
+		var right = GetPlayer(plr)->GetControlAssignment(CON_Right, true, true);
+		var up = GetPlayer(plr)->GetControlAssignment(CON_Up, true, true);
+		var down = GetPlayer(plr)->GetControlAssignment(CON_Down, true, true);
 		var control_keys = Format("[%s] [%s] [%s] [%s]", up, left, down, right);
 		guide->AddGuideMessage(Format("$MsgTutorialSwimming$", control_keys));
 		guide->ShowGuideMessage();
@@ -444,7 +444,8 @@ protected func OnGuideMessageShown(int plr, int index)
 	// Show the player his clonk and the guide.
 	if (index == 0)
 	{
-		TutArrowShowTarget(GetCrew(GetPlayerByIndex()), 225, 24);
+		var player = GetPlayer(GetPlayerByIndex());
+		if (player) TutArrowShowTarget(player->GetCrew(0), 225, 24);
 	}
 	// Show the player HUD.
 	if (index == 1)
@@ -520,7 +521,7 @@ global func FxClonkRestoreStop(object target, effect, int reason, bool  temporar
 		var clonk = CreateObject(Clonk, 0, 0, plr);
 		clonk->GrabObjectInfo(target);
 		Rule_Relaunch->TransferInventory(target, clonk);
-		SetCursor(plr, clonk);
+		GetPlayer(plr)->SetCursor(clonk);
 		clonk->DoEnergy(100000);
 		restorer->SetRestoreObject(clonk, nil, to_x, to_y, 0, "ClonkRestore");
 	}

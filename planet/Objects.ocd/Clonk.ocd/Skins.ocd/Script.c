@@ -18,7 +18,11 @@ protected func Recruitment(int player)
 	//The clonk's appearance
 	//Player settings can be overwritten for individual Clonks. In your clonk file: "ExtraData = 1;Skin = iX" (X = chosen skin)
 	var skin_setting = GetCrewExtraData("Skin");
-	if (skin_setting == nil) skin_setting = GetPlrClonkSkin(player);
+	if (skin_setting == nil)
+	{
+		var owner = GetPlayer(player);
+		if (owner) skin_setting = owner.CrewSkin;
+	}
 	if (skin_setting != nil) SetSkin(skin_setting);
 	else SetSkin(Random(GetSkinCount()));
 

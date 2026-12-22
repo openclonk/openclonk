@@ -53,15 +53,20 @@ protected func OnClonkDeath(object clonk, int killer)
 	
 	// Kill bonus: 1 extra relaunch per KillsToRelaunch kills.
 	// Only if killer exists and has not committed suicide.
-	if (plr != killer && GetPlayerName(killer))
+	var killer_player = GetPlayer(killer);
+	if (plr != killer && killer_player && killer_player->GetName())
+	{
 		// Only if killer and victim are on different teams.
-		if (!(GetPlayerTeam(killer) && GetPlayerTeam(killer) == GetPlayerTeam(plr)))
+		var victim = GetPlayer(plr);
+		var killer_team = killer_player->GetTeam();
+		if (!(killer_team && victim && killer_team == victim->GetTeam()))
 			if (KillsToRelaunch() && !(GetKillCount(killer) % KillsToRelaunch()) && GetKillCount(killer))
 			{
 				GetRelaunchRule()->DoPlayerRelaunchCount(killer, 1);
-				Log("$MsgRelaunchGained$", GetPlayerName(killer));
+				Log("$MsgRelaunchGained$", killer_player->GetName());
 			}
-				
+	}
+
 	// Show scoreboard for a while.
 	DoScoreboardShow(1, plr + 1);
 	Schedule(this, Format("DoScoreboardShow(-1, %d)", plr + 1), 35 * ShowBoardTime);

@@ -300,9 +300,9 @@ private func InitializeCrew(int plr)
 		for (var i = 0; i < idlist_entry.count; ++i)
 			requested_crew[n++] = idlist_entry.id;
 	// Match them to existing crew
-	for (var i = GetCrewCount(plr)-1; i>=0; --i)
+	for (var i = GetPlayer(plr)->GetCrewCount()-1; i>=0; --i)
 	{
-		var obj = GetCrew(plr, i);
+		var obj = GetPlayer(plr)->GetCrew(i);
 		if (obj) {
 			var idx = GetIndexOf(requested_crew, obj->GetID());
 			if (idx >= 0)
@@ -323,9 +323,9 @@ private func InitializeCrew(int plr)
 				obj->MakeCrewMember(plr);
 		}
 	// Apply crew settings
-	for (var i = GetCrewCount(plr)-1; i>=0; --i)
+	for (var i = GetPlayer(plr)->GetCrewCount()-1; i>=0; --i)
 	{
-		var obj = GetCrew(plr, i);
+		var obj = GetPlayer(plr)->GetCrew(i);
 		if (obj)
 			ApplyCrewSettings(obj);
 	}
@@ -360,9 +360,9 @@ private func InitializeMaterial(int plr)
 		var obj = EditorBase->CreateItemPlusParameter(idlist_entry, GetX(), GetY() + GetDefHeight() / 2, plr);
 		if (!obj || !obj.Collectible) continue;
 		var id = idlist_entry.id;
-		for (var j = 0; j < GetCrewCount(plr); ++j)
+		for (var j = 0; j < GetPlayer(plr)->GetCrewCount(); ++j)
 		{
-			var clonk = GetCrew(plr, j);
+			var clonk = GetPlayer(plr)->GetCrew(j);
 			if (clonk)
 			{
 				var clonk_score = 0;
@@ -410,7 +410,7 @@ private func InitializeKnowledge(int plr)
 
 private func InitializeView(int plr)
 {
-	SetPlayerViewLock(plr, view_lock);
+	GetPlayer(plr)->SetViewLocked(view_lock);
 	// Zoom limit "nil" means default limits.
 	SetPlayerZoomByViewRange(plr, zoom_min, zoom_min, PLRZOOM_Direct | PLRZOOM_LimitMin);
 	SetPlayerZoomByViewRange(plr, zoom_max, zoom_max, PLRZOOM_Direct | PLRZOOM_LimitMax);

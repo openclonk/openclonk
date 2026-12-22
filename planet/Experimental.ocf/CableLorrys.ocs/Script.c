@@ -162,14 +162,14 @@ protected func RelaunchPlayer(int plr)
 {
 	var clonk = CreateObjectAbove(Clonk, 0, 0, plr);
 	clonk->MakeCrewMember(plr);
-	SetCursor(plr, clonk);
+	GetPlayer(plr)->SetCursor(clonk);
 	JoinPlayer(plr);
 	return;
 }
 
 private func JoinPlayer(int plr)
 {
-	var clonk = GetCrew(plr);
+	var clonk = GetPlayer(plr)->GetCrew(0);
 	clonk->DoEnergy(100000);
 	clonk->SetPosition(510, 370);
 	clonk->CreateContents(Hammer);
