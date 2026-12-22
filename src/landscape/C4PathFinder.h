@@ -39,15 +39,15 @@ public:
 	void Clear();
 	void Default();
 	void Init(PointFreeFn fnPointFree, C4TransferZones* pTransferZones=nullptr);
-	bool Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iToY, SetWaypointFn fnSetWaypoint);
+	bool Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iToY, SetWaypointFn fnSetWaypoint, int32_t maxRaySteps = 0);
 	void EnableTransferZones(bool fEnabled);
 	void SetLevel(int iLevel);
 
 private:
-	void Run();
+	void Run(int32_t maxRaySteps);
 	bool AddRay(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iToY, int32_t iDepth, int32_t iDirection, C4PathFinderRay *pFrom, C4TransferZone *pUseZone=nullptr);
 	bool SplitRay(C4PathFinderRay *pRay, int32_t iAtX, int32_t iAtY);
-	bool Execute();
+	bool Execute(int32_t &raySteps);
 
 	PointFreeFn PointFree;
 	SetWaypointFn SetWaypoint;

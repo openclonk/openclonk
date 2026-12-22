@@ -588,15 +588,17 @@ void C4PathFinder::Draw(C4TargetFacet &cgo)
 	for (C4PathFinderRay *pRay=FirstRay; pRay; pRay=pRay->Next) pRay->Draw(cgo);
 }
 
-void C4PathFinder::Run()
+void C4PathFinder::Run(int32_t maxRaySteps)
 {
 	if (TransferZones) TransferZones->ClearUsed();
 	Success=false;
-	while (!Success && Execute()) {}
+	// Count ray visits instead of elapsed time to keep multiplayer deterministic.
+	int32_t raySteps = 0;
+	while (!Success && (!maxRaySteps || raySteps < maxRaySteps) && Execute(raySteps)) {}
 	// Notice that ray zone-pointers might be invalid after run
 }
 
-bool C4PathFinder::Execute()
+bool C4PathFinder::Execute(int32_t &raySteps)
 {
 
 	// Execute & count rays
@@ -605,6 +607,8 @@ bool C4PathFinder::Execute()
 	for (C4PathFinderRay *pRay=FirstRay; pRay && !Success; pRay=pRay->Next,iRays++)
 		if (pRay->Execute())
 			fContinue=true;
+
+	raySteps += iRays;
 
 	// Max ray limit
 	if (iRays>=C4PF_MaxRay) return false;
@@ -623,7 +627,7 @@ bool C4PathFinder::Execute()
 	return fContinue;
 }
 
-bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iToY, SetWaypointFn fnSetWaypoint)
+bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iToY, SetWaypointFn fnSetWaypoint, int32_t maxRaySteps)
 {
 
 	// Prepare
@@ -643,7 +647,7 @@ bool C4PathFinder::Find(int32_t iFromX, int32_t iFromY, int32_t iToX, int32_t iT
 	if (!AddRay(iFromX,iFromY,iToX,iToY,0,C4PF_Direction_Right,nullptr)) return false;
 
 	// Run
-	Run();
+	Run(maxRaySteps);
 
 	// Success
 	return Success;

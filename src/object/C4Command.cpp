@@ -40,6 +40,13 @@
 const int32_t MoveToRange=5,LetGoRange1=7,LetGoRange2=30,DigRange=1;
 const int32_t FollowRange=6,PushToRange=10,DigOutPositionRange=15;
 const int32_t PathRange=20,MaxPathRange=1000;
+// PathChecked is serialized. Keep the original unchecked (0) and clear (1)
+// states. Positive delays count down to an extended retry (2), negative
+// delays count up to a fresh standard search (0) on active command ticks.
+constexpr int32_t PathUnchecked = 0, PathClear = 1, PathRetry = 2;
+constexpr int32_t PathRetryDelay = 35;
+// Limit the cost of exploring deeper detours around unreachable targets.
+constexpr int32_t PathRetryRaySteps = 50000;
 const int32_t JumpAngle=35,JumpLowAngle=80,JumpAngleRange=10,JumpHighAngle=0;
 const int32_t FlightAngleRange=60;
 const int32_t LetGoHangleAngle=110;
@@ -216,7 +223,7 @@ void C4Command::Default()
 	Command=C4CMD_None;
 	cObj=nullptr;
 	Evaluated=false;
-	PathChecked=false;
+	PathChecked=PathUnchecked;
 	Finished=false;
 	Tx=C4VNull;
 	Ty=0;
@@ -283,31 +290,31 @@ void C4Command::MoveTo()
 	if (cObj->Contained)
 		{ cObj->AddCommand(C4CMD_Exit,nullptr,0,0,50); return; }
 
-	// Check path (crew members or specific only)
-	if ((cObj->OCF & OCF_CrewMember) || cObj->Def->Pathfinder)
-		if (!PathChecked)
-			// Not too far
-			if (C4Landscape::Active().WorldDistance(cx,cy,Tx._getInt(),Ty)<MaxPathRange)
-				// Not too close
-				if (!(Inside(cx-Tx._getInt(),-PathRange,+PathRange) && Inside(cy-Ty,-PathRange,+PathRange)))
-				{
-					// Path not free: find path
-					if (!PathFree(cx,cy,Tx._getInt(),Ty))
-					{
-						C4Game::Active().PathFinder.EnableTransferZones(!cObj->Def->NoTransferZones);
-						C4Game::Active().PathFinder.SetLevel(cObj->Def->Pathfinder);
-						if (!C4Game::Active().PathFinder.Find( cObj->GetX(),cObj->GetY(),
-						                           Tx._getInt(),Ty,
-												   ObjectAddWaypoint(cObj)))
-							{ /* Path not found: react? */ PathChecked=true; /* recheck delay */ }
-						return;
-					}
-					// Path free: recheck delay
-					else
-						PathChecked=true;
-				}
-	// Path recheck
-	if (!C4Game::Active().iTick35) PathChecked=false;
+	// Failed searches retry independently of the global clear-path recheck.
+	if (PathChecked > PathRetry) --PathChecked;
+	else if (PathChecked < PathUnchecked) ++PathChecked;
+	if ((PathChecked == PathUnchecked || PathChecked == PathRetry) &&
+	    ((cObj->OCF & OCF_CrewMember) || cObj->Def->Pathfinder) &&
+	    land.WorldDistance(cx,cy,Tx._getInt(),Ty) < MaxPathRange &&
+	    !(Inside(cx-Tx._getInt(),-PathRange,+PathRange) && Inside(cy-Ty,-PathRange,+PathRange)))
+	{
+		if (!PathFree(cx,cy,Tx._getInt(),Ty))
+		{
+			auto &finder = C4Game::Active().PathFinder;
+			const bool retry = PathChecked == PathRetry;
+			finder.EnableTransferZones(!cObj->Def->NoTransferZones);
+			// Give the default search more room on retry. Respect higher definition levels.
+			const bool extend = retry && cObj->Def->Pathfinder < 2;
+			finder.SetLevel(extend ? 2 : cObj->Def->Pathfinder);
+			if (finder.Find(cx, cy, Tx._getInt(), Ty, ObjectAddWaypoint(cObj), extend ? PathRetryRaySteps : 0))
+				PathChecked = PathUnchecked;
+			else
+				PathChecked = retry ? -2 * PathRetryDelay : PathRetry + PathRetryDelay;
+			return;
+		}
+		PathChecked = PathClear;
+	}
+	if (PathChecked == PathClear && !C4Game::Active().iTick35) PathChecked = PathUnchecked;
 
 	// Pushing grab only or not desired: let go (pulling, too?)
 	if (cObj->GetProcedure()==DFA_PUSH)
@@ -1474,7 +1481,7 @@ void C4Command::Clear()
 	Command=C4CMD_None;
 	cObj=nullptr;
 	Evaluated=false;
-	PathChecked=false;
+	PathChecked=PathUnchecked;
 	Tx=C4VNull;
 	Ty=0;
 	Target=Target2=nullptr;
