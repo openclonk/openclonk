@@ -1752,6 +1752,36 @@ C4Value GetValByStdCompiler(const char *strEntry, const char *strSection, int iE
 	}
 }
 
+// Relative bounds use the current object shape, including SetShape and rotation.
+static long FnGetLeft(C4Object *obj)      { return obj->Shape.x; }
+static long FnGetTop(C4Object *obj)       { return obj->Shape.y; }
+static long FnGetRight(C4Object *obj)     { return static_cast<int32_t>(int64_t(obj->Shape.x) + obj->Shape.Wdt); }
+static long FnGetBottom(C4Object *obj)    { return static_cast<int32_t>(int64_t(obj->Shape.y) + obj->Shape.Hgt); }
+static long FnGetObjWidth(C4Object *obj)  { return obj->Shape.Wdt; }
+static long FnGetObjHeight(C4Object *obj) { return obj->Shape.Hgt; }
+
+static C4ValueArray *RectToArray(const C4Rect &rect)
+{
+	auto *array = new C4ValueArray(4);
+	array->SetItem(0, C4VInt(rect.x));
+	array->SetItem(1, C4VInt(rect.y));
+	array->SetItem(2, C4VInt(rect.Wdt));
+	array->SetItem(3, C4VInt(rect.Hgt));
+	return array;
+}
+
+static C4ValueArray *FnGetShape(C4Object *obj)
+{
+	return RectToArray(obj->Shape);
+}
+
+static C4ValueArray *FnGetEntranceRectangle(C4PropList *context)
+{
+	if (!context || !context->GetDef())
+		throw NeedNonGlobalContext("GetEntranceRectangle");
+	return RectToArray(context->GetDef()->Entrance);
+}
+
 static C4Value FnGetDefCoreVal(C4PropList * _this, C4String * strEntry, C4String * strSection, int iEntryNr)
 {
 	if (!_this || !_this->GetDef())
@@ -2898,6 +2928,14 @@ void InitGameFunctionMap(C4AulScriptEngine *pEngine)
 	F(GetPlrKnowledge);
 	F(GetBaseMaterial);
 	F(GetBaseProduction);
+	F(GetLeft);
+	F(GetTop);
+	F(GetRight);
+	F(GetBottom);
+	F(GetObjWidth);
+	F(GetObjHeight);
+	F(GetShape);
+	F(GetEntranceRectangle);
 	F(GetDefCoreVal);
 	F(GetObjectVal);
 	F(GetObjectInfoCoreVal);

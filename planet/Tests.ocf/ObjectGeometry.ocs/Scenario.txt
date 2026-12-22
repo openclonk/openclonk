@@ -1,0 +1,6 @@
+[Head]
+Title=Object geometry
+NoInitialize=1
+
+[Definitions]
+Definition1=Objects.ocd
