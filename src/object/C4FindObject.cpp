@@ -27,6 +27,24 @@
 
 #include <algorithm>
 
+namespace
+{
+class C4FindObjectPathFree final : public C4FindObject
+{
+public:
+	explicit C4FindObjectPathFree(const C4Value &target) : target(target) {}
+
+private:
+	// Other predicates can move or remove the target during traversal.
+	C4Value target;
+	bool Check(C4Object *obj) override
+	{
+		auto *to = target.getObj();
+		return to && PathFree(obj->GetX(), obj->GetY(), to->GetX(), to->GetY());
+	}
+};
+}
+
 // *** C4FindObject
 
 C4FindObject::~C4FindObject() = default;
@@ -185,6 +203,9 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 		// Don't copy, it should be safe
 		return std::make_unique<C4FindObjectAction>(pStr->GetCStr());
 	}
+
+	case C4FO_PathFree:
+		return std::make_unique<C4FindObjectPathFree>(Data[1]);
 
 	case C4FO_Func:
 	{

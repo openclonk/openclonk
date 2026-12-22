@@ -76,8 +76,6 @@ func Initialize()
 		Check(ObjectCount(Find_ID(Rock), Find_Distance(7, 2, 2), Find_InRect(w - 4, 0, 8, 5)) == 2, "intersection");
 		c->RemoveObject();
 	}
-	a->RemoveObject();
-	b->RemoveObject();
 
 	if (wx || wy)
 	{
@@ -95,6 +93,17 @@ func Initialize()
 	DrawMaterialQuad("Earth", 0, 30, 12, 30, 12, 50, 0, 50);
 	if (wx) Check(GBackSolid(w + 4, 40), "terrain read");
 	Check(!PathFree(w - 4, 40, 15, 40) == wx, "horizontal trace");
+	// The native predicate traces from the candidate to the live target.
+	a->SetPosition(w - 4, 40);
+	b->SetPosition(15, 40);
+	var path = b->Find_PathFree();
+	Check(!FindObject(Find_ID(Rock), Find_Exclude(b), path) == wx, "wrapped path filter");
+	Check(ObjectCount(Find_ID(Rock), Find_PathFree(b)) == ObjectCount(Find_ID(Rock), Find_Func("Find_PathFreeCheck", b)), "explicit path target");
+	b->SetPosition(w - 6, 40);
+	Check(FindObject(Find_ID(Rock), Find_Exclude(b), path) == a, "moved path target");
+	b->RemoveObject();
+	Check(!FindObject(Find_ID(Rock), path), "removed path target");
+	a->RemoveObject();
 	DigFree(w + 4, 40, 3);
 	Check(GBackSolid(4, 40) != wx, "terrain edit");
 

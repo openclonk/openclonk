@@ -239,9 +239,11 @@ global func Find_PathFree(object to_obj)
 {
 	if (!to_obj)
 		to_obj = this;
-	return [C4FO_Func, "Find_PathFreeCheck", to_obj];
+	return [C4FO_PathFree, to_obj];
 }
 
+// Retained for explicit Find_Func calls and old criteria. Override Find_PathFree
+// to customize the native search (e.g. Fight for Gidl includes stone doors).
 global func Find_PathFreeCheck(object to_obj)
 {
 	return PathFree(GetX(), GetY(), to_obj->GetX(), to_obj->GetY());

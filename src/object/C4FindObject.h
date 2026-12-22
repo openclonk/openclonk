@@ -50,6 +50,7 @@ enum C4FindObjectCondID
 	C4FO_Property      = 23,
 	C4FO_AnyLayer      = 24,
 	C4FO_Cone          = 25,
+	C4FO_PathFree      = 26,
 	// last C4FO must be smaller than C4SO_First.
 };
 
