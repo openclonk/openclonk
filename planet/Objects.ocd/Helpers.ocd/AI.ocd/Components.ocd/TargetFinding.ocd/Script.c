@@ -6,13 +6,22 @@
 */
 
 
+// Unowned attackers can target any player.
+private func GetTargetHostilityCriteria(int owner)
+{
+	if (owner == NO_OWNER)
+		return Find_Not(Find_Owner(NO_OWNER));
+	return Find_Hostile(owner);
+}
+
 public func FindTarget(effect fx)
 {
-	// Consider hostile clonks, or all clonks if the AI does not have an owner.
-	var hostile_criteria = Find_Hostile(fx.Target->GetOwner());
-	if (fx.Target->GetOwner() == NO_OWNER)
-		hostile_criteria = Find_Not(Find_Owner(fx.Target->GetOwner()));
-	for (var target in fx.Target->FindObjects(Find_InRect(fx.guard_range.x - fx.Target->GetX(), fx.guard_range.y - fx.Target->GetY(), fx.guard_range.wdt, fx.guard_range.hgt), Find_OCF(OCF_CrewMember), hostile_criteria, Find_NoContainer(), Sort_Random()))
+	var hostile_criteria = GetTargetHostilityCriteria(fx.Target->GetOwner());
+	// Defense guards can cover the entire landscape. Reject non-crew and
+	// allies before checking coordinates, keeping the same sector bounds.
+	var range = fx.guard_range;
+	var area = Find_InRect(range.x - fx.Target->GetX(), range.y - fx.Target->GetY(), range.wdt, range.hgt);
+	for (var target in fx.Target->FindObjects(Find_OCF(OCF_CrewMember), hostile_criteria, Find_NoContainer(), area, Sort_Random()))
 		if (fx.ranged || PathFree(fx.Target->GetX(), fx.Target->GetY(), target->GetX(), target->GetY()))
 			if (this->HasWeaponForTarget(fx, target))
 				return target;
@@ -22,12 +31,9 @@ public func FindTarget(effect fx)
 
 public func FindEmergencyTarget(effect fx)
 {
-	// Consider hostile clonks, or all clonks if the AI does not have an owner.
-	var hostile_criteria = Find_Hostile(fx.Target->GetOwner());
-	if (fx.Target->GetOwner() == NO_OWNER)
-		hostile_criteria = Find_Not(Find_Owner(fx.Target->GetOwner()));
+	var hostile_criteria = GetTargetHostilityCriteria(fx.Target->GetOwner());
 	// Search nearest enemy clonk in area even if not in guard range, used e.g. when outside guard range (AI fell down) and being attacked.
-	for (var target in fx.Target->FindObjects(Find_Distance(200), Find_OCF(OCF_CrewMember), hostile_criteria, Find_NoContainer(), Sort_Distance()))
+	for (var target in fx.Target->FindObjects(Find_OCF(OCF_CrewMember), hostile_criteria, Find_NoContainer(), Find_Distance(200), Sort_Distance()))
 		if (PathFree(fx.Target->GetX(), fx.Target->GetY(), target->GetX(), target->GetY()))
 			if (this->HasWeaponForTarget(fx, target))
 				return target;
