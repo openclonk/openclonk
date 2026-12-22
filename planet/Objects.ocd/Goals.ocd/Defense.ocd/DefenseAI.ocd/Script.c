@@ -115,11 +115,16 @@ public func ExecuteBomber(effect fx)
 		fx.weapon->Explode(fx.weapon->GetExplosionStrength());
 		fx.Target->Kill();
 	}
-	else
+	else if (!fx.Target->GetCommand() || !Random(10))
 	{
-		// Not in range. Walk there.
-		if (!fx.Target->GetCommand() || !Random(10))
-			fx.Target->SetCommand("MoveTo", fx.target);
+		// MoveTo resolves its target to coordinates and may add waypoints.
+		// Keep those while the destination is unchanged. The engine rechecks the path.
+		var x = fx.target->GetX(), y = fx.target->GetY();
+		if (fx.Target->GetCommand() == "MoveTo" && fx.bomber_x == x && fx.bomber_y == y)
+			return true;
+		fx.Target->SetCommand("MoveTo", fx.target);
+		fx.bomber_x = x;
+		fx.bomber_y = y;
 	}
 	return true;
 }
