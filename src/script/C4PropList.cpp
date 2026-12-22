@@ -33,14 +33,20 @@ int32_t C4PropListNumbered::EnumerationIndex = 0;
 
 void C4PropList::AddRef(C4Value *pRef)
 {
-	assert(Refs.count(pRef) == 0);
-	Refs.insert(pRef);
+	if (Refs.size() >= C4Value::MaxRefIndex) throw std::length_error("Too many references to proplist");
+	Refs.push_back(pRef);
+	pRef->RefIndex = static_cast<uint32_t>(Refs.size() - 1);
 }
 
-void C4PropList::DelRef(C4Value * pRef)
+void C4PropList::DelRef(C4Value *pRef, uint32_t index)
 {
-	[[maybe_unused]] auto erased = Refs.erase(pRef);
-	assert(erased == 1);
+	assert(index < Refs.size() && Refs[index] == pRef);
+	if (index != Refs.size() - 1)
+	{
+		Refs[index] = Refs.back();
+		Refs[index]->RefIndex = index;
+	}
+	Refs.pop_back();
 	// Only pure script proplists are garbage collected here, host proplists
 	// like definitions and effects have their own memory management.
 	if (Refs.empty() && Delete()) delete this;
@@ -436,7 +442,7 @@ C4PropListStatic *C4PropList::FreezeAndMakeStaticRecursively(std::vector<C4Value
 		this_static = NewStatic(GetPrototype(), parent, key);
 		this_static->Properties.Swap(&Properties); // grab properties
 		this_static->Status = Status;
-		std::vector<C4Value *> pre_freeze_refs = Refs.ToVector(); // copy to avoid iterator validity headaches
+		std::vector<C4Value *> pre_freeze_refs = Refs; // copy to avoid iterator validity headaches
 		C4Value holder = C4VPropList(this); // add another reference to prevent premature deletion
 		for (C4Value * ref : pre_freeze_refs)
 			ref->SetPropList(this_static);

@@ -77,7 +77,7 @@ public:
 	C4Value() { Data = nullptr; }
 
 	C4Value(const C4Value &nValue) : Data(nValue.Data), Type(nValue.Type)
-	{ AddDataRef(); }
+	{ AddDataRef(Data, Type); }
 	C4Value(C4Value && nValue) noexcept;
 
 	explicit C4Value(bool data): Type(C4V_Bool)
@@ -91,23 +91,23 @@ public:
 	explicit C4Value(C4Object *pObj);
 	explicit C4Value(C4Effect *p);
 	explicit C4Value(C4String *pStr): Type(pStr ? C4V_String : C4V_Nil)
-	{ Data.Str = pStr; AddDataRef(); }
+	{ Data.Str = pStr; AddDataRef(Data, Type); }
 	explicit C4Value(const char * s): Type(s ? C4V_String : C4V_Nil)
-	{ Data.Str = s ? C4StringTable::Active().RegString(s) : nullptr; AddDataRef(); }
+	{ Data.Str = s ? C4StringTable::Active().RegString(s) : nullptr; AddDataRef(Data, Type); }
 	explicit C4Value(std::string s): Type(C4V_String)
-	{ Data.Str = C4StringTable::Active().RegString(std::move(s)); AddDataRef(); }
+	{ Data.Str = C4StringTable::Active().RegString(std::move(s)); AddDataRef(Data, Type); }
 	explicit C4Value(C4ValueArray *pArray): Type(pArray ? C4V_Array : C4V_Nil)
-	{ Data.Array = pArray; AddDataRef(); }
+	{ Data.Array = pArray; AddDataRef(Data, Type); }
 	explicit C4Value(C4AulFunc * pFn): Type(pFn ? C4V_Function : C4V_Nil)
-	{ Data.Fn = pFn; AddDataRef(); }
+	{ Data.Fn = pFn; AddDataRef(Data, Type); }
 	explicit C4Value(C4PropList *p): Type(p ? C4V_PropList : C4V_Nil)
-	{ Data.PropList = p; AddDataRef(); }
+	{ Data.PropList = p; AddDataRef(Data, Type); }
 	C4Value(C4ObjectPtr p): C4Value(p.operator C4Object *()) {}
 	template<typename T> C4Value(Nillable<T> v): C4Value(v.IsNil() ? C4Value() : C4Value(v.operator T())) {}
 
 	C4Value& operator = (const C4Value& nValue) { Set(nValue); return *this; }
 
-	~C4Value() { DelDataRef(Data, Type); }
+	~C4Value() { DelDataRef(Data, Type, RefIndex); }
 
 	// Checked getters
 	int32_t getInt() const { return CheckConversion(C4V_Int) ? Data.Int : 0; }
@@ -219,13 +219,24 @@ private:
 	// data
 	C4V_Data Data;
 
-	// data type
+	// RefIndex is the slot in Data.PropList->Refs for C4V_PropList values.
+#if UINTPTR_MAX == UINT32_MAX
+	// Share one word on 32-bit targets. Allow a sign bit for signed enum types.
+	static_assert(C4V_Player < 16);
+	static constexpr unsigned RefIndexBits = 27;
+	static constexpr uint32_t MaxRefIndex = (1u << RefIndexBits) - 1;
+	C4V_Type Type : 5 {C4V_Nil};
+	uint32_t RefIndex : RefIndexBits {0};
+#else
+	static constexpr uint32_t MaxRefIndex = UINT32_MAX;
 	C4V_Type Type{C4V_Nil};
+	uint32_t RefIndex{0};
+#endif
 
 	void Set(C4V_Data nData, C4V_Type nType);
 
-	void AddDataRef();
-	void DelDataRef(C4V_Data Data, C4V_Type Type);
+	void AddDataRef(C4V_Data data, C4V_Type type);
+	void DelDataRef(C4V_Data Data, C4V_Type Type, uint32_t index);
 
 	bool FnCnvObject() const;
 	bool FnCnvDef() const;
@@ -279,37 +290,37 @@ private:
 #include "script/C4PropList.h"
 #include "script/C4AulFunc.h"
 
-ALWAYS_INLINE void C4Value::AddDataRef()
+ALWAYS_INLINE void C4Value::AddDataRef(C4V_Data data, C4V_Type type)
 {
-	assert(Type < C4V_Any);
-	assert(Type != C4V_Nil || !Data);
-	switch (Type)
+	assert(type < C4V_Any);
+	assert(type != C4V_Nil || !data);
+	switch (type)
 	{
 	case C4V_PropList:
 #ifdef _DEBUG
-		assert(C4PropList::PropLists.Has(Data.PropList));
-		if (!Data.PropList->Status)
+		assert(C4PropList::PropLists.Has(data.PropList));
+		if (!data.PropList->Status)
 		{
-			LogDeletedObjectWarning(Data.PropList);
+			LogDeletedObjectWarning(data.PropList);
 		}
 #endif
-		Data.PropList->AddRef(this);
+		data.PropList->AddRef(this);
 		break;
-	case C4V_String: Data.Str->IncRef(); break;
-	case C4V_Array: Data.Array->IncRef(); break;
-	case C4V_Function: Data.Fn->IncRef(); break;
+	case C4V_String: data.Str->IncRef(); break;
+	case C4V_Array: data.Array->IncRef(); break;
+	case C4V_Function: data.Fn->IncRef(); break;
 	default: break;
 	}
 }
 
-ALWAYS_INLINE void C4Value::DelDataRef(C4V_Data Data, C4V_Type Type)
+ALWAYS_INLINE void C4Value::DelDataRef(C4V_Data Data, C4V_Type Type, uint32_t index)
 {
 	assert(Type < C4V_Any);
 	assert(Type != C4V_Nil || !Data);
 	// clean up
 	switch (Type)
 	{
-	case C4V_PropList: Data.PropList->DelRef(this); break;
+	case C4V_PropList: Data.PropList->DelRef(this, index); break;
 	case C4V_String: Data.Str->DecRef(); break;
 	case C4V_Array: Data.Array->DecRef(); break;
 	case C4V_Function: Data.Fn->DecRef(); break;
@@ -319,19 +330,20 @@ ALWAYS_INLINE void C4Value::DelDataRef(C4V_Data Data, C4V_Type Type)
 
 ALWAYS_INLINE void C4Value::Set(C4V_Data nData, C4V_Type nType)
 {
-	// Do not add this to the same linked list twice.
-	if (Data == nData && Type >= C4V_FirstPointer) return;
+	// Do not register this value twice with the same proplist.
+	if (nType >= C4V_FirstPointer && Type == nType && Data == nData) return;
 
 	C4V_Data oData = Data;
 	C4V_Type oType = Type;
+	// Registering the new value may overwrite our slot before we release the old one.
+	uint32_t oldIndex = RefIndex;
 
-	// change
+	// Register first so a failed allocation leaves the old reference intact.
+	if (!nData && !IsNullableType(nType)) nType = C4V_Nil;
+	AddDataRef(nData, nType);
 	Data = nData;
-	Type = nData || IsNullableType(nType) ? nType : C4V_Nil;
-
-	// hold new data & clean up old
-	AddDataRef();
-	DelDataRef(oData, oType);
+	Type = nType;
+	DelDataRef(oData, oType, oldIndex);
 }
 
 ALWAYS_INLINE void C4Value::Set0()
@@ -344,7 +356,7 @@ ALWAYS_INLINE void C4Value::Set0()
 	Type = C4V_Nil;
 
 	// clean up (save even if Data was 0 before)
-	DelDataRef(oData, oType);
+	DelDataRef(oData, oType, RefIndex);
 }
 
 ALWAYS_INLINE C4Value::C4Value(C4Value && nValue) noexcept:
@@ -352,8 +364,9 @@ ALWAYS_INLINE C4Value::C4Value(C4Value && nValue) noexcept:
 {
 	if (Type == C4V_PropList)
 	{
-		Data.PropList->AddRef(this);
-		Data.PropList->DelRef(&nValue);
+		RefIndex = nValue.RefIndex;
+		assert(Data.PropList->Refs[RefIndex] == &nValue);
+		Data.PropList->Refs[RefIndex] = this;
 	}
 	nValue.Type = C4V_Nil; nValue.Data = nullptr;
 }

@@ -18,6 +18,8 @@
 
 #include <gtest/gtest.h>
 
+static_assert(sizeof(C4Value) == 2 * sizeof(void *));
+
 TEST(C4ValueTest, SanityTests)
 {
 	const int a = 123456;
@@ -31,6 +33,63 @@ TEST(C4ValueTest, SanityTests)
 	EXPECT_FALSE(C4Value(0));
 	EXPECT_TRUE(C4Value(true));
 	EXPECT_FALSE(C4Value(false));
+}
+
+TEST(C4ValueTest, EqualPayloadDoesNotPreventTypeChange)
+{
+	C4Value value;
+	value.SetObjectEnum(42);
+	value.SetInt(42);
+	EXPECT_TRUE(value.IsIdenticalTo(C4VInt(42)));
+}
+
+TEST(C4ValueTest, PropListReferencesSurviveRelocationAndReassignment)
+{
+	C4StringTable strings;
+	struct Host : C4PropList
+	{
+		using C4PropList::ClearRefs;
+	};
+	Host first;
+	std::vector<C4Value> values;
+	{
+		Host second;
+		for (int i = 0; i < 100; ++i)
+			values.emplace_back(static_cast<C4PropList *>(&first));
+
+		// Remove non-tail entries, then reassign some of the relocated entries.
+		for (int i = 0; i < 100; i += 2)
+			values[i].SetPropList(&second);
+		for (int i = 99; i >= 0; i -= 3)
+			values[i].Set0();
+		const auto &alias = values[1];
+		values[1] = alias;
+		EXPECT_EQ(&first, values[1].getPropList());
+		C4Value moved(std::move(values[1]));
+		EXPECT_EQ(C4VNull, values[1]);
+		EXPECT_EQ(&first, moved.getPropList());
+		values[1] = moved;
+		first.ClearRefs();
+		EXPECT_EQ(C4VNull, moved);
+		for (int i = 0; i < 100; ++i)
+			EXPECT_EQ(i % 2 == 0 && i % 3 != 0 ? &second : nullptr, values[i].getPropList());
+	}
+	for (const auto &value : values)
+		EXPECT_EQ(C4VNull, value);
+}
+
+TEST(C4ValueTest, ReplaceArrayWithItsOnlyPropListReference)
+{
+	C4StringTable strings;
+	const auto before = C4PropListScript::GetInstanceCount();
+	C4Value value(new C4ValueArray(1));
+	value.getArray()->SetItem(0, C4Value(C4PropList::New()));
+	// Destroying the array removes the old slot and moves the new reference into it.
+	value = value.getArray()->GetItem(0);
+	EXPECT_EQ(C4V_PropList, value.GetType());
+	EXPECT_EQ(before + 1, C4PropListScript::GetInstanceCount());
+	value.Set0();
+	EXPECT_EQ(before, C4PropListScript::GetInstanceCount());
 }
 
 TEST(C4ValueTest, ToJSON)
