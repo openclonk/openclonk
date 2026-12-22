@@ -213,7 +213,24 @@ bool C4ObjectList::Add(C4Object *new_obj, SortType sort_type, C4ObjectList *sort
 		if (is_sorted)
 		{
 			// Sort by master list?
-			if (sorted_list)
+			if (auto *objects = dynamic_cast<C4GameObjects *>(sorted_list))
+			{
+				assert(objects->GetLink(new_obj));
+				// Sector and shape lists are subsequences of the main list. Only
+				// inspect the destination, skipping the same links as the merge below.
+				previous = nullptr;
+				if (First)
+				{
+					objects->EnsureObjectOrder();
+					for (auto *link = First; link; link = link->Next)
+					{
+						if (!link->Obj->Status || link->Obj->Unsorted) continue;
+						if (link->Obj->ObjectListOrder > new_obj->ObjectListOrder) break;
+						previous = link;
+					}
+				}
+			}
+			else if (sorted_list)
 			{
 				previous = nullptr;
 				current = First;

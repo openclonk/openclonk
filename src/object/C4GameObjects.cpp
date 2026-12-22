@@ -281,16 +281,26 @@ void C4GameObjects::UpdateDefinition(C4Object *obj)
 	if (def) AddToIndex(definitions[def], obj->mainLink, sector, number, &C4Object::indexedDef);
 }
 
+// Leave the cached order valid when there is room between the two neighbours.
+static bool AssignObjectOrder(C4Object *obj, const C4ObjectLink *prev, const C4ObjectLink *next)
+{
+	const uint32_t lower = prev ? prev->Obj->ObjectListOrder : 0;
+	const uint32_t upper = next ? next->Obj->ObjectListOrder : UINT32_MAX;
+	if (upper - lower <= 1) return false;
+	obj->ObjectListOrder = lower + (upper - lower) / 2;
+	return true;
+}
+
 void C4GameObjects::InsertLink(C4ObjectLink *link, C4ObjectLink *after)
 {
-	ObjectOrderValid = false;
+	ObjectOrderValid = ObjectOrderValid && AssignObjectOrder(link->Obj, after, after ? after->Next : First);
 	C4NotifyingObjectList::InsertLink(link, after);
 	IndexLink(link);
 }
 
 void C4GameObjects::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before)
 {
-	ObjectOrderValid = false;
+	ObjectOrderValid = ObjectOrderValid && AssignObjectOrder(link->Obj, before ? before->Prev : Last, before);
 	C4NotifyingObjectList::InsertLinkBefore(link, before);
 	IndexLink(link);
 }
@@ -501,6 +511,7 @@ void C4GameObjects::UpdateSolidMasks()
 void C4GameObjects::DeleteObjects(bool delete_inactive_objects)
 {
 	C4ObjectList::DeleteObjects();
+	ObjectOrderValid = false;
 	Sectors.ClearObjects();
 	owners.clear();
 	crew = {};
@@ -516,7 +527,6 @@ void C4GameObjects::DeleteObjects(bool delete_inactive_objects)
 void C4GameObjects::Clear(bool clear_inactive_objects)
 {
 	DeleteObjects(clear_inactive_objects);
-	ObjectOrderValid = false;
 	if (clear_inactive_objects)
 	{
 		InactiveObjects.Clear();
@@ -711,15 +721,21 @@ void C4GameObjects::UpdatePosResort(C4Object *object)
 	IndexSector(object, Sectors.SectorAt(object->old_x, object->old_y));
 }
 
-// Inventory order can change independently of the main list. Share one lazy
-// numbering across container searches. Removal preserves relative order,
-// while inserts (including re-sorts) and post-load repairs invalidate it.
+// Sector inserts and container searches share these ranks. Removals leave
+// them valid. Rebuild lazily after a gap fills up or load repairs reorder links.
 void C4GameObjects::EnsureObjectOrder()
 {
 	if (ObjectOrderValid) return;
+	// Include deleted objects that are still linked until the next cleanup.
+	uint32_t count = 0;
+	for (auto *link = First; link; link = link->Next) ++count;
+	const uint32_t step = UINT32_MAX / (count + 1);
 	uint32_t order = 0;
-	for (C4Object *obj : *this)
-		obj->ObjectListOrder = order++;
+	for (auto *link = First; link; link = link->Next)
+	{
+		order += step;
+		link->Obj->ObjectListOrder = order;
+	}
 	ObjectOrderValid = true;
 }
 
