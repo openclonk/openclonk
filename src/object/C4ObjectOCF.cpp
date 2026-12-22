@@ -23,8 +23,10 @@
 
 #include "control/C4Record.h"
 #include "game/C4Physics.h"
+#include "game/C4Game.h"
 #include "landscape/C4Landscape.h"
 #include "object/C4Def.h"
+#include "object/C4GameObjects.h"
 
 
 void C4Object::SetOCF()
@@ -110,6 +112,8 @@ void C4Object::SetOCF()
 	// OCF_Container
 	if ((Def->GrabPutGet & C4D_Grab_Put) || (Def->GrabPutGet & C4D_Grab_Get) || (OCF & OCF_Entrance))
 		OCF|=OCF_Container;
+	if ((dwOCFOld ^ OCF) & OCF_CrewMember)
+		C4Game::Active().Objects.UpdateCrew(this);
 	if (DEBUGREC_OCF && C4Config::Active().General.DebugRec)
 	{
 		C4RCOCF rc = { dwOCFOld, OCF, false };

@@ -1014,6 +1014,7 @@ void C4Object::CompileFunc(StdCompiler *pComp, C4ValueNumbers * numbers)
 void C4Object::Denumerate(C4ValueNumbers * numbers)
 {
 	C4PropList::Denumerate(numbers);
+	C4Game::Active().Objects.UpdateDefinition(this);
 	// Standard enumerated pointers
 	Contained.DenumeratePointers();
 	Action.Target.DenumeratePointers();
@@ -1042,7 +1043,7 @@ void C4Object::Denumerate(C4ValueNumbers * numbers)
 bool C4Object::ValidateOwner()
 {
 	// Check owner and controller
-	if (!ValidPlr(Owner)) Owner=NO_OWNER;
+	if (!ValidPlr(Owner)) C4Game::Active().Objects.ChangeOwner(this, NO_OWNER);
 	if (!ValidPlr(Controller)) Controller=NO_OWNER;
 	// Color is not reset any more, because many scripts change colors to non-owner-colors these days
 	// Additionally, player colors are now guarantueed to remain the same in savegame resumes
@@ -1148,7 +1149,7 @@ bool C4Object::SetOwner(int32_t iOwner)
 	if (Owner == iOwner) return true;
 	// set new owner
 	int32_t iOldOwner=Owner;
-	Owner=iOwner;
+	C4Game::Active().Objects.ChangeOwner(this, iOwner);
 	// this automatically updates controller
 	Controller = Owner;
 	// script callback
@@ -1330,6 +1331,7 @@ void C4Object::SetPropertyByS(C4String * k, const C4Value & to)
 		}
 	}
 	C4PropListNumbered::SetPropertyByS(k, to);
+	if (k == &C4StringTable::Active().P[P_Prototype]) C4Game::Active().Objects.UpdateDefinition(this);
 }
 
 void C4Object::ResetProperty(C4String * k)
@@ -1343,7 +1345,8 @@ void C4Object::ResetProperty(C4String * k)
 				return;
 		}
 	}
-	return C4PropListNumbered::ResetProperty(k);
+	C4PropListNumbered::ResetProperty(k);
+	if (k == &C4StringTable::Active().P[P_Prototype]) C4Game::Active().Objects.UpdateDefinition(this);
 }
 
 bool C4Object::GetPropertyByS(const C4String *k, C4Value *pResult) const

@@ -2775,6 +2775,7 @@ bool C4Game::ReloadDef(C4ID id)
 		// safety: If a removed def is being profiled, profiling must stop
 		C4AulProfiler::Abort();
 		// Kill def
+		Objects.RemoveDefinition(def);
 		Definitions.Remove(def);
 		// Log
 		Log("Reloading failure. All objects of this type removed.");

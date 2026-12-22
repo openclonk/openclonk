@@ -274,17 +274,49 @@ std::unique_ptr<C4FindObject> C4FindObject::CreateByValue(const C4Value &DataVal
 	return nullptr;
 }
 
+// Callers that cannot run script do not need an iterator registered for
+// object removal. Keep the same traversal order for ties and random sorting.
+template<typename Visit>
+static void VisitObjects(const C4ObjectList &list, bool mayModify, Visit visit)
+{
+	if (mayModify)
+	{
+		for (C4Object *obj : list)
+			if (!visit(obj)) break;
+	}
+	else
+	{
+		for (const auto *link = list.First; link; link = link->Next)
+			if (!visit(link->Obj)) break;
+	}
+}
+
 // Only narrow a global scan. Sector searches have their own traversal order.
 // Returning false from visit stops the search at the first accepted match.
 template<typename Visit>
-void C4FindObject::ForEachMatch(const C4ObjectList &objs, bool ordered, Visit visit)
+void C4FindObject::ForEachMatch(const C4ObjectList &objs, bool ordered, bool compareDuringVisit, Visit visit)
 {
 	auto *container = GetContainer();
 	if (!container || &objs != &C4Game::Active().Objects)
 	{
-		for (C4Object *obj : objs)
-			if (obj->Status && Check(obj) && !visit(obj))
-				break;
+		// Find can invoke a comparator during traversal. Only use the
+		// untracked path for comparators known to be free of callbacks.
+		const bool safeSort = !compareDuringVisit || !pSort || dynamic_cast<C4SortObjectRandom *>(pSort.get())
+		                             || dynamic_cast<C4SortObjectDistance *>(pSort.get());
+		const bool mayModify = !safeSort || CallsScript();
+		auto &objects = C4Game::Active().Objects;
+		const auto *lists = !mayModify && &objs == &objects ? objects.GetSearchLists(RequiredOwner(), RequiredDefinition(), RequiresCrew()) : nullptr;
+		if (lists)
+		{
+			for (auto *obj : lists->global)
+				if (obj->Status && Check(obj) && !visit(obj)) break;
+			return;
+		}
+		VisitObjects(objs, mayModify, [&](C4Object *obj)
+		{
+			if (obj->Status && Check(obj)) return visit(obj);
+			return true;
+		});
 		return;
 	}
 
@@ -336,7 +368,7 @@ int32_t C4FindObject::Count(const C4ObjectList &Objs)
 	if (IsImpossible()) return 0;
 	if (IsEnsured()) return Objs.ObjectCount();
 	int32_t count = 0;
-	ForEachMatch(Objs, false, [&](C4Object *) { ++count; return true; });
+	ForEachMatch(Objs, false, false, [&](C4Object *) { ++count; return true; });
 	return count;
 }
 
@@ -344,7 +376,7 @@ C4Object *C4FindObject::Find(const C4ObjectList &Objs)
 {
 	if (IsImpossible()) return nullptr;
 	C4Value best;
-	ForEachMatch(Objs, true, [&](C4Object *obj)
+	ForEachMatch(Objs, true, true, [&](C4Object *obj)
 	{
 		// Both Check and Compare can remove the object.
 		if (!obj->Status) return true;
@@ -366,7 +398,7 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs)
 	if (IsImpossible()) return new C4ValueArray();
 	auto result = std::make_unique<C4ValueArray>(32);
 	int32_t size = 0;
-	ForEachMatch(Objs, true, [&](C4Object *obj)
+	ForEachMatch(Objs, true, false, [&](C4Object *obj)
 	{
 		if (size >= result->GetSize())
 			result->SetSize(size * 2);
@@ -377,6 +409,37 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs)
 	CheckObjectStatus(result.get());
 	if (pSort) pSort->SortObjects(result.get());
 	return result.release();
+}
+
+// Never walk more occupied sectors than the search area covers. Shape
+// searches have their own ordering and deduplication and do not use this.
+template<typename Visit>
+static bool VisitIndexedArea(const C4LArea &area, const C4GameObjects::SearchLists *lists, Visit visit)
+{
+	if (!lists) return false;
+	const auto width = area.xL - area.pFirst->x + 1 - (area.gapX.end - area.gapX.first);
+	const auto height = area.yL - area.pFirst->y + 1 - (area.gapY.end - area.gapY.first);
+	auto &grid = C4Game::Active().Objects.Sectors;
+	if (area.pFirst == &grid.SectorOut || lists->sectors.size() > uint64_t(width) * height)
+	{
+		// A small area can still contain many unrelated objects. Look up
+		// only its sectors, in the same order as the ordinary traversal.
+		for (auto *sector = area.First(); sector; sector = area.Next(sector))
+		{
+			const int number = sector == &grid.SectorOut ? grid.Size : sector->y * grid.Wdt + sector->x;
+			auto it = lists->sectors.find(number);
+			if (it != lists->sectors.end())
+				for (auto *obj : it->second) visit(obj);
+		}
+		return true;
+	}
+	for (const auto &[number, bucket] : lists->sectors)
+	{
+		auto *sector = number == grid.Size ? &grid.SectorOut : &grid.Sectors[number];
+		if (!area.Contains(sector)) continue;
+		for (auto *obj : bucket) visit(obj);
+	}
+	return true;
 }
 
 int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
@@ -417,6 +480,12 @@ int32_t C4FindObject::Count(const C4ObjectList &Objs, const C4LSectors &Sct)
 		// Count objects per area
 		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
 		int32_t iCount = 0;
+		if (!CallsScript())
+		{
+			auto *lists = C4Game::Active().Objects.GetSearchLists(RequiredOwner(), RequiredDefinition(), RequiresCrew());
+			if (VisitIndexedArea(Area, lists, [&](C4Object *obj) { if (obj->Status && Check(obj)) ++iCount; }))
+				return iCount;
+		}
 		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
 			iCount += Count(*pLst);
 		return iCount;
@@ -518,17 +587,22 @@ C4ValueArray *C4FindObject::FindMany(const C4ObjectList &Objs, const C4LSectors 
 		pArray = new C4ValueArray(32); iSize = 0;
 		// Search
 		C4LArea Area(&C4Game::Active().Objects.Sectors, *pBounds); C4LSector *pSct;
-		for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
-			for (C4Object *obj : *pLst)
-				if (obj->Status)
-					if (Check(obj))
-					{
-						// Grow the array, if neccessary
-						if (iSize >= pArray->GetSize())
-							pArray->SetSize(iSize * 2);
-						// Add object
-						(*pArray)[iSize++] = C4VObj(obj);
-					}
+		// Sorting happens after collection, so only predicates can mutate the list.
+		const bool mayModify = CallsScript();
+		auto collect = [&](C4Object *obj)
+		{
+			if (obj->Status && Check(obj))
+			{
+				if (iSize >= pArray->GetSize())
+					pArray->SetSize(iSize * 2);
+				(*pArray)[iSize++] = C4VObj(obj);
+			}
+			return true;
+		};
+		const auto *lists = mayModify ? nullptr : C4Game::Active().Objects.GetSearchLists(RequiredOwner(), RequiredDefinition(), RequiresCrew());
+		if (!VisitIndexedArea(Area, lists, collect))
+			for (C4ObjectList *pLst=Area.FirstObjects(&pSct); pLst; pLst=Area.NextObjects(pLst, &pSct))
+				VisitObjects(*pLst, mayModify, collect);
 	}
 	// Shrink array
 	pArray->SetSize(iSize);
@@ -601,6 +675,28 @@ C4FindObjectAnd::C4FindObjectAnd(std::vector<std::unique_ptr<C4FindObject>> cond
 			// the objects will be filtered out later
 		}
 	}
+}
+
+const C4Def *C4FindObjectAnd::RequiredDefinition() const
+{
+	for (const auto &cond : ppConds)
+		if (auto *def = cond->RequiredDefinition()) return def;
+	return nullptr;
+}
+
+bool C4FindObjectAnd::RequiresCrew() const
+{
+	for (const auto &cond : ppConds)
+		if (cond->RequiresCrew()) return true;
+	return false;
+}
+
+int32_t C4FindObjectAnd::RequiredOwner() const
+{
+	// A mandatory owner can be nested in an AND, never infer one through OR or NOT.
+	for (const auto &cond : ppConds)
+		if (auto owner = cond->RequiredOwner(); owner >= 0) return owner;
+	return -1;
 }
 
 C4Object *C4FindObjectAnd::GetContainer() const
@@ -699,6 +795,11 @@ bool C4FindObjectExclude::Check(C4Object *pObj)
 	return pObj != pExclude;
 }
 
+const C4Def *C4FindObjectDef::RequiredDefinition() const
+{
+	return dynamic_cast<const C4Def *>(def);
+}
+
 bool C4FindObjectDef::Check(C4Object *pObj)
 {
 	return pObj->GetPrototype() == def;
@@ -762,6 +863,12 @@ bool C4FindObjectCone::Check(C4Object *pObj)
 		Inside(obj_angle - 360 * prec_angle, cone_angle - cone_width, cone_angle + cone_width) ||
 		Inside(obj_angle + 360 * prec_angle, cone_angle - cone_width, cone_angle + cone_width);
 	return in_circle && in_cone;
+}
+
+bool C4FindObjectOCF::RequiresCrew() const
+{
+	// Combined OCF masks match any bit, so crew is only mandatory on its own.
+	return ocf == OCF_CrewMember;
 }
 
 bool C4FindObjectOCF::Check(C4Object *pObj)

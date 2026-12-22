@@ -32,6 +32,9 @@
 #include "player/C4PlayerList.h"
 #include "script/C4Effect.h"
 
+#include <algorithm>
+#include <functional>
+
 C4GameObjects::C4GameObjects()
 {
 	Default();
@@ -45,6 +48,10 @@ C4GameObjects::~C4GameObjects()
 void C4GameObjects::Default()
 {
 	Sectors.Clear();
+	owners.clear();
+	crew = {};
+	crewByOwner.clear();
+	definitions.clear();
 	LastUsedMarker = 0;
 	ObjectOrderValid = false;
 	ForeObjects.Default();
@@ -56,16 +63,236 @@ void C4GameObjects::Init(int32_t width, int32_t height)
 	Sectors.Init(width, height);
 }
 
+static bool IsCrew(const C4Object *obj)
+{
+	return (obj->OCF & OCF_CrewMember) != 0;
+}
+
+static int32_t CrewOwner(const C4Object *obj)
+{
+	return IsCrew(obj) ? obj->Owner : NO_OWNER;
+}
+
+// Mirror the actual list order, including temporarily unsorted objects.
+template<typename Items, typename Key>
+static void InsertIndexed(Items &items, const C4ObjectLink *link, Key key)
+{
+	auto *obj = link->Obj;
+	if (items.empty() || !link->Next)
+	{
+		items.push_back(obj);
+		return;
+	}
+	// Same-definition spawns usually precede the first matching object.
+	if (!link->Prev || link->Next->Obj == items.front())
+	{
+		items.insert(items.begin(), obj);
+		return;
+	}
+	auto *prev = link->Prev;
+	while (prev && std::invoke(key, prev->Obj) != std::invoke(key, obj)) prev = prev->Prev;
+	auto pos = items.begin();
+	if (prev)
+	{
+		auto it = std::find(items.rbegin(), items.rend(), prev->Obj);
+		assert(it != items.rend());
+		pos = it.base();
+	}
+	items.insert(pos, obj);
+}
+
+template<typename Items>
+static void EraseIndexed(Items &items, C4Object *obj)
+{
+	auto pos = std::find(items.begin(), items.end(), obj);
+	assert(pos != items.end());
+	if (pos != items.end()) items.erase(pos);
+}
+
+// nullptr means no usable restriction. An absent key has zero candidates.
+// Prefer the smaller list, with a fixed tie break independent of filter order.
+const C4GameObjects::SearchLists *C4GameObjects::GetSearchLists(int32_t owner, const C4Def *definition, bool requireCrew) const
+{
+	static const SearchLists empty;
+	const SearchLists *lists = requireCrew ? &crew : nullptr;
+	if (owner >= 0)
+	{
+		const auto &byOwner = requireCrew ? crewByOwner : owners;
+		auto it = byOwner.find(owner);
+		if (it == byOwner.end()) return &empty;
+		lists = &it->second;
+	}
+	if (definition)
+	{
+		auto it = definitions.find(definition);
+		if (it == definitions.end()) return &empty;
+		if (!lists || it->second.global.size() < lists->global.size()) lists = &it->second;
+	}
+	return lists;
+}
+
+void C4GameObjects::IndexLink(C4ObjectLink *link)
+{
+	auto *obj = link->Obj;
+	obj->mainLink = link;
+	if (obj->Owner >= 0) InsertIndexed(owners[obj->Owner].global, link, &C4Object::Owner);
+	if (obj->indexedDef) InsertIndexed(definitions[obj->indexedDef].global, link, &C4Object::indexedDef);
+	if (IsCrew(obj))
+	{
+		InsertIndexed(crew.global, link, IsCrew);
+		if (obj->Owner >= 0) InsertIndexed(crewByOwner[obj->Owner].global, link, CrewOwner);
+	}
+}
+
+void C4GameObjects::RemoveLink(C4ObjectLink *link)
+{
+	auto *obj = link->Obj;
+	if (obj->Owner >= 0) EraseIndexed(owners.at(obj->Owner).global, obj);
+	if (obj->indexedDef) EraseIndexed(definitions.at(obj->indexedDef).global, obj);
+	if (IsCrew(obj))
+	{
+		EraseIndexed(crew.global, obj);
+		if (obj->Owner >= 0) EraseIndexed(crewByOwner.at(obj->Owner).global, obj);
+	}
+	obj->mainLink = nullptr;
+	C4NotifyingObjectList::RemoveLink(link);
+}
+
+// C4LArea visits rows in ascending order and SectorOut last.
+static int SectorNumber(const C4LSectors &grid, const C4LSector *sector)
+{
+	return sector == &grid.SectorOut ? grid.Size : sector->y * grid.Wdt + sector->x;
+}
+
+static void EraseSectorEntry(C4GameObjects::SearchLists &lists, int number, C4Object *obj)
+{
+	auto it = lists.sectors.find(number);
+	if (it == lists.sectors.end()) return;
+	EraseIndexed(it->second, obj);
+	if (it->second.empty()) lists.sectors.erase(it);
+}
+
+void C4GameObjects::IndexSector(C4Object *obj, C4LSector *sector)
+{
+	if (auto *link = sector->Objects.GetLink(obj))
+	{
+		const auto number = SectorNumber(Sectors, sector);
+		if (obj->Owner >= 0) InsertIndexed(owners[obj->Owner].sectors[number], link, &C4Object::Owner);
+		if (obj->indexedDef) InsertIndexed(definitions[obj->indexedDef].sectors[number], link, &C4Object::indexedDef);
+		if (IsCrew(obj))
+		{
+			InsertIndexed(crew.sectors[number], link, IsCrew);
+			if (obj->Owner >= 0) InsertIndexed(crewByOwner[obj->Owner].sectors[number], link, CrewOwner);
+		}
+	}
+}
+
+void C4GameObjects::UnindexSector(C4Object *obj, C4LSector *sector)
+{
+	const auto number = SectorNumber(Sectors, sector);
+	if (obj->Owner >= 0) EraseSectorEntry(owners.at(obj->Owner), number, obj);
+	if (obj->indexedDef) EraseSectorEntry(definitions.at(obj->indexedDef), number, obj);
+	if (IsCrew(obj))
+	{
+		EraseSectorEntry(crew, number, obj);
+		if (obj->Owner >= 0) EraseSectorEntry(crewByOwner.at(obj->Owner), number, obj);
+	}
+}
+
+static void RemoveFromIndex(C4GameObjects::SearchLists &lists, C4Object *obj, C4LSector *sector, int number)
+{
+	EraseIndexed(lists.global, obj);
+	if (sector) EraseSectorEntry(lists, number, obj);
+}
+
+template<typename Key>
+static void AddToIndex(C4GameObjects::SearchLists &lists, C4ObjectLink *mainLink, C4LSector *sector, int number, Key key)
+{
+	InsertIndexed(lists.global, mainLink, key);
+	if (sector)
+		if (auto *link = sector->Objects.GetLink(mainLink->Obj))
+			InsertIndexed(lists.sectors[number], link, key);
+}
+
+void C4GameObjects::UpdateCrew(C4Object *obj)
+{
+	if (!obj->mainLink) return;
+	auto *sector = obj->Area.IsNull() ? nullptr : Sectors.SectorAt(obj->old_x, obj->old_y);
+	const int number = sector ? SectorNumber(Sectors, sector) : 0;
+	if (IsCrew(obj))
+	{
+		AddToIndex(crew, obj->mainLink, sector, number, IsCrew);
+		if (obj->Owner >= 0) AddToIndex(crewByOwner[obj->Owner], obj->mainLink, sector, number, CrewOwner);
+	}
+	else
+	{
+		RemoveFromIndex(crew, obj, sector, number);
+		if (obj->Owner >= 0) RemoveFromIndex(crewByOwner.at(obj->Owner), obj, sector, number);
+	}
+}
+
+void C4GameObjects::ChangeOwner(C4Object *obj, int32_t owner)
+{
+	if (obj->Owner == owner) return;
+	if (!obj->mainLink)
+	{
+		obj->Owner = owner;
+		return;
+	}
+	auto *sector = obj->Area.IsNull() ? nullptr : Sectors.SectorAt(obj->old_x, obj->old_y);
+	const int number = sector ? SectorNumber(Sectors, sector) : 0;
+	if (obj->Owner >= 0)
+	{
+		RemoveFromIndex(owners.at(obj->Owner), obj, sector, number);
+		if (IsCrew(obj)) RemoveFromIndex(crewByOwner.at(obj->Owner), obj, sector, number);
+	}
+	obj->Owner = owner;
+	if (owner >= 0)
+	{
+		AddToIndex(owners[owner], obj->mainLink, sector, number, &C4Object::Owner);
+		if (IsCrew(obj)) AddToIndex(crewByOwner[owner], obj->mainLink, sector, number, CrewOwner);
+	}
+}
+
+void C4GameObjects::RemoveDefinition(const C4Def *definition)
+{
+	// Deleting a prototype clears C4Value references without invoking SetProperty.
+	for (auto *obj : *this)
+		if (obj->indexedDef == definition) obj->indexedDef = nullptr;
+	for (auto *obj : InactiveObjects)
+		if (obj->indexedDef == definition) obj->indexedDef = nullptr;
+	definitions.erase(definition);
+}
+
+void C4GameObjects::UpdateDefinition(C4Object *obj)
+{
+	// Find_ID compares the immediate prototype, not the inherited definition.
+	auto *def = dynamic_cast<C4Def *>(obj->GetPrototype());
+	if (obj->indexedDef == def) return;
+	if (!obj->mainLink)
+	{
+		obj->indexedDef = def;
+		return;
+	}
+	auto *sector = obj->Area.IsNull() ? nullptr : Sectors.SectorAt(obj->old_x, obj->old_y);
+	const int number = sector ? SectorNumber(Sectors, sector) : 0;
+	if (obj->indexedDef) RemoveFromIndex(definitions.at(obj->indexedDef), obj, sector, number);
+	obj->indexedDef = def;
+	if (def) AddToIndex(definitions[def], obj->mainLink, sector, number, &C4Object::indexedDef);
+}
+
 void C4GameObjects::InsertLink(C4ObjectLink *link, C4ObjectLink *after)
 {
 	ObjectOrderValid = false;
 	C4NotifyingObjectList::InsertLink(link, after);
+	IndexLink(link);
 }
 
 void C4GameObjects::InsertLinkBefore(C4ObjectLink *link, C4ObjectLink *before)
 {
 	ObjectOrderValid = false;
 	C4NotifyingObjectList::InsertLinkBefore(link, before);
+	IndexLink(link);
 }
 
 bool C4GameObjects::Add(C4Object *object)
@@ -85,6 +312,7 @@ bool C4GameObjects::Add(C4Object *object)
 		return false;
 	// Add to sectors
 	Sectors.Add(object, this);
+	IndexSector(object, Sectors.SectorAt(object->old_x, object->old_y));
 	return true;
 }
 
@@ -96,8 +324,13 @@ bool C4GameObjects::Remove(C4Object *object)
 	{
 		return InactiveObjects.Remove(object);
 	}
-	// Remove from sectors
-	Sectors.Remove(object);
+	if (!object->mainLink) return false;
+	// A partial load can leave objects without a sector.
+	if (!object->Area.IsNull())
+	{
+		UnindexSector(object, Sectors.SectorAt(object->old_x, object->old_y));
+		Sectors.Remove(object);
+	}
 	// Remove from forelist
 	ForeObjects.Remove(object);
 	// Manipulate main list
@@ -269,6 +502,10 @@ void C4GameObjects::DeleteObjects(bool delete_inactive_objects)
 {
 	C4ObjectList::DeleteObjects();
 	Sectors.ClearObjects();
+	owners.clear();
+	crew = {};
+	crewByOwner.clear();
+	definitions.clear();
 	ForeObjects.Clear();
 	if (delete_inactive_objects)
 	{
@@ -448,14 +685,30 @@ C4Value C4GameObjects::GRBroadcast(const char *function_name, C4AulParSet *param
 void C4GameObjects::UpdatePos(C4Object *object)
 {
 	// Position might have changed. Update sector lists
+	if (!object->Area.IsNull() && object->old_x == object->GetX() && object->old_y == object->GetY())
+	{
+		Sectors.Update(object, this);
+		return;
+	}
+	auto *old = object->Area.IsNull() ? nullptr : Sectors.SectorAt(object->old_x, object->old_y);
 	Sectors.Update(object, this);
+	auto *current = Sectors.SectorAt(object->old_x, object->old_y);
+	if (old == current) return;
+	if (old) UnindexSector(object, old);
+	IndexSector(object, current);
 }
 
 void C4GameObjects::UpdatePosResort(C4Object *object)
 {
+	if (!object->mainLink) return;
 	// Object order for this object was changed. Readd object to sectors
-	Sectors.Remove(object);
+	if (!object->Area.IsNull())
+	{
+		UnindexSector(object, Sectors.SectorAt(object->old_x, object->old_y));
+		Sectors.Remove(object);
+	}
 	Sectors.Add(object, this);
+	IndexSector(object, Sectors.SectorAt(object->old_x, object->old_y));
 }
 
 // Inventory order can change independently of the main list. Share one lazy
@@ -557,7 +810,22 @@ void C4GameObjects::FixObjectOrder()
 		}
 		pLnk0 = pLnk1stUnsorted;
 	}
-	// Objects fixed!
+	// Post-load repairs swap link payloads directly.
+	crew.global.clear();
+	for (auto &entry : crewByOwner) entry.second.global.clear();
+	for (auto &entry : owners) entry.second.global.clear();
+	for (auto &entry : definitions) entry.second.global.clear();
+	for (auto *link = First; link; link = link->Next)
+	{
+		link->Obj->mainLink = link;
+		if (link->Obj->Owner >= 0) owners[link->Obj->Owner].global.push_back(link->Obj);
+		if (IsCrew(link->Obj))
+		{
+			crew.global.push_back(link->Obj);
+			if (link->Obj->Owner >= 0) crewByOwner[link->Obj->Owner].global.push_back(link->Obj);
+		}
+		if (link->Obj->indexedDef) definitions[link->Obj->indexedDef].global.push_back(link->Obj);
+	}
 }
 
 void C4GameObjects::ResortUnsorted()
