@@ -49,7 +49,7 @@ struct C4PlanetGeometry
 		width = viewWidth * zoom;
 		height = viewHeight * zoom;
 		const float focus = std::clamp(focusY, 0.f, mapHeight);
-		// In close views a surface pixel has the requested game zoom.
+		// In close views a pixel at the focus has the requested game zoom.
 		// At orbital zoom use the configured core radius. A zero offset
 		// has no finite logarithm, so retain the surface calibration.
 		const float coreReference = inner > 0 ? mapHeight + units * std::log(inner / units) : surfaceY;
@@ -58,16 +58,13 @@ struct C4PlanetGeometry
 		const float adjustment = (coreReference - surfaceY) / units;
 		const float transition = 1.f + 1.5f * std::max(adjustment, 0.f);
 		const float blend = SmoothStep(0.f, transition, std::log(viewHeight / units));
-		referenceY = surfaceY + blend * (coreReference - surfaceY);
-
-		// Keep one scale for the entire disk. Only track the focus scale
-		// in deep space, where exponential magnification would be unbounded.
-		const float flight = SmoothStep(.6f, 1.2f, (surfaceY - focus) / units);
-		referenceY += flight * (focus - referenceY);
-		// Deep-space focus must remain centred even when the surface is tiny.
-		const float rim = 1.4f * std::max(units * flight, Radius(surfaceY));
-		const float orbit = SmoothStep(.4f, 1.f, .45f * viewHeight / rim);
+		// Moving the reference by the focus displacement multiplies every
+		// radius by exp((focus - surfaceY) / units). This cancels the
+		// altitude magnification at the focus without changing game zoom.
+		referenceY = focus + blend * (coreReference - surfaceY);
 		const float radius = Radius(focus);
+		const float rim = 1.4f * radius;
+		const float orbit = SmoothStep(.4f, 1.f, .45f * viewHeight / rim);
 		const float distance = std::max(radius * (1 - orbit), radius - viewHeight * .4f);
 		centerY = height * .5f + distance * zoom;
 

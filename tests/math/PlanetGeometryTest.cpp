@@ -31,29 +31,30 @@ TEST(PlanetGeometry, UprightAtGameZoom)
 	EXPECT_LT(g.halfWidth, 256);
 }
 
-TEST(PlanetGeometry, JumpOnlyTranslatesTheScene)
+TEST(PlanetGeometry, FocusScaleAndPickingStayStableDuringAscent)
 {
-	for (float inner : {162.f, 1024.f})
+	for (float inner : {0.f, 162.f, 1024.f})
 		for (float scale : {.5f, 1.f, 2.f, 4.f})
 		{
-			C4PlanetGeometry ground, jump;
-			ground.Configure(2048, 2288, inner, 2124, 2114, 1280 / scale, 720 / scale, scale);
-			jump.Configure(2048, 2288, inner, 2124, 2084, 1280 / scale, 720 / scale, scale);
-			const float shift = jump.centerY - ground.centerY;
-			if (scale >= 2)
+			C4PlanetGeometry ground;
+			ground.Configure(2048, 3312, inner, 3148, 3148, 1280 / scale, 720 / scale, scale);
+			for (float focus : {3180.f, 3118.f, 2992.f, 2250.f, 100.f})
 			{
-				EXPECT_NEAR(shift, scale * (ground.Radius(2084) - ground.Radius(2114)), .001f);
+				C4PlanetGeometry flight;
+				flight.Configure(2048, 3312, inner, 3148, focus, 1280 / scale, 720 / scale, scale);
+				for (float dx : {-50.f, 0.f, 50.f})
+					for (float dy : {-30.f, 0.f, 30.f})
+					{
+						float x, y, fx, fy, pickedX, pickedY;
+						ground.Project(dx, 3148 + dy, x, y);
+						flight.Project(dx, focus + dy, fx, fy);
+						EXPECT_NEAR(fx, x, .002f);
+						EXPECT_NEAR(fy, y, .002f);
+						flight.Unproject(x, y, pickedX, pickedY);
+						EXPECT_NEAR(pickedX, dx, .002f);
+						EXPECT_NEAR(pickedY, focus + dy, .002f);
+					}
 			}
-			for (int dx = -1024; dx <= 1024; dx += 16)
-				for (float y : {20.f, 2010.f, 2124.f, 2260.f})
-				{
-					float x1, y1, x2, y2;
-					ground.Project(dx, y, x1, y1);
-					jump.Project(dx, y, x2, y2);
-					EXPECT_FLOAT_EQ(x1, x2);
-					// Deep space can be hundreds of thousands of pixels off screen.
-					EXPECT_NEAR(y2 - y1, shift, .002f + std::abs(y1) * 1.2e-7f);
-				}
 		}
 }
 

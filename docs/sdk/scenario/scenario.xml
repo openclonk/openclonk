@@ -243,12 +243,12 @@
       <row>
         <literal_col>Planet</literal_col>
         <col>Boolean</col>
-        <col>Display the landscape as an annulus with the top facing space. Enables WrapX and disables WrapY regardless of their values. Physics and scripts still use rectangular landscape coordinates. The camera turns with the player and moves toward the planet centre when zooming out. At close zoom, the median ground height sets the reference scale. Objects grow equally in both directions with altitude. Vertical lines stay radial. At very high altitudes the camera adjusts the entire view to limit magnification. Defaults to 0.</col>
+        <col>Display the landscape as an annulus with the top facing space. Enables WrapX and disables WrapY regardless of their values. Physics and scripts still use rectangular landscape coordinates. The camera turns with the player and moves toward the planet centre when zooming out. The projection adjusts its scale as the camera climbs or descends so the tracked object keeps its apparent size at a given zoom. Vertical lines stay radial. Objects above the focus appear larger and those below appear smaller. Defaults to 0.</col>
       </row>
       <row>
         <literal_col>PlanetOffset</literal_col>
         <col>Integer</col>
-        <col>Black core radius in landscape pixels at orbital zoom. Defaults to half the landscape width. At height h above the bottom the radius is PlanetOffset multiplied by exp(2πh / landscape width). Set to 0 to retain the surface scale at all zoom levels. A finite landscape always leaves a central disk.</col>
+        <col>Black core radius in landscape pixels at orbital zoom with the camera focused on the median ground height. Defaults to half the landscape width. At height h above the bottom the radius is PlanetOffset multiplied by exp(2πh / landscape width). Set to 0 to retain the surface scale at all zoom levels. A finite landscape always leaves a central disk.</col>
       </row>
       <row>
         <literal_col>PlanetOuterFade</literal_col>
