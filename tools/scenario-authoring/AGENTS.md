@@ -10,6 +10,7 @@ Read only the task routes you need. Use this checkout's SDK, engine and working 
 | Populate a landscape | [Landscape objects](rules/landscape-objects.md) |
 | Write or debug C4Script | [Scripting](rules/scripting.md) → [callbacks](rules/callbacks.md) |
 | Create a custom item, creature or building | [Custom objects](rules/custom-objects.md) → [scripting](rules/scripting.md) |
+| Model or animate an object with a connected Meshy account | [Meshy workflow](rules/meshy.md) |
 | Timed behavior, effects and cleanup | [Effects](rules/effects.md) |
 | Save/load and editor serialization | [Saving](rules/saving.md) |
 | NPC interaction and dialogue | [Dialogue](rules/dialogue.md) |
