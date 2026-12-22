@@ -105,38 +105,22 @@ func FxIntTurnStart(pTarget, effect, fTmp)
 
 func FxIntTurnTimer(pTarget, effect, iTime)
 {
-	// Check wether the clonk wants to turn (Not when he wants to stop)
-	var iRot = effect.rot;
-	if ( (effect.dir != GetDirection() && (GetAction() != "Jump") || this->~IsAiming()) || effect.turn_type != lAnim.turnType) 
+	var dir = GetDirection();
+	var turn_type = lAnim.turnType;
+	// Aiming only matters when a jump would otherwise suppress a turn.
+	if (effect.turn_type != turn_type || (effect.dir != dir && (GetAction() != "Jump" || this->~IsAiming())))
 	{
-		effect.dir = GetDirection();
-		if (effect.dir == COMD_Right)
-		{
-			if (lAnim.turnType == 0)
-				iRot = 180-25;
-			if (lAnim.turnType == 1)
-				iRot = 180;
-		}
-		else
-		{
-			if (lAnim.turnType == 0)
-				iRot = 25;
-			if (lAnim.turnType == 1)
-				iRot = 0;
-		}
-		// Save new ComDir
-		effect.dir = GetDirection();
-		effect.turn_type = lAnim.turnType;
-		// Notify effects
-//		ResetAnimationEffects();
+		effect.dir = dir;
+		effect.turn_type = turn_type;
+		if (turn_type == 0)
+			effect.rot = 25 + 130 * (dir == COMD_Right);
+		else if (turn_type == 1)
+			effect.rot = 180 * (dir == COMD_Right);
 	}
-	if (iRot != effect.curr_rot)
-	{
-		effect.curr_rot += BoundBy(iRot-effect.curr_rot, -18, 18);
-		SetMeshTransformation(Trans_Rotate(effect.curr_rot, 0, 1, 0), CLONK_MESH_TRANSFORM_SLOT_Turn);
-	}
-	effect.rot = iRot;
-	return;
+	var delta = effect.rot - effect.curr_rot;
+	if (!delta) return;
+	effect.curr_rot += BoundBy(delta, -Clonk_TurnTime, Clonk_TurnTime);
+	SetMeshTransformation(Trans_Rotate(effect.curr_rot, 0, 1, 0), CLONK_MESH_TRANSFORM_SLOT_Turn);
 }
 
 public func UpdateTurnRotation()
@@ -179,18 +163,13 @@ func SetTurnType(iIndex, iSpecial)
 
 func GetDirection()
 {
-	// Are we forced to a special direction?
-	if (lAnim.turnForced)
-	{
-		if (lAnim.turnForced == 1) return COMD_Left;
-		if (lAnim.turnForced == 2) return COMD_Right;
-	}
-	// Get direction from ComDir
-	if (GetAction() != "Scale")
-	{
-		if (ComDirLike(GetComDir(), COMD_Right)) return COMD_Right;
-		else if (ComDirLike(GetComDir(), COMD_Left)) return COMD_Left;
-	}
+	var forced = lAnim.turnForced;
+	if (forced == 1) return COMD_Left;
+	if (forced == 2) return COMD_Right;
+	// The three directions on each side are consecutive, including diagonals.
+	var comdir = GetComDir();
+	if (comdir >= COMD_UpRight && comdir <= COMD_DownRight && GetAction() != "Scale") return COMD_Right;
+	if (comdir >= COMD_DownLeft && comdir <= COMD_UpLeft && GetAction() != "Scale") return COMD_Left;
 	// if ComDir hasn't a direction, use GetDir
 	if (GetDir()==DIR_Right) return COMD_Right;
 	else return COMD_Left;
@@ -391,16 +370,18 @@ func StopWalk()
 
 func GetCurrentWalkAnimation()
 {
-	if (Contained())
+	var container = Contained();
+	if (container)
 	{
-		if (Contained()->GetCategory() & C4D_Structure)
+		if (container->GetCategory() & C4D_Structure)
 		{
 			return Clonk_WalkInside;
 		}
 		return;
 	}
-	else SetProperty("PictureTransformation", Trans_Mul(Trans_Translate(0, 1000, 5000), Trans_Rotate(70, 0, 1, 0)), this);
-	var velocity = Distance(0, 0, GetXDir(),GetYDir());
+	// Drop any temporary portrait override and inherit the walking definition's transform.
+	ResetProperty("PictureTransformation");
+	var velocity = Distance(0, 0, GetXDir(), GetYDir());
 	if (velocity < 1) return Clonk_WalkStand;
 	if (velocity < 10) return Clonk_WalkWalk;
 	return Clonk_WalkRun;
