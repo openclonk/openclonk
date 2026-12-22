@@ -110,7 +110,7 @@ void C4Planet::Bind(C4ShaderCall &call, const C4TargetFacet &source) const
 	const auto &settings = C4Game::Active().C4S.Landscape;
 	const auto &g = geometry;
 	call.SetUniform4f(1, g.width, g.height, g.centerY, 1 / g.zoom);
-	call.SetUniform4f(2, g.outer, g.units, g.stretch, land.GetHeight());
+	call.SetUniform3f(2, g.referenceY, g.units, land.GetHeight());
 	call.SetUniform4f(3, longitude - source.TargetX, -source.TargetY,
 	                  source.Zoom / source.Surface->Wdt, source.Zoom / source.Surface->Hgt);
 	call.SetUniform2f(4, std::max(0, settings.PlanetOuterFade), std::max(0, settings.PlanetInnerFade));

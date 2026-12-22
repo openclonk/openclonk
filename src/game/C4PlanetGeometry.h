@@ -24,67 +24,79 @@
 struct C4PlanetGeometry
 {
 	float width{}, height{}, centerY{}, zoom{};
-	float outer{}, units{}, stretch{};
+	float referenceY{}, units{};
 	float halfWidth{}, top{}, bottom{}, sampling{};
+
+	// At radius r, a horizontal pixel spans r / units. Matching the
+	// radial derivative to that scale gives an exponential radius.
+	// Store the altitude of unit scale to avoid exponentiating mapHeight.
+	float Radius(float worldY) const
+	{
+		return units * std::exp(std::clamp((referenceY - worldY) / units, -40.f, 40.f));
+	}
+
+	float WorldY(float radius) const
+	{
+		return referenceY - units * std::log(std::max(radius / units, 1e-30f));
+	}
 
 	void Configure(float mapWidth, float mapHeight, float inner, float surfaceY, float focusY,
 	               float viewWidth, float viewHeight, float scale)
 	{
 		constexpr float pi = 3.14159265358979323846f;
-		outer = inner + mapHeight;
 		units = mapWidth / (2 * pi);
 		zoom = scale;
 		width = viewWidth * zoom;
 		height = viewHeight * zoom;
-		const float radius = outer - std::clamp(focusY, 0.f, mapHeight);
+		const float focus = std::clamp(focusY, 0.f, mapHeight);
+		// In close views a surface pixel has the requested game zoom.
+		// At orbital zoom use the configured core radius. A zero offset
+		// has no finite logarithm, so retain the surface calibration.
+		const float coreReference = inner > 0 ? mapHeight + units * std::log(inner / units) : surfaceY;
+		// Spread magnification over enough zoom steps that zooming out
+		// never enlarges a planet with a large authored core.
+		const float adjustment = (coreReference - surfaceY) / units;
+		const float transition = 1.f + 1.5f * std::max(adjustment, 0.f);
+		const float blend = SmoothStep(0.f, transition, std::log(viewHeight / units));
+		referenceY = surfaceY + blend * (coreReference - surfaceY);
 
-		const float surface = std::max(1.f, outer - surfaceY);
-		// Allow an atmosphere up to 40% of the surface radius. Keep the
-		// camera on the player until 40% of the disk fits, then ease into
-		// orbit, leaving a 5% margin above and below the visible disk.
-		const float rim = std::min(outer, surface * 1.4f);
-		const float follow = 1 - SmoothStep(.4f, 1.f, .45f * viewHeight / rim);
-
-		// Frame the visible planet even if the map includes a lot of empty
-		// space. Keep a high-flying focus within the central 80% of the view.
-		const float distance = std::max(radius * follow, radius - viewHeight * .4f);
+		// Keep one scale for the entire disk. Only track the focus scale
+		// in deep space, where exponential magnification would be unbounded.
+		const float flight = SmoothStep(.6f, 1.2f, (surfaceY - focus) / units);
+		referenceY += flight * (focus - referenceY);
+		// Deep-space focus must remain centred even when the surface is tiny.
+		const float rim = 1.4f * std::max(units * flight, Radius(surfaceY));
+		const float orbit = SmoothStep(.4f, 1.f, .45f * viewHeight / rim);
+		const float radius = Radius(focus);
+		const float distance = std::max(radius * (1 - orbit), radius - viewHeight * .4f);
 		centerY = height * .5f + distance * zoom;
 
-		// Every point on a vertical line must have the same longitude.
-		// Calibrate one angular scale for the entire view. Surface jumps
-		// only translate the scene. Once the lower edge clears the rim,
-		// ease towards the flight radius to keep distant objects in scale.
+		// Bound the visible annular sector. Invert both radial limits
+		// before padding in landscape pixels, including the far meridian.
 		const float low = distance - viewHeight * .5f;
-		const float flight = SmoothStep(rim, rim + .5f * surface, low);
-		const float reference = surface + (radius - surface) * flight;
-		stretch = 1 + (reference / units - 1) * follow;
-
-		// Bound the visible annular sector, padded for bilinear filtering.
-		// The widest angle is at a lower corner, or where the bottom of
-		// the screen meets the inner circle when part of the core is visible.
+		const float core = Radius(mapHeight);
 		float angle = pi;
 		if (low > 0) angle = std::atan2(viewWidth * .5f, low);
-		else if (low > -inner) angle = std::acos(low / inner);
-		const float pad = std::min(.5f * mapWidth, 2 / zoom);
-		const float farthest = std::min(outer, std::hypot(viewWidth * .5f, centerY / zoom));
-		halfWidth = std::min(.5f * mapWidth, units * ScaleAngle(angle, stretch)) + pad;
-		top = std::max(0.f, outer - farthest - pad);
-		bottom = std::min(mapHeight, outer - std::max(0.f, low) + pad);
-		sampling = zoom * std::max(1.f, farthest / (units * stretch));
+		else if (low > -core) angle = std::acos(low / core);
+		const float farthest = std::min(Radius(0), std::hypot(viewWidth * .5f, centerY / zoom));
+		sampling = zoom * farthest / units;
+		const float pad = std::min(.5f * mapWidth, 2 / sampling);
+		halfWidth = units * angle + pad;
+		top = std::max(0.f, WorldY(farthest) - pad);
+		bottom = std::min(mapHeight, WorldY(std::max(low, core)) + pad);
 	}
 
 	void Unproject(float x, float y, float &dx, float &worldY) const
 	{
 		const float right = x - width * .5f, up = centerY - y;
-		const float radius = std::hypot(right, up) / zoom;
-		dx = units * ScaleAngle(std::atan2(right, up), stretch);
-		worldY = outer - radius;
+		dx = units * std::atan2(right, up);
+		worldY = WorldY(std::hypot(right, up) / zoom);
 	}
 
 	void Project(float dx, float worldY, float &x, float &y) const
 	{
-		const float angle = ScaleAngle(dx / units, 1 / stretch);
-		const float radius = (outer - worldY) * zoom;
+		const float angle = dx / units;
+		const float radius = Radius(worldY) * zoom;
 		x = width * .5f + radius * std::sin(angle);
 		y = centerY - radius * std::cos(angle);
 	}
@@ -94,13 +106,6 @@ private:
 	{
 		const float t = std::clamp((value - start) / (end - start), 0.f, 1.f);
 		return t * t * (3 - 2 * t);
-	}
-
-	// The half-angle transform has derivative 'scale' at zero while
-	// preserving a complete revolution and continuity at the antipode.
-	static float ScaleAngle(float angle, float scale)
-	{
-		return 2 * std::atan2(scale * std::sin(angle * .5f), std::cos(angle * .5f));
 	}
 };
 
