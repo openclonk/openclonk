@@ -198,6 +198,12 @@ TEST_F(AulPredefFunctionTest, Trivial)
 	EXPECT_EQ(C4Value(true), RunExpr("DeepEqual([\"a\",\"b\"], GetProperties({a=1,b=2}))"));
 }
 
+TEST_F(AulPredefFunctionTest, NilPropertyShadowsPrototypeUntilReset)
+{
+	EXPECT_EQ(C4VNull, RunCode("var p = {Prototype={a=42}, a=1}; p.a=nil; return p.a;"));
+	EXPECT_EQ(C4VInt(42), RunCode("var p = {Prototype={a=42}, a=nil}; ResetProperty(\"a\",p); return p.a;"));
+}
+
 TEST_F(AulPredefFunctionTest, StringOrderAndReplace)
 {
 	// SortArray sorts strings by length first, then by content
