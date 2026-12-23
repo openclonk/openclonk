@@ -463,6 +463,8 @@ bool C4ScenarioListLoader::Entry::Load(C4Group *pFromGrp, const std::string *psF
 				fNameLoaded = true;
 			}
 
+		if (Group.FindEntry(C4CFN_AIContent))
+			aiContent = Group.LoadEntryString(C4CFN_AIContent, true);
 		// load entry icon
 		if (Group.FindEntry(C4CFN_IconPNG) && fctIcon.Load(Group, C4CFN_IconPNG, C4FCT_Full, C4FCT_Full, false, 0))
 			fIconLoaded = true;
@@ -1322,7 +1324,20 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 	// create subcomponents
 	pIcon = new C4GUI::Picture(C4Rect(0, 0, iHeight, iHeight), true);
 	pIcon->SetFacet(pScenListEntry->GetIconFacet());
-	pNameLabel = new C4GUI::Label(pScenListEntry->GetName().c_str(), iHeight + IconLabelSpacing, IconLabelSpacing, ALeft, fEnabled ? ClrScenarioItem : ClrScenarioItemDisabled, &rUseFont, false, false);
+	// Keep long titles out of the warning and achievement area without truncating the rename text.
+	struct NameLabel : C4GUI::Label
+	{
+		using Label::Label;
+		void DrawElement(C4TargetFacet &cgo) override
+		{
+			auto *draw = C4Application::Instance().pDraw;
+			draw->StorePrimaryClipper();
+			draw->SubPrimaryClipperZoomed(cgo.TargetX, cgo.TargetY, cgo.TargetX + rcBounds.x + rcBounds.Wdt - 1, cgo.TargetY + rcBounds.y + rcBounds.Hgt);
+			Label::DrawElement(cgo);
+			draw->RestorePrimaryClipper();
+		}
+	};
+	pNameLabel = new NameLabel(pScenListEntry->GetName().c_str(), iHeight + IconLabelSpacing, IconLabelSpacing, ALeft, fEnabled ? ClrScenarioItem : ClrScenarioItemDisabled, &rUseFont, false, false);
 	// achievement components
 	for (int32_t i=0; i<C4StartupScenSel_MaxAchievements; ++i)
 	{
@@ -1342,6 +1357,13 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 	SetBounds(pIcon->GetBounds());
 	// add components
 	AddElement(pIcon); AddElement(pNameLabel);
+	if (pForEntry->GetAIContent())
+	{
+		pAIWarning = new C4GUI::CallbackButton<ScenListItem, C4GUI::IconButton>(
+			C4GUI::Ico_None, pIcon->GetBounds(), LoadResStr("IDS_TOOLTIP_AICONTENT"), &ScenListItem::ShowAIContent, this);
+		pAIWarning->SetFacet(C4Startup::Get()->Graphics.fctAIWarning);
+		AddElement(pAIWarning);
+	}
 	for (auto & ppAchievement : ppAchievements) if (ppAchievement) AddElement(ppAchievement);
 	// tooltip by name, so long names can be read via tooltip
 	SetToolTip(pScenListEntry->GetName().c_str());
@@ -1350,8 +1372,20 @@ C4StartupScenSelDlg::ScenListItem::ScenListItem(C4GUI::ListBox *pForListBox, C4S
 	// update name label width to reflect new horizontal size
 	// name label width must be set so rename edit will take its size
 	pNameLabel->SetAutosize(false);
-	C4Rect rcNLB = pNameLabel->GetBounds(); rcNLB.Wdt = GetClientRect().Wdt - rcNLB.x - IconLabelSpacing;
-	pNameLabel->SetBounds(rcNLB);
+	UpdateOwnPos();
+}
+
+void C4StartupScenSelDlg::ScenListItem::ShowAIContent(C4GUI::Control *)
+{
+	auto *dialog = new C4GUI::Dialog(400, 210, LoadResStr("IDS_DLG_AICONTENT"), false);
+	C4GUI::ComponentAligner area(dialog->GetContainedClientRect(), 10, 10);
+	auto *ok = new C4GUI::OKButton(area.GetFromBottom(C4GUI_ButtonHgt, C4GUI_DefButton2Wdt));
+	dialog->AddElement(ok);
+	dialog->SetFocus(ok, false);
+	auto *details = new C4GUI::TextWindow(area.GetAll(), 0, 0, 0, 100, 4096, "", true);
+	details->AddTextLine(pScenListEntry->GetAIContent()->c_str(), &C4Application::Instance().GraphicsResource.TextFont, C4GUI_MessageFontClr, true, false);
+	dialog->AddElement(details);
+	GetScreen()->ShowRemoveDlg(dialog);
 }
 
 void C4StartupScenSelDlg::ScenListItem::UpdateOwnPos()
@@ -1359,12 +1393,16 @@ void C4StartupScenSelDlg::ScenListItem::UpdateOwnPos()
 	// parent for client rect
 	typedef C4GUI::Window ParentClass;
 	ParentClass::UpdateOwnPos();
-	// reposition achievement items
+	// Keep the warning rightmost, with achievements to its left.
 	C4GUI::ComponentAligner caBounds(GetContainedClientRect(), IconLabelSpacing, IconLabelSpacing);
+	if (pAIWarning) pAIWarning->SetBounds(caBounds.GetFromRight(caBounds.GetInnerHeight()));
 	for (auto & ppAchievement : ppAchievements) if (ppAchievement)
 	{
 		ppAchievement->SetBounds(caBounds.GetFromRight(caBounds.GetHeight()));
 	}
+	C4Rect label = pNameLabel->GetBounds();
+	label.Wdt = std::max(0, caBounds.GetWidth() - label.x - IconLabelSpacing);
+	pNameLabel->SetBounds(label);
 }
 
 void C4StartupScenSelDlg::ScenListItem::MouseInput(C4GUI::CMouse &rMouse, int32_t iButton, int32_t iX, int32_t iY, uint32_t dwKeyParam)

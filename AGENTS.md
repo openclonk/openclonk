@@ -25,6 +25,10 @@
   ```
 - **CI regression suites**: `python3 tools/ci_scenarios.py build`, `python3 tools/ci_savegame.py build`, `python3 tools/ci_replay.py build`, `python3 tools/ci_network.py build`, and `ctest --test-dir build --output-on-failure`.
 
+## Creative content
+
+Before adding, replacing or removing game art, music, sound or non-trivial text, read the [AI content rules](tools/ai-content.md).
+
 ## Native scenario authoring
 
 For OpenClonk scenarios (`.ocs`), maps, materials, C4Script, and custom objects (`.ocd`), start at [tools/scenario-authoring/AGENTS.md](tools/scenario-authoring/AGENTS.md) and read only the task routes you need.
