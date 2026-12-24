@@ -147,6 +147,9 @@ jobs:
         run: |
           mkdir dist
           ditto build/openclonk.app dist/OpenClonk.app
+          # Seal the final bundle after all game data has been packed.
+          codesign --force --sign - dist/OpenClonk.app
+          codesign --verify --deep --strict dist/OpenClonk.app
           cp planet/AUTHORS planet/COPYING TRADEMARK Credits.txt licenses/LGPL.txt dist/
           cp thirdparty/tinyxml2/LICENSE.txt dist/TinyXML2.txt
           echo "$GITHUB_SHA" >dist/REVISION

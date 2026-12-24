@@ -37,7 +37,9 @@ using namespace std;
 @interface SCHNotify : SCHAddition
 {
 	list<pair<CFRunLoopSourceRef, CFSocketRef>> socketSources;
+	NSTimer* deadlineTimer;
 }
+- (void) scheduleDeadline;
 - (void) registerAt:(SCHAdditions*) _additions;
 - (void) unregisterFrom:(SCHAdditions*) _additions;
 @end
@@ -228,12 +230,37 @@ static NSMutableDictionary* additionsDictionary;
 @end
 
 @implementation SCHNotify
+// A notification source can also have a deadline (the game timer needs both).
+// Let the process choose its next wakeup after each frame or explicit signal.
+- (void) scheduleDeadline
+{
+	[deadlineTimer invalidate];
+	deadlineTimer = nil;
+	auto loop = schedulerAdditions.runLoop;
+	if (!loop) return;
+	const auto now = C4TimeMilliseconds::Now();
+	const auto next = proc->GetNextTick(now);
+	if (next == C4TimeMilliseconds::PositiveInfinity) return;
+	const auto delay = std::max<int32_t>(1, next - now);
+	deadlineTimer = [NSTimer timerWithTimeInterval:delay / 1000.0 target:self selector:@selector(deadlineReached:) userInfo:nil repeats:NO];
+	[loop addTimer:deadlineTimer forMode:NSDefaultRunLoopMode];
+}
+- (void) deadlineReached:(NSTimer*)sender
+{
+	if (sender != deadlineTimer) return;
+	if ([self shouldExecuteProc])
+		proc->Execute();
+	[self scheduleDeadline];
+}
 void callback (CFSocketRef s, CFSocketCallBackType type, CFDataRef address, const void *data, void *info)
 {
 	auto notify = (__bridge SCHNotify*)info;
 	pollfd p = {.fd=CFSocketGetNative(s)};
 	if ([notify shouldExecuteProc])
+	{
 		notify->proc->Execute(-1, &p);
+		[notify scheduleDeadline];
+	}
 }
 - (void) registerAt:(SCHAdditions*) _additions
 {
@@ -256,9 +283,12 @@ void callback (CFSocketRef s, CFSocketCallBackType type, CFDataRef address, cons
 		CFRunLoopAddSource([_additions.runLoop getCFRunLoop], runLoopSource, kCFRunLoopDefaultMode);
 		socketSources.push_back(make_pair(runLoopSource, socket));
 	}
+	[self scheduleDeadline];
 }
 - (void) unregisterFrom:(SCHAdditions*) _additions
 {
+	[deadlineTimer invalidate];
+	deadlineTimer = nil;
 	auto runLoop = [_additions.runLoop getCFRunLoop];
 	for (auto r : socketSources)
 	{

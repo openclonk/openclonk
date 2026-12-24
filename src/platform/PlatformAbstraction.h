@@ -156,7 +156,13 @@ inline int stricmp(const char *s1, const char *s2)
 #define C4_OS "linux-x86"
 #endif
 #elif defined(__APPLE__)
+#if defined(__arm64__) || defined(__aarch64__)
+#define C4_OS "mac-arm64"
+#elif defined(__x86_64__)
+#define C4_OS "mac-x86_64"
+#else
 #define C4_OS "mac-x86"
+#endif
 #else
 #define C4_OS ""
 #endif
