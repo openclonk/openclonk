@@ -3,11 +3,6 @@ name: Nightly 8.2
 # Keep the maintenance artifacts independent of master's public nightly tag.
 on:
   workflow_dispatch:
-    inputs:
-      sign_prerelease_1:
-        description: Sign the original tested 8.2 prerelease 1 Mac artifact
-        type: boolean
-        default: false
   push:
     branches: ['8.2']
 
@@ -20,7 +15,6 @@ concurrency:
 
 jobs:
   linux:
-    if: inputs.sign_prerelease_1 != true
     runs-on: ubuntu-24.04
     env:
       SDL3_VERSION: release-3.4.22
@@ -74,7 +68,6 @@ jobs:
           retention-days: 14
 
   windows:
-    if: inputs.sign_prerelease_1 != true
     runs-on: windows-latest
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
@@ -139,42 +132,24 @@ jobs:
     # Apple Silicon. The app needs at least the macOS version of the runner,
     # like the Homebrew libraries it bundles.
     runs-on: macos-15
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@v7
-        if: inputs.sign_prerelease_1 != true
       - name: Install dependencies
-        if: inputs.sign_prerelease_1 != true
         # qtbase for the editor
         run: brew install ninja libpng jpeg-turbo freetype harfbuzz glew openal-soft libogg libvorbis sdl3 qtbase
       - name: Build
-        if: inputs.sign_prerelease_1 != true
         # Building the app bundles the Homebrew libraries and packs the game
         # data into it (tools/osx_bundle_libs, tools/osx_pack_gamedata.sh).
         run: |
           cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build --target openclonk openclonk-server c4group
       - name: Package
-        if: inputs.sign_prerelease_1 != true
         run: |
           mkdir dist
           ditto build/openclonk.app dist/OpenClonk.app
           cp planet/AUTHORS planet/COPYING TRADEMARK Credits.txt licenses/LGPL.txt dist/
           cp thirdparty/tinyxml2/LICENSE.txt dist/TinyXML2.txt
           echo "$GITHUB_SHA" >dist/REVISION
-      - name: Recover tested 8.2 prerelease 1 from upstream run 51613145535
-        if: inputs.sign_prerelease_1
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/openclonk/openclonk/actions/artifacts/17780033039/zip > artifact.zip
-          echo "d4dd2589919d18c57320a1af10133a3ee81b2b3a2fb033def01a1e93acd97668  artifact.zip" | shasum -a 256 -c -
-          unzip -p artifact.zip OpenClonk-8.2-macOS-arm64.zip > original.zip
-          echo "37791595520ae3d3d9f58bf5d4e68ca76bb65dfc8666c2f425174aca12bb5f34  original.zip" | shasum -a 256 -c -
-          ditto -x -k original.zip dist
-          test "$(cat dist/REVISION)" = ef5342f3871d5d5431f2a5a61347b0aa9bbcd19b
       - name: Sign and notarize
         env:
           TEAM_ID: WLCA6C349S
